@@ -1,14 +1,18 @@
-// www/src/gfx_textures.js — Dalles Semi-PBR 256² : WebP Grok si présent, sinon triplet procédural Dark Diorama (< 50 ms).
+// www/src/gfx_textures.js — Dalles Semi-PBR : WebP Grok (sol 512²) si présent, sinon triplet procédural Dark Diorama 256² (< 50 ms).
 import * as THREE from '../vendor/three.module.min.js';
 
-export const KINDS = ['cobble', 'mud', 'grass', 'moss', 'basalt', 'snow', 'wood', 'stone', 'metal'];
+export const KINDS = ['cobble', 'mud', 'grass', 'moss', 'basalt', 'snow', 'wood', 'stone', 'metal', 'grass_dry', 'leaves_forest']; // nouveaux kinds en FIN (indices d'atlas stables)
 // Palette désaturée (0.55-0.70) : [ombre, lumière] par kind, rugosité de base.
 const PAL = {
   cobble: [[52, 50, 47], [104, 99, 90], 0.82], mud: [[46, 36, 27], [88, 70, 52], 0.9], grass: [[34, 44, 26], [78, 92, 54], 0.92],
   moss: [[30, 42, 30], [66, 84, 58], 0.95], basalt: [[30, 31, 34], [72, 73, 77], 0.78], snow: [[150, 156, 166], [212, 216, 222], 0.6],
-  wood: [[48, 34, 24], [102, 76, 52], 0.86], stone: [[64, 62, 58], [124, 120, 112], 0.8], metal: [[56, 58, 62], [132, 136, 142], 0.4]
+  wood: [[48, 34, 24], [102, 76, 52], 0.86], stone: [[64, 62, 58], [124, 120, 112], 0.8], metal: [[56, 58, 62], [132, 136, 142], 0.4],
+  grass_dry: [[66, 58, 34], [128, 112, 70], 0.94], leaves_forest: [[40, 30, 20], [96, 70, 42], 0.93]
 };
 const S = 256, T = {}, ATLAS = {};
+// Atlas de sol 3x4 : albedo en cases 512² (1536x2048), rugosité en 256² (canal G, basse fréquence). Pas d'atlas normal : le shader terrain ne le lit pas.
+const COLS = 3, ROWS = 4, CELL = { albedo: 512, rough: 256 };
+let pending = 0; // WebP en vol : à 0, la copie CPU des atlas est libérée après l'envoi GPU (RAM iPhone)
 
 function h2(x, y, s) { // hash entier déterministe (pas d’aléa runtime)
   let h = (x * 374761393 + y * 668265263 + s * 2246822519) | 0;
@@ -56,29 +60,35 @@ function tex(c, srgb) {
   return t;
 }
 
-function atlasLayer(name) { // atlas 3x3 (768²) pour le splatting du sol
+function atlasLayer(name) { // atlas 3x4 pour le splatting du sol
   if (ATLAS[name]) return ATLAS[name];
-  const c = document.createElement('canvas'); c.width = c.height = S * 3;
+  const c = document.createElement('canvas'); c.width = COLS * CELL[name]; c.height = ROWS * CELL[name];
   const g = c.getContext('2d'), t = tex(c, name === 'albedo');
   t.wrapS = t.wrapT = THREE.ClampToEdgeWrapping;
   return (ATLAS[name] = { c, g, t });
 }
 
-function blit(kind, layer, src) {
+function blit(kind, layer, src) { // src = image pleine résolution (512²) ou dalle procédurale 256² agrandie
+  const n = CELL[layer]; if (!n) return;
   const i = KINDS.indexOf(kind), a = atlasLayer(layer);
-  a.g.drawImage(src, (i % 3) * S, Math.floor(i / 3) * S, S, S); a.t.needsUpdate = true;
+  a.g.drawImage(src, (i % COLS) * n, Math.floor(i / COLS) * n, n, n); a.t.needsUpdate = true;
+}
+
+function settle() { // toutes les dalles sont là : après le prochain envoi GPU, le canvas retombe à 1 px (~16 Mo rendus)
+  if (--pending > 0) return;
+  for (const k in ATLAS) { const a = ATLAS[k]; a.t.onUpdate = () => { a.t.onUpdate = null; a.c.width = a.c.height = 1; }; }
 }
 
 function tryWebp(kind, layer, tile) { // fallback silencieux : l'image Grok remplace la dalle dès qu'elle arrive
   if (typeof Image === 'undefined') return;
-  const img = new Image();
+  const img = new Image(); pending++;
   img.onload = () => {
     tile[layer].getContext('2d').drawImage(img, 0, 0, S, S);
     const t = T[kind] && T[kind][layer === 'albedo' ? 'map' : layer === 'normal' ? 'bumpMap' : 'roughnessMap'];
     if (t) t.needsUpdate = true;
-    blit(kind, layer, tile[layer]);
+    blit(kind, layer, img); settle();
   };
-  img.onerror = () => {};
+  img.onerror = settle;
   img.src = `./textures/tex_${kind}_${layer}${VARIANT[kind] || ''}.webp`;
 }
 
@@ -102,7 +112,7 @@ export function getSemiPbr(kind) {
 
 export function getTerrainAtlas() {
   ensureTiles();
-  return { map: atlasLayer('albedo').t, bump: atlasLayer('normal').t, rough: atlasLayer('rough').t };
+  return { map: atlasLayer('albedo').t, bump: null, rough: atlasLayer('rough').t }; // bump : non lu par le terrain
 }
 
 export function makeRadialTexture(size = 64, inner = 0.0, alpha = 0.85) { // disque d'ombre de contact

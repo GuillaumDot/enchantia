@@ -96,7 +96,8 @@ export function addFloraCell(ctx, seed, x, y, v, top) {
   ctx.floraKind = -1;
   if (surf === 4) return 0;
   const rel = surf === 2 ? 0 : (b.r - 0.5) * 0.3, gy = top + rel, tier = ctx.tier | 0, winter = GLOBAL_UNIFORMS.uWinterFactor.value > 0.45;
-  if (surf === 0) ctx.floraKind = bi === BIOME.DEEPWOOD || (bi === BIOME.MARSH && b.r > 0.6) ? 3 : bi === BIOME.HEATH && b.r < 0.35 ? 1 : -1; // mousse / boue
+  if (surf === 0) ctx.floraKind = (bi === BIOME.DEEPWOOD && b.r > 0.55) || (bi === BIOME.MARSH && b.r > 0.6) ? 3 : bi === BIOME.HEATH ? (b.r < 0.35 ? 1 : 9) // mousse / boue / herbe sèche
+    : bi === BIOME.DEEPWOOD || (bi === BIOME.PINEWOOD && b.f > 0.45) ? 10 : -1; // litière de feuilles sous couvert
   else if (surf === 1 && bi === BIOME.HIGHLAND) ctx.floraKind = 7;
   if ((v >>> 24 && (v >> 20) & 3) || (v >> 4) & 7) return rel; // structure ou élément actif : sol nu
   const h1 = hc(x, y, 11), h2 = hc(x, y, 12), h3 = hc(x, y, 13), jx = (h2 - 0.5) * 1.1, jz = (h3 - 0.5) * 1.1;
