@@ -13,6 +13,7 @@ import { createPerfMonitor, stepPerf } from './gfx_perf.js';
 import { createFire, stepFire } from './gfx_fire.js';
 import { playAction } from './anim3d.js';
 import { upgradeHuman } from './human_anim.js';
+import { updateNpcLife } from './npc_life.js';
 import { createFlora, beginFlora, addFloraCell, commitFlora, upgradeFlora } from './gfx_flora.js';
 import { preloadZone, placeLocationSets, updateSetPieces, attachGear, upgradeBeast } from './asset_manifest.js';
 import { stepLocomotion } from './loco.js';
@@ -195,7 +196,7 @@ export function renderFrame(ctx, snap, dt) {
 
 // Environnement par frame (appelé par main) : uniforms globaux, caméra cinématique, lumière Z1-Z5, fondus. Hors liste d'exports figée.
 renderFrame.world = (ctx, s, p, dt, shake = 0) => {
-  ctx.grid = s.grid;
+  ctx.grid = s.grid; ctx.combatOn = !!s.combat;
   stepPerf(ctx, dt, (t) => { setQualityTier(ctx, t); s.settings.tier = t; }); // garde 60 FPS : baisse auto du Tier
   updateWorldUniforms(s, dt);
   updateCamera.frame(ctx, s, p); if (updateCamera(ctx, p.gridX * 2, p.gridY * 2, dt, shake)) resize(ctx);
@@ -205,5 +206,6 @@ renderFrame.world = (ctx, s, p, dt, shake = 0) => {
   updateSetPieces(ctx, p.gridX * 2, p.gridY * 2, dt, ctx.onIndoor); stepFire(ctx); // feux vivants : flammes, braises, fumée
   if (ctx.onAudioFrame) ctx.onAudioFrame(s, dt, p.gridX * 2, p.gridY * 2);
   stepVfx(ctx.vfx, dt, ctx.tier, s.weather, GLOBAL_UNIFORMS.uWinterFactor.value); stepPhysicsFx(ctx.phys, dt, s.blocked); stepFloatingTexts(ctx.floatText, dt);
+  updateNpcLife(ctx, s, p, dt); // PNJ : routines -> clips, regard, barks
   upgradeFlora(ctx); // .glb Grok arrivés : remplacent les replis procéduraux de la végétation
 };

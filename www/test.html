@@ -19,7 +19,7 @@ globalThis.__ENCHANTIA_TEST__ = true;
 const SRC = './src/';
 const CORE = ['state', 'biome', 'grid', 'data_world', 'data_gear', 'progression', 'combat', 'crafting', 'building', 'ecology', 'domain', 'explore', 'family', 'locations', 'life'];
 const ALL = [...CORE, 'main', 'sim_worker', 'lan', 'save', 'native_bridge', 'render3d', 'anim3d', 'ui_hud', 'ui_menus', 'ui_views', 'bridge_pvp',
-  'gfx_textures', 'gfx_materials', 'gfx_lighting', 'gfx_postfx', 'gfx_camera', 'gfx_cam_follow', 'gfx_title', 'gfx_props', 'asset_manifest', 'vfx3d', 'vfx_physics', 'vfx_text', 'fx_router', 'anim_blend', 'audio', 'gfx_perf', 'input_move', 'gameplay', 'npc_look', 'gfx_human', 'gfx_flora', 'gfx_flora_bake', 'gfx_atmos', 'audio_amb', 'human_rig', 'human_anim', 'combat_flow', 'ui_combat', 'gfx_fire', 'interact', 'interact_fx', 'ui_dialog', 'loco', 'inventory', 'ui_inventory', 'ui_icons'];
+  'gfx_textures', 'gfx_materials', 'gfx_lighting', 'gfx_postfx', 'gfx_camera', 'gfx_cam_follow', 'gfx_title', 'gfx_props', 'asset_manifest', 'vfx3d', 'vfx_physics', 'vfx_text', 'fx_router', 'anim_blend', 'audio', 'gfx_perf', 'input_move', 'gameplay', 'npc_look', 'gfx_human', 'gfx_flora', 'gfx_flora_bake', 'gfx_atmos', 'audio_amb', 'human_rig', 'human_anim', 'combat_flow', 'ui_combat', 'gfx_fire', 'interact', 'interact_fx', 'ui_dialog', 'loco', 'inventory', 'ui_inventory', 'ui_icons', 'npc_routine', 'npc_barks', 'npc_life'];
 const EXPORTS = {
   main: 'appState startGame resumeFromSleep pauseGpuForMenu', sim_worker: 'genMacroWorld stepOffscreenLod1',
   state: 'createWorldState getNpc setNpc dispatchIntent getRenderSnapshot drainSimEvents recordWeaponUse recordSpellUse createPrng hash2D nextItemUid NPC_STRIDE_64',
@@ -69,7 +69,8 @@ const EXPORTS = {
   audio_amb: 'stepAmbience', human_rig: 'loadHumanGlb humanPieces humanTints humanMorphs buildRiggedHuman humanClips', human_anim: 'upgradeHuman',
   combat_flow: 'PACE pickAiTarget aiStep myTurn combatMoveTo combatAim stepCombatFlow feedCombatEvents', ui_combat: 'combatName drawCombatUi combatBanner combatLog showAim',
   inventory: 'ITEM_SLOTS itemInfo listInventory gearStats equipItem unequipSlot useItem dropItem grantStarterKit', ui_inventory: 'refreshPlayerMesh renderInventory', ui_icons: 'MAT_COLOR iconSvg', gfx_fire: 'FIRE_ANCHORS createFire stepFire',
-  interact: 'seedStarterLoot findWorldObject useWorldObject', interact_fx: 'actInteract stepInteractFx', ui_dialog: 'openDialog closeDialog stepDialog'
+  interact: 'seedStarterLoot findWorldObject useWorldObject', interact_fx: 'actInteract stepInteractFx', ui_dialog: 'openDialog closeDialog stepDialog',
+  npc_routine: 'scheduleAct stepNpcRoutines npcActivity', npc_barks: 'pickBark createBarks showBark stepBarks', npc_life: 'activityClip updateNpcLife'
 };
 const HAS_DOM = typeof document !== 'undefined' && !globalThis.__NODE__;
 const results = [];
@@ -285,6 +286,25 @@ await test('PNJ : apparences déterministes et variées (rôles, coiffes, tenues
     roles.add(a.role); heads.add(a.head); sig.add([a.skin, a.hair.style, a.hair.color, a.head, a.shirt, a.over, a.cloak].join());
   }
   assert(roles.size >= 12 && heads.size >= 9 && sig.size > 300, `variété ${roles.size}/${heads.size}/${sig.size}`);
+});
+await test('PNJ vivants : emploi du temps, marche vers le travail, sommeil, pause près du joueur', async () => {
+  const R = await import(SRC + 'npc_routine.js'), s = createWorldState(777); s.blocked = () => false;
+  assert(R.scheduleAct('civil', 3 * 60, 1, 7) === 'sleep' && R.scheduleAct('civil', 10 * 60, 1, 7) === 'work' && R.scheduleAct('civil', 20 * 60, 1, 7) === 'social', 'civil');
+  assert(R.scheduleAct('guard', 23 * 60, 2, 7) === 'watch' && R.scheduleAct('civil', 10 * 60, 1, 7, 2) === 'shelter', 'garde de nuit / pluie');
+  const p = spawn(s, { gridX: 0, gridY: 0, bitFlags: FL.PLAYER }); s.playerIdx = p;
+  const smith = spawn(s, { gridX: 10, gridY: 10, faction: 1, bitFlags: FL.CIVIL, primaryDisc: 4 });
+  s.minute = 10 * 60; let walked = 0;
+  for (let t = 0; t < 200; t++) { s.tick++; walked += R.stepNpcRoutines(s); }
+  let a = R.npcActivity(s, smith); assert(a.act === 'work' && a.role === 'smith' && a.arrived, 'arrivé à la forge ' + JSON.stringify(a));
+  s.minute = 23 * 60; for (let t = 0; t < 200; t++) { s.tick++; R.stepNpcRoutines(s); }
+  const n = getNpc(s, smith); a = R.npcActivity(s, smith);
+  assert(a.act === 'sleep' && n.gridX === 10 && n.gridY === 10 && n.bitFlags & FL.ASLEEP, 'rentré dormir');
+  s.minute = 10 * 60; setNpc(s, p, { gridX: 9, gridY: 10 }); const before = getNpc(s, smith);
+  for (let t = 0; t < 60; t++) { s.tick++; R.stepNpcRoutines(s); }
+  const after = getNpc(s, smith); assert(after.gridX === before.gridX && after.gridY === before.gridY && !(after.bitFlags & FL.ASLEEP), 'pause pour parler');
+  const L = await import(SRC + 'npc_life.js'), B = await import(SRC + 'npc_barks.js');
+  assert(L.activityClip({ act: 'work', role: 'smith', arrived: true }, 0, false) === 'forge_hammer' && L.activityClip({ act: 'sleep', arrived: true }, 0, true) === 'sleep_curled', 'clips');
+  assert(B.pickBark({ role: 'guard', act: 'watch', hour: 23, weather: 0, hostile: false, h: 5 }).length > 2 && B.pickBark.chat(3).length === 2, 'barks');
 });
 await test('Locomotion : vitesse réelle, arrivée sans dépassement, sol lissé', async () => {
   const L = await import(SRC + 'loco.js'), h = new Float32Array(4096); h[(5 << 6) | 6] = 0.9;
