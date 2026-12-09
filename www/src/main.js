@@ -56,7 +56,7 @@ function buildMeshes(app) {
   for (let i = 0; i < s.npcCount; i++) {
     const n = getNpc(s, i, N);
     if (ctx.entityMeshes.has(n.entityId)) continue;
-    const m = buildEntityMesh(n, { beast: !!(n.bitFlags & FL.BEAST), kind: ['wolf', 'boar', 'bear', 'stag'][n.beastVar & 3] });
+    const m = buildEntityMesh(n, { beast: !!(n.bitFlags & FL.BEAST), kind: ['wolf', 'boar', 'bear', 'stag'][n.beastVar & 3], ext: s.ext[i] });
     m.position.set(n.gridX * 2, 0, n.gridY * 2);
     if ((n.ageLife & 7) < 3) m.scale.multiplyScalar(0.55 + (n.ageLife & 7) * 0.15);
     ctx.scene.add(m); ctx.entityMeshes.set(n.entityId, m);
