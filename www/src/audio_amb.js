@@ -89,9 +89,19 @@ export function stepAmbience(A, x, z, zone, hour, weather, fire, dt) { // fire =
     if (SHOTS[key] && A.shot && shotReady(A, SHOTS[key])) { const a = rnd() * 6.283, d = key === 'wolf' ? 13 + rnd() * 4 : 6 + rnd() * 6; A.shot(SHOTS[key], x + Math.cos(a) * d, z + Math.sin(a) * d, 1); continue; }
     PLAY[key](A, out(A, x, z, key === 'bell' ? 30 : key === 'wolf' ? 26 : 0, key === 'gust' ? 0.5 : 1), A.ctx.currentTime + 0.05);
   }
-  if (fire && (fire[0] - x) ** 2 + (fire[2] - z) ** 2 < 100 && (S.fireT -= dt) <= 0) { // feu de camp à < 10 m : crépitements
-    S.fireT = 0.15 + rnd() * 0.5; const g = out(A, fire[0], fire[2], -1, 0.9);
-    for (let k = 0; k < 3; k++) noise(A, g, A.ctx.currentTime + k * 0.05 * rnd(), 0.03, 2500 + rnd() * 2500, 4, 0.5);
+  const fd = fire ? Math.sqrt((fire[0] - x) ** 2 + (fire[2] - z) ** 2) : 99; roar(A, fire, fd);
+  if (fd < 12 && (S.fireT -= dt) <= 0) { // feu à < 12 m : crépitements (petits claquements + éclat de bûche de temps en temps)
+    S.fireT = 0.08 + rnd() * 0.3; const g = out(A, fire[0], fire[2], -1, 0.9 * (1 - fd / 14)), t = A.ctx.currentTime;
+    for (let k = 0, n = 2 + (rnd() * 4 | 0); k < n; k++) noise(A, g, t + rnd() * 0.22, 0.015 + rnd() * 0.03, 1800 + rnd() * 4200, 5, 0.35 + rnd() * 0.4);
+    if (rnd() < 0.12) noise(A, g, t + 0.1, 0.06, 700 + rnd() * 500, 2, 0.9, 0.5);
   }
+}
+function roar(A, fire, d) { // souffle grave continu du feu (bruit filtré en boucle), volume selon la distance
+  const c = A.ctx; let r = S.roar;
+  if (!r) { if (!fire || d > 14 || !A.noise) return; const s = c.createBufferSource(), lp = c.createBiquadFilter(), g = c.createGain(), p = c.createPanner();
+    s.buffer = A.noise; s.loop = true; lp.type = 'lowpass'; lp.frequency.value = 420; g.gain.value = 0; p.panningModel = 'equalpower'; p.refDistance = 6; p.rolloffFactor = 0.6;
+    s.connect(lp); lp.connect(g); g.connect(p); p.connect(A.amb); s.start(); r = S.roar = { g, p, lp }; }
+  if (fire) { r.p.positionX.value = fire[0]; r.p.positionY.value = 4; r.p.positionZ.value = fire[2]; }
+  r.lp.frequency.setTargetAtTime(380 + rnd() * 160, c.currentTime, 0.2); r.g.gain.setTargetAtTime(fire && d < 14 ? 0.5 * (1 - d / 14) : 0, c.currentTime, 0.6);
 }
 stepAmbience.events = EVENTS; stepAmbience.loops = L;
