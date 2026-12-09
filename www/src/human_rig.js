@@ -1,0 +1,138 @@
+// www/src/human_rig.js — Humains riggés (human_base_m/f + pièces hm_*) : chargement, liaison par nom d'os, teintes _region, morphs, os Cape.
+// Repli : si le corps .glb manque, rien n'est construit et le procédural (gfx_human.js) reste affiché.
+import * as THREE from '../vendor/three.module.min.js';
+import { GLTFLoader } from '../vendor/GLTFLoader.js';
+import { clone as cloneSkinned } from '../vendor/SkeletonUtils.js';
+import { patchDarkDioramaMaterial } from './gfx_materials.js';
+
+const cache = new Map(), REG10 = new Map(), SPHERE = new THREE.Sphere(new THREE.Vector3(0, 0.9, 0), 1.3); // sphère fixe : poses couchées comprises
+let loader = null;
+const HIDE_HAIR = /^(hood|cowl|kettle|nasal|horned|skullcap|fur)$/;
+const METAL = /iron|plate|mail|blade|metal|steel/i, SOFT = /leather|strap|fittings|cloth|glass/i;
+
+export function loadHumanGlb(key) { // { scene, clips } | null (404 : repli silencieux)
+  if (cache.has(key)) return cache.get(key);
+  if (!loader) loader = new GLTFLoader();
+  const p = new Promise((res) => {
+    if (typeof document === 'undefined') return res(null);
+    loader.load(`./models/${key}.glb`, (g) => res({ scene: g.scene, clips: g.animations || [] }), undefined, () => res(null));
+  });
+  cache.set(key, p);
+  return p;
+}
+
+export function humanPieces(L) { // champs look (npc_look.js) -> clés hm_* (table 4.2 du brief Bloc 4)
+  const f = L.sex ? '_f' : '', P = [], head = L.head && L.head !== 'none' ? L.head : null, hair = L.hair && L.hair.style, a = L.armor | 0;
+  if (head) P.push('hm_' + head);
+  if (hair && hair !== 'bald' && !(head && HIDE_HAIR.test(head))) P.push('hm_hair_' + (hair === 'topknot' && /^(cap|bandana)$/.test(head) ? 'short' : hair));
+  if (L.beard && L.beard !== 'none') P.push('hm_beard_' + L.beard);
+  if (L.over && L.over !== 'none') P.push('hm_' + L.over + (L.over === 'robe' ? f : ''));
+  if (a === 1) P.push('hm_gambeson' + f); else if (a === 2) P.push('hm_mail' + f, 'hm_pauldrons_leather'); else if (a >= 3) P.push('hm_plate', 'hm_pauldrons_plate', 'hm_greaves');
+  if (L.gloves) P.push('hm_gloves');
+  if (L.cloak) P.push(L.fur ? 'hm_cloak_fur' : 'hm_cloak');
+  if (L.back && L.back !== 'none') P.push('hm_' + L.back);
+  if (L.tool) P.push('hm_tool_' + L.tool);
+  return P;
+}
+
+export function humanTints(L) { // _region 0..10 -> teinte (couleurs linéaires)
+  const c = (h) => new THREE.Color(h), hair = (L.hair && L.hair.color) || 0x2a2a2a;
+  return [c(L.skin), c(L.bare ? L.skin : L.shirt), c(L.pants), c(L.boots || L.belt), c(hair), c(L.overCol || L.shirt), c(L.metal || 0x7a7e84),
+    c(L.cloak || 0x3a3430), c(L.headCol || L.overCol || L.shirt), c(L.trim || 0x9a7a3a), c(0xffffff)];
+}
+
+export function humanMorphs(L) { // bodyFat / bodyFitness / âge -> influences (même valeur sur corps et pièces)
+  const cl = (v) => Math.max(0, Math.min(1, v)), fat = L.fat ?? 100, fit = L.fit ?? 100;
+  return { Fat: cl((fat - 110) / 120), Thin: cl((90 - fat) / 60), Athletic: cl((fit - 120) / 80), Old: L.old ? 1 : 0, Belly: cl((fat - 140) / 100) * 0.6 };
+}
+
+function tintMaterial(metal, tint) { // matériau par PNJ (uniform uTint[11]) : un seul programme partagé
+  const m = patchDarkDioramaMaterial(new THREE.MeshStandardMaterial({ vertexColors: true, roughness: metal ? 0.42 : 0.88, metalness: metal ? 0.85 : 0.12 }), { rimLight: true });
+  const prev = m.onBeforeCompile, key = m.customProgramCacheKey();
+  m.onBeforeCompile = (sh, r) => {
+    prev(sh, r); sh.uniforms.uTint = { value: tint };
+    sh.vertexShader = 'attribute float _region;\nvarying float vReg;\n' + sh.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\nvReg = _region;');
+    sh.fragmentShader = 'uniform vec3 uTint[11];\nvarying float vReg;\n' + sh.fragmentShader.replace('#include <color_fragment>', '#include <color_fragment>\ndiffuseColor.rgb *= uTint[int(clamp(vReg + .5, 0., 10.))] * .82;');
+  };
+  m.customProgramCacheKey = () => 'hm' + key;
+  m.userData.tint = tint;
+  return m;
+}
+
+function namePath(o) { let p = '', n = o; while (n) { p += n.name + ' '; n = n.parent; } return p; }
+function dress(o, mats, morphs) { // matériau teinté + morphs + ombres (mesh déjà cloné)
+  if (!o.geometry.getAttribute('_region')) { // pièce sans _region : couleur naturelle (10)
+    let a = REG10.get(o.geometry); if (!a) { a = new THREE.BufferAttribute(new Float32Array(o.geometry.attributes.position.count).fill(10), 1); REG10.set(o.geometry, a); }
+    o.geometry.setAttribute('_region', a);
+  }
+  const src = Array.isArray(o.material) ? o.material : [o.material], path = namePath(o);
+  const pick = (m) => (!SOFT.test(path + (m && m.name)) && METAL.test((m && m.name) + ' ' + path) ? mats[1] : mats[0]);
+  o.material = Array.isArray(o.material) ? src.map(pick) : pick(src[0]);
+  o.castShadow = o.receiveShadow = true;
+  if (o.morphTargetDictionary && o.morphTargetInfluences) for (const k in morphs) { const i = o.morphTargetDictionary[k]; if (i !== undefined) o.morphTargetInfluences[i] = morphs[k]; }
+}
+
+const _v = new THREE.Vector3(), _q = new THREE.Quaternion();
+function boneFix(body, morphs) { // les morphs ne déplacent pas les os : recale les épaules (Old, Shoulders, Tall)
+  body.updateMatrixWorld(true);
+  for (const [n, s] of [['UpperArm_L', 1], ['UpperArm_R', -1]]) {
+    const b = body.getObjectByName(n); if (!b || !b.parent) continue;
+    _v.set(s * 0.06 * (morphs.Shoulders || 0), 0.06 * (morphs.Tall || 0) - 0.02 * (morphs.Old || 0), 0.06 * (morphs.Old || 0));
+    if (_v.lengthSq() < 1e-8) continue;
+    b.parent.getWorldQuaternion(_q); b.position.add(_v.applyQuaternion(_q.invert()));
+  }
+}
+
+function bindPiece(src, body, rig, mats, morphs, cape) { // pièce skinnée : squelette reconstruit par nom d'os, boneInverses propres
+  const out = [];
+  src.traverse((o) => {
+    if (!o.isSkinnedMesh) return;
+    const m = o.clone(), bones = o.skeleton.bones.map((b) => (b.name === 'Cape' ? cape : body.getObjectByName(b.name)));
+    if (bones.some((b) => !b)) return;
+    m.bind(new THREE.Skeleton(bones, o.skeleton.boneInverses.map((x) => x.clone())), new THREE.Matrix4());
+    m.name = o.name; dress(m, mats, morphs); m.boundingSphere = SPHERE; rig.add(m); out.push(m);
+  });
+  return out;
+}
+
+function capeBone(src, body) { // os Cape ajouté sous Chest (une fois par instance), piloté par le code (jamais par le mixer)
+  const s = src.getObjectByName('Cape'), chest = body.getObjectByName('Chest'); if (!s || !chest) return null;
+  const cape = new THREE.Bone(); cape.name = 'Cape';
+  cape.position.copy(s.position); cape.quaternion.copy(s.quaternion); cape.scale.copy(s.scale);
+  chest.add(cape); cape.userData.rest = cape.rotation.x;
+  return cape;
+}
+
+function mountTool(src, body, key, mats, morphs) { // outil rigide : origine = paume ; lanterne en main gauche
+  const s = body.getObjectByName(key === 'hm_tool_lantern' ? 'Socket_HandL' : 'Socket_HandR'); if (!s) return null;
+  const mount = new THREE.Object3D(); mount.name = 'ToolMount'; mount.position.copy(s.position); mount.quaternion.copy(s.quaternion); s.parent.add(mount);
+  const t = src.clone(true); t.name = 'Tool';
+  t.traverse((o) => { if (o.isMesh) dress(o, mats, morphs); });
+  mount.add(t);
+  return t;
+}
+
+export function buildRiggedHuman(L, lod) { // Promise<Object3D | null> : corps + pièces liées, prêt pour AnimationMixer
+  const sfx = lod ? '_lod1' : '', bodyKey = (L.sex ? 'human_base_f' : 'human_base_m') + sfx, keys = humanPieces(L);
+  return Promise.all([loadHumanGlb(bodyKey), ...keys.map((k) => loadHumanGlb(k + sfx))]).then(([b, ...pieces]) => {
+    if (!b) return null;
+    const tint = humanTints(L), mats = [tintMaterial(false, tint), tintMaterial(true, tint)], morphs = humanMorphs(L);
+    const body = cloneSkinned(b.scene), hips = body.getObjectByName('Hips'), rig = hips ? hips.parent : body;
+    body.traverse((o) => { if (o.isMesh) { dress(o, mats, morphs); if (o.isSkinnedMesh) o.boundingSphere = SPHERE; if (/^Mesh_(Stump|Prosthetic)_/.test(o.name)) o.visible = false; } });
+    pieces.forEach((p, i) => {
+      if (!p) return;
+      let skinned = false; p.scene.traverse((o) => { skinned = skinned || !!o.isSkinnedMesh; });
+      if (!skinned) { mountTool(p.scene, body, keys[i], mats, morphs); return; }
+      const cape = /^hm_cloak/.test(keys[i]) ? capeBone(p.scene, body) : null;
+      bindPiece(p.scene, body, rig, mats, morphs, cape);
+    });
+    boneFix(body, morphs);
+    body.name = 'Rig' + (lod ? 1 : 0);
+    body.userData = { clips: b.clips, lod: lod ? 1 : 0, cape: body.getObjectByName('Cape'), mats, pieces: keys };
+    return body;
+  });
+}
+
+export function humanClips(L) { // clips LOD0 (les clips du LOD0 jouent tels quels sur le LOD1)
+  return loadHumanGlb(L.sex ? 'human_base_f' : 'human_base_m').then((b) => (b ? b.clips : []));
+}
