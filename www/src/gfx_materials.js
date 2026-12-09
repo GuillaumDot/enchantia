@@ -1,0 +1,144 @@
+// www/src/gfx_materials.js — Matériaux Dark Diorama : uniforms globaux, splatting sol + berges, eau vivante/gel, patch humidité/neige/vent/rim, X-Ray.
+import * as THREE from '../vendor/three.module.min.js';
+import { getTerrainAtlas, makeRadialTexture, makeWaterNormal } from './gfx_textures.js';
+
+export const SURF_MAP = 64; // fenêtre de cases encodée dans uSurfMap (≥ viewCells Tier 2)
+const surfData = new Uint8Array(SURF_MAP * SURF_MAP * 4);
+const surfTex = new THREE.DataTexture(surfData, SURF_MAP, SURF_MAP, THREE.RGBAFormat);
+surfTex.magFilter = surfTex.minFilter = THREE.NearestFilter; surfTex.needsUpdate = true;
+
+export const GLOBAL_UNIFORMS = {
+  uTime: { value: 0 }, uWindVec: { value: new THREE.Vector2(0.35, 0.12) }, uWinterFactor: { value: 0 },
+  uMoisture: { value: 0 }, uNightFactor: { value: 0 }, uWindowGlow: { value: 0 },
+  uSurfMap: { value: surfTex }, uSurfOrigin: { value: new THREE.Vector2() }
+};
+// GridCell Surface (0..8) -> kind d'atlas : grass mud cobble basalt mud(berge) mud(ferme) stone snow wood
+export const SURF_KIND = [2, 1, 0, 4, 1, 1, 7, 5, 6];
+
+export function writeSurfCell(lx, ly, kind, moist01, water, tint) { // appelé par syncChunks (zéro allocation)
+  const i = (((ly & 63) * SURF_MAP) + (lx & 63)) * 4;
+  surfData[i] = kind; surfData[i + 1] = moist01 * 255; surfData[i + 2] = water ? 255 : 0; surfData[i + 3] = tint;
+}
+export function commitSurfMap(ox, oy) { GLOBAL_UNIFORMS.uSurfOrigin.value.set(ox, oy); surfTex.needsUpdate = true; }
+
+const GLSL_COMMON = /* glsl */`
+uniform float uTime, uWinterFactor, uMoisture, uNightFactor, uWindowGlow; uniform vec2 uWindVec, uSurfOrigin; uniform sampler2D uSurfMap;
+varying vec3 vWP; varying vec3 vWN;
+float h21(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
+float vn2(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3. - 2. * f);
+  return mix(mix(h21(i), h21(i + vec2(1, 0)), f.x), mix(h21(i + vec2(0, 1)), h21(i + vec2(1, 1)), f.x), f.y); }
+vec4 cellAt(vec2 wxz) { vec2 c = floor(wxz * .5 + .5); return texture2D(uSurfMap, (mod(c, 64.) + .5) / 64.); }`;
+
+const V_WORLD = /* glsl */`
+vec4 _wp = vec4(transformed, 1.); vec3 _wn = objectNormal;
+#ifdef USE_INSTANCING
+_wp = instanceMatrix * _wp; _wn = mat3(instanceMatrix) * _wn;
+#endif
+_wp = modelMatrix * _wp; vWP = _wp.xyz; vWN = normalize(mat3(modelMatrix) * _wn);`;
+
+const V_SWAY = /* glsl */`
+{ vec3 _o = vec3(0.);
+#ifdef USE_INSTANCING
+_o = instanceMatrix[3].xyz;
+#endif
+float _k = max(0., position.y + .5) * .22, _ph = uTime * (1.6 + length(uWindVec)) + _o.x * .37 + _o.z * .21;
+transformed.xz += uWindVec * _k * (sin(_ph) * .6 + sin(_ph * 2.3) * .25 + .5); }`;
+
+// Humidité + neige d'orientation + fenêtres + rim : appliqué à la couleur diffuse et à la rugosité.
+const F_WEATHER = /* glsl */`
+float _wet = clamp(max(uMoisture, cellAt(vWP.xz).g * .6), 0., 1.);
+diffuseColor.rgb *= mix(1., .72, _wet);
+float _snow = smoothstep(.55, .85, vWN.y) * uWinterFactor * (.85 + .15 * vn2(vWP.xz * 3.));
+diffuseColor.rgb = mix(diffuseColor.rgb, vec3(.70, .73, .78), _snow);`;
+
+function hook(shader, extra) {
+  Object.assign(shader.uniforms, GLOBAL_UNIFORMS, extra || {});
+  shader.vertexShader = shader.vertexShader.replace('#include <common>', '#include <common>\n' + GLSL_COMMON);
+  shader.fragmentShader = shader.fragmentShader.replace('#include <common>', '#include <common>\n' + GLSL_COMMON);
+}
+
+export function patchDarkDioramaMaterial(material, opts = {}) {
+  const { sway = false, rimLight = false, windows = false } = opts;
+  material.onBeforeCompile = (shader) => {
+    hook(shader);
+    let vs = shader.vertexShader.replace('#include <project_vertex>', '#include <project_vertex>\n' + V_WORLD);
+    if (sway) vs = vs.replace('#include <begin_vertex>', '#include <begin_vertex>\n' + V_SWAY);
+    shader.vertexShader = vs;
+    let fs = shader.fragmentShader.replace('#include <map_fragment>', '#include <map_fragment>\n' + F_WEATHER);
+    if (fs.includes('#include <roughnessmap_fragment>')) {
+      fs = fs.replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\nroughnessFactor = mix(roughnessFactor, .22, _wet) * (1. - _snow * .3);');
+    }
+    let tail = '';
+    if (rimLight) tail += 'outgoingLight += vec3(.32, .46, .62) * pow(1. - clamp(dot(normal, normalize(vViewPosition)), 0., 1.), 3.) * uNightFactor * .55;\n';
+    if (windows) tail += `{ vec2 _f = abs(vWN.x) > .5 ? vWP.zy : vWP.xy; vec2 _g = fract(_f * vec2(.5, .6));
+      float _win = step(.38, _g.x) * step(_g.x, .62) * step(.35, _g.y) * step(_g.y, .7) * step(.3, abs(vWN.x) + abs(vWN.z));
+      outgoingLight += vec3(1., .61, .23) * _win * uWindowGlow * step(.55, h21(floor(_f * .5) + floor(vWP.xz)));
+    }\n`;
+    if (tail) fs = fs.replace('#include <opaque_fragment>', tail + '#include <opaque_fragment>');
+    shader.fragmentShader = fs;
+  };
+  material.customProgramCacheKey = () => `dd${+sway}${+rimLight}${+windows}`;
+  material.userData.darkDiorama = true;
+  return material;
+}
+
+export function createTerrainMaterial() { // splatting : atlas 3x3, jitter bruité aux bordures, berges auto
+  const at = getTerrainAtlas();
+  const m = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.88, metalness: 0, vertexColors: false });
+  m.onBeforeCompile = (shader) => {
+    hook(shader, { uAtlas: { value: at.map }, uAtlasR: { value: at.rough } });
+    shader.vertexShader = shader.vertexShader.replace('#include <project_vertex>', '#include <project_vertex>\n' + V_WORLD);
+    shader.fragmentShader = shader.fragmentShader.replace('#include <common>', '#include <common>\nuniform sampler2D uAtlas, uAtlasR;\n' + /* glsl */`
+vec2 atlasUv(float k, vec2 w) { vec2 t = vec2(mod(k, 3.), 2. - floor(k / 3.)); return (t + .03 + fract(w * .25) * .94) / 3.; }
+vec4 atlasTex(sampler2D s, float k, vec2 w) { vec2 g = w * (.25 * .94 / 3.); return textureGrad(s, atlasUv(k, w), dFdx(g), dFdy(g)); } // pas de couture de mip`)
+      .replace('#include <map_fragment>', /* glsl */`
+vec2 _w = vWP.xz, _j = (vec2(vn2(_w * 1.3), vn2(_w * 1.3 + 17.)) - .5) * .95;
+vec4 _c = cellAt(_w + _j), _c2 = cellAt(_w - _j * .6);
+float _k = floor(_c.r * 255. + .5), _k2 = floor(_c2.r * 255. + .5);
+vec3 _al = mix(atlasTex(uAtlas, _k, _w).rgb, atlasTex(uAtlas, _k2, _w).rgb, .35 * step(.5, abs(_k - _k2)));
+if (_k < 2.5 && _k > 1.5) _al = mix(_al, atlasTex(uAtlas, 3., _w).rgb, smoothstep(.5, .9, _c.g) * .7);
+float _bank = 0.; for (int i = 0; i < 4; i++) { vec2 o = vec2(i == 0 ? .9 : i == 1 ? -.9 : 0., i == 2 ? .9 : i == 3 ? -.9 : 0.); _bank = max(_bank, cellAt(_w + o + _j * .4).b); }
+_bank *= 1. - _c.b;
+_al = mix(_al, atlasTex(uAtlas, 1., _w).rgb * .7, _bank * .8);
+if (_c.a > .5) _al *= _c.a > .9 ? vec3(.9, .25, .2) : vec3(1.3, .7, .4);
+diffuseColor.rgb *= _al * (vWN.y < .5 ? .62 : 1.);
+${F_WEATHER}`)
+      .replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\nroughnessFactor = mix(atlasTex(uAtlasR, _k, _w).g, .22, max(_wet, _bank * .6)) * (1. - _snow * .3);');
+  };
+  m.customProgramCacheKey = () => 'ddTerrain';
+  return m;
+}
+
+export function createWaterMaterial() { // eau vivante (double défilement, écume, pluie) -> gel brillant hivernal
+  const m = new THREE.MeshStandardMaterial({ color: 0x081620, roughness: 0.12, metalness: 0, envMapIntensity: 0.55, normalMap: makeWaterNormal() });
+  m.onBeforeCompile = (shader) => {
+    hook(shader);
+    shader.vertexShader = shader.vertexShader.replace('#include <project_vertex>', '#include <project_vertex>\n' + V_WORLD);
+    shader.fragmentShader = shader.fragmentShader
+      .replace('#include <normal_fragment_maps>', /* glsl */`
+vec2 _u = vWP.xz * .16;
+vec3 _n1 = texture2D(normalMap, _u + vec2(uTime * .021, uTime * .013)).xyz * 2. - 1.;
+vec3 _n2 = texture2D(normalMap, _u * 1.7 - vec2(uTime * .017, -uTime * .026)).xyz * 2. - 1.;
+vec2 _d = (_n1.xy + _n2.xy) * .45 * (1. - uWinterFactor * .9) + _r * _ring * 1.5;
+normal = normalize((viewMatrix * vec4(normalize(vec3(_d.x, 1., _d.y)), 0.)).xyz);`)
+      .replace('#include <map_fragment>', /* glsl */`#include <map_fragment>
+vec2 _cell = floor(vWP.xz * 1.25), _r = fract(vWP.xz * 1.25) - .5; float _t = fract(uTime * .8 + h21(_cell));
+float _ring = smoothstep(.07, 0., abs(length(_r) - _t * .45)) * (1. - _t) * uMoisture * (1. - uWinterFactor) * step(.45, h21(_cell + 3.));
+float _foam = 0.; for (int i = 0; i < 4; i++) { vec2 o = vec2(i == 0 ? .7 : i == 1 ? -.7 : 0., i == 2 ? .7 : i == 3 ? -.7 : 0.); _foam = max(_foam, 1. - cellAt(vWP.xz + o).b); }
+_foam *= (.55 + .45 * sin(uTime * 1.7 + vn2(vWP.xz * 2.) * 6.)) * (1. - uWinterFactor);
+float _ice = smoothstep(.6, .95, uWinterFactor);
+diffuseColor.rgb = mix(diffuseColor.rgb + _foam * .22 + _ring * .12, vec3(.36, .43, .5), _ice);`)
+      .replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\nroughnessFactor = mix(.12 + _foam * .5, .18, _ice);');
+  };
+  m.customProgramCacheKey = () => 'ddWater';
+  return m;
+}
+
+export function createContactShadowMaterial() { // disque radial sombre (Tier 0+)
+  return new THREE.MeshBasicMaterial({ map: makeRadialTexture(64, 0.05, 0.75), transparent: true, depthWrite: false, color: 0x000000, fog: false,
+    polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 });
+}
+
+export function createXRaySilhouetteMaterial(colorHex = 0x7fb0ff, opacity = 0.42) { // unités derrière toits/murs/arbres
+  return new THREE.MeshBasicMaterial({ color: colorHex, opacity, transparent: true, depthFunc: THREE.GreaterDepth, depthWrite: false, fog: false, toneMapped: false });
+}

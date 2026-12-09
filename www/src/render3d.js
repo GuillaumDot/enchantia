@@ -1,38 +1,62 @@
-// www/src/render3d.js — IRenderEngine Three.js r170 « Dark Diorama » (InstancedMeshPool fixe, Zéro-GC).
+// www/src/render3d.js — IRenderEngine Three.js r170 « Dark Diorama » (InstancedMeshPool fixe, Zéro-GC, X-Ray, caméra cinématique).
 import * as THREE from '../vendor/three.module.min.js';
 import { QUALITY_TIERS, MATH_CAPS } from './data_world.js';
 import { getCell } from './grid.js';
+import { createTerrainMaterial, createWaterMaterial, patchDarkDioramaMaterial, createContactShadowMaterial, createXRaySilhouetteMaterial, writeSurfCell, commitSurfMap, SURF_KIND } from './gfx_materials.js';
+import { createLighting, setLightingTier, updateLighting, updateWorldUniforms } from './gfx_lighting.js';
+import { createPostFx } from './gfx_postfx.js';
+import { createCameraRig, updateCamera, setZoomTier, trackTransitions } from './gfx_camera.js';
 
-const MAX_VIEW = 44, POOL = MAX_VIEW * MAX_VIEW, PROPS = 900;
-const SURF_COL = [0x2c3a22, 0x4a3a28, 0x5d5545, 0x4d4b48, 0x0e1f2b, 0x3f3121, 0x6b5b38, 0xc7cdd4, 0x3a2e25];
-const ZOOMS = [0.55, 0.75, 1, 1.35, 1.8];
+const MAX_VIEW = 44, POOL = MAX_VIEW * MAX_VIEW, PROPS = 900, SHADOWS = 64, XRAY_MAX = 16, BUBBLE2 = 15 * 15;
+const ZOOMS = [0.6, 0.85, 1.1, 1.4, 1.8];
 const _m = new THREE.Matrix4(), _p = new THREE.Vector3(), _q = new THREE.Quaternion(), _s = new THREE.Vector3(), _c = new THREE.Color();
 const _off = new THREE.Vector3();
+const XRAY_DEF = { xray_ally: [0x6fb3ff, 0.45], xray_enemy: [0xff4a3a, 0.5], xray_interactive: [0xf0c060, 0.4] };
+
+function inst(geo, mat, n, cast, recv) {
+  const m = new THREE.InstancedMesh(geo, mat, n);
+  m.instanceMatrix.setUsage(THREE.DynamicDrawUsage); m.count = 0; m.frustumCulled = false; m.castShadow = cast; m.receiveShadow = recv;
+  return m;
+}
+
+function xrayMat(hex, op) { // silhouette tirée de 0.6 m vers la caméra : pas d'auto-occlusion du corps
+  const m = createXRaySilhouetteMaterial(hex, op);
+  m.onBeforeCompile = (sh) => { sh.vertexShader = sh.vertexShader.replace('#include <project_vertex>', '#include <project_vertex>\nmvPosition.z += .6; gl_Position = projectionMatrix * mvPosition;'); };
+  return m;
+}
+
+function loadXrayStyles(ctx) { // combat_text_styles.json (Grok) : xray_ally / xray_enemy / xray_interactive, sinon défauts
+  if (typeof fetch === 'undefined') return;
+  fetch('./assets/combat_text_styles.json').then((r) => (r.ok ? r.json() : null)).then((j) => {
+    if (!j) return;
+    ['xray_ally', 'xray_enemy', 'xray_interactive'].forEach((k, i) => {
+      const v = j[k]; if (!v) return;
+      const mat = ctx.xray[i]; mat.color.set(typeof v === 'string' ? v : v.color || mat.color);
+      if (typeof v === 'object' && v.opacity != null) mat.opacity = +v.opacity;
+    });
+  }).catch(() => {});
+}
 
 export function initRenderer(canvas, opts = {}) {
   const renderer = new THREE.WebGLRenderer({ canvas, antialias: false, powerPreference: 'high-performance', alpha: false });
-  renderer.outputColorSpace = THREE.SRGBColorSpace;
-  renderer.setClearColor(0x07080b, 1);
+  renderer.outputColorSpace = THREE.SRGBColorSpace; renderer.autoClear = false;
   const scene = new THREE.Scene();
-  scene.fog = new THREE.Fog(0x07080b, 38, 92);
   const camera = new THREE.OrthographicCamera(-20, 20, 12, -12, 0.1, 400);
-  scene.add(new THREE.HemisphereLight(0x9aa8c0, 0x2a1e14, 1.1));
-  const sun = new THREE.DirectionalLight(0xffe2c0, 1.1);
-  sun.position.set(30, 60, 20); scene.add(sun); scene.add(sun.target);
-  const lantern = new THREE.PointLight(0xffa850, 2.2, 18, 1.6);
-  scene.add(lantern);
-  const terrain = new THREE.InstancedMesh(new THREE.BoxGeometry(2, 1, 2), new THREE.MeshLambertMaterial({ color: 0xffffff }), POOL);
-  terrain.instanceMatrix.setUsage(THREE.DynamicDrawUsage); terrain.count = 0; terrain.frustumCulled = false;
-  terrain.setColorAt(0, _c.set(0xffffff));
-  const props = new THREE.InstancedMesh(new THREE.ConeGeometry(0.9, 2.6, 6), new THREE.MeshLambertMaterial({ color: 0x1d2b1a }), PROPS);
-  props.instanceMatrix.setUsage(THREE.DynamicDrawUsage); props.count = 0; props.frustumCulled = false;
-  const structs = new THREE.InstancedMesh(new THREE.BoxGeometry(1.8, 1, 1.8), new THREE.MeshLambertMaterial({ color: 0xffffff }), 256);
-  structs.instanceMatrix.setUsage(THREE.DynamicDrawUsage); structs.count = 0; structs.frustumCulled = false; structs.setColorAt(0, _c.set(0xffffff));
-  scene.add(terrain, props, structs);
+  const box = new THREE.BoxGeometry(2, 1, 2);
+  const terrain = inst(box, createTerrainMaterial(), POOL, false, true);
+  const water = inst(box, createWaterMaterial(), POOL, false, true);
+  const props = inst(new THREE.ConeGeometry(0.9, 2.6, 6), patchDarkDioramaMaterial(new THREE.MeshStandardMaterial({ color: 0x1d2b1a, roughness: 0.92 }), { sway: true }), PROPS, true, true);
+  const structs = inst(new THREE.BoxGeometry(1.8, 1, 1.8), patchDarkDioramaMaterial(new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.85, metalness: 0.05 }), { windows: true }), 256, true, true);
+  const contact = inst(new THREE.PlaneGeometry(1.5, 1.5).rotateX(-Math.PI / 2), createContactShadowMaterial(), SHADOWS, false, false);
+  terrain.setColorAt(0, _c.set(0xffffff)); structs.setColorAt(0, _c.set(0xffffff));
+  scene.add(terrain, water, props, structs, contact);
   const ctx = {
-    renderer, scene, camera, sun, lantern, terrain, props, structs, canvas, zoom: 3, rot: 0, tier: 1, postFx: null, lost: false,
-    focus: new THREE.Vector3(), entityMeshes: new Map(), view: 36, center: { x: 1e9, y: 1e9 }, needsResync: true, time: 0
+    renderer, scene, camera, terrain, water, props, structs, contact, canvas, zoom: 2, rot: 0, tier: 1, postFx: null, post: null, lost: false,
+    focus: new THREE.Vector3(), entityMeshes: new Map(), view: 36, center: { x: 1e9, y: 1e9 }, needsResync: true, time: 0,
+    fires: new Float32Array(32 * 3), fireCount: 0, hmap: new Float32Array(64 * 64), grid: null,
+    xray: [xrayMat(...XRAY_DEF.xray_ally), xrayMat(...XRAY_DEF.xray_enemy), xrayMat(...XRAY_DEF.xray_interactive)]
   };
+  createLighting(ctx); createCameraRig(ctx); loadXrayStyles(ctx);
   ctx.onResize = () => resize(ctx);
   window.addEventListener('resize', ctx.onResize);
   setQualityTier(ctx, opts.tier ?? 1);
@@ -43,14 +67,14 @@ export function initRenderer(canvas, opts = {}) {
 function resize(ctx) {
   const w = ctx.canvas.clientWidth || innerWidth, h = ctx.canvas.clientHeight || innerHeight;
   ctx.renderer.setSize(w, h, false);
-  const a = w / Math.max(1, h), z = ZOOMS[ctx.zoom], hh = 14 / z;
+  const a = w / Math.max(1, h), z = ctx.cam ? ctx.cam.zoomV : ZOOMS[ctx.zoom], hh = 14 / z;
   ctx.camera.left = -hh * a; ctx.camera.right = hh * a; ctx.camera.top = hh; ctx.camera.bottom = -hh;
   ctx.camera.updateProjectionMatrix();
 }
 
-export function setZoomStep(ctx, step) {
+export function setZoomStep(ctx, step) { // compat : 5 crans -> 3 paliers cinématiques
   ctx.zoom = Math.max(0, Math.min(ZOOMS.length - 1, step | 0));
-  resize(ctx);
+  if (ctx.cam) setZoomTier(ctx, Math.round(ctx.zoom / 2)); else resize(ctx);
   return ctx.zoom;
 }
 
@@ -60,7 +84,8 @@ export function setQualityTier(ctx, tier) {
   const q = QUALITY_TIERS[Math.max(0, Math.min(2, tier | 0))];
   ctx.tier = q.id; ctx.view = q.viewCells;
   ctx.renderer.setPixelRatio(Math.min(q.pixelRatio, window.devicePixelRatio || 1));
-  ctx.renderer.shadowMap.enabled = q.shadows;
+  setLightingTier(ctx, q.id);
+  createPostFx(ctx, q.id);
   ctx.needsResync = true;
   resize(ctx);
   return q;
@@ -79,58 +104,97 @@ export function bindContextRecovery(ctx, onRestore) {
 export function syncChunks(ctx, cache, cx, cy, force = false) {
   if (!force && !ctx.needsResync && Math.abs(cx - ctx.center.x) < 4 && Math.abs(cy - ctx.center.y) < 4) return false;
   ctx.center.x = cx; ctx.center.y = cy; ctx.needsResync = false;
-  const half = ctx.view >> 1, C = MATH_CAPS.CELL_M, winter = cache.winter;
-  let n = 0, p = 0, st = 0;
+  const half = ctx.view >> 1, C = MATH_CAPS.CELL_M;
+  let n = 0, w = 0, p = 0, st = 0, fc = 0;
   _q.identity();
   for (let y = cy - half; y < cy + half; y++) for (let x = cx - half; x < cx + half; x++) {
-    const v = getCell(cache, x, y);
-    let surf = v & 15;
-    const h = (v >> 12) & 3, light = (v >> 14) & 7, el = (v >> 4) & 7, water = surf === 4;
-    if (winter && (surf === 0 || surf === 1)) surf = 7;
-    const hy = water ? 0.25 : 0.6 + h * 0.9;
-    _p.set(x * C, hy / 2 - 0.5, y * C); _s.set(1, hy, 1);
-    _m.compose(_p, _q, _s); ctx.terrain.setMatrixAt(n, _m);
-    _c.setHex(el === 2 ? 0x8a3a14 : el === 5 ? 0x4a0d0d : SURF_COL[surf]).multiplyScalar(0.82 + light * 0.035);
-    ctx.terrain.setColorAt(n, _c);
-    n++;
+    const v = getCell(cache, x, y), surf = v & 15;
+    const h = (v >> 12) & 3, light = (v >> 14) & 7, el = (v >> 4) & 7, isWater = surf === 4, moist = (v >> 7) & 7;
+    const hy = isWater ? 0.25 : 0.6 + h * 0.9;
+    _p.set(x * C, hy / 2 - 0.5, y * C); _s.set(1, hy, 1); _m.compose(_p, _q, _s);
+    writeSurfCell(x, y, SURF_KIND[surf] ?? 2, moist / 7, isWater, el === 5 ? 255 : el === 2 ? 160 : 0);
+    ctx.hmap[((y & 63) << 6) | (x & 63)] = hy - 0.5;
+    if (isWater) { ctx.water.setMatrixAt(w++, _m); continue; }
+    ctx.terrain.setMatrixAt(n, _m); ctx.terrain.setColorAt(n++, _c.setScalar(0.9 + light * 0.02));
     if (v >>> 24 && ((v >> 20) & 3) && st < 256) { // structures (murs, portes, feu de camp, meubles)
       const fire = ((v >> 21) & 1) && !((v >> 20) & 1), tall = (v >> 20) & 1;
-      _p.set(x * C, hy + (tall ? 1.5 : 0.25), y * C); _s.set(fire ? 0.4 : 1, tall ? 3 : 0.5, fire ? 0.4 : 1);
+      _p.set(x * C, hy - 0.5 + (tall ? 1.5 : 0.25), y * C); _s.set(fire ? 0.4 : 1, tall ? 3 : 0.5, fire ? 0.4 : 1);
       _m.compose(_p, _q, _s); ctx.structs.setMatrixAt(st, _m); ctx.structs.setColorAt(st++, _c.setHex(fire ? 0xff7a20 : 0x6a5a48));
-    } else if (((v >> 10) & 3) === 2 && p < PROPS && !water) {
+      if (fire && fc < 32) { ctx.fires[fc * 3] = x * C; ctx.fires[fc * 3 + 1] = hy; ctx.fires[fc * 3 + 2] = y * C; fc++; }
+    } else if (((v >> 10) & 3) === 2 && p < PROPS) {
       _p.set(x * C, hy + 0.8, y * C); _s.set(1, 1 + (light & 3) * 0.15, 1);
       _m.compose(_p, _q, _s); ctx.props.setMatrixAt(p++, _m);
     }
   }
-  ctx.terrain.count = n; ctx.props.count = p; ctx.structs.count = st; ctx.structs.instanceMatrix.needsUpdate = true;
-  if (ctx.structs.instanceColor) ctx.structs.instanceColor.needsUpdate = true;
-  ctx.terrain.instanceMatrix.needsUpdate = true; ctx.props.instanceMatrix.needsUpdate = true;
-  if (ctx.terrain.instanceColor) ctx.terrain.instanceColor.needsUpdate = true;
+  commitSurfMap(cx - half, cy - half);
+  ctx.fireCount = fc;
+  ctx.terrain.count = n; ctx.water.count = w; ctx.props.count = p; ctx.structs.count = st;
+  for (const im of [ctx.terrain, ctx.water, ctx.props, ctx.structs]) { im.instanceMatrix.needsUpdate = true; if (im.instanceColor) im.instanceColor.needsUpdate = true; }
   return true;
+}
+
+function groundAt(ctx, wx, wz) { const x = Math.round(wx / 2), z = Math.round(wz / 2); return ctx.hmap[((z & 63) << 6) | (x & 63)]; }
+
+function prepEntity(mesh) { // une seule fois par entité : ombres portées + liste des pièces pour les calques X-Ray
+  const parts = [];
+  mesh.traverse((o) => { if (o.isMesh) { o.castShadow = true; parts.push(o); } });
+  const u = mesh.userData; u.parts = parts;
+  u.xrayBit = u.faction === 0 ? 2 : u.hostile ? 4 : 16;
+  return parts;
+}
+
+function drawPasses(ctx) { // 1) scène  2) silhouettes X-Ray alliés / ennemis / interactifs (GreaterDepth)
+  const r = ctx.renderer, sc = ctx.scene, cam = ctx.camera;
+  r.clear();
+  cam.layers.mask = 1; r.render(sc, cam);
+  if (ctx.xrayCount) {
+    for (let i = 0; i < 3; i++) { cam.layers.mask = i === 0 ? 2 : i === 1 ? 4 : 16; sc.overrideMaterial = ctx.xray[i]; r.render(sc, cam); }
+    sc.overrideMaterial = null; cam.layers.mask = 1;
+  }
 }
 
 export function renderFrame(ctx, snap, dt) {
   if (ctx.lost) return;
   ctx.time += dt;
+  let cs = 0, xr = 0;
+  const fx = ctx.cam ? ctx.cam.focusX : ctx.focus.x, fz = ctx.cam ? ctx.cam.focusZ : ctx.focus.z;
   if (snap) {
     for (let i = 0; i < snap.count; i++) {
       const mesh = ctx.entityMeshes.get(snap.meta[i * 2]);
       if (!mesh) continue;
+      const u = mesh.userData, parts = u.parts || prepEntity(mesh);
       const tx = snap.pos[i * 3], tz = snap.pos[i * 3 + 2], k = Math.min(1, dt * 10);
       const dx = tx - mesh.position.x, dz = tz - mesh.position.z;
       if (dx * dx + dz * dz > 0.0004) mesh.rotation.y = Math.atan2(dx, dz);
       mesh.position.x += dx * k; mesh.position.z += dz * k;
-      mesh.visible = ((snap.meta[i * 2 + 1] >>> 24) & 1) === 1 || mesh.userData.keepVisible === true;
-      if (mesh.userData.tick) mesh.userData.tick(dt, mesh);
+      mesh.position.y += (groundAt(ctx, mesh.position.x, mesh.position.z) - mesh.position.y) * k;
+      mesh.visible = ((snap.meta[i * 2 + 1] >>> 24) & 1) === 1 || u.keepVisible === true;
+      if (u.tick) u.tick(dt, mesh);
+      const ex = mesh.position.x - fx, ez = mesh.position.z - fz, near = mesh.visible && ex * ex + ez * ez < BUBBLE2;
+      const mask = near && xr < XRAY_MAX ? 1 | u.xrayBit : 1;
+      if (mask !== 1) xr++;
+      if (u.mask !== mask) { u.mask = mask; for (let j = 0; j < parts.length; j++) parts[j].layers.mask = mask; }
+      if (mesh.visible && cs < SHADOWS && ex * ex + ez * ez < 900) {
+        _p.set(mesh.position.x, mesh.position.y + 0.03, mesh.position.z); _s.setScalar(mesh.scale.x);
+        _m.compose(_p, _q.identity(), _s); ctx.contact.setMatrixAt(cs++, _m);
+      }
     }
   }
+  ctx.contact.count = cs; ctx.contact.instanceMatrix.needsUpdate = true; ctx.xrayCount = xr;
   const rotA = ctx.rot * Math.PI / 2 + Math.PI / 4;
   _off.set(Math.sin(rotA) * 40, 46, Math.cos(rotA) * 40);
   ctx.camera.position.copy(ctx.focus).add(_off);
   ctx.camera.lookAt(ctx.focus);
-  ctx.lantern.position.set(ctx.focus.x, 3.2, ctx.focus.z);
-  ctx.lantern.intensity = 2.0 + Math.sin(ctx.time * 9) * 0.12 + Math.sin(ctx.time * 23) * 0.06;
-  ctx.sun.target.position.copy(ctx.focus);
   if (ctx.postFx) ctx.postFx(ctx.renderer, ctx.scene, ctx.camera, dt);
-  else ctx.renderer.render(ctx.scene, ctx.camera);
+  else if (ctx.post) ctx.post.render(() => drawPasses(ctx));
+  else drawPasses(ctx);
 }
+
+// Environnement par frame (appelé par main) : uniforms globaux, caméra cinématique, lumière Z1-Z5, fondus. Hors liste d'exports figée.
+renderFrame.world = (ctx, s, p, dt, shake = 0) => {
+  ctx.grid = s.grid;
+  updateWorldUniforms(s, dt);
+  if (updateCamera(ctx, p.gridX * 2, p.gridY * 2, dt, shake)) resize(ctx);
+  updateLighting(ctx, s, p.zone || 1, dt);
+  trackTransitions(ctx, p.zone || 1, (getCell(s.grid, p.gridX, p.gridY) >> 23) & 1);
+};
