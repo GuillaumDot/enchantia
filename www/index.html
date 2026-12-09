@@ -17,6 +17,8 @@
 html, body { margin: 0; height: 100%; background: var(--bg); color: var(--ink); font: 14px/1.35 Georgia, 'Times New Roman', serif; overflow: hidden; overscroll-behavior: none; touch-action: none; }
 #game { position: fixed; inset: 0; width: 100vw; height: 100vh; display: block; }
 #welcome { position: fixed; inset: 0; background: #000; display: flex; flex-direction: column; align-items: center; justify-content: center; z-index: 50; gap: 18px; }
+#welcome::after { content: ''; position: fixed; inset: 0; z-index: 1; pointer-events: none; background: radial-gradient(ellipse at center, rgba(7,8,11,0) 35%, rgba(7,8,11,.78) 100%); }
+#welcome > :not(canvas) { position: relative; z-index: 2; text-shadow: 0 2px 12px #000; }
 #welcome h1 { font-weight: normal; letter-spacing: .12em; margin: 0; font-size: 28px; }
 #welcome p { color: var(--dim); margin: 0; animation: pulse 2s infinite; }
 #choices { display: flex; gap: 14px; }

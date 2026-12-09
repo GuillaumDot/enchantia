@@ -4,6 +4,8 @@ import { createWorldState, getNpc, setNpc, dispatchIntent, getRenderSnapshot, dr
 import { getCell, checkClearance } from './grid.js';
 import { generateUniqueNpcProfile } from './progression.js';
 import { initRenderer, renderFrame, syncChunks, setQualityTier, bindContextRecovery } from './render3d.js';
+import { consumeDrag, recenterOn, fadeTransition } from './gfx_camera.js';
+import { startTitleDiorama } from './gfx_title.js';
 import { buildEntityMesh, playAction, playWakeUp, spawnBloodDecal, applyDismembermentVisual } from './anim3d.js';
 import { initHud, updateHud, showAnatomyWheel, setTouchOffset } from './ui_hud.js';
 import { openWindow } from './ui_menus.js';
@@ -64,7 +66,7 @@ function onEvents(app) {
     if (e.t === 'hitstop') appState.hitstop = e.ms / 1000;
     else if (e.t === 'shake') appState.shake = e.k;
     else if (e.t === 'haptic') hapticTap(e.style);
-    else if (e.t === 'hit') { resolveSoundAsset(e.crit ? 'crit' : 'hit')(); const m = meshes.get(e.d + 1); if (m) { playAction(m, 'hit'); spawnBloodDecal(app.ctx.scene, m.position.x, m.position.z, s.settings.gore); applyDismembermentVisual(m, getNpc(s, e.d, N).injuryFlags, app.ctx.scene); } const a = meshes.get(e.a + 1); if (a) playAction(a, 'attack'); }
+    else if (e.t === 'hit') { resolveSoundAsset(e.crit ? 'crit' : 'hit')(); const m = meshes.get(e.d + 1); if (m) { playAction(m, 'hit'); spawnBloodDecal(app.ctx.scene, m.position.x, m.position.z, s.settings.gore); applyDismembermentVisual(m, getNpc(s, e.d, N).injuryFlags, app.ctx.scene); } const a = meshes.get(e.a + 1); if (a) { playAction(a, 'attack'); if (e.a !== s.playerIdx) recenterOn(app.ctx, a.position.x, a.position.z); } }
     else if (e.t === 'miss') resolveSoundAsset('miss')();
     else if (e.t === 'death') { const m = meshes.get(e.idx + 1); if (m) { m.userData.keepVisible = true; playAction(m, 'die'); } if (e.idx === s.playerIdx) handleSuccession(s, e.idx); }
     else if (e.t === 'spawn') buildMeshes(app);
@@ -103,6 +105,7 @@ function hostileAt(s, x, y) {
 }
 
 function onTap(app, ev) {
+  if (consumeDrag(app.ctx)) return; // glissement caméra, pas un tap
   const s = app.state, ctx = app.ctx, r = ctx.canvas.getBoundingClientRect();
   const V = ctx.focus.constructor, nx = ((ev.clientX - r.left) / r.width) * 2 - 1, ny = -(((ev.clientY - app.hud.offset - r.top) / r.height) * 2 - 1);
   const a = new V(nx, ny, -1).unproject(ctx.camera), b = new V(nx, ny, 1).unproject(ctx.camera), k = (0.1 - a.y) / (b.y - a.y);
@@ -129,9 +132,8 @@ function frame(t) {
   while (app.acc >= 0.1) { app.acc -= 0.1; simStep(app); }
   onEvents(app);
   const p = getNpc(s, s.playerIdx, N), ctx = app.ctx;
-  ctx.focus.set(p.gridX * 2 + Math.sin(t * 0.09) * app.shake, 0, p.gridY * 2); app.shake *= 0.85; // micro-shake visuel
+  renderFrame.world(ctx, s, p, dt, s.settings.shake === false ? 0 : app.shake); app.shake *= 0.85; // caméra cinématique, lumière Z1-Z5, météo
   syncChunks(ctx, s.grid, p.gridX, p.gridY);
-  ctx.sun.intensity = s.minute > 360 && s.minute < 1200 ? 1.1 : 0.15;
   renderFrame(ctx, getRenderSnapshot(s), dt);
   if ((app.lod += dt) > 2 && app.worker && !app.lodBusy) { app.lod = 0; app.lodBusy = true; const buf = s.npcBuf.slice(0); app.worker.postMessage({ cmd: 'stepOffscreenLod1', npcBuf: buf, count: s.npcCount, seed: s.seed, tick: s.tick, px: p.gridX, py: p.gridY }, [buf]); }
   hudView(app, p);
@@ -200,6 +202,7 @@ async function boot() {
   crashGuard();
   const w = $('welcome');
   if (!w) return;
+  const title = startTitleDiorama(w); // diorama 3D temps réel derrière le menu
   w.addEventListener('pointerup', async function first() {
     w.removeEventListener('pointerup', first);
     await unlockAudio(); requestPersistentStorage(); lockLandscape(); hapticTap();
@@ -207,7 +210,8 @@ async function boot() {
     const has = await loadLocalTlv().catch(() => null);
     $('resume').disabled = !has;
   });
-  $('create').onclick = (e) => { e.stopPropagation(); w.remove(); startGame('new'); };
-  $('resume').onclick = (e) => { e.stopPropagation(); w.remove(); startGame('resume'); };
+  const go = (mode) => (e) => { e.stopPropagation(); fadeTransition(() => { title.stop(); w.remove(); startGame(mode); }); };
+  $('create').onclick = go('new');
+  $('resume').onclick = go('resume');
 }
 if (typeof document !== 'undefined' && !globalThis.__ENCHANTIA_TEST__) boot();

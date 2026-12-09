@@ -1,0 +1,131 @@
+// www/src/gfx_lighting.js — Profils Z1-Z5 interpolés, cycle 24 h à 4 clés, ACES + PMREM ciel, budget lumières fixe (1 Dir + 1 Hemi + pool 4/6 Point).
+import * as THREE from '../vendor/three.module.min.js';
+import { GLOBAL_UNIFORMS } from './gfx_materials.js';
+
+export const ZONE_PROFILES = Object.freeze([
+  null,
+  { fog: 0x26303d, density: 0.014, sun: 0xffe6c2 }, { fog: 0x3a352b, density: 0.020, sun: 0xd9c5a0 },
+  { fog: 0x1d2b24, density: 0.024, sun: 0xa8bfb4 }, { fog: 0x2b2726, density: 0.022, sun: 0xd4a37a },
+  { fog: 0x2a333f, density: 0.026, sun: 0xc8dcff }
+]);
+// Clés : h = heure centrale, sun = teinte, si = intensité soleil/lune, hi = hémisphère, sky/gnd, fog = luminosité du brouillard, env
+const KEYS = [
+  { h: 1, sun: 0x9fb4e0, si: 0.25, hi: 0.6, sky: 0x26324a, gnd: 0x0c0e14, fog: 0.42, env: 'night', elev: 0.9 },
+  { h: 6.5, sun: 0xffb985, si: 1.0, hi: 0.7, sky: 0x8a8fa8, gnd: 0x2a2018, fog: 0.85, env: 'dawn', elev: 0.35 },
+  { h: 12.5, sun: 0xfff2e0, si: 1.65, hi: 0.85, sky: 0xa9b6c8, gnd: 0x3a2e22, fog: 1.0, env: 'day', elev: 1.1 },
+  { h: 19, sun: 0xff9a5c, si: 0.75, hi: 0.48, sky: 0x6a5a6a, gnd: 0x22180f, fog: 0.7, env: 'dusk', elev: 0.3 }
+];
+const SHADOW_MAP = [512, 1024, 2048], POINTS = [4, 4, 6];
+const _a = new THREE.Color(), _b = new THREE.Color(), _z = new THREE.Color(), _f = new THREE.Color(), _v = new THREE.Vector3();
+
+function skyCanvas(top, mid, bottom) { // ciel équirectangulaire procédural 512x256
+  const c = document.createElement('canvas'); c.width = 512; c.height = 256;
+  const g = c.getContext('2d'), gr = g.createLinearGradient(0, 0, 0, 256);
+  gr.addColorStop(0, top); gr.addColorStop(0.48, mid); gr.addColorStop(0.52, bottom); gr.addColorStop(1, '#0a0a0c');
+  g.fillStyle = gr; g.fillRect(0, 0, 512, 256);
+  return c;
+}
+const SKY = { dawn: ['#3c4a6a', '#d89a74', '#3a2e26'], day: ['#5a7394', '#b8c4cc', '#4a4236'], dusk: ['#2a2440', '#c0683a', '#2a1e18'], night: ['#05070d', '#1a2236', '#0a0b0e'] };
+
+function envFor(L, key) {
+  if (L.env[key] !== undefined) return L.env[key];
+  const t = new THREE.CanvasTexture(skyCanvas(...SKY[key])); t.mapping = THREE.EquirectangularReflectionMapping; t.colorSpace = THREE.SRGBColorSpace;
+  L.env[key] = L.pmrem.fromEquirectangular(t).texture; t.dispose();
+  if (typeof Image !== 'undefined') { // ciel Grok si déposé (fallback silencieux)
+    const img = new Image();
+    img.onload = () => { const tt = new THREE.Texture(img); tt.mapping = THREE.EquirectangularReflectionMapping; tt.colorSpace = THREE.SRGBColorSpace; tt.needsUpdate = true; L.env[key] = L.pmrem.fromEquirectangular(tt).texture; tt.dispose(); };
+    img.onerror = () => {}; img.src = `./textures/sky_${key}.webp`;
+  }
+  return L.env[key];
+}
+
+export function createLighting(ctx) {
+  const { renderer, scene } = ctx;
+  renderer.toneMapping = THREE.ACESFilmicToneMapping; renderer.toneMappingExposure = 1.05;
+  renderer.shadowMap.type = THREE.PCFSoftShadowMap; renderer.shadowMap.autoUpdate = false;
+  const hemi = new THREE.HemisphereLight(0x9aa8c0, 0x2a1e14, 0.8);
+  const sun = new THREE.DirectionalLight(0xffe2c0, 1.2);
+  sun.castShadow = true; sun.shadow.bias = -0.0008; sun.shadow.normalBias = 0.03;
+  const sc = sun.shadow.camera; sc.left = sc.bottom = -15; sc.right = sc.top = 15; sc.near = 1; sc.far = 120;
+  scene.add(hemi, sun, sun.target);
+  const points = [];
+  for (let i = 0; i < 6; i++) { const p = new THREE.PointLight(i ? 0xff9c3b : 0xffa850, 0, 14, 1.7); p.visible = false; scene.add(p); points.push(p); }
+  scene.fog = new THREE.Fog(0x26303d, 60, 140);
+  const L = { hemi, sun, points, pmrem: new THREE.PMREMGenerator(renderer), env: {}, zone: 1, zf: new THREE.Color(0x26303d), zs: new THREE.Color(0xffe6c2), zd: 0.014, moist: 0, t: 0, frame: 0, tier: 1 };
+  ctx.lighting = L; ctx.sun = sun; ctx.lantern = points[0];
+  return L;
+}
+
+export function setLightingTier(ctx, tier) {
+  const L = ctx.lighting; if (!L) return;
+  L.tier = tier;
+  const s = SHADOW_MAP[tier] || 1024;
+  if (L.sun.shadow.mapSize.x !== s) { L.sun.shadow.mapSize.set(s, s); if (L.sun.shadow.map) { L.sun.shadow.map.dispose(); L.sun.shadow.map = null; } }
+  ctx.renderer.shadowMap.enabled = true;
+  for (let i = 0; i < 6; i++) L.points[i].visible = i < POINTS[tier]; // nombre constant par Tier : pas de recompilation en jeu
+}
+
+function keyBlend(hour) { // renvoie i0, i1, t (cycle circulaire)
+  for (let i = 0; i < 4; i++) {
+    const a = KEYS[i], b = KEYS[(i + 1) & 3], hb = b.h < a.h ? b.h + 24 : b.h, h = hour < a.h ? hour + 24 : hour;
+    if (h >= a.h && h < hb) { const t = (h - a.h) / (hb - a.h); return [i, (i + 1) & 3, t * t * (3 - 2 * t)]; }
+  }
+  return [0, 1, 0];
+}
+
+export function updateWorldUniforms(s, dt) { // horloge/saison/météo -> uniforms globaux (0 allocation)
+  const U = GLOBAL_UNIFORMS, dy = (s.day - 1) % 30, dayK = s.minute / 1440;
+  U.uTime.value += dt;
+  U.uWinterFactor.value = dy >= 20 ? Math.min(1, (dy - 20 + dayK) * 1.5) : dy === 0 && s.day > 1 ? Math.max(0, 1 - dayK * 1.5) : 0;
+  const w = s.weather, target = w === 3 ? 1 : w === 2 ? 0.8 : w === 1 ? 0.35 : w === 4 ? 0.3 : 0.04;
+  U.uMoisture.value += (target - U.uMoisture.value) * Math.min(1, dt * (target > U.uMoisture.value ? 0.25 : 0.02));
+  const wind = w === 3 ? 1.3 : w === 4 ? 1.1 : w === 2 ? 0.6 : 0.3, a = U.uTime.value * 0.05;
+  U.uWindVec.value.set(Math.cos(a) * wind, Math.sin(a * 0.7) * wind * 0.5);
+}
+
+export function updateLighting(ctx, s, zone, dt) {
+  const L = ctx.lighting, U = GLOBAL_UNIFORMS, f = ctx.focus;
+  L.t += dt; L.frame++;
+  const hour = s.minute / 60, [i0, i1, t] = keyBlend(hour), A = KEYS[i0], B = KEYS[i1];
+  const zp = ZONE_PROFILES[Math.max(1, Math.min(5, zone | 0))], k = Math.min(1, dt * 0.6); // transition douce aux frontières
+  L.zf.lerp(_z.setHex(zp.fog), k); L.zs.lerp(_z.setHex(zp.sun), k); L.zd += (zp.density - L.zd) * k;
+  const night = (A.env === 'night' ? 1 - t : B.env === 'night' ? t : 0) + (A.env === 'dusk' || A.env === 'dawn' ? 0.35 * (1 - t) : 0);
+  U.uNightFactor.value = Math.min(1, night);
+  U.uWindowGlow.value = hour >= 17 ? Math.min(1, (hour - 17) / 1.5) : hour < 7 ? Math.min(1, (7 - hour) / 1.5) : 0; // fenêtres #ff9c3b
+  const storm = s.weather === 3 ? 0.55 : s.weather === 2 || s.weather === 1 ? 0.75 : 1;
+  L.sun.color.copy(_a.setHex(A.sun).lerp(_b.setHex(B.sun), t)).multiply(L.zs);
+  L.sun.intensity = (A.si + (B.si - A.si) * t) * storm;
+  L.hemi.color.copy(_a.setHex(A.sky).lerp(_b.setHex(B.sky), t)); L.hemi.groundColor.copy(_a.setHex(A.gnd).lerp(_b.setHex(B.gnd), t));
+  L.hemi.intensity = A.hi + (B.hi - A.hi) * t;
+  const elev = A.elev + (B.elev - A.elev) * t, az = hour / 24 * Math.PI * 2;
+  _v.set(Math.cos(az) * 30, 18 + elev * 30, Math.sin(az) * 30 + 10);
+  L.sun.position.copy(f).add(_v); L.sun.target.position.copy(f); L.sun.target.updateMatrixWorld();
+  _f.copy(L.zf).multiplyScalar(A.fog + (B.fog - A.fog) * t);
+  const camDist = 73; // distance iso caméra->focus : la densité Z est convertie en brouillard linéaire au-delà du diorama
+  ctx.scene.fog.color.copy(_f); ctx.scene.fog.near = camDist - 6 + 0.1 / L.zd; ctx.scene.fog.far = camDist + 1.1 / L.zd;
+  ctx.renderer.setClearColor(_f, 1);
+  const env = t < 0.5 ? A.env : B.env;
+  ctx.scene.environment = envFor(L, env); ctx.scene.environmentIntensity = 0.25 + 0.35 * (1 - U.uNightFactor.value);
+  ctx.renderer.shadowMap.needsUpdate = L.tier > 0 || (L.frame & 1) === 0; // Tier 0 : ombres 1 frame/2
+  stepPointLights(ctx, L, dt);
+}
+
+function stepPointLights(ctx, L, dt) { // lanterne joueur + feux les plus proches, flicker déterministe ±12 %
+  const P = L.points, f = ctx.focus, n = POINTS[L.tier], fires = ctx.fires, fc = ctx.fireCount | 0, night = GLOBAL_UNIFORMS.uNightFactor.value;
+  P[0].position.set(f.x, 3.2, f.z);
+  P[0].intensity = (4 + night * 20) * (1 + Math.sin(L.t * 9) * 0.06 + Math.sin(L.t * 23) * 0.04);
+  let used = 0;
+  for (let i = 1; i < n; i++) {
+    let best = -1, bd = 1e9;
+    for (let j = 0; j < fc; j++) {
+      if (used & (1 << j)) continue;
+      const dx = fires[j * 3] - f.x, dz = fires[j * 3 + 2] - f.z, d = dx * dx + dz * dz;
+      if (d < bd) { bd = d; best = j; }
+    }
+    const p = P[i];
+    if (best < 0 || bd > 900) { p.intensity = 0; continue; }
+    used |= 1 << best;
+    p.position.set(fires[best * 3], fires[best * 3 + 1] + 1, fires[best * 3 + 2]);
+    p.intensity = (16 + night * 14) * (1 + 0.12 * (Math.sin(L.t * 8.3 + i * 1.7) * 0.6 + Math.sin(L.t * 21.7 + i * 3.1) * 0.4));
+  }
+}

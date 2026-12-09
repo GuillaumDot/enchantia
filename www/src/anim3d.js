@@ -1,6 +1,7 @@
 // www/src/anim3d.js — Rig procédural RIG_SPEC, registre d'assets, morphologies, gore, actions & sorts.
 import * as THREE from '../vendor/three.module.min.js';
 import { ASSET_MANIFEST, RIG_SPEC } from './data_world.js';
+import { patchDarkDioramaMaterial } from './gfx_materials.js';
 
 const G = {}, M = {}, packs = [];
 const MORPH = [[1, 1, 1], [0.85, 1.02, 0.85], [1.18, 0.95, 1.12], [1, 1.12, 1], [1.3, 0.98, 1.25], [1.08, 1.04, 1.02]];
@@ -8,7 +9,7 @@ const LIMB_POOL = [], DECALS = [], FX = [];
 let limbCursor = 0, decalCursor = 0;
 
 function geo(k, f) { return G[k] || (G[k] = f()); }
-function mat(k, c, e = 0) { return M[k] || (M[k] = new THREE.MeshLambertMaterial({ color: c, emissive: e })); }
+function mat(k, c, e = 0) { return M[k] || (M[k] = patchDarkDioramaMaterial(new THREE.MeshLambertMaterial({ color: c, emissive: e }), { rimLight: true })); } // humidité, neige d'épaules, rim nocturne
 
 export function registerAssetPack(pack) {
   if (!pack || typeof pack !== 'object') return 0;
@@ -64,7 +65,7 @@ export function buildEntityMesh(npc, opts = {}) {
   const beast = !!opts.beast, asset = resolveVisualAsset(beast ? 'beast_' + (opts.kind || 'wolf') : 'human');
   const tint = opts.tint ?? [0x5a4632, 0x3d4a5a, 0x5a2e2e, 0x3e5a3a, 0x4a3a5a, 0x6a5a3a][(npc.faction | 0) % 6];
   const root = beast ? buildBeast(npc.beastVar | 0, npc.stage | 0) : buildHuman(tint);
-  root.userData = { entityId: npc.entityId, asset, anim: 'idle', t: 0, morph: 0, effects: 0, injury: 0, tick: tickAnim };
+  root.userData = { entityId: npc.entityId, faction: npc.faction | 0, hostile: beast || !!((npc.bitFlags | 0) & 4096), asset, anim: 'idle', t: 0, morph: 0, effects: 0, injury: 0, tick: tickAnim };
   if (!beast) applyMorphology(root, npc.rig | 0);
   return root;
 }
