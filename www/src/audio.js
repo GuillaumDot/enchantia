@@ -5,6 +5,7 @@ import { setFxHooks } from './fx_router.js';
 import { ANIM_HOOKS } from './anim_blend.js';
 import { getNpc } from './state.js';
 import { spawnDecal } from './vfx3d.js';
+import { stepAmbience } from './audio_amb.js';
 
 const A = { ctx: null, master: null, amb: null, ambLp: null, sfx: null, ui: null, music: null, noise: null, stems: null, combat: false, voices: 0, buf: new Map(), last: new Map(), ambSrc: null, ambGain: null, zone: 0, zoneAmb: null, hb: 0, tick: 0 };
 const P = {};
@@ -74,7 +75,7 @@ export function playSurfaceFootstep(mesh, grid) {
 
 export function setIndoorMuffle(on) { // intérieur : passe-bas 950 Hz sur l'ambiance, dehors 18 kHz
   if (!A.ctx) return;
-  const f = A.ambLp.frequency, t = A.ctx.currentTime; f.cancelScheduledValues(t); f.setValueAtTime(f.value, t); f.exponentialRampToValueAtTime(on ? 950 : 18000, t + 0.4);
+  A.indoor = on; const f = A.ambLp.frequency, t = A.ctx.currentTime; f.cancelScheduledValues(t); f.setValueAtTime(f.value, t); f.exponentialRampToValueAtTime(on ? 950 : 18000, t + 0.4);
 }
 
 function procStem(kind) { // stem de repli 8 s bouclable : exploration (luth/viole calme) ou combat (percussions/cordes graves)
@@ -128,16 +129,23 @@ function setZoneAmbience(z) { // amb_z1..z5 : fondu enchaîné 2 s entre zones, 
   });
 }
 
+const FIRE = [0, 0, 0];
+function nearestFire(c, x, z) { // feu de camp le plus proche (tableau ctx.fires du rendu)
+  if (!c || !c.fireCount) return null; let bd = 1e9;
+  for (let j = 0; j < c.fireCount; j++) { const d = (c.fires[j * 3] - x) ** 2 + (c.fires[j * 3 + 2] - z) ** 2; if (d < bd) { bd = d; FIRE[0] = c.fires[j * 3]; FIRE[1] = c.fires[j * 3 + 1]; FIRE[2] = c.fires[j * 3 + 2]; } }
+  return FIRE;
+}
 function playerPulse(s, dt) { // 4 Hz : zone courante (ambiance) + battement de cœur sous 25 % PV
   A.hb -= dt; A.tick -= dt; if (A.tick > 0) return; A.tick = 0.25;
   if (!s.dv || s.playerIdx === undefined) return;
-  const p = getNpc(s, s.playerIdx, P); setZoneAmbience(Math.min(5, Math.max(1, p.zone | 0)));
+  const p = getNpc(s, s.playerIdx, P), z = Math.min(5, Math.max(1, p.zone | 0)); setZoneAmbience(z);
+  stepAmbience(A, A.lx, A.lz, z, s.minute / 60, s.weather, nearestFire(A.app, A.lx, A.lz), 0.25); // vie sonore synthétisée (audio_amb.js)
   if (p.hp > 0 && p.hp < p.maxHp * 0.25 && A.hb <= 0) { playUi('ui_heartbeat_low'); A.hb = 0.9; }
 }
 
 export function updateListener(x, y, z, weather, winter, dt) { // appelé chaque frame (0 allocation)
   const c = A.ctx; if (!c) return;
-  const l = c.listener;
+  const l = c.listener; A.lx = x; A.lz = z;
   if (l.positionX) { l.positionX.value = x; l.positionY.value = y + 12; l.positionZ.value = z; } else l.setPosition(x, y + 12, z);
   A.winter = winter;
   const target = weather === 3 ? 0.5 : weather === 2 ? 0.32 : weather === 4 ? 0.22 : 0.05;
@@ -145,7 +153,7 @@ export function updateListener(x, y, z, weather, winter, dt) { // appelé chaque
 }
 
 export function wireGameAudio(app) { // branche fx_router, anim (pas), toits (muffle), projectiles
-  const ctx = app.ctx; A.grid = app.state.grid;
+  const ctx = app.ctx; A.grid = app.state.grid; A.app = ctx;
   setFxHooks({ music: setCombatMusic,
     sound: (k, m) => { if (!m) return playUi(k); playAt(k, m.position.x, 1, m.position.z); if (k === 'hit' || k === 'crit') playAt('clash', m.position.x, 1.2, m.position.z, 0.6); },
     impact: (m, a) => { if (a && Math.hypot(a.position.x - m.position.x, a.position.z - m.position.z) > 3.5) playAt('bow_release', a.position.x, 1.4, a.position.z); } });

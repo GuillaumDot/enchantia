@@ -9,7 +9,9 @@ const E = (src, cat, zone = 0, extra = {}) => Object.freeze({ src, cat, zone, ..
 export const ASSET_MANIFEST = Object.freeze({
   tree_pine: E('avramania', 'common'), rock_large: E('avramania', 'common'), prop_barrel: E('avramania', 'common'), prop_crate: E('avramania', 'common'),
   prop_well: E('avramania', 'common'), prop_cart: E('kenney', 'common'), prop_brazier: E('kaykit', 'common', 0, { light: true }), prop_lantern: E('kaykit', 'common', 0, { light: true }),
-  house_z1_01: E('avramania', 'building', 1, { roof: true }), tavern_z1: E('avramania', 'building', 1, { roof: true }), forge_anvil: E('avramania', 'set', 1),
+  house_z1_01: E('avramania', 'building', 1, { roof: true }), tavern_z1: E('avramania', 'building', 1, { roof: true }),
+  house_z1_02: E('custom', 'building', 1, { roof: true }), house_z1_03: E('custom', 'building', 1, { roof: true }), tavern_z1_02: E('custom', 'building', 1, { roof: true }), // variantes (réserve Grok)
+  tree_pine_02: E('custom', 'common'), tree_pine_03: E('custom', 'common'), tree_dead_02: E('custom', 'set', 2), prop_cart_02: E('custom', 'set', 1), prop_crate_02: E('custom', 'set', 1), prop_barrel_02: E('custom', 'set', 1), forge_anvil: E('avramania', 'set', 1),
   market_stall: E('avramania', 'set', 1), tombstone_01: E('kenney', 'set', 1), fence_wood: E('kenney', 'set', 1),
   tree_dead_01: E('kenney', 'set', 2), stump_01: E('kenney', 'set', 2), palisade_burnt: E('avramania', 'set', 2), watchtower_z2: E('avramania', 'building', 2, { roof: true }),
   tree_twisted_01: E('kenney', 'set', 3), reeds_01: E('kenney', 'set', 3), boat_row: E('kenney', 'set', 3), bridge_wood: E('kenney', 'set', 3),
@@ -28,6 +30,7 @@ export const ASSET_MANIFEST = Object.freeze({
 });
 const LOC_SET = { tavern: 'tavern_z1', tavern_port: 'tavern_z1', smithy: 'forge_anvil', market: 'market_stall', cemetery: 'tombstone_01', temple: 'archway_stone', barracks: 'watchtower_z2', black_market: 'market_stall', prison: 'castle_gate_z5' };
 
+const HOUSES = ['house_z1_01', 'house_z1_02', 'house_z1_03'];
 const cache = new Map(), pending = new Map();
 let loader = null;
 
@@ -137,7 +140,7 @@ export function spawnSetPiece(ctx, key, wx, wz, rotY = 0) { // décor/bâtiment 
 }
 
 export function placeLocationSets(ctx, locations) { // tavernes, forges, marchés… aux coordonnées LOCATIONS
-  for (const l of locations) { const k = LOC_SET[l.key] || 'house_z1_01'; spawnSetPiece(ctx, k, l.x * 2, l.y * 2, (l.id * 1.3) % 6.28); }
+  for (const l of locations) { const k = LOC_SET[l.key] || HOUSES[l.id % 3]; spawnSetPiece(ctx, k === 'tavern_z1' && l.id & 1 ? 'tavern_z1_02' : k, l.x * 2, l.y * 2, (l.id * 1.3) % 6.28); } // variantes : silhouettes de village moins répétitives
   return ctx.setPieces ? ctx.setPieces.length : 0;
 }
 
