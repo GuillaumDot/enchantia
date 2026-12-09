@@ -28,7 +28,7 @@ export function generateUniqueNpcProfile(s, idx, seed = s.seed) {
   const e = ext(s, idx);
   e.cls = cls; e.age = 18 + (h2 % 40);
   const W = ['sword', 'axe', 'spear', 'bow', 'dagger', 'mace'], M = ['bronze', 'iron', 'iron', 'steel'];
-  e.gear.weapon = c.key === 'mage' || c.key === 'priest' ? 'dagger_iron' : `${W[(h >> 3) % W.length]}_${M[(h2 >> 3) % M.length]}`;
+  e.gear.weapon = c.key === 'mage' || c.key === 'priest' ? 'dagger_iron' : `${W[(h >>> 3) % W.length]}_${M[(h2 >>> 3) % M.length]}`;
   e.gear.armor = lvl > 6 ? 'mail_iron' : 'gambeson_wood';
   if (c.key === 'mage') e.spells.bolt_fire = { stage: 0, xp: 0 };
   return e;
