@@ -1,16 +1,18 @@
-// www/src/ui_inventory.js — Fenêtre Sac : poupée d'équipement (4 emplacements), grille tactile filtrable, fiche objet + comparaison.
-// Équiper / retirer reconstruit le mesh du héros : l'arme, le bouclier, le casque et l'armure se voient en jeu dès la fermeture.
+// www/src/ui_inventory.js — Fenêtre Sac façon RPG mobile : héros 3D + emplacements | grille à rareté | fiche + comparaison stat par stat.
+// Toucher = fiche, double-toucher = équiper / utiliser / ranger, glisser = déposer sur un emplacement, la ceinture ou le sac.
 import { getNpc } from './state.js';
 import { buildEntityMesh } from './anim3d.js';
 import { iconSvg } from './ui_icons.js';
-import { ITEM_SLOTS, itemInfo, listInventory, gearStats, equipItem, unequipSlot, useItem, dropItem, grantStarterKit } from './inventory.js';
+import { renderDoll, SLOT_FR } from './ui_inv_doll.js';
+import { bindDrag } from './ui_inv_drag.js';
+import { ITEM_SLOTS, itemInfo, itemRarity, compareItem, listInventory, equipItem, unequipSlot, useItem, dropItem, grantStarterKit, setBelt } from './inventory.js';
 
 const h = (tag, cls, parent, txt) => { const e = document.createElement(tag); if (cls) e.className = cls; if (txt != null) e.textContent = txt; if (parent) parent.appendChild(e); return e; };
-const SLOT_FR = { weapon: 'Main droite', off: 'Main gauche', head: 'Tête', armor: 'Corps' };
-const FILTERS = [['all', 'Tout'], ['weapon', 'Armes'], ['armor', 'Armures'], ['care', 'Soins'], ['food', 'Vivres'], ['misc', 'Divers']];
-const view = { sel: null, filter: 'all', armed: null, msg: '' };
-const ico = (p, cls, id, mat) => { const e = h('span', 'inv-ico' + cls, p); if (id) e.innerHTML = iconSvg(id, mat); return e; };
+const FILTERS = [['all', 'Tout', 'material'], ['weapon', 'Armes', 'sword'], ['armor', 'Armures', 'gambeson'], ['care', 'Soins', 'care'], ['food', 'Vivres', 'food'], ['misc', 'Divers', 'ammo']];
+const KIND_FR = { weapon: 'Arme', armor: 'Armure', care: 'Soin', food: 'Vivres', ammo: 'Munitions', material: 'Matériau' };
+const view = { sel: null, filter: 'all', armed: null, msg: '', ok: true };
 const match = (r, f) => f === 'all' || r.kind === f || (f === 'misc' && (r.kind === 'ammo' || r.kind === 'material'));
+const BAG_COLS = 30; // cases affichées au minimum (vides comprises) : l'œil lit « sac » et non « liste »
 
 export function refreshPlayerMesh(app) { // nouveau mesh à la même place : look recalculé depuis ext.gear
   const s = app.state, ctx = app.ctx; if (!ctx || !ctx.entityMeshes || s.playerIdx < 0) return null;
@@ -23,53 +25,92 @@ export function refreshPlayerMesh(app) { // nouveau mesh à la même place : loo
 }
 
 function act(el, app, fn) { // action -> message + rafraîchissement (mesh si l'équipement a changé)
-  const r = fn(); view.msg = r.msg || ''; view.armed = null;
+  const r = fn() || {}; view.msg = r.msg || ''; view.ok = r.ok !== false; view.armed = null;
   if (r.gear) refreshPlayerMesh(app);
   renderInventory(el, app);
 }
+const label = (k) => itemInfo(k).label;
 
-function doll(box, el, app, g) {
-  const d = h('div', 'inv-doll', box);
-  h('i', 'inv-body', d);
-  for (const slot of ITEM_SLOTS) {
-    const key = g[slot] && g[slot] !== 'fists' ? g[slot] : null, info = key && itemInfo(key);
-    const b = h('button', 'inv-slot inv-' + slot + (key ? ' full' : '') + (key && view.sel === key ? ' sel' : ''), d);
-    ico(b, '', info ? info.icon : slot === 'weapon' ? 'fists' : null, info && info.mat);
-    h('span', 'inv-sl', b, info ? info.label : SLOT_FR[slot]);
-    b.onclick = () => { view.sel = key; renderInventory(el, app); };
+function doEquip(s, idx, key) {
+  const x = equipItem(s, idx, key);
+  return { gear: x.ok, ok: x.ok, msg: x.ok ? `${label(key)} équipé` + (x.removed.length ? ` · ${x.removed.map(label).join(', ')} rangé` : '') : 'Impossible : objet manquant' };
+}
+function doUnequip(s, idx, slot) { const x = unequipSlot(s, idx, slot); return { gear: x.ok, ok: x.ok, msg: x.ok ? `${label(x.key)} rangé dans le sac` : '' }; }
+function doUse(s, idx, key) {
+  const r = itemInfo(key), x = useItem(s, idx, key);
+  if (x.ok && !listInventory(s, idx).some((i) => i.key === key) && view.sel === key) view.sel = null;
+  return { ok: x.ok, msg: x.ok ? `${r.label} : ${r.use.toLowerCase()} ✓` : 'Plus aucun exemplaire' };
+}
+
+function quick(el, app, key, from) { // double-toucher : l'action évidente
+  const s = app.state, idx = s.playerIdx, r = itemInfo(key);
+  if (from.startsWith('slot:')) return act(el, app, () => doUnequip(s, idx, from.slice(5)));
+  if (from.startsWith('belt:') || r.use) return act(el, app, () => doUse(s, idx, key));
+  if (r.slot) return act(el, app, () => doEquip(s, idx, key));
+}
+
+function drop(el, app, key, from, to) {
+  const s = app.state, idx = s.playerIdx, [k, v] = to.split(':');
+  if (k === 'slot') return act(el, app, () => doEquip(s, idx, key));
+  if (k === 'belt') return act(el, app, () => { if (from.startsWith('belt:')) setBelt(s, idx, +from.slice(5), null); const x = setBelt(s, idx, +v, key); return { ok: x.ok, msg: x.ok ? `${label(key)} à la ceinture` : '' }; });
+  if (from.startsWith('slot:')) return act(el, app, () => doUnequip(s, idx, from.slice(5)));
+  if (from.startsWith('belt:')) return act(el, app, () => { setBelt(s, idx, +from.slice(5), null); return { msg: `${label(key)} retiré de la ceinture` }; });
+}
+
+function accept(key, from, to) {
+  const r = itemInfo(key), [k, v] = to.split(':');
+  if (k === 'slot') return r.slot === v && from !== to;
+  if (k === 'belt') return !!r.use && from !== to;
+  return k === 'bag' && from !== 'bag';
+}
+
+function cell(grid, r, s, idx) {
+  const rar = itemRarity(r), c = h('button', 'inv-cell' + (r.equipped ? ' eq' : '') + (view.sel === r.key ? ' sel' : ''), grid);
+  c.dataset.drag = r.key; c.style.setProperty('--rar', rar.color); c.setAttribute('aria-label', r.label);
+  h('span', 'inv-ico', c).innerHTML = iconSvg(r.icon, r.mat);
+  if (r.n > 1) h('em', 'inv-n', c, '×' + r.n);
+  if (r.equipped) h('i', 'inv-e', c, '✓');
+  else if (r.slot) { const cmp = compareItem(s, idx, r.key), main = cmp && cmp.rows.find((x) => x.k === (r.kind === 'weapon' ? 'Dégâts' : 'Seuil')); if (main && main.up) h('i', 'inv-up ' + (main.up > 0 ? 'good' : 'bad'), c, main.up > 0 ? '▲' : '▼'); }
+}
+
+function bag(mid, s, idx, items) {
+  const bar = h('div', 'inv-filters', mid), list = items.filter((r) => match(r, view.filter));
+  for (const [k, lb, ic] of FILTERS) {
+    const b = h('button', 'inv-tab' + (view.filter === k ? ' on' : ''), bar); b.dataset.f = k; b.title = lb;
+    h('span', 'inv-ico', b).innerHTML = iconSvg(ic); h('span', 'inv-tl', b, lb);
   }
+  const grid = h('div', 'inv-grid', mid); grid.dataset.drop = 'bag';
+  for (const r of list) cell(grid, r, s, idx);
+  for (let i = list.length; i < BAG_COLS; i++) h('i', 'inv-cell empty', grid);
+  const kg = list.reduce((a, r) => a + r.grams * r.n, 0);
+  h('div', 'inv-foot muted', mid, `${list.length} objet${list.length > 1 ? 's' : ''} · ${(kg / 1000).toFixed(1)} kg · double-toucher pour équiper ou utiliser`);
+  return bar;
 }
 
-function stats(box, st) {
-  const t = h('div', 'inv-stats', box);
-  for (const [k, v] of [['Dégâts', st.dmg], ['Portée', st.range], ['Armure', `${st.dt} · ${Math.round(st.dr * 100)} %`], ['Charge', (st.grams / 1000).toFixed(1) + ' kg']]) {
-    const r = h('div', '', t); h('span', 'muted', r, k); h('b', '', r, String(v));
-  }
-}
-
-function compare(info, g) { // écart avec l'objet porté sur le même emplacement (clé principale)
-  const cur = g[info.slot] && g[info.slot] !== 'fists' ? itemInfo(g[info.slot]) : null, k = info.kind === 'weapon' ? 'Dégâts' : 'Seuil';
-  const a = parseFloat(info.stats[k]) || 0, b = cur ? parseFloat(cur.stats[k]) || 0 : info.kind === 'weapon' ? 5 : 0;
-  return a === b ? null : `${k} ${a > b ? '+' : ''}${a - b} vs ${cur ? cur.label : 'rien'}`;
-}
-
-function detail(box, el, app, s, idx, items, g) {
+function detail(box, el, app, s, idx, items) {
   const r = items.find((x) => x.key === view.sel), d = h('div', 'inv-detail', box);
-  if (!r) { h('p', 'muted', d, 'Touchez un objet pour le voir. Les objets équipés apparaissent sur votre personnage.'); return; }
-  const top = h('div', 'inv-dt', d); ico(top, ' big', r.icon, r.mat);
-  const tt = h('div', '', top); h('b', '', tt, r.label); h('div', 'muted', tt, (r.slot ? SLOT_FR[r.slot] : r.kind === 'material' ? 'Matériau' : 'Consommable') + ` · ×${r.n}` + (r.q ? ` · Q${r.q}` : ''));
-  const tb = h('div', 'inv-stats', d);
-  for (const k in r.stats) { const row = h('div', '', tb); h('span', 'muted', row, k); h('b', '', row, String(r.stats[k])); }
-  h('div', 'muted', d, `Poids ${(r.grams / 1000).toFixed(1)} kg` + (r.two ? ' · deux mains' : ''));
-  const cmp = r.slot && !r.equipped && compare(r, g); if (cmp) h('div', 'inv-cmp ' + (cmp.includes('+') ? 'up' : 'down'), d, cmp);
+  if (view.msg) h('p', 'inv-msg' + (view.ok ? '' : ' bad'), d, view.msg);
+  if (!r) { h('p', 'muted', d, 'Touchez un objet pour voir sa fiche. Glissez-le sur votre héros pour l’équiper, sur la ceinture pour l’avoir sous la main en combat.'); return; }
+  const rar = itemRarity(r), top = h('div', 'inv-dt', d); top.style.setProperty('--rar', rar.color);
+  h('span', 'inv-ico big', top).innerHTML = iconSvg(r.icon, r.mat);
+  const tt = h('div', '', top); h('b', '', tt, r.label);
+  h('div', 'inv-rar', tt, `${rar.label} · ${r.slot ? SLOT_FR[r.slot] : KIND_FR[r.kind]}` + (r.two ? ' · 2 mains' : '') + (r.q ? ` · Q${r.q}` : ''));
+  const cmp = r.slot && !r.equipped ? compareItem(s, idx, r.key) : null, rows = cmp ? cmp.rows : Object.keys(r.stats).map((k) => ({ k, a: r.stats[k] }));
+  const tb = h('div', 'inv-rows', d);
+  for (const x of rows) {
+    const row = h('div', '', tb); h('span', 'muted', row, x.k); h('b', '', row, String(cmp ? r.stats[x.k] ?? 0 : x.a));
+    if (cmp && x.d) h('i', x.up > 0 ? 'good' : 'bad', row, (x.d > 0 ? '+' : '') + x.d);
+  }
+  if (cmp) h('div', 'inv-vs muted', d, 'comparé à ' + (cmp.cur || 'rien'));
+  h('div', 'muted inv-w', d, `Poids ${(r.grams / 1000).toFixed(1)} kg · ×${r.n}` + (r.equipped ? ' · porté' : ''));
   const btns = h('div', 'inv-btns', d);
-  if (r.slot && !r.equipped) h('button', 'inv-go', btns, 'Équiper').onclick = () => act(el, app, () => { const x = equipItem(s, idx, r.key); return { gear: x.ok, msg: x.ok ? `${r.label} équipé` + (x.removed.length ? ` (${x.removed.map((k) => itemInfo(k).label).join(', ')} rangé)` : '') : 'Impossible' }; });
-  if (r.equipped) h('button', '', btns, 'Retirer').onclick = () => act(el, app, () => { const sl = ITEM_SLOTS.find((k) => g[k] === r.key), x = unequipSlot(s, idx, sl); return { gear: x.ok, msg: x.ok ? `${r.label} rangé` : '' }; });
-  if (r.use) h('button', 'inv-go', btns, r.use).onclick = () => act(el, app, () => { const x = useItem(s, idx, r.key); if (x.ok && r.n <= 1) view.sel = null; return { msg: x.ok ? `${r.label} : ${r.use.toLowerCase()} ✓` : 'Impossible' }; });
-  const drop = h('button', 'danger', btns, view.armed === r.key ? 'Confirmer ?' : 'Jeter');
-  drop.onclick = () => {
-    if (view.armed !== r.key) { view.armed = r.key; drop.textContent = 'Confirmer ?'; return; }
-    act(el, app, () => { const was = r.equipped && r.n <= 1, x = dropItem(s, idx, r.key); if (x.ok && r.n <= 1) view.sel = null; return { gear: was, msg: x.ok ? `${r.label} jeté` : '' }; });
+  if (r.slot && !r.equipped) h('button', 'inv-go', btns, 'Équiper').onclick = () => act(el, app, () => doEquip(s, idx, r.key));
+  if (r.equipped) h('button', '', btns, 'Ranger').onclick = () => act(el, app, () => doUnequip(s, idx, ITEM_SLOTS.find((k) => s.ext[idx].gear[k] === r.key)));
+  if (r.use) h('button', 'inv-go', btns, r.use).onclick = () => act(el, app, () => doUse(s, idx, r.key));
+  const dr = h('button', 'danger', btns, view.armed === r.key ? 'Confirmer ?' : 'Jeter');
+  dr.onclick = () => {
+    if (view.armed !== r.key) { view.armed = r.key; dr.textContent = 'Confirmer ?'; return; }
+    act(el, app, () => { const was = r.equipped && r.n <= 1, x = dropItem(s, idx, r.key); if (x.ok && r.n <= 1) view.sel = null; return { gear: was, ok: x.ok, msg: x.ok ? `${r.label} jeté` : '' }; });
   };
 }
 
@@ -77,21 +118,15 @@ export function renderInventory(el, app) {
   el.replaceChildren();
   const s = app.state, idx = s.playerIdx; if (idx < 0) return el;
   if (grantStarterKit(s, idx)) refreshPlayerMesh(app);
-  const g = s.ext[idx].gear, items = listInventory(s, idx), wrap = h('div', 'inv-wrap', el);
-  const left = h('div', 'inv-left', wrap); doll(left, el, app, g); stats(left, gearStats(s, idx));
-  const mid = h('div', 'inv-mid', wrap), bar = h('div', 'inv-filters', mid);
-  for (const [k, label] of FILTERS) { const b = h('button', 'chip' + (view.filter === k ? ' on' : ''), bar, label); b.onclick = () => { view.filter = k; renderInventory(el, app); }; }
-  const grid = h('div', 'inv-grid', mid);
-  for (const r of items) {
-    if (!match(r, view.filter)) continue;
-    const c = h('button', 'inv-cell' + (r.equipped ? ' eq' : '') + (view.sel === r.key ? ' sel' : ''), grid);
-    ico(c, '', r.icon, r.mat); h('span', 'inv-nm', c, r.label);
-    if (r.n > 1) h('em', 'inv-n', c, '×' + r.n);
-    if (r.equipped) h('i', 'inv-e', c, 'É');
-    c.onclick = () => { view.sel = r.key; view.armed = null; renderInventory(el, app); };
-  }
-  if (!grid.children.length) h('p', 'muted', grid, 'Rien ici.');
-  if (view.msg) h('p', 'inv-msg', mid, view.msg);
-  detail(h('div', 'inv-right', wrap), el, app, s, idx, items, g);
+  const items = listInventory(s, idx), wrap = h('div', 'inv-wrap', el);
+  renderDoll(h('div', 'inv-left', wrap), app, view);
+  const bar = bag(h('div', 'inv-mid', wrap), s, idx, items);
+  bar.onclick = (e) => { const b = e.target.closest('[data-f]'); if (b) { view.filter = b.dataset.f; renderInventory(el, app); } };
+  detail(h('div', 'inv-right', wrap), el, app, s, idx, items);
+  bindDrag(wrap, {
+    accept, onDrop: (k, f, t) => drop(el, app, k, f, t),
+    onTap: (k) => { view.sel = k; view.armed = null; view.msg = ''; renderInventory(el, app); },
+    onDouble: (k, f) => quick(el, app, k, f)
+  });
   return el;
 }
