@@ -1,9 +1,9 @@
 // www/src/ui_hud.js — IUiAdapter HUD tactile paysage (pouces gauche/droit, Tap1/Tap2, réticule +36 pt).
 const el = (tag, cls, parent, txt) => { const e = document.createElement(tag); if (cls) e.className = cls; if (txt != null) e.textContent = txt; if (parent) parent.appendChild(e); return e; };
 const DIRS = ['N', 'NE', 'E', 'SE', 'S', 'SO', 'O', 'NO'];
-const ORDERS = ['Suivre', 'Tenir', 'Attaquer', 'Repli'];
+const ORDERS = ['Suivre', 'Tenir', 'Attaquer', 'Repli'], ORDER_ICON = ['flank', 'guard', 'attack', 'retreat'];
 const POSTURES = ['Debout', 'Accroupi', 'Couché'];
-const PARTS = ['Torse', 'Tête', 'Bras G', 'Bras D', 'Jambe G', 'Jambe D'];
+const PARTS = ['Torse', 'Tête', 'Bras G', 'Bras D', 'Jambe G', 'Jambe D'], PART_ICON = ['torso', 'head', 'arm', 'arm', 'leg', 'leg'];
 
 export function initHud(root, h = {}) {
   const hud = { root, h, last: {}, offset: 36, photo: false, pending: null, reticle: null, wheel: null, posture: 0 };
@@ -39,7 +39,7 @@ export function initHud(root, h = {}) {
     hud.actionBtns.push(b);
   }
   const rrow = el('div', 'hud-row', right);
-  hud.undoBtn = el('button', 'hud-btn', rrow, '↶ Annuler');
+  hud.undoBtn = el('button', 'hud-btn hud-undo', rrow, '↶ Annuler');
   hud.undoBtn.onclick = () => h.onUndo && h.onUndo();
   hud.endBtn = el('button', 'hud-btn', rrow, 'Fin tour');
   hud.endBtn.onclick = () => h.onEndTurn && h.onEndTurn();
@@ -85,6 +85,7 @@ function wheel(hud, items, onPick, cls) {
     const b = el('button', 'wheel-item', w, it.label);
     const a = (i / items.length) * Math.PI * 2 - Math.PI / 2;
     b.style.transform = `translate(${Math.cos(a) * 92}px, ${Math.sin(a) * 92}px)`;
+    if (it.icon) b.style.backgroundImage = `url(./ui/${it.icon}.webp)`; // icônes Grok, absentes = texte seul
     if (it.disabled) b.disabled = true;
     b.onclick = (e) => { e.stopPropagation(); w.remove(); hud.wheel = null; onPick(it.value); };
   });
@@ -96,12 +97,12 @@ function wheel(hud, items, onPick, cls) {
 export function showAnatomyWheel(hud, previews, onPick) {
   return wheel(hud, PARTS.map((label, i) => {
     const p = previews && previews[i];
-    return { label: p ? `${label} ${p.hit}%` : label, value: i, disabled: p ? !p.ok : false };
+    return { label: p ? `${label} ${p.hit}%` : label, value: i, icon: 'ui_anat_' + PART_ICON[i], disabled: p ? !p.ok : false };
   }), onPick, 'anatomy');
 }
 
 export function showOrderWheel(hud, onPick) {
-  return wheel(hud, ORDERS.map((label, i) => ({ label, value: i })), onPick, 'orders');
+  return wheel(hud, ORDERS.map((label, i) => ({ label, value: i, icon: 'ui_order_' + ORDER_ICON[i] })), onPick, 'orders');
 }
 
 export function setTouchOffset(hud, pt = 36) {

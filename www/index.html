@@ -49,6 +49,10 @@ button:active { background: #3a2f22; } button:disabled { opacity: .35; }
 .hud-noise i:nth-child(1){--n:1}.hud-noise i:nth-child(2){--n:2}.hud-noise i:nth-child(3){--n:3}.hud-noise i:nth-child(4){--n:4}.hud-noise i:nth-child(5){--n:5} .hud-noise i.on { background: var(--accent); }
 .hud-clock { color: var(--dim); min-width: 110px; text-align: center; }
 .hud-btn { padding: 6px 12px; }
+.wheel-item { background: var(--enc-panel) no-repeat 6px 50% / 28px 28px; padding-left: 38px; } .hud-undo { background: url(./ui/ui_undo_move.webp) no-repeat 6px 50% / 20px, var(--enc-panel); padding-left: 30px; }
+.hud-photo { background: url(./ui/ui_icon_photo.webp) center / 26px no-repeat, var(--enc-panel); color: transparent; }
+.win { border-image: url(./ui/ui_frame_iron.webp) 24 fill / 14px stretch; background: linear-gradient(rgba(18,14,10,.86), rgba(18,14,10,.86)), url(./ui/ui_bg_parchment.webp) center / cover, var(--enc-panel); }
+canvas.charcoal { background: #d8cfb8 url(./ui/ui_map_charcoal_bg.webp) center / cover; }
 .hud-left { position: absolute; left: max(10px, var(--sal)); bottom: max(10px, var(--sab)); display: flex; flex-direction: column; gap: 6px; }
 .hud-portrait { display: flex; flex-direction: column; width: 120px; padding: 6px 8px; text-align: left; } .hud-portrait.sel { border-color: var(--accent); }
 .pp-hp { height: 5px; background: #2a1010; border-radius: 3px; margin-top: 4px; } .pp-hp b { display: block; height: 100%; width: 100%; background: linear-gradient(90deg, #6a140e, var(--enc-danger)); border-radius: 3px; }

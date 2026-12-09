@@ -49,7 +49,7 @@ export function renderCharcoalMap(el, s) {
   const cv = h('canvas', 'charcoal', el), size = 256, px = s.playerIdx >= 0 ? getNpc(s, s.playerIdx) : { gridX: 0, gridY: 0 };
   cv.width = size; cv.height = size;
   const g = cv.getContext('2d');
-  g.fillStyle = '#d8cfb8'; g.fillRect(0, 0, size, size);
+  g.fillStyle = 'rgba(216,207,184,.35)'; g.fillRect(0, 0, size, size); // fond fusain Grok en CSS (ui_map_charcoal_bg)
   const step = 2, ox = px.gridX - size, oy = px.gridY - size; // 1 pixel = 2 cases
   for (let y = 0; y < size; y += 2) for (let x = 0; x < size; x += 2) {
     const wx = ox + x * step, wy = oy + y * step;
