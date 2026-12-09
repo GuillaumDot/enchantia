@@ -1,0 +1,140 @@
+// www/src/ui_combat.js — Lisibilité du combat : barre d'initiative, bannière de tour, journal, aperçu de visée,
+// cercles au sol (camp / acteur actif / cible) et trait d'intention ennemie. Lecture seule de l'état ; styles dans ui.css.
+import * as THREE from '../vendor/three.module.min.js';
+import { getNpc } from './state.js';
+import { npcRole } from './npc_look.js';
+
+const N = {}, M = {}, _v = new THREE.Vector3(), MAX = 16;
+const ROLE = { bandit: 'Bandit', raider_bow: 'Archer pillard', cultist: 'Cultiste', warlord: 'Chef de guerre', guard: 'Garde', scout: 'Éclaireur', scholar: 'Érudit',
+  priest: 'Prêtre', smith: 'Forgeron', farmer: 'Paysan', hunter: 'Chasseur', merchant: 'Marchand', beggar: 'Mendiant', child: 'Enfant', wanderer: 'Vagabond' };
+const BEAST = ['Loup', 'Sanglier', 'Ours', 'Cerf'], PART = ['', ' à la tête', ' au bras gauche', ' au bras droit', ' à la jambe gauche', ' à la jambe droite'];
+const LIMB = ['son bras gauche', 'son bras droit', 'sa jambe gauche', 'sa jambe droite'], COL = { me: 0xf0d28a, ally: 0x5aa0e0, foe: 0xd8432c };
+const REASON = { range: 'Hors de portée', ap: 'PA insuffisants', protected: 'Cible protégée', target: 'Cible invalide' };
+
+export function combatName(s, i) {
+  if (i === s.playerIdx) return 'Vous';
+  const n = getNpc(s, i, N);
+  return n.bitFlags & 256 ? BEAST[n.beastVar & 3] : ROLE[npcRole(n, s.ext[i])] || 'Inconnu';
+}
+const side = (s, i) => (i === s.playerIdx ? 'me' : getNpc(s, i, N).faction >= 2 ? 'foe' : 'ally');
+const el = (tag, cls, parent, txt) => { const e = document.createElement(tag); e.className = cls; if (txt != null) e.textContent = txt; if (parent) parent.appendChild(e); return e; };
+
+function ui(app) {
+  if (app.cui !== undefined) return app.cui;
+  if (typeof document === 'undefined' || !app.hud || !app.ctx) return (app.cui = null);
+  const root = el('div', 'cbt', app.hud.root), U = { root, key: '', logT: [], rings: [], line: null, bannerT: 0, intent: null, intentT: 0 };
+  U.init = el('div', 'cbt-init', root); U.banner = el('div', 'cbt-banner', root); U.log = el('div', 'cbt-log', root);
+  U.aim = el('div', 'cbt-aim', root); U.tag = el('div', 'cbt-tag', root);
+  const ring = new THREE.RingGeometry(0.62, 0.8, 32).rotateX(-Math.PI / 2);
+  for (let i = 0; i < MAX; i++) { // pool fixe : zéro allocation en jeu
+    const m = new THREE.Mesh(ring, new THREE.MeshBasicMaterial({ transparent: true, depthWrite: false, opacity: 0.8 }));
+    m.renderOrder = 5; m.visible = false; app.ctx.scene.add(m); U.rings.push(m);
+  }
+  U.line = new THREE.Mesh(new THREE.PlaneGeometry(1, 0.16).rotateX(-Math.PI / 2).translate(0.5, 0, 0), new THREE.MeshBasicMaterial({ color: 0xd8432c, transparent: true, depthWrite: false, depthTest: false }));
+  U.line.renderOrder = 6; U.line.visible = false; app.ctx.scene.add(U.line);
+  return (app.cui = U);
+}
+
+function screen(app, mesh, y) { // position écran au-dessus d'un mesh
+  const c = app.ctx.canvas; _v.set(mesh.position.x, mesh.position.y + y, mesh.position.z).project(app.ctx.camera);
+  return [(_v.x * 0.5 + 0.5) * c.clientWidth, (-_v.y * 0.5 + 0.5) * c.clientHeight, _v.z < 1];
+}
+
+function drawInit(U, s, cb) { // ordre de jeu à partir de l'acteur courant ; PV en barre
+  let key = cb.turn + ':' + cb.round;
+  for (let i = 0; i < cb.n; i++) { const n = getNpc(s, cb.slots[i], N); key += ',' + (n.bitFlags & 1 ? n.hp : 'x'); }
+  if (key === U.key) return; U.key = key;
+  let h = `<span class="cbt-round">Tour ${cb.round}</span>`;
+  for (let k = 0; k < cb.n; k++) {
+    const i = cb.slots[(cb.turn + k) % cb.n], n = getNpc(s, i, N), dead = !(n.bitFlags & 1);
+    h += `<div class="cbt-chip ${side(s, i)}${k === 0 ? ' now' : ''}${dead ? ' dead' : ''}"><b>${combatName(s, i)}</b><i style="width:${dead ? 0 : Math.round(100 * n.hp / Math.max(1, n.maxHp))}%"></i></div>`;
+  }
+  U.init.innerHTML = h;
+}
+
+function drawRings(app, U, s, cb, F, t) {
+  const meshes = app.ctx.entityMeshes; let k = 0;
+  if (cb) for (let j = 0; j < cb.n && k < MAX; j++) {
+    const i = cb.slots[j], n = getNpc(s, i, N), m = meshes.get(n.entityId); if (!m || !(n.bitFlags & 1)) continue;
+    const r = U.rings[k++], now = j === cb.turn, aimed = i === F.target || i === F.aim, pulse = now ? 1.12 + Math.sin(t * 6) * 0.1 : aimed ? 1.05 + Math.sin(t * 9) * 0.06 : 0.9;
+    r.visible = true; r.position.set(m.position.x, m.position.y + 0.06, m.position.z); r.scale.setScalar(pulse);
+    r.material.color.setHex(aimed && i !== s.playerIdx ? 0xff7a30 : COL[side(s, i)]); r.material.opacity = now || aimed ? 0.95 : 0.5;
+  }
+  for (; k < MAX; k++) U.rings[k].visible = false;
+  const a = cb && F.phase === 'act' && meshes.get(F.cur + 1), b = a && meshes.get(F.target + 1); // trait d'intention ennemie
+  U.line.visible = !!(a && b);
+  if (U.line.visible) {
+    const dx = b.position.x - a.position.x, dz = b.position.z - a.position.z;
+    U.line.position.set(a.position.x, a.position.y + 0.1, a.position.z); U.line.scale.set(Math.hypot(dx, dz), 1, 1); U.line.rotation.y = -Math.atan2(dz, dx);
+    U.line.material.opacity = 0.45 + Math.sin(t * 10) * 0.25;
+  }
+}
+
+// Chaque frame : barre d'initiative, cercles, trait, étiquette d'intention, fondu du journal / bannière.
+export function drawCombatUi(app, dt, F) {
+  const U = ui(app); if (!U) return false;
+  const s = app.state, cb = s.combat, t = (U.time = (U.time || 0) + dt);
+  U.root.classList.toggle('on', !!cb); if (!cb) { U.key = ''; F.aim = -1; }
+  else drawInit(U, s, cb);
+  drawRings(app, U, s, cb, F, t);
+  const im = cb && F.phase === 'act' && U.intent && app.ctx.entityMeshes.get(F.cur + 1);
+  U.tag.classList.toggle('on', !!im);
+  if (im) { const [x, y] = screen(app, im, 2.5); U.tag.style.transform = `translate(${x | 0}px,${y | 0}px) translate(-50%,-100%)`; }
+  if ((U.bannerT -= dt) <= 0) U.banner.classList.remove('on');
+  for (let i = U.logT.length - 1; i >= 0; i--) if ((U.logT[i] -= dt) <= 0) { U.logT.splice(i, 1); if (U.log.firstChild) U.log.firstChild.remove(); }
+  if (app.hud.reticle.style.display === 'none') U.aim.classList.remove('on');
+  return true;
+}
+
+export function combatBanner(app, e) {
+  const U = ui(app); if (!U) return false; const s = app.state;
+  let big = '', small = '';
+  if (e.t === 'combat_start') { big = 'Combat !'; small = 'Chacun joue à son tour, dans l\'ordre affiché en haut.'; }
+  else if (e.t === 'combat_end') { const p = getNpc(s, s.playerIdx, N); big = p.bitFlags & 1 ? 'Victoire' : 'Défaite'; small = `Combat terminé en ${e.rounds} tour${e.rounds > 1 ? 's' : ''}.`; }
+  else if (e.player) { big = `À vous — ${e.ap} PA`; small = 'Touchez un ennemi pour viser, le sol pour avancer (1 PA par case).'; }
+  else { big = `Tour : ${combatName(s, e.idx)}`; small = ''; }
+  if (e.t !== 'combat_start') U.aim.classList.remove('on');
+  U.banner.className = 'cbt-banner on ' + (e.t === 'turn' ? (e.player ? 'me' : side(s, e.idx)) : 'big');
+  U.banner.innerHTML = `<b>${big}</b>${small ? `<small>${small}</small>` : ''}`; U.bannerT = e.t === 'turn' && !e.player ? 1.1 : 2.2;
+  return true;
+}
+
+function line(s, e) {
+  const A = (i) => combatName(s, i), me = (i) => i === s.playerIdx;
+  if (e.t === 'hit') return [me(e.a) ? 'me' : side(s, e.a), `${A(e.a)} ${me(e.a) ? 'touchez' : 'touche'} ${me(e.d) ? 'vous' : A(e.d)}${PART[e.part] || ''} : ${e.dmg}${e.crit ? ' — CRITIQUE' : ''}`];
+  if (e.t === 'miss') return ['dim', `${A(e.a)} ${me(e.a) ? 'ratez' : 'rate'} ${me(e.d) ? 'vous' : A(e.d)}`];
+  if (e.t === 'death') return ['dead', me(e.idx) ? 'Vous tombez.' : `${A(e.idx)} est à terre.`];
+  if (e.t === 'sever') return ['dead', `${A(e.idx)} perd ${LIMB[e.limb] || 'un membre'} !`];
+  if (e.t === 'intent_ai') return ['foe', `${A(e.a)} ${e.kind === 'attack' ? 'attaque' : 's\'approche de'} ${me(e.d) ? 'vous' : A(e.d)}${e.kind === 'attack' ? ` (${e.hit}%)` : ''}`];
+  return null;
+}
+
+export function combatLog(app, e) {
+  const U = ui(app); if (!U) return false; const s = app.state;
+  if (e.t === 'intent_ai') { U.intent = e; U.tag.textContent = e.kind === 'attack' ? `⚔ ${e.hit}% → ${combatName(s, e.d)}` : `➜ ${combatName(s, e.d)}`; }
+  if (!s.combat && e.t !== 'death') return false;
+  const l = line(s, e); if (!l) return false;
+  el('div', 'cbt-l ' + l[0], U.log, l[1]); U.logT.push(6);
+  while (U.log.childNodes.length > 5) { U.log.firstChild.remove(); U.logT.shift(); }
+  return true;
+}
+
+// Bulle d'aperçu au réticule (tap 1) : chances, dégâts, coût, ou raison du refus.
+export function showAim(app, o) {
+  const U = ui(app); if (!U) return o; const s = app.state, r = app.hud.reticle.getBoundingClientRect();
+  if (!o) { U.aim.classList.remove('on'); return o; }
+  let h;
+  if (o.kind === 'attack') {
+    const pv = o.pv, ok = pv.ok && o.mine;
+    h = `<b class="${side(s, o.idx)}">${combatName(s, o.idx)}</b> <span>PV ${o.hp}/${o.maxHp}</span><br>`
+      + (pv.reason && pv.reason !== 'ap' ? `<em>${REASON[pv.reason] || pv.reason}${pv.reason === 'range' ? ` (${o.dist} cases)` : ''}</em>`
+        : `Toucher <b>${pv.hit}%</b> · Dégâts <b>${pv.min}–${pv.max}</b> · <b>${pv.ap} PA</b>`)
+      + `<br><small>${!o.mine ? 'Attendez votre tour' : !o.fight ? 'Retouchez pour engager le combat' : ok ? 'Retouchez pour choisir où frapper' : pv.reason === 'ap' ? `Il vous reste ${o.ap} PA` : ''}</small>`;
+  } else {
+    const ok = o.mine && o.cells <= o.ap;
+    h = `Avancer : <b>${o.cells} case${o.cells > 1 ? 's' : ''}</b> · <b>${o.cells} PA</b> (reste ${o.ap})<br><small>${!o.mine ? 'Attendez votre tour' : ok ? 'Retouchez pour avancer' : 'Pas assez de PA : avance jusqu\'à épuisement'}</small>`;
+  }
+  U.aim.innerHTML = h; U.aim.classList.add('on');
+  U.aim.style.transform = `translate(${(r.left + r.width / 2) | 0}px,${(r.top - 8) | 0}px) translate(-50%,-100%)`;
+  return o;
+}

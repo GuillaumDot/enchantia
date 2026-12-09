@@ -82,7 +82,7 @@ export function interact(s, hud, it) {
     if (!s.combat) enterCombat(s, s.playerIdx);
     const t = it.idx;
     showAnatomyWheel(hud, [0, 1, 2, 3, 4, 5].map((part) => previewAction(s, s.playerIdx, { kind: 'attack', targetIdx: t, part })),
-      (part) => execAction(s, s.playerIdx, { kind: 'attack', targetIdx: t, part }));
+      (part) => (!s.combat || s.combat.slots[s.combat.turn] === s.playerIdx) && execAction(s, s.playerIdx, { kind: 'attack', targetIdx: t, part }));
     return '';
   }
   if (it.kind === 'butcher') { const r = butcherCarcass(s, s.playerIdx, it.idx); return r.ok ? 'Butin : ' + lootText(r.loot) : 'Rien à prélever.'; }
