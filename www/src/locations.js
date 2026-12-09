@@ -114,3 +114,4 @@ export function runBlackMarket(s, idx, action, item) {
   }
   return { ok: false, reason: 'action' };
 }
+barterTrade.valueOf = valueOf; // prix de référence (commerce en dialogue, interact_npc)

@@ -11,8 +11,9 @@ import { openDialog, closeDialog, stepDialog } from './ui_dialog.js';
 import { hapticTap, resolveSoundAsset } from './native_bridge.js';
 
 const N = {}, P = {}, PROP = { chest: 'int_chest', door_wood: 'prop_door_wood' }, FAR = 22;
-const COL = { attack: 0xff5a3a, butcher: 0xd08a5a, talk: 0x8ec8ff, pickup: 0x9be07a, chest: 0xf0c060, door: 0xf0c060, rest: 0xffa040, search: 0xf0c060 };
-const ICON = { attack: '⚔', butcher: '🔪', talk: '💬', pickup: '✋', chest: '🗝', door: '🚪', rest: '🔥', search: '🔍' };
+const COL = { attack: 0xff5a3a, butcher: 0xd08a5a, talk: 0x8ec8ff, pickup: 0x9be07a, chest: 0xf0c060, door: 0xf0c060, rest: 0xffa040, search: 0xf0c060, env: 0x9be07a, beast: 0xc8a0ff };
+const ICON = { attack: '⚔', butcher: '🔪', talk: '💬', pickup: '✋', chest: '🗝', door: '🚪', rest: '🔥', search: '🔍', env: '🌿', beast: '🐾', water: '💧', tree: '🪓', ore: '⛏', rock: '⛏', feed: '🍖', observe: '👁' };
+const CLIP = { chop: 'forge_hammer', mine: 'forge_hammer', drink: 'drink_potion', rest: 'sit_ground', attack: '' };
 const CSS = `.ia-tag{position:fixed;left:0;top:0;z-index:20;pointer-events:auto;display:none;white-space:nowrap;padding:4px 10px 4px 6px;border-radius:14px;
 border:1px solid #c9873a;background:linear-gradient(#2a2016e6,#140f0ae6);color:#f3e2c0;font:13px Georgia,serif;box-shadow:0 2px 10px #000b;will-change:transform}
 .ia-tag b{display:inline-block;min-width:20px;height:20px;line-height:20px;text-align:center;border-radius:10px;background:#c9873a;color:#1a130c;margin-right:6px;font:bold 12px system-ui}
@@ -113,11 +114,21 @@ export function actInteract(app, it) {
     openDialog(app, it.idx, line.replace(/^« | »$/g, '')); return '';
   }
   closeDialog(app);
-  const msg = interact(s, app.hud, it);
-  if (pm && it.kind === 'pickup') playAction(pm, 'loot_chest');
-  else if (pm && it.kind === 'rest') playAction(pm, 'sit_ground');
-  if (msg && (it.kind === 'pickup' || it.kind === 'chest') && app.ctx.floatText) spawnFloatingText(app.ctx.floatText, 'xp', msg.replace(/^Coffre : /, '+ '), x, 1.2, z);
-  I.sync = 0; I.key = '';
+  if (it.menu && it.menu.length > 1 && typeof document !== 'undefined') { // plusieurs gestes possibles : menu (Boire / Pêcher, Apprivoiser / Attaquer…)
+    const at = it.idx !== undefined ? getNpc(s, it.idx, N) : null;
+    openDialog.sheet(app, { title: itName(app, it) || it.label, sub: '', text: 'Que fais-tu ?', x: at ? at.gridX : it.x, y: at ? at.gridY : it.y, menu: it.menu,
+      onPick: (k) => run(app, Object.assign({}, it, { opt: k }), pm, x, z) });
+    return '';
+  }
+  return run(app, it, pm, x, z);
+}
+
+function run(app, it, pm, x, z) {
+  const s = app.state, msg = interact(s, app.hud, it), o = it.opt || (it.menu && it.menu[0] && it.menu[0].k) || it.kind;
+  const clip = CLIP[o] ?? (it.kind === 'pickup' || it.kind === 'env' || it.kind === 'beast' || o.startsWith('cook') ? 'loot_chest' : '');
+  if (pm && clip) playAction(pm, clip);
+  if (msg && /^(\+|Coffre : )/.test(msg) && app.ctx.floatText) spawnFloatingText(app.ctx.floatText, 'xp', msg.replace(/^Coffre : /, '+ ').split(' (')[0].split(' — ')[0], x, 1.2, z);
+  app.ia.sync = 0; app.ia.key = '';
   return msg;
 }
 
@@ -141,11 +152,11 @@ export function stepInteractFx(app, dt, it) {
   for (const r of [I.ring, I.halo]) { r.position.x += (x - r.position.x) * Math.min(1, dt * 14); r.position.z += (z - r.position.z) * Math.min(1, dt * 14); r.position.y = y + 0.06; r.material.color.setHex(col); }
   I.ring.scale.setScalar(pulse); I.halo.material.opacity = 0.14 + Math.sin(I.t * 5) * 0.06;
   const key = I.it.kind + (I.it.idx ?? I.it.sidx) + I.it.label;
-  if (I.tag && key !== I.key) { I.key = key; I.tag.innerHTML = `<b>E</b><i>${ICON[I.it.kind] || ''}</i>${I.it.label}<small>${itName(app, I.it)}</small>`; }
+  if (I.tag && key !== I.key) { I.key = key; I.tag.innerHTML = `<b>E</b><i>${ICON[I.it.sub] || ICON[I.it.kind] || ''}</i>${I.it.label}<small>${itName(app, I.it)}</small>`; }
   if (I.tag) {
     _v.set(x, y + h, z).project(ctx.camera);
     const w = ctx.canvas.clientWidth, hh = ctx.canvas.clientHeight;
     I.tag.style.transform = `translate3d(${((_v.x * 0.5 + 0.5) * w) | 0}px,${((-_v.y * 0.5 + 0.5) * hh) | 0}px,0) translate(-50%,-100%)`;
   }
-  if (app.joy && app.joy.act) { app.joy.act.dataset.k = I.it.kind; app.joy.act.dataset.i = ICON[I.it.kind] || ''; }
+  if (app.joy && app.joy.act) { app.joy.act.dataset.k = I.it.kind; app.joy.act.dataset.i = ICON[I.it.sub] || ICON[I.it.kind] || ''; }
 }

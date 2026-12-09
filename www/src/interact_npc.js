@@ -1,0 +1,166 @@
+// www/src/interact_npc.js — Conversations PNJ (pur, headless) : nouvelles, commerce, quêtes, recrutement, cour, soins, chemin, menaces.
+// Baldur's Gate / Gothic : chaque métier a ses sujets. Choix = [{ k, label, off? }] ; npcChoose(k) -> { text, mode?, close?, combat? }.
+import { MATH_CAPS, LOCATIONS } from './data_world.js';
+import { getNpc, setNpc, hash2D } from './state.js';
+import { npcRole } from './npc_look.js';
+import { getHeraldRumors } from './life.js';
+import { barterTrade } from './locations.js';
+import { courtNpc, marryNpc } from './family.js';
+import { addMapPin } from './explore.js';
+import { enterCombat } from './combat.js';
+import { itemName } from './interact_env.js';
+
+const FL = MATH_CAPS.FLAGS, N = {}, P = {};
+export const NAMES = ['Aldric', 'Berthe', 'Gaspard', 'Isaure', 'Mathis', 'Ombeline', 'Roland', 'Sibylle', 'Thibaut', 'Yolande', 'Enguerrand', 'Mahaut',
+  'Godefroy', 'Ermengarde', 'Bertrand', 'Clémence', 'Anselme', 'Guenièvre', 'Hugues', 'Aliénor'];
+const ABOUT = { guard: 'Je garde la route. Les brigands n\'aiment pas ma lance.', smith: 'Je forge depuis vingt hivers. Le fer ne ment jamais.',
+  farmer: 'Ma terre, mes bêtes, et la pluie qui ne vient jamais quand il faut.', hunter: 'Je piste le cerf et le loup. Surtout le loup.',
+  merchant: 'J\'achète, je vends, je ne pose pas de questions.', beggar: 'Une pièce, l\'ami ? J\'avais une maison, avant la guerre.',
+  priest: 'Je veille sur les morts du village. Ils sont nombreux, ces temps-ci.', scholar: 'J\'étudie les ruines du nord. On y trouve des choses… étranges.',
+  scout: 'Je cartographie les bois pour le bailli.', child: 'Maman dit que je ne dois pas parler aux étrangers !' };
+export const LINES = ['Halte, étranger. On ne traîne pas ici après la brune.', 'Garde ta lame au fourreau et on restera amis.', 'Les loups descendent quand la neige arrive.',
+  'Il paraît qu\'une crypte s\'est ouverte au nord. Moi, j\'irai pas.', 'La milice a pendu deux braconniers hier.'];
+// Quêtes de métier : objet à rapporter (préfixe accepté pour 'ore_'), quantité, récompense.
+const QUESTS = { farmer: ['pelt', 2, 30, 'Les loups ont saigné deux brebis. Rapporte-moi 2 fourrures et je te paie.'],
+  smith: ['ore_', 2, 40, 'Ramène-moi 2 minerais des hauteurs rocheuses, je te ferai un prix.'],
+  hunter: ['hide', 2, 25, 'Je rachète les peaux propres. Apporte-m\'en 2 : cerf ou sanglier.'],
+  merchant: ['plank', 4, 20, 'Ma charrette a cassé un essieu. Coupe-moi 4 planches.'],
+  priest: ['herb', 3, 20, 'Mes malades ont besoin d\'herbes médicinales. Cueille-m\'en 3.'],
+  scholar: ['mushroom', 3, 18, 'Les champignons des sous-bois m\'intéressent. 3 suffiront.'],
+  guard: ['meat', 3, 22, 'Les gars de la tour ont faim. Rapporte 3 viandes.'] };
+const STOCK = { merchant: { bread: 6, bandage: 4, torch: 3, rope: 3, arrow: 20, ale: 4 }, smith: { dagger_iron: 1, helm_cap: 1, arrow: 10, tourniquet: 2 },
+  farmer: { bread: 4, wheat: 6, milk: 3, honey: 2 }, hunter: { meat: 4, arrow: 15, hide: 2, pelt: 1 }, priest: { bandage: 4, herb: 3, tourniquet: 1 } };
+const HIRE = { guard: 40, hunter: 30, scout: 30, wanderer: 20, beggar: 5, farmer: 15 };
+const GIFTS = ['honey', 'berries', 'bread', 'ale', 'wine', 'pelt', 'herb', 'mushroom'];
+const LOC_FR = { tavern: 'la taverne', tavern_port: 'la taverne du port', smithy: 'la forge', mill: 'le moulin', market: 'le marché', temple: 'le temple',
+  barracks: 'la caserne', prison: 'la prison', bathhouse: 'les bains', herbalist: 'l\'herboriste', stable: 'l\'écurie', black_market: 'le marché noir', cemetery: 'le cimetière' };
+const DIRS = ['à l\'est', 'au sud-est', 'au sud', 'au sud-ouest', 'à l\'ouest', 'au nord-ouest', 'au nord', 'au nord-est'];
+const MAX_FOLLOW = 3;
+
+const ext = (s, i) => s.ext[i] || (s.ext[i] = { perks: [], traits: [], inv: {}, gear: { weapon: 'fists', armor: null }, spells: {}, points: 0 });
+export const nameOf = (n) => NAMES[hash2D(n.entityId | 0, 91, 7) % NAMES.length];
+const roleOf = (s, i) => npcRole(getNpc(s, i, N), s.ext[i]);
+const value = (k) => barterTrade.valueOf ? barterTrade.valueOf(k) : 3;
+const buyPrice = (s, i, k) => Math.max(1, Math.ceil(value(k) * (1.3 - Math.min(0.2, getNpc(s, s.playerIdx, P).esteem / 600))));
+const sellPrice = (k) => Math.max(1, Math.floor(value(k) * 0.6));
+const has = (inv, k) => k.endsWith('_') ? Object.keys(inv).filter((x) => x.startsWith(k)).reduce((a, x) => a + (inv[x] | 0), 0) : inv[k] | 0;
+const quests = (s) => s.quests || (s.quests = []);
+const questOf = (s, n) => quests(s).find((q) => q.giver === n.entityId && !q.done);
+export const followers = (s) => Object.keys(s.ext).filter((i) => s.ext[i] && s.ext[i].follow && (getNpc(s, +i, N).bitFlags & FL.ALIVE)).length;
+
+function shop(s, i) { // stock du métier, réapprovisionné chaque matin
+  const e = ext(s, i), r = roleOf(s, i);
+  if (e.shopDay !== s.day && STOCK[r]) { e.shopDay = s.day; for (const k in STOCK[r]) e.inv[k] = Math.max(e.inv[k] | 0, STOCK[r][k]); }
+  return e.inv;
+}
+
+// Sujets proposés selon le mode : root | trade | quest
+export function npcChoices(s, i, mode = 'root') {
+  const n = getNpc(s, i, N), r = roleOf(s, i), p = getNpc(s, s.playerIdx, P), e = ext(s, i), out = [], me = ext(s, s.playerIdx);
+  if (mode === 'trade') {
+    const inv = shop(s, i);
+    Object.keys(inv).filter((k) => inv[k] > 0).slice(0, 4).forEach((k) => out.push({ k: 'buy:' + k, label: `Acheter ${itemName(k)} — ${buyPrice(s, i, k)} c`, off: p.copper < buyPrice(s, i, k) }));
+    const worn = new Set(Object.values(me.gear || {}));
+    Object.keys(me.inv).filter((k) => me.inv[k] > (worn.has(k) ? 1 : 0) && value(k) >= 2).sort((a, b) => value(b) - value(a)).slice(0, 4)
+      .forEach((k) => out.push({ k: 'sell:' + k, label: `Vendre ${itemName(k)} (${me.inv[k]}) — ${sellPrice(k)} c`, off: n.copper < sellPrice(k) }));
+    out.push({ k: 'back', label: 'Assez marchandé.' });
+    return out;
+  }
+  if (mode === 'quest') return [{ k: 'accept', label: 'J\'accepte.' }, { k: 'back', label: 'Pas maintenant.' }];
+  out.push({ k: 'news', label: 'Quelles nouvelles ?' }, { k: 'who', label: 'Qui es-tu ?' });
+  if (r === 'child') return out.concat({ k: 'bye', label: 'Au revoir.' });
+  const q = questOf(s, n);
+  if (q) out.push({ k: 'turnin', label: `Ta demande (${Math.min(has(me.inv, q.key), q.n)}/${q.n} ${itemName(q.key === 'ore_' ? 'ore_iron' : q.key)})` });
+  else if (QUESTS[r] && !(e.questDay >= s.day)) out.push({ k: 'work', label: 'Tu as du travail ?' });
+  if (STOCK[r]) out.push({ k: 'trade', label: 'Commercer' });
+  if (r === 'priest') out.push({ k: 'heal', label: 'Soigne mes plaies (6 c)', off: p.hp >= p.maxHp });
+  if (e.follow) out.push({ k: 'stay', label: 'Attends-moi ici.' });
+  else if (HIRE[r]) out.push({ k: 'hire', label: `Rejoins-moi (${HIRE[r]} c)`, off: p.copper < HIRE[r] });
+  out.push({ k: 'way', label: 'Où trouver un lieu habité ?' });
+  if (GIFTS.some((g) => me.inv[g] > 0)) out.push({ k: 'gift', label: 'Offrir un présent' });
+  if (((e.affection || {})[s.playerIdx] | 0) >= 60 && !(n.bitFlags & FL.MARRIED) && !(p.bitFlags & FL.MARRIED)) out.push({ k: 'marry', label: 'Veux-tu m\'épouser ?' });
+  if (!e.follow) out.push({ k: 'rob', label: 'Ta bourse ou ta vie !' });
+  out.push({ k: 'bye', label: 'Au revoir.' });
+  return out;
+}
+
+function trade(s, i, k) {
+  const [act, key] = k.split(':'), me = ext(s, s.playerIdx), e = ext(s, i), p = getNpc(s, s.playerIdx, P), n = getNpc(s, i, N);
+  if (act === 'buy') {
+    const c = buyPrice(s, i, key); if (p.copper < c || !(e.inv[key] > 0)) return 'Pas de cuivre, pas d\'affaire.';
+    e.inv[key]--; me.inv[key] = (me.inv[key] | 0) + 1; setNpc(s, s.playerIdx, { copper: p.copper - c }); setNpc(s, i, { copper: n.copper + c });
+    return `Marché conclu : ${itemName(key)} pour ${c} cuivre.`;
+  }
+  const c = sellPrice(key); if (n.copper < c || !(me.inv[key] > 0)) return 'Je n\'ai plus de quoi te payer.';
+  me.inv[key]--; e.inv[key] = (e.inv[key] | 0) + 1; setNpc(s, s.playerIdx, { copper: p.copper + c }); setNpc(s, i, { copper: n.copper - c });
+  return `Je t'en donne ${c} cuivre. Affaire faite.`;
+}
+
+function turnIn(s, i, q) {
+  const me = ext(s, s.playerIdx), p = getNpc(s, s.playerIdx, P);
+  if (has(me.inv, q.key) < q.n) return `Il m'en faut ${q.n}. Reviens quand tu les auras.`;
+  let left = q.n; for (const k of Object.keys(me.inv)) if (left > 0 && (k === q.key || (q.key.endsWith('_') && k.startsWith(q.key)))) { const t = Math.min(left, me.inv[k] | 0); me.inv[k] -= t; left -= t; }
+  q.done = true; setNpc(s, s.playerIdx, { copper: p.copper + q.reward, esteem: Math.min(255, p.esteem + 4) });
+  const e = ext(s, i); (e.affection || (e.affection = {}))[s.playerIdx] = Math.min(100, (e.affection[s.playerIdx] | 0) + 10);
+  s.events.push({ t: 'quest_done', idx: i, reward: q.reward, tick: s.tick });
+  return `Parfait, tu es fiable. Voilà ${q.reward} cuivre.`;
+}
+
+function nearestPlace(s, n) {
+  let best = null, bd = 1e9;
+  for (const l of LOCATIONS) { const d = Math.hypot(l.x - n.gridX, l.y - n.gridY); if (d < bd) { bd = d; best = l; } }
+  const a = Math.atan2(best.y - n.gridY, best.x - n.gridX), dir = DIRS[((Math.round(a / (Math.PI / 4)) % 8) + 8) % 8];
+  addMapPin(s, best.x, best.y, 2, LOC_FR[best.key]);
+  return `Pour ${LOC_FR[best.key]}, marche ${dir}, à environ ${Math.round(bd * 2 / 10) * 10} mètres. Je te l'ai marqué sur ta carte.`;
+}
+
+// Exécute le choix k. Le texte est la réplique du PNJ (ou de la narration).
+export function npcChoose(s, i, k) {
+  const n = getNpc(s, i, N), r = roleOf(s, i), p = getNpc(s, s.playerIdx, P), e = ext(s, i);
+  if (k === 'bye') return { text: '', close: true };
+  if (k === 'back') return { text: 'Autre chose ?', mode: 'root' };
+  if (k === 'trade') { shop(s, i); return { text: r === 'smith' ? 'Regarde, c\'est du bon fer.' : 'Voilà ce que j\'ai. Les prix sont honnêtes.', mode: 'trade' }; }
+  if (k.startsWith('buy:') || k.startsWith('sell:')) return { text: trade(s, i, k), mode: 'trade' };
+  if (k === 'news') { let t = null; try { t = getHeraldRumors(s, 1)[0]; } catch (err) { /* pas de rumeur */ } return { text: t || LINES[hash2D(n.entityId, s.day, s.seed) % LINES.length] }; }
+  if (k === 'who') return { text: `On m'appelle ${nameOf(n)}. ${ABOUT[r] || 'Je survis, comme tout le monde.'}` };
+  if (k === 'work') return { text: QUESTS[r][3], mode: 'quest' };
+  if (k === 'accept') {
+    const [key, cnt, reward] = QUESTS[r]; e.questDay = s.day;
+    quests(s).push({ giver: n.entityId, idx: i, role: r, key, n: cnt, reward, done: false, day: s.day });
+    return { text: 'Marché conclu. Je compte sur toi.', mode: 'root' };
+  }
+  if (k === 'turnin') return { text: turnIn(s, i, questOf(s, n)) };
+  if (k === 'heal') {
+    if (p.copper < 6) return { text: 'Les bandages coûtent. Six cuivres.' };
+    setNpc(s, s.playerIdx, { copper: p.copper - 6, hp: Math.min(p.maxHp, p.hp + Math.ceil(p.maxHp * 0.3)), injuryFlags: p.injuryFlags & ~32 });
+    return { text: 'Je nettoie, je recouds, je bande. Ne bouge pas.' };
+  }
+  if (k === 'hire') {
+    if (followers(s) >= MAX_FOLLOW) return { text: 'Tu as déjà trop de monde avec toi.' };
+    if (p.copper < HIRE[r]) return { text: 'Paie d\'abord, on causera ensuite.' };
+    setNpc(s, s.playerIdx, { copper: p.copper - HIRE[r] }); setNpc(s, i, { copper: n.copper + HIRE[r], faction: 0, bitFlags: n.bitFlags & ~FL.CIVIL, loyalty: Math.max(n.loyalty, 150) });
+    e.follow = 1; e.hired = s.day;
+    return { text: 'Entendu. Je te suis. Montre-moi le chemin.', close: true };
+  }
+  if (k === 'stay') { e.follow = 0; setNpc(s, i, { faction: 1, bitFlags: n.bitFlags | FL.CIVIL }); return { text: 'Je t\'attends ici. Ne tarde pas.' }; }
+  if (k === 'way') return { text: nearestPlace(s, n) };
+  if (k === 'gift') {
+    const me = ext(s, s.playerIdx), g = GIFTS.find((x) => me.inv[x] > 0), r2 = courtNpc(s, s.playerIdx, i, g);
+    if (!r2.ok) return { text: r2.reason === 'married' ? 'C\'est gentil, mais mon cœur est déjà pris.' : 'Merci… mais non.' };
+    return { text: r2.affection >= 60 ? `Pour moi ? (${itemName(g)}) Tu sais parler à mon cœur.` : r2.affection >= 30 ? `Oh… merci. (${itemName(g)})` : `Hm. Merci. (${itemName(g)})` };
+  }
+  if (k === 'marry') { const r3 = marryNpc(s, s.playerIdx, i); return { text: r3.ok ? 'Oui ! Mille fois oui. Allons au temple.' : 'Pas encore… apprends à me connaître.' }; }
+  if (k === 'rob') {
+    if (p.level >= n.level + 2 || r === 'beggar' || r === 'merchant') {
+      const take = Math.floor(n.copper / 2); setNpc(s, i, { copper: n.copper - take, moral: Math.max(0, n.moral - 30) });
+      setNpc(s, s.playerIdx, { copper: p.copper + take, esteem: Math.max(0, p.esteem - 6), bountyOrDebt: p.bountyOrDebt + 5 });
+      return { text: `Pitié ! Prends tout… (+${take} cuivre)`, close: true };
+    }
+    setNpc(s, i, { faction: 2, bitFlags: (n.bitFlags | FL.HOSTILE) & ~FL.CIVIL }); e.follow = 0;
+    enterCombat(s, s.playerIdx);
+    return { text: 'Essaie donc, voleur !', close: true, combat: true };
+  }
+  return { text: '' };
+}
+npcChoose.roleOf = roleOf;
+npcChoose.questLog = (s) => quests(s).filter((q) => !q.done);

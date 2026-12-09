@@ -4,10 +4,11 @@ import { MATH_CAPS } from './data_world.js';
 import { getNpc, hash2D } from './state.js';
 import { getCell } from './grid.js';
 import { enterCombat, previewAction, execAction, butcherCarcass } from './combat.js';
-import { inspectSecretSite } from './explore.js';
 import { getHeraldRumors } from './life.js';
 import { showAnatomyWheel } from './ui_hud.js';
 import { findWorldObject, useWorldObject } from './interact.js';
+import { findEnvAction, useEnv, fireMenu } from './interact_env.js';
+import { findBeastAction, useBeast, isCalm } from './interact_beast.js';
 
 const FL = MATH_CAPS.FLAGS, N = {}, P = {};
 export const SIGHT = [5, 3, 2]; // rayon de détection (cases) : debout / accroupi / couché
@@ -18,7 +19,7 @@ const LINES = ['Halte, étranger. On ne traîne pas ici après la brune.', 'Tu c
   'Du pain contre du cuivre, c\'est tout ce que j\'ai.', 'La milice a pendu deux braconniers hier. Que ça te serve de leçon.'];
 
 const isAdult = (n) => (n.ageLife & 7) >= 2;
-const isThreat = (n) => (n.bitFlags & FL.ALIVE) && !(n.bitFlags & (FL.ASLEEP | FL.FLEE)) && isAdult(n) &&
+const isThreat = (n, s, i) => !(s && isCalm(s, i)) && (n.bitFlags & FL.ALIVE) && !(n.bitFlags & (FL.ASLEEP | FL.FLEE)) && isAdult(n) &&
   ((n.bitFlags & FL.HOSTILE) || ((n.bitFlags & FL.BEAST) && (n.beastVar & 3) !== 3)); // le cerf fuit
 
 // Rayon de détection effectif : posture, nuit (-1), course (+2).
@@ -39,7 +40,7 @@ export function stepAwareness(s, st, dt, sprint = false) {
   for (let i = 0; i < s.npcCount; i++) {
     if (i === s.playerIdx) continue;
     const n = getNpc(s, i, N);
-    if (!isThreat(n)) continue;
+    if (!isThreat(n, s, i)) continue;
     const d = Math.max(Math.abs(n.gridX - p.gridX), Math.abs(n.gridY - p.gridY));
     if (d < best) best = d;
   }
@@ -59,17 +60,16 @@ export function findInteraction(s) {
     const n = getNpc(s, i, N), d = Math.max(Math.abs(n.gridX - p.gridX), Math.abs(n.gridY - p.gridY));
     if (d > 1) continue;
     const f = n.bitFlags;
-    const r = f & FL.CARCASS ? 1 : !(f & FL.ALIVE) ? 9 : isThreat(n) ? 0 : f & FL.CIVIL ? 2 : 9;
+    const r = f & FL.CARCASS ? 1 : !(f & FL.ALIVE) ? 9 : isThreat(n, s, i) ? 0 : f & FL.CIVIL || (s.ext[i] && s.ext[i].follow && !(f & FL.BEAST)) ? 2 : 9;
     if (r < rank || (r === rank && d < pd)) { rank = r; pd = d; pick = { kind: ['attack', 'butcher', 'talk'][r], idx: i, label: ['Attaquer', 'Dépecer', 'Parler'][r], dist: d }; }
   }
+  const b = findBeastAction(s, p); // viande pour une bête menaçante : apprivoiser/amadouer passe avant l'attaque
+  if (b && b.sub === 'feed' && (rank !== 0 || pick.idx === b.idx)) return b;
   const w = rank > 0 ? findWorldObject(s, p) : null; // menace > objet (coffre, porte, butin, feu) le plus proche > PNJ à parler
+  if (w && w.kind === 'rest') { w.menu = fireMenu(s, s.playerIdx); if (w.menu.length > 1) w.label += ' …'; }
   if (w && (!pick || w.dist < pd || (pick.kind === 'talk' && w.dist === pd && w.kind === 'pickup'))) return w;
   if (pick) return pick;
-  for (let dy = -1; dy <= 1; dy++) for (let dx = -1; dx <= 1; dx++) {
-    const t = getCell(s.grid, p.gridX + dx, p.gridY + dy) & 15;
-    if (t === 3 || t === 6) return { kind: 'search', x: p.gridX + dx, y: p.gridY + dy, label: 'Fouiller' };
-  }
-  return null;
+  return b || findEnvAction(s, p); // compagnon / cerf à observer > ressource (arbre, buisson, eau, roche)
 }
 
 const lootText = (o) => useWorldObject.lootText(o);
@@ -86,13 +86,12 @@ export function interact(s, hud, it) {
       (part) => (!s.combat || s.combat.slots[s.combat.turn] === s.playerIdx) && execAction(s, s.playerIdx, { kind: 'attack', targetIdx: t, part }));
     return '';
   }
+  if (it.kind === 'rest' && it.opt && it.opt !== 'rest') return useEnv(s, s.playerIdx, it, it.opt).text;
   if (it.kind === 'door' || it.kind === 'chest' || it.kind === 'pickup' || it.kind === 'rest') return useWorldObject(s, s.playerIdx, it).text;
+  if (it.kind === 'env') return useEnv(s, s.playerIdx, it, it.opt).text;
+  if (it.kind === 'beast' && it.opt === 'attack') return interact(s, hud, { kind: 'attack', idx: it.idx });
+  if (it.kind === 'beast') return useBeast(s, s.playerIdx, it, it.opt).text;
   if (it.kind === 'butcher') { const r = butcherCarcass(s, s.playerIdx, it.idx); return r.ok ? 'Butin : ' + lootText(r.loot) : 'Rien à prélever.'; }
-  if (it.kind === 'search') {
-    const r = inspectSecretSite(s, s.playerIdx, it.x, it.y);
-    return r.ok ? `${r.kind === 'cave' ? 'Grotte' : r.kind === 'ruin' ? 'Ruine' : r.kind === 'shrine' ? 'Autel' : 'Crypte'} : ${lootText({ [r.loot]: 1 })}`
-      : r.reason === 'dark' ? 'Trop sombre sans torche.' : r.reason === 'known' ? 'Déjà fouillé.' : 'Rien d\'intéressant.';
-  }
   const h = hash2D(it.idx, s.day, s.seed), rum = (h & 1) ? safeRumor(s) : null;
   return '« ' + (rum || LINES[(h >>> 1) % LINES.length]) + ' »';
 }
