@@ -20,7 +20,7 @@ function shell() {
   const nav = h('div', 'win-nav', bar);
   const tabs = h('div', 'win-tabs', root);
   const body = h('div', 'win-body', root);
-  const close = h('button', 'win-close', bar, '✕');
+  const close = h('button', 'win-close', bar, '✕'); close.setAttribute('aria-label', 'Fermer');
   win = { root, nav, tabs, body, close, current: null };
   return win;
 }
@@ -38,7 +38,7 @@ export function openWindow(app, name, tab = 0) {
   w.current = name;
   w.nav.replaceChildren();
   for (const k of Object.keys(TABS)) {
-    const b = h('button', k === name ? 'on' : '', w.nav, T['win_' + k]);
+    const b = h('button', k === name ? 'on' : '', w.nav, T['win_' + k]); b.dataset.k = k;
     b.onclick = () => openWindow(app, k);
   }
   w.tabs.replaceChildren();

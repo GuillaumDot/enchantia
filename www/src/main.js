@@ -143,7 +143,7 @@ function frame(t) {
 function hudView(app, p) {
   const s = app.state, cb = s.combat;
   PARTY[0].name = CLASSES[p.primaryDisc % 8].key; PARTY[0].hp = p.hp; PARTY[0].maxHp = p.maxHp; PARTY[0].selected = true;
-  Object.assign(VIEW, { day: s.day, minute: s.minute, weather: ['☀', '🌫', '🌧', '⛈', '❄'][s.weather], facing: p.posture, noise: (p.fatigue >> 6) + (cb ? 2 : 0), inCombat: !!cb,
+  Object.assign(VIEW, { s, day: s.day, minute: s.minute, weather: ['☀', '🌫', '🌧', '⛈', '❄'][s.weather], facing: p.posture, noise: (p.fatigue >> 6) + (cb ? 2 : 0), inCombat: !!cb,
     ap: cb ? cb.ap[cb.slots.indexOf(s.playerIdx)] : 10, hint: s.tick < 600 ? T.hint_first : '' });
   VIEW.actions = cb ? ACTIONS : IDLE;
   updateHud(app.hud, VIEW);
