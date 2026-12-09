@@ -2,7 +2,7 @@
 import * as THREE from '../vendor/three.module.min.js';
 import { ASSET_MANIFEST, RIG_SPEC } from './data_world.js';
 import { patchDarkDioramaMaterial } from './gfx_materials.js';
-import { createAnimState, setClip, evalPose, stepSpring, loadAnimClips, ANIM_HOOKS } from './anim_blend.js';
+import { createAnimState, setClip, evalPose, stepSpring, loadAnimClips, ANIM_HOOKS, hasClip } from './anim_blend.js';
 
 const G = {}, M = {}, packs = [];
 const MORPH = [[1, 1, 1], [0.85, 1.02, 0.85], [1.18, 0.95, 1.12], [1, 1.12, 1], [1.3, 0.98, 1.25], [1.08, 1.04, 1.02]];
@@ -70,7 +70,7 @@ export function buildEntityMesh(npc, opts = {}) {
   const beast = !!opts.beast, asset = resolveVisualAsset(beast ? 'beast_' + (opts.kind || 'wolf') : 'human');
   const tint = opts.tint ?? [0x5a4632, 0x3d4a5a, 0x5a2e2e, 0x3e5a3a, 0x4a3a5a, 0x6a5a3a][(npc.faction | 0) % 6];
   const root = beast ? buildBeast(npc.beastVar | 0, npc.stage | 0) : buildHuman(tint);
-  root.userData = { entityId: npc.entityId, faction: npc.faction | 0, beast, hostile: beast || !!((npc.bitFlags | 0) & 4096), asset, anim: 'idle', t: 0, st: createAnimState(), morph: 0, effects: 0, injury: 0, tick: tickAnim };
+  root.userData = { entityId: npc.entityId, faction: npc.faction | 0, beast, kind: opts.kind || 'wolf', hostile: beast || !!((npc.bitFlags | 0) & 4096), asset, anim: 'idle', t: 0, st: createAnimState(), morph: 0, effects: 0, injury: 0, tick: tickAnim };
   if (!beast) applyMorphology(root, npc.rig | 0);
   return root;
 }
@@ -137,9 +137,11 @@ export function playAction(mesh, name, other) { // other : mesh de l'attaquant -
   const u = mesh.userData; name = name || 'idle';
   let dir;
   if (other && (name === 'hit' || name === 'die')) { const a = Math.atan2(other.position.x - mesh.position.x, other.position.z - mesh.position.z) - mesh.rotation.y; dir = Math.atan2(Math.sin(a), Math.cos(a)); }
-  if (name === 'walk' && ((u.injury | 0) & 12)) name = 'limp'; // jambe perdue : boiterie asymétrique
+  if (name === 'walk' && ((u.injury | 0) & 12)) name = hasClip('limp_injured') ? 'limp_injured' : 'limp'; // jambe perdue : boiterie
+  else if (name === 'attack' && u.weapon && hasClip('attack_' + u.weapon)) name = 'attack_' + u.weapon; // clip par arme
+  else if (name === 'cast' && hasClip('cast_spell')) name = 'cast_spell';
   if (u.st) setClip(u.st, name, dir);
-  u.anim = name; if (name !== 'walk' && name !== 'limp' && name !== 'idle') u.t = 0;
+  u.anim = name; if (!/^(walk|limp|idle)/.test(name)) u.t = 0;
   return mesh;
 }
 

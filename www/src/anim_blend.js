@@ -29,6 +29,8 @@ const CLIPS = { ...DEFAULT_CLIPS };
 export const ANIM_HOOKS = { footstep: null }; // audio.js : playSurfaceFootstep(mesh)
 const ALIAS = { idle: ['idle', null], walk: ['walk', 'swing'], limp: ['limp', 'swing'], hit: ['flinch_front', null], die: ['death_fall_1', null] };
 
+export function hasClip(name) { return !!CLIPS[name]; }
+
 export function loadAnimClips() { // www/assets/anim_clips.json -> fusion (fallback intégré)
   if (typeof fetch === 'undefined') return Promise.resolve(0);
   return fetch('./assets/anim_clips.json').then((r) => (r.ok ? r.json() : null)).then((j) => {
@@ -57,6 +59,7 @@ export function setClip(st, name, dirAngle) { // dirAngle : angle de l'attaque r
   else if (name === 'die' && dirAngle !== undefined) { const a = Math.abs(dirAngle); name = a < 0.9 ? 'death_fall_1' : a > 2.3 ? 'death_fall_2' : 'death_fall_3'; }
   const al = ALIAS[name];
   if (al && !st.full && st.lower === al[0] && (name === 'walk' || name === 'idle' || name === 'limp')) return name; // déjà en cours : pas de reset
+  const c0 = !al && CLIPS[name]; if (c0 && c0.loop && !st.full && (st.lower === name || st.upper === name)) return name; // boucle déjà en cours
   st.from.set(st.cur); st.blend = 0; // blending doux depuis la pose courante
   if (al) { st.full = al[0] === 'idle' || al[0] === 'walk' || al[0] === 'limp' ? null : al[0]; if (!st.full) { st.lower = al[0]; st.upper = al[1]; st.tl = 0; } else st.tf = 0; }
   else { const c = CLIPS[name]; if (!c) return null; if (c.layer === 'upper') { st.upper = name; st.tu = 0; } else if (c.layer === 'lower') { st.lower = name; st.tl = 0; } else { st.full = name; st.tf = 0; } }

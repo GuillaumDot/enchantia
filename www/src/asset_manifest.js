@@ -23,7 +23,7 @@ export const ASSET_MANIFEST = Object.freeze({
   armor_tunic: E('custom', 'armor', 0, { tier: 0 }), armor_gambeson: E('custom', 'armor', 0, { tier: 1 }), armor_mail: E('cc0', 'armor', 0, { tier: 2, metal: true }),
   armor_plate: E('cc0', 'armor', 0, { tier: 3, metal: true }), armor_robe: E('custom', 'armor', 0, { tier: 0 }),
   prost_pegleg: E('custom', 'prosthetic', 0, { limb: 'Leg' }), prost_hook: E('custom', 'prosthetic', 0, { limb: 'Arm' }), prost_art_z5: E('custom', 'prosthetic', 5, { limb: 'Any' }),
-  beast_wolf: E('custom', 'beast'), beast_boar: E('custom', 'beast'), beast_hound: E('custom', 'beast'), beast_horse: E('custom', 'beast'),
+  beast_wolf: E('custom', 'beast'), beast_boar: E('custom', 'beast'), beast_bear: E('custom', 'beast'), beast_stag: E('custom', 'beast'), beast_hound: E('custom', 'beast'), beast_horse: E('custom', 'beast'),
   ambient_crow: E('custom', 'ambient'), ambient_rat: E('custom', 'ambient')
 });
 const LOC_SET = { tavern: 'tavern_z1', tavern_port: 'tavern_z1', smithy: 'forge_anvil', market: 'market_stall', cemetery: 'tombstone_01', temple: 'archway_stone', barracks: 'watchtower_z2', black_market: 'market_stall', prison: 'castle_gate_z5' };
@@ -31,19 +31,22 @@ const LOC_SET = { tavern: 'tavern_z1', tavern_port: 'tavern_z1', smithy: 'forge_
 const cache = new Map(), pending = new Map();
 let loader = null;
 
+function namePath(o, root) { let p = '', n = o; while (n && n !== root) { p += n.name + ' '; n = n.parent; } return p; }
+
 export function applyDarkDioramaRecipe(root, opts = {}) { // Vertex AO, x0.55, roughness 0.88 / metalness 0.12 hors métal
   root.traverse((o) => {
     if (!o.isMesh) return;
     o.castShadow = o.receiveShadow = true;
+    const path = namePath(o, root), soft = /fittings|leather|strap|cloth/i.test(path); // multi-matériaux : le nom est porté par le parent
     const mats = Array.isArray(o.material) ? o.material : [o.material];
     mats.forEach((m, i) => {
       if (!m || m.userData.darkDiorama) return;
-      const metal = opts.metal || /metal|iron|steel|blade|mail|plate/i.test(m.name + o.name);
+      const metal = !soft && (opts.metal || /metal|iron|steel|blade|mail|plate/i.test(m.name + ' ' + path));
       const s = m.isMeshStandardMaterial ? m : new THREE.MeshStandardMaterial({ map: m.map || null, color: m.color ? m.color.clone() : 0xffffff });
       if (o.geometry.getAttribute('color')) s.vertexColors = true;
       s.color.multiplyScalar(0.55); s.roughness = metal ? 0.42 : 0.88; s.metalness = metal ? 0.85 : 0.12;
-      if (/roof_detachable/i.test(o.name)) s.transparent = true;
-      patchDarkDioramaMaterial(s, { sway: !!opts.sway || /leaf|leaves|banner|cloth|cape/i.test(o.name), rimLight: !!opts.rim });
+      if (/roof_detachable/i.test(path)) s.transparent = true;
+      patchDarkDioramaMaterial(s, { sway: !!opts.sway || /leaf|leaves|banner|cloth|cape/i.test(path), rimLight: !!opts.rim });
       if (Array.isArray(o.material)) o.material[i] = s; else o.material = s;
     });
     if (o.isSkinnedMesh) root.userData.skinned = true; // Base Mesh futur : AnimationMixer branché par anim3d
@@ -75,7 +78,7 @@ export function getAssetSync(key) { // immédiat : glb si déjà chargé, sinon 
   const src = c ? c.scene : def.cat === 'beast' ? null : applyDarkDioramaRecipe(buildFallbackAsset(key), def);
   if (!src) return null;
   const inst = src.clone(true); inst.userData = { key, def, procedural: !c || c.procedural, roofs: [], roofK: 1 };
-  inst.traverse((o) => { if (/roof_detachable/i.test(o.name)) { o.material = o.material.clone(); o.material.transparent = true; inst.userData.roofs.push(o); } });
+  inst.traverse((o) => { if (o.isMesh && /roof_detachable/i.test(namePath(o, inst))) { o.material = o.material.clone(); o.material.transparent = true; inst.userData.roofs.push(o); } });
   return inst;
 }
 
@@ -112,7 +115,18 @@ export function attachGear(entityMesh, key) { // armes / boucliers aux sockets, 
   const sock = entityMesh.getObjectByName(def.socket || 'Socket_HandR'); if (!sock) return null;
   for (let i = sock.children.length - 1; i >= 0; i--) sock.remove(sock.children[i]);
   a.rotation.x = def.socket === 'Socket_HandL' ? 0 : -Math.PI / 2; sock.add(a);
+  if (def.cat === 'gear' && key !== 'wpn_shield') entityMesh.userData.weapon = key.slice(4); // attack_{sword|axe|spear|bow}
   return a;
+}
+
+export function upgradeBeast(mesh, kind) { // .glb Grok à la place du mesh procédural (procédural conservé en repli)
+  const key = 'beast_' + kind; if (!ASSET_MANIFEST[key]) return Promise.resolve(false);
+  return loadAsset(key).then((a) => {
+    const body = mesh.getObjectByName('Body'); if (!a || !body) return false;
+    for (const c of body.children) if (c.isMesh) c.visible = false; else if (/^Pivot_/.test(c.name)) { c.name = 'Proc' + c.name; c.visible = false; }
+    a.name = 'GlbBeast'; body.add(a); mesh.userData.piv = null; mesh.userData.parts = null; // pivots du .glb (Pivot_LegL…) repris par anim3d
+    return true;
+  });
 }
 
 export function spawnSetPiece(ctx, key, wx, wz, rotY = 0) { // décor/bâtiment posé sur le sol (Y = hauteur de case)
