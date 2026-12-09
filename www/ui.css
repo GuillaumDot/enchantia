@@ -123,3 +123,33 @@ select, input[type=range] { font: inherit; color: var(--enc-text); background: #
   .hud-minimap { width: 88px; height: 88px; } .hud-mb { width: 44px; height: 44px; min-height: 44px; }
   .hud-right { transform: scale(.9); transform-origin: 100% 100%; } .hud-hero .pp-hp { width: 120px; }
 }
+/* ── Combat lisible (ui_combat.js) : initiative, bannière de tour, journal, aperçu de visée ── */
+.wheel-item { white-space: pre-line; }
+.cbt { position: absolute; inset: 0; pointer-events: none; z-index: 30; }
+.cbt:not(.on) .cbt-init, .cbt:not(.on) .cbt-log, .cbt:not(.on) .cbt-tag { display: none; }
+.cbt-init { position: absolute; top: calc(var(--pad-t) + 66px); left: 50%; transform: translateX(-50%); display: flex; gap: 5px; align-items: flex-end; max-width: 70vw; overflow: hidden; }
+.cbt-round { font: 11px Georgia, serif; color: var(--gold); letter-spacing: .1em; padding: 0 6px 4px 0; white-space: nowrap; }
+.cbt-chip { width: 64px; padding: 3px 4px 4px; border-radius: 6px; background: rgba(10,8,6,.82); border: 1px solid #5a4630; font: 10px Georgia, serif; color: #e8dcc4; text-align: center; transition: transform .2s; flex: none; }
+.cbt-chip b { display: block; font-weight: normal; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; margin-bottom: 3px; }
+.cbt-chip i { display: block; height: 4px; border-radius: 2px; background: #7a6a50; transition: width .25s; }
+.cbt-chip.me { border-color: var(--gold); } .cbt-chip.me i { background: var(--gold-hi); }
+.cbt-chip.ally { border-color: #3a6a9a; } .cbt-chip.ally i { background: #5aa0e0; }
+.cbt-chip.foe { border-color: #7a2a20; } .cbt-chip.foe i { background: var(--blood-hi); }
+.cbt-chip.now { transform: scale(1.18); transform-origin: bottom; box-shadow: 0 0 10px rgba(240,210,138,.55); margin-right: 8px; }
+.cbt-chip.dead { opacity: .3; text-decoration: line-through; }
+.cbt-banner { position: absolute; top: 30%; left: 50%; transform: translate(-50%, -8px); text-align: center; opacity: 0; transition: opacity .25s, transform .25s; padding: 8px 30px;
+  background: linear-gradient(90deg, transparent, rgba(8,6,5,.85) 20%, rgba(8,6,5,.85) 80%, transparent); }
+.cbt-banner.on { opacity: 1; transform: translate(-50%, 0); }
+.cbt-banner b { display: block; font: 24px Georgia, serif; font-variant: small-caps; letter-spacing: .12em; color: var(--gold-hi); text-shadow: 0 2px 6px #000; }
+.cbt-banner.foe b { color: var(--blood-hi); } .cbt-banner.ally b { color: #8cc0f0; } .cbt-banner.big b { font-size: 30px; }
+.cbt-banner small { display: block; font: 12px Georgia, serif; color: #cfc2a8; margin-top: 2px; }
+.cbt-log { position: absolute; left: 50%; bottom: calc(var(--pad-b) + 10px); transform: translateX(-50%); width: min(46vw, 420px); display: flex; flex-direction: column; gap: 2px; }
+.cbt-l { font: 12px Georgia, serif; color: #e8dcc4; background: rgba(8,6,5,.66); padding: 2px 10px; border-radius: 4px; text-shadow: 0 1px 2px #000; animation: cbtIn .2s; }
+.cbt-l.me { color: var(--gold-hi); } .cbt-l.foe { color: #ff8a70; } .cbt-l.ally { color: #8cc0f0; } .cbt-l.dim { color: #9a9080; } .cbt-l.dead { color: #ff5a40; font-weight: bold; }
+@keyframes cbtIn { from { opacity: 0; transform: translateY(6px); } }
+.cbt-aim { position: fixed; left: 0; top: 0; padding: 6px 12px; border-radius: 6px; background: rgba(10,8,6,.9); border: 1px solid var(--gold); font: 12px/1.45 Georgia, serif; color: #e8dcc4;
+  white-space: nowrap; opacity: 0; transition: opacity .15s; box-shadow: 0 4px 12px #000; }
+.cbt-aim.on { opacity: 1; } .cbt-aim b { color: var(--gold-hi); } .cbt-aim b.foe { color: var(--blood-hi); } .cbt-aim em { color: #ff8a70; font-style: normal; } .cbt-aim small { color: #a89a80; }
+.cbt-tag { position: fixed; left: 0; top: 0; padding: 3px 10px; border-radius: 12px; background: rgba(60,10,6,.88); border: 1px solid var(--blood-hi); color: #ffd0c0; font: bold 13px Georgia, serif;
+  opacity: 0; transition: opacity .15s; white-space: nowrap; }
+.cbt-tag.on { opacity: 1; }

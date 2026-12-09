@@ -154,7 +154,7 @@ function wheel(hud, items, onPick, cls) {
 export function showAnatomyWheel(hud, previews, onPick) {
   return wheel(hud, PARTS.map((label, i) => {
     const p = previews && previews[i];
-    return { label: p ? `${label} ${p.hit}%` : label, value: i, icon: 'ui_anat_' + PART_ICON[i], disabled: p ? !p.ok : false };
+    return { label: p ? (p.ok ? `${label}\n${p.hit}% · ${p.min}-${p.max}` : `${label}\n${p.reason === 'range' ? 'trop loin' : p.reason === 'ap' ? `${p.ap} PA requis` : '—'}`) : label, value: i, icon: 'ui_anat_' + PART_ICON[i], disabled: p ? !p.ok : false };
   }), onPick, 'anatomy');
 }
 
