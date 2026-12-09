@@ -1,0 +1,135 @@
+// www/src/input_move.js — Déplacement libre : joystick tactile flottant (pouce gauche), manette (Gamepad API) et clavier ZQSD/WASD/flèches.
+// Zone z-index 0 : les boutons du #hud (placé après) restent prioritaires. Course (stick poussé à fond / Maj / L3) qui fatigue, marche furtive accroupie, glissement le long des obstacles, bouton d'action contextuelle.
+import { getNpc, setNpc, dispatchIntent } from './state.js';
+import { revealFog } from './explore.js';
+import { playAction } from './anim3d.js';
+import { resolveSoundAsset, hapticTap } from './native_bridge.js';
+import { stepAwareness, findInteraction, interact } from './gameplay.js';
+
+const N = {}, DEAD = 0.18, RUN = 0.86, R_PX = 52; // zone morte, seuil de course, rayon du stick (px)
+const STEP_S = [0.4, 0.62, 0.95], RUN_S = 0.24; // s par case (2 m) : debout / accroupi / couché ; course
+const CSS = `.joy-zone{position:fixed;left:0;bottom:0;width:38vw;height:58vh;z-index:0;touch-action:none;-webkit-user-select:none;user-select:none}
+.joy-zone.off{pointer-events:none;opacity:.25}
+.joy-base{position:absolute;width:${R_PX * 2 + 40}px;height:${R_PX * 2 + 40}px;margin:-${R_PX + 20}px 0 0 -${R_PX + 20}px;border-radius:50%;
+background:radial-gradient(circle,rgba(20,16,12,.15) 40%,rgba(20,16,12,.55) 70%);border:2px solid rgba(138,106,66,.55);box-shadow:inset 0 0 18px #000;opacity:.55;transition:opacity .2s}
+.joy-zone.on .joy-base{opacity:1}.joy-base::after{content:'';position:absolute;inset:16px;border-radius:50%;border:1px dashed rgba(201,135,58,.35)}
+.joy-knob{position:absolute;left:50%;top:50%;width:58px;height:58px;margin:-29px 0 0 -29px;border-radius:50%;
+background:radial-gradient(circle at 40% 35%,#8a6a42,#3a2a1a 70%);border:2px solid #c9873a;box-shadow:0 3px 10px rgba(0,0,0,.8)}
+.joy-zone.run .joy-knob{border-color:#f0c060;box-shadow:0 0 14px rgba(240,192,96,.7)}
+.joy-ctx{position:fixed;left:calc(max(16px,env(safe-area-inset-left)) + 176px);bottom:max(22px,env(safe-area-inset-bottom));z-index:21;display:flex;gap:8px;align-items:center;pointer-events:none}
+.joy-act{pointer-events:auto;min-width:96px;min-height:46px;font-size:14px;border-radius:23px;border:2px solid #c9873a;background:linear-gradient(#3a2c1c,#1a130c);color:#f3e2c0;box-shadow:0 0 12px rgba(201,135,58,.45)}
+.joy-act[hidden]{display:none}.joy-eye{width:34px;height:20px;border-radius:50%/60%;border:2px solid #6a5236;background:#0c0a08;position:relative;opacity:0;transition:opacity .2s}
+.joy-eye i{position:absolute;inset:3px 8px;border-radius:50%;background:radial-gradient(circle,#f0c060,#8a2a1a)}`;
+
+// Vecteur écran (x droite, y bas, |v| ≤ 1) -> pas de grille 8 directions selon l'angle caméra rotA.
+export function stickToGrid(jx, jy, rotA) {
+  const c = Math.cos(rotA), sn = Math.sin(rotA), wx = jx * c + jy * sn, wz = -jx * sn + jy * c, l = Math.hypot(wx, wz);
+  if (l < 1e-6) return { dx: 0, dy: 0 };
+  return { dx: Math.abs(wx) / l > 0.38 ? Math.sign(wx) : 0, dy: Math.abs(wz) / l > 0.38 ? Math.sign(wz) : 0 };
+}
+
+export function initMoveInput(app) {
+  if (app.joy) return app.joy;
+  const J = app.joy = { x: 0, y: 0, touch: -1, ox: 0, oy: 0, keys: new Set(), acc: 0, walking: false, aw: {}, scan: 0, it: null, sprint: false, steps: 0 };
+  if (typeof document === 'undefined') return J;
+  const st = document.createElement('style'); st.textContent = CSS; document.head.appendChild(st);
+  const zone = J.zone = document.createElement('div'); zone.className = 'joy-zone';
+  const base = J.base = document.createElement('div'); base.className = 'joy-base';
+  J.knob = document.createElement('div'); J.knob.className = 'joy-knob'; base.appendChild(J.knob); zone.appendChild(base);
+  const hud = document.getElementById('hud'); document.body.insertBefore(zone, hud || null);
+  const rest = () => { const r = zone.getBoundingClientRect(); J.ox = Math.max(16, R_PX + 36); J.oy = r.height - Math.max(16, R_PX + 36); place(J, J.ox, J.oy, 0, 0); };
+  rest(); window.addEventListener('resize', rest);
+  let t0 = 0, sx = 0, sy = 0, moved = false;
+  zone.addEventListener('pointerdown', (e) => {
+    if (J.touch >= 0) return;
+    const r = zone.getBoundingClientRect(); J.touch = e.pointerId; zone.setPointerCapture(e.pointerId);
+    J.ox = e.clientX - r.left; J.oy = e.clientY - r.top; sx = e.clientX; sy = e.clientY; t0 = e.timeStamp; moved = false;
+    place(J, J.ox, J.oy, 0, 0); zone.classList.add('on');
+  });
+  zone.addEventListener('pointermove', (e) => {
+    if (e.pointerId !== J.touch) return;
+    const r = zone.getBoundingClientRect(); let dx = e.clientX - r.left - J.ox, dy = e.clientY - r.top - J.oy;
+    const l = Math.hypot(dx, dy); if (l > 10) moved = true;
+    if (l > R_PX) { dx *= R_PX / l; dy *= R_PX / l; }
+    J.x = dx / R_PX; J.y = dy / R_PX; place(J, J.ox, J.oy, dx, dy);
+  });
+  const up = (e) => {
+    if (e.pointerId !== J.touch) return;
+    J.touch = -1; J.x = J.y = 0; zone.classList.remove('on', 'run'); rest();
+    if (!moved && e.timeStamp - t0 < 300 && app.ctx) app.ctx.canvas.dispatchEvent(new PointerEvent('pointerup', { clientX: sx, clientY: sy, pointerId: 999 })); // tap court = tap monde
+  };
+  zone.addEventListener('pointerup', up); zone.addEventListener('pointercancel', up);
+  const KEYS = { KeyW: 1, KeyZ: 1, ArrowUp: 1, KeyS: 1, ArrowDown: 1, KeyA: 1, KeyQ: 1, ArrowLeft: 1, KeyD: 1, ArrowRight: 1, ShiftLeft: 1, ShiftRight: 1 };
+  window.addEventListener('keydown', (e) => { if (KEYS[e.code]) J.keys.add(e.code); else if (e.code === 'KeyE' || e.code === 'Space') doAct(app); });
+  window.addEventListener('keyup', (e) => J.keys.delete(e.code));
+  const ctx = document.createElement('div'); ctx.className = 'joy-ctx';
+  J.eye = document.createElement('div'); J.eye.className = 'joy-eye'; J.eye.appendChild(document.createElement('i'));
+  J.act = document.createElement('button'); J.act.className = 'joy-act'; J.act.hidden = true; J.act.onclick = () => doAct(app);
+  ctx.append(J.act, J.eye); document.body.insertBefore(ctx, hud || null);
+  return J;
+}
+
+function place(J, ox, oy, dx, dy) {
+  J.base.style.left = ox + 'px'; J.base.style.top = oy + 'px'; J.knob.style.transform = `translate(${dx}px,${dy}px)`;
+}
+
+function doAct(app) {
+  const J = app.joy; if (!J || !J.it || !app.state) return;
+  const msg = interact(app.state, app.hud, J.it); J.scan = 0; hapticTap('light');
+  if (msg && app.hud && app.hud.toast) { const t = app.hud.toast; t.textContent = msg; t.classList.add('on'); clearTimeout(J.tt); J.tt = setTimeout(() => t.classList.remove('on'), 3200); }
+}
+
+function readVector(J) { // tactile > manette > clavier
+  let x = J.x, y = J.y, run = false;
+  const pads = typeof navigator !== 'undefined' && navigator.getGamepads ? navigator.getGamepads() : null;
+  if (Math.hypot(x, y) < DEAD && pads) for (const g of pads) {
+    if (!g || !g.connected) continue;
+    if (Math.hypot(g.axes[0], g.axes[1]) > DEAD) { x = g.axes[0]; y = g.axes[1]; run = !!(g.buttons[10] && g.buttons[10].pressed); }
+    const a = !!(g.buttons[0] && g.buttons[0].pressed); if (a && !J.padA) J.padAct = true; J.padA = a;
+    break;
+  }
+  if (Math.hypot(x, y) < DEAD && J.keys.size) {
+    const k = J.keys, h = (c) => (k.has(c) ? 1 : 0);
+    x = h('KeyD') + h('ArrowRight') - h('KeyA') - h('KeyQ') - h('ArrowLeft'); y = h('KeyS') + h('ArrowDown') - h('KeyW') - h('KeyZ') - h('ArrowUp');
+    const l = Math.hypot(x, y); if (l > 1) { x /= l; y /= l; }
+    run = k.has('ShiftLeft') || k.has('ShiftRight');
+  }
+  const m = Math.hypot(x, y); return { x, y, m, run: run || m > RUN };
+}
+
+// Appelé à chaque frame par main. Pilote le joueur hors combat ; en combat le joystick s'efface (tour par tour au tap).
+export function stepMoveInput(app, dt) {
+  const J = initMoveInput(app), s = app.state; if (!s) return;
+  const v = readVector(J), p = getNpc(s, s.playerIdx, N);
+  if (J.padAct) { J.padAct = false; doAct(app); }
+  if (J.zone) J.zone.classList.toggle('off', !!s.combat);
+  if ((J.scan -= dt) <= 0) { // perception 4 Hz : œil + bouton contextuel
+    J.scan = 0.25;
+    const a = stepAwareness(s, J.aw, 0.25, J.sprint && J.walking);
+    J.it = findInteraction(s);
+    if (J.act) { J.act.hidden = !J.it; if (J.it && J.act.textContent !== J.it.label) J.act.textContent = J.it.label; J.eye.style.opacity = a.alert > 0.05 ? 0.4 + a.alert * 0.6 : 0; }
+    if (a.combat && app.hud && app.hud.toast) { app.hud.toast.textContent = 'Repéré ! Embuscade.'; app.hud.toast.classList.add('on'); setTimeout(() => app.hud.toast.classList.remove('on'), 2200); }
+  }
+  const mesh = app.ctx && app.ctx.entityMeshes.get(p.entityId);
+  if (s.combat || v.m < DEAD || !(p.bitFlags & 1)) {
+    if (J.walking) { J.walking = false; J.acc = 0; if (mesh && !app.move) playAction(mesh, 'idle'); }
+    return;
+  }
+  app.move = null; // le joystick annule le trajet au tap
+  const tired = p.fatigue > 225, post = p.posture % 3;
+  J.sprint = v.run && !tired && post === 0;
+  if (J.zone) J.zone.classList.toggle('run', J.sprint);
+  const stepS = J.sprint ? RUN_S : STEP_S[post] * (tired ? 1.25 : 1);
+  if (!J.walking) { J.walking = true; J.acc = stepS; if (mesh) playAction(mesh, 'walk'); }
+  J.acc += dt;
+  if (J.acc < stepS) return;
+  J.acc = Math.min(J.acc - stepS, stepS);
+  const rotA = ((app.ctx && app.ctx.rot) | 0) * Math.PI / 2 + Math.PI / 4, d = stickToGrid(v.x, v.y, rotA);
+  let r = dispatchIntent(s, { type: 'move', idx: s.playerIdx, dx: d.dx, dy: d.dy }), ok = r && r.t !== 'reject';
+  if (!ok && d.dx && d.dy) ok = (r = dispatchIntent(s, { type: 'move', idx: s.playerIdx, dx: d.dx, dy: 0 })) && r.t !== 'reject'; // glisse sur l'obstacle
+  if (!ok && d.dx && d.dy) ok = (r = dispatchIntent(s, { type: 'move', idx: s.playerIdx, dx: 0, dy: d.dy })) && r.t !== 'reject';
+  if (!ok) return;
+  revealFog(s, r.x, r.y, post ? 6 : 8);
+  resolveSoundAsset('step')(post ? 0.2 : J.sprint ? 0.8 : 0.5);
+  if (J.sprint && (++J.steps & 3) === 0) setNpc(s, s.playerIdx, { fatigue: Math.min(255, p.fatigue + 1) }); // la course use (Kenshi)
+}
