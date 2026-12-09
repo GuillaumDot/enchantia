@@ -4,9 +4,11 @@ import { createWorldState, getNpc, setNpc, dispatchIntent, getRenderSnapshot, dr
 import { getCell, checkClearance } from './grid.js';
 import { generateUniqueNpcProfile } from './progression.js';
 import { initRenderer, renderFrame, syncChunks, setQualityTier, bindContextRecovery } from './render3d.js';
-import { consumeDrag, recenterOn, fadeTransition } from './gfx_camera.js';
+import { consumeDrag, fadeTransition } from './gfx_camera.js';
 import { startTitleDiorama } from './gfx_title.js';
-import { buildEntityMesh, playAction, playWakeUp, spawnBloodDecal, applyDismembermentVisual } from './anim3d.js';
+import { buildEntityMesh, playAction, playWakeUp } from './anim3d.js';
+import { routeFxEvents } from './fx_router.js';
+import { unlock, wireGameAudio } from './audio.js';
 import { initHud, updateHud, showAnatomyWheel, setTouchOffset } from './ui_hud.js';
 import { openWindow } from './ui_menus.js';
 import { enterCombat, previewAction, execAction, endTurn, runAiTurn, undoMove } from './combat.js';
@@ -61,14 +63,13 @@ function buildMeshes(app) {
 }
 
 function onEvents(app) {
-  const s = app.state, ev = drainSimEvents(s), meshes = app.ctx.entityMeshes;
+  const s = app.state, ev = drainSimEvents(s);
+  routeFxEvents(app, ev); // VFX, physique, textes flottants, anim, audio
   for (const e of ev) {
     if (e.t === 'hitstop') appState.hitstop = e.ms / 1000;
     else if (e.t === 'shake') appState.shake = e.k;
     else if (e.t === 'haptic') hapticTap(e.style);
-    else if (e.t === 'hit') { resolveSoundAsset(e.crit ? 'crit' : 'hit')(); const m = meshes.get(e.d + 1); if (m) { playAction(m, 'hit'); spawnBloodDecal(app.ctx.scene, m.position.x, m.position.z, s.settings.gore); applyDismembermentVisual(m, getNpc(s, e.d, N).injuryFlags, app.ctx.scene); } const a = meshes.get(e.a + 1); if (a) { playAction(a, 'attack'); if (e.a !== s.playerIdx) recenterOn(app.ctx, a.position.x, a.position.z); } }
-    else if (e.t === 'miss') resolveSoundAsset('miss')();
-    else if (e.t === 'death') { const m = meshes.get(e.idx + 1); if (m) { m.userData.keepVisible = true; playAction(m, 'die'); } if (e.idx === s.playerIdx) handleSuccession(s, e.idx); }
+    else if (e.t === 'death' && e.idx === s.playerIdx) handleSuccession(s, e.idx);
     else if (e.t === 'spawn') buildMeshes(app);
     else if (e.t === 'placed' || e.t === 'collapse') app.ctx.needsResync = true;
     else if (e.t === 'milestone' || e.t === 'crisis') { app.hud.toast.textContent = e.key || e.crisis.replace(/_/g, ' '); app.hud.toast.classList.add('on'); setTimeout(() => app.hud.toast.classList.remove('on'), 2500); }
@@ -167,14 +168,14 @@ export async function startGame(mode = 'new') {
   s.handlers.act = (st, it) => execAction(st, it.idx, it.act);
   app.state = s;
   app.ctx = initRenderer($('game'), { tier: s.settings.tier });
-  bindContextRecovery(app.ctx);
+  bindContextRecovery(app.ctx); wireGameAudio(app); // Web Audio spatialisé + stems
   app.hud = initHud($('hud'), {
     onMenu: () => openWindow(app, 'character'), onUndo: () => undoMove(s), onEndTurn: () => s.combat && endTurn(s),
     onAction: (k) => (k === 'map' || k === 'craft' || k === 'book' ? openWindow(app, k) : k === 'wait' ? endTurn(s) : execAction(s, s.playerIdx, { kind: k, targetIdx: s.playerIdx })),
     onPosture: (p) => setNpc(s, s.playerIdx, { posture: p })
   });
   setTouchOffset(app.hud, s.settings.touchOffset ?? 36);
-  Object.assign(app, { pauseGpuForMenu, setQuality: (q) => setQualityTier(app.ctx, q), setTouchOffset: (v) => setTouchOffset(app.hud, v),
+  Object.assign(app, { pauseGpuForMenu, legacySound: (k) => resolveSoundAsset(k)(), setQuality: (q) => setQualityTier(app.ctx, q), setTouchOffset: (v) => setTouchOffset(app.hud, v),
     exportSave: () => exportSaveFile(s), importSave: async (f) => { const st = await importSaveFile(f); if (st) { await saveLocalTlv(st); location.reload(); } },
     reset: async () => { await resetCampaign(); location.reload(); }, deleteAccount: () => deleteCloudAccount(s.settings.bridgeUrl) });
   try {
@@ -205,7 +206,7 @@ async function boot() {
   const title = startTitleDiorama(w); // diorama 3D temps réel derrière le menu
   w.addEventListener('pointerup', async function first() {
     w.removeEventListener('pointerup', first);
-    await unlockAudio(); requestPersistentStorage(); lockLandscape(); hapticTap();
+    await unlock(); requestPersistentStorage(); lockLandscape(); hapticTap();
     $('tap').hidden = true; $('choices').hidden = false;
     const has = await loadLocalTlv().catch(() => null);
     $('resume').disabled = !has;

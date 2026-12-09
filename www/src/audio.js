@@ -1,0 +1,131 @@
+// www/src/audio.js — Web Audio natif : bus Master/Ambiance/SFX/UI/Music, spatialisation 3D, anti-répétition 4 variantes, musique adaptative en stems.
+import { unlockAudio } from './native_bridge.js';
+import { getCell } from './grid.js';
+import { setFxHooks } from './fx_router.js';
+import { ANIM_HOOKS } from './anim_blend.js';
+
+const A = { ctx: null, master: null, amb: null, ambLp: null, sfx: null, ui: null, music: null, noise: null, stems: null, combat: false, voices: 0, buf: new Map(), last: new Map(), ambSrc: null, ambGain: null };
+const SURF_STEP = ['grass', 'mud', 'stone', 'stone', 'water', 'mud', 'stone', 'snow', 'wood']; // GridCell Surface -> famille de pas
+// Synthèse de repli : [type, fréquence, durée, volume] ; 'n' = bruit filtré (passe-bande)
+const SYN = {
+  step_grass: ['n', 900, 0.07, 0.18], step_mud: ['n', 380, 0.09, 0.22], step_stone: ['n', 2400, 0.05, 0.2], step_wood: ['n', 650, 0.06, 0.24], step_snow: ['n', 1500, 0.1, 0.16], step_water: ['n', 520, 0.12, 0.2],
+  hit: ['n', 1900, 0.09, 0.4], crit: ['n', 1200, 0.18, 0.5], miss: ['sine', 300, 0.08, 0.12], clash: ['triangle', 1650, 0.16, 0.25],
+  wood_break: ['n', 700, 0.22, 0.45], bow_shot: ['triangle', 180, 0.12, 0.3], arrow_impact: ['n', 1100, 0.06, 0.3], ui_tap: ['triangle', 660, 0.05, 0.2], ui_open: ['sine', 440, 0.12, 0.2]
+};
+
+export async function unlock() { // au premier tap iOS (WKWebView exige un geste)
+  const ctx = await unlockAudio(); if (!ctx || A.ctx) return ctx;
+  A.ctx = ctx;
+  const g = (v, to) => { const n = ctx.createGain(); n.gain.value = v; n.connect(to); return n; };
+  A.master = g(0.9, ctx.destination);
+  A.ambLp = ctx.createBiquadFilter(); A.ambLp.type = 'lowpass'; A.ambLp.frequency.value = 18000; A.ambLp.connect(A.master);
+  A.amb = g(0.5, A.ambLp); A.sfx = g(0.8, A.master); A.ui = g(0.6, A.master); A.music = g(0.35, A.master);
+  const nb = ctx.createBuffer(1, ctx.sampleRate, ctx.sampleRate), d = nb.getChannelData(0);
+  for (let i = 0, h = 0x9e3779b9; i < d.length; i++) { h = Math.imul(h ^ (h >>> 15), 2246822519); d[i] = ((h >>> 0) / 4294967296) * 2 - 1; }
+  A.noise = nb;
+  startAmbience(); startStems();
+  return ctx;
+}
+
+function load(url) { // fichiers Grok (fallback silencieux -> synthèse)
+  if (A.buf.has(url)) return A.buf.get(url);
+  const p = fetch(url).then((r) => (r.ok ? r.arrayBuffer() : null)).then((ab) => (ab ? A.ctx.decodeAudioData(ab) : null)).catch(() => null);
+  A.buf.set(url, p); p.then((b) => A.buf.set(url, b)); return p;
+}
+
+function voice(key, dest, x, y, z, vol = 1) { // variante 1..4 non répétée, pitch ±8 %, gain ±10 %
+  const c = A.ctx; if (!c || c.state !== 'running' || A.voices > 18) return;
+  let v = 1 + ((c.currentTime * 997) | 0) % 4; if (v === A.last.get(key)) v = (v % 4) + 1; A.last.set(key, v);
+  const rate = 1 + (((v * 37 + (c.currentTime * 131 | 0)) % 17) / 8 - 1) * 0.08, gain = vol * (1 + (((v * 53) % 21) / 10 - 1) * 0.1);
+  const out = c.createGain(); out.gain.value = gain;
+  if (x !== undefined) {
+    const p = c.createPanner(); p.panningModel = 'equalpower'; p.distanceModel = 'linear'; p.refDistance = 3; p.maxDistance = 22; p.rolloffFactor = 1;
+    p.positionX.value = x; p.positionY.value = y; p.positionZ.value = z; out.connect(p); p.connect(dest);
+  } else out.connect(dest);
+  A.voices++;
+  const done = () => { A.voices--; };
+  const buf = A.buf.get(`./audio/${key}_${v}.mp3`);
+  if (buf && !(buf instanceof Promise)) { const s = c.createBufferSource(); s.buffer = buf; s.playbackRate.value = rate; s.connect(out); s.onended = done; s.start(); return; }
+  if (buf === undefined) load(`./audio/${key}_${v}.mp3`);
+  const def = SYN[key] || SYN.ui_tap, t = c.currentTime, env = c.createGain();
+  env.gain.setValueAtTime(def[3], t); env.gain.exponentialRampToValueAtTime(0.0001, t + def[2]); env.connect(out);
+  let src;
+  if (def[0] === 'n') { src = c.createBufferSource(); src.buffer = A.noise; src.playbackRate.value = rate; const f = c.createBiquadFilter(); f.type = 'bandpass'; f.frequency.value = def[1] * rate; f.Q.value = 1.2; src.connect(f); f.connect(env); src.start(t, (v * 0.17) % 0.8, def[2] + 0.05); }
+  else { src = c.createOscillator(); src.type = def[0]; src.frequency.setValueAtTime(def[1] * rate, t); src.frequency.exponentialRampToValueAtTime(def[1] * rate * 0.6, t + def[2]); src.connect(env); src.start(t); src.stop(t + def[2] + 0.03); }
+  src.onended = done;
+}
+
+export function playAt(key, x, y, z, vol = 1) { voice(key, A.sfx, x, y, z, vol); }
+export function playUi(key) { voice(key, A.ui); }
+
+export function playSurfaceFootstep(mesh, grid) {
+  if (!A.ctx || !mesh) return;
+  const g = grid || A.grid, x = Math.round(mesh.position.x / 2), z = Math.round(mesh.position.z / 2);
+  const surf = g ? getCell(g, x, z) & 15 : 0, winter = A.winter > 0.5 && surf < 2;
+  voice('step_' + (winter ? 'snow' : SURF_STEP[surf] || 'grass'), A.sfx, mesh.position.x, 0.2, mesh.position.z, mesh.userData.faction === 0 ? 0.8 : 0.5);
+}
+
+export function setIndoorMuffle(on) { // intérieur : passe-bas 950 Hz sur l'ambiance, dehors 18 kHz
+  if (!A.ctx) return;
+  const f = A.ambLp.frequency, t = A.ctx.currentTime; f.cancelScheduledValues(t); f.setValueAtTime(f.value, t); f.exponentialRampToValueAtTime(on ? 950 : 18000, t + 0.4);
+}
+
+function procStem(kind) { // stem de repli 8 s bouclable : exploration (luth/viole calme) ou combat (percussions/cordes graves)
+  const c = A.ctx, sr = c.sampleRate, n = sr * 8, b = c.createBuffer(2, n, sr), L = b.getChannelData(0), R = b.getChannelData(1);
+  const notes = kind === 'combat' ? [55, 55, 65.4, 49] : [146.8, 174.6, 196, 220, 174.6, 130.8, 164.8, 196];
+  for (let i = 0; i < n; i++) {
+    const t = i / sr; let v;
+    if (kind === 'combat') {
+      const beat = t % 0.5, bar = Math.floor(t / 2) % 4, f = notes[bar];
+      v = Math.sin(2 * Math.PI * 60 * beat * Math.exp(-beat * 18)) * Math.exp(-beat * 9) * 0.7 + Math.sin(2 * Math.PI * f * t) * 0.18 * (0.6 + 0.4 * Math.sin(t * 3)) + (((i * 2654435761) >>> 0) / 4294967296 - 0.5) * Math.exp(-((t + 0.25) % 0.5) * 30) * 0.25;
+    } else {
+      const step = t % 1, f = notes[Math.floor(t) % 8];
+      v = (Math.sin(2 * Math.PI * f * t) + 0.4 * Math.sin(4 * Math.PI * f * t)) * Math.exp(-step * 3.5) * 0.35 + Math.sin(2 * Math.PI * 73.4 * t) * 0.08;
+    }
+    const fade = Math.min(1, t * 20, (8 - t) * 20); L[i] = v * fade; R[i] = v * fade * (kind === 'combat' ? 1 : 0.85);
+  }
+  return b;
+}
+
+function startStems() { // lecture synchronisée des 2 stems, gains croisés
+  const c = A.ctx, t0 = c.currentTime + 0.1, mk = (buf, gv) => { const s = c.createBufferSource(), g = c.createGain(); s.buffer = buf; s.loop = true; g.gain.value = gv; s.connect(g); g.connect(A.music); s.start(t0); return { s, g }; };
+  A.stems = { explore: mk(procStem('explore'), 1), combat: mk(procStem('combat'), 0) };
+  Promise.all([load('./audio/music_explore_stem.mp3'), load('./audio/music_combat_stem.mp3')]).then(([e, k]) => {
+    if (!e || !k) return;
+    const old = A.stems; A.stems = { explore: mk(e, A.combat ? 0 : 1), combat: mk(k, A.combat ? 1 : 0) };
+    old.explore.s.stop(c.currentTime + 0.12); old.combat.s.stop(c.currentTime + 0.12);
+  });
+}
+
+export function setCombatMusic(on) { // crossfade 1.5 s à l'entrée / sortie de combat
+  if (!A.ctx || !A.stems || A.combat === !!on) return;
+  A.combat = !!on; const t = A.ctx.currentTime;
+  for (const [k, target] of [['explore', on ? 0 : 1], ['combat', on ? 1 : 0]]) { const g = A.stems[k].g.gain; g.cancelScheduledValues(t); g.setValueAtTime(g.value, t); g.linearRampToValueAtTime(target, t + 1.5); }
+}
+
+function startAmbience() { // vent/pluie : bruit filtré en boucle sur le bus Ambiance (fichier amb_rain.mp3 si déposé)
+  const c = A.ctx, s = c.createBufferSource(), f = c.createBiquadFilter(), g = c.createGain();
+  s.buffer = A.noise; s.loop = true; f.type = 'lowpass'; f.frequency.value = 900; g.gain.value = 0.05;
+  s.connect(f); f.connect(g); g.connect(A.amb); s.start(); A.ambSrc = s; A.ambGain = g;
+}
+
+export function updateListener(x, y, z, weather, winter, dt) { // appelé chaque frame (0 allocation)
+  const c = A.ctx; if (!c) return;
+  const l = c.listener;
+  if (l.positionX) { l.positionX.value = x; l.positionY.value = y + 12; l.positionZ.value = z; } else l.setPosition(x, y + 12, z);
+  A.winter = winter;
+  const target = weather === 3 ? 0.5 : weather === 2 ? 0.32 : weather === 4 ? 0.22 : 0.05;
+  A.ambGain.gain.value += (target - A.ambGain.gain.value) * Math.min(1, dt);
+}
+
+export function wireGameAudio(app) { // branche fx_router, anim (pas), toits (muffle), projectiles
+  const ctx = app.ctx; A.grid = app.state.grid;
+  setFxHooks({ music: setCombatMusic,
+    sound: (k, m) => { if (!m) return playUi(k); playAt(k, m.position.x, 1, m.position.z); if (k !== 'miss') playAt('clash', m.position.x, 1.2, m.position.z, 0.6); },
+    impact: (m, a) => { if (a && Math.hypot(a.position.x - m.position.x, a.position.z - m.position.z) > 3.5) playAt('bow_shot', a.position.x, 1.4, a.position.z); } });
+  ANIM_HOOKS.footstep = (m) => playSurfaceFootstep(m, app.state.grid);
+  ctx.onIndoor = setIndoorMuffle;
+  if (ctx.phys) ctx.phys.onImpact = (kind, x, y, z) => playAt(kind <= 1 ? 'arrow_impact' : 'wood_break', x, y, z);
+  ctx.onAudioFrame = (s, dt, gx, gz) => updateListener(gx, 0, gz, s.weather, s.season, dt);
+  return A;
+}

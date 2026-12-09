@@ -1,0 +1,149 @@
+// www/src/asset_manifest.js — Manifeste .glb Grok (./models/{clé}.glb), recette Dark Diorama + Vertex AO, toits escamotables, sockets RIG_SPEC.
+import * as THREE from '../vendor/three.module.min.js';
+import { GLTFLoader } from '../vendor/GLTFLoader.js';
+import { patchDarkDioramaMaterial } from './gfx_materials.js';
+import { buildFallbackAsset } from './gfx_props.js';
+
+const E = (src, cat, zone = 0, extra = {}) => Object.freeze({ src, cat, zone, ...extra });
+// cat : common (InstancedMesh) | set (décor) | building (* toit escamotable) | interactive | gear | armor | prosthetic | beast | ambient
+export const ASSET_MANIFEST = Object.freeze({
+  tree_pine: E('avramania', 'common'), rock_large: E('avramania', 'common'), prop_barrel: E('avramania', 'common'), prop_crate: E('avramania', 'common'),
+  prop_well: E('avramania', 'common'), prop_cart: E('kenney', 'common'), prop_brazier: E('kaykit', 'common', 0, { light: true }), prop_lantern: E('kaykit', 'common', 0, { light: true }),
+  house_z1_01: E('avramania', 'building', 1, { roof: true }), tavern_z1: E('avramania', 'building', 1, { roof: true }), forge_anvil: E('avramania', 'set', 1),
+  market_stall: E('avramania', 'set', 1), tombstone_01: E('kenney', 'set', 1), fence_wood: E('kenney', 'set', 1),
+  tree_dead_01: E('kenney', 'set', 2), stump_01: E('kenney', 'set', 2), palisade_burnt: E('avramania', 'set', 2), watchtower_z2: E('avramania', 'building', 2, { roof: true }),
+  tree_twisted_01: E('kenney', 'set', 3), reeds_01: E('kenney', 'set', 3), boat_row: E('kenney', 'set', 3), bridge_wood: E('kenney', 'set', 3),
+  ruin_wall_01: E('kaykit', 'set', 4), pillar_broken: E('kaykit', 'set', 4), archway_stone: E('kaykit', 'set', 4), rubble_pile: E('kaykit', 'set', 4),
+  castle_wall_z5: E('kenney', 'set', 5), castle_gate_z5: E('kenney', 'set', 5), throne_z5: E('kaykit', 'set', 5), banner_z5: E('kaykit', 'set', 5, { sway: true }),
+  int_table_wood: E('kaykit', 'interactive'), int_bench: E('kaykit', 'interactive'), int_bed: E('kaykit', 'interactive'), int_chest: E('kaykit', 'interactive', 0, { pivot: 'Pivot_Lid' }),
+  int_hearth: E('avramania', 'interactive', 0, { light: true }), prop_door_wood: E('avramania', 'interactive', 0, { pivot: 'Pivot_Hinge' }),
+  prop_portcullis: E('kaykit', 'interactive', 0, { pivot: 'Pivot_Lift' }), prop_barricade: E('kaykit', 'interactive', 0, { destructible: true }),
+  wpn_sword: E('avramania', 'gear', 0, { socket: 'Socket_HandR' }), wpn_axe: E('avramania', 'gear', 0, { socket: 'Socket_HandR' }), wpn_spear: E('avramania', 'gear', 0, { socket: 'Socket_HandR' }),
+  wpn_bow: E('avramania', 'gear', 0, { socket: 'Socket_HandL' }), wpn_shield: E('avramania', 'gear', 0, { socket: 'Socket_HandL' }),
+  armor_tunic: E('custom', 'armor', 0, { tier: 0 }), armor_gambeson: E('custom', 'armor', 0, { tier: 1 }), armor_mail: E('cc0', 'armor', 0, { tier: 2, metal: true }),
+  armor_plate: E('cc0', 'armor', 0, { tier: 3, metal: true }), armor_robe: E('custom', 'armor', 0, { tier: 0 }),
+  prost_pegleg: E('custom', 'prosthetic', 0, { limb: 'Leg' }), prost_hook: E('custom', 'prosthetic', 0, { limb: 'Arm' }), prost_art_z5: E('custom', 'prosthetic', 5, { limb: 'Any' }),
+  beast_wolf: E('custom', 'beast'), beast_boar: E('custom', 'beast'), beast_hound: E('custom', 'beast'), beast_horse: E('custom', 'beast'),
+  ambient_crow: E('custom', 'ambient'), ambient_rat: E('custom', 'ambient')
+});
+const LOC_SET = { tavern: 'tavern_z1', tavern_port: 'tavern_z1', smithy: 'forge_anvil', market: 'market_stall', cemetery: 'tombstone_01', temple: 'archway_stone', barracks: 'watchtower_z2', black_market: 'market_stall', prison: 'castle_gate_z5' };
+
+const cache = new Map(), pending = new Map();
+let loader = null;
+
+export function applyDarkDioramaRecipe(root, opts = {}) { // Vertex AO, x0.55, roughness 0.88 / metalness 0.12 hors métal
+  root.traverse((o) => {
+    if (!o.isMesh) return;
+    o.castShadow = o.receiveShadow = true;
+    const mats = Array.isArray(o.material) ? o.material : [o.material];
+    mats.forEach((m, i) => {
+      if (!m || m.userData.darkDiorama) return;
+      const metal = opts.metal || /metal|iron|steel|blade|mail|plate/i.test(m.name + o.name);
+      const s = m.isMeshStandardMaterial ? m : new THREE.MeshStandardMaterial({ map: m.map || null, color: m.color ? m.color.clone() : 0xffffff });
+      if (o.geometry.getAttribute('color')) s.vertexColors = true;
+      s.color.multiplyScalar(0.55); s.roughness = metal ? 0.42 : 0.88; s.metalness = metal ? 0.85 : 0.12;
+      if (/roof_detachable/i.test(o.name)) s.transparent = true;
+      patchDarkDioramaMaterial(s, { sway: !!opts.sway || /leaf|leaves|banner|cloth|cape/i.test(o.name), rimLight: !!opts.rim });
+      if (Array.isArray(o.material)) o.material[i] = s; else o.material = s;
+    });
+    if (o.isSkinnedMesh) root.userData.skinned = true; // Base Mesh futur : AnimationMixer branché par anim3d
+  });
+  return root;
+}
+
+function loadGlb(key) {
+  if (pending.has(key)) return pending.get(key);
+  if (!loader) loader = new GLTFLoader();
+  const p = new Promise((res) => {
+    if (typeof document === 'undefined') return res(null);
+    loader.load(`./models/${key}.glb`, (g) => res(g), undefined, () => res(null)); // fallback silencieux
+  }).then((g) => {
+    const def = ASSET_MANIFEST[key];
+    if (!g) { cache.set(key, def.cat === 'beast' ? null : { scene: applyDarkDioramaRecipe(buildFallbackAsset(key), def), clips: [], procedural: true }); return cache.get(key); }
+    applyDarkDioramaRecipe(g.scene, def);
+    cache.set(key, { scene: g.scene, clips: g.animations || [], procedural: false });
+    return cache.get(key);
+  });
+  pending.set(key, p);
+  return p;
+}
+
+export function getAssetSync(key) { // immédiat : glb si déjà chargé, sinon fallback procédural (et chargement lancé)
+  const def = ASSET_MANIFEST[key]; if (!def) return null;
+  const c = cache.get(key);
+  if (!c && !pending.has(key)) loadGlb(key);
+  const src = c ? c.scene : def.cat === 'beast' ? null : applyDarkDioramaRecipe(buildFallbackAsset(key), def);
+  if (!src) return null;
+  const inst = src.clone(true); inst.userData = { key, def, procedural: !c || c.procedural, roofs: [], roofK: 1 };
+  inst.traverse((o) => { if (/roof_detachable/i.test(o.name)) { o.material = o.material.clone(); o.material.transparent = true; inst.userData.roofs.push(o); } });
+  return inst;
+}
+
+export function loadAsset(key) { return ASSET_MANIFEST[key] ? loadGlb(key).then(() => getAssetSync(key)) : Promise.resolve(null); }
+
+export function preloadZone(zone) { // charge en tâche de fond les communs + la zone courante
+  for (const k in ASSET_MANIFEST) { const d = ASSET_MANIFEST[k]; if (d.cat === 'common' || d.zone === zone) loadGlb(k); }
+}
+
+export function getInstancedSource(key) { // première géométrie + matériau pour InstancedMesh (communs)
+  const c = cache.get(key); if (!c || c.procedural) return null;
+  let found = null;
+  c.scene.traverse((o) => { if (!found && o.isMesh) found = { geometry: o.geometry, material: o.material }; });
+  return found;
+}
+
+export function attachGear(entityMesh, key) { // armes / boucliers aux sockets, armures en coque, prothèses sur moignon
+  const def = ASSET_MANIFEST[key]; if (!def) return null;
+  const a = getAssetSync(key); if (!a) return null;
+  if (def.cat === 'armor') {
+    const torso = entityMesh.getObjectByName('Mesh_Torso'); if (!torso) return null;
+    const old = torso.getObjectByName('Armor'); if (old) torso.remove(old);
+    a.name = 'Armor'; a.scale.setScalar(1.02 + def.tier * 0.03); torso.add(a); return a;
+  }
+  if (def.cat === 'prosthetic') {
+    for (const l of ['LegL', 'LegR', 'ArmL', 'ArmR']) {
+      const lost = entityMesh.getObjectByName('Mesh_' + l), piv = entityMesh.getObjectByName('Pivot_' + l);
+      if (!lost || lost.visible || !piv || (def.limb !== 'Any' && !l.startsWith(def.limb))) continue;
+      const pr = piv.getObjectByName('Mesh_Prosthetic_' + l); if (pr) pr.visible = false;
+      a.name = 'Prosthetic_' + key; a.position.set(0, -0.05, 0); piv.add(a); return a;
+    }
+    return null;
+  }
+  const sock = entityMesh.getObjectByName(def.socket || 'Socket_HandR'); if (!sock) return null;
+  for (let i = sock.children.length - 1; i >= 0; i--) sock.remove(sock.children[i]);
+  a.rotation.x = def.socket === 'Socket_HandL' ? 0 : -Math.PI / 2; sock.add(a);
+  return a;
+}
+
+export function spawnSetPiece(ctx, key, wx, wz, rotY = 0) { // décor/bâtiment posé sur le sol (Y = hauteur de case)
+  const a = getAssetSync(key); if (!a) return null;
+  a.position.set(wx, 0, wz); a.rotation.y = rotY;
+  (ctx.setPieces || (ctx.setPieces = [])).push(a); ctx.scene.add(a);
+  return a;
+}
+
+export function placeLocationSets(ctx, locations) { // tavernes, forges, marchés… aux coordonnées LOCATIONS
+  for (const l of locations) { const k = LOC_SET[l.key] || 'house_z1_01'; spawnSetPiece(ctx, k, l.x * 2, l.y * 2, (l.id * 1.3) % 6.28); }
+  return ctx.setPieces ? ctx.setPieces.length : 0;
+}
+
+const _v = new THREE.Vector3();
+export function updateSetPieces(ctx, px, pz, dt, onIndoor) { // toits escamotables : fondu 1 -> 0 à l'entrée + muffle audio
+  const list = ctx.setPieces; if (!list) return false;
+  let inside = false;
+  for (let i = 0; i < list.length; i++) {
+    const a = list[i], u = a.userData;
+    if (a.position.y === 0 && ctx.hmap) { const x = Math.round(a.position.x / 2), z = Math.round(a.position.z / 2); a.position.y = ctx.hmap[((z & 63) << 6) | (x & 63)]; }
+    if (!u.roofs.length) continue;
+    const dx = px - a.position.x, dz = pz - a.position.z;
+    if (dx * dx + dz * dz > 100) { if (u.roofK < 1) setRoof(u, Math.min(1, u.roofK + dt * 3)); continue; }
+    if (!u.box) { u.box = new THREE.Box3().setFromObject(a); }
+    const inBox = u.box.containsPoint(_v.set(px, u.box.min.y + 0.5, pz));
+    inside = inside || inBox;
+    const t = inBox ? 0 : 1;
+    if (u.roofK !== t) setRoof(u, t > u.roofK ? Math.min(1, u.roofK + dt * 3) : Math.max(0, u.roofK - dt * 3));
+  }
+  if (inside !== !!ctx.indoor) { ctx.indoor = inside; if (onIndoor) onIndoor(inside); }
+  return inside;
+}
+function setRoof(u, k) { u.roofK = k; for (const r of u.roofs) { r.material.opacity = k; r.visible = k > 0.02; r.material.depthWrite = k > 0.98; } }

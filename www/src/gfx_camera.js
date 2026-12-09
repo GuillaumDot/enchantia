@@ -75,7 +75,8 @@ export function updateCamera(ctx, px, pz, dt, shake = 0) {
   else if (cam.idle > IDLE_RECENTER_S && cam.n === 0) { const k = 1 - Math.exp(-1.2 * dt); cam.panX -= cam.panX * k; cam.panZ -= cam.panZ * k; }
   const len = Math.hypot(cam.panX, cam.panZ); // bornes : ressort doux au-delà de MAX_PAN (fenêtre de chunks chargés)
   if (len > MAX_PAN) { const k = (MAX_PAN + (len - MAX_PAN) * Math.exp(-10 * dt)) / len; cam.panX *= k; cam.panZ *= k; cam.velX *= 0.5; cam.velZ *= 0.5; }
-  ctx.focus.set(px + cam.panX + Math.sin(ctx.time * 37) * shake, 0, pz + cam.panZ + Math.cos(ctx.time * 41) * shake * 0.6);
+  const sh = Math.sin(ctx.time * 47) * shake; // secousse directionnelle (axe attaquant -> cible)
+  ctx.focus.set(px + cam.panX + (cam.sdx ?? 1) * sh, 0, pz + cam.panZ + (cam.sdz ?? 0.6) * sh);
   if (Math.abs(cam.zoomT - cam.zoomV) > 1e-3) { cam.zoomV += (cam.zoomT - cam.zoomV) * (1 - Math.exp(-7 * dt)); return true; }
   return false;
 }

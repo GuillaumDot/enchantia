@@ -1,0 +1,118 @@
+// www/src/vfx3d.js — VfxEngine Zéro-GC : decals sang/narratifs, particules sorts (flipbook 4x4 ou octaèdre), pluie par Tier, buée hivernale.
+import * as THREE from '../vendor/three.module.min.js';
+import { GLOBAL_UNIFORMS } from './gfx_materials.js';
+
+const DECALS = 72, BLOOD = 48, PARTS = 88, RAIN = [120, 180, 240];
+export const DECAL_KINDS = Object.freeze({ blood: 0, scorch: 1, crack: 2, footprint_snow: 3, rune_ward: 4, rune_curse: 5 });
+const SPELL_COL = { fire: 0xff6a20, frost: 0x80c8ff, storm: 0xd0d0ff, poison: 0x70c040, blood: 0xa01010, light: 0xfff0b0, shadow: 0x5a3a8a, grisou: 0xffd070, breath: 0xc8d0dc, impact: 0xffe0b0, dust: 0x8a7a64 };
+const _m = new THREE.Matrix4(), _q = new THREE.Quaternion(), _p = new THREE.Vector3(), _s = new THREE.Vector3(), _c = new THREE.Color();
+
+const DECAL_VS = `attribute vec4 aP; varying vec4 vP; varying vec2 vUv; void main() { vP = aP; vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * instanceMatrix * vec4(position, 1.); }`;
+const DECAL_FS = `uniform float uTime, uMoisture; varying vec4 vP; varying vec2 vUv;
+float h(vec2 p) { return fract(sin(dot(p, vec2(12.9898, 78.233))) * 43758.5453); }
+void main() { // vP = (âge s, kind, graine, opacité)
+  vec2 d = vUv - .5; float a = atan(d.y, d.x), r = length(d) * 2., k = vP.y, sd = vP.z;
+  float edge = .62 + .22 * sin(a * 5. + sd * 9.) + .12 * sin(a * 11. + sd * 3.); float shape = smoothstep(edge, edge - .12, r);
+  vec3 col; float al = shape;
+  if (k < .5) { float dry = clamp(vP.x / 90., 0., 1.); col = mix(vec3(.32, .02, .02), vec3(.12, .03, .02), dry); al *= .85 - dry * .3; al += step(.75, h(floor(vUv * 9.) + sd)) * smoothstep(1., .7, r) * .5 * (1. - shape); }
+  else if (k < 1.5) { col = vec3(.03); al *= .8 * smoothstep(1., .2, r); }
+  else if (k < 2.5) { float c = step(.93, abs(sin((d.x + d.y * .4) * 22. + sd * 7.)) + .2 * h(vUv * 40.)); col = vec3(.05); al = c * smoothstep(.95, .5, r); }
+  else if (k < 3.5) { vec2 q = abs(d * vec2(2., 1.2)); col = vec3(.5, .55, .62); al = smoothstep(.45, .35, length(q - vec2(0., .12))) * .55; }
+  else { float ring = smoothstep(.06, 0., abs(r - .7)) + smoothstep(.05, 0., abs(fract(a * 1.273 + sd) - .5) - .45) * step(r, .7); col = k < 4.5 ? vec3(.6, .8, 1.) : vec3(.8, .2, .9); al = ring * (.6 + .4 * sin(uTime * 3. + sd * 6.)); }
+  gl_FragColor = vec4(col, al * vP.w); }`;
+const PART_VS = `attribute vec4 aP; uniform float uTime; varying vec4 vP; varying vec2 vUv;
+void main() { vP = aP; vUv = uv; vec4 c = modelViewMatrix * instanceMatrix * vec4(0., 0., 0., 1.); float s = length(instanceMatrix[0].xyz);
+  c.xy += position.xy * s; gl_Position = projectionMatrix * c; }`; // billboard
+const PART_FS = `uniform sampler2D uFlip; uniform float uHasFlip; varying vec4 vP; varying vec2 vUv;
+void main() { // vP = (vie 0..1, r, g, b)
+  float f = floor((1. - vP.x) * 15.99); vec2 fu = (vec2(mod(f, 4.), 3. - floor(f / 4.)) + vUv) / 4.;
+  vec4 t = texture2D(uFlip, fu); float r = length(vUv - .5) * 2.;
+  float glow = mix(smoothstep(1., 0., r) * (.6 + .4 * vP.x), t.a, uHasFlip);
+  gl_FragColor = vec4(mix(vP.yzw, t.rgb * vP.yzw * 1.6, uHasFlip) * (1. + (1. - r) * .8), glow * vP.x); }`;
+
+export function createVfxEngine(ctx) {
+  const scene = ctx.scene, U = GLOBAL_UNIFORMS;
+  const dGeo = new THREE.PlaneGeometry(1, 1).rotateX(-Math.PI / 2), dAttr = new THREE.InstancedBufferAttribute(new Float32Array(DECALS * 4), 4);
+  dGeo.setAttribute('aP', dAttr); dAttr.setUsage(THREE.DynamicDrawUsage);
+  const decals = new THREE.InstancedMesh(dGeo, new THREE.ShaderMaterial({ vertexShader: DECAL_VS, fragmentShader: DECAL_FS, uniforms: { uTime: U.uTime, uMoisture: U.uMoisture }, transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -4 }), DECALS);
+  decals.count = DECALS; decals.frustumCulled = false; decals.renderOrder = 1;
+  const pGeo = new THREE.PlaneGeometry(1, 1), pAttr = new THREE.InstancedBufferAttribute(new Float32Array(PARTS * 4), 4);
+  pGeo.setAttribute('aP', pAttr); pAttr.setUsage(THREE.DynamicDrawUsage);
+  const flip = { value: new THREE.DataTexture(new Uint8Array(4), 1, 1) }, hasFlip = { value: 0 }; flip.value.needsUpdate = true;
+  const parts = new THREE.InstancedMesh(pGeo, new THREE.ShaderMaterial({ vertexShader: PART_VS, fragmentShader: PART_FS, uniforms: { uTime: U.uTime, uFlip: flip, uHasFlip: hasFlip }, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending }), PARTS);
+  parts.count = PARTS; parts.frustumCulled = false; parts.renderOrder = 3;
+  const rain = rainLines(); scene.add(decals, parts, rain);
+  _m.makeScale(0, 0, 0); for (let i = 0; i < DECALS; i++) decals.setMatrixAt(i, _m); for (let i = 0; i < PARTS; i++) parts.setMatrixAt(i, _m);
+  const v = { ctx, decals, dAttr, parts, pAttr, rain, flip, hasFlip, bloodCur: 0, narrCur: 0, partCur: 0,
+    dAge: new Float32Array(DECALS).fill(-1), dLife: new Float32Array(DECALS), pLife: new Float32Array(PARTS), pMax: new Float32Array(PARTS), pPos: new Float32Array(PARTS * 3), pVel: new Float32Array(PARTS * 3), pSize: new Float32Array(PARTS), breathT: 0 };
+  ctx.vfx = v;
+  if (typeof Image !== 'undefined') { const img = new Image(); img.onload = () => { flip.value = new THREE.Texture(img); flip.value.colorSpace = THREE.SRGBColorSpace; flip.value.needsUpdate = true; hasFlip.value = 1; }; img.onerror = () => {}; img.src = './textures/vfx_spell_flipbook.webp'; }
+  return v;
+}
+
+function rainLines() { // segments pluie animés GPU autour du focus ; count ajusté au Tier
+  const n = RAIN[2], pos = new Float32Array(n * 6), sd = new Float32Array(n * 2);
+  for (let i = 0; i < n; i++) {
+    const a = (i * 2654435761 >>> 0) / 4294967296, b = (i * 2246822519 >>> 0) / 4294967296;
+    pos[i * 6] = pos[i * 6 + 3] = (a - 0.5) * 50; pos[i * 6 + 2] = pos[i * 6 + 5] = (b - 0.5) * 50; pos[i * 6 + 4] = -0.7; sd[i * 2] = sd[i * 2 + 1] = (i * 3266489917 >>> 0) / 4294967296;
+  }
+  const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(pos, 3)); g.setAttribute('aSeed', new THREE.BufferAttribute(sd, 1));
+  const m = new THREE.ShaderMaterial({ uniforms: { uTime: GLOBAL_UNIFORMS.uTime, uWind: GLOBAL_UNIFORMS.uWindVec, uK: { value: 0 } }, transparent: true, depthWrite: false,
+    vertexShader: 'attribute float aSeed; uniform float uTime; uniform vec2 uWind; varying float vA; void main() { vec3 p = position; float f = mod(uTime * 16. + aSeed * 22., 22.); p.y += 22. - f; p.xz += uWind * (22. - f) * .12; vA = .22 + aSeed * .2; gl_Position = projectionMatrix * modelViewMatrix * vec4(p, 1.); }',
+    fragmentShader: 'uniform float uK; varying float vA; void main() { gl_FragColor = vec4(.6, .66, .76, vA * uK); }' });
+  const l = new THREE.LineSegments(g, m); l.frustumCulled = false; l.renderOrder = 4;
+  return l;
+}
+
+export function spawnDecal(v, kind, x, z, size = 1, opts = {}) { // FIFO : 48 sang + 24 narratifs
+  if (!v) return -1;
+  const blood = kind === 0;
+  if (blood && (opts.gore === 0 || opts.ageLife < 2)) return -1; // enfants (AgeLifeStage < 2) : jamais de sang
+  const i = blood ? v.bloodCur++ % BLOOD : BLOOD + (v.narrCur++ % (DECALS - BLOOD)), y = (opts.y ?? 0) + 0.02;
+  const seed = ((x * 12.9898 + z * 78.233) % 1 + 1) % 1;
+  _q.setFromAxisAngle(_p.set(0, 1, 0), seed * 6.28); _m.compose(_p.set(x, y, z), _q, _s.set(size, 1, size)); v.decals.setMatrixAt(i, _m);
+  v.dAge[i] = 0; v.dLife[i] = opts.life ?? (kind === 3 ? 40 : blood ? 240 : 120);
+  v.dAttr.setXYZW(i, 0, kind, seed, 1); v.decals.instanceMatrix.needsUpdate = v.dAttr.needsUpdate = true;
+  return i;
+}
+
+export function spawnParticles(v, kind, x, y, z, n = 8, spread = 1, up = 1.5) { // sorts, grisou, impacts, buée
+  if (!v) return 0;
+  _c.setHex(SPELL_COL[kind] || 0xffffff);
+  for (let k = 0; k < n; k++) {
+    const i = v.partCur++ % PARTS, a = (v.partCur * 2.399) % 6.283, r = ((v.partCur * 0.618) % 1) * spread;
+    v.pPos[i * 3] = x; v.pPos[i * 3 + 1] = y; v.pPos[i * 3 + 2] = z;
+    v.pVel[i * 3] = Math.cos(a) * r * 2; v.pVel[i * 3 + 1] = up * (0.5 + ((v.partCur * 0.37) % 1)); v.pVel[i * 3 + 2] = Math.sin(a) * r * 2;
+    v.pMax[i] = v.pLife[i] = kind === 'breath' ? 1.2 : 0.7 + (k % 3) * 0.15; v.pSize[i] = kind === 'breath' ? 0.35 : 0.5;
+    v.pAttr.setXYZW(i, 1, _c.r, _c.g, _c.b);
+  }
+  return n;
+}
+
+export function stepVfx(v, dt, tier, weather, winter) {
+  if (!v) return;
+  const f = v.ctx.focus, wet = GLOBAL_UNIFORMS.uMoisture.value;
+  for (let i = 0; i < DECALS; i++) { // séchage + lavage par la pluie
+    if (v.dAge[i] < 0) continue;
+    v.dAge[i] += dt * (1 + wet * 2);
+    const op = Math.max(0, 1 - Math.max(0, v.dAge[i] - v.dLife[i] * 0.7) / (v.dLife[i] * 0.3));
+    v.dAttr.setX(i, v.dAge[i]); v.dAttr.setW(i, op);
+    if (op <= 0) { v.dAge[i] = -1; _m.makeScale(0, 0, 0); v.decals.setMatrixAt(i, _m); v.decals.instanceMatrix.needsUpdate = true; }
+  }
+  v.dAttr.needsUpdate = true;
+  for (let i = 0; i < PARTS; i++) {
+    if (v.pLife[i] <= 0) continue;
+    v.pLife[i] -= dt; const o = i * 3;
+    v.pVel[o + 1] -= dt * 0.8; v.pPos[o] += v.pVel[o] * dt; v.pPos[o + 1] += v.pVel[o + 1] * dt; v.pPos[o + 2] += v.pVel[o + 2] * dt;
+    const l = Math.max(0, v.pLife[i] / v.pMax[i]), s = l > 0 ? v.pSize[i] * (1.4 - l * 0.6) : 0;
+    _m.compose(_p.set(v.pPos[o], v.pPos[o + 1], v.pPos[o + 2]), _q.identity(), _s.set(s, s, s)); v.parts.setMatrixAt(i, _m); v.pAttr.setX(i, l);
+  }
+  v.parts.instanceMatrix.needsUpdate = v.pAttr.needsUpdate = true;
+  const raining = weather === 2 || weather === 3, rm = v.rain.material.uniforms.uK;
+  rm.value += ((raining ? 1 : 0) - rm.value) * Math.min(1, dt * 0.8);
+  v.rain.visible = rm.value > 0.01; v.rain.position.set(f.x, 0, f.z); v.rain.geometry.setDrawRange(0, RAIN[tier] * 2);
+  if (winter > 0.5 && (v.breathT += dt) > 1.6) { // buée hivernale : 24 bouffées max autour du joueur
+    v.breathT = 0; let n = 0;
+    v.ctx.entityMeshes.forEach((m) => { if (n < 24 && m.visible && !m.userData.beast && Math.abs(m.position.x - f.x) + Math.abs(m.position.z - f.z) < 16) { n++; spawnParticles(v, 'breath', m.position.x + Math.sin(m.rotation.y) * 0.3, m.position.y + 1.8, m.position.z + Math.cos(m.rotation.y) * 0.3, 1, 0.1, 0.3); } });
+  }
+}
