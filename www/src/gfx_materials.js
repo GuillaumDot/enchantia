@@ -90,7 +90,7 @@ export function patchDarkDioramaMaterial(material, opts = {}) {
   return material;
 }
 
-export function createTerrainMaterial() { // splatting : atlas 3x3, jitter bruité aux bordures, berges auto
+export function createTerrainMaterial() { // splatting : atlas 3x4, jitter bruité aux bordures, berges auto
   const at = getTerrainAtlas();
   const m = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.88, metalness: 0, vertexColors: false });
   const uGrid = m.userData.uGrid = { value: new THREE.Vector4(0, 0, 9, 0) }; // grille tactique : centre xz, rayon (m), opacité
@@ -98,8 +98,9 @@ export function createTerrainMaterial() { // splatting : atlas 3x3, jitter bruit
     hook(shader, { uAtlas: { value: at.map }, uAtlasR: { value: at.rough }, uGrid });
     shader.vertexShader = shader.vertexShader.replace('#include <project_vertex>', '#include <project_vertex>\n' + V_WORLD);
     shader.fragmentShader = shader.fragmentShader.replace('#include <common>', '#include <common>\nuniform sampler2D uAtlas, uAtlasR; uniform vec4 uGrid;\n' + /* glsl */`
-vec2 atlasUv(float k, vec2 w) { vec2 t = vec2(mod(k, 3.), 2. - floor(k / 3.)); return (t + .03 + fract(w * .25) * .94) / 3.; }
-vec4 atlasTex(sampler2D s, float k, vec2 w) { vec2 g = w * (.25 * .94 / 3.); return textureGrad(s, atlasUv(k, w), dFdx(g), dFdy(g)); } // pas de couture de mip`)
+const vec2 ATL = vec2(3., 4.); // colonnes, lignes (gfx_textures COLS/ROWS)
+vec2 atlasUv(float k, vec2 w) { vec2 t = vec2(mod(k, 3.), 3. - floor(k / 3.)); return (t + .03 + fract(w * .25) * .94) / ATL; }
+vec4 atlasTex(sampler2D s, float k, vec2 w) { vec2 g = w * (.25 * .94) / ATL; return textureGrad(s, atlasUv(k, w), dFdx(g), dFdy(g)); } // pas de couture de mip`)
       .replace('#include <map_fragment>', /* glsl */`
 vec2 _w = vWP.xz, _j = (vec2(vn2(_w * 1.3), vn2(_w * 1.3 + 17.)) - .5) * .95;
 vec4 _c = cellAt(_w + _j), _c2 = cellAt(_w - _j * .6);
