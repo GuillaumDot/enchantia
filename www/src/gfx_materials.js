@@ -62,7 +62,7 @@ function hook(shader, extra) {
 }
 
 export function patchDarkDioramaMaterial(material, opts = {}) {
-  const { sway = false, rimLight = false, windows = false } = opts;
+  const { sway = false, rimLight = false, windows = false, dither = sway } = opts; // dither=false : herbes basses jamais tramées
   material.onBeforeCompile = (shader) => {
     hook(shader);
     let vs = shader.vertexShader.replace('#include <project_vertex>', '#include <project_vertex>\n' + V_WORLD);
@@ -72,7 +72,7 @@ export function patchDarkDioramaMaterial(material, opts = {}) {
     if (fs.includes('#include <roughnessmap_fragment>')) {
       fs = fs.replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\nroughnessFactor = mix(roughnessFactor, .22, _wet) * (1. - _snow * .3);');
     }
-    if (sway) fs = fs.replace('#include <clipping_planes_fragment>', `#include <clipping_planes_fragment>
+    if (dither) fs = fs.replace('#include <clipping_planes_fragment>', `#include <clipping_planes_fragment>
 { vec3 _a = vWP - cameraPosition, _b = uFocus + vec3(0., 1., 0.) - cameraPosition; float _t = dot(_a, _b) / dot(_b, _b); // feuillage entre caméra et héros : tramé
   float _d = length(_a - _b * clamp(_t, 0., 1.)), _o = smoothstep(3.2, 1.8, _d) * step(_t, .93) + smoothstep(.56, .46, _t);
   if (h21(floor(gl_FragCoord.xy)) < min(_o, 1.) * .9) discard; }`);
@@ -85,7 +85,7 @@ export function patchDarkDioramaMaterial(material, opts = {}) {
     if (tail) fs = fs.replace('#include <opaque_fragment>', tail + '#include <opaque_fragment>');
     shader.fragmentShader = fs;
   };
-  material.customProgramCacheKey = () => `dd${+sway}${+rimLight}${+windows}`;
+  material.customProgramCacheKey = () => `dd${+sway}${+rimLight}${+windows}${+dither}`;
   material.userData.darkDiorama = true;
   return material;
 }
