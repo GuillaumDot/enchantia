@@ -153,6 +153,7 @@ function tickAnim(dt, mesh) { // pose blendée (120 ms) + layering haut/bas + re
   const u = mesh.userData, body = mesh.children[0];
   u.t += dt; if (u.auto) autoLocomotion(dt, mesh, u);
   if (u.rig) u.rig.update(dt, mesh); else poseProcedural(dt, mesh, u, body);
+  if (ANIM_HOOKS.npcPost) ANIM_HOOKS.npcPost(dt, mesh); // regard + rotation lissée (npc_life.js)
   for (const fx of FX) {
     if (!fx.visible || fx.userData.owner !== mesh) continue;
     fx.userData.life -= dt; fx.scale.setScalar(1 + (0.8 - fx.userData.life) * 2); fx.material.opacity = Math.max(0, fx.userData.life / 0.8);
@@ -169,15 +170,20 @@ function poseProcedural(dt, mesh, u, body) {
   if (pv[5]) pv[5].rotation.z = stepSpring(u.st, dt, mesh.position.x, mesh.position.z);
 }
 
-const LOCO = /^(idle|walk|limp|limp_injured)$/;
-function autoLocomotion(dt, mesh, u) { // PNJ : marche quand ils se déplacent, idle de métier à l'arrêt (forge, champs, garde…)
+const LOCO = /^(idle|walk|limp|limp_injured)$/, STAY = /^(die|death_fall|prone|crouch)/;
+function autoLocomotion(dt, mesh, u) { // PNJ : marche en mouvement ; à l'arrêt, clip de routine (u.act : npc_life) ou idle de métier
   const x = mesh.position.x, z = mesh.position.z;
   if (u.lx !== u.lx) { u.lx = x; u.lz = z; }
   const sp = Math.hypot(x - u.lx, z - u.lz) / Math.max(dt, 1e-3); u.lx = x; u.lz = z;
   u.spd += (sp - u.spd) * Math.min(1, dt * 5); u.it += dt;
-  const idleClip = u.look && u.look.idle, loco = LOCO.test(u.anim) || u.anim === idleClip;
-  if (!loco) return;
-  if (u.spd > 0.5 && !/^(walk|limp)/.test(u.anim)) { playAction(mesh, 'walk'); u.it = 0; }
-  else if (u.spd < 0.15 && /^(walk|limp)/.test(u.anim) && u.it > 0.4) { playAction(mesh, 'idle'); u.it = 0; }
-  else if (u.anim === 'idle' && idleClip && idleClip !== 'idle' && u.it > 1.2 + ((u.entityId | 0) % 7) * 0.3 && (u.rig ? u.rig.has(idleClip) : hasClip(idleClip))) { playAction(mesh, idleClip); u.it = 0; }
+  const has = (n) => (u.rig ? u.rig.has(n) : hasClip(n)), walking = /^(walk|limp)/.test(u.anim);
+  if (u.actOn === 'wake' && u.it < 2.4) return; // on se relève avant de repartir
+  if (!LOCO.test(u.anim) && u.anim !== u.actOn) { if (STAY.test(u.anim) || u.t < 2.5) return; u.actOn = null; } // coup reçu, sort… : retour à la routine
+  if (u.spd > 0.5) { if (!walking) { playAction(mesh, 'walk'); u.it = 0; u.actOn = null; } return; }
+  if (u.spd > 0.15 || u.it < 0.35) return;
+  let want = u.act || (u.look && u.look.idle) || 'idle';
+  if (want !== 'idle' && !has(want)) want = 'idle';
+  if (u.anim === want) return;
+  if (u.anim === 'sleep_curled' && has('wake')) { playAction(mesh, 'wake'); u.actOn = 'wake'; u.it = 0; return; }
+  playAction(mesh, want); u.actOn = want; u.it = 0;
 }

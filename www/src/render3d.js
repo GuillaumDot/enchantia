@@ -12,6 +12,7 @@ import { createFloatingTexts, stepFloatingTexts } from './vfx_text.js';
 import { createPerfMonitor, stepPerf } from './gfx_perf.js';
 import { playAction } from './anim3d.js';
 import { upgradeHuman } from './human_anim.js';
+import { updateNpcLife } from './npc_life.js';
 import { createFlora, beginFlora, addFloraCell, commitFlora, upgradeFlora } from './gfx_flora.js';
 import { preloadZone, placeLocationSets, updateSetPieces, attachGear, upgradeBeast } from './asset_manifest.js';
 
@@ -168,9 +169,9 @@ export function renderFrame(ctx, snap, dt) {
       const mesh = ctx.entityMeshes.get(snap.meta[i * 2]);
       if (!mesh) continue;
       const u = mesh.userData, parts = u.parts || prepEntity(mesh);
-      const tx = snap.pos[i * 3], tz = snap.pos[i * 3 + 2], k = Math.min(1, dt * 10);
-      const dx = tx - mesh.position.x, dz = tz - mesh.position.z;
-      if (dx * dx + dz * dz > 0.0004) mesh.rotation.y = Math.atan2(dx, dz);
+      const tx = snap.pos[i * 3], tz = snap.pos[i * 3 + 2], dx = tx - mesh.position.x, dz = tz - mesh.position.z, dd = dx * dx + dz * dz;
+      const dl = Math.sqrt(dd), k = u.auto && !ctx.combatOn && dl < 6 ? Math.min(1, (dt * (1.8 + Math.max(0, dl - 2) * 1.5)) / (dl + 1e-6)) : Math.min(1, dt * 10); // PNJ : pas régulier ~1,8 m/s
+      if (dd > 0.0004) { if (u.auto) u.yawT = Math.atan2(dx, dz); else mesh.rotation.y = Math.atan2(dx, dz); } // PNJ : rotation lissée (npc_life)
       mesh.position.x += dx * k; mesh.position.z += dz * k;
       mesh.position.y += (groundAt(ctx, mesh.position.x, mesh.position.z) - mesh.position.y) * k;
       mesh.visible = ((snap.meta[i * 2 + 1] >>> 24) & 1) === 1 || u.keepVisible === true;
@@ -198,7 +199,7 @@ export function renderFrame(ctx, snap, dt) {
 
 // Environnement par frame (appelé par main) : uniforms globaux, caméra cinématique, lumière Z1-Z5, fondus. Hors liste d'exports figée.
 renderFrame.world = (ctx, s, p, dt, shake = 0) => {
-  ctx.grid = s.grid;
+  ctx.grid = s.grid; ctx.combatOn = !!s.combat;
   stepPerf(ctx, dt, (t) => { setQualityTier(ctx, t); s.settings.tier = t; }); // garde 60 FPS : baisse auto du Tier
   updateWorldUniforms(s, dt);
   if (updateCamera(ctx, p.gridX * 2, p.gridY * 2, dt, shake)) resize(ctx);
@@ -208,5 +209,6 @@ renderFrame.world = (ctx, s, p, dt, shake = 0) => {
   updateSetPieces(ctx, p.gridX * 2, p.gridY * 2, dt, ctx.onIndoor);
   if (ctx.onAudioFrame) ctx.onAudioFrame(s, dt, p.gridX * 2, p.gridY * 2);
   stepVfx(ctx.vfx, dt, ctx.tier, s.weather, GLOBAL_UNIFORMS.uWinterFactor.value); stepPhysicsFx(ctx.phys, dt, s.blocked); stepFloatingTexts(ctx.floatText, dt);
+  updateNpcLife(ctx, s, p, dt); // PNJ : routines -> clips, regard, barks
   upgradeFlora(ctx); // .glb Grok arrivés : remplacent les replis procéduraux de la végétation
 };

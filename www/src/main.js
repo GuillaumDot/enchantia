@@ -16,7 +16,7 @@ import { enterCombat, previewAction, execAction, endTurn, runAiTurn, undoMove } 
 import { placeModule } from './building.js';
 import { stepDayEcology, stepSpoilage, stepAging } from './ecology.js';
 import { stepDomains } from './domain.js';
-import { revealFog } from './explore.js';
+import { revealFog } from './explore.js'; import { stepNpcRoutines } from './npc_routine.js';
 import { stepLocations } from './locations.js';
 import { stepClockAndWeather, stepAmbientLife, stepDemography, stepEvents, stepCoinValve, stepCorpseCleanup } from './life.js';
 import { stepChildrenGrowth } from './family.js';
@@ -87,7 +87,7 @@ function simStep(app) {
   const s = app.state;
   s.tick++;
   if (stepClockAndWeather(s, 1)) newDay(s);
-  if (s.minute % 10 === 0) stepAmbientLife(s, 10);
+  if (s.minute % 10 === 0) stepAmbientLife(s, 10); stepNpcRoutines(s); // routines PNJ
   if (s.combat) { const cur = s.combat.slots[s.combat.turn]; if (cur !== s.playerIdx) runAiTurn(s, cur); }
   else if (app.move) stepMove(app);
 }
