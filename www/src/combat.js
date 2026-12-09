@@ -2,7 +2,7 @@
 import { MATH_CAPS, CLASSES } from './data_world.js';
 import { WEAPON_MATRIX, ARMOR_MATRIX, PERKS, SYNERGIES, BEAST_TRAITS } from './data_gear.js';
 import { getNpc, setNpc } from './state.js';
-import { getCell, setCell, getCover, isFlanking } from './grid.js';
+import { getCell, setCell, getCover, isFlanking } from './grid.js'; import { guardHit } from './combat_guard.js';
 
 const C = MATH_CAPS, FL = C.FLAGS, A = {}, B = {};
 const clamp = (lo, hi, v) => (v < lo ? lo : v > hi ? hi : v);
@@ -98,7 +98,7 @@ export function execAction(s, actorIdx, act) {
   setNpc(s, actorIdx, { actionAnim: 2, targetId: t + 1 }); if (cb) s.memory.set(t, s.tick + C.COMBAT_MEMORY_S);
   if (!hit) { s.events.push({ t: 'miss', a: actorIdx, d: t, tick: s.tick }); return { ok: true, hit: false }; }
   const m = getMasteryModifiers(s, actorIdx, ext(s, actorIdx).gear.weapon), crit = s.rng() < 0.05 + m.crit;
-  const dmg = Math.max(1, Math.floor((pv.min + s.rng() * (pv.max - pv.min + 1)) * (crit ? 1.5 : 1)));
+  const dmg = guardHit(s, actorIdx, t, Math.max(1, Math.floor((pv.min + s.rng() * (pv.max - pv.min + 1)) * (crit ? 1.5 : 1))), act.part | 0, crit); // bouclier / casque
   const d = getNpc(s, t, B), hp = Math.max(0, d.hp - dmg);
   setNpc(s, t, { hp, actionAnim: 3 }); juice(s, crit);
   s.events.push({ t: 'hit', a: actorIdx, d: t, dmg, crit, part: act.part | 0, tick: s.tick });

@@ -4,6 +4,7 @@ import { MATH_CAPS } from './data_world.js';
 import { getNpc } from './state.js';
 import { getCell } from './grid.js';
 import { previewAction, execAction, endTurn, resolveDoorAction } from './combat.js';
+import { blockChance } from './combat_guard.js';
 import { drawCombatUi, combatLog, combatBanner, showAim } from './ui_combat.js';
 
 const C = MATH_CAPS, FL = C.FLAGS, A = {}, B = {}, D = {};
@@ -61,7 +62,7 @@ export function combatAim(app, target, cx, cy) {
   const ap = cb ? cb.ap[cb.turn] : C.AP_TURN; F.aim = target;
   if (target >= 0 && target !== s.playerIdx) {
     const pv = previewAction(s, s.playerIdx, { kind: 'attack', targetIdx: target, part: 0 }), t = getNpc(s, target, B);
-    return showAim(app, { kind: 'attack', idx: target, hp: t.hp, maxHp: t.maxHp, pv, dist: cheb(p, t), ap, mine: myTurn(app), fight: !!cb });
+    return showAim(app, { kind: 'attack', idx: target, hp: t.hp, maxHp: t.maxHp, pv, blk: blockChance(s, s.playerIdx, target), dist: cheb(p, t), ap, mine: myTurn(app), fight: !!cb });
   }
   return showAim(app, cb ? { kind: 'move', cells: Math.max(Math.abs(cx - p.gridX), Math.abs(cy - p.gridY)), ap, mine: myTurn(app), fight: true } : null);
 }
