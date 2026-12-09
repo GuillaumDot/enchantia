@@ -2,6 +2,7 @@
 // Bits : 0-3 Surface | 4-6 Element | 7-9 MoistSnow | 10-11 Cover | 12-13 Height | 14-16 Light
 //        17-19 NoiseSmell | 20-23 Flags (20 Occ, 21 Interact, 22 Route, 23 Interior) | 24-31 Duration/StructIdx
 import { hash2D } from './state.js';
+import { sampleBiome, treeChance, fbm, BIOME } from './biome.js';
 
 const CS = 32;
 const SURF = { GRASS: 0, DIRT: 1, ROAD: 2, ROCK: 3, WATER: 4, FARM: 5, ORE: 6, SNOW: 7, INTERIOR: 8 };
@@ -11,26 +12,27 @@ function pack(surf, el, moist, cover, h, light, noise, flags, dur) {
   return (surf | (el << 4) | (moist << 7) | (cover << 10) | (h << 12) | (light << 14) | (noise << 17) | (flags << 20) | (dur << 24)) >>> 0;
 }
 
-function vnoise(x, y, sc, seed) {
-  const gx = Math.floor(x / sc), gy = Math.floor(y / sc), fx = (x / sc) - gx, fy = (y / sc) - gy;
-  const a = hash2D(gx, gy, seed) / 4294967296, b = hash2D(gx + 1, gy, seed) / 4294967296;
-  const c = hash2D(gx, gy + 1, seed) / 4294967296, d = hash2D(gx + 1, gy + 1, seed) / 4294967296;
-  const u = fx * fx * (3 - 2 * fx), v = fy * fy * (3 - 2 * fy);
-  return (a * (1 - u) + b * u) * (1 - v) + (c * (1 - u) + d * u) * v;
-}
-
-function genCell(seed, x, y) {
-  const n = vnoise(x, y, 24, seed) * 0.7 + vnoise(x, y, 7, seed ^ 0x51) * 0.3;
-  const r = hash2D(x, y, seed ^ 0x9e37) & 0xffff;
-  const road = Math.abs((((y % 64) + 64) % 64) - 32) < 1 || Math.abs((((x % 96) + 96) % 96) - 48) < 1;
+const S = {}; // échantillon biome réutilisé (zéro allocation)
+function genCell(seed, x, y) { // biomes naturels (biome.js) : lacs + berges, massifs forestiers, marais, hautes terres, landes
+  const b = sampleBiome(seed, x, y, S), e = b.e, r = hash2D(x, y, seed ^ 0x9e37) & 0xffff, u = r / 65536;
+  const wob = Math.round((fbm(x, y, 30, seed ^ 0x41, 2) - 0.5) * 8); // routes sinueuses (même maillage 64 x 96)
+  const road = Math.abs((((y + wob) % 64) + 64) % 64 - 32) < 1 || Math.abs((((x - wob) % 96) + 96) % 96 - 48) < 1;
   let surf = SURF.GRASS, cover = 0, h = 0, flags = 0;
-  if (n < 0.2) surf = SURF.WATER;
+  if (e < 0.2 || (b.b === BIOME.MARSH && b.r < 0.24 && b.c < 0.5)) surf = SURF.WATER; // lacs + mares du marais
   else if (road) { surf = SURF.ROAD; flags |= 4; }
-  else if (n < 0.27) surf = SURF.DIRT;
-  else if (n < 0.66) { if (r < 5200) { cover = 2; flags |= 1; } else if (r < 7000) cover = 1; }
-  else if (n < 0.76) { surf = SURF.DIRT; h = 1; if (r < 3000) { cover = 1; flags |= 1; } }
-  else { surf = r < 2500 ? SURF.ORE : SURF.ROCK; h = n > 0.86 ? 3 : 2; }
-  const moist = surf === SURF.WATER ? 7 : Math.min(7, (n * 9) | 0);
+  else {
+    if (e < 0.24) surf = SURF.DIRT; // berge boueuse
+    else if (b.b === BIOME.MARSH) { surf = b.r < 0.5 ? SURF.DIRT : SURF.GRASS; if (u > 0.7) cover = 1; }
+    else if (b.b === BIOME.HIGHLAND) { surf = e > 0.83 ? (u < 0.06 ? SURF.ORE : SURF.ROCK) : b.r > 0.62 ? SURF.ROCK : SURF.DIRT; h = e > 0.86 ? 3 : e > 0.8 ? 2 : 1; }
+    else if (b.b === BIOME.HEATH && b.r > 0.55) surf = SURF.DIRT;
+    else if (e > 0.62) h = 1;
+    if (surf !== SURF.ROCK && surf !== SURF.ORE && surf !== SURF.WATER) {
+      const t = treeChance(b), k = (hash2D(x, y, seed ^ 0x7f1) & 0xffff) / 65536;
+      if (k < t) { cover = 2; flags |= 1; }
+      else if (cover === 0 && k < t + (b.b === BIOME.HEATH ? 0.14 : b.f * 0.12)) cover = 1; // broussailles de lisière
+    }
+  }
+  const moist = surf === SURF.WATER ? 7 : Math.min(7, (b.m * 7 + (b.b === BIOME.MARSH ? 2 : 0)) | 0);
   return pack(surf, 0, moist, cover, h, (r >> 8) & 7, 0, flags, 0);
 }
 
