@@ -79,6 +79,7 @@ const ARMOR = { armor_tunic: 0x5a4a38, armor_gambeson: 0x7a6a50, armor_mail: 0x6
 
 export function buildFallbackAsset(key) {
   const o = new THREE.Group(); o.name = key; o.userData.procedural = true;
+  const v = key.replace(/_0[2-9]$/, ''); if (v !== key) key = B[v] || HOUSES[v] ? v : v + '_01'; // variante _02.. -> repli de la clé de base
   if (B[key]) B[key](o);
   else if (HOUSES[key]) house(o, ...HOUSES[key]);
   else if (ARMOR[key]) add(o, box(0.66, 0.8, 0.4), mat(ARMOR[key], key === 'armor_mail' || key === 'armor_plate' ? 0.45 : 0.9, key === 'armor_plate' ? 0.85 : 0.1), 0, 0, 0, 'shell');

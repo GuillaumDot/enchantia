@@ -1,6 +1,7 @@
 // www/src/gfx_lighting.js — Profils Z1-Z5 interpolés, cycle 24 h à 4 clés, ACES + PMREM ciel, budget lumières fixe (1 Dir + 1 Hemi + pool 4/6 Point).
 import * as THREE from '../vendor/three.module.min.js';
 import { GLOBAL_UNIFORMS } from './gfx_materials.js';
+import { stepAtmos } from './gfx_atmos.js';
 
 export const ZONE_PROFILES = Object.freeze([
   null,
@@ -8,12 +9,12 @@ export const ZONE_PROFILES = Object.freeze([
   { fog: 0x1d2b24, density: 0.024, sun: 0xa8bfb4 }, { fog: 0x2b2726, density: 0.022, sun: 0xd4a37a },
   { fog: 0x2a333f, density: 0.026, sun: 0xc8dcff }
 ]);
-// Clés : h = heure centrale, sun = teinte, si = intensité soleil/lune, hi = hémisphère, sky/gnd, fog = luminosité du brouillard, env
+// Soleil x2 (PR ambiance) : vraie lumière de jour contrastée, ombres franches ; nuits inchangées. Clés : h = heure centrale, sun = teinte, si = intensité soleil/lune, hi = hémisphère, sky/gnd, fog = luminosité du brouillard, env
 const KEYS = [
-  { h: 1, sun: 0x9fb4e0, si: 0.25, hi: 0.6, sky: 0x26324a, gnd: 0x0c0e14, fog: 0.42, env: 'night', elev: 0.9 },
-  { h: 6.5, sun: 0xffb985, si: 1.0, hi: 0.7, sky: 0x8a8fa8, gnd: 0x2a2018, fog: 0.85, env: 'dawn', elev: 0.35 },
-  { h: 12.5, sun: 0xf4f0ea, si: 1.35, hi: 0.8, sky: 0xa9b6c8, gnd: 0x3a2e22, fog: 1.0, env: 'day', elev: 1.1 },
-  { h: 19, sun: 0xff9a5c, si: 0.75, hi: 0.48, sky: 0x6a5a6a, gnd: 0x22180f, fog: 0.7, env: 'dusk', elev: 0.3 }
+  { h: 1, sun: 0x9fb4e0, si: 0.32, hi: 0.6, sky: 0x26324a, gnd: 0x0c0e14, fog: 0.42, env: 'night', elev: 0.9 },
+  { h: 6.5, sun: 0xffb17a, si: 1.7, hi: 0.62, sky: 0x8a8fa8, gnd: 0x2a2018, fog: 0.85, env: 'dawn', elev: 0.35 },
+  { h: 12.5, sun: 0xfff0dc, si: 2.8, hi: 0.68, sky: 0xa9b6c8, gnd: 0x3a2e22, fog: 1.0, env: 'day', elev: 1.1 },
+  { h: 19, sun: 0xff9050, si: 1.5, hi: 0.44, sky: 0x6a5a6a, gnd: 0x22180f, fog: 0.7, env: 'dusk', elev: 0.3 }
 ];
 const SHADOW_MAP = [512, 1024, 2048], POINTS = [4, 4, 6];
 const _a = new THREE.Color(), _b = new THREE.Color(), _z = new THREE.Color(), _f = new THREE.Color(), _v = new THREE.Vector3();
@@ -85,6 +86,7 @@ export function updateWorldUniforms(s, dt) { // horloge/saison/météo -> unifor
 
 export function updateLighting(ctx, s, zone, dt) {
   const L = ctx.lighting, U = GLOBAL_UNIFORMS, f = ctx.focus;
+  zone = ctx.zoneDebug || zone; // forçage de zone pour les captures de test
   L.t += dt; L.frame++;
   const hour = s.minute / 60, [i0, i1, t] = keyBlend(hour), A = KEYS[i0], B = KEYS[i1];
   const zp = ZONE_PROFILES[Math.max(1, Math.min(5, zone | 0))], k = Math.min(1, dt * 0.6); // transition douce aux frontières
@@ -109,6 +111,7 @@ export function updateLighting(ctx, s, zone, dt) {
   ctx.scene.environment = envFor(L, env); ctx.scene.environmentIntensity = 0.25 + 0.35 * (1 - U.uNightFactor.value);
   ctx.renderer.shadowMap.needsUpdate = L.tier > 0 || (L.frame & 1) === 0; // Tier 0 : ombres 1 frame/2
   stepPointLights(ctx, L, dt);
+  stepAtmos(ctx, s, zone, dt); // particules, brume au sol, puits de lumière
 }
 
 function stepPointLights(ctx, L, dt) { // lanterne joueur + feux les plus proches, flicker déterministe ±12 %

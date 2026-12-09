@@ -105,6 +105,8 @@ vec2 _w = vWP.xz, _j = (vec2(vn2(_w * 1.3), vn2(_w * 1.3 + 17.)) - .5) * .95;
 vec4 _c = cellAt(_w + _j), _c2 = cellAt(_w - _j * .6);
 float _k = floor(_c.r * 255. + .5), _k2 = floor(_c2.r * 255. + .5);
 vec3 _al = mix(atlasTex(uAtlas, _k, _w).rgb, atlasTex(uAtlas, _k2, _w).rgb, .35 * step(.5, abs(_k - _k2)));
+_al = mix(_al, atlasTex(uAtlas, _k, _w.yx * 1.37 + 11.).rgb, smoothstep(.35, .65, vn2(_w * .15 + 3.)) * .5); // anti-répétition : 2e échantillon tourné
+_al *= mix(.8, 1.16, vn2(_w * .07) * .6 + vn2(_w * .23 + 5.) * .4); _al *= mix(vec3(1.), vec3(1.07, 1., .84), smoothstep(.55, .8, vn2(_w * .11 + 31.)) * .6); // macro-variation (taches sèches)
 if (_k < 2.5 && _k > 1.5) _al = mix(_al, atlasTex(uAtlas, 3., _w).rgb, smoothstep(.5, .9, _c.g) * .7);
 float _bank = 0.; for (int i = 0; i < 4; i++) { vec2 o = vec2(i == 0 ? .9 : i == 1 ? -.9 : 0., i == 2 ? .9 : i == 3 ? -.9 : 0.); _bank = max(_bank, cellAt(_w + o + _j * .4).b); }
 _bank *= 1. - _c.b;
