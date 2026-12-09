@@ -1,12 +1,13 @@
 
 globalThis.__ENCHANTIA_TEST__ = true;
 const SRC = './src/';
-const CORE = ['state', 'grid', 'data_world', 'data_gear', 'progression', 'combat', 'crafting', 'building', 'ecology', 'domain', 'explore', 'family', 'locations', 'life'];
+const CORE = ['state', 'biome', 'grid', 'data_world', 'data_gear', 'progression', 'combat', 'crafting', 'building', 'ecology', 'domain', 'explore', 'family', 'locations', 'life'];
 const ALL = [...CORE, 'main', 'sim_worker', 'lan', 'save', 'native_bridge', 'render3d', 'anim3d', 'ui_hud', 'ui_menus', 'ui_views', 'bridge_pvp',
-  'gfx_textures', 'gfx_materials', 'gfx_lighting', 'gfx_postfx', 'gfx_camera', 'gfx_title', 'gfx_props', 'asset_manifest', 'vfx3d', 'vfx_physics', 'vfx_text', 'fx_router', 'anim_blend', 'audio', 'gfx_perf', 'input_move', 'gameplay', 'npc_look', 'gfx_human', 'gfx_atmos', 'audio_amb'];
+  'gfx_textures', 'gfx_materials', 'gfx_lighting', 'gfx_postfx', 'gfx_camera', 'gfx_title', 'gfx_props', 'asset_manifest', 'vfx3d', 'vfx_physics', 'vfx_text', 'fx_router', 'anim_blend', 'audio', 'gfx_perf', 'input_move', 'gameplay', 'npc_look', 'gfx_human', 'gfx_flora', 'gfx_atmos', 'audio_amb'];
 const EXPORTS = {
   main: 'appState startGame resumeFromSleep pauseGpuForMenu', sim_worker: 'genMacroWorld stepOffscreenLod1',
   state: 'createWorldState getNpc setNpc dispatchIntent getRenderSnapshot drainSimEvents recordWeaponUse recordSpellUse createPrng hash2D nextItemUid NPC_STRIDE_64',
+  biome: 'BIOME BIOME_NAMES fbm sampleBiome treeChance treeSpecies',
   grid: 'createChunkCache getCell setCell getCover isFlanking stepElements checkClearance',
   data_world: 'MATH_CAPS ASSET_MANIFEST SOUND_MANIFEST RIG_SPEC QUALITY_TIERS CLASSES LOCATIONS CROPS ORES LIVESTOCK WATERCRAFT LAWS TRAPS EVENTS MILESTONES I18N',
   data_gear: 'LEGENDARIES RECIPES WEAPON_MATRIX ARMOR_MATRIX SPELL_MATRIX ALCHEMY_MATRIX COOKING_MATRIX PERKS SYNERGIES BEAST_TRAITS',
@@ -36,6 +37,7 @@ const EXPORTS = {
   gfx_camera: 'ZOOM_TIERS createCameraRig consumeDrag setZoomTier recenterOn updateCamera fadeTransition trackTransitions',
   gfx_title: 'startTitleDiorama',
   gfx_props: 'buildFallbackAsset',
+  gfx_flora: 'createFlora beginFlora addFloraCell commitFlora upgradeFlora',
   asset_manifest: 'ASSET_MANIFEST applyDarkDioramaRecipe getAssetSync loadAsset preloadZone getInstancedSource attachGear spawnSetPiece placeLocationSets updateSetPieces upgradeBeast',
   vfx3d: 'DECAL_KINDS createVfxEngine spawnDecal spawnParticles stepVfx',
   vfx_physics: 'PROJECTILE_KINDS createPhysicsFx spawnProjectile spawnDebris spawnSeveredLimb applyKnockback startWeaponTrail stepPhysicsFx',
@@ -58,7 +60,7 @@ for (const m of CORE.concat(['sim_worker', 'save', 'lan', 'bridge_pvp'])) M[m] =
 const { createWorldState, dispatchIntent, getNpc, setNpc } = M.state, FL = M.data_world.MATH_CAPS.FLAGS;
 const spawn = (s, npc) => dispatchIntent(s, { type: 'spawn', npc });
 
-await test('Arbo : 42 fichiers JS ≤ 220 lignes, exports figés exacts', async () => {
+await test('Arbo : 46 fichiers JS ≤ 220 lignes, exports figés exacts', async () => {
   for (const m of ALL) {
     const t = await src(m), n = t.split('\n').length - (t.endsWith('\n') ? 1 : 0);
     assert(n <= 220, `${m}.js = ${n} lignes`);
@@ -108,6 +110,16 @@ await test('Sprint 2 : GridCell4B, LRU 16, clairance, grisou', () => {
   assert(ev.some((e) => e.t === 'explosion'), 'explosion grisou');
   assert(typeof M.grid.checkClearance(g, 0, 0, 3) === 'boolean' && M.grid.isFlanking(0, -1, 0, 0, 0));
 });
+await test('Biomes : 6 biomes, déterminisme, clairières, forêts traversables', () => {
+  const B = M.biome, a = {}, seen = new Set(); let occ = 0, land = 0;
+  for (let y = -150; y < 150; y += 3) for (let x = -150; x < 300; x += 3) { B.sampleBiome(5, x, y, a); seen.add(a.b); assert(B.sampleBiome(5, x, y).f === a.f, 'déterminisme'); }
+  assert(seen.size === 6, 'biomes ' + [...seen]);
+  const g = M.grid.createChunkCache(5, 36), L = M.data_world.LOCATIONS[3];
+  for (let dy = -3; dy <= 3; dy++) for (let dx = -3; dx <= 3; dx++) assert(((M.grid.getCell(g, L.x + dx, L.y + dy) >> 10) & 3) !== 2, 'clairière');
+  for (let y = 0; y < 120; y++) for (let x = 0; x < 120; x++) { const v = M.grid.getCell(g, x, y); if ((v & 15) !== 4) { land++; occ += (v >> 20) & 1; } }
+  assert(occ / land > 0.05 && occ / land < 0.3, 'densité arbres ' + (occ / land).toFixed(2));
+  assert(M.grid.createChunkCache(5, 16) && M.grid.getCell(M.grid.createChunkCache(5, 16), 77, 33) === M.grid.getCell(g, 77, 33), 'grille déterministe');
+});
 await test('Sprint 2 : Worker LOD1 déterministe (SingleWriter, deltas)', () => {
   const s = createWorldState(3); spawn(s, { gridX: 0, gridY: 0, bitFlags: FL.PLAYER }); spawn(s, { gridX: 200, gridY: 0 }); spawn(s, { gridX: 3, gridY: 0 });
   const a = M.sim_worker.stepOffscreenLod1(s.npcBuf.slice(0), s.npcCount, 1, 10), b = M.sim_worker.stepOffscreenLod1(s.npcBuf.slice(0), s.npcCount, 1, 10);
@@ -146,8 +158,9 @@ await test('Sprint 5 : MATH_CAPS, SurvivableMutilationCap, garrot, dépeçage', 
 await test('Sprint 7 : mur, piège, forge d\'arme & prothèse', () => {
   const s = world(11, 2); const e = s.ext[0];
   Object.assign(e.inv, { plank: 20, ingot_iron: 5, ingot_steel: 5, leather: 3, wall_wood: 1, bear_trap: 1 });
-  assert(M.building.placeModule(s, 0, 'wall_wood', 20, 20).ok, 'mur');
-  assert(M.building.placeTrap(s, 0, 'bear_trap', 22, 20).ok, 'piège');
+  let tx = 20; while (tx < 400 && !(M.grid.checkClearance(s.grid, tx, 20, 1) && M.grid.checkClearance(s.grid, tx + 2, 20, 1))) tx++; // case libre (biomes)
+  assert(M.building.placeModule(s, 0, 'wall_wood', tx, 20).ok, 'mur');
+  assert(M.building.placeTrap(s, 0, 'bear_trap', tx + 2, 20).ok, 'piège');
   const st = s.structures[0]; M.building.damageModule(s, st.uid, 500, true); assert(st.broken, 'gravats');
   const r = M.crafting.craftGear(s, 0, 'sword_iron'); assert(r.ok && r.item.mark > 0, 'forge');
   setNpc(s, 0, { injuryFlags: 4 }); assert(M.crafting.craftProsthetic(s, 0, 'peg', 2).ok && (getNpc(s, 0).injuryFlags >> 6) === 1, 'pilon');
