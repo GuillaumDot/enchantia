@@ -89,16 +89,6 @@ function simStep(app) {
   if (stepClockAndWeather(s, 1)) newDay(s);
   if (s.minute % 10 === 0) stepAmbientLife(s, 10);
   if (s.combat) { const cur = s.combat.slots[s.combat.turn]; if (cur !== s.playerIdx) runAiTurn(s, cur); }
-  else if (app.move) stepMove(app);
-}
-
-function stepMove(app) {
-  const s = app.state, p = getNpc(s, s.playerIdx, N), t = app.move;
-  if (p.gridX === t.x && p.gridY === t.y) { app.move = null; return; }
-  const dx = Math.sign(t.x - p.gridX), dy = Math.sign(t.y - p.gridY);
-  const r = dispatchIntent(s, { type: 'move', idx: s.playerIdx, dx, dy });
-  if (r.t === 'reject') app.move = null; else { revealFog(s, p.gridX + dx, p.gridY + dy, 8); resolveSoundAsset('step')(0.5); }
-  const m = app.ctx.entityMeshes.get(p.entityId); if (m) playAction(m, app.move ? 'walk' : 'idle');
 }
 
 function hostileAt(s, x, y) {

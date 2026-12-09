@@ -19,7 +19,7 @@ globalThis.__ENCHANTIA_TEST__ = true;
 const SRC = './src/';
 const CORE = ['state', 'biome', 'grid', 'data_world', 'data_gear', 'progression', 'combat', 'crafting', 'building', 'ecology', 'domain', 'explore', 'family', 'locations', 'life'];
 const ALL = [...CORE, 'main', 'sim_worker', 'lan', 'save', 'native_bridge', 'render3d', 'anim3d', 'ui_hud', 'ui_menus', 'ui_views', 'bridge_pvp',
-  'gfx_textures', 'gfx_materials', 'gfx_lighting', 'gfx_postfx', 'gfx_camera', 'gfx_title', 'gfx_props', 'asset_manifest', 'vfx3d', 'vfx_physics', 'vfx_text', 'fx_router', 'anim_blend', 'audio', 'gfx_perf', 'input_move', 'gameplay', 'npc_look', 'gfx_human', 'gfx_flora', 'gfx_flora_bake', 'gfx_atmos', 'audio_amb', 'human_rig', 'human_anim'];
+  'gfx_textures', 'gfx_materials', 'gfx_lighting', 'gfx_postfx', 'gfx_camera', 'gfx_title', 'gfx_props', 'asset_manifest', 'vfx3d', 'vfx_physics', 'vfx_text', 'fx_router', 'anim_blend', 'audio', 'gfx_perf', 'input_move', 'gameplay', 'npc_look', 'gfx_human', 'gfx_flora', 'gfx_flora_bake', 'gfx_atmos', 'audio_amb', 'human_rig', 'human_anim', 'loco'];
 const EXPORTS = {
   main: 'appState startGame resumeFromSleep pauseGpuForMenu', sim_worker: 'genMacroWorld stepOffscreenLod1',
   state: 'createWorldState getNpc setNpc dispatchIntent getRenderSnapshot drainSimEvents recordWeaponUse recordSpellUse createPrng hash2D nextItemUid NPC_STRIDE_64',
@@ -62,7 +62,7 @@ const EXPORTS = {
   fx_router: 'setFxHooks routeFxEvents routeSpell',
   anim_blend: 'DEFAULT_CLIPS ANIM_HOOKS hasClip loadAnimClips createAnimState setClip evalPose stepSpring',
   audio: 'unlock playAt playUi playSurfaceFootstep setIndoorMuffle setCombatMusic updateListener wireGameAudio',
-  gfx_perf: 'createPerfMonitor stepPerf', input_move: 'initMoveInput stepMoveInput stickToGrid',
+  gfx_perf: 'createPerfMonitor stepPerf', input_move: 'initMoveInput stepMoveInput stickToGrid', loco: 'LOCO groundSmooth stepLocomotion',
   gameplay: 'SIGHT detectionRadius stepAwareness findInteraction interact', npc_look: 'npcRole deriveNpcLook', gfx_human: 'buildHumanModel',
   gfx_atmos: 'ATMOS_PROFILES createAtmos stepAtmos',
   audio_amb: 'stepAmbience', human_rig: 'loadHumanGlb humanPieces humanTints humanMorphs buildRiggedHuman humanClips', human_anim: 'upgradeHuman'
@@ -281,6 +281,18 @@ await test('PNJ : apparences déterministes et variées (rôles, coiffes, tenues
     roles.add(a.role); heads.add(a.head); sig.add([a.skin, a.hair.style, a.hair.color, a.head, a.shirt, a.over, a.cloak].join());
   }
   assert(roles.size >= 12 && heads.size >= 9 && sig.size > 300, `variété ${roles.size}/${heads.size}/${sig.size}`);
+});
+await test('Locomotion : vitesse réelle, arrivée sans dépassement, sol lissé', async () => {
+  const L = await import(SRC + 'loco.js'), h = new Float32Array(4096); h[(5 << 6) | 6] = 0.9;
+  assert(L.groundSmooth(h, 10, 10) === 0 && L.groundSmooth(h, 12, 10) > 0.89 && Math.abs(L.groundSmooth(h, 11, 10) - 0.45) < 0.01, 'rampe entre dalles');
+  const m = { position: { x: 0, y: 0, z: 0 }, rotation: { x: 0, y: 0, z: 0, order: 'XYZ' }, userData: { vmax: 2, anim: 'walk' } };
+  let maxV = 0, prev = 0;
+  for (let i = 0; i < 120; i++) { L.stepLocomotion(m, 3, 0, 1 / 60, h); maxV = Math.max(maxV, m.userData.spd); assert(m.position.x >= prev - 1e-9 && m.position.x <= 3, 'monotone, pas de dépassement'); prev = m.position.x; }
+  assert(maxV <= 2.0001 && maxV > 1.9, 'vitesse plafonnée ' + maxV);
+  for (let i = 0; i < 120; i++) L.stepLocomotion(m, 3, 0, 1 / 60, h);
+  assert(m.position.x === 3 && m.userData.spd === 0 && Math.abs(m.rotation.y - Math.PI / 2) < 0.01, 'arrivé, orienté');
+  assert(m.userData.rate >= L.LOCO.rateMin && m.userData.rate <= L.LOCO.rateMax, 'cadence bornée');
+  L.stepLocomotion(m, 40, 0, 1 / 60, h); assert(m.position.x === 40, 'téléportation');
 });
 await test('Gameplay : joystick 8 directions, furtivité, embuscade, action contextuelle', async () => {
   const I = await import(SRC + 'input_move.js'), G = await import(SRC + 'gameplay.js'), rA = Math.PI / 4;
