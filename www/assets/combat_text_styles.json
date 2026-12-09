@@ -1,0 +1,22 @@
+{
+  "damage": {"color": "#e6dfd3", "size": 18},
+  "crit": {"color": "#d98a3c", "size": 26, "icon": "crit"},
+  "heal": {"color": "#a3b27a", "size": 18, "icon": "heal"},
+  "miss": {"color": "#8a8478", "size": 15},
+  "bleed": {"color": "#b5372b", "size": 16, "icon": "bleed"},
+  "sever": {"color": "#c8432f", "size": 22, "icon": "sever"},
+  "block": {"color": "#a9a39a", "size": 16, "icon": "block"},
+  "xp": {"color": "#c9a35a", "size": 14},
+  "signal": {"color": "#e8b86a", "size": 16, "icon": "alert"},
+  "damage_normal": {"color": "#e6dfd3", "size": 18},
+  "damage_crit": {"color": "#d98a3c", "size": 26, "icon": "crit"},
+  "damage_bleed": {"color": "#b5372b", "size": 16, "icon": "bleed"},
+  "status_parry": {"color": "#b8b0a2", "size": 16, "icon": "parry"},
+  "status_dodge": {"color": "#9c9688", "size": 15, "icon": "dodge"},
+  "status_frost": {"color": "#8fb0c4", "size": 16, "icon": "frost"},
+  "status_grisou": {"color": "#c9a35a", "size": 18, "icon": "grisou"},
+  "bark_npc": {"color": "#d8cdb8", "size": 13},
+  "xray_ally": {"color": "#d98a3c", "opacity": 0.45},
+  "xray_enemy": {"color": "#8f2424", "opacity": 0.5},
+  "xray_interactive": {"color": "#7ab8ff", "opacity": 0.4}
+}
