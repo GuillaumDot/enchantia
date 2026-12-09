@@ -19,7 +19,7 @@ globalThis.__ENCHANTIA_TEST__ = true;
 const SRC = './src/';
 const CORE = ['state', 'grid', 'data_world', 'data_gear', 'progression', 'combat', 'crafting', 'building', 'ecology', 'domain', 'explore', 'family', 'locations', 'life'];
 const ALL = [...CORE, 'main', 'sim_worker', 'lan', 'save', 'native_bridge', 'render3d', 'anim3d', 'ui_hud', 'ui_menus', 'ui_views', 'bridge_pvp',
-  'gfx_textures', 'gfx_materials', 'gfx_lighting', 'gfx_postfx', 'gfx_camera', 'gfx_title', 'gfx_props', 'asset_manifest', 'vfx3d', 'vfx_physics', 'vfx_text', 'fx_router', 'anim_blend'];
+  'gfx_textures', 'gfx_materials', 'gfx_lighting', 'gfx_postfx', 'gfx_camera', 'gfx_title', 'gfx_props', 'asset_manifest', 'vfx3d', 'vfx_physics', 'vfx_text', 'fx_router', 'anim_blend', 'audio'];
 const EXPORTS = {
   main: 'appState startGame resumeFromSleep pauseGpuForMenu', sim_worker: 'genMacroWorld stepOffscreenLod1',
   state: 'createWorldState getNpc setNpc dispatchIntent getRenderSnapshot drainSimEvents recordWeaponUse recordSpellUse createPrng hash2D nextItemUid NPC_STRIDE_64',
@@ -57,7 +57,8 @@ const EXPORTS = {
   vfx_physics: 'PROJECTILE_KINDS createPhysicsFx spawnProjectile spawnDebris spawnSeveredLimb applyKnockback startWeaponTrail stepPhysicsFx',
   vfx_text: 'createFloatingTexts spawnFloatingText stepFloatingTexts',
   fx_router: 'setFxHooks routeFxEvents routeSpell',
-  anim_blend: 'DEFAULT_CLIPS ANIM_HOOKS loadAnimClips createAnimState setClip evalPose stepSpring'
+  anim_blend: 'DEFAULT_CLIPS ANIM_HOOKS loadAnimClips createAnimState setClip evalPose stepSpring',
+  audio: 'unlock playAt playUi playSurfaceFootstep setIndoorMuffle setCombatMusic updateListener wireGameAudio'
 };
 const HAS_DOM = typeof document !== 'undefined' && !globalThis.__NODE__;
 const results = [];
@@ -69,7 +70,7 @@ for (const m of CORE.concat(['sim_worker', 'save', 'lan', 'bridge_pvp'])) M[m] =
 const { createWorldState, dispatchIntent, getNpc, setNpc } = M.state, FL = M.data_world.MATH_CAPS.FLAGS;
 const spawn = (s, npc) => dispatchIntent(s, { type: 'spawn', npc });
 
-await test('Arbo : 38 fichiers JS ≤ 220 lignes, exports figés exacts', async () => {
+await test('Arbo : 39 fichiers JS ≤ 220 lignes, exports figés exacts', async () => {
   for (const m of ALL) {
     const t = await src(m), n = t.split('\n').length - (t.endsWith('\n') ? 1 : 0);
     assert(n <= 220, `${m}.js = ${n} lignes`);

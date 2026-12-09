@@ -205,6 +205,7 @@ renderFrame.world = (ctx, s, p, dt, shake = 0) => {
   updateLighting(ctx, s, p.zone || 1, dt);
   trackTransitions(ctx, p.zone || 1, (getCell(s.grid, p.gridX, p.gridY) >> 23) & 1);
   updateSetPieces(ctx, p.gridX * 2, p.gridY * 2, dt, ctx.onIndoor);
+  if (ctx.onAudioFrame) ctx.onAudioFrame(s, dt, p.gridX * 2, p.gridY * 2);
   stepVfx(ctx.vfx, dt, ctx.tier, s.weather, GLOBAL_UNIFORMS.uWinterFactor.value); stepPhysicsFx(ctx.phys, dt, s.blocked); stepFloatingTexts(ctx.floatText, dt);
   if (!ctx.treeGlb && (ctx.treeGlb = getInstancedSource('tree_pine'))) { // .glb Grok arrivé : remplace les cônes procéduraux
     ctx.props.geometry = ctx.treeGlb.geometry.clone().translate(0, -1.3, 0); ctx.props.material = ctx.treeGlb.material;

@@ -18,6 +18,7 @@ export function initHud(root, h = {}) {
   hud.portraits = [];
   for (let i = 0; i < 4; i++) {
     const p = el('button', 'hud-portrait', left);
+    el('i', 'pp-face', p).style.backgroundImage = `url(./ui/portrait_${String(i + 1).padStart(2, '0')}.webp), radial-gradient(circle at 50% 35%, #6a5440, #1a1410)`; // portraits 01..12 (Grok)
     el('span', 'pp-name', p, '—'); const bar = el('span', 'pp-hp', p); el('b', '', bar);
     p.onclick = () => h.onSelectMember && h.onSelectMember(i);
     hud.portraits.push(p);
@@ -61,9 +62,9 @@ export function updateHud(hud, v) {
   if (hud.last.noise !== noise) { hud.last.noise = noise; [...hud.noise.children].forEach((c, i) => c.classList.toggle('on', i < noise)); }
   (v.party || []).forEach((m, i) => {
     const p = hud.portraits[i]; if (!p) return;
-    setText(hud, 'pn' + i, p.firstChild, m.name);
+    setText(hud, 'pn' + i, p.children[1], m.name);
     const w = Math.round(100 * m.hp / Math.max(1, m.maxHp)) + '%';
-    if (hud.last['ph' + i] !== w) { hud.last['ph' + i] = w; p.children[1].firstChild.style.width = w; }
+    if (hud.last['ph' + i] !== w) { hud.last['ph' + i] = w; p.children[2].firstChild.style.width = w; }
     p.classList.toggle('sel', !!m.selected); p.style.display = m.name ? '' : 'none';
   });
   const ap = v.ap ?? 10;
@@ -71,7 +72,7 @@ export function updateHud(hud, v) {
   const key = (v.actions || []).map((a) => a.key + a.ap).join();
   if (hud.last.actions !== key) {
     hud.last.actions = key; hud.actionList = v.actions || [];
-    hud.actionBtns.forEach((b, i) => { const a = hud.actionList[i]; b.style.visibility = a ? 'visible' : 'hidden'; if (a) b.textContent = a.ap ? `${a.label} · ${a.ap} PA` : a.label; });
+    hud.actionBtns.forEach((b, i) => { const a = hud.actionList[i]; b.style.visibility = a ? 'visible' : 'hidden'; if (a) { b.textContent = a.ap ? `${a.label} · ${a.ap} PA` : a.label; b.style.setProperty('--ico', `url(./ui/icon_${a.key}.webp)`); } });
   }
   hud.root.classList.toggle('in-combat', !!v.inCombat);
   setText(hud, 'hint', hud.hint, v.hint || '');

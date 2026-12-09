@@ -8,6 +8,7 @@ import { consumeDrag, fadeTransition } from './gfx_camera.js';
 import { startTitleDiorama } from './gfx_title.js';
 import { buildEntityMesh, playAction, playWakeUp } from './anim3d.js';
 import { routeFxEvents } from './fx_router.js';
+import { unlock, wireGameAudio } from './audio.js';
 import { initHud, updateHud, showAnatomyWheel, setTouchOffset } from './ui_hud.js';
 import { openWindow } from './ui_menus.js';
 import { enterCombat, previewAction, execAction, endTurn, runAiTurn, undoMove } from './combat.js';
@@ -167,7 +168,7 @@ export async function startGame(mode = 'new') {
   s.handlers.act = (st, it) => execAction(st, it.idx, it.act);
   app.state = s;
   app.ctx = initRenderer($('game'), { tier: s.settings.tier });
-  bindContextRecovery(app.ctx);
+  bindContextRecovery(app.ctx); wireGameAudio(app); // Web Audio spatialisé + stems
   app.hud = initHud($('hud'), {
     onMenu: () => openWindow(app, 'character'), onUndo: () => undoMove(s), onEndTurn: () => s.combat && endTurn(s),
     onAction: (k) => (k === 'map' || k === 'craft' || k === 'book' ? openWindow(app, k) : k === 'wait' ? endTurn(s) : execAction(s, s.playerIdx, { kind: k, targetIdx: s.playerIdx })),
@@ -205,7 +206,7 @@ async function boot() {
   const title = startTitleDiorama(w); // diorama 3D temps réel derrière le menu
   w.addEventListener('pointerup', async function first() {
     w.removeEventListener('pointerup', first);
-    await unlockAudio(); requestPersistentStorage(); lockLandscape(); hapticTap();
+    await unlock(); requestPersistentStorage(); lockLandscape(); hapticTap();
     $('tap').hidden = true; $('choices').hidden = false;
     const has = await loadLocalTlv().catch(() => null);
     $('resume').disabled = !has;
