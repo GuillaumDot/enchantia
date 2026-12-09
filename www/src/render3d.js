@@ -143,7 +143,8 @@ function groundAt(ctx, wx, wz) { const x = Math.round(wx / 2), z = Math.round(wz
 
 function prepEntity(mesh) { // une seule fois par entité : ombres portées + liste des pièces pour les calques X-Ray
   const parts = [], u = mesh.userData;
-  if (!u.beast && mesh.getObjectByName('Socket_HandR')) attachGear(mesh, u.hostile ? 'wpn_axe' : 'wpn_sword');
+  if (!u.beast && u.look) { if (u.look.weapon) attachGear(mesh, u.look.weapon); if (u.look.off) attachGear(mesh, u.look.off); } // arme selon rôle/équipement
+  else if (!u.beast && mesh.getObjectByName('Socket_HandR')) attachGear(mesh, u.hostile ? 'wpn_axe' : 'wpn_sword');
   if (u.beast && !u.glbTried) { u.glbTried = true; upgradeBeast(mesh, u.kind || 'wolf'); }
   mesh.traverse((o) => { if (o.isMesh) { o.castShadow = true; parts.push(o); } });
   u.parts = parts;
