@@ -19,7 +19,7 @@ globalThis.__ENCHANTIA_TEST__ = true;
 const SRC = './src/';
 const CORE = ['state', 'biome', 'grid', 'data_world', 'data_gear', 'progression', 'combat', 'crafting', 'building', 'ecology', 'domain', 'explore', 'family', 'locations', 'life'];
 const ALL = [...CORE, 'main', 'sim_worker', 'lan', 'save', 'native_bridge', 'render3d', 'anim3d', 'ui_hud', 'ui_menus', 'ui_views', 'bridge_pvp',
-  'gfx_textures', 'gfx_materials', 'gfx_lighting', 'gfx_postfx', 'gfx_camera', 'gfx_cam_follow', 'gfx_title', 'gfx_props', 'asset_manifest', 'vfx3d', 'vfx_physics', 'vfx_text', 'fx_router', 'anim_blend', 'audio', 'gfx_perf', 'input_move', 'gameplay', 'npc_look', 'gfx_human', 'gfx_flora', 'gfx_flora_bake', 'gfx_atmos', 'audio_amb', 'human_rig', 'human_anim', 'combat_flow', 'ui_combat', 'gfx_fire', 'interact', 'interact_fx', 'ui_dialog', 'loco'];
+  'gfx_textures', 'gfx_materials', 'gfx_lighting', 'gfx_postfx', 'gfx_camera', 'gfx_cam_follow', 'gfx_title', 'gfx_props', 'asset_manifest', 'vfx3d', 'vfx_physics', 'vfx_text', 'fx_router', 'anim_blend', 'audio', 'gfx_perf', 'input_move', 'gameplay', 'npc_look', 'gfx_human', 'gfx_flora', 'gfx_flora_bake', 'gfx_atmos', 'audio_amb', 'human_rig', 'human_anim', 'combat_flow', 'ui_combat', 'combat_guard', 'gfx_fire', 'interact', 'interact_fx', 'ui_dialog', 'loco'];
 const EXPORTS = {
   main: 'appState startGame resumeFromSleep pauseGpuForMenu', sim_worker: 'genMacroWorld stepOffscreenLod1',
   state: 'createWorldState getNpc setNpc dispatchIntent getRenderSnapshot drainSimEvents recordWeaponUse recordSpellUse createPrng hash2D nextItemUid NPC_STRIDE_64',
@@ -67,7 +67,7 @@ const EXPORTS = {
   gameplay: 'SIGHT detectionRadius stepAwareness findInteraction interact', npc_look: 'npcRole deriveNpcLook', gfx_human: 'buildHumanModel',
   gfx_atmos: 'ATMOS_PROFILES createAtmos stepAtmos',
   audio_amb: 'stepAmbience', human_rig: 'loadHumanGlb humanPieces humanTints humanMorphs buildRiggedHuman humanClips', human_anim: 'upgradeHuman',
-  combat_flow: 'PACE pickAiTarget aiStep myTurn combatMoveTo combatAim stepCombatFlow feedCombatEvents', ui_combat: 'combatName drawCombatUi combatBanner combatLog showAim', gfx_fire: 'FIRE_ANCHORS createFire stepFire',
+  combat_flow: 'PACE pickAiTarget aiStep myTurn combatMoveTo combatAim stepCombatFlow feedCombatEvents', ui_combat: 'combatName drawCombatUi combatBanner combatLog showAim', combat_guard: 'HELM_GUARD guardOf blockChance guardHit', gfx_fire: 'FIRE_ANCHORS createFire stepFire',
   interact: 'seedStarterLoot findWorldObject useWorldObject', interact_fx: 'actInteract stepInteractFx', ui_dialog: 'openDialog closeDialog stepDialog'
 };
 const HAS_DOM = typeof document !== 'undefined' && !globalThis.__NODE__;
@@ -374,6 +374,20 @@ await test('Combat lisible : un acteur à la fois, intention annoncée, pas à p
   }
   const ev = [{ t: 'hitstop', ms: 40 }, { t: 'hit', a: 0, d: 1, dmg: 9, crit: true }];
   F.feedCombatEvents({ state: world(1) }, ev); assert(ev[0].ms >= 120, 'hit-stop critique renforcé');
+});
+await test('Combat : bouclier pare, casque protège la tête', async () => {
+  const G = await import(SRC + 'combat_guard.js'), s = world(77);
+  const foe = 4, me = s.playerIdx = 0; s.ext[me] = s.ext[me] || { perks: [], traits: [], inv: {}, gear: { weapon: 'fists', armor: null }, spells: {}, points: 0 };
+  assert(G.blockChance(s, foe, me) === 0 && !G.guardOf(s, me).helm, 'joueur nu : rien');
+  s.ext[me].gear.off = 'shield_iron'; s.ext[me].gear.head = 'helm_kettle';
+  const b = G.blockChance(s, foe, me); assert(b >= 20 && b <= 60, 'chance de parade ' + b);
+  let blocked = 0, tot = 0; s.events.length = 0;
+  for (let i = 0; i < 400; i++) { const d = G.guardHit(s, foe, me, 10, 0, false); tot += d; if (d < 10) blocked++; }
+  assert(blocked > 40 && blocked < 300 && tot < 4000, 'parades ' + blocked);
+  assert(s.events.some((e) => e.t === 'block' && e.by === 'shield'), 'événement block');
+  s.ext[me].gear.off = null; assert(G.guardHit(s, foe, me, 12, 1, false) < 12 && G.guardHit(s, foe, me, 12, 0, false) === 12, 'casque : tête seulement');
+  s.ext[me].gear.head = null; assert(G.guardHit(s, foe, me, 12, 1, true) === 12, 'sans casque');
+  M.combat.enterCombat(s, 0); let g = 0; while (s.combat && g++ < 5000) M.combat.runAiTurn(s, s.combat.slots[s.combat.turn]); assert(!s.combat, 'combat complet');
 });
 const ok = results.filter((r) => r[0]).length;
 const lines = results.map((r) => (r[0] ? '✅ ' : '❌ ') + r[1] + (r[2] ? '\n   ' + r[2] : ''));

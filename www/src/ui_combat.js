@@ -103,6 +103,7 @@ function line(s, e) {
   const A = (i) => combatName(s, i), me = (i) => i === s.playerIdx;
   if (e.t === 'hit') return [me(e.a) ? 'me' : side(s, e.a), `${A(e.a)} ${me(e.a) ? 'touchez' : 'touche'} ${me(e.d) ? 'vous' : A(e.d)}${PART[e.part] || ''} : ${e.dmg}${e.crit ? ' — CRITIQUE' : ''}`];
   if (e.t === 'miss') return ['dim', `${A(e.a)} ${me(e.a) ? 'ratez' : 'rate'} ${me(e.d) ? 'vous' : A(e.d)}`];
+  if (e.t === 'block') return [me(e.d) ? 'me' : 'dim', `${e.by === 'shield' ? (me(e.d) ? 'Votre bouclier pare' : `Le bouclier (${A(e.d)}) pare`) : me(e.d) ? 'Votre casque amortit' : `Le casque (${A(e.d)}) amortit`} : −${e.saved}`];
   if (e.t === 'death') return ['dead', me(e.idx) ? 'Vous tombez.' : `${A(e.idx)} est à terre.`];
   if (e.t === 'sever') return ['dead', `${A(e.idx)} perd ${LIMB[e.limb] || 'un membre'} !`];
   if (e.t === 'intent_ai') return ['foe', `${A(e.a)} ${e.kind === 'attack' ? 'attaque' : 's\'approche de'} ${me(e.d) ? 'vous' : A(e.d)}${e.kind === 'attack' ? ` (${e.hit}%)` : ''}`];
@@ -128,7 +129,7 @@ export function showAim(app, o) {
     const pv = o.pv, ok = pv.ok && o.mine;
     h = `<b class="${side(s, o.idx)}">${combatName(s, o.idx)}</b> <span>PV ${o.hp}/${o.maxHp}</span><br>`
       + (pv.reason && pv.reason !== 'ap' ? `<em>${REASON[pv.reason] || pv.reason}${pv.reason === 'range' ? ` (${o.dist} cases)` : ''}</em>`
-        : `Toucher <b>${pv.hit}%</b> · Dégâts <b>${pv.min}–${pv.max}</b> · <b>${pv.ap} PA</b>`)
+        : `Toucher <b>${pv.hit}%</b> · Dégâts <b>${pv.min}–${pv.max}</b> · <b>${pv.ap} PA</b>${o.blk ? `<br>🛡 Bouclier : pare <b>${o.blk}%</b> des coups` : ''}`)
       + `<br><small>${!o.mine ? 'Attendez votre tour' : !o.fight ? 'Retouchez pour engager le combat' : ok ? 'Retouchez pour choisir où frapper' : pv.reason === 'ap' ? `Il vous reste ${o.ap} PA` : ''}</small>`;
   } else {
     const ok = o.mine && o.cells <= o.ap;

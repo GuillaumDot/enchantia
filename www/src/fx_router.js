@@ -29,7 +29,7 @@ export function routeFxEvents(app, ev) {
       playAction(m, 'hit', a);
       if (!child) spawnDecal(ctx.vfx, 0, m.position.x + (e.dmg % 3 - 1) * 0.3, m.position.z, 0.6 + gore * 0.35 + (e.crit ? 0.4 : 0), { gore, ageLife: t.ageLife & 7, y: m.position.y });
       spawnParticles(ctx.vfx, 'impact', m.position.x, m.position.y + 1.1, m.position.z, e.crit ? 10 : 5, 0.6, 1.2);
-      spawnFloatingText(ctx.floatText, e.crit ? sty(ctx, 'damage_crit', 'crit') : sty(ctx, 'damage_normal', 'damage'), e.crit ? `${e.dmg}!` : `${e.dmg}`, m.position.x, m.position.y + 1.8, m.position.z);
+      spawnFloatingText(ctx.floatText, !e.dmg ? 'block' : e.crit ? sty(ctx, 'damage_crit', 'crit') : sty(ctx, 'damage_normal', 'damage'), !e.dmg ? 'Paré' : e.crit ? `${e.dmg}!` : `${e.dmg}`, m.position.x, m.position.y + 1.8, m.position.z);
       if (a) { applyKnockback(ctx.phys, m, m.position.x - a.position.x, m.position.z - a.position.z, e.crit ? 4 : 1.6); shakeDir(app, a, m, e.crit ? 0.4 : 0.2); }
       applyDismembermentVisual(m, t.injuryFlags, child ? null : ctx.scene);
       if (hooks.impact) hooks.impact(m, a, e);
