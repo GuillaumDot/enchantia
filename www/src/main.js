@@ -12,7 +12,7 @@ import { stepMoveInput } from './input_move.js';
 import { unlock, wireGameAudio } from './audio.js';
 import { initHud, updateHud, showAnatomyWheel, setTouchOffset } from './ui_hud.js';
 import { openWindow } from './ui_menus.js';
-import { enterCombat, previewAction, execAction, endTurn, runAiTurn, undoMove } from './combat.js';
+import { enterCombat, previewAction, execAction, endTurn, undoMove } from './combat.js'; import { stepCombatFlow, feedCombatEvents, myTurn, combatMoveTo, combatAim } from './combat_flow.js';
 import { placeModule } from './building.js';
 import { stepDayEcology, stepSpoilage, stepAging } from './ecology.js';
 import { stepDomains } from './domain.js';
@@ -65,7 +65,7 @@ function buildMeshes(app) {
 
 function onEvents(app) {
   const s = app.state, ev = drainSimEvents(s);
-  routeFxEvents(app, ev); // VFX, physique, textes flottants, anim, audio
+  routeFxEvents(app, ev); feedCombatEvents(app, ev); // VFX, physique, textes flottants, anim, audio
   for (const e of ev) {
     if (e.t === 'hitstop') appState.hitstop = e.ms / 1000;
     else if (e.t === 'shake') appState.shake = e.k;
@@ -88,8 +88,7 @@ function simStep(app) {
   s.tick++;
   if (stepClockAndWeather(s, 1)) newDay(s);
   if (s.minute % 10 === 0) stepAmbientLife(s, 10);
-  if (s.combat) { const cur = s.combat.slots[s.combat.turn]; if (cur !== s.playerIdx) runAiTurn(s, cur); }
-  else if (app.move) stepMove(app);
+  if (!s.combat && app.move) stepMove(app); // en combat : rythme des tours piloté par combat_flow (temps réel)
 }
 
 function stepMove(app) {
@@ -112,12 +111,13 @@ function onTap(app, ev) {
   const V = ctx.focus.constructor, nx = ((ev.clientX - r.left) / r.width) * 2 - 1, ny = -(((ev.clientY - app.hud.offset - r.top) / r.height) * 2 - 1);
   const a = new V(nx, ny, -1).unproject(ctx.camera), b = new V(nx, ny, 1).unproject(ctx.camera), k = (0.1 - a.y) / (b.y - a.y);
   const cx = Math.round((a.x + (b.x - a.x) * k) / 2), cy = Math.round((a.z + (b.z - a.z) * k) / 2), target = hostileAt(s, cx, cy);
-  initHud.tap(app.hud, ev.clientX, ev.clientY, cx + ',' + cy, () => resolveSoundAsset('ui_tap')(), () => {
+  initHud.tap(app.hud, ev.clientX, ev.clientY, cx + ',' + cy, () => { resolveSoundAsset('ui_tap')(); combatAim(app, target, cx, cy); }, () => {
+    if (!myTurn(app)) return; // pas d'action pendant le tour adverse
     if (target >= 0 && (getNpc(s, target, N).ageLife & 7) >= 2) {
       if (!s.combat) enterCombat(s, s.playerIdx);
       showAnatomyWheel(app.hud, [0, 1, 2, 3, 4, 5].map((part) => previewAction(s, s.playerIdx, { kind: 'attack', targetIdx: target, part })),
         (part) => execAction(s, s.playerIdx, { kind: 'attack', targetIdx: target, part }));
-    } else if (s.combat) execAction(s, s.playerIdx, { kind: 'move', x: cx, y: cy });
+    } else if (s.combat) combatMoveTo(app, cx, cy);
     else app.move = { x: cx, y: cy };
   });
 }
@@ -132,7 +132,7 @@ function frame(t) {
   const s = app.state;
   app.acc += dt;
   while (app.acc >= 0.1) { app.acc -= 0.1; simStep(app); }
-  onEvents(app); stepMoveInput(app, dt); // joystick / manette / clavier + détection + action contextuelle
+  onEvents(app); stepMoveInput(app, dt); stepCombatFlow(app, dt); // joystick / manette / clavier + détection + action contextuelle
   const p = getNpc(s, s.playerIdx, N), ctx = app.ctx;
   renderFrame.world(ctx, s, p, dt, s.settings.shake === false ? 0 : app.shake); app.shake *= 0.85; // caméra cinématique, lumière Z1-Z5, météo
   syncChunks(ctx, s.grid, p.gridX, p.gridY);
@@ -171,8 +171,8 @@ export async function startGame(mode = 'new') {
   app.ctx = initRenderer($('game'), { tier: s.settings.tier });
   bindContextRecovery(app.ctx); wireGameAudio(app); // Web Audio spatialisé + stems
   app.hud = initHud($('hud'), {
-    onMenu: () => openWindow(app, 'character'), onUndo: () => undoMove(s), onEndTurn: () => s.combat && endTurn(s),
-    onAction: (k) => (k === 'map' || k === 'craft' || k === 'book' ? openWindow(app, k) : k === 'wait' ? endTurn(s) : execAction(s, s.playerIdx, { kind: k, targetIdx: s.playerIdx })),
+    onMenu: () => openWindow(app, 'character'), onUndo: () => undoMove(s), onEndTurn: () => s.combat && myTurn(app) && endTurn(s),
+    onAction: (k) => (k === 'map' || k === 'craft' || k === 'book' ? openWindow(app, k) : k === 'wait' ? s.combat && myTurn(app) && endTurn(s) : myTurn(app) && execAction(s, s.playerIdx, { kind: k, targetIdx: s.playerIdx })),
     onPosture: (p) => setNpc(s, s.playerIdx, { posture: p })
   });
   setTouchOffset(app.hud, s.settings.touchOffset ?? 36);
