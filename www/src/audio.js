@@ -30,6 +30,8 @@ export async function unlock() { // au premier tap iOS (WKWebView exige un geste
   for (let i = 0, h = 0x9e3779b9; i < d.length; i++) { h = Math.imul(h ^ (h >>> 15), 2246822519); d[i] = ((h >>> 0) / 4294967296) * 2 - 1; }
   A.noise = nb;
   startAmbience(); startStems();
+  A.load = load; A.shot = (k, x, z, vol) => voice(k, A.amb, x, 4, z, vol); // utilisés par audio_amb.js (boucles + one-shots fichiers)
+  for (const k of ['amb_owl', 'amb_wolf_howl']) for (let v = 1; v <= 4; v++) load(`./audio/${k}_${v}.mp3`); // préchargement : pas de bip de repli
   return ctx;
 }
 
@@ -118,11 +120,12 @@ function startAmbience() { // vent/pluie : bruit filtré en boucle sur le bus Am
   load('./audio/amb_rain.mp3').then((b) => { if (!b) return; const r = c.createBufferSource(); r.buffer = b; r.loop = true; r.connect(g); r.start(); A.ambSrc.stop(); A.ambSrc = r; });
 }
 
-function setZoneAmbience(z) { // amb_z1..z5 : fondu enchaîné 2 s entre zones, silence si fichier absent
+const ZONE_AMB = ['', 'amb_z1_village', 'amb_z2_marches', 'amb_z3_swamp', 'amb_z4_ruins', 'amb_z5_peaks'];
+function setZoneAmbience(z) { // amb_z1..z5 (noms Grok) : fondu enchaîné 2 s entre zones, silence si fichier absent
   if (!A.ctx || z === A.zone) return; A.zone = z;
   const c = A.ctx, t = c.currentTime, old = A.zoneAmb;
   if (old) { old.g.gain.cancelScheduledValues(t); old.g.gain.setValueAtTime(old.g.gain.value, t); old.g.gain.linearRampToValueAtTime(0, t + 2); old.s.stop(t + 2.1); A.zoneAmb = null; }
-  load(`./audio/amb_z${z}.mp3`).then((b) => {
+  load(`./audio/${ZONE_AMB[z]}.mp3`).then((b) => {
     if (!b || A.zone !== z) return;
     const s = c.createBufferSource(), g = c.createGain(), n = c.currentTime; s.buffer = b; s.loop = true; g.gain.setValueAtTime(0, n); g.gain.linearRampToValueAtTime(0.35, n + 2);
     s.connect(g); g.connect(A.amb); s.start(); A.zoneAmb = { s, g };
