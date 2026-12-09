@@ -65,7 +65,7 @@ export function buildEntityMesh(npc, opts = {}) {
   const beast = !!opts.beast, asset = resolveVisualAsset(beast ? 'beast_' + (opts.kind || 'wolf') : 'human');
   const tint = opts.tint ?? [0x5a4632, 0x3d4a5a, 0x5a2e2e, 0x3e5a3a, 0x4a3a5a, 0x6a5a3a][(npc.faction | 0) % 6];
   const root = beast ? buildBeast(npc.beastVar | 0, npc.stage | 0) : buildHuman(tint);
-  root.userData = { entityId: npc.entityId, faction: npc.faction | 0, hostile: beast || !!((npc.bitFlags | 0) & 4096), asset, anim: 'idle', t: 0, morph: 0, effects: 0, injury: 0, tick: tickAnim };
+  root.userData = { entityId: npc.entityId, faction: npc.faction | 0, beast, hostile: beast || !!((npc.bitFlags | 0) & 4096), asset, anim: 'idle', t: 0, morph: 0, effects: 0, injury: 0, tick: tickAnim };
   if (!beast) applyMorphology(root, npc.rig | 0);
   return root;
 }

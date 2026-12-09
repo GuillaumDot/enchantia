@@ -1,11 +1,12 @@
 // www/src/render3d.js — IRenderEngine Three.js r170 « Dark Diorama » (InstancedMeshPool fixe, Zéro-GC, X-Ray, caméra cinématique).
 import * as THREE from '../vendor/three.module.min.js';
-import { QUALITY_TIERS, MATH_CAPS } from './data_world.js';
+import { QUALITY_TIERS, MATH_CAPS, LOCATIONS } from './data_world.js';
 import { getCell } from './grid.js';
 import { createTerrainMaterial, createWaterMaterial, patchDarkDioramaMaterial, createContactShadowMaterial, createXRaySilhouetteMaterial, writeSurfCell, commitSurfMap, SURF_KIND } from './gfx_materials.js';
 import { createLighting, setLightingTier, updateLighting, updateWorldUniforms } from './gfx_lighting.js';
 import { createPostFx } from './gfx_postfx.js';
 import { createCameraRig, updateCamera, setZoomTier, trackTransitions } from './gfx_camera.js';
+import { preloadZone, placeLocationSets, updateSetPieces, getInstancedSource, attachGear } from './asset_manifest.js';
 
 const MAX_VIEW = 44, POOL = MAX_VIEW * MAX_VIEW, PROPS = 900, SHADOWS = 64, XRAY_MAX = 16, BUBBLE2 = 15 * 15;
 const ZOOMS = [0.6, 0.85, 1.1, 1.4, 1.8];
@@ -56,7 +57,7 @@ export function initRenderer(canvas, opts = {}) {
     fires: new Float32Array(32 * 3), fireCount: 0, hmap: new Float32Array(64 * 64), grid: null,
     xray: [xrayMat(...XRAY_DEF.xray_ally), xrayMat(...XRAY_DEF.xray_enemy), xrayMat(...XRAY_DEF.xray_interactive)]
   };
-  createLighting(ctx); createCameraRig(ctx); loadXrayStyles(ctx);
+  createLighting(ctx); createCameraRig(ctx); loadXrayStyles(ctx); preloadZone(1); placeLocationSets(ctx, LOCATIONS);
   ctx.onResize = () => resize(ctx);
   window.addEventListener('resize', ctx.onResize);
   setQualityTier(ctx, opts.tier ?? 1);
@@ -136,9 +137,10 @@ export function syncChunks(ctx, cache, cx, cy, force = false) {
 function groundAt(ctx, wx, wz) { const x = Math.round(wx / 2), z = Math.round(wz / 2); return ctx.hmap[((z & 63) << 6) | (x & 63)]; }
 
 function prepEntity(mesh) { // une seule fois par entité : ombres portées + liste des pièces pour les calques X-Ray
-  const parts = [];
+  const parts = [], u = mesh.userData;
+  if (!u.beast && mesh.getObjectByName('Socket_HandR')) attachGear(mesh, u.hostile ? 'wpn_axe' : 'wpn_sword');
   mesh.traverse((o) => { if (o.isMesh) { o.castShadow = true; parts.push(o); } });
-  const u = mesh.userData; u.parts = parts;
+  u.parts = parts;
   u.xrayBit = u.faction === 0 ? 2 : u.hostile ? 4 : 16;
   return parts;
 }
@@ -197,4 +199,8 @@ renderFrame.world = (ctx, s, p, dt, shake = 0) => {
   if (updateCamera(ctx, p.gridX * 2, p.gridY * 2, dt, shake)) resize(ctx);
   updateLighting(ctx, s, p.zone || 1, dt);
   trackTransitions(ctx, p.zone || 1, (getCell(s.grid, p.gridX, p.gridY) >> 23) & 1);
+  updateSetPieces(ctx, p.gridX * 2, p.gridY * 2, dt, ctx.onIndoor);
+  if (!ctx.treeGlb && (ctx.treeGlb = getInstancedSource('tree_pine'))) { // .glb Grok arrivé : remplace les cônes procéduraux
+    ctx.props.geometry = ctx.treeGlb.geometry.clone().translate(0, -1.3, 0); ctx.props.material = ctx.treeGlb.material;
+  }
 };
