@@ -128,6 +128,7 @@ export function playAction(mesh, name, other) { // other : mesh de l'attaquant -
   else if (name === 'attack' && u.weapon && hasClip('attack_' + u.weapon)) name = 'attack_' + u.weapon; // clip par arme
   else if (name === 'cast' && hasClip('cast_spell')) name = 'cast_spell';
   if (u.st) setClip(u.st, name, dir);
+  if (u.rig) u.rig.play(mesh, name, dir); // humain riggé : AnimationMixer (human_anim.js)
   u.anim = name; if (!/^(walk|limp|idle)/.test(name)) u.t = 0;
   return mesh;
 }
@@ -151,17 +152,21 @@ export function playSpell(mesh, spellKey, scene) {
 function tickAnim(dt, mesh) { // pose blendée (120 ms) + layering haut/bas + ressort secondaire
   const u = mesh.userData, body = mesh.children[0];
   u.t += dt; if (u.auto) autoLocomotion(dt, mesh, u);
+  if (u.rig) u.rig.update(dt, mesh); else poseProcedural(dt, mesh, u, body);
+  for (const fx of FX) {
+    if (!fx.visible || fx.userData.owner !== mesh) continue;
+    fx.userData.life -= dt; fx.scale.setScalar(1 + (0.8 - fx.userData.life) * 2); fx.material.opacity = Math.max(0, fx.userData.life / 0.8);
+    if (fx.userData.life <= 0) { fx.visible = false; u.effects = Math.max(0, u.effects - 1); }
+  }
+}
+
+function poseProcedural(dt, mesh, u, body) {
   const pv = u.piv || (u.piv = ['ArmL', 'ArmR', 'LegL', 'LegR'].map((l) => body.getObjectByName('Pivot_' + l)).concat([body.getObjectByName('Mesh_Head'), body.getObjectByName('Socket_Lantern')]));
   const c = evalPose(u.st, dt, u.lodNear && ANIM_HOOKS.footstep ? () => ANIM_HOOKS.footstep(mesh) : null);
   body.rotation.x = c[0]; body.rotation.z = c[1]; body.position.y = c[2];
   if (pv[0]) { pv[0].rotation.x = c[3]; pv[0].rotation.z = c[4]; } if (pv[1]) { pv[1].rotation.x = c[5]; pv[1].rotation.z = c[6]; }
   if (pv[2]) pv[2].rotation.x = c[7]; if (pv[3]) pv[3].rotation.x = c[8]; if (pv[4]) pv[4].rotation.x = c[9];
   if (pv[5]) pv[5].rotation.z = stepSpring(u.st, dt, mesh.position.x, mesh.position.z);
-  for (const fx of FX) {
-    if (!fx.visible || fx.userData.owner !== mesh) continue;
-    fx.userData.life -= dt; fx.scale.setScalar(1 + (0.8 - fx.userData.life) * 2); fx.material.opacity = Math.max(0, fx.userData.life / 0.8);
-    if (fx.userData.life <= 0) { fx.visible = false; u.effects = Math.max(0, u.effects - 1); }
-  }
 }
 
 const LOCO = /^(idle|walk|limp|limp_injured)$/;
@@ -174,5 +179,5 @@ function autoLocomotion(dt, mesh, u) { // PNJ : marche quand ils se déplacent, 
   if (!loco) return;
   if (u.spd > 0.5 && !/^(walk|limp)/.test(u.anim)) { playAction(mesh, 'walk'); u.it = 0; }
   else if (u.spd < 0.15 && /^(walk|limp)/.test(u.anim) && u.it > 0.4) { playAction(mesh, 'idle'); u.it = 0; }
-  else if (u.anim === 'idle' && idleClip && idleClip !== 'idle' && u.it > 1.2 + ((u.entityId | 0) % 7) * 0.3 && hasClip(idleClip)) { playAction(mesh, idleClip); u.it = 0; }
+  else if (u.anim === 'idle' && idleClip && idleClip !== 'idle' && u.it > 1.2 + ((u.entityId | 0) % 7) * 0.3 && (u.rig ? u.rig.has(idleClip) : hasClip(idleClip))) { playAction(mesh, idleClip); u.it = 0; }
 }

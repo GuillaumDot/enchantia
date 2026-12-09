@@ -52,7 +52,7 @@ export function deriveNpcLook(npc, ext) {
   const old = ext && ext.age > 46, sex = role === 'warlord' ? 0 : h(1) % 100 < 42 ? 1 : 0; // 1 = femme
   const fat = npc.bodyFat ?? 100, fit = npc.bodyFitness ?? 100, poor = R.dirt ? 1 : 0;
   const L = {
-    role, sex, idle: R.idle, poor,
+    role, sex, idle: R.idle, poor, fat, fit, old: old ? 1 : 0, // fat/fit/old : morphs des humains riggés (human_rig.js)
     build: { sh: (sex ? 0.88 : 1) * (0.92 + Math.min(fit, 200) / 1250), belly: Math.max(0, (fat - 110) / 120), hip: sex ? 1.12 : 1, thick: 0.9 + Math.min(fat + fit, 360) / 1800 },
     skin: pick(SKIN, h(2)), eye: 0x1a1410,
     hair: { style: sex ? pick(['long', 'pony', 'bun', 'long'], h(3)) : pick(['short', 'short', 'bald', 'wild', 'topknot', 'long'], h(3)), color: old ? pick(GREY, h(4)) : pick(HAIR, h(4)) },

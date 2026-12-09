@@ -11,6 +11,7 @@ import { createPhysicsFx, stepPhysicsFx } from './vfx_physics.js';
 import { createFloatingTexts, stepFloatingTexts } from './vfx_text.js';
 import { createPerfMonitor, stepPerf } from './gfx_perf.js';
 import { playAction } from './anim3d.js';
+import { upgradeHuman } from './human_anim.js';
 import { createFlora, beginFlora, addFloraCell, commitFlora, upgradeFlora } from './gfx_flora.js';
 import { preloadZone, placeLocationSets, updateSetPieces, attachGear, upgradeBeast } from './asset_manifest.js';
 
@@ -140,7 +141,7 @@ function prepEntity(mesh) { // une seule fois par entité : ombres portées + li
   const parts = [], u = mesh.userData;
   if (!u.beast && u.look) { if (u.look.weapon) attachGear(mesh, u.look.weapon); if (u.look.off) attachGear(mesh, u.look.off); } // arme selon rôle/équipement
   else if (!u.beast && mesh.getObjectByName('Socket_HandR')) attachGear(mesh, u.hostile ? 'wpn_axe' : 'wpn_sword');
-  if (u.beast && !u.glbTried) { u.glbTried = true; upgradeBeast(mesh, u.kind || 'wolf'); }
+  if (!u.glbTried) { u.glbTried = true; if (u.beast) upgradeBeast(mesh, u.kind || 'wolf'); else if (u.look) upgradeHuman(mesh); } // .glb riggés, procédural en repli
   mesh.traverse((o) => { if (o.isMesh) { o.castShadow = true; parts.push(o); } });
   u.parts = parts;
   u.xrayBit = u.faction === 0 ? 2 : u.hostile ? 4 : 16;
