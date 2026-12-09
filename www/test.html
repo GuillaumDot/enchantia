@@ -19,7 +19,7 @@ globalThis.__ENCHANTIA_TEST__ = true;
 const SRC = './src/';
 const CORE = ['state', 'biome', 'grid', 'data_world', 'data_gear', 'progression', 'combat', 'crafting', 'building', 'ecology', 'domain', 'explore', 'family', 'locations', 'life'];
 const ALL = [...CORE, 'main', 'sim_worker', 'lan', 'save', 'native_bridge', 'render3d', 'anim3d', 'ui_hud', 'ui_menus', 'ui_views', 'bridge_pvp',
-  'gfx_textures', 'gfx_materials', 'gfx_lighting', 'gfx_postfx', 'gfx_camera', 'gfx_cam_follow', 'gfx_title', 'gfx_props', 'asset_manifest', 'vfx3d', 'vfx_physics', 'vfx_text', 'fx_router', 'anim_blend', 'audio', 'gfx_perf', 'input_move', 'gameplay', 'npc_look', 'gfx_human', 'gfx_flora', 'gfx_flora_bake', 'gfx_atmos', 'audio_amb', 'human_rig', 'human_anim', 'combat_flow', 'ui_combat', 'combat_guard', 'gfx_fire', 'interact', 'interact_fx', 'ui_dialog', 'loco', 'inventory', 'ui_inventory', 'ui_icons', 'npc_routine', 'npc_barks', 'npc_life'];
+  'gfx_textures', 'gfx_materials', 'gfx_lighting', 'gfx_postfx', 'gfx_camera', 'gfx_cam_follow', 'gfx_title', 'gfx_props', 'asset_manifest', 'vfx3d', 'vfx_physics', 'vfx_text', 'fx_router', 'anim_blend', 'audio', 'gfx_perf', 'input_move', 'gameplay', 'npc_look', 'gfx_human', 'gfx_flora', 'gfx_flora_bake', 'gfx_atmos', 'audio_amb', 'human_rig', 'human_anim', 'combat_flow', 'ui_combat', 'combat_guard', 'gfx_fire', 'interact', 'interact_fx', 'ui_dialog', 'loco', 'inventory', 'ui_inventory', 'ui_icons', 'craft_book', 'ui_craft', 'npc_routine', 'npc_barks', 'npc_life'];
 const EXPORTS = {
   main: 'appState startGame resumeFromSleep pauseGpuForMenu', sim_worker: 'genMacroWorld stepOffscreenLod1',
   state: 'createWorldState getNpc setNpc dispatchIntent getRenderSnapshot drainSimEvents recordWeaponUse recordSpellUse createPrng hash2D nextItemUid NPC_STRIDE_64',
@@ -68,7 +68,7 @@ const EXPORTS = {
   gfx_atmos: 'ATMOS_PROFILES createAtmos stepAtmos',
   audio_amb: 'stepAmbience', human_rig: 'loadHumanGlb humanPieces humanTints humanMorphs buildRiggedHuman humanClips', human_anim: 'upgradeHuman',
   combat_flow: 'PACE pickAiTarget aiStep myTurn combatMoveTo combatAim stepCombatFlow feedCombatEvents', ui_combat: 'combatName drawCombatUi combatBanner combatLog showAim', combat_guard: 'HELM_GUARD guardOf blockChance guardHit',
-  inventory: 'ITEM_SLOTS itemInfo listInventory gearStats equipItem unequipSlot useItem dropItem grantStarterKit', ui_inventory: 'refreshPlayerMesh renderInventory', ui_icons: 'MAT_COLOR iconSvg', gfx_fire: 'FIRE_ANCHORS createFire stepFire',
+  inventory: 'ITEM_SLOTS itemInfo listInventory gearStats equipItem unequipSlot useItem dropItem grantStarterKit', ui_inventory: 'refreshPlayerMesh renderInventory', ui_icons: 'MAT_COLOR iconSvg', craft_book: 'CRAFT_CATS BENCH_FR labelOf whereOf recipeBook variantStatus listRecipes craftRecipe', ui_craft: 'renderCraft', gfx_fire: 'FIRE_ANCHORS createFire stepFire',
   interact: 'seedStarterLoot findWorldObject useWorldObject', interact_fx: 'actInteract stepInteractFx', ui_dialog: 'openDialog closeDialog stepDialog',
   npc_routine: 'scheduleAct stepNpcRoutines npcActivity', npc_barks: 'pickBark createBarks showBark stepBarks', npc_life: 'activityClip updateNpcLife'
 };
@@ -428,6 +428,23 @@ await test('Combat : bouclier pare, casque protège la tête', async () => {
   s.ext[me].gear.off = null; assert(G.guardHit(s, foe, me, 12, 1, false) < 12 && G.guardHit(s, foe, me, 12, 0, false) === 12, 'casque : tête seulement');
   s.ext[me].gear.head = null; assert(G.guardHit(s, foe, me, 12, 1, true) === 12, 'sans casque');
   M.combat.enterCombat(s, 0); let g = 0; while (s.combat && g++ < 5000) M.combat.runAiTurn(s, s.combat.slots[s.combat.turn]); assert(!s.combat, 'combat complet');
+});
+await test('Atelier : catalogue lisible, ingrédients manquants + où trouver, fabriquer en un tap', async () => {
+  const B = await import(SRC + 'craft_book.js'), V = await import(SRC + 'inventory.js'), s = createWorldState(78);
+  assert(!/three|document\.|window\./.test(await src('craft_book')), 'craft_book.js pur');
+  const p = spawn(s, { gridX: 5, gridY: 5, faction: 0, bitFlags: FL.PLAYER }); s.ext[p] = { perks: [], traits: [], inv: {}, gear: { weapon: 'fists', armor: null }, spells: {}, points: 0 };
+  const book = B.recipeBook(); assert(book.length > 40 && book.every((r) => r.label && !/_/.test(r.label) && r.vars.length), 'libellés FR');
+  for (const r of book) for (const va of r.vars) for (const k in va.inp) assert(!/_/.test(B.labelOf(k)), 'ingrédient sans nom : ' + k);
+  let x = B.listRecipes(s, p, 'weapon').find((y) => y.r.id === 'sword'); assert(x && !x.st.ok && x.st.rows[0].where, 'épée : manque + où');
+  s.ext[p].inv.ingot_iron = 2; x = B.listRecipes(s, p, 'weapon')[0];
+  assert(x.st.ok && x.r.vars[x.best].out.endsWith('_iron'), 'fabricable en tête + matériau possédé');
+  const n = s.items.length, r = B.craftRecipe(s, p, x.r.id, x.best); assert(r.ok && s.items.length === n + 1 && /fer/.test(r.label), 'forgé ' + r.label);
+  assert(V.listInventory(s, p).some((y) => y.key === x.r.vars[x.best].out), 'dans le Sac');
+  s.ext[p].inv.plank = 3; s.ext[p].inv.feather = 3; const a = B.craftRecipe(s, p, 'arrow', 0, 3);
+  assert(a.ok && a.made === 3 && s.ext[p].inv.arrow === 30 && s.ext[p].inv.plank === 0, 'flèches ×3');
+  assert(!B.craftRecipe(s, p, 'arrow').ok && s.events.some((e) => e.t === 'crafted'), 'plus de matière + événement');
+  s.ext[p].inv.sage = 2; s.ext[p].inv.water = 1; const pt = B.listRecipes(s, p, 'potion').find((y) => y.r.id === 'potion_sage');
+  assert(pt.st.ok && B.craftRecipe(s, p, 'potion_sage', pt.best).ok && s.ext[p].inv.potion_sage_water === 1, 'potion');
 });
 const ok = results.filter((r) => r[0]).length;
 const lines = results.map((r) => (r[0] ? '✅ ' : '❌ ') + r[1] + (r[2] ? '\n   ' + r[2] : ''));
