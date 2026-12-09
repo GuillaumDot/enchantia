@@ -1,0 +1,132 @@
+// www/src/life.js — Horloge 24 h, saisons (20 Belle Saison + 10 Hiver), météo, SimLOD 60 nœuds, besoins, crises, monnaie, cadavres.
+import { MATH_CAPS, EVENTS, LOCATIONS, I18N } from './data_world.js';
+import { getNpc, setNpc, hash2D } from './state.js';
+
+const C = MATH_CAPS, FL = C.FLAGS, N = {};
+const WEATHER = ['clair', 'brume', 'pluie', 'orage', 'neige'];
+const YEAR = C.DAYS_SUMMER + C.DAYS_WINTER;
+
+function nodes(s) {
+  if (!s.nodes) {
+    s.nodes = [];
+    for (let i = 0; i < C.LOD_NODES; i++) {
+      const h = hash2D(i, 7, s.seed);
+      const sv = s.savedNodes && s.savedNodes[i];
+      s.nodes.push({ id: i, x: (h & 511) - 256, y: ((h >> 9) & 511) - 256, pop: sv ? sv[0] : 20 + (h >> 18) % 60, food: sv ? sv[1] : 100, unrest: sv ? sv[2] : 0, ashTithe: sv ? sv[3] : 0 });
+    }
+  }
+  return s.nodes;
+}
+
+export function stepClockAndWeather(s, minutes = 1) {
+  s.minute += minutes;
+  let newDay = false;
+  while (s.minute >= C.MIN_PER_DAY) { s.minute -= C.MIN_PER_DAY; s.day++; newDay = true; }
+  if (newDay) {
+    const dy = (s.day - 1) % YEAR;
+    const season = dy < C.DAYS_SUMMER ? 0 : 1;
+    if (dy === 0 && s.day > 1) s.year++;
+    if (season !== s.season) { s.season = season; s.events.push({ t: 'season', season, tick: s.tick }); }
+    const r = s.rng();
+    s.weather = season === 1 ? (r < 0.45 ? 4 : r < 0.7 ? 1 : 0) : (r < 0.55 ? 0 : r < 0.7 ? 1 : r < 0.92 ? 2 : 3);
+  }
+  return newDay;
+}
+stepClockAndWeather.label = (s) => WEATHER[s.weather];
+
+export function stepAmbientLife(s, minutes = 10) {
+  const k = minutes / 60, winter = s.season === 1, night = s.minute < 6 * 60 || s.minute > 21 * 60;
+  for (let i = 0; i < s.npcCount; i++) {
+    const n = getNpc(s, i, N);
+    if (!(n.bitFlags & FL.ALIVE)) continue;
+    const interior = n.bitFlags & FL.ASLEEP;
+    const cold = winter && !interior ? n.cold + 3 * k * (s.weather === 4 ? 2 : 1) : n.cold - 4 * k;
+    const patch = { hunger: n.hunger + 2 * k, thirst: n.thirst + 3 * k, cold, fatigue: n.fatigue + (interior ? -12 * k : 1.5 * k), intox: n.intox - 3 * k };
+    let hp = n.hp;
+    if (n.hunger > 240 || n.thirst > 240 || cold > 230) hp -= Math.max(1, Math.round(k * 2));
+    if (n.injuryFlags & 32) hp -= Math.max(1, Math.round(k * 4)); // hémorragie
+    patch.hp = Math.max(0, hp);
+    if (!(n.bitFlags & FL.PLAYER)) { // IA ambiante : se nourrir / dormir
+      if (n.hunger > 150 && n.copper >= 3) { patch.hunger = n.hunger - 60; patch.copper = n.copper - 3; }
+      if (n.thirst > 150) patch.thirst = n.thirst - 80;
+      patch.bitFlags = night ? n.bitFlags | FL.ASLEEP : n.bitFlags & ~FL.ASLEEP;
+    }
+    if (patch.hp === 0) { patch.bitFlags = ((patch.bitFlags ?? n.bitFlags) & ~FL.ALIVE) | FL.DEAD; patch.stateTimer = 0; s.events.push({ t: 'death', idx: i, cause: 'needs', tick: s.tick }); }
+    setNpc(s, i, patch);
+  }
+  for (const nd of nodes(s)) { // SimLOD macro
+    nd.food += (winter ? -2 : 3) * k - nd.pop * 0.01 * k;
+    nd.unrest = Math.max(0, Math.min(100, nd.unrest + (nd.food < 20 ? 2 * k : -k)));
+  }
+}
+
+export function stepDemography(s) {
+  let births = 0, deaths = 0;
+  for (const nd of nodes(s)) {
+    if (nd.food > 60 && s.rng() < 0.05) { nd.pop++; births++; }
+    if ((nd.food < 0 || nd.unrest > 80) && nd.pop > 5 && s.rng() < 0.1) { nd.pop--; deaths++; }
+    nd.food = Math.max(-20, Math.min(200, nd.food));
+  }
+  return { births, deaths };
+}
+
+export function stepEvents(s) {
+  const out = [];
+  if (s.rng() < 0.35) {
+    const id = (s.rng() * EVENTS.total) | 0, crisis = EVENTS.crises[id % EVENTS.crises.length], loc = LOCATIONS[(id / EVENTS.crises.length) | 0];
+    const ev = { t: 'crisis', id, crisis, loc: loc.key, day: s.day, tick: s.tick };
+    out.push(ev); s.events.push(ev);
+    const nd = nodes(s)[id % C.LOD_NODES];
+    nd.unrest += 10;
+    if (crisis === 'famine' || crisis === 'blight' || crisis === 'locusts') nd.food -= 30;
+  }
+  if (s.day % YEAR === 0) { // Roi des Cendres : dîme annuelle
+    for (const nd of nodes(s)) { const tithe = Math.floor(nd.pop / 10); nd.ashTithe += tithe; nd.food -= tithe; }
+    const ev = { t: 'ash_king', day: s.day, tick: s.tick };
+    out.push(ev); s.events.push(ev);
+  }
+  (s.eventLog || (s.eventLog = [])).push(...out);
+  if (s.eventLog.length > 32) s.eventLog.splice(0, s.eventLog.length - 32);
+  return out;
+}
+
+export function stepCoinValve(s, target = 40000) {
+  let total = 0;
+  for (let i = 0; i < s.npcCount; i++) total += s.dv.getUint32(i * 64 + 36, true);
+  const ratio = total / Math.max(1, target);
+  if (ratio > 1.2 || ratio < 0.8) {
+    const k = ratio > 1.2 ? 0.98 : 1.02; // CoinCirculationValve : taxe ou subside
+    for (let i = 0; i < s.npcCount; i++) {
+      const f = s.dv.getUint32(i * 64 + 32, true);
+      if (f & FL.PLAYER || !(f & FL.ALIVE)) continue;
+      const c = s.dv.getUint32(i * 64 + 36, true);
+      s.dv.setUint32(i * 64 + 36, Math.max(0, Math.round(c * k + (k > 1 ? 1 : 0))), true);
+    }
+  }
+  return { total, ratio };
+}
+
+export function stepCorpseCleanup(s) {
+  let buried = 0;
+  for (let i = 0; i < s.npcCount; i++) {
+    const n = getNpc(s, i, N);
+    if (!(n.bitFlags & FL.DEAD) || n.bitFlags & FL.ALIVE) continue;
+    const t = n.stateTimer + (s.weather === 2 || s.weather === 3 ? 2 : 1); // la pluie accélère la décomposition
+    if (t >= C.CORPSE_DAYS) { setNpc(s, i, { stateTimer: 0, bitFlags: n.bitFlags & ~(FL.DEAD | FL.CARCASS), gridX: 0, gridY: 0 }); buried++; }
+    else setNpc(s, i, { stateTimer: t });
+  }
+  if (buried) s.events.push({ t: 'gravediggers', n: buried, tick: s.tick });
+  return buried;
+}
+
+export function getHeraldRumors(s, n = 3) {
+  const t = I18N.fr, out = [];
+  const log = s.eventLog || [];
+  for (let i = log.length - 1; i >= 0 && out.length < n; i--) {
+    const e = log[i];
+    out.push(t.rumor(e.t === 'ash_king' ? 'le Roi des Cendres réclame sa dîme' : `${e.crisis.replace(/_/g, ' ')} près de ${e.loc.replace(/_/g, ' ')}`));
+  }
+  const worst = nodes(s).reduce((a, b) => (b.unrest > a.unrest ? b : a));
+  if (out.length < n && worst.unrest > 40) out.push(t.rumor(`le hameau ${worst.id} gronde`));
+  return out;
+}
