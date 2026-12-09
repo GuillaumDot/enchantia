@@ -126,7 +126,7 @@ export function stepMoveInput(app, dt) {
   J.acc += dt;
   if (J.acc < stepS) return;
   J.acc = Math.min(J.acc - stepS, stepS);
-  const rotA = ((app.ctx && app.ctx.rot) | 0) * Math.PI / 2 + Math.PI / 4, d = stickToGrid(v.x, v.y, rotA);
+  const rotA = app.ctx && app.ctx.rotA !== undefined ? app.ctx.rotA : ((app.ctx && app.ctx.rot) | 0) * Math.PI / 2 + Math.PI / 4, d = stickToGrid(v.x, v.y, rotA);
   let r = dispatchIntent(s, { type: 'move', idx: s.playerIdx, dx: d.dx, dy: d.dy }), ok = r && r.t !== 'reject';
   if (!ok && d.dx && d.dy) ok = (r = dispatchIntent(s, { type: 'move', idx: s.playerIdx, dx: d.dx, dy: 0 })) && r.t !== 'reject'; // glisse sur l'obstacle
   if (!ok && d.dx && d.dy) ok = (r = dispatchIntent(s, { type: 'move', idx: s.playerIdx, dx: 0, dy: d.dy })) && r.t !== 'reject';
