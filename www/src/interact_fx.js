@@ -1,0 +1,151 @@
+// www/src/interact_fx.js — Lisibilité des interactions : props animés (coffre qui s'ouvre, porte sur gonds, butin au sol qui luit),
+// anneau de surbrillance + étiquette flottante cliquable sur la cible, joueur et PNJ qui se font face, clips (talk, loot_chest, sit_ground).
+import * as THREE from '../vendor/three.module.min.js';
+import { getNpc } from './state.js';
+import { getAssetSync } from './asset_manifest.js';
+import { playAction } from './anim3d.js';
+import { spawnFloatingText } from './vfx_text.js';
+import { interact } from './gameplay.js';
+import { seedStarterLoot } from './interact.js';
+import { openDialog, closeDialog, stepDialog } from './ui_dialog.js';
+import { hapticTap, resolveSoundAsset } from './native_bridge.js';
+
+const N = {}, P = {}, PROP = { chest: 'int_chest', door_wood: 'prop_door_wood' }, FAR = 22;
+const COL = { attack: 0xff5a3a, butcher: 0xd08a5a, talk: 0x8ec8ff, pickup: 0x9be07a, chest: 0xf0c060, door: 0xf0c060, rest: 0xffa040, search: 0xf0c060 };
+const ICON = { attack: '⚔', butcher: '🔪', talk: '💬', pickup: '✋', chest: '🗝', door: '🚪', rest: '🔥', search: '🔍' };
+const CSS = `.ia-tag{position:fixed;left:0;top:0;z-index:20;pointer-events:auto;display:none;white-space:nowrap;padding:4px 10px 4px 6px;border-radius:14px;
+border:1px solid #c9873a;background:linear-gradient(#2a2016e6,#140f0ae6);color:#f3e2c0;font:13px Georgia,serif;box-shadow:0 2px 10px #000b;will-change:transform}
+.ia-tag b{display:inline-block;min-width:20px;height:20px;line-height:20px;text-align:center;border-radius:10px;background:#c9873a;color:#1a130c;margin-right:6px;font:bold 12px system-ui}
+.ia-tag i{font-style:normal;color:#f0c060;margin-right:5px}.ia-tag small{color:#a8926e;margin-left:6px}
+.joy-act[data-k]::before{content:attr(data-i);margin-right:6px}.joy-act[data-k=attack]{border-color:#ff5a3a;box-shadow:0 0 12px rgba(255,90,58,.5)}`;
+const _v = new THREE.Vector3();
+const yawTo = (a, x, z) => Math.atan2(x - a.position.x, z - a.position.z);
+const lerpAng = (a, b, k) => a + Math.atan2(Math.sin(b - a), Math.cos(b - a)) * k;
+
+function setup(app) {
+  if (app.ia) return app.ia;
+  const ctx = app.ctx, s = app.state;
+  const mk = (r0, r1, o) => { const m = new THREE.Mesh(new THREE.RingGeometry(r0, r1, 40).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ color: 0xf0c060, transparent: true, opacity: o, depthWrite: false, blending: THREE.AdditiveBlending })); m.renderOrder = 6; m.visible = false; ctx.scene.add(m); return m; };
+  const I = app.ia = { props: new Map(), ring: mk(0.62, 0.78, 0.8), halo: mk(0.2, 0.62, 0.18), t: 0, sync: 0, face: [], key: '', tag: null, it: null };
+  ctx.structSkip = (sidx) => { const st = app.state.structures[sidx - 1]; return !!(st && PROP[st.kind] && !st.broken); }; // plus de cubes : vrais props
+  if (seedStarterLoot(s)) ctx.needsResync = true;
+  if (typeof document !== 'undefined') {
+    const st = document.createElement('style'); st.textContent = CSS; document.head.appendChild(st);
+    I.tag = document.createElement('button'); I.tag.className = 'ia-tag'; document.body.appendChild(I.tag);
+    I.tag.addEventListener('pointerup', (e) => { e.stopPropagation(); const m = actInteract(app, I.it); if (m && app.hud && app.hud.toast) toast(app, m); });
+  }
+  return I;
+}
+
+function toast(app, msg) { const t = app.hud.toast; t.textContent = msg; t.classList.add('on'); clearTimeout(app.ia.tt); app.ia.tt = setTimeout(() => t.classList.remove('on'), 3200); }
+
+const SACK = {};
+function dropMesh() { // sac de butin : toile + lien + éclat doré qui flotte
+  const g = new THREE.Group();
+  SACK.cloth = SACK.cloth || new THREE.MeshStandardMaterial({ color: 0x8a6a42, roughness: 0.95 });
+  SACK.glint = SACK.glint || new THREE.MeshBasicMaterial({ color: 0xffd27a, transparent: true, opacity: 0.55, depthWrite: false, blending: THREE.AdditiveBlending });
+  const b = new THREE.Mesh(SACK.b || (SACK.b = new THREE.SphereGeometry(0.28, 10, 8)), SACK.cloth); b.scale.set(1, 0.8, 1); b.position.y = 0.22; b.castShadow = true;
+  const k = new THREE.Mesh(SACK.k || (SACK.k = new THREE.CylinderGeometry(0.05, 0.12, 0.18, 8)), SACK.cloth); k.position.y = 0.48;
+  const gl = new THREE.Mesh(SACK.g || (SACK.g = new THREE.OctahedronGeometry(0.09, 0)), SACK.glint); gl.name = 'glint'; gl.position.y = 0.85;
+  g.add(b, k, gl); return g;
+}
+
+function groundY(ctx, x, y) { const h = ctx.hmap && ctx.hmap[((y & 63) << 6) | (x & 63)]; return Number.isFinite(h) ? h : 0.1; }
+
+function syncProps(app, p) {
+  const ctx = app.ctx, s = app.state, I = app.ia, seen = new Set();
+  for (let i = 0; i < s.structures.length; i++) {
+    const st = s.structures[i];
+    if (st.broken || st.taken || (!PROP[st.kind] && st.kind !== 'drop')) continue;
+    if (Math.abs(st.x - p.gridX) > FAR || Math.abs(st.y - p.gridY) > FAR) continue;
+    seen.add(st.uid);
+    let o = I.props.get(st.uid);
+    if (!o) {
+      o = st.kind === 'drop' ? dropMesh() : getAssetSync(PROP[st.kind]); if (!o) continue;
+      const wallX = (getCellOcc(s, st.x - 1, st.y) || getCellOcc(s, st.x + 1, st.y));
+      o.rotation.y = st.kind === 'door_wood' ? (wallX ? 0 : Math.PI / 2) : st.kind === 'chest' ? ((st.uid * 1.7) % 6.28) : 0;
+      if (st.kind === 'door_wood') o.scale.set(1.95, 1.5, 1.95); else if (st.kind === 'chest') o.scale.setScalar(1.15);
+      o.userData.st = st; o.userData.pivot = o.getObjectByName(st.kind === 'chest' ? 'Pivot_Lid' : 'Pivot_Hinge');
+      ctx.scene.add(o); I.props.set(st.uid, o);
+    }
+    o.position.set(st.x * 2, groundY(ctx, st.x, st.y), st.y * 2);
+  }
+  for (const [uid, o] of I.props) if (!seen.has(uid)) { ctx.scene.remove(o); I.props.delete(uid); }
+}
+function getCellOcc(s, x, y) { const st = s.structures.find((m) => m.x === x && m.y === y && !m.broken); return !!st && /wall/.test(st.kind); }
+
+function animProps(app, dt) {
+  const I = app.ia;
+  for (const o of I.props.values()) {
+    const st = o.userData.st, pv = o.userData.pivot, k = Math.min(1, dt * 6);
+    if (st.kind === 'drop') { const g = o.children[2]; g.position.y = 0.85 + Math.sin(I.t * 2.4 + st.uid) * 0.08; g.rotation.y += dt * 2; continue; }
+    if (!pv) continue;
+    if (st.kind === 'chest') pv.rotation.x += ((st.open ? -1.15 : 0) - pv.rotation.x) * k;
+    else pv.rotation.y += ((st.open ? -1.6 : 0) - pv.rotation.y) * k * 0.8;
+  }
+}
+
+function targetPos(app, it) { // position monde + hauteur de l'étiquette
+  if (it.idx !== undefined && it.kind !== 'search') { const n = getNpc(app.state, it.idx, N), m = app.ctx.entityMeshes.get(n.entityId); if (m) return [m.position.x, m.position.y, m.position.z, 2.3]; }
+  const o = it.sidx && app.ia.props.get((app.state.structures[it.sidx - 1] || {}).uid);
+  return [it.x * 2, o ? o.position.y : groundY(app.ctx, it.x, it.y), it.y * 2, it.kind === 'door' ? 3.2 : it.kind === 'pickup' ? 1.2 : 1.4];
+}
+
+function itName(app, it) {
+  if (it.name) return it.name;
+  if (it.idx === undefined) return '';
+  const s = app.state, n = getNpc(s, it.idx, N);
+  if (n.bitFlags & 256 || n.bitFlags & 32768) return ['Loup', 'Sanglier', 'Ours', 'Cerf'][n.beastVar & 3];
+  return it.kind === 'talk' ? `${openDialog.nameOf(n)} · ${openDialog.roleFr(s, it.idx)}` : openDialog.roleFr(s, it.idx);
+}
+
+// Exécute l'interaction avec mise en scène ; retourne le texte du toast ('' si dialogue ouvert / roue).
+export function actInteract(app, it) {
+  const s = app.state; if (!it || !s) return '';
+  const I = setup(app), p = getNpc(s, s.playerIdx, P), pm = app.ctx.entityMeshes.get(p.entityId), [x, , z] = targetPos(app, it);
+  if (pm) I.face.push({ m: pm, x, z, t: 0.6 });
+  hapticTap('light'); resolveSoundAsset('ui_tap')();
+  if (it.kind === 'talk') {
+    const n = getNpc(s, it.idx, N), nm = app.ctx.entityMeshes.get(n.entityId), line = interact(s, null, it);
+    if (nm && pm) { I.face.push({ m: nm, x: pm.position.x, z: pm.position.z, t: 1.2 }); playAction(nm, 'talk'); }
+    if (pm) playAction(pm, 'talk');
+    if (typeof document === 'undefined') return line;
+    openDialog(app, it.idx, line.replace(/^« | »$/g, '')); return '';
+  }
+  closeDialog(app);
+  const msg = interact(s, app.hud, it);
+  if (pm && it.kind === 'pickup') playAction(pm, 'loot_chest');
+  else if (pm && it.kind === 'rest') playAction(pm, 'sit_ground');
+  if (msg && (it.kind === 'pickup' || it.kind === 'chest') && app.ctx.floatText) spawnFloatingText(app.ctx.floatText, 'xp', msg.replace(/^Coffre : /, '+ '), x, 1.2, z);
+  I.sync = 0; I.key = '';
+  return msg;
+}
+
+// Par frame (appelé par input_move) : props, surbrillance de la cible courante, étiquette, regards, dialogue.
+export function stepInteractFx(app, dt, it) {
+  if (!app.ctx || !app.state) return;
+  const I = setup(app), s = app.state, ctx = app.ctx, p = getNpc(s, s.playerIdx, P);
+  I.t += dt;
+  if ((I.sync -= dt) <= 0) { I.sync = 0.5; syncProps(app, p); }
+  animProps(app, dt);
+  for (let i = I.face.length - 1; i >= 0; i--) { const f = I.face[i]; f.m.rotation.y = lerpAng(f.m.rotation.y, yawTo(f.m, f.x, f.z), Math.min(1, dt * 10)); if ((f.t -= dt) <= 0) I.face.splice(i, 1); }
+  const talking = stepDialog(app, dt);
+  if (talking) { const n = getNpc(s, app.talkIdx, N), nm = ctx.entityMeshes.get(n.entityId), pm = ctx.entityMeshes.get(p.entityId); if (nm && pm) nm.rotation.y = lerpAng(nm.rotation.y, yawTo(nm, pm.position.x, pm.position.z), Math.min(1, dt * 6)); }
+  I.it = talking || s.combat ? null : it;
+  if (talking && app.joy && app.joy.act) app.joy.act.hidden = true; // le dialogue porte déjà les choix
+  const on = !!I.it, hr = typeof document !== 'undefined' && document.getElementById('hud'), photo = !!(hr && hr.classList.contains('photo'));
+  I.ring.visible = I.halo.visible = on && !photo;
+  if (I.tag) I.tag.style.display = on && !photo ? 'block' : 'none';
+  if (!on) return;
+  const [x, y, z, h] = targetPos(app, I.it), pulse = 1 + Math.sin(I.t * 5) * 0.06, col = COL[I.it.kind] || 0xf0c060;
+  for (const r of [I.ring, I.halo]) { r.position.x += (x - r.position.x) * Math.min(1, dt * 14); r.position.z += (z - r.position.z) * Math.min(1, dt * 14); r.position.y = y + 0.06; r.material.color.setHex(col); }
+  I.ring.scale.setScalar(pulse); I.halo.material.opacity = 0.14 + Math.sin(I.t * 5) * 0.06;
+  const key = I.it.kind + (I.it.idx ?? I.it.sidx) + I.it.label;
+  if (I.tag && key !== I.key) { I.key = key; I.tag.innerHTML = `<b>E</b><i>${ICON[I.it.kind] || ''}</i>${I.it.label}<small>${itName(app, I.it)}</small>`; }
+  if (I.tag) {
+    _v.set(x, y + h, z).project(ctx.camera);
+    const w = ctx.canvas.clientWidth, hh = ctx.canvas.clientHeight;
+    I.tag.style.transform = `translate3d(${((_v.x * 0.5 + 0.5) * w) | 0}px,${((-_v.y * 0.5 + 0.5) * hh) | 0}px,0) translate(-50%,-100%)`;
+  }
+  if (app.joy && app.joy.act) { app.joy.act.dataset.k = I.it.kind; app.joy.act.dataset.i = ICON[I.it.kind] || ''; }
+}
