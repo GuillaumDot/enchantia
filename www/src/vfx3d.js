@@ -39,6 +39,7 @@ void main() { // vP = (vie 0..1, r, g, b)
 
 export function createVfxEngine(ctx) {
   const scene = ctx.scene, U = GLOBAL_UNIFORMS;
+  const dAt = buildImageAtlas(DECAL_FILES, 5, 2, 128), fAt = buildImageAtlas(FLIP_FILES, 5, 1, 256);
   const dGeo = new THREE.PlaneGeometry(1, 1).rotateX(-Math.PI / 2), dAttr = new THREE.InstancedBufferAttribute(new Float32Array(DECALS * 4), 4);
   dGeo.setAttribute('aP', dAttr); dAttr.setUsage(THREE.DynamicDrawUsage);
   const decals = new THREE.InstancedMesh(dGeo, new THREE.ShaderMaterial({ vertexShader: DECAL_VS, fragmentShader: DECAL_FS, uniforms: { uTime: U.uTime, uMoisture: U.uMoisture, uDTex: { value: dAt.tex }, uDMask: { value: dAt.mask } }, transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -4 }), DECALS);
@@ -46,7 +47,6 @@ export function createVfxEngine(ctx) {
   const pGeo = new THREE.PlaneGeometry(1, 1), pAttr = new THREE.InstancedBufferAttribute(new Float32Array(PARTS * 4), 4);
   pGeo.setAttribute('aP', pAttr); pAttr.setUsage(THREE.DynamicDrawUsage);
   const eAttr = new THREE.InstancedBufferAttribute(new Float32Array(PARTS).fill(-1), 1); pGeo.setAttribute('aE', eAttr);
-  const dAt = buildImageAtlas(DECAL_FILES, 5, 2, 128), fAt = buildImageAtlas(FLIP_FILES, 5, 1, 256);
   const flip = { value: new THREE.DataTexture(new Uint8Array(4), 1, 1) }, hasFlip = { value: 0 }; flip.value.needsUpdate = true;
   const parts = new THREE.InstancedMesh(pGeo, new THREE.ShaderMaterial({ vertexShader: PART_VS, fragmentShader: PART_FS, uniforms: { uTime: U.uTime, uFlip: flip, uHasFlip: hasFlip, uFlipEl: { value: fAt.tex }, uElMask: { value: fAt.mask } }, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending }), PARTS);
   parts.count = PARTS; parts.frustumCulled = false; parts.renderOrder = 3;
