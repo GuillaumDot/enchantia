@@ -97,6 +97,7 @@ export function updateNpcLife(ctx, s, p, dt) {
     if (aware && d2 < FACE_M * FACE_M && !busy) u.faceT = Math.atan2(dx, dz);
     else if (a && a.fx !== null && a.arrived) u.faceT = Math.atan2(a.fx * CM - mesh.position.x, a.fy * CM - mesh.position.z);
     else u.faceT = undefined;
+    if (alive && s.th && s.th[i] && s.th[i].st) u.faceT = Math.atan2(dx, dz); // menace annoncée (threat.js) : elle fixe le joueur
     const near = d2 < BARK_M * BARK_M && alive && !fight && !u.beast;
     if (near && !u.near && L.gap <= 0 && !(u.barkAt > ctx.time - 25)) { u.barkAt = ctx.time; bark(ctx, L, s, i, n, u, mesh, a, !!(n.bitFlags & FL.HOSTILE)); }
     u.near = near;

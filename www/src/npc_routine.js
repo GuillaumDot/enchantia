@@ -104,7 +104,8 @@ export function stepNpcRoutines(s) {
   for (let i = 0; i < s.npcCount; i++) {
     if (i === s.playerIdx) continue;
     const n = getNpc(s, i, N);
-    if (!(n.bitFlags & FL.ALIVE) || n.bitFlags & BUSY) { if (s.rt && s.rt[i]) s.rt[i].act = 'busy'; continue; }
+    // traqueur annoncé (s.th, threat.js) : c'est lui qui le déplace
+    if (!(n.bitFlags & FL.ALIVE) || n.bitFlags & BUSY || (s.th && s.th[i] && s.th[i].st >= 2)) { if (s.rt && s.rt[i]) s.rt[i].act = 'busy'; continue; }
     if (Math.abs(n.gridX - p.gridX) > NEAR || Math.abs(n.gridY - p.gridY) > NEAR) continue;
     const r = rtOf(s, i, n), act = scheduleAct(r.kind, s.minute, i, s.seed | 0, s.weather | 0);
     const bucket = Math.floor(s.minute / 45);

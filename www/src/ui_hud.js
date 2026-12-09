@@ -116,7 +116,7 @@ export function updateHud(hud, v) {
     hud.actionBtns.forEach((b, i) => {
       const a = list[i]; b.style.display = a ? '' : 'none'; if (!a) return;
       b.children[0].textContent = a.label; b.children[1].textContent = a.ap ? a.ap + ' PA' : '';
-      b.style.setProperty('--ico', ico('icon_' + a.key)); b.style.setProperty('--i', i); b.style.setProperty('--n', list.length);
+      b.style.setProperty('--ico', ico(a.icon || 'icon_' + a.key)); b.style.setProperty('--i', i); b.style.setProperty('--n', list.length);
     });
   }
   setFlag(hud, 'fight', hud.root, 'in-combat', fight);
