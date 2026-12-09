@@ -9,6 +9,7 @@ import { createCameraRig, updateCamera, setZoomTier, trackTransitions } from './
 import { createVfxEngine, stepVfx } from './vfx3d.js';
 import { createPhysicsFx, stepPhysicsFx } from './vfx_physics.js';
 import { createFloatingTexts, stepFloatingTexts } from './vfx_text.js';
+import { createPerfMonitor, stepPerf } from './gfx_perf.js';
 import { preloadZone, placeLocationSets, updateSetPieces, getInstancedSource, attachGear } from './asset_manifest.js';
 
 const MAX_VIEW = 44, POOL = MAX_VIEW * MAX_VIEW, PROPS = 900, SHADOWS = 64, XRAY_MAX = 16, BUBBLE2 = 15 * 15;
@@ -43,7 +44,7 @@ function loadXrayStyles(ctx) { // combat_text_styles.json (Grok) : xray_ally / x
 
 export function initRenderer(canvas, opts = {}) {
   const renderer = new THREE.WebGLRenderer({ canvas, antialias: false, powerPreference: 'high-performance', alpha: false });
-  renderer.outputColorSpace = THREE.SRGBColorSpace; renderer.autoClear = false;
+  renderer.outputColorSpace = THREE.SRGBColorSpace; renderer.autoClear = false; renderer.info.autoReset = false;
   const scene = new THREE.Scene();
   const camera = new THREE.OrthographicCamera(-20, 20, 12, -12, 0.1, 400);
   const box = new THREE.BoxGeometry(2, 1, 2);
@@ -61,7 +62,7 @@ export function initRenderer(canvas, opts = {}) {
     xray: [xrayMat(...XRAY_DEF.xray_ally), xrayMat(...XRAY_DEF.xray_enemy), xrayMat(...XRAY_DEF.xray_interactive)]
   };
   createLighting(ctx); createCameraRig(ctx); loadXrayStyles(ctx); preloadZone(1); placeLocationSets(ctx, LOCATIONS);
-  createVfxEngine(ctx); createPhysicsFx(ctx); createFloatingTexts(ctx, typeof document !== 'undefined' ? document.getElementById('hud') : null);
+  createVfxEngine(ctx); createPhysicsFx(ctx); createPerfMonitor(ctx); createFloatingTexts(ctx, typeof document !== 'undefined' ? document.getElementById('hud') : null);
   ctx.onResize = () => resize(ctx);
   window.addEventListener('resize', ctx.onResize);
   setQualityTier(ctx, opts.tier ?? 1);
@@ -151,7 +152,7 @@ function prepEntity(mesh) { // une seule fois par entité : ombres portées + li
 
 function drawPasses(ctx) { // 1) scène  2) silhouettes X-Ray alliés / ennemis / interactifs (GreaterDepth)
   const r = ctx.renderer, sc = ctx.scene, cam = ctx.camera;
-  r.clear();
+  r.info.reset(); r.clear();
   cam.layers.mask = 1; r.render(sc, cam);
   if (ctx.xrayCount) {
     for (let i = 0; i < 3; i++) { cam.layers.mask = i === 0 ? 2 : i === 1 ? 4 : 16; sc.overrideMaterial = ctx.xray[i]; r.render(sc, cam); }
@@ -200,6 +201,7 @@ export function renderFrame(ctx, snap, dt) {
 // Environnement par frame (appelé par main) : uniforms globaux, caméra cinématique, lumière Z1-Z5, fondus. Hors liste d'exports figée.
 renderFrame.world = (ctx, s, p, dt, shake = 0) => {
   ctx.grid = s.grid;
+  stepPerf(ctx, dt, (t) => { setQualityTier(ctx, t); s.settings.tier = t; }); // garde 60 FPS : baisse auto du Tier
   updateWorldUniforms(s, dt);
   if (updateCamera(ctx, p.gridX * 2, p.gridY * 2, dt, shake)) resize(ctx);
   updateLighting(ctx, s, p.zone || 1, dt);

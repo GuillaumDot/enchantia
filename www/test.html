@@ -19,7 +19,7 @@ globalThis.__ENCHANTIA_TEST__ = true;
 const SRC = './src/';
 const CORE = ['state', 'grid', 'data_world', 'data_gear', 'progression', 'combat', 'crafting', 'building', 'ecology', 'domain', 'explore', 'family', 'locations', 'life'];
 const ALL = [...CORE, 'main', 'sim_worker', 'lan', 'save', 'native_bridge', 'render3d', 'anim3d', 'ui_hud', 'ui_menus', 'ui_views', 'bridge_pvp',
-  'gfx_textures', 'gfx_materials', 'gfx_lighting', 'gfx_postfx', 'gfx_camera', 'gfx_title', 'gfx_props', 'asset_manifest', 'vfx3d', 'vfx_physics', 'vfx_text', 'fx_router', 'anim_blend', 'audio'];
+  'gfx_textures', 'gfx_materials', 'gfx_lighting', 'gfx_postfx', 'gfx_camera', 'gfx_title', 'gfx_props', 'asset_manifest', 'vfx3d', 'vfx_physics', 'vfx_text', 'fx_router', 'anim_blend', 'audio', 'gfx_perf'];
 const EXPORTS = {
   main: 'appState startGame resumeFromSleep pauseGpuForMenu', sim_worker: 'genMacroWorld stepOffscreenLod1',
   state: 'createWorldState getNpc setNpc dispatchIntent getRenderSnapshot drainSimEvents recordWeaponUse recordSpellUse createPrng hash2D nextItemUid NPC_STRIDE_64',
@@ -58,7 +58,8 @@ const EXPORTS = {
   vfx_text: 'createFloatingTexts spawnFloatingText stepFloatingTexts',
   fx_router: 'setFxHooks routeFxEvents routeSpell',
   anim_blend: 'DEFAULT_CLIPS ANIM_HOOKS loadAnimClips createAnimState setClip evalPose stepSpring',
-  audio: 'unlock playAt playUi playSurfaceFootstep setIndoorMuffle setCombatMusic updateListener wireGameAudio'
+  audio: 'unlock playAt playUi playSurfaceFootstep setIndoorMuffle setCombatMusic updateListener wireGameAudio',
+  gfx_perf: 'createPerfMonitor stepPerf'
 };
 const HAS_DOM = typeof document !== 'undefined' && !globalThis.__NODE__;
 const results = [];
@@ -70,7 +71,7 @@ for (const m of CORE.concat(['sim_worker', 'save', 'lan', 'bridge_pvp'])) M[m] =
 const { createWorldState, dispatchIntent, getNpc, setNpc } = M.state, FL = M.data_world.MATH_CAPS.FLAGS;
 const spawn = (s, npc) => dispatchIntent(s, { type: 'spawn', npc });
 
-await test('Arbo : 39 fichiers JS ≤ 220 lignes, exports figés exacts', async () => {
+await test('Arbo : 40 fichiers JS ≤ 220 lignes, exports figés exacts', async () => {
   for (const m of ALL) {
     const t = await src(m), n = t.split('\n').length - (t.endsWith('\n') ? 1 : 0);
     assert(n <= 220, `${m}.js = ${n} lignes`);
@@ -247,6 +248,12 @@ await test('Dark Diorama J4 : blending 120 ms, layering, impacts directionnels',
   const s2 = A.createAnimState(); A.setClip(s2, 'walk'); A.evalPose(s2, 0.06); assert(s2.blend > 0.4 && s2.blend < 0.6, 'blend 120 ms');
   A.evalPose(s2, 0.1); assert(s2.blend === 1, 'blend fini');
   A.setClip(s2, 'hold_lantern'); for (let i = 0; i < 20; i++) A.evalPose(s2, 0.02); assert(Math.abs(s2.cur[3] + 1.1) < 0.01 && Math.abs(s2.cur[7]) > 0, 'layering haut/bas');
+});
+await test('Perf : baisse auto du Tier sous 50 FPS', async () => {
+  const P = await import(SRC + 'gfx_perf.js'), ctx = { tier: 2 }; P.createPerfMonitor(ctx); let to = -1;
+  for (let i = 0; i < 400; i++) P.stepPerf(ctx, 1 / 30, (t) => { to = t; ctx.tier = t; });
+  assert(to === 1 && ctx.perf.downgrades === 1, 'Tier 2 -> 1 à 30 FPS (cooldown)');
+  const c2 = { tier: 2 }; P.createPerfMonitor(c2); for (let i = 0; i < 400; i++) P.stepPerf(c2, 1 / 60, () => { c2.tier = 0; }); assert(c2.tier === 2, 'stable à 60 FPS');
 });
 if (HAS_DOM) {
   await test('Sprints 4/6/12 : rendu, HUD et 4 fenêtres sans fuite DOM', async () => {
