@@ -2,7 +2,7 @@
 const CACHE = 'enchantia-v21.7.1';
 const MODULES = ['main', 'sim_worker', 'state', 'grid', 'data_world', 'data_gear', 'progression', 'combat', 'crafting', 'building',
   'ecology', 'domain', 'explore', 'family', 'locations', 'life', 'lan', 'save', 'native_bridge', 'render3d', 'anim3d', 'ui_hud',
-  'ui_menus', 'ui_views', 'bridge_pvp', 'gfx_textures', 'gfx_materials', 'gfx_lighting', 'gfx_postfx', 'gfx_camera', 'gfx_title', 'gfx_props', 'asset_manifest', 'vfx3d', 'vfx_physics', 'vfx_text', 'fx_router', 'anim_blend', 'audio', 'gfx_perf'];
+  'ui_menus', 'ui_views', 'bridge_pvp', 'gfx_textures', 'gfx_materials', 'gfx_lighting', 'gfx_postfx', 'gfx_camera', 'gfx_title', 'gfx_props', 'asset_manifest', 'vfx3d', 'vfx_physics', 'vfx_text', 'fx_router', 'anim_blend', 'audio', 'gfx_perf', 'input_move', 'gameplay'];
 const ASSETS = ['./', './index.html', './manifest.json', './icon-192.png', './icon-512.png', './privacy.html', './vendor/three.module.min.js', './vendor/GLTFLoader.js',
   ...MODULES.map((m) => `./src/${m}.js`)];
 
