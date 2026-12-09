@@ -5,7 +5,12 @@ import { patchDarkDioramaMaterial } from './gfx_materials.js';
 import { buildFallbackAsset } from './gfx_props.js';
 
 const E = (src, cat, zone = 0, extra = {}) => Object.freeze({ src, cat, zone, ...extra });
-// cat : common (InstancedMesh) | set (décor) | building (* toit escamotable) | interactive | gear | armor | prosthetic | beast | ambient
+const HM_PIECES = ('hood cowl kettle nasal horned skullcap fur cap straw circlet bandana hair_short hair_long hair_pony hair_bun hair_topknot hair_wild beard_full beard_short beard_mustache beard_goatee '
+  + 'tunic vest tabard apron robe rags gambeson mail pauldrons_leather plate pauldrons_plate greaves gloves cloak cloak_fur quiver pack bigpack basket satchel bedroll '
+  + 'tool_staff tool_hammer tool_hoe tool_lantern tool_dagger tool_mace tool_stick gambeson_f mail_f robe_f').split(' '); // 52 pièces hm_* (+ _lod1)
+const NO_FALLBACK = new Set(['beast', 'flora', 'human', 'piece']); // pas de cube gris : l'appelant garde son repli procédural
+const SHARED = {}; // atlas de feuilles partagé (GLTFLoader en crée un par .glb)
+// cat : common (InstancedMesh) | set (décor) | building (* toit escamotable) | interactive | gear | armor | prosthetic | beast | ambient | flora | human | piece
 export const ASSET_MANIFEST = Object.freeze({
   tree_pine: E('avramania', 'common'), rock_large: E('avramania', 'common'), prop_barrel: E('avramania', 'common'), prop_crate: E('avramania', 'common'),
   prop_well: E('avramania', 'common'), prop_cart: E('kenney', 'common'), prop_brazier: E('kaykit', 'common', 0, { light: true }), prop_lantern: E('kaykit', 'common', 0, { light: true }),
@@ -26,7 +31,14 @@ export const ASSET_MANIFEST = Object.freeze({
   armor_plate: E('cc0', 'armor', 0, { tier: 3, metal: true }), armor_robe: E('custom', 'armor', 0, { tier: 0 }),
   prost_pegleg: E('custom', 'prosthetic', 0, { limb: 'Leg' }), prost_hook: E('custom', 'prosthetic', 0, { limb: 'Arm' }), prost_art_z5: E('custom', 'prosthetic', 5, { limb: 'Any' }),
   beast_wolf: E('custom', 'beast'), beast_boar: E('custom', 'beast'), beast_bear: E('custom', 'beast'), beast_stag: E('custom', 'beast'), beast_hound: E('custom', 'beast'), beast_horse: E('custom', 'beast'),
-  ambient_crow: E('custom', 'ambient'), ambient_rat: E('custom', 'ambient')
+  ambient_crow: E('custom', 'ambient'), ambient_rat: E('custom', 'ambient'),
+  // Bloc 4 : décor (pied à Y = 0) ; flora = calques gfx_flora (cartes atlas veg_leaf_atlas) ; human/piece = humains riggés (SkeletonUtils, pas de repli ici)
+  campfire_01: E('custom', 'set', 1, { light: true }), torch_wall: E('custom', 'set', 0, { light: true }), haystack: E('custom', 'set', 1), woodpile: E('custom', 'set', 1),
+  laundry_line: E('custom', 'set', 1), signpost: E('custom', 'set', 1), shrine_z1: E('custom', 'set', 1), mushroom_cluster_01: E('custom', 'set', 2), log_fallen_01: E('custom', 'set', 2),
+  stilt_hut: E('custom', 'building', 3, { roof: true }), dead_tree_swamp: E('custom', 'set', 3), statue_broken: E('custom', 'set', 4), brazier_ruin: E('custom', 'set', 4, { light: true }),
+  ...Object.fromEntries(['tree_oak_01', 'tree_oak_02', 'tree_oak_03', 'tree_birch_01', 'tree_willow_01', 'bush_01', 'bush_02', 'bush_03', 'fern_01', 'grass_clump_01', 'grass_clump_02'].map((k) => [k, E('custom', 'flora')])),
+  ...Object.fromEntries(['m', 'f', 'm_lod1', 'f_lod1'].map((k) => ['human_base_' + k, E('custom', 'human')])),
+  ...Object.fromEntries(HM_PIECES.flatMap((k) => [['hm_' + k, E('custom', 'piece')], ['hm_' + k + '_lod1', E('custom', 'piece', 0, { lod: 1 })]]))
 });
 const LOC_SET = { tavern: 'tavern_z1', tavern_port: 'tavern_z1', smithy: 'forge_anvil', market: 'market_stall', cemetery: 'tombstone_01', temple: 'archway_stone', barracks: 'watchtower_z2', black_market: 'market_stall', prison: 'castle_gate_z5' };
 
@@ -49,7 +61,9 @@ export function applyDarkDioramaRecipe(root, opts = {}) { // Vertex AO, x0.55, r
       if (o.geometry.getAttribute('color')) s.vertexColors = true;
       s.color.multiplyScalar(0.55); s.roughness = metal ? 0.42 : 0.88; s.metalness = metal ? 0.85 : 0.12;
       if (/roof_detachable/i.test(path)) s.transparent = true;
-      patchDarkDioramaMaterial(s, { sway: !!opts.sway || /leaf|leaves|banner|cloth|cape/i.test(path), rimLight: !!opts.rim });
+      if (s.map && s.map.name === 'veg_leaf_atlas') s.map = SHARED.leaf || (SHARED.leaf = s.map);
+      const rigged = opts.cat === 'human' || opts.cat === 'piece'; // vêtements skinnés : pas de vent d'arbre (la cape suit l'os Cape)
+      patchDarkDioramaMaterial(s, { sway: !rigged && (!!opts.sway || /leaf|leaves|banner|cloth|cape/i.test(path)), rimLight: !!opts.rim });
       if (Array.isArray(o.material)) o.material[i] = s; else o.material = s;
     });
     if (o.isSkinnedMesh) root.userData.skinned = true; // Base Mesh futur : AnimationMixer branché par anim3d
@@ -65,7 +79,7 @@ function loadGlb(key) {
     loader.load(`./models/${key}.glb`, (g) => res(g), undefined, () => res(null)); // fallback silencieux
   }).then((g) => {
     const def = ASSET_MANIFEST[key];
-    if (!g) { cache.set(key, def.cat === 'beast' ? null : { scene: applyDarkDioramaRecipe(buildFallbackAsset(key), def), clips: [], procedural: true }); return cache.get(key); }
+    if (!g) { cache.set(key, NO_FALLBACK.has(def.cat) ? null : { scene: applyDarkDioramaRecipe(buildFallbackAsset(key), def), clips: [], procedural: true }); return cache.get(key); }
     applyDarkDioramaRecipe(g.scene, def);
     cache.set(key, { scene: g.scene, clips: g.animations || [], procedural: false });
     return cache.get(key);
@@ -78,12 +92,14 @@ export function getAssetSync(key) { // immédiat : glb si déjà chargé, sinon 
   const def = ASSET_MANIFEST[key]; if (!def) return null;
   const c = cache.get(key);
   if (!c && !pending.has(key)) loadGlb(key);
-  const src = c ? c.scene : def.cat === 'beast' ? null : applyDarkDioramaRecipe(buildFallbackAsset(key), def);
+  const src = c ? c.scene : NO_FALLBACK.has(def.cat) ? null : applyDarkDioramaRecipe(buildFallbackAsset(key), def);
   if (!src) return null;
   const inst = src.clone(true); inst.userData = { key, def, procedural: !c || c.procedural, roofs: [], roofK: 1 };
   inst.traverse((o) => { if (o.isMesh && /roof_detachable/i.test(namePath(o, inst))) { o.material = o.material.clone(); o.material.transparent = true; inst.userData.roofs.push(o); } });
   return inst;
 }
+
+applyDarkDioramaRecipe.shared = SHARED; // { leaf } : texture atlas veg_leaf_atlas une fois chargée
 
 export function loadAsset(key) { return ASSET_MANIFEST[key] ? loadGlb(key).then(() => getAssetSync(key)) : Promise.resolve(null); }
 
@@ -141,8 +157,14 @@ export function spawnSetPiece(ctx, key, wx, wz, rotY = 0) { // décor/bâtiment 
 
 export function placeLocationSets(ctx, locations) { // tavernes, forges, marchés… aux coordonnées LOCATIONS
   for (const l of locations) { const k = LOC_SET[l.key] || HOUSES[l.id % 3]; spawnSetPiece(ctx, k === 'tavern_z1' && l.id & 1 ? 'tavern_z1_02' : k, l.x * 2, l.y * 2, (l.id * 1.3) % 6.28); } // variantes : silhouettes de village moins répétitives
+  for (const l of locations) { // habillage Bloc 4 : 2 pièces de décor par lieu, choisies par zone (déterministe)
+    const d = DRESS[l.zone] || DRESS[1];
+    for (let j = 0; j < 2; j++) { const a = l.id * 2.4 + j * 3.1, k = d[(l.id * 5 + j * 3) % d.length]; spawnSetPiece(ctx, k, l.x * 2 + Math.cos(a) * 7, l.y * 2 + Math.sin(a) * 7, a); }
+  }
   return ctx.setPieces ? ctx.setPieces.length : 0;
 }
+const DRESS = { 1: ['campfire_01', 'haystack', 'woodpile', 'laundry_line', 'signpost', 'shrine_z1'], 2: ['woodpile', 'signpost', 'log_fallen_01', 'mushroom_cluster_01'],
+  3: ['stilt_hut', 'dead_tree_swamp', 'log_fallen_01', 'mushroom_cluster_01'], 4: ['statue_broken', 'brazier_ruin', 'signpost', 'log_fallen_01'] };
 
 const _v = new THREE.Vector3();
 export function updateSetPieces(ctx, px, pz, dt, onIndoor) { // toits escamotables : fondu 1 -> 0 à l'entrée + muffle audio
