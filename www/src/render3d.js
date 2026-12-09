@@ -10,10 +10,12 @@ import { createVfxEngine, stepVfx } from './vfx3d.js';
 import { createPhysicsFx, stepPhysicsFx } from './vfx_physics.js';
 import { createFloatingTexts, stepFloatingTexts } from './vfx_text.js';
 import { createPerfMonitor, stepPerf } from './gfx_perf.js';
+import { createFire, stepFire } from './gfx_fire.js';
 import { playAction } from './anim3d.js';
 import { upgradeHuman } from './human_anim.js';
 import { createFlora, beginFlora, addFloraCell, commitFlora, upgradeFlora } from './gfx_flora.js';
 import { preloadZone, placeLocationSets, updateSetPieces, attachGear, upgradeBeast } from './asset_manifest.js';
+import { stepLocomotion } from './loco.js';
 
 const MAX_VIEW = 44, POOL = MAX_VIEW * MAX_VIEW, SHADOWS = 64, XRAY_MAX = 16, BUBBLE2 = 15 * 15;
 const ZOOMS = [0.6, 0.85, 1.1, 1.4, 1.8];
@@ -62,7 +64,7 @@ export function initRenderer(canvas, opts = {}) {
     fires: new Float32Array(32 * 3), fireCount: 0, hmap: new Float32Array(64 * 64), grid: null,
     xray: [xrayMat(...XRAY_DEF.xray_ally), xrayMat(...XRAY_DEF.xray_enemy), xrayMat(...XRAY_DEF.xray_interactive)]
   };
-  createLighting(ctx); createCameraRig(ctx); loadXrayStyles(ctx); preloadZone(1); placeLocationSets(ctx, LOCATIONS);
+  createLighting(ctx); createCameraRig(ctx); loadXrayStyles(ctx); preloadZone(1); placeLocationSets(ctx, LOCATIONS); createFire(ctx);
   createFlora(ctx); createVfxEngine(ctx); createPhysicsFx(ctx); createPerfMonitor(ctx); createFloatingTexts(ctx, typeof document !== 'undefined' ? document.getElementById('hud') : null);
   ctx.onResize = () => resize(ctx);
   window.addEventListener('resize', ctx.onResize);
@@ -121,21 +123,20 @@ export function syncChunks(ctx, cache, cx, cy, force = false) {
     ctx.hmap[((y & 63) << 6) | (x & 63)] = hy - 0.5;
     if (isWater) { ctx.water.setMatrixAt(w++, _m); continue; }
     ctx.terrain.setMatrixAt(n, _m); ctx.terrain.setColorAt(n++, _c.setScalar(0.9 + light * 0.02));
-    if (v >>> 24 && ((v >> 20) & 3) && st < 256) { // structures (murs, portes, feu de camp, meubles)
+    if (v >>> 24 && ((v >> 20) & 3) && st < 256 && !(ctx.structSkip && ctx.structSkip(v >>> 24))) { // structures (murs, portes, feu de camp, meubles)
       const fire = ((v >> 21) & 1) && !((v >> 20) & 1), tall = (v >> 20) & 1;
-      _p.set(x * C, hy - 0.5 + (tall ? 1.5 : 0.25), y * C); _s.set(fire ? 0.4 : 1, tall ? 3 : 0.5, fire ? 0.4 : 1);
-      _m.compose(_p, _q, _s); ctx.structs.setMatrixAt(st, _m); ctx.structs.setColorAt(st++, _c.setHex(fire ? 0xff7a20 : 0x6a5a48));
-      if (fire && fc < 32) { ctx.fires[fc * 3] = x * C; ctx.fires[fc * 3 + 1] = hy; ctx.fires[fc * 3 + 2] = y * C; fc++; }
+      if (fire) { if (fc < 32) { ctx.fires[fc * 3] = x * C; ctx.fires[fc * 3 + 1] = hy; ctx.fires[fc * 3 + 2] = y * C; fc++; } continue; } // feu : modèle + flammes (gfx_fire), plus de cube
+      _p.set(x * C, hy - 0.5 + (tall ? 1.5 : 0.25), y * C); _s.set(1, tall ? 3 : 0.5, 1);
+      _m.compose(_p, _q, _s); ctx.structs.setMatrixAt(st, _m); ctx.structs.setColorAt(st++, _c.setHex(0x6a5a48));
     }
   }
   commitSurfMap(cx - half, cy - half); commitFlora(ctx);
-  ctx.fireCount = fc;
+  ctx.fireCount = ctx.fireBase = fc;
   ctx.terrain.count = n; ctx.water.count = w; ctx.structs.count = st;
   for (const im of [ctx.terrain, ctx.water, ctx.structs]) { im.instanceMatrix.needsUpdate = true; if (im.instanceColor) im.instanceColor.needsUpdate = true; }
   return true;
 }
 
-function groundAt(ctx, wx, wz) { const x = Math.round(wx / 2), z = Math.round(wz / 2); return ctx.hmap[((z & 63) << 6) | (x & 63)]; }
 
 function prepEntity(mesh) { // une seule fois par entité : ombres portées + liste des pièces pour les calques X-Ray
   const parts = [], u = mesh.userData;
@@ -168,11 +169,7 @@ export function renderFrame(ctx, snap, dt) {
       const mesh = ctx.entityMeshes.get(snap.meta[i * 2]);
       if (!mesh) continue;
       const u = mesh.userData, parts = u.parts || prepEntity(mesh);
-      const tx = snap.pos[i * 3], tz = snap.pos[i * 3 + 2], k = Math.min(1, dt * 10);
-      const dx = tx - mesh.position.x, dz = tz - mesh.position.z;
-      if (dx * dx + dz * dz > 0.0004) mesh.rotation.y = Math.atan2(dx, dz);
-      mesh.position.x += dx * k; mesh.position.z += dz * k;
-      mesh.position.y += (groundAt(ctx, mesh.position.x, mesh.position.z) - mesh.position.y) * k;
+      stepLocomotion(mesh, snap.pos[i * 3], snap.pos[i * 3 + 2], dt, ctx.hmap); // vitesse réelle, inertie, rotation lissée, pieds au sol
       mesh.visible = ((snap.meta[i * 2 + 1] >>> 24) & 1) === 1 || u.keepVisible === true;
       const post = (snap.meta[i * 2 + 1] >> 8) & 3; // posture : couché -> prone, accroupi -> crouch (clips du prompt)
       if (u.post !== post) { if (u.post !== undefined && u.anim !== 'die') playAction(mesh, post === 2 ? 'prone' : post === 1 ? 'crouch' : 'idle'); u.post = post; }
@@ -205,7 +202,7 @@ renderFrame.world = (ctx, s, p, dt, shake = 0) => {
   updateLighting(ctx, s, p.zone || 1, dt);
   const g = ctx.terrain.material.userData.uGrid.value; g.w += ((s.combat ? 1 : 0) - g.w) * Math.min(1, dt * 4); g.x = p.gridX * 2; g.y = p.gridY * 2; GLOBAL_UNIFORMS.uFocus.value.copy(ctx.focus); // grille orange en combat
   trackTransitions(ctx, p.zone || 1, (getCell(s.grid, p.gridX, p.gridY) >> 23) & 1);
-  updateSetPieces(ctx, p.gridX * 2, p.gridY * 2, dt, ctx.onIndoor);
+  updateSetPieces(ctx, p.gridX * 2, p.gridY * 2, dt, ctx.onIndoor); stepFire(ctx); // feux vivants : flammes, braises, fumée
   if (ctx.onAudioFrame) ctx.onAudioFrame(s, dt, p.gridX * 2, p.gridY * 2);
   stepVfx(ctx.vfx, dt, ctx.tier, s.weather, GLOBAL_UNIFORMS.uWinterFactor.value); stepPhysicsFx(ctx.phys, dt, s.blocked); stepFloatingTexts(ctx.floatText, dt);
   upgradeFlora(ctx); // .glb Grok arrivés : remplacent les replis procéduraux de la végétation

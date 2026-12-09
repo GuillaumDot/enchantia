@@ -88,16 +88,6 @@ function simStep(app) {
   s.tick++;
   if (stepClockAndWeather(s, 1)) newDay(s);
   if (s.minute % 10 === 0) stepAmbientLife(s, 10);
-  if (!s.combat && app.move) stepMove(app); // en combat : rythme des tours piloté par combat_flow (temps réel)
-}
-
-function stepMove(app) {
-  const s = app.state, p = getNpc(s, s.playerIdx, N), t = app.move;
-  if (p.gridX === t.x && p.gridY === t.y) { app.move = null; return; }
-  const dx = Math.sign(t.x - p.gridX), dy = Math.sign(t.y - p.gridY);
-  const r = dispatchIntent(s, { type: 'move', idx: s.playerIdx, dx, dy });
-  if (r.t === 'reject') app.move = null; else { revealFog(s, p.gridX + dx, p.gridY + dy, 8); resolveSoundAsset('step')(0.5); }
-  const m = app.ctx.entityMeshes.get(p.entityId); if (m) playAction(m, app.move ? 'walk' : 'idle');
 }
 
 function hostileAt(s, x, y) {
@@ -185,7 +175,7 @@ export async function startGame(mode = 'new') {
       app.lodBusy = false;
       if (e.data.cmd !== 'stepOffscreenLod1') return;
       const d = new Int16Array(e.data.deltas);
-      for (let i = 0; i < e.data.n; i++) { const o = i * 6, n = getNpc(s, d[o], N); if (n.bitFlags & (FL.COMBAT | FL.PLAYER)) continue; setNpc(s, d[o], { gridX: n.gridX + d[o + 1], gridY: n.gridY + d[o + 2], hunger: n.hunger + d[o + 3], thirst: n.thirst + d[o + 4], fatigue: n.fatigue + d[o + 5] }); }
+      for (let i = 0; i < e.data.n; i++) { const o = i * 6, n = getNpc(s, d[o], N); if (n.bitFlags & (FL.COMBAT | FL.PLAYER) || d[o] === app.talkIdx) continue; setNpc(s, d[o], { gridX: n.gridX + d[o + 1], gridY: n.gridY + d[o + 2], hunger: n.hunger + d[o + 3], thirst: n.thirst + d[o + 4], fatigue: n.fatigue + d[o + 5] }); }
     };
   } catch (e) { app.worker = null; }
   buildMeshes(app);

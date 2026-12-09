@@ -2,12 +2,12 @@
 // Zone z-index 0 : les boutons du #hud (placé après) restent prioritaires. Course (stick poussé à fond / Maj / L3) qui fatigue, marche furtive accroupie, glissement le long des obstacles, bouton d'action contextuelle.
 import { getNpc, setNpc, dispatchIntent } from './state.js';
 import { revealFog } from './explore.js';
-import { playAction } from './anim3d.js';
-import { resolveSoundAsset, hapticTap } from './native_bridge.js';
-import { stepAwareness, findInteraction, interact } from './gameplay.js';
+import { hapticTap } from './native_bridge.js';
+import { stepAwareness, findInteraction } from './gameplay.js';
+import { actInteract, stepInteractFx } from './interact_fx.js';
 
 const N = {}, DEAD = 0.18, RUN = 0.86, R_PX = 52; // zone morte, seuil de course, rayon du stick (px)
-const STEP_S = [0.4, 0.62, 0.95], RUN_S = 0.24; // s par case (2 m) : debout / accroupi / couché ; course
+const STEP_S = [1.0, 1.6, 2.4], RUN_S = 0.5, CELL = 2; // s par case (2 m) : debout 2 m/s (cycle walk 1,0 s), accroupi, couché ; course 4 m/s
 const CSS = `.joy-zone{position:fixed;left:0;bottom:0;width:38vw;height:58vh;z-index:0;touch-action:none;-webkit-user-select:none;user-select:none}
 .joy-zone.off{pointer-events:none;opacity:.25}
 .joy-base{position:absolute;width:${R_PX * 2 + 40}px;height:${R_PX * 2 + 40}px;margin:-${R_PX + 20}px 0 0 -${R_PX + 20}px;border-radius:50%;
@@ -75,7 +75,7 @@ function place(J, ox, oy, dx, dy) {
 
 function doAct(app) {
   const J = app.joy; if (!J || !J.it || !app.state) return;
-  const msg = interact(app.state, app.hud, J.it); J.scan = 0; hapticTap('light');
+  const msg = actInteract(app, J.it); J.scan = 0; // mise en scène : regard, clip, surbrillance, dialogue
   if (msg && app.hud && app.hud.toast) { const t = app.hud.toast; t.textContent = msg; t.classList.add('on'); clearTimeout(J.tt); J.tt = setTimeout(() => t.classList.remove('on'), 3200); }
 }
 
@@ -92,7 +92,7 @@ function readVector(J) { // tactile > manette > clavier
     const k = J.keys, h = (c) => (k.has(c) ? 1 : 0);
     x = h('KeyD') + h('ArrowRight') - h('KeyA') - h('KeyQ') - h('ArrowLeft'); y = h('KeyS') + h('ArrowDown') - h('KeyW') - h('KeyZ') - h('ArrowUp');
     const l = Math.hypot(x, y); if (l > 1) { x /= l; y /= l; }
-    run = k.has('ShiftLeft') || k.has('ShiftRight');
+    run = k.has('ShiftLeft') || k.has('ShiftRight'); if (!run) { x *= 0.8; y *= 0.8; } // clavier : marche, Maj = course
   }
   const m = Math.hypot(x, y); return { x, y, m, run: run || m > RUN };
 }
@@ -110,26 +110,40 @@ export function stepMoveInput(app, dt) {
     if (J.act) { J.act.hidden = !J.it; if (J.it && J.act.textContent !== J.it.label) J.act.textContent = J.it.label; J.eye.style.opacity = a.alert > 0.05 ? 0.4 + a.alert * 0.6 : 0; }
     if (a.combat && app.hud && app.hud.toast) { app.hud.toast.textContent = 'Repéré ! Embuscade.'; app.hud.toast.classList.add('on'); setTimeout(() => app.hud.toast.classList.remove('on'), 2200); }
   }
-  const mesh = app.ctx && app.ctx.entityMeshes.get(p.entityId);
-  if (s.combat || v.m < DEAD || !(p.bitFlags & 1)) {
-    if (J.walking) { J.walking = false; J.acc = 0; if (mesh && !app.move) playAction(mesh, 'idle'); }
-    return;
-  }
-  app.move = null; // le joystick annule le trajet au tap
+  stepInteractFx(app, dt, J.it); // props animés, anneau + étiquette sur la cible, dialogue
+  const mesh = app.ctx && app.ctx.entityMeshes.get(p.entityId), u = mesh ? mesh.userData : {};
+  const tap = !s.combat && app.move && v.m < DEAD ? app.move : null; // trajet au tap : même pas, même cadence que le stick
+  if (tap && p.gridX === tap.x && p.gridY === tap.y) app.move = null;
+  if (s.combat || !(p.bitFlags & 1) || (v.m < DEAD && !app.move)) { J.walking = false; J.dir = null; return; }
+  if (v.m >= DEAD) app.move = null; // le stick annule le trajet au tap
   const tired = p.fatigue > 225, post = p.posture % 3;
-  J.sprint = v.run && !tired && post === 0;
+  J.sprint = !tap && v.run && !tired && post === 0;
   if (J.zone) J.zone.classList.toggle('run', J.sprint);
-  const stepS = J.sprint ? RUN_S : STEP_S[post] * (tired ? 1.25 : 1);
-  if (!J.walking) { J.walking = true; J.acc = stepS; if (mesh) playAction(mesh, 'walk'); }
+  const amp = tap ? 1 : Math.min(1, 0.6 + (v.m - DEAD) / (RUN - DEAD) * 0.4); // stick à mi-course : marche lente
+  const stepS = (J.sprint ? RUN_S : STEP_S[post] * (tired ? 1.25 : 1)) / amp;
+  u.vmax = CELL / stepS; // loco.js : vitesse de croisière du mesh = vitesse de la simulation
+  const c3 = app.ctx || {}, rotA = c3.rotA !== undefined ? c3.rotA : (c3.rot | 0) * Math.PI / 2 + Math.PI / 4; // caméra libre (ctx.rotA) ou quarts de tour
+  let d = tap ? { dx: Math.sign(tap.x - p.gridX), dy: Math.sign(tap.y - p.gridY) } : stickToGrid(v.x, v.y, rotA);
+  if (!tap && J.dir && (J.dir.dx !== d.dx || J.dir.dy !== d.dy) && holdDir(v, rotA, J.dir)) d = J.dir; // hystérésis : pas de zigzag 8 directions
+  const turned = !J.dir || J.dir.dx !== d.dx || J.dir.dy !== d.dy;
+  if (!J.walking) { J.walking = true; J.acc = stepS; }
   J.acc += dt;
-  if (J.acc < stepS) return;
-  J.acc = Math.min(J.acc - stepS, stepS);
-  const rotA = app.ctx && app.ctx.rotA !== undefined ? app.ctx.rotA : ((app.ctx && app.ctx.rot) | 0) * Math.PI / 2 + Math.PI / 4, d = stickToGrid(v.x, v.y, rotA);
+  // Pas suivant quand le mesh arrive à la case (vitesse constante, sans à-coup) ; demi-tour / virage : tout de suite s'il est proche.
+  const lag = mesh ? Math.hypot(mesh.position.x - p.gridX * CELL, mesh.position.z - p.gridY * CELL) : 0;
+  const lead = Math.max(0.35, (u.vmax * u.vmax) / 22 + 0.25), rev = J.dir && d.dx === -J.dir.dx && d.dy === -J.dir.dy;
+  if (mesh ? !(lag <= lead || rev || (turned && lag < 1) || J.acc >= stepS * 3) : J.acc < stepS) return;
+  if (!mesh || J.acc >= stepS) J.acc = Math.min(J.acc - stepS, stepS); else J.acc = 0;
   let r = dispatchIntent(s, { type: 'move', idx: s.playerIdx, dx: d.dx, dy: d.dy }), ok = r && r.t !== 'reject';
   if (!ok && d.dx && d.dy) ok = (r = dispatchIntent(s, { type: 'move', idx: s.playerIdx, dx: d.dx, dy: 0 })) && r.t !== 'reject'; // glisse sur l'obstacle
   if (!ok && d.dx && d.dy) ok = (r = dispatchIntent(s, { type: 'move', idx: s.playerIdx, dx: 0, dy: d.dy })) && r.t !== 'reject';
-  if (!ok) return;
-  revealFog(s, r.x, r.y, post ? 6 : 8);
-  resolveSoundAsset('step')(post ? 0.2 : J.sprint ? 0.8 : 0.5);
+  if (!ok) { if (tap) app.move = null; return; }
+  J.dir = d;
+  revealFog(s, r.x, r.y, post ? 6 : 8); // bruits de pas : calés sur le cycle de marche (ANIM_HOOKS.footstep)
   if (J.sprint && (++J.steps & 3) === 0) setNpc(s, s.playerIdx, { fatigue: Math.min(255, p.fatigue + 1) }); // la course use (Kenshi)
+}
+
+function holdDir(v, rotA, dir) { // garde la direction courante tant que le stick reste à < 30° d'elle
+  const c = Math.cos(rotA), sn = Math.sin(rotA), wx = v.x * c + v.y * sn, wz = -v.x * sn + v.y * c;
+  const l = Math.hypot(wx, wz) * Math.hypot(dir.dx, dir.dy);
+  return l > 0 && (wx * dir.dx + wz * dir.dy) / l > 0.866;
 }

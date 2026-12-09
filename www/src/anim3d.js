@@ -56,7 +56,7 @@ export function buildEntityMesh(npc, opts = {}) {
   if (look && opts.tint !== undefined) look.shirt = opts.tint;
   const root = beast ? buildBeast(npc.beastVar | 0, npc.stage | 0) : buildHumanModel(look);
   root.userData = { entityId: npc.entityId, faction: npc.faction | 0, beast, kind: opts.kind || 'wolf', hostile: beast || !!((npc.bitFlags | 0) & 4096) || (npc.faction | 0) === 2, asset, anim: 'idle', t: 0, st: createAnimState(), morph: 0, effects: 0, injury: 0, tick: tickAnim,
-    look, role: look ? look.role : 'beast', auto: (npc.faction | 0) !== 0, spd: 0, it: 0, lx: NaN, lz: 0 };
+    look, role: look ? look.role : 'beast', auto: true, spd: 0, it: 0, lx: NaN, lz: 0 };
   if (!beast) applyMorphology(root, npc.rig | 0);
   return root;
 }
@@ -162,7 +162,7 @@ function tickAnim(dt, mesh) { // pose blendée (120 ms) + layering haut/bas + re
 
 function poseProcedural(dt, mesh, u, body) {
   const pv = u.piv || (u.piv = ['ArmL', 'ArmR', 'LegL', 'LegR'].map((l) => body.getObjectByName('Pivot_' + l)).concat([body.getObjectByName('Mesh_Head'), body.getObjectByName('Socket_Lantern')]));
-  const c = evalPose(u.st, dt, u.lodNear && ANIM_HOOKS.footstep ? () => ANIM_HOOKS.footstep(mesh) : null);
+  const c = evalPose(u.st, /^(walk|limp)/.test(u.anim) ? dt * (u.rate || 1) : dt, u.lodNear && ANIM_HOOKS.footstep ? () => ANIM_HOOKS.footstep(mesh) : null);
   body.rotation.x = c[0]; body.rotation.z = c[1]; body.position.y = c[2];
   if (pv[0]) { pv[0].rotation.x = c[3]; pv[0].rotation.z = c[4]; } if (pv[1]) { pv[1].rotation.x = c[5]; pv[1].rotation.z = c[6]; }
   if (pv[2]) pv[2].rotation.x = c[7]; if (pv[3]) pv[3].rotation.x = c[8]; if (pv[4]) pv[4].rotation.x = c[9];
@@ -170,14 +170,11 @@ function poseProcedural(dt, mesh, u, body) {
 }
 
 const LOCO = /^(idle|walk|limp|limp_injured)$/;
-function autoLocomotion(dt, mesh, u) { // PNJ : marche quand ils se déplacent, idle de métier à l'arrêt (forge, champs, garde…)
-  const x = mesh.position.x, z = mesh.position.z;
-  if (u.lx !== u.lx) { u.lx = x; u.lz = z; }
-  const sp = Math.hypot(x - u.lx, z - u.lz) / Math.max(dt, 1e-3); u.lx = x; u.lz = z;
-  u.spd += (sp - u.spd) * Math.min(1, dt * 5); u.it += dt;
-  const idleClip = u.look && u.look.idle, loco = LOCO.test(u.anim) || u.anim === idleClip;
+function autoLocomotion(dt, mesh, u) { // tous : marche quand ils se déplacent, idle de métier à l'arrêt (forge, champs, garde…)
+  u.it += dt; // u.spd : vitesse réelle posée par loco.js
+  const idleClip = u.faction !== 0 && u.look && u.look.idle, loco = LOCO.test(u.anim) || u.anim === idleClip;
   if (!loco) return;
-  if (u.spd > 0.5 && !/^(walk|limp)/.test(u.anim)) { playAction(mesh, 'walk'); u.it = 0; }
-  else if (u.spd < 0.15 && /^(walk|limp)/.test(u.anim) && u.it > 0.4) { playAction(mesh, 'idle'); u.it = 0; }
+  if (u.spd > 0.35 && !/^(walk|limp)/.test(u.anim)) { playAction(mesh, 'walk'); u.it = 0; }
+  else if (u.spd < 0.12 && /^(walk|limp)/.test(u.anim) && u.it > 0.15) { playAction(mesh, 'idle'); u.it = 0; }
   else if (u.anim === 'idle' && idleClip && idleClip !== 'idle' && u.it > 1.2 + ((u.entityId | 0) % 7) * 0.3 && (u.rig ? u.rig.has(idleClip) : hasClip(idleClip))) { playAction(mesh, idleClip); u.it = 0; }
 }

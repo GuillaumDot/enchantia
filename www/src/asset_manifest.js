@@ -152,6 +152,9 @@ export function spawnSetPiece(ctx, key, wx, wz, rotY = 0) { // décor/bâtiment 
   const a = getAssetSync(key); if (!a) return null;
   a.position.set(wx, 0, wz); a.rotation.y = rotY;
   (ctx.setPieces || (ctx.setPieces = [])).push(a); ctx.scene.add(a);
+  if (a.userData.procedural) loadGlb(key).then((c) => { // repli posé avant l'arrivée du .glb : on remplace son contenu (sinon cube gris à vie)
+    if (!c || c.procedural) return; const g = getAssetSync(key); a.clear(); for (const o of [...g.children]) a.add(o);
+    Object.assign(a.userData, { procedural: false, roofs: g.userData.roofs, box: null }); });
   return a;
 }
 
