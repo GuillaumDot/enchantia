@@ -161,7 +161,7 @@ function drawPasses(ctx) { // 1) scène  2) silhouettes X-Ray alliés / ennemis 
 
 export function renderFrame(ctx, snap, dt) {
   if (ctx.lost) return;
-  ctx.time += dt;
+  ctx.time += dt; ctx.frame = (ctx.frame | 0) + 1;
   let cs = 0, xr = 0;
   const fx = ctx.cam ? ctx.cam.focusX : ctx.focus.x, fz = ctx.cam ? ctx.cam.focusZ : ctx.focus.z;
   if (snap) {
@@ -175,8 +175,9 @@ export function renderFrame(ctx, snap, dt) {
       mesh.position.x += dx * k; mesh.position.z += dz * k;
       mesh.position.y += (groundAt(ctx, mesh.position.x, mesh.position.z) - mesh.position.y) * k;
       mesh.visible = ((snap.meta[i * 2 + 1] >>> 24) & 1) === 1 || u.keepVisible === true;
-      if (u.tick) u.tick(dt, mesh);
-      const ex = mesh.position.x - fx, ez = mesh.position.z - fz, near = mesh.visible && ex * ex + ez * ez < BUBBLE2;
+      const ex = mesh.position.x - fx, ez = mesh.position.z - fz, d2 = ex * ex + ez * ez, near = mesh.visible && d2 < BUBBLE2;
+      u.lodNear = d2 < 225; // LOD anim : < 15 m 60 Hz + pas, 15-22 m 1 frame/2, > 22 m statique (translation seule)
+      if (u.tick && (u.lodNear || (d2 < 484 && ((ctx.frame + i) & 1) === 0))) u.tick(u.lodNear ? dt : dt * 2, mesh);
       const mask = near && xr < XRAY_MAX ? 1 | u.xrayBit : 1;
       if (mask !== 1) xr++;
       if (u.mask !== mask) { u.mask = mask; for (let j = 0; j < parts.length; j++) parts[j].layers.mask = mask; }

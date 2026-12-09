@@ -2,10 +2,15 @@
 import * as THREE from '../vendor/three.module.min.js';
 import { ASSET_MANIFEST, RIG_SPEC } from './data_world.js';
 import { patchDarkDioramaMaterial } from './gfx_materials.js';
+import { createAnimState, setClip, evalPose, stepSpring, loadAnimClips, ANIM_HOOKS } from './anim_blend.js';
 
 const G = {}, M = {}, packs = [];
 const MORPH = [[1, 1, 1], [0.85, 1.02, 0.85], [1.18, 0.95, 1.12], [1, 1.12, 1], [1.3, 0.98, 1.25], [1.08, 1.04, 1.02]];
 const LIMB_POOL = [], DECALS = [], FX = [];
+if (typeof fetch !== 'undefined') { // morph_presets.json (Grok) : [[sx, sy, sz], ...] ou { presets: [{ scale }] }, fallback intégré
+  loadAnimClips();
+  fetch('./assets/morph_presets.json').then((r) => (r.ok ? r.json() : null)).then((j) => { const a = j && (j.presets || j); if (Array.isArray(a)) a.slice(0, MORPH.length).forEach((v, i) => { const sc = Array.isArray(v) ? v : v.scale; if (Array.isArray(sc) && sc.length === 3) MORPH[i] = sc; }); }).catch(() => {});
+}
 let limbCursor = 0, decalCursor = 0;
 
 function geo(k, f) { return G[k] || (G[k] = f()); }
@@ -65,7 +70,7 @@ export function buildEntityMesh(npc, opts = {}) {
   const beast = !!opts.beast, asset = resolveVisualAsset(beast ? 'beast_' + (opts.kind || 'wolf') : 'human');
   const tint = opts.tint ?? [0x5a4632, 0x3d4a5a, 0x5a2e2e, 0x3e5a3a, 0x4a3a5a, 0x6a5a3a][(npc.faction | 0) % 6];
   const root = beast ? buildBeast(npc.beastVar | 0, npc.stage | 0) : buildHuman(tint);
-  root.userData = { entityId: npc.entityId, faction: npc.faction | 0, beast, hostile: beast || !!((npc.bitFlags | 0) & 4096), asset, anim: 'idle', t: 0, morph: 0, effects: 0, injury: 0, tick: tickAnim };
+  root.userData = { entityId: npc.entityId, faction: npc.faction | 0, beast, hostile: beast || !!((npc.bitFlags | 0) & 4096), asset, anim: 'idle', t: 0, st: createAnimState(), morph: 0, effects: 0, injury: 0, tick: tickAnim };
   if (!beast) applyMorphology(root, npc.rig | 0);
   return root;
 }
@@ -126,9 +131,17 @@ export function spawnBloodDecal(scene, x, z, goreLevel = 1) {
   return d;
 }
 
-export function playWakeUp(mesh) { mesh.userData.anim = 'wake'; mesh.userData.t = 0; return 2.5; }
+export function playWakeUp(mesh) { playAction(mesh, 'wake'); return 2.5; }
 
-export function playAction(mesh, name) { mesh.userData.anim = name || 'idle'; mesh.userData.t = 0; return mesh; }
+export function playAction(mesh, name, other) { // other : mesh de l'attaquant -> impacts/morts directionnels
+  const u = mesh.userData; name = name || 'idle';
+  let dir;
+  if (other && (name === 'hit' || name === 'die')) { const a = Math.atan2(other.position.x - mesh.position.x, other.position.z - mesh.position.z) - mesh.rotation.y; dir = Math.atan2(Math.sin(a), Math.cos(a)); }
+  if (name === 'walk' && ((u.injury | 0) & 12)) name = 'limp'; // jambe perdue : boiterie asymétrique
+  if (u.st) setClip(u.st, name, dir);
+  u.anim = name; if (name !== 'walk' && name !== 'limp' && name !== 'idle') u.t = 0;
+  return mesh;
+}
 
 export function playSpell(mesh, spellKey, scene) {
   if (mesh.userData.effects >= 4 || !scene) return null;
@@ -146,19 +159,15 @@ export function playSpell(mesh, spellKey, scene) {
   return fx;
 }
 
-function tickAnim(dt, mesh) {
+function tickAnim(dt, mesh) { // pose blendée (120 ms) + layering haut/bas + ressort secondaire
   const u = mesh.userData, body = mesh.children[0];
   u.t += dt;
-  const pv = u.piv || (u.piv = ['ArmL', 'ArmR', 'LegL', 'LegR'].map((l) => body.getObjectByName('Pivot_' + l)));
-  const aL = pv[0], aR = pv[1], lL = pv[2], lR = pv[3];
-  const w = Math.sin(u.t * 10) * 0.6;
-  if (u.anim === 'walk') { lL.rotation.x = w; lR.rotation.x = -w; aL.rotation.x = -w * 0.7; aR.rotation.x = w * 0.7; }
-  else if (u.anim === 'attack') { aR.rotation.x = -2.2 + Math.min(1, u.t * 4) * 2.6; if (u.t > 0.4) u.anim = 'idle'; }
-  else if (u.anim === 'hit') { body.rotation.x = -0.25 * Math.max(0, 1 - u.t * 4); if (u.t > 0.25) u.anim = 'idle'; }
-  else if (u.anim === 'die') { body.rotation.x = Math.max(-Math.PI / 2, -u.t * 4); body.position.y = Math.max(-0.6, -u.t); }
-  else if (u.anim === 'wake') { const k = Math.min(1, u.t / 2.5); body.rotation.x = -Math.PI / 2 * (1 - k); if (k >= 1) u.anim = 'idle'; }
-  else if (u.anim === 'cast') { aL.rotation.x = aR.rotation.x = -1.6; if (u.t > 0.6) u.anim = 'idle'; }
-  else { lL.rotation.x *= 0.8; lR.rotation.x *= 0.8; aL.rotation.x *= 0.8; aR.rotation.x *= 0.8; body.rotation.x *= 0.8; body.position.y = Math.sin(u.t * 2) * 0.01; }
+  const pv = u.piv || (u.piv = ['ArmL', 'ArmR', 'LegL', 'LegR'].map((l) => body.getObjectByName('Pivot_' + l)).concat([body.getObjectByName('Mesh_Head'), body.getObjectByName('Socket_Lantern')]));
+  const c = evalPose(u.st, dt, u.lodNear && ANIM_HOOKS.footstep ? () => ANIM_HOOKS.footstep(mesh) : null);
+  body.rotation.x = c[0]; body.rotation.z = c[1]; body.position.y = c[2];
+  if (pv[0]) { pv[0].rotation.x = c[3]; pv[0].rotation.z = c[4]; } if (pv[1]) { pv[1].rotation.x = c[5]; pv[1].rotation.z = c[6]; }
+  if (pv[2]) pv[2].rotation.x = c[7]; if (pv[3]) pv[3].rotation.x = c[8]; if (pv[4]) pv[4].rotation.x = c[9];
+  if (pv[5]) pv[5].rotation.z = stepSpring(u.st, dt, mesh.position.x, mesh.position.z);
   for (const fx of FX) {
     if (!fx.visible || fx.userData.owner !== mesh) continue;
     fx.userData.life -= dt; fx.scale.setScalar(1 + (0.8 - fx.userData.life) * 2); fx.material.opacity = Math.max(0, fx.userData.life / 0.8);
