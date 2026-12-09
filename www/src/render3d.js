@@ -202,7 +202,7 @@ renderFrame.world = (ctx, s, p, dt, shake = 0) => {
   ctx.grid = s.grid;
   stepPerf(ctx, dt, (t) => { setQualityTier(ctx, t); s.settings.tier = t; }); // garde 60 FPS : baisse auto du Tier
   updateWorldUniforms(s, dt);
-  if (updateCamera(ctx, p.gridX * 2, p.gridY * 2, dt, shake)) resize(ctx);
+  updateCamera.frame(ctx, s, p); if (updateCamera(ctx, p.gridX * 2, p.gridY * 2, dt, shake)) resize(ctx);
   updateLighting(ctx, s, p.zone || 1, dt);
   const g = ctx.terrain.material.userData.uGrid.value; g.w += ((s.combat ? 1 : 0) - g.w) * Math.min(1, dt * 4); g.x = p.gridX * 2; g.y = p.gridY * 2; GLOBAL_UNIFORMS.uFocus.value.copy(ctx.focus); // grille orange en combat
   trackTransitions(ctx, p.zone || 1, (getCell(s.grid, p.gridX, p.gridY) >> 23) & 1);
