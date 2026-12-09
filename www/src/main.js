@@ -13,7 +13,7 @@ import { unlock, wireGameAudio } from './audio.js';
 import { initHud, updateHud, showAnatomyWheel, setTouchOffset } from './ui_hud.js';
 import { openWindow } from './ui_menus.js';
 import { enterCombat, previewAction, execAction, endTurn, undoMove } from './combat.js'; import { stepCombatFlow, feedCombatEvents, myTurn, combatMoveTo, combatAim } from './combat_flow.js';
-import { placeModule } from './building.js';
+import { placeModule } from './building.js'; import { grantStarterKit } from './inventory.js';
 import { stepDayEcology, stepSpoilage, stepAging } from './ecology.js';
 import { stepDomains } from './domain.js';
 import { revealFog } from './explore.js'; import { stepNpcRoutines } from './npc_routine.js';
@@ -37,7 +37,7 @@ function populate(s) {
   const sp = resolveSafeSpawn(s, 8, 8);
   const p = dispatchIntent(s, { type: 'spawn', npc: { gridX: sp.x, gridY: sp.y, faction: 0, bitFlags: FL.PLAYER, copper: 60, zone: 1 } });
   generateUniqueNpcProfile(s, p); setNpc(s, p, { level: 3 });
-  Object.assign(s.ext[p].inv, { bandage: 3, tourniquet: 1, bread: 4, plank: 6, wheat_seed: 4, campfire: 1 });
+  Object.assign(s.ext[p].inv, { bandage: 3, tourniquet: 1, bread: 4, plank: 6, wheat_seed: 4, campfire: 1 }); grantStarterKit(s, p);
   placeModule(s, p, 'campfire', sp.x + 3, sp.y - 4, { free: true }); // DiegeticFirstHour : repère <= 25 m
   for (let i = 0; i < 60; i++) {
     const h = hash2D(i, 3, s.seed), x = sp.x + ((h & 63) - 32), y = sp.y + (((h >> 6) & 63) - 32);
@@ -162,7 +162,7 @@ export async function startGame(mode = 'new') {
   bindContextRecovery(app.ctx); wireGameAudio(app); // Web Audio spatialisé + stems
   app.hud = initHud($('hud'), {
     onMenu: () => openWindow(app, 'character'), onUndo: () => undoMove(s), onEndTurn: () => s.combat && myTurn(app) && endTurn(s),
-    onAction: (k) => (k === 'map' || k === 'craft' || k === 'book' ? openWindow(app, k) : k === 'wait' ? s.combat && myTurn(app) && endTurn(s) : myTurn(app) && execAction(s, s.playerIdx, { kind: k, targetIdx: s.playerIdx })),
+    onAction: (k) => (/^(inv|map|craft|book)$/.test(k) ? openWindow(app, k) : k === 'wait' ? s.combat && myTurn(app) && endTurn(s) : myTurn(app) && execAction(s, s.playerIdx, { kind: k, targetIdx: s.playerIdx })),
     onPosture: (p) => setNpc(s, s.playerIdx, { posture: p })
   });
   setTouchOffset(app.hud, s.settings.touchOffset ?? 36);

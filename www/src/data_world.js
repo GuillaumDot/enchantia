@@ -96,7 +96,7 @@ export const I18N = {
   fr: {
     welcome: 'Bienvenue sur Enchantia', tap: 'Touchez pour commencer', create: 'Nouvelle vie', resume: 'Reprendre',
     hint_first: 'Un feu de camp brûle tout près. Rejoignez-le.', crash: 'Erreur interceptée — la partie est sauvegardée.',
-    win_character: 'Personnage', win_book: 'Livre Ancien', win_craft: 'Atelier', win_map: 'Carte au Fusain',
+    win_character: 'Personnage', win_inv: 'Sac', win_book: 'Livre Ancien', win_craft: 'Atelier', win_map: 'Carte au Fusain',
     note1: 'Boire avant d\'avoir soif.', note2: 'L\'hiver tue ceux qui n\'ont pas de toit.', note3: 'Un garrot sauve un bras.',
     rumor: (w) => `On murmure : ${w}.`
   }

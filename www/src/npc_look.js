@@ -44,7 +44,7 @@ const ROLES = {
   cultist: { head: ['cowl'], over: 'robe', armor: 0, cloak: 0, back: 'none', tool: 'dagger', idle: 'idle_breath', paint: 1 },
   warlord: { head: ['horned', 'nasal'], over: 'tabard', armor: 3, cloak: 1, fur: 1, back: 'none', weapon: 'wpn_axe', off: 'wpn_shield', idle: 'guard', paint: 0.5 }
 };
-const GEAR_KEY = { sword: 'wpn_sword', axe: 'wpn_axe', spear: 'wpn_spear', bow: 'wpn_bow', dagger: 'dagger', mace: 'mace' };
+const GEAR_KEY = { sword: 'wpn_sword', greatsword: 'wpn_sword', axe: 'wpn_axe', spear: 'wpn_spear', bow: 'wpn_bow', crossbow: 'wpn_bow', dagger: 'dagger', mace: 'mace' };
 const ARMOR_TIER = { tunic: 0, robe: 0, gambeson: 1, leather: 1, padded: 1, mail: 2, chain: 2, scale: 2, plate: 3 };
 
 export function deriveNpcLook(npc, ext) {
@@ -67,12 +67,13 @@ export function deriveNpcLook(npc, ext) {
     paint: R.paint && (h(15) % 100) / 100 < R.paint ? pick([0x6a1010, 0x101010, 0x2a3a6a], h(16)) : 0,
     scar: (h(17) & 7) === 0 || role === 'warlord' ? 1 : 0, height: 0.96 + (h(18) % 9) / 100 - (sex ? 0.04 : 0)
   };
+  const g = ext && ext.gear, me = npc.bitFlags & FL.PLAYER && g; // joueur : l'équipement (inventory.js) décide seul de la silhouette
+  if (me) { L.weapon = L.tool = null; L.off = String(g.off || '').startsWith('shield') ? 'wpn_shield' : null; L.head = g.head ? String(g.head).slice(5) : 'none'; L.armor = 0; L.gloves = 0; }
   if (L.head === 'bandana' || L.head === 'cowl' || L.head === 'hood') L.headCol = L.head === 'cowl' ? L.overCol : L.cloak || pick(DYE, h(19));
-  const g = ext && ext.gear;
-  if (g && g.weapon && role !== 'child' && !R.tool) { const b = String(g.weapon).split('_')[0]; if (GEAR_KEY[b]) { L.weapon = GEAR_KEY[b]; if (b === 'bow') L.back = 'quiver'; } }
+  if (g && g.weapon && role !== 'child' && !R.tool) { const b = String(g.weapon).split('_')[0]; if (GEAR_KEY[b]) { L.weapon = GEAR_KEY[b]; if (/bow/.test(b)) L.back = 'quiver'; } }
   if (L.weapon === 'dagger' || L.weapon === 'mace') { L.tool = L.weapon; L.weapon = null; }
   if (L.weapon === 'wpn_bow' || L.weapon === 'wpn_spear') L.off = null;
-  if (g && g.armor && (role === 'wanderer' || role === 'guard' || role === 'bandit')) { const t = ARMOR_TIER[String(g.armor).split('_')[0]]; if (t !== undefined) L.armor = Math.max(L.armor, t); }
+  if (g && g.armor && (me || role === 'wanderer' || role === 'guard' || role === 'bandit')) { const t = ARMOR_TIER[String(g.armor).split('_')[0]]; if (t !== undefined) { L.armor = Math.max(L.armor, t); L.gloves = L.gloves || +(t >= 2); } }
   if (role === 'child') { L.build.sh *= 0.9; L.weapon = L.off = L.tool = null; L.beard = 'none'; }
   return L;
 }
