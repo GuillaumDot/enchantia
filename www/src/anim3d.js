@@ -1,0 +1,166 @@
+// www/src/anim3d.js — Rig procédural RIG_SPEC, registre d'assets, morphologies, gore, actions & sorts.
+import * as THREE from '../vendor/three.module.min.js';
+import { ASSET_MANIFEST, RIG_SPEC } from './data_world.js';
+
+const G = {}, M = {}, packs = [];
+const MORPH = [[1, 1, 1], [0.85, 1.02, 0.85], [1.18, 0.95, 1.12], [1, 1.12, 1], [1.3, 0.98, 1.25], [1.08, 1.04, 1.02]];
+const LIMB_POOL = [], DECALS = [], FX = [];
+let limbCursor = 0, decalCursor = 0;
+
+function geo(k, f) { return G[k] || (G[k] = f()); }
+function mat(k, c, e = 0) { return M[k] || (M[k] = new THREE.MeshLambertMaterial({ color: c, emissive: e })); }
+
+export function registerAssetPack(pack) {
+  if (!pack || typeof pack !== 'object') return 0;
+  packs.unshift(pack);
+  return Object.keys(pack.assets || {}).length;
+}
+
+export function resolveVisualAsset(key) {
+  for (const p of packs) if (p.assets && p.assets[key]) return { ...p.assets[key], source: p.name || 'pack' };
+  const m = ASSET_MANIFEST[key];
+  return m ? { ...m, source: 'manifest' } : { kind: 'procedural', key: 'human', source: 'fallback' };
+}
+
+function part(name, g, m, x, y, z, parent) {
+  const o = new THREE.Mesh(g, m); o.name = name; o.position.set(x, y, z); parent.add(o); return o;
+}
+function socket(name, x, y, z, parent) { const o = new THREE.Object3D(); o.name = name; o.position.set(x, y, z); parent.add(o); return o; }
+
+function buildHuman(tint) {
+  const root = new THREE.Group(), body = new THREE.Group(); body.name = 'Body'; root.add(body);
+  const skin = mat('skin', 0xb08a6e), cloth = mat('cloth' + tint, tint), dark = mat('dark', 0x2a2520), stump = mat('stump', 0x6a1010), wood = mat('wood', 0x6b4a2a);
+  const limb = geo('limb', () => new THREE.BoxGeometry(0.22, 0.7, 0.22)), st = geo('stump', () => new THREE.BoxGeometry(0.24, 0.16, 0.24));
+  const peg = geo('peg', () => new THREE.CylinderGeometry(0.05, 0.08, 0.66, 6));
+  part('Mesh_Torso', geo('torso', () => new THREE.BoxGeometry(0.6, 0.75, 0.34)), cloth, 0, 1.25, 0, body);
+  part('Mesh_Head', geo('head', () => new THREE.BoxGeometry(0.34, 0.34, 0.34)), skin, 0, 1.85, 0, body);
+  for (const [l, x, y, m] of [['ArmL', 0.42, 1.2, skin], ['ArmR', -0.42, 1.2, skin], ['LegL', 0.16, 0.45, dark], ['LegR', -0.16, 0.45, dark]]) {
+    const piv = new THREE.Group(); piv.name = 'Pivot_' + l; piv.position.set(x, y + 0.33, 0); body.add(piv);
+    part('Mesh_' + l, limb, m, 0, -0.35, 0, piv);
+    part('Mesh_Stump_' + l, st, stump, 0, -0.05, 0, piv).visible = false;
+    part('Mesh_Prosthetic_' + l, peg, wood, 0, -0.38, 0, piv).visible = false;
+  }
+  socket('Socket_HandR', 0, -0.7, 0.1, body.getObjectByName('Pivot_ArmR'));
+  socket('Socket_HandL', 0, -0.7, 0.1, body.getObjectByName('Pivot_ArmL'));
+  socket('Socket_Back', 0, 1.3, -0.25, body); socket('Socket_Head', 0, 2.05, 0, body); socket('Socket_Lantern', 0.35, 0.95, 0.2, body);
+  return root;
+}
+
+function buildBeast(variant, stage) {
+  const root = new THREE.Group(), body = new THREE.Group(); body.name = 'Body'; root.add(body);
+  const fur = mat('fur' + variant, [0x4a4038, 0x3a2a20, 0x2b2420, 0x6a5440, 0x2a3a30][variant % 5]);
+  part('Mesh_Torso', geo('btorso', () => new THREE.BoxGeometry(0.7, 0.6, 1.4)), fur, 0, 0.8, 0, body);
+  part('Mesh_Head', geo('bhead', () => new THREE.BoxGeometry(0.45, 0.42, 0.5)), fur, 0, 1.0, 0.85, body);
+  const lg = geo('bleg', () => new THREE.BoxGeometry(0.18, 0.55, 0.18));
+  for (const [l, x, z] of [['ArmL', 0.25, 0.5], ['ArmR', -0.25, 0.5], ['LegL', 0.25, -0.5], ['LegR', -0.25, -0.5]]) {
+    const piv = new THREE.Group(); piv.name = 'Pivot_' + l; piv.position.set(x, 0.55, z); body.add(piv);
+    part('Mesh_' + l, lg, fur, 0, -0.27, 0, piv);
+  }
+  root.scale.setScalar([1, 1.3, 1.7][Math.min(2, stage)]);
+  return root;
+}
+
+export function buildEntityMesh(npc, opts = {}) {
+  const beast = !!opts.beast, asset = resolveVisualAsset(beast ? 'beast_' + (opts.kind || 'wolf') : 'human');
+  const tint = opts.tint ?? [0x5a4632, 0x3d4a5a, 0x5a2e2e, 0x3e5a3a, 0x4a3a5a, 0x6a5a3a][(npc.faction | 0) % 6];
+  const root = beast ? buildBeast(npc.beastVar | 0, npc.stage | 0) : buildHuman(tint);
+  root.userData = { entityId: npc.entityId, asset, anim: 'idle', t: 0, morph: 0, effects: 0, injury: 0, tick: tickAnim };
+  if (!beast) applyMorphology(root, npc.rig | 0);
+  return root;
+}
+
+export function applyMorphology(mesh, morphId) {
+  const m = MORPH[Math.max(0, Math.min(RIG_SPEC.morphologies - 1, morphId | 0))], b = mesh.getObjectByName('Body');
+  if (b) b.scale.set(m[0], m[1], m[2]);
+  mesh.userData.morph = morphId;
+  return mesh;
+}
+
+export function applyWeaponPatina(weaponMesh, patina) {
+  const k = Math.max(0, Math.min(255, patina | 0)) / 255;
+  weaponMesh.traverse((o) => {
+    if (!o.isMesh) return;
+    if (!o.userData.ownMat) { o.material = o.material.clone(); o.userData.ownMat = true; }
+    o.material.color.setRGB(0.75 - k * 0.35, 0.75 - k * 0.42, 0.78 - k * 0.5);
+  });
+  return weaponMesh;
+}
+
+function poolLimb(scene) {
+  if (LIMB_POOL.length < 16) {
+    const o = new THREE.Mesh(geo('limb', () => new THREE.BoxGeometry(0.22, 0.7, 0.22)), mat('skin', 0xb08a6e));
+    o.visible = false; scene.add(o); LIMB_POOL.push(o); return o;
+  }
+  return LIMB_POOL[limbCursor++ & 15];
+}
+
+export function applyDismembermentVisual(mesh, injuryFlags, scene) {
+  const prev = mesh.userData.injury | 0, pros = (injuryFlags >> 6) & 3;
+  RIG_SPEC.limbs.forEach((l, i) => {
+    const lost = (injuryFlags >> i) & 1, m = mesh.getObjectByName('Mesh_' + l);
+    if (!m) return;
+    m.visible = !lost;
+    const st = mesh.getObjectByName('Mesh_Stump_' + l), pr = mesh.getObjectByName('Mesh_Prosthetic_' + l);
+    if (st) st.visible = !!lost && !pros;
+    if (pr) pr.visible = !!lost && pros > 0;
+    if (lost && !((prev >> i) & 1) && scene) {
+      const p = poolLimb(scene); p.visible = true;
+      p.position.set(mesh.position.x + 0.6, 0.12, mesh.position.z + 0.3); p.rotation.set(0, i, Math.PI / 2);
+    }
+  });
+  const head = mesh.getObjectByName('Mesh_Head');
+  if (head) head.visible = !((injuryFlags >> 4) & 1);
+  mesh.userData.injury = injuryFlags;
+  return mesh;
+}
+
+export function spawnBloodDecal(scene, x, z, goreLevel = 1) {
+  if (!goreLevel) return null;
+  let d;
+  if (DECALS.length < 48) {
+    d = new THREE.Mesh(geo('decal', () => new THREE.CircleGeometry(0.6, 8).rotateX(-Math.PI / 2)), new THREE.MeshBasicMaterial({ color: 0x3a0606, transparent: true, opacity: 0.8, depthWrite: false }));
+    scene.add(d); DECALS.push(d);
+  } else d = DECALS[decalCursor++ % 48];
+  d.position.set(x, 0.52, z); d.scale.setScalar(0.6 + goreLevel * 0.4); d.visible = true;
+  return d;
+}
+
+export function playWakeUp(mesh) { mesh.userData.anim = 'wake'; mesh.userData.t = 0; return 2.5; }
+
+export function playAction(mesh, name) { mesh.userData.anim = name || 'idle'; mesh.userData.t = 0; return mesh; }
+
+export function playSpell(mesh, spellKey, scene) {
+  if (mesh.userData.effects >= 4 || !scene) return null;
+  const col = { fire: 0xff6a20, frost: 0x80c8ff, storm: 0xd0d0ff, poison: 0x70c040, blood: 0xa01010, light: 0xfff0b0 }[String(spellKey).split('_')[1]] || 0xffffff;
+  let fx = FX.find((f) => !f.visible);
+  if (!fx) {
+    if (FX.length >= 16) return null;
+    fx = new THREE.Mesh(geo('fx', () => new THREE.IcosahedronGeometry(0.35, 0)), new THREE.MeshBasicMaterial({ color: col, transparent: true }));
+    scene.add(fx); FX.push(fx);
+  }
+  fx.material.color.setHex(col); fx.material.opacity = 1; fx.visible = true; fx.scale.setScalar(1);
+  fx.position.set(mesh.position.x, 1.6, mesh.position.z); fx.userData.life = 0.8; fx.userData.owner = mesh;
+  mesh.userData.effects++;
+  playAction(mesh, 'cast');
+  return fx;
+}
+
+function tickAnim(dt, mesh) {
+  const u = mesh.userData, body = mesh.children[0];
+  u.t += dt;
+  const pv = u.piv || (u.piv = ['ArmL', 'ArmR', 'LegL', 'LegR'].map((l) => body.getObjectByName('Pivot_' + l)));
+  const aL = pv[0], aR = pv[1], lL = pv[2], lR = pv[3];
+  const w = Math.sin(u.t * 10) * 0.6;
+  if (u.anim === 'walk') { lL.rotation.x = w; lR.rotation.x = -w; aL.rotation.x = -w * 0.7; aR.rotation.x = w * 0.7; }
+  else if (u.anim === 'attack') { aR.rotation.x = -2.2 + Math.min(1, u.t * 4) * 2.6; if (u.t > 0.4) u.anim = 'idle'; }
+  else if (u.anim === 'hit') { body.rotation.x = -0.25 * Math.max(0, 1 - u.t * 4); if (u.t > 0.25) u.anim = 'idle'; }
+  else if (u.anim === 'die') { body.rotation.x = Math.max(-Math.PI / 2, -u.t * 4); body.position.y = Math.max(-0.6, -u.t); }
+  else if (u.anim === 'wake') { const k = Math.min(1, u.t / 2.5); body.rotation.x = -Math.PI / 2 * (1 - k); if (k >= 1) u.anim = 'idle'; }
+  else if (u.anim === 'cast') { aL.rotation.x = aR.rotation.x = -1.6; if (u.t > 0.6) u.anim = 'idle'; }
+  else { lL.rotation.x *= 0.8; lR.rotation.x *= 0.8; aL.rotation.x *= 0.8; aR.rotation.x *= 0.8; body.rotation.x *= 0.8; body.position.y = Math.sin(u.t * 2) * 0.01; }
+  for (const fx of FX) {
+    if (!fx.visible || fx.userData.owner !== mesh) continue;
+    fx.userData.life -= dt; fx.scale.setScalar(1 + (0.8 - fx.userData.life) * 2); fx.material.opacity = Math.max(0, fx.userData.life / 0.8);
+    if (fx.userData.life <= 0) { fx.visible = false; u.effects = Math.max(0, u.effects - 1); }
+  }
+}

@@ -1,0 +1,135 @@
+// www/src/building.js — Établis, modules (murs/portes/toits/meubles), 6 pièges, DT/feu/gravats, réparation.
+import { TRAPS } from './data_world.js';
+import { RECIPES } from './data_gear.js';
+import { getNpc, setNpc, nextItemUid } from './state.js';
+import { getCell, setCell } from './grid.js';
+
+const MOD = {
+  wall_wood: { hp: 120, dt: 4, burn: true, block: true, cover: 2 }, wall_stone: { hp: 300, dt: 10, burn: false, block: true, cover: 2 },
+  door_wood: { hp: 80, dt: 3, burn: true, block: true, cover: 2, door: true }, roof: { hp: 60, dt: 2, burn: true, roof: true },
+  bed: { hp: 40, dt: 1, burn: true, furniture: true }, table: { hp: 40, dt: 1, burn: true, furniture: true, cover: 1 },
+  chest: { hp: 60, dt: 2, burn: true, furniture: true }, forge_master: { hp: 400, dt: 12, burn: false, block: true, rebuild: true },
+  mill: { hp: 260, dt: 6, burn: true, block: true, rebuild: true }, campfire: { hp: 20, dt: 0, burn: false, light: true }
+};
+const FLAG_OCC = 1 << 20, FLAG_INT = 1 << 21, FLAG_INTERIOR = 1 << 23;
+const ext = (s, i) => s.ext[i] || (s.ext[i] = { perks: [], traits: [], inv: {}, gear: { weapon: 'fists', armor: null }, spells: {}, points: 0 });
+
+function consume(inv, inp) {
+  for (const k in inp) if ((inv[k] | 0) < inp[k]) return false;
+  for (const k in inp) inv[k] -= inp[k];
+  return true;
+}
+
+export function craftAtBench(s, idx, bench, recipeKey) {
+  const r = RECIPES[recipeKey];
+  if (!r || (r.bench !== bench && r.bench !== 'hand')) return { ok: false, reason: 'bench' };
+  const e = ext(s, idx);
+  if (!consume(e.inv, r.inp)) return { ok: false, reason: 'materials' };
+  e.inv[r.out] = (e.inv[r.out] | 0) + 1;
+  s.events.push({ t: 'crafted', idx, out: r.out, tick: s.tick });
+  return { ok: true, out: r.out };
+}
+
+export function placeModule(s, idx, kind, x, y, opts = {}) {
+  const def = MOD[kind];
+  if (!def) return { ok: false, reason: 'kind' };
+  const e = ext(s, idx), free = opts.free === true;
+  if (!free && (e.inv[kind] | 0) < 1) return { ok: false, reason: 'missing' };
+  const v = getCell(s.grid, x, y);
+  if ((v & FLAG_OCC) && !def.roof) return { ok: false, reason: 'occupied' };
+  if ((v & 15) === 4) return { ok: false, reason: 'water' };
+  if (s.structures.length >= 255) return { ok: false, reason: 'cap' };
+  if (!free) e.inv[kind]--;
+  const st = { uid: nextItemUid(s), kind, x, y, hp: def.hp, max: def.hp, dt: def.dt, fire: 0, open: false, locked: !!opts.locked, broken: false, owner: idx };
+  s.structures.push(st);
+  const sidx = s.structures.length;
+  let nv = v;
+  if (def.block) nv = (nv | FLAG_OCC) >>> 0;
+  if (def.cover) nv = ((nv & ~(3 << 10)) | (def.cover << 10)) >>> 0;
+  if (def.door || def.furniture || def.light) nv = (nv | FLAG_INT) >>> 0;
+  if (!def.roof) nv = ((nv & 0x00ffffff) | (sidx << 24)) >>> 0;
+  setCell(s.grid, x, y, nv);
+  if (def.roof) checkRoof(s, x, y);
+  s.events.push({ t: 'placed', kind, x, y, tick: s.tick });
+  return { ok: true, uid: st.uid, sidx };
+}
+
+export function placeTrap(s, idx, trapKey, x, y) {
+  const tr = TRAPS.find((t) => t.key === trapKey), e = ext(s, idx);
+  if (!tr) return { ok: false, reason: 'kind' };
+  if ((e.inv[trapKey] | 0) < 1) return { ok: false, reason: 'missing' };
+  const v = getCell(s.grid, x, y);
+  if (v & FLAG_OCC) return { ok: false, reason: 'occupied' };
+  e.inv[trapKey]--;
+  const st = { uid: nextItemUid(s), kind: 'trap', trap: trapKey, x, y, hp: 10, max: 10, dt: 0, armed: true, owner: idx };
+  s.structures.push(st);
+  if (trapKey === 'oil_slick') setCell(s.grid, x, y, ((v & ~0xff000070) | (3 << 4) | (60 << 24)) >>> 0);
+  return { ok: true, uid: st.uid };
+}
+
+function triggerTraps(s, victimIdx) {
+  const n = getNpc(s, victimIdx);
+  for (const st of s.structures) {
+    if (st.kind !== 'trap' || !st.armed || st.x !== n.gridX || st.y !== n.gridY || st.owner === victimIdx) continue;
+    const tr = TRAPS.find((t) => t.key === st.trap);
+    st.armed = false;
+    setNpc(s, victimIdx, { hp: Math.max(0, n.hp - tr.dmg), injuryFlags: tr.cripple ? n.injuryFlags | 32 : n.injuryFlags });
+    s.events.push({ t: 'trap', trap: st.trap, idx: victimIdx, tick: s.tick });
+    return tr;
+  }
+  return null;
+}
+placeTrap.trigger = triggerTraps;
+
+export function damageModule(s, uid, dmg, fire = false) {
+  const st = s.structures.find((m) => m.uid === uid);
+  if (!st || st.broken) return null;
+  const def = MOD[st.kind] || { burn: false };
+  const eff = Math.max(1, Math.floor(dmg) - st.dt);
+  st.hp -= eff;
+  if (fire && def.burn) st.fire = Math.max(st.fire, 6);
+  if (st.hp <= 0) {
+    st.hp = 0; st.broken = true;
+    const v = getCell(s.grid, st.x, st.y);
+    setCell(s.grid, st.x, st.y, ((v & ~FLAG_OCC & ~(3 << 10) & ~0xff00000f) | 3 | (1 << 10)) >>> 0); // gravats = roche + couvert léger
+    s.events.push({ t: 'collapse', kind: st.kind, x: st.x, y: st.y, tick: s.tick });
+  }
+  return st;
+}
+
+damageModule.stepFires = function stepFires(s) {
+  for (const st of s.structures) {
+    if (st.fire > 0 && !st.broken) {
+      st.fire--; damageModule(s, st.uid, 25);
+      if (s.weather === 2) st.fire = Math.max(0, st.fire - 2);
+    }
+  }
+};
+
+export function repairModule(s, idx, uid) {
+  const st = s.structures.find((m) => m.uid === uid), e = ext(s, idx);
+  if (!st) return { ok: false, reason: 'none' };
+  const mat = st.kind === 'wall_stone' || st.kind === 'forge_master' ? 'stone_block' : 'plank';
+  if ((e.inv[mat] | 0) < 1) return { ok: false, reason: 'materials' };
+  e.inv[mat]--;
+  st.hp = Math.min(st.max, st.hp + Math.ceil(st.max * 0.35)); st.fire = 0;
+  if (st.broken && st.hp >= st.max * 0.5 && (MOD[st.kind] || {}).rebuild !== false) {
+    st.broken = false;
+    const v = getCell(s.grid, st.x, st.y), def = MOD[st.kind] || {};
+    setCell(s.grid, st.x, st.y, ((v & ~0xf) | 1 | (def.block ? FLAG_OCC : 0)) >>> 0);
+  }
+  return { ok: true, hp: st.hp };
+}
+
+export function checkRoof(s, x, y) {
+  let walls = 0;
+  const roof = s.structures.some((m) => m.kind === 'roof' && !m.broken && Math.abs(m.x - x) <= 2 && Math.abs(m.y - y) <= 2);
+  for (const m of s.structures) {
+    if (m.broken || !MOD[m.kind] || !MOD[m.kind].block) continue;
+    if (Math.abs(m.x - x) <= 3 && Math.abs(m.y - y) <= 3) walls++;
+  }
+  const inside = roof && walls >= 6;
+  const v = getCell(s.grid, x, y);
+  setCell(s.grid, x, y, inside ? (v | FLAG_INTERIOR) >>> 0 : (v & ~FLAG_INTERIOR) >>> 0);
+  return inside;
+}

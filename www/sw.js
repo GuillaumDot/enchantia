@@ -1,0 +1,24 @@
+// www/sw.js — Offline-first : cache relatif (GitHub Pages /enchantia/www/ et Capacitor).
+const CACHE = 'enchantia-v21.0.0';
+const MODULES = ['main', 'sim_worker', 'state', 'grid', 'data_world', 'data_gear', 'progression', 'combat', 'crafting', 'building',
+  'ecology', 'domain', 'explore', 'family', 'locations', 'life', 'lan', 'save', 'native_bridge', 'render3d', 'anim3d', 'ui_hud',
+  'ui_menus', 'ui_views', 'bridge_pvp'];
+const ASSETS = ['./', './index.html', './manifest.json', './icon-192.png', './icon-512.png', './privacy.html', './vendor/three.module.min.js',
+  ...MODULES.map((m) => `./src/${m}.js`)];
+
+self.addEventListener('install', (e) => {
+  e.waitUntil(caches.open(CACHE).then((c) => c.addAll(ASSETS)).then(() => self.skipWaiting()));
+});
+
+self.addEventListener('activate', (e) => {
+  e.waitUntil(caches.keys().then((ks) => Promise.all(ks.filter((k) => k !== CACHE).map((k) => caches.delete(k)))).then(() => self.clients.claim()));
+});
+
+self.addEventListener('fetch', (e) => {
+  const req = e.request;
+  if (req.method !== 'GET' || new URL(req.url).origin !== self.location.origin) return; // le Pont Zone 5 n'est jamais mis en cache
+  e.respondWith(fetch(req).then((res) => { // réseau d'abord (déploiements GitHub Pages visibles tout de suite), cache hors-ligne
+    if (res.ok) { const copy = res.clone(); caches.open(CACHE).then((c) => c.put(req, copy)); }
+    return res;
+  }).catch(() => caches.match(req, { ignoreSearch: true })));
+});

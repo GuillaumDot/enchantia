@@ -1,0 +1,148 @@
+// www/src/state.js — Cœur headless : NpcHotState 64B, Mulberry32, intents, snapshot, événements.
+import { MATH_CAPS } from './data_world.js';
+import { createChunkCache } from './grid.js';
+
+export const NPC_STRIDE_64 = 64;
+const FL = MATH_CAPS.FLAGS;
+// [nom, offset, type] : 8=u8, 16=u16, -16=i16, 32=u32
+const FIELDS = [
+  ['entityId', 0, 32], ['gridX', 4, -16], ['gridY', 6, -16], ['zone', 8, 8], ['subZone', 9, 8], ['faction', 10, 8], ['role', 11, 8],
+  ['aiState', 12, 8], ['posture', 13, 8], ['rig', 14, 8], ['footprint', 15, 8], ['hp', 16, 16], ['maxHp', 18, 16],
+  ['hunger', 20, 8], ['thirst', 21, 8], ['cold', 22, 8], ['fatigue', 23, 8], ['moral', 24, 8], ['loyalty', 25, 8],
+  ['stage', 26, 8], ['beastVar', 27, 8], ['actionAnim', 28, 8], ['animVar', 29, 8], ['disease', 30, 8], ['injuryFlags', 31, 8],
+  ['bitFlags', 32, 32], ['copper', 36, 32], ['carryGrams', 40, 32], ['targetId', 44, 32], ['stateTimer', 48, 16],
+  ['bountyOrDebt', 50, 16], ['level', 52, 8], ['primaryDisc', 53, 8], ['secondaryDisc', 54, 8], ['domainId', 55, 8],
+  ['dread', 56, 8], ['esteem', 57, 8], ['bodyFat', 58, 8], ['bodyFitness', 59, 8], ['intox', 60, 8], ['lanOwner', 61, 8],
+  ['householdId', 62, 8], ['ageLife', 63, 8]
+];
+const BY_NAME = Object.create(null);
+for (const f of FIELDS) BY_NAME[f[0]] = f;
+
+function rd(dv, o, t) {
+  return t === 8 ? dv.getUint8(o) : t === 16 ? dv.getUint16(o, true) : t === -16 ? dv.getInt16(o, true) : dv.getUint32(o, true);
+}
+function wr(dv, o, t, v) {
+  v = Number.isFinite(v) ? Math.trunc(v) : 0;
+  if (t === 8) dv.setUint8(o, v < 0 ? 0 : v > 255 ? 255 : v);
+  else if (t === 16) dv.setUint16(o, v < 0 ? 0 : v > 65535 ? 65535 : v, true);
+  else if (t === -16) dv.setInt16(o, v < -32768 ? -32768 : v > 32767 ? 32767 : v, true);
+  else dv.setUint32(o, v >>> 0, true);
+}
+
+export function createPrng(seed) {
+  let a = seed >>> 0;
+  return function mulberry32() {
+    a = (a + 0x6D2B79F5) >>> 0;
+    let t = a;
+    t = Math.imul(t ^ (t >>> 15), t | 1);
+    t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  };
+}
+
+export function hash2D(x, y, seed) {
+  let h = (seed ^ Math.imul(x | 0, 0x27d4eb2d) ^ Math.imul(y | 0, 0x165667b1)) >>> 0;
+  h = Math.imul(h ^ (h >>> 15), 0x85ebca6b);
+  h = Math.imul(h ^ (h >>> 13), 0xc2b2ae35);
+  return (h ^ (h >>> 16)) >>> 0;
+}
+
+export function createWorldState(seed = 1, cap = 768) {
+  const buf = new ArrayBuffer(cap * NPC_STRIDE_64);
+  return {
+    version: 21, seed: seed >>> 0, cap, npcBuf: buf, dv: new DataView(buf), npcCount: 0, playerIdx: -1,
+    tick: 0, minute: 6 * 60, day: 1, season: 0, year: 1, weather: 0, rng: createPrng(seed ^ 0xA5A5A5A5),
+    grid: createChunkCache(seed, 16), itemUid: 0, ext: [], items: [], structures: [], fields: [], pens: [], domains: [],
+    pins: [], fog: new Uint8Array(2048), guide: { herb: 0, beast: 0 }, milestones: 0, combat: null, uses: new Map(),
+    memory: new Map(), locations: null, nodes: null, lan: null, settings: { gore: 1, tier: 1, shake: true },
+    handlers: Object.create(null), blocked: null, events: [], eventsSpare: [], layout: BY_NAME,
+    snap: { tick: 0, day: 0, minute: 0, count: 0, pos: new Float32Array(cap * 3), meta: new Uint32Array(cap * 2) }
+  };
+}
+
+export function getNpc(s, idx, out = {}) {
+  const base = idx * NPC_STRIDE_64, dv = s.dv;
+  for (let i = 0; i < FIELDS.length; i++) { const f = FIELDS[i]; out[f[0]] = rd(dv, base + f[1], f[2]); }
+  out.idx = idx;
+  return out;
+}
+
+export function setNpc(s, idx, patch) {
+  const base = idx * NPC_STRIDE_64, dv = s.dv;
+  for (const k in patch) { const f = BY_NAME[k]; if (f) wr(dv, base + f[1], f[2], patch[k]); }
+}
+
+export function nextItemUid(s) { s.itemUid = (s.itemUid + 1) >>> 0; return s.itemUid; }
+
+function emit(s, type, data) { data.t = type; data.tick = s.tick; s.events.push(data); return data; }
+
+function spawn(s, p) {
+  if (s.npcCount >= s.cap) return -1;
+  const idx = s.npcCount++;
+  new Uint8Array(s.npcBuf, idx * NPC_STRIDE_64, NPC_STRIDE_64).fill(0);
+  setNpc(s, idx, { entityId: idx + 1, hp: 80, maxHp: 80, moral: 128, loyalty: 128, ageLife: 3, level: 1, bodyFat: 100, bodyFitness: 100, ...p });
+  setNpc(s, idx, { bitFlags: (p.bitFlags || 0) | FL.ALIVE });
+  if (p.bitFlags & FL.PLAYER && s.playerIdx < 0) s.playerIdx = idx;
+  emit(s, 'spawn', { idx });
+  return idx;
+}
+
+function move(s, it) {
+  const dv = s.dv, b = it.idx * NPC_STRIDE_64;
+  const x = dv.getInt16(b + 4, true), y = dv.getInt16(b + 6, true);
+  const nx = it.x ?? x + (it.dx | 0), ny = it.y ?? y + (it.dy | 0);
+  if (Math.abs(nx - x) > 1 || Math.abs(ny - y) > 1) return emit(s, 'reject', { reason: 'step', idx: it.idx });
+  if (s.blocked && s.blocked(nx, ny, it.idx)) return emit(s, 'reject', { reason: 'blocked', idx: it.idx });
+  dv.setInt16(b + 4, nx, true); dv.setInt16(b + 6, ny, true);
+  return emit(s, 'move', { idx: it.idx, x: nx, y: ny });
+}
+
+export function dispatchIntent(s, intent) {
+  if (!intent || typeof intent.type !== 'string') return null;
+  switch (intent.type) {
+    case 'spawn': return spawn(s, intent.npc || {});
+    case 'move': return move(s, intent);
+    case 'wait': s.tick++; return emit(s, 'wait', { idx: intent.idx | 0 });
+    default: {
+      const h = s.handlers[intent.type];
+      if (!h) return emit(s, 'reject', { reason: 'unknown', type: intent.type });
+      const r = h(s, intent);
+      emit(s, 'intent', { type: intent.type, ok: r !== null && r !== false && !(r && r.ok === false) });
+      return r;
+    }
+  }
+}
+
+export function getRenderSnapshot(s) {
+  const sn = s.snap, dv = s.dv, pos = sn.pos, meta = sn.meta;
+  sn.tick = s.tick; sn.day = s.day; sn.minute = s.minute; sn.count = s.npcCount;
+  for (let i = 0; i < s.npcCount; i++) {
+    const b = i * NPC_STRIDE_64;
+    pos[i * 3] = dv.getInt16(b + 4, true) * MATH_CAPS.CELL_M;
+    pos[i * 3 + 1] = 0;
+    pos[i * 3 + 2] = dv.getInt16(b + 6, true) * MATH_CAPS.CELL_M;
+    meta[i * 2] = dv.getUint32(b, true);
+    meta[i * 2 + 1] = dv.getUint8(b + 14) | (dv.getUint8(b + 13) << 8) | (dv.getUint8(b + 28) << 16) | ((dv.getUint32(b + 32, true) & 0xff) << 24);
+  }
+  return sn;
+}
+
+export function drainSimEvents(s) {
+  const out = s.events;
+  s.events = s.eventsSpare;
+  s.events.length = 0;
+  s.eventsSpare = out;
+  return out;
+}
+
+function gate(s, userIdx, targetIdx, key) {
+  const d = s.dv, lu = d.getUint8(userIdx * 64 + 52), lt = d.getUint8(targetIdx * 64 + 52);
+  const dummy = (d.getUint32(targetIdx * 64 + 32, true) & FL.DUMMY) !== 0;
+  if (lt < lu - MATH_CAPS.THREAT_GAP && !dummy) return false;
+  const k = userIdx + ':' + key, n = s.uses.get(k) || 0;
+  if (n >= MATH_CAPS.THREAT_USES) return false;
+  s.uses.set(k, n + 1);
+  return dummy ? 'dummy' : true;
+}
+export function recordWeaponUse(s, userIdx, targetIdx, weaponKey) { return gate(s, userIdx, targetIdx, 'w' + weaponKey); }
+export function recordSpellUse(s, userIdx, targetIdx, spellKey) { return gate(s, userIdx, targetIdx, 's' + spellKey); }

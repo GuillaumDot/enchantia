@@ -1,0 +1,180 @@
+// www/src/save.js — IStorageAdapter : Seed-Delta TLV v21, Dual-Slot A/B + CRC32 (< 90 Ko), .enc, SafeSpawn, Succession.
+import { MATH_CAPS } from './data_world.js';
+import { WEAPON_MATRIX, ARMOR_MATRIX } from './data_gear.js';
+import { createWorldState, getNpc, setNpc, createPrng, NPC_STRIDE_64 } from './state.js';
+import { getCell, checkClearance } from './grid.js';
+
+const FL = MATH_CAPS.FLAGS, VERSION = 21, MAGIC = 0x31434e45; // 'ENC1'
+const GEAR_KEYS = [...Object.keys(WEAPON_MATRIX), ...Object.keys(ARMOR_MATRIX)];
+const T = { META: 1, NPCS: 2, EDITS: 3, FORGED: 4, RAW: 5, DICT: 6, JSON: 7, FOG: 8 };
+let CRC_T = null;
+
+export function calcCrc32(bytes, len = bytes.length) {
+  if (!CRC_T) { CRC_T = new Uint32Array(256); for (let n = 0; n < 256; n++) { let c = n; for (let k = 0; k < 8; k++) c = c & 1 ? 0xEDB88320 ^ (c >>> 1) : c >>> 1; CRC_T[n] = c >>> 0; } }
+  let c = 0xFFFFFFFF;
+  for (let i = 0; i < len; i++) c = CRC_T[(c ^ bytes[i]) & 0xff] ^ (c >>> 8);
+  return (c ^ 0xFFFFFFFF) >>> 0;
+}
+
+function encode(s, seq) {
+  const parts = [], dict = [], dIdx = new Map(), raw = [];
+  const push = (tag, u8) => parts.push([tag, u8]);
+  const meta = new DataView(new ArrayBuffer(40));
+  [[0, s.seed], [4, s.tick], [8, s.day], [12, s.itemUid], [16, s.cap]].forEach(([o, v]) => meta.setUint32(o, v >>> 0, true));
+  meta.setUint16(20, s.minute, true); meta.setUint8(22, s.season); meta.setUint8(23, s.weather); meta.setUint16(24, s.year, true);
+  meta.setUint16(26, s.milestones, true); meta.setInt16(28, s.playerIdx, true); meta.setUint16(30, s.npcCount, true);
+  meta.setUint8(32, s.guide.herb); meta.setUint8(33, s.guide.beast);
+  push(T.META, new Uint8Array(meta.buffer));
+  push(T.NPCS, new Uint8Array(s.npcBuf.slice(0, s.npcCount * NPC_STRIDE_64)));
+  const ed = new DataView(new ArrayBuffer(s.grid.edits.size * 8)); let o = 0;
+  for (const [k, v] of s.grid.edits) { ed.setUint32(o, k, true); ed.setUint32(o + 4, v, true); o += 8; }
+  push(T.EDITS, new Uint8Array(ed.buffer));
+  const items = s.items.slice(-MATH_CAPS.FORGED_CAP), fd = new DataView(new ArrayBuffer(items.length * 12));
+  items.forEach((it, i) => {
+    const b = i * 12; fd.setUint16(b, Math.max(0, GEAR_KEYS.indexOf(it.key)), true); fd.setUint8(b + 2, it.q); fd.setUint8(b + 3, it.stage);
+    fd.setUint8(b + 4, Math.min(255, it.xp)); fd.setUint8(b + 5, it.patina); fd.setInt16(b + 6, it.owner, true); fd.setUint32(b + 8, it.mark >>> 0, true);
+  });
+  push(T.FORGED, new Uint8Array(fd.buffer));
+  const ext = s.ext.map((e, ei) => {
+    if (!e) return 0;
+    const { inv, ...rest } = e;
+    for (const k in inv) {
+      if (!(inv[k] > 0)) continue;
+      if (!dIdx.has(k)) { if (dict.length >= 255) continue; dIdx.set(k, dict.length); dict.push(k); }
+      raw.push([ei, dIdx.get(k), Math.min(65535, inv[k])]);
+    }
+    return rest;
+  });
+  const rv = new DataView(new ArrayBuffer(raw.length * 5)); // bruts 5 octets
+  raw.forEach(([i, k, n], j) => { rv.setUint16(j * 5, i, true); rv.setUint8(j * 5 + 2, k); rv.setUint16(j * 5 + 3, n, true); });
+  push(T.DICT, new TextEncoder().encode(dict.join('\n')));
+  push(T.RAW, new Uint8Array(rv.buffer));
+  const json = { ext, structures: s.structures, fields: s.fields, pens: s.pens, domains: s.domains, pins: s.pins, settings: s.settings,
+    nodes: s.nodes && s.nodes.map((n) => [n.pop, Math.round(n.food), Math.round(n.unrest), n.ashTithe]), log: (s.eventLog || []).slice(-8) };
+  push(T.JSON, new TextEncoder().encode(JSON.stringify(json)));
+  push(T.FOG, s.fog);
+  const size = 10 + parts.reduce((a, [, u]) => a + 5 + u.length, 0) + 4, out = new Uint8Array(size), dv = new DataView(out.buffer);
+  dv.setUint32(0, MAGIC, true); dv.setUint16(4, VERSION, true); dv.setUint32(6, seq, true);
+  let p = 10;
+  for (const [tag, u] of parts) { dv.setUint8(p, tag); dv.setUint32(p + 1, u.length, true); out.set(u, p + 5); p += 5 + u.length; }
+  dv.setUint32(p, calcCrc32(out, p), true);
+  return out;
+}
+
+function decode(bytes) {
+  const dv = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength), end = bytes.length - 4;
+  if (bytes.length < 14 || dv.getUint32(0, true) !== MAGIC || dv.getUint16(4, true) !== VERSION) return null;
+  if (calcCrc32(bytes, end) !== dv.getUint32(end, true)) return null;
+  const tags = {};
+  for (let p = 10; p < end;) { const t = dv.getUint8(p), l = dv.getUint32(p + 1, true); tags[t] = bytes.subarray(p + 5, p + 5 + l); p += 5 + l; }
+  const m = new DataView(tags[T.META].slice().buffer);
+  const s = createWorldState(m.getUint32(0, true), m.getUint32(16, true));
+  Object.assign(s, { tick: m.getUint32(4, true), day: m.getUint32(8, true), itemUid: m.getUint32(12, true), minute: m.getUint16(20, true),
+    season: m.getUint8(22), weather: m.getUint8(23), year: m.getUint16(24, true), milestones: m.getUint16(26, true), playerIdx: m.getInt16(28, true),
+    npcCount: m.getUint16(30, true), guide: { herb: m.getUint8(32), beast: m.getUint8(33) } });
+  new Uint8Array(s.npcBuf).set(tags[T.NPCS]);
+  const ed = new DataView(tags[T.EDITS].slice().buffer);
+  for (let o = 0; o < ed.byteLength; o += 8) s.grid.edits.set(ed.getUint32(o, true), ed.getUint32(o + 4, true));
+  const fd = new DataView(tags[T.FORGED].slice().buffer);
+  for (let b = 0; b < fd.byteLength; b += 12) s.items.push({ uid: s.items.length + 1, key: GEAR_KEYS[fd.getUint16(b, true)], q: fd.getUint8(b + 2), stage: fd.getUint8(b + 3),
+    xp: fd.getUint8(b + 4), patina: fd.getUint8(b + 5), owner: fd.getInt16(b + 6, true), mark: fd.getUint32(b + 8, true) });
+  const j = JSON.parse(new TextDecoder().decode(tags[T.JSON]));
+  s.ext = j.ext.map((e) => (e ? { ...e, inv: {} } : undefined));
+  const dict = new TextDecoder().decode(tags[T.DICT]).split('\n'), rv = new DataView(tags[T.RAW].slice().buffer);
+  for (let o = 0; o < rv.byteLength; o += 5) { const e = s.ext[rv.getUint16(o, true)]; if (e) e.inv[dict[rv.getUint8(o + 2)]] = rv.getUint16(o + 3, true); }
+  Object.assign(s, { structures: j.structures, fields: j.fields, pens: j.pens, domains: j.domains, pins: j.pins, settings: j.settings, eventLog: j.log });
+  if (j.nodes) s.savedNodes = j.nodes;
+  s.fog.set(tags[T.FOG]);
+  return { state: s, seq: dv.getUint32(6, true) };
+}
+
+function idb() {
+  return new Promise((res, rej) => {
+    if (typeof indexedDB === 'undefined') return res(null);
+    const r = indexedDB.open('enchantia', 1);
+    r.onupgradeneeded = () => r.result.createObjectStore('slots');
+    r.onsuccess = () => res(r.result); r.onerror = () => rej(r.error);
+  });
+}
+async function slotIO(mode, key, val) {
+  const db = await idb();
+  if (!db) return mode === 'get' ? (globalThis.__encMem || {})[key] : ((globalThis.__encMem = globalThis.__encMem || {})[key] = mode === 'del' ? undefined : val.slice());
+  return new Promise((res, rej) => {
+    const tx = db.transaction('slots', mode === 'get' ? 'readonly' : 'readwrite'), st = tx.objectStore('slots');
+    const r = mode === 'get' ? st.get(key) : mode === 'del' ? st.delete(key) : st.put(val, key);
+    r.onsuccess = () => res(r.result); r.onerror = () => rej(r.error);
+  });
+}
+
+export async function saveLocalTlv(s) {
+  s.saveSeq = (s.saveSeq | 0) + 1;
+  const bytes = encode(s, s.saveSeq), slot = s.saveSeq & 1 ? 'A' : 'B';
+  if (bytes.length > MATH_CAPS.SAVE_MAX_BYTES) s.events.push({ t: 'save_oversize', size: bytes.length, tick: s.tick });
+  await slotIO('put', slot, bytes);
+  return { ok: true, size: bytes.length, slot, bytes };
+}
+
+export async function loadLocalTlv(bytes = null) {
+  if (bytes) { const d = decode(bytes); return d ? d.state : null; }
+  const cands = [await slotIO('get', 'A'), await slotIO('get', 'B')].map((b) => (b ? decode(new Uint8Array(b)) : null)).filter(Boolean);
+  if (!cands.length) return null;
+  cands.sort((a, b) => b.seq - a.seq);
+  cands[0].state.saveSeq = cands[0].seq;
+  return cands[0].state;
+}
+
+function xorStream(bytes) {
+  const r = createPrng(0xE7C4A9), out = new Uint8Array(bytes.length);
+  for (let i = 0; i < bytes.length; i++) out[i] = bytes[i] ^ ((r() * 256) | 0);
+  return out;
+}
+
+export function exportSaveFile(s) {
+  const body = xorStream(encode(s, (s.saveSeq | 0) + 1)), blob = new Blob([body], { type: 'application/octet-stream' });
+  if (typeof document !== 'undefined') {
+    const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = `enchantia_J${s.day}.enc`;
+    document.body.appendChild(a); a.click(); setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 1000);
+  }
+  return body;
+}
+
+export async function importSaveFile(fileOrBytes) {
+  const buf = fileOrBytes instanceof Uint8Array ? fileOrBytes : new Uint8Array(await fileOrBytes.arrayBuffer());
+  const d = decode(xorStream(buf));
+  return d ? d.state : null;
+}
+
+export function resolveSafeSpawn(s, x, y) {
+  const winter = s.season === 1;
+  if (winter) { // WinterSpawnSafety : abri ou feu le plus proche
+    const shelter = s.structures.find((m) => (m.kind === 'campfire' || m.kind === 'bed') && !m.broken);
+    if (shelter) { x = shelter.x + 1; y = shelter.y; }
+  }
+  for (let r = 0; r < 60; r++) for (let dy = -r; dy <= r; dy++) for (let dx = -r; dx <= r; dx++) {
+    if (Math.max(Math.abs(dx), Math.abs(dy)) !== r) continue;
+    const v = getCell(s.grid, x + dx, y + dy);
+    if (winter && (v & 15) === 7) continue;
+    if (checkClearance(s.grid, x + dx, y + dy, MATH_CAPS.CLEARANCE)) return { x: x + dx, y: y + dy };
+  }
+  return { x, y };
+}
+
+export async function resetCampaign() { await slotIO('del', 'A'); await slotIO('del', 'B'); return true; }
+
+export function handleSuccession(s, deadIdx) {
+  const dead = getNpc(s, deadIdx), e = s.ext[deadIdx] || {};
+  const pick = (list) => list.find((i) => i != null && i >= 0 && (getNpc(s, i).bitFlags & FL.ALIVE) && (getNpc(s, i).ageLife & 7) >= 3);
+  const dom = s.domains.find((d) => d.owner === deadIdx);
+  const heir = pick(e.children || []) ?? pick([e.spouse]) ?? (dom ? pick(dom.employees.map((m) => m.idx)) : undefined);
+  if (heir == null) { s.events.push({ t: 'dynasty_end', tick: s.tick }); return { ok: false, permadeath: true }; }
+  const h = getNpc(s, heir);
+  setNpc(s, heir, { bitFlags: h.bitFlags | FL.PLAYER, copper: h.copper + dead.copper, lanOwner: dead.lanOwner });
+  setNpc(s, deadIdx, { bitFlags: dead.bitFlags & ~FL.PLAYER, copper: 0 });
+  if (dom) dom.owner = heir;
+  if (s.playerIdx === deadIdx) s.playerIdx = heir;
+  const gen = (e.generation | 0) + 1;
+  (s.ext[heir] || (s.ext[heir] = { perks: [], traits: [], inv: {}, gear: { weapon: 'fists', armor: null }, spells: {}, points: 0 })).generation = gen;
+  if (gen >= 2) s.milestones |= 128;
+  s.events.push({ t: 'succession', from: deadIdx, to: heir, tick: s.tick });
+  return { ok: true, heir };
+}

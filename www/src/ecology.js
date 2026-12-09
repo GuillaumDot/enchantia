@@ -1,0 +1,165 @@
+// www/src/ecology.js — Cultures x sols (terroir), hiver/châssis, péremption & affinage, élevage, pêche, mine/grisou, ateliers.
+import { MATH_CAPS, CROPS, LIVESTOCK, ORES } from './data_world.js';
+import { COOKING_MATRIX } from './data_gear.js';
+import { getNpc, setNpc, hash2D } from './state.js';
+import { getCell, setCell } from './grid.js';
+
+const FL = MATH_CAPS.FLAGS;
+const ext = (s, i) => s.ext[i] || (s.ext[i] = { perks: [], traits: [], inv: {}, gear: { weapon: 'fists', armor: null }, spells: {}, points: 0 });
+const isWinter = (s) => s.season === 1;
+const STATIONS = { forge: 'bodyFitness', dummy: 'bodyFitness', archery: 'level', library: 'level', loom: 'bodyFat' };
+
+function soilOf(s, x, y) { return hash2D(x >> 3, y >> 3, s.seed ^ 0x5011) & 3; }
+
+export function stepDayEcology(s) {
+  const winter = isWinter(s);
+  for (const f of s.fields) {
+    if (!f.crop && f.crop !== 0) continue;
+    if (f.stage >= 1) continue;
+    if (winter && !f.chassis) { f.frost = (f.frost | 0) + 1; if (f.frost > 2) { f.crop = null; f.stage = 0; } continue; }
+    const c = CROPS[f.crop], terroir = c.soil[f.soil];
+    const water = f.water > 0 ? 1 : 0.35;
+    f.stage = Math.min(1, f.stage + (terroir * water * (winter ? 0.5 : 1)) / c.days);
+    f.water = Math.max(0, f.water - (s.weather === 2 ? 0 : 1));
+    if (s.weather === 2) f.water = 2;
+  }
+  for (const p of s.pens) {
+    const L = LIVESTOCK[p.kind];
+    if (p.fed > 0) { p.fed--; p.health = Math.min(100, p.health + 2); p.stock = (p.stock | 0) + p.count; }
+    else { p.health -= winter ? 12 : 6; if (p.health <= 0 && p.count > 0) { p.count--; p.health = 40; } }
+    p.yieldKey = L.yield;
+  }
+  s.grid.winter = winter;
+  return s.fields.length;
+}
+
+export function stepSpoilage(s) {
+  let spoiled = 0;
+  for (const e of s.ext) {
+    if (!e || !e.perish) continue;
+    for (const k in e.perish) {
+      const m = COOKING_MATRIX[k] || {};
+      if (m.affine && e.cellar) { e.perish[k] += 1; e.aged = e.aged || {}; e.aged[k] = (e.aged[k] | 0) + 1; continue; } // Affinage cave
+      if (s.day >= e.perish[k]) {
+        if ((e.inv[k] | 0) > 0) { e.inv[k]--; spoiled++; e.inv.rot = (e.inv.rot | 0) + 1; }
+        if ((e.inv[k] | 0) <= 0) delete e.perish[k]; else e.perish[k] = s.day + (m.spoilDays || 3);
+      }
+    }
+  }
+  return spoiled;
+}
+
+export function stepAging(s) {
+  for (let i = 0; i < s.npcCount; i++) {
+    const n = getNpc(s, i);
+    if (!(n.bitFlags & FL.ALIVE)) continue;
+    const e = ext(s, i);
+    e.ageDays = (e.ageDays | 0) + 1;
+    const hungry = n.hunger > 180, active = n.fatigue > 60;
+    setNpc(s, i, {
+      bodyFat: n.bodyFat + (hungry ? -2 : n.hunger < 40 ? 1 : 0),
+      bodyFitness: n.bodyFitness + (active ? 1 : -1) - ((n.ageLife & 7) === 4 ? 1 : 0)
+    });
+  }
+}
+
+export function farmAction(s, idx, x, y, action, cropIdx = 0) {
+  const v = getCell(s.grid, x, y), surf = v & 15;
+  let f = s.fields.find((q) => q.x === x && q.y === y);
+  if (action === 'till') {
+    if (surf !== 0 && surf !== 1) return { ok: false, reason: 'soil' };
+    setCell(s.grid, x, y, ((v & ~15) | 5) >>> 0);
+    if (!f) s.fields.push(f = { x, y, soil: soilOf(s, x, y), crop: null, stage: 0, water: 0, chassis: false, frost: 0 });
+    return { ok: true };
+  }
+  if (!f) return { ok: false, reason: 'not_tilled' };
+  const e = ext(s, idx);
+  if (action === 'sow') {
+    const seed = CROPS[cropIdx].key + '_seed';
+    if (f.crop !== null) return { ok: false, reason: 'busy' };
+    if ((e.inv[seed] | 0) < 1) return { ok: false, reason: 'no_seed' };
+    e.inv[seed]--; f.crop = cropIdx; f.stage = 0; f.frost = 0;
+    return { ok: true };
+  }
+  if (action === 'water') { f.water = 3; return { ok: true }; }
+  if (action === 'chassis') { if ((e.inv.plank | 0) < 2) return { ok: false, reason: 'materials' }; e.inv.plank -= 2; f.chassis = true; return { ok: true }; }
+  if (action === 'harvest') {
+    if (f.crop === null || f.stage < 1) return { ok: false, reason: 'unripe' };
+    const c = CROPS[f.crop], bonus = e.perks.includes('green_thumb') ? 1.2 : 1;
+    const kg = Math.max(1, Math.round(c.kg * c.soil[f.soil] * bonus));
+    e.inv[c.key] = (e.inv[c.key] | 0) + kg; e.inv[c.key + '_seed'] = (e.inv[c.key + '_seed'] | 0) + 1;
+    (e.perish || (e.perish = {}))[c.key] = s.day + 12;
+    f.crop = null; f.stage = 0;
+    return { ok: true, kg, terroir: c.soil[f.soil] };
+  }
+  return { ok: false, reason: 'action' };
+}
+
+export function tendLivestock(s, idx, penId, action = 'feed') {
+  const p = s.pens[penId], e = ext(s, idx);
+  if (!p) return { ok: false, reason: 'pen' };
+  const L = LIVESTOCK[p.kind];
+  if (action === 'feed') {
+    const need = L.feed * Math.max(1, p.count);
+    if ((e.inv.fodder | 0) < need && L.feed > 0) return { ok: false, reason: 'fodder' };
+    e.inv.fodder = (e.inv.fodder | 0) - need; p.fed = 2;
+    return { ok: true };
+  }
+  if (action === 'collect') {
+    const n = p.stock | 0; p.stock = 0;
+    e.inv[L.yield] = (e.inv[L.yield] | 0) + n;
+    return { ok: true, n, item: L.yield };
+  }
+  if (action === 'breed' && p.count >= 2 && p.health > 70) { p.count++; return { ok: true }; }
+  return { ok: false, reason: 'action' };
+}
+tendLivestock.newPen = (s, kind, count = 2) => { s.pens.push({ kind, count, health: 80, fed: 0, stock: 0 }); return s.pens.length - 1; };
+
+export function fishAction(s, idx, x, y, mode = 'line') {
+  const v = getCell(s.grid, x, y);
+  if ((v & 15) !== 4) return { ok: false, reason: 'not_water' };
+  if (isWinter(s) && mode === 'trap') return { ok: false, reason: 'frozen' };
+  const e = ext(s, idx), p = mode === 'trap' ? 0.55 : 0.35 + (e.perks.includes('angler') ? 0.15 : 0);
+  if (s.rng() < p) { e.inv.fish = (e.inv.fish | 0) + 1; (e.perish || (e.perish = {})).fish = s.day + 2; return { ok: true, fish: 1 }; }
+  return { ok: true, fish: 0 };
+}
+
+export function mineAction(s, idx, x, y, shored = false) {
+  const v = getCell(s.grid, x, y), surf = v & 15;
+  if (surf !== 3 && surf !== 6) return { ok: false, reason: 'not_rock' };
+  const e = ext(s, idx), n = getNpc(s, idx), h = hash2D(x, y, s.seed ^ 0x0e);
+  if (!shored && s.rng() < 0.08) { // effondrement sans étais
+    setNpc(s, idx, { hp: Math.max(1, n.hp - 25) });
+    return { ok: false, reason: 'cave_in' };
+  }
+  if (((v >> 4) & 7) === 7 || h % 23 === 0) { // poche de grisou
+    setCell(s.grid, x, y, ((v & ~0xff000070) | (7 << 4) | (20 << 24)) >>> 0);
+    return { ok: false, reason: 'firedamp' };
+  }
+  const ore = surf === 6 ? ORES[h % ORES.length] : null, key = ore ? 'ore_' + ore.key : 'stone';
+  const amt = ore ? Math.max(1, Math.round(ore.kg * (e.perks.includes('miner') ? 1.25 : 1))) : 2;
+  e.inv[key] = (e.inv[key] | 0) + amt;
+  setCell(s.grid, x, y, ((v & ~15 & ~(3 << 12)) | 1) >>> 0);
+  setNpc(s, idx, { fatigue: n.fatigue + 6 });
+  return { ok: true, item: key, amt };
+}
+
+export function trainAtStation(s, idx, station) {
+  const stat = STATIONS[station];
+  if (!stat) return { ok: false, reason: 'station' };
+  const n = getNpc(s, idx);
+  if (n.fatigue > 200) return { ok: false, reason: 'exhausted' };
+  const patch = { fatigue: n.fatigue + 15 };
+  patch[stat] = n[stat] + (stat === 'level' ? (s.rng() < 0.1 ? 1 : 0) : 2);
+  setNpc(s, idx, patch);
+  return { ok: true, stat };
+}
+
+export function getPhysique(npc) {
+  const fat = npc.bodyFat, fit = npc.bodyFitness;
+  return {
+    strength: Math.round(fit * 0.6 + fat * 0.2), endurance: Math.round(fit * 0.7 - Math.max(0, fat - 160) * 0.3),
+    coldResist: Math.round(fat * 0.5), carryKg: 20 + Math.round(fit / 6),
+    shape: fat > 170 ? 'fat' : fit > 170 ? 'athletic' : fat < 70 ? 'thin' : 'average'
+  };
+}
