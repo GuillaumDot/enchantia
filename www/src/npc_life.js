@@ -9,7 +9,7 @@ import { pickBark, createBarks, showBark, stepBarks } from './npc_barks.js';
 
 const FL = MATH_CAPS.FLAGS, N = {}, CM = MATH_CAPS.CELL_M;
 const WORK = { smith: 'forge_hammer', farmer: 'work_homemaker', guard: 'guard', merchant: 'talk', beggar: 'sit_ground', priest: 'talk', hunter: 'crouch' };
-const GAZE_M = 7, FACE_M = 3.2, BARK_M = 4.5, TURN = 5.5;
+const GAZE_M = 7, FACE_M = 3.2, BARK_M = 4.5;
 const wrap = (a) => Math.atan2(Math.sin(a), Math.cos(a));
 
 // Clip voulu à l'arrêt pour une activité de routine (null : idle de rôle par défaut).
@@ -37,10 +37,7 @@ function turnBone(L, key, name, ang) { // rotation Y ajoutée après le mixer, a
 // Après l'animation (anim3d tickAnim) : corps lissé vers sa cible, tête + cou vers le joueur.
 function npcPost(dt, mesh) {
   const u = mesh.userData;
-  if (u.auto && u.yawT !== undefined) {
-    const t = u.spd > 0.3 || u.faceT === undefined ? u.yawT : u.faceT, d = wrap(t - mesh.rotation.y);
-    mesh.rotation.y += Math.sign(d) * Math.min(Math.abs(d), TURN * dt);
-  }
+  if (u.mv && u.faction !== 0 && u.faceT !== undefined && u.spd < 0.25) u.mv.yaw = u.faceT; // à l'arrêt : se tourne (rotation lissée par loco.js)
   if (!u.look || u.beast) return;
   let want = 0;
   if (u.gaze) {
@@ -86,7 +83,7 @@ export function updateNpcLife(ctx, s, p, dt) {
     if (i === s.playerIdx) continue;
     const n = getNpc(s, i, N), mesh = ctx.entityMeshes.get(n.entityId);
     if (!mesh || !mesh.visible) continue;
-    const u = mesh.userData; if (!u.auto) continue;
+    const u = mesh.userData; if (!u.faction) continue;
     const dx = px - mesh.position.x, dz = pz - mesh.position.z, d2 = dx * dx + dz * dz;
     if (d2 > 900) { u.gaze = null; u.near = false; continue; }
     const a = npcActivity(s, i), alive = n.bitFlags & FL.ALIVE, asleep = n.bitFlags & FL.ASLEEP, fight = n.bitFlags & FL.COMBAT || s.combat;

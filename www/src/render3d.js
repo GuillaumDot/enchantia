@@ -16,6 +16,7 @@ import { upgradeHuman } from './human_anim.js';
 import { updateNpcLife } from './npc_life.js';
 import { createFlora, beginFlora, addFloraCell, commitFlora, upgradeFlora } from './gfx_flora.js';
 import { preloadZone, placeLocationSets, updateSetPieces, attachGear, upgradeBeast } from './asset_manifest.js';
+import { stepLocomotion } from './loco.js';
 
 const MAX_VIEW = 44, POOL = MAX_VIEW * MAX_VIEW, SHADOWS = 64, XRAY_MAX = 16, BUBBLE2 = 15 * 15;
 const ZOOMS = [0.6, 0.85, 1.1, 1.4, 1.8];
@@ -137,7 +138,6 @@ export function syncChunks(ctx, cache, cx, cy, force = false) {
   return true;
 }
 
-function groundAt(ctx, wx, wz) { const x = Math.round(wx / 2), z = Math.round(wz / 2); return ctx.hmap[((z & 63) << 6) | (x & 63)]; }
 
 function prepEntity(mesh) { // une seule fois par entité : ombres portées + liste des pièces pour les calques X-Ray
   const parts = [], u = mesh.userData;
@@ -170,11 +170,7 @@ export function renderFrame(ctx, snap, dt) {
       const mesh = ctx.entityMeshes.get(snap.meta[i * 2]);
       if (!mesh) continue;
       const u = mesh.userData, parts = u.parts || prepEntity(mesh);
-      const tx = snap.pos[i * 3], tz = snap.pos[i * 3 + 2], dx = tx - mesh.position.x, dz = tz - mesh.position.z, dd = dx * dx + dz * dz;
-      const dl = Math.sqrt(dd), k = u.auto && !ctx.combatOn && dl < 6 ? Math.min(1, (dt * (1.8 + Math.max(0, dl - 2) * 1.5)) / (dl + 1e-6)) : Math.min(1, dt * 10); // PNJ : pas régulier ~1,8 m/s
-      if (dd > 0.0004) { if (u.auto) u.yawT = Math.atan2(dx, dz); else mesh.rotation.y = Math.atan2(dx, dz); } // PNJ : rotation lissée (npc_life)
-      mesh.position.x += dx * k; mesh.position.z += dz * k;
-      mesh.position.y += (groundAt(ctx, mesh.position.x, mesh.position.z) - mesh.position.y) * k;
+      stepLocomotion(mesh, snap.pos[i * 3], snap.pos[i * 3 + 2], dt, ctx.hmap); // vitesse réelle, inertie, rotation lissée, pieds au sol
       mesh.visible = ((snap.meta[i * 2 + 1] >>> 24) & 1) === 1 || u.keepVisible === true;
       const post = (snap.meta[i * 2 + 1] >> 8) & 3; // posture : couché -> prone, accroupi -> crouch (clips du prompt)
       if (u.post !== post) { if (u.post !== undefined && u.anim !== 'die') playAction(mesh, post === 2 ? 'prone' : post === 1 ? 'crouch' : 'idle'); u.post = post; }

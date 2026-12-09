@@ -8,7 +8,7 @@ const FADE = 0.12, LIMBS = ['ArmL', 'ArmR', 'LegL', 'LegR'], LIMB_BONE = { ArmL:
 const LOWER = /^(idle|idle_breath|walk_cycle|limp_injured)$/;
 const FULL = /^(walk|flinch_\w+|death_fall_\d|prone|sleep_curled|flee_cower|loot_chest|sit_tavern|sit_ground|heal_ally|crouch|wake)$/;
 const LOOP = /^(idle|idle_breath|walk|walk_cycle|swing|limp_injured|guard|prone|sleep_curled|flee_cower|hold_lantern|forge_hammer|sit_tavern|sit_ground|carry_wounded|work_homemaker|crouch|talk)$/;
-const NEXT = { parry: 'guard' }, STEP = /^(walk|walk_cycle|limp_injured)$/;
+const NEXT = { parry: 'guard' }, RATE = ['walk', 'walk_cycle', 'limp_injured', 'swing'], STEP = /^(walk|walk_cycle|limp_injured)$/;
 const SOCKETS = ['Socket_HandR', 'Socket_HandL', 'Socket_Back', 'Socket_Head', 'Socket_Lantern'];
 
 function resolve(name, dir, u, has) { // nom du code -> { lo, up, fu }
@@ -117,6 +117,7 @@ function update(dt, mesh) {
   R.far = want === R.cur ? 0 : R.far + dt;
   if (R.far > 0.5) { if (R.lods[want]) switchLod(mesh, R, want); else if (!R.loading) loadLod(mesh, R, want); }
   const L = R.lods[R.cur];
+  for (const n of RATE) { const a = L.act.get(n); if (a) a.timeScale = u.rate || 1; } // cadence de marche = vitesse réelle (loco.js)
   injure(L, u.injury | 0); L.mixer.update(dt); collapse(L); finish(R, L); capeSway(R, L, u, dt); steps(R, L, mesh, u);
 }
 

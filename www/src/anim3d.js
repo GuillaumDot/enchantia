@@ -56,7 +56,7 @@ export function buildEntityMesh(npc, opts = {}) {
   if (look && opts.tint !== undefined) look.shirt = opts.tint;
   const root = beast ? buildBeast(npc.beastVar | 0, npc.stage | 0) : buildHumanModel(look);
   root.userData = { entityId: npc.entityId, faction: npc.faction | 0, beast, kind: opts.kind || 'wolf', hostile: beast || !!((npc.bitFlags | 0) & 4096) || (npc.faction | 0) === 2, asset, anim: 'idle', t: 0, st: createAnimState(), morph: 0, effects: 0, injury: 0, tick: tickAnim,
-    look, role: look ? look.role : 'beast', auto: (npc.faction | 0) !== 0, spd: 0, it: 0, lx: NaN, lz: 0 };
+    look, role: look ? look.role : 'beast', auto: true, spd: 0, it: 0, lx: NaN, lz: 0 };
   if (!beast) applyMorphology(root, npc.rig | 0);
   return root;
 }
@@ -163,7 +163,7 @@ function tickAnim(dt, mesh) { // pose blendée (120 ms) + layering haut/bas + re
 
 function poseProcedural(dt, mesh, u, body) {
   const pv = u.piv || (u.piv = ['ArmL', 'ArmR', 'LegL', 'LegR'].map((l) => body.getObjectByName('Pivot_' + l)).concat([body.getObjectByName('Mesh_Head'), body.getObjectByName('Socket_Lantern')]));
-  const c = evalPose(u.st, dt, u.lodNear && ANIM_HOOKS.footstep ? () => ANIM_HOOKS.footstep(mesh) : null);
+  const c = evalPose(u.st, /^(walk|limp)/.test(u.anim) ? dt * (u.rate || 1) : dt, u.lodNear && ANIM_HOOKS.footstep ? () => ANIM_HOOKS.footstep(mesh) : null);
   body.rotation.x = c[0]; body.rotation.z = c[1]; body.position.y = c[2];
   if (pv[0]) { pv[0].rotation.x = c[3]; pv[0].rotation.z = c[4]; } if (pv[1]) { pv[1].rotation.x = c[5]; pv[1].rotation.z = c[6]; }
   if (pv[2]) pv[2].rotation.x = c[7]; if (pv[3]) pv[3].rotation.x = c[8]; if (pv[4]) pv[4].rotation.x = c[9];
@@ -171,19 +171,17 @@ function poseProcedural(dt, mesh, u, body) {
 }
 
 const LOCO = /^(idle|walk|limp|limp_injured)$/, STAY = /^(die|death_fall|prone|crouch)/;
-function autoLocomotion(dt, mesh, u) { // PNJ : marche en mouvement ; à l'arrêt, clip de routine (u.act : npc_life) ou idle de métier
-  const x = mesh.position.x, z = mesh.position.z;
-  if (u.lx !== u.lx) { u.lx = x; u.lz = z; }
-  const sp = Math.hypot(x - u.lx, z - u.lz) / Math.max(dt, 1e-3); u.lx = x; u.lz = z;
-  u.spd += (sp - u.spd) * Math.min(1, dt * 5); u.it += dt;
-  const has = (n) => (u.rig ? u.rig.has(n) : hasClip(n)), walking = /^(walk|limp)/.test(u.anim);
+function autoLocomotion(dt, mesh, u) { // marche en mouvement (u.spd : loco.js) ; PNJ à l'arrêt : clip de routine (u.act : npc_life) ou idle de métier
+  u.it += dt;
+  const npc = u.faction !== 0, has = (n) => (u.rig ? u.rig.has(n) : hasClip(n)), walking = /^(walk|limp)/.test(u.anim);
   if (u.actOn === 'wake' && u.it < 2.4) return; // on se relève avant de repartir
-  if (!LOCO.test(u.anim) && u.anim !== u.actOn) { if (STAY.test(u.anim) || u.t < 2.5) return; u.actOn = null; } // coup reçu, sort… : retour à la routine
-  if (u.spd > 0.5) { if (!walking) { playAction(mesh, 'walk'); u.it = 0; u.actOn = null; } return; }
-  if (u.spd > 0.15 || u.it < 0.35) return;
-  let want = u.act || (u.look && u.look.idle) || 'idle';
+  if (!LOCO.test(u.anim) && u.anim !== u.actOn) { if (!npc || STAY.test(u.anim) || u.t < 2.5) return; u.actOn = null; } // coup reçu, sort… : retour à la routine
+  if (u.spd > 0.35) { if (!walking) { playAction(mesh, 'walk'); u.it = 0; u.actOn = null; } return; }
+  if (u.spd > 0.12 || u.it < (walking ? 0.15 : 0.35)) return;
+  let want = (npc && (u.act || (u.look && u.look.idle))) || 'idle';
   if (want !== 'idle' && !has(want)) want = 'idle';
   if (u.anim === want) return;
   if (u.anim === 'sleep_curled' && has('wake')) { playAction(mesh, 'wake'); u.actOn = 'wake'; u.it = 0; return; }
+  if (want === u.look?.idle && !u.act && u.anim === 'idle' && u.it < 1.2 + ((u.entityId | 0) % 7) * 0.3) return; // idle de métier après une pause
   playAction(mesh, want); u.actOn = want; u.it = 0;
 }
