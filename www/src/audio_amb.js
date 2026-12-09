@@ -1,5 +1,6 @@
-// www/src/audio_amb.js — Vie sonore par zone, 100 % synthèse Web Audio (0 fichier) : oiseaux, corbeaux, cloche, grillons, hibou,
-// loups, grenouilles, rafales, craquements de feu. Sons placés à 8-26 m autour de l'auditeur, filtrés par la distance.
+// www/src/audio_amb.js — Vie sonore par zone : oiseaux, corbeaux, cloche, grillons, hibou, loups, grenouilles, rafales, feu.
+// Fichiers Grok (Bloc 4) : boucles amb_birds_day / amb_crickets_night / amb_frogs, one-shots amb_owl / amb_wolf_howl (1..4).
+// Synthèse Web Audio en repli tant qu'un fichier est absent ou pas décodé (jamais les deux en même temps).
 // Planificateur déterministe (hash du temps), contrôlé à 4 Hz, 0 allocation hors création des nœuds audio.
 
 // [clé, zones (bits 1..5), moment : 0 jour / 1 nuit / 2 toujours, cadence par minute réelle]
@@ -9,6 +10,31 @@ const EVENTS = [
   ['creak', 0b010000, 2, 1.5], ['drip', 0b011000, 2, 4]
 ];
 const S = { t: 0, seed: 0x51ed, next: new Float32Array(EVENTS.length), fireT: 0 };
+const LOOPS = [['bird', 'amb_birds_day'], ['crickets', 'amb_crickets_night'], ['frog', 'amb_frogs']]; // [évènement, fichier boucle 29 s]
+const SHOTS = { owl: 'amb_owl', wolf: 'amb_wolf_howl' }; // évènement -> one-shot fichier (variantes 1..4)
+const L = LOOPS.map(([key]) => ({ ev: EVENTS.find((e) => e[0] === key), s: null, g: null, on: false }));
+
+function active(ev, bit, hour, night, wet) { // mêmes règles zone / heure / météo pour la synthèse et les boucles
+  const [key, zones, when] = ev;
+  if (!(zones & bit) || (when === 0 && night) || (when === 1 && !night) || (wet && key !== 'gust' && key !== 'drip' && key !== 'frog')) return false;
+  return key !== 'bell' || (hour >= 11.9 && hour < 12.1) || (hour >= 17.9 && hour < 18.1); // cloche du village à midi et 18 h
+}
+const ready = (A, f) => { const b = A.buf && A.buf.get(`./audio/${f}.mp3`); return !!(b && b.duration); };
+const loopFile = (key) => { for (const [k, f] of LOOPS) if (k === key) return f; return null; };
+function shotReady(A, f) { for (let v = 1; v <= 4; v++) if (!ready(A, `${f}_${v}`)) return false; return true; }
+
+function stepLoops(A, bit, hour, night, wet) { // boucles : fondu 2 s à l'entrée / sortie des conditions, coupées en intérieur
+  for (let j = 0; j < L.length; j++) {
+    const l = L[j], f = LOOPS[j][1], on = !A.indoor && active(l.ev, bit, hour, night, wet);
+    if (on === l.on) continue;
+    if (on && !ready(A, f)) { if (A.load && !A.buf.has(`./audio/${f}.mp3`)) A.load(`./audio/${f}.mp3`); continue; }
+    const c = A.ctx, t = c.currentTime; l.on = on;
+    if (on) {
+      const s = c.createBufferSource(), g = c.createGain(), b = A.buf.get(`./audio/${f}.mp3`); s.buffer = b; s.loop = true;
+      g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(0.3, t + 2); s.connect(g); g.connect(A.amb); s.start(t, rnd() * b.duration); l.s = s; l.g = g;
+    } else if (l.s) { const g = l.g.gain; g.cancelScheduledValues(t); g.setValueAtTime(g.value, t); g.linearRampToValueAtTime(0, t + 2); l.s.stop(t + 2.1); l.s = l.g = null; }
+  }
+}
 
 function rnd() { let h = (S.seed = (S.seed + 0x6d2b79f5) | 0); h = Math.imul(h ^ (h >>> 15), h | 1); h ^= h + Math.imul(h ^ (h >>> 7), h | 61); return ((h ^ (h >>> 14)) >>> 0) / 4294967296; }
 
@@ -50,15 +76,17 @@ const PLAY = {
 };
 
 export function stepAmbience(A, x, z, zone, hour, weather, fire, dt) { // fire = [x, y, z] du feu le plus proche ou null // appelé à 4 Hz par audio.js (playerPulse)
-  if (!A.ctx || A.ctx.state !== 'running' || A.indoor) return;
-  S.t += dt; const night = hour < 5.5 || hour >= 20.5, wet = weather === 2 || weather === 3, bit = 1 << zone;
+  if (!A.ctx || A.ctx.state !== 'running') return;
+  const night = hour < 5.5 || hour >= 20.5, wet = weather === 2 || weather === 3, bit = 1 << zone;
+  stepLoops(A, bit, hour, night, wet); if (A.indoor) return;
+  S.t += dt;
   for (let i = 0; i < EVENTS.length; i++) {
-    const [key, zones, when, rate] = EVENTS[i];
-    if (!(zones & bit) || (when === 0 && night) || (when === 1 && !night) || (wet && key !== 'gust' && key !== 'drip' && key !== 'frog')) continue;
-    if (key === 'bell' && !((hour >= 11.9 && hour < 12.1) || (hour >= 17.9 && hour < 18.1))) continue; // cloche du village à midi et 18 h
+    const key = EVENTS[i][0], rate = EVENTS[i][3], lf = loopFile(key);
+    if (!active(EVENTS[i], bit, hour, night, wet) || (lf && ready(A, lf))) continue; // boucle fichier en cours : pas de synthèse
     if (S.next[i] === 0) S.next[i] = S.t + rnd() * 60 / rate;
     if (S.t < S.next[i]) continue;
     S.next[i] = S.t + (0.4 + rnd() * 1.2) * 60 / rate * (wet && key === 'drip' ? 0.3 : 1);
+    if (SHOTS[key] && A.shot && shotReady(A, SHOTS[key])) { const a = rnd() * 6.283, d = key === 'wolf' ? 13 + rnd() * 4 : 6 + rnd() * 6; A.shot(SHOTS[key], x + Math.cos(a) * d, z + Math.sin(a) * d, 1); continue; }
     PLAY[key](A, out(A, x, z, key === 'bell' ? 30 : key === 'wolf' ? 26 : 0, key === 'gust' ? 0.5 : 1), A.ctx.currentTime + 0.05);
   }
   if (fire && (fire[0] - x) ** 2 + (fire[2] - z) ** 2 < 100 && (S.fireT -= dt) <= 0) { // feu de camp à < 10 m : crépitements
@@ -66,4 +94,4 @@ export function stepAmbience(A, x, z, zone, hour, weather, fire, dt) { // fire =
     for (let k = 0; k < 3; k++) noise(A, g, A.ctx.currentTime + k * 0.05 * rnd(), 0.03, 2500 + rnd() * 2500, 4, 0.5);
   }
 }
-stepAmbience.events = EVENTS;
+stepAmbience.events = EVENTS; stepAmbience.loops = L;
