@@ -10,7 +10,8 @@ import { createVfxEngine, stepVfx } from './vfx3d.js';
 import { createPhysicsFx, stepPhysicsFx } from './vfx_physics.js';
 import { createFloatingTexts, stepFloatingTexts } from './vfx_text.js';
 import { createPerfMonitor, stepPerf } from './gfx_perf.js';
-import { preloadZone, placeLocationSets, updateSetPieces, getInstancedSource, attachGear } from './asset_manifest.js';
+import { playAction } from './anim3d.js';
+import { preloadZone, placeLocationSets, updateSetPieces, getInstancedSource, attachGear, upgradeBeast } from './asset_manifest.js';
 
 const MAX_VIEW = 44, POOL = MAX_VIEW * MAX_VIEW, PROPS = 900, SHADOWS = 64, XRAY_MAX = 16, BUBBLE2 = 15 * 15;
 const ZOOMS = [0.6, 0.85, 1.1, 1.4, 1.8];
@@ -144,6 +145,7 @@ function groundAt(ctx, wx, wz) { const x = Math.round(wx / 2), z = Math.round(wz
 function prepEntity(mesh) { // une seule fois par entité : ombres portées + liste des pièces pour les calques X-Ray
   const parts = [], u = mesh.userData;
   if (!u.beast && mesh.getObjectByName('Socket_HandR')) attachGear(mesh, u.hostile ? 'wpn_axe' : 'wpn_sword');
+  if (u.beast && !u.glbTried) { u.glbTried = true; upgradeBeast(mesh, u.kind || 'wolf'); }
   mesh.traverse((o) => { if (o.isMesh) { o.castShadow = true; parts.push(o); } });
   u.parts = parts;
   u.xrayBit = u.faction === 0 ? 2 : u.hostile ? 4 : 16;
@@ -176,6 +178,8 @@ export function renderFrame(ctx, snap, dt) {
       mesh.position.x += dx * k; mesh.position.z += dz * k;
       mesh.position.y += (groundAt(ctx, mesh.position.x, mesh.position.z) - mesh.position.y) * k;
       mesh.visible = ((snap.meta[i * 2 + 1] >>> 24) & 1) === 1 || u.keepVisible === true;
+      const post = (snap.meta[i * 2 + 1] >> 8) & 3; // posture : couché -> prone, accroupi -> crouch (clips du prompt)
+      if (u.post !== post) { if (u.post !== undefined && u.anim !== 'die') playAction(mesh, post === 2 ? 'prone' : post === 1 ? 'crouch' : 'idle'); u.post = post; }
       const ex = mesh.position.x - fx, ez = mesh.position.z - fz, d2 = ex * ex + ez * ez, near = mesh.visible && d2 < BUBBLE2;
       u.lodNear = d2 < 225; // LOD anim : < 15 m 60 Hz + pas, 15-22 m 1 frame/2, > 22 m statique (translation seule)
       if (u.tick && (u.lodNear || (d2 < 484 && ((ctx.frame + i) & 1) === 0))) u.tick(u.lodNear ? dt : dt * 2, mesh);

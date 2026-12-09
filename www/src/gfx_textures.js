@@ -125,3 +125,16 @@ export function makeWaterNormal() { // normal map procédurale périodique (ondu
   if (img) { img.onload = () => { c.getContext('2d').drawImage(img, 0, 0, S, S); t.needsUpdate = true; }; img.onerror = () => {}; img.src = './textures/tex_water_normal.webp'; }
   return t;
 }
+
+export function buildImageAtlas(urls, cols, rows, cw, ch = cw) { // atlas d'images Grok optionnelles : mask[i] = 1 quand la case i est chargée
+  const n = urls.length, mask = new Float32Array(n), out = { tex: null, mask, loaded: 0 };
+  if (typeof document === 'undefined') { out.tex = new THREE.Texture(); return out; }
+  const c = document.createElement('canvas'); c.width = cols * cw; c.height = rows * ch;
+  const g = c.getContext('2d'), t = out.tex = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace;
+  urls.forEach((u, i) => {
+    const img = new Image();
+    img.onload = () => { g.drawImage(img, (i % cols) * cw, Math.floor(i / cols) * ch, cw, ch); mask[i] = 1; out.loaded++; t.needsUpdate = true; };
+    img.onerror = () => {}; img.src = u;
+  });
+  return out;
+}

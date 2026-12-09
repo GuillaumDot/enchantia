@@ -1,6 +1,7 @@
 // www/src/vfx_physics.js — Physique légère Zéro-GC : 24 projectiles paraboliques (plantés 10 s), 32 éclats + 16 membres, knockback, rubans d'armes.
 import * as THREE from '../vendor/three.module.min.js';
 import { spawnParticles, spawnDecal } from './vfx3d.js';
+import { buildImageAtlas } from './gfx_textures.js';
 
 const PROJ = 24, SHARDS = 32, LIMBS = 16, KNOCK = 8, TRAILS = 4, TSEG = 12, G = 9.81;
 export const PROJECTILE_KINDS = Object.freeze({ arrow: 0, bolt: 1, vial: 2, fireball: 3 });
@@ -19,9 +20,14 @@ export function createPhysicsFx(ctx) {
   const tg = new THREE.BufferGeometry(); tg.setAttribute('position', new THREE.BufferAttribute(tPos, 3)); tg.setAttribute('aA', new THREE.BufferAttribute(tAlpha, 1)); tg.setIndex(idx);
   tg.attributes.position.setUsage(THREE.DynamicDrawUsage);
   const tCol = new Float32Array(TRAILS * 3);
-  const trailMat = new THREE.ShaderMaterial({ transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide, uniforms: { uCol: { value: [new THREE.Color(), new THREE.Color(), new THREE.Color(), new THREE.Color()] } },
-    vertexShader: 'attribute float aA; varying float vA; varying float vT; void main() { vA = aA; vT = floor(float(gl_VertexID) / 24.); gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.); }',
-    fragmentShader: 'uniform vec3 uCol[4]; varying float vA; varying float vT; void main() { int t = int(vT + .5); vec3 c = t == 0 ? uCol[0] : t == 1 ? uCol[1] : t == 2 ? uCol[2] : uCol[3]; gl_FragColor = vec4(c, vA * .7); }' });
+  const tAt = buildImageAtlas(['steel', 'fire', 'frost', 'shadow'].map((k) => `./textures/vfx_trail_${k}.webp`), 1, 4, 128, 32); // rubans Grok (tête opaque à gauche)
+  const trailMat = new THREE.ShaderMaterial({ transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide,
+    uniforms: { uCol: { value: [new THREE.Color(), new THREE.Color(), new THREE.Color(), new THREE.Color()] }, uTex: { value: tAt.tex }, uMask: { value: tAt.mask }, uKind: { value: new Float32Array(4) } },
+    vertexShader: 'attribute float aA; varying float vA; varying float vT; varying vec2 vUv; void main() { vA = aA; vT = floor(float(gl_VertexID) / 24.); float l = mod(float(gl_VertexID), 24.); vUv = vec2(floor(l / 2.) / 11., mod(l, 2.)); gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.); }',
+    fragmentShader: `uniform vec3 uCol[4]; uniform sampler2D uTex; uniform float uMask[4], uKind[4]; varying float vA; varying float vT; varying vec2 vUv;
+      void main() { int t = int(vT + .5); vec3 c = t == 0 ? uCol[0] : t == 1 ? uCol[1] : t == 2 ? uCol[2] : uCol[3]; int k = int(uKind[t] + .5); float a = vA * .7;
+        if (uMask[k] > .5) { vec4 tx = texture2D(uTex, vec2(vUv.x, 1. - (float(k) + vUv.y) / 4.)); c = tx.rgb; a = tx.a * vA; }
+        gl_FragColor = vec4(c, a); }` });
   const trails = new THREE.Mesh(tg, trailMat); trails.frustumCulled = false; trails.renderOrder = 2;
   ctx.scene.add(proj, shards, limbs, trails);
   const ph = ctx.phys = { ctx, proj, shards, limbs, trails, tPos, tAlpha, tCol,
@@ -67,7 +73,7 @@ export function applyKnockback(ph, mesh, dirX, dirZ, force = 3) { // recul physi
 export function startWeaponTrail(ph, socketObj, kind = 'steel') { // ruban de traînée sur 0.3 s
   if (!ph || !socketObj) return;
   const i = ph.trCur++ % TRAILS, tr = ph.trail[i];
-  tr.obj = socketObj; tr.t = 0.3; tr.head = 0; ph.trails.material.uniforms.uCol.value[i].setHex(TRAIL_COL[kind] || TRAIL_COL.steel);
+  tr.obj = socketObj; tr.t = 0.3; tr.head = 0; ph.trails.material.uniforms.uCol.value[i].setHex(TRAIL_COL[kind] || TRAIL_COL.steel); ph.trails.material.uniforms.uKind.value[i] = Math.max(0, Object.keys(TRAIL_COL).indexOf(kind));
   socketObj.getWorldPosition(_w);
   for (let s = 0; s < TSEG * 2; s++) ph.tPos.set([_w.x, _w.y, _w.z], (i * TSEG * 2 + s) * 3);
 }

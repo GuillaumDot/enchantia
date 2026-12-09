@@ -3,14 +3,19 @@ import { unlockAudio } from './native_bridge.js';
 import { getCell } from './grid.js';
 import { setFxHooks } from './fx_router.js';
 import { ANIM_HOOKS } from './anim_blend.js';
+import { getNpc } from './state.js';
+import { spawnDecal } from './vfx3d.js';
 
-const A = { ctx: null, master: null, amb: null, ambLp: null, sfx: null, ui: null, music: null, noise: null, stems: null, combat: false, voices: 0, buf: new Map(), last: new Map(), ambSrc: null, ambGain: null };
+const A = { ctx: null, master: null, amb: null, ambLp: null, sfx: null, ui: null, music: null, noise: null, stems: null, combat: false, voices: 0, buf: new Map(), last: new Map(), ambSrc: null, ambGain: null, zone: 0, zoneAmb: null, hb: 0, tick: 0 };
+const P = {};
 const SURF_STEP = ['grass', 'mud', 'stone', 'stone', 'water', 'mud', 'stone', 'snow', 'wood']; // GridCell Surface -> famille de pas
 // Synthèse de repli : [type, fréquence, durée, volume] ; 'n' = bruit filtré (passe-bande)
 const SYN = {
   step_grass: ['n', 900, 0.07, 0.18], step_mud: ['n', 380, 0.09, 0.22], step_stone: ['n', 2400, 0.05, 0.2], step_wood: ['n', 650, 0.06, 0.24], step_snow: ['n', 1500, 0.1, 0.16], step_water: ['n', 520, 0.12, 0.2],
   hit: ['n', 1900, 0.09, 0.4], crit: ['n', 1200, 0.18, 0.5], miss: ['sine', 300, 0.08, 0.12], clash: ['triangle', 1650, 0.16, 0.25],
-  wood_break: ['n', 700, 0.22, 0.45], bow_shot: ['triangle', 180, 0.12, 0.3], arrow_impact: ['n', 1100, 0.06, 0.3], ui_tap: ['triangle', 660, 0.05, 0.2], ui_open: ['sine', 440, 0.12, 0.2]
+  wood_shatter: ['n', 700, 0.22, 0.45], bow_release: ['triangle', 180, 0.12, 0.3], arrow_impact: ['n', 1100, 0.06, 0.3], ui_tap: ['triangle', 660, 0.05, 0.2], ui_open: ['sine', 440, 0.12, 0.2],
+  spell_fire: ['n', 600, 0.35, 0.4], spell_frost: ['sine', 1800, 0.3, 0.22], spell_shadow: ['sine', 120, 0.45, 0.35], grisou_detonate: ['n', 180, 0.6, 0.7], door_creak: ['sawtooth', 140, 0.4, 0.12],
+  hit_crit_dismember: ['n', 800, 0.3, 0.6], ui_iron_click: ['n', 3200, 0.04, 0.25], ui_parchment: ['n', 4200, 0.12, 0.12], ui_heartbeat_low: ['sine', 55, 0.18, 0.5]
 };
 
 export async function unlock() { // au premier tap iOS (WKWebView exige un geste)
@@ -62,7 +67,9 @@ export function playSurfaceFootstep(mesh, grid) {
   if (!A.ctx || !mesh) return;
   const g = grid || A.grid, x = Math.round(mesh.position.x / 2), z = Math.round(mesh.position.z / 2);
   const surf = g ? getCell(g, x, z) & 15 : 0, winter = A.winter > 0.5 && surf < 2;
-  voice('step_' + (winter ? 'snow' : SURF_STEP[surf] || 'grass'), A.sfx, mesh.position.x, 0.2, mesh.position.z, mesh.userData.faction === 0 ? 0.8 : 0.5);
+  const fam = winter ? 'snow' : SURF_STEP[surf] || 'grass';
+  voice('step_' + fam, A.sfx, mesh.position.x, 0.2, mesh.position.z, mesh.userData.faction === 0 ? 0.8 : 0.5);
+  return fam;
 }
 
 export function setIndoorMuffle(on) { // intérieur : passe-bas 950 Hz sur l'ambiance, dehors 18 kHz
@@ -107,6 +114,25 @@ function startAmbience() { // vent/pluie : bruit filtré en boucle sur le bus Am
   const c = A.ctx, s = c.createBufferSource(), f = c.createBiquadFilter(), g = c.createGain();
   s.buffer = A.noise; s.loop = true; f.type = 'lowpass'; f.frequency.value = 900; g.gain.value = 0.05;
   s.connect(f); f.connect(g); g.connect(A.amb); s.start(); A.ambSrc = s; A.ambGain = g;
+  load('./audio/amb_rain.mp3').then((b) => { if (!b) return; const r = c.createBufferSource(); r.buffer = b; r.loop = true; r.connect(g); r.start(); A.ambSrc.stop(); A.ambSrc = r; });
+}
+
+function setZoneAmbience(z) { // amb_z1..z5 : fondu enchaîné 2 s entre zones, silence si fichier absent
+  if (!A.ctx || z === A.zone) return; A.zone = z;
+  const c = A.ctx, t = c.currentTime, old = A.zoneAmb;
+  if (old) { old.g.gain.cancelScheduledValues(t); old.g.gain.setValueAtTime(old.g.gain.value, t); old.g.gain.linearRampToValueAtTime(0, t + 2); old.s.stop(t + 2.1); A.zoneAmb = null; }
+  load(`./audio/amb_z${z}.mp3`).then((b) => {
+    if (!b || A.zone !== z) return;
+    const s = c.createBufferSource(), g = c.createGain(), n = c.currentTime; s.buffer = b; s.loop = true; g.gain.setValueAtTime(0, n); g.gain.linearRampToValueAtTime(0.35, n + 2);
+    s.connect(g); g.connect(A.amb); s.start(); A.zoneAmb = { s, g };
+  });
+}
+
+function playerPulse(s, dt) { // 4 Hz : zone courante (ambiance) + battement de cœur sous 25 % PV
+  A.hb -= dt; A.tick -= dt; if (A.tick > 0) return; A.tick = 0.25;
+  if (!s.dv || s.playerIdx === undefined) return;
+  const p = getNpc(s, s.playerIdx, P); setZoneAmbience(Math.min(5, Math.max(1, p.zone | 0)));
+  if (p.hp > 0 && p.hp < p.maxHp * 0.25 && A.hb <= 0) { playUi('ui_heartbeat_low'); A.hb = 0.9; }
 }
 
 export function updateListener(x, y, z, weather, winter, dt) { // appelé chaque frame (0 allocation)
@@ -121,11 +147,12 @@ export function updateListener(x, y, z, weather, winter, dt) { // appelé chaque
 export function wireGameAudio(app) { // branche fx_router, anim (pas), toits (muffle), projectiles
   const ctx = app.ctx; A.grid = app.state.grid;
   setFxHooks({ music: setCombatMusic,
-    sound: (k, m) => { if (!m) return playUi(k); playAt(k, m.position.x, 1, m.position.z); if (k !== 'miss') playAt('clash', m.position.x, 1.2, m.position.z, 0.6); },
-    impact: (m, a) => { if (a && Math.hypot(a.position.x - m.position.x, a.position.z - m.position.z) > 3.5) playAt('bow_shot', a.position.x, 1.4, a.position.z); } });
-  ANIM_HOOKS.footstep = (m) => playSurfaceFootstep(m, app.state.grid);
+    sound: (k, m) => { if (!m) return playUi(k); playAt(k, m.position.x, 1, m.position.z); if (k === 'hit' || k === 'crit') playAt('clash', m.position.x, 1.2, m.position.z, 0.6); },
+    impact: (m, a) => { if (a && Math.hypot(a.position.x - m.position.x, a.position.z - m.position.z) > 3.5) playAt('bow_release', a.position.x, 1.4, a.position.z); } });
+  ANIM_HOOKS.footstep = (m) => { if (playSurfaceFootstep(m, app.state.grid) === 'snow' && m.userData.faction === 0) spawnDecal(ctx.vfx, 3, m.position.x, m.position.z, 0.35, { y: m.position.y }); };
+  if (typeof document !== 'undefined') document.addEventListener('click', (e) => { const b = e.target.closest && e.target.closest('button'); if (b) playUi(b.closest('.win') ? 'ui_parchment' : 'ui_iron_click'); }, { passive: true });
   ctx.onIndoor = setIndoorMuffle;
-  if (ctx.phys) ctx.phys.onImpact = (kind, x, y, z) => playAt(kind <= 1 ? 'arrow_impact' : 'wood_break', x, y, z);
-  ctx.onAudioFrame = (s, dt, gx, gz) => updateListener(gx, 0, gz, s.weather, s.season, dt);
+  if (ctx.phys) ctx.phys.onImpact = (kind, x, y, z) => playAt(kind <= 1 ? 'arrow_impact' : 'wood_shatter', x, y, z);
+  ctx.onAudioFrame = (s, dt, gx, gz) => { updateListener(gx, 0, gz, s.weather, s.season, dt); playerPulse(s, dt); };
   return A;
 }

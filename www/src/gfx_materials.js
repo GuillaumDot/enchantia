@@ -41,7 +41,7 @@ const V_SWAY = /* glsl */`
 #ifdef USE_INSTANCING
 _o = instanceMatrix[3].xyz;
 #endif
-float _k = max(0., position.y + .5) * .22, _ph = uTime * (1.6 + length(uWindVec)) + _o.x * .37 + _o.z * .21;
+float _k = smoothstep(0., 1.6, position.y + .5) * max(0., position.y + .5) * .16, _ph = uTime * (1.6 + length(uWindVec)) + _o.x * .37 + _o.z * .21;
 transformed.xz += uWindVec * _k * (sin(_ph) * .6 + sin(_ph * 2.3) * .25 + .5); }`;
 
 // Humidité + neige d'orientation + fenêtres + rim : appliqué à la couleur diffuse et à la rugosité.
