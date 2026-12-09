@@ -19,7 +19,7 @@ globalThis.__ENCHANTIA_TEST__ = true;
 const SRC = './src/';
 const CORE = ['state', 'biome', 'grid', 'data_world', 'data_gear', 'progression', 'combat', 'crafting', 'building', 'ecology', 'domain', 'explore', 'family', 'locations', 'life'];
 const ALL = [...CORE, 'main', 'sim_worker', 'lan', 'save', 'native_bridge', 'render3d', 'anim3d', 'ui_hud', 'ui_menus', 'ui_views', 'bridge_pvp',
-  'gfx_textures', 'gfx_materials', 'gfx_lighting', 'gfx_postfx', 'gfx_camera', 'gfx_title', 'gfx_props', 'asset_manifest', 'vfx3d', 'vfx_physics', 'vfx_text', 'fx_router', 'anim_blend', 'audio', 'gfx_perf', 'input_move', 'gameplay', 'gfx_flora'];
+  'gfx_textures', 'gfx_materials', 'gfx_lighting', 'gfx_postfx', 'gfx_camera', 'gfx_title', 'gfx_props', 'asset_manifest', 'vfx3d', 'vfx_physics', 'vfx_text', 'fx_router', 'anim_blend', 'audio', 'gfx_perf', 'input_move', 'gameplay', 'npc_look', 'gfx_human', 'gfx_flora'];
 const EXPORTS = {
   main: 'appState startGame resumeFromSleep pauseGpuForMenu', sim_worker: 'genMacroWorld stepOffscreenLod1',
   state: 'createWorldState getNpc setNpc dispatchIntent getRenderSnapshot drainSimEvents recordWeaponUse recordSpellUse createPrng hash2D nextItemUid NPC_STRIDE_64',
@@ -62,7 +62,7 @@ const EXPORTS = {
   anim_blend: 'DEFAULT_CLIPS ANIM_HOOKS hasClip loadAnimClips createAnimState setClip evalPose stepSpring',
   audio: 'unlock playAt playUi playSurfaceFootstep setIndoorMuffle setCombatMusic updateListener wireGameAudio',
   gfx_perf: 'createPerfMonitor stepPerf', input_move: 'initMoveInput stepMoveInput stickToGrid',
-  gameplay: 'SIGHT detectionRadius stepAwareness findInteraction interact'
+  gameplay: 'SIGHT detectionRadius stepAwareness findInteraction interact', npc_look: 'npcRole deriveNpcLook', gfx_human: 'buildHumanModel'
 };
 const HAS_DOM = typeof document !== 'undefined' && !globalThis.__NODE__;
 const results = [];
@@ -74,7 +74,7 @@ for (const m of CORE.concat(['sim_worker', 'save', 'lan', 'bridge_pvp'])) M[m] =
 const { createWorldState, dispatchIntent, getNpc, setNpc } = M.state, FL = M.data_world.MATH_CAPS.FLAGS;
 const spawn = (s, npc) => dispatchIntent(s, { type: 'spawn', npc });
 
-await test('Arbo : 44 fichiers JS ≤ 220 lignes, exports figés exacts', async () => {
+await test('Arbo : 46 fichiers JS ≤ 220 lignes, exports figés exacts', async () => {
   for (const m of ALL) {
     const t = await src(m), n = t.split('\n').length - (t.endsWith('\n') ? 1 : 0);
     assert(n <= 220, `${m}.js = ${n} lignes`);
@@ -269,6 +269,16 @@ await test('Perf : baisse auto du Tier sous 50 FPS', async () => {
   assert(to === 1 && ctx.perf.downgrades === 1, 'Tier 2 -> 1 à 30 FPS (cooldown)');
   const c2 = { tier: 2 }; P.createPerfMonitor(c2); for (let i = 0; i < 400; i++) P.stepPerf(c2, 1 / 60, () => { c2.tier = 0; }); assert(c2.tier === 2, 'stable à 60 FPS');
 });
+await test('PNJ : apparences déterministes et variées (rôles, coiffes, tenues)', async () => {
+  const L = await import(SRC + 'npc_look.js'), roles = new Set(), heads = new Set(), sig = new Set();
+  for (let i = 1; i <= 400; i++) {
+    const n = { entityId: i, faction: i % 5 === 0 ? 2 : 1, bitFlags: i % 5 === 0 ? FL.HOSTILE : FL.CIVIL, primaryDisc: i % 8, level: 1 + (i % 12), ageLife: i % 9 === 1 ? 1 : 3, bodyFat: 60 + (i * 7) % 120, bodyFitness: 60 + (i * 13) % 120 };
+    const a = L.deriveNpcLook(n, { cls: i % 8, age: 18 + i % 40, gear: { weapon: 'axe_iron', armor: 'mail_iron' } }), b = L.deriveNpcLook(n, { cls: i % 8, age: 18 + i % 40, gear: { weapon: 'axe_iron', armor: 'mail_iron' } });
+    assert(JSON.stringify(a) === JSON.stringify(b), 'non déterministe ' + i);
+    roles.add(a.role); heads.add(a.head); sig.add([a.skin, a.hair.style, a.hair.color, a.head, a.shirt, a.over, a.cloak].join());
+  }
+  assert(roles.size >= 12 && heads.size >= 9 && sig.size > 300, `variété ${roles.size}/${heads.size}/${sig.size}`);
+});
 await test('Gameplay : joystick 8 directions, furtivité, embuscade, action contextuelle', async () => {
   const I = await import(SRC + 'input_move.js'), G = await import(SRC + 'gameplay.js'), rA = Math.PI / 4;
   const up = I.stickToGrid(0, -1, rA), dn = I.stickToGrid(0, 1, rA), z = I.stickToGrid(0, 0, rA);
@@ -289,6 +299,8 @@ if (HAS_DOM) {
   await test('Sprints 4/6/12 : rendu, HUD et 4 fenêtres sans fuite DOM', async () => {
     const A = await import(SRC + 'anim3d.js'), H = await import(SRC + 'ui_hud.js'), U = await import(SRC + 'ui_menus.js');
     const mesh = A.buildEntityMesh({ entityId: 1, faction: 0, rig: 2 }); assert(mesh.getObjectByName('Socket_HandR') && mesh.getObjectByName('Mesh_Stump_ArmL'));
+    const smith = A.buildEntityMesh({ entityId: 7, faction: 1, bitFlags: FL.CIVIL, primaryDisc: 4, ageLife: 3 }, { ext: { cls: 4, age: 30, gear: {} } });
+    assert(smith.userData.role === 'smith' && smith.getObjectByName('Tool') && smith.getObjectByName('Pivot_LegR') && smith.getObjectByName('Mesh_Head'), 'forgeron');
     A.registerAssetPack({ name: 'hd', assets: { human: { kind: 'glb', key: 'human' } } }); assert(A.resolveVisualAsset('human').kind === 'glb');
     const root = document.createElement('div'); document.body.appendChild(root);
     const hud = H.initHud(root, {}); H.updateHud(hud, { day: 1, minute: 400, ap: 7, party: [{ name: 'x', hp: 5, maxHp: 10 }], actions: [{ key: 'a', label: 'A', ap: 2 }] });

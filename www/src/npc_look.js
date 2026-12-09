@@ -1,0 +1,78 @@
+// www/src/npc_look.js — Apparence déterministe des PNJ (rôle, morphologie, tenue, coiffe, équipement, comportement visible).
+// Pur rendu : ne lit que les champs NpcHotState + ext (classe, équipement). Même entityId -> même apparence (hash, jamais d'aléa).
+const FL = { PLAYER: 2, BEAST: 256, CIVIL: 512, HOSTILE: 4096 };
+const CLS = ['warrior', 'ranger', 'mage', 'priest', 'smith', 'farmer', 'hunter', 'rogue'];
+
+// Teintes de peau (pâle -> sombre), cheveux, tissus terreux façon Gothic / Kenshi (désaturés, usés).
+const SKIN = [0xe3c0a0, 0xd2a27e, 0xb98660, 0x9a6a48, 0x7a4e32, 0x5a3824];
+const HAIR = [0x1c140e, 0x3a2616, 0x5a3a20, 0x7a5a32, 0x9a7a4a, 0x2a2a2a, 0x6a2a14];
+const GREY = [0x8a8580, 0xb0aca6];
+const EARTH = [0x5a4632, 0x6a5a40, 0x4a3a2a, 0x3e4a32, 0x4a5058, 0x6a4a3a, 0x7a6a50, 0x52463e, 0x3a3a46];
+const DYE = [0x6a2a24, 0x2e3e5a, 0x3a5a3a, 0x6a5a2a, 0x4a2e4a, 0x7a4a24];
+const LEATHER = [0x4a3020, 0x3a2618, 0x5a3e26, 0x2e2018];
+const IRON = 0x7a7e84, STEEL = 0x9aa0a8, RUST = 0x6a5040, GOLD = 0x9a7a3a;
+
+function hs(a, b) { let h = (a * 374761393 + b * 668265263) | 0; h = Math.imul(h ^ (h >>> 13), 1274126177); return (h ^ (h >>> 16)) >>> 0; }
+const pick = (arr, h) => arr[h % arr.length];
+
+// Rôle visible (Kenshi : silhouettes lisibles par métier ; BG/Gothic : factions par couleurs et coiffes).
+export function npcRole(npc, ext) {
+  const f = npc.bitFlags | 0, fac = npc.faction | 0, lvl = npc.level | 0, cls = CLS[(ext && ext.cls) ?? (npc.primaryDisc | 0)] || 'warrior';
+  if (f & FL.BEAST) return 'beast';
+  if (fac === 0 || f & FL.PLAYER) return 'wanderer';
+  if (((npc.ageLife ?? 3) & 7) < 3) return 'child';
+  if (fac >= 2 || f & FL.HOSTILE) return lvl >= 9 ? 'warlord' : cls === 'ranger' || cls === 'hunter' ? 'raider_bow' : cls === 'mage' || cls === 'priest' ? 'cultist' : 'bandit';
+  const h = hs(npc.entityId | 0, 77);
+  return { warrior: 'guard', ranger: 'scout', mage: 'scholar', priest: 'priest', smith: 'smith', farmer: 'farmer', hunter: 'hunter', rogue: h & 1 ? 'merchant' : 'beggar' }[cls];
+}
+
+// Archétypes : coiffe, surcouche, armure (0 tissu, 1 matelassé/cuir, 2 maille, 3 plaques), dos, arme, outil, idle.
+const ROLES = {
+  wanderer: { head: ['none', 'hood'], over: 'vest', armor: 1, cloak: 1, back: 'pack', weapon: 'wpn_sword', idle: 'idle_breath' },
+  child: { head: ['none', 'none', 'cap'], over: 'none', armor: 0, cloak: 0, back: 'none', weapon: null, idle: 'idle_breath' },
+  guard: { head: ['kettle', 'nasal'], over: 'tabard', armor: 2, cloak: 0.4, back: 'none', weapon: 'wpn_spear', off: 'wpn_shield', idle: 'guard' },
+  scout: { head: ['hood', 'hood', 'cap'], over: 'vest', armor: 1, cloak: 1, back: 'quiver', weapon: 'wpn_bow', idle: 'idle_breath' },
+  scholar: { head: ['none', 'cowl', 'circlet'], over: 'robe', armor: 0, cloak: 0.3, back: 'satchel', tool: 'staff', idle: 'idle_breath' },
+  priest: { head: ['hood', 'none'], over: 'robe', armor: 0, cloak: 0, back: 'none', tool: 'staff', idle: 'idle_breath' },
+  smith: { head: ['none', 'skullcap'], over: 'apron', armor: 0, cloak: 0, back: 'none', tool: 'hammer', bare: 1, idle: 'forge_hammer' },
+  farmer: { head: ['straw', 'none', 'cap'], over: 'none', armor: 0, cloak: 0, back: 'basket', tool: 'hoe', rolled: 1, idle: 'work_homemaker' },
+  hunter: { head: ['fur', 'hood', 'none'], over: 'vest', armor: 1, cloak: 0.7, fur: 1, back: 'quiver', weapon: 'wpn_bow', idle: 'idle_breath' },
+  merchant: { head: ['cap', 'straw', 'none'], over: 'vest', armor: 0, cloak: 0.3, back: 'bigpack', tool: 'lantern', idle: 'idle_breath' },
+  beggar: { head: ['none', 'hood'], over: 'rags', armor: 0, cloak: 0.6, back: 'bedroll', tool: 'stick', idle: 'idle_breath', dirt: 1 },
+  bandit: { head: ['bandana', 'skullcap', 'none', 'hood'], over: 'rags', armor: 1, cloak: 0.3, back: 'none', weapon: 'wpn_axe', idle: 'guard', paint: 0.6, dirt: 1 },
+  raider_bow: { head: ['hood', 'bandana'], over: 'rags', armor: 1, cloak: 0.5, back: 'quiver', weapon: 'wpn_bow', idle: 'idle_breath', paint: 0.5, dirt: 1 },
+  cultist: { head: ['cowl'], over: 'robe', armor: 0, cloak: 0, back: 'none', tool: 'dagger', idle: 'idle_breath', paint: 1 },
+  warlord: { head: ['horned', 'nasal'], over: 'tabard', armor: 3, cloak: 1, fur: 1, back: 'none', weapon: 'wpn_axe', off: 'wpn_shield', idle: 'guard', paint: 0.5 }
+};
+const GEAR_KEY = { sword: 'wpn_sword', axe: 'wpn_axe', spear: 'wpn_spear', bow: 'wpn_bow', dagger: 'dagger', mace: 'mace' };
+const ARMOR_TIER = { tunic: 0, robe: 0, gambeson: 1, leather: 1, padded: 1, mail: 2, chain: 2, scale: 2, plate: 3 };
+
+export function deriveNpcLook(npc, ext) {
+  const id = npc.entityId | 0, h = (k) => hs(id, k), role = npcRole(npc, ext), R = ROLES[role] || ROLES.wanderer;
+  const old = ext && ext.age > 46, sex = role === 'warlord' ? 0 : h(1) % 100 < 42 ? 1 : 0; // 1 = femme
+  const fat = npc.bodyFat ?? 100, fit = npc.bodyFitness ?? 100, poor = R.dirt ? 1 : 0;
+  const L = {
+    role, sex, idle: R.idle, poor,
+    build: { sh: (sex ? 0.88 : 1) * (0.92 + Math.min(fit, 200) / 1250), belly: Math.max(0, (fat - 110) / 120), hip: sex ? 1.12 : 1, thick: 0.9 + Math.min(fat + fit, 360) / 1800 },
+    skin: pick(SKIN, h(2)), eye: 0x1a1410,
+    hair: { style: sex ? pick(['long', 'pony', 'bun', 'long'], h(3)) : pick(['short', 'short', 'bald', 'wild', 'topknot', 'long'], h(3)), color: old ? pick(GREY, h(4)) : pick(HAIR, h(4)) },
+    beard: sex || role === 'child' ? 'none' : pick(['full', 'short', 'none', 'mustache', 'goatee', 'full'], h(5)),
+    head: pick(R.head, h(6)),
+    shirt: pick(EARTH, h(7)), pants: pick(EARTH, h(8) + 3), boots: pick(LEATHER, h(9)), belt: pick(LEATHER, h(10) + 1),
+    over: R.over, overCol: role === 'guard' || role === 'warlord' ? (role === 'guard' ? 0x6a1c1c : 0x1a1a1e) : role === 'cultist' ? 0x2a1a2e : role === 'priest' ? 0xb0a890 : pick(DYE, h(11)),
+    armor: R.armor, metal: role === 'warlord' ? STEEL : poor ? RUST : IRON, trim: role === 'warlord' || role === 'priest' ? GOLD : 0,
+    cloak: (h(12) % 100) / 100 < R.cloak ? (R.fur ? 0x4a3a2c : pick([0x3a3430, 0x2e3a2e, 0x4a3426, 0x2a2e3a, 0x5a2a22], h(13))) : 0, fur: R.fur ? 1 : 0,
+    back: R.back, weapon: R.weapon || null, off: R.off || null, tool: R.tool || null,
+    bare: R.bare ? 1 : 0, rolled: R.rolled || (h(14) & 3) === 0 ? 1 : 0, gloves: R.armor >= 2 || role === 'hunter' ? 1 : 0,
+    paint: R.paint && (h(15) % 100) / 100 < R.paint ? pick([0x6a1010, 0x101010, 0x2a3a6a], h(16)) : 0,
+    scar: (h(17) & 7) === 0 || role === 'warlord' ? 1 : 0, height: 0.96 + (h(18) % 9) / 100 - (sex ? 0.04 : 0)
+  };
+  if (L.head === 'bandana' || L.head === 'cowl' || L.head === 'hood') L.headCol = L.head === 'cowl' ? L.overCol : L.cloak || pick(DYE, h(19));
+  const g = ext && ext.gear;
+  if (g && g.weapon && role !== 'child' && !R.tool) { const b = String(g.weapon).split('_')[0]; if (GEAR_KEY[b]) { L.weapon = GEAR_KEY[b]; if (b === 'bow') L.back = 'quiver'; } }
+  if (L.weapon === 'dagger' || L.weapon === 'mace') { L.tool = L.weapon; L.weapon = null; }
+  if (L.weapon === 'wpn_bow' || L.weapon === 'wpn_spear') L.off = null;
+  if (g && g.armor && (role === 'wanderer' || role === 'guard' || role === 'bandit')) { const t = ARMOR_TIER[String(g.armor).split('_')[0]]; if (t !== undefined) L.armor = Math.max(L.armor, t); }
+  if (role === 'child') { L.build.sh *= 0.9; L.weapon = L.off = L.tool = null; L.beard = 'none'; }
+  return L;
+}

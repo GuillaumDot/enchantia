@@ -56,7 +56,7 @@ function buildMeshes(app) {
   for (let i = 0; i < s.npcCount; i++) {
     const n = getNpc(s, i, N);
     if (ctx.entityMeshes.has(n.entityId)) continue;
-    const m = buildEntityMesh(n, { beast: !!(n.bitFlags & FL.BEAST), kind: ['wolf', 'boar', 'bear', 'stag'][n.beastVar & 3] });
+    const m = buildEntityMesh(n, { beast: !!(n.bitFlags & FL.BEAST), kind: ['wolf', 'boar', 'bear', 'stag'][n.beastVar & 3], ext: s.ext[i] });
     m.position.set(n.gridX * 2, 0, n.gridY * 2);
     if ((n.ageLife & 7) < 3) m.scale.multiplyScalar(0.55 + (n.ageLife & 7) * 0.15);
     ctx.scene.add(m); ctx.entityMeshes.set(n.entityId, m);
@@ -144,7 +144,7 @@ function frame(t) {
 function hudView(app, p) {
   const s = app.state, cb = s.combat;
   PARTY[0].name = CLASSES[p.primaryDisc % 8].key; PARTY[0].hp = p.hp; PARTY[0].maxHp = p.maxHp; PARTY[0].selected = true;
-  Object.assign(VIEW, { day: s.day, minute: s.minute, weather: ['☀', '🌫', '🌧', '⛈', '❄'][s.weather], facing: p.posture, noise: (p.fatigue >> 6) + (cb ? 2 : 0), inCombat: !!cb,
+  Object.assign(VIEW, { s, day: s.day, minute: s.minute, weather: ['☀', '🌫', '🌧', '⛈', '❄'][s.weather], facing: p.posture, noise: (p.fatigue >> 6) + (cb ? 2 : 0), inCombat: !!cb,
     ap: cb ? cb.ap[cb.slots.indexOf(s.playerIdx)] : 10, hint: s.tick < 600 ? T.hint_first : '' });
   VIEW.actions = cb ? ACTIONS : IDLE;
   updateHud(app.hud, VIEW);
