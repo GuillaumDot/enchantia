@@ -1,0 +1,308 @@
+{
+ "_meta": {
+  "source": "Enchantia Bloc 4 C — clips squelettiques embarqués dans human_base_m.glb / human_base_f.glb (animations glTF, 30 i/s, sur place, création originale CC0)",
+  "lecture": "asset_manifest.js met déjà g.animations en cache (clips) ; THREE.AnimationClip.findByName(clips, nom) puis mixer.clipAction après SkeletonUtils.clone ; alias = noms du code sans clip homonyme",
+  "non_surcharges": [],
+  "walk": "Décision de Guillaume (09/12 17:28) : clips idle et walk intégrés dans les 4 corps. idle = copie de idle_breath ; walk = corps entier, walk_cycle (bas) + swing (haut). idle_breath, walk_cycle et swing sont conservés ; aucun alias idle ni walk. Voir RAPPORT.md, section « Décision de Guillaume »",
+  "couches": {
+   "upper": "Chest, Neck, Head, bras, mains (jamais Spine ni Hips)",
+   "lower": "Hips (rotation + translation verticale), Spine, jambes",
+   "full": "les 17 os"
+  },
+  "fps": 30
+ },
+ "clips": {
+  "attack_sword": {
+   "layer": "upper",
+   "dur": 0.6,
+   "frames": 19,
+   "loop": false,
+   "hold": false
+  },
+  "attack_axe": {
+   "layer": "upper",
+   "dur": 0.7333,
+   "frames": 23,
+   "loop": false,
+   "hold": false
+  },
+  "attack_spear": {
+   "layer": "upper",
+   "dur": 0.6,
+   "frames": 19,
+   "loop": false,
+   "hold": false
+  },
+  "attack_bow": {
+   "layer": "upper",
+   "dur": 1,
+   "frames": 31,
+   "loop": false,
+   "hold": false
+  },
+  "cast_spell": {
+   "layer": "upper",
+   "dur": 0.8,
+   "frames": 25,
+   "loop": false,
+   "hold": false
+  },
+  "guard": {
+   "layer": "upper",
+   "dur": 1.2,
+   "frames": 37,
+   "loop": true,
+   "hold": false
+  },
+  "flinch_front": {
+   "layer": "full",
+   "dur": 0.3333,
+   "frames": 11,
+   "loop": false,
+   "hold": false
+  },
+  "flinch_side": {
+   "layer": "full",
+   "dur": 0.3333,
+   "frames": 11,
+   "loop": false,
+   "hold": false
+  },
+  "flinch_back": {
+   "layer": "full",
+   "dur": 0.3333,
+   "frames": 11,
+   "loop": false,
+   "hold": false
+  },
+  "death_fall_1": {
+   "layer": "full",
+   "dur": 1,
+   "frames": 31,
+   "loop": false,
+   "hold": true
+  },
+  "death_fall_2": {
+   "layer": "full",
+   "dur": 1,
+   "frames": 31,
+   "loop": false,
+   "hold": true
+  },
+  "death_fall_3": {
+   "layer": "full",
+   "dur": 1.1,
+   "frames": 34,
+   "loop": false,
+   "hold": true
+  },
+  "walk_cycle": {
+   "layer": "lower",
+   "dur": 1,
+   "frames": 31,
+   "loop": true,
+   "hold": false
+  },
+  "swing": {
+   "layer": "upper",
+   "dur": 1,
+   "frames": 31,
+   "loop": true,
+   "hold": false
+  },
+  "limp_injured": {
+   "layer": "lower",
+   "dur": 1.2,
+   "frames": 37,
+   "loop": true,
+   "hold": false
+  },
+  "prone": {
+   "layer": "full",
+   "dur": 3,
+   "frames": 91,
+   "loop": true,
+   "hold": false
+  },
+  "sleep_curled": {
+   "layer": "full",
+   "dur": 4,
+   "frames": 121,
+   "loop": true,
+   "hold": false
+  },
+  "flee_cower": {
+   "layer": "full",
+   "dur": 0.8,
+   "frames": 25,
+   "loop": true,
+   "hold": false
+  },
+  "idle_breath": {
+   "layer": "lower",
+   "dur": 3.2,
+   "frames": 97,
+   "loop": true,
+   "hold": false
+  },
+  "hold_lantern": {
+   "layer": "upper",
+   "dur": 1.2,
+   "frames": 37,
+   "loop": true,
+   "hold": false
+  },
+  "drink_potion": {
+   "layer": "upper",
+   "dur": 1.4,
+   "frames": 43,
+   "loop": false,
+   "hold": false
+  },
+  "interact_door": {
+   "layer": "upper",
+   "dur": 0.9,
+   "frames": 28,
+   "loop": false,
+   "hold": false
+  },
+  "loot_chest": {
+   "layer": "full",
+   "dur": 1.6,
+   "frames": 49,
+   "loop": false,
+   "hold": false
+  },
+  "forge_hammer": {
+   "layer": "upper",
+   "dur": 1,
+   "frames": 31,
+   "loop": true,
+   "hold": false
+  },
+  "sit_tavern": {
+   "layer": "full",
+   "dur": 3,
+   "frames": 91,
+   "loop": true,
+   "hold": false
+  },
+  "heal_ally": {
+   "layer": "full",
+   "dur": 1.8,
+   "frames": 55,
+   "loop": false,
+   "hold": false
+  },
+  "carry_wounded": {
+   "layer": "upper",
+   "dur": 1,
+   "frames": 31,
+   "loop": true,
+   "hold": false
+  },
+  "work_homemaker": {
+   "layer": "upper",
+   "dur": 1.6,
+   "frames": 49,
+   "loop": true,
+   "hold": false
+  },
+  "crouch": {
+   "layer": "full",
+   "dur": 1.6,
+   "frames": 49,
+   "loop": true,
+   "hold": false
+  },
+  "talk": {
+   "layer": "upper",
+   "dur": 2,
+   "frames": 61,
+   "loop": true,
+   "hold": false
+  },
+  "sit_ground": {
+   "layer": "full",
+   "dur": 3,
+   "frames": 91,
+   "loop": true,
+   "hold": false
+  },
+  "wake": {
+   "layer": "full",
+   "dur": 2.5,
+   "frames": 76,
+   "loop": false,
+   "hold": false
+  },
+  "parry": {
+   "layer": "upper",
+   "dur": 0.3333,
+   "frames": 11,
+   "loop": false,
+   "hold": false,
+   "next": "guard"
+  },
+  "idle": {
+   "layer": "lower",
+   "dur": 3.2,
+   "frames": 97,
+   "loop": true,
+   "hold": false,
+   "copie_de": "idle_breath"
+  },
+  "walk": {
+   "layer": "full",
+   "dur": 1,
+   "frames": 31,
+   "loop": true,
+   "hold": false,
+   "fusion_de": [
+    "walk_cycle",
+    "swing"
+   ]
+  }
+ },
+ "aliases": {
+  "hit": [
+   "flinch_front",
+   "flinch_side",
+   "flinch_back"
+  ],
+  "die": [
+   "death_fall_1",
+   "death_fall_2",
+   "death_fall_3"
+  ],
+  "cast": [
+   "cast_spell"
+  ],
+  "sit": [
+   "sit_tavern",
+   "sit_ground"
+  ],
+  "crouch": [
+   "crouch"
+  ],
+  "prone": [
+   "prone"
+  ],
+  "talk": [
+   "talk"
+  ],
+  "limp": [
+   "limp_injured",
+   "swing"
+  ],
+  "drink": [
+   "drink_potion"
+  ],
+  "attack": [
+   "attack_sword",
+   "attack_axe",
+   "attack_spear",
+   "attack_bow"
+  ]
+ }
+}
