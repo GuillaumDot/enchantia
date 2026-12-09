@@ -7,6 +7,7 @@ import { enterCombat, previewAction, execAction, butcherCarcass } from './combat
 import { inspectSecretSite } from './explore.js';
 import { getHeraldRumors } from './life.js';
 import { showAnatomyWheel } from './ui_hud.js';
+import { findWorldObject, useWorldObject } from './interact.js';
 
 const FL = MATH_CAPS.FLAGS, N = {}, P = {};
 export const SIGHT = [5, 3, 2]; // rayon de détection (cases) : debout / accroupi / couché
@@ -52,15 +53,17 @@ export function stepAwareness(s, st, dt, sprint = false) {
 export function findInteraction(s) {
   if (s.combat || s.playerIdx < 0) return null;
   const p = getNpc(s, s.playerIdx, P);
-  let pick = null, rank = 9;
+  let pick = null, rank = 9, pd = 9;
   for (let i = 0; i < s.npcCount; i++) {
     if (i === s.playerIdx) continue;
-    const n = getNpc(s, i, N);
-    if (Math.abs(n.gridX - p.gridX) > 1 || Math.abs(n.gridY - p.gridY) > 1) continue;
+    const n = getNpc(s, i, N), d = Math.max(Math.abs(n.gridX - p.gridX), Math.abs(n.gridY - p.gridY));
+    if (d > 1) continue;
     const f = n.bitFlags;
     const r = f & FL.CARCASS ? 1 : !(f & FL.ALIVE) ? 9 : isThreat(n) ? 0 : f & FL.CIVIL ? 2 : 9;
-    if (r < rank) { rank = r; pick = { kind: ['attack', 'butcher', 'talk'][r], idx: i, label: ['Attaquer', 'Dépecer', 'Parler'][r] }; }
+    if (r < rank || (r === rank && d < pd)) { rank = r; pd = d; pick = { kind: ['attack', 'butcher', 'talk'][r], idx: i, label: ['Attaquer', 'Dépecer', 'Parler'][r], dist: d }; }
   }
+  const w = rank > 0 ? findWorldObject(s, p) : null; // menace > objet (coffre, porte, butin, feu) le plus proche > PNJ à parler
+  if (w && (!pick || w.dist < pd || (pick.kind === 'talk' && w.dist === pd && w.kind === 'pickup'))) return w;
   if (pick) return pick;
   for (let dy = -1; dy <= 1; dy++) for (let dx = -1; dx <= 1; dx++) {
     const t = getCell(s.grid, p.gridX + dx, p.gridY + dy) & 15;
@@ -69,9 +72,7 @@ export function findInteraction(s) {
   return null;
 }
 
-const ITEM = { meat: 'viande', pelt: 'fourrure', hide: 'peau', tusk: 'défense', fat: 'graisse', antler: 'bois de cerf', scale: 'écaille', heart: 'cœur',
-  relic: 'relique', ore_silver: 'minerai d\'argent', bones: 'ossements' };
-const lootText = (o) => Object.keys(o).map((k) => `${o[k]} ${ITEM[k] || k}`).join(', ');
+const lootText = (o) => useWorldObject.lootText(o);
 
 const safeRumor = (s) => { try { return getHeraldRumors(s, 1)[0]; } catch (e) { return null; } };
 
@@ -85,6 +86,7 @@ export function interact(s, hud, it) {
       (part) => execAction(s, s.playerIdx, { kind: 'attack', targetIdx: t, part }));
     return '';
   }
+  if (it.kind === 'door' || it.kind === 'chest' || it.kind === 'pickup' || it.kind === 'rest') return useWorldObject(s, s.playerIdx, it).text;
   if (it.kind === 'butcher') { const r = butcherCarcass(s, s.playerIdx, it.idx); return r.ok ? 'Butin : ' + lootText(r.loot) : 'Rien à prélever.'; }
   if (it.kind === 'search') {
     const r = inspectSecretSite(s, s.playerIdx, it.x, it.y);

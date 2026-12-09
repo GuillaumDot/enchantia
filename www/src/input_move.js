@@ -3,8 +3,9 @@
 import { getNpc, setNpc, dispatchIntent } from './state.js';
 import { revealFog } from './explore.js';
 import { playAction } from './anim3d.js';
-import { resolveSoundAsset, hapticTap } from './native_bridge.js';
-import { stepAwareness, findInteraction, interact } from './gameplay.js';
+import { resolveSoundAsset } from './native_bridge.js';
+import { stepAwareness, findInteraction } from './gameplay.js';
+import { actInteract, stepInteractFx } from './interact_fx.js';
 
 const N = {}, DEAD = 0.18, RUN = 0.86, R_PX = 52; // zone morte, seuil de course, rayon du stick (px)
 const STEP_S = [0.4, 0.62, 0.95], RUN_S = 0.24; // s par case (2 m) : debout / accroupi / couché ; course
@@ -75,7 +76,7 @@ function place(J, ox, oy, dx, dy) {
 
 function doAct(app) {
   const J = app.joy; if (!J || !J.it || !app.state) return;
-  const msg = interact(app.state, app.hud, J.it); J.scan = 0; hapticTap('light');
+  const msg = actInteract(app, J.it); J.scan = 0; // mise en scène : regard, clip, surbrillance, dialogue
   if (msg && app.hud && app.hud.toast) { const t = app.hud.toast; t.textContent = msg; t.classList.add('on'); clearTimeout(J.tt); J.tt = setTimeout(() => t.classList.remove('on'), 3200); }
 }
 
@@ -110,6 +111,7 @@ export function stepMoveInput(app, dt) {
     if (J.act) { J.act.hidden = !J.it; if (J.it && J.act.textContent !== J.it.label) J.act.textContent = J.it.label; J.eye.style.opacity = a.alert > 0.05 ? 0.4 + a.alert * 0.6 : 0; }
     if (a.combat && app.hud && app.hud.toast) { app.hud.toast.textContent = 'Repéré ! Embuscade.'; app.hud.toast.classList.add('on'); setTimeout(() => app.hud.toast.classList.remove('on'), 2200); }
   }
+  stepInteractFx(app, dt, J.it); // props animés, anneau + étiquette sur la cible, dialogue
   const mesh = app.ctx && app.ctx.entityMeshes.get(p.entityId);
   if (s.combat || v.m < DEAD || !(p.bitFlags & 1)) {
     if (J.walking) { J.walking = false; J.acc = 0; if (mesh && !app.move) playAction(mesh, 'idle'); }

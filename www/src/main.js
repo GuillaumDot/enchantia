@@ -185,7 +185,7 @@ export async function startGame(mode = 'new') {
       app.lodBusy = false;
       if (e.data.cmd !== 'stepOffscreenLod1') return;
       const d = new Int16Array(e.data.deltas);
-      for (let i = 0; i < e.data.n; i++) { const o = i * 6, n = getNpc(s, d[o], N); if (n.bitFlags & (FL.COMBAT | FL.PLAYER)) continue; setNpc(s, d[o], { gridX: n.gridX + d[o + 1], gridY: n.gridY + d[o + 2], hunger: n.hunger + d[o + 3], thirst: n.thirst + d[o + 4], fatigue: n.fatigue + d[o + 5] }); }
+      for (let i = 0; i < e.data.n; i++) { const o = i * 6, n = getNpc(s, d[o], N); if (n.bitFlags & (FL.COMBAT | FL.PLAYER) || d[o] === app.talkIdx) continue; setNpc(s, d[o], { gridX: n.gridX + d[o + 1], gridY: n.gridY + d[o + 2], hunger: n.hunger + d[o + 3], thirst: n.thirst + d[o + 4], fatigue: n.fatigue + d[o + 5] }); }
     };
   } catch (e) { app.worker = null; }
   buildMeshes(app);
