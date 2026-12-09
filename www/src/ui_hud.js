@@ -1,51 +1,86 @@
-// www/src/ui_hud.js — IUiAdapter HUD tactile paysage (pouces gauche/droit, Tap1/Tap2, réticule +36 pt).
+// www/src/ui_hud.js — HUD v3 « RPG mobile » : équipe en haut à gauche, mini-carte en haut à droite, grappe d'actions sous le pouce droit.
+// Coin bas-gauche laissé libre pour le joystick virtuel. Tap1/Tap2 + réticule décalé (+36 pt) conservés.
+import { getNpc } from './state.js';
+import { renderCharcoalMap } from './ui_views.js';
+
 const el = (tag, cls, parent, txt) => { const e = document.createElement(tag); if (cls) e.className = cls; if (txt != null) e.textContent = txt; if (parent) parent.appendChild(e); return e; };
 const DIRS = ['N', 'NE', 'E', 'SE', 'S', 'SO', 'O', 'NO'];
 const ORDERS = ['Suivre', 'Tenir', 'Attaquer', 'Repli'], ORDER_ICON = ['flank', 'guard', 'attack', 'retreat'];
-const POSTURES = ['Debout', 'Accroupi', 'Couché'];
+const POSTURES = ['Debout', 'Accroupi', 'Couché'], POSTURE_ICON = ['icon_wait_v2', 'icon_wait_v3', 'ui_status_prone'];
 const PARTS = ['Torse', 'Tête', 'Bras G', 'Bras D', 'Jambe G', 'Jambe D'], PART_ICON = ['torso', 'head', 'arm', 'arm', 'leg', 'leg'];
+const MENU = [['map', 'Carte', 'icon_map_v3'], ['craft', 'Atelier', 'icon_craft'], ['book', 'Livre', 'icon_book']];
+const NEEDS = [['hunger', 'Faim', '🍖'], ['thirst', 'Soif', '💧'], ['cold', 'Froid', '❄'], ['fatigue', 'Fatigue', '☾']];
+const ico = (name) => `url(./ui/${name}.webp)`;
+const iconBtn = (parent, cls, icon, label) => { const b = el('button', 'hud-ib ' + cls, parent); b.style.setProperty('--ico', ico(icon)); if (label) el('span', 'hud-ib-l', b, label); b.setAttribute('aria-label', label || cls); return b; };
 
 export function initHud(root, h = {}) {
-  const hud = { root, h, last: {}, offset: 36, photo: false, pending: null, reticle: null, wheel: null, posture: 0 };
+  const hud = { root, h, last: {}, offset: 36, photo: false, pending: null, reticle: null, wheel: null, posture: 0, mapT: 0 };
+  root.classList.add('hud-v3');
+  // Haut-gauche : héros (portrait, niveau, PV, endurance, besoins) + compagnons.
+  const party = el('div', 'hud-party', root);
+  hud.portraits = [];
+  for (let i = 0; i < 4; i++) {
+    const p = el('button', i ? 'hud-portrait hud-mate' : 'hud-portrait hud-hero', party);
+    el('i', 'pp-face', p).style.backgroundImage = `${ico('portrait_' + String(i + 1).padStart(2, '0'))}, radial-gradient(circle at 50% 35%, #6a5440, #1a1410)`;
+    const info = el('span', 'pp-info', p);
+    el('span', 'pp-name', info, '—');
+    const bar = el('span', 'pp-hp', info); el('b', '', bar); el('em', '', bar);
+    p.onclick = () => (h.onSelectMember ? h.onSelectMember(i) : !i && h.onMenu && h.onMenu()); // héros sans sélection = fiche
+    hud.portraits.push(p);
+  }
+  const hero = hud.portraits[0];
+  hud.level = el('span', 'pp-lvl', hero, '1');
+  const st = el('span', 'pp-st', hero.children[1]); hud.stamina = el('b', '', st);
+  hud.needs = el('span', 'pp-needs', hero.children[1]);
+  hud.needIcons = NEEDS.map(([, label, g]) => { const n = el('i', '', hud.needs, g); n.title = label; return n; });
+  // Haut-centre : bandeau boussole, bruit, horloge ; indice dessous.
   const top = el('div', 'hud-top', root);
   hud.compass = el('div', 'hud-compass', top, 'N');
   hud.noise = el('div', 'hud-noise', top);
   for (let i = 0; i < 5; i++) el('i', '', hud.noise);
   hud.clock = el('div', 'hud-clock', top, '');
-  hud.menuBtn = el('button', 'hud-btn hud-menu', top, '☰');
-  hud.menuBtn.onclick = () => h.onMenu && h.onMenu();
-  const left = el('div', 'hud-left', root);
-  hud.portraits = [];
-  for (let i = 0; i < 4; i++) {
-    const p = el('button', 'hud-portrait', left);
-    el('i', 'pp-face', p).style.backgroundImage = `url(./ui/portrait_${String(i + 1).padStart(2, '0')}.webp), radial-gradient(circle at 50% 35%, #6a5440, #1a1410)`; // portraits 01..12 (Grok)
-    el('span', 'pp-name', p, '—'); const bar = el('span', 'pp-hp', p); el('b', '', bar);
-    p.onclick = () => h.onSelectMember && h.onSelectMember(i);
-    hud.portraits.push(p);
-  }
-  const lrow = el('div', 'hud-row', left);
-  el('button', 'hud-btn', lrow, 'Ordres').onclick = () => showOrderWheel(hud, (o) => h.onOrder && h.onOrder(o));
-  hud.postureBtn = el('button', 'hud-btn', lrow, POSTURES[0]);
-  hud.postureBtn.onclick = () => { hud.posture = (hud.posture + 1) % 3; hud.postureBtn.textContent = POSTURES[hud.posture]; if (h.onPosture) h.onPosture(hud.posture); };
+  hud.hint = el('div', 'hud-hint', root, '');
+  // Haut-droite : menus (icônes) + mini-carte ronde.
+  const tr = el('div', 'hud-tr', root);
+  const menu = el('div', 'hud-menu-bar', tr);
+  hud.menuBtns = MENU.map(([key, label, icon]) => {
+    const b = iconBtn(menu, 'hud-mb', icon, label);
+    b.onclick = () => h.onAction && h.onAction(key);
+    return b;
+  });
+  hud.menuBtn = hud.portraits[0]; // fiche personnage = toucher le portrait du héros
+  hud.photoBtn = iconBtn(menu, 'hud-mb hud-photo', 'ui_icon_photo', 'Photo');
+  hud.photoBtn.onclick = () => togglePhotoMode(hud);
+  const mm = el('button', 'hud-minimap', tr);
+  hud.minimap = el('canvas', '', mm); hud.minimap.width = hud.minimap.height = 96;
+  hud.mmDir = el('i', 'mm-dir', mm, '▲');
+  mm.onclick = () => h.onAction && h.onAction('map');
+  // Bas-droite (zone du pouce) : AP + grappe d'actions autour du gros bouton.
   const right = el('div', 'hud-right', root);
   hud.ap = el('div', 'hud-ap', right);
   hud.apPips = [];
   for (let i = 0; i < 10; i++) hud.apPips.push(el('i', '', hud.ap));
-  hud.actions = el('div', 'hud-actions', right);
+  const cluster = el('div', 'hud-cluster', right);
+  hud.actions = el('div', 'hud-actions', cluster);
   hud.actionBtns = [];
   for (let i = 0; i < 5; i++) {
-    const b = el('button', 'hud-act', hud.actions, '');
+    const b = el('button', 'hud-act', hud.actions);
+    el('span', 'act-l', b); el('span', 'act-ap', b);
     b.onclick = () => { const a = hud.actionList && hud.actionList[i]; if (a && h.onAction) h.onAction(a.key); };
     hud.actionBtns.push(b);
   }
-  const rrow = el('div', 'hud-row', right);
-  hud.undoBtn = el('button', 'hud-btn hud-undo', rrow, '↶ Annuler');
+  hud.orderBtn = iconBtn(cluster, 'hud-sat hud-order', 'ui_order_flank', 'Ordres');
+  hud.orderBtn.onclick = () => showOrderWheel(hud, (o) => h.onOrder && h.onOrder(o));
+  hud.undoBtn = iconBtn(cluster, 'hud-sat hud-undo', 'ui_undo_move', 'Annuler');
   hud.undoBtn.onclick = () => h.onUndo && h.onUndo();
-  hud.endBtn = el('button', 'hud-btn', rrow, 'Fin tour');
+  hud.postureBtn = iconBtn(cluster, 'hud-main hud-posture', POSTURE_ICON[0], POSTURES[0]);
+  hud.postureBtn.onclick = () => {
+    hud.posture = (hud.posture + 1) % 3;
+    hud.postureBtn.lastChild.textContent = POSTURES[hud.posture]; hud.postureBtn.style.setProperty('--ico', ico(POSTURE_ICON[hud.posture]));
+    if (h.onPosture) h.onPosture(hud.posture);
+  };
+  hud.endBtn = iconBtn(cluster, 'hud-main hud-end', 'icon_wait', 'Fin tour');
   hud.endBtn.onclick = () => h.onEndTurn && h.onEndTurn();
-  hud.photoBtn = el('button', 'hud-btn hud-photo', top, '◎');
-  hud.photoBtn.onclick = () => togglePhotoMode(hud);
-  hud.hint = el('div', 'hud-hint', root, '');
   hud.toast = el('div', 'hud-toast', root, '');
   hud.reticle = el('div', 'hud-reticle', root);
   hud.reticle.style.display = 'none';
@@ -54,6 +89,7 @@ export function initHud(root, h = {}) {
 }
 
 function setText(hud, key, node, txt) { if (hud.last[key] !== txt) { hud.last[key] = txt; node.textContent = txt; } }
+function setFlag(hud, key, node, cls, on) { if (hud.last[key] !== on) { hud.last[key] = on; node.classList.toggle(cls, on); } }
 
 export function updateHud(hud, v) {
   setText(hud, 'compass', hud.compass, DIRS[(v.facing | 0) & 7]);
@@ -62,30 +98,51 @@ export function updateHud(hud, v) {
   if (hud.last.noise !== noise) { hud.last.noise = noise; [...hud.noise.children].forEach((c, i) => c.classList.toggle('on', i < noise)); }
   (v.party || []).forEach((m, i) => {
     const p = hud.portraits[i]; if (!p) return;
-    setText(hud, 'pn' + i, p.children[1], m.name);
+    const info = p.children[1];
+    setText(hud, 'pn' + i, info.children[0], m.name);
     const w = Math.round(100 * m.hp / Math.max(1, m.maxHp)) + '%';
-    if (hud.last['ph' + i] !== w) { hud.last['ph' + i] = w; p.children[2].firstChild.style.width = w; }
-    p.classList.toggle('sel', !!m.selected); p.style.display = m.name ? '' : 'none';
+    if (hud.last['ph' + i] !== w) { hud.last['ph' + i] = w; info.children[1].firstChild.style.width = w; setFlag(hud, 'pl' + i, p, 'low', parseInt(w, 10) < 30); }
+    setFlag(hud, 'ps' + i, p, 'sel', !!m.selected);
+    if (hud.last['pv' + i] !== !!m.name) { hud.last['pv' + i] = !!m.name; p.style.display = m.name ? '' : 'none'; }
   });
+  if (v.s) heroStats(hud, v.s);
   const ap = v.ap ?? 10;
   if (hud.last.ap !== ap) { hud.last.ap = ap; hud.apPips.forEach((pip, i) => pip.classList.toggle('on', i < ap)); }
-  const key = (v.actions || []).map((a) => a.key + a.ap).join();
+  const fight = !!v.inCombat;
+  const list = fight ? (v.actions || []) : []; // hors combat, les menus sont en haut à droite
+  const key = list.map((a) => a.key + a.ap).join();
   if (hud.last.actions !== key) {
-    hud.last.actions = key; hud.actionList = v.actions || [];
-    hud.actionBtns.forEach((b, i) => { const a = hud.actionList[i]; b.style.visibility = a ? 'visible' : 'hidden'; if (a) { b.textContent = a.ap ? `${a.label} · ${a.ap} PA` : a.label; b.style.setProperty('--ico', `url(./ui/icon_${a.key}.webp)`); } });
+    hud.last.actions = key; hud.actionList = list;
+    hud.actionBtns.forEach((b, i) => {
+      const a = list[i]; b.style.display = a ? '' : 'none'; if (!a) return;
+      b.children[0].textContent = a.label; b.children[1].textContent = a.ap ? a.ap + ' PA' : '';
+      b.style.setProperty('--ico', ico('icon_' + a.key)); b.style.setProperty('--i', i); b.style.setProperty('--n', list.length);
+    });
   }
-  hud.root.classList.toggle('in-combat', !!v.inCombat);
+  setFlag(hud, 'fight', hud.root, 'in-combat', fight);
   setText(hud, 'hint', hud.hint, v.hint || '');
+}
+
+function heroStats(hud, s) {
+  if (s.playerIdx < 0) return;
+  const n = getNpc(s, s.playerIdx);
+  setText(hud, 'lvl', hud.level, String(n.level | 0 || 1));
+  const sta = Math.max(0, 100 - Math.round((n.fatigue | 0) / 2.55)) + '%';
+  if (hud.last.sta !== sta) { hud.last.sta = sta; hud.stamina.style.width = sta; }
+  NEEDS.forEach(([k], i) => { const lvl = (n[k] | 0) > 190 ? 2 : (n[k] | 0) > 128 ? 1 : 0; if (hud.last['nd' + i] !== lvl) { hud.last['nd' + i] = lvl; hud.needIcons[i].className = ['', 'warn', 'crit'][lvl]; } });
+  const now = performance.now(); // mini-carte : 1 redessin / 1,5 s
+  if (now - hud.mapT > 1500 && renderCharcoalMap.mini) { hud.mapT = now; renderCharcoalMap.mini(hud.minimap, s, n); }
 }
 
 function wheel(hud, items, onPick, cls) {
   if (hud.wheel) hud.wheel.remove();
   const w = el('div', 'hud-wheel ' + cls, hud.root);
+  el('div', 'wheel-ring', w);
   items.forEach((it, i) => {
     const b = el('button', 'wheel-item', w, it.label);
     const a = (i / items.length) * Math.PI * 2 - Math.PI / 2;
-    b.style.transform = `translate(${Math.cos(a) * 92}px, ${Math.sin(a) * 92}px)`;
-    if (it.icon) b.style.backgroundImage = `url(./ui/${it.icon}.webp)`; // icônes Grok, absentes = texte seul
+    b.style.transform = `translate(${Math.cos(a) * 96}px, ${Math.sin(a) * 96}px)`;
+    if (it.icon) b.style.setProperty('--ico', ico(it.icon)); // icônes Grok, absentes = texte seul
     if (it.disabled) b.disabled = true;
     b.onclick = (e) => { e.stopPropagation(); w.remove(); hud.wheel = null; onPick(it.value); };
   });

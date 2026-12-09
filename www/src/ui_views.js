@@ -64,6 +64,24 @@ export function renderCharcoalMap(el, s) {
   return el;
 }
 
+// Mini-carte ronde du HUD : 1 px = 1 case autour du joueur, brouillard respecté, PNJ proches en points.
+renderCharcoalMap.mini = (cv, s, p) => {
+  const g = cv.getContext('2d'), R = cv.width >> 1, out = {};
+  g.clearRect(0, 0, cv.width, cv.width); g.fillStyle = '#17120d'; g.fillRect(0, 0, cv.width, cv.width);
+  for (let y = -R; y < R; y += 2) for (let x = -R; x < R; x += 2) {
+    if (x * x + y * y > R * R || !revealFog.isRevealed(s, p.gridX + x, p.gridY + y)) continue;
+    g.fillStyle = SURF[getCell(s.grid, p.gridX + x, p.gridY + y) & 15] || '#333'; g.fillRect(x + R, y + R, 2, 2);
+  }
+  for (let i = 0; i < s.npcCount; i++) {
+    if (i === s.playerIdx) continue;
+    const n = getNpc(s, i, out), dx = n.gridX - p.gridX, dy = n.gridY - p.gridY;
+    if (!(n.bitFlags & 1) || n.bitFlags & 8 || dx * dx + dy * dy > (R - 3) * (R - 3)) continue;
+    g.fillStyle = n.bitFlags & 4096 ? '#d0402a' : n.bitFlags & 256 ? '#b09060' : '#e8dcc0'; g.fillRect(dx + R - 1.5, dy + R - 1.5, 3, 3);
+  }
+  g.fillStyle = '#2a1a10'; for (const q of s.pins) g.fillRect(q.x - p.gridX + R - 2, q.y - p.gridY + R - 2, 4, 4);
+  return cv;
+};
+
 export function renderDomainRegistry(el, s) {
   el.replaceChildren();
   const mine = s.domains.filter((d) => d.owner === s.playerIdx);
