@@ -1,0 +1,19 @@
+{
+  "appId": "io.github.guillaumdot.enchantia",
+  "appName": "Enchantia",
+  "webDir": "www",
+  "backgroundColor": "#07080b",
+  "ios": {
+    "contentInset": "never",
+    "backgroundColor": "#07080b",
+    "limitsNavigationsToAppBoundDomains": false,
+    "preferredContentMode": "mobile"
+  },
+  "android": {
+    "backgroundColor": "#07080b",
+    "allowMixedContent": false
+  },
+  "plugins": {
+    "SplashScreen": { "launchShowDuration": 0 }
+  }
+}

@@ -1,0 +1,96 @@
+# .github/workflows/build.yml — CI cloud gratuite : tests headless + .aab (Android) + .ipa (iOS, non signé par défaut).
+name: build
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths: ['www/**', 'capacitor.config.json', '.github/workflows/build.yml']
+  pull_request:
+    paths: ['www/**', 'capacitor.config.json', '.github/workflows/build.yml']
+
+env:
+  CAP_VERSION: '7'
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22 }
+      - name: Syntaxe + limite 220 lignes
+        run: |
+          for f in www/src/*.js; do node --check "$f"; n=$(wc -l < "$f"); [ "$n" -le 220 ] || { echo "$f: $n lignes"; exit 1; }; done
+      - name: Tests headless (test.html exécuté sous Node)
+        run: |
+          cat > /tmp/run.mjs <<'JS'
+          import fs from 'fs';
+          const W = process.cwd() + '/www/';
+          const code = fs.readFileSync(W + 'test.html', 'utf8').match(/<script type="module">([\s\S]*?)<\/script>/)[1];
+          globalThis.__NODE__ = true; globalThis.__readSrc = (m) => fs.readFileSync(W + 'src/' + m + '.js', 'utf8');
+          fs.writeFileSync(W + '__ci.mjs', code);
+          await import(W + '__ci.mjs');
+          const r = globalThis.__RESULTS__; console.log(r.lines.join('\n'));
+          if (r.ok !== r.total) process.exit(1);
+          JS
+          node /tmp/run.mjs
+
+  android:
+    needs: test
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22 }
+      - uses: actions/setup-java@v4
+        with: { distribution: temurin, java-version: 21 }
+      - name: Capacitor Android
+        run: |
+          npm init -y >/dev/null
+          npm i @capacitor/core@$CAP_VERSION @capacitor/cli@$CAP_VERSION @capacitor/android@$CAP_VERSION @capacitor/haptics@$CAP_VERSION @capacitor/screen-orientation@$CAP_VERSION
+          npx cap add android
+          npx cap sync android
+          sed -i 's|<activity|<activity android:screenOrientation="sensorLandscape"|' android/app/src/main/AndroidManifest.xml
+      - name: Build .aab
+        working-directory: android
+        run: ./gradlew bundleRelease --no-daemon
+      - uses: actions/upload-artifact@v4
+        with:
+          name: enchantia-android-aab
+          path: android/app/build/outputs/bundle/release/*.aab
+
+  ios:
+    needs: test
+    runs-on: macos-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22 }
+      - name: Capacitor iOS
+        run: |
+          npm init -y >/dev/null
+          npm i @capacitor/core@$CAP_VERSION @capacitor/cli@$CAP_VERSION @capacitor/ios@$CAP_VERSION @capacitor/haptics@$CAP_VERSION @capacitor/screen-orientation@$CAP_VERSION
+          npx cap add ios
+          npx cap sync ios
+      - name: Info.plist (LAN, paysage, plein écran)
+        run: |
+          P=ios/App/App/Info.plist
+          /usr/libexec/PlistBuddy -c "Add :NSLocalNetworkUsageDescription string 'Enchantia utilise le Wi-Fi local pour jouer à plusieurs (LAN 1-4).'" $P
+          /usr/libexec/PlistBuddy -c "Add :NSBonjourServices array" -c "Add :NSBonjourServices:0 string _enchantia._tcp" -c "Add :NSBonjourServices:1 string _enchantia._udp" $P
+          /usr/libexec/PlistBuddy -c "Add :UIRequiresFullScreen bool true" $P
+          /usr/libexec/PlistBuddy -c "Add :ITSAppUsesNonExemptEncryption bool false" $P
+          /usr/libexec/PlistBuddy -c "Delete :UISupportedInterfaceOrientations" $P || true
+          /usr/libexec/PlistBuddy -c "Add :UISupportedInterfaceOrientations array" -c "Add :UISupportedInterfaceOrientations:0 string UIInterfaceOrientationLandscapeLeft" -c "Add :UISupportedInterfaceOrientations:1 string UIInterfaceOrientationLandscapeRight" $P
+      - name: Build .ipa (non signé — ajoutez vos certificats Apple pour signer)
+        run: |
+          cd ios/App
+          if [ -d App.xcworkspace ]; then SRC="-workspace App.xcworkspace"; else SRC="-project App.xcodeproj"; fi
+          xcodebuild $SRC -scheme App -configuration Release -sdk iphoneos -archivePath $RUNNER_TEMP/App.xcarchive archive \
+            CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO CODE_SIGN_IDENTITY=""
+          mkdir -p $RUNNER_TEMP/Payload
+          cp -R $RUNNER_TEMP/App.xcarchive/Products/Applications/App.app $RUNNER_TEMP/Payload/
+          cd $RUNNER_TEMP && zip -qr Enchantia-unsigned.ipa Payload
+      - uses: actions/upload-artifact@v4
+        with:
+          name: enchantia-ios-ipa
+          path: ${{ runner.temp }}/Enchantia-unsigned.ipa
