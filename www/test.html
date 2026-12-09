@@ -19,7 +19,7 @@ globalThis.__ENCHANTIA_TEST__ = true;
 const SRC = './src/';
 const CORE = ['state', 'grid', 'data_world', 'data_gear', 'progression', 'combat', 'crafting', 'building', 'ecology', 'domain', 'explore', 'family', 'locations', 'life'];
 const ALL = [...CORE, 'main', 'sim_worker', 'lan', 'save', 'native_bridge', 'render3d', 'anim3d', 'ui_hud', 'ui_menus', 'ui_views', 'bridge_pvp',
-  'gfx_textures', 'gfx_materials', 'gfx_lighting', 'gfx_postfx', 'gfx_camera', 'gfx_title', 'gfx_props', 'asset_manifest', 'vfx3d', 'vfx_physics', 'vfx_text', 'fx_router', 'anim_blend', 'audio', 'gfx_perf'];
+  'gfx_textures', 'gfx_materials', 'gfx_lighting', 'gfx_postfx', 'gfx_camera', 'gfx_title', 'gfx_props', 'asset_manifest', 'vfx3d', 'vfx_physics', 'vfx_text', 'fx_router', 'anim_blend', 'audio', 'gfx_perf', 'input_move', 'gameplay'];
 const EXPORTS = {
   main: 'appState startGame resumeFromSleep pauseGpuForMenu', sim_worker: 'genMacroWorld stepOffscreenLod1',
   state: 'createWorldState getNpc setNpc dispatchIntent getRenderSnapshot drainSimEvents recordWeaponUse recordSpellUse createPrng hash2D nextItemUid NPC_STRIDE_64',
@@ -59,7 +59,8 @@ const EXPORTS = {
   fx_router: 'setFxHooks routeFxEvents routeSpell',
   anim_blend: 'DEFAULT_CLIPS ANIM_HOOKS hasClip loadAnimClips createAnimState setClip evalPose stepSpring',
   audio: 'unlock playAt playUi playSurfaceFootstep setIndoorMuffle setCombatMusic updateListener wireGameAudio',
-  gfx_perf: 'createPerfMonitor stepPerf'
+  gfx_perf: 'createPerfMonitor stepPerf', input_move: 'initMoveInput stepMoveInput stickToGrid',
+  gameplay: 'SIGHT detectionRadius stepAwareness findInteraction interact'
 };
 const HAS_DOM = typeof document !== 'undefined' && !globalThis.__NODE__;
 const results = [];
@@ -71,7 +72,7 @@ for (const m of CORE.concat(['sim_worker', 'save', 'lan', 'bridge_pvp'])) M[m] =
 const { createWorldState, dispatchIntent, getNpc, setNpc } = M.state, FL = M.data_world.MATH_CAPS.FLAGS;
 const spawn = (s, npc) => dispatchIntent(s, { type: 'spawn', npc });
 
-await test('Arbo : 40 fichiers JS ≤ 220 lignes, exports figés exacts', async () => {
+await test('Arbo : 42 fichiers JS ≤ 220 lignes, exports figés exacts', async () => {
   for (const m of ALL) {
     const t = await src(m), n = t.split('\n').length - (t.endsWith('\n') ? 1 : 0);
     assert(n <= 220, `${m}.js = ${n} lignes`);
@@ -254,6 +255,22 @@ await test('Perf : baisse auto du Tier sous 50 FPS', async () => {
   for (let i = 0; i < 400; i++) P.stepPerf(ctx, 1 / 30, (t) => { to = t; ctx.tier = t; });
   assert(to === 1 && ctx.perf.downgrades === 1, 'Tier 2 -> 1 à 30 FPS (cooldown)');
   const c2 = { tier: 2 }; P.createPerfMonitor(c2); for (let i = 0; i < 400; i++) P.stepPerf(c2, 1 / 60, () => { c2.tier = 0; }); assert(c2.tier === 2, 'stable à 60 FPS');
+});
+await test('Gameplay : joystick 8 directions, furtivité, embuscade, action contextuelle', async () => {
+  const I = await import(SRC + 'input_move.js'), G = await import(SRC + 'gameplay.js'), rA = Math.PI / 4;
+  const up = I.stickToGrid(0, -1, rA), dn = I.stickToGrid(0, 1, rA), z = I.stickToGrid(0, 0, rA);
+  assert(up.dx === -dn.dx && up.dy === -dn.dy && (up.dx || up.dy) && !z.dx && !z.dy, 'stick -> grille');
+  const s = createWorldState(4242); s.minute = 720; s.tick = 400;
+  const p = spawn(s, { gridX: 10, gridY: 10, bitFlags: FL.PLAYER }), e = spawn(s, { gridX: 14, gridY: 10, faction: 2, bitFlags: FL.HOSTILE });
+  assert(G.detectionRadius(s, 0) === 5 && G.detectionRadius(s, 2) === 2 && G.detectionRadius(s, 1, true) === 5, 'rayons');
+  setNpc(s, p, { posture: 2 }); const st = {};
+  for (let i = 0; i < 40; i++) G.stepAwareness(s, st, 0.25); assert(!s.combat, 'couché : invisible à 4 cases');
+  setNpc(s, p, { posture: 0 }); let hit = false;
+  for (let i = 0; i < 40 && !hit; i++) hit = G.stepAwareness(s, st, 0.25).combat; assert(hit && s.combat, 'debout : embuscade');
+  s.combat = null; G.stepAwareness(s, st, 0.25); assert(st.calm > 0, 'répit après combat');
+  const c = spawn(s, { gridX: 11, gridY: 11, faction: 1, bitFlags: FL.CIVIL }); assert(G.findInteraction(s).kind === 'talk' && G.findInteraction(s).idx === c, 'Parler');
+  setNpc(s, e, { gridX: 9, gridY: 10 }); const it = G.findInteraction(s); assert(it.kind === 'attack' && it.idx === e, 'Attaquer prioritaire');
+  assert(G.interact(s, null, { kind: 'talk', idx: c }).length > 4, 'réplique');
 });
 if (HAS_DOM) {
   await test('Sprints 4/6/12 : rendu, HUD et 4 fenêtres sans fuite DOM', async () => {
