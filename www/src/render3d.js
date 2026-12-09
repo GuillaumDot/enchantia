@@ -122,7 +122,7 @@ export function syncChunks(ctx, cache, cx, cy, force = false) {
     ctx.hmap[((y & 63) << 6) | (x & 63)] = hy - 0.5;
     if (isWater) { ctx.water.setMatrixAt(w++, _m); continue; }
     ctx.terrain.setMatrixAt(n, _m); ctx.terrain.setColorAt(n++, _c.setScalar(0.9 + light * 0.02));
-    if (v >>> 24 && ((v >> 20) & 3) && st < 256) { // structures (murs, portes, feu de camp, meubles)
+    if (v >>> 24 && ((v >> 20) & 3) && st < 256 && !(ctx.structSkip && ctx.structSkip(v >>> 24))) { // structures (murs, portes, feu de camp, meubles)
       const fire = ((v >> 21) & 1) && !((v >> 20) & 1), tall = (v >> 20) & 1;
       if (fire) { if (fc < 32) { ctx.fires[fc * 3] = x * C; ctx.fires[fc * 3 + 1] = hy; ctx.fires[fc * 3 + 2] = y * C; fc++; } continue; } // feu : modèle + flammes (gfx_fire), plus de cube
       _p.set(x * C, hy - 0.5 + (tall ? 1.5 : 0.25), y * C); _s.set(1, tall ? 3 : 0.5, 1);

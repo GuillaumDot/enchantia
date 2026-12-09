@@ -19,7 +19,7 @@ globalThis.__ENCHANTIA_TEST__ = true;
 const SRC = './src/';
 const CORE = ['state', 'biome', 'grid', 'data_world', 'data_gear', 'progression', 'combat', 'crafting', 'building', 'ecology', 'domain', 'explore', 'family', 'locations', 'life'];
 const ALL = [...CORE, 'main', 'sim_worker', 'lan', 'save', 'native_bridge', 'render3d', 'anim3d', 'ui_hud', 'ui_menus', 'ui_views', 'bridge_pvp',
-  'gfx_textures', 'gfx_materials', 'gfx_lighting', 'gfx_postfx', 'gfx_camera', 'gfx_cam_follow', 'gfx_title', 'gfx_props', 'asset_manifest', 'vfx3d', 'vfx_physics', 'vfx_text', 'fx_router', 'anim_blend', 'audio', 'gfx_perf', 'input_move', 'gameplay', 'npc_look', 'gfx_human', 'gfx_flora', 'gfx_flora_bake', 'gfx_atmos', 'audio_amb', 'human_rig', 'human_anim', 'combat_flow', 'ui_combat', 'gfx_fire'];
+  'gfx_textures', 'gfx_materials', 'gfx_lighting', 'gfx_postfx', 'gfx_camera', 'gfx_cam_follow', 'gfx_title', 'gfx_props', 'asset_manifest', 'vfx3d', 'vfx_physics', 'vfx_text', 'fx_router', 'anim_blend', 'audio', 'gfx_perf', 'input_move', 'gameplay', 'npc_look', 'gfx_human', 'gfx_flora', 'gfx_flora_bake', 'gfx_atmos', 'audio_amb', 'human_rig', 'human_anim', 'combat_flow', 'ui_combat', 'gfx_fire', 'interact', 'interact_fx', 'ui_dialog'];
 const EXPORTS = {
   main: 'appState startGame resumeFromSleep pauseGpuForMenu', sim_worker: 'genMacroWorld stepOffscreenLod1',
   state: 'createWorldState getNpc setNpc dispatchIntent getRenderSnapshot drainSimEvents recordWeaponUse recordSpellUse createPrng hash2D nextItemUid NPC_STRIDE_64',
@@ -67,7 +67,8 @@ const EXPORTS = {
   gameplay: 'SIGHT detectionRadius stepAwareness findInteraction interact', npc_look: 'npcRole deriveNpcLook', gfx_human: 'buildHumanModel',
   gfx_atmos: 'ATMOS_PROFILES createAtmos stepAtmos',
   audio_amb: 'stepAmbience', human_rig: 'loadHumanGlb humanPieces humanTints humanMorphs buildRiggedHuman humanClips', human_anim: 'upgradeHuman',
-  combat_flow: 'PACE pickAiTarget aiStep myTurn combatMoveTo combatAim stepCombatFlow feedCombatEvents', ui_combat: 'combatName drawCombatUi combatBanner combatLog showAim', gfx_fire: 'FIRE_ANCHORS createFire stepFire'
+  combat_flow: 'PACE pickAiTarget aiStep myTurn combatMoveTo combatAim stepCombatFlow feedCombatEvents', ui_combat: 'combatName drawCombatUi combatBanner combatLog showAim', gfx_fire: 'FIRE_ANCHORS createFire stepFire',
+  interact: 'seedStarterLoot findWorldObject useWorldObject', interact_fx: 'actInteract stepInteractFx', ui_dialog: 'openDialog closeDialog stepDialog'
 };
 const HAS_DOM = typeof document !== 'undefined' && !globalThis.__NODE__;
 const results = [];
@@ -79,7 +80,7 @@ for (const m of CORE.concat(['sim_worker', 'save', 'lan', 'bridge_pvp'])) M[m] =
 const { createWorldState, dispatchIntent, getNpc, setNpc } = M.state, FL = M.data_world.MATH_CAPS.FLAGS;
 const spawn = (s, npc) => dispatchIntent(s, { type: 'spawn', npc });
 
-await test('Arbo : 49 fichiers JS ≤ 220 lignes, exports figés exacts', async () => {
+await test('Arbo : 58 fichiers JS ≤ 220 lignes, exports figés exacts', async () => {
   for (const m of ALL) {
     const t = await src(m), n = t.split('\n').length - (t.endsWith('\n') ? 1 : 0);
     assert(n <= 220, `${m}.js = ${n} lignes`);
@@ -299,6 +300,26 @@ await test('Gameplay : joystick 8 directions, furtivité, embuscade, action cont
   const c = spawn(s, { gridX: 11, gridY: 11, faction: 1, bitFlags: FL.CIVIL }); assert(G.findInteraction(s).kind === 'talk' && G.findInteraction(s).idx === c, 'Parler');
   setNpc(s, e, { gridX: 9, gridY: 10 }); const it = G.findInteraction(s); assert(it.kind === 'attack' && it.idx === e, 'Attaquer prioritaire');
   assert(G.interact(s, null, { kind: 'talk', idx: c }).length > 4, 'réplique');
+});
+await test('Interactions : coffre, porte, butin au sol, feu de camp', async () => {
+  const W = await import(SRC + 'interact.js'), G = await import(SRC + 'gameplay.js'), B = M.building;
+  const s = createWorldState(777); s.minute = 720; s.tick = 400; s.blocked = () => false;
+  let x = 0; for (; x < 200 && !M.grid.checkClearance(s.grid, x, 0, 9); x++);
+  const p = spawn(s, { gridX: x, gridY: 0, bitFlags: FL.PLAYER, copper: 5 }); s.playerIdx = p;
+  B.placeModule(s, p, 'campfire', x + 3, 0, { free: true });
+  assert(W.seedStarterLoot(s) > 1 && W.seedStarterLoot(s) === 0, 'amorce idempotente');
+  const ch = s.structures.find((m) => m.kind === 'chest'); setNpc(s, p, { gridX: ch.x - 1, gridY: ch.y });
+  const it = G.findInteraction(s); assert(it && it.kind === 'chest', 'coffre ciblé : ' + (it && it.kind));
+  assert(/dague/.test(G.interact(s, null, it)) && s.ext[p].inv.dagger_iron === 1 && getNpc(s, p).copper === 30 && ch.open, 'coffre pillé');
+  assert(!G.findInteraction(s) || G.findInteraction(s).kind !== 'chest', 'coffre vide ignoré');
+  const dr = s.structures.find((m) => m.kind === 'drop'); setNpc(s, p, { gridX: dr.x, gridY: dr.y });
+  const pk = G.findInteraction(s); assert(pk.kind === 'pickup', 'ramasser'); G.interact(s, null, pk); assert(dr.taken && s.ext[p].inv[dr.key] === dr.n, 'ramassé');
+  B.placeModule(s, p, 'door_wood', x + 1, 5, { free: true }); setNpc(s, p, { gridX: x, gridY: 5 });
+  const d = G.findInteraction(s); assert(d.kind === 'door' && d.label === 'Ouvrir', 'porte');
+  G.interact(s, null, d); assert(!((M.grid.getCell(s.grid, x + 1, 5) >> 20) & 1), 'porte ouverte = passable');
+  G.interact(s, null, G.findInteraction(s)); assert((M.grid.getCell(s.grid, x + 1, 5) >> 20) & 1, 'porte refermée');
+  setNpc(s, p, { gridX: x + 3, gridY: 1, fatigue: 120 }); const f = G.findInteraction(s);
+  assert(f.kind === 'rest', 'feu'); G.interact(s, null, f); assert(getNpc(s, p).fatigue === 40, 'repos');
 });
 if (HAS_DOM) {
   await test('Sprints 4/6/12 : rendu, HUD et 4 fenêtres sans fuite DOM', async () => {
