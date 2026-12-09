@@ -19,7 +19,7 @@ globalThis.__ENCHANTIA_TEST__ = true;
 const SRC = './src/';
 const CORE = ['state', 'biome', 'grid', 'data_world', 'data_gear', 'progression', 'combat', 'crafting', 'building', 'ecology', 'domain', 'explore', 'family', 'locations', 'life'];
 const ALL = [...CORE, 'main', 'sim_worker', 'lan', 'save', 'native_bridge', 'render3d', 'anim3d', 'ui_hud', 'ui_menus', 'ui_views', 'bridge_pvp',
-  'gfx_textures', 'gfx_materials', 'gfx_lighting', 'gfx_postfx', 'gfx_camera', 'gfx_cam_follow', 'gfx_title', 'gfx_props', 'asset_manifest', 'vfx3d', 'vfx_physics', 'vfx_text', 'fx_router', 'anim_blend', 'audio', 'gfx_perf', 'input_move', 'gameplay', 'npc_look', 'gfx_human', 'gfx_flora', 'gfx_flora_bake', 'gfx_atmos', 'audio_amb', 'human_rig', 'human_anim', 'combat_flow', 'ui_combat', 'combat_guard', 'gfx_fire', 'interact', 'interact_fx', 'ui_dialog', 'loco', 'inventory', 'ui_inventory', 'ui_icons', 'npc_routine', 'npc_barks', 'npc_life'];
+  'gfx_textures', 'gfx_materials', 'gfx_lighting', 'gfx_postfx', 'gfx_camera', 'gfx_cam_follow', 'gfx_title', 'gfx_props', 'asset_manifest', 'vfx3d', 'vfx_physics', 'vfx_text', 'fx_router', 'anim_blend', 'audio', 'gfx_perf', 'input_move', 'gameplay', 'npc_look', 'gfx_human', 'gfx_flora', 'gfx_flora_bake', 'gfx_atmos', 'audio_amb', 'human_rig', 'human_anim', 'combat_flow', 'ui_combat', 'combat_guard', 'gfx_fire', 'interact', 'interact_fx', 'ui_dialog', 'loco', 'inventory', 'ui_inventory', 'ui_icons', 'npc_routine', 'npc_barks', 'npc_life', 'map_data', 'ui_map', 'ui_compass'];
 const EXPORTS = {
   main: 'appState startGame resumeFromSleep pauseGpuForMenu', sim_worker: 'genMacroWorld stepOffscreenLod1',
   state: 'createWorldState getNpc setNpc dispatchIntent getRenderSnapshot drainSimEvents recordWeaponUse recordSpellUse createPrng hash2D nextItemUid NPC_STRIDE_64',
@@ -70,7 +70,8 @@ const EXPORTS = {
   combat_flow: 'PACE pickAiTarget aiStep myTurn combatMoveTo combatAim stepCombatFlow feedCombatEvents', ui_combat: 'combatName drawCombatUi combatBanner combatLog showAim', combat_guard: 'HELM_GUARD guardOf blockChance guardHit',
   inventory: 'ITEM_SLOTS itemInfo listInventory gearStats equipItem unequipSlot useItem dropItem grantStarterKit', ui_inventory: 'refreshPlayerMesh renderInventory', ui_icons: 'MAT_COLOR iconSvg', gfx_fire: 'FIRE_ANCHORS createFire stepFire',
   interact: 'seedStarterLoot findWorldObject useWorldObject', interact_fx: 'actInteract stepInteractFx', ui_dialog: 'openDialog closeDialog stepDialog',
-  npc_routine: 'scheduleAct stepNpcRoutines npcActivity', npc_barks: 'pickBark createBarks showBark stepBarks', npc_life: 'activityClip updateNpcLife'
+  npc_routine: 'scheduleAct stepNpcRoutines npcActivity', npc_barks: 'pickBark createBarks showBark stepBarks', npc_life: 'activityClip updateNpcLife',
+  map_data: 'PLACE_NAMES PLACE_ICONS PIN_KINDS wrapAngle bearingTo camBearing cellsToM fmtDist knownPlaces getWaypoint setWaypoint compassMarks cellColor', ui_map: 'renderWorldMap', ui_compass: 'initCompass updateCompass drawMiniOverlay'
 };
 const HAS_DOM = typeof document !== 'undefined' && !globalThis.__NODE__;
 const results = [];
@@ -215,6 +216,18 @@ await test('Sprint 9 : fief (12 employés, tether), navigation & brouillard', ()
   Object.assign(s.ext[0].inv, { plank: 20, rope: 4 }); assert(M.explore.craftWatercraft(s, 0, 'barque').ok);
   s.season = 1; let wx = -1; for (let x = 0; x < 400 && wx < 0; x++) if ((M.grid.getCell(s.grid, x, 0) & 15) === 4) wx = x;
   if (wx > 0) { setNpc(s, 0, { gridX: wx - 1, gridY: 0 }); assert(M.explore.navigateWater(s, 0, 1, 0).reason === 'frozen', 'gel'); }
+});
+await test('Carte & boussole : caps, objectif suivi, lieux découverts', async () => {
+  const D = await import(SRC + 'map_data.js'), near = (a, b) => Math.abs(a - b) < 1e-6;
+  assert(near(D.bearingTo(0, 0, 0, -5), 0) && near(D.bearingTo(0, 0, 5, 0), Math.PI / 2) && near(Math.abs(D.bearingTo(0, 0, 0, 5)), Math.PI), 'caps N/E/S');
+  assert(near(D.camBearing(-Math.PI / 2), Math.PI / 2) && near(D.camBearing(0), 0), 'cap caméra');
+  const w = { settings: {}, pins: [], structures: [], fog: new Uint8Array(2048), events: [], tick: 0 };
+  D.setWaypoint(w, 10, -20, 'Forge'); let mk = D.compassMarks(w, 0, 0);
+  assert(mk[0].wp && near(mk[0].b, D.bearingTo(0, 0, 10, -20)), 'objectif en tête');
+  D.compassMarks(w, 10, -19); assert(!D.getWaypoint(w) && w.events.some((e) => e.t === 'waypoint_reached'), 'objectif atteint');
+  M.explore.revealFog(w, 40, 40, 4); assert(D.knownPlaces(w).some((p) => p.kind === 'tavern'), 'lieu révélé');
+  assert(!M.explore.revealFog.isRevealed(w, -9, -9) && (M.explore.revealFog(w, -5, -5, 0), M.explore.revealFog.isRevealed(w, -8, -8) && !M.explore.revealFog.isRevealed(w, -9, -9)), 'brouillard aligné en négatif');
+  assert(D.fmtDist(30) === '60 m' && D.cellColor(4).length === 3, 'distance/couleur');
 });
 await test('Sprint 10 : simulation headless 100 jours', () => {
   const s = world(41, 40);

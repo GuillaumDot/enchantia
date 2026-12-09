@@ -2,9 +2,9 @@
 // Coin bas-gauche laissé libre pour le joystick virtuel. Tap1/Tap2 + réticule décalé (+36 pt) conservés.
 import { getNpc } from './state.js';
 import { renderCharcoalMap } from './ui_views.js';
+import { initCompass, updateCompass, drawMiniOverlay } from './ui_compass.js';
 
 const el = (tag, cls, parent, txt) => { const e = document.createElement(tag); if (cls) e.className = cls; if (txt != null) e.textContent = txt; if (parent) parent.appendChild(e); return e; };
-const DIRS = ['N', 'NE', 'E', 'SE', 'S', 'SO', 'O', 'NO'];
 const ORDERS = ['Suivre', 'Tenir', 'Attaquer', 'Repli'], ORDER_ICON = ['flank', 'guard', 'attack', 'retreat'];
 const POSTURES = ['Debout', 'Accroupi', 'Couché'], POSTURE_ICON = ['icon_wait_v2', 'icon_wait_v3', 'ui_status_prone'];
 const PARTS = ['Torse', 'Tête', 'Bras G', 'Bras D', 'Jambe G', 'Jambe D'], PART_ICON = ['torso', 'head', 'arm', 'arm', 'leg', 'leg'];
@@ -35,7 +35,7 @@ export function initHud(root, h = {}) {
   hud.needIcons = NEEDS.map(([, label, g]) => { const n = el('i', '', hud.needs, g); n.title = label; return n; });
   // Haut-centre : bandeau boussole, bruit, horloge ; indice dessous.
   const top = el('div', 'hud-top', root);
-  hud.compass = el('div', 'hud-compass', top, 'N');
+  hud.cmp = initCompass(top); hud.compass = hud.cmp.box; // bandeau : cap caméra + objectif + lieux proches
   hud.noise = el('div', 'hud-noise', top);
   for (let i = 0; i < 5; i++) el('i', '', hud.noise);
   hud.clock = el('div', 'hud-clock', top, '');
@@ -92,7 +92,7 @@ function setText(hud, key, node, txt) { if (hud.last[key] !== txt) { hud.last[ke
 function setFlag(hud, key, node, cls, on) { if (hud.last[key] !== on) { hud.last[key] = on; node.classList.toggle(cls, on); } }
 
 export function updateHud(hud, v) {
-  setText(hud, 'compass', hud.compass, DIRS[(v.facing | 0) & 7]);
+  updateCompass(hud.cmp, v); hud.bearing = v.bearing || 0;
   setText(hud, 'clock', hud.clock, `J${v.day} ${String((v.minute / 60) | 0).padStart(2, '0')}:${String(v.minute % 60).padStart(2, '0')} ${v.weather || ''}`);
   const noise = Math.min(5, v.noise | 0);
   if (hud.last.noise !== noise) { hud.last.noise = noise; [...hud.noise.children].forEach((c, i) => c.classList.toggle('on', i < noise)); }
@@ -130,8 +130,8 @@ function heroStats(hud, s) {
   const sta = Math.max(0, 100 - Math.round((n.fatigue | 0) / 2.55)) + '%';
   if (hud.last.sta !== sta) { hud.last.sta = sta; hud.stamina.style.width = sta; }
   NEEDS.forEach(([k], i) => { const lvl = (n[k] | 0) > 190 ? 2 : (n[k] | 0) > 128 ? 1 : 0; if (hud.last['nd' + i] !== lvl) { hud.last['nd' + i] = lvl; hud.needIcons[i].className = ['', 'warn', 'crit'][lvl]; } });
-  const now = performance.now(); // mini-carte : 1 redessin / 1,5 s
-  if (now - hud.mapT > 1500 && renderCharcoalMap.mini) { hud.mapT = now; renderCharcoalMap.mini(hud.minimap, s, n); }
+  const now = performance.now(); // mini-carte : 4 redessins / s (cône du regard caméra)
+  if (now - hud.mapT > 250 && renderCharcoalMap.mini) { hud.mapT = now; drawMiniOverlay(renderCharcoalMap.mini(hud.minimap, s, n), s, n, hud.bearing); hud.mmDir.style.rotate = hud.bearing.toFixed(3) + 'rad'; }
 }
 
 function wheel(hud, items, onPick, cls) {

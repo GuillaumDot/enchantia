@@ -10,7 +10,7 @@ const TABS = {
   inv: [['Sac', (b, app) => renderInventory(b, app)]],
   book: [['Chronique', (b, app) => renderRoadBook(b, app.state)], ['Herbier & Bestiaire', (b, app) => renderFieldGuide(b, app.state)]],
   craft: [['Matrice', (b, app) => renderCraftMatrix(b, app.state, app.state.playerIdx, app)]],
-  map: [['Carte', (b, app) => renderCharcoalMap(b, app.state)], ['Fief', (b, app) => renderDomainRegistry(b, app.state)], ['Famille', (b, app) => renderFamilyPanel(b, app.state, app.state.playerIdx)]]
+  map: [['Carte', (b, app) => renderCharcoalMap(b, app.state, app)], ['Fief', (b, app) => renderDomainRegistry(b, app.state)], ['Famille', (b, app) => renderFamilyPanel(b, app.state, app.state.playerIdx)]]
 };
 let win = null;
 const h = (tag, cls, parent, txt) => { const e = document.createElement(tag); if (cls) e.className = cls; if (txt != null) e.textContent = txt; if (parent) parent.appendChild(e); return e; };
@@ -46,7 +46,7 @@ export function openWindow(app, name, tab = 0) {
   w.tabs.replaceChildren();
   tabs.forEach(([label], i) => { const b = h('button', i === tab ? 'on' : '', w.tabs, label); b.onclick = () => openWindow(app, name, i); });
   w.close.onclick = () => openWindow(app, null);
-  w.body.replaceChildren();
+  w.body.replaceChildren(); w.body.className = 'win-body'; // un onglet (carte) peut avoir changé la mise en page
   tabs[Math.min(tab, tabs.length - 1)][1](w.body, app);
   w.root.classList.remove('hidden');
   return w;
