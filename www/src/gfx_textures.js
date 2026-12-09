@@ -79,9 +79,10 @@ function tryWebp(kind, layer, tile) { // fallback silencieux : l'image Grok remp
     blit(kind, layer, tile[layer]);
   };
   img.onerror = () => {};
-  img.src = `./textures/tex_${kind}_${layer}.webp`;
+  img.src = `./textures/tex_${kind}_${layer}${VARIANT[kind] || ''}.webp`;
 }
 
+const VARIANT = { mud: '_v4' }; // boue : variante sans ornières répétées (motif « vers » visible en plongée)
 let tiles = null;
 function ensureTiles() {
   if (tiles) return tiles;

@@ -8,6 +8,7 @@ const surfTex = new THREE.DataTexture(surfData, SURF_MAP, SURF_MAP, THREE.RGBAFo
 surfTex.magFilter = surfTex.minFilter = THREE.NearestFilter; surfTex.needsUpdate = true;
 
 export const GLOBAL_UNIFORMS = {
+  uFocus: { value: new THREE.Vector3() }, // point regardé (caméra) : tramage du feuillage qui masque le héros
   uTime: { value: 0 }, uWindVec: { value: new THREE.Vector2(0.35, 0.12) }, uWinterFactor: { value: 0 },
   uMoisture: { value: 0 }, uNightFactor: { value: 0 }, uWindowGlow: { value: 0 },
   uSurfMap: { value: surfTex }, uSurfOrigin: { value: new THREE.Vector2() }
@@ -22,7 +23,7 @@ export function writeSurfCell(lx, ly, kind, moist01, water, tint) { // appelé p
 export function commitSurfMap(ox, oy) { GLOBAL_UNIFORMS.uSurfOrigin.value.set(ox, oy); surfTex.needsUpdate = true; }
 
 const GLSL_COMMON = /* glsl */`
-uniform float uTime, uWinterFactor, uMoisture, uNightFactor, uWindowGlow; uniform vec2 uWindVec, uSurfOrigin; uniform sampler2D uSurfMap;
+uniform float uTime, uWinterFactor, uMoisture, uNightFactor, uWindowGlow; uniform vec2 uWindVec, uSurfOrigin; uniform vec3 uFocus; uniform sampler2D uSurfMap;
 varying vec3 vWP; varying vec3 vWN;
 float h21(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
 float vn2(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3. - 2. * f);
@@ -48,8 +49,11 @@ transformed.xz += uWindVec * _k * (sin(_ph) * .6 + sin(_ph * 2.3) * .25 + .5); }
 const F_WEATHER = /* glsl */`
 float _wet = clamp(max(uMoisture, cellAt(vWP.xz).g * .6), 0., 1.);
 diffuseColor.rgb *= mix(1., .72, _wet);
-float _snow = smoothstep(.55, .85, vWN.y) * uWinterFactor * (.85 + .15 * vn2(vWP.xz * 3.));
-diffuseColor.rgb = mix(diffuseColor.rgb, vec3(.70, .73, .78), _snow);`;
+float _snow = smoothstep(.35, .85, vWN.y) * uWinterFactor * (.85 + .15 * vn2(vWP.xz * 3.));
+#ifdef USE_COLOR
+_snow *= .45 + .3 * vn2(vWP.xz * 1.7 + vWP.y); // feuillage (couleurs de sommets) : neige en plaques, le vert reste lisible
+#endif
+diffuseColor.rgb = mix(diffuseColor.rgb, vec3(.60, .64, .71), _snow);`;
 
 function hook(shader, extra) {
   Object.assign(shader.uniforms, GLOBAL_UNIFORMS, extra || {});
@@ -64,10 +68,14 @@ export function patchDarkDioramaMaterial(material, opts = {}) {
     let vs = shader.vertexShader.replace('#include <project_vertex>', '#include <project_vertex>\n' + V_WORLD);
     if (sway) vs = vs.replace('#include <begin_vertex>', '#include <begin_vertex>\n' + V_SWAY);
     shader.vertexShader = vs;
-    let fs = shader.fragmentShader.replace('#include <map_fragment>', '#include <map_fragment>\n' + F_WEATHER);
+    let fs = shader.fragmentShader.replace('#include <color_fragment>', '#include <color_fragment>\n' + F_WEATHER); // après vColor : neige visible sur les glb à couleurs de sommets
     if (fs.includes('#include <roughnessmap_fragment>')) {
       fs = fs.replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\nroughnessFactor = mix(roughnessFactor, .22, _wet) * (1. - _snow * .3);');
     }
+    if (sway) fs = fs.replace('#include <clipping_planes_fragment>', `#include <clipping_planes_fragment>
+{ vec3 _a = vWP - cameraPosition, _b = uFocus + vec3(0., 1., 0.) - cameraPosition; float _t = dot(_a, _b) / dot(_b, _b); // feuillage entre caméra et héros : tramé
+  float _d = length(_a - _b * clamp(_t, 0., 1.)), _o = smoothstep(3.2, 1.8, _d) * step(_t, .93) + smoothstep(.56, .46, _t);
+  if (h21(floor(gl_FragCoord.xy)) < min(_o, 1.) * .9) discard; }`);
     let tail = '';
     if (rimLight) tail += 'outgoingLight += vec3(.32, .46, .62) * pow(1. - clamp(dot(normal, normalize(vViewPosition)), 0., 1.), 3.) * uNightFactor * .55;\n';
     if (windows) tail += `{ vec2 _f = abs(vWN.x) > .5 ? vWP.zy : vWP.xy; vec2 _g = fract(_f * vec2(.5, .6));
@@ -85,10 +93,11 @@ export function patchDarkDioramaMaterial(material, opts = {}) {
 export function createTerrainMaterial() { // splatting : atlas 3x3, jitter bruité aux bordures, berges auto
   const at = getTerrainAtlas();
   const m = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.88, metalness: 0, vertexColors: false });
+  const uGrid = m.userData.uGrid = { value: new THREE.Vector4(0, 0, 9, 0) }; // grille tactique : centre xz, rayon (m), opacité
   m.onBeforeCompile = (shader) => {
-    hook(shader, { uAtlas: { value: at.map }, uAtlasR: { value: at.rough } });
+    hook(shader, { uAtlas: { value: at.map }, uAtlasR: { value: at.rough }, uGrid });
     shader.vertexShader = shader.vertexShader.replace('#include <project_vertex>', '#include <project_vertex>\n' + V_WORLD);
-    shader.fragmentShader = shader.fragmentShader.replace('#include <common>', '#include <common>\nuniform sampler2D uAtlas, uAtlasR;\n' + /* glsl */`
+    shader.fragmentShader = shader.fragmentShader.replace('#include <common>', '#include <common>\nuniform sampler2D uAtlas, uAtlasR; uniform vec4 uGrid;\n' + /* glsl */`
 vec2 atlasUv(float k, vec2 w) { vec2 t = vec2(mod(k, 3.), 2. - floor(k / 3.)); return (t + .03 + fract(w * .25) * .94) / 3.; }
 vec4 atlasTex(sampler2D s, float k, vec2 w) { vec2 g = w * (.25 * .94 / 3.); return textureGrad(s, atlasUv(k, w), dFdx(g), dFdy(g)); } // pas de couture de mip`)
       .replace('#include <map_fragment>', /* glsl */`
@@ -101,8 +110,11 @@ float _bank = 0.; for (int i = 0; i < 4; i++) { vec2 o = vec2(i == 0 ? .9 : i ==
 _bank *= 1. - _c.b;
 _al = mix(_al, atlasTex(uAtlas, 1., _w).rgb * .7, _bank * .8);
 if (_c.a > .5) _al *= _c.a > .9 ? vec3(.9, .25, .2) : vec3(1.3, .7, .4);
-diffuseColor.rgb *= _al * (vWN.y < .5 ? .62 : 1.);
-${F_WEATHER}`)
+diffuseColor.rgb *= _al * (vWN.y < .5 ? .85 : 1.);
+${F_WEATHER}
+if (vWN.y < .5) diffuseColor.rgb = mix(diffuseColor.rgb, vec3(.5, .54, .6), uWinterFactor * .85); // flancs enneigés
+if (uGrid.w > .01 && vWN.y > .5) { vec2 _g = abs(fract((_w + 1.) * .5) - .5) * 2.; float _ln = smoothstep(.93, .975, max(_g.x, _g.y));
+  float _fd = 1. - smoothstep(uGrid.z * .55, uGrid.z, length(_w - uGrid.xy)); diffuseColor.rgb = mix(diffuseColor.rgb, vec3(1., .55, .18), _ln * _fd * uGrid.w * .35); }`)
       .replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\nroughnessFactor = mix(atlasTex(uAtlasR, _k, _w).g, .22, max(_wet, _bank * .6)) * (1. - _snow * .3);');
   };
   m.customProgramCacheKey = () => 'ddTerrain';

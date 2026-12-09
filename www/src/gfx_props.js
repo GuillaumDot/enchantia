@@ -85,3 +85,39 @@ export function buildFallbackAsset(key) {
   else add(o, box(0.8, 0.8, 0.8), mat(0x666666), 0, 0.4, 0);
   return o;
 }
+
+// Décor de sous-bois (hors exports figés) : rochers + broussailles mortes en InstancedMesh, posés par hash de cellule (déterministe, 0 alloc).
+const SC_MAX = 700, _sm = new THREE.Matrix4(), _sp = new THREE.Vector3(), _sq = new THREE.Quaternion(), _ss = new THREE.Vector3(), _up = new THREE.Vector3(0, 1, 0);
+const hcell = (x, y, k) => { let h = (x * 374761393 + y * 668265263 + k * 2246822519) | 0; h = Math.imul(h ^ (h >>> 13), 1274126177); return ((h ^ (h >>> 16)) >>> 0) / 4294967296; };
+buildFallbackAsset.hash = hcell;
+buildFallbackAsset.merge = (list) => mergeGeos(list.map((g) => (g.index ? g : g.setIndex([...Array(g.attributes.position.count).keys()]))));
+buildFallbackAsset.scatter = {
+  init(ctx) {
+    const rockG = new THREE.DodecahedronGeometry(0.55, 0).scale(1.3, 0.75, 1);
+    const twig = new THREE.CylinderGeometry(0.012, 0.03, 0.9, 3).translate(0, 0.45, 0), bush = [];
+    for (let i = 0; i < 7; i++) bush.push(twig.clone().rotateZ(0.35 + (i % 3) * 0.2).rotateY(i * 0.9));
+    const mk = (g, m) => { const o = new THREE.InstancedMesh(g, m, SC_MAX); o.count = 0; o.frustumCulled = false; o.castShadow = o.receiveShadow = true; ctx.scene.add(o); return o; };
+    ctx.rocks = mk(rockG, mat(0x5a5750, 0.95, 0.02));
+    ctx.bushes = mk(mergeGeos(bush), mat(0x2a2018, 0.95, 0, { sway: true }));
+    ctx.rocks.castShadow = true; ctx.bushes.castShadow = false;
+  },
+  begin(ctx) { ctx.nRock = ctx.nBush = 0; },
+  add(ctx, x, y, gy, C, hasTree) { // ~9 % rochers, ~22 % broussailles ; décalés dans la cellule
+    const r = hcell(x, y, 1), b = hcell(x, y, 2), ox = (hcell(x, y, 3) - 0.5) * C * 0.7, oz = (hcell(x, y, 4) - 0.5) * C * 0.7;
+    _sq.setFromAxisAngle(_up, r * 6.283);
+    if (!hasTree && r < 0.09 && ctx.nRock < SC_MAX) { const k = 0.5 + b * 1.1; _sp.set(x * C + ox, gy + 0.12 * k, y * C + oz); _ss.set(k, k * (0.7 + r * 4), k); _sm.compose(_sp, _sq, _ss); ctx.rocks.setMatrixAt(ctx.nRock++, _sm); }
+    else if (b < 0.22 && ctx.nBush < SC_MAX) { const k = 0.6 + r * 0.9; _sp.set(x * C - oz, gy, y * C + ox); _ss.setScalar(k); _sm.compose(_sp, _sq, _ss); ctx.bushes.setMatrixAt(ctx.nBush++, _sm); }
+  },
+  commit(ctx) {
+    ctx.rocks.count = ctx.nRock; ctx.bushes.count = ctx.nBush;
+    ctx.rocks.instanceMatrix.needsUpdate = ctx.bushes.instanceMatrix.needsUpdate = true;
+  },
+  treeRot(x, y, q, s) { q.setFromAxisAngle(_up, hcell(x, y, 5) * 6.283); const k = 1.05 + hcell(x, y, 6) * 0.6; s.set(k, k * (1 + hcell(x, y, 7) * 0.5), k); }
+};
+function mergeGeos(list) { // fusion minimale (position/normal/index) : évite d'importer BufferGeometryUtils
+  let nv = 0, ni = 0; for (const g of list) { nv += g.attributes.position.count; ni += g.index.count; }
+  const P = new Float32Array(nv * 3), N = new Float32Array(nv * 3), I = new Uint16Array(ni); let v = 0, i = 0;
+  for (const g of list) { P.set(g.attributes.position.array, v * 3); N.set(g.attributes.normal.array, v * 3); for (let j = 0; j < g.index.count; j++) I[i++] = g.index.array[j] + v; v += g.attributes.position.count; }
+  const o = new THREE.BufferGeometry(); o.setAttribute('position', new THREE.BufferAttribute(P, 3)); o.setAttribute('normal', new THREE.BufferAttribute(N, 3)); o.setIndex(new THREE.BufferAttribute(I, 1));
+  return o;
+}

@@ -11,12 +11,12 @@ import { createPhysicsFx, stepPhysicsFx } from './vfx_physics.js';
 import { createFloatingTexts, stepFloatingTexts } from './vfx_text.js';
 import { createPerfMonitor, stepPerf } from './gfx_perf.js';
 import { playAction } from './anim3d.js';
+import { buildFallbackAsset } from './gfx_props.js';
 import { preloadZone, placeLocationSets, updateSetPieces, getInstancedSource, attachGear, upgradeBeast } from './asset_manifest.js';
 
 const MAX_VIEW = 44, POOL = MAX_VIEW * MAX_VIEW, PROPS = 900, SHADOWS = 64, XRAY_MAX = 16, BUBBLE2 = 15 * 15;
 const ZOOMS = [0.6, 0.85, 1.1, 1.4, 1.8];
 const _m = new THREE.Matrix4(), _p = new THREE.Vector3(), _q = new THREE.Quaternion(), _s = new THREE.Vector3(), _c = new THREE.Color();
-const _off = new THREE.Vector3();
 const XRAY_DEF = { xray_ally: [0x6fb3ff, 0.45], xray_enemy: [0xff4a3a, 0.5], xray_interactive: [0xf0c060, 0.4] };
 
 function inst(geo, mat, n, cast, recv) {
@@ -47,7 +47,7 @@ export function initRenderer(canvas, opts = {}) {
   const renderer = new THREE.WebGLRenderer({ canvas, antialias: false, powerPreference: 'high-performance', alpha: false });
   renderer.outputColorSpace = THREE.SRGBColorSpace; renderer.autoClear = false; renderer.info.autoReset = false;
   const scene = new THREE.Scene();
-  const camera = new THREE.OrthographicCamera(-20, 20, 12, -12, 0.1, 400);
+  const camera = new THREE.PerspectiveCamera(30, 1, 0.5, 260);
   const box = new THREE.BoxGeometry(2, 1, 2);
   const terrain = inst(box, createTerrainMaterial(), POOL, false, true);
   const water = inst(box, createWaterMaterial(), POOL, false, true);
@@ -63,7 +63,7 @@ export function initRenderer(canvas, opts = {}) {
     xray: [xrayMat(...XRAY_DEF.xray_ally), xrayMat(...XRAY_DEF.xray_enemy), xrayMat(...XRAY_DEF.xray_interactive)]
   };
   createLighting(ctx); createCameraRig(ctx); loadXrayStyles(ctx); preloadZone(1); placeLocationSets(ctx, LOCATIONS);
-  createVfxEngine(ctx); createPhysicsFx(ctx); createPerfMonitor(ctx); createFloatingTexts(ctx, typeof document !== 'undefined' ? document.getElementById('hud') : null);
+  buildFallbackAsset.scatter.init(ctx); createVfxEngine(ctx); createPhysicsFx(ctx); createPerfMonitor(ctx); createFloatingTexts(ctx, typeof document !== 'undefined' ? document.getElementById('hud') : null);
   ctx.onResize = () => resize(ctx);
   window.addEventListener('resize', ctx.onResize);
   setQualityTier(ctx, opts.tier ?? 1);
@@ -74,9 +74,7 @@ export function initRenderer(canvas, opts = {}) {
 function resize(ctx) {
   const w = ctx.canvas.clientWidth || innerWidth, h = ctx.canvas.clientHeight || innerHeight;
   ctx.renderer.setSize(w, h, false);
-  const a = w / Math.max(1, h), z = ctx.cam ? ctx.cam.zoomV : ZOOMS[ctx.zoom], hh = 14 / z;
-  ctx.camera.left = -hh * a; ctx.camera.right = hh * a; ctx.camera.top = hh; ctx.camera.bottom = -hh;
-  ctx.camera.updateProjectionMatrix();
+  ctx.camera.aspect = w / Math.max(1, h); ctx.camera.updateProjectionMatrix(); // zoom = distance (gfx_camera)
 }
 
 export function setZoomStep(ctx, step) { // compat : 5 crans -> 3 paliers cinématiques
@@ -113,7 +111,7 @@ export function syncChunks(ctx, cache, cx, cy, force = false) {
   ctx.center.x = cx; ctx.center.y = cy; ctx.needsResync = false;
   const half = ctx.view >> 1, C = MATH_CAPS.CELL_M;
   let n = 0, w = 0, p = 0, st = 0, fc = 0;
-  _q.identity();
+  _q.identity(); buildFallbackAsset.scatter.begin(ctx);
   for (let y = cy - half; y < cy + half; y++) for (let x = cx - half; x < cx + half; x++) {
     const v = getCell(cache, x, y), surf = v & 15;
     const h = (v >> 12) & 3, light = (v >> 14) & 7, el = (v >> 4) & 7, isWater = surf === 4, moist = (v >> 7) & 7;
@@ -128,12 +126,13 @@ export function syncChunks(ctx, cache, cx, cy, force = false) {
       _p.set(x * C, hy - 0.5 + (tall ? 1.5 : 0.25), y * C); _s.set(fire ? 0.4 : 1, tall ? 3 : 0.5, fire ? 0.4 : 1);
       _m.compose(_p, _q, _s); ctx.structs.setMatrixAt(st, _m); ctx.structs.setColorAt(st++, _c.setHex(fire ? 0xff7a20 : 0x6a5a48));
       if (fire && fc < 32) { ctx.fires[fc * 3] = x * C; ctx.fires[fc * 3 + 1] = hy; ctx.fires[fc * 3 + 2] = y * C; fc++; }
-    } else if (((v >> 10) & 3) === 2 && p < PROPS) {
-      _p.set(x * C, hy + 0.8, y * C); _s.set(1, 1 + (light & 3) * 0.15, 1);
-      _m.compose(_p, _q, _s); ctx.props.setMatrixAt(p++, _m);
+    } else {
+      const tree = ((v >> 10) & 3) === 2 && p < PROPS;
+      if (tree) { buildFallbackAsset.scatter.treeRot(x, y, _q, _s); _p.set(x * C, hy - 0.5 + 1.3 * _s.y, y * C); _m.compose(_p, _q, _s); ctx.props.setMatrixAt(p++, _m); _q.identity(); }
+      if (!el) buildFallbackAsset.scatter.add(ctx, x, y, hy - 0.5, C, tree);
     }
   }
-  commitSurfMap(cx - half, cy - half);
+  commitSurfMap(cx - half, cy - half); buildFallbackAsset.scatter.commit(ctx);
   ctx.fireCount = fc;
   ctx.terrain.count = n; ctx.water.count = w; ctx.props.count = p; ctx.structs.count = st;
   for (const im of [ctx.terrain, ctx.water, ctx.props, ctx.structs]) { im.instanceMatrix.needsUpdate = true; if (im.instanceColor) im.instanceColor.needsUpdate = true; }
@@ -194,9 +193,7 @@ export function renderFrame(ctx, snap, dt) {
   }
   ctx.contact.count = cs; ctx.contact.instanceMatrix.needsUpdate = true; ctx.xrayCount = xr;
   const rotA = ctx.rot * Math.PI / 2 + Math.PI / 4;
-  _off.set(Math.sin(rotA) * 40, 46, Math.cos(rotA) * 40);
-  ctx.camera.position.copy(ctx.focus).add(_off);
-  ctx.camera.lookAt(ctx.focus);
+  updateCamera.place(ctx, rotA);
   if (ctx.postFx) ctx.postFx(ctx.renderer, ctx.scene, ctx.camera, dt);
   else if (ctx.post) ctx.post.render(() => drawPasses(ctx));
   else drawPasses(ctx);
@@ -209,6 +206,7 @@ renderFrame.world = (ctx, s, p, dt, shake = 0) => {
   updateWorldUniforms(s, dt);
   if (updateCamera(ctx, p.gridX * 2, p.gridY * 2, dt, shake)) resize(ctx);
   updateLighting(ctx, s, p.zone || 1, dt);
+  const g = ctx.terrain.material.userData.uGrid.value; g.w += ((s.combat ? 1 : 0) - g.w) * Math.min(1, dt * 4); g.x = p.gridX * 2; g.y = p.gridY * 2; GLOBAL_UNIFORMS.uFocus.value.copy(ctx.focus); // grille orange en combat
   trackTransitions(ctx, p.zone || 1, (getCell(s.grid, p.gridX, p.gridY) >> 23) & 1);
   updateSetPieces(ctx, p.gridX * 2, p.gridY * 2, dt, ctx.onIndoor);
   if (ctx.onAudioFrame) ctx.onAudioFrame(s, dt, p.gridX * 2, p.gridY * 2);

@@ -2,7 +2,7 @@
 import * as THREE from '../vendor/three.module.min.js';
 
 export const ZOOM_TIERS = [0.6, 1.1, 1.8]; // tactique large / standard / gros plan
-const MAX_PAN = 22, IDLE_RECENTER_S = 3, DRAG_PX = 9;
+const MAX_PAN = 22, IDLE_RECENTER_S = 3, DRAG_PX = 9, BASE_DIST = 24, ELEV = 0.72; // perspective : distance = 24 / zoom, élévation ~41°
 const _r = new THREE.Vector3(), _fw = new THREE.Vector3();
 
 export function createCameraRig(ctx) {
@@ -40,15 +40,23 @@ export function createCameraRig(ctx) {
 }
 
 function dragBy(ctx, dx, dy, ts) { // le monde suit le doigt (projection écran -> sol iso)
-  const cam = ctx.cam, k = (ctx.camera.right - ctx.camera.left) / Math.max(1, ctx.canvas.clientWidth);
+  const cam = ctx.cam, k = 2 * camDist(ctx) * Math.tan(ctx.camera.fov * Math.PI / 360) / Math.max(1, ctx.canvas.clientHeight);
   _r.setFromMatrixColumn(ctx.camera.matrixWorld, 0); _r.y = 0; _r.normalize();
   _fw.setFromMatrixColumn(ctx.camera.matrixWorld, 2); _fw.y = 0; _fw.normalize(); // +Z caméra = vers le spectateur
-  const ground = 1 / 0.63; // 1 / sin(élévation iso ~39°)
+  const ground = 1 / Math.sin(ELEV);
   const mx = (-_r.x * dx - _fw.x * dy * ground) * k, mz = (-_r.z * dx - _fw.z * dy * ground) * k;
   cam.panX += mx; cam.panZ += mz;
   const dt = Math.max(0.008, Math.min(0.05, (ts - (cam.lastTs || ts - 16)) / 1000)); cam.lastTs = ts;
   cam.velX = mx / dt; cam.velZ = mz / dt;
 }
+
+const camDist = (ctx) => BASE_DIST / (ctx.cam ? ctx.cam.zoomV : ZOOM_TIERS[1]);
+// Position caméra perspective (FOV 30°, rapprochée, regard plongeant ~50°) : hors liste d'exports figée.
+updateCamera.place = (ctx, rotA) => {
+  const d = ctx.camDist = camDist(ctx), hz = Math.cos(ELEV) * d;
+  ctx.camera.position.set(ctx.focus.x + Math.sin(rotA) * hz, ctx.focus.y + Math.sin(ELEV) * d, ctx.focus.z + Math.cos(rotA) * hz);
+  ctx.camera.lookAt(ctx.focus);
+};
 
 export function consumeDrag(ctx) { // true si le geste était un glissement (le tap est alors ignoré)
   const c = ctx.cam; if (!c) return false;

@@ -2,6 +2,7 @@
 import * as THREE from '../vendor/three.module.min.js';
 import { ASSET_MANIFEST, RIG_SPEC } from './data_world.js';
 import { patchDarkDioramaMaterial } from './gfx_materials.js';
+import { buildFallbackAsset } from './gfx_props.js';
 import { createAnimState, setClip, evalPose, stepSpring, loadAnimClips, ANIM_HOOKS, hasClip } from './anim_blend.js';
 
 const G = {}, M = {}, packs = [];
@@ -33,16 +34,21 @@ function part(name, g, m, x, y, z, parent) {
 }
 function socket(name, x, y, z, parent) { const o = new THREE.Object3D(); o.name = name; o.position.set(x, y, z); parent.add(o); return o; }
 
-function buildHuman(tint) {
+function buildHuman(tint) { // silhouette lisible en plongée : capsules, torse effilé + jupe + épaules, cheveux, bottes (≈900 tris)
   const root = new THREE.Group(), body = new THREE.Group(); body.name = 'Body'; root.add(body);
   const skin = mat('skin', 0xb08a6e), cloth = mat('cloth' + tint, tint), dark = mat('dark', 0x2a2520), stump = mat('stump', 0x6a1010), wood = mat('wood', 0x6b4a2a);
-  const limb = geo('limb', () => new THREE.BoxGeometry(0.22, 0.7, 0.22)), st = geo('stump', () => new THREE.BoxGeometry(0.24, 0.16, 0.24));
-  const peg = geo('peg', () => new THREE.CylinderGeometry(0.05, 0.08, 0.66, 6));
-  part('Mesh_Torso', geo('torso', () => new THREE.BoxGeometry(0.6, 0.75, 0.34)), cloth, 0, 1.25, 0, body);
-  part('Mesh_Head', geo('head', () => new THREE.BoxGeometry(0.34, 0.34, 0.34)), skin, 0, 1.85, 0, body);
-  for (const [l, x, y, m] of [['ArmL', 0.42, 1.2, skin], ['ArmR', -0.42, 1.2, skin], ['LegL', 0.16, 0.45, dark], ['LegR', -0.16, 0.45, dark]]) {
+  const hair = mat('hair' + (tint & 3), [0x2a1d14, 0x4a3524, 0x6b6660, 0x1a1512][tint & 3]);
+  const T = (g, y) => g.translate(0, y, 0), mg = buildFallbackAsset.merge; // pièces fusionnées : même nombre de draw calls qu'avant (+3)
+  const arm = geo('arm', () => new THREE.CapsuleGeometry(0.085, 0.5, 3, 7)), leg = geo('leg', () => mg([new THREE.CapsuleGeometry(0.1, 0.52, 3, 7), T(new THREE.CylinderGeometry(0.11, 0.12, 0.2, 7).scale(1, 1, 1.35), -0.3)]));
+  const st = geo('stump', () => new THREE.CylinderGeometry(0.1, 0.11, 0.16, 7)), peg = geo('peg', () => new THREE.CylinderGeometry(0.05, 0.08, 0.66, 6));
+  part('Mesh_Torso', geo('torso', () => mg([new THREE.CylinderGeometry(0.27, 0.2, 0.72, 8), T(new THREE.CylinderGeometry(0.21, 0.27, 0.3, 8), -0.46),
+    T(new THREE.SphereGeometry(0.3, 8, 4, 0, Math.PI * 2, 0, Math.PI / 2).scale(1.05, 0.5, 1), 0.32)]).scale(1, 1, 0.64)), cloth, 0, 1.24, 0, body);
+  const head = part('Mesh_Head', geo('head', () => mg([new THREE.SphereGeometry(0.15, 10, 8).scale(0.95, 1.12, 1), T(new THREE.CylinderGeometry(0.07, 0.08, 0.14, 6), -0.19)])), skin, 0, 1.84, 0, body);
+  part('Mesh_Hair', geo('hairc', () => new THREE.SphereGeometry(0.162, 10, 6, 0, Math.PI * 2, 0, Math.PI * 0.55).scale(0.98, 1.1, 1.04)), hair, 0, 0.012, -0.012, head);
+  for (const [l, x, y, g, m] of [['ArmL', 0.33, 1.2, arm, cloth], ['ArmR', -0.33, 1.2, arm, cloth], ['LegL', 0.12, 0.45, leg, dark], ['LegR', -0.12, 0.45, leg, dark]]) {
     const piv = new THREE.Group(); piv.name = 'Pivot_' + l; piv.position.set(x, y + 0.33, 0); body.add(piv);
-    part('Mesh_' + l, limb, m, 0, -0.35, 0, piv);
+    const mm = part('Mesh_' + l, g, m, 0, -0.33, 0, piv);
+    if (l[0] === 'A') part('Hand', geo('hand', () => new THREE.SphereGeometry(0.075, 6, 5)), skin, 0, -0.36, 0.02, mm);
     part('Mesh_Stump_' + l, st, stump, 0, -0.05, 0, piv).visible = false;
     part('Mesh_Prosthetic_' + l, peg, wood, 0, -0.38, 0, piv).visible = false;
   }

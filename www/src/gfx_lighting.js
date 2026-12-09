@@ -4,7 +4,7 @@ import { GLOBAL_UNIFORMS } from './gfx_materials.js';
 
 export const ZONE_PROFILES = Object.freeze([
   null,
-  { fog: 0x26303d, density: 0.014, sun: 0xffe6c2 }, { fog: 0x3a352b, density: 0.020, sun: 0xd9c5a0 },
+  { fog: 0x2a323e, density: 0.016, sun: 0xe6e8f0 }, { fog: 0x3a352b, density: 0.020, sun: 0xd9c5a0 },
   { fog: 0x1d2b24, density: 0.024, sun: 0xa8bfb4 }, { fog: 0x2b2726, density: 0.022, sun: 0xd4a37a },
   { fog: 0x2a333f, density: 0.026, sun: 0xc8dcff }
 ]);
@@ -12,7 +12,7 @@ export const ZONE_PROFILES = Object.freeze([
 const KEYS = [
   { h: 1, sun: 0x9fb4e0, si: 0.25, hi: 0.6, sky: 0x26324a, gnd: 0x0c0e14, fog: 0.42, env: 'night', elev: 0.9 },
   { h: 6.5, sun: 0xffb985, si: 1.0, hi: 0.7, sky: 0x8a8fa8, gnd: 0x2a2018, fog: 0.85, env: 'dawn', elev: 0.35 },
-  { h: 12.5, sun: 0xfff2e0, si: 1.65, hi: 0.85, sky: 0xa9b6c8, gnd: 0x3a2e22, fog: 1.0, env: 'day', elev: 1.1 },
+  { h: 12.5, sun: 0xf4f0ea, si: 1.35, hi: 0.8, sky: 0xa9b6c8, gnd: 0x3a2e22, fog: 1.0, env: 'day', elev: 1.1 },
   { h: 19, sun: 0xff9a5c, si: 0.75, hi: 0.48, sky: 0x6a5a6a, gnd: 0x22180f, fog: 0.7, env: 'dusk', elev: 0.3 }
 ];
 const SHADOW_MAP = [512, 1024, 2048], POINTS = [4, 4, 6];
@@ -41,7 +41,7 @@ function envFor(L, key) {
 
 export function createLighting(ctx) {
   const { renderer, scene } = ctx;
-  renderer.toneMapping = THREE.ACESFilmicToneMapping; renderer.toneMappingExposure = 1.05;
+  renderer.toneMapping = THREE.ACESFilmicToneMapping; renderer.toneMappingExposure = 1.3;
   renderer.shadowMap.type = THREE.PCFSoftShadowMap; renderer.shadowMap.autoUpdate = false;
   const hemi = new THREE.HemisphereLight(0x9aa8c0, 0x2a1e14, 0.8);
   const sun = new THREE.DirectionalLight(0xffe2c0, 1.2);
@@ -96,13 +96,14 @@ export function updateLighting(ctx, s, zone, dt) {
   L.sun.color.copy(_a.setHex(A.sun).lerp(_b.setHex(B.sun), t)).multiply(L.zs);
   L.sun.intensity = (A.si + (B.si - A.si) * t) * storm;
   L.hemi.color.copy(_a.setHex(A.sky).lerp(_b.setHex(B.sky), t)); L.hemi.groundColor.copy(_a.setHex(A.gnd).lerp(_b.setHex(B.gnd), t));
-  L.hemi.intensity = A.hi + (B.hi - A.hi) * t;
+  L.hemi.intensity = (A.hi + (B.hi - A.hi) * t) * 1.25;
+  const wf = U.uWinterFactor.value * 0.6; L.sun.color.lerp(_z.setHex(0xc8d4ea), wf); L.hemi.color.lerp(_z.setHex(0x8a96aa), wf); // hiver : lumière froide et grise
   const elev = A.elev + (B.elev - A.elev) * t, az = hour / 24 * Math.PI * 2;
   _v.set(Math.cos(az) * 30, 18 + elev * 30, Math.sin(az) * 30 + 10);
   L.sun.position.copy(f).add(_v); L.sun.target.position.copy(f); L.sun.target.updateMatrixWorld();
-  _f.copy(L.zf).multiplyScalar(A.fog + (B.fog - A.fog) * t);
-  const camDist = 73; // distance iso caméra->focus : la densité Z est convertie en brouillard linéaire au-delà du diorama
-  ctx.scene.fog.color.copy(_f); ctx.scene.fog.near = camDist - 6 + 0.1 / L.zd; ctx.scene.fog.far = camDist + 1.1 / L.zd;
+  _f.copy(L.zf).multiplyScalar(A.fog + (B.fog - A.fog) * t).lerp(_z.setHex(0x7d8898).multiplyScalar(0.25 + 0.75 * (A.fog + (B.fog - A.fog) * t)), U.uWinterFactor.value * 0.7); // hiver : brume neigeuse claire
+  const camDist = ctx.camDist || 27; // caméra perspective rapprochée : brouillard dense dès l'arrière-plan (forêt qui s'efface)
+  ctx.scene.fog.color.copy(_f); ctx.scene.fog.near = camDist * 0.85; ctx.scene.fog.far = camDist + 0.45 / L.zd;
   ctx.renderer.setClearColor(_f, 1);
   const env = t < 0.5 ? A.env : B.env;
   ctx.scene.environment = envFor(L, env); ctx.scene.environmentIntensity = 0.25 + 0.35 * (1 - U.uNightFactor.value);
