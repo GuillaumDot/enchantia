@@ -19,7 +19,7 @@ globalThis.__ENCHANTIA_TEST__ = true;
 const SRC = './src/';
 const CORE = ['state', 'biome', 'grid', 'data_world', 'data_gear', 'progression', 'combat', 'crafting', 'building', 'ecology', 'domain', 'explore', 'family', 'locations', 'life'];
 const ALL = [...CORE, 'main', 'sim_worker', 'lan', 'save', 'native_bridge', 'render3d', 'anim3d', 'ui_hud', 'ui_menus', 'ui_views', 'bridge_pvp',
-  'gfx_textures', 'gfx_materials', 'gfx_lighting', 'gfx_postfx', 'gfx_camera', 'gfx_cam_follow', 'gfx_title', 'gfx_props', 'asset_manifest', 'vfx3d', 'vfx_physics', 'vfx_text', 'fx_router', 'anim_blend', 'audio', 'gfx_perf', 'input_move', 'gameplay', 'npc_look', 'gfx_human', 'gfx_flora', 'gfx_flora_bake', 'gfx_atmos', 'audio_amb', 'human_rig', 'human_anim', 'combat_flow', 'ui_combat', 'gfx_fire', 'interact', 'interact_fx', 'ui_dialog', 'loco'];
+  'gfx_textures', 'gfx_materials', 'gfx_lighting', 'gfx_postfx', 'gfx_camera', 'gfx_cam_follow', 'gfx_title', 'gfx_props', 'asset_manifest', 'vfx3d', 'vfx_physics', 'vfx_text', 'fx_router', 'anim_blend', 'audio', 'gfx_perf', 'input_move', 'gameplay', 'npc_look', 'gfx_human', 'gfx_flora', 'gfx_flora_bake', 'gfx_atmos', 'audio_amb', 'human_rig', 'human_anim', 'combat_flow', 'ui_combat', 'gfx_fire', 'interact', 'interact_fx', 'ui_dialog', 'loco', 'inventory', 'ui_inventory', 'ui_icons'];
 const EXPORTS = {
   main: 'appState startGame resumeFromSleep pauseGpuForMenu', sim_worker: 'genMacroWorld stepOffscreenLod1',
   state: 'createWorldState getNpc setNpc dispatchIntent getRenderSnapshot drainSimEvents recordWeaponUse recordSpellUse createPrng hash2D nextItemUid NPC_STRIDE_64',
@@ -67,7 +67,8 @@ const EXPORTS = {
   gameplay: 'SIGHT detectionRadius stepAwareness findInteraction interact', npc_look: 'npcRole deriveNpcLook', gfx_human: 'buildHumanModel',
   gfx_atmos: 'ATMOS_PROFILES createAtmos stepAtmos',
   audio_amb: 'stepAmbience', human_rig: 'loadHumanGlb humanPieces humanTints humanMorphs buildRiggedHuman humanClips', human_anim: 'upgradeHuman',
-  combat_flow: 'PACE pickAiTarget aiStep myTurn combatMoveTo combatAim stepCombatFlow feedCombatEvents', ui_combat: 'combatName drawCombatUi combatBanner combatLog showAim', gfx_fire: 'FIRE_ANCHORS createFire stepFire',
+  combat_flow: 'PACE pickAiTarget aiStep myTurn combatMoveTo combatAim stepCombatFlow feedCombatEvents', ui_combat: 'combatName drawCombatUi combatBanner combatLog showAim',
+  inventory: 'ITEM_SLOTS itemInfo listInventory gearStats equipItem unequipSlot useItem dropItem grantStarterKit', ui_inventory: 'refreshPlayerMesh renderInventory', ui_icons: 'MAT_COLOR iconSvg', gfx_fire: 'FIRE_ANCHORS createFire stepFire',
   interact: 'seedStarterLoot findWorldObject useWorldObject', interact_fx: 'actInteract stepInteractFx', ui_dialog: 'openDialog closeDialog stepDialog'
 };
 const HAS_DOM = typeof document !== 'undefined' && !globalThis.__NODE__;
@@ -333,6 +334,25 @@ await test('Interactions : coffre, porte, butin au sol, feu de camp', async () =
   setNpc(s, p, { gridX: x + 3, gridY: 1, fatigue: 120 }); const f = G.findInteraction(s);
   assert(f.kind === 'rest', 'feu'); G.interact(s, null, f); assert(getNpc(s, p).fatigue === 40, 'repos');
 });
+await test('Sac : kit, équiper arme/bouclier/casque/armure (visibles), deux mains, consommer, jeter, poids', async () => {
+  const V = await import(SRC + 'inventory.js'), L = await import(SRC + 'npc_look.js'), s = createWorldState(77);
+  assert(!/three|document\.|window\./.test(await src('inventory')), 'inventory.js pur');
+  const p = spawn(s, { gridX: 5, gridY: 5, faction: 0, bitFlags: FL.PLAYER }), g = () => s.ext[p].gear, look = () => L.deriveNpcLook(getNpc(s, p), s.ext[p]);
+  assert(V.grantStarterKit(s, p) && !V.grantStarterKit(s, p) && g().weapon === 'sword_iron', 'kit unique + épée');
+  assert(V.equipItem(s, p, 'shield_wood').ok && V.equipItem(s, p, 'helm_nasal').ok && V.equipItem(s, p, 'leather_bronze').ok, 'équiper');
+  let l = look(); assert(l.weapon === 'wpn_sword' && l.off === 'wpn_shield' && l.head === 'nasal' && l.armor === 1, 'look ' + JSON.stringify([l.weapon, l.off, l.head, l.armor]));
+  const r = V.equipItem(s, p, 'bow_wood'); l = look();
+  assert(r.ok && g().off === null && r.removed.includes('shield_wood') && l.weapon === 'wpn_bow' && !l.off && l.back === 'quiver', 'arc à deux mains');
+  assert(!V.equipItem(s, p, 'axe_steel').ok, 'non possédé');
+  s.items.push({ uid: 9, key: 'axe_steel', q: 61, owner: p }); assert(V.equipItem(s, p, 'axe_steel').ok && look().weapon === 'wpn_axe', 'objet forgé');
+  const list = V.listInventory(s, p); assert(list[0].equipped && list.find((x) => x.key === 'axe_steel').q === 61, 'liste triée');
+  assert(V.unequipSlot(s, p, 'weapon').ok && g().weapon === 'fists' && !look().weapon, 'mains nues');
+  s.ext[p].inv.bread = 1; setNpc(s, p, { hunger: 200 }); assert(V.useItem(s, p, 'bread').ok && getNpc(s, p).hunger === 160 && !V.useItem(s, p, 'bread').ok, 'manger');
+  assert(V.dropItem(s, p, 'helm_nasal').ok && g().head === null && look().head === 'none', 'jeter le casque porté');
+  const q = spawn(s, { gridX: 6, gridY: 5, faction: 0, bitFlags: FL.PLAYER }); s.ext[q] = { perks: [], traits: [], inv: {}, gear: { weapon: 'dagger_iron', armor: 'mail_iron' } };
+  assert(V.grantStarterKit(s, q) && s.ext[q].inv.dagger_iron === 1 && s.ext[q].inv.mail_iron === 1 && s.ext[q].gear.weapon === 'dagger_iron', 'équipement du profil rangé dans le sac');
+  const st = V.gearStats(s, p); assert(getNpc(s, p).carryGrams === st.grams && st.grams > 5000 && st.dt > 0, 'poids et défense');
+});
 if (HAS_DOM) {
   await test('Sprints 4/6/12 : rendu, HUD et 4 fenêtres sans fuite DOM', async () => {
     const A = await import(SRC + 'anim3d.js'), H = await import(SRC + 'ui_hud.js'), U = await import(SRC + 'ui_menus.js');
@@ -344,7 +364,7 @@ if (HAS_DOM) {
     const hud = H.initHud(root, {}); H.updateHud(hud, { day: 1, minute: 400, ap: 7, party: [{ name: 'x', hp: 5, maxHp: 10 }], actions: [{ key: 'a', label: 'A', ap: 2 }] });
     const app = { state: world(91, 3), pauseGpuForMenu: (on) => { app.paused = on; } }; app.state.playerIdx = 0;
     const before = document.getElementsByTagName('*').length;
-    for (let i = 0; i < 20; i++) { U.openWindow(app, ['character', 'book', 'craft', 'map'][i % 4]); U.openWindow(app, null); }
+    for (let i = 0; i < 20; i++) { U.openWindow(app, ['character', 'inv', 'book', 'craft', 'map'][i % 5]); U.openWindow(app, null); }
     U.openWindow(app, null);
     assert(document.getElementsByTagName('*').length - before < 30 && app.paused === false, 'fuite DOM');
     root.remove();
