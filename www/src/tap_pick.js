@@ -11,6 +11,7 @@ import { enterCombat, previewAction, execAction } from './combat.js';
 import { myTurn, combatMoveTo, combatAim } from './combat_flow.js';
 import { actInteract } from './interact_fx.js';
 import { hapticTap, resolveSoundAsset } from './native_bridge.js';
+import { faceToward } from './loco.js';
 
 const FL = MATH_CAPS.FLAGS, N = {}, P = {};
 export const TAP_TOL = 34; // rayon du doigt (px CSS) autour de la silhouette projetée
@@ -112,6 +113,7 @@ export function handleTap(app, ev) {
   if (L && hud.pending && performance.now() - L.t < 4000 && Math.hypot(ev.clientX - L.x, ev.clientY - L.y) < TAP_TOL) pk = L.pk; // 2e tap un peu à côté = confirmer
   const it = tapIntent(s, pk), key = pk.kind === 'npc' ? 'n' + pk.idx : pk.kind === 'obj' ? 'o' + pk.sidx : pk.x + ',' + pk.y;
   app.tapLast = { x: ev.clientX, y: ev.clientY, t: performance.now(), pk };
+  if (pk.kind !== 'cell') faceToward(app.ctx.entityMeshes.get(getNpc(s, s.playerIdx, P).entityId), pk.w[0], pk.w[2]); // le héros regarde ce qu'il vise
   hapticTap('light');
   if (!s.combat && it.kind !== 'attack') { // hors combat : un seul tap
     hud.pending = null; if (hud.reticle) hud.reticle.style.display = 'none';

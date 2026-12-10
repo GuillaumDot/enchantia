@@ -10,6 +10,7 @@ import { showAnatomyWheel } from './ui_hud.js';
 import { itemInfo, listInventory, useItem } from './inventory.js';
 import { iconSvg } from './ui_icons.js';
 import { pickAttackTarget, firstStrike } from './threat.js';
+import { faceToward } from './loco.js';
 
 const C = MATH_CAPS, FL = C.FLAGS, N = {}, P = {}, LONG = 0.45;
 const CSS = `.atk-b{position:absolute;display:flex;align-items:center;justify-content:center;padding:0;border-radius:50%;font-size:30px;color:#f3e2c0;touch-action:none}
@@ -38,6 +39,12 @@ function combatTarget(app) { // cible visée au tap, sinon l'ennemi vivant le pl
   return best;
 }
 
+function faceFoe(app, t) { // le héros se tourne vers l'ennemi visé (même s'il lui tournait le dos)
+  const s = app.state, M = app.ctx && app.ctx.entityMeshes; if (!M) return;
+  const pm = M.get(getNpc(s, s.playerIdx, P).entityId), em = M.get(getNpc(s, t, N).entityId);
+  if (pm && em) faceToward(pm, em.position.x, em.position.z);
+}
+
 // Frappe (part 0 = torse) ou roue anatomique (wheel). Hors combat : engage avec l'initiative.
 export function doAttack(app, wheel = false) {
   const s = app.state; if (!s || s.playerIdx < 0) return false;
@@ -49,6 +56,7 @@ export function doAttack(app, wheel = false) {
   }
   if (!myTurn(app)) { toast(app, 'Attendez votre tour'); return false; }
   const t = combatTarget(app); if (t < 0) { toast(app, 'Plus d\'ennemi'); return false; }
+  faceFoe(app, t);
   const pv = previewAction(s, s.playerIdx, { kind: 'attack', targetIdx: t, part: 0 });
   if (pv.reason === 'range') { // trop loin : on avance jusqu'au contact
     const p = getNpc(s, s.playerIdx, P), n = getNpc(s, t, N);

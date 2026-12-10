@@ -1,5 +1,5 @@
 // www/sw.js — Offline-first : cache relatif (GitHub Pages /enchantia/www/ et Capacitor).
-const CACHE = 'enchantia-v21.11.0';
+const CACHE = 'enchantia-v21.11.1';
 const MODULES = ['main', 'sim_worker', 'state', 'biome', 'settlement', 'town_life', 'gfx_town', 'grid', 'data_world', 'data_gear', 'progression', 'combat', 'crafting', 'building',
   'ecology', 'domain', 'explore', 'family', 'locations', 'life', 'lan', 'save', 'native_bridge', 'render3d', 'anim3d', 'ui_hud',
   'ui_menus', 'ui_views', 'bridge_pvp', 'gfx_textures', 'gfx_materials', 'gfx_lighting', 'gfx_postfx', 'gfx_camera', 'gfx_cam_follow', 'gfx_title', 'gfx_props', 'asset_manifest', 'vfx3d', 'vfx_physics', 'vfx_text', 'fx_router', 'anim_blend', 'audio', 'gfx_perf', 'input_move', 'gameplay', 'npc_look', 'gfx_human', 'gfx_flora', 'gfx_flora_bake', 'gfx_atmos', 'audio_amb', 'human_rig', 'human_anim', 'gfx_fire', 'combat_flow', 'ui_combat', 'combat_guard', 'interact', 'interact_fx', 'ui_dialog', 'loco', 'inventory', 'ui_inventory', 'ui_icons', 'craft_book', 'ui_craft', 'npc_routine', 'npc_barks', 'npc_life', 'map_data', 'ui_map', 'ui_compass', 'ui_inv_doll', 'ui_inv_drag', 'interact_env', 'interact_npc', 'interact_beast', 'tap_pick', 'human_pose', 'threat', 'threat_fx', 'ui_attack'];
@@ -17,7 +17,8 @@ self.addEventListener('activate', (e) => {
 self.addEventListener('fetch', (e) => {
   const req = e.request;
   if (req.method !== 'GET' || new URL(req.url).origin !== self.location.origin) return; // le Pont Zone 5 n'est jamais mis en cache
-  e.respondWith(fetch(req).then((res) => { // réseau d'abord (déploiements GitHub Pages visibles tout de suite), cache hors-ligne
+  const net = req.mode === 'navigate' ? fetch(req) : fetch(req, { cache: 'no-cache' }); // revalide : jamais de modules de 2 versions mélangées
+  e.respondWith(net.then((res) => { // réseau d'abord (déploiements GitHub Pages visibles tout de suite), cache hors-ligne
     if (res.ok) { const copy = res.clone(); caches.open(CACHE).then((c) => c.put(req, copy)); }
     return res;
   }).catch(() => caches.match(req, { ignoreSearch: true })));

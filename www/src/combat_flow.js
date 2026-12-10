@@ -6,6 +6,7 @@ import { getCell } from './grid.js';
 import { previewAction, execAction, endTurn, resolveDoorAction } from './combat.js';
 import { blockChance } from './combat_guard.js';
 import { drawCombatUi, combatLog, combatBanner, showAim } from './ui_combat.js';
+import { faceToward } from './loco.js';
 
 const C = MATH_CAPS, FL = C.FLAGS, A = {}, B = {}, D = {};
 export const PACE = { start: 0.6, telegraph: 0.9, attack: 0.75, move: 0.3, step: 0.26, empty: 0.7, guard: 14 };
@@ -116,7 +117,7 @@ export function feedCombatEvents(app, ev) {
   for (const e of ev) {
     if (e.t === 'hit' || e.t === 'miss') {
       const a = meshes && meshes.get(e.a + 1), m = meshes && meshes.get(e.d + 1);
-      if (a && m) { a.rotation.y = Math.atan2(m.position.x - a.position.x, m.position.z - a.position.z); if (e.t === 'hit') m.rotation.y = Math.atan2(a.position.x - m.position.x, a.position.z - m.position.z); }
+      if (a && m) { a.rotation.y = Math.atan2(m.position.x - a.position.x, m.position.z - a.position.z); faceToward(a, m.position.x, m.position.z); if (e.t === 'hit') { m.rotation.y = Math.atan2(a.position.x - m.position.x, a.position.z - m.position.z); faceToward(m, a.position.x, a.position.z); } } // mv.yaw sinon loco.js les retourne
       if (e.t === 'hit') stop = Math.max(stop, e.crit ? HS.crit : HS.hit);
     } else if (e.t === 'death') stop = Math.max(stop, HS.kill);
     if (e.t === 'turn' || e.t === 'combat_start' || e.t === 'combat_end') combatBanner(app, e);
