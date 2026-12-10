@@ -4,6 +4,7 @@
 // -> température (altitude, ombre des versants) -> biome (diagramme de Whittaker, lisières dentelées). Pente = différence finie.
 import { hash2D } from './state.js';
 import { LOCATIONS } from './data_world.js';
+import { SITES } from './settle_sites.js';
 
 export const BIOME = Object.freeze({ MEADOW: 0, PINEWOOD: 1, DEEPWOOD: 2, MARSH: 3, HIGHLAND: 4, HEATH: 5 });
 export const BIOME_NAMES = Object.freeze(['meadow', 'pinewood', 'deepwood', 'marsh', 'highland', 'heath']);
@@ -29,6 +30,7 @@ const cl = (v) => (v < 0 ? 0 : v > 1 ? 1 : v);
 function clearingAt(x, y) { // 1 au coeur d'un lieu (village, taverne…), 0 au-delà de 11 cases : lisière douce
   let best = 1e9;
   for (let i = 0; i < LOCATIONS.length; i++) { const dx = x - LOCATIONS[i].x, dy = y - LOCATIONS[i].y, d = dx * dx + dy * dy; if (d < best) best = d; }
+  for (let i = 0; i < SITES.length; i++) { const t = SITES[i], d = Math.hypot(x - t.x, y - t.y) - t.r + 2; best = Math.min(best, Math.max(0, d) ** 2); } // camps, relais
   return 1 - sm(36, 121, best);
 }
 
