@@ -6,7 +6,8 @@ import { hapticTap } from './native_bridge.js';
 import { stepAwareness, findInteraction } from './gameplay.js';
 import { actInteract, stepInteractFx } from './interact_fx.js';
 import { feedThreatFx, stepThreatFx } from './threat_fx.js'; import { stepAttackUi } from './ui_attack.js';
-import { pathTo, nudge, swapAfterStep } from './collide.js';
+import { pathTo, swapAfterStep } from './collide.js';
+import { makeWay } from './crowd.js';
 
 const N = {}, DEAD = 0.18, RUN = 0.86, R_PX = 52; // zone morte, seuil de course, rayon du stick (px)
 const STEP_S = [1.0, 1.6, 2.4], RUN_S = 0.5, CELL = 2; // s par case (2 m) : debout 2 m/s (cycle walk 1,0 s), accroupi, couché ; course 4 m/s
@@ -140,7 +141,9 @@ export function stepMoveInput(app, dt) {
   let r = dispatchIntent(s, { type: 'move', idx: s.playerIdx, dx: d.dx, dy: d.dy }), ok = r && r.t !== 'reject';
   if (!ok && d.dx && d.dy) ok = (r = dispatchIntent(s, { type: 'move', idx: s.playerIdx, dx: d.dx, dy: 0 })) && r.t !== 'reject'; // glisse sur l'obstacle
   if (!ok && d.dx && d.dy) ok = (r = dispatchIntent(s, { type: 'move', idx: s.playerIdx, dx: 0, dy: d.dy })) && r.t !== 'reject';
-  if (!ok && r && r.reason === 'blocked' && nudge(s, p.gridX + d.dx, p.gridY + d.dy, s.playerIdx)) { J.acc = stepS; return; } // « Pardon ! » : le villageois s'écarte
+  const way = !ok && r && r.reason === 'blocked' && makeWay(s, s.playerIdx, p.gridX + d.dx, p.gridY + d.dy); // « Pardon ! » (crowd.js)
+  if (way === 'aside') { J.acc = stepS; return; } // l'autre s'écarte : on passe au pas suivant
+  if (way === 'swap') { ok = true; r = { x: p.gridX + d.dx, y: p.gridY + d.dy }; s.events.push({ t: 'move', idx: s.playerIdx, x: r.x, y: r.y, tick: s.tick }); } // coincé : on échange
   if (!ok) { if (tap) J.path = null; if (tap && (J.fail = (J.fail | 0) + 1) > 3) app.move = null; return; }
   J.fail = 0; swapAfterStep(s, s.playerIdx, p.gridX, p.gridY); // une recrue sous les pas du héros prend sa place
   J.dir = d;

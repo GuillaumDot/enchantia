@@ -2,6 +2,7 @@
 // parcours en largeur borné sur les cases statiques (murs, maisons, eau) mis en cache dans l'état de routine r.path.
 // Les autres PNJ ne bloquent qu'au moment du pas (on attend ou on contourne), jamais le calcul du chemin.
 import { getNpc, setNpc } from './state.js';
+import { politeStep } from './crowd.js';
 
 const O = {}, D8 = [[1, 0], [-1, 0], [0, 1], [0, -1], [1, 1], [-1, 1], [1, -1], [-1, -1]];
 const R = 18, W = 2 * R + 1, MAX_NODES = 900;
@@ -52,7 +53,11 @@ export function stepPath(s, i, n, r, p) {
   const P = r.path;
   if (r.pi >= P.length) { r.path = null; if (++r.stuck > 4) { r.tx = n.gridX; r.ty = n.gridY; r.stuck = 0; } return false; } // inaccessible : on s'arrête là
   const x = P[r.pi], y = P[r.pi + 1];
-  if (busy(x, y)) { if (++r.stuck > 6) { r.path = null; r.stuck = 0; } return false; } // quelqu'un passe : on attend puis on recalcule
+  if (busy(x, y)) { // quelqu'un sur le chemin : on patiente un pas, puis on contourne ou il s'écarte (crowd.js)
+    const nx = r.pi + 2 < P.length ? P[r.pi + 2] : null, ny = nx === null ? null : P[r.pi + 3];
+    if (politeStep(s, i, x, y, nx, ny, r.stuck | 0, (a, b) => a === p.gridX && b === p.gridY)) { r.pi += 2; r.stuck = 0; return true; }
+    if ((r.stuck = (r.stuck | 0) + 1) > 6) { r.path = null; r.stuck = 0; } return false;
+  }
   if (Math.max(Math.abs(x - n.gridX), Math.abs(y - n.gridY)) > 1) { r.path = null; return false; } // déplacé entre-temps
   setNpc(s, i, { gridX: x, gridY: y }); r.pi += 2; r.stuck = 0;
   return true;

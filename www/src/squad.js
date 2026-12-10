@@ -3,6 +3,7 @@
 import { MATH_CAPS } from './data_world.js';
 import { getNpc, setNpc } from './state.js';
 import { enterCombat, execAction } from './combat.js';
+import { politeStep } from './crowd.js';
 
 const FL = MATH_CAPS.FLAGS, A = {}, B = {}, P = {};
 export const ORDERS = [
@@ -93,7 +94,11 @@ function nextStep(s, i, gx, gy) {
   const x = ((k / 256) | 0) - 64 + x0, y = (k % 256) - 64 + y0;
   return busy(s, x, y, i) ? null : [x, y];
 }
-function walk(s, i, gx, gy) { const st = nextStep(s, i, gx, gy); if (!st) return false; setNpc(s, i, { gridX: st[0], gridY: st[1] }); return true; }
+function walk(s, i, gx, gy) {
+  const st = nextStep(s, i, gx, gy); if (st) { setNpc(s, i, { gridX: st[0], gridY: st[1] }); return true; }
+  const n = getNpc(s, i, A), x = n.gridX + Math.sign(gx - n.gridX), y = n.gridY + Math.sign(gy - n.gridY); // coincé dans la foule
+  return (x !== n.gridX || y !== n.gridY) && !!politeStep(s, i, x, y, null, null, 1);
+}
 
 // Formation derrière le héros selon sa dernière direction de marche (rang 0 derrière, puis flancs arrière).
 function slot(s, rank, tight) {
