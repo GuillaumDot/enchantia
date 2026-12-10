@@ -19,7 +19,7 @@ globalThis.__ENCHANTIA_TEST__ = true;
 const SRC = './src/';
 const CORE = ['state', 'biome', 'grid', 'data_world', 'data_gear', 'progression', 'combat', 'crafting', 'building', 'ecology', 'domain', 'explore', 'family', 'locations', 'life', 'settlement', 'settle_grid', 'settle_dress', 'settle_sites', 'town_life', 'town_solid', 'collide'];
 const ALL = [...CORE, 'gfx_town', 'main', 'sim_worker', 'lan', 'save', 'native_bridge', 'render3d', 'anim3d', 'ui_hud', 'ui_menus', 'ui_views', 'bridge_pvp',
-  'gfx_textures', 'gfx_materials', 'gfx_lighting', 'gfx_postfx', 'gfx_camera', 'gfx_cam_follow', 'gfx_title', 'gfx_props', 'asset_manifest', 'vfx3d', 'vfx_physics', 'vfx_text', 'fx_router', 'anim_blend', 'audio', 'gfx_perf', 'input_move', 'gameplay', 'npc_look', 'gfx_human', 'gfx_flora', 'gfx_flora_bake', 'gfx_atmos', 'audio_amb', 'human_rig', 'human_anim', 'combat_flow', 'ui_combat', 'combat_guard', 'gfx_fire', 'interact', 'interact_fx', 'ui_dialog', 'loco', 'inventory', 'ui_inventory', 'ui_icons', 'craft_book', 'ui_craft', 'npc_routine', 'npc_barks', 'npc_life', 'map_data', 'ui_map', 'ui_compass', 'ui_inv_doll', 'ui_inv_drag', 'interact_env', 'camp', 'interact_npc', 'interact_beast', 'tap_pick', 'human_pose', 'threat', 'threat_fx', 'ui_attack', 'squad', 'ui_squad', 'npc_path', 'wild_life'];
+  'gfx_textures', 'gfx_materials', 'gfx_lighting', 'gfx_postfx', 'gfx_camera', 'gfx_cam_follow', 'gfx_title', 'gfx_props', 'asset_manifest', 'vfx3d', 'vfx_physics', 'vfx_text', 'fx_router', 'anim_blend', 'audio', 'gfx_perf', 'input_move', 'gameplay', 'npc_look', 'gfx_human', 'gfx_flora', 'gfx_flora_bake', 'gfx_atmos', 'audio_amb', 'human_rig', 'human_anim', 'combat_flow', 'ui_combat', 'combat_guard', 'gfx_fire', 'interact', 'interact_fx', 'ui_dialog', 'loco', 'inventory', 'ui_inventory', 'ui_icons', 'craft_book', 'ui_craft', 'npc_routine', 'npc_barks', 'npc_life', 'map_data', 'ui_map', 'ui_compass', 'ui_inv_doll', 'ui_inv_drag', 'interact_env', 'camp', 'loot', 'ui_loot', 'interact_npc', 'interact_beast', 'tap_pick', 'human_pose', 'threat', 'threat_fx', 'ui_attack', 'squad', 'ui_squad', 'npc_path', 'wild_life'];
 const EXPORTS = {
   main: 'appState startGame resumeFromSleep pauseGpuForMenu', sim_worker: 'genMacroWorld stepOffscreenLod1',
   state: 'createWorldState getNpc setNpc dispatchIntent getRenderSnapshot drainSimEvents recordWeaponUse recordSpellUse createPrng hash2D nextItemUid NPC_STRIDE_64',
@@ -71,7 +71,7 @@ const EXPORTS = {
   audio_amb: 'stepAmbience', human_rig: 'loadHumanGlb humanPieces humanTints humanMorphs buildRiggedHuman humanClips', human_anim: 'upgradeHuman', human_pose: 'postPose loopPhase',
   combat_flow: 'PACE pickAiTarget aiStep myTurn combatMoveTo combatAim stepCombatFlow feedCombatEvents', ui_combat: 'combatName drawCombatUi combatBanner combatLog showAim', combat_guard: 'HELM_GUARD guardOf blockChance guardHit',
   inventory: 'ITEM_SLOTS itemInfo listInventory gearStats equipItem unequipSlot useItem dropItem grantStarterKit itemRarity compareItem setBelt useBelt beltState', ui_inventory: 'refreshPlayerMesh renderInventory', ui_icons: 'MAT_COLOR iconSvg', craft_book: 'CRAFT_CATS BENCH_FR labelOf whereOf recipeBook variantStatus listRecipes craftRecipe', ui_craft: 'renderCraft', gfx_fire: 'FIRE_ANCHORS createFire stepFire', ui_inv_doll: 'SLOT_FR renderDoll', ui_inv_drag: 'bindDrag',
-  interact: 'seedStarterLoot findWorldObject useWorldObject', interact_fx: 'actInteract stepInteractFx', ui_dialog: 'openDialog closeDialog stepDialog',
+  interact: 'seedStarterLoot findWorldObject useWorldObject', interact_fx: 'actInteract stepInteractFx', loot: 'openLoot gainLoot takeLoot closeLoot', ui_loot: 'openLootWindow closeLootWindow stepLootWindow', ui_dialog: 'openDialog closeDialog stepDialog',
   npc_routine: 'scheduleAct stepNpcRoutines npcActivity', npc_path: 'occupied findPath stepPath', wild_life: 'WILD populateWild', npc_barks: 'pickBark createBarks showBark stepBarks', npc_life: 'activityClip updateNpcLife',
   map_data: 'PLACE_NAMES PLACE_ICONS PIN_KINDS wrapAngle bearingTo camBearing cellsToM fmtDist knownPlaces getWaypoint setWaypoint compassMarks cellColor', ui_map: 'renderWorldMap', ui_compass: 'initCompass updateCompass drawMiniOverlay',
   interact_env: 'itemName findEnvAction fireMenu useEnv', camp: 'CAMP_OPTS sleepMinutes campMenu sleepAt takeCampfire placeCampfire campAct', interact_npc: 'NAMES LINES nameOf followers npcChoices npcChoose', interact_beast: 'isCalm petName findBeastAction useBeast stepCompanions',
@@ -712,6 +712,21 @@ await test('Vie cohérente : foyers et familles, meutes et hardes, camps, sommei
   assert(o >= 0 && d[o * 6 + 1] === -1 && d[o * 6 + 2] === 0, 'rentre au foyer hors-champ');
   q.rt[wolf].seen = -99; q.minute = 23 * 60; const z1 = R.stepNpcRoutines.sleeps(q, wolf, getNpc(q, wolf)); q.minute = 10 * 60;
   assert(!z1 && R.stepNpcRoutines.sleeps(q, wolf, getNpc(q, wolf)), 'horaires hors bulle (loup nocturne)');
+});
+await test('Fenêtre de fouille : coffre, récolte, tas au sol', async () => {
+  const Lo = await import(SRC + 'loot.js'), I = await import(SRC + 'interact.js');
+  assert(!/three|document\.|window\./.test(await src('loot')), 'loot pur');
+  const q = createWorldState(9), pl = spawn(q, { gridX: 5, gridY: 5, bitFlags: FL.PLAYER }); q.playerIdx = pl; q.ext[pl] = { inv: { plank: 1 }, gear: {} };
+  const ch = { uid: 1, kind: 'chest', x: 6, y: 5, inv: { bread: 2, copper: 10 } }; q.structures.push(ch);
+  const b = Lo.openLoot(q, { title: 'Coffre', ref: ch, x: 6, y: 5 });
+  assert(Lo.takeLoot(q, pl, b, 'bread', 1).ok && ch.inv.bread === 1 && q.ext[pl].inv.bread === 1, 'prendre à l\'unité');
+  const c0 = getNpc(q, pl).copper; Lo.takeLoot(q, pl, b); assert(!Object.keys(ch.inv).length && q.ext[pl].inv.bread === 2 && getNpc(q, pl).copper === c0 + 10, 'tout prendre');
+  const g = Lo.gainLoot(q, pl, () => { q.ext[pl].inv.plank += 3; q.ext[pl].inv.herb = 2; return 'ok'; });
+  assert(g.res === 'ok' && g.items.plank === 3 && g.items.herb === 2 && q.ext[pl].inv.plank === 1 && !q.ext[pl].inv.herb, 'gain capturé');
+  const r = Lo.openLoot(q, { title: 'Arbre', items: g.items, x: 4, y: 5 }); Lo.takeLoot(q, pl, r, 'plank', 1); const pile = Lo.closeLoot(q, r);
+  assert(pile && pile.kind === 'drop' && pile.inv.plank === 2 && pile.inv.herb === 2, 'reste au sol');
+  const it = I.findWorldObject(q, getNpc(q, pl)); assert(it && it.kind === 'pickup' && it.name === 'Butin', 'tas fouillable ' + JSON.stringify(it));
+  assert(I.useWorldObject(q, pl, it).ok && q.ext[pl].inv.herb === 2 && pile.taken, 'tas ramassé');
 });
 const ok = results.filter((r) => r[0]).length;
 const lines = results.map((r) => (r[0] ? '✅ ' : '❌ ') + r[1] + (r[2] ? '\n   ' + r[2] : ''));
