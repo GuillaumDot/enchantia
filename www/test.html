@@ -389,7 +389,8 @@ await test('Monde vivant : récolte, eau, feu, commerce, quête, recrue, cour, a
   assert(!E.useEnv(s, p, tr).ok || inv().plank >= 2, 'repousse'); s.ext[p].inv.plank = 0; E.useEnv(s, p, tr); assert(!E.findEnvAction(s, getNpc(s, p)) || E.findEnvAction(s, getNpc(s, p)).x !== tx || E.findEnvAction(s, getNpc(s, p)).y !== ty, 'arbre récolté ignoré');
   const [bx, by] = find('bush'); const bu = { kind: 'env', sub: 'bush', x: bx, y: by, menu: [{ k: 'gather' }] };
   assert(E.useEnv(s, p, bu).ok && Object.keys(inv()).some((k) => /berries|herb|mushroom|reed|honey|resin/.test(k)) && s.guide.herb, 'cueillette + herbier');
-  const [wx, wy] = find('water'); setNpc(s, p, { gridX: wx, gridY: wy + 1, thirst: 200 });
+  let wx = 0, wy = 0; for (let y = 1; y < 300 && !wx; y++) for (let x = 1; x < 300; x++) if (E.useEnv.kindAt(s, x, y) === 'water') { setNpc(s, p, { gridX: x, gridY: y + 1 }); const e = E.findEnvAction(s, getNpc(s, p)); if (e && e.sub === 'water') { wx = x; wy = y; break; } }
+  setNpc(s, p, { gridX: wx, gridY: wy + 1, thirst: 200 });
   const wa = E.findEnvAction(s, getNpc(s, p)); assert(wa && wa.sub === 'water' && wa.menu[0].k === 'drink' && wa.menu.length === 2, 'eau : boire/pêcher');
   G.interact(s, null, Object.assign(wa, { opt: 'drink' })); assert(getNpc(s, p).thirst === 80, 'soif');
   inv().meat = 2; assert(E.fireMenu(s, p).some((o) => o.k === 'cook_roast'), 'cuisiner au feu');
