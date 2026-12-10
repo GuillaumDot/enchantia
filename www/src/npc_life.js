@@ -34,6 +34,11 @@ function turnBone(L, key, name, ang) { // rotation Y ajoutée après le mixer, a
   b.rotateY(ang); st.q.copy(b.quaternion); st.a = ang; st.ok = true;
 }
 
+function glance(u) { // cible de regard par paliers (2-5 s), propre à chacun, avec retours face
+  const t = (u.t || 0) + (u.entityId | 0) * 3.7, k = Math.floor(t / 3.2), h = Math.imul(k * 2654435761 + (u.entityId | 0), 2246822519) >>> 0;
+  return (h % 5 < 2) ? 0 : ((h >>> 8) % 1000 / 1000 - 0.5) * 1.5;
+}
+
 // Après l'animation (anim3d tickAnim) : corps lissé vers sa cible, tête + cou vers le joueur.
 function npcPost(dt, mesh) {
   const u = mesh.userData;
@@ -43,8 +48,9 @@ function npcPost(dt, mesh) {
   if (u.gaze) {
     const a = wrap(Math.atan2(u.gaze.x - mesh.position.x, u.gaze.z - mesh.position.z) - mesh.rotation.y);
     want = Math.abs(a) < 2 ? Math.max(-1.1, Math.min(1.1, a)) : 0;
-  }
-  u.gz = (u.gz || 0) + (want - (u.gz || 0)) * Math.min(1, dt * 4);
+  } else if ((u.spd || 0) < 0.25) want = glance(u); // personne à regarder : coups d'œil autour de soi, jamais figé
+  else want = Math.max(-0.4, Math.min(0.4, (u.mv ? wrap(u.mv.yaw - mesh.rotation.y) : 0) * 0.8)); // en marche : la tête devance le virage
+  u.gz = (u.gz || 0) + (want - (u.gz || 0)) * Math.min(1, dt * (u.gaze ? 4 : 2.5));
   if (u.rig) { const L = u.rig.lods[u.rig.cur]; if (L) { turnBone(L, 'gN', 'Neck', u.gz * 0.4); turnBone(L, 'gH', 'Head', u.gz * 0.6); } }
   else { const h = u.headM || (u.headM = mesh.getObjectByName('Mesh_Head')); if (h) h.rotation.y = u.gz; }
 }
@@ -97,6 +103,7 @@ export function updateNpcLife(ctx, s, p, dt) {
     if (aware && d2 < FACE_M * FACE_M && !busy) u.faceT = Math.atan2(dx, dz);
     else if (a && a.fx !== null && a.arrived) u.faceT = Math.atan2(a.fx * CM - mesh.position.x, a.fy * CM - mesh.position.z);
     else u.faceT = undefined;
+    if (alive && s.th && s.th[i] && s.th[i].st) u.faceT = Math.atan2(dx, dz); // menace annoncée (threat.js) : elle fixe le joueur
     const near = d2 < BARK_M * BARK_M && alive && !fight && !u.beast;
     if (near && !u.near && L.gap <= 0 && !(u.barkAt > ctx.time - 25)) { u.barkAt = ctx.time; bark(ctx, L, s, i, n, u, mesh, a, !!(n.bitFlags & FL.HOSTILE)); }
     u.near = near;

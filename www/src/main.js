@@ -4,20 +4,20 @@ import { createWorldState, getNpc, setNpc, dispatchIntent, getRenderSnapshot, dr
 import { getCell, checkClearance } from './grid.js';
 import { generateUniqueNpcProfile } from './progression.js';
 import { initRenderer, renderFrame, syncChunks, setQualityTier, bindContextRecovery } from './render3d.js';
-import { consumeDrag, fadeTransition } from './gfx_camera.js';
+import { fadeTransition } from './gfx_camera.js';
 import { startTitleDiorama } from './gfx_title.js';
 import { buildEntityMesh, playAction, playWakeUp } from './anim3d.js';
 import { routeFxEvents } from './fx_router.js';
-import { stepMoveInput } from './input_move.js';
+import { stepMoveInput } from './input_move.js'; import { handleTap, stepTapAct } from './tap_pick.js';
 import { unlock, wireGameAudio } from './audio.js';
-import { initHud, updateHud, showAnatomyWheel, setTouchOffset } from './ui_hud.js';
+import { initHud, updateHud, setTouchOffset } from './ui_hud.js';
 import { openWindow } from './ui_menus.js';
-import { enterCombat, previewAction, execAction, endTurn, undoMove } from './combat.js'; import { stepCombatFlow, feedCombatEvents, myTurn, combatMoveTo, combatAim } from './combat_flow.js';
+import { execAction, endTurn, undoMove } from './combat.js'; import { stepCombatFlow, feedCombatEvents, myTurn } from './combat_flow.js'; import { doAttack, doUse } from './ui_attack.js';
 import { placeModule } from './building.js'; import { grantStarterKit } from './inventory.js';
 import { stepDayEcology, stepSpoilage, stepAging } from './ecology.js';
 import { stepDomains } from './domain.js';
-import { revealFog } from './explore.js'; import { stepNpcRoutines } from './npc_routine.js';
-import { stepLocations } from './locations.js';
+import { revealFog } from './explore.js'; import { stepNpcRoutines } from './npc_routine.js'; import { stepCompanions } from './interact_beast.js';
+import { stepLocations } from './locations.js'; import { populateTowns } from './town_life.js';
 import { stepClockAndWeather, stepAmbientLife, stepDemography, stepEvents, stepCoinValve, stepCorpseCleanup } from './life.js';
 import { stepChildrenGrowth } from './family.js';
 import { saveLocalTlv, loadLocalTlv, exportSaveFile, importSaveFile, resolveSafeSpawn, resetCampaign, handleSuccession } from './save.js';
@@ -39,6 +39,7 @@ function populate(s) {
   generateUniqueNpcProfile(s, p); setNpc(s, p, { level: 3 });
   Object.assign(s.ext[p].inv, { bandage: 3, tourniquet: 1, bread: 4, plank: 6, wheat_seed: 4, campfire: 1 }); grantStarterKit(s, p);
   placeModule(s, p, 'campfire', sp.x + 3, sp.y - 4, { free: true }); // DiegeticFirstHour : repère <= 25 m
+  populateTowns(s); // habitants des villes, villages et hameaux (settlement.js)
   for (let i = 0; i < 60; i++) {
     const h = hash2D(i, 3, s.seed), x = sp.x + ((h & 63) - 32), y = sp.y + (((h >> 6) & 63) - 32);
     if (!checkClearance(s.grid, x, y, 1)) continue;
@@ -86,30 +87,9 @@ function newDay(s) {
 function simStep(app) {
   const s = app.state;
   s.tick++;
-  if (stepClockAndWeather(s, 1)) newDay(s);
-  if (s.minute % 10 === 0) stepAmbientLife(s, 10); stepNpcRoutines(s); // routines PNJ
-}
-
-function hostileAt(s, x, y) {
-  for (let i = 0; i < s.npcCount; i++) { const n = getNpc(s, i, N); if (n.gridX === x && n.gridY === y && n.bitFlags & FL.ALIVE && i !== s.playerIdx) return i; }
-  return -1;
-}
-
-function onTap(app, ev) {
-  if (consumeDrag(app.ctx)) return; // glissement caméra, pas un tap
-  const s = app.state, ctx = app.ctx, r = ctx.canvas.getBoundingClientRect();
-  const V = ctx.focus.constructor, nx = ((ev.clientX - r.left) / r.width) * 2 - 1, ny = -(((ev.clientY - app.hud.offset - r.top) / r.height) * 2 - 1);
-  const a = new V(nx, ny, -1).unproject(ctx.camera), b = new V(nx, ny, 1).unproject(ctx.camera), k = (0.1 - a.y) / (b.y - a.y);
-  const cx = Math.round((a.x + (b.x - a.x) * k) / 2), cy = Math.round((a.z + (b.z - a.z) * k) / 2), target = hostileAt(s, cx, cy);
-  initHud.tap(app.hud, ev.clientX, ev.clientY, cx + ',' + cy, () => { resolveSoundAsset('ui_tap')(); combatAim(app, target, cx, cy); }, () => {
-    if (!myTurn(app)) return; // pas d'action pendant le tour adverse
-    if (target >= 0 && (getNpc(s, target, N).ageLife & 7) >= 2) {
-      if (!s.combat) enterCombat(s, s.playerIdx);
-      showAnatomyWheel(app.hud, [0, 1, 2, 3, 4, 5].map((part) => previewAction(s, s.playerIdx, { kind: 'attack', targetIdx: target, part })),
-        (part) => execAction(s, s.playerIdx, { kind: 'attack', targetIdx: target, part }));
-    } else if (s.combat) combatMoveTo(app, cx, cy);
-    else app.move = { x: cx, y: cy };
-  });
+  const clk = stepClockAndWeather.tick(s); // 1 min de jeu = 1 s réelle
+  if (clk === 2) newDay(s);
+  if (clk && s.minute % 10 === 0) stepAmbientLife(s, 10); stepNpcRoutines(s); stepCompanions(s); // routines PNJ + compagnons
 }
 
 function frame(t) {
@@ -122,7 +102,7 @@ function frame(t) {
   const s = app.state;
   app.acc += dt;
   while (app.acc >= 0.1) { app.acc -= 0.1; simStep(app); }
-  onEvents(app); stepMoveInput(app, dt); stepCombatFlow(app, dt); // joystick / manette / clavier + détection + action contextuelle
+  onEvents(app); stepMoveInput(app, dt); stepCombatFlow(app, dt); stepTapAct(app, dt); // joystick / manette / clavier + détection + action contextuelle
   const p = getNpc(s, s.playerIdx, N), ctx = app.ctx;
   renderFrame.world(ctx, s, p, dt, s.settings.shake === false ? 0 : app.shake); app.shake *= 0.85; // caméra cinématique, lumière Z1-Z5, météo
   syncChunks(ctx, s.grid, p.gridX, p.gridY);
@@ -139,7 +119,7 @@ function hudView(app, p) {
   VIEW.actions = cb ? ACTIONS : IDLE;
   updateHud(app.hud, VIEW);
 }
-const ACTIONS = [{ key: 'tourniquet', label: 'Garrot', ap: 2 }, { key: 'heal', label: 'Soigner', ap: 2 }, { key: 'wait', label: 'Attendre', ap: 0 }];
+const ACTIONS = [{ key: 'attack', label: 'Attaquer', ap: 0, icon: 'ui_order_attack' }, { key: 'use', label: 'Utiliser', ap: 2, icon: 'icon_heal_v2' }, { key: 'tourniquet', label: 'Garrot', ap: 2 }, { key: 'heal', label: 'Soigner', ap: 2 }, { key: 'wait', label: 'Attendre', ap: 0 }];
 const IDLE = [{ key: 'map', label: 'Carte', ap: 0 }, { key: 'craft', label: 'Atelier', ap: 0 }, { key: 'book', label: 'Livre', ap: 0 }];
 
 export function pauseGpuForMenu(on) { appState.gpuPaused = !!on; if (!on) appState.last = performance.now(); return appState.gpuPaused; }
@@ -162,7 +142,7 @@ export async function startGame(mode = 'new') {
   bindContextRecovery(app.ctx); wireGameAudio(app); // Web Audio spatialisé + stems
   app.hud = initHud($('hud'), {
     onMenu: () => openWindow(app, 'character'), onUndo: () => undoMove(s), onEndTurn: () => s.combat && myTurn(app) && endTurn(s),
-    onAction: (k) => (/^(inv|map|craft|book)$/.test(k) ? openWindow(app, k) : k === 'wait' ? s.combat && myTurn(app) && endTurn(s) : myTurn(app) && execAction(s, s.playerIdx, { kind: k, targetIdx: s.playerIdx })),
+    onAction: (k) => (/^(inv|map|craft|book)$/.test(k) ? openWindow(app, k) : k === 'attack' ? doAttack(app) : k === 'use' ? doUse(app) : k === 'wait' ? s.combat && myTurn(app) && endTurn(s) : myTurn(app) && execAction(s, s.playerIdx, { kind: k, targetIdx: s.playerIdx })),
     onPosture: (p) => setNpc(s, s.playerIdx, { posture: p })
   });
   setTouchOffset(app.hud, s.settings.touchOffset ?? 36);
@@ -182,7 +162,7 @@ export async function startGame(mode = 'new') {
   const pm = app.ctx.entityMeshes.get(getNpc(s, s.playerIdx, N).entityId); if (pm) playWakeUp(pm);
   resolveSoundAsset('wake')();
   revealFog(s, getNpc(s, s.playerIdx, N).gridX, getNpc(s, s.playerIdx, N).gridY, 10);
-  app.ctx.canvas.addEventListener('pointerup', (ev) => onTap(app, ev));
+  app.ctx.canvas.addEventListener('pointerup', (ev) => handleTap(app, ev));
   window.addEventListener('pagehide', () => saveLocalTlv(s));
   document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'hidden') saveLocalTlv(s); else resumeFromSleep(); });
   app.running = true; app.last = performance.now();

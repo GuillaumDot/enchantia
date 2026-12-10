@@ -33,6 +33,16 @@ export function stepClockAndWeather(s, minutes = 1) {
   return newDay;
 }
 stepClockAndWeather.label = (s) => WEATHER[s.weather];
+// Rythme : TPM pas de simu (100 ms) par minute de jeu -> 10 = 1 min/s réelle, journée ≈ 24 min.
+stepClockAndWeather.TPM = 10;
+// Un pas de simu : avance la minute tous les TPM pas. Retourne 0 (rien), 1 (minute) ou 2 (nouveau jour).
+stepClockAndWeather.tick = (s) => {
+  s.sub = ((s.sub | 0) + 1) % stepClockAndWeather.TPM;
+  if (s.sub) return 0;
+  return stepClockAndWeather(s, 1) ? 2 : 1;
+};
+// Heure fractionnaire (lumière/ciel lissés entre deux minutes).
+stepClockAndWeather.hour = (s) => (s.minute + (s.sub | 0) / stepClockAndWeather.TPM) / 60;
 
 export function stepAmbientLife(s, minutes = 10) {
   const k = minutes / 60, winter = s.season === 1, night = s.minute < 6 * 60 || s.minute > 21 * 60;

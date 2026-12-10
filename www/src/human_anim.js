@@ -3,6 +3,7 @@
 import * as THREE from '../vendor/three.module.min.js';
 import { buildRiggedHuman, humanClips } from './human_rig.js';
 import { ANIM_HOOKS } from './anim_blend.js';
+import { postPose, loopPhase } from './human_pose.js';
 
 const FADE = 0.12, LIMBS = ['ArmL', 'ArmR', 'LegL', 'LegR'], LIMB_BONE = { ArmL: 'UpperArm_L', ArmR: 'UpperArm_R', LegL: 'UpperLeg_L', LegR: 'UpperLeg_R' };
 const LOWER = /^(idle|idle_breath|walk_cycle|limp_injured)$/;
@@ -43,7 +44,7 @@ function apply(R, L, restart, sync) { // fondu 120 ms vers l'ensemble d'actions 
   for (const n of want) {
     const a = action(L, n); if (!a) continue;
     if (sync) { a.reset(); a.time = sync.get(n) || 0; a.setEffectiveWeight(1); a.play(); }
-    else if (!L.on.has(n)) a.reset().fadeIn(FADE).play();
+    else if (!L.on.has(n)) { a.reset().fadeIn(FADE).play(); if (LOOP.test(n) && !STEP.test(n)) a.time = (R.ph0 || 0) * a.getClip().duration; } // idles désynchronisés
     else if (n === restart) { a.reset(); a.setEffectiveWeight(1); a.play(); }
     L.on.add(n);
   }
@@ -118,7 +119,8 @@ function update(dt, mesh) {
   if (R.far > 0.5) { if (R.lods[want]) switchLod(mesh, R, want); else if (!R.loading) loadLod(mesh, R, want); }
   const L = R.lods[R.cur];
   for (const n of RATE) { const a = L.act.get(n); if (a) a.timeScale = u.rate || 1; } // cadence de marche = vitesse réelle (loco.js)
-  injure(L, u.injury | 0); L.mixer.update(dt); collapse(L); finish(R, L); capeSway(R, L, u, dt); steps(R, L, mesh, u);
+  for (const n of L.on) if (!RATE.includes(n) && LOOP.test(n)) L.act.get(n).timeScale = 0.88 + (R.ph0 || 0) * 0.24; // chacun son tempo
+  injure(L, u.injury | 0); L.mixer.update(dt); collapse(L); if (u.lodNear !== false) postPose(R, L, u, dt); finish(R, L); capeSway(R, L, u, dt); steps(R, L, mesh, u);
 }
 
 function loadLod(mesh, R, k) {
@@ -143,8 +145,9 @@ export function upgradeHuman(mesh) { // Promise<boolean> : .glb à la place du p
     body.traverse((o) => { if (/^(Socket_|Mesh_|Pivot_)/.test(o.name)) { if (L0.sock[o.name]) while (o.children.length) { const c = o.children[0]; if (c.name === 'Tool') o.remove(c); else L0.sock[o.name].add(c); } o.name = 'Proc' + o.name; } });
     body.visible = false;
     for (const n of ['Socket_HandR', 'Socket_HandL']) for (const c of L0.sock[n] ? L0.sock[n].children : []) c.rotation.set(0, 0, 0); // main riggée : lame dans l'axe de l'os
-    const R = { lods: [L0, null], cur: 0, far: 0, holder, clips, lo: 'idle', up: null, fu: null, ph: -1, capeA: 0.05, capeT: 0, has: (n) => names.has(n), update, play };
+    const R = { lods: [L0, null], cur: 0, far: 0, holder, clips, lo: 'idle', up: null, fu: null, ph: -1, ph0: loopPhase(u), capeA: 0.05, capeT: 0, has: (n) => names.has(n), update, play };
     u.rig = R; apply(R, L0); injure(L0, u.injury | 0); refreshParts(mesh);
+    if (u.anim && u.anim !== 'idle' && LOOP.test(u.anim) || /^(walk|limp)/.test(u.anim || '')) play(mesh, u.anim); // action posée avant l'arrivée du .glb
     return true;
   });
 }

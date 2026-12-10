@@ -21,7 +21,7 @@ import { stepLocomotion } from './loco.js';
 const MAX_VIEW = 44, POOL = MAX_VIEW * MAX_VIEW, SHADOWS = 64, XRAY_MAX = 16, BUBBLE2 = 15 * 15;
 const ZOOMS = [0.6, 0.85, 1.1, 1.4, 1.8];
 const _m = new THREE.Matrix4(), _p = new THREE.Vector3(), _q = new THREE.Quaternion(), _s = new THREE.Vector3(), _c = new THREE.Color();
-const XRAY_DEF = { xray_ally: [0x6fb3ff, 0.45], xray_enemy: [0xff4a3a, 0.5], xray_interactive: [0xf0c060, 0.4] };
+const XRAY_DEF = { xray_ally: [0x6fb3ff, 0.75], xray_enemy: [0xff4a3a, 0.78], xray_interactive: [0xf0c060, 0.7] }, XRAY_MIN = 0.7; // silhouettes presque pleines : jamais « fantômes »
 
 function inst(geo, mat, n, cast, recv) {
   const m = new THREE.InstancedMesh(geo, mat, n);
@@ -29,9 +29,9 @@ function inst(geo, mat, n, cast, recv) {
   return m;
 }
 
-function xrayMat(hex, op) { // silhouette tirée de 0.6 m vers la caméra : pas d'auto-occlusion du corps
+function xrayMat(hex, op) { // silhouette tirée de 1 m vers la caméra : ni auto-occlusion ni herbes aux pieds (effet fantôme)
   const m = createXRaySilhouetteMaterial(hex, op);
-  m.onBeforeCompile = (sh) => { sh.vertexShader = sh.vertexShader.replace('#include <project_vertex>', '#include <project_vertex>\nmvPosition.z += .6; gl_Position = projectionMatrix * mvPosition;'); };
+  m.onBeforeCompile = (sh) => { sh.vertexShader = sh.vertexShader.replace('#include <project_vertex>', '#include <project_vertex>\nmvPosition.z += 1.; gl_Position = projectionMatrix * mvPosition;'); };
   return m;
 }
 
@@ -42,7 +42,7 @@ function loadXrayStyles(ctx) { // combat_text_styles.json (Grok) : xray_ally / x
     ['xray_ally', 'xray_enemy', 'xray_interactive'].forEach((k, i) => {
       const v = j[k]; if (!v) return;
       const mat = ctx.xray[i]; mat.color.set(typeof v === 'string' ? v : v.color || mat.color);
-      if (typeof v === 'object' && v.opacity != null) mat.opacity = +v.opacity;
+      if (typeof v === 'object' && v.opacity != null) mat.opacity = Math.max(XRAY_MIN, +v.opacity);
     });
   }).catch(() => {});
 }
@@ -111,7 +111,7 @@ export function bindContextRecovery(ctx, onRestore) {
 
 export function syncChunks(ctx, cache, cx, cy, force = false) {
   if (!force && !ctx.needsResync && Math.abs(cx - ctx.center.x) < 4 && Math.abs(cy - ctx.center.y) < 4) return false;
-  ctx.center.x = cx; ctx.center.y = cy; ctx.needsResync = false;
+  ctx.center.x = cx; ctx.center.y = cy; ctx.needsResync = false; ctx.grid = cache; // gfx_town lit les ponts
   const half = ctx.view >> 1, C = MATH_CAPS.CELL_M;
   let n = 0, w = 0, st = 0, fc = 0;
   _q.identity(); beginFlora(ctx);
@@ -201,6 +201,7 @@ renderFrame.world = (ctx, s, p, dt, shake = 0) => {
   updateWorldUniforms(s, dt);
   updateCamera.frame(ctx, s, p); if (updateCamera(ctx, p.gridX * 2, p.gridY * 2, dt, shake)) resize(ctx);
   updateLighting(ctx, s, p.zone || 1, dt);
+  if ((p.zone | 0) !== ctx.lastZone) { ctx.lastZone = p.zone | 0; preloadZone(ctx.lastZone || 1); } // décors .glb de la nouvelle région
   const g = ctx.terrain.material.userData.uGrid.value; g.w += ((s.combat ? 1 : 0) - g.w) * Math.min(1, dt * 4); g.x = p.gridX * 2; g.y = p.gridY * 2; GLOBAL_UNIFORMS.uFocus.value.copy(ctx.focus); // grille orange en combat
   trackTransitions(ctx, p.zone || 1, (getCell(s.grid, p.gridX, p.gridY) >> 23) & 1);
   updateSetPieces(ctx, p.gridX * 2, p.gridY * 2, dt, ctx.onIndoor); stepFire(ctx); // feux vivants : flammes, braises, fumée

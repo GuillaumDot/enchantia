@@ -1,4 +1,5 @@
 // www/src/data_world.js — Données monde pures (headless, zéro Three/DOM).
+import { LOC_POS } from './settlement.js';
 export const MATH_CAPS = Object.freeze({
   CELL_M: 2, ACC_MIN: 5, ACC_MAX: 95, DISC_ACC: 0.4, COVER: [0, 25, 50], FLANK: 20, HEIGHT: 10,
   ANATOMY: [0, 35, 20, 20, 25, 25], // torse, tête, bras G, bras D, jambe G, jambe D
@@ -53,7 +54,7 @@ export const CLASSES = [
 export const LOCATIONS = [
   'tavern', 'tavern_port', 'smithy', 'mill', 'market', 'temple', 'barracks', 'prison', 'bathhouse',
   'herbalist', 'stable', 'black_market', 'cemetery'
-].map((key, i) => ({ key, id: i, zone: 1 + (i % 4), x: 40 + i * 18, y: 40 + ((i * 37) % 90) }));
+].map((key, i) => ({ key, id: i, zone: 1 + (i % 4), x: LOC_POS[key][0], y: LOC_POS[key][1] })); // devant la porte du bâtiment, dans sa ville (settlement.js)
 
 export const CROPS = Object.assign([
   { key: 'wheat', days: 8, soil: [1, 0.8, 0.5, 0.3], kg: 4 }, { key: 'barley', days: 7, soil: [0.9, 1, 0.6, 0.4], kg: 4 },

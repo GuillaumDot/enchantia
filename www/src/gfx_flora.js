@@ -27,9 +27,10 @@ const GRASS = [0x8a9a48, 0x6a7c3c, 0x587038, 0x84804a, 0x8e8652, 0x968050];
 const FLOWERS = [0xd8c060, 0xe8e4d8, 0x9a6ab8, 0xc05040, 0x7a90d0];
 
 const BUSH = ['bush1', 'bush2', 'bush3'], OAK = ['oak1', 'oak2', 'oak3'];
-function broadleaf(bi, sp, h) { // feuillus par biome (sinon sapin / tordu / mort de treeSpecies) ; rendu seul, gameplay inchangé
-  if (sp === 2) return null;
-  if (bi === BIOME.MEADOW) return h < 0.3 ? 'birch' : OAK[(h * 10) % 3 | 0];
+function broadleaf(b, sp, h) { // feuillus selon biome, eau proche et température (sinon sapin / tordu / mort de treeSpecies) ; rendu seul
+  const bi = b.b; if (sp === 2) return null;
+  if (sp === 1 && b.w > 0.5 && bi !== BIOME.HIGHLAND && h < 0.7) return 'willow'; // ripisylve : saules au bord des rivières et lacs
+  if (bi === BIOME.MEADOW) return b.t < 0.38 ? (h < 0.5 ? 'birch' : null) : h < 0.3 ? 'birch' : OAK[(h * 10) % 3 | 0];
   if (bi === BIOME.PINEWOOD) return sp === 0 && h < 0.12 ? 'birch' : null;
   if (bi === BIOME.DEEPWOOD) return sp === 1 && h < 0.5 ? OAK[(h * 6) | 0] : null;
   if (bi === BIOME.MARSH) return sp === 1 && h < 0.6 ? 'willow' : null;
@@ -85,12 +86,12 @@ export function addFloraCell(ctx, seed, x, y, v, top) {
   if (cover === 2) { // arbre (case bloquante côté gameplay)
     const sp = treeSpecies(b, h1), k = 0.85 + h2 * 0.6, tall = 0.9 + h3 * 0.45;
     _c.setRGB(dark * (0.9 + h3 * 0.2), dark * (0.92 + h2 * 0.16), dark * (0.9 + h1 * 0.15));
-    const ft = broadleaf(bi, sp, hc(x, y, 15)), kf = ft === 'birch' ? 0.8 : ft ? 0.72 : 1; // feuillus à cartes (6,3 m) ramenés vers le sapin
+    const ft = broadleaf(b, sp, hc(x, y, 15)), kf = ft === 'birch' ? 0.8 : ft ? 0.72 : 1; // feuillus à cartes (6,3 m) ramenés vers le sapin
     put(ctx, ft || (sp === 0 ? 'pine' : sp === 1 ? 'twisted' : 'dead'), x, y, gy, 1, k * kf, k * tall * kf, k * kf, jx * 0.4, jz * 0.4, _c);
     if ((bi === BIOME.PINEWOOD || bi === BIOME.DEEPWOOD) && h2 < 0.55) put(ctx, 'fern', x, y, gy, 2, 0.5 + h1 * 0.5, 0.9 + h3 * 0.6, 0.5 + h1 * 0.5, -jz, jx, _c.setScalar(dark));
     return rel;
   }
-  const wet = b.e < 0.24 || bi === BIOME.MARSH, forest = bi === BIOME.PINEWOOD || bi === BIOME.DEEPWOOD;
+  const wet = b.e < 0.24 || b.w > 0.55 || bi === BIOME.MARSH, forest = bi === BIOME.PINEWOOD || bi === BIOME.DEEPWOOD;
   if (cover === 1) { // broussailles : roseaux au bord de l'eau, buissons en forêt / prairie, branchages secs en lande
     if (wet) put(ctx, 'reeds', x, y, gy, 3, 0.9 + h1 * 0.5, 0.9 + h2 * 0.6, 0.9 + h1 * 0.5, jx, jz, _w);
     else if (bi === BIOME.HEATH || bi === BIOME.HIGHLAND) put(ctx, 'brush', x, y, gy, 3, 0.7 + h1 * 0.6, 0.7 + h2 * 0.5, 0.7 + h1 * 0.6, jx, jz, _w);
@@ -103,7 +104,7 @@ export function addFloraCell(ctx, seed, x, y, v, top) {
   }
   if (surf === 2) { if (h1 < 0.06) put(ctx, 'pebble', x, y, gy, 5, 0.7, 0.7, 0.7, jx * 1.4, jz * 1.4, _w); return rel; }
   const hr = hc(x, y, 14);
-  if (hr < (bi === BIOME.HIGHLAND ? 0.05 : bi === BIOME.HEATH ? 0.03 : 0.008) && b.c < 0.5) put(ctx, 'rock', x, y, gy - 0.15, 6, 0.3 + h1 * 0.35, 0.3 + h2 * 0.4, 0.3 + h3 * 0.3, jx, jz, _c.setScalar(0.9 + h1 * 0.2));
+  if (hr < (bi === BIOME.HIGHLAND ? 0.05 : bi === BIOME.HEATH ? 0.03 : 0.008) + b.s * 0.1 && b.c < 0.5) put(ctx, 'rock', x, y, gy - 0.15, 6, 0.3 + h1 * 0.35, 0.3 + h2 * 0.4, 0.3 + h3 * 0.3, jx, jz, _c.setScalar(0.9 + h1 * 0.2)); // + blocs sur les pentes
   else if (forest && hr > 0.955) put(ctx, 'stump', x, y, gy, 6, 0.9 + h1 * 0.4, 0.9 + h2 * 0.3, 0.9 + h1 * 0.4, jx, jz, _w);
   if (wet && cover !== 1 && h3 < 0.3) put(ctx, 'reeds', x, y, gy, 7, 0.7 + h1 * 0.4, 0.7 + h2 * 0.4, 0.7 + h1 * 0.4, -jx, -jz, _w);
   if (forest && cover !== 1 && h2 < (bi === BIOME.DEEPWOOD ? 0.5 : 0.28)) put(ctx, 'fern', x, y, gy, 8, 0.45 + h3 * 0.4, 0.8 + h1 * 0.7, 0.45 + h3 * 0.4, jz, -jx, _c.setScalar(dark));

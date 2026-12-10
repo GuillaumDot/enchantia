@@ -96,7 +96,7 @@ function stepToward(s, i, n, r, p) {
   return false;
 }
 
-// À appeler à chaque pas de simulation (100 ms = 1 minute de jeu). Retourne le nombre de PNJ qui ont marché.
+// À appeler à chaque pas de simulation (100 ms ; 1 minute de jeu = 10 pas). Retourne le nombre de PNJ qui ont marché.
 export function stepNpcRoutines(s) {
   if (s.combat || s.playerIdx < 0) return 0;
   const p = getNpc(s, s.playerIdx, P);
@@ -104,12 +104,14 @@ export function stepNpcRoutines(s) {
   for (let i = 0; i < s.npcCount; i++) {
     if (i === s.playerIdx) continue;
     const n = getNpc(s, i, N);
-    if (!(n.bitFlags & FL.ALIVE) || n.bitFlags & BUSY) { if (s.rt && s.rt[i]) s.rt[i].act = 'busy'; continue; }
+    // traqueur annoncé (s.th, threat.js) : c'est lui qui le déplace
+    if (!(n.bitFlags & FL.ALIVE) || n.bitFlags & BUSY || (s.th && s.th[i] && s.th[i].st >= 2)) { if (s.rt && s.rt[i]) s.rt[i].act = 'busy'; continue; }
+    if (s.ext[i] && (s.ext[i].follow || s.ext[i].tamed)) continue; // compagnon : interact_beast.stepCompanions
     if (Math.abs(n.gridX - p.gridX) > NEAR || Math.abs(n.gridY - p.gridY) > NEAR) continue;
     const r = rtOf(s, i, n), act = scheduleAct(r.kind, s.minute, i, s.seed | 0, s.weather | 0);
     const bucket = Math.floor(s.minute / 45);
     if (act !== r.act || (bucket !== r.leg && RADIUS[act])) { r.act = act; r.leg = bucket; plan(s, i, n, r, act); }
-    else if (act === 'patrol' && s.minute % 40 === 0) plan(s, i, n, r, act);
+    else if (act === 'patrol' && s.minute % 40 === 0 && !(s.sub | 0)) plan(s, i, n, r, act);
     const sleep = act === 'sleep' && n.gridX === r.hx && n.gridY === r.hy; // ASLEEP seulement une fois rentré (la garde de nuit reste éveillée)
     if (!!(n.bitFlags & FL.ASLEEP) !== sleep && !(n.bitFlags & FL.BEAST)) setNpc(s, i, { bitFlags: sleep ? n.bitFlags | FL.ASLEEP : n.bitFlags & ~FL.ASLEEP });
     const talking = n.bitFlags & FL.CIVIL && Math.max(Math.abs(n.gridX - p.gridX), Math.abs(n.gridY - p.gridY)) <= 1 && act !== 'sleep';

@@ -112,12 +112,43 @@ export function dropItem(s, idx, key) { // jette 1 exemplaire ; déséquipe si c
   return { ok: true };
 }
 
+const RAR = [['Commun', '#a89f8f'], ['Peu commun', '#7fbf4f'], ['Rare', '#5b9cff'], ['Épique', '#b77cff'], ['Légendaire', '#ff9a3c']];
+const MAT_R = { wood: 0, flesh: 0, bronze: 0, iron: 1, steel: 2, silver: 3, starsteel: 4 };
+export function itemRarity(r) { // { tier 0-4, label, color } : matériau + qualité de forge (q >= 60 : +1, q >= 85 : +2)
+  const base = r.mat != null ? MAT_R[r.mat] | 0 : r.kind === 'care' ? 1 : 0, t = Math.min(4, base + (r.q >= 85 ? 2 : r.q >= 60 ? 1 : 0));
+  return { tier: t, label: RAR[t][0], color: RAR[t][1] };
+}
+
+const LOWER = /^(PA|Fatigue)$/; // stats où « moins » est mieux
+export function compareItem(s, idx, key) { // { cur, rows: [{ k, a, b, d, up }] } : chaque stat vs l'objet porté au même emplacement (null si déjà porté)
+  const info = itemInfo(key); if (!info.slot) return null;
+  const g = ext(s, idx).gear; if (g[info.slot] === key) return null;
+  const cur = g[info.slot] && g[info.slot] !== 'fists' ? itemInfo(g[info.slot]) : info.slot === 'weapon' ? itemInfo('fists') : null;
+  const ks = new Set([...Object.keys(info.stats), ...Object.keys(cur ? cur.stats : {})]);
+  return { cur: cur ? cur.label : null, rows: [...ks].map((k) => { const a = parseFloat(info.stats[k]) || 0, b = cur ? parseFloat(cur.stats[k]) || 0 : 0, d = Math.round((a - b) * 10) / 10;
+    return { k, a, b, d, up: d === 0 ? 0 : (d > 0) !== LOWER.test(k) ? 1 : -1 }; }) };
+}
+
+export function setBelt(s, idx, i, key) { // ceinture : 2 consommables à portée de main (bouton « Utiliser » en combat)
+  const e = ext(s, idx), b = e.belt || (e.belt = [null, null]);
+  if (key && !itemInfo(key).use) return { ok: false, reason: 'not_usable' };
+  for (let j = 0; j < b.length; j++) if (key && b[j] === key) b[j] = null;
+  b[i] = key || null; return { ok: true };
+}
+export function useBelt(s, idx, i) { // utilise l'objet de la ceinture ; la case reste réservée (grisée) quand la pile est vide
+  const b = ext(s, idx).belt, key = b && b[i];
+  if (!key || owned(s, idx, key) < 1) return { ok: false, reason: 'empty' };
+  return useItem(s, idx, key);
+}
+export const beltState = (s, idx) => (ext(s, idx).belt || [null, null]).map((key) => key && { ...itemInfo(key), n: owned(s, idx, key) });
+
 export function grantStarterKit(s, idx) { // une fois par personnage (anciennes sauvegardes comprises)
   const e = ext(s, idx); if (e.kit) return false;
   e.kit = 1;
-  for (const [k, n] of [['sword_iron', 1], ['dagger_bronze', 1], ['bow_wood', 1], ['arrow', 20], ['gambeson_wood', 1], ['leather_bronze', 1], ['shield_wood', 1], ['helm_hood', 1], ['helm_nasal', 1]]) e.inv[k] = (e.inv[k] | 0) + n;
+  for (const [k, n] of [['sword_iron', 1], ['dagger_bronze', 1], ['bow_wood', 1], ['arrow', 20], ['gambeson_wood', 1], ['leather_bronze', 1], ['shield_wood', 1], ['helm_hood', 1], ['helm_nasal', 1], ['bandage', 3], ['bread', 2], ['ale', 1]]) e.inv[k] = (e.inv[k] | 0) + n;
   const g = e.gear || {}; // équipement du profil (progression.js) : rangé dans le sac pour pouvoir le retirer / remettre
   for (const k of ITEM_SLOTS) if (g[k] && g[k] !== 'fists') { if (itemInfo(g[k]).slot !== k) g[k] = k === 'weapon' ? 'fists' : null; else if (owned(s, idx, g[k]) < 1) e.inv[g[k]] = 1; }
+  if (!e.belt) e.belt = ['bandage', 'bread'];
   e.gear = { weapon: 'sword_iron', armor: 'gambeson_wood', off: null, head: null, ...(g.weapon && g.weapon !== 'fists' ? g : {}) };
   carried(s, idx);
   return true;

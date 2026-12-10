@@ -5,7 +5,7 @@ import { stepFollow, clearTerrain } from './gfx_cam_follow.js';
 
 export const ZOOM_TIERS = [0.6, 1.1, 1.8]; // tactique large / standard / gros plan (zoom continu entre 0.5 et 2.1)
 const Z_MIN = 0.5, Z_MAX = 2.1, P_MIN = 0.42, P_MAX = 1.22, P0 = 0.72; // inclinaison 24°-70°, défaut ~41°
-const MAX_PAN = 22, IDLE_RECENTER_S = 2.5, DRAG_PX = 9, BASE_DIST = 24, YAW_PX = 0.0065, PITCH_PX = 0.0042;
+const MAX_PAN = 22, IDLE_RECENTER_S = 2.5, DRAG_PX = 14, BASE_DIST = 24, YAW_PX = 0.0065, PITCH_PX = 0.0042;
 const _r = new THREE.Vector3(), _fw = new THREE.Vector3();
 const clamp = (v, a, b) => (v < a ? a : v > b ? b : v);
 const ease = (k, dt) => 1 - Math.exp(-k * dt);

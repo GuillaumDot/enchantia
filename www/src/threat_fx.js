@@ -1,0 +1,79 @@
+// www/src/threat_fx.js — Mise en scène des menaces (threat.js) : « ? » doré quand un ennemi doute, « ! » rouge pulsé quand il vous a vu,
+// cri d'alerte (bulle), bandeau « Un loup vous a repéré ! », flèche au bord de l'écran si l'ennemi est hors champ. Pool DOM fixe, zéro allocation.
+import * as THREE from '../vendor/three.module.min.js';
+import { getNpc } from './state.js';
+import { showBark } from './npc_barks.js';
+import { combatName } from './ui_combat.js';
+
+const N = {}, _v = new THREE.Vector3(), MAX = 6, EDGE = 34;
+const CSS = `.thr-layer{position:fixed;inset:0;pointer-events:none;overflow:hidden;z-index:4}
+.thr-m{position:absolute;left:0;top:0;width:34px;height:40px;margin:-40px 0 0 -17px;display:none;font:900 32px/40px Georgia,serif;text-align:center;will-change:transform}
+.thr-m.doubt{color:#f0c060;text-shadow:0 0 6px #000,0 0 12px rgba(240,192,96,.6)}
+.thr-m.alert,.thr-m.chase{color:#ff4a2a;text-shadow:0 0 6px #000,0 0 16px rgba(255,60,30,.9)}.thr-m.alert{animation:thr-p .35s ease-in-out infinite alternate}
+.thr-m.edge{width:30px;height:30px;margin:-15px 0 0 -15px;border-radius:50%;background:rgba(60,10,6,.85);border:2px solid #ff4a2a;font-size:20px;line-height:26px}
+.thr-m.edge.doubt{border-color:#f0c060;background:rgba(40,30,10,.85)}
+@keyframes thr-p{from{opacity:.65}to{opacity:1;text-shadow:0 0 6px #000,0 0 26px rgba(255,60,30,1),0 0 40px rgba(255,60,30,.8)}}
+.thr-warn{position:fixed;top:16%;left:50%;transform:translate(-50%,-6px);padding:7px 26px;font:600 16px Georgia,serif;letter-spacing:.06em;color:#ffd9c8;white-space:nowrap;
+background:linear-gradient(90deg,transparent,rgba(90,12,6,.9) 18%,rgba(90,12,6,.9) 82%,transparent);opacity:0;transition:opacity .25s,transform .25s;pointer-events:none;z-index:22}
+.thr-warn.on{opacity:1;transform:translate(-50%,0)}`;
+const SHOUT = { human: ['Hé ! Toi, là !', 'Halte !', 'Je t\'ai vu !', 'Tu vas le regretter !', 'À l\'attaque !', 'Ta bourse ou ta vie !'],
+  0: ['Grrrr…', 'Aouuuh !', '*montre les crocs*'], 1: ['Groink !', '*gratte le sol*', '*souffle bruyamment*'], 2: ['GRAAOOR !', '*se dresse*', 'Grrrouuu…'] };
+const SAY = { notice: 'vous a peut-être entendu…', alert: 'vous a repéré !', chase: 'charge vers vous !', lost: 'a perdu votre trace.', engage: 'engage le combat !' };
+
+function fx(app) {
+  if (app.thfx !== undefined) return app.thfx;
+  if (typeof document === 'undefined' || !app.ctx) return (app.thfx = null);
+  const st = document.createElement('style'); st.textContent = CSS; document.head.appendChild(st);
+  const layer = document.createElement('div'); layer.className = 'thr-layer'; document.body.appendChild(layer);
+  const marks = []; for (let i = 0; i < MAX; i++) { const d = document.createElement('div'); d.className = 'thr-m'; layer.appendChild(d); marks.push({ d, cls: '', txt: '' }); }
+  const warn = document.createElement('div'); warn.className = 'thr-warn'; document.body.appendChild(warn);
+  return (app.thfx = { layer, marks, warn, warnT: 0, n: 0 });
+}
+
+const meshOf = (app, s, i) => app.ctx.entityMeshes.get(getNpc(s, i, N).entityId);
+
+function banner(F, text, t = 2.2) { F.warn.textContent = text; F.warn.classList.add('on'); F.warnT = t; }
+
+// Événements du pas de perception (stepAwareness -> ev) : cri, bandeau, retour haptique.
+export function feedThreatFx(app, res) {
+  const F = fx(app), s = app.state; if (!F || !res || !res.ev || !s) return;
+  for (const e of res.ev) {
+    const n = getNpc(s, e.idx, N), name = combatName(s, e.idx), mesh = meshOf(app, s, e.idx);
+    if (e.k === 'alert') {
+      const pool = n.bitFlags & 256 ? SHOUT[n.beastVar & 3] || SHOUT[0] : SHOUT.human;
+      if (mesh && app.ctx.barks) showBark(app.ctx.barks, mesh, pool[(e.idx + s.tick) % pool.length], true);
+      banner(F, `⚠ ${name} ${SAY.alert}  —  Fuyez ou attaquez !`, 2.6);
+      s.events.push({ t: 'haptic', style: 'medium' });
+    } else if (e.k === 'chase' || e.k === 'lost' || e.k === 'engage') banner(F, `${e.k === 'lost' ? '✓' : '⚔'} ${name} ${SAY[e.k]}`, e.k === 'engage' ? 1.6 : 2);
+    else if (e.k === 'notice' && F.warnT <= 0) banner(F, `? ${name} ${SAY.notice}`, 1.6);
+  }
+}
+
+// Par frame : marqueurs au-dessus des têtes (ou flèche au bord de l'écran) pour chaque menace en doute / alerte / traque.
+export function stepThreatFx(app, dt) {
+  const F = fx(app), s = app.state; if (!F || !s) return;
+  if (((F.warnT -= dt) <= 0 || s.combat) && F.warn.classList.contains('on')) { F.warnT = 0; F.warn.classList.remove('on'); } // le combat a sa propre bannière
+  const hud = document.getElementById('hud'), hide = s.combat || (hud && hud.classList.contains('photo'));
+  F.layer.style.display = hide ? 'none' : 'block';
+  let k = 0;
+  if (!hide && s.th) {
+    const cam = app.ctx.camera, w = app.ctx.canvas.clientWidth, h = app.ctx.canvas.clientHeight;
+    for (const key in s.th) {
+      if (k >= MAX) break;
+      const t = s.th[key]; if (!t.st) continue;
+      const mesh = meshOf(app, s, +key); if (!mesh) continue;
+      const p = mesh.position, u = mesh.userData;
+      _v.set(p.x, p.y + 2.5 * (u.look ? u.look.height || 1 : 1), p.z).project(cam);
+      let x = (_v.x * 0.5 + 0.5) * w, y = (-_v.y * 0.5 + 0.5) * h; const behind = _v.z > 1;
+      if (behind) { x = w - x; y = h - EDGE; } // derrière la caméra : flèche en bas, côté miroir
+      const off = behind || x < EDGE || x > w - EDGE || y < EDGE || y > h - EDGE;
+      if (off) { x = Math.min(w - EDGE, Math.max(EDGE, x)); y = Math.min(h - EDGE, Math.max(EDGE, y)); }
+      const M = F.marks[k++], cls = 'thr-m ' + ['', 'doubt', 'alert', 'chase'][t.st] + (off ? ' edge' : ''), txt = t.st === 1 ? '?' : '!';
+      if (M.cls !== cls) { M.cls = cls; M.d.className = cls; }
+      if (M.txt !== txt) { M.txt = txt; M.d.textContent = txt; }
+      M.d.style.display = 'block'; M.d.style.transform = `translate3d(${x | 0}px,${y | 0}px,0)`;
+      M.d.style.opacity = t.st === 1 ? (0.45 + 0.55 * t.sus).toFixed(2) : ''; // alerte : pulsation CSS
+    }
+  }
+  for (; k < MAX; k++) if (F.marks[k].d.style.display !== 'none') F.marks[k].d.style.display = 'none';
+}

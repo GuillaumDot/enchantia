@@ -5,6 +5,7 @@ import { revealFog } from './explore.js';
 import { hapticTap } from './native_bridge.js';
 import { stepAwareness, findInteraction } from './gameplay.js';
 import { actInteract, stepInteractFx } from './interact_fx.js';
+import { feedThreatFx, stepThreatFx } from './threat_fx.js'; import { stepAttackUi } from './ui_attack.js';
 
 const N = {}, DEAD = 0.18, RUN = 0.86, R_PX = 52; // zone morte, seuil de course, rayon du stick (px)
 const STEP_S = [1.0, 1.6, 2.4], RUN_S = 0.5, CELL = 2; // s par case (2 m) : debout 2 m/s (cycle walk 1,0 s), accroupi, couché ; course 4 m/s
@@ -108,8 +109,9 @@ export function stepMoveInput(app, dt) {
     const a = stepAwareness(s, J.aw, 0.25, J.sprint && J.walking);
     J.it = findInteraction(s);
     if (J.act) { J.act.hidden = !J.it; if (J.it && J.act.textContent !== J.it.label) J.act.textContent = J.it.label; J.eye.style.opacity = a.alert > 0.05 ? 0.4 + a.alert * 0.6 : 0; }
-    if (a.combat && app.hud && app.hud.toast) { app.hud.toast.textContent = 'Repéré ! Embuscade.'; app.hud.toast.classList.add('on'); setTimeout(() => app.hud.toast.classList.remove('on'), 2200); }
+    feedThreatFx(app, a); // « ? » / « ! », cri, bandeau : l'ennemi s'annonce avant d'engager
   }
+  stepThreatFx(app, dt); stepAttackUi(app, dt); // marqueurs de menace, boutons Attaquer / Utiliser
   stepInteractFx(app, dt, J.it); // props animés, anneau + étiquette sur la cible, dialogue
   const mesh = app.ctx && app.ctx.entityMeshes.get(p.entityId), u = mesh ? mesh.userData : {};
   const tap = !s.combat && app.move && v.m < DEAD ? app.move : null; // trajet au tap : même pas, même cadence que le stick

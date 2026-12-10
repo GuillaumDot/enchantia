@@ -1,0 +1,70 @@
+// www/src/human_pose.js — Retouches après le mixer (humain riggé) : pieds posés au sol (bassin abaissé), foulée allongée
+// en course, vie de l'idle (respiration, transfert de poids, bras), désynchronisation par individu. Additif : chaque retouche
+// est annulée à la frame suivante si le mixer n'a pas réécrit l'os (pas de dérive).
+import * as THREE from '../vendor/three.module.min.js';
+import { strideK } from './loco.js';
+
+const SWING = ['UpperLeg_L', 'UpperLeg_R', 'LowerLeg_L', 'LowerLeg_R', 'UpperArm_L', 'UpperArm_R', 'LowerArm_L', 'LowerArm_R'];
+const LIFE = ['Spine', 'Chest', 'UpperArm_L', 'UpperArm_R'];
+const GROUNDED = /^(idle|idle_breath|walk_cycle|limp_injured|talk|hold_lantern|guard)$/;
+const qA = new THREE.Quaternion(), qB = new THREE.Quaternion(), vA = new THREE.Vector3(), vB = new THREE.Vector3(), mI = new THREE.Matrix4();
+const X = new THREE.Vector3(1, 0, 0), Z = new THREE.Vector3(0, 0, 1);
+
+function seedOf(u) { const h = Math.imul((u.entityId | 0) + 0x9e37, 0x85ebca6b) >>> 0; return (h % 1000) / 1000; }
+
+function initPose(L, u) {
+  const P = { b: {}, rest: {}, st: {}, ankle: 0.09, t: seedOf(u) * 60, sd: seedOf(u), drop: 0 };
+  for (const n of new Set(SWING.concat(LIFE, ['Hips', 'Foot_L', 'Foot_R']))) { const b = L.root.getObjectByName(n); if (b) { P.b[n] = b; P.rest[n] = b.quaternion.clone(); } }
+  const h = P.b.Hips; P.hy = h ? h.position.y : 0;
+  if (h && P.b.Foot_L) P.ankle = footY(P, h);
+  L.pose = P; return P;
+}
+
+function footY(P, h) { // hauteur du pied le plus bas, dans l'espace du parent du bassin
+  h.parent.updateWorldMatrix(true, true); mI.copy(h.parent.matrixWorld).invert(); // chaîne complète à jour : sinon parent et pied d'âges différents
+  const a = P.b.Foot_L.getWorldPosition(vA).applyMatrix4(mI).y, b = P.b.Foot_R ? P.b.Foot_R.getWorldPosition(vB).applyMatrix4(mI).y : a;
+  return Math.min(a, b);
+}
+
+function undo(P) { // annule la retouche précédente là où le mixer n'a rien réécrit (os hors du clip actif)
+  for (const n in P.st) {
+    const s = P.st[n], b = P.b[n];
+    if (s.q && b.quaternion.equals(s.q1)) b.quaternion.copy(s.q);
+    if (s.y !== undefined && b.position.y === s.y1) b.position.y = s.y;
+    P.st[n] = {};
+  }
+}
+function mark(P, n) { const b = P.b[n], s = P.st[n] || (P.st[n] = {}); if (!s.q) s.q = b.quaternion.clone(); return b; }
+function seal(P) { for (const n in P.st) { const s = P.st[n], b = P.b[n]; if (s.q) s.q1 = b.quaternion.clone(); if (s.y !== undefined) s.y1 = b.position.y; } }
+
+function amplify(P, n, k) { // écart au repos multiplié par k (angle-axe)
+  const b = P.b[n]; if (!b) return;
+  mark(P, n); qA.copy(P.rest[n]).invert().multiply(b.quaternion);
+  const w = Math.min(1, Math.abs(qA.w)), ang = 2 * Math.acos(w), s = Math.sqrt(1 - w * w);
+  if (s < 1e-4) return;
+  vA.set(qA.x, qA.y, qA.z).multiplyScalar((qA.w < 0 ? -1 : 1) / s);
+  qB.setFromAxisAngle(vA, ang * k); b.quaternion.copy(P.rest[n]).multiply(qB);
+}
+function tilt(P, n, axis, a) { const b = P.b[n]; if (!b || !a) return; mark(P, n); b.quaternion.multiply(qB.setFromAxisAngle(axis, a)); }
+
+export function postPose(R, L, u, dt) {
+  const P = L.pose || initPose(L, u); undo(P); P.t += dt;
+  const walking = R.fu === 'walk' || R.lo === 'walk_cycle' || R.lo === 'limp_injured';
+  const k = walking ? strideK(u.spd || 0) : 1;
+  if (k > 1.01) for (const n of SWING) amplify(P, n, n.indexOf('Arm') > 0 ? 1 + (k - 1) * 1.4 : k);
+  const idle = !R.fu && !walking && GROUNDED.test(R.lo || ''), t = P.t, sd = P.sd;
+  if (idle && u.lodNear !== false) { // respiration (buste), transfert de poids lent (colonne), bras qui pendent sans être figés
+    const br = Math.sin(t * (1.45 + sd * 0.4)), sh = Math.sin(t * 0.23 + sd * 6) * 0.7 + Math.sin(t * 0.61 + sd * 3) * 0.3;
+    tilt(P, 'Chest', X, br * 0.022); tilt(P, 'Spine', Z, sh * 0.03); tilt(P, 'Spine', X, Math.sin(t * 0.17 + sd * 9) * 0.015);
+    tilt(P, 'UpperArm_L', Z, -sh * 0.025 + br * 0.01); tilt(P, 'UpperArm_R', Z, -sh * 0.025 - br * 0.01);
+  }
+  const h = P.b.Hips;
+  if (h && P.b.Foot_L && (walking || idle)) { // pieds au sol : le pied d'appui touche le sol (le clip le laisse flotter à mi-pas)
+    const s = P.st.Hips || (P.st.Hips = {}); if (s.y === undefined) s.y = h.position.y;
+    const lift = footY(P, h) - P.ankle, want = Math.max(0, Math.min(0.12, lift));
+    P.drop = want; h.position.y -= want;
+  } else P.drop = 0;
+  seal(P);
+}
+
+export function loopPhase(u) { return seedOf(u); } // départ décalé des boucles d'idle : PNJ jamais synchrones

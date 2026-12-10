@@ -1,0 +1,154 @@
+// www/src/tap_pick.js — Sélection tactile précise : on vise sous le doigt (pas 36 px au-dessus), les entités et objets passent
+// avant le sol avec une tolérance de doigt (~34 px autour du corps projeté), le sol est trouvé en suivant le relief (hmap),
+// 1 tap suffit hors combat (marcher, parler, ouvrir, ramasser) ; en combat tap 1 = aperçu, tap 2 = confirmer, même si le 2e
+// tap tombe à côté. Retour visuel : anneau au sol coloré selon l'action + vibration légère.
+import * as THREE from '../vendor/three.module.min.js';
+import { MATH_CAPS } from './data_world.js';
+import { getNpc } from './state.js';
+import { consumeDrag } from './gfx_camera.js';
+import { initHud, showAnatomyWheel } from './ui_hud.js';
+import { enterCombat, previewAction, execAction } from './combat.js';
+import { myTurn, combatMoveTo, combatAim } from './combat_flow.js';
+import { actInteract } from './interact_fx.js';
+import { hapticTap, resolveSoundAsset } from './native_bridge.js';
+
+const FL = MATH_CAPS.FLAGS, N = {}, P = {};
+export const TAP_TOL = 34; // rayon du doigt (px CSS) autour de la silhouette projetée
+const COL = { move: 0xf3e2c0, talk: 0x8ec8ff, attack: 0xff5a3a, butcher: 0xd08a5a, pickup: 0x9be07a, chest: 0xf0c060, door: 0xf0c060, rest: 0xffa040, no: 0x9a8a78 };
+const OBJ = { drop: ['pickup', 1.0], chest: ['chest', 1.1], door_wood: ['door', 2.6], campfire: ['rest', 0.9] };
+const _v = new THREE.Vector3(), _a = new THREE.Vector3(), _b = new THREE.Vector3();
+const cheb = (ax, ay, bx, by) => Math.max(Math.abs(ax - bx), Math.abs(ay - by));
+const isAdult = (n) => (n.ageLife & 7) >= 2;
+const threat = (n) => (n.bitFlags & FL.ALIVE) && isAdult(n) && ((n.bitFlags & FL.HOSTILE) || ((n.bitFlags & FL.BEAST) && (n.beastVar & 3) !== 3));
+
+function groundAt(ctx, wx, wz) { const h = ctx.hmap && ctx.hmap[((Math.round(wz / 2) & 63) << 6) | (Math.round(wx / 2) & 63)]; return Number.isFinite(h) ? h : 0.1; }
+
+function proj(ctx, r, x, y, z) { _v.set(x, y, z).project(ctx.camera); return [r.left + (_v.x + 1) / 2 * r.width, r.top + (1 - _v.y) / 2 * r.height, _v.z]; }
+
+function segDist(px, py, ax, ay, bx, by) { // distance point -> segment (pieds -> tête) à l'écran
+  const dx = bx - ax, dy = by - ay, L = dx * dx + dy * dy, t = L > 0 ? Math.max(0, Math.min(1, ((px - ax) * dx + (py - ay) * dy) / L)) : 0;
+  return Math.hypot(px - ax - dx * t, py - ay - dy * t);
+}
+
+function score(ctx, r, sx, sy, x, y, z, h) { // < 1 : sous le doigt ; plus petit = meilleur
+  const f = proj(ctx, r, x, y + 0.05, z), t = proj(ctx, r, x, y + h, z);
+  if (f[2] > 1 || t[2] > 1) return 9; // derrière la caméra
+  const half = Math.hypot(t[0] - f[0], t[1] - f[1]) * 0.22, tol = Math.max(TAP_TOL, half + 14);
+  return segDist(sx, sy, f[0], f[1], t[0], t[1]) / tol + f[2] * 0.05; // à égalité : le plus proche de la caméra
+}
+
+// Sol sous le doigt : rayon caméra -> relief (marche 0,5 m puis dichotomie). Repli : plan y = 0,1.
+function groundCell(ctx, r, sx, sy) {
+  const nx = ((sx - r.left) / r.width) * 2 - 1, ny = -(((sy - r.top) / r.height) * 2 - 1);
+  _a.set(nx, ny, -1).unproject(ctx.camera); _b.set(nx, ny, 1).unproject(ctx.camera); _b.sub(_a).normalize();
+  let lo = 0, hi = -1;
+  for (let t = 0.5; t < 240; t += 0.5) { const y = _a.y + _b.y * t; if (y <= groundAt(ctx, _a.x + _b.x * t, _a.z + _b.z * t)) { hi = t; break; } lo = t; }
+  if (hi < 0) { const k = _b.y < -1e-4 ? (0.1 - _a.y) / _b.y : 0; hi = lo = Math.max(0, k); }
+  for (let i = 0; i < 8; i++) { const m = (lo + hi) / 2; if (_a.y + _b.y * m <= groundAt(ctx, _a.x + _b.x * m, _a.z + _b.z * m)) hi = m; else lo = m; }
+  return { kind: 'cell', x: Math.round((_a.x + _b.x * hi) / 2), y: Math.round((_a.z + _b.z * hi) / 2) };
+}
+
+// Ce que le doigt désigne : { kind:'npc', idx } | { kind:'obj', sidx, it } | { kind:'cell' } (+ x, y case, sx, sy écran).
+export function pickAt(app, sx, sy) {
+  const s = app.state, ctx = app.ctx; if (!s || !ctx || !ctx.camera) return null;
+  const r = ctx.canvas.getBoundingClientRect ? ctx.canvas.getBoundingClientRect() : { left: 0, top: 0, width: ctx.canvas.width, height: ctx.canvas.height };
+  const p = getNpc(s, s.playerIdx, P);
+  let best = null, bs = 1;
+  for (let i = 0; i < s.npcCount; i++) {
+    if (i === s.playerIdx) continue;
+    const n = getNpc(s, i, N), f = n.bitFlags;
+    if (!(f & FL.ALIVE) && !(f & FL.CARCASS)) continue;
+    if (cheb(n.gridX, n.gridY, p.gridX, p.gridY) > 30) continue;
+    const m = ctx.entityMeshes && ctx.entityMeshes.get(n.entityId), h = f & FL.BEAST ? 1.1 : isAdult(n) ? 1.75 : 1.2;
+    const wx = m ? m.position.x : n.gridX * 2, wy = m ? m.position.y : groundAt(ctx, n.gridX * 2, n.gridY * 2), wz = m ? m.position.z : n.gridY * 2;
+    let sc = score(ctx, r, sx, sy, wx, wy, wz, f & FL.ALIVE ? h : 0.5);
+    if (s.combat && threat(n)) sc -= 0.25; // en combat, l'ennemi passe devant
+    if (sc < bs) { bs = sc; best = { kind: 'npc', idx: i, x: n.gridX, y: n.gridY, w: [wx, wy, wz] }; }
+  }
+  for (let i = 0; i < s.structures.length; i++) {
+    const st = s.structures[i], o = OBJ[st.kind];
+    if (!o || st.broken || st.taken || (st.kind === 'chest' && !(st.inv && Object.keys(st.inv).length))) continue;
+    if (cheb(st.x, st.y, p.gridX, p.gridY) > 30) continue;
+    const pr = app.ia && app.ia.props.get(st.uid), wy = pr ? pr.position.y : groundAt(ctx, st.x * 2, st.y * 2);
+    const sc = score(ctx, r, sx, sy, st.x * 2, wy, st.y * 2, o[1]) + 0.12; // un PNJ devant un coffre reste prioritaire
+    if (sc < bs) { bs = sc; best = { kind: 'obj', sidx: i + 1, x: st.x, y: st.y, w: [st.x * 2, wy, st.y * 2], it: { kind: o[0], sidx: i + 1, x: st.x, y: st.y, label: '', name: '' } }; }
+  }
+  if (!best) { best = groundCell(ctx, r, sx, sy); best.w = [best.x * 2, groundAt(ctx, best.x * 2, best.y * 2), best.y * 2]; }
+  best.sx = sx; best.sy = sy;
+  const c = proj(ctx, r, best.w[0], best.w[1] + (best.kind === 'cell' ? 0 : 1), best.w[2]); best.rx = c[0]; best.ry = c[1]; // réticule aimanté
+  return best;
+}
+
+// Intention hors combat pour une cible désignée.
+export function tapIntent(s, pk) {
+  if (!pk) return null;
+  if (pk.kind === 'obj') return pk.it;
+  if (pk.kind !== 'npc') return { kind: 'move', x: pk.x, y: pk.y };
+  const n = getNpc(s, pk.idx, N);
+  if (n.bitFlags & FL.CARCASS) return { kind: 'butcher', idx: pk.idx, label: 'Dépecer' };
+  if (threat(n)) return { kind: 'attack', idx: pk.idx, label: 'Attaquer' };
+  return (n.bitFlags & FL.BEAST) ? { kind: 'move', x: pk.x, y: pk.y } : { kind: 'talk', idx: pk.idx, label: 'Parler' };
+}
+
+function mark(app, pk, kind) { // anneau qui s'ouvre et s'efface (suit le PNJ visé)
+  const ctx = app.ctx, T = app.tapFx || (app.tapFx = { rings: [] });
+  if (!ctx.scene) return;
+  let R = T.rings.find((q) => q.t <= 0);
+  if (!R) {
+    if (T.rings.length >= 4) R = T.rings[0];
+    else { const m = new THREE.Mesh(new THREE.RingGeometry(0.55, 0.8, 36).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ transparent: true, depthWrite: false, depthTest: false, blending: THREE.AdditiveBlending })); m.renderOrder = 8; ctx.scene.add(m); R = { m, t: 0 }; T.rings.push(R); }
+  }
+  R.m.material.color.setHex(COL[kind] || COL.move); R.t = 0.6; R.pk = pk; R.m.visible = true;
+  R.m.position.set(pk.w[0], pk.w[1] + 0.06, pk.w[2]);
+}
+
+function queue(app, it, x, y) { app.tapAct = { it, x, y, t: 12 }; app.move = { x, y }; }
+
+// Point d'entrée du tap sur le canvas (main).
+export function handleTap(app, ev) {
+  if (consumeDrag(app.ctx)) return; // glissement caméra, pas un tap
+  const s = app.state, hud = app.hud, L = app.tapLast;
+  let pk = pickAt(app, ev.clientX, ev.clientY); if (!pk) return;
+  if (L && hud.pending && performance.now() - L.t < 4000 && Math.hypot(ev.clientX - L.x, ev.clientY - L.y) < TAP_TOL) pk = L.pk; // 2e tap un peu à côté = confirmer
+  const it = tapIntent(s, pk), key = pk.kind === 'npc' ? 'n' + pk.idx : pk.kind === 'obj' ? 'o' + pk.sidx : pk.x + ',' + pk.y;
+  app.tapLast = { x: ev.clientX, y: ev.clientY, t: performance.now(), pk };
+  hapticTap('light');
+  if (!s.combat && it.kind !== 'attack') { // hors combat : un seul tap
+    hud.pending = null; if (hud.reticle) hud.reticle.style.display = 'none';
+    resolveSoundAsset('ui_tap')(); mark(app, pk, it.kind);
+    if (it.kind === 'move') { app.tapAct = null; app.move = { x: pk.x, y: pk.y }; return; }
+    queue(app, it, pk.x, pk.y); return;
+  }
+  const target = pk.kind === 'npc' ? pk.idx : -1;
+  mark(app, pk, target >= 0 ? 'attack' : 'move');
+  initHud.tap(hud, pk.rx, pk.ry + hud.offset, key, () => { resolveSoundAsset('ui_tap')(); combatAim(app, target, pk.x, pk.y); }, () => {
+    if (!myTurn(app)) return; // pas d'action pendant le tour adverse
+    if (target >= 0 && (getNpc(s, target, N).ageLife & 7) >= 2) {
+      if (!s.combat) enterCombat(s, s.playerIdx);
+      showAnatomyWheel(hud, [0, 1, 2, 3, 4, 5].map((part) => previewAction(s, s.playerIdx, { kind: 'attack', targetIdx: target, part })),
+        (part) => execAction(s, s.playerIdx, { kind: 'attack', targetIdx: target, part }));
+    } else if (s.combat) combatMoveTo(app, pk.x, pk.y);
+    else app.move = { x: pk.x, y: pk.y };
+  });
+}
+
+// Par frame : anneaux, et action différée (marcher jusqu'à la cible puis parler / ouvrir / ramasser).
+export function stepTapAct(app, dt) {
+  const T = app.tapFx;
+  if (T) for (const R of T.rings) {
+    if (R.t <= 0) continue;
+    R.t -= dt; const k = 1 - Math.max(0, R.t) / 0.6;
+    if (R.pk.kind === 'npc') { const m = app.ctx.entityMeshes.get(getNpc(app.state, R.pk.idx, N).entityId); if (m) R.m.position.set(m.position.x, m.position.y + 0.06, m.position.z); }
+    R.m.scale.setScalar(0.55 + k * 0.65); R.m.material.opacity = 0.95 * (1 - k * k); R.m.visible = R.t > 0;
+  }
+  const A = app.tapAct, s = app.state; if (!A || !s) return;
+  if (s.combat || (A.t -= dt) <= 0) { app.tapAct = null; return; }
+  const p = getNpc(s, s.playerIdx, P);
+  if (A.it.idx !== undefined) { const n = getNpc(s, A.it.idx, N); A.x = n.gridX; A.y = n.gridY; if (app.move) app.move = { x: A.x, y: A.y }; }
+  const d = cheb(p.gridX, p.gridY, A.x, A.y);
+  if (d <= 1 && (A.it.kind !== 'door' || d === 1 || !app.move)) {
+    app.tapAct = null; app.move = null;
+    const msg = actInteract(app, A.it);
+    if (msg && app.hud && app.hud.toast) { const t = app.hud.toast; t.textContent = msg; t.classList.add('on'); clearTimeout(app.tapTT); app.tapTT = setTimeout(() => t.classList.remove('on'), 3200); }
+  } else if (!app.move) app.tapAct = null; // chemin bloqué : on abandonne sans bruit
+}
