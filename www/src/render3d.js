@@ -111,7 +111,7 @@ export function bindContextRecovery(ctx, onRestore) {
 
 export function syncChunks(ctx, cache, cx, cy, force = false) {
   if (!force && !ctx.needsResync && Math.abs(cx - ctx.center.x) < 4 && Math.abs(cy - ctx.center.y) < 4) return false;
-  ctx.center.x = cx; ctx.center.y = cy; ctx.needsResync = false;
+  ctx.center.x = cx; ctx.center.y = cy; ctx.needsResync = false; ctx.grid = cache; // gfx_town lit les ponts
   const half = ctx.view >> 1, C = MATH_CAPS.CELL_M;
   let n = 0, w = 0, st = 0, fc = 0;
   _q.identity(); beginFlora(ctx);

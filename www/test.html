@@ -17,13 +17,14 @@ h1 { font-size: 17px; } .ok { color: #5fd07a; } .ko { color: #ff6060; } .sum { f
 <script type="module">
 globalThis.__ENCHANTIA_TEST__ = true;
 const SRC = './src/';
-const CORE = ['state', 'biome', 'grid', 'data_world', 'data_gear', 'progression', 'combat', 'crafting', 'building', 'ecology', 'domain', 'explore', 'family', 'locations', 'life'];
-const ALL = [...CORE, 'main', 'sim_worker', 'lan', 'save', 'native_bridge', 'render3d', 'anim3d', 'ui_hud', 'ui_menus', 'ui_views', 'bridge_pvp',
+const CORE = ['state', 'biome', 'grid', 'data_world', 'data_gear', 'progression', 'combat', 'crafting', 'building', 'ecology', 'domain', 'explore', 'family', 'locations', 'life', 'settlement', 'town_life'];
+const ALL = [...CORE, 'gfx_town', 'main', 'sim_worker', 'lan', 'save', 'native_bridge', 'render3d', 'anim3d', 'ui_hud', 'ui_menus', 'ui_views', 'bridge_pvp',
   'gfx_textures', 'gfx_materials', 'gfx_lighting', 'gfx_postfx', 'gfx_camera', 'gfx_cam_follow', 'gfx_title', 'gfx_props', 'asset_manifest', 'vfx3d', 'vfx_physics', 'vfx_text', 'fx_router', 'anim_blend', 'audio', 'gfx_perf', 'input_move', 'gameplay', 'npc_look', 'gfx_human', 'gfx_flora', 'gfx_flora_bake', 'gfx_atmos', 'audio_amb', 'human_rig', 'human_anim', 'combat_flow', 'ui_combat', 'combat_guard', 'gfx_fire', 'interact', 'interact_fx', 'ui_dialog', 'loco', 'inventory', 'ui_inventory', 'ui_icons', 'npc_routine', 'npc_barks', 'npc_life'];
 const EXPORTS = {
   main: 'appState startGame resumeFromSleep pauseGpuForMenu', sim_worker: 'genMacroWorld stepOffscreenLod1',
   state: 'createWorldState getNpc setNpc dispatchIntent getRenderSnapshot drainSimEvents recordWeaponUse recordSpellUse createPrng hash2D nextItemUid NPC_STRIDE_64',
   biome: 'BIOME BIOME_NAMES fbm sampleBiome treeChance treeSpecies',
+  settlement: 'TC townCell SETTLEMENTS ROADS LOC_POS', town_life: 'populateTowns', gfx_town: 'placeTowns',
   grid: 'createChunkCache getCell setCell getCover isFlanking stepElements checkClearance',
   data_world: 'MATH_CAPS ASSET_MANIFEST SOUND_MANIFEST RIG_SPEC QUALITY_TIERS CLASSES LOCATIONS CROPS ORES LIVESTOCK WATERCRAFT LAWS TRAPS EVENTS MILESTONES I18N',
   data_gear: 'LEGENDARIES RECIPES WEAPON_MATRIX ARMOR_MATRIX SPELL_MATRIX ALCHEMY_MATRIX COOKING_MATRIX PERKS SYNERGIES BEAST_TRAITS',
@@ -428,6 +429,18 @@ await test('Combat : bouclier pare, casque protège la tête', async () => {
   s.ext[me].gear.off = null; assert(G.guardHit(s, foe, me, 12, 1, false) < 12 && G.guardHit(s, foe, me, 12, 0, false) === 12, 'casque : tête seulement');
   s.ext[me].gear.head = null; assert(G.guardHit(s, foe, me, 12, 1, true) === 12, 'sans casque');
   M.combat.enterCombat(s, 0); let g = 0; while (s.combat && g++ < 5000) M.combat.runAiTurn(s, s.combat.slots[s.combat.turn]); assert(!s.combat, 'combat complet');
+});
+await test('Villes : bourgs organiques, lieux dans leur quartier, routes reliées, habitants', () => {
+  const T = M.settlement, g = M.grid.createChunkCache(9, 36), L = M.data_world.LOCATIONS, TC = T.TC;
+  const city = T.SETTLEMENTS.find((t) => t.kind === 'city'); assert(city && city.walls.filter((w) => w.k === 'gate').length >= 3, 'ville fortifiée + portes');
+  assert(city.lots.length >= 20 && T.SETTLEMENTS.every((t) => t.kind === 'cross' || (t.lots.length >= 4 && t.farms.length >= 1)), 'maisons + fermes');
+  for (const l of L) { const c = T.townCell(l.x, l.y), v = M.grid.getCell(g, l.x, l.y); assert(c === TC.STREET || c === TC.PLAZA || c === TC.GATE, l.key + ' devant une rue ' + c); assert(!((v >> 20) & 1) && (v & 15) === 2, l.key + ' accessible'); }
+  assert(L.length === 13 && new Set(L.map((l) => l.x * 999 + l.y)).size === 13, '13 lieux distincts');
+  const lot = city.lots[0], v = M.grid.getCell(g, lot.x, lot.y); assert((v & 15) === 1 && ((v >> 10) & 3) !== 2, 'parcelle en terre, sans arbre');
+  const w = city.walls.find((x) => x.k === 'wall'), wc = M.grid.getCell(g, Math.round(w.x), Math.round(w.y)); assert(T.townCell(Math.round(w.x), Math.round(w.y)) !== TC.WALL || (wc >> 20) & 1, 'rempart bloquant');
+  for (const r of T.ROADS) { assert(r.cells.length > 10, r.a + '-' + r.b); const v2 = M.grid.getCell(g, r.cells[10], r.cells[11]); assert((v2 & 15) === 2 && (v2 >> 22) & 1, 'route praticable'); }
+  const s = world(31), n0 = s.npcCount, n = M.town_life.populateTowns(s); assert(n >= 25 && s.npcCount === n0 + n, 'habitants ' + n);
+  const T2 = M.settlement.townCell(city.x, city.y); assert(T2 === TC.PLAZA, 'place centrale');
 });
 const ok = results.filter((r) => r[0]).length;
 const lines = results.map((r) => (r[0] ? '✅ ' : '❌ ') + r[1] + (r[2] ? '\n   ' + r[2] : ''));
