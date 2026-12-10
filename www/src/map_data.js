@@ -3,7 +3,8 @@
 import { LOCATIONS } from './data_world.js';
 import { revealFog } from './explore.js';
 import { SETTLEMENTS } from './settlement.js';
-const TOWN_ICON = { city: '♜', village: '⌂', hamlet: '⌂', cross: '✚' };
+import { SITES } from './settle_sites.js';
+const TOWN_ICON = { city: '♜', village: '⌂', hamlet: '⌂', cross: '✚', inn: '🍺', lumber: '🪓', shrine: '✟', bandit: '☠' };
 
 export const PLACE_NAMES = Object.freeze({ tavern: 'Taverne', tavern_port: 'Taverne du port', smithy: 'Forge', mill: 'Moulin', market: 'Marché',
   temple: 'Temple', barracks: 'Caserne', prison: 'Prison', bathhouse: 'Bains', herbalist: 'Herboriste', stable: 'Écurie',
@@ -26,6 +27,7 @@ export const fmtDist = (cells) => { const m = cellsToM(cells); return m >= 1000 
 export function knownPlaces(s, out = []) {
   out.length = 0;
   for (const t of SETTLEMENTS) if (revealFog.isRevealed(s, t.x, t.y)) out.push({ x: t.x, y: t.y - (t.r ? 3 : 0), kind: 'town', town: t.kind, name: t.name, icon: TOWN_ICON[t.kind] || '⌂' }); // villes nommées (settlement.js)
+  for (const t of SITES) if (revealFog.isRevealed(s, t.x, t.y)) out.push({ x: t.x, y: t.y, kind: 'town', town: t.kind, name: t.name, icon: TOWN_ICON[t.kind] }); // relais, camps, autel, repaire
   for (const l of LOCATIONS) if (revealFog.isRevealed(s, l.x, l.y)) out.push({ x: l.x, y: l.y, kind: l.key, name: PLACE_NAMES[l.key] || l.key, icon: PLACE_ICONS[l.key] || '•', zone: l.zone });
   const seen = new Set();
   for (const st of s.structures || []) {

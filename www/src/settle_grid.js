@@ -1,0 +1,38 @@
+// www/src/settle_grid.js — Grille d'occupation des bourgs et lieux de regroupement (pur, ZÉRO import : data_world -> settlement
+// en dépend). Une case garde le code le plus « fort » ; un mur coupé par une rue devient porte. Partagée par settlement.js
+// (villes, villages, hameaux) et settle_sites.js (auberges-relais, camps, sanctuaires).
+export const TC = Object.freeze({ NONE: 0, CLEAR: 1, TOWN: 2, FARM: 3, YARD: 4, LOT: 5, WALL: 6, ROAD: 7, STREET: 8, PLAZA: 9, GATE: 10 });
+
+export const hf = (a, b, c = 0) => { // hachage 0..1 local, déterministe et indépendant de la graine du monde
+  let h = Math.imul(a | 0, 0x27d4eb2d) ^ Math.imul(b | 0, 0x165667b1) ^ Math.imul(c | 0, 0x9e3779b9);
+  h = Math.imul(h ^ (h >>> 15), 0x85ebca6b); h = Math.imul(h ^ (h >>> 13), 0xc2b2ae35); return ((h ^ (h >>> 16)) >>> 0) / 4294967296;
+};
+
+const cells = new Map(), B = [1e9, 1e9, -1e9, -1e9];
+const K = (x, y) => (x + 4096) * 8192 + (y + 4096);
+export function put(x, y, c) {
+  x = Math.round(x); y = Math.round(y);
+  const k = K(x, y), o = cells.get(k) | 0;
+  if (o === TC.WALL && (c === TC.STREET || c === TC.ROAD)) c = TC.GATE; // une rue traverse l'enceinte : porte
+  else if (c <= o) return;
+  cells.set(k, c);
+  if (x < B[0]) B[0] = x; if (y < B[1]) B[1] = y; if (x > B[2]) B[2] = x; if (y > B[3]) B[3] = y;
+}
+export function cellAt(x, y) { return x < B[0] || x > B[2] || y < B[1] || y > B[3] ? 0 : cells.get(K(x, y)) | 0; }
+export const at = (x, y) => cellAt(Math.round(x), Math.round(y));
+export const cellKey = K;
+export function disk(cx, cy, r, c) { for (let y = Math.floor(cy - r); y <= cy + r; y++) for (let x = Math.floor(cx - r); x <= cx + r; x++) if ((x - cx) ** 2 + (y - cy) ** 2 <= r * r) put(x, y, c); }
+export function freeRect(x, y, hw, max = TC.TOWN) { for (let dy = -hw; dy <= hw; dy++) for (let dx = -hw; dx <= hw; dx++) if (at(x + dx, y + dy) > max) return false; return true; }
+export function fillRect(x, y, hw, c) { for (let dy = -hw; dy <= hw; dy++) for (let dx = -hw; dx <= hw; dx++) put(x + dx, y + dy, c); }
+
+// Sentier : ligne brisée tremblée entre deux points, cases de rue (praticables) sans écraser bâtiments ni murs.
+export function track(x0, y0, x1, y1, seed, c = TC.STREET) {
+  const l = Math.hypot(x1 - x0, y1 - y0), out = [];
+  for (let u = 0; u <= l; u += 0.4) {
+    const t = u / Math.max(1, l), w = Math.sin(Math.PI * t) * (hf(seed, 5) - 0.5) * l * 0.3, nx = -(y1 - y0) / (l || 1), ny = (x1 - x0) / (l || 1);
+    const x = Math.round(x0 + (x1 - x0) * t + nx * w), y = Math.round(y0 + (y1 - y0) * t + ny * w), o = at(x, y);
+    if (o === TC.LOT || o === TC.YARD) continue;
+    put(x, y, o === TC.WALL ? TC.STREET : c); out.push(x, y);
+  }
+  return out;
+}
