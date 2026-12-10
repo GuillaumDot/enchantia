@@ -19,7 +19,7 @@ globalThis.__ENCHANTIA_TEST__ = true;
 const SRC = './src/';
 const CORE = ['state', 'biome', 'grid', 'data_world', 'data_gear', 'progression', 'combat', 'crafting', 'building', 'ecology', 'domain', 'explore', 'family', 'locations', 'life', 'settlement', 'settle_grid', 'settle_dress', 'settle_sites', 'town_life', 'town_solid', 'collide'];
 const ALL = [...CORE, 'gfx_town', 'main', 'sim_worker', 'lan', 'save', 'native_bridge', 'render3d', 'anim3d', 'ui_hud', 'ui_menus', 'ui_views', 'bridge_pvp',
-  'gfx_textures', 'gfx_materials', 'gfx_lighting', 'gfx_postfx', 'gfx_camera', 'gfx_cam_follow', 'gfx_title', 'gfx_props', 'asset_manifest', 'vfx3d', 'vfx_physics', 'vfx_text', 'fx_router', 'anim_blend', 'audio', 'gfx_perf', 'input_move', 'gameplay', 'npc_look', 'gfx_human', 'gfx_flora', 'gfx_flora_bake', 'gfx_atmos', 'audio_amb', 'human_rig', 'human_anim', 'combat_flow', 'ui_combat', 'combat_guard', 'gfx_fire', 'interact', 'interact_fx', 'ui_dialog', 'loco', 'inventory', 'ui_inventory', 'ui_icons', 'craft_book', 'ui_craft', 'npc_routine', 'npc_barks', 'npc_life', 'map_data', 'ui_map', 'ui_compass', 'ui_inv_doll', 'ui_inv_drag', 'interact_env', 'interact_npc', 'interact_beast', 'tap_pick', 'human_pose', 'threat', 'threat_fx', 'ui_attack', 'squad', 'ui_squad', 'npc_path', 'wild_life'];
+  'gfx_textures', 'gfx_materials', 'gfx_lighting', 'gfx_postfx', 'gfx_camera', 'gfx_cam_follow', 'gfx_title', 'gfx_props', 'asset_manifest', 'vfx3d', 'vfx_physics', 'vfx_text', 'fx_router', 'anim_blend', 'audio', 'gfx_perf', 'input_move', 'gameplay', 'npc_look', 'gfx_human', 'gfx_flora', 'gfx_flora_bake', 'gfx_atmos', 'audio_amb', 'human_rig', 'human_anim', 'combat_flow', 'ui_combat', 'combat_guard', 'gfx_fire', 'interact', 'interact_fx', 'ui_dialog', 'loco', 'inventory', 'ui_inventory', 'ui_icons', 'craft_book', 'ui_craft', 'npc_routine', 'npc_barks', 'npc_life', 'map_data', 'ui_map', 'ui_compass', 'ui_inv_doll', 'ui_inv_drag', 'interact_env', 'camp', 'interact_npc', 'interact_beast', 'tap_pick', 'human_pose', 'threat', 'threat_fx', 'ui_attack', 'squad', 'ui_squad', 'npc_path', 'wild_life'];
 const EXPORTS = {
   main: 'appState startGame resumeFromSleep pauseGpuForMenu', sim_worker: 'genMacroWorld stepOffscreenLod1',
   state: 'createWorldState getNpc setNpc dispatchIntent getRenderSnapshot drainSimEvents recordWeaponUse recordSpellUse createPrng hash2D nextItemUid NPC_STRIDE_64',
@@ -74,7 +74,7 @@ const EXPORTS = {
   interact: 'seedStarterLoot findWorldObject useWorldObject', interact_fx: 'actInteract stepInteractFx', ui_dialog: 'openDialog closeDialog stepDialog',
   npc_routine: 'scheduleAct stepNpcRoutines npcActivity', npc_path: 'occupied findPath stepPath', wild_life: 'WILD populateWild', npc_barks: 'pickBark createBarks showBark stepBarks', npc_life: 'activityClip updateNpcLife',
   map_data: 'PLACE_NAMES PLACE_ICONS PIN_KINDS wrapAngle bearingTo camBearing cellsToM fmtDist knownPlaces getWaypoint setWaypoint compassMarks cellColor', ui_map: 'renderWorldMap', ui_compass: 'initCompass updateCompass drawMiniOverlay',
-  interact_env: 'itemName findEnvAction fireMenu useEnv', interact_npc: 'NAMES LINES nameOf followers npcChoices npcChoose', interact_beast: 'isCalm petName findBeastAction useBeast stepCompanions',
+  interact_env: 'itemName findEnvAction fireMenu useEnv', camp: 'CAMP_OPTS sleepMinutes campMenu sleepAt takeCampfire placeCampfire campAct', interact_npc: 'NAMES LINES nameOf followers npcChoices npcChoose', interact_beast: 'isCalm petName findBeastAction useBeast stepCompanions',
   tap_pick: 'TAP_TOL pickAt tapIntent handleTap stepTapAct',
   threat: 'SIGHT THREAT ST isThreat detectionRadius threatReach threatOf stepThreats pickAttackTarget firstStrike', threat_fx: 'feedThreatFx stepThreatFx', ui_attack: 'doAttack quickItem cycleQuick doUse initAttackUi stepAttackUi',
   town_solid: 'townSolid', collide: 'solidAt occupantAt blockedAt installCollide swapAfterStep nudge pathTo',
@@ -406,7 +406,7 @@ await test('Interactions : coffre, porte, butin au sol, feu de camp', async () =
 });
 await test('Monde vivant : récolte, eau, feu, commerce, quête, recrue, cour, apprivoiser', async () => {
   const G = await import(SRC + 'gameplay.js'), E = await import(SRC + 'interact_env.js'), Q = await import(SRC + 'interact_npc.js'), Bt = await import(SRC + 'interact_beast.js');
-  for (const m of ['interact_env', 'interact_npc', 'interact_beast']) assert(!/three|document\.|window\./.test(await src(m)), m + ' pur');
+  for (const m of ['interact_env', 'camp', 'interact_npc', 'interact_beast']) assert(!/three|document\.|window\./.test(await src(m)), m + ' pur');
   const s = createWorldState(2024); s.minute = 720; s.tick = 400; s.blocked = () => false;
   const find = (k) => { for (let y = 0; y < 300; y++) for (let x = 0; x < 300; x++) if (E.useEnv.kindAt(s, x, y) === k) return [x, y]; return null; };
   const p = spawn(s, { gridX: 0, gridY: 0, bitFlags: FL.PLAYER, copper: 100, level: 5 }); s.playerIdx = p; const inv = () => s.ext[p].inv;
@@ -452,6 +452,30 @@ await test('Monde vivant : récolte, eau, feu, commerce, quête, recrue, cour, a
   assert(s.ext[w].tamed && s.ext[w].follow && getNpc(s, w).faction === 0, 'loup apprivoisé');
   const st = {}; for (let i = 0; i < 20; i++) G.stepAwareness(s, st, 0.25); assert(!s.combat, 'compagnon : pas d\'embuscade');
   setNpc(s, w, { gridX: pp.gridX + 1, gridY: pp.gridY }); b = G.findInteraction(s); assert(b && (b.sub === 'pet' || b.kind === 'talk'), 'caresser');
+});
+await test('Feu de camp : poser, ramasser, cuisiner, dormir (le temps passe), sauvegarde', async () => {
+  const G = await import(SRC + 'gameplay.js'), E = await import(SRC + 'interact_env.js'), K = await import(SRC + 'camp.js'), I = await import(SRC + 'inventory.js'), Sv = await import(SRC + 'save.js');
+  const s = createWorldState(77); s.minute = 22 * 60; s.blocked = () => false;
+  let x = 0, y = 0; for (let t = 0; t < 400 && !x; t++) { const a = 10 + (t % 20), b = 10 + ((t / 20) | 0), ok = [[0, 0], [1, 0], [0, 1], [-1, 0], [0, -1], [1, 1], [-1, 1], [1, -1], [-1, -1]].every(([dx, dy]) => { const v = M.grid.getCell(s.grid, a + dx, b + dy); return !(v & (3 << 20)) && (v & 15) !== 4 && (v & 15) !== 3 && !(v >>> 24) && ((v >> 10) & 3) < 2; }); if (ok) { x = a; y = b; } }
+  assert(x, 'clairière');
+  const p = spawn(s, { gridX: x, gridY: y, bitFlags: FL.PLAYER, copper: 10, level: 3 }); s.playerIdx = p; s.ext[p] = { perks: [], traits: [], inv: { campfire: 1 }, gear: { weapon: 'fists' }, spells: {}, points: 0 };
+  assert(I.itemInfo('campfire').use === 'Poser', 'objet du sac : Poser');
+  const r = I.useItem(s, p, 'campfire'); assert(r.ok && !s.ext[p].inv.campfire, 'feu posé : ' + r.text);
+  const st = s.structures[r.sidx - 1]; assert(st.kind === 'campfire' && (M.grid.getCell(s.grid, r.x, r.y) >>> 24) === r.sidx, 'feu dans la grille');
+  const f = G.findInteraction(s); assert(f && f.kind === 'rest' && f.menu.map((o) => o.k).join() === 'sleep,rest,cook,take', 'menu feu : ' + (f && f.menu.map((o) => o.k)));
+  s.ext[p].inv.meat = 2; assert(E.fireMenu(s, p, f).some((o) => o.k === 'cook_roast'), 'cuisiner'); assert(G.interact(s, null, Object.assign({}, f, { opt: 'cook_roast' })).startsWith('+') && s.ext[p].inv.roast === 1, 'rôti au feu');
+  assert(K.sleepMinutes(22 * 60) === 480 && K.sleepMinutes(12 * 60) === 480 && K.sleepMinutes(3 * 60) === 180, 'durée sommeil');
+  const w = spawn(s, { gridX: x + 3, gridY: y, faction: 2, bitFlags: FL.HOSTILE, level: 2 }); assert(/ennemi/.test(G.interact(s, null, Object.assign({}, f, { opt: 'sleep' }))), 'pas de sommeil avec un ennemi');
+  setNpc(s, w, { bitFlags: FL.DEAD }); setNpc(s, p, { fatigue: 200, hp: 5 }); s.events.length = 0;
+  const d0 = s.day, msg = G.interact(s, null, Object.assign({}, f, { opt: 'sleep' }));
+  assert(/06h00/.test(msg) && s.day === d0 + 1 && s.minute === 360 && getNpc(s, p).fatigue === 0 && getNpc(s, p).hp > 5, 'nuit dormie : ' + msg);
+  assert(s.events.some((e) => e.t === 'day') && s.events.some((e) => e.t === 'camp_save') && s.settings.camp.x === st.x, 'aube + sauvegarde + point de réveil');
+  await new Promise((res) => setTimeout(res, 30)); const L = await Sv.loadLocalTlv(); assert(L && L.day === s.day && L.minute === 360, 'partie rechargée au feu');
+  assert(/Partie sauvegardée/.test(G.interact(s, null, Object.assign({}, f, { opt: 'rest' }))), 'se réchauffer sauvegarde');
+  G.interact(s, null, Object.assign({}, f, { opt: 'take' })); assert(st.taken && s.ext[p].inv.campfire === 1 && !(M.grid.getCell(s.grid, r.x, r.y) >>> 24), 'feu ramassé, case libre');
+  assert(!G.findInteraction(s) || G.findInteraction(s).kind !== 'rest', 'feu ramassé ignoré');
+  const r2 = I.useItem(s, p, 'campfire'); assert(r2.ok && r2.sidx !== r.sidx, 'reposé ailleurs');
+  assert(!K.placeCampfire(s, p).ok, 'sac vide');
 });
 await test('Collisions : maisons, mobilier, PNJ et coins de mur solides ; recrue échange sa place ; chemin au tap', async () => {
   const Co = M.collide, T = M.settlement, TC = T.TC, s = createWorldState(31); Co.installCollide(s, M.grid.getCell);

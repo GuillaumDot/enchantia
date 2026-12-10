@@ -2,6 +2,7 @@
 // Emplacements : weapon (main D), off (main G : bouclier), armor (corps), head (casque). L'objet équipé reste dans le sac (marqué).
 import { WEAPON_MATRIX, ARMOR_MATRIX, COOKING_MATRIX, ALCHEMY_MATRIX } from './data_gear.js';
 import { getNpc, setNpc } from './state.js';
+import { placeCampfire } from './camp.js';
 
 export const ITEM_SLOTS = ['weapon', 'off', 'head', 'armor'];
 const HELMS = { hood: [1, 0.02, 400], cap: [1, 0.03, 500], skullcap: [3, 0.05, 1200], nasal: [4, 0.08, 1800], kettle: [5, 0.1, 2200], horned: [6, 0.12, 2600] };
@@ -30,6 +31,7 @@ export function itemInfo(key) { // { key, kind, slot, label, icon, grams, stats 
   if (key === 'bandage' || key === 'tourniquet') return { key, kind: 'care', label: MISC_FR[key], icon: 'care', grams: 80, use: 'Soigner', stats: key === 'bandage' ? { PV: '+12', Saignement: 'stoppé' } : { Saignement: 'stoppé' } };
   if (key.startsWith('potion_') && ALCHEMY_MATRIX[key.slice(7)]) { const p = ALCHEMY_MATRIX[key.slice(7)]; return { key, kind: 'care', label: 'Potion (' + p.effect.replace('_', ' ') + ')', icon: 'potion', grams: 250, use: 'Boire', stats: { Puissance: p.power } }; }
   if (TOOL_FR[key]) return { key, kind: 'tool', label: TOOL_FR[key][0], icon: TOOL_FR[key][1], grams: 900, stats: { Usage: TOOL_FR[key][2] } };
+  if (key === 'campfire') return { key, kind: 'material', label: 'Feu de camp', icon: 'material', grams: 2500, use: 'Poser', stats: { Usage: 'dormir, cuisiner, sauvegarder' } };
   if (key === 'arrow' || key === 'bolt' || key === 'stone') return { key, kind: 'ammo', label: MISC_FR[key], icon: 'ammo', grams: 30, stats: {} };
   return { key, kind: 'material', label: MISC_FR[key] || cap(key), icon: 'material', grams: 500, stats: {} };
 }
@@ -94,6 +96,7 @@ function take(s, idx, key) { // retire 1 exemplaire : pile d'abord, puis objet f
 
 export function useItem(s, idx, key) { // vivres, boissons, soins, potions
   const info = itemInfo(key); if (!info.use) return { ok: false, reason: 'not_usable' };
+  if (key === 'campfire') { const r = placeCampfire(s, idx); if (r.ok) carried(s, idx); return Object.assign(r, { key }); } // pose devant soi (camp.js)
   const n = getNpc(s, idx); if (!take(s, idx, key)) return { ok: false, reason: 'missing' };
   const c = COOKING_MATRIX[key], fx = key.startsWith('potion_') ? ALCHEMY_MATRIX[key.slice(7)].effect : null, patch = {};
   if (c) Object.assign(patch, { hunger: n.hunger - (c.hunger | 0) * 2, thirst: n.thirst - (c.thirst | 0) * 2, intox: n.intox + (c.intox | 0) });

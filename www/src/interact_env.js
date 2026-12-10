@@ -9,6 +9,7 @@ import { fishAction, mineAction } from './ecology.js';
 import { cookMeal } from './crafting.js';
 import { inspectSecretSite, updateFieldGuide } from './explore.js';
 import { itemInfo } from './inventory.js';
+import { campMenu, campAct, CAMP_OPTS } from './camp.js';
 
 const N = {}, OCC = 1 << 20;
 const FR = { berries: 'baies', herb: 'herbes médicinales', mushroom: 'champignons', reed: 'roseaux', honey: 'miel', resin: 'résine', plank: 'planches',
@@ -103,10 +104,11 @@ export function findEnvAction(s, p) {
     label: menu[0].label + (menu.length > 1 ? ' …' : ''), menu };
 }
 
-// Options du feu de camp (Se réchauffer + recettes faisables avec le sac).
-export function fireMenu(s, idx) {
-  const inv = ext(s, idx).inv, out = [{ k: 'rest', label: 'Se réchauffer' }];
-  for (const [meal, label, need] of COOK) if (Object.keys(need).every((k) => (inv[k] | 0) >= need[k])) out.push({ k: 'cook_' + meal, label });
+// Options du feu de camp : dormir, se réchauffer (sauvegarde), recettes faisables avec le sac (sinon « Cuisiner » explique), ramasser.
+export function fireMenu(s, idx, it) {
+  const inv = ext(s, idx).inv, out = campMenu(s, idx, it), cook = [];
+  for (const [meal, label, need] of COOK) if (Object.keys(need).every((k) => (inv[k] | 0) >= need[k])) cook.push({ k: 'cook_' + meal, label });
+  out.splice(2, 0, ...(cook.length ? cook : [{ k: 'cook', label: 'Cuisiner' }]));
   return out;
 }
 
@@ -117,6 +119,8 @@ const add = (e, k, n) => { e.inv[k] = (e.inv[k] | 0) + n; };
 export function useEnv(s, idx, it, opt) {
   const e = ext(s, idx), n = getNpc(s, idx, N), o = opt || (it.menu && it.menu[0] && it.menu[0].k) || '';
   if (s.combat) return { ok: false, text: 'Pas le moment !' };
+  if (CAMP_OPTS.includes(o)) return campAct(s, idx, it, o);
+  if (o === 'cook') return { ok: false, text: 'Rien à cuire : 2 viandes, 1 poisson ou 2 blés.' };
   if (o.startsWith('cook_')) {
     const r = cookMeal(s, idx, o.slice(5));
     return r.ok ? { ok: true, text: gain({ [r.out]: 1 }) + ' (cuit au feu)', clip: 'loot_chest' } : { ok: false, text: 'Il te manque des ingrédients.' };
