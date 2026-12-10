@@ -70,7 +70,7 @@ export function initHud(root, h = {}) {
     hud.actionBtns.push(b);
   }
   hud.orderBtn = iconBtn(cluster, 'hud-sat hud-order', 'ui_order_flank', 'Ordres');
-  hud.orderBtn.onclick = () => showOrderWheel(hud, (o) => h.onOrder && h.onOrder(o));
+  hud.orderBtn.onclick = () => (h.onOrders ? h.onOrders() : showOrderWheel(hud, (o) => h.onOrder && h.onOrder(o)));
   hud.undoBtn = iconBtn(cluster, 'hud-sat hud-undo', 'ui_undo_move', 'Annuler');
   hud.undoBtn.onclick = () => h.onUndo && h.onUndo();
   hud.postureBtn = iconBtn(cluster, 'hud-main hud-posture', POSTURE_ICON[0], POSTURES[0]);
