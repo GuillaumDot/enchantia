@@ -19,6 +19,14 @@ function quality(s, idx) {
   return Math.min(100, 30 + n.level * 3 + (e.perks.includes('forgemaster') ? 15 : 0) + Math.floor(s.rng() * 15));
 }
 
+function gearCost(key) { // lingots (+ cuir) d'une arme/armure de la matrice ; null si inconnue
+  const w = WEAPON_MATRIX[key], a = ARMOR_MATRIX[key];
+  if (!w && !a) return null;
+  const need = { [INGOT[(w || a).mat]]: w ? Math.max(1, Math.ceil(w.grams / 1000)) : Math.max(2, Math.ceil(a.grams / 3000)) };
+  if (a && a.base !== 'shield') need.leather = 1;
+  return need;
+}
+
 export function craftGear(s, idx, key) {
   const w = WEAPON_MATRIX[key], a = ARMOR_MATRIX[key], e = ext(s, idx);
   if (!w && !a) {
@@ -28,9 +36,7 @@ export function craftGear(s, idx, key) {
     e.inv[r.out] = (e.inv[r.out] | 0) + n;
     return { ok: true, out: r.out, n };
   }
-  const mat = (w || a).mat, ingot = INGOT[mat];
-  const need = { [ingot]: w ? Math.max(1, Math.ceil(w.grams / 1000)) : Math.max(2, Math.ceil(a.grams / 3000)) };
-  if (a && a.base !== 'shield') need.leather = 1;
+  const need = gearCost(key);
   if (!take(e.inv, need)) return { ok: false, reason: 'materials', need };
   const q = quality(s, idx);
   if (w) {
@@ -84,6 +90,8 @@ export function cookMeal(s, idx, meal) {
   (e.perish || (e.perish = {}))[meal] = s.day + m.spoilDays;
   return { ok: true, out: meal };
 }
+
+cookMeal.need = MEALS; brewDrink.need = DRINKS; craftGear.cost = gearCost; // lus par craft_book.js (exports figés)
 
 export function brewDrink(s, idx, drink) {
   const m = COOKING_MATRIX[drink], need = DRINKS[drink], e = ext(s, idx);
