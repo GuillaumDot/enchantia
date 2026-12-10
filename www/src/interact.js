@@ -79,7 +79,7 @@ export function findWorldObject(s, p) {
     if (st.kind === 'drop') it = { kind: 'pickup', label: 'Ramasser', name: `${st.n} ${NAME[st.key] || st.key}` };
     else if (st.kind === 'chest' && st.inv && Object.keys(st.inv).length) it = { kind: 'chest', label: 'Fouiller', name: 'Coffre' };
     else if (st.kind === 'door_wood' && d === 1) it = { kind: 'door', label: st.open ? 'Fermer' : st.locked ? 'Verrouillée' : 'Ouvrir', name: 'Porte' };
-    else if (st.kind === 'campfire') it = { kind: 'rest', label: 'Se réchauffer', name: 'Feu de camp' };
+    else if (st.kind === 'campfire') it = { kind: 'rest', label: 'Se reposer', name: 'Feu de camp' };
     if (!it) continue;
     const sc = d * 10 + PRI[it.kind]; // à distance égale : butin > coffre > porte > feu
     if (sc < bd) { best = Object.assign(it, { sidx: i + 1, x: st.x, y: st.y, dist: d }); bd = sc; }

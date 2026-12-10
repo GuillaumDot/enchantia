@@ -39,7 +39,7 @@ function doUnequip(s, idx, slot) { const x = unequipSlot(s, idx, slot); return {
 function doUse(s, idx, key) {
   const r = itemInfo(key), x = useItem(s, idx, key);
   if (x.ok && !listInventory(s, idx).some((i) => i.key === key) && view.sel === key) view.sel = null;
-  return { ok: x.ok, msg: x.ok ? `${r.label} : ${r.use.toLowerCase()} ✓` : 'Plus aucun exemplaire' };
+  return { ok: x.ok, msg: x.text || (x.ok ? `${r.label} : ${r.use.toLowerCase()} ✓` : 'Plus aucun exemplaire') };
 }
 
 function quick(el, app, key, from) { // double-toucher : l'action évidente

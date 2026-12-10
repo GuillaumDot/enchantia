@@ -75,7 +75,8 @@ function onEvents(app) {
     else if (e.t === 'haptic') hapticTap(e.style);
     else if (e.t === 'death' && e.idx === s.playerIdx) handleSuccession(s, e.idx);
     else if (e.t === 'spawn') buildMeshes(app);
-    else if (e.t === 'placed' || e.t === 'collapse') app.ctx.needsResync = true;
+    else if (e.t === 'placed' || e.t === 'collapse' || e.t === 'camp_take') app.ctx.needsResync = true;
+    else if (e.t === 'day') newDay(s); // nuit dormie au feu (camp.js)
     else if (e.t === 'milestone' || e.t === 'crisis') { app.hud.toast.textContent = e.key || e.crisis.replace(/_/g, ' '); app.hud.toast.classList.add('on'); setTimeout(() => app.hud.toast.classList.remove('on'), 2500); }
   }
 }
