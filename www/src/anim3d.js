@@ -175,7 +175,7 @@ function autoLocomotion(dt, mesh, u) { // marche en mouvement (u.spd : loco.js) 
   u.it += dt;
   const npc = u.faction !== 0, has = (n) => (u.rig ? u.rig.has(n) : hasClip(n)), walking = /^(walk|limp)/.test(u.anim);
   if (u.actOn === 'wake' && u.it < 2.4) return; // on se relève avant de repartir
-  if (!LOCO.test(u.anim) && u.anim !== u.actOn) { if (!npc || STAY.test(u.anim) || u.t < 2.5) return; u.actOn = null; } // coup reçu, sort… : retour à la routine
+  if (!LOCO.test(u.anim) && u.anim !== u.actOn) { if (STAY.test(u.anim) || u.t < (u.spd > 0.35 ? 0.4 : 2.5)) return; u.actOn = null; } // coup reçu, réveil… : la marche reprend la main (héros compris)
   if (u.spd > 0.35) { if (!walking) { playAction(mesh, 'walk'); u.it = 0; u.actOn = null; } return; }
   if (u.spd > 0.12 || u.it < (walking ? 0.15 : 0.35)) return;
   let want = (npc && (u.act || (u.look && u.look.idle))) || 'idle';
