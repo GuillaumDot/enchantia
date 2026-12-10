@@ -412,10 +412,17 @@ await test('Monde vivant : récolte, eau, feu, commerce, quête, recrue, cour, a
   const p = spawn(s, { gridX: 0, gridY: 0, bitFlags: FL.PLAYER, copper: 100, level: 5 }); s.playerIdx = p; const inv = () => s.ext[p].inv;
   const [tx, ty] = find('tree'); setNpc(s, p, { gridX: tx + 1, gridY: ty + 1 });
   let it = E.findEnvAction(s, getNpc(s, p)); assert(it && it.menu.length, 'ressource trouvée');
-  const tr = { kind: 'env', sub: 'tree', x: tx, y: ty, menu: [{ k: 'chop' }] }; assert(G.interact(s, null, tr).startsWith('+') && inv().plank >= 1, 'bois coupé');
-  assert(!E.useEnv(s, p, tr).ok || inv().plank >= 2, 'repousse'); s.ext[p].inv.plank = 0; E.useEnv(s, p, tr); assert(!E.findEnvAction(s, getNpc(s, p)) || E.findEnvAction(s, getNpc(s, p)).x !== tx || E.findEnvAction(s, getNpc(s, p)).y !== ty, 'arbre récolté ignoré');
+  const tr = { kind: 'env', sub: 'tree', x: tx, y: ty, menu: [{ k: 'chop' }] }; assert(!E.useEnv(s, p, tr).ok && /hache/.test(E.useEnv(s, p, tr).text) && E.useEnv.kindAt(s, tx, ty) === 'tree', 'hache requise');
+  inv().hatchet = 1; inv().pickaxe = 1; assert(G.interact(s, null, tr).startsWith('+') && inv().plank >= 1, 'bois coupé');
+  assert(E.useEnv.kindAt(s, tx, ty) !== 'tree' && !((M.grid.getCell(s.grid, tx, ty) >> 20) & 1) && s.cut[tx + ',' + ty][0] === 'tree' && s.grid.cut === s.cut, 'arbre abattu : souche traversable');
+  inv().plank = 0; assert(!E.useEnv(s, p, tr).ok && !inv().plank, 'plus rien à couper'); assert(!E.findEnvAction(s, getNpc(s, p)) || E.findEnvAction(s, getNpc(s, p)).x !== tx || E.findEnvAction(s, getNpc(s, p)).y !== ty, 'arbre récolté ignoré');
+  s.day += 9; assert(E.useEnv.regrow(s) >= 1 && E.useEnv.kindAt(s, tx, ty) === 'tree' && !s.cut[tx + ',' + ty], 'repousse'); s.day -= 9;
   const [bx, by] = find('bush'); const bu = { kind: 'env', sub: 'bush', x: bx, y: by, menu: [{ k: 'gather' }] };
-  assert(E.useEnv(s, p, bu).ok && Object.keys(inv()).some((k) => /berries|herb|mushroom|reed|honey|resin/.test(k)) && s.guide.herb, 'cueillette + herbier');
+  assert(!E.useEnv(s, p, bu).ok, 'couteau requis'); inv().dagger_bronze = 1;
+  assert(E.useEnv(s, p, bu).ok && Object.keys(inv()).some((k) => /berries|herb|mushroom|reed|honey|resin/.test(k)) && s.guide.herb && E.useEnv.kindAt(s, bx, by) !== 'bush', 'cueillette + herbier + buisson arraché');
+  let rk = null; for (let y = 0; y < 400 && !rk; y++) for (let x = 0; x < 400; x++) if (E.useEnv.kindAt(s, x, y) === 'rock') { rk = [x, y]; break; }
+  if (rk) { const ro = { kind: 'env', sub: 'rock', x: rk[0], y: rk[1] }; delete inv().pickaxe; assert(/pioche/.test(E.useEnv(s, p, ro, 'mine').text), 'pioche requise'); inv().pickaxe = 1;
+    for (let i = 0; i < 6 && E.useEnv.kindAt(s, rk[0], rk[1]) === 'rock'; i++) E.useEnv(s, p, ro, 'mine'); assert(E.useEnv.kindAt(s, rk[0], rk[1]) !== 'rock' || s.cut[rk.join(',')], 'roche cassée'); }
   let wx = 0, wy = 0; for (let y = 1; y < 300 && !wx; y++) for (let x = 1; x < 300; x++) if (E.useEnv.kindAt(s, x, y) === 'water') { setNpc(s, p, { gridX: x, gridY: y + 1 }); const e = E.findEnvAction(s, getNpc(s, p)); if (e && e.sub === 'water') { wx = x; wy = y; break; } }
   setNpc(s, p, { gridX: wx, gridY: wy + 1, thirst: 200 });
   const wa = E.findEnvAction(s, getNpc(s, p)); assert(wa && wa.sub === 'water' && wa.menu[0].k === 'drink' && wa.menu.length === 2, 'eau : boire/pêcher');

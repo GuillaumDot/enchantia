@@ -91,6 +91,8 @@ export const RECIPES = {
   bed: R('bed', { plank: 4, wool: 2 }, 'wood'), table: R('table', { plank: 3 }, 'wood'), chest: R('chest', { plank: 3, ingot_iron: 1 }, 'wood'),
   arrow: R('arrow', { plank: 1, feather: 1 }, 'wood'), bolt: R('bolt', { plank: 1, ingot_iron: 1 }, 'forge'),
   bandage: R('bandage', { flax: 1 }, 'hand'), tourniquet: R('tourniquet', { leather: 1 }, 'hand'),
+  hatchet: R('hatchet', { ingot_iron: 1, plank: 1 }, 'forge'), pickaxe: R('pickaxe', { ingot_iron: 2, plank: 1 }, 'forge'),
+  sickle: R('sickle', { ingot_iron: 1, plank: 1 }, 'forge'), rod: R('rod', { plank: 1, reed: 2 }, 'wood'),
   peg: R('peg', { plank: 2 }, 'wood'), hook: R('hook', { ingot_iron: 2, leather: 1 }, 'forge'),
   articulated: R('articulated', { ingot_steel: 3, leather: 2, ingot_silver: 1 }, 'forge'),
   ...Object.fromEntries(['snare', 'bear_trap', 'spike_pit', 'tripwire_bell', 'oil_slick', 'deadfall'].map((t, i) =>

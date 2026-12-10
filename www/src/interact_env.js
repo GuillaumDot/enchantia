@@ -1,7 +1,9 @@
 // www/src/interact_env.js — Environnement interactif (pur, headless) : couper du bois, cueillir, boire, pêcher, miner, cuisiner au feu.
-// Kenshi / Gothic : chaque case du monde peut servir. Repousse déterministe (s.harv : case -> jour de repousse), aucune aléa hors s.rng.
+// Kenshi / Gothic : chaque case du monde peut servir. Récolter exige l'outil (hache, pioche, serpe/couteau, canne) ; l'arbre abattu
+// laisse une souche, le buisson est arraché, la roche cassée devient gravats (case traversable). Repousse déterministe (s.cut).
 import { getNpc, setNpc, hash2D } from './state.js';
-import { getCell } from './grid.js';
+import { getCell, setCell } from './grid.js';
+import { occupantAt } from './collide.js';
 import { sampleBiome } from './biome.js';
 import { fishAction, mineAction } from './ecology.js';
 import { cookMeal } from './crafting.js';
@@ -17,14 +19,48 @@ const HERB_FR = { sage: 'Sauge', nightshade: 'Belladone', yarrow: 'Achillée', m
 // Cueillette par biome : [objet, quantité, herbe de l'herbier]
 const GATHER = [[['berries', 3, 'yarrow'], ['herb', 2, 'sage']], [['mushroom', 2, 'moss'], ['resin', 1, 'sage']], [['mushroom', 3, 'nightshade'], ['herb', 2, 'wolfsbane']],
   [['reed', 3, 'mandrake'], ['herb', 2, 'moss']], [['herb', 2, 'saffron'], ['berries', 2, 'ember_root']], [['berries', 3, 'yarrow'], ['honey', 1, 'sage']]];
-const REGROW = { tree: 3, bush: 2 };
+const REGROW = { tree: 5, bush: 2 }; // jours ; la roche cassée ne revient pas
+// Outil requis par geste : [motif de clé (arme portée, sac ou objet forgé), nom affiché]
+const TOOLS = { chop: [/^(hatchet|axe_)/, 'une hache'], mine: [/^pickaxe/, 'une pioche'], gather: [/^(sickle|knife|dagger_)/, 'une serpe ou un couteau'], fish: [/^rod$/, 'une canne à pêche'] };
 const COOK = [['roast', 'Rôtir la viande', { meat: 2 }], ['fish', 'Griller le poisson', { fish: 1 }], ['bread', 'Cuire du pain', { wheat: 2 }]];
 
 export const itemName = (k) => FR[k] || (itemInfo(k).label || k).toLowerCase();
 const ext = (s, i) => s.ext[i] || (s.ext[i] = { perks: [], traits: [], inv: {}, gear: { weapon: 'fists', armor: null }, spells: {}, points: 0 });
 const key = (x, y) => x + ',' + y;
-const ready = (s, x, y) => !s.harv || !(s.harv[key(x, y)] > s.day);
-const regrow = (s, x, y, d) => { (s.harv || (s.harv = {}))[key(x, y)] = s.day + d; };
+
+// Outil du héros pour le geste `act` : clé de l'objet, '' si aucun outil requis, null s'il manque.
+function toolFor(s, idx, act) {
+  const T = TOOLS[act]; if (!T) return '';
+  const e = ext(s, idx), re = T[0];
+  if (re.test(e.gear.weapon || '')) return e.gear.weapon;
+  for (const k in e.inv) if ((e.inv[k] | 0) > 0 && re.test(k)) return k;
+  for (const it of s.items || []) if (it.owner === idx && re.test(it.key)) return it.key;
+  return null;
+}
+
+// Ressource détruite : la case perd arbre/buisson (plus de collision) ; s.cut garde [nature, valeur d'origine, jour de repousse].
+function fell(s, x, y, kind) {
+  const v = getCell(s.grid, x, y), cut = s.cut || (s.cut = {});
+  if (kind !== 'rubble') setCell(s.grid, x, y, (v & ~OCC & ~(3 << 10)) >>> 0);
+  cut[key(x, y)] = [kind, kind === 'rubble' ? 0 : v, kind === 'rubble' ? 0 : s.day + REGROW[kind]];
+  s.grid.cut = cut; // lu par gfx_flora (souche, branches cassées, gravats)
+  s.events.push({ t: 'placed', kind: 'harvest', sub: kind, x, y, tick: s.tick });
+}
+
+// Nouveau jour : arbres et buissons repoussent (jamais sous les pieds de quelqu'un).
+function regrowAll(s) {
+  const cut = s.cut; if (!cut) return 0;
+  let n = 0;
+  for (const k in cut) {
+    const [kind, v0, d] = cut[k]; if (!d || d > s.day) continue;
+    const i = k.indexOf(','), x = +k.slice(0, i), y = +k.slice(i + 1);
+    if (kind === 'tree' && occupantAt(s, x, y) >= 0) continue;
+    setCell(s.grid, x, y, ((getCell(s.grid, x, y) & ~OCC & ~(3 << 10)) | (v0 & (OCC | (3 << 10)))) >>> 0);
+    delete cut[k]; n++;
+  }
+  if (n) s.events.push({ t: 'placed', kind: 'regrow', tick: s.tick });
+  return n;
+}
 
 // Nature d'une case : tree | bush | water | ore | rock | null
 function kindAt(s, x, y) {
@@ -39,7 +75,10 @@ function kindAt(s, x, y) {
 }
 
 function menuFor(s, idx, k) {
-  const p = getNpc(s, idx, N);
+  const p = getNpc(s, idx, N), need = (o) => toolFor(s, idx, o.k) === null ? { ...o, label: o.label + ' (outil requis)', need: TOOLS[o.k][1] } : o;
+  return menuRaw(p, k).map(need);
+}
+function menuRaw(p, k) {
   if (k === 'tree') return [{ k: 'chop', label: 'Couper du bois' }];
   if (k === 'bush') return [{ k: 'gather', label: 'Cueillir' }];
   if (k === 'water') return p.thirst > 30 ? [{ k: 'drink', label: 'Boire' }, { k: 'fish', label: 'Pêcher' }] : [{ k: 'fish', label: 'Pêcher' }, { k: 'drink', label: 'Boire' }];
@@ -54,7 +93,7 @@ export function findEnvAction(s, p) {
   let best = null, bs = 99;
   for (let dy = -1; dy <= 1; dy++) for (let dx = -1; dx <= 1; dx++) {
     const x = p.gridX + dx, y = p.gridY + dy, k = kindAt(s, x, y);
-    if (!k || ((k === 'tree' || k === 'bush') && !ready(s, x, y))) continue;
+    if (!k) continue;
     const sc = PRI[k] * 2 + (dx || dy ? 1 : 0);
     if (sc < bs) { bs = sc; best = { k, x, y }; }
   }
@@ -82,17 +121,20 @@ export function useEnv(s, idx, it, opt) {
     const r = cookMeal(s, idx, o.slice(5));
     return r.ok ? { ok: true, text: gain({ [r.out]: 1 }) + ' (cuit au feu)', clip: 'loot_chest' } : { ok: false, text: 'Il te manque des ingrédients.' };
   }
+  const tool = toolFor(s, idx, o);
+  if (tool === null) return { ok: false, text: `Il te faut ${TOOLS[o][1]}.`, need: TOOLS[o][1] };
+  if ((o === 'chop' || o === 'gather') && kindAt(s, it.x, it.y) !== (o === 'chop' ? 'tree' : 'bush')) return { ok: false, text: 'Il n\'y a plus rien ici.' };
   if (o === 'chop') {
-    const axe = /axe/.test(e.gear.weapon || ''), q = axe ? 3 : 1;
-    add(e, 'plank', q); regrow(s, it.x, it.y, REGROW.tree);
+    const q = /^axe_(steel|starsteel)/.test(tool) ? 4 : 3;
+    add(e, 'plank', q); fell(s, it.x, it.y, 'tree');
     setNpc(s, idx, { fatigue: Math.min(255, n.fatigue + 10) });
-    return { ok: true, text: gain({ plank: q }) + (axe ? '' : ' (une hache irait plus vite)'), clip: 'forge_hammer' };
+    return { ok: true, text: gain({ plank: q }) + ' — l\'arbre est abattu', clip: 'forge_hammer', loot: { plank: q } };
   }
   if (o === 'gather') {
     const b = sampleBiome(s.seed, it.x, it.y).b | 0, h = hash2D(it.x, it.y, s.seed ^ s.day), [k, q, herb] = GATHER[b % GATHER.length][h & 1];
-    add(e, k, q); regrow(s, it.x, it.y, REGROW.bush);
+    add(e, k, q); fell(s, it.x, it.y, 'bush');
     const g = updateFieldGuide(s, 'herb', herb), extra = g.isNew ? ` — Herbier : ${HERB_FR[herb]} !` : '';
-    return { ok: true, text: gain({ [k]: q }) + extra, clip: 'loot_chest' };
+    return { ok: true, text: gain({ [k]: q }) + extra, clip: 'loot_chest', loot: { [k]: q } };
   }
   if (o === 'drink') {
     setNpc(s, idx, { thirst: Math.max(0, n.thirst - 120) });
@@ -101,11 +143,11 @@ export function useEnv(s, idx, it, opt) {
   if (o === 'fish') {
     const r = fishAction(s, idx, it.x, it.y, 'line');
     setNpc(s, idx, { fatigue: Math.min(255, n.fatigue + 4) });
-    return r.ok && r.fish ? { ok: true, text: gain({ fish: 1 }), clip: 'loot_chest' } : { ok: false, text: r.reason === 'not_water' ? 'Pas d\'eau ici.' : 'Rien n\'a mordu…' };
+    return r.ok && r.fish ? { ok: true, text: gain({ fish: 1 }), clip: 'loot_chest', loot: { fish: 1 } } : { ok: false, text: r.reason === 'not_water' ? 'Pas d\'eau ici.' : 'Rien n\'a mordu…' };
   }
   if (o === 'mine') {
     const r = mineAction(s, idx, it.x, it.y, false);
-    if (r.ok) return { ok: true, text: gain({ [r.item]: r.amt }), clip: 'forge_hammer' };
+    if (r.ok) { fell(s, it.x, it.y, 'rubble'); return { ok: true, text: gain({ [r.item]: r.amt }) + ' — la roche vole en éclats', clip: 'forge_hammer', loot: { [r.item]: r.amt } }; }
     return { ok: false, text: r.reason === 'cave_in' ? 'Éboulement ! Tu es blessé.' : r.reason === 'firedamp' ? 'Une odeur de grisou… recule !' : 'La roche résiste.' };
   }
   if (o === 'search') {
@@ -116,3 +158,6 @@ export function useEnv(s, idx, it, opt) {
   return { ok: false, text: '' };
 }
 useEnv.kindAt = kindAt;
+useEnv.toolFor = toolFor;
+useEnv.regrow = regrowAll;
+useEnv.TOOLS = TOOLS;
