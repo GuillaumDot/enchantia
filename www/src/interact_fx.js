@@ -18,7 +18,7 @@ const CLIP = { chop: 'forge_hammer', mine: 'forge_hammer', drink: 'drink_potion'
 const CSS = `.ia-tag{position:fixed;left:0;top:0;z-index:20;pointer-events:auto;display:none;white-space:nowrap;padding:4px 10px 4px 6px;border-radius:14px;
 border:1px solid #c9873a;background:linear-gradient(#2a2016e6,#140f0ae6);color:#f3e2c0;font:13px Georgia,serif;box-shadow:0 2px 10px #000b;will-change:transform}
 .ia-tag b{display:inline-block;min-width:20px;height:20px;line-height:20px;text-align:center;border-radius:10px;background:#c9873a;color:#1a130c;margin-right:6px;font:bold 12px system-ui}
-.ia-tag i{font-style:normal;color:#f0c060;margin-right:5px}.ia-tag small{color:#a8926e;margin-left:6px}
+.ia-tag i{font-style:normal;color:#f0c060;margin-right:5px}@media (hover:none){.ia-tag b{display:none}}.ia-tag{font-size:12px;padding:3px 10px;opacity:.92}
 .joy-act[data-k]::before{content:attr(data-i);margin-right:6px}.joy-act[data-k=attack]{border-color:#ff5a3a;box-shadow:0 0 12px rgba(255,90,58,.5)}`;
 const _v = new THREE.Vector3();
 const yawTo = (a, x, z) => Math.atan2(x - a.position.x, z - a.position.z);
@@ -153,7 +153,7 @@ export function stepInteractFx(app, dt, it) {
   for (const r of [I.ring, I.halo]) { r.position.x += (x - r.position.x) * Math.min(1, dt * 14); r.position.z += (z - r.position.z) * Math.min(1, dt * 14); r.position.y = y + 0.06; r.material.color.setHex(col); }
   I.ring.scale.setScalar(pulse); I.halo.material.opacity = 0.14 + Math.sin(I.t * 5) * 0.06;
   const key = I.it.kind + (I.it.idx ?? I.it.sidx) + I.it.label;
-  if (I.tag && key !== I.key) { I.key = key; I.tag.innerHTML = `<b>E</b><i>${ICON[I.it.sub] || ICON[I.it.kind] || ''}</i>${I.it.label}<small>${itName(app, I.it)}</small>`; }
+  if (I.tag && key !== I.key) { I.key = key; const nm = itName(app, I.it); I.tag.innerHTML = `<b>E</b><i>${ICON[I.it.sub] || ICON[I.it.kind] || ''}</i>${nm || I.it.label}`; } // étiquette = nom de l'objet ; le verbe est sur le bouton d'action (pas de doublon)
   if (I.tag) {
     _v.set(x, y + h, z).project(ctx.camera);
     const w = ctx.canvas.clientWidth, hh = ctx.canvas.clientHeight;
