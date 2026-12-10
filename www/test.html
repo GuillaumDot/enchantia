@@ -19,7 +19,7 @@ globalThis.__ENCHANTIA_TEST__ = true;
 const SRC = './src/';
 const CORE = ['state', 'biome', 'grid', 'data_world', 'data_gear', 'progression', 'combat', 'crafting', 'building', 'ecology', 'domain', 'explore', 'family', 'locations', 'life', 'settlement', 'settle_grid', 'settle_dress', 'settle_sites', 'town_life', 'town_solid', 'collide'];
 const ALL = [...CORE, 'gfx_town', 'main', 'sim_worker', 'lan', 'save', 'native_bridge', 'render3d', 'anim3d', 'ui_hud', 'ui_menus', 'ui_views', 'bridge_pvp',
-  'gfx_textures', 'gfx_materials', 'gfx_lighting', 'gfx_postfx', 'gfx_camera', 'gfx_cam_follow', 'gfx_title', 'gfx_props', 'asset_manifest', 'vfx3d', 'vfx_physics', 'vfx_text', 'fx_router', 'anim_blend', 'audio', 'gfx_perf', 'input_move', 'gameplay', 'npc_look', 'gfx_human', 'gfx_flora', 'gfx_flora_bake', 'gfx_atmos', 'audio_amb', 'human_rig', 'human_anim', 'combat_flow', 'ui_combat', 'combat_guard', 'gfx_fire', 'interact', 'interact_fx', 'ui_dialog', 'loco', 'inventory', 'ui_inventory', 'ui_icons', 'craft_book', 'ui_craft', 'npc_routine', 'npc_barks', 'npc_life', 'map_data', 'ui_map', 'ui_compass', 'ui_inv_doll', 'ui_inv_drag', 'interact_env', 'camp', 'loot', 'ui_loot', 'interact_npc', 'interact_beast', 'tap_pick', 'human_pose', 'beast_quad', 'threat', 'threat_fx', 'ui_attack', 'squad', 'ui_squad', 'npc_path', 'wild_life'];
+  'gfx_textures', 'gfx_materials', 'gfx_lighting', 'gfx_postfx', 'gfx_camera', 'gfx_cam_follow', 'gfx_title', 'gfx_props', 'asset_manifest', 'vfx3d', 'vfx_physics', 'vfx_text', 'fx_router', 'anim_blend', 'audio', 'gfx_perf', 'input_move', 'gameplay', 'npc_look', 'gfx_human', 'gfx_flora', 'gfx_flora_bake', 'gfx_atmos', 'audio_amb', 'human_rig', 'human_anim', 'combat_flow', 'ui_combat', 'combat_guard', 'gfx_fire', 'interact', 'interact_fx', 'ui_dialog', 'loco', 'inventory', 'ui_inventory', 'ui_icons', 'craft_book', 'ui_craft', 'npc_routine', 'npc_barks', 'npc_life', 'map_data', 'ui_map', 'ui_compass', 'ui_inv_doll', 'ui_inv_drag', 'interact_env', 'camp', 'loot', 'ui_loot', 'interact_npc', 'interact_beast', 'tap_pick', 'human_pose', 'beast_quad', 'threat', 'threat_fx', 'ui_attack', 'squad', 'ui_squad', 'npc_path', 'wild_life', 'signpost'];
 const EXPORTS = {
   main: 'appState startGame resumeFromSleep pauseGpuForMenu', sim_worker: 'genMacroWorld stepOffscreenLod1',
   state: 'createWorldState getNpc setNpc dispatchIntent getRenderSnapshot drainSimEvents recordWeaponUse recordSpellUse createPrng hash2D nextItemUid NPC_STRIDE_64',
@@ -72,7 +72,7 @@ const EXPORTS = {
   combat_flow: 'PACE pickAiTarget aiStep myTurn combatMoveTo combatAim stepCombatFlow feedCombatEvents', ui_combat: 'combatName drawCombatUi combatBanner combatLog showAim', combat_guard: 'HELM_GUARD guardOf blockChance guardHit',
   inventory: 'ITEM_SLOTS itemInfo listInventory gearStats equipItem unequipSlot useItem dropItem grantStarterKit itemRarity compareItem setBelt useBelt beltState', ui_inventory: 'refreshPlayerMesh renderInventory', ui_icons: 'MAT_COLOR iconSvg', craft_book: 'CRAFT_CATS BENCH_FR labelOf whereOf recipeBook variantStatus listRecipes craftRecipe', ui_craft: 'renderCraft', gfx_fire: 'FIRE_ANCHORS createFire stepFire', ui_inv_doll: 'SLOT_FR renderDoll', ui_inv_drag: 'bindDrag',
   interact: 'seedStarterLoot findWorldObject useWorldObject', interact_fx: 'actInteract stepInteractFx', loot: 'openLoot gainLoot takeLoot closeLoot', ui_loot: 'openLootWindow closeLootWindow stepLootWindow', ui_dialog: 'openDialog closeDialog stepDialog',
-  npc_routine: 'scheduleAct stepNpcRoutines npcActivity', npc_path: 'occupied findPath stepPath', wild_life: 'WILD populateWild', npc_barks: 'pickBark createBarks showBark stepBarks', npc_life: 'activityClip updateNpcLife',
+  npc_routine: 'scheduleAct stepNpcRoutines npcActivity', npc_path: 'occupied findPath stepPath', wild_life: 'WILD populateWild', signpost: 'compass signposts findSignpost readSign useSignpost', npc_barks: 'pickBark createBarks showBark stepBarks', npc_life: 'activityClip updateNpcLife',
   map_data: 'PLACE_NAMES PLACE_ICONS PIN_KINDS wrapAngle bearingTo camBearing cellsToM fmtDist knownPlaces getWaypoint setWaypoint compassMarks cellColor', ui_map: 'renderWorldMap', ui_compass: 'initCompass updateCompass drawMiniOverlay',
   interact_env: 'itemName findEnvAction fireMenu useEnv', camp: 'CAMP_OPTS sleepMinutes campMenu sleepAt takeCampfire placeCampfire campAct', interact_npc: 'NAMES LINES nameOf followers npcChoices npcChoose', interact_beast: 'isCalm petName findBeastAction useBeast stepCompanions',
   tap_pick: 'TAP_TOL pickAt tapIntent handleTap stepTapAct',
@@ -739,6 +739,18 @@ await test('Corrélation : outils, fouille, feu, dépouille au couteau', async (
   const g = Lo.gainLoot(s, p, () => G.interact(s, null, it)); assert(g.items.meat >= 1 && g.items.pelt >= 1 && !s.ext[p].inv.meat, 'viande + peau dans la fenêtre de fouille');
   const st = { uid: 2, kind: 'campfire', x: 5, y: 6, mine: 1, owner: p }; s.structures.push(st);
   const f = Lo.gainLoot(s, p, () => { s.ext[p].inv.campfire = 1; return 'ok'; }); assert(f.items.campfire === 1, 'feu ramassé visible dans la fenêtre');
+});
+await test('Panneaux : lire le lieu, les routes, poser un objectif', async () => {
+  const Sg = await import(SRC + 'signpost.js'), G = await import(SRC + 'gameplay.js'), Md = await import(SRC + 'map_data.js');
+  assert(!/three|document\.|window\./.test(await src('signpost')), 'signpost pur');
+  const L = Sg.signposts(); assert(L.length >= 5 && L.every((g) => g.dests.length), 'panneaux de bourgs, carrefour, relais, tous indiquent un lieu');
+  const g = L.find((q) => q.host && q.host.key === 'brumeval'); assert(g && g.dests.filter((d) => d.by === 'road').length >= 2 && !g.dests.some((d) => d.key === 'brumeval'), 'Brumeval : routes vers les voisins, pas vers soi');
+  const s = createWorldState(7); s.blocked = () => false; const p = spawn(s, { gridX: g.x + 1, gridY: g.y, bitFlags: FL.PLAYER }); s.playerIdx = p;
+  const it = G.findInteraction(s); assert(it && it.kind === 'sign' && /Brumeval/.test(it.text) && it.menu.length === g.dests.length, 'panneau à portée : lecture');
+  assert(/km|m/.test(it.menu[0].label) && / (N|NE|E|SE|S|SO|O|NO) /.test(it.menu[0].label), 'cap + distance');
+  const d = g.dests[0], txt = G.interact(s, null, Object.assign({}, it, { opt: 'go_' + d.key }));
+  assert(Md.getWaypoint(s).name === d.name && txt.includes(d.name), 'destination choisie = objectif suivi');
+  assert(Sg.compass(0, 0, 0, -5).dir === 'Nord' && Sg.compass(0, 0, 5, 5).dir === 'Sud-Est', 'boussole 8 caps');
 });
 const ok = results.filter((r) => r[0]).length;
 const lines = results.map((r) => (r[0] ? '✅ ' : '❌ ') + r[1] + (r[2] ? '\n   ' + r[2] : ''));
