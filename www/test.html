@@ -728,6 +728,18 @@ await test('Fenêtre de fouille : coffre, récolte, tas au sol', async () => {
   const it = I.findWorldObject(q, getNpc(q, pl)); assert(it && it.kind === 'pickup' && it.name === 'Butin', 'tas fouillable ' + JSON.stringify(it));
   assert(I.useWorldObject(q, pl, it).ok && q.ext[pl].inv.herb === 2 && pile.taken, 'tas ramassé');
 });
+await test('Corrélation : outils, fouille, feu, dépouille au couteau', async () => {
+  const G = await import(SRC + 'gameplay.js'), Lo = await import(SRC + 'loot.js'), E = await import(SRC + 'interact_env.js');
+  const s = createWorldState(31), p = spawn(s, { gridX: 5, gridY: 5, bitFlags: FL.PLAYER }); s.playerIdx = p;
+  s.ext[p] = { perks: [], traits: [], inv: {}, gear: { weapon: 'fists' }, spells: {}, points: 0 };
+  const b = spawn(s, { gridX: 6, gridY: 5, bitFlags: FL.BEAST | FL.CARCASS, beastVar: 0, stage: 1 }); setNpc(s, b, { bitFlags: FL.BEAST | FL.CARCASS });
+  const it = { kind: 'butcher', idx: b, label: 'Dépecer' };
+  assert(/couteau/.test(G.interact(s, null, it)) && getNpc(s, b).bitFlags & FL.CARCASS, 'dépecer exige un couteau');
+  s.ext[p].inv.dagger_bronze = 1; assert(E.useEnv.toolFor(s, p, 'skin') === 'dagger_bronze', 'dague = couteau');
+  const g = Lo.gainLoot(s, p, () => G.interact(s, null, it)); assert(g.items.meat >= 1 && g.items.pelt >= 1 && !s.ext[p].inv.meat, 'viande + peau dans la fenêtre de fouille');
+  const st = { uid: 2, kind: 'campfire', x: 5, y: 6, mine: 1, owner: p }; s.structures.push(st);
+  const f = Lo.gainLoot(s, p, () => { s.ext[p].inv.campfire = 1; return 'ok'; }); assert(f.items.campfire === 1, 'feu ramassé visible dans la fenêtre');
+});
 const ok = results.filter((r) => r[0]).length;
 const lines = results.map((r) => (r[0] ? '✅ ' : '❌ ') + r[1] + (r[2] ? '\n   ' + r[2] : ''));
 globalThis.__RESULTS__ = { ok, total: results.length, lines };

@@ -22,7 +22,7 @@ const GATHER = [[['berries', 3, 'yarrow'], ['herb', 2, 'sage']], [['mushroom', 2
   [['reed', 3, 'mandrake'], ['herb', 2, 'moss']], [['herb', 2, 'saffron'], ['berries', 2, 'ember_root']], [['berries', 3, 'yarrow'], ['honey', 1, 'sage']]];
 const REGROW = { tree: 5, bush: 2 }; // jours ; la roche cassée ne revient pas
 // Outil requis par geste : [motif de clé (arme portée, sac ou objet forgé), nom affiché]
-const TOOLS = { chop: [/^(hatchet|axe_)/, 'une hache'], mine: [/^pickaxe/, 'une pioche'], gather: [/^(sickle|knife|dagger_)/, 'une serpe ou un couteau'], fish: [/^rod$/, 'une canne à pêche'] };
+const TOOLS = { chop: [/^(hatchet|axe_)/, 'une hache'], mine: [/^pickaxe/, 'une pioche'], gather: [/^(sickle|knife|dagger_)/, 'une serpe ou un couteau'], fish: [/^rod$/, 'une canne à pêche'], skin: [/^(knife|dagger)/, 'un couteau'] };
 const COOK = [['roast', 'Rôtir la viande', { meat: 2 }], ['fish', 'Griller le poisson', { fish: 1 }], ['bread', 'Cuire du pain', { wheat: 2 }]];
 
 export const itemName = (k) => FR[k] || (itemInfo(k).label || k).toLowerCase();

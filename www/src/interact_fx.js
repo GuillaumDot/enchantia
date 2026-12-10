@@ -129,7 +129,7 @@ export function actInteract(app, it) {
   return run(app, it, pm, x, z);
 }
 
-const LOOTY = { pickup: 1, env: 1, butcher: 1, beast: 1 }; // fouille / récolte / dépeçage : le gain s'affiche dans la fenêtre de fouille
+const LOOTY = { pickup: 1, env: 1, butcher: 1, beast: 1 }; // fouille / récolte / dépeçage (+ feu ramassé, plat cuisiné) : le gain s'affiche dans la fenêtre de fouille
 const subOf = (m) => (m || '').replace(/^(Butin|Coffre) : .*$/, '').replace(/\+ [^(—]*/, '').replace(/[()—]|: *$/g, ' ').trim();
 
 function run(app, it, pm, x, z) {
@@ -143,7 +143,7 @@ function run(app, it, pm, x, z) {
     openLootWindow(app, { title: 'Coffre', ref: st, x: st.x, y: st.y }, float); return '';
   }
   let msg, items = null;
-  if (dom && LOOTY[it.kind] && !o.startsWith('cook')) { const g = gainLoot(s, s.playerIdx, () => interact(s, app.hud, it)); msg = g.res; items = g.items; }
+  if (dom && (LOOTY[it.kind] || o === 'take' || o.startsWith('cook'))) { const g = gainLoot(s, s.playerIdx, () => interact(s, app.hud, it)); msg = g.res; items = g.items; }
   else msg = interact(s, app.hud, it);
   if (o === 'sleep' && s.day * 1440 + s.minute !== t0) fadeTransition(() => { app.ctx.needsResync = true; }, '#000', 900); // nuit au feu : fondu au noir
   if (pm && clip) playAction(pm, clip);
