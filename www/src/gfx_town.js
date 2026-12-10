@@ -5,6 +5,7 @@ import * as THREE from '../vendor/three.module.min.js';
 import { SETTLEMENTS, ROADS } from './settlement.js';
 import { SITES } from './settle_sites.js';
 import { getCell } from './grid.js';
+import { roadMarksTick } from './gfx_road_marks.js';
 
 const C = 2, Y0 = 0.1; // bourgs aplanis (h = 0) : dessus de dalle ≈ 0,1 m
 const HOUSES = ['house_z1_01', 'house_z1_02', 'house_z1_03'];
@@ -61,7 +62,7 @@ export function placeTowns(ctx, spawn, load) { // une fois à l'init ; la visibi
   }
   curT = null;
   for (const t of [...SETTLEMENTS, ...SITES]) for (const k in t.batch || {}) load(k).then((root) => root && batch(ctx, t, k, root));
-  ctx.townTick = townTick; ctx.bridgeScan = ROADS.map((r) => new Uint8Array(r.cells.length >> 1)); ctx.bridgeSpawn = spawn;
+  ctx.townTick = townTick; ctx.townLoad = load; ctx.bridgeScan = ROADS.map((r) => new Uint8Array(r.cells.length >> 1)); ctx.bridgeSpawn = spawn;
   return ctx.setPieces ? ctx.setPieces.length : 0;
 }
 
@@ -82,6 +83,7 @@ function batch(ctx, t, key, root) {
 function townTick(ctx, px, pz) {
   const g = ctx.grid; if (!g || (ctx.townT = (ctx.townT | 0) + 1) % 20) return 0;
   const cx = px / C, cy = pz / C; let n = 0;
+  roadMarksTick(ctx, cx, cy); // bornes, lanternes et cairns le long des routes et sentiers
   for (const g of ctx.townBatches || []) { const t = g.userData.t; g.visible = Math.hypot(t.x - cx, t.y - cy) < t.r + 12 + (ctx.view || 36) * 0.5; }
   ROADS.forEach((r, ri) => {
     const st = ctx.bridgeScan[ri], c = r.cells;

@@ -26,13 +26,14 @@ export function freeRect(x, y, hw, max = TC.TOWN) { for (let dy = -hw; dy <= hw;
 export function fillRect(x, y, hw, c) { for (let dy = -hw; dy <= hw; dy++) for (let dx = -hw; dx <= hw; dx++) put(x + dx, y + dy, c); }
 
 // Sentier : ligne brisée tremblée entre deux points, cases de rue (praticables) sans écraser bâtiments ni murs.
-export function track(x0, y0, x1, y1, seed, c = TC.STREET) {
+export function track(x0, y0, x1, y1, seed, c = TC.STREET, wide = 0) { // wide : 2e case côté normale (sentier bien lisible)
   const l = Math.hypot(x1 - x0, y1 - y0), out = [];
   for (let u = 0; u <= l; u += 0.4) {
     const t = u / Math.max(1, l), w = Math.sin(Math.PI * t) * (hf(seed, 5) - 0.5) * l * 0.3, nx = -(y1 - y0) / (l || 1), ny = (x1 - x0) / (l || 1);
     const x = Math.round(x0 + (x1 - x0) * t + nx * w), y = Math.round(y0 + (y1 - y0) * t + ny * w), o = at(x, y);
     if (o === TC.LOT || o === TC.YARD) continue;
     put(x, y, o === TC.WALL ? TC.STREET : c); out.push(x, y);
+    if (wide) { const x2 = Math.round(x0 + (x1 - x0) * t + nx * (w + 1)), y2 = Math.round(y0 + (y1 - y0) * t + ny * (w + 1)), o2 = at(x2, y2); if (o2 < TC.YARD) put(x2, y2, c); }
   }
   return out;
 }

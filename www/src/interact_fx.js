@@ -16,8 +16,8 @@ import { gainLoot } from './loot.js';
 import { openLootWindow, stepLootWindow } from './ui_loot.js';
 
 const N = {}, P = {}, PROP = { chest: 'int_chest', door_wood: 'prop_door_wood' }, FAR = 22;
-const COL = { attack: 0xff5a3a, butcher: 0xd08a5a, talk: 0x8ec8ff, pickup: 0x9be07a, chest: 0xf0c060, door: 0xf0c060, rest: 0xffa040, search: 0xf0c060, env: 0x9be07a, beast: 0xc8a0ff };
-const ICON = { attack: '⚔', butcher: '🔪', talk: '💬', pickup: '✋', chest: '🗝', door: '🚪', rest: '🔥', search: '🔍', env: '🌿', beast: '🐾', water: '💧', tree: '🪓', ore: '⛏', rock: '⛏', feed: '🍖', observe: '👁' };
+const COL = { attack: 0xff5a3a, butcher: 0xd08a5a, talk: 0x8ec8ff, pickup: 0x9be07a, chest: 0xf0c060, door: 0xf0c060, rest: 0xffa040, search: 0xf0c060, env: 0x9be07a, beast: 0xc8a0ff, sign: 0xe8d8a8 };
+const ICON = { attack: '⚔', butcher: '🔪', talk: '💬', pickup: '✋', chest: '🗝', door: '🚪', rest: '🔥', search: '🔍', env: '🌿', beast: '🐾', water: '💧', tree: '🪓', ore: '⛏', rock: '⛏', feed: '🍖', observe: '👁', sign: '🪧' };
 const CLIP = { chop: 'forge_hammer', mine: 'forge_hammer', drink: 'drink_potion', rest: 'sit_ground', sleep: 'wake', take: 'loot_chest', attack: '' };
 const CSS = `.ia-tag{position:fixed;left:0;top:0;z-index:20;pointer-events:auto;display:none;white-space:nowrap;padding:4px 10px 4px 6px;border-radius:14px;
 border:1px solid #c9873a;background:linear-gradient(#2a2016e6,#140f0ae6);color:#f3e2c0;font:13px Georgia,serif;box-shadow:0 2px 10px #000b;will-change:transform}
@@ -122,7 +122,7 @@ export function actInteract(app, it) {
   if (it.kind === 'rest' && !it.menu) it.menu = fireMenu(s, s.playerIdx, it); // feu visé au doigt : même menu que le bouton
   if (it.menu && it.menu.length > 1 && typeof document !== 'undefined') { // plusieurs gestes possibles : menu (Boire / Pêcher, Apprivoiser / Attaquer…)
     const at = it.idx !== undefined ? getNpc(s, it.idx, N) : null;
-    openDialog.sheet(app, { title: itName(app, it) || it.label, sub: '', text: 'Que fais-tu ?', x: at ? at.gridX : it.x, y: at ? at.gridY : it.y, menu: it.menu,
+    openDialog.sheet(app, { title: itName(app, it) || it.label, sub: '', text: it.text || 'Que fais-tu ?', x: at ? at.gridX : it.x, y: at ? at.gridY : it.y, menu: it.menu,
       onPick: (k) => run(app, Object.assign({}, it, { opt: k }), pm, x, z) });
     return '';
   }

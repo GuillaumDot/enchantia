@@ -17,14 +17,14 @@ h1 { font-size: 17px; } .ok { color: #5fd07a; } .ko { color: #ff6060; } .sum { f
 <script type="module">
 globalThis.__ENCHANTIA_TEST__ = true;
 const SRC = './src/';
-const CORE = ['state', 'biome', 'grid', 'data_world', 'data_gear', 'progression', 'combat', 'crafting', 'building', 'ecology', 'domain', 'explore', 'family', 'locations', 'life', 'settlement', 'settle_grid', 'settle_dress', 'settle_sites', 'town_life', 'town_solid', 'collide'];
-const ALL = [...CORE, 'gfx_town', 'main', 'sim_worker', 'lan', 'save', 'native_bridge', 'render3d', 'anim3d', 'ui_hud', 'ui_menus', 'ui_views', 'bridge_pvp',
-  'gfx_textures', 'gfx_materials', 'gfx_lighting', 'gfx_postfx', 'gfx_camera', 'gfx_cam_follow', 'gfx_title', 'gfx_props', 'asset_manifest', 'vfx3d', 'vfx_physics', 'vfx_text', 'fx_router', 'anim_blend', 'audio', 'gfx_perf', 'input_move', 'gameplay', 'npc_look', 'gfx_human', 'gfx_flora', 'gfx_flora_bake', 'gfx_atmos', 'audio_amb', 'human_rig', 'human_anim', 'combat_flow', 'ui_combat', 'combat_guard', 'gfx_fire', 'interact', 'interact_fx', 'ui_dialog', 'loco', 'inventory', 'ui_inventory', 'ui_icons', 'craft_book', 'ui_craft', 'npc_routine', 'npc_barks', 'npc_life', 'map_data', 'ui_map', 'ui_compass', 'ui_inv_doll', 'ui_inv_drag', 'interact_env', 'camp', 'loot', 'ui_loot', 'interact_npc', 'interact_beast', 'tap_pick', 'human_pose', 'beast_quad', 'threat', 'threat_fx', 'ui_attack', 'squad', 'ui_squad', 'npc_path', 'wild_life'];
+const CORE = ['state', 'biome', 'grid', 'data_world', 'data_gear', 'progression', 'combat', 'crafting', 'building', 'ecology', 'domain', 'explore', 'family', 'locations', 'life', 'settlement', 'settle_grid', 'settle_dress', 'settle_sites', 'town_life', 'town_solid', 'collide', 'crowd', 'road_marks'];
+const ALL = [...CORE, 'gfx_town', 'gfx_road_marks', 'main', 'sim_worker', 'lan', 'save', 'native_bridge', 'render3d', 'anim3d', 'ui_hud', 'ui_menus', 'ui_views', 'bridge_pvp',
+  'gfx_textures', 'gfx_materials', 'gfx_lighting', 'gfx_postfx', 'gfx_camera', 'gfx_cam_follow', 'gfx_title', 'gfx_props', 'asset_manifest', 'vfx3d', 'vfx_physics', 'vfx_text', 'fx_router', 'anim_blend', 'audio', 'gfx_perf', 'input_move', 'gameplay', 'npc_look', 'gfx_human', 'gfx_flora', 'gfx_flora_bake', 'gfx_atmos', 'audio_amb', 'human_rig', 'human_anim', 'combat_flow', 'ui_combat', 'combat_guard', 'gfx_fire', 'interact', 'interact_fx', 'ui_dialog', 'loco', 'inventory', 'ui_inventory', 'ui_icons', 'craft_book', 'ui_craft', 'npc_routine', 'npc_barks', 'npc_life', 'map_data', 'ui_map', 'ui_compass', 'ui_inv_doll', 'ui_inv_drag', 'interact_env', 'camp', 'loot', 'ui_loot', 'interact_npc', 'interact_beast', 'tap_pick', 'human_pose', 'beast_quad', 'threat', 'threat_fx', 'ui_attack', 'squad', 'ui_squad', 'npc_path', 'wild_life', 'signpost'];
 const EXPORTS = {
   main: 'appState startGame resumeFromSleep pauseGpuForMenu', sim_worker: 'genMacroWorld stepOffscreenLod1',
   state: 'createWorldState getNpc setNpc dispatchIntent getRenderSnapshot drainSimEvents recordWeaponUse recordSpellUse createPrng hash2D nextItemUid NPC_STRIDE_64',
   biome: 'BIOME BIOME_NAMES fbm sampleBiome treeChance treeSpecies zoneAt',
-  settlement: 'TC townCell SETTLEMENTS ROADS LOC_POS', town_life: 'populateTowns',
+  settlement: 'TC townCell SETTLEMENTS ROADS LOC_POS', road_marks: 'ROAD_MARKS', gfx_road_marks: 'roadMarksTick', town_life: 'populateTowns',
   settle_grid: 'TC hf put cellAt at cellKey disk freeRect fillRect track', settle_dress: 'dressTown', settle_sites: 'SITES layoutSites', gfx_town: 'placeTowns',
   grid: 'createChunkCache getCell setCell getCover isFlanking stepElements checkClearance',
   data_world: 'MATH_CAPS ASSET_MANIFEST SOUND_MANIFEST RIG_SPEC QUALITY_TIERS CLASSES LOCATIONS CROPS ORES LIVESTOCK WATERCRAFT LAWS TRAPS EVENTS MILESTONES I18N',
@@ -72,12 +72,12 @@ const EXPORTS = {
   combat_flow: 'PACE pickAiTarget aiStep myTurn combatMoveTo combatAim stepCombatFlow feedCombatEvents', ui_combat: 'combatName drawCombatUi combatBanner combatLog showAim', combat_guard: 'HELM_GUARD guardOf blockChance guardHit',
   inventory: 'ITEM_SLOTS itemInfo listInventory gearStats equipItem unequipSlot useItem dropItem grantStarterKit itemRarity compareItem setBelt useBelt beltState', ui_inventory: 'refreshPlayerMesh renderInventory', ui_icons: 'MAT_COLOR iconSvg', craft_book: 'CRAFT_CATS BENCH_FR labelOf whereOf recipeBook variantStatus listRecipes craftRecipe', ui_craft: 'renderCraft', gfx_fire: 'FIRE_ANCHORS createFire stepFire', ui_inv_doll: 'SLOT_FR renderDoll', ui_inv_drag: 'bindDrag',
   interact: 'seedStarterLoot findWorldObject useWorldObject', interact_fx: 'actInteract stepInteractFx', loot: 'openLoot gainLoot takeLoot closeLoot', ui_loot: 'openLootWindow closeLootWindow stepLootWindow', ui_dialog: 'openDialog closeDialog stepDialog',
-  npc_routine: 'scheduleAct stepNpcRoutines npcActivity', npc_path: 'occupied findPath stepPath', wild_life: 'WILD populateWild', npc_barks: 'pickBark createBarks showBark stepBarks', npc_life: 'activityClip updateNpcLife',
+  npc_routine: 'scheduleAct stepNpcRoutines npcActivity', npc_path: 'occupied findPath stepPath', wild_life: 'WILD populateWild', signpost: 'compass signposts findSignpost readSign useSignpost', npc_barks: 'pickBark createBarks showBark stepBarks', npc_life: 'activityClip updateNpcLife',
   map_data: 'PLACE_NAMES PLACE_ICONS PIN_KINDS wrapAngle bearingTo camBearing cellsToM fmtDist knownPlaces getWaypoint setWaypoint compassMarks cellColor', ui_map: 'renderWorldMap', ui_compass: 'initCompass updateCompass drawMiniOverlay',
   interact_env: 'itemName findEnvAction fireMenu useEnv', camp: 'CAMP_OPTS sleepMinutes campMenu sleepAt takeCampfire placeCampfire campAct', interact_npc: 'NAMES LINES nameOf followers npcChoices npcChoose', interact_beast: 'isCalm petName findBeastAction useBeast stepCompanions',
   tap_pick: 'TAP_TOL pickAt tapIntent handleTap stepTapAct',
   threat: 'SIGHT THREAT ST isThreat detectionRadius threatReach threatOf stepThreats pickAttackTarget firstStrike', threat_fx: 'feedThreatFx stepThreatFx', ui_attack: 'doAttack quickItem cycleQuick doUse initAttackUi stepAttackUi',
-  town_solid: 'townSolid', collide: 'solidAt occupantAt blockedAt installCollide swapAfterStep nudge pathTo',
+  town_solid: 'townSolid', collide: 'solidAt occupantAt blockedAt installCollide swapAfterStep nudge pathTo', crowd: 'canYield sideStep swapPlaces makeWay detour politeStep',
   squad: 'ORDERS STANCES isMate mates orderOf stanceOf selected toggleSelect canAttack giveOrder setStance stepSquad squadPlan', ui_squad: 'openSquad render squadTap squadSelect updateSquadHud',
 };
 const HAS_DOM = typeof document !== 'undefined' && !globalThis.__NODE__;
@@ -502,6 +502,36 @@ await test('Collisions : maisons, mobilier, PNJ et coins de mur solides ; recrue
   const path = Co.pathTo(cs, 10, 10, 16, 10); assert(path.length && path[path.length - 1][0] === 16 && path.every(([x, y]) => !(x === 13 && y > 5 && y < 15)), 'A* contourne le mur ' + path.length);
   const near = Co.pathTo(cs, 10, 10, 13, 9); assert(near.length && Math.max(Math.abs(near[near.length - 1][0] - 13), Math.abs(near[near.length - 1][1] - 9)) === 1, 'but solide : case voisine'); assert(q >= 0, 'spawn');
 });
+await test('Foule : personne ne reste bloqué, on se fait de la place (couloir, porte, attroupement, héros)', async () => {
+  const Cr = M.crowd, Pa = await import(SRC + 'npc_path.js'), s = createWorldState(7); s.tick = 100;
+  assert(!/three|document\.|window\.|Math\.random/.test(await src('crowd')), 'crowd.js pur');
+  M.collide.installCollide(s, M.grid.getCell); s.cellAt = (x, y) => (y === 9 || y === 11) && x > 2 && x < 20 ? 1 << 20 : 0; // couloir y = 10
+  const p = spawn(s, { gridX: 40, gridY: 40, faction: 0, bitFlags: FL.PLAYER }); s.playerIdx = p; const P0 = getNpc(s, p);
+  const a = spawn(s, { gridX: 4, gridY: 10, faction: 1, bitFlags: FL.CIVIL }), b = spawn(s, { gridX: 18, gridY: 10, faction: 1, bitFlags: FL.CIVIL });
+  const ra = { tx: 19, ty: 10 }, rb = { tx: 3, ty: 10 };
+  for (let k = 0; k < 80; k++) { s.tick++; Pa.stepPath(s, a, getNpc(s, a), ra, P0); Pa.stepPath(s, b, getNpc(s, b), rb, P0); }
+  assert(getNpc(s, a).gridX === 19 && getNpc(s, b).gridX === 3, 'croisement dans un couloir étroit ' + getNpc(s, a).gridX + '/' + getNpc(s, b).gridX);
+  const idle = spawn(s, { gridX: 10, gridY: 10, faction: 1, bitFlags: FL.CIVIL }); ra.tx = 4; ra.path = null; // badaud planté au milieu
+  for (let k = 0; k < 60; k++) { s.tick++; Pa.stepPath(s, a, getNpc(s, a), ra, P0); }
+  assert(getNpc(s, a).gridX === 4, 'le badaud laisse passer');
+  const o = createWorldState(8); o.tick = 50; M.collide.installCollide(o, M.grid.getCell); o.cellAt = () => 0; // attroupement en plein champ
+  const h = spawn(o, { gridX: 0, gridY: 0, faction: 0, bitFlags: FL.PLAYER }); o.playerIdx = h;
+  const ring = []; for (let dx = -1; dx <= 1; dx++) for (let dy = -1; dy <= 1; dy++) if (dx || dy) ring.push(spawn(o, { gridX: 10 + dx, gridY: 10 + dy, faction: 1, bitFlags: FL.CIVIL }));
+  const c = spawn(o, { gridX: 10, gridY: 10, faction: 1, bitFlags: FL.CIVIL }), rc = { tx: 16, ty: 10 }, H = getNpc(o, h);
+  for (let k = 0; k < 40; k++) { o.tick++; Pa.stepPath(o, c, getNpc(o, c), rc, H); }
+  assert(getNpc(o, c).gridX === 16, 'sort du milieu d\'un attroupement');
+  const cells = new Set(); for (let j = 0; j < o.npcCount; j++) { const n = getNpc(o, j); assert(!cells.has(n.gridX * 999 + n.gridY), 'jamais deux sur une case'); cells.add(n.gridX * 999 + n.gridY); }
+  setNpc(o, h, { gridX: 7, gridY: 10 }); const v = Cr.makeWay(o, h, 8, 10) || Cr.makeWay(o, h, 9, 10); // le héros fend la foule
+  assert(v === null || v === 'aside' || v === 'swap', 'héros : pardon');
+  const q = spawn(o, { gridX: 30, gridY: 30, faction: 1, bitFlags: FL.CIVIL }); setNpc(o, h, { gridX: 29, gridY: 30 });
+  for (const [x, y] of [[30, 29], [30, 31], [31, 29], [31, 30], [31, 31]]) spawn(o, { gridX: x, gridY: y, faction: 1, bitFlags: FL.CIVIL }); // q coincé
+  assert(Cr.makeWay(o, h, 30, 30) === 'aside' || getNpc(o, h).gridX === 30, 'coincé : s\'écarte ou échange');
+  const bd = spawn(o, { gridX: 50, gridY: 50, faction: 2, bitFlags: FL.HOSTILE }), z = spawn(o, { gridX: 52, gridY: 50, faction: 1, bitFlags: FL.CIVIL | FL.ASLEEP });
+  setNpc(o, h, { gridX: 49, gridY: 50 }); assert(!Cr.makeWay(o, h, 50, 50), 'on ne bouscule pas un bandit');
+  setNpc(o, h, { gridX: 51, gridY: 50 }); assert(!Cr.makeWay(o, h, 52, 50) && getNpc(o, z).gridX === 52, 'ni un dormeur'); assert(bd >= 0 && q >= 0, 'spawn');
+  const w = spawn(o, { gridX: 60, gridY: 60, faction: 1, bitFlags: FL.CIVIL }), u = spawn(o, { gridX: 61, gridY: 60, faction: 1, bitFlags: FL.CIVIL });
+  assert(Cr.makeWay(o, w, 61, 60) && !Cr.canYield(o, w, u), 'pas de ping-pong juste après avoir cédé');
+});
 await test('Escouade : ordres aux recrues (suivre, tenir, aller à, attaquer, protéger, repli, attitudes)', async () => {
   const Sq = await import(SRC + 'squad.js'), Q = await import(SRC + 'interact_npc.js'), Bt = await import(SRC + 'interact_beast.js'), Cb = await import(SRC + 'combat.js');
   assert(!/three|document\.|window\./.test(await src('squad')), 'squad.js pur');
@@ -627,6 +657,17 @@ await test('Tactile : le doigt vise l\'entité (tolérance), sinon la case du re
   assert(pk.kind === 'cell' && pk.x === 15 && pk.y === 10, 'relief suivi ' + pk.x + ',' + pk.y);
   setNpc(s, 1, { bitFlags: FL.ALIVE | FL.HOSTILE }); assert(T.tapIntent(s, { kind: 'npc', idx: 1 }).kind === 'attack', 'hostile = attaque (2 taps)');
 });
+await test('Routes lisibles : chaussée large, accotements dégagés, jalons, sentiers vers les lieux', () => {
+  const T = M.settlement, TC = T.TC, at = M.settle_grid.at, R = M.road_marks.ROAD_MARKS;
+  for (const r of T.ROADS) { // largeur : nb de cases de route sur la perpendiculaire au milieu du tracé
+    const i = (r.cells.length >> 2) * 2, dx = r.cells[i + 2] - r.cells[i - 2], dy = r.cells[i + 3] - r.cells[i - 1], l = Math.hypot(dx, dy), nx = -dy / l, ny = dx / l;
+    let w = 0; for (let o = -3; o <= 3; o += 0.5) { const c = at(r.cells[i] + nx * o, r.cells[i + 1] + ny * o); if (c === TC.ROAD) w++; }
+    assert(w >= (r.wide ? 5 : 3), r.a + '-' + r.b + ' largeur ' + w);
+  }
+  assert(R.length >= 8 && R.every((t) => Object.values(t.batch).every((l) => l.every((p) => at(p.x, p.y) <= TC.CLEAR))), 'jalons hors chaussée ' + R.length);
+  const keys = new Set(R.flatMap((t) => Object.keys(t.batch))); assert(keys.has('prop_lantern') && keys.has('pillar_broken') && keys.has('rubble_pile'), 'bornes + lanternes + cairns');
+  for (const x of M.settle_sites.SITES.filter((q) => q.path)) assert(x.path.length >= 6 && x.props.some((p) => p.k === 'signpost'), x.key + ' sentier + poteau');
+});
 await test('Villes : bourgs organiques, lieux dans leur quartier, routes reliées, habitants', () => {
   const T = M.settlement, g = M.grid.createChunkCache(9, 36), L = M.data_world.LOCATIONS, TC = T.TC;
   const city = T.SETTLEMENTS.find((t) => t.kind === 'city'); assert(city && city.walls.filter((w) => w.k === 'gate').length >= 3, 'ville fortifiée + portes');
@@ -739,6 +780,30 @@ await test('Corrélation : outils, fouille, feu, dépouille au couteau', async (
   const g = Lo.gainLoot(s, p, () => G.interact(s, null, it)); assert(g.items.meat >= 1 && g.items.pelt >= 1 && !s.ext[p].inv.meat, 'viande + peau dans la fenêtre de fouille');
   const st = { uid: 2, kind: 'campfire', x: 5, y: 6, mine: 1, owner: p }; s.structures.push(st);
   const f = Lo.gainLoot(s, p, () => { s.ext[p].inv.campfire = 1; return 'ok'; }); assert(f.items.campfire === 1, 'feu ramassé visible dans la fenêtre');
+});
+await test('Panneaux : lire le lieu, les routes, poser un objectif', async () => {
+  const Sg = await import(SRC + 'signpost.js'), G = await import(SRC + 'gameplay.js'), Md = await import(SRC + 'map_data.js');
+  assert(!/three|document\.|window\./.test(await src('signpost')), 'signpost pur');
+  const L = Sg.signposts(); assert(L.length >= 5 && L.every((g) => g.dests.length), 'panneaux de bourgs, carrefour, relais, tous indiquent un lieu');
+  const g = L.find((q) => q.host && q.host.key === 'brumeval'); assert(g && g.dests.filter((d) => d.by === 'road').length >= 2 && !g.dests.some((d) => d.key === 'brumeval'), 'Brumeval : routes vers les voisins, pas vers soi');
+  const s = createWorldState(7); s.blocked = () => false; const p = spawn(s, { gridX: g.x + 1, gridY: g.y, bitFlags: FL.PLAYER }); s.playerIdx = p;
+  const it = G.findInteraction(s); assert(it && it.kind === 'sign' && /Brumeval/.test(it.text) && it.menu.length === g.dests.length, 'panneau à portée : lecture');
+  assert(/km|m/.test(it.menu[0].label) && / (N|NE|E|SE|S|SO|O|NO) /.test(it.menu[0].label), 'cap + distance');
+  const d = g.dests[0], txt = G.interact(s, null, Object.assign({}, it, { opt: 'go_' + d.key }));
+  assert(Md.getWaypoint(s).name === d.name && txt.includes(d.name), 'destination choisie = objectif suivi');
+  assert(Sg.compass(0, 0, 0, -5).dir === 'Nord' && Sg.compass(0, 0, 5, 5).dir === 'Sud-Est', 'boussole 8 caps');
+});
+await test('Liaison foule / panneaux / routes : sentier nommé à l\'embranchement, on se range sur la chaussée', async () => {
+  const Sg = await import(SRC + 'signpost.js'), St = await import(SRC + 'settle_sites.js');
+  const forks = Sg.signposts().filter((g) => g.fork); assert(forks.length >= 1, 'poteaux d\'embranchement lus (routes -> panneaux)');
+  for (const g of forks) { const t = St.SITES.find((q) => q.key === g.fork.key), d = g.dests[0];
+    assert(d.key === t.key && d.by === 'path' && d.len >= Math.hypot(t.x - g.x, t.y - g.y) * 0.9 && g.dests.some((q) => q.by === 'road'), 'sentier d\'abord, puis la route : ' + t.key);
+    assert(/Sentier vers/.test(Sg.readSign(g).text) && !g.host, 'pas de « Ici » trompeur à l\'embranchement'); }
+  const s = createWorldState(9); s.tick = 10; M.collide.installCollide(s, M.grid.getCell); s.cellAt = (x, y) => (y === 10 || y === 11 ? 2 : 0); // route de 2 cases
+  const w = spawn(s, { gridX: 9, gridY: 11, faction: 1, bitFlags: FL.CIVIL }), o = spawn(s, { gridX: 10, gridY: 11, faction: 1, bitFlags: FL.CIVIL });
+  const r = M.crowd.sideStep(s, o, w); assert(r && r[0] === 10 && r[1] === 10, 'le passant se range sur la route, pas dans le fossé ' + r);
+  s.cellAt = () => 0; const o2 = spawn(s, { gridX: 30, gridY: 30, faction: 1, bitFlags: FL.CIVIL }), w2 = spawn(s, { gridX: 29, gridY: 30, faction: 1, bitFlags: FL.CIVIL });
+  assert(M.crowd.sideStep(s, o2, w2), 'hors route : pas de côté habituel');
 });
 const ok = results.filter((r) => r[0]).length;
 const lines = results.map((r) => (r[0] ? '✅ ' : '❌ ') + r[1] + (r[2] ? '\n   ' + r[2] : ''));
