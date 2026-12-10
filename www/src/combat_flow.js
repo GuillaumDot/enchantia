@@ -7,6 +7,7 @@ import { previewAction, execAction, endTurn, resolveDoorAction } from './combat.
 import { blockChance } from './combat_guard.js';
 import { drawCombatUi, combatLog, combatBanner, showAim } from './ui_combat.js';
 import { faceToward } from './loco.js';
+import { squadPlan } from './squad.js';
 
 const C = MATH_CAPS, FL = C.FLAGS, A = {}, B = {}, D = {};
 export const PACE = { start: 0.6, telegraph: 0.9, attack: 0.75, move: 0.3, step: 0.26, empty: 0.7, guard: 14 };
@@ -83,13 +84,14 @@ function playerPhase(app, F, cb) {
 function aiPhase(app, F, cur) {
   const s = app.state;
   if (F.phase === 'start') {
-    F.target = pickAiTarget(s, cur); F.n = 0;
+    F.plan = squadPlan(s, cur); F.target = F.plan ? F.plan.target : pickAiTarget(s, cur); F.n = 0; // recrue : suit son ordre (squad.js)
+    if (F.plan && F.plan.flee) { s.events.push({ t: 'squad_flee', idx: cur, tick: s.tick }); F.phase = 'act'; F.t = PACE.move; return F; }
     if (F.target < 0) { endTurn(s); return F; }
     const me = getNpc(s, cur, A), t = getNpc(s, F.target, B), pv = previewAction(s, cur, { kind: 'attack', targetIdx: F.target, part: 0 });
     s.events.push({ t: 'intent_ai', a: cur, d: F.target, kind: pv.reason === 'range' ? 'approach' : 'attack', hit: pv.hit, dist: cheb(me, t), tick: s.tick });
     F.phase = 'act'; F.t = PACE.telegraph; return F;
   }
-  const r = ++F.n > PACE.guard ? 'done' : aiStep(s, cur, F.target);
+  const r = ++F.n > PACE.guard ? 'done' : F.plan ? squadPlan.step(s, cur, F.plan) : aiStep(s, cur, F.target);
   if (r === 'done') { endTurn(s); return F; }
   F.t = r === 'move' ? PACE.move : PACE.attack; return F;
 }

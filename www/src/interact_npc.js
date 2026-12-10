@@ -74,7 +74,8 @@ export function npcChoices(s, i, mode = 'root') {
   else if (QUESTS[r] && !(e.questDay >= s.day)) out.push({ k: 'work', label: 'Tu as du travail ?' });
   if (STOCK[r]) out.push({ k: 'trade', label: 'Commercer' });
   if (r === 'priest') out.push({ k: 'heal', label: 'Soigne mes plaies (6 c)', off: p.hp >= p.maxHp });
-  if (e.follow) out.push({ k: 'stay', label: 'Attends-moi ici.' });
+  if (e.follow) out.push(e.order === 'hold' || e.order === 'goto' ? { k: 'come', label: 'Suis-moi.' } : { k: 'stay', label: 'Attends-moi ici.' }, { k: 'dismiss', label: 'Tu es libre, merci.' });
+  else if (e.hired) out.push({ k: 'come', label: 'Reviens avec moi.' });
   else if (HIRE[r]) out.push({ k: 'hire', label: `Rejoins-moi (${HIRE[r]} c)`, off: p.copper < HIRE[r] });
   out.push({ k: 'way', label: 'Où trouver un lieu habité ?' });
   if (GIFTS.some((g) => me.inv[g] > 0)) out.push({ k: 'gift', label: 'Offrir un présent' });
@@ -142,7 +143,12 @@ export function npcChoose(s, i, k) {
     e.follow = 1; e.hired = s.day;
     return { text: 'Entendu. Je te suis. Montre-moi le chemin.', close: true };
   }
-  if (k === 'stay') { e.follow = 0; setNpc(s, i, { faction: 1, bitFlags: n.bitFlags | FL.CIVIL }); return { text: 'Je t\'attends ici. Ne tarde pas.' }; }
+  if (k === 'stay') { e.order = 'hold'; e.ax = n.gridX; e.ay = n.gridY; return { text: 'Je t\'attends ici. Ne tarde pas.', close: true }; }
+  if (k === 'come') {
+    if (!e.follow && followers(s) >= MAX_FOLLOW) return { text: 'Tu as déjà trop de monde avec toi.' };
+    e.follow = 1; e.order = 'follow'; setNpc(s, i, { faction: 0, bitFlags: n.bitFlags & ~FL.CIVIL }); return { text: 'J\'arrive.', close: true };
+  }
+  if (k === 'dismiss') { e.follow = 0; e.hired = 0; e.order = null; setNpc(s, i, { faction: 1, bitFlags: n.bitFlags | FL.CIVIL }); return { text: 'Bonne route. Tu sais où me trouver.', close: true }; }
   if (k === 'way') return { text: nearestPlace(s, n) };
   if (k === 'gift') {
     const me = ext(s, s.playerIdx), g = GIFTS.find((x) => me.inv[x] > 0), r2 = courtNpc(s, s.playerIdx, i, g);
