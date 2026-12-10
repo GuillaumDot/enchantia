@@ -1,5 +1,6 @@
 /* www/ui.css — Interface v3 « RPG mobile gothique » (inspirations : Diablo Immortal, Baldur's Gate, Gothic, Kenshi).
    Règles : cibles ≥ 44 pt, actions sous le pouce droit, coin bas-gauche réservé au joystick, safe-area iPhone partout. */
+[hidden] { display: none !important; } /* un élément masqué ne doit jamais capter les touchers (ex. dialogue fermé en display:flex) */
 :root { --gold: #c9a45c; --gold-hi: #f0d28a; --iron: #2b2622; --iron-hi: #4a3f33; --blood: #8e1b14; --blood-hi: #d8432c; --stam: #c98a2a;
   --pad-t: max(8px, var(--sat)); --pad-b: max(10px, var(--sab)); --pad-l: max(12px, var(--sal)); --pad-r: max(12px, var(--sar));
   --panel: linear-gradient(180deg, rgba(30,25,21,.94), rgba(11,9,8,.94)); --edge: 0 0 0 1px #000, inset 0 0 0 1px rgba(201,164,92,.25), 0 4px 12px rgba(0,0,0,.7); }

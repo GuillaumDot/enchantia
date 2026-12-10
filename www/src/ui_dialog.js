@@ -9,7 +9,7 @@ const ROLE_FR = { guard: 'Garde', scout: 'Éclaireur', scholar: 'Érudit', pries
   merchant: 'Marchand', beggar: 'Mendiant', child: 'Enfant', wanderer: 'Vagabond', bandit: 'Brigand', raider_bow: 'Pillard', cultist: 'Cultiste', warlord: 'Chef de guerre' };
 const CSS = `.dlg{position:fixed;left:50%;bottom:max(14px,env(safe-area-inset-bottom));transform:translate(-50%,12px);opacity:0;width:min(600px,70vw);z-index:30;
 background:linear-gradient(#2a2016f0,#120d09f4);border:2px solid #8a6a42;border-radius:10px;box-shadow:0 8px 28px #000d,inset 0 0 22px #0009;color:#f3e2c0;
-font:15px Georgia,serif;padding:10px 14px 10px;transition:opacity .2s,transform .2s;pointer-events:auto;max-height:62vh;display:flex;flex-direction:column}.dlg.on{opacity:1;transform:translate(-50%,0)}
+font:15px Georgia,serif;padding:10px 14px 10px;transition:opacity .2s,transform .2s;pointer-events:auto;max-height:62vh;display:flex;flex-direction:column}.dlg.on{opacity:1;transform:translate(-50%,0)}.dlg:not(.on){pointer-events:none}.dlg[hidden]{display:none}
 .dlg h4{margin:0 0 4px;font-size:16px;color:#f0c060;letter-spacing:.5px}.dlg h4 small{color:#a8926e;font-weight:normal;margin-left:8px;font-size:13px}
 .dlg h4 em{float:right;font-style:normal;font-size:13px;color:#d8a850}.dlg p{margin:0 0 8px;min-height:2.6em;line-height:1.35}
 .dlg .ch{display:flex;flex-wrap:wrap;gap:6px;overflow-y:auto}
@@ -54,6 +54,7 @@ function render(app, D) {
 }
 
 function pick(app, D, k) {
+  if (!D.src) return null; // dialogue déjà fermé (bouton fantôme)
   D.asked.add(k);
   const r = D.src.pick(k) || {};
   if (r.mode) D.mode = r.mode;
