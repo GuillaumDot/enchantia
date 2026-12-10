@@ -1,7 +1,8 @@
 // www/src/gameplay.js — Boucle d'exploration : détection furtive (posture, nuit, course), embuscades, action contextuelle (Parler/Attaquer/Dépecer/Fouiller).
 // Inspirations : furtivité accroupie et œil de détection (Gothic), pause tactique à l'embuscade (Baldur's Gate), fatigue de course (Kenshi).
 import { MATH_CAPS } from './data_world.js';
-import { getNpc, hash2D } from './state.js';
+import { getNpc, setNpc, hash2D } from './state.js';
+import { zoneAt } from './biome.js';
 import { getCell } from './grid.js';
 import { enterCombat, previewAction, execAction, butcherCarcass } from './combat.js';
 import { inspectSecretSite } from './explore.js';
@@ -29,6 +30,8 @@ export function detectionRadius(s, posture = 0, sprint = false) {
 
 // Jauge d'alerte 0..1 (œil). Retourne { alert, combat } ; combat = true si l'embuscade vient de se déclencher.
 export function stepAwareness(s, st, dt, sprint = false) {
+  const pz = getNpc(s, s.playerIdx, P); // région Z1-Z4 = position (anneaux de biome.js) ; Z5 reste réservée au Pont
+  if (s.grid && pz.zone < 5) { const z = zoneAt(s.grid.seed, pz.gridX, pz.gridY, pz.zone); if (z !== pz.zone) setNpc(s, s.playerIdx, { zone: z }); }
   st.calm = Math.max(0, (st.calm || 0) - dt);
   if (s.combat) { st.wasCombat = true; st.alert = 0; return { alert: 0, combat: false }; }
   if (st.wasCombat) { st.wasCombat = false; st.calm = CALM_S; }

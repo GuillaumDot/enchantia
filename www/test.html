@@ -23,7 +23,7 @@ const ALL = [...CORE, 'main', 'sim_worker', 'lan', 'save', 'native_bridge', 'ren
 const EXPORTS = {
   main: 'appState startGame resumeFromSleep pauseGpuForMenu', sim_worker: 'genMacroWorld stepOffscreenLod1',
   state: 'createWorldState getNpc setNpc dispatchIntent getRenderSnapshot drainSimEvents recordWeaponUse recordSpellUse createPrng hash2D nextItemUid NPC_STRIDE_64',
-  biome: 'BIOME BIOME_NAMES fbm sampleBiome treeChance treeSpecies',
+  biome: 'BIOME BIOME_NAMES fbm sampleBiome treeChance treeSpecies zoneAt',
   grid: 'createChunkCache getCell setCell getCover isFlanking stepElements checkClearance',
   data_world: 'MATH_CAPS ASSET_MANIFEST SOUND_MANIFEST RIG_SPEC QUALITY_TIERS CLASSES LOCATIONS CROPS ORES LIVESTOCK WATERCRAFT LAWS TRAPS EVENTS MILESTONES I18N',
   data_gear: 'LEGENDARIES RECIPES WEAPON_MATRIX ARMOR_MATRIX SPELL_MATRIX ALCHEMY_MATRIX COOKING_MATRIX PERKS SYNERGIES BEAST_TRAITS',
@@ -133,7 +133,7 @@ await test('Sprint 2 : GridCell4B, LRU 16, clairance, grisou', () => {
   assert(ev.some((e) => e.t === 'explosion'), 'explosion grisou');
   assert(typeof M.grid.checkClearance(g, 0, 0, 3) === 'boolean' && M.grid.isFlanking(0, -1, 0, 0, 0));
 });
-await test('Biomes : 6 biomes, déterminisme, clairières, forêts traversables', () => {
+await test('Biomes : 6 biomes, rivières, climat, zones, relief, clairières, forêts traversables', () => {
   const B = M.biome, a = {}, seen = new Set(); let occ = 0, land = 0;
   for (let y = -150; y < 150; y += 3) for (let x = -150; x < 300; x += 3) { B.sampleBiome(5, x, y, a); seen.add(a.b); assert(B.sampleBiome(5, x, y).f === a.f, 'déterminisme'); }
   assert(seen.size === 6, 'biomes ' + [...seen]);
@@ -142,6 +142,15 @@ await test('Biomes : 6 biomes, déterminisme, clairières, forêts traversables'
   for (let y = 0; y < 120; y++) for (let x = 0; x < 120; x++) { const v = M.grid.getCell(g, x, y); if ((v & 15) !== 4) { land++; occ += (v >> 20) & 1; } }
   assert(occ / land > 0.05 && occ / land < 0.3, 'densité arbres ' + (occ / land).toFixed(2));
   assert(M.grid.createChunkCache(5, 16) && M.grid.getCell(M.grid.createChunkCache(5, 16), 77, 33) === M.grid.getCell(g, 77, 33), 'grille déterministe');
+  let riv = 0, hiN = 0, hiF = 0, cold = 0, warm = 0, tc = 0, tw = 0;
+  for (let y = -300; y < 300; y += 4) for (let x = -300; x < 300; x += 4) {
+    B.sampleBiome(5, x, y, a); riv += a.rv; const d = Math.hypot(x, y);
+    if (d < 120) hiN += a.b === B.BIOME.HIGHLAND; else if (d > 330) hiF += a.b === B.BIOME.HIGHLAND;
+    if (a.e > 0.7) { cold++; tc += a.t; } else if (a.e < 0.4) { warm++; tw += a.t; }
+  }
+  assert(riv > 120, 'rivières ' + riv); assert(tc / cold < tw / warm - 0.15, 'altitude = plus froid');
+  assert(B.zoneAt(5, 0, 0) === 1 && B.zoneAt(5, 420, 0) === 4, 'zones en anneaux');
+  for (let y = 0; y < 120; y++) for (let x = 0; x < 120; x++) { const v = M.grid.getCell(g, x, y), h = (v >> 12) & 3, n = (M.grid.getCell(g, x + 1, y) >> 12) & 3; assert(Math.abs(h - n) <= 1, 'relief sans falaise ' + x + ',' + y); }
 });
 await test('Sprint 2 : Worker LOD1 déterministe (SingleWriter, deltas)', () => {
   const s = createWorldState(3); spawn(s, { gridX: 0, gridY: 0, bitFlags: FL.PLAYER }); spawn(s, { gridX: 200, gridY: 0 }); spawn(s, { gridX: 3, gridY: 0 });
