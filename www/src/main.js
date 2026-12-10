@@ -153,7 +153,7 @@ export async function startGame(mode = 'new') {
   app.hud = initHud($('hud'), {
     onMenu: () => openWindow(app, 'character'), onUndo: () => undoMove(s), onEndTurn: () => s.combat && myTurn(app) && endTurn(s),
     onAction: (k) => (/^(inv|map|craft|book)$/.test(k) ? openWindow(app, k) : k === 'attack' ? doAttack(app) : k === 'use' ? doUse(app) : k === 'wait' ? s.combat && myTurn(app) && endTurn(s) : myTurn(app) && execAction(s, s.playerIdx, { kind: k, targetIdx: s.playerIdx })),
-    onPosture: (p) => setNpc(s, s.playerIdx, { posture: p }), onOrders: () => openSquad(app),
+    onPosture: (p) => setNpc(s, s.playerIdx, { posture: p }), onOrders: () => openSquad(app), onDrawer: () => openSquad(app, false),
     onSelectMember: (i) => (i ? squadSelect(app, i) : openWindow(app, 'character'))
   });
   setTouchOffset(app.hud, s.settings.touchOffset ?? 36);

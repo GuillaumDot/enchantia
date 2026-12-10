@@ -47,7 +47,7 @@ export function initHud(root, h = {}) {
   const more = el('button', 'hud-mb hud-more', menu, '☰'); more.setAttribute('aria-label', 'Menu');
   hud.drawer = el('div', 'hud-drawer', tr); hud.drawer.hidden = true;
   const closeDrawer = () => { hud.drawer.hidden = true; more.classList.remove('on'); };
-  more.onclick = () => { hud.drawer.hidden = !hud.drawer.hidden; more.classList.toggle('on', !hud.drawer.hidden); };
+  more.onclick = () => { hud.drawer.hidden = !hud.drawer.hidden; more.classList.toggle('on', !hud.drawer.hidden); if (!hud.drawer.hidden && h.onDrawer) h.onDrawer(); }; // un seul panneau ouvert
   if (typeof document !== 'undefined') document.addEventListener('pointerdown', (e) => { if (!hud.drawer.hidden && !hud.photo && !tr.contains(e.target)) closeDrawer(); }, true); // toucher ailleurs = refermer
   hud.menuBtns = MENU.map(([key, label, icon]) => {
     const b = el('button', 'hud-dr', hud.drawer, label); b.style.setProperty('--ico', ico(icon));
