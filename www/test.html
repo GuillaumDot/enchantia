@@ -19,7 +19,7 @@ globalThis.__ENCHANTIA_TEST__ = true;
 const SRC = './src/';
 const CORE = ['state', 'biome', 'grid', 'data_world', 'data_gear', 'progression', 'combat', 'crafting', 'building', 'ecology', 'domain', 'explore', 'family', 'locations', 'life', 'settlement', 'settle_grid', 'settle_dress', 'settle_sites', 'town_life', 'town_solid', 'collide'];
 const ALL = [...CORE, 'gfx_town', 'main', 'sim_worker', 'lan', 'save', 'native_bridge', 'render3d', 'anim3d', 'ui_hud', 'ui_menus', 'ui_views', 'bridge_pvp',
-  'gfx_textures', 'gfx_materials', 'gfx_lighting', 'gfx_postfx', 'gfx_camera', 'gfx_cam_follow', 'gfx_title', 'gfx_props', 'asset_manifest', 'vfx3d', 'vfx_physics', 'vfx_text', 'fx_router', 'anim_blend', 'audio', 'gfx_perf', 'input_move', 'gameplay', 'npc_look', 'gfx_human', 'gfx_flora', 'gfx_flora_bake', 'gfx_atmos', 'audio_amb', 'human_rig', 'human_anim', 'combat_flow', 'ui_combat', 'combat_guard', 'gfx_fire', 'interact', 'interact_fx', 'ui_dialog', 'loco', 'inventory', 'ui_inventory', 'ui_icons', 'craft_book', 'ui_craft', 'npc_routine', 'npc_barks', 'npc_life', 'map_data', 'ui_map', 'ui_compass', 'ui_inv_doll', 'ui_inv_drag', 'interact_env', 'interact_npc', 'interact_beast', 'tap_pick', 'human_pose', 'threat', 'threat_fx', 'ui_attack', 'squad', 'ui_squad'];
+  'gfx_textures', 'gfx_materials', 'gfx_lighting', 'gfx_postfx', 'gfx_camera', 'gfx_cam_follow', 'gfx_title', 'gfx_props', 'asset_manifest', 'vfx3d', 'vfx_physics', 'vfx_text', 'fx_router', 'anim_blend', 'audio', 'gfx_perf', 'input_move', 'gameplay', 'npc_look', 'gfx_human', 'gfx_flora', 'gfx_flora_bake', 'gfx_atmos', 'audio_amb', 'human_rig', 'human_anim', 'combat_flow', 'ui_combat', 'combat_guard', 'gfx_fire', 'interact', 'interact_fx', 'ui_dialog', 'loco', 'inventory', 'ui_inventory', 'ui_icons', 'craft_book', 'ui_craft', 'npc_routine', 'npc_barks', 'npc_life', 'map_data', 'ui_map', 'ui_compass', 'ui_inv_doll', 'ui_inv_drag', 'interact_env', 'interact_npc', 'interact_beast', 'tap_pick', 'human_pose', 'threat', 'threat_fx', 'ui_attack', 'squad', 'ui_squad', 'npc_path', 'wild_life'];
 const EXPORTS = {
   main: 'appState startGame resumeFromSleep pauseGpuForMenu', sim_worker: 'genMacroWorld stepOffscreenLod1',
   state: 'createWorldState getNpc setNpc dispatchIntent getRenderSnapshot drainSimEvents recordWeaponUse recordSpellUse createPrng hash2D nextItemUid NPC_STRIDE_64',
@@ -72,7 +72,7 @@ const EXPORTS = {
   combat_flow: 'PACE pickAiTarget aiStep myTurn combatMoveTo combatAim stepCombatFlow feedCombatEvents', ui_combat: 'combatName drawCombatUi combatBanner combatLog showAim', combat_guard: 'HELM_GUARD guardOf blockChance guardHit',
   inventory: 'ITEM_SLOTS itemInfo listInventory gearStats equipItem unequipSlot useItem dropItem grantStarterKit itemRarity compareItem setBelt useBelt beltState', ui_inventory: 'refreshPlayerMesh renderInventory', ui_icons: 'MAT_COLOR iconSvg', craft_book: 'CRAFT_CATS BENCH_FR labelOf whereOf recipeBook variantStatus listRecipes craftRecipe', ui_craft: 'renderCraft', gfx_fire: 'FIRE_ANCHORS createFire stepFire', ui_inv_doll: 'SLOT_FR renderDoll', ui_inv_drag: 'bindDrag',
   interact: 'seedStarterLoot findWorldObject useWorldObject', interact_fx: 'actInteract stepInteractFx', ui_dialog: 'openDialog closeDialog stepDialog',
-  npc_routine: 'scheduleAct stepNpcRoutines npcActivity', npc_barks: 'pickBark createBarks showBark stepBarks', npc_life: 'activityClip updateNpcLife',
+  npc_routine: 'scheduleAct stepNpcRoutines npcActivity', npc_path: 'occupied findPath stepPath', wild_life: 'WILD populateWild', npc_barks: 'pickBark createBarks showBark stepBarks', npc_life: 'activityClip updateNpcLife',
   map_data: 'PLACE_NAMES PLACE_ICONS PIN_KINDS wrapAngle bearingTo camBearing cellsToM fmtDist knownPlaces getWaypoint setWaypoint compassMarks cellColor', ui_map: 'renderWorldMap', ui_compass: 'initCompass updateCompass drawMiniOverlay',
   interact_env: 'itemName findEnvAction fireMenu useEnv', interact_npc: 'NAMES LINES nameOf followers npcChoices npcChoose', interact_beast: 'isCalm petName findBeastAction useBeast stepCompanions',
   tap_pick: 'TAP_TOL pickAt tapIntent handleTap stepTapAct',
@@ -613,7 +613,7 @@ await test('Villes : bourgs organiques, lieux dans leur quartier, routes reliée
   assert(T.SETTLEMENTS.every((t) => t.farms.every((f) => f.path && f.path.length >= 2)), 'chaque ferme reliée par un chemin');
   assert(T.SETTLEMENTS.filter((t) => t.kind !== 'cross').every((t) => t.lots.filter((l) => l.yard).length >= t.lots.length / 3), 'arrière-cours');
   const S = M.settle_sites.SITES; assert(S.length >= 4 && new Set(S.map((x) => x.kind)).size >= 4, 'lieux de regroupement ' + S.length);
-  for (const x of S) { const v = M.grid.getCell(g, x.camp ? x.camp[0] : x.x, x.camp ? x.camp[1] : x.y); assert(!((v >> 20) & 1) && ((v >> 10) & 3) !== 2, x.key + ' coeur dégagé'); }
+  for (const x of S) { const c = x.camp || [x.x, x.y], v = M.grid.getCell(g, c[0], c[1]), free = [[2, 0], [-2, 0], [0, 2], [0, -2]].some(([a, b]) => !((M.grid.getCell(g, c[0] + a, c[1] + b) >> 20) & 1)); assert(((v >> 10) & 3) !== 2 && free, x.key + ' coeur dégagé (feu solide, abords libres)'); }
   const sp = []; for (let i = 0; i < s.npcCount; i++) { const q = getNpc(s, i); for (const x of S) if (Math.hypot(q.gridX - x.x, q.gridY - x.y) <= x.r + 1) sp.push([x.kind, q.bitFlags & FL.HOSTILE]); }
   assert(sp.some((q) => q[0] === 'inn') && sp.filter((q) => q[0] === 'bandit').every((q) => q[1]) && sp.some((q) => q[0] === 'bandit'), 'aubergiste + bandits hostiles');
 });
@@ -633,6 +633,54 @@ await test('Atelier : catalogue lisible, ingrédients manquants + où trouver, f
   assert(!B.craftRecipe(s, p, 'arrow').ok && s.events.some((e) => e.t === 'crafted'), 'plus de matière + événement');
   s.ext[p].inv.sage = 2; s.ext[p].inv.water = 1; const pt = B.listRecipes(s, p, 'potion').find((y) => y.r.id === 'potion_sage');
   assert(pt.st.ok && B.craftRecipe(s, p, 'potion_sage', pt.best).ok && s.ext[p].inv.potion_sage_water === 1, 'potion');
+});
+await test('Vie cohérente : foyers et familles, meutes et hardes, camps, sommeil chez soi, retour au foyer hors-champ', async () => {
+  const R = await import(SRC + 'npc_routine.js'), W = await import(SRC + 'wild_life.js'), Pa = await import(SRC + 'npc_path.js'), Lk = await import(SRC + 'npc_look.js'), Th = await import(SRC + 'threat.js');
+  const s = createWorldState(4242); M.collide.installCollide(s, M.grid.getCell); // collisions de la PR 45 : maisons et mobilier solides
+  const p = spawn(s, { gridX: 8, gridY: 8, bitFlags: FL.PLAYER }); s.playerIdx = p;
+  const nt = M.town_life.populateTowns(s), t0 = s.npcCount, nw = W.populateWild(s, 8, 8);
+  const at = {}; for (let i = 1; i < t0; i++) { const e = s.ext[i]; if (e.site) (at[e.site] || (at[e.site] = [])).push(i); }
+  for (const T of M.settle_sites.SITES) assert((at[T.key] || []).length >= 2, 'lieu habité ' + T.key);
+  for (const i of at.ecorcheurs) { const e = s.ext[i], n = getNpc(s, i); assert(n.bitFlags & FL.HOSTILE && e.den && Math.hypot(n.gridX - e.den[0], n.gridY - e.den[1]) < 9, 'bandit au repaire'); }
+  assert(at.relais.some((i) => s.ext[i].job === 'merchant' && s.ext[i].house) && at.haches.filter((i) => s.ext[i].cls === 5).length >= 2, 'aubergiste + bûcherons');
+  assert(nt >= 40 && nw >= 25, 'peuplé ' + nt + ' / ' + nw);
+  let couples = 0, kids = 0;
+  for (let i = 1; i < t0; i++) {
+    const e = s.ext[i], n = getNpc(s, i); assert(e.home && e.work && e.hearth && e.town !== undefined, 'ancres ' + i);
+    assert(!s.blocked(n.gridX, n.gridY), 'né hors des murs ' + i);
+    if (e.spouse != null && e.spouse > i) { const o = s.ext[e.spouse]; couples++; assert(o.spouse === i && o.sex !== e.sex && o.fam === e.fam && getNpc(s, e.spouse).householdId === n.householdId && n.bitFlags & FL.MARRIED, 'couple'); }
+    if (e.kin != null) { kids++; assert((n.ageLife & 7) < 3 && Lk.deriveNpcLook(n, e).skin === Lk.deriveNpcLook(getNpc(s, e.kin), s.ext[e.kin]).skin && Lk.npcRole(n, e) === 'child', 'enfant du foyer'); }
+  }
+  assert(couples >= 6 && kids >= 4, 'familles ' + couples + ' couples, ' + kids + ' enfants');
+  const packs = {};
+  for (let i = t0; i < s.npcCount; i++) {
+    const n = getNpc(s, i), e = s.ext[i]; assert(e.den && e.home, 'tanière ' + i);
+    assert(!(n.bitFlags & FL.CIVIL) || e.hearth, 'pas de villageois perdu dans les bois');
+    if (n.bitFlags & FL.BEAST) (packs[e.grp] || (packs[e.grp] = [])).push(n.beastVar);
+    if (n.bitFlags & FL.HOSTILE) assert(M.settlement.SETTLEMENTS.every((t) => Math.hypot(t.x - e.den[0], t.y - e.den[1]) > t.r + 20), 'brigands loin des bourgs');
+  }
+  const wolves = Object.values(packs).filter((g) => g[0] === 0);
+  assert(wolves.length >= 2 && wolves.every((g) => g.length >= 3 && g.every((v) => v === 0)), 'meutes de loups');
+  assert(s.structures.filter((m) => m.kind === 'campfire').length >= 3, 'feux de camp');
+  // loup : dort le jour à la tanière (pas une menace), chasse la nuit ; villageois : rentre dormir chez lui, ressort au matin
+  const q = createWorldState(5); q.blocked = (x, y) => y === 12 && x >= 9 && x <= 11; const pl = spawn(q, { gridX: 0, gridY: 0, bitFlags: FL.PLAYER }); q.playerIdx = pl;
+  const wolf = spawn(q, { gridX: 6, gridY: 3, faction: 3, bitFlags: FL.BEAST, beastVar: 0, stage: 1 }); q.ext[wolf] = { inv: {}, home: [3, 3], den: [3, 3], lead: -1 };
+  const vil = spawn(q, { gridX: 14, gridY: 10, faction: 1, bitFlags: FL.CIVIL, primaryDisc: 5 }); q.ext[vil] = { inv: {}, cls: 5, home: [10, 10], house: [10, 12], work: [14, 10], hearth: [10, 6] };
+  const run = (m, k) => { q.minute = m; for (let t = 0; t < k; t++) { q.tick++; R.stepNpcRoutines(q); } };
+  run(12 * 60, 150); let w = getNpc(q, wolf);
+  assert(w.bitFlags & FL.ASLEEP && Math.max(Math.abs(w.gridX - 3), Math.abs(w.gridY - 3)) <= 1 && !Th.isThreat(w, q, wolf), 'loup endormi le jour');
+  run(23 * 60, 200); w = getNpc(q, wolf); const v = getNpc(q, vil), a = R.npcActivity(q, vil);
+  assert(!(w.bitFlags & FL.ASLEEP) && R.npcActivity(q, wolf).act === 'hunt', 'loup chasse la nuit');
+  assert(a.inside && v.gridX === 10 && v.gridY === 12 && v.bitFlags & FL.ASLEEP, 'dort chez lui ' + JSON.stringify(a));
+  run(9 * 60, 200); assert(!R.npcActivity(q, vil).inside && getNpc(q, vil).gridX === 14, 'ressorti travailler');
+  // chemin autour d'un mur ; hors-champ : retour au foyer au lieu d'errer
+  const path = Pa.findPath(q, vil, 10, 14, 10, 10); assert(path.length >= 6 && path[path.length - 2] === 10 && path[path.length - 1] === 10, 'contourne le mur');
+  const anc = R.stepNpcRoutines.anchors(q); setNpc(q, vil, { gridX: 60, gridY: 10 });
+  const L1 = M.sim_worker.stepOffscreenLod1(q.npcBuf.slice(0), q.npcCount, 1, 10, 0, 0, anc), d = L1.deltas; let o = -1;
+  for (let k = 0; k < L1.n; k++) if (d[k * 6] === vil) o = k;
+  assert(o >= 0 && d[o * 6 + 1] === -1 && d[o * 6 + 2] === 0, 'rentre au foyer hors-champ');
+  q.rt[wolf].seen = -99; q.minute = 23 * 60; const z1 = R.stepNpcRoutines.sleeps(q, wolf, getNpc(q, wolf)); q.minute = 10 * 60;
+  assert(!z1 && R.stepNpcRoutines.sleeps(q, wolf, getNpc(q, wolf)), 'horaires hors bulle (loup nocturne)');
 });
 const ok = results.filter((r) => r[0]).length;
 const lines = results.map((r) => (r[0] ? '✅ ' : '❌ ') + r[1] + (r[2] ? '\n   ' + r[2] : ''));

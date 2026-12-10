@@ -1,0 +1,105 @@
+// www/src/wild_life.js — Vie sauvage et lieux de regroupement hors des bourgs (pur, 0 DOM/Three/aléa : tout dérive de la graine).
+// Meutes de loups en forêt (une louve dominante + la meute), hardes de cerfs dans les prés, laies et marcassins, ours solitaires
+// en altitude, camps de brigands près des routes (embuscades), camps de chasseurs en lisière. Chaque groupe a une tanière / un feu
+// (ext.den, ext.home, ext.hearth, ext.lead = chef suivi par les autres) : npc_routine en tire territoire, sommeil et déplacements.
+import { MATH_CAPS } from './data_world.js';
+import { dispatchIntent, setNpc, hash2D } from './state.js';
+import { checkClearance } from './grid.js';
+import { sampleBiome, BIOME } from './biome.js';
+import { SETTLEMENTS, ROADS, townCell } from './settlement.js';
+import { SITES } from './settle_sites.js';
+import { generateUniqueNpcProfile } from './progression.js';
+import { placeModule } from './building.js';
+
+const FL = MATH_CAPS.FLAGS, B = BIOME;
+// k : espèce / camp, v : beastVar (0 loup, 1 sanglier, 2 ours, 3 cerf), n : nb de groupes, d : distance au départ, sz : taille
+export const WILD = [
+  { k: 'stag', v: 3, n: 4, bio: [B.MEADOW, B.HEATH], d: [12, 150], sz: [2, 4] },
+  { k: 'boar', v: 1, n: 3, bio: [B.DEEPWOOD, B.MEADOW, B.MARSH], d: [18, 150], sz: [3, 4] },
+  { k: 'wolf', v: 0, n: 4, bio: [B.PINEWOOD, B.DEEPWOOD], d: [30, 170], sz: [3, 5] },
+  { k: 'bear', v: 2, n: 2, bio: [B.HIGHLAND, B.PINEWOOD, B.DEEPWOOD], d: [40, 180], sz: [1, 1] },
+  { k: 'bandit', n: 2, bio: [B.MEADOW, B.HEATH, B.PINEWOOD, B.DEEPWOOD], d: [28, 170], sz: [3, 5], road: [3, 18] },
+  { k: 'hunter', n: 2, bio: [B.PINEWOOD, B.DEEPWOOD, B.MEADOW], d: [16, 150], sz: [2, 2] }
+];
+const RING = [[0, 0], [1, 1], [-1, 1], [1, -1], [-1, -1], [2, 0], [-2, 0], [0, 2], [0, -2], [2, 2], [-2, 2], [2, -2]];
+const ext = (s, i) => s.ext[i] || (s.ext[i] = { perks: [], traits: [], inv: {}, gear: { weapon: 'fists', armor: null }, spells: {}, points: 0 });
+
+function roadDist(x, y) { // distance (cases) à la route la plus proche + la case de route elle-même
+  let bd = 1e9, bx = x, by = y;
+  for (const r of ROADS) for (let j = 0; j < r.cells.length; j += 2) { const d = Math.max(Math.abs(r.cells[j] - x), Math.abs(r.cells[j + 1] - y)); if (d < bd) { bd = d; bx = r.cells[j]; by = r.cells[j + 1]; } }
+  return [bd, bx, by];
+}
+
+// Emplacement de tanière / camp : biome voulu (assoupli après 50 essais), loin des bourgs et des autres groupes.
+function site(s, g, gi, sx, sy, dens) {
+  const o = {};
+  for (let t = 0; t < 240; t++) {
+    const h = hash2D(gi * 131 + t, g.k.length * 7 + gi, s.seed) >>> 0, x = -40 + (h % 200), y = -40 + ((h >>> 8) % 180), d = Math.hypot(x - sx, y - sy);
+    if (d < g.d[0] || d > g.d[1] || townCell(x, y)) continue;
+    if ([...SETTLEMENTS, ...SITES].some((T) => Math.hypot(T.x - x, T.y - y) < T.r + (g.k === 'bandit' ? 20 : 12))) continue; // ni dans un bourg ni sur un lieu (repaire, camp…)
+    if (dens.some((q) => Math.hypot(q[0] - x, q[1] - y) < 16)) continue;
+    if (t < 80 && !g.bio.includes(sampleBiome(s.seed, x, y, o).b)) continue;
+    let road = null;
+    if (g.road) { const [rd, rx, ry] = roadDist(x, y); if (rd < g.road[0] || rd > g.road[1]) continue; road = [rx, ry]; }
+    if (!checkClearance(s.grid, x, y, 2)) continue;
+    return { x, y, road };
+  }
+  return null;
+}
+
+function spawnAt(s, x, y, taken, npc) {
+  for (const [dx, dy] of RING) {
+    const xx = x + dx, yy = y + dy, k = xx * 4096 + yy;
+    if (taken.has(k) || (s.blocked && s.blocked(xx, yy)) || !checkClearance(s.grid, xx, yy, 1)) continue;
+    taken.add(k);
+    return dispatchIntent(s, { type: 'spawn', npc: { gridX: xx, gridY: yy, zone: 1, ...npc } });
+  }
+  return -1;
+}
+
+function group(s, g, gid, at, taken) {
+  const h = hash2D(at.x, at.y, s.seed ^ 0x3a17) >>> 0, size = g.sz[0] + (h % (g.sz[1] - g.sz[0] + 1)), den = [at.x, at.y], ids = [];
+  let fire = null;
+  if (g.k === 'bandit' || g.k === 'hunter') { // camp : feu au centre, couchages autour
+    fire = [at.x, at.y]; taken.add(at.x * 4096 + at.y);
+  }
+  for (let m = 0; m < size; m++) {
+    const lead = m === 0, hm = hash2D(gid, m, s.seed) >>> 0, a = (m / size) * Math.PI * 2, r = fire ? 2 : m ? 1 : 0;
+    const hx = Math.round(at.x + Math.cos(a) * r), hy = Math.round(at.y + Math.sin(a) * r);
+    let i;
+    if (g.v !== undefined) {
+      const young = !lead && (g.k === 'boar' || g.k === 'stag' ? m >= 2 || hm % 3 === 0 : hm % 4 === 0); // marcassins / faons / louveteaux
+      i = spawnAt(s, hx, hy, taken, { faction: 3, bitFlags: FL.BEAST, beastVar: g.v, stage: young ? 0 : 1, copper: 0 });
+      if (i < 0) continue;
+      if (young) setNpc(s, i, { hp: 45, maxHp: 45 });
+    } else {
+      const bandit = g.k === 'bandit';
+      i = spawnAt(s, hx, hy, taken, { faction: bandit ? 2 : 1, bitFlags: bandit ? FL.HOSTILE : FL.CIVIL, copper: 6 + (hm % 40) });
+      if (i < 0) continue;
+      generateUniqueNpcProfile(s, i);
+      const disc = bandit ? [0, 6, 7, 0, 7][m % 5] : 6;
+      setNpc(s, i, { primaryDisc: disc, level: bandit ? (lead ? 10 + (hm % 3) : 3 + (hm % 5)) : 4 + (hm % 4) });
+      s.ext[i].cls = disc;
+    }
+    const e = ext(s, i);
+    Object.assign(e, { den, home: [hx, hy], grp: gid, lead: ids.length ? ids[0] : -1 });
+    if (fire) { e.hearth = fire; e.work = at.road || [at.x + ((hm % 9) - 4) * 2, at.y + (((hm >>> 4) % 9) - 4) * 2]; }
+    ids.push(i);
+  }
+  if (fire && ids.length) placeModule(s, ids[0], 'campfire', fire[0], fire[1], { free: true });
+  return ids.length;
+}
+
+// Peuple la nature autour du départ (sx, sy). Retourne le nombre de créatures et de PNJ créés.
+export function populateWild(s, sx, sy) {
+  const taken = new Set([sx * 4096 + sy]), dens = [[sx, sy]];
+  let n = 0, gid = 1;
+  WILD.forEach((g, gi) => {
+    for (let k = 0; k < g.n; k++) {
+      const at = site(s, g, gi * 10 + k, sx, sy, dens);
+      if (!at) continue;
+      dens.push([at.x, at.y]); n += group(s, g, gid++, at, taken);
+    }
+  });
+  return n;
+}

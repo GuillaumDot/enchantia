@@ -74,7 +74,7 @@ function show(app, D, src, text) {
 export function openDialog(app, idx, greet) {
   const D = ui(app), s = app.state, n = getNpc(s, idx, N);
   D.idx = idx; app.talkIdx = idx;
-  return show(app, D, { title: nameOf(n), sub: ROLE_FR[roleOf(s, idx, n)] || '', at: null,
+  return show(app, D, { title: nameOf(n, s.ext[idx]), sub: ROLE_FR[roleOf(s, idx, n)] || '', at: null,
     list: (m) => npcChoices(s, idx, m), pick: (k) => npcChoose(s, idx, k) }, greet || LINES[hash2D(n.entityId, s.day, s.seed) % LINES.length]);
 }
 

@@ -3,6 +3,7 @@
 // grid.genCell pose le drapeau Occ (bit 20) sur ces cases : héros, PNJ et bêtes ne les traversent plus.
 // Jamais bloquant : rues, routes, portes de ville, case devant chaque porte (ancre des PNJ et des LOCATIONS).
 import { SETTLEMENTS, TC, townCell } from './settlement.js';
+import { SITES } from './settle_sites.js';
 
 const K = (x, y) => (((x & 0xffff) << 16) | (y & 0xffff)) >>> 0;
 const SOLID = new Set(), KEEP = new Set();
@@ -22,6 +23,11 @@ for (const t of SETTLEMENTS) {
   }
   for (const p of t.props) prop(p.k, p.x, p.y);
   for (const f of t.farms) { if (f.house) lot(f.house.x, f.house.y); for (const q of f.fence) prop('fence', q[0], q[1]); }
+}
+for (const t of SITES) { // auberge, cabane des bûcherons, feu, piles de bois, butin du repaire (settle_sites.js) ; postes des habitants libres
+  for (const l of t.lots) lot(l.x, l.y);
+  for (const p of t.props) prop(p.k, p.x, p.y);
+  for (const a of t.anchors) KEEP.add(K(a.x, a.y));
 }
 // Les rues, routes et portes restent praticables (un tonneau ne coupe jamais une ruelle d'une case).
 for (const k of [...SOLID]) { const x = (k >>> 16) << 16 >> 16, y = (k & 0xffff) << 16 >> 16, c = townCell(x, y); if (KEEP.has(k) || c === TC.STREET || c === TC.ROAD || c === TC.GATE) SOLID.delete(k); }

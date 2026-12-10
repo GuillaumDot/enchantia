@@ -1,6 +1,8 @@
-// www/src/town_life.js — Habitants des bourgs (pur, 0 DOM/Three) : un foyer par maison (porte côté rue = ancre « maison »
-// des routines PNJ), artisans devant leur atelier, fermiers à la ferme, un garde à chaque porte de la ville ; caravaniers au
-// carrefour, aubergiste, bûcherons, pèlerins et bandits dans les lieux de regroupement (settle_sites.js). Appelé à la création.
+// www/src/town_life.js — Habitants des bourgs (pur, 0 DOM/Three) : un foyer par maison (chef de famille + conjoint + enfants,
+// même nom de famille, enfants qui ressemblent au parent), métier lié au bâtiment (forgeron à la forge, prêtre au temple,
+// fermiers aux champs, marchands sur la place, gardes aux portes) ; caravaniers, aubergiste, bûcherons, pèlerins et bandits occupent les lieux
+// de settle_sites.js (repaire = tanière des bandits). Ancres persistantes dans ext : home (porte côté rue),
+// house (intérieur), work (+ wf point regardé), hearth (place du bourg), town. Lues par npc_routine.
 import { MATH_CAPS } from './data_world.js';
 import { dispatchIntent, setNpc, hash2D } from './state.js';
 import { generateUniqueNpcProfile } from './progression.js';
@@ -8,40 +10,104 @@ import { SETTLEMENTS } from './settlement.js';
 import { SITES } from './settle_sites.js';
 
 const FL = MATH_CAPS.FLAGS;
-// Métier (indice CLASSES -> rôle npc_look) : 0 guerrier = garde, 2 mage = érudit, 3 prêtre, 4 forgeron, 5 fermier, 6 chasseur, 7 voleur = marchand/mendiant
+// Métier (indice CLASSES -> rôle npc_look) : 0 garde, 2 érudit, 3 prêtre, 4 forgeron, 5 fermier, 6 chasseur, 7 marchand/mendiant
 const JOB = { smithy: 4, temple: 3, barracks: 0, prison: 0, tavern: 7, tavern_port: 7, black_market: 7, mill: 5, herbalist: 3, stable: 6, bathhouse: 7, cemetery: 3 };
-const TRADES = [5, 4, 7, 5, 2, 6, 7, 5];
-const CAP = { city: 12, village: 5, hamlet: 3 }; // dosé : chaque humain riggé coûte ~15 draw calls
+const TRADES = [5, 4, 7, 5, 2, 6, 5, 3, 5];
+const CAP = { city: 10, village: 5, hamlet: 3 }; // foyers par bourg : chaque humain riggé visible coûte ~15 draw calls
+const SURNAMES = ['Lefèvre', 'Meunier', 'Charron', 'Tisserand', 'Berger', 'Vasseur', 'Morel', 'Fournier', 'Dubois', 'Ferrand',
+  'Marchal', 'Chevrier', 'Pelletier', 'Lavandier', 'Roux', 'Delaunay'];
 
-function settle(s, x, y, disc, taken, host = 0, zone = 1) {
-  const k = x * 4096 + y; if (taken.has(k)) return -1; taken.add(k);
-  const h = hash2D(x, y, s.seed) >>> 0;
-  const idx = dispatchIntent(s, { type: 'spawn', npc: { gridX: x, gridY: y, faction: host ? 2 : 1, bitFlags: host ? FL.HOSTILE : FL.CIVIL, zone, copper: 8 + (h % 45) } });
-  if (!(idx >= 0)) return -1;
-  generateUniqueNpcProfile(s, idx);
-  setNpc(s, idx, { primaryDisc: disc }); if (s.ext[idx]) s.ext[idx].cls = disc;
-  if (disc === 0 && !host) setNpc(s, idx, { level: 6 + (h % 6) }); // gardes aguerris
-  if (host) setNpc(s, idx, { level: 4 + (h % 4) }); // bandits (le chef reçoit son niveau dans populateTowns)
-  return idx;
+const r2 = (p) => [Math.round(p[0]), Math.round(p[1])];
+const H = (s, x, y, k) => hash2D(x * 31 + k, y, s.seed) >>> 0;
+
+const RING9 = [[0, 0], [1, 0], [-1, 0], [0, 1], [0, -1], [1, 1], [-1, 1], [1, -1], [-1, -1]];
+// a : ancres (home/house/work/wf/hearth/town/den) + host (bandit hostile), zone, lvl. Jamais dans un mur ni une maison (collide.js).
+function settle(s, x, y, disc, taken, a) {
+  for (const [ox, oy] of RING9) { // case de départ libre la plus proche (deux habitants ne s'empilent jamais)
+    const xx = x + ox, yy = y + oy, k = xx * 4096 + yy;
+    if (taken.has(k) || (s.blocked && s.blocked(xx, yy))) continue;
+    taken.add(k);
+    const h = H(s, xx, yy, disc), host = !!a.host;
+    const idx = dispatchIntent(s, { type: 'spawn', npc: { gridX: xx, gridY: yy, faction: host ? 2 : 1, bitFlags: host ? FL.HOSTILE : FL.CIVIL, zone: a.zone || 1, copper: 8 + (h % 45) } });
+    if (!(idx >= 0)) return -1;
+    generateUniqueNpcProfile(s, idx);
+    setNpc(s, idx, { primaryDisc: disc }); const e = s.ext[idx]; e.cls = disc;
+    if (a.lvl || host || disc === 0) setNpc(s, idx, { level: a.lvl || (host ? 4 + (h % 4) : 6 + (h % 6)) }); // gardes aguerris, bandits
+    const free = !(s.blocked && s.blocked(x, y)); // ancre sur un décor (feu, étal) : le foyer est la case trouvée
+    Object.assign(e, { home: free ? [x, y] : [xx, yy], hearth: a.hearth, town: a.town, work: a.work || [x, y] });
+    if (a.wf) e.wf = a.wf; if (a.house) e.house = a.house; if (a.den) e.den = a.den;
+    if (disc === 7 && !host) e.job = 'merchant'; // étal / auberge : jamais mendiant (npc_look)
+    return idx;
+  }
+  return -1;
+}
+
+function nearest(list, x, y) { let b = null, bd = 1e9; for (const p of list) { const d = (p[0] - x) ** 2 + (p[1] - y) ** 2; if (d < bd) { bd = d; b = p; } } return b; }
+
+// Lieu de travail d'un métier dans le bourg t (le bâtiment du métier s'il existe, sinon le lieu naturel).
+function workOf(t, disc, lot, h, sites) {
+  if (lot && lot.loc && disc !== 0) return { work: lot.door, wf: [lot.x, lot.y] };
+  if (disc === 0) { const g = sites.gates[h % Math.max(1, sites.gates.length)]; return g ? { work: g } : { work: sites.plaza }; }
+  if (disc === 5 && t.farms.length) { const f = t.farms[h % t.farms.length]; return { work: r2([f.x, f.y]), wf: r2([f.x + Math.cos(f.a), f.y + Math.sin(f.a)]) }; }
+  if (disc === 4 && sites.smithy) return { work: sites.smithy.door, wf: [sites.smithy.x, sites.smithy.y] };
+  if (disc === 3 && sites.temple) return { work: sites.temple.door, wf: [sites.temple.x, sites.temple.y] };
+  if (disc === 7 && sites.stalls.length) { const st = sites.stalls[h % sites.stalls.length]; return { work: st, wf: sites.plaza }; }
+  if (disc === 6) { const a = (h % 628) / 100, d = t.r + 7; return { work: r2([t.x + Math.cos(a) * d, t.y + Math.sin(a) * d]) }; } // chasseur : lisière
+  return { work: sites.plaza, wf: sites.plaza };
+}
+
+function household(s, t, lot, taken, sites, hh) {
+  const h = H(s, lot.x, lot.y, 7), disc = JOB[lot.loc] ?? TRADES[h % TRADES.length], plaza = sites.plaza;
+  const base = { hearth: plaza, town: t.id, house: [Math.round(lot.x), Math.round(lot.y)] }, fam = SURNAMES[(h >>> 5) % SURNAMES.length];
+  const head = settle(s, lot.door[0], lot.door[1], disc, taken, { ...base, ...workOf(t, disc, lot, h >>> 9, sites) });
+  if (head < 0) return 0;
+  const he = s.ext[head], sex = disc === 0 ? 0 : (h >>> 12) % 100 < 28 ? 1 : 0, mem = [head];
+  Object.assign(he, { sex, fam }); setNpc(s, head, { householdId: hh });
+  if ((h >>> 3) % 100 < 70) { // conjoint : tient le foyer ou travaille aux champs
+    const job = 5, sp = settle(s, lot.door[0], lot.door[1], job, taken,
+      { ...base, ...((h >>> 16) & 1 ? { work: lot.door, wf: [lot.x, lot.y] } : workOf(t, job, null, h >>> 17, sites)) });
+    if (sp >= 0) {
+      Object.assign(s.ext[sp], { sex: 1 - sex, fam, spouse: head, age: Math.max(18, he.age + ((h >>> 20) % 11) - 5) }); he.spouse = sp; mem.push(sp);
+      setNpc(s, head, { bitFlags: FL.CIVIL | FL.ALIVE | FL.MARRIED }); setNpc(s, sp, { bitFlags: FL.CIVIL | FL.ALIVE | FL.MARRIED, householdId: hh });
+      const kids = (h >>> 22) % 3;
+      for (let k = 0; k < kids; k++) {
+        const c = settle(s, lot.door[0], lot.door[1], 5, taken, { ...base, work: lot.door });
+        if (c < 0) break;
+        const ce = s.ext[c]; Object.assign(ce, { fam, kin: k & 1 ? sp : head, sex: (h >>> (24 + k)) & 1, age: 5 + ((h >>> (26 + k)) % 9), parents: [head, sp] });
+        setNpc(s, c, { ageLife: ce.age < 11 ? 1 : 2, hp: 50, maxHp: 50, level: 1, householdId: hh });
+        (he.children || (he.children = [])).push(c); (s.ext[sp].children || (s.ext[sp].children = [])).push(c); mem.push(c);
+      }
+    }
+  }
+  return mem.length;
 }
 
 export function populateTowns(s) {
-  const taken = new Set(); let n = 0;
+  const taken = new Set(); let n = 0, hh = 1;
   for (const t of SETTLEMENTS) {
-    if (t.camp) for (let i = 0; i < 3; i++) if (settle(s, t.camp[0] + (i - 1) * 2, t.camp[1] + (i & 1 ? 2 : -2), [7, 7, 0][i], taken) >= 0) n++; // caravaniers au carrefour
+    if (t.camp) for (let i = 0; i < 3; i++) if (settle(s, t.camp[0] + (i - 1) * 2, t.camp[1] + (i & 1 ? 2 : -2), [7, 7, 0][i], taken, { hearth: t.camp, town: t.id, wf: t.camp }) >= 0) n++; // caravaniers au carrefour
     if (!CAP[t.kind]) continue;
+    const by = (k) => t.lots.find((l) => l.loc === k), plaza = [Math.round(t.x), Math.round(t.y) + 1];
+    const sites = { plaza, smithy: by('smithy'), temple: by('temple') || by('cemetery'), stalls: [],
+      gates: t.walls.filter((w) => w.k === 'gate').map((w) => r2([t.x + (w.x - t.x) * 0.86, t.y + (w.y - t.y) * 0.86])) };
+    if (t.market) for (let i = 0; i < 4; i++) { const a = i * Math.PI / 2 + 0.5, r = (t.kind === 'city' ? 4 : 2.6) - 2.2; sites.stalls.push(r2([t.x + Math.cos(a) * r, t.y + Math.sin(a) * r])); }
     const homes = [...t.lots.filter((l) => l.loc), ...t.lots.filter((l) => !l.loc)].slice(0, CAP[t.kind]);
-    homes.forEach((l, i) => { if (settle(s, l.door[0], l.door[1], JOB[l.loc] ?? TRADES[(hash2D(l.x, l.y, s.seed) >>> 0) % TRADES.length], taken) >= 0) n++; });
-    if (t.market) for (let i = 0; i < 2; i++) if (settle(s, Math.round(t.x) + (i ? -2 : 2), Math.round(t.y) + 1, 7, taken) >= 0) n++; // marchands sur la place
-    for (const f of t.farms) if (f.house && settle(s, Math.round(f.hay[0]), Math.round(f.hay[1]), 5, taken) >= 0) n++;
-    for (const w of t.walls) if (w.k === 'gate') { // garde posté juste à l'intérieur de la porte
-      const ix = Math.round(t.x + (w.x - t.x) * 0.86), iy = Math.round(t.y + (w.y - t.y) * 0.86);
-      if (settle(s, ix, iy, 0, taken) >= 0) n++;
+    for (const l of homes) { n += household(s, t, l, taken, sites, hh); hh = hh % 254 + 1; }
+    for (const f of t.farms) if (f.house) { // fermier qui vit à sa ferme
+      const home = r2(f.hay), i = settle(s, home[0], home[1], 5, taken, { hearth: plaza, town: t.id, house: [f.house.x, f.house.y], work: r2([f.x, f.y]), wf: r2([f.x + Math.cos(f.a), f.y + Math.sin(f.a)]) });
+      if (i >= 0) { s.ext[i].fam = SURNAMES[(H(s, f.house.x, f.house.y, 3) >>> 4) % SURNAMES.length]; n++; }
     }
+    if (t.kind !== 'hamlet') for (const g of sites.gates) if (settle(s, g[0], g[1], 0, taken, { hearth: plaza, town: t.id, work: g }) >= 0) n++; // garde posté à chaque porte
+    if (t.market) for (let i = 0; i < 2; i++) if (settle(s, plaza[0] + (i ? -2 : 2), plaza[1], 7, taken, { hearth: plaza, town: t.id, work: sites.stalls[i], wf: plaza }) >= 0) n++; // marchands ambulants
   }
-  for (const t of SITES) for (const a of t.anchors) { // aubergiste, bûcherons, pèlerins, bandits : chacun à son poste
-    const i = settle(s, a.x, a.y, a.disc, taken, a.host, t.zone);
-    if (i >= 0) { n++; if (a.lvl) setNpc(s, i, { level: a.lvl }); }
+  for (const t of SITES) { // aubergiste, palefrenier, bûcherons, pèlerins, bandits : chacun à son poste, veillée au feu du lieu
+    const fire = t.camp || [t.x, t.y], lot = t.lots[0], house = lot && t.kind !== 'bandit' ? [lot.x, lot.y] : null;
+    for (const a of t.anchors) {
+      const i = settle(s, a.x, a.y, a.disc, taken, { hearth: fire, town: t.id, work: [a.x, a.y], wf: fire, house, host: a.host, zone: t.zone, lvl: a.lvl,
+        den: a.host ? [t.x, t.y] : null }); // repaire = tanière : les bandits y patrouillent et y dorment
+      if (i >= 0) { n++; s.ext[i].site = t.key; }
+    }
   }
   return n;
 }
+populateTowns.SURNAMES = SURNAMES;
