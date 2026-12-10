@@ -35,7 +35,7 @@ function crashGuard() { // GlobalCrashGuard
     if (BENIGN.test(msg)) return;
     try { localStorage.setItem('enchantia.lastError', (msg + '\n' + (stack || '')).slice(0, 1500)); } catch (e) { /* stockage plein */ }
     const now = performance.now(); if (msg === last && now - lastT < 5000) return; last = msg; lastT = now; // pas de rafale à chaque frame
-    const t = $('toast'); if (t) { t.textContent = T.crash + ' (' + msg.slice(0, 90) + ')'; t.classList.add('on'); setTimeout(() => t.classList.remove('on'), 4500); }
+    const t = $('toast'); if (t) { t.textContent = T.crash; const d = document.createElement('small'); d.textContent = msg.slice(0, 90); t.appendChild(d); t.classList.add('on'); setTimeout(() => t.classList.remove('on'), 4500); }
     if (appState.state) saveLocalTlv(appState.state).catch(() => {});
   };
   window.addEventListener('error', (e) => { if (e.message || e.error) onErr(e.message || e.error, e.error && e.error.stack); });

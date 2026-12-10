@@ -8,7 +8,7 @@ const el = (tag, cls, parent, txt) => { const e = document.createElement(tag); i
 const ORDERS = ['Suivre', 'Tenir', 'Attaquer', 'Repli'], ORDER_ICON = ['flank', 'guard', 'attack', 'retreat'];
 const POSTURES = ['Debout', 'Accroupi', 'Couché'], POSTURE_ICON = ['icon_wait_v2', 'icon_wait_v3', 'ui_status_prone'];
 const PARTS = ['Torse', 'Tête', 'Bras G', 'Bras D', 'Jambe G', 'Jambe D'], PART_ICON = ['torso', 'head', 'arm', 'arm', 'leg', 'leg'];
-const MENU = [['inv', 'Sac', 'icon_bag'], ['map', 'Carte', 'icon_map_v3'], ['craft', 'Atelier', 'icon_craft'], ['book', 'Livre', 'icon_book']];
+const MENU = [['map', 'Carte', 'icon_map_v3'], ['craft', 'Atelier', 'icon_craft'], ['book', 'Livre', 'icon_book']]; // tiroir « Menu » ; Sac reste visible
 const NEEDS = [['hunger', 'Faim', '🍖'], ['thirst', 'Soif', '💧'], ['cold', 'Froid', '❄'], ['fatigue', 'Fatigue', '☾']];
 const ico = (name) => `url(./ui/${name}.webp)`;
 const iconBtn = (parent, cls, icon, label) => { const b = el('button', 'hud-ib ' + cls, parent); b.style.setProperty('--ico', ico(icon)); if (label) el('span', 'hud-ib-l', b, label); b.setAttribute('aria-label', label || cls); return b; };
@@ -40,17 +40,23 @@ export function initHud(root, h = {}) {
   for (let i = 0; i < 5; i++) el('i', '', hud.noise);
   hud.clock = el('div', 'hud-clock', top, '');
   hud.hint = el('div', 'hud-hint', root, '');
-  // Haut-droite : menus (icônes) + mini-carte ronde.
+  // Haut-droite : Sac + Menu (tiroir Carte/Atelier/Livre/Photo) + mini-carte ronde. Moins d'icônes à l'écran.
   const tr = el('div', 'hud-tr', root);
   const menu = el('div', 'hud-menu-bar', tr);
+  iconBtn(menu, 'hud-mb', 'icon_bag', 'Sac').onclick = () => h.onAction && h.onAction('inv');
+  const more = el('button', 'hud-mb hud-more', menu, '☰'); more.setAttribute('aria-label', 'Menu');
+  hud.drawer = el('div', 'hud-drawer', tr); hud.drawer.hidden = true;
+  const closeDrawer = () => { hud.drawer.hidden = true; more.classList.remove('on'); };
+  more.onclick = () => { hud.drawer.hidden = !hud.drawer.hidden; more.classList.toggle('on', !hud.drawer.hidden); };
+  if (typeof document !== 'undefined') document.addEventListener('pointerdown', (e) => { if (!hud.drawer.hidden && !hud.photo && !tr.contains(e.target)) closeDrawer(); }, true); // toucher ailleurs = refermer
   hud.menuBtns = MENU.map(([key, label, icon]) => {
-    const b = iconBtn(menu, 'hud-mb', icon, label);
-    b.onclick = () => h.onAction && h.onAction(key);
+    const b = el('button', 'hud-dr', hud.drawer, label); b.style.setProperty('--ico', ico(icon));
+    b.onclick = () => { closeDrawer(); if (h.onAction) h.onAction(key); };
     return b;
   });
   hud.menuBtn = hud.portraits[0]; // fiche personnage = toucher le portrait du héros
-  hud.photoBtn = iconBtn(menu, 'hud-mb hud-photo', 'ui_icon_photo', 'Photo');
-  hud.photoBtn.onclick = () => togglePhotoMode(hud);
+  hud.photoBtn = el('button', 'hud-dr hud-photo', hud.drawer, 'Photo'); hud.photoBtn.style.setProperty('--ico', ico('ui_icon_photo'));
+  hud.photoBtn.onclick = () => { if (!hud.photo) closeDrawer(); togglePhotoMode(hud); };
   const mm = el('button', 'hud-minimap', tr);
   hud.minimap = el('canvas', '', mm); hud.minimap.width = hud.minimap.height = 96;
   hud.mmDir = el('i', 'mm-dir', mm, '▲');
@@ -73,7 +79,7 @@ export function initHud(root, h = {}) {
   hud.orderBtn.onclick = () => showOrderWheel(hud, (o) => h.onOrder && h.onOrder(o));
   hud.undoBtn = iconBtn(cluster, 'hud-sat hud-undo', 'ui_undo_move', 'Annuler');
   hud.undoBtn.onclick = () => h.onUndo && h.onUndo();
-  hud.postureBtn = iconBtn(cluster, 'hud-main hud-posture', POSTURE_ICON[0], POSTURES[0]);
+  hud.postureBtn = iconBtn(cluster, 'hud-sat hud-posture', POSTURE_ICON[0], POSTURES[0]);
   hud.postureBtn.onclick = () => {
     hud.posture = (hud.posture + 1) % 3;
     hud.postureBtn.lastChild.textContent = POSTURES[hud.posture]; hud.postureBtn.style.setProperty('--ico', ico(POSTURE_ICON[hud.posture]));
@@ -95,7 +101,7 @@ export function updateHud(hud, v) {
   updateCompass(hud.cmp, v); hud.bearing = v.bearing || 0;
   setText(hud, 'clock', hud.clock, `J${v.day} ${String((v.minute / 60) | 0).padStart(2, '0')}:${String(v.minute % 60).padStart(2, '0')} ${v.weather || ''}`);
   const noise = Math.min(5, v.noise | 0);
-  if (hud.last.noise !== noise) { hud.last.noise = noise; [...hud.noise.children].forEach((c, i) => c.classList.toggle('on', i < noise)); }
+  if (hud.last.noise !== noise) { hud.last.noise = noise; hud.noise.classList.toggle('on', noise > 0); [...hud.noise.children].forEach((c, i) => c.classList.toggle('on', i < noise)); }
   (v.party || []).forEach((m, i) => {
     const p = hud.portraits[i]; if (!p) return;
     const info = p.children[1];
@@ -120,6 +126,7 @@ export function updateHud(hud, v) {
     });
   }
   setFlag(hud, 'fight', hud.root, 'in-combat', fight);
+  if (fight && hud.drawer && !hud.drawer.hidden && !hud.photo) hud.drawer.hidden = true;
   setText(hud, 'hint', hud.hint, v.hint || '');
 }
 
@@ -131,7 +138,8 @@ function heroStats(hud, s) {
   if (hud.last.sta !== sta) { hud.last.sta = sta; hud.stamina.style.width = sta; }
   NEEDS.forEach(([k], i) => { const lvl = (n[k] | 0) > 190 ? 2 : (n[k] | 0) > 128 ? 1 : 0; if (hud.last['nd' + i] !== lvl) { hud.last['nd' + i] = lvl; hud.needIcons[i].className = ['', 'warn', 'crit'][lvl]; } });
   const now = performance.now(); // mini-carte : 4 redessins / s (cône du regard caméra)
-  if (now - hud.mapT > 250 && renderCharcoalMap.mini) { hud.mapT = now; drawMiniOverlay(renderCharcoalMap.mini(hud.minimap, s, n), s, n, hud.bearing); hud.mmDir.style.rotate = hud.bearing.toFixed(3) + 'rad'; }
+  if (now - hud.mapT > 250 && renderCharcoalMap.mini) { hud.mapT = now; setFlag(hud, 'mates', hud.root, 'has-mates', Object.values(s.ext || {}).some((e) => e && e.follow)); // Ordres : seulement avec des recrues
+    drawMiniOverlay(renderCharcoalMap.mini(hud.minimap, s, n), s, n, hud.bearing); hud.mmDir.style.rotate = hud.bearing.toFixed(3) + 'rad'; }
 }
 
 function wheel(hud, items, onPick, cls) {

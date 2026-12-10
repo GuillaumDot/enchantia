@@ -16,12 +16,12 @@ const C = MATH_CAPS, FL = C.FLAGS, N = {}, P = {}, LONG = 0.45;
 const CSS = `.atk-b{position:absolute;display:flex;align-items:center;justify-content:center;padding:0;border-radius:50%;font-size:30px;color:#f3e2c0;touch-action:none}
 .atk-b .atk-l{position:absolute;left:50%;bottom:-7px;transform:translateX(-50%);font-size:10px;white-space:nowrap;padding:1px 5px;border-radius:3px;background:rgba(8,6,5,.92);border:1px solid #3a2f24}
 .atk-b .atk-n{position:absolute;top:-4px;right:-4px;font-size:10px;padding:1px 5px;border-radius:8px;background:#3a2810;border:1px solid #c9873a;color:#f0c060}
-.atk-b .atk-n:empty{display:none}.atk-b.off{opacity:.45;filter:grayscale(.7)}
-.atk-hit{right:96px;bottom:0;width:74px;height:74px;font-size:36px;border:3px solid #b8402a;background:radial-gradient(circle at 45% 35%,#5a1c12,#1a0a06 75%);
+.atk-b .atk-n:empty{display:none}.atk-b.off{opacity:.6;filter:grayscale(.8) brightness(.8)}
+.atk-hit{right:0;bottom:0;width:84px;height:84px;font-size:38px;border:3px solid #b8402a;background:radial-gradient(circle at 45% 35%,#5a1c12,#1a0a06 75%);
 box-shadow:0 0 0 2px #120e0b,0 0 14px rgba(216,67,44,.55),0 6px 16px rgba(0,0,0,.9)}
 .atk-hit.hot{animation:atk-p .5s ease-in-out infinite alternate}@keyframes atk-p{to{box-shadow:0 0 0 2px #120e0b,0 0 26px rgba(255,74,42,.95),0 6px 16px rgba(0,0,0,.9)}}
-.atk-use{right:12px;bottom:98px;width:58px;height:58px;border:2px solid #c9873a;background:radial-gradient(circle at 45% 35%,#3a2c1c,#120e0a 75%);box-shadow:0 0 0 2px #120e0b,0 6px 14px rgba(0,0,0,.9)}
-#hud .hud-order{right:180px}#hud.in-combat .hud-undo{left:-66px}#hud.in-combat .atk-b{display:none}`;
+.atk-use{right:14px;bottom:102px;width:56px;height:56px;border:2px solid #c9873a;background:radial-gradient(circle at 45% 35%,#3a2c1c,#120e0a 75%);box-shadow:0 0 0 2px #120e0b,0 6px 14px rgba(0,0,0,.9)}
+#hud.in-combat .hud-undo{left:-66px}#hud.in-combat .atk-b{display:none}`;
 
 const toast = (app, msg) => { const t = app.hud && app.hud.toast; if (!t || !msg) return; t.textContent = msg; t.classList.add('on'); clearTimeout(app.atkT); app.atkT = setTimeout(() => t.classList.remove('on'), 2200); };
 const alive = (s, i) => i >= 0 && (getNpc(s, i, N).bitFlags & FL.ALIVE) !== 0;
