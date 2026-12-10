@@ -1,4 +1,5 @@
 // www/src/main.js — Composition root : GlobalCrashGuard, boucle rAF Zéro-GC, ports (rendu, audio, UI, stockage, Worker).
+import { installCollide } from './collide.js';
 import { MATH_CAPS, I18N, CLASSES } from './data_world.js';
 import { createWorldState, getNpc, setNpc, dispatchIntent, getRenderSnapshot, drainSimEvents, hash2D } from './state.js';
 import { getCell, checkClearance } from './grid.js';
@@ -145,7 +146,7 @@ export async function startGame(mode = 'new') {
   const app = appState;
   let s = mode === 'resume' ? await loadLocalTlv() : null;
   if (!s) { s = createWorldState((Date.now() ^ 0x5eed) >>> 0); populate(s); } // graine seule source d'aléa, puis Mulberry32
-  s.blocked = (x, y) => { const v = getCell(s.grid, x, y); return ((v >> 20) & 1) === 1 || (v & 15) === 4; };
+  installCollide(s, getCell); // s.blocked : décor solide + êtres vivants + coins (collide.js)
   s.handlers.act = (st, it) => execAction(st, it.idx, it.act);
   app.state = s;
   app.ctx = initRenderer($('game'), { tier: s.settings.tier });
@@ -166,7 +167,7 @@ export async function startGame(mode = 'new') {
       app.lodBusy = false;
       if (e.data.cmd !== 'stepOffscreenLod1') return;
       const d = new Int16Array(e.data.deltas);
-      for (let i = 0; i < e.data.n; i++) { const o = i * 6, n = getNpc(s, d[o], N); if (n.bitFlags & (FL.COMBAT | FL.PLAYER) || d[o] === app.talkIdx || (s.ext[d[o]] && s.ext[d[o]].follow)) continue; setNpc(s, d[o], { gridX: n.gridX + d[o + 1], gridY: n.gridY + d[o + 2], hunger: n.hunger + d[o + 3], thirst: n.thirst + d[o + 4], fatigue: n.fatigue + d[o + 5] }); }
+      for (let i = 0; i < e.data.n; i++) { const o = i * 6, n = getNpc(s, d[o], N); if (n.bitFlags & (FL.COMBAT | FL.PLAYER) || d[o] === app.talkIdx || (s.ext[d[o]] && s.ext[d[o]].follow)) continue; const mv = (d[o + 1] || d[o + 2]) && !s.blocked(n.gridX + d[o + 1], n.gridY + d[o + 2], d[o]); setNpc(s, d[o], { gridX: n.gridX + (mv ? d[o + 1] : 0), gridY: n.gridY + (mv ? d[o + 2] : 0), hunger: n.hunger + d[o + 3], thirst: n.thirst + d[o + 4], fatigue: n.fatigue + d[o + 5] }); }
     };
   } catch (e) { app.worker = null; }
   buildMeshes(app);
