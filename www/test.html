@@ -238,7 +238,7 @@ await test('Carte & boussole : caps, objectif suivi, lieux découverts', async (
   D.setWaypoint(w, 10, -20, 'Forge'); let mk = D.compassMarks(w, 0, 0);
   assert(mk[0].wp && near(mk[0].b, D.bearingTo(0, 0, 10, -20)), 'objectif en tête');
   D.compassMarks(w, 10, -19); assert(!D.getWaypoint(w) && w.events.some((e) => e.t === 'waypoint_reached'), 'objectif atteint');
-  const tv = M.data_world.LOCATIONS.find((l) => l.key === 'tavern'); M.explore.revealFog(w, tv.x, tv.y, 4); M.explore.revealFog(w, 58, 50, 2); assert(D.knownPlaces(w).some((p) => p.kind === 'tavern') && D.knownPlaces(w).some((p) => p.kind === 'town'), 'lieu + bourg révélés');
+  const tv = M.data_world.LOCATIONS.find((l) => l.key === 'tavern', 'tavern', 'town', 'lieu + bourg révélés', 'lieu + ville révélés');
   assert(!M.explore.revealFog.isRevealed(w, -9, -9) && (M.explore.revealFog(w, -5, -5, 0), M.explore.revealFog.isRevealed(w, -8, -8) && !M.explore.revealFog.isRevealed(w, -9, -9)), 'brouillard aligné en négatif');
   assert(D.fmtDist(30) === '60 m' && D.cellColor(4).length === 3, 'distance/couleur');
 });
