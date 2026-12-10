@@ -19,7 +19,7 @@ import { stepDomains } from './domain.js';
 import { revealFog } from './explore.js'; import { stepNpcRoutines } from './npc_routine.js'; import { stepCompanions } from './interact_beast.js';
 import { stepLocations } from './locations.js'; import { populateTowns } from './town_life.js';
 import { stepClockAndWeather, stepAmbientLife, stepDemography, stepEvents, stepCoinValve, stepCorpseCleanup } from './life.js';
-import { stepChildrenGrowth } from './family.js';
+import { stepChildrenGrowth } from './family.js'; import { openSquad, squadSelect, updateSquadHud } from './ui_squad.js';
 import { saveLocalTlv, loadLocalTlv, exportSaveFile, importSaveFile, resolveSafeSpawn, resetCampaign, handleSuccession } from './save.js';
 import { hapticTap, unlockAudio, resolveSoundAsset, requestPersistentStorage, lockLandscape, deleteCloudAccount } from './native_bridge.js';
 
@@ -35,7 +35,7 @@ function crashGuard() { // GlobalCrashGuard
     if (BENIGN.test(msg)) return;
     try { localStorage.setItem('enchantia.lastError', (msg + '\n' + (stack || '')).slice(0, 1500)); } catch (e) { /* stockage plein */ }
     const now = performance.now(); if (msg === last && now - lastT < 5000) return; last = msg; lastT = now; // pas de rafale à chaque frame
-    const t = $('toast'); if (t) { t.textContent = T.crash + ' (' + msg.slice(0, 90) + ')'; t.classList.add('on'); setTimeout(() => t.classList.remove('on'), 4500); }
+    const t = $('toast'); if (t) { t.textContent = T.crash; const d = document.createElement('small'); d.textContent = msg.slice(0, 90); t.appendChild(d); t.classList.add('on'); setTimeout(() => t.classList.remove('on'), 4500); }
     if (appState.state) saveLocalTlv(appState.state).catch(() => {});
   };
   window.addEventListener('error', (e) => { if (e.message || e.error) onErr(e.message || e.error, e.error && e.error.stack); });
@@ -126,6 +126,7 @@ function hudView(app, p) {
   Object.assign(VIEW, { s, day: s.day, minute: s.minute, weather: ['☀', '🌫', '🌧', '⛈', '❄'][s.weather], bearing: -((app.ctx && app.ctx.rotA) || 0), noise: (p.fatigue >> 6) + (cb ? 2 : 0), inCombat: !!cb,
     ap: cb ? cb.ap[cb.slots.indexOf(s.playerIdx)] : 10, hint: s.tick < 600 ? T.hint_first : '' });
   VIEW.actions = cb ? ACTIONS : IDLE;
+  updateSquadHud(app, PARTY); // recrues dans l'équipe + badge d'ordre
   updateHud(app.hud, VIEW);
 }
 const ACTIONS = [{ key: 'attack', label: 'Attaquer', ap: 0, icon: 'ui_order_attack' }, { key: 'use', label: 'Utiliser', ap: 2, icon: 'icon_heal_v2' }, { key: 'tourniquet', label: 'Garrot', ap: 2 }, { key: 'heal', label: 'Soigner', ap: 2 }, { key: 'wait', label: 'Attendre', ap: 0 }];
@@ -152,7 +153,8 @@ export async function startGame(mode = 'new') {
   app.hud = initHud($('hud'), {
     onMenu: () => openWindow(app, 'character'), onUndo: () => undoMove(s), onEndTurn: () => s.combat && myTurn(app) && endTurn(s),
     onAction: (k) => (/^(inv|map|craft|book)$/.test(k) ? openWindow(app, k) : k === 'attack' ? doAttack(app) : k === 'use' ? doUse(app) : k === 'wait' ? s.combat && myTurn(app) && endTurn(s) : myTurn(app) && execAction(s, s.playerIdx, { kind: k, targetIdx: s.playerIdx })),
-    onPosture: (p) => setNpc(s, s.playerIdx, { posture: p })
+    onPosture: (p) => setNpc(s, s.playerIdx, { posture: p }), onOrders: () => openSquad(app), onDrawer: () => openSquad(app, false),
+    onSelectMember: (i) => (i ? squadSelect(app, i) : openWindow(app, 'character'))
   });
   setTouchOffset(app.hud, s.settings.touchOffset ?? 36);
   Object.assign(app, { pauseGpuForMenu, legacySound: (k) => resolveSoundAsset(k)(), setQuality: (q) => setQualityTier(app.ctx, q), setTouchOffset: (v) => setTouchOffset(app.hud, v),
@@ -164,7 +166,7 @@ export async function startGame(mode = 'new') {
       app.lodBusy = false;
       if (e.data.cmd !== 'stepOffscreenLod1') return;
       const d = new Int16Array(e.data.deltas);
-      for (let i = 0; i < e.data.n; i++) { const o = i * 6, n = getNpc(s, d[o], N); if (n.bitFlags & (FL.COMBAT | FL.PLAYER) || d[o] === app.talkIdx) continue; setNpc(s, d[o], { gridX: n.gridX + d[o + 1], gridY: n.gridY + d[o + 2], hunger: n.hunger + d[o + 3], thirst: n.thirst + d[o + 4], fatigue: n.fatigue + d[o + 5] }); }
+      for (let i = 0; i < e.data.n; i++) { const o = i * 6, n = getNpc(s, d[o], N); if (n.bitFlags & (FL.COMBAT | FL.PLAYER) || d[o] === app.talkIdx || (s.ext[d[o]] && s.ext[d[o]].follow)) continue; setNpc(s, d[o], { gridX: n.gridX + d[o + 1], gridY: n.gridY + d[o + 2], hunger: n.hunger + d[o + 3], thirst: n.thirst + d[o + 4], fatigue: n.fatigue + d[o + 5] }); }
     };
   } catch (e) { app.worker = null; }
   buildMeshes(app);

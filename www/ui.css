@@ -1,5 +1,6 @@
 /* www/ui.css — Interface v3 « RPG mobile gothique » (inspirations : Diablo Immortal, Baldur's Gate, Gothic, Kenshi).
    Règles : cibles ≥ 44 pt, actions sous le pouce droit, coin bas-gauche réservé au joystick, safe-area iPhone partout. */
+[hidden] { display: none !important; } /* un élément masqué ne doit jamais capter les touchers (ex. dialogue fermé en display:flex) */
 :root { --gold: #c9a45c; --gold-hi: #f0d28a; --iron: #2b2622; --iron-hi: #4a3f33; --blood: #8e1b14; --blood-hi: #d8432c; --stam: #c98a2a;
   --pad-t: max(8px, var(--sat)); --pad-b: max(10px, var(--sab)); --pad-l: max(12px, var(--sal)); --pad-r: max(12px, var(--sar));
   --panel: linear-gradient(180deg, rgba(30,25,21,.94), rgba(11,9,8,.94)); --edge: 0 0 0 1px #000, inset 0 0 0 1px rgba(201,164,92,.25), 0 4px 12px rgba(0,0,0,.7); }
@@ -8,7 +9,7 @@ button:active { filter: brightness(1.35); transform: translateY(1px); } button:d
 @media (orientation: portrait) { #portrait { display: flex; } }
 #hud { position: fixed; inset: 0; pointer-events: none; z-index: 30; }
 #hud button, #hud canvas { pointer-events: auto; }
-#hud.photo > *:not(.hud-tr), #hud.photo .hud-tr > *, #hud.photo .hud-mb:not(.hud-photo) { visibility: hidden; } #hud.photo .hud-photo { visibility: visible; }
+#hud.photo > *:not(.hud-tr), #hud.photo .hud-tr > *, #hud.photo .hud-dr:not(.hud-photo) { visibility: hidden; } #hud.photo .hud-photo { visibility: visible; }
 .hud-v3 button { border-image: none; }
 /* Bouton-icône générique (cadre fer, icône Grok, libellé gravé). */
 .hud-ib { position: relative; display: flex; flex-direction: column; align-items: center; justify-content: center; padding: 0; border: 1px solid var(--iron-hi); border-radius: 10px;
@@ -41,13 +42,19 @@ button:active { filter: brightness(1.35); transform: translateY(1px); } button:d
   background: linear-gradient(90deg, transparent, rgba(10,9,8,.82) 16%, rgba(10,9,8,.82) 84%, transparent); border-top: 1px solid rgba(201,164,92,.45); border-bottom: 1px solid rgba(201,164,92,.45); }
 .hud-compass { position: relative; padding: 0 16px; font-size: 15px; letter-spacing: .3em; color: var(--gold-hi); }
 .hud-compass::before, .hud-compass::after { content: '◆'; position: absolute; top: 50%; transform: translateY(-50%); font-size: 8px; color: var(--gold); } .hud-compass::before { left: 0; } .hud-compass::after { right: 0; }
-.hud-noise { display: flex; gap: 3px; align-items: flex-end; height: 18px; } .hud-noise i { width: 4px; background: #3a332a; border-radius: 2px; }
+.hud-noise:not(.on) { display: none; } .hud-noise { display: flex; gap: 3px; align-items: flex-end; height: 18px; } .hud-noise i { width: 4px; background: #3a332a; border-radius: 2px; }
 .hud-noise i:nth-child(1){height:4px}.hud-noise i:nth-child(2){height:7px}.hud-noise i:nth-child(3){height:10px}.hud-noise i:nth-child(4){height:13px}.hud-noise i:nth-child(5){height:16px} .hud-noise i.on { background: var(--stam); }
 .hud-clock { font-size: 12px; color: var(--enc-dim); min-width: 92px; text-align: center; }
 .hud-hint { position: absolute; top: calc(var(--pad-t) + 36px); left: 50%; transform: translateX(-50%); max-width: 40vw; text-align: center; color: #d8c8a4; font-style: italic; font-size: 13px; text-shadow: 0 1px 4px #000, 0 0 10px #000; }
 /* ── Haut-droite : menus + mini-carte ─────────────────────────────── */
 .hud-tr { position: absolute; right: var(--pad-r); top: var(--pad-t); display: flex; gap: 10px; align-items: flex-start; }
-.hud-menu-bar { display: grid; grid-template-columns: repeat(2, 46px); gap: 14px 8px; padding-top: 2px; }
+.hud-menu-bar { display: flex; flex-direction: column; gap: 12px; padding-top: 2px; }
+.hud-more { font-size: 22px; color: var(--gold-hi); } .hud-more.on { border-color: var(--gold); box-shadow: 0 0 0 1px #000, 0 0 12px rgba(201,164,92,.5); }
+.hud-drawer { position: absolute; right: 166px; top: 50px; display: flex; flex-direction: column; gap: 5px; padding: 5px; border-radius: 12px; background: rgba(10,8,6,.88); border: 1px solid rgba(201,164,92,.35); box-shadow: 0 6px 18px #000; }
+.hud-dr { display: flex; align-items: center; min-width: 128px; min-height: 42px; padding: 0 12px 0 42px; font-size: 13px; text-align: left; border: 1px solid var(--iron-hi); border-radius: 8px;
+  background: var(--ico, none) 8px center / 28px no-repeat, var(--panel); box-shadow: none; }
+.hud-drawer[hidden] { display: none; } #hud.photo .hud-drawer { background: none; border: 0; box-shadow: none; }
+#hud.in-combat .hud-menu-bar, #hud.in-combat .hud-drawer { display: none; }
 .hud-mb { width: 46px; height: 46px; min-height: 46px; }
 .hud-photo { background-size: 80%, auto; }
 .hud-minimap { position: relative; width: 104px; height: 104px; min-height: 0; padding: 0; border-radius: 50%; overflow: hidden; border: 3px solid var(--gold);
@@ -62,7 +69,8 @@ button:active { filter: brightness(1.35); transform: translateY(1px); } button:d
   box-shadow: 0 0 0 2px #120e0b, 0 0 0 5px #3a2c1a, 0 6px 18px rgba(0,0,0,.9), inset 0 0 18px rgba(0,0,0,.9); }
 .hud-main .hud-ib-l { bottom: -8px; font-size: 11px; }
 .hud-sat { position: absolute; width: 56px; height: 56px; border-radius: 50%; }
-.hud-order { right: 98px; bottom: 4px; } .hud-undo { right: 92px; bottom: 4px; }
+.hud-posture { right: 98px; bottom: 2px; } .hud-order { right: 86px; bottom: 80px; width: 52px; height: 52px; } .hud-undo { right: 92px; bottom: 4px; }
+#hud:not(.has-mates) .hud-order { display: none; }
 .hud-end { border-color: var(--blood-hi); }
 #hud:not(.in-combat) .hud-end, #hud:not(.in-combat) .hud-undo, #hud:not(.in-combat) .hud-ap { display: none; }
 #hud.in-combat .hud-posture, #hud.in-combat .hud-order { display: none; }
@@ -75,14 +83,15 @@ button:active { filter: brightness(1.35); transform: translateY(1px); } button:d
 .act-ap { position: absolute; top: -4px; right: -4px; font-size: 9px; padding: 1px 4px; border-radius: 8px; background: #3a2810; border: 1px solid var(--gold); color: var(--gold-hi); }
 .act-ap:empty { display: none; }
 .hud-undo { right: auto; left: -8px; bottom: 0; width: 48px; height: 48px; }
-.hud-ap { position: absolute; right: 0; top: -18px; display: flex; gap: 5px; flex-direction: row-reverse; padding: 3px 6px; border-radius: 10px; background: rgba(8,6,5,.6); }
+.hud-ap { position: absolute; right: 0; top: -40px; display: flex; gap: 5px; flex-direction: row-reverse; padding: 3px 6px; border-radius: 10px; background: rgba(8,6,5,.6); }
 .hud-ap i { width: 10px; height: 10px; transform: rotate(45deg); border: 1px solid #6a5236; background: #14100c; }
 .hud-ap i.on { background: linear-gradient(135deg, var(--gold-hi), #b07a2a); box-shadow: 0 0 5px rgba(240,192,96,.7); }
 /* ── Annonces, réticule, roues ────────────────────────────────────── */
-.hud-toast { position: fixed; top: 26%; left: 50%; transform: translate(-50%, -6px); padding: 10px 34px; font-size: 18px; font-variant: small-caps; letter-spacing: .14em; color: var(--gold-hi); white-space: nowrap;
+#toast, .hud-toast { position: fixed; z-index: 31; top: calc(var(--pad-t) + 108px); left: 50%; transform: translate(-50%, -6px); max-width: 52vw; padding: 6px 30px; border-radius: 0; text-align: center; font-size: 15px; font-variant: small-caps; letter-spacing: .1em; color: var(--gold-hi);
   background: linear-gradient(90deg, transparent, rgba(10,8,6,.9) 18%, rgba(10,8,6,.9) 82%, transparent); border-top: 1px solid var(--gold); border-bottom: 1px solid var(--gold);
   text-shadow: 0 0 12px rgba(201,135,58,.6), 0 2px 4px #000; opacity: 0; transition: opacity .35s, transform .35s; pointer-events: none; }
-.hud-toast.on { opacity: 1; transform: translate(-50%, 0); }
+#toast.on, .hud-toast.on { opacity: 1; transform: translate(-50%, 0); } #toast small { display: block; font-size: 10px; font-variant: normal; letter-spacing: 0; color: var(--enc-dim); }
+#hud.in-combat ~ #toast, #hud.in-combat .hud-toast { top: calc(var(--pad-t) + 128px); }
 .hud-reticle { position: absolute; left: 0; top: 0; width: 36px; height: 36px; border: 2px solid var(--gold-hi); border-radius: 50%; box-shadow: 0 0 10px var(--accent), inset 0 0 6px var(--accent); }
 .hud-wheel { position: absolute; left: 50%; top: 50%; width: 0; height: 0; pointer-events: auto; z-index: 35; }
 .wheel-ring { position: absolute; left: -140px; top: -140px; width: 280px; height: 280px; border-radius: 50%; background: radial-gradient(circle, rgba(8,6,5,.25) 30%, rgba(8,6,5,.85) 62%, transparent 72%);

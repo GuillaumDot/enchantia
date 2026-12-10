@@ -17,7 +17,7 @@ background:radial-gradient(circle,rgba(20,16,12,.15) 40%,rgba(20,16,12,.55) 70%)
 .joy-knob{position:absolute;left:50%;top:50%;width:58px;height:58px;margin:-29px 0 0 -29px;border-radius:50%;
 background:radial-gradient(circle at 40% 35%,#8a6a42,#3a2a1a 70%);border:2px solid #c9873a;box-shadow:0 3px 10px rgba(0,0,0,.8)}
 .joy-zone.run .joy-knob{border-color:#f0c060;box-shadow:0 0 14px rgba(240,192,96,.7)}
-.joy-ctx{position:fixed;left:calc(max(16px,env(safe-area-inset-left)) + 176px);bottom:max(22px,env(safe-area-inset-bottom));z-index:21;display:flex;gap:8px;align-items:center;pointer-events:none}
+.joy-ctx{position:fixed;right:calc(max(12px,env(safe-area-inset-right)) + 248px);bottom:calc(max(10px,env(safe-area-inset-bottom)) + 16px);flex-direction:row-reverse;z-index:21;display:flex;gap:8px;align-items:center;pointer-events:none}
 .joy-act{pointer-events:auto;min-width:96px;min-height:46px;font-size:14px;border-radius:23px;border:2px solid #c9873a;background:linear-gradient(#3a2c1c,#1a130c);color:#f3e2c0;box-shadow:0 0 12px rgba(201,135,58,.45)}
 .joy-act[hidden]{display:none}.joy-eye{width:34px;height:20px;border-radius:50%/60%;border:2px solid #6a5236;background:#0c0a08;position:relative;opacity:0;transition:opacity .2s}
 .joy-eye i{position:absolute;inset:3px 8px;border-radius:50%;background:radial-gradient(circle,#f0c060,#8a2a1a)}`;

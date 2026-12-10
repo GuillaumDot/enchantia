@@ -12,6 +12,7 @@ import { myTurn, combatMoveTo, combatAim } from './combat_flow.js';
 import { actInteract } from './interact_fx.js';
 import { hapticTap, resolveSoundAsset } from './native_bridge.js';
 import { faceToward } from './loco.js';
+import { squadTap } from './ui_squad.js';
 
 const FL = MATH_CAPS.FLAGS, N = {}, P = {};
 export const TAP_TOL = 34; // rayon du doigt (px CSS) autour de la silhouette projetée
@@ -110,6 +111,7 @@ export function handleTap(app, ev) {
   if (consumeDrag(app.ctx)) return; // glissement caméra, pas un tap
   const s = app.state, hud = app.hud, L = app.tapLast;
   let pk = pickAt(app, ev.clientX, ev.clientY); if (!pk) return;
+  if (app.squadPick && squadTap(app, pk)) { mark(app, pk, pk.kind === 'npc' ? 'attack' : 'move'); return; } // ordre d'escouade en attente de cible
   if (L && hud.pending && performance.now() - L.t < 4000 && Math.hypot(ev.clientX - L.x, ev.clientY - L.y) < TAP_TOL) pk = L.pk; // 2e tap un peu à côté = confirmer
   const it = tapIntent(s, pk), key = pk.kind === 'npc' ? 'n' + pk.idx : pk.kind === 'obj' ? 'o' + pk.sidx : pk.x + ',' + pk.y;
   app.tapLast = { x: ev.clientX, y: ev.clientY, t: performance.now(), pk };
