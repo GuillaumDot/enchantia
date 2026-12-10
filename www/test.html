@@ -19,7 +19,7 @@ globalThis.__ENCHANTIA_TEST__ = true;
 const SRC = './src/';
 const CORE = ['state', 'biome', 'grid', 'data_world', 'data_gear', 'progression', 'combat', 'crafting', 'building', 'ecology', 'domain', 'explore', 'family', 'locations', 'life'];
 const ALL = [...CORE, 'main', 'sim_worker', 'lan', 'save', 'native_bridge', 'render3d', 'anim3d', 'ui_hud', 'ui_menus', 'ui_views', 'bridge_pvp',
-  'gfx_textures', 'gfx_materials', 'gfx_lighting', 'gfx_postfx', 'gfx_camera', 'gfx_cam_follow', 'gfx_title', 'gfx_props', 'asset_manifest', 'vfx3d', 'vfx_physics', 'vfx_text', 'fx_router', 'anim_blend', 'audio', 'gfx_perf', 'input_move', 'gameplay', 'npc_look', 'gfx_human', 'gfx_flora', 'gfx_flora_bake', 'gfx_atmos', 'audio_amb', 'human_rig', 'human_anim', 'combat_flow', 'ui_combat', 'combat_guard', 'gfx_fire', 'interact', 'interact_fx', 'ui_dialog', 'loco', 'inventory', 'ui_inventory', 'ui_icons', 'npc_routine', 'npc_barks', 'npc_life'];
+  'gfx_textures', 'gfx_materials', 'gfx_lighting', 'gfx_postfx', 'gfx_camera', 'gfx_cam_follow', 'gfx_title', 'gfx_props', 'asset_manifest', 'vfx3d', 'vfx_physics', 'vfx_text', 'fx_router', 'anim_blend', 'audio', 'gfx_perf', 'input_move', 'gameplay', 'npc_look', 'gfx_human', 'gfx_flora', 'gfx_flora_bake', 'gfx_atmos', 'audio_amb', 'human_rig', 'human_anim', 'combat_flow', 'ui_combat', 'combat_guard', 'gfx_fire', 'interact', 'interact_fx', 'ui_dialog', 'loco', 'inventory', 'ui_inventory', 'ui_icons', 'npc_routine', 'npc_barks', 'npc_life', 'tap_pick'];
 const EXPORTS = {
   main: 'appState startGame resumeFromSleep pauseGpuForMenu', sim_worker: 'genMacroWorld stepOffscreenLod1',
   state: 'createWorldState getNpc setNpc dispatchIntent getRenderSnapshot drainSimEvents recordWeaponUse recordSpellUse createPrng hash2D nextItemUid NPC_STRIDE_64',
@@ -70,7 +70,7 @@ const EXPORTS = {
   combat_flow: 'PACE pickAiTarget aiStep myTurn combatMoveTo combatAim stepCombatFlow feedCombatEvents', ui_combat: 'combatName drawCombatUi combatBanner combatLog showAim', combat_guard: 'HELM_GUARD guardOf blockChance guardHit',
   inventory: 'ITEM_SLOTS itemInfo listInventory gearStats equipItem unequipSlot useItem dropItem grantStarterKit', ui_inventory: 'refreshPlayerMesh renderInventory', ui_icons: 'MAT_COLOR iconSvg', gfx_fire: 'FIRE_ANCHORS createFire stepFire',
   interact: 'seedStarterLoot findWorldObject useWorldObject', interact_fx: 'actInteract stepInteractFx', ui_dialog: 'openDialog closeDialog stepDialog',
-  npc_routine: 'scheduleAct stepNpcRoutines npcActivity', npc_barks: 'pickBark createBarks showBark stepBarks', npc_life: 'activityClip updateNpcLife'
+  npc_routine: 'scheduleAct stepNpcRoutines npcActivity', npc_barks: 'pickBark createBarks showBark stepBarks', npc_life: 'activityClip updateNpcLife', tap_pick: 'TAP_TOL pickAt tapIntent handleTap stepTapAct'
 };
 const HAS_DOM = typeof document !== 'undefined' && !globalThis.__NODE__;
 const results = [];
@@ -428,6 +428,20 @@ await test('Combat : bouclier pare, casque protège la tête', async () => {
   s.ext[me].gear.off = null; assert(G.guardHit(s, foe, me, 12, 1, false) < 12 && G.guardHit(s, foe, me, 12, 0, false) === 12, 'casque : tête seulement');
   s.ext[me].gear.head = null; assert(G.guardHit(s, foe, me, 12, 1, true) === 12, 'sans casque');
   M.combat.enterCombat(s, 0); let g = 0; while (s.combat && g++ < 5000) M.combat.runAiTurn(s, s.combat.slots[s.combat.turn]); assert(!s.combat, 'combat complet');
+});
+await test('Tactile : le doigt vise l\'entité (tolérance), sinon la case du relief', async () => {
+  const T = await import(SRC + 'tap_pick.js'), THREE = await import('./vendor/three.module.min.js'), s = world(5), me = s.playerIdx = 0;
+  const cam = new THREE.PerspectiveCamera(30, 1, 0.5, 400); cam.position.set(20, 22, 44); cam.lookAt(20, 0, 20); cam.updateMatrixWorld(); cam.updateProjectionMatrix();
+  const ctx = { camera: cam, canvas: { width: 800, height: 800 }, entityMeshes: new Map(), hmap: new Float32Array(4096).fill(0.1) }, app = { state: s, ctx };
+  setNpc(s, 1, { gridX: 10, gridY: 10, bitFlags: FL.ALIVE | FL.CIVIL, ageLife: 3 }); setNpc(s, me, { gridX: 6, gridY: 6 });
+  for (let i = 2; i < s.npcCount; i++) setNpc(s, i, { gridX: 60, gridY: 60 });
+  const v = new THREE.Vector3(20, 0.9, 20).project(cam), sx = (v.x + 1) * 400, sy = (1 - v.y) * 400;
+  let pk = T.pickAt(app, sx + 22, sy + 18); assert(pk && pk.kind === 'npc' && pk.idx === 1, 'tap à côté du PNJ = PNJ ' + JSON.stringify(pk && pk.kind));
+  assert(T.tapIntent(s, pk).kind === 'talk', 'civil = parler');
+  pk = T.pickAt(app, sx + 200, sy); assert(pk.kind === 'cell' && Math.abs(pk.y - 10) <= 2 && pk.x >= 12, 'loin = case ' + pk.x + ',' + pk.y);
+  ctx.hmap.fill(3); const q = new THREE.Vector3(30, 3, 20).project(cam); pk = T.pickAt(app, (q.x + 1) * 400, (1 - q.y) * 400);
+  assert(pk.kind === 'cell' && pk.x === 15 && pk.y === 10, 'relief suivi ' + pk.x + ',' + pk.y);
+  setNpc(s, 1, { bitFlags: FL.ALIVE | FL.HOSTILE }); assert(T.tapIntent(s, { kind: 'npc', idx: 1 }).kind === 'attack', 'hostile = attaque (2 taps)');
 });
 const ok = results.filter((r) => r[0]).length;
 const lines = results.map((r) => (r[0] ? '✅ ' : '❌ ') + r[1] + (r[2] ? '\n   ' + r[2] : ''));
