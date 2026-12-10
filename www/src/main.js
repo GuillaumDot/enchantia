@@ -17,7 +17,7 @@ import { placeModule } from './building.js'; import { grantStarterKit } from './
 import { stepDayEcology, stepSpoilage, stepAging } from './ecology.js';
 import { stepDomains } from './domain.js';
 import { revealFog } from './explore.js'; import { stepNpcRoutines } from './npc_routine.js'; import { stepCompanions } from './interact_beast.js';
-import { stepLocations } from './locations.js';
+import { stepLocations } from './locations.js'; import { populateTowns } from './town_life.js';
 import { stepClockAndWeather, stepAmbientLife, stepDemography, stepEvents, stepCoinValve, stepCorpseCleanup } from './life.js';
 import { stepChildrenGrowth } from './family.js';
 import { saveLocalTlv, loadLocalTlv, exportSaveFile, importSaveFile, resolveSafeSpawn, resetCampaign, handleSuccession } from './save.js';
@@ -39,6 +39,7 @@ function populate(s) {
   generateUniqueNpcProfile(s, p); setNpc(s, p, { level: 3 });
   Object.assign(s.ext[p].inv, { bandage: 3, tourniquet: 1, bread: 4, plank: 6, wheat_seed: 4, campfire: 1 }); grantStarterKit(s, p);
   placeModule(s, p, 'campfire', sp.x + 3, sp.y - 4, { free: true }); // DiegeticFirstHour : repère <= 25 m
+  populateTowns(s); // habitants des villes, villages et hameaux (settlement.js)
   for (let i = 0; i < 60; i++) {
     const h = hash2D(i, 3, s.seed), x = sp.x + ((h & 63) - 32), y = sp.y + (((h >> 6) & 63) - 32);
     if (!checkClearance(s.grid, x, y, 1)) continue;

@@ -3,6 +3,7 @@ import * as THREE from '../vendor/three.module.min.js';
 import { GLTFLoader } from '../vendor/GLTFLoader.js';
 import { patchDarkDioramaMaterial } from './gfx_materials.js';
 import { buildFallbackAsset } from './gfx_props.js';
+import { placeTowns } from './gfx_town.js';
 
 const E = (src, cat, zone = 0, extra = {}) => Object.freeze({ src, cat, zone, ...extra });
 const HM_PIECES = ('hood cowl kettle nasal horned skullcap fur cap straw circlet bandana hair_short hair_long hair_pony hair_bun hair_topknot hair_wild beard_full beard_short beard_mustache beard_goatee '
@@ -40,9 +41,6 @@ export const ASSET_MANIFEST = Object.freeze({
   ...Object.fromEntries(['m', 'f', 'm_lod1', 'f_lod1'].map((k) => ['human_base_' + k, E('custom', 'human')])),
   ...Object.fromEntries(HM_PIECES.flatMap((k) => [['hm_' + k, E('custom', 'piece')], ['hm_' + k + '_lod1', E('custom', 'piece', 0, { lod: 1 })]]))
 });
-const LOC_SET = { tavern: 'tavern_z1', tavern_port: 'tavern_z1', smithy: 'forge_anvil', market: 'market_stall', cemetery: 'tombstone_01', temple: 'archway_stone', barracks: 'watchtower_z2', black_market: 'market_stall', prison: 'castle_gate_z5' };
-
-const HOUSES = ['house_z1_01', 'house_z1_02', 'house_z1_03'];
 const cache = new Map(), pending = new Map();
 let loader = null;
 
@@ -158,26 +156,21 @@ export function spawnSetPiece(ctx, key, wx, wz, rotY = 0) { // décor/bâtiment 
   return a;
 }
 
-export function placeLocationSets(ctx, locations) { // tavernes, forges, marchés… aux coordonnées LOCATIONS
-  for (const l of locations) { const k = LOC_SET[l.key] || HOUSES[l.id % 3]; spawnSetPiece(ctx, k === 'tavern_z1' && l.id & 1 ? 'tavern_z1_02' : k, l.x * 2, l.y * 2, (l.id * 1.3) % 6.28); } // variantes : silhouettes de village moins répétitives
-  for (const l of locations) { // habillage Bloc 4 : 2 pièces de décor par lieu, choisies par zone (déterministe)
-    const d = DRESS[l.zone] || DRESS[1];
-    for (let j = 0; j < 2; j++) { const a = l.id * 2.4 + j * 3.1, k = d[(l.id * 5 + j * 3) % d.length]; spawnSetPiece(ctx, k, l.x * 2 + Math.cos(a) * 7, l.y * 2 + Math.sin(a) * 7, a); }
-  }
-  return ctx.setPieces ? ctx.setPieces.length : 0;
+export function placeLocationSets(ctx, locations) { // bourgs complets (settlement.js -> gfx_town.js) : chaque lieu est un bâtiment de sa ville
+  return placeTowns(ctx, spawnSetPiece, loadAsset);
 }
-const DRESS = { 1: ['campfire_01', 'haystack', 'woodpile', 'laundry_line', 'signpost', 'shrine_z1'], 2: ['woodpile', 'signpost', 'log_fallen_01', 'mushroom_cluster_01'],
-  3: ['stilt_hut', 'dead_tree_swamp', 'log_fallen_01', 'mushroom_cluster_01'], 4: ['statue_broken', 'brazier_ruin', 'signpost', 'log_fallen_01'] };
 
 const _v = new THREE.Vector3();
 export function updateSetPieces(ctx, px, pz, dt, onIndoor) { // toits escamotables : fondu 1 -> 0 à l'entrée + muffle audio
   const list = ctx.setPieces; if (!list) return false;
-  let inside = false;
+  let inside = false; const vis = ((ctx.view || 36) * 0.8 + 6) ** 2; // au-delà de la dalle chargée : masqué (bourgs = centaines de décors)
+  if (ctx.townTick) ctx.townTick(ctx, px, pz);
   for (let i = 0; i < list.length; i++) {
     const a = list[i], u = a.userData;
     if (a.position.y === 0 && ctx.hmap) { const x = Math.round(a.position.x / 2), z = Math.round(a.position.z / 2); a.position.y = ctx.hmap[((z & 63) << 6) | (x & 63)]; }
-    if (!u.roofs.length) continue;
     const dx = px - a.position.x, dz = pz - a.position.z;
+    a.visible = dx * dx + dz * dz < (u.vr ? u.vr * u.vr : vis);
+    if (!u.roofs.length || !a.visible) continue;
     if (dx * dx + dz * dz > 100) { if (u.roofK < 1) setRoof(u, Math.min(1, u.roofK + dt * 3)); continue; }
     if (!u.box) { u.box = new THREE.Box3().setFromObject(a); }
     const inBox = u.box.containsPoint(_v.set(px, u.box.min.y + 0.5, pz));
