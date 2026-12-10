@@ -9,7 +9,7 @@ const BEASTS = ['wolf', 'boar', 'bear', 'stag', 'wyrm', 'rat', 'crow', 'eel'];
 const ext = (s, i) => s.ext[i] || (s.ext[i] = { perks: [], traits: [], inv: {}, gear: { weapon: 'fists', armor: null }, spells: {}, points: 0 });
 
 function fogBit(x, y) {
-  const fx = ((x / FOG_CELL) | 0) + FOG / 2, fy = ((y / FOG_CELL) | 0) + FOG / 2;
+  const fx = Math.floor(x / FOG_CELL) + FOG / 2, fy = Math.floor(y / FOG_CELL) + FOG / 2; // floor : blocs alignés aussi côté négatif
   if (fx < 0 || fy < 0 || fx >= FOG || fy >= FOG) return -1;
   return fy * FOG + fx;
 }

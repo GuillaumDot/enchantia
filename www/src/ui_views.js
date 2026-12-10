@@ -4,6 +4,7 @@ import { getNpc } from './state.js';
 import { getCell } from './grid.js';
 import { renderCraft } from './ui_craft.js';
 import { revealFog, updateFieldGuide } from './explore.js';
+import { renderWorldMap } from './ui_map.js';
 
 const h = (tag, cls, parent, txt) => { const e = document.createElement(tag); if (cls) e.className = cls; if (txt != null) e.textContent = txt; if (parent) parent.appendChild(e); return e; };
 const STAGE = ['Nourrisson', 'Enfant', 'Ado', 'Adulte', 'Aîné'];
@@ -11,25 +12,7 @@ const SURF = ['#3b4630', '#5a4a36', '#7a705e', '#6a6864', '#13222e', '#4f3f2a', 
 
 export function renderCraftMatrix(el, s, idx, app) { return renderCraft(el, app || { state: s }); } // Atelier v2 : ui_craft.js
 
-export function renderCharcoalMap(el, s) {
-  el.replaceChildren();
-  const cv = h('canvas', 'charcoal', el), size = 256, px = s.playerIdx >= 0 ? getNpc(s, s.playerIdx) : { gridX: 0, gridY: 0 };
-  cv.width = size; cv.height = size;
-  const g = cv.getContext('2d');
-  g.fillStyle = 'rgba(216,207,184,.35)'; g.fillRect(0, 0, size, size); // fond fusain Grok en CSS (ui_map_charcoal_bg)
-  const step = 2, ox = px.gridX - size, oy = px.gridY - size; // 1 pixel = 2 cases
-  for (let y = 0; y < size; y += 2) for (let x = 0; x < size; x += 2) {
-    const wx = ox + x * step, wy = oy + y * step;
-    if (!revealFog.isRevealed(s, wx, wy)) continue;
-    const v = getCell(s.grid, wx, wy);
-    g.fillStyle = SURF[v & 15]; g.globalAlpha = 0.75; g.fillRect(x, y, 2, 2);
-  }
-  g.globalAlpha = 1; g.fillStyle = '#2a1a10';
-  for (const p of s.pins) { const x = (p.x - ox) / step, y = (p.y - oy) / step; g.fillRect(x - 2, y - 2, 4, 4); }
-  g.fillStyle = '#a01010'; g.beginPath(); g.arc(size / 2, size / 2, 3, 0, 7); g.fill();
-  h('p', 'muted', el, `Explorée : ${(revealFog.ratio(s) * 100).toFixed(1)} % · ${s.pins.length}/64 repères`);
-  return el;
-}
+export function renderCharcoalMap(el, s, app) { return renderWorldMap(el, s, app); } // carte complète : ui_map.js
 
 // Mini-carte ronde du HUD : 1 px = 1 case autour du joueur, brouillard respecté, PNJ proches en points.
 renderCharcoalMap.mini = (cv, s, p) => {
