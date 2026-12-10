@@ -1,6 +1,7 @@
 // www/src/life.js — Horloge 24 h, saisons (20 Belle Saison + 10 Hiver), météo, SimLOD 60 nœuds, besoins, crises, monnaie, cadavres.
 import { MATH_CAPS, EVENTS, LOCATIONS, I18N } from './data_world.js';
 import { getNpc, setNpc, hash2D } from './state.js';
+import { stepNpcRoutines } from './npc_routine.js';
 
 const C = MATH_CAPS, FL = C.FLAGS, N = {};
 const WEATHER = ['clair', 'brume', 'pluie', 'orage', 'neige'];
@@ -45,7 +46,7 @@ stepClockAndWeather.tick = (s) => {
 stepClockAndWeather.hour = (s) => (s.minute + (s.sub | 0) / stepClockAndWeather.TPM) / 60;
 
 export function stepAmbientLife(s, minutes = 10) {
-  const k = minutes / 60, winter = s.season === 1, night = s.minute < 6 * 60 || s.minute > 21 * 60;
+  const k = minutes / 60, winter = s.season === 1;
   for (let i = 0; i < s.npcCount; i++) {
     const n = getNpc(s, i, N);
     if (!(n.bitFlags & FL.ALIVE)) continue;
@@ -59,7 +60,8 @@ export function stepAmbientLife(s, minutes = 10) {
     if (!(n.bitFlags & FL.PLAYER)) { // IA ambiante : se nourrir / dormir
       if (n.hunger > 150 && n.copper >= 3) { patch.hunger = n.hunger - 60; patch.copper = n.copper - 3; }
       if (n.thirst > 150) patch.thirst = n.thirst - 80;
-      patch.bitFlags = night ? n.bitFlags | FL.ASLEEP : n.bitFlags & ~FL.ASLEEP;
+      const zz = stepNpcRoutines.sleeps(s, i, n); // horaires du rôle / de l'espèce (garde de nuit, loups nocturnes), pas un couvre-feu global
+      patch.bitFlags = zz ? n.bitFlags | FL.ASLEEP : n.bitFlags & ~FL.ASLEEP;
     }
     if (patch.hp === 0) { patch.bitFlags = ((patch.bitFlags ?? n.bitFlags) & ~FL.ALIVE) | FL.DEAD; patch.stateTimer = 0; s.events.push({ t: 'death', idx: i, cause: 'needs', tick: s.tick }); }
     setNpc(s, i, patch);

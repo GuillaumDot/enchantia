@@ -1,0 +1,97 @@
+// www/src/settle_sites.js — Lieux de regroupement hors des bourgs (pur, ZÉRO import hors settle_grid) : auberge-relais au bord
+// de la grande route, camp de bûcherons en forêt, autel de pèlerins, repaire de bandits palissadé (Gothic/Kenshi : le monde
+// entre les villes est habité). Chaque lieu = clairière aplanie (biome.js), décors (gfx_town), habitants (town_life).
+import { TC, hf, put, at, disk, fillRect, track } from './settle_grid.js';
+
+const DEFS = [
+  { key: 'relais', name: 'Relais de la Brume', kind: 'inn', road: ['brumeval', 'saules'], u: 0.42, r: 6 },
+  { key: 'haches', name: 'Camp des Haches', kind: 'lumber', x: 86, y: 106, r: 6 },
+  { key: 'autel', name: 'Autel des Brumes', kind: 'shrine', x: 32, y: 70, r: 5 },
+  { key: 'ecorcheurs', name: 'Repaire des Écorcheurs', kind: 'bandit', x: 156, y: 32, r: 7 }
+];
+export const SITES = [];
+
+function nearestRoad(roads, x, y) { // case de route la plus proche (hors bourg) : départ du sentier
+  let b = null, bd = 1e9;
+  for (const r of roads) for (let i = 0; i < r.cells.length; i += 2) { const d = (r.cells[i] - x) ** 2 + (r.cells[i + 1] - y) ** 2; if (d < bd) { bd = d; b = [r.cells[i], r.cells[i + 1]]; } }
+  return b;
+}
+
+export function layoutSites(towns, roads) {
+  DEFS.forEach((d, i) => {
+    const t = { ...d, id: 100 + i, zone: 1, lots: [], props: [], anchors: [] };
+    if (d.road) { // auberge posée en retrait de la route, façade vers elle
+      const r = roads.find((q) => q.a === d.road[0] && q.b === d.road[1]) || roads[0], p = r.pts, j = Math.floor(p.length * d.u);
+      const tx = p[j + 1][0] - p[j][0], ty = p[j + 1][1] - p[j][1], tl = Math.hypot(tx, ty) || 1, sd = hf(i, 3) < 0.5 ? 1 : -1;
+      t.face = Math.atan2(-ty / tl * sd, tx / tl * sd); t.rx = p[j][0]; t.ry = p[j][1];
+      t.x = Math.round(p[j][0] - ty / tl * sd * 6); t.y = Math.round(p[j][1] + tx / tl * sd * 6);
+    }
+    t.zone = Math.hypot(t.x, t.y) > 150 ? 2 : 1;
+    disk(t.x, t.y, t.r + 1.5, TC.TOWN);
+    BUILD[t.kind](t, roads);
+    SITES.push(t);
+  });
+}
+
+const P = (t, k, x, y, rot = 0, sx = 1) => t.props.push({ k, x, y, rot, sx });
+const A = (t, x, y, disc, host = 0, lvl = 0) => t.anchors.push({ x: Math.round(x), y: Math.round(y), disc, host, lvl });
+const ring = (t, n, r, a0, f) => { for (let i = 0; i < n; i++) { const a = a0 + i * Math.PI * 2 / n; f(t.x + Math.cos(a) * r, t.y + Math.sin(a) * r, a, i); } };
+const lot = (t, x, y, rot, key, sx = 1) => { fillRect(Math.round(x), Math.round(y), 1, TC.LOT); t.lots.push({ x: Math.round(x), y: Math.round(y), rot, key, sx }); };
+
+const BUILD = {
+  inn(t) { // cour devant (feu, bancs), écurie et meule à côté, puits, enseigne et lanternes côté route
+    const fx = Math.sin(t.face), fy = Math.cos(t.face), sx = fy, sy = -fx; // f = vers la route, s = latéral
+    disk(t.x + fx * 3, t.y + fy * 3, 2.6, TC.PLAZA); track(t.x + fx * 3, t.y + fy * 3, t.rx, t.ry, t.id, TC.ROAD);
+    lot(t, t.x - fx * 1.5, t.y - fy * 1.5, t.face, 'tavern_z1_02');
+    const cx = t.x + fx * 3, cy = t.y + fy * 3;
+    P(t, 'campfire_01', cx + sx * 1.2, cy + sy * 1.2); P(t, 'int_bench', cx + sx * 2.6, cy + sy * 2.6, t.face + Math.PI / 2); P(t, 'int_bench', cx - fx * 0.2, cy - fy * 0.2 + 0.4, t.face);
+    P(t, 'prop_well', cx - sx * 2.4, cy - sy * 2.4); P(t, 'signpost', t.rx + sx * 1.6, t.ry + sy * 1.6, t.face);
+    P(t, 'prop_lantern', t.x + fx * 0.6 + sx * 2, t.y + fy * 0.6 + sy * 2, t.face); P(t, 'prop_lantern', t.x + fx * 0.6 - sx * 2, t.y + fy * 0.6 - sy * 2, t.face);
+    const ex = t.x - sx * 4.5, ey = t.y - sy * 4.5; fillRect(Math.round(ex), Math.round(ey), 1, TC.YARD); // enclos de l'écurie
+    P(t, 'haystack', ex, ey, t.face); P(t, 'prop_cart', ex + fx * 2.6, ey + fy * 2.6, t.face + 1.2);
+    for (let k = -1; k <= 1; k++) P(t, 'fence_wood', ex - sx * 1.8 + fx * k * 1.9, ey - sy * 1.8 + fy * k * 1.9, t.face + Math.PI / 2, 1.9);
+    P(t, 'prop_barrel', t.x + sx * 2.4 - fx * 0.4, t.y + sy * 2.4 - fy * 0.4); P(t, 'prop_barrel_02', t.x + sx * 2.6 - fx * 1.2, t.y + sy * 2.6 - fy * 1.2);
+    t.camp = [Math.round(cx), Math.round(cy)];
+    A(t, cx + fx, cy + fy, 7); A(t, ex + fx * 1.4, ey + fy * 1.4, 5); A(t, cx + sx * 2, cy + sy * 2 - 1, 6); A(t, cx - sx * 1.4, cy - sy * 1.4 + 1, 0);
+  },
+  lumber(t, roads) { // feu au centre, cabane, piles de bois, souches tout autour (arbres abattus), charrette vers la route
+    const g = nearestRoad(roads, t.x, t.y), a = g ? Math.atan2(g[1] - t.y, g[0] - t.x) : 0;
+    if (g) track(t.x + Math.cos(a) * 2, t.y + Math.sin(a) * 2, g[0], g[1], t.id, TC.ROAD);
+    disk(t.x, t.y, 1.6, TC.PLAZA); P(t, 'campfire_01', t.x, t.y); t.camp = [t.x, t.y];
+    lot(t, t.x - Math.cos(a) * 4, t.y - Math.sin(a) * 4, Math.atan2(Math.cos(a), Math.sin(a)), 'house_z1_03', 0.85);
+    ring(t, 3, 3.4, a + 1.2, (x, y, b) => P(t, 'woodpile', x, y, -b));
+    ring(t, 7, 6.3 + hf(t.id, 1), a + 0.4, (x, y, b, i) => P(t, i % 3 === 2 ? 'log_fallen_01' : 'stump_01', x, y, b * 3));
+    P(t, 'prop_cart_02', t.x + Math.cos(a) * 3.2 + Math.sin(a) * 1.5, t.y + Math.sin(a) * 3.2 - Math.cos(a) * 1.5, a);
+    A(t, t.x + 2, t.y + 1, 5); A(t, t.x - 1, t.y + 2, 6); A(t, t.x + Math.cos(a + 1.2) * 4.6, t.y + Math.sin(a + 1.2) * 4.6, 5);
+  },
+  shrine(t, roads) { // statue brisée entre deux braseros, cercle de colonnes, arche d'entrée face au sentier, tombes
+    const g = nearestRoad(roads, t.x, t.y), a = g ? Math.atan2(g[1] - t.y, g[0] - t.x) : 0;
+    if (g) track(t.x + Math.cos(a) * 3, t.y + Math.sin(a) * 3, g[0], g[1], t.id, TC.ROAD);
+    disk(t.x, t.y, 2.4, TC.PLAZA);
+    P(t, 'statue_broken', t.x - Math.cos(a) * 1.2, t.y - Math.sin(a) * 1.2, Math.atan2(Math.cos(a), Math.sin(a)));
+    for (const sd of [-1, 1]) P(t, 'brazier_ruin', t.x - Math.cos(a) * 0.6 - Math.sin(a) * sd * 1.6, t.y - Math.sin(a) * 0.6 + Math.cos(a) * sd * 1.6);
+    ring(t, 6, 3.6, a + Math.PI / 6, (x, y, b) => P(t, 'pillar_broken', x, y, b));
+    P(t, 'archway_stone', t.x + Math.cos(a) * 4.2, t.y + Math.sin(a) * 4.2, Math.atan2(Math.cos(a), Math.sin(a)));
+    ring(t, 3, 5, a + Math.PI * 0.8, (x, y, b) => P(t, 'tombstone_01', x, y, b));
+    A(t, t.x + Math.cos(a) * 1.5, t.y + Math.sin(a) * 1.5, 3); A(t, t.x + Math.cos(a) * 2.2 - Math.sin(a) * 1.5, t.y + Math.sin(a) * 2.2 + Math.cos(a) * 1.5, 5);
+  },
+  bandit(t) { // palissade calcinée percée d'une seule entrée, tour de guet, feu, butin entassé, barricade : on n'y entre pas par hasard
+    const a = hf(t.id, 9) * Math.PI * 2, R = t.r - 1, n = Math.round(Math.PI * 2 * R / 2);
+    for (let i = 0; i < n * 3; i++) {
+      const b = (i / (n * 3)) * Math.PI * 2, d = Math.abs(((b - a + Math.PI * 5) % (Math.PI * 2)) - Math.PI);
+      if (d > 1.6 / R) put(t.x + Math.cos(b) * R, t.y + Math.sin(b) * R, TC.WALL);
+    }
+    for (let i = 0; i < n; i++) {
+      const b = (i / n) * Math.PI * 2, d = Math.abs(((b - a + Math.PI * 5) % (Math.PI * 2)) - Math.PI);
+      if (d > 2.2 / R) P(t, 'palisade_burnt', t.x + Math.cos(b) * R, t.y + Math.sin(b) * R, -b - Math.PI / 2);
+    }
+    for (let u = R - 1; u <= R + 1; u += 0.5) put(t.x + Math.cos(a) * u, t.y + Math.sin(a) * u, TC.STREET);
+    disk(t.x, t.y, 1.6, TC.PLAZA); P(t, 'campfire_01', t.x, t.y); t.camp = [t.x, t.y];
+    P(t, 'watchtower_z2', t.x + Math.cos(a + 0.5) * (R - 2), t.y + Math.sin(a + 0.5) * (R - 2), -a);
+    P(t, 'banner_z5', t.x - Math.cos(a) * 2.5, t.y - Math.sin(a) * 2.5, Math.atan2(Math.cos(a), Math.sin(a)));
+    P(t, 'prop_barricade', t.x + Math.cos(a) * (R + 1.6) + Math.sin(a) * 1.5, t.y + Math.sin(a) * (R + 1.6) - Math.cos(a) * 1.5, a);
+    ring(t, 5, 3.6, a + 1.6, (x, y, b, i) => P(t, ['prop_crate', 'prop_barrel_02', 'rubble_pile', 'prop_crate_02', 'prop_cart_02'][i], x, y, b));
+    A(t, t.x + 1.5, t.y + 1, 7, 1); A(t, t.x - 1.5, t.y + 1, 0, 1); A(t, t.x, t.y - 2, 6, 1);
+    A(t, t.x + Math.cos(a) * (R - 2), t.y + Math.sin(a) * (R - 2), 0, 1); A(t, t.x - Math.cos(a) * 3.5, t.y - Math.sin(a) * 3.5, 0, 1, 10); // chef
+  }
+};

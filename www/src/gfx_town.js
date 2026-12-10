@@ -3,10 +3,12 @@
 // fermes (maison, meule, clôture), poteaux aux portes, ponts posés à la volée là où une route coupe l'eau.
 import * as THREE from '../vendor/three.module.min.js';
 import { SETTLEMENTS, ROADS } from './settlement.js';
+import { SITES } from './settle_sites.js';
 import { getCell } from './grid.js';
 
 const C = 2, Y0 = 0.1; // bourgs aplanis (h = 0) : dessus de dalle ≈ 0,1 m
 const HOUSES = ['house_z1_01', 'house_z1_02', 'house_z1_03'];
+const TIER = [[0, 0.84], [0, 0.96], [1, 1.1]]; // [variante, échelle] : masures en lisière, maisons, demeures de notables au coeur
 const LOC = { // bâtiment + accessoire devant la porte : la fonction se lit de loin
   tavern: ['tavern_z1', 'prop_barrel'], tavern_port: ['tavern_z1_02', 'boat_row'], smithy: ['house_z1_03', 'forge_anvil'],
   temple: ['house_z1_02', 'shrine_z1'], barracks: ['watchtower_z2', 'banner_z5'], prison: ['house_z1_03', 'prop_barricade'],
@@ -18,7 +20,7 @@ const WALL = { wall: ['castle_wall_z5', 2.05], gate: ['castle_gate_z5', 1.15], t
 const hv = (x, y, k) => { let h = Math.imul(x | 0, 73856093) ^ Math.imul(y | 0, 19349663) ^ Math.imul(k, 83492791); h = Math.imul(h ^ (h >>> 13), 0x5bd1e995); return ((h ^ (h >>> 15)) >>> 0) / 4294967296; };
 
 // Décors répétés (remparts, clôtures, étals, tonneaux…) : 1 InstancedMesh par sous-maillage et par bourg -> quelques draw calls
-const BATCH = /castle_wall|fence|market_stall|prop_well|tomb|haystack|woodpile|prop_barrel|prop_crate|laundry|signpost/;
+const BATCH = /castle_wall|fence|market_stall|prop_well|tomb|haystack|woodpile|prop_barrel|prop_crate|laundry|signpost|prop_lantern|stump|log_fallen|pillar_broken|palisade|int_bench|prop_cart/;
 let curT = null;
 function put(spawn, ctx, key, x, y, rot, sx = 1, sz = sx) {
   if (curT && BATCH.test(key)) { ((curT.batch || (curT.batch = {}))[key] || (curT.batch[key] = [])).push({ x, y, rot, sx, sz }); return null; }
@@ -37,22 +39,28 @@ export function placeTowns(ctx, spawn, load) { // une fois à l'init ; la visibi
         put(spawn, ctx, b, l.x, l.y, l.rot + j);
         put(spawn, ctx, acc, l.x + fx * 1.9 + fy * 0.9, l.y + fy * 1.9 - fx * 0.9, l.rot + 0.4);
         if (l.loc === 'cemetery') for (let i = 0; i < 6; i++) put(spawn, ctx, 'tombstone_01', l.x - fx * (2.4 + (i >> 1) * 1.1) + fy * ((i & 1) * 1.6 - 0.8), l.y - fy * (2.4 + (i >> 1) * 1.1) - fx * ((i & 1) * 1.6 - 0.8), l.rot + (hv(i, l.x, 3) - 0.5) * 0.5);
-      } else {
-        const k = HOUSES[(hv(l.x, l.y, 2) * 3) | 0], s = 0.92 + hv(l.x, l.y, 4) * 0.14;
-        put(spawn, ctx, k, l.x, l.y, l.rot + j, s);
+      } else if (l.kind === 'shack') put(spawn, ctx, 'stilt_hut', l.x, l.y, l.rot + j * 2, 0.8 + hv(l.x, l.y, 4) * 0.1); // faubourg
+      else {
+        const [v, sc] = TIER[l.tier | 0], k = l.tier === 2 ? 'house_z1_02' : HOUSES[(hv(l.x, l.y, 2) * 3 + v) % 3 | 0];
+        put(spawn, ctx, k, l.x, l.y, l.rot + j, sc + hv(l.x, l.y, 4) * 0.08);
       }
     }
     for (const w of t.walls) { const [k, sx] = WALL[w.k]; put(spawn, ctx, k, w.x, w.y, w.rot, sx, 1); }
-    for (const p of t.props) put(spawn, ctx, p.k, p.x, p.y, p.rot);
+    for (const p of t.props) put(spawn, ctx, p.k, p.x, p.y, p.rot, p.sx || 1, 1);
     for (const f of t.farms) {
       const dx = Math.cos(f.a), dy = Math.sin(f.a);
       if (f.house) put(spawn, ctx, HOUSES[(hv(f.house.x, f.house.y, 5) * 3) | 0], f.house.x, f.house.y, f.house.rot);
       put(spawn, ctx, 'haystack', f.hay[0], f.hay[1], f.a);
-      for (const q of f.fence) put(spawn, ctx, 'fence_wood', q[0], q[1], Math.atan2(-dx, -dy), 1.9, 1);
+      for (const q of f.fence) put(spawn, ctx, 'fence_wood', q[0], q[1], Math.atan2(-dx, -dy) + (q[2] ? Math.PI / 2 : 0), 1.9, 1);
     }
   }
+  for (const t of SITES) { // lieux de regroupement hors bourg (settle_sites.js)
+    curT = t;
+    for (const l of t.lots) put(spawn, ctx, l.key, l.x, l.y, l.rot, l.sx, l.sx);
+    for (const p of t.props) put(spawn, ctx, p.k, p.x, p.y, p.rot, p.sx || 1, 1);
+  }
   curT = null;
-  for (const t of SETTLEMENTS) for (const k in t.batch || {}) load(k).then((root) => root && batch(ctx, t, k, root));
+  for (const t of [...SETTLEMENTS, ...SITES]) for (const k in t.batch || {}) load(k).then((root) => root && batch(ctx, t, k, root));
   ctx.townTick = townTick; ctx.bridgeScan = ROADS.map((r) => new Uint8Array(r.cells.length >> 1)); ctx.bridgeSpawn = spawn;
   return ctx.setPieces ? ctx.setPieces.length : 0;
 }
@@ -66,7 +74,7 @@ function batch(ctx, t, key, root) {
     list.forEach((p, i) => { _o.position.set(p.x * C, Y0, p.y * C); _o.rotation.set(0, p.rot, 0); _o.scale.set(p.sx, 1, p.sz); _o.updateMatrix(); im.setMatrixAt(i, _m.multiplyMatrices(_o.matrix, o.matrixWorld)); });
     im.computeBoundingSphere(); g.add(im);
   });
-  g.userData = { town: t.id, key: 'batch_' + key }; ctx.scene.add(g); (ctx.townBatches || (ctx.townBatches = [])).push(g);
+  g.userData = { town: t.id, t, key: 'batch_' + key }; ctx.scene.add(g); (ctx.townBatches || (ctx.townBatches = [])).push(g);
 }
 
 // Ponts : la rivière dépend de la graine (biome.js) -> on lit la grille autour du joueur ; une case de route sur l'eau
@@ -74,7 +82,7 @@ function batch(ctx, t, key, root) {
 function townTick(ctx, px, pz) {
   const g = ctx.grid; if (!g || (ctx.townT = (ctx.townT | 0) + 1) % 20) return 0;
   const cx = px / C, cy = pz / C; let n = 0;
-  for (const g of ctx.townBatches || []) { const t = SETTLEMENTS[g.userData.town]; g.visible = Math.hypot(t.x - cx, t.y - cy) < t.r + 12 + (ctx.view || 36) * 0.5; }
+  for (const g of ctx.townBatches || []) { const t = g.userData.t; g.visible = Math.hypot(t.x - cx, t.y - cy) < t.r + 12 + (ctx.view || 36) * 0.5; }
   ROADS.forEach((r, ri) => {
     const st = ctx.bridgeScan[ri], c = r.cells;
     for (let i = 0; i < st.length; i++) {

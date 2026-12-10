@@ -4,6 +4,7 @@
 import { hash2D } from './state.js';
 import { sampleBiome, treeChance, BIOME } from './biome.js';
 import { townCell, TC } from './settlement.js';
+import { townSolid } from './town_solid.js';
 
 const CS = 32;
 const SURF = { GRASS: 0, DIRT: 1, ROAD: 2, ROCK: 3, WATER: 4, FARM: 5, ORE: 6, SNOW: 7, INTERIOR: 8 };
@@ -39,6 +40,7 @@ function genCell(seed, x, y) {
       else if (cover === 0 && k < t + (b.b === BIOME.HEATH ? 0.14 : b.f * 0.12 + (b.w > 0.6 ? 0.1 : 0))) cover = 1; // broussailles, roseaux
     }
   }
+  if (tc && townSolid(x, y)) { flags |= 1; cover = 3; } // maison, puits, étal, tonneau… : bloque le passage (town_solid.js)
   const moist = surf === SURF.WATER ? 7 : Math.min(7, (b.m * 7 + (b.b === BIOME.MARSH ? 2 : 0) + (b.w > 0.6 ? 1 : 0)) | 0);
   return pack(surf, 0, moist, cover, h, (r >> 8) & 7, 0, flags, 0);
 }

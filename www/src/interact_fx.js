@@ -98,7 +98,7 @@ function itName(app, it) {
   if (it.idx === undefined) return '';
   const s = app.state, n = getNpc(s, it.idx, N);
   if (n.bitFlags & 256 || n.bitFlags & 32768) return ['Loup', 'Sanglier', 'Ours', 'Cerf'][n.beastVar & 3];
-  return it.kind === 'talk' ? `${openDialog.nameOf(n)} · ${openDialog.roleFr(s, it.idx)}` : openDialog.roleFr(s, it.idx);
+  return it.kind === 'talk' ? `${openDialog.nameOf(n, s.ext[it.idx])} · ${openDialog.roleFr(s, it.idx)}` : openDialog.roleFr(s, it.idx);
 }
 
 // Exécute l'interaction avec mise en scène ; retourne le texte du toast ('' si dialogue ouvert / roue).

@@ -2,7 +2,7 @@
 // Baldur's Gate / Gothic : chaque métier a ses sujets. Choix = [{ k, label, off? }] ; npcChoose(k) -> { text, mode?, close?, combat? }.
 import { MATH_CAPS, LOCATIONS } from './data_world.js';
 import { getNpc, setNpc, hash2D } from './state.js';
-import { npcRole } from './npc_look.js';
+import { npcRole, deriveNpcLook } from './npc_look.js';
 import { getHeraldRumors } from './life.js';
 import { barterTrade } from './locations.js';
 import { courtNpc, marryNpc } from './family.js';
@@ -38,7 +38,7 @@ const DIRS = ['à l\'est', 'au sud-est', 'au sud', 'au sud-ouest', 'à l\'ouest'
 const MAX_FOLLOW = 3;
 
 const ext = (s, i) => s.ext[i] || (s.ext[i] = { perks: [], traits: [], inv: {}, gear: { weapon: 'fists', armor: null }, spells: {}, points: 0 });
-export const nameOf = (n) => NAMES[hash2D(n.entityId | 0, 91, 7) % NAMES.length];
+export const nameOf = (n, e) => NAMES[(hash2D(n.entityId | 0, 91, 7) % (NAMES.length / 2)) * 2 + deriveNpcLook.sexOf(n, e)]; // NAMES : homme, femme en alternance
 const roleOf = (s, i) => npcRole(getNpc(s, i, N), s.ext[i]);
 const value = (k) => barterTrade.valueOf ? barterTrade.valueOf(k) : 3;
 const buyPrice = (s, i, k) => Math.max(1, Math.ceil(value(k) * (1.3 - Math.min(0.2, getNpc(s, s.playerIdx, P).esteem / 600))));
@@ -47,6 +47,13 @@ const has = (inv, k) => k.endsWith('_') ? Object.keys(inv).filter((x) => x.start
 const quests = (s) => s.quests || (s.quests = []);
 const questOf = (s, n) => quests(s).find((q) => q.giver === n.entityId && !q.done);
 export const followers = (s) => Object.keys(s.ext).filter((i) => s.ext[i] && s.ext[i].follow && (getNpc(s, +i, N).bitFlags & FL.ALIVE)).length;
+
+function kinLine(s, e) { // foyer (town_life) : conjoint, enfants, parents
+  const nm = (j) => nameOf(getNpc(s, j, {}), s.ext[j]), kids = (e.children || []).filter((j) => getNpc(s, j, {}).bitFlags & FL.ALIVE);
+  if (e.parents) return ` Mes parents, ${nm(e.parents[0])} et ${nm(e.parents[1])}, tiennent la maison.`;
+  const sp = e.spouse != null && getNpc(s, e.spouse, {}).bitFlags & FL.ALIVE ? ` ${(s.ext[e.spouse] || {}).sex ? 'Ma femme' : 'Mon mari'}, ${nm(e.spouse)}, vit avec moi` : '';
+  return sp ? sp + (kids.length ? `, et nos ${kids.length > 1 ? kids.length + ' enfants' : 'petit ' + nm(kids[0])}.` : '.') : '';
+}
 
 function shop(s, i) { // stock du métier, réapprovisionné chaque matin
   const e = ext(s, i), r = roleOf(s, i);
@@ -123,7 +130,7 @@ export function npcChoose(s, i, k) {
   if (k === 'trade') { shop(s, i); return { text: r === 'smith' ? 'Regarde, c\'est du bon fer.' : 'Voilà ce que j\'ai. Les prix sont honnêtes.', mode: 'trade' }; }
   if (k.startsWith('buy:') || k.startsWith('sell:')) return { text: trade(s, i, k), mode: 'trade' };
   if (k === 'news') { let t = null; try { t = getHeraldRumors(s, 1)[0]; } catch (err) { /* pas de rumeur */ } return { text: t || LINES[hash2D(n.entityId, s.day, s.seed) % LINES.length] }; }
-  if (k === 'who') return { text: `On m'appelle ${nameOf(n)}. ${ABOUT[r] || 'Je survis, comme tout le monde.'}` };
+  if (k === 'who') return { text: `On m'appelle ${nameOf(n, e)}${e.fam ? ' ' + e.fam : ''}. ${ABOUT[r] || 'Je survis, comme tout le monde.'}${kinLine(s, e)}` };
   if (k === 'work') return { text: QUESTS[r][3], mode: 'quest' };
   if (k === 'accept') {
     const [key, cnt, reward] = QUESTS[r]; e.questDay = s.day;
