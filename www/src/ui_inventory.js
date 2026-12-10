@@ -9,9 +9,9 @@ import { ITEM_SLOTS, itemInfo, itemRarity, compareItem, listInventory, equipItem
 
 const h = (tag, cls, parent, txt) => { const e = document.createElement(tag); if (cls) e.className = cls; if (txt != null) e.textContent = txt; if (parent) parent.appendChild(e); return e; };
 const FILTERS = [['all', 'Tout', 'material'], ['weapon', 'Armes', 'sword'], ['armor', 'Armures', 'gambeson'], ['care', 'Soins', 'care'], ['food', 'Vivres', 'food'], ['misc', 'Divers', 'ammo']];
-const KIND_FR = { weapon: 'Arme', armor: 'Armure', care: 'Soin', food: 'Vivres', ammo: 'Munitions', material: 'Matériau' };
+const KIND_FR = { weapon: 'Arme', armor: 'Armure', care: 'Soin', food: 'Vivres', ammo: 'Munitions', material: 'Matériau', tool: 'Outil' };
 const view = { sel: null, filter: 'all', armed: null, msg: '', ok: true };
-const match = (r, f) => f === 'all' || r.kind === f || (f === 'misc' && (r.kind === 'ammo' || r.kind === 'material'));
+const match = (r, f) => f === 'all' || r.kind === f || (f === 'misc' && (r.kind === 'ammo' || r.kind === 'material' || r.kind === 'tool'));
 const BAG_COLS = 30; // cases affichées au minimum (vides comprises) : l'œil lit « sac » et non « liste »
 
 export function refreshPlayerMesh(app) { // nouveau mesh à la même place : look recalculé depuis ext.gear
@@ -39,7 +39,7 @@ function doUnequip(s, idx, slot) { const x = unequipSlot(s, idx, slot); return {
 function doUse(s, idx, key) {
   const r = itemInfo(key), x = useItem(s, idx, key);
   if (x.ok && !listInventory(s, idx).some((i) => i.key === key) && view.sel === key) view.sel = null;
-  return { ok: x.ok, msg: x.ok ? `${r.label} : ${r.use.toLowerCase()} ✓` : 'Plus aucun exemplaire' };
+  return { ok: x.ok, msg: x.text || (x.ok ? `${r.label} : ${r.use.toLowerCase()} ✓` : 'Plus aucun exemplaire') };
 }
 
 function quick(el, app, key, from) { // double-toucher : l'action évidente

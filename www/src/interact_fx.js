@@ -6,15 +6,19 @@ import { getAssetSync } from './asset_manifest.js';
 import { playAction } from './anim3d.js';
 import { spawnFloatingText } from './vfx_text.js';
 import { interact } from './gameplay.js';
-import { seedStarterLoot } from './interact.js';
+import { seedStarterLoot, useWorldObject } from './interact.js';
 import { openDialog, closeDialog, stepDialog } from './ui_dialog.js';
 import { hapticTap, resolveSoundAsset } from './native_bridge.js';
 import { faceToward } from './loco.js';
+import { fireMenu } from './interact_env.js';
+import { fadeTransition } from './gfx_camera.js';
+import { gainLoot } from './loot.js';
+import { openLootWindow, stepLootWindow } from './ui_loot.js';
 
 const N = {}, P = {}, PROP = { chest: 'int_chest', door_wood: 'prop_door_wood' }, FAR = 22;
 const COL = { attack: 0xff5a3a, butcher: 0xd08a5a, talk: 0x8ec8ff, pickup: 0x9be07a, chest: 0xf0c060, door: 0xf0c060, rest: 0xffa040, search: 0xf0c060, env: 0x9be07a, beast: 0xc8a0ff };
 const ICON = { attack: '⚔', butcher: '🔪', talk: '💬', pickup: '✋', chest: '🗝', door: '🚪', rest: '🔥', search: '🔍', env: '🌿', beast: '🐾', water: '💧', tree: '🪓', ore: '⛏', rock: '⛏', feed: '🍖', observe: '👁' };
-const CLIP = { chop: 'forge_hammer', mine: 'forge_hammer', drink: 'drink_potion', rest: 'sit_ground', attack: '' };
+const CLIP = { chop: 'forge_hammer', mine: 'forge_hammer', drink: 'drink_potion', rest: 'sit_ground', sleep: 'wake', take: 'loot_chest', attack: '' };
 const CSS = `.ia-tag{position:fixed;left:0;top:0;z-index:20;pointer-events:auto;display:none;white-space:nowrap;padding:4px 10px 4px 6px;border-radius:14px;
 border:1px solid #c9873a;background:linear-gradient(#2a2016e6,#140f0ae6);color:#f3e2c0;font:13px Georgia,serif;box-shadow:0 2px 10px #000b;will-change:transform}
 .ia-tag b{display:inline-block;min-width:20px;height:20px;line-height:20px;text-align:center;border-radius:10px;background:#c9873a;color:#1a130c;margin-right:6px;font:bold 12px system-ui}
@@ -115,6 +119,7 @@ export function actInteract(app, it) {
     openDialog(app, it.idx, line.replace(/^« | »$/g, '')); return '';
   }
   closeDialog(app);
+  if (it.kind === 'rest' && !it.menu) it.menu = fireMenu(s, s.playerIdx, it); // feu visé au doigt : même menu que le bouton
   if (it.menu && it.menu.length > 1 && typeof document !== 'undefined') { // plusieurs gestes possibles : menu (Boire / Pêcher, Apprivoiser / Attaquer…)
     const at = it.idx !== undefined ? getNpc(s, it.idx, N) : null;
     openDialog.sheet(app, { title: itName(app, it) || it.label, sub: '', text: 'Que fais-tu ?', x: at ? at.gridX : it.x, y: at ? at.gridY : it.y, menu: it.menu,
@@ -124,12 +129,30 @@ export function actInteract(app, it) {
   return run(app, it, pm, x, z);
 }
 
+const LOOTY = { pickup: 1, env: 1, butcher: 1, beast: 1 }; // fouille / récolte / dépeçage (+ feu ramassé, plat cuisiné) : le gain s'affiche dans la fenêtre de fouille
+const subOf = (m) => (m || '').replace(/^(Butin|Coffre) : .*$/, '').replace(/\+ [^(—]*/, '').replace(/[()—]|: *$/g, ' ').trim();
+
 function run(app, it, pm, x, z) {
-  const s = app.state, msg = interact(s, app.hud, it), o = it.opt || (it.menu && it.menu[0] && it.menu[0].k) || it.kind;
+  const s = app.state, t0 = s.day * 1440 + s.minute, o = it.opt || (it.menu && it.menu[0] && it.menu[0].k) || it.kind, dom = typeof document !== 'undefined';
   const clip = CLIP[o] ?? (it.kind === 'pickup' || it.kind === 'env' || it.kind === 'beast' || o.startsWith('cook') ? 'loot_chest' : '');
-  if (pm && clip) playAction(pm, clip);
-  if (msg && /^(\+|Coffre : )/.test(msg) && app.ctx.floatText) spawnFloatingText(app.ctx.floatText, 'xp', msg.replace(/^Coffre : /, '+ ').split(' (')[0].split(' — ')[0], x, 1.2, z);
+  const float = (got) => app.ctx.floatText && spawnFloatingText(app.ctx.floatText, 'xp', '+ ' + Object.keys(got).map((k) => got[k] + ' ' + useWorldObject.lootText({ [k]: 0 }).slice(2)).join(', '), x, 1.2, z);
   app.ia.sync = 0; app.ia.key = '';
+  const st = it.kind === 'chest' && s.structures[(it.sidx | 0) - 1];
+  if (dom && st && st.inv && Object.keys(st.inv).length && !s.combat) { // coffre : on voit le contenu avant de prendre
+    st.open = true; s.events.push({ t: 'intent', type: 'chest', ok: true, tick: s.tick });
+    openLootWindow(app, { title: 'Coffre', ref: st, x: st.x, y: st.y }, float); return '';
+  }
+  let msg, items = null;
+  if (dom && (LOOTY[it.kind] || o === 'take' || o.startsWith('cook'))) { const g = gainLoot(s, s.playerIdx, () => interact(s, app.hud, it)); msg = g.res; items = g.items; }
+  else msg = interact(s, app.hud, it);
+  if (o === 'sleep' && s.day * 1440 + s.minute !== t0) fadeTransition(() => { app.ctx.needsResync = true; }, '#000', 900); // nuit au feu : fondu au noir
+  if (pm && clip) playAction(pm, clip);
+  if (items && Object.keys(items).length) {
+    const at = it.idx !== undefined ? getNpc(s, it.idx, N) : null, nm = itName(app, it) || it.label;
+    openLootWindow(app, { title: it.kind === 'butcher' ? 'Dépouille · ' + nm : nm, sub: subOf(msg), items, x: at ? at.gridX : it.x, y: at ? at.gridY : it.y }, float);
+    return '';
+  }
+  if (msg && /^(\+|Coffre : )/.test(msg) && app.ctx.floatText) spawnFloatingText(app.ctx.floatText, 'xp', msg.replace(/^Coffre : /, '+ ').split(' (')[0].split(' — ')[0], x, 1.2, z);
   return msg;
 }
 
@@ -141,6 +164,7 @@ export function stepInteractFx(app, dt, it) {
   if ((I.sync -= dt) <= 0) { I.sync = 0.5; syncProps(app, p); }
   animProps(app, dt);
   for (let i = I.face.length - 1; i >= 0; i--) { const f = I.face[i]; f.m.rotation.y = lerpAng(f.m.rotation.y, yawTo(f.m, f.x, f.z), Math.min(1, dt * 10)); if ((f.t -= dt) <= 0) I.face.splice(i, 1); }
+  stepLootWindow(app);
   const talking = stepDialog(app, dt);
   if (talking) { const n = getNpc(s, app.talkIdx, N), nm = ctx.entityMeshes.get(n.entityId), pm = ctx.entityMeshes.get(p.entityId); if (nm && pm) nm.rotation.y = lerpAng(nm.rotation.y, yawTo(nm, pm.position.x, pm.position.z), Math.min(1, dt * 6)); }
   I.it = talking || s.combat ? null : it;

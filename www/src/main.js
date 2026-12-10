@@ -14,7 +14,7 @@ import { unlock, wireGameAudio } from './audio.js';
 import { initHud, updateHud, setTouchOffset } from './ui_hud.js';
 import { openWindow } from './ui_menus.js';
 import { execAction, endTurn, undoMove } from './combat.js'; import { stepCombatFlow, feedCombatEvents, myTurn } from './combat_flow.js'; import { doAttack, doUse } from './ui_attack.js';
-import { placeModule } from './building.js'; import { grantStarterKit } from './inventory.js';
+import { placeModule } from './building.js'; import { grantStarterKit } from './inventory.js'; import { useEnv } from './interact_env.js';
 import { stepDayEcology, stepSpoilage, stepAging } from './ecology.js';
 import { stepDomains } from './domain.js';
 import { revealFog } from './explore.js'; import { stepNpcRoutines } from './npc_routine.js'; import { stepCompanions } from './interact_beast.js';
@@ -75,14 +75,15 @@ function onEvents(app) {
     else if (e.t === 'haptic') hapticTap(e.style);
     else if (e.t === 'death' && e.idx === s.playerIdx) handleSuccession(s, e.idx);
     else if (e.t === 'spawn') buildMeshes(app);
-    else if (e.t === 'placed' || e.t === 'collapse') app.ctx.needsResync = true;
+    else if (e.t === 'placed' || e.t === 'collapse' || e.t === 'camp_take') app.ctx.needsResync = true;
+    else if (e.t === 'day') newDay(s); // nuit dormie au feu (camp.js)
     else if (e.t === 'milestone' || e.t === 'crisis') { app.hud.toast.textContent = e.key || e.crisis.replace(/_/g, ' '); app.hud.toast.classList.add('on'); setTimeout(() => app.hud.toast.classList.remove('on'), 2500); }
   }
 }
 
 function newDay(s) {
   stepDayEcology(s); stepSpoilage(s); stepAging(s); stepDomains(s); stepLocations(s); stepDemography(s);
-  stepEvents(s); stepCoinValve(s); stepCorpseCleanup(s); stepChildrenGrowth(s);
+  stepEvents(s); stepCoinValve(s); stepCorpseCleanup(s); stepChildrenGrowth(s); useEnv.regrow(s);
   saveLocalTlv(s).catch(() => {});
 }
 

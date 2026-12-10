@@ -82,6 +82,12 @@ export function addFloraCell(ctx, seed, x, y, v, top) {
   else if (surf === 1 && bi === BIOME.HIGHLAND) ctx.floraKind = 7;
   if ((v >>> 24 && (v >> 20) & 3) || (v >> 4) & 7) return rel; // structure ou élément actif : sol nu
   const h1 = hc(x, y, 11), h2 = hc(x, y, 12), h3 = hc(x, y, 13), jx = (h2 - 0.5) * 1.1, jz = (h3 - 0.5) * 1.1;
+  const cut = ctx.grid && ctx.grid.cut, rc = cut && cut[x + ',' + y]; // ressource récoltée (interact_env) : souche, branches cassées, gravats
+  if (rc) {
+    if (rc[0] === 'tree') put(ctx, 'stump', x, y, gy, 1, 1 + h1 * 0.3, 0.9 + h2 * 0.3, 1 + h1 * 0.3, jx * 0.4, jz * 0.4, _w);
+    else if (rc[0] === 'bush') put(ctx, 'brush', x, y, gy, 3, 0.45 + h1 * 0.2, 0.3 + h2 * 0.15, 0.45 + h3 * 0.2, jx, jz, _c.setRGB(0.55, 0.45, 0.32));
+    else { put(ctx, 'pebble', x, y, gy, 5, 1.6 + h2, 1.2, 1.6 + h3, jx, jz, _w); put(ctx, 'rock', x, y, gy - 0.05, 4, 0.18 + h2 * 0.1, 0.12 + h3 * 0.1, 0.2 + h1 * 0.1, -jz, jx, _c.setScalar(0.8)); }
+  }
   const dark = bi === BIOME.DEEPWOOD ? 0.82 : bi === BIOME.HIGHLAND ? 0.9 : 1;
   if (cover === 2) { // arbre (case bloquante côté gameplay)
     const sp = treeSpecies(b, h1), k = 0.85 + h2 * 0.6, tall = 0.9 + h3 * 0.45;

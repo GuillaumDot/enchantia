@@ -76,10 +76,11 @@ export function findWorldObject(s, p) {
     const d = Math.max(Math.abs(st.x - p.gridX), Math.abs(st.y - p.gridY));
     if (d > 1) continue;
     let it = null;
-    if (st.kind === 'drop') it = { kind: 'pickup', label: 'Ramasser', name: `${st.n} ${NAME[st.key] || st.key}` };
+    if (st.kind === 'drop' && st.inv) it = Object.keys(st.inv).length ? { kind: 'pickup', label: 'Fouiller', name: 'Butin' } : null; // tas laissé par loot.js
+    else if (st.kind === 'drop') it = { kind: 'pickup', label: 'Ramasser', name: `${st.n} ${NAME[st.key] || st.key}` };
     else if (st.kind === 'chest' && st.inv && Object.keys(st.inv).length) it = { kind: 'chest', label: 'Fouiller', name: 'Coffre' };
     else if (st.kind === 'door_wood' && d === 1) it = { kind: 'door', label: st.open ? 'Fermer' : st.locked ? 'Verrouillée' : 'Ouvrir', name: 'Porte' };
-    else if (st.kind === 'campfire') it = { kind: 'rest', label: 'Se réchauffer', name: 'Feu de camp' };
+    else if (st.kind === 'campfire') it = { kind: 'rest', label: 'Se reposer', name: 'Feu de camp' };
     if (!it) continue;
     const sc = d * 10 + PRI[it.kind]; // à distance égale : butin > coffre > porte > feu
     if (sc < bd) { best = Object.assign(it, { sidx: i + 1, x: st.x, y: st.y, dist: d }); bd = sc; }
@@ -102,9 +103,11 @@ export function useWorldObject(s, idx, it) {
     return r && r.ok && !r.empty ? { ok: true, text: 'Coffre : ' + lootText(r.loot), loot: r.loot } : { ok: false, text: 'Le coffre est vide.' };
   }
   if (it.kind === 'pickup') {
-    const e = ext(s, idx); e.inv[st.key] = (e.inv[st.key] | 0) + st.n; st.taken = true;
+    const e = ext(s, idx), got = st.inv || { [st.key]: st.n }; st.taken = true;
+    for (const k in got) if (k === 'copper') setNpc(s, idx, { copper: getNpc(s, idx, N).copper + got[k] }); else e.inv[k] = (e.inv[k] | 0) + got[k];
+    if (st.inv) st.inv = {};
     s.events.push({ t: 'pickup', idx, key: st.key, n: st.n, x: st.x, y: st.y, tick: s.tick });
-    return { ok: true, text: '+ ' + lootText({ [st.key]: st.n }), loot: { [st.key]: st.n }, clip: 'loot_chest' };
+    return { ok: true, text: '+ ' + lootText(got), loot: got, clip: 'loot_chest' };
   }
   if (it.kind === 'rest') {
     const n = getNpc(s, idx, N);

@@ -2,6 +2,7 @@
 // Emplacements : weapon (main D), off (main G : bouclier), armor (corps), head (casque). L'objet équipé reste dans le sac (marqué).
 import { WEAPON_MATRIX, ARMOR_MATRIX, COOKING_MATRIX, ALCHEMY_MATRIX } from './data_gear.js';
 import { getNpc, setNpc } from './state.js';
+import { placeCampfire } from './camp.js';
 
 export const ITEM_SLOTS = ['weapon', 'off', 'head', 'armor'];
 const HELMS = { hood: [1, 0.02, 400], cap: [1, 0.03, 500], skullcap: [3, 0.05, 1200], nasal: [4, 0.08, 1800], kettle: [5, 0.1, 2200], horned: [6, 0.12, 2600] };
@@ -13,6 +14,7 @@ const M_FR = { wood: 'bois', bronze: 'bronze', iron: 'fer', steel: 'acier', silv
 const MISC_FR = { bread: 'Pain', stew: 'Ragoût', fish: 'Poisson', cheese: 'Fromage', porridge: 'Bouillie', pie: 'Tourte', roast: 'Rôti', jerky: 'Viande séchée',
   ale: 'Bière', wine: 'Vin', mead: 'Hydromel', bandage: 'Bandage', tourniquet: 'Garrot', arrow: 'Flèches', bolt: 'Carreaux', stone: 'Pierres', plank: 'Planches',
   log: 'Bûches', meat: 'Viande crue', pelt: 'Fourrure', hide: 'Peau', leather: 'Cuir', wheat: 'Blé', wheat_seed: 'Semences de blé', campfire: 'Feu de camp', wool: 'Laine', flax: 'Lin' };
+const TOOL_FR = { hatchet: ['Hache de bûcheron', 'axe', 'Abattre les arbres'], pickaxe: ['Pioche', 'mace', 'Casser roches et filons'], sickle: ['Serpe', 'dagger', 'Cueillir les buissons'], rod: ['Canne à pêche', 'spear', 'Pêcher'] };
 const W_ICO = { greatsword: 'sword', crossbow: 'bow' }; // icônes : ids de ui_icons.js (base par défaut)
 const ext = (s, i) => s.ext[i] || (s.ext[i] = { perks: [], traits: [], inv: {}, gear: { weapon: 'fists', armor: null }, spells: {}, points: 0 });
 const cap = (k) => k.charAt(0).toUpperCase() + k.slice(1).replace(/_/g, ' ');
@@ -28,6 +30,8 @@ export function itemInfo(key) { // { key, kind, slot, label, icon, grams, stats 
   if (c) return { key, kind: 'food', label: MISC_FR[key] || cap(key), icon: c.drink ? 'drink' : 'food', grams: 300, use: c.drink ? 'Boire' : 'Manger', stats: c.drink ? { Soif: -c.thirst, Ivresse: '+' + c.intox } : { Faim: -c.hunger, ...(c.thirst ? { Soif: -c.thirst } : {}) } };
   if (key === 'bandage' || key === 'tourniquet') return { key, kind: 'care', label: MISC_FR[key], icon: 'care', grams: 80, use: 'Soigner', stats: key === 'bandage' ? { PV: '+12', Saignement: 'stoppé' } : { Saignement: 'stoppé' } };
   if (key.startsWith('potion_') && ALCHEMY_MATRIX[key.slice(7)]) { const p = ALCHEMY_MATRIX[key.slice(7)]; return { key, kind: 'care', label: 'Potion (' + p.effect.replace('_', ' ') + ')', icon: 'potion', grams: 250, use: 'Boire', stats: { Puissance: p.power } }; }
+  if (TOOL_FR[key]) return { key, kind: 'tool', label: TOOL_FR[key][0], icon: TOOL_FR[key][1], grams: 900, stats: { Usage: TOOL_FR[key][2] } };
+  if (key === 'campfire') return { key, kind: 'material', label: 'Feu de camp', icon: 'material', grams: 2500, use: 'Poser', stats: { Usage: 'dormir, cuisiner, sauvegarder' } };
   if (key === 'arrow' || key === 'bolt' || key === 'stone') return { key, kind: 'ammo', label: MISC_FR[key], icon: 'ammo', grams: 30, stats: {} };
   return { key, kind: 'material', label: MISC_FR[key] || cap(key), icon: 'material', grams: 500, stats: {} };
 }
@@ -39,7 +43,7 @@ function owned(s, idx, key) { // exemplaires (pile du sac + objets forgés marqu
 }
 
 export function listInventory(s, idx) { // [{ ...itemInfo, n, equipped, q }] trié : équipé, armes, armures, soins, vivres, munitions, matériaux
-  const e = ext(s, idx), out = new Map(), ORDER = { weapon: 0, armor: 1, care: 2, food: 3, ammo: 4, material: 5 };
+  const e = ext(s, idx), out = new Map(), ORDER = { weapon: 0, armor: 1, tool: 2, care: 3, food: 4, ammo: 5, material: 6 };
   const add = (key, n, q) => { if (!(n > 0) || key === 'fists') return; const r = out.get(key) || { ...itemInfo(key), n: 0, q: 0 }; r.n += n; r.q = Math.max(r.q, q | 0); out.set(key, r); };
   for (const k in e.inv) add(k, e.inv[k] | 0, 0);
   for (const it of s.items) if (it.owner === idx) add(it.key, 1, it.q);
@@ -92,6 +96,7 @@ function take(s, idx, key) { // retire 1 exemplaire : pile d'abord, puis objet f
 
 export function useItem(s, idx, key) { // vivres, boissons, soins, potions
   const info = itemInfo(key); if (!info.use) return { ok: false, reason: 'not_usable' };
+  if (key === 'campfire') { const r = placeCampfire(s, idx); if (r.ok) carried(s, idx); return Object.assign(r, { key }); } // pose devant soi (camp.js)
   const n = getNpc(s, idx); if (!take(s, idx, key)) return { ok: false, reason: 'missing' };
   const c = COOKING_MATRIX[key], fx = key.startsWith('potion_') ? ALCHEMY_MATRIX[key.slice(7)].effect : null, patch = {};
   if (c) Object.assign(patch, { hunger: n.hunger - (c.hunger | 0) * 2, thirst: n.thirst - (c.thirst | 0) * 2, intox: n.intox + (c.intox | 0) });
@@ -143,9 +148,9 @@ export function useBelt(s, idx, i) { // utilise l'objet de la ceinture ; la case
 export const beltState = (s, idx) => (ext(s, idx).belt || [null, null]).map((key) => key && { ...itemInfo(key), n: owned(s, idx, key) });
 
 export function grantStarterKit(s, idx) { // une fois par personnage (anciennes sauvegardes comprises)
-  const e = ext(s, idx); if (e.kit) return false;
-  e.kit = 1;
-  for (const [k, n] of [['sword_iron', 1], ['dagger_bronze', 1], ['bow_wood', 1], ['arrow', 20], ['gambeson_wood', 1], ['leather_bronze', 1], ['shield_wood', 1], ['helm_hood', 1], ['helm_nasal', 1], ['bandage', 3], ['bread', 2], ['ale', 1]]) e.inv[k] = (e.inv[k] | 0) + n;
+  const e = ext(s, idx); if (e.kit) { if (e.kit < 2) { e.kit = 2; for (const k of ['hatchet', 'pickaxe']) e.inv[k] = (e.inv[k] | 0) || 1; } return false; } // outils de récolte (anciennes sauvegardes)
+  e.kit = 2;
+  for (const [k, n] of [['sword_iron', 1], ['dagger_bronze', 1], ['bow_wood', 1], ['arrow', 20], ['gambeson_wood', 1], ['leather_bronze', 1], ['shield_wood', 1], ['helm_hood', 1], ['helm_nasal', 1], ['hatchet', 1], ['pickaxe', 1], ['bandage', 3], ['bread', 2], ['ale', 1]]) e.inv[k] = (e.inv[k] | 0) + n;
   const g = e.gear || {}; // équipement du profil (progression.js) : rangé dans le sac pour pouvoir le retirer / remettre
   for (const k of ITEM_SLOTS) if (g[k] && g[k] !== 'fists') { if (itemInfo(g[k]).slot !== k) g[k] = k === 'weapon' ? 'fists' : null; else if (owned(s, idx, g[k]) < 1) e.inv[g[k]] = 1; }
   if (!e.belt) e.belt = ['bandage', 'bread'];

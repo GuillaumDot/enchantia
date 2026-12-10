@@ -45,7 +45,7 @@ export function findInteraction(s) {
   const b = findBeastAction(s, p); // viande pour une bête menaçante : apprivoiser/amadouer passe avant l'attaque
   if (b && b.sub === 'feed' && (rank !== 0 || pick.idx === b.idx)) return b;
   const w = rank > 0 ? findWorldObject(s, p) : null; // menace > objet (coffre, porte, butin, feu) le plus proche > PNJ à parler
-  if (w && w.kind === 'rest') { w.menu = fireMenu(s, s.playerIdx); if (w.menu.length > 1) w.label += ' …'; }
+  if (w && w.kind === 'rest') { w.menu = fireMenu(s, s.playerIdx, w); if (w.menu.length > 1) w.label += ' …'; }
   if (w && (!pick || w.dist < pd || (pick.kind === 'talk' && w.dist === pd && w.kind === 'pickup'))) return w;
   if (pick) return pick;
   return b || findEnvAction(s, p); // compagnon / cerf à observer > ressource (arbre, buisson, eau, roche)
@@ -65,11 +65,12 @@ export function interact(s, hud, it) {
       (part) => (!s.combat || s.combat.slots[s.combat.turn] === s.playerIdx) && execAction(s, s.playerIdx, { kind: 'attack', targetIdx: t, part }));
     return '';
   }
-  if (it.kind === 'rest' && it.opt && it.opt !== 'rest') return useEnv(s, s.playerIdx, it, it.opt).text;
+  if (it.kind === 'rest') return useEnv(s, s.playerIdx, it, it.opt || 'rest').text; // feu : dormir, sauvegarder, cuisiner, ramasser (camp.js)
   if (it.kind === 'door' || it.kind === 'chest' || it.kind === 'pickup' || it.kind === 'rest') return useWorldObject(s, s.playerIdx, it).text;
   if (it.kind === 'env') return useEnv(s, s.playerIdx, it, it.opt).text;
   if (it.kind === 'beast' && it.opt === 'attack') return interact(s, hud, { kind: 'attack', idx: it.idx });
   if (it.kind === 'beast') return useBeast(s, s.playerIdx, it, it.opt).text;
+  if (it.kind === 'butcher' && useEnv.toolFor(s, s.playerIdx, 'skin') === null) return 'Il te faut un couteau pour dépecer.';
   if (it.kind === 'butcher') { const r = butcherCarcass(s, s.playerIdx, it.idx); return r.ok ? 'Butin : ' + lootText(r.loot) : 'Rien à prélever.'; }
   const h = hash2D(it.idx, s.day, s.seed), rum = (h & 1) ? safeRumor(s) : null;
   return '« ' + (rum || LINES[(h >>> 1) % LINES.length]) + ' »';

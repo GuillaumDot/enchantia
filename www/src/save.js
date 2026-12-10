@@ -49,7 +49,7 @@ function encode(s, seq) {
   raw.forEach(([i, k, n], j) => { rv.setUint16(j * 5, i, true); rv.setUint8(j * 5 + 2, k); rv.setUint16(j * 5 + 3, n, true); });
   push(T.DICT, new TextEncoder().encode(dict.join('\n')));
   push(T.RAW, new Uint8Array(rv.buffer));
-  const json = { ext, structures: s.structures, fields: s.fields, pens: s.pens, domains: s.domains, pins: s.pins, settings: s.settings,
+  const json = { ext, structures: s.structures, fields: s.fields, pens: s.pens, domains: s.domains, pins: s.pins, settings: s.settings, cut: s.cut,
     nodes: s.nodes && s.nodes.map((n) => [n.pop, Math.round(n.food), Math.round(n.unrest), n.ashTithe]), log: (s.eventLog || []).slice(-8) };
   push(T.JSON, new TextEncoder().encode(JSON.stringify(json)));
   push(T.FOG, s.fog);
@@ -82,7 +82,8 @@ function decode(bytes) {
   s.ext = j.ext.map((e) => (e ? { ...e, inv: {} } : undefined));
   const dict = new TextDecoder().decode(tags[T.DICT]).split('\n'), rv = new DataView(tags[T.RAW].slice().buffer);
   for (let o = 0; o < rv.byteLength; o += 5) { const e = s.ext[rv.getUint16(o, true)]; if (e) e.inv[dict[rv.getUint8(o + 2)]] = rv.getUint16(o + 3, true); }
-  Object.assign(s, { structures: j.structures, fields: j.fields, pens: j.pens, domains: j.domains, pins: j.pins, settings: j.settings, eventLog: j.log });
+  Object.assign(s, { structures: j.structures, fields: j.fields, pens: j.pens, domains: j.domains, pins: j.pins, settings: j.settings, eventLog: j.log, cut: j.cut || {} });
+  s.grid.cut = s.cut; // ressources récoltées (souches, gravats ; repousse interact_env)
   if (j.nodes) s.savedNodes = j.nodes;
   s.fog.set(tags[T.FOG]);
   return { state: s, seq: dv.getUint32(6, true) };

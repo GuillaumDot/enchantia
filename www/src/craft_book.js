@@ -6,7 +6,7 @@ import { craftAtBench } from './building.js';
 import { itemInfo } from './inventory.js';
 
 export const CRAFT_CATS = [['all', 'Tout'], ['weapon', 'Armes'], ['armor', 'Armures'], ['ammo', 'Munitions'], ['care', 'Soins'],
-  ['food', 'Cuisine'], ['potion', 'Alchimie'], ['build', 'Construction'], ['trap', 'Pièges'], ['material', 'Matériaux']];
+  ['food', 'Cuisine'], ['potion', 'Alchimie'], ['tool', 'Outils'], ['build', 'Construction'], ['trap', 'Pièges'], ['material', 'Matériaux']];
 export const BENCH_FR = { hand: 'À la main', wood: 'Établi à bois', stone: 'Établi à pierre', forge: 'Forge', fire: 'Feu de camp', alembic: 'Alambic' };
 const FR = { ore_iron: 'Minerai de fer', ore_coal: 'Charbon', ingot_iron: 'Lingot de fer', ingot_steel: 'Lingot d\'acier', ingot_bronze: 'Lingot de bronze',
   ingot_silver: 'Lingot d\'argent', ingot_starsteel: 'Lingot d\'astracier', stone_block: 'Pierre taillée', feather: 'Plumes', wall_wood: 'Mur en bois',
@@ -18,14 +18,14 @@ const FR = { ore_iron: 'Minerai de fer', ore_coal: 'Charbon', ingot_iron: 'Lingo
 const EFFECT_FR = { antiseptic: 'Antiseptique', poison: 'Poison', clot: 'Coagulant', sleep: 'Somnifère', warm: 'Réchauffant', fire_oil: 'Huile de feu' };
 const MAT_ORDER = ['wood', 'bronze', 'iron', 'steel', 'silver', 'starsteel'];
 // où trouver un ingrédient manquant (indice court affiché sous l'ingrédient)
-const WHERE = [[/^log$/, 'Abattre un arbre'], [/^plank$/, 'Bûches à l\'établi à bois'], [/^stone$/, 'Ramasser près des rochers'], [/^ore_/, 'Miner un filon'],
+const WHERE = [[/^log$/, 'Abattre un arbre (hache)'], [/^plank$/, 'Bûches à l\'établi à bois'], [/^stone$/, 'Casser une roche (pioche)'], [/^ore_/, 'Miner un filon (pioche)'],
   [/^ingot_(iron|steel)$/, 'Fondre du minerai à la forge'], [/^ingot_/, 'Marchand ou butin'], [/^(leather|hide|pelt|meat|feather|fat)$/, 'Chasser un animal'],
-  [/^(wheat|barley|turnip|flax|hops|grape)$/, 'Cultiver ou acheter'], [/^(milk|wool|honey|egg)$/, 'Élevage ou marché'], [/^fish$/, 'Pêcher'],
+  [/^(wheat|barley|turnip|flax|hops|grape)$/, 'Cultiver ou acheter'], [/^(milk|wool|honey|egg)$/, 'Élevage ou marché'], [/^fish$/, 'Pêcher (canne)'], [/^reed$/, 'Cueillir au bord de l\'eau'],
   [/^(sage|nightshade|yarrow|mandrake|moss|ember_root)$/, 'Cueillir dans la nature'], [/^(water|spirit|oil|salt)$/, 'Marchand ou taverne']];
 
 export const labelOf = (k) => FR[k] || itemInfo(k).label;
 export const whereOf = (k) => { for (const [re, t] of WHERE) if (re.test(k)) return t; return 'Marchand ou butin'; };
-const iconOf = (k, cat) => cat === 'build' || cat === 'trap' ? cat : cat === 'potion' ? 'potion' : itemInfo(k).icon;
+const iconOf = (k, cat) => cat === 'tool' ? itemInfo(k).icon : cat === 'build' || cat === 'trap' ? cat : cat === 'potion' ? 'potion' : itemInfo(k).icon;
 const v = (out, inp, make, extra = {}) => ({ out, inp, make, n: 1, ...extra });
 
 let BOOK = null;
@@ -41,7 +41,7 @@ function build() { // catalogue figé, construit une fois (les matrices sont con
       vars: keys.map((k) => v(k, craftGear.cost(k), (s, i) => craftGear(s, i, k), { tag: itemInfo(k).label.split(' de ').pop(), mat: itemInfo(k).mat })) });
   }
   const CAT = { arrow: 'ammo', bolt: 'ammo', bandage: 'care', tourniquet: 'care', peg: 'care', hook: 'care', articulated: 'care',
-    ingot_iron: 'material', ingot_steel: 'material', plank: 'material', stone_block: 'material',
+    hatchet: 'tool', pickaxe: 'tool', sickle: 'tool', rod: 'tool', ingot_iron: 'material', ingot_steel: 'material', plank: 'material', stone_block: 'material',
     snare: 'trap', bear_trap: 'trap', spike_pit: 'trap', tripwire_bell: 'trap', oil_slick: 'trap', deadfall: 'trap' };
   for (const k in RECIPES) {
     const r = RECIPES[k], cat = CAT[k] || 'build', n = r.out === 'arrow' || r.out === 'bolt' ? 10 : 1;
