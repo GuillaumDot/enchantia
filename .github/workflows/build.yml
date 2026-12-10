@@ -20,6 +20,7 @@ jobs:
         with: { node-version: 22 }
       - name: Syntaxe + limite 220 lignes
         run: |
+          node --check www/sw.js
           for f in www/src/*.js; do node --check "$f"; n=$(wc -l < "$f"); [ "$n" -le 220 ] || { echo "$f: $n lignes"; exit 1; }; done
       - name: Tests headless (test.html exécuté sous Node)
         run: |

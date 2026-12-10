@@ -4,6 +4,7 @@ import { getNpc } from './state.js';
 import { getCell, createChunkCache } from './grid.js';
 import { revealFog, addMapPin } from './explore.js';
 import { knownPlaces, getWaypoint, setWaypoint, cellColor, fmtDist, camBearing, PIN_KINDS } from './map_data.js';
+import { ROADS } from './settlement.js';
 
 const N = 512, HALF = 256, FOG = 128, CS = 32, ZMIN = 0.6, ZMAX = 10, HIT = 26;
 const PAPER = [205, 191, 158];
@@ -63,6 +64,8 @@ function draw(m) {
   g.imageSmoothingEnabled = true; g.drawImage(fogLayer(s), sx(-HALF), sy(-HALF), N * z, N * z);
   g.strokeStyle = 'rgba(60,40,20,.12)'; g.lineWidth = 1; // quadrillage léger tous les 64 cases (128 m)
   for (let k = -HALF; k <= HALF; k += 64) { g.beginPath(); g.moveTo(sx(k), sy(-HALF)); g.lineTo(sx(k), sy(HALF)); g.moveTo(sx(-HALF), sy(k)); g.lineTo(sx(HALF), sy(k)); g.stroke(); }
+  g.strokeStyle = 'rgba(110,72,34,.75)'; g.lineWidth = Math.max(1.5, z * 0.9); g.setLineDash([]); // routes entre les lieux (tronçons découverts)
+  for (const r of ROADS) { g.beginPath(); let on = false; for (const [x, y] of r.pts) { if (!revealFog.isRevealed(s, Math.round(x), Math.round(y))) { on = false; continue; } if (on) g.lineTo(sx(x + 0.5), sy(y + 0.5)); else g.moveTo(sx(x + 0.5), sy(y + 0.5)); on = true; } g.stroke(); }
   const wp = getWaypoint(s);
   if (wp) { // objectif : trait pointillé depuis le héros
     g.setLineDash([6, 6]); g.strokeStyle = '#8a1c10'; g.lineWidth = 2; g.beginPath(); g.moveTo(sx(p.gridX + 0.5), sy(p.gridY + 0.5)); g.lineTo(sx(wp.x + 0.5), sy(wp.y + 0.5)); g.stroke(); g.setLineDash([]);
@@ -76,7 +79,7 @@ function draw(m) {
     g.fillStyle = sel ? '#f3dfa8' : q.kind === 'pin' ? '#e8d6b0' : '#2a1d12'; g.beginPath(); g.arc(x, y, r, 0, 7); g.fill();
     g.lineWidth = sel ? 3 : 1.5; g.strokeStyle = sel ? '#8a1c10' : '#c9a45c'; g.stroke();
     g.font = `${q.minor ? 10 : 13}px serif`; g.fillStyle = q.kind === 'pin' ? '#3a2412' : '#f0e2c0'; g.fillText(q.icon, x, y + 1);
-    if (!q.minor && (z >= 1.4 || sel)) label(g, q.name, x, y + r + 9);
+    if (!q.minor && (z >= 1.4 || sel || q.town)) label(g, q.name, x, y + r + 9);
   }
   if (wp) { const x = sx(wp.x + 0.5), y = sy(wp.y + 0.5); g.fillStyle = '#b8221a'; g.beginPath(); g.moveTo(x, y - 11); g.lineTo(x + 8, y); g.lineTo(x, y + 11); g.lineTo(x - 8, y); g.fill(); g.strokeStyle = '#fff3d0'; g.lineWidth = 1.5; g.stroke(); label(g, wp.name, x, y - 20); }
   if (m.sel && m.sel.free) { const x = sx(m.sel.x + 0.5), y = sy(m.sel.y + 0.5); g.strokeStyle = '#8a1c10'; g.lineWidth = 2; g.beginPath(); g.arc(x, y, 10, 0, 7); g.moveTo(x - 15, y); g.lineTo(x + 15, y); g.moveTo(x, y - 15); g.lineTo(x, y + 15); g.stroke(); }
