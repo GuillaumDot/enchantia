@@ -29,9 +29,9 @@ function inst(geo, mat, n, cast, recv) {
   return m;
 }
 
-function xrayMat(hex, op) { // silhouette tirée de 0.6 m vers la caméra : pas d'auto-occlusion du corps
+function xrayMat(hex, op) { // silhouette tirée de 1 m vers la caméra : ni auto-occlusion ni herbes aux pieds (effet fantôme)
   const m = createXRaySilhouetteMaterial(hex, op);
-  m.onBeforeCompile = (sh) => { sh.vertexShader = sh.vertexShader.replace('#include <project_vertex>', '#include <project_vertex>\nmvPosition.z += .6; gl_Position = projectionMatrix * mvPosition;'); };
+  m.onBeforeCompile = (sh) => { sh.vertexShader = sh.vertexShader.replace('#include <project_vertex>', '#include <project_vertex>\nmvPosition.z += 1.; gl_Position = projectionMatrix * mvPosition;'); };
   return m;
 }
 

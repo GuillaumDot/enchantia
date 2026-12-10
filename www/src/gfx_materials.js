@@ -70,14 +70,14 @@ export function patchDarkDioramaMaterial(material, opts = {}) {
     shader.vertexShader = vs;
     let fs = shader.fragmentShader.replace('#include <color_fragment>', '#include <color_fragment>\n' + F_WEATHER); // après vColor : neige visible sur les glb à couleurs de sommets
     if (fs.includes('#include <roughnessmap_fragment>')) {
-      fs = fs.replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\nroughnessFactor = mix(roughnessFactor, .22, _wet) * (1. - _snow * .3);');
+      fs = fs.replace('#include <roughnessmap_fragment>', `#include <roughnessmap_fragment>\nroughnessFactor = mix(roughnessFactor, ${rimLight ? '.62' : '.22'}, _wet) * (1. - _snow * .3);`); // personnages : mouillés mais jamais vitreux
     }
     if (dither) fs = fs.replace('#include <clipping_planes_fragment>', `#include <clipping_planes_fragment>
 { vec3 _a = vWP - cameraPosition, _b = uFocus + vec3(0., 1., 0.) - cameraPosition; float _t = dot(_a, _b) / dot(_b, _b); // feuillage entre caméra et héros : tramé
   float _d = length(_a - _b * clamp(_t, 0., 1.)), _o = smoothstep(3.2, 1.8, _d) * step(_t, .93) + smoothstep(.56, .46, _t);
   if (h21(floor(gl_FragCoord.xy)) < min(_o, 1.) * .9) discard; }`);
     let tail = '';
-    if (rimLight) tail += 'outgoingLight += vec3(.32, .46, .62) * pow(1. - clamp(dot(normal, normalize(vViewPosition)), 0., 1.), 3.) * uNightFactor * .55;\n';
+    if (rimLight) tail += 'outgoingLight += (diffuseColor.rgb * .7 + vec3(.03, .045, .06)) * pow(1. - clamp(abs(dot(normal, normalize(vViewPosition))), 0., 1.), 4.) * uNightFactor * .3;\n'; // rim teinté par l\'albédo : contour lisible sans halo bleu « fantôme »
     if (windows) tail += `{ vec2 _f = abs(vWN.x) > .5 ? vWP.zy : vWP.xy; vec2 _g = fract(_f * vec2(.5, .6));
       float _win = step(.38, _g.x) * step(_g.x, .62) * step(.35, _g.y) * step(_g.y, .7) * step(.3, abs(vWN.x) + abs(vWN.z));
       outgoingLight += vec3(1., .61, .23) * _win * uWindowGlow * step(.55, h21(floor(_f * .5) + floor(vWP.xz)));
