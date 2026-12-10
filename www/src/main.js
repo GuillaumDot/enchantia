@@ -28,9 +28,18 @@ export const appState = { state: null, ctx: null, hud: null, worker: null, runni
 const $ = (id) => document.getElementById(id);
 
 function crashGuard() { // GlobalCrashGuard
-  const onErr = (msg) => { console.error(msg); const t = $('toast'); if (t) { t.textContent = T.crash; t.classList.add('on'); setTimeout(() => t.classList.remove('on'), 3500); } if (appState.state) saveLocalTlv(appState.state).catch(() => {}); };
-  window.addEventListener('error', (e) => onErr(e.message));
-  window.addEventListener('unhandledrejection', (e) => onErr(String(e.reason)));
+  const BENIGN = /ResizeObserver loop|^Script error\.?$|AbortError|NotAllowedError|NotSupportedError|play\(\) request|Load failed|Failed to fetch|NetworkError/; // bruit navigateur (iOS surtout) : pas une panne du jeu
+  let last = '', lastT = 0;
+  const onErr = (msg, stack) => {
+    msg = String(msg || 'inconnue'); console.error(msg, stack || '');
+    if (BENIGN.test(msg)) return;
+    try { localStorage.setItem('enchantia.lastError', (msg + '\n' + (stack || '')).slice(0, 1500)); } catch (e) { /* stockage plein */ }
+    const now = performance.now(); if (msg === last && now - lastT < 5000) return; last = msg; lastT = now; // pas de rafale à chaque frame
+    const t = $('toast'); if (t) { t.textContent = T.crash + ' (' + msg.slice(0, 90) + ')'; t.classList.add('on'); setTimeout(() => t.classList.remove('on'), 4500); }
+    if (appState.state) saveLocalTlv(appState.state).catch(() => {});
+  };
+  window.addEventListener('error', (e) => { if (e.message || e.error) onErr(e.message || e.error, e.error && e.error.stack); });
+  window.addEventListener('unhandledrejection', (e) => { const r = e.reason; onErr(r && r.message ? r.name + ': ' + r.message : r, r && r.stack); });
 }
 
 function populate(s) {

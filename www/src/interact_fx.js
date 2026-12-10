@@ -9,6 +9,7 @@ import { interact } from './gameplay.js';
 import { seedStarterLoot } from './interact.js';
 import { openDialog, closeDialog, stepDialog } from './ui_dialog.js';
 import { hapticTap, resolveSoundAsset } from './native_bridge.js';
+import { faceToward } from './loco.js';
 
 const N = {}, P = {}, PROP = { chest: 'int_chest', door_wood: 'prop_door_wood' }, FAR = 22;
 const COL = { attack: 0xff5a3a, butcher: 0xd08a5a, talk: 0x8ec8ff, pickup: 0x9be07a, chest: 0xf0c060, door: 0xf0c060, rest: 0xffa040, search: 0xf0c060, env: 0x9be07a, beast: 0xc8a0ff };
@@ -104,7 +105,7 @@ function itName(app, it) {
 export function actInteract(app, it) {
   const s = app.state; if (!it || !s) return '';
   const I = setup(app), p = getNpc(s, s.playerIdx, P), pm = app.ctx.entityMeshes.get(p.entityId), [x, , z] = targetPos(app, it);
-  if (pm) I.face.push({ m: pm, x, z, t: 0.6 });
+  faceToward(pm, x, z); // tient tant que le héros ne repart pas (loco.js)
   hapticTap('light'); resolveSoundAsset('ui_tap')();
   if (it.kind === 'talk') {
     const n = getNpc(s, it.idx, N), nm = app.ctx.entityMeshes.get(n.entityId), line = interact(s, null, it);

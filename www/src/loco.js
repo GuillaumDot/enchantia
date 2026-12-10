@@ -21,6 +21,13 @@ function ramp(o) { const t = Math.max(0, Math.min(1, (o - 0.3) / 0.4)); return t
 
 function wrap(a) { return Math.atan2(Math.sin(a), Math.cos(a)); }
 
+// Se tourner vers un point (x, z monde) : l'orientation tient à l'arrêt, la marche la reprend ensuite.
+export function faceToward(mesh, x, z) {
+  if (!mesh || !Number.isFinite(x) || !Number.isFinite(z)) return;
+  const u = mesh.userData, mv = u.mv || (u.mv = { vx: 0, vz: 0, yaw: mesh.rotation.y, lean: 0, bank: 0 });
+  if (Math.hypot(x - mesh.position.x, z - mesh.position.z) > 0.05) mv.yaw = Math.atan2(x - mesh.position.x, z - mesh.position.z);
+}
+
 // Une frame pour une entité : suit la cible (tx, tz), oriente, colle au sol, fixe u.spd (m/s) et u.rate (cadence d'anim).
 export function stepLocomotion(mesh, tx, tz, dt, hmap) {
   const u = mesh.userData, p = mesh.position;
