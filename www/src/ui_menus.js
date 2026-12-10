@@ -104,7 +104,7 @@ export function renderSettings(el, app) {
   q.onchange = () => { s.settings.tier = +q.value; if (app.setQuality) app.setQuality(+q.value); };
   const shake = h('input', '', row('Micro-secousses'));
   shake.type = 'checkbox'; shake.checked = s.settings.shake !== false; shake.onchange = () => { s.settings.shake = shake.checked; };
-  const off = h('input', '', row('Décalage tactile (pt)'));
+  const off = h('input', '', row('Décalage du réticule (pt)'));
   off.type = 'range'; off.min = 0; off.max = 72; off.value = s.settings.touchOffset ?? 36;
   off.onchange = () => { s.settings.touchOffset = +off.value; if (app.setTouchOffset) app.setTouchOffset(+off.value); };
   const acts = h('div', 'set-actions', el);
