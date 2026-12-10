@@ -20,7 +20,7 @@ const CSS = `.atk-b{position:absolute;display:flex;align-items:center;justify-co
 box-shadow:0 0 0 2px #120e0b,0 0 14px rgba(216,67,44,.55),0 6px 16px rgba(0,0,0,.9)}
 .atk-hit.hot{animation:atk-p .5s ease-in-out infinite alternate}@keyframes atk-p{to{box-shadow:0 0 0 2px #120e0b,0 0 26px rgba(255,74,42,.95),0 6px 16px rgba(0,0,0,.9)}}
 .atk-use{right:12px;bottom:98px;width:58px;height:58px;border:2px solid #c9873a;background:radial-gradient(circle at 45% 35%,#3a2c1c,#120e0a 75%);box-shadow:0 0 0 2px #120e0b,0 6px 14px rgba(0,0,0,.9)}
-#hud .hud-order{right:180px}#hud.in-combat .atk-b{display:none}`;
+#hud .hud-order{right:180px}#hud.in-combat .hud-undo{left:-66px}#hud.in-combat .atk-b{display:none}`;
 
 const toast = (app, msg) => { const t = app.hud && app.hud.toast; if (!t || !msg) return; t.textContent = msg; t.classList.add('on'); clearTimeout(app.atkT); app.atkT = setTimeout(() => t.classList.remove('on'), 2200); };
 const alive = (s, i) => i >= 0 && (getNpc(s, i, N).bitFlags & FL.ALIVE) !== 0;

@@ -12,7 +12,7 @@ const CSS = `.thr-layer{position:fixed;inset:0;pointer-events:none;overflow:hidd
 .thr-m.alert,.thr-m.chase{color:#ff4a2a;text-shadow:0 0 6px #000,0 0 16px rgba(255,60,30,.9)}.thr-m.alert{animation:thr-p .35s ease-in-out infinite alternate}
 .thr-m.edge{width:30px;height:30px;margin:-15px 0 0 -15px;border-radius:50%;background:rgba(60,10,6,.85);border:2px solid #ff4a2a;font-size:20px;line-height:26px}
 .thr-m.edge.doubt{border-color:#f0c060;background:rgba(40,30,10,.85)}
-@keyframes thr-p{from{scale:1}to{scale:1.3}}
+@keyframes thr-p{from{opacity:.65}to{opacity:1;text-shadow:0 0 6px #000,0 0 26px rgba(255,60,30,1),0 0 40px rgba(255,60,30,.8)}}
 .thr-warn{position:fixed;top:16%;left:50%;transform:translate(-50%,-6px);padding:7px 26px;font:600 16px Georgia,serif;letter-spacing:.06em;color:#ffd9c8;white-space:nowrap;
 background:linear-gradient(90deg,transparent,rgba(90,12,6,.9) 18%,rgba(90,12,6,.9) 82%,transparent);opacity:0;transition:opacity .25s,transform .25s;pointer-events:none;z-index:22}
 .thr-warn.on{opacity:1;transform:translate(-50%,0)}`;
@@ -52,7 +52,7 @@ export function feedThreatFx(app, res) {
 // Par frame : marqueurs au-dessus des têtes (ou flèche au bord de l'écran) pour chaque menace en doute / alerte / traque.
 export function stepThreatFx(app, dt) {
   const F = fx(app), s = app.state; if (!F || !s) return;
-  if ((F.warnT -= dt) <= 0 && F.warn.classList.contains('on')) F.warn.classList.remove('on');
+  if (((F.warnT -= dt) <= 0 || s.combat) && F.warn.classList.contains('on')) { F.warnT = 0; F.warn.classList.remove('on'); } // le combat a sa propre bannière
   const hud = document.getElementById('hud'), hide = s.combat || (hud && hud.classList.contains('photo'));
   F.layer.style.display = hide ? 'none' : 'block';
   let k = 0;
@@ -72,7 +72,7 @@ export function stepThreatFx(app, dt) {
       if (M.cls !== cls) { M.cls = cls; M.d.className = cls; }
       if (M.txt !== txt) { M.txt = txt; M.d.textContent = txt; }
       M.d.style.display = 'block'; M.d.style.transform = `translate3d(${x | 0}px,${y | 0}px,0)`;
-      M.d.style.opacity = t.st === 1 ? (0.45 + 0.55 * t.sus).toFixed(2) : '1';
+      M.d.style.opacity = t.st === 1 ? (0.45 + 0.55 * t.sus).toFixed(2) : ''; // alerte : pulsation CSS
     }
   }
   for (; k < MAX; k++) if (F.marks[k].d.style.display !== 'none') F.marks[k].d.style.display = 'none';
