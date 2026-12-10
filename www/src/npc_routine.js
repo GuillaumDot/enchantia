@@ -105,6 +105,7 @@ export function stepNpcRoutines(s) {
     if (i === s.playerIdx) continue;
     const n = getNpc(s, i, N);
     if (!(n.bitFlags & FL.ALIVE) || n.bitFlags & BUSY) { if (s.rt && s.rt[i]) s.rt[i].act = 'busy'; continue; }
+    if (s.ext[i] && (s.ext[i].follow || s.ext[i].tamed)) continue; // compagnon : interact_beast.stepCompanions
     if (Math.abs(n.gridX - p.gridX) > NEAR || Math.abs(n.gridY - p.gridY) > NEAR) continue;
     const r = rtOf(s, i, n), act = scheduleAct(r.kind, s.minute, i, s.seed | 0, s.weather | 0);
     const bucket = Math.floor(s.minute / 45);
