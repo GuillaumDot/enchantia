@@ -88,7 +88,7 @@ export function updateLighting(ctx, s, zone, dt) {
   const L = ctx.lighting, U = GLOBAL_UNIFORMS, f = ctx.focus;
   zone = ctx.zoneDebug || zone; // forçage de zone pour les captures de test
   L.t += dt; L.frame++;
-  const hour = s.minute / 60, [i0, i1, t] = keyBlend(hour), A = KEYS[i0], B = KEYS[i1];
+  const hour = (s.minute + (s.sub | 0) / 10) / 60, [i0, i1, t] = keyBlend(hour), A = KEYS[i0], B = KEYS[i1];
   const zp = ZONE_PROFILES[Math.max(1, Math.min(5, zone | 0))], k = Math.min(1, dt * 0.6); // transition douce aux frontières
   L.zf.lerp(_z.setHex(zp.fog), k); L.zs.lerp(_z.setHex(zp.sun), k); L.zd += (zp.density - L.zd) * k;
   const night = (A.env === 'night' ? 1 - t : B.env === 'night' ? t : 0) + (A.env === 'dusk' || A.env === 'dawn' ? 0.35 * (1 - t) : 0);

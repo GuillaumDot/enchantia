@@ -86,8 +86,9 @@ function newDay(s) {
 function simStep(app) {
   const s = app.state;
   s.tick++;
-  if (stepClockAndWeather(s, 1)) newDay(s);
-  if (s.minute % 10 === 0) stepAmbientLife(s, 10); stepNpcRoutines(s); // routines PNJ
+  const clk = stepClockAndWeather.tick(s); // 1 min de jeu = 1 s réelle
+  if (clk === 2) newDay(s);
+  if (clk && s.minute % 10 === 0) stepAmbientLife(s, 10); stepNpcRoutines(s); // routines PNJ
 }
 
 function hostileAt(s, x, y) {
