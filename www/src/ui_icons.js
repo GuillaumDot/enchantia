@@ -20,6 +20,8 @@ const P = {
   care: '<path d="M4.5 15.5l11-11a3.5 3.5 0 015 5l-11 11a3.5 3.5 0 01-5-5z"/><path d="M10 10h.01M14 14h.01M12 12h.01" stroke-width="2.4"/>',
   potion: '<path d="M10 3h4M10.5 3v5L6 14a4 4 0 003.5 6h5A4 4 0 0018 14l-4.5-6V3"/><path d="M7 14h10"/>',
   ammo: '<path d="M4 20L18 6M14 5h5v5M4 15l5 5M7 15l2 2"/>',
+  build: '<path d="M3 11l9-7 9 7"/><path d="M5 10v10h14V10"/><path d="M10 20v-6h4v6"/>',
+  trap: '<path d="M3 17h18"/><path d="M5 17l2-6 2 6 2-6 2 6 2-6 2 6 2-6 1 6"/><circle cx="12" cy="20" r="1"/>',
   material: '<path d="M4 8l8-4 8 4v8l-8 4-8-4z"/><path d="M4 8l8 4 8-4M12 12v8"/>'
 };
 export const MAT_COLOR = { wood: '#b08a5a', bronze: '#c98a4a', iron: '#a8acb2', steel: '#d6dce4', silver: '#e8e8f0', starsteel: '#8ab4ff', flesh: '#d8c8a4' };

@@ -1,10 +1,8 @@
 // www/src/ui_views.js — Vues : Matrice Craft, Carte au Fusain, Registre du Fief, Panneau Famille, Herbier/Bestiaire.
 import { LAWS, CROPS } from './data_world.js';
-import { RECIPES, WEAPON_MATRIX, ARMOR_MATRIX } from './data_gear.js';
 import { getNpc } from './state.js';
 import { getCell } from './grid.js';
-import { craftGear } from './crafting.js';
-import { craftAtBench } from './building.js';
+import { renderCraft } from './ui_craft.js';
 import { revealFog, updateFieldGuide } from './explore.js';
 import { renderWorldMap } from './ui_map.js';
 
@@ -12,38 +10,7 @@ const h = (tag, cls, parent, txt) => { const e = document.createElement(tag); if
 const STAGE = ['Nourrisson', 'Enfant', 'Ado', 'Adulte', 'Aîné'];
 const SURF = ['#3b4630', '#5a4a36', '#7a705e', '#6a6864', '#13222e', '#4f3f2a', '#806c46', '#cfd4da', '#46382c'];
 
-function have(inv, inp) { for (const k in inp) if ((inv[k] | 0) < inp[k]) return false; return true; }
-
-export function renderCraftMatrix(el, s, idx, app) {
-  el.replaceChildren();
-  const e = s.ext[idx] || { inv: {} };
-  const grid = h('div', 'craft-grid', el), msg = h('p', 'craft-msg', el, '');
-  const benches = { hand: 'Mains', wood: 'Établi bois', stone: 'Établi pierre', forge: 'Forge' };
-  for (const b in benches) {
-    const col = h('div', 'craft-col', grid);
-    h('h4', '', col, benches[b]);
-    for (const k in RECIPES) {
-      const r = RECIPES[k];
-      if (r.bench !== b) continue;
-      const ok = have(e.inv, r.inp);
-      const btn = h('button', ok ? 'craft ok' : 'craft', col, `${k} ← ${Object.entries(r.inp).map(([i, n]) => i + '×' + n).join(' ')}`);
-      btn.onclick = () => {
-        const res = b === 'forge' || b === 'hand' ? craftGear(s, idx, k) : craftAtBench(s, idx, b, k);
-        msg.textContent = res.ok ? `Fabriqué : ${res.out || k}` : `Impossible : ${res.reason}`;
-        if (res.ok) renderCraftMatrix(el, s, idx, app);
-      };
-    }
-  }
-  const forge = h('div', 'craft-col', grid);
-  h('h4', '', forge, 'Armes & armures');
-  const sel = h('select', '', forge);
-  for (const k of [...Object.keys(WEAPON_MATRIX), ...Object.keys(ARMOR_MATRIX)]) h('option', '', sel, k).value = k;
-  h('button', 'craft', forge, 'Forger').onclick = () => {
-    const r = craftGear(s, idx, sel.value);
-    msg.textContent = r.ok ? `Forgé (Q${r.item.q}) — marque ${r.item.mark.toString(16)}` : `Impossible : ${r.reason}`;
-  };
-  return el;
-}
+export function renderCraftMatrix(el, s, idx, app) { return renderCraft(el, app || { state: s }); } // Atelier v2 : ui_craft.js
 
 export function renderCharcoalMap(el, s, app) { return renderWorldMap(el, s, app); } // carte complète : ui_map.js
 
