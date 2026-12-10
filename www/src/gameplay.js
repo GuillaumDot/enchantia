@@ -10,6 +10,7 @@ import { showAnatomyWheel } from './ui_hud.js';
 import { findWorldObject, useWorldObject } from './interact.js';
 import { findEnvAction, useEnv, fireMenu } from './interact_env.js';
 import { findBeastAction, useBeast } from './interact_beast.js';
+import { findSignpost, useSignpost } from './signpost.js';
 import { stepThreats, isThreat, SIGHT as TH_SIGHT, detectionRadius as thRadius } from './threat.js';
 
 const FL = MATH_CAPS.FLAGS, N = {}, P = {};
@@ -48,7 +49,7 @@ export function findInteraction(s) {
   if (w && w.kind === 'rest') { w.menu = fireMenu(s, s.playerIdx, w); if (w.menu.length > 1) w.label += ' …'; }
   if (w && (!pick || w.dist < pd || (pick.kind === 'talk' && w.dist === pd && w.kind === 'pickup'))) return w;
   if (pick) return pick;
-  return b || findEnvAction(s, p); // compagnon / cerf à observer > ressource (arbre, buisson, eau, roche)
+  return b || findSignpost(s, p) || findEnvAction(s, p); // compagnon / cerf à observer > panneau à lire > ressource (arbre, buisson, eau, roche)
 }
 
 const lootText = (o) => useWorldObject.lootText(o);
@@ -67,6 +68,7 @@ export function interact(s, hud, it) {
   }
   if (it.kind === 'rest') return useEnv(s, s.playerIdx, it, it.opt || 'rest').text; // feu : dormir, sauvegarder, cuisiner, ramasser (camp.js)
   if (it.kind === 'door' || it.kind === 'chest' || it.kind === 'pickup' || it.kind === 'rest') return useWorldObject(s, s.playerIdx, it).text;
+  if (it.kind === 'sign') return useSignpost(s, it, it.opt).text; // panneau : destination -> objectif (signpost.js)
   if (it.kind === 'env') return useEnv(s, s.playerIdx, it, it.opt).text;
   if (it.kind === 'beast' && it.opt === 'attack') return interact(s, hud, { kind: 'attack', idx: it.idx });
   if (it.kind === 'beast') return useBeast(s, s.playerIdx, it, it.opt).text;
