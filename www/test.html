@@ -19,7 +19,7 @@ globalThis.__ENCHANTIA_TEST__ = true;
 const SRC = './src/';
 const CORE = ['state', 'biome', 'grid', 'data_world', 'data_gear', 'progression', 'combat', 'crafting', 'building', 'ecology', 'domain', 'explore', 'family', 'locations', 'life'];
 const ALL = [...CORE, 'main', 'sim_worker', 'lan', 'save', 'native_bridge', 'render3d', 'anim3d', 'ui_hud', 'ui_menus', 'ui_views', 'bridge_pvp',
-  'gfx_textures', 'gfx_materials', 'gfx_lighting', 'gfx_postfx', 'gfx_camera', 'gfx_cam_follow', 'gfx_title', 'gfx_props', 'asset_manifest', 'vfx3d', 'vfx_physics', 'vfx_text', 'fx_router', 'anim_blend', 'audio', 'gfx_perf', 'input_move', 'gameplay', 'npc_look', 'gfx_human', 'gfx_flora', 'gfx_flora_bake', 'gfx_atmos', 'audio_amb', 'human_rig', 'human_anim', 'combat_flow', 'ui_combat', 'combat_guard', 'gfx_fire', 'interact', 'interact_fx', 'ui_dialog', 'loco', 'inventory', 'ui_inventory', 'ui_icons', 'npc_routine', 'npc_barks', 'npc_life'];
+  'gfx_textures', 'gfx_materials', 'gfx_lighting', 'gfx_postfx', 'gfx_camera', 'gfx_cam_follow', 'gfx_title', 'gfx_props', 'asset_manifest', 'vfx3d', 'vfx_physics', 'vfx_text', 'fx_router', 'anim_blend', 'audio', 'gfx_perf', 'input_move', 'gameplay', 'npc_look', 'gfx_human', 'gfx_flora', 'gfx_flora_bake', 'gfx_atmos', 'audio_amb', 'human_rig', 'human_anim', 'human_pose', 'combat_flow', 'ui_combat', 'combat_guard', 'gfx_fire', 'interact', 'interact_fx', 'ui_dialog', 'loco', 'inventory', 'ui_inventory', 'ui_icons', 'npc_routine', 'npc_barks', 'npc_life'];
 const EXPORTS = {
   main: 'appState startGame resumeFromSleep pauseGpuForMenu', sim_worker: 'genMacroWorld stepOffscreenLod1',
   state: 'createWorldState getNpc setNpc dispatchIntent getRenderSnapshot drainSimEvents recordWeaponUse recordSpellUse createPrng hash2D nextItemUid NPC_STRIDE_64',
@@ -63,10 +63,10 @@ const EXPORTS = {
   fx_router: 'setFxHooks routeFxEvents routeSpell',
   anim_blend: 'DEFAULT_CLIPS ANIM_HOOKS hasClip loadAnimClips createAnimState setClip evalPose stepSpring',
   audio: 'unlock playAt playUi playSurfaceFootstep setIndoorMuffle setCombatMusic updateListener wireGameAudio',
-  gfx_perf: 'createPerfMonitor stepPerf', input_move: 'initMoveInput stepMoveInput stickToGrid', loco: 'LOCO groundSmooth stepLocomotion',
+  gfx_perf: 'createPerfMonitor stepPerf', input_move: 'initMoveInput stepMoveInput stickToGrid', loco: 'LOCO strideK groundSmooth stepLocomotion',
   gameplay: 'SIGHT detectionRadius stepAwareness findInteraction interact', npc_look: 'npcRole deriveNpcLook', gfx_human: 'buildHumanModel',
   gfx_atmos: 'ATMOS_PROFILES createAtmos stepAtmos',
-  audio_amb: 'stepAmbience', human_rig: 'loadHumanGlb humanPieces humanTints humanMorphs buildRiggedHuman humanClips', human_anim: 'upgradeHuman',
+  audio_amb: 'stepAmbience', human_rig: 'loadHumanGlb humanPieces humanTints humanMorphs buildRiggedHuman humanClips', human_anim: 'upgradeHuman', human_pose: 'postPose loopPhase',
   combat_flow: 'PACE pickAiTarget aiStep myTurn combatMoveTo combatAim stepCombatFlow feedCombatEvents', ui_combat: 'combatName drawCombatUi combatBanner combatLog showAim', combat_guard: 'HELM_GUARD guardOf blockChance guardHit',
   inventory: 'ITEM_SLOTS itemInfo listInventory gearStats equipItem unequipSlot useItem dropItem grantStarterKit', ui_inventory: 'refreshPlayerMesh renderInventory', ui_icons: 'MAT_COLOR iconSvg', gfx_fire: 'FIRE_ANCHORS createFire stepFire',
   interact: 'seedStarterLoot findWorldObject useWorldObject', interact_fx: 'actInteract stepInteractFx', ui_dialog: 'openDialog closeDialog stepDialog',

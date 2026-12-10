@@ -2,8 +2,9 @@
 // Accélération / freinage (inertie), arrivée sans dépassement, rotation lissée, inclinaison en course et en virage,
 // pieds collés au sol (rampe douce entre deux dalles de hauteurs différentes), cadence du cycle de marche synchronisée à la vitesse.
 const ACC = 6, DEC = 11, TURN = 11, SNAP = 8; // m/s², m/s², rad/s (lissage), m (au-delà : téléportation)
-const WALK_V = { rig: 1.45, proc: 2.6 }; // m/s couverts par le cycle walk à vitesse 1 (rig : 1,0 s ; procédural : 0,63 s)
+const WALK_V = { rig: 1.5, proc: 2.6 }; // m/s couverts par le cycle walk à vitesse 1 (rig : 1,0 s, vitesse moyenne du pied d’appui mesurée ; procédural : 0,63 s)
 export const LOCO = { vNpc: 2.0, rateMin: 0.55, rateMax: 2.2 };
+export function strideK(spd) { return Math.max(1, Math.min(1.45, 1 + (spd - 1.9) * 0.22)); } // foulée du rig : > 1 en course (human_pose.js)
 
 function tileH(h, x, z) { return h[((z & 63) << 6) | (x & 63)]; }
 
@@ -47,6 +48,6 @@ export function stepLocomotion(mesh, tx, tz, dt, hmap) {
   mv.bank += (Math.max(-0.1, Math.min(0.1, -yawRate * sp * 0.012)) - mv.bank) * Math.min(1, dt * 8); // penche dans le virage
   mesh.rotation.x = /^(walk|limp|idle)/.test(u.anim) ? mv.lean : 0; mesh.rotation.z = mv.bank;
   u.spd = sp;
-  u.rate = Math.max(LOCO.rateMin, Math.min(LOCO.rateMax, sp / (u.rig ? WALK_V.rig : WALK_V.proc)));
+  u.rate = Math.max(LOCO.rateMin, Math.min(LOCO.rateMax, sp / (u.rig ? WALK_V.rig * strideK(sp) : WALK_V.proc)));
   return sp;
 }

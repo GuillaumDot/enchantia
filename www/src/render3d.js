@@ -21,7 +21,7 @@ import { stepLocomotion } from './loco.js';
 const MAX_VIEW = 44, POOL = MAX_VIEW * MAX_VIEW, SHADOWS = 64, XRAY_MAX = 16, BUBBLE2 = 15 * 15;
 const ZOOMS = [0.6, 0.85, 1.1, 1.4, 1.8];
 const _m = new THREE.Matrix4(), _p = new THREE.Vector3(), _q = new THREE.Quaternion(), _s = new THREE.Vector3(), _c = new THREE.Color();
-const XRAY_DEF = { xray_ally: [0x6fb3ff, 0.45], xray_enemy: [0xff4a3a, 0.5], xray_interactive: [0xf0c060, 0.4] };
+const XRAY_DEF = { xray_ally: [0x6fb3ff, 0.75], xray_enemy: [0xff4a3a, 0.78], xray_interactive: [0xf0c060, 0.7] }, XRAY_MIN = 0.7; // silhouettes presque pleines : jamais « fantômes »
 
 function inst(geo, mat, n, cast, recv) {
   const m = new THREE.InstancedMesh(geo, mat, n);
@@ -42,7 +42,7 @@ function loadXrayStyles(ctx) { // combat_text_styles.json (Grok) : xray_ally / x
     ['xray_ally', 'xray_enemy', 'xray_interactive'].forEach((k, i) => {
       const v = j[k]; if (!v) return;
       const mat = ctx.xray[i]; mat.color.set(typeof v === 'string' ? v : v.color || mat.color);
-      if (typeof v === 'object' && v.opacity != null) mat.opacity = +v.opacity;
+      if (typeof v === 'object' && v.opacity != null) mat.opacity = Math.max(XRAY_MIN, +v.opacity);
     });
   }).catch(() => {});
 }
