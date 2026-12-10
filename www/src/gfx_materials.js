@@ -109,12 +109,16 @@ vec3 _al = mix(atlasTex(uAtlas, _k, _w).rgb, atlasTex(uAtlas, _k2, _w).rgb, .35 
 _al = mix(_al, atlasTex(uAtlas, _k, _w.yx * 1.37 + 11.).rgb, smoothstep(.35, .65, vn2(_w * .15 + 3.)) * .5); // anti-répétition : 2e échantillon tourné
 _al *= mix(.8, 1.16, vn2(_w * .07) * .6 + vn2(_w * .23 + 5.) * .4); _al *= mix(vec3(1.), vec3(1.07, 1., .84), smoothstep(.55, .8, vn2(_w * .11 + 31.)) * .6); // macro-variation (taches sèches)
 if (_k < 2.5 && _k > 1.5) _al = mix(_al, atlasTex(uAtlas, 3., _w).rgb, smoothstep(.5, .9, _c.g) * .7);
+float _rs = (step(_k, .5) + step(_k2, .5) + step(cellAt(_w + vec2(.7, -.5)).r, .002) + step(cellAt(_w - vec2(.5, -.7)).r, .002)) * .25; // routes (kind 0)
+float _rm = smoothstep(.3, .7, _rs), _lip = smoothstep(.02, .3, _rs) * (1. - _rm); // chaussée claire + liseré sombre d'herbe foulée
+_al = mix(_al * (1. - _lip * .38), _al * vec3(1.42, 1.32, 1.14) + vec3(.075, .06, .04), _rm * (.8 + .2 * vn2(_w * .6)));
 float _bank = 0.; for (int i = 0; i < 4; i++) { vec2 o = vec2(i == 0 ? .9 : i == 1 ? -.9 : 0., i == 2 ? .9 : i == 3 ? -.9 : 0.); _bank = max(_bank, cellAt(_w + o + _j * .4).b); }
 _bank *= 1. - _c.b;
 _al = mix(_al, atlasTex(uAtlas, 1., _w).rgb * .7, _bank * .8);
 if (_c.a > .5) _al *= _c.a > .9 ? vec3(.9, .25, .2) : vec3(1.3, .7, .4);
 diffuseColor.rgb *= _al * (vWN.y < .5 ? .85 : 1.);
 ${F_WEATHER}
+diffuseColor.rgb = mix(diffuseColor.rgb, vec3(.4, .37, .34) * mix(1., .75, _wet), _rm * _snow * .7); // neige tassée : la route reste lisible l'hiver
 if (vWN.y < .5) diffuseColor.rgb = mix(diffuseColor.rgb, vec3(.5, .54, .6), uWinterFactor * .85); // flancs enneigés
 if (uGrid.w > .01 && vWN.y > .5) { vec2 _g = abs(fract((_w + 1.) * .5) - .5) * 2.; float _ln = smoothstep(.93, .975, max(_g.x, _g.y));
   float _fd = 1. - smoothstep(uGrid.z * .55, uGrid.z, length(_w - uGrid.xy)); diffuseColor.rgb = mix(diffuseColor.rgb, vec3(1., .55, .18), _ln * _fd * uGrid.w * .35); }`)
