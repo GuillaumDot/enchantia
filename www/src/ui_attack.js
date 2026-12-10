@@ -64,10 +64,11 @@ export function doAttack(app, wheel = false) {
   return execAction(s, s.playerIdx, { kind: 'attack', targetIdx: t, part: 0 }).ok;
 }
 
-// Objet rapide : celui choisi (ext.quick) s'il en reste, sinon le premier soin / potion / vivre.
+// Objet rapide : celui choisi (ext.quick) s'il en reste, sinon la ceinture (ext.belt, Sac v2), sinon le premier soin / potion / vivre.
 export function quickItem(s, idx = s.playerIdx) {
   const e = s.ext[idx] || {}, list = listInventory(s, idx).filter((r) => r.use);
-  return list.find((r) => r.key === e.quick) || list[0] || null;
+  const b = e.belt || [];
+  return list.find((r) => r.key === e.quick) || list.find((r) => r.key === b[0]) || list.find((r) => r.key === b[1]) || list[0] || null;
 }
 
 export function cycleQuick(app) {
