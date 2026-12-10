@@ -9,48 +9,24 @@ import { getHeraldRumors } from './life.js';
 import { showAnatomyWheel } from './ui_hud.js';
 import { findWorldObject, useWorldObject } from './interact.js';
 import { findEnvAction, useEnv, fireMenu } from './interact_env.js';
-import { findBeastAction, useBeast, isCalm } from './interact_beast.js';
+import { findBeastAction, useBeast } from './interact_beast.js';
+import { stepThreats, isThreat, SIGHT as TH_SIGHT, detectionRadius as thRadius } from './threat.js';
 
 const FL = MATH_CAPS.FLAGS, N = {}, P = {};
-export const SIGHT = [5, 3, 2]; // rayon de détection (cases) : debout / accroupi / couché
-const GRACE_TICKS = 150, CALM_S = 20;
 const LINES = ['Halte, étranger. On ne traîne pas ici après la brune.', 'Tu cherches du travail ? Le bailli paie mal, mais il paie.',
   'Garde ta lame au fourreau et on restera amis.', 'Les loups descendent quand la neige arrive. Méfie-toi.',
   'Encore un vagabond… Passe ton chemin.', 'Il paraît qu\'une crypte s\'est ouverte au nord. Moi, j\'irai pas.',
   'Du pain contre du cuivre, c\'est tout ce que j\'ai.', 'La milice a pendu deux braconniers hier. Que ça te serve de leçon.'];
 
-const isAdult = (n) => (n.ageLife & 7) >= 2;
-const isThreat = (n, s, i) => !(s && isCalm(s, i)) && (n.bitFlags & FL.ALIVE) && !(n.bitFlags & (FL.ASLEEP | FL.FLEE)) && isAdult(n) &&
-  ((n.bitFlags & FL.HOSTILE) || ((n.bitFlags & FL.BEAST) && (n.beastVar & 3) !== 3)); // le cerf fuit
+export const SIGHT = TH_SIGHT; // rayon de détection (cases) : debout / accroupi / couché
+export function detectionRadius(s, posture = 0, sprint = false) { return thRadius(s, posture, sprint); } // posture, nuit -1, course +2
 
-// Rayon de détection effectif : posture, nuit (-1), course (+2).
-export function detectionRadius(s, posture = 0, sprint = false) {
-  const night = s.minute < 6 * 60 || s.minute >= 21 * 60;
-  return Math.max(1, SIGHT[posture % 3] - (night ? 1 : 0) + (sprint ? 2 : 0));
-}
-
-// Jauge d'alerte 0..1 (œil). Retourne { alert, combat } ; combat = true si l'embuscade vient de se déclencher.
+// Jauge d'alerte 0..1 (œil). Délègue à threat.js : la menace s'annonce (« ? », « ! », cri), approche, puis engage au contact.
+// Retourne { alert, combat, by, ev } ; combat = true quand l'ennemi annoncé vient d'engager.
 export function stepAwareness(s, st, dt, sprint = false) {
   const pz = getNpc(s, s.playerIdx, P); // région Z1-Z4 = position (anneaux de biome.js) ; Z5 reste réservée au Pont
   if (s.grid && pz.zone < 5) { const z = zoneAt(s.grid.seed, pz.gridX, pz.gridY, pz.zone); if (z !== pz.zone) setNpc(s, s.playerIdx, { zone: z }); }
-  st.calm = Math.max(0, (st.calm || 0) - dt);
-  if (s.combat) { st.wasCombat = true; st.alert = 0; return { alert: 0, combat: false }; }
-  if (st.wasCombat) { st.wasCombat = false; st.calm = CALM_S; }
-  const p = getNpc(s, s.playerIdx, P);
-  if (s.tick < GRACE_TICKS || st.calm > 0 || !(p.bitFlags & FL.ALIVE)) { st.alert = Math.max(0, (st.alert || 0) - dt); return { alert: st.alert, combat: false }; }
-  const R = detectionRadius(s, p.posture, sprint);
-  let best = 99;
-  for (let i = 0; i < s.npcCount; i++) {
-    if (i === s.playerIdx) continue;
-    const n = getNpc(s, i, N);
-    if (!isThreat(n, s, i)) continue;
-    const d = Math.max(Math.abs(n.gridX - p.gridX), Math.abs(n.gridY - p.gridY));
-    if (d < best) best = d;
-  }
-  if (best <= R) st.alert = Math.min(1, (st.alert || 0) + dt * (best <= 1 ? 3 : 1.6 / best)); // plus il est près, plus vite il repère
-  else st.alert = Math.max(0, (st.alert || 0) - dt * 0.35);
-  if (st.alert >= 1) { st.alert = 0; st.wasCombat = true; enterCombat(s, s.playerIdx); s.events.push({ t: 'haptic', style: 'heavy' }, { t: 'shake', k: 0.25 }); return { alert: 1, combat: true }; }
-  return { alert: st.alert, combat: false };
+  return stepThreats(s, st, dt, sprint);
 }
 
 // Cible d'interaction la plus pertinente à portée (case du joueur + 8 voisines).

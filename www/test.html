@@ -19,7 +19,7 @@ globalThis.__ENCHANTIA_TEST__ = true;
 const SRC = './src/';
 const CORE = ['state', 'biome', 'grid', 'data_world', 'data_gear', 'progression', 'combat', 'crafting', 'building', 'ecology', 'domain', 'explore', 'family', 'locations', 'life'];
 const ALL = [...CORE, 'main', 'sim_worker', 'lan', 'save', 'native_bridge', 'render3d', 'anim3d', 'ui_hud', 'ui_menus', 'ui_views', 'bridge_pvp',
-  'gfx_textures', 'gfx_materials', 'gfx_lighting', 'gfx_postfx', 'gfx_camera', 'gfx_cam_follow', 'gfx_title', 'gfx_props', 'asset_manifest', 'vfx3d', 'vfx_physics', 'vfx_text', 'fx_router', 'anim_blend', 'audio', 'gfx_perf', 'input_move', 'gameplay', 'npc_look', 'gfx_human', 'gfx_flora', 'gfx_flora_bake', 'gfx_atmos', 'audio_amb', 'human_rig', 'human_anim', 'combat_flow', 'ui_combat', 'combat_guard', 'gfx_fire', 'interact', 'interact_fx', 'ui_dialog', 'loco', 'inventory', 'ui_inventory', 'ui_icons', 'craft_book', 'ui_craft', 'npc_routine', 'npc_barks', 'npc_life', 'map_data', 'ui_map', 'ui_compass', 'ui_inv_doll', 'ui_inv_drag', 'interact_env', 'interact_npc', 'interact_beast', 'tap_pick', 'human_pose'];
+  'gfx_textures', 'gfx_materials', 'gfx_lighting', 'gfx_postfx', 'gfx_camera', 'gfx_cam_follow', 'gfx_title', 'gfx_props', 'asset_manifest', 'vfx3d', 'vfx_physics', 'vfx_text', 'fx_router', 'anim_blend', 'audio', 'gfx_perf', 'input_move', 'gameplay', 'npc_look', 'gfx_human', 'gfx_flora', 'gfx_flora_bake', 'gfx_atmos', 'audio_amb', 'human_rig', 'human_anim', 'combat_flow', 'ui_combat', 'combat_guard', 'gfx_fire', 'interact', 'interact_fx', 'ui_dialog', 'loco', 'inventory', 'ui_inventory', 'ui_icons', 'craft_book', 'ui_craft', 'npc_routine', 'npc_barks', 'npc_life', 'map_data', 'ui_map', 'ui_compass', 'ui_inv_doll', 'ui_inv_drag', 'interact_env', 'interact_npc', 'interact_beast', 'tap_pick', 'human_pose', 'threat', 'threat_fx', 'ui_attack'];
 const EXPORTS = {
   main: 'appState startGame resumeFromSleep pauseGpuForMenu', sim_worker: 'genMacroWorld stepOffscreenLod1',
   state: 'createWorldState getNpc setNpc dispatchIntent getRenderSnapshot drainSimEvents recordWeaponUse recordSpellUse createPrng hash2D nextItemUid NPC_STRIDE_64',
@@ -74,6 +74,7 @@ const EXPORTS = {
   map_data: 'PLACE_NAMES PLACE_ICONS PIN_KINDS wrapAngle bearingTo camBearing cellsToM fmtDist knownPlaces getWaypoint setWaypoint compassMarks cellColor', ui_map: 'renderWorldMap', ui_compass: 'initCompass updateCompass drawMiniOverlay',
   interact_env: 'itemName findEnvAction fireMenu useEnv', interact_npc: 'NAMES LINES nameOf followers npcChoices npcChoose', interact_beast: 'isCalm petName findBeastAction useBeast stepCompanions',
   tap_pick: 'TAP_TOL pickAt tapIntent handleTap stepTapAct',
+  threat: 'SIGHT THREAT ST isThreat detectionRadius threatReach threatOf stepThreats pickAttackTarget firstStrike', threat_fx: 'feedThreatFx stepThreatFx', ui_attack: 'doAttack quickItem cycleQuick doUse initAttackUi stepAttackUi',
 };
 const HAS_DOM = typeof document !== 'undefined' && !globalThis.__NODE__;
 const results = [];
@@ -342,6 +343,27 @@ await test('Locomotion : vitesse réelle, arrivée sans dépassement, sol lissé
   assert(m.userData.rate >= L.LOCO.rateMin && m.userData.rate <= L.LOCO.rateMax, 'cadence bornée');
   L.stepLocomotion(m, 40, 0, 1 / 60, h); assert(m.position.x === 40, 'téléportation');
 });
+await test('Menaces : doute, alerte, traque visible, pas d\'embuscade invisible, frappe la première', async () => {
+  const T = await import(SRC + 'threat.js');
+  const s = createWorldState(777); s.minute = 720; s.tick = 400;
+  const p = spawn(s, { gridX: 10, gridY: 10, bitFlags: FL.PLAYER }), e = spawn(s, { gridX: 14, gridY: 10, faction: 2, bitFlags: FL.HOSTILE }), st = {}, seen = [];
+  let r = null, at = -1, alertAt = -1;
+  for (let k = 0; k < 80 && !s.combat; k++) { r = T.stepThreats(s, st, 0.25); for (const v of r.ev) { seen.push(v.k); if (v.k === 'alert') { alertAt = k; at = getNpc(s, e).gridX; } } }
+  assert(seen.indexOf('notice') >= 0 && seen.indexOf('notice') < seen.indexOf('alert') && seen.indexOf('alert') < seen.indexOf('chase'), 'ordre doute -> alerte -> traque ' + seen);
+  assert(s.combat && r.by === e && seen.includes('engage'), 'engagement par l\'ennemi annoncé');
+  assert(getNpc(s, e).gridX < at && Math.abs(getNpc(s, e).gridX - 10) <= 1, 'il est venu au contact');
+  const s2 = createWorldState(778); s2.minute = 720; s2.tick = 400; const st2 = {};
+  spawn(s2, { gridX: 10, gridY: 10, bitFlags: FL.PLAYER }); const e2 = spawn(s2, { gridX: 14, gridY: 10, faction: 2, bitFlags: FL.HOSTILE });
+  let k2 = 0; for (; k2 < 80 && !(s2.th && s2.th[e2] && s2.th[e2].st === T.ST.ALERT); k2++) T.stepThreats(s2, st2, 0.25);
+  T.stepThreats(s2, st2, 0.25); assert(!s2.combat && s2.th[e2].st === T.ST.ALERT, 'alerte : délai avant l\'attaque');
+  setNpc(s2, 0, { gridX: 40, gridY: 40 }); let lost = false;
+  for (let k = 0; k < 60 && !lost; k++) lost = T.stepThreats(s2, st2, 0.25).ev.some((v) => v.k === 'lost'); assert(lost && !s2.combat, 'semé en fuyant');
+  setNpc(s2, 0, { gridX: 13, gridY: 10 }); assert(T.pickAttackTarget(s2, 6) === e2, 'cible du bouton Attaquer');
+  M.combat.enterCombat(s2, 0); assert(T.firstStrike(s2) && s2.combat.slots[s2.combat.turn] === 0, 'le joueur frappe le premier');
+  const U = await import(SRC + 'ui_attack.js'), I = await import(SRC + 'inventory.js');
+  s2.ext[0] = s2.ext[0] || { perks: [], traits: [], inv: {}, gear: { weapon: 'fists', armor: null }, spells: {}, points: 0 }; s2.ext[0].inv.bandage = 2; s2.ext[0].inv.bread = 1;
+  assert(U.quickItem(s2).key === 'bandage', 'objet rapide = soin');
+});
 await test('Gameplay : joystick 8 directions, furtivité, embuscade, action contextuelle', async () => {
   const I = await import(SRC + 'input_move.js'), G = await import(SRC + 'gameplay.js'), rA = Math.PI / 4;
   const up = I.stickToGrid(0, -1, rA), dn = I.stickToGrid(0, 1, rA), z = I.stickToGrid(0, 0, rA);
@@ -353,7 +375,7 @@ await test('Gameplay : joystick 8 directions, furtivité, embuscade, action cont
   for (let i = 0; i < 40; i++) G.stepAwareness(s, st, 0.25); assert(!s.combat, 'couché : invisible à 4 cases');
   setNpc(s, p, { posture: 0 }); let hit = false;
   for (let i = 0; i < 40 && !hit; i++) hit = G.stepAwareness(s, st, 0.25).combat; assert(hit && s.combat, 'debout : embuscade');
-  s.combat = null; G.stepAwareness(s, st, 0.25); assert(st.calm > 0, 'répit après combat');
+  s.combat = null; G.stepAwareness(s, st, 0.25); assert(st.calm > 0, 'répit après combat'); setNpc(s, e, { gridX: 30, gridY: 30 }); // l'ennemi annoncé est venu au contact
   const c = spawn(s, { gridX: 11, gridY: 11, faction: 1, bitFlags: FL.CIVIL }); assert(G.findInteraction(s).kind === 'talk' && G.findInteraction(s).idx === c, 'Parler');
   setNpc(s, e, { gridX: 9, gridY: 10 }); const it = G.findInteraction(s); assert(it.kind === 'attack' && it.idx === e, 'Attaquer prioritaire');
   assert(G.interact(s, null, { kind: 'talk', idx: c }).length > 4, 'réplique');

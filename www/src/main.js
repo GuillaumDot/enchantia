@@ -12,7 +12,7 @@ import { stepMoveInput } from './input_move.js'; import { handleTap, stepTapAct 
 import { unlock, wireGameAudio } from './audio.js';
 import { initHud, updateHud, setTouchOffset } from './ui_hud.js';
 import { openWindow } from './ui_menus.js';
-import { execAction, endTurn, undoMove } from './combat.js'; import { stepCombatFlow, feedCombatEvents, myTurn } from './combat_flow.js';
+import { execAction, endTurn, undoMove } from './combat.js'; import { stepCombatFlow, feedCombatEvents, myTurn } from './combat_flow.js'; import { doAttack, doUse } from './ui_attack.js';
 import { placeModule } from './building.js'; import { grantStarterKit } from './inventory.js';
 import { stepDayEcology, stepSpoilage, stepAging } from './ecology.js';
 import { stepDomains } from './domain.js';
@@ -118,7 +118,7 @@ function hudView(app, p) {
   VIEW.actions = cb ? ACTIONS : IDLE;
   updateHud(app.hud, VIEW);
 }
-const ACTIONS = [{ key: 'tourniquet', label: 'Garrot', ap: 2 }, { key: 'heal', label: 'Soigner', ap: 2 }, { key: 'wait', label: 'Attendre', ap: 0 }];
+const ACTIONS = [{ key: 'attack', label: 'Attaquer', ap: 0, icon: 'ui_order_attack' }, { key: 'use', label: 'Utiliser', ap: 2, icon: 'icon_heal_v2' }, { key: 'tourniquet', label: 'Garrot', ap: 2 }, { key: 'heal', label: 'Soigner', ap: 2 }, { key: 'wait', label: 'Attendre', ap: 0 }];
 const IDLE = [{ key: 'map', label: 'Carte', ap: 0 }, { key: 'craft', label: 'Atelier', ap: 0 }, { key: 'book', label: 'Livre', ap: 0 }];
 
 export function pauseGpuForMenu(on) { appState.gpuPaused = !!on; if (!on) appState.last = performance.now(); return appState.gpuPaused; }
@@ -141,7 +141,7 @@ export async function startGame(mode = 'new') {
   bindContextRecovery(app.ctx); wireGameAudio(app); // Web Audio spatialisé + stems
   app.hud = initHud($('hud'), {
     onMenu: () => openWindow(app, 'character'), onUndo: () => undoMove(s), onEndTurn: () => s.combat && myTurn(app) && endTurn(s),
-    onAction: (k) => (/^(inv|map|craft|book)$/.test(k) ? openWindow(app, k) : k === 'wait' ? s.combat && myTurn(app) && endTurn(s) : myTurn(app) && execAction(s, s.playerIdx, { kind: k, targetIdx: s.playerIdx })),
+    onAction: (k) => (/^(inv|map|craft|book)$/.test(k) ? openWindow(app, k) : k === 'attack' ? doAttack(app) : k === 'use' ? doUse(app) : k === 'wait' ? s.combat && myTurn(app) && endTurn(s) : myTurn(app) && execAction(s, s.playerIdx, { kind: k, targetIdx: s.playerIdx })),
     onPosture: (p) => setNpc(s, s.playerIdx, { posture: p })
   });
   setTouchOffset(app.hud, s.settings.touchOffset ?? 36);
