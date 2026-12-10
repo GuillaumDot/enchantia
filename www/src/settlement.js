@@ -140,11 +140,16 @@ function road(a, b, wide) { // sinueuse : déplacement du point milieu (4 niveau
       const x = Math.round(p[0] + (q[0] - p[0]) * u / l), y = Math.round(p[1] + (q[1] - p[1]) * u / l), k = K(x, y);
       if (at(x, y) >= TC.TOWN && at(x, y) !== TC.FARM) continue; // déjà dans le bourg
       if (!seen.has(k)) { seen.add(k); out.push(x, y); }
-      put(x, y, TC.ROAD); if (wide) put(x + (Math.abs(q[1] - p[1]) > Math.abs(q[0] - p[0]) ? 1 : 0), y + (Math.abs(q[1] - p[1]) > Math.abs(q[0] - p[0]) ? 0 : 1), TC.ROAD);
+      const fx = p[0] + (q[0] - p[0]) * u / l, fy = p[1] + (q[1] - p[1]) * u / l, nx = -(q[1] - p[1]) / l, ny = (q[0] - p[0]) / l;
+      for (const o of wide ? [-1, 0, 1] : [-0.5, 0.5]) { // chaussée large et lisible : 3 cases vers une ville, 2 sinon
+        const rx = Math.round(fx + nx * o), ry = Math.round(fy + ny * o);
+        if (at(rx, ry) < TC.TOWN || at(rx, ry) === TC.FARM) put(rx, ry, TC.ROAD);
+      }
     }
   }
-  for (let i = 0; i < out.length; i += 2) for (let dy = -1; dy <= 1; dy++) for (let dx = -1; dx <= 1; dx++) put(out[i] + dx, out[i + 1] + dy, TC.CLEAR); // accotements sans arbres
-  ROADS.push({ a: a.key, b: b.key, pts, cells: out });
+  const m = wide ? 2 : 1; // accotements sans arbres (une case au-delà de la chaussée)
+  for (let i = 0; i < out.length; i += 2) for (let dy = -m - 1; dy <= m + 1; dy++) for (let dx = -m - 1; dx <= m + 1; dx++) if (dx * dx + dy * dy <= (m + 1) ** 2) put(out[i] + dx, out[i + 1] + dy, TC.CLEAR);
+  ROADS.push({ a: a.key, b: b.key, pts, cells: out, wide: wide ? 1 : 0 });
 }
 
 for (const t of SETTLEMENTS) layout(t);

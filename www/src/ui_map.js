@@ -5,6 +5,7 @@ import { getCell, createChunkCache } from './grid.js';
 import { revealFog, addMapPin } from './explore.js';
 import { knownPlaces, getWaypoint, setWaypoint, cellColor, fmtDist, camBearing, PIN_KINDS } from './map_data.js';
 import { ROADS } from './settlement.js';
+import { SITES } from './settle_sites.js';
 
 const N = 512, HALF = 256, FOG = 128, CS = 32, ZMIN = 0.6, ZMAX = 10, HIT = 26;
 const PAPER = [205, 191, 158];
@@ -64,8 +65,12 @@ function draw(m) {
   g.imageSmoothingEnabled = true; g.drawImage(fogLayer(s), sx(-HALF), sy(-HALF), N * z, N * z);
   g.strokeStyle = 'rgba(60,40,20,.12)'; g.lineWidth = 1; // quadrillage léger tous les 64 cases (128 m)
   for (let k = -HALF; k <= HALF; k += 64) { g.beginPath(); g.moveTo(sx(k), sy(-HALF)); g.lineTo(sx(k), sy(HALF)); g.moveTo(sx(-HALF), sy(k)); g.lineTo(sx(HALF), sy(k)); g.stroke(); }
-  g.strokeStyle = 'rgba(110,72,34,.75)'; g.lineWidth = Math.max(1.5, z * 0.9); g.setLineDash([]); // routes entre les lieux (tronçons découverts)
-  for (const r of ROADS) { g.beginPath(); let on = false; for (const [x, y] of r.pts) { if (!revealFog.isRevealed(s, Math.round(x), Math.round(y))) { on = false; continue; } if (on) g.lineTo(sx(x + 0.5), sy(y + 0.5)); else g.moveTo(sx(x + 0.5), sy(y + 0.5)); on = true; } g.stroke(); }
+  const line = (pts) => { g.beginPath(); let on = false; for (const [x, y] of pts) { if (!revealFog.isRevealed(s, Math.round(x), Math.round(y))) { on = false; continue; } if (on) g.lineTo(sx(x + 0.5), sy(y + 0.5)); else g.moveTo(sx(x + 0.5), sy(y + 0.5)); on = true; } g.stroke(); };
+  g.setLineDash([]); g.lineCap = g.lineJoin = 'round'; // routes entre les lieux (tronçons découverts) : bordure sombre + chaussée claire
+  for (const pass of [0, 1]) for (const r of ROADS) { const w = Math.max(r.wide ? 2.4 : 1.8, z * (r.wide ? 1.5 : 1.1)); g.strokeStyle = pass ? 'rgba(214,180,128,.95)' : 'rgba(70,44,20,.85)'; g.lineWidth = pass ? w : w + 2.4; line(r.pts); }
+  g.setLineDash([4, 3]); g.strokeStyle = 'rgba(96,62,30,.85)'; g.lineWidth = Math.max(1.2, z * 0.7); // sentiers vers les lieux de regroupement
+  for (const t of SITES) if (t.path) { const pts = []; for (let i = 0; i < t.path.length; i += 2) pts.push([t.path[i], t.path[i + 1]]); line(pts); }
+  g.setLineDash([]);
   const wp = getWaypoint(s);
   if (wp) { // objectif : trait pointillé depuis le héros
     g.setLineDash([6, 6]); g.strokeStyle = '#8a1c10'; g.lineWidth = 2; g.beginPath(); g.moveTo(sx(p.gridX + 0.5), sy(p.gridY + 0.5)); g.lineTo(sx(wp.x + 0.5), sy(wp.y + 0.5)); g.stroke(); g.setLineDash([]);
