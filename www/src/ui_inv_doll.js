@@ -1,0 +1,94 @@
+// www/src/ui_inv_doll.js — Poupée du Sac : héros en 3D (petit rendu dédié, tourne au doigt), 4 emplacements autour, ceinture, stats.
+// Le rendu n'existe que pendant que la fenêtre est ouverte (boucle stoppée dès que le canvas quitte le DOM). Repli : silhouette CSS.
+import * as THREE from '../vendor/three.module.min.js';
+import { getNpc } from './state.js';
+import { buildEntityMesh } from './anim3d.js';
+import { upgradeHuman } from './human_anim.js';
+import { iconSvg } from './ui_icons.js';
+import { ITEM_SLOTS, itemInfo, itemRarity, gearStats, beltState } from './inventory.js';
+
+const h = (tag, cls, parent, txt) => { const e = document.createElement(tag); if (cls) e.className = cls; if (txt != null) e.textContent = txt; if (parent) parent.appendChild(e); return e; };
+export const SLOT_FR = { weapon: 'Main droite', off: 'Main gauche', head: 'Tête', armor: 'Corps' };
+const SLOT_ICO = { weapon: 'fists', off: 'shield', head: 'helm', armor: 'gambeson' };
+const SIDE = { head: 'l', armor: 'l', weapon: 'r', off: 'r' };
+let P = null; // { renderer, scene, cam, pivot, mesh, sig, raf, last, yaw, spin }
+
+function rig() { // renderer unique, réutilisé à chaque ouverture
+  if (P) return P.fail ? null : P;
+  try {
+    const canvas = document.createElement('canvas'); canvas.className = 'inv-3d';
+    const renderer = new THREE.WebGLRenderer({ canvas, alpha: true, antialias: true, powerPreference: 'low-power' });
+    renderer.outputColorSpace = THREE.SRGBColorSpace; renderer.setPixelRatio(Math.min(2, window.devicePixelRatio || 1)); renderer.setClearColor(0, 0);
+    const scene = new THREE.Scene(), cam = new THREE.PerspectiveCamera(26, 0.7, 0.1, 30), pivot = new THREE.Group();
+    const key = new THREE.DirectionalLight(0xffd9a8, 3.2); key.position.set(-2, 3, 4);
+    const rim = new THREE.DirectionalLight(0x9fb8ff, 1.6); rim.position.set(2.5, 2, -3);
+    scene.add(new THREE.HemisphereLight(0xfff0d8, 0x2a2018, 1.3), key, rim, pivot);
+    P = { renderer, scene, cam, pivot, mesh: null, sig: '', raf: 0, last: 0, yaw: -0.35, spin: 0 };
+    canvas.addEventListener('pointerdown', (e) => { canvas.setPointerCapture(e.pointerId); P.drag = e.clientX; });
+    canvas.addEventListener('pointermove', (e) => { if (P.drag == null) return; P.yaw += (e.clientX - P.drag) * 0.015; P.drag = e.clientX; });
+    const up = () => { P.drag = null; }; canvas.addEventListener('pointerup', up); canvas.addEventListener('pointercancel', up);
+    return P;
+  } catch (e) { P = { fail: true }; return null; }
+}
+
+function setHero(app) { // reconstruit le héros si l'équipement a changé (même look que le mesh en jeu)
+  const s = app.state, idx = s.playerIdx, ext = s.ext[idx] || {}, sig = idx + JSON.stringify(ext.gear || {});
+  if (sig === P.sig && P.mesh) return;
+  P.sig = sig; if (P.mesh) P.pivot.remove(P.mesh);
+  const m = buildEntityMesh(getNpc(s, idx), { beast: false, ext }); m.userData.auto = false; P.mesh = m; P.pivot.add(m);
+  upgradeHuman(m).then((ok) => { if (ok && m.userData.rig) m.userData.rig.play(m, 'idle'); }).catch(() => {});
+}
+
+function loop(t) {
+  const c = P.renderer.domElement; if (!c.isConnected) { P.raf = 0; return; }
+  const dt = Math.min(0.05, P.last ? (t - P.last) / 1000 : 0.016); P.last = t;
+  const w = c.clientWidth | 0, ht = c.clientHeight | 0;
+  if (w > 0 && ht > 0 && (c.width !== Math.round(w * P.renderer.getPixelRatio()) || c.height !== Math.round(ht * P.renderer.getPixelRatio()))) { P.renderer.setSize(w, ht, false); P.cam.aspect = w / ht; P.cam.updateProjectionMatrix(); }
+  const H = (P.mesh && P.mesh.userData.look && P.mesh.userData.look.height) || 1;
+  P.cam.position.set(0, 1.05 * H, 4.5 * H); P.cam.lookAt(0, 0.92 * H, 0);
+  if (P.drag == null) P.yaw += (Math.sin(t / 2600) * 0.35 - 0.35 - P.yaw) * Math.min(1, dt * 0.6); // revient doucement de trois quarts
+  P.pivot.rotation.y = P.yaw;
+  if (P.mesh) try { const u = P.mesh.userData; if (u.tick) u.tick(dt, P.mesh); P.mesh.position.set(0, 0, 0); } catch (e) { /* pose figée */ }
+  P.renderer.render(P.scene, P.cam);
+  P.raf = requestAnimationFrame(loop);
+}
+
+function heroView(box, app) {
+  const st = h('div', 'inv-stage', box); h('i', 'inv-body', st); h('i', 'inv-floor', st);
+  const p = rig(); if (!p) return st;
+  st.classList.add('live'); st.appendChild(p.renderer.domElement); setHero(app);
+  if (!p.raf) { p.last = 0; p.raf = requestAnimationFrame(loop); }
+  h('span', 'inv-turn', st, '⟲ glisser pour tourner');
+  return st;
+}
+
+function slotBtn(parent, slot, key, view) { // emplacement : icône teintée de la rareté, glissable vers le sac
+  const info = key && itemInfo(key), r = info && itemRarity(info);
+  const b = h('button', 'inv-slot' + (info ? ' full' : '') + (info && view.sel === key ? ' sel' : ''), parent);
+  b.dataset.drop = 'slot:' + slot; if (info) { b.dataset.drag = key; b.dataset.from = 'slot:' + slot; b.style.setProperty('--rar', r.color); }
+  const ic = h('span', 'inv-ico' + (info ? '' : ' ghost'), b); ic.innerHTML = iconSvg(info ? info.icon : SLOT_ICO[slot], info && info.mat);
+  h('span', 'inv-sl', b, info ? info.label : SLOT_FR[slot]);
+  return b;
+}
+
+export function renderDoll(box, app, view) {
+  const s = app.state, idx = s.playerIdx, g = s.ext[idx].gear, d = h('div', 'inv-doll', box);
+  const L = h('div', 'inv-col', d); heroView(d, app); const R = h('div', 'inv-col', d);
+  for (const slot of ITEM_SLOTS) slotBtn(SIDE[slot] === 'l' ? L : R, slot, g[slot] && g[slot] !== 'fists' ? g[slot] : null, view);
+  const belt = h('div', 'inv-belt', box); h('span', 'inv-bl', belt, 'Ceinture');
+  beltState(s, idx).forEach((it, i) => {
+    const b = h('button', 'inv-bslot' + (it ? ' full' : '') + (it && !it.n ? ' out' : ''), belt); b.dataset.drop = 'belt:' + i;
+    if (it) { b.dataset.drag = it.key; b.dataset.from = 'belt:' + i; h('span', 'inv-ico', b).innerHTML = iconSvg(it.icon, it.mat); h('em', 'inv-n', b, '×' + it.n); }
+    else h('span', 'inv-sl', b, 'Vide');
+  });
+  stats(box, gearStats(s, idx));
+  return d;
+}
+
+function stats(box, st) { // 3 gros chiffres + détails : lisible d'un coup d'œil
+  const t = h('div', 'inv-stats', box);
+  for (const [ico, k, v] of [['sword', 'Attaque', st.dmg], ['shield', 'Défense', st.dt], ['material', 'Charge', (st.grams / 1000).toFixed(1) + ' kg']]) {
+    const c = h('div', 'inv-stat', t); h('span', 'inv-ico', c).innerHTML = iconSvg(ico); h('b', '', c, String(v)); h('span', 'muted', c, k);
+  }
+  h('div', 'inv-sub muted', box, `Précision ${st.acc} · Portée ${st.range} · Réduction ${Math.round(st.dr * 100)} % · Couverture ${st.cover} %`);
+}

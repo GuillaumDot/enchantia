@@ -19,7 +19,7 @@ globalThis.__ENCHANTIA_TEST__ = true;
 const SRC = './src/';
 const CORE = ['state', 'biome', 'grid', 'data_world', 'data_gear', 'progression', 'combat', 'crafting', 'building', 'ecology', 'domain', 'explore', 'family', 'locations', 'life'];
 const ALL = [...CORE, 'main', 'sim_worker', 'lan', 'save', 'native_bridge', 'render3d', 'anim3d', 'ui_hud', 'ui_menus', 'ui_views', 'bridge_pvp',
-  'gfx_textures', 'gfx_materials', 'gfx_lighting', 'gfx_postfx', 'gfx_camera', 'gfx_cam_follow', 'gfx_title', 'gfx_props', 'asset_manifest', 'vfx3d', 'vfx_physics', 'vfx_text', 'fx_router', 'anim_blend', 'audio', 'gfx_perf', 'input_move', 'gameplay', 'npc_look', 'gfx_human', 'gfx_flora', 'gfx_flora_bake', 'gfx_atmos', 'audio_amb', 'human_rig', 'human_anim', 'combat_flow', 'ui_combat', 'combat_guard', 'gfx_fire', 'interact', 'interact_fx', 'ui_dialog', 'loco', 'inventory', 'ui_inventory', 'ui_icons', 'craft_book', 'ui_craft', 'npc_routine', 'npc_barks', 'npc_life', 'map_data', 'ui_map', 'ui_compass'];
+  'gfx_textures', 'gfx_materials', 'gfx_lighting', 'gfx_postfx', 'gfx_camera', 'gfx_cam_follow', 'gfx_title', 'gfx_props', 'asset_manifest', 'vfx3d', 'vfx_physics', 'vfx_text', 'fx_router', 'anim_blend', 'audio', 'gfx_perf', 'input_move', 'gameplay', 'npc_look', 'gfx_human', 'gfx_flora', 'gfx_flora_bake', 'gfx_atmos', 'audio_amb', 'human_rig', 'human_anim', 'combat_flow', 'ui_combat', 'combat_guard', 'gfx_fire', 'interact', 'interact_fx', 'ui_dialog', 'loco', 'inventory', 'ui_inventory', 'ui_icons', 'craft_book', 'ui_craft', 'npc_routine', 'npc_barks', 'npc_life', 'map_data', 'ui_map', 'ui_compass', 'ui_inv_doll', 'ui_inv_drag'];
 const EXPORTS = {
   main: 'appState startGame resumeFromSleep pauseGpuForMenu', sim_worker: 'genMacroWorld stepOffscreenLod1',
   state: 'createWorldState getNpc setNpc dispatchIntent getRenderSnapshot drainSimEvents recordWeaponUse recordSpellUse createPrng hash2D nextItemUid NPC_STRIDE_64',
@@ -68,7 +68,7 @@ const EXPORTS = {
   gfx_atmos: 'ATMOS_PROFILES createAtmos stepAtmos',
   audio_amb: 'stepAmbience', human_rig: 'loadHumanGlb humanPieces humanTints humanMorphs buildRiggedHuman humanClips', human_anim: 'upgradeHuman',
   combat_flow: 'PACE pickAiTarget aiStep myTurn combatMoveTo combatAim stepCombatFlow feedCombatEvents', ui_combat: 'combatName drawCombatUi combatBanner combatLog showAim', combat_guard: 'HELM_GUARD guardOf blockChance guardHit',
-  inventory: 'ITEM_SLOTS itemInfo listInventory gearStats equipItem unequipSlot useItem dropItem grantStarterKit', ui_inventory: 'refreshPlayerMesh renderInventory', ui_icons: 'MAT_COLOR iconSvg', craft_book: 'CRAFT_CATS BENCH_FR labelOf whereOf recipeBook variantStatus listRecipes craftRecipe', ui_craft: 'renderCraft', gfx_fire: 'FIRE_ANCHORS createFire stepFire',
+  inventory: 'ITEM_SLOTS itemInfo listInventory gearStats equipItem unequipSlot useItem dropItem grantStarterKit itemRarity compareItem setBelt useBelt beltState', ui_inventory: 'refreshPlayerMesh renderInventory', ui_icons: 'MAT_COLOR iconSvg', craft_book: 'CRAFT_CATS BENCH_FR labelOf whereOf recipeBook variantStatus listRecipes craftRecipe', ui_craft: 'renderCraft', gfx_fire: 'FIRE_ANCHORS createFire stepFire', ui_inv_doll: 'SLOT_FR renderDoll', ui_inv_drag: 'bindDrag',
   interact: 'seedStarterLoot findWorldObject useWorldObject', interact_fx: 'actInteract stepInteractFx', ui_dialog: 'openDialog closeDialog stepDialog',
   npc_routine: 'scheduleAct stepNpcRoutines npcActivity', npc_barks: 'pickBark createBarks showBark stepBarks', npc_life: 'activityClip updateNpcLife',
   map_data: 'PLACE_NAMES PLACE_ICONS PIN_KINDS wrapAngle bearingTo camBearing cellsToM fmtDist knownPlaces getWaypoint setWaypoint compassMarks cellColor', ui_map: 'renderWorldMap', ui_compass: 'initCompass updateCompass drawMiniOverlay'
@@ -385,6 +385,11 @@ await test('Sac : kit, équiper arme/bouclier/casque/armure (visibles), deux mai
   const q = spawn(s, { gridX: 6, gridY: 5, faction: 0, bitFlags: FL.PLAYER }); s.ext[q] = { perks: [], traits: [], inv: {}, gear: { weapon: 'dagger_iron', armor: 'mail_iron' } };
   assert(V.grantStarterKit(s, q) && s.ext[q].inv.dagger_iron === 1 && s.ext[q].inv.mail_iron === 1 && s.ext[q].gear.weapon === 'dagger_iron', 'équipement du profil rangé dans le sac');
   const st = V.gearStats(s, p); assert(getNpc(s, p).carryGrams === st.grams && st.grams > 5000 && st.dt > 0, 'poids et défense');
+  assert(V.itemRarity(V.itemInfo('sword_wood')).tier === 0 && V.itemRarity(V.itemInfo('sword_steel')).tier === 2 && V.itemRarity({ ...V.itemInfo('sword_iron'), q: 90 }).tier === 3, 'rareté');
+  V.equipItem(s, p, 'axe_steel'); s.ext[p].inv.sword_iron = 1; const c = V.compareItem(s, p, 'sword_iron'), dm = c.rows.find((x) => x.k === 'Dégâts');
+  assert(c.cur && dm && dm.d === V.itemInfo('sword_iron').stats.Dégâts - V.itemInfo('axe_steel').stats.Dégâts && V.compareItem(s, p, 'axe_steel') === null, 'comparaison');
+  assert(s.ext[p].belt[0] === 'bandage' && !V.setBelt(s, p, 1, 'sword_iron').ok && V.setBelt(s, p, 1, 'bandage').ok && s.ext[p].belt[0] === null, 'ceinture : consommables, sans doublon');
+  const nb = V.beltState(s, p)[1].n; assert(V.useBelt(s, p, 1).ok && V.beltState(s, p)[1].n === nb - 1 && !V.useBelt(s, p, 0).ok, 'utiliser depuis la ceinture');
 });
 if (HAS_DOM) {
   await test('Sprints 4/6/12 : rendu, HUD et 4 fenêtres sans fuite DOM', async () => {
