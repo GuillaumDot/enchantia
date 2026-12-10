@@ -1,7 +1,7 @@
 // www/src/main.js — Composition root : GlobalCrashGuard, boucle rAF Zéro-GC, ports (rendu, audio, UI, stockage, Worker).
 import { MATH_CAPS, I18N, CLASSES } from './data_world.js';
-import { createWorldState, getNpc, setNpc, dispatchIntent, getRenderSnapshot, drainSimEvents, hash2D } from './state.js';
-import { getCell, checkClearance } from './grid.js';
+import { createWorldState, getNpc, setNpc, dispatchIntent, getRenderSnapshot, drainSimEvents } from './state.js';
+import { getCell } from './grid.js';
 import { generateUniqueNpcProfile } from './progression.js';
 import { initRenderer, renderFrame, syncChunks, setQualityTier, bindContextRecovery } from './render3d.js';
 import { fadeTransition } from './gfx_camera.js';
@@ -17,7 +17,7 @@ import { placeModule } from './building.js'; import { grantStarterKit } from './
 import { stepDayEcology, stepSpoilage, stepAging } from './ecology.js';
 import { stepDomains } from './domain.js';
 import { revealFog } from './explore.js'; import { stepNpcRoutines } from './npc_routine.js'; import { stepCompanions } from './interact_beast.js';
-import { stepLocations } from './locations.js'; import { populateTowns } from './town_life.js';
+import { stepLocations } from './locations.js'; import { populateTowns } from './town_life.js'; import { populateWild } from './wild_life.js';
 import { stepClockAndWeather, stepAmbientLife, stepDemography, stepEvents, stepCoinValve, stepCorpseCleanup } from './life.js';
 import { stepChildrenGrowth } from './family.js'; import { openSquad, squadSelect, updateSquadHud } from './ui_squad.js';
 import { saveLocalTlv, loadLocalTlv, exportSaveFile, importSaveFile, resolveSafeSpawn, resetCampaign, handleSuccession } from './save.js';
@@ -49,15 +49,7 @@ function populate(s) {
   Object.assign(s.ext[p].inv, { bandage: 3, tourniquet: 1, bread: 4, plank: 6, wheat_seed: 4, campfire: 1 }); grantStarterKit(s, p);
   placeModule(s, p, 'campfire', sp.x + 3, sp.y - 4, { free: true }); // DiegeticFirstHour : repère <= 25 m
   populateTowns(s); // habitants des villes, villages et hameaux (settlement.js)
-  for (let i = 0; i < 60; i++) {
-    const h = hash2D(i, 3, s.seed), x = sp.x + ((h & 63) - 32), y = sp.y + (((h >> 6) & 63) - 32);
-    if (!checkClearance(s.grid, x, y, 1)) continue;
-    const beast = i % 7 === 0, child = !beast && i % 9 === 1;
-    const idx = dispatchIntent(s, { type: 'spawn', npc: { gridX: x, gridY: y, faction: beast ? 3 : i % 5 === 0 ? 2 : 1, zone: 1,
-      bitFlags: beast ? FL.BEAST : i % 5 === 0 ? FL.HOSTILE : FL.CIVIL, copper: 10 + (h >> 20) % 50, beastVar: h % 4, stage: (h >> 4) % 2 } });
-    if (!beast) generateUniqueNpcProfile(s, idx);
-    if (child) setNpc(s, idx, { ageLife: 1, hp: 50, maxHp: 50 });
-  }
+  populateWild(s, sp.x, sp.y); // meutes, hardes, ours, camps de brigands et de chasseurs (wild_life.js)
   return p;
 }
 
@@ -116,7 +108,7 @@ function frame(t) {
   renderFrame.world(ctx, s, p, dt, s.settings.shake === false ? 0 : app.shake); app.shake *= 0.85; // caméra cinématique, lumière Z1-Z5, météo
   syncChunks(ctx, s.grid, p.gridX, p.gridY);
   renderFrame(ctx, getRenderSnapshot(s), dt);
-  if ((app.lod += dt) > 2 && app.worker && !app.lodBusy) { app.lod = 0; app.lodBusy = true; const buf = s.npcBuf.slice(0); app.worker.postMessage({ cmd: 'stepOffscreenLod1', npcBuf: buf, count: s.npcCount, seed: s.seed, tick: s.tick, px: p.gridX, py: p.gridY }, [buf]); }
+  if ((app.lod += dt) > 2 && app.worker && !app.lodBusy) { app.lod = 0; app.lodBusy = true; const buf = s.npcBuf.slice(0), an = stepNpcRoutines.anchors(s).buffer; app.worker.postMessage({ cmd: 'stepOffscreenLod1', npcBuf: buf, count: s.npcCount, seed: s.seed, tick: s.tick, px: p.gridX, py: p.gridY, anchors: an }, [buf, an]); }
   hudView(app, p);
 }
 
@@ -144,8 +136,9 @@ export async function resumeFromSleep() {
 export async function startGame(mode = 'new') {
   const app = appState;
   let s = mode === 'resume' ? await loadLocalTlv() : null;
-  if (!s) { s = createWorldState((Date.now() ^ 0x5eed) >>> 0); populate(s); } // graine seule source d'aléa, puis Mulberry32
+  const fresh = !s; if (fresh) s = createWorldState((Date.now() ^ 0x5eed) >>> 0); // graine seule source d'aléa, puis Mulberry32
   s.blocked = (x, y) => { const v = getCell(s.grid, x, y); return ((v >> 20) & 1) === 1 || (v & 15) === 4; };
+  if (fresh) populate(s); // après s.blocked : personne ne naît dans un mur
   s.handlers.act = (st, it) => execAction(st, it.idx, it.act);
   app.state = s;
   app.ctx = initRenderer($('game'), { tier: s.settings.tier });

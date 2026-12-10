@@ -62,6 +62,7 @@ export function pickAt(app, sx, sy) {
     if (!(f & FL.ALIVE) && !(f & FL.CARCASS)) continue;
     if (cheb(n.gridX, n.gridY, p.gridX, p.gridY) > 30) continue;
     const m = ctx.entityMeshes && ctx.entityMeshes.get(n.entityId), h = f & FL.BEAST ? 1.1 : isAdult(n) ? 1.75 : 1.2;
+    if (m && m.userData.hide) continue; // rentré chez lui : pas visable
     const wx = m ? m.position.x : n.gridX * 2, wy = m ? m.position.y : groundAt(ctx, n.gridX * 2, n.gridY * 2), wz = m ? m.position.z : n.gridY * 2;
     let sc = score(ctx, r, sx, sy, wx, wy, wz, f & FL.ALIVE ? h : 0.5);
     if (s.combat && threat(n)) sc -= 0.25; // en combat, l'ennemi passe devant

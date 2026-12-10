@@ -1,0 +1,59 @@
+// www/src/npc_path.js — Chemins des PNJ et des bêtes (pur, 0 DOM/Three/aléa) : pas direct si la voie est libre, sinon
+// parcours en largeur borné sur les cases statiques (murs, maisons, eau) mis en cache dans l'état de routine r.path.
+// Les autres PNJ ne bloquent qu'au moment du pas (on attend ou on contourne), jamais le calcul du chemin.
+import { getNpc, setNpc } from './state.js';
+
+const O = {}, D8 = [[1, 0], [-1, 0], [0, 1], [0, -1], [1, 1], [-1, 1], [1, -1], [-1, -1]];
+const R = 18, W = 2 * R + 1, MAX_NODES = 900;
+
+const wall = (s, x, y, i) => !!(s.blocked && s.blocked(x, y, i));
+
+// Case occupée par un vivant (hors soi) ou par le joueur.
+export function occupied(s, x, y, self) {
+  for (let j = 0; j < s.npcCount; j++) {
+    if (j === self) continue;
+    const o = getNpc(s, j, O); if (o.gridX === x && o.gridY === y && o.bitFlags & 1) return true;
+  }
+  return false;
+}
+
+// Chemin (liste plate [x0,y0,x1,y1…] sans la case de départ) vers (gx, gy) ou vers la case atteignable la plus proche.
+export function findPath(s, i, x0, y0, gx, gy) {
+  const key = (x, y) => (y - y0 + R) * W + (x - x0 + R), from = new Int32Array(W * W).fill(-2), q = new Int32Array(W * W);
+  let qh = 0, qt = 0, best = key(x0, y0), bh = Math.max(Math.abs(gx - x0), Math.abs(gy - y0));
+  from[best] = -1; q[qt++] = best;
+  while (qh < qt && qt < MAX_NODES) {
+    const k = q[qh++], x = (k % W) - R + x0, y = ((k / W) | 0) - R + y0, h = Math.max(Math.abs(gx - x), Math.abs(gy - y));
+    if (h < bh) { bh = h; best = k; } if (!h) break;
+    for (const [dx, dy] of D8) {
+      const nx = x + dx, ny = y + dy;
+      if (Math.abs(nx - x0) > R || Math.abs(ny - y0) > R) continue;
+      const nk = key(nx, ny); if (from[nk] !== -2 || wall(s, nx, ny, i)) continue;
+      if (dx && dy && (wall(s, x + dx, y, i) || wall(s, x, y + dy, i))) continue; // pas de diagonale à travers un angle de mur
+      from[nk] = k; q[qt++] = nk;
+    }
+  }
+  const out = [];
+  for (let k = best; from[k] >= 0; k = from[k]) out.unshift((k % W) - R + x0, ((k / W) | 0) - R + y0);
+  return out;
+}
+
+// Un pas vers la cible de routine r.tx/r.ty. Retourne true si le PNJ a bougé.
+export function stepPath(s, i, n, r, p) {
+  if (n.gridX === r.tx && n.gridY === r.ty) { r.stuck = 0; r.path = null; return false; }
+  const busy = (x, y) => (x === p.gridX && y === p.gridY) || occupied(s, x, y, i);
+  if (!r.path || r.pk !== r.tx * 4096 + r.ty) {
+    const dx = Math.sign(r.tx - n.gridX), dy = Math.sign(r.ty - n.gridY), x = n.gridX + dx, y = n.gridY + dy;
+    if (!wall(s, x, y, i) && !busy(x, y) && !(dx && dy && (wall(s, n.gridX + dx, n.gridY, i) || wall(s, n.gridX, n.gridY + dy, i)))) {
+      setNpc(s, i, { gridX: x, gridY: y }); r.stuck = 0; return true;
+    }
+    r.path = findPath(s, i, n.gridX, n.gridY, r.tx, r.ty); r.pk = r.tx * 4096 + r.ty; r.pi = 0;
+  }
+  const P = r.path;
+  if (r.pi >= P.length) { r.path = null; if (++r.stuck > 4) { r.tx = n.gridX; r.ty = n.gridY; r.stuck = 0; } return false; } // inaccessible : on s'arrête là
+  const x = P[r.pi], y = P[r.pi + 1];
+  if (busy(x, y)) { if (++r.stuck > 6) { r.path = null; r.stuck = 0; } return false; } // quelqu'un passe : on attend puis on recalcule
+  if (Math.max(Math.abs(x - n.gridX), Math.abs(y - n.gridY)) > 1) { r.path = null; return false; } // déplacé entre-temps
+  setNpc(s, i, { gridX: x, gridY: y }); r.pi += 2; r.stuck = 0;
+  return true;
+}

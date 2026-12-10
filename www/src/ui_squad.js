@@ -23,7 +23,7 @@ background:linear-gradient(90deg,transparent,rgba(10,8,6,.9) 14%,rgba(10,8,6,.9)
 
 const el = (tag, cls, parent, txt) => { const e = document.createElement(tag); if (cls) e.className = cls; if (txt != null) e.textContent = txt; if (parent) parent.appendChild(e); return e; };
 const glyph = (k) => (ORDERS.find((o) => o.k === k) || ORDERS[0]).g;
-const label = (s, i) => { const n = getNpc(s, i, N); return n.bitFlags & BEAST ? petName(n) : nameOf(n); };
+const label = (s, i) => { const n = getNpc(s, i, N); return n.bitFlags & BEAST ? petName(n) : nameOf(n, s.ext[i]); };
 
 function ui(app) {
   if (app.squadUi) return app.squadUi;

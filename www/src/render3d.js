@@ -165,16 +165,17 @@ export function renderFrame(ctx, snap, dt) {
   ctx.time += dt; ctx.frame = (ctx.frame | 0) + 1;
   let cs = 0, xr = 0;
   const fx = ctx.cam ? ctx.cam.focusX : ctx.focus.x, fz = ctx.cam ? ctx.cam.focusZ : ctx.focus.z;
+  const cull = (26 + 24 / ((ctx.cam && ctx.cam.zoomV) || 1.1)) * (ctx.tier === 0 ? 0.8 : 1), cull2 = cull * cull; // ~48 m en vue standard
   if (snap) {
     for (let i = 0; i < snap.count; i++) {
       const mesh = ctx.entityMeshes.get(snap.meta[i * 2]);
       if (!mesh) continue;
       const u = mesh.userData, parts = u.parts || prepEntity(mesh);
       stepLocomotion(mesh, snap.pos[i * 3], snap.pos[i * 3 + 2], dt, ctx.hmap); // vitesse réelle, inertie, rotation lissée, pieds au sol
-      mesh.visible = ((snap.meta[i * 2 + 1] >>> 24) & 1) === 1 || u.keepVisible === true;
-      const post = (snap.meta[i * 2 + 1] >> 8) & 3; // posture : couché -> prone, accroupi -> crouch (clips du prompt)
+      const ex = mesh.position.x - fx, ez = mesh.position.z - fz, d2 = ex * ex + ez * ez; // au-delà de la vue (zoom) ou rentré chez soi (npc_life u.hide) : pas dessiné
+      mesh.visible = u.keepVisible === true || (((snap.meta[i * 2 + 1] >>> 24) & 1) === 1 && !u.hide && d2 < cull2);
+      const post = (snap.meta[i * 2 + 1] >> 8) & 3, near = mesh.visible && d2 < BUBBLE2; // posture : couché -> prone, accroupi -> crouch (clips du prompt)
       if (u.post !== post) { if (u.post !== undefined && u.anim !== 'die') playAction(mesh, post === 2 ? 'prone' : post === 1 ? 'crouch' : 'idle'); u.post = post; }
-      const ex = mesh.position.x - fx, ez = mesh.position.z - fz, d2 = ex * ex + ez * ez, near = mesh.visible && d2 < BUBBLE2;
       u.lodNear = d2 < 225; // LOD anim : < 15 m 60 Hz + pas, 15-22 m 1 frame/2, > 22 m statique (translation seule)
       if (u.tick && (u.lodNear || (d2 < 484 && ((ctx.frame + i) & 1) === 0))) u.tick(u.lodNear ? dt : dt * 2, mesh);
       const mask = near && xr < XRAY_MAX ? 1 | u.xrayBit : 1;

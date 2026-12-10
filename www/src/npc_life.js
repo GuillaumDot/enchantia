@@ -9,7 +9,7 @@ import { pickBark, createBarks, showBark, stepBarks } from './npc_barks.js';
 
 const FL = MATH_CAPS.FLAGS, N = {}, CM = MATH_CAPS.CELL_M;
 const WORK = { smith: 'forge_hammer', farmer: 'work_homemaker', guard: 'guard', merchant: 'talk', beggar: 'sit_ground', priest: 'talk', hunter: 'crouch' };
-const GAZE_M = 7, FACE_M = 3.2, BARK_M = 4.5;
+const GAZE_M = 7, FACE_M = 3.2, BARK_M = 4.5, HUMANS = [6, 10, 14]; // humains riggés dessinés au plus par Tier (bas / moyen / haut)
 const wrap = (a) => Math.atan2(Math.sin(a), Math.cos(a));
 
 // Clip voulu à l'arrêt pour une activité de routine (null : idle de rôle par défaut).
@@ -83,14 +83,16 @@ function chatter(ctx, L, s, px, pz) { // deux PNJ assis/debout au même feu éch
 // Appel par frame (render3d renderFrame.world) : activité -> mesh, regard, barks.
 export function updateNpcLife(ctx, s, p, dt) {
   const L = ctx.npcLife || (ctx.npcLife = { b: createBarks(ctx), gap: 0, chat: 4, pend: null, near: [], dt: 0 });
-  L.dt = dt; L.gap -= dt; L.near.length = 0;
+  L.dt = dt; L.gap -= dt; L.near.length = 0; (L.hum || (L.hum = [])).length = 0;
   const px = p.gridX * CM, pz = p.gridY * CM, hr = s.minute / 60, night = hr >= 20.5 || hr < 6;
   for (let i = 0; i < s.npcCount; i++) {
     if (i === s.playerIdx) continue;
     const n = getNpc(s, i, N), mesh = ctx.entityMeshes.get(n.entityId);
-    if (!mesh || !mesh.visible) continue;
-    const u = mesh.userData; if (!u.faction) continue;
-    const dx = px - mesh.position.x, dz = pz - mesh.position.z, d2 = dx * dx + dz * dz;
+    if (!mesh) continue;
+    const u = mesh.userData, dx = px - mesh.position.x, dz = pz - mesh.position.z, d2 = dx * dx + dz * dz;
+    u.hide = !!(s.rt && s.rt[i] && s.rt[i].in && !(n.bitFlags & FL.COMBAT)); // rentré chez lui : masqué (render3d)
+    if (!u.hide && !u.beast && u.faction && n.bitFlags & FL.ALIVE) { u.d2 = d2; L.hum.push(u); } // budget d'humains dessinés
+    if (!mesh.visible || u.hide || !u.faction) continue;
     if (d2 > 900) { u.gaze = null; u.near = false; continue; }
     const a = npcActivity(s, i), alive = n.bitFlags & FL.ALIVE, asleep = n.bitFlags & FL.ASLEEP, fight = n.bitFlags & FL.COMBAT || s.combat;
     if (u.talkT > 0) u.talkT -= dt;
@@ -108,6 +110,8 @@ export function updateNpcLife(ctx, s, p, dt) {
     if (near && !u.near && L.gap <= 0 && !(u.barkAt > ctx.time - 25)) { u.barkAt = ctx.time; bark(ctx, L, s, i, n, u, mesh, a, !!(n.bitFlags & FL.HOSTILE)); }
     u.near = near;
   }
+  const K = HUMANS[ctx.tier | 0] ?? 14; // iPhone : au-delà des K plus proches (place du bourg à la veillée), les humains ne sont pas dessinés
+  if (L.hum.length > K) { L.hum.sort((a, b) => a.d2 - b.d2); for (let j = K; j < L.hum.length; j++) L.hum[j].hide = true; }
   if (!s.combat) chatter(ctx, L, s, px, pz);
   stepBarks(L.b, dt);
 }
