@@ -5,6 +5,7 @@ import { patchDarkDioramaMaterial } from './gfx_materials.js';
 import { buildFallbackAsset } from './gfx_props.js';
 import { deriveNpcLook } from './npc_look.js';
 import { buildHumanModel } from './gfx_human.js';
+import { rigBeastProc } from './beast_quad.js';
 import { createAnimState, setClip, evalPose, stepSpring, loadAnimClips, ANIM_HOOKS, hasClip } from './anim_blend.js';
 
 const G = {}, M = {}, packs = [];
@@ -58,6 +59,7 @@ export function buildEntityMesh(npc, opts = {}) {
   root.userData = { entityId: npc.entityId, faction: npc.faction | 0, beast, kind: opts.kind || 'wolf', hostile: beast || !!((npc.bitFlags | 0) & 4096) || (npc.faction | 0) === 2, asset, anim: 'idle', t: 0, st: createAnimState(), morph: 0, effects: 0, injury: 0, tick: tickAnim,
     look, role: look ? look.role : 'beast', auto: true, spd: 0, it: 0, lx: NaN, lz: 0 };
   if (!beast) applyMorphology(root, npc.rig | 0);
+  else root.userData.rig = rigBeastProc(root); // quadrupède : allures + poses (beast_quad.js), remplacé par le .glb skinné
   return root;
 }
 
