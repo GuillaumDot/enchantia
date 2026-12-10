@@ -9,7 +9,7 @@ const TABS = {
   character: [['Fiche', (b, app) => renderCharacterSheet(b, app.state, app.state.playerIdx)], ['Réglages', (b, app) => renderSettings(b, app)]],
   inv: [['Sac', (b, app) => renderInventory(b, app)]],
   book: [['Chronique', (b, app) => renderRoadBook(b, app.state)], ['Herbier & Bestiaire', (b, app) => renderFieldGuide(b, app.state)]],
-  craft: [['Matrice', (b, app) => renderCraftMatrix(b, app.state, app.state.playerIdx, app)]],
+  craft: [['Recettes', (b, app) => renderCraftMatrix(b, app.state, app.state.playerIdx, app)]],
   map: [['Carte', (b, app) => renderCharcoalMap(b, app.state)], ['Fief', (b, app) => renderDomainRegistry(b, app.state)], ['Famille', (b, app) => renderFamilyPanel(b, app.state, app.state.playerIdx)]]
 };
 let win = null;

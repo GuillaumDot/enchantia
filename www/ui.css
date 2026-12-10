@@ -111,7 +111,16 @@ button:active { filter: brightness(1.35); transform: translateY(1px); } button:d
 .sheet { border-collapse: collapse; width: 100%; max-width: 560px; } .sheet tr:nth-child(odd) { background: rgba(255,255,255,.03); }
 .sheet th { text-align: left; color: var(--enc-dim); font-weight: normal; padding: 5px 14px 5px 6px; white-space: nowrap; } .sheet td { padding: 5px 6px; color: var(--enc-text); }
 .chip { display: inline-block; border: 1px solid #4a3f30; border-radius: 12px; padding: 3px 10px; margin: 3px; background: rgba(0,0,0,.35); } .chip.on { border-color: var(--gold); color: var(--gold-hi); }
-.craft-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: 10px; } .craft { display: block; width: 100%; margin: 3px 0; font-size: 12px; text-align: left; } .craft.ok { border-color: #6a8a3a; }
+/* Atelier v2 (ui_craft.js) : réutilise les tuiles/fiche du Sac */
+.cr-wrap { display: grid; grid-template-columns: 1fr 280px; gap: 14px; align-items: start; }
+.cr-cell { height: 92px; } .cr-cell.ok { border-color: #6a8a3a; } .cr-st { font-size: 10px; font-style: normal; } .cr-st.ok { color: #9ac85a; } .cr-st.no { color: var(--enc-dim); }
+.cr-only { margin-left: auto; } .cr-vars .chip.can { border-color: #6a8a3a; } .cr-vars .chip { min-height: 36px; font-size: 12px; }
+.cr-h { margin: 10px 0 4px; font-variant: small-caps; letter-spacing: .1em; color: var(--gold); } .cr-how { display: block; color: var(--gold-hi); margin-bottom: 6px; }
+.cr-row { display: flex; align-items: center; gap: 8px; padding: 5px 6px; border-radius: 8px; margin: 3px 0; background: rgba(255,255,255,.03); border-left: 3px solid #6a8a3a; }
+.cr-row.no { border-left-color: var(--blood-hi); background: rgba(142,27,20,.12); } .cr-row .inv-ico { font-size: 20px; }
+.cr-it { flex: 1; display: flex; flex-direction: column; } .cr-it small { color: var(--enc-dim); font-size: 11px; } .cr-row b { font-size: 13px; } .cr-row.ok b { color: #9ac85a; } .cr-row.no b { color: var(--blood-hi); }
+.cr-go { font-size: 15px; } .cr-go:disabled { opacity: .55; border-color: #4a3f30; color: var(--enc-dim); } .inv-msg.bad { color: var(--blood-hi); }
+@media (max-width: 760px) { .cr-wrap { grid-template-columns: 1fr 230px; gap: 8px; } .cr-cell { height: 84px; } }
 .ms.done { color: var(--gold-hi); } .muted { color: var(--enc-dim); } .note { font-style: italic; color: #d8c8a4; }
 .charcoal { width: min(70vh, 100%); image-rendering: pixelated; filter: sepia(.4) contrast(1.1); border: 2px solid #3a2c1a; box-shadow: 0 6px 20px #000; }
 canvas.charcoal { background: #d8cfb8 url(./ui/ui_map_charcoal_bg.webp) center / cover; }
