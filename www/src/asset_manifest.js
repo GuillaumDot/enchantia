@@ -3,6 +3,7 @@ import * as THREE from '../vendor/three.module.min.js';
 import { GLTFLoader } from '../vendor/GLTFLoader.js';
 import { patchDarkDioramaMaterial } from './gfx_materials.js';
 import { buildFallbackAsset } from './gfx_props.js';
+import { rigBeastGlb } from './beast_quad.js';
 import { placeTowns } from './gfx_town.js';
 
 const E = (src, cat, zone = 0, extra = {}) => Object.freeze({ src, cat, zone, ...extra });
@@ -140,8 +141,10 @@ export function upgradeBeast(mesh, kind) { // .glb Grok à la place du mesh proc
   const key = 'beast_' + kind; if (!ASSET_MANIFEST[key]) return Promise.resolve(false);
   return loadAsset(key).then((a) => {
     const body = mesh.getObjectByName('Body'); if (!a || !body) return false;
+    const q = rigBeastGlb(a, kind); // .glb statique -> découpé et skinné (beast_quad.js) ; forme non reconnue : posé tel quel
     for (const c of body.children) if (c.isMesh) c.visible = false; else if (/^Pivot_/.test(c.name)) { c.name = 'Proc' + c.name; c.visible = false; }
-    a.name = 'GlbBeast'; body.add(a); mesh.userData.piv = null; mesh.userData.parts = null; // pivots du .glb (Pivot_LegL…) repris par anim3d
+    const g = q ? q.group : a; g.name = 'GlbBeast'; body.add(g); mesh.userData.piv = null; mesh.userData.parts = null;
+    if (q) { const old = mesh.userData.rig; mesh.userData.rig = q.driver; if (old) for (const k of ['act', 'actT', 'lie', 'sleep', 'graze', 'dead', 'side', 'ph']) q.driver[k] = old[k]; } // reprend la pose du repli
     return true;
   });
 }

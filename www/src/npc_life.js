@@ -96,7 +96,8 @@ export function updateNpcLife(ctx, s, p, dt) {
     if (d2 > 900) { u.gaze = null; u.near = false; continue; }
     const a = npcActivity(s, i), alive = n.bitFlags & FL.ALIVE, asleep = n.bitFlags & FL.ASLEEP, fight = n.bitFlags & FL.COMBAT || s.combat;
     if (u.talkT > 0) u.talkT -= dt;
-    if (!u.beast) u.act = !alive || fight ? null : u.talkT > 0 && !/^(sit_|sleep)/.test(activityClip(a, i, night) || '') ? 'talk' : activityClip(a, i, night);
+    if (u.beast) u.act = !alive || fight ? null : asleep || (a && a.arrived && a.act === 'sleep') ? 'sleep_curled' : a && a.arrived && a.act === 'rest' ? 'rest' : a && a.act === 'graze' ? 'graze' : null; // beast_quad.js
+    else u.act = !alive || fight ? null : u.talkT > 0 && !/^(sit_|sleep)/.test(activityClip(a, i, night) || '') ? 'talk' : activityClip(a, i, night);
     L.near.push({ i, mesh, a, d2 });
     const aware = alive && !asleep && !fight && !u.beast;
     u.gaze = aware && d2 < GAZE_M * GAZE_M ? (u.gz0 || (u.gz0 = { x: 0, z: 0 })) : null;
