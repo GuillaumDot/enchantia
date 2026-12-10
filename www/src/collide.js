@@ -1,0 +1,93 @@
+// www/src/collide.js — Collisions de la simulation (pur, sans Three) : chaque être vivant occupe sa case de 2 m.
+// Décor solide = drapeau Occ (arbres, remparts, maisons, mobilier : town_solid.js), eau. Pas d'angle coupé en diagonale
+// le long d'un obstacle (on ne frôle plus un coin de mur). Les recrues / bêtes apprivoisées s'effacent devant le héros
+// (échange de place), un villageois bousculé fait un pas de côté ; chemin A* pour le déplacement au tap.
+import { MATH_CAPS } from './data_world.js';
+
+const FL = MATH_CAPS.FLAGS, ST = 64, OCC = 1 << 20;
+const SOFT_ST = { drop: 1, trap: 1, marker: 1, roof: 1 }; // structures traversables (objets au sol, pièges, toits)
+
+// Décor seul (sans les êtres) : arbre, mur, maison, eau, meuble / coffre / feu posé.
+export function solidAt(s, x, y) {
+  const g = s.grid; if (!g) return false;
+  const v = s.cellAt ? s.cellAt(x, y) : 0;
+  if ((v >> 20) & 1 || (v & 15) === 4) return true;
+  const sidx = v >>> 24, st = sidx && (v >> 20) & 3 && s.structures ? s.structures[sidx - 1] : null;
+  return !!(st && !st.broken && !SOFT_ST[st.kind] && !(st.kind === 'door_wood' && st.open));
+}
+
+function mateOf(s, j) { const e = s.ext && s.ext[j]; return !!(e && (e.follow || e.tamed)); }
+
+// Être vivant (hors self, hors morts) sur (x, y) : index, sinon -1.
+export function occupantAt(s, x, y, self = -1) {
+  const dv = s.dv;
+  for (let j = 0, b = 0; j < s.npcCount; j++, b += ST) {
+    if (j === self || dv.getInt16(b + 4, true) !== x || dv.getInt16(b + 6, true) !== y) continue;
+    const f = dv.getUint32(b + 32, true); if (f & FL.ALIVE && !(f & FL.DEAD)) return j;
+  }
+  return -1;
+}
+
+// s.blocked(x, y, self) : avec self, ajoute les êtres et l'interdiction de couper un coin depuis la case de self.
+export function blockedAt(s, x, y, self) {
+  if (solidAt(s, x, y)) return true;
+  if (!(self >= 0) || self >= s.npcCount) return false;
+  const b = self * ST, x0 = s.dv.getInt16(b + 4, true), y0 = s.dv.getInt16(b + 6, true);
+  if (Math.abs(x - x0) === 1 && Math.abs(y - y0) === 1 && (solidAt(s, x0, y) || solidAt(s, x, y0))) return true;
+  const o = occupantAt(s, x, y, self); if (o < 0) return false;
+  return !(self === s.playerIdx && mateOf(s, o)); // le héros passe : la recrue prend sa place (swapAfterStep)
+}
+
+export function installCollide(s, getCell) {
+  s.cellAt = (x, y) => getCell(s.grid, x, y);
+  s.blocked = (x, y, self) => blockedAt(s, x, y, self);
+  return s;
+}
+
+// Après un pas du héros : une recrue restée sous ses pieds passe sur la case qu'il vient de quitter.
+export function swapAfterStep(s, idx, ox, oy) {
+  const b = idx * ST, x = s.dv.getInt16(b + 4, true), y = s.dv.getInt16(b + 6, true), o = occupantAt(s, x, y, idx);
+  if (o < 0 || !mateOf(s, o)) return false;
+  s.dv.setInt16(o * ST + 4, ox, true); s.dv.setInt16(o * ST + 6, oy, true); return true;
+}
+
+// Le héros bute sur un villageois calme : celui-ci fait un pas de côté (jamais sur le héros ni dans un mur).
+export function nudge(s, x, y, by) {
+  const o = occupantAt(s, x, y, by); if (o < 0) return false;
+  const f = s.dv.getUint32(o * ST + 32, true); if (f & (FL.COMBAT | FL.HOSTILE | FL.PLAYER | FL.ASLEEP)) return false;
+  const b = by * ST, dx = x - s.dv.getInt16(b + 4, true), dy = y - s.dv.getInt16(b + 6, true);
+  const tries = [[-dy, dx], [dy, -dx], [dx - dy, dy + dx], [dx + dy, dy - dx], [dx, dy]];
+  for (const [ax, ay] of tries) {
+    const nx = x + Math.sign(ax), ny = y + Math.sign(ay); if (!ax && !ay) continue;
+    if (blockedAt(s, nx, ny, o) || (nx === x - dx && ny === y - dy)) continue;
+    s.dv.setInt16(o * ST + 4, nx, true); s.dv.setInt16(o * ST + 6, ny, true);
+    if (s.events) s.events.push({ t: 'nudge', idx: o, by, tick: s.tick });
+    return true;
+  }
+  return false;
+}
+
+const D8 = [[1, 0], [-1, 0], [0, 1], [0, -1], [1, 1], [-1, 1], [1, -1], [-1, -1]];
+// Chemin case par case de (x0, y0) vers (gx, gy) : A* 8 directions sur le décor (coût √2 en diagonale, pas de coin coupé),
+// rayon R, 2500 nœuds max. Si le but est solide ou hors d'atteinte : chemin vers la case atteignable la plus proche.
+export function pathTo(s, x0, y0, gx, gy, R = 40) {
+  if (x0 === gx && y0 === gy) return [];
+  const W = 2 * R + 1, key = (x, y) => (x - x0 + R) * W + (y - y0 + R), from = new Map(), g = new Map();
+  const heap = [], push = (n) => { heap.push(n); let i = heap.length - 1; while (i) { const p = (i - 1) >> 1; if (heap[p][0] <= n[0]) break; heap[i] = heap[p]; i = p; } heap[i] = n; };
+  const pop = () => { const top = heap[0], last = heap.pop(); if (heap.length) { let i = 0; for (;;) { let c = 2 * i + 1; if (c >= heap.length) break; if (c + 1 < heap.length && heap[c + 1][0] < heap[c][0]) c++; if (heap[c][0] >= last[0]) break; heap[i] = heap[c]; i = c; } heap[i] = last; } return top; };
+  const hh = (x, y) => { const ax = Math.abs(gx - x), ay = Math.abs(gy - y); return Math.max(ax, ay) + 0.414 * Math.min(ax, ay); };
+  const k0 = key(x0, y0); g.set(k0, 0); from.set(k0, -1); push([hh(x0, y0), x0, y0]);
+  let best = k0, bh = hh(x0, y0);
+  for (let it = 0; heap.length && it < 2500; it++) {
+    const [, x, y] = pop(), k = key(x, y), gc = g.get(k), h = hh(x, y);
+    if (h < bh) { bh = h; best = k; } if (!h) break;
+    for (const [dx, dy] of D8) {
+      const nx = x + dx, ny = y + dy; if (Math.abs(nx - x0) > R || Math.abs(ny - y0) > R) continue;
+      if (solidAt(s, nx, ny) || (dx && dy && (solidAt(s, x + dx, y) || solidAt(s, x, y + dy)))) continue;
+      const nk = key(nx, ny), c = gc + (dx && dy ? 1.414 : 1); if (g.has(nk) && g.get(nk) <= c) continue;
+      g.set(nk, c); from.set(nk, k); push([c + hh(nx, ny), nx, ny]);
+    }
+  }
+  const out = []; for (let k = best; k !== k0 && k !== -1 && k !== undefined; k = from.get(k)) out.push([Math.floor(k / W) - R + x0, (k % W) - R + y0]);
+  return out.reverse();
+}

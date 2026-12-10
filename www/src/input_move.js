@@ -6,6 +6,7 @@ import { hapticTap } from './native_bridge.js';
 import { stepAwareness, findInteraction } from './gameplay.js';
 import { actInteract, stepInteractFx } from './interact_fx.js';
 import { feedThreatFx, stepThreatFx } from './threat_fx.js'; import { stepAttackUi } from './ui_attack.js';
+import { pathTo, nudge, swapAfterStep } from './collide.js';
 
 const N = {}, DEAD = 0.18, RUN = 0.86, R_PX = 52; // zone morte, seuil de course, rayon du stick (px)
 const STEP_S = [1.0, 1.6, 2.4], RUN_S = 0.5, CELL = 2; // s par case (2 m) : debout 2 m/s (cycle walk 1,0 s), accroupi, couché ; course 4 m/s
@@ -125,7 +126,8 @@ export function stepMoveInput(app, dt) {
   const stepS = (J.sprint ? RUN_S : STEP_S[post] * (tired ? 1.25 : 1)) / amp;
   u.vmax = CELL / stepS; // loco.js : vitesse de croisière du mesh = vitesse de la simulation
   const c3 = app.ctx || {}, rotA = c3.rotA !== undefined ? c3.rotA : (c3.rot | 0) * Math.PI / 2 + Math.PI / 4; // caméra libre (ctx.rotA) ou quarts de tour
-  let d = tap ? { dx: Math.sign(tap.x - p.gridX), dy: Math.sign(tap.y - p.gridY) } : stickToGrid(v.x, v.y, rotA);
+  let d = tap ? tapDir(J, s, p, tap) : stickToGrid(v.x, v.y, rotA);
+  if (!d) { app.move = null; J.walking = false; return; } // but atteint au plus près (maison, PNJ…)
   if (!tap && J.dir && (J.dir.dx !== d.dx || J.dir.dy !== d.dy) && holdDir(v, rotA, J.dir)) d = J.dir; // hystérésis : pas de zigzag 8 directions
   const turned = !J.dir || J.dir.dx !== d.dx || J.dir.dy !== d.dy;
   if (!J.walking) { J.walking = true; J.acc = stepS; }
@@ -138,7 +140,9 @@ export function stepMoveInput(app, dt) {
   let r = dispatchIntent(s, { type: 'move', idx: s.playerIdx, dx: d.dx, dy: d.dy }), ok = r && r.t !== 'reject';
   if (!ok && d.dx && d.dy) ok = (r = dispatchIntent(s, { type: 'move', idx: s.playerIdx, dx: d.dx, dy: 0 })) && r.t !== 'reject'; // glisse sur l'obstacle
   if (!ok && d.dx && d.dy) ok = (r = dispatchIntent(s, { type: 'move', idx: s.playerIdx, dx: 0, dy: d.dy })) && r.t !== 'reject';
-  if (!ok) { if (tap) app.move = null; return; }
+  if (!ok && r && r.reason === 'blocked' && nudge(s, p.gridX + d.dx, p.gridY + d.dy, s.playerIdx)) { J.acc = stepS; return; } // « Pardon ! » : le villageois s'écarte
+  if (!ok) { if (tap) J.path = null; if (tap && (J.fail = (J.fail | 0) + 1) > 3) app.move = null; return; }
+  J.fail = 0; swapAfterStep(s, s.playerIdx, p.gridX, p.gridY); // une recrue sous les pas du héros prend sa place
   J.dir = d;
   revealFog(s, r.x, r.y, post ? 6 : 8); // bruits de pas : calés sur le cycle de marche (ANIM_HOOKS.footstep)
   if (J.sprint && (++J.steps & 3) === 0) setNpc(s, s.playerIdx, { fatigue: Math.min(255, p.fatigue + 1) }); // la course use (Kenshi)
@@ -148,4 +152,14 @@ function holdDir(v, rotA, dir) { // garde la direction courante tant que le stic
   const c = Math.cos(rotA), sn = Math.sin(rotA), wx = v.x * c + v.y * sn, wz = -v.x * sn + v.y * c;
   const l = Math.hypot(wx, wz) * Math.hypot(dir.dx, dir.dy);
   return l > 0 && (wx * dir.dx + wz * dir.dy) / l > 0.866;
+}
+
+// Prochain pas du trajet au tap : chemin A* (collide.pathTo) recalculé si le but change ou si le héros a quitté le chemin.
+function tapDir(J, s, p, tap) {
+  let P = J.path;
+  if (!P || J.gx !== tap.x || J.gy !== tap.y || !P.length || Math.max(Math.abs(P[0][0] - p.gridX), Math.abs(P[0][1] - p.gridY)) > 1) {
+    P = J.path = pathTo(s, p.gridX, p.gridY, tap.x, tap.y); J.gx = tap.x; J.gy = tap.y;
+  }
+  while (P.length && P[0][0] === p.gridX && P[0][1] === p.gridY) P.shift();
+  return P.length ? { dx: P[0][0] - p.gridX, dy: P[0][1] - p.gridY } : null;
 }

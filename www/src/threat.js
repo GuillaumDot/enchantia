@@ -32,7 +32,7 @@ export function threatReach(s, i) {
 export function threatOf(s, i) { return (s.th && s.th[i]) || null; }
 
 function free(s, x, y, self) {
-  if (s.blocked && s.blocked(x, y)) return false;
+  if (s.blocked && s.blocked(x, y, self)) return false; // décor, êtres, coins (collide.js)
   for (let j = 0; j < s.npcCount; j++) {
     if (j === self) continue;
     const o = getNpc(s, j, O); if (o.gridX === x && o.gridY === y && o.bitFlags & FL.ALIVE) return false;
