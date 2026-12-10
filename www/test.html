@@ -793,6 +793,18 @@ await test('Panneaux : lire le lieu, les routes, poser un objectif', async () =>
   assert(Md.getWaypoint(s).name === d.name && txt.includes(d.name), 'destination choisie = objectif suivi');
   assert(Sg.compass(0, 0, 0, -5).dir === 'Nord' && Sg.compass(0, 0, 5, 5).dir === 'Sud-Est', 'boussole 8 caps');
 });
+await test('Liaison foule / panneaux / routes : sentier nommé à l\'embranchement, on se range sur la chaussée', async () => {
+  const Sg = await import(SRC + 'signpost.js'), St = await import(SRC + 'settle_sites.js');
+  const forks = Sg.signposts().filter((g) => g.fork); assert(forks.length >= 1, 'poteaux d\'embranchement lus (routes -> panneaux)');
+  for (const g of forks) { const t = St.SITES.find((q) => q.key === g.fork.key), d = g.dests[0];
+    assert(d.key === t.key && d.by === 'path' && d.len >= Math.hypot(t.x - g.x, t.y - g.y) * 0.9 && g.dests.some((q) => q.by === 'road'), 'sentier d\'abord, puis la route : ' + t.key);
+    assert(/Sentier vers/.test(Sg.readSign(g).text) && !g.host, 'pas de « Ici » trompeur à l\'embranchement'); }
+  const s = createWorldState(9); s.tick = 10; M.collide.installCollide(s, M.grid.getCell); s.cellAt = (x, y) => (y === 10 || y === 11 ? 2 : 0); // route de 2 cases
+  const w = spawn(s, { gridX: 9, gridY: 11, faction: 1, bitFlags: FL.CIVIL }), o = spawn(s, { gridX: 10, gridY: 11, faction: 1, bitFlags: FL.CIVIL });
+  const r = M.crowd.sideStep(s, o, w); assert(r && r[0] === 10 && r[1] === 10, 'le passant se range sur la route, pas dans le fossé ' + r);
+  s.cellAt = () => 0; const o2 = spawn(s, { gridX: 30, gridY: 30, faction: 1, bitFlags: FL.CIVIL }), w2 = spawn(s, { gridX: 29, gridY: 30, faction: 1, bitFlags: FL.CIVIL });
+  assert(M.crowd.sideStep(s, o2, w2), 'hors route : pas de côté habituel');
+});
 const ok = results.filter((r) => r[0]).length;
 const lines = results.map((r) => (r[0] ? '✅ ' : '❌ ') + r[1] + (r[2] ? '\n   ' + r[2] : ''));
 globalThis.__RESULTS__ = { ok, total: results.length, lines };

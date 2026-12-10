@@ -25,6 +25,15 @@ function hostOf(x, y) { // lieu auquel appartient le poteau : le plus proche (bo
   return bd < 12 ? best : null;
 }
 
+const pathLen = (c, k) => { let l = 0; for (let i = 0; i + 3 < Math.min((c || []).length, k * 2 + 2); i += 2) l += Math.hypot(c[i + 2] - c[i], c[i + 3] - c[i + 1]); return l; }; // du lieu au poteau
+function roadHost(x, y) { // poteau d'embranchement : le lieu de la route où il est planté (le plus proche des deux bouts)
+  let best = null, bd = 6;
+  for (const r of ROADS) for (const q of r.pts) { const d = Math.hypot(q[0] - x, q[1] - y); if (d < bd) { bd = d; best = r; } }
+  if (!best) return null;
+  const e = (k) => PLACES().find((t) => t.key === k), a = e(best.a), b = e(best.b);
+  return a && b ? (Math.hypot(a.x - x, a.y - y) < Math.hypot(b.x - x, b.y - y) ? a : b) : a || b;
+}
+
 function destsOf(host, x, y) { // routes qui partent du lieu (bourg relié par ROADS ; relais = ses deux bouts de route)
   const out = [], seen = new Set(host ? [host.key] : []), byKey = (k) => PLACES().find((t) => t.key === k);
   const add = (t, by, len) => { if (!t || seen.has(t.key)) return; seen.add(t.key); out.push({ key: t.key, name: t.name, kind: t.kind, x: t.x, y: t.y, by, len }); };
@@ -47,9 +56,11 @@ export function signposts() {
   LIST = [];
   for (const t of PLACES()) for (const p of t.props || []) {
     if (p.k !== 'signpost') continue;
-    const x = Math.round(p.x), y = Math.round(p.y), host = hostOf(p.x, p.y);
+    const x = Math.round(p.x), y = Math.round(p.y), fork = p.fork != null, host = fork ? null : hostOf(p.x, p.y);
     if (LIST.some((q) => q.x === x && q.y === y)) continue;
-    LIST.push({ x, y, host: host && { key: host.key, name: host.name, kind: host.kind }, dests: destsOf(host, p.x, p.y) });
+    const dests = destsOf(host || roadHost(p.x, p.y), p.x, p.y); // embranchement : le sentier d'abord, puis la route qu'il quitte
+    if (fork) { const i = dests.findIndex((d) => d.key === t.key); if (i >= 0) dests.splice(i, 1); dests.unshift({ key: t.key, name: t.name, kind: t.kind, x: t.x, y: t.y, by: 'path', len: pathLen(t.path, p.fork) }); }
+    LIST.push({ x, y, fork: fork ? { key: t.key, name: t.name } : null, host: host && { key: host.key, name: host.name, kind: host.kind }, dests });
   }
   return LIST;
 }
@@ -68,10 +79,10 @@ export function findSignpost(s, p) {
 export function readSign(g) {
   const rows = g.dests.map((d) => {
     const c = compass(g.x, g.y, d.x, d.y), dist = fmtDist(Math.max(1, d.len || Math.hypot(d.x - g.x, d.y - g.y)));
-    const tag = d.by === 'road' ? 'par la route' : d.by === 'danger' ? '⚠ danger' : 'chemin';
+    const tag = d.by === 'road' ? 'par la route' : d.by === 'path' ? 'par le sentier' : d.by === 'danger' ? '⚠ danger' : 'chemin';
     return { key: d.key, name: d.name, dir: c.dir, arrow: c.arrow, dist, by: d.by, label: `${c.arrow} ${d.name} · ${c.ab} · ${dist}` + (d.by === 'danger' ? ' ⚠' : ''), tag };
   });
-  const text = (g.host ? `Ici : ${g.host.name}. ` : '') + (rows.length ? 'Où mènent ces chemins ?' : 'Le bois est trop usé pour être lu.');
+  const text = (g.fork ? `Sentier vers ${g.fork.name}. ` : g.host ? `Ici : ${g.host.name}. ` : '') + (rows.length ? 'Où mènent ces chemins ?' : 'Le bois est trop usé pour être lu.');
   return { text, rows };
 }
 
@@ -83,5 +94,5 @@ export function useSignpost(s, it, opt) {
   if (!d) { const r = readSign(g).rows; return { ok: true, text: r.length ? r.map((q) => `${q.arrow} ${q.name} ${q.dist}`).join(' · ') : 'Illisible.' }; }
   setWaypoint(s, d.x, d.y, d.name);
   const c = compass(g.x, g.y, d.x, d.y);
-  return { ok: true, text: `Cap ${c.dir} vers ${d.name}${d.by === 'road' ? ' : suis la route.' : '.'}`, wp: true };
+  return { ok: true, text: `Cap ${c.dir} vers ${d.name}${d.by === 'road' ? ' : suis la route.' : d.by === 'path' ? ' : suis le sentier.' : '.'}`, wp: true };
 }

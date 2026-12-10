@@ -5,7 +5,7 @@
 import { MATH_CAPS } from './data_world.js';
 import { solidAt, occupantAt, blockedAt } from './collide.js';
 
-const FL = MATH_CAPS.FLAGS, ST = 64, COOL = 30; // 30 pas de simu (3 s) sans renvoyer l'ascenseur
+const FL = MATH_CAPS.FLAGS, ROAD = 2, ST = 64, COOL = 30; // 30 pas de simu (3 s) sans renvoyer l'ascenseur
 const cheb = (ax, ay, bx, by) => Math.max(Math.abs(ax - bx), Math.abs(ay - by));
 const posOf = (s, j) => [s.dv.getInt16(j * ST + 4, true), s.dv.getInt16(j * ST + 6, true)];
 const flagsOf = (s, j) => s.dv.getUint32(j * ST + 32, true);
@@ -24,13 +24,17 @@ export function canYield(s, o, by) {
 export function sideStep(s, o, by) {
   const [x, y] = posOf(s, o), [bx, b0] = posOf(s, by), dx = Math.sign(x - bx), dy = Math.sign(y - b0);
   const tries = [[-dy, dx], [dy, -dx], [dx - dy, dy + dx], [dx + dy, dy - dx], [-dx - dy, dx - dy], [dy - dx, -dx - dy]];
+  const road = (cx, cy) => !!s.cellAt && (s.cellAt(cx, cy) & 15) === ROAD, onRoad = road(x, y);
+  let alt = null; // sur une route, on se range sur la chaussée (3 cases en ville) plutôt que dans le fossé
   for (const [ax, ay] of tries) {
     const sx = Math.sign(ax), sy = Math.sign(ay); if (!sx && !sy) continue;
     const nx = x + sx, ny = y + sy; if (nx === bx && ny === b0) continue;
     if (blockedAt(s, nx, ny, o) || occupantAt(s, nx, ny, o) >= 0) continue; // décor, êtres (recrues comprises), coins
+    if (onRoad && !road(nx, ny)) { alt = alt || [nx, ny]; continue; }
     put(s, o, nx, ny); return [nx, ny];
   }
-  return null;
+  if (alt) put(s, o, alt[0], alt[1]);
+  return alt;
 }
 
 // Échange de place entre a et b voisins (refusé si la diagonale coupe un coin de mur).
