@@ -1,7 +1,7 @@
 // www/src/ui_status.js — Icônes d'état du Bloc 5 : statuts du personnage (amputation, prothèse, maladie, ivresse, surcharge, recherché),
 // faction, réputation, journal de quêtes, repères de carte. Fonctions pures (listes d'icônes) + petits rendus DOM pour la fiche et le Livre.
 import { getNpc } from './state.js';
-import { getPhysique } from './ecology.js';
+import { BODY, illOf, loadOf } from './body.js';
 import { npcChoose, nameOf } from './interact_npc.js';
 import { labelOf } from './craft_book.js';
 
@@ -12,7 +12,7 @@ const FACTION = [['ui_faction_party', 'Compagnie'], ['ui_faction_civil', 'Habita
 const REP = [[20, 'ui_rep_hated', 'Haï'], [45, 'ui_rep_disliked', 'Mal vu'], [110, 'ui_rep_neutral', 'Neutre'], [180, 'ui_rep_liked', 'Apprécié'], [256, 'ui_rep_honored', 'Honoré']];
 const PROST = ['', 'ui_prost_pegleg', 'ui_prost_hook', 'ui_prost_art_z5'];
 export const PIN_ICONS = ['ui_pin_pin', 'ui_pin_danger', 'ui_pin_loot', 'ui_pin_cave', 'ui_pin_camp']; // même ordre que PIN_KINDS (map_data.js)
-export const DRUNK = 90, HEAVY = 1.5; // seuils : ivresse (octet intox), charge portée / charge max
+export const DRUNK = BODY.drunk, HEAVY = BODY.over; // seuils de la loi du corps (body.js) : ivresse (octet intox), charge portée / charge max
 
 export function factionIcon(n, role) { // [icône, nom] ; garde = milice (proposée par le guide, pas encore une faction du cœur)
   const f = n.bitFlags & 256 ? 3 : role === 'guard' ? 4 : Math.min(3, n.faction | 0);
@@ -26,9 +26,10 @@ export function statusIcons(n, e) { // [[icône, libellé]] dans l'ordre de grav
   if (f & 3) out.push(['ui_status_amputee_arm', 'Bras amputé']);
   if ((f >> 2) & 3) out.push(['ui_status_amputee_leg', 'Jambe amputée']);
   if (pr) out.push([PROST[pr], 'Prothèse']);
-  if (n.disease > 0) out.push(['ui_status_disease', 'Malade']);
-  if (n.intox > DRUNK) out.push(['ui_status_drunk', 'Ivre']);
-  if (n.carryGrams / 1000 > getPhysique(n).carryKg * HEAVY) out.push(['ui_status_overburdened', 'Surchargé']);
+  const ill = illOf(n), L = loadOf(n).lvl;
+  if (ill.sev) out.push(['ui_status_disease', ill.name + (ill.sev >= BODY.grave ? ' (grave)' : ill.sev >= 4 ? ' (forte)' : '')]);
+  if (n.intox > DRUNK) out.push(['ui_status_drunk', n.intox >= BODY.wasted - 30 ? 'Ivre mort' : 'Ivre']);
+  if (L) out.push(['ui_status_overburdened', ['Chargé', 'Surchargé', 'Écrasé par sa charge'][L - 1]]);
   if (n.bountyOrDebt > 0) out.push(['ui_status_wanted', 'Recherché']);
   if (e && e.poison > 0) out.push(['ui_status_poisoned', 'Empoisonné']); // réserve : aucun poison sur les PNJ aujourd'hui
   return out;

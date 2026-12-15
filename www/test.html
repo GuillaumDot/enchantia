@@ -20,7 +20,7 @@ const SRC = './src/';
 const CORE = ['state', 'biome', 'biome_feat', 'settle_feat', 'settle_camps', 'grid', 'data_world', 'data_gear', 'progression', 'combat', 'crafting', 'building', 'ecology', 'domain', 'explore', 'family', 'locations', 'life', 'settlement', 'settle_grid', 'settle_dress', 'settle_sites', 'settle_plan', 'settle_urban', 'town_life', 'town_solid', 'interiors', 'doors', 'collide', 'crowd', 'road_marks', 'hero_traits', 'hints', 'audio_macro'];
 const ALL = [...CORE, 'room_use', 'gfx_interior', 'gfx_town', 'gfx_road_marks', 'gfx_feat', 'main', 'sim_worker', 'lan', 'save', 'native_bridge', 'render3d', 'anim3d', 'ui_hud', 'ui_menus', 'ui_views', 'bridge_pvp',
   'gfx_textures', 'gfx_materials', 'gfx_lighting', 'gfx_postfx', 'gfx_camera', 'gfx_cam_follow', 'gfx_title', 'gfx_props', 'asset_manifest', 'vfx3d', 'vfx_physics', 'vfx_text', 'fx_router', 'anim_blend', 'beast_gait', 'life_anim', 'gfx_decor', 'audio', 'gfx_perf', 'input_move', 'gameplay', 'npc_look', 'gfx_human', 'gfx_flora', 'gfx_flora_bake', 'gfx_atmos', 'audio_amb', 'human_rig', 'human_anim', 'combat_flow', 'ui_combat', 'combat_guard', 'gfx_fire', 'interact', 'interact_fx', 'ui_dialog', 'loco', 'inventory', 'ui_inventory', 'ui_icons', 'craft_book', 'ui_craft', 'npc_routine', 'npc_barks', 'npc_life', 'map_data', 'ui_map', 'ui_compass', 'ui_inv_doll', 'ui_inv_drag', 'interact_env', 'camp', 'loot', 'ui_loot', 'interact_npc', 'interact_beast', 'tap_pick', 'human_pose', 'beast_quad', 'threat', 'threat_fx', 'ui_attack', 'squad', 'ui_squad', 'npc_path', 'wild_life', 'signpost',
-  'herd', 'beast_still', 'rig_child', 'gfx_build', 'vfx_weather', 'ui_status', 'quest_fx', 'audio_loc', 'audio_weather', 'audio_fx', 'quest_data', 'quests', 'ui_quests', 'ui_icons_gear', 'ui_icons_goods', 'ui_sheet', 'beast_mood', 'eco_hunt', 'needs', 'npc_bonds', 'npc_react', 'life_fx', 'audio_synth', 'audio_synth_fx', 'audio_life', 'audio_events', 'gfx_grade', 'combat_env', 'combat_ai', 'ui_tactics', 'relations', 'fight_ai', 'hero_start', 'ui_create', 'sim_core', 'gfx_passes', 'intro', 'ui_system'];
+  'herd', 'beast_still', 'rig_child', 'gfx_build', 'vfx_weather', 'ui_status', 'quest_fx', 'audio_loc', 'audio_weather', 'audio_fx', 'quest_data', 'quests', 'ui_quests', 'ui_icons_gear', 'ui_icons_goods', 'ui_sheet', 'beast_mood', 'eco_hunt', 'needs', 'npc_bonds', 'npc_react', 'life_fx', 'audio_synth', 'audio_synth_fx', 'audio_life', 'audio_events', 'gfx_grade', 'combat_env', 'combat_ai', 'ui_tactics', 'relations', 'fight_ai', 'hero_start', 'ui_create', 'sim_core', 'gfx_passes', 'intro', 'ui_system', 'body', 'rest', 'dynasty', 'ui_body', 'ui_dynasty', 'justice'];
 const EXPORTS = {
   main: 'appState startGame resumeFromSleep pauseGpuForMenu', sim_worker: 'genMacroWorld stepOffscreenLod1',
   state: 'createWorldState getNpc setNpc dispatchIntent getRenderSnapshot drainSimEvents recordWeaponUse recordSpellUse createPrng hash2D nextItemUid NPC_STRIDE_64',
@@ -74,7 +74,7 @@ const EXPORTS = {
   audio_amb: 'stepAmbience', human_rig: 'loadHumanGlb humanPieces humanTints humanMorphs buildRiggedHuman humanClips', human_anim: 'upgradeHuman', human_pose: 'postPose loopPhase', beast_quad: 'rigBeastGlb rigBeastProc', beast_gait: 'SPECIES makeDriver', life_anim: 'WORKS workClip lifeMood applyLifeAnim openFacing', gfx_decor: 'FELL fellAngle stepTread feedDecorFx stepDecor',
   combat_flow: 'PACE pickAiTarget aiStep myTurn combatMoveTo combatApproach combatDo combatAim stepCombatFlow feedCombatEvents', ui_combat: 'combatName drawCombatUi combatBanner combatLog showAim', combat_guard: 'HELM_GUARD guardOf blockChance guardHit',
   combat_env: 'ENV isEnvAct guarding staggered fireAt sight reach envMods moveCost stoneAt shoveInto envPreview envExec turnEnv', combat_ai: 'AI walkToward routed aiAct reachable', ui_tactics: 'tacticTarget combatActions doTactic drawTactics',
-  inventory: 'ITEM_SLOTS itemInfo listInventory gearStats equipItem unequipSlot useItem dropItem grantStarterKit itemRarity compareItem setBelt useBelt beltState', ui_inventory: 'refreshPlayerMesh renderInventory', ui_icons: 'MAT_COLOR iconArt iconSvg', ui_icons_gear: 'GEAR_ART', ui_icons_goods: 'GOODS_ART', ui_sheet: 'CLASS_FR classFr renderSheet', craft_book: 'CRAFT_CATS BENCH_FR labelOf whereOf recipeBook variantStatus listRecipes craftRecipe', ui_craft: 'renderCraft', gfx_fire: 'FIRE_ANCHORS createFire stepFire', ui_inv_doll: 'SLOT_FR renderDoll', ui_inv_drag: 'bindDrag',
+  inventory: 'ITEM_SLOTS itemInfo listInventory gearStats equipItem unequipSlot useItem dropItem grantStarterKit itemRarity compareItem setBelt useBelt beltState RAW_FOOD', ui_inventory: 'refreshPlayerMesh renderInventory', ui_icons: 'MAT_COLOR iconArt iconSvg', ui_icons_gear: 'GEAR_ART', ui_icons_goods: 'GOODS_ART', ui_sheet: 'CLASS_FR classFr renderSheet', craft_book: 'CRAFT_CATS BENCH_FR labelOf whereOf recipeBook variantStatus listRecipes craftRecipe', ui_craft: 'renderCraft', gfx_fire: 'FIRE_ANCHORS createFire stepFire', ui_inv_doll: 'SLOT_FR renderDoll', ui_inv_drag: 'bindDrag',
   interact: 'seedStarterLoot findWorldObject useWorldObject', interact_fx: 'actInteract stepInteractFx', loot: 'openLoot gainLoot takeLoot closeLoot', ui_loot: 'openLootWindow closeLootWindow stepLootWindow', ui_dialog: 'openDialog closeDialog stepDialog',
   npc_routine: 'scheduleAct stepNpcRoutines npcActivity', npc_path: 'occupied findPath stepPath', wild_life: 'WILD populateWild', signpost: 'compass signposts findSignpost readSign useSignpost', npc_barks: 'pickBark createBarks showBark stepBarks', npc_life: 'activityClip updateNpcLife',
   map_data: 'PLACE_NAMES PLACE_ICONS PIN_KINDS wrapAngle bearingTo camBearing cellsToM fmtDist knownPlaces getWaypoint setWaypoint compassMarks cellColor', ui_map: 'renderWorldMap', ui_compass: 'initCompass updateCompass drawMiniOverlay',
@@ -98,6 +98,8 @@ const EXPORTS = {
   intro: 'introStart stepIntro introRestyle introEnd',
   audio_macro: 'BELL_HOURS MACRO bellHour bellSource howlSource apexSource macroPlace macroSource',
   ui_system: 'AIDS applySettings renderSystem renderSaveTab renderDiag renderMates',
+  body: 'BODY illOf catchIll cureIll warmthOf exposure shelterOf loadOf paceOf stagger bodyState outbreak stepBody', rest: 'REST party wakeCause passTime sleepFor restSpot warmUp collapse stepVitals dozeOff wakeUp',
+  dynasty: 'TIES heroName whyText heirs bury epitaph lineage succeed newSurvivor', ui_body: 'BODY_SAY bodyText bodyToast feedBody', ui_dynasty: 'openSuccession', justice: 'JUSTICE fineOf jailDays guardNear stepJustice answerArrest',
 };
 const HAS_DOM = typeof document !== 'undefined' && !globalThis.__NODE__;
 const results = [];
@@ -421,7 +423,7 @@ await test('Interactions : coffre, porte, butin au sol, feu de camp', async () =
   G.interact(s, null, d); assert(!((M.grid.getCell(s.grid, x + 1, 5) >> 20) & 1), 'porte ouverte = passable');
   G.interact(s, null, G.findInteraction(s)); assert((M.grid.getCell(s.grid, x + 1, 5) >> 20) & 1, 'porte refermée');
   setNpc(s, p, { gridX: x + 3, gridY: 1, fatigue: 120 }); const f = G.findInteraction(s);
-  assert(f.kind === 'rest', 'feu'); G.interact(s, null, f); assert(getNpc(s, p).fatigue === 40, 'repos');
+  assert(f.kind === 'rest', 'feu'); const m0 = s.day * 1440 + s.minute; G.interact(s, null, f); assert(getNpc(s, p).fatigue === 100 && s.day * 1440 + s.minute === m0 + 60, 'repos : une heure près du feu, la fatigue ne s\'efface pas d\'un geste');
 });
 await test('Monde vivant : récolte, eau, feu, commerce, quête, recrue, cour, apprivoiser', async () => {
   const G = await import(SRC + 'gameplay.js'), E = await import(SRC + 'interact_env.js'), Q = await import(SRC + 'interact_npc.js'), Bt = await import(SRC + 'interact_beast.js');
@@ -1382,6 +1384,148 @@ await test('Sons lointains : cloche du bourg le plus proche (aube, midi, crépus
   assert(/forwardX\.value = fx/.test(au) && /face\(ctx\.rotA/.test(au) && /A\.macro = /.test(au) && /unlock\.sound = /.test(au), 'oreille alignée sur la caméra, son du jeu coupable');
   assert(/A\.macro\(key, x, z, MAC\)/.test(amb) && /if \(!m\) continue/.test(amb) && /hour >= 5\.9 && hour < 6\.1/.test(amb), 'la cloche et les loups ne sont plus tirés au hasard');
   assert(/audioSession\.type = 'ambient'/.test(nb) && /setAttribute\('switch', ''\)/.test(nb) && /hapticTap\.enable/.test(nb), 'musique du téléphone respectée, haptique iPhone sans navigator.vibrate');
+});
+await test('Loi du corps : le héros a faim, soif, sommeil et froid comme tout le monde ; poids réel, ivresse, maladies, gamelle de l\'escouade', async () => {
+  const B = await import(SRC + 'body.js'), R = await import(SRC + 'rest.js'), ND = await import(SRC + 'needs.js'), I = await import(SRC + 'inventory.js');
+  for (const m of ['body', 'rest', 'dynasty', 'justice']) assert(!/three|document\.|window\.|AudioContext|fetch\(/.test(await src(m)), m + ' pur');
+  const E = (e) => ({ perks: [], traits: [], inv: {}, gear: { weapon: 'fists', armor: null }, spells: {}, points: 0, ...e });
+  const mk = (seed, o) => { const s = createWorldState(seed); const p = spawn(s, { gridX: 0, gridY: 0, bitFlags: FL.PLAYER, level: 3, hp: 100, maxHp: 100, ageLife: 3, ...o }); s.playerIdx = p; s.ext[p] = E({ name: 'Aldric' }); s.minute = 12 * 60; s.tick = 200; return s; };
+  const man = (s, x, y, e, o) => { const i = spawn(s, { gridX: x, gridY: y, faction: 1, bitFlags: FL.CIVIL, ageLife: 3, level: 2, hp: 60, maxHp: 60, ...o }); s.ext[i] = E(e); return i; };
+  let s = mk(81), p = s.playerIdx; const v = man(s, 30, 30);
+  assert(B.BODY.hunger === ND.NEEDS.human, 'même pas de faim que les habitants');
+  s.minute += 60; B.stepBody(s); let h = getNpc(s, p), n = getNpc(s, v);
+  assert(h.hunger === B.BODY.hunger && h.thirst === B.BODY.thirst && h.fatigue === B.BODY.tire && n.thirst === h.thirst && n.fatigue === h.fatigue, `une heure : même loi (${h.hunger}/${h.thirst}/${h.fatigue} contre ${n.thirst}/${n.fatigue})`);
+  s.events.length = 0; R.passTime(s, 25 * 60); h = getNpc(s, p);
+  assert(h.hunger === 26 * B.BODY.hunger && h.thirst === 26 * B.BODY.thirst, `26 h sans rien : faim ${h.hunger}, soif ${h.thirst}`);
+  assert(s.events.some((e) => e.t === 'body' && e.idx === p && e.k === 'hunger' && e.lvl === 1) && s.events.some((e) => e.t === 'body' && e.idx === p && e.k === 'thirst' && e.lvl === 2), 'le corps prévient par paliers');
+  assert(getNpc(s, v).thirst < 96 && (getNpc(s, v).bitFlags & FL.ALIVE), 'l\'habitant, lui, boit au puits tout seul');
+  s.ext[p].inv = { berries: 2, water_skin: 0 }; const th0 = h.thirst, hu0 = h.hunger; assert(I.itemInfo('berries').use === 'Manger' && I.useItem(s, p, 'berries').ok, 'baies mangeables telles quelles');
+  h = getNpc(s, p); assert(h.hunger === hu0 - 12 && h.thirst === th0 - 8, 'manger cru nourrit un peu');
+  s.events.length = 0; R.passTime(s, 40 * 60); h = getNpc(s, p);
+  const dth = s.events.find((e) => e.t === 'death' && e.idx === p);
+  assert(!(h.bitFlags & FL.ALIVE) && dth && dth.why === 'thirst', 'sans eau, le héros meurt de soif comme n\'importe qui : ' + JSON.stringify(dth));
+  // poids réel : le cuivre pèse, la charge ralentit puis cloue sur place
+  s = mk(82); p = s.playerIdx; const max = B.loadOf(getNpc(s, p)).max;
+  setNpc(s, p, { copper: 100 }); assert(I.gearStats(s, p).grams === 100 * B.BODY.coin && getNpc(s, p).carryGrams === 400, 'cuivre : 4 g la pièce');
+  setNpc(s, p, { carryGrams: max * 1.2 }); assert(B.paceOf(getNpc(s, p)).k > 1 && !B.paceOf(getNpc(s, p)).run && B.loadOf(getNpc(s, p)).lvl === 1, 'chargé : plus lent, plus de course');
+  setNpc(s, p, { carryGrams: max * 2.3 }); assert(B.paceOf(getNpc(s, p)).stop && B.bodyState(getNpc(s, p), s.ext[p])[0][0] === 'load', 'écrasé : cloué sur place');
+  setNpc(s, p, { carryGrams: 0, intox: 120 }); let off = 0; for (let k = 0; k < 60; k++) { s.tick++; const d = B.stagger(s, p, getNpc(s, p), 1, 0); if (d[0] !== 1 || d[1] !== 0) off++; }
+  assert(off > 8 && off < 35 && B.stagger(s, p, { intox: 10 }, 1, 0).join() === '1,0', 'ivre : un pas sur trois part de travers (' + off + ')');
+  // maladies : un octet, trois maux, on en guérit au chaud ou on en meurt
+  assert(B.catchIll(s, p, 2, 3) === 3 && B.illOf(getNpc(s, p)).name === 'Flux de ventre' && s.events.some((e) => e.t === 'body' && e.k === 'ill'), 'malade');
+  s.ext[p].inv.herb = 1; assert(I.useItem(s, p, 'herb').ok && B.illOf(getNpc(s, p)).sev === 2, 'les herbes apaisent');
+  assert(B.cureIll(s, p, 5) === 0 && !getNpc(s, p).disease && B.illOf(getNpc(s, p)).kind === 0, 'guéri');
+  B.catchIll(s, p, 1, 8); setNpc(s, p, { hp: 2, intox: 0 }); s.minute = 13 * 60; s.events.length = 0; B.stepBody(s);
+  assert(!(getNpc(s, p).bitFlags & FL.ALIVE) && s.events.some((e) => e.t === 'death' && e.idx === p && e.why === 'ill'), 'une fièvre grave tue');
+  const sick = man(s, 40, 40); B.catchIll(s, sick, 1, 9); setNpc(s, sick, { hp: 1 }); s.minute += 60; B.stepBody(s); assert(getNpc(s, sick).bitFlags & FL.ALIVE, 'hors-champ, un habitant ne meurt pas de maladie');
+  // froid : l'hiver dehors la nuit, le feu réchauffe ; hors hiver le froid ne tue pas le héros
+  s = mk(83); p = s.playerIdx; s.season = 1; s.weather = 4; s.minute = 23 * 60; B.stepBody(s); const c1 = getNpc(s, p).cold;
+  assert(c1 >= 20 && B.exposure(s) === 30, 'nuit de neige : le froid monte (' + c1 + ')');
+  s.structures.push({ uid: 9001, kind: 'campfire', x: 1, y: 0, hp: 1, max: 1, broken: false }); s.minute += 60; B.stepBody(s); assert(getNpc(s, p).cold === 0 && B.shelterOf(s, 0, 0) === 2, 'près du feu : réchauffé');
+  // escouade : la recrue mange dans les sacs, réclame, puis s'en va
+  s = mk(84); p = s.playerIdx; const r = man(s, 1, 0, { follow: 1 }, { faction: 0, bitFlags: 0, hunger: 100, loyalty: 120 });
+  s.ext[p].inv.bread = 1; s.minute = 12 * 60; B.stepBody(s);
+  assert(!s.ext[p].inv.bread && getNpc(s, r).hunger < 100, 'midi : la recrue mange le pain du chef');
+  setNpc(s, r, { hunger: 200, loyalty: 50 }); s.events.length = 0; s.minute = 16 * 60; B.stepBody(s);
+  assert(s.events.some((e) => e.t === 'body' && e.k === 'mate_hunger' && e.idx === r) && getNpc(s, r).loyalty === 44 && s.ext[r].follow, 'affamée : elle le dit, sa loyauté s\'effrite');
+  s.minute += 60; B.stepBody(s); assert(getNpc(s, r).loyalty === 38 && !s.ext[r].follow && s.events.some((e) => e.k === 'mate_left'), 'elle quitte un chef qui l\'affame');
+  const w = spawn(s, { gridX: 2, gridY: 0, faction: 0, bitFlags: FL.BEAST, beastVar: 0, hunger: 160 }); s.ext[w] = E({ tamed: 1, follow: 1 }); s.ext[p].inv.meat = 1; s.minute += 60; B.stepBody(s);
+  assert(!s.ext[p].inv.meat && getNpc(s, w).hunger < 100, 'le loup apprivoisé mange la viande du sac');
+});
+await test('Sommeil et reprise : dormir à la belle étoile, le temps passe pour tous, quitter endort le groupe, 3 s de grâce, évanouissement', async () => {
+  const B = await import(SRC + 'body.js'), R = await import(SRC + 'rest.js'), G = await import(SRC + 'gameplay.js'), Th = await import(SRC + 'threat.js'), K = await import(SRC + 'camp.js');
+  const E = (e) => ({ perks: [], traits: [], inv: {}, gear: { weapon: 'fists', armor: null }, spells: {}, points: 0, ...e });
+  const mk = (seed) => { const s = createWorldState(seed); const p = spawn(s, { gridX: 0, gridY: 0, bitFlags: FL.PLAYER, level: 3, hp: 100, maxHp: 100, ageLife: 3 }); s.playerIdx = p; s.ext[p] = E({ name: 'Aldric' }); s.minute = 12 * 60; s.tick = 200; return s; };
+  let s = mk(85), p = s.playerIdx;
+  assert(!G.findInteraction(s) || G.findInteraction(s).kind !== 'nap', 'debout : pas de « Dormir »');
+  setNpc(s, p, { posture: 2, fatigue: 200 }); const it = G.findInteraction(s);
+  assert(it && it.kind === 'nap' && it.menu.map((o) => o.k).join() === 'sleep,doze', 'couché : on peut dormir là où l\'on est');
+  const mate = spawn(s, { gridX: 1, gridY: 0, faction: 0, ageLife: 3, hp: 50, maxHp: 50, fatigue: 150 }); s.ext[mate] = E({ follow: 1 });
+  const far = spawn(s, { gridX: 30, gridY: 30, faction: 1, bitFlags: FL.CIVIL, ageLife: 3, hp: 50, maxHp: 50 });
+  const t0 = s.day * 1440 + s.minute; s.events.length = 0; const msg = G.interact(s, null, Object.assign({}, it, { opt: 'sleep' })); let h = getNpc(s, p);
+  assert(/Tu te réveilles à 20h00/.test(msg) && s.day * 1440 + s.minute === t0 + 480 && h.fatigue < 80 && h.hunger === 40 && h.thirst === 64, 'nuit à la belle étoile : ' + msg + ' fatigue ' + h.fatigue);
+  assert(getNpc(s, mate).fatigue < 40 && !(getNpc(s, mate).bitFlags & FL.ASLEEP) && !(h.bitFlags & FL.ASLEEP) && s.bunk === null, 'la recrue a dormi aussi, tout le monde est debout');
+  assert(getNpc(s, far).thirst > 0 && s.events.some((e) => e.t === 'sleep'), 'le temps a passé pour tout le monde');
+  setNpc(s, p, { fatigue: 100 }); const d1 = G.interact(s, null, Object.assign({}, it, { opt: 'doze' })); assert(s.day * 1440 + s.minute === t0 + 540 && /Tu te réveilles/.test(d1), 'somnoler une heure');
+  s = mk(86); p = s.playerIdx; s.day = 24; s.season = 1; s.weather = 4; s.minute = 22 * 60; setNpc(s, p, { cold: 120, fatigue: 220, posture: 2 });
+  const r1 = R.sleepFor(s, 480); assert(r1.state === 'cold' && r1.mins < 480 && /froid/.test(R.sleepFor.text(r1, '02h00')), 'hiver, sans feu ni toit : le froid réveille (' + r1.mins + ' min)');
+  // quitter le jeu : le groupe s'endort sur place ; à la reprise, 3 secondes de grâce
+  s = mk(87); p = s.playerIdx; const m2 = spawn(s, { gridX: 1, gridY: 0, faction: 0, ageLife: 3, hp: 50, maxHp: 50 }); s.ext[m2] = E({ follow: 1 });
+  assert(R.dozeOff(s) && s.settings.nap === 1 && (getNpc(s, p).bitFlags & FL.ASLEEP) && (getNpc(s, m2).bitFlags & FL.ASLEEP) && !R.dozeOff(s), 'fermer le jeu endort le héros et les siens');
+  const sv = await M.save.saveLocalTlv(s), s2 = await M.save.loadLocalTlv(sv.bytes); s2.tick = s.tick;
+  assert(s2.settings.nap === 1 && (getNpc(s2, s2.playerIdx).bitFlags & FL.ASLEEP), 'endormi dans la sauvegarde');
+  const foe = spawn(s2, { gridX: 2, gridY: 0, faction: 2, bitFlags: FL.HOSTILE, level: 2, ageLife: 3, hp: 40, maxHp: 40 }); setNpc(s2, foe, { bitFlags: getNpc(s2, foe).bitFlags | FL.COMBAT }); s2.events.length = 0;
+  assert(R.wakeUp(s2) && !s2.settings.nap && !(getNpc(s2, s2.playerIdx).bitFlags & FL.ASLEEP) && !(getNpc(s2, foe).bitFlags & FL.COMBAT) && s2.events.some((e) => e.t === 'wake'), 'reprise : debout, drapeaux de combat orphelins nettoyés');
+  const st = {}; let eng = false; for (let k = 0; k < R.REST.grace - 1; k++) { s2.tick++; const o = Th.stepThreats(s2, st, 0.1); eng = eng || o.combat || o.alert > 0; }
+  assert(R.wakeUp.grace(s2) && !eng && !s2.combat, '3 s de grâce : aucune menace n\'engage');
+  for (let k = 0; k < 80 && !s2.combat; k++) { s2.tick++; Th.stepThreats(s2, st, 0.1); } assert(!R.wakeUp.grace(s2) && (s2.combat || (s2.th && Object.keys(s2.th).length)), 'la grâce passée, le danger revient');
+  // à bout de forces ou ivre mort : on s'écroule sur place
+  s = mk(88); p = s.playerIdx; setNpc(s, p, { fatigue: 249 }); s.minute = 13 * 60 - 1; s.sub = 0; s.events.length = 0; const m0 = s.day * 1440 + s.minute;
+  let clk = 0; for (let k = 0; k < 10 && !clk; k++) { s.tick++; clk = M.life.stepClockAndWeather.tick(s); } R.stepVitals(s, clk);
+  assert(s.events.some((e) => e.t === 'body' && e.k === 'woke' && e.why === 'collapse') && s.day * 1440 + s.minute === m0 + 1 + R.REST.faint && getNpc(s, p).fatigue < 249, 'épuisé : trois heures de trou noir');
+  // se réchauffer au feu : une heure passe, la fatigue ne s'efface pas d'un geste
+  s = mk(89); p = s.playerIdx; setNpc(s, p, { fatigue: 120, cold: 90 }); const w0 = s.day * 1440 + s.minute, wr = R.warmUp(s, p);
+  assert(wr.mins === 60 && getNpc(s, p).cold === 0 && getNpc(s, p).fatigue === 120 - B.BODY.lie - R.REST.sit && getNpc(s, p).posture === 0 && s.day * 1440 + s.minute === w0 + 60, 'une heure près du feu');
+  assert(K.campMenu, 'menu du feu présent');
+});
+await test('Mort définitive et succession : dépouille, tombe, lignée, héritiers selon la coutume, inconnu dans le même royaume, sauvegarde', async () => {
+  const D = await import(SRC + 'dynasty.js'), G = await import(SRC + 'gameplay.js'), IA = await import(SRC + 'interact.js');
+  const E = (e) => ({ perks: [], traits: [], inv: {}, gear: { weapon: 'fists', armor: null }, spells: {}, points: 0, ...e });
+  const mk = (seed) => { const s = createWorldState(seed); const p = spawn(s, { gridX: 0, gridY: 0, bitFlags: FL.PLAYER, level: 5, hp: 100, maxHp: 100, ageLife: 3, copper: 40 }); s.playerIdx = p; s.ext[p] = E({ name: 'Aldric', status: 'vagabond', inv: { bread: 2, dagger_bronze: 1 }, gear: { weapon: 'dagger_bronze', armor: null } }); s.minute = 12 * 60; s.tick = 200; return s; };
+  const man = (s, x, y, e, o) => { const i = spawn(s, { gridX: x, gridY: y, faction: 1, bitFlags: FL.CIVIL, ageLife: 3, level: 2, hp: 60, maxHp: 60, ...o }); s.ext[i] = E(e); return i; };
+  const kill = (s, i) => setNpc(s, i, { hp: 0, bitFlags: (getNpc(s, i).bitFlags & ~FL.ALIVE) | FL.DEAD });
+  let s = mk(91), p = s.playerIdx;
+  const wife = man(s, 1, 0, { spouse: p }, { bitFlags: FL.CIVIL | FL.MARRIED, level: 4 }), teen = man(s, 2, 0, {}, { ageLife: 2 }), baby = man(s, 3, 0, {}, { ageLife: 0 });
+  const prentice = man(s, 4, 0, {}, { bitFlags: FL.CIVIL | FL.EMPLOYEE }), mate = man(s, 5, 0, { follow: 1 }, { faction: 0, bitFlags: 0, loyalty: 140 }), fickle = man(s, 6, 0, { follow: 1 }, { faction: 0, bitFlags: 0, loyalty: 60 });
+  const foe = man(s, 20, 20, { feud: 9, op: -60 }), fan = man(s, 21, 20, { op: 80 });
+  Object.assign(s.ext[p], { spouse: wife, children: [teen, baby] }); s.domains.push({ id: 1, owner: p, employees: [{ idx: prentice }], x: 0, y: 0 });
+  const hs = D.heirs(s, p);
+  assert(hs.map((q) => q.tie).join() === 'spouse,child,apprentice,companion' && hs.map((q) => q.idx).join() === [wife, teen, prentice, mate].join(), 'coutume : conjoint, enfant adolescent, apprenti, compagnon fidèle (ni nourrisson ni tiède) : ' + hs.map((q) => q.tie + q.idx));
+  kill(s, p); s.events.length = 0; const rec = D.bury(s, p, { t: 'death', idx: p, cause: 'needs', why: 'thirst' });
+  assert(rec.n === 'Aldric' && rec.w === 'de soif' && rec.g === 1 && D.lineage(s).length === 1 && /Aldric, vagabond — mort de soif/.test(D.lineage(s)[0]), 'notice : ' + D.lineage(s)[0]);
+  const pile = s.structures.find((m) => m.kind === 'drop' && m.title), grave = s.structures.find((m) => m.kind === 'grave');
+  assert(pile && pile.title === 'Dépouille de Aldric' && pile.inv.bread === 2 && pile.inv.copper === 40 && pile.inv.dagger_bronze === 1 && getNpc(s, p).copper === 0 && !Object.keys(s.ext[p].inv).length, 'ses biens restent sur sa dépouille');
+  assert(grave && /Aldric/.test(grave.text) && s.settings.dead.i === p && s.events.some((e) => e.t === 'buried') && s.eventLog.some((e) => /mort_de_Aldric/.test(e.crisis)), 'tombe, rumeur, mort écrite');
+  assert(D.bury(s, p) === rec && D.lineage(s).length === 1 && s.structures.filter((m) => m.kind === 'grave').length === 1, 'enterré une seule fois');
+  const sv = await M.save.saveLocalTlv(s), bk = await M.save.loadLocalTlv(sv.bytes);
+  assert(bk.settings.dead.i === p && bk.settings.line[0].n === 'Aldric' && bk.structures.some((m) => m.kind === 'grave') && !(getNpc(bk, bk.playerIdx).bitFlags & FL.ALIVE), 'la mort est dans la sauvegarde : on ne revient pas en arrière');
+  // le compagnon reprend le flambeau : il reste lui-même, le monde se souvient à moitié
+  const lv = getNpc(s, mate).level, r = D.succeed(s, p, mate, 'companion'); let h = getNpc(s, mate);
+  assert(r.ok && r.gen === 2 && s.playerIdx === mate && (h.bitFlags & FL.PLAYER) && !(getNpc(s, p).bitFlags & FL.PLAYER) && h.level === lv && !s.ext[mate].follow && s.ext[mate].generation === 1, 'le compagnon devient le héros, tel qu\'il est');
+  assert(s.domains[0].owner === mate && !s.ext[foe].feud && s.ext[foe].op === -30 && s.ext[fan].op === 40 && s.ext[fickle].follow && getNpc(s, fickle).loyalty === 40 && !s.settings.dead && !(s.milestones & 128), 'fief hérité, rancunes éteintes, opinions à moitié, escouade ébranlée');
+  assert(s.graceT === s.tick + 30 && s.events.some((e) => e.t === 'succession' && e.to === mate && e.tie === 'companion'), 'grâce + événement');
+  setNpc(s, mate, { gridX: pile.x, gridY: pile.y }); const it = G.findInteraction(s);
+  assert(it && it.kind === 'pickup' && it.name === 'Dépouille de Aldric' && G.interact(s, null, it) && s.ext[mate].inv.bread === 2 && getNpc(s, mate).copper >= 40, 'on peut aller reprendre ce que le mort portait');
+  const gi = IA.findWorldObject(s, getNpc(s, mate)); assert(gi && gi.kind === 'grave' && /Aldric/.test(G.interact(s, null, gi)), 'la tombe se lit');
+  // deuxième mort : personne -> un inconnu, dans le même monde
+  kill(s, mate); kill(s, wife); kill(s, teen); kill(s, prentice); kill(s, fickle);
+  assert(D.heirs(s, mate).length === 0, 'plus personne');
+  const hsave = M.save.handleSuccession(mk(92), 0); assert(!hsave.ok && hsave.permadeath, 'succession d\'office : sans héritier, fin de lignée signalée');
+  D.bury(s, mate, { t: 'death', idx: mate }); M.collide.installCollide(s, M.grid.getCell); const n0 = s.npcCount, graves = s.structures.filter((m) => m.kind === 'grave').length;
+  const r2 = D.newSurvivor(s, { name: 'Ysolde', sex: 1 }, mate); h = getNpc(s, s.playerIdx);
+  assert(r2.ok && r2.tie === 'stranger' && s.npcCount === n0 + 1 && s.playerIdx === r2.heir && (h.bitFlags & FL.PLAYER) && (h.bitFlags & FL.ALIVE) && s.ext[r2.heir].name === 'Ysolde' && s.ext[r2.heir].generation === 2, 'un inconnu arrive : ' + JSON.stringify(r2));
+  assert(graves === 2 && D.lineage(s).length === 2 && s.structures.filter((m) => m.kind === 'grave').length === 2 && s.domains[0].owner === -1 && !s.ext[fan].op && s.fog.every((b) => b === 0), 'le monde garde les tombes et le fief ; l\'inconnu ne connaît ni la carte ni les gens');
+  assert(M.biome.zoneAt(s.seed, h.gridX, h.gridY) === 1 && s.ext[r2.heir].inv.bread === 2, 'il débute vagabond en zone 1, au strict minimum');
+});
+await test('Justice : le garde interpelle le héros recherché ; amende, cachot (les jours passent), résistance, dérobade', async () => {
+  const J = await import(SRC + 'justice.js');
+  const E = (e) => ({ perks: [], traits: [], inv: {}, gear: { weapon: 'fists', armor: null }, spells: {}, points: 0, ...e });
+  const mk = (seed, bounty, copper) => { const s = createWorldState(seed); const p = spawn(s, { gridX: 0, gridY: 0, bitFlags: FL.PLAYER, level: 3, hp: 100, maxHp: 100, ageLife: 3, bountyOrDebt: bounty, copper }); s.playerIdx = p; s.ext[p] = E({ name: 'Aldric' }); s.minute = 12 * 60; s.tick = 200;
+    const g = spawn(s, { gridX: 2, gridY: 0, faction: 1, bitFlags: FL.CIVIL, ageLife: 3, level: 4, hp: 80, maxHp: 80 }); s.ext[g] = E({ cls: 0, gear: { weapon: 'spear_iron', armor: null } }); return [s, p, g]; };
+  let [s, p, g] = mk(95, 0, 50);
+  assert(M.npc_look ? true : (M.npc_look = await import(SRC + 'npc_look.js')), 'npc_look'); assert(M.npc_look.npcRole(getNpc(s, g), s.ext[g]) === 'guard' && J.guardNear(s) === g, 'un garde à portée');
+  assert(J.stepJustice(s) === -1 && !s.arrest, 'sans prime, la garde ne dit rien');
+  [s, p, g] = mk(95, 20, 100); s.events.length = 0;
+  assert(J.stepJustice(s) === g && s.arrest.fine === 20 * J.JUSTICE.fine && s.arrest.days === 2 && s.events.some((e) => e.t === 'arrest' && e.can), 'recherché : interpellé (amende 60, 2 jours)');
+  const pay = J.answerArrest(s, 'pay'); assert(pay.ok && getNpc(s, p).copper === 40 && getNpc(s, p).bountyOrDebt === 0 && !s.arrest && J.stepJustice(s) === -1, 'amende payée, ardoise effacée');
+  [s, p, g] = mk(96, 20, 10); J.stepJustice(s); assert(!J.answerArrest(s, 'pay').ok && s.arrest, 'pas de quoi payer');
+  const d0 = s.day * 1440 + s.minute, far = spawn(s, { gridX: 30, gridY: 30, faction: 1, bitFlags: FL.CIVIL, ageLife: 3, hp: 50, maxHp: 50 }); s.events.length = 0;
+  const jl = J.answerArrest(s, 'jail'); let h = getNpc(s, p);
+  assert(jl.ok && jl.days === 2 && s.day * 1440 + s.minute === d0 + 2 * 1440 && h.bountyOrDebt === 0 && h.copper === 5 && !(h.bitFlags & FL.PRISON) && (h.bitFlags & FL.ALIVE) && h.hunger <= 120 && h.thirst <= 80, 'cachot : deux jours passent pour de bon, bourse saisie à moitié : ' + jl.text);
+  assert(s.events.filter((e) => e.t === 'day').length === 2 && s.events.some((e) => e.t === 'jailed') && getNpc(s, far).ageLife !== undefined, 'le monde a continué dehors');
+  [s, p, g] = mk(97, 20, 0); J.stepJustice(s); const b0 = getNpc(s, p).bountyOrDebt; J.answerArrest(s, 'dodge'); assert(getNpc(s, p).bountyOrDebt === b0 + J.JUSTICE.dodge && s.lawT > s.tick, 'tourner les talons alourdit la prime');
+  [s, p, g] = mk(98, 20, 0); J.stepJustice(s); s.tick += J.JUSTICE.wait + 10; s.tick -= s.tick % 10; s.events.length = 0; J.stepJustice(s); assert(!s.arrest && s.events.some((e) => e.t === 'arrest_end'), 'sans réponse : compté comme une dérobade');
+  [s, p, g] = mk(99, 20, 0); J.stepJustice(s); const rs = J.answerArrest(s, 'resist'); assert(rs.ok && s.ext[g].feud > 0 && getNpc(s, p).bountyOrDebt > 20, 'résister : la garde s\'en souvient');
 });
 const ok = results.filter((r) => r[0]).length;
 const lines = results.map((r) => (r[0] ? '✅ ' : '❌ ') + r[1] + (r[2] ? '\n   ' + r[2] : ''));

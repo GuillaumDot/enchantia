@@ -82,8 +82,8 @@ export function startKind(s, x, y) {
   return g >= 2 && g <= 7 ? 2 : edge ? 3 : 1;
 }
 
-export function pickStart(s) {
-  const rng = createPrng((s.seed ^ 0x7a6ab0d) >>> 0); let soft = null;
+export function pickStart(s, salt = 0) { // salt : génération (un nouveau survivant ne débarque pas là où le premier s'est éveillé)
+  const rng = createPrng((s.seed ^ 0x7a6ab0d ^ Math.imul(salt | 0, 0x9e3779b1)) >>> 0); let soft = null;
   for (let t = 0; t < 600; t++) {
     const m = t % 3, a = rng() * 6.2832, u = rng(), v = rng(); let x, y; // tour à tour : le long d'une route, autour d'un bourg, n'importe où
     if (m === 0) { const c = ROADS[(u * ROADS.length) | 0].cells, i = ((v * c.length) >> 1) << 1, d = 3 + rng() * 4; x = Math.round(c[i] + Math.cos(a) * d); y = Math.round(c[i + 1] + Math.sin(a) * d); }
@@ -114,25 +114,26 @@ export function nearestTown(x, y) { // bourg habité de zone 1 le plus proche : 
 }
 
 // Crée le héros dans un monde neuf. À appeler après installCollide (s.blocked) et avant de peupler la nature.
-export function startLife(s, hero) {
-  const sp = pickStart(s);
+export function startLife(s, hero, salt = 0) { // salt : génération (dynasty.newSurvivor)
+  const sp = pickStart(s, salt);
   const p = dispatchIntent(s, { type: 'spawn', npc: { gridX: sp.x, gridY: sp.y, faction: 0, bitFlags: FL.PLAYER, copper: 5, zone: 1 } });
+  if (p < 0) return p; // monde plein
   generateUniqueNpcProfile(s, p); // classe et attributs tirés par la graine : le talent est là, pas encore le métier
   const n = getNpc(s, p, N), hp = Math.max(MATH_CAPS.HP_HUMAN[0], n.maxHp - (n.level - 1) * 6);
   setNpc(s, p, { level: 1, maxHp: hp, hp, hunger: 96 }); // le ventre déjà creux
   Object.assign(s.ext[p], { age: 22, kit: 2, spells: {}, gear: { weapon: 'dagger_bronze', armor: null, off: null, head: null }, belt: ['bread', 'bandage'] });
-  s.structures.push({ uid: nextItemUid(s), kind: 'marker', x: sp.x, y: sp.y, seed: 1, broken: true }); // pas de coffre ni de butin de départ (interact.seedStarterLoot)
+  if (!s.structures.some((m) => m.seed)) s.structures.push({ uid: nextItemUid(s), kind: 'marker', x: sp.x, y: sp.y, seed: 1, broken: true }); // pas de coffre ni de butin de départ (interact.seedStarterLoot)
   const t = nearestTown(sp.x, sp.y), lm = landmark(sp.x, sp.y), where = sp.kind === 3 ? 'aux portes d\'un bourg' : sp.kind === 2 ? 'au bord d\'un chemin' : 'en pleine campagne';
   s.settings.hint = `Vous vous éveillez ${where}, ` + (lm && lm.k !== 'town' ? `à quelques pas ${lm.fr}, ` : '') + 'sans toit ni sou.' + (t ? ` ${t.name} est ${t.dir}.` : '');
   s.start = Object.assign(sp, { hp, moral: n.moral }); // base tirée par la graine : dressHero repart d'elle
-  dressHero(s, hero);
+  dressHero(s, hero, salt);
   return p;
 }
 
 // Habille le héros d'après sa fiche (apparence, origine, tempérament). Rejouable : repart toujours de la base du départ, si bien
 // que la création peut changer d'avis dix fois sans rien cumuler. Sans origine ni tempérament : le strict minimum, tel quel.
-export function dressHero(s, hero) {
-  const p = s.playerIdx, e = s.ext[p], b = s.start || {}, c = cleanHero(hero, s.seed), q = traitFx(c.origin, c.temper);
+export function dressHero(s, hero, salt = 0) {
+  const p = s.playerIdx, e = s.ext[p], b = s.start || {}, c = cleanHero(hero, s.seed + salt), q = traitFx(c.origin, c.temper);
   delete e.ori; delete e.tmp; Object.assign(e, heroExt(c), { inv: { ...VAGRANT_KIT } });
   for (const k in q.inv) e.inv[k] = (e.inv[k] || 0) + q.inv[k];
   const cl = (v, a, z) => Math.max(a, Math.min(z, v | 0)), hp = Math.max(MATH_CAPS.HP_HUMAN[0], (b.hp || getNpc(s, p, N).maxHp) + q.maxHp);

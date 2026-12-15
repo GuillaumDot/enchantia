@@ -52,7 +52,7 @@ export function feedSoundEvents(app, ev, P) { // événements du cœur, après a
       case 'waypoint_reached': P.playUi('syn_chime'); k++; break;
       case 'milestone': P.playUi('syn_fanfare'); k++; break;
       case 'crisis': case 'caravan_lost': case 'feud': case 'betrayal': P.playUi('syn_horn', 0.8); k++; break;
-      case 'succession': case 'dynasty_end': P.playUi('syn_toll'); k++; break;
+      case 'buried': case 'succession': case 'dynasty_end': P.playUi('syn_toll'); k++; break;
       case 'caravan_ok': P.playUi('coin'); k++; break;
       case 'wedding': if (near(meshes.get(e.a + 1)) || near(meshes.get(e.b + 1))) { P.playUi('syn_bells', 0.7); k++; } break;
       case 'birth': { const key = voiceKey(s, e.idx, 'alert'); if (key) at(key, m, 0.8); break; }

@@ -6,7 +6,7 @@ import { MATH_CAPS } from './data_world.js';
 import { getNpc, setNpc, hash2D } from './state.js';
 import { roomAt, furnAt, roomById, roomByOut } from './interiors.js';
 import { isOpen, setDoor } from './doors.js';
-import { sleepAt, sleepMinutes } from './camp.js';
+import { sleepAt, sleepMinutes } from './camp.js'; import { warmUp } from './rest.js';
 
 const FL = MATH_CAPS.FLAGS, N = {};
 const VERB = { bed: 'Dormir', chest: 'Fouiller', hearth: 'Se réchauffer', bar: 'Commander', altar: 'Prier', forge: 'Forger', alch: 'Préparer' };
@@ -89,7 +89,7 @@ export function useRoom(s, idx, it, opt) {
     setNpc(s, idx, { copper: n.copper - cost, thirst: Math.max(0, n.thirst - 120), moral: Math.min(255, n.moral + 10) });
     return { ok: true, text: 'Une chope bien fraîche. Ça va mieux.', clip: 'drink_potion' };
   }
-  if (it.sub === 'hearth') { setNpc(s, idx, { cold: 0, fatigue: Math.max(0, n.fatigue - 40) }); return { ok: true, text: n.cold > 20 ? 'La chaleur de l\'âtre chasse le froid.' : 'Tu te réchauffes à l\'âtre.', clip: 'sit_ground' }; }
+  if (it.sub === 'hearth') { warmUp(s, idx); return { ok: true, text: n.cold > 20 ? 'La chaleur de l\'âtre chasse le froid.' : 'Tu te réchauffes à l\'âtre.', clip: 'sit_ground' }; }
   if (it.sub === 'altar') {
     const d = s.doors || (s.doors = { o: {}, n: 0 });
     if (d.pray === s.day) return { ok: true, text: 'Tu te recueilles un instant.' };

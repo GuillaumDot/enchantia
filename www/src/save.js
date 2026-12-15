@@ -3,6 +3,7 @@ import { MATH_CAPS } from './data_world.js';
 import { WEAPON_MATRIX, ARMOR_MATRIX } from './data_gear.js';
 import { createWorldState, getNpc, setNpc, createPrng, NPC_STRIDE_64 } from './state.js';
 import { getCell, checkClearance } from './grid.js';
+import { bury, heirs, succeed } from './dynasty.js';
 
 const FL = MATH_CAPS.FLAGS, VERSION = 21, MAGIC = 0x31434e45; // 'ENC1'
 const GEAR_KEYS = [...Object.keys(WEAPON_MATRIX), ...Object.keys(ARMOR_MATRIX)];
@@ -169,20 +170,9 @@ export function resolveSafeSpawn(s, x, y) {
 
 export async function resetCampaign() { await slotIO('del', 'A'); await slotIO('del', 'B'); return true; }
 
-export function handleSuccession(s, deadIdx) {
-  const dead = getNpc(s, deadIdx), e = s.ext[deadIdx] || {};
-  const pick = (list) => list.find((i) => i != null && i >= 0 && (getNpc(s, i).bitFlags & FL.ALIVE) && (getNpc(s, i).ageLife & 7) >= 3);
-  const dom = s.domains.find((d) => d.owner === deadIdx);
-  const heir = pick(e.children || []) ?? pick([e.spouse]) ?? (dom ? pick(dom.employees.map((m) => m.idx)) : undefined);
-  if (heir == null) { s.events.push({ t: 'dynasty_end', tick: s.tick }); return { ok: false, permadeath: true }; }
-  const h = getNpc(s, heir);
-  setNpc(s, heir, { bitFlags: h.bitFlags | FL.PLAYER, copper: h.copper + dead.copper, lanOwner: dead.lanOwner });
-  setNpc(s, deadIdx, { bitFlags: dead.bitFlags & ~FL.PLAYER, copper: 0 });
-  if (dom) dom.owner = heir;
-  if (s.playerIdx === deadIdx) s.playerIdx = heir;
-  const gen = (e.generation | 0) + 1;
-  (s.ext[heir] || (s.ext[heir] = { perks: [], traits: [], inv: {}, gear: { weapon: 'fists', armor: null }, spells: {}, points: 0 })).generation = gen;
-  if (gen >= 2) s.milestones |= 128;
-  s.events.push({ t: 'succession', from: deadIdx, to: heir, tick: s.tick });
-  return { ok: true, heir };
+export function handleSuccession(s, deadIdx) { // héritier d'office (sans écran) : la coutume choisit, la dépouille et la tombe restent (dynasty.js)
+  bury(s, deadIdx);
+  const h = heirs(s, deadIdx)[0];
+  if (!h) { s.events.push({ t: 'dynasty_end', tick: s.tick }); return { ok: false, permadeath: true }; }
+  return succeed(s, deadIdx, h.idx, h.tie);
 }

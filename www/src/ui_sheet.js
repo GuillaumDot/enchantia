@@ -8,6 +8,7 @@ import { unlockPerk, getActiveSynergies } from './progression.js';
 import { iconSvg } from './ui_icons.js';
 import { ITEM_SLOTS, itemInfo, itemRarity, gearStats } from './inventory.js';
 import { renderStatusRow, uiUrl } from './ui_status.js';
+import { BODY, illOf, loadOf } from './body.js';
 
 const h = (tag, cls, parent, txt) => { const e = document.createElement(tag); if (cls) e.className = cls; if (txt != null) e.textContent = txt; if (parent) parent.appendChild(e); return e; };
 const img = (parent, key, cls = '') => { const i = h('img', cls, parent); i.src = uiUrl(key); i.alt = ''; return i; };
@@ -46,6 +47,9 @@ function needs(col, n) {
     const v = n[k] | 0, lvl = v > 190 ? 2 : v > 128 ? 1 : 0, row = h('div', 'sh-need l' + lvl, box);
     img(row, 'ui_need_' + k); h('span', '', row, label); bar(row, 'need', v / 255); h('em', '', row, words[lvl]);
   }
+  const L = loadOf(n), row = h('div', 'sh-need l' + Math.min(2, L.lvl), box); // poids réel porté, cuivre compris (body.js)
+  img(row, 'ui_status_overburdened'); h('span', '', row, 'Charge'); bar(row, 'need', Math.min(1, L.ratio / BODY.over)); h('em', '', row, `${(L.grams / 1000).toFixed(1)} / ${Math.round(L.max / 1000)} kg`);
+  const ill = illOf(n); if (ill.sev) h('p', 'sh-warn', box, `${ill.name} : du repos au chaud, une tisane d'herbes ou une potion.`);
 }
 
 function attributes(col, s, idx, n) {

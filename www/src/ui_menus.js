@@ -6,6 +6,7 @@ import { renderInventory } from './ui_inventory.js';
 import { renderQuestJournal } from './ui_quests.js';
 import { renderSystem, renderSaveTab, renderDiag, renderMates } from './ui_system.js';
 import { startNotes } from './hero_start.js';
+import { lineage } from './dynasty.js';
 import { renderCraftMatrix, renderCharcoalMap, renderDomainRegistry, renderFamilyPanel, renderFieldGuide } from './ui_views.js';
 
 const T = I18N.fr;
@@ -69,6 +70,9 @@ export function renderRoadBook(el, s) {
   const notes = h('div', 'book-notes', el);
   h('h4', '', notes, 'Notes de survie');
   for (const l of (s.dv && s.playerIdx >= 0 ? startNotes(s) : ['note1', 'note2', 'note3'].map((k) => T[k]))) h('p', 'note', notes, '« ' + l + ' »'); // repères concrets, calculés là où vous êtes (hero_start.js)
+  for (const t of ['Couché, on peut dormir n\'importe où. Près d\'un feu, c\'est mieux.', 'Qui porte trop n\'avance plus.', 'Une escouade affamée ne suit pas longtemps.']) h('p', 'note', notes, '« ' + t + ' »');
+  const line = lineage(s); // ceux qui ont porté le flambeau avant (dynasty.js)
+  if (line.length) { const lg = h('div', 'book-ms', el); h('h4', '', lg, 'Lignée'); for (const t of line) h('div', 'ms done', lg, '✝ ' + t); }
   const ms = h('div', 'book-ms', el);
   h('h4', '', ms, 'Grands Accomplissements');
   MILESTONES.forEach((m, i) => h('div', (s.milestones >> i) & 1 ? 'ms done' : 'ms', ms, ((s.milestones >> i) & 1 ? '✦ ' : '· ') + m.replace(/_/g, ' ')));

@@ -4,7 +4,7 @@ import { MATH_CAPS } from './data_world.js';
 import { getNpc, setNpc } from './state.js';
 import { getCell, setCell } from './grid.js';
 import { placeModule } from './building.js';
-import { stepClockAndWeather, stepAmbientLife } from './life.js';
+import { sleepFor, warmUp } from './rest.js';
 import { saveLocalTlv } from './save.js';
 
 const FL = MATH_CAPS.FLAGS, N = {}, OCC = 1 << 20, INT = 1 << 21;
@@ -21,7 +21,7 @@ export function sleepMinutes(minute) {
 // Options du feu (hors cuisine, ajoutée par interact_env.fireMenu). Ramasser : seulement un feu à soi (ou sans maître).
 export function campMenu(s, idx, it) {
   const st = it && it.sidx ? s.structures[it.sidx - 1] : null, mine = st && (st.owner === idx || st.owner === -1 || st.owner == null);
-  const out = [{ k: 'sleep', label: sleepMinutes(s.minute) === 480 ? 'Dormir 8 h' : 'Dormir jusqu\'à l\'aube' }, { k: 'rest', label: 'Se réchauffer et sauvegarder' }];
+  const out = [{ k: 'sleep', label: sleepMinutes(s.minute) === 480 ? 'Dormir 8 h' : 'Dormir jusqu\'à l\'aube' }, { k: 'rest', label: 'Se réchauffer une heure' }];
   if (mine) out.push({ k: 'take', label: 'Ramasser le feu' });
   return out;
 }
@@ -46,30 +46,21 @@ function save(s, st) { // retient le feu comme point de réveil, puis écrit l'e
   saveLocalTlv(s).catch(() => s.events.push({ t: 'save_fail', tick: s.tick }));
 }
 
-// Dort `mins` minutes : l'horloge avance (événement 'day' par aube franchie), besoins du monde, puis repos complet.
+// Dort `mins` minutes (au feu, au lit, ou là où l'on est si st est nul) : l'horloge avance, la loi du corps s'applique à tous (rest.js).
+// On se réveille reposé mais affamé ; le froid, la soif ou la faim peuvent écourter la nuit.
 export function sleepAt(s, idx, st, mins = sleepMinutes(s.minute)) {
   const bad = danger(s, idx);
   if (bad) return { ok: false, text: bad };
-  let left = mins;
-  while (left > 0) {
-    const k = Math.min(60, left); left -= k;
-    if (stepClockAndWeather(s, k)) s.events.push({ t: 'day', day: s.day, tick: s.tick });
-    stepAmbientLife(s, k);
-  }
-  s.sub = 0;
-  const n = getNpc(s, idx, N), heal = Math.ceil(n.maxHp * Math.min(0.6, mins / 800));
-  setNpc(s, idx, { fatigue: 0, cold: 0, hp: Math.min(n.maxHp, n.hp + heal) });
-  s.events.push({ t: 'sleep', idx, mins, tick: s.tick });
-  save(s, st);
-  return { ok: true, text: `Tu te réveilles à ${hhmm(s.minute)}, reposé. Partie sauvegardée.`, clip: 'wake', sleep: mins };
+  const r = sleepFor(s, mins);
+  if (r.state !== 'dead') save(s, st);
+  return { ok: true, text: sleepFor.text(r, hhmm(s.minute)) + (r.state === 'dead' ? '' : ' Partie sauvegardée.'), clip: 'wake', sleep: r.mins, state: r.state };
 }
 
 function restAt(s, idx, st) {
   if (s.combat) return { ok: false, text: 'Pas le moment !' };
-  const n = getNpc(s, idx, N);
-  setNpc(s, idx, { fatigue: Math.max(0, n.fatigue - 80), cold: 0, hp: Math.min(n.maxHp, n.hp + Math.ceil(n.maxHp * 0.1)) });
-  save(s, st);
-  return { ok: true, text: (n.fatigue > 20 ? 'Tu te réchauffes au feu.' : 'La chaleur du feu te fait du bien.') + ' Partie sauvegardée.', clip: 'sit_ground' };
+  const cold = getNpc(s, idx, N).cold, r = warmUp(s, idx); // une heure passe : le feu chasse le froid, pas la fatigue d'une journée (rest.js)
+  if (r.woke !== 'dead') save(s, st);
+  return { ok: true, text: (cold > 20 ? 'Une heure près du feu : le froid s\'en va.' : 'Une heure près du feu. Ça repose un peu.') + ' Partie sauvegardée.', clip: 'sit_ground' };
 }
 
 // Ramasse le feu : il retourne dans le sac, la case redevient libre (édition de grille sauvegardée).

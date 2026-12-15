@@ -19,7 +19,7 @@ import { findRoomAction } from './room_use.js';
 const FL = MATH_CAPS.FLAGS, N = {}, P = {};
 export const TAP_TOL = 34; // rayon du doigt (px CSS) autour de la silhouette projetée
 const COL = { move: 0xf3e2c0, talk: 0x8ec8ff, attack: 0xff5a3a, butcher: 0xd08a5a, pickup: 0x9be07a, chest: 0xf0c060, door: 0xf0c060, rest: 0xffa040, no: 0x9a8a78 };
-const OBJ = { drop: ['pickup', 1.0], chest: ['chest', 1.1], door_wood: ['door', 2.6], campfire: ['rest', 0.9] };
+const OBJ = { drop: ['pickup', 1.0], chest: ['chest', 1.1], door_wood: ['door', 2.6], campfire: ['rest', 0.9], grave: ['grave', 1.0] };
 const _v = new THREE.Vector3(), _a = new THREE.Vector3(), _b = new THREE.Vector3();
 const cheb = (ax, ay, bx, by) => Math.max(Math.abs(ax - bx), Math.abs(ay - by));
 const isAdult = (n) => (n.ageLife & 7) >= 2;
