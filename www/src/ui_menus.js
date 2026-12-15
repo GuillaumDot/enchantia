@@ -7,7 +7,7 @@ import { renderQuestJournal } from './ui_quests.js'; import { renderDisciplines 
 import { renderSystem, renderSaveTab, renderDiag, renderMates } from './ui_system.js';
 import { startNotes } from './hero_start.js';
 import { lineage } from './dynasty.js';
-import { renderRepute } from './ui_society.js'; import { renderAlmanac } from './world_fx.js';
+import { renderRepute } from './ui_society.js'; import { renderAlmanac } from './world_fx.js'; import { renderRealm } from './ui_realm.js';
 import { renderCraftMatrix, renderCharcoalMap, renderDomainRegistry, renderFamilyPanel, renderFieldGuide } from './ui_views.js';
 
 const T = I18N.fr;
@@ -17,13 +17,13 @@ const TABS = {
   character: [['Fiche', [['Fiche', (b, app) => renderSheet(b, app, (k, t) => openWindow(app, k, t))], ['Disciplines', (b, app) => renderDisciplines(b, app)], ['Renommée', (b, app) => renderRepute(b, app)]]], ['Sac', (b, app) => renderInventory(b, app)],
     ['Atelier', [['Recettes', (b, app) => renderCraftMatrix(b, app.state, app.state.playerIdx, app)], ['Forge', (b, app) => renderForge(b, app)], ['Alchimie', (b, app) => renderAlchemy(b, app)], ['Cercle', (b, app) => renderCircle(b, app, () => openWindow(app, null))]]],
     ['Livre Ancien', [['Chronique', (b, app) => renderRoadBook(b, app.state)], ['Almanach', (b, app) => renderAlmanac(b, app.state)]]], ['Herbier & Bestiaire', (b, app) => renderFieldGuide(b, app.state)]],
-  map: [['Carte au Fusain', (b, app) => renderCharcoalMap(b, app.state, app)], ['Quêtes', (b, app) => renderQuestJournal(b, app.state)], ['Registre du Fief', (b, app) => renderDomainRegistry(b, app.state)]],
+  map: [['Carte au Fusain', (b, app) => renderCharcoalMap(b, app.state, app)], ['Quêtes', (b, app) => renderQuestJournal(b, app.state)], ['Royaume', (b, app) => renderRealm(b, app.state)], ['Registre du Fief', (b, app) => renderDomainRegistry(b, app.state)]],
   kin: [['Compagnons', (b, app) => renderMates(b, app)], ['Famille & Foyer', (b, app) => renderFamilyPanel(b, app.state, app.state.playerIdx)]],
   sys: [['Réglages', (b, app) => renderSystem(b, app)], ['Sauvegarde', (b, app) => renderSaveTab(b, app)], ['Diagnostic', (b, app) => renderDiag(b, app)]]
 };
 const NAMES = { character: 'Personnage', map: 'Monde', kin: 'Compagnons', sys: 'Système' };
 const ALIAS = { inv: ['character', 1], craft: ['character', 2], book: ['character', 3], quests: ['map', 1], family: ['kin', 1], settings: ['sys', 0],
-  disc: ['character', 0, 1], repute: ['character', 0, 2], forge: ['character', 2, 1], alchemy: ['character', 2, 2], circle: ['character', 2, 3], almanac: ['character', 3, 1] }; // [fenêtre, onglet, page]
+  disc: ['character', 0, 1], repute: ['character', 0, 2], forge: ['character', 2, 1], alchemy: ['character', 2, 2], circle: ['character', 2, 3], almanac: ['character', 3, 1], realm: ['map', 2] }; // [fenêtre, onglet, page]
 let win = null;
 const h = (tag, cls, parent, txt) => { const e = document.createElement(tag); if (cls) e.className = cls; if (txt != null) e.textContent = txt; if (parent) parent.appendChild(e); return e; };
 

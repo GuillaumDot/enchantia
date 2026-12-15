@@ -2,14 +2,14 @@
 // scripts/soak.mjs — Validation du cœur headless : le monde complet (bourgs, meutes, bétail, héros) simulé N jours sous Node,
 // avec le même code que le jeu (www/src/sim_core.js), sans Three.js, sans DOM, sans audio.
 //   node scripts/soak.mjs [graine=7] [jours=100]
-// Vérifie : déterminisme (deux mondes de même graine restent identiques), invariants (population, PV, horloge, file d'événements),
+// Vérifie : déterminisme (deux mondes de même graine restent identiques), invariants (population, PV, horloge, file d'événements, royaume),
 // sauvegarde sous 90 Ko et relue à l'identique, aucun combat bloqué, temps de calcul par jour. Sortie 1 au premier défaut.
 import { fileURLToPath, pathToFileURL } from 'url';
 import path from 'path';
 
 const SRC = path.join(path.dirname(fileURLToPath(import.meta.url)), '..', 'www', 'src') + path.sep;
 const imp = (m) => import(pathToFileURL(SRC + m + '.js').href);
-const [core, state, grid, collide, combat, save, town, mv] = await Promise.all(['sim_core', 'state', 'grid', 'collide', 'combat', 'save', 'settlement', 'movables'].map(imp));
+const [core, state, grid, collide, combat, save, town, mv, realm] = await Promise.all(['sim_core', 'state', 'grid', 'collide', 'combat', 'save', 'settlement', 'movables', 'realm'].map(imp));
 const seed = +(process.argv[2] || 7) >>> 0, days = Math.max(1, +(process.argv[3] || 100) | 0), TWIN_DAYS = Math.min(days, 2);
 const fail = (msg) => { console.error('ÉCHEC : ' + msg); process.exit(1); };
 
@@ -76,6 +76,7 @@ while (a.day < d0 + days) {
     let alive = 0; for (let i = 0; i < a.npcCount; i++) if (a.dv.getUint32(i * 64 + 32, true) & 1) alive++;
     if (mv.displaced(a).length > mv.MOVE.cap + 3) fail(`${mv.displaced(a).length} objets hors de leur place au jour ${a.day}`);
     console.log(`jour ${String(a.day).padStart(3)} : ${a.npcCount} êtres dont ${alive} vivants, ${shoved} poussées, ${mv.displaced(a).length} objets hors place, sauvegarde ${(r.size / 1024).toFixed(1)} Ko, ${ms.toFixed(0)} ms par jour, empreinte ${core.worldHash(a).toString(16)}`);
+    if (a.w && a.w.rk) console.log('          royaume : ' + realm.realmLine(a));
   }
 }
 const r = await save.saveLocalTlv(a), back = await save.loadLocalTlv(r.bytes);

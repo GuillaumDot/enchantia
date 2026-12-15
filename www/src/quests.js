@@ -1,16 +1,20 @@
-// www/src/quests.js — Moteur de quêtes (pur, headless) : offre du PNJ (chaîne de métier puis travaux du jour), acceptation,
-// avancement (objets du sac, bêtes et brigands abattus à proximité, lieux atteints), remise, abandon, échec si le
-// commanditaire meurt, quête suivie -> objectif de la boussole. Une quête = { giver, idx, role, key, n, reward, day, done,
-// kind, ch, have, who, at, x, y, r, place, it, tr } ; les anciennes sauvegardes (sans kind) restent des « fetch ».
+// www/src/quests.js — Moteur de quêtes (pur, headless) : offre du PNJ (un besoin né de l'état du monde d'abord, world_quests.js ;
+// sinon l'étape suivante de sa chaîne de métier, quand sa cause existe : pas de chasse au loup sans loups), acceptation,
+// avancement (objets du sac, bêtes et brigands abattus à proximité, lieux atteints), remise payée par un vrai payeur (trésor du
+// roi, caisse du bourg, bourse du commanditaire, jamais plus que ce qu'elle contient), abandon, échec si le commanditaire meurt,
+// extinction douce quand la cause disparaît sans le héros, quête suivie -> objectif de la boussole. Une quête = { giver, idx,
+// role, key, n, reward, day, done, kind, ch, have, who, at, x, y, r, place, it, tr, w, pay, town, say, ti } ; les anciennes
+// sauvegardes (sans kind) restent des « fetch ».
 import { MATH_CAPS } from './data_world.js';
-import { getNpc, setNpc, hash2D } from './state.js';
+import { getNpc, setNpc } from './state.js';
 import { npcRole } from './npc_look.js';
 import { beastKind } from './herd.js';
 import { setWaypoint } from './map_data.js';
-import { CHAINS, JOBS, placeOf, townNear, endText, questInfo, rewardText, targetName } from './quest_data.js';
+import { CHAINS, placeOf, townNear, endText, questInfo, rewardText, targetName } from './quest_data.js';
 import { payOut, handOver, takeIn } from './outfit.js';
+import { needOffer, needLive, questPay } from './world_quests.js';
 
-const FL = MATH_CAPS.FLAGS, N = {}, P = {}, FAR = 30, NEAR = 16, TRAIL = 120;
+const FL = MATH_CAPS.FLAGS, N = {}, P = {}, FAR = 30, NEAR = 16, TRAIL = 120, PREY = 140;
 export const MAX_QUESTS = 4;
 const list = (s) => s.quests || (s.quests = []);
 const ext = (s, i) => s.ext[i] || (s.ext[i] = { perks: [], traits: [], inv: {}, gear: { weapon: 'fists', armor: null }, spells: {}, points: 0 });
@@ -28,15 +32,21 @@ export const questHave = (s, q) => Math.min(q.n, kindOf(q) === 'fetch' ? count(b
 export const questReady = (s, q) => questHave(s, q) >= q.n;
 export const questCard = (s, q) => questInfo(q, questHave(s, q));
 
-// Prochaine demande du PNJ i (sans l'engager) : étape suivante de sa chaîne, sinon un travail du jour. null = rien à proposer.
+function preyNear(s, key, g) { // la proie existe-t-elle vraiment, vivante, à portée du commanditaire ?
+  for (let i = 0; i < s.npcCount; i++) { const f = flags(s, i); if (!(f & FL.ALIVE) || i === s.playerIdx || prey(s, i, f) !== key) continue; const n = getNpc(s, i, P); if (Math.abs(n.gridX - g.gridX) <= PREY && Math.abs(n.gridY - g.gridY) <= PREY) return true; }
+  return false;
+}
+
+// Prochaine demande du PNJ i (sans l'engager) : un besoin réel du monde, sinon l'étape suivante de sa chaîne quand sa cause
+// existe. Plus de travail tiré au hasard : sans cause, pas de demande (null).
 export function questOffer(s, i) {
-  const n = getNpc(s, i, N), e = s.ext[i] || {}, role = npcRole(n, e);
+  const n = getNpc(s, i, {}), e = s.ext[i] || {}, role = npcRole(n, e); // objet propre : preyNear relit d'autres êtres dans N
   if (!(n.bitFlags & FL.ALIVE) || e.follow || e.qNo >= s.day || questOf(s, n.entityId)) return null;
-  const chain = CHAINS[role], done = e.qs | 0, jobs = JOBS[role];
-  let d, ch = 0;
-  if (chain && done < chain.steps.length) { d = chain.steps[done]; ch = done + 1; }
-  else if (jobs && !(e.questDay >= s.day)) d = jobs[(hash2D(n.entityId, s.day, 77) >>> 0) % jobs.length];
-  if (!d) return null;
+  const need = needOffer(s, i); if (need) return need;
+  const chain = CHAINS[role], done = e.qs | 0;
+  if (!chain || done >= chain.steps.length) return null;
+  const d = chain.steps[done], ch = done + 1;
+  if (d.k === 'hunt' && !preyNear(s, d.key, n)) return null; // la chaîne attend que la menace existe
   const q = { giver: n.entityId, idx: i, role, key: d.key, n: d.n, reward: d.rw, done: false, day: s.day, kind: d.k, ch, have: 0 };
   if (d.it) q.it = { ...d.it };
   if (d.k === 'visit' || d.k === 'deliver') { // premier lieu assez loin du commanditaire ; la prime suit la distance
@@ -52,34 +62,36 @@ export function acceptQuest(s, i, who = '') { // -> quête engagée, { full: tru
   const q = questOffer(s, i); if (!q) return null;
   if (questLog(s).length >= MAX_QUESTS) return { full: true };
   const n = getNpc(s, i, N);
-  if (!q.ch) ext(s, i).questDay = s.day;
   q.who = who; q.at = townNear(n.gridX, n.gridY);
   list(s).push(q);
   if (!questLog(s).some((x) => x.tr)) trackQuest(s, q);
   return q;
 }
 
-function finish(s, q, i) { // paie, objets, estime, affection du commanditaire, étape de chaîne validée
-  const p = getNpc(s, s.playerIdx, P), last = q.ch && CHAINS[q.role] && q.ch >= CHAINS[q.role].steps.length;
+function finish(s, q, i) { // paie (le vrai payeur : jamais plus que ce qu'il a), effet sur le monde, objets, estime, affection, étape validée
+  const last = q.ch && CHAINS[q.role] && q.ch >= CHAINS[q.role].steps.length, want = q.reward | 0, p = getNpc(s, s.playerIdx, P);
+  if (q.w) { q.reward = questPay(s, q, i); setNpc(s, s.playerIdx, { copper: p.copper + q.reward }); } // besoin du monde : trésor du roi ou caisse du bourg, puis bourse du commanditaire (world_quests.js)
+  else q.reward = payOut(s, i, want); // étape de métier : bourse du commanditaire, puis caisse de son bourg (outfit.js)
+  const short = q.reward < want;
   q.done = true; q.end = s.day;
-  const due = q.reward, got = {}; q.reward = payOut(s, i, due); // la prime sort de la bourse du commanditaire, puis de la caisse de son bourg (outfit.js)
+  const got = {};
   for (const k in q.it || {}) { const n = handOver(s, i, k, q.it[k]); if (n) got[k] = n; } // les lots : son sac, sinon les réserves du bourg
   if (q.it) { if (Object.keys(got).length) q.it = got; else delete q.it; }
   setNpc(s, s.playerIdx, { esteem: Math.min(255, p.esteem + (last ? 8 : 4)) });
   const e = ext(s, i); (e.affection || (e.affection = {}))[s.playerIdx] = Math.min(100, (e.affection[s.playerIdx] | 0) + (last ? 20 : 10));
   if (q.ch) e.qs = Math.max(e.qs | 0, q.ch);
   s.events.push({ t: 'quest_done', idx: i, reward: q.reward, major: !!last || q.reward >= 40, tick: s.tick });
-  news(s, `${last ? 'Chaîne achevée' : 'Quête accomplie'} : + ${rewardText(q)}${q.reward < due ? ' (la caisse du bourg est à sec)' : ''}`);
+  news(s, `${last ? 'Chaîne achevée' : 'Quête accomplie'} : + ${rewardText(q)}${short ? ' (la bourse est à sec)' : ''}`);
   const old = list(s).filter((x) => x.done); if (old.length > 12) s.quests = list(s).filter((x) => !x.done || old.indexOf(x) >= old.length - 12); // la sauvegarde garde 24 entrées
   if (q.tr) trackQuest(s, questLog(s)[0] || null);
-  return endText(q);
+  return (short ? `C'est tout ce que j'ai : ${q.reward} cuivre${q.reward > 1 ? 's' : ''} au lieu de ${want}. ` : '') + endText(q);
 }
 
 export function turnInQuest(s, i) { // remise au commanditaire -> sa réplique
   const q = questOf(s, getNpc(s, i, N).entityId); if (!q) return '';
   const c = questCard(s, q);
   if (!c.ready) return kindOf(q) === 'fetch' || kindOf(q) === 'hunt' ? `Il m'en faut ${q.n}, tu en es à ${c.have}. ${c.hint}` : `Tu n'y es pas encore allé. ${q.place}, n'oublie pas.`;
-  if (kindOf(q) === 'fetch') { const inv = bag(s); let left = q.n; for (const k of Object.keys(inv)) if (left > 0 && match(k, q.key)) { const t = Math.min(left, inv[k] | 0); inv[k] -= t; left -= t; takeIn(s, i, k, t); } } // ce qu'on remet rejoint les réserves du bourg
+  if (kindOf(q) === 'fetch') { const inv = bag(s); let left = q.n; for (const k of Object.keys(inv)) if (left > 0 && match(k, q.key)) { const t = Math.min(left, inv[k] | 0); inv[k] -= t; left -= t; if (!/^ruin:/.test(q.w || '')) takeIn(s, i, k, t); } } // ce qu'on remet rejoint les réserves du bourg ; les planches du toit qui fuit, elles, y passent
   return finish(s, q, i);
 }
 
@@ -127,6 +139,10 @@ export function stepQuests(s) {
       q.done = true; q.fail = 1; q.end = s.day; news(s, `Quête perdue : ${q.who || 'le commanditaire'} n'est plus.`);
       if (q.tr) trackQuest(s, questLog(s)[0] || null);
       continue;
+    }
+    if (q.w && !q.rdy && s.qt % 20 === 2 && !needLive(s, q)) { // la cause a disparu sans lui : ce qu'il a fait compte, le reste s'éteint
+      if ((q.have | 0) > 0) { q.reward = Math.round(q.reward * q.have / q.n); q.n = q.have; }
+      else { q.done = true; q.fail = 3; q.end = s.day; news(s, `Plus besoin : ${q.ti || 'quête'}, la cause a disparu.`); if (q.tr) trackQuest(s, questLog(s)[0] || null); continue; }
     }
     if (k === 'hunt' && (q.have | 0) < q.n) (need || (need = {}))[q.key] = 1;
     else if ((k === 'visit' || k === 'deliver') && !q.have && Math.hypot(q.x - p.gridX, q.y - p.gridY) <= q.r) {

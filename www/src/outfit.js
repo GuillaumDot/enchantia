@@ -36,7 +36,8 @@ export function kitOf(s, i) {
   const n = getNpc(s, i, N), e = s.ext[i]; if (!e || n.bitFlags & (FL.BEAST | FL.PLAYER) || n.faction === 0) return null;
   const role = npcRole(n, e), lvl = n.level | 0, m = metalOf(e.town), h = hash2D(n.entityId, 0x0F17, s.seed) >>> 0, vet = lvl >= OUTFIT.vet;
   const k = { weapon: 'fists', armor: null, inv: {} };
-  if (role === 'guard') { k.weapon = `spear_${m}`; k.off = 'shield_wood'; k.armor = vet ? `mail_${m}` : 'gambeson_wood'; k.head = vet ? 'helm_kettle' : 'helm_cap'; }
+  if (role === 'guard') { const g = e.unit === 0 ? 'steel' : m; k.weapon = `spear_${g}`; k.off = 'shield_wood'; k.armor = vet ? `mail_${g}` : 'gambeson_wood'; k.head = vet ? 'helm_kettle' : 'helm_cap'; } // Garde royale (army.js) : l'acier du roi
+  else if (role === 'king') { k.weapon = 'sword_steel'; k.armor = 'plate_steel'; } // le roi (crown.js)
   else if (role === 'scout' || role === 'hunter') { k.weapon = 'bow_wood'; k.armor = 'leather_wood'; k.inv.arrow = 8; }
   else if (role === 'priest') { k.weapon = 'mace_wood'; k.inv.bandage = 2; } // bâton de marche, linge propre
   else if (role === 'scholar') { k.inv.paper = 2; k.inv.relic = 1; } // ses notes, et la pierre ancienne qu'il étudie

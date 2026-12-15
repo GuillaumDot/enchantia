@@ -1,6 +1,6 @@
-// www/src/quest_data.js — Catalogue des quêtes (pur, aucune écriture d'état) : chaînes en 3 étapes par métier, petits travaux
-// journaliers, lieux visés, textes d'objectif et de récompense. Quatre genres : fetch (rapporter), hunt (abattre),
-// visit (se rendre sur place puis revenir), deliver (porter un colis : payé à l'arrivée).
+// www/src/quest_data.js — Catalogue des quêtes (pur, aucune écriture d'état) : chaînes en 3 étapes par métier (les autres demandes
+// naissent de l'état du monde, world_quests.js : plus de petits travaux tirés au hasard), lieux visés, textes d'objectif et de
+// récompense. Quatre genres : fetch (rapporter), hunt (abattre), visit (se rendre sur place puis revenir), deliver (porter un colis).
 import { LOCATIONS } from './data_world.js';
 import { SETTLEMENTS } from './settlement.js';
 import { SITES } from './settle_sites.js';
@@ -40,17 +40,6 @@ export const CHAINS = Object.freeze({
     S('visit', ['ecorcheurs'], 1, 50, null, 'Les Écorcheurs ont un repaire palissadé. Approche-toi sans te faire prendre et reviens me dire ce que tu as vu.', 'Une seule porte, des guetteurs… Bien observé.'),
     S('hunt', 'bandit', 4, 120, { helm_cap: 1 }, 'Il est temps de frapper. Abats 4 de ces chiens et la garde te devra beaucoup.', 'Ils ne s\'en relèveront pas. Ce casque est à toi, soldat.')] }
 });
-// Petits travaux (un par jour et par habitant, une fois sa chaîne terminée ; seuls travaux des métiers sans chaîne).
-export const JOBS = Object.freeze({
-  farmer: [S('fetch', 'pelt', 2, 30), S('hunt', 'wolf', 2, 35), S('fetch', 'berries', 4, 15)],
-  hunter: [S('fetch', 'hide', 2, 25), S('hunt', 'boar', 2, 40), S('fetch', 'meat', 3, 22)],
-  smith: [S('fetch', 'ore_', 2, 40), S('fetch', 'stone', 3, 20)],
-  merchant: [S('fetch', 'plank', 4, 20), S('deliver', ['relais', 'saules', 'brumeval'], 1, 40), S('deliver', ['moulin', 'cendres'], 1, 45)],
-  priest: [S('fetch', 'herb', 3, 20), S('visit', ['autel', 'cemetery'], 1, 30)],
-  scholar: [S('fetch', 'mushroom', 3, 18), S('visit', ['cemetery', 'autel'], 1, 35)],
-  guard: [S('fetch', 'meat', 3, 22), S('hunt', 'bandit', 2, 60)],
-  scout: [S('visit', ['carrefour', 'cendres'], 1, 30), S('visit', ['haches', 'saules'], 1, 30), S('visit', ['moulin', 'relais'], 1, 30)]
-});
 const TARGET = { wolf: ['loup', 'loups'], boar: ['sanglier', 'sangliers'], bear: ['ours', 'ours'], stag: ['cerf', 'cerfs'], bandit: ['brigand', 'brigands'] };
 const HINT = { pelt: 'Sur les loups, à dépecer au couteau.', hide: 'Sur les cerfs et les sangliers, à dépecer au couteau.', meat: 'Sur le gibier abattu.', antler: 'Sur les cerfs des prairies.',
   ore_: 'Dans les roches des hauteurs, à la pioche.', stone: 'Sur les rochers, à la pioche.', plank: 'Sur les arbres, à la hache.', herb: 'Dans les buissons et les prés.',
@@ -81,7 +70,7 @@ export function goalText(q) {
   return k === 'hunt' ? `Abattre ${q.n} ${targetName(q.key, q.n)}` : k === 'visit' ? `Se rendre : ${q.place}` : k === 'deliver' ? `Livrer le colis : ${q.place}`
     : `Rapporter ${q.n} × ${itemName(itemKey(q.key))}`;
 }
-export const offerText = (q) => `${(stepDef(q) || {}).t || JOB_TEXT[q.kind](q)}\n${goalText(q)}. Récompense : ${rewardText(q)}.`;
+export const offerText = (q) => `${q.say || (stepDef(q) || {}).t || JOB_TEXT[q.kind](q)}\n${goalText(q)}. Récompense : ${rewardText(q)}.`;
 export function endText(q) {
   const d = stepDef(q), last = d && q.ch >= CHAINS[q.role].steps.length;
   return d && d.end ? d.end + (last ? '' : ' J\'ai encore besoin de toi, si tu veux.') : `Parfait, tu es fiable. Voilà ${q.reward} cuivre.`;
@@ -89,7 +78,7 @@ export function endText(q) {
 // Fiche d'une quête pour le journal, le dialogue et le suivi à l'écran. `have` = avancement courant (quests.questHave).
 export function questInfo(q, have = 0) {
   const k = q.kind || 'fetch', ch = q.ch && CHAINS[q.role], ready = have >= q.n, who = q.who || 'un habitant';
-  return { title: ch ? ch.name : k === 'hunt' ? 'Prime de chasse' : k === 'visit' ? 'Reconnaissance' : k === 'deliver' ? 'Livraison' : 'Commande',
+  return { title: ch ? ch.name : q.ti ? q.ti : k === 'hunt' ? 'Prime de chasse' : k === 'visit' ? 'Reconnaissance' : k === 'deliver' ? 'Livraison' : 'Commande',
     step: ch ? `${q.ch}/${ch.steps.length}` : '', goal: ready ? `Retourner voir ${who}` : goalText(q), have, n: q.n, ready, kind: k,
     count: k === 'fetch' || k === 'hunt' ? `${have}/${q.n}` : '', giver: who + (q.at ? ', ' + q.at : ''), reward: rewardText(q),
     hint: ready ? '' : k === 'visit' || k === 'deliver' ? (k === 'deliver' ? 'Payé à l\'arrivée.' : 'Suivez la marque ◆ de la boussole.') : HINT[q.key] || '' };
