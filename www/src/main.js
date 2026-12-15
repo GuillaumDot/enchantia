@@ -7,11 +7,11 @@ import { initRenderer, renderFrame, syncChunks, setQualityTier, bindContextRecov
 import { openTitle } from './ui_create.js'; import { startLife } from './hero_start.js';
 import { buildEntityMesh, playAction, playWakeUp } from './anim3d.js';
 import { routeFxEvents } from './fx_router.js';
-import { stepMoveInput } from './input_move.js'; import { handleTap, stepTapAct } from './tap_pick.js';
+import { stepMoveInput } from './input_move.js'; import { handleTap, stepTapAct, pickAt } from './tap_pick.js'; import { initAnatomyPress } from './ui_anatomy.js'; import { feedBodyFx, stepBodyFx } from './combat_fx.js';
 import { unlock, wireGameAudio } from './audio.js';
 import { initHud, updateHud, setTouchOffset } from './ui_hud.js';
 import { openWindow } from './ui_menus.js';
-import { execAction, endTurn, undoMove } from './combat.js'; import { stepCombatFlow, feedCombatEvents, myTurn } from './combat_flow.js'; import { doAttack, doUse } from './ui_attack.js'; import { combatActions, doTactic } from './ui_tactics.js';
+import { execAction, endTurn, undoMove } from './combat.js'; import { stepCombatFlow, feedCombatEvents, myTurn } from './combat_flow.js'; import { doAttack, doUse } from './ui_attack.js'; import { combatActions, doTactic } from './ui_tactics.js'; import { healBodies } from './combat_body.js'; import { chemStep } from './combat_chem.js';
 import { useEnv } from './interact_env.js';
 import { stepDayEcology, stepSpoilage, stepAging } from './ecology.js';
 import { stepDomains } from './domain.js';
@@ -64,14 +64,14 @@ function buildMeshes(app) {
 
 function onEvents(app) {
   const s = app.state, ev = drainSimEvents(s);
-  routeFxEvents(app, ev); feedCombatEvents(app, ev); feedLifeFx(app, ev); feedDecorFx(app, ev); // VFX, physique, textes flottants, anim, audio
+  routeFxEvents(app, ev); feedCombatEvents(app, ev); feedLifeFx(app, ev); feedDecorFx(app, ev); feedBodyFx(app, ev); // VFX, physique, textes flottants, anim, audio
   for (const e of ev) {
     if (e.t === 'hitstop') appState.hitstop = e.ms / 1000;
     else if (e.t === 'shake') appState.shake = e.k;
     else if (e.t === 'haptic') hapticTap(e.style);
     else if (e.t === 'death' && e.idx === s.playerIdx) handleSuccession(s, e.idx);
     else if (e.t === 'spawn') buildMeshes(app);
-    else if (e.t === 'placed' || e.t === 'collapse' || e.t === 'camp_take') app.ctx.needsResync = true;
+    else if (e.t === 'placed' || e.t === 'collapse' || e.t === 'camp_take' || e.t === 'bash') app.ctx.needsResync = true;
     else if (e.t === 'day') newDay(s); // nuit dormie au feu (camp.js)
     else if (e.t === 'milestone' || e.t === 'crisis') { app.hud.toast.textContent = e.key || e.crisis.replace(/_/g, ' '); app.hud.toast.classList.add('on'); setTimeout(() => app.hud.toast.classList.remove('on'), 2500); }
   }
@@ -79,7 +79,7 @@ function onEvents(app) {
 
 function newDay(s) {
   stepDayEcology(s); stepSpoilage(s); stepAging(s); stepDomains(s); stepLocations(s); stepDemography(s);
-  stepEvents(s); stepCoinValve(s); stepCorpseCleanup(s); stepChildrenGrowth(s); useEnv.regrow(s); stepBondsDay(s); populateHerds.breed(s);
+  stepEvents(s); stepCoinValve(s); stepCorpseCleanup(s); stepChildrenGrowth(s); useEnv.regrow(s); stepBondsDay(s); populateHerds.breed(s); healBodies(s); // os ressoudés (combat_body.js)
   saveLocalTlv(s).catch(() => {});
 }
 
@@ -90,6 +90,7 @@ function simStep(app) {
   if (clk === 2) newDay(s);
   if (clk && s.minute % 10 === 0) stepAmbientLife(s, 10); stepNeeds.clock(s, clk); // besoins : faim, repas, moral (needs.js)
   stepReactions(s); stepEcoHunt(s); stepNpcRoutines(s); stepCompanions(s); // réactions au danger, chasse et fuite des bêtes, routines PNJ, compagnons
+  if (clk && !s.combat) chemStep(s); // huile, feu, vapeur, sang : le sol vit et s'efface (combat_chem.js ; en combat, un pas par tour de table)
 }
 
 function frame(t) {
@@ -102,7 +103,7 @@ function frame(t) {
   const s = app.state;
   app.acc += dt;
   while (app.acc >= 0.1) { app.acc -= 0.1; simStep(app); }
-  onEvents(app); stepMoveInput(app, dt); stepCombatFlow(app, dt); stepTapAct(app, dt); // joystick / manette / clavier + détection + action contextuelle
+  onEvents(app); stepMoveInput(app, dt); stepCombatFlow(app, dt); stepTapAct(app, dt); stepBodyFx(app, dt); // joystick / manette / clavier + détection + action contextuelle
   const p = getNpc(s, s.playerIdx, N), ctx = app.ctx;
   renderFrame.world(ctx, s, p, dt, s.settings.shake === false ? 0 : app.shake); app.shake *= 0.85; // caméra cinématique, lumière Z1-Z5, météo
   syncChunks(ctx, s.grid, p.gridX, p.gridY);
@@ -164,7 +165,7 @@ export async function startGame(mode = 'new', hero = null) {
   const pm = app.ctx.entityMeshes.get(getNpc(s, s.playerIdx, N).entityId); if (pm) playWakeUp(pm);
   resolveSoundAsset('wake')();
   revealFog(s, getNpc(s, s.playerIdx, N).gridX, getNpc(s, s.playerIdx, N).gridY, 10);
-  app.ctx.canvas.addEventListener('pointerup', (ev) => handleTap(app, ev));
+  app.ctx.canvas.addEventListener('pointerup', (ev) => handleTap(app, ev)); initAnatomyPress(app, pickAt); // appui long sur un ennemi : viser un membre
   window.addEventListener('pagehide', () => saveLocalTlv(s));
   document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'hidden') saveLocalTlv(s); else resumeFromSleep(); });
   app.running = true; app.last = performance.now();

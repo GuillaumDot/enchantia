@@ -53,7 +53,7 @@ export function feedLifeFx(app, ev) {
   const close = (m) => !!m && !!pm && (m.position.x - pm.position.x) ** 2 + (m.position.z - pm.position.z) ** 2 < HEAR2;
   const by = {}; // dernier agresseur de chacun dans ce lot : une mort n'est l'affaire du héros que si lui ou les siens ont porté le coup
   for (const e of ev) {
-    if (e.t === 'hit') by[e.d] = e.a;
+    if (e.t === 'hit') by[e.d] = e.a; else if (e.t === 'death' && e.late && e.by >= 0) by[e.idx] = e.by; // mort d'un combattant laissé à terre : l'auteur du coup
     if (e.t === 'scuffle') {
       const a = meshes.get(e.a + 1), m = meshes.get(e.d + 1); k++;
       if (!a || !m || !close(m)) continue;

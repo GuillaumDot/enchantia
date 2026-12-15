@@ -4,20 +4,22 @@
 // quand il ne peut pas approcher ; l'archer serré de près recule avant de tirer ; la bête ou le brigand trop amoché prend la fuite.
 // reachable() sert aussi à l'affichage des cases atteignables du joueur (ui_tactics.js).
 import { MATH_CAPS } from './data_world.js';
-import { WEAPON_MATRIX } from './data_gear.js';
-import { getNpc, setNpc } from './state.js';
+import { getNpc, setNpc, hash2D } from './state.js';
 import { getCell } from './grid.js';
 import { previewAction, execAction, resolveDoorAction } from './combat.js';
 import { pathTo } from './collide.js';
 import { foes } from './relations.js';
 import { ENV, guarding, staggered, shoveInto, moveCost, sight } from './combat_env.js';
+import { armOf } from './combat_body.js';
+import { reactState } from './combat_react.js';
+import { CHEM, EL, elAt, lobItems } from './combat_chem.js';
 
 const C = MATH_CAPS, FL = C.FLAGS, A = {}, B = {}, O = {}, S = {}, T = {};
 const D8 = [[1, 0], [-1, 0], [0, 1], [0, -1], [1, 1], [-1, 1], [1, -1], [-1, -1]];
-export const AI = { rout: 0.25, routMan: 0.18, care: 0.4, shove: { fire: 0.9, wall: 0.4, water: 0.35, body: 0.25 }, calmT: 1800 };
+export const AI = { rout: 0.25, routMan: 0.18, care: 0.4, shove: { fire: 0.9, wall: 0.4, water: 0.35, body: 0.25 }, calmT: 1800, arson: 5, arsonLvl: 4 };
 const cheb = (a, b) => Math.max(Math.abs(a.gridX - b.gridX), Math.abs(a.gridY - b.gridY));
 const alive = (s, i) => i >= 0 && (getNpc(s, i, O).bitFlags & FL.ALIVE) !== 0;
-const act = (s, idx, a) => execAction(s, idx, a).ok;
+const act = (s, idx, a) => execAction(s, idx, a).ok, E0 = Object.freeze({}), bag = (s, i) => (s.ext[i] && s.ext[i].inv) || E0;
 
 function foeNear(s, idx, me, x, y) { // un ennemi vivant collé à la case (x, y) ?
   const cb = s.combat;
@@ -63,17 +65,42 @@ export function routed(s, idx, me, e) {
   return true;
 }
 
+// Un allié à terre (combat_body) : le relever s'il est à portée de main, aller à lui s'il est proche et qu'un bandage existe. '' = rien à faire.
+export function rescue(s, idx, me = getNpc(s, idx, S)) {
+  const cb = s.combat, dn = cb && cb.down; if (!dn || me.bitFlags & (FL.BEAST | FL.FLEE)) return '';
+  for (const k in dn) {
+    const t = +k; if (foes(s, idx, t)) continue;
+    const pv = previewAction(s, idx, { kind: 'revive', targetIdx: t }), d = getNpc(s, t, T);
+    if (pv.ok) return act(s, idx, { kind: 'revive', targetIdx: t }) ? 'care' : '';
+    if (pv.reason === 'range' && cheb(me, d) <= 6 && (bag(s, idx).bandage | 0) + (bag(s, t).bandage | 0) > 0 && walkToward(s, idx, d.gridX, d.gridY)) return 'move';
+  }
+  return '';
+}
+
+// Incendiaire : un brigand aguerri sur cinq porte une fiole d'huile et une torche (données une fois, e.fk ; à ramasser sur lui sinon).
+// À distance de jet, il arrose sa cible puis y met le feu, jamais si l'un des siens se tient à côté. '' = rien à lancer.
+function arson(s, idx, me, e, best, t) {
+  if (me.faction < 2 || !e.inv) return '';
+  if (!e.fk && me.level >= AI.arsonLvl && hash2D(idx, 77, s.seed) % AI.arson === 0) { e.fk = 1; e.inv.oil = (e.inv.oil | 0) + 1; e.inv.torch = (e.inv.torch | 0) + 1; }
+  const d = cheb(me, t), el = elAt(s, t.gridX, t.gridY), cb = s.combat; if (d < 2 || d > CHEM.lobR || !((e.inv.oil | 0) > 0 || el === EL.OIL)) return '';
+  for (let k = 0; k < cb.n; k++) { const o = cb.slots[k]; if (o !== best && !foes(s, idx, o) && alive(s, o) && cheb(O, t) <= 1) return ''; }
+  const item = el === EL.OIL ? 'torch' : !el && lobItems(s, idx).includes('torch') ? 'oil' : '';
+  return item && act(s, idx, { kind: 'lob', item, targetIdx: best }) ? 'throw' : '';
+}
+
 // Une seule action : 'attack' | 'shove' | 'guard' | 'throw' | 'care' | 'door' | 'move' | 'done'.
 export function aiAct(s, idx, best) {
   const cb = s.combat; if (!cb || !alive(s, idx)) return 'done';
   const me = getNpc(s, idx, A), e = s.ext[idx] || {}, inv = e.inv || {}, k = cb.slots.indexOf(idx), ap = k < 0 ? 0 : cb.ap[k], beast = !!(me.bitFlags & FL.BEAST);
   if (!beast && ap >= C.AP_FLOOR_ACTION) { // panser d'abord : hémorragie, puis blessure grave si personne n'est collé à lui
-    if (me.injuryFlags & 32 && (inv.tourniquet | 0) + (inv.bandage | 0) > 0 && act(s, idx, { kind: 'tourniquet', targetIdx: idx })) { s.events.push({ t: 'care', a: idx, d: idx, k: 'tourniquet', tick: s.tick }); return 'care'; }
-    if (me.hp < me.maxHp * AI.care && (inv.bandage | 0) > 0 && !foeNear(s, idx, me, me.gridX, me.gridY) && act(s, idx, { kind: 'heal', targetIdx: idx })) { s.events.push({ t: 'care', a: idx, d: idx, k: 'heal', tick: s.tick }); return 'care'; }
+    if (me.injuryFlags & 32 && (inv.tourniquet | 0) + (inv.bandage | 0) > 0 && act(s, idx, { kind: 'tourniquet', targetIdx: idx })) return 'care'; // l'événement 'care' part de combat.execAction
+    const r = rescue(s, idx, me); if (r) return r;
+    if (me.hp < me.maxHp * AI.care && (inv.bandage | 0) > 0 && !foeNear(s, idx, me, me.gridX, me.gridY) && act(s, idx, { kind: 'heal', targetIdx: idx })) return 'care';
   }
   if (!alive(s, best)) return 'done';
-  const t = getNpc(s, best, B), w = WEAPON_MATRIX[e.gear && e.gear.weapon] || WEAPON_MATRIX.fists;
+  const t = getNpc(s, best, B), w = armOf(s, idx, me); // crocs, arme tenue, poings du manchot
   if (routed(s, idx, me, e)) return cheb(me, t) <= 12 && stepAway(s, idx, me, t, false) ? 'move' : 'done'; // hors de vue : il ne court plus
+  if (!beast && arson(s, idx, me, e, best, t)) return 'throw';
   const pv = previewAction(s, idx, { kind: 'attack', targetIdx: best, part: 0 });
   if (!pv.reason || pv.reason === 'ap') {
     if (w.ammo) { // tireur : ne tire pas avec un ennemi sur le dos s'il peut reculer
@@ -93,6 +120,14 @@ export function aiAct(s, idx, best) {
   return cheb(me, t) <= 4 && !guarding(s, idx) && act(s, idx, { kind: 'guard' }) ? 'guard' : 'done';
 }
 
+// Fin de tour d'un PNJ : des PA de reste et personne à frapper -> il guette (tir ou coup de vigilance sur le premier qui s'avance).
+export function overwatch(s, idx, best) {
+  if (!s.combat || !alive(s, idx) || !alive(s, best)) return false;
+  const me = getNpc(s, idx, A); if (me.bitFlags & (FL.BEAST | FL.FLEE) || reactState(s, idx) !== 1) return false;
+  const w = armOf(s, idx, me), d = cheb(me, getNpc(s, best, B));
+  return d > 1 && d <= (w.ammo ? w.range : 3) && act(s, idx, { kind: 'watch' });
+}
+
 // Cases que idx peut atteindre avec ap PA (coût du terrain compris) : [[x, y, coût], …], au plus 96, sans la case de départ.
 export function reachable(s, idx, ap) {
   const me = getNpc(s, idx, S), x0 = me.gridX, y0 = me.gridY, out = [], cost = new Map([[0, 0]]), open = [[x0, y0, 0]], taken = new Set();
@@ -103,7 +138,7 @@ export function reachable(s, idx, ap) {
     const [x, y, c] = open.splice(bi, 1)[0]; if (c > cost.get(key(x, y))) continue;
     if (c) out.push([x, y, c]);
     for (const [dx, dy] of D8) {
-      const nx = x + dx, ny = y + dy, kk = key(nx, ny), nc = c + moveCost(s, x, y, nx, ny);
+      const nx = x + dx, ny = y + dy, kk = key(nx, ny), nc = c + moveCost(s, x, y, nx, ny, idx);
       if (nc > ap || taken.has(kk) || wall(nx, ny) || (dx && dy && (wall(x + dx, y) || wall(x, y + dy)))) continue;
       if (cost.has(kk) && cost.get(kk) <= nc) continue;
       cost.set(kk, nc); open.push([nx, ny, nc]);

@@ -3,15 +3,18 @@
 // avant que son personnage soit réellement arrivé sur sa case (settled). Décisions des PNJ : combat_ai.js.
 import { MATH_CAPS } from './data_world.js';
 import { getNpc } from './state.js';
-import { WEAPON_MATRIX } from './data_gear.js';
 import { previewAction, execAction, endTurn } from './combat.js';
-import { aiAct, walkToward } from './combat_ai.js';
+import { aiAct, walkToward, rescue, overwatch } from './combat_ai.js';
 import { drawTactics } from './ui_tactics.js';
 import { blockChance } from './combat_guard.js';
 import { drawCombatUi, combatLog, combatBanner, showAim } from './ui_combat.js';
 import { faceToward } from './loco.js';
 import { fightPlan } from './fight_ai.js';
 import { foes } from './relations.js';
+import { armOf } from './combat_body.js';
+import { moveRisk } from './combat_react.js';
+import { moveCost } from './combat_env.js';
+import { pathTo } from './collide.js';
 
 const C = MATH_CAPS, FL = C.FLAGS, A = {}, B = {}, D = {};
 export const PACE = { start: 0.6, telegraph: 0.9, attack: 0.75, move: 0.3, step: 0.26, empty: 0.7, guard: 14 };
@@ -60,17 +63,19 @@ export function combatAim(app, target, cx, cy) {
   const ap = cb ? cb.ap[cb.turn] : C.AP_TURN; F.aim = target;
   if (target >= 0 && target !== s.playerIdx) {
     const pv = previewAction(s, s.playerIdx, { kind: 'attack', targetIdx: target, part: 0 }), t = getNpc(s, target, B);
-    const e = s.ext[s.playerIdx], w = WEAPON_MATRIX[e && e.gear && e.gear.weapon] || WEAPON_MATRIX.fists;
-    return showAim(app, { kind: 'attack', idx: target, hp: t.hp, maxHp: t.maxHp, pv, blk: blockChance(s, s.playerIdx, target), dist: cheb(p, t), ap, mine: myTurn(app), fight: !!cb, melee: !w.ammo });
+    return showAim(app, { kind: 'attack', idx: target, hp: t.hp, maxHp: t.maxHp, pv, blk: blockChance(s, s.playerIdx, target), dist: cheb(p, t), ap, mine: myTurn(app), fight: !!cb, melee: !armOf(s, s.playerIdx, p).ammo });
   }
-  return showAim(app, cb ? { kind: 'move', cells: Math.max(Math.abs(cx - p.gridX), Math.abs(cy - p.gridY)), ap, mine: myTurn(app), fight: true } : null);
+  if (!cb) return showAim(app, null);
+  const path = pathTo(s, p.gridX, p.gridY, cx, cy, 16); let cost = 0, x0 = p.gridX, y0 = p.gridY; // coût réel (montée, neige, boiterie) et ce que le trajet risque
+  for (const [x, y] of path) { cost += moveCost(s, x0, y0, x, y, s.playerIdx); x0 = x; y0 = y; }
+  return showAim(app, { kind: 'move', cells: path.length || Math.max(Math.abs(cx - p.gridX), Math.abs(cy - p.gridY)), cost: cost || 1, risk: moveRisk(s, s.playerIdx, path), ap, mine: myTurn(app), fight: true });
 }
 
 function playerPhase(app, F, cb) {
   const s = app.state, ap = cb.ap[cb.turn], q = F.queue, me = s.playerIdx;
   if (q) {
-    const p = getNpc(s, me, A), there = q.to >= 0 ? !alive(s, q.to) || inReach(s, me, q.to) : p.gridX === q.x && p.gridY === q.y;
-    if (there || ap < C.AP_FLOOR_STEP || !walkToward(s, me, q.x, q.y)) { F.queue = null; if (there && q.then && alive(s, q.to)) { F.todo = q.then; F.wait = 0; } }
+    const p = getNpc(s, me, A), there = q.to >= 0 ? !alive(s, q.to) || inReach(s, me, q.to) : Math.max(Math.abs(p.gridX - q.x), Math.abs(p.gridY - q.y)) <= (q.near | 0); // near : s'arrêter à côté (allié à relever)
+    if (there || ap < C.AP_FLOOR_STEP || !walkToward(s, me, q.x, q.y)) { F.queue = null; if (there && q.then && (q.to < 0 || alive(s, q.to))) { F.todo = q.then; F.wait = 0; } }
     F.t = PACE.step; return F;
   }
   if (F.todo) { // le coup part quand le héros est en place
@@ -94,8 +99,8 @@ function aiPhase(app, F, cur) {
   }
   if (F.target >= 0 && alive(s, F.target) && inReach(s, cur, F.target) && !settled(app, cur) && (F.wait = (F.wait | 0) + 1) < 40) { F.t = 0.05; return F; } // au contact à l'écran avant de frapper
   F.wait = 0; const pl = F.plan, free = pl && !pl.flee && !pl.run && !pl.hold && !pl.leash && pl.heal === undefined; // recrue sans consigne de place : même cerveau que les autres
-  const r = ++F.n > PACE.guard ? 'done' : pl && !free ? fightPlan.step(s, cur, pl) : aiStep(s, cur, F.target);
-  if (r === 'done') { fightPlan.idle(s, cur, F.n > 1, F.target); endTurn(s); return F; } // ne peut ni frapper ni approcher : il finira par renoncer
+  const r = ++F.n > PACE.guard ? 'done' : pl && !free ? ((!pl.flee && !pl.run && rescue(s, cur)) || fightPlan.step(s, cur, pl)) : aiStep(s, cur, F.target); // une recrue relève d'abord celui qui est à terre
+  if (r === 'done') { if (!(pl && (pl.flee || pl.run))) overwatch(s, cur, F.target); fightPlan.idle(s, cur, F.n > 1, F.target); endTurn(s); return F; } // ne peut ni frapper ni approcher : il finira par renoncer
   F.t = r === 'move' ? (pl && pl.run ? PACE.step : PACE.move) : PACE.attack; return F;
 }
 
@@ -122,9 +127,9 @@ export function feedCombatEvents(app, ev) {
   for (const e of ev) {
     if (e.t === 'hit' || e.t === 'miss') {
       const a = meshes && meshes.get(e.a + 1), m = meshes && meshes.get(e.d + 1);
-      if (a && m) { a.rotation.y = Math.atan2(m.position.x - a.position.x, m.position.z - a.position.z); faceToward(a, m.position.x, m.position.z); if (e.t === 'hit') { m.rotation.y = Math.atan2(a.position.x - m.position.x, a.position.z - m.position.z); faceToward(m, a.position.x, a.position.z); } } // mv.yaw sinon loco.js les retourne
+      if (a && m) { a.rotation.y = Math.atan2(m.position.x - a.position.x, m.position.z - a.position.z); faceToward(a, m.position.x, m.position.z); } // mv.yaw sinon loco.js le retourne ; la cible garde son regard (flanc et dos comptent)
       if (e.t === 'hit') stop = Math.max(stop, e.crit ? HS.crit : HS.hit);
-    } else if (e.t === 'death') stop = Math.max(stop, HS.kill);
+    } else if ((e.t === 'death' && !e.late) || e.t === 'down' || e.t === 'behead') stop = Math.max(stop, HS.kill);
     if (e.t === 'turn' || e.t === 'combat_start' || e.t === 'combat_end') combatBanner(app, e);
     combatLog(app, e);
   }

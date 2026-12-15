@@ -75,8 +75,8 @@ export function renderSettings(el, app) {
   el.replaceChildren();
   const s = app.state;
   const row = (label) => { const r = h('div', 'set-row', el); h('label', '', r, label); return r; };
-  const gore = h('select', '', row('Niveau de gore'));
-  ['Aucun', 'Modéré', 'Cru'].forEach((t, i) => { const o = h('option', '', gore, t); o.value = i; if (i === s.settings.gore) o.selected = true; });
+  const gore = h('select', '', row('Violence à l\'écran')); // deux niveaux (bible 5.2) ; les blessures comptent toujours, seul ce qui se voit change
+  ['Modérée', 'Complète'].forEach((t, i) => { const o = h('option', '', gore, t); o.value = i + 1; if (i + 1 === Math.max(1, s.settings.gore | 0)) o.selected = true; });
   gore.onchange = () => { s.settings.gore = +gore.value; };
   const q = h('select', '', row('Qualité graphique'));
   QUALITY_TIERS.forEach((t) => { const o = h('option', '', q, ['Économie', 'Équilibré', 'Haute'][t.id]); o.value = t.id; if (t.id === s.settings.tier) o.selected = true; });

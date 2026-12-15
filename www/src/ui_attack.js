@@ -6,7 +6,7 @@ import { MATH_CAPS } from './data_world.js';
 import { getNpc } from './state.js';
 import { enterCombat, previewAction } from './combat.js';
 import { myTurn, combatApproach, combatDo } from './combat_flow.js';
-import { showAnatomyWheel } from './ui_hud.js';
+import { openAnatomy } from './ui_anatomy.js';
 import { itemInfo, listInventory, useItem } from './inventory.js';
 import { iconSvg } from './ui_icons.js';
 import { pickAttackTarget, firstStrike } from './threat.js';
@@ -64,9 +64,7 @@ export function doAttack(app, wheel = false) {
     toast(app, pv.reason === 'sight' ? 'Un obstacle vous sépare : vous le contournez' : 'Trop loin : vous venez au contact'); return false;
   }
   if (wheel) {
-    showAnatomyWheel(app.hud, [0, 1, 2, 3, 4, 5].map((part) => previewAction(s, s.playerIdx, { kind: 'attack', targetIdx: t, part })),
-      (part) => combatDo(app, { kind: 'attack', targetIdx: t, part }));
-    return true;
+    return openAnatomy(app, t); // silhouette à cinq zones (ui_anatomy.js)
   }
   if (!pv.ok) { toast(app, pv.reason === 'ap' ? `${pv.ap} PA requis` : 'Impossible'); return false; }
   return combatDo(app, { kind: 'attack', targetIdx: t, part: 0 });

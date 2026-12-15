@@ -6,6 +6,7 @@ import { spawnFloatingText } from './vfx_text.js';
 import { playAction, applyDismembermentVisual } from './anim3d.js';
 import { recenterOn } from './gfx_camera.js';
 import { spawnSparks } from './vfx_weather.js';
+import { bodyLook } from './combat_fx.js';
 
 const N = {}, NT = {};
 // intents du cœur -> clips du prompt (anim_clips.json) ; clip absent = sans effet
@@ -36,7 +37,7 @@ export function routeFxEvents(app, ev) {
       spawnParticles(ctx.vfx, 'impact', m.position.x, m.position.y + 1.1, m.position.z, e.crit ? 10 : 5, 0.6, 1.2);
       spawnFloatingText(ctx.floatText, e.crit ? sty(ctx, 'damage_crit', 'crit') : sty(ctx, 'damage_normal', 'damage'), e.crit ? `${e.dmg}!` : `${e.dmg}`, m.position.x, m.position.y + 1.8, m.position.z);
       if (a) { applyKnockback(ctx.phys, m, m.position.x - a.position.x, m.position.z - a.position.z, e.crit ? 4 : 1.6); shakeDir(app, a, m, e.crit ? 0.4 : 0.2); }
-      applyDismembermentVisual(m, t.injuryFlags, child ? null : ctx.scene);
+      applyDismembermentVisual(m, bodyLook(s, e.d, t), child ? null : ctx.scene); // membre par membre, prothèses comprises (combat_fx.js)
       if (hooks.impact) hooks.impact(m, a, e);
     } else if (e.t === 'miss') {
       const m = meshes.get(e.d + 1), a = meshes.get(e.a + 1);
@@ -49,9 +50,9 @@ export function routeFxEvents(app, ev) {
       spawnSeveredLimb(ctx.phys, m.position.x, m.position.y, m.position.z, Math.sin(m.rotation.y + 1.6), Math.cos(m.rotation.y + 1.6), gore, t.ageLife & 7);
       if (hooks.sound) hooks.sound('hit_crit_dismember', m);
       spawnFloatingText(ctx.floatText, 'sever', '✂', m.position.x, m.position.y + 2, m.position.z);
-    } else if (e.t === 'death') {
+    } else if (e.t === 'death' || e.t === 'down') { // à terre : même chute ; mort tardive (late) : il gît déjà
       const m = meshes.get(e.idx + 1), t = getNpc(s, e.idx, NT);
-      if (!m) continue;
+      if (!m || e.late) continue;
       m.userData.keepVisible = true; playAction(m, 'die');
       if ((t.ageLife & 7) >= 2) spawnDecal(ctx.vfx, 0, m.position.x, m.position.z + 0.4, 1.6 + gore * 0.3, { gore, ageLife: t.ageLife & 7, y: m.position.y });
     } else if (e.t === 'collapse' && e.x !== undefined) spawnDebris(ctx.phys, e.x * 2, 0.5, e.y * 2, 14, 5);
