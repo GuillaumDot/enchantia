@@ -16,6 +16,7 @@ import { offerText } from './quest_data.js';
 import { lessonOffer, takeLesson, masterLine } from './masters.js';
 import { stockShop, marketValue, marketReport, townPay } from './economy.js';
 import { purseOf, changeCoins, coinText, COIN } from './money.js';
+import { provide } from './outfit.js';
 
 const FL = MATH_CAPS.FLAGS, N = {}, P = {};
 export const NAMES = ['Aldric', 'Berthe', 'Gaspard', 'Isaure', 'Mathis', 'Ombeline', 'Roland', 'Sibylle', 'Thibaut', 'Yolande', 'Enguerrand', 'Mahaut',
@@ -133,6 +134,8 @@ export function npcChoose(s, i, k) {
   if (k === 'turnin') return { text: turnInQuest(s, i) };
   if (k === 'heal') {
     if (p.copper < 6) return { text: 'Les bandages coûtent. Six cuivres.' };
+    if (!(e.inv.bandage > 0) && !provide(s, i, 'bandage', 1)) return { text: 'Plus un linge propre, ni chez moi ni au bourg. Reviens quand il en sera arrivé.' }; // son linge, sinon celui qu'il achète au bourg
+    e.inv.bandage--; setNpc(s, i, { copper: getNpc(s, i, N).copper + 6 }); // les six cuivres sont pour le soigneur
     setNpc(s, s.playerIdx, { copper: p.copper - 6, hp: Math.min(p.maxHp, p.hp + Math.ceil(p.maxHp * 0.3)), injuryFlags: p.injuryFlags & ~32 });
     return { text: 'Je nettoie, je recouds, je bande. Ne bouge pas.' };
   }
@@ -140,7 +143,7 @@ export function npcChoose(s, i, k) {
     if (followers(s) >= MAX_FOLLOW) return { text: 'Tu as déjà trop de monde avec toi.' };
     if (p.copper < HIRE[r]) return { text: 'Paie d\'abord, on causera ensuite.' };
     setNpc(s, s.playerIdx, { copper: p.copper - HIRE[r] }); setNpc(s, i, { copper: n.copper + HIRE[r], faction: 0, bitFlags: n.bitFlags & ~FL.CIVIL, loyalty: Math.max(n.loyalty, 150) });
-    e.follow = 1; e.hired = s.day; e.inv.bandage = Math.max(1, e.inv.bandage | 0); // de quoi panser le héros au combat (fight_ai.js)
+    e.follow = 1; e.hired = s.day; if (!(e.inv.bandage > 0)) provide(s, i, 'bandage', 1); // de quoi panser le héros au combat (fight_ai.js) : acheté au bourg sur sa solde
     return { text: 'Entendu. Je te suis. Montre-moi le chemin.', close: true };
   }
   if (k === 'stay') { e.order = 'hold'; e.ax = n.gridX; e.ay = n.gridY; return { text: 'Je t\'attends ici. Ne tarde pas.', close: true }; }

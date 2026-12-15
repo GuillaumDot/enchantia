@@ -8,6 +8,7 @@ import { npcRole } from './npc_look.js';
 import { beastKind } from './herd.js';
 import { setWaypoint } from './map_data.js';
 import { CHAINS, JOBS, placeOf, townNear, endText, questInfo, rewardText, targetName } from './quest_data.js';
+import { payOut, handOver, takeIn } from './outfit.js';
 
 const FL = MATH_CAPS.FLAGS, N = {}, P = {}, FAR = 30, NEAR = 16, TRAIL = 120;
 export const MAX_QUESTS = 4;
@@ -59,14 +60,16 @@ export function acceptQuest(s, i, who = '') { // -> quête engagée, { full: tru
 }
 
 function finish(s, q, i) { // paie, objets, estime, affection du commanditaire, étape de chaîne validée
-  const p = getNpc(s, s.playerIdx, P), inv = bag(s), last = q.ch && CHAINS[q.role] && q.ch >= CHAINS[q.role].steps.length;
+  const p = getNpc(s, s.playerIdx, P), last = q.ch && CHAINS[q.role] && q.ch >= CHAINS[q.role].steps.length;
   q.done = true; q.end = s.day;
-  setNpc(s, s.playerIdx, { copper: p.copper + q.reward, esteem: Math.min(255, p.esteem + (last ? 8 : 4)) });
-  for (const k in q.it || {}) inv[k] = (inv[k] | 0) + q.it[k];
+  const due = q.reward, got = {}; q.reward = payOut(s, i, due); // la prime sort de la bourse du commanditaire, puis de la caisse de son bourg (outfit.js)
+  for (const k in q.it || {}) { const n = handOver(s, i, k, q.it[k]); if (n) got[k] = n; } // les lots : son sac, sinon les réserves du bourg
+  if (q.it) { if (Object.keys(got).length) q.it = got; else delete q.it; }
+  setNpc(s, s.playerIdx, { esteem: Math.min(255, p.esteem + (last ? 8 : 4)) });
   const e = ext(s, i); (e.affection || (e.affection = {}))[s.playerIdx] = Math.min(100, (e.affection[s.playerIdx] | 0) + (last ? 20 : 10));
   if (q.ch) e.qs = Math.max(e.qs | 0, q.ch);
   s.events.push({ t: 'quest_done', idx: i, reward: q.reward, major: !!last || q.reward >= 40, tick: s.tick });
-  news(s, `${last ? 'Chaîne achevée' : 'Quête accomplie'} : + ${rewardText(q)}`);
+  news(s, `${last ? 'Chaîne achevée' : 'Quête accomplie'} : + ${rewardText(q)}${q.reward < due ? ' (la caisse du bourg est à sec)' : ''}`);
   const old = list(s).filter((x) => x.done); if (old.length > 12) s.quests = list(s).filter((x) => !x.done || old.indexOf(x) >= old.length - 12); // la sauvegarde garde 24 entrées
   if (q.tr) trackQuest(s, questLog(s)[0] || null);
   return endText(q);
@@ -76,7 +79,7 @@ export function turnInQuest(s, i) { // remise au commanditaire -> sa réplique
   const q = questOf(s, getNpc(s, i, N).entityId); if (!q) return '';
   const c = questCard(s, q);
   if (!c.ready) return kindOf(q) === 'fetch' || kindOf(q) === 'hunt' ? `Il m'en faut ${q.n}, tu en es à ${c.have}. ${c.hint}` : `Tu n'y es pas encore allé. ${q.place}, n'oublie pas.`;
-  if (kindOf(q) === 'fetch') { const inv = bag(s); let left = q.n; for (const k of Object.keys(inv)) if (left > 0 && match(k, q.key)) { const t = Math.min(left, inv[k] | 0); inv[k] -= t; left -= t; } }
+  if (kindOf(q) === 'fetch') { const inv = bag(s); let left = q.n; for (const k of Object.keys(inv)) if (left > 0 && match(k, q.key)) { const t = Math.min(left, inv[k] | 0); inv[k] -= t; left -= t; takeIn(s, i, k, t); } } // ce qu'on remet rejoint les réserves du bourg
   return finish(s, q, i);
 }
 
