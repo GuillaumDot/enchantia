@@ -41,7 +41,7 @@ export function worldToast(e, near = true, mine = false) {
 }
 
 const SND = { ice: ['syn_rumble', 0.5], ice_break: ['syn_splash', 1], ice_creak: ['syn_drop', 0.5], blaze: ['syn_toll', 0.9], wildfire: ['syn_ignite', 0.8], douse: ['syn_splash', 0.8], cart_wreck: ['syn_thud', 0.9], cart_push: ['syn_thud', 0.7],
-  cart_in: ['syn_hoof', 0.6], cart_new: ['syn_hoof', 0.7], harvest: ['syn_scythe', 0.5], roof_fall: ['wood_shatter', 1], decay: ['syn_rumble', 0.6], deed: ['syn_fanfare', 0.7], mend: ['syn_hammer', 0.8], omen: ['syn_season', 0.7], tracked: ['syn_sting', 0.6] };
+  cart_in: ['syn_hoof', 0.6], cart_new: ['syn_hoof', 0.7], harvest: ['syn_scythe', 0.5], roof_fall: ['wood_shatter', 1], decay: ['syn_rumble', 0.6], title_deed: ['syn_fanfare', 0.7], mend: ['syn_hammer', 0.8], omen: ['syn_season', 0.7], tracked: ['syn_sting', 0.6] };
 
 // Événements du cœur drainés par main.onEvents. Retourne le nombre d'annonces faites.
 export function feedWorldFx(app, ev) {
@@ -50,7 +50,7 @@ export function feedWorldFx(app, ev) {
   for (const e of ev) {
     const T = e.town !== undefined ? TOWN[e.town] : null, x = e.x !== undefined ? e.x : T ? T.x : p.gridX, y = e.y !== undefined ? e.y : T ? T.y : p.gridY;
     const near = Math.abs(x - p.gridX) < HEAR && Math.abs(y - p.gridY) < HEAR, mine = e.idx === s.playerIdx;
-    if (e.t === 'bell') { if (near) playAt(e.k === 'dawn' ? 'syn_bell' : 'syn_toll', x * 2, 6, y * 2, e.k === 'dawn' ? 0.9 : 0.5); continue; }
+    if (e.t === 'bell') { if (near && e.k !== 'dawn') playAt('syn_toll', x * 2, 6, y * 2, 0.5); continue; } // l'aube est déjà sonnée par le clocher lointain (audio_macro.js, 6 h, 12 h, 18 h) : ici le seul couvre-feu
     if (e.t === 'ice_creak') { if (s.tick - F.creak < 80) continue; F.creak = s.tick; }
     const snd = SND[e.t]; if (snd && near && (e.t !== 'decay' || e.stage === 3)) { if (e.x === undefined && !T) playUi(snd[0], snd[1]); else playAt(snd[0], x * 2, 1, y * 2, snd[1]); }
     const txt = worldToast(e, near, mine); if (txt && lifeToast(app, txt)) k++;

@@ -55,7 +55,7 @@ export function buyBusiness(s, idx, i) {
 export function foundDomain(s, idx, kind = 'hold', name = '', x, y) {
   const p = getNpc(s, idx, P); x = x ?? p.gridX; y = y ?? p.gridY;
   if (!FIEFS[kind] || kind === 'tavern' || kind === 'mill' || kind === 'forge') return { ok: false, text: 'Cela se bâtit ou se rachète dans un bourg.' };
-  if (placeAt(x, y) >= 0) return { ok: false, text: 'Cette terre appartient au bourg : il y faut un acte de propriété.' };
+  if (placeAt(x, y) >= 0) return { ok: false, text: 'Cette terre appartient au bourg : il y faut un acte de propriété (une maison vide s\'achète sur place, et l\'on bâtit autour).' };
   if (kind === 'mine' && p.zone < 2) return { ok: false, text: 'Pas de filon par ici. Cherche vers les marches et la montagne.' };
   const r = claimDomain(s, idx, x, y, name || `${FIEFS[kind].fr} de ${(s.ext[idx] || {}).name || 'personne'}`);
   if (!r.ok) return { ok: false, text: r.reason === 'copper' ? 'Il te faut 200 cuivres pour borner la terre.' : r.reason === 'too_close' ? 'Trop près d\'un autre domaine.' : 'Il faut une clairière dégagée.' };

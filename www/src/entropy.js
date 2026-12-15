@@ -66,7 +66,7 @@ export function buyDeed(s, idx, key) {
   if (homes(s).get(key)) return { ok: false, reason: 'lived' };
   const n = getNpc(s, idx, N), price = deedPrice(s, key); if (n.copper < price) return { ok: false, reason: 'copper', price };
   setNpc(s, idx, { copper: n.copper - price }); townOf(s, o.T.id); townPay(s, o.T.id, price);
-  deeds(s)[key] = s.day; s.events.push({ t: 'deed', idx, x: Math.round(o.l.x), y: Math.round(o.l.y), town: o.T.id, price, tick: s.tick });
+  deeds(s)[key] = s.day; s.events.push({ t: 'title_deed', idx, x: Math.round(o.l.x), y: Math.round(o.l.y), town: o.T.id, price, tick: s.tick });
   return { ok: true, price };
 }
 

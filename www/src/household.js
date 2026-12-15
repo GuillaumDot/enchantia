@@ -59,7 +59,7 @@ export function weddingAt(s, a, x, y) {
   const r = marryNpc(s, a, b); if (!r.ok) return { ok: false, text: 'Le cœur n\'y est plus.' };
   delete ext(s, a).fiance; delete ext(s, b).fiance; delete ext(s, b).wed;
   const tn = placeAt(x, y); if (tn >= 0) addRepute(s, tn, 4, 0);
-  if (a === s.playerIdx) setHome(s, b);
+  if (a === s.playerIdx) setHome(s, b, ...(soc(s).own || [])); // une maison à soi (acte) : c'est là qu'on s'installe
   return { ok: true, text: 'Devant l\'autel, vous échangez vos vœux. Les cloches sonnent pour vous.', spouse: b };
 }
 
@@ -70,6 +70,12 @@ export function setHome(s, sp, x, y) {
   if (h) me.house = h;
   S.home = { sp, h, heart: old ? old.heart : 60, mood: '', meal: old ? old.meal : 0, coin: old ? old.coin : 0, last: s.day, fire: 0, e0: 0, bad: 0 };
   return S.home;
+}
+
+// Maison achetée par acte (entropy.buyDeed, événement title_deed) : la première devient le foyer. Marié, la famille y emménage ; sinon la noce s'y installera.
+export function ownHome(s, x, y) {
+  const S = soc(s), H = homeOf(s); if (S.own) return null;
+  S.own = [x, y]; return H && H.sp >= 0 ? setHome(s, H.sp, x, y) : null;
 }
 
 // Le héros est-il chez lui (dans la maison, ou sur le seuil) ?

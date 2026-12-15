@@ -14,7 +14,7 @@ import { barterTrade } from './locations.js';
 import { evacuateChildrenToSafety } from './family.js';
 import { soc, commit, stepRepute, stepReputeDay, reputeOf } from './repute.js';
 import { stepJustice, stepJusticeDay, stepManhunt, jailBlocks, jailChoose, LAW } from './justice.js';
-import { stepHousehold, stepHouseholdDay, homeOf, isHome } from './household.js';
+import { stepHousehold, stepHouseholdDay, homeOf, isHome, ownHome } from './household.js';
 import { stepDread, stepAshesDay, ASH } from './ashes.js';
 
 const FL = MATH_CAPS.FLAGS, N = {}, P = {}, E0 = Object.freeze({});
@@ -48,12 +48,13 @@ export function feedSociety(s, ev) {
       const at = a !== undefined ? getNpc(s, a, P) : v; commit(s, kind, at.gridX, at.gridY, { victim: e.idx }); k++;
     } else if (e.t === 'loot' && e.idx === s.playerIdx) { // pris dans le coffre d'une maison qui n'est pas la sienne : vol (sacrilège au temple)
       const p0 = getNpc(s, s.playerIdx, P), r = roomAt(e.x, e.y) || roomAt(p0.gridX, p0.gridY), H = homeOf(s);
-      if (!r || (H && H.h && roomAt(H.h[0], H.h[1]) === r) || s.domains.some((d) => d.owner === s.playerIdx && d.room === r.id)) continue; // chez soi, on se sert
+      if (!r || (H && H.h && roomAt(H.h[0], H.h[1]) === r) || (S.own && roomAt(S.own[0], S.own[1]) === r) || s.domains.some((d) => d.owner === s.playerIdx && d.room === r.id)) continue; // chez soi, on se sert
       let v = 0; for (const q in e.got) { v += (q === 'copper' ? 1 : barterTrade.valueOf(q)) * e.got[q]; if (q !== 'copper') { const h = S.hot[q] || (S.hot[q] = [0, r.town, s.day]); h[0] += e.got[q]; h[1] = r.town; h[2] = s.day; } }
       const p = getNpc(s, s.playerIdx, P); commit(s, r.type === 'temple' ? 'sacrilege' : 'theft', p.gridX, p.gridY, { value: v, town: r.town }); k++;
     } else if (e.t === 'quest_done') { const g = getNpc(s, e.idx, N); commit(s, 'help', g.gridX, g.gridY, { wit: g.bitFlags & FL.ALIVE ? [e.idx] : [], victim: e.idx }); k++; }
     else if (e.t === 'combat_start' && s.combat) evacuateChildrenToSafety(s, s.combat.cx, s.combat.cy); // les enfants ne restent jamais dans la mêlée
     else if (e.t === 'succession') inherit(s, e.from, e.to, e.tie);
+    else if (e.t === 'title_deed' && e.idx === s.playerIdx) ownHome(s, e.x, e.y); // acte de propriété (entropy.js) : la maison devient le foyer
   }
   return k;
 }

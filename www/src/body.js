@@ -11,6 +11,7 @@ import { getCell } from './grid.js';
 import { getPhysique } from './ecology.js';
 import { NEEDS } from './needs.js';
 import { fireNear } from './beast_mood.js';
+import { airTemp, windOf } from './climate.js';
 import { roomAt } from './interiors.js';
 import { gearStats } from './inventory.js';
 
@@ -52,10 +53,10 @@ export function warmthOf(n, e) {
   return (a ? WARM[a.base] | 0 : 0) + (HEAD[h] | 0) + Math.round(getPhysique(n).coldResist / 12);
 }
 
-// Rudesse du dehors à cette heure (points de froid par heure, avant les vêtements) : hiver, neige, pluie, orage, brume, nuit.
+// Rudesse du dehors à cette heure (points de froid par heure, avant les vêtements) : le thermomètre et le vent de l'almanach (climate.js),
+// plus ce qui mouille. Un seul froid pour le corps et pour le monde : mêmes chiffres qu'avant au cœur de l'hiver, mais une nuit de gel d'arrière-saison mord, et le dégel adoucit.
 export function exposure(s) {
-  const h = Math.floor(s.minute / 60) % 24, night = h >= 21 || h < 6, winter = s.season === 1;
-  return (winter ? 14 : 0) + (night ? (winter ? 6 : 3) : 0) + [0, 2, 6, 8, 10][s.weather | 0];
+  return Math.max(0, Math.round((10 - airTemp(s) + windOf(s).f * 1.3) * 0.9)) + [0, 1, 4, 5, 6][s.weather | 0];
 }
 
 // Abri : 2 = près d'un feu allumé (3 cases), 1 = sous un toit, 0 = dehors.

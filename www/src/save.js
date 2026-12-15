@@ -29,8 +29,9 @@ function encode(s, seq) {
   meta.setUint8(32, s.guide.herb); meta.setUint8(33, s.guide.beast);
   push(T.META, new Uint8Array(meta.buffer));
   push(T.NPCS, new Uint8Array(s.npcBuf.slice(0, s.npcCount * NPC_STRIDE_64)));
-  const ed = new DataView(new ArrayBuffer(s.grid.edits.size * 8)); let o = 0;
-  for (const [k, v] of s.grid.edits) { ed.setUint32(o, k, true); ed.setUint32(o + 4, v, true); o += 8; }
+  const sc = s.wt && s.wt.scorch && s.wt.scorch.size ? s.wt.scorch : null, kept = sc ? [...s.grid.edits].filter((e) => !sc.has(e[0])) : [...s.grid.edits]; // l'herbe brûlée par un feu du monde repousse (fire.js) : elle ne pèse rien ici
+  const ed = new DataView(new ArrayBuffer(kept.length * 8)); let o = 0;
+  for (const [k, v] of kept) { ed.setUint32(o, k, true); ed.setUint32(o + 4, v, true); o += 8; }
   push(T.EDITS, new Uint8Array(ed.buffer));
   const items = s.items.slice(-MATH_CAPS.FORGED_CAP), fd = new DataView(new ArrayBuffer(items.length * 12));
   items.forEach((it, i) => {

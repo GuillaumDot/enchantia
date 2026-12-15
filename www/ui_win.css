@@ -60,5 +60,9 @@
 .ms { padding: 3px 0; color: var(--enc-dim); text-transform: capitalize; } .ms.done { color: var(--gold-hi); text-shadow: 0 0 8px rgba(201,164,92,.4); }
 .win-empty { max-width: 520px; margin: 24px auto; padding: 16px 20px; text-align: center; border: 1px dashed rgba(201,164,92,.35); border-radius: 12px; color: var(--enc-dim); background: rgba(0,0,0,.25); }
 .win-empty b { display: block; margin-bottom: 4px; color: var(--gold); font-variant: small-caps; letter-spacing: .1em; font-weight: normal; font-size: 16px; } .win-empty .inv-ico { justify-content: center; font-size: 44px; margin-bottom: 6px; }
+/* Pages d'un même onglet (ui_menus.js) : une rangée de pastilles sous la barre, pour que quatre fenêtres suffisent sur un téléphone. */
+.win-pages { display: flex; gap: 6px; margin: -4px 0 10px; overflow-x: auto; scrollbar-width: none; -webkit-user-select: none; user-select: none; } .win-pages::-webkit-scrollbar { display: none; }
+.win-pages button { flex: none; min-height: 38px; padding: 4px 14px; border: 1px solid rgba(201,164,92,.28); border-radius: 19px; background: rgba(20,14,8,.5); box-shadow: none; color: var(--enc-dim); font-size: 13px; letter-spacing: .08em; white-space: nowrap; }
+.win-pages button.on { color: var(--gold-hi); border-color: var(--gold); background: rgba(201,164,92,.14); }
 /* Ouverture douce des fenêtres (désactivée si l'appareil demande moins d'animations). */
 @media (prefers-reduced-motion: no-preference) { .win:not(.hidden) .win-body, .win:not(.hidden) .win-tabs { animation: winIn .18s ease-out; } @keyframes winIn { from { opacity: 0; transform: translateY(6px); } } }

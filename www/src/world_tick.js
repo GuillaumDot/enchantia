@@ -67,7 +67,7 @@ export function stepWorld(s, clk) {
   if (done) { W.h = h; stepFireHour(s); bells(s, hour); note(s); if (hour === 20) stepEconomyEvening(s); }
   if (W.d !== s.day) {
     for (const e of s.events) if (e.t === 'crisis' && e.tick === s.tick) crisisHit(s, e);
-    for (let n = Math.min(3, s.day - W.d); n > 0; n--) { stepClimateDay(s); stepEconomyDay(s); stepCartsDay(s); stepEntropyDay(s); }
+    for (let n = Math.min(3, s.day - W.d); n > 0; n--) { stepClimateDay(s); stepEconomyDay(s); stepCartsDay(s); stepEntropyDay(s); stepFire.day(s); }
     W.d = s.day;
   }
   return done;

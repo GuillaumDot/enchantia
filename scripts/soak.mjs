@@ -16,6 +16,7 @@ const fail = (msg) => { console.error('ÉCHEC : ' + msg); process.exit(1); };
 function makeWorld() {
   const s = state.createWorldState(seed); collide.installCollide(s, grid.getCell);
   core.populateWorld(s, { name: 'Veilleur' });
+  core.installSim(s); // société, pratique, monde vivant : comme main.startGame
   return s;
 }
 
@@ -59,7 +60,8 @@ while (a.day < d0 + days) {
   if ((a.day - d0) % 10 === 0 || a.day === d0 + days) {
     const r = await save.saveLocalTlv(a); maxSave = Math.max(maxSave, r.size);
     if (r.size >= core.SIM.SAVE_MAX) fail(`sauvegarde de ${r.size} octets au jour ${a.day} (limite ${core.SIM.SAVE_MAX})`);
-    console.log(`jour ${String(a.day).padStart(3)} : ${a.npcCount} êtres, sauvegarde ${(r.size / 1024).toFixed(1)} Ko, ${ms.toFixed(0)} ms par jour, empreinte ${core.worldHash(a).toString(16)}`);
+    let alive = 0; for (let i = 0; i < a.npcCount; i++) if (a.dv.getUint32(i * 64 + 32, true) & 1) alive++;
+    console.log(`jour ${String(a.day).padStart(3)} : ${a.npcCount} êtres dont ${alive} vivants, sauvegarde ${(r.size / 1024).toFixed(1)} Ko, ${ms.toFixed(0)} ms par jour, empreinte ${core.worldHash(a).toString(16)}`);
   }
 }
 const r = await save.saveLocalTlv(a), back = await save.loadLocalTlv(r.bytes);

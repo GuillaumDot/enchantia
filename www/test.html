@@ -95,7 +95,7 @@ const EXPORTS = {
   quest_data: 'QUEST_KINDS CHAINS JOBS targetName placeOf townNear stepDef rewardText goalText offerText endText questInfo',
   quests: 'MAX_QUESTS questLog questOf questHave questReady questCard questOffer acceptQuest turnInQuest abandonQuest trackQuest stepQuests questState', ui_quests: 'renderQuestJournal updateQuestTracker',
   beast_mood: 'TEMPER MOOD fireNear packSize beastTemper isPredator isPrey', eco_hunt: 'HUNT strike stepEcoHunt', needs: 'NEEDS moodOf stepNeeds', npc_react: 'REACT reactOf isFighter stepReactions', relations: 'SIDE REL inParty isFeud sideOf foes joins muster draft aggress provoke noteAttack stillFighting', fight_ai: 'FIGHT fightPlan approach',
-  repute: 'REP DEEDS PLACES soc placeById placeName placeAt reputeOf standing STAND_FR addRepute witnesses known commit deedLine stepRepute stepReputeDay toneFor', justice: 'LAW duesOf wantedLevel stepJustice arrestMenu arrestChoose jailPlayer jailBlocks jailMenu jailChoose stepJusticeDay stepManhunt', household: 'HOME homeOf kidsOf spouseOf proposeTo parishOf weddingBlock weddingAt setHome isHome stepHousehold stepHouseholdDay homeGreet homeChoices homeChoose', fief: 'LAW_FR FLOW_FR myDomains domainNear wageOf bizOf buyBusiness foundDomain employBlock employ dismiss fund supply takeStock fiefView', ashes: 'ASH ASH_FR terror ashStage embargo stepDread stepAshesDay ashLine', society: 'installSociety feedSociety stepSociety stepSocietyDay', interact_social: 'socialChoices socialChoose', ui_society: 'feedSocietyFx socialCss renderRepute', ui_fief: 'renderFief renderHome',
+  repute: 'REP DEEDS PLACES soc placeById placeName placeAt reputeOf standing STAND_FR addRepute witnesses known commit deedLine stepRepute stepReputeDay toneFor', justice: 'LAW duesOf wantedLevel stepJustice arrestMenu arrestChoose jailPlayer jailBlocks jailMenu jailChoose stepJusticeDay stepManhunt', household: 'HOME homeOf kidsOf spouseOf proposeTo parishOf weddingBlock weddingAt setHome ownHome isHome stepHousehold stepHouseholdDay homeGreet homeChoices homeChoose', fief: 'LAW_FR FLOW_FR myDomains domainNear wageOf bizOf buyBusiness foundDomain employBlock employ dismiss fund supply takeStock fiefView', ashes: 'ASH ASH_FR terror ashStage embargo stepDread stepAshesDay ashLine', society: 'installSociety feedSociety stepSociety stepSocietyDay', interact_social: 'socialChoices socialChoose', ui_society: 'feedSocietyFx socialCss renderRepute', ui_fief: 'renderFief renderHome',
   npc_bonds: 'DEEDS TONE opinionOf addOpinion toneOf deedOfDeath witness bondOf townOpinion stepBondsDay greetGift', life_fx: 'lifeToast deedText feedLifeFx',
   audio_synth: 'synthKit SYNTH playSynth', audio_synth_fx: 'FX_SYNTH', audio_life: 'footstepOf humanPitch lifeSound stepLifeAudio', audio_events: 'useSound equipSound craftSound feedSoundEvents interactSound stepSoundPoll wireSoundEvents',
   squad: 'ORDERS STANCES isMate mates orderOf stanceOf selected toggleSelect canAttack giveOrder setStance stepSquad squadPlan', ui_squad: 'openSquad render squadTap squadSelect updateSquadHud',
@@ -1620,8 +1620,9 @@ await test('Loi du corps : le héros a faim, soif, sommeil et froid comme tout l
   assert(!(getNpc(s, p).bitFlags & FL.ALIVE) && s.events.some((e) => e.t === 'death' && e.idx === p && e.why === 'ill'), 'une fièvre grave tue');
   const sick = man(s, 40, 40); B.catchIll(s, sick, 1, 9); setNpc(s, sick, { hp: 1 }); s.minute += 60; B.stepBody(s); assert(getNpc(s, sick).bitFlags & FL.ALIVE, 'hors-champ, un habitant ne meurt pas de maladie');
   // froid : l'hiver dehors la nuit, le feu réchauffe ; hors hiver le froid ne tue pas le héros
-  s = mk(83); p = s.playerIdx; s.season = 1; s.weather = 4; s.minute = 23 * 60; B.stepBody(s); const c1 = getNpc(s, p).cold;
-  assert(c1 >= 20 && B.exposure(s) === 30, 'nuit de neige : le froid monte (' + c1 + ')');
+  s = mk(83); p = s.playerIdx; s.day = 26; s.season = 1; s.weather = 4; s.minute = 23 * 60; B.stepBody(s); const c1 = getNpc(s, p).cold; // jour 26 : le cœur de l'hiver (climate.js : le corps lit le même thermomètre que l'almanach)
+  assert(c1 >= 20 && B.exposure(s) >= 26 && B.exposure(s) <= 32, 'nuit de neige : le froid monte (' + c1 + ', ' + B.exposure(s) + ')');
+  { const q = mk(831); q.weather = 0; q.day = 10; q.minute = 15 * 60; const summer = B.exposure(q); q.day = 19; q.minute = 3 * 60; const frost = B.exposure(q); q.day = 26; q.minute = 15 * 60; const noon = B.exposure(q); q.minute = 3 * 60; assert(summer === 0 && frost >= 6 && frost < noon && noon >= 9 && noon <= 16 && B.exposure(q) >= 18 && B.exposure(q) <= 23, 'un seul froid : été 0, gel d\'arrière-saison ' + frost + ', midi d\'hiver ' + noon + ', nuit d\'hiver ' + B.exposure(q)); }
   s.structures.push({ uid: 9001, kind: 'campfire', x: 1, y: 0, hp: 1, max: 1, broken: false }); s.minute += 60; B.stepBody(s); assert(getNpc(s, p).cold === 0 && B.shelterOf(s, 0, 0) === 2, 'près du feu : réchauffé');
   // escouade : la recrue mange dans les sacs, réclame, puis s'en va
   s = mk(84); p = s.playerIdx; const r = man(s, 1, 0, { follow: 1 }, { faction: 0, bitFlags: 0, hunger: 100, loyalty: 120 });
@@ -2185,6 +2186,72 @@ await test('Monde vivant : île, gel et traces, économie matérielle, attelages
   W.populateWild(s, 30, 96); H.populateHerds(s, 30, 96); const sv = await M.save.saveLocalTlv(s), bk = await M.save.loadLocalTlv(sv.bytes);
   assert(sv.bytes.length < 90 * 1024, 'sauvegarde ' + sv.bytes.length + ' octets'); assert(bk.w && bk.w.carts.length === s.w.carts.length && bk.w.deeds[k2] && bk.w.eco.t[T1.id].g.length === 12 && bk.w.cl.ice === s.w.cl.ice && bk.w.purse[0] === s.w.purse[0], 'monde vivant restauré');
   M.collide.installCollide(bk, G.getCell); WT.installWorld(bk); assert(bk.w.carts.length === s.w.carts.length && bk.npcCount === s.npcCount, 'reprise : pas de second peuplement');
+});
+await test('Harmonisation 74-79 : un seul cœur, un seul feu au sol, acte de propriété et foyer, héritier inconnu, une cloche à l\'aube, fenêtres à pages', async () => {
+  const SC = await import(SRC + 'sim_core.js'), PR = await import(SRC + 'practice.js'), SO = M.society, RP = M.repute, HH = M.household, EN = M.entropy, FI = M.fire, K = M.combat_chem, G = M.grid, ST = M.settlement, I = M.interiors;
+  // un seul cœur : ce que les six fils font tourner vit dans sim_core (donc aussi sous Node) ; main.js délègue
+  const main = await src('main'), core = await src('sim_core');
+  for (const f of ['stepVitals', 'stepSociety', 'stepSocietyDay', 'stepWorld', 'chemStep', 'healBodies', 'featDay', 'installSociety', 'installProgress', 'installWorld']) assert(new RegExp('\\b' + f + '\\(').test(core) && !new RegExp('\\b' + f + '\\(').test(main), f + ' : dans le cœur, pas dans main');
+  const E = (e) => ({ perks: [], traits: [], inv: {}, gear: { weapon: 'fists', armor: null }, spells: {}, points: 0, ...e });
+  const mk = (seed) => { const s = createWorldState(seed); M.collide.installCollide(s, G.getCell); SC.populateWorld(s, { name: 'Aldric' }); SC.installSim(s); SC.installSim(s); return s; };
+  let s = mk(7), p = s.playerIdx;
+  assert(s.simOn && s.soc && s.w && s.w.carts.length && s.taps.filter((f) => f === SO.feedSociety).length === 1 && s.taps.filter((f) => f === PR.feedPractice).length === 1, 'installSim : société, pratique et monde vivant posés une seule fois');
+  for (let k = 0; k < 30; k++) { SC.simTick(s); M.state.drainSimEvents(s); } assert(SC.worldCheck(s) === '', 'le cœur tourne : ' + SC.worldCheck(s));
+  // acte de propriété : un événement à lui (« deed » reste l'acte de renommée de repute.js) ; la première maison achetée devient le foyer
+  const T1 = ST.SETTLEMENTS.find((t) => t.r > 0 && (t.lots || []).filter((l) => l.kind === 'house' && !l.loc).length >= 2), free = T1.lots.filter((l) => l.kind === 'house' && !l.loc);
+  const empty = (s, l) => { const k = EN.lotKey(l); for (let i = 0; i < s.npcCount; i++) if (s.ext[i] && s.ext[i].house && s.ext[i].house[0] * 4096 + s.ext[i].house[1] === k) delete s.ext[i].house; return k; };
+  const k1 = empty(s, free[0]), k2 = empty(s, free[1]), at1 = [Math.round(free[0].x), Math.round(free[0].y)];
+  setNpc(s, p, { copper: 5000, gridX: at1[0], gridY: at1[1] + 1 }); M.state.drainSimEvents(s);
+  assert(EN.buyDeed(s, p, k1).ok && s.events.some((e) => e.t === 'title_deed' && e.idx === p) && !s.events.some((e) => e.t === 'deed'), 'acte signé : événement title_deed');
+  M.state.drainSimEvents(s); assert(String(RP.soc(s).own) === String(at1) && !HH.homeOf(s), 'la maison est à lui (pas encore de foyer : personne ne l\'y attend)');
+  const w = spawn(s, { gridX: at1[0] + 6, gridY: at1[1], faction: 1, bitFlags: FL.CIVIL, ageLife: 3, level: 2, hp: 80, maxHp: 80 }); s.ext[w] = E({ town: T1.id, cls: 3, sex: 1, house: [at1[0] + 6, at1[1]], home: [at1[0] + 6, at1[1]], affection: { [p]: 80 } });
+  assert(HH.proposeTo(s, p, w).ok, 'fiançailles'); s.ext[w].wed = s.day; s.minute = 600; const wd = HH.weddingAt(s, p, at1[0], at1[1] + 1);
+  assert(wd.ok && String(HH.homeOf(s).h) === String(at1) && String(s.ext[w].house) === String(at1), 'noce : on s\'installe dans la maison achetée, pas chez le conjoint : ' + wd.text);
+  assert(EN.buyDeed(s, p, k2).ok, 'un second acte'); M.state.drainSimEvents(s); assert(String(RP.soc(s).own) === String(at1) && String(HH.homeOf(s).h) === String(at1), 'la première maison reste le foyer');
+  // dans l'autre ordre : marié chez le conjoint, puis un acte -> la famille emménage
+  s = mk(8); p = s.playerIdx; const T2 = ST.SETTLEMENTS.find((t) => t.r > 0 && (t.lots || []).some((l) => l.kind === 'house' && !l.loc)), l2 = T2.lots.find((l) => l.kind === 'house' && !l.loc), k3 = empty(s, l2), at2 = [Math.round(l2.x), Math.round(l2.y)];
+  const w2 = spawn(s, { gridX: at2[0] + 6, gridY: at2[1], faction: 1, bitFlags: FL.CIVIL, ageLife: 3, level: 2, hp: 80, maxHp: 80 }); s.ext[w2] = E({ town: T2.id, cls: 3, sex: 1, house: [at2[0] + 6, at2[1]], home: [at2[0] + 6, at2[1]] });
+  HH.setHome(s, w2); assert(String(HH.homeOf(s).h) === String([at2[0] + 6, at2[1]]), 'foyer chez le conjoint');
+  setNpc(s, p, { copper: 5000 }); M.state.drainSimEvents(s); assert(EN.buyDeed(s, p, k3).ok, 'acte'); M.state.drainSimEvents(s);
+  assert(String(HH.homeOf(s).h) === String(at2) && String(s.ext[w2].house) === String(at2) && HH.homeOf(s).sp === w2, 'acte signé : la famille emménage');
+  // succession : l'enfant garde la moitié du nom, l'inconnu n'est connu de personne ; la maison reste à la lignée
+  RP.addRepute(s, T2.id, 40, 20); SO.feedSociety(s, [{ t: 'succession', from: p, to: w2, tie: 'child' }]); assert(RP.reputeOf(s, T2.id).e === 20 && RP.reputeOf(s, T2.id).c === 10 && !HH.homeOf(s) && String(RP.soc(s).own) === String(at2), 'héritier du sang : demi-renommée, maison gardée');
+  SO.feedSociety(s, [{ t: 'succession', from: p, to: w2, tie: 'stranger' }]); assert(RP.reputeOf(s, T2.id).e === 0 && RP.reputeOf(s, T2.id).c === 0 && !(RP.soc(s).k | 0), 'héritier inconnu : ni estime ni crainte');
+  // un seul feu au sol : la chimie de combat garde ses cases (durée, bulle), le feu du monde ne les vieillit ni ne les propage
+  const f = createWorldState(11); f.rng = () => 0; f.weather = 0; f.minute = 601; for (let y = 2; y <= 26; y++) for (let x = 2; x <= 26; x++) G.setCell(f.grid, x, y, 0);
+  const e0 = f.grid.edits.size; assert(K.putEl(f, 8, 8, K.EL.OIL, 40) && K.ignite(f, -1, 5, 5), 'flaque d\'huile et brandon dans l\'herbe');
+  for (let k = 0; k < 5; k++) { f.minute++; FI.stepFire(f); }
+  let stray = 0; for (let y = 2; y <= 26; y++) for (let x = 2; x <= 26; x++) if (FI.burningAt(f, x, y) && !(x === 5 && y === 5)) stray++;
+  assert((G.getCell(f.grid, 8, 8) >>> 24) === 40 && K.elAt(f, 5, 5) === K.EL.FIRE && !stray && f.grid.active.size === 2, 'le pas du feu du monde ne touche pas aux cases de la chimie (' + stray + ' flammes en trop)');
+  for (let k = 0; k < 4; k++) K.chemStep(f); f.tick += K.CHEM.scorch + 1; for (let k = 0; k < 45; k++) K.chemStep(f); assert(f.chem.size === 0 && f.grid.edits.size === e0, 'la chimie rend son sol, la sauvegarde ne grossit pas');
+  assert(FI.igniteCell(f, 20, 20), 'un feu d\'herbe du monde'); f.minute++; FI.stepFire(f); let wild = 0; for (let y = 17; y <= 23; y++) for (let x = 17; x <= 23; x++) if (FI.burningAt(f, x, y)) wild++; assert(wild >= 2, 'lui court toujours au vent et de proche en proche : ' + wild);
+  // défaut trouvé par la simulation de 100 jours (un feu d'herbe en pleine sécheresse = 20 000 cases, 250 Ko) : l'herbe brûlée n'entre pas dans la sauvegarde, et repousse après la pluie
+  const d = createWorldState(7); d.rng = () => 0; d.weather = 0; d.minute = 600; let gx = null;
+  const dryGrass = (x, y) => { const v = G.getCell(d.grid, x, y); return (v & 15) === 0 && !((v >> 4) & 7) && ((v >> 7) & 7) < 4 && !((v >> 20) & 1); };
+  for (let x = 60; x < 140 && !gx; x++) for (let y = 0; y < 40 && !gx; y++) { let ok = true; for (let dy = -2; dy <= 2 && ok; dy++) for (let dx = -2; dx <= 2 && ok; dx++) ok = dryGrass(x + dx, y + dy); if (ok) gx = [x, y]; } // une vraie prairie sèche
+  const g0 = G.getCell(d.grid, gx[0], gx[1]), n0 = d.grid.edits.size; assert(FI.igniteCell(d, gx[0], gx[1]), 'herbe sèche en feu');
+  for (let k = 0; k < 12; k++) { d.minute++; FI.stepFire(d); } d.weather = 2; for (let k = 0; k < 12 && d.grid.active.size; k++) { d.minute++; FI.stepFire(d); } d.weather = 0;
+  const burnt = d.grid.edits.size - n0; assert(burnt >= 8 && !d.grid.active.size && d.wt.scorch.size === burnt && (G.getCell(d.grid, gx[0], gx[1]) & 15) === 1, 'le feu a couru puis la pluie l\'a éteint : ' + burnt + ' cases roussies');
+  const sv = await M.save.saveLocalTlv(d), bk = await M.save.loadLocalTlv(sv.bytes); assert(bk.grid.edits.size === n0, 'rien de brûlé dans la sauvegarde (' + bk.grid.edits.size + ')');
+  M.climate.worldOf(d).cl.dry = 6; d.day++; assert(FI.stepFire.day(d) === 0 && d.wt.scorch.size === burnt, 'tant que dure la sécheresse, le sol reste noir');
+  d.w.cl.dry = 0; let days = 0; while (d.wt.scorch.size && days++ < 30) { d.day++; FI.stepFire.day(d); }
+  assert(days >= 2 && days < 30 && d.grid.edits.size === n0 && G.getCell(d.grid, gx[0], gx[1]) === g0, 'après la pluie l\'herbe repousse en ' + days + ' jours');
+  // prison : le temps de geôle passe par la loi commune (rest.passTime) ; une seule cloche à l'aube ; un seul poids pour les pièces
+  const jus = await src('justice'), wfx = await src('world_fx'), inv = await src('inventory'), mac = await import(SRC + 'audio_macro.js');
+  assert(/passTime\(/.test(jus) && !/from '\.\/life\.js'/.test(jus), 'geôle : passTime');
+  assert(/e\.k !== 'dawn'/.test(wfx) && mac.bellHour(6) && !mac.bellHour(21), 'aube : clocher lointain seul ; couvre-feu : glas du bourg');
+  assert(/coinGrams\(/.test(inv) && !/BODY\.coin/.test(inv), 'poids des pièces : money.js');
+  // fenêtres : quatre, cinq onglets au plus, les écrans des fils rangés en pages (un seul geste depuis un établi ou un autel)
+  const menus = await src('ui_menus'); for (const a of ['disc', 'repute', 'forge', 'alchemy', 'circle', 'almanac']) assert(new RegExp('\\b' + a + ": \\['character', \\d, \\d\\]").test(menus), 'raccourci ' + a);
+  if (HAS_DOM) {
+    const U = await import(SRC + 'ui_menus.js'), app = { state: s, pauseGpuForMenu() {} };
+    for (const [a, n, on] of [['disc', 3, 'Disciplines'], ['repute', 3, 'Renommée'], ['forge', 4, 'Forge'], ['alchemy', 4, 'Alchimie'], ['circle', 4, 'Cercle'], ['almanac', 2, 'Almanach']]) {
+      const win = U.openWindow(app, a), bar = win.body.querySelector('.win-pages');
+      assert(bar && bar.children.length === n && bar.querySelector('.on').textContent === on && win.tabs.children.length <= 5 && win.body.querySelector('.win-page').children.length > 0, 'page ' + a);
+    }
+    for (const k of ['character', 'map', 'kin', 'sys']) assert(U.openWindow(app, k).tabs.children.length <= 5, 'fenêtre ' + k);
+    U.openWindow(app, null);
+  }
 });
 const ok = results.filter((r) => r[0]).length;
 const lines = results.map((r) => (r[0] ? '✅ ' : '❌ ') + r[1] + (r[2] ? '\n   ' + r[2] : ''));
