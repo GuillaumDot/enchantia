@@ -221,7 +221,7 @@ ALL.push('gfx_cloth', 'gfx_surface'); Object.assign(EXPORTS, { gfx_cloth: 'REGIO
     ghost_mind: 'MOOD MOOD_FR moodWord REACH SIGHT moodOf ruinTemper npcMood sightOf faithGain shows leash',
     ghost_hunt: 'murderers stepProwl spectreBounty spectreGone',
     ruin_plan: 'RUIN FALL VIOLENT ruinKind ruinFall toLocal toWorld planAt ruinCode ruinSpots ruinProps',
-    ruin_past: 'GHOST_KIND NEED GHOST_FR dirWord nearTown pastOf ruinList ruinById ruinAt ruinsNear ruinDiscs atName pastLine pastTale rumorOf',
+    ruin_past: 'GHOST_KIND NEED GHOST_FR dirWord nearTown pastOf ruinList ruinById ruinAt ruinsNear ruinDiscs atName pastLine pastTale rumorOf ruinLine',
     ghosts: 'GH G ST BIT ghostsOf liveGhosts isGhost ghostById seedOf ruinGhostOf ghostTap banish appease cacheTaken lootRuin moodOfRec reachOf stepGhosts ghostHit',
     ghost_talk: 'ghostName bloodPrice ghostStory findGhostAction useGhost ghostCauses', gfx_ghost: 'stepGhostGfx', ghost_fx: 'feedGhostFx' }); CORE.push('ghost_talk'); ALL.push('ghost_talk', 'gfx_ghost', 'ghost_fx'); }
 // <<< ruines et fantômes
@@ -2812,7 +2812,8 @@ await test('Objets : les habitants savent s\'il faut le bouger et s\'ils le peuv
   run(s, 20, (e) => { if (e.t === 'obj_react') said4.push(e.kind); });
   assert(r.st === 'moved' && !Mv.objById(s, q.o.id).away && said4.includes('thanks') && B.opinionOf(s, k.who) === op + 3 && !s.wt.haul.jobs.size && !Ha.haulOf(s, k.who), 'remis ensemble : merci, +3');
   // 5. point de branchement de la propriété réelle
-  Ha.keeperOf.hook = () => ({ who: -1, town: 0, kind: 'self' }); assert(Ha.keeperOf(s, q.o).kind === 'self'); Ha.keeperOf.hook = null; assert(Ha.keeperOf(s, q.o).kind === 'person', 'keeperOf.hook');
+  const hk = Ha.keeperOf.hook; s.wt.haul.keep.clear(); Ha.keeperOf.hook = () => ({ who: -1, town: 0, kind: 'self' }); assert(Ha.keeperOf(s, q.o).kind === 'self'); s.wt.haul.keep.clear(); Ha.keeperOf.hook = null; assert(Ha.keeperOf(s, q.o).kind === 'person', 'keeperOf.hook'); Ha.keeperOf.hook = hk; s.wt.haul.keep.clear();
+  assert(/ownerOf\(s, \{ x: o\.hx, y: o\.hy \}\)/.test(await src('haul')), 'branché sur la propriété réelle (owner.js)');
 });
 // <<< tests objets
 // >>> tests grimpe
@@ -3476,6 +3477,35 @@ await test('Transitions et langage du corps : la caméra suit l\'importance et l
   const fx = await src('fx_router'), ia = await src('interact_fx'), hp = await src('human_pose'), nl = await src('npc_life');
   assert(/feedBodyFx\(app, ev\)/.test(fx) && /stepTalkBody\(app, dt, talking\)/.test(ia) && /u\.gzC/.test(hp) && /gazeStep\(/.test(nl) && /u\.tkT > 0/.test(nl), 'branchements : témoins, dialogue, buste, regard');
 });
+// >>> tests harmonisation 85-96
+await test('Harmonisation 85-96 : une balance, un propriétaire, un payeur, une tenue, un complot, une parole', async () => {
+  const SC = await import(SRC + 'sim_core.js'), Cs = await import(SRC + 'climb_site.js'), Hf = M.heft, Ha = M.haul, OF = M.outfit, Q = await import(SRC + 'quests.js'), WQ = M.world_quests, Z = M.causes, RP = M.ruin_past, EC = M.economy;
+  const s = createWorldState(7); M.collide.installCollide(s, M.grid.getCell); SC.populateWorld(s, { name: 'Veilleur' }); SC.installSim(s);
+  // une seule balance : la grimpe pèse comme heft.js ; le rangement suit le vrai propriétaire (owner.js)
+  for (let i = 0; i < s.npcCount; i += 37) assert(Cs.massOf(s, i) === Hf.loadedKg(s, i), 'poids de ' + i);
+  assert(/keeperOf\.hook = \(s, o\) => \{ const w = ownerOf/.test(await src('haul')), 'keeperOf branché sur ownerOf');
+  // une tenue de son état pour tous ceux qui naissent après le peuplement : roi, Garde royale, ermite, éclaireurs
+  const role = (i) => M.npc_look.npcRole(getNpc(s, i), s.ext[i]); let king = 0, royal = 0;
+  for (let i = 0; i < s.npcCount; i++) { const e = s.ext[i], k = OF.kitOf.gear(s, i); if (!e || !k || !(getNpc(s, i).bitFlags & FL.ALIVE)) continue;
+    assert(OF.kitOf.same(e.gear, k), 'tenue de son état : ' + role(i) + ' ' + JSON.stringify(e.gear)); if (role(i) === 'king') king++; if (e.unit === 0) { royal++; assert(e.gear.weapon === 'spear_steel', 'acier du roi'); } }
+  assert(king === 1 && royal >= 2 && s.ext[M.crown.kingOf(s)].gear.armor === 'plate_steel', 'le roi en plates, sa garde en acier');
+  // un seul payeur par quête : besoin du monde = questPay ; étape de métier = payOut ; les vivres remis entrent une fois au stock
+  const qs = await src('quests'), wq = await src('world_quests');
+  assert(/q\.w\) \{ q\.reward = questPay/.test(qs) && /else q\.reward = payOut/.test(qs) && !/t\.g\[2\] \+= q\.n/.test(wq) && /takeIn\(s, i, k, t\)/.test(qs), 'payeur unique, dépôt unique');
+  const T = EC.townOf(s, 0), hu = (() => { for (let i = 0; i < s.npcCount; i++) if (s.ext[i] && s.ext[i].town === 0 && role(i) !== 'child' && !(getNpc(s, i).bitFlags & (FL.BEAST | FL.PLAYER))) return i; return -1; })();
+  const meat = EC.GOODS.indexOf('meat'), q = { giver: getNpc(s, hu).entityId, idx: hu, role: role(hu), key: 'meat', n: 4, reward: 20, done: false, day: s.day, kind: 'fetch', ch: 0, have: 0, w: 'food:0', pay: 'town', town: 0 };
+  s.quests = [q]; s.ext[s.playerIdx].inv.meat = 4; const g0 = T.g[meat], c0 = getNpc(s, s.playerIdx).copper; Q.turnInQuest(s, hu);
+  assert(q.done && Math.abs(T.g[meat] - g0 - 4 * EC.marketReport.units('meat')) < 1e-6 && getNpc(s, s.playerIdx).copper === c0 + q.reward, `vivres remis une fois : ${g0} -> ${T.g[meat]}`);
+  // un seul complot contre le roi : les Écorcheurs du royaume sont le repaire retranché des causes
+  const hold = Z.causesOf(s).filter((c) => c.kind === 'hold'); assert(hold.length === 1 && hold[0].plot === 'king' && /Écorcheurs/.test(hold[0].line), 'repaire retranché : ' + hold.map((c) => c.line));
+  // la parole : les ruines se racontent au bourg voisin, les répliques sur les blessures du héros viennent de la parole des PNJ
+  let told = 0; for (let t = 0; t < 14; t++) if (RP.ruinLine(s, t)) told++; assert(told >= 1 && RP.ruinLine(s, 999) === '', 'ruine voisine racontée');
+  assert(/talkNotice\.wound\(s, e\.by, k\)/.test(await src('gfx_wounds')) && /ruin_past: \['ruinLine'\]/.test(await src('talk_links')), 'répliques et ruines branchées sur la parole');
+  assert(/\$\{why\('pack'\)\}/.test(wq) && /townPlight\(s, id\)/.test(wq), 'quêtes de bandes et de meutes : la cause réelle dite');
+  assert(/gu\.uSwirl\.value = 0\.8; \/\//.test(await src('gfx_atmos')), 'lucioles : la ligne n\'est plus avalée par un commentaire');
+  assert(SC.worldCheck(s) === '', SC.worldCheck(s));
+});
+// <<< tests harmonisation 85-96
 const ok = results.filter((r) => r[0]).length;
 const lines = results.map((r) => (r[0] ? '✅ ' : '❌ ') + r[1] + (r[2] ? '\n   ' + r[2] : ''));
 globalThis.__RESULTS__ = { ok, total: results.length, lines };

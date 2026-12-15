@@ -2,10 +2,10 @@
 // pleine du monde devient une « prise » : hauteur réelle en mètres (celle du modèle dessiné), difficulté de la paroi, ce qu'on
 // trouve en haut (hold : on s'y tient sans effort), ce qu'elle porte (cap, en kg : la branche, le chaume, la ruine cèdent sous
 // trop de poids) et sheer : la pierre de taille haute (courtine, tour, temple) n'offre aucune prise, seul ce qui vole la franchit.
-// Deux lectures sont isolées ici pour les fils voisins : groundAt (relief : hauteur du sol d'une case) et massOf (poids d'un être
-// chargé ; même sens que heft.loadedKg du fil « objets déplaçables », à brancher à la fusion).
+// Deux lectures viennent des fils voisins : groundAt (relief : hauteur du sol d'une case) et massOf (heft.loadedKg, poids d'un être chargé).
 import { MATH_CAPS } from './data_world.js';
 import { getNpc } from './state.js';
+import { loadedKg } from './heft.js';
 import { getCell } from './grid.js';
 import { sampleBiome, treeSpecies } from './biome.js';
 import { featAt, FEAT } from './biome_feat.js';
@@ -33,7 +33,6 @@ const ROOF = { shack: [2.3, 1.1, 110], cottage: [2.6, 1.15, 120], farm: [2.6, 1.
 const TIER = [0.84, 0.96, 1.1];
 const PROP = [[/fence/, 1.1], [/barrel|crate|tomb/, 1], [/woodpile|cart|log|bench|anvil/, 1.3], [/stall/, 2.4], [/well|shrine|brazier|barricade/, 1.8], [/pillar|ruin/, 2.2]];
 const TREE = [[4.4, 95, 0.8], [4.4, 150, 0.8], [3, 50, 1]]; // par essence (0 résineux, 1 feuillu, 2 mort) : hauteur du modèle, charge d'une branche (kg), difficulté
-const KG = { wolf: 45, boar: 90, bear: 260, stag: 150, wyrm: 900, cow: 500, horse: 450, pig: 120, sheep: 60, goat: 50, chicken: 2, eel: 3 }, WILD = ['wolf', 'boar', 'bear', 'stag'];
 export const cellKey = (x, y) => (((x & 0xffff) << 16) | (y & 0xffff)) >>> 0;
 const K = cellKey;
 const hc = (x, y, k) => { let h = (x * 374761393 + y * 668265263 + k * 2246822519) | 0; h = Math.imul(h ^ (h >>> 13), 1274126177); return ((h ^ (h >>> 16)) >>> 0) / 4294967296; }; // même tirage que gfx_flora : la hauteur lue est celle de l'arbre dessiné
@@ -47,13 +46,8 @@ const mk = (k, h, grip, hold, cap, sheer) => ({ k, fr: SITE_FR[k], h: Math.round
 // terrasses de la grille (0,9 m par cran). Sans relief branché, aucune falaise : les terrasses se montent à pied.
 export function groundAt(s, x, y) { if (s.heightAt) return s.heightAt(x, y); const v = cell(s, x, y); return (v & 15) === 4 ? 0 : 0.1 + ((v >> 12) & 3) * 0.9; }
 
-// Poids d'un être chargé, en kg : son corps (gras, muscle) et tout ce qu'il porte. Une bête : le poids de son espèce.
-export function massOf(s, i, n = getNpc(s, i, N)) {
-  const e = s.ext[i];
-  if (n.bitFlags & FL.BEAST) return Math.round((KG[(e && e.kind) || WILD[n.beastVar & 3]] || 80) * (0.7 + 0.15 * Math.min(2, n.stage | 0)));
-  const kid = (n.ageLife & 7) < 2 ? 0.5 : 1;
-  return Math.round((46 + (n.bodyFat | 0) * 0.17 + (n.bodyFitness | 0) * 0.1) * kid + (n.carryGrams | 0) / 1000);
-}
+// Poids d'un être chargé, en kg : une seule balance pour tous, celle de heft.js (corps, graisse, muscle, charge ; bête : son espèce).
+export function massOf(s, i) { return loadedKg(s, i); }
 
 // Mollesse du sol où l'on tombe (facteur sur les dégâts) : neige, labour, boue amortissent ; roche et pavé cassent.
 export function landing(s, x, y) {

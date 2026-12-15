@@ -3,7 +3,7 @@
 // remplit en dépouillant les attelages qui passent à son point d'embuscade (vrais biens de la charrette : vivres, pièces, marchandises
 // qu'elle écoule ensuite à moitié prix dans un bourg qui ne la connaît pas) ou en rançonnant la nuit un hameau sans muraille. Trop de
 // jours le ventre vide : elle change de route, ses hommes désertent (ils rentrent chez eux ou mendient). Le repaire retranché des
-// Loups-Gris (k 'hold') ne détrousse personne : il vit de la dîme des bandes, recueille leurs déserteurs et en veut au roi (r.p).
+// Écorcheurs (k 'hold') ne détrousse personne : il vit de la dîme des bandes, recueille leurs déserteurs et en veut au roi (r.p).
 // La pègre d'une ville (k 'gang') : des habitants sans le sou qui volent la nuit le grenier et les bourses du bourg.
 import { MATH_CAPS } from './data_world.js';
 import { getNpc, setNpc, hash2D } from './state.js';

@@ -23,7 +23,7 @@ const ORIGINS = ['ruin', 'hunger', 'banned'];
 function kindOf(s, g, e) { // nature de la cause d'un groupe vivant (null : bétail d'une ferme, attelage, habitants d'un bourg)
   if (g.farm !== undefined) return null;
   if (!g.hum) return e.boss || e.kind === 'wyrm' || e.kind === 'eel' ? 'apex' : e.kind ? null : g.sp === 'wolf' ? 'pack' : g.sp === 'bear' ? 'bear' : 'herd';
-  if (g.host) return e.site === 'loupsgris' ? 'hold' : 'band';
+  if (g.host) return e.site === 'ecorcheurs' ? 'hold' : 'band'; // les Écorcheurs complotent contre le roi (unrest.js) : un seul repaire retranché
   return e.site === 'ermitage' || e.hermit ? 'hermit' : e.town === undefined ? 'camp' : null;
 }
 

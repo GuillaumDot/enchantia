@@ -139,3 +139,10 @@ export function rumorOf(p, from) { // ce qu'on raconte à la taverne d'un bourg 
   const what = k ? `le spectre ${/^[AEIOUYÉÈH]/i.test(k.n) ? 'd\'' : 'de '}${k.n} égorge qui s'y arrête` : g.kind === GHOST_KIND.WARDEN ? 'les morts de la garnison montent encore la garde' : g.kind === GHOST_KIND.WAILING ? (g.sx ? 'une femme' : 'un homme') + ' pleure entre les tombes' : g.kind === GHOST_KIND.REVENANT ? 'un mort sans sépulture rôde, la rage au ventre' : 'une âme en peine cherche sa tombe';
   return `On dit qu'${d ? d + ', ' : ''}${atName(p)}, quand vient la nuit, ${what}.`;
 }
+// Pour la parole des PNJ (talk_links.js) : la ruine la plus proche du bourg town (60 cases), telle qu'on la raconte là-bas :
+// la rumeur de ses morts s'ils errent encore, sinon son passé. '' s'il n'y en a pas.
+export function ruinLine(s, town) {
+  const T = SETTLEMENTS.find((x) => x.id === town); if (!T) return '';
+  const p = ruinsNear((s.grid ? s.grid.seed : s.seed) >>> 0, T.x, T.y, 60)[0]; if (!p) return '';
+  return rumorOf(p, T) || pastLine(p);
+}

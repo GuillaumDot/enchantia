@@ -17,6 +17,7 @@ import { inParty } from './relations.js';
 import { reactOf } from './npc_react.js';
 import { MOVE, objById, displaced, canRest, shift, kgOf, crew } from './movables.js';
 import { HEFT, objInfo, effort, gripOf, strain, forceOf } from './heft.js';
+import { ownerOf } from './owner.js';
 
 const FL = MATH_CAPS.FLAGS, N = {}, P = {}, NEAR = MATH_CAPS.NEAR_M / MATH_CAPS.CELL_M, D4 = [[1, 0], [-1, 0], [0, 1], [0, -1]];
 const BUSY = FL.PLAYER | FL.COMBAT | FL.PRISON | FL.FLEE | FL.DEAD | FL.CARCASS | FL.ASLEEP | FL.BEAST;
@@ -33,12 +34,12 @@ const fit = (s, i) => (getNpc(s, i, N).bitFlags & (FL.ALIVE | BUSY)) === FL.ALIV
 function say(s, kind, idx, o, to = -1) { const H = st(s), key = kind + idx; if ((H.said[key] | 0) > s.tick) return; H.said[key] = s.tick + 80; s.events.push({ t: 'obj_react', kind, idx, id: o.id, k: o.k, x: o.x, y: o.y, to, tick: s.tick }); }
 
 // Qui tient à cet objet ? { who (habitant, -1 sinon), town, kind : self (à toi) | person | town (bien commun) | none (à personne) }.
-// Jugé sur les lieux, une fois par jour. keeperOf.hook(s, o) passe avant s'il rend quelque chose : branchement de la propriété réelle (owner.js).
+// Jugé sur les lieux, une fois par jour. keeperOf.hook(s, o) passe avant s'il nomme quelqu'un : la propriété réelle (owner.js).
 export function keeperOf(s, o) {
-  const hook = keeperOf.hook && keeperOf.hook(s, o); if (hook) return hook;
   const H = st(s), c = H.keep.get(o.id); if (c && c.day === s.day) return c;
-  const tn = placeAt(o.hx, o.hy), own = s.soc && s.soc.own; let out = null;
-  if (o.st) { const w = o.st.owner; out = w >= 0 && w !== s.playerIdx ? { who: w, town: tn, kind: 'person' } : { who: -1, town: tn, kind: w === s.playerIdx ? 'self' : 'none' }; }
+  const tn = placeAt(o.hx, o.hy), own = s.soc && s.soc.own, hook = !o.st && keeperOf.hook ? keeperOf.hook(s, o) : null; let out = null;
+  if (hook) out = { who: hook.who, town: hook.town ?? tn, kind: hook.kind };
+  else if (o.st) { const w = o.st.owner; out = w >= 0 && w !== s.playerIdx ? { who: w, town: tn, kind: 'person' } : { who: -1, town: tn, kind: w === s.playerIdx ? 'self' : 'none' }; }
   else if (own && cheb(own[0], own[1], o.hx, o.hy) <= 2) out = { who: -1, town: tn, kind: 'self' };
   else {
     let best = -1, bd = HAUL.own + 1;
@@ -53,7 +54,7 @@ export function keeperOf(s, o) {
   }
   out.day = s.day; H.keep.set(o.id, out); return out;
 }
-keeperOf.hook = null;
+keeperOf.hook = (s, o) => { const w = ownerOf(s, { x: o.hx, y: o.hy }); return w.kind === 'person' || w.kind === 'self' ? w : null; }; // le vrai propriétaire du lieu (owner.js) ; sinon le voisin le plus proche
 
 // Faut-il le bouger ? 0 non (à sa place, à toi, à personne, ou rangé là faute de mieux) ; 1 il n'est pas à sa place et quelqu'un y
 // tient ; 2 il gêne le passage (rue, route, porte de ville, seuil d'une maison) : le premier habitant valide s'en charge.

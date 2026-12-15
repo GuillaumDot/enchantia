@@ -8,9 +8,10 @@ import { getNpc, hash2D } from './state.js';
 import { marksOf, limpOf, hourOf, MARK } from './wounds.js';
 import { markView } from './gfx_marks.js';
 import { showBark } from './npc_barks.js';
+import { talkNotice } from './npc_talk.js';
 
 const FL = MATH_CAPS.FLAGS, N = {}, M = {}, _b = new THREE.Box3(), _q = new THREE.Box3(), _s = new THREE.Vector3(), _c = new THREE.Vector3();
-export const LINES = Object.freeze({ // répliques provisoires : le fil des dialogues peut les remplacer (clé = genre de réaction)
+export const LINES = Object.freeze({ // répliques de repli (clé = genre de réaction) : sur le héros, la parole des PNJ passe d'abord (SEEN)
   suspect: ['Halte. D\'où vient ce sang ?', 'Ce sang-là n\'est pas le tien. Explique-toi.', 'Un mort aujourd\'hui, et te voilà couvert de sang…'],
   blood_guard: ['Du sang sur tes habits. Je t\'ai à l\'œil.', 'Va te laver avant de traîner en ville.', 'Pas d\'histoires ici, compris ?'],
   heal: ['Ne bouge pas, je te panse.', 'Que la flamme referme cette plaie.'],
@@ -79,13 +80,20 @@ export function stepWoundFx(app, dt) {
   return k;
 }
 
+// Réaction -> ce qui se voit (wound_seen.js) : la réplique vient alors de la parole des PNJ (npc_talk.talkNotice.wound), au ton du
+// métier de celui qui parle. La peur, le soin, la proie gardent leur réplique : c'est la réaction elle-même qui parle.
+const SEEN = { suspect: ['other'], blood_guard: ['blood', 'stain'], worry: ['cut', 'blood'], guard_care: ['cut', 'band'], heal_call: ['cut'], limp: ['limp'], scar: ['scar'], rags: ['torn'] };
+function lineOf(s, e, pool) {
+  if (e.idx === s.playerIdx) for (const k of SEEN[e.k] || []) { const t = talkNotice.wound(s, e.by, k); if (t) return t; }
+  return pool[(hash2D(e.by, e.tick | 0, 11) >>> 0) % pool.length];
+}
 // Chaque lot d'événements du cœur (main.onEvents) : répliques de ceux qui remarquent, cicatrices et soins du héros.
 export function feedWoundFx(app, ev) {
   const s = app.state, ctx = app.ctx, p = s.playerIdx; let k = 0;
   for (const e of ev) {
     if (e.t === 'noticed') {
       const pool = LINES[e.k], mesh = ctx.entityMeshes.get(e.by + 1); if (!pool || !mesh || !mesh.visible) continue;
-      showBark(ctx.barks, mesh, pool[(hash2D(e.by, e.tick | 0, 11) >>> 0) % pool.length], e.k === 'prey'); mesh.userData.talkT = 2.4; k++;
+      showBark(ctx.barks, mesh, lineOf(s, e, pool), e.k === 'prey'); mesh.userData.talkT = 2.4; k++;
     } else if (e.t === 'mark' && e.idx === p) {
       if (e.k === 'scar') { toast(app, 'Une cicatrice ' + SCAR_FR[e.z] + ', pour toujours.'); k++; }
       else if (e.k === 'mended') { toast(app, e.n > 1 ? e.n + ' accrocs recousus.' : 'Accroc recousu.'); k++; }

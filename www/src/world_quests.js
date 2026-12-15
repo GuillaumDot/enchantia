@@ -11,6 +11,7 @@ import { SETTLEMENTS } from './settlement.js';
 import { npcRole } from './npc_look.js';
 import { beastKind } from './herd.js';
 import { townOf, townWage } from './economy.js';
+import { townPlight } from './causes.js';
 import { frozen } from './climate.js';
 import { wearOf, addWear, ENTROPY } from './entropy.js';
 import { CROWN, alive, crownPay, chronicle } from './crown.js';
@@ -43,13 +44,13 @@ const first = (b, ...keys) => { for (const k of keys) if (b[k] && b[k].length) r
 function detect(s, T, sc, R) {
   const id = T.id, t = townOf(s, id), b = sc.by[id] || {}, out = []; if (!t) return out;
   const add = (k, giver, d) => { if (giver >= 0) out.push({ id: k + ':' + id + (d.tg !== undefined ? ':' + d.tg : ''), k, town: id, giver, ...d }); };
-  const band = near(sc.host, T, NEED.band);
+  const band = near(sc.host, T, NEED.band), pl = townPlight(s, id), why = (...k) => { const c = pl.find((x) => k.includes(x.kind)); return c ? ' ' + c.line : ''; }; // la cause réelle (causes.js) : ce que le bourg sait d'eux
   if (band) { const n = Math.min(3, band.c), arm = first(b, 'captain', 'soldier', 'watch'), crown = arm >= 0 && !!R; // sans soldat au bourg, c'est la caisse du bourg qui paie
     add('band', crown ? arm : first(b, 'innkeeper', 'merchant', 'farmer', 'peasant'), { kind: 'hunt', key: 'bandit', n, x: band.x, y: band.y, rw: NEED.bounty * n, pay: crown ? 'crown' : 'town', ti: crown ? 'Prime du roi' : 'Les brigands du chemin',
-      say: `Des brigands rôdent ${dirOf(T, band.x, band.y)} ${of(T)}, ${band.c > 1 ? band.c + ' au moins' : 'un seul, mais armé'}. ${crown ? 'Le roi' : 'Le bourg'} paie ${NEED.bounty} cuivres par tête : abats-en ${n}.` }); }
+      say: `Des brigands rôdent ${dirOf(T, band.x, band.y)} ${of(T)}, ${band.c > 1 ? band.c + ' au moins' : 'un seul, mais armé'}. ${crown ? 'Le roi' : 'Le bourg'} paie ${NEED.bounty} cuivres par tête : abats-en ${n}.${why('band', 'gang', 'hold', 'camp')}` }); }
   const pack = T.farms && T.farms.length ? near(sc.wolf, T, NEED.pack) : null;
   if (pack) { const n = Math.min(2, pack.c); add('pack', first(b, 'farmer', 'peasant', 'hunter'), { kind: 'hunt', key: 'wolf', n, x: pack.x, y: pack.y, rw: NEED.wolf * n, pay: 'town', ti: 'Les loups aux portes',
-    say: `Une meute rôde ${dirOf(T, pack.x, pack.y)} du bourg et vient jusqu'aux bêtes. Abats-en ${n}, la caisse du bourg te paiera.` }); }
+    say: `Une meute rôde ${dirOf(T, pack.x, pack.y)} du bourg et vient jusqu'aux bêtes. Abats-en ${n}, la caisse du bourg te paiera.${why('pack')}` }); }
   if (t.want >= 1) add('food', first(b, 'innkeeper', 'merchant', 'miller'), { kind: 'fetch', key: 'meat', n: NEED.food, rw: Math.round(NEED.food * 5 * (1 + t.want * 0.2)), pay: 'town', ti: 'Disette',
     say: `Les greniers ${of(T)} sont presque vides et le marché n'a plus rien à vendre. Rapporte ${NEED.food} viandes : la caisse du bourg te les paiera.` });
   if (frozen(s) && t.g[5] < t.pop / 2) add('wood', first(b, 'home', 'peasant', 'priest'), { kind: 'fetch', key: 'plank', n: NEED.wood, rw: NEED.wood * 4, pay: 'town', ti: 'Du bois pour l\'hiver',

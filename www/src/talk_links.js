@@ -2,7 +2,7 @@
 // le module est chargé s'il existe (import dynamique, une fois au démarrage), et chaque appel passe par ask(), qui rend null quand
 // le module manque, que la fonction n'existe pas ou qu'elle lève. Ainsi npc_talk.js marche seul sur main, et se nourrit tout seul
 // de ce que les autres fils exposent dès leur fusion (causes, propriété, force, royaume, blessures visibles, ruines et fantômes).
-// À la fusion d'harmonisation, ces imports dynamiques pourront devenir des imports statiques : les noms ci-dessous font foi.
+// Depuis la fusion 85-96 tous ces modules sont sur main ; l'isolement reste (un voisin qui lève ne fait pas taire un PNJ).
 const WANT = Object.freeze({
   causes: ['causeOf', 'causesOf', 'townPlight', 'roadPeril', 'whereIs'], // raisons d'être des meutes, bandes, monstres (fil Monde)
   owner: ['ownerOf'], heft: ['forceOf'], // propriété, poids et force (interfaces partagées)
@@ -10,7 +10,7 @@ const WANT = Object.freeze({
   realm_news: ['realmNews', 'hearRealm'], // ce qui court dans le royaume jusqu'à une case, et ce que le héros en a entendu (onglet Royaume)
   unrest: ['unrestOf', 'plotRole'], army: ['unitOf'], crown: ['kingOf'], // complots, unités payées, le roi
   wound_seen: ['seenOn', 'seenText'], // ce qui se voit sur un être, du plus frappant au plus discret (fil Blessures)
-  ruins: ['ruinOf', 'ruinLine'], ghosts: ['ghostOf', 'ghostLine'], // passé des lieux et des morts (noms à confirmer)
+  ruin_past: ['ruinLine'], // la ruine voisine du bourg et ses morts, comme on les raconte (fil Ruines)
   writings: ['writingsBy', 'literacy'] // livres et écrits : ce qu'un habitant a écrit, s'il sait lire
 });
 export const LINKS = {}; // nom de fonction -> fonction trouvée
