@@ -15,7 +15,7 @@ const view = { p: 0, m: 0, o: 0, msg: '', ok: true };
 
 function row(parent, title, list, cur, inv, pick) {
   const box = h('div', 'fg-row', parent); h('span', 'fg-t', box, title);
-  const line = h('div', 'fg-chips', box);
+  const line = h('div', 'fg-chips wrap', box);
   list.forEach((x, i) => { const n = inv[x.k] | 0, b = h('button', 'chip' + (i === cur ? ' on' : '') + (n ? '' : ' none'), line); h('b', '', b, x.fr); h('small', '', b, n ? '×' + n : '—'); b.onclick = () => pick(i); });
 }
 

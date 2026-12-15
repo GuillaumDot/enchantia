@@ -51,3 +51,4 @@
 .ci-name { font-size: 14px; color: var(--gold-hi); font-variant: small-caps; letter-spacing: .05em; } .ci-card small.muted { font-size: 10.5px; line-height: 1.25; } .ci-card .fg-cost { margin: 2px 0; }
 .ci-risk { font-style: normal; font-size: 10.5px; color: #ffb0a0; } .ci-card .inv-go { margin-top: auto; min-height: 36px; }
 @media (max-width: 700px) { .ci-grid { grid-template-columns: 1fr 1fr; } }
+.fg-chips.wrap { flex-wrap: wrap; overflow: visible; gap: 4px; } .fg-chips.wrap .chip { min-height: 36px; min-width: 0; padding: 1px 8px; } .fg-chips.wrap .chip b { font-size: 11.5px; }

@@ -18,7 +18,8 @@ export const ORGANS = Object.freeze([O('fat', 'Graisse', 'à la graisse', 'réch
   O('heart', 'Cœur', 'au cœur', 'puissance +50 %'), O('scale', 'Écaille', 'à l\'écaille', 'amortit 4 %'), O('feather', 'Plume', 'à la plume', 'effet plus long'), O('egg', 'Œuf', 'à l\'œuf', 'nourrit'),
   O('fang', 'Croc', 'au croc', 'précision +3'), O('gall', 'Bile', 'à la bile', 'purge les poisons')]);
 export const ALCH = Object.freeze({ total: 480, base: 12, dur: 1800, chance: 55, cap: 95, sick: 200, newXp: 10 });
-const RAW = { saffron: ['Safran', 'herb'], wolfsbane: ['Aconit', 'herb'], fang: ['Croc de loup', 'bones'], gall: ['Bile d\'ours', 'flask'] };
+const RAW = { sage: ['Sauge', 'herb'], nightshade: ['Belladone', 'herb'], yarrow: ['Achillée', 'herb'], mandrake: ['Mandragore', 'herb'], moss: ['Mousse', 'herb'], ember_root: ['Racine-braise', 'herb'], saffron: ['Safran', 'herb'],
+  wolfsbane: ['Aconit', 'herb'], fang: ['Croc de loup', 'bones'], gall: ['Bile d\'ours', 'flask'], tusk: ['Défense de sanglier', 'bones'], antler: ['Bois de cerf', 'bones'], scale: ['Écaille de wyrm', 'hide'], heart: ['Cœur de wyrm', 'meat'] };
 const ext = (s, i) => s.ext[i] || (s.ext[i] = { perks: [], traits: [], inv: {}, gear: { weapon: 'fists', armor: null }, spells: {}, points: 0 });
 
 export const prepId = (p, m, o) => p * 60 + m * 10 + o;
