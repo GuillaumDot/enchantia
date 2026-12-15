@@ -32,6 +32,7 @@ export function stepLocomotion(mesh, tx, tz, dt, hmap) {
   if (mesh.rotation.order !== 'YXZ') mesh.rotation.order = 'YXZ';
   const so = u.spot; // pas fait vers la chose qu'on touche (anim_live.js) : tenu tant que la case simulée ne change pas
   if (so) { if (so.tx === undefined) { so.tx = tx; so.tz = tz; } if (so.tx !== tx || so.tz !== tz) u.spot = null; else { tx = so.x; tz = so.z; } }
+  if (u.off) { tx += u.off[0]; tz += u.off[1]; } // contre la paroi qu'il grimpe, ou sur le faîte (climb_fx.js)
   let dx = tx - p.x, dz = tz - p.z, dist = Math.hypot(dx, dz);
   if (!(dist <= SNAP)) { p.x = tx; p.z = tz; mv.vx = mv.vz = 0; dist = 0; dx = dz = 0; } // apparition / téléportation (ou position NaN)
   if (!(dt > 0) || !(dt < 1)) { if (hmap) p.y = groundSmooth(hmap, p.x, p.z); return u.spd || 0; } // 1re frame / onglet réveillé : dt invalide

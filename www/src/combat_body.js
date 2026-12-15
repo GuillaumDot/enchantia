@@ -162,7 +162,7 @@ export function harm(s, by, t, dmg, why, blame = by) {
   s.events.push(by >= 0 ? { t: 'hit', a: by, d: t, dmg, crit: false, part: 0, env: why, tick: s.tick } : { t: 'pain', idx: t, dmg, why, tick: s.tick });
   if (hp) { setNpc(s, t, { hp, actionAnim: 3 }); return false; }
   fall(s, blame, t, dmg, why === 'bleed'); return true;
-}
+} harm.bone = fracture; // os brisé hors d'un coup d'arme (chute : climb.js)
 
 function rise(s, t, k, by) { const n = getNpc(s, t, D), cb = s.combat, inFight = cb && slotOf(cb, t) >= 0;
   setNpc(s, t, { hp: Math.max(1, Math.round(n.maxHp * k)), bitFlags: ((n.bitFlags & ~(FL.DEAD | FL.FLEE)) | FL.ALIVE | (inFight ? FL.COMBAT : 0)) >>> 0, actionAnim: 0, injuryFlags: by >= 0 ? n.injuryFlags & ~32 : n.injuryFlags | 32 });
