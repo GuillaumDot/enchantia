@@ -13,6 +13,7 @@ import { populateCarts, stepCarts, stepCartsDay, cartAt, cartsOf } from './carav
 import { stepFire, stepFireHour, crisisFire, blazeNear } from './fire.js';
 import { stepEntropyDay, addWear, lotKey, buildRule } from './entropy.js';
 import { jingles } from './money.js';
+import { stepCartJobs } from './cart_jobs.js';
 
 const N = {}, TOWNS = SETTLEMENTS.filter((t) => t.r > 0), LOC = Object.fromEntries(LOCATIONS.map((l) => [l.key, l]));
 const CROPS = /^(drought|blight|locusts|hailstorm|frost)$/, LARDER = /^(rats|theft|smuggling)$/;
@@ -60,7 +61,7 @@ export function stepWorld(s, clk) {
   if (!clk) return 0;
   const now = s.day * 1440 + s.minute, hour = Math.floor(s.minute / 60);
   for (let n = Math.min(180, now - (T.m || now - 1)); n > 0; n--) stepCarts(s); // au plus trois heures de route rattrapées d'un coup
-  T.m = now; stepFire(s);
+  T.m = now; stepCartJobs(s); stepFire(s);
   if (s.minute % 10 === 0) T.jingle = jingles(s) ? 1 : 0;
   const h = s.day * 24 + hour; let done = 0;
   for (let n = Math.min(36, h - W.h); n > 0; n--, done++) { stepClimateHour(s); stepEntropyDay.roofs(s); }

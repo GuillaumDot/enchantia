@@ -146,6 +146,14 @@ const results = [];
     anim_live: 'playGesture feedAnimFx stepAnimLive',
     cart_rig: 'cartKey swapCart stepCart' }); }
 // <<< animations
+// >>> rouliers (meneurs d'attelage, boue, missions) : listes ajoutées à part, pour ne pas heurter les lignes partagées
+{ const P = ['cart_road', 'carter', 'cart_jobs'];
+  CORE.push(...P); ALL.push(...P);
+  Object.assign(EXPORTS, {
+    cart_road: 'ROAD LINK PATHS NODE roadLen roadName softOf gradeOf wetOf WET_FR mudAt mudCell climbs dragOf paceOf bogRisk bogDepth bogRoll bogEase shutRoad roadShut hopToward detour',
+    carter: 'CARTER forceOf cartKg heave driverOf bornCarter strand stepCarter lend freeCart dig relieve stepWalkers stepCartersDay',
+    cart_jobs: 'cartOfDriver pushCart holdOf syncHold robCart cartNews takeCartJob cartChoices cartChoose cartLook cartUse stepCartJobs' }); }
+// <<< rouliers
 const assert = (c, m) => { if (!c) throw new Error(m || 'assertion'); };
 async function test(name, fn) { try { await fn(); results.push([true, name]); } catch (e) { results.push([false, name, e && (e.stack || e.message) || String(e)]); } }
 const src = (m) => (globalThis.__readSrc ? globalThis.__readSrc(m) : fetch(SRC + m + '.js').then((r) => r.text()));
@@ -2123,7 +2131,7 @@ await test('Monde vivant : île, gel et traces, économie matérielle, attelages
   const W = await import(SRC + 'wild_life.js'), H = await import(SRC + 'herd.js'), FX = await import(SRC + 'world_fx.js'), INV = await import(SRC + 'inventory.js');
   const s = createWorldState(7); M.collide.installCollide(s, G.getCell); const hero = spawn(s, { gridX: 30, gridY: 96, bitFlags: FL.PLAYER, copper: 900, level: 3 }); s.playerIdx = hero; s.ext[hero] = { perks: [], traits: [], inv: { plank: 6 }, gear: { weapon: 'fists', armor: null }, spells: {}, points: 0 };
   M.town_life.populateTowns(s); const n0 = s.npcCount; WT.installWorld(s); WT.installWorld(s);
-  const carts = CV.cartsOf(s); assert(carts.length === CV.CARAVAN.start && s.npcCount === n0 + carts.length, 'attelages au départ : ' + carts.length);
+  const carts = CV.cartsOf(s); assert(carts.length === CV.CARAVAN.start && s.npcCount === n0 + carts.length * 2, 'attelages au départ : ' + carts.length);
   assert(carts.every((c) => getNpc(s, c.h).bitFlags & FL.BEAST && s.ext[c.h].cart === c.id && H.beastKind(getNpc(s, c.h), s.ext[c.h]) === 'horse'), 'chaque charrette a un vrai cheval');
   // climat : l'hiver prend les rivières peu à peu, le dégel les rend
   assert(CL.airTemp(s, 15) > 10 && !CL.frozen(s) && CL.seasonPhase(s).toWinter === 20, 'belle saison au jour 1');

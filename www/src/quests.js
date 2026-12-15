@@ -91,7 +91,7 @@ export function abandonQuest(s, q) { // le commanditaire ne proposera plus rien 
 function aim(s, q, scan) { // pose l'objectif de la boussole sur la cible de la quête suivie (seulement quand elle change)
   const k = kindOf(q); let x, y, name;
   if (questReady(s, q)) { const g = getNpc(s, q.idx, N); x = g.gridX; y = g.gridY; name = q.who || 'Commanditaire'; }
-  else if (k === 'visit' || k === 'deliver') { x = q.x; y = q.y; name = q.place; }
+  else if (k === 'visit' || k === 'deliver' || k === 'cart') { x = q.x; y = q.y; name = q.place; }
   else if (k === 'hunt' && scan) { // piste : la proie vivante la plus proche
     const p = getNpc(s, s.playerIdx, P); let bd = TRAIL;
     for (let i = 0; i < s.npcCount; i++) {

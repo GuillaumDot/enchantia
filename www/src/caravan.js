@@ -4,20 +4,22 @@
 // Ils roulent le jour, attendent la nuit aux portes des bourgs. Cheval tué : la charrette reste en travers de la route ; l'attelage
 // suivant la pousse sur le bas-côté ; elle pourrit (plus vite sous la pluie) jusqu'à n'être qu'un tas de bois ; sa cargaison se fouille.
 // Un bourg à écurie rachète un cheval quand sa caisse le permet. État sauvegardé : s.w.carts.
+// Rien ne roule sans son roulier (carter.js : c.drv, un habitant qui mange, dort, touche ses gages, peut mourir et se fait relever).
+// La route se lit (cart_road.js) : la boue ralentit puis enlise (c.bog = ornière à vaincre), l'attelage qui suit s'arrête prêter son
+// cheval, ou double par le bas-côté (c.by), ou fait demi-tour et l'axe est évité deux jours. Une halte de nuit en pleine route
+// reprend à l'aube là où elle s'est faite.
 import { MATH_CAPS } from './data_world.js';
 import { dispatchIntent, getNpc, setNpc, nextItemUid, hash2D } from './state.js';
 import { SETTLEMENTS, ROADS } from './settlement.js';
 import { worldOf, transientOf } from './climate.js';
 import { GOODS, townOf, goodPrice } from './economy.js';
+import { PATHS, NODE, roadLen as len, wetOf, mudAt, mudCell, climbs, paceOf, bogRoll, detour, shutRoad, roadShut } from './cart_road.js';
+import { bornCarter, stepCarter, stepWalkers, stepCartersDay, relieve, strand, dig, lend, CARTER } from './carter.js';
 
 const FL = MATH_CAPS.FLAGS, N = {};
 export const CARAVAN = Object.freeze({ max: 28, start: 14, load: 36, dawn: 6, dusk: 19, rot: 8, horse: 140, stall: 5, float: 90 });
 const BY = Object.fromEntries(SETTLEMENTS.map((t) => [t.key, t])), ITEM_OF = ['wheat', 'bread', 'meat', 'fish', 'ale', 'log', 'plank', 'ore_iron', 'ingot_iron', 'hatchet', 'wool', 'herb'];
 
-// Tracés continus des routes (les rares sauts de la liste de cases sont comblés), nœuds = bourgs et carrefours.
-const PATHS = ROADS.map((r) => { const c = r.cells, p = [c[0], c[1]]; for (let k = 2; k < c.length; k += 2) { let x = p[p.length - 2], y = p[p.length - 1]; while (x !== c[k] || y !== c[k + 1]) { x += Math.sign(c[k] - x); y += Math.sign(c[k + 1] - y); p.push(x, y); } } return p; });
-const NODE = {}; ROADS.forEach((r, i) => { (NODE[r.a] || (NODE[r.a] = [])).push([i, 1, r.b]); (NODE[r.b] || (NODE[r.b] = [])).push([i, -1, r.a]); }); // [route, sens, nœud d'arrivée]
-const len = (r) => PATHS[r].length / 2;
 export const cartsOf = (s) => worldOf(s).carts || (worldOf(s).carts = []);
 const nodeOf = (c) => (c.d > 0 ? (c.k <= 0 ? ROADS[c.r].a : ROADS[c.r].b) : (c.k >= len(c.r) - 1 ? ROADS[c.r].b : ROADS[c.r].a)); // nœud où l'on se trouve / vers lequel on va
 const dest = (c) => (c.d > 0 ? ROADS[c.r].b : ROADS[c.r].a);
@@ -30,7 +32,7 @@ function place(c) { // cases du cheval (x, y) et de la charrette (cx, cy), une c
 
 function index(s) { // cases prises par les charrettes (collisions) : s.wt.cartAt
   const m = transientOf(s).cartAt || (transientOf(s).cartAt = new Map()); m.clear();
-  for (const c of cartsOf(s)) if (c.rot < 99) m.set(c.cx * 4096 + c.cy, c); // une épave coulée ou démontée ne gêne plus
+  for (const c of cartsOf(s)) if (c.rot < 99) { m.set(c.cx * 4096 + c.cy, c); if (c.st < 2 && (c.bog > 0 || c.drv < 0)) m.set(c.x * 4096 + c.y, c); } // une épave coulée ou démontée ne gêne plus ; en panne, l'attelage barre aussi la case du cheval
   return m;
 }
 // Charrette (roulante ou épave) sur la case, sinon null.
@@ -48,7 +50,7 @@ export function populateCarts(s, n = CARAVAN.start) {
   for (let j = 0; j < n && j < CARAVAN.max; j++) {
     const r = (j * 2 + (j >= 8 ? 1 : 0)) % ROADS.length, d = j & 1 ? -1 : 1, h = hash2D(j, 0xca27, s.seed) >>> 0;
     const c = { id: j + 1, r, d, k: 0, g: {}, c: 60 + (h % 40), st: 1, w: 0, rot: 0, h: -1 };
-    c.k = d > 0 ? 0 : len(r) - 1; place(c); harness(s, c); L.push(c);
+    c.k = d > 0 ? 0 : len(r) - 1; place(c); harness(s, c); bornCarter(s, c); L.push(c);
   }
   index(s); return L.length;
 }
@@ -78,8 +80,9 @@ function trade(s, c, T, U) {
 }
 
 function depart(s, c, key) { // au bourg (ou au carrefour) : choisir la destination la plus profitable, troquer, repartir
-  const T = stockTown(key), opts = towns(key, T ? null : (c.d > 0 ? ROADS[c.r].a : ROADS[c.r].b));
+  const T = stockTown(key), all = towns(key, T ? null : (c.d > 0 ? ROADS[c.r].a : ROADS[c.r].b)), open = all.filter((o) => !roadShut(s, o[0][0])), opts = open.length ? open : all; // les axes barrés, on les contourne tant qu'il reste une autre route
   if (!opts.length) { c.d = -c.d; return; } // cul-de-sac : demi-tour
+  if (T && T.id === c.own && c.c < CARTER.wage * 5) { const t = townOf(s, T.id), adv = Math.min(30, Math.max(0, Math.floor(t.c - 40))); t.c -= adv; c.c += adv; } // son bourg réarme la bourse d'un attelage à sec
   let best = opts[(c.id + s.day) % opts.length], bm = 0;
   if (T) {
     for (const o of opts) { // marge espérée, partagée entre les attelages déjà en route vers ce bourg
@@ -92,7 +95,8 @@ function depart(s, c, key) { // au bourg (ou au carrefour) : choisir la destinat
   const [r, d] = best[0]; c.r = r; c.d = d; c.k = d > 0 ? 0 : len(r) - 1; c.st = 0; c.stuck = 0; c.to = best[1].id;
 }
 
-function wreck(s, c) { // cheval mort : la charrette reste où elle est, sa cargaison devient un tas fouillable
+function wreck(s, c) { // cheval mort : la charrette reste où elle est, sa cargaison devient un tas fouillable ; le roulier rentre à pied
+  strand(s, c, 'wreck'); delete c.bog; delete c.by;
   c.st = 2; c.h = -1; c.rot = 0;
   const inv = {}; for (const k in c.g) if (c.g[k] >= 1) inv[ITEM_OF[k]] = Math.floor(c.g[k]); if (c.c >= 1) inv.copper = Math.floor(c.c);
   c.g = {}; c.c = 0;
@@ -115,33 +119,52 @@ function shove(s, w, from) { // l'épave est poussée sur le bas-côté (premiè
   w.rot = 99; w.off = 1; s.events.push({ t: 'cart_push', id: w.id, x: w.cx, y: w.cy, sunk: 1, tick: s.tick }); return true;
 }
 
-// Une minute de jeu : chaque attelage avance d'une case, s'arrête la nuit, commerce à l'arrivée. Retourne le nombre d'attelages en route.
+// Une minute de jeu : chaque attelage mené avance (une case, moins vite dans la boue), s'arrête la nuit, commerce à l'arrivée.
+// Retourne le nombre d'attelages qui ont roulé.
 export function stepCarts(s) {
-  const L = cartsOf(s), hour = s.minute / 60, day = hour >= CARAVAN.dawn && hour < CARAVAN.dusk; let moving = 0;
-  const at = index(s);
+  const L = cartsOf(s), hour = s.minute / 60, day = hour >= CARAVAN.dawn && hour < CARAVAN.dusk, wet = wetOf(s); let moving = 0;
+  const at = index(s); stepWalkers(s);
   for (const c of L) {
     if (c.st >= 2) continue;
     const n = c.h >= 0 ? getNpc(s, c.h, N) : null;
     const he = (c.h >= 0 && s.ext[c.h]) || {};
     if (!n || !(n.bitFlags & FL.ALIVE) || he.cart !== c.id || he.follow || he.tamed) { delete he.cart; wreck(s, c); continue; } // cheval mort, ou dételé et emmené : la charrette reste là
+    const dv = stepCarter(s, c, hour), end = c.k === 0 || c.k === len(c.r) - 1; // 2 : le roulier mène ; 1 : il dort, se bat ou fuit ; 0 : personne
     if (n.bitFlags & (FL.COMBAT | FL.FLEE)) continue; // attaqué : l'attelage s'immobilise
-    if (c.st === 1) { if (day && s.day * 24 + hour >= c.w) depart(s, c, nodeOf(c)); else { if (n.gridX !== c.x || n.gridY !== c.y) setNpc(s, c.h, { gridX: c.x, gridY: c.y }); continue; } } // à l'arrêt, le cheval reste dans ses brancards
+    if (c.st === 1 || dv < 2) { // à l'arrêt, le cheval reste dans ses brancards ; on repart au jour, roulier éveillé
+      if (dv === 2 && day && s.day * 24 + hour >= c.w) { if (end && !c.by) depart(s, c, nodeOf(c)); else c.st = 0; }
+      else { if (n.gridX !== c.x || n.gridY !== c.y) setNpc(s, c.h, { gridX: c.x, gridY: c.y }); if (c.bog > 0) dig(s, c, 0, false); continue; }
+    }
     const last = c.d > 0 ? len(c.r) - 1 : 0;
-    if (c.k === last) { // arrivée : au bourg on décharge et on attend ; au carrefour on enchaîne
+    if (c.k === last && !c.by) { // arrivée : au bourg on décharge et on attend ; au carrefour on enchaîne
       const key = dest(c), T = stockTown(key);
       if (T) { c.st = 1; c.w = s.day * 24 + hour + 1 + (c.id % 3); if (s.playerIdx >= 0 && Math.abs(c.x - s.dv.getInt16(s.playerIdx * 64 + 4, true)) < 40 && Math.abs(c.y - s.dv.getInt16(s.playerIdx * 64 + 6, true)) < 40) s.events.push({ t: 'cart_in', id: c.id, town: T.id, x: c.x, y: c.y, tick: s.tick }); continue; } // le troc se fait avant de repartir
       depart(s, c, key);
     }
-    if (!day) { c.st = 1; c.w = 0; continue; } // la nuit tombe en chemin : on dételle sur place jusqu'à l'aube
-    const P = PATHS[c.r], nk = c.k + c.d, nx = P[nk * 2], ny = P[nk * 2 + 1], w = at.get(nx * 4096 + ny);
-    if (w && w.st === 2 && !shove(s, w, c)) { if (++c.stuck > 30) { c.d = -c.d; c.stuck = 0; } continue; } // épave en travers : on pousse, sinon on attend, puis demi-tour
+    if (!day) { c.st = 1; c.w = 0; continue; } // la nuit tombe en chemin : halte sur place jusqu'à l'aube
+    const P = PATHS[c.r], by = c.by, side = by && by.length, nk = by ? c.kb : c.k + c.d, nx = side ? by[0] : P[nk * 2], ny = side ? by[1] : P[nk * 2 + 1];
+    if (c.bog > 0 && !dig(s, c, by ? mudCell(s, c.x, c.y, wet) : mudAt(s, c.r, c.k, wet), true)) continue; // dans l'ornière : on tire, on pousse
+    const w = at.get(nx * 4096 + ny);
+    if (w && w.st === 2 && !shove(s, w, c)) { if (++c.stuck > 30) { c.d = -c.d; c.stuck = 0; shutRoad(s, c.r); } continue; } // épave en travers : on pousse, sinon on attend, puis demi-tour
+    if (w && w !== c && w.st < 2 && !by && (w.bog > 0 || w.drv < 0) && nk + 2 * c.d >= 0 && nk + 2 * c.d < len(c.r)) { // un attelage en panne barre la route
+      if (w.bog > 0 && (c.aid = (c.aid | 0) + 1) <= CARTER.aid) { lend(s, w.id, [c.h, c.drv]); if (c.aid === 1) s.events.push({ t: 'cart_aid', id: c.id, to: w.id, x: w.cx, y: w.cy, tick: s.tick }); continue; } // on s'arrête prêter son cheval et ses bras
+      const way = detour(s, c, 2, (x, y) => !at.get(x * 4096 + y) && !(s.blocked && s.blocked(x, y, c.h)));
+      if (way) { c.by = way; c.kb = c.k + 3 * c.d; c.stuck = 0; } // on double par le bas-côté
+      else if (++c.stuck > 30) { c.d = -c.d; c.stuck = 0; c.aid = 0; shutRoad(s, c.r); s.events.push({ t: 'cart_turn', id: c.id, r: c.r, x: c.x, y: c.y, tick: s.tick }); } // ni place ni issue : demi-tour, et l'axe est évité
+      continue;
+    }
     if (s.blocked && s.blocked(nx, ny, c.h) && !(w && w.st < 2) && ++c.stuck < CARAVAN.stall) continue; // un passant : on patiente quelques instants
-    c.stuck = 0; c.k = nk; place(c); moving++;
-    setNpc(s, c.h, { gridX: c.x, gridY: c.y }); const e = s.ext[c.h]; e.home[0] = c.x; e.home[1] = c.y;
+    const ld = load(c), up = side ? 0 : climbs(s, c.r, nk, c.d), mud = side ? mudCell(s, nx, ny, wet) : mudAt(s, c.r, nk, wet);
+    if ((c.t = (c.t | 0) + 1) < paceOf(s, mud, ld, up)) continue; // la boue, la neige et la côte se paient en minutes
+    const ox = c.x, oy = c.y; c.t = 0; c.stuck = 0; c.aid = 0; moving++;
+    if (!by) { c.k = nk; place(c); } else { if (side) by.splice(0, 2); else { c.k = nk; delete c.by; delete c.kb; } c.x = nx; c.y = ny; c.cx = ox; c.cy = oy; }
+    setNpc(s, c.h, { gridX: c.x, gridY: c.y }); const e = s.ext[c.h]; e.home[0] = c.x; e.home[1] = c.y; if (c.drv >= 0) setNpc(s, c.drv, { gridX: c.cx, gridY: c.cy });
+    const b = bogRoll(s, c, mud, ld, up); if (b) { c.bog = b; c.bt = 0; s.events.push({ t: 'cart_bog', id: c.id, x: c.cx, y: c.cy, mud, tick: s.tick }); } // les roues s'enfoncent
   }
   index(s);
   return moving;
 }
+stepCarts.items = ITEM_OF; // clé d'objet de chaque marchandise (cart_jobs.js : le chargement ouvert comme un coffre)
 stepCarts.index = index; // reprise de partie : refaire la table des cases occupées
 stepCarts.shove = (s, w, from) => { const ok = shove(s, w, from); index(s); return ok; }; // le héros pousse l'épave (interact_world.js)
 stepCarts.rot = (s) => stepCartsDay(s, true); // épave démontée : elle disparaît tout de suite
@@ -149,6 +172,7 @@ stepCarts.rot = (s) => stepCartsDay(s, true); // épave démontée : elle dispar
 // Un jour de jeu : les épaves pourrissent (pluie x3) puis ne sont plus qu'un tas de bois ; une écurie rachète un cheval.
 export function stepCartsDay(s, only = false) {
   const L = cartsOf(s), rain = s.weather === 2 || s.weather === 3; let alive = 0;
+  if (!only) for (const c of stepCartersDay(s, L)) { const he = s.ext[c.h]; if (he) delete he.cart; s.events.push({ t: 'cart_left', id: c.id, x: c.cx, y: c.cy, tick: s.tick }); } // six aubes sans meneur : on dételle, la charrette est perdue
   for (let i = L.length - 1; i >= 0; i--) {
     const c = L[i]; if (c.st < 2) { alive++; continue; }
     if (!only) c.rot += rain ? 3 : 1;
@@ -163,7 +187,7 @@ export function stepCartsDay(s, only = false) {
     const t = townOf(s, T.id), e = (NODE[T.key] || [])[0]; if (!t || !e || t.c < CARAVAN.horse || t.g[0] < 10) continue;
     t.c -= CARAVAN.horse; t.g[0] -= 6;
     const c = { id: L.reduce((m, q) => Math.max(m, q.id), 0) + 1, r: e[0], d: e[1], k: 0, g: {}, c: 40, st: 1, w: 0, rot: 0, h: -1 };
-    c.k = c.d > 0 ? 0 : len(c.r) - 1; place(c); harness(s, c); L.push(c);
+    c.k = c.d > 0 ? 0 : len(c.r) - 1; place(c); harness(s, c); c.own = T.id; c.drv = -1; relieve(s, c); L.push(c);
     s.events.push({ t: 'cart_new', id: c.id, town: T.id, tick: s.tick }); return alive + 1;
   }
   return alive;

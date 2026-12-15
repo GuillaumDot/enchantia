@@ -78,7 +78,7 @@ export const stepDef = (q) => (q.ch && CHAINS[q.role] ? CHAINS[q.role].steps[q.c
 export const rewardText = (q) => [`${q.reward} cuivre`].concat(Object.keys(q.it || {}).map((k) => `${q.it[k]} × ${itemName(k)}`)).join(', ');
 export function goalText(q) {
   const k = q.kind || 'fetch';
-  return k === 'hunt' ? `Abattre ${q.n} ${targetName(q.key, q.n)}` : k === 'visit' ? `Se rendre : ${q.place}` : k === 'deliver' ? `Livrer le colis : ${q.place}`
+  return k === 'cart' ? `Dégager ${q.place}` : k === 'hunt' ? `Abattre ${q.n} ${targetName(q.key, q.n)}` : k === 'visit' ? `Se rendre : ${q.place}` : k === 'deliver' ? `Livrer le colis : ${q.place}`
     : `Rapporter ${q.n} × ${itemName(itemKey(q.key))}`;
 }
 export const offerText = (q) => `${(stepDef(q) || {}).t || JOB_TEXT[q.kind](q)}\n${goalText(q)}. Récompense : ${rewardText(q)}.`;
@@ -89,8 +89,8 @@ export function endText(q) {
 // Fiche d'une quête pour le journal, le dialogue et le suivi à l'écran. `have` = avancement courant (quests.questHave).
 export function questInfo(q, have = 0) {
   const k = q.kind || 'fetch', ch = q.ch && CHAINS[q.role], ready = have >= q.n, who = q.who || 'un habitant';
-  return { title: ch ? ch.name : k === 'hunt' ? 'Prime de chasse' : k === 'visit' ? 'Reconnaissance' : k === 'deliver' ? 'Livraison' : 'Commande',
+  return { title: ch ? ch.name : k === 'cart' ? 'Coup de main' : k === 'hunt' ? 'Prime de chasse' : k === 'visit' ? 'Reconnaissance' : k === 'deliver' ? 'Livraison' : 'Commande',
     step: ch ? `${q.ch}/${ch.steps.length}` : '', goal: ready ? `Retourner voir ${who}` : goalText(q), have, n: q.n, ready, kind: k,
     count: k === 'fetch' || k === 'hunt' ? `${have}/${q.n}` : '', giver: who + (q.at ? ', ' + q.at : ''), reward: rewardText(q),
-    hint: ready ? '' : k === 'visit' || k === 'deliver' ? (k === 'deliver' ? 'Payé à l\'arrivée.' : 'Suivez la marque ◆ de la boussole.') : HINT[q.key] || '' };
+    hint: ready ? '' : k === 'cart' ? 'Poussez à la roue avec le roulier ; à plusieurs, c\'est mieux.' : k === 'visit' || k === 'deliver' ? (k === 'deliver' ? 'Payé à l\'arrivée.' : 'Suivez la marque ◆ de la boussole.') : HINT[q.key] || '' };
 }
