@@ -1,6 +1,7 @@
 // www/src/explore.js — Carte au Fusain (brouillard 128x128 bits + 64 pins), barques, spéléo, Herbier/Bestiaire.
 import { MATH_CAPS, WATERCRAFT } from './data_world.js';
 import { getNpc, setNpc, hash2D } from './state.js';
+import { iceAt } from './climate.js';
 import { getCell, setCell } from './grid.js';
 
 const FOG = 128, FOG_CELL = 4; // 1 bit = 4x4 cases ; carte 512x512 cases centrée sur 0
@@ -60,7 +61,7 @@ export function navigateWater(s, idx, dx, dy) {
   const e = ext(s, idx), n = getNpc(s, idx), cb = s.combat;
   if (!e.boat) return { ok: false, reason: 'no_boat' };
   const nx = n.gridX + Math.sign(dx), ny = n.gridY + Math.sign(dy), v = getCell(s.grid, nx, ny), water = (v & 15) === 4;
-  if (s.season === 1 && water) return { ok: false, reason: 'frozen' }; // gel hiver
+  if (water && (iceAt(s, nx, ny, v) || (!s.w && s.season === 1))) return { ok: false, reason: 'frozen' }; // la glace coupe les barques (climate.js) ; lac et mer restent libres
   if (n.carryGrams > e.boat.carry) return { ok: false, reason: 'overload' };
   if (cb) { const sl = cb.slots.indexOf(idx); if (sl >= 0) { if (cb.ap[sl] < 3) return { ok: false, reason: 'ap' }; cb.ap[sl] -= 3; } }
   if (!water) { // échouage sûr : seulement sur rivage praticable

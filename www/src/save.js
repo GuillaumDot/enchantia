@@ -60,7 +60,7 @@ function encode(s, seq) {
   push(T.DICT, new TextEncoder().encode(dict.join('\n')));
   push(T.RAW, new Uint8Array(rv.buffer));
   const json = { ext, structures: s.structures, fields: s.fields, pens: s.pens, domains: s.domains, pins: s.pins, settings: s.settings, cut: s.cut, quests: (s.quests || []).slice(-24), soc: s.soc,
-    nodes: s.nodes && s.nodes.map((n) => [n.pop, Math.round(n.food), Math.round(n.unrest), n.ashTithe]), log: (s.eventLog || []).slice(-8) };
+    nodes: s.nodes && s.nodes.map((n) => [n.pop, Math.round(n.food), Math.round(n.unrest), n.ashTithe]), log: (s.eventLog || []).slice(-8), w: s.w };
   push(T.JSON, new TextEncoder().encode(JSON.stringify(json)));
   push(T.FOG, s.fog);
   const size = 10 + parts.reduce((a, [, u]) => a + 5 + u.length, 0) + 4, out = new Uint8Array(size), dv = new DataView(out.buffer);
@@ -96,7 +96,7 @@ function decode(bytes) {
   for (const e of s.ext) if (e && e.den && !e.home) e.home = [e.den[0], e.den[1]];
   const dict = new TextDecoder().decode(tags[T.DICT]).split('\n'), rv = new DataView(tags[T.RAW].slice().buffer);
   for (let o = 0; o < rv.byteLength; o += 5) { const e = s.ext[rv.getUint16(o, true)]; if (e) e.inv[dict[rv.getUint8(o + 2)]] = rv.getUint16(o + 3, true); }
-  Object.assign(s, { structures: j.structures, fields: j.fields, pens: j.pens, domains: j.domains, pins: j.pins, settings: j.settings, eventLog: j.log, cut: j.cut || {}, quests: j.quests || [], soc: j.soc || undefined }); // quêtes : absentes des anciennes sauvegardes v21
+  Object.assign(s, { structures: j.structures, fields: j.fields, pens: j.pens, domains: j.domains, pins: j.pins, settings: j.settings, eventLog: j.log, cut: j.cut || {}, quests: j.quests || [], soc: j.soc || undefined, w: j.w || undefined }); // quêtes, société, monde vivant : absents des anciennes sauvegardes v21
   s.grid.cut = s.cut; // ressources récoltées (souches, gravats ; repousse interact_env)
   if (j.nodes) s.savedNodes = j.nodes;
   s.fog.set(tags[T.FOG]);

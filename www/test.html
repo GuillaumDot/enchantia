@@ -18,10 +18,13 @@ h1 { font-size: 17px; } .ok { color: #5fd07a; } .ko { color: #ff6060; } .sum { f
 globalThis.__ENCHANTIA_TEST__ = true;
 const SRC = './src/';
 const CORE = ['state', 'biome', 'biome_feat', 'settle_feat', 'settle_camps', 'grid', 'data_world', 'data_gear', 'progression', 'combat', 'crafting', 'building', 'ecology', 'domain', 'explore', 'family', 'locations', 'life', 'settlement', 'settle_grid', 'settle_dress', 'settle_sites', 'settle_plan', 'settle_urban', 'town_life', 'town_solid', 'interiors', 'doors', 'collide', 'crowd', 'road_marks', 'hero_traits', 'hints', 'audio_macro', 'combat_body', 'combat_react', 'combat_chem', 'repute', 'justice', 'household', 'fief', 'ashes', 'society'];
+CORE.push('climate', 'tracks', 'economy', 'caravan', 'fire', 'entropy', 'money', 'world_tick', 'interact_world'); // monde vivant : climat, traces, économie, attelages, feu, entropie, monnaie (world_tick.js)
 const ALL = [...CORE, 'room_use', 'gfx_interior', 'gfx_town', 'gfx_road_marks', 'gfx_feat', 'main', 'sim_worker', 'lan', 'save', 'native_bridge', 'render3d', 'anim3d', 'ui_hud', 'ui_menus', 'ui_views', 'bridge_pvp',
   'gfx_textures', 'gfx_materials', 'gfx_lighting', 'gfx_postfx', 'gfx_camera', 'gfx_cam_follow', 'gfx_title', 'gfx_props', 'asset_manifest', 'vfx3d', 'vfx_physics', 'vfx_text', 'fx_router', 'anim_blend', 'beast_gait', 'life_anim', 'gfx_decor', 'audio', 'gfx_perf', 'input_move', 'gameplay', 'npc_look', 'gfx_human', 'gfx_flora', 'gfx_flora_bake', 'gfx_atmos', 'audio_amb', 'human_rig', 'human_anim', 'combat_flow', 'ui_combat', 'combat_guard', 'gfx_fire', 'interact', 'interact_fx', 'ui_dialog', 'loco', 'inventory', 'ui_inventory', 'ui_icons', 'craft_book', 'ui_craft', 'npc_routine', 'npc_barks', 'npc_life', 'map_data', 'ui_map', 'ui_compass', 'ui_inv_doll', 'ui_inv_drag', 'interact_env', 'camp', 'loot', 'ui_loot', 'interact_npc', 'interact_beast', 'tap_pick', 'human_pose', 'beast_quad', 'threat', 'threat_fx', 'ui_attack', 'squad', 'ui_squad', 'npc_path', 'wild_life', 'signpost',
   'herd', 'beast_still', 'rig_child', 'gfx_build', 'vfx_weather', 'ui_status', 'quest_fx', 'audio_loc', 'audio_weather', 'audio_fx', 'quest_data', 'quests', 'ui_quests', 'ui_icons_gear', 'ui_icons_goods', 'ui_sheet', 'beast_mood', 'eco_hunt', 'needs', 'npc_bonds', 'npc_react', 'life_fx', 'audio_synth', 'audio_synth_fx', 'audio_life', 'audio_events', 'gfx_grade', 'combat_env', 'combat_ai', 'ui_tactics', 'relations', 'fight_ai', 'hero_start', 'ui_create', 'sim_core', 'gfx_passes', 'intro', 'ui_system', 'body', 'rest', 'dynasty', 'ui_body', 'ui_dynasty', 'combat_fx', 'ui_anatomy', 'interact_social', 'ui_society', 'ui_fief'];
+ALL.push('world_fx', 'gfx_world');
 const EXPORTS = {
+  climate: 'CLIMATE PHASE_FR WIND_FR worldOf transientOf airTemp windOf seasonPhase winterLook frozen iceAt groundHolds tempAt stepClimateHour stepClimateDay', tracks: 'TRACKS TRACK_FR leaveTrack stepFooting readTracks trackText eachTrack stepTrackers', economy: 'GOODS GOOD_FR census townOf stockOf goodPrice marketValue stockShop townMeal townPay townWage stepEconomyDay stepEconomyEvening marketReport', caravan: 'CARAVAN cartsOf cartAt populateCarts stepCarts stepCartsDay', fire: 'FIRE igniteCell burningAt igniteLot blazeNear eachBlaze crisisFire douse stepFire stepFireHour', entropy: 'ENTROPY WEAR_FR lotKey wearOf stageOf ownsLot addWear lotNear deedPrice buyDeed repairLot buildRule stepEntropyDay', money: 'COIN purseOf coinGrams coinText jingles changeCoins', world_tick: 'installWorld crisisHit stepWorld feltTemp worldBrief', interact_world: 'findWorldAction useWorld', world_fx: 'worldToast feedWorldFx renderAlmanac', gfx_world: 'stepWorldGfx',
   main: 'appState startGame resumeFromSleep pauseGpuForMenu', sim_worker: 'genMacroWorld stepOffscreenLod1',
   state: 'createWorldState getNpc setNpc dispatchIntent getRenderSnapshot drainSimEvents recordWeaponUse recordSpellUse createPrng hash2D nextItemUid NPC_STRIDE_64',
   biome: 'BIOME BIOME_NAMES BIOME_FR fbm sampleBiome treeChance treeSpecies zoneAt',
@@ -204,7 +207,8 @@ await test('Biomes : 10 biomes, rivières, climat, zones, relief, clairières, f
     if (a.e > 0.7) { cold++; tc += a.t; } else if (a.e < 0.4) { warm++; tw += a.t; }
   }
   assert(riv > 120, 'rivières ' + riv); assert(tc / cold < tw / warm - 0.15, 'altitude = plus froid');
-  assert(B.zoneAt(5, 0, 0) === 1 && B.zoneAt(5, 420, 0) === 4, 'zones en anneaux');
+  assert(B.zoneAt(5, 0, 0) === 1 && B.zoneAt(5, 330, 0) === 4 && B.zoneAt(5, 430, 0) === 5, 'zones en anneaux, Z5 en bordure');
+  for (let k = 0; k < 16; k++) { const an = k * Math.PI / 8, x = Math.round(Math.cos(an) * 560), y = Math.round(Math.sin(an) * 560), v = M.grid.getCell(g, x, y); assert((v & 15) === 4 && !((v >> 17) & 7) && B.zoneAt.sea(5, x, y), 'eau profonde tout autour de l\'île ' + k); }
   for (let y = 0; y < 120; y++) for (let x = 0; x < 120; x++) { const v = M.grid.getCell(g, x, y), h = (v >> 12) & 3, n = (M.grid.getCell(g, x + 1, y) >> 12) & 3; assert(Math.abs(h - n) <= 1, 'relief sans falaise ' + x + ',' + y); }
 });
 await test('Sprint 2 : Worker LOD1 déterministe (SingleWriter, deltas)', () => {
@@ -2100,6 +2104,88 @@ await test('Forge pièce par pièce, 480 préparations, six cercles : bas-fourne
   if (PF) { assert(PF.progressText(s, { t: 'disc_up', idx: h, d: 0, lvl: 25, tier: 'Compagnon' }).title === 'Mêlée · niveau 25' && PF.progressText(s, { t: 'disc_gate', idx: h, d: 2, g: 0, lvl: 24 }).text.includes('Maître') && !PF.progressText(s, { t: 'talent', idx: fo }), 'annonces'); }
 });
 // <<< tests progression
+await test('Monde vivant : île, gel et traces, économie matérielle, attelages, feu et chaîne de seaux, entropie, acte, monnaie, sauvegarde', async () => {
+  const CL = M.climate, TR = M.tracks, EC = M.economy, CV = M.caravan, FI = M.fire, EN = M.entropy, MO = M.money, WT = M.world_tick, IW = M.interact_world, ST = M.settlement, G = M.grid;
+  const W = await import(SRC + 'wild_life.js'), H = await import(SRC + 'herd.js'), FX = await import(SRC + 'world_fx.js'), INV = await import(SRC + 'inventory.js');
+  const s = createWorldState(7); M.collide.installCollide(s, G.getCell); const hero = spawn(s, { gridX: 30, gridY: 96, bitFlags: FL.PLAYER, copper: 900, level: 3 }); s.playerIdx = hero; s.ext[hero] = { perks: [], traits: [], inv: { plank: 6 }, gear: { weapon: 'fists', armor: null }, spells: {}, points: 0 };
+  M.town_life.populateTowns(s); const n0 = s.npcCount; WT.installWorld(s); WT.installWorld(s);
+  const carts = CV.cartsOf(s); assert(carts.length === CV.CARAVAN.start && s.npcCount === n0 + carts.length, 'attelages au départ : ' + carts.length);
+  assert(carts.every((c) => getNpc(s, c.h).bitFlags & FL.BEAST && s.ext[c.h].cart === c.id && H.beastKind(getNpc(s, c.h), s.ext[c.h]) === 'horse'), 'chaque charrette a un vrai cheval');
+  // climat : l'hiver prend les rivières peu à peu, le dégel les rend
+  assert(CL.airTemp(s, 15) > 10 && !CL.frozen(s) && CL.seasonPhase(s).toWinter === 20, 'belle saison au jour 1');
+  let wx = null; for (let r = 4; r < 200 && !wx; r++) for (let a = 0; a < 64 && !wx; a++) { const x = Math.round(Math.cos(a / 10.2) * r), y = Math.round(Math.sin(a / 10.2) * r), v = G.getCell(s.grid, x, y); if ((v & 15) === 4 && ((v >> 17) & 7) === 1) wx = [x, y]; }
+  assert(wx, 'une eau vive près du centre'); assert(M.collide.solidAt(s, wx[0], wx[1]) && CL.iceAt(s, wx[0], wx[1]) === 0, 'l\'été, la rivière barre le passage');
+  s.day = 25; s.season = 1; s.weather = 4; s.minute = 3 * 60; let ev0 = s.events.length; for (let h = 0; h < 60; h++) CL.stepClimateHour(s);
+  assert(s.w.cl.ice >= CL.CLIMATE.solid && s.w.cl.snow >= CL.CLIMATE.snow && CL.frozen(s), 'glace ' + s.w.cl.ice + ' neige ' + s.w.cl.snow);
+  assert(s.events.slice(ev0).some((e) => e.t === 'ice' && e.st === 1) && s.events.some((e) => e.t === 'ice' && e.st === 2) && s.events.some((e) => e.t === 'snow' && e.on), 'le gel et la neige s\'annoncent');
+  let iced = 0; for (let dx = -3; dx <= 3; dx++) for (let dy = -3; dy <= 3; dy++) { const x = wx[0] + dx, y = wx[1] + dy, v = G.getCell(s.grid, x, y); if ((v & 15) === 4 && CL.iceAt(s, x, y) === 2 && !M.collide.solidAt(s, x, y)) iced++; }
+  assert(iced > 0 && CL.winterLook(s) > 0.8, 'la glace porte : on passe à pied (' + iced + ' cases)');
+  assert(M.explore.navigateWater(s, hero, 1, 0).reason !== undefined, 'barque : pas d\'exception');
+  // traces dans la neige : le héros en laisse, on les lit, les loups en chasse les suivent
+  setNpc(s, hero, { gridX: -40, gridY: -40 }); TR.stepFooting(s); for (let k = 1; k <= 4; k++) { setNpc(s, hero, { gridX: -40 + k, gridY: -40 }); s.tick += 10; TR.stepFooting(s); }
+  const mine = TR.readTracks(s, -36, -40, 4, true); assert(mine.length && mine[0].kind === 'hero' && mine[0].dirFr === 'l\'est' && s.wt.hush === 1, 'traces du héros vers l\'est, pas étouffés');
+  const Th = await import(SRC + 'threat.js'); assert(Th.detectionRadius(s, 0, false) === Th.detectionRadius(Object.assign({}, s, { wt: null }), 0, false) - 1, 'la neige étouffe les pas');
+  const wolf = spawn(s, { gridX: -39, gridY: -38, faction: 3, bitFlags: FL.BEAST, beastVar: 0 }); s.tick += 3; TR.stepFooting(s); setNpc(s, wolf, { gridX: -38, gridY: -38 }); s.tick += 10; TR.stepFooting(s);
+  assert(/loup/.test(TR.trackText(TR.readTracks(s, -36, -40, 4))), 'on lit les traces du loup : ' + TR.trackText(TR.readTracks(s, -36, -40, 4)));
+  const wa = IW.findWorldAction(s, getNpc(s, hero)); assert(wa && wa.sub === 'tracks' && /Traces/.test(IW.useWorld(s, hero, wa).text), 'geste « Lire les traces »');
+  s.day = 32; s.season = 0; s.weather = 0; s.minute = 14 * 60; for (let h = 0; h < 40; h++) CL.stepClimateHour(s); assert(s.w.cl.ice === 0 && !CL.frozen(s) && M.collide.solidAt(s, wx[0], wx[1]), 'dégel : la rivière redevient un obstacle');
+  // économie : rien ne sort de nulle part
+  s.day = 2; s.minute = 8 * 60; const T1 = ST.SETTLEMENTS.find((t) => t.key === 'brumeval'), t1 = EC.townOf(s, T1.id); assert(t1 && t1.pop > 20 && t1.g.length === 12 && t1.f.length === T1.farms.length, 'réserves de Brumeval selon sa population');
+  const pb = EC.goodPrice(s, T1.id, 1); t1.g[1] = 0; assert(EC.goodPrice(s, T1.id, 1) > pb * 1.5, 'le pain rare est cher'); t1.g[1] = 400; assert(EC.goodPrice(s, T1.id, 1) < pb, 'le pain abondant est bon marché'); t1.g[1] = 40;
+  const merch = Array.from({ length: s.npcCount }, (_, i) => i).find((i) => s.ext[i] && s.ext[i].town === T1.id && (s.ext[i].cls & 7) === 7 && (getNpc(s, i).ageLife & 7) >= 3); assert(merch !== undefined, 'un marchand à Brumeval');
+  s.ext[merch].inv = {}; const b0 = t1.g[1]; EC.stockShop(s, merch, { bread: 6 }); assert(s.ext[merch].inv.bread === 6 && t1.g[1] === b0 - 6, 'l\'étal se garnit dans le stock du bourg');
+  t1.g[1] = 0.5; s.ext[merch].inv = {}; EC.stockShop(s, merch, { bread: 6 }); assert(!s.ext[merch].inv.bread, 'bourg sans pain : étal vide');
+  const c0 = t1.c; EC.townPay(s, T1.id, 5); assert(t1.c === c0 + 5 && EC.townWage(s, T1.id, 3) === 3 && t1.c === c0 + 2, 'repas et gages passent par la caisse'); t1.c = 1; assert(EC.townWage(s, T1.id, 3) === 1, 'caisse vide : gages réduits'); t1.c = c0;
+  assert(M.life.stepCoinValve(s).ratio === 1, 'plus de subside tombé du ciel');
+  let harvest = 0, bad = 0; for (let d = 0; d < 34; d++) { s.day++; s.season = (s.day - 1) % 30 >= 20 ? 1 : 0; EC.stepEconomyDay(s); for (let m = 0; m < 300; m++) { s.minute = 420 + m; CV.stepCarts(s); } CV.stepCartsDay(s); for (const e of s.events) if (e.t === 'harvest') harvest++; s.events.length = 0; for (const k in s.w.eco.t) for (const v of s.w.eco.t[k].g) if (!(v >= 0)) bad++; }
+  assert(harvest > 20 && !bad, 'un an d\'économie : ' + harvest + ' moissons, aucun stock négatif'); assert(s.w.eco.t[T1.id].f.every((v) => v < 100), 'champs suivis');
+  assert(carts.some((c) => Object.keys(c.g).length) && carts.every((c) => c.c >= 0), 'les attelages portent de vraies marchandises');
+  s.season = 1; s.day = 55; const tf = s.w.eco.t[T1.id]; tf.f[0] = 40; EC.stepEconomyDay(s); assert(tf.f[0] === 0 && s.events.some((e) => e.t === 'crop_lost'), 'le gel tue ce qui est en terre'); s.season = 0; s.day = 62; s.events.length = 0;
+  assert(/manque|rien/.test(EC.marketReport.say(s, T1.id)), 'le marchand dit l\'état du marché');
+  // attelage : cheval tué -> épave fouillable, poussée, pourrie
+  const c1 = carts.find((c) => c.st < 2); c1.g = { 0: 9, 8: 2 }; c1.c = 30; const ns = s.structures.length; setNpc(s, c1.h, { bitFlags: FL.BEAST | FL.DEAD, hp: 0 }); s.minute = 600; CV.stepCarts(s);
+  assert(c1.st === 2 && s.events.some((e) => e.t === 'cart_wreck') && s.structures.length === ns + 1 && s.structures[ns].inv.wheat === 9 && s.structures[ns].inv.copper === 30, 'cheval mort : épave en travers, cargaison à terre');
+  assert(CV.cartAt(s, c1.cx, c1.cy) === c1 && s.blocked(c1.cx, c1.cy, hero), 'l\'épave bloque le passage');
+  setNpc(s, hero, { gridX: c1.cx + 1, gridY: c1.cy }); const wk = IW.findWorldAction(s, getNpc(s, hero)); assert(wk && wk.sub === 'wreck' && wk.menu.some((m) => m.k === 'push'), 'geste « Épave »');
+  const ox = c1.cx, oy = c1.cy, pr = IW.useWorld(s, hero, wk, 'push'); assert(pr.ok && c1.off === 1 && (c1.rot >= 99 ? s.structures[ns].broken : (c1.cx !== ox || c1.cy !== oy) && s.structures[ns].x === c1.cx && s.structures[ns].y === c1.cy), 'poussée sur le bas-côté avec son chargement (ou à l\'eau depuis un pont) : ' + [pr.text, c1.off, ox, oy, c1.cx, c1.cy, s.structures[ns].x, s.structures[ns].y]);
+  s.weather = 2; for (let d = 0; d < 3; d++) CV.stepCartsDay(s); assert(!carts.includes(c1) && s.events.some((e) => e.t === 'cart_rot' || e.sunk), 'sous la pluie, l\'épave pourrit en tas de bois'); s.weather = 0;
+  // feu : chaîne de seaux si le bourg est soudé, ruine sinon ; l'herbe brûle puis s'éteint
+  const lot = T1.lots.find((l) => l.kind === 'house' && !l.loc), key = EN.lotKey(lot); setNpc(s, hero, { gridX: Math.round(lot.x) + 1, gridY: Math.round(lot.y) + 1, fatigue: 0 });
+  for (let i = 0; i < s.npcCount; i++) if (s.ext[i] && s.ext[i].town === T1.id) setNpc(s, i, { moral: 160 }); s.w.eco.t[T1.id].want = 0;
+  const bz = FI.igniteLot(s, T1, lot); assert(bz && FI.blazeNear(s, bz.x, bz.y) === bz && s.events.some((e) => e.t === 'blaze'), 'la maison prend feu');
+  const ds = IW.findWorldAction(s, getNpc(s, hero)); assert(ds && ds.sub === 'douse' && ds.urgent && IW.useWorld(s, hero, ds).ok && bz.helped === 1, 'le héros jette un seau');
+  let g = 0; while (FI.blazeNear(s, bz.x, bz.y) && g++ < 60) { s.minute++; s.tick += 10; FI.stepFire(s); }
+  const out = s.events.find((e) => e.t === 'blaze_out'); assert(out && out.saved && out.chain >= 3 && EN.wearOf(s, key) > 0 && EN.wearOf(s, key) < EN.ENTROPY.ruin, 'bourg soudé : la chaîne sauve la maison (' + g + ' min)');
+  assert(s.react.some((r) => r && r.douse), 'les habitants se placent du puits à la porte'); assert(/chaîne/.test(FX.worldToast(out)), FX.worldToast(out));
+  for (let i = 0; i < s.npcCount; i++) if (s.ext[i] && s.ext[i].town === T1.id) setNpc(s, i, { moral: 40 }); s.events.length = 0; setNpc(s, hero, { gridX: 0, gridY: 0 });
+  const lot2 = T1.lots.find((l) => l.kind === 'house' && !l.loc && l !== lot), k2 = EN.lotKey(lot2); FI.igniteLot(s, T1, lot2); g = 0; while (s.wt.blaze.size && g++ < 90) { s.minute++; s.tick += 10; FI.stepFire(s); }
+  assert(s.events.some((e) => e.t === 'blaze_out' && !e.saved) && EN.wearOf(s, k2) >= EN.ENTROPY.burnt && EN.stageOf(EN.wearOf(s, k2)) === 3, 'bourg désuni : la maison finit en cendres');
+  let gx = null; for (let x = 60; x < 140 && !gx; x++) for (let y = 0; y < 40 && !gx; y++) { const v = G.getCell(s.grid, x, y); if ((v & 15) === 0 && !((v >> 4) & 7) && ((v >> 7) & 7) < 4 && !((v >> 20) & 1)) gx = [x, y]; }
+  s.w.cl.snow = 0; assert(gx && FI.igniteCell(s, gx[0], gx[1]) && FI.burningAt(s, gx[0], gx[1]), 'l\'herbe sèche prend feu'); s.weather = 2; g = 0; while (s.grid.active.size && g++ < 40) FI.stepFire(s);
+  assert(!s.grid.active.size && (G.getCell(s.grid, gx[0], gx[1]) & 15) === 1, 'sous la pluie le feu s\'éteint, le sol reste brûlé'); assert(!FI.igniteCell(s, gx[0] + 3, gx[1]), 'rien ne prend sous la pluie'); s.weather = 0;
+  // entropie, réparation, acte de propriété, règles de construction
+  assert(EN.addWear(s, k2, 0) >= 100 && EN.lotNear(s, Math.round(lot2.x), Math.round(lot2.y)).stage === 3, 'ruine'); setNpc(s, hero, { gridX: Math.round(lot2.x), gridY: Math.round(lot2.y), copper: 900 });
+  const lw = IW.findWorldAction(s, getNpc(s, hero)); assert(lw && lw.sub === 'lot' && lw.menu.some((m) => m.k === 'mend'), 'geste sur la ruine'); const w0 = EN.wearOf(s, k2), rp = EN.repairLot(s, hero, k2);
+  assert(rp.ok && rp.used === 6 && EN.wearOf(s, k2) === w0 - 6 * EN.ENTROPY.plank && !s.ext[hero].inv.plank, 'six planches : la ruine recule');
+  for (let i = 0; i < s.npcCount; i++) if (s.ext[i] && s.ext[i].house && s.ext[i].house[0] * 4096 + s.ext[i].house[1] === k2) delete s.ext[i].house;
+  const price = EN.deedPrice(s, k2), tc = s.w.eco.t[T1.id].c, dd = EN.buyDeed(s, hero, k2); assert(dd.ok && EN.ownsLot(s, k2) && getNpc(s, hero).copper === 900 - price && s.w.eco.t[T1.id].c === tc + price, 'acte payé à la caisse du bourg : ' + price + ' c');
+  assert(EN.buildRule(s, Math.round(lot2.x) + 2, Math.round(lot2.y)) !== 'town' && EN.buildRule(s, T1.x, T1.y + 9) !== '', 'en ville on bâtit sur son bien seulement');
+  const rc = ST.ROADS[0].cells, mid = (rc.length >> 2) * 2; assert(EN.buildRule(s, rc[mid], rc[mid + 1]) === 'road', 'pas sur la route');
+  const roof = M.building.placeModule(s, hero, 'roof', 300, 300, { free: true }); assert(roof.ok && EN.stepEntropyDay.roofs(s) === 1 && s.structures.find((m) => m.uid === roof.uid).broken, 'toit sans mur porteur : il s\'effondre');
+  const empty = T1.lots.find((l) => l.kind === 'house' && !l.loc && l !== lot && l !== lot2), k3 = EN.lotKey(empty); s.wt.lived = new Set([k3]); for (let i = 0; i < s.npcCount; i++) if (s.ext[i] && s.ext[i].house && s.ext[i].house[0] * 4096 + s.ext[i].house[1] === k3) delete s.ext[i].house;
+  for (let d = 0; d < 20; d++) EN.stepEntropyDay(s); assert(EN.stageOf(EN.wearOf(s, k3)) >= 1 && EN.wearOf(s, k2) < w0, 'maison quittée : elle se dégrade ; la mienne est entretenue');
+  // monnaie : les pièces pèsent, on les change
+  assert(MO.coinText(10514) === '1 or, 5 argent, 14 cuivres' && MO.coinText(0) === 'pas un cuivre', MO.coinText(10514)); setNpc(s, hero, { copper: 640 }); s.w.purse = [0, 0];
+  const p0 = MO.purseOf(s); assert(p0.c === 640 && p0.grams === 2560 && MO.jingles(s), 'mitraille : 2,5 kg qui tintent'); const ch = MO.changeCoins(s, hero, (f) => EC.townPay(s, T1.id, f));
+  assert(ch.ok && ch.fee === 13 && ch.purse.a === 6 && ch.purse.grams < 200 && !MO.jingles(s), 'changée en argent : ' + ch.purse.grams + ' g'); setNpc(s, hero, { copper: 300 }); assert(MO.purseOf(s).a === 3 && MO.purseOf(s).c === 0, 'on paie : les pièces d\'argent se cassent');
+  assert(INV.gearStats(s, hero).grams >= MO.purseOf(s).grams, 'le poids des pièces compte dans la charge');
+  // horloge du monde : deux jours complets, crise matérielle, sauvegarde aller-retour sous 90 Ko
+  s.events.length = 0; for (let k = 0; k < 14400 * 2; k++) { s.tick++; WT.stepWorld(s, M.life.stepClockAndWeather.tick(s)); } assert(s.w.d === s.day && s.w.h === s.day * 24 + Math.floor(s.minute / 60), 'horloge à jour');
+  assert(s.events.some((e) => e.t === 'bell'), 'la cloche de l\'aube'); assert(WT.crisisHit(s, { crisis: 'blight', loc: 'mill', id: 3 }) !== undefined && typeof WT.feltTemp(s, hero) === 'number' && WT.worldBrief(s).phase.fr, 'crises, ressenti, almanach');
+  W.populateWild(s, 30, 96); H.populateHerds(s, 30, 96); const sv = await M.save.saveLocalTlv(s), bk = await M.save.loadLocalTlv(sv.bytes);
+  assert(sv.bytes.length < 90 * 1024, 'sauvegarde ' + sv.bytes.length + ' octets'); assert(bk.w && bk.w.carts.length === s.w.carts.length && bk.w.deeds[k2] && bk.w.eco.t[T1.id].g.length === 12 && bk.w.cl.ice === s.w.cl.ice && bk.w.purse[0] === s.w.purse[0], 'monde vivant restauré');
+  M.collide.installCollide(bk, G.getCell); WT.installWorld(bk); assert(bk.w.carts.length === s.w.carts.length && bk.npcCount === s.npcCount, 'reprise : pas de second peuplement');
+});
 const ok = results.filter((r) => r[0]).length;
 const lines = results.map((r) => (r[0] ? '✅ ' : '❌ ') + r[1] + (r[2] ? '\n   ' + r[2] : ''));
 globalThis.__RESULTS__ = { ok, total: results.length, lines };

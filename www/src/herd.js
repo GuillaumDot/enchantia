@@ -12,7 +12,7 @@ const FL = MATH_CAPS.FLAGS, WILD = ['wolf', 'boar', 'bear', 'stag'];
 export const HERD_KINDS = Object.freeze(LIVESTOCK.slice(0, 5).map((l) => l.key)); // chicken, goat, sheep, pig, cow (horse existe déjà, bee non produite)
 const SIZE = { chicken: [3, 5], goat: [2, 3], sheep: [3, 4], pig: [2, 3], cow: [2, 3], wyrm: [1, 1] };
 const HP = { chicken: 8, goat: 40, sheep: 45, pig: 60, cow: 110, wyrm: 420 };
-const FR = { wolf: 'Loup', boar: 'Sanglier', bear: 'Ours', stag: 'Cerf', chicken: 'Poule', goat: 'Chèvre', sheep: 'Mouton', pig: 'Cochon', cow: 'Vache', wyrm: 'Wyrm', eel: 'Anguille' };
+const FR = { wolf: 'Loup', boar: 'Sanglier', bear: 'Ours', stag: 'Cerf', chicken: 'Poule', goat: 'Chèvre', sheep: 'Mouton', pig: 'Cochon', cow: 'Vache', wyrm: 'Wyrm', eel: 'Anguille', horse: 'Cheval de trait' };
 const ext = (s, i) => s.ext[i] || (s.ext[i] = { perks: [], traits: [], inv: {}, gear: { weapon: 'fists', armor: null }, spells: {}, points: 0 });
 
 export const beastKind = (n, e) => (e && e.kind) || WILD[n.beastVar & 3]; // clé du modèle beast_<kind>

@@ -3,6 +3,7 @@ import { MATH_CAPS, CROPS, LIVESTOCK, ORES } from './data_world.js';
 import { COOKING_MATRIX } from './data_gear.js';
 import { getNpc, setNpc, hash2D } from './state.js';
 import { getCell, setCell } from './grid.js'; import { bodyDay } from './physique.js';
+import { frozen } from './climate.js';
 
 const FL = MATH_CAPS.FLAGS;
 const ext = (s, i) => s.ext[i] || (s.ext[i] = { perks: [], traits: [], inv: {}, gear: { weapon: 'fists', armor: null }, spells: {}, points: 0 });
@@ -33,16 +34,20 @@ export function stepDayEcology(s) {
   return s.fields.length;
 }
 
+const RAW = { meat: 2, fish: 2, milk: 2, bread: 5, berries: 4, mushroom: 4 }; // jours avant de se gâter, vivres crus du sac (viande 2 j, pain 5 j)
 export function stepSpoilage(s) {
   let spoiled = 0;
+  const me = s.playerIdx >= 0 ? s.ext[s.playerIdx] : null, cold = s.season === 1 && s.day % 2 === 1; // le gel conserve : un jour sur deux ne compte pas
+  if (me && me.inv) for (const k in RAW) if (me.inv[k] > 0 && !(me.perish && me.perish[k])) (me.perish || (me.perish = {}))[k] = s.day + RAW[k]; // tout vivre du sac a sa date
   for (const e of s.ext) {
     if (!e || !e.perish) continue;
     for (const k in e.perish) {
       const m = COOKING_MATRIX[k] || {};
+      if (cold) { e.perish[k] += 1; continue; }
       if (m.affine && e.cellar) { e.perish[k] += 1; e.aged = e.aged || {}; e.aged[k] = (e.aged[k] | 0) + 1; continue; } // Affinage cave
       if (s.day >= e.perish[k]) {
         if ((e.inv[k] | 0) > 0) { e.inv[k]--; spoiled++; e.inv.rot = (e.inv.rot | 0) + 1; }
-        if ((e.inv[k] | 0) <= 0) delete e.perish[k]; else e.perish[k] = s.day + (m.spoilDays || 3);
+        if ((e.inv[k] | 0) <= 0) delete e.perish[k]; else e.perish[k] = s.day + (m.spoilDays || RAW[k] || 3);
       }
     }
   }
@@ -114,7 +119,7 @@ tendLivestock.newPen = (s, kind, count = 2) => { s.pens.push({ kind, count, heal
 export function fishAction(s, idx, x, y, mode = 'line') {
   const v = getCell(s.grid, x, y);
   if ((v & 15) !== 4) return { ok: false, reason: 'not_water' };
-  if (isWinter(s) && mode === 'trap') return { ok: false, reason: 'frozen' };
+  if (frozen(s) && mode === 'trap') return { ok: false, reason: 'frozen' }; // nasse prise dans la glace ; la ligne passe par un trou
   const e = ext(s, idx), p = mode === 'trap' ? 0.55 : 0.35 + (e.perks.includes('angler') ? 0.15 : 0);
   if (s.rng() < p) { e.inv.fish = (e.inv.fish | 0) + 1; (e.perish || (e.perish = {})).fish = s.day + 2; return { ok: true, fish: 1 }; }
   return { ok: true, fish: 0 };

@@ -43,6 +43,7 @@ export function placeModule(s, idx, kind, x, y, opts = {}) {
   if ((v & FLAG_OCC) && !def.roof) return { ok: false, reason: 'occupied' };
   if ((v & 15) === 4) return { ok: false, reason: 'water' };
   if (s.structures.length >= 255) return { ok: false, reason: 'cap' };
+  const rule = !free && s.buildRule ? s.buildRule(x, y, def) : ''; if (rule) return { ok: false, reason: rule }; // ni sur la route, ni en ville hors de son bien (entropy.js)
   if (!free) e.inv[kind]--;
   const st = { uid: nextItemUid(s), kind, x, y, hp: def.hp, max: def.hp, dt: def.dt, fire: 0, open: false, locked: !!opts.locked, broken: false, owner: idx };
   s.structures.push(st);

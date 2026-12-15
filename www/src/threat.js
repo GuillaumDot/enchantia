@@ -19,10 +19,10 @@ const isAdult = (n) => (n.ageLife & 7) >= 2;
 export const isThreat = (n, s, i) => !(s && isCalm(s, i)) && !!(n.bitFlags & FL.ALIVE) && !(n.bitFlags & (FL.ASLEEP | FL.FLEE)) && isAdult(n) &&
   !!((n.bitFlags & FL.HOSTILE) || (s && isFeud(s, i)) || ((n.bitFlags & FL.BEAST) && (n.beastVar & 3) !== 3 && (!s || beastTemper(s, i, n) === 2))); // le cerf fuit ; loup, sanglier, ours selon leur tempérament (beast_mood.js)
 
-// Rayon de détection effectif : posture, nuit (-1), course (+2).
+// Rayon de détection effectif : posture, nuit (-1), course (+2), neige sous les pieds (-1), bourse qui tinte (+1).
 export function detectionRadius(s, posture = 0, sprint = false) {
   const night = s.minute < 6 * 60 || s.minute >= 21 * 60;
-  return Math.max(1, SIGHT[posture % 3] - (night ? 1 : 0) + (sprint ? 2 : 0));
+  return Math.max(1, SIGHT[posture % 3] - (night ? 1 : 0) + (sprint ? 2 : 0) - (s.wt && s.wt.hush && !sprint ? 1 : 0) + (s.wt && s.wt.jingle ? 1 : 0)); // la neige étouffe les pas (tracks.js), une bourse lourde tinte (money.js)
 }
 
 // Portée d'engagement d'une menace : arc / fronde tirent à distance, le reste doit venir au contact.

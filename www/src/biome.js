@@ -1,6 +1,6 @@
 // www/src/biome.js — Monde naturel (headless, zéro Three/DOM), partagé par grid.js (gameplay) et gfx_flora.js (rendu).
-// Modèle physique simplifié : régions Z1-Z4 en anneaux (Z1 vallées habitées, Z2 grandes forêts, Z3 basses terres marécageuses,
-// Z4 hautes terres) -> élévation (fbm + crêtes) -> rivières qui creusent leur vallée -> humidité (pluie + proximité de l'eau)
+// Modèle physique simplifié : régions Z1-Z5 en anneaux (Z1 vallées habitées, Z2 grandes forêts, Z3 basses terres marécageuses,
+// Z4 hautes terres, Z5 Frontière Maudite : bois morts et cendre) puis la mer, eau profonde tout autour de l'île -> élévation (fbm + crêtes) -> rivières qui creusent leur vallée -> humidité (pluie + proximité de l'eau)
 // -> température (altitude, ombre des versants) -> biome (diagramme de Whittaker, lisières dentelées). Pente = différence finie.
 // 10 biomes : prairie, pinède, forêt profonde, marais, hautes terres, lande + boulaie claire, tourbière noire, névés d'altitude, grève.
 // Curiosités naturelles (étangs, cercles de pierres, ruines…) : biome_feat.js. Bourgs et lieux aplanis : index de clairières (CLR).
@@ -45,16 +45,16 @@ function clearingAt(x, y) { // 1 au coeur d'un lieu (village, taverne, camp…),
   return best <= 0 ? 1 : 1 - sm(0, 5, best);
 }
 
-// Région continue 1..4 (anneaux autour de l'origine, bords déformés) : la difficulté et le climat montent en s'éloignant.
-const RING = 105;
-function zoneF(seed, x, y) {
-  const d = Math.hypot(x, y) + (fbm(x, y, 70, seed ^ 0x2f0e, 2) - 0.5) * 70;
-  return 1 + Math.max(0, Math.min(3.49, d / RING - 0.15));
-}
+// Région continue 1..5 (anneaux autour de l'origine, bords déformés) : la difficulté et le climat montent en s'éloignant.
+// Au-delà de COAST (valeur brute, ~470 cases = 940 m du centre) le sol plonge : l'île (~2,8 km²) est entourée d'eau profonde.
+const RING = 105, COAST = 5.3;
+function zoneRaw(seed, x, y) { return 1 + Math.max(0, (Math.hypot(x, y) + (fbm(x, y, 70, seed ^ 0x2f0e, 2) - 0.5) * 70) / RING - 0.15); }
+const zoneF = (seed, x, y) => Math.min(5.49, zoneRaw(seed, x, y));
 export function zoneAt(seed, x, y, cur = 0) { // cur : zone actuelle -> hystérésis (pas d'aller-retour sur une frontière)
   const zf = zoneF(seed >>> 0, x, y);
-  return cur >= 1 && cur <= 4 && Math.abs(zf - cur) < 0.7 ? cur : Math.round(zf);
+  return cur >= 1 && cur <= 5 && Math.abs(zf - cur) < 0.7 ? cur : Math.round(zf);
 }
+zoneAt.sea = (seed, x, y) => zoneRaw(seed >>> 0, x, y) > COAST + 0.12; // pleine mer (au large de la grève)
 
 // Élévation brute + lit de rivière (sans pente) : réutilisé pour les voisins (différence finie).
 const E = { e: 0, rv: 0, bank: 0 };
@@ -67,16 +67,17 @@ function elev(seed, x, y, zf) {
   const rn = Math.abs(fbm(wx * 0.9 - 211, wy * 0.9 + 97, 96, seed ^ 0x7a7, 3) - 0.5);
   const w = (0.008 + sm(0.56, 0.3, e) * 0.016) * (1 - sm(0.5, 0.56, e)), bank = 1 - sm(w, w * 5 + 0.02, rn);
   e -= bank * 0.08 * (1 - hi * 0.5); // la rivière creuse sa vallée (berges en pente douce)
+  if (zf > COAST - 0.28) e = e * (1 - sm(COAST - 0.28, COAST, zf)) - sm(COAST, COAST + 0.1, zf) * 0.2; // grève puis mer profonde
   E.e = cl(e); E.rv = w > 0.001 && rn < w ? 1 : 0; E.bank = bank;
   return E;
 }
 
 // Échantillon complet d'une case, écrit dans `out` (zéro allocation) :
-// e élévation, m humidité, t température, s pente, w eau proche (0..1), rv rivière (0/1), z région 1..4,
+// e élévation, m humidité, t température, s pente, w eau proche (0..1), rv rivière (0/1), z région 1..5, sea mer (0/1),
 // f densité forestière (massifs + clairières), c clairière, r micro-relief, b biome.
 export function sampleBiome(seed, x, y, out = {}) {
   seed >>>= 0;
-  const zf = zoneF(seed, x, y), ex = elev(seed, x + 1, y, zf).e, ey = elev(seed, x, y + 1, zf).e, g = elev(seed, x, y, zf), e = g.e;
+  const zr = zoneRaw(seed, x, y), zf = Math.min(5.49, zr), ex = elev(seed, x + 1, y, zr).e, ey = elev(seed, x, y + 1, zr).e, g = elev(seed, x, y, zr), e = g.e;
   const s = cl((Math.abs(ex - e) + Math.abs(ey - e)) * 9), c = clearingAt(x, y);
   const lake = sm(0.3, 0.18, e), w = Math.max(g.bank, lake);
   const forestZ = sm(1.4, 2.0, zf) * (1 - sm(2.6, 3.1, zf)), marshZ = sm(2.4, 2.9, zf) * (1 - sm(3.6, 4.0, zf)), hi = sm(3.2, 4.1, zf);
@@ -95,7 +96,7 @@ export function sampleBiome(seed, x, y, out = {}) {
   else b = BIOME.MEADOW;
   let f = fbm(x, y, 22, seed ^ 0x3355, 3) * 0.75 + m * 0.35 - 0.1 + forestZ * 0.2;
   f = cl(f) * (1 - c) * (1 - sm(0.45, 0.9, s) * 0.8) * (1 - sm(0.55, 0.95, g.bank) * 0.7); // pentes raides et berges : moins d'arbres
-  out.e = e; out.m = m; out.t = t; out.s = s; out.w = w; out.rv = g.rv; out.z = Math.round(zf); out.c = c; out.f = f; out.b = b;
+  out.e = e; out.m = m; out.t = t; out.s = s; out.w = w; out.rv = g.rv; out.z = Math.round(zf); out.sea = zr > COAST - 0.05 ? 1 : 0; out.c = c; out.f = f; out.b = b;
   out.r = vnoise(x, y, 5, seed ^ 0x2468) * 0.6 + vnoise(x, y, 2.5, seed ^ 0x1357) * 0.4;
   return out;
 }
@@ -120,6 +121,7 @@ export function treeChance(s) {
 // Espèce d'arbre (rendu) : 0 sapin, 1 arbre tordu (feuillu), 2 arbre mort. Tirage déterministe `h` ∈ [0,1). Le froid favorise le sapin.
 export function treeSpecies(s, h) {
   const cold = (s.t ?? 0.5) < 0.38;
+  if (s.z >= 5 && h < 0.82) return 2; // Frontière Maudite : bois morts
   switch (s.b) {
     case BIOME.DEEPWOOD: return cold ? (h < 0.7 ? 0 : 1) : h < 0.6 ? 1 : h < 0.96 ? 0 : 2;
     case BIOME.MARSH: return h < 0.65 ? 1 : 2;
