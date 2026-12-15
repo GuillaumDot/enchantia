@@ -28,6 +28,7 @@ import { stepBondsDay } from './npc_bonds.js';
 import { useEnv } from './interact_env.js';
 import { healBodies } from './combat_body.js';
 import { chemStep } from './combat_chem.js';
+import { stepGroundDay } from './ground.js';
 import { installClimb, stepClimbWorld } from './climb_ai.js';
 
 const FL = MATH_CAPS.FLAGS, N = {};
@@ -61,7 +62,7 @@ export function installSim(s) {
 export function simDay(s) {
   stepDayEcology(s); stepSpoilage(s); stepAging(s); stepDomains(s); stepLocations(s); stepDemography(s);
   stepEvents(s); stepCoinValve(s); stepCorpseCleanup(s); stepChildrenGrowth(s); useEnv.regrow(s); stepBondsDay(s); stepSocietyDay(s); populateHerds.breed(s);
-  healBodies(s); featDay(s); // os ressoudés (combat_body.js) ; exploits du jour (feats.js)
+  healBodies(s); featDay(s); stepGroundDay(s); // os ressoudés (combat_body.js) ; exploits du jour (feats.js) ; ce qui traîne au sol se gâte ou s'efface (ground.js)
   return s.day;
 }
 

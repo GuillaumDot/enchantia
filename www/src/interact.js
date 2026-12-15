@@ -1,10 +1,13 @@
-// www/src/interact.js — Objets du monde interactifs (pur, headless) : portes, coffres, butin au sol, feu de camp.
+// www/src/interact.js — Objets du monde interactifs (pur, headless) : portes, coffres, objets au sol (ground.js), feu de camp.
 // Amorce un premier campement fouillable (coffre + objets au sol) près du feu de départ. Aucun aléa : hash2D sur la graine.
 import { MATH_CAPS } from './data_world.js';
 import { getNpc, setNpc, hash2D, nextItemUid, dispatchIntent } from './state.js';
 import { getCell } from './grid.js';
 import { placeModule } from './building.js';
 import { resolveDoorAction } from './combat.js';
+import { dropAt, pileAt, findPile, lookOf } from './ground.js';
+import { openLoot, takeLoot } from './loot.js';
+import { itemInfo } from './inventory.js';
 
 const FL = MATH_CAPS.FLAGS, P = {}, N = {}, OCC = 1 << 20, INT = 1 << 21;
 const NAME = { meat: 'viande', pelt: 'fourrure', hide: 'peau', tusk: 'défense', fat: 'graisse', antler: 'bois de cerf', scale: 'écaille', heart: 'cœur',
@@ -13,7 +16,15 @@ const NAME = { meat: 'viande', pelt: 'fourrure', hide: 'peau', tusk: 'défense',
 const PRI = { pickup: 0, chest: 1, door: 2, rest: 3, grave: 4 };
 const DROPS = [['herb', 2], ['stone', 3], ['plank', 2], ['mushroom', 1], ['rope', 1]];
 const ext = (s, i) => s.ext[i] || (s.ext[i] = { perks: [], traits: [], inv: {}, gear: { weapon: 'fists', armor: null }, spells: {}, points: 0 });
-const lootText = (o) => Object.keys(o).map((k) => `${o[k]} ${NAME[k] || k.replace(/_/g, ' ')}`).join(', ');
+const lootText = (o) => Object.keys(o).map((k) => `${o[k]} ${NAME[k] || itemInfo(k).label.toLowerCase().replace(/_/g, ' ')}`).join(', '); // le nom du Sac, pas la clé (« épée de fer », pas « sword iron »)
+const HEAP = { wood: 'Bois', stone: 'Pierres', ore: 'Minerai', ingot: 'Lingots', sheaf: 'Gerbes', hide: 'Peaux', bone: 'Ossements', coin: 'Pièces', arrows: 'Flèches' };
+
+// Nom d'un tas au sol : son titre (dépouille), sinon ce qu'on y voit — l'objet seul, la matière et sa quantité, ou « Butin ».
+function pileName(p) {
+  const one = lookOf(p).one; if (p.title || !one || one.shape === 'sack') return p.title || 'Butin';
+  const keys = Object.keys(one.mix), nm = one.shape === 'coin' ? 'Cuivre' : keys.length === 1 ? itemInfo(keys[0]).label : HEAP[one.shape];
+  return one.n > 1 ? `${nm} ×${one.n}` : nm;
+}
 
 function npcAt(s, x, y) {
   for (let i = 0; i < s.npcCount; i++) { const n = getNpc(s, i, N); if (n.gridX === x && n.gridY === y && (n.bitFlags & FL.ALIVE)) return true; }
@@ -45,12 +56,12 @@ export function seedStarterLoot(s) {
   for (let i = 0, k = 0; i < 40 && k < DROPS.length; i++) {
     const h = hash2D(i, 77, s.seed), a = (h & 1023) / 1023 * 6.283, d = 3 + ((h >>> 10) % 5);
     const x = cx + Math.round(Math.cos(a) * d), y = cy + Math.round(Math.sin(a) * d);
-    if (!freeCell(s, x, y) || s.structures.some((m) => m.x === x && m.y === y)) continue;
+    if (!freeCell(s, x, y) || pileAt(s, x, y) || s.structures.some((m) => m.x === x && m.y === y)) continue;
     const [key, q] = DROPS[k++];
-    s.structures.push({ uid: nextItemUid(s), kind: 'drop', key, n: q, x, y, seed: 1, hp: 1, max: 1, dt: 0, broken: false });
+    dropAt(s, x, y, { [key]: q }, { own: 1 }); // posé là pour lui : ne s'efface pas
     n++;
   }
-  if (!n) s.structures.push({ uid: nextItemUid(s), kind: 'marker', x: cx, y: cy, seed: 1, broken: true }); // pas de place : ne plus réessayer
+  if (!s.structures.some((m) => m.seed)) s.structures.push({ uid: nextItemUid(s), kind: 'marker', x: cx, y: cy, seed: 1, broken: true }); // pas de place : ne plus réessayer
   return n;
 }
 
@@ -76,9 +87,7 @@ export function findWorldObject(s, p) {
     const d = Math.max(Math.abs(st.x - p.gridX), Math.abs(st.y - p.gridY));
     if (d > 1) continue;
     let it = null;
-    if (st.kind === 'drop' && st.inv) it = Object.keys(st.inv).length ? { kind: 'pickup', label: 'Fouiller', name: st.title || 'Butin' } : null; // tas laissé par loot.js
-    else if (st.kind === 'drop') it = { kind: 'pickup', label: 'Ramasser', name: `${st.n} ${NAME[st.key] || st.key}` };
-    else if (st.kind === 'chest' && st.inv && Object.keys(st.inv).length) it = { kind: 'chest', label: 'Fouiller', name: 'Coffre' };
+    if (st.kind === 'chest' && st.inv && Object.keys(st.inv).length) it = { kind: 'chest', label: 'Fouiller', name: 'Coffre' };
     else if (st.kind === 'door_wood' && d === 1) it = { kind: 'door', label: st.open ? 'Fermer' : st.locked ? 'Verrouillée' : 'Ouvrir', name: 'Porte' };
     else if (st.kind === 'campfire') it = { kind: 'rest', label: 'Se reposer', name: 'Feu de camp' };
     else if (st.kind === 'grave') it = { kind: 'grave', label: 'Lire', name: 'Tombe' }; // un héros d'avant repose ici (dynasty.js)
@@ -86,12 +95,19 @@ export function findWorldObject(s, p) {
     const sc = d * 10 + PRI[it.kind]; // à distance égale : butin > coffre > porte > feu
     if (sc < bd) { best = Object.assign(it, { sidx: i + 1, x: st.x, y: st.y, dist: d }); bd = sc; }
   }
+  const g = findPile(s, p); // objets au sol : un objet seul se ramasse, un tas s'ouvre (fenêtre de fouille)
+  if (g && g.dist * 10 < bd) best = Object.assign(g, { label: g.units === 1 ? 'Ramasser' : 'Fouiller', name: pileName(pileAt(s, g.x, g.y)) });
   return best;
 }
 
 // Exécute l'action sur l'objet ; { ok, text, clip?, loot? }. Le clip du joueur est joué par fx_router (door/chest) ou par l'appelant.
 export function useWorldObject(s, idx, it) {
   handlers(s);
+  if (it.kind === 'pickup') { // tout le tas d'un geste (sans écran) ; à l'unité : fenêtre de fouille (loot.js)
+    const pile = pileAt(s, it.x, it.y); if (!pile) return { ok: false, text: 'Plus rien ici.' };
+    const got = takeLoot(s, idx, openLoot(s, { ref: pile, x: pile.x, y: pile.y })).got;
+    return { ok: true, text: '+ ' + lootText(got), loot: got, clip: 'loot_chest' };
+  }
   const st = s.structures[(it.sidx | 0) - 1];
   if (!st || st.broken || st.taken) return { ok: false, text: 'Plus rien ici.' };
   if (it.kind === 'door') {
@@ -103,13 +119,6 @@ export function useWorldObject(s, idx, it) {
     const r = dispatchIntent(s, { type: 'chest', idx, sidx: it.sidx });
     return r && r.ok && !r.empty ? { ok: true, text: 'Coffre : ' + lootText(r.loot), loot: r.loot } : { ok: false, text: 'Le coffre est vide.' };
   }
-  if (it.kind === 'pickup') {
-    const e = ext(s, idx), got = st.inv || { [st.key]: st.n }; st.taken = true;
-    for (const k in got) if (k === 'copper') setNpc(s, idx, { copper: getNpc(s, idx, N).copper + got[k] }); else e.inv[k] = (e.inv[k] | 0) + got[k];
-    if (st.inv) st.inv = {};
-    s.events.push({ t: 'pickup', idx, key: st.key, n: st.n, x: st.x, y: st.y, tick: s.tick });
-    return { ok: true, text: '+ ' + lootText(got), loot: got, clip: 'loot_chest' };
-  }
   if (it.kind === 'rest') {
     const n = getNpc(s, idx, N);
     if (s.combat) return { ok: false, text: 'Pas le moment !' };
@@ -119,4 +128,4 @@ export function useWorldObject(s, idx, it) {
   if (it.kind === 'grave') return { ok: true, text: st.text || 'Une tombe sans nom.' };
   return { ok: false, text: '' };
 }
-useWorldObject.lootText = lootText;
+useWorldObject.lootText = lootText; useWorldObject.pileName = pileName;

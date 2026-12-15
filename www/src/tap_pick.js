@@ -10,6 +10,7 @@ import { initHud } from './ui_hud.js';
 import { enterCombat, previewAction } from './combat.js';
 import { myTurn, combatMoveTo, combatAim, combatApproach, combatDo } from './combat_flow.js';
 import { actInteract } from './interact_fx.js';
+import { groundHits } from './gfx_ground.js';
 import { hapticTap, resolveSoundAsset } from './native_bridge.js';
 import { faceToward } from './loco.js';
 import { squadTap } from './ui_squad.js';
@@ -77,6 +78,11 @@ export function pickAt(app, sx, sy) {
     const pr = app.ia && app.ia.props.get(st.uid), wy = pr ? pr.position.y : groundAt(ctx, st.x * 2, st.y * 2);
     const sc = score(ctx, r, sx, sy, st.x * 2, wy, st.y * 2, o[1]) + 0.12; // un PNJ devant un coffre reste prioritaire
     if (sc < bs) { bs = sc; best = { kind: 'obj', sidx: i + 1, x: st.x, y: st.y, w: [st.x * 2, wy, st.y * 2], it: { kind: o[0], sidx: i + 1, x: st.x, y: st.y, label: '', name: '' } }; }
+  }
+  for (const g of groundHits(app)) { // objets au sol, dépouilles à fouiller (gfx_ground.js)
+    if (cheb(g.x, g.y, p.gridX, p.gridY) > 30) continue;
+    const sc = score(ctx, r, sx, sy, g.w.x, g.w.y, g.w.z, g.top) + 0.1;
+    if (sc < bs) { bs = sc; best = { kind: 'obj', sidx: 'g' + g.x + ',' + g.y, x: g.x, y: g.y, w: [g.w.x, g.w.y, g.w.z], it: Object.assign({}, g.it) }; }
   }
   if (!best) { best = groundCell(ctx, r, sx, sy); best.w = [best.x * 2, groundAt(ctx, best.x * 2, best.y * 2), best.y * 2]; }
   best.sx = sx; best.sy = sy;
