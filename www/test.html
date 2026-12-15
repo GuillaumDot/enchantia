@@ -2545,6 +2545,8 @@ await test('Plans de caméra : grammaire des plans, angle dégagé, règle des 1
   frame(3); GS.feedShots(app, [{ t: 'cine_focus', idx: me, k: 3, read: 1, hold: 1 }]); assert(S.on && S.kind === 'read', 'lecture : plongée sur l\'écrit');
   frame(8); const rd = ctx.camera.position.clone(); assert(S.on && rd.y > 1.75 && rd.distanceTo(new THREE.Vector3(20, 1.1, 20)) < 2 && ctx.xrayCount === 0, 'lecture tenue, caméra haute et proche des mains, sans X-Ray');
   GS.feedShots(app, [{ t: 'cine_focus', idx: me, k: 1 }]); frame(3); assert(!S.on && !S.live, 'fenêtre de lecture fermée : retour au jeu');
+  GS.feedShots(app, [{ t: 'cine_focus', idx: me, k: 3, read: 1, hold: 1, x0: -0.5 }]); frame(8); { ctx.camera.updateMatrixWorld(); const v = new THREE.Vector3(20 + 0, 1.05, 20 + 0.32).project(ctx.camera); assert(Math.abs(v.x + 0.5) < 0.08, 'lecture : lecteur au tiers gauche (x0), page à droite : ' + v.x.toFixed(2)); }
+  GS.feedShots(app, [{ t: 'cine_focus', idx: me, k: 1 }]); frame(3);
   assert(GS.focusOn(app, { x: 12, y: 9 }, 2) && S.on && S.b === -1 && frame(0.5), 'focus sur un objet (case)'); frame(3);
   s.combat = { n: 0, slots: [] }; frame(3); assert(!GS.focusOn(app, foe, 3), 'jamais de focus en combat'); s.combat = null;
   const cam = await src('gfx_camera'), fx = await src('fx_router'), ui = await src('ui_system');

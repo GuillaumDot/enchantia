@@ -59,7 +59,7 @@ function begin(S, mode, a, b) { // prend les deux êtres à l'écran ; faux si l
   if (!okB) return false;
   if (!readBeing(S, a, S.A, true)) { if (mode !== 'impact') return false; S.A.x = S.B.x + Math.sin(S.G.yaw) * 2; S.A.z = S.B.z + Math.cos(S.G.yaw) * 2; S.A.y = S.B.y; S.A.h = S.B.h; }
   if (Math.hypot(S.A.x - S.B.x, S.A.z - S.B.z) > (mode === 'talk' ? 30 : 18)) return false;
-  S.a = a; S.b = b; S.on = true; S.wait = false; S.punchAt = -1;
+  S.a = a; S.b = b; S.on = true; S.wait = false; S.punchAt = -1; S.x0 = 0;
   return true;
 }
 
@@ -89,7 +89,7 @@ export function focusOn(app, who, k = 2, sec = 1.7, opt = {}) {
   if (s.combat || !free(S, s) || (S.on && S.mode !== 'focus')) return false;
   if (idx >= 0) { if (!readBeing(S, idx, S.B, true)) return false; }
   else if (who && who.x >= 0) { const B = S.B; B.x = who.x * 2; B.z = who.y * 2; B.y = hAt(ctx, B.x, B.z); B.h = 0.7; } else return false;
-  Object.assign(S, { mode: 'focus', kind: opt.read && idx >= 0 ? 'read' : 'focus', a: -1, b: idx, on: true, t: 0, life: opt.hold ? 120 : Math.max(0.8, sec || 1.7), w: k >= 3 ? 1 : 0, punchAt: -1, side: S.shots++ & 1 ? 1 : -1 });
+  Object.assign(S, { mode: 'focus', kind: opt.read && idx >= 0 ? 'read' : 'focus', a: -1, b: idx, on: true, t: 0, life: opt.hold ? 120 : Math.max(0.8, sec || 1.7), w: k >= 3 ? 1 : 0, x0: Math.max(-0.8, Math.min(0.8, +opt.x0 || 0)), punchAt: -1, side: S.shots++ & 1 ? 1 : -1 });
   return true;
 }
 
@@ -127,6 +127,7 @@ export function stepShots(ctx, gyaw, gel, gd) {
   if (S.on && S.kind === 'focus') { const u = Math.min(1, S.t / S.life), k = 0.55 + 0.15 * S.w; // regard léger : même côté, on s'approche du sujet sans tourner autour
     T.tx = G.tx + (S.B.x - G.tx) * k; T.tz = G.tz + (S.B.z - G.tz) * k; T.ty = G.ty + (S.B.y + S.B.h * 0.75 - G.ty) * k; T.yaw = G.yaw + 0.06 * u * S.side; T.el = Math.max(0.36, G.el - 0.1 * S.w); T.ld = G.ld + Math.log(0.62 - 0.1 * S.w); T.fov = CINE.FOV - 2 * S.w; }
   else if (S.on) { const u = S.mode === 'talk' ? S.t / CINE.TALK_U : S.kind === 'read' ? S.t / 6 : S.t / Math.max(1.1, S.life); shotPose(S.kind, S.A, S.B, S.side, u > 1 ? 1 : u, P); T.tx = P.tx; T.ty = P.ty; T.tz = P.tz; T.yaw = P.yaw; T.el = P.el; T.ld = Math.log(P.d); T.fov = P.fov; }
+  if (S.on && S.x0) { const off = -S.x0 * Math.exp(T.ld) * Math.tan(T.fov * Math.PI / 360) * (ctx.camera.aspect || 1); T.tx += Math.cos(T.yaw) * off; T.tz -= Math.sin(T.yaw) * off; } // sujet placé à x0 (NDC) : la page de lecture occupe l'autre côté
   const tg = S.on ? T : G, w = S.on ? (S.mode === 'fight' ? CINE.W_IN : CINE.W_TALK) : CINE.W_OUT, e = Math.exp(-w * dt);
   let far = 0;
   for (const k of KEYS) { // ressort critique exact : x(t) = cible + (c1 + c2·t)·e^(−ωt)
