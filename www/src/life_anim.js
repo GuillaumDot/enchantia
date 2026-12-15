@@ -1,0 +1,78 @@
+// www/src/life_anim.js — Ce que vit un être -> ce que son corps montre (pur, 0 DOM/Three/aléa). Les comportements du monde (eco_hunt :
+// traque, poursuite, curée, fuite ; npc_react : se mettre à l'abri, aller au contact, veiller un mort ; threat : doute, alerte ;
+// beast_mood : sur ses gardes ; compagnon apprivoisé, petits qui jouent, blessure, pluie) deviennent une humeur u.mood lue par les
+// pilotes d'animation (beast_gait, beast_still, human_pose), un clip d'arrêt, et la cadence attendue u.pace (s par case) pour loco.js.
+import { MATH_CAPS } from './data_world.js';
+import { getNpc } from './state.js';
+import { reactOf } from './npc_react.js';
+import { beastTemper } from './beast_mood.js';
+
+const FL = MATH_CAPS.FLAGS, T = {}, P = {}, OUT = { mood: '', pace: 1.2, clip: null };
+const PACE = { play: 0.7, patrol: 1.1, graze: 1.8, wander: 1.3, hunt: 0.8, mourn: 0.9 }; // npc_routine SPEED, en secondes par case
+// Gestes de travail qui alternent toutes les 20 min de jeu (jamais deux voisins au même geste au même moment)
+export const WORKS = { farmer: ['work_homemaker', 'loot_chest', 'work_homemaker', 'idle_breath'], smith: ['forge_hammer', 'forge_hammer', 'idle_breath', 'forge_hammer'],
+  hunter: ['crouch', 'idle_breath', 'crouch'], merchant: ['talk', 'idle_breath', 'talk'], priest: ['talk', 'idle_breath'], guard: ['guard', 'guard', 'idle_breath'], beggar: ['sit_ground'] };
+const cheb = (a, b) => Math.max(Math.abs(a.gridX - b.gridX), Math.abs(a.gridY - b.gridY));
+
+export function workClip(role, i, minute) { const w = WORKS[role]; return w ? w[(Math.floor(minute / 20) + i) % w.length] : null; }
+
+// Humeur, cadence et clip d'arrêt de l'être i (n = son état, e = s.ext[i], a = npcActivity). L'objet retourné est réutilisé.
+export function lifeMood(s, i, n, e, a) {
+  const o = OUT, f = n.bitFlags, th = s.th && s.th[i] ? s.th[i].st | 0 : 0, hurt = n.hp < n.maxHp * 0.35;
+  o.mood = ''; o.clip = null; o.pace = (a && PACE[a.act]) || 1.2; e = e || {};
+  if (!(f & FL.ALIVE) || f & FL.COMBAT || s.combat) return o;
+  const p = s.playerIdx >= 0 ? getNpc(s, s.playerIdx, P) : null, dp = p ? cheb(n, p) : 99;
+  if (f & FL.BEAST) {
+    const eco = s.eco && s.eco[i], v = n.beastVar & 3;
+    if (eco) {
+      const near = eco.tg >= 0 && cheb(n, getNpc(s, eco.tg, T)) <= 1;
+      if (eco.st === 'flee') { o.mood = 'flee'; o.pace = 0.5; }
+      else if (eco.st === 'stalk') { o.mood = 'stalk'; o.pace = 0.8; }
+      else if (eco.st === 'eat' && near) o.mood = 'eat';
+      else { o.mood = 'chase'; o.pace = eco.st === 'eat' ? 0.5 : v === 0 ? 0.4 : 0.6; }
+    } else if (th >= 2) { o.mood = 'chase'; o.pace = 0.5; }
+    else if (th === 1) o.mood = 'alert';
+    else if (f & FL.ASLEEP) o.mood = '';
+    else if (hurt) o.mood = 'hurt';
+    else if ((e.tamed || e.follow) && dp <= 2) o.mood = 'happy';
+    else if (!(n.stage | 0) && !e.kind && (Math.floor(s.minute / 7) + i) % 3 === 0) o.mood = 'play'; // les petits chahutent par moments
+    else if (v !== 3 && !e.kind && !e.tamed && dp <= 5 && beastTemper(s, i, n) === 1) o.mood = 'growl';
+    else if (v === 3 && !e.kind && dp <= 8 && !((p.posture | 0) % 3)) o.mood = 'alert'; // le cerf a repéré le joueur debout
+    return o;
+  }
+  const r = reactOf(s, i), arrived = a && a.arrived;
+  if (r && r.act === 'engage') { o.mood = 'engage'; o.pace = 0.5; o.clip = 'guard'; }
+  else if ((r && r.act === 'shelter') || f & FL.FLEE) { o.mood = 'fear'; o.pace = 0.6; if (arrived) o.clip = 'flee_cower'; }
+  else if (r && r.act === 'mourn') { o.mood = 'mourn'; o.pace = 0.9; if (arrived) o.clip = 'crouch'; }
+  else if (th >= 2) { o.mood = 'engage'; o.pace = 0.6; o.clip = 'guard'; }
+  else if (th === 1) o.mood = 'alert';
+  else if (hurt) o.mood = 'hurt';
+  else if (a && a.act === 'play') o.mood = 'play';
+  else if ((s.weather === 2 || s.weather === 3) && !(a && a.inside)) o.mood = 'cold';
+  if (!o.clip && !o.mood && arrived && a.act === 'work') o.clip = workClip(a.role, i, s.minute);
+  return o;
+}
+
+// Côté rendu (npc_life.updateNpcLife) : pose u.mood / u.pace / u.hurt sur le mesh, retourne le clip d'arrêt (ou celui de la routine).
+export function applyLifeAnim(s, i, n, u, a, clip) {
+  const e = s.ext && s.ext[i], o = lifeMood(s, i, n, e, a);
+  if (o.mood === 'chase' && u.mood !== 'chase' && u.beast && !(n.beastVar & 3) && !(e && e.lead >= 0)) u.howl = 1.8; // le chef de meute hurle en lançant la chasse
+  u.mood = o.mood; u.pace = o.pace; u.hurt = o.mood === 'hurt';
+  return o.clip || clip;
+}
+
+// Un PNJ arrêté le nez contre un mur ou un meuble se retourne vers l'espace libre (de préférence vers (px, py)) : angle monde, ou
+// undefined s'il regarde déjà le vide. yaw = orientation actuelle du corps (0 = +y de la grille).
+export function openFacing(s, x, y, yaw, px, py) {
+  if (!s.blocked) return undefined;
+  const fx = Math.round(Math.sin(yaw)), fy = Math.round(Math.cos(yaw));
+  if (!s.blocked(x + fx, y + fy)) return undefined;
+  let best, bs = -9;
+  for (let k = 0; k < 8; k++) {
+    const a = k * Math.PI / 4, dx = Math.round(Math.sin(a)), dy = Math.round(Math.cos(a));
+    if (s.blocked(x + dx, y + dy)) continue;
+    const sc = (s.blocked(x + 2 * dx, y + 2 * dy) ? 0 : 1) + Math.cos(a - Math.atan2(px - x, py - y)) * 0.6 + Math.cos(a - yaw) * 0.2;
+    if (sc > bs) { bs = sc; best = a; }
+  }
+  return best;
+}

@@ -126,7 +126,7 @@ export function playAction(mesh, name, other) { // other : mesh de l'attaquant -
   const u = mesh.userData; name = name || 'idle';
   let dir;
   if (other && (name === 'hit' || name === 'die')) { const a = Math.atan2(other.position.x - mesh.position.x, other.position.z - mesh.position.z) - mesh.rotation.y; dir = Math.atan2(Math.sin(a), Math.cos(a)); }
-  if (name === 'walk' && ((u.injury | 0) & 12)) name = hasClip('limp_injured') ? 'limp_injured' : 'limp'; // jambe perdue : boiterie
+  if (name === 'walk' && (((u.injury | 0) & 12) || u.hurt)) name = hasClip('limp_injured') ? 'limp_injured' : 'limp'; // jambe perdue : boiterie
   else if (name === 'attack' && u.weapon && hasClip('attack_' + u.weapon)) name = 'attack_' + u.weapon; // clip par arme
   else if (name === 'cast' && hasClip('cast_spell')) name = 'cast_spell';
   if (u.st) setClip(u.st, name, dir);

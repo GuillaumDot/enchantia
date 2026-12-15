@@ -3,7 +3,7 @@
 // pieds collés au sol (rampe douce entre deux dalles de hauteurs différentes), cadence du cycle de marche synchronisée à la vitesse.
 const ACC = 6, DEC = 11, TURN = 11, SNAP = 8; // m/s², m/s², rad/s (lissage), m (au-delà : téléportation)
 const WALK_V = { rig: 1.5, proc: 2.6 }; // m/s couverts par le cycle walk à vitesse 1 (rig : 1,0 s, vitesse moyenne du pied d’appui mesurée ; procédural : 0,63 s)
-export const LOCO = { vNpc: 2.0, rateMin: 0.55, rateMax: 2.2 };
+export const LOCO = { vNpc: 2.0, rateMin: 0.45, rateMax: 2.2 };
 export function strideK(spd) { return Math.max(1, Math.min(1.45, 1 + (spd - 1.9) * 0.22)); } // foulée du rig : > 1 en course (human_pose.js)
 
 function tileH(h, x, z) { return h[((z & 63) << 6) | (x & 63)]; }
@@ -36,7 +36,13 @@ export function stepLocomotion(mesh, tx, tz, dt, hmap) {
   let dx = tx - p.x, dz = tz - p.z, dist = Math.hypot(dx, dz);
   if (!(dist <= SNAP)) { p.x = tx; p.z = tz; mv.vx = mv.vz = 0; dist = 0; dx = dz = 0; } // apparition / téléportation (ou position NaN)
   if (!(dt > 0) || !(dt < 1)) { if (hmap) p.y = groundSmooth(hmap, p.x, p.z); return u.spd || 0; } // 1re frame / onglet réveillé : dt invalide
-  const vmax = (u.vmax || LOCO.vNpc) + Math.max(0, dist - 3.2) * 1.5; // rattrapage seulement si la simulation a pris > 1,5 case d’avance
+  // PNJ : la simulation avance par cases à sa propre cadence (broute 1,8 s, fuite 0,5 s) -> croisière = reste à parcourir / cadence mesurée
+  mv.lt = (mv.lt || 0) + dt;
+  if (tx !== mv.tx || tz !== mv.tz) {
+    if (mv.tx !== undefined && mv.lt > 0.12) mv.iv = mv.lt > 2.6 ? u.pace || mv.iv || 1 : mv.iv ? mv.iv + (mv.lt - mv.iv) * 0.6 : mv.lt;
+    mv.tx = tx; mv.tz = tz; mv.lt = 0; mv.cv = Math.max(0.8, Math.min(7.5, (dist / Math.max(0.25, mv.iv || u.pace || 1)) * 0.97)); // 3 % de retard : jamais d'arrêt entre deux cases
+  }
+  const vmax = (u.vmax || mv.cv || LOCO.vNpc) + Math.max(0, dist - 3.2) * 1.5; // rattrapage seulement si la simulation a pris > 1,5 case d’avance
   const want = dist > 1e-3 ? Math.min(vmax, Math.sqrt(2 * DEC * dist)) : 0; // freinage pour s'arrêter pile sur la case
   const wx = dist > 1e-3 ? (dx / dist) * want : 0, wz = dist > 1e-3 ? (dz / dist) * want : 0;
   const ex = wx - mv.vx, ez = wz - mv.vz, el = Math.hypot(ex, ez);

@@ -6,7 +6,7 @@ import { ANIM_HOOKS } from './anim_blend.js';
 import { postPose, loopPhase } from './human_pose.js';
 import { ageScale, mountInfant, shrinkProcedural } from './rig_child.js';
 
-const FADE = 0.12, LIMBS = ['ArmL', 'ArmR', 'LegL', 'LegR'], LIMB_BONE = { ArmL: 'UpperArm_L', ArmR: 'UpperArm_R', LegL: 'UpperLeg_L', LegR: 'UpperLeg_R' };
+const FAST = 0.12, SLOW = /^(sit_|sleep|prone|crouch|flee_cower|wake|loot_chest|work_homemaker)/, LIMBS = ['ArmL', 'ArmR', 'LegL', 'LegR'], LIMB_BONE = { ArmL: 'UpperArm_L', ArmR: 'UpperArm_R', LegL: 'UpperLeg_L', LegR: 'UpperLeg_R' };
 const LOWER = /^(idle|idle_breath|walk_cycle|limp_injured)$/;
 const FULL = /^(walk|flinch_\w+|death_fall_\d|prone|sleep_curled|flee_cower|loot_chest|sit_tavern|sit_ground|heal_ally|crouch|wake)$/;
 const LOOP = /^(idle|idle_breath|walk|walk_cycle|swing|limp_injured|guard|prone|sleep_curled|flee_cower|hold_lantern|forge_hammer|sit_tavern|sit_ground|carry_wounded|work_homemaker|crouch|talk)$/;
@@ -43,6 +43,8 @@ function action(L, name) {
 
 function apply(R, L, restart, sync) { // fondu 120 ms vers l'ensemble d'actions voulu (L.on : actions actives)
   const want = R.fu ? [R.fu] : [R.lo, R.up].filter(Boolean);
+  let FADE = FAST; for (const n of L.on) if (SLOW.test(n) && !want.includes(n)) FADE = 0.34; // s'asseoir, se coucher, se relever : fondu long
+  if (FADE === FAST && want.some((n) => SLOW.test(n) && !L.on.has(n))) FADE = 0.34;
   for (const n of [...L.on]) if (!want.includes(n)) { L.act.get(n).fadeOut(FADE); L.on.delete(n); }
   for (const n of want) {
     const a = action(L, n); if (!a) continue;

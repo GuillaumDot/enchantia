@@ -4,6 +4,7 @@ import * as THREE from '../vendor/three.module.min.js';
 import { getNpc } from './state.js';
 import { getAssetSync } from './asset_manifest.js';
 import { playAction } from './anim3d.js';
+import { spawnParticles } from './vfx3d.js';
 import { spawnFloatingText } from './vfx_text.js';
 import { interact } from './gameplay.js';
 import { seedStarterLoot, useWorldObject } from './interact.js';
@@ -86,8 +87,10 @@ function animProps(app, dt) {
     const st = o.userData.st, pv = o.userData.pivot, k = Math.min(1, dt * 6);
     if (st.kind === 'drop') { const g = o.children[2]; g.position.y = 0.85 + Math.sin(I.t * 2.4 + st.uid) * 0.08; g.rotation.y += dt * 2; continue; }
     if (!pv) continue;
-    if (st.kind === 'chest') pv.rotation.x += ((st.open ? -1.15 : 0) - pv.rotation.x) * k;
-    else pv.rotation.y += ((st.open ? -1.6 : 0) - pv.rotation.y) * k * 0.8;
+    const ax = st.kind === 'chest' ? 'x' : 'y', to = st.open ? (ax === 'x' ? -1.15 : -1.6) : 0, d = Math.min(dt, 0.05); // ressort : le couvercle dépasse puis retombe, la porte bat
+    pv.userData.v = ((pv.userData.v || 0) + (to - pv.rotation[ax]) * (ax === 'x' ? 90 : 40) * d) * Math.max(0, 1 - (ax === 'x' ? 9 : 7) * d); pv.rotation[ax] += pv.userData.v * d;
+    if (!!st.open !== o.userData.was) { if (o.userData.was !== undefined) { spawnParticles(app.ctx.vfx, 'dust', o.position.x, o.position.y + 0.5, o.position.z, 5, 0.5, 0.7); if (st.open && ax === 'x') spawnParticles(app.ctx.vfx, 'light', o.position.x, o.position.y + 0.7, o.position.z, 8, 0.35, 1.5, { size: 0.3 }); o.userData.pop = 1; } o.userData.was = !!st.open; }
+    if (o.userData.pop > 0) { o.userData.pop = Math.max(0, o.userData.pop - dt * 3.5); const b = Math.sin(o.userData.pop * Math.PI) * 0.07, s0 = ax === 'x' ? 1.15 : 1; if (ax === 'x') o.scale.set(s0 * (1 + b), s0 * (1 - b), s0 * (1 + b)); } // le coffre tressaute
   }
 }
 

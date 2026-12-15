@@ -13,7 +13,7 @@ import { createPerfMonitor, stepPerf } from './gfx_perf.js';
 import { createFire, stepFire } from './gfx_fire.js';
 import { playAction } from './anim3d.js';
 import { upgradeHuman } from './human_anim.js';
-import { updateNpcLife } from './npc_life.js';
+import { updateNpcLife } from './npc_life.js'; import { stepDecor } from './gfx_decor.js';
 import { createFlora, beginFlora, addFloraCell, commitFlora, upgradeFlora } from './gfx_flora.js';
 import { preloadZone, placeLocationSets, updateSetPieces, attachGear, upgradeBeast } from './asset_manifest.js';
 import { stepLocomotion } from './loco.js';
@@ -56,7 +56,7 @@ export function initRenderer(canvas, opts = {}) {
   const box = new THREE.BoxGeometry(2, 1, 2);
   const terrain = inst(box, createTerrainMaterial(), POOL, false, true);
   const water = inst(box, createWaterMaterial(), POOL, false, true);
-  const structs = inst(new THREE.BoxGeometry(1.8, 1, 1.8), patchDarkDioramaMaterial(new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.85, metalness: 0.05 }), { windows: true }), 256, true, true);
+  const structs = inst(new THREE.BoxGeometry(1.8, 1, 1.8), patchDarkDioramaMaterial(new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.85, metalness: 0.05 }), { windows: true, dither: 'hole' }), 256, true, true);
   const contact = inst(new THREE.PlaneGeometry(1.5, 1.5).rotateX(-Math.PI / 2), createContactShadowMaterial(), SHADOWS, false, false);
   terrain.setColorAt(0, _c.set(0xffffff)); structs.setColorAt(0, _c.set(0xffffff));
   scene.add(terrain, water, structs, contact);
@@ -210,6 +210,6 @@ renderFrame.world = (ctx, s, p, dt, shake = 0) => {
   if (ctx.onAudioFrame) ctx.onAudioFrame(s, dt, p.gridX * 2, p.gridY * 2);
   stepVfx(ctx.vfx, dt, ctx.tier, s.weather, GLOBAL_UNIFORMS.uWinterFactor.value); stepPhysicsFx(ctx.phys, dt, s.blocked); stepFloatingTexts(ctx.floatText, dt);
   updateNpcLife(ctx, s, p, dt); // PNJ : routines -> clips, regard, barks
-  stepWeatherFx(ctx, s, dt); stepBuild(ctx, s, p, dt); // modèles Bloc 5 : construction, cultures, filons, cadavres, port (gfx_build.js)
+  stepWeatherFx(ctx, s, dt); stepBuild(ctx, s, p, dt); stepDecor(ctx, dt); // modèles Bloc 5 : construction, cultures, filons, cadavres, port (gfx_build.js)
   upgradeFlora(ctx); // .glb Grok arrivés : remplacent les replis procéduraux de la végétation
 };
