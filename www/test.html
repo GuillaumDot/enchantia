@@ -20,7 +20,8 @@ const SRC = './src/';
 const CORE = ['state', 'biome', 'grid', 'data_world', 'data_gear', 'progression', 'combat', 'crafting', 'building', 'ecology', 'domain', 'explore', 'family', 'locations', 'life', 'settlement', 'settle_grid', 'settle_dress', 'settle_sites', 'town_life', 'town_solid', 'collide', 'crowd', 'road_marks'];
 const ALL = [...CORE, 'gfx_town', 'gfx_road_marks', 'main', 'sim_worker', 'lan', 'save', 'native_bridge', 'render3d', 'anim3d', 'ui_hud', 'ui_menus', 'ui_views', 'bridge_pvp',
   'gfx_textures', 'gfx_materials', 'gfx_lighting', 'gfx_postfx', 'gfx_camera', 'gfx_cam_follow', 'gfx_title', 'gfx_props', 'asset_manifest', 'vfx3d', 'vfx_physics', 'vfx_text', 'fx_router', 'anim_blend', 'audio', 'gfx_perf', 'input_move', 'gameplay', 'npc_look', 'gfx_human', 'gfx_flora', 'gfx_flora_bake', 'gfx_atmos', 'audio_amb', 'human_rig', 'human_anim', 'combat_flow', 'ui_combat', 'combat_guard', 'gfx_fire', 'interact', 'interact_fx', 'ui_dialog', 'loco', 'inventory', 'ui_inventory', 'ui_icons', 'craft_book', 'ui_craft', 'npc_routine', 'npc_barks', 'npc_life', 'map_data', 'ui_map', 'ui_compass', 'ui_inv_doll', 'ui_inv_drag', 'interact_env', 'camp', 'loot', 'ui_loot', 'interact_npc', 'interact_beast', 'tap_pick', 'human_pose', 'beast_quad', 'threat', 'threat_fx', 'ui_attack', 'squad', 'ui_squad', 'npc_path', 'wild_life', 'signpost',
-  'herd', 'beast_still', 'rig_child', 'gfx_build', 'vfx_weather', 'ui_status', 'quest_fx', 'audio_loc', 'audio_weather', 'audio_fx'];
+  'herd', 'beast_still', 'rig_child', 'gfx_build', 'vfx_weather', 'ui_status', 'quest_fx', 'audio_loc', 'audio_weather', 'audio_fx',
+  'beast_mood', 'eco_hunt', 'needs', 'npc_bonds', 'npc_react', 'life_fx'];
 const EXPORTS = {
   main: 'appState startGame resumeFromSleep pauseGpuForMenu', sim_worker: 'genMacroWorld stepOffscreenLod1',
   state: 'createWorldState getNpc setNpc dispatchIntent getRenderSnapshot drainSimEvents recordWeaponUse recordSpellUse createPrng hash2D nextItemUid NPC_STRIDE_64',
@@ -81,6 +82,8 @@ const EXPORTS = {
   town_solid: 'townSolid', collide: 'solidAt occupantAt blockedAt installCollide swapAfterStep nudge pathTo', crowd: 'canYield sideStep swapPlaces makeWay detour politeStep',
   herd: 'HERD_KINDS beastKind beastName isBoss populateHerds', beast_still: 'patchSegWave stillDriver', rig_child: 'HIPS_K childKey ageScale childClips shrinkProcedural mountInfant', gfx_build: 'BUILT stepBuild', vfx_weather: 'stepWeatherFx spawnSparks',
   ui_status: 'uiUrl PIN_ICONS DRUNK factionIcon repIcon statusIcons renderStatusRow renderQuestLog uiImage', quest_fx: 'questMarks stepQuestFx', audio_loc: 'locSources locGain stepLocAmbience', audio_weather: 'windGain stepWeatherAudio playThunder', audio_fx: 'TRAP_VARIANT voiceKey setMusicMode feedAudioFx wireAudioFx',
+  beast_mood: 'TEMPER MOOD fireNear packSize beastTemper isPredator isPrey', eco_hunt: 'HUNT strike stepEcoHunt', needs: 'NEEDS moodOf stepNeeds', npc_react: 'REACT reactOf isFighter stepReactions',
+  npc_bonds: 'DEEDS TONE opinionOf addOpinion toneOf deedOfDeath witness bondOf townOpinion stepBondsDay greetGift', life_fx: 'lifeToast deedText feedLifeFx',
   squad: 'ORDERS STANCES isMate mates orderOf stanceOf selected toggleSelect canAttack giveOrder setStance stepSquad squadPlan', ui_squad: 'openSquad render squadTap squadSelect updateSquadHud',
 };
 const HAS_DOM = typeof document !== 'undefined' && !globalThis.__NODE__;
@@ -824,6 +827,72 @@ await test('Bloc 5 : bétail, enfants, quêtes sauvegardées, modules à poser, 
   assert(typeof IN.npcChoose.questState === 'function' && typeof C.placeCampfire.any === 'function' && M.building.placeModule.kinds, 'aides attachées');
   s.quests = [{ idx: 3, giver: 7, key: 'wood', n: 2, reward: 10, day: 1 }]; const sv = await M.save.saveLocalTlv(s);
   const b = await M.save.loadLocalTlv(sv.bytes); assert(b && b.quests && b.quests.length === 1 && b.quests[0].key === 'wood', 'quêtes conservées après rechargement');
+});
+await test('Vie approfondie : tempérament des bêtes, chasse et fuite, besoins, réactions au danger, liens et mémoire', async () => {
+  const BM = await import(SRC + 'beast_mood.js'), EH = await import(SRC + 'eco_hunt.js'), ND = await import(SRC + 'needs.js'), RE = await import(SRC + 'npc_react.js'), BO = await import(SRC + 'npc_bonds.js');
+  const R = await import(SRC + 'npc_routine.js'), H = await import(SRC + 'herd.js'), Th = await import(SRC + 'threat.js'), BK = await import(SRC + 'npc_barks.js'), LF = await import(SRC + 'life_fx.js');
+  for (const m of ['beast_mood', 'eco_hunt', 'needs', 'npc_react', 'npc_bonds']) assert(!/three|document\.|window\.|fetch\(/.test(await src(m)), m + ' pur');
+  const mk = (seed) => { const s = createWorldState(seed); const p = spawn(s, { gridX: 0, gridY: 0, bitFlags: FL.PLAYER }); s.playerIdx = p; s.minute = 12 * 60; return s; };
+  const beast = (s, x, y, v, e, o) => { const i = spawn(s, { gridX: x, gridY: y, faction: 3, bitFlags: FL.BEAST, beastVar: v, stage: 1, ...o }); s.ext[i] = { inv: {}, lead: -1, ...e }; return i; };
+  const man = (s, x, y, e, o) => { const i = spawn(s, { gridX: x, gridY: y, faction: 1, bitFlags: FL.CIVIL, copper: 0, ...o }); s.ext[i] = { inv: {}, ...e }; return i; };
+  // tempérament : loup seul craintif, meute hardie, le feu les tient à distance, la faim l'emporte ; sanglier et ours défendent leur distance
+  let s = mk(31); const w = beast(s, 3, 0, 0, { grp: 1, den: [20, 20] });
+  assert(BM.beastTemper(s, w, getNpc(s, w)) === 0 && !Th.isThreat(getNpc(s, w), s, w), 'loup seul : évite l\'homme');
+  beast(s, 4, 1, 0, { grp: 1 }); beast(s, 4, -1, 0, { grp: 1 });
+  assert(BM.packSize(s, w) === 3 && BM.beastTemper(s, w, getNpc(s, w)) === 2 && Th.isThreat(getNpc(s, w), s, w), 'meute de trois : attaque');
+  s.structures.push({ kind: 'campfire', x: 1, y: 0 });
+  assert(BM.fireNear(s, 0, 0) && BM.beastTemper(s, w, getNpc(s, w)) === 1 && !Th.isThreat(getNpc(s, w), s, w), 'le feu tient la meute à distance');
+  setNpc(s, w, { hunger: 220 }); assert(BM.beastTemper(s, w, getNpc(s, w)) === 2, 'affamé : le feu ne suffit plus');
+  s = mk(32); const bo = beast(s, 6, 0, 1, { grp: 2 }), be = beast(s, 0, 7, 2, { grp: 3, den: [0, 30] });
+  assert(BM.beastTemper(s, bo, getNpc(s, bo)) === 1 && BM.beastTemper(s, be, getNpc(s, be)) === 1, 'sanglier et ours sur leurs gardes');
+  const cub = beast(s, 3, 3, 1, { grp: 2 }, { stage: 0 }); assert(BM.beastTemper(s, bo, getNpc(s, bo)) === 2, 'la laie défend ses marcassins'); setNpc(s, cub, { gridX: 20, gridY: 20 });
+  s.ext[be].den = [3, 3]; assert(BM.beastTemper(s, be, getNpc(s, be)) === 2 && BM.beastTemper(s, beast(s, 2, 2, 0, {}), getNpc(s, s.npcCount - 1)) === 2, 'ours à son antre ; bête sans groupe = comme avant');
+  // chasse : la meute affamée suit son chef, la harde détale, la proie est mordue, tuée, dévorée ; la carcasse finit en os
+  s = mk(33); const a1 = beast(s, 10, 10, 0, { grp: 5 }, { hunger: 150 }), a2 = beast(s, 9, 10, 0, { grp: 5, lead: a1 }, { hunger: 150 });
+  const d1 = beast(s, 15, 10, 3, { grp: 9 }), d2 = beast(s, 16, 12, 3, { grp: 9 }); let carc = false, flee2 = false, ev = [];
+  for (let t = 0; t < 1500; t++) { s.tick++; EH.stepEcoHunt(s); ev.push(...s.events.splice(0)); const q = getNpc(s, d1); carc = carc || !!(q.bitFlags & FL.CARCASS); flee2 = flee2 || !!(getNpc(s, d2).bitFlags & FL.FLEE); }
+  assert(ev.some((e) => e.t === 'howl') && ev.some((e) => e.t === 'scuffle' && e.d === d1) && ev.some((e) => e.t === 'death' && e.idx === d1 && e.cause === 'wild'), 'traque, morsures, mise à mort');
+  assert(carc && !(getNpc(s, d1).bitFlags & (FL.ALIVE | FL.CARCASS)) && getNpc(s, a1).hunger < 60 && getNpc(s, a2).hunger < 60 && s.ext[a1].rest > s.tick, 'meute repue, carcasse dévorée');
+  assert(flee2 && getNpc(s, d2).bitFlags & FL.ALIVE && !(getNpc(s, d2).bitFlags & FL.FLEE) && Math.hypot(getNpc(s, d2).gridX - 16, getNpc(s, d2).gridY - 12) > 4 && !EH.stepEcoHunt.state(s, d2), 'la harde a fui puis s\'est calmée');
+  s = mk(34); const st = beast(s, 5, 0, 3, { grp: 1 }), hen = beast(s, 4, 3, 3, { grp: 2, kind: 'chicken', farm: 0 }); setNpc(s, s.playerIdx, { posture: 1 });
+  for (let t = 0; t < 30; t++) { s.tick++; EH.stepEcoHunt(s); } assert(getNpc(s, st).gridX === 5 && getNpc(s, hen).gridX === 4, 'accroupi : le cerf ne fuit pas, le bétail non plus');
+  setNpc(s, s.playerIdx, { posture: 0 }); for (let t = 0; t < 40; t++) { s.tick++; EH.stepEcoHunt(s); } assert(getNpc(s, st).gridX > 6 && getNpc(s, hen).gridX === 4, 'debout : le cerf détale');
+  s = mk(39); const l1 = beast(s, 0, 20, 0, { grp: 5 }, { hunger: 140 }), far1 = beast(s, 18, 20, 3, { grp: 9, den: [18, 20] }), far2 = beast(s, 19, 20, 3, { grp: 9, den: [18, 20] }); let stalk = false; ev = [];
+  for (let t = 0; t < 400; t++) { s.tick++; EH.stepEcoHunt(s); stalk = stalk || EH.stepEcoHunt.state(s, l1) === 'stalk'; ev.push(...s.events.splice(0)); }
+  assert(stalk && ev.some((e) => e.t === 'howl') && getNpc(s, l1).gridX > 6, 'maraude : le loup affamé va chercher la harde hors de vue');
+  let born = 0; s = mk(40); beast(s, 30, 30, 3, { grp: 9, den: [30, 30] }); beast(s, 31, 30, 3, { grp: 9, den: [30, 30] }); beast(s, 5, 30, 3, { grp: 8, den: [5, 30] });
+  for (s.day = 1; s.day < 40; s.day++) born += H.populateHerds.breed(s);
+  const cubI = s.npcCount - 1; assert(born === 2 && s.ext[cubI].grp === 9 && getNpc(s, cubI).stage === 1 && (s.season = 1) && H.populateHerds.breed(s) === 0, 'naissances : la harde se refait (plafond 4, jamais seule, pas l\'hiver) : ' + born);
+  // besoins : repas payé par le foyer, soupe du pauvre, herbivore qui broute, joueur intact, humeur
+  s = mk(35); const pa = man(s, 5, 5, { work: [5, 5], town: 0 }, { copper: 5, hunger: 100 }), kid = man(s, 5, 6, { kin: pa, town: 0 }, { hunger: 100, ageLife: 1 }), poor = man(s, 8, 8, { town: 0 }, { hunger: 205 });
+  const sg = beast(s, 30, 30, 3, { grp: 4 }, { hunger: 50 }); setNpc(s, s.playerIdx, { hunger: 77 }); ND.stepNeeds(s);
+  assert(getNpc(s, pa).hunger === 35 && getNpc(s, kid).hunger === 35 && getNpc(s, pa).copper === 3 && getNpc(s, poor).hunger === 210 && getNpc(s, sg).hunger === 46 && getNpc(s, s.playerIdx).hunger === 77, 'repas de midi : ' + getNpc(s, pa).hunger + ' ' + getNpc(s, pa).copper + ' ' + getNpc(s, poor).hunger + ' ' + getNpc(s, sg).hunger);
+  s.minute = 19 * 60; ND.stepNeeds(s); assert(getNpc(s, poor).hunger === 170 && ND.moodOf(getNpc(s, poor)) === 'hungry' && ND.moodOf(getNpc(s, pa)) !== 'hungry', 'soupe du soir, humeur');
+  s.minute = 61; assert(ND.stepNeeds.clock(s, 1) === 0 && (s.minute = 120) && ND.stepNeeds.clock(s, 1) > 0 && ND.stepNeeds.clock(s, 0) === 0, 'une fois par heure');
+  // réactions : alarme, villageois à l'abri, le garde va au contact et se bat ; la peur d'un combat passe ; chef mort = déroute ; veillée
+  s = mk(36); const far = man(s, 5, 5, { cls: 5, home: [5, 9], work: [5, 5], town: 0 }, { primaryDisc: 5 }), gd = man(s, 6, 4, { cls: 0, home: [6, 4], work: [6, 4], town: 0 }, { primaryDisc: 0, level: 9, hp: 120, maxHp: 120 });
+  const bd = spawn(s, { gridX: 10, gridY: 5, faction: 2, bitFlags: FL.HOSTILE, level: 2, hp: 30, maxHp: 30 }); s.ext[bd] = { inv: {}, home: [20, 5], den: [20, 5] }; ev = []; let sh = false, en = false, hm = false;
+  for (let t = 0; t < 400; t++) { s.tick++; RE.stepReactions(s); R.stepNpcRoutines(s); ev.push(...s.events.splice(0)); const o = RE.reactOf(s, far), g = RE.reactOf(s, gd); sh = sh || !!(o && o.act === 'shelter'); en = en || !!(g && g.act === 'engage'); hm = hm || Math.hypot(getNpc(s, far).gridX - 5, getNpc(s, far).gridY - 9) <= 1.5; }
+  assert(sh && en && ev.some((e) => e.t === 'alarm') && RE.isFighter(getNpc(s, gd), s.ext[gd]) && !RE.isFighter(getNpc(s, far), s.ext[far]), 'alarme : abri / engagement');
+  assert(hm && ev.some((e) => e.t === 'scuffle' && e.a === gd && e.d === bd), 'le fermier est rentré, le garde a frappé');
+  const B = getNpc(s, bd); assert(!(B.bitFlags & FL.ALIVE) || s.ext[bd].calm > s.tick, 'brigand mort ou hors de combat');
+  setNpc(s, far, { bitFlags: getNpc(s, far).bitFlags | FL.FLEE }); for (let t = 0; t < 20; t++) { s.tick++; RE.stepReactions(s); } assert(!(getNpc(s, far).bitFlags & FL.FLEE), 'la peur du combat passe (plus de statue)');
+  s = mk(37); const ch = spawn(s, { gridX: 5, gridY: 0, faction: 2, bitFlags: FL.HOSTILE, level: 10 }), fo = spawn(s, { gridX: 6, gridY: 0, faction: 2, bitFlags: FL.HOSTILE, level: 3 }); s.ext[ch] = { inv: {}, lead: -1 }; s.ext[fo] = { inv: {}, lead: ch };
+  assert(Th.isThreat(getNpc(s, fo), s, fo), 'brigand menaçant'); EH.strike(s, s.playerIdx, ch, 999); s.tick = 10; RE.stepReactions(s);
+  assert(s.ext[fo].rout && !Th.isThreat(getNpc(s, fo), s, fo) && s.events.some((e) => e.t === 'rout'), 'chef abattu : la bande décroche');
+  const wi = man(s, 8, 8, { spouse: 99, fam: 1, town: 0 }), hu = man(s, 12, 8, { spouse: wi, fam: 1, town: 0 }); s.ext[wi].spouse = hu; EH.strike(s, fo, hu, 999); s.ext[fo].calm = 1e9; const m0 = getNpc(s, wi).moral;
+  for (let t = 0; t < 120; t++) { s.tick++; RE.stepReactions(s); R.stepNpcRoutines(s); }
+  assert(RE.reactOf(s, wi).act === 'mourn' && Math.max(Math.abs(getNpc(s, wi).gridX - 12), Math.abs(getNpc(s, wi).gridY - 8)) === 1 && getNpc(s, wi).moral < m0, 'veillée du conjoint');
+  // liens : témoins, ragots, ton de l'accueil, cadeau quotidien, opinion sauvegardée
+  s = mk(38); const v1 = man(s, 3, 3, { town: 0, fam: 1 }), v2 = man(s, 4, 3, { town: 0, fam: 1 }), v3 = man(s, 40, 40, { town: 0, fam: 2 }), wf = beast(s, 5, 5, 0, { grp: 1 }), cow = beast(s, 5, 6, 3, { kind: 'cow', farm: 0 });
+  assert(BO.deedOfDeath(s, wf) === 'slay_beast' && BO.deedOfDeath(s, cow) === 'slay_stock' && BO.deedOfDeath(s, v1) === 'slay_civil', 'nature de l\'acte');
+  const wt = BO.witness(s, 'slay_beast', 5, 5); assert(wt.n === 2 && BO.opinionOf(s, v1) === 6 && BO.opinionOf(s, v3) === 0, 'seuls les témoins jugent');
+  BO.addOpinion(s, v1, 60); BO.stepBondsDay(s); assert(BO.opinionOf(s, v3) > 0 && BO.opinionOf(s, v1) < 66 && BO.townOpinion(s, 0) > 0, 'les ragots font le tour du bourg');
+  assert(BO.bondOf(s, v1, v2) === 'kin' && BO.bondOf(s, v1, wf) === 'stranger' && BO.toneOf(60) === 'warm' && BO.toneOf(-70) === 'fear', 'liens et ton');
+  assert(BO.greetGift(s, v1) && !BO.greetGift(s, v1) && Object.values(s.ext[s.playerIdx].inv).reduce((a, b) => a + b, 0) === 1, 'un cadeau par jour');
+  BO.witness(s, 'slay_civil', 3, 3); BO.witness(s, 'slay_civil', 3, 3); assert(BK.pickBark({ role: 'farmer', tone: BO.toneOf(BO.opinionOf(s, v2)), h: 1 }).length > 3 && BO.toneOf(BO.opinionOf(s, v2)) === 'fear', 'la peur après un meurtre');
+  assert(BK.pickBark.alarm('beast', 0) === 'Au loup ! Au loup !' && BK.pickBark.chat(1, 'rival').length === 2 && LF.deedText('slay_bandit', 2, 9).includes('brigand') && LF.deedText('slay_beast', 0, 6) === '', 'répliques');
+  const sv = await M.save.saveLocalTlv(s), bk = await M.save.loadLocalTlv(sv.bytes); assert(bk.ext[v2].op === s.ext[v2].op && bk.ext[v1].gift === 1, 'opinion sauvegardée (format v21 inchangé)');
 });
 const ok = results.filter((r) => r[0]).length;
 const lines = results.map((r) => (r[0] ? '✅ ' : '❌ ') + r[1] + (r[2] ? '\n   ' + r[2] : ''));

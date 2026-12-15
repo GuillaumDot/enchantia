@@ -3,7 +3,7 @@
 // même routine que les cerfs (beastVar 3 : paisible, fuit) + ext.kind pour le modèle et le nom, ext.calm = jamais une menace.
 // Un wyrm solitaire garde un repaire lointain (ext.boss : musique de boss, audio_fx.js).
 import { MATH_CAPS, LIVESTOCK } from './data_world.js';
-import { dispatchIntent, setNpc, hash2D } from './state.js';
+import { dispatchIntent, getNpc, setNpc, hash2D } from './state.js';
 import { checkClearance } from './grid.js';
 import { SETTLEMENTS, townCell } from './settlement.js';
 import { SITES } from './settle_sites.js';
@@ -50,6 +50,28 @@ function lair(s, sx, sy) { // repaire du wyrm : loin du départ et de tout lieu 
   }
   return null;
 }
+
+// Chaque nouveau jour (hors hiver) : une harde, un troupeau ou une meute entamée mais encore féconde (≥ 2 adultes, < 4 têtes) a une
+// chance sur cinq de voir naître un petit près de sa tanière — la chasse (eco_hunt.js) ne vide pas le pays. Retourne le nombre de naissances.
+populateHerds.breed = (s) => {
+  if (s.season === 1) return 0;
+  const G = {}, N = {}; let born = 0;
+  for (let i = 0; i < s.npcCount; i++) {
+    const e = s.ext[i]; if (!e || e.grp === undefined || e.boss || e.tamed) continue;
+    const n = getNpc(s, i, N); if (!(n.bitFlags & FL.BEAST) || !(n.bitFlags & FL.ALIVE)) continue;
+    if (e.cub != null && !e.kind && s.day - e.cub >= 8) { setNpc(s, i, { stage: 1, hp: 80, maxHp: 80 }); delete e.cub; n.stage = 1; } // le petit a grandi
+    const g = G[e.grp] || (G[e.grp] = { n: 0, ad: 0, i, v: n.beastVar }); g.n++; if (n.stage | 0 || e.kind) g.ad++;
+  }
+  for (const k in G) {
+    const g = G[k], e = s.ext[g.i];
+    if (g.ad < 2 || g.n >= 4 || (hash2D(+k, s.day, s.seed ^ 0x5eed) >>> 0) % 5) continue;
+    const i = spawn(s, e.den[0], e.den[1], new Set(), { beastVar: g.v }); if (i < 0) continue;
+    const hp = e.kind ? HP[e.kind] : 45; setNpc(s, i, { hp, maxHp: hp });
+    Object.assign(ext(s, i), { den: e.den, home: e.den, grp: e.grp, lead: e.lead >= 0 ? e.lead : g.i, cub: s.day }, e.kind ? { kind: e.kind, calm: e.calm, farm: e.farm } : {});
+    born++;
+  }
+  return born;
+};
 
 // Peuple les fermes et le repaire. Retourne le nombre de bêtes créées (appelé une fois, à la création du monde).
 export function populateHerds(s, sx = 0, sy = 0) {

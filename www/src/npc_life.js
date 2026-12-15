@@ -6,6 +6,8 @@ import { getNpc, hash2D } from './state.js';
 import { ANIM_HOOKS } from './anim_blend.js';
 import { npcActivity } from './npc_routine.js';
 import { pickBark, createBarks, showBark, stepBarks } from './npc_barks.js';
+import { moodOf } from './needs.js';
+import { opinionOf, toneOf, bondOf, greetGift } from './npc_bonds.js';
 
 const FL = MATH_CAPS.FLAGS, N = {}, CM = MATH_CAPS.CELL_M;
 const WORK = { smith: 'forge_hammer', farmer: 'work_homemaker', guard: 'guard', merchant: 'talk', beggar: 'sit_ground', priest: 'talk', hunter: 'crouch' };
@@ -58,7 +60,9 @@ ANIM_HOOKS.npcPost = npcPost;
 
 function bark(ctx, L, s, i, n, u, mesh, a, hostile) {
   const h = hash2D(i, (s.tick / 7) | 0, s.seed) >>> 0;
-  const text = pickBark({ role: u.role, act: a ? a.act : '', hour: s.minute / 60, weather: s.weather | 0, hostile, h });
+  const gift = !hostile && (!a || a.act !== 'sleep') ? greetGift(s, i) : null; // un habitant reconnaissant glisse de quoi manger (1 / jour)
+  if (gift && ctx.onGift) ctx.onGift(gift);
+  const text = gift ? pickBark.alarm('gift', h) : pickBark({ role: u.role, act: a ? a.act : '', hour: s.minute / 60, weather: s.weather | 0, hostile, h, mood: moodOf(n), tone: toneOf(opinionOf(s, i)) });
   showBark(L.b, mesh, text, hostile);
   if (!a || a.act !== 'sleep') u.talkT = 2.4;
   L.gap = 2.5;
@@ -73,7 +77,7 @@ function chatter(ctx, L, s, px, pz) { // deux PNJ assis/debout au même feu éch
   for (let k = 0; k < c.length; k++) for (let j = k + 1; j < c.length; j++) {
     const A = c[k].mesh.position, B = c[j].mesh.position;
     if ((A.x - B.x) ** 2 + (A.z - B.z) ** 2 > 50) continue;
-    const pair = pickBark.chat(hash2D(c[k].i, s.day * 31 + (s.tick >> 6), s.seed));
+    const pair = pickBark.chat(hash2D(c[k].i, s.day * 31 + (s.tick >> 6), s.seed), bondOf(s, c[k].i, c[j].i));
     showBark(L.b, c[k].mesh, pair[0]); c[k].mesh.userData.talkT = 2.4;
     L.pend = { t: 2.6, mesh: c[j].mesh, text: pair[1] };
     return;

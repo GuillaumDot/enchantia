@@ -72,6 +72,7 @@ function group(s, g, gid, at, taken) {
       i = spawnAt(s, hx, hy, taken, { faction: 3, bitFlags: FL.BEAST, beastVar: g.v, stage: young ? 0 : 1, copper: 0 });
       if (i < 0) continue;
       if (young) setNpc(s, i, { hp: 45, maxHp: 45 });
+      if (g.v === 0 || g.v === 2) setNpc(s, i, { hunger: 70 + (hm % 90) }); // les prédateurs ne naissent pas repus (eco_hunt.js)
     } else {
       const bandit = g.k === 'bandit';
       i = spawnAt(s, hx, hy, taken, { faction: bandit ? 2 : 1, bitFlags: bandit ? FL.HOSTILE : FL.CIVIL, copper: 6 + (hm % 40) });

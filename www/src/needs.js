@@ -1,0 +1,72 @@
+// www/src/needs.js — Besoins qui comptent vraiment pour les PNJ et les bêtes (pur, 0 DOM/Three/aléa), une fois par heure de jeu.
+// Avant : +0,33 de faim par pas de 10 min, tronqué à 0 par l'octet -> personne n'avait jamais faim. Ici : la faim monte, les repas se
+// prennent à l'heure du repas et se paient (le foyer partage sa bourse, le travail rapporte), l'herbivore broute (mal en hiver, sauf le
+// bétail nourri à la ferme), le prédateur doit chasser (eco_hunt.js près du joueur, tirage déterministe hors-champ). Faim, froid et
+// fatigue font le moral, que les répliques reflètent (npc_barks). Le joueur n'est pas concerné : ses besoins restent ceux de life.js.
+import { MATH_CAPS } from './data_world.js';
+import { getNpc, setNpc, hash2D } from './state.js';
+import { isPredator } from './beast_mood.js';
+
+const FL = MATH_CAPS.FLAGS, N = {}, K = {};
+export const NEEDS = Object.freeze({ human: 5, grazer: 5, hunter: 4, meal: 70, graze: 9, wage: 2, hungry: 150, starving: 215, cap: 230 }); // cap : on maigrit, on ne meurt pas de faim hors-champ
+const MEALS = [7, 12, 19]; // heures des repas des humains
+const cap = (v) => Math.max(0, Math.min(255, v));
+
+// Humeur dominante d'un être (pour les répliques et l'attitude) : '' si tout va bien.
+export function moodOf(n) {
+  if (n.hunger > NEEDS.hungry) return 'hungry';
+  if (n.cold > 150) return 'cold';
+  if (n.fatigue > 190) return 'tired';
+  return n.moral >= 190 ? 'glad' : n.moral < 70 ? 'low' : '';
+}
+
+function payer(s, i, n, e) { // qui paie le repas : soi, sinon le conjoint, sinon le parent (kin)
+  if (n.copper >= 1) return i;
+  for (const j of [e.spouse, e.kin]) if (j != null && j >= 0 && j < s.npcCount) { const o = getNpc(s, j, K); if (o.bitFlags & FL.ALIVE && o.copper >= 1) return j; }
+  return -1;
+}
+
+function human(s, i, n, e, hour, winter) {
+  const child = (n.ageLife & 7) < 3, patch = { hunger: n.hunger + NEEDS.human };
+  if (MEALS.includes(hour) && patch.hunger > 40) { // repas : payé par le foyer, sinon on saute le repas
+    const who = payer(s, i, n, e);
+    if (who >= 0) { patch.hunger = Math.max(0, patch.hunger - NEEDS.meal); const c = who === i ? n.copper : getNpc(s, who, K).copper; if (who === i) patch.copper = c - 1; else setNpc(s, who, { copper: c - 1 }); }
+    else if (hour === 19 && e.town !== undefined && patch.hunger > 190) patch.hunger -= 45; // la soupe du temple, le soir, pour ceux qui n'ont rien
+  }
+  if (hour === 18 && !child && (e.work || n.bitFlags & FL.HOSTILE)) patch.copper = (patch.copper ?? n.copper) + NEEDS.wage + (winter ? 0 : 1); // la journée de travail (ou de rapines) rapporte
+  if (!(n.bitFlags & FL.ASLEEP)) patch.fatigue = n.fatigue + 3;
+  const h = patch.hunger, want = 150 - (h > NEEDS.hungry ? 70 : h > 110 ? 25 : 0) - (n.cold > 150 ? 30 : 0) - (n.fatigue > 190 ? 25 : 0) + (hour >= 19 && hour < 22 ? 30 : 0) + (e.spouse != null ? 10 : 0);
+  patch.moral = cap(n.moral + Math.sign(want - n.moral) * Math.min(8, Math.abs(want - n.moral))); // le moral glisse vers ce que la vie permet
+  patch.hunger = Math.min(NEEDS.cap, patch.hunger);
+  setNpc(s, i, patch);
+}
+
+function beast(s, i, n, e, hour, winter) {
+  const asleep = n.bitFlags & FL.ASLEEP;
+  if (isPredator(n, e) || e.boss) {
+    let h = n.hunger + NEEDS.hunter + (winter ? 2 : 0);
+    const far = !(s.rt && s.rt[i] && s.tick - s.rt[i].seen < 20), roll = (hash2D(i, s.day * 24 + hour, s.seed ^ 0x7e11) >>> 0) % 4;
+    if ((far && h > 140 && roll === 0) || (h > NEEDS.starving && roll < 2)) h = 25; // chasse hors de vue (réussie une fois sur quatre) ; affamé : charogne
+    setNpc(s, i, { hunger: Math.min(NEEDS.cap, h) });
+    return;
+  }
+  const fed = e.farm !== undefined, eat = asleep ? 0 : winter && !fed ? 3 : NEEDS.graze; // l'hiver, l'herbe est rare : les hardes maigrissent
+  setNpc(s, i, { hunger: Math.max(0, Math.min(NEEDS.cap, n.hunger + (asleep ? 0 : NEEDS.grazer) - eat)) });
+}
+
+// Une heure de jeu vient de passer (appeler quand la minute change et que s.minute % 60 === 0). Retourne le nombre d'êtres traités.
+export function stepNeeds(s) {
+  const hour = Math.floor(s.minute / 60) % 24, winter = s.season === 1;
+  let k = 0;
+  for (let i = 0; i < s.npcCount; i++) {
+    const n = getNpc(s, i, N);
+    if (!(n.bitFlags & FL.ALIVE) || n.bitFlags & (FL.PLAYER | FL.COMBAT)) continue;
+    const e = s.ext[i] || {};
+    if (e.follow || e.tamed) continue; // compagnons : nourris par le joueur
+    if (n.bitFlags & FL.BEAST) beast(s, i, n, e, hour, winter); else human(s, i, n, e, hour, winter);
+    k++;
+  }
+  return k;
+}
+// À brancher sur l'horloge : stepNeeds.clock(s, clk) avec clk = retour de stepClockAndWeather.tick (0 = la minute n'a pas changé).
+stepNeeds.clock = (s, clk) => (clk && s.minute % 60 === 0 ? stepNeeds(s) : 0);

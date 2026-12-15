@@ -1,0 +1,117 @@
+// www/src/npc_react.js — Les PNJ réagissent à ce qui se passe autour d'eux (pur, 0 DOM/Three/aléa), sans attendre le joueur :
+// un loup ou un brigand en vue -> les villageois crient l'alarme et courent s'enfermer, gardes et chasseurs vont au contact et se battent
+// (coups hors combat tactique, eco_hunt.strike) ; la bête blessée regagne sa tanière, le brigand amoché son camp ; chef abattu = bande en
+// déroute ; un proche tombé est veillé par les siens ; les villageois qui ont fui un combat rentrent puis reprennent leur journée
+// (avant : drapeau FLEE jamais retiré -> statues). État transitoire s.react[idx] = { act: shelter|engage|mourn, tg, x, y, cx, cy, t }.
+import { MATH_CAPS } from './data_world.js';
+import { getNpc, setNpc, hash2D } from './state.js';
+import { occupied } from './npc_path.js';
+import { isPredator } from './beast_mood.js';
+import { strike } from './eco_hunt.js';
+
+const FL = MATH_CAPS.FLAGS, N = {}, T = {}, O = {}, P = {}, NEAR = MATH_CAPS.NEAR_M / MATH_CAPS.CELL_M;
+export const REACT = Object.freeze({ see: 7, leash: 16, shelterT: 300, engageT: 450, mournT: 600, alarmGap: 60, routT: 3000, quit: 0.3 });
+const ARMED = [1, 1, 0, 0, 0, 0, 1, 0]; // classes qui se battent : garde, éclaireur, chasseur
+const D8 = [[1, 0], [-1, 0], [0, 1], [0, -1], [1, 1], [-1, 1], [1, -1], [-1, -1]];
+const cheb = (a, b) => Math.max(Math.abs(a.gridX - b.gridX), Math.abs(a.gridY - b.gridY));
+const adult = (n) => (n.ageLife & 7) >= 3;
+const awake = (n) => (n.bitFlags & (FL.ALIVE | FL.ASLEEP | FL.COMBAT)) === FL.ALIVE;
+const calm = (s, e) => !!e && (e.follow || e.tamed || e.calm > s.tick);
+
+// Réaction en cours du PNJ i (ou null) : lue par npc_routine (shelter / mourn remplacent l'emploi du temps, engage le suspend).
+export function reactOf(s, i) { const o = s.react && s.react[i]; return o && o.t > s.tick ? o : null; }
+
+// Ce PNJ se bat-il quand le danger vient (garde, éclaireur, chasseur adulte) ?
+export const isFighter = (n, e) => adult(n) && !!ARMED[((e && e.cls) ?? n.primaryDisc) & 7] && !(n.bitFlags & FL.HOSTILE);
+
+function alarm(s, R, i, by, kind) { if ((R._al | 0) > s.tick) return; R._al = s.tick + REACT.alarmGap; s.events.push({ t: 'alarm', idx: i, by, kind, tick: s.tick }); }
+
+function scan(s, R, p) { // 1 fois par seconde
+  const dang = [], folk = [], dead = [];
+  for (let i = 0; i < s.npcCount; i++) {
+    if (i === s.playerIdx) continue;
+    const n = getNpc(s, i, N), f = n.bitFlags, e = s.ext[i] || {};
+    if (Math.abs(n.gridX - p.gridX) > NEAR || Math.abs(n.gridY - p.gridY) > NEAR) { if (R[i]) delete R[i]; continue; }
+    if (!(f & FL.ALIVE)) { if (f & FL.DEAD && !(f & FL.BEAST) && n.faction === 1) dead.push(i); continue; }
+    if (calm(s, e) && !(f & FL.CIVIL)) continue;
+    if (f & FL.CIVIL && !(f & FL.BEAST)) { folk.push(i); continue; }
+    if (!awake(n)) continue;
+    if (f & FL.HOSTILE && adult(n)) {
+      if (e.lead >= 0 && !e.rout && n.level < 9 && !(getNpc(s, e.lead, O).bitFlags & FL.ALIVE)) { // le chef est tombé : la bande décroche
+        e.rout = 1; e.calm = s.tick + REACT.routT; R[i] = { act: 'shelter', t: s.tick + REACT.mournT };
+        s.events.push({ t: 'rout', idx: i, tick: s.tick }); continue;
+      }
+      dang.push(i);
+    } else if (isPredator(n, e)) dang.push(i);
+  }
+  for (const i of folk) {
+    const n = getNpc(s, i, N), e = s.ext[i] || {}, fighter = isFighter(n, e), r = s.rt && s.rt[i];
+    if (n.bitFlags & FL.FLEE) { // a fui un combat : la peur passe, on rentre se remettre (les combattants reprennent leur poste)
+      setNpc(s, i, { bitFlags: n.bitFlags & ~FL.FLEE });
+      if (!fighter) R[i] = { act: 'shelter', t: s.tick + REACT.shelterT };
+      continue;
+    }
+    if (!awake(n) || (r && r.in)) continue; // endormi ou déjà enfermé chez lui
+    let by = -1, bd = REACT.see + 1;
+    for (const j of dang) { const q = getNpc(s, j, O), d = cheb(q, n); if (d < bd) { bd = d; by = j; } }
+    if (by < 0) continue;
+    const q = getNpc(s, by, O), kind = q.bitFlags & FL.BEAST ? 'beast' : 'bandit', post = e.work || e.home;
+    if (fighter && n.hp > n.maxHp * REACT.quit && (!post || Math.max(Math.abs(post[0] - q.gridX), Math.abs(post[1] - q.gridY)) <= REACT.leash)) {
+      if (!R[i] || R[i].act !== 'engage') { R[i] = { act: 'engage', tg: by, t: s.tick + REACT.engageT }; alarm(s, R, i, by, kind === 'beast' ? 'guard_beast' : 'guard'); }
+    } else if (!R[i] || R[i].act !== 'shelter') {
+      R[i] = { act: 'shelter', t: s.tick + REACT.shelterT }; setNpc(s, i, { moral: n.moral - 12 }); alarm(s, R, i, by, kind);
+    } else R[i].t = s.tick + REACT.shelterT; // le danger est toujours là : on reste à l'abri
+  }
+  for (const c of dead) { // veillée : conjoint, parent, enfant viennent se recueillir près du corps, une fois
+    const C = s.ext[c] || {}, d = getNpc(s, c, T);
+    for (const i of folk) {
+      const e = s.ext[i]; if (!e || R[i] || e.mourn === d.entityId || !awake(getNpc(s, i, N)) || (s.rt && s.rt[i] && s.rt[i].in)) continue;
+      if (!(e.spouse === c || e.kin === c || C.kin === i || (e.fam !== undefined && e.fam === C.fam && e.town === C.town))) continue;
+      const k = (hash2D(i, c, s.seed) >>> 0) % 8;
+      for (let t = 0; t < 8; t++) {
+        const [dx, dy] = D8[(k + t) % 8], x = d.gridX + dx, y = d.gridY + dy;
+        if ((s.blocked && s.blocked(x, y)) || occupied(s, x, y, i)) continue;
+        R[i] = { act: 'mourn', x, y, cx: d.gridX, cy: d.gridY, t: s.tick + REACT.mournT }; e.mourn = d.entityId;
+        setNpc(s, i, { moral: getNpc(s, i, N).moral - 40 }); s.events.push({ t: 'mourn', idx: i, of: c, tick: s.tick }); break;
+      }
+    }
+  }
+}
+
+function fight(s, R, i, o) { // un combattant au contact de sa cible : échange de coups, puis l'un des deux décroche
+  const n = getNpc(s, i, N), q = getNpc(s, o.tg, T), e = s.ext[o.tg] || {};
+  if (!(n.bitFlags & FL.ALIVE) || !(q.bitFlags & FL.ALIVE) || q.bitFlags & FL.COMBAT || s.tick > o.t || calm(s, e)) { delete R[i]; return; }
+  const d = cheb(n, q);
+  if (d > REACT.leash) { delete R[i]; return; }
+  if (n.bitFlags & FL.ASLEEP) setNpc(s, i, { bitFlags: n.bitFlags & ~FL.ASLEEP });
+  if (d > 1) { if ((s.tick + i) % 5 === 0) strike.toward(s, i, n, q.gridX, q.gridY); return; }
+  const ph = (s.tick + i) % 12, h = (hash2D(i, s.tick, s.seed) >>> 0) % 5;
+  if (ph === 0) {
+    if (strike(s, i, o.tg, 5 + (n.level >> 1) + h)) { delete R[i]; return; }
+    const t = getNpc(s, o.tg, T);
+    if (t.hp < t.maxHp * 0.35 && !e.boss) { // la cible en a assez
+      if (t.bitFlags & FL.BEAST) { strike.rout(s, o.tg, n.gridX, n.gridY); (s.ext[o.tg] || {}).rest = s.tick + REACT.routT; }
+      else { e.calm = s.tick + REACT.routT / 2; R[o.tg] = { act: 'shelter', t: s.tick + REACT.mournT }; }
+      delete R[i];
+    }
+  } else if (ph === 6) {
+    if (strike(s, o.tg, i, (q.bitFlags & FL.BEAST ? 6 + (q.stage | 0) * 4 : 4) + (q.level >> 1) + h)) return;
+    if (getNpc(s, i, N).hp < n.maxHp * REACT.quit) R[i] = { act: 'shelter', t: s.tick + REACT.mournT }; // trop amoché : il rompt le combat
+  }
+}
+
+// À chaque pas de simulation (100 ms), AVANT stepNpcRoutines. Retourne le nombre de réactions en cours.
+export function stepReactions(s) {
+  if (s.combat || s.playerIdx < 0) return 0;
+  const R = s.react || (s.react = {}), p = getNpc(s, s.playerIdx, P);
+  if (s.tick % 10 === 0) scan(s, R, p);
+  let k = 0;
+  for (const key in R) {
+    if (key === '_al') continue;
+    const i = +key, o = R[i];
+    if (s.tick > o.t) { delete R[i]; continue; }
+    k++;
+    if (o.act === 'engage') fight(s, R, i, o);
+  }
+  return k;
+}
