@@ -8,7 +8,7 @@ const WANT = Object.freeze({
   owner: ['ownerOf'], heft: ['forceOf'], // propriété, poids et force (interfaces partagées)
   realm: ['civicOf'], livelihood: ['tradeLine'], errand: ['whyHere', 'drawsOf'], // royaume vivant : métiers, revenus, raisons d'être ici
   unrest: ['unrestOf', 'plotRole'], army: ['unitOf'], crown: ['kingOf'], // complots, unités payées, le roi
-  wounds: ['woundsOf', 'marksOf'], scars: ['marksOf'], // blessures et marques visibles (nom du module à confirmer)
+  wound_seen: ['seenOn', 'seenText'], // ce qui se voit sur un être, du plus frappant au plus discret (fil Blessures)
   ruins: ['ruinOf', 'ruinLine'], ghosts: ['ghostOf', 'ghostLine'], // passé des lieux et des morts (noms à confirmer)
   writings: ['writingsBy', 'literacy'] // livres et écrits : ce qu'un habitant a écrit, s'il sait lire
 });

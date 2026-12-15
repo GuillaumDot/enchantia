@@ -2555,6 +2555,11 @@ await test('Parole des PNJ : nom unique par bourg, histoire déduite et cohéren
   setNpc(s, me, { injuryFlags: 32 }); assert(/sang|saign/i.test(TK.talkNotice(s, pz)) && /sang|saign/i.test(IN.npcChoose.greet(s, pz)), 'le sang se voit');
   setNpc(s, me, { injuryFlags: 2 }); assert(/bras/.test(TK.talkNotice(s, humans[0])), 'le bras perdu se voit');
   setNpc(s, me, { injuryFlags: P0.injuryFlags, hp: P0.hp });
+  // ce que le fil Blessures dit voir (wound_seen.seenOn), dit avec les mots de chacun
+  const sv = LK.LINKS.seenOn, gd = humans.find((i) => role(i) === 'guard') ?? humans[0];
+  LK.LINKS.seenOn = () => [{ k: 'other', z: -1, lvl: 2, w: 8, fr: 'du sang qui n\'est pas le sien' }]; assert(/pas le tien/.test(TK.talkNotice(s, gd)), 'le sang d\'un autre se voit');
+  LK.LINKS.seenOn = () => [{ k: 'band', z: 3, lvl: 2, w: 5, fr: 'bandage au bras droit' }]; assert(/^Bandage au bras droit/.test(TK.talkNotice(s, pz)) && /Bandage/.test(TK.talkNotice.wound(s, pz, 'band')), 'le bandage se voit');
+  if (sv) LK.LINKS.seenOn = sv; else delete LK.LINKS.seenOn;
   assert(NW.barkOf(s, humans[0], { hostile: true }) === '' && IN.npcChoices(s, humans.find((i) => role(i) === 'farmer')).some((c) => c.k === 'why') && IN.npcChoices(s, humans[0]).some((c) => c.k === 'past'), 'sujets « occupe » et « pays »');
   // deuil : le conjoint mort se dit
   const w = humans.find((i) => s.ext[i].spouse != null && role(i) !== 'child'); setNpc(s, s.ext[w].spouse, { bitFlags: getNpc(s, s.ext[w].spouse).bitFlags & ~FL.ALIVE });

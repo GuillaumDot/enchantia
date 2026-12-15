@@ -27,7 +27,7 @@ const CAME_FR = { master: ' pour apprendre la forge', ore: ' : il y avait du fer
 const TRADE_FR = { smith: 'je bats le fer', farmer: 'je travaille la terre', merchant: 'je fais commerce', guard: 'je porte la lance du bourg', hunter: 'je chasse',
   scout: 'je piste et je guide', priest: 'je sers le temple', scholar: 'j\'étudie', beggar: 'je tends la main', wanderer: 'je gagne mon pain', bandit: 'je vis de la route' };
 const CURE = { priest: ' Viens au temple, je recouds.', merchant: ' J\'ai des bandages, si tu paies.', farmer: ' Ma femme sait poser un cataplasme.', smith: '' };
-const BLOOD = { guard: ['Ce sang, c\'est le tien ? Qui t\'a fait ça ?', 'Halte. Tu saignes comme un goret : d\'où tu sors ?'], child: ['T\'as du sang partout !', 'Maman ! Le monsieur saigne !'],
+const BLOOD = { guard: ['Ce sang, c\'est le tien ? Qui t\'a fait ça ?', 'Halte. Tu saignes comme un goret : d\'où tu sors ?'], child: ['T\'as du sang partout !', 'Maman ! Il y a quelqu\'un qui saigne !'],
   '': ['Tu saignes, {a}. Serre ça avant de tomber.', 'Tu laisses du sang derrière toi, {a}.'] };
 const WEAK = { guard: ['Tu tiens à peine debout. Pas d\'histoires ici.', 'On t\'a bien arrangé, toi.'], child: ['T\'as mal ?', 'Pourquoi tu marches comme ça ?'],
   merchant: ['Tu as une mine de déterré.', 'On dirait que la route ne t\'a pas fait de cadeau.'], '': ['Tu tiens à peine debout.', 'Assieds-toi avant de tomber.'] };
@@ -94,11 +94,13 @@ export function talkPast(s, i) {
 export function talkNotice(s, i) {
   const me = s.playerIdx; if (me < 0) return '';
   const p = getNpc(s, me, P), e = s.ext[me] || {}, n = getNpc(s, i, N), r = npcRole(n, s.ext[i]), f = personOf(s, me).sex;
-  const m = ask('marksOf', s, me) || ask('woundsOf', s, me); if (m && (m.line || typeof m === 'string')) return m.line || m; // blessures visibles (fil voisin)
+  const V = ask('seenOn', s, me) || [], ws = (k) => V.find((x) => x.k === k); // ce qui se voit sur les habits et le corps (wound_seen.js, fil Blessures)
+  if (ws('other')) return woundLine(r, ws('other'), f);
   const lost = p.injuryFlags & 15, h = hash2D(i, s.day, s.seed | 0) >>> 0, cure = CURE[r] || '';
   if (p.injuryFlags & 32) return (BLOOD[r] || BLOOD[''])[h % 2].replace('{a}', g(f, 'l\'ami', 'l\'amie')) + cure;
   if (p.hp < p.maxHp * 0.35) return (WEAK[r] || WEAK[''])[h % 2] + cure;
   if (lost) { const k = [0, 1, 2, 3].find((b) => (lost >> b) & 1); return r === 'child' ? `Il est où, ton ${LIMB_FR[k].split(' ')[0]} ?` : `Ton ${LIMB_FR[k]}… La guerre, ou une bête ?`; }
+  const top = V.find((x) => x.w >= 2 && WOUND[x.k]); if (top) return woundLine(r, top, f) + (/^(cut|limp|blood)$/.test(top.k) && !WOUND[top.k][r] ? cure : ''); // qui a sa propre réplique ne la double pas
   if (e.bone) return `Tu boites. Un os qui ne s'est pas ressoudé, ça.${cure}`;
   const ill = illOf(p); if (ill.sev >= 2) return r === 'priest' ? `Tu as les yeux de la ${ill.name.toLowerCase()}. Ne reste pas là, repose-toi.` : 'Tu as une sale mine. C\'est pas contagieux, au moins ?';
   const B = bodyState(p, e)[0]; if (B && B[2] >= 2) return { hunger: 'Tu as l\'air affamé. Mange quelque chose.', thirst: 'Tu as les lèvres fendues : bois.', cold: 'Tu grelottes. Approche du feu.',
@@ -107,6 +109,20 @@ export function talkNotice(s, i) {
   const d = (s.ext[i] || {}).town !== undefined ? duesOf(s, s.ext[i].town) : null; if (d && d.lvl >= 2 && r === 'guard') return 'Toi. Ta description court les postes de garde.';
   return '';
 }
+
+// Une marque vue sur le héros (fait de wound_seen.seenOn : { k, fr }), dite par un habitant de rôle r ; f = sexe du héros.
+const WOUND = { other: { guard: 'Ce sang n\'est pas le tien. À qui est-il ?', child: 'T\'as le sang de quelqu\'un sur toi !', '': 'Ce sang sur toi… ce n\'est pas le tien, hein ?' },
+  blood: { guard: 'Du {fr}. Tu t\'es {battu} où ?', '': 'Du {fr}… Tu t\'es {battu} ?' }, limp: { child: 'Pourquoi tu boites ?', '': 'Tu boites. Assieds-toi un moment.' },
+  cut: { child: 'Beurk, t\'as une {fr} !', priest: 'Une {fr}… Viens au temple, je te recouds.', '': 'Tu as une {fr}. Il faut recoudre ça.' }, band: { priest: '{FR}. Laisse-moi voir si c\'est propre.', child: 'Tu t\'es fait mal ?', '': '{FR} : tu reviens de loin.' },
+  splint: { '': '{FR} : tu reviens de loin.' }, bruise: { child: 'T\'as la figure toute bleue !', '': 'Qui t\'a abîmé le visage comme ça ?' },
+  stain: { guard: 'C\'est du sang séché, sur tes habits ?', '': 'Tes habits sont tachés de sang séché.' }, torn: { merchant: 'J\'ai du drap, si tu veux te rhabiller.', child: 'T\'as déchiré tes habits !', '': 'Tes {fr}.' },
+  scar: { child: 'Elle vient d\'où, ta cicatrice ?', '': 'Belle {fr}. Elle a une histoire ?' }, pros: { child: 'C\'est vrai que t\'as {fr} ?', '': 'Tu as {fr}… La guerre, ou une bête ?' } };
+function woundLine(r, x, f) {
+  const L = WOUND[x.k]; if (!L) return '';
+  const fr = x.k === 'torn' ? x.fr.replace(/^habits /, 'habits sont ') : x.k === 'scar' ? x.fr.replace(/^vieille /, '') : x.fr;
+  return (L[r] || L['']).replace('{fr}', fr).replace('{FR}', cap(fr)).replace('{battu}', g(f, 'battu', 'battue'));
+}
+talkNotice.wound = (s, i, k) => { const x = (ask('seenOn', s, s.playerIdx) || []).find((y) => y.k === k); return x ? woundLine(npcRole(getNpc(s, i, N), s.ext[i]), x, personOf(s, s.playerIdx).sex) : ''; };
 
 // L'accueil quand on aborde quelqu'un : ce qu'il voit d'abord, sinon ce qu'il est en train de faire.
 export function talkGreet(s, i) {
