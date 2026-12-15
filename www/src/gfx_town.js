@@ -33,11 +33,11 @@ const STYLE = { // architecture par région : [modèles de maison, échelle de b
   stilt: [['stilt_hut', 'stilt_hut', 'stilt_hut'], 0.86], wood: [['house_z1_03', 'house_z1_01', 'house_z1_03'], 0.88], stone: [['house_z1_02', 'house_z1_01', 'house_z1_02'], 1]
 };
 let curT = null, cur = null, lotId = 0; // lotId : pièce visitable du bâtiment en cours de pose (interiors.js) -> masqué quand on y entre
-function put(spawn, ctx, key, x, y, rot, sx = 1, sz = sx) {
-  if (curT && (BATCH.test(key) || (lotId && HOUSE.test(key)))) { (cur.batch[key] || (cur.batch[key] = [])).push({ x, y, rot, sx, sz, lot: lotId, h: heightAt(ctx.grid, x, y) }); return null; } // maisons : 2 draw calls par modèle et par bourg, plus 2 par maison
+function put(spawn, ctx, key, x, y, rot, sx = 1, sz = sx, pi = -1) { // pi : rang de l'objet déplaçable (movables.js), suivi par gfx_heft
+  if (curT && (BATCH.test(key) || (lotId && HOUSE.test(key)))) { (cur.batch[key] || (cur.batch[key] = [])).push({ x, y, rot, sx, sz, lot: lotId, pi, h: heightAt(ctx.grid, x, y) }); return null; } // maisons : 2 draw calls par modèle et par bourg, plus 2 par maison
   const a = spawn(ctx, key, x * C, y * C, rot); if (!a) return null;
   a.position.y = heightAt(ctx.grid, x, y); if (sx !== 1 || sz !== 1) a.scale.set(sx, 1, sz); // chaque pièce à l'altitude de son replat (relief.js)
-  a.userData.town = 1; if (SMALL.test(key)) a.userData.vr = 22; else if (lotId) a.userData.lot = lotId; // petits décors : visibles de plus près (draw calls)
+  a.userData.town = 1; if (pi >= 0 && cur) cur.mv.set(pi, { a, parts: null, p: { x, y } }); if (SMALL.test(key)) a.userData.vr = 22; else if (lotId) a.userData.lot = lotId; // petits décors : visibles de plus près (draw calls)
   if (cur) { cur.pieces.push(a); const an = FIRE_ANCHORS[key]; if (an && ctx.fireFx) ctx.fireFx.sp.push({ a, an }); } // torches, braseros, feux : flammes (gfx_fire)
   return a;
 }
@@ -49,7 +49,7 @@ export function placeTowns(ctx, spawn, load) { // à l'init : rien n'est instanc
 }
 
 function buildTown(ctx, t) {
-  const spawn = ctx.townSpawn, rec = { t, pieces: [], groups: [], batch: {}, lots: [], dead: false }; curT = t; cur = rec; ctx.townObjs.set(t.id, rec);
+  const spawn = ctx.townSpawn, rec = { t, pieces: [], groups: [], batch: {}, lots: [], mv: new Map(), dead: false }; curT = t; cur = rec; ctx.townObjs.set(t.id, rec);
   if (t.farms) { // bourg (settlement.js)
     const [HS, base] = STYLE[t.style] || [HOUSES, 0];
     for (const l of t.lots) {
@@ -58,7 +58,7 @@ function buildTown(ctx, t) {
       if (fn && LOC[fn]) {
         const [b, acc] = LOC[fn];
         put(spawn, ctx, b, l.x, l.y, l.rot + j); lotId = 0;
-        put(spawn, ctx, acc, l.x + fx * 1.9 + fy * 0.9, l.y + fy * 1.9 - fx * 0.9, l.rot + 0.4);
+        put(spawn, ctx, acc, l.x + fx * 1.9 + fy * 0.9, l.y + fy * 1.9 - fx * 0.9, l.rot + 0.4, 1, 1, t.props.length + t.lots.indexOf(l));
         if (fn === 'cemetery') for (let i = 0; i < 6; i++) put(spawn, ctx, 'tombstone_01', l.x - fx * (2.4 + (i >> 1) * 1.1) + fy * ((i & 1) * 1.6 - 0.8), l.y - fy * (2.4 + (i >> 1) * 1.1) - fx * ((i & 1) * 1.6 - 0.8), l.rot + (hv(i, l.x, 3) - 0.5) * 0.5);
       } else if (l.kind === 'shack') put(spawn, ctx, 'stilt_hut', l.x, l.y, l.rot + j * 2, 0.8 + hv(l.x, l.y, 4) * 0.1); // faubourg
       else if (base) put(spawn, ctx, HS[(hv(l.x, l.y, 2) * 3) | 0], l.x, l.y, l.rot + j, base + (l.tier | 0) * 0.07 + hv(l.x, l.y, 4) * 0.08);
@@ -83,7 +83,7 @@ function buildTown(ctx, t) {
     }
   } else for (const l of t.lots) { lotId = (roomAt(l.x, l.y) || cur).id | 0; put(spawn, ctx, l.key, l.x, l.y, l.rot, l.sx, l.sx); } // lieu de regroupement (settle_sites.js)
   lotId = 0;
-  for (const p of t.props) put(spawn, ctx, p.k, p.x, p.y, p.rot, p.sx || 1, p.sx && !BATCH.test(p.k) ? p.sx : 1);
+  t.props.forEach((p, i) => put(spawn, ctx, p.k, p.x, p.y, p.rot, p.sx || 1, p.sx && !BATCH.test(p.k) ? p.sx : 1, i));
   curT = cur = null;
   for (const k in rec.batch) ctx.townLoad(k).then((root) => root && !rec.dead && batch(ctx, rec, k, root));
 }
@@ -107,6 +107,7 @@ function batch(ctx, rec, key, root) {
     const im = new THREE.InstancedMesh(o.geometry, o.material, list.length); im.castShadow = im.receiveShadow = true;
     list.forEach((p, i) => {
       _o.position.set(p.x * C, p.h, p.y * C); _o.rotation.set(0, p.rot, 0); _o.scale.set(p.sx, key.startsWith('pillar') ? p.sx : 1, p.sz); _o.updateMatrix(); im.setMatrixAt(i, _m.multiplyMatrices(_o.matrix, o.matrixWorld));
+      if (p.pi >= 0) { let e = rec.mv.get(p.pi); if (!e) rec.mv.set(p.pi, e = { a: null, parts: [], p, key }); e.parts.push({ im, i, w: o.matrixWorld }); }
       if (p.lot) { const L = ctx.lotInst || (ctx.lotInst = new Map()); let e = L.get(p.lot); if (!e) { L.set(p.lot, e = { x: p.x * C, z: p.y * C, parts: [], cut: false }); rec.lots.push(p.lot); } e.parts.push({ im, i, m: _m.clone() }); } // instance masquable (maison ouverte en coupe)
     });
     im.computeBoundingSphere(); g.add(im);

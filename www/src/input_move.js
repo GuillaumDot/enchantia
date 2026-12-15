@@ -10,6 +10,7 @@ import { pathTo, swapAfterStep } from './collide.js';
 import { makeWay } from './crowd.js';
 import { bumpDoor } from './doors.js'; import { stepInteriorFx } from './gfx_interior.js';
 import { paceOf, stagger } from './body.js';
+import { bumpPush, dragPace, dragAfterStep } from './movables.js';
 
 const N = {}, DEAD = 0.18, RUN = 0.86, R_PX = 52; // zone morte, seuil de course, rayon du stick (px)
 const STEP_S = [1.0, 1.6, 2.4], RUN_S = 0.5, CELL = 2; // s par case (2 m) : debout 2 m/s (cycle walk 1,0 s), accroupi, couché ; course 4 m/s
@@ -126,10 +127,11 @@ export function stepMoveInput(app, dt) {
   if (v.m >= DEAD) app.move = null; // le stick annule le trajet au tap
   const tired = p.fatigue > 225, post = p.posture % 3, pace = paceOf(p); // charge, froid, faim, maladie : le corps décide de l'allure (body.js)
   if (pace.stop) { if (s.tick - (J.pin | 0) > 50) { J.pin = s.tick; s.events.push({ t: 'body', idx: s.playerIdx, k: 'pinned', tick: s.tick }); } app.move = null; J.walking = false; return; }
-  J.sprint = !tap && v.run && !tired && post === 0 && pace.run;
+  const drag = dragPace(s, s.playerIdx); // un objet tenu ralentit (1 = mains libres) et interdit la course (movables.js)
+  J.sprint = !tap && v.run && !tired && post === 0 && pace.run && drag === 1;
   if (J.zone) J.zone.classList.toggle('run', J.sprint);
   const amp = tap ? 1 : Math.min(1, 0.6 + (v.m - DEAD) / (RUN - DEAD) * 0.4); // stick à mi-course : marche lente
-  const stepS = (J.sprint ? RUN_S : STEP_S[post] * (tired ? 1.25 : 1) * pace.k) / amp;
+  const stepS = (J.sprint ? RUN_S : STEP_S[post] * (tired ? 1.25 : 1) * pace.k * drag) / amp;
   u.vmax = CELL / stepS; // loco.js : vitesse de croisière du mesh = vitesse de la simulation
   const c3 = app.ctx || {}, rotA = c3.rotA !== undefined ? c3.rotA : (c3.rot | 0) * Math.PI / 2 + Math.PI / 4; // caméra libre (ctx.rotA) ou quarts de tour
   let d = tap ? tapDir(J, s, p, tap) : stickToGrid(v.x, v.y, rotA);
@@ -148,11 +150,12 @@ export function stepMoveInput(app, dt) {
   if (!ok && d.dx && d.dy) ok = (r = dispatchIntent(s, { type: 'move', idx: s.playerIdx, dx: d.dx, dy: 0 })) && r.t !== 'reject'; // glisse sur l'obstacle
   if (!ok && d.dx && d.dy) ok = (r = dispatchIntent(s, { type: 'move', idx: s.playerIdx, dx: 0, dy: d.dy })) && r.t !== 'reject';
   if (!ok && bumpDoor(s, s.playerIdx, d.dx, d.dy)) { J.acc = stepS * 0.6; return; } // porte poussée : elle s'ouvre, on entre au pas suivant
+  if (!ok && !tap && bumpPush(s, s.playerIdx, d.dx, d.dy)) { J.acc = stepS; return; } // contre un objet : il s'arc-boute, l'objet cède ou non (movables.js)
   const way = !ok && r && r.reason === 'blocked' && makeWay(s, s.playerIdx, p.gridX + d.dx, p.gridY + d.dy); // « Pardon ! » (crowd.js)
   if (way === 'aside') { J.acc = stepS; return; } // l'autre s'écarte : on passe au pas suivant
   if (way === 'swap') { ok = true; r = { x: p.gridX + d.dx, y: p.gridY + d.dy }; s.events.push({ t: 'move', idx: s.playerIdx, x: r.x, y: r.y, tick: s.tick }); } // coincé : on échange
   if (!ok) { if (tap) J.path = null; if (tap && (J.fail = (J.fail | 0) + 1) > 3) app.move = null; return; }
-  J.fail = 0; swapAfterStep(s, s.playerIdx, p.gridX, p.gridY); // une recrue sous les pas du héros prend sa place
+  J.fail = 0; dragAfterStep(s, s.playerIdx, p.gridX, p.gridY); swapAfterStep(s, s.playerIdx, p.gridX, p.gridY); // une recrue sous les pas du héros prend sa place
   J.dir = d;
   revealFog(s, r.x, r.y, post ? 6 : 8); // bruits de pas : calés sur le cycle de marche (ANIM_HOOKS.footstep)
   if (J.sprint && (++J.steps & 3) === 0) setNpc(s, s.playerIdx, { fatigue: Math.min(255, p.fatigue + 1) }); // la course use (Kenshi)

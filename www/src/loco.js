@@ -59,7 +59,7 @@ export function stepLocomotion(mesh, tx, tz, dt, hmap) {
   const yawRate = dt > 0 ? turn / dt : 0, accel = dt > 0 ? (sp - (u.spd || 0)) / dt : 0;
   mv.lean += (Math.min(0.14, sp * 0.022 + Math.max(-0.05, Math.min(0.06, accel * 0.012))) - mv.lean) * Math.min(1, dt * 8); // buste en avant en course / au démarrage
   mv.bank += (Math.max(-0.1, Math.min(0.1, -yawRate * sp * 0.012)) - mv.bank) * Math.min(1, dt * 8); // penche dans le virage
-  mesh.rotation.x = /^(walk|limp|idle)/.test(u.anim) ? mv.lean : 0; mesh.rotation.z = mv.bank;
+  mesh.rotation.x = (/^(walk|limp|idle)/.test(u.anim) ? mv.lean : 0) + (u.strain || 0); mesh.rotation.z = mv.bank; // u.strain : arc-bouté contre un objet (gfx_heft.js)
   if (hmap && u.beast) { // quadrupède : l'échine suit la pente (avant-main plus haute en montée)
     const ax = Math.sin(mesh.rotation.y) * 0.7, az = Math.cos(mesh.rotation.y) * 0.7, pit = Math.atan((groundSmooth(hmap, p.x + ax, p.z + az) - groundSmooth(hmap, p.x - ax, p.z - az)) / 1.4);
     mv.pit = (mv.pit || 0) + (Math.max(-0.5, Math.min(0.5, pit)) - (mv.pit || 0)) * Math.min(1, dt * 6); mesh.rotation.x -= mv.pit;

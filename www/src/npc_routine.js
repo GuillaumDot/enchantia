@@ -6,6 +6,7 @@ import { getNpc, setNpc, hash2D } from './state.js';
 import { npcRole } from './npc_look.js';
 import { stepPath, occupied } from './npc_path.js';
 import { reactOf } from './npc_react.js';
+import { haulOf } from './haul.js';
 import { roomAt, roomSpots, roomNook } from './interiors.js';
 
 const FL = MATH_CAPS.FLAGS, N = {}, P = {}, NEAR = MATH_CAPS.NEAR_M / MATH_CAPS.CELL_M;
@@ -26,7 +27,7 @@ const SCHED = {
 };
 const KIND = { guard: 'guard', scout: 'roamer', hunter: 'roamer', child: 'child', beast: 'beast', bandit: 'hostile', raider_bow: 'hostile', cultist: 'hostile', warlord: 'hostile' };
 const SPECIES = ['wolf', 'boar', 'bear', 'stag'];
-const SPEED = { play: 7, patrol: 11, graze: 18, wander: 13, hunt: 8, mourn: 9 }; // ticks par case (100 ms) : 12 ≈ 1,7 m/s
+const SPEED = { play: 7, patrol: 11, graze: 18, wander: 13, hunt: 8, mourn: 9, haul: 9 }; // ticks par case (100 ms) : 12 ≈ 1,7 m/s
 const RADIUS = { wander: 6, play: 4, graze: 6, hunt: 11 };
 const OUTDOOR = /^(work|patrol|wander|play)$/, INDOOR = /^(sleep|eat|shelter)$/;
 const RING = [[0, 0], [1, 0], [0, 1], [-1, 0], [0, -1], [1, 1], [-1, 1], [1, -1], [-1, -1], [2, 0], [0, 2], [-2, 0]];
@@ -68,7 +69,7 @@ function fireNear(s, r, e) { // lieu de veillée : feu du camp / place du bourg 
 function plan(s, i, n, r, act) { // cible (tx, ty) + point regardé (fx, fy) selon l'activité
   const seed = s.seed | 0, slot = h(i, 17, seed), bucket = Math.floor(s.minute / 45), e = s.ext[i] || {};
   r.face = 0; r.path = null;
-  if (act === 'mourn') { const o = reactOf(s, i) || { x: r.hx, y: r.hy, cx: r.hx, cy: r.hy }; r.tx = o.x; r.ty = o.y; r.fx = o.cx; r.fy = o.cy; r.face = 1; return; } // veillée d'un proche
+  if (act === 'mourn' || act === 'haul') { const o = reactOf(s, i) || haulOf(s, i) || { x: r.hx, y: r.hy, cx: r.hx, cy: r.hy }; r.tx = o.x; r.ty = o.y; r.fx = o.cx; r.fy = o.cy; r.face = 1; return; } // veillée d'un proche ; objet à remettre en place (haul.js)
   if (act === 'sleep' || act === 'wake' || act === 'shelter' || act === 'rest' || (act === 'eat' && e.house)) { r.tx = r.hx; r.ty = r.hy; return; }
   if (act === 'social' && e.house && r.soc) { r.tx = r.hx; r.ty = r.hy; return; } // veillée : un sur trois va sur la place, les autres restent au seuil ou chez eux
   if (act === 'social' || act === 'eat' || act === 'watch') {
@@ -118,7 +119,7 @@ export function stepNpcRoutines(s) {
     if (!(n.bitFlags & FL.ALIVE) || n.bitFlags & BUSY || (s.th && s.th[i] && s.th[i].st >= 2) || (s.eco && s.eco[i])) { if (s.rt && s.rt[i]) s.rt[i].act = 'busy'; continue; }
     if (e && (e.follow || e.tamed || e.cart !== undefined)) continue; // compagnon : interact_beast.stepCompanions ; cheval attelé : caravan.js
     if (Math.abs(n.gridX - p.gridX) > NEAR || Math.abs(n.gridY - p.gridY) > NEAR) continue;
-    const ov = reactOf(s, i); // réaction en cours (npc_react.js) : à l'abri / veillée remplacent l'emploi du temps, le combat le suspend
+    const ov = reactOf(s, i) || haulOf(s, i); // réaction en cours (npc_react.js) : à l'abri / veillée remplacent l'emploi du temps, le combat le suspend
     if (ov && ov.act === 'engage') { if (s.rt && s.rt[i]) s.rt[i].act = 'busy'; continue; }
     const r = rtOf(s, i, n), act = ov ? ov.act : scheduleAct(r.kind, s.minute, i, s.seed | 0, s.weather | 0);
     r.seen = s.tick;
@@ -133,10 +134,10 @@ export function stepNpcRoutines(s) {
     const f = getNpc(s, i, N).bitFlags;
     if (!!(f & FL.ASLEEP) !== sleep) setNpc(s, i, { bitFlags: sleep ? f | FL.ASLEEP : f & ~FL.ASLEEP });
     if (r.in) continue;
-    const talking = n.bitFlags & FL.CIVIL && Math.max(Math.abs(n.gridX - p.gridX), Math.abs(n.gridY - p.gridY)) <= 1 && act !== 'sleep';
+    const talking = n.bitFlags & FL.CIVIL && Math.max(Math.abs(n.gridX - p.gridX), Math.abs(n.gridY - p.gridY)) <= 1 && act !== 'sleep' && act !== 'haul';
     if (talking) continue; // le joueur est à côté : on s'arrête pour lui parler (Gothic)
     if (sleep) continue;
-    if ((s.tick + i * 5) % (ov ? 6 : SPEED[act] || 12) === 0 && stepPath(s, i, getNpc(s, i, N), r, p)) moved++;
+    if ((s.tick + i * 5) % (ov ? ov.pace || 6 : SPEED[act] || 12) === 0 && stepPath(s, i, getNpc(s, i, N), r, p)) moved++;
   }
   return moved;
 }

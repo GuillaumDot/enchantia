@@ -9,7 +9,7 @@ import path from 'path';
 
 const SRC = path.join(path.dirname(fileURLToPath(import.meta.url)), '..', 'www', 'src') + path.sep;
 const imp = (m) => import(pathToFileURL(SRC + m + '.js').href);
-const [core, state, grid, collide, combat, save, town] = await Promise.all(['sim_core', 'state', 'grid', 'collide', 'combat', 'save', 'settlement'].map(imp));
+const [core, state, grid, collide, combat, save, town, mv] = await Promise.all(['sim_core', 'state', 'grid', 'collide', 'combat', 'save', 'settlement', 'movables'].map(imp));
 const seed = +(process.argv[2] || 7) >>> 0, days = Math.max(1, +(process.argv[3] || 100) | 0), TWIN_DAYS = Math.min(days, 2);
 const fail = (msg) => { console.error('ÉCHEC : ' + msg); process.exit(1); };
 
@@ -31,8 +31,21 @@ function tend(s, hour) {
   const t = TOWNS[((s.day * 12 + (hour >> 1)) >>> 0) % TOWNS.length];
   for (let r = t.r + 3; r < t.r + 30; r++) for (let k = 0; k < 8; k++) {
     const x = Math.round(t.x + Math.cos(k * 0.785) * r), y = Math.round(t.y + Math.sin(k * 0.785) * r);
-    if (!s.blocked(x, y, p)) { state.setNpc(s, p, { gridX: x, gridY: y }); return; }
+    if (!s.blocked(x, y, p)) { state.setNpc(s, p, { gridX: x, gridY: y }); shove(s, t); return; }
   }
+}
+// Et il bouscule ce qu'il trouve : trois objets du bourg poussés d'une ou deux cases (movables.js) ; les habitants rangent (haul.js).
+let shoved = 0;
+function shove(s, t) {
+  const p = s.playerIdx, n = state.getNpc(s, p), x0 = n.gridX, y0 = n.gridY, D = [[1, 0], [-1, 0], [0, 1], [0, -1]];
+  for (let k = 0, done = 0; k < t.props.length && done < 3; k++) {
+    const o = mv.objById(s, t.id * 1024 + ((k + s.day * 7) % t.props.length)); if (!o) continue;
+    const [dx, dy] = D[(o.id + s.day) & 3]; if (s.blocked(o.x - dx, o.y - dy, p)) continue;
+    state.setNpc(s, p, { gridX: o.x - dx, gridY: o.y - dy });
+    for (let q = 0; q < 1 + (o.id & 1); q++) if (mv.pushObj(s, p, o, dx, dy).ok) { shoved++; state.setNpc(s, p, { gridX: o.x - dx, gridY: o.y - dy }); }
+    done++;
+  }
+  state.setNpc(s, p, { gridX: x0, gridY: y0 });
 }
 
 function settle(s) { // un combat déclenché par une réaction : résolu par l'IA des deux camps, borné
@@ -61,7 +74,8 @@ while (a.day < d0 + days) {
     const r = await save.saveLocalTlv(a); maxSave = Math.max(maxSave, r.size);
     if (r.size >= core.SIM.SAVE_MAX) fail(`sauvegarde de ${r.size} octets au jour ${a.day} (limite ${core.SIM.SAVE_MAX})`);
     let alive = 0; for (let i = 0; i < a.npcCount; i++) if (a.dv.getUint32(i * 64 + 32, true) & 1) alive++;
-    console.log(`jour ${String(a.day).padStart(3)} : ${a.npcCount} êtres dont ${alive} vivants, sauvegarde ${(r.size / 1024).toFixed(1)} Ko, ${ms.toFixed(0)} ms par jour, empreinte ${core.worldHash(a).toString(16)}`);
+    if (mv.displaced(a).length > mv.MOVE.cap + 3) fail(`${mv.displaced(a).length} objets hors de leur place au jour ${a.day}`);
+    console.log(`jour ${String(a.day).padStart(3)} : ${a.npcCount} êtres dont ${alive} vivants, ${shoved} poussées, ${mv.displaced(a).length} objets hors place, sauvegarde ${(r.size / 1024).toFixed(1)} Ko, ${ms.toFixed(0)} ms par jour, empreinte ${core.worldHash(a).toString(16)}`);
   }
 }
 const r = await save.saveLocalTlv(a), back = await save.loadLocalTlv(r.bytes);

@@ -6,6 +6,7 @@
 import { MATH_CAPS } from './data_world.js';
 import { dispatchIntent, setNpc, hash2D } from './state.js';
 import { generateUniqueNpcProfile } from './progression.js';
+import { fitGoal } from './physique.js';
 import { SETTLEMENTS } from './settlement.js';
 import { SITES } from './settle_sites.js';
 
@@ -32,6 +33,7 @@ function settle(s, x, y, disc, taken, a) {
     if (!(idx >= 0)) return -1;
     generateUniqueNpcProfile(s, idx);
     setNpc(s, idx, { primaryDisc: disc }); const e = s.ext[idx]; e.cls = disc;
+    setNpc(s, idx, { bodyFitness: fitGoal({ primaryDisc: disc, entityId: idx + 1, ageLife: 3 }) }); // le corps de son métier (physique.js) : sa force en découle (heft.js)
     if (a.lvl || host || disc === 0) setNpc(s, idx, { level: a.lvl || (host ? 4 + (h % 4) : 6 + (h % 6)) }); // gardes aguerris, bandits
     const free = !(s.blocked && s.blocked(x, y)); // ancre sur un décor (feu, étal) : le foyer est la case trouvée
     Object.assign(e, { home: free ? [x, y] : [xx, yy], hearth: a.hearth, town: a.town, work: a.work || [x, y] });

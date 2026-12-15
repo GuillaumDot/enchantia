@@ -20,7 +20,7 @@ export function generateUniqueNpcProfile(s, idx, seed = s.seed) {
   const h = hash2D(idx, seed, 0xC1A55), h2 = hash2D(seed, idx, 0xFACE);
   const cls = h % CLASSES.length, c = CLASSES[cls], lvl = 1 + (h2 % 12);
   const hp = Math.min(MATH_CAPS.HP_HUMAN[1], Math.max(MATH_CAPS.HP_HUMAN[0], c.hp + lvl * 6 + ((h >> 8) % 30)));
-  const fat = 60 + ((h >> 12) % 120), fit = 60 + ((h >> 20) % 120);
+  const fat = 60 + ((h >>> 12) % 120), fit = 60 + ((h >>> 20) % 120); // >>> : un h au-dessus de 2^31 donnait des corps à 0 de muscle (un habitant sur deux)
   setNpc(s, idx, {
     level: lvl, primaryDisc: cls, secondaryDisc: (h >> 4) % CLASSES.length, maxHp: hp, hp, bodyFat: fat, bodyFitness: fit,
     rig: (h >> 16) % 6, esteem: (h2 >> 8) & 127, moral: 100 + ((h2 >> 16) & 63)
