@@ -168,7 +168,8 @@ await test('Biomes : 10 biomes, rivières, climat, zones, relief, clairières, f
     if (a.e > 0.7) { cold++; tc += a.t; } else if (a.e < 0.4) { warm++; tw += a.t; }
   }
   assert(riv > 120, 'rivières ' + riv); assert(tc / cold < tw / warm - 0.15, 'altitude = plus froid');
-  assert(B.zoneAt(5, 0, 0) === 1 && B.zoneAt(5, 420, 0) === 4, 'zones en anneaux');
+  assert(B.zoneAt(5, 0, 0) === 1 && B.zoneAt(5, 330, 0) === 4 && B.zoneAt(5, 430, 0) === 5, 'zones en anneaux, Z5 en bordure');
+  for (let k = 0; k < 16; k++) { const an = k * Math.PI / 8, x = Math.round(Math.cos(an) * 560), y = Math.round(Math.sin(an) * 560), v = M.grid.getCell(g, x, y); assert((v & 15) === 4 && !((v >> 17) & 7) && B.zoneAt.sea(5, x, y), 'eau profonde tout autour de l\'île ' + k); }
   for (let y = 0; y < 120; y++) for (let x = 0; x < 120; x++) { const v = M.grid.getCell(g, x, y), h = (v >> 12) & 3, n = (M.grid.getCell(g, x + 1, y) >> 12) & 3; assert(Math.abs(h - n) <= 1, 'relief sans falaise ' + x + ',' + y); }
 });
 await test('Sprint 2 : Worker LOD1 déterministe (SingleWriter, deltas)', () => {
