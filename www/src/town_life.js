@@ -91,7 +91,7 @@ export function populateTowns(s) {
     const sites = { plaza, smithy: by('smithy'), temple: by('temple') || by('cemetery'), stalls: [],
       gates: t.walls.filter((w) => w.k === 'gate' && !w.post).map((w) => r2([t.x + (w.x - t.x) * 0.86, t.y + (w.y - t.y) * 0.86])) };
     if (t.stalls && t.stalls.length) sites.stalls = t.stalls; // villes tracées : devant chaque étal (settle_urban.js)
-    else if (t.market) for (let i = 0; i < 4; i++) { const a = i * Math.PI / 2 + 0.5, r = 2.6 - 2.2; sites.stalls.push(r2([t.x + Math.cos(a) * r, t.y + Math.sin(a) * r])); }
+    else if (t.market) for (let i = 0; i < 4; i++) { const a = i * Math.PI / 2 + 0.5, r = (t.kind === 'city' ? 4 : 2.6) - 2.2; sites.stalls.push(r2([t.x + Math.cos(a) * r, t.y + Math.sin(a) * r])); }
     const homes = [...t.lots.filter((l) => l.loc || l.shop), ...t.lots.filter((l) => !l.loc && !l.shop)].slice(0, CAP[t.kind]); // échoppes des bourgs lointains : lot.shop
     for (const l of homes) { n += household(s, t, l, taken, sites, hh); hh = hh % 254 + 1; }
     for (const f of t.farms) if (f.house) { // fermier qui vit à sa ferme

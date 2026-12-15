@@ -72,7 +72,7 @@ export function compassMarks(s, px, py, max = 4, range = 160) {
 }
 
 // Couleur de carte d'une case (bits GridCell4B) : surface, humidité, couvert, relief. Sortie [r, g, b] réutilisée.
-const SURF_RGB = [null, [112, 86, 58], [176, 148, 102], [118, 114, 106], [46, 84, 110], [128, 104, 60], [96, 90, 96], [226, 230, 236], [90, 72, 56]];
+const SURF_RGB = [null, [112, 86, 58], [176, 148, 102], [118, 114, 106], [46, 84, 110], [128, 104, 60], [96, 90, 96], [226, 230, 236], [90, 72, 56], [150, 144, 132]]; // 9 : dalles de ville
 export function cellColor(v, out = [0, 0, 0]) {
   const surf = v & 15, moist = (v >> 7) & 7, cover = (v >> 10) & 3, h = (v >> 12) & 3;
   let c = SURF_RGB[surf];
