@@ -34,7 +34,7 @@ export function makeDriver(P, info) {
   const objs = [P.root, P.spine, P.head, P.tail, ...P.legs.flatMap((l) => [l.hip, l.knee])].filter(Boolean);
   const rest = new Map(objs.map((o) => [o, o.position.clone()]));
   const R = { P, info, ph: 0, gw: [1, 0, 0], amp: 0, t: 0, act: 'idle', actT: 9, lie: 0, sleep: 0, graze: 0, dead: 0, side: 1, look: 0, sniff: 0, stepPh: 0,
-    m: [0, 0, 0, 0, 0, 0], sit: 0, pant: 0, tailY: 0, yaw0: NaN, howl: 0, shuf: 0, hitS: 0 };
+    m: [0, 0, 0, 0, 0, 0], want: [1, 0, 0], sit: 0, pant: 0, tailY: 0, yaw0: NaN, howl: 0, shuf: 0, hitS: 0 };
   R.has = (n) => HAS.test(n);
   R.play = (mesh, name, dir) => {
     R.act = name; R.actT = 0;
@@ -52,7 +52,7 @@ function step(R, rest, dt, mesh) {
   R.t += dt; R.actT += dt;
   const seed = (u.entityId | 0) % 97, t = R.t + seed, k = Math.min(1, dt * 5);
   // allure : poids pas/trot/galop selon la vitesse relative à la hauteur de hanche (seuils doux)
-  const rel = spd / Math.max(0.2, L), want = [1 - sm(2.0, 3.2, rel), sm(2.0, 3.2, rel) * (1 - sm(5.2, 6.6, rel)), sm(5.2, 6.6, rel)];
+  const rel = spd / Math.max(0.2, L), want = R.want; want[0] = 1 - sm(2.0, 3.2, rel); want[1] = sm(2.0, 3.2, rel) * (1 - sm(5.2, 6.6, rel)); want[2] = sm(5.2, 6.6, rel);
   for (let i = 0; i < 3; i++) R.gw[i] += (want[i] - R.gw[i]) * k;
   const stride = L * (R.gw[0] * STRIDE[0] + R.gw[1] * STRIDE[1] + R.gw[2] * STRIDE[2]);
   // tourne sur place : les pattes piétinent au lieu de pivoter d'un bloc

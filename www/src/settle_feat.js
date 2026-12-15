@@ -12,7 +12,7 @@ const P = (t, k, x, y, rot = 0, sx = 1) => t.props.push({ k, x, y, rot, sx });
 function free(x, y, R) { // disque entièrement libre : ni parcelle, ni champ, ni route ou accotement, ni eau déjà posée
   for (let dy = -R; dy <= R; dy++) for (let dx = -R; dx <= R; dx++) {
     if (dx * dx + dy * dy > R * R) continue; const c = at(x + dx, y + dy);
-    if ((c !== 0 && c !== TC.TOWN) || WET.has(K(x + dx, y + dy))) return false;
+    if ((c !== 0 && c !== TC.TOWN) || WET.has(K(x + dx, y + dy)) || planted(x + dx, y + dy)) return false;
   }
   return true;
 }

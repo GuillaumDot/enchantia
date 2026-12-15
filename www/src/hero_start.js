@@ -31,7 +31,7 @@ export const randomName = (sex, n) => NAMES[sex & 1][((n >>> 0) * 2654435761 >>>
 // Choix du joueur -> fiche propre (bornes, clés connues, nom nettoyé : 16 signes, lettres / espaces / tirets / apostrophes).
 export function cleanHero(h, salt = 0) {
   h = h || {};
-  const sex = h.sex & 1, name = String(h.name || '').replace(/[^\p{L}\p{N} '’-]/gu, '').replace(/\s+/g, ' ').trim().slice(0, 16);
+  const sex = h.sex & 1, name = String(h.name || '').replace(/[^\p{L}\p{N} '’-]/gu, '').replace(/\s+/g, ' ').trim().slice(0, 16).trim();
   const hair = key(HERO_OPTS.hair, h.hair);
   return { name: name || randomName(sex, salt), sex, skin: Math.max(0, Math.min(5, h.skin | 0)), hair, hairCol: Math.max(0, Math.min(8, h.hairCol | 0)), beard: sex ? 'none' : key(HERO_OPTS.beard, h.beard) };
 }
@@ -75,7 +75,7 @@ export function pickStart(s, salt = 0) { // salt : génération (un nouveau surv
   }
   if (soft) return soft;
   for (let r = 0; r < 60; r++) for (let dy = -r; dy <= r; dy++) for (let dx = -r; dx <= r; dx++) { // dernier recours : première case libre autour du carrefour
-    if (Math.max(Math.abs(dx), Math.abs(dy)) === r && !townCell(8 + dx, 8 + dy) && checkClearance(s.grid, 8 + dx, 8 + dy, MATH_CAPS.CLEARANCE)) return { x: 8 + dx, y: 8 + dy, kind: 0 };
+    if (Math.max(Math.abs(dx), Math.abs(dy)) === r && !townCell(8 + dx, 8 + dy) && checkClearance(s.grid, 8 + dx, 8 + dy, MATH_CAPS.CLEARANCE) && !(s.blocked && s.blocked(8 + dx, 8 + dy))) return { x: 8 + dx, y: 8 + dy, kind: 0 };
   }
   return { x: 8, y: 8, kind: 0 };
 }

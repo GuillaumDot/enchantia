@@ -1171,6 +1171,7 @@ await test('Début du jeu : héros créé (nom, teint, pilosité), vagabond au s
   const H = M.hero_start, S = M.state, L = M.npc_look, { SETTLEMENTS, townCell } = M.settlement, { SITES } = M.settle_sites, { zoneAt } = M.biome, FL = M.data_world.MATH_CAPS.FLAGS;
   const c = H.cleanHero({ name: '  <b>Aldric</b>  le   Très-Long Nom du Nord', sex: 0, skin: 99, hair: 'nope', hairCol: -4, beard: 'goatee' });
   assert(c.name === 'bAldricb le Très' && c.skin === 5 && c.hair === 'short' && c.hairCol === 0 && c.beard === 'goatee', 'fiche nettoyée et bornée : ' + c.name);
+  assert(H.cleanHero({ name: 'Jean de la Roche Noire' }).name === 'Jean de la Roche'); assert(H.cleanHero({ name: 'Aldric le Grand  Loup' }).name === 'Aldric le Grand');
   assert(H.cleanHero({ sex: 1, beard: 'full' }).beard === 'none' && H.cleanHero({}, 3).name.length > 2 && H.cleanHero({}, 3).name === H.randomName(0, 3), 'femme sans barbe, nom par défaut');
   const hero = { name: 'Guigui', sex: 0, skin: 4, hair: 'wild', hairCol: 5, beard: 'full' }, kinds = [0, 0, 0, 0];
   for (let seed = 1; seed <= 12; seed++) {
