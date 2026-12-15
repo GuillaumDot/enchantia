@@ -8,6 +8,7 @@ import { enterCombat, previewAction, execAction, butcherCarcass } from './combat
 import { getHeraldRumors } from './life.js';
 import { showAnatomyWheel } from './ui_hud.js';
 import { findWorldObject, useWorldObject } from './interact.js';
+import { findWorldAction, useWorld } from './interact_world.js';
 import { findEnvAction, useEnv, fireMenu } from './interact_env.js';
 import { findBeastAction, useBeast } from './interact_beast.js';
 import { findSignpost, useSignpost } from './signpost.js';
@@ -27,8 +28,8 @@ export function detectionRadius(s, posture = 0, sprint = false) { return thRadiu
 // Jauge d'alerte 0..1 (œil). Délègue à threat.js : la menace s'annonce (« ? », « ! », cri), approche, puis engage au contact.
 // Retourne { alert, combat, by, ev } ; combat = true quand l'ennemi annoncé vient d'engager.
 export function stepAwareness(s, st, dt, sprint = false) {
-  const pz = getNpc(s, s.playerIdx, P); // région Z1-Z4 = position (anneaux de biome.js) ; Z5 reste réservée au Pont
-  if (s.grid && pz.zone < 5) { const z = zoneAt(s.grid.seed, pz.gridX, pz.gridY, pz.zone); if (z !== pz.zone) setNpc(s, s.playerIdx, { zone: z }); }
+  const pz = getNpc(s, s.playerIdx, P); // région Z1-Z5 = position (anneaux de biome.js, Z5 = Frontière Maudite) ; s.pvp : île du Pont, zone figée
+  if (s.grid && !s.pvp) { const z = zoneAt(s.grid.seed, pz.gridX, pz.gridY, pz.zone); if (z !== pz.zone) setNpc(s, s.playerIdx, { zone: z }); }
   return stepThreats(s, st, dt, sprint);
 }
 
@@ -45,6 +46,7 @@ export function findInteraction(s) {
     const r = f & FL.CARCASS ? 1 : !(f & FL.ALIVE) ? 9 : isThreat(n, s, i) ? 0 : f & FL.CIVIL || (s.ext[i] && s.ext[i].follow && !(f & FL.BEAST)) ? 2 : 9;
     if (r < rank || (r === rank && d < pd)) { rank = r; pd = d; pick = { kind: ['attack', 'butcher', 'talk'][r], idx: i, label: ['Attaquer', 'Dépecer', 'Parler'][r], dist: d }; }
   }
+  const wa = findWorldAction(s, p); if (wa && wa.urgent) return wa; // maison en feu : le seau d'abord (interact_world.js)
   const b = findBeastAction(s, p); // viande pour une bête menaçante : apprivoiser/amadouer passe avant l'attaque
   if (b && b.sub === 'feed' && (rank !== 0 || pick.idx === b.idx)) return b;
   const w = rank > 0 ? findWorldObject(s, p) : null; // menace > objet (coffre, porte, butin, feu) le plus proche > PNJ à parler
@@ -53,7 +55,7 @@ export function findInteraction(s) {
   const ra = rank > 0 ? findRoomAction(s, p) : null; // porte sur le seuil ; meuble utile, sauf si un habitant éveillé est à portée de voix
   if (ra && (ra.sub === 'door' || !pick || getNpc(s, pick.idx, N).bitFlags & FL.ASLEEP)) return ra;
   if (pick) return pick;
-  return b || findSignpost(s, p) || findEnvAction(s, p); // compagnon / cerf à observer > panneau à lire > ressource (arbre, buisson, eau, roche)
+  return b || findSignpost(s, p) || wa || findEnvAction(s, p); // compagnon / cerf à observer > panneau à lire > ressource (arbre, buisson, eau, roche)
 }
 
 const lootText = (o) => useWorldObject.lootText(o);
@@ -75,6 +77,7 @@ export function interact(s, hud, it) {
   if (it.kind === 'room') return useRoom(s, s.playerIdx, it, it.opt).text;
   if (it.kind === 'sign') return useSignpost(s, it, it.opt).text; // panneau : destination -> objectif (signpost.js)
   if (it.kind === 'env') return useEnv(s, s.playerIdx, it, it.opt).text;
+  if (it.kind === 'world') return useWorld(s, s.playerIdx, it, it.opt).text; // seau, épave, attelage, traces, maison vide
   if (it.kind === 'beast' && it.opt === 'attack') return interact(s, hud, { kind: 'attack', idx: it.idx });
   if (it.kind === 'beast') return useBeast(s, s.playerIdx, it, it.opt).text;
   if (it.kind === 'butcher' && useEnv.toolFor(s, s.playerIdx, 'skin') === null) return 'Il te faut un couteau pour dépecer.';

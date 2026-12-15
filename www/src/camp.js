@@ -119,6 +119,7 @@ placeCampfire.any = (s, idx, key, dir) => {
     if (key !== 'roof' && !freeAt(s, x, y)) continue;
     const r = placeModule(s, idx, key, x, y);
     if (r.ok) return { ok: true, text: 'Posé.', x, y, sidx: r.sidx };
+    if (r.reason === 'town') return { ok: false, text: 'En ville, on ne bâtit que sur son bien : il te faut un acte de propriété.' };
     if (r.reason === 'missing' || r.reason === 'cap') return { ok: false, text: r.reason === 'cap' ? 'Trop de constructions.' : 'Plus rien à poser.' };
   }
   return { ok: false, text: 'Pas de place libre ici.' };

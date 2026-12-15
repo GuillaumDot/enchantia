@@ -19,6 +19,7 @@ import { revealFog } from './explore.js'; import { stepNpcRoutines } from './npc
 import { stepLocations } from './locations.js'; import { populateTowns } from './town_life.js'; import { populateWild } from './wild_life.js'; import { populateHerds, beastKind } from './herd.js';
 import { stepClockAndWeather, stepAmbientLife, stepDemography, stepEvents, stepCoinValve, stepCorpseCleanup } from './life.js';
 import { stepNeeds } from './needs.js'; import { stepEcoHunt } from './eco_hunt.js'; import { stepReactions } from './npc_react.js'; import { stepBondsDay } from './npc_bonds.js'; import { feedLifeFx } from './life_fx.js'; import { feedDecorFx } from './gfx_decor.js';
+import { installWorld, stepWorld } from './world_tick.js'; import { feedWorldFx } from './world_fx.js';
 import { stepChildrenGrowth } from './family.js'; import { openSquad, squadSelect, updateSquadHud } from './ui_squad.js';
 import { saveLocalTlv, loadLocalTlv, exportSaveFile, importSaveFile, resetCampaign, handleSuccession } from './save.js';
 import { hapticTap, unlockAudio, resolveSoundAsset, requestPersistentStorage, lockLandscape, deleteCloudAccount } from './native_bridge.js';
@@ -64,7 +65,7 @@ function buildMeshes(app) {
 
 function onEvents(app) {
   const s = app.state, ev = drainSimEvents(s);
-  routeFxEvents(app, ev); feedCombatEvents(app, ev); feedLifeFx(app, ev); feedDecorFx(app, ev); // VFX, physique, textes flottants, anim, audio
+  routeFxEvents(app, ev); feedCombatEvents(app, ev); feedLifeFx(app, ev); feedDecorFx(app, ev); feedWorldFx(app, ev); // VFX, physique, textes flottants, anim, audio
   for (const e of ev) {
     if (e.t === 'hitstop') appState.hitstop = e.ms / 1000;
     else if (e.t === 'shake') appState.shake = e.k;
@@ -89,7 +90,7 @@ function simStep(app) {
   const clk = stepClockAndWeather.tick(s); // 1 min de jeu = 1 s réelle
   if (clk === 2) newDay(s);
   if (clk && s.minute % 10 === 0) stepAmbientLife(s, 10); stepNeeds.clock(s, clk); // besoins : faim, repas, moral (needs.js)
-  stepReactions(s); stepEcoHunt(s); stepNpcRoutines(s); stepCompanions(s); // réactions au danger, chasse et fuite des bêtes, routines PNJ, compagnons
+  stepWorld(s, clk); stepReactions(s); stepEcoHunt(s); stepNpcRoutines(s); stepCompanions(s); // réactions au danger, chasse et fuite des bêtes, routines PNJ, compagnons
 }
 
 function frame(t) {
@@ -137,7 +138,7 @@ export async function startGame(mode = 'new', hero = null) {
   if (mode === 'resume' && !s) throw new Error('Sauvegarde illisible'); // jamais de monde neuf à la place d'une reprise (l'autosauvegarde écraserait la partie)
   const fresh = !s; if (fresh) s = createWorldState((Date.now() ^ 0x5eed) >>> 0); // graine seule source d'aléa, puis Mulberry32
   installCollide(s, getCell); // s.blocked : décor solide + êtres vivants + coins (collide.js)
-  if (fresh) populate(s, hero); // après s.blocked : personne ne naît dans un mur ni dans une maison
+  if (fresh) populate(s, hero); installWorld(s); // monde vivant : climat, bourgs, attelages (world_tick.js) ; après s.blocked : personne ne naît dans un mur ni dans une maison
   s.handlers.act = (st, it) => execAction(st, it.idx, it.act);
   app.state = s;
   app.ctx = initRenderer($('game'), { tier: s.settings.tier });

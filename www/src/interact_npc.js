@@ -12,6 +12,8 @@ import { provoke } from './relations.js';
 import { itemName } from './interact_env.js';
 import { questOffer, questOf, questCard, acceptQuest, turnInQuest, questLog, questState } from './quests.js';
 import { offerText } from './quest_data.js';
+import { stockShop, marketValue, marketReport, townPay } from './economy.js';
+import { purseOf, changeCoins, coinText, COIN } from './money.js';
 
 const FL = MATH_CAPS.FLAGS, N = {}, P = {};
 export const NAMES = ['Aldric', 'Berthe', 'Gaspard', 'Isaure', 'Mathis', 'Ombeline', 'Roland', 'Sibylle', 'Thibaut', 'Yolande', 'Enguerrand', 'Mahaut',
@@ -36,8 +38,8 @@ const ext = (s, i) => s.ext[i] || (s.ext[i] = { perks: [], traits: [], inv: {}, 
 export const nameOf = (n, e) => NAMES[(hash2D(n.entityId | 0, 91, 7) % (NAMES.length / 2)) * 2 + deriveNpcLook.sexOf(n, e)]; // NAMES : homme, femme en alternance
 const roleOf = (s, i) => npcRole(getNpc(s, i, N), s.ext[i]);
 const value = (k) => barterTrade.valueOf ? barterTrade.valueOf(k) : 3;
-const buyPrice = (s, i, k) => Math.max(1, Math.ceil(value(k) * (1.3 - Math.min(0.2, getNpc(s, s.playerIdx, P).esteem / 600))));
-const sellPrice = (k) => Math.max(1, Math.floor(value(k) * 0.6));
+const buyPrice = (s, i, k) => Math.max(1, Math.ceil(marketValue(s, i, k, value(k)) * (1.3 - Math.min(0.2, getNpc(s, s.playerIdx, P).esteem / 600))));
+const sellPrice = (s, i, k) => Math.max(1, Math.floor(marketValue(s, i, k, value(k)) * 0.6)); // prix du lieu : la rareté paie (economy.js)
 export const followers = (s) => Object.keys(s.ext).filter((i) => s.ext[i] && s.ext[i].follow && (getNpc(s, +i, N).bitFlags & FL.ALIVE)).length;
 
 function kinLine(s, e) { // foyer (town_life) : conjoint, enfants, parents
@@ -47,9 +49,9 @@ function kinLine(s, e) { // foyer (town_life) : conjoint, enfants, parents
   return sp ? sp + (kids.length ? `, et nos ${kids.length > 1 ? kids.length + ' enfants' : 'petit ' + nm(kids[0])}.` : '.') : '';
 }
 
-function shop(s, i) { // stock du métier, réapprovisionné chaque matin
+function shop(s, i) { // stock du métier : l'étal se garnit chaque matin dans les réserves du bourg, rien ne sort de nulle part
   const e = ext(s, i), r = roleOf(s, i);
-  if (e.shopDay !== s.day && STOCK[r]) { e.shopDay = s.day; for (const k in STOCK[r]) e.inv[k] = Math.max(e.inv[k] | 0, STOCK[r][k]); }
+  if (e.shopDay !== s.day && STOCK[r]) { e.shopDay = s.day; stockShop(s, i, STOCK[r]); }
   return e.inv;
 }
 
@@ -61,7 +63,7 @@ export function npcChoices(s, i, mode = 'root') {
     Object.keys(inv).filter((k) => inv[k] > 0).slice(0, 4).forEach((k) => out.push({ k: 'buy:' + k, label: `Acheter ${itemName(k)} — ${buyPrice(s, i, k)} c`, off: p.copper < buyPrice(s, i, k) }));
     const worn = new Set(Object.values(me.gear || {}));
     Object.keys(me.inv).filter((k) => me.inv[k] > (worn.has(k) ? 1 : 0) && value(k) >= 2).sort((a, b) => value(b) - value(a)).slice(0, 4)
-      .forEach((k) => out.push({ k: 'sell:' + k, label: `Vendre ${itemName(k)} (${me.inv[k]}) — ${sellPrice(k)} c`, off: n.copper < sellPrice(k) }));
+      .forEach((k) => out.push({ k: 'sell:' + k, label: `Vendre ${itemName(k)} (${me.inv[k]}) — ${sellPrice(s, i, k)} c`, off: n.copper < sellPrice(s, i, k) }));
     out.push({ k: 'back', label: 'Assez marchandé.' });
     return out;
   }
@@ -71,7 +73,8 @@ export function npcChoices(s, i, mode = 'root') {
   const q = questOf(s, n.entityId), qc = q && questCard(s, q); // quêtes : quests.js (chaînes de métier, travaux du jour)
   if (q) out.push({ k: 'turnin', label: qc.ready ? `C'est fait. (${qc.reward})` : `Ta demande : ${qc.goal}${qc.count ? ' (' + qc.count + ')' : ''}` });
   else if (questOffer(s, i)) out.push({ k: 'work', label: (e.qs | 0) > 0 ? 'Tu as encore besoin de moi ?' : 'Tu as du travail ?' });
-  if (STOCK[r]) out.push({ k: 'trade', label: 'Commercer' });
+  if (STOCK[r]) out.push({ k: 'trade', label: 'Commercer' }, { k: 'market', label: 'Comment va le marché ?' });
+  if (r === 'merchant' && purseOf(s).c >= COIN.silver + 5) out.push({ k: 'change', label: `Changer ma mitraille (${COIN.fee} %)` });
   if (r === 'priest') out.push({ k: 'heal', label: 'Soigne mes plaies (6 c)', off: p.hp >= p.maxHp });
   if (e.follow) out.push(e.order === 'hold' || e.order === 'goto' ? { k: 'come', label: 'Suis-moi.' } : { k: 'stay', label: 'Attends-moi ici.' }, { k: 'dismiss', label: 'Tu es libre, merci.' });
   else if (e.hired) out.push({ k: 'come', label: 'Reviens avec moi.' });
@@ -91,7 +94,7 @@ function trade(s, i, k) {
     e.inv[key]--; me.inv[key] = (me.inv[key] | 0) + 1; setNpc(s, s.playerIdx, { copper: p.copper - c }); setNpc(s, i, { copper: n.copper + c }); s.events.push({ t: 'coin', idx: i, tick: s.tick });
     return `Marché conclu : ${itemName(key)} pour ${c} cuivre.`;
   }
-  const c = sellPrice(key); if (n.copper < c || !(me.inv[key] > 0)) return 'Je n\'ai plus de quoi te payer.';
+  const c = sellPrice(s, i, key); if (n.copper < c || !(me.inv[key] > 0)) return 'Je n\'ai plus de quoi te payer.';
   me.inv[key]--; e.inv[key] = (e.inv[key] | 0) + 1; setNpc(s, s.playerIdx, { copper: p.copper + c }); setNpc(s, i, { copper: n.copper - c }); s.events.push({ t: 'coin', idx: i, tick: s.tick });
   return `Je t'en donne ${c} cuivre. Affaire faite.`;
 }
@@ -111,6 +114,8 @@ export function npcChoose(s, i, k) {
   if (k === 'back') return { text: 'Autre chose ?', mode: 'root' };
   if (k === 'trade') { shop(s, i); return { text: r === 'smith' ? 'Regarde, c\'est du bon fer.' : 'Voilà ce que j\'ai. Les prix sont honnêtes.', mode: 'trade' }; }
   if (k.startsWith('buy:') || k.startsWith('sell:')) return { text: trade(s, i, k), mode: 'trade' };
+  if (k === 'market') return { text: marketReport.say(s, e.town) };
+  if (k === 'change') { const c = changeCoins(s, s.playerIdx, (fee) => townPay(s, e.town, fee)); return { text: c.ok ? `Voilà : ${coinText(c.purse.total)}. Ta bourse pèse ${c.saved} g de moins. Le change me fait ${c.fee} c.` : 'Tu n\'as pas de quoi faire une pièce d\'argent.' }; }
   if (k === 'news') { let t = null; try { t = getHeraldRumors(s, 1)[0]; } catch (err) { /* pas de rumeur */ } return { text: t || LINES[hash2D(n.entityId, s.day, s.seed) % LINES.length] }; }
   if (k === 'who') return { text: `On m'appelle ${nameOf(n, e)}${e.fam ? ' ' + e.fam : ''}. ${ABOUT[r] || 'Je survis, comme tout le monde.'}${kinLine(s, e)}` };
   if (k === 'work') { const o = questOffer(s, i); return o ? { text: offerText(o), mode: 'quest' } : { text: 'Rien pour l\'instant. Repasse demain.' }; }

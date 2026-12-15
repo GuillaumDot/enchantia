@@ -4,6 +4,7 @@ import { WEAPON_MATRIX, ARMOR_MATRIX, COOKING_MATRIX, ALCHEMY_MATRIX } from './d
 import { getNpc, setNpc } from './state.js';
 import { placeCampfire } from './camp.js';
 import { placeModule } from './building.js';
+import { coinGrams } from './money.js';
 const BUILD_FR = { wall_wood: 'Mur en bois', wall_stone: 'Mur en pierre', door_wood: 'Porte', roof: 'Toit', bed: 'Lit', table: 'Table', chest: 'Coffre', forge_master: 'Grande forge', mill: 'Moulin à bras',
   chair: 'Chaise', bookshelf: 'Bibliothèque', cupboard: 'Armoire', rug: 'Tapis', candelabra: 'Candélabre', alchemy_table: 'Table d\'alchimie' };
 
@@ -66,7 +67,7 @@ export function gearStats(s, idx) { // résumé pour la fiche : attaque, défens
 }
 
 function carried(s, idx) {
-  let g = 0; for (const r of listInventory(s, idx)) g += r.grams * r.n;
+  let g = coinGrams(s, idx); for (const r of listInventory(s, idx)) g += r.grams * r.n; // les pièces pèsent (money.js)
   setNpc(s, idx, { carryGrams: g });
   return g;
 }

@@ -103,6 +103,7 @@ export function stepEvents(s) {
 }
 
 export function stepCoinValve(s, target = 40000) {
+  if (s.w && s.w.eco) return { total: 0, ratio: 1 }; // économie matérielle (economy.js) : plus de taxe ni de subside tombés du ciel
   let total = 0;
   for (let i = 0; i < s.npcCount; i++) total += s.dv.getUint32(i * 64 + 36, true);
   const ratio = total / Math.max(1, target);

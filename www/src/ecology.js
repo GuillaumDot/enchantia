@@ -3,6 +3,7 @@ import { MATH_CAPS, CROPS, LIVESTOCK, ORES } from './data_world.js';
 import { COOKING_MATRIX } from './data_gear.js';
 import { getNpc, setNpc, hash2D } from './state.js';
 import { getCell, setCell } from './grid.js';
+import { frozen } from './climate.js';
 
 const FL = MATH_CAPS.FLAGS;
 const ext = (s, i) => s.ext[i] || (s.ext[i] = { perks: [], traits: [], inv: {}, gear: { weapon: 'fists', armor: null }, spells: {}, points: 0 });
@@ -118,7 +119,7 @@ tendLivestock.newPen = (s, kind, count = 2) => { s.pens.push({ kind, count, heal
 export function fishAction(s, idx, x, y, mode = 'line') {
   const v = getCell(s.grid, x, y);
   if ((v & 15) !== 4) return { ok: false, reason: 'not_water' };
-  if (isWinter(s) && mode === 'trap') return { ok: false, reason: 'frozen' };
+  if (frozen(s) && mode === 'trap') return { ok: false, reason: 'frozen' }; // nasse prise dans la glace ; la ligne passe par un trou
   const e = ext(s, idx), p = mode === 'trap' ? 0.55 : 0.35 + (e.perks.includes('angler') ? 0.15 : 0);
   if (s.rng() < p) { e.inv.fish = (e.inv.fish | 0) + 1; (e.perish || (e.perish = {})).fish = s.day + 2; return { ok: true, fish: 1 }; }
   return { ok: true, fish: 0 };

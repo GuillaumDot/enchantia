@@ -2,14 +2,14 @@
 import { I18N, MILESTONES, QUALITY_TIERS } from './data_world.js';
 import { renderSheet, classFr } from './ui_sheet.js';
 import { renderInventory } from './ui_inventory.js';
-import { renderQuestJournal } from './ui_quests.js';
+import { renderQuestJournal } from './ui_quests.js'; import { renderAlmanac } from './world_fx.js';
 import { renderCraftMatrix, renderCharcoalMap, renderDomainRegistry, renderFamilyPanel, renderFieldGuide } from './ui_views.js';
 
 const T = I18N.fr;
 const TABS = {
   character: [['Fiche', (b, app) => renderSheet(b, app, (k) => openWindow(app, k))], ['Réglages', (b, app) => renderSettings(b, app)]],
   inv: [['Sac', (b, app) => renderInventory(b, app)]],
-  book: [['Quêtes', (b, app) => renderQuestJournal(b, app.state)], ['Chronique', (b, app) => renderRoadBook(b, app.state)], ['Herbier & Bestiaire', (b, app) => renderFieldGuide(b, app.state)]],
+  book: [['Quêtes', (b, app) => renderQuestJournal(b, app.state)], ['Chronique', (b, app) => renderRoadBook(b, app.state)], ['Herbier & Bestiaire', (b, app) => renderFieldGuide(b, app.state)], ['Almanach', (b, app) => renderAlmanac(b, app.state)]],
   craft: [['Recettes', (b, app) => renderCraftMatrix(b, app.state, app.state.playerIdx, app)]],
   map: [['Carte', (b, app) => renderCharcoalMap(b, app.state, app)], ['Fief', (b, app) => renderDomainRegistry(b, app.state)], ['Famille', (b, app) => renderFamilyPanel(b, app.state, app.state.playerIdx)]]
 };
