@@ -1,0 +1,108 @@
+// www/src/interact_ward.js — Les gestes du héros avec le guet (pur, 0 DOM/Three/aléa) : monter au chemin de ronde par l'escalier d'une
+// tour (si le guet le permet, ou si personne ne regarde), scruter l'horizon d'en haut, redescendre à une tour ; appeler le guet devant
+// une herse close ; parler au garde : comment se tient le guet, payer un renfort, demander la permission de monter.
+// findWardAction propose (gameplay.findInteraction), useWard exécute ; wardChoices / wardChoose s'ajoutent au dialogue d'un garde.
+import { MATH_CAPS } from './data_world.js';
+import { getNpc } from './state.js';
+import { wd, wardOf, wardState, placeById, WARD, LEVEL_FR, UPGRADE_FR, fundWard, night } from './ward.js';
+import { postsOf } from './ward_posts.js';
+import { upOf, goUp, goDown } from './ward_wall.js';
+import { sightOf } from './ward_watch.js';
+import { visOf, seeRange, moonOf } from './light.js';
+import { shutGateNear, gateMenu, gateChoose } from './ward_gate.js';
+import { GATES } from './interiors.js';
+import { revealFog } from './explore.js';
+import { soc, standing, addRepute, placeName } from './repute.js';
+import { isPredator } from './beast_mood.js';
+
+const FL = MATH_CAPS.FLAGS, N = {}, P = {}, DIRS = ['à l\'est', 'au sud-est', 'au sud', 'au sud-ouest', 'à l\'ouest', 'au nord-ouest', 'au nord', 'au nord-est'];
+const cheb = (a, x, y) => Math.max(Math.abs(a.gridX - x), Math.abs(a.gridY - y));
+const dirOf = (dx, dy) => DIRS[((Math.round(Math.atan2(dy, dx) / (Math.PI / 4)) % 8) + 8) % 8];
+
+// Un garde éveillé du lieu regarde-t-il le héros (6 cases) ? -> index, ou -1. Le héros a la permission du jour : personne ne l'arrête.
+function watcher(s, id, p) {
+  if (s.wd && s.wd.perm && s.wd.perm[id] === s.day) return -1;
+  for (let i = 0; i < s.npcCount; i++) {
+    const e = s.ext[i]; if (!e || e.town !== id || e.qt === undefined || i === s.playerIdx) continue;
+    const n = getNpc(s, i, N); if ((n.bitFlags & (FL.ALIVE | FL.ASLEEP)) !== FL.ALIVE || cheb(n, p.gridX, p.gridY) > 6) continue;
+    return i;
+  }
+  return -1;
+}
+function stairNear(P, k) { if (k < 0) return true; const n = P.ring.length; return P.posts.some((q) => q.k === 'ronde' && Math.min(Math.abs(q.a - k), n - Math.abs(q.a - k)) <= 2); }
+
+// Geste du guet à portée du héros p : { kind: 'ward', sub, label, ... } ou null.
+export function findWardAction(s, p) {
+  const u = upOf(s, s.playerIdx);
+  if (u) {
+    const P = postsOf(s, u.p), menu = [{ k: 'w_look', label: 'Scruter les alentours' }];
+    if (stairNear(P, u.k)) menu.push({ k: 'w_down', label: 'Descendre' });
+    return { kind: 'ward', sub: 'top', label: u.k < 0 ? 'Tour de guet …' : 'Chemin de ronde …', x: p.gridX, y: p.gridY, p: u.p, menu,
+      text: u.k < 0 ? 'Du haut de la tour, le pays s\'étend jusqu\'aux bois.' : stairNear(P, u.k) ? 'L\'escalier de la tour descend juste là.' : 'Le chemin de ronde file d\'une tour à l\'autre. On ne descend que par les tours.' };
+  }
+  const g = shutGateNear(s, p.gridX, p.gridY);
+  if (g) { const m = gateMenu(s, g); return { kind: 'ward', sub: 'gate', label: 'Appeler le guet …', x: g.x, y: g.y, g: g.id, menu: m.menu, text: m.text }; }
+  const W = wd(s);
+  for (const id in W.P) {
+    const P = W.P[id], t = placeById(+id); if (!t || Math.abs(t.x - p.gridX) > t.r + 30 || Math.abs(t.y - p.gridY) > t.r + 30) continue;
+    for (const q of P.posts) if (q.top && cheb(p, q.x, q.y) <= 1) return { kind: 'ward', sub: 'up', label: q.k === 'tower' ? 'Monter à la tour' : 'Monter au chemin de ronde', x: q.x, y: q.y, p: +id, post: q };
+  }
+  return null;
+}
+
+// Ce qu'on voit d'en haut : bêtes et brigands à portée de vue (quelques lignes), et la carte se dévoile.
+function lookOut(s, p, id, up) {
+  const R = sightOf(s, id, up) + 4, seen = {}; // d'en haut, la nuit, on ne distingue que ce qui est éclairé (light.js)
+  revealFog(s, p.gridX, p.gridY, R + 6);
+  for (let j = 0; j < s.npcCount; j++) {
+    if (j === s.playerIdx) continue;
+    const n = getNpc(s, j, N); if (!(n.bitFlags & FL.ALIVE) || cheb(n, p.gridX, p.gridY) > seeRange(R, visOf(s, j))) continue;
+    const k = n.bitFlags & FL.HOSTILE && !(n.bitFlags & FL.BEAST) ? 'brigand' : isPredator(n, s.ext[j]) ? ['loup', '', 'ours', ''][n.beastVar & 3] : '';
+    if (!k) continue; const d = dirOf(n.gridX - p.gridX, n.gridY - p.gridY), key = k + '|' + d; seen[key] = (seen[key] | 0) + 1;
+  }
+  const lines = Object.keys(seen).map((key) => { const [k, d] = key.split('|'), c = seen[key]; return `${c > 1 ? c + ' ' + k + 's' : 'un ' + k} ${d}`; });
+  return lines.length ? `Tu repères ${lines.slice(0, 4).join(', ')}.` : night(s) ? `Rien ne bouge dans la nuit${moonOf(s) > 0.6 ? ', sous la lune' : ' noire'}, à portée de lanterne.` : 'Rien d\'inquiétant à l\'horizon.';
+}
+
+// Exécute le geste -> { ok, text }.
+export function useWard(s, idx, it, opt) {
+  const p = getNpc(s, idx, P);
+  if (it.sub === 'gate') { const G = GATES[it.g - 1]; return G ? gateChoose(s, G, opt || 'g_leave') : { ok: false, text: '' }; }
+  if (it.sub === 'up') {
+    const w = watcher(s, it.p, p);
+    if (w >= 0) return { ok: false, text: '« Halte ! Le chemin de ronde est au guet. Demande la permission au sergent. »', by: w };
+    if (!goUp(s, idx, it.p, it.post)) return { ok: false, text: 'Un guetteur occupe le haut de l\'escalier.' };
+    return { ok: true, text: it.post.k === 'tower' ? 'Tu grimpes l\'échelle jusqu\'à la plate-forme.' : 'Tu montes l\'escalier de la tour jusqu\'au chemin de ronde.' };
+  }
+  if (it.sub === 'top') {
+    const u = upOf(s, idx); if (!u) return { ok: false, text: '' };
+    if (opt === 'w_down') return goDown(s, idx) ? { ok: true, text: 'Tu redescends au pied de la tour.' } : { ok: false, text: '' };
+    return { ok: true, text: lookOut(s, p, u.p, u.k < 0 ? -1 : 1) };
+  }
+  return { ok: false, text: '' };
+}
+const onWatchOk = (s, id) => !!(s.wd && s.wd.perm && s.wd.perm[id] === s.day);
+
+// Sujets d'un garde du guet dans le dialogue (interact_npc) : comment se tient le guet, renfort, permission de monter.
+export function wardChoices(s, i) {
+  const e = s.ext[i], n = getNpc(s, i, N); if (!e || e.qt === undefined || n.bitFlags & FL.HOSTILE || e.town === undefined) return [];
+  const w = wardOf(s, e.town), out = [{ k: 'w_ask', label: 'Comment se tient le guet ?' }];
+  if (w.u < 3) out.push({ k: 'w_fund', label: `Payer ${UPGRADE_FR[w.u + 1]} (${WARD.fund[w.u + 1]} c)`, off: getNpc(s, s.playerIdx, P).copper < WARD.fund[w.u + 1] });
+  if (postsOf(s, e.town).posts.some((q) => q.top) && !onWatchOk(s, e.town)) out.push({ k: 'w_perm', label: 'Puis-je monter sur le rempart ?' });
+  return out;
+}
+export function wardChoose(s, i, k) {
+  if (!/^w_(ask|fund|perm)$/.test(k)) return null;
+  const e = s.ext[i], id = e.town, w = wardOf(s, id), st = wardState(s, id), t = placeById(id);
+  if (k === 'w_ask') {
+    const q = ['la première veille', 'la seconde veille', 'la garde de jour'][e.qt] || 'la veille', last = st.d && s.day - st.d <= 3 ? ` On a sonné l'alerte ${s.day === st.d ? 'cette nuit' : 'il y a ' + (s.day - st.d) + ' jours'}.` : '';
+    const b = s.w && s.w.bg && s.w.bg[id], ago = b ? s.day - b[0] : 9, when = ago <= 0 ? 'cette nuit' : ago === 1 ? 'la nuit dernière' : `il y a ${ago} nuits`; // cambriolage (burglary.js)
+    const thief = ago <= 4 ? (b[2] ? ` On a surpris un voleur des repaires ${when}.` : ` Un voleur a forcé une maison ${when}. On double les rondes.`) : '';
+    return { text: `${placeName(id)} a ${LEVEL_FR[w.lvl]}. Je prends ${q}.${w.bar ? ` Les portes ferment à ${WARD.curfew} h, jusqu'à l'aube.` : ''}${w.u ? ` On a ${UPGRADE_FR.slice(1, w.u + 1).join(', ')}.` : ''}${last}${thief}${t && t.walls && t.walls.length ? ' Rien ne passe le rempart sans qu\'on le voie.' : ''}` };
+  }
+  if (k === 'w_fund') { const r = fundWard(s, id); if (r.ok) addRepute(s, id, 4, 0); return { text: r.ok ? `${r.text} Merci pour le bourg.` : r.text }; }
+  const L = soc(s).law[id], sd = standing(s, id);
+  if ((L && L[0] >= 1) || sd === 'hated' || sd === 'disliked' || sd === 'feared') return { text: 'Toi, sur nos murs ? Sûrement pas.' };
+  (wd(s).perm || (wd(s).perm = {}))[id] = s.day;
+  return { text: 'Monte si tu veux, mais ne gêne pas la ronde. Et pas de lanterne au créneau.' };
+}

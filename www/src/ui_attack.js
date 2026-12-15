@@ -75,7 +75,7 @@ export function doAttack(app, wheel = false) {
 export function quickItem(s, idx = s.playerIdx) {
   const e = s.ext[idx] || {}, list = listInventory(s, idx).filter((r) => r.use);
   const b = e.belt || [];
-  return list.find((r) => r.key === e.quick) || list.find((r) => r.key === b[0]) || list.find((r) => r.key === b[1]) || list[0] || null;
+  return list.find((r) => r.key === e.quick) || list.find((r) => r.key === b[0]) || list.find((r) => r.key === b[1]) || list.find((r) => r.key !== 'torch') || list[0] || null; // la torche n'est l'objet rapide que si on l'a choisie
 }
 
 export function cycleQuick(app) {

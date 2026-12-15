@@ -10,6 +10,7 @@ import { SITES } from './settle_sites.js';
 import { addOpinion } from './npc_bonds.js';
 import { roomAt } from './interiors.js';
 import { inParty } from './relations.js';
+import { visOf, lightAt, seeRange } from './light.js';
 
 const FL = MATH_CAPS.FLAGS, N = {}, P = {};
 export const REP = Object.freeze({ see: 9, night: 5, report: 300, cart: 120, near: 0.5, far: 0.25, liked: 25, honored: 60, disliked: -20, hated: -50, feared: 50 });
@@ -60,10 +61,11 @@ export function addRepute(s, key, dE, dC) {
 }
 
 // Témoins vivants de ce qui se passe en (x, y) : habitants éveillés (jamais les brigands ni les siens) à portée de vue. La nuit on voit
-// moins loin, accroupi encore moins ; les murs cachent : dans une maison, seuls ceux de la pièce voient, et de dedans on ne voit pas la rue.
+// selon la lumière (lune, lanternes, torche du héros), accroupi encore moins ; les murs cachent : dans une maison, seuls ceux de la pièce voient, et de dedans on ne voit pas la rue.
 export function witnesses(s, x, y, skip = -1, r = 0) {
-  const out = [], night = s.minute < 5 * 60 || s.minute >= 22 * 60, room = roomAt(x, y);
-  const crouch = s.playerIdx >= 0 ? getNpc(s, s.playerIdx, P).posture % 3 : 0, R = r || Math.max(2, (night ? REP.night : REP.see) - crouch * 2);
+  const out = [], room = roomAt(x, y), h = s.playerIdx >= 0 ? getNpc(s, s.playerIdx, P) : null, crouch = h ? h.posture % 3 : 0;
+  const vis = h && Math.max(Math.abs(h.gridX - x), Math.abs(h.gridY - y)) <= 1 ? visOf(s, s.playerIdx) : lightAt(s, x, y); // la nuit, on ne voit que ce qui est éclairé (light.js)
+  const R = r || Math.max(2, seeRange(REP.see, vis) - crouch * 2);
   for (let i = 0; i < s.npcCount; i++) {
     if (i === s.playerIdx || i === skip) continue;
     const n = getNpc(s, i, N), f = n.bitFlags;

@@ -113,6 +113,11 @@ export function stepFire(ctx) { // après updateSetPieces (Y des décors résolu
     const dx = x - f.x, dz = z - f.z; // décors allumés proches -> lumière / braises / son
     if (fc < 32 && dx * dx + dz * dz < 1600) { fires[fc * 3] = x; fires[fc * 3 + 1] = y + 0.2; fires[fc * 3 + 2] = z; fc++; }
   }
+  const lp = ctx.lamps, lc = ctx.lampCount | 0; // torches portées, lanternes du guet, braseros des postes (night_fx.js) : flamme + lumière (sauf la torche du héros : gfx_lighting)
+  for (let j = 0; j < lc && n < 64; j++, n++) {
+    C[n * 5] = lp[j * 4]; C[n * 5 + 1] = lp[j * 4 + 1]; C[n * 5 + 2] = lp[j * 4 + 2]; C[n * 5 + 3] = lp[j * 4 + 3]; C[n * 5 + 4] = 0;
+    if ((j || !ctx.lampHero) && fc < 32) { fires[fc * 3] = lp[j * 4]; fires[fc * 3 + 1] = lp[j * 4 + 1]; fires[fc * 3 + 2] = lp[j * 4 + 2]; fc++; }
+  }
   ctx.fireCount = fc; F.nc = n;
   let pi = 0; F.used.fill(0); // sélection des EM plus proches (< 55 m)
   for (let i = 0; i < EM; i++) {

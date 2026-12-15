@@ -8,7 +8,7 @@ import { actInteract, stepInteractFx } from './interact_fx.js';
 import { feedThreatFx, stepThreatFx } from './threat_fx.js'; import { stepQuestFx } from './quest_fx.js'; import { stepAttackUi } from './ui_attack.js';
 import { pathTo, swapAfterStep } from './collide.js';
 import { makeWay } from './crowd.js';
-import { bumpDoor } from './doors.js'; import { stepInteriorFx } from './gfx_interior.js';
+import { bumpDoor } from './doors.js'; import { stepInteriorFx } from './gfx_interior.js'; import { stepWardFx } from './ward_fx.js'; import { stepNightFx } from './night_fx.js';
 import { paceOf, stagger } from './body.js';
 import { bumpPush, dragPace, dragAfterStep } from './movables.js';
 import { climbStick, climbBump, stepClimbUi } from './ui_climb.js';
@@ -120,6 +120,7 @@ export function stepMoveInput(app, dt) {
   stepThreatFx(app, dt); stepAttackUi(app, dt); // marqueurs de menace, boutons Attaquer / Utiliser
   stepQuestFx(app, dt, J.it); // marqueurs de quête / de dialogue au-dessus des PNJ
   stepInteriorFx(app, dt); // maison ouverte en coupe, porte qui pivote, herses des portails
+  stepWardFx(app, dt); stepNightFx(app); // guetteurs perchés (ward_fx.js) ; torches, lanternes et braseros qui brûlent (night_fx.js)
   stepInteractFx(app, dt, J.it); // props animés, anneau + étiquette sur la cible, dialogue
   stepClimbUi(app, dt); // corps en l'air, jauge de souffle (ui_climb.js)
   const mesh = app.ctx && app.ctx.entityMeshes.get(p.entityId), u = mesh ? mesh.userData : {};

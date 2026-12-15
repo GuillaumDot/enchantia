@@ -24,7 +24,7 @@ export function stepFollow(ctx, px, pz, dt) {
   const pm = p && ctx.entityMeshes ? ctx.entityMeshes.get(p.entityId) : null;
   const tx = pm ? pm.position.x : px, tz = pm ? pm.position.z : pz;
   if (cam.tx === undefined || Math.hypot(tx - cam.tx, tz - cam.tz) > SNAP_M) { // 1re frame ou téléportation : coupe franche
-    cam.tx = cam.focusX = tx; cam.tz = cam.focusZ = tz; cam.leadX = cam.leadZ = 0; cam.fy = hAt(ctx, tx, tz) + EYE_Y;
+    cam.tx = cam.focusX = tx; cam.tz = cam.focusZ = tz; cam.leadX = cam.leadZ = 0; cam.fy = hAt(ctx, tx, tz) + EYE_Y + (ctx.camLift || 0);
     cam.offX = cam.offZ = cam.fitD = cam.pMin = cam.cw = 0;
   }
   const vx = (tx - cam.tx) / Math.max(dt, 1e-3), vz = (tz - cam.tz) / Math.max(dt, 1e-3); cam.tx = tx; cam.tz = tz;
@@ -35,7 +35,7 @@ export function stepFollow(ctx, px, pz, dt) {
   const kl = ease(ll > 0.05 ? 2.5 : 1.2, dt); cam.leadX += (lx - cam.leadX) * kl; cam.leadZ += (lz - cam.leadZ) * kl;
   const kf = ease(FOLLOW_K, dt);
   cam.focusX += (tx + cam.leadX - cam.focusX) * kf; cam.focusZ += (tz + cam.leadZ - cam.focusZ) * kf;
-  cam.fy += (hAt(ctx, cam.focusX, cam.focusZ) + EYE_Y - cam.fy) * ease(4, dt);
+  cam.fy += (hAt(ctx, cam.focusX, cam.focusZ) + EYE_Y + (ctx.camLift || 0) - cam.fy) * ease(4, dt); // camLift : héros sur le rempart (ward_fx.js)
   frameCombat(ctx, cam, s, tx, tz, inCb, dt);
 }
 
