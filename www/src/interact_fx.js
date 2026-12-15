@@ -10,7 +10,7 @@ import { interact } from './gameplay.js';
 import { seedStarterLoot, useWorldObject } from './interact.js';
 import { openDialog, closeDialog, stepDialog } from './ui_dialog.js';
 import { hapticTap, resolveSoundAsset } from './native_bridge.js';
-import { faceToward } from './loco.js';
+import { faceToward } from './loco.js'; import { playGesture } from './anim_live.js';
 import { fireMenu } from './interact_env.js';
 import { fadeTransition } from './gfx_camera.js';
 import { gainLoot } from './loot.js';
@@ -145,7 +145,7 @@ function run(app, it, pm, x, z) {
   if (dom && (LOOTY[it.kind] || o === 'take' || o.startsWith('cook'))) { const g = gainLoot(s, s.playerIdx, () => interact(s, app.hud, it)); msg = g.res; items = g.items; }
   else msg = interact(s, app.hud, it);
   if ((o === 'sleep' || o === 'doze') && s.day * 1440 + s.minute !== t0) fadeTransition(() => { app.ctx.needsResync = true; }, '#000', 900); // nuit au feu : fondu au noir
-  if (pm && clip) playAction(pm, clip);
+  if (pm) playGesture(app, pm, it, o, clip, x, targetPos(app, it)[1], z); // le pas vers la chose, le geste, la main sur la cible (anim_live.js)
   if (items && Object.keys(items).length) {
     const at = it.idx !== undefined ? getNpc(s, it.idx, N) : null, nm = itName(app, it) || it.label;
     openLootWindow(app, { title: it.kind === 'butcher' ? 'Dépouille · ' + nm : nm, sub: subOf(msg), items, x: at ? at.gridX : it.x, y: at ? at.gridY : it.y, live: it.kind === 'env' && /^(tree|rock|ore)$/.test(it.sub) }, float); // bois, pierre, minerai : au sol dès l'abattage

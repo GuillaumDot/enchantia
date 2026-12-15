@@ -9,6 +9,7 @@ import { pickBark, createBarks, showBark, stepBarks } from './npc_barks.js';
 import { moodOf } from './needs.js';
 import { opinionOf, toneOf, bondOf, greetGift } from './npc_bonds.js'; import { toneFor } from './repute.js';
 import { applyLifeAnim, openFacing } from './life_anim.js';
+import { richClip } from './gesture.js'; import { stepAnimLive } from './anim_live.js';
 
 const FL = MATH_CAPS.FLAGS, N = {}, CM = MATH_CAPS.CELL_M;
 const WORK = { smith: 'forge_hammer', farmer: 'work_homemaker', guard: 'guard', merchant: 'talk', beggar: 'sit_ground', priest: 'talk', hunter: 'crouch' };
@@ -105,9 +106,10 @@ export function updateNpcLife(ctx, s, p, dt) {
     if (d2 > 900) { u.gaze = null; u.near = false; continue; }
     const a = npcActivity(s, i), alive = n.bitFlags & FL.ALIVE, asleep = n.bitFlags & FL.ASLEEP, fight = n.bitFlags & FL.COMBAT || s.combat;
     if (u.talkT > 0) u.talkT -= dt;
-    const clip = applyLifeAnim(s, i, n, u, a, u.beast ? null : activityClip(a, i, night)); // humeur u.mood + clip de réaction (life_anim.js)
+    const base = applyLifeAnim(s, i, n, u, a, u.beast ? null : activityClip(a, i, night)); // humeur u.mood + clip de réaction (life_anim.js)
+    const clip = u.rig && u.rig.flow ? richClip(base, a, i, s.minute, u.mood) : base; // squelette : le geste précis du métier, du repas, de la veillée (gesture.js)
     if (u.beast) u.act = !alive || fight || u.mood === 'eat' ? null : asleep || (a && a.arrived && a.act === 'sleep') ? 'sleep_curled' : a && a.arrived && a.act === 'rest' ? 'rest' : a && a.act === 'graze' && u.mood !== 'alert' ? 'graze' : null; // beast_gait.js
-    else u.act = !alive || fight ? null : u.talkT > 0 && !/^(fear|mourn|engage)$/.test(u.mood) && !/^(sit_|sleep)/.test(clip || '') ? 'talk' : clip;
+    else u.act = !alive || fight ? null : u.talkT > 0 && !/^(fear|mourn|engage)$/.test(u.mood) && !/^(sit_|sleep|beg|pray|mourn|kneel)/.test(clip || '') ? 'talk' : clip;
     L.near.push({ i, mesh, a, d2 });
     const aware = alive && !asleep && !fight && !u.beast;
     u.gaze = aware && d2 < GAZE_M * GAZE_M ? (u.gz0 || (u.gz0 = { x: 0, z: 0 })) : null;
@@ -128,5 +130,5 @@ export function updateNpcLife(ctx, s, p, dt) {
   const K = HUMANS[ctx.tier | 0] ?? 14; // iPhone : au-delà des K plus proches (place du bourg à la veillée), les humains ne sont pas dessinés
   if (L.hum.length > K) { L.hum.sort(byD2); for (let j = K; j < L.hum.length; j++) L.hum[j].hide = true; }
   if (!s.combat) chatter(ctx, L, s, px, pz);
-  stepBarks(L.b, dt);
+  stepBarks(L.b, dt); stepAnimLive(ctx, s, p, dt); // saluts, gestes d'attente, garde de combat, gestes du héros en attente
 }

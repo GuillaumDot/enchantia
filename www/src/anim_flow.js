@@ -1,0 +1,162 @@
+// www/src/anim_flow.js — Corps humain riggé : qui joue quoi, avec quel poids, à quel instant. Trois étages par morceau du corps
+// (bas, buste, bras gauche, bras droit ; anim_lib.js) : l'allure (repos, marche, course, accroupi, reptation, mélangés selon la
+// vitesse réelle et calés sur une seule phase de pas), la tenue (assis, couché, en garde, au travail : elle dure) et le geste (un
+// coup, un salut, ramasser : il passe). Chaque étage recouvre celui du dessous à proportion de son poids, les poids suivent une
+// courbe amortie, et un geste commence à s'effacer avant sa dernière pose : rien ne saute, rien ne se fige. Changer de posture joue
+// le geste de passage voulu (anim_graph.js), la tenue change dessous pendant qu'il la couvre. L'AnimationMixer ne sert qu'à mélanger
+// les poses : horloges et poids sont tenus ici (actions en pause, temps posé à la main), d'où la lecture à l'envers et les reprises.
+import * as THREE from '../vendor/three.module.min.js';
+import { ANIM_HOOKS } from './anim_blend.js';
+import { PARTS, libInfo, libPart, splitParts, restOf } from './anim_lib.js';
+import { LOOPS, HOLDS, KEEP_WALK, CLEAR, poseOf, transition, fadeOf, resolve } from './anim_graph.js';
+import { strideK } from './loco.js';
+
+const NONE = {}, POSTURE = ['stand', 'crouch', 'prone'], sm = (x) => x * x * (3 - 2 * x), s01 = (a, b, x) => sm(Math.max(0, Math.min(1, (x - a) / (b - a))));
+const wrap = (a) => Math.atan2(Math.sin(a), Math.cos(a));
+// Allures : [clip du bas, clip du haut, 1 = calé sur la phase de pas, foulée en m par cycle]
+const NODES = { idle: ['idle', 'stand', 0, 0], shuf: ['shuffle', 'stand', 1, 0], walk: ['walk', 'walk', 1, 1.5], limp: ['limp_injured', 'swing', 1, 1.2], run: ['run', 'run', 1, 2.9],
+  crouch: ['crouch', 'crouch', 0, 0], cwalk: ['crouch_walk', 'crouch_walk', 1, 1.15], prone: ['prone', 'prone', 0, 0], crawl: ['crawl', 'crawl', 1, 0.95], fight: ['fight_idle', 'fight_idle', 0, 0] };
+const KEYS = Object.keys(NODES);
+
+export function createFlow(root, clips, ph0 = 0) {
+  const F = { rest: restOf(root), clips, defs: new Map(), ents: [], stance: null, act: null, frame: 0, ph0, dead: false, onEvent: null, strideK: 1, fu: null, lo: 'idle', busy: 0,
+    A: { lo: 0, to: 0, al: 0, ar: 0 }, S: { lo: 0, to: 0, al: 0, ar: 0 }, lc: { ph: 0, it: ph0 * 3, p: [1, 0, 0], post: 0, m: 0, run: 0, limp: 0, shuf: 0, fight: 0, yaw: NaN, half: 0, frz: null, w: {} } };
+  for (const k of KEYS) F.lc.w[k] = 0;
+  F.has = (n) => !!def(F, n);
+  return F;
+}
+
+function def(F, name) { // fiche d'un clip : durée, boucle, morceaux, fondus, étage, posture
+  let D = F.defs.get(name); if (D !== undefined) return D;
+  const I = libInfo(name), g = I ? null : THREE.AnimationClip.findByName(F.clips, name);
+  if (I) D = { name, d: I.d, loop: I.loop, hold: I.hold, mask: I.parts, ev: I.ev, src: I.src, clip: {}, lib: true };
+  else if (g) { const P = splitParts(g); D = { name, d: g.duration, loop: LOOPS.test(name), hold: HOLDS.test(name), mask: P, ev: [], src: NONE, clip: P, lib: false }; }
+  else D = null;
+  if (D) { const f = fadeOf(name, D.src); D.in = f[0]; D.out = f[1]; D.rate = D.src.rate || 1; D.tier = (D.loop || D.hold) && !D.src.tr ? 1 : 2; D.pose = poseOf(name); }
+  F.defs.set(name, D); return D;
+}
+function part(F, D, p) { return D.mask[p] ? D.clip[p] || (D.clip[p] = libPart(D.name, p, F.rest)) : null; }
+
+function leave(e, T) { if (!e.out) { e.out = true; e.w0 = e.w; e.ft = 0; e.T = Math.max(0.01, T); } }
+function enter(F, D, tier, dirn, rate, T) { // nouvelle entrée : les autres du même étage lui cèdent la place sur la même durée
+  const e = { D, tier, t: dirn < 0 ? D.d : D.loop ? F.ph0 * D.d : 0, dirn, rate: D.loop ? rate * (0.9 + F.ph0 * 0.2) : rate, w: 0, w0: 0, ft: 0, T: Math.max(0.01, T), out: false, then: null, lock: false };
+  for (const o of F.ents) if (o.tier === tier) { leave(o, T); if (o.then) { if (o.then.post || o.then.stance === null) finish(F, o); else o.then = null; } } // un passage interrompu : on garde ce qui doit l'être (posture, tenue quittée)
+  F.ents.push(e); if (tier === 1) F.stance = e; else F.act = e;
+  return e;
+}
+const on = (e, p) => e.D.mask[p] && !(e.nolo && p === 'lo'); // un geste pris assis ou à genoux laisse les jambes à la tenue
+function finish(F, e) { // ce qu'un geste de passage laisse derrière lui : la nouvelle tenue (ou plus de tenue), la nouvelle posture
+  const th = e.then; e.then = null; if (!th) return;
+  if (th.post) { const lc = F.lc; for (let i = 0; i < 3; i++) lc.p[i] = lc.post === i ? 1 : 0; lc.frz = null; return; }
+  const cur = F.stance; if (cur) leave(cur, 0.2); F.stance = null;
+  if (th.stance) enter(F, th.stance, 1, 1, th.stance.rate, 0.2).life = th.life || 0;
+}
+const stanceOf = (F) => (F.stance && !F.stance.out ? F.stance : null);
+
+function stand(F, walking) { // « idle » ou « walk » : on quitte la tenue en cours (en se relevant s'il le faut)
+  const cur = stanceOf(F), pend = F.act && !F.act.out && F.act.then;
+  if (pend && pend.stance === null) return F.act;
+  if (pend && pend.stance) { F.act.then = { stance: null }; return F.act; }
+  if (walking && F.act && !F.act.out && !F.act.then && !F.act.lock && on(F.act, 'lo')) leave(F.act, 0.22); // il repart : le geste en cours lui rend ses jambes
+  if (!cur || (walking && !cur.D.mask.lo && KEEP_WALK.test(cur.D.name))) return cur;
+  const tr = transition(cur.D.pose, POSTURE[F.lc.post], F.has);
+  if (tr) { const T = def(F, tr[0]), a = enter(F, T, 2, tr[1], tr[2] * (walking ? 1.25 : 1), T.in); a.then = { stance: null }; a.lock = true; return a; }
+  leave(cur, cur.D.out); F.stance = null; return null;
+}
+
+// Joue « name » (nom du jeu ou d'un clip). dir : angle d'où vient le coup ; opt.rate : vitesse ; opt.for : durée d'une tenue (s),
+// après quoi le corps se relève de lui-même. Retourne l'entrée lancée, ou null.
+export function flowPlay(F, u, name, dir, opt) {
+  if (F.dead && name !== 'idle' && name !== 'wake' && name !== 'get_up') return null; // mort : seul un allié le relève
+  const cur = stanceOf(F), pose = cur && cur.D.mask.lo ? cur.D.pose : POSTURE[F.lc.post];
+  if (name === 'still') { if (cur) cur.rate = 0; F.dead = true; return cur; } // mort là où il gisait : plus un souffle
+  const n = resolve(name, dir, u, F.has, pose); if (!n) return null;
+  if (n === 'idle' || n === 'walk') { if (F.dead) { F.dead = false; return flowPlay(F, u, F.has('get_up') ? 'get_up' : 'wake'); } return stand(F, n === 'walk'); }
+  const D = def(F, n), life = (opt && opt.for) || 0;
+  if (D.tier === 2) {
+    const e = enter(F, D, 2, 1, (opt && opt.rate) || D.rate, D.in);
+    if (CLEAR.test(n) && cur) e.then = { stance: null };
+    else if (D.src.next) { e.then = { stance: def(F, D.src.next), life }; e.lock = !!D.mask.lo; } // geste qui débouche sur une tenue (jeté à terre, ligne lancée)
+    else e.nolo = pose !== 'stand' && D.pose === 'stand' && !D.src.tr;
+    F.dead = false; return e;
+  }
+  if (cur && cur.D === D) { if (life) cur.life = life; return cur; }
+  if (F.act && !F.act.out && F.act.then && F.act.then.stance === D) return F.act;
+  F.dead = HOLDS.test(n);
+  const tr = F.dead ? null : transition(cur ? cur.D.pose : POSTURE[F.lc.post], D.pose, F.has);
+  if (tr) { const T = def(F, tr[0]), a = enter(F, T, 2, tr[1], tr[2], T.in); a.then = { stance: D, life }; return a; }
+  for (const o of F.ents) if (o.tier === 2 && o.then && !o.then.post) { o.then = null; leave(o, 0.12); }
+  const e = enter(F, D, 1, 1, D.rate, D.in); e.life = life; return e;
+}
+
+function locoStep(F, u, dt, mesh) { // poids des allures selon la posture et la vitesse, phase de pas commune
+  const lc = F.lc, W = lc.w, spd = u.spd || 0, post = Math.min(2, u.post | 0);
+  if (post !== lc.post) {
+    const tr = !F.dead && !(stanceOf(F) && F.stance.D.mask.lo) && transition(POSTURE[lc.post], POSTURE[post], F.has);
+    lc.post = post;
+    if (tr) { const T = def(F, tr[0]), a = enter(F, T, 2, tr[1], tr[2], T.in); a.then = { post: 1 }; lc.frz = a; } // la posture change sous le geste de passage
+  }
+  if (lc.frz && (lc.frz.out || !F.ents.includes(lc.frz))) lc.frz = null;
+  if (!lc.frz) for (let i = 0; i < 3; i++) lc.p[i] += ((lc.post === i ? 1 : 0) - lc.p[i]) * Math.min(1, dt * 6);
+  const mT = post === 0 ? s01(0.12, 0.85, spd) : post === 1 ? s01(0.08, 0.5, spd) : s01(0.05, 0.35, spd);
+  lc.m += (mT - lc.m) * Math.min(1, dt * 10); lc.run += (s01(2.5, 3.7, spd) - lc.run) * Math.min(1, dt * 6);
+  lc.limp += ((u.hurt || (u.injury | 0) & 12 ? 1 : 0) - lc.limp) * Math.min(1, dt * 4);
+  const yr = Number.isFinite(lc.yaw) && dt > 0 ? Math.abs(wrap(mesh.rotation.y - lc.yaw)) / dt : 0; lc.yaw = mesh.rotation.y;
+  lc.shuf += ((spd < 0.3 ? s01(0.8, 3, yr) : 0) - lc.shuf) * Math.min(1, dt * 8); // pivot sur place : petits pas, pas de glissade
+  lc.fight += ((u.fight ? 1 : 0) - lc.fight) * Math.min(1, dt * 5); // en combat : la garde remplace le repos
+  const m = lc.m, r = lc.run * (1 - lc.limp), sh = lc.shuf * 0.55, st = lc.p[0];
+  W.idle = st * (1 - m) * (1 - sh) * (1 - lc.fight); W.fight = st * (1 - m) * (1 - sh) * lc.fight; W.shuf = st * (1 - m) * sh; W.walk = st * m * (1 - r) * (1 - lc.limp); W.limp = st * m * lc.limp; W.run = st * m * r;
+  W.crouch = lc.p[1] * (1 - m); W.cwalk = lc.p[1] * m; W.prone = lc.p[2] * (1 - m); W.crawl = lc.p[2] * m;
+  const sk = 1 + (strideK(spd) - 1) * (1 - r), mov = W.walk + W.limp + W.run + W.cwalk + W.crawl;
+  const stride = (mov > 0.01 ? (W.walk * 1.5 * sk + W.limp * 1.2 + W.run * 2.9 + W.cwalk * 1.15 + W.crawl * 0.95) / mov : 1.5) * F.rest.k * ((u.look && u.look.height) || 1);
+  F.strideK = sk;
+  lc.ph = (lc.ph + (spd / stride + lc.shuf * (1 - m) * 1.5) * dt) % 1; lc.it += dt * (0.88 + F.ph0 * 0.24); // chacun son tempo au repos
+  const half = lc.ph < 0.5 ? 0 : 1;
+  if (half !== lc.half) { lc.half = half; if (m > 0.4 && lc.p[2] < 0.5 && u.lodNear && ANIM_HOOKS.footstep) ANIM_HOOKS.footstep(mesh); }
+}
+
+function use(L, clip, w, t, frame) { // demande d'un morceau de clip pour cette image (les demandes du même clip s'additionnent)
+  let r = L.rec.get(clip);
+  if (!r) { r = { a: L.mixer.clipAction(clip), w: 0, t: 0, f: -1, on: false }; L.rec.set(clip, r); L.recs.push(r); }
+  if (r.f !== frame) { r.f = frame; r.w = 0; }
+  r.w += w; r.t = t;
+}
+
+// Une image : fait avancer allures, tenues et gestes, puis pose poids et temps sur les actions du mixer du LOD affiché (L).
+export function flowStep(F, L, u, dt, mesh) {
+  const fr = ++F.frame, lc = F.lc, A = F.A, S = F.S;
+  locoStep(F, u, dt, mesh);
+  for (const p of PARTS) A[p] = S[p] = 0;
+  for (let i = F.ents.length - 1; i >= 0; i--) {
+    const e = F.ents[i], D = e.D, t0 = e.t; e.ft += dt;
+    if (e.out) { e.w = e.w0 * (1 - sm(Math.min(1, e.ft / e.T))); if (e.ft >= e.T) { F.ents.splice(i, 1); if (F.act === e) F.act = null; if (F.stance === e) F.stance = null; continue; } }
+    else { e.w = e.w0 + (1 - e.w0) * sm(Math.min(1, e.ft / e.T)); if (e.then && e.ft >= e.T) finish(F, e); }
+    e.t += dt * e.rate * e.dirn; e.t = D.loop ? ((e.t % D.d) + D.d) % D.d : Math.max(0, Math.min(D.d, e.t));
+    if (D.ev.length && F.onEvent && e.dirn > 0) for (const ev of D.ev) if (t0 < ev[0] && e.t >= ev[0]) F.onEvent(ev[1], e, mesh);
+    if (e.tier === 2 && !e.out && (e.dirn > 0 ? D.d - e.t : e.t) / e.rate <= D.out * 0.85) leave(e, D.out); // s'efface avant sa dernière pose
+    if (e.life > 0 && !e.out && (e.life -= dt) <= 0) stand(F, false); // tenue à durée comptée : on se relève
+    for (const p of PARTS) if (on(e, p)) (e.tier === 2 ? A : S)[p] += e.w;
+  }
+  for (const e of F.ents) for (const p of PARTS) {
+    const c = on(e, p) && part(F, e.D, p); if (!c) continue;
+    use(L, c, e.tier === 2 ? e.w / Math.max(1, A[p]) : (e.w / Math.max(1, S[p])) * (1 - Math.min(1, A[p])), e.t, fr);
+  }
+  for (const p of PARTS) {
+    const base = (1 - Math.min(1, S[p])) * (1 - Math.min(1, A[p])); if (base < 1e-3) continue;
+    for (const k of KEYS) {
+      const w = lc.w[k]; if (w < 1e-3) continue;
+      const N = NODES[k], D = def(F, p === 'lo' ? N[0] : N[1]), c = D && part(F, D, p);
+      if (c) use(L, c, w * base, N[2] ? lc.ph * D.d : lc.it % D.d, fr);
+    }
+  }
+  for (const r of L.recs) {
+    if (r.f === fr && r.w > 1e-3) { if (!r.on) { r.a.play(); r.on = true; } r.a.paused = true; r.a.weight = r.w; r.a.time = r.t; }
+    else if (r.on) { r.a.stop(); r.on = false; }
+  }
+  // ce que lisent les retouches (human_pose.js), la cape et la marche automatique (anim3d.js)
+  const st = stanceOf(F), a = F.act && !F.act.out ? F.act : null, low = a && on(a, 'lo') ? a : st && st.D.mask.lo ? st : null, moving = lc.m > 0.5;
+  F.fu = low ? low.D.name : lc.post ? POSTURE[lc.post] : moving ? 'walk' : null; F.lo = moving && !lc.post ? 'walk_cycle' : 'idle';
+  F.busy = a ? (a.dirn > 0 ? a.D.d - a.t : a.t) / a.rate + ((a.then && a.then.life) || 0) : st && st.life > 0 ? st.life : 0; u.lock = !!(a && a.lock);
+}
+
+export function flowDrop(L) { for (const r of L.recs) if (r.on) { r.a.stop(); r.on = false; } } // LOD quitté : plus rien ne tourne dessus

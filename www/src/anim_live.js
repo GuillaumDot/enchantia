@@ -1,0 +1,152 @@
+// www/src/anim_live.js — Les gestes branchés sur le jeu. Trois entrées :
+//  - playGesture : le héros agit sur le monde (interact_fx.js). Il fait le pas qui le sépare de la chose, se tourne, et le geste part
+//    quand il y est ; la main est posée sur la cible à l'instant où le clip dit « je touche » (anim_touch.js) ; la bête répond ;
+//  - feedAnimFx : les événements du cœur (fx_router.js). Force et zone d'un coup, sursaut du buste, esquive d'un coup manqué,
+//    bousculade, pierre lancée, soin, objet bu ou mangé, sonné, désarmé, brûlé, à terre, cri de guerre au début du combat ;
+//  - stepAnimLive : chaque image (npc_life.js). Garde de combat, salut des habitants au passage du héros selon leur rôle et ce
+//    qu'ils pensent de lui, petits gestes d'attente (bâiller, s'étirer, regarder autour), le héros qui grelotte ou tient sa plaie.
+// Tout passe par le moteur de fondu (anim_flow.js) : un geste se pose sur ce que le corps fait déjà et le lui rend ensuite.
+import { MATH_CAPS } from './data_world.js';
+import { getNpc, hash2D } from './state.js';
+import { playAction } from './anim3d.js';
+import { faceToward } from './loco.js';
+import { joltBody, reachFor, TOUCH } from './anim_touch.js';
+import { libInfo } from './anim_lib.js';
+import { opinionOf, toneOf } from './npc_bonds.js'; import { toneFor } from './repute.js';
+import { greetFor, fidgetFor, hitForce, hitZone, useGesture, actGesture } from './gesture.js';
+
+const FL = MATH_CAPS.FLAGS, CM = MATH_CAPS.CELL_M, N = {}, Q = [], CALM = /^(idle|idle_breath)?$/, TALL = /^(horse|stag|cow|bear)$/;
+const SND = { chop: 'syn_chop', mine: 'syn_mine', build: 'syn_chop', saw: 'syn_chop' }; // le son tombe avec le coup de hache, de pic, de marteau
+const rel = (m, x, z) => { const a = Math.atan2(x - m.position.x, z - m.position.z) - m.rotation.y; return Math.atan2(Math.sin(a), Math.cos(a)); }; // d'où ça vient, vu du corps
+const flowOf = (m) => (m && m.userData.rig && m.userData.rig.flow ? m.userData.rig : null);
+
+function over(m, name, opt, dir) { const R = flowOf(m); return R ? R.play(m, name, dir, opt) : null; } // geste posé par-dessus, la routine reprend ensuite
+function act(m, name, opt, dir) { // geste qui occupe le corps : la marche automatique attend sa fin (anim3d.js)
+  const e = over(m, name, opt, dir); if (e) { const u = m.userData; u.anim = name; u.t = 0; u.actOn = null; }
+  return e;
+}
+function face(m, o) { if (m && o && m !== o) faceToward(m, o.position.x, o.position.z); }
+
+// Le héros agit sur « it » (option o) en (x, y, z) monde. legacy : clip d'avant, joué si le corps n'a pas de squelette ou pas ce geste.
+export function playGesture(app, pm, it, o, legacy, x, y, z) {
+  if (!pm) return false;
+  const s = app.state, u = pm.userData, tm = it.idx !== undefined ? app.ctx.entityMeshes.get(getNpc(s, it.idx, N).entityId) : null;
+  const g = flowOf(pm) ? actGesture(it.kind, o, it.sub, !!(tm && TALL.test(tm.userData.kind || ''))) : null;
+  if (!g) { if (legacy) playAction(pm, legacy); return false; }
+  const dx = x - pm.position.x, dz = z - pm.position.z, d = Math.hypot(dx, dz), sh = d < 3.4 && !s.combat ? Math.min(0.95, d - g[3]) : 0;
+  if (sh > 0.15) u.spot = { x: pm.position.x + (dx / d) * sh, z: pm.position.z + (dz / d) * sh }; // le pas vers la chose (loco.js), tenu jusqu'au prochain déplacement
+  for (let k = Q.length - 1; k >= 0; k--) if (Q[k].m === pm) Q.splice(k, 1);
+  Q.push({ m: pm, g, x, y, z, t: sh > 0.15 ? 0.9 : 0, tm, legacy, o });
+  return true;
+}
+
+function start(q) { // le héros est en place : le geste part, la main ira sur la cible à l'instant du contact
+  const m = q.m, g = q.g, u = m.userData, e = act(m, g[0], g[2] ? { for: g[2] } : null);
+  if (!e) { if (q.legacy) playAction(m, q.legacy); return; }
+  faceToward(m, q.x, q.z);
+  const I = libInfo(e.D.name), ev = I && I.ev.length ? I.ev[0][0] : 0.5, tm = q.tm, tu = tm ? tm.userData : null;
+  if (g[1] >= 0) {
+    const near = Math.hypot(q.x - m.position.x, q.z - m.position.z) < 0.3, fx = near ? Math.sin(m.rotation.y) * 0.4 : 0, fz = near ? Math.cos(m.rotation.y) * 0.4 : 0; // sous ses pieds : il la prend devant lui
+    reachFor(m, (tm ? tm.position.x : q.x) + fx, (tm ? tm.position.y : q.y) + g[1] * (tm ? tm.scale.y || 1 : 1), (tm ? tm.position.z : q.z) + fz, { in: Math.max(0.2, ev / e.rate), hold: 0.18, out: 0.4 });
+  }
+  if (tu && tu.beast && tu.rig && tu.rig.has) { // la bête répond : elle tend le museau, mange dans la main, recule
+    const r = q.o === 'pet' ? 'pet' : q.o === 'feed' ? 'feed' : q.o === 'tame' || q.o === 'lure' ? 'feed' : null;
+    if (r && tu.rig.has(r)) { face(tm, m); playAction(tm, r); }
+  }
+  if (g[0] === 'scoop') u.drankAt = 1; // ses bêtes boivent avec lui (stepAnimLive)
+}
+
+// Événements du cœur, lus avant que fx_router ne joue « attack », « hit », « parry », « die ».
+export function feedAnimFx(app, ev, hooks) {
+  const s = app.state, M = app.ctx.entityMeshes, get = (i) => (i >= 0 ? M.get(i + 1) : undefined);
+  if (hooks && hooks.sound && !TOUCH.play) TOUCH.play = (k, m) => hooks.sound(k, m);
+  for (const e of ev) {
+    const t = e.t;
+    if (t === 'hit') {
+      const m = get(e.d), a = get(e.a); if (!m) continue;
+      const u = m.userData, dir = a ? rel(m, a.position.x, a.position.z) : undefined;
+      u.shield = /^shield/.test(((s.ext[e.d] || {}).gear || {}).off || '');
+      if (flowOf(a) && flowOf(m) && /^(lie_hurt|knock_down)$/.test(u.rig.fu || '')) a.userData.strike = 'finish_down'; // il achève un homme à terre
+      if (!e.dmg) { joltBody(m, dir, 0.35); continue; }
+      u.hitK = hitForce(e.dmg, getNpc(s, e.d, N).maxHp, e.crit); u.hitZone = hitZone(e.part);
+      joltBody(m, dir, 0.6 + u.hitK * 0.45);
+    } else if (t === 'miss') {
+      const m = get(e.d), a = get(e.a); if (!m || !a || getNpc(s, e.d, N).bitFlags & FL.ASLEEP) continue;
+      if (flowOf(m)) over(m, 'dodge', null, rel(m, a.position.x, a.position.z));
+      else if (m.userData.beast && m.userData.rig && m.userData.rig.has('startle')) playAction(m, 'startle');
+    } else if (t === 'shove') {
+      const m = get(e.d), a = get(e.a); if (a) { face(a, m); over(a, 'push'); } if (!m) continue;
+      if (e.ok) { m.userData.hitK = 1; joltBody(m, a ? rel(m, a.position.x, a.position.z) : 0, 1); playAction(m, 'hit', a); }
+      else if (a) over(m, 'dodge', null, rel(m, a.position.x, a.position.z));
+    } else if (t === 'throw' || t === 'lob') { const a = get(e.a); if (e.x !== undefined && a) faceToward(a, e.x * CM, e.y * CM); else face(a, get(e.d)); over(a, 'throw'); }
+    else if (t === 'bash') { const a = get(e.a); if (a && e.x !== undefined) faceToward(a, e.x * CM, e.y * CM); over(a, 'kick'); }
+    else if (t === 'stagger') over(get(e.idx), 'stagger_back');
+    else if (t === 'care' || t === 'revive') { const a = get(t === 'care' ? e.a : e.by), d = get(t === 'care' ? e.d : e.idx); face(a, d); if (a && !over(a, 'heal_ally')) over(a, 'use'); }
+    else if (t === 'daze') act(get(e.idx), 'daze', { for: 2.5 });
+    else if (t === 'disarm') over(get(e.idx), 'disarm');
+    else if (t === 'pain') { if (e.why !== 'bleed') over(get(e.idx), 'burn', { for: 1.4 }); }
+    else if (t === 'use') { const m = get(e.idx), g = useGesture(e.key); if (g === 'eat') act(m, 'eat', { for: 2.2 }); else if (m) over(m, g); }
+    else if (t === 'pickup') { const m = e.idx !== s.playerIdx && get(e.idx); if (m && over(m, 'pickup')) reachFor(m, e.x * CM, m.position.y + 0.06, e.y * CM, { in: 0.6, hold: 0.15, out: 0.4 }); }
+    else if (t === 'douse') { const m = get(e.idx); if (m) { faceToward(m, e.x * CM, e.y * CM); act(m, 'bucket_throw'); } }
+    else if (t === 'placed' && e.x !== undefined && e.kind !== 'harvest' && e.kind !== 'regrow') {
+      const m = get(s.playerIdx); if (m && Math.hypot(e.x * CM - m.position.x, e.y * CM - m.position.z) < 5) { faceToward(m, e.x * CM, e.y * CM); act(m, 'place'); }
+    } else if (t === 'wedding') { const a = get(e.a), b = get(e.b); face(a, b); face(b, a); over(a, 'bow'); over(b, 'bow'); }
+    else if (t === 'death' && e.late) over(get(e.idx), 'still'); // il gisait déjà : il ne bouge plus
+    else if (t === 'combat_start' && s.combat) {
+      over(get(s.playerIdx), 'draw'); let k = 0;
+      for (const i of s.combat.slots || []) { const m = i >= 0 && i !== s.playerIdx && getNpc(s, i, N).bitFlags & FL.HOSTILE ? get(i) : null; if (m && flowOf(m) && k < 2) over(m, k++ ? 'taunt' : 'war_cry'); }
+    }
+  }
+}
+
+function idle(m, u, R, dt, hr, h0, role, mood, ill) { // debout sans rien faire : un petit geste de temps en temps
+  if (!(u.spd < 0.12) || R.busy > 0 || u.anim !== 'idle' || R.flow.stance) return;
+  if ((u.fgT = (u.fgT ?? 5 + (h0 % 9)) - dt) > 0) return;
+  const h = hash2D(h0, Math.floor(u.t * 7), u.entityId | 0) >>> 0, g = fidgetFor(hr, mood, role, h >>> 3, ill);
+  u.fgT = 9 + (h % 12); if (g && R.has(g)) R.play(m, g);
+}
+
+// Chaque image, après la routine des PNJ (npc_life.updateNpcLife) : L.near y liste les êtres visibles à moins de 30 m du héros.
+export function stepAnimLive(ctx, s, p, dt) {
+  const L = ctx.npcLife, pm = ctx.entityMeshes.get(p.entityId), hr = s.minute / 60, A = ctx.animLive || (ctx.animLive = { t: 0, st: 6 });
+  A.t += dt;
+  for (let k = Q.length - 1; k >= 0; k--) { // gestes du héros en attente : il arrive devant la chose
+    const q = Q[k], sp = q.m.userData.spot;
+    if ((q.t -= dt) > 0 && sp && Math.hypot(sp.x - q.m.position.x, sp.z - q.m.position.z) > 0.12) continue;
+    Q.splice(k, 1); if (q.m.parent) start(q);
+  }
+  const pu = pm ? pm.userData : null, PR = flowOf(pm);
+  if (pu) { pu.fight = !!s.combat && !!(p.bitFlags & FL.ALIVE); if (s.combat && pu.spot) pu.spot = null; }
+  if (PR && p.bitFlags & FL.ALIVE && !s.combat) {
+    idle(pm, pu, PR, dt, hr, s.playerIdx + 97, 'wanderer', '', (p.disease & 63) > 0);
+    if ((A.st -= dt) <= 0 && !PR.flow.stance && PR.busy === 0) { A.st = 7; if (p.cold > 150) over(pm, 'shiver', { for: 3.5 }); else if (p.hp < p.maxHp * 0.3) over(pm, 'hold_wound', { for: 4 }); } // le corps du héros se lit comme celui des autres
+  }
+  if (!L) return;
+  for (const it of L.near) {
+    const m = it.mesh, u = m.userData, R = u.rig; if (!R) continue;
+    const n = getNpc(s, it.i, N), f = n.bitFlags, alive = f & FL.ALIVE;
+    u.fight = !!(alive && f & FL.COMBAT);
+    if (u.beast) {
+      if (!R.has || !alive || f & FL.COMBAT) continue;
+      if (u.mood === 'growl' && u.mdP !== 'growl' && R.has('threat')) { face(m, pm); playAction(m, 'threat'); } // elle prévient avant de mordre
+      else if (pu && pu.drankAt && it.d2 < 64 && (s.ext[it.i] || {}).tamed && R.has('drink')) playAction(m, 'drink');
+      u.mdP = u.mood; continue;
+    }
+    if (!R.flow || !alive || f & (FL.ASLEEP | FL.COMBAT) || s.combat) continue;
+    const close = it.d2 < 12.5, asleep = it.a && it.a.act === 'sleep';
+    if (close && !u.grN && !(f & FL.HOSTILE) && !asleep && !(u.grAt > A.t - 45) && !/^(fear|engage|mourn|alert)$/.test(u.mood || '')) { // le héros arrive à portée de voix : on le salue
+      const h = hash2D(it.i, s.day, s.seed) >>> 0, busy = !!(it.a && it.a.arrived && /^(work|eat)$/.test(it.a.act));
+      let g = greetFor(u.role, toneFor(s, it.i, toneOf(opinionOf(s, it.i))), h, busy);
+      if (g && u.spd > 0.3 && libInfo(g) && libInfo(g).parts.lo) g = 'wave'; // en marchant : de la main, sans s'arrêter
+      if (g && R.has(g)) { R.play(m, g); u.grAt = A.t; u.fgT = 7; }
+    }
+    u.grN = close;
+    if (!u.act || CALM.test(u.act)) idle(m, u, R, dt, hr, it.i, u.role, u.mood, (n.disease & 63) > 0);
+  }
+  if (pu) pu.drankAt = 0;
+}
+
+TOUCH.sound = (name, mesh, clip) => { // instant du clip où l'outil frappe
+  const k = name === 'impact' || name === 'cut' ? SND[clip] : null;
+  if (k && TOUCH.play && mesh.userData.lodNear !== false) TOUCH.play(k, mesh);
+};
