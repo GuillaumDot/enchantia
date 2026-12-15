@@ -1,11 +1,14 @@
 // www/src/human_pose.js — Retouches après le mixer (humain riggé) : pieds posés au sol (bassin abaissé), foulée allongée
-// en course, vie de l'idle (respiration, transfert de poids, bras), désynchronisation par individu. Additif : chaque retouche
+// en course, vie de l'idle (respiration, transfert de poids, bras), humeur du moment (peur, deuil, froid, jeu), désynchronisation par individu. Additif : chaque retouche
 // est annulée à la frame suivante si le mixer n'a pas réécrit l'os (pas de dérive).
 import * as THREE from '../vendor/three.module.min.js';
 import { strideK } from './loco.js';
 
 const SWING = ['UpperLeg_L', 'UpperLeg_R', 'LowerLeg_L', 'LowerLeg_R', 'UpperArm_L', 'UpperArm_R', 'LowerArm_L', 'LowerArm_R'];
 const LIFE = ['Spine', 'Chest', 'UpperArm_L', 'UpperArm_R'];
+const ARMS = ['UpperArm_L', 'UpperArm_R'], ZERO = [0, 0, 0];
+// Humeur -> [dos voûté, buste incliné (+ avant), sautille]
+const MOOD = { fear: [0.3, 0.1, 0], mourn: [0.12, 0.3, 0], engage: [0.08, 0.04, 0], alert: [-0.05, -0.06, 0], play: [0, -0.03, 1], hurt: [0.2, 0.12, 0], cold: [0.2, 0.06, 0] };
 const GROUNDED = /^(idle|idle_breath|walk_cycle|limp_injured|talk|hold_lantern|guard)$/;
 const qA = new THREE.Quaternion(), qB = new THREE.Quaternion(), vA = new THREE.Vector3(), vB = new THREE.Vector3(), mI = new THREE.Matrix4();
 const X = new THREE.Vector3(1, 0, 0), Z = new THREE.Vector3(0, 0, 1);
@@ -13,7 +16,7 @@ const X = new THREE.Vector3(1, 0, 0), Z = new THREE.Vector3(0, 0, 1);
 function seedOf(u) { const h = Math.imul((u.entityId | 0) + 0x9e37, 0x85ebca6b) >>> 0; return (h % 1000) / 1000; }
 
 function initPose(L, u) {
-  const P = { b: {}, rest: {}, st: {}, ankle: 0.09, t: seedOf(u) * 60, sd: seedOf(u), drop: 0 };
+  const P = { b: {}, rest: {}, st: {}, md: [0, 0, 0], ankle: 0.09, t: seedOf(u) * 60, sd: seedOf(u), drop: 0 };
   for (const n of new Set(SWING.concat(LIFE, ['Hips', 'Foot_L', 'Foot_R']))) { const b = L.root.getObjectByName(n); if (b) { P.b[n] = b; P.rest[n] = b.quaternion.clone(); } }
   const h = P.b.Hips; P.hy = h ? h.position.y : 0;
   if (h && P.b.Foot_L) P.ankle = footY(P, h);
@@ -58,11 +61,19 @@ export function postPose(R, L, u, dt) {
     tilt(P, 'Chest', X, br * 0.022); tilt(P, 'Spine', Z, sh * 0.03); tilt(P, 'Spine', X, Math.sin(t * 0.17 + sd * 9) * 0.015);
     tilt(P, 'UpperArm_L', Z, -sh * 0.025 + br * 0.01); tilt(P, 'UpperArm_R', Z, -sh * 0.025 - br * 0.01);
   }
-  const h = P.b.Hips;
+  // humeur (u.mood, life_anim.js) : dos voûté, buste incliné, sautillement ; buste engagé en course
+  const M = MOOD[u.mood] || ZERO, md = P.md, kd = Math.min(1, dt * 3.5);
+  for (let i = 0; i < 3; i++) md[i] += (M[i] - md[i]) * kd;
+  const run = walking ? Math.max(0, Math.min(1, ((u.spd || 0) - 2.6) / 1.4)) : 0, up = !R.fu || R.fu === 'walk' ? 1 : 0.5;
+  if (md[0] || md[1] || run) {
+    tilt(P, 'Spine', X, (md[0] * 0.55 + run * 0.1) * up); tilt(P, 'Chest', X, (md[0] * 0.45 + md[1] + Math.sin(t * 0.9 + sd * 5) * md[1] * 0.06) * up);
+  }
+  if (md[2] > 0.02) { tilt(P, 'Spine', Z, Math.sin(t * 6.5) * 0.07 * md[2]); if (walking) for (const n of ARMS) amplify(P, n, 1 + md[2] * 0.6); }
+  const h = P.b.Hips, hop = md[2] > 0.02 && up === 1 ? Math.abs(Math.sin(t * (walking ? 6.5 : 4.2))) * 0.05 * md[2] * (walking || Math.sin(t * 0.7 + sd * 9) > 0 ? 1 : 0) : 0;
   if (h && P.b.Foot_L && (walking || idle)) { // pieds au sol : le pied d'appui touche le sol (le clip le laisse flotter à mi-pas)
     const s = P.st.Hips || (P.st.Hips = {}); if (s.y === undefined) s.y = h.position.y;
     const lift = footY(P, h) - P.ankle, want = Math.max(0, Math.min(0.12, lift));
-    P.drop = want; h.position.y -= want;
+    P.drop = want; h.position.y -= want - hop;
   } else P.drop = 0;
   seal(P);
 }

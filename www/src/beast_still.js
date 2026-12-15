@@ -30,27 +30,35 @@ export function patchSegWave(root, kind) { // ondulation GPU : 0 coût CPU, têt
 }
 
 export function stillDriver(group, kind) { // pilote procédural d'un modèle rigide
-  const R = { act: 'idle', actT: 9, t: 0, ph: 0, dead: 0, peck: 0, y0: group.position.y };
-  R.has = (n) => /^(idle|walk|graze|rest|sleep|sleep_curled|attack|hit|die)/.test(n);
+  const R = { act: 'idle', actT: 9, t: 0, ph: 0, dead: 0, peck: 0, sit: 0, flap: 0, y0: group.position.y, yaw: 0 };
+  R.has = (n) => /^(idle|walk|graze|rest|sleep|sleep_curled|attack|hit|die|wake)/.test(n);
   R.play = (mesh, name) => { R.act = name; R.actT = 0; };
   R.update = (dt, mesh) => {
-    const u = mesh.userData, spd = u.spd || 0, seed = (u.entityId | 0) % 53;
-    R.t += dt; R.actT += dt;
+    const u = mesh.userData, spd = u.spd || 0, seed = (u.entityId | 0) % 53, t = (R.t += dt) + seed;
+    R.actT += dt;
     R.dead += ((/^(die|death)/.test(R.act) ? 1 : 0) - R.dead) * Math.min(1, dt * 3);
-    const live = 1 - R.dead, sleep = /^(sleep|rest)/.test(R.act) ? 1 : 0;
-    if (kind === 'chicken') {
-      R.ph = (R.ph + spd * dt * 4.5) % 1; // petits pas rapides
-      const hop = Math.abs(Math.sin(R.ph * Math.PI * 2)) * 0.05 * Math.min(1, spd * 2);
-      const want = spd < 0.15 && !sleep && Math.sin(R.t * 0.9 + seed) > 0.2 ? 0.5 + 0.5 * Math.sin(R.t * 9 + seed) : 0; // picore par à-coups à l'arrêt
+    const live = 1 - R.dead, sleep = /^(sleep|rest)/.test(R.act) ? 1 : 0, hit = /^(hit|flinch)/.test(R.act) && R.actT < 0.4 ? Math.sin(R.actT / 0.4 * Math.PI) : 0;
+    if (kind === 'chicken') { // petits pas, tête qui pompe à chaque pas, picore, gratte le sol, se tasse pour dormir, s'égaille en battant des ailes
+      const panic = u.mood === 'flee' ? 1 : 0, mv = Math.min(1, spd * 2);
+      R.ph = (R.ph + spd * dt * 4.5) % 1; R.flap += (panic - R.flap) * Math.min(1, dt * 6); R.sit += (sleep - R.sit) * Math.min(1, dt * 2);
+      const hop = Math.abs(Math.sin(R.ph * Math.PI * 2)) * (0.05 + R.flap * 0.16) * mv;
+      const cyc = Math.sin(t * 0.9), want = spd < 0.15 && !sleep && cyc > 0.2 ? 0.5 + 0.5 * Math.sin(t * 9) : 0; // picore par à-coups à l'arrêt
+      const scratch = spd < 0.15 && !sleep && cyc < -0.6 ? Math.sin(t * 11) : 0; // gratte : se dandine d'une patte sur l'autre
       R.peck += (want - R.peck) * Math.min(1, dt * 12);
-      group.position.y = R.y0 + hop * live - sleep * 0.04;
-      group.rotation.x = R.peck * 0.75 * live; group.rotation.z = R.dead * 1.5;
+      const bobH = Math.max(0, Math.sin(R.ph * Math.PI * 4)) * 0.16 * mv * (1 - R.flap); // la tête avance puis le corps la rattrape
+      group.position.y = R.y0 + (hop + hit * 0.12) * live - R.sit * 0.05;
+      group.rotation.x = (R.peck * 0.75 + bobH - R.flap * 0.25 + R.sit * 0.1) * live;
+      group.rotation.z = R.dead * 1.5 + (scratch * 0.1 + Math.sin(t * 34) * R.flap * 0.22) * live;
+      group.rotation.y = (Math.sin(t * 0.6) > 0.7 && spd < 0.15 ? Math.sin(t * 3.1) * 0.5 : 0) * live * (1 - R.sit); // coups de tête de côté
       if (spd > 0.4 && R.ph < 0.08 && u.lodNear && ANIM_HOOKS.footstep && !R.st) ANIM_HOOKS.footstep(mesh);
       R.st = R.ph < 0.08;
-    } else { // wyrm / anguille : le corps ondule côté GPU ; ici l'élan d'attaque, le recul et la mort
-      const atk = /^attack/.test(R.act) && R.actT < 0.7 ? Math.sin(R.actT / 0.7 * Math.PI) : 0, hit = /^(hit|flinch)/.test(R.act) && R.actT < 0.4 ? Math.sin(R.actT / 0.4 * Math.PI) : 0;
-      group.position.z = atk * 0.9 - hit * 0.3; group.position.y = R.y0 + Math.sin(R.t * 1.1 + seed) * 0.03 * live;
-      group.rotation.x = -atk * 0.18 + hit * 0.08; group.rotation.z = R.dead * 1.35;
+    } else { // wyrm / anguille : le corps ondule côté GPU ; ici la respiration, le balancement de guet, le cabré puis la frappe, le recul, la mort
+      const a = /^attack/.test(R.act) && R.actT < 0.9 ? R.actT / 0.9 : -1, rear = a >= 0 ? Math.sin(Math.min(1, a / 0.55) * Math.PI * 0.5) * (a > 0.55 ? 1 - (a - 0.55) / 0.45 : 1) : 0;
+      const strike = a > 0.5 ? Math.sin((a - 0.5) / 0.5 * Math.PI) : 0, wary = u.mood === 'growl' || u.mood === 'alert' || u.mood === 'chase' ? 1 : 0;
+      R.sit += (wary - R.sit) * Math.min(1, dt * 2.5);
+      group.position.z = strike * 1.1 - hit * 0.3 - rear * 0.25; group.position.y = R.y0 + (Math.sin(t * 1.1) * 0.03 + rear * 0.35 + R.sit * 0.08) * live;
+      group.rotation.x = (-rear * 0.3 + strike * 0.28 + hit * 0.08 - R.sit * 0.07) * live; group.rotation.y = Math.sin(t * 0.8) * 0.1 * (1 + R.sit) * live;
+      group.rotation.z = R.dead * 1.35 + Math.sin(t * 0.5) * 0.03 * live;
     }
   };
   return R;

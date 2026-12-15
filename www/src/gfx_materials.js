@@ -12,7 +12,8 @@ export const GLOBAL_UNIFORMS = {
   uFocus: { value: new THREE.Vector3() }, // point regardé (caméra) : tramage du feuillage qui masque le héros
   uTime: { value: 0 }, uWindVec: { value: new THREE.Vector2(0.35, 0.12) }, uWinterFactor: { value: 0 },
   uMoisture: { value: 0 }, uNightFactor: { value: 0 }, uWindowGlow: { value: 0 }, uSunDir: { value: new THREE.Vector3(0, 1, 0) }, uSunCol: { value: new THREE.Color(0) }, uDetail: { value: 1 }, // soleil (gfx_lighting) : feuillage translucide ; uDetail = 0 au Tier 0 (grain et relief coupés)
-  uSurfMap: { value: surfTex }, uSurfOrigin: { value: new THREE.Vector2() }
+  uSurfMap: { value: surfTex }, uSurfOrigin: { value: new THREE.Vector2() },
+  uTread: { value: [0, 1, 2, 3, 4, 5].map(() => new THREE.Vector4(0, 0, 1, 0)) } // êtres qui foulent l'herbe : x, z, rayon, force (gfx_decor.js)
 };
 // GridCell Surface (0..8) -> kind d'atlas : grass mud cobble basalt mud(berge) mud(ferme) stone snow wood
 export const SURF_KIND = [2, 1, 0, 4, 1, 1, 7, 5, 6];
@@ -24,7 +25,7 @@ export function writeSurfCell(lx, ly, kind, moist01, water, tint) { // appelé p
 export function commitSurfMap(ox, oy) { GLOBAL_UNIFORMS.uSurfOrigin.value.set(ox, oy); surfTex.needsUpdate = true; }
 
 const GLSL_COMMON = /* glsl */`
-uniform float uTime, uWinterFactor, uMoisture, uNightFactor, uWindowGlow, uDetail; uniform vec2 uWindVec, uSurfOrigin; uniform vec3 uFocus, uSunDir, uSunCol; uniform sampler2D uSurfMap;
+uniform float uTime, uWinterFactor, uMoisture, uNightFactor, uWindowGlow, uDetail; uniform vec2 uWindVec, uSurfOrigin; uniform vec3 uFocus, uSunDir, uSunCol; uniform sampler2D uSurfMap; uniform vec4 uTread[6];
 varying vec3 vWP; varying vec3 vWN; varying float vLY;
 float h21(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
 float vn2(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3. - 2. * f);
@@ -44,7 +45,13 @@ const V_SWAY = /* glsl */`
 _o = instanceMatrix[3].xyz;
 #endif
 float _k = smoothstep(0., 1.6, position.y + .5) * max(0., position.y + .5) * .16, _ph = uTime * (1.6 + length(uWindVec)) + _o.x * .37 + _o.z * .21;
-transformed.xz += uWindVec * _k * (sin(_ph) * .6 + sin(_ph * 2.3) * .25 + .5); }`;
+transformed.xz += uWindVec * _k * (sin(_ph) * .6 + sin(_ph * 2.3) * .25 + .5);
+#ifdef USE_INSTANCING
+vec3 _w = (instanceMatrix * vec4(transformed, 1.)).xyz; float _hy = _w.y - _o.y, _hk = smoothstep(.05, .7, _hy) * (1. - smoothstep(1.8, 3., _hy)); // herbes, fougères, buissons, branches basses
+if (_hk > 0.) for (int _i = 0; _i < 6; _i++) { vec4 _t = uTread[_i]; vec2 _d = _w.xz - _t.xy; float _l = length(_d) + .001, _f = smoothstep(_t.z, _t.z * .3, _l) * _t.w * _hk;
+  if (_f > 0.) { transformed += normalize(vec3(_d.x, 0., _d.y) * mat3(instanceMatrix)) * _f * (.5 + .07 * sin(uTime * 14. + _w.x * 5.)); transformed.y -= _f * .3 * max(0., position.y); } } // s'écarte et se couche sous le pas, frémit
+#endif
+}`;
 
 // Humidité + neige d'orientation + fenêtres + rim : appliqué à la couleur diffuse et à la rugosité.
 const F_WEATHER = /* glsl */`
@@ -73,10 +80,13 @@ export function patchDarkDioramaMaterial(material, opts = {}) {
     if (fs.includes('#include <roughnessmap_fragment>')) {
       fs = fs.replace('#include <roughnessmap_fragment>', `#include <roughnessmap_fragment>\nroughnessFactor = mix(roughnessFactor, ${rimLight ? '.62' : '.22'}, _wet) * (1. - _snow * .3);`); // personnages : mouillés mais jamais vitreux
     }
+    // Opacité : le décor reste plein partout, sauf une lucarne nette autour du héros quand il passe derrière (trame ordonnée 4x4, stable,
+    // au lieu du bruit qui fourmillait) et ce qui frôle la caméra. Feuillage : lucarne large ; murs, toits, mobilier ('hole') : serrée.
     if (dither) fs = fs.replace('#include <clipping_planes_fragment>', `#include <clipping_planes_fragment>
-{ vec3 _a = vWP - cameraPosition, _b = uFocus + vec3(0., 1., 0.) - cameraPosition; float _t = dot(_a, _b) / dot(_b, _b); // feuillage entre caméra et héros : tramé
-  float _d = length(_a - _b * clamp(_t, 0., 1.)), _o = smoothstep(3.2, 1.8, _d) * step(_t, .93) + smoothstep(.56, .46, _t);
-  if (h21(floor(gl_FragCoord.xy)) < min(_o, 1.) * .9) discard; }`);
+{ vec3 _a = vWP - cameraPosition, _b = uFocus + vec3(0., 1., 0.) - cameraPosition; float _t = dot(_a, _b) / dot(_b, _b);
+  float _d = length(_a - _b * clamp(_t, 0., 1.)), _o = smoothstep(${dither === 'hole' ? '1.5, .8' : '2.4, 1.3'}, _d) * step(_t, .93) * smoothstep(.05, .3, _t)${dither === 'hole' ? '' : ' + smoothstep(.34, .22, _t) * smoothstep(9., 5., _d)'};
+  vec2 _g = floor(gl_FragCoord.xy), _h = floor(_g * .5); float _y = fract(_h.x * .5 + _h.y * _h.y * .75) * .25 + fract(_g.x * .5 + _g.y * _g.y * .75);
+  if (_y < min(_o, 1.) * ${dither === 'hole' ? '.8' : '.86'}) discard; }`);
     let tail = sway ? DETAIL.leaf : '';
     if (rimLight) tail += 'outgoingLight += (diffuseColor.rgb * .7 + vec3(.03, .045, .06)) * pow(1. - clamp(abs(dot(normal, normalize(vViewPosition))), 0., 1.), 4.) * (.14 + uNightFactor * .3);\n'; // rim teinté par l\'albédo : contour lisible sans halo bleu « fantôme »
     if (windows) tail += `{ vec2 _f = abs(vWN.x) > .5 ? vWP.zy : vWP.xy; vec2 _g = fract(_f * vec2(.5, .6));
@@ -86,7 +96,7 @@ export function patchDarkDioramaMaterial(material, opts = {}) {
     if (tail) fs = fs.replace('#include <opaque_fragment>', tail + '#include <opaque_fragment>');
     shader.fragmentShader = fs;
   };
-  material.customProgramCacheKey = () => `dd${+sway}${+rimLight}${+windows}${+dither}${+build}`;
+  material.customProgramCacheKey = () => `dd${+sway}${+rimLight}${+windows}${dither === 'hole' ? 2 : +dither}${+build}`;
   material.userData.darkDiorama = true;
   return material;
 }

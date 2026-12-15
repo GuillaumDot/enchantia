@@ -19,7 +19,7 @@ globalThis.__ENCHANTIA_TEST__ = true;
 const SRC = './src/';
 const CORE = ['state', 'biome', 'biome_feat', 'settle_feat', 'settle_camps', 'grid', 'data_world', 'data_gear', 'progression', 'combat', 'crafting', 'building', 'ecology', 'domain', 'explore', 'family', 'locations', 'life', 'settlement', 'settle_grid', 'settle_dress', 'settle_sites', 'town_life', 'town_solid', 'collide', 'crowd', 'road_marks'];
 const ALL = [...CORE, 'gfx_town', 'gfx_road_marks', 'gfx_feat', 'main', 'sim_worker', 'lan', 'save', 'native_bridge', 'render3d', 'anim3d', 'ui_hud', 'ui_menus', 'ui_views', 'bridge_pvp',
-  'gfx_textures', 'gfx_materials', 'gfx_lighting', 'gfx_postfx', 'gfx_camera', 'gfx_cam_follow', 'gfx_title', 'gfx_props', 'asset_manifest', 'vfx3d', 'vfx_physics', 'vfx_text', 'fx_router', 'anim_blend', 'audio', 'gfx_perf', 'input_move', 'gameplay', 'npc_look', 'gfx_human', 'gfx_flora', 'gfx_flora_bake', 'gfx_atmos', 'audio_amb', 'human_rig', 'human_anim', 'combat_flow', 'ui_combat', 'combat_guard', 'gfx_fire', 'interact', 'interact_fx', 'ui_dialog', 'loco', 'inventory', 'ui_inventory', 'ui_icons', 'craft_book', 'ui_craft', 'npc_routine', 'npc_barks', 'npc_life', 'map_data', 'ui_map', 'ui_compass', 'ui_inv_doll', 'ui_inv_drag', 'interact_env', 'camp', 'loot', 'ui_loot', 'interact_npc', 'interact_beast', 'tap_pick', 'human_pose', 'beast_quad', 'threat', 'threat_fx', 'ui_attack', 'squad', 'ui_squad', 'npc_path', 'wild_life', 'signpost',
+  'gfx_textures', 'gfx_materials', 'gfx_lighting', 'gfx_postfx', 'gfx_camera', 'gfx_cam_follow', 'gfx_title', 'gfx_props', 'asset_manifest', 'vfx3d', 'vfx_physics', 'vfx_text', 'fx_router', 'anim_blend', 'beast_gait', 'life_anim', 'gfx_decor', 'audio', 'gfx_perf', 'input_move', 'gameplay', 'npc_look', 'gfx_human', 'gfx_flora', 'gfx_flora_bake', 'gfx_atmos', 'audio_amb', 'human_rig', 'human_anim', 'combat_flow', 'ui_combat', 'combat_guard', 'gfx_fire', 'interact', 'interact_fx', 'ui_dialog', 'loco', 'inventory', 'ui_inventory', 'ui_icons', 'craft_book', 'ui_craft', 'npc_routine', 'npc_barks', 'npc_life', 'map_data', 'ui_map', 'ui_compass', 'ui_inv_doll', 'ui_inv_drag', 'interact_env', 'camp', 'loot', 'ui_loot', 'interact_npc', 'interact_beast', 'tap_pick', 'human_pose', 'beast_quad', 'threat', 'threat_fx', 'ui_attack', 'squad', 'ui_squad', 'npc_path', 'wild_life', 'signpost',
   'herd', 'beast_still', 'rig_child', 'gfx_build', 'vfx_weather', 'ui_status', 'quest_fx', 'audio_loc', 'audio_weather', 'audio_fx', 'quest_data', 'quests', 'ui_quests', 'ui_icons_gear', 'ui_icons_goods', 'ui_sheet', 'beast_mood', 'eco_hunt', 'needs', 'npc_bonds', 'npc_react', 'life_fx', 'gfx_grade'];
 const EXPORTS = {
   main: 'appState startGame resumeFromSleep pauseGpuForMenu', sim_worker: 'genMacroWorld stepOffscreenLod1',
@@ -71,7 +71,7 @@ const EXPORTS = {
   gfx_perf: 'createPerfMonitor stepPerf', input_move: 'initMoveInput stepMoveInput stickToGrid', loco: 'LOCO strideK groundSmooth stepLocomotion faceToward',
   gameplay: 'SIGHT detectionRadius stepAwareness findInteraction interact', npc_look: 'npcRole deriveNpcLook', gfx_human: 'buildHumanModel',
   gfx_atmos: 'ATMOS_PROFILES createAtmos stepAtmos',
-  audio_amb: 'stepAmbience', human_rig: 'loadHumanGlb humanPieces humanTints humanMorphs buildRiggedHuman humanClips', human_anim: 'upgradeHuman', human_pose: 'postPose loopPhase', beast_quad: 'rigBeastGlb rigBeastProc',
+  audio_amb: 'stepAmbience', human_rig: 'loadHumanGlb humanPieces humanTints humanMorphs buildRiggedHuman humanClips', human_anim: 'upgradeHuman', human_pose: 'postPose loopPhase', beast_quad: 'rigBeastGlb rigBeastProc', beast_gait: 'SPECIES makeDriver', life_anim: 'WORKS workClip lifeMood applyLifeAnim openFacing', gfx_decor: 'FELL fellAngle stepTread feedDecorFx stepDecor',
   combat_flow: 'PACE pickAiTarget aiStep myTurn combatMoveTo combatAim stepCombatFlow feedCombatEvents', ui_combat: 'combatName drawCombatUi combatBanner combatLog showAim', combat_guard: 'HELM_GUARD guardOf blockChance guardHit',
   inventory: 'ITEM_SLOTS itemInfo listInventory gearStats equipItem unequipSlot useItem dropItem grantStarterKit itemRarity compareItem setBelt useBelt beltState', ui_inventory: 'refreshPlayerMesh renderInventory', ui_icons: 'MAT_COLOR iconArt iconSvg', ui_icons_gear: 'GEAR_ART', ui_icons_goods: 'GOODS_ART', ui_sheet: 'CLASS_FR classFr renderSheet', craft_book: 'CRAFT_CATS BENCH_FR labelOf whereOf recipeBook variantStatus listRecipes craftRecipe', ui_craft: 'renderCraft', gfx_fire: 'FIRE_ANCHORS createFire stepFire', ui_inv_doll: 'SLOT_FR renderDoll', ui_inv_drag: 'bindDrag',
   interact: 'seedStarterLoot findWorldObject useWorldObject', interact_fx: 'actInteract stepInteractFx', loot: 'openLoot gainLoot takeLoot closeLoot', ui_loot: 'openLootWindow closeLootWindow stepLootWindow', ui_dialog: 'openDialog closeDialog stepDialog',
@@ -970,6 +970,60 @@ await test('Vie approfondie : tempérament des bêtes, chasse et fuite, besoins,
   BO.witness(s, 'slay_civil', 3, 3); BO.witness(s, 'slay_civil', 3, 3); assert(BK.pickBark({ role: 'farmer', tone: BO.toneOf(BO.opinionOf(s, v2)), h: 1 }).length > 3 && BO.toneOf(BO.opinionOf(s, v2)) === 'fear', 'la peur après un meurtre');
   assert(BK.pickBark.alarm('beast', 0) === 'Au loup ! Au loup !' && BK.pickBark.chat(1, 'rival').length === 2 && LF.deedText('slay_bandit', 2, 9).includes('brigand') && LF.deedText('slay_beast', 0, 6) === '', 'répliques');
   const sv = await M.save.saveLocalTlv(s), bk = await M.save.loadLocalTlv(sv.bytes); assert(bk.ext[v2].op === s.ext[v2].op && bk.ext[v1].gift === 1, 'opinion sauvegardée (format v21 inchangé)');
+});
+await test('Animations vivantes : cadence calée sur la simulation, humeurs, allures des bêtes, décors qui réagissent, abord des murs', async () => {
+  const L = await import(SRC + 'loco.js'), LA = await import(SRC + 'life_anim.js'), BG = await import(SRC + 'beast_gait.js'), GD = await import(SRC + 'gfx_decor.js'), EH = await import(SRC + 'eco_hunt.js');
+  assert(!/three|document\.|window\.|fetch\(/.test(await src('life_anim')), 'life_anim pur');
+  // un PNJ qui avance d'une case toutes les 1,8 s (broute) ou 0,5 s (fuite) marche sans s'arrêter entre deux cases, sans traîner derrière
+  for (const [iv, lag] of [[1.8, 1.2], [1.2, 1.2], [0.5, 2.4]]) {
+    const m = { position: { x: 0, y: 0, z: 0 }, rotation: { x: 0, y: 0, z: 0, order: 'XYZ' }, userData: { anim: 'walk' } };
+    let tx = 0, stops = 0, worst = 0, minV = 9;
+    for (let f = 0, t = 0; f < 60 * iv * 12; f++, t += 1 / 60) {
+      if (t >= iv * (tx / 2 + 1) - 1e-9) tx += 2;
+      L.stepLocomotion(m, tx, 0, 1 / 60, null);
+      if (tx >= 8) { if (m.userData.spd < 0.05) stops++; minV = Math.min(minV, m.userData.spd); worst = Math.max(worst, tx - m.position.x); }
+    }
+    assert(stops === 0 && minV > (2 / iv) * 0.6 && worst < 2 + lag, `cadence ${iv}s : arrêts ${stops}, vitesse mini ${minV.toFixed(2)}, retard ${worst.toFixed(2)}`);
+  }
+  // humeurs lues dans l'état du monde
+  const s = createWorldState(77); const p = spawn(s, { gridX: 0, gridY: 0, bitFlags: FL.PLAYER }); s.playerIdx = p; s.minute = 720;
+  const wolf = spawn(s, { gridX: 20, gridY: 20, faction: 3, bitFlags: FL.BEAST, beastVar: 0, stage: 1 }), stag = spawn(s, { gridX: 21, gridY: 20, faction: 3, bitFlags: FL.BEAST, beastVar: 3, stage: 1 });
+  const man = spawn(s, { gridX: 30, gridY: 30, faction: 1, bitFlags: FL.CIVIL }); s.ext[wolf] = { lead: -1 }; s.ext[stag] = {}; s.ext[man] = {};
+  const mood = (i, a) => ({ ...LA.lifeMood(s, i, getNpc(s, i), s.ext[i], a) });
+  assert(mood(wolf).mood === '' && mood(man).mood === '', 'au calme : aucune humeur');
+  s.eco = { [wolf]: { st: 'stalk', tg: stag, t: 9e9 }, [stag]: { st: 'flee', x: 20, y: 20, t: 9e9 } };
+  assert(mood(wolf).mood === 'stalk' && mood(stag).mood === 'flee' && mood(stag).pace <= 0.6, 'traque et fuite');
+  s.eco[wolf].st = 'chase'; assert(mood(wolf).mood === 'chase' && mood(wolf).pace === 0.4, 'poursuite au galop');
+  s.eco[wolf].st = 'eat'; assert(mood(wolf).mood === 'eat', 'curée au contact');
+  const u = { beast: true, mood: '' }; s.eco[wolf].st = 'chase'; LA.applyLifeAnim(s, wolf, getNpc(s, wolf), u, null, null); assert(u.howl > 1 && u.mood === 'chase', 'le chef hurle en lançant la chasse');
+  s.eco = {}; s.react = { [man]: { act: 'shelter', t: 9e9 } };
+  assert(mood(man, { act: 'shelter', arrived: false }).mood === 'fear' && mood(man, { act: 'shelter', arrived: true }).clip === 'flee_cower', 'peur puis blotti');
+  s.react[man] = { act: 'mourn', t: 9e9 }; assert(mood(man, { act: 'mourn', arrived: true }).clip === 'crouch', 'veillée à genoux');
+  s.react[man] = { act: 'engage', tg: wolf, t: 9e9 }; assert(mood(man).clip === 'guard' && mood(man).mood === 'engage', 'en garde');
+  s.react = {}; setNpc(s, man, { hp: 10, maxHp: 100 }); assert(mood(man).mood === 'hurt', 'blessé : boite');
+  setNpc(s, man, { hp: 100 }); assert(LA.workClip('farmer', 0, 0) !== LA.workClip('farmer', 1, 0) && mood(man, { act: 'work', role: 'smith', arrived: true }).clip, 'gestes de travail variés');
+  // pilote des bêtes : allures, humeur, attaque par espèce, mort en deux temps (objets factices, sans WebGL)
+  const o = () => ({ position: { x: 0, y: 0, z: 0, copy(v) { this.x = v.x; this.y = v.y; this.z = v.z; }, clone() { return { x: this.x, y: this.y, z: this.z }; } }, rotation: { x: 0, y: 0, z: 0, set(x, y, z) { this.x = x; this.y = y; this.z = z; } } });
+  const parts = { root: o(), spine: o(), head: o(), tail: o(), legs: [0, 1, 2, 3].map((i) => ({ hip: o(), knee: o(), front: i < 2 })) };
+  const D = BG.makeDriver(parts, { hipH: 0.6, halfW: 0.3 }), mesh = { scale: { x: 1 }, rotation: { y: 0 }, userData: { entityId: 5, kind: 'bear', spd: 0, mood: '' } };
+  const run = (t) => { for (let k = 0; k < t * 60; k++) D.update(1 / 60, mesh); };
+  run(1); const y0 = parts.spine.position.y; mesh.userData.mood = 'stalk'; run(2); assert(parts.spine.position.y < y0 - 0.05, 'traque : ventre à terre');
+  mesh.userData.mood = ''; mesh.userData.spd = 6; run(1.5); assert(D.gw[2] > 0.9 && D.pant > 0.2, 'galop et essoufflement');
+  mesh.userData.spd = 0; run(1); D.play(mesh, 'attack'); run(0.25); assert(parts.spine.rotation.x < -0.4, 'l\'ours se cabre pour frapper');
+  D.play(mesh, 'die', -1); run(0.15); assert(D.dead < 0.1 && parts.legs[0].knee.rotation.x > 0.2, 'les pattes cèdent d\'abord'); run(1); assert(D.dead === 1 && D.side === -1, 'puis le flanc');
+  assert(Object.keys(BG.SPECIES).length >= 10 && D.has('graze') && D.has('wake'), 'espèces et clips');
+  // décors : chute de l'arbre continue, de 0 à l'horizontale ; herbe foulée par les êtres visibles les plus proches
+  let prev = 0; for (let t = GD.FELL.shake; t < GD.FELL.shake + GD.FELL.fall; t += 0.05) { const a = GD.fellAngle(t); assert(a >= prev - 1e-9, 'la chute ne revient pas en arrière'); prev = a; }
+  assert(Math.abs(GD.fellAngle(0.1)) < 0.03 && Math.abs(GD.fellAngle(9) - 1.5) < 1e-9, 'frémit puis se couche');
+  const GM = await import(SRC + 'gfx_materials.js'), ms = new Map(); for (let i = 0; i < 9; i++) ms.set(i, { visible: i !== 1, position: { x: i, z: 0 }, scale: { x: 1 }, userData: { spd: i === 0 ? 4 : 0 } });
+  const n = GD.stepTread({ focus: { x: 0, z: 0 }, entityMeshes: ms }, 0.5), U = GM.GLOBAL_UNIFORMS.uTread.value;
+  assert(n === 6 && U.every((v) => v.w > 0 && v.x !== 1 && v.x <= 6) && U.find((v) => v.x === 0).w > U.find((v) => v.x === 3).w, 'six foulées, la course couche plus');
+  // abord des murs : nez au mur -> se retourne ; poursuite : on longe l'obstacle au lieu de buter
+  const wall = new Set(['5,6', '4,6', '6,6']); s.blocked = (x, y) => wall.has(x + ',' + y);
+  assert(LA.openFacing(s, 5, 5, 0, 5, 0) !== undefined && Math.abs(Math.cos(LA.openFacing(s, 5, 5, 0, 5, 0)) + 1) < 1e-9 && LA.openFacing(s, 5, 5, Math.PI, 5, 0) === undefined, 'dos au mur, face au joueur');
+  const dog = spawn(s, { gridX: 5, gridY: 5, faction: 3, bitFlags: FL.BEAST, beastVar: 0, stage: 1 }); for (const k of ['3,6', '7,6', '2,6', '8,6']) wall.add(k);
+  let moved = 0; for (let k = 0; k < 14; k++) { s.tick++; if (EH.default ? 0 : EH.strike.toward(s, dog, getNpc(s, dog), 5, 9)) moved++; }
+  const d = getNpc(s, dog); assert(d.gridY >= 8 && moved >= 8, `contourne le mur (${d.gridX},${d.gridY})`);
 });
 const ok = results.filter((r) => r[0]).length;
 const lines = results.map((r) => (r[0] ? '✅ ' : '❌ ') + r[1] + (r[2] ? '\n   ' + r[2] : ''));
