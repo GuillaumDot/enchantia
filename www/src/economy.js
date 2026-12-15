@@ -16,7 +16,7 @@ const G = Object.fromEntries(GOODS.map((k, i) => [k, i])), BASE = [1, 3, 4, 3, 2
 const KEEP = [0.995, 0.8, 0.55, 0.5, 0.98, 1, 1, 1, 1, 1, 1, 0.85]; // part qui se garde d'un jour à l'autre (le gel conserve viande et poisson)
 // Objet du sac -> bien du bourg (et combien d'unités il en coûte) : ce que vend un étal sort du stock, ce qu'on lui vend y retourne.
 const ITEM = { wheat: 'grain', barley: 'grain', bread: 'bread', meat: 'meat', fish: 'fish', ale: 'ale', log: 'wood', torch: 'wood', plank: 'plank', arrow: 'plank', ore_iron: 'ore',
-  ingot_iron: 'iron', dagger_iron: 'iron', helm_cap: 'iron', hatchet: 'tool', pickaxe: 'tool', sickle: 'tool', bandage: 'cloth', rope: 'cloth', tourniquet: 'cloth', hide: 'cloth',
+  ingot_iron: 'iron', dagger_iron: 'iron', helm_cap: 'iron', hatchet: 'tool', pickaxe: 'tool', sickle: 'tool', lockpick: 'tool', bandage: 'cloth', rope: 'cloth', tourniquet: 'cloth', hide: 'cloth',
   pelt: 'cloth', wool: 'cloth', herb: 'herb', milk: 'herb', honey: 'herb', berries: 'herb', mushroom: 'herb' };
 const UNITS = { arrow: 0.1, dagger_iron: 2, helm_cap: 2, pelt: 2, torch: 0.5 };
 const TOWN = new Map(SETTLEMENTS.filter((t) => t.r > 0).map((t) => [t.id, t]));

@@ -145,7 +145,7 @@ export function stepNpcRoutines(s) {
     const home = near1(n, r.hx, r.hy) || (r.in && e && e.house), indoor = (INDOOR.test(act) || (act === 'social' && r.soc === 2)) && e && e.house;
     if (indoor && home && (!r.in || r.sa !== act)) goInside(s, i, n, r, e, true);
     else if (r.in && !indoor) goInside(s, i, n, r, e, false);
-    const sleep = (act === 'sleep' && (r.in || (n.gridX === r.hx && n.gridY === r.hy) || (n.bitFlags & FL.BEAST && home))) || dozing(s, i); // ASLEEP une fois rentré (la garde de nuit reste éveillée, sauf s'il pique du nez)
+    const sleep = (act === 'sleep' && !(r.wk > s.tick) && (r.in || (n.gridX === r.hx && n.gridY === r.hy) || (n.bitFlags & FL.BEAST && home))) || dozing(s, i); // ASLEEP une fois rentré (la garde de nuit reste éveillée, sauf s'il pique du nez)
     const f = getNpc(s, i, N).bitFlags;
     if (!!(f & FL.ASLEEP) !== sleep) setNpc(s, i, { bitFlags: sleep ? f | FL.ASLEEP : f & ~FL.ASLEEP });
     if (r.in) continue;

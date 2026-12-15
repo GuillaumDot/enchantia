@@ -164,6 +164,14 @@ ALL.push('gfx_cloth', 'gfx_surface'); Object.assign(EXPORTS, { gfx_cloth: 'REGIO
     ward_wall: 'upOf liftOf goUp goDown installWalls stepWalls', ward_watch: 'sightOf raiseAlarm stepWatch installWard stepWard',
     interact_ward: 'findWardAction useWard wardChoices wardChoose', ward_fx: 'feedWardFx stepWardFx' }); }
 // <<< guet de nuit
+// >>> nuit et voleurs : listes ajoutées à part, pour ne pas heurter les lignes partagées (tools/addmod.mjs)
+CORE.push('light', 'locks', 'burglary'); ALL.push('light', 'locks', 'burglary', 'night_fx');
+Object.assign(EXPORTS, {
+  light: 'LIGHT MOON_FR moonPhase moonOf moonName daylight moonLight ambient isDark litOf stepLight lightAt visOf seeRange lightTorch',
+  locks: 'DOOR_LOCK CHEST_LOCK GATE_LOCK PICK lk mine doorLock chestLock gateLock pickChance pickLock bumpLocked stepLocks',
+  burglary: 'THIEF stepBurglary',
+  night_fx: 'feedNightFx stepNightFx' });
+// <<< nuit et voleurs
 const assert = (c, m) => { if (!c) throw new Error(m || 'assertion'); };
 async function test(name, fn) { try { await fn(); results.push([true, name]); } catch (e) { results.push([false, name, e && (e.stack || e.message) || String(e)]); } }
 const src = (m) => (globalThis.__readSrc ? globalThis.__readSrc(m) : fetch(SRC + m + '.js').then((r) => r.text()));
@@ -611,6 +619,7 @@ await test('Maisons visitables : porte, murs, meubles, gestes ; herses des porta
   for (let t = 0; t < 60; t++) { s.tick++; D.stepDoors(s); } assert(!D.isOpen(s, r.id), 'la porte se referme seule');
   const path = Co.pathTo(s, r.x, r.y, ox + r.d[0] * 2, oy + r.d[1] * 2); assert(path.length >= 3 && path.some((c) => c[0] === ix && c[1] === iy) && path.some((c) => c[0] === ox && c[1] === oy), 'trajet au tap par la porte');
   setNpc(s, p, { gridX: chest.cx + r.d[0], gridY: chest.cy + r.d[1] }); let it = U.findRoomAction(s, getNpc(s, p));
+  assert(it && it.sub === 'pick' && it.what === 'chest' && it.label === 'Fermé à clé' && !U.useRoom(s, p, it).ok, 'coffre de maison fermé à clé (locks.js)'); s.lk.c[r.id] = 1e9; it = U.findRoomAction(s, getNpc(s, p));
   assert(it && it.sub === 'chest' && it.label === 'Fouiller', 'coffre à portée');
   const w = spawn(s, { gridX: r.x, gridY: r.y, faction: 1, bitFlags: FL.CIVIL }); assert(!U.useRoom(s, p, it).ok, 'pas sous les yeux d\'un habitant');
   setNpc(s, w, { bitFlags: FL.CIVIL | FL.ALIVE | FL.ASLEEP }); const got = U.useRoom(s, p, it); assert(got.ok && got.box && got.box === U.roomChest(s, r.id) && got.box.n0 > 0, 'coffre ouvert');
@@ -618,7 +627,8 @@ await test('Maisons visitables : porte, murs, meubles, gestes ; herses des porta
   s.doors.ch = {}; assert(!Object.keys(U.roomChest(s, r.id).inv).length, 'vide après rechargement');
   setNpc(s, w, { gridX: bed[0], gridY: bed[1] }); setNpc(s, p, { gridX: r.x, gridY: r.y }); it = { kind: 'room', sub: 'bed', rid: r.id, x: bed[0], y: bed[1] };
   assert(U.useRoom(s, p, it).text === 'Le lit est occupé.', 'lit occupé');
-  setNpc(s, p, { gridX: ox, gridY: oy }); it = U.findRoomAction(s, getNpc(s, p)); assert(it.sub === 'door' && it.label === 'Ouvrir' && it.name === 'Maison' && U.useRoom(s, p, it).ok && D.isOpen(s, r.id), 'bouton Ouvrir sur le seuil');
+  setNpc(s, p, { gridX: ox, gridY: oy }); s.minute = 23 * 60; it = U.findRoomAction(s, getNpc(s, p)); assert(it.sub === 'pick' && it.what === 'door' && /Ferm/.test(U.useRoom(s, p, it).text), 'la nuit, la maison est fermée à clé (locks.js)');
+  s.minute = 12 * 60; it = U.findRoomAction(s, getNpc(s, p)); assert(it.sub === 'door' && it.label === 'Ouvrir' && it.name === 'Maison' && U.useRoom(s, p, it).ok && D.isOpen(s, r.id), 'bouton Ouvrir sur le seuil');
   const g = I.GATES[0]; setNpc(s, p, { gridX: Math.round(g.x) + 12, gridY: Math.round(g.y) }); for (let t = 0; t < 10; t++) { s.tick++; D.stepDoors(s); } assert(!D.isOpen(s, 'g' + g.id), 'herse baissée');
   setNpc(s, p, { gridX: Math.round(g.x) + 2, gridY: Math.round(g.y) }); for (let t = 0; t < 10; t++) { s.tick++; D.stepDoors(s); } assert(D.isOpen(s, 'g' + g.id), 'herse levée à l\'approche');
   setNpc(s, p, { gridX: Math.round(g.x) + 12, gridY: Math.round(g.y) }); for (let t = 0; t < 60; t++) { s.tick++; D.stepDoors(s); } assert(!D.isOpen(s, 'g' + g.id), 'elle retombe');
@@ -2575,6 +2585,85 @@ await test('Guet de nuit : quarts, postes, chemin de ronde, herses au couvre-feu
   const ch = IW.wardChoices(s, kp); assert(ch.some((o) => o.k === 'w_ask') && ch.some((o) => o.k === 'w_fund') && /guet/.test(IW.wardChoose(s, kp, 'w_ask').text), 'parler au garde du guet');
 });
 // <<< tests guet de nuit
+// >>> tests nuit et voleurs
+await test('Nuit et voleurs : vraie nuit (lune, torches, lanternes), témoins dans le noir, serrures et crochets, poternes, cambriolages des repaires', async () => {
+  const SC = await import(SRC + 'sim_core.js'), L = M.light, K = M.locks, B = M.burglary, U = M.room_use || await import(SRC + 'room_use.js'), D = M.doors, I = M.interiors, ST = M.settlement, R = M.repute, WG = M.ward_gate, IV = await import(SRC + 'inventory.js'), DI = await import(SRC + 'disciplines.js');
+  for (const m of ['light', 'locks', 'burglary']) assert(!/three|document\.|window\./.test(await src(m)), m + ' pur');
+  const s = createWorldState(7); M.collide.installCollide(s, M.grid.getCell); SC.populateWorld(s, { name: 'Rôdeur' }); SC.installSim(s);
+  const p = s.playerIdx, e = s.ext[p], tick = (n = 10) => { for (let k = 0; k < n; k++) { s.tick++; } };
+  // la nuit : lune (28 jours), nuages, chiffres de vue
+  s.minute = 12 * 60; assert(L.daylight(s) === 1 && L.ambient(s) === 1 && L.seeRange(10, 1) === 10, 'midi : tout se voit');
+  s.minute = 0; s.weather = 0; s.day = 22; const nm = L.ambient(s); s.day = 36; const fm = L.ambient(s); s.weather = 3; const st = L.ambient(s); s.weather = 0;
+  assert(L.moonOf({ day: 22 }) < 0.01 && L.moonOf({ day: 36 }) > 0.99 && nm < 0.06 && fm > 0.3 && st < fm, `nuit noire ${nm.toFixed(2)}, pleine lune ${fm.toFixed(2)}, orage ${st.toFixed(2)}`);
+  s.day = 22; assert(L.seeRange(9, nm) <= 3 && L.seeRange(9, fm) >= 4, 'sans lune on ne voit un homme qu\'à 2-3 cases');
+  const brum = ST.SETTLEMENTS.find((t) => t.name === 'Brumeval'), tw = brum.props.find((q) => q.k === 'torch_wall' || q.k === 'brazier_ruin');
+  assert(tw && L.lightAt(s, Math.round(tw.x), Math.round(tw.y)) > 0.5 && L.lightAt(s, -300, -300) < 0.06, 'torches des portes et braseros éclairent leur coin');
+  // torche : allumée, elle reste au sac ; soufflée, elle garde son reste ; brûlée, elle disparaît
+  e.inv.torch = 1; setNpc(s, p, { gridX: brum.x + 30, gridY: brum.y + 30 });
+  assert(IV.itemInfo('torch').use && IV.useItem(s, p, 'torch').ok && L.litOf(s, p) && e.inv.torch === 1, 'torche allumée');
+  s.tick += 10 - (s.tick % 10); L.stepLight(s); assert(s.lt.L.some((q) => q[4] === p) && L.visOf(s, p) === 1, 'on voit de loin qui porte une torche');
+  const civ = spawn(s, { gridX: brum.x + 34, gridY: brum.y + 30, faction: 1, bitFlags: FL.CIVIL, ageLife: 3 });
+  assert(R.witnesses(s, brum.x + 30, brum.y + 30).includes(civ), 'torche au poing : vu à 4 cases');
+  IV.useItem(s, p, 'torch'); assert(!L.litOf(s, p) && e.lt > 0 && e.inv.torch === 1, 'torche soufflée, reste gardé');
+  s.tick += 10 - (s.tick % 10); L.stepLight(s); assert(!R.witnesses(s, brum.x + 30, brum.y + 30).includes(civ), 'dans le noir, le même passant ne voit rien');
+  IV.useItem(s, p, 'torch'); e.lit = s.tick + 5; s.tick += 10; L.stepLight(s); assert(!L.litOf(s, p) && e.inv.torch === 0 && s.events.some((q) => q.t === 'light' && q.k === 'out' && q.burnt), 'torche brûlée jusqu\'au bout');
+  setNpc(s, civ, { bitFlags: FL.DEAD });
+  // serrures : maison fermée la nuit, ouverte de dedans ; crochet, Traque, porte qui cède
+  const r = I.ROOMS.find((q) => q.type === 'house' && q.in && !q.col && !s.domains.some((d) => d.room === q.id)), [ox, oy] = r.out;
+  setNpc(s, p, { gridX: ox, gridY: oy }); s.minute = 23 * 60;
+  assert(K.doorLock(s, r) === K.DOOR_LOCK.house && !K.doorLock(s, r, true) && D.bumpDoor(s, p, r.in[0] - ox, r.in[1] - oy) === null && !D.isOpen(s, r.id), 'fermée à clé : on bute');
+  assert(s.events.some((q) => q.t === 'lock' && q.k === 'locked' && q.id === r.id), 'le héros l\'apprend');
+  assert(/crochet/.test(K.pickLock(s, p, 'door', r.id).text), 'sans crochet, rien à faire');
+  e.inv.lockpick = 3; e.dx = [0, 0, 0, 0, 0, DI.xpFor(60), 0]; let got = null;
+  for (let k = 0; k < 20 && !(got && got.picked); k++) { s.tick += K.PICK.cd; got = K.pickLock(s, p, 'door', r.id); }
+  assert(got.picked && !K.doorLock(s, r) && D.bumpDoor(s, p, r.in[0] - ox, r.in[1] - oy) === r, 'crochetée : la porte s\'ouvre jusqu\'à l\'aube');
+  assert(DI.discLevel(s, p, DI.D.TRAQUE) >= 60, 'la Traque y gagne');
+  // geôle : apprenti maladroit, grincements, dormeur réveillé, « Au voleur ! » -> méfait connu du bourg
+  const jail = I.ROOMS.find((q) => q.type === 'prison' && q.in), slp = spawn(s, { gridX: jail.out[0] + 1, gridY: jail.out[1], faction: 1, bitFlags: FL.CIVIL | FL.ASLEEP, ageLife: 3 });
+  setNpc(s, p, { gridX: jail.out[0], gridY: jail.out[1] }); e.dx[DI.D.TRAQUE] = 0; let cry = -1, snaps = 0;
+  for (let k = 0; k < 60 && cry < 0; k++) { e.inv.lockpick = 2; s.tick += K.PICK.cd; const q = K.pickLock(s, p, 'door', jail.id); cry = q.cry; if (/casse/.test(q.text)) snaps++; }
+  assert(cry >= 0 && !(getNpc(s, slp).bitFlags & FL.ASLEEP) && s.soc.cr.some((c) => c.k === 'theft'), 'grincement : le dormeur s\'éveille, on crie au voleur, le méfait est connu');
+  // coffre : fermé, crocheté, fouillé
+  const rc = I.ROOMS.find((q) => q.type === 'manor' && q.in), ch = rc.items.find((q) => q.use === 'chest');
+  setNpc(s, p, { gridX: ch.cx + rc.d[0], gridY: ch.cy + rc.d[1] }); let it = U.findRoomAction(s, getNpc(s, p));
+  assert(it && it.sub === 'pick' && it.what === 'chest' && it.label === 'Crocheter le coffre' && K.chestLock(s, rc) === 3, 'coffre de la demeure : serrure 3');
+  e.dx[DI.D.TRAQUE] = DI.xpFor(90); e.inv.lockpick = 3; got = null;
+  for (let k = 0; k < 20 && !(got && got.picked); k++) { s.tick += K.PICK.cd; got = U.useRoom(s, p, it); }
+  it = U.findRoomAction(s, getNpc(s, p)); assert(got.picked && it.sub === 'chest', 'crocheté, il se fouille');
+  // poterne d'une ville close : crochetée la nuit, elle laisse passer
+  const g = I.GATES.find((q) => q.cells.length <= 2 && (ST.SETTLEMENTS[q.town].walls || []).length && WG.nightClosed(s, q.town));
+  assert(g, 'une poterne dans une ville close');
+  {
+    const t = ST.SETTLEMENTS[g.town], a = Math.atan2(g.y - t.y, g.x - t.x); setNpc(s, p, { gridX: Math.round(g.x + Math.cos(a) * 2), gridY: Math.round(g.y + Math.sin(a) * 2) });
+    assert(WG.gateShut(s, g, p) && WG.gateMenu(s, g).menu.some((o) => o.k === 'g_pick'), 'poterne barrée : on peut la crocheter');
+    got = null; for (let k = 0; k < 20 && !(got && got.picked); k++) { s.tick += K.PICK.cd; got = WG.gateChoose(s, g, 'g_pick'); }
+    assert(got.picked && !WG.gateShut(s, g, p), 'poterne crochetée : on passe');
+  }
+  // le héros dans la maison d'autrui la nuit, torche au poing : le dormeur s'éveille
+  const hr = I.ROOMS.find((q) => q.type === 'house' && q.in && q !== r && I.roomSpots(q, 'bed').length), bd = I.roomSpots(hr, 'bed')[0];
+  const sl2 = spawn(s, { gridX: bd[0], gridY: bd[1], faction: 1, bitFlags: FL.CIVIL | FL.ASLEEP, ageLife: 3 }); setNpc(s, p, { gridX: hr.x, gridY: hr.y, posture: 0 });
+  e.inv.torch = 1; IV.useItem(s, p, 'torch'); let woke = 0;
+  for (let k = 0; k < 40 && !woke; k++) { s.tick += 10 - (s.tick % 10); woke = K.stepLocks(s); }
+  assert(woke && !(getNpc(s, sl2).bitFlags & FL.ASLEEP), 'torche dans la chambre : le dormeur se réveille');
+  IV.useItem(s, p, 'torch');
+  // cambriolages : un repaire vivant, une nuit noire ; loin du héros, la nuit se joue en un tirage
+  const al = []; setNpc(s, p, { gridX: -400, gridY: -400 }); s.day = 22; s.weather = 0; let res = null;
+  for (let n = 0; n < 12 && !(res && res !== 'foiled'); n++) for (let h = 1; h < 4; h++) { s.minute = h * 60 + 5; s.tick += 10 - (s.tick % 10); res = B.stepBurglary(s, (...a) => al.push(a)) || res; if (res && res !== 'foiled') break; if (h === 3) { s.day += 28; s.wd.tf.d = {}; } }
+  const ev = s.events.find((q) => q.t === 'ward' && (q.k === 'burgled' || q.k === 'thief'));
+  assert(ev && B.stepBurglary.lastOf(s, ev.p) && B.stepBurglary.lastOf(s, ev.p)[1] === ev.rid, 'un voleur a frappé : ' + res);
+  if (ev.k === 'burgled') assert(s.settings.rooms.includes(ev.rid) && (s.ext[ev.idx].inv.lockpick | 0) >= 0, 'maison vidée, le butin est sur le voleur');
+  // près du héros : le voleur vient vraiment, discret (il ne cherche pas querelle au héros)
+  const tg = I.roomById(ev.rid), T = s.wd.tf; T.d = {}; T.k = -1; setNpc(s, p, { gridX: tg.out[0] + 14, gridY: tg.out[1] }); s.settings.rooms = []; s.day += 28; s.minute = 2 * 60;
+  let live = null; for (let n = 0; n < 12 && live !== 'live'; n++) { s.tick += 10 - (s.tick % 10); live = B.stepBurglary(s, (...a) => al.push(a)); if (live !== 'live') { s.day += 28; T.d = {}; T.k = -1; } }
+  assert(live === 'live', 'près du héros, le voleur vient en personne');
+  {
+    const a = T.a, th = getNpc(s, a.i), ro = I.roomById(a.rid).out; assert(s.ext[a.i].calm > s.tick && s.wd.rally[a.i].x === ro[0] && Math.max(Math.abs(th.gridX - ro[0]), Math.abs(th.gridY - ro[1])) <= 10, 'le voleur rôde près de la porte, sans chercher querelle au héros');
+    setNpc(s, a.i, { gridX: ro[0], gridY: ro[1] }); s.ext[a.i].dx = [0, 0, 0, 0, 0, DI.xpFor(95), 0];
+    for (let k = 0; k < 60 && T.a && T.a.st !== 'flee'; k++) { s.tick += 10 - (s.tick % 10); delete s.wd.al[I.roomById(a.rid).town]; B.stepBurglary(s, (...q) => al.push(q)); s.tick += 10; }
+    assert(!T.a || T.a.st === 'flee', 'crochetée, vidée, il repart : ' + (T.a && T.a.st));
+  }
+});
+// <<< tests nuit et voleurs
 const ok = results.filter((r) => r[0]).length;
 const lines = results.map((r) => (r[0] ? '✅ ' : '❌ ') + r[1] + (r[2] ? '\n   ' + r[2] : ''));
 globalThis.__RESULTS__ = { ok, total: results.length, lines };

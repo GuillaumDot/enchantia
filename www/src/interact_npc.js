@@ -27,7 +27,7 @@ const ABOUT = { guard: 'Je garde la route. Les brigands n\'aiment pas ma lance.'
   scout: 'Je cartographie les bois pour le bailli.', child: 'Maman dit que je ne dois pas parler aux étrangers !' };
 export const LINES = ['Halte, étranger. On ne traîne pas ici après la brune.', 'Garde ta lame au fourreau et on restera amis.', 'Les loups descendent quand la neige arrive.',
   'Il paraît qu\'une crypte s\'est ouverte au nord. Moi, j\'irai pas.', 'La milice a pendu deux braconniers hier.'];
-const STOCK = { merchant: { bread: 6, bandage: 4, torch: 3, rope: 3, arrow: 20, ale: 4 }, smith: { dagger_iron: 1, helm_cap: 1, arrow: 10, tourniquet: 2 },
+const STOCK = { merchant: { bread: 6, bandage: 4, torch: 3, rope: 3, arrow: 20, ale: 4 }, smith: { dagger_iron: 1, helm_cap: 1, arrow: 10, tourniquet: 2, lockpick: 1 },
   farmer: { bread: 4, wheat: 6, milk: 3, honey: 2 }, hunter: { meat: 4, arrow: 15, hide: 2, pelt: 1 }, priest: { bandage: 4, herb: 3, tourniquet: 1 } };
 const HIRE = { guard: 40, hunter: 30, scout: 30, wanderer: 20, beggar: 5, farmer: 15 };
 const GIFTS = ['honey', 'berries', 'bread', 'ale', 'wine', 'pelt', 'herb', 'mushroom'];

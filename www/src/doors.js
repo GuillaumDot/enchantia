@@ -41,7 +41,7 @@ export function bumpDoor(s, idx, dx, dy) {
   for (const [cx, cy] of [[dx, dy], [dx, 0], [0, dy]]) {
     if ((!cx && !cy) || (cx && cy)) continue;
     const r = doorLink(x0, y0, x0 + cx, y0 + cy);
-    if (r && !isOpen(s, r.id) && mayEnter(s, idx)) { setDoor(s, r.id, true, r.in[0], r.in[1]); return r; }
+    if (r && !isOpen(s, r.id) && mayEnter(s, idx)) { if (bumpDoor.locked && bumpDoor.locked(s, r, idx, x0, y0)) return null; setDoor(s, r.id, true, r.in[0], r.in[1]); return r; } // fermée à clé la nuit (locks.js)
   }
   return null;
 }

@@ -29,7 +29,10 @@ import { useEnv } from './interact_env.js';
 import { healBodies } from './combat_body.js';
 import { chemStep } from './combat_chem.js';
 import { stepGroundDay } from './ground.js';
-import { installWard, stepWard } from './ward_watch.js';
+import { installWard, stepWard, raiseAlarm } from './ward_watch.js';
+import { stepLight } from './light.js';
+import { stepLocks } from './locks.js';
+import { stepBurglary } from './burglary.js';
 import { stepWardDay } from './ward.js';
 
 const FL = MATH_CAPS.FLAGS, N = {};
@@ -75,7 +78,7 @@ export function simTick(s) {
   if (clk === 2) simDay(s);
   if (clk && s.minute % 10 === 0) stepAmbientLife(s, 10);
   stepNeeds.clock(s, clk); stepVitals(s, clk); // besoins des habitants (needs.js) ; loi du corps pour tous, héros compris (body.js, rest.js)
-  stepSociety(s, clk); stepWorld(s, clk); stepReactions(s); stepEcoHunt(s); stepNpcRoutines(s); stepCompanions(s); stepWard(s); // réactions au danger, chasse et fuite des bêtes, routines PNJ, compagnons, guet (rondes, alertes)
+  stepSociety(s, clk); stepWorld(s, clk); stepReactions(s); stepEcoHunt(s); stepNpcRoutines(s); stepCompanions(s); stepWard(s); stepLight(s); stepLocks(s); stepBurglary(s, raiseAlarm); // réactions au danger, chasse et fuite des bêtes, routines PNJ, compagnons, guet (rondes, alertes), lumières de la nuit, dormeurs qu'on réveille, voleurs des repaires
   if (clk && !s.combat) chemStep(s); // huile, feu, vapeur, sang : le sol vit et s'efface (combat_chem.js ; en combat, un pas par tour de table)
   return clk;
 }

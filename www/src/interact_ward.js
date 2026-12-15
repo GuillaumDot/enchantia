@@ -8,6 +8,7 @@ import { wd, wardOf, wardState, placeById, WARD, LEVEL_FR, UPGRADE_FR, fundWard,
 import { postsOf } from './ward_posts.js';
 import { upOf, goUp, goDown } from './ward_wall.js';
 import { sightOf } from './ward_watch.js';
+import { visOf, seeRange, moonOf } from './light.js';
 import { shutGateNear, gateMenu, gateChoose } from './ward_gate.js';
 import { GATES } from './interiors.js';
 import { revealFog } from './explore.js';
@@ -51,16 +52,16 @@ export function findWardAction(s, p) {
 
 // Ce qu'on voit d'en haut : bêtes et brigands à portée de vue (quelques lignes), et la carte se dévoile.
 function lookOut(s, p, id, up) {
-  const R = sightOf(s, id, up) + 4, seen = {};
+  const R = sightOf(s, id, up) + 4, seen = {}; // d'en haut, la nuit, on ne distingue que ce qui est éclairé (light.js)
   revealFog(s, p.gridX, p.gridY, R + 6);
   for (let j = 0; j < s.npcCount; j++) {
     if (j === s.playerIdx) continue;
-    const n = getNpc(s, j, N); if (!(n.bitFlags & FL.ALIVE) || cheb(n, p.gridX, p.gridY) > R) continue;
+    const n = getNpc(s, j, N); if (!(n.bitFlags & FL.ALIVE) || cheb(n, p.gridX, p.gridY) > seeRange(R, visOf(s, j))) continue;
     const k = n.bitFlags & FL.HOSTILE && !(n.bitFlags & FL.BEAST) ? 'brigand' : isPredator(n, s.ext[j]) ? ['loup', '', 'ours', ''][n.beastVar & 3] : '';
     if (!k) continue; const d = dirOf(n.gridX - p.gridX, n.gridY - p.gridY), key = k + '|' + d; seen[key] = (seen[key] | 0) + 1;
   }
   const lines = Object.keys(seen).map((key) => { const [k, d] = key.split('|'), c = seen[key]; return `${c > 1 ? c + ' ' + k + 's' : 'un ' + k} ${d}`; });
-  return lines.length ? `Tu repères ${lines.slice(0, 4).join(', ')}.` : night(s) ? 'Rien ne bouge dans la nuit, à portée de lanterne.' : 'Rien d\'inquiétant à l\'horizon.';
+  return lines.length ? `Tu repères ${lines.slice(0, 4).join(', ')}.` : night(s) ? `Rien ne bouge dans la nuit${moonOf(s) > 0.6 ? ', sous la lune' : ' noire'}, à portée de lanterne.` : 'Rien d\'inquiétant à l\'horizon.';
 }
 
 // Exécute le geste -> { ok, text }.
@@ -95,7 +96,9 @@ export function wardChoose(s, i, k) {
   const e = s.ext[i], id = e.town, w = wardOf(s, id), st = wardState(s, id), t = placeById(id);
   if (k === 'w_ask') {
     const q = ['la première veille', 'la seconde veille', 'la garde de jour'][e.qt] || 'la veille', last = st.d && s.day - st.d <= 3 ? ` On a sonné l'alerte ${s.day === st.d ? 'cette nuit' : 'il y a ' + (s.day - st.d) + ' jours'}.` : '';
-    return { text: `${placeName(id)} a ${LEVEL_FR[w.lvl]}. Je prends ${q}.${w.bar ? ` Les portes ferment à ${WARD.curfew} h, jusqu'à l'aube.` : ''}${w.u ? ` On a ${UPGRADE_FR.slice(1, w.u + 1).join(', ')}.` : ''}${last}${t && t.walls && t.walls.length ? ' Rien ne passe le rempart sans qu\'on le voie.' : ''}` };
+    const b = s.w && s.w.bg && s.w.bg[id], ago = b ? s.day - b[0] : 9, when = ago <= 0 ? 'cette nuit' : ago === 1 ? 'la nuit dernière' : `il y a ${ago} nuits`; // cambriolage (burglary.js)
+    const thief = ago <= 4 ? (b[2] ? ` On a surpris un voleur des repaires ${when}.` : ` Un voleur a forcé une maison ${when}. On double les rondes.`) : '';
+    return { text: `${placeName(id)} a ${LEVEL_FR[w.lvl]}. Je prends ${q}.${w.bar ? ` Les portes ferment à ${WARD.curfew} h, jusqu'à l'aube.` : ''}${w.u ? ` On a ${UPGRADE_FR.slice(1, w.u + 1).join(', ')}.` : ''}${last}${thief}${t && t.walls && t.walls.length ? ' Rien ne passe le rempart sans qu\'on le voie.' : ''}` };
   }
   if (k === 'w_fund') { const r = fundWard(s, id); if (r.ok) addRepute(s, id, 4, 0); return { text: r.ok ? `${r.text} Merci pour le bourg.` : r.text }; }
   const L = soc(s).law[id], sd = standing(s, id);

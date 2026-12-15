@@ -8,6 +8,7 @@ import { getNpc, setNpc } from './state.js';
 import { GATES, gateAt } from './interiors.js';
 import { wd, wardOf, WARD, onWatch, dozing, placeById } from './ward.js';
 import { soc, standing } from './repute.js';
+import { gateLock, pickLock, bumpLocked } from './locks.js';
 
 const FL = MATH_CAPS.FLAGS, N = {}, G = {}, H = {}, OPEN = 60; // H : le héros, à part (keeperOf réécrit N) // la herse levée pour le héros : 6 s
 export const TOLL = Object.freeze({ city: 3, town: 2, fort: 2, bribe: 12, hated: 20 });
@@ -21,7 +22,7 @@ export function nightClosed(s, id) {
 
 // La herse g reste-t-elle baissée devant l'être j ? (doors.stepDoors : la herse ne se lève que pour qui peut passer)
 export function gateShut(s, g, j) {
-  if (!nightClosed(s, g.town) || (s.wd && s.wd.open[g.id] > s.tick)) return false;
+  if (!nightClosed(s, g.town) || (s.wd && s.wd.open[g.id] > s.tick) || (s.lk && s.lk.g[g.id] > s.tick)) return false; // poterne crochetée (locks.js)
   const n = getNpc(s, j, N), e = s.ext[j];
   if (j === s.playerIdx || (e && (e.follow || e.tamed))) return true;
   if (n.bitFlags & (FL.HOSTILE | FL.BEAST)) return true;
@@ -63,8 +64,9 @@ function open(s, g, by) { wd(s).open[g.id] = s.tick + OPEN; s.events.push({ t: '
 // Menu « Appeler le guet » : { text, menu } selon qui répond et ce qu'on sait du héros.
 export function gateMenu(s, g) {
   const k = keeperOf(s, g), p = getNpc(s, s.playerIdx, H), t = placeById(g.town);
-  if (k < 0) return { text: g.cells.length <= 2 ? 'La poterne est barrée de l\'intérieur. Personne ne veille ici.' : 'Personne ne répond derrière la herse.', menu: [{ k: 'g_bang', label: 'Cogner plus fort' }, { k: 'g_leave', label: 'Attendre l\'aube' }] };
-  if (dozing(s, k) || getNpc(s, k, G).bitFlags & FL.ASLEEP) return { text: 'On entend ronfler derrière la herse.', menu: [{ k: 'g_bang', label: 'Cogner plus fort' }, { k: 'g_leave', label: 'Laisser dormir' }] };
+  const pick = gateLock(s, g) && !inside(g, p.gridX, p.gridY) ? [{ k: 'g_pick', label: bumpLocked.has(s, s.playerIdx) ? 'Crocheter la serrure de la poterne' : 'Crocheter (il faut un crochet)', off: !bumpLocked.has(s, s.playerIdx) }] : []; // locks.js
+  if (k < 0) return { text: g.cells.length <= 2 ? 'La poterne est barrée de l\'intérieur. Personne ne veille ici.' : 'Personne ne répond derrière la herse.', menu: [...pick, { k: 'g_bang', label: 'Cogner plus fort' }, { k: 'g_leave', label: 'Attendre l\'aube' }] };
+  if (dozing(s, k) || getNpc(s, k, G).bitFlags & FL.ASLEEP) return { text: 'On entend ronfler derrière la herse.', menu: [...pick, { k: 'g_bang', label: 'Cogner plus fort' }, { k: 'g_leave', label: 'Laisser dormir' }] };
   if (inside(g, p.gridX, p.gridY)) return { text: '« Tu sors à cette heure ? Fais vite, je ne relève pas la herse deux fois. »', menu: [{ k: 'g_out', label: 'Sortir' }, { k: 'g_leave', label: 'Rester' }] };
   const L = soc(s).law[g.town], wanted = !!(L && (L[0] >= 2 || L[3] >= s.day)), st = standing(s, g.town), w = wardOf(s, g.town);
   const toll = st === 'liked' || st === 'honored' ? 0 : st === 'hated' ? TOLL.hated : TOLL[w.kind] || 2;
@@ -80,6 +82,11 @@ export function gateMenu(s, g) {
 export function gateChoose(s, g, k) {
   const m = gateMenu(s, g), kp = keeperOf(s, g), p = getNpc(s, s.playerIdx, H);
   if (k === 'g_leave') return { ok: false, text: 'Tu t\'éloignes de la herse.' };
+  if (k === 'g_pick') { // poterne crochetée : elle reste entrouverte jusqu'à l'aube, sans un bruit de treuil
+    if (m.menu.every((o) => o.k !== 'g_pick')) return { ok: false, text: 'Rien à crocheter ici.' };
+    const r = pickLock(s, s.playerIdx, 'gate', g.id); if (r.picked) wd(s).open[g.id] = s.tick + OPEN * 2;
+    return r;
+  }
   if (k === 'g_bang') {
     if (kp >= 0) { const W = wd(s); delete W.doze[kp]; const n = getNpc(s, kp, G); setNpc(s, kp, { bitFlags: n.bitFlags & ~FL.ASLEEP }); s.events.push({ t: 'ward', k: 'woken', idx: kp, p: g.town, tick: s.tick }); return { ok: false, text: '« Hein ? Qui… Qui va là ? » Le guetteur s\'est réveillé en sursaut.' }; }
     return { ok: false, text: 'Tes coups résonnent dans la nuit. Rien.' };

@@ -1,0 +1,65 @@
+// www/src/night_fx.js — Mise en scène de la nuit noire et des voleurs (light.js, locks.js, burglary.js). Par frame : les flammes
+// que l'on porte (torche du héros dans la main droite, torches des autres, lanternes des guetteurs, braseros des postes) vont dans
+// ctx.lamps (gfx_fire : flamme + lumière ; gfx_lighting : la torche du héros devient sa lumière). Événements : torche qui
+// s'embrase ou s'éteint, porte fermée à clé, crochet qui grince ou casse, « Au voleur ! », dormeur qui sursaute, cambriolage
+// appris au matin. Un conseil, une fois par nuit noire, si l'on a une torche au sac. Aucun état de jeu.
+import { getNpc } from './state.js';
+import { showBark } from './npc_barks.js';
+import { playAt } from './audio.js';
+import { litOf, ambient, moonName } from './light.js';
+import { placeName } from './repute.js';
+import { roomById } from './interiors.js';
+import { SETTLEMENTS } from './settlement.js';
+
+const N = {}, CELL = 2, MAXL = 12;
+const SAY = { cry: ['Au voleur !', 'Au voleur ! À la garde !', 'Qui est là ?! Au voleur !', 'Ma maison ! Au voleur !'],
+  woken: ['Hein ? Qui est là ?', 'Qu… qu\'est-ce que… ?', 'J\'ai entendu quelque chose…', 'C\'est toi, Marthe ?'] };
+
+const meshOf = (app, s, i) => (i >= 0 && i < s.npcCount ? app.ctx.entityMeshes.get(getNpc(s, i, N).entityId) : null);
+function say(app, s, i, pool, hostile = false) {
+  const m = meshOf(app, s, i); if (!m || !m.visible || !app.ctx.barks) return;
+  showBark(app.ctx.barks, m, pool[(i + s.tick) % pool.length], hostile); m.userData.talkT = 2;
+}
+function toast(app, msg) {
+  const t = app.hud && app.hud.toast; if (!t) return;
+  t.textContent = msg; t.classList.add('on'); clearTimeout(app.ntT); app.ntT = setTimeout(() => t.classList.remove('on'), 3600);
+}
+const near = (s, x, y, r) => { const p = getNpc(s, s.playerIdx, N); return Math.max(Math.abs(p.gridX - x), Math.abs(p.gridY - y)) <= r; };
+
+export function feedNightFx(app, ev) {
+  const s = app.state; if (!s || !app.ctx || typeof document === 'undefined') return;
+  for (const e of ev) {
+    if (e.t === 'light') {
+      if (e.k === 'on') playAt('syn_ignite', e.x * CELL, 1.4, e.y * CELL, 0.6);
+      else if (e.idx === s.playerIdx && e.k === 'out') toast(app, e.burnt ? 'Ta torche s\'est consumée.' : 'Ta torche s\'éteint.');
+    } else if (e.t === 'lock') {
+      const me = e.idx === s.playerIdx;
+      if (e.k === 'locked' && me) toast(app, e.pick ? 'Fermé à clé pour la nuit. Crocheter : bouton d\'action.' : 'Fermé à clé pour la nuit. Il faudrait un crochet.');
+      else if (e.k === 'picked' && near(s, e.x, e.y, 12)) playAt('door_creak', e.x * CELL, 1, e.y * CELL, 0.35, 1.3);
+      else if (e.k === 'fail' && near(s, e.x, e.y, 12)) playAt(e.snap ? 'syn_sting' : 'syn_equip_metal', e.x * CELL, 1, e.y * CELL, 0.45, e.snap ? 1.6 : 1.9);
+      else if (e.k === 'cry') { say(app, s, e.idx, SAY.cry, true); if (e.tg === s.playerIdx) toast(app, '⚠ « Au voleur ! » On t\'a vu.'); }
+      else if (e.k === 'woken') say(app, s, e.idx, SAY.woken);
+    } else if (e.t === 'ward' && (e.k === 'burgled' || e.k === 'thief')) {
+      const t = SETTLEMENTS[e.p], r = roomById(e.rid); if (!t || !near(s, t.x, t.y, (t.r | 0) + 20)) continue;
+      toast(app, e.k === 'thief' ? `Le guet de ${placeName(e.p)} a surpris un voleur.` : `On a forcé ${r ? (r.name === 'Demeure' ? 'la Demeure' : 'une ' + r.name.toLowerCase()) : 'une maison'} à ${placeName(e.p)} cette nuit.`);
+    }
+  }
+}
+
+// Par frame : ctx.lamps [x, y, z, échelle] — la torche du héros d'abord (ctx.lampHero), puis les autres flammes proches.
+export function stepNightFx(app) {
+  const s = app.state, ctx = app.ctx; if (!s || !ctx || !ctx.entityMeshes || s.playerIdx < 0) return;
+  const lp = ctx.lamps || (ctx.lamps = new Float32Array(MAXL * 4)); let n = 0;
+  const put = (x, y, z, k) => { if (n < MAXL) { lp[n * 4] = x; lp[n * 4 + 1] = y; lp[n * 4 + 2] = z; lp[n * 4 + 3] = k; n++; } };
+  const carry = (i, up, side, k) => { const m = meshOf(app, s, i); if (!m || !m.visible) return false; const a = m.rotation.y, c = Math.cos(a), sn = Math.sin(a); put(m.position.x + c * side + sn * 0.22, m.position.y + up + (m.userData.lift || 0), m.position.z - sn * side + c * 0.22, k); return true; };
+  ctx.lampHero = litOf(s, s.playerIdx) && carry(s.playerIdx, 1.55, -0.32, 0.26) ? 1 : 0;
+  const L = s.lt ? s.lt.L : [];
+  for (const l of L) {
+    if (l[4] === s.playerIdx || l[2] === 5) continue; // le héros déjà fait ; les feux de camp ont leur modèle (render3d)
+    if (l[4] >= 0) { if (!carry(l[4], litOf(s, l[4]) ? 1.55 : 1.05, -0.34, litOf(s, l[4]) ? 0.26 : 0.16)) continue; } // torche levée ou lanterne au poing
+    else put(l[0] * CELL, (ctx.hmap ? ctx.hmap[((l[1] & 63) << 6) | (l[0] & 63)] : 0.5) + 1.1, l[1] * CELL, 0.55); // brasero du poste
+  }
+  ctx.lampCount = n;
+  const dark = ambient(s) < 0.12, F = app.ntfx || (app.ntfx = { d: -1 }), nk = s.day - (s.minute < 720 ? 1 : 0); // conseil : une fois par nuit noire, torche au sac
+  if (dark && F.d !== nk && !litOf(s, s.playerIdx) && ((s.ext[s.playerIdx] || {}).inv || {}).torch > 0) { F.d = nk; toast(app, `Nuit noire (${moonName(s)}). Une torche ? Sac -> Allumer. On te verra de loin.`); }
+}

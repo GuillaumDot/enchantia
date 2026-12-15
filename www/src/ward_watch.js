@@ -7,27 +7,42 @@
 import { MATH_CAPS } from './data_world.js';
 import { getNpc, setNpc, hash2D } from './state.js';
 import { wd, wardOf, placeById, WARD, onWatch, dozing, night, raiseWard, assignWatch } from './ward.js';
-import { postOf } from './ward_posts.js';
+import { postOf, postsOf } from './ward_posts.js';
 import { upOf, goUp, installWalls, stepWalls } from './ward_wall.js';
 import { gateShut } from './ward_gate.js';
-import { stepDoors } from './doors.js';
+import { stepDoors, bumpDoor } from './doors.js';
+import { bumpLocked } from './locks.js';
 import { isPredator } from './beast_mood.js';
 import { strike } from './eco_hunt.js';
 import { REACT } from './npc_react.js';
 import { inParty } from './relations.js';
 import { ST, THREAT } from './threat.js';
+import { visOf, seeRange, LIGHT } from './light.js';
 
 const FL = MATH_CAPS.FLAGS, N = {}, O = {}, T = {}, P = {}, NEAR = MATH_CAPS.NEAR_M / MATH_CAPS.CELL_M, HIDE = [0, 3, 4], POP = 16;
 const cheb = (a, b) => Math.max(Math.abs(a.gridX - b.gridX), Math.abs(a.gridY - b.gridY));
 const awake = (n) => (n.bitFlags & (FL.ALIVE | FL.ASLEEP | FL.DEAD)) === FL.ALIVE;
 
-// Portée de vue d'un guetteur (cases). up : 1 chemin de ronde, -1 tour de guet.
+// Portée de vue d'un guetteur en pleine lumière (cases). up : 1 chemin de ronde, -1 tour de guet. La nuit, ce qu'il voit vraiment
+// dépend de la lumière où se tient l'autre (light.js seeRange) : lune, torches, braseros des postes, lanterne qu'il porte.
 export function sightOf(s, id, up = 0) {
   const w = wardOf(s, id);
-  let r = WARD.see + (up < 0 ? WARD.tower : up ? WARD.wall : 0) + (w.u >= 1 && night(s) ? WARD.light : 0) + (w.u >= 2 ? 1 : 0) + Math.floor(w.v / 40); // braseros la nuit, chiens qui flairent
-  if (!night(s)) r += WARD.day;
+  let r = WARD.see + WARD.day + (up < 0 ? WARD.tower : up ? WARD.wall : 0) + (w.u >= 2 ? 1 : 0) + Math.floor(w.v / 40); // chiens qui flairent, vigilance
   if (s.weather >= 1 && s.weather <= 3) r -= WARD.fog;
   return Math.max(3, r);
+}
+// Lumières du guet (pour light.js) : lanterne de chaque guetteur de faction la nuit (pas les sentinelles des brigands, qui guettent
+// dans le noir) ; braseros aux portes et aux tours d'un lieu qui s'en est payé (renfort 1).
+function lampsOf(s, eyes) {
+  if (!night(s)) return null;
+  const out = [], done = {};
+  for (const i of eyes) {
+    const n = getNpc(s, i, O), id = s.ext[i].town; if (n.bitFlags & FL.HOSTILE) continue;
+    out.push([n.gridX, n.gridY, LIGHT.lamp[0], LIGHT.lamp[1], i]);
+    if (done[id] || wardOf(s, id).u < 1) continue; done[id] = 1;
+    for (const q of postsOf(s, id).posts) if (q.k === 'gate' || q.k === 'tower' || q.k === 'fire') out.push([q.x, q.y, LIGHT.post[0], LIGHT.post[1], -1]);
+  }
+  return out;
 }
 
 // Ce que le guet d'un bourg tient pour une menace : brigand éveillé, prédateur affamé ou qui serre de près. Les brigands, eux, ne
@@ -108,6 +123,7 @@ export function stepWatch(s) {
       eyes.push(i);
     }
   }
+  s.lamps = lampsOf(s, eyes);
   if (!eyes.length) return 0;
   const dv = s.dv, HB = FL.HOSTILE | FL.BEAST, AW = FL.ALIVE | FL.ASLEEP | FL.DEAD; // lecture brute : drapeaux et case, sans décoder la fiche
   for (let j = 0; j < s.npcCount; j++) {
@@ -118,16 +134,16 @@ export function stepWatch(s) {
     const n = getNpc(s, i, N), e = s.ext[i], id = e.town, u = upOf(s, i), R = sightOf(s, id, u ? (u.k < 0 ? -1 : 1) : 0), camp = n.bitFlags & FL.HOSTILE;
     if (camp) { // sentinelle : le héros, s'il se laisse voir (accroupi, couché, dans le dos : moins loin)
       const d = cheb(n, p), r = s.rt && s.rt[i], back = r && r.face && ((p.gridX - n.gridX) * (r.fx - n.gridX) + (p.gridY - n.gridY) * (r.fy - n.gridY)) < 0;
-      const Rh = Math.max(1, R - HIDE[p.posture % 3] - (back ? 3 : 0));
+      const Rh = Math.max(1, seeRange(R, visOf(s, s.playerIdx)) - HIDE[p.posture % 3] - (back ? 3 : 0)); // dans le noir, il faut presque lui marcher dessus
       if (d <= Rh && p.bitFlags & FL.ALIVE) W.sus[i] = Math.min(1, (W.sus[i] || 0) + (d <= 2 ? 1 : 1.6 / d));
       else if (W.sus[i]) W.sus[i] = Math.max(0, W.sus[i] - 0.25);
       if (W.sus[i] >= 1 && !(W.al[id] > s.tick)) { (s.th || (s.th = {}))[i] = { st: ST.ALERT, sus: 1, t: THREAT.warnS }; raiseAlarm(s, id, i, s.playerIdx, 'hero'); }
       else if (W.sus[i] >= 0.5 && !W.ch) { W.ch = 1; s.events.push({ t: 'ward', k: 'doubt', idx: i, p: id, tick: s.tick }); }
       continue;
     }
-    for (const j of foes) { const q = getNpc(s, j, T), d = cheb(n, q); if (d > R) continue; const what = menace(s, j, q, d, R); if (what) { raiseAlarm(s, id, i, j, what); break; } }
+    for (const j of foes) { const q = getNpc(s, j, T), d = cheb(n, q); if (d > R || d > seeRange(R, visOf(s, j))) continue; const what = menace(s, j, q, d, R); if (what) { raiseAlarm(s, id, i, j, what); break; } }
     if (u && W.al[id] > s.tick && (s.tick + i * 3) % WARD.shotT < 10) shoot(s, i, id, foes);
-    if (night(s) && !(W.al[id] > s.tick) && cheb(n, p) <= Math.min(R, 6) && !(W.ck && W.ck[id] > s.tick)) { (W.ck || (W.ck = {}))[id] = s.tick + 600; s.events.push({ t: 'ward', k: 'challenge', idx: i, p: id, tick: s.tick }); } // un seul « Qui va là ? » par lieu et par heure
+    if (night(s) && !(W.al[id] > s.tick) && cheb(n, p) <= Math.min(seeRange(R, visOf(s, s.playerIdx)), 6) && !(W.ck && W.ck[id] > s.tick)) { (W.ck || (W.ck = {}))[id] = s.tick + 600; s.events.push({ t: 'ward', k: 'challenge', idx: i, p: id, tick: s.tick }); } // un seul « Qui va là ? » par lieu et par heure
   }
   if (W.ch && !eyes.some((i) => W.sus[i] >= 0.5)) W.ch = 0;
   return eyes.length;
@@ -135,7 +151,7 @@ export function stepWatch(s) {
 
 // Branche le guet sur l'état (monde neuf ou rechargé, après installCollide et le peuplement) : quarts, chemin de ronde, herses.
 export function installWard(s) {
-  assignWatch(s); installWalls(s); stepDoors.shut = gateShut;
+  assignWatch(s); installWalls(s); stepDoors.shut = gateShut; bumpDoor.locked = bumpLocked; // herses closes, portes fermées à clé la nuit (locks.js)
   return s;
 }
 // À chaque pas de simulation : la ronde sur les murs, puis (une fois par seconde) les yeux du guet.
