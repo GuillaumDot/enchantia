@@ -29,11 +29,11 @@ export function synthKit(A, dest, p = 1) { // trousse de synthèse liée à une 
       s.connect(f); f.connect(env(c, dest, t, dur, vol * Math.min(4, Math.max(1, Math.sqrt(2500 * q / freq))), dur * att)); s.start(t, rnd() * 0.8); s.stop(t + dur + 0.05);
     },
     voc(t, dur, f0, f1, vol, fm1, fm2, trem = 0, hz = 6) { // voix : dent de scie -> 2 formants en parallèle, trémolo (0..1) à hz
-      const o = c.createOscillator(), g = c.createGain(), a = Math.min(0.07, dur * 0.3); o.type = 'sawtooth';
+      const o = c.createOscillator(), g = c.createGain(), mix = c.createGain(), a = Math.min(0.07, dur * 0.3); o.type = 'sawtooth'; mix.connect(g);
       o.frequency.setValueAtTime(Math.max(20, f0), t); o.frequency.linearRampToValueAtTime(Math.max(20, f1), t + dur);
       g.gain.setValueAtTime(0.0001, t); g.gain.linearRampToValueAtTime(vol, t + a); g.gain.setValueAtTime(vol, t + dur * 0.7); g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
-      for (const [fm, k] of [[fm1, 1], [fm2, 0.6]]) { const b = c.createBiquadFilter(), bg = c.createGain(); b.type = 'bandpass'; b.frequency.value = fm; b.Q.value = 4.5; bg.gain.value = k * 2.2; o.connect(b); b.connect(bg); bg.connect(g); }
-      if (trem) { const l = c.createOscillator(), lg = c.createGain(); l.frequency.value = hz; lg.gain.value = vol * trem * 0.5; l.connect(lg); lg.connect(g.gain); l.start(t); l.stop(t + dur + 0.05); }
+      for (const [fm, k] of [[fm1, 1], [fm2, 0.6]]) { const b = c.createBiquadFilter(), bg = c.createGain(); b.type = 'bandpass'; b.frequency.value = fm; b.Q.value = 4.5; bg.gain.value = k * 2.2; o.connect(b); b.connect(bg); bg.connect(mix); }
+      if (trem) { const l = c.createOscillator(), lg = c.createGain(); l.frequency.value = hz; lg.gain.value = trem * 0.5; mix.gain.value = 1 - trem * 0.5; l.connect(lg); lg.connect(mix.gain); l.start(t); l.stop(t + dur + 0.05); }
       g.connect(dest); o.start(t); o.stop(t + dur + 0.05);
     } };
   return K;

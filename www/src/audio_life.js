@@ -95,14 +95,14 @@ export function stepLifeAudio(app, A, play, dt) {
     const u = m.userData, n = getNpc(s, i, N);
     if (u.hide || !(n.bitFlags & 1) || n.bitFlags & 4) { L.next.delete(i); continue; } // caché, mort ou en combat
     const eco = s.eco && s.eco[i] ? s.eco[i].st : '', was = L.eco.get(i) || '';
-    if (eco !== was) { // changement d'humeur d'une bête : cri de fuite, grondement d'affût
-      L.eco.set(i, eco);
+    if (eco !== was) { // changement d'humeur d'une bête : cri de fuite, grondement d'affût (remis à la passe suivante si un autre son vient de partir)
       const key = eco === 'flee' || eco === 'stalk' ? voiceKey(s, i, 'alert') : null;
+      if (!key || L.gap <= 0) L.eco.set(i, eco);
       if (key && L.gap <= 0) { play.playAt(key, m.position.x, 1, m.position.z, eco === 'stalk' ? 0.35 : 0.8, eco === 'stalk' ? 0.72 : 1.12); L.gap = 0.5; made++; if (u.kind === 'chicken' || u.kind === 'crow') play.playAt('syn_flap', m.position.x, 1, m.position.z, 0.6); }
     }
-    const talking = !u.beast && u.talkT > 0;
-    if (talking && !L.talk.get(i) && L.gap <= 0) { play.playAt('syn_babble', m.position.x, 1.5, m.position.z, 0.75, humanPitch(s, i, n)); L.gap = 0.35; made++; } // toute bulle se fait entendre
-    L.talk.set(i, talking);
+    const talking = !u.beast && u.talkT > 0, heard = !!L.talk.get(i);
+    if (talking && !heard && L.gap <= 0) { L.talk.set(i, true); play.playAt('syn_babble', m.position.x, 1.5, m.position.z, 0.75, humanPitch(s, i, n)); L.gap = 0.35; made++; } // toute bulle se fait entendre
+    if (!talking) L.talk.set(i, false);
     if (made || talking) continue;
     const snd = lifeSound(s, i, n, u, u.beast ? null : npcActivity(s, i)); if (!snd) { L.next.delete(i); continue; }
     const due = L.next.get(i);
