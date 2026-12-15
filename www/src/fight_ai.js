@@ -69,7 +69,7 @@ function runStep(s, idx, plan) { // un pas de fuite : la case libre voisine la p
   const q = getNpc(s, f, B), x0 = me.gridX, y0 = me.gridY, fx = q.gridX, fy = q.gridY, d0 = Math.hypot(x0 - fx, y0 - fy);
   const opts = D8.map(([dx, dy]) => [Math.hypot(x0 + dx - fx, y0 + dy - fy), x0 + dx, y0 + dy]).filter((o) => o[0] > d0).sort((a, b) => b[0] - a[0]);
   for (const [, x, y] of opts) if (execAction(s, idx, { kind: 'move', x, y }).ok) return 'move';
-  return plan.n === 1 && cheb(me, q) <= 1 && execAction(s, idx, { kind: 'attack', targetIdx: f, part: 0 }).ok ? 'attack' : 'done';
+  return !plan.bit && cheb(me, q) <= 1 && execAction(s, idx, { kind: 'attack', targetIdx: f, part: 0 }).ok ? (plan.bit = 1, 'attack') : 'done'; // acculé : un coup par tour
 }
 
 // Contourner l'obstacle : premier pas d'un parcours en largeur borné (rayon 7) qui évite décor ET êtres, jusqu'au contact de la cible t.
@@ -78,18 +78,17 @@ function runStep(s, idx, plan) { // un pas de fuite : la case libre voisine la p
 export function approach(s, idx, t, leash = 0) {
   const me = getNpc(s, idx, A), q = getNpc(s, t, B), x0 = me.gridX, y0 = me.gridY, gx = q.gridX, gy = q.gridY, R = 7, W = 2 * R + 1;
   if (!s.blocked || Math.max(Math.abs(gx - x0), Math.abs(gy - y0)) > R + 1) return false;
-  const seen = new Int8Array(W * W), qx = [x0], qy = [y0]; seen[R * W + R] = 9;
+  const seen = new Int8Array(W * W), qx = [x0], qy = [y0], p = getNpc(s, s.playerIdx, P), px = p.gridX, py = p.gridY; seen[R * W + R] = 9;
   for (let h = 0; h < qx.length; h++) {
     const x = qx[h], y = qy[h], first = seen[(x - x0 + R) * W + y - y0 + R];
     if (h && Math.max(Math.abs(gx - x), Math.abs(gy - y)) <= 1) {
-      const nx = x0 + D8[first - 1][0], ny = y0 + D8[first - 1][1], p = getNpc(s, s.playerIdx, P);
-      if (leash && Math.max(Math.abs(nx - p.gridX), Math.abs(ny - p.gridY)) > leash) return false;
-      return execAction(s, idx, { kind: 'move', x: nx, y: ny }).ok;
+      return execAction(s, idx, { kind: 'move', x: x0 + D8[first - 1][0], y: y0 + D8[first - 1][1] }).ok;
     }
     for (let k = 0; k < 8; k++) {
       const nx = x + D8[k][0], ny = y + D8[k][1], c = (nx - x0 + R) * W + ny - y0 + R;
       if (Math.abs(nx - x0) > R || Math.abs(ny - y0) > R || seen[c] || s.blocked(nx, ny) || occupied(s, nx, ny, idx)) continue;
       if (D8[k][0] && D8[k][1] && (s.blocked(x, ny) || s.blocked(nx, y))) continue; // pas d'angle coupé le long d'un obstacle (collide.js)
+      if (leash && Math.max(Math.abs(nx - px), Math.abs(ny - py)) > leash) continue; // la laisse borne tout le chemin : un autre détour reste possible
       seen[c] = h ? first : k + 1; qx.push(nx); qy.push(ny);
     }
   }
