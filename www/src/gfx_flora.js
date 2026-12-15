@@ -3,6 +3,7 @@
 // Les .glb sont « cuits » (gfx_flora_bake.js) et remplacent le repli dès leur arrivée. Calques à cartes (Bloc 4) : 2 InstancedMesh,
 // tronc opaque fixe + cartes de feuilles (atlas veg_leaf_atlas, alphaTest, double face, vent).
 import * as THREE from '../vendor/three.module.min.js';
+import { roomAt } from './interiors.js';
 import { patchDarkDioramaMaterial, GLOBAL_UNIFORMS } from './gfx_materials.js';
 import { getAssetSync, getInstancedSource } from './asset_manifest.js';
 import { bake, proc, floraMaterial, loadCards } from './gfx_flora_bake.js';
@@ -78,8 +79,8 @@ function put(ctx, layer, x, y, gy, k, sx, sy, sz, ox, oz, tint) {
 export function addFloraCell(ctx, seed, x, y, v, top) {
   const surf = v & 15, cover = (v >> 10) & 3, b = sampleBiome(seed, x, y, S), bi = b.b;
   ctx.floraKind = -1;
-  if (surf === 4) return 0;
-  const rel = surf === 2 ? 0 : (b.r - 0.5) * 0.3, gy = top + rel, tier = ctx.tier | 0, winter = GLOBAL_UNIFORMS.uWinterFactor.value > 0.45;
+  if (surf === 4 || ((v >> 20) & 1 && roomAt(x, y))) return 0; // eau ; sol d'une maison visitable : ni herbe ni relief (gfx_interior)
+  const rel = surf === 2 || surf === 9 ? 0 : (b.r - 0.5) * 0.3, gy = top + rel, tier = ctx.tier | 0, winter = GLOBAL_UNIFORMS.uWinterFactor.value > 0.45;
   const ft = featAt(seed, x, y), fc = ft ? featCode(ft, x, y, featAt.d) : 0, fk = ft ? ft.k : 0; // curiosité naturelle (biome_feat.js)
   if (surf === 0) ctx.floraKind = fc === FC.ASH ? 4 : fk === FEAT.GROVE || fk === FEAT.STONES ? 3 : (bi === BIOME.DEEPWOOD && b.r > 0.55) || ((bi === BIOME.MARSH || bi === BIOME.BOG) && b.r > 0.6) ? 3 : bi === BIOME.HEATH ? (b.r < 0.35 ? 1 : 9) // cendre / mousse / boue / herbe sèche
     : bi === BIOME.DEEPWOOD || (bi === BIOME.PINEWOOD && b.f > 0.45) || (bi === BIOME.BIRCH && b.f > 0.5) ? 10 : bi === BIOME.SHORE ? 9 : -1; // litière de feuilles sous couvert
@@ -114,6 +115,7 @@ export function addFloraCell(ctx, seed, x, y, v, top) {
     else if (h1 < 0.75) put(ctx, 'pebble', x, y, gy, 5, 1 + h2, 1, 1 + h3, jx, jz, _w);
     return rel;
   }
+  if (surf === 9) return rel; // dalles de ville : nettes, sans gravier
   if (surf === 2) { if (h1 < 0.06) put(ctx, 'pebble', x, y, gy, 5, 0.7, 0.7, 0.7, jx * 1.4, jz * 1.4, _w); return rel; }
   const hr = hc(x, y, 14);
   if (hr < (bi === BIOME.HIGHLAND || bi === BIOME.ALPINE ? 0.05 : bi === BIOME.HEATH || bi === BIOME.SHORE ? 0.03 : 0.008) + b.s * 0.1 && b.c < 0.5) put(ctx, 'rock', x, y, gy - 0.15, 6, 0.3 + h1 * 0.35, 0.3 + h2 * 0.4, 0.3 + h3 * 0.3, jx, jz, _c.setScalar(0.9 + h1 * 0.2)); // + blocs sur les pentes

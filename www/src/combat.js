@@ -2,7 +2,7 @@
 import { MATH_CAPS, CLASSES } from './data_world.js';
 import { WEAPON_MATRIX, ARMOR_MATRIX, PERKS, SYNERGIES, BEAST_TRAITS } from './data_gear.js';
 import { getNpc, setNpc } from './state.js';
-import { getCell, setCell, getCover, isFlanking } from './grid.js'; import { guardHit } from './combat_guard.js';
+import { getCell, setCell, isFlanking } from './grid.js'; import { guardHit } from './combat_guard.js'; import { foes, muster, noteAttack, stillFighting } from './relations.js'; import { isEnvAct, envPreview, envExec, envMods, reach, moveCost, turnEnv } from './combat_env.js';
 
 const C = MATH_CAPS, FL = C.FLAGS, A = {}, B = {};
 const clamp = (lo, hi, v) => (v < lo ? lo : v > hi ? hi : v);
@@ -10,7 +10,6 @@ const ext = (s, i) => s.ext[i] || (s.ext[i] = { perks: [], traits: [], inv: {}, 
 const isChild = (s, i) => (s.dv.getUint8(i * 64 + 63) & 7) < 2; // Protection Absolue O(1)
 const flags = (s, i) => s.dv.getUint32(i * 64 + 32, true);
 const cells = (m) => m / C.CELL_M;
-const hostile = (a, b) => a.faction !== b.faction && (a.faction >= 2 || b.faction >= 2) && a.faction !== 1 && b.faction !== 1;
 
 export function getMasteryModifiers(s, idx, weaponKey) {
   const n = getNpc(s, idx, A), e = ext(s, idx), w = WEAPON_MATRIX[weaponKey] || WEAPON_MATRIX.fists;
@@ -29,13 +28,9 @@ export function enterCombat(s, centerIdx) {
   const cb = { slots: new Int32Array(C.BUBBLE_SLOTS).fill(-1), ap: new Uint8Array(C.BUBBLE_SLOTS), bank: new Uint8Array(C.BUBBLE_SLOTS),
     n: 0, turn: 0, round: 1, cx: c.gridX, cy: c.gridY, undo: null, log: [], over: false };
   s.uses.clear();
-  for (let i = 0; i < s.npcCount && cb.n < C.BUBBLE_SLOTS; i++) {
-    const f = flags(s, i); if (!(f & FL.ALIVE) || isChild(s, i)) continue;
-    const n = getNpc(s, i, B);
-    if (Math.abs(n.gridX - c.gridX) > R || Math.abs(n.gridY - c.gridY) > R) continue;
-    if (n.faction === 1 || f & FL.CIVIL) { setNpc(s, i, { bitFlags: f | FL.FLEE }); continue; }
-    cb.slots[cb.n] = i; cb.ap[cb.n] = C.AP_TURN; cb.n++; setNpc(s, i, { bitFlags: f | FL.COMBAT });
-  }
+  const m = muster(s, c.gridX, c.gridY, R, C.BUBBLE_SLOTS); // qui se bat, qui fuit : relations.js (camps, tempérament des bêtes, garde)
+  for (const i of m.flee) setNpc(s, i, { bitFlags: flags(s, i) | FL.FLEE });
+  for (const i of m.inn) { cb.slots[cb.n] = i; cb.ap[cb.n] = C.AP_TURN; cb.n++; setNpc(s, i, { bitFlags: (flags(s, i) | FL.COMBAT) & ~(FL.ASLEEP | FL.FLEE) }); }
   s.combat = cb; s.events.push({ t: 'combat_start', n: cb.n, tick: s.tick });
   return cb;
 }
@@ -44,20 +39,20 @@ function slotOf(cb, idx) { for (let i = 0; i < cb.n; i++) if (cb.slots[i] === id
 
 export function previewAction(s, actorIdx, act) {
   const cb = s.combat, a = getNpc(s, actorIdx, A), e = ext(s, actorIdx), slot = cb ? slotOf(cb, actorIdx) : -1;
-  const res = { ok: false, hit: 0, min: 0, max: 0, ap: 0, reason: '' };
+  const res = { ok: false, hit: 0, min: 0, max: 0, ap: 0, reason: '', notes: [] }; if (isEnvAct(act)) return envPreview(s, actorIdx, act, slot < 0 ? 99 : cb.ap[slot], res); // pousser, parade, pierre
   if (act.kind === 'move' || act.kind === 'tourniquet' || act.kind === 'heal') {
-    res.ap = act.kind === 'move' ? C.AP_FLOOR_STEP : C.AP_FLOOR_ACTION; res.ok = slot < 0 || cb.ap[slot] >= res.ap; return res;
+    res.ap = act.kind === 'move' ? moveCost(s, a.gridX, a.gridY, act.x ?? a.gridX, act.y ?? a.gridY) : C.AP_FLOOR_ACTION; res.ok = slot < 0 || cb.ap[slot] >= res.ap; return res;
   }
   const t = act.targetIdx;
   if (t == null || t < 0 || t >= s.npcCount || isChild(s, t)) { res.reason = isChild(s, t | 0) ? 'protected' : 'target'; return res; }
   const d = getNpc(s, t, B), wk = e.gear.weapon, w = WEAPON_MATRIX[wk] || WEAPON_MATRIX.fists, m = getMasteryModifiers(s, actorIdx, wk);
-  const dist = Math.max(Math.abs(a.gridX - d.gridX), Math.abs(a.gridY - d.gridY));
-  if (dist > w.range) { res.reason = 'range'; return res; }
+  const why = reach(s, a, d, w); // corps à corps : cases voisines seulement ; tir : portée + ligne de vue
+  if (why) { res.reason = why; return res; }
   const de = ext(s, t), ar = ARMOR_MATRIX[de.gear.armor] || { dt: 0, dr: 0 };
   const beast = flags(s, t) & FL.BEAST ? Object.values(BEAST_TRAITS)[d.beastVar % 5] : null;
   const dt = ar.dt + (beast ? beast.dt[Math.min(2, d.stage)] : 0);
   const cls = CLASSES[a.primaryDisc % CLASSES.length];
-  const cover = w.range > 1 ? getCover(s.grid, d.gridX, d.gridY, a.gridX, a.gridY) : 0;
+  const cover = envMods(s, actorIdx, a, t, d, w, res); // couvert, arbres, nuit, garde, tireur gêné
   const ha = (getCell(s.grid, a.gridX, a.gridY) >> 12) & 3, hd = (getCell(s.grid, d.gridX, d.gridY) >> 12) & 3;
   const pen = (a.fatigue > 160 ? 10 : a.fatigue > 100 ? 5 : 0) + (a.intox >> 4), part = act.part | 0;
   res.hit = clamp(C.ACC_MIN, C.ACC_MAX, Math.round(cls.acc + a.level * C.DISC_ACC + w.acc + m.acc - cover
@@ -79,7 +74,7 @@ function juice(s, crit) {
 export function execAction(s, actorIdx, act) {
   const cb = s.combat, slot = cb ? slotOf(cb, actorIdx) : -1, pv = previewAction(s, actorIdx, act);
   if (!pv.ok) return { ok: false, reason: pv.reason || 'ap' };
-  if (slot >= 0) cb.ap[slot] -= pv.ap;
+  if (slot >= 0) cb.ap[slot] -= pv.ap; if (isEnvAct(act)) return envExec(s, cb, slot, actorIdx, act, pv);
   if (act.kind === 'move') {
     const a = getNpc(s, actorIdx, A);
     if (cb) cb.undo = { idx: actorIdx, x: a.gridX, y: a.gridY, ap: pv.ap };
@@ -95,7 +90,7 @@ export function execAction(s, actorIdx, act) {
     e.inv.bandage--; setNpc(s, act.targetIdx, { hp: Math.min(t.maxHp, t.hp + 12), injuryFlags: t.injuryFlags & ~32 }); return { ok: true, kind: 'heal' };
   }
   const t = act.targetIdx, hit = s.rng() * 100 < pv.hit;
-  setNpc(s, actorIdx, { actionAnim: 2, targetId: t + 1 }); if (cb) s.memory.set(t, s.tick + C.COMBAT_MEMORY_S);
+  setNpc(s, actorIdx, { actionAnim: 2, targetId: t + 1 }); if (cb) s.memory.set(t, s.tick + C.COMBAT_MEMORY_S); noteAttack(s, actorIdx, t);
   if (!hit) { s.events.push({ t: 'miss', a: actorIdx, d: t, tick: s.tick }); return { ok: true, hit: false }; }
   const m = getMasteryModifiers(s, actorIdx, ext(s, actorIdx).gear.weapon), crit = s.rng() < 0.05 + m.crit;
   const dmg = guardHit(s, actorIdx, t, Math.max(1, Math.floor((pv.min + s.rng() * (pv.max - pv.min + 1)) * (crit ? 1.5 : 1))), act.part | 0, crit); // bouclier / casque
@@ -169,17 +164,7 @@ export function undoMove(s) {
   cb.undo = null; return true;
 }
 
-function sideAlive(s, cb) {
-  let p = 0, h = 0; const out = cells(C.BUBBLE_OUT_M);
-  for (let i = 0; i < cb.n; i++) {
-    const idx = cb.slots[i], f = flags(s, idx);
-    if (!(f & FL.ALIVE)) continue;
-    const n = getNpc(s, idx, B);
-    if (Math.abs(n.gridX - cb.cx) > out || Math.abs(n.gridY - cb.cy) > out) continue;
-    if (n.faction >= 2) h++; else p++;
-  }
-  return p > 0 && h > 0;
-}
+const sideAlive = (s, cb) => stillFighting(s, cb, cells(C.BUBBLE_OUT_M)); // un vivant de chaque bord dans la bulle (relations.js)
 
 export function endTurn(s) {
   const cb = s.combat; if (!cb) return null;
@@ -192,7 +177,7 @@ export function endTurn(s) {
   }
   let guard = 0;
   do { cb.turn = (cb.turn + 1) % cb.n; if (cb.turn === 0) cb.round++; } while (!(flags(s, cb.slots[cb.turn]) & FL.ALIVE) && ++guard < 32);
-  cb.ap[cb.turn] = Math.min(C.AP_TURN + C.AP_BANK_PERK, C.AP_TURN + cb.bank[cb.turn]); cb.bank[cb.turn] = 0;
+  cb.ap[cb.turn] = Math.min(C.AP_TURN + C.AP_BANK_PERK, C.AP_TURN + cb.bank[cb.turn]); cb.bank[cb.turn] = 0; turnEnv(s, cb);
   return cb;
 }
 
@@ -204,7 +189,7 @@ export function runAiTurn(s, idx) {
     const o = cb.slots[i];
     if (o === idx || !(flags(s, o) & FL.ALIVE)) continue;
     const n = getNpc(s, o, B);
-    if (!hostile(me, n)) continue;
+    if (!foes(s, idx, o)) continue;
     const d = Math.max(Math.abs(n.gridX - me.gridX), Math.abs(n.gridY - me.gridY)) - (s.memory.get(o) > s.tick ? 2 : 0);
     if (d < bd) { bd = d; best = o; }
   }

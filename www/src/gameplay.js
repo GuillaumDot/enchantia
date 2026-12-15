@@ -11,7 +11,9 @@ import { findWorldObject, useWorldObject } from './interact.js';
 import { findEnvAction, useEnv, fireMenu } from './interact_env.js';
 import { findBeastAction, useBeast } from './interact_beast.js';
 import { findSignpost, useSignpost } from './signpost.js';
+import { findRoomAction, useRoom } from './room_use.js';
 import { stepThreats, isThreat, SIGHT as TH_SIGHT, detectionRadius as thRadius } from './threat.js';
+import { aggress } from './relations.js';
 
 const FL = MATH_CAPS.FLAGS, N = {}, P = {};
 const LINES = ['Halte, étranger. On ne traîne pas ici après la brune.', 'Tu cherches du travail ? Le bailli paie mal, mais il paie.',
@@ -48,6 +50,8 @@ export function findInteraction(s) {
   const w = rank > 0 ? findWorldObject(s, p) : null; // menace > objet (coffre, porte, butin, feu) le plus proche > PNJ à parler
   if (w && w.kind === 'rest') { w.menu = fireMenu(s, s.playerIdx, w); if (w.menu.length > 1) w.label += ' …'; }
   if (w && (!pick || w.dist < pd || (pick.kind === 'talk' && w.dist === pd && w.kind === 'pickup'))) return w;
+  const ra = rank > 0 ? findRoomAction(s, p) : null; // porte sur le seuil ; meuble utile, sauf si un habitant éveillé est à portée de voix
+  if (ra && (ra.sub === 'door' || !pick || getNpc(s, pick.idx, N).bitFlags & FL.ASLEEP)) return ra;
   if (pick) return pick;
   return b || findSignpost(s, p) || findEnvAction(s, p); // compagnon / cerf à observer > panneau à lire > ressource (arbre, buisson, eau, roche)
 }
@@ -60,14 +64,15 @@ const safeRumor = (s) => { try { return getHeraldRumors(s, 1)[0]; } catch (e) { 
 export function interact(s, hud, it) {
   if (!it) return '';
   if (it.kind === 'attack') {
+    const t = it.idx; aggress(s, t);
     if (!s.combat) enterCombat(s, s.playerIdx);
-    const t = it.idx;
     showAnatomyWheel(hud, [0, 1, 2, 3, 4, 5].map((part) => previewAction(s, s.playerIdx, { kind: 'attack', targetIdx: t, part })),
       (part) => (!s.combat || s.combat.slots[s.combat.turn] === s.playerIdx) && execAction(s, s.playerIdx, { kind: 'attack', targetIdx: t, part }));
     return '';
   }
   if (it.kind === 'rest') return useEnv(s, s.playerIdx, it, it.opt || 'rest').text; // feu : dormir, sauvegarder, cuisiner, ramasser (camp.js)
   if (it.kind === 'door' || it.kind === 'chest' || it.kind === 'pickup' || it.kind === 'rest') return useWorldObject(s, s.playerIdx, it).text;
+  if (it.kind === 'room') return useRoom(s, s.playerIdx, it, it.opt).text;
   if (it.kind === 'sign') return useSignpost(s, it, it.opt).text; // panneau : destination -> objectif (signpost.js)
   if (it.kind === 'env') return useEnv(s, s.playerIdx, it, it.opt).text;
   if (it.kind === 'beast' && it.opt === 'attack') return interact(s, hud, { kind: 'attack', idx: it.idx });

@@ -10,7 +10,7 @@ const WBASE = [
   { key: 'sword', dmg: 22, acc: 5, ap: 3, range: 1, g: 1400, part: 'blade' },
   { key: 'axe', dmg: 26, acc: 0, ap: 3, range: 1, g: 1800, part: 'blade', sever: 0.15 },
   { key: 'mace', dmg: 24, acc: 0, ap: 3, range: 1, g: 2000, part: 'head', pen: 0.15 },
-  { key: 'spear', dmg: 20, acc: 5, ap: 3, range: 2, g: 1700, part: 'blade' },
+  { key: 'spear', dmg: 20, acc: 10, ap: 3, range: 1, g: 1700, part: 'blade' },
   { key: 'greatsword', dmg: 34, acc: -5, ap: 4, range: 1, g: 3200, part: 'blade', sever: 0.2 },
   { key: 'bow', dmg: 18, acc: 0, ap: 3, range: 12, g: 900, part: 'limb', ammo: 'arrow' },
   { key: 'crossbow', dmg: 28, acc: 5, ap: 4, range: 14, g: 3000, part: 'limb', ammo: 'bolt', pen: 0.25 },

@@ -53,7 +53,7 @@ export function useBeast(s, idx, it, opt) {
     const need = NEED[(n.stage | 0) > 0 ? 1 : 0];
     if (e.tame < need) return { ok: true, text: `Le loup dévore la viande et te fixe… encore ${need - e.tame} repas.`, clip: 'loot_chest' };
     e.tamed = 1; e.follow = 1;
-    setNpc(s, i, { faction: 0, bitFlags: n.bitFlags & ~(FL.HOSTILE | FL.FLEE), loyalty: 200 });
+    setNpc(s, i, { faction: 0, bitFlags: n.bitFlags & ~(FL.HOSTILE | FL.FLEE | FL.ASLEEP), loyalty: 200 });
     s.events.push({ t: 'tamed', idx: i, tick: s.tick });
     return { ok: true, text: `Le loup baisse la tête. ${petName(n)} te suivra désormais.`, clip: 'loot_chest' };
   }
@@ -65,7 +65,11 @@ export function useBeast(s, idx, it, opt) {
 
 // Par pas de simulation : les compagnons (ext.follow) appliquent leur ordre d'escouade (squad.js : suivre, tenir, aller à…).
 export function stepCompanions(s) {
-  for (const k in s.ext) { const e = s.ext[k]; if (e && e.follow && !(getNpc(s, +k, N).bitFlags & FL.ALIVE)) e.follow = 0; }
+  for (const k in s.ext) {
+    const e = s.ext[k]; if (!e || !e.follow) continue;
+    const f = getNpc(s, +k, N).bitFlags;
+    if (!(f & FL.ALIVE)) e.follow = 0; else if (f & (FL.ASLEEP | FL.FLEE) && !s.combat) setNpc(s, +k, { bitFlags: f & ~(FL.ASLEEP | FL.FLEE) }); // un compagnon ne dort pas debout
+  }
   return stepSquad(s);
 }
 stepCompanions.LORE = LORE;

@@ -8,6 +8,7 @@ import { npcActivity } from './npc_routine.js';
 import { pickBark, createBarks, showBark, stepBarks } from './npc_barks.js';
 import { moodOf } from './needs.js';
 import { opinionOf, toneOf, bondOf, greetGift } from './npc_bonds.js';
+import { applyLifeAnim, openFacing } from './life_anim.js';
 
 const FL = MATH_CAPS.FLAGS, N = {}, CM = MATH_CAPS.CELL_M;
 const WORK = { smith: 'forge_hammer', farmer: 'work_homemaker', guard: 'guard', merchant: 'talk', beggar: 'sit_ground', priest: 'talk', hunter: 'crouch' };
@@ -94,14 +95,17 @@ export function updateNpcLife(ctx, s, p, dt) {
     const n = getNpc(s, i, N), mesh = ctx.entityMeshes.get(n.entityId);
     if (!mesh) continue;
     const u = mesh.userData, dx = px - mesh.position.x, dz = pz - mesh.position.z, d2 = dx * dx + dz * dz;
-    u.hide = !!(s.rt && s.rt[i] && s.rt[i].in && !(n.bitFlags & FL.COMBAT)); // rentré chez lui : masqué (render3d)
+    const ins = !!(s.rt && s.rt[i] && s.rt[i].in && !(n.bitFlags & FL.COMBAT)); // rentré chez lui : il franchit le seuil (0,7 s) puis disparaît (render3d)
+    u.inT = ins ? (u.inT || 0) + dt : 0; u.hide = ins && (!u.out || u.inT > 0.7) && !(ctx.roomShow && ctx.roomShow(n.gridX, n.gridY, u)); // sauf dans la maison ouverte (gfx_interior)
+    if (!ins) u.out = true;
     if (!u.hide && !u.beast && u.faction && n.bitFlags & FL.ALIVE) { u.d2 = d2; L.hum.push(u); } // budget d'humains dessinés
     if (!mesh.visible || u.hide || !u.faction) continue;
     if (d2 > 900) { u.gaze = null; u.near = false; continue; }
     const a = npcActivity(s, i), alive = n.bitFlags & FL.ALIVE, asleep = n.bitFlags & FL.ASLEEP, fight = n.bitFlags & FL.COMBAT || s.combat;
     if (u.talkT > 0) u.talkT -= dt;
-    if (u.beast) u.act = !alive || fight ? null : asleep || (a && a.arrived && a.act === 'sleep') ? 'sleep_curled' : a && a.arrived && a.act === 'rest' ? 'rest' : a && a.act === 'graze' ? 'graze' : null; // beast_quad.js
-    else u.act = !alive || fight ? null : u.talkT > 0 && !/^(sit_|sleep)/.test(activityClip(a, i, night) || '') ? 'talk' : activityClip(a, i, night);
+    const clip = applyLifeAnim(s, i, n, u, a, u.beast ? null : activityClip(a, i, night)); // humeur u.mood + clip de réaction (life_anim.js)
+    if (u.beast) u.act = !alive || fight || u.mood === 'eat' ? null : asleep || (a && a.arrived && a.act === 'sleep') ? 'sleep_curled' : a && a.arrived && a.act === 'rest' ? 'rest' : a && a.act === 'graze' && u.mood !== 'alert' ? 'graze' : null; // beast_gait.js
+    else u.act = !alive || fight ? null : u.talkT > 0 && !/^(fear|mourn|engage)$/.test(u.mood) && !/^(sit_|sleep)/.test(clip || '') ? 'talk' : clip;
     L.near.push({ i, mesh, a, d2 });
     const aware = alive && !asleep && !fight && !u.beast;
     u.gaze = aware && d2 < GAZE_M * GAZE_M ? (u.gz0 || (u.gz0 = { x: 0, z: 0 })) : null;
@@ -110,6 +114,10 @@ export function updateNpcLife(ctx, s, p, dt) {
     if (aware && d2 < FACE_M * FACE_M && !busy) u.faceT = Math.atan2(dx, dz);
     else if (a && a.fx !== null && a.arrived) u.faceT = Math.atan2(a.fx * CM - mesh.position.x, a.fy * CM - mesh.position.z);
     else u.faceT = undefined;
+    if (u.faceT === undefined && alive && !asleep && !u.beast && u.spd < 0.2) { // arrêté le nez contre un mur : il se retourne vers l'espace libre
+      const key = n.gridX * 8192 + n.gridY; if (u.fwK !== key) { u.fwK = key; u.fwT = openFacing(s, n.gridX, n.gridY, mesh.rotation.y, p.gridX, p.gridY); }
+      u.faceT = u.fwT;
+    } else if (u.spd > 0.4) u.fwK = -1;
     if (alive && s.th && s.th[i] && s.th[i].st) u.faceT = Math.atan2(dx, dz); // menace annoncée (threat.js) : elle fixe le joueur
     const near = d2 < BARK_M * BARK_M && alive && !fight && !u.beast;
     if (near && !u.near && L.gap <= 0 && !(u.barkAt > ctx.time - 25)) { u.barkAt = ctx.time; bark(ctx, L, s, i, n, u, mesh, a, !!(n.bitFlags & FL.HOSTILE)); }

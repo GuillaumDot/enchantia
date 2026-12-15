@@ -69,7 +69,7 @@ export function initHud(root, h = {}) {
   const cluster = el('div', 'hud-cluster', right);
   hud.actions = el('div', 'hud-actions', cluster);
   hud.actionBtns = [];
-  for (let i = 0; i < 5; i++) {
+  for (let i = 0; i < 8; i++) {
     const b = el('button', 'hud-act', hud.actions);
     el('span', 'act-l', b); el('span', 'act-ap', b);
     b.onclick = () => { const a = hud.actionList && hud.actionList[i]; if (a && h.onAction) h.onAction(a.key); };
@@ -116,13 +116,14 @@ export function updateHud(hud, v) {
   if (hud.last.ap !== ap) { hud.last.ap = ap; hud.apPips.forEach((pip, i) => pip.classList.toggle('on', i < ap)); }
   const fight = !!v.inCombat;
   const list = fight ? (v.actions || []) : []; // hors combat, les menus sont en haut à droite
-  const key = list.map((a) => a.key + a.ap).join();
+  const key = list.map((a) => a.key + a.ap + a.label + (a.off ? 0 : 1)).join();
   if (hud.last.actions !== key) {
     hud.last.actions = key; hud.actionList = list;
     hud.actionBtns.forEach((b, i) => {
       const a = list[i]; b.style.display = a ? '' : 'none'; if (!a) return;
       b.children[0].textContent = a.label; b.children[1].textContent = a.ap ? a.ap + ' PA' : '';
-      b.style.setProperty('--ico', ico(a.icon || 'icon_' + a.key)); b.style.setProperty('--i', i); b.style.setProperty('--n', list.length);
+      const g = i < 4 ? 0 : 1, n = g ? list.length - 4 : Math.min(4, list.length); b.classList.toggle('off', !!a.off); // 2 rangs : 4 gestes courants, puis les autres
+      b.style.setProperty('--ico', a.css || ico(a.icon || 'icon_' + a.key)); b.style.setProperty('--i', g ? i - 4 : i); b.style.setProperty('--n', n); b.style.setProperty('--g', g);
     });
   }
   setFlag(hud, 'fight', hud.root, 'in-combat', fight);

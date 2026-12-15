@@ -1,0 +1,83 @@
+// www/src/doors.js — Portes des maisons et portails des enceintes (pur, état transitoire s.doors : rien dans la sauvegarde).
+// Une maison est une pièce de 3x3 cases (interiors.js) : on n'y entre que par sa porte, ouverte en la poussant (bumpDoor) ou au
+// bouton d'action ; elle se referme seule quand le seuil est dégagé. Les murs restent pleins pour tout ce qui lit la grille
+// (drapeau Occ) : seuls le héros et ceux qui le combattent franchissent une porte ; les recrues attendent sur le seuil.
+// Portails : la herse se lève dès qu'un vivant approche (sauf le garde à son poste) et retombe derrière lui ; aucune collision,
+// donc jamais de PNJ coincé.
+import { MATH_CAPS } from './data_world.js';
+import { ROOMS, GATES, roomAt, furnAt, doorLink, gateAt } from './interiors.js';
+
+const FL = MATH_CAPS.FLAGS, ST = 64, HOLD = 30, GATE_R = 3.2; // pas de simulation (100 ms) porte ouverte seuil dégagé ; rayon d'ouverture d'un portail (cases)
+const D = (s) => s.doors || (s.doors = { o: {}, n: 0 });
+const gk = (g) => 'g' + g.id;
+export function isOpen(s, key) { return !!(s.doors && s.doors.o[key]); }
+
+export function setDoor(s, key, open, x, y) {
+  const d = D(s); if (!!d.o[key] === !!open) { if (open) d.o[key] = s.tick + 1; return false; }
+  if (open) d.o[key] = s.tick + 1; else delete d.o[key];
+  if (s.events) s.events.push({ t: 'door', key, open: !!open, x, y, tick: s.tick });
+  return true;
+}
+
+function mayEnter(s, self) { // le héros, et quiconque est en combat (il force la porte) ; recrues et rôdeurs restent dehors
+  if (self === s.playerIdx) return true;
+  return self >= 0 && !!(s.dv.getUint32(self * ST + 32, true) & FL.COMBAT);
+}
+
+// Verdict d'un pas (x0, y0) -> (x, y) : 0 = hors pièce (règles habituelles), 1 = mur / meuble / porte fermée, 2 = sol de pièce libre.
+// plan = vrai : calcul de trajet, une porte fermée compte comme franchissable (elle s'ouvrira en la poussant).
+export function roomBlock(s, x0, y0, x, y, self, plan) {
+  const a = roomAt(x0, y0), b = roomAt(x, y);
+  if (!a && !b) return 0;
+  if (a === b) return furnAt(x, y) ? 1 : 2;
+  const r = doorLink(x0, y0, x, y);
+  if (!r || !mayEnter(s, self)) return 1;
+  return plan || self !== s.playerIdx || isOpen(s, r.id) ? 2 : 1;
+}
+
+// Le héros bute en (dx, dy) : s'il pousse une porte fermée (pas droit, ou composante droite d'une diagonale), elle s'ouvre.
+export function bumpDoor(s, idx, dx, dy) {
+  const b = idx * ST, x0 = s.dv.getInt16(b + 4, true), y0 = s.dv.getInt16(b + 6, true);
+  for (const [cx, cy] of [[dx, dy], [dx, 0], [0, dy]]) {
+    if ((!cx && !cy) || (cx && cy)) continue;
+    const r = doorLink(x0, y0, x0 + cx, y0 + cy);
+    if (r && !isOpen(s, r.id) && mayEnter(s, idx)) { setDoor(s, r.id, true, r.in[0], r.in[1]); return r; }
+  }
+  return null;
+}
+
+function anyoneAt(s, cells) {
+  const dv = s.dv;
+  for (let j = 0, b = 0; j < s.npcCount; j++, b += ST) {
+    const f = dv.getUint32(b + 32, true); if (!(f & FL.ALIVE) || f & FL.DEAD) continue;
+    const x = dv.getInt16(b + 4, true), y = dv.getInt16(b + 6, true);
+    for (const c of cells) if (c[0] === x && c[1] === y) return true;
+  }
+  return false;
+}
+
+// Par pas de simulation : referme les portes dont le seuil est libre, lève / baisse les herses selon qui approche.
+export function stepDoors(s) {
+  if (s.playerIdx < 0 || !s.dv) return 0;
+  const d = D(s); if (++d.n % 5) return 0;
+  const pb = s.playerIdx * ST, px = s.dv.getInt16(pb + 4, true), py = s.dv.getInt16(pb + 6, true);
+  let n = 0;
+  for (const key in d.o) {
+    if (key[0] === 'g' || s.tick - d.o[key] < HOLD) continue;
+    const r = ROOMS[key - 1]; if (!r) { delete d.o[key]; continue; }
+    if (anyoneAt(s, [r.in, r.out])) { d.o[key] = s.tick - HOLD + 10; continue; }
+    setDoor(s, r.id, false, r.in[0], r.in[1]); n++;
+  }
+  for (const g of GATES) {
+    if (Math.abs(g.x - px) > 40 || Math.abs(g.y - py) > 40) { if (d.o[gk(g)]) delete d.o[gk(g)]; continue; }
+    let near = false; const dv = s.dv;
+    for (let j = 0, b = 0; j < s.npcCount && !near; j++, b += ST) {
+      const f = dv.getUint32(b + 32, true); if (!(f & FL.ALIVE) || f & (FL.DEAD | FL.ASLEEP)) continue;
+      const x = dv.getInt16(b + 4, true), y = dv.getInt16(b + 6, true), dx = x - g.x, dy = y - g.y, w = s.ext && s.ext[j] && s.ext[j].work;
+      near = dx * dx + dy * dy <= GATE_R * GATE_R && !(w && w[0] === x && w[1] === y); // le garde à son poste ne tient pas la herse levée
+    }
+    if (near) setDoor(s, gk(g), true, g.x, g.y); else if (d.o[gk(g)] && s.tick - d.o[gk(g)] >= HOLD) setDoor(s, gk(g), false, g.x, g.y);
+  }
+  return n;
+}
+stepDoors.gateKey = gk; stepDoors.gateAt = gateAt;

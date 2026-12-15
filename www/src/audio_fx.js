@@ -5,17 +5,19 @@ import { getNpc } from './state.js';
 import { deriveNpcLook } from './npc_look.js';
 import { beastKind, isBoss } from './herd.js';
 import { playThunder } from './audio_weather.js';
+import { craftSound } from './audio_events.js';
 
 const N = {}, CRY = /^(wolf|boar|bear|stag|hound|horse|rat|crow|wyrm)$/, LAST = new Map(), LIVE = [];
 export const TRAP_VARIANT = Object.freeze({ snare: 1, bear_trap: 2, spike_pit: 3, deadfall: 3, tripwire_bell: 4, oil_slick: 1 });
+const SYN_CRY = { cow: 'syn_cow', sheep: 'syn_sheep', goat: 'syn_goat', chicken: 'syn_chicken', pig: 'syn_pig', eel: 'syn_eel' }; // pas de fichier : audio_synth.js
 const M = { n: 0, mode: 'explore', extra: {} }; // stems supplémentaires : { var, boss } -> { s, g, url }
 let P = null, AU = null;
 
-export function voiceKey(s, idx, kind) { // 'npc_f_pain', 'beast_wolf'… ou null (enfant, bétail, anguille : aucun son produit)
-  const n = getNpc(s, idx, N), e = s.ext[idx];
-  if (n.bitFlags & 256) { const k = beastKind(n, e); return CRY.test(k) ? 'beast_' + k : null; }
-  if ((n.ageLife & 7) < 2) return null;
-  return `npc_${deriveNpcLook.sexOf(n, e) ? 'f' : 'm'}_${kind}`;
+export function voiceKey(s, idx, kind) { // 'npc_f_pain', 'beast_wolf', 'syn_cow' (bétail : synthèse)… '@1.4' = voix plus aiguë (enfant, petit) ; null : espèce muette
+  const n = getNpc(s, idx, N), e = s.ext[idx], age = n.ageLife & 7;
+  if (n.bitFlags & 256) { const k = beastKind(n, e), f = CRY.test(k) ? 'beast_' + k : SYN_CRY[k] || null; return f && e && e.cub != null && s.day - e.cub < 8 ? (f === 'syn_chicken' ? 'syn_chick' : f + '@1.4') : f; }
+  if (age < 1) return 'syn_baby'; // nourrisson : il pleure
+  return age < 2 ? `npc_f_${kind}@1.4` : `npc_${deriveNpcLook.sexOf(n, e) ? 'f' : 'm'}_${kind}`; // enfant : voix de femme montée d'une quinte
 }
 
 function say(app, idx, kind, mesh, vol = 1) { // voix spatialisée, limitée
@@ -73,7 +75,7 @@ export function feedAudioFx(app, ev) { // événements du cœur (drainés par ma
     else if (e.t === 'loot') P.playUi(e.got && e.got.copper ? 'coin' : 'loot_search');
     else if (e.t === 'loot_open') P.playUi('loot_search');
     else if (e.t === 'intent' && e.ok && e.type === 'chest') P.playUi('chest_open');
-    else if (e.t === 'crafted') P.playVariant('forge', /ingot|sword|axe|mace|dagger|spear|mail|plate|helm|hatchet|pickaxe|sickle|hook|bolt/.test(e.out || '') ? 4 : 1 + (s.tick % 3)); // 4 = trempe (métal)
+    else if (e.t === 'crafted' && !craftSound(e.out)) P.playVariant('forge', /ingot|sword|axe|mace|dagger|spear|mail|plate|helm|hatchet|pickaxe|sickle|hook|bolt/.test(e.out || '') ? 4 : 1 + (s.tick % 3)); // 4 = trempe (métal)
     else if (e.t === 'sleep') P.playUi('sleep');
     else if (e.t === 'guards_called') P.playUi(`npc_${s.tick & 1 ? 'f' : 'm'}_alert`);
     else if (e.t === 'combat_start' || e.t === 'combat_end') onCombat(app, e.t === 'combat_start');

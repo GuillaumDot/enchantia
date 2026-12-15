@@ -71,7 +71,7 @@ export function applyDarkDioramaRecipe(root, opts = {}) { // Vertex AO, x0.55, r
       if (/roof_detachable/i.test(path)) s.transparent = true;
       if (s.map && s.map.name === 'veg_leaf_atlas') s.map = SHARED.leaf || (SHARED.leaf = s.map);
       const rigged = opts.cat === 'human' || opts.cat === 'piece'; // vêtements skinnés : pas de vent d'arbre (la cape suit l'os Cape)
-      patchDarkDioramaMaterial(s, { sway: !rigged && (!!opts.sway || /leaf|leaves|banner|cloth|cape/i.test(path)), rimLight: !!opts.rim || opts.cat === 'beast', build: opts.cat === 'building' }); // bêtes = acteurs : rim discret, pas de reflet vitreux
+      patchDarkDioramaMaterial(s, { sway: !rigged && (!!opts.sway || /leaf|leaves|banner|cloth|cape/i.test(path)), rimLight: !!opts.rim || opts.cat === 'beast', build: opts.cat === 'building', dither: rigged || opts.cat === 'beast' ? false : !rigged && (!!opts.sway || /leaf|leaves|banner|cloth|cape/i.test(path)) ? true : 'hole' }); // bêtes = acteurs : rim discret, pas de reflet vitreux
       if (Array.isArray(o.material)) o.material[i] = s; else o.material = s;
     });
     if (o.isSkinnedMesh) root.userData.skinned = true; // Base Mesh futur : AnimationMixer branché par anim3d
@@ -182,15 +182,16 @@ export function updateSetPieces(ctx, px, pz, dt, onIndoor) { // toits escamotabl
     const a = list[i], u = a.userData;
     if (a.position.y === 0 && ctx.hmap) { const x = Math.round(a.position.x / 2), z = Math.round(a.position.z / 2); a.position.y = ctx.hmap[((z & 63) << 6) | (x & 63)]; }
     const dx = px - a.position.x, dz = pz - a.position.z;
-    a.visible = dx * dx + dz * dz < (u.vr ? u.vr * u.vr : vis);
+    a.visible = !u.cut && dx * dx + dz * dz < (u.vr ? u.vr * u.vr : vis); // cut : maison ouverte en coupe (gfx_interior)
     if (!u.roofs.length || !a.visible) continue;
     if (dx * dx + dz * dz > 100) { if (u.roofK < 1) setRoof(u, Math.min(1, u.roofK + dt * 3)); continue; }
     if (!u.box) { u.box = new THREE.Box3().setFromObject(a); }
-    const inBox = u.box.containsPoint(_v.set(px, u.box.min.y + 0.5, pz));
+    const inBox = !u.lot && u.box.containsPoint(_v.set(px, u.box.min.y + 0.5, pz)); // bâtiments visitables : pièce en coupe à la place du toit fondu
     inside = inside || inBox;
     const t = inBox ? 0 : 1;
     if (u.roofK !== t) setRoof(u, t > u.roofK ? Math.min(1, u.roofK + dt * 3) : Math.max(0, u.roofK - dt * 3));
   }
+  inside = inside || !!ctx.roomIn;
   if (inside !== !!ctx.indoor) { ctx.indoor = inside; if (onIndoor) onIndoor(inside); }
   return inside;
 }

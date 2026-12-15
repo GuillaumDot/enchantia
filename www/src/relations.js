@@ -1,0 +1,134 @@
+// www/src/relations.js — Qui est avec qui (pur, 0 DOM/Three/aléa). Une seule règle de camps pour tout le jeu, lue par le combat
+// (combat.js, combat_flow.js, squad.js), les menaces (threat.js) et les réactions (npc_react.js) :
+//   0 = le héros et les siens (recrues, bêtes apprivoisées), 1 = gens des bourgs, 2 = hors-la-loi, 3 = bêtes sauvages.
+// Avant : toute bête de la bulle entrait en combat (vaches, poules et cerfs attaquaient le héros et le combat ne finissait jamais),
+// les gardes fuyaient devant un brigand, et un villageois volé devenait brigand pour toujours. Ici : seuls ceux qui ont une raison de
+// se battre se battent, la garde défend son bourg aux côtés du héros, et frapper un habitant déclenche une rancune (ext.feud = dernier
+// jour de rancune, sauvegardé avec ext) : la victime armée et les gardes témoins se retournent contre le héros, prime à la clé.
+import { MATH_CAPS } from './data_world.js';
+import { getNpc, setNpc } from './state.js';
+import { beastTemper } from './beast_mood.js';
+
+const FL = MATH_CAPS.FLAGS, A = {}, B = {}, O = {}, E0 = Object.freeze({});
+export const SIDE = Object.freeze({ PARTY: 0, TOWN: 1, OUTLAW: 2, WILD: 3 });
+export const REL = Object.freeze({ see: 8, feudDays: 1, bounty: 10, quit: 0.3, hurt: 0.35, provT: 600, routT: 1500 });
+const ARMED = [1, 1, 0, 0, 0, 0, 1, 0]; // classes qui se battent : garde, éclaireur, chasseur (comme npc_react.isFighter)
+const armed = (n, e) => (n.ageLife & 7) >= 3 && !!ARMED[((e && e.cls) ?? n.primaryDisc) & 7];
+
+// Le héros, ses recrues et ses bêtes apprivoisées.
+export const inParty = (s, i) => i === s.playerIdx || !!(s.ext[i] && (s.ext[i].follow || s.ext[i].tamed));
+// Habitant qui en veut au héros (jusqu'à la fin du jour ext.feud).
+export const isFeud = (s, i) => !!(s.ext[i] && s.ext[i].feud >= s.day);
+
+// Camp de l'être i (n = son état déjà lu, facultatif).
+export function sideOf(s, i, n) {
+  if (inParty(s, i)) return SIDE.PARTY;
+  n = n || getNpc(s, i, O);
+  if (n.bitFlags & FL.BEAST) return SIDE.WILD;
+  if (n.faction >= 2) return Math.min(3, n.faction);
+  return n.bitFlags & FL.HOSTILE ? SIDE.OUTLAW : n.faction;
+}
+
+// a et b sont-ils ennemis ? Hors-la-loi et bêtes sauvages contre tous les autres camps ; bourg contre héros seulement s'il y a rancune.
+export function foes(s, a, b) {
+  const sa = sideOf(s, a), sb = sideOf(s, b);
+  if (sa === sb) return false;
+  if (sa <= 1 && sb <= 1) return isFeud(s, sa === 1 ? a : b);
+  return true;
+}
+
+// i prend-il part à un combat qui éclate près de lui ? 0 = non, 1 = oui, 2 = garde : seulement s'il a un ennemi à combattre.
+export function joins(s, i) {
+  const n = getNpc(s, i, A), f = n.bitFlags, e = s.ext[i] || E0;
+  if (!(f & FL.ALIVE) || (n.ageLife & 7) < 2) return 0;
+  if (inParty(s, i)) return 1;
+  if (f & FL.BEAST) {
+    if (e.boss || (e.prov | 0) > s.tick) return 1; // le wyrm, ou la bête qu'on vient d'attaquer
+    if (e.kind || (n.beastVar & 3) === 3 || f & (FL.ASLEEP | FL.FLEE) || e.calm > s.tick) return 0; // bétail, cerfs, dormeurs, fuyards, repus
+    return e.grp === undefined || !!(s.th && s.th[i]) || beastTemper(s, i, n) === 2 ? 1 : 0; // craintive ou sur ses gardes : elle reste à l'écart
+  }
+  if (n.faction !== 1 && !(f & FL.CIVIL)) return 1;
+  if (isFeud(s, i)) return 1;
+  return armed(n, e) && !(f & FL.ASLEEP) && n.hp > n.maxHp * REL.quit ? 2 : 0;
+}
+
+// Qui entre dans la bulle de combat centrée sur (cx, cy), rayon R, cap places : { inn: combattants (ordre d'index), flee: civils qui fuient }.
+export function muster(s, cx, cy, R, cap) {
+  let inn = [], foe = 0;
+  const flee = [], guards = [];
+  for (let i = 0; i < s.npcCount; i++) {
+    const n = getNpc(s, i, B), f = n.bitFlags;
+    if (!(f & FL.ALIVE) || Math.abs(n.gridX - cx) > R || Math.abs(n.gridY - cy) > R) continue;
+    const j = joins(s, i);
+    if (j === 1) { inn.push(i); if (sideOf(s, i, n) >= 2) foe++; }
+    else if (j === 2) guards.push(i);
+    else if (!(f & FL.BEAST) && (n.ageLife & 7) >= 2 && (n.faction === 1 || f & FL.CIVIL)) flee.push(i);
+  }
+  if (foe) inn = inn.concat(guards); // la garde ne tire l'épée que s'il y a un brigand ou une bête à repousser
+  if (inn.length > cap) { // trop de monde : le héros et les siens d'abord, puis les plus proches du centre
+    const d = (i) => (inParty(s, i) ? -1 : Math.max(Math.abs(getNpc(s, i, B).gridX - cx), Math.abs(getNpc(s, i, B).gridY - cy)));
+    inn = inn.map((i) => [d(i), i]).sort((a, b) => a[0] - b[0] || a[1] - b[1]).slice(0, cap).map((x) => x[1]);
+  }
+  return { inn: inn.sort((a, b) => a - b), flee };
+}
+
+// Fait entrer i dans le combat en cours (cible qu'on vient de frapper, garde qui accourt). Retourne sa place ou -1.
+export function draft(s, i) {
+  const cb = s.combat; if (!cb) return -1;
+  for (let k = 0; k < cb.n; k++) if (cb.slots[k] === i) return k;
+  if (cb.n >= cb.slots.length) return -1;
+  const f = getNpc(s, i, O).bitFlags; if (!(f & FL.ALIVE)) return -1;
+  cb.slots[cb.n] = i; cb.ap[cb.n] = 0; setNpc(s, i, { bitFlags: (f | FL.COMBAT) & ~(FL.ASLEEP | FL.FLEE) });
+  return cb.n++;
+}
+
+// Le héros désigne t comme cible avant d'engager : une bête visée se sait attaquée (elle sera du combat, pour fuir ou se défendre).
+export function aggress(s, t) {
+  if (t == null || t < 0 || t >= s.npcCount || inParty(s, t)) return false;
+  const n = getNpc(s, t, O); if (!(n.bitFlags & FL.BEAST) || !(n.bitFlags & FL.ALIVE)) return false;
+  const e = s.ext[t] || (s.ext[t] = { perks: [], traits: [], inv: {}, gear: { weapon: 'fists', armor: null }, spells: {}, points: 0 });
+  e.prov = s.tick + REL.provT; if (n.bitFlags & (FL.ASLEEP | FL.FLEE)) setNpc(s, t, { bitFlags: n.bitFlags & ~(FL.ASLEEP | FL.FLEE) });
+  if (s.combat) draft(s, t);
+  return true;
+}
+
+// On s'en prend à l'habitant d : lui (s'il est armé, ou plus aguerri que le héros, ou force) et les gardes éveillés qui le voient
+// gardent rancune jusqu'à demain soir, rejoignent le combat en cours, et la prime du héros monte. Retourne le nombre de rancuniers.
+export function provoke(s, d, force = false) {
+  const v = getNpc(s, d, B), vx = v.gridX, vy = v.gridY, until = s.day + REL.feudDays, lvl = s.playerIdx >= 0 ? getNpc(s, s.playerIdx, O).level : 0;
+  let k = 0;
+  for (let i = 0; i < s.npcCount; i++) {
+    const n = getNpc(s, i, A), f = n.bitFlags, me = i === d;
+    if (!(f & FL.ALIVE) || f & FL.BEAST || (n.ageLife & 7) < 3 || sideOf(s, i, n) !== SIDE.TOWN || isFeud(s, i)) continue;
+    if (!me && (f & FL.ASLEEP || Math.max(Math.abs(n.gridX - vx), Math.abs(n.gridY - vy)) > REL.see || (s.rt && s.rt[i] && s.rt[i].in))) continue;
+    const e = s.ext[i] || (s.ext[i] = { perks: [], traits: [], inv: {}, gear: { weapon: 'fists', armor: null }, spells: {}, points: 0 });
+    if (!armed(n, e) && !(me && (force || n.level > lvl))) continue;
+    e.feud = until; k++;
+    setNpc(s, i, { bitFlags: f & ~(FL.FLEE | FL.ASLEEP) });
+    draft(s, i);
+  }
+  if (k && s.playerIdx >= 0) {
+    setNpc(s, s.playerIdx, { bountyOrDebt: getNpc(s, s.playerIdx, O).bountyOrDebt + REL.bounty });
+    s.events.push({ t: 'feud', idx: d, n: k, tick: s.tick });
+  }
+  return k;
+}
+
+// Appelé par combat.execAction à chaque attaque (touchée ou non) de a sur d : bête provoquée, habitant agressé.
+export function noteAttack(s, a, d) {
+  if (sideOf(s, a) !== SIDE.PARTY || a === d) return 0;
+  const n = getNpc(s, d, O);
+  if (n.bitFlags & FL.BEAST) { aggress(s, d); return 0; }
+  return sideOf(s, d, n) === SIDE.TOWN && !isFeud(s, d) ? provoke(s, d) : 0;
+}
+
+// Le combat continue-t-il ? Il faut, dans la bulle (rayon out autour du centre), un vivant de chaque bord (ennemis du héros / les autres).
+export function stillFighting(s, cb, out) {
+  let p = 0, h = 0; const me = Math.max(0, s.playerIdx);
+  for (let k = 0; k < cb.n; k++) {
+    const i = cb.slots[k], n = getNpc(s, i, B);
+    if (!(n.bitFlags & FL.ALIVE) || Math.abs(n.gridX - cb.cx) > out || Math.abs(n.gridY - cb.cy) > out || (cb.out && cb.out.has(i))) continue; // cb.out : il a renoncé (fight_ai.js)
+    if (i !== me && foes(s, me, i)) { if (!(n.bitFlags & FL.FLEE)) h++; } else p++; // un fuyard ne compte plus (combat_ai.routed)
+  }
+  return p > 0 && h > 0;
+}

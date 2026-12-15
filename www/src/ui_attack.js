@@ -4,13 +4,14 @@
 // Clavier F / R, manette X / Y. En combat, les deux actions passent dans l'arc d'actions (main ACTIONS -> onAction).
 import { MATH_CAPS } from './data_world.js';
 import { getNpc } from './state.js';
-import { enterCombat, previewAction, execAction } from './combat.js';
-import { myTurn, combatMoveTo } from './combat_flow.js';
+import { enterCombat, previewAction } from './combat.js';
+import { myTurn, combatApproach, combatDo } from './combat_flow.js';
 import { showAnatomyWheel } from './ui_hud.js';
 import { itemInfo, listInventory, useItem } from './inventory.js';
 import { iconSvg } from './ui_icons.js';
 import { pickAttackTarget, firstStrike } from './threat.js';
 import { faceToward } from './loco.js';
+import { aggress, foes } from './relations.js';
 
 const C = MATH_CAPS, FL = C.FLAGS, N = {}, P = {}, LONG = 0.45;
 const CSS = `.atk-b{position:absolute;display:flex;align-items:center;justify-content:center;padding:0;border-radius:50%;font-size:30px;color:#f3e2c0;touch-action:none}
@@ -25,7 +26,7 @@ box-shadow:0 0 0 2px #120e0b,0 0 14px rgba(216,67,44,.55),0 6px 16px rgba(0,0,0,
 
 const toast = (app, msg) => { const t = app.hud && app.hud.toast; if (!t || !msg) return; t.textContent = msg; t.classList.add('on'); clearTimeout(app.atkT); app.atkT = setTimeout(() => t.classList.remove('on'), 2200); };
 const alive = (s, i) => i >= 0 && (getNpc(s, i, N).bitFlags & FL.ALIVE) !== 0;
-const foe = (s, i) => { const n = getNpc(s, i, N); return n.faction >= 2 || (n.bitFlags & (FL.HOSTILE | FL.BEAST)) !== 0; };
+const foe = (s, i) => foes(s, s.playerIdx, i); // camps : relations.js (jamais sa bête apprivoisée, mais le garde rancunier oui)
 
 function combatTarget(app) { // cible visée au tap, sinon l'ennemi vivant le plus proche dans la bulle
   const s = app.state, cb = s.combat, aim = app.cflow ? app.cflow.aim : -1;
@@ -51,25 +52,24 @@ export function doAttack(app, wheel = false) {
   if (!s.combat) {
     const t = pickAttackTarget(s, 7);
     if (t < 0) { toast(app, 'Aucun ennemi à portée'); return false; }
-    enterCombat(s, s.playerIdx); firstStrike(s); s.th = {}; if (app.joy) app.joy.aw.wasCombat = true;
+    aggress(s, t); enterCombat(s, s.playerIdx); firstStrike(s); s.th = {}; if (app.joy) app.joy.aw.wasCombat = true;
     if (app.cflow) app.cflow.aim = t;
   }
   if (!myTurn(app)) { toast(app, 'Attendez votre tour'); return false; }
   const t = combatTarget(app); if (t < 0) { toast(app, 'Plus d\'ennemi'); return false; }
   faceFoe(app, t);
   const pv = previewAction(s, s.playerIdx, { kind: 'attack', targetIdx: t, part: 0 });
-  if (pv.reason === 'range') { // trop loin : on avance jusqu'au contact
-    const p = getNpc(s, s.playerIdx, P), n = getNpc(s, t, N);
-    combatMoveTo(app, n.gridX + Math.sign(p.gridX - n.gridX), n.gridY + Math.sign(p.gridY - n.gridY));
-    toast(app, 'Trop loin : vous avancez'); return false;
+  if (pv.reason === 'range' || pv.reason === 'sight') { // trop loin ou obstacle : on contourne jusqu'au contact, puis le coup part
+    combatApproach(app, t, wheel ? null : { kind: 'attack', targetIdx: t, part: 0 });
+    toast(app, pv.reason === 'sight' ? 'Un obstacle vous sépare : vous le contournez' : 'Trop loin : vous venez au contact'); return false;
   }
   if (wheel) {
     showAnatomyWheel(app.hud, [0, 1, 2, 3, 4, 5].map((part) => previewAction(s, s.playerIdx, { kind: 'attack', targetIdx: t, part })),
-      (part) => myTurn(app) && execAction(s, s.playerIdx, { kind: 'attack', targetIdx: t, part }));
+      (part) => combatDo(app, { kind: 'attack', targetIdx: t, part }));
     return true;
   }
   if (!pv.ok) { toast(app, pv.reason === 'ap' ? `${pv.ap} PA requis` : 'Impossible'); return false; }
-  return execAction(s, s.playerIdx, { kind: 'attack', targetIdx: t, part: 0 }).ok;
+  return combatDo(app, { kind: 'attack', targetIdx: t, part: 0 });
 }
 
 // Objet rapide : celui choisi (ext.quick) s'il en reste, sinon la ceinture (ext.belt, Sac v2), sinon le premier soin / potion / vivre.
