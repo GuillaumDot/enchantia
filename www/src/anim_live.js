@@ -92,7 +92,7 @@ export function feedAnimFx(app, ev, hooks) {
     else if (t === 'care' || t === 'revive') { const a = get(t === 'care' ? e.a : e.by), d = get(t === 'care' ? e.d : e.idx); face(a, d); if (a && !over(a, 'heal_ally')) over(a, 'use'); }
     else if (t === 'daze') act(get(e.idx), 'daze', { for: 2.5 });
     else if (t === 'disarm') over(get(e.idx), 'disarm');
-    else if (t === 'pain') { if (e.why !== 'bleed') over(get(e.idx), 'burn', { for: 1.4 }); }
+    else if (t === 'pain') { if (e.why !== 'bleed' && e.why !== 'fall') over(get(e.idx), 'burn', { for: 1.4 }); }
     else if (t === 'use') { const m = get(e.idx), g = useGesture(e.key); if (g === 'eat') act(m, 'eat', { for: 2.2 }); else if (m) over(m, g); }
     else if (t === 'pickup') { const m = e.idx !== s.playerIdx && get(e.idx); if (m && over(m, 'pickup')) reachFor(m, e.x * CM, m.position.y + 0.06, e.y * CM, { in: 0.6, hold: 0.15, out: 0.4 }); }
     else if (t === 'put_down') { const m = e.idx !== put && !s.combat && get(e.idx); put = e.idx; if (m) over(m, 'place'); } // il se baisse et pose (inventory.dropItem) ; « tout poser » : un seul geste

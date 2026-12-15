@@ -17,6 +17,7 @@ import { stepThreats, isThreat, SIGHT as TH_SIGHT, detectionRadius as thRadius }
 import { aggress } from './relations.js';
 import { restSpot } from './rest.js'; import { sleepAt } from './camp.js';
 import { findCorpse, stripCorpse } from './ground.js';
+import { findClimbAction, useClimb } from './climb_use.js';
 
 const FL = MATH_CAPS.FLAGS, N = {}, P = {};
 const LINES = ['Halte, étranger. On ne traîne pas ici après la brune.', 'Tu cherches du travail ? Le bailli paie mal, mais il paie.',
@@ -38,7 +39,7 @@ export function stepAwareness(s, st, dt, sprint = false) {
 // Cible d'interaction la plus pertinente à portée (case du joueur + 8 voisines).
 export function findInteraction(s) {
   if (s.combat || s.playerIdx < 0) return null;
-  const p = getNpc(s, s.playerIdx, P);
+  const p = getNpc(s, s.playerIdx, P), ca = findClimbAction(s, p); if (ca) return ca; // en l'air, ou poussé contre une paroi : la grimpe d'abord (climb_use.js)
   let pick = null, rank = 9, pd = 9;
   for (let i = 0; i < s.npcCount; i++) {
     if (i === s.playerIdx) continue;
@@ -75,6 +76,7 @@ export function interact(s, hud, it) {
       (part) => (!s.combat || s.combat.slots[s.combat.turn] === s.playerIdx) && execAction(s, s.playerIdx, { kind: 'attack', targetIdx: t, part }));
     return '';
   }
+  if (it.kind === 'climb') return useClimb(s, it).text; // grimper, descendre, lâcher prise, s'envoler, se poser (climb_use.js)
   if (it.kind === 'nap') return sleepAt(s, s.playerIdx, null, it.opt === 'doze' ? 60 : undefined).text; // à la belle étoile (rest.js)
   if (it.kind === 'rest') return useEnv(s, s.playerIdx, it, it.opt || 'rest').text; // feu : dormir, sauvegarder, cuisiner, ramasser (camp.js)
   if (it.kind === 'door' || it.kind === 'chest' || it.kind === 'pickup' || it.kind === 'rest' || it.kind === 'grave') return useWorldObject(s, s.playerIdx, it).text;

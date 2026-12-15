@@ -10,18 +10,25 @@ import { flightPlan, takeOff, land } from './flight.js';
 const P = {};
 export const CLIMB_FR = Object.freeze({ sheer: 'La pierre de taille n\'offre aucune prise. Il faudrait voler.', load: 'Trop chargé pour grimper : pose du poids.', body: 'Il te faut tes deux bras pour grimper.',
   busy: 'Pas maintenant.', beast: '', weight: 'Ça pliera sous ton poids.', short: 'C\'est plus haut que ton souffle.', over: 'Rien où redescendre par là.', feather: 'Il te faut une plume pour t\'envoler.' });
-export const PUSH_TICKS = 8; // la poussée contre la paroi compte encore 0,8 s après
+export const PUSH_TICKS = 25; // la poussée contre la paroi compte encore 2,5 s
+export const AUTO_TICKS = 7; // poussée tenue 0,7 s contre ce qui arrive à la taille : on enjambe sans bouton
 
-export function pushAt(s, x, y) { s.bump = { x, y, t: s.tick }; }
+// Le héros, en (fx, fy), pousse contre la case (x, y). Retourne depuis combien de pas il pousse sans relâche.
+export function pushAt(s, x, y, fx, fy) {
+  const b = s.bump; if (b && b.x === x && b.y === y && b.fx === fx && b.fy === fy && s.tick - b.t <= 3) { b.t = s.tick; return s.tick - b.t0; }
+  s.bump = { x, y, fx, fy, t: s.tick, t0: s.tick }; return 0;
+}
 
 // Action du bouton contextuel : en l'air d'abord ; sinon la paroi contre laquelle le héros pousse. null : rien à proposer.
 export function findClimbAction(s, p = getNpc(s, s.playerIdx, P)) {
   const hero = s.playerIdx, c = aloft(s, hero);
-  if (c) return c.ph === 'fly' ? (c.land ? null : { kind: 'climb', sub: 'land', label: 'Se poser', dist: 0 }) : { kind: 'climb', sub: c.ph === 'top' ? 'down' : 'drop', label: c.ph === 'top' ? 'Descendre' : 'Lâcher prise', dist: 0 };
-  const b = s.bump; if (!b || s.tick - b.t > PUSH_TICKS || Math.max(Math.abs(b.x - p.gridX), Math.abs(b.y - p.gridY)) !== 1) return null;
-  const pl = climbPlan(s, hero, b.x, b.y, p), base = { kind: 'climb', x: b.x, y: b.y, dx: b.x - p.gridX, dy: b.y - p.gridY, dist: 1 };
+  if (c) return c.ph === 'fly' ? (c.land ? null : { kind: 'climb', sub: 'land', label: 'Se poser', x: p.gridX, y: p.gridY, dist: 0 }) : { kind: 'climb', sub: c.ph === 'top' ? 'down' : 'drop', label: c.ph === 'top' ? 'Descendre' : 'Lâcher prise', x: c.x, y: c.y, dist: 0 };
+  const b = s.bump; if (!b || s.tick - b.t > PUSH_TICKS || b.fx !== p.gridX || b.fy !== p.gridY) return null;
+  let x = b.x, y = b.y; const dx = x - p.gridX, dy = y - p.gridY;
+  if (dx && dy) { if (s.blocked(p.gridX + dx, p.gridY)) y = p.gridY; else if (s.blocked(p.gridX, p.gridY + dy)) x = p.gridX; } // en biais contre un coin : la paroi droit devant
+  const pl = climbPlan(s, hero, x, y, p), base = { kind: 'climb', x, y, dx: x - p.gridX, dy: y - p.gridY, dist: 1 };
   if (!pl || pl.site.sheer || !pl.ok) {
-    const f = (!pl || pl.site.sheer) && s.blocked(b.x, b.y) ? flightPlan(s, hero, p) : null;
+    const f = (!pl || pl.site.sheer) && s.blocked(x, y) ? flightPlan(s, hero, p) : null;
     if (f && (f.ok || f.why === 'feather')) return Object.assign(base, { sub: f.ok ? 'fly' : 'no', label: 'Envol', why: f.why });
     return pl ? Object.assign(base, { sub: 'no', label: 'Grimper', why: pl.site.sheer ? 'sheer' : pl.why }) : null;
   }
