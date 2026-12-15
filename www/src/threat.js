@@ -61,7 +61,7 @@ export function stepThreats(s, st, dt, sprint = false) {
   if (s.combat) { st.wasCombat = true; st.alert = 0; if (s.th) s.th = {}; return { alert: 0, combat: false, by: -1, ev: out }; }
   if (st.wasCombat) { st.wasCombat = false; st.calm = THREAT.calm; }
   const p = getNpc(s, s.playerIdx, P), th = s.th || (s.th = {});
-  if (s.tick < THREAT.grace || st.calm > 0 || !(p.bitFlags & FL.ALIVE)) { calmAll(s, out); st.alert = 0; return { alert: 0, combat: false, by: -1, ev: out }; }
+  if (s.tick < THREAT.grace || s.tick < (s.graceT | 0) || st.calm > 0 || !(p.bitFlags & FL.ALIVE)) { calmAll(s, out); st.alert = 0; return { alert: 0, combat: false, by: -1, ev: out }; }
   const R = detectionRadius(s, p.posture, sprint);
   let alert = 0, engage = -1;
   for (let i = 0; i < s.npcCount; i++) {

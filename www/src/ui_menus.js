@@ -3,6 +3,7 @@ import { I18N, MILESTONES, QUALITY_TIERS } from './data_world.js';
 import { renderSheet, classFr } from './ui_sheet.js';
 import { renderInventory } from './ui_inventory.js';
 import { renderQuestJournal } from './ui_quests.js';
+import { lineage } from './dynasty.js';
 import { renderCraftMatrix, renderCharcoalMap, renderDomainRegistry, renderFamilyPanel, renderFieldGuide } from './ui_views.js';
 
 const T = I18N.fr;
@@ -62,6 +63,9 @@ export function renderRoadBook(el, s) {
   const notes = h('div', 'book-notes', el);
   h('h4', '', notes, 'Notes de survie');
   for (const k of ['note1', 'note2', 'note3']) h('p', 'note', notes, '« ' + T[k] + ' »');
+  for (const t of ['Couché, on peut dormir n\'importe où. Près d\'un feu, c\'est mieux.', 'Qui porte trop n\'avance plus.', 'Une escouade affamée ne suit pas longtemps.']) h('p', 'note', notes, '« ' + t + ' »');
+  const line = lineage(s); // ceux qui ont porté le flambeau avant (dynasty.js)
+  if (line.length) { const lg = h('div', 'book-ms', el); h('h4', '', lg, 'Lignée'); for (const t of line) h('div', 'ms done', lg, '✝ ' + t); }
   const ms = h('div', 'book-ms', el);
   h('h4', '', ms, 'Grands Accomplissements');
   MILESTONES.forEach((m, i) => h('div', (s.milestones >> i) & 1 ? 'ms done' : 'ms', ms, ((s.milestones >> i) & 1 ? '✦ ' : '· ') + m.replace(/_/g, ' ')));

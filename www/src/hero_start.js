@@ -62,8 +62,8 @@ export function startKind(s, x, y) {
   return g >= 2 && g <= 7 ? 2 : edge ? 3 : 1;
 }
 
-export function pickStart(s) {
-  const rng = createPrng((s.seed ^ 0x7a6ab0d) >>> 0); let soft = null;
+export function pickStart(s, salt = 0) { // salt : génération (un nouveau survivant ne débarque pas là où le premier s'est éveillé)
+  const rng = createPrng((s.seed ^ 0x7a6ab0d ^ Math.imul(salt | 0, 0x9e3779b1)) >>> 0); let soft = null;
   for (let t = 0; t < 600; t++) {
     const m = t % 3, a = rng() * 6.2832, u = rng(), v = rng(); let x, y; // tour à tour : le long d'une route, autour d'un bourg, n'importe où
     if (m === 0) { const c = ROADS[(u * ROADS.length) | 0].cells, i = ((v * c.length) >> 1) << 1, d = 3 + rng() * 4; x = Math.round(c[i] + Math.cos(a) * d); y = Math.round(c[i + 1] + Math.sin(a) * d); }
@@ -89,15 +89,16 @@ export function nearestTown(x, y) { // bourg habité de zone 1 le plus proche : 
 }
 
 // Crée le héros dans un monde neuf. À appeler après installCollide (s.blocked) et avant de peupler la nature.
-export function startLife(s, hero) {
-  const sp = pickStart(s), fiche = heroExt(cleanHero(hero, s.seed));
+export function startLife(s, hero, salt = 0) {
+  const sp = pickStart(s, salt), fiche = heroExt(cleanHero(hero, s.seed + salt));
   const p = dispatchIntent(s, { type: 'spawn', npc: { gridX: sp.x, gridY: sp.y, faction: 0, bitFlags: FL.PLAYER, copper: 5, zone: 1 } });
   generateUniqueNpcProfile(s, p); // classe et attributs tirés par la graine : le talent est là, pas encore le métier
   const n = getNpc(s, p, N), hp = Math.max(MATH_CAPS.HP_HUMAN[0], n.maxHp - (n.level - 1) * 6);
   setNpc(s, p, { level: 1, maxHp: hp, hp, bodyFat: 88, bodyFitness: 104, hunger: 96, esteem: 20 }); // maigre, le ventre déjà creux, inconnu de tous
   const e = s.ext[p];
   Object.assign(e, fiche, { age: 22, kit: 2, spells: {}, inv: { ...VAGRANT_KIT }, gear: { weapon: 'dagger_bronze', armor: null, off: null, head: null }, belt: ['bread', 'bandage'] });
-  s.structures.push({ uid: nextItemUid(s), kind: 'marker', x: sp.x, y: sp.y, seed: 1, broken: true }); // pas de coffre ni de butin de départ (interact.seedStarterLoot)
+  if (p < 0) return p; // monde plein
+  if (!s.structures.some((m) => m.seed)) s.structures.push({ uid: nextItemUid(s), kind: 'marker', x: sp.x, y: sp.y, seed: 1, broken: true }); // pas de coffre ni de butin de départ (interact.seedStarterLoot)
   const t = nearestTown(sp.x, sp.y), where = sp.kind === 3 ? 'aux portes d\'un bourg' : sp.kind === 2 ? 'au bord d\'un chemin' : 'en pleine campagne';
   s.settings.hint = `Vous vous éveillez ${where}, sans toit ni sou.` + (t ? ` ${t.name} est ${t.dir}.` : '');
   s.start = sp;

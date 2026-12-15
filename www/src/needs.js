@@ -2,7 +2,8 @@
 // Avant : +0,33 de faim par pas de 10 min, tronqué à 0 par l'octet -> personne n'avait jamais faim. Ici : la faim monte, les repas se
 // prennent à l'heure du repas et se paient (le foyer partage sa bourse, le travail rapporte), l'herbivore broute (mal en hiver, sauf le
 // bétail nourri à la ferme), le prédateur doit chasser (eco_hunt.js près du joueur, tirage déterministe hors-champ). Faim, froid et
-// fatigue font le moral, que les répliques reflètent (npc_barks). Le joueur n'est pas concerné : ses besoins restent ceux de life.js.
+// fatigue font le moral, que les répliques reflètent (npc_barks). Le héros et les siens suivent la même loi, au même pas, dans body.js
+// (personne ne mange à leur place) ; soif, fatigue, froid et maladie y sont réglés pour tout le monde.
 import { MATH_CAPS } from './data_world.js';
 import { getNpc, setNpc, hash2D } from './state.js';
 import { isPredator } from './beast_mood.js';
@@ -34,7 +35,6 @@ function human(s, i, n, e, hour, winter) {
     else if (hour === 19 && e.town !== undefined && patch.hunger > 190) patch.hunger -= 45; // la soupe du temple, le soir, pour ceux qui n'ont rien
   }
   if (hour === 18 && !child && (e.work || n.bitFlags & FL.HOSTILE)) patch.copper = (patch.copper ?? n.copper) + NEEDS.wage + (winter ? 0 : 1); // la journée de travail (ou de rapines) rapporte
-  if (!(n.bitFlags & FL.ASLEEP)) patch.fatigue = n.fatigue + 3;
   const h = patch.hunger, want = 150 - (h > NEEDS.hungry ? 70 : h > 110 ? 25 : 0) - (n.cold > 150 ? 30 : 0) - (n.fatigue > 190 ? 25 : 0) + (hour >= 19 && hour < 22 ? 30 : 0) + (e.spouse != null ? 10 : 0);
   patch.moral = cap(n.moral + Math.sign(want - n.moral) * Math.min(8, Math.abs(want - n.moral))); // le moral glisse vers ce que la vie permet
   patch.hunger = Math.min(NEEDS.cap, patch.hunger);

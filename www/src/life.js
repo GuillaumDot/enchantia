@@ -46,24 +46,26 @@ stepClockAndWeather.tick = (s) => {
 stepClockAndWeather.hour = (s) => (s.minute + (s.sub | 0) / stepClockAndWeather.TPM) / 60;
 
 export function stepAmbientLife(s, minutes = 10) {
-  const k = minutes / 60, winter = s.season === 1;
+  const k = minutes / 60, winter = s.season === 1, ticks = Math.max(1, Math.round(minutes / 10));
   for (let i = 0; i < s.npcCount; i++) {
     const n = getNpc(s, i, N);
     if (!(n.bitFlags & FL.ALIVE)) continue;
-    const interior = n.bitFlags & FL.ASLEEP;
-    const cold = winter && !interior ? n.cold + 3 * k * (s.weather === 4 ? 2 : 1) : n.cold - 4 * k;
-    const patch = { hunger: n.hunger + 2 * k, thirst: n.thirst + 3 * k, cold, fatigue: n.fatigue + (interior ? -12 * k : 1.5 * k), intox: n.intox - 3 * k };
-    let hp = n.hp;
-    if (n.hunger > 240 || n.thirst > 240 || cold > 230) hp -= Math.max(1, Math.round(k * 2));
-    if (n.injuryFlags & 32) hp -= Math.max(1, Math.round(k * 4)); // hémorragie
-    patch.hp = Math.max(0, hp);
-    if (!(n.bitFlags & FL.PLAYER)) { // IA ambiante : se nourrir / dormir
+    // Privations et hémorragie : la même règle pour tous, héros compris, 1 PV par tranche de 10 min. Les besoins eux-mêmes montent
+    // à l'heure dans body.js (soif, fatigue, froid, ivresse, maladie) et needs.js (faim, repas) : ici, plus aucun incrément tronqué par l'octet.
+    const patch = {}, e = s.ext[i], mine = n.bitFlags & FL.PLAYER || (e && (e.follow || e.tamed));
+    let hp = n.hp, why = '';
+    if (n.thirst > 240) { hp -= ticks; why = 'thirst'; } else if (n.cold > 230) { hp -= ticks; why = 'cold'; } else if (n.hunger > 240) { hp -= ticks; why = 'hunger'; }
+    if (n.injuryFlags & 32) { hp -= ticks; why = why || 'bleed'; } // hémorragie
+    if (hp !== n.hp) patch.hp = Math.max(0, hp);
+    if (!mine) { // IA ambiante : se nourrir (le héros et les siens doivent y penser : body.js)
       if (n.hunger > 150 && n.copper >= 3) { patch.hunger = n.hunger - 60; patch.copper = n.copper - 3; }
       if (n.thirst > 150) patch.thirst = n.thirst - 80;
-      const zz = stepNpcRoutines.sleeps(s, i, n); // horaires du rôle / de l'espèce (garde de nuit, loups nocturnes), pas un couvre-feu global
+    }
+    if (!(n.bitFlags & FL.PLAYER)) {
+      const zz = (s.bunk && s.bunk.includes(i)) || stepNpcRoutines.sleeps(s, i, n); // horaires du rôle / de l'espèce (garde de nuit, loups nocturnes) ; s.bunk : le bivouac du héros (rest.js)
       patch.bitFlags = zz ? n.bitFlags | FL.ASLEEP : n.bitFlags & ~FL.ASLEEP;
     }
-    if (patch.hp === 0) { patch.bitFlags = ((patch.bitFlags ?? n.bitFlags) & ~FL.ALIVE) | FL.DEAD; patch.stateTimer = 0; s.events.push({ t: 'death', idx: i, cause: 'needs', tick: s.tick }); }
+    if (patch.hp === 0) { patch.bitFlags = ((patch.bitFlags ?? n.bitFlags) & ~(FL.ALIVE | FL.ASLEEP)) | FL.DEAD; patch.stateTimer = 0; s.events.push({ t: 'death', idx: i, cause: 'needs', why, tick: s.tick }); }
     setNpc(s, i, patch);
   }
   for (const nd of nodes(s)) { // SimLOD macro
