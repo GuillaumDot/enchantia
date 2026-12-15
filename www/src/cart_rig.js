@@ -93,8 +93,8 @@ export function stepCart(ctx, o, c, dt, gy) {
   if (Math.abs(fwd) < 3) { C.ang += fwd / C.r; C.dist += Math.abs(fwd); } // au-delà : apparition, pas un trajet
   if (C.axle && !wreck) C.axle.rotation.x = C.ang; // la roue tourne de ce qu'elle a roulé
   const g = tied && ctx.hmap ? groundSmooth(ctx.hmap, p.x, p.z) : gy;
-  p.y += (g - (wreck ? Math.min(0.5, (c.rot | 0) * 0.06) : 0) + Math.abs(Math.sin(C.dist * 5.3)) * 0.012 * v - p.y) * Math.min(1, dt * (tied ? 9 : 2.2));
+  p.y += (g - (wreck ? Math.min(0.5, (c.rot | 0) * 0.06) : c.bog > 0 ? 0.24 : 0) + Math.abs(Math.sin(C.dist * 5.3)) * 0.012 * v - p.y) * Math.min(1, dt * (tied ? 9 : 2.2));
   const pitch = tied ? Math.max(-0.22, Math.min(0.22, Math.atan2(p.y - hm.position.y, C.D))) : 0; // les brancards montent ou descendent vers la bête
-  o.rotation.set(wreck ? 0.1 : pitch + Math.sin(C.dist * 4.1 + 1) * 0.007 * v, U.yaw, wreck ? 0.34 : Math.sin(C.dist * 6.3) * 0.012 * v);
+  o.rotation.set(wreck ? 0.1 : pitch + Math.sin(C.dist * 4.1 + 1) * 0.007 * v + (c.bog > 0 ? 0.05 : 0), U.yaw, wreck ? 0.34 : c.bog > 0 ? 0.06 : Math.sin(C.dist * 6.3) * 0.012 * v); // enlisée : enfoncée jusqu'aux moyeux, de guingois
   return tied;
 }

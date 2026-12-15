@@ -157,8 +157,9 @@ ALL.push('gfx_cloth', 'gfx_surface'); Object.assign(EXPORTS, { gfx_cloth: 'REGIO
 // <<< animations
 // >>> rouliers (meneurs d'attelage, boue, missions) : listes ajoutées à part, pour ne pas heurter les lignes partagées
 { const P = ['cart_road', 'carter', 'cart_jobs'];
-  CORE.push(...P); ALL.push(...P);
+  CORE.push(...P); ALL.push(...P, 'cart_fx');
   Object.assign(EXPORTS, {
+    cart_fx: 'seatDriver releaseDrivers feedCartFx',
     cart_road: 'ROAD LINK PATHS NODE roadLen roadName softOf gradeOf wetOf WET_FR mudAt mudCell climbs dragOf paceOf bogRisk bogDepth bogRoll bogEase shutRoad roadShut hopToward detour',
     carter: 'CARTER forceOf cartKg heave driverOf bornCarter strand stepCarter lend freeCart dig relieve stepWalkers stepCartersDay',
     cart_jobs: 'cartOfDriver pushCart holdOf syncHold robCart cartNews takeCartJob cartChoices cartChoose cartLook cartUse stepCartJobs' }); }
@@ -2509,6 +2510,56 @@ await test('Harmonisation 81-83 : marcher jusqu\'à l\'objet, la main le saisit,
   assert(/t === 'put_down'/.test(al) && /it\.kind === 'pickup' \|\| it\.kind === 'search'/.test(al) && /u\.onTouch = q\.touch/.test(al), 'gestes : poser, aller jusqu\'à l\'objet, la main déclenche la prise');
   assert(/stepGroundDay\(s\)/.test(sc) && !/stepGroundDay|stepCart|stepAnimLive/.test(mn), 'les pas de simulation restent dans sim_core');
 });
+// >>> tests rouliers
+await test('Rouliers : un meneur par attelage, boue et enlisement, relève à pied, gages, pousser et braquer', async () => {
+  const CV = M.caravan, CR = M.cart_road, CT = M.carter, CJ = M.cart_jobs, WT = M.world_tick, RP = M.repute, LT = await import(SRC + 'loot.js'), NI = await import(SRC + 'interact_npc.js'), LK = await import(SRC + 'npc_look.js');
+  const s = createWorldState(7); M.collide.installCollide(s, M.grid.getCell); const hero = spawn(s, { gridX: 30, gridY: 96, bitFlags: FL.PLAYER, copper: 50, level: 3 }); s.playerIdx = hero; s.ext[hero] = { perks: [], traits: [], inv: {}, gear: { weapon: 'fists', armor: null }, spells: {}, points: 0 };
+  M.town_life.populateTowns(s); WT.installWorld(s); const L = CV.cartsOf(s), awake = (i) => setNpc(s, i, { bitFlags: getNpc(s, i).bitFlags & ~FL.ASLEEP });
+  assert(L.every((c) => c.drv >= 0 && s.ext[c.drv].cart === c.id && s.ext[c.drv].job === 'carter' && LK.npcRole(getNpc(s, c.drv), s.ext[c.drv]) === 'carter' && getNpc(s, c.drv).gridX === c.cx && M.settlement.SETTLEMENTS[c.own].r > 0), 'un roulier, habitant d\'un bourg, sur chaque charrette');
+  const run = (n, m0 = 600) => { for (let k = 0; k < n; k++) { s.minute = m0 + k; s.tick += 10; for (const c of L) if (c.drv >= 0) awake(c.drv); CV.stepCarts(s); CJ.stepCartJobs(s); } };
+  s.weather = 0; s.w.cl.wet = 99; run(40); const c = L.find((q) => q.st === 0 && q.k > 4 && q.k < CR.roadLen(q.r) - 12); assert(c, 'des attelages en route');
+  // le sol : chaussée, boue, gel ; l'allure et le risque
+  assert(CR.wetOf(s) === 0 && CR.softOf(9) === 0 && CR.softOf(2 | (6 << 7)) === 3 && CR.softOf(2 | (6 << 7), 1) === 2 && CR.paceOf(s, CR.ROAD.crawl) === 3 && CR.paceOf(s, 0) === 1 && CR.bogRisk(2, 36) === 0 && CR.bogRisk(15, 36) > CR.bogRisk(15, 4), 'sol, allure, risque');
+  s.weather = 2; assert(CR.wetOf(s) === 3, 'la pluie détrempe'); s.weather = 0;
+  // sans roulier éveillé, rien ne roule
+  const k0 = c.k; setNpc(s, c.drv, { bitFlags: getNpc(s, c.drv).bitFlags | FL.ASLEEP }); for (let k = 0; k < 15; k++) { s.minute = 700 + k; CV.stepCarts(s); } assert(c.k === k0, 'le roulier dort : l\'attelage attend'); awake(c.drv);
+  // enlisé : l'effort dépend de la boue, de la charge et des bras
+  c.g = { 0: 36 }; const hv = CT.heave(s, c, [c.h, c.drv], 13), kg = CT.cartKg(c); c.g = { 0: 4 }; assert(hv === 0 && CT.heave(s, c, [c.h, c.drv], 4) > 0 && CT.forceOf(s, c.h) === 140 && kg > 600, 'trop lourd dans la fondrière');
+  c.g = { 0: 36 }; c.bog = 60; const k1 = c.k; run(10, 720); assert(c.k === k1 && c.bog > 0, 'il pousse, il tire : pas encore sorti');
+  // le héros pousse à la roue : la charrette sort, il est payé, le bourg le sait
+  c.g = { 1: 6 }; c.c = 80; setNpc(s, hero, { gridX: c.cx + 1, gridY: c.cy, fatigue: 0 }); const cu = getNpc(s, hero).copper, d0 = s.events.length; let r, n = 0;
+  assert(NI.npcChoices(s, c.drv).some((o) => o.k === 'cart:push') && NI.npcChoices(s, c.drv).some((o) => o.k === 'cart:rob'), 'sujets du roulier');
+  do r = CJ.pushCart(s, c); while (!r.freed && ++n < 40 && r.ok);
+  assert(r.freed && !(c.bog > 0) && getNpc(s, hero).copper > cu && s.events.slice(d0).some((e) => e.t === 'deed' && e.kind === 'help') && getNpc(s, hero).fatigue > 0, 'dégagée par le héros : paie et service rendu');
+  // mission apprise au bourg : au carnet, fermée quand le héros la dégage
+  const c2 = L.find((q) => q !== c && q.st < 2 && q.drv >= 0); c2.bog = 25; c2.bt = 40; c2.g = { 1: 4 }; c2.c = 60;
+  assert(CJ.cartNews(s, c2.own) === c2, 'on en parle au bourg'); const q = CJ.takeCartJob(s, c2); assert(q && q.kind === 'cart' && s.settings.wp && (await import(SRC + 'quest_data.js')).questInfo(q).title === 'Coup de main', 'mission au carnet, marque sur la boussole');
+  setNpc(s, hero, { gridX: c2.cx + 1, gridY: c2.cy, fatigue: 0 }); n = 0; do r = CJ.pushCart(s, c2); while (!r.freed && ++n < 40 && r.ok); assert(q.done && !q.fail, 'mission accomplie');
+  // braquer : il cède devant plus fort, le chargement quitte vraiment la charrette, il parlera au bourg
+  setNpc(s, hero, { gridX: c.cx + 1, gridY: c.cy, level: 14 }); c.g = { 1: 8, 3: 6 }; const rb = CJ.robCart(s, c), H = s.wt.hold, cr = RP.soc(s).cr.find((x) => x.cart === c.id);
+  assert(rb.hold && H && H.inv.bread === 8 && cr && cr.k === 'extort', 'il cède : la bâche s\'ouvre, le crime attend son témoin');
+  const box = LT.openLoot(s, { ref: H, x: H.x, y: H.y }); LT.takeLoot(s, hero, box, 'bread'); CJ.syncHold(s); assert(!c.g[1] && c.g[3] === 6 && s.ext[hero].inv.bread === 8, 'le pain pris n\'arrivera pas');
+  const k2 = c.k; run(5, 800); assert(c.k === k2, 'braqué, il ne bouge pas tant que le héros est là');
+  setNpc(s, hero, { gridX: c.cx + 40, gridY: c.cy }); run(3, 810); assert(c.rob === undefined && !s.wt.hold, 'le héros parti, il repart');
+  c.st = 1; c.k = 0; CJ.stepCartJobs(s); assert(cr.t <= s.tick && cr.cart === undefined, 'arrivé au bourg, il parle');
+  setNpc(s, hero, { gridX: c2.cx + 1, gridY: c2.cy, level: 1 }); setNpc(s, c2.drv, { level: 9, moral: 200 }); const rf = CJ.robCart(s, c2); assert(rf.fight && s.combat, 'plus fort que toi : il se défend'); s.combat = null;
+  // la mort du roulier : l'attelage s'arrête, son bourg envoie une relève à pied, qui reprend les guides
+  const c3 = L.find((x) => x.st < 2 && x.drv >= 0 && x !== c && x !== c2 && !(x.bog > 0)); setNpc(s, c3.drv, { bitFlags: (getNpc(s, c3.drv).bitFlags & ~FL.ALIVE) | FL.DEAD, hp: 0 }); s.events.length = 0;
+  run(30, 600); const k3 = c3.k; run(10, 630); assert(c3.drv === -1 && c3.k === k3 && s.events.some((e) => e.t === 'cart_lone'), 'plus de meneur : plus rien ne roule');
+  const t0 = M.economy.townOf(s, c3.own).c; CV.stepCartsDay(s); const w = c3.rel; assert(w >= 0 && s.ext[w].goal === c3.id && s.ext[w].walk && M.economy.townOf(s, c3.own).c <= t0, 'le bourg engage une relève, qui part à pied');
+  for (let k = 0; k < 6000 && c3.drv < 0; k++) { s.minute = 600 + (k % 400); s.tick += 10; awake(w); CV.stepCarts(s); }
+  assert(c3.drv === w && s.ext[w].job === 'carter' && s.ext[w].cart === c3.id && s.ext[w].h0 !== undefined, 'la relève arrive et prend les guides');
+  // les gages, le soir, sur la bourse de la charrette ; trois soirs sans gages, il rend les guides au bourg
+  const dn = getNpc(s, w).copper; c3.c = 10; c3.pd = s.day - 1; s.minute = 18 * 60 + 5; CT.stepCarter(s, c3, 18); assert(getNpc(s, w).copper === dn + CT.CARTER.wage && c3.c === 10 - CT.CARTER.wage, 'gages du soir');
+  c3.c = 0; c3.due = CT.CARTER.unpaid; c3.st = 1; c3.k = 0; CT.stepCarter(s, c3, 9); assert(c3.drv === -1 && s.ext[w].walk && s.ext[w].goal === 0, 'pas payé : il rentre chez lui');
+  // affamé, il mange sur son chargement ; six aubes sans meneur, on dételle
+  const c4 = L.find((x) => x.st < 2 && x.drv >= 0 && ![c, c2, c3].includes(x)); c4.g = { 1: 3 }; setNpc(s, c4.drv, { hunger: 200 }); CT.stepCarter(s, c4, 12); assert(c4.g[1] === 2 && getNpc(s, c4.drv).hunger < 200, 'il mange son pain');
+  c3.idle = CT.CARTER.idle; CV.stepCartsDay(s); s.minute = 700; CV.stepCarts(s); assert(c3.st === 2, 'personne pour le mener : dételé, la charrette est perdue');
+  // contourner : la route a un bas-côté praticable quelque part
+  assert(L.some((x) => { if (x.st >= 2) return false; const d = CR.detour(s, x, 2, () => true); return d && d.length === 4; }), 'un détour possible par le bas-côté');
+  assert(CR.hopToward('brumeval', ['brumeval']) === null && CR.hopToward(M.settlement.ROADS[0].a, [M.settlement.ROADS[0].b])[0] === 0, 'chemin d\'un marcheur');
+});
+// <<< tests rouliers
 const ok = results.filter((r) => r[0]).length;
 const lines = results.map((r) => (r[0] ? '✅ ' : '❌ ') + r[1] + (r[2] ? '\n   ' + r[2] : ''));
 globalThis.__RESULTS__ = { ok, total: results.length, lines };
