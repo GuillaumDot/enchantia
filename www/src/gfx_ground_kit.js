@@ -108,7 +108,7 @@ function arrows(g) { // botte liée : fûts, pointes de fer, empennage (rouge po
   return out;
 }
 export function sack(n) { // sac de toile noué, affaissé ; il grossit avec ce qu'il contient
-  const S = n <= 3 ? 0.3 : n <= 8 ? 0.36 : 0.42;
+  const S = n <= 3 ? 0.17 : n <= 8 ? 0.21 : 0.26;
   return [['sph', CLOTH, S * 2.1, S * 1.75, S * 2, 0, S * 0.78, 0], ['sph', 0x8e6c40, S * 1.5, S * 1.2, S * 1.45, 0.02, S * 1.42, 0.01], ['tap', 0xb08a56, S * 0.6, S * 0.42, S * 0.6, 0.03, S * 2.2, 0.02, Math.PI, 0, 0.18],
     ['tor', ROPE, S * 0.52, S * 0.52, S * 0.9, 0.03, S * 2.0, 0.02, H, 0, 0], ['box', 0x74562f, S * 0.5, S * 0.42, 0.02, S * 0.2, S * 0.75, S * 0.99, -0.12, 0.2, 0.1], ['sph', CLOTH, S * 0.9, S * 0.5, S * 0.8, -S * 0.75, S * 0.26, S * 0.3]];
 }

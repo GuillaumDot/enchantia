@@ -44,7 +44,7 @@ function sync(ctx, s, p, R, G) {
   for (const q of G.values()) {
     if (n >= MAX || Math.abs(q.x - p.gridX) > FAR || Math.abs(q.y - p.gridY) > FAR) continue;
     const L = lookOf(q); if (!L.parts.length) continue;
-    const h = hash2D(q.x, q.y, 0x9d) >>> 0, a = (h & 255) / 255 * TAU, big = L.parts.length > 1 || L.parts[0].shape === 'wood', r = big ? 0.12 : 0.46; // hors du centre de la case : le héros ne le cache pas
+    const h = hash2D(q.x, q.y, 0x9d) >>> 0, a = (h & 255) / 255 * TAU, r = L.parts.length > 1 ? 0.1 : L.parts[0].shape === 'wood' ? 0.6 : 0.5; // hors du centre de la case : le héros ne le cache pas
     const o = place(ctx, R, 'p' + q.x + ',' + q.y, L.parts.map(sigOf).join('|'), () => pileObj(L), q.x, q.y, Math.cos(a) * r, Math.sin(a) * r, ((h >>> 8) & 255) / 255 * TAU, R.live && Math.abs(q.x - p.gridX) < 7 && Math.abs(q.y - p.gridY) < 7);
     R.hits.push({ x: q.x, y: q.y, w: o.position, top: L.one && L.one.shape !== 'sack' && L.one.shape !== 'wood' ? 0.3 : 0.7, it: { kind: 'pickup', x: q.x, y: q.y, label: '', name: '' } }); n++;
   }
