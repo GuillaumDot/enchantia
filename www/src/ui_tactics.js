@@ -14,6 +14,7 @@ import { armOf, BODY } from './combat_body.js';
 import { reactState } from './combat_react.js';
 import { lobItems, CHEM } from './combat_chem.js';
 import { openLob } from './ui_anatomy.js';
+import { groundMatrix } from './gfx_terrain.js';
 
 const C = MATH_CAPS, FL = C.FLAGS, P = {}, N = {}, MAXT = 96, _m = new THREE.Matrix4(), _c = new THREE.Color();
 const svg = (d) => `url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 48 48'%3E${d}%3C/svg%3E")`;
@@ -135,8 +136,8 @@ function paint(app, T) { // cases atteignables avec les PA restants
     if (c >= MAXT) break;
     let touch = false, cov = false;
     for (let j = 0; j < foes.length; j += 2) { const d = Math.max(Math.abs(foes[j] - x), Math.abs(foes[j + 1] - y)); if (d <= 1) touch = true; else if (getCover(s.grid, x, y, foes[j], foes[j + 1]) >= 25) cov = true; }
-    const h = ctx.hmap ? ctx.hmap[((y & 63) << 6) | (x & 63)] : 0;
-    _m.makeTranslation(x * 2, (Number.isFinite(h) ? h : 0) + 0.08, y * 2); T.mesh.setMatrixAt(c, _m);
+    if (ctx.hmap) groundMatrix(ctx, _m, x * 2, y * 2, 0.08); else _m.makeTranslation(x * 2, 0.08, y * 2); // case couchée sur la pente
+    T.mesh.setMatrixAt(c, _m);
     T.mesh.setColorAt(c++, _c.setHex(touch ? 0xff5a1e : cov ? 0x6fe050 : 0x8ab8ff));
   }
   T.mesh.count = c; T.mesh.instanceMatrix.needsUpdate = true; if (T.mesh.instanceColor) T.mesh.instanceColor.needsUpdate = true;

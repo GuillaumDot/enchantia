@@ -133,6 +133,9 @@ const results = [];
     ui_alchemy: 'renderAlchemy renderCircle',
     progress_fx: 'progressText feedProgressFx' }); }
 // <<< progression
+// >>> relief continu : hauteur et pente d'un point (relief.js), listes ajoutées à part
+CORE.push('relief'); ALL.push('relief', 'gfx_terrain'); Object.assign(EXPORTS, { relief: 'RELIEF reliefCell cubic heightAt slopeAt', gfx_terrain: 'createTerrain fillRelief terrainY groundMatrix buildTerrain' });
+// <<< relief
 // >>> objets au sol (ground.js) : listes ajoutées à part, pour ne pas heurter les lignes partagées
 { CORE.push('ground'); ALL.push('ground', 'gfx_ground', 'gfx_ground_kit', 'gfx_ground_items');
   Object.assign(EXPORTS, {
@@ -411,7 +414,7 @@ await test('PNJ vivants : emploi du temps, marche vers le travail, sommeil, paus
 });
 await test('Locomotion : vitesse réelle, arrivée sans dépassement, sol lissé', async () => {
   const L = await import(SRC + 'loco.js'), h = new Float32Array(4096); h[(5 << 6) | 6] = 0.9;
-  assert(L.groundSmooth(h, 10, 10) === 0 && L.groundSmooth(h, 12, 10) > 0.89 && Math.abs(L.groundSmooth(h, 11, 10) - 0.45) < 0.01, 'rampe entre dalles');
+  const mid = L.groundSmooth(h, 11, 10); assert(L.groundSmooth(h, 10, 10) === 0 && L.groundSmooth(h, 12, 10) > 0.89 && mid > 0.4 && mid < 0.6 && Math.abs(L.groundSmooth(h, 11.05, 10) - L.groundSmooth(h, 10.95, 10)) < 0.1, 'pente lissée entre cases, sans marche');
   const m = { position: { x: 0, y: 0, z: 0 }, rotation: { x: 0, y: 0, z: 0, order: 'XYZ' }, userData: { vmax: 2, anim: 'walk' } };
   let maxV = 0, prev = 0;
   for (let i = 0; i < 120; i++) { L.stepLocomotion(m, 3, 0, 1 / 60, h); maxV = Math.max(maxV, m.userData.spd); assert(m.position.x >= prev - 1e-9 && m.position.x <= 3, 'monotone, pas de dépassement'); prev = m.position.x; }
@@ -2276,6 +2279,48 @@ await test('Harmonisation 74-79 : un seul cœur, un seul feu au sol, acte de pro
     U.openWindow(app, null);
   }
 });
+// >>> relief continu (relief.js, gfx_terrain.js)
+await test('Relief : sol continu sans marche, berges au-dessus de l\'eau, bourgs sur replat, pont au-dessus du lit, hauteur et pente d\'un point', async () => {
+  const R = M.relief, G = M.grid, L = await import(SRC + 'loco.js'), g = G.createChunkCache(7, 36), o = {}, n = {};
+  let water = 0, land = 0, top = -1e9, cliff = 0, spans = 0;
+  for (let y = -150; y < 150; y++) for (let x = -150; x < 150; x++) {
+    const v = G.getCell(g, x, y); R.reliefCell(g, x, y, o);
+    assert(o.walk === o.walk && o.ground <= o.walk + 1e-6, 'case lue ' + x + ',' + y);
+    if ((v & 15) === 4) { // eau : le lit est dessous, toute berge voisine dépasse le niveau
+      water++; assert(o.water === o.water && o.ground < o.water && o.walk === o.water, 'lit sous l\'eau ' + x + ',' + y);
+      for (let j = 0; j < 9; j++) { R.reliefCell(g, x + (j % 3) - 1, y + ((j / 3) | 0) - 1, n); assert(n.water === n.water || n.walk >= o.water + 0.03, 'berge noyée ' + x + ',' + y); }
+    } else if (o.water === o.water) { spans++; assert(o.walk > o.water + 0.3 && o.ground < o.water && (v & 15) === 2, 'pont : tablier au-dessus de l\'eau ' + x + ',' + y); }
+    else { land++; if (o.walk > top) top = o.walk; R.reliefCell(g, x + 1, y, n); if (n.water !== n.water && Math.abs(n.walk - o.walk) > 2) cliff++; }
+  }
+  assert(water > 3000 && land > 40000 && spans > 0, 'terre, eau, ponts : ' + [land, water, spans]);
+  assert(top > 8 && top < 60 && cliff < land * 0.01, 'collines de ' + top.toFixed(1) + ' m, ' + cliff + ' ressauts');
+  // surface lisse : pas de saut en traversant un bord de case, le centre d'une case vaut sa hauteur, déterministe par graine
+  for (let i = 0; i < 400; i++) { const x = -60 + (i % 20) * 3 + 0.5, y = -30 + ((i / 20) | 0) * 3 + 0.37; assert(Math.abs(R.heightAt(g, x - 1e-4, y) - R.heightAt(g, x + 1e-4, y)) < 0.005 && Math.abs(R.heightAt(g, y, x - 1e-4) - R.heightAt(g, y, x + 1e-4)) < 0.005, 'marche en ' + x + ',' + y); }
+  const g2 = G.createChunkCache(7, 36); assert(R.heightAt(g, -52, 14) === R.reliefCell(g, -52, 14).walk && R.heightAt(g2, -51.4, 14.3) === R.heightAt(g, -51.4, 14.3), 'centre de case, déterminisme');
+  assert(R.heightAt(G.createChunkCache(8, 36), -52, 14) !== R.heightAt(g, -52, 14), 'autre graine, autre relief');
+  const sl = {}, s0 = R.slopeAt(g, -52, 14, sl); assert(s0 >= 0 && Math.abs(Math.tan(sl.deg / 57.29578) - s0) < 1e-6 && Math.abs(Math.hypot(sl.dx, sl.dy) - (s0 > 1e-6 ? 1 : 0)) < 1e-6, 'pente et sens de la montée');
+  assert(R.heightAt(g, -52 + sl.dx, 14 + sl.dy) > R.heightAt(g, -52 - sl.dx, 14 - sl.dy) && R.slopeAt.rise(g, -52, 14, -51, 14) === -R.slopeAt.rise(g, -51, 14, -52, 14), 'on monte dans le sens donné');
+  // bourgs : un replat à leur altitude (maisons de plain-pied), jamais sous leur eau
+  for (const t of M.settlement.SETTLEMENTS.filter((q) => q.r >= 10)) {
+    let lo = 1e9, hi = -1e9; const r = t.r - 2;
+    for (let dy = -r; dy <= r; dy += 2) for (let dx = -r; dx <= r; dx += 2) { if (dx * dx + dy * dy > r * r) continue; R.reliefCell(g, t.x + dx, t.y + dy, o); if (o.water === o.water) continue; lo = Math.min(lo, o.walk); hi = Math.max(hi, o.walk); }
+    assert(hi - lo < 0.8 && lo > 0.2, t.name + ' : replat de ' + (hi - lo).toFixed(2) + ' m à ' + lo.toFixed(2) + ' m');
+  }
+  // les pieds, la caméra et le doigt lisent la même surface que la simulation (fenêtre de 64 cases du rendu)
+  const hm = new Float32Array(4096); for (let y = 0; y < 40; y++) for (let x = -70; x < -30; x++) hm[((y & 63) << 6) | (x & 63)] = R.reliefCell(g, x, y).walk;
+  for (let i = 0; i < 60; i++) { const x = -60 + i * 0.31, y = 8 + i * 0.27; assert(Math.abs(L.groundSmooth(hm, x * 2, y * 2) - R.heightAt(g, x, y)) < 1e-3, 'rendu = simulation en ' + x + ',' + y); }
+  // les règles du jeu gardent leurs paliers (combat, climat) : la grille n'a pas changé
+  assert(((G.getCell(g, -52, 14) >> 12) & 3) <= 3 && G.getCell(g2, -52, 14) === G.getCell(g, -52, 14), 'grille intacte');
+  if (HAS_DOM) { // maillage du sol : un seul objet, sommets sur la surface lissée, normales unitaires, eau à part
+    const THREE = await import('./vendor/three.module.min.js'), T = await import(SRC + 'gfx_terrain.js'), ctx = { scene: new THREE.Scene(), hmap: new Float32Array(4096), tier: 1 };
+    T.createTerrain(ctx); T.fillRelief(ctx, g, 2, -10, 18); T.buildTerrain(ctx, 2, -10, 18);
+    const pos = ctx.terrain.geometry.attributes.position.array, nor = ctx.terrain.geometry.attributes.normal.array, nv = 73 * 73;
+    assert(ctx.terrain.geometry.drawRange.count === 72 * 72 * 6 && ctx.water.geometry.drawRange.count > 0 && ctx.scene.children.length === 2, 'sol : 2 sommets par case, nappe d\'eau');
+    for (let i = 0; i < nv; i += 7) assert(Math.abs(pos[i * 3 + 1] - T.terrainY(ctx, pos[i * 3], pos[i * 3 + 2])) < 1e-3 && Math.abs(Math.hypot(nor[i * 3], nor[i * 3 + 1], nor[i * 3 + 2]) - 1) < 1e-3, 'sommet ' + i);
+    const m = T.groundMatrix(ctx, new THREE.Matrix4(), 4, -20, 0.03, 0, 1).elements; assert(m[5] > 0.5 && Math.abs(Math.hypot(m[4], m[5], m[6]) - 1) < 1e-4 && Math.abs(m[13] - L.groundSmooth(ctx.hmap, 4, -20) - 0.03) < 1e-4, 'objet plat couché sur la pente');
+  }
+});
+// <<< relief continu
 await test('Objets au sol : objet seul, sac, matières en tas, poser et reprendre, dépouille, pourrissement, plafond, sauvegarde', async () => {
   const Gd = M.ground, V = await import(SRC + 'inventory.js'), I = await import(SRC + 'interact.js'), Lo = await import(SRC + 'loot.js'), G = await import(SRC + 'gameplay.js');
   const look = (inv) => Gd.lookOf({ inv }), shapes = (inv) => look(inv).parts.map((q) => q.shape).join('+'), nm = (inv, title) => I.useWorldObject.pileName({ inv, title });

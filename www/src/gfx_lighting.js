@@ -120,7 +120,7 @@ export function updateLighting(ctx, s, zone, dt) {
 
 function stepPointLights(ctx, L, dt) { // lanterne joueur + feux les plus proches, flicker déterministe ±12 %
   const P = L.points, f = ctx.focus, n = POINTS[L.tier], fires = ctx.fires, fc = ctx.fireCount | 0, night = GLOBAL_UNIFORMS.uNightFactor.value;
-  P[0].position.set(f.x, 3.2, f.z);
+  P[0].position.set(f.x, f.y + 2.3, f.z); // lanterne : 3,2 m au-dessus du sol sous la caméra, quelle que soit l'altitude
   P[0].intensity = (4 + night * 20) * (1 + Math.sin(L.t * 9) * 0.06 + Math.sin(L.t * 23) * 0.04);
   let used = 0;
   for (let i = 1; i < n; i++) {

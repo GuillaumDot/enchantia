@@ -11,6 +11,7 @@ import { cartsOf } from './caravan.js'; import { swapCart, stepCart } from './ca
 import { eachTrack } from './tracks.js';
 import { eachBlaze, burningAt } from './fire.js';
 import { wearOf, lotKey, ENTROPY } from './entropy.js';
+import { groundMatrix } from './gfx_terrain.js';
 
 const FAR = 36, PRINTS = 160, FLAMES = 10, _m = new THREE.Matrix4(), _q = new THREE.Quaternion(), _p = new THREE.Vector3(), _s = new THREE.Vector3(), _c = new THREE.Color(), UP = new THREE.Vector3(0, 1, 0);
 const SIZE = { human: [0.44, 0.8], hero: [0.44, 0.8], horse: [1.2, 1.8], bear: [0.6, 0.7], boar: [0.36, 0.5], stag: [0.36, 0.55], wolf: [0.32, 0.5] };
@@ -42,9 +43,7 @@ function prints(ctx, G, s, p) { // empreintes : une ellipse par pas, orientée, 
   eachTrack(s, (x, y, dir, kind, g, age) => {
     if (n >= PRINTS || Math.abs(x - p.gridX) > FAR || Math.abs(y - p.gridY) > FAR) return;
     const z = SIZE[kind] || SIZE.wolf, f = 1 - age * 0.55, side = ((x * 7 + y * 13) & 1) - 0.5;
-    _q.setFromAxisAngle(UP, -dir * Math.PI / 4);
-    _p.set(x * 2 + Math.cos(dir * Math.PI / 4) * side * 0.4, groundY(ctx, x, y) + 0.06, y * 2 + Math.sin(dir * Math.PI / 4) * side * 0.4);
-    _m.compose(_p, _q, _s.set(z[0] * f, 1, z[1] * f)); im.setMatrixAt(n, _m);
+    groundMatrix(ctx, _m, x * 2 + Math.cos(dir * Math.PI / 4) * side * 0.4, y * 2 + Math.sin(dir * Math.PI / 4) * side * 0.4, 0.06, -dir * Math.PI / 4, z[0] * f, z[1] * f); im.setMatrixAt(n, _m); // empreinte couchée sur la pente
     im.setColorAt(n, _c.setHex(g === 2 ? 0x3b4756 : 0x231b12)); n++;
   });
   im.count = n; im.instanceMatrix.needsUpdate = true; if (im.instanceColor) im.instanceColor.needsUpdate = true;

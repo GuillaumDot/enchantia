@@ -5,13 +5,13 @@
 import * as THREE from '../vendor/three.module.min.js';
 import { SETTLEMENTS, ROADS } from './settlement.js';
 import { SITES } from './settle_sites.js';
-import { getCell } from './grid.js';
 import { roadMarksTick } from './gfx_road_marks.js';
 import { featTick } from './gfx_feat.js';
 import { FIRE_ANCHORS } from './gfx_fire.js';
 import { roomAt, GATES } from './interiors.js';
+import { heightAt, reliefCell } from './relief.js';
 
-const C = 2, Y0 = 0.1; // bourgs aplanis (h = 0) : dessus de dalle ≈ 0,1 m
+const C = 2, DECK_TOP = 0.36, BW = 2.05, R = {}; // dessus du tablier de bridge_wood au-dessus de sa base, largeur du modèle (m)
 const HOUSES = ['house_z1_01', 'house_z1_02', 'house_z1_03'];
 const TIER = [[0, 0.84], [0, 0.96], [1, 1.1]]; // [variante, échelle] : masures en lisière, maisons, demeures de notables au coeur
 const LOC = { // bâtiment + accessoire devant la porte : la fonction se lit de loin
@@ -34,9 +34,9 @@ const STYLE = { // architecture par région : [modèles de maison, échelle de b
 };
 let curT = null, cur = null, lotId = 0; // lotId : pièce visitable du bâtiment en cours de pose (interiors.js) -> masqué quand on y entre
 function put(spawn, ctx, key, x, y, rot, sx = 1, sz = sx) {
-  if (curT && (BATCH.test(key) || (lotId && HOUSE.test(key)))) { (cur.batch[key] || (cur.batch[key] = [])).push({ x, y, rot, sx, sz, lot: lotId }); return null; } // maisons : 2 draw calls par modèle et par bourg, plus 2 par maison
+  if (curT && (BATCH.test(key) || (lotId && HOUSE.test(key)))) { (cur.batch[key] || (cur.batch[key] = [])).push({ x, y, rot, sx, sz, lot: lotId, h: heightAt(ctx.grid, x, y) }); return null; } // maisons : 2 draw calls par modèle et par bourg, plus 2 par maison
   const a = spawn(ctx, key, x * C, y * C, rot); if (!a) return null;
-  a.position.y = Y0; if (sx !== 1 || sz !== 1) a.scale.set(sx, 1, sz);
+  a.position.y = heightAt(ctx.grid, x, y); if (sx !== 1 || sz !== 1) a.scale.set(sx, 1, sz); // chaque pièce à l'altitude de son replat (relief.js)
   a.userData.town = 1; if (SMALL.test(key)) a.userData.vr = 22; else if (lotId) a.userData.lot = lotId; // petits décors : visibles de plus près (draw calls)
   if (cur) { cur.pieces.push(a); const an = FIRE_ANCHORS[key]; if (an && ctx.fireFx) ctx.fireFx.sp.push({ a, an }); } // torches, braseros, feux : flammes (gfx_fire)
   return a;
@@ -106,7 +106,7 @@ function batch(ctx, rec, key, root) {
     if (!o.isMesh) return;
     const im = new THREE.InstancedMesh(o.geometry, o.material, list.length); im.castShadow = im.receiveShadow = true;
     list.forEach((p, i) => {
-      _o.position.set(p.x * C, Y0, p.y * C); _o.rotation.set(0, p.rot, 0); _o.scale.set(p.sx, key.startsWith('pillar') ? p.sx : 1, p.sz); _o.updateMatrix(); im.setMatrixAt(i, _m.multiplyMatrices(_o.matrix, o.matrixWorld));
+      _o.position.set(p.x * C, p.h, p.y * C); _o.rotation.set(0, p.rot, 0); _o.scale.set(p.sx, key.startsWith('pillar') ? p.sx : 1, p.sz); _o.updateMatrix(); im.setMatrixAt(i, _m.multiplyMatrices(_o.matrix, o.matrixWorld));
       if (p.lot) { const L = ctx.lotInst || (ctx.lotInst = new Map()); let e = L.get(p.lot); if (!e) { L.set(p.lot, e = { x: p.x * C, z: p.y * C, parts: [], cut: false }); rec.lots.push(p.lot); } e.parts.push({ im, i, m: _m.clone() }); } // instance masquable (maison ouverte en coupe)
     });
     im.computeBoundingSphere(); g.add(im);
@@ -125,10 +125,12 @@ function stream(ctx, cx, cy) { // au plus un bourg construit par passage (pas de
   return best ? 1 : 0;
 }
 
-// Ponts : la rivière dépend de la graine (biome.js) -> on lit la grille autour du joueur ; une case de route sur l'eau
-// a couvert 3 (grid.genCell). Une suite de cases « pont » encadrée de terre = un tablier bridge_wood étiré.
+// Ponts : la rivière dépend de la graine (biome.js) -> on lit le relief autour du joueur ; une travée = route au-dessus de l'eau
+// (relief.js : on marche plus haut que l'eau). Une suite de travées encadrée de terre = des tabliers bridge_wood posés à hauteur de
+// marche et élargis à la chaussée ; dans un bourg la route sur l'eau est un quai plein, sans pont.
 export function cutLot(e, on) { if (e.cut === on) return; e.cut = on; for (const q of e.parts) { q.im.setMatrixAt(q.i, on ? ZERO : q.m); q.im.instanceMatrix.needsUpdate = true; } } // masque / rétablit une maison instanciée
 
+const span = (g, x, y) => { reliefCell(g, x, y, R); return R.water === R.water && R.walk > R.water + 0.1; };
 function townTick(ctx, px, pz) {
   const g = ctx.grid; if (!g || (ctx.townT = (ctx.townT | 0) + 1) % 20 !== 1) return 0;
   const cx = px / C, cy = pz / C; let n = 0;
@@ -139,15 +141,18 @@ function townTick(ctx, px, pz) {
     const st = ctx.bridgeScan[ri], c = r.cells;
     for (let i = 0; i < st.length; i++) {
       if (st[i] || Math.abs(c[i * 2] - cx) > 30 || Math.abs(c[i * 2 + 1] - cy) > 30) continue;
-      const v = getCell(g, c[i * 2], c[i * 2 + 1]); st[i] = (v & 15) === 2 && ((v >> 10) & 3) === 3 ? 2 : 1;
+      st[i] = span(g, c[i * 2], c[i * 2 + 1]) ? 2 : 1;
     }
     for (let i = 1; i < st.length; i++) {
       if (st[i] !== 2 || st[i - 1] !== 1) continue;
       let j = i; while (j < st.length && st[j] === 2) j++;
       if (j >= st.length || st[j] !== 1) continue; // fin de pont pas encore lue
       const x0 = c[i * 2 - 2], y0 = c[i * 2 - 1], x1 = c[j * 2], y1 = c[j * 2 + 1], len = Math.hypot(x1 - x0, y1 - y0);
-      const m = Math.max(1, Math.round(len * C / 4)); // tablier en travées de 4 m (pas un seul modèle étiré)
-      for (let q = 0; q < m; q++) put(ctx.bridgeSpawn, ctx, 'bridge_wood', x0 + (x1 - x0) * (q + 0.5) / m, y0 + (y1 - y0) * (q + 0.5) / m, Math.atan2(x1 - x0, y1 - y0), 1, len * C / 4 / m);
+      const m = Math.max(2, Math.round(len * C / 4)), ux = (y1 - y0) / len, uy = -(x1 - x0) / len, k0 = (i + j) >> 1, mx = c[k0 * 2], my = c[k0 * 2 + 1]; // tablier en travées de 4 m (pas un seul modèle étiré)
+      let wp = 0, wn = 0, hy = 0; while (wp < 2 && span(g, Math.round(mx + ux * (wp + 1)), Math.round(my + uy * (wp + 1)))) wp++; while (wn < 2 && span(g, Math.round(mx - ux * (wn + 1)), Math.round(my - uy * (wn + 1)))) wn++;
+      for (let k = i; k < j; k++) hy += reliefCell(g, c[k * 2], c[k * 2 + 1], R).walk / (j - i);
+      const ox = ux * (wp - wn) / 2, oy = uy * (wp - wn) / 2; // la chaussée fait 2 ou 3 cases : le tablier la couvre toute
+      for (let q = 0; q < m; q++) { const a = put(ctx.bridgeSpawn, ctx, 'bridge_wood', x0 + (x1 - x0) * (q + 0.5) / m + ox, y0 + (y1 - y0) * (q + 0.5) / m + oy, Math.atan2(x1 - x0, y1 - y0) + (q ? 0 : Math.PI), (wp + wn + 1) * C / BW, len * C / 4 / m * 1.8); if (a) a.position.y = hy - DECK_TOP; } // le modèle a un trou de planches au premier tiers : travées allongées de 80 % qui se chevauchent, la première retournée
       for (let k = i; k < j; k++) st[k] = 3; n++;
     }
   });

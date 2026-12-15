@@ -9,6 +9,7 @@ import { getAssetSync, getInstancedSource } from './asset_manifest.js';
 import { bake, proc, floraMaterial, loadCards } from './gfx_flora_bake.js';
 import { sampleBiome, treeSpecies, BIOME } from './biome.js';
 import { featAt, featCode, FEAT, FC } from './biome_feat.js';
+import { groundSmooth } from './loco.js';
 
 // [nom, clé glb | null, max instances, vent, ombre portée, tramage feuillage, repli si calque à cartes (Bloc 4)]
 const LAYERS = [
@@ -69,18 +70,19 @@ export function beginFlora(ctx) { for (const l of ctx.flora) l.n = 0; }
 function put(ctx, layer, x, y, gy, k, sx, sy, sz, ox, oz, tint) {
   const l = ctx.flora[LI[layer]]; if (l.n >= l.max) return;
   _q.setFromAxisAngle(_up, hc(x, y, k) * 6.283);
-  _p.set(x * 2 + ox, gy, y * 2 + oz); _s.set(sx, sy, sz); _m.compose(_p, _q, _s);
+  _p.set(x * 2 + ox, gy + groundSmooth(ctx.gmap, x * 2 + ox, y * 2 + oz) - G0, y * 2 + oz); _s.set(sx, sy, sz); _m.compose(_p, _q, _s); // posé sur la pente, pas à la hauteur du centre de la case
   l.im.setMatrixAt(l.n, _m); l.im.setColorAt(l.n, tint);
   if (l.im2) { l.im2.setMatrixAt(l.n, _m); l.im2.setColorAt(l.n, tint); }
   l.n++;
 }
 
-// Une case : décor selon biome + surface + couverture. Renvoie le micro-relief (m) à ajouter à la hauteur du bloc de sol.
+let G0 = 0; // hauteur du sol au centre de la case en cours
+// Une case : décor selon biome + surface + couverture, posé sur le relief continu (top = hauteur du sol au centre de la case).
 export function addFloraCell(ctx, seed, x, y, v, top) {
   const surf = v & 15, cover = (v >> 10) & 3, b = sampleBiome(seed, x, y, S), bi = b.b;
   ctx.floraKind = -1;
   if (surf === 4 || ((v >> 20) & 1 && roomAt(x, y))) return 0; // eau ; sol d'une maison visitable : ni herbe ni relief (gfx_interior)
-  const rel = surf === 2 || surf === 9 ? 0 : (b.r - 0.5) * 0.3, gy = top + rel, tier = ctx.tier | 0, winter = GLOBAL_UNIFORMS.uWinterFactor.value > 0.45;
+  const rel = 0, gy = G0 = top, tier = ctx.tier | 0, winter = GLOBAL_UNIFORMS.uWinterFactor.value > 0.45;
   const ft = featAt(seed, x, y), fc = ft ? featCode(ft, x, y, featAt.d) : 0, fk = ft ? ft.k : 0; // curiosité naturelle (biome_feat.js)
   if (surf === 0) ctx.floraKind = fc === FC.ASH ? 4 : fk === FEAT.GROVE || fk === FEAT.STONES ? 3 : (bi === BIOME.DEEPWOOD && b.r > 0.55) || ((bi === BIOME.MARSH || bi === BIOME.BOG) && b.r > 0.6) ? 3 : bi === BIOME.HEATH ? (b.r < 0.35 ? 1 : 9) // cendre / mousse / boue / herbe sèche
     : bi === BIOME.DEEPWOOD || (bi === BIOME.PINEWOOD && b.f > 0.45) || (bi === BIOME.BIRCH && b.f > 0.5) ? 10 : bi === BIOME.SHORE ? 9 : -1; // litière de feuilles sous couvert
@@ -89,7 +91,7 @@ export function addFloraCell(ctx, seed, x, y, v, top) {
   const h1 = hc(x, y, 11), h2 = hc(x, y, 12), h3 = hc(x, y, 13), jx = (h2 - 0.5) * 1.1, jz = (h3 - 0.5) * 1.1;
   const cut = ctx.grid && ctx.grid.cut, rc = cut && cut[x + ',' + y]; // ressource récoltée (interact_env) : souche, branches cassées, gravats
   if (rc) {
-    if (rc[0] === 'tree') put(ctx, 'stump', x, y, gy, 1, 1 + h1 * 0.3, 0.9 + h2 * 0.3, 1 + h1 * 0.3, jx * 0.4, jz * 0.4, _w);
+    if (rc[0] === 'tree') put(ctx, 'stump', x, y, gy, 1, 1 + h1 * 0.3, 0.9 + h2 * 0.3, 1 + h1 * 0.3, jx, jz, _w);
     else if (rc[0] === 'bush') put(ctx, 'brush', x, y, gy, 3, 0.45 + h1 * 0.2, 0.3 + h2 * 0.15, 0.45 + h3 * 0.2, jx, jz, _c.setRGB(0.55, 0.45, 0.32));
     else { put(ctx, 'pebble', x, y, gy, 5, 1.6 + h2, 1.2, 1.6 + h3, jx, jz, _w); put(ctx, 'rock', x, y, gy - 0.05, 4, 0.18 + h2 * 0.1, 0.12 + h3 * 0.1, 0.2 + h1 * 0.1, -jz, jx, _c.setScalar(0.8)); }
   }
@@ -100,7 +102,7 @@ export function addFloraCell(ctx, seed, x, y, v, top) {
     _c.setRGB(dark * (0.9 + h3 * 0.2), dark * (0.92 + h2 * 0.16), dark * (0.9 + h1 * 0.15));
     const lf = grove ? OAK[(h3 * 3) | 0] : broadleaf(b, sp, hc(x, y, 15)), kf = lf === 'birch' ? 0.8 : lf ? 0.72 : 1; // feuillus à cartes (6,3 m) ramenés vers le sapin
     const bogT = sp === 2 && (bi === BIOME.BOG || bi === BIOME.MARSH) && fc !== FC.ASH; // arbres noyés du marais
-    put(ctx, lf || (sp === 0 ? PINE[(hc(x, y, 17) * 3) | 0] : sp === 1 ? 'twisted' : bogT ? 'swamp' : 'dead'), x, y, gy, 1, k * kf, k * tall * kf, k * kf, jx * 0.4, jz * 0.4, _c);
+    put(ctx, lf || (sp === 0 ? PINE[(hc(x, y, 17) * 3) | 0] : sp === 1 ? 'twisted' : bogT ? 'swamp' : 'dead'), x, y, gy, 1, k * kf, k * tall * kf, k * kf, jx, jz, _c); // jusqu'à 0,55 m du centre de la case : la forêt ne suit plus la trame
     if ((bi === BIOME.PINEWOOD || bi === BIOME.DEEPWOOD) && h2 < 0.55) put(ctx, 'fern', x, y, gy, 2, 0.5 + h1 * 0.5, 0.9 + h3 * 0.6, 0.5 + h1 * 0.5, -jz, jx, _c.setScalar(dark));
     return rel;
   }
