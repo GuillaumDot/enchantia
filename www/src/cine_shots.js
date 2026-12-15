@@ -9,7 +9,6 @@ export const CINE = Object.freeze({
   WAIT: 2.6, // plan d'anticipation : attente maximale du coup annoncé
   SOLO: 1.25, // plan sans anticipation (coup du héros, riposte)
   TALK_U: 9, // durée du lent travelling avant d'un plan de dialogue (s)
-  W_IN: 8.5, W_TALK: 4.6, W_OUT: 6.2, // raideur des ressorts (entrée en combat, dialogue, retour au jeu)
   MAX_SWING: 2.3, // rotation maximale autour du sujet pour entrer dans un plan (rad)
   FOG_MIN: 12 // brume existante utilisée comme profondeur : premier plan net, fond qui s'efface
 });
@@ -102,9 +101,29 @@ export function fightCue(ev, mode, me) {
   if (!(mode > 0) || !ev || !ev.length) return null;
   let cue = null;
   for (const e of ev) {
-    if ((e.t === 'death' && !e.late) || e.t === 'down' || e.t === 'behead' || e.t === 'sever') { const b = e.idx, a = e.by !== undefined && e.by >= 0 ? e.by : cue ? cue.a : -1; if (a >= 0 && a !== b) return { a, b, kind: 'impact' }; }
-    else if ((e.t === 'hit' || e.t === 'miss') && e.a >= 0 && e.d >= 0 && e.a !== e.d) { if (e.crit) cue = { a: e.a, b: e.d, kind: 'impact' }; else if (!cue && mode > 1) cue = { a: e.a, b: e.d, kind: 'hit', me: e.a === me }; }
-    else if (e.t === 'intent_ai' && e.kind === 'attack' && mode > 1 && !cue && e.a >= 0 && e.d >= 0) cue = { a: e.a, b: e.d, kind: 'intent' };
+    if ((e.t === 'death' && !e.late) || e.t === 'down' || e.t === 'behead' || e.t === 'sever') { const b = e.idx, a = e.by !== undefined && e.by >= 0 ? e.by : cue ? cue.a : -1; if (a >= 0 && a !== b) return { a, b, kind: 'impact', imp: e.t === 'down' ? 2.6 : 3 }; }
+    else if ((e.t === 'hit' || e.t === 'miss') && e.a >= 0 && e.d >= 0 && e.a !== e.d) { if (e.crit) cue = { a: e.a, b: e.d, kind: 'impact', imp: 2.4 }; else if (!cue && mode > 1) cue = { a: e.a, b: e.d, kind: 'hit', me: e.a === me, imp: e.d === me ? 1.4 : 1 }; }
+    else if (e.t === 'intent_ai' && e.kind === 'attack' && mode > 1 && !cue && e.a >= 0 && e.d >= 0) cue = { a: e.a, b: e.d, kind: 'intent', imp: e.d === me ? 1.5 : 1.2 };
   }
   return cue;
+}
+
+// Transition vers un plan selon son importance (imp 0 anodin … 3 décisif) et sa perception (seen 1 vu, 0 hors champ ou seulement entendu) :
+// w = raideur du mouvement, soft = raideur du départ (deux ressorts en cascade : le mouvement s'amorce en douceur, plus sec quand ça compte),
+// lag = temps de s'apercevoir de ce qui arrive hors champ (puis on s'y tourne plus vite), back/bsoft = retour à la vue de jeu (l'important
+// laisse une trace, l'anodin rend la main tout de suite), bar = hauteur des bandes cinéma (0..1), bt = leur durée d'entrée (s).
+export function transOf(imp, seen, out = {}) {
+  const i = Math.max(0, Math.min(3, +imp || 0)), u = 1 - Math.max(0, Math.min(1, seen === undefined ? 1 : +seen));
+  out.imp = i; out.seen = 1 - u;
+  out.w = (4.2 + 2.4 * i) * (1 + 0.35 * u); out.soft = out.w * (1.3 + 0.75 * i); out.lag = u * (0.24 - 0.04 * i);
+  out.back = 8.4 - 1.5 * i; out.bsoft = out.back * 2.2; out.bar = Math.min(1, 0.45 + 0.2 * i); out.bt = 0.6 - 0.13 * i;
+  return out;
+}
+
+// Ce que la vue de jeu G { tx, tz, yaw, fov } laisse voir du point (x, z) : 1 dans le cadre, 0 derrière ou loin sur le côté, moins si loin.
+export function seenOf(G, x, z, aspect) {
+  const hz = Math.cos(G.el || 0) * Math.exp(G.ld || 0), cx = G.tx + Math.sin(G.yaw) * hz, cz = G.tz + Math.cos(G.yaw) * hz;
+  const hf = Math.atan(Math.tan((G.fov || CINE.FOV) * PI / 360) * (aspect || 1.6)), da = Math.abs(wrap(Math.atan2(x - cx, z - cz) - G.yaw - PI));
+  const far = Math.hypot(x - G.tx, z - G.tz);
+  return (1 - sm((da - 0.8 * hf) / (0.6 * hf))) * (1 - 0.5 * sm((far - 14) / 16));
 }

@@ -16,6 +16,7 @@ import { fadeTransition } from './gfx_camera.js';
 import { gainLoot } from './loot.js';
 import { pileAt, stripCorpse, lookOf } from './ground.js'; import { stepGroundGfx, groundSpot, holdGround } from './gfx_ground.js';
 import { openLootWindow, stepLootWindow } from './ui_loot.js'; import { beastName } from './herd.js'; import { BUILT } from './gfx_build.js'; import { useRoom } from './room_use.js'; import { openWindow } from './ui_menus.js';
+import { stepTalkBody } from './body_fx.js';
 
 const N = {}, P = {}, PROP = { chest: 'int_chest', door_wood: 'prop_door_wood', grave: 'tombstone_01' }, FAR = 22;
 const COL = { attack: 0xff5a3a, butcher: 0xd08a5a, talk: 0x8ec8ff, pickup: 0x9be07a, chest: 0xf0c060, door: 0xf0c060, rest: 0xffa040, nap: 0x8ea8d8, grave: 0xb8b0a0, search: 0xf0c060, room: 0xf0c060, env: 0x9be07a, beast: 0xc8a0ff, sign: 0xe8d8a8 };
@@ -178,7 +179,7 @@ export function stepInteractFx(app, dt, it) {
   for (let i = I.face.length - 1; i >= 0; i--) { const f = I.face[i]; f.m.rotation.y = lerpAng(f.m.rotation.y, yawTo(f.m, f.x, f.z), Math.min(1, dt * 10)); if ((f.t -= dt) <= 0) I.face.splice(i, 1); }
   stepLootWindow(app);
   const talking = stepDialog(app, dt);
-  if (talking) { const n = getNpc(s, app.talkIdx, N), nm = ctx.entityMeshes.get(n.entityId), pm = ctx.entityMeshes.get(p.entityId); if (nm && pm) nm.rotation.y = lerpAng(nm.rotation.y, yawTo(nm, pm.position.x, pm.position.z), Math.min(1, dt * 6)); }
+  stepTalkBody(app, dt, talking); // il fait face au héros et parle avec le corps ; le héros l'écoute (body_fx.js)
   I.it = talking || s.combat ? null : it;
   if (talking && app.joy && app.joy.act) app.joy.act.hidden = true; // le dialogue porte déjà les choix
   const on = !!I.it, hr = typeof document !== 'undefined' && document.getElementById('hud'), photo = !!(hr && hr.classList.contains('photo'));

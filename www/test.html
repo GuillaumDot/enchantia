@@ -156,8 +156,9 @@ ALL.push('gfx_cloth', 'gfx_surface'); Object.assign(EXPORTS, { gfx_cloth: 'REGIO
     cart_rig: 'cartKey swapCart stepCart' }); }
 // <<< animations
 // >>> plans de caméra (attaques, dialogues) : listes à part
-CORE.push('cine_shots'); ALL.push('cine_shots', 'gfx_shots');
-Object.assign(EXPORTS, { cine_shots: 'CINE SHOT_FR FIGHT_SHOTS TALK_SHOTS standH shotPose poseCam clearLine pickAngle fightCue', gfx_shots: 'cineMode feedShots stepShots focusOn' });
+CORE.push('cine_shots', 'body_lang'); ALL.push('cine_shots', 'gfx_shots', 'body_lang', 'body_fx');
+Object.assign(EXPORTS, { cine_shots: 'CINE SHOT_FR FIGHT_SHOTS TALK_SHOTS standH shotPose poseCam clearLine pickAngle fightCue transOf seenOf', gfx_shots: 'cineMode feedShots stepShots focusOn',
+  body_lang: 'GAZE gazeStep torsoOf aversion beatAt speechGesture listenBeat noticeOf', body_fx: 'stepTalkBody feedBodyFx' });
 // <<< plans de caméra
 const assert = (c, m) => { if (!c) throw new Error(m || 'assertion'); };
 async function test(name, fn) { try { await fn(); results.push([true, name]); } catch (e) { results.push([false, name, e && (e.stack || e.message) || String(e)]); } }
@@ -2551,6 +2552,62 @@ await test('Plans de caméra : grammaire des plans, angle dégagé, règle des 1
   s.combat = { n: 0, slots: [] }; frame(3); assert(!GS.focusOn(app, foe, 3), 'jamais de focus en combat'); s.combat = null;
   const cam = await src('gfx_camera'), fx = await src('fx_router'), ui = await src('ui_system');
   assert(/cam\.cine\(ctx, yaw, el, d\)/.test(cam) && /feedShots\(app, ev\)/.test(fx) && /'Plans de caméra'/.test(ui), 'branchements : caméra, routeur d\'événements, réglage');
+});
+await test('Transitions et langage du corps : la caméra suit l\'importance et la perception, regard vif qui se pose, buste qui suit, gestes de parole, témoins qui se tournent', async () => {
+  const CS = M.cine_shots, BL = M.body_lang, GS = await import(SRC + 'gfx_shots.js'), BF = await import(SRC + 'body_fx.js'), AB = await import(SRC + 'anim_blend.js'), THREE = await import('./vendor/three.module.min.js');
+  await import(SRC + 'npc_life.js');
+  const T0 = CS.transOf(0, 1), T1 = CS.transOf(1, 1), T3 = CS.transOf(3, 1), U1 = CS.transOf(1, 0);
+  assert(T0.w < T1.w && T1.w < T3.w && T0.soft / T0.w < T3.soft / T3.w, 'importance : plus c\'est grave, plus le mouvement est vif et sec');
+  assert(T1.lag === 0 && U1.lag > 0.1 && U1.w > T1.w, 'perception : hors champ, le temps de s\'en apercevoir, puis on s\'y tourne plus vite');
+  assert(T3.back < T0.back && T3.bar > T0.bar && T3.bt < T0.bt, 'retour : l\'important s\'attarde ; bandes plus hautes et plus promptes');
+  const G = { tx: 20, ty: 0.9, tz: 20, yaw: Math.PI / 4, el: 0.72, ld: Math.log(24), fov: 30 };
+  assert(CS.seenOf(G, 21, 19, 2) > 0.95 && CS.seenOf(G, 9, 31, 2) < 0.05 && CS.seenOf(G, 45, 45, 2) < 0.05 && CS.seenOf(G, -8, -8, 2) <= 0.55, 'vu : dans le cadre, sur le côté, derrière la caméra, loin');
+  // réalisateur : départ en douceur ; attaque prise à revers : temps de réaction puis mouvement
+  const s = createWorldState(5); s.blocked = () => false; const me = spawn(s, { gridX: 10, gridY: 10, bitFlags: FL.PLAYER, hp: 30, maxHp: 30 }), foe = spawn(s, { gridX: 11, gridY: 10, hp: 30, maxHp: 30 }); s.playerIdx = me;
+  const meshes = new Map(); for (const i of [me, foe]) { const m = new THREE.Object3D(); const n = getNpc(s, i); m.position.set(n.gridX * 2, 0, n.gridY * 2); m.userData = { age: 4 }; meshes.set(n.entityId, m); }
+  const ctx = { camera: new THREE.PerspectiveCamera(30, 2, 0.5, 260), cam: { interior: -1, moved: false }, focus: new THREE.Vector3(20, 0.9, 20), entityMeshes: meshes, time: 0 }, app = { ctx, state: s, shake: 0 };
+  const GP = CS.poseCam({ tx: 20, ty: 0.9, tz: 20, yaw: Math.PI / 4, el: 0.72, d: 24 }), home = new THREE.Vector3(), frame = (sec, fps = 30) => { for (let k = 0; k < Math.round(sec * fps); k++) { ctx.time += 1 / fps; ctx.camera.position.set(GP.x, GP.y, GP.z); ctx.camera.lookAt(ctx.focus); ctx.camera.fov = 30; GS.stepShots(ctx, Math.PI / 4, 0.72, 24); } return ctx.camera.position.distanceTo(home); };
+  GS.feedShots(app, []); frame(0.1); home.copy(ctx.camera.position);
+  GS.feedShots(app, [{ t: 'intent_ai', a: foe, d: me, kind: 'attack' }]); const d1 = frame(1 / 30), d2 = frame(0.4);
+  assert(ctx.cine.tr.seen > 0.9 && d1 < 0.06 * d2 && d2 > 3, 'attaque vue : le mouvement s\'amorce en douceur (' + d1.toFixed(3) + ' puis ' + d2.toFixed(1) + ' m)');
+  ctx.cine.on = false; frame(4); home.copy(ctx.camera.position);
+  const fm = meshes.get(getNpc(s, foe).entityId); fm.position.set(9, 0, 31);
+  GS.feedShots(app, [{ t: 'intent_ai', a: foe, d: me, kind: 'attack' }]); const u0 = frame(0.15), u1 = frame(0.5);
+  assert(ctx.cine.tr.seen < 0.1 && u0 < 0.05 && u1 > 3, 'attaque hors champ : un temps pour la percevoir, puis la caméra s\'y tourne (' + u0.toFixed(3) + ' puis ' + u1.toFixed(1) + ' m)');
+  ctx.cine.on = false; frame(4); fm.position.set(22, 0, 20);
+  GS.feedShots(app, [{ t: 'hit', a: me, d: foe, dmg: 9, crit: true }]); const tI = ctx.cine.tr; assert(tI.imp >= 2.4 && tI.back < T1.back, 'coup décisif : transition sèche, retour qui s\'attarde'); frame(4);
+  // regard : temps de réaction, se pose sans rebond ; buste au-delà de l'angle de la tête
+  const st = {}; for (let k = 0; k < 30; k++) BL.gazeStep(st, 0, 1, 1 / 30, 0.5);
+  let a = 0, mx = 0; for (let k = 0; k < 4; k++) a = BL.gazeStep(st, 0.8, 2, 1 / 30, 0.5);
+  assert(Math.abs(a) < 0.01, 'nouvelle chose à regarder : le temps de la remarquer');
+  for (let k = 0; k < 24; k++) { a = BL.gazeStep(st, 0.8, 2, 1 / 30, 0.5); mx = Math.max(mx, a); }
+  assert(a > 0.72 && mx <= 0.8 + 1e-6, 'puis le regard se pose vite, sans dépasser : ' + a.toFixed(2));
+  assert(BL.torsoOf(0.3) === 0 && BL.torsoOf(1) > 0.1 && BL.torsoOf(-1) < -0.1, 'le buste ne suit qu\'au-delà de ce que tête et cou font seuls');
+  let av = 0; for (let t = 0; t < 10; t += 0.1) av = Math.max(av, Math.abs(BL.aversion(t, 0.3))); assert(av > 0.1 && av <= BL.GAZE.AVERT + 1e-9, 'qui parle détourne les yeux par moments');
+  assert(BL.beatAt('Oui, bien.', 0, 4) === 0.4 && BL.beatAt('Oui, bien.', 0, 10) === 0.75 && BL.beatAt('Tu viens ?', 0, 10) < 0 && BL.beatAt('Bah', 0, 3) === 0, 'hochements sur la ponctuation, tête relevée à une question');
+  assert(BL.speechGesture('Non, jamais.', '', 3) === 'shake_head' && BL.speechGesture('Oui, volontiers.', '', 3) === 'nod' && BL.speechGesture('Dehors !', 'cold', 5) === 'point' && ['shrug', 'think', null].includes(BL.speechGesture('Tu cherches quoi ?', '', 4)), 'gestes de parole selon la réplique et le ton');
+  assert(BL.listenBeat('Tu viens ?', 1) < 0 && BL.listenBeat('Le pont est tombé.', 1) > 0, 'celui qui écoute acquiesce, ou relève la tête pour répondre');
+  const nD = BL.noticeOf('death', 5, false), nF = BL.noticeOf('death', 15, false);
+  assert(nD.flinch && nD.face && !BL.noticeOf('death', 5, true).flinch && !nF.flinch && nF.delay > nD.delay && BL.noticeOf('hit', 20, false) === null, 'témoins : sursaut tout près, se tournent de plus loin, rien hors de portée ; les durs ne sursautent pas');
+  // branché : un témoin tourne la tête vers le bruit, après un temps ; hochement
+  const w = new THREE.Group(), head = new THREE.Object3D(); head.name = 'Mesh_Head'; w.add(head); w.position.set(20, 0, 26); w.userData = { look: {}, faction: 1, spd: 0, t: 0, entityId: 77, mv: { yaw: 0 } };
+  ctx.npcLife = { near: [{ i: 3, mesh: w, d2: 36 }] }; while (s.npcCount <= 3) spawn(s, { gridX: 1, gridY: 1, hp: 5, maxHp: 5 });
+  meshes.set(getNpc(s, 3).entityId, w); setNpc(s, 3, { bitFlags: FL.ALIVE });
+  const post = (sec) => { for (let k = 0; k < Math.round(sec * 30); k++) { w.userData.t += 1 / 30; AB.ANIM_HOOKS.npcPost(1 / 30, w); } };
+  post(5); const r0 = head.rotation.y;
+  assert(BF.feedBodyFx(app, [{ t: 'death', idx: foe, by: me }]) === 1 && w.userData.ntc && w.userData.ntc.face, 'mort à 6 m : le témoin l\'a perçue');
+  post(0.1); const r1 = head.rotation.y; post(0.8); const want = Math.atan2(22 - 20, 20 - 26);
+  assert(Math.abs(r1 - r0) < 0.05 && Math.abs(head.rotation.y) > 0.6 && Math.sign(head.rotation.y) === Math.sign(Math.max(-1.1, Math.min(1.1, want))), 'il tourne la tête vers le bruit après le temps de le percevoir : ' + head.rotation.y.toFixed(2));
+  assert(w.userData.mv && Math.abs(w.userData.mv.yaw - want) < 1e-6, 'c\'est grave : il s\'en retourne aussi du corps');
+  post(4); w.userData.nodK = 1; post(0.12); assert(head.rotation.x > 0.03, 'hochement : la tête s\'incline'); post(1.5); assert(Math.abs(head.rotation.x) < 0.01, 'puis revient');
+  // dialogue : il fait face, parle avec le corps ; le héros le regarde et acquiesce
+  const pmh = meshes.get(getNpc(s, me).entityId); app.talkIdx = 3; app.dlg = { src: {}, full: 'Le pont est tombé, hier.', shown: 0 };
+  BF.stepTalkBody(app, 1 / 30, true); assert(w.userData.tkT > 0 && pmh.userData.gaze && pmh.userData.gaze.x === w.position.x && w.userData.spk === 1, 'dialogue : face au héros, il parle ; le héros le regarde');
+  app.dlg.shown = 18; BF.stepTalkBody(app, 1 / 30, true); assert(w.userData.nodK === 0.4, 'il appuie sur la virgule');
+  app.dlg.shown = 24; BF.stepTalkBody(app, 1 / 30, true); assert(w.userData.spk === 0 && pmh.userData.nodK > 0, 'la phrase finit : le héros acquiesce');
+  BF.stepTalkBody(app, 1 / 30, false); assert(w.userData.tkT === 0 && !pmh.userData.gaze, 'dialogue fermé : chacun reprend sa vie');
+  const fx = await src('fx_router'), ia = await src('interact_fx'), hp = await src('human_pose'), nl = await src('npc_life');
+  assert(/feedBodyFx\(app, ev\)/.test(fx) && /stepTalkBody\(app, dt, talking\)/.test(ia) && /u\.gzC/.test(hp) && /gazeStep\(/.test(nl) && /u\.tkT > 0/.test(nl), 'branchements : témoins, dialogue, buste, regard');
 });
 const ok = results.filter((r) => r[0]).length;
 const lines = results.map((r) => (r[0] ? '✅ ' : '❌ ') + r[1] + (r[2] ? '\n   ' + r[2] : ''));
