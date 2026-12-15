@@ -12,6 +12,7 @@ import { stepUnrestDay, stepPlotDay, unrestOf, plotRole, PLOT_FR, GRIEF_FR } fro
 import { stepLivelihoodDay, tradeOf, tradeName, tradeLine, providerOf, lvOf } from './livelihood.js';
 import { needsOf } from './world_quests.js';
 import { stepErrandsDay } from './errand.js';
+import { witnessRealm } from './realm_news.js';
 
 const FL = MATH_CAPS.FLAGS, N = {}, TOWNS = SETTLEMENTS.filter((t) => t.r > 0);
 const MINE = /^(riot|debt|desertion|tax_revolt|mutiny|strike)$/;
@@ -34,6 +35,7 @@ export function stepRealm(s, clk) {
   let k = 0;
   for (let n = Math.min(3, s.day - R.d); n > 0; n--, k++) realmDay(s, R);
   R.d = s.day;
+  if (k && s.playerIdx >= 0) { const p = getNpc(s, s.playerIdx, N); witnessRealm(s, p.gridX, p.gridY); } // ce qui arrive sous ses yeux, il le sait
   return k;
 }
 

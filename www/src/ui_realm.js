@@ -1,40 +1,29 @@
-// Page « Royaume » de la fenêtre Monde : ce que tout sujet sait ou entend du royaume.
-// Le roi et sa force, le trésor, la dîme, la solde des unités, la colère des bourgs et ses causes, la chronique de la cour.
-// Les Écorcheurs n'y paraissent que si le héros a repéré leurs agents, ou si la rumeur court déjà dans les rues.
-import { realmBrief } from './realm.js';
+// Page « Royaume » de la fenêtre Monde : seulement ce que le héros a entendu (realm_news.heardBrief), daté du jour où il l'a appris.
+// Une nouvelle vieillit : ce qu'on t'a dit il y a dix jours n'est peut-être plus vrai. Ce qui est de ta propre affaire (la dette de la
+// couronne envers toi, les espions que tu as repérés) reste sûr. Rien ici ne vient de l'état réel du royaume.
+import { heardBrief } from './realm_news.js';
 
 const h = (tag, cls, parent, txt) => { const e = document.createElement(tag); if (cls) e.className = cls; if (txt != null) e.textContent = txt; parent.appendChild(e); return e; };
 const c = (n) => `${n} cuivre${n > 1 ? 's' : ''}`;
-const RUMOR = 60; // au-delà, les mendiants de la capitale parlent d'hommes des bois qui paient bien
+const ago = (s, d) => (s.day - d <= 0 ? 'aujourd\'hui' : s.day - d === 1 ? 'hier' : `il y a ${s.day - d} jours`);
+const PARTS = [['La couronne', ['k', 't']], ['Les bourgs', ['m', 'g']], ['Les Écorcheurs', ['e']], ['Ce qui se dit', ['c']]];
 
 export function renderRealm(el, s) {
   el.replaceChildren();
-  const b = realmBrief(s), R = s.w && s.w.rk;
-  if (!b) { h('p', 'note', el, 'Aucune nouvelle de la cour.'); return el; }
-  const top = h('div', 'guide', el);
-  h('h4', '', top, b.king >= 0 ? 'La couronne' : 'Le trône est vide');
-  h('p', '', top, b.line);
-  const tx = b.taxFr[0].toUpperCase() + b.taxFr.slice(1);
-  h('p', '', top, `Trésor : ${c(b.treasury)}. ${b.tithe || b.pay ? `${tx} : ${c(b.tithe)} levés hier, ${c(b.pay)} versés en solde.` : tx + '.'}`);
-  if (R && R.dt > 0) h('p', '', top, `La couronne te doit ${c(Math.ceil(R.dt))}.`);
-  const army = h('div', 'guide', el); h('h4', '', army, 'L\'armée du roi');
-  for (const u of b.units) h('span', u.unpaid ? 'chip on' : 'chip', army, `${u.name} : ${u.n} homme${u.n > 1 ? 's' : ''}${u.unpaid ? `, impayée depuis ${u.unpaid} j (${c(u.owed)})` : ''}${u.post ? ', en campagne' : ''}`);
-  if (!b.units.length) h('p', '', army, 'Plus un soldat ne sert la couronne.');
-  const tw = h('div', 'guide', el); h('h4', '', tw, 'Les bourgs');
-  const hot = b.towns.filter((t) => t.anger >= 10 || t.plot).sort((x, y) => y.anger - x.anger);
-  for (const t of hot) {
-    const p = h('p', '', tw, `${t.name} : ${mood(t.anger)}${t.why.length ? ' (' + t.why.join(', ') + ')' : ''}.`);
-    if (t.plot) h('span', t.strike ? 'chip on' : 'chip', p, t.strike ? 'grève de la dîme' : t.plot);
+  const R = s.w && s.w.rk, L = heardBrief(s), kn = (R && R.kn) || [], debt = R && R.dt > 0;
+  if (!L.length && !kn.length && !debt) {
+    const box = h('div', 'guide', el); h('h4', '', box, 'Ce que tu sais du royaume');
+    h('p', '', box, 'Rien encore. Tu ne sais que ce qu\'on te dit : demande aux gens des bourgs ce qu\'on dit du roi, écoute ce qui se raconte sur la place.');
+    return el;
   }
-  h('p', 'note', tw, hot.length ? 'Les autres bourgs vivent en paix.' : 'Tous les bourgs vivent en paix.');
-  const kn = (R && R.kn) || [];
-  if (kn.length || b.plot >= RUMOR) {
-    const pl = h('div', 'guide', el); h('h4', '', pl, 'Les Écorcheurs');
-    h('p', '', pl, kn.length ? `Tu connais ${kn.length} de leurs agents en ville : un soldat du roi paierait pour leurs noms.` : 'Les mendiants de la capitale parlent d\'hommes des bois qui paient bien pour savoir qui garde le trésor.');
+  for (const [title, kinds] of PARTS) {
+    const part = L.filter((x) => kinds.includes(x.kind)), mine = (kinds.includes('k') && debt) || (kinds.includes('e') && kn.length);
+    if (!part.length && !mine) continue;
+    const box = h('div', 'guide', el); h('h4', '', box, title);
+    for (const x of part) { const p = h('p', '', box, `« ${x.line} »`); h('span', x.lvl > 1 ? 'chip on' : 'chip', p, ago(s, x.heard)); }
+    if (kinds.includes('k') && debt) h('p', '', box, `La couronne te doit ${c(Math.ceil(R.dt))}.`);
+    if (kinds.includes('e') && kn.length) h('p', '', box, `Tu connais ${kn.length} de leurs agents en ville : un soldat du roi paierait pour leurs noms.`);
   }
-  const ch = h('div', 'guide', el); h('h4', '', ch, 'Chronique de la cour');
-  for (const l of b.log.slice(0, 8)) h('p', '', ch, `Jour ${l.day} : ${l.text}${l.at ? ' (' + l.at + ')' : ''}.`);
-  if (!b.log.length) h('p', 'note', ch, 'Rien de notable depuis le couronnement.');
+  h('p', 'note', el, 'Ce que tu as entendu peut avoir changé depuis.');
   return el;
 }
-const mood = (a) => a >= 48 ? 'la colère gronde' : a >= 30 ? 'on murmure' : 'quelques plaintes';

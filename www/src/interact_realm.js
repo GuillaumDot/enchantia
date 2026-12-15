@@ -2,15 +2,17 @@
 // de son gagne-pain et de ce qui fâche son bourg ; on peut faire l'aumône au mendiant (les sans-abri voient tout : à force, ils disent
 // qui parle la nuit aux hommes des bois), dénoncer un agent des Écorcheurs à un soldat (le trésor paie la prime), avancer la solde
 // d'une troupe impayée (la couronne rembourse avec un cinquième en plus quand son trésor le permet) et demander audience au roi.
-// Branché dans interact_npc (realmChoices / realmChoose). Ce que le héros sait : s.w.rk.kn (agents repérés), s.w.rk.dt (dette du roi).
+// Branché dans interact_npc (realmChoices / realmChoose). Ce que le héros sait : s.w.rk.kn (agents repérés), s.w.rk.dt (dette du roi),
+// et ce qu'on lui a dit (realm_news.hearRealm) : chacun ne parle que de ce qui est arrivé jusqu'à lui.
 import { MATH_CAPS } from './data_world.js';
 import { getNpc, setNpc } from './state.js';
 import { SETTLEMENTS } from './settlement.js';
-import { CROWN, realmOf, alive, kingOf, crownLine, crownPay, chronicle } from './crown.js';
+import { CROWN, realmOf, alive, kingOf, crownPay, chronicle } from './crown.js';
 import { unitOf } from './army.js';
-import { unrestOf, expose, GRIEF_FR, PLOT_FR } from './unrest.js';
+import { unrestOf, expose, GRIEF_FR } from './unrest.js';
 import { tradeOf, tradeLine } from './livelihood.js';
 import { whyHere } from './errand.js';
+import { realmNews, hearRealm, hearAll } from './realm_news.js';
 
 const FL = MATH_CAPS.FLAGS, N = {}, P = {};
 export const REALM_TALK = Object.freeze({ alms: 2, tell: 3, bounty: 30, lend: 1.2 });
@@ -33,8 +35,15 @@ export function realmChoices(s, i) {
 export function realmChoose(s, i, k) {
   if (!k.startsWith('r_')) return null;
   const R = realmOf(s), n = getNpc(s, i, N), e = s.ext[i] || {}, p = getNpc(s, s.playerIdx, P);
-  if (k === 'r_life') { const w = whyHere(s, i), t = tradeLine(s, i); return { text: [t, w.line].filter(Boolean).join(' ') || 'Je fais ce que je peux, comme tout le monde.' }; }
-  if (k === 'r_king') return { text: crownLine(s, R) + ' ' + local(s, e.town) };
+  if (k === 'r_life') {
+    const w = whyHere(s, i), t = tradeLine(s, i), g = e.unit !== undefined ? realmNews(s, n.gridX, n.gridY).find((x) => x.kind === 'g') : null; if (g) hearRealm(s, g.id, i);
+    return { text: [t, w.line, g && g.line].filter(Boolean).join(' ') || 'Je fais ce que je peux, comme tout le monde.' };
+  }
+  if (k === 'r_king') { // ce qui est arrivé jusqu'à lui : le roi, ce qui fâche ici, la dernière grosse nouvelle
+    const L = realmNews(s, n.gridX, n.gridY), say = [L.find((x) => x.kind === 'k'), L.find((x) => x.kind === 'm'), L.find((x) => x.kind === 'c' && x.lvl === 2) || L.find((x) => x.kind === 't')].filter(Boolean);
+    for (const x of say) hearRealm(s, x.id, i);
+    return { text: say.map((x) => x.line).join(' ') + (say.some((x) => x.kind === 'm') ? '' : ' Ici, on n\'a pas trop à se plaindre.') };
+  }
   if (k === 'r_alms') {
     if (p.copper < REALM_TALK.alms) return { text: 'Garde-le, tu n\'as pas plus que moi.' };
     setNpc(s, s.playerIdx, { copper: p.copper - REALM_TALK.alms }); setNpc(s, i, { copper: n.copper + REALM_TALK.alms, moral: Math.min(255, n.moral + 20) });
@@ -62,15 +71,12 @@ export function realmChoose(s, i, k) {
     setNpc(s, s.playerIdx, { copper: p.copper - lent }); R.dt = (R.dt | 0) + Math.round(lent * REALM_TALK.lend); U.o = 0; U.n = 0;
     return { text: `Les gars vont pouvoir manger. La couronne te rendra ${Math.round(lent * REALM_TALK.lend)} cuivres dès que son trésor le pourra, j'en réponds.` };
   }
-  if (k === 'r_audience') {
+  if (k === 'r_audience') { // le roi sait tout ce qui est arrivé jusqu'à sa cour
+    hearAll(s, n.gridX, n.gridY, i);
     const ec = R.ec[0] | 0, worst = SETTLEMENTS.filter((T) => T.r > 0).map((T) => [T, unrestOf(s, T.id)]).sort((a, b) => b[1].a - a[1].a)[0];
+    if (worst) { const m = realmNews(s, worst[0].x, worst[0].y).find((x) => x.kind === 'm'); if (m) hearRealm(s, m.id, i); }
     return { text: `Mon trésor compte ${Math.floor(R.c)} cuivres, et chaque matin la solde en emporte une part.` + (worst && worst[1].a >= 30 ? ` ${worst[0].name} gronde : ${worst[1].why.slice(0, 2).map((g) => GRIEF_FR[g]).join(', ') || 'je ne sais quoi'}.` : '')
       + (ec >= 30 ? ' Les Écorcheurs ont des yeux dans ma ville. Trouve-les : mes capitaines paieront.' : '') + ((R.dt | 0) ? ` La couronne te doit ${R.dt} cuivres ; tu les auras.` : '') };
   }
   return null;
-}
-
-function local(s, town) { // ce qui fâche ici, et ce qui se trame
-  const x = unrestOf(s, town); if (!x.why.length) return 'Ici, on n\'a pas trop à se plaindre.';
-  return `Ici, on se plaint surtout de ${x.why.slice(0, 2).map((g) => GRIEF_FR[g]).join(' et de ')}.` + (x.st ? ` ${PLOT_FR[x.kind][0].toUpperCase() + PLOT_FR[x.kind].slice(1)} ${x.kind === 2 ? 'gronde' : 'murmure'}, à ce qu'on dit.` : '');
 }
