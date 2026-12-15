@@ -7,6 +7,7 @@ import { playAction, applyDismembermentVisual } from './anim3d.js';
 import { recenterOn } from './gfx_camera.js';
 import { spawnSparks } from './vfx_weather.js';
 import { bodyLook } from './combat_fx.js';
+import { feedAnimFx } from './anim_live.js';
 
 const N = {}, NT = {};
 // intents du cœur -> clips du prompt (anim_clips.json) ; clip absent = sans effet
@@ -22,6 +23,7 @@ function shakeDir(app, a, m, k) { const c = app.ctx.cam; if (!c || !a || !m) ret
 export function routeFxEvents(app, ev) {
   const s = app.state, ctx = app.ctx, meshes = ctx.entityMeshes, gore = s.settings.gore | 0;
   if (hooks.events && ev.length) hooks.events(app, ev); // voix, SFX de jeu, musique (audio_fx.js)
+  if (ev.length) feedAnimFx(app, ev, hooks); // force et zone des coups, esquives, gestes de combat (anim_live.js)
   for (const e of ev) {
     if (e.t === 'hit') {
       const m = meshes.get(e.d + 1), a = meshes.get(e.a + 1), t = getNpc(s, e.d, N), child = (t.ageLife & 7) < 2;
@@ -53,7 +55,7 @@ export function routeFxEvents(app, ev) {
     } else if (e.t === 'death' || e.t === 'down') { // à terre : même chute ; mort tardive (late) : il gît déjà
       const m = meshes.get(e.idx + 1), t = getNpc(s, e.idx, NT);
       if (!m || e.late) continue;
-      m.userData.keepVisible = true; playAction(m, 'die');
+      m.userData.keepVisible = true; playAction(m, e.t === 'down' && m.userData.rig ? 'down' : 'die', meshes.get(e.by + 1)); // à terre : jeté sur le dos, il souffre ; mort : il tombe à l'opposé du coup
       if ((t.ageLife & 7) >= 2) spawnDecal(ctx.vfx, 0, m.position.x, m.position.z + 0.4, 1.6 + gore * 0.3, { gore, ageLife: t.ageLife & 7, y: m.position.y });
     } else if (e.t === 'collapse' && e.x !== undefined) spawnDebris(ctx.phys, e.x * 2, 0.5, e.y * 2, 14, 5);
     else if (e.t === 'combat_start' || e.t === 'combat_end') { if (hooks.music) hooks.music(e.t === 'combat_start'); }
