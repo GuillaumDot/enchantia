@@ -33,7 +33,7 @@ export function findBeastAction(s, p) {
     else if (!e.tamed && v !== 3 && meat && d <= 3) {
       const tame = v === 0 ? [{ k: 'tame', label: 'Apprivoiser (viande)' }] : [{ k: 'lure', label: 'Lancer de la viande' }];
       it = { sub: 'feed', label: tame[0].label, menu: d <= 1 ? tame.concat({ k: 'attack', label: 'Attaquer' }) : tame };
-    } else if (v === 3 && d <= 4 && !(s.guide.beast & 8)) it = { sub: 'observe', label: 'Observer le cerf', menu: [{ k: 'observe', label: 'Observer' }] };
+    } else if (v === 3 && !e.kind && d <= 4 && !(s.guide.beast & 8)) it = { sub: 'observe', label: 'Observer le cerf', menu: [{ k: 'observe', label: 'Observer' }] };
     if (it && d < bd) { bd = d; best = Object.assign(it, { kind: 'beast', idx: i, dist: d }); }
   }
   return best;

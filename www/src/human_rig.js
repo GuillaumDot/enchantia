@@ -4,6 +4,7 @@ import * as THREE from '../vendor/three.module.min.js';
 import { GLTFLoader } from '../vendor/GLTFLoader.js';
 import { clone as cloneSkinned } from '../vendor/SkeletonUtils.js';
 import { patchDarkDioramaMaterial } from './gfx_materials.js';
+import { childKey, childClips } from './rig_child.js';
 
 const cache = new Map(), REG10 = new Map(), SPHERE = new THREE.Sphere(new THREE.Vector3(0, 0.9, 0), 1.3); // sphère fixe : poses couchées comprises
 let loader = null;
@@ -113,7 +114,8 @@ function mountTool(src, body, key, mats, morphs) { // outil rigide : origine = p
 }
 
 export function buildRiggedHuman(L, lod) { // Promise<Object3D | null> : corps + pièces liées, prêt pour AnimationMixer
-  const sfx = lod ? '_lod1' : '', bodyKey = (L.sex ? 'human_base_f' : 'human_base_m') + sfx, keys = humanPieces(L);
+  const kid = childKey(L), sfx = lod ? '_lod1' : '', bodyKey = kid || (L.sex ? 'human_base_f' : 'human_base_m') + sfx, keys = humanPieces(L);
+  if (kid && lod) return Promise.resolve(null); // pas de LOD1 enfant : le LOD0 (léger) sert à toute distance
   return Promise.all([loadHumanGlb(bodyKey), ...keys.map((k) => loadHumanGlb(k + sfx))]).then(([b, ...pieces]) => {
     if (!b) return null;
     const tint = humanTints(L), mats = [tintMaterial(false, tint), tintMaterial(true, tint)], morphs = humanMorphs(L);
@@ -134,5 +136,12 @@ export function buildRiggedHuman(L, lod) { // Promise<Object3D | null> : corps +
 }
 
 export function humanClips(L) { // clips LOD0 (les clips du LOD0 jouent tels quels sur le LOD1)
-  return loadHumanGlb(L.sex ? 'human_base_f' : 'human_base_m').then((b) => (b ? b.clips : []));
+  return loadHumanGlb(L.sex ? 'human_base_f' : 'human_base_m').then((b) => (!b ? [] : childKey(L) ? childClips(b.clips) : b.clips));
 }
+
+buildRiggedHuman.infant = (L) => loadHumanGlb('human_infant').then((b) => { // nourrisson statique, teinté par _region comme un humain
+  if (!b) return null;
+  const tint = humanTints(L), mats = [tintMaterial(false, tint), tintMaterial(true, tint)], m = b.scene.clone(true);
+  m.traverse((o) => { if (o.isMesh) dress(o, mats, {}); });
+  return m;
+});

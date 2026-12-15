@@ -3,15 +3,15 @@ import * as THREE from '../vendor/three.module.min.js';
 import { GLOBAL_UNIFORMS } from './gfx_materials.js';
 import { buildImageAtlas } from './gfx_textures.js';
 
-const DECALS = 72, BLOOD = 48, PARTS = 88, RAIN = [120, 180, 240];
-export const DECAL_KINDS = Object.freeze({ blood: 0, scorch: 1, crack: 2, footprint_snow: 3, rune_ward: 4, rune_curse: 5, rune_fire: 6 });
-const DECAL_FILES = ['blood_1', 'blood_2', 'blood_3', 'blood_4', 'scorch', 'crack', 'footprint_snow', 'rune_fire', 'rune_frost', 'rune_shadow'].map((k) => `./textures/decal_${k}.webp`);
-const FLIP_EL = { fire: 0, frost: 1, shadow: 2, grisou: 3, blood: 4 }, FLIP_FILES = Object.keys(FLIP_EL).map((k) => `./textures/vfx_flip_${k}.webp`);
-const SPELL_COL = { fire: 0xff6a20, frost: 0x80c8ff, storm: 0xd0d0ff, poison: 0x70c040, blood: 0xa01010, light: 0xfff0b0, shadow: 0x5a3a8a, grisou: 0xffd070, breath: 0xc8d0dc, impact: 0xffe0b0, dust: 0x8a7a64 };
+const DECALS = 96, BLOOD = 48, PARTS = 88, RAIN = [120, 180, 240];
+export const DECAL_KINDS = Object.freeze({ blood: 0, scorch: 1, crack: 2, footprint_snow: 3, rune_ward: 4, rune_curse: 5, rune_fire: 6, footprint_mud: 7, leaves: 8 });
+const DECAL_FILES = ['blood_1', 'blood_2', 'blood_3', 'blood_4', 'scorch', 'crack', 'footprint_snow', 'rune_fire', 'rune_frost', 'rune_shadow', 'footprint_mud', 'leaves'].map((k) => `./textures/decal_${k}.webp`);
+const FLIP_EL = { fire: 0, frost: 1, shadow: 2, grisou: 3, blood: 4, sparks: 5, lightning: 6 }, FLIP_FILES = Object.keys(FLIP_EL).map((k) => `./textures/vfx_flip_${k}.webp`);
+const SPELL_COL = { fire: 0xff6a20, frost: 0x80c8ff, storm: 0xd0d0ff, poison: 0x70c040, blood: 0xa01010, light: 0xfff0b0, shadow: 0x5a3a8a, grisou: 0xffd070, sparks: 0xffe6a0, lightning: 0xdde4ff, breath: 0xc8d0dc, impact: 0xffe0b0, dust: 0x8a7a64 };
 const _m = new THREE.Matrix4(), _q = new THREE.Quaternion(), _p = new THREE.Vector3(), _s = new THREE.Vector3(), _c = new THREE.Color();
 
 const DECAL_VS = `attribute vec4 aP; varying vec4 vP; varying vec2 vUv; void main() { vP = aP; vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * instanceMatrix * vec4(position, 1.); }`;
-const DECAL_FS = `uniform float uTime, uMoisture; uniform sampler2D uDTex; uniform float uDMask[10]; varying vec4 vP; varying vec2 vUv;
+const DECAL_FS = `uniform float uTime, uMoisture; uniform sampler2D uDTex; uniform float uDMask[12]; varying vec4 vP; varying vec2 vUv;
 float h(vec2 p) { return fract(sin(dot(p, vec2(12.9898, 78.233))) * 43758.5453); }
 void main() { // vP = (âge s, kind, graine, opacité)
   vec2 d = vUv - .5; float a = atan(d.y, d.x), r = length(d) * 2., k = vP.y, sd = vP.z;
@@ -21,25 +21,26 @@ void main() { // vP = (âge s, kind, graine, opacité)
   else if (k < 1.5) { col = vec3(.03); al *= .8 * smoothstep(1., .2, r); }
   else if (k < 2.5) { float c = step(.93, abs(sin((d.x + d.y * .4) * 22. + sd * 7.)) + .2 * h(vUv * 40.)); col = vec3(.05); al = c * smoothstep(.95, .5, r); }
   else if (k < 3.5) { vec2 q = abs(d * vec2(2., 1.2)); col = vec3(.5, .55, .62); al = smoothstep(.45, .35, length(q - vec2(0., .12))) * .55; }
+  else if (k > 6.5) { vec2 q = abs(d * vec2(2., 1.2)); col = k < 7.5 ? vec3(.16, .11, .07) : vec3(.3, .2, .08); al = k < 7.5 ? smoothstep(.45, .35, length(q - vec2(0., .12))) * .6 : step(.6, h(floor(vUv * 7.) + sd)) * smoothstep(1., .5, r) * .7; } // repli boue / feuilles
   else { float ring = smoothstep(.06, 0., abs(r - .7)) + smoothstep(.05, 0., abs(fract(a * 1.273 + sd) - .5) - .45) * step(r, .7); col = k < 4.5 ? vec3(.6, .8, 1.) : k < 5.5 ? vec3(.8, .2, .9) : vec3(1., .5, .15); al = ring * (.6 + .4 * sin(uTime * 3. + sd * 6.)); }
-  int sl = k < .5 ? int(floor(sd * 3.99)) : k < 1.5 ? 4 : k < 2.5 ? 5 : k < 3.5 ? 6 : k < 4.5 ? 8 : k < 5.5 ? 9 : 7;
-  if (uDMask[sl] > .5) { vec4 tx = texture2D(uDTex, (vec2(mod(float(sl), 5.), 1. - floor(float(sl) / 5.)) + vUv) / vec2(5., 2.)); // decal Grok 128² alpha
-    col = tx.rgb * (k < .5 ? mix(1., .45, clamp(vP.x / 90., 0., 1.)) : 1.); al = tx.a * (k > 3.5 ? .6 + .4 * sin(uTime * 3. + sd * 6.) : 1.); }
+  int sl = k < .5 ? int(floor(sd * 3.99)) : k < 1.5 ? 4 : k < 2.5 ? 5 : k < 3.5 ? 6 : k < 4.5 ? 8 : k < 5.5 ? 9 : k < 6.5 ? 7 : k < 7.5 ? 10 : 11;
+  if (uDMask[sl] > .5) { vec4 tx = texture2D(uDTex, (vec2(mod(float(sl), 6.), 1. - floor(float(sl) / 6.)) + vUv) / vec2(6., 2.)); // decal Grok 128² alpha
+    col = tx.rgb * (k < .5 ? mix(1., .45, clamp(vP.x / 90., 0., 1.)) : 1.); al = tx.a * (k > 3.5 && k < 6.5 ? .6 + .4 * sin(uTime * 3. + sd * 6.) : 1.); }
   gl_FragColor = vec4(col, al * vP.w); }`;
 const PART_VS = `attribute vec4 aP; attribute float aE; uniform float uTime; varying vec4 vP; varying vec2 vUv; varying float vE;
 void main() { vP = aP; vUv = uv; vE = aE; vec4 c = modelViewMatrix * instanceMatrix * vec4(0., 0., 0., 1.); float s = length(instanceMatrix[0].xyz);
   c.xy += position.xy * s; gl_Position = projectionMatrix * c; }`; // billboard
-const PART_FS = `uniform sampler2D uFlip, uFlipEl; uniform float uHasFlip, uElMask[5]; varying vec4 vP; varying vec2 vUv; varying float vE;
+const PART_FS = `uniform sampler2D uFlip, uFlipEl; uniform float uHasFlip, uElMask[7]; varying vec4 vP; varying vec2 vUv; varying float vE;
 void main() { // vP = (vie 0..1, r, g, b)
   float f = floor((1. - vP.x) * 15.99); vec2 fu = (vec2(mod(f, 4.), 3. - floor(f / 4.)) + vUv) / 4.;
   int e = int(vE + .5); float has = uHasFlip; vec4 t = texture2D(uFlip, fu); float r = length(vUv - .5) * 2.;
-  if (vE > -.5 && uElMask[e] > .5) { t = texture2D(uFlipEl, vec2((float(e) + fu.x) / 5., fu.y)); t.rgb /= max(vP.yzw, vec3(.3)) * 1.6; has = 1.; } // flipbook par élément (couleurs propres)
+  if (vE > -.5 && uElMask[e] > .5) { t = texture2D(uFlipEl, vec2((float(e) + fu.x) / 7., fu.y)); t.rgb /= max(vP.yzw, vec3(.3)) * 1.6; has = 1.; } // flipbook par élément (couleurs propres)
   float glow = mix(smoothstep(1., 0., r) * (.6 + .4 * vP.x), t.a, has);
   gl_FragColor = vec4(mix(vP.yzw, t.rgb * vP.yzw * 1.6, has) * (1. + (1. - r) * .8), glow * vP.x); }`;
 
 export function createVfxEngine(ctx) {
   const scene = ctx.scene, U = GLOBAL_UNIFORMS;
-  const dAt = buildImageAtlas(DECAL_FILES, 5, 2, 128), fAt = buildImageAtlas(FLIP_FILES, 5, 1, 256);
+  const dAt = buildImageAtlas(DECAL_FILES, 6, 2, 128), fAt = buildImageAtlas(FLIP_FILES, 7, 1, 256);
   const dGeo = new THREE.PlaneGeometry(1, 1).rotateX(-Math.PI / 2), dAttr = new THREE.InstancedBufferAttribute(new Float32Array(DECALS * 4), 4);
   dGeo.setAttribute('aP', dAttr); dAttr.setUsage(THREE.DynamicDrawUsage);
   const decals = new THREE.InstancedMesh(dGeo, new THREE.ShaderMaterial({ vertexShader: DECAL_VS, fragmentShader: DECAL_FS, uniforms: { uTime: U.uTime, uMoisture: U.uMoisture, uDTex: { value: dAt.tex }, uDMask: { value: dAt.mask } }, transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -4 }), DECALS);
@@ -80,19 +81,19 @@ export function spawnDecal(v, kind, x, z, size = 1, opts = {}) { // FIFO : 48 sa
   const i = blood ? v.bloodCur++ % BLOOD : BLOOD + (v.narrCur++ % (DECALS - BLOOD)), y = (opts.y ?? 0) + 0.02;
   const seed = ((x * 12.9898 + z * 78.233) % 1 + 1) % 1;
   _q.setFromAxisAngle(_p.set(0, 1, 0), seed * 6.28); _m.compose(_p.set(x, y, z), _q, _s.set(size, 1, size)); v.decals.setMatrixAt(i, _m);
-  v.dAge[i] = 0; v.dLife[i] = opts.life ?? (kind === 3 ? 40 : blood ? 240 : 120);
+  v.dAge[i] = 0; v.dLife[i] = opts.life ?? (kind === 3 || kind === 7 ? 40 : kind === 8 ? 600 : blood ? 240 : 120);
   v.dAttr.setXYZW(i, 0, kind, seed, 1); v.decals.instanceMatrix.needsUpdate = v.dAttr.needsUpdate = true;
   return i;
 }
 
-export function spawnParticles(v, kind, x, y, z, n = 8, spread = 1, up = 1.5) { // sorts, grisou, impacts, buée
+export function spawnParticles(v, kind, x, y, z, n = 8, spread = 1, up = 1.5, opts = {}) { // sorts, grisou, impacts, buée
   if (!v) return 0;
   _c.setHex(SPELL_COL[kind] || 0xffffff);
   for (let k = 0; k < n; k++) {
     const i = v.partCur++ % PARTS, a = (v.partCur * 2.399) % 6.283, r = ((v.partCur * 0.618) % 1) * spread;
     v.pPos[i * 3] = x; v.pPos[i * 3 + 1] = y; v.pPos[i * 3 + 2] = z;
     v.pVel[i * 3] = Math.cos(a) * r * 2; v.pVel[i * 3 + 1] = up * (0.5 + ((v.partCur * 0.37) % 1)); v.pVel[i * 3 + 2] = Math.sin(a) * r * 2;
-    v.pMax[i] = v.pLife[i] = kind === 'breath' ? 1.2 : 0.7 + (k % 3) * 0.15; v.pSize[i] = kind === 'breath' ? 0.35 : 0.5;
+    v.pMax[i] = v.pLife[i] = kind === 'breath' ? 1.2 : 0.7 + (k % 3) * 0.15; v.pSize[i] = opts.size ?? (kind === 'breath' ? 0.35 : 0.5); if (opts.life) v.pMax[i] = v.pLife[i] = opts.life;
     v.pAttr.setXYZW(i, 1, _c.r, _c.g, _c.b); v.eAttr.setX(i, FLIP_EL[kind] ?? -1);
   }
   v.eAttr.needsUpdate = true;

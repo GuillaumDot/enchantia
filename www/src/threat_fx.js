@@ -39,6 +39,7 @@ export function feedThreatFx(app, res) {
   const F = fx(app), s = app.state; if (!F || !res || !res.ev || !s) return;
   for (const e of res.ev) {
     const n = getNpc(s, e.idx, N), name = combatName(s, e.idx), mesh = meshOf(app, s, e.idx);
+    if ((e.k === 'alert' || e.k === 'chase') && app.onThreatVoice) app.onThreatVoice(e.idx, mesh); // cri d'alerte PNJ / bête (audio_fx.js)
     if (e.k === 'alert') {
       const pool = n.bitFlags & 256 ? SHOUT[n.beastVar & 3] || SHOUT[0] : SHOUT.human;
       if (mesh && app.ctx.barks) showBark(app.ctx.barks, mesh, pool[(e.idx + s.tick) % pool.length], true);

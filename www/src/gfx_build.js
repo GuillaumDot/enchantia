@@ -1,0 +1,154 @@
+// www/src/gfx_build.js — Modèles Bloc 5 posés dans le monde autour du joueur (objets créés à l'approche, retirés au loin) :
+// construction du joueur (murs, toits à +3 m, forge, moulin à bras, lit, table), cultures par stade, filons de minerai, cadavres par
+// stade de décomposition, entrées de grotte découvertes, ponton + barque du port, barque du joueur sur l'eau, anguilles.
+// Pivots animés : ailes du moulin (Pivot_Sails, Z), meule (Pivot_Stone, Y), rames (Pivot_OarL/R).
+import { MATH_CAPS, ORES } from './data_world.js';
+import { getNpc, hash2D } from './state.js';
+import { getCell } from './grid.js';
+import { getAssetSync } from './asset_manifest.js';
+import { patchSegWave } from './beast_still.js';
+import { SETTLEMENTS } from './settlement.js';
+import { spawnDecal } from './vfx3d.js';
+
+const FL = MATH_CAPS.FLAGS, FAR = 22, WATER_Y = -0.25, N = {};
+export const BUILT = Object.freeze({ wall_wood: 'wall_wood', wall_stone: 'wall_stone', forge_master: 'forge_master', mill: 'mill', bed: 'int_bed', table: 'int_table_wood',
+  chair: 'int_chair_wood', rug: 'int_rug', candelabra: 'int_candelabra', bookshelf: 'int_bookshelf', cupboard: 'int_cupboard', alchemy_table: 'int_alchemy_table' }); // structure -> modèle (plus de cube)
+const LIT = { forge_master: [0, 1.0, 0, 0.7] }; // foyer de la grande forge : flammes + lumière (gfx_fire)
+const TAU = Math.PI * 2;
+
+function state(ctx) { return ctx.build || (ctx.build = { objs: new Map(), seen: new Set(), t: 9, ore: 9, cx: 1e9, cy: 1e9, port: null, boat: null, time: 0, lf: 0, leaf: new Set() }); }
+const groundY = (ctx, x, y) => { const h = ctx.hmap[((y & 63) << 6) | (x & 63)]; return Number.isFinite(h) ? h : 0.1; };
+
+function want(ctx, B, id, key, x, y, z, rot = 0, sc = 1) { // crée / garde l'objet `id` ; retourne l'objet (null si le modèle manque)
+  B.seen.add(id);
+  let o = B.objs.get(id);
+  if (o && o.userData.key !== key) { drop(ctx, B, id, o); o = null; }
+  if (!o) {
+    o = getAssetSync(key); if (!o) return null;
+    o.userData.bid = id; ctx.scene.add(o); B.objs.set(id, o);
+    if (LIT[key] && ctx.fireFx) ctx.fireFx.sp.push({ a: o, an: LIT[key] });
+  } else if (o.userData.procedural) { // repli posé avant l'arrivée du .glb : on reprend le vrai modèle dès qu'il est en cache
+    const g = getAssetSync(key); if (g && !g.userData.procedural) { o.clear(); for (const c of [...g.children]) o.add(c); o.userData.procedural = false; o.userData.piv = null; }
+  }
+  o.position.set(x, y, z); o.rotation.y = rot; o.scale.setScalar(sc);
+  return o;
+}
+function drop(ctx, B, id, o) {
+  ctx.scene.remove(o); B.objs.delete(id);
+  if (ctx.fireFx) { const i = ctx.fireFx.sp.findIndex((q) => q.a === o); if (i >= 0) ctx.fireFx.sp.splice(i, 1); }
+}
+
+const isWall = (s, x, y) => { const v = getCell(s.grid, x, y), st = v >>> 24 ? s.structures[(v >>> 24) - 1] : null; return !!st && !st.broken && /^wall|^door/.test(st.kind); };
+
+function syncStructures(ctx, B, s, p) {
+  for (const st of s.structures) {
+    const key = st.kind === 'roof' ? 'roof' : BUILT[st.kind];
+    if (!key || st.broken || st.taken || Math.abs(st.x - p.gridX) > FAR || Math.abs(st.y - p.gridY) > FAR) continue;
+    const y = groundY(ctx, st.x, st.y), wall = key.startsWith('wall');
+    const rot = wall ? (isWall(s, st.x, st.y - 1) || isWall(s, st.x, st.y + 1) ? Math.PI / 2 : 0) : key === 'roof' ? 0 : ((st.uid * 1.7) % 4 | 0) * Math.PI / 2;
+    const o = want(ctx, B, 's' + st.uid, key, st.x * 2, y + (key === 'roof' ? 3 : 0), st.y * 2, rot); // toit : égout à Y = 0 -> sol + 3,0 m
+    if (o && key === 'roof') o.visible = Math.max(Math.abs(st.x - p.gridX), Math.abs(st.y - p.gridY)) > 3; // escamoté quand on est dessous
+  }
+}
+
+function syncFields(ctx, B, s, p) { // 3 stades de croissance (ecology.js : f.stage 0..1)
+  for (const f of s.fields) {
+    if (f.crop === null || f.crop === undefined || Math.abs(f.x - p.gridX) > FAR || Math.abs(f.y - p.gridY) > FAR) continue;
+    const st = f.stage >= 0.8 ? 3 : f.stage >= 0.34 ? 2 : 1;
+    want(ctx, B, 'f' + f.x + ',' + f.y, 'crop_stage' + st, f.x * 2, groundY(ctx, f.x, f.y), f.y * 2, (hash2D(f.x, f.y, 7) & 3) * Math.PI / 2);
+  }
+}
+
+function syncCorpses(ctx, B, s, p) { // life.js stepCorpseCleanup : stateTimer 0-1 frais, 2 décomposition, 3 ossements, puis enterré
+  for (let i = 0; i < s.npcCount; i++) {
+    const f = s.dv.getUint32(i * 64 + 32, true);
+    if (!(f & FL.DEAD) || f & (FL.ALIVE | FL.BEAST)) continue;
+    const n = getNpc(s, i, N);
+    if ((n.ageLife & 7) < 2 || Math.abs(n.gridX - p.gridX) > FAR || Math.abs(n.gridY - p.gridY) > FAR) continue; // jamais de cadavre d'enfant
+    const mesh = ctx.entityMeshes.get(n.entityId), fresh = n.stateTimer < 1 && mesh && mesh.userData.keepVisible === true; // tué sous nos yeux : le corps reste tel quel le jour même
+    if (fresh) continue;
+    if (mesh) mesh.userData.keepVisible = false;
+    want(ctx, B, 'c' + n.entityId, 'corpse_stage' + Math.max(1, Math.min(3, n.stateTimer | 0)), n.gridX * 2, groundY(ctx, n.gridX, n.gridY), n.gridY * 2, ((n.entityId * 2.399) % TAU));
+  }
+}
+
+function syncOres(ctx, B, s, p) { // un filon par case de minerai visible (même tirage que ecology.mineAction)
+  const half = Math.min(FAR, ctx.view >> 1); let k = 0;
+  B.ores = [];
+  for (let y = p.gridY - half; y <= p.gridY + half && k < 32; y++) for (let x = p.gridX - half; x <= p.gridX + half && k < 32; x++) {
+    if ((getCell(s.grid, x, y) & 15) !== 6) continue;
+    const h = hash2D(x, y, s.seed ^ 0x0e); k++;
+    B.ores.push(x, y, h % ORES.length, h);
+  }
+}
+function placeOres(ctx, B) {
+  const o = B.ores || [];
+  for (let i = 0; i < o.length; i += 4) want(ctx, B, 'o' + o[i] + ',' + o[i + 1], 'ore_' + ORES[o[i + 2]].key, o[i] * 2, groundY(ctx, o[i], o[i + 1]) - 0.05, o[i + 1] * 2, ((o[i + 3] >>> 8) % 628) / 100, 0.9 + ((o[i + 3] >>> 4) & 7) * 0.04);
+}
+
+function syncCaves(ctx, B, s, p) { // sites secrets inspectés (explore.js : repère « cave »)
+  s.pins.forEach((q, i) => { if (q.label === 'cave' && Math.abs(q.x - p.gridX) <= FAR && Math.abs(q.y - p.gridY) <= FAR) want(ctx, B, 'v' + q.x + ',' + q.y, 'cave_entrance', q.x * 2, groundY(ctx, q.x, q.y), q.y * 2, (hash2D(q.x, q.y, 3) & 7) * 0.785); });
+}
+
+function findPort(s) { // rive la plus proche de la taverne du port : ponton côté terre vers -Z, côté eau vers +Z
+  for (const t of SETTLEMENTS) for (const l of t.lots) {
+    if (l.loc !== 'tavern_port') continue;
+    for (let r = 2; r < 26; r++) for (let a = 0; a < 32; a++) {
+      const dx = Math.cos(a / 32 * TAU), dy = Math.sin(a / 32 * TAU), x = Math.round(l.x + dx * r), y = Math.round(l.y + dy * r);
+      if ((getCell(s.grid, x, y) & 15) !== 4 || (getCell(s.grid, Math.round(x + dx * 2), Math.round(y + dy * 2)) & 15) !== 4) continue;
+      return { x: l.x + dx * (r - 0.5), y: l.y + dy * (r - 0.5), dx, dy, rot: Math.atan2(dx, dy) };
+    }
+    return { none: true, x: l.x, y: l.y };
+  }
+  return { none: true, x: 1e9, y: 1e9 };
+}
+function syncPort(ctx, B, s, p) {
+  if (!B.port) { const t = SETTLEMENTS.find((q) => q.lots.some((l) => l.loc === 'tavern_port')); if (!t || Math.hypot(t.x - p.gridX, t.y - p.gridY) > 40) return; B.port = findPort(s); }
+  const P = B.port; if (P.none || Math.hypot(P.x - p.gridX, P.y - p.gridY) > 40) return;
+  want(ctx, B, 'dock', 'bldg_dock', P.x * 2, WATER_Y, P.y * 2, P.rot);
+  want(ctx, B, 'moor', 'boat_barque', (P.x + P.dx * 2.2 - P.dy * 1.1) * 2, WATER_Y, (P.y + P.dy * 2.2 + P.dx * 1.1) * 2, P.rot + 0.3);
+}
+
+function syncWater(ctx, B, s, p) { // barque du joueur (explore.craftWatercraft) + anguilles dans l'eau proche
+  const e = s.ext[s.playerIdx], onWater = (getCell(s.grid, p.gridX, p.gridY) & 15) === 4, m = ctx.entityMeshes.get(p.entityId);
+  B.boat = e && e.boat && onWater && m ? want(ctx, B, 'boat', 'boat_barque', m.position.x, WATER_Y, m.position.z, m.rotation.y) : null;
+  let k = 0;
+  for (let y = p.gridY - 9; y <= p.gridY + 9 && k < 3; y += 3) for (let x = p.gridX - 9; x <= p.gridX + 9 && k < 3; x += 3) {
+    const h = hash2D(x, y, s.seed ^ 0xee1); if (h % 7 || (getCell(s.grid, x, y) & 15) !== 4) continue;
+    const o = want(ctx, B, 'e' + x + ',' + y, 'beast_eel', x * 2, WATER_Y - 0.12, y * 2, (h >>> 4) % 6); k++;
+    if (o && !o.userData.seg && !o.userData.procedural) { o.userData.seg = true; patchSegWave(o, 'eel'); o.userData.home = [x * 2, y * 2, (h >>> 4) % 6]; }
+  }
+}
+
+function leafLitter(ctx, B, s, p) { // décalque narratif longue durée : tapis de feuilles en sous-bois (une case tirée par passe)
+  const h = hash2D(++B.lf, 5, s.seed) >>> 0, x = p.gridX + (h % 15) - 7, y = p.gridY + ((h >>> 8) % 15) - 7, v = getCell(s.grid, x, y), id = x * 4096 + y;
+  if ((v & 15) !== 0 || ((v >> 10) & 3) !== 2 || B.leaf.has(id) || (hash2D(x, y, 9) & 3)) return;
+  if (B.leaf.size > 40) B.leaf.clear();
+  B.leaf.add(id); spawnDecal(ctx.vfx, 8, x * 2 + ((h >>> 16) % 10) / 10 - 0.5, y * 2 + ((h >>> 20) % 10) / 10 - 0.5, 1.3 + ((h >>> 24) & 3) * 0.2, { y: groundY(ctx, x, y), life: 600 });
+}
+
+const pivot = (o, name) => (o.userData.piv && o.userData.piv.name === name ? o.userData.piv : (o.userData.piv = o.getObjectByName(name)));
+
+export function stepBuild(ctx, s, p, dt) { // par frame : pivots ; 2 fois par seconde : objets autour du joueur
+  const B = state(ctx); B.time += dt;
+  if ((B.t += dt) > 0.5 && ctx.hmap) {
+    B.t = 0; B.seen.clear();
+    if ((B.ore += 0.5) > 4 || Math.abs(B.cx - p.gridX) + Math.abs(B.cy - p.gridY) > 3) { B.ore = 0; B.cx = p.gridX; B.cy = p.gridY; syncOres(ctx, B, s, p); }
+    syncStructures(ctx, B, s, p); syncFields(ctx, B, s, p); syncCorpses(ctx, B, s, p); placeOres(ctx, B); syncCaves(ctx, B, s, p); syncPort(ctx, B, s, p); syncWater(ctx, B, s, p); leafLitter(ctx, B, s, p);
+    for (const [id, o] of B.objs) if (!B.seen.has(id)) drop(ctx, B, id, o);
+    B.mills = (ctx.setPieces || []).filter((a) => a.userData.key === 'bldg_mill');
+  }
+  for (const a of B.mills || []) { if (!a.visible || a.userData.procedural) continue; const pv = pivot(a, 'Pivot_Sails'); if (pv) pv.rotation.z += dt * 0.6; } // ≈ 0,6 rad/s
+  const m = ctx.entityMeshes.get(p.entityId);
+  for (const o of B.objs.values()) {
+    const k = o.userData.key;
+    if (k === 'mill') { const pv = pivot(o, 'Pivot_Stone'); if (pv && Math.abs(o.position.x - p.gridX * 2) + Math.abs(o.position.z - p.gridY * 2) < 5) pv.rotation.y += dt * 1.4; } // la meule tourne quand on y travaille
+    else if (k === 'boat_barque') {
+      const row = o === B.boat && m ? Math.min(1, (m.userData.spd || 0) / 1.5) : 0, ph = B.time * 2.6;
+      if (o === B.boat && m) { o.position.set(m.position.x, WATER_Y + Math.sin(B.time * 1.7) * 0.02, m.position.z); o.rotation.y = m.rotation.y; }
+      else o.rotation.z = Math.sin(B.time * 0.9 + o.position.x) * 0.025; // amarrée : roulis léger
+      for (const [nm, sd] of [['Pivot_OarL', 1], ['Pivot_OarR', -1]]) { const pv = o.getObjectByName(nm); if (pv) { pv.rotation.y = Math.sin(ph) * 0.5 * row * sd; pv.rotation.z = (Math.cos(ph) * 0.22 * row + 0.08) * sd; } }
+    } else if (k === 'beast_eel' && o.userData.home) { const h = o.userData.home, a = B.time * 0.25 + h[2]; o.position.x = h[0] + Math.cos(a) * 1.4; o.position.z = h[1] + Math.sin(a) * 1.4; o.rotation.y = -a; }
+  }
+}
+stepBuild.state = state;

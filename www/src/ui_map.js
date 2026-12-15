@@ -6,6 +6,7 @@ import { revealFog, addMapPin } from './explore.js';
 import { knownPlaces, getWaypoint, setWaypoint, cellColor, fmtDist, camBearing, PIN_KINDS } from './map_data.js';
 import { ROADS } from './settlement.js';
 import { SITES } from './settle_sites.js';
+import { uiImage, PIN_ICONS } from './ui_status.js';
 
 const N = 512, HALF = 256, FOG = 128, CS = 32, ZMIN = 0.6, ZMAX = 10, HIT = 26;
 const PAPER = [205, 191, 158];
@@ -83,10 +84,11 @@ function draw(m) {
     if (x < -40 || y < -40 || x > w + 40 || y > hh + 40) continue;
     g.fillStyle = sel ? '#f3dfa8' : q.kind === 'pin' ? '#e8d6b0' : '#2a1d12'; g.beginPath(); g.arc(x, y, r, 0, 7); g.fill();
     g.lineWidth = sel ? 3 : 1.5; g.strokeStyle = sel ? '#8a1c10' : '#c9a45c'; g.stroke();
-    g.font = `${q.minor ? 10 : 13}px serif`; g.fillStyle = q.kind === 'pin' ? '#3a2412' : '#f0e2c0'; g.fillText(q.icon, x, y + 1);
+    const im = q.kind === 'pin' ? uiImage(PIN_ICONS[s.pins[q.pin].icon] || PIN_ICONS[0]) : null, sz = q.minor ? 18 : 24; // repères posés : icônes Bloc 5 (glyphe tant que l'image charge)
+    if (im) g.drawImage(im, x - sz / 2, y - sz / 2, sz, sz); else { g.font = `${q.minor ? 10 : 13}px serif`; g.fillStyle = q.kind === 'pin' ? '#3a2412' : '#f0e2c0'; g.fillText(q.icon, x, y + 1); }
     if (!q.minor && (z >= 1.4 || sel || q.town)) label(g, q.name, x, y + r + 9);
   }
-  if (wp) { const x = sx(wp.x + 0.5), y = sy(wp.y + 0.5); g.fillStyle = '#b8221a'; g.beginPath(); g.moveTo(x, y - 11); g.lineTo(x + 8, y); g.lineTo(x, y + 11); g.lineTo(x - 8, y); g.fill(); g.strokeStyle = '#fff3d0'; g.lineWidth = 1.5; g.stroke(); label(g, wp.name, x, y - 20); }
+  if (wp) { const x = sx(wp.x + 0.5), y = sy(wp.y + 0.5), im = uiImage('ui_pin_wp'); if (im) g.drawImage(im, x - 14, y - 14, 28, 28); else { g.fillStyle = '#b8221a'; g.beginPath(); g.moveTo(x, y - 11); g.lineTo(x + 8, y); g.lineTo(x, y + 11); g.lineTo(x - 8, y); g.fill(); g.strokeStyle = '#fff3d0'; g.lineWidth = 1.5; g.stroke(); } label(g, wp.name, x, y - 20); }
   if (m.sel && m.sel.free) { const x = sx(m.sel.x + 0.5), y = sy(m.sel.y + 0.5); g.strokeStyle = '#8a1c10'; g.lineWidth = 2; g.beginPath(); g.arc(x, y, 10, 0, 7); g.moveTo(x - 15, y); g.lineTo(x + 15, y); g.moveTo(x, y - 15); g.lineTo(x, y + 15); g.stroke(); }
   hero(g, sx(p.gridX + 0.5), sy(p.gridY + 0.5), V.bearing);
   scaleBar(g, z, hh);

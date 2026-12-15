@@ -2,7 +2,7 @@
 // cercles au sol (camp / acteur actif / cible) et trait d'intention ennemie. Lecture seule de l'état ; styles dans ui.css.
 import * as THREE from '../vendor/three.module.min.js';
 import { getNpc } from './state.js';
-import { npcRole } from './npc_look.js';
+import { npcRole } from './npc_look.js'; import { beastName } from './herd.js';
 
 const N = {}, M = {}, _v = new THREE.Vector3(), MAX = 16;
 const ROLE = { bandit: 'Bandit', raider_bow: 'Archer pillard', cultist: 'Cultiste', warlord: 'Chef de guerre', guard: 'Garde', scout: 'Éclaireur', scholar: 'Érudit',
@@ -14,7 +14,7 @@ const REASON = { range: 'Hors de portée', ap: 'PA insuffisants', protected: 'Ci
 export function combatName(s, i) {
   if (i === s.playerIdx) return 'Vous';
   const n = getNpc(s, i, N);
-  return n.bitFlags & 256 ? BEAST[n.beastVar & 3] : ROLE[npcRole(n, s.ext[i])] || 'Inconnu';
+  return n.bitFlags & 256 ? beastName(n, s.ext[i]) : ROLE[npcRole(n, s.ext[i])] || 'Inconnu';
 }
 const side = (s, i) => (i === s.playerIdx ? 'me' : getNpc(s, i, N).faction >= 2 ? 'foe' : 'ally');
 const el = (tag, cls, parent, txt) => { const e = document.createElement(tag); e.className = cls; if (txt != null) e.textContent = txt; if (parent) parent.appendChild(e); return e; };

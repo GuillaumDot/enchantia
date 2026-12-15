@@ -1,0 +1,30 @@
+// www/src/audio_weather.js — Météo sonore séparée (Bloc 5) : boucle de vent seul (amb_wind_loop, 24 s) dosée par le temps et la zone,
+// tonnerres amb_thunder_1..4 dont la variante code la distance (1 proche … 4 lointain) : sélection ciblée par vfx_weather.js
+// (éclair, puis son retardé de distance / 343 m/s). La pluie reste dans audio.js (amb_rain, seulement s'il pleut).
+const W = { s: null, g: null, asked: false, thunder: false };
+const URL = './audio/amb_wind_loop.mp3';
+
+export function windGain(weather, zone) { // 0,06 temps clair en zones 4-5 ; 0,15 brouillard ; 0,25 neige ; 0,2 pluie / orage
+  return weather === 1 ? 0.15 : weather === 4 ? 0.25 : weather === 2 || weather === 3 ? 0.2 : zone >= 4 ? 0.06 : 0;
+}
+
+export function stepWeatherAudio(A, weather, zone, dt) { // appelé à 4 Hz par audio.js
+  if (!A.ctx || A.ctx.state !== 'running' || !A.load) return 0;
+  const g = windGain(weather | 0, zone | 0) * (A.indoor ? 0.5 : 1);
+  if (g > 0 && !W.asked) { W.asked = true; A.load(URL); } // chargée au premier besoin (≈ 4 Mo décodée)
+  if ((weather === 2 || weather === 3) && !W.thunder) { W.thunder = true; for (let v = 1; v <= 4; v++) A.load(`./audio/amb_thunder_${v}.mp3`); } // prêts avant le premier éclair
+  const b = A.buf.get(URL);
+  if (!W.s && g > 0 && b && b.duration) {
+    W.s = A.ctx.createBufferSource(); W.g = A.ctx.createGain(); W.s.buffer = b; W.s.loop = true; W.g.gain.value = 0;
+    W.s.connect(W.g); W.g.connect(A.amb); W.s.start();
+  }
+  if (W.g) W.g.gain.setTargetAtTime(g, A.ctx.currentTime, 1.2);
+  return g;
+}
+
+export function playThunder(A, v) { // variante imposée : 1 très proche … 4 roulement lointain (pas de tirage au hasard)
+  if (!A.ctx || !A.voice) return false;
+  A.voice('amb_thunder', A.amb, undefined, 0, 0, v === 1 ? 1 : 0.9, Math.max(1, Math.min(4, v | 0)));
+  return true;
+}
+stepWeatherAudio.state = W;
