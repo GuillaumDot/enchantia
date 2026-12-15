@@ -83,7 +83,7 @@ function crafter(s, town, cls) {
 // Origine d'un exemplaire. ref : { idx, key } (porté), { item } (objet forgé suivi), { x, y, key } (posé là).
 export function originOf(s, ref) {
   const it = ref.item || null, key = it ? it.key : ref.key, m = madeOf(key), o = { key, how: RAW[key] ? 'raw' : m ? 'made' : 'unknown', src: RAW[key] || '', by: m ? m.bench : '', mats: m ? m.inp : null, raw: rawOf(key), maker: -1, town: -1, day: 0, spoil: false };
-  const idx = it ? it.owner : ref.idx, e = idx >= 0 ? s.ext[idx] || E0 : E0;
+  const lz = !it && ref.idx >= 0 && (s.ext[ref.idx] || E0).lz, idx = it ? it.owner : lz && lz[ref.key] !== undefined ? lz[ref.key] % 1000 : ref.idx, e = idx >= 0 ? s.ext[idx] || E0 : E0; // loué : d'où le tient son bailleur
   if (it && it.mark) { o.maker = (it.mark & 0xffff) - 1; o.day = (it.mark >>> 16) & 0xff; o.town = (s.ext[o.maker] || E0).town ?? -1; if (o.maker === s.playerIdx) o.town = -2; return o; } // le poinçon dit tout
   if (idx === s.playerIdx && idx >= 0) o.town = e.src && e.src[key] !== undefined ? e.src[key] : -1;
   else if (idx >= 0) { const n = getNpc(s, idx, N); o.spoil = !!(n.bitFlags & FL.HOSTILE); o.town = o.spoil || e.town === undefined ? nearTown(n.gridX, n.gridY) : e.town; }
