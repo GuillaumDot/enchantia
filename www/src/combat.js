@@ -211,7 +211,7 @@ export function runAiTurn(s, idx) {
   for (let guard = 0; best >= 0 && guard < 12; guard++) {
     const part = me.level > 8 && s.rng() < 0.3 ? 2 + ((s.rng() * 4) | 0) : 0, r = execAction(s, idx, { kind: 'attack', targetIdx: best, part });
     if (r.ok) { if (!(flags(s, best) & FL.ALIVE)) break; continue; }
-    if (r.reason !== 'range') break;
+    if (r.reason !== 'range' && r.reason !== 'sight') break;
     const t = getNpc(s, best, B), a = getNpc(s, idx, A), nx = a.gridX + Math.sign(t.gridX - a.gridX), ny = a.gridY + Math.sign(t.gridY - a.gridY);
     if (((getCell(s.grid, nx, ny) >> 20) & 1) && resolveDoorAction(s, idx, nx, ny, 'bash').ok) continue; // IA sapeur
     if (!execAction(s, idx, { kind: 'move', x: nx, y: ny }).ok) break;
