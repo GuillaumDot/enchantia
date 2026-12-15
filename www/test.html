@@ -261,6 +261,20 @@ Object.assign(EXPORTS, { cine_shots: 'CINE SHOT_FR FIGHT_SHOTS TALK_SHOTS standH
     carter: 'CARTER forceOf cartKg heave driverOf bornCarter strand stepCarter lend freeCart dig relieve stepWalkers stepCartersDay',
     cart_jobs: 'cartOfDriver pushCart holdOf syncHold robCart cartNews takeCartJob cartChoices cartChoose cartLook cartUse stepCartJobs mendCart' }); }
 // <<< rouliers
+// >>> avant-combat (sens, jugement, initiative) : listes ajoutées à part, pour ne pas heurter les lignes partagées
+{ const P = ['initiative', 'judge', 'judge_links', 'perceive'];
+  CORE.push(...P); ALL.push(...P);
+  Object.assign(EXPORTS, {
+    initiative: 'INIT initOf initWord quicker awareOf opener preCombat seize turnSurprise',
+    judge: 'JUDGE READ mightOf seemOf bandOf nerveOf wantOf judge readOf distOf',
+    judge_links: 'JLINKS linkJudge loadJudgeLinks ask',
+    perceive: 'SENSE PACE EYES isNight inCover sensesOf sneaking sneak noiseOf stealthOf noticeR sightOf speedOf spot canHide moved',
+    disposition: 'DISPO GESTURE dispositionOf wakeUp', ui_greet: 'greetTalk' });
+  CORE.push('disposition'); ALL.push('disposition', 'ui_greet');
+  Object.assign(EXPORTS, { restraint: 'RESTRAIN stanceOf nerveLeft wear yieldTo restraintOf shaken inVoice', combat_talk: 'TALK WORDS isTalkAct sayOf trickOf talkPreview talkExec',
+    restraint_fx: 'talkLine talkGesture talkBark', ui_talk: 'TALK_ICO talkOptions talkButton doTalk' });
+  CORE.push('restraint', 'combat_talk'); ALL.push('restraint', 'combat_talk', 'restraint_fx', 'ui_talk'); }
+// <<< avant-combat
 const assert = (c, m) => { if (!c) throw new Error(m || 'assertion'); };
 async function test(name, fn) { try { await fn(); results.push([true, name]); } catch (e) { results.push([false, name, e && (e.stack || e.message) || String(e)]); } }
 const src = (m) => (globalThis.__readSrc ? globalThis.__readSrc(m) : fetch(SRC + m + '.js').then((r) => r.text()));
@@ -1566,7 +1580,7 @@ await test('Relations : camps, garde alliée, gibier qui fuit, déroute, rancune
   assert(RL.sideOf(s, s.playerIdx) === 0 && RL.sideOf(s, pet) === 0 && RL.sideOf(s, gd) === 1 && RL.sideOf(s, bd) === 2 && RL.sideOf(s, cow) === 3, 'camps');
   assert(RL.foes(s, bd, gd) && RL.foes(s, bd, s.playerIdx) && !RL.foes(s, gd, s.playerIdx) && !RL.foes(s, pet, s.playerIdx) && RL.foes(s, zz, pet), 'ennemis');
   M.combat.enterCombat(s, s.playerIdx);
-  assert(slots(s).join() === [s.playerIdx, bd, gd, pet].join(), 'bulle : héros, brigand, garde, compagnon (' + slots(s) + ')');
+  const byIdx = (a) => a.slice().sort((x, y) => x - y).join(); assert(byIdx(slots(s)) === byIdx([s.playerIdx, bd, gd, pet]), 'bulle : héros, brigand, garde, compagnon (' + slots(s) + ', rangés par initiative)');
   assert(fl(s, fa) & FL.FLEE && !(fl(s, gd) & FL.FLEE) && !(fl(s, cow) & (FL.COMBAT | FL.FLEE)) && fl(s, zz) & FL.ASLEEP, 'le fermier fuit, la vache et le loup endormi restent hors du combat');
   assert(CF.pickAiTarget(s, gd) === bd && [s.playerIdx, gd, pet].includes(CF.pickAiTarget(s, bd)), 'la garde vise le brigand');
   setNpc(s, bd, { hp: 0, bitFlags: FL.DEAD }); M.combat.endTurn(s); assert(!s.combat && !(fl(s, gd) & FL.COMBAT), 'plus d\'ennemi : le combat s\'arrête');
@@ -1794,7 +1808,7 @@ await test('Sommeil et reprise : dormir à la belle étoile, le temps passe pour
   assert(R.wakeUp(s2) && !s2.settings.nap && !(getNpc(s2, s2.playerIdx).bitFlags & FL.ASLEEP) && !(getNpc(s2, foe).bitFlags & FL.COMBAT) && s2.events.some((e) => e.t === 'wake'), 'reprise : debout, drapeaux de combat orphelins nettoyés');
   const st = {}; let eng = false; for (let k = 0; k < R.REST.grace - 1; k++) { s2.tick++; const o = Th.stepThreats(s2, st, 0.1); eng = eng || o.combat || o.alert > 0; }
   assert(R.wakeUp.grace(s2) && !eng && !s2.combat, '3 s de grâce : aucune menace n\'engage');
-  for (let k = 0; k < 80 && !s2.combat; k++) { s2.tick++; Th.stepThreats(s2, st, 0.1); } assert(!R.wakeUp.grace(s2) && (s2.combat || (s2.th && Object.keys(s2.th).length)), 'la grâce passée, le danger revient');
+  let seen2 = false; for (let k = 0; k < 80 && !s2.combat; k++) { s2.tick++; seen2 = Th.stepThreats(s2, st, 0.1).ev.some((v) => v.k === 'alert' || v.k === 'watch') || seen2; } assert(!R.wakeUp.grace(s2) && (s2.combat || seen2), 'la grâce passée, le danger revient (il le voit, le jauge, puis charge ou le laisse : judge.js)');
   // à bout de forces ou ivre mort : on s'écroule sur place
   s = mk(88); p = s.playerIdx; setNpc(s, p, { fatigue: 249 }); s.minute = 13 * 60 - 1; s.sub = 0; s.events.length = 0; const m0 = s.day * 1440 + s.minute;
   let clk = 0; for (let k = 0; k < 10 && !clk; k++) { s.tick++; clk = M.life.stepClockAndWeather.tick(s); } R.stepVitals(s, clk);
@@ -3650,6 +3664,119 @@ await test('Charrons, éleveurs, cavaliers : la charrette se fabrique, le cheval
   const j2 = R.find((q) => s.ext[q].mount >= 0); if (j2 !== undefined) { const h2 = s.ext[j2].mount; setNpc(s, j2, { bitFlags: (getNpc(s, j2).bitFlags & ~FL.ALIVE) | FL.DEAD, hp: 0 }); RD.stepRiders(s); assert(s.ext[h2].rider === undefined && s.ext[h2].cart === undefined && !R.includes(j2), 'cavalier mort : le cheval est libre'); }
 });
 // <<< tests rouliers
+await test('Avant-combat : sens propres à chacun, discrétion, vitesse, jugement avant d\'engager, le plus vif d\'abord, pris sur le vif', async () => {
+  const I = M.initiative, J = M.judge, P = M.perceive, T = await import(SRC + 'threat.js'), C = await import(SRC + 'combat.js'), Rl = await import(SRC + 'relations.js');
+  const mk = (seed) => { const s = createWorldState(seed); s.minute = 720; s.tick = 400; s.playerIdx = spawn(s, { gridX: 10, gridY: 10, bitFlags: FL.PLAYER }); return s; };
+  const gear = (s, i, g) => { s.ext[i] = { perks: [], traits: [], inv: {}, gear: Object.assign({ weapon: 'fists', armor: null }, g), spells: {}, points: 0 }; };
+  const loop = (s, e, n = 200, each) => { const st = {}, ev = []; for (let k = 0; k < n && !s.combat; k++) { if (each) each(ev); for (const v of T.stepThreats(s, st, 0.25).ev) if (v.idx === e) ev.push(v.k + (v.m ? ':' + v.m : '')); s.tick += 2; } return ev; };
+  let s = mk(321); const p = s.playerIdx;
+  const wolf = spawn(s, { gridX: 16, gridY: 10, faction: 3, bitFlags: FL.BEAST | FL.HOSTILE, beastVar: 0, stage: 1, hp: 40, maxHp: 40, level: 2 });
+  const deer = spawn(s, { gridX: 16, gridY: 14, faction: 3, bitFlags: FL.BEAST, beastVar: 3, stage: 1, hp: 30, maxHp: 30 });
+  const brig = spawn(s, { gridX: 4, gridY: 10, faction: 2, bitFlags: FL.HOSTILE, level: 3 }), old = spawn(s, { gridX: 4, gridY: 14, faction: 1, bitFlags: FL.CIVIL, ageLife: 4 });
+  // les sens : chacun les siens (espèce, âge, posture de l'autre, bruit, nuit, collyre, pas de loup)
+  assert(P.sensesOf(s, deer).ear > P.sensesOf(s, brig).ear && P.sensesOf(s, old).eye < P.sensesOf(s, brig).eye, 'le cerf entend loin, le vieux voit mal');
+  const up = P.noticeR(s, brig, p); setNpc(s, p, { posture: 2 }); const low = P.noticeR(s, brig, p), ear = P.noticeR(s, deer, p); setNpc(s, p, { posture: 0 });
+  assert(low < up && ear > low, 'couché : le brigand ne le voit plus, le cerf l\'entend encore ' + [up, low, ear]);
+  assert(P.noticeR(s, wolf, p, true) > P.noticeR(s, wolf, p), 'la course s\'entend de loin');
+  gear(s, p, {}); const day = P.sensesOf(s, p).eye; s.minute = 60; const night = P.sensesOf(s, p).eye; s.minute = 720;
+  s.ext[p].buf = { eye: [4, s.tick + 100] }; const far = P.sensesOf(s, p).eye; delete s.ext[p].buf;
+  assert(night < day && far > day + 2, 'nuit, collyre de safran ' + [day, night, far]);
+  const sees = P.noticeR(s, p, brig); P.sneak(s, brig, 600); assert(P.sneaking(s, brig) && P.noticeR(s, p, brig) < sees, 'à pas de loup, on le remarque plus tard');
+  // vitesses et initiative : le cerf court plus vite, la plate alourdit tout, le loup est vif, le vieux lent
+  const run = P.speedOf(s, p), i0 = I.initOf(s, p); assert(P.speedOf(s, deer) > run && P.speedOf(s, p, 'sneak') < P.speedOf(s, p, 'walk'), 'vitesses');
+  s.ext[p].gear.armor = 'plate_iron'; assert(P.speedOf(s, p) < run && I.initOf(s, p) < i0 && P.noiseOf(s, p) > 0, 'la plate : plus lent, moins vif, bruyant'); s.ext[p].gear.armor = null;
+  setNpc(s, wolf, { injuryFlags: 4 }); assert(P.speedOf(s, wolf) < P.speedOf(s, deer) * 0.6, 'patte brisée'); setNpc(s, wolf, { injuryFlags: 0 });
+  assert(I.initOf(s, wolf) > I.initOf(s, p) && I.initOf(s, p) > I.initOf(s, old) && I.initWord(I.initOf(s, wolf)) === 'vif', 'initiatives');
+  // jauger avant d'engager : faim, cran, rapport de forces, meute
+  assert(J.judge(s, wolf, p).k === 'pass', 'loup repu : il le laisse passer'); setNpc(s, wolf, { hunger: 240 }); assert(J.judge(s, wolf, p).k === 'attack', 'affamé : il attaque');
+  assert(J.judge(s, deer, p).k === 'shun' && J.judge(s, old, p).k === 'cold', 'le cerf s\'écarte, le vieux s\'en moque');
+  const bear = spawn(s, { gridX: 30, gridY: 30, faction: 3, bitFlags: FL.BEAST | FL.HOSTILE, beastVar: 2, stage: 1, hp: 120, maxHp: 120, level: 6 });
+  assert(J.judge(s, bear, p).k === 'pass' && J.readOf(s, p, bear).word === 'redoutable' && J.readOf(s, p, deer).odds > 1, 'l\'ours repu le laisse, le héros le lit redoutable');
+  const solo = J.judge(s, wolf, p).odds; s.ext[wolf] = { grp: 7 };
+  for (const y of [9, 11]) { const k = spawn(s, { gridX: 17, gridY: y, faction: 3, bitFlags: FL.BEAST | FL.HOSTILE, beastVar: 0, stage: 1, hp: 40, maxHp: 40 }); s.ext[k] = { grp: 7 }; }
+  assert(J.judge(s, wolf, p).odds > solo * 1.8, 'en meute, il se sent plus fort');
+  // dans le monde : il observe sans se montrer, puis décide
+  s = mk(13); let e = spawn(s, { gridX: 15, gridY: 10, faction: 3, bitFlags: FL.BEAST | FL.HOSTILE, beastVar: 0, stage: 1, hp: 40, maxHp: 40, level: 2 }), ev = loop(s, e);
+  assert(ev.indexOf('watch') >= 0 && ev.indexOf('watch') < ev.indexOf('pass') && !s.combat && s.thm[e].m === 'pass', 'loup repu : il observe puis laisse passer ' + ev);
+  s = mk(14); e = spawn(s, { gridX: 15, gridY: 10, faction: 3, bitFlags: FL.BEAST | FL.HOSTILE, beastVar: 0, stage: 1, hp: 40, maxHp: 40, level: 2, hunger: 240 }); ev = loop(s, e);
+  assert(s.combat && s.combat.pre.by === e && s.combat.slots[0] === e && ev.indexOf('watch') < ev.indexOf('alert'), 'loup affamé : il s\'annonce et frappe le premier ' + ev);
+  s = mk(16); e = spawn(s, { gridX: 15, gridY: 10, faction: 2, bitFlags: FL.HOSTILE, level: 1 }); gear(s, e, {}); let back = false;
+  ev = loop(s, e, 200, (v) => { if (!back && v.includes('alert:stand')) { back = true; setNpc(s, s.playerIdx, { gridX: 7, gridY: 10 }); } });
+  assert(back && ev.includes('pass') && !s.combat, 'il tient tête ; le héros recule, il le laisse ' + ev);
+  s = mk(16); e = spawn(s, { gridX: 15, gridY: 10, faction: 2, bitFlags: FL.HOSTILE, level: 1 }); gear(s, e, {}); ev = loop(s, e);
+  assert(ev.includes('alert:stand') && s.combat && s.combat.pre.by === e, 'le héros reste planté : il charge ' + ev);
+  // pris sur le vif : le dormeur joue le dernier, sans parade, avec la moitié de ses PA ; le plus vif passe devant l'agresseur
+  s = mk(20); e = spawn(s, { gridX: 11, gridY: 10, faction: 2, bitFlags: FL.HOSTILE | FL.ASLEEP, level: 5 }); gear(s, e, {}); Rl.aggress(s, e); C.enterCombat(s, s.playerIdx);
+  let cb = s.combat; assert(cb.slots[0] === s.playerIdx && cb.slots[cb.n - 1] === e && cb.pre.sur.includes(e) && cb.rx.used[e], 'endormi : surpris');
+  C.endTurn(s); assert(s.combat.slots[s.combat.turn] === e && s.combat.ap[s.combat.turn] === Math.ceil(M.data_world.MATH_CAPS.AP_TURN / 2), 'moitié de ses PA');
+  s = mk(21); e = spawn(s, { gridX: 11, gridY: 10, faction: 3, bitFlags: FL.BEAST | FL.HOSTILE, beastVar: 0, stage: 1, hp: 60, maxHp: 60, level: 6 });
+  s.th = { [e]: { st: 2, sus: 1, m: '', see: 1 } }; Rl.aggress(s, e); C.enterCombat(s, s.playerIdx); cb = s.combat;
+  assert(cb.slots[0] === e && cb.pre.by === s.playerIdx && !T.firstStrike(s), 'le loup l\'a vu venir : plus vif, il frappe quand même avant');
+  // branchements
+  const cs = await src('combat'), na = await src('npc_react'), ua = await src('ui_attack');
+  assert(/seize\(s, cb, pre\)/.test(cs) && /turnSurprise\(s, cb\)/.test(cs) && /evacuateChildrenToSafety\(/.test(cs.split('seize(s, cb, pre)')[1]), 'combat : ordre par initiative, rien d\'avalé par un commentaire');
+  assert(/judge\(s, i, by\)\.k !== 'shun'/.test(na) && /quicker\(/.test(na) && /firstStrike\(s\)/.test(ua), 'habitants et héros jugent aussi');
+});
+await test('Accueil : il dort (le réveiller), refuse s\'il ne t\'aime pas, ignore, sursaute, a peur, se méfie, sourit ; même règle entre habitants', async () => {
+  const Dp = M.disposition, Bo = await import(SRC + 'npc_bonds.js'), P = M.perceive, UG = await import(SRC + 'ui_greet.js'), Gp = await import(SRC + 'gameplay.js');
+  const s = createWorldState(55); s.minute = 720; s.tick = 400; s.day = 3; const p = s.playerIdx = spawn(s, { gridX: 10, gridY: 10, bitFlags: FL.PLAYER, copper: 30 });
+  const civ = (x = 11, y = 10, o = {}) => spawn(s, Object.assign({ gridX: x, gridY: y, faction: 1, bitFlags: FL.CIVIL, level: 2, primaryDisc: 5 }, o)), away = (i, k) => setNpc(s, i, { gridX: 60 + k, gridY: 60 });
+  const c = civ(), app = { state: s, ctx: { entityMeshes: new Map() } }, it = { kind: 'talk', idx: c };
+  const said = UG.greetTalk(app, it, null); assert(Dp.dispositionOf(s, c).talk && (HAS_DOM ? said === '' : said.length > 4) && Bo.opinionOf(s, c) === 0 && s.ext[c].op === 0, 'il parle, et désormais il le connaît');
+  Bo.addOpinion(s, c, -30); let d = Dp.dispositionOf(s, c); assert(d.k === 'refuse' && !d.talk && d.gesture === 'shake_head' && UG.greetTalk(app, it, null) === d.line, 'il ne l\'aime pas : il refuse de parler');
+  Bo.addOpinion(s, c, -40); assert(Dp.dispositionOf(s, c).k === 'fear', 'il le craint');
+  Bo.addOpinion(s, c, 140); d = Dp.dispositionOf(s, c); assert(d.k === 'friendly' && d.talk && d.gesture === 'wave', 'il l\'aime : il sourit');
+  setNpc(s, c, { bitFlags: FL.CIVIL | FL.ALIVE | FL.ASLEEP }); d = Dp.dispositionOf(s, c); const zz = UG.greetTalk(app, it, null); assert(d.k === 'asleep' && !d.talk && (HAS_DOM ? zz === '' : /dort/.test(zz)), 'il dort');
+  assert(Gp.findInteraction(s).label === 'Réveiller', 'bouton Réveiller');
+  const op = Bo.opinionOf(s, c), w = Dp.wakeUp(s, c); assert(!(getNpc(s, c).bitFlags & FL.ASLEEP) && Bo.opinionOf(s, c) < op && w.line.length > 4 && s.events.some((e) => e.t === 'woken' && e.idx === c), 'réveillé : il le prend plus ou moins bien');
+  setNpc(s, p, { posture: 1 }); P.sneak(s, p, 900); let st = 0; for (let k = 0; k < 20; k++) { s.tick += 40; if (Dp.dispositionOf(s, c).startled) st++; }
+  setNpc(s, p, { posture: 0 }); s.ext[p].sneak = 0; s.tick += 40; assert(st >= 5 && !Dp.dispositionOf(s, c).startled, 'arrivé à pas de loup, il sursaute : ' + st);
+  const g = civ(11, 11, { primaryDisc: 0, level: 5 }); Bo.addOpinion(s, g, -50); assert(Dp.dispositionOf(s, g).k === 'wary' && Dp.dispositionOf(s, g).talk, 'le garde parle quand même');
+  const b = spawn(s, { gridX: 9, gridY: 10, faction: 2, bitFlags: FL.HOSTILE }); assert(Dp.dispositionOf(s, b).k === 'hostile' && !Dp.dispositionOf(s, b).talk, 'le brigand menace'); away(b, 0); away(g, 1); away(c, 2);
+  // inconnus : certains l'ignorent (on peut insister), un héros armé jusqu'aux dents inquiète
+  let ign = -1, n = {}; for (let k = 0; k < 60; k++) { const i = civ(); const r = Dp.dispositionOf(s, i).k; n[r] = (n[r] || 0) + 1; if (r === 'ignore' && ign < 0) ign = i; else away(i, k + 3); }
+  assert(ign >= 0 && n.neutral > n.ignore, 'des inconnus l\'ignorent ' + JSON.stringify(n));
+  s.tick += 10; d = Dp.dispositionOf(s, ign); assert(d.k === 'insist' && d.talk, 'on insiste : il répond, de mauvaise grâce'); away(ign, 70);
+  s.ext[p].gear = { weapon: 'sword_iron', armor: 'plate_iron' }; setNpc(s, p, { level: 12 }); n = {};
+  for (let k = 0; k < 20; k++) { const i = civ(); const r = Dp.dispositionOf(s, i).k; n[r] = (n[r] || 0) + 1; away(i, k + 80); } assert((n.wary | 0) >= 12 && !n.fear, 'un inconnu en plates inquiète (de jour, il ne fait pas fuir) ' + JSON.stringify(n));
+  // entre habitants : les liens (parent, ami, rival) font l'accueil
+  const a1 = civ(20, 20), a2 = civ(21, 20); s.ext[a1] = Object.assign(s.ext[a1] || {}, { spouse: a2 }); assert(Dp.dispositionOf(s, a1, a2).k === 'friendly', 'son conjoint : il sourit');
+  const ifx = await src('interact_fx'), dl = await src('ui_dialog');
+  assert(/greetTalk\(app, it, pm/.test(ifx) && /lead \? lead \+ ' ' : ''/.test(dl), 'le dialogue passe par l\'accueil');
+});
+await test('Retenue : le plus fort raisonne, nargue, se joue (Cercle) ou gronde selon son tempérament ; cran qui cède, colère, dédain ; le héros parle aussi', async () => {
+  const R = M.restraint, T = M.combat_talk, C = M.combat, FA = await import(SRC + 'fight_ai.js'), Rl = await import(SRC + 'relations.js'), DI = await import(SRC + 'disciplines.js');
+  const gear = (s, i, g) => { s.ext[i] = Object.assign(s.ext[i] || {}, { perks: [], traits: [], inv: {}, gear: Object.assign({ weapon: 'fists', armor: null }, g), spells: {}, points: 0 }); };
+  const SW = { weapon: 'sword_iron', armor: 'mail_iron' }, BR = { faction: 2, bitFlags: FL.HOSTILE, level: 14, hp: 150, maxHp: 150 };
+  const scene = (seed, npc, g, tmp, o = {}) => { const s = createWorldState(seed); s.minute = 720; s.tick = 400; s.playerIdx = spawn(s, { gridX: 10, gridY: 10, bitFlags: FL.PLAYER, copper: 40 }); gear(s, 0, {});
+    const e = spawn(s, Object.assign({ gridX: 11, gridY: 10 }, npc)); gear(s, e, g || {}); if (tmp >= 0) s.ext[e].tmp = tmp; if (o.cercle) { DI.learn(s, e); s.ext[e].dx[DI.D.CERCLE] = DI.xpFor(o.cercle); }
+    if (o.prov) Rl.provoke(s, e, true); else Rl.aggress(s, e); C.enterCombat(s, 0); return [s, e]; };
+  const turn = (s, e) => { const cb = s.combat; cb.turn = cb.slots.indexOf(e); cb.ap[cb.turn] = 10; s.events.length = 0; const pl = FA.fightPlan(s, e); if (pl && pl.stance) for (let k = 0; k < 8 && FA.fightPlan.step(s, e, pl) !== 'done'; k++); return pl; };
+  let [s, e] = scene(31, BR, SW, 4); let pl = turn(s, e);
+  assert(pl.stance === 'spare' && s.events.some((v) => v.t === 'talk' && v.k === 'reason' && v.a === e && /bourse/.test(v.line)) && !s.events.some((v) => v.t === 'hit' && v.a === e) && R.nerveLeft(s, 0) < 1, 'le brigand bien plus fort raisonne sa proie au lieu de frapper');
+  assert(R.stanceOf(...scene(31, BR, SW, 5), 0) === 'mock' && R.stanceOf(...scene(31, BR, SW, 11), 0) === 'serious' && R.stanceOf(...scene(31, { faction: 2, bitFlags: FL.HOSTILE, level: 1 }, {}, 5), 0) === 'serious', 'fier : il nargue ; sinistre ou à sa mesure : sérieux');
+  [s, e] = scene(31, BR, SW, 6, { cercle: 30 }); pl = turn(s, e); assert(pl.stance === 'toy' && s.events.some((v) => v.t === 'talk' && v.k === 'trick'), 'rusé et versé dans le Cercle : il se joue de lui');
+  assert(R.stanceOf(...scene(31, { faction: 1, bitFlags: FL.CIVIL, level: 14, primaryDisc: 0, hp: 150, maxHp: 150 }, SW, 4, { prov: 1 }), 0) === 'spare', 'le garde fait son devoir : il raisonne');
+  const bear = { faction: 3, bitFlags: FL.BEAST | FL.HOSTILE, beastVar: 2, stage: 1, hp: 160, maxHp: 160, level: 6 };
+  assert(R.stanceOf(...scene(31, Object.assign({ hunger: 50 }, bear), null, -1), 0) === 'bluff' && R.stanceOf(...scene(31, Object.assign({ hunger: 240 }, bear), null, -1), 0) === 'serious', 'l\'ours repu gronde et charge pour rire ; affamé, il mange');
+  [s, e] = scene(33, BR, SW, 5); turn(s, e); setNpc(s, e, { hp: 95 }); pl = turn(s, e); assert(!(pl && pl.stance) && s.events.some((v) => v.t === 'enrage' && v.idx === e), 'touché pour de bon : « Assez joué ! »');
+  [s, e] = scene(32, BR, SW, 4); let left = 0; for (let k = 0; k < 7 && !left; k++) { pl = turn(s, e); left = s.combat.out && s.combat.out.has(e); }
+  assert(left && pl.run && !Rl.stillFighting(s, s.combat, 99), 'pas inquiété : il tourne le dos, le combat s\'achève');
+  [s, e] = scene(34, { faction: 2, bitFlags: FL.HOSTILE, level: 1, hp: 20, maxHp: 20 }, {}, 1); setNpc(s, 0, { level: 20, hp: 200, maxHp: 200 }); gear(s, 0, SW); let k = 0;
+  for (; k < 8 && !(s.combat.out && s.combat.out.has(e)); k++) { s.combat.ap[s.combat.slots.indexOf(0)] = 10; C.execAction(s, 0, { kind: k & 1 ? 'mock' : 'reason', targetIdx: e }); }
+  assert(k < 8 && s.events.some((v) => v.t === 'yield' && v.idx === e), 'le héros raisonne et nargue un faible : il cède ' + k);
+  assert(T.talkPreview(s, 0, { kind: 'reason', targetIdx: e }, 10, {}).reason !== 'beast' && !C.previewAction(s, 0, { kind: 'reason', targetIdx: spawn(s, { gridX: 12, gridY: 10, faction: 3, bitFlags: FL.BEAST | FL.HOSTILE, beastVar: 0, stage: 1 }) }).ok, 'on ne raisonne pas un loup');
+  [s, e] = scene(35, BR, SW, 11); let r = C.execAction(s, 0, { kind: 'yield' }); const cp = getNpc(s, 0).copper;
+  assert(r.ok && cp === 20 && getNpc(s, e).copper >= 20 && s.events.some((v) => v.t === 'robbed') && s.combat.ap[s.combat.slots.indexOf(0)] === 0, 'céder devant un brigand : la moitié de la bourse');
+  C.endTurn(s); assert(!s.combat, 'il a cédé : le combat s\'achève');
+  [s, e] = scene(36, { faction: 3, bitFlags: FL.BEAST | FL.HOSTILE, beastVar: 0, stage: 1, hp: 40, maxHp: 40, level: 2, hunger: 240 }, null, -1);
+  assert(C.previewAction(s, 0, { kind: 'yield' }).reason === 'deaf', 'une bête affamée n\'accepte pas qu\'on cède');
+  [s, e] = scene(37, BR, SW, 4); s.combat.out = new Set([e]); Rl.noteAttack(s, 0, e); assert(!s.combat.out.has(e), 'frapper qui s\'est rendu : il se défend de nouveau');
+  assert(/talkButton/.test(await src('ui_tactics')) && /stanceStep/.test(await src('fight_ai')) && /talkLine/.test(await src('ui_combat')) && /talkGesture/.test(await src('anim_live')), 'branché : bouton Parler, IA, journal, gestes');
+  if (HAS_DOM) { const FX = await import(SRC + 'restraint_fx.js'), UT = await import(SRC + 'ui_talk.js'); [s, e] = scene(38, { faction: 2, bitFlags: FL.HOSTILE, level: 1 }, {}, 1); setNpc(s, 0, { level: 20 });
+    const ks = UT.talkOptions(s, 0, e).map((o) => o.key).join(); assert(/reason/.test(ks) && /mock/.test(ks) && /yield/.test(ks), 'options : ' + ks);
+    const l = FX.talkLine(s, { t: 'talk', k: 'reason', a: e, d: 0, ok: true, line: 'Rentre chez toi, va.', fx: '' }, (i) => 'Bandit ' + i, (i) => i === 0); assert(/Bandit [0-9]* vous raisonne/.test(l[1]) && /«/.test(l[1]), l[1]); }
+});
 const ok = results.filter((r) => r[0]).length;
 const lines = results.map((r) => (r[0] ? '✅ ' : '❌ ') + r[1] + (r[2] ? '\n   ' + r[2] : ''));
 globalThis.__RESULTS__ = { ok, total: results.length, lines };

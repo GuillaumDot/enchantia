@@ -8,6 +8,7 @@ MODULES.push('ground', 'gfx_ground', 'gfx_ground_kit', 'gfx_ground_items'); // o
 MODULES.push('livelihood', 'crown', 'army', 'unrest', 'world_quests', 'errand', 'realm_news', 'interact_realm', 'realm', 'ui_realm'); // royaume
 MODULES.push('gfx_cloth', 'gfx_surface'); // habits et matières
 MODULES.push('causes', 'habitat', 'cause_acts', 'food_chain', 'wild_fate', 'outlaws', 'outlaw_fate', 'retreats', 'cause_tick'); // raisons d'être des bêtes, monstres et brigands
+MODULES.push('initiative', 'judge', 'judge_links', 'perceive', 'disposition', 'ui_greet', 'restraint', 'combat_talk', 'restraint_fx', 'ui_talk'); // avant-combat : sens, jugement, initiative, accueil, retenue
 MODULES.push('anim_lib', 'anim_graph', 'anim_flow', 'anim_touch', 'anim_live', 'gesture', 'cart_rig', 'clips_move', 'clips_life', 'clips_work', 'clips_act', 'clips_fight', 'clips_hurt'); // gestes et transitions
 MODULES.push('climb_site', 'climb', 'flight', 'climb_ai', 'climb_use', 'clips_climb', 'climb_fx', 'ui_climb'); // grimpe, souffle, chute, vol
 MODULES.push('wounds', 'wound_life', 'wound_seen', 'gfx_marks', 'gfx_wounds', 'ui_wounds'); // blessures visibles

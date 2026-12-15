@@ -1,6 +1,6 @@
-// www/src/ui_tactics.js — Le terrain rendu utilisable au toucher pendant le combat : arc de cinq gestes au plus sous le pouce, chacun
+// www/src/ui_tactics.js — Le terrain rendu utilisable au toucher pendant le combat : arc de gestes sous le pouce, chacun
 // choisi selon la situation (Attaquer ; Pousser ; Parade au contact, sinon Vigilance ; Lancer pierre, huile, torche ou eau ; Relever,
-// Garrot, Soigner ou Utiliser ; Porte quand il y en a une), boutons grisés quand le geste est impossible, et cases
+// Garrot, Soigner ou Utiliser ; Porte quand il y en a une ; Parler : raisonner, narguer, intimider, céder), boutons grisés quand le geste est impossible, et cases
 // atteignables peintes au sol pendant le tour du joueur (bleu : on peut y aller ; orange : au contact d'un ennemi ; vert : à couvert).
 // Une seule passe de dessin (InstancedMesh), recalcul 4 fois par seconde. Les gestes passent par la file du rythme de combat (app.cflow).
 import * as THREE from '../vendor/three.module.min.js';
@@ -15,6 +15,7 @@ import { reactState } from './combat_react.js';
 import { lobItems, CHEM } from './combat_chem.js';
 import { openLob } from './ui_anatomy.js';
 import { groundMatrix } from './gfx_terrain.js';
+import { talkButton, doTalk } from './ui_talk.js';
 
 const C = MATH_CAPS, FL = C.FLAGS, P = {}, N = {}, MAXT = 96, _m = new THREE.Matrix4(), _c = new THREE.Color();
 const svg = (d) => `url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 48 48'%3E${d}%3C/svg%3E")`;
@@ -88,6 +89,7 @@ function refresh(app, T, mine) {
         : { key: 'use', label: 'Utiliser', ap: C.AP_FLOOR_ACTION, icon: 'icon_bag', off: !mine || ap < C.AP_FLOOR_ACTION }
   ];
   if (door) { const k = L.findIndex((b, i) => i && b.off); L.splice(k > 0 ? k : 3, 1, { key: 'door', label: door.label, ap: door.ap, css: ICO.door, off: !mine || ap < door.ap }); } // jamais plus de cinq : la porte prend la place d'un geste impossible
+  const tb = talkButton(s, me, tg, mine, ap); if (tb.near && !tb.off) L.splice(3, 0, tb); else L.push(tb); // « Parler » : devant quand l'ennemi visé peut vous entendre (ui_talk.js)
   return (T.list = L);
 }
 
@@ -107,6 +109,7 @@ export function doTactic(app, key) {
   if (key === 'lob') return T.lobs.length > 1 ? openLob(app, T.lobs.map((k) => ({ key: k, label: LOB_FR[k] })), (k) => lob(app, T, k)) : lob(app, T, T.lobs[0]);
   if (key === 'care') { const c = T.care; if (!c) { toast(app, 'Personne à panser, ou plus de bandage'); return false; } F.todo = { kind: c.k, targetIdx: c.t }; toast(app, c.t === me ? (c.k === 'heal' ? 'Vous pansez vos plaies' : 'Vous posez un garrot') : 'Vous soignez votre allié'); return true; }
   if (key === 'door') { const d = T.door; if (!d) return false; const r = resolveDoorAction(s, me, d.x, d.y, d.mode); toast(app, !r.ok ? (r.reason === 'ap' ? WHY.ap : 'Impossible') : r.broken ? 'La porte cède' : r.open ? 'Porte ouverte' : 'Porte fermée : elle barre le passage'); if (r.ok && app.ctx) app.ctx.needsResync = true; return r.ok; }
+  if (key === 'talk') return doTalk(app, T.tg, toast);
   if (key !== 'shove') return false;
   const tg = T.tg; if (tg < 0) { toast(app, WHY.target); return false; }
   const pv = previewAction(s, me, { kind: key, targetIdx: tg }), act = { kind: key, targetIdx: tg };

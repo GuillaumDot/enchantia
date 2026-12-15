@@ -76,12 +76,12 @@ function show(app, D, src, text) {
 }
 
 // Ouvre le dialogue avec le PNJ idx ; retourne la réplique d'accueil (affichée aussi sans DOM).
-export function openDialog(app, idx, greet) {
+export function openDialog(app, idx, greet, lead = '') { // lead : sa première réaction (sursaut, méfiance, joie : disposition.js)
   const D = ui(app), s = app.state, n = getNpc(s, idx, N);
   D.idx = idx; app.talkIdx = idx;
   const qs = npcChoose.questState(s, idx), ico = [factionIcon(n, roleOf(s, idx, n))[0]]; if (qs) ico.push(['', 'ui_quest_available', 'ui_quest_active', 'ui_quest_ready'][qs]);
   return show(app, D, { title: nameOf(n, s.ext[idx]), sub: roleFr(s, idx, n), at: null, ico,
-    list: (m) => npcChoices(s, idx, m), pick: (k) => npcChoose(s, idx, k) }, npcChoose.greet(s, idx) || greet || LINES[0]); // accueil : renommée locale, foyer, justice, sinon ce qu'il voit sur le héros ou ce qu'il fait (npc_talk.js)
+    list: (m) => npcChoices(s, idx, m), pick: (k) => npcChoose(s, idx, k) }, (lead ? lead + ' ' : '') + (npcChoose.greet(s, idx) || greet || LINES[0])); // sa première réaction (disposition.js), puis l'accueil : renommée locale, foyer, justice, sinon ce qu'il voit sur le héros ou ce qu'il fait (npc_talk.js)
 }
 // Interpellation : le garde idx hèle le héros de loin (far cases) ; le dialogue ne propose que les choix de justice.arrestMenu.
 openDialog.hail = (app, idx, far = 14) => { const t = openDialog(app, idx); if (app.dlg.src) app.dlg.src.far = far; return t; };

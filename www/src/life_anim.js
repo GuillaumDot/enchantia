@@ -19,7 +19,7 @@ export function workClip(role, i, minute) { const w = WORKS[role]; return w ? w[
 
 // Humeur, cadence et clip d'arrêt de l'être i (n = son état, e = s.ext[i], a = npcActivity). L'objet retourné est réutilisé.
 export function lifeMood(s, i, n, e, a) {
-  const o = OUT, f = n.bitFlags, th = s.th && s.th[i] ? s.th[i].st | 0 : 0, hurt = n.hp < n.maxHp * 0.35;
+  const o = OUT, f = n.bitFlags, tm = s.th && s.th[i] ? s.th[i].m : '', th = tm === 'watch' ? 0 : s.th && s.th[i] ? s.th[i].st | 0 : 0, hurt = n.hp < n.maxHp * 0.35; // il observe en cachette : rien ne le trahit (threat.js)
   o.mood = ''; o.clip = null; o.pace = (a && PACE[a.act]) || 1.2; e = e || {};
   if (!(f & FL.ALIVE) || f & FL.COMBAT || s.combat) return o;
   const p = s.playerIdx >= 0 ? getNpc(s, s.playerIdx, P) : null, dp = p ? cheb(n, p) : 99;
@@ -31,7 +31,9 @@ export function lifeMood(s, i, n, e, a) {
       else if (eco.st === 'stalk') { o.mood = 'stalk'; o.pace = 0.8; }
       else if (eco.st === 'eat' && near) o.mood = 'eat';
       else { o.mood = 'chase'; o.pace = eco.st === 'eat' ? 0.5 : v === 0 ? 0.4 : 0.6; }
-    } else if (th >= 2) { o.mood = 'chase'; o.pace = 0.5; }
+    } else if (tm === 'stalk') { o.mood = 'stalk'; o.pace = 0.8; } // à pas de loup
+    else if (tm === 'stand') o.mood = 'growl'; // elle se montre et tient sa place (geste de menace, anim_live.js)
+    else if (th >= 2) { o.mood = 'chase'; o.pace = 0.5; }
     else if (th === 1) o.mood = 'alert';
     else if (f & FL.ASLEEP) o.mood = '';
     else if (hurt) o.mood = 'hurt';
@@ -45,6 +47,7 @@ export function lifeMood(s, i, n, e, a) {
   if (r && r.act === 'engage') { o.mood = 'engage'; o.pace = 0.5; o.clip = 'guard'; }
   else if ((r && r.act === 'shelter') || f & FL.FLEE) { o.mood = 'fear'; o.pace = 0.6; if (arrived) o.clip = 'flee_cower'; }
   else if (r && r.act === 'mourn') { o.mood = 'mourn'; o.pace = 0.9; if (arrived) o.clip = 'crouch'; }
+  else if (tm === 'stalk') { o.mood = 'stalk'; o.pace = 0.9; o.clip = 'crouch'; } // il guette, accroupi
   else if (th >= 2) { o.mood = 'engage'; o.pace = 0.6; o.clip = 'guard'; }
   else if (th === 1) o.mood = 'alert';
   else if (hurt) o.mood = 'hurt';

@@ -5,7 +5,7 @@
 import { MATH_CAPS } from './data_world.js';
 import { getNpc } from './state.js';
 import { enterCombat, previewAction } from './combat.js';
-import { myTurn, combatApproach, combatDo } from './combat_flow.js';
+import { myTurn, combatApproach, combatDo } from './combat_flow.js'; import { combatName } from './ui_combat.js';
 import { openAnatomy } from './ui_anatomy.js';
 import { itemInfo, listInventory, useItem } from './inventory.js';
 import { iconSvg } from './ui_icons.js';
@@ -52,8 +52,9 @@ export function doAttack(app, wheel = false) {
   if (!s.combat) {
     const t = pickAttackTarget(s, 7);
     if (t < 0) { toast(app, 'Aucun ennemi à portée'); return false; }
-    aggress(s, t); enterCombat(s, s.playerIdx); firstStrike(s); s.th = {}; if (app.joy) app.joy.aw.wasCombat = true;
+    aggress(s, t); enterCombat(s, s.playerIdx); const first = firstStrike(s); s.th = {}; if (app.joy) app.joy.aw.wasCombat = true;
     if (app.cflow) app.cflow.aim = t;
+    if (!first && s.combat) { toast(app, `${combatName(s, s.combat.slots[s.combat.turn])} vous a vu venir : il agit le premier`); return false; } // plus vif que le héros (initiative.js)
   }
   if (!myTurn(app)) { toast(app, 'Attendez votre tour'); return false; }
   const t = combatTarget(app); if (t < 0) { toast(app, 'Plus d\'ennemi'); return false; }
