@@ -49,7 +49,7 @@ export function renderQuestLog(el, s) { // onglet Quêtes du Livre : demandes en
   el.replaceChildren();
   const box = h('div', 'q-log', el), head = h('h4', 'q-head', box, 'Quêtes'), hi = h('img', '', head); hi.src = uiUrl('ui_quest_journal'); hi.alt = ''; head.prepend(hi);
   const all = s.quests || [], open = all.filter((q) => !q.done).map((q) => [q, npcChoose.questState(s, q.idx) === 3]).sort((a, b) => b[1] - a[1]);
-  if (!open.length) h('p', 'muted', box, 'Aucune demande en cours. Parlez aux habitants : « Tu as du travail ? »');
+  if (!open.length) { const e = h('div', 'win-empty', box); h('b', '', e, 'Aucune demande en cours'); h('span', '', e, 'Parlez aux habitants : « Tu as du travail ? »'); }
   const line = (q, ico, state) => {
     const g = getNpc(s, q.idx, N), row = h('div', 'q-row ' + state, box), im = h('img', '', row); im.src = uiUrl(ico); im.alt = '';
     const t = h('span', '', row); h('b', '', t, `${q.n} × ${labelOf(q.key === 'ore_' ? 'ore_iron' : q.key)}`);

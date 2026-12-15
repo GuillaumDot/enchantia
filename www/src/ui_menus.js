@@ -1,14 +1,13 @@
 // www/src/ui_menus.js — 4 Fenêtres (Personnage, Livre Ancien, Atelier, Carte) avec pause GPU, Réglages.
-import { I18N, MILESTONES, CLASSES, QUALITY_TIERS } from './data_world.js';
-import { getNpc } from './state.js';
+import { I18N, MILESTONES, QUALITY_TIERS } from './data_world.js';
+import { renderSheet, classFr } from './ui_sheet.js';
 import { renderInventory } from './ui_inventory.js';
-import { renderStatusRow } from './ui_status.js';
 import { renderQuestJournal } from './ui_quests.js';
 import { renderCraftMatrix, renderCharcoalMap, renderDomainRegistry, renderFamilyPanel, renderFieldGuide } from './ui_views.js';
 
 const T = I18N.fr;
 const TABS = {
-  character: [['Fiche', (b, app) => renderCharacterSheet(b, app.state, app.state.playerIdx)], ['Réglages', (b, app) => renderSettings(b, app)]],
+  character: [['Fiche', (b, app) => renderSheet(b, app, (k) => openWindow(app, k))], ['Réglages', (b, app) => renderSettings(b, app)]],
   inv: [['Sac', (b, app) => renderInventory(b, app)]],
   book: [['Quêtes', (b, app) => renderQuestJournal(b, app.state)], ['Chronique', (b, app) => renderRoadBook(b, app.state)], ['Herbier & Bestiaire', (b, app) => renderFieldGuide(b, app.state)]],
   craft: [['Recettes', (b, app) => renderCraftMatrix(b, app.state, app.state.playerIdx, app)]],
@@ -54,32 +53,9 @@ export function openWindow(app, name, tab = 0) {
   return w;
 }
 
-export function renderCharacterSheet(el, s, idx) {
-  el.replaceChildren();
-  if (idx < 0) return el;
-  const n = getNpc(s, idx), e = s.ext[idx] || { perks: [], traits: [], inv: {}, gear: {} };
-  const rows = [
-    ['Classe', CLASSES[n.primaryDisc % CLASSES.length].key + ' / ' + CLASSES[n.secondaryDisc % CLASSES.length].key], ['Niveau', n.level],
-    ['PV', `${n.hp} / ${n.maxHp}`], ['Faim · Soif · Froid · Fatigue', `${n.hunger} · ${n.thirst} · ${n.cold} · ${n.fatigue}`],
-    ['Ivresse', n.intox], ['Moral · Estime · Effroi', `${n.moral} · ${n.esteem} · ${n.dread}`], ['Cuivre', n.copper],
-    ['Charge', (n.carryGrams / 1000).toFixed(1) + ' kg'], ['Blessures', injuries(n.injuryFlags)], ['Arme', e.gear.weapon || '—'], ['Armure', e.gear.armor || '—'],
-    ['Perks', e.perks.join(', ') || '—'], ['Traits vécus', e.traits.join(', ') || '—'], ['Dette / Prime', n.bountyOrDebt]
-  ];
-  renderStatusRow(el, s, idx); // faction, réputation, statuts (icônes Bloc 5)
-  const tb = h('table', 'sheet', el);
-  for (const [k, v] of rows) { const tr = h('tr', '', tb); h('th', '', tr, k); h('td', '', tr, String(v)); }
-  const inv = h('div', 'inv', el);
-  h('h4', '', inv, 'Sac');
-  for (const k in e.inv) if (e.inv[k] > 0) h('span', 'chip', inv, `${k} ×${e.inv[k]}`);
-  return el;
-}
+openWindow.heroName = classFr; // nom affiché du héros (HUD) : sa classe en français
 
-function injuries(f) {
-  const out = [];
-  ['bras G', 'bras D', 'jambe G', 'jambe D'].forEach((l, i) => { if ((f >> i) & 1) out.push(l + ((f >> 6) & 3 ? ' (prothèse)' : '')); });
-  if (f & 32) out.push('hémorragie');
-  return out.join(', ') || 'aucune';
-}
+export function renderCharacterSheet(el, s, idx) { return renderSheet(el, { state: s }, null, idx); } // fiche complète : ui_sheet.js
 
 export function renderRoadBook(el, s) {
   el.replaceChildren();

@@ -16,28 +16,30 @@ const H_FR = { hood: 'Capuche', cap: 'Bonnet de cuir', skullcap: 'Calotte de fer
 const M_FR = { wood: 'bois', bronze: 'bronze', iron: 'fer', steel: 'acier', silver: 'argent', starsteel: 'astracier', flesh: '' };
 const MISC_FR = { bread: 'Pain', stew: 'Ragoût', fish: 'Poisson', cheese: 'Fromage', porridge: 'Bouillie', pie: 'Tourte', roast: 'Rôti', jerky: 'Viande séchée',
   ale: 'Bière', wine: 'Vin', mead: 'Hydromel', bandage: 'Bandage', tourniquet: 'Garrot', arrow: 'Flèches', bolt: 'Carreaux', stone: 'Pierres', plank: 'Planches',
-  log: 'Bûches', meat: 'Viande crue', pelt: 'Fourrure', hide: 'Peau', leather: 'Cuir', wheat: 'Blé', wheat_seed: 'Semences de blé', campfire: 'Feu de camp', wool: 'Laine', flax: 'Lin' };
-const TOOL_FR = { hatchet: ['Hache de bûcheron', 'axe', 'Abattre les arbres'], pickaxe: ['Pioche', 'mace', 'Casser roches et filons'], sickle: ['Serpe', 'dagger', 'Cueillir les buissons'], rod: ['Canne à pêche', 'spear', 'Pêcher'] };
-const W_ICO = { greatsword: 'sword', crossbow: 'bow' }; // icônes : ids de ui_icons.js (base par défaut)
+  log: 'Bûches', meat: 'Viande crue', pelt: 'Fourrure', hide: 'Peau', leather: 'Cuir', wheat: 'Blé', wheat_seed: 'Semences de blé', campfire: 'Feu de camp', wool: 'Laine', flax: 'Lin',
+  ore_iron: 'Minerai de fer', ore_coal: 'Charbon', ingot_iron: 'Lingot de fer', ingot_steel: 'Lingot d\'acier', ingot_bronze: 'Lingot de bronze', ingot_silver: 'Lingot d\'argent', ingot_starsteel: 'Lingot d\'astracier',
+  stone_block: 'Pierre taillée', feather: 'Plumes', herb: 'Herbes', berries: 'Baies', mushroom: 'Champignons', reed: 'Roseaux', honey: 'Miel', bones: 'Ossements', fat: 'Graisse', egg: 'Œufs', milk: 'Lait', salt: 'Sel' };
+const TOOL_FR = { hatchet: ['Hache de bûcheron', 'hatchet', 'Abattre les arbres'], pickaxe: ['Pioche', 'pickaxe', 'Casser roches et filons'], sickle: ['Serpe', 'sickle', 'Cueillir les buissons'], rod: ['Canne à pêche', 'rod', 'Pêcher'] };
+const matIcon = (k) => k === 'leather' ? 'm_leather' : /^(ore|ingot)_/.test(k) ? k.replace('_', ':') : k; // icônes : ids de ui_icons.js (« base:teinte » pour minerais et lingots)
 const ext = (s, i) => s.ext[i] || (s.ext[i] = { perks: [], traits: [], inv: {}, gear: { weapon: 'fists', armor: null }, spells: {}, points: 0 });
 const cap = (k) => k.charAt(0).toUpperCase() + k.slice(1).replace(/_/g, ' ');
 
 export function itemInfo(key) { // { key, kind, slot, label, icon, grams, stats }
   const w = WEAPON_MATRIX[key], a = ARMOR_MATRIX[key];
-  if (w) return { key, kind: 'weapon', slot: 'weapon', two: TWO_HANDS.test(w.base), label: W_FR[w.base] + (M_FR[w.mat] ? ' de ' + M_FR[w.mat] : ''), icon: W_ICO[w.base] || w.base, mat: w.mat, grams: w.grams,
+  if (w) return { key, kind: 'weapon', slot: 'weapon', two: TWO_HANDS.test(w.base), label: W_FR[w.base] + (M_FR[w.mat] ? ' de ' + M_FR[w.mat] : ''), icon: w.base, mat: w.mat, grams: w.grams,
     stats: { Dégâts: w.dmg, Précision: w.acc, Pénétration: Math.round(w.pen * 100) + ' %', Portée: w.range, PA: w.ap } };
   if (a) return { key, kind: 'armor', slot: a.base === 'shield' ? 'off' : 'armor', label: A_FR[a.base] + ' de ' + M_FR[a.mat], icon: a.base, mat: a.mat, grams: a.grams,
     stats: { Seuil: a.dt, Réduction: Math.round(a.dr * 100) + ' %', ...(a.cover ? { Couverture: a.cover + ' %' } : {}), Fatigue: Math.round(a.fat * 100) + ' %' } };
-  if (key.startsWith('helm_') && HELMS[key.slice(5)]) { const [dt, dr, g] = HELMS[key.slice(5)]; return { key, kind: 'armor', slot: 'head', label: H_FR[key.slice(5)], icon: key === 'helm_hood' || key === 'helm_cap' ? 'hood' : 'helm', mat: dt >= 3 ? 'iron' : 'wood', grams: g, stats: { Seuil: dt, Réduction: Math.round(dr * 100) + ' %' } }; }
+  if (key.startsWith('helm_') && HELMS[key.slice(5)]) { const [dt, dr, g] = HELMS[key.slice(5)]; return { key, kind: 'armor', slot: 'head', label: H_FR[key.slice(5)], icon: key, mat: dt >= 3 ? 'iron' : 'wood', grams: g, stats: { Seuil: dt, Réduction: Math.round(dr * 100) + ' %' } }; }
   const c = COOKING_MATRIX[key];
-  if (c) return { key, kind: 'food', label: MISC_FR[key] || cap(key), icon: c.drink ? 'drink' : 'food', grams: 300, use: c.drink ? 'Boire' : 'Manger', stats: c.drink ? { Soif: -c.thirst, Ivresse: '+' + c.intox } : { Faim: -c.hunger, ...(c.thirst ? { Soif: -c.thirst } : {}) } };
-  if (key === 'bandage' || key === 'tourniquet') return { key, kind: 'care', label: MISC_FR[key], icon: 'care', grams: 80, use: 'Soigner', stats: key === 'bandage' ? { PV: '+12', Saignement: 'stoppé' } : { Saignement: 'stoppé' } };
+  if (c) return { key, kind: 'food', label: MISC_FR[key] || cap(key), icon: key, grams: 300, use: c.drink ? 'Boire' : 'Manger', stats: c.drink ? { Soif: -c.thirst, Ivresse: '+' + c.intox } : { Faim: -c.hunger, ...(c.thirst ? { Soif: -c.thirst } : {}) } };
+  if (key === 'bandage' || key === 'tourniquet') return { key, kind: 'care', label: MISC_FR[key], icon: key, grams: 80, use: 'Soigner', stats: key === 'bandage' ? { PV: '+12', Saignement: 'stoppé' } : { Saignement: 'stoppé' } };
   if (key.startsWith('potion_') && ALCHEMY_MATRIX[key.slice(7)]) { const p = ALCHEMY_MATRIX[key.slice(7)]; return { key, kind: 'care', label: 'Potion (' + p.effect.replace('_', ' ') + ')', icon: 'potion', grams: 250, use: 'Boire', stats: { Puissance: p.power } }; }
   if (TOOL_FR[key]) return { key, kind: 'tool', label: TOOL_FR[key][0], icon: TOOL_FR[key][1], grams: 900, stats: { Usage: TOOL_FR[key][2] } };
-  if (key === 'campfire') return { key, kind: 'material', label: 'Feu de camp', icon: 'material', grams: 2500, use: 'Poser', stats: { Usage: 'dormir, cuisiner, sauvegarder' } };
-  if (BUILD_FR[key] && placeModule.kinds[key]) return { key, kind: 'material', label: BUILD_FR[key], icon: 'material', grams: 4000, use: 'Poser', stats: { Usage: 'construction : se pose devant soi', Solidité: placeModule.kinds[key].hp } };
-  if (key === 'arrow' || key === 'bolt' || key === 'stone') return { key, kind: 'ammo', label: MISC_FR[key], icon: 'ammo', grams: 30, stats: {} };
-  return { key, kind: 'material', label: MISC_FR[key] || cap(key), icon: 'material', grams: 500, stats: {} };
+  if (key === 'campfire') return { key, kind: 'material', label: 'Feu de camp', icon: 'campfire', grams: 2500, use: 'Poser', stats: { Usage: 'dormir, cuisiner, sauvegarder' } };
+  if (BUILD_FR[key] && placeModule.kinds[key]) return { key, kind: 'material', label: BUILD_FR[key], icon: key === 'chest' ? 'chest' : /^(wall|roof|door)/.test(key) ? 'build' : 'furniture', grams: 4000, use: 'Poser', stats: { Usage: 'construction : se pose devant soi', Solidité: placeModule.kinds[key].hp } };
+  if (key === 'arrow' || key === 'bolt' || key === 'stone') return { key, kind: 'ammo', label: MISC_FR[key], icon: key, grams: 30, stats: {} };
+  return { key, kind: 'material', label: MISC_FR[key] || cap(key), icon: matIcon(key), grams: 500, stats: {} };
 }
 
 function owned(s, idx, key) { // exemplaires (pile du sac + objets forgés marqués à son nom)

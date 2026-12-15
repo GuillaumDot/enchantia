@@ -26,7 +26,7 @@ const WHERE = [[/^log$/, 'Abattre un arbre (hache)'], [/^plank$/, 'Bûches à l\
 
 export const labelOf = (k) => FR[k] || itemInfo(k).label;
 export const whereOf = (k) => { for (const [re, t] of WHERE) if (re.test(k)) return t; return 'Marchand ou butin'; };
-const iconOf = (k, cat) => cat === 'tool' ? itemInfo(k).icon : cat === 'build' || cat === 'trap' ? cat : cat === 'potion' ? 'potion' : itemInfo(k).icon;
+const iconOf = (k, cat) => cat === 'tool' ? itemInfo(k).icon : cat === 'trap' ? 'trap' : cat === 'potion' ? 'potion' : itemInfo(k).icon;
 const v = (out, inp, make, extra = {}) => ({ out, inp, make, n: 1, ...extra });
 
 let BOOK = null;
