@@ -77,14 +77,16 @@ export function openDialog(app, idx, greet) {
   D.idx = idx; app.talkIdx = idx;
   const qs = npcChoose.questState(s, idx), ico = [factionIcon(n, roleOf(s, idx, n))[0]]; if (qs) ico.push(['', 'ui_quest_available', 'ui_quest_active', 'ui_quest_ready'][qs]);
   return show(app, D, { title: nameOf(n, s.ext[idx]), sub: ROLE_FR[roleOf(s, idx, n)] || '', at: null, ico,
-    list: (m) => npcChoices(s, idx, m), pick: (k) => npcChoose(s, idx, k) }, greet || LINES[hash2D(n.entityId, s.day, s.seed) % LINES.length]);
+    list: (m) => npcChoices(s, idx, m), pick: (k) => npcChoose(s, idx, k) }, npcChoose.greet(s, idx) || greet || LINES[hash2D(n.entityId, s.day, s.seed) % LINES.length]); // accueil selon la renommée locale, le foyer, la justice
 }
+// Interpellation : le garde idx hèle le héros de loin (far cases) ; le dialogue ne propose que les choix de justice.arrestMenu.
+openDialog.hail = (app, idx, far = 14) => { const t = openDialog(app, idx); if (app.dlg.src) app.dlg.src.far = far; return t; };
 
-// Menu d'action générique : { title, sub, text, x, y, menu:[{k,label}], onPick(k) -> texte }. Un choix exécute puis ferme.
+// Menu d'action générique : { title, sub, text, x, y, menu:[{k,label}], onPick(k) -> texte, bye? }. Un choix exécute puis ferme ; bye = libellé du refus ('' : aucun).
 openDialog.sheet = (app, o) => {
   const D = ui(app); D.idx = -1; app.talkIdx = -1;
   return show(app, D, { title: o.title, sub: o.sub, at: { x: o.x, y: o.y },
-    list: () => o.menu.concat({ k: 'bye', label: 'Rien.' }), pick: (k) => (k === 'bye' ? { close: true } : { text: o.onPick(k), close: true }) }, o.text);
+    list: () => (o.bye === '' ? o.menu : o.menu.concat({ k: 'bye', label: o.bye || 'Rien.' })), pick: (k) => (k === 'bye' ? { close: true } : { text: o.onPick(k), close: true }) }, o.text);
 };
 openDialog.pick = (app, k) => app.dlg && app.dlg.src ? pick(app, app.dlg, k) : null;
 
@@ -99,7 +101,7 @@ export function closeDialog(app) {
 export function stepDialog(app, dt) {
   const D = app.dlg, s = app.state; if (!D || !D.src || !s) return false;
   const p = getNpc(s, s.playerIdx, P), at = D.idx >= 0 ? getNpc(s, D.idx, N) : null;
-  const far = at ? !(at.bitFlags & 1) || Math.max(Math.abs(at.gridX - p.gridX), Math.abs(at.gridY - p.gridY)) > 2
+  const far = at ? !(at.bitFlags & 1) || Math.max(Math.abs(at.gridX - p.gridX), Math.abs(at.gridY - p.gridY)) > (D.src.far || 2)
     : D.src.at && Math.max(Math.abs(D.src.at.x - p.gridX), Math.abs(D.src.at.y - p.gridY)) > 2;
   if (s.combat || far) { closeDialog(app); return false; }
   if (D.shown < D.full.length) { D.shown = Math.min(D.full.length, D.shown + dt * 45 + 0.5); if (D.el) D.el.querySelector('p').textContent = D.full.slice(0, D.shown | 0); }

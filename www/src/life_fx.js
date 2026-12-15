@@ -1,6 +1,6 @@
 // www/src/life_fx.js — La vie du monde rendue visible et audible (côté rendu) : coups échangés hors combat (loup sur sa proie, garde
 // contre brigand) -> animation, éclats, cri ; alarme criée par les villageois, hurlement de la meute qui part en chasse, grognement
-// d'avertissement, déroute d'une bande, veillée d'un mort ; et ce que les témoins pensent des morts causées par le joueur (npc_bonds).
+// d'avertissement, déroute d'une bande, veillée d'un mort. Ce que les témoins pensent des actes du héros : society.js (cœur) et ui_society.js.
 import { getNpc, hash2D } from './state.js';
 import { playAction } from './anim3d.js';
 import { spawnParticles } from './vfx3d.js';
@@ -9,8 +9,6 @@ import { setFxHooks } from './fx_router.js';
 import { faceToward } from './loco.js';
 import { pickBark, showBark } from './npc_barks.js';
 import { voiceKey } from './audio_fx.js';
-import { deedOfDeath, witness } from './npc_bonds.js';
-import { sideOf } from './relations.js';
 
 const N = {}, FR = { bread: 'du pain', cheese: 'du fromage', bandage: 'un bandage' }, HEAR2 = 26 * 26; // au-delà de 26 m : ni texte ni son
 let lastSnd = 0;
@@ -51,9 +49,7 @@ export function feedLifeFx(app, ev) {
   if (!ctx.onGift) ctx.onGift = (key) => lifeToast(app, `On t'offre ${FR[key] || key}.`);
   const pm = meshes.get(s.playerIdx + 1);
   const close = (m) => !!m && !!pm && (m.position.x - pm.position.x) ** 2 + (m.position.z - pm.position.z) ** 2 < HEAR2;
-  const by = {}; // dernier agresseur de chacun dans ce lot : une mort n'est l'affaire du héros que si lui ou les siens ont porté le coup
   for (const e of ev) {
-    if (e.t === 'hit') by[e.d] = e.a;
     if (e.t === 'scuffle') {
       const a = meshes.get(e.a + 1), m = meshes.get(e.d + 1); k++;
       if (!a || !m || !close(m)) continue;
@@ -69,11 +65,6 @@ export function feedLifeFx(app, ev) {
       if (m && close(m) && e.t !== 'mourn') sound(app, voiceKey(s, e.idx, e.t === 'growl' ? 'effort' : 'alert'), m, 1.5);
       if (e.t === 'growl' && m) faceToward(m, pm ? pm.position.x : m.position.x, pm ? pm.position.z : m.position.z);
     } else if (e.t === 'howl') { const m = meshes.get(e.idx + 1); k++; if (m) sound(app, 'amb_wolf_howl', m, 6); }
-    else if (e.t === 'death' && !e.cause && e.idx !== s.playerIdx) { // mort au combat tactique : toujours l'affaire du joueur et des siens
-      const a = e.by ?? by[e.idx], kind = a !== undefined && sideOf(s, a) !== 0 ? null : deedOfDeath(s, e.idx); if (!kind) continue; // tué par un loup ou un brigand : personne n'en tient rigueur au héros
-      const n = getNpc(s, e.idx, N), w = witness(s, kind, n.gridX, n.gridY), text = deedText(kind, w.n, w.d); k++;
-      if (text) lifeToast(app, text);
-    }
   }
   return k;
 }

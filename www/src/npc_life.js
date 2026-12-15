@@ -7,7 +7,7 @@ import { ANIM_HOOKS } from './anim_blend.js';
 import { npcActivity } from './npc_routine.js';
 import { pickBark, createBarks, showBark, stepBarks } from './npc_barks.js';
 import { moodOf } from './needs.js';
-import { opinionOf, toneOf, bondOf, greetGift } from './npc_bonds.js';
+import { opinionOf, toneOf, bondOf, greetGift } from './npc_bonds.js'; import { toneFor } from './repute.js';
 import { applyLifeAnim, openFacing } from './life_anim.js';
 
 const FL = MATH_CAPS.FLAGS, N = {}, CM = MATH_CAPS.CELL_M;
@@ -63,7 +63,7 @@ function bark(ctx, L, s, i, n, u, mesh, a, hostile) {
   const h = hash2D(i, (s.tick / 7) | 0, s.seed) >>> 0;
   const gift = !hostile && (!a || a.act !== 'sleep') ? greetGift(s, i) : null; // un habitant reconnaissant glisse de quoi manger (1 / jour)
   if (gift && ctx.onGift) ctx.onGift(gift);
-  const text = gift ? pickBark.alarm('gift', h) : pickBark({ role: u.role, act: a ? a.act : '', hour: s.minute / 60, weather: s.weather | 0, hostile, h, mood: moodOf(n), tone: toneOf(opinionOf(s, i)) });
+  const text = gift ? pickBark.alarm('gift', h) : pickBark({ role: u.role, act: a ? a.act : '', hour: s.minute / 60, weather: s.weather | 0, hostile, h, mood: moodOf(n), tone: toneFor(s, i, toneOf(opinionOf(s, i))) });
   showBark(L.b, mesh, text, hostile);
   if (!a || a.act !== 'sleep') u.talkT = 2.4;
   L.gap = 2.5;

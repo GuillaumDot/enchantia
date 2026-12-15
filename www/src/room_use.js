@@ -1,12 +1,13 @@
 // www/src/room_use.js — Gestes dans une maison (pur) : ouvrir / fermer la porte depuis le seuil, dormir dans un lit libre,
-// se réchauffer à l'âtre, fouiller un coffre (jamais sous les yeux d'un habitant éveillé), boire ou louer une paillasse au
-// comptoir, prier à l'autel, forger / préparer (ouvre l'Atelier). Contenu des coffres déterministe (graine + pièce) ;
+// se réchauffer à l'âtre, fouiller un coffre (sous les yeux d'un habitant éveillé : un avertissement, puis c'est un vol vu), boire ou
+// louer une paillasse au comptoir, prier ou se marier à l'autel (household.js), forger / préparer (ouvre l'Atelier). Contenu des coffres déterministe (graine + pièce) ;
 // un coffre entamé reste vide après rechargement (s.settings.rooms, quelques octets).
 import { MATH_CAPS } from './data_world.js';
 import { getNpc, setNpc, hash2D } from './state.js';
 import { roomAt, furnAt, roomById, roomByOut } from './interiors.js';
 import { isOpen, setDoor } from './doors.js';
 import { sleepAt, sleepMinutes } from './camp.js';
+import { weddingAt, homeOf } from './household.js';
 
 const FL = MATH_CAPS.FLAGS, N = {};
 const VERB = { bed: 'Dormir', chest: 'Fouiller', hearth: 'Se réchauffer', bar: 'Commander', altar: 'Prier', forge: 'Forger', alch: 'Préparer' };
@@ -46,9 +47,10 @@ function actionAt(s, p, x, y) {
   const f = furnAt(x, y), r = roomAt(p.gridX, p.gridY);
   if (!f || !r || f.room !== r.id || !VERB[f.use]) return null;
   const it = { kind: 'room', sub: f.use, label: VERB[f.use], name: NAME[f.use], rid: r.id, x, y, dist: 1 };
-  if (f.use === 'bar') it.menu = barMenu(s);
+  if (f.use === 'bar') it.menu = barMenu(s); else if (f.use === 'altar') it.menu = altarMenu(s);
   return it;
 }
+const altarMenu = (s) => { const f = (s.ext[s.playerIdx] || {}).fiance; return f != null && getNpc(s, f, N).bitFlags & FL.ALIVE ? [{ k: 'wed', label: 'Se marier' }, { k: 'pray', label: 'Prier' }] : null; }; // fiancé : la noce se dit ici
 const barMenu = (s) => [{ k: 'drink', label: 'Boire une chope (3 cuivres)' }, { k: 'sleep', label: `Louer une paillasse (10 cuivres) — ${sleepMinutes(s.minute) === 480 ? '8 h' : 'jusqu\'à l\'aube'}` }];
 
 // Geste possible pour le héros en p : porte depuis le seuil (dehors ou dedans), sinon meuble utile voisin dans la pièce.
@@ -62,7 +64,7 @@ export function findRoomAction(s, p) {
     const sc = (i && j ? 4 : 0) + PRI[f.use];
     if (sc < bs) { bs = sc; best = { kind: 'room', sub: f.use, label: VERB[f.use], name: NAME[f.use], rid: r.id, x: x + i, y: y + j, dist: 1 }; }
   }
-  if (best && best.sub === 'bar') best.menu = barMenu(s);
+  if (best && best.sub === 'bar') best.menu = barMenu(s); else if (best && best.sub === 'altar') best.menu = altarMenu(s);
   if (!best && x === r.in[0] && y === r.in[1] && !isOpen(s, r.id)) best = { kind: 'room', sub: 'door', label: 'Ouvrir', name: 'Porte', rid: r.id, x: r.out[0], y: r.out[1], dist: 1 };
   return best;
 }
@@ -75,7 +77,8 @@ export function useRoom(s, idx, it, opt) {
   if (it.sub === 'door') { const open = !isOpen(s, r.id); setDoor(s, r.id, open, r.in[0], r.in[1]); return { ok: true, text: open ? `${r.name} : la porte s'ouvre.` : 'Porte refermée.' }; }
   if (s.combat) return { ok: false, text: 'Pas le moment !' };
   if (it.sub === 'chest') {
-    const w = witness(s, r, idx); if (w >= 0) return { ok: false, text: 'On te surveille : pas touche au coffre.' };
+    const H = homeOf(s), own = (H && H.h && roomAt(H.h[0], H.h[1]) === r) || s.domains.some((q) => q.owner === idx && q.room === r.id), d = s.doors || (s.doors = { o: {}, n: 0 });
+    if (!own && witness(s, r, idx) >= 0 && !(d.dare === r.id && s.tick - d.dareT < 80)) { d.dare = r.id; d.dareT = s.tick; return { ok: false, text: 'On te regarde. Touche encore à ce coffre et tout le bourg le saura.' }; }
     const b = roomChest(s, r.id); return Object.keys(b.inv).length ? { ok: true, text: '', box: b } : { ok: false, text: 'Le coffre est vide.' };
   }
   if (it.sub === 'bed') {
@@ -90,6 +93,7 @@ export function useRoom(s, idx, it, opt) {
     return { ok: true, text: 'Une chope bien fraîche. Ça va mieux.', clip: 'drink_potion' };
   }
   if (it.sub === 'hearth') { setNpc(s, idx, { cold: 0, fatigue: Math.max(0, n.fatigue - 40) }); return { ok: true, text: n.cold > 20 ? 'La chaleur de l\'âtre chasse le froid.' : 'Tu te réchauffes à l\'âtre.', clip: 'sit_ground' }; }
+  if (it.sub === 'altar' && opt === 'wed') return weddingAt(s, idx, it.x, it.y);
   if (it.sub === 'altar') {
     const d = s.doors || (s.doors = { o: {}, n: 0 });
     if (d.pray === s.day) return { ok: true, text: 'Tu te recueilles un instant.' };

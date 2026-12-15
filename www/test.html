@@ -17,10 +17,10 @@ h1 { font-size: 17px; } .ok { color: #5fd07a; } .ko { color: #ff6060; } .sum { f
 <script type="module">
 globalThis.__ENCHANTIA_TEST__ = true;
 const SRC = './src/';
-const CORE = ['state', 'biome', 'biome_feat', 'settle_feat', 'settle_camps', 'grid', 'data_world', 'data_gear', 'progression', 'combat', 'crafting', 'building', 'ecology', 'domain', 'explore', 'family', 'locations', 'life', 'settlement', 'settle_grid', 'settle_dress', 'settle_sites', 'settle_plan', 'settle_urban', 'town_life', 'town_solid', 'interiors', 'doors', 'collide', 'crowd', 'road_marks'];
+const CORE = ['state', 'biome', 'biome_feat', 'settle_feat', 'settle_camps', 'grid', 'data_world', 'data_gear', 'progression', 'combat', 'crafting', 'building', 'ecology', 'domain', 'explore', 'family', 'locations', 'life', 'settlement', 'settle_grid', 'settle_dress', 'settle_sites', 'settle_plan', 'settle_urban', 'town_life', 'town_solid', 'interiors', 'doors', 'collide', 'crowd', 'road_marks', 'repute', 'justice', 'household', 'fief', 'ashes', 'society'];
 const ALL = [...CORE, 'room_use', 'gfx_interior', 'gfx_town', 'gfx_road_marks', 'gfx_feat', 'main', 'sim_worker', 'lan', 'save', 'native_bridge', 'render3d', 'anim3d', 'ui_hud', 'ui_menus', 'ui_views', 'bridge_pvp',
   'gfx_textures', 'gfx_materials', 'gfx_lighting', 'gfx_postfx', 'gfx_camera', 'gfx_cam_follow', 'gfx_title', 'gfx_props', 'asset_manifest', 'vfx3d', 'vfx_physics', 'vfx_text', 'fx_router', 'anim_blend', 'beast_gait', 'life_anim', 'gfx_decor', 'audio', 'gfx_perf', 'input_move', 'gameplay', 'npc_look', 'gfx_human', 'gfx_flora', 'gfx_flora_bake', 'gfx_atmos', 'audio_amb', 'human_rig', 'human_anim', 'combat_flow', 'ui_combat', 'combat_guard', 'gfx_fire', 'interact', 'interact_fx', 'ui_dialog', 'loco', 'inventory', 'ui_inventory', 'ui_icons', 'craft_book', 'ui_craft', 'npc_routine', 'npc_barks', 'npc_life', 'map_data', 'ui_map', 'ui_compass', 'ui_inv_doll', 'ui_inv_drag', 'interact_env', 'camp', 'loot', 'ui_loot', 'interact_npc', 'interact_beast', 'tap_pick', 'human_pose', 'beast_quad', 'threat', 'threat_fx', 'ui_attack', 'squad', 'ui_squad', 'npc_path', 'wild_life', 'signpost',
-  'herd', 'beast_still', 'rig_child', 'gfx_build', 'vfx_weather', 'ui_status', 'quest_fx', 'audio_loc', 'audio_weather', 'audio_fx', 'quest_data', 'quests', 'ui_quests', 'ui_icons_gear', 'ui_icons_goods', 'ui_sheet', 'beast_mood', 'eco_hunt', 'needs', 'npc_bonds', 'npc_react', 'life_fx', 'audio_synth', 'audio_synth_fx', 'audio_life', 'audio_events', 'gfx_grade', 'combat_env', 'combat_ai', 'ui_tactics', 'relations', 'fight_ai', 'hero_start', 'ui_create'];
+  'herd', 'beast_still', 'rig_child', 'gfx_build', 'vfx_weather', 'ui_status', 'quest_fx', 'audio_loc', 'audio_weather', 'audio_fx', 'quest_data', 'quests', 'ui_quests', 'ui_icons_gear', 'ui_icons_goods', 'ui_sheet', 'beast_mood', 'eco_hunt', 'needs', 'npc_bonds', 'npc_react', 'life_fx', 'audio_synth', 'audio_synth_fx', 'audio_life', 'audio_events', 'gfx_grade', 'combat_env', 'combat_ai', 'ui_tactics', 'relations', 'fight_ai', 'hero_start', 'ui_create', 'interact_social', 'ui_society', 'ui_fief'];
 const EXPORTS = {
   main: 'appState startGame resumeFromSleep pauseGpuForMenu', sim_worker: 'genMacroWorld stepOffscreenLod1',
   state: 'createWorldState getNpc setNpc dispatchIntent getRenderSnapshot drainSimEvents recordWeaponUse recordSpellUse createPrng hash2D nextItemUid NPC_STRIDE_64',
@@ -36,7 +36,7 @@ const EXPORTS = {
   crafting: 'craftGear craftProsthetic brewAlchemy cookMeal brewDrink fulfillCustomOrder stampMakerMark',
   building: 'craftAtBench placeModule placeTrap damageModule repairModule checkRoof',
   ecology: 'stepDayEcology stepSpoilage stepAging farmAction tendLivestock fishAction mineAction trainAtStation getPhysique',
-  domain: 'claimDomain hireEmployee setFlowRules setLocalLaws runCaravan stepDomains handleRivalry runStewardAutonomy',
+  domain: 'FIEFS claimDomain hireEmployee setFlowRules setLocalLaws runCaravan leaveDomain stepDomains handleRivalry runStewardAutonomy',
   explore: 'revealFog addMapPin sellMapCopy craftWatercraft navigateWater inspectSecretSite updateFieldGuide',
   family: 'courtNpc marryNpc stepHomemakerAi handleFamilyCrisis conceiveChild stepChildrenGrowth inheritChildProfile passSeasonAtHome evacuateChildrenToSafety',
   locations: 'stepLocations interactTavern playDice startBrawl interactPlace barterTrade runBlackMarket',
@@ -88,6 +88,7 @@ const EXPORTS = {
   quest_data: 'QUEST_KINDS CHAINS JOBS targetName placeOf townNear stepDef rewardText goalText offerText endText questInfo',
   quests: 'MAX_QUESTS questLog questOf questHave questReady questCard questOffer acceptQuest turnInQuest abandonQuest trackQuest stepQuests questState', ui_quests: 'renderQuestJournal updateQuestTracker',
   beast_mood: 'TEMPER MOOD fireNear packSize beastTemper isPredator isPrey', eco_hunt: 'HUNT strike stepEcoHunt', needs: 'NEEDS moodOf stepNeeds', npc_react: 'REACT reactOf isFighter stepReactions', relations: 'SIDE REL inParty isFeud sideOf foes joins muster draft aggress provoke noteAttack stillFighting', fight_ai: 'FIGHT fightPlan approach',
+  repute: 'REP DEEDS PLACES soc placeById placeName placeAt reputeOf standing STAND_FR addRepute witnesses known commit deedLine stepRepute stepReputeDay toneFor', justice: 'LAW duesOf wantedLevel stepJustice arrestMenu arrestChoose jailPlayer jailBlocks jailMenu jailChoose stepJusticeDay stepManhunt', household: 'HOME homeOf kidsOf spouseOf proposeTo parishOf weddingBlock weddingAt setHome isHome stepHousehold stepHouseholdDay homeGreet homeChoices homeChoose', fief: 'LAW_FR FLOW_FR myDomains domainNear wageOf bizOf buyBusiness foundDomain employBlock employ dismiss fund takeStock fiefView', ashes: 'ASH ASH_FR terror ashStage embargo stepDread stepAshesDay ashLine', society: 'installSociety feedSociety stepSociety stepSocietyDay', interact_social: 'socialChoices socialChoose', ui_society: 'feedSocietyFx socialCss renderRepute', ui_fief: 'renderFief renderHome',
   npc_bonds: 'DEEDS TONE opinionOf addOpinion toneOf deedOfDeath witness bondOf townOpinion stepBondsDay greetGift', life_fx: 'lifeToast deedText feedLifeFx',
   audio_synth: 'synthKit SYNTH playSynth', audio_synth_fx: 'FX_SYNTH', audio_life: 'footstepOf humanPitch lifeSound stepLifeAudio', audio_events: 'useSound equipSound craftSound feedSoundEvents interactSound stepSoundPoll wireSoundEvents',
   squad: 'ORDERS STANCES isMate mates orderOf stanceOf selected toggleSelect canAttack giveOrder setStance stepSquad squadPlan', ui_squad: 'openSquad render squadTap squadSelect updateSquadHud',
@@ -238,8 +239,8 @@ await test('Sprint 9 : fief (12 employés, tether), navigation & brouillard', ()
   assert(ok.ok, 'claim');
   for (let i = 1; i < 20; i++) M.domain.hireEmployee(s, ok.id, i);
   assert(s.domains[0].employees.length === 12, 'cap 12');
-  setNpc(s, s.domains[0].employees[0].idx, { gridX: 5000 }); s.domains[0].treasury = 999; M.domain.stepDomains(s);
-  assert(Math.abs(getNpc(s, s.domains[0].employees[0].idx).gridX - s.domains[0].x) <= 12, 'DomainTether 24 m');
+  const em0 = s.domains[0].employees[0].idx; setNpc(s, em0, { gridX: 5000 }); s.domains[0].treasury = 999; M.domain.stepDomains(s);
+  assert(Math.abs(s.ext[em0].work[0] - s.domains[0].x) <= 12 && getNpc(s, em0).gridX === 5000 && s.domains[0].led.out > 0, 'DomainTether 24 m : poste de travail au domaine, plus de téléportation');
   assert(M.explore.revealFog(s, 0, 0, 10) > 0 && M.explore.addMapPin(s, 1, 1).ok);
   Object.assign(s.ext[0].inv, { plank: 20, rope: 4 }); assert(M.explore.craftWatercraft(s, 0, 'barque').ok);
   s.season = 1; let wx = -1; for (let x = 0; x < 400 && wx < 0; x++) if ((M.grid.getCell(s.grid, x, 0) & 15) === 4) wx = x;
@@ -452,7 +453,8 @@ await test('Monde vivant : récolte, eau, feu, commerce, quête, recrue, cour, a
   inv().pelt = 1; const sell = Q.npcChoices(s, m, 'trade').find((c) => c.k === 'sell:pelt'); assert(sell, 'vente proposée'); Q.npcChoose(s, m, sell.k); assert(!inv().pelt, 'vendu');
   Q.npcChoose(s, m, 'work'); Q.npcChoose(s, m, 'accept'); assert(Q.npcChoose.questLog(s).length === 1, 'quête acceptée');
   inv().plank = 4; const cq = getNpc(s, p).copper; Q.npcChoose(s, m, 'turnin'); assert(getNpc(s, p).copper === cq + 20 && !Q.npcChoose.questLog(s).length && !inv().plank, 'quête rendue');
-  inv().honey = 9; for (let i = 0; i < 9; i++) Q.npcChoose(s, m, 'gift'); assert(Q.npcChoices(s, m).some((c) => c.k === 'marry'), 'cour');
+  inv().honey = 9; Q.npcChoose(s, m, 'gift'); Q.npcChoose(s, m, 'gift'); assert(!Q.npcChoices(s, m).some((c) => c.k === 'marry'), 'on ne conquiert pas un cœur en un jour');
+  for (let i = 0; i < 7; i++) { s.day++; Q.npcChoose(s, m, 'gift'); } assert(Q.npcChoices(s, m).some((c) => c.k === 'marry'), 'cour');
   assert(/carte/.test(Q.npcChoose(s, m, 'way').text) && s.pins.length === 1, 'chemin + épingle');
   const g = spawn(s, { gridX: wx + 9, gridY: wy + 9, faction: 1, bitFlags: FL.CIVIL, copper: 5, level: 2 }); s.ext[g] = { perks: [], traits: [], inv: {}, gear: {}, spells: {}, points: 0, cls: 0 };
   assert(Q.npcChoose.roleOf(s, g) === 'guard', 'garde'); Q.npcChoose(s, g, 'hire'); assert(s.ext[g].follow && getNpc(s, g).faction === 0, 'recrue');
