@@ -35,6 +35,12 @@ export function addEffort(s, i, k) {
   return e.eff;
 }
 
+// La forme que donne un métier à qui l'exerce depuis des années (à ±10 près selon l'individu ; un vieillard a fondu) : vers elle tend
+// chaque habitant jour après jour, et c'est avec elle qu'il naît au monde (town_life.js) — un forgeron arrive fort, un érudit non.
+export function fitGoal(n) {
+  return FIT_T[(n.primaryDisc | 0) % FIT_T.length] + ((hash2D(n.entityId | 0, 3, 0xB0D1) >>> 0) % 21) - 10 - ((n.ageLife & 7) === 4 ? 30 : 0);
+}
+
 // Un jour de plus pour le corps de i (n = son état, e = son ext). Retourne { bodyFat, bodyFitness } à écrire.
 export function bodyDay(s, i, n, e) {
   let fat = n.bodyFat | 0, fit = n.bodyFitness | 0;
@@ -47,8 +53,7 @@ export function bodyDay(s, i, n, e) {
     if (n.hunger > 200 && fit > BODY.floor) fit -= 1; // on ne bâtit pas de muscle le ventre vide
     if (e.eff) delete e.eff;
   } else {
-    const t = FIT_T[(n.primaryDisc | 0) % FIT_T.length] + ((hash2D(n.entityId | 0, 3, 0xB0D1) >>> 0) % 21) - 10 - (old ? 30 : 0) - (n.hunger > 200 ? 20 : 0);
-    fit += Math.sign(t - fit);
+    fit += Math.sign(fitGoal(n) - (n.hunger > 200 ? 20 : 0) - fit);
   }
   fat = Math.max(30, Math.min(BODY.cap, fat)); fit = Math.max(30, Math.min(BODY.cap, fit));
   const now = morphOf(fat, fit);

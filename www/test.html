@@ -119,7 +119,7 @@ const results = [];
     weapon_life: 'W_STAGE NAME_STAGE VICTIM wielded adopt victimKind weaponName useWeapon weaponKill nameDue weaponLore weaponBonus inherit packItems unpackItems',
     forge_parts: 'PART_FR PROFILES GUARDS COATS partKind partCode partsOf partList partMods partCost partNeed partsLabel',
     mastery: 'MASTERY isRanged buffOf masteryMods parryOf duelMods masteryText',
-    physique: 'MORPHS BODY morphOf morphOfNpc addEffort bodyDay morphHint',
+    physique: 'MORPHS BODY morphOf morphOfNpc addEffort fitGoal bodyDay morphHint',
     feats: 'FEATS FEAT feat featKill featForge featCount featMeal featDay',
     masters: 'LESSON canTeach lessonOffer takeLesson masterLine nearestMaster',
     taming: 'TAME STAGE_FR BOND tamedName speciesOf foodFr tameInfo bondAdd feedWild feedPet petBeast doTrick tameKill',
@@ -133,6 +133,16 @@ const results = [];
     ui_alchemy: 'renderAlchemy renderCircle',
     progress_fx: 'progressText feedProgressFx' }); }
 // <<< progression
+// >>> objets (poids, force, objets déplaçables, rangement) : listes ajoutées à part
+{ const P = ['heft', 'movables', 'haul', 'interact_heft'];
+  CORE.push(...P); ALL.push(...P, 'gfx_heft');
+  Object.assign(EXPORTS, {
+    heft: 'HEFT FORCE_FR objInfo massOf invKg bodyKg loadedKg trainOf forceOf forceWord pushKg liftKg gripOf effort strain',
+    movables: 'MOVE objAt objById displaced objCount kgOf canRest shift crew tryPush pushObj bumpPush grab grabbed dragPace dragAfterStep',
+    haul: 'HAUL keeperOf mustMove canHaul haulOf feedHaul installHaul stepHaul',
+    interact_heft: 'stuckText reactText findHeftAction useHeft',
+    gfx_heft: 'stepHeftGfx feedHeftFx' }); }
+// <<< objets
 const assert = (c, m) => { if (!c) throw new Error(m || 'assertion'); };
 async function test(name, fn) { try { await fn(); results.push([true, name]); } catch (e) { results.push([false, name, e && (e.stack || e.message) || String(e)]); } }
 const src = (m) => (globalThis.__readSrc ? globalThis.__readSrc(m) : fetch(SRC + m + '.js').then((r) => r.text()));
@@ -2253,6 +2263,114 @@ await test('Harmonisation 74-79 : un seul cœur, un seul feu au sol, acte de pro
     U.openWindow(app, null);
   }
 });
+// >>> tests objets (poids, force, objets déplaçables, habitants qui rangent et réagissent)
+await test('Objets : poids et force — tout pèse, la force vient du corps, du métier et de l\'effort ; une seule balance pour tous (heft.js)', async () => {
+  const Hf = M.heft, St = M.state, { npcRole } = await import(SRC + 'npc_look.js');
+  const s = createWorldState(7); M.collide.installCollide(s, M.grid.getCell); M.sim_core.populateWorld(s, { name: 'Aldric' }); M.sim_core.installSim(s);
+  const p = s.playerIdx, N = (i) => St.getNpc(s, i);
+  assert(Hf.massOf('prop_crate') === 28 && Hf.objInfo('prop_cart').roll < 1 && Hf.objInfo('prop_well').fixed === 'maçonné' && Hf.objInfo('ore_iron').fixed && Hf.objInfo('inconnu').fixed && Hf.objInfo.why(Hf.objInfo('woodpile')), 'fiches : une caisse 28 kg, une charrette roule, un puits est maçonné');
+  assert(Hf.objInfo('market_stall').le === 'l\'étal' && Hf.objInfo('prop_crate').le === 'la caisse' && Hf.objInfo('prop_barrel').le === 'le tonneau', 'articles');
+  assert(Hf.invKg({ copper: 250 }) === 1 && Hf.invKg({}) === 0 && Hf.massOf('copper', 250) >= 0, '250 pièces pèsent 1 kg');
+  const by = {}; let thin = 0;
+  for (let i = 0; i < s.npcCount; i++) { const n = N(i); if (!(n.bitFlags & 1) || n.bitFlags & FL.BEAST) continue; const r = npcRole(n, s.ext[i]); (by[r] || (by[r] = [])).push(Hf.forceOf(s, i)); if (n.bodyFat < 40) thin++; }
+  const med = (r) => by[r].sort((a, b) => a - b)[by[r].length >> 1];
+  assert(med('smith') > med('merchant') && med('merchant') > med('scholar') && med('guard') > med('priest') && med('farmer') > med('scholar') && Math.max(...by.child) < med('smith'), `forgeron ${med('smith')} > marchand ${med('merchant')} > érudit ${med('scholar')} ; garde ${med('guard')}, paysan ${med('farmer')}`);
+  assert(thin === 0, 'plus de corps sans chair ni muscle (hachage non signé, progression.js) : ' + thin);
+  assert(M.physique.fitGoal({ primaryDisc: 4, entityId: 9, ageLife: 3 }) > M.physique.fitGoal({ primaryDisc: 2, entityId: 9, ageLife: 3 }) + 30, 'la forme visée suit le métier');
+  const f0 = Hf.forceOf(s, p), kg0 = Hf.loadedKg(s, p);
+  assert(f0 >= 25 && f0 <= 45 && Hf.forceWord(f0) === 'Ordinaire' && Hf.pushKg(s, p) === Math.floor(f0 / 0.55) && Hf.liftKg(s, p) === Math.round(f0 * 0.9), 'vagabond : force ' + f0);
+  St.setNpc(s, p, { carryGrams: N(p).carryGrams + 12000 }); assert(Math.abs(Hf.loadedKg(s, p) - kg0 - 12) < 0.01 && kg0 > 50 && kg0 < 110, 'un être chargé pèse son corps + sa charge : ' + kg0 + ' kg');
+  assert(Hf.bodyKg({ bitFlags: FL.BEAST | 1, beastVar: 2 }, null) === 300 && Hf.bodyKg({ bitFlags: FL.BEAST | 1, beastVar: 0 }, { cub: 0 }) === 18, 'un ours pèse 300 kg, un louveteau 18');
+  const g = Hf.gripOf, UP = 1 << 12, WET = 7 << 7;
+  assert(g(0, 2) < g(0, 0) && g(0, 0) < g(0, 5) && g(0, WET) > g(0, 0) && g(0, UP) > g(0, 0) + 0.3 && g(UP, 0) < g(0, 0) && g(0, 0, 1, 2) > g(0, UP), 'adhérence : route < herbe < labour ; boue, montée (paliers ou dénivelé réel)');
+  assert(g(0, 2, 0.22) < 0.15 && g(0, 5, 0.22) > 0.4 && g(0, WET, 0.22) > 0.4, 'les roues roulent sur la route et s\'embourbent dans le labour et la boue');
+  const light = Hf.effort(s, p, 28, 0.55), big = Hf.effort(s, p, 1300, 0.5);
+  assert(light.ok && light.need === 15 && light.ticks >= 4 && light.ticks < 9 && !big.ok && big.short === big.need - big.have && big.ticks === 14, 'une caisse cède vite, une statue jamais');
+  let mate = -1; for (let i = 0; i < s.npcCount && mate < 0; i++) if (i !== p && by.smith && npcRole(N(i), s.ext[i]) === 'smith' && N(i).bitFlags & 1) mate = i;
+  const two = Hf.effort(s, [p, mate], 130, 0.45); assert(two.have === Math.round(f0 + Hf.forceOf(s, mate) * 0.85) && two.ok && !Hf.effort(s, p, 130, 0.45).ok, 'à deux les forces s\'ajoutent (l\'aide à 85 %)');
+  const fm = Hf.forceOf(s, mate); St.setNpc(s, mate, { injuryFlags: 1 }); assert(Hf.forceOf(s, mate) < fm * 0.7, 'un bras en moins'); St.setNpc(s, mate, { injuryFlags: 0, fatigue: 250 }); assert(Hf.forceOf(s, mate) < fm * 0.7, 'épuisé');
+  St.setNpc(s, mate, { fatigue: 0 }); assert(Hf.strain(s, mate, 0.9) === 0 && s.ext[mate].hf === undefined && N(mate).fatigue === 2, 'un habitant se fatigue ; sa force reste celle de son métier');
+  St.setNpc(s, p, { fatigue: 0 }); s.events.length = 0; let up = 0; for (let k = 0; k < 60; k++) { up += Hf.strain(s, p, 0.9); St.setNpc(s, p, { fatigue: 0 }); }
+  assert(up >= 3 && Hf.forceOf(s, p) === f0 + up && s.events.some((e) => e.t === 'force_up' && e.idx === p) && s.ext[p].hf > 200 && Hf.trainOf(s, p) <= Hf.HEFT.train, 'forcer rend fort : +' + up + ' en 60 efforts');
+  St.setNpc(s, mate, { bitFlags: FL.DEAD }); assert(Hf.forceOf(s, mate) === 0, 'un mort ne pousse rien');
+});
+await test('Objets : plus rien n\'est décor — pousser, tirer, bousculer ; la grille, la sauvegarde et les chemins suivent (movables.js)', async () => {
+  const Mv = M.movables, Hf = M.heft, St = M.state, G = M.grid, IH = M.interact_heft, { SETTLEMENTS } = await import(SRC + 'settlement.js'), { SITES } = await import(SRC + 'settle_sites.js'), GP = await import(SRC + 'gameplay.js');
+  const s = createWorldState(7); M.collide.installCollide(s, G.getCell); M.sim_core.populateWorld(s, { name: 'Aldric' }); M.sim_core.installSim(s);
+  const p = s.playerIdx, all = [...SETTLEMENTS, ...SITES], total = all.reduce((a, t) => a + t.props.length, 0), e0 = s.grid.edits.size, at = (x, y) => St.setNpc(s, p, { gridX: x, gridY: y });
+  assert(Mv.objCount() > 250 && Mv.objCount() < total, `catalogue : ${Mv.objCount()} objets déplaçables sur ${total} décors (le maçonné, le planté, les tas restent)`);
+  let fixed = 0; for (const t of all) t.props.forEach((q, i) => { const o = Mv.objById(s, t.id * 1024 + i); if (Hf.objInfo(q.k).fixed) { if (o) fixed++; } else if (!o || o.k !== q.k || o.away) fixed++; }); assert(fixed === 0, 'chaque décor mobile a sa fiche, aucun décor fixe');
+  // une caisse solide, une case libre de chaque côté
+  let o = null; for (const t of SETTLEMENTS) for (let i = 0; i < t.props.length && !o; i++) { const q = Mv.objById(s, t.id * 1024 + i); if (q && q.k === 'prop_crate' && s.blocked(q.x, q.y) && !s.blocked(q.x - 1, q.y) && !Mv.canRest(s, q, q.x + 1, q.y) && !Mv.canRest(s, q, q.x + 2, q.y)) o = q; }
+  const hx = o.hx, hy = o.hy, n0 = Mv.objAt(s, hx, hy) && G.getCell(s.grid, hx + 1, hy); at(hx - 1, hy);
+  assert(Mv.objAt(s, hx, hy).id === o.id && Mv.kgOf(s, o) === 28, 'objAt : la caisse à sa place');
+  const it = GP.findInteraction(s); assert(it && it.kind === 'heft' && /Caisse/.test(it.label) && /28 kg/.test(it.text) && it.menu.length === 3, 'bouton contextuel : « Caisse … » (poids, force qu\'il faut, la sienne)');
+  s.events.length = 0; let r = null, n = 0; do { r = Mv.bumpPush(s, p, 1, 0); s.tick++; } while (r.st === 'strain' && n++ < 30);
+  assert(r.st === 'moved' && n >= 3 && n <= 9 && s.wt.mv.bump.id === null, 'buter contre la caisse : elle cède en ' + n + ' pas');
+  const ev = s.events.find((e) => e.t === 'obj_move'); assert(ev && ev.x === hx + 1 && ev.fx === hx && ev.by === p && !ev.home, 'événement obj_move');
+  assert(s.blocked(hx + 1, hy) && (G.getCell(s.grid, hx + 1, hy) >> 10 & 3) === 3 && Mv.objAt(s, hx + 1, hy).id === o.id && Mv.displaced(s).length === 1 && s.w.mv[0][1] === hx + 1, 'la case prise devient solide (combat, chemins, vue), l\'objet est noté hors place');
+  const shared = Mv.objAt(s, hx, hy); assert(shared ? s.blocked(hx, hy) : !s.blocked(hx, hy), 'la case quittée se libère, sauf si un autre objet y loge');
+  assert(St.getNpc(s, p).fatigue > 0 && s.ext[p].hf > 0, 'pousser fatigue et entraîne');
+  // sauvegarde : l'objet reste où on l'a mis ; remis à sa place, la sauvegarde ne garde rien
+  const sv = await M.save.saveLocalTlv(s), s2 = await M.save.loadLocalTlv(sv.bytes); M.collide.installCollide(s2, G.getCell);
+  const o2 = Mv.objById(s2, o.id); assert(o2.away && o2.x === hx + 1 && s2.blocked(hx + 1, hy) && Mv.objAt(s2, hx + 1, hy).id === o.id, 'rechargé : toujours déplacé, toujours solide');
+  St.setNpc(s2, s2.playerIdx, { gridX: hx + 2, gridY: hy }); const back = Mv.pushObj(s2, s2.playerIdx, o2, -1, 0);
+  assert(back.ok && !o2.away && !Mv.displaced(s2).length && G.getCell(s2.grid, hx + 1, hy) === n0 && s2.grid.edits.size === e0 && s2.blocked(hx, hy), 'remis à sa place : plus une retouche de grille, plus une fiche');
+  // tirer : on l'empoigne, il suit ; on ne court plus
+  at(o.x + 1, o.y); assert(IH.useHeft(s, p, { id: o.id }, 'pull').ok && Mv.grabbed(s, p).id === o.id && Mv.dragPace(s, p) > 1.2 && GP.findInteraction(s).sub === 'drop', 'empoigné : « Lâcher » devient le geste');
+  for (let k = 0; k < 2; k++) { const q = St.getNpc(s, p), ox = q.gridX, oy = q.gridY; at(ox + 1, oy); assert(Mv.dragAfterStep(s, p, ox, oy).ok, 'il suit'); }
+  assert(Mv.objById(s, o.id).x === hx + 3 && GP.interact(s, null, GP.findInteraction(s)) === 'Tu lâches prise.' && !Mv.grabbed(s, p) && Mv.dragPace(s, p) === 1, 'tiré de deux cases, puis lâché');
+  // ce qui ne passe pas : trop lourd, l'eau, une maison, la laisse
+  let big = null; for (const t of all) t.props.forEach((q, i) => { if (q.k === 'statue_broken' && !big) big = Mv.objById(s, t.id * 1024 + i); });
+  const tb = Mv.tryPush(s, p, big, 1, 0); assert(!tb.ok && tb.why === 'heavy' && tb.short > 300 && /Trop lourd \(1300 kg\)/.test(IH.stuckText(tb)), 'une statue de 1300 kg : ' + IH.stuckText(tb));
+  let free = null; for (let x = 0; x < 400 && !free; x++) for (let y = 0; y < 100 && !free; y++) if (!s.blocked(x, y) && !Mv.objAt(s, x, y) && Mv.canRest(s, o, x, y) === 'leash') free = [x, y];
+  const o3 = Mv.objById(s, o.id); assert(free && Mv.canRest(s, o3, o3.hx, o3.hy) === '' && Mv.canRest(s, o3, big.x, big.y) === 'blocked', 'canRest : sa place l\'attend, pas la case d\'un autre, pas à l\'autre bout de l\'île');
+  // un meuble bâti se pousse aussi, son contenu pèse
+  let c = null; for (let d = 2; d < 30 && !c; d++) if (!s.blocked(o3.x + d, o3.y + 3) && !s.blocked(o3.x + d + 1, o3.y + 3) && !s.blocked(o3.x + d - 1, o3.y + 3) && !Mv.canRest(s, o3, o3.x + d + 1, o3.y + 3)) c = [o3.x + d, o3.y + 3];
+  const pl = M.building.placeModule(s, p, 'chest', c[0], c[1], { free: true }), st = s.structures[pl.sidx - 1]; st.inv = { copper: 1000 };
+  const ch = Mv.objAt(s, c[0], c[1]); assert(ch && ch.st === st && Mv.kgOf(s, ch) === 42, 'un coffre de 38 kg et ses 1000 pièces : 42 kg');
+  at(c[0] - 1, c[1]); assert(Mv.pushObj(s, p, ch, 1, 0).ok && st.x === c[0] + 1 && (G.getCell(s.grid, c[0] + 1, c[1]) >>> 24) === pl.sidx && !(G.getCell(s.grid, c[0], c[1]) >>> 24) && Mv.objAt(s, c[0] + 1, c[1]).st === st, 'le coffre avance, la grille le suit');
+  // un habitant ne traverse pas un objet poussé sur un chemin déjà calculé
+  const NP = await import(SRC + 'npc_path.js'), w = spawn(s, { gridX: c[0] + 4, gridY: c[1], bitFlags: FL.CIVIL }), rt = { tx: c[0] - 3, ty: c[1], path: [c[0] + 3, c[1], c[0] + 2, c[1], c[0] + 1, c[1]], pk: (c[0] - 3) * 4096 + c[1], pi: 0, stuck: 0 };
+  for (let k = 0; k < 6; k++) NP.stepPath(s, w, St.getNpc(s, w), rt, St.getNpc(s, p)); const wn = St.getNpc(s, w); assert(!(wn.gridX === c[0] + 1 && wn.gridY === c[1]), 'il contourne');
+});
+await test('Objets : les habitants savent s\'il faut le bouger et s\'ils le peuvent, rangent (seuls, à deux, avec toi) et réagissent au désordre (haul.js)', async () => {
+  const St = M.state, Mv = M.movables, Ha = M.haul, Hf = M.heft, IH = M.interact_heft, RP = M.repute, B = M.npc_bonds, SC = M.sim_core, { SETTLEMENTS } = await import(SRC + 'settlement.js'), T0 = SETTLEMENTS[0];
+  const mk = () => { const s = createWorldState(7); M.collide.installCollide(s, M.grid.getCell); SC.populateWorld(s, { name: 'Aldric' }); SC.installSim(s); s.minute = 9 * 60; const p = s.playerIdx; s.ext[p].hf = 9999; St.setNpc(s, p, { bodyFitness: 230, bodyFat: 120 }); return s; };
+  const run = (s, n, f, stop) => { for (let i = 0; i < n; i++) { SC.simTick(s); for (const e of St.drainSimEvents(s)) if (f) f(e); if (stop && stop()) return i; } return n; };
+  const pick = (s, key, skip = []) => { for (let i = 0; i < T0.props.length; i++) { const o = Mv.objById(s, T0.id * 1024 + i); if (!o || o.k !== key || skip.includes(o.id) || !s.blocked(o.x, o.y)) continue; for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) if (!s.blocked(o.x - dx, o.y - dy) && !Mv.canRest(s, o, o.x + dx, o.y + dy)) return { o, dx, dy }; } return null; };
+  const shove = (s, q) => { St.setNpc(s, s.playerIdx, { gridX: q.o.x - q.dx, gridY: q.o.y - q.dy }); return Mv.pushObj(s, s.playerIdx, q.o, q.dx, q.dy).ok; };
+  // 1. l'étal du marchand : il le voit, se fâche, appelle un voisin (trop lourd pour lui seul) et le remet en place
+  let s = mk(), p = s.playerIdx, q = pick(s, 'market_stall'), k = Ha.keeperOf(s, q.o); const said = [];
+  assert(k.kind === 'person' && s.ext[k.who].job === 'merchant' && Ha.mustMove(s, q.o) === 0 && !Ha.canHaul(s, k.who, q.o).ok && Ha.canHaul(s, [k.who, k.who], q.o).have > Hf.forceOf(s, k.who), 'l\'étal est au marchand, à sa place rien à faire, trop lourd pour lui seul');
+  St.setNpc(s, p, { gridX: q.o.x - q.dx, gridY: q.o.y - q.dy }); run(s, 150); assert(shove(s, q) && Ha.mustMove(s, q.o) >= 1, 'déplacé : il faut le ranger');
+  const t1 = run(s, 900, (e) => { if (e.t === 'obj_react') said.push(e.kind); }, () => !Mv.objById(s, q.o.id).away);
+  assert(t1 < 900 && said[0] === 'mine' && said.includes('haul') && said.includes('done') && B.opinionOf(s, k.who) === -3 && !Mv.displaced(s).length && !s.wt.haul.jobs.size, `rangé en ${t1} pas : ${said.join(', ')}`);
+  assert(IH.reactText('mine', 'market_stall', 1) === 'Laisse l\'étal où je l\'ai mis !' && IH.reactText('heavy', 'prop_barrel', 0) && !IH.reactText('zz', 'prop_barrel'), 'les bulles');
+  // 2. trois objets dérangés le même jour sous les yeux du bourg : tapage, connu de la garde
+  s = mk(); p = s.playerIdx; const done = []; let deed = null;
+  for (const key of ['prop_crate', 'prop_crate', 'prop_barrel']) { const c = pick(s, key, done); St.setNpc(s, p, { gridX: c.o.x - c.dx, gridY: c.o.y - c.dy }); run(s, 5); assert(shove(s, c), 'poussé : ' + key); done.push(c.o.id); run(s, 3, (e) => { if (e.t === 'deed') deed = e; }); assert(!!deed === (done.length === 3), 'tapage au troisième objet seulement'); }
+  assert(deed.kind === 'disorder' && deed.lvl === 1 && deed.n > 0 && RP.DEEDS.disorder && Object.keys(RP.DEEDS).pop() === 'disorder' && /désordre/.test(RP.deedLine('disorder', 2, 1)), 'acte « mettre le désordre » (en fin de table : les rumeurs gardent leur rang)');
+  run(s, 20); const L = RP.soc(s).law[T0.id]; assert(L && L[0] >= 1 && L[1] >= 10 && RP.reputeOf(s, T0.id).e < 0, 'amende et estime en baisse');
+  // 3. sans témoin : personne n'accuse ; loin du héros, le bourg range en quelques heures
+  s = mk(); p = s.playerIdx; s.minute = 2 * 60; q = pick(s, 'prop_crate'); run(s, 30); let seen = 0; shove(s, q); run(s, 3, (e) => { if (e.t === 'obj_react' || e.t === 'deed') seen++; });
+  assert(!seen && Mv.displaced(s)[0][4] === Mv.MOVE.HERO, 'la nuit, tout le monde dort : déplacé, pas vu');
+  St.setNpc(s, p, { gridX: q.o.x + 200, gridY: q.o.y + 150 }); let far = null; const t3 = run(s, 3000, (e) => { if (e.t === 'obj_move') far = e; }, () => !Mv.displaced(s).length);
+  assert(t3 < 3000 && t3 > 600 && far && far.far === 1 && far.home && far.by >= 0, 'rangé hors champ après ' + Math.round(t3 / 10) + ' minutes');
+  // 4. trop lourd et personne pour aider : il attend près de l'objet et demande ; on pousse ensemble, il remercie
+  s = mk(); p = s.playerIdx; q = pick(s, 'market_stall'); k = Ha.keeperOf(s, q.o); const said4 = [];
+  for (let i = 0; i < s.npcCount; i++) if (i !== p && i !== k.who) St.setNpc(s, i, { bitFlags: St.getNpc(s, i).bitFlags | FL.PRISON });
+  St.setNpc(s, p, { gridX: q.o.x - q.dx, gridY: q.o.y - q.dy }); run(s, 150); shove(s, q); run(s, 900, (e) => { if (e.t === 'obj_react') said4.push(e.kind); }, () => said4.includes('heavy'));
+  assert(said4.includes('heavy') && Ha.haulOf(s, k.who) && Ha.haulOf(s, k.who).act === 'haul', 'il demande : ' + said4.join(', '));
+  St.setNpc(s, p, { bodyFitness: 120, bodyFat: 80, gridX: q.o.x + q.dx, gridY: q.o.y + q.dy }); s.ext[p].hf = 0;
+  const alone = Mv.tryPush(s, p, q.o, -q.dx, -q.dy), cr = Mv.crew(s, p, q.o); assert(!alone.ok && alone.why === 'heavy' && cr.length === 2 && cr[1] === k.who && Mv.tryPush(s, cr, q.o, -q.dx, -q.dy).ok, 'seul : trop lourd ; avec lui : ça vient');
+  let r = null, n = 0; do { r = Mv.bumpPush(s, p, -q.dx, -q.dy); SC.simTick(s); St.drainSimEvents(s); } while (r && r.st === 'strain' && n++ < 60);
+  const op = B.opinionOf(s, k.who); run(s, 20, (e) => { if (e.t === 'obj_react') said4.push(e.kind); });
+  assert(r.st === 'moved' && !Mv.objById(s, q.o.id).away && said4.includes('thanks') && B.opinionOf(s, k.who) === op + 3 && !s.wt.haul.jobs.size && !Ha.haulOf(s, k.who), 'remis ensemble : merci, +3');
+  // 5. point de branchement de la propriété réelle
+  Ha.keeperOf.hook = () => ({ who: -1, town: 0, kind: 'self' }); assert(Ha.keeperOf(s, q.o).kind === 'self'); Ha.keeperOf.hook = null; assert(Ha.keeperOf(s, q.o).kind === 'person', 'keeperOf.hook');
+});
+// <<< tests objets
 const ok = results.filter((r) => r[0]).length;
 const lines = results.map((r) => (r[0] ? '✅ ' : '❌ ') + r[1] + (r[2] ? '\n   ' + r[2] : ''));
 globalThis.__RESULTS__ = { ok, total: results.length, lines };

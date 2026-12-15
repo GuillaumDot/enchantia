@@ -59,7 +59,7 @@ export function stepLocomotion(mesh, tx, tz, dt, hmap) {
   const yawRate = dt > 0 ? turn / dt : 0, accel = dt > 0 ? (sp - (u.spd || 0)) / dt : 0;
   mv.lean += (Math.min(0.14, sp * 0.022 + Math.max(-0.05, Math.min(0.06, accel * 0.012))) - mv.lean) * Math.min(1, dt * 8); // buste en avant en course / au démarrage
   mv.bank += (Math.max(-0.1, Math.min(0.1, -yawRate * sp * 0.012)) - mv.bank) * Math.min(1, dt * 8); // penche dans le virage
-  mesh.rotation.x = /^(walk|limp|idle)/.test(u.anim) ? mv.lean : 0; mesh.rotation.z = mv.bank;
+  mesh.rotation.x = (/^(walk|limp|idle)/.test(u.anim) ? mv.lean : 0) + (u.strain || 0); // u.strain : arc-bouté contre un objet (gfx_heft.js) mesh.rotation.z = mv.bank;
   u.spd = sp;
   u.rate = Math.max(LOCO.rateMin, Math.min(LOCO.rateMax, sp / (u.rig ? WALK_V.rig * strideK(sp) : WALK_V.proc)));
   return sp;
