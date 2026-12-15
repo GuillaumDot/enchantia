@@ -38,6 +38,7 @@ import { installCauses, stepCauses } from './cause_tick.js';
 import { installRealm, stepRealm, realmCheck } from './realm.js';
 import { ghostTap, stepGhosts } from './ghosts.js';
 import { stepProwl } from './ghost_hunt.js';
+import { populateWritings, installWritings, stepWritings } from './writings.js';
 
 const FL = MATH_CAPS.FLAGS, N = {};
 export const SIM = Object.freeze({ TICK_S: 0.1, TICKS_PER_MIN: 10, TICKS_PER_DAY: 14400, NPC_MAX: 600, SAVE_MAX: 90000 });
@@ -49,6 +50,7 @@ export function populateWorld(s, hero) {
   populateTowns(s); // habitants des villes, villages et hameaux (settlement.js)
   populateWild(s, sp.x, sp.y); // meutes, hardes, ours, camps de brigands et de chasseurs (wild_life.js)
   populateHerds(s, sp.x, sp.y); // bétail des fermes + repaire du wyrm (herd.js)
+  populateWritings(s); // éclaireurs cartographes (explorers.js), avant les tenues : eux aussi partent vêtus de leur état
   outfitWorld(s); // tenue de métier, outils possédés ou loués : personne ne porte rien par hasard (outfit.js)
   getCell.sparse(s.grid, false);
   return p;
@@ -69,6 +71,7 @@ export function installSim(s) {
   installWounds(s); // chaque coup laisse sa marque, là où il porte (wound_life.js)
   installCauses(s); // raisons d'être : chaque meute, harde, monstre, bande, ermite a sa fiche et sa cause (cause_tick.js)
   installRealm(s); // le royaume : roi, garde royale, garnisons, trésor (realm.js)
+  installWritings(s); // livres et écrits : registre, écoute des naufrages et des morts (writings.js)
   s.simOn = true;
   return s;
 }
@@ -90,7 +93,7 @@ export function simTick(s) {
   if (clk === 2) simDay(s);
   if (clk && s.minute % 10 === 0) stepAmbientLife(s, 10);
   stepNeeds.clock(s, clk); stepVitals(s, clk); // besoins des habitants (needs.js) ; loi du corps pour tous, héros compris (body.js, rest.js)
-  stepSociety(s, clk); stepWorld(s, clk); stepRealm(s, clk); stepHaul(s, clk); stepCauses(s, clk); stepReactions(s); stepEcoHunt(s); stepNpcRoutines(s); stepCompanions(s); // réactions au danger, chasse et fuite des bêtes, routines PNJ, compagnons
+  stepSociety(s, clk); stepWorld(s, clk); stepRealm(s, clk); stepHaul(s, clk); stepCauses(s, clk); stepWritings(s, clk); stepReactions(s); stepEcoHunt(s); stepNpcRoutines(s); stepCompanions(s); // réactions au danger, chasse et fuite des bêtes, routines PNJ, compagnons
   stepClimbWorld(s); // ceux qui grimpent, ceux qui volent, et les PNJ qui décident de le faire (climb_ai.js)
   stepWounds(s, clk); // sang qui coule, regards sur le héros (wound_life.js, wound_seen.js)
   stepGhosts(s, clk); stepProwl(s, clk); // les morts sans sépulture apparaissent la nuit près du héros ; les meurtriers tuent loin de lui (ghosts.js, ghost_hunt.js)

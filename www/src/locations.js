@@ -5,7 +5,7 @@ import { getNpc, setNpc } from './state.js';
 const FL = MATH_CAPS.FLAGS;
 const VALUE = { bread: 3, ale: 2, wine: 6, meat: 4, fish: 3, wheat: 1, barley: 1, plank: 2, stone: 1, ingot_iron: 12, ingot_steel: 30,
   ore_iron: 5, pelt: 9, hide: 6, bandage: 4, tourniquet: 6, potion: 15, relic: 80, arrow: 1, tusk: 12, wool: 3, milk: 2, honey: 5, rope: 2 };
-const valueOf = (k) => VALUE[k] ?? (k.startsWith('potion_') ? 15 : k.startsWith('ore_') ? 6 : 2);
+const valueOf = (k) => (k.startsWith('wr_') && valueOf.wr ? valueOf.wr(k) : VALUE[k] ?? (k.startsWith('potion_') ? 15 : k.startsWith('ore_') ? 6 : 2)); // écrits : wr_store.js
 const ext = (s, i) => s.ext[i] || (s.ext[i] = { perks: [], traits: [], inv: {}, gear: { weapon: 'fists', armor: null }, spells: {}, points: 0 });
 
 function locs(s) {

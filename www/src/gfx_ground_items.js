@@ -75,7 +75,9 @@ const SHAPE = {
 const BUILD = /^(wall_|door_|roof|bed|table|chair|rug|bookshelf|cupboard|candelabra|alchemy_table|forge_master|mill)/;
 
 // Pièces de l'objet `key`, couché à l'origine, long selon X.
+SHAPE.book = () => [['box', 0x6a3c20, 0.24, 0.07, 0.32, 0, 0.035, 0, 0, 0.4, 0], ['box', 0xe8dcbc, 0.22, 0.05, 0.3, 0.012, 0.036, 0, 0, 0.4, 0]]; // écrit relié (livre, carnet)
 export function itemParts(key) {
+  if (key.startsWith('wr_')) return SHAPE[/^wr_(cpt|chro|abc|grim|jrn)_/.test(key) ? 'book' : 'paper'](); // écrits (wr_store.js) : relié ou feuille
   const base = key.slice(0, key.lastIndexOf('_') < 0 ? key.length : key.lastIndexOf('_'));
   if (SHAPE[key]) return SHAPE[key]();
   if (WEAPON[base]) return WEAPON[base](tint(key));

@@ -8,6 +8,7 @@ import { barterTrade } from './locations.js';
 import { courtNpc } from './family.js';
 import { socialChoices, socialChoose } from './interact_social.js';
 import { realmChoices, realmChoose } from './interact_realm.js';
+import { writeChoices, writeChoose } from './interact_write.js';
 import { addMapPin } from './explore.js';
 import { enterCombat } from './combat.js';
 import { provoke } from './relations.js';
@@ -64,6 +65,7 @@ function shop(s, i) { // stock du métier : l'étal se garnit chaque matin dans 
 // Sujets proposés selon le mode : root | trade | quest
 export function npcChoices(s, i, mode = 'root') {
   const so = socialChoices(s, i, mode); if (so.only) return so.list; // interpellation, foyer (interact_social.js)
+  const wr = writeChoices(s, i, mode); if (wr.only) return wr.list; // écrits, lettres, cartes (interact_write.js)
   const n = getNpc(s, i, N), r = roleOf(s, i), p = getNpc(s, s.playerIdx, P), e = ext(s, i), out = [], me = ext(s, s.playerIdx);
   if (mode === 'trade') {
     const inv = shop(s, i);
@@ -92,7 +94,7 @@ export function npcChoices(s, i, mode = 'root') {
   else if (HIRE[r]) out.push({ k: 'hire', label: `Rejoins-moi (${HIRE[r]} c)`, off: p.copper < HIRE[r] });
   out.push({ k: 'way', label: 'Où trouver un lieu habité ?' });
   if (GIFTS.some((g) => me.inv[g] > 0)) out.push({ k: 'gift', label: 'Offrir un présent' });
-  out.push(...so.list); // dette envers le bourg, cour et demande en mariage, foyer, rachat d'une affaire, embauche
+  out.push(...wr.list, ...so.list); // écrits ; dette envers le bourg, cour et demande en mariage, foyer, rachat d'une affaire, embauche
   out.push(...realmChoices(s, i)); // gagne-pain, le roi, aumône, dénonciation, solde avancée, audience (interact_realm.js)
   if (!e.follow) out.push({ k: 'rob', label: 'Ta bourse ou ta vie !' });
   out.push({ k: 'bye', label: 'Au revoir.' });
@@ -125,6 +127,7 @@ export function npcChoose(s, i, k) {
   const n = getNpc(s, i, N), r = roleOf(s, i), p = getNpc(s, s.playerIdx, P), e = ext(s, i);
   const so = socialChoose(s, i, k); if (so) return so;
   const rl = realmChoose(s, i, k); if (rl) return rl;
+  const wr = writeChoose(s, i, k); if (wr) return wr;
   if (k === 'bye') return { text: '', close: true };
   if (k === 'back') return { text: 'Autre chose ?', mode: 'root' };
   if (k === 'trade') { shop(s, i); return { text: r === 'smith' ? 'Regarde, c\'est du bon fer.' : 'Voilà ce que j\'ai. Les prix sont honnêtes.', mode: 'trade' }; }

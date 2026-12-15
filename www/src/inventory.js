@@ -25,13 +25,14 @@ const MISC_FR = { bread: 'Pain', stew: 'Ragoût', fish: 'Poisson', cheese: 'From
   ale: 'Bière', wine: 'Vin', mead: 'Hydromel', bandage: 'Bandage', tourniquet: 'Garrot', arrow: 'Flèches', bolt: 'Carreaux', stone: 'Pierres', plank: 'Planches',
   log: 'Bûches', meat: 'Viande crue', pelt: 'Fourrure', hide: 'Peau', leather: 'Cuir', wheat: 'Blé', wheat_seed: 'Semences de blé', campfire: 'Feu de camp', wool: 'Laine', flax: 'Lin',
   ore_iron: 'Minerai de fer', ore_coal: 'Charbon', ingot_iron: 'Lingot de fer', ingot_steel: 'Lingot d\'acier', ingot_bronze: 'Lingot de bronze', ingot_silver: 'Lingot d\'argent', ingot_starsteel: 'Lingot d\'astracier',
-  stone_block: 'Pierre taillée', feather: 'Plumes', herb: 'Herbes', berries: 'Baies', mushroom: 'Champignons', reed: 'Roseaux', honey: 'Miel', bones: 'Ossements', fat: 'Graisse', egg: 'Œufs', milk: 'Lait', salt: 'Sel', rot: 'Nourriture gâtée', turnip: 'Navets', cabbage: 'Choux' };
+  stone_block: 'Pierre taillée', paper: 'Papier', charcoal: 'Fusain', feather: 'Plumes', herb: 'Herbes', berries: 'Baies', mushroom: 'Champignons', reed: 'Roseaux', honey: 'Miel', bones: 'Ossements', fat: 'Graisse', egg: 'Œufs', milk: 'Lait', salt: 'Sel', rot: 'Nourriture gâtée', turnip: 'Navets', cabbage: 'Choux' };
 const TOOL_FR = { hatchet: ['Hache de bûcheron', 'hatchet', 'Abattre les arbres'], pickaxe: ['Pioche', 'pickaxe', 'Casser roches et filons'], sickle: ['Serpe', 'sickle', 'Cueillir les buissons'], rod: ['Canne à pêche', 'rod', 'Pêcher'] };
-const matIcon = (k) => k === 'leather' ? 'm_leather' : /^(ore|ingot)_/.test(k) ? k.replace('_', ':') : k; // icônes : ids de ui_icons.js (« base:teinte » pour minerais et lingots)
+const matIcon = (k) => k === 'leather' ? 'm_leather' : k === 'charcoal' ? 'ore:coal' : /^(ore|ingot)_/.test(k) ? k.replace('_', ':') : k; // icônes : ids de ui_icons.js (« base:teinte » pour minerais et lingots)
 const ext = (s, i) => s.ext[i] || (s.ext[i] = { perks: [], traits: [], inv: {}, gear: { weapon: 'fists', armor: null }, spells: {}, points: 0 });
 const cap = (k) => k.charAt(0).toUpperCase() + k.slice(1).replace(/_/g, ' ');
 
 export function itemInfo(key) { // { key, kind, slot, label, icon, grams, stats }
+  if (itemInfo.wr && (key.startsWith('wr_') || key === 'paper')) return itemInfo.wr(key); // écrits et papier : wr_store.js
   const w = WEAPON_MATRIX[key], a = ARMOR_MATRIX[key];
   if (w) return { key, kind: 'weapon', slot: 'weapon', two: TWO_HANDS.test(w.base), label: W_FR[w.base] + (M_FR[w.mat] ? ' de ' + M_FR[w.mat] : ''), icon: w.base, mat: w.mat, grams: w.grams,
     stats: { Dégâts: w.dmg, Précision: w.acc, Pénétration: Math.round(w.pen * 100) + ' %', Portée: w.range, PA: w.ap } };
@@ -113,6 +114,7 @@ function take(s, idx, key) { // retire 1 exemplaire : pile d'abord, puis objet f
 
 export function useItem(s, idx, key) { // vivres, boissons, soins, potions
   const info = itemInfo(key); if (!info.use) return { ok: false, reason: 'not_usable' };
+  if (info.use === 'Lire' || info.use === 'Écrire') return { ok: true, key, read: info.use === 'Lire', write: info.use === 'Écrire', text: '' }; // ouvre la fenêtre de lecture (ui_read.js)
   if (info.use === 'Ajuster') { const r = fitProsthesis(s, idx, key); if (r.ok) carried(s, idx); return Object.assign(r, { key }); } // prothèse posée sur le membre perdu (combat_body.js)
   if (info.use === 'Poser') { const r = placeCampfire.any(s, idx, key); if (r.ok) carried(s, idx); return Object.assign(r, { key }); } // pose devant soi (camp.js)
   if (key.startsWith('prep_')) { const r = usePrep(s, idx, key); carried(s, idx); return r; } // les 480 préparations (alchemy.js)
