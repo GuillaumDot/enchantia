@@ -148,11 +148,11 @@ function townTick(ctx, px, pz) {
       let j = i; while (j < st.length && st[j] === 2) j++;
       if (j >= st.length || st[j] !== 1) continue; // fin de pont pas encore lue
       const x0 = c[i * 2 - 2], y0 = c[i * 2 - 1], x1 = c[j * 2], y1 = c[j * 2 + 1], len = Math.hypot(x1 - x0, y1 - y0);
-      const m = Math.max(1, Math.round(len * C / 4)), ux = (y1 - y0) / len, uy = -(x1 - x0) / len, k0 = (i + j) >> 1, mx = c[k0 * 2], my = c[k0 * 2 + 1]; // tablier en travées de 4 m (pas un seul modèle étiré)
+      const m = Math.max(2, Math.round(len * C / 4)), ux = (y1 - y0) / len, uy = -(x1 - x0) / len, k0 = (i + j) >> 1, mx = c[k0 * 2], my = c[k0 * 2 + 1]; // tablier en travées de 4 m (pas un seul modèle étiré)
       let wp = 0, wn = 0, hy = 0; while (wp < 2 && span(g, Math.round(mx + ux * (wp + 1)), Math.round(my + uy * (wp + 1)))) wp++; while (wn < 2 && span(g, Math.round(mx - ux * (wn + 1)), Math.round(my - uy * (wn + 1)))) wn++;
       for (let k = i; k < j; k++) hy += reliefCell(g, c[k * 2], c[k * 2 + 1], R).walk / (j - i);
       const ox = ux * (wp - wn) / 2, oy = uy * (wp - wn) / 2; // la chaussée fait 2 ou 3 cases : le tablier la couvre toute
-      for (let q = 0; q < m; q++) { const a = put(ctx.bridgeSpawn, ctx, 'bridge_wood', x0 + (x1 - x0) * (q + 0.5) / m + ox, y0 + (y1 - y0) * (q + 0.5) / m + oy, Math.atan2(x1 - x0, y1 - y0), (wp + wn + 1) * C / BW, len * C / 4 / m); if (a) a.position.y = hy - DECK_TOP; }
+      for (let q = 0; q < m; q++) { const a = put(ctx.bridgeSpawn, ctx, 'bridge_wood', x0 + (x1 - x0) * (q + 0.5) / m + ox, y0 + (y1 - y0) * (q + 0.5) / m + oy, Math.atan2(x1 - x0, y1 - y0) + (q ? 0 : Math.PI), (wp + wn + 1) * C / BW, len * C / 4 / m * 1.8); if (a) a.position.y = hy - DECK_TOP; } // le modèle a un trou de planches au premier tiers : travées allongées de 80 % qui se chevauchent, la première retournée
       for (let k = i; k < j; k++) st[k] = 3; n++;
     }
   });

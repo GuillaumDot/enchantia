@@ -54,7 +54,7 @@ function chunkOf(c, x, y) {
   if (R.k === k) return R.a;
   let a = R.map.get(k);
   if (!a) {
-    a = { ox: cx * CS, oy: cy * CS, H: new Float32Array(CS * CS).fill(NaN), L: new Float32Array(CS * CS), W: new Float32Array(CS * CS).fill(NaN), G: new Float32Array(CS * CS), F: new Uint8Array(CS * CS) };
+    a = { ox: cx * CS, oy: cy * CS, H: new Float32Array(CS * CS).fill(NaN), L: new Float32Array(CS * CS), W: new Float32Array(CS * CS).fill(NaN), G: new Float32Array(CS * CS), F: new Uint8Array(CS * CS), V: new Uint32Array(CS * CS) };
     R.map.set(k, a); R.order.push(k); if (R.order.length > CAP) R.map.delete(R.order.shift());
   }
   R.k = k; R.a = a; return a;
@@ -84,9 +84,9 @@ function raw(c, x, y) { // sol et niveau d'eau d'une case avant les règles de v
 // Une case entière : out.walk = là où l'on marche (sol, glace ou tablier), out.ground = sol nu (lit sous l'eau et sous un pont),
 // out.water = niveau de l'eau ou NaN. Règles de voisinage : une berge domine toujours l'eau voisine, une route rejoint son pont.
 export function reliefCell(grid, x, y, out = {}) {
-  const a = raw(grid, x, y), k = (y - a.oy) * CS + (x - a.ox);
-  if (a.W[k] !== a.W[k]) {
-    const v = getCell(grid, x, y), surf = v & 15, h = a.H[k], l = a.L[k], span = surf === 2 && ((v >> 10) & 3) === 3 && a.F[k] === 1; // route sur l'eau = pont ; dans un bourg : quai plein
+  const a = raw(grid, x, y), k = (y - a.oy) * CS + (x - a.ox), v = getCell(grid, x, y);
+  if (a.W[k] !== a.W[k] || a.V[k] !== v) { // V : la case telle qu'on l'a lue ; une case éditée (pont posé, mare comblée) se relit
+    a.V[k] = v; const surf = v & 15, h = a.H[k], l = a.L[k], span = surf === 2 && ((v >> 10) & 3) === 3 && a.F[k] === 1; // route sur l'eau = pont ; dans un bourg : quai plein
     if (surf === 4 || span) { a.G[k] = h < l ? Math.min(h, l - 0.12) : l - P.BED; a.W[k] = span ? l + P.DECK : l; }
     else {
       let lo = -1e9; const road = surf === 2 || surf === 9;
