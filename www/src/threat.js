@@ -86,7 +86,7 @@ export function stepThreats(s, st, dt, sprint = false) {
         if (stepTo(s, i, n, p)) d = cheb(getNpc(s, i, N), p);
       }
     }
-    if ((t.st === ST.CHASE && d <= threatReach(s, i)) || (t.st === ST.ALERT && d <= 1)) engage = engage < 0 ? i : engage;
+    if (((t.st === ST.CHASE && d <= threatReach(s, i)) || (t.st === ST.ALERT && d <= 1)) && !(s.outOfReach && s.outOfReach(i))) engage = engage < 0 ? i : engage; // perché ou en vol : hors de portée de main (climb_ai.js)
     alert = Math.max(alert, t.st >= ST.ALERT ? 1 : t.sus);
   }
   st.alert = alert;

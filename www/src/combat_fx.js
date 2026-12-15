@@ -16,7 +16,7 @@ import { windOf } from './combat_chem.js';
 const N = {}, W = {}, MAXC = 72, _m = new THREE.Matrix4(), _c = new THREE.Color(), _p = new THREE.Vector3(), _q = new THREE.Quaternion(), _s = new THREE.Vector3(), UP = new THREE.Vector3(0, 1, 0);
 const COL = [0, 0x2a5a8a, 0xe2540f, 0x120d08, 0x5a8a2a, 0x4e0a07, 0xe4e4dc, 0xa8b44a];
 const LOB_FR = { oil: 'une fiole d\'huile', torch: 'un brandon', water: 'une outre d\'eau' }, WIND_FR = ['N', 'NE', 'E', 'SE', 'S', 'SO', 'O', 'NO'];
-const WHY_FR = { bleed: 'perd du sang', fire: 'brûle', gas: 'suffoque', blast: 'est soufflé par l\'explosion' };
+const WHY_FR = { bleed: 'perd du sang', fire: 'brûle', gas: 'suffoque', blast: 'est soufflé par l\'explosion', fall: 'se fracasse au sol' };
 
 // Drapeaux de blessure pour l'affichage : membres perdus, tête (violence complète seulement), bit 12 + prothèse par membre (bits 8-11).
 export function bodyLook(s, idx, n = getNpc(s, idx, N)) {

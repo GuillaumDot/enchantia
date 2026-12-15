@@ -18,10 +18,11 @@ export const DEEDS = Object.freeze({
   slay_beast: [4, 1, 0, 0, 6, 0, 1, 0, 0], slay_bandit: [7, 3, 0, 0, 9, 0, 5, 1, -8], help: [6, 0, 0, 0, 12, 0, 1, 2, 0], gift: [1, 0, 0, 0, 10, 0, 0, 0, 0],
   feast: [4, 0, 0, 0, 8, 0, 0, 1, 0], brawl: [-3, 2, 1, 8, -6, 0, -1, 0, 1], assault: [-10, 8, 2, 30, -20, 0, -4, -1, 2], extort: [-12, 10, 2, 30, -25, 0, -4, -3, 3],
   theft: [-9, 1, 2, 20, -20, 1, -3, -6, 2], slay_stock: [-8, 3, 2, 25, -16, 1, -2, -2, 0], slay_civil: [-30, 22, 3, 120, -45, 1, -10, -6, 4],
-  slay_guard: [-36, 28, 3, 160, -50, 1, -25, -6, 8], arson: [-28, 25, 3, 150, -40, 1, -8, -8, 3], sacrilege: [-25, 18, 3, 100, -35, 1, -6, -2, 1], jailbreak: [-6, 10, 3, 40, -10, 0, -8, 0, 6]
+  slay_guard: [-36, 28, 3, 160, -50, 1, -25, -6, 8], arson: [-28, 25, 3, 150, -40, 1, -8, -8, 3], sacrilege: [-25, 18, 3, 100, -35, 1, -6, -2, 1], jailbreak: [-6, 10, 3, 40, -10, 0, -8, 0, 6],
+  scale: [-3, 2, 1, 12, -6, 0, -3, 0, 2], prowl: [-2, 1, 1, 6, -5, 0, -1, -1, 1] // grimpe (climb_ai.js) : franchir une enceinte, rôder sur le toit d'autrui. Toujours ajouter en fin de table (index sauvegardés)
 });
 const DEED_FR = { slay_beast: 'tuer la bête', slay_bandit: 'abattre un brigand', help: 'rendre service', brawl: 'te battre', assault: 'frapper un habitant', extort: 'rançonner un habitant',
-  theft: 'voler', slay_stock: 'abattre une bête de ferme', slay_civil: 'tuer l\'un des leurs', slay_guard: 'tuer un garde', arson: 'mettre le feu', sacrilege: 'profaner le temple', jailbreak: 'fuir la geôle' };
+  theft: 'voler', slay_stock: 'abattre une bête de ferme', slay_civil: 'tuer l\'un des leurs', slay_guard: 'tuer un garde', arson: 'mettre le feu', sacrilege: 'profaner le temple', jailbreak: 'fuir la geôle', scale: 'franchir l\'enceinte', prowl: 'rôder sur un toit' };
 const KEYS = Object.keys(DEEDS), LINK = new Set(), clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 for (const r of ROADS) { LINK.add(r.a + '|' + r.b); LINK.add(r.b + '|' + r.a); }
 export const PLACES = [...SETTLEMENTS.filter((t) => t.kind !== 'cross'), ...SITES.filter((t) => t.kind !== 'bandit')]; // lieux qui ont une opinion
