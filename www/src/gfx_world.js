@@ -13,12 +13,12 @@ import { eachBlaze, burningAt } from './fire.js';
 import { wearOf, lotKey, ENTROPY } from './entropy.js';
 
 const FAR = 36, PRINTS = 160, FLAMES = 10, _m = new THREE.Matrix4(), _q = new THREE.Quaternion(), _p = new THREE.Vector3(), _s = new THREE.Vector3(), _c = new THREE.Color(), UP = new THREE.Vector3(0, 1, 0);
-const SIZE = { human: [0.34, 0.62], hero: [0.34, 0.62], horse: [1.1, 1.7], bear: [0.5, 0.6], boar: [0.3, 0.4], stag: [0.3, 0.45], wolf: [0.26, 0.4] };
+const SIZE = { human: [0.44, 0.8], hero: [0.44, 0.8], horse: [1.2, 1.8], bear: [0.6, 0.7], boar: [0.36, 0.5], stag: [0.36, 0.55], wolf: [0.32, 0.5] };
 const groundY = (ctx, x, y) => { const h = ctx.hmap ? ctx.hmap[((y & 63) << 6) | (x & 63)] : 0; return Number.isFinite(h) ? h : 0.1; };
 
 function state(ctx) {
   if (ctx.world) return ctx.world;
-  const prints = new THREE.InstancedMesh(new THREE.CircleGeometry(0.5, 10).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.42, depthWrite: false }), PRINTS);
+  const prints = new THREE.InstancedMesh(new THREE.CircleGeometry(0.5, 10).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.6, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -4 }), PRINTS);
   prints.count = 0; prints.frustumCulled = false; prints.renderOrder = 1; prints.setColorAt(0, _c.setHex(0x333333)); ctx.scene.add(prints);
   const flames = []; for (let i = 0; i < FLAMES; i++) { const a = new THREE.Object3D(); ctx.scene.add(a); flames.push({ a, an: [0, 0, 0, 1], on: false }); }
   return (ctx.world = { carts: new Map(), ruins: new Map(), prints, flames, t: 9, seen: new Set() });
@@ -46,9 +46,9 @@ function prints(ctx, G, s, p) { // empreintes : une ellipse par pas, orientée, 
     if (n >= PRINTS || Math.abs(x - p.gridX) > FAR || Math.abs(y - p.gridY) > FAR) return;
     const z = SIZE[kind] || SIZE.wolf, f = 1 - age * 0.55, side = ((x * 7 + y * 13) & 1) - 0.5;
     _q.setFromAxisAngle(UP, -dir * Math.PI / 4);
-    _p.set(x * 2 + Math.cos(dir * Math.PI / 4) * side * 0.4, groundY(ctx, x, y) + 0.04, y * 2 + Math.sin(dir * Math.PI / 4) * side * 0.4);
+    _p.set(x * 2 + Math.cos(dir * Math.PI / 4) * side * 0.4, groundY(ctx, x, y) + 0.06, y * 2 + Math.sin(dir * Math.PI / 4) * side * 0.4);
     _m.compose(_p, _q, _s.set(z[0] * f, 1, z[1] * f)); im.setMatrixAt(n, _m);
-    im.setColorAt(n, _c.setHex(g === 2 ? 0x566273 : 0x231b12)); n++;
+    im.setColorAt(n, _c.setHex(g === 2 ? 0x3b4756 : 0x231b12)); n++;
   });
   im.count = n; im.instanceMatrix.needsUpdate = true; if (im.instanceColor) im.instanceColor.needsUpdate = true;
 }

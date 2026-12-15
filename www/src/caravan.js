@@ -31,7 +31,7 @@ function place(c) { // cases du cheval (x, y) et de la charrette (cx, cy), une c
 
 function index(s) { // cases prises par les charrettes (collisions) : s.wt.cartAt
   const m = transientOf(s).cartAt || (transientOf(s).cartAt = new Map()); m.clear();
-  for (const c of cartsOf(s)) if (c.st < 3) m.set(c.cx * 4096 + c.cy, c);
+  for (const c of cartsOf(s)) if (c.rot < 99) m.set(c.cx * 4096 + c.cy, c); // une épave coulée ou démontée ne gêne plus
   return m;
 }
 // Charrette (roulante ou épave) sur la case, sinon null.
@@ -100,14 +100,19 @@ function wreck(s, c) { // cheval mort : la charrette reste où elle est, sa carg
   s.events.push({ t: 'cart_wreck', id: c.id, x: c.cx, y: c.cy, tick: s.tick });
 }
 
-function shove(s, w, from) { // l'épave est poussée sur le bas-côté : première case libre hors chaussée autour d'elle
-  for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1], [1, 1], [-1, -1], [1, -1], [-1, 1]]) {
+function shove(s, w, from) { // l'épave est poussée sur le bas-côté (première case libre hors chaussée, jusqu'à trois cases) ; sur un pont, elle bascule à l'eau
+  let sink = false;
+  for (let r = 1; r <= 3; r++) for (let dy = -r; dy <= r; dy++) for (let dx = -r; dx <= r; dx++) {
+    if (Math.max(Math.abs(dx), Math.abs(dy)) !== r) continue;
     const x = w.cx + dx, y = w.cy + dy, v = s.cellAt ? s.cellAt(x, y) : 0;
+    if (r === 1 && (v & 15) === 4) sink = true;
     if ((v >> 22) & 1 || (s.blocked && s.blocked(x, y)) || cartAt(s, x, y) || (x === from.x && y === from.y)) continue;
     for (const st of s.structures) if (st.kind === 'drop' && st.inv && st.x === w.cx && st.y === w.cy) { st.x = x; st.y = y; }
     w.cx = x; w.cy = y; w.off = 1; s.events.push({ t: 'cart_push', id: w.id, x, y, tick: s.tick }); return true;
   }
-  return false;
+  if (!sink) return false;
+  for (const st of s.structures) if (st.kind === 'drop' && st.inv && st.x === w.cx && st.y === w.cy) { st.inv = {}; st.broken = true; } // la cargaison part au fil de l'eau
+  w.rot = 99; w.off = 1; s.events.push({ t: 'cart_push', id: w.id, x: w.cx, y: w.cy, sunk: 1, tick: s.tick }); return true;
 }
 
 // Une minute de jeu : chaque attelage avance d'une case, s'arrête la nuit, commerce à l'arrivée. Retourne le nombre d'attelages en route.
@@ -148,7 +153,8 @@ export function stepCartsDay(s, only = false) {
     if (!only) c.rot += rain ? 3 : 1;
     if (c.rot < CARAVAN.rot) continue;
     if (c.rot < 99) s.structures.push({ uid: nextItemUid(s), kind: 'drop', key: 'pile', n: 1, inv: { plank: 2, log: 3 }, x: c.cx, y: c.cy, hp: 1, max: 1, dt: 0, broken: false });
-    s.events.push({ t: 'cart_rot', id: c.id, x: c.cx, y: c.cy, tick: s.tick }); L.splice(i, 1);
+    if (c.rot < 99) s.events.push({ t: 'cart_rot', id: c.id, x: c.cx, y: c.cy, tick: s.tick });
+    L.splice(i, 1);
   }
   index(s); if (only || alive >= CARAVAN.start || s.day % 3) return alive;
   for (const T of SETTLEMENTS) { // une écurie, de quoi payer et nourrir la bête : un nouvel attelage prend la route

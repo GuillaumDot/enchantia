@@ -1306,8 +1306,8 @@ await test('Monde vivant : île, gel et traces, économie matérielle, attelages
   assert(c1.st === 2 && s.events.some((e) => e.t === 'cart_wreck') && s.structures.length === ns + 1 && s.structures[ns].inv.wheat === 9 && s.structures[ns].inv.copper === 30, 'cheval mort : épave en travers, cargaison à terre');
   assert(CV.cartAt(s, c1.cx, c1.cy) === c1 && s.blocked(c1.cx, c1.cy, hero), 'l\'épave bloque le passage');
   setNpc(s, hero, { gridX: c1.cx + 1, gridY: c1.cy }); const wk = IW.findWorldAction(s, getNpc(s, hero)); assert(wk && wk.sub === 'wreck' && wk.menu.some((m) => m.k === 'push'), 'geste « Épave »');
-  const ox = c1.cx, oy = c1.cy; assert(IW.useWorld(s, hero, wk, 'push').ok && c1.off === 1 && (c1.cx !== ox || c1.cy !== oy) && s.structures[ns].x === c1.cx, 'poussée sur le bas-côté, son chargement avec');
-  s.weather = 2; for (let d = 0; d < 3; d++) CV.stepCartsDay(s); assert(!carts.includes(c1) && s.events.some((e) => e.t === 'cart_rot'), 'sous la pluie, l\'épave pourrit en tas de bois'); s.weather = 0;
+  const ox = c1.cx, oy = c1.cy, pr = IW.useWorld(s, hero, wk, 'push'); assert(pr.ok && c1.off === 1 && (c1.rot >= 99 ? s.structures[ns].broken : (c1.cx !== ox || c1.cy !== oy) && s.structures[ns].x === c1.cx && s.structures[ns].y === c1.cy), 'poussée sur le bas-côté avec son chargement (ou à l\'eau depuis un pont) : ' + [pr.text, c1.off, ox, oy, c1.cx, c1.cy, s.structures[ns].x, s.structures[ns].y]);
+  s.weather = 2; for (let d = 0; d < 3; d++) CV.stepCartsDay(s); assert(!carts.includes(c1) && s.events.some((e) => e.t === 'cart_rot' || e.sunk), 'sous la pluie, l\'épave pourrit en tas de bois'); s.weather = 0;
   // feu : chaîne de seaux si le bourg est soudé, ruine sinon ; l'herbe brûle puis s'éteint
   const lot = T1.lots.find((l) => l.kind === 'house' && !l.loc), key = EN.lotKey(lot); setNpc(s, hero, { gridX: Math.round(lot.x) + 1, gridY: Math.round(lot.y) + 1, fatigue: 0 });
   for (let i = 0; i < s.npcCount; i++) if (s.ext[i] && s.ext[i].town === T1.id) setNpc(s, i, { moral: 160 }); s.w.eco.t[T1.id].want = 0;

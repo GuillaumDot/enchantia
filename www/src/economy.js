@@ -20,7 +20,7 @@ const ITEM = { wheat: 'grain', barley: 'grain', bread: 'bread', meat: 'meat', fi
   pelt: 'cloth', wool: 'cloth', herb: 'herb', milk: 'herb', honey: 'herb', berries: 'herb', mushroom: 'herb' };
 const UNITS = { arrow: 0.1, dagger_iron: 2, helm_cap: 2, pelt: 2, torch: 0.5 };
 const TOWN = new Map(SETTLEMENTS.filter((t) => t.r > 0).map((t) => [t.id, t]));
-const YIELD = 60; // grain d'une moisson (un champ, huit jours)
+const YIELD = 70; // grain d'une moisson (un champ, huit jours)
 const r1 = (v) => Math.round(v * 10) / 10, clamp = (v, a, b) => (v < a ? a : v > b ? b : v);
 
 // Recensement d'un jour : habitants vivants par bourg et par métier (0 garde, 3 prêtre, 4 forgeron, 5 fermier, 6 chasseur, 7 marchand).

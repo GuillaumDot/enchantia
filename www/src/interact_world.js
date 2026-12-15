@@ -52,7 +52,7 @@ export function useWorld(s, idx, it, opt) {
     const c = cartsOf(s).find((q) => q.id === it.id); if (!c) return { ok: false, text: 'Il n\'y a plus rien.' };
     if (it.sub === 'cart') return { ok: true, text: `${cargo(c) ? 'Sous la bâche : ' + cargo(c) : 'La charrette roule à vide'}${c.to !== undefined && NAME[c.to] ? `. Elle ${c.st === 1 ? 'repartira pour' : 'roule vers'} ${NAME[c.to]}` : ''}. Le cheval te regarde passer.` };
     if (opt === 'leave') return { ok: true, text: '' };
-    if (opt === 'push') { const ok = stepCarts.shove(s, c, { x: p.gridX, y: p.gridY }); if (ok) setNpc(s, idx, { fatigue: Math.min(255, p.fatigue + 12), esteem: Math.min(255, p.esteem + 2) }); return { ok, text: ok ? 'Tu t\'arc-boutes : l\'épave bascule sur le bas-côté. La route est libre.' : 'Pas la place de la pousser.' }; }
+    if (opt === 'push') { const ok = stepCarts.shove(s, c, { x: p.gridX, y: p.gridY }); if (ok) setNpc(s, idx, { fatigue: Math.min(255, p.fatigue + 12), esteem: Math.min(255, p.esteem + 2) }); if (ok && c.rot >= 99) stepCarts.rot(s); return { ok, text: !ok ? 'Pas la place de la pousser.' : c.rot >= 99 ? 'Tu t\'arc-boutes : l\'épave bascule par-dessus le parapet et sombre. Le pont est libre.' : 'Tu t\'arc-boutes : l\'épave bascule sur le bas-côté. La route est libre.' }; }
     const n = Math.max(1, 4 - Math.floor(c.rot / 2)); e.inv.plank = (e.inv.plank | 0) + n; c.rot = 99; stepCarts.rot(s); // démontée : il ne reste rien
     return { ok: true, text: `+ ${n} planche${n > 1 ? 's' : ''}` };
   }

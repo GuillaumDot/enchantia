@@ -28,7 +28,7 @@ export function worldToast(e, near = true, mine = false) {
     case 'crop_lost': return near ? `${CAUSE[e.cause] || 'Le gel a tué'} les blés de ${nm(e.town)}.` : '';
     case 'harvest': return near ? `On moissonne à ${nm(e.town)}.` : '';
     case 'cart_wreck': return near ? 'Un cheval de trait gît sur la route : sa charrette barre le passage.' : '';
-    case 'cart_push': return near ? 'L\'épave est poussée sur le bas-côté : la route est libre.' : '';
+    case 'cart_push': return !near ? '' : e.sunk ? 'L\'épave bascule dans la rivière : le pont est libre.' : 'L\'épave est poussée sur le bas-côté : la route est libre.';
     case 'cart_rot': return near ? 'L\'épave n\'est plus qu\'un tas de bois pourri.' : '';
     case 'cart_new': return near ? `Un nouvel attelage quitte ${nm(e.town)}.` : '';
     case 'blaze': return near ? `Au feu ! Une maison brûle à ${nm(e.town)} !` : '';
