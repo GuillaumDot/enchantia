@@ -144,7 +144,7 @@ export function renderFrame(ctx, snap, dt) {
       const mesh = ctx.entityMeshes.get(snap.meta[i * 2]);
       if (!mesh) continue;
       const u = mesh.userData, tx = snap.pos[i * 3], tz = snap.pos[i * 3 + 2], ax = tx - fx, az = tz - fz;
-      if ((!mesh.visible || !u.parts) && u.keepVisible !== true && ax * ax + az * az > far2) { mesh.visible = false; mesh.position.x = tx; mesh.position.z = tz; continue; } // hors champ : ni modèle riggé, ni inertie, ni animation
+      if ((!mesh.visible || !u.parts) && u.keepVisible !== true && ax * ax + az * az > far2) { if (mesh.visible) sleepWhenHidden(mesh).visible = false; mesh.position.x = tx; mesh.position.z = tz; continue; } // hors champ : ni modèle riggé, ni inertie, ni animation
       const parts = u.parts || prepEntity(mesh);
       stepLocomotion(mesh, tx, tz, dt, ctx.hmap); // vitesse réelle, inertie, rotation lissée, pieds au sol
       const ex = mesh.position.x - fx, ez = mesh.position.z - fz, d2 = ex * ex + ez * ez; // au-delà de la vue (zoom) ou rentré chez soi (npc_life u.hide) : pas dessiné
