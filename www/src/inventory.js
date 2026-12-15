@@ -8,6 +8,7 @@ import { placeModule } from './building.js';
 import { catchIll, cureIll } from './body.js';
 import { PROS, fitProsthesis, splint } from './combat_body.js';
 import { coinGrams } from './money.js';
+import { dropAt } from './ground.js';
 const BUILD_FR = { wall_wood: 'Mur en bois', wall_stone: 'Mur en pierre', door_wood: 'Porte', roof: 'Toit', bed: 'Lit', table: 'Table', chest: 'Coffre', forge_master: 'Grande forge', mill: 'Moulin à bras',
   chair: 'Chaise', bookshelf: 'Bibliothèque', cupboard: 'Armoire', rug: 'Tapis', candelabra: 'Candélabre', alchemy_table: 'Table d\'alchimie' };
 
@@ -107,7 +108,7 @@ function take(s, idx, key) { // retire 1 exemplaire : pile d'abord, puis objet f
   if ((e.inv[key] | 0) > 0) { e.inv[key]--; return true; }
   let best = -1; s.items.forEach((it, i) => { if (it.owner === idx && it.key === key && (best < 0 || it.q < s.items[best].q)) best = i; });
   if (best < 0) return false;
-  s.items.splice(best, 1); return true;
+  return s.items.splice(best, 1)[0]; // l'objet forgé lui-même (posé au sol, il garde son nom)
 }
 
 export function useItem(s, idx, key) { // vivres, boissons, soins, potions
@@ -130,12 +131,16 @@ export function useItem(s, idx, key) { // vivres, boissons, soins, potions
   return { ok: true, key };
 }
 
-export function dropItem(s, idx, key) { // jette 1 exemplaire ; déséquipe si c'était le dernier
-  if (!take(s, idx, key)) return { ok: false, reason: 'missing' };
+export function dropItem(s, idx, key, n = 1) { // pose n exemplaires à ses pieds (ground.js : visibles, à reprendre) ; déséquipe si c'était le dernier
+  const at = getNpc(s, idx), forged = []; let k = 0;
+  for (; k < n; k++) { const it = take(s, idx, key); if (!it) break; if (it !== true) forged.push(it); }
+  if (!k) return { ok: false, reason: 'missing' };
   const g = ext(s, idx).gear;
-  if (owned(s, idx, key) < 1) for (const k of ITEM_SLOTS) if (g[k] === key) unequipSlot(s, idx, k);
+  if (owned(s, idx, key) < 1) for (const q of ITEM_SLOTS) if (g[q] === key) unequipSlot(s, idx, q);
   carried(s, idx);
-  return { ok: true };
+  dropAt(s, at.gridX, at.gridY, { [key]: k - forged.length }, { own: idx === s.playerIdx || !!ext(s, idx).follow, forged });
+  s.events.push({ t: 'put_down', idx, key, n: k, x: at.gridX, y: at.gridY, tick: s.tick });
+  return { ok: true, n: k };
 }
 
 const RAR = [['Commun', '#a89f8f'], ['Peu commun', '#7fbf4f'], ['Rare', '#5b9cff'], ['Épique', '#b77cff'], ['Légendaire', '#ff9a3c']];

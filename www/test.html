@@ -133,6 +133,15 @@ const results = [];
     ui_alchemy: 'renderAlchemy renderCircle',
     progress_fx: 'progressText feedProgressFx' }); }
 // <<< progression
+// >>> objets au sol (ground.js) : listes ajoutées à part, pour ne pas heurter les lignes partagées
+{ CORE.push('ground'); ALL.push('ground', 'gfx_ground', 'gfx_ground_kit', 'gfx_ground_items');
+  Object.assign(EXPORTS, {
+    ground: 'GROUND familyOf groundOf pileAt dropAt removePile prunePile movePile liftForged lookOf findPile findCorpse heldWeapon stripCorpse stepGroundDay groundSave groundLoad',
+    gfx_ground: 'stepGroundGfx groundHits groundSpot holdGround', gfx_ground_kit: 'H TINT buildParts level sack HEAPS', gfx_ground_items: 'itemParts' }); }
+// <<< objets au sol
+// >>> habits et matières (gfx_cloth, gfx_surface) : listes ajoutées à part, pour ne pas heurter les lignes partagées
+ALL.push('gfx_cloth', 'gfx_surface'); Object.assign(EXPORTS, { gfx_cloth: 'REGIONS clothRegions clothStyle createClothMaterial', gfx_surface: 'SURF surfaceOf surfUniform SURFACE' });
+// <<< habits et matières
 // >>> animations (gestes, transitions, main sur la cible, charrette) : listes ajoutées à part, pour ne pas heurter les lignes partagées
 { const P = ['anim_graph', 'gesture', 'clips_move', 'clips_life', 'clips_work', 'clips_act', 'clips_fight', 'clips_hurt'];
   CORE.push(...P); ALL.push(...P, 'anim_lib', 'anim_flow', 'anim_touch', 'anim_live', 'cart_rig');
@@ -468,8 +477,9 @@ await test('Interactions : coffre, porte, butin au sol, feu de camp', async () =
   const it = G.findInteraction(s); assert(it && it.kind === 'chest', 'coffre ciblé : ' + (it && it.kind));
   assert(/dague/.test(G.interact(s, null, it)) && s.ext[p].inv.dagger_iron === 1 && getNpc(s, p).copper === 30 && ch.open, 'coffre pillé');
   assert(!G.findInteraction(s) || G.findInteraction(s).kind !== 'chest', 'coffre vide ignoré');
-  const dr = s.structures.find((m) => m.kind === 'drop'); setNpc(s, p, { gridX: dr.x, gridY: dr.y });
-  const pk = G.findInteraction(s); assert(pk.kind === 'pickup', 'ramasser'); G.interact(s, null, pk); assert(dr.taken && s.ext[p].inv[dr.key] === dr.n, 'ramassé');
+  const Gd = await import(SRC + 'ground.js'), dr = [...Gd.groundOf(s).values()][0], [dk, dn] = Object.entries(dr.inv)[0]; setNpc(s, p, { gridX: dr.x, gridY: dr.y });
+  assert(!s.structures.some((m) => m.kind === 'drop'), 'les objets au sol ne prennent plus de place de construction');
+  const pk = G.findInteraction(s); assert(pk.kind === 'pickup', 'ramasser'); G.interact(s, null, pk); assert(dr.taken && s.ext[p].inv[dk] === dn && !Gd.pileAt(s, dr.x, dr.y), 'ramassé');
   B.placeModule(s, p, 'door_wood', x + 1, 5, { free: true }); setNpc(s, p, { gridX: x, gridY: 5 });
   const d = G.findInteraction(s); assert(d.kind === 'door' && d.label === 'Ouvrir', 'porte');
   G.interact(s, null, d); assert(!((M.grid.getCell(s.grid, x + 1, 5) >> 20) & 1), 'porte ouverte = passable');
@@ -841,7 +851,7 @@ await test('Combat anatomique : crocs, os brisés, membres tranchés, tête, à 
   C.enterCombat(s, p); s.events.length = 0;
   const need = B.woundNeed(s, p, f, 3).cut; B.wound(s, p, f, 3, need - 1, false, false); assert(need > 12 && need <= 24 && !(getNpc(s, f).injuryFlags & 2) && s.ext[f].gear.weapon === 'sword_iron', 'sous le seuil : le bras tient ' + need);
   assert(B.wound(s, p, f, 3, 30, false, false) === 2 && (getNpc(s, f).injuryFlags & 34) === 34 && s.ext[f].gear.weapon === 'fists', 'bras droit tranché, désarmé, hémorragie');
-  assert(/sever/.test(types(s)) && /disarm/.test(types(s)) && s.structures.some((m) => m.kind === 'drop' && m.inv.sword_iron === 1 && m.x === 6), 'l\'épée du brigand reste au sol');
+  assert(/sever/.test(types(s)) && /disarm/.test(types(s)) && [...(await import(SRC + 'ground.js')).groundOf(s).values()].some((m) => m.inv.sword_iron === 1 && m.x === 6), 'l\'épée du brigand reste au sol');
   assert(B.bodyOf(s, f).acc === B.BODY.weak && !B.bodyOf(s, f).two && B.wound(s, p, f, 2, 60, false, false) === 0 && !(getNpc(s, f).injuryFlags & 1), 'main faible, plus d\'arme à deux mains, second bras épargné');
   // Masse sur la jambe : os brisé, chute, boiterie ; l'attelle soulage, les jours guérissent.
   s.ext[p].gear.weapon = 'mace_iron'; s.events.length = 0;
@@ -1706,7 +1716,7 @@ await test('Mort définitive et succession : dépouille, tombe, lignée, hériti
   assert(hs.map((q) => q.tie).join() === 'spouse,child,apprentice,companion' && hs.map((q) => q.idx).join() === [wife, teen, prentice, mate].join(), 'coutume : conjoint, enfant adolescent, apprenti, compagnon fidèle (ni nourrisson ni tiède) : ' + hs.map((q) => q.tie + q.idx));
   kill(s, p); s.events.length = 0; const rec = D.bury(s, p, { t: 'death', idx: p, cause: 'needs', why: 'thirst' });
   assert(rec.n === 'Aldric' && rec.w === 'de soif' && rec.g === 1 && D.lineage(s).length === 1 && /Aldric, vagabond — mort de soif/.test(D.lineage(s)[0]), 'notice : ' + D.lineage(s)[0]);
-  const pile = s.structures.find((m) => m.kind === 'drop' && m.title), grave = s.structures.find((m) => m.kind === 'grave');
+  const pile = [...(await import(SRC + 'ground.js')).groundOf(s).values()].find((m) => m.title), grave = s.structures.find((m) => m.kind === 'grave');
   assert(pile && pile.title === 'Dépouille de Aldric' && pile.inv.bread === 2 && pile.inv.copper === 40 && pile.inv.dagger_bronze === 1 && getNpc(s, p).copper === 0 && !Object.keys(s.ext[p].inv).length, 'ses biens restent sur sa dépouille');
   assert(grave && /Aldric/.test(grave.text) && s.settings.dead.i === p && s.events.some((e) => e.t === 'buried') && s.eventLog.some((e) => /mort_de_Aldric/.test(e.crisis)), 'tombe, rumeur, mort écrite');
   assert(D.bury(s, p) === rec && D.lineage(s).length === 1 && s.structures.filter((m) => m.kind === 'grave').length === 1, 'enterré une seule fois');
@@ -2165,11 +2175,11 @@ await test('Monde vivant : île, gel et traces, économie matérielle, attelages
   s.season = 1; s.day = 55; const tf = s.w.eco.t[T1.id]; tf.f[0] = 40; EC.stepEconomyDay(s); assert(tf.f[0] === 0 && s.events.some((e) => e.t === 'crop_lost'), 'le gel tue ce qui est en terre'); s.season = 0; s.day = 62; s.events.length = 0;
   assert(/manque|rien/.test(EC.marketReport.say(s, T1.id)), 'le marchand dit l\'état du marché');
   // attelage : cheval tué -> épave fouillable, poussée, pourrie
-  const c1 = carts.find((c) => c.st < 2); c1.g = { 0: 9, 8: 2 }; c1.c = 30; const ns = s.structures.length; setNpc(s, c1.h, { bitFlags: FL.BEAST | FL.DEAD, hp: 0 }); s.minute = 600; CV.stepCarts(s);
-  assert(c1.st === 2 && s.events.some((e) => e.t === 'cart_wreck') && s.structures.length === ns + 1 && s.structures[ns].inv.wheat === 9 && s.structures[ns].inv.copper === 30, 'cheval mort : épave en travers, cargaison à terre');
+  const c1 = carts.find((c) => c.st < 2); c1.g = { 0: 9, 8: 2 }; c1.c = 30; const ns = s.structures.length, Gd = await import(SRC + 'ground.js'); setNpc(s, c1.h, { bitFlags: FL.BEAST | FL.DEAD, hp: 0 }); s.minute = 600; CV.stepCarts(s);
+  assert(c1.st === 2 && s.events.some((e) => e.t === 'cart_wreck') && s.structures.length === ns && Gd.pileAt(s, c1.cx, c1.cy).inv.wheat === 9 && Gd.pileAt(s, c1.cx, c1.cy).inv.copper === 30, 'cheval mort : épave en travers, cargaison à terre');
   assert(CV.cartAt(s, c1.cx, c1.cy) === c1 && s.blocked(c1.cx, c1.cy, hero), 'l\'épave bloque le passage');
   setNpc(s, hero, { gridX: c1.cx + 1, gridY: c1.cy }); const wk = IW.findWorldAction(s, getNpc(s, hero)); assert(wk && wk.sub === 'wreck' && wk.menu.some((m) => m.k === 'push'), 'geste « Épave »');
-  const ox = c1.cx, oy = c1.cy, pr = IW.useWorld(s, hero, wk, 'push'); assert(pr.ok && c1.off === 1 && (c1.rot >= 99 ? s.structures[ns].broken : (c1.cx !== ox || c1.cy !== oy) && s.structures[ns].x === c1.cx && s.structures[ns].y === c1.cy), 'poussée sur le bas-côté avec son chargement (ou à l\'eau depuis un pont) : ' + [pr.text, c1.off, ox, oy, c1.cx, c1.cy, s.structures[ns].x, s.structures[ns].y]);
+  const ox = c1.cx, oy = c1.cy, pr = IW.useWorld(s, hero, wk, 'push'); assert(pr.ok && c1.off === 1 && (c1.rot >= 99 ? !Gd.pileAt(s, ox, oy) : (c1.cx !== ox || c1.cy !== oy) && !Gd.pileAt(s, ox, oy) && Gd.pileAt(s, c1.cx, c1.cy).inv.wheat === 9), 'poussée sur le bas-côté avec son chargement (ou à l\'eau depuis un pont) : ' + [pr.text, c1.off, ox, oy, c1.cx, c1.cy]);
   s.weather = 2; for (let d = 0; d < 3; d++) CV.stepCartsDay(s); assert(!carts.includes(c1) && s.events.some((e) => e.t === 'cart_rot' || e.sunk), 'sous la pluie, l\'épave pourrit en tas de bois'); s.weather = 0;
   // feu : chaîne de seaux si le bourg est soudé, ruine sinon ; l'herbe brûle puis s'éteint
   const lot = T1.lots.find((l) => l.kind === 'house' && !l.loc), key = EN.lotKey(lot); setNpc(s, hero, { gridX: Math.round(lot.x) + 1, gridY: Math.round(lot.y) + 1, fatigue: 0 });
@@ -2273,6 +2283,76 @@ await test('Harmonisation 74-79 : un seul cœur, un seul feu au sol, acte de pro
     for (const k of ['character', 'map', 'kin', 'sys']) assert(U.openWindow(app, k).tabs.children.length <= 5, 'fenêtre ' + k);
     U.openWindow(app, null);
   }
+});
+await test('Objets au sol : objet seul, sac, matières en tas, poser et reprendre, dépouille, pourrissement, plafond, sauvegarde', async () => {
+  const Gd = M.ground, V = await import(SRC + 'inventory.js'), I = await import(SRC + 'interact.js'), Lo = await import(SRC + 'loot.js'), G = await import(SRC + 'gameplay.js');
+  const look = (inv) => Gd.lookOf({ inv }), shapes = (inv) => look(inv).parts.map((q) => q.shape).join('+'), nm = (inv, title) => I.useWorldObject.pileName({ inv, title });
+  assert(shapes({ sword_iron: 1 }) === 'item' && shapes({ bread: 3 }) === 'sack' && shapes({ sword_iron: 1, bread: 1 }) === 'sack', 'un objet seul se voit tel quel, plusieurs objets font un sac');
+  assert(shapes({ log: 4, plank: 2 }) === 'wood' && look({ log: 4, plank: 2 }).one.n === 6 && shapes({ stone: 3 }) === 'stone' && shapes({ ore_iron: 2 }) === 'ore' && shapes({ ingot_steel: 2 }) === 'ingot', 'bois, pierre, minerai, lingots : la matière au sol');
+  assert(shapes({ copper: 12 }) === 'coin' && shapes({ arrow: 20 }) === 'arrows' && shapes({ wheat: 5 }) === 'sheaf' && shapes({ pelt: 2 }) === 'hide' && shapes({ bones: 2 }) === 'bone', 'pièces, flèches, gerbes, peaux, os');
+  assert(shapes({ log: 2, bread: 1 }) === 'item+wood' && shapes({ log: 2, stone: 2, bread: 2, copper: 5 }) === 'sack+wood+stone' && look({ log: 2, stone: 2, bread: 2, copper: 5 }).units === 11, 'le bois et la pierre restent en tas à côté du sac');
+  assert(nm({ sword_iron: 1 }) === 'Épée de fer' && nm({ log: 6 }) === 'Bûches ×6' && nm({ log: 2, plank: 1 }) === 'Bois ×3' && nm({ copper: 40 }) === 'Cuivre ×40' && nm({ bread: 2 }) === 'Butin' && nm({ bread: 2 }, 'Dépouille de Aldric') === 'Dépouille de Aldric', 'étiquettes');
+  const s = createWorldState(11); s.blocked = () => false; const p = spawn(s, { gridX: 5, gridY: 5, bitFlags: FL.PLAYER }); s.playerIdx = p;
+  s.ext[p] = { perks: [], traits: [], inv: { bread: 3, sword_iron: 1 }, gear: { weapon: 'sword_iron', armor: null }, spells: {}, points: 0 };
+  const n0 = s.structures.length; assert(V.dropItem(s, p, 'bread').ok && Gd.pileAt(s, 5, 5).inv.bread === 1 && Gd.pileAt(s, 5, 5).own === 1 && s.ext[p].inv.bread === 2 && s.structures.length === n0 && s.events.some((e) => e.t === 'put_down'), 'poser : l\'objet est à ses pieds, aucune place de construction prise');
+  let it = I.findWorldObject(s, getNpc(s, p)); assert(it.kind === 'pickup' && it.label === 'Ramasser' && it.name === 'Pain' && it.dist === 0, 'un objet seul : Ramasser ' + JSON.stringify(it));
+  assert(V.dropItem(s, p, 'bread', 9).n === 2 && !s.ext[p].inv.bread && V.dropItem(s, p, 'sword_iron').ok && s.ext[p].gear.weapon === 'fists' && Gd.pileAt(s, 5, 5).inv.sword_iron === 1, 'tout poser ; poser l\'arme tenue la retire des mains');
+  s.items.push({ uid: 900, key: 'axe_iron', q: 80, stage: 2, xp: 5, patina: 3, mark: 7, nm: 4, owner: p }); assert(V.dropItem(s, p, 'axe_iron').ok && !s.items.length && Gd.pileAt(s, 5, 5).f.length === 1 && Gd.pileAt(s, 5, 5).inv.axe_iron === 1, 'objet forgé posé : il garde sa facture');
+  it = I.findWorldObject(s, getNpc(s, p)); assert(it.label === 'Fouiller' && it.name === 'Butin', 'plusieurs objets : Fouiller');
+  const box = Lo.openLoot(s, { ref: Gd.pileAt(s, 5, 5), x: 5, y: 5 }); s.events.length = 0; assert(Lo.takeLoot(s, p, box, 'bread', 1).ok && Gd.pileAt(s, 5, 5).inv.bread === 2 && s.ext[p].inv.bread === 1 && s.events.some((e) => e.t === 'pickup') && !s.events.some((e) => e.t === 'loot'), 'fenêtre de fouille : on se sert dans le tas, à l\'unité');
+  assert(G.interact(s, null, it) && !Gd.pileAt(s, 5, 5) && s.ext[p].inv.bread === 3 && s.ext[p].inv.sword_iron === 1 && s.items.length === 1 && s.items[0].owner === p && s.items[0].q === 80 && s.items[0].nm === 4 && !s.ext[p].inv.axe_iron, 'tout reprendre : rien de perdu, la hache forgée revient avec son nom');
+  const live = Lo.openLoot(s, { title: 'Chêne', items: { log: 3 }, x: 7, y: 7, live: true }); assert(Gd.pileAt(s, 7, 7).inv.log === 3 && Lo.takeLoot(s, p, live, 'log', 1).ok && Gd.pileAt(s, 7, 7).inv.log === 2 && Lo.takeLoot(s, p, live).empty && !Gd.pileAt(s, 7, 7) && Lo.closeLoot(s, live) === null, 'récolte : le bois est au sol dès l\'abattage, on se sert dedans');
+  const d = spawn(s, { gridX: 6, gridY: 5, bitFlags: FL.CIVIL, ageLife: 3, copper: 12 }); setNpc(s, d, { bitFlags: FL.CIVIL | FL.DEAD, copper: 12 }); s.ext[d] = { perks: [], traits: [], inv: { ale: 1 }, gear: { weapon: 'dagger_iron', armor: 'gambeson_wood' }, spells: {}, points: 0 };
+  it = G.findInteraction(s); assert(it && it.kind === 'search' && it.idx === d && Gd.heldWeapon(s, d) === 'dagger_iron', 'dépouille à fouiller, arme tombée près du corps ' + JSON.stringify(it));
+  const c0 = getNpc(s, p).copper; assert(/dague/.test(G.interact(s, null, it)) && s.ext[p].inv.dagger_iron === 1 && s.ext[p].inv.gambeson_wood === 1 && s.ext[p].inv.ale === 1 && getNpc(s, p).copper === c0 + 12 && s.ext[d].bare && !Gd.heldWeapon(s, d) && !Gd.findCorpse(s, getNpc(s, p)), 'le mort rend arme, armure, sac et bourse, une seule fois');
+  s.day = 10; Gd.dropAt(s, 20, 20, { log: 2, meat: 1 }); Gd.dropAt(s, 21, 20, { bread: 2, log: 1 }, { own: 1 }); Gd.dropAt(s, 22, 20, { bread: 1 }, { title: 'Dépouille de Aldric', keep: 1 });
+  s.day = 12; Gd.stepGroundDay(s); assert(!Gd.pileAt(s, 20, 20).inv.meat && Gd.pileAt(s, 20, 20).inv.log === 2 && !Gd.pileAt(s, 21, 20).inv.bread && !Gd.pileAt(s, 22, 20), 'deux jours dehors : les vivres sont gâtés');
+  s.day = 15; Gd.stepGroundDay(s); assert(!Gd.pileAt(s, 20, 20) && Gd.pileAt(s, 21, 20).inv.log === 1, 'cinq jours : le tas du monde s\'efface, celui du héros reste');
+  s.season = 1; Gd.dropAt(s, 23, 20, { meat: 2 }, { own: 1 }); s.day = 19; Gd.stepGroundDay(s); assert(Gd.pileAt(s, 23, 20).inv.meat === 2, 'le gel conserve'); s.season = 0;
+  Gd.dropAt(s, 24, 20, { relic: 1 }, { title: 'Dépouille de Bran', keep: 1 }); for (let i = 0; i < 130; i++) { s.day = 26 + (i >> 6); Gd.dropAt(s, 100 + i, 40, { stone: 1 + (i & 3) }, { own: i % 3 ? 1 : 0 }); }
+  s.day = 29; Gd.stepGroundDay(s); const G0 = Gd.groundOf(s); assert(G0.size === Gd.GROUND.CAP && Gd.pileAt(s, 24, 20) && Gd.pileAt(s, 101, 40) && Gd.pileAt(s, 229, 40) && !Gd.pileAt(s, 100, 40) && !Gd.pileAt(s, 103, 40), 'plafond : ' + G0.size + ' tas ; ceux du monde partent d\'abord, les plus vieux en tête, jamais la dépouille du héros');
+  const bytes = JSON.stringify(Gd.groundSave(s)).length; assert(bytes < 3200, 'plafond atteint : ' + bytes + ' octets dans la sauvegarde');
+  s.structures.push({ uid: 5, kind: 'drop', key: 'herb', n: 2, x: 30, y: 30, hp: 1, max: 1, dt: 0, broken: false }); assert(Gd.pileAt(s, 30, 30).inv.herb === 2 && s.structures[s.structures.length - 1].taken, 'ancien tas rangé dans les structures : repris au sol');
+  Gd.removePile(s, Gd.pileAt(s, 30, 30)); for (const q of [...G0.values()]) if (q.x >= 100) Gd.removePile(s, q);
+  s.items.push({ uid: 901, key: 'sword_steel', q: 70, stage: 1, xp: 2, patina: 1, mark: 3, owner: p }); V.dropItem(s, p, 'sword_steel');
+  const sv = await M.save.saveLocalTlv(s), bk = await M.save.loadLocalTlv(sv.bytes), b1 = Gd.pileAt(bk, 5, 5), b2 = Gd.pileAt(bk, 24, 20), b3 = Gd.pileAt(bk, 21, 20);
+  assert(b1 && b1.f.length === 1 && b1.f[0].q === 70 && b1.own === 1 && b2.title === 'Dépouille de Bran' && b2.keep === 1 && b3.inv.log === 1 && b3.d === 10 && Gd.groundOf(bk).size === Gd.groundOf(s).size, 'les objets au sol sont dans la sauvegarde');
+});
+await test('Habits et matières : régions des pièces, motifs et livrées par PNJ, armure à la teinte de son métal, matière lue dans le nom du matériau', async () => {
+  const C = await import(SRC + 'gfx_cloth.js'), S = await import(SRC + 'gfx_surface.js'), L = await import(SRC + 'npc_look.js'), R = await import(SRC + 'human_rig.js'), T = await import('./vendor/three.module.min.js');
+  // pièces .glb : mailles, matelassé et fourrure reçoivent leur matière au chargement, le reste ne bouge pas
+  const piece = (regs) => { const g = new T.BufferGeometry(); g.setAttribute('position', new T.BufferAttribute(new Float32Array(regs.length * 3), 3)); g.setAttribute('_region', new T.BufferAttribute(new Float32Array(regs), 1)); const sc = new T.Group(); sc.add(new T.Mesh(g)); return sc; };
+  const reg = (key, regs) => [...C.clothRegions(key, piece(regs)).children[0].geometry.getAttribute('_region').array].join();
+  assert(reg('hm_mail_f', [6, 3, 6]) === '11,3,11' && reg('hm_gambeson', [10, 3]) === '12,3' && reg('hm_cloak_fur', [10, 7]) === '13,7' && reg('hm_fur', [10]) === '13' && reg('hm_tunic', [5, 6, 10]) === '5,6,10', 'mailles, matelassé, fourrure : leur matière ; le reste intact');
+  // look : motif, galon, crasse et graine tirés de l'entityId ; pauvres rapiécés et crasseux ; gardes à la livrée de leur bourg
+  const npc = (i, o) => ({ entityId: i, faction: 1, bitFlags: FL.CIVIL, primaryDisc: 0, level: 3, ageLife: 3, bodyFat: 90, bodyFitness: 90, ...o }), pats = new Set(), trims = new Set();
+  for (let i = 1; i <= 300; i++) {
+    const a = L.deriveNpcLook(npc(i), { cls: i % 8 }); pats.add(Math.floor(a.pat)); trims.add(a.trim);
+    assert(a.trim && a.dirt >= 0 && a.dirt <= 1 && a.seed >= 0 && a.seed < 997 && a.pat >= 0 && a.pat < 5.01 && a.pat1 >= 0 && a.pat1 <= 2, 'étoffes du PNJ ' + i);
+    if (a.poor) assert(a.dirt >= 0.6 && (a.pat === 5 || a.pat === 0), 'pauvre : crasse et pièces rapportées');
+    if (a.over === 'robe') assert(a.pat > 4 && a.pat < 4.1, 'robe : galon au ras du sol');
+  }
+  assert(pats.size === 6 && trims.size >= 6, 'variété des motifs ' + pats.size + '/' + trims.size);
+  const g1 = L.deriveNpcLook(npc(11), { cls: 0, town: 2 }), g2 = L.deriveNpcLook(npc(12), { cls: 0, town: 2 }), liv = new Set();
+  for (let t = 0; t < 12; t++) liv.add(L.deriveNpcLook(npc(11), { cls: 0, town: t }).overCol);
+  assert(g1.role === 'guard' && g1.overCol === g2.overCol && g1.trim === g2.trim && (g1.pat === 3 || g1.pat > 4) && liv.size >= 3, 'gardes : même livrée dans un bourg, autre livrée ailleurs');
+  const me = { entityId: 1, faction: 0, bitFlags: FL.PLAYER }, steel = L.deriveNpcLook(me, { gear: { armor: 'mail_steel' } }), bronze = L.deriveNpcLook(me, { gear: { armor: 'plate_bronze' } });
+  assert(steel.armor === 2 && bronze.armor === 3 && steel.metal !== bronze.metal && L.deriveNpcLook(me, { gear: { armor: 'gambeson_wood' } }).armor === 1, 'armure portée : visible, à la teinte de son métal');
+  // style et teintes : un vec4 et 14 couleurs par PNJ, un seul programme pour tous les habits
+  const st = C.clothStyle({ pat: 4.325, pat1: 2, dirt: 3, seed: 500 }), d0 = C.clothStyle({});
+  assert(st.x === 4.325 && st.y === 2 && st.z === 1 && st.w > 0.5 && st.w < 0.51 && d0.x === 0 && d0.y === 0 && d0.z === 0.2, 'style : motif (ourlet en décimales), crasse bornée');
+  const t1 = R.humanTints(g1), m1 = C.createClothMaterial(t1, C.clothStyle(g1)), m2 = C.createClothMaterial(R.humanTints(steel), C.clothStyle(steel), true);
+  assert(t1.length === C.REGIONS && C.REGIONS === 14 && t1[11].getHex() === t1[6].getHex() && m1.customProgramCacheKey() === m2.customProgramCacheKey() && m1.userData.tint !== m2.userData.tint, '14 régions, mailles au métal porté, programme partagé');
+  const sh = { uniforms: {}, vertexShader: '#include <common>\n#include <begin_vertex>', fragmentShader: '#include <common>\n#include <color_fragment>\n#include <roughnessmap_fragment>\n#include <metalnessmap_fragment>\n#include <normal_fragment_maps>\n#include <opaque_fragment>' };
+  m1.onBeforeCompile(sh, {});
+  assert(sh.uniforms.uTint.value === t1 && sh.uniforms.uStyle.value === m1.userData.style && /vBP = position/.test(sh.vertexShader) && /uTint\[c_r\]/.test(sh.fragmentShader) && !/vWP\.xz \* 46/.test(sh.fragmentShader), 'détail dans la pose de repos : le motif suit le tissu (plus de grain du monde qui glisse)');
+  // objets, armes, bêtes : la matière vient du nom du matériau Grok (mot entier), sinon du nom des nœuds
+  for (const [nm, k] of [['wood_barrel', 'wood'], ['iron_hoop', 'metal'], ['int_chair_wood', 'wood'], ['mane_hair', 'fur'], ['eye_amber', 'eye'], ['grip_leather', 'leather'], ['blade_steel', 'metal'], ['wool_fleece', 'fur'], ['stone_rock', 'stone'], ['thatch_roof', 'straw'], ['sack_grain', 'cloth'], ['hide_pie', 'fur'], ['base_interior_mat', 'none']]) assert(S.surfaceOf(nm) === S.SURF[k], nm + ' -> ' + k);
+  assert(S.surfaceOf('mat_0', 'prop_cart/wheel_l') === S.SURF.wood && S.surfaceOf('iron_rim', 'prop_cart/wheel_l') === S.SURF.metal && S.surfaceOf('', '') === 0, 'matériau d\'abord, nœuds ensuite');
+  const beam = new T.Mesh(new T.BoxGeometry(0.2, 0.2, 3)), u = S.surfUniform(beam, 'iron_band', ''), w = S.surfUniform(beam, 'oak_plank', 'forge_anvil');
+  assert(u.x === S.SURF.metal && u.w === 1 && w.x === S.SURF.wood && w.y === 2 && w.w === 0, 'fil du bois le long de la pièce ; seul le fer brut rouille');
+  const am = await src('asset_manifest'), gm = await src('gfx_materials'), hr = await src('human_rig');
+  assert(/surfUniform\(/.test(am) && /SURFACE\.albedo/.test(gm) && /SURFACE\.eye/.test(gm) && /clothRegions\(key/.test(hr) && /createClothMaterial\(/.test(hr), 'branchements : manifeste, matériaux, humains riggés');
 });
 await test('Gestes et transitions : clips de la bibliothèque, passages de posture, coups selon force et zone, métiers, saluts, main sur la cible, bêtes, charrette', async () => {
   const THREE = await import('./vendor/three.module.min.js'), AL = await import(SRC + 'anim_lib.js'), AG = M.anim_graph, GE = M.gesture, AF = await import(SRC + 'anim_flow.js');
@@ -2391,6 +2471,43 @@ await test('Gestes et transitions : clips de la bibliothèque, passages de postu
   // branchements : les gestes passent par le moteur, pas par un clip posé d'un bloc
   const fxr = await src('fx_router'), ifx = await src('interact_fx'), nl = await src('npc_life');
   assert(/feedAnimFx\(app, ev, hooks\)/.test(fxr) && /playGesture\(app, pm, it, o, clip/.test(ifx) && /richClip\(base, a, i, s\.minute, u\.mood\)/.test(nl) && /stepAnimLive\(ctx, s, p, dt\)/.test(nl), 'combat, interactions, routine des PNJ');
+});
+await test('Harmonisation 81-83 : marcher jusqu\'à l\'objet, la main le saisit, fouiller à genoux, toute tenue finit, poser, noms du butin', async () => {
+  const THREE = await import('./vendor/three.module.min.js'), AL = await import(SRC + 'anim_lib.js'), AG = M.anim_graph, GE = M.gesture, AF = await import(SRC + 'anim_flow.js'), Gd = M.ground, GG = await import(SRC + 'gfx_ground.js'), I = await import(SRC + 'interact.js');
+  // quel geste : un objet seul se ramasse d'une main, un sac, un tas ou une dépouille se fouille à genoux, un buisson se cueille debout
+  const ag = (k, o) => GE.actGesture(k, o);
+  assert(ag('pickup', 'pickup')[0] === 'pickup' && ag('pickup', 'rummage')[0] === 'rummage' && ag('search', 'search')[0] === 'rummage' && ag('env', 'search')[0] === 'gather', 'ramasser, fouiller, cueillir');
+  assert(ag('search', 'search')[1] < 0 && ag('search', 'search')[3] < 1 && ag('pickup', 'pickup')[3] < 1, 'on s\'arrête à moins d\'un mètre de l\'objet');
+  const Ir = AL.libInfo('rummage'); assert(Ir && Ir.loop && Ir.parts.lo && Ir.parts.ar && Ir.parts.al && AG.poseOf('rummage') === 'kneel' && AG.transition('stand', 'kneel', (n) => !!AL.LIB[n])[0] === 'kneel_down', 'fouiller : une tenue à genoux, des deux mains');
+  // toute tenue finit : le passage « kneel_down » garde ses fondus courts, sinon il ne s'achevait jamais et le corps restait à genoux
+  assert(AG.fadeOf('kneel_down')[0] === 0.2 && AG.fadeOf('kneel_down')[1] === 0.34 && AG.fadeOf('kneel')[0] === 0.4 && AG.fadeOf('rummage')[0] === 0.4 && AG.fadeOf('chair_sit')[0] === 0.2 && AG.fadeOf('chair_eat')[0] === 0.4, 'un passage n\'a pas les fondus d\'une tenue');
+  const mk = () => {
+    const root = new THREE.Object3D(); for (const n of ['Hips', 'Spine', 'Chest', 'Neck', 'Head', 'UpperArm_L', 'LowerArm_L', 'Hand_L', 'UpperArm_R', 'LowerArm_R', 'Hand_R', 'UpperLeg_L', 'LowerLeg_L', 'Foot_L', 'UpperLeg_R', 'LowerLeg_R', 'Foot_R']) { const b = new THREE.Bone(); b.name = n; root.add(b); }
+    const F = AF.createFlow(root, [], 0.3), L = { root, mixer: new THREE.AnimationMixer(root), rec: new Map(), recs: [] }, u = { spd: 0, post: 0, lodNear: true }, mesh = { rotation: { y: 0 }, userData: u };
+    return { F, u, run: (t, dt, each) => { for (let k = 0; k < t / dt; k++) { if (each) each(); AF.flowStep(F, L, u, dt, mesh); L.mixer.update(dt); } } };
+  };
+  let held = 0;
+  for (const clip of Object.keys(AL.LIB)) { const C = AL.libInfo(clip); if (!(C.loop || C.hold) || C.src.tr) continue;
+    for (const dt of [1 / 60, 1 / 30, 0.1]) { const { F, u, run } = mk(); run(0.3, dt); if (!AF.flowPlay(F, u, clip, undefined, { for: 0.6 })) continue;
+      held++; run(6, dt); assert(!F.stance && !F.act && !F.busy, clip + ' ne finit pas (pas de ' + dt.toFixed(3) + ' s)'); } }
+  assert(held > 60, 'tenues essayées : ' + held);
+  { const { F, u, run } = mk(); run(0.3, 1 / 60); let open = true; AF.flowPlay(F, u, 'rummage', undefined, { for: 2.2 });
+    run(5, 1 / 60, () => { if (open && F.stance) AF.flowPlay(F, u, 'rummage', undefined, { for: 0.5 }); }); assert(F.stance && F.stance.D.name === 'rummage', 'fenêtre ouverte : il reste à genoux');
+    open = false; run(4, 1 / 60); assert(!F.stance && !F.act && !F.busy, 'fenêtre fermée : il se relève'); }
+  // l'objet pris reste au sol jusqu'à ce que la main le saisisse, puis part avec elle
+  const s = createWorldState(11); s.blocked = () => false; const p = spawn(s, { gridX: 5, gridY: 5, bitFlags: FL.PLAYER }); s.playerIdx = p;
+  const app = { ctx: { scene: new THREE.Scene() }, state: s }, id = 'p6,5'; Gd.dropAt(s, 6, 5, { sword_iron: 1 }); GG.stepGroundGfx(app, 0.016);
+  const R = app.ctx.gnd, o = R.objs.get(id); assert(o && o.parent === app.ctx.scene && GG.holdGround(app, 9, 9) === null, 'l\'épée est au sol');
+  const release = GG.holdGround(app, 6, 5), r = I.useWorldObject(s, p, { kind: 'pickup', x: 6, y: 5 }); assert(r.ok && r.text === '+ 1 épée de fer' && !Gd.pileAt(s, 6, 5), 'prise : ' + r.text);
+  for (let k = 0; k < 90; k++) GG.stepGroundGfx(app, 1 / 60); assert(R.objs.get(id) === o && o.parent === app.ctx.scene && Math.abs(o.position.y - o.userData.y) < 1e-6, 'le héros marche encore : elle n\'a pas bougé');
+  release(); GG.stepGroundGfx(app, 0.05); assert(o.position.y > o.userData.y + 0.05, 'la main la soulève'); for (let k = 0; k < 20; k++) GG.stepGroundGfx(app, 1 / 60); assert(!R.objs.has(id) && o.parent === null, 'puis elle disparaît');
+  Gd.dropAt(s, 6, 5, { bread: 1 }); GG.stepGroundGfx(app, 0.016); GG.holdGround(app, 6, 5); I.useWorldObject(s, p, { kind: 'pickup', x: 6, y: 5 }); for (let k = 0; k < 330; k++) GG.stepGroundGfx(app, 1 / 60); assert(!R.objs.has(id), 'geste perdu en route : rien ne reste au sol plus de cinq secondes');
+  assert(I.useWorldObject.lootText({ sword_iron: 1, log: 2 }) === '1 épée de fer, 2 bûches' && !/_/.test(I.useWorldObject.lootText({ helm_iron: 1, mail_iron: 1, ore_iron: 3 })), 'butin : les noms du Sac, pas les clés');
+  // branchements entre les trois fils
+  const ifx = await src('interact_fx'), al = await src('anim_live'), sc = await src('sim_core'), mn = await src('main');
+  assert(/holdGround\(app, it\.x, it\.y\)/.test(ifx) && /'rummage', 'loot_chest'/.test(ifx) && /keep: \(\) => app\.lootUi\.box === box/.test(ifx) && /stepGroundGfx\(app, dt\)/.test(ifx), 'interactions : tas tenu, fouille tant que la fenêtre est ouverte');
+  assert(/t === 'put_down'/.test(al) && /it\.kind === 'pickup' \|\| it\.kind === 'search'/.test(al) && /u\.onTouch = q\.touch/.test(al), 'gestes : poser, aller jusqu\'à l\'objet, la main déclenche la prise');
+  assert(/stepGroundDay\(s\)/.test(sc) && !/stepGroundDay|stepCart|stepAnimLive/.test(mn), 'les pas de simulation restent dans sim_core');
 });
 const ok = results.filter((r) => r[0]).length;
 const lines = results.map((r) => (r[0] ? '✅ ' : '❌ ') + r[1] + (r[2] ? '\n   ' + r[2] : ''));
