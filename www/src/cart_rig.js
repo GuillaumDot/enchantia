@@ -80,10 +80,10 @@ export function stepCart(ctx, o, c, dt, gy) {
   if (!Number.isFinite(U.yaw)) U.yaw = 0;
   if (hm) hm.userData.pull = tied ? 3 : 0; // elle tire : redit à chaque image, oublié en trois (beast_gait.js)
   if (tied) { // le timon reste à la croupe du cheval, l'essieu suit
-    const dx = hm.position.x - p.x, dz = hm.position.z - p.z, d = Math.hypot(dx, dz);
+    const mv = hm.userData.mv, hx = hm.position.x + (mv ? mv.vx * dt : 0), hz = hm.position.z + (mv ? mv.vz * dt : 0), dx = hx - p.x, dz = hz - p.z, d = Math.hypot(dx, dz); // le cheval n'avance qu'après elle dans l'image : on devance son pas
     if (d > 0.05) { let a = Math.atan2(dx, dz) - U.yaw; a = Math.atan2(Math.sin(a), Math.cos(a)); const lim = dt * (d > C.D * 0.6 ? 12 : 3.5); U.yaw += Math.max(-lim, Math.min(lim, a)); } // l'essieu ne glisse pas de côté ; demi-tour du cheval sur elle : elle pivote sans à-coup
     const f = (C.tie = Math.min(1, (C.tie || 0) + dt * 2.5)); // elle rejoint son cheval en douceur, puis le timon est rigide
-    p.x += (hm.position.x - Math.sin(U.yaw) * C.D - p.x) * f; p.z += (hm.position.z - Math.cos(U.yaw) * C.D - p.z) * f;
+    p.x += (hx - Math.sin(U.yaw) * C.D - p.x) * f; p.z += (hz - Math.cos(U.yaw) * C.D - p.z) * f;
   } else { // dételée, épave, ou cheval hors de vue : elle rejoint sa case
     C.tie = 0;
     p.x += (c.cx * 2 - p.x) * k; p.z += (c.cy * 2 - p.z) * k;

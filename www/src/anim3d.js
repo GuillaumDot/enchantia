@@ -172,12 +172,12 @@ function poseProcedural(dt, mesh, u, body) {
   if (pv[5]) pv[5].rotation.z = stepSpring(u.st, dt, mesh.position.x, mesh.position.z);
 }
 
-const LOCO = /^(idle|walk|limp|limp_injured)$/, STAY = /^(die|death_fall|prone|crouch|down)/;
+const LOCO = /^(idle|walk|limp|limp_injured)$/, STAY = /^(die|death_fall|prone|crouch|down)/, HURT = /^(hit|fall|slip)$/; // HURT : le recul d'un coup n'est pas une marche, on laisse le corps finir de chanceler
 function autoLocomotion(dt, mesh, u) { // marche en mouvement (u.spd : loco.js) ; PNJ à l'arrêt : clip de routine (u.act : npc_life) ou idle de métier
   u.it += dt;
   const npc = u.faction !== 0, has = (n) => (u.rig ? u.rig.has(n) : hasClip(n)), walking = /^(walk|limp)/.test(u.anim);
   if (u.actOn === 'wake' && u.it < 2.4) return; // on se relève avant de repartir
-  if (!LOCO.test(u.anim) && u.anim !== u.actOn) { if (STAY.test(u.anim) || u.t < (u.spd > 0.35 ? 0.4 : Math.max(2.5, u.rig && u.rig.busy ? u.t + u.rig.busy : 0))) return; u.actOn = null; } // coup reçu, réveil… : la marche reprend la main (héros compris)
+  if (!LOCO.test(u.anim) && u.anim !== u.actOn) { if (STAY.test(u.anim) || u.t < (u.spd > 0.35 ? (u.rig && u.rig.busy > 0.15 && HURT.test(u.anim) ? Math.min(1.1, u.t + u.rig.busy) : 0.4) : Math.max(2.5, u.rig && u.rig.busy ? u.t + u.rig.busy : 0))) return; u.actOn = null; } // coup reçu, réveil… : la marche reprend la main (héros compris)
   if (u.spd > 0.35) { if (!walking) { playAction(mesh, 'walk'); u.it = 0; u.actOn = null; } return; }
   if (u.spd > 0.12 || u.it < (walking ? 0.15 : 0.35)) return;
   let want = (npc && (u.act || (u.look && u.look.idle))) || 'idle';
