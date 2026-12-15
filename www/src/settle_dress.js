@@ -7,7 +7,7 @@ import { TC, hf, put, at, freeRect, fillRect, track } from './settle_grid.js';
 const NOTABLE = /temple|tavern|bathhouse|barracks/;
 export function dressTown(t, st, k) {
   if (t.kind === 'cross') return caravan(t, st);
-  for (const l of t.lots) l.tier = l.loc && NOTABLE.test(l.loc) ? 2 : t.kind === 'city' ? (l.d < 0.42 ? 2 : l.d < 0.78 ? 1 : 0) : l.d < 0.55 ? 1 : 0;
+  for (const l of t.lots) if (!k.plan) l.tier = l.loc && NOTABLE.test(l.loc) ? 2 : t.kind === 'city' ? (l.d < 0.42 ? 2 : l.d < 0.78 ? 1 : 0) : l.d < 0.55 ? 1 : 0;
   if (k.wall) faubourg(t, st, k);
   yards(t);
   farms(t, st, k);
