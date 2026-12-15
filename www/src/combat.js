@@ -100,15 +100,15 @@ export function execAction(s, actorIdx, act) {
   setNpc(s, t, { hp, actionAnim: 3 }); juice(s, crit);
   s.events.push({ t: 'hit', a: actorIdx, d: t, dmg, crit, part: act.part | 0, tick: s.tick });
   const lethal = hp === 0;
-  if (act.part >= 1) resolveDismemberment(s, t, act.part | 0, dmg, lethal); if (lethal) kill(s, t);
+  if (act.part >= 1) resolveDismemberment(s, t, act.part | 0, dmg, lethal); if (lethal) kill(s, t, actorIdx);
   return { ok: true, hit: true, dmg, crit, lethal };
 }
 
-function kill(s, t) {
+function kill(s, t, by) {
   const f = flags(s, t); setNpc(s, t, { bitFlags: (f & ~(FL.ALIVE | FL.COMBAT)) | FL.DEAD | (f & FL.BEAST ? FL.CARCASS : 0), actionAnim: 4, stateTimer: 0 });
   const n = getNpc(s, t, B), v = getCell(s.grid, n.gridX, n.gridY);
   if (s.settings.gore) setCell(s.grid, n.gridX, n.gridY, ((v & ~0xff000070) | (5 << 4) | (8 << 24)) >>> 0);
-  s.events.push({ t: 'death', idx: t, tick: s.tick });
+  s.events.push({ t: 'death', idx: t, by, tick: s.tick });
 }
 
 export function resolveDismemberment(s, targetIdx, part, dmg, lethal) {
@@ -198,7 +198,7 @@ export function runAiTurn(s, idx) {
   for (let guard = 0; best >= 0 && guard < 12; guard++) {
     const part = me.level > 8 && s.rng() < 0.3 ? 2 + ((s.rng() * 4) | 0) : 0, r = execAction(s, idx, { kind: 'attack', targetIdx: best, part });
     if (r.ok) { if (!(flags(s, best) & FL.ALIVE)) break; continue; }
-    if (r.reason !== 'range') break;
+    if (r.reason !== 'range' && r.reason !== 'sight') break;
     const t = getNpc(s, best, B), a = getNpc(s, idx, A), nx = a.gridX + Math.sign(t.gridX - a.gridX), ny = a.gridY + Math.sign(t.gridY - a.gridY);
     if (((getCell(s.grid, nx, ny) >> 20) & 1) && resolveDoorAction(s, idx, nx, ny, 'bash').ok) continue; // IA sapeur
     if (!execAction(s, idx, { kind: 'move', x: nx, y: ny }).ok) break;
