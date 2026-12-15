@@ -69,6 +69,13 @@ export function feedSoundEvents(app, ev, P) { // événements du cœur, après a
       }
       case 'scuffle': { const a = meshes.get(e.a + 1), d = meshes.get(e.d + 1); if (a && a.userData.beast) at('syn_bite', d, 0.8); else at('syn_swing', a, 0.6); break; }
       case 'miss': at('syn_swing', meshes.get(e.a + 1), 0.5); break;
+      case 'shove': at('syn_thud', meshes.get(e.d + 1), 0.9); break; // gestes du combat tactique (combat_env.js, combat_ai.js, fight_ai.js)
+      case 'throw': at('syn_swing', meshes.get(e.a + 1), 0.6, 1.3); at('syn_thud', meshes.get(e.d + 1), 0.5, 1.6); break;
+      case 'guard': at('syn_equip_metal', m, 0.5); break;
+      case 'stagger': at('syn_drop', m, 0.6); break;
+      case 'care': at('syn_bandage', meshes.get(e.a + 1), 0.8); break;
+      case 'ally_heal': at('syn_bandage', m, 0.8); break;
+      case 'rout': { const key = voiceKey(s, e.idx, 'pain'); if (key) at(key, m, 0.7); break; }
       case 'combat_start': P.playUi('syn_sting'); k++; break;
       case 'turn': if (e.player) { P.playUi('syn_turn'); k++; } break;
       case 'crafted': { const key = craftSound(e.out); if (key) { P.playUi(key); k++; } break; }

@@ -16,6 +16,8 @@ export function calcCrc32(bytes, len = bytes.length) {
   return (c ^ 0xFFFFFFFF) >>> 0;
 }
 
+// Champs d'ext les plus fréquents, écrits sous une lettre (~10 Ko de moins sur un monde habité) ; une sauvegarde sans alias se relit telle quelle.
+const ALIAS = { ageDays: 'A', hearth: 'H', house: 'U', home: 'O', work: 'W', traits: 'T', perks: 'P', spouse: 'S', town: 'N', lead: 'L', kind: 'K', points: 'Q', fam: 'F', den: 'D', grp: 'G', cls: 'C', age: 'Y', sex: 'X', wf: 'V', xp: 'Z' };
 function encode(s, seq) {
   const parts = [], dict = [], dIdx = new Map(), raw = [];
   const push = (tag, u8) => parts.push([tag, u8]);
@@ -47,6 +49,9 @@ function encode(s, seq) {
     if (rest.points === 0) delete rest.points; if (rest.xp === 0) delete rest.xp; if (rest.spells && !Object.keys(rest.spells).length) delete rest.spells; //  (monde entier habité : < 90 Ko)
     if (rest.den && rest.home && rest.den[0] === rest.home[0] && rest.den[1] === rest.home[1]) delete rest.home; // bête : foyer = tanière
     if (rest.gear && rest.gear.weapon === 'fists' && rest.gear.armor == null && Object.keys(rest.gear).length === 2) delete rest.gear;
+    else if (rest.gear && Object.keys(rest.gear).length === 2 && 'armor' in rest.gear && !/\|/.test(rest.gear.weapon + (rest.gear.armor || ''))) { rest.gw = rest.gear.weapon + '|' + (rest.gear.armor || ''); delete rest.gear; } // arme|armure : ~8 Ko de moins
+    for (const k of ['calm', 'rest', 'prov']) if (rest[k] <= s.tick) delete rest[k]; // délais échus : sans effet (toujours comparés à s.tick)
+    for (const k in ALIAS) if (k in rest && !(ALIAS[k] in rest)) { rest[ALIAS[k]] = rest[k]; delete rest[k]; } // noms de champs courts dans le fichier
     return rest;
   });
   const rv = new DataView(new ArrayBuffer(raw.length * 5)); // bruts 5 octets
@@ -84,6 +89,8 @@ function decode(bytes) {
     xp: fd.getUint8(b + 4), patina: fd.getUint8(b + 5), owner: fd.getInt16(b + 6, true), mark: fd.getUint32(b + 8, true) });
   const j = JSON.parse(new TextDecoder().decode(tags[T.JSON]));
   s.ext = j.ext.map((e) => (e ? { perks: [], traits: [], spells: {}, points: 0, xp: 0, gear: { weapon: 'fists', armor: null }, ...e, inv: {} } : undefined));
+  for (const e of s.ext) if (e) for (const k in ALIAS) if (ALIAS[k] in e) { e[k] = e[ALIAS[k]]; delete e[ALIAS[k]]; }
+  for (const e of s.ext) if (e && e.gw) { const [w, ar] = e.gw.split('|'); e.gear = { weapon: w, armor: ar || null }; delete e.gw; }
   for (const e of s.ext) if (e && e.den && !e.home) e.home = [e.den[0], e.den[1]];
   const dict = new TextDecoder().decode(tags[T.DICT]).split('\n'), rv = new DataView(tags[T.RAW].slice().buffer);
   for (let o = 0; o < rv.byteLength; o += 5) { const e = s.ext[rv.getUint16(o, true)]; if (e) e.inv[dict[rv.getUint8(o + 2)]] = rv.getUint16(o + 3, true); }

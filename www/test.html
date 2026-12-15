@@ -851,6 +851,7 @@ await test('Grand monde : 10 biomes, curiosités naturelles, bourgs des 4 régio
   const wf = F.featsIn(4242, -250, -250, 250, 250); let atSpot = 0; for (let i = t0; i < s.npcCount; i++) { const e = s.ext[i]; if (e.den && e.lead === -1 && wf.some((f) => Math.hypot(f.x - e.den[0], f.y - e.den[1]) <= f.r + 1)) atSpot++; }
   assert(atSpot >= 3 && s.npcCount <= 420, 'hardes et meutes aux points de rassemblement : ' + atSpot + ' / ' + s.npcCount + ' êtres');
   const sv = await M.save.saveLocalTlv(s), b = await M.save.loadLocalTlv(sv.bytes); assert(sv.size < 82000, 'sauvegarde du monde entier ' + sv.size + ' octets');
+  const rt = (e) => JSON.stringify(['gear', 'home', 'hearth', 'house', 'work', 'town', 'kind', 'lead', 'fam', 'den', 'cls', 'sex', 'traits'].map((k) => (e && e[k] !== undefined ? e[k] : null))); let same = 0; for (let i = 0; i < s.npcCount; i++) if (rt(s.ext[i]) === rt(b.ext[i])) same++; assert(same === s.npcCount && !('gw' in b.ext[1]) && !('H' in b.ext[1]), 'champs compactés (arme|armure, alias) relus à l\'identique : ' + same + '/' + s.npcCount);
   for (let i = 0; i < s.npcCount; i++) { const a = s.ext[i], c = b.ext[i]; if (!a) continue; assert(c.gear.weapon === a.gear.weapon && Array.isArray(c.perks) && c.points === a.points && (!a.home || (c.home[0] === a.home[0] && c.home[1] === a.home[1])), 'ext restauré ' + i); }
 });
 await test('Atelier : catalogue lisible, ingrédients manquants + où trouver, fabriquer en un tap', async () => {
@@ -1106,6 +1107,7 @@ await test('Sons manquants : synthèse sans fichier, voix du bétail et des enfa
   const got = [], P = { playAt: (k) => got.push(k), playUi: (k) => got.push(k) }, mesh = { position: { x: 0, z: 0 }, userData: {} }, app = { state: s, ctx: { entityMeshes: new Map([[s.playerIdx + 1, mesh], [cow + 1, { position: { x: 4, z: 4 }, userData: { beast: true, kind: 'cow' } }]]) } };
   const n = AE.feedSoundEvents(app, [{ t: 'equip', idx: s.playerIdx, key: 'helm_iron' }, { t: 'use', idx: s.playerIdx, key: 'bread' }, { t: 'placed', kind: 'harvest', sub: 'tree', x: 1, y: 1 }, { t: 'milestone' }, { t: 'camp_save' }, { t: 'season' }, { t: 'squad_order' }, { t: 'turn', player: true }, { t: 'turn', player: false }, { t: 'birth', idx: cow }, { t: 'hit' }], P);
   assert(n === 10 && got.join(' ') === 'syn_equip_metal syn_chew wood_break syn_thud syn_fanfare syn_save syn_season syn_whistle syn_turn syn_cow', 'événements : ' + got.join(' '));
+  got.length = 0; AE.feedSoundEvents(app, [{ t: 'shove', a: s.playerIdx, d: cow }, { t: 'guard', idx: s.playerIdx }, { t: 'care', a: s.playerIdx, d: s.playerIdx, k: 'heal' }, { t: 'stagger', idx: cow }, { t: 'throw', a: s.playerIdx, d: cow }], P); assert(got.join(' ') === 'syn_thud syn_equip_metal syn_bandage syn_drop syn_swing syn_thud', 'gestes du combat tactique : ' + got.join(' '));
   for (const k of got) assert(k === 'wood_break' || SY.SYNTH[k], 'clé jouable : ' + k);
 });
 await test('Animations vivantes : cadence calée sur la simulation, humeurs, allures des bêtes, décors qui réagissent, abord des murs', async () => {
