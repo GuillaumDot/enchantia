@@ -2544,7 +2544,7 @@ await test('Royaume : un roi qui tient le royaume, une armée payée par unités
   IR.realmChoose(s, cap, 'r_lend'); assert(R.dt === 14 && R.u[1].o === 0 && /14 cuivres/.test(IR.realmChoose(s, k, 'r_audience').text), 'avance de solde : dette de la couronne');
   const D = ER.drawsOf(s); assert(D.smith >= 0 && D.mage >= 0 && /lames/.test(ER.whyHere(s, D.smith).line) && /enseigne/.test(ER.whyHere(s, D.mage).line), 'le meilleur forgeron et le mage qui enseigne attirent du monde');
   const br = RE.realmBrief(s); assert(br.units.length && br.towns.length >= 10 && br.log.length && br.line, 'page Royaume');
-  if (HAS_DOM) { const el = document.createElement('div'); M.ui_realm.renderRealm(el, s); assert(/Trésor/.test(el.textContent) && /Garde royale/.test(el.textContent), 'page Royaume rendue'); }
+  if (HAS_DOM) { const el = document.createElement('div'); (await import(SRC + 'ui_realm.js')).renderRealm(el, s); assert(/Trésor/.test(el.textContent) && /Garde royale/.test(el.textContent), 'page Royaume rendue'); }
   const sv = await M.save.saveLocalTlv(s), s2 = await M.save.loadLocalTlv(sv.bytes);
   assert(JSON.stringify(s2.w.rk) === JSON.stringify(R) && JSON.stringify(s2.w.lv) === JSON.stringify(s.w.lv) && sv.size < 90000, 'royaume sauvegardé : ' + sv.size + ' octets');
 });

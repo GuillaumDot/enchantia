@@ -14,7 +14,8 @@ export function renderRealm(el, s) {
   const top = h('div', 'guide', el);
   h('h4', '', top, b.king >= 0 ? 'La couronne' : 'Le trône est vide');
   h('p', '', top, b.line);
-  h('p', '', top, `Trésor : ${c(b.treasury)}. ${b.taxFr[0].toUpperCase() + b.taxFr.slice(1)} : ${c(b.tithe)} levés hier, ${c(b.pay)} versés en solde.`);
+  const tx = b.taxFr[0].toUpperCase() + b.taxFr.slice(1);
+  h('p', '', top, `Trésor : ${c(b.treasury)}. ${b.tithe || b.pay ? `${tx} : ${c(b.tithe)} levés hier, ${c(b.pay)} versés en solde.` : tx + '.'}`);
   if (R && R.dt > 0) h('p', '', top, `La couronne te doit ${c(Math.ceil(R.dt))}.`);
   const army = h('div', 'guide', el); h('h4', '', army, 'L\'armée du roi');
   for (const u of b.units) h('span', u.unpaid ? 'chip on' : 'chip', army, `${u.name} : ${u.n} homme${u.n > 1 ? 's' : ''}${u.unpaid ? `, impayée depuis ${u.unpaid} j (${c(u.owed)})` : ''}${u.post ? ', en campagne' : ''}`);

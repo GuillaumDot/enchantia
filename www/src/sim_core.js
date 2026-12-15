@@ -29,7 +29,7 @@ import { useEnv } from './interact_env.js';
 import { healBodies } from './combat_body.js';
 import { chemStep } from './combat_chem.js';
 import { stepGroundDay } from './ground.js';
-import { installRealm, stepRealm } from './realm.js';
+import { installRealm, stepRealm, realmCheck } from './realm.js';
 
 const FL = MATH_CAPS.FLAGS, N = {};
 export const SIM = Object.freeze({ TICK_S: 0.1, TICKS_PER_MIN: 10, TICKS_PER_DAY: 14400, NPC_MAX: 600, SAVE_MAX: 90000 });
@@ -101,5 +101,6 @@ export function worldCheck(s) {
   }
   if (alive < 40) return 'île dépeuplée : ' + alive + ' vivants';
   if (s.events.length > 4096) return 'file d\'événements non vidée : ' + s.events.length;
+  const rk = s.w && s.w.rk ? realmCheck(s) : ''; if (rk) return 'royaume : ' + rk;
   return '';
 }
