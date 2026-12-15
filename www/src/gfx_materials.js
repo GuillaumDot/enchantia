@@ -2,6 +2,7 @@
 import * as THREE from '../vendor/three.module.min.js';
 import { getTerrainAtlas, makeRadialTexture, makeWaterNormal } from './gfx_textures.js';
 import { DETAIL } from './gfx_grade.js';
+import { SURFACE } from './gfx_surface.js';
 
 export const SURF_MAP = 64; // fenêtre de cases encodée dans uSurfMap (≥ viewCells Tier 2)
 const surfData = new Uint8Array(SURF_MAP * SURF_MAP * 4);
@@ -70,15 +71,15 @@ function hook(shader, extra) {
 }
 
 export function patchDarkDioramaMaterial(material, opts = {}) {
-  const { sway = false, rimLight = false, windows = false, dither = sway, build = false } = opts; // dither=false : herbes basses jamais tramées
+  const { sway = false, rimLight = false, windows = false, dither = sway, build = false, grain = true, surf = null } = opts; // dither=false : herbes basses jamais tramées ; grain=false : habits (gfx_cloth) ; surf : matière d'un .glb (gfx_surface)
   material.onBeforeCompile = (shader) => {
-    hook(shader);
-    let vs = shader.vertexShader.replace('#include <project_vertex>', '#include <project_vertex>\n' + V_WORLD);
+    hook(shader, surf ? { uSurf: { value: surf } } : null);
+    let vs = (surf ? SURFACE.pars : '') + shader.vertexShader.replace('#include <project_vertex>', '#include <project_vertex>\n' + V_WORLD + (surf ? SURFACE.vert : ''));
     if (sway) vs = vs.replace('#include <begin_vertex>', '#include <begin_vertex>\n' + V_SWAY);
     shader.vertexShader = vs;
-    let fs = shader.fragmentShader.replace('#include <color_fragment>', '#include <color_fragment>\n' + DETAIL.grain + (rimLight || sway ? '' : DETAIL.foot) + (build ? DETAIL.build : '') + F_WEATHER); // après vColor : neige visible sur les glb à couleurs de sommets
+    let fs = shader.fragmentShader.replace('#include <color_fragment>', '#include <color_fragment>\n' + (surf ? SURFACE.albedo : grain ? DETAIL.grain : '') + (rimLight || sway ? '' : DETAIL.foot) + (build ? DETAIL.build : '') + F_WEATHER); // après vColor : neige visible sur les glb à couleurs de sommets
     if (fs.includes('#include <roughnessmap_fragment>')) {
-      fs = fs.replace('#include <roughnessmap_fragment>', `#include <roughnessmap_fragment>\nroughnessFactor = mix(roughnessFactor, ${rimLight ? '.62' : '.22'}, _wet) * (1. - _snow * .3);`); // personnages : mouillés mais jamais vitreux
+      fs = fs.replace('#include <roughnessmap_fragment>', `#include <roughnessmap_fragment>\n${surf ? SURFACE.rough : ''}roughnessFactor = mix(roughnessFactor, ${rimLight ? '.62' : '.22'}, _wet) * (1. - _snow * .3);`); // personnages : mouillés mais jamais vitreux
     }
     // Opacité : le décor reste plein partout, sauf une lucarne nette autour du héros quand il passe derrière (trame ordonnée 4x4, stable,
     // au lieu du bruit qui fourmillait) et ce qui frôle la caméra. Feuillage : lucarne large ; murs, toits, mobilier ('hole') : serrée.
@@ -93,10 +94,11 @@ export function patchDarkDioramaMaterial(material, opts = {}) {
       float _win = step(.38, _g.x) * step(_g.x, .62) * step(.35, _g.y) * step(_g.y, .7) * step(.3, abs(vWN.x) + abs(vWN.z));
       outgoingLight += vec3(1., .61, .23) * _win * uWindowGlow * step(.55, h21(floor(_f * .5) + floor(vWP.xz)));
     }\n`;
+    if (surf) tail += (rimLight ? SURFACE.actor : '') + SURFACE.eye;
     if (tail) fs = fs.replace('#include <opaque_fragment>', tail + '#include <opaque_fragment>');
-    shader.fragmentShader = fs;
+    shader.fragmentShader = (surf ? SURFACE.pars : '') + fs;
   };
-  material.customProgramCacheKey = () => `dd${+sway}${+rimLight}${+windows}${dither === 'hole' ? 2 : +dither}${+build}`;
+  material.customProgramCacheKey = () => `dd${+sway}${+rimLight}${+windows}${dither === 'hole' ? 2 : +dither}${+build}${grain ? '' : 'g'}${surf ? 's' : ''}`;
   material.userData.darkDiorama = true;
   return material;
 }

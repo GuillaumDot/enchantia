@@ -2,6 +2,7 @@
 import * as THREE from '../vendor/three.module.min.js';
 import { GLTFLoader } from '../vendor/GLTFLoader.js';
 import { patchDarkDioramaMaterial } from './gfx_materials.js';
+import { surfUniform } from './gfx_surface.js';
 import { buildFallbackAsset } from './gfx_props.js';
 import { rigBeastGlb } from './beast_quad.js';
 import { patchSegWave, stillDriver } from './beast_still.js';
@@ -13,7 +14,7 @@ const HM_PIECES = ('hood cowl kettle nasal horned skullcap fur cap straw circlet
   + 'tunic vest tabard apron robe rags gambeson mail pauldrons_leather plate pauldrons_plate greaves gloves cloak cloak_fur quiver pack bigpack basket satchel bedroll '
   + 'tool_staff tool_hammer tool_hoe tool_lantern tool_dagger tool_mace tool_stick gambeson_f mail_f robe_f').split(' '); // 52 pièces hm_* (+ _lod1)
 const NO_FALLBACK = new Set(['beast', 'flora', 'human', 'piece']); // pas de cube gris : l'appelant garde son repli procédural
-const SHARED = {}; // atlas de feuilles partagé (GLTFLoader en crée un par .glb)
+const SHARED = {}, SURF_CAT = /^(common|set|interactive|gear|armor|prosthetic|beast|ambient)$/; // atlas de feuilles partagé (GLTFLoader en crée un par .glb)
 // cat : common (InstancedMesh) | set (décor) | building (* toit escamotable) | interactive | gear | armor | prosthetic | beast | ambient | flora | human | piece
 export const ASSET_MANIFEST = Object.freeze({
   tree_pine: E('avramania', 'common'), rock_large: E('avramania', 'common'), prop_barrel: E('avramania', 'common'), prop_crate: E('avramania', 'common'),
@@ -68,11 +69,12 @@ export function applyDarkDioramaRecipe(root, opts = {}) { // Vertex AO, x0.55, r
       const metal = !soft && (opts.metal || /metal|iron|steel|blade|mail|plate/i.test(m.name + ' ' + path));
       const s = m.isMeshStandardMaterial ? m : new THREE.MeshStandardMaterial({ map: m.map || null, color: m.color ? m.color.clone() : 0xffffff });
       if (o.geometry.getAttribute('color')) s.vertexColors = true;
-      s.color.multiplyScalar(0.55); s.roughness = metal ? 0.42 : 0.88; s.metalness = metal ? 0.85 : 0.12;
+      s.color.multiplyScalar(opts.cat === 'beast' ? 0.78 : 0.55); s.roughness = metal ? 0.42 : 0.88; s.metalness = metal ? 0.85 : 0.12;
       if (/roof_detachable/i.test(path)) s.transparent = true;
       if (s.map && s.map.name === 'veg_leaf_atlas') s.map = SHARED.leaf || (SHARED.leaf = s.map);
       const rigged = opts.cat === 'human' || opts.cat === 'piece'; // vêtements skinnés : pas de vent d'arbre (la cape suit l'os Cape)
-      patchDarkDioramaMaterial(s, { sway: !rigged && (!!opts.sway || /leaf|leaves|banner|cloth|cape/i.test(path)), rimLight: !!opts.rim || opts.cat === 'beast', build: opts.cat === 'building', dither: rigged || opts.cat === 'beast' ? false : !rigged && (!!opts.sway || /leaf|leaves|banner|cloth|cape/i.test(path)) ? true : 'hole' }); // bêtes = acteurs : rim discret, pas de reflet vitreux
+      const sway = !rigged && (!!opts.sway || /leaf|leaves|banner|cloth|cape/i.test(path)), surf = !sway && SURF_CAT.test(opts.cat) ? surfUniform(o, m.name, path) : null; // objets, armes, bêtes : matière lue dans le nom (gfx_surface.js)
+      patchDarkDioramaMaterial(s, { sway, surf, rimLight: !!opts.rim || opts.cat === 'beast', build: opts.cat === 'building', dither: rigged || opts.cat === 'beast' ? false : sway ? true : 'hole' }); // bêtes = acteurs : rim discret, pas de reflet vitreux
       if (Array.isArray(o.material)) o.material[i] = s; else o.material = s;
     });
     if (o.isSkinnedMesh) root.userData.skinned = true; // Base Mesh futur : AnimationMixer branché par anim3d

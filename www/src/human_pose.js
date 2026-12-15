@@ -53,7 +53,7 @@ function tilt(P, n, axis, a) { const b = P.b[n]; if (!b || !a) return; mark(P, n
 export function postPose(R, L, u, dt) {
   const P = L.pose || initPose(L, u); undo(P); P.t += dt;
   const walking = R.fu === 'walk' || R.lo === 'walk_cycle' || R.lo === 'limp_injured';
-  const k = walking ? strideK(u.spd || 0) : 1;
+  const k = walking ? R.strideK || strideK(u.spd || 0) : 1; // la course a son propre clip (anim_flow.js) : la foulée de marche n'y est plus étirée
   if (k > 1.01) for (const n of SWING) amplify(P, n, n.indexOf('Arm') > 0 ? 1 + (k - 1) * 1.4 : k);
   const idle = !R.fu && !walking && GROUNDED.test(R.lo || ''), t = P.t, sd = P.sd;
   if (idle && u.lodNear !== false) { // respiration (buste), transfert de poids lent (colonne), bras qui pendent sans être figés

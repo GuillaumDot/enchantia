@@ -6,6 +6,7 @@
 import { MATH_CAPS, LOCATIONS } from './data_world.js';
 import { getNpc, setNpc, nextItemUid } from './state.js';
 import { nameOf } from './interact_npc.js';
+import { dropAt } from './ground.js';
 import { startLife } from './hero_start.js';
 
 const FL = MATH_CAPS.FLAGS, N = {}, O = {};
@@ -42,7 +43,7 @@ export function bury(s, dead, ev) {
   L.push(rec); if (L.length > 12) L.shift();
   const inv = {}; for (const k in e.inv) if (e.inv[k] > 0) inv[k] = e.inv[k];
   if (n.copper > 0) inv.copper = n.copper;
-  if (Object.keys(inv).length) s.structures.push({ uid: nextItemUid(s), kind: 'drop', key: 'pile', n: 1, inv, title: 'Dépouille de ' + name, x: n.gridX, y: n.gridY, hp: 1, max: 1, dt: 0, broken: false });
+  dropAt(s, n.gridX, n.gridY, inv, { title: 'Dépouille de ' + name, keep: 1 }); // ses biens l'attendent là, tant qu'on ne les a pas repris (ground.js)
   let gx = n.gridX, gy = n.gridY; // la pierre se dresse à côté du corps, sur une case libre
   for (const [dx, dy] of [[0, -1], [1, 0], [-1, 0], [0, 1]]) if (s.blocked && !s.blocked(gx + dx, gy + dy)) { gx += dx; gy += dy; break; }
   s.structures.push({ uid: nextItemUid(s), kind: 'grave', x: gx, y: gy, text: epitaph(rec), hp: 1, max: 1, dt: 0, broken: false });

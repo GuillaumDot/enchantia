@@ -74,7 +74,7 @@ export function feedBodyFx(app, ev) {
       case 'sever': case 'prosthetic': sync(app, e.idx); if (e.t === 'prosthetic' && e.idx === s.playerIdx) toast(app, `Prothèse ajustée : ${LIMB_FR[e.limb]}`); k++; break;
       case 'disarm': say(e.idx, 'signal', 'Désarmé'); ctx.needsResync = true; break;
       case 'daze': say(e.idx, 'signal', 'Sonné'); break;
-      case 'fall': case 'slip': say(e.idx, 'signal', e.t === 'slip' ? 'Glisse' : 'À terre'); { const m = M.get(e.idx + 1); if (m) playAction(m, 'hit'); } break;
+      case 'fall': case 'slip': say(e.idx, 'signal', e.t === 'slip' ? 'Glisse' : 'À terre'); { const m = M.get(e.idx + 1); if (m) playAction(m, m.userData.rig && m.userData.rig.flow ? e.t : 'hit'); } break; // humain riggé : il tombe pour de bon, puis se relève
       case 'gash': say(e.idx, 'bleed', 'Saigne'); break;
       case 'pain': { const m = say(e.idx, e.why === 'bleed' ? 'bleed' : 'damage', `−${e.dmg}`); if (m && e.why !== 'bleed') spawnParticles(ctx.vfx, 'fire', m.position.x, m.position.y + 0.8, m.position.z, 6, 0.4, 1.4); break; }
       case 'behead': if (gore >= 2) say(e.idx, 'sever', 'Décapité'); sync(app, e.idx); break;
