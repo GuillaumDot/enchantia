@@ -14,10 +14,10 @@ const ROLE_F = { scout: 'Éclaireuse', scholar: 'Érudite', priest: 'Prêtresse'
 const roleFr = (s, i, n) => { const r = roleOf(s, i, n); return (personOf(s, i).sex && ROLE_F[r]) || ROLE_FR[r] || ''; };
 const CSS = `.dlg{position:fixed;left:50%;bottom:max(14px,env(safe-area-inset-bottom));transform:translate(-50%,12px);opacity:0;width:min(600px,70vw);z-index:30;
 background:linear-gradient(#1a130cd0,#0c0906e6),url(./ui/ui_bg_dialog_parchment.webp) 0 0/128px repeat;background-clip:padding-box;border:16px solid transparent;border-image:url(./ui/ui_frame_dialog.webp) 32/16px stretch;border-radius:0;box-shadow:0 8px 28px #000d;color:#f3e2c0;
-font:15px Georgia,serif;padding:4px 8px 4px;transition:opacity .2s,transform .2s;pointer-events:auto;max-height:62vh;display:flex;flex-direction:column}.dlg.on{opacity:1;transform:translate(-50%,0)}.dlg:not(.on){pointer-events:none}.dlg[hidden]{display:none}
+font:15px Georgia,serif;padding:4px 8px 4px;transition:opacity .2s,transform .2s;pointer-events:auto;max-height:70vh;display:flex;flex-direction:column}.dlg.on{opacity:1;transform:translate(-50%,0)}.dlg:not(.on){pointer-events:none}.dlg[hidden]{display:none}
 .dlg h4{margin:0 0 4px;font-size:16px;color:#f0c060;letter-spacing:.5px}.dlg h4 img{width:22px;height:22px;vertical-align:-5px;margin-right:6px}.dlg h4 small{color:#a8926e;font-weight:normal;margin-left:8px;font-size:13px}
-.dlg h4 em{float:right;font-style:normal;font-size:13px;color:#d8a850}.dlg p{margin:0 0 8px;min-height:2.6em;line-height:1.35;flex:0 1 auto;overflow-y:auto}
-.dlg .ch{display:flex;flex-wrap:wrap;gap:6px;overflow-y:auto;flex:0 0 auto;max-height:60%}
+.dlg h4 em{float:right;font-style:normal;font-size:13px;color:#d8a850}.dlg p{margin:0 0 8px;min-height:2.6em;line-height:1.35;flex:0 0 auto;max-height:24vh;overflow-y:auto}
+.dlg .ch{display:flex;flex-wrap:wrap;gap:6px;overflow-y:auto;flex:0 1 auto;min-height:0}
 .dlg button{flex:1 1 30%;min-width:150px;min-height:40px;border-radius:6px;border:1px solid #6a5236;background:#1e160f;color:#e8d4b0;font:14px Georgia,serif;text-align:left;padding:4px 10px}
 .dlg button:active,.dlg button:hover{border-color:#f0c060;background:#3a2c1c}.dlg button[disabled]{opacity:.4}.dlg button b{color:#c9873a;margin-right:6px}`;
 
