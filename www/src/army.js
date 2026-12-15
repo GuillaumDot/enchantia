@@ -11,7 +11,7 @@ import { CROWN, alive, chronicle, crownPay, spawnSubject, manor, freeAt } from '
 
 const FL = MATH_CAPS.FLAGS, N = {}, K = {};
 // pay / cap : solde du soldat et du capitaine (cuivres par jour) ; mutiny / desert : jours sans solde avant la colère et les départs.
-export const ARMY = Object.freeze({ pay: 4, cap: 7, mutiny: 4, desert: 6, post: 2, reach: 70 });
+export const ARMY = Object.freeze({ pay: 3, cap: 6, mutiny: 4, desert: 6, post: 3, reach: 70 });
 const place = (id) => (id >= 100 ? SITES[id - 100] : SETTLEMENTS[id]) || null;
 const of = (id) => { const n = (place(id) || {}).name || 'la campagne'; return n.startsWith('Les ') ? 'des ' + n.slice(4) : n.startsWith('Le ') ? 'du ' + n.slice(3) : 'de ' + n; };
 export const unitName = (R, uid) => { const u = R.u[uid]; return !u ? '' : u.r ? 'Garde royale' : (place(u.t) || {}).kind === 'city' ? 'Guet ' + of(u.t) : 'Garnison ' + of(u.t); };

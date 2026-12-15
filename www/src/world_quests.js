@@ -72,6 +72,7 @@ function detect(s, T, sc, R) {
 
 // Tous les besoins du jour (mis en cache jusqu'au lendemain), ou ceux d'un seul bourg.
 export function needsOf(s, town) {
+  if (!s.w || !s.w.eco) return []; // monde sans bourgs vivants (tests unitaires) : pas de besoins
   const wt = s.wt || (s.wt = {});
   if (!wt.nd || wt.nd.d !== s.day) {
     const sc = scan(s), R = s.w && s.w.rk, list = [];

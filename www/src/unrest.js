@@ -16,7 +16,7 @@ import { ARMY } from './army.js';
 import { tradeOf, lvOf } from './livelihood.js';
 
 const FL = MATH_CAPS.FLAGS, N = {}, TOWNS = SETTLEMENTS.filter((t) => t.r > 0);
-export const UNREST = Object.freeze({ murmur: 45, strike: 3, calm: 25, crush: 14, agents: 3, coup: 100, spy: 20 });
+export const UNREST = Object.freeze({ murmur: 48, strike: 3, calm: 30, quiet: 12, crush: 14, agents: 3, coup: 100, spy: 20 });
 export const PLOT_FR = Object.freeze(['', 'la guilde des marchands', 'la troupe impayée', 'les Écorcheurs']);
 export const GRIEF_FR = Object.freeze({ hunger: 'la faim', cold: 'le froid, faute de bois', tithe: 'la dîme du roi', wages: 'les gages impayés', beggars: 'la misère sur la place',
   danger: 'une menace aux portes', garrison: 'une garnison sans solde', crushed: 'la répression', stalls: 'des étals vides' });
@@ -56,9 +56,10 @@ export function stepUnrestDay(s, R, ctx, might, ro) {
     if (u[1] && u[2] === 1 && !alive(s, u[3])) { u[1] = 0; u[2] = 0; } // le meneur est mort : la guilde se tait
     if (u[2] === 2) { if (!ctx.unpaid[id]) { u[1] = 0; u[2] = 0; chronicle(s, R, 'mutiny_end', id); } continue; }
     if (ctx.unpaid[id] >= ARMY.mutiny && !u[1]) { u[1] = 1; u[2] = 2; u[3] = -1; u[4] = s.day; chronicle(s, R, 'mutiny', id); crisis(s, 'mutiny', id); continue; }
-    if (!u[1] && u[0] >= UNREST.murmur && (ctx.merch[id] | 0) >= 2) { u[1] = 1; u[2] = 1; u[3] = richest(s, id, ['merchant', 'innkeeper']); u[4] = s.day; chronicle(s, R, 'guild', id); continue; }
+    const tithe = (g.find((x) => x[0] === 'tithe') || [0, 0])[1]; // les marchands sentent la dîme deux fois : c'est leur argent
+    if (!u[1] && u[0] + tithe >= UNREST.murmur && (ctx.merch[id] | 0) >= 2 && (!u[4] || s.day - u[4] >= UNREST.quiet)) { u[1] = 1; u[2] = 1; u[3] = richest(s, id, ['merchant', 'innkeeper']); u[4] = s.day; chronicle(s, R, 'guild', id); continue; } // après la geôle ou la victoire, la guilde se tient coite un temps
     if (u[2] !== 1) continue;
-    if (u[0] < UNREST.calm) { u[1] = 0; u[2] = 0; chronicle(s, R, 'guild_end', id); continue; }
+    if (u[0] + tithe < UNREST.calm) { u[1] = 0; u[2] = 0; chronicle(s, R, 'guild_end', id); continue; }
     if (u[1] === 1 && s.day - u[4] >= UNREST.strike && ctx.held[id]) { u[1] = 2; u[4] = s.day; chronicle(s, R, 'strike', id); crisis(s, 'tax_revolt', id); }
     if (u[1] === 2) { strike[id] = 1; if (s.day - u[4] >= 2) judge(s, R, id, u, might, ro); }
   }
@@ -87,6 +88,7 @@ export function stepPlotDay(s, R, might, ro, capAnger, beggars) {
   if (ec[0] >= UNREST.spy && ec.length - 1 < UNREST.agents && beggars.length) { const i = beggars[(s.day + ec.length) % beggars.length]; if (s.ext[i].plot === undefined) { s.ext[i].plot = 'ec'; ec.push(i); s.events.push({ t: 'plot', kind: 3, idx: i, town: CROWN.seat, tick: s.tick }); } }
   if (ec[0] < UNREST.coup) return ec[0];
   if (royal >= 2 && !unpaid) { chronicle(s, R, 'coup_foiled', CROWN.seat); for (const i of ec.slice(1)) expose(s, R, i); R.ec = [0]; return 0; }
+  if (R.c < 60) { ec[0] = UNREST.coup - 10; return 0; } // un trésor vide ne vaut pas le risque : ils attendent qu'il se remplisse
   const loot = crownPay(s, R, Math.floor(R.c * 0.4)), b = getNpc(s, boss, N); setNpc(s, boss, { copper: b.copper + loot });
   chronicle(s, R, 'treasury_robbed', CROWN.seat); crisis(s, 'theft', CROWN.seat); ec[0] = 30;
   return loot;

@@ -19,11 +19,18 @@ globalThis.__ENCHANTIA_TEST__ = true;
 const SRC = './src/';
 const CORE = ['state', 'biome', 'biome_feat', 'settle_feat', 'settle_camps', 'grid', 'data_world', 'data_gear', 'progression', 'combat', 'crafting', 'building', 'ecology', 'domain', 'explore', 'family', 'locations', 'life', 'settlement', 'settle_grid', 'settle_dress', 'settle_sites', 'settle_plan', 'settle_urban', 'town_life', 'town_solid', 'interiors', 'doors', 'collide', 'crowd', 'road_marks', 'hero_traits', 'hints', 'audio_macro', 'combat_body', 'combat_react', 'combat_chem', 'repute', 'justice', 'household', 'fief', 'ashes', 'society'];
 CORE.push('climate', 'tracks', 'economy', 'caravan', 'fire', 'entropy', 'money', 'world_tick', 'interact_world'); // monde vivant : climat, traces, économie, attelages, feu, entropie, monnaie (world_tick.js)
+CORE.push('livelihood', 'crown', 'army', 'unrest', 'world_quests', 'realm'); // royaume : métiers, couronne, armée, colère et complots, quêtes nées du monde
 const ALL = [...CORE, 'room_use', 'gfx_interior', 'gfx_town', 'gfx_road_marks', 'gfx_feat', 'main', 'sim_worker', 'lan', 'save', 'native_bridge', 'render3d', 'anim3d', 'ui_hud', 'ui_menus', 'ui_views', 'bridge_pvp',
   'gfx_textures', 'gfx_materials', 'gfx_lighting', 'gfx_postfx', 'gfx_camera', 'gfx_cam_follow', 'gfx_title', 'gfx_props', 'asset_manifest', 'vfx3d', 'vfx_physics', 'vfx_text', 'fx_router', 'anim_blend', 'beast_gait', 'life_anim', 'gfx_decor', 'audio', 'gfx_perf', 'input_move', 'gameplay', 'npc_look', 'gfx_human', 'gfx_flora', 'gfx_flora_bake', 'gfx_atmos', 'audio_amb', 'human_rig', 'human_anim', 'combat_flow', 'ui_combat', 'combat_guard', 'gfx_fire', 'interact', 'interact_fx', 'ui_dialog', 'loco', 'inventory', 'ui_inventory', 'ui_icons', 'craft_book', 'ui_craft', 'npc_routine', 'npc_barks', 'npc_life', 'map_data', 'ui_map', 'ui_compass', 'ui_inv_doll', 'ui_inv_drag', 'interact_env', 'camp', 'loot', 'ui_loot', 'interact_npc', 'interact_beast', 'tap_pick', 'human_pose', 'beast_quad', 'threat', 'threat_fx', 'ui_attack', 'squad', 'ui_squad', 'npc_path', 'wild_life', 'signpost',
   'herd', 'beast_still', 'rig_child', 'gfx_build', 'vfx_weather', 'ui_status', 'quest_fx', 'audio_loc', 'audio_weather', 'audio_fx', 'quest_data', 'quests', 'ui_quests', 'ui_icons_gear', 'ui_icons_goods', 'ui_sheet', 'beast_mood', 'eco_hunt', 'needs', 'npc_bonds', 'npc_react', 'life_fx', 'audio_synth', 'audio_synth_fx', 'audio_life', 'audio_events', 'gfx_grade', 'combat_env', 'combat_ai', 'ui_tactics', 'relations', 'fight_ai', 'hero_start', 'ui_create', 'sim_core', 'gfx_passes', 'intro', 'ui_system', 'body', 'rest', 'dynasty', 'ui_body', 'ui_dynasty', 'combat_fx', 'ui_anatomy', 'interact_social', 'ui_society', 'ui_fief'];
 ALL.push('world_fx', 'gfx_world');
 const EXPORTS = {
+  livelihood: 'TRADES POOR lvOf tradeOf tradeName tradeRuns wageDue wagePay providerOf potOf recover stepLivelihoodDay tradeLine',
+  crown: 'CROWN TAX_FR alive realmOf chronicle manor freeAt spawnSubject crownKing kingMight kingOf levyTithe crownPay stepCrownDay crownLine',
+  army: 'ARMY unitName installArmy rosters heldTowns armyCost payArmy desert recruit guardFrom stepArmyDay armyAt unitOf',
+  unrest: 'UNREST PLOT_FR GRIEF_FR unrestOf grievances stepUnrestDay stepPlotDay expose plotRole',
+  world_quests: 'NEED registerNeedSource needsOf needLive needOffer questPay',
+  realm: 'CHRON_FR installRealm stepRealm civicOf realmBrief realmLine realmCheck',
   climate: 'CLIMATE PHASE_FR WIND_FR worldOf transientOf airTemp windOf seasonPhase winterLook frozen iceAt groundHolds tempAt stepClimateHour stepClimateDay', tracks: 'TRACKS TRACK_FR leaveTrack stepFooting readTracks trackText eachTrack stepTrackers', economy: 'GOODS GOOD_FR census townOf stockOf goodPrice marketValue stockShop townMeal townPay townWage stepEconomyDay stepEconomyEvening marketReport', caravan: 'CARAVAN cartsOf cartAt populateCarts stepCarts stepCartsDay', fire: 'FIRE igniteCell burningAt igniteLot blazeNear eachBlaze crisisFire douse stepFire stepFireHour', entropy: 'ENTROPY WEAR_FR lotKey wearOf stageOf ownsLot addWear lotNear deedPrice buyDeed repairLot buildRule stepEntropyDay', money: 'COIN purseOf coinGrams coinText jingles changeCoins', world_tick: 'installWorld crisisHit stepWorld feltTemp worldBrief', interact_world: 'findWorldAction useWorld', world_fx: 'worldToast feedWorldFx renderAlmanac', gfx_world: 'stepWorldGfx',
   main: 'appState startGame resumeFromSleep pauseGpuForMenu', sim_worker: 'genMacroWorld stepOffscreenLod1',
   state: 'createWorldState getNpc setNpc dispatchIntent getRenderSnapshot drainSimEvents recordWeaponUse recordSpellUse createPrng hash2D nextItemUid NPC_STRIDE_64',
@@ -92,7 +99,7 @@ const EXPORTS = {
   town_solid: 'townSolid', collide: 'solidAt occupantAt blockedAt installCollide swapAfterStep nudge pathTo', crowd: 'canYield sideStep swapPlaces makeWay detour politeStep',
   herd: 'HERD_KINDS beastKind beastName isBoss populateHerds', beast_still: 'patchSegWave stillDriver', rig_child: 'HIPS_K childKey ageScale childClips shrinkProcedural mountInfant', gfx_build: 'BUILT stepBuild', vfx_weather: 'stepWeatherFx spawnSparks',
   ui_status: 'uiUrl PIN_ICONS DRUNK factionIcon repIcon statusIcons renderStatusRow renderQuestLog uiImage', quest_fx: 'questMarks stepQuestFx', audio_loc: 'locSources locGain stepLocAmbience', audio_weather: 'windGain stepWeatherAudio playThunder', audio_fx: 'TRAP_VARIANT voiceKey setMusicMode feedAudioFx wireAudioFx',
-  quest_data: 'QUEST_KINDS CHAINS JOBS targetName placeOf townNear stepDef rewardText goalText offerText endText questInfo',
+  quest_data: 'QUEST_KINDS CHAINS targetName placeOf townNear stepDef rewardText goalText offerText endText questInfo',
   quests: 'MAX_QUESTS questLog questOf questHave questReady questCard questOffer acceptQuest turnInQuest abandonQuest trackQuest stepQuests questState', ui_quests: 'renderQuestJournal updateQuestTracker',
   beast_mood: 'TEMPER MOOD fireNear packSize beastTemper isPredator isPrey', eco_hunt: 'HUNT strike stepEcoHunt', needs: 'NEEDS moodOf stepNeeds', npc_react: 'REACT reactOf isFighter stepReactions', relations: 'SIDE REL inParty isFeud sideOf foes joins muster draft aggress provoke noteAttack stillFighting', fight_ai: 'FIGHT fightPlan approach',
   repute: 'REP DEEDS PLACES soc placeById placeName placeAt reputeOf standing STAND_FR addRepute witnesses known commit deedLine stepRepute stepReputeDay toneFor', justice: 'LAW duesOf wantedLevel stepJustice arrestMenu arrestChoose jailPlayer jailBlocks jailMenu jailChoose stepJusticeDay stepManhunt', household: 'HOME homeOf kidsOf spouseOf proposeTo parishOf weddingBlock weddingAt setHome ownHome isHome stepHousehold stepHouseholdDay homeGreet homeChoices homeChoose', fief: 'LAW_FR FLOW_FR myDomains domainNear wageOf bizOf buyBusiness foundDomain employBlock employ dismiss fund supply takeStock fiefView', ashes: 'ASH ASH_FR terror ashStage embargo stepDread stepAshesDay ashLine', society: 'installSociety feedSociety stepSociety stepSocietyDay', interact_social: 'socialChoices socialChoose', ui_society: 'feedSocietyFx socialCss renderRepute', ui_fief: 'renderFief renderHome',
@@ -1206,14 +1213,16 @@ await test('Liaison foule / panneaux / routes : sentier nommé à l\'embrancheme
 await test('Quêtes : chaînes de métier, chasse, lieux, livraison payée à l\'arrivée, suivi, abandon, échec', async () => {
   const Q = await import(SRC + 'quests.js'), D = await import(SRC + 'quest_data.js'), IN = await import(SRC + 'interact_npc.js'), Md = await import(SRC + 'map_data.js');
   for (const m of ['quests', 'quest_data']) assert(!/three|document\.|window\./.test(await src(m)), m + ' pur');
-  for (const r in D.CHAINS) for (const d of D.CHAINS[r].steps.concat(D.JOBS[r])) assert(D.QUEST_KINDS.includes(d.k) && d.rw > 0 && (typeof d.key === 'string' || d.key.every((k) => D.placeOf(k))), 'étape valide : ' + r);
+  for (const r in D.CHAINS) for (const d of D.CHAINS[r].steps) assert(D.QUEST_KINDS.includes(d.k) && d.rw > 0 && (typeof d.key === 'string' || d.key.every((k) => D.placeOf(k))), 'étape valide : ' + r);
   const s = createWorldState(33); s.day = 3; const p = spawn(s, { gridX: 60, gridY: 52, bitFlags: FL.PLAYER, copper: 10 }); s.playerIdx = p;
   s.ext[p] = { perks: [], traits: [], inv: {}, gear: {}, spells: {}, points: 0 }; const inv = s.ext[p].inv, cu = () => getNpc(s, p).copper;
   const giver = (role, x = 61) => { const g = spawn(s, { gridX: x, gridY: 52, faction: 1, bitFlags: FL.CIVIL, copper: 50 }); s.ext[g] = { perks: [], traits: [], inv: {}, gear: {}, spells: {}, points: 0, job: role };
     assert(IN.npcChoose.roleOf(s, g) === role, 'rôle ' + role); return g; };
-  const f = giver('farmer'); assert(Q.questState(s, f) === 1 && /Récompense : 35 cuivre/.test(IN.npcChoose(s, f, 'work').text), 'offre lisible avec récompense');
+  const f = giver('farmer'); assert(Q.questOffer(s, f) === null, 'pas de loups alentour : pas de chasse au loup');
+  const w = [0, 1].map((i) => spawn(s, { gridX: 64 + i, gridY: 55, faction: 3, bitFlags: FL.BEAST, beastVar: 0 }));
+  assert(Q.questState(s, f) === 1 && /Récompense : 35 cuivre/.test(IN.npcChoose(s, f, 'work').text), 'offre lisible avec récompense');
   IN.npcChoose(s, f, 'accept'); const q1 = Q.questLog(s)[0]; assert(q1.kind === 'hunt' && q1.ch === 1 && q1.tr === 1 && Q.questState(s, f) === 2, 'chasse engagée et suivie');
-  const w = [0, 1].map((i) => spawn(s, { gridX: 64 + i, gridY: 55, faction: 3, bitFlags: FL.BEAST, beastVar: 0 })); Q.stepQuests(s);
+  Q.stepQuests(s);
   assert(Md.getWaypoint(s) && /Piste/.test(Md.getWaypoint(s).name), 'piste vers la meute'); setNpc(s, w[0], { bitFlags: FL.BEAST | FL.DEAD }); Q.stepQuests(s);
   assert(q1.have === 1 && s.qnews.some((t) => /1\/2/.test(t)), 'loup compté + annonce'); setNpc(s, w[1], { bitFlags: FL.BEAST | FL.DEAD }); Q.stepQuests(s); Q.stepQuests(s);
   assert(Q.questState(s, f) === 3 && Md.getWaypoint(s).name === q1.who, 'à rendre : boussole vers le commanditaire'); const c0 = cu();
@@ -1228,7 +1237,7 @@ await test('Quêtes : chaînes de métier, chasse, lieux, livraison payée à l\
   assert(q4.have === 1 && Q.questReady(s, q4) && !q4.done, 'vu de loin : retour au commanditaire'); assert(Q.abandonQuest(s, q4) && q4.fail === 2 && Q.questState(s, g) === 0, 'abandon : plus d\'offre ce jour');
   s.day++; assert(Q.questState(s, g) === 1, 'offre de retour le lendemain'); IN.npcChoose(s, g, 'accept'); setNpc(s, g, { bitFlags: FL.DEAD }); Q.stepQuests(s);
   assert(!Q.questLog(s).length && s.quests.some((q) => q.fail === 1), 'commanditaire mort : quête perdue');
-  s.ext[f].qs = 3; assert(Q.questOffer(s, f).ch === 0, 'chaîne finie : travaux du jour'); const sv = await M.save.saveLocalTlv(s), b = await M.save.loadLocalTlv(sv.bytes);
+  s.ext[f].qs = 3; assert(Q.questOffer(s, f) === null, 'chaîne finie : plus de travail tiré au hasard'); const sv = await M.save.saveLocalTlv(s), b = await M.save.loadLocalTlv(sv.bytes);
   assert(b.quests.length === s.quests.length && b.quests[0].kind === 'hunt' && b.ext[f].qs === 3, 'avancement des chaînes sauvegardé');
   const c = D.questInfo({ key: 'wood', n: 2, reward: 10, day: 1 }, 1); assert(c.kind === 'fetch' && c.count === '1/2' && !c.ready, 'ancienne sauvegarde lisible');
 });
@@ -1287,7 +1296,7 @@ await test('Vie approfondie : tempérament des bêtes, chasse et fuite, besoins,
   // besoins : repas payé par le foyer, soupe du pauvre, herbivore qui broute, joueur intact, humeur
   s = mk(35); const pa = man(s, 5, 5, { work: [5, 5], town: 0 }, { copper: 5, hunger: 100 }), kid = man(s, 5, 6, { kin: pa, town: 0 }, { hunger: 100, ageLife: 1 }), poor = man(s, 8, 8, { town: 0 }, { hunger: 205 });
   const sg = beast(s, 30, 30, 3, { grp: 4 }, { hunger: 50 }); setNpc(s, s.playerIdx, { hunger: 77 }); ND.stepNeeds(s);
-  assert(getNpc(s, pa).hunger === 35 && getNpc(s, kid).hunger === 35 && getNpc(s, pa).copper === 3 && getNpc(s, poor).hunger === 210 && getNpc(s, sg).hunger === 46 && getNpc(s, s.playerIdx).hunger === 77, 'repas de midi : ' + getNpc(s, pa).hunger + ' ' + getNpc(s, pa).copper + ' ' + getNpc(s, poor).hunger + ' ' + getNpc(s, sg).hunger);
+  assert(getNpc(s, pa).hunger === 35 && getNpc(s, kid).hunger === 35 && getNpc(s, pa).copper === 4 && getNpc(s, poor).hunger === 210 && getNpc(s, sg).hunger === 46 && getNpc(s, s.playerIdx).hunger === 77, 'repas de midi : ' + getNpc(s, pa).hunger + ' ' + getNpc(s, pa).copper + ' ' + getNpc(s, poor).hunger + ' ' + getNpc(s, sg).hunger);
   s.minute = 19 * 60; ND.stepNeeds(s); assert(getNpc(s, poor).hunger === 170 && ND.moodOf(getNpc(s, poor)) === 'hungry' && ND.moodOf(getNpc(s, pa)) !== 'hungry', 'soupe du soir, humeur');
   s.minute = 61; assert(ND.stepNeeds.clock(s, 1) === 0 && (s.minute = 120) && ND.stepNeeds.clock(s, 1) > 0 && ND.stepNeeds.clock(s, 0) === 0, 'une fois par heure');
   // réactions : alarme, villageois à l'abri, le garde va au contact et se bat ; la peur d'un combat passe ; chef mort = déroute ; veillée

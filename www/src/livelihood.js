@@ -25,6 +25,8 @@ for (const T of SETTLEMENTS) { for (const l of T.lots || []) LOT.set(lotKey(l), 
 const INN = /^tavern/, alive = (s, i) => i != null && i >= 0 && i < s.npcCount && !!(s.dv.getUint32(i * 64 + 32, true) & FL.ALIVE);
 const plaza = (T) => [Math.round(T.x), Math.round(T.y) + 1];
 export const lvOf = (s) => { const W = worldOf(s); return W.lv || (W.lv = { o: {} }); }; // o : gages restés dus par bourg (la colère vient de là, unrest.js)
+const MARKETS = SETTLEMENTS.filter((t) => t.r > 0 && t.kind !== 'hamlet'), MK = new Map();
+function market(p) { const k = p[0] * 4096 + p[1]; if (!MK.has(k)) { let b = -1, bd = 1e9; for (const t of MARKETS) { const d = Math.hypot(t.x - p[0], t.y - p[1]); if (d < bd) { bd = d; b = t.id; } } MK.set(k, b); } return MK.get(k); }
 const townIdx = (e) => (e.town !== undefined && e.site === undefined && SETTLEMENTS[e.town] && SETTLEMENTS[e.town].r > 0 ? e.town : -1);
 
 // Métier de l'habitant i, d'après son rôle, sa maison et ce que son bourg exploite. Stable d'un jour à l'autre tant que sa vie ne change pas.
@@ -115,7 +117,7 @@ function evict(s, i, e, T) { // il n'a plus de toit : la maison reste vide, lui 
 // Chaque aube, après l'économie des bourgs : dépenses du superflu, misère et aumône, ouvrage du maçon, étude des mages. Retourne
 // le compte du jour { poor, beggars, homeless } par bourg : { id: [fauchés, mendiants, sans-toit] }.
 export function stepLivelihoodDay(s) {
-  const out = {}, rich = {}, beg = [], masters = {}, o = lvOf(s).o, mouths = {}, up = {};
+  const out = {}, rich = {}, beg = [], masters = {}, o = lvOf(s).o, mouths = {}, up = {}, gone = {};
   for (let i = 0; i < s.npcCount; i++) { const e = s.ext[i]; if (!e || !alive(s, i)) continue; const p = providerOf(s, i, getNpc(s, i, K), e); if (p >= 0) mouths[p] = (mouths[p] | 0) + 1; }
   for (const k in o) { o[k] = Math.round(o[k] * 0.6); if (!o[k]) delete o[k]; } // une dette de gages s'oublie en quelques jours une fois payée
   for (let i = 0; i < s.npcCount; i++) {
@@ -123,11 +125,11 @@ export function stepLivelihoodDay(s) {
     const n = getNpc(s, i, N); if (!(n.bitFlags & FL.ALIVE) || n.bitFlags & (FL.BEAST | FL.HOSTILE) || (n.ageLife & 7) < 3) continue;
     const key = tradeOf(s, i, n, e);
     if (key === 'mage') study(s, i, n, e, masters);
-    const tn = townIdx(e); if (tn < 0) continue;
+    const tn = townIdx(e), ease = POOR.comfort + 8 * (mouths[i] | 0); // de quoi passer l'hiver avec les siens ; au-delà, le superflu se dépense (taverne, étoffes, chandelles)
+    if (n.copper > ease) { const sp = Math.max(1, (n.copper - ease) >> 2), at = tn >= 0 ? tn : market(e.work || [n.gridX, n.gridY]); if (at >= 0) { setNpc(s, i, { copper: n.copper - sp }); townPay(s, at, sp); n.copper -= sp; } } // hors des bourgs : on achète au marché le plus proche
+    if (tn < 0) continue;
     const T = SETTLEMENTS[tn], c = out[tn] || (out[tn] = [0, 0, 0]), dep = providerOf(s, i, n, e) >= 0;
     if (key === 'mason' && tradeRuns(s, key, tn) === 1) { const lot = wornLot(s, tn), t = townOf(s, tn); if (lot) { t.g[6] = Math.round((t.g[6] - 0.5) * 10) / 10; addWear(s, lot, -ENTROPY.mend - 1); } }
-    const ease = POOR.comfort + 8 * (mouths[i] | 0); // de quoi passer l'hiver avec les siens ; au-delà, le superflu se dépense au bourg (taverne, étoffes, chandelles)
-    if (n.copper > ease) { const sp = Math.max(1, (n.copper - ease) >> 2); setNpc(s, i, { copper: n.copper - sp }); townPay(s, tn, sp); n.copper -= sp; }
     if (!rich[tn] || n.copper > rich[tn][1]) { if (key !== 'beggar') rich[tn] = [i, n.copper]; }
     if (key === 'beggar') { beg.push(i); c[1]++; if (!e.house) c[2]++; }
     if (key === 'home' && dep && getNpc(s, e.spouse, K).copper < POOR.beg * 2) { e.work = T.farms && T.farms.length ? [Math.round(T.farms[i % T.farms.length].x), Math.round(T.farms[i % T.farms.length].y)] : plaza(T); e.hw = 1; if (s.rt) s.rt[i] = null; s.events.push({ t: 'towork', idx: i, town: tn, tick: s.tick }); continue; } // la bourse du foyer se vide : l'autre part aux champs
@@ -141,10 +143,17 @@ export function stepLivelihoodDay(s) {
     if (r && r[1] > POOR.comfort / 2 + POOR.alms) { r[1] -= POOR.alms; setNpc(s, r[0], { copper: r[1] }); setNpc(s, i, { copper: n.copper + POOR.alms }); n.copper += POOR.alms; }
     e.poor = Math.min(99, (e.poor | 0) + 1);
     if (e.house && e.poor >= POOR.evict) evict(s, i, e, T);
+    else if (!e.house && e.poor >= POOR.evict + 6 && !gone[tn] && T.kind !== 'city' && T.kind !== 'town') { const D = exodus(s, T); if (D) { gone[tn] = 1; e.town = D.id; delete e.w0; e.j0 = ''; const p = plaza(D); e.hearth = p; e.wf = p; e.work = [p[0] + (i % 5) - 2, p[1] + 3]; e.home = [p[0] + (i % 3) - 1, p[1] + 4]; if (s.rt) s.rt[i] = null; s.events.push({ t: 'exodus', idx: i, from: tn, town: D.id, tick: s.tick }); continue; } } // sans toit ni travail au village : il part tendre la main à la ville
     const old = e.j0 === 'merchant' ? 'merchant' : tradeOf(s, i, n, { ...e, job: e.j0 || undefined, work: e.w0 || e.work }), t = townOf(s, tn), pay = TRADES[old] ? TRADES[old][s.season === 1 ? 2 : 1] : 0;
     if (e.poor >= POOR.beg + 2 && tradeRuns(s, old, tn) === 1 && pay >= 3 && t && t.c >= pay * 10 && !up[tn]) { up[tn] = 1; recover(s, i); } // un métier qui reprend et une caisse qui paie : il retourne au travail (un par bourg et par jour)
   }
   return out;
+}
+
+function exodus(s, T) { // la ville la plus proche dont la caisse paie encore ses gens (la capitale à défaut)
+  let D = null, bd = 1e9;
+  for (const U of SETTLEMENTS) { if (U.id === T.id || !(U.kind === 'city' || U.kind === 'town')) continue; const t = townOf(s, U.id), d = Math.hypot(U.x - T.x, U.y - T.y); if (t && t.c > t.pop * 8 && d < bd) { bd = d; D = U; } }
+  return D || (T.id ? SETTLEMENTS[0] : null);
 }
 
 // Le mage apprend : en ville auprès d'un maître plus savant (il lui paie l'écolage, et progresse deux fois plus vite, jusqu'au niveau
