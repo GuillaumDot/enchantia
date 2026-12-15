@@ -38,12 +38,13 @@ export function aiStep(s, idx, best) {
   const me = getNpc(s, idx, A), part = me.level > 8 && s.rng() < 0.3 ? 2 + ((s.rng() * 4) | 0) : 0;
   const r = execAction(s, idx, { kind: 'attack', targetIdx: best, part });
   const dt = s.combat ? s.combat.detour || (s.combat.detour = {}) : {}; // qui contourne un obstacle garde son chemin (sinon aller-retour sans fin au pied du mur)
+  if (dt[idx] !== best + 1) dt[idx] = 0; // autre cible : le détour ne vaut plus
   if (r.ok) { dt[idx] = 0; return 'attack'; }
   if (r.reason !== 'range') return 'done';
   const t = getNpc(s, best, B), nx = me.gridX + Math.sign(t.gridX - me.gridX), ny = me.gridY + Math.sign(t.gridY - me.gridY);
   if (((getCell(s.grid, nx, ny) >> 20) & 1) && resolveDoorAction(s, idx, nx, ny, 'bash').ok) return 'door';
   if (dt[idx] ? approach(s, idx, best) || stepToward(s, idx, nx, ny) : stepToward(s, idx, nx, ny)) return 'move';
-  return !dt[idx] && approach(s, idx, best) ? (dt[idx] = 1, 'move') : 'done'; // pas direct impossible : contourne (fight_ai.js)
+  return !dt[idx] && approach(s, idx, best) ? (dt[idx] = best + 1, 'move') : 'done'; // pas direct impossible : contourne (fight_ai.js)
 }
 
 function stepToward(s, idx, nx, ny) { // pas direct, sinon contournement sur un axe
