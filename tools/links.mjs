@@ -43,7 +43,9 @@ else {
 }
 
 // Ce que chaque module fournit : exports + propriétés attachées (slopeAt.rise = …), par arbre.
-const provides = (t, m) => { const x = t.files.get(m); if (x == null) return null; const s = new Set(exportsOf(x)); for (const p of x.matchAll(/^(\w+)\.(\w+)\s*=/gm)) s.add(p[1] + '.' + p[2]); return s; };
+const provides = (t, m) => { const x = t.files.get(m); if (x == null) return null; const s = new Set(exportsOf(x)); // + export { a, b as c } from … (réexport, hors EXPORTS figés)
+  for (const r of x.matchAll(/export\s*\{([^}]*)\}/g)) for (const n of r[1].split(',')) { const k = n.trim().split(/\s+as\s+/).pop(); if (k) s.add(k); }
+  for (const p of x.matchAll(/^(\w+)\.(\w+)\s*=/gm)) s.add(p[1] + '.' + p[2]); return s; };
 function where(m, f) { // [labels où (m, f) existe], et si le module existe quelque part
   const at = [], mod = []; for (const t of trees) { const p = provides(t, m); if (!p) continue; mod.push(t.label); if (p.has(f)) at.push(t.label); }
   return { at, mod };

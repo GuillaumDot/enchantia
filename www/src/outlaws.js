@@ -1,23 +1,24 @@
 // www/src/outlaws.js — Les bandes de brigands vivent de ce qu'elles prennent (pur, 0 DOM/Three ; aléa = graine). Plus de gages tombés
 // du ciel ni de repas payés trois sous dans la forêt : une bande mange ce qu'il y a dans son garde-manger (r.f, en jours-homme), le
 // remplit en dépouillant les attelages qui passent à son point d'embuscade (vrais biens de la charrette : vivres, pièces, marchandises
-// qu'elle écoule ensuite à moitié prix dans un bourg qui ne la connaît pas) ou en rançonnant la nuit un hameau sans muraille. Trop de
+// qu'elle écoule ensuite à moitié prix dans un bourg qui ne la connaît pas) ou en rançonnant la nuit un hameau sans muraille ni garnison du roi. Trop de
 // jours le ventre vide : elle change de route, ses hommes désertent (ils rentrent chez eux ou mendient). Le repaire retranché des
 // Écorcheurs (k 'hold') ne détrousse personne : il vit de la dîme des bandes, recueille leurs déserteurs et en veut au roi (r.p).
 // La pègre d'une ville (k 'gang') : des habitants sans le sou qui volent la nuit le grenier et les bourses du bourg.
 import { MATH_CAPS } from './data_world.js';
 import { getNpc, setNpc, hash2D } from './state.js';
 import { SETTLEMENTS } from './settlement.js';
-import { townOf, goodPrice } from './economy.js';
+import { townOf, goodPrice, townPay } from './economy.js';
 import { cartsOf } from './caravan.js';
 import { registry, groupsOf, setState, note } from './causes.js';
 import { roadNear, townNear } from './habitat.js';
 import { slay, inView } from './cause_acts.js';
 import { recruit, foundBand } from './outlaw_fate.js';
+import { armyAt } from './army.js';
 
 const FL = MATH_CAPS.FLAGS, N = {}, FOOD = [1, 3, 2, 0], ARMED = (k) => k === 'band' || k === 'hold';
 export const OUTLAW = Object.freeze({ meal: 1 / 3, larder: 9, near: 2, cut: 0.6, hungry: 150, quit: 3, tithe: 0.2, racket: 0.15, theft: 0.2 });
-const r1 = (v) => Math.round(v * 10) / 10;
+const r1 = (v) => Math.round(v * 10) / 10, guarded = (s, T) => armyAt(s, T.x, T.y, (T.r | 0) + 8) >= 2; // une garnison du roi (2 soldats) tient le hameau
 
 // La pègre : dans chaque ville murée, les trois adultes les plus pauvres qui n'ont ni toit ni métier sûr. Une seule fois (installCauses).
 export function seedOutlaws(s, I) {
@@ -68,6 +69,7 @@ function eat(s, g, r) { // repas pris au garde-manger de la bande
 
 function racket(s, g, r, h) { // la nuit, la bande descend sur un hameau : vivres et pièces ; une muraille et des gardes la font payer
   const T = SETTLEMENTS[r.t[1]], t = T && townOf(s, T.id); if (!t || inView(s, T.x, T.y, 10)) return;
+  if (guarded(s, T)) { retarget(s, g, r); return; } // des soldats sont venus se poster : la bande cherche ailleurs
   let took = 0, want = Math.max(0, g.n * OUTLAW.larder - r.f);
   for (const k of FOOD) { const q = Math.min(t.g[k] * OUTLAW.racket, want - took); if (q > 0.5) { t.g[k] = r1(t.g[k] - q); took += q; } }
   const coins = Math.floor(Math.max(0, t.c) * 0.1); t.c -= coins; r.c = (r.c | 0) + coins; r.f = r1(r.f + took);
@@ -111,12 +113,17 @@ function buy(s, g, r) { // de quoi tenir : on envoie quelqu'un au marché avec l
   const T = (townNear(g.x, g.y, (q) => !(r.t && r.t[0] === 't' && r.t[1] === q.id) && townOf(s, q.id).want < 2) || {}).T, t = T && townOf(s, T.id); if (!t) return;
   for (const k of [1, 0]) { const p = goodPrice(s, T.id, k), q = Math.floor(Math.min(want, t.g[k] * 0.2, r.c / Math.max(0.5, p))); if (q > 0) { t.g[k] -= q; t.c += q * p; r.c = Math.floor(r.c - q * p); r.f = r1(r.f + q); return; } }
 }
+function spend(s, g, r) { // comme tout le monde (livelihood.js) : au-delà de 26 c par homme, le quart du superflu part en taverne et en ripailles
+  const ease = g.n * 26; if (r.c <= ease) return;
+  const T = (townNear(g.x, g.y, (q) => !(r.t && r.t[0] === 't' && r.t[1] === q.id)) || {}).T; if (!T) return;
+  const sp = (r.c - ease) >> 2; r.c -= sp; townPay(s, T.id, sp);
+}
 function retarget(s, g, r) { // la route la plus passante à portée du camp, sinon le hameau sans muraille le plus proche
   const traffic = {}; for (const c of cartsOf(s)) if (c.st < 2) traffic[c.r] = (traffic[c.r] | 0) + 1;
   let best = null, bv = 0;
   for (const k in traffic) { const w = roadNear(g.x, g.y, [+k]); if (w.d <= 90 && traffic[k] / (1 + w.d / 30) > bv) { bv = traffic[k] / (1 + w.d / 30); best = w; } }
   if (best && !(r.t && r.t[0] === 'r' && r.t[1] === best.r && r.st !== 'hide')) { setState(s, g.id, 'roam', ['r', best.r]); r.w = [best.x, best.y]; for (const i of g.ids) s.ext[i].work = r.w; note(s, 'aim', g.id, { road: best.r }); return; }
-  const H = townNear(g.x, g.y, (q) => !q.walls.length && townOf(s, q.id).g.slice(0, 4).reduce((a, b) => a + b, 0) > 20, 80);
+  const H = townNear(g.x, g.y, (q) => !q.walls.length && townOf(s, q.id).g.slice(0, 4).reduce((a, b) => a + b, 0) > 20 && !guarded(s, q), 80);
   if (H) { setState(s, g.id, 'racket', ['t', H.T.id]); delete r.w; note(s, 'aim', g.id, { town: H.T.id }); return; }
   setState(s, g.id, 'hide');
 }
@@ -126,7 +133,7 @@ export function stepOutlawsDay(s, I, R) {
   for (const g of [...I.G.values()]) {
     const r = R[g.id]; if (!r || !ARMED(r.k) || !g.n) continue;
     r.h = g.hun >= OUTLAW.hungry ? (r.h | 0) + 1 : 0; // jours le ventre vide
-    fence(s, g, r); buy(s, g, r);
+    fence(s, g, r); buy(s, g, r); spend(s, g, r);
     if (r.k === 'band') {
       const idle = !r.a || s.day - r.a[0] > 4;
       if (r.st === 'roam' && s.day - r.d >= 1) setState(s, g.id, r.t && r.t[0] === 't' ? 'racket' : 'ambush');

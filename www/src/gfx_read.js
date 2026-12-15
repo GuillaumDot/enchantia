@@ -51,7 +51,7 @@ export function stageRead(app, key, keep, abort, prev) {
 export function unstageRead(app, T) {
   if (!T || T.out) return; const cam = app.ctx && app.ctx.cam, s = app.state;
   T.out = 1; T.t0 = now();
-  if (s.events) s.events.push({ t: 'cine_focus', idx: T.i, k: 1, tick: s.tick });
+  if (s.events) s.events.push({ t: 'cine_focus', idx: T.i, k: 1, read: 1, tick: s.tick });
   if (T.save && cam) { T.a = { p: cam.pitchT, z: cam.zoomT, y: cam.yawT }; T.b = { p: T.save.p, z: T.save.z, y: near(T.save.y, cam.yawT) }; cam.recX = cam.recZ = 0; cam.recT = 0.9; }
   if (T.win) setTimeout(() => { if (T.redo) return; T.win.style.visibility = ''; if (app.pauseGpuForMenu) app.pauseGpuForMenu(true); }, 300); // le sac revient quand la page est refermée
 }

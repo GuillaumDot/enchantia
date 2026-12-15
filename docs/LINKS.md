@@ -1,6 +1,6 @@
 # Points LINK entre modules
 
-Généré par `node tools/links.mjs --open --write` le 2026-12-15 sur : main, PR 85, PR 86, PR 87, PR 88, PR 89, PR 90, PR 91, PR 92, PR 93, PR 94, PR 95, PR 96, PR 97, PR 98.
+Généré par `node tools/links.mjs --write` le 2026-12-15 sur : arbre courant.
 Un point LINK = un module qui lit une fonction d'un module d'un autre fil, sans dépendre de sa présence (il marche seul sur main).
 
 ## Convention
@@ -10,71 +10,51 @@ Un point LINK = un module qui lit une fonction d'un module d'un autre fil, sans 
 - Les noms dans WANT font foi : le fil fournisseur exporte ces noms-là, ou la fusion d'harmonisation accorde l'un à l'autre. À l'harmonisation, les imports dynamiques peuvent devenir statiques.
 - Une ligne « ✗ fonction absente » = les deux fils n'ont pas le même nom : à accorder avant ou pendant la fusion (sinon `ask` rend `null` en silence).
 
-## Demandes (55)
+## Demandes (40)
 
 | demandeur | forme | module voisin | fonction | état | vu dans |
 |---|---|---|---|---|---|
-| haul | crochet (branché) | owner.js | keeperOf.hook ← ownerOf | ✓ PR 87 | PR 86 |
-| cart_road | LINK (à brancher) | relief.js | slopeAt.rise | ✓ PR 89 | PR 88 |
-| cart_road | LINK (à brancher) | heft.js | strain | ✓ PR 86 | PR 88 |
-| cart_road | LINK (à brancher) | heft.js | forceOf | ✓ PR 86 | PR 88 |
-| cart_road | LINK (à brancher) | heft.js | massOf | ✓ PR 86 | PR 88 |
-| cart_road | LINK (à brancher) | heft.js | effort | ✓ PR 86 | PR 88 |
-| cart_road | LINK (à brancher) | owner.js | ownerOf | ✓ PR 87 | PR 88 |
-| cart_road | LINK (à brancher) | owner.js | keepersOf | ✓ PR 87 | PR 88 |
-| talk_links | registre | causes.js | causeOf | ✓ PR 93 | PR 91 |
-| talk_links | registre | causes.js | causesOf | ✓ PR 93 | PR 91 |
-| talk_links | registre | causes.js | townPlight | ✓ PR 93 | PR 91 |
-| talk_links | registre | causes.js | roadPeril | ✓ PR 93 | PR 91 |
-| talk_links | registre | causes.js | whereIs | ✓ PR 93 | PR 91 |
-| talk_links | registre | owner.js | ownerOf | ✓ PR 87 | PR 91 |
-| talk_links | registre | heft.js | forceOf | ✓ PR 86 | PR 91 |
-| talk_links | registre | realm.js | civicOf | ✓ PR 92 | PR 91 |
-| talk_links | registre | livelihood.js | tradeLine | ✓ PR 92 | PR 91 |
-| talk_links | registre | errand.js | whyHere | ✓ PR 92 | PR 91 |
-| talk_links | registre | errand.js | drawsOf | ✓ PR 92 | PR 91 |
-| talk_links | registre | realm_news.js | realmNews | ✓ PR 92 | PR 91 |
-| talk_links | registre | realm_news.js | hearRealm | ✓ PR 92 | PR 91 |
-| talk_links | registre | unrest.js | unrestOf | ✓ PR 92 | PR 91 |
-| talk_links | registre | unrest.js | plotRole | ✓ PR 92 | PR 91 |
-| talk_links | registre | army.js | unitOf | ✓ PR 92 | PR 91 |
-| talk_links | registre | crown.js | kingOf | ✓ PR 92 | PR 91 |
-| talk_links | registre | wound_seen.js | seenOn | ✓ PR 90 | PR 91 |
-| talk_links | registre | wound_seen.js | seenText | ✓ PR 90 | PR 91 |
-| talk_links | registre | ruins.js | ruinOf | ✗ module introuvable | PR 91 |
-| talk_links | registre | ruins.js | ruinLine | ✗ module introuvable | PR 91 |
-| talk_links | registre | ghosts.js | ghostOf | ✗ fonction absente (module dans PR 94) : nom à accorder | PR 91 |
-| talk_links | registre | ghosts.js | ghostLine | ✗ fonction absente (module dans PR 94) : nom à accorder | PR 91 |
-| talk_links | registre | writings.js | writingsBy | ✓ PR 95 | PR 91 |
-| talk_links | registre | writings.js | literacy | ✗ fonction absente (module dans PR 95) : nom à accorder | PR 91 |
-| wr_links | registre | npc_names.js | personOf | ✓ PR 91 | PR 95 |
-| wr_links | registre | npc_names.js | shortName | ✓ PR 91 | PR 95 |
-| wr_links | registre | npc_story.js | storyOf | ✓ PR 91 | PR 95 |
-| wr_links | registre | crown.js | kingOf | ✓ PR 92 | PR 95 |
-| wr_links | registre | crown.js | realmOf | ✓ PR 92 | PR 95 |
-| wr_links | registre | crown.js | crownLine | ✓ PR 92 | PR 95 |
-| wr_links | registre | realm.js | civicOf | ✓ PR 92 | PR 95 |
-| wr_links | registre | livelihood.js | tradeOf | ✓ PR 92 | PR 95 |
-| wr_links | registre | livelihood.js | tradeName | ✓ PR 92 | PR 95 |
-| wr_links | registre | army.js | unitOf | ✓ PR 92 | PR 95 |
-| wr_links | registre | army.js | unitName | ✓ PR 92 | PR 95 |
-| wr_links | registre | unrest.js | unrestOf | ✓ PR 92 | PR 95 |
-| wr_links | registre | causes.js | causesOf | ✓ PR 93 | PR 95 |
-| wr_links | registre | causes.js | causeOf | ✓ PR 93 | PR 95 |
-| wr_links | registre | owner.js | ownerOf | ✓ PR 87 | PR 95 |
-| wr_links | registre | ruin_past.js | ruinsNear | ✓ PR 94 | PR 95 |
-| wr_links | registre | ruin_past.js | pastLine | ✓ PR 94 | PR 95 |
-| wr_links | registre | interact_npc.js | nameOf | ✓ sur main | PR 95 |
-| judge_links | registre | wound_seen.js | seenOn | ✓ PR 90 | PR 97 |
-| judge_links | registre | wounds.js | bloodScent | ✓ PR 90 | PR 97 |
-| judge_links | registre | heft.js | forceOf | ✓ PR 86 | PR 97 |
-| judge_links | registre | causes.js | causeOf | ✓ PR 93 | PR 97 |
+| talk_links | registre | causes.js | causeOf | ✓ arbre courant | arbre courant |
+| talk_links | registre | causes.js | causesOf | ✓ arbre courant | arbre courant |
+| talk_links | registre | causes.js | townPlight | ✓ arbre courant | arbre courant |
+| talk_links | registre | causes.js | roadPeril | ✓ arbre courant | arbre courant |
+| talk_links | registre | causes.js | whereIs | ✓ arbre courant | arbre courant |
+| talk_links | registre | owner.js | ownerOf | ✓ arbre courant | arbre courant |
+| talk_links | registre | heft.js | forceOf | ✓ arbre courant | arbre courant |
+| talk_links | registre | realm.js | civicOf | ✓ arbre courant | arbre courant |
+| talk_links | registre | livelihood.js | tradeLine | ✓ arbre courant | arbre courant |
+| talk_links | registre | errand.js | whyHere | ✓ arbre courant | arbre courant |
+| talk_links | registre | errand.js | drawsOf | ✓ arbre courant | arbre courant |
+| talk_links | registre | realm_news.js | realmNews | ✓ arbre courant | arbre courant |
+| talk_links | registre | realm_news.js | hearRealm | ✓ arbre courant | arbre courant |
+| talk_links | registre | unrest.js | unrestOf | ✓ arbre courant | arbre courant |
+| talk_links | registre | unrest.js | plotRole | ✓ arbre courant | arbre courant |
+| talk_links | registre | army.js | unitOf | ✓ arbre courant | arbre courant |
+| talk_links | registre | crown.js | kingOf | ✓ arbre courant | arbre courant |
+| talk_links | registre | wound_seen.js | seenOn | ✓ arbre courant | arbre courant |
+| talk_links | registre | wound_seen.js | seenText | ✓ arbre courant | arbre courant |
+| talk_links | registre | ruin_past.js | ruinLine | ✓ arbre courant | arbre courant |
+| talk_links | registre | writings.js | writingsBy | ✓ arbre courant | arbre courant |
+| talk_links | registre | writings.js | literacy | ✓ arbre courant | arbre courant |
+| wr_links | registre | npc_names.js | personOf | ✓ arbre courant | arbre courant |
+| wr_links | registre | npc_names.js | shortName | ✓ arbre courant | arbre courant |
+| wr_links | registre | npc_story.js | storyOf | ✓ arbre courant | arbre courant |
+| wr_links | registre | crown.js | kingOf | ✓ arbre courant | arbre courant |
+| wr_links | registre | crown.js | realmOf | ✓ arbre courant | arbre courant |
+| wr_links | registre | crown.js | crownLine | ✓ arbre courant | arbre courant |
+| wr_links | registre | realm.js | civicOf | ✓ arbre courant | arbre courant |
+| wr_links | registre | livelihood.js | tradeOf | ✓ arbre courant | arbre courant |
+| wr_links | registre | livelihood.js | tradeName | ✓ arbre courant | arbre courant |
+| wr_links | registre | army.js | unitOf | ✓ arbre courant | arbre courant |
+| wr_links | registre | army.js | unitName | ✓ arbre courant | arbre courant |
+| wr_links | registre | unrest.js | unrestOf | ✓ arbre courant | arbre courant |
+| wr_links | registre | causes.js | causesOf | ✓ arbre courant | arbre courant |
+| wr_links | registre | causes.js | causeOf | ✓ arbre courant | arbre courant |
+| wr_links | registre | owner.js | ownerOf | ✓ arbre courant | arbre courant |
+| wr_links | registre | ruin_past.js | ruinsNear | ✓ arbre courant | arbre courant |
+| wr_links | registre | ruin_past.js | pastLine | ✓ arbre courant | arbre courant |
+| wr_links | registre | interact_npc.js | nameOf | ✓ arbre courant | arbre courant |
 
-## Notes « à brancher » dans le code (6)
+## Notes « à brancher » dans le code (1)
 
-- body.js:220 (main) : à brancher sur l'horloge, comme stepNeeds.clock
-- climb_site.js:6 (PR 85) : chargé ; même sens que heft.loadedKg du fil « objets déplaçables », à brancher à la fusion).
-- cart_jobs.js:9 (PR 88) : endormi : on peut jauger, pousser, fouiller (vol, si quelqu'un le voit). À qui est la cargaison : owner.js quand il est là (LINK.owner).
-- cart_jobs.js:108 (PR 88) : la cargaison est-elle à quelqu'un, et qui s'en soucie ici ? (owner.js quand il est là)
-- cart_road.js:8 (PR 88) : LINK : les modules des fils voisins, posés d'une ligne à la fusion (relief.js : pente réelle ; heft.js : poids et force ;
-- carter.js:9 (PR 88) : charrette enlisée (heave) : seules lectures du poids et de la force, relayées par heft.js quand il est là (cart_road.LINK.heft).
+- body.js:220 (arbre courant) : à brancher sur l'horloge, comme stepNeeds.clock

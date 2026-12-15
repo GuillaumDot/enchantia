@@ -3416,6 +3416,8 @@ await test('Plans de caméra : grammaire des plans, angle dégagé, règle des 1
   GS.feedShots(app, [{ t: 'cine_focus', idx: me, k: 1 }]); frame(3); assert(!S.on && !S.live, 'fenêtre de lecture fermée : retour au jeu');
   GS.feedShots(app, [{ t: 'cine_focus', idx: me, k: 3, read: 1, hold: 1, x0: -0.5 }]); frame(8); { ctx.camera.updateMatrixWorld(); const v = new THREE.Vector3(20 + 0, 1.05, 20 + 0.32).project(ctx.camera); assert(Math.abs(v.x + 0.5) < 0.08, 'lecture : lecteur au tiers gauche (x0), page à droite : ' + v.x.toFixed(2)); }
   GS.feedShots(app, [{ t: 'cine_focus', idx: me, k: 1 }]); frame(3);
+  s.settings.cine = 0; GS.feedShots(app, [{ t: 'cine_focus', idx: me, k: 3, read: 1, hold: 1 }]); frame(2); assert(S.on && S.kind === 'read', 'réglage Aucun : la lecture zoome quand même'); // harmonisation 85-96
+  GS.feedShots(app, [{ t: 'cine_focus', idx: me, k: 1, read: 1 }]); frame(3); assert(!S.on, 'réglage Aucun : fin de lecture'); assert(!GS.focusOn(app, foe, 3), 'réglage Aucun : pas de focus hors lecture'); s.settings.cine = 1;
   assert(GS.focusOn(app, { x: 12, y: 9 }, 2) && S.on && S.b === -1 && frame(0.5), 'focus sur un objet (case)'); frame(3);
   s.combat = { n: 0, slots: [] }; frame(3); assert(!GS.focusOn(app, foe, 3), 'jamais de focus en combat'); s.combat = null;
   const cam = await src('gfx_camera'), fx = await src('fx_router'), ui = await src('ui_system');
@@ -3485,7 +3487,7 @@ await test('Harmonisation 85-96 : une balance, un propriétaire, un payeur, une 
   for (let i = 0; i < s.npcCount; i += 37) assert(Cs.massOf(s, i) === Hf.loadedKg(s, i), 'poids de ' + i);
   assert(/keeperOf\.hook = \(s, o\) => \{ const w = ownerOf/.test(await src('haul')), 'keeperOf branché sur ownerOf');
   // une tenue de son état pour tous ceux qui naissent après le peuplement : roi, Garde royale, ermite, éclaireurs
-  const role = (i) => M.npc_look.npcRole(getNpc(s, i), s.ext[i]); let king = 0, royal = 0;
+  const { npcRole } = await import(SRC + 'npc_look.js'), role = (i) => npcRole(getNpc(s, i), s.ext[i]); let king = 0, royal = 0;
   for (let i = 0; i < s.npcCount; i++) { const e = s.ext[i], k = OF.kitOf.gear(s, i); if (!e || !k || !(getNpc(s, i).bitFlags & FL.ALIVE)) continue;
     assert(OF.kitOf.same(e.gear, k), 'tenue de son état : ' + role(i) + ' ' + JSON.stringify(e.gear)); if (role(i) === 'king') king++; if (e.unit === 0) { royal++; assert(e.gear.weapon === 'spear_steel', 'acier du roi'); } }
   assert(king === 1 && royal >= 2 && s.ext[M.crown.kingOf(s)].gear.armor === 'plate_steel', 'le roi en plates, sa garde en acier');
@@ -3503,6 +3505,9 @@ await test('Harmonisation 85-96 : une balance, un propriétaire, un payeur, une 
   assert(/talkNotice\.wound\(s, e\.by, k\)/.test(await src('gfx_wounds')) && /ruin_past: \['ruinLine'\]/.test(await src('talk_links')), 'répliques et ruines branchées sur la parole');
   assert(/\$\{why\('pack'\)\}/.test(wq) && /townPlight\(s, id\)/.test(wq), 'quêtes de bandes et de meutes : la cause réelle dite');
   assert(/gu\.uSwirl\.value = 0\.8; \/\//.test(await src('gfx_atmos')), 'lucioles : la ligne n\'est plus avalée par un commentaire');
+  { const ol = await src('outlaws'), sh = await src('gfx_shots'), A = await import(SRC + 'army.js');
+    assert(/import \{ armyAt \} from '\.\/army\.js'/.test(ol) && /if \(guarded\(s, T\)\) \{ retarget\(s, g, r\); return; \}/.test(ol) && /&& !guarded\(s, q\), 80\)/.test(ol) && typeof A.armyAt === 'function', 'bandes : une garnison du roi tient le hameau (armyAt, PR 92 -> PR 93)');
+    assert(/cineMode\(s\) > 0 \|\| read/.test(sh) && /e\.t === 'cine_focus' && e\.read/.test(sh), 'réglage Aucun : la lecture garde son zoom'); }
   assert(SC.worldCheck(s) === '', SC.worldCheck(s));
 });
 // <<< tests harmonisation 85-96

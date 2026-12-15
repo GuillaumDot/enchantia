@@ -74,7 +74,8 @@ function begin(S, mode, a, b) { // prend les deux êtres à l'écran ; faux si l
 // Lot d'événements (fx_router) : annonce d'attaque, coup, coup décisif -> plan ; fin de combat sans coup décisif -> retour au jeu.
 export function feedShots(app, ev) {
   const ctx = app && app.ctx, s = app && app.state; if (!ctx || !ctx.camera || !ctx.cam || !s) return null;
-  const S = ctx.cine || initShots(app); if (!ev || !ev.length || !free(S, s)) return null;
+  const S = ctx.cine || initShots(app); if (!ev || !ev.length) return null;
+  if (!free(S, s)) { for (const e of ev) if (e.t === 'cine_focus' && e.read) focusOn(app, e.idx, e.k, e.sec, e); return S.on ? S.kind : null; } // réglage Aucun : seule la lecture zoome
   for (const e of ev) { // demandé par le cœur pur : focus explicite, nouvelle entendue « importante » (fil dialogues, lvl 2)
     if (e.t === 'cine_focus') focusOn(app, e.idx >= 0 ? e.idx : { x: e.x, y: e.y }, e.k, e.sec, e); else if (e.t === 'heard' && e.lvl >= 2 && e.by >= 0) focusOn(app, e.by, e.lvl, 1.6, { heard: 1 }); }
   const cue = fightCue(ev, cineMode(s), s.playerIdx);
@@ -95,7 +96,7 @@ export function focusOn(app, who, k = 2, sec = 1.7, opt = {}) {
   const ctx = app && app.ctx, s = app && app.state; if (!ctx || !ctx.cam || !s) return false;
   const S = ctx.cine || initShots(app), idx = typeof who === 'number' ? who : -1;
   if (!(k >= 2)) { if (S.on && S.mode === 'focus' && (idx < 0 || S.b === idx || S.b < 0)) S.on = false; return false; } // k 1 : simple bulle, ou fin du focus tenu
-  if (s.combat || !free(S, s) || (S.on && S.mode !== 'focus')) return false;
+  if (s.combat || !free(S, s, opt.read) || (S.on && S.mode !== 'focus')) return false;
   if (idx >= 0) { if (!readBeing(S, idx, S.B, true)) return false; }
   else if (who && who.x >= 0) { const B = S.B; B.x = who.x * 2; B.z = who.y * 2; B.y = hAt(ctx, B.x, B.z); B.h = 0.7; } else return false;
   Object.assign(S, { mode: 'focus', kind: opt.read && idx >= 0 ? 'read' : 'focus', a: -1, b: idx, on: true, t: 0, life: opt.hold ? 120 : Math.max(0.8, sec || 1.7), w: k >= 3 ? 1 : 0, x0: Math.max(-0.8, Math.min(0.8, +opt.x0 || 0)), punchAt: -1, side: S.shots++ & 1 ? 1 : -1 });
@@ -103,9 +104,9 @@ export function focusOn(app, who, k = 2, sec = 1.7, opt = {}) {
   return true;
 }
 
-function free(S, s) { // la main reste au joueur : réglage, création, mort, photo, joystick
+function free(S, s, read) { // la main reste au joueur : réglage (sauf lecture : le zoom sur l'écrit reste), création, mort, photo, joystick
   const app = S.app, j = app.joy;
-  return cineMode(s) > 0 && !app.creating && !app.dead && !(app.hud && app.hud.photo) && !(j && (j.touch >= 0 || (j.keys && j.keys.size)));
+  return (cineMode(s) > 0 || read) && !app.creating && !app.dead && !(app.hud && app.hud.photo) && !(j && (j.touch >= 0 || (j.keys && j.keys.size)));
 }
 
 function watchTalk(S, s) { // dialogue PNJ ouvert : un plan par réplique (ui_dialog lu sans y toucher)
@@ -127,7 +128,7 @@ export function stepShots(ctx, gyaw, gel, gd) {
   const S = ctx.cine, s = S && S.app.state; if (!s) return false;
   const dt = Math.min(0.1, Math.max(0, (ctx.time || 0) - S.tp)), G = S.G, X = S.X, V = S.V; S.tp = ctx.time || 0;
   G.tx = ctx.focus.x; G.ty = ctx.focus.y; G.tz = ctx.focus.z; G.yaw = gyaw; G.el = gel; G.ld = Math.log(Math.max(1, gd)); G.fov = CINE.FOV; S.gOk = true;
-  if (free(S, s)) watchTalk(S, s); else if (S.on) { S.on = false; S.hush = S.mode === 'talk'; }
+  if (free(S, s)) watchTalk(S, s); else if (S.on && !free(S, s, S.kind === 'read')) { S.on = false; S.hush = S.mode === 'talk'; }
   if (S.on) { S.t += dt; if (S.mode !== 'talk' && S.t > S.life) S.on = false; }
   if (S.on && S.a >= 0 && !readBeing(S, S.a, S.A, false, dt) && S.mode !== 'fight') S.on = false; // l'attaquant peut sortir du champ, pas l'interlocuteur
   if (S.on && S.b >= 0 && !readBeing(S, S.b, S.B, false, dt)) S.on = false;
