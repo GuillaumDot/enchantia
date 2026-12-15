@@ -1,0 +1,57 @@
+// www/src/beast_mood.js — Tempérament des bêtes sauvages (pur, 0 DOM/Three/aléa). Une bête n'attaque plus « parce que c'est une bête » :
+// le loup compte sa meute et craint le feu, le sanglier défend ses marcassins et sa distance, l'ours son antre ; la faim et les
+// blessures changent tout. 2 = agressive (menace, threat.js), 1 = sur ses gardes (grogne, tient sa place), 0 = craintive (fuit).
+import { MATH_CAPS } from './data_world.js';
+import { getNpc } from './state.js';
+
+const FL = MATH_CAPS.FLAGS, O = {}, Q = {};
+export const TEMPER = Object.freeze({ FEAR: 0, WARY: 1, ANGRY: 2 });
+export const MOOD = Object.freeze({ fire: 4, far: 12, boar: 3, den: 6, cub: 4, pack: 3 }); // rayons (cases) et taille de meute hardie
+const cheb = (a, b) => Math.max(Math.abs(a.gridX - b.gridX), Math.abs(a.gridY - b.gridY));
+
+// Un feu de camp allumé à moins de r cases de (x, y) : les bêtes n'approchent pas d'un bivouac.
+export function fireNear(s, x, y, r = MOOD.fire) {
+  for (const m of s.structures || []) if (m.kind === 'campfire' && !m.broken && !m.taken && Math.max(Math.abs(m.x - x), Math.abs(m.y - y)) <= r) return true;
+  return false;
+}
+
+// Adultes vivants du groupe de i (meute, harde). Sans groupe connu : 9 (bête isolée « à l'ancienne », toujours hardie).
+export function packSize(s, i) {
+  const g = s.ext[i] && s.ext[i].grp; if (g === undefined) return 9;
+  let c = 0;
+  for (let j = 0; j < s.npcCount; j++) { const e = s.ext[j]; if (e && e.grp === g) { const o = getNpc(s, j, O); if (o.bitFlags & FL.ALIVE && (o.stage | 0) >= 1) c++; } }
+  return c;
+}
+
+function cubNear(s, g, p) { // un petit du groupe g à portée du joueur : la mère charge
+  for (let j = 0; j < s.npcCount; j++) { const e = s.ext[j]; if (e && e.grp === g) { const o = getNpc(s, j, O); if (o.bitFlags & FL.ALIVE && !(o.stage | 0) && cheb(o, p) <= MOOD.cub) return true; } }
+  return false;
+}
+
+// Tempérament de la bête i (n = son état) face au joueur. Loin du joueur (> 12 cases) : inchangé (2) pour rester bon marché.
+export function beastTemper(s, i, n) {
+  const e = s.ext[i] || {}, v = n.beastVar & 3;
+  if (e.boss) return 2;
+  if (v === 3) return 0; // cerfs et bétail : jamais une menace
+  if (e.grp === undefined || s.playerIdx < 0) return 2;
+  const p = getNpc(s, s.playerIdx, Q), d = cheb(n, p);
+  if (d > MOOD.far) return 2;
+  if ((e.prov | 0) > s.tick) return 2; // provoquée (blessée par le joueur ou les siens)
+  const hurt = n.hp < n.maxHp * 0.35, starving = n.hunger > 200;
+  if (hurt) return v === 2 ? 2 : 0; // l'ours blessé devient fou, les autres décrochent
+  if (!starving && (fireNear(s, p.gridX, p.gridY) || fireNear(s, n.gridX, n.gridY))) return 1; // le feu les tient à distance
+  if (v === 0) { // loup : hardi en meute ou affamé, prudent à deux, fuyant seul
+    const k = packSize(s, i), night = s.minute < 360 || s.minute >= 1200;
+    if (k >= MOOD.pack || starving) return 2;
+    if (k === 2) return night || n.hunger > 120 ? 2 : 1;
+    return 0;
+  }
+  if (v === 1) return d <= MOOD.boar || cubNear(s, e.grp, p) ? 2 : 1; // sanglier : charge si on entre dans sa distance ou près des marcassins
+  const den = e.den || e.home; // ours : défend son antre, attaque s'il a faim ou si on le serre de trop près
+  if (d <= 2 || n.hunger > 150 || (den && Math.max(Math.abs(den[0] - p.gridX), Math.abs(den[1] - p.gridY)) <= MOOD.den)) return 2;
+  return 1;
+}
+
+// Espèce chasseuse (loup, ours hors bétail / wyrm) ; proie (cerf, bétail, marcassin).
+export const isPredator = (n, e) => !!(n.bitFlags & FL.BEAST) && !(e && (e.kind || e.tamed || e.follow)) && ((n.beastVar & 3) === 0 || (n.beastVar & 3) === 2);
+export const isPrey = (n, e) => !!(n.bitFlags & FL.BEAST) && !(e && (e.boss || e.tamed || e.follow)) && ((n.beastVar & 3) === 3 || ((n.beastVar & 3) === 1 && !(n.stage | 0)));

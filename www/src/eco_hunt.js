@@ -1,0 +1,150 @@
+// www/src/eco_hunt.js — Chaîne alimentaire visible (pur, 0 DOM/Three/aléa) : les loups affamés traquent cerfs, marcassins et bétail
+// en meute derrière leur chef, la harde entière détale, la proie rattrapée est mordue puis dévorée sur place (la carcasse disparaît si on
+// les laisse finir) ; trop affamée, la meute part en maraude vers la harde ou la ferme la plus proche ; un loup ou un ours affamé vient aussi aux carcasses que le joueur abandonne. Les cerfs fuient le joueur debout
+// (accroupi, on les approche), les poules s'égaillent. État transitoire s.eco[idx] = { st: stalk|chase|eat|flee, tg, x, y, t }.
+import { MATH_CAPS } from './data_world.js';
+import { getNpc, setNpc, hash2D } from './state.js';
+import { occupied } from './npc_path.js';
+import { beastTemper, isPredator, isPrey, fireNear } from './beast_mood.js';
+
+const FL = MATH_CAPS.FLAGS, N = {}, T = {}, P = {}, O = {}, NEAR = MATH_CAPS.NEAR_M / MATH_CAPS.CELL_M;
+export const HUNT = { hunger: 90, roam: 125, scav: 60, see: 9, give: 15, chaseT: 320, eatT: 420, panic: 6, herd: 7, calmT: 60, growl: 5 };
+const SEE_PLAYER = [6, 3, 2]; // distance de fuite du cerf selon la posture du joueur (debout / accroupi / couché)
+const D8 = [[1, 0], [-1, 0], [0, 1], [0, -1], [1, 1], [-1, 1], [1, -1], [-1, -1]];
+const cheb = (a, b) => Math.max(Math.abs(a.gridX - b.gridX), Math.abs(a.gridY - b.gridY));
+const free = (s, x, y, i) => !(s.blocked && s.blocked(x, y, i)) && !occupied(s, x, y, i);
+const awake = (n) => (n.bitFlags & (FL.ALIVE | FL.ASLEEP | FL.COMBAT)) === FL.ALIVE;
+
+// Coup porté hors combat tactique (morsure, coup de garde) : événement 'scuffle' (life_fx.js), mort = cadavre / carcasse comme au combat.
+export function strike(s, a, d, dmg) {
+  const t = getNpc(s, d, T), hp = Math.max(0, t.hp - dmg), dead = hp === 0, f = t.bitFlags;
+  setNpc(s, d, dead ? { hp, bitFlags: (f & ~(FL.ALIVE | FL.COMBAT | FL.FLEE | FL.ASLEEP)) | FL.DEAD | (f & FL.BEAST ? FL.CARCASS : 0), actionAnim: 4, stateTimer: 0 } : { hp, bitFlags: f & ~FL.ASLEEP });
+  s.events.push({ t: 'scuffle', a, d, dmg, dead, tick: s.tick });
+  if (dead) { s.events.push({ t: 'death', idx: d, by: a, cause: 'wild', tick: s.tick }); if (s.eco) delete s.eco[d]; if (s.react) delete s.react[d]; }
+  return dead;
+}
+
+function stepToward(s, i, n, x, y) { // un pas vers (x, y), en glissant le long des obstacles
+  const dx = Math.sign(x - n.gridX), dy = Math.sign(y - n.gridY);
+  const tries = dx && dy ? [[dx, dy], [dx, 0], [0, dy]] : dx ? [[dx, 0], [dx, 1], [dx, -1]] : [[0, dy], [1, dy], [-1, dy]];
+  for (const [ax, ay] of tries) if (free(s, n.gridX + ax, n.gridY + ay, i)) { setNpc(s, i, { gridX: n.gridX + ax, gridY: n.gridY + ay }); return true; }
+  return false;
+}
+strike.toward = stepToward;
+
+function stepAway(s, i, n, x, y) { // la case libre voisine la plus éloignée de la menace (x, y)
+  let bx = 0, by = 0, bd = Math.hypot(n.gridX - x, n.gridY - y) + 0.2;
+  for (const [ax, ay] of D8) {
+    const xx = n.gridX + ax, yy = n.gridY + ay, d = Math.hypot(xx - x, yy - y);
+    if (d > bd && free(s, xx, yy, i)) { bd = d; bx = ax; by = ay; }
+  }
+  if (!bx && !by) return false;
+  setNpc(s, i, { gridX: n.gridX + bx, gridY: n.gridY + by }); return true;
+}
+
+function flee(s, eco, i, n, x, y) {
+  const o = eco[i];
+  if (o && o.st === 'flee') { o.x = x; o.y = y; o.t = s.tick + HUNT.calmT; return; }
+  eco[i] = { st: 'flee', x, y, t: s.tick + HUNT.calmT };
+  setNpc(s, i, { bitFlags: (n.bitFlags | FL.FLEE) & ~FL.ASLEEP });
+}
+// Met la bête i en fuite (npc_react : bête blessée par la garde qui regagne sa tanière).
+strike.rout = (s, i, x, y) => flee(s, s.eco || (s.eco = {}), i, getNpc(s, i, N), x, y);
+
+function scan(s, eco, p) { // 1 fois par seconde : qui chasse quoi, qui prend peur
+  const near = [];
+  for (let i = 0; i < s.npcCount; i++) {
+    const n = getNpc(s, i, N);
+    if (!(n.bitFlags & FL.BEAST) || !(n.bitFlags & (FL.ALIVE | FL.CARCASS))) continue;
+    if (Math.abs(n.gridX - p.gridX) > NEAR || Math.abs(n.gridY - p.gridY) > NEAR) { if (eco[i]) end(s, eco, i, n); continue; }
+    near.push(i);
+  }
+  const sight = SEE_PLAYER[(p.posture | 0) % 3];
+  for (const i of near) {
+    const n = getNpc(s, i, N), e = s.ext[i] || {};
+    if (!awake(n) && !(n.bitFlags & FL.FLEE)) continue;
+    if (!(n.bitFlags & FL.ALIVE) || (s.th && s.th[i] && s.th[i].st >= 2)) { if (eco[i] && n.bitFlags & FL.ALIVE) end(s, eco, i, n); continue; }
+    if (isPrey(n, e) || (isPredator(n, e) && !eco[i] && cheb(n, p) <= 4 && beastTemper(s, i, n) === 0)) { // proie, ou loup isolé qui évite l'homme
+      let tx = 0, ty = 0, bd = 99;
+      for (const j of near) { // prédateur en chasse à portée
+        const o = eco[j]; if (!o || o.st !== 'chase' || j === i) continue;
+        const q = getNpc(s, j, O), d = cheb(q, n); if (d < bd && d <= HUNT.panic) { bd = d; tx = q.gridX; ty = q.gridY; }
+      }
+      const dp = cheb(n, p), wild = !e.kind, chicken = e.kind === 'chicken';
+      if (bd === 99 && ((wild && dp <= sight) || (chicken && dp <= 1))) { bd = dp; tx = p.gridX; ty = p.gridY; }
+      if (bd < 99) { flee(s, eco, i, n, tx, ty); if (!chicken || bd !== dp) for (const j of near) { const g = s.ext[j]; if (j !== i && g && g.grp === e.grp && e.grp !== undefined) { const q = getNpc(s, j, O); if (q.bitFlags & FL.ALIVE && cheb(q, n) <= HUNT.herd) flee(s, eco, j, q, tx, ty); } } }
+      continue;
+    }
+    if (!isPredator(n, e) || eco[i]) continue;
+    if ((e.rest | 0) > s.tick || n.hunger < HUNT.scav || (e.lead >= 0 && getNpc(s, e.lead, O).bitFlags & FL.ALIVE)) continue; // seul le chef (ou un solitaire) lance la chasse
+    let tg = -1, bd = 99, eat = false;
+    for (const j of near) {
+      if (j === i) continue;
+      const q = getNpc(s, j, O), d = cheb(q, n);
+      if (q.bitFlags & FL.CARCASS && d <= HUNT.see && d < bd + 4) { tg = j; bd = d - 4; eat = true; } // une carcasse vaut mieux qu'une course
+      else if (!eat && n.hunger >= HUNT.hunger && q.bitFlags & FL.ALIVE && isPrey(q, s.ext[j]) && d <= HUNT.see && d < bd && !fireNear(s, q.gridX, q.gridY)) { tg = j; bd = d; }
+    }
+    let st = eat ? 'eat' : 'chase';
+    if (tg < 0 && n.hunger >= HUNT.roam) { // rien en vue et le ventre vide : maraude vers la proie la plus proche de la région
+      for (const j of near) { const q = getNpc(s, j, O), d = cheb(q, n); if (j !== i && q.bitFlags & FL.ALIVE && isPrey(q, s.ext[j]) && d < bd) { tg = j; bd = d; } }
+      st = 'stalk';
+    }
+    if (tg < 0) continue;
+    const t = s.tick + (eat ? HUNT.eatT : st === 'stalk' ? 1200 : HUNT.chaseT);
+    eco[i] = { st, tg, t };
+    if (st === 'chase' && (n.beastVar & 3) === 0) s.events.push({ t: 'howl', idx: i, tick: s.tick });
+    for (const j of near) { const g = s.ext[j]; if (j !== i && g && g.lead === i && !eco[j] && awake(getNpc(s, j, O)) && !(g.tamed || g.follow)) eco[j] = { st, tg, t }; } // la meute suit
+  }
+  for (const i of near) { // sur ses gardes face au joueur : grognement d'avertissement (life_fx.js), 1 toutes les 8 s
+    const n = getNpc(s, i, N), e = s.ext[i];
+    if (!awake(n) || !e || eco[i] || !isPredator(n, e) && (n.beastVar & 3) !== 1 || cheb(n, p) > HUNT.growl || (e.gr | 0) > s.tick) continue;
+    if (beastTemper(s, i, n) === 1) { e.gr = s.tick + 80; s.events.push({ t: 'growl', idx: i, tick: s.tick }); }
+  }
+}
+
+function end(s, eco, i, n, rest) {
+  const st = eco[i].st; delete eco[i];
+  if (st === 'flee' && n.bitFlags & FL.FLEE) setNpc(s, i, { bitFlags: n.bitFlags & ~FL.FLEE });
+  if (rest && s.ext[i]) s.ext[i].rest = s.tick + rest; // bredouille ou repu : on souffle avant de repartir
+}
+
+// À chaque pas de simulation (100 ms). Retourne le nombre de bêtes prises dans une chasse ou une fuite.
+export function stepEcoHunt(s) {
+  if (s.combat || s.playerIdx < 0) return 0;
+  const eco = s.eco || (s.eco = {}), p = getNpc(s, s.playerIdx, P);
+  if (s.tick % 10 === 0) scan(s, eco, p);
+  let live = 0;
+  for (const k in eco) {
+    const i = +k, o = eco[i], n = getNpc(s, i, N), young = !(n.stage | 0);
+    if (!(n.bitFlags & FL.ALIVE) || n.bitFlags & FL.COMBAT) { delete eco[i]; continue; }
+    live++;
+    if (o.st === 'flee') {
+      if (s.tick > o.t) { end(s, eco, i, n); continue; }
+      if ((s.tick + i) % (young || (s.ext[i] && s.ext[i].kind) ? 6 : 5) === 0) stepAway(s, i, n, o.x, o.y);
+      continue;
+    }
+    const q = getNpc(s, o.tg, T), d = cheb(n, q), wolf = (n.beastVar & 3) === 0;
+    if (o.st === 'stalk') { // approche au pas ; à portée de vue, la course commence
+      if (!(q.bitFlags & FL.ALIVE) || s.tick > o.t) { end(s, eco, i, n, 200); continue; }
+      if (d <= HUNT.see - 2) { o.st = 'chase'; o.t = s.tick + HUNT.chaseT; if (wolf && !(s.ext[i].lead >= 0)) s.events.push({ t: 'howl', idx: i, tick: s.tick }); }
+      else if ((s.tick + i) % 8 === 0) stepToward(s, i, n, q.gridX, q.gridY);
+      continue;
+    }
+    if (o.st === 'chase') {
+      if (!(q.bitFlags & FL.ALIVE)) { if (q.bitFlags & FL.CARCASS) { o.st = 'eat'; o.t = s.tick + HUNT.eatT; } else end(s, eco, i, n, 300); continue; }
+      if (s.tick > o.t || d > HUNT.give || fireNear(s, q.gridX, q.gridY)) { end(s, eco, i, n, 600); continue; } // semé, ou réfugié près d'un feu
+      if (d <= 1) { if ((s.tick + i) % 8 === 0) strike(s, i, o.tg, 9 + (n.level | 0) + (young ? 0 : 6) + ((hash2D(i, s.tick, s.seed) >>> 0) % 5)); }
+      else if ((s.tick + i) % (wolf ? 4 : 6) === 0) stepToward(s, i, n, q.gridX, q.gridY);
+      continue;
+    }
+    if (!(q.bitFlags & FL.CARCASS) || s.tick > o.t || n.hunger === 0) { end(s, eco, i, n, 1800); continue; } // repu : digestion, plus de chasse avant un moment
+    if (d > 1) { if ((s.tick + i) % 5 === 0) stepToward(s, i, n, q.gridX, q.gridY); continue; }
+    if (s.tick % 10 === 0) {
+      setNpc(s, i, { hunger: n.hunger - 12, hp: Math.min(n.maxHp, n.hp + 2) });
+      const c = s.ext[o.tg] || (s.ext[o.tg] = { perks: [], traits: [], inv: {}, gear: { weapon: 'fists', armor: null }, spells: {}, points: 0 });
+      if ((c.eaten = (c.eaten | 0) + 1) >= 20) setNpc(s, o.tg, { bitFlags: q.bitFlags & ~FL.CARCASS }); // il ne reste que les os : plus rien à dépecer
+    }
+  }
+  return live;
+}
+stepEcoHunt.state = (s, i) => (s.eco && s.eco[i] ? s.eco[i].st : '');
