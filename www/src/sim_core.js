@@ -4,6 +4,7 @@
 // touche à aucune règle. Entrée = état + intentions ; sortie = état + file d'événements (state.drainSimEvents).
 import { MATH_CAPS } from './data_world.js';
 import { getNpc } from './state.js';
+import { getCell } from './grid.js';
 import { startLife } from './hero_start.js';
 import { populateTowns } from './town_life.js';
 import { populateWild } from './wild_life.js';
@@ -26,10 +27,12 @@ export const SIM = Object.freeze({ TICK_S: 0.1, TICKS_PER_MIN: 10, TICKS_PER_DAY
 
 // Monde neuf : le héros d'abord (son départ décide de l'écart des meutes), puis bourgs, nature, bétail. À appeler après installCollide.
 export function populateWorld(s, hero) {
+  getCell.sparse(s.grid, true); // l'île se peuple sans générer un seul chunk entier (grid.js)
   const p = startLife(s, hero), sp = s.start; // vagabond : strict minimum, départ tiré par la graine en zone 1 (hero_start.js)
   populateTowns(s); // habitants des villes, villages et hameaux (settlement.js)
   populateWild(s, sp.x, sp.y); // meutes, hardes, ours, camps de brigands et de chasseurs (wild_life.js)
   populateHerds(s, sp.x, sp.y); // bétail des fermes + repaire du wyrm (herd.js)
+  getCell.sparse(s.grid, false);
   return p;
 }
 

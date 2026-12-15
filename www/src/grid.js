@@ -60,7 +60,7 @@ function genCell(seed, x, y) {
 }
 
 export function createChunkCache(seed, capacity = 16) {
-  return { seed: seed >>> 0, cap: capacity >= 36 ? 36 : 16, cs: CS, map: new Map(), order: [], edits: new Map(), active: new Set(), winter: false };
+  return { seed: seed >>> 0, cap: capacity >= 36 ? 36 : 16, cs: CS, map: new Map(), order: [], edits: new Map(), active: new Set(), winter: false, sparse: null };
 }
 
 function chunk(c, cx, cy) {
@@ -82,11 +82,19 @@ function chunk(c, cx, cy) {
 const ekey = (x, y) => (((x & 0xffff) << 16) | (y & 0xffff)) >>> 0;
 
 export function getCell(c, x, y) {
-  const e = c.edits.get(ekey(x, y));
+  const k = ekey(x, y), e = c.edits.get(k);
   if (e !== undefined) return e;
   const cx = Math.floor(x / CS), cy = Math.floor(y / CS);
+  if (c.sparse && !c.map.has(((cx & 0xffff) << 16 | (cy & 0xffff)) >>> 0)) { // peuplement : une case isolée ne coûte plus un chunk entier
+    let v = c.sparse.get(k);
+    if (v === undefined) c.sparse.set(k, v = genCell(c.seed, x, y));
+    return v;
+  }
   return chunk(c, cx, cy)[(y - cy * CS) * CS + (x - cx * CS)];
 }
+// Lecture clairsemée : tant qu'elle est ouverte, une case hors des chunks en cache est calculée seule (même valeur, genCell est pure).
+// Le peuplement du monde lit ~800 cases dans ~70 chunks : 105 chunks générés (400 ms) deviennent 800 cases (3 ms).
+getCell.sparse = (c, on) => { c.sparse = on ? new Map() : null; };
 
 export function setCell(c, x, y, v) {
   v >>>= 0;

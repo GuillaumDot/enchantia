@@ -1278,6 +1278,26 @@ await test('Cœur headless : frontière étanche, monde complet déterministe, l
   const r = await M.save.saveLocalTlv(a); assert(r.size < C.SIM.SAVE_MAX, 'sauvegarde ' + r.size);
   setNpc(a, 3, { maxHp: 0 }); assert(/PV/.test(C.worldCheck(a)), 'worldCheck voit un état corrompu');
 });
+await test('Fluidité : résolution adaptative, écran à 30 images, êtres hors champ au repos, île peuplée sans chunk entier', async () => {
+  const P = await import(SRC + 'gfx_perf.js'), run = (ctx, fps, sec, cb) => { for (let i = 0; i < fps * sec; i++) P.stepPerf(ctx, 1 / fps, cb); };
+  const a = { tier: 2 }; P.createPerfMonitor(a); const seen = []; a.perf.apply = (k) => seen.push(k); let tiers = 0;
+  run(a, 45, 8, () => { tiers++; }); assert(a.perf.scale < 0.9 && a.perf.scale >= P.stepPerf.SCALE_MIN && seen.length > 0 && !tiers, 'à 45 FPS la résolution baisse avant le Tier : ' + a.perf.scale);
+  const low = a.perf.scale; run(a, 60, 40, () => { tiers++; }); assert(a.perf.scale > low && !tiers, 'elle remonte quand le débit tient : ' + low + ' -> ' + a.perf.scale);
+  const st = P.stepPerf.stats(a); assert(st && st.fps >= 45 && st.fps <= 60 && st.low <= st.fps + 1 && st.frames > 2000, 'diagnostic : ' + JSON.stringify(st));
+  P.createPerfMonitor.hz = 30; const b = { tier: 2 }; P.createPerfMonitor(b); P.createPerfMonitor.hz = 60; let down = 0;
+  run(b, 30, 20, () => { down++; }); assert(b.perf.scale === 1 && !down, 'écran bridé à 30 images : rien ne baisse');
+  const c = { tier: 2 }; P.createPerfMonitor(c); c.perf.lock = true; run(c, 20, 6, () => {}); assert(c.perf.scale === 1, 'verrou des captures');
+  const r3 = await src('render3d'), gp = await src('gfx_passes'), life = await src('npc_life');
+  assert(/sleepWhenHidden\(mesh\)\.visible = false/.test(r3) && /if \(this\.visible\) UPDATE\.call/.test(gp) && /matrixWorldAutoUpdate = false/.test(gp), 'êtres cachés : aucune matrice recalculée');
+  assert(/layers\.mask = -1/.test(gp), 'lumières sur toutes les couches : programmes stables entre les passes');
+  assert(/d2 > FAR2 && !mesh\.visible/.test(life) && /ctx\.basePR \* k/.test(r3), 'vie des PNJ lointains au repos, échelle appliquée au rendu');
+  const C = await import(SRC + 'sim_core.js'), s = createWorldState(77); M.collide.installCollide(s, M.grid.getCell);
+  let gen = 0; const set = s.grid.map.set.bind(s.grid.map); s.grid.map.set = (k, v) => { gen++; return set(k, v); };
+  C.populateWorld(s, { name: 'Vif' }); assert(gen <= 12 && s.grid.sparse === null && s.npcCount > 250, 'chunks générés au peuplement : ' + gen);
+  const g2 = M.grid.createChunkCache(77), x = s.start.x, y = s.start.y; M.grid.getCell.sparse(g2, true); const v = M.grid.getCell(g2, x, y); M.grid.getCell.sparse(g2, false);
+  assert(g2.map.size === 0 && v === M.grid.getCell(g2, x, y), 'case isolée = case du chunk');
+  const main = await src('main'); assert(/createPerfMonitor\.hz = /.test(main) && !/Object\.values|\.map\(|\.filter\(/.test(main.slice(main.indexOf('function hudView'), main.indexOf('const IDLE'))), 'cadence mesurée au titre, HUD sans allocation');
+});
 const ok = results.filter((r) => r[0]).length;
 const lines = results.map((r) => (r[0] ? '✅ ' : '❌ ') + r[1] + (r[2] ? '\n   ' + r[2] : ''));
 globalThis.__RESULTS__ = { ok, total: results.length, lines };

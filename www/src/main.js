@@ -4,7 +4,7 @@ import { MATH_CAPS, I18N } from './data_world.js';
 import { createWorldState, getNpc, setNpc, getRenderSnapshot, drainSimEvents } from './state.js';
 import { getCell } from './grid.js';
 import { initRenderer, renderFrame, syncChunks, setQualityTier, bindContextRecovery } from './render3d.js';
-import { openTitle } from './ui_create.js'; import { populateWorld, simDay, simTick } from './sim_core.js';
+import { openTitle } from './ui_create.js'; import { populateWorld, simDay, simTick } from './sim_core.js'; import { createPerfMonitor } from './gfx_perf.js';
 import { buildEntityMesh, playAction, playWakeUp } from './anim3d.js';
 import { routeFxEvents } from './fx_router.js';
 import { stepMoveInput } from './input_move.js'; import { handleTap, stepTapAct } from './tap_pick.js';
@@ -154,6 +154,8 @@ async function boot() {
   crashGuard();
   const w = $('welcome');
   if (!w) return;
+  let n = 0, t0 = 0; const ds = [], tick = (t) => { if (t0) ds.push(t - t0); t0 = t; if (++n < 24) requestAnimationFrame(tick); else createPerfMonitor.hz = 1000 / ds.sort((a, b) => a - b)[ds.length >> 1]; };
+  requestAnimationFrame(tick); // cadence réelle de l'écran, mesurée sur le titre : 30 = mode économie d'énergie (gfx_perf.js)
   const has = await loadLocalTlv().catch(() => null);
   openTitle(w, { resume: !!has, start: async (mode, hero) => { await unlock(); requestPersistentStorage(); lockLandscape(); hapticTap(); return startGame(mode, hero); } }); // écran titre -> création -> chargement (ui_create.js)
 }
