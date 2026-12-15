@@ -20,7 +20,7 @@ const SRC = './src/';
 const CORE = ['state', 'biome', 'grid', 'data_world', 'data_gear', 'progression', 'combat', 'crafting', 'building', 'ecology', 'domain', 'explore', 'family', 'locations', 'life', 'settlement', 'settle_grid', 'settle_dress', 'settle_sites', 'town_life', 'town_solid', 'collide', 'crowd', 'road_marks'];
 const ALL = [...CORE, 'gfx_town', 'gfx_road_marks', 'main', 'sim_worker', 'lan', 'save', 'native_bridge', 'render3d', 'anim3d', 'ui_hud', 'ui_menus', 'ui_views', 'bridge_pvp',
   'gfx_textures', 'gfx_materials', 'gfx_lighting', 'gfx_postfx', 'gfx_camera', 'gfx_cam_follow', 'gfx_title', 'gfx_props', 'asset_manifest', 'vfx3d', 'vfx_physics', 'vfx_text', 'fx_router', 'anim_blend', 'audio', 'gfx_perf', 'input_move', 'gameplay', 'npc_look', 'gfx_human', 'gfx_flora', 'gfx_flora_bake', 'gfx_atmos', 'audio_amb', 'human_rig', 'human_anim', 'combat_flow', 'ui_combat', 'combat_guard', 'gfx_fire', 'interact', 'interact_fx', 'ui_dialog', 'loco', 'inventory', 'ui_inventory', 'ui_icons', 'craft_book', 'ui_craft', 'npc_routine', 'npc_barks', 'npc_life', 'map_data', 'ui_map', 'ui_compass', 'ui_inv_doll', 'ui_inv_drag', 'interact_env', 'camp', 'loot', 'ui_loot', 'interact_npc', 'interact_beast', 'tap_pick', 'human_pose', 'beast_quad', 'threat', 'threat_fx', 'ui_attack', 'squad', 'ui_squad', 'npc_path', 'wild_life', 'signpost',
-  'herd', 'beast_still', 'rig_child', 'gfx_build', 'vfx_weather', 'ui_status', 'quest_fx', 'audio_loc', 'audio_weather', 'audio_fx'];
+  'herd', 'beast_still', 'rig_child', 'gfx_build', 'vfx_weather', 'ui_status', 'quest_fx', 'audio_loc', 'audio_weather', 'audio_fx', 'quest_data', 'quests', 'ui_quests'];
 const EXPORTS = {
   main: 'appState startGame resumeFromSleep pauseGpuForMenu', sim_worker: 'genMacroWorld stepOffscreenLod1',
   state: 'createWorldState getNpc setNpc dispatchIntent getRenderSnapshot drainSimEvents recordWeaponUse recordSpellUse createPrng hash2D nextItemUid NPC_STRIDE_64',
@@ -81,6 +81,8 @@ const EXPORTS = {
   town_solid: 'townSolid', collide: 'solidAt occupantAt blockedAt installCollide swapAfterStep nudge pathTo', crowd: 'canYield sideStep swapPlaces makeWay detour politeStep',
   herd: 'HERD_KINDS beastKind beastName isBoss populateHerds', beast_still: 'patchSegWave stillDriver', rig_child: 'HIPS_K childKey ageScale childClips shrinkProcedural mountInfant', gfx_build: 'BUILT stepBuild', vfx_weather: 'stepWeatherFx spawnSparks',
   ui_status: 'uiUrl PIN_ICONS DRUNK factionIcon repIcon statusIcons renderStatusRow renderQuestLog uiImage', quest_fx: 'questMarks stepQuestFx', audio_loc: 'locSources locGain stepLocAmbience', audio_weather: 'windGain stepWeatherAudio playThunder', audio_fx: 'TRAP_VARIANT voiceKey setMusicMode feedAudioFx wireAudioFx',
+  quest_data: 'QUEST_KINDS CHAINS JOBS targetName placeOf townNear stepDef rewardText goalText offerText endText questInfo',
+  quests: 'MAX_QUESTS questLog questOf questHave questReady questCard questOffer acceptQuest turnInQuest abandonQuest trackQuest stepQuests questState', ui_quests: 'renderQuestJournal updateQuestTracker',
   squad: 'ORDERS STANCES isMate mates orderOf stanceOf selected toggleSelect canAttack giveOrder setStance stepSquad squadPlan', ui_squad: 'openSquad render squadTap squadSelect updateSquadHud',
 };
 const HAS_DOM = typeof document !== 'undefined' && !globalThis.__NODE__;
@@ -807,6 +809,35 @@ await test('Liaison foule / panneaux / routes : sentier nommé à l\'embrancheme
   const r = M.crowd.sideStep(s, o, w); assert(r && r[0] === 10 && r[1] === 10, 'le passant se range sur la route, pas dans le fossé ' + r);
   s.cellAt = () => 0; const o2 = spawn(s, { gridX: 30, gridY: 30, faction: 1, bitFlags: FL.CIVIL }), w2 = spawn(s, { gridX: 29, gridY: 30, faction: 1, bitFlags: FL.CIVIL });
   assert(M.crowd.sideStep(s, o2, w2), 'hors route : pas de côté habituel');
+});
+await test('Quêtes : chaînes de métier, chasse, lieux, livraison payée à l\'arrivée, suivi, abandon, échec', async () => {
+  const Q = await import(SRC + 'quests.js'), D = await import(SRC + 'quest_data.js'), IN = await import(SRC + 'interact_npc.js'), Md = await import(SRC + 'map_data.js');
+  for (const m of ['quests', 'quest_data']) assert(!/three|document\.|window\./.test(await src(m)), m + ' pur');
+  for (const r in D.CHAINS) for (const d of D.CHAINS[r].steps.concat(D.JOBS[r])) assert(D.QUEST_KINDS.includes(d.k) && d.rw > 0 && (typeof d.key === 'string' || d.key.every((k) => D.placeOf(k))), 'étape valide : ' + r);
+  const s = createWorldState(33); s.day = 3; const p = spawn(s, { gridX: 60, gridY: 52, bitFlags: FL.PLAYER, copper: 10 }); s.playerIdx = p;
+  s.ext[p] = { perks: [], traits: [], inv: {}, gear: {}, spells: {}, points: 0 }; const inv = s.ext[p].inv, cu = () => getNpc(s, p).copper;
+  const giver = (role, x = 61) => { const g = spawn(s, { gridX: x, gridY: 52, faction: 1, bitFlags: FL.CIVIL, copper: 50 }); s.ext[g] = { perks: [], traits: [], inv: {}, gear: {}, spells: {}, points: 0, job: role };
+    assert(IN.npcChoose.roleOf(s, g) === role, 'rôle ' + role); return g; };
+  const f = giver('farmer'); assert(Q.questState(s, f) === 1 && /Récompense : 35 cuivre/.test(IN.npcChoose(s, f, 'work').text), 'offre lisible avec récompense');
+  IN.npcChoose(s, f, 'accept'); const q1 = Q.questLog(s)[0]; assert(q1.kind === 'hunt' && q1.ch === 1 && q1.tr === 1 && Q.questState(s, f) === 2, 'chasse engagée et suivie');
+  const w = [0, 1].map((i) => spawn(s, { gridX: 64 + i, gridY: 55, faction: 3, bitFlags: FL.BEAST, beastVar: 0 })); Q.stepQuests(s);
+  assert(Md.getWaypoint(s) && /Piste/.test(Md.getWaypoint(s).name), 'piste vers la meute'); setNpc(s, w[0], { bitFlags: FL.BEAST | FL.DEAD }); Q.stepQuests(s);
+  assert(q1.have === 1 && s.qnews.some((t) => /1\/2/.test(t)), 'loup compté + annonce'); setNpc(s, w[1], { bitFlags: FL.BEAST | FL.DEAD }); Q.stepQuests(s); Q.stepQuests(s);
+  assert(Q.questState(s, f) === 3 && Md.getWaypoint(s).name === q1.who, 'à rendre : boussole vers le commanditaire'); const c0 = cu();
+  assert(/encore besoin/.test(IN.npcChoose(s, f, 'turnin').text) && cu() === c0 + 35 && s.ext[f].qs === 1 && Q.questState(s, f) === 1, 'payé, étape suivante proposée aussitôt');
+  IN.npcChoose(s, f, 'accept'); const q2 = Q.questLog(s)[0]; assert(q2.key === 'pelt' && q2.it.milk === 2 && /manque|faut/.test(IN.npcChoose(s, f, 'turnin').text), 'étape 2 : rappel si incomplet');
+  inv.pelt = 2; IN.npcChoose(s, f, 'turnin'); assert(inv.milk === 2 && !inv.pelt && s.ext[f].qs === 2, 'objets en récompense');
+  const m = giver('merchant', 62); s.ext[m].qs = 1; IN.npcChoose(s, m, 'accept'); const q3 = Q.questOf(s, getNpc(s, m).entityId);
+  assert(q3.kind === 'deliver' && Math.hypot(q3.x - 62, q3.y - 52) > 30 && q3.reward > 45, 'livraison lointaine, prime selon la distance : ' + q3.place);
+  const c1 = cu(); setNpc(s, p, { gridX: q3.x + 1, gridY: q3.y }); Q.stepQuests(s); assert(q3.done && cu() === c1 + q3.reward && inv.ale === 2 && s.ext[m].qs === 2, 'payé à l\'arrivée');
+  const g = giver('guard', 63); s.ext[g].qs = 1; setNpc(s, p, { gridX: 60, gridY: 52 }); IN.npcChoose(s, g, 'accept'); const q4 = Q.questOf(s, getNpc(s, g).entityId);
+  assert(q4.kind === 'visit' && q4.place === 'Repaire des Écorcheurs', 'reconnaissance du repaire'); setNpc(s, p, { gridX: q4.x + 10, gridY: q4.y }); Q.stepQuests(s);
+  assert(q4.have === 1 && Q.questReady(s, q4) && !q4.done, 'vu de loin : retour au commanditaire'); assert(Q.abandonQuest(s, q4) && q4.fail === 2 && Q.questState(s, g) === 0, 'abandon : plus d\'offre ce jour');
+  s.day++; assert(Q.questState(s, g) === 1, 'offre de retour le lendemain'); IN.npcChoose(s, g, 'accept'); setNpc(s, g, { bitFlags: FL.DEAD }); Q.stepQuests(s);
+  assert(!Q.questLog(s).length && s.quests.some((q) => q.fail === 1), 'commanditaire mort : quête perdue');
+  s.ext[f].qs = 3; assert(Q.questOffer(s, f).ch === 0, 'chaîne finie : travaux du jour'); const sv = await M.save.saveLocalTlv(s), b = await M.save.loadLocalTlv(sv.bytes);
+  assert(b.quests.length === s.quests.length && b.quests[0].kind === 'hunt' && b.ext[f].qs === 3, 'avancement des chaînes sauvegardé');
+  const c = D.questInfo({ key: 'wood', n: 2, reward: 10, day: 1 }, 1); assert(c.kind === 'fetch' && c.count === '1/2' && !c.ready, 'ancienne sauvegarde lisible');
 });
 await test('Bloc 5 : bétail, enfants, quêtes sauvegardées, modules à poser, sons ciblés', async () => {
   const H = await import(SRC + 'herd.js'), AL = await import(SRC + 'audio_loc.js'), AW = await import(SRC + 'audio_weather.js'), AF = await import(SRC + 'audio_fx.js'), C = await import(SRC + 'camp.js'), IN = await import(SRC + 'interact_npc.js'), US = await import(SRC + 'ui_status.js');

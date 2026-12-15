@@ -9,6 +9,8 @@ import { courtNpc, marryNpc } from './family.js';
 import { addMapPin } from './explore.js';
 import { enterCombat } from './combat.js';
 import { itemName } from './interact_env.js';
+import { questOffer, questOf, questCard, acceptQuest, turnInQuest, questLog, questState } from './quests.js';
+import { offerText } from './quest_data.js';
 
 const FL = MATH_CAPS.FLAGS, N = {}, P = {};
 export const NAMES = ['Aldric', 'Berthe', 'Gaspard', 'Isaure', 'Mathis', 'Ombeline', 'Roland', 'Sibylle', 'Thibaut', 'Yolande', 'Enguerrand', 'Mahaut',
@@ -20,14 +22,6 @@ const ABOUT = { guard: 'Je garde la route. Les brigands n\'aiment pas ma lance.'
   scout: 'Je cartographie les bois pour le bailli.', child: 'Maman dit que je ne dois pas parler aux étrangers !' };
 export const LINES = ['Halte, étranger. On ne traîne pas ici après la brune.', 'Garde ta lame au fourreau et on restera amis.', 'Les loups descendent quand la neige arrive.',
   'Il paraît qu\'une crypte s\'est ouverte au nord. Moi, j\'irai pas.', 'La milice a pendu deux braconniers hier.'];
-// Quêtes de métier : objet à rapporter (préfixe accepté pour 'ore_'), quantité, récompense.
-const QUESTS = { farmer: ['pelt', 2, 30, 'Les loups ont saigné deux brebis. Rapporte-moi 2 fourrures et je te paie.'],
-  smith: ['ore_', 2, 40, 'Ramène-moi 2 minerais des hauteurs rocheuses, je te ferai un prix.'],
-  hunter: ['hide', 2, 25, 'Je rachète les peaux propres. Apporte-m\'en 2 : cerf ou sanglier.'],
-  merchant: ['plank', 4, 20, 'Ma charrette a cassé un essieu. Coupe-moi 4 planches.'],
-  priest: ['herb', 3, 20, 'Mes malades ont besoin d\'herbes médicinales. Cueille-m\'en 3.'],
-  scholar: ['mushroom', 3, 18, 'Les champignons des sous-bois m\'intéressent. 3 suffiront.'],
-  guard: ['meat', 3, 22, 'Les gars de la tour ont faim. Rapporte 3 viandes.'] };
 const STOCK = { merchant: { bread: 6, bandage: 4, torch: 3, rope: 3, arrow: 20, ale: 4 }, smith: { dagger_iron: 1, helm_cap: 1, arrow: 10, tourniquet: 2 },
   farmer: { bread: 4, wheat: 6, milk: 3, honey: 2 }, hunter: { meat: 4, arrow: 15, hide: 2, pelt: 1 }, priest: { bandage: 4, herb: 3, tourniquet: 1 } };
 const HIRE = { guard: 40, hunter: 30, scout: 30, wanderer: 20, beggar: 5, farmer: 15 };
@@ -43,9 +37,6 @@ const roleOf = (s, i) => npcRole(getNpc(s, i, N), s.ext[i]);
 const value = (k) => barterTrade.valueOf ? barterTrade.valueOf(k) : 3;
 const buyPrice = (s, i, k) => Math.max(1, Math.ceil(value(k) * (1.3 - Math.min(0.2, getNpc(s, s.playerIdx, P).esteem / 600))));
 const sellPrice = (k) => Math.max(1, Math.floor(value(k) * 0.6));
-const has = (inv, k) => k.endsWith('_') ? Object.keys(inv).filter((x) => x.startsWith(k)).reduce((a, x) => a + (inv[x] | 0), 0) : inv[k] | 0;
-const quests = (s) => s.quests || (s.quests = []);
-const questOf = (s, n) => quests(s).find((q) => q.giver === n.entityId && !q.done);
 export const followers = (s) => Object.keys(s.ext).filter((i) => s.ext[i] && s.ext[i].follow && (getNpc(s, +i, N).bitFlags & FL.ALIVE)).length;
 
 function kinLine(s, e) { // foyer (town_life) : conjoint, enfants, parents
@@ -76,9 +67,9 @@ export function npcChoices(s, i, mode = 'root') {
   if (mode === 'quest') return [{ k: 'accept', label: 'J\'accepte.' }, { k: 'back', label: 'Pas maintenant.' }];
   out.push({ k: 'news', label: 'Quelles nouvelles ?' }, { k: 'who', label: 'Qui es-tu ?' });
   if (r === 'child') return out.concat({ k: 'bye', label: 'Au revoir.' });
-  const q = questOf(s, n);
-  if (q) out.push({ k: 'turnin', label: `Ta demande (${Math.min(has(me.inv, q.key), q.n)}/${q.n} ${itemName(q.key === 'ore_' ? 'ore_iron' : q.key)})` });
-  else if (QUESTS[r] && !(e.questDay >= s.day)) out.push({ k: 'work', label: 'Tu as du travail ?' });
+  const q = questOf(s, n.entityId), qc = q && questCard(s, q); // quêtes : quests.js (chaînes de métier, travaux du jour)
+  if (q) out.push({ k: 'turnin', label: qc.ready ? `C'est fait. (${qc.reward})` : `Ta demande : ${qc.goal}${qc.count ? ' (' + qc.count + ')' : ''}` });
+  else if (questOffer(s, i)) out.push({ k: 'work', label: (e.qs | 0) > 0 ? 'Tu as encore besoin de moi ?' : 'Tu as du travail ?' });
   if (STOCK[r]) out.push({ k: 'trade', label: 'Commercer' });
   if (r === 'priest') out.push({ k: 'heal', label: 'Soigne mes plaies (6 c)', off: p.hp >= p.maxHp });
   if (e.follow) out.push(e.order === 'hold' || e.order === 'goto' ? { k: 'come', label: 'Suis-moi.' } : { k: 'stay', label: 'Attends-moi ici.' }, { k: 'dismiss', label: 'Tu es libre, merci.' });
@@ -104,16 +95,6 @@ function trade(s, i, k) {
   return `Je t'en donne ${c} cuivre. Affaire faite.`;
 }
 
-function turnIn(s, i, q) {
-  const me = ext(s, s.playerIdx), p = getNpc(s, s.playerIdx, P);
-  if (has(me.inv, q.key) < q.n) return `Il m'en faut ${q.n}. Reviens quand tu les auras.`;
-  let left = q.n; for (const k of Object.keys(me.inv)) if (left > 0 && (k === q.key || (q.key.endsWith('_') && k.startsWith(q.key)))) { const t = Math.min(left, me.inv[k] | 0); me.inv[k] -= t; left -= t; }
-  q.done = true; setNpc(s, s.playerIdx, { copper: p.copper + q.reward, esteem: Math.min(255, p.esteem + 4) });
-  const e = ext(s, i); (e.affection || (e.affection = {}))[s.playerIdx] = Math.min(100, (e.affection[s.playerIdx] | 0) + 10);
-  s.events.push({ t: 'quest_done', idx: i, reward: q.reward, major: q.reward >= 40, tick: s.tick });
-  return `Parfait, tu es fiable. Voilà ${q.reward} cuivre.`;
-}
-
 function nearestPlace(s, n) {
   let best = null, bd = 1e9;
   for (const l of LOCATIONS) { const d = Math.hypot(l.x - n.gridX, l.y - n.gridY); if (d < bd) { bd = d; best = l; } }
@@ -131,13 +112,12 @@ export function npcChoose(s, i, k) {
   if (k.startsWith('buy:') || k.startsWith('sell:')) return { text: trade(s, i, k), mode: 'trade' };
   if (k === 'news') { let t = null; try { t = getHeraldRumors(s, 1)[0]; } catch (err) { /* pas de rumeur */ } return { text: t || LINES[hash2D(n.entityId, s.day, s.seed) % LINES.length] }; }
   if (k === 'who') return { text: `On m'appelle ${nameOf(n, e)}${e.fam ? ' ' + e.fam : ''}. ${ABOUT[r] || 'Je survis, comme tout le monde.'}${kinLine(s, e)}` };
-  if (k === 'work') return { text: QUESTS[r][3], mode: 'quest' };
+  if (k === 'work') { const o = questOffer(s, i); return o ? { text: offerText(o), mode: 'quest' } : { text: 'Rien pour l\'instant. Repasse demain.' }; }
   if (k === 'accept') {
-    const [key, cnt, reward] = QUESTS[r]; e.questDay = s.day;
-    quests(s).push({ giver: n.entityId, idx: i, role: r, key, n: cnt, reward, done: false, day: s.day });
-    return { text: 'Marché conclu. Je compte sur toi.', mode: 'root' };
+    const q = acceptQuest(s, i, nameOf(n, e));
+    return { text: !q ? 'Trop tard, c\'est réglé.' : q.full ? 'Tu as déjà trop d\'engagements. Finis-en d\'abord.' : 'Marché conclu. Je compte sur toi.', mode: 'root' };
   }
-  if (k === 'turnin') return { text: turnIn(s, i, questOf(s, n)) };
+  if (k === 'turnin') return { text: turnInQuest(s, i) };
   if (k === 'heal') {
     if (p.copper < 6) return { text: 'Les bandages coûtent. Six cuivres.' };
     setNpc(s, s.playerIdx, { copper: p.copper - 6, hp: Math.min(p.maxHp, p.hp + Math.ceil(p.maxHp * 0.3)), injuryFlags: p.injuryFlags & ~32 });
@@ -176,7 +156,5 @@ export function npcChoose(s, i, k) {
   return { text: '' };
 }
 npcChoose.roleOf = roleOf;
-npcChoose.questLog = (s) => quests(s).filter((q) => !q.done);
-// État de quête d'un PNJ pour les marqueurs et le journal : 0 rien, 1 à prendre, 2 en cours, 3 à rendre (objets réunis).
-npcChoose.questState = (s, i) => { const n = getNpc(s, i, N), q = questOf(s, n), r = roleOf(s, i);
-  return q ? (has(ext(s, s.playerIdx).inv, q.key) >= q.n ? 3 : 2) : QUESTS[r] && !((s.ext[i] || {}).questDay >= s.day) && !(s.ext[i] || {}).follow ? 1 : 0; };
+npcChoose.questLog = questLog;
+npcChoose.questState = questState; // 0 rien, 1 à prendre, 2 en cours, 3 à rendre (marqueurs, dialogue)
