@@ -112,11 +112,9 @@ function detail(box, el, app, s, idx, items) {
   if (r.slot && !r.equipped) h('button', 'inv-go', btns, 'Équiper').onclick = () => act(el, app, () => doEquip(s, idx, r.key));
   if (r.equipped) h('button', '', btns, 'Ranger').onclick = () => act(el, app, () => doUnequip(s, idx, ITEM_SLOTS.find((k) => s.ext[idx].gear[k] === r.key)));
   if (r.use) h('button', 'inv-go', btns, r.use).onclick = () => act(el, app, () => doUse(s, idx, r.key));
-  const dr = h('button', 'danger', btns, view.armed === r.key ? 'Confirmer ?' : 'Jeter');
-  dr.onclick = () => {
-    if (view.armed !== r.key) { view.armed = r.key; dr.textContent = 'Confirmer ?'; return; }
-    act(el, app, () => { const was = r.equipped && r.n <= 1, x = dropItem(s, idx, r.key); if (x.ok && r.n <= 1) view.sel = null; return { gear: was, ok: x.ok, msg: x.ok ? `${r.label} jeté` : '' }; });
-  };
+  const put = (n) => act(el, app, () => { const was = r.equipped && r.n <= n, x = dropItem(s, idx, r.key, n); if (x.ok && r.n <= n) view.sel = null; return { gear: was, ok: x.ok, msg: x.ok ? `${r.label}${x.n > 1 ? ' ×' + x.n : ''} : posé à vos pieds` : '' }; });
+  h('button', '', btns, 'Poser').onclick = () => put(1); // rien n'est détruit : l'objet reste au sol, visible, à reprendre (ground.js)
+  if (r.n > 1) h('button', '', btns, 'Tout poser').onclick = () => put(r.n);
 }
 
 export function renderInventory(el, app) {

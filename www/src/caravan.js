@@ -5,7 +5,8 @@
 // suivant la pousse sur le bas-côté ; elle pourrit (plus vite sous la pluie) jusqu'à n'être qu'un tas de bois ; sa cargaison se fouille.
 // Un bourg à écurie rachète un cheval quand sa caisse le permet. État sauvegardé : s.w.carts.
 import { MATH_CAPS } from './data_world.js';
-import { dispatchIntent, getNpc, setNpc, nextItemUid, hash2D } from './state.js';
+import { dispatchIntent, getNpc, setNpc, hash2D } from './state.js';
+import { dropAt, pileAt, movePile, removePile } from './ground.js';
 import { SETTLEMENTS, ROADS } from './settlement.js';
 import { worldOf, transientOf } from './climate.js';
 import { GOODS, townOf, goodPrice } from './economy.js';
@@ -96,7 +97,7 @@ function wreck(s, c) { // cheval mort : la charrette reste où elle est, sa carg
   c.st = 2; c.h = -1; c.rot = 0;
   const inv = {}; for (const k in c.g) if (c.g[k] >= 1) inv[ITEM_OF[k]] = Math.floor(c.g[k]); if (c.c >= 1) inv.copper = Math.floor(c.c);
   c.g = {}; c.c = 0;
-  if (Object.keys(inv).length) s.structures.push({ uid: nextItemUid(s), kind: 'drop', key: 'pile', n: 1, inv, x: c.cx, y: c.cy, hp: 1, max: 1, dt: 0, broken: false });
+  dropAt(s, c.cx, c.cy, inv); // la cargaison se répand au sol (ground.js)
   s.events.push({ t: 'cart_wreck', id: c.id, x: c.cx, y: c.cy, tick: s.tick });
 }
 
@@ -107,11 +108,11 @@ function shove(s, w, from) { // l'épave est poussée sur le bas-côté (premiè
     const x = w.cx + dx, y = w.cy + dy, v = s.cellAt ? s.cellAt(x, y) : 0;
     if (r === 1 && (v & 15) === 4) sink = true;
     if ((v >> 22) & 1 || (s.blocked && s.blocked(x, y)) || cartAt(s, x, y) || (x === from.x && y === from.y)) continue;
-    for (const st of s.structures) if (st.kind === 'drop' && st.inv && st.x === w.cx && st.y === w.cy) { st.x = x; st.y = y; }
+    movePile(s, w.cx, w.cy, x, y);
     w.cx = x; w.cy = y; w.off = 1; s.events.push({ t: 'cart_push', id: w.id, x, y, tick: s.tick }); return true;
   }
   if (!sink) return false;
-  for (const st of s.structures) if (st.kind === 'drop' && st.inv && st.x === w.cx && st.y === w.cy) { st.inv = {}; st.broken = true; } // la cargaison part au fil de l'eau
+  removePile(s, pileAt(s, w.cx, w.cy)); // la cargaison part au fil de l'eau
   w.rot = 99; w.off = 1; s.events.push({ t: 'cart_push', id: w.id, x: w.cx, y: w.cy, sunk: 1, tick: s.tick }); return true;
 }
 
@@ -153,7 +154,7 @@ export function stepCartsDay(s, only = false) {
     const c = L[i]; if (c.st < 2) { alive++; continue; }
     if (!only) c.rot += rain ? 3 : 1;
     if (c.rot < CARAVAN.rot) continue;
-    if (c.rot < 99) s.structures.push({ uid: nextItemUid(s), kind: 'drop', key: 'pile', n: 1, inv: { plank: 2, log: 3 }, x: c.cx, y: c.cy, hp: 1, max: 1, dt: 0, broken: false });
+    if (c.rot < 99) dropAt(s, c.cx, c.cy, { plank: 2, log: 3 });
     if (c.rot < 99) s.events.push({ t: 'cart_rot', id: c.id, x: c.cx, y: c.cy, tick: s.tick });
     L.splice(i, 1);
   }

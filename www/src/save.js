@@ -5,6 +5,7 @@ import { kitOf } from './outfit.js';
 import { createWorldState, getNpc, setNpc, createPrng, NPC_STRIDE_64 } from './state.js';
 import { getCell, checkClearance } from './grid.js'; import { packItems, unpackItems } from './weapon_life.js';
 import { bury, heirs, succeed } from './dynasty.js';
+import { groundSave, groundLoad } from './ground.js';
 
 const FL = MATH_CAPS.FLAGS, VERSION = 21, MAGIC = 0x31434e45; // 'ENC1'
 const GEAR_KEYS = [...Object.keys(WEAPON_MATRIX), ...Object.keys(ARMOR_MATRIX)];
@@ -64,7 +65,7 @@ function encode(s, seq) {
   push(T.DICT, new TextEncoder().encode(dict.join('\n')));
   push(T.RAW, new Uint8Array(rv.buffer));
   const json = { ext, structures: s.structures, fields: s.fields, pens: s.pens, domains: s.domains, pins: s.pins, settings: s.settings, cut: s.cut, quests: (s.quests || []).slice(-24), soc: s.soc,
-    nodes: s.nodes && s.nodes.map((n) => [n.pop, Math.round(n.food), Math.round(n.unrest), n.ashTithe]), log: (s.eventLog || []).slice(-8), w: s.w, kit: 1 };
+    nodes: s.nodes && s.nodes.map((n) => [n.pop, Math.round(n.food), Math.round(n.unrest), n.ashTithe]), log: (s.eventLog || []).slice(-8), w: s.w, gnd: groundSave(s), kit: 1 }; // gnd : objets laissés au sol (ground.js) ; kit : tenues de métier déduites (outfit.js)
   push(T.JSON, new TextEncoder().encode(JSON.stringify(json)));
   push(T.FOG, s.fog);
   const size = 10 + parts.reduce((a, [, u]) => a + 5 + u.length, 0) + 4, out = new Uint8Array(size), dv = new DataView(out.buffer);
@@ -102,6 +103,7 @@ function decode(bytes) {
   const dict = new TextDecoder().decode(tags[T.DICT]).split('\n'), rv = new DataView(tags[T.RAW].slice().buffer);
   for (let o = 0; o < rv.byteLength; o += 5) { const e = s.ext[rv.getUint16(o, true)]; if (e) e.inv[dict[rv.getUint8(o + 2)]] = rv.getUint16(o + 3, true); }
   Object.assign(s, { structures: j.structures, fields: j.fields, pens: j.pens, domains: j.domains, pins: j.pins, settings: j.settings, eventLog: j.log, cut: j.cut || {}, quests: j.quests || [], soc: j.soc || undefined, w: j.w || undefined }); // quêtes, société, monde vivant : absents des anciennes sauvegardes v21
+  groundLoad(s, j.gnd); // objets au sol ; les tas des anciennes sauvegardes (rangés dans structures) y sont repris
   s.grid.cut = s.cut; // ressources récoltées (souches, gravats ; repousse interact_env)
   worn.forEach((w, i) => { const g = w ? kitOf.gear(s, i) : null; if (g) s.ext[i].gear = g; });
   if (j.nodes) s.savedNodes = j.nodes;

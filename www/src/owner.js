@@ -86,6 +86,10 @@ function placed(s, x, y, thing, as, o) {
   const pile = thing && thing.kind === 'drop' ? thing : s.gnd && s.gnd.get ? s.gnd.get(gk(x, y)) : null;
   if (pile && pile.own === 1) return done(s, fill(o, hero, -1, as === hero ? 'self' : 'person'), as); // posé par le héros : sous sa garde
   if (pile && pile.own > 1 && alive(s, pile.own - 2)) return done(s, fill(o, pile.own - 2, townOfNpc(s.ext[pile.own - 2]), 'person'), as); // posé par un PNJ
+  if (pile && !pile.own) for (let i = 0; i < s.npcCount; i++) { // dépouille fouillée (ground.stripCorpse) : ce qu'elle portait revient à ses proches
+    if (i === hero || flags(s, i) & FL.ALIVE || !(s.ext[i] || E0).bare) continue;
+    const n = getNpc(s, i, N); if (n.gridX === x && n.gridY === y) return carried(s, i, null, as, o);
+  }
   const st = thing && thing.kind && thing.kind !== 'drop' ? thing : s.structures.find((m) => m.x === x && m.y === y && !m.broken && !m.taken && m.kind !== 'drop' && m.kind !== 'marker');
   if (st && st.owner >= 0 && (st.owner === as || alive(s, st.owner))) return done(s, fill(o, st.owner, townOfNpc(s.ext[st.owner]), st.owner === as ? 'self' : 'person'), as); // bâti ou posé par quelqu'un
   const cart = s.wt && s.wt.cartAt && s.wt.cartAt.get(x * 4096 + y);
@@ -165,12 +169,13 @@ export function stepLeasesDay(s) {
     for (const key of Object.keys(e.lz)) {
       const v = e.lz[key], L = v % 1000, late = Math.floor(v / 1000);
       if (!alive(s, L)) { end(s, i, key); continue; } // bailleur mort : plus personne ne réclame
-      if (!(e.inv[key] > 0)) { end(s, i, key); if (i === s.playerIdx) s.events.push({ t: 'rent_default', idx: i, by: L, key, tick: s.tick }); continue; } // objet perdu ou vendu : le bail s'éteint ; de la part du héros, c'est un vol
+      const has = e.inv[key] > 0, hero = i === s.playerIdx;
+      if (!has && !hero) { end(s, i, key); continue; } // objet perdu par un habitant : le bail s'éteint
       if (!alive(s, i)) { giveBack(s, i, key); continue; } // locataire mort : le bailleur reprend son bien sur la dépouille
       const c = getNpc(s, i, N).copper;
-      if (c >= RENT.fee) { setNpc(s, i, { copper: c - RENT.fee }); setNpc(s, L, { copper: getNpc(s, L, N).copper + RENT.fee }); e.lz[key] = L; paid++; continue; }
+      if (c >= RENT.fee && has) { setNpc(s, i, { copper: c - RENT.fee }); setNpc(s, L, { copper: getNpc(s, L, N).copper + RENT.fee }); e.lz[key] = L; paid++; continue; }
       if (i !== s.playerIdx) { giveBack(s, i, key); continue; }
-      if (late >= RENT.grace) { end(s, i, key); s.events.push({ t: 'rent_default', idx: i, by: L, key, tick: s.tick }); } else { e.lz[key] = L + 1000 * (late + 1); s.events.push({ t: 'rent_due', idx: i, by: L, key, late: late + 1, tick: s.tick }); }
+      if (late >= RENT.grace) { end(s, i, key); s.events.push({ t: 'rent_default', idx: i, by: L, key, tick: s.tick }); } else { e.lz[key] = L + 1000 * (late + 1); s.events.push({ t: 'rent_due', idx: i, by: L, key, late: late + 1, lost: has ? 0 : 1, tick: s.tick }); } // le héros sans l'objet (posé, vendu) : RENT.grace jours pour le rapporter
     }
   }
   return paid;
