@@ -34,8 +34,11 @@ export function seatDriver(ctx, s, o, c, G) {
   const n = getNpc(s, i, N), f = n.bitFlags, e = s.ext[i];
   if (!(f & FL.ALIVE) || f & (FL.COMBAT | FL.FLEE) || !e || e.cart !== c.id || n.gridX !== c.cx || n.gridY !== c.cy) return null;
   const u = m.userData, B = bench(o);
-  if (c.rob !== undefined) { put(u, o, B.side, 0, B.z, Math.PI / 2); u.act = 'surrender'; } // braqué : à côté, les mains levées
-  else if (c.bog > 0 && !(f & FL.ASLEEP)) { put(u, o, B.side * ((c.id & 1) * 2 - 1), 0, B.back, 0); u.act = 'push'; } // à la roue
+  if (c.rob !== undefined) { // braqué : descendu du côté du héros, les mains levées
+    const h = meshOf(ctx, s, s.playerIdx), a = o.userData.yaw || 0, sg = h && (h.position.x - o.position.x) * Math.cos(a) - (h.position.z - o.position.z) * Math.sin(a) < 0 ? -1 : 1;
+    put(u, o, B.side * sg, 0, B.z, sg * Math.PI / 2); u.act = 'surrender';
+  }
+  else if (c.bog > 0 && !(f & FL.ASLEEP)) { const sg = (c.id & 1) * 2 - 1; put(u, o, (B.side - 0.15) * sg, 0, B.back, -sg * Math.PI / 2); u.act = (ctx.time + c.id) % 2.4 < 1.8 ? 'push' : 'idle_breath'; } // à la roue, coup d'épaule après coup d'épaule
   else if (f & FL.ASLEEP) { put(u, o, 0, B.bed, B.back, Math.PI / 2); u.act = 'sleep_curled'; } // roulé dans la bâche
   else { put(u, o, 0, B.seat - 0.45, B.z, 0); u.act = 'sit_tavern'; } // sur le banc
   u.faceT = undefined; G.drv.add(m);
