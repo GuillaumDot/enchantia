@@ -28,7 +28,10 @@ function stepToward(s, i, n, x, y) { // un pas vers (x, y), en glissant le long 
   const dx = Math.sign(x - n.gridX), dy = Math.sign(y - n.gridY);
   const tries = dx && dy ? [[dx, dy], [dx, 0], [0, dy]] : dx ? [[dx, 0], [dx, 1], [dx, -1]] : [[0, dy], [1, dy], [-1, dy]];
   const H = s.hug || (s.hug = {}), on = H[i] && H[i].t > s.tick ? H[i] : null; // on longe déjà un obstacle : pas de retour en arrière
-  for (const [ax, ay] of tries) if (!(on && ax * on.ax + ay * on.ay < 0) && free(s, n.gridX + ax, n.gridY + ay, i)) { setNpc(s, i, { gridX: n.gridX + ax, gridY: n.gridY + ay }); return true; }
+  for (let k = 0; k < 3; k++) { // le pas droit vers la cible est toujours permis (et met fin au contournement) ; les glissades ne reviennent pas en arrière
+    const ax = tries[k][0], ay = tries[k][1];
+    if (!(k && on && ax * on.ax + ay * on.ay < 0) && free(s, n.gridX + ax, n.gridY + ay, i)) { if (!k && on) on.t = 0; setNpc(s, i, { gridX: n.gridX + ax, gridY: n.gridY + ay }); return true; }
+  }
   const h = on || (H[i] = { sd: (i + (s.tick >> 5)) & 1 ? 1 : -1, t: 0, ax: 0, ay: 0 }), a0 = Math.atan2(dy, dx); // mur, palissade, rocher : on le longe du même
   h.t = s.tick + 25; // côté pendant 2,5 s au lieu de buter dessus (transitoire, jamais sauvegardé)
   for (let k = 2; k <= (on ? 3 : 2); k++) { // premier écart : de côté seulement ; le recul en biais ne sert qu'à suivre un mur déjà longé
