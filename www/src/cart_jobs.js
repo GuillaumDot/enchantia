@@ -19,6 +19,7 @@ import { cartsOf, stepCarts } from './caravan.js';
 import { driverOf, heave, freeCart } from './carter.js';
 import { mudAt, mudCell, wetOf, WET_FR, roadName, roadLen, treeNear, LINK, ROAD, CARGO } from './cart_road.js';
 import { rightCart, fixStep, wheelText, WEAR } from './cart_wear.js';
+import { HORSE_FR, horseLv } from './cart_make.js';
 import { pileAt } from './ground.js';
 import { commit, soc } from './repute.js';
 import { mates } from './squad.js';
@@ -160,7 +161,7 @@ export function cartChoose(s, i, k) {
   if (k === 'cart:push') { const r = pushCart(s, c); return { text: r.text, close: !!r.freed }; }
   if (k === 'cart:rob') return robCart(s, c);
   if (k === 'cart:mend') { const r = mendCart(s, c); return { text: r.text, close: !!r.fixed }; }
-  if (k === 'cart:load') { const w = wetOf(s), g = cargo(c); return { text: `« ${g ? g.charAt(0).toUpperCase() + g.slice(1) : 'Rien, je roule à vide'}${TOWN[c.to] ? `, pour ${TOWN[c.to].name}` : ''}. ${c.bog > 0 ? 'Et me voilà planté jusqu\'aux moyeux' : wheelText(c) ? `Et la charrette ${wheelText(c)}` : `Le chemin est ${WET_FR[w]}${w >= 3 ? ' : on s\'enlise pour un rien' : w ? '' : ', ça roule'}`}. »` }; }
+  if (k === 'cart:load') { const w = wetOf(s), g = cargo(c); return { text: `« ${g ? g.charAt(0).toUpperCase() + g.slice(1) : 'Rien, je roule à vide'}${TOWN[c.to] ? `, pour ${TOWN[c.to].name}` : ''}, sur des roues ${c.rim ? 'cerclées de fer' : 'tout bois'}, avec ${HORSE_FR[horseLv(s, c.h)]} pour tirer. ${c.bog > 0 ? 'Et me voilà planté jusqu\'aux moyeux' : wheelText(c) ? `Et la charrette ${wheelText(c)}` : `Le chemin est ${WET_FR[w]}${w >= 3 ? ' : on s\'enlise pour un rien' : w ? '' : ', ça roule'}`}. »` }; }
   return null;
 }
 

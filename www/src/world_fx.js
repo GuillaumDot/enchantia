@@ -31,7 +31,7 @@ export function worldToast(e, near = true, mine = false) {
     case 'cart_wreck': return near ? 'Un cheval de trait gît sur la route : sa charrette barre le passage.' : '';
     case 'cart_push': return !near ? '' : e.sunk ? 'L\'épave bascule dans la rivière : le pont est libre.' : 'L\'épave est poussée sur le bas-côté : la route est libre.';
     case 'cart_rot': return near ? 'L\'épave n\'est plus qu\'un tas de bois pourri.' : '';
-    case 'cart_new': return near ? `Un nouvel attelage quitte ${nm(e.town)}.` : '';
+    case 'cart_new': return near ? `Un nouvel attelage quitte ${nm(e.town)}${e.rim ? ', roues cerclées de fer' : e.rim === 0 ? ', roues tout bois' : ''}.` : '';
     case 'blaze': return near ? `Au feu ! Une maison brûle à ${nm(e.town)} !` : '';
     case 'blaze_out': return !near ? '' : e.saved ? (e.chain ? `La chaîne de seaux a tenu : la maison est sauvée${e.helped ? ', et l\'on sait que tu en étais' : ''}.` : 'Le feu s\'éteint de lui-même. Il s\'en est fallu de peu.') : `La maison n'est plus que cendres${e.chain ? ' malgré les seaux' : ' : personne n\'a bougé'}.`;
     case 'wildfire': return 'De la fumée au vent : l\'herbe sèche a pris feu.';

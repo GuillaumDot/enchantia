@@ -14,6 +14,7 @@ import { stepFire, stepFireHour, crisisFire, blazeNear } from './fire.js';
 import { stepEntropyDay, addWear, lotKey, buildRule } from './entropy.js';
 import { jingles } from './money.js';
 import { stepCartJobs } from './cart_jobs.js';
+import { stepRiders, stepRidersDay } from './riders.js';
 
 const N = {}, TOWNS = SETTLEMENTS.filter((t) => t.r > 0), LOC = Object.fromEntries(LOCATIONS.map((l) => [l.key, l]));
 const CROPS = /^(drought|blight|locusts|hailstorm|frost)$/, LARDER = /^(rats|theft|smuggling)$/;
@@ -60,7 +61,7 @@ export function stepWorld(s, clk) {
   if (s.tick % 20 === 0) stepTrackers(s);
   if (!clk) return 0;
   const now = s.day * 1440 + s.minute, hour = Math.floor(s.minute / 60);
-  for (let n = Math.min(180, now - (T.m || now - 1)); n > 0; n--) stepCarts(s); // au plus trois heures de route rattrapées d'un coup
+  for (let n = Math.min(180, now - (T.m || now - 1)); n > 0; n--) { stepCarts(s); stepRiders(s); } // au plus trois heures de route rattrapées d'un coup (attelages, cavaliers)
   T.m = now; stepCartJobs(s); stepFire(s);
   if (s.minute % 10 === 0) T.jingle = jingles(s) ? 1 : 0;
   const h = s.day * 24 + hour; let done = 0;
@@ -68,7 +69,7 @@ export function stepWorld(s, clk) {
   if (done) { W.h = h; stepFireHour(s); bells(s, hour); note(s); if (hour === 20) stepEconomyEvening(s); }
   if (W.d !== s.day) {
     for (const e of s.events) if (e.t === 'crisis' && e.tick === s.tick) crisisHit(s, e);
-    for (let n = Math.min(3, s.day - W.d); n > 0; n--) { stepClimateDay(s); stepEconomyDay(s); stepCartsDay(s); stepEntropyDay(s); stepFire.day(s); }
+    for (let n = Math.min(3, s.day - W.d); n > 0; n--) { stepClimateDay(s); stepEconomyDay(s); stepCartsDay(s); stepRidersDay(s); stepEntropyDay(s); stepFire.day(s); }
     W.d = s.day;
   }
   return done;

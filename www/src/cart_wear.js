@@ -15,8 +15,9 @@ import { townOf, goodPrice } from './economy.js';
 import { dropAt, pileAt, prunePile } from './ground.js';
 import { CARGO, ROAD, climbs, treeNear, ditchOf } from './cart_road.js';
 import { heave, driverOf } from './carter.js';
+import { wrightOf, smithOf } from './cart_make.js';
 
-const FL = MATH_CAPS.FLAGS, N = {}, PLANK = 6, LOG = 5, AXE = 9; // marchandises : planches, grumes, outils (une hache)
+const FL = MATH_CAPS.FLAGS, N = {}, PLANK = 6, LOG = 5, IRON = 8, AXE = 9; // marchandises : planches, grumes, fer, outils (une hache)
 export const WEAR = Object.freeze({ max: 100, base: 0.012, mud: 0.004, side: 0.05, load: 0.0005, temp: 1.6, drag: 0.8, brk: 0.000045, tip: 0.000035, wood: 6, fix: 90, mend: 40, axe: 80, frail: 70 });
 // usure par case (sol ferme, par point de boue, bas-côté, par unité chargée) ; x roue de fortune ; + roue traînée ; risques de base
 // (roue qui cède, charrette qui verse) par case ; cases jusqu'à l'arbre ; minutes de taille ; usure que le charron reprend ; attelages
@@ -34,7 +35,7 @@ export function axeOf(s, c) {
 }
 // Risque que la roue cède en entrant sur une case (0..1).
 export function breakRisk(c, mud, ld, side) {
-  return WEAR.brk * (1 + (c.wr || 0) / 25) * (1 + mud / 8) * (side ? 3 : 1) * (c.wh === 1 ? 3 : 1) * (0.6 + ld / 45);
+  return WEAR.brk * (1 + (c.wr || 0) / 25) * (1 + mud / 8) * (side ? 3 : 1) * (c.wh === 1 ? 3 : 1) * (0.6 + ld / 45) * (c.rim ? 0.5 : 1); // cerclées de fer : deux fois moins
 }
 // Risque de verser en entrant sur une case (0..1) : la descente, le bas-côté, la boue, la charge, la roue cassée.
 export function tipRisk(c, mud, ld, side, down) {
@@ -65,7 +66,7 @@ export function tipCart(s, c) {
 // 2 renversée, 3 perdue (caravan en fait une épave).
 export function wearStep(s, c, mud, ld, side) {
   const wh = c.wh | 0, down = side ? 0 : climbs(s, c.r, c.k - c.d, -c.d);
-  c.wr = Math.round(((c.wr || 0) + (WEAR.base + mud * WEAR.mud + (side ? WEAR.side : 0) + ld * WEAR.load) * (wh === 1 ? WEAR.temp : 1) + (wh === 2 ? WEAR.drag : 0)) * 1000) / 1000;
+  c.wr = Math.round(((c.wr || 0) + (WEAR.base + mud * WEAR.mud + (side ? WEAR.side : 0) + ld * WEAR.load) * (wh === 1 ? WEAR.temp : 1) * (c.rim ? 0.6 : 1) + (wh === 2 ? WEAR.drag : 0)) * 1000) / 1000;
   if (c.wr >= WEAR.max) {
     if (wh === 2) return collapse(s, c, 'wear'); // traînée jusqu'au bout : l'essieu cède
     c.wr = WEAR.max * 0.75; c.wh = 2; ev(s, c, 'cart_break', { axe: axeOf(s, c) ? 1 : 0, worn: 1 }); return 1; // usée jusqu'à la corde
@@ -120,8 +121,10 @@ export function mendAt(s, c, T) {
   if (!axeOf(s, c) && t.g[AXE] >= 1) { const p = Math.ceil(goodPrice(s, T.id, AXE)); if (c.c >= p) { t.g[AXE] -= 1; c.c -= p; t.c += p; c.ax = 1; paid += p; } }
   if (!(c.wh > 0) && !((c.wr || 0) >= WEAR.mend)) return paid;
   const wh = c.wh | 0, cost = Math.min(Math.floor(c.c), Math.round(4 + (c.wr || 0) / 8 + (wh ? 6 : 0)));
-  if (wh && t.g[PLANK] >= 2) { t.g[PLANK] -= 2; delete c.wh; } else if (wh === 2 && t.g[LOG] >= 1) { t.g[LOG] -= 1; c.wh = 1; } // roue neuve, sinon de fortune ; sans bois au bourg, elle repart comme elle est
-  c.wr = c.wh ? Math.min(c.wr || 0, 40) : 0; c.c -= cost; t.c += cost; paid += cost;
+  const W = wrightOf(T); // sans charron, on ne fait qu'une roue de fortune et l'on graisse l'essieu
+  if (wh && W && t.g[PLANK] >= 2) { t.g[PLANK] -= 2; delete c.wh; if (c.rim) { if (smithOf(T) && t.g[IRON] >= 1) t.g[IRON] -= 1; else delete c.rim; } } // roue neuve, recerclée s'il y a forge et fer
+  else if (wh === 2 && t.g[LOG] >= 1) { t.g[LOG] -= 1; c.wh = 1; } // sinon de fortune ; sans bois au bourg, elle repart comme elle est
+  c.wr = c.wh ? Math.min(c.wr || 0, 40) : W ? 0 : Math.min(c.wr || 0, 30); c.c -= cost; t.c += cost; paid += cost;
   ev(s, c, 'cart_mend', { town: T.id, cost, wh: c.wh | 0 });
   return paid;
 }

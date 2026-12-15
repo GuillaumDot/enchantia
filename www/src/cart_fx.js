@@ -11,6 +11,7 @@ import { playAt } from './audio.js';
 import { lifeToast } from './life_fx.js';
 import { showBark } from './npc_barks.js';
 import { openLootWindow } from './ui_loot.js';
+import { mountOf } from './riders.js';
 
 const FL = MATH_CAPS.FLAGS, N = {}, _i = new THREE.Matrix4(), _t = new THREE.Matrix4(), _b = new THREE.Box3(), TOWN = Object.fromEntries(SETTLEMENTS.map((t) => [t.id, t.name]));
 const meshOf = (ctx, s, i) => (i >= 0 && i < s.npcCount ? ctx.entityMeshes.get(s.dv.getUint32(i * 64, true)) : null);
@@ -46,29 +47,40 @@ export function seatDriver(ctx, s, o, c, G) {
   u.faceT = undefined; G.drv.add(m);
   return m;
 }
+// Une image : les cavaliers en selle, assis sur le dos de leur bête (riders.js) ; à la porte où ils attendent, la nuit, ils mettent pied à terre.
+export function seatRiders(ctx, s, G) {
+  const L = s.w && s.w.rid, hour = s.minute / 60; if (!L || !L.length || hour < 6 || hour >= 19) return;
+  for (const i of L) {
+    const h = mountOf(s, i), m = meshOf(ctx, s, i), hm = h >= 0 ? meshOf(ctx, s, h) : null, e = s.ext[i]; if (!m || !hm || !m.visible || !hm.visible || e.rw > s.day) continue;
+    if (getNpc(s, i, N).bitFlags & (FL.ASLEEP | FL.COMBAT | FL.FLEE)) continue;
+    const U = hm.userData; if (U.back === undefined) { _b.makeEmpty(); hm.updateMatrixWorld(true); hm.traverse((o) => { if (o.isMesh && !o.isSprite && o.visible && o.geometry) { if (!o.geometry.boundingBox) o.geometry.computeBoundingBox(); _b.union(_t.copy(o.matrixWorld) && new THREE.Box3().copy(o.geometry.boundingBox).applyMatrix4(o.matrixWorld)); } }); U.back = _b.isEmpty() || _b.max.y - hm.position.y > 2.6 ? 1.35 : (_b.max.y - hm.position.y) * 0.8; } // le dos de la bête : 80 % de sa hauteur
+    const u = m.userData, st = u.seat || (u.seat = {}); st.x = hm.position.x; st.y = hm.position.y + U.back - 0.42; st.z = hm.position.z; st.yaw = hm.rotation.y;
+    u.act = 'ride'; u.faceT = undefined; G.drv.add(m); G.held.add(m);
+  }
+}
 // Fin d'image : ceux qui ne sont plus tenus retrouvent la marche.
 export function releaseDrivers(G, held) { for (const m of G.drv) if (!held.has(m)) { delete m.userData.seat; G.drv.delete(m); } }
 
 const LINE = { cart_bog: ['Hue ! Tire, mon gros, tire !', 'Allons bon, les moyeux…', 'Saleté de fondrière !'], cart_free: ['Ça y est, elle roule !', 'Merci, l\'ami !', 'Hue !'], cart_aid: ['Tiens bon, j\'attelle mon cheval au tien !', 'On va te sortir de là !'],
   cart_rob: ['Pitié…', 'Prends, mais laisse-moi la vie !'], cart_drv: ['Me voilà, la belle. On repart.'], carter_eat: ['Faut bien manger…'],
   cart_break: ['Crénom, la roue !', 'Elle a lâché…', 'Manquait plus que ça !'], cart_tip: ['Ho ! Ho ! Elle verse !', 'Ma charge !', 'Aïe… mes reins.'], cart_fix: ['Un bon bois fera l\'affaire.', 'Je vais te tailler ça.'],
-  cart_fixed: ['Ça tiendra jusqu\'au charron.', 'Hue ! Doucement…'], cart_right: ['Hop ! Sur ses roues !', 'Rechargeons.'], cart_collapse: ['C\'est fini, elle ne roulera plus.', 'L\'essieu… tout est perdu.'] };
-const SAY = { cart_bog: (e) => 'Une charrette s\'enlise dans la boue.', cart_aid: () => 'Un attelage s\'arrête pour tirer l\'autre de l\'ornière.', cart_lone: () => 'Un attelage reste planté sur la route : plus personne pour le mener.',
+  ride_out: ['En selle !', 'Hue ! On part au trot.'], cart_fixed: ['Ça tiendra jusqu\'au charron.', 'Hue ! Doucement…'], cart_right: ['Hop ! Sur ses roues !', 'Rechargeons.'], cart_collapse: ['C\'est fini, elle ne roulera plus.', 'L\'essieu… tout est perdu.'] };
+const SAY = { ride_out: (e) => `Un cavalier part au trot pour ${TOWN[e.to] || 'un autre bourg'}.`, cart_bog: (e) => 'Une charrette s\'enlise dans la boue.', cart_aid: () => 'Un attelage s\'arrête pour tirer l\'autre de l\'ornière.', cart_lone: () => 'Un attelage reste planté sur la route : plus personne pour le mener.',
   carter_hired: (e) => `${TOWN[e.town] || 'Le bourg'} engage un roulier pour l'attelage resté en route.`, cart_drv: () => 'Le nouveau roulier prend les guides.', cart_left: () => 'Faute de roulier, on a dételé la charrette restée en route.',
   cart_turn: () => 'Route barrée : l\'attelage fait demi-tour et prendra un autre chemin.',
   cart_break: (e) => (e.axe ? 'Une roue cède : le roulier cherche du bois pour en tailler une.' : 'Une roue cède : sans hache, le roulier traîne sa charrette sur le moyeu.'),
   cart_tip: (e) => (e.lost ? 'Une charrette verse : son chargement part au fil de l\'eau.' : e.n ? 'Une charrette verse dans le fossé, son chargement se répand.' : 'Une charrette verse dans le fossé.'),
   cart_fixed: (e) => (e.by === 'hero' ? '' : 'Roue de fortune posée : l\'attelage repart, au pas.'), cart_right: (e) => (e.by === 'hero' ? '' : 'La charrette est remise sur ses roues.'),
   cart_collapse: (e) => (e.why === 'wear' ? 'Traînée trop loin, la charrette rend l\'âme : l\'essieu cède.' : 'La vieille caisse s\'est fendue en versant : la charrette est perdue.'), carter_off: (e) => (e.why === 'unpaid' ? 'Trois jours sans gages : le roulier rend les guides.' : '') };
-const SND = { cart_break: ['wood_break', 0.8], cart_tip: ['wood_shatter', 0.9], cart_fix: ['syn_chop', 0.6], cart_fixed: ['syn_hammer', 0.7], cart_right: ['syn_thud', 0.8], cart_collapse: ['wood_shatter', 1], cart_mend: ['syn_hammer', 0.6], cart_bog: ['syn_splash', 0.5], cart_heave: ['syn_thud', 0.55], cart_free: ['syn_hoof', 0.8], cart_aid: ['syn_hoof', 0.6], cart_rob: ['syn_sting', 0.7], cart_drv: ['syn_hoof', 0.6] };
+const SND = { ride_out: ['syn_hoof', 0.7], cart_break: ['wood_break', 0.8], cart_tip: ['wood_shatter', 0.9], cart_fix: ['syn_chop', 0.6], cart_fixed: ['syn_hammer', 0.7], cart_right: ['syn_thud', 0.8], cart_collapse: ['wood_shatter', 1], cart_mend: ['syn_hammer', 0.6], cart_bog: ['syn_splash', 0.5], cart_heave: ['syn_thud', 0.55], cart_free: ['syn_hoof', 0.8], cart_aid: ['syn_hoof', 0.6], cart_rob: ['syn_sting', 0.7], cart_drv: ['syn_hoof', 0.6] };
 
 // Un événement des attelages (world_fx.feedWorldFx). Retourne 1 si une ligne a été dite.
 export function feedCartFx(app, e, near) {
-  const s = app.state, ctx = app.ctx; if (!ctx || !/^cart|^carter/.test(e.t)) return 0;
+  const s = app.state, ctx = app.ctx; if (!ctx || !/^cart|^carter|^ride_out/.test(e.t)) return 0;
   if (e.t === 'cart_open') { const H = s.wt && s.wt.hold; if (H && H.id === e.id) openLootWindow(app, { title: H.mode === 'rob' ? 'Chargement braqué' : 'Sous la bâche', ref: H, x: H.x, y: H.y }); return 0; }
   if (!near) return 0;
   const sn = SND[e.t]; if (sn && e.x !== undefined) playAt(sn[0], e.x * 2, 1, e.y * 2, sn[1]);
-  const c = ((s.w && s.w.carts) || []).find((q) => q.id === e.id), i = e.t === 'cart_drv' || e.t === 'carter_eat' ? e.idx : e.drv >= 0 ? e.drv : c ? c.drv : -1, L = LINE[e.t];
+  const c = ((s.w && s.w.carts) || []).find((q) => q.id === e.id), i = /^(cart_drv|carter_eat|ride_out)$/.test(e.t) ? e.idx : e.drv >= 0 ? e.drv : c ? c.drv : -1, L = LINE[e.t];
   if (L && ctx.npcLife && i >= 0 && !(e.by === 'hero' && /free|right|fixed/.test(e.t))) showBark(ctx.npcLife.b, meshOf(ctx, s, i), L[(e.tick + (e.id | 0)) % L.length]);
   const p = getNpc(s, s.playerIdx, N), close = e.x === undefined || Math.max(Math.abs(e.x - p.gridX), Math.abs(e.y - p.gridY)) < 30, say = SAY[e.t];
   return say && close && lifeToast(app, say(e)) ? 1 : 0;

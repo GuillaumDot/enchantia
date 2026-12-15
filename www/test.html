@@ -156,10 +156,12 @@ ALL.push('gfx_cloth', 'gfx_surface'); Object.assign(EXPORTS, { gfx_cloth: 'REGIO
     cart_rig: 'cartKey swapCart stepCart' }); }
 // <<< animations
 // >>> rouliers (meneurs d'attelage, boue, casse, missions) : listes ajoutées à part, pour ne pas heurter les lignes partagées
-{ const P = ['cart_road', 'carter', 'cart_wear', 'cart_jobs'];
+{ const P = ['cart_road', 'cart_make', 'carter', 'cart_wear', 'cart_jobs', 'riders'];
   CORE.push(...P); ALL.push(...P, 'cart_fx');
   Object.assign(EXPORTS, {
-    cart_fx: 'seatDriver releaseDrivers feedCartFx',
+    cart_fx: 'seatDriver seatRiders releaseDrivers feedCartFx',
+    cart_make: 'MAKE HORSE_FR wrightOf smithOf studOf horsePrice horseLv foalOf studs stepStudDay horseFor buyHorse spawnHorse firstLv buildCart',
+    riders: 'RIDE stepRidersDay stepRiders mountOf',
     cart_road: 'ROAD LINK PATHS NODE roadLen roadName softOf gradeOf wetOf WET_FR mudAt mudCell climbs dragOf paceOf bogRisk bogDepth bogRoll bogEase shutRoad roadShut hopToward detour CARGO treeNear ditchOf',
     cart_wear: 'WEAR stuckOf axeOf breakRisk tipRisk tipCart wearStep rightCart fixStep cartHeld mendAt wheelText',
     carter: 'CARTER forceOf cartKg heave driverOf bornCarter strand stepCarter lend freeCart dig relieve stepWalkers stepCartersDay',
@@ -2525,7 +2527,7 @@ await test('Rouliers : un meneur par attelage, boue et enlisement, relève à pi
   // sans roulier éveillé, rien ne roule
   const k0 = c.k; setNpc(s, c.drv, { bitFlags: getNpc(s, c.drv).bitFlags | FL.ASLEEP }); for (let k = 0; k < 15; k++) { s.minute = 700 + k; CV.stepCarts(s); } assert(c.k === k0, 'le roulier dort : l\'attelage attend'); awake(c.drv);
   // enlisé : l'effort dépend de la boue, de la charge et des bras
-  c.g = { 0: 36 }; const hv = CT.heave(s, c, [c.h, c.drv], 13), kg = CT.cartKg(c); c.g = { 0: 4 }; assert(hv === 0 && CT.heave(s, c, [c.h, c.drv], 4) > 0 && CT.forceOf(s, c.h) === 140 && kg > 600, 'trop lourd dans la fondrière');
+  c.g = { 0: 36 }; const hv = CT.heave(s, c, [c.h, c.drv], 13), kg = CT.cartKg(c); c.g = { 0: 4 }; assert(hv === 0 && CT.heave(s, c, [c.h, c.drv], 4) > 0 && CT.forceOf(s, c.h) === 110 + 15 * s.ext[c.h].lv && s.ext[c.h].lv >= 1 && kg > 600, 'trop lourd dans la fondrière');
   c.g = { 0: 36 }; c.bog = 60; const k1 = c.k; run(10, 720); assert(c.k === k1 && c.bog > 0, 'il pousse, il tire : pas encore sorti');
   // le héros pousse à la roue : la charrette sort, il est payé, le bourg le sait
   c.g = { 1: 6 }; c.c = 80; setNpc(s, hero, { gridX: c.cx + 1, gridY: c.cy, fatigue: 0 }); const cu = getNpc(s, hero).copper, d0 = s.events.length; let r, n = 0;
@@ -2599,6 +2601,43 @@ await test('Rouliers : usure, roue cassée traînée ou taillée à la hache, ch
   // le héros répare : une planche du sac, et le roulier remercie
   c.wh = 2; delete c.fix; s.ext[hero].inv.plank = 1; setNpc(s, hero, { gridX: c.cx + 1, gridY: c.cy, fatigue: 0 }); assert(CJ.cartLook(s, c).menu.some((o) => o.k === 'mend') && NI.npcChoices(s, c.drv).some((o) => o.k === 'cart:mend'), 'réparer la roue : au menu');
   const rm = CJ.mendCart(s, c); assert(rm.fixed && c.wh === 1 && !s.ext[hero].inv.plank, 'roue de fortune posée par le héros');
+});
+await test('Charrons, éleveurs, cavaliers : la charrette se fabrique, le cheval a son niveau, on va à cheval', async () => {
+  const CV = M.caravan, CM = M.cart_make, RD = M.riders, CW = M.cart_wear, CT = M.carter, WT = M.world_tick, ST = M.settlement.SETTLEMENTS, E = M.economy;
+  const s = createWorldState(7); M.collide.installCollide(s, M.grid.getCell); const hero = spawn(s, { gridX: 30, gridY: 96, bitFlags: FL.PLAYER, copper: 50, level: 3 }); s.playerIdx = hero; s.ext[hero] = { perks: [], traits: [], inv: {}, gear: { weapon: 'fists', armor: null }, spells: {}, points: 0 };
+  M.town_life.populateTowns(s); WT.installWorld(s); const by = (k) => ST.find((t) => t.key === k), bru = by('brumeval'), moulin = by('moulin'), sylve = by('sylve'), ruchers = by('ruchers');
+  assert(CM.wrightOf(bru) && CM.smithOf(bru) && CM.wrightOf(sylve) && !CM.smithOf(sylve) && !CM.wrightOf(ruchers) && CM.studOf(moulin) && !CM.studOf(bru), 'charrons, forges, écuries : selon le lieu');
+  // les chevaux ont leur niveau : force, santé, prix ; roues de fer là où l'on a charron et forge
+  const L = CV.cartsOf(s); assert(L.every((c) => s.ext[c.h].lv >= 1 && s.ext[c.h].lv <= 5) && new Set(L.map((c) => s.ext[c.h].lv)).size > 1, 'chevaux de niveaux différents');
+  assert(L.some((c) => c.rim) && L.some((c) => !c.rim) && L.every((c) => !c.rim || CM.smithOf(ST[c.own])), 'roues cerclées de fer ou tout bois selon le bourg');
+  const lo = CM.spawnHorse(s, 10, 10, 1), hi = CM.spawnHorse(s, 11, 10, 5); assert(CT.forceOf(s, hi) > CT.forceOf(s, lo) && CM.horsePrice(5) > CM.horsePrice(1) && getNpc(s, hi).maxHp > getNpc(s, lo).maxHp && getNpc(s, hi).level === 5, 'un percheron tire plus qu\'une rosse, et coûte plus');
+  assert(CW.breakRisk({ rim: 1 }, 8, 20, 0) < CW.breakRisk({}, 8, 20, 0) * 0.6, 'cerclées de fer : elles cassent moins');
+  // l'écurie : un poulain devient cheval s'il y a le grain pour le nourrir
+  const S = CM.studs(s), sid = moulin.id, tm = E.townOf(s, sid); S[sid] = []; tm.g[0] = 100; for (let d = 0; d < 12; d++) { s.day++; CM.stepStudDay(s); } assert(S[sid].length >= 2 && tm.g[0] < 100, 'des poulains nourris au grain');
+  // fabriquer : sans planches rien ; Brumeval (charrons et forge) : roues cerclées, cheval acheté chez un éleveur, hache de bord
+  for (const T of ST) { const u = E.townOf(s, T.id); if (u) u.g[6] = 0; } assert(CM.buildCart(s) === null, 'sans planches, pas de charrette');
+  const tb = E.townOf(s, bru.id); Object.assign(tb, { c: 500 }); tb.g[6] = 20; tb.g[5] = 10; tb.g[8] = 5; tb.g[9] = 2; const nh = () => Object.values(S).reduce((a, l) => a + l.length, 0), h0 = nh();
+  const B = CM.buildCart(s); assert(B && B.T === bru && B.rim === 1 && B.ax === 1 && tb.g[6] === 12 && tb.g[8] === 3 && tb.g[5] === 8 && nh() === h0 - 1, 'Brumeval fait une charrette cerclée de fer, le cheval vient de l\'écurie');
+  const tv = E.townOf(s, sylve.id); tb.g[6] = 0; tv.g[6] = 20; tv.g[5] = 5; tv.c = 400; const B2 = CM.buildCart(s); assert(B2 && B2.T === sylve && !B2.rim && tv.g[6] === 10, 'Sylve-Haute, bourg de bûcherons : tout en bois');
+  // la charrette neuve prend la route
+  L[0].st = 2; s.day = 300; tb.g[6] = 20; tb.c = 500; s.events.length = 0; const n0 = L.length; CV.stepCartsDay(s);
+  const nc = CV.cartsOf(s).find((c) => !L.slice(0, n0).includes(c)), ev = s.events.find((e) => e.t === 'cart_new');
+  assert(ev && nc && nc.own === ev.town && s.ext[nc.h].lv === ev.lv && !!nc.rim === !!ev.rim, 'un attelage neuf, son cheval, ses roues');
+  // les cavaliers : achètent un cheval s'il le faut, partent au trot, dorment au bourg visé, rentrent ; le cheval attend devant la maison
+  for (const id in S) S[id] = [2, 3, 4]; s.minute = 6 * 60 + 5; const nd = RD.stepRidersDay(s), R = s.w.rid || [];
+  assert(nd > 0 && R.length === nd && nd <= RD.RIDE.max, 'des gens se mettent en selle');
+  const i = R[0], e = s.ext[i], h = e.mount, awake = (j) => setNpc(s, j, { bitFlags: getNpc(s, j).bitFlags & ~FL.ASLEEP });
+  assert(h >= 0 && s.ext[h].rider === i && s.ext[h].kind === 'horse' && e.cart === 0 && e.ride && RD.mountOf(s, i) === h && getNpc(s, h).gridX === getNpc(s, i).gridX, 'à cheval sur la route');
+  const x0 = getNpc(s, i).gridX, y0 = getNpc(s, i).gridY; s.minute = 600; awake(i); RD.stepRiders(s); const dd = Math.max(Math.abs(getNpc(s, i).gridX - x0), Math.abs(getNpc(s, i).gridY - y0));
+  assert(dd >= 2 && dd <= 3 && getNpc(s, h).gridX === getNpc(s, i).gridX, 'au trot : deux ou trois cases par minute, la bête sous lui');
+  let k = 0; for (; k < 4000 && !e.rw; k++) { s.minute = 400 + (k % 600); awake(i); RD.stepRiders(s); } assert(e.rw === s.day + 1 && e.ride[4] === 1, 'arrivé : la nuit à l\'auberge');
+  const m0 = getNpc(s, i).gridX; s.minute = 600; RD.stepRiders(s); assert(getNpc(s, i).gridX === m0, 'il attend le lendemain');
+  s.day++; for (k = 0; k < 4000 && e.ride; k++) { s.minute = 400 + (k % 600); awake(i); RD.stepRiders(s); }
+  assert(!e.ride && e.cart === undefined && s.ext[h].rider === i && e.mount === h && !R.includes(i), 'rentré, le cheval attaché devant chez lui');
+  // cheval tué en chemin : il finit à pied ; cavalier mort : le cheval est libre
+  const j = R[0]; if (j !== undefined) { const ej = s.ext[j], hj = ej.mount; setNpc(s, hj, { bitFlags: (getNpc(s, hj).bitFlags & ~FL.ALIVE) | FL.DEAD, hp: 0 }); const xj = getNpc(s, j).gridX, yj = getNpc(s, j).gridY; s.minute = 600; awake(j); RD.stepRiders(s);
+    assert(ej.mount === undefined && Math.max(Math.abs(getNpc(s, j).gridX - xj), Math.abs(getNpc(s, j).gridY - yj)) <= 1, 'sans cheval, il va à pied'); }
+  const j2 = R.find((q) => s.ext[q].mount >= 0); if (j2 !== undefined) { const h2 = s.ext[j2].mount; setNpc(s, j2, { bitFlags: (getNpc(s, j2).bitFlags & ~FL.ALIVE) | FL.DEAD, hp: 0 }); RD.stepRiders(s); assert(s.ext[h2].rider === undefined && s.ext[h2].cart === undefined && !R.includes(j2), 'cavalier mort : le cheval est libre'); }
 });
 // <<< tests rouliers
 const ok = results.filter((r) => r[0]).length;

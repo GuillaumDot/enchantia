@@ -9,7 +9,7 @@
 // cheval, ou double par le bas-côté (c.by), ou fait demi-tour et l'axe est évité deux jours. Une halte de nuit en pleine route
 // reprend à l'aube là où elle s'est faite.
 import { MATH_CAPS } from './data_world.js';
-import { dispatchIntent, getNpc, setNpc, hash2D } from './state.js';
+import { getNpc, setNpc, hash2D } from './state.js';
 import { dropAt, pileAt, movePile, removePile } from './ground.js';
 import { SETTLEMENTS, ROADS } from './settlement.js';
 import { worldOf, transientOf } from './climate.js';
@@ -17,6 +17,7 @@ import { GOODS, townOf, goodPrice } from './economy.js';
 import { PATHS, NODE, CARGO, roadLen as len, wetOf, mudAt, mudCell, climbs, paceOf, bogRoll, detour, shutRoad, roadShut } from './cart_road.js';
 import { bornCarter, stepCarter, stepWalkers, stepCartersDay, relieve, strand, dig, lend, CARTER } from './carter.js';
 import { stuckOf, wearStep, cartHeld, mendAt } from './cart_wear.js';
+import { spawnHorse, firstLv, buildCart, smithOf, stepStudDay } from './cart_make.js';
 
 const FL = MATH_CAPS.FLAGS, N = {};
 export const CARAVAN = Object.freeze({ max: 28, start: 14, load: 36, dawn: 6, dusk: 19, rot: 8, horse: 140, stall: 5, float: 90 });
@@ -40,11 +41,7 @@ function index(s) { // cases prises par les charrettes (collisions) : s.wt.cartA
 // Charrette (roulante ou épave) sur la case, sinon null.
 export function cartAt(s, x, y) { const m = s.wt && s.wt.cartAt; return (m && m.get(x * 4096 + y)) || null; }
 
-function harness(s, c) { // un vrai cheval, attelé : bête paisible, proie possible des loups
-  const i = dispatchIntent(s, { type: 'spawn', npc: { gridX: c.x, gridY: c.y, zone: 1, faction: 3, bitFlags: FL.BEAST, beastVar: 3, stage: 0, copper: 0, hp: 120, maxHp: 120 } });
-  if (i >= 0) s.ext[i] = { kind: 'horse', cart: c.id, calm: 1e12, home: [c.x, c.y] }; // fiche minimale (poids de sauvegarde)
-  c.h = i; return i;
-}
+function harness(s, c, lv) { c.h = spawnHorse(s, c.x, c.y, lv, { cart: c.id }); return c.h; } // un vrai cheval, attelé (cart_make.js : niveau, éleveur)
 
 // Premier peuplement : `n` attelages répartis sur les routes (une route sur deux, puis les autres), chargés à vide.
 export function populateCarts(s, n = CARAVAN.start) {
@@ -52,7 +49,7 @@ export function populateCarts(s, n = CARAVAN.start) {
   for (let j = 0; j < n && j < CARAVAN.max; j++) {
     const r = (j * 2 + (j >= 8 ? 1 : 0)) % ROADS.length, d = j & 1 ? -1 : 1, h = hash2D(j, 0xca27, s.seed) >>> 0;
     const c = { id: j + 1, r, d, k: 0, g: {}, c: 60 + (h % 40), st: 1, w: 0, rot: 0, h: -1 };
-    c.k = d > 0 ? 0 : len(r) - 1; place(c); harness(s, c); bornCarter(s, c); L.push(c);
+    c.k = d > 0 ? 0 : len(r) - 1; place(c); harness(s, c, firstLv(s, c.id)); bornCarter(s, c); if (smithOf(SETTLEMENTS[c.own])) c.rim = 1; L.push(c);
   }
   index(s); return L.length;
 }
@@ -158,7 +155,7 @@ export function stepCarts(s) {
     }
     if (s.blocked && s.blocked(nx, ny, c.h) && !(w && w.st < 2) && ++c.stuck < CARAVAN.stall) continue; // un passant : on patiente quelques instants
     const ld = load(c), up = side ? 0 : climbs(s, c.r, nk, c.d), mud = side ? mudCell(s, nx, ny, wet) : mudAt(s, c.r, nk, wet);
-    if ((c.t = (c.t | 0) + 1) < paceOf(s, mud, ld, up) + (c.wh === 2 ? 2 : 0)) continue; // la boue, la neige, la côte et la roue traînée se paient en minutes
+    const hl = he.lv || 2; if ((c.t = (c.t | 0) + 1) < paceOf(s, mud, ld, up && hl < 4) + (c.wh === 2 ? 2 : 0) + (hl < 2 && ld > 24 ? 1 : 0)) continue; // la boue, la neige, la côte, la roue traînée se paient en minutes ; un fort trait monte au pas, une rosse peine en charge
     const ox = c.x, oy = c.y; c.t = 0; c.stuck = 0; c.aid = 0; moving++;
     if (!by) { c.k = nk; place(c); } else { if (side) by.splice(0, 2); else { c.k = nk; delete c.by; delete c.kb; } c.x = nx; c.y = ny; c.cx = ox; c.cy = oy; }
     setNpc(s, c.h, { gridX: c.x, gridY: c.y }); const e = s.ext[c.h]; e.home[0] = c.x; e.home[1] = c.y; if (c.drv >= 0) setNpc(s, c.drv, { gridX: c.cx, gridY: c.cy });
@@ -185,14 +182,11 @@ export function stepCartsDay(s, only = false) {
     if (c.rot < 99) s.events.push({ t: 'cart_rot', id: c.id, x: c.cx, y: c.cy, tick: s.tick });
     L.splice(i, 1);
   }
+  if (!only) stepStudDay(s); // les poulains des écuries deviennent chevaux
   index(s); if (only || alive >= CARAVAN.start || s.day % 3) return alive;
-  for (const T of SETTLEMENTS) { // une écurie, de quoi payer et nourrir la bête : un nouvel attelage prend la route
-    if (!T.r || !(T.lots || []).some((l) => l.loc === 'stable')) continue;
-    const t = townOf(s, T.id), e = (NODE[T.key] || [])[0]; if (!t || !e || t.c < CARAVAN.horse || t.g[0] < 10) continue;
-    t.c -= CARAVAN.horse; t.g[0] -= 6;
-    const c = { id: L.reduce((m, q) => Math.max(m, q.id), 0) + 1, r: e[0], d: e[1], k: 0, g: {}, c: 40, st: 1, w: 0, rot: 0, h: -1 };
-    c.k = c.d > 0 ? 0 : len(c.r) - 1; place(c); harness(s, c); c.own = T.id; c.drv = -1; relieve(s, c); L.push(c);
-    s.events.push({ t: 'cart_new', id: c.id, town: T.id, tick: s.tick }); return alive + 1;
-  }
-  return alive;
+  const B = buildCart(s), e = B && NODE[B.T.key][0]; if (!e) return alive; // un bourg à charrons fait une charrette, le cheval vient d'un éleveur
+  const c = { id: L.reduce((m, q) => Math.max(m, q.id), 0) + 1, r: e[0], d: e[1], k: 0, g: {}, c: 40, st: 1, w: 0, rot: 0, h: -1, ax: B.ax };
+  if (B.rim) c.rim = 1;
+  c.k = c.d > 0 ? 0 : len(c.r) - 1; place(c); harness(s, c, B.lv); c.own = B.T.id; c.drv = -1; relieve(s, c); L.push(c);
+  s.events.push({ t: 'cart_new', id: c.id, town: B.T.id, rim: B.rim, lv: B.lv, tick: s.tick }); return alive + 1;
 }

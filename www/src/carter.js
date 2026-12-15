@@ -29,7 +29,7 @@ export function forceOf(s, i) {
   if (LINK.heft) return LINK.heft.forceOf(s, i);
   if (!(i >= 0) || i >= s.npcCount) return 0;
   const n = getNpc(s, i, K), e = s.ext[i] || {}; if (!(n.bitFlags & FL.ALIVE)) return 0;
-  if (n.bitFlags & FL.BEAST) return e.kind === 'horse' ? 140 : 60;
+  if (n.bitFlags & FL.BEAST) return e.kind === 'horse' ? 110 + (e.lv || 2) * 15 : 60; // cheval de trait : 140 ; rosse 125 … percheron 185
   const trade = e.cls === 4 || e.cls === 5 || e.job === 'carter' ? 12 : 0; // forge, champs, route : le travail fait les bras
   return Math.round((30 + n.bodyFitness * 0.25 + n.level * 2 + trade) * (n.hunger > 190 ? 0.6 : 1) * (n.fatigue > 200 ? 0.6 : 1));
 }

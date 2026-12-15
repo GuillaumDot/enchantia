@@ -7,7 +7,7 @@ import { getAssetSync } from './asset_manifest.js';
 import { SETTLEMENTS } from './settlement.js';
 import { roomAt } from './interiors.js';
 import { cutLot } from './gfx_town.js';
-import { cartsOf } from './caravan.js'; import { swapCart, stepCart } from './cart_rig.js'; import { seatDriver, releaseDrivers } from './cart_fx.js';
+import { cartsOf } from './caravan.js'; import { swapCart, stepCart } from './cart_rig.js'; import { seatDriver, seatRiders, releaseDrivers } from './cart_fx.js';
 import { eachTrack } from './tracks.js';
 import { eachBlaze, burningAt } from './fire.js';
 import { wearOf, lotKey, ENTROPY } from './entropy.js';
@@ -35,6 +35,7 @@ function carts(ctx, G, s, p, dt) { // chaque image : la charrette suit son cheva
     stepCart(ctx, o, c, dt, groundY(ctx, c.cx, c.cy)); // attelée : timon à la croupe du cheval, roues qui tournent ; épave : penchée sur le bas-côté
     const dm = seatDriver(ctx, s, o, c, G); if (dm) G.held.add(dm); // le roulier sur son banc, à la roue, ou dans la bâche (cart_fx.js)
   }
+  seatRiders(ctx, s, G); // les cavaliers sur leur cheval
   releaseDrivers(G, G.held);
   for (const [id, o] of G.carts) if (!G.seen.has(id)) { ctx.scene.remove(o); G.carts.delete(id); }
 }
