@@ -50,7 +50,7 @@ function plan(r) { // meubles en coordonnées monde (cases) ; miroir gauche-droi
     if (sc === 0.01) continue;
     const lx = lx0 * mir, x = r.x + lx * dy + lz * dx, y = r.y - lx * dx + lz * dy, it = { k, x, y, rot: th + rq * mir * Math.PI / 2, use, sc: sc || 1, cx: r.x + Math.round(lx) * dy + Math.round(lz) * dx, cy: r.y - Math.round(lx) * dx + Math.round(lz) * dy, room: r.id };
     r.items.push(it);
-    if (use && !FURN.has(K(it.cx, it.cy))) FURN.set(K(it.cx, it.cy), it);
+    if (use && (use === 'chest' || !FURN.has(K(it.cx, it.cy)))) FURN.set(K(it.cx, it.cy), it); // le coffre prime sur le meuble qui partage sa case
   }
 }
 
@@ -69,7 +69,7 @@ function door(r) { // façade (4 directions) et colonne de la porte : au plus pr
   for (const [dx, dy] of [[0, 1], [1, 0], [0, -1], [-1, 0]]) for (let c = -1; c <= 1; c++) {
     const ix = r.x + dx + dy * c, iy = r.y + dy - dx * c, ox = ix + dx, oy = iy + dy, tc = townCell(ox, oy);
     if (townSolid(ox, oy) || CELL.has(K(ox, oy)) || tc === TC.WALL) continue;
-    const sc = Math.hypot(ox - px, oy - py) + (c ? 0.7 : 0) + (tc >= TC.ROAD ? -0.3 : 0);
+    const sc = Math.hypot(ox - px, oy - py) + (c ? 0.7 : 0) + (tc >= TC.ROAD ? -0.3 : 0) + (OUT.has(K(ox, oy)) ? 3 : 0); // un seuil par porte
     if (sc < best) { best = sc; r.d = [dx, dy]; r.in = [ix, iy]; r.out = [ox, oy]; r.col = c; }
   }
 }
@@ -86,8 +86,8 @@ for (const t of SITES) for (const l of t.lots) { // auberge-relais, cabane des b
   if (!/^(house|tavern|stilt)/.test(l.key) || t.kind === 'bandit') continue;
   add(l.x, l.y, l.rot, /^tavern/.test(l.key) ? 'inn' : 'cabin', t.id, 1);
 }
-for (const r of ROOMS) door(r);
-for (const r of ROOMS) if (r.in) { plan(r); OUT.set(K(r.out[0], r.out[1]), r); }
+for (const r of ROOMS) { door(r); if (r.in) OUT.set(K(r.out[0], r.out[1]), r); }
+for (const r of ROOMS) if (r.in) plan(r);
 
 for (const t of SETTLEMENTS) { // portails : groupes de cases GATE de l'enceinte (8-voisinage), centre et axe radial
   if (!t.walls.length) continue;

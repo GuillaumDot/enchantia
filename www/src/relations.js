@@ -65,9 +65,12 @@ export function muster(s, cx, cy, R, cap) {
     else if (!(f & FL.BEAST) && (n.ageLife & 7) >= 2 && (n.faction === 1 || f & FL.CIVIL)) flee.push(i);
   }
   if (foe) inn = inn.concat(guards); // la garde ne tire l'épée que s'il y a un brigand ou une bête à repousser
-  if (inn.length > cap) { // trop de monde : le héros et les siens d'abord, puis les plus proches du centre
-    const d = (i) => (inParty(s, i) ? -1 : Math.max(Math.abs(getNpc(s, i, B).gridX - cx), Math.abs(getNpc(s, i, B).gridY - cy)));
-    inn = inn.map((i) => [d(i), i]).sort((a, b) => a[0] - b[0] || a[1] - b[1]).slice(0, cap).map((x) => x[1]);
+  if (inn.length > cap) { // trop de monde : le héros, puis les siens (en laissant jusqu'à 4 places aux autres), puis les plus proches du centre
+    const d = (i) => Math.max(Math.abs(getNpc(s, i, B).gridX - cx), Math.abs(getNpc(s, i, B).gridY - cy));
+    const near = (l) => l.map((i) => [i === s.playerIdx ? -1 : d(i), i]).sort((a, b) => a[0] - b[0] || a[1] - b[1]).map((x) => x[1]);
+    const own = near(inn.filter((i) => inParty(s, i))), rest = near(inn.filter((i) => !inParty(s, i)));
+    const keep = own.slice(0, Math.max(1, cap - Math.min(4, rest.length)));
+    inn = keep.concat(rest.slice(0, cap - keep.length));
   }
   return { inn: inn.sort((a, b) => a - b), flee };
 }
@@ -101,8 +104,8 @@ export function provoke(s, d, force = false) {
     const n = getNpc(s, i, A), f = n.bitFlags, me = i === d;
     if (!(f & FL.ALIVE) || f & FL.BEAST || (n.ageLife & 7) < 3 || sideOf(s, i, n) !== SIDE.TOWN || isFeud(s, i)) continue;
     if (!me && (f & FL.ASLEEP || Math.max(Math.abs(n.gridX - vx), Math.abs(n.gridY - vy)) > REL.see || (s.rt && s.rt[i] && s.rt[i].in))) continue;
+    if (!armed(n, s.ext[i]) && !(me && (force || n.level > lvl))) continue; // un simple témoin désarmé ne reçoit aucune donnée (sauvegarde)
     const e = s.ext[i] || (s.ext[i] = { perks: [], traits: [], inv: {}, gear: { weapon: 'fists', armor: null }, spells: {}, points: 0 });
-    if (!armed(n, e) && !(me && (force || n.level > lvl))) continue;
     e.feud = until; k++;
     setNpc(s, i, { bitFlags: f & ~(FL.FLEE | FL.ASLEEP) });
     draft(s, i);

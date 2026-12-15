@@ -50,7 +50,8 @@ export function giveOrder(s, k, o = {}) {
   if (!who.length) return { ok: false, text: 'Aucune recrue à commander.', n: 0 };
   if (k === 'attack' && !canAttack(s, o.target)) return { ok: false, text: 'Ce n\'est pas un ennemi.', n: 0 };
   who.forEach((i, r) => {
-    const e = s.ext[i], n = getNpc(s, i, B); e.order = k; e.path = null; e.tgt = k === 'attack' ? o.target : -1;
+    const e = s.ext[i], n = getNpc(s, i, B); e.order = k; e.path = null; if (s.react && s.react[i] && s.react[i].act === 'engage') delete s.react[i]; // un nouvel ordre prime sur l'engagement en cours
+     e.tgt = k === 'attack' ? o.target : -1;
     if (k === 'hold') { e.ax = n.gridX; e.ay = n.gridY; }
     if (k === 'goto') { const f = spot(s, o.x, o.y, r, i); e.ax = f[0]; e.ay = f[1]; }
   });
