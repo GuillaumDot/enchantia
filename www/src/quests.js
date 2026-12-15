@@ -13,6 +13,7 @@ import { setWaypoint } from './map_data.js';
 import { CHAINS, placeOf, townNear, endText, questInfo, rewardText, targetName } from './quest_data.js';
 import { payOut, handOver, takeIn } from './outfit.js';
 import { needOffer, needLive, questPay } from './world_quests.js';
+import { spectreBounty, spectreGone } from './ghost_hunt.js';
 
 const FL = MATH_CAPS.FLAGS, N = {}, P = {}, FAR = 30, NEAR = 16, TRAIL = 120, PREY = 140;
 export const MAX_QUESTS = 4;
@@ -37,18 +38,20 @@ function preyNear(s, key, g) { // la proie existe-t-elle vraiment, vivante, à p
   return false;
 }
 
-// Prochaine demande du PNJ i (sans l'engager) : un besoin réel du monde, sinon l'étape suivante de sa chaîne quand sa cause
-// existe. Plus de travail tiré au hasard : sans cause, pas de demande (null).
+// Prochaine demande du PNJ i (sans l'engager) : un besoin réel du monde, sinon (garde) la tête d'un spectre meurtrier (ghost_hunt.js),
+// sinon l'étape suivante de sa chaîne quand sa cause existe. Plus de travail tiré au hasard : sans cause, pas de demande (null).
 export function questOffer(s, i) {
   const n = getNpc(s, i, {}), e = s.ext[i] || {}, role = npcRole(n, e); // objet propre : preyNear relit d'autres êtres dans N
   if (!(n.bitFlags & FL.ALIVE) || e.follow || e.qNo >= s.day || questOf(s, n.entityId)) return null;
   const need = needOffer(s, i); if (need) return need;
   const chain = CHAINS[role], done = e.qs | 0;
-  if (!chain || done >= chain.steps.length) return null;
-  const d = chain.steps[done], ch = done + 1;
+  let d = role === 'guard' && !(done > 0 && chain && done < chain.steps.length) && !questLog(s).some((x) => x.kind === 'spectre') ? spectreBounty(s, n.gridX, n.gridY) : null, ch = 0; // un spectre meurtrier tue près du bourg : sa tête est à prix (sans couper une chaîne en cours)
+  if (!d && chain && done < chain.steps.length) { d = chain.steps[done]; ch = done + 1; }
+  if (!d) return null;
   if (d.k === 'hunt' && !preyNear(s, d.key, n)) return null; // la chaîne attend que la menace existe
   const q = { giver: n.entityId, idx: i, role, key: d.key, n: d.n, reward: d.rw, done: false, day: s.day, kind: d.k, ch, have: 0 };
   if (d.it) q.it = { ...d.it };
+  if (d.k === 'spectre') Object.assign(q, { x: d.x, y: d.y, r: d.r, place: d.place, foe: d.foe, vic: d.vic });
   if (d.k === 'visit' || d.k === 'deliver') { // premier lieu assez loin du commanditaire ; la prime suit la distance
     let pl = null, dist = 0;
     for (const k of d.key) { const c = placeOf(k), dd = c ? Math.hypot(c.x - n.gridX, c.y - n.gridY) : 0; if (dd > FAR) { pl = c; dist = dd; q.key = k; break; } }
@@ -106,7 +109,7 @@ export function abandonQuest(s, q) { // le commanditaire ne proposera plus rien 
 function aim(s, q, scan) { // pose l'objectif de la boussole sur la cible de la quête suivie (seulement quand elle change)
   const k = kindOf(q); let x, y, name;
   if (questReady(s, q)) { const g = getNpc(s, q.idx, N); x = g.gridX; y = g.gridY; name = q.who || 'Commanditaire'; }
-  else if (k === 'visit' || k === 'deliver') { x = q.x; y = q.y; name = q.place; }
+  else if (k === 'visit' || k === 'deliver' || k === 'spectre') { x = q.x; y = q.y; name = k === 'spectre' ? 'Spectre : ' + q.foe : q.place; }
   else if (k === 'hunt' && scan) { // piste : la proie vivante la plus proche
     const p = getNpc(s, s.playerIdx, P); let bd = TRAIL;
     for (let i = 0; i < s.npcCount; i++) {
@@ -145,6 +148,7 @@ export function stepQuests(s) {
       else { q.done = true; q.fail = 3; q.end = s.day; news(s, `Plus besoin : ${q.ti || 'quête'}, la cause a disparu.`); if (q.tr) trackQuest(s, questLog(s)[0] || null); continue; }
     }
     if (k === 'hunt' && (q.have | 0) < q.n) (need || (need = {}))[q.key] = 1;
+    else if (k === 'spectre' && !q.have && spectreGone(s, q.key)) { q.have = 1; news(s, `Le spectre ${q.foe} ne tuera plus.`); }
     else if ((k === 'visit' || k === 'deliver') && !q.have && Math.hypot(q.x - p.gridX, q.y - p.gridY) <= q.r) {
       q.have = 1;
       if (k === 'deliver') { news(s, `Colis remis à ${q.place}.`); finish(s, q, q.idx); continue; }

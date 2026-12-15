@@ -61,6 +61,7 @@ function npcPost(dt, mesh) {
 ANIM_HOOKS.npcPost = npcPost;
 
 function bark(ctx, L, s, i, n, u, mesh, a, hostile) {
+  if (n.bitFlags & FL.GHOST) return; // un mort ne salue pas (ghost_fx dit ce qu'il y a à dire)
   const h = hash2D(i, (s.tick / 7) | 0, s.seed) >>> 0;
   const gift = !hostile && (!a || a.act !== 'sleep') ? greetGift(s, i) : null; // un habitant reconnaissant glisse de quoi manger (1 / jour)
   if (gift && ctx.onGift) ctx.onGift(gift);

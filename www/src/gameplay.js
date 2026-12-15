@@ -19,6 +19,7 @@ import { aggress } from './relations.js';
 import { restSpot } from './rest.js'; import { sleepAt } from './camp.js';
 import { findCorpse, stripCorpse } from './ground.js';
 import { findClimbAction, useClimb } from './climb_use.js';
+import { findGhostAction, useGhost } from './ghost_talk.js';
 
 const FL = MATH_CAPS.FLAGS, N = {}, P = {};
 const LINES = ['Halte, étranger. On ne traîne pas ici après la brune.', 'Tu cherches du travail ? Le bailli paie mal, mais il paie.',
@@ -60,8 +61,9 @@ export function findInteraction(s) {
   if (w && (!pick || w.dist < pd || (pick.kind === 'talk' && w.dist === pd && w.kind === 'pickup'))) return w;
   const ra = rank > 0 ? findRoomAction(s, p) : null; // porte sur le seuil ; meuble utile, sauf si un habitant éveillé est à portée de voix
   if (ra && (ra.sub === 'door' || !pick || getNpc(s, pick.idx, N).bitFlags & FL.ASLEEP)) return ra;
+  const gh = rank > 0 ? findGhostAction(s, p) : null; if (gh && (!pick || gh.dist <= pd)) return gh; // un mort apparu, des restes à enterrer, une dalle à desceller (ghost_talk.js)
   if (pick) return pick;
-  return b || findCorpse(s, p) || restSpot(s, p) || findSignpost(s, p) || findHeftAction(s, p) || wa || findEnvAction(s, p); // compagnon / cerf à observer > dépouille à fouiller (ground.js) > couché : dormir là (rest.js) > panneau à lire > objet à pousser ou tirer (interact_heft.js) > attelage, glace, feu, maison (interact_world.js) > ressource (arbre, buisson, eau, roche)
+  return b || findCorpse(s, p) || restSpot(s, p) || findSignpost(s, p) || findHeftAction(s, p) || wa || findEnvAction(s, p) || findGhostAction.ruin(s, p); // compagnon / cerf à observer > dépouille à fouiller (ground.js) > couché : dormir là (rest.js) > panneau à lire > objet à pousser ou tirer (interact_heft.js) > attelage, glace, feu, maison (interact_world.js) > ressource (arbre, buisson, eau, roche) > ruine (ghost_talk.js)
 }
 
 const lootText = (o) => useWorldObject.lootText(o);
@@ -87,6 +89,7 @@ export function interact(s, hud, it) {
   if (it.kind === 'sign') return useSignpost(s, it, it.opt).text; // panneau : destination -> objectif (signpost.js)
   if (it.kind === 'env') return useEnv(s, s.playerIdx, it, it.opt).text;
   if (it.kind === 'heft') return useHeft(s, s.playerIdx, it, it.opt).text; // pousser, tirer, lâcher un objet (interact_heft.js)
+  if (it.kind === 'ghost') return useGhost(s, s.playerIdx, it, it.opt).text; // écouter, prier, enterrer, prix du sang, ruines (ghost_talk.js)
   if (it.kind === 'world') return useWorld(s, s.playerIdx, it, it.opt).text; // seau, épave, attelage, traces, maison vide
   if (it.kind === 'beast' && it.opt === 'attack') return interact(s, hud, { kind: 'attack', idx: it.idx });
   if (it.kind === 'beast') return useBeast(s, s.playerIdx, it, it.opt).text;

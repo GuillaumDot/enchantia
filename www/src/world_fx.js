@@ -9,6 +9,7 @@ import { lifeToast } from './life_fx.js';
 import { worldBrief } from './world_tick.js';
 import { GOOD_FR, GOODS } from './economy.js';
 import { purseOf, coinText, COIN } from './money.js';
+import { feedGhostFx } from './ghost_fx.js';
 
 const N = {}, TOWN = Object.fromEntries(SETTLEMENTS.map((t) => [t.id, t])), nm = (id) => (TOWN[id] ? TOWN[id].name : 'au bourg'), HEAR = 60;
 const CAUSE = { drought: 'La sécheresse a grillé', blight: 'La rouille a gâté', locusts: 'Les criquets ont rasé', hailstorm: 'La grêle a haché', frost: 'Le gel a tué' };
@@ -47,7 +48,7 @@ const SND = { ice: ['syn_rumble', 0.5], ice_break: ['syn_splash', 1], ice_creak:
 // Événements du cœur drainés par main.onEvents. Retourne le nombre d'annonces faites.
 export function feedWorldFx(app, ev) {
   const s = app.state; let k = 0; if (s.playerIdx < 0) return 0;
-  const p = getNpc(s, s.playerIdx, N), F = app.worldFx || (app.worldFx = { creak: 0, jingle: 0 });
+  const p = getNpc(s, s.playerIdx, N), F = app.worldFx || (app.worldFx = { creak: 0, jingle: 0 }); k += feedGhostFx(app, ev); // les morts qui ne reposent pas (ghost_fx.js)
   for (const e of ev) {
     const T = e.town !== undefined ? TOWN[e.town] : null, x = e.x !== undefined ? e.x : T ? T.x : p.gridX, y = e.y !== undefined ? e.y : T ? T.y : p.gridY;
     const near = Math.abs(x - p.gridX) < HEAR && Math.abs(y - p.gridY) < HEAR, mine = e.idx === s.playerIdx;

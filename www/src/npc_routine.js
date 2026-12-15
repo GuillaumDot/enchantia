@@ -10,7 +10,7 @@ import { haulOf } from './haul.js';
 import { roomAt, roomSpots, roomNook } from './interiors.js';
 
 const FL = MATH_CAPS.FLAGS, N = {}, P = {}, NEAR = MATH_CAPS.NEAR_M / MATH_CAPS.CELL_M;
-const BUSY = FL.PLAYER | FL.COMBAT | FL.PRISON | FL.FLEE | FL.DEAD | FL.CARCASS;
+const BUSY = FL.PLAYER | FL.COMBAT | FL.PRISON | FL.FLEE | FL.DEAD | FL.CARCASS | FL.GHOST; // un fantôme n'a plus d'emploi du temps
 
 // Emplois du temps : [heure de début, activité] (le décalage par PNJ évite les départs synchronisés).
 const SCHED = {
