@@ -63,7 +63,7 @@ function pinned(s, idx, a) { // un ennemi vivant sur une case voisine
 }
 const backed = (s, d, a) => getCover(s.grid, d.gridX, d.gridY, a.gridX, a.gridY) >= 50 || getCover(s.grid, d.gridX, d.gridY) >= 50;
 
-// Malus de précision dû au terrain (≥ 0), raisons lisibles ajoutées à res.notes. Remplace l'ancien calcul de couvert de combat.js.
+// Malus de précision dû au terrain (négatif = bonus : cible déséquilibrée), raisons lisibles ajoutées à res.notes. Remplace l'ancien calcul de couvert de combat.js.
 export function envMods(s, ai, a, ti, d, w, res) {
   const notes = res.notes || (res.notes = []), ranged = !!w.ammo; let pen = 0;
   if (ranged) {
@@ -143,9 +143,9 @@ export function envExec(s, cb, slot, idx, act, pv) {
   if (act.kind === 'guard') { E.guard[slot] = 1; s.events.push({ t: 'guard', idx, tick: s.tick }); return { ok: true, kind: 'guard' }; }
   const a = getNpc(s, idx, {}), d = getNpc(s, t, {}), ts = cb ? slotOf(cb, t) : -1, roll = (lo, hi) => Math.floor(lo + s.rng() * (hi - lo + 1));
   setNpc(s, idx, { actionAnim: 2, targetId: t + 1 }); if (cb) s.memory.set(t, s.tick + C.COMBAT_MEMORY_S);
+  if (act.kind === 'throw') { const e = s.ext[idx]; if (e && e.inv && (e.inv.stone | 0) > 0) e.inv.stone--; } // la pierre du sac part, touchée ou non
   if (s.rng() * 100 >= pv.hit) { s.events.push({ t: act.kind === 'shove' ? 'shove' : 'miss', a: idx, d: t, ok: false, tick: s.tick }); return { ok: true, hit: false, kind: act.kind }; }
   if (act.kind === 'throw') {
-    const e = s.ext[idx]; if (e && e.inv && (e.inv.stone | 0) > 0) e.inv.stone--;
     if (ts >= 0) E.guard[ts] = 0; // la pierre fait baisser la garde
     s.events.push({ t: 'throw', a: idx, d: t, tick: s.tick });
     return { ok: true, hit: true, kind: 'throw', lethal: hurt(s, idx, t, roll(pv.min, pv.max), 'stone') };

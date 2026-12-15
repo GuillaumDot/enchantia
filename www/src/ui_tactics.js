@@ -21,18 +21,18 @@ const ICO = {
 const WHY = { range: 'Trop loin', sight: 'Un obstacle vous sépare', ap: 'Pas assez de PA', target: 'Aucune cible', stone: 'Pas de pierre ici : il faut un sol de roche, de terre ou de route', done: 'Déjà en garde' };
 const cheb = (a, b) => Math.max(Math.abs(a.gridX - b.gridX), Math.abs(a.gridY - b.gridY));
 const toast = (app, msg) => { const t = app.hud && app.hud.toast; if (!t || !msg) return; t.textContent = msg; t.classList.add('on'); clearTimeout(app.tacT); app.tacT = setTimeout(() => t.classList.remove('on'), 2200); };
-const foe = (n) => n.faction >= 2 || (n.bitFlags & (FL.HOSTILE | FL.BEAST)) !== 0;
+const foe = (n, e) => !(e && (e.follow || e.tamed)) && (n.faction >= 2 || (n.bitFlags & (FL.HOSTILE | FL.BEAST)) !== 0); // jamais une recrue ni une bête apprivoisée
 
 function tac(app) { return app.tac || (app.tac = { list: [], t: 0, mesh: null, on: false, care: null, door: null, tg: -1 }); }
 
 // Cible des gestes : l'ennemi visé au tap, sinon le plus proche.
 export function tacticTarget(app) {
   const s = app.state, cb = s.combat, aim = app.cflow ? app.cflow.aim : -1; if (!cb) return -1;
-  if (aim >= 0 && aim !== s.playerIdx && getNpc(s, aim, N).bitFlags & FL.ALIVE && foe(N)) return aim;
+  if (aim >= 0 && aim !== s.playerIdx && getNpc(s, aim, N).bitFlags & FL.ALIVE && foe(N, s.ext[aim])) return aim;
   const p = getNpc(s, s.playerIdx, P); let best = -1, bd = 1e9;
   for (let k = 0; k < cb.n; k++) {
     const i = cb.slots[k]; if (i === s.playerIdx) continue; const n = getNpc(s, i, N);
-    if (n.bitFlags & FL.ALIVE && foe(n) && cheb(n, p) < bd) { bd = cheb(n, p); best = i; }
+    if (n.bitFlags & FL.ALIVE && foe(n, s.ext[i]) && cheb(n, p) < bd) { bd = cheb(n, p); best = i; }
   }
   return best;
 }
@@ -41,7 +41,7 @@ export function tacticTarget(app) {
 function careFor(app) {
   const s = app.state, me = s.playerIdx, e = s.ext[me] || {}, inv = e.inv || {}, p = getNpc(s, me, P), aim = app.cflow ? app.cflow.aim : -1, who = [];
   const band = inv.bandage | 0, tq = (inv.tourniquet | 0) + band; if (!tq) return null;
-  for (let i = 0; i < s.npcCount; i++) { const n = getNpc(s, i, N); if (i !== me && n.bitFlags & FL.ALIVE && !foe(n) && !(n.bitFlags & FL.BEAST) && cheb(n, p) <= 1) who.push(i); }
+  for (let i = 0; i < s.npcCount; i++) { const n = getNpc(s, i, N); if (i !== me && n.bitFlags & FL.ALIVE && !foe(n, s.ext[i]) && !(n.bitFlags & FL.BEAST) && cheb(n, p) <= 1) who.push(i); }
   who.sort((a, b) => (b === aim) - (a === aim)); if (who[0] === aim) who.splice(1, 0, me); else who.unshift(me);
   for (const i of who) if (getNpc(s, i, N).injuryFlags & 32) return { k: 'tourniquet', t: i };
   for (const i of who) { const n = getNpc(s, i, N); if (band && n.hp < n.maxHp) return { k: 'heal', t: i }; }
@@ -99,9 +99,10 @@ function build(app, T) {
 
 function paint(app, T) { // cases atteignables avec les PA restants
   const s = app.state, cb = s.combat, me = s.playerIdx, k = cb.slots.indexOf(me), ctx = app.ctx, foes = [];
-  for (let j = 0; j < cb.n; j++) { const i = cb.slots[j], n = getNpc(s, i, N); if (i !== me && n.bitFlags & FL.ALIVE && foe(n)) foes.push(n.gridX, n.gridY); }
+  for (let j = 0; j < cb.n; j++) { const i = cb.slots[j], n = getNpc(s, i, N); if (i !== me && n.bitFlags & FL.ALIVE && foe(n, s.ext[i])) foes.push(n.gridX, n.gridY); }
   const cells = reachable(s, me, cb.ap[k]); let c = 0;
   for (const [x, y] of cells) {
+    if (c >= MAXT) break;
     let touch = false, cov = false;
     for (let j = 0; j < foes.length; j += 2) { const d = Math.max(Math.abs(foes[j] - x), Math.abs(foes[j + 1] - y)); if (d <= 1) touch = true; else if (getCover(s.grid, x, y, foes[j], foes[j + 1]) >= 25) cov = true; }
     const h = ctx.hmap ? ctx.hmap[((y & 63) << 6) | (x & 63)] : 0;

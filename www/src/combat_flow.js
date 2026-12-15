@@ -48,7 +48,7 @@ function settled(app, idx) {
 export function myTurn(app) { const s = app.state, cb = s && s.combat; return !cb || cb.slots[cb.turn] === s.playerIdx; }
 
 // Tap au sol en combat : déplacement case par case animé.
-export function combatMoveTo(app, x, y) { const F = flow(app); if (!myTurn(app)) return false; F.queue = { x, y, to: -1 }; F.t = 0; return true; }
+export function combatMoveTo(app, x, y) { const F = flow(app); if (!myTurn(app)) return false; F.queue = { x, y, to: -1 }; F.todo = null; F.t = 0; return true; }
 // Venir au contact (ou à portée de tir) de la cible, puis frapper si then est donné.
 export function combatApproach(app, target, then = null) { const F = flow(app), t = getNpc(app.state, target, B); if (!myTurn(app)) return false; F.queue = { x: t.gridX, y: t.gridY, to: target, then }; F.t = 0; return true; }
 // Action du joueur : jouée dès que son personnage est arrivé sur sa case (jamais un coup porté de loin à l'écran).

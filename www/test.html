@@ -700,6 +700,9 @@ await test('Combat tactique : contact obligatoire, ligne de vue, terrain, pousse
   G.setCell(s.grid, 5, 10, 3); const th = C.previewAction(s, p, { kind: 'throw', targetIdx: f }); assert(th.ok && th.hit > 20, 'pierre ramassée sur la roche');
   let hit = false; for (let k = 0; k < 30 && !hit; k++) hit = !!C.execAction(s, p, { kind: 'throw', targetIdx: f }).hit; assert(hit && getNpc(s, f).hp < getNpc(s, f).maxHp, 'la pierre porte');
   setNpc(s, f, { gridX: 15 }); assert(C.previewAction(s, p, { kind: 'throw', targetIdx: f }).reason === 'range', 'pierre : 6 cases');
+  setNpc(s, f, { gridX: 9 }); G.setCell(s.grid, 5, 10, 0); s.ext[p].inv.stone = 3; for (let k = 0; k < 3; k++) C.execAction(s, p, { kind: 'throw', targetIdx: f }); assert(s.ext[p].inv.stone === 0, 'pierre du sac dépensée, touchée ou non');
+  const U = await import(SRC + 'ui_tactics.js'), pet = spawn(s, { gridX: 5, gridY: 11, faction: 0, bitFlags: FL.BEAST }); s.ext[pet] = { tamed: true, inv: {}, gear: {} }; s.combat = null; C.enterCombat(s, p);
+  assert(U.tacticTarget({ state: s, cflow: { aim: pet } }) === f, 'jamais de geste contre sa bête apprivoisée');
   // IA : contourne un mur pour venir au contact, ne frappe jamais de loin, se panse, fuit quand elle est trop amochée
   ({ s, p, f } = mk(9, 10)); for (let y = 6; y <= 14; y++) G.setCell(s.grid, 7, y, WALL); C.enterCombat(s, p); let app = { state: s }, far = 0, close = 0;
   for (let k = 0; k < 4000 && s.combat && cheb(getNpc(s, p), getNpc(s, f)) > 1; k++) { F.stepCombatFlow(app, 0.1); for (const e of s.events.splice(0)) if (e.t === 'hit' || e.t === 'miss') far++; if (s.combat && F.myTurn(app) && app.cflow.phase === 'play') C.endTurn(s); }
