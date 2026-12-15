@@ -14,7 +14,7 @@ import { worldOf } from './climate.js';
 
 const FL = MATH_CAPS.FLAGS, N = {}, P = {}, NEAR = MATH_CAPS.NEAR_M / MATH_CAPS.CELL_M + 6, WILD = ['wolf', 'boar', 'bear', 'stag'];
 export const CAUSE = Object.freeze({ window: 7, serious: 3, grave: 5, base: 1000, site: 900 }); // fenêtre des méfaits (jours), seuils de gravité, premiers numéros de groupe
-export const CAUSE_KINDS = Object.freeze(['herd', 'pack', 'bear', 'apex', 'band', 'camp', 'hermit']);
+export const CAUSE_KINDS = Object.freeze(['herd', 'pack', 'bear', 'apex', 'band', 'hold', 'gang', 'camp', 'hermit']);
 const TOWNS = SETTLEMENTS.filter((t) => t.r > 0), BY_KEY = Object.fromEntries(SETTLEMENTS.map((t) => [t.key, t]));
 const PLACES = [...TOWNS, ...SITES];
 
@@ -54,11 +54,17 @@ export function groupsOf(s, fresh = false) {
 // Un fait du monde sauvage (k : kill, raid, starve, move, born, split, merge, gone, rob, racket, join, quit, den, wake, fence, chief).
 // harm : il compte comme méfait dans la fenêtre de CAUSE.window jours (gravité lue par townPlight / roadPeril).
 export function note(s, k, gid, o = {}, harm = 0) {
-  const r = recOf(s, gid);
-  if (r && harm) r.a = r.a && s.day - r.a[0] <= CAUSE.window ? [s.day, r.a[1] + harm] : [s.day, harm];
+  const r = harm ? tally(s, gid, harm) : recOf(s, gid);
   const ev = { t: 'cause', k, g: gid, kind: r ? r.k : '', day: s.day, tick: s.tick, ...o };
   s.events.push(ev); return ev;
 }
+// Compte n méfaits (ou pertes, pour une harde) au groupe gid : un compte qui s'efface de 15 % par jour, soit à peu près les CAUSE.window
+// derniers jours (un méfait par jour tient le compte vers 7). r.a = [jour du dernier, compte à ce jour-là].
+export function tally(s, gid, n = 1) {
+  const r = recOf(s, gid); if (r) r.a = [s.day, Math.round((tally.of(s, r) + n) * 10) / 10];
+  return r;
+}
+tally.of = (s, r) => (r && r.a ? r.a[1] * Math.pow(0.85, s.day - r.a[0]) : 0);
 // Change ce que fait le groupe (st) et, s'il y a lieu, sa cible ; la date ne bouge que si l'état change.
 export function setState(s, gid, st, t) {
   const r = recOf(s, gid); if (!r) return null;
@@ -90,20 +96,23 @@ const townName = (id) => (SETTLEMENTS[id] || SITES[id - 100] || { name: 'le bour
 const WHO = { // [un seul, plusieurs (n)]
   stag: ['Un cerf isolé', (n) => `Une harde de ${n} cerfs`], boar: ['Un sanglier solitaire', (n) => `Une compagnie de ${n} sangliers`], wolf: ['Un loup solitaire', (n) => `Une meute de ${n} loups`],
   bear: ['Un ours', (n) => `${n} ours`], wyrm: ['Le wyrm', () => 'Le wyrm'], eel: ['Le serpent géant', () => 'Le serpent géant'], bandit: ['Un brigand isolé', (n) => `Une bande de ${n} brigands`],
-  folk: ['Un chasseur', (n) => `${n} chasseurs`], mage: ['Un mage ermite', (n) => `${n} ermites`] };
+  folk: ['Un chasseur', (n) => `${n} chasseurs`], mage: ['Un mage ermite', (n) => `${n} ermites`], thief: ['Un voleur', (n) => `Une pègre de ${n} voleurs`],
+  outlaw: ['Un banni retranché', (n) => `${n} hors-la-loi retranchés`] };
 const PREY = { stag: 'les cerfs', boar: 'les sangliers', wolf: 'les loups' };
 const ORIGIN = { ruin: (t) => `des paysans ${placeOf(t)} ruinés par la disette`, desert: (t) => `des déserteurs de la garde ${placeOf(t)}`, banned: (t) => `des bannis ${placeOf(t)}`, hunger: (t) => `des affamés ${placeOf(t)}` };
-const many = (n, one, more) => `${n} ${n > 1 ? more : one}`;
+const many = (n, one, more) => `${n} ${n > 1 ? more : one}`, v = (c, one, more) => (c.n > 1 ? more : one);
 const DOING = {
   herd: { graze: () => 'pâture là où l\'herbe et l\'eau la retiennent', roam: () => 'a fui ses prédateurs et cherche une autre pâture', starve: () => 'maigrit sous la neige' },
   pack: { hunt: (c) => `chasse ${PREY[c.preySp] || 'le gibier'} de son territoire`, raid: (c) => `affamée, s'en prend au bétail ${placeOf(townName(c.town))}${c.toll ? ` : ${many(c.toll, 'bête prise', 'bêtes prises')} en ${CAUSE.window} jours` : ''}`,
     starve: () => 'meurt de faim : plus de gibier à sa portée', roam: () => 'a changé de territoire pour suivre le gibier', '': () => 'tient son territoire' },
-  bear: { forage: () => 'vit de baies, de racines et de poisson', den: () => 'hiberne dans son antre', raid: (c) => `affamé, descend sur les ruchers et le bétail ${placeOf(townName(c.town))}`, hunt: () => 'chasse les jeunes sangliers', starve: () => 'ne trouve plus de quoi vivre' },
+  bear: { roam: () => 'a quitté son territoire pour trouver à manger', forage: () => 'vit de baies, de racines et de poisson', den: () => 'hiberne dans son antre', raid: (c) => `affamé, descend sur les ruchers et le bétail ${placeOf(townName(c.town))}`, hunt: () => 'chasse les jeunes sangliers', starve: () => 'ne trouve plus de quoi vivre' },
   apex: { den: () => 'digère dans son antre', raid: (c) => `se nourrit du bétail ${placeOf(townName(c.town))}${c.toll ? ` : ${many(c.toll, 'bête enlevée', 'bêtes enlevées')} en ${CAUSE.window} jours` : ''}`, hunt: () => 'se nourrit du gros gibier', starve: () => 'ne trouve plus de proie : il changera de terrain de chasse', roam: () => 'a changé de terrain de chasse' },
   band: { ambush: (c) => `rançonne ${roadName(c.road)}${c.toll ? ` : ${many(c.toll, 'attelage dépouillé', 'attelages dépouillés')} en ${CAUSE.window} jours` : ''}`, racket: (c) => `vit sur le dos ${placeOf(townName(c.town))}${c.toll ? ` : ${many(c.toll, 'rapine', 'rapines')} en ${CAUSE.window} jours` : ''}`,
     hide: () => 'se terre, le ventre vide : plus rien à prendre à sa portée', roam: () => 'a levé le camp pour une route plus passante' },
-  camp: { hunt: () => 'campent là où passe le gibier', starve: () => 'n\'ont plus de gibier : ils lèveront le camp', roam: () => 'ont suivi le gibier' },
-  hermit: { train: (c) => `vit à l'écart de tout pour s'exercer en paix${c.quiet ? ` : ${many(c.quiet, 'jour', 'jours')} de calme` : ''}`, roam: () => 'a été dérangé : il a cherché un coin plus tranquille', trade: () => 'est descendu troquer ses simples contre du pain' }
+  hold: { plot: (c) => `${v(c, 'tient son', 'tiennent leur')} repaire au fond des bois et ${v(c, 'complote', 'complotent')} contre le roi${c.purse ? ` : un trésor de ${c.purse} pièces` : ''}` },
+  gang: { theft: (c) => `vole la nuit le grenier et les bourses ${placeOf(townName(c.town))}${c.toll ? ` : ${many(c.toll, 'vol', 'vols')} en ${CAUSE.window} jours` : ''}`, idle: () => 'se tient tranquille : la ville mange à sa faim' },
+  camp: { hunt: (c) => `${v(c, 'campe', 'campent')} là où passe le gibier`, starve: (c) => `${v(c, "n'a plus de gibier : il lèvera", "n'ont plus de gibier : ils lèveront")} le camp`, roam: (c) => `${v(c, 'a', 'ont')} suivi le gibier` },
+  hermit: { vexed: (c) => `${v(c, 'est trop souvent dérangé', 'sont trop souvent dérangés')} pour trouver la paix`, train: (c) => `${v(c, 'vit', 'vivent')} à l'écart de tout pour s'exercer en paix${c.quiet ? ` : ${many(c.quiet, 'jour', 'jours')} de calme` : ''}`, roam: () => 'a été dérangé : il a cherché un coin plus tranquille', trade: (c) => `${v(c, 'est descendu troquer ses', 'sont descendus troquer leurs')} simples contre du pain` }
 };
 
 // La phrase d'une fiche : qui, où, ce qu'il fait et pourquoi. C'est elle qu'un crieur, un villageois ou le Livre peut dire telle quelle.
@@ -113,14 +122,16 @@ export function causeLine(c) {
   return `${who}, ${c.where}${what ? ', ' + what : ''}.${from}`;
 }
 
-const WHY = { herd: 'graze', pack: 'prey', bear: 'forage', apex: 'feed', band: 'loot', camp: 'game', hermit: 'quiet' };
+const WHY = { herd: 'graze', pack: 'prey', bear: 'forage', apex: 'feed', band: 'loot', hold: 'plot', gang: 'need', camp: 'game', hermit: 'quiet' };
+const SP = { hold: 'outlaw', gang: 'thief', hermit: 'mage' }, FED = { band: 1, hold: 1, camp: 1, hermit: 1 };
 function sheet(s, g, r, I) {
-  const w = whereIs(g.x, g.y), t = r.t, fresh = r.a && s.day - r.a[0] <= CAUSE.window;
-  const c = { id: g.id, kind: r.k, sp: g.sp, n: g.n, x: g.x, y: g.y, near: w.id, where: w.text, since: r.d | 0, why: WHY[r.k], doing: r.st || '', town: -1, road: -1, prey: -1, preySp: '',
-    toll: fresh ? r.a[1] : 0, harm: 0, quiet: r.q | 0, food: r.k === 'band' || r.k === 'camp' ? Math.round(r.f || 0) : -1, purse: Math.round(r.c || 0), famine: r.k === 'band' || r.k === 'camp' ? r.h | 0 : r.f | 0 };
+  const w = whereIs(g.x, g.y), t = r.t, toll = Math.round(tally.of(s, r));
+  const c = { id: g.id, kind: r.k, sp: SP[r.k] || g.sp, n: g.n, x: g.x, y: g.y, near: w.id, where: w.text, since: r.d | 0, why: WHY[r.k], doing: r.st || '', town: -1, road: -1, prey: -1, preySp: '',
+    toll, harm: 0, quiet: r.q | 0, food: FED[r.k] ? Math.round(r.f || 0) : -1, purse: Math.round(r.c || 0), famine: FED[r.k] ? r.h | 0 : r.f | 0 };
   if (t) { if (t[0] === 't') c.town = t[1]; else if (t[0] === 'r') c.road = t[1]; else { c.prey = t[1]; const q = I.G.get(t[1]); c.preySp = q ? q.sp : ''; } }
   c.harm = c.toll >= CAUSE.grave ? 3 : c.toll >= CAUSE.serious ? 2 : c.toll > 0 ? 1 : 0;
   if (r.o) c.origin = { why: r.o[0], town: r.o[1] };
+  if (r.pl) c.plot = r.pl; // contre qui complote le repaire retranché ('king') : le fil « royaume vivant » en tire le complot
   c.line = causeLine(c);
   return c;
 }
@@ -140,7 +151,7 @@ export function causeOf(s, idx) {
   return g && r ? sheet(s, g, r, I) : null;
 }
 // Ce qui pèse sur le bourg id, du plus grave au moins grave : meute qui décime le bétail, monstre, bande qui vit sur son dos.
-export const townPlight = (s, id) => causesOf(s).filter((c) => c.town === id && (c.harm > 0 || c.doing === 'raid' || c.doing === 'racket'));
+export const townPlight = (s, id) => causesOf(s).filter((c) => c.town === id && (c.harm > 0 || c.doing === 'raid' || c.doing === 'racket' || c.doing === 'theft'));
 // Ce qui menace la route r (index de ROADS) : les bandes qui la rançonnent.
 export const roadPeril = (s, r) => causesOf(s, 'band').filter((c) => c.road === r);
 // Ce qu'on en dit au bourg : une phrase par menace ('' si tout va bien).

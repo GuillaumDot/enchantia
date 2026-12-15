@@ -6,6 +6,7 @@ const MODULES = ['combat_body', 'combat_react', 'combat_chem', 'combat_fx', 'ui_
 MODULES.push('climate', 'tracks', 'economy', 'caravan', 'fire', 'entropy', 'money', 'world_tick', 'interact_world', 'world_fx', 'gfx_world'); // monde vivant
 MODULES.push('ground', 'gfx_ground', 'gfx_ground_kit', 'gfx_ground_items'); // objets au sol
 MODULES.push('gfx_cloth', 'gfx_surface'); // habits et matières
+MODULES.push('causes', 'habitat', 'cause_acts', 'food_chain', 'wild_fate', 'outlaws', 'outlaw_fate', 'retreats', 'cause_tick'); // raisons d'être des bêtes, monstres et brigands
 MODULES.push('anim_lib', 'anim_graph', 'anim_flow', 'anim_touch', 'anim_live', 'gesture', 'cart_rig', 'clips_move', 'clips_life', 'clips_work', 'clips_act', 'clips_fight', 'clips_hurt'); // gestes et transitions
 const ASSETS = ['./', './index.html', './ui.css', './manifest.json', './icon-192.png', './icon-512.png', './privacy.html', './vendor/three.module.min.js', './vendor/GLTFLoader.js', './vendor/SkeletonUtils.js', './ui_inv.css', './ui_win.css', './ui_fight.css',
   ...MODULES.map((m) => `./src/${m}.js`)];

@@ -1,6 +1,7 @@
 // www/src/world_fx.js — Le monde vivant annoncé au joueur (côté interface) : une ligne quand la rivière gèle ou cède, quand l'hiver
 // approche, quand un bourg manque de pain, quand une maison brûle ou qu'un attelage reste en travers de la route ; les sons qui vont
 // avec (tocsin, cloche de l'aube, sabots, seau) ; et l'Almanach du Livre (saison, froid, vent, rivières, routes, bourse, marchés notés).
+import { causesOf } from './causes.js';
 import { getNpc } from './state.js';
 import { SETTLEMENTS } from './settlement.js';
 import { playAt, playUi } from './audio.js';
@@ -77,6 +78,8 @@ export function renderAlmanac(el, s) {
   const ids = Object.keys(mk).sort((a, c) => mk[c][0] - mk[a][0]);
   if (!ids.length) h('p', '', box2, 'Passe dans un bourg : tu noteras ses prix ici. Acheter où l\'on a trop, vendre où l\'on manque.');
   for (const id of ids) { const r = mk[id]; h('span', r[0] === s.day ? 'chip on' : 'chip', box2, `${nm(+id)} (j. ${r[0]}) : ` + r.slice(1).map((v, i) => `${GOOD_FR[GOODS.indexOf(MK[i])]} ${v} c`).join(', ')); }
+  const news = causesOf(s).filter((c) => c.harm > 0).slice(0, 4); // ce qui fait parler : meutes, monstres, bandes qui frappent pour de vrai (causes.js)
+  if (news.length) { const box3 = h('div', 'guide', el); h('h4', '', box3, 'Ce qu\'on raconte'); for (const c of news) h('p', '', box3, c.line); }
   return el;
 }
 const MK = ['bread', 'grain', 'meat', 'wood', 'iron']; // ordre des prix notés (world_tick.note)

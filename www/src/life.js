@@ -58,7 +58,7 @@ export function stepAmbientLife(s, minutes = 10) {
     if (n.injuryFlags & 32) { hp -= ticks; why = why || 'bleed'; } // hémorragie
     if (hp !== n.hp) patch.hp = Math.max(0, hp);
     if (!mine) { // IA ambiante : se nourrir (le héros et les siens doivent y penser : body.js)
-      if (n.hunger > 150 && n.copper >= 3) { patch.hunger = n.hunger - 60; patch.copper = n.copper - 3; }
+      if (n.hunger > 150 && n.copper >= 3 && !(e && e.grp !== undefined && s.w && s.w.cz && s.w.cz.g[e.grp])) { patch.hunger = n.hunger - 60; patch.copper = n.copper - 3; } // une bande mange ce qu'elle a (outlaws.js)
       if (n.thirst > 150) patch.thirst = n.thirst - 80;
     }
     if (!(n.bitFlags & FL.PLAYER)) {
@@ -88,6 +88,7 @@ export function stepEvents(s) {
   const out = [];
   if (s.rng() < 0.35) {
     const id = (s.rng() * EVENTS.total) | 0, crisis = EVENTS.crises[id % EVENTS.crises.length], loc = LOCATIONS[(id / EVENTS.crises.length) | 0];
+    if (s.w && s.w.cz && (crisis === 'bandits' || crisis === 'wolves')) return out; // loups et brigands ne frappent plus au hasard : cause_tick.js les inscrit quand ils frappent pour de bon
     const ev = { t: 'crisis', id, crisis, loc: loc.key, day: s.day, tick: s.tick };
     out.push(ev); s.events.push(ev);
     const nd = nodes(s)[id % C.LOD_NODES];

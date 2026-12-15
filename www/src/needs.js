@@ -8,6 +8,7 @@ import { MATH_CAPS } from './data_world.js';
 import { getNpc, setNpc, hash2D } from './state.js';
 import { isPredator } from './beast_mood.js';
 import { townMeal, townPay, townWage } from './economy.js';
+import { recOf } from './causes.js';
 
 const FL = MATH_CAPS.FLAGS, N = {}, K = {};
 export const NEEDS = Object.freeze({ human: 5, grazer: 5, hunter: 4, meal: 70, graze: 9, wage: 2, hungry: 150, starving: 215, cap: 230 }); // cap : on maigrit, on ne meurt pas de faim hors-champ
@@ -29,14 +30,14 @@ function payer(s, i, n, e) { // qui paie le repas : soi, sinon le conjoint, sino
 }
 
 function human(s, i, n, e, hour, winter) {
-  const child = (n.ageLife & 7) < 3, patch = { hunger: n.hunger + NEEDS.human };
+  const child = (n.ageLife & 7) < 3, patch = { hunger: n.hunger + NEEDS.human }, own = e.grp !== undefined && !!recOf(s, e.grp); // bande, camp, ermite : vivres à eux (outlaws.js, retreats.js)
   const tn = e.town !== undefined && e.site === undefined ? e.town : -1; // bourg dont la caisse reçoit les repas et verse les gages (economy.js)
-  if (MEALS.includes(hour) && patch.hunger > 40 && (tn < 0 || townMeal(s, tn))) { // repas : payé par le foyer, sinon on saute le repas ; rien à servir quand la disette dure
+  if (!own && MEALS.includes(hour) && patch.hunger > 40 && (tn < 0 || townMeal(s, tn))) { // repas : payé par le foyer, sinon on saute le repas ; rien à servir quand la disette dure
     const who = payer(s, i, n, e);
     if (who >= 0) { patch.hunger = Math.max(0, patch.hunger - NEEDS.meal); const c = who === i ? n.copper : getNpc(s, who, K).copper; if (who === i) patch.copper = c - 1; else setNpc(s, who, { copper: c - 1 }); if (tn >= 0) townPay(s, tn, 1); }
     else if (hour === 19 && e.town !== undefined && patch.hunger > 190) patch.hunger -= 45; // la soupe du temple, le soir, pour ceux qui n'ont rien
   }
-  if (hour === 18 && !child && (e.work || n.bitFlags & FL.HOSTILE)) patch.copper = (patch.copper ?? n.copper) + (tn >= 0 && !(n.bitFlags & FL.HOSTILE) ? townWage(s, tn, NEEDS.wage + (winter ? 0 : 1)) : NEEDS.wage + (winter ? 0 : 1)); // la journée de travail (ou de rapines) rapporte
+  if (hour === 18 && !child && !own && (e.work || n.bitFlags & FL.HOSTILE)) patch.copper = (patch.copper ?? n.copper) + (tn >= 0 && !(n.bitFlags & FL.HOSTILE) ? townWage(s, tn, NEEDS.wage + (winter ? 0 : 1)) : NEEDS.wage + (winter ? 0 : 1)); // la journée de travail (ou de rapines) rapporte
   const h = patch.hunger, want = 150 - (h > NEEDS.hungry ? 70 : h > 110 ? 25 : 0) - (n.cold > 150 ? 30 : 0) - (n.fatigue > 190 ? 25 : 0) + (hour >= 19 && hour < 22 ? 30 : 0) + (e.spouse != null ? 10 : 0);
   patch.moral = cap(n.moral + Math.sign(want - n.moral) * Math.min(8, Math.abs(want - n.moral))); // le moral glisse vers ce que la vie permet
   patch.hunger = Math.min(NEEDS.cap, patch.hunger);
@@ -46,6 +47,7 @@ function human(s, i, n, e, hour, winter) {
 function beast(s, i, n, e, hour, winter) {
   const asleep = n.bitFlags & FL.ASLEEP;
   if (isPredator(n, e) || e.boss) {
+    if (e.grp !== undefined && recOf(s, e.grp)) return; // faim et chasse réelles hors de vue : food_chain.js
     let h = n.hunger + NEEDS.hunter + (winter ? 2 : 0);
     const far = !(s.rt && s.rt[i] && s.tick - s.rt[i].seen < 20), roll = (hash2D(i, s.day * 24 + hour, s.seed ^ 0x7e11) >>> 0) % 4;
     if ((far && h > 140 && roll === 0) || (h > NEEDS.starving && roll < 2)) h = 25; // chasse hors de vue (réussie une fois sur quatre) ; affamé : charogne
@@ -53,7 +55,7 @@ function beast(s, i, n, e, hour, winter) {
     return;
   }
   const fed = e.farm !== undefined, eat = asleep ? 0 : winter && !fed ? 3 : NEEDS.graze; // l'hiver, l'herbe est rare : les hardes maigrissent
-  setNpc(s, i, { hunger: Math.max(0, Math.min(NEEDS.cap, n.hunger + (asleep ? 0 : NEEDS.grazer) - eat)) });
+  setNpc(s, i, { hunger: Math.max(0, Math.min(!fed && e.grp !== undefined && recOf(s, e.grp) ? 250 : NEEDS.cap, n.hunger + (asleep ? 0 : NEEDS.grazer) - eat)) }); // une harde sauvage peut mourir de l'hiver
 }
 
 // Une heure de jeu vient de passer (appeler quand la minute change et que s.minute % 60 === 0). Retourne le nombre d'êtres traités.
