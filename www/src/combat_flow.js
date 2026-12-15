@@ -75,7 +75,9 @@ function playerPhase(app, F, cb) {
   }
   if (F.todo) { // le coup part quand le héros est en place
     if (!settled(app, me) && (F.wait = (F.wait | 0) + 1) < 40) { F.t = 0.05; return F; }
-    const a = F.todo; F.todo = null; execAction(s, me, a); F.t = 0.12; return F;
+    const a = F.todo; F.todo = null; const r = execAction(s, me, a), tt = app.hud && app.hud.toast; F.t = 0.12;
+    if (!r.ok && tt) { tt.textContent = r.reason === 'ap' ? 'Pas assez de PA' : 'Geste impossible'; tt.classList.add('on'); setTimeout(() => tt.classList.remove('on'), 1800); } // jamais d'échec muet
+    return F;
   }
   if (ap >= C.AP_FLOOR_STEP) { F.phase = 'play'; return F; }
   if (F.phase !== 'empty') { F.phase = 'empty'; F.t = PACE.empty; return F; } // laisse voir le dernier coup
