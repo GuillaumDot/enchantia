@@ -46,7 +46,7 @@ function nearest(list, x, y) { let b = null, bd = 1e9; for (const p of list) { c
 
 // Lieu de travail d'un métier dans le bourg t (le bâtiment du métier s'il existe, sinon le lieu naturel).
 function workOf(t, disc, lot, h, sites) {
-  if (lot && lot.loc && disc !== 0) return { work: lot.door, wf: [lot.x, lot.y] };
+  if (lot && (lot.loc || lot.shop) && disc !== 0) return { work: lot.door, wf: [lot.x, lot.y] };
   if (disc === 0) { const g = sites.gates[h % Math.max(1, sites.gates.length)]; return g ? { work: g } : { work: sites.plaza }; }
   if (disc === 5 && t.farms.length) { const f = t.farms[h % t.farms.length]; return { work: r2([f.x, f.y]), wf: r2([f.x + Math.cos(f.a), f.y + Math.sin(f.a)]) }; }
   if (disc === 4 && sites.smithy) return { work: sites.smithy.door, wf: [sites.smithy.x, sites.smithy.y] };
@@ -57,7 +57,7 @@ function workOf(t, disc, lot, h, sites) {
 }
 
 function household(s, t, lot, taken, sites, hh) {
-  const h = H(s, lot.x, lot.y, 7), disc = JOB[lot.loc] ?? TRADES[h % TRADES.length], plaza = sites.plaza;
+  const h = H(s, lot.x, lot.y, 7), disc = JOB[lot.loc || lot.shop] ?? TRADES[h % TRADES.length], plaza = sites.plaza;
   const base = { hearth: plaza, town: t.id, house: [Math.round(lot.x), Math.round(lot.y)] }, fam = SURNAMES[(h >>> 5) % SURNAMES.length];
   const head = settle(s, lot.door[0], lot.door[1], disc, taken, { ...base, ...workOf(t, disc, lot, h >>> 9, sites) });
   if (head < 0) return 0;
@@ -91,7 +91,7 @@ export function populateTowns(s) {
     const sites = { plaza, smithy: by('smithy'), temple: by('temple') || by('cemetery'), stalls: [],
       gates: t.walls.filter((w) => w.k === 'gate').map((w) => r2([t.x + (w.x - t.x) * 0.86, t.y + (w.y - t.y) * 0.86])) };
     if (t.market) for (let i = 0; i < 4; i++) { const a = i * Math.PI / 2 + 0.5, r = (t.kind === 'city' ? 4 : 2.6) - 2.2; sites.stalls.push(r2([t.x + Math.cos(a) * r, t.y + Math.sin(a) * r])); }
-    const homes = [...t.lots.filter((l) => l.loc), ...t.lots.filter((l) => !l.loc)].slice(0, CAP[t.kind]);
+    const homes = [...t.lots.filter((l) => l.loc || l.shop), ...t.lots.filter((l) => !l.loc && !l.shop)].slice(0, CAP[t.kind]); // échoppes des bourgs lointains : lot.shop
     for (const l of homes) { n += household(s, t, l, taken, sites, hh); hh = hh % 254 + 1; }
     for (const f of t.farms) if (f.house) { // fermier qui vit à sa ferme
       const home = r2(f.hay), i = settle(s, home[0], home[1], 5, taken, { hearth: plaza, town: t.id, house: [f.house.x, f.house.y], work: r2([f.x, f.y]), wf: r2([f.x + Math.cos(f.a), f.y + Math.sin(f.a)]) });

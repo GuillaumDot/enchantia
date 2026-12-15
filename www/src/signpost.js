@@ -28,7 +28,7 @@ function hostOf(x, y) { // lieu auquel appartient le poteau : le plus proche (bo
 const pathLen = (c, k) => { let l = 0; for (let i = 0; i + 3 < Math.min((c || []).length, k * 2 + 2); i += 2) l += Math.hypot(c[i + 2] - c[i], c[i + 3] - c[i + 1]); return l; }; // du lieu au poteau
 function roadHost(x, y) { // poteau d'embranchement : le lieu de la route où il est planté (le plus proche des deux bouts)
   let best = null, bd = 6;
-  for (const r of ROADS) for (const q of r.pts) { const d = Math.hypot(q[0] - x, q[1] - y); if (d < bd) { bd = d; best = r; } }
+  for (const r of ROADS) for (let i = 0; i < r.cells.length; i += 2) { const d = Math.hypot(r.cells[i] - x, r.cells[i + 1] - y); if (d < bd) { bd = d; best = r; } } // cases de chaussée (longues routes : sommets espacés)
   if (!best) return null;
   const e = (k) => PLACES().find((t) => t.key === k), a = e(best.a), b = e(best.b);
   return a && b ? (Math.hypot(a.x - x, a.y - y) < Math.hypot(b.x - x, b.y - y) ? a : b) : a || b;
@@ -44,8 +44,8 @@ function destsOf(host, x, y) { // routes qui partent du lieu (bourg relié par R
   for (const r of roads) add(r.t, 'road', r.len);
   if (host && Array.isArray(host.road)) for (const k of host.road) { const t = byKey(k); if (t) add(t, 'road', Math.hypot(t.x - x, t.y - y) * 1.15); }
   const near = SITES.map((t) => [t, Math.hypot(t.x - x, t.y - y)]).filter((q) => q[1] < SITE_R).sort((a, b) => a[1] - b[1]);
-  for (const [t, d] of near.slice(0, 3)) add(t, t.kind === 'bandit' ? 'danger' : 'site', d); // 3 lieux de regroupement au plus
-  for (const [t, d] of near) if (t.kind === 'bandit') add(t, 'danger', d); // le repaire est toujours signalé
+  for (const [t, d] of near.slice(0, 3)) add(t, t.kind === 'bandit' || t.danger ? 'danger' : 'site', d); // 3 lieux de regroupement au plus
+  for (const [t, d] of near) if (t.kind === 'bandit' || t.danger) add(t, 'danger', d); // le repaire est toujours signalé
   if (!out.length) for (const t of SETTLEMENTS) add(t, 'far', Math.hypot(t.x - x, t.y - y)); // poteau isolé : tous les bourgs
   return out;
 }

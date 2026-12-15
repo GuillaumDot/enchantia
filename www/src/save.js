@@ -43,6 +43,10 @@ function encode(s, seq) {
       if (!dIdx.has(k)) { if (dict.length >= 255) continue; dIdx.set(k, dict.length); dict.push(k); }
       raw.push([ei, dIdx.get(k), Math.min(65535, inv[k])]);
     }
+    if (rest.perks && !rest.perks.length) delete rest.perks; if (rest.traits && !rest.traits.length) delete rest.traits; // valeurs par défaut omises
+    if (rest.points === 0) delete rest.points; if (rest.xp === 0) delete rest.xp; if (rest.spells && !Object.keys(rest.spells).length) delete rest.spells; //  (monde entier habité : < 90 Ko)
+    if (rest.den && rest.home && rest.den[0] === rest.home[0] && rest.den[1] === rest.home[1]) delete rest.home; // bête : foyer = tanière
+    if (rest.gear && rest.gear.weapon === 'fists' && rest.gear.armor == null && Object.keys(rest.gear).length === 2) delete rest.gear;
     return rest;
   });
   const rv = new DataView(new ArrayBuffer(raw.length * 5)); // bruts 5 octets
@@ -79,7 +83,8 @@ function decode(bytes) {
   for (let b = 0; b < fd.byteLength; b += 12) s.items.push({ uid: s.items.length + 1, key: GEAR_KEYS[fd.getUint16(b, true)], q: fd.getUint8(b + 2), stage: fd.getUint8(b + 3),
     xp: fd.getUint8(b + 4), patina: fd.getUint8(b + 5), owner: fd.getInt16(b + 6, true), mark: fd.getUint32(b + 8, true) });
   const j = JSON.parse(new TextDecoder().decode(tags[T.JSON]));
-  s.ext = j.ext.map((e) => (e ? { ...e, inv: {} } : undefined));
+  s.ext = j.ext.map((e) => (e ? { perks: [], traits: [], spells: {}, points: 0, xp: 0, gear: { weapon: 'fists', armor: null }, ...e, inv: {} } : undefined));
+  for (const e of s.ext) if (e && e.den && !e.home) e.home = [e.den[0], e.den[1]];
   const dict = new TextDecoder().decode(tags[T.DICT]).split('\n'), rv = new DataView(tags[T.RAW].slice().buffer);
   for (let o = 0; o < rv.byteLength; o += 5) { const e = s.ext[rv.getUint16(o, true)]; if (e) e.inv[dict[rv.getUint8(o + 2)]] = rv.getUint16(o + 3, true); }
   Object.assign(s, { structures: j.structures, fields: j.fields, pens: j.pens, domains: j.domains, pins: j.pins, settings: j.settings, eventLog: j.log, cut: j.cut || {}, quests: j.quests || [] }); // quêtes : absentes des anciennes sauvegardes v21
