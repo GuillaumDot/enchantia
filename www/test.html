@@ -235,6 +235,15 @@ ALL.push('gfx_cloth', 'gfx_surface'); Object.assign(EXPORTS, { gfx_cloth: 'REGIO
     scribes: 'PEN penOf pensIn docsOf obtainDoc stepScribesDay', explorers: 'AV avOf populateExplorers stepExplorers explorerDocs explorerState',
     writings: 'writingsBy populateWritings installWritings stepWritings readDoc canWrite writeOwn', interact_write: 'writeChoices writeChoose', ui_read: 'closeReader openReader openWriter', gfx_read: 'endRead formOf stageRead unstageRead' }); }
 // <<< livres et écrits
+// >>> parole des PNJ (noms, histoire déduite, buts, nouvelles, ce qu'ils voient) : listes ajoutées à part, pour ne pas heurter les lignes partagées
+{ const P = ['talk_links', 'npc_names', 'npc_story', 'npc_goals', 'npc_talk', 'npc_news', 'npc_meet'];
+  CORE.push(...P); ALL.push(...P);
+  Object.assign(EXPORTS, {
+    talk_links: 'LINKS linkModule loadLinks ask askAt has', npc_names: 'FIRST firstOf namesOf personOf shortName',
+    npc_story: 'placeById nameOfPlace deP aP chronicle eventOf storyOf', npc_goals: 'bestOf goalOf',
+    npc_talk: 'yrs kinNow talkWho talkWhy talkPast talkNotice talkGreet knows sizeUp strangerReply', npc_news: 'newsFacts talkNews barkOf chatOf',
+    npc_meet: 'MEET hear stepMeet takeSaid' }); }
+// <<< parole des PNJ
 const assert = (c, m) => { if (!c) throw new Error(m || 'assertion'); };
 async function test(name, fn) { try { await fn(); results.push([true, name]); } catch (e) { results.push([false, name, e && (e.stack || e.message) || String(e)]); } }
 const src = (m) => (globalThis.__readSrc ? globalThis.__readSrc(m) : fetch(SRC + m + '.js').then((r) => r.text()));
@@ -3266,6 +3275,99 @@ await test('Livres et écrits : lettres de chacun, gens de plume, textes tirés 
   assert(/t: 'cine_focus', idx: i, k: 3, read: 1, hold: 1/.test(gr) && /t: 'cine_focus', idx: T\.i, k: 1/.test(gr) && /f-scroll/.test(rd) && /f-book/.test(rd) && /f-map/.test(rd) && /prefers-reduced-motion/.test(rd), 'plongée et ouverture animée');
 });
 // <<< tests écrits
+// >>> tests parole des PNJ
+await test('Parole des PNJ : nom unique par bourg, histoire déduite et cohérente, but du moment, nouvelles vraies, blessures remarquées, rien de sauvegardé', async () => {
+  const SC = await import(SRC + 'sim_core.js'), NM = await import(SRC + 'npc_names.js'), ST = await import(SRC + 'npc_story.js'), GO = await import(SRC + 'npc_goals.js');
+  const TK = await import(SRC + 'npc_talk.js'), NW = await import(SRC + 'npc_news.js'), LK = await import(SRC + 'talk_links.js'), IN = await import(SRC + 'interact_npc.js'), EC = M.economy, LO = await import(SRC + 'npc_look.js');
+  const mk = (seed) => { const s = createWorldState(seed); M.collide.installCollide(s, M.grid.getCell); SC.populateWorld(s, { name: 'Veilleur' }); SC.installSim(s); return s; };
+  const s = mk(4242), role = (i) => LO.npcRole(getNpc(s, i), s.ext[i]), humans = [];
+  for (let i = 0; i < s.npcCount; i++) { const n = getNpc(s, i); if (n.bitFlags & FL.ALIVE && !(n.bitFlags & (FL.BEAST | FL.PLAYER))) humans.push(i); }
+  assert(IN.NAMES.length === 128 && NM.FIRST[0].length === 64 && NM.FIRST[1].length === 64 && new Set(IN.NAMES).size === 128, 'prénoms : 64 par sexe, sans doublon');
+  // un prénom unique par bourg (et par sexe : les listes sont distinctes), un nom de famille ou un sobriquet pour tout adulte
+  const seen = new Set(); let dup = 0;
+  for (const i of humans) { const e = s.ext[i] || {}, p = NM.personOf(s, i); if (e.town !== undefined) { const k = e.town + ':' + p.first; if (seen.has(k)) dup++; seen.add(k); }
+    assert(p.full && !/undefined|null/.test(p.full) && IN.nameOf(getNpc(s, i), e).endsWith(p.first), 'nom : ' + p.full);
+    if (role(i) !== 'child') assert(p.fam || p.nick, 'sans nom de famille ni sobriquet : ' + p.full); }
+  assert(dup === 0, 'prénoms en double dans un même bourg : ' + dup);
+  const pr = humans.find((i) => role(i) === 'priest' && s.ext[i].spouse != null); if (pr !== undefined) assert(!/^Sœur|^Frère/.test(NM.personOf(s, pr).full), 'un prêtre marié n\'est pas « Sœur » : ' + NM.personOf(s, pr).full);
+  // l'histoire : déduite (même graine, même texte), cohérente avec l'âge, le métier et le passé commun de l'île
+  const C = ST.chronicle(s); assert(C.length === 7 && C.every((ev, k) => ev.fr && ev.ago > 0 && (!k || C[k - 1].ago >= ev.ago)), 'passé commun : 7 faits datés');
+  for (const i of humans) {
+    const st = ST.storyOf(s, i); assert(st && st.amb.text && !/\{/.test(st.amb.text), 'histoire de ' + i);
+    if (st.role === 'child') { assert(!st.marks.length && !st.came, 'un enfant n\'a ni passé ni voyage'); continue; }
+    assert(st.age >= 16 && st.years >= 1 && (!st.came || st.age - st.came >= 14), `âges : ${st.age} ans, venu il y a ${st.came}, métier ${st.years}`);
+    assert(!st.before || ST.storyOf.BEFORE_OK[st.fam].split(' ').includes(st.before), 'origine incohérente : ' + st.role + ' / ' + st.before);
+    assert(st.marks.every((m) => st.age - m.ago >= 6), 'souvenir d\'avant sa naissance');
+  }
+  const s2 = mk(4242), h0 = SC.worldHash(s), say = (w, i) => ['who', 'why', 'news', 'past'].map((k) => IN.npcChoose(w, i, k).text).join(' | ') + ' | ' + IN.npcChoose.greet(w, i);
+  for (const i of humans.slice(0, 40)) assert(say(s, i) === say(s2, i), 'même graine, même parole : ' + i);
+  // chaque habitant parle sans trou : ni clé brute, ni undefined, ni gabarit oublié
+  for (const i of humans) { const t = say(s, i); assert(t.length > 40 && !/undefined|NaN|null|\{[TP]\}|_/.test(t), `PNJ ${i} (${role(i)}) : ${t}`); }
+  assert(SC.worldHash(s) === h0, 'parler ne change pas le monde');
+  const b0 = (await M.save.saveLocalTlv(s)).bytes.length; for (const i of humans) TK.talkWho(s, i); assert((await M.save.saveLocalTlv(s)).bytes.length === b0, 'rien de sauvegardé');
+  // le but du moment sort de l'état : forge sans outils, chasseur qui descend chez le meilleur forgeron
+  const sm = humans.find((i) => role(i) === 'smith' && s.ext[i].town < 100), T = EC.townOf(s, s.ext[sm].town); T.g[9] = 0;
+  assert(GO.goalOf(s, sm).k === 'tools' && /outils/.test(TK.talkWhy(s, sm)), 'le forgeron bat des outils parce que le bourg en manque');
+  const hu = humans.find((i) => role(i) === 'hunter'), B = GO.bestOf(s); setNpc(s, hu, { level: 12 });
+  const ks = new Set(); for (let d = 0; d < 70; d += 7) { s.day = 1 + d; const g = GO.goalOf(s, hu); ks.add(g.k); if (g.k === 'buy') assert(g.of === B.smith && g.line.includes(NM.personOf(s, B.smith).first), 'le meilleur forgeron nommé'); }
+  assert(ks.has('buy') && [...ks].every((k) => /^(buy|learn|sell)$/.test(k)), 'chasseur : acheter, apprendre, vendre ' + [...ks]); s.day = 1;
+  // nouvelles : ce que lit le registre des causes quand il existe, ce qui vit autour du bourg sinon ; une lecture qui lève est ignorée
+  const ht = s.ext[hu].town; assert(NW.talkNews(s, hu).length > 10, 'le chasseur a des nouvelles');
+  const real = { townPlight: LK.LINKS.townPlight, causeOf: LK.LINKS.causeOf }; delete LK.LINKS.townPlight; delete LK.LINKS.causeOf; // causes.js est sur main : on le remplace le temps de l'essai
+  LK.linkModule('causes', { townPlight: (w, id) => (id === ht ? [{ kind: 'pack', harm: 2, line: 'Une meute de 6 loups prend le bétail.' }] : []), causeOf: () => { throw new Error('x'); } });
+  assert(NW.talkNews(s, hu).includes('Une meute de 6 loups') && LK.ask('causeOf', s, 0) === null, 'registre des causes lu, erreur isolée');
+  delete LK.LINKS.townPlight; delete LK.LINKS.causeOf; for (const k in real) if (real[k]) LK.LINKS[k] = real[k];
+  // ce qui se voit sur le héros : le sang, un bras perdu ; le prêtre propose de recoudre
+  const me = s.playerIdx, P0 = getNpc(s, me), pz = humans.find((i) => role(i) === 'priest') ?? humans[0];
+  setNpc(s, me, { injuryFlags: 32 }); assert(/sang|saign/i.test(TK.talkNotice(s, pz)) && /sang|saign/i.test(IN.npcChoose.greet(s, pz)), 'le sang se voit');
+  setNpc(s, me, { injuryFlags: 2 }); assert(/bras/.test(TK.talkNotice(s, humans[0])), 'le bras perdu se voit');
+  setNpc(s, me, { injuryFlags: P0.injuryFlags, hp: P0.hp });
+  // ce que le fil Blessures dit voir (wound_seen.seenOn), dit avec les mots de chacun
+  const sv = LK.LINKS.seenOn, gd = humans.find((i) => role(i) === 'guard') ?? humans[0];
+  LK.LINKS.seenOn = () => [{ k: 'other', z: -1, lvl: 2, w: 8, fr: 'du sang qui n\'est pas le sien' }]; assert(/pas le tien/.test(TK.talkNotice(s, gd)), 'le sang d\'un autre se voit');
+  LK.LINKS.seenOn = () => [{ k: 'band', z: 3, lvl: 2, w: 5, fr: 'bandage au bras droit' }]; assert(/^Bandage au bras droit/.test(TK.talkNotice(s, pz)) && /Bandage/.test(TK.talkNotice.wound(s, pz, 'band')), 'le bandage se voit');
+  if (sv) LK.LINKS.seenOn = sv; else delete LK.LINKS.seenOn;
+  assert(NW.barkOf(s, humans[0], { hostile: true }) === '' && IN.npcChoices(s, humans.find((i) => role(i) === 'farmer')).some((c) => c.k === 'why') && IN.npcChoices(s, humans[0]).some((c) => c.k === 'past'), 'sujets « occupe » et « pays »');
+  // deuil : le conjoint mort se dit
+  const w = humans.find((i) => s.ext[i].spouse != null && role(i) !== 'child'); setNpc(s, s.ext[w].spouse, { bitFlags: getNpc(s, s.ext[w].spouse).bitFlags & ~FL.ALIVE });
+  assert(/veu[fv]/.test(TK.talkWho(s, w)) && /deuil/.test(NW.talkNews(s, w)), 'veuvage et deuil : ' + TK.talkWho(s, w));
+});
+await test('Rencontres : un inconnu vient voir le héros selon son caractère, la nouvelle importante se dit et s\'entend (bulle, plan), deux inconnus s\'abordent', async () => {
+  const SC = await import(SRC + 'sim_core.js'), MT = await import(SRC + 'npc_meet.js'), TK = await import(SRC + 'npc_talk.js'), NW = await import(SRC + 'npc_news.js');
+  const LK = await import(SRC + 'talk_links.js'), IN = await import(SRC + 'interact_npc.js'), LO = await import(SRC + 'npc_look.js'), ST = await import(SRC + 'npc_story.js');
+  const mk = () => { const s = createWorldState(4242); M.collide.installCollide(s, M.grid.getCell); SC.populateWorld(s, { name: 'Veilleur' }); SC.installSim(s); return s; };
+  const run = (s, k, stop) => { const out = [], me = s.playerIdx, P0 = getNpc(s, me); for (let j = 0; j < k; j++) { SC.simTick(s); setNpc(s, me, { gridX: P0.gridX, gridY: P0.gridY }); if (s.combat) s.combat = null; for (const ev of s.events.splice(0)) { out.push(ev); if (stop && stop(ev)) return out; } } return out; };
+  const place = (s) => { let c = null; for (let i = 0; i < s.npcCount && !c; i++) if (s.ext[i] && s.ext[i].town === 0 && s.ext[i].hearth) c = s.ext[i].hearth; setNpc(s, s.playerIdx, { gridX: c[0] + 1, gridY: c[1] + 1 }); s.minute = 9 * 60; };
+  const s = mk(), me = s.playerIdx, role = (i) => LO.npcRole(getNpc(s, i), s.ext[i]), town0 = [];
+  for (let i = 0; i < s.npcCount; i++) { const n = getNpc(s, i); if (n.bitFlags & FL.ALIVE && !(n.bitFlags & (FL.BEAST | FL.PLAYER)) && s.ext[i] && s.ext[i].town === 0) town0.push(i); }
+  // on ne connaît le héros qu'une fois qu'on lui a parlé ; entre voisins d'un même bourg, on se connaît
+  const a = town0.find((i) => role(i) !== 'child'), b = town0.find((i) => i !== a && role(i) !== 'child');
+  assert(!TK.knows(s, a, me) && TK.knows(s, a, b), 'inconnu du héros, connu de ses voisins');
+  assert(TK.talkGreet(s, b) === (TK.talkNotice(s, b) || TK.sizeUp(s, b, me)), 'première fois : l\'inconnu demande qui on est');
+  IN.npcChoose.greet(s, a); assert(TK.knows(s, a, me) && s.ext[a].op === 0, 'après un échange, on se connaît');
+  // au cœur du bourg, de jour : quelqu'un vient de lui-même, pour une raison qui tient à lui ; même graine, même visiteur
+  place(s); const ev = run(s, 3000), ap = ev.find((e) => e.t === 'approach' && e.to === me), mt = ev.find((e) => e.t === 'meet' && e.to === me);
+  assert(ap && mt && mt.by === ap.by && mt.line && !/undefined|NaN|\{/.test(mt.line), 'un habitant vient parler au héros : ' + (mt && mt.line));
+  const n = getNpc(s, mt.by); assert(Math.max(Math.abs(n.gridX - getNpc(s, me).gridX), Math.abs(n.gridY - getNpc(s, me).gridY)) <= 1 && ev.some((e) => e.t === 'cine_focus' && e.idx === mt.by && e.k === 2), 'il arrive à côté, la caméra le cadre');
+  assert(ap.k === 'curious' && !TK.knows(s, mt.by, me), 'il vient parce qu\'il ne le connaît pas');
+  const s2 = mk(); place(s2); const ap2 = run(s2, 3000).find((e) => e.t === 'approach'); assert(ap2 && ap2.by === ap.by, 'même graine, même visiteur');
+  // une nouvelle importante du royaume : on vient la dire, le héros l'entend une fois (bulle + plan), l'onglet Royaume la reçoit
+  const old = { rn: LK.LINKS.realmNews, hr: LK.LINKS.hearRealm }, got = [];
+  LK.LINKS.realmNews = () => [{ id: 'r:sel', lvl: 2, line: 'Le roi lève une taxe sur le sel.', day: s.day }, { id: 'r:pont', lvl: 1, line: 'Le pont de Gué-du-Moulin est réparé.', day: s.day }];
+  LK.LINKS.hearRealm = (w, id) => { got.push(id); return true; };
+  const ev2 = run(s, 3000, (e) => e.t === 'meet' && e.k === 'news'), nw = ev2.find((e) => e.t === 'meet' && e.k === 'news'), hd = ev2.filter((e) => e.t === 'heard');
+  assert(nw && /^Tu as entendu \? Le roi lève une taxe/.test(nw.line) && hd.length === 1 && hd[0].lvl === 2 && hd[0].id === 'r:sel' && got.includes('r:sel'), 'la nouvelle importante vient au héros : ' + (nw && nw.line));
+  assert(!MT.hear(s, nw.by, { id: 'r:sel', lvl: 2, line: 'x' }), 'déjà entendue : ni bulle ni plan de plus');
+  const before = s.events.length; IN.npcChoose(s, b, 'news'); const hd2 = s.events.slice(before).filter((e) => e.t === 'heard');
+  assert(hd2.some((e) => e.id === 'r:pont' && e.lvl === 1 && e.how === 'dialog'), 'en demandant les nouvelles, on apprend le reste');
+  LK.LINKS.realmNews = old.rn; LK.LINKS.hearRealm = old.hr; if (!old.rn) delete LK.LINKS.realmNews; if (!old.hr) delete LK.LINKS.hearRealm;
+  // deux inconnus : l'un jauge l'autre, l'autre dit d'où il vient et ce qui l'amène
+  const c = town0.find((i) => i !== a && i !== b && role(i) !== 'child'), ec = s.ext[c], t0 = ec.town; ec.town = 7;
+  assert(!TK.knows(s, b, c), 'un habitant d\'ailleurs est un inconnu');
+  const pair = NW.chatOf(s, b, c, 5); assert(pair && pair[0] && pair[1].startsWith('Je viens ' + ST.deP(7)), 'inconnus : ' + (pair && pair.join(' / ')));
+  ec.town = t0; assert(MT.takeSaid(s).every((q) => q.text && q.t <= s.tick), 'file des bulles');
+});
+// <<< tests parole des PNJ
 const ok = results.filter((r) => r[0]).length;
 const lines = results.map((r) => (r[0] ? '✅ ' : '❌ ') + r[1] + (r[2] ? '\n   ' + r[2] : ''));
 globalThis.__RESULTS__ = { ok, total: results.length, lines };

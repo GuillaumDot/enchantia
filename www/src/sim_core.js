@@ -39,6 +39,8 @@ import { installRealm, stepRealm, realmCheck } from './realm.js';
 import { ghostTap, stepGhosts } from './ghosts.js';
 import { stepProwl } from './ghost_hunt.js';
 import { populateWritings, installWritings, stepWritings } from './writings.js';
+import { namesOf } from './npc_names.js';
+import { stepMeet } from './npc_meet.js'; // rencontres : qui vient parler au héros, inconnus qui s'abordent
 
 const FL = MATH_CAPS.FLAGS, N = {};
 export const SIM = Object.freeze({ TICK_S: 0.1, TICKS_PER_MIN: 10, TICKS_PER_DAY: 14400, NPC_MAX: 600, SAVE_MAX: 90000 });
@@ -72,6 +74,7 @@ export function installSim(s) {
   installCauses(s); // raisons d'être : chaque meute, harde, monstre, bande, ermite a sa fiche et sa cause (cause_tick.js)
   installRealm(s); // le royaume : roi, garde royale, garnisons, trésor (realm.js)
   installWritings(s); // livres et écrits : registre, écoute des naufrages et des morts (writings.js)
+  namesOf(s); // prénoms uniques par bourg, avant le premier dialogue (npc_names.js)
   s.simOn = true;
   return s;
 }
@@ -93,7 +96,7 @@ export function simTick(s) {
   if (clk === 2) simDay(s);
   if (clk && s.minute % 10 === 0) stepAmbientLife(s, 10);
   stepNeeds.clock(s, clk); stepVitals(s, clk); // besoins des habitants (needs.js) ; loi du corps pour tous, héros compris (body.js, rest.js)
-  stepSociety(s, clk); stepWorld(s, clk); stepRealm(s, clk); stepHaul(s, clk); stepCauses(s, clk); stepWritings(s, clk); stepReactions(s); stepEcoHunt(s); stepNpcRoutines(s); stepCompanions(s); // réactions au danger, chasse et fuite des bêtes, routines PNJ, compagnons
+  stepSociety(s, clk); stepWorld(s, clk); stepRealm(s, clk); stepHaul(s, clk); stepCauses(s, clk); stepWritings(s, clk); stepReactions(s); stepEcoHunt(s); stepNpcRoutines(s); stepMeet(s); stepCompanions(s); // réactions au danger, chasse et fuite des bêtes, routines PNJ, rencontres (npc_meet.js), compagnons
   stepClimbWorld(s); // ceux qui grimpent, ceux qui volent, et les PNJ qui décident de le faire (climb_ai.js)
   stepWounds(s, clk); // sang qui coule, regards sur le héros (wound_life.js, wound_seen.js)
   stepGhosts(s, clk); stepProwl(s, clk); // les morts sans sépulture apparaissent la nuit près du héros ; les meurtriers tuent loin de lui (ghosts.js, ghost_hunt.js)

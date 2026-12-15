@@ -1,9 +1,8 @@
 // www/src/interact_npc.js — Conversations PNJ (pur, headless) : nouvelles, commerce, quêtes, recrutement, cour, soins, chemin, menaces.
 // Baldur's Gate / Gothic : chaque métier a ses sujets. Choix = [{ k, label, off? }] ; npcChoose(k) -> { text, mode?, close?, combat? }.
 import { MATH_CAPS, LOCATIONS } from './data_world.js';
-import { getNpc, setNpc, hash2D } from './state.js';
-import { npcRole, deriveNpcLook } from './npc_look.js';
-import { getHeraldRumors } from './life.js';
+import { getNpc, setNpc } from './state.js';
+import { npcRole } from './npc_look.js';
 import { barterTrade } from './locations.js';
 import { courtNpc } from './family.js';
 import { socialChoices, socialChoose } from './interact_social.js';
@@ -20,17 +19,14 @@ import { stockShop, marketValue, marketReport, townPay } from './economy.js';
 import { purseOf, changeCoins, coinText, COIN } from './money.js';
 import { provide } from './outfit.js'; import { RENT, leaseOf, rentOut, giveBack } from './owner.js';
 import { priceMood } from './wound_seen.js'; import { bandageWound } from './wounds.js';
+import { FIRST, shortName } from './npc_names.js';
+import { talkWho, talkWhy, talkPast, talkGreet } from './npc_talk.js';
+import { talkNews } from './npc_news.js';
+import { hear } from './npc_meet.js';
 
 const FL = MATH_CAPS.FLAGS, N = {}, P = {};
-export const NAMES = ['Aldric', 'Berthe', 'Gaspard', 'Isaure', 'Mathis', 'Ombeline', 'Roland', 'Sibylle', 'Thibaut', 'Yolande', 'Enguerrand', 'Mahaut',
-  'Godefroy', 'Ermengarde', 'Bertrand', 'Clémence', 'Anselme', 'Guenièvre', 'Hugues', 'Aliénor'];
-const ABOUT = { guard: 'Je garde la route. Les brigands n\'aiment pas ma lance.', smith: 'Je forge depuis vingt hivers. Le fer ne ment jamais.',
-  farmer: 'Ma terre, mes bêtes, et la pluie qui ne vient jamais quand il faut.', hunter: 'Je piste le cerf et le loup. Surtout le loup.',
-  merchant: 'J\'achète, je vends, je ne pose pas de questions.', beggar: 'Une pièce, l\'ami ? J\'avais une maison, avant la guerre.',
-  priest: 'Je veille sur les morts du village. Ils sont nombreux, ces temps-ci.', scholar: 'J\'étudie les ruines du nord. On y trouve des choses… étranges.',
-  scout: 'Je cartographie les bois pour le bailli.', child: 'Maman dit que je ne dois pas parler aux étrangers !' };
-export const LINES = ['Halte, étranger. On ne traîne pas ici après la brune.', 'Garde ta lame au fourreau et on restera amis.', 'Les loups descendent quand la neige arrive.',
-  'Il paraît qu\'une crypte s\'est ouverte au nord. Moi, j\'irai pas.', 'La milice a pendu deux braconniers hier.'];
+export const NAMES = FIRST[0].flatMap((m, k) => [m, FIRST[1][k]]); // homme, femme en alternance (npc_names.js : 64 prénoms chacun)
+export const LINES = ['Oui ?']; // l'accueil se compose désormais depuis l'état (npc_talk.talkGreet) ; gardé pour les anciens appels
 const TOOLS = ['hatchet', 'pickaxe', 'sickle'];
 const STOCK = { merchant: { bread: 6, bandage: 4, torch: 3, rope: 3, arrow: 20, ale: 4 }, smith: { dagger_iron: 1, helm_cap: 1, arrow: 10, tourniquet: 2 },
   farmer: { bread: 4, wheat: 6, milk: 3, honey: 2 }, hunter: { meat: 4, arrow: 15, hide: 2, pelt: 1 }, priest: { bandage: 4, herb: 3, tourniquet: 1 } };
@@ -42,19 +38,12 @@ const DIRS = ['à l\'est', 'au sud-est', 'au sud', 'au sud-ouest', 'à l\'ouest'
 const MAX_FOLLOW = 3;
 
 const ext = (s, i) => s.ext[i] || (s.ext[i] = { perks: [], traits: [], inv: {}, gear: { weapon: 'fists', armor: null }, spells: {}, points: 0 });
-export const nameOf = (n, e) => NAMES[(hash2D(n.entityId | 0, 91, 7) % (NAMES.length / 2)) * 2 + deriveNpcLook.sexOf(n, e)]; // NAMES : homme, femme en alternance
+export const nameOf = (n, e) => shortName(n, e); // prénom unique dans son bourg, titre compris (Frère, Maître) : npc_names.js
 const roleOf = (s, i) => npcRole(getNpc(s, i, N), s.ext[i]);
 const value = (k) => barterTrade.valueOf ? barterTrade.valueOf(k) : 3;
 const buyPrice = (s, i, k) => Math.max(1, Math.ceil(marketValue(s, i, k, value(k)) * socialChoose.price(s, i) * priceMood(s, i))); // prix du lieu (economy.js) x accueil du bourg (repute.js) x client couvert de sang (wound_seen.js)
 const sellPrice = (s, i, k) => Math.max(1, Math.floor(marketValue(s, i, k, value(k)) * 0.6)); // prix du lieu : la rareté paie (economy.js)
 export const followers = (s) => Object.keys(s.ext).filter((i) => s.ext[i] && s.ext[i].follow && (getNpc(s, +i, N).bitFlags & FL.ALIVE)).length;
-
-function kinLine(s, e) { // foyer (town_life) : conjoint, enfants, parents
-  const nm = (j) => nameOf(getNpc(s, j, {}), s.ext[j]), kids = (e.children || []).filter((j) => getNpc(s, j, {}).bitFlags & FL.ALIVE);
-  if (e.parents) return ` Mes parents, ${nm(e.parents[0])} et ${nm(e.parents[1])}, tiennent la maison.`;
-  const sp = e.spouse != null && getNpc(s, e.spouse, {}).bitFlags & FL.ALIVE ? ` ${(s.ext[e.spouse] || {}).sex ? 'Ma femme' : 'Mon mari'}, ${nm(e.spouse)}, vit avec moi` : '';
-  return sp ? sp + (kids.length ? `, et nos ${kids.length > 1 ? kids.length + ' enfants' : 'petit ' + nm(kids[0])}.` : '.') : '';
-}
 
 function shop(s, i) { // stock du métier : l'étal se garnit chaque matin dans les réserves du bourg, rien ne sort de nulle part
   const e = ext(s, i), r = roleOf(s, i);
@@ -79,8 +68,9 @@ export function npcChoices(s, i, mode = 'root') {
   if (mode === 'quest') return [{ k: 'accept', label: 'J\'accepte.' }, { k: 'back', label: 'Pas maintenant.' }];
   if (mode === 'rent') return TOOLS.map((t) => (leaseOf(s, s.playerIdx, t) === i ? { k: 'unrent:' + t, label: `Rendre : ${itemName(t)}` } // location d'outils (owner.js)
     : { k: 'rent:' + t, label: `Louer : ${itemName(t)} (${RENT.fee} c par jour)`, off: leaseOf(s, s.playerIdx, t) >= 0 })).concat({ k: 'back', label: 'Rien de plus.' });
-  out.push({ k: 'news', label: 'Quelles nouvelles ?' }, { k: 'who', label: 'Qui es-tu ?' });
+  out.push({ k: 'news', label: 'Quelles nouvelles ?' }, { k: 'who', label: 'Qui es-tu ?' }, { k: 'why', label: 'Qu\'est-ce qui t\'occupe ?' });
   if (r === 'child') return out.concat({ k: 'bye', label: 'Au revoir.' });
+  out.push({ k: 'past', label: 'Parle-moi du pays.' });
   const q = questOf(s, n.entityId), qc = q && questCard(s, q); // quêtes : quests.js (chaînes de métier, travaux du jour)
   if (q) out.push({ k: 'turnin', label: qc.ready ? `C'est fait. (${qc.reward})` : `Ta demande : ${qc.goal}${qc.count ? ' (' + qc.count + ')' : ''}` });
   else if (questOffer(s, i)) out.push({ k: 'work', label: (e.qs | 0) > 0 ? 'Tu as encore besoin de moi ?' : 'Tu as du travail ?' });
@@ -138,8 +128,10 @@ export function npcChoose(s, i, k) {
   if (k.startsWith('rent:')) { const t = k.slice(5), ok = (e.inv[t] > 0 || provide(s, i, t, 1, { keep: 6 })) && rentOut(s, i, s.playerIdx, t); // de son râtelier, sinon pris sur les outils du bourg
     return { text: ok ? `Tiens : ${itemName(t)}. Prends-en soin, il est à moi.` : 'Je n\'en ai pas sous la main, et le bourg n\'a plus d\'outils en réserve.', mode: 'rent' }; }
   if (k === 'change') { const c = changeCoins(s, s.playerIdx, (fee) => townPay(s, e.town, fee)); return { text: c.ok ? `Voilà : ${coinText(c.purse.total)}. Ta bourse pèse ${c.saved} g de moins. Le change me fait ${c.fee} c.` : 'Tu n\'as pas de quoi faire une pièce d\'argent.' }; }
-  if (k === 'news') { let t = null; try { t = getHeraldRumors(s, 1)[0]; } catch (err) { /* pas de rumeur */ } return { text: t || LINES[hash2D(n.entityId, s.day, s.seed) % LINES.length] }; }
-  if (k === 'who') return { text: `On m'appelle ${nameOf(n, e)}${e.fam ? ' ' + e.fam : ''}. ${ABOUT[r] || 'Je survis, comme tout le monde.'}${masterLine(s, i)}${kinLine(s, e)}` };
+  if (k === 'news') { const told = [], text = talkNews(s, i, told); for (const f of told) hear(s, i, f, 'dialog'); return { text }; } // ce qu'il sait vraiment : son bourg, son métier, ses deuils, ce qu'on dit du héros (npc_news.js)
+  if (k === 'who') return { text: talkWho(s, i) + masterLine(s, i) }; // histoire déduite de la graine et de l'état (npc_story.js)
+  if (k === 'why') return { text: talkWhy(s, i) }; // son but du moment (npc_goals.js)
+  if (k === 'past') return { text: talkPast(s, i) }; // le passé commun de l'île, vu par lui
   if (k === 'lesson') return { text: takeLesson(s, i).text };
   if (k === 'work') { const o = questOffer(s, i); return o ? { text: offerText(o), mode: 'quest' } : { text: 'Rien pour l\'instant. Repasse demain.' }; }
   if (k === 'accept') {
@@ -186,6 +178,6 @@ export function npcChoose(s, i, k) {
   }
   return { text: '' };
 }
-npcChoose.roleOf = roleOf; npcChoose.greet = socialChoose.greet;
+npcChoose.roleOf = roleOf; npcChoose.greet = (s, i) => { const e = s.ext[i] || (s.ext[i] = {}); const t = socialChoose.greet(s, i) || talkGreet(s, i); if (e.op === undefined) e.op = 0; return t; }; // renommée, foyer, justice d'abord ; sinon ce qu'il voit ou fait. On se parle : on se connaît désormais
 npcChoose.questLog = questLog;
 npcChoose.questState = questState; // 0 rien, 1 à prendre, 2 en cours, 3 à rendre (marqueurs, dialogue)
