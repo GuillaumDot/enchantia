@@ -142,13 +142,8 @@ function xorStream(bytes) {
   return out;
 }
 
-export function exportSaveFile(s) {
-  const body = xorStream(encode(s, (s.saveSeq | 0) + 1)), blob = new Blob([body], { type: 'application/octet-stream' });
-  if (typeof document !== 'undefined') {
-    const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = `enchantia_J${s.day}.enc`;
-    document.body.appendChild(a); a.click(); setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 1000);
-  }
-  return body;
+export function exportSaveFile(s) { // octets du fichier .enc ; le partage ou le téléchargement est l'affaire de l'interface (ui_system.js)
+  return xorStream(encode(s, (s.saveSeq | 0) + 1));
 }
 
 export async function importSaveFile(fileOrBytes) {

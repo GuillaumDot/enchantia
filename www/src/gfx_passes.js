@@ -1,0 +1,46 @@
+// www/src/gfx_passes.js — Passes de rendu d'une image et économies par image (60 FPS iPhone).
+// 1) Scène, puis silhouettes X-Ray (alliés / ennemis / interactifs) seulement pour les calques réellement présents à l'écran.
+// 2) Les matrices du monde ne sont calculées qu'une fois par image : les passes X-Ray réutilisent celles de la scène.
+// 3) Les lumières sont vues par tous les calques : sinon leur compte change entre deux passes et Three.js réévalue le programme
+//    de chaque matériau à chaque image (≈ 250 Ko d'allocations par image mesurés).
+// 4) Un être hors champ (masqué) ne recalcule plus ses matrices ni celles de ses os : ~19 000 nœuds sur 20 000 étaient dans ce cas.
+import * as THREE from '../vendor/three.module.min.js';
+import { createXRaySilhouetteMaterial } from './gfx_materials.js';
+
+const XRAY_DEF = { xray_ally: [0x6fb3ff, 0.75], xray_enemy: [0xff4a3a, 0.78], xray_interactive: [0xf0c060, 0.7] }, XRAY_MIN = 0.7; // silhouettes presque pleines : jamais « fantômes »
+const XRAY_BITS = [2, 4, 16], UPDATE = THREE.Object3D.prototype.updateMatrixWorld;
+
+function xrayMat(hex, op) { // silhouette tirée de 1 m vers la caméra : ni auto-occlusion ni herbes aux pieds (effet fantôme)
+  const m = createXRaySilhouetteMaterial(hex, op);
+  m.onBeforeCompile = (sh) => { sh.vertexShader = sh.vertexShader.replace('#include <project_vertex>', '#include <project_vertex>\nmvPosition.z += 1.; gl_Position = projectionMatrix * mvPosition;'); };
+  return m;
+}
+
+export function createXray(ctx) { // combat_text_styles.json (Grok) : xray_ally / xray_enemy / xray_interactive, sinon défauts
+  ctx.xray = [xrayMat(...XRAY_DEF.xray_ally), xrayMat(...XRAY_DEF.xray_enemy), xrayMat(...XRAY_DEF.xray_interactive)];
+  if (typeof fetch === 'undefined') return ctx.xray;
+  fetch('./assets/combat_text_styles.json').then((r) => (r.ok ? r.json() : null)).then((j) => {
+    if (!j) return;
+    ['xray_ally', 'xray_enemy', 'xray_interactive'].forEach((k, i) => {
+      const v = j[k]; if (!v) return;
+      const mat = ctx.xray[i]; mat.color.set(typeof v === 'string' ? v : v.color || mat.color);
+      if (typeof v === 'object' && v.opacity != null) mat.opacity = Math.max(XRAY_MIN, +v.opacity);
+    });
+  }).catch(() => {});
+  return ctx.xray;
+}
+
+function lazyWorld(force) { if (this.visible) UPDATE.call(this, force); } // masqué : ni lui ni ses os ne sont recalculés
+export function sleepWhenHidden(mesh) { mesh.updateMatrixWorld = lazyWorld; return mesh; }
+
+export function drawPasses(ctx) { // ctx.xrayBits : calques X-Ray présents cette image (render3d.renderFrame)
+  const r = ctx.renderer, sc = ctx.scene, cam = ctx.camera, kids = sc.children;
+  if (ctx.kidCount !== kids.length) { ctx.kidCount = kids.length; for (let i = 0; i < kids.length; i++) if (kids[i].isLight) kids[i].layers.mask = -1; } // nouvelle lumière : tous calques
+  r.info.reset(); r.clear();
+  cam.layers.mask = 1; r.render(sc, cam);
+  const bits = ctx.xrayCount ? ctx.xrayBits | 0 : 0;
+  if (!bits) return;
+  sc.matrixWorldAutoUpdate = false; // déjà à jour : la passe de scène vient de les calculer
+  for (let i = 0; i < 3; i++) if (bits & XRAY_BITS[i]) { cam.layers.mask = XRAY_BITS[i]; sc.overrideMaterial = ctx.xray[i]; r.render(sc, cam); }
+  sc.overrideMaterial = null; sc.matrixWorldAutoUpdate = true; cam.layers.mask = 1;
+}

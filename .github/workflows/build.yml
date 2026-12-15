@@ -36,6 +36,16 @@ jobs:
           JS
           node /tmp/run.mjs
 
+  soak: # 100 jours simulés du monde complet par le cœur headless (scripts/soak.mjs) : déterminisme, invariants, sauvegarde < 90 Ko
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22 }
+      - name: Monde complet, 100 jours
+        run: node scripts/soak.mjs 7 100
+
   android:
     needs: test
     runs-on: ubuntu-latest

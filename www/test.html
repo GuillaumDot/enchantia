@@ -17,10 +17,10 @@ h1 { font-size: 17px; } .ok { color: #5fd07a; } .ko { color: #ff6060; } .sum { f
 <script type="module">
 globalThis.__ENCHANTIA_TEST__ = true;
 const SRC = './src/';
-const CORE = ['state', 'biome', 'biome_feat', 'settle_feat', 'settle_camps', 'grid', 'data_world', 'data_gear', 'progression', 'combat', 'crafting', 'building', 'ecology', 'domain', 'explore', 'family', 'locations', 'life', 'settlement', 'settle_grid', 'settle_dress', 'settle_sites', 'settle_plan', 'settle_urban', 'town_life', 'town_solid', 'interiors', 'doors', 'collide', 'crowd', 'road_marks'];
+const CORE = ['state', 'biome', 'biome_feat', 'settle_feat', 'settle_camps', 'grid', 'data_world', 'data_gear', 'progression', 'combat', 'crafting', 'building', 'ecology', 'domain', 'explore', 'family', 'locations', 'life', 'settlement', 'settle_grid', 'settle_dress', 'settle_sites', 'settle_plan', 'settle_urban', 'town_life', 'town_solid', 'interiors', 'doors', 'collide', 'crowd', 'road_marks', 'hero_traits', 'hints', 'audio_macro'];
 const ALL = [...CORE, 'room_use', 'gfx_interior', 'gfx_town', 'gfx_road_marks', 'gfx_feat', 'main', 'sim_worker', 'lan', 'save', 'native_bridge', 'render3d', 'anim3d', 'ui_hud', 'ui_menus', 'ui_views', 'bridge_pvp',
   'gfx_textures', 'gfx_materials', 'gfx_lighting', 'gfx_postfx', 'gfx_camera', 'gfx_cam_follow', 'gfx_title', 'gfx_props', 'asset_manifest', 'vfx3d', 'vfx_physics', 'vfx_text', 'fx_router', 'anim_blend', 'beast_gait', 'life_anim', 'gfx_decor', 'audio', 'gfx_perf', 'input_move', 'gameplay', 'npc_look', 'gfx_human', 'gfx_flora', 'gfx_flora_bake', 'gfx_atmos', 'audio_amb', 'human_rig', 'human_anim', 'combat_flow', 'ui_combat', 'combat_guard', 'gfx_fire', 'interact', 'interact_fx', 'ui_dialog', 'loco', 'inventory', 'ui_inventory', 'ui_icons', 'craft_book', 'ui_craft', 'npc_routine', 'npc_barks', 'npc_life', 'map_data', 'ui_map', 'ui_compass', 'ui_inv_doll', 'ui_inv_drag', 'interact_env', 'camp', 'loot', 'ui_loot', 'interact_npc', 'interact_beast', 'tap_pick', 'human_pose', 'beast_quad', 'threat', 'threat_fx', 'ui_attack', 'squad', 'ui_squad', 'npc_path', 'wild_life', 'signpost',
-  'herd', 'beast_still', 'rig_child', 'gfx_build', 'vfx_weather', 'ui_status', 'quest_fx', 'audio_loc', 'audio_weather', 'audio_fx', 'quest_data', 'quests', 'ui_quests', 'ui_icons_gear', 'ui_icons_goods', 'ui_sheet', 'beast_mood', 'eco_hunt', 'needs', 'npc_bonds', 'npc_react', 'life_fx', 'audio_synth', 'audio_synth_fx', 'audio_life', 'audio_events', 'gfx_grade', 'combat_env', 'combat_ai', 'ui_tactics', 'relations', 'fight_ai', 'hero_start', 'ui_create'];
+  'herd', 'beast_still', 'rig_child', 'gfx_build', 'vfx_weather', 'ui_status', 'quest_fx', 'audio_loc', 'audio_weather', 'audio_fx', 'quest_data', 'quests', 'ui_quests', 'ui_icons_gear', 'ui_icons_goods', 'ui_sheet', 'beast_mood', 'eco_hunt', 'needs', 'npc_bonds', 'npc_react', 'life_fx', 'audio_synth', 'audio_synth_fx', 'audio_life', 'audio_events', 'gfx_grade', 'combat_env', 'combat_ai', 'ui_tactics', 'relations', 'fight_ai', 'hero_start', 'ui_create', 'sim_core', 'gfx_passes', 'intro', 'ui_system'];
 const EXPORTS = {
   main: 'appState startGame resumeFromSleep pauseGpuForMenu', sim_worker: 'genMacroWorld stepOffscreenLod1',
   state: 'createWorldState getNpc setNpc dispatchIntent getRenderSnapshot drainSimEvents recordWeaponUse recordSpellUse createPrng hash2D nextItemUid NPC_STRIDE_64',
@@ -54,7 +54,7 @@ const EXPORTS = {
   gfx_materials: 'SURF_MAP GLOBAL_UNIFORMS SURF_KIND writeSurfCell commitSurfMap patchDarkDioramaMaterial createTerrainMaterial createWaterMaterial createContactShadowMaterial createXRaySilhouetteMaterial',
   gfx_lighting: 'ZONE_PROFILES createLighting setLightingTier updateWorldUniforms updateLighting',
   gfx_postfx: 'createPostFx',
-  gfx_grade: 'installGrade DETAIL', hero_start: 'HERO_OPTS STATUS_FR VAGRANT_KIT randomName cleanHero heroExt startKind pickStart nearestTown startLife', ui_create: 'openTitle',
+  gfx_grade: 'installGrade DETAIL', hero_start: 'HERO_OPTS STATUS_FR VAGRANT_KIT randomName cleanHero heroExt landmark startKind pickStart nearestTown startLife dressHero startNotes', ui_create: 'openTitle',
   gfx_cam_follow: 'stepFollow clearTerrain',
   gfx_camera: 'ZOOM_TIERS createCameraRig consumeDrag setZoomTier recenterOn updateCamera fadeTransition trackTransitions',
   gfx_title: 'startTitleDiorama',
@@ -91,6 +91,13 @@ const EXPORTS = {
   npc_bonds: 'DEEDS TONE opinionOf addOpinion toneOf deedOfDeath witness bondOf townOpinion stepBondsDay greetGift', life_fx: 'lifeToast deedText feedLifeFx',
   audio_synth: 'synthKit SYNTH playSynth', audio_synth_fx: 'FX_SYNTH', audio_life: 'footstepOf humanPitch lifeSound stepLifeAudio', audio_events: 'useSound equipSound craftSound feedSoundEvents interactSound stepSoundPoll wireSoundEvents',
   squad: 'ORDERS STANCES isMate mates orderOf stanceOf selected toggleSelect canAttack giveOrder setStance stepSquad squadPlan', ui_squad: 'openSquad render squadTap squadSelect updateSquadHud',
+  sim_core: 'SIM populateWorld simDay simTick worldHash worldCheck',
+  gfx_passes: 'createXray sleepWhenHidden drawPasses',
+  hero_traits: 'ORIGINS TEMPERS traitsOf traitFx',
+  hints: 'HINTS hintSeen hintOnce hintDue',
+  intro: 'introStart stepIntro introRestyle introEnd',
+  audio_macro: 'BELL_HOURS MACRO bellHour bellSource howlSource apexSource macroPlace macroSource',
+  ui_system: 'AIDS applySettings renderSystem renderSaveTab renderDiag renderMates',
 };
 const HAS_DOM = typeof document !== 'undefined' && !globalThis.__NODE__;
 const results = [];
@@ -1190,7 +1197,21 @@ await test('Début du jeu : héros créé (nom, teint, pilosité), vagabond au s
       assert(b.name === 'Guigui' && b.status === 'vagabond' && b.look.skin === e.look.skin && b.look.beard === 'full' && b.sex === 0 && bk.settings.hint === s.settings.hint, 'héros repris tel quel (sauvegarde v21)');
     }
   }
-  assert(kinds[0] === 0 && kinds[1] === 0 && kinds[2] > 0 && kinds[3] > 0, 'toujours au bord d\'un chemin ou en lisière d\'un bourg : ' + kinds);
+  let far = 0; const marks = {};
+  for (let seed = 13; seed <= 96; seed++) { // la vision : toujours à moins de 25 m d'un repère (borne, lanterne, cairn, murs d'un bourg)
+    const s = S.createWorldState(seed * 7919); M.collide.installCollide(s, M.grid.getCell); M.grid.getCell.sparse(s.grid, true);
+    const q = H.pickStart(s), lm = H.landmark(q.x, q.y); kinds[q.kind]++; assert(lm && lm.d <= 12.01 && lm.fr, `graine ${seed} : aucun repère à moins de 25 m`); far = Math.max(far, lm.d); marks[lm.k] = 1;
+  }
+  assert(kinds[0] === 0 && kinds[1] === 0 && kinds[2] > 0 && kinds[3] > 0 && Object.keys(marks).length >= 3, 'toujours au bord d\'un chemin ou en lisière d\'un bourg, repères variés : ' + kinds + ' ' + Object.keys(marks));
+  const T = await import(SRC + 'hero_traits.js'), s2 = S.createWorldState(4242); M.collide.installCollide(s2, M.grid.getCell);
+  assert(T.ORIGINS.length === 16 && T.TEMPERS.length === 16 && new Set(T.ORIGINS.concat(T.TEMPERS).map((o) => o.k)).size === 32 && T.ORIGINS.every((o) => o.fr && o.line && Object.keys(o.fx.inv || {}).every((k) => M.inventory.itemInfo(k).label && M.inventory.itemInfo(k).grams <= 500)), '16 origines, 16 tempéraments');
+  const p2 = H.startLife(s2, { name: 'Odile', sex: 1, origin: 9, temper: 0 }), b0 = S.getNpc(s2, p2), e2 = s2.ext[p2];
+  assert(e2.ori === 9 && e2.tmp === 0 && e2.inv.arrow === 4 && e2.inv.jerky === 1 && e2.inv.bread === 2 && b0.copper === 5 && T.traitsOf(s2, p2).origin.k === 'poacher' && T.traitsOf(s2, p2).temper.k === 'stoic', 'braconnier stoïque : ' + JSON.stringify(e2.inv));
+  const m0 = b0.moral, h0 = b0.maxHp; H.dressHero(s2, { name: 'Odile', sex: 1, origin: 8, temper: 3 }); H.dressHero(s2, { name: 'Odile', sex: 1, origin: 7, temper: 0 }); const b1 = S.getNpc(s2, p2);
+  assert(b1.copper === 12 && !e2.inv.arrow && b1.moral === m0 && b1.maxHp === h0 && e2.ori === 7, 'changer d\'avis ne cumule rien : ' + b1.copper + ' ' + b1.moral + '/' + m0);
+  H.dressHero(s2, { name: 'Odile', sex: 1 }); assert(e2.ori === undefined && JSON.stringify(e2.inv) === JSON.stringify(H.VAGRANT_KIT) && S.getNpc(s2, p2).copper === 5, 'sans passé déclaré : strict minimum');
+  const tr = T.traitsOf(s2, 40), tr2 = T.traitsOf(s2, 40); assert(tr.origin === tr2.origin && tr.temper.fr && new Set(Array.from({ length: 60 }, (_, i) => T.traitsOf(s2, i + 5).origin.k)).size > 10, 'chaque PNJ a son origine, tirée par la graine');
+  const notes = H.startNotes(s2); assert(notes.length === 3 && /est (au|à l)/.test(notes[0]) && /eau/i.test(notes[1]) && notes.every((l) => l.length > 30 && l.length < 170), 'notes de survie concrètes : ' + notes[0]);
   const f = H.heroExt({ sex: 1, hair: 'bun', hairCol: 8, skin: 0 }), fl = L.deriveNpcLook({ entityId: 1, bitFlags: 2, faction: 0 }, { ...f, gear: { weapon: 'fists', armor: null } });
   assert(fl.sex === 1 && fl.hair.style === 'bun' && fl.beard === 'none' && fl.skin === H.HERO_OPTS.skin[0], 'corps féminin');
 });
@@ -1258,6 +1279,109 @@ await test('Relations : camps, garde alliée, gibier qui fuit, déroute, rancune
   assert(!s.combat && g <= 6 && s.ext[b5].calm > s.tick, 'emmuré, il renonce : pas de combat sans fin (' + g + ' tours)');
   const sv = await M.save.saveLocalTlv(mk(61)); const s9 = mk(61); const gg = man(s9, 2, 2, { cls: 0, feud: 7 }); const sv2 = await M.save.saveLocalTlv(s9), bk = await M.save.loadLocalTlv(sv2.bytes);
   assert(bk.ext[gg].feud === 7 && sv.bytes.length > 0, 'rancune sauvegardée (format v21 inchangé)');
+});
+// ── Vision mobile : cœur headless, ouverture, lecture du monde, pouces, fluidité ─────────────────────────────────────────
+await test('Cœur headless : frontière étanche, monde complet déterministe, le jeu exécute le même pas que les tests', async () => {
+  const seen = new Set(), walk = async (m) => { if (seen.has(m)) return; seen.add(m); const t = await src(m);
+    assert(!/three\.module|document\.|window\.|AudioContext|localStorage|navigator\.|requestAnimationFrame|Math\.random/.test(t), m + ' sort du cœur (Three / DOM / audio)');
+    for (const x of t.matchAll(/from\s+['"]\.\/(\w+)\.js['"]/g)) await walk(x[1]); };
+  await walk('sim_core'); assert(seen.size > 40 && seen.has('npc_routine') && seen.has('save') && !seen.has('render3d') && !seen.has('ui_hud'), 'fermeture des imports : ' + seen.size);
+  const main = await src('main'); assert(/simTick\(app\.state\)/.test(main) && /populateWorld\(s, hero\)/.test(main) && !/stepNpcRoutines\(s\)|stepDayEcology|stepNeeds/.test(main), 'main.js délègue au cœur');
+  const C = await import(SRC + 'sim_core.js'), mk = () => { const s = createWorldState(4242); M.collide.installCollide(s, M.grid.getCell); C.populateWorld(s, { name: 'Veilleur' }); return s; };
+  const a = mk(), b = mk(); assert(a.npcCount > 250 && a.npcCount <= C.SIM.NPC_MAX && C.worldHash(a) === C.worldHash(b), 'création identique : ' + a.npcCount);
+  let ev = 0; for (let t = 0; t < 1200; t++) { C.simTick(a); C.simTick(b); ev += M.state.drainSimEvents(a).length; M.state.drainSimEvents(b); } // 2 heures de jeu
+  assert(C.worldHash(a) === C.worldHash(b) && a.minute === b.minute, 'deux mondes de même graine restent identiques');
+  assert(C.worldCheck(a) === '', C.worldCheck(a)); assert(a.tick === 1200 && C.SIM.TICKS_PER_DAY === 14400, 'horloge');
+  const c = mk(); c.minute = 1438; c.sub = 0; let day = 0; for (let t = 0; t < 40 && !day; t++) if (C.simTick(c) === 2) day = c.day; // minuit : simDay appliqué par le pas
+  assert(day === 2 && C.worldCheck(c) === '', 'passage du jour dans le pas');
+  const r = await M.save.saveLocalTlv(a); assert(r.size < C.SIM.SAVE_MAX, 'sauvegarde ' + r.size);
+  setNpc(a, 3, { maxHp: 0 }); assert(/PV/.test(C.worldCheck(a)), 'worldCheck voit un état corrompu');
+});
+await test('Fluidité : résolution adaptative, écran à 30 images, êtres hors champ au repos, île peuplée sans chunk entier', async () => {
+  const P = await import(SRC + 'gfx_perf.js'), run = (ctx, fps, sec, cb) => { for (let i = 0; i < fps * sec; i++) P.stepPerf(ctx, 1 / fps, cb); };
+  const a = { tier: 2 }; P.createPerfMonitor(a); const seen = []; a.perf.apply = (k) => seen.push(k); let tiers = 0;
+  run(a, 45, 8, () => { tiers++; }); assert(a.perf.scale < 0.9 && a.perf.scale >= P.stepPerf.SCALE_MIN && seen.length > 0 && !tiers, 'à 45 FPS la résolution baisse avant le Tier : ' + a.perf.scale);
+  const low = a.perf.scale; run(a, 60, 40, () => { tiers++; }); assert(a.perf.scale > low && !tiers, 'elle remonte quand le débit tient : ' + low + ' -> ' + a.perf.scale);
+  const st = P.stepPerf.stats(a); assert(st && st.fps >= 45 && st.fps <= 60 && st.low <= st.fps + 1 && st.frames > 2000, 'diagnostic : ' + JSON.stringify(st));
+  P.createPerfMonitor.hz = 30; const b = { tier: 2 }; P.createPerfMonitor(b); P.createPerfMonitor.hz = 60; let down = 0;
+  run(b, 30, 20, () => { down++; }); assert(b.perf.scale === 1 && !down, 'écran bridé à 30 images : rien ne baisse');
+  const c = { tier: 2 }; P.createPerfMonitor(c); c.perf.lock = true; run(c, 20, 6, () => {}); assert(c.perf.scale === 1, 'verrou des captures');
+  const r3 = await src('render3d'), gp = await src('gfx_passes'), life = await src('npc_life');
+  assert(/sleepWhenHidden\(mesh\)\.visible = false/.test(r3) && /if \(this\.visible\) UPDATE\.call/.test(gp) && /matrixWorldAutoUpdate = false/.test(gp), 'êtres cachés : aucune matrice recalculée');
+  assert(/layers\.mask = -1/.test(gp), 'lumières sur toutes les couches : programmes stables entre les passes');
+  assert(/d2 > FAR2 && !mesh\.visible/.test(life) && /ctx\.basePR \* k/.test(r3), 'vie des PNJ lointains au repos, échelle appliquée au rendu');
+  const C = await import(SRC + 'sim_core.js'), s = createWorldState(77); M.collide.installCollide(s, M.grid.getCell);
+  let gen = 0; const set = s.grid.map.set.bind(s.grid.map); s.grid.map.set = (k, v) => { gen++; return set(k, v); };
+  C.populateWorld(s, { name: 'Vif' }); assert(gen <= 12 && s.grid.sparse === null && s.npcCount > 250, 'chunks générés au peuplement : ' + gen);
+  const g2 = M.grid.createChunkCache(77), x = s.start.x, y = s.start.y; M.grid.getCell.sparse(g2, true); const v = M.grid.getCell(g2, x, y); M.grid.getCell.sparse(g2, false);
+  assert(g2.map.size === 0 && v === M.grid.getCell(g2, x, y), 'case isolée = case du chunk');
+  const main = await src('main'); assert(/createPerfMonitor\.hz = /.test(main) && !/Object\.values|\.map\(|\.filter\(/.test(main.slice(main.indexOf('function hudView'), main.indexOf('const IDLE'))), 'cadence mesurée au titre, HUD sans allocation');
+});
+await test('Ouverture diégétique : création dans le monde vivant, besoins figés, rien de sauvegardé avant « Commencer », micro-indices une seule fois', async () => {
+  const I = await import(SRC + 'intro.js'), Hn = await import(SRC + 'hints.js'), H = await import(SRC + 'hero_start.js'), S = M.state;
+  const s = S.createWorldState(606); M.collide.installCollide(s, M.grid.getCell); const p = H.startLife(s, { name: 'Provisoire' }), id = S.getNpc(s, p).entityId;
+  const mesh = (tag) => ({ tag, position: { x: 3, copy(o) { this.x = o.x; } }, rotation: { y: tag === 'old' ? 1.5 : 0 } });
+  const app = { state: s, creating: null, hint: '', hintT: 0, intro: { closed: 0, close() { this.closed++; } }, ctx: { cam: { zoomT: 1.1, zoomV: 1.1, yaw: 0.8, yawT: 0.8, panX: 0, panZ: 0, idle: 9, tier: 1, pitchT: 0.72 }, entityMeshes: new Map([[id, mesh('old')]]), scene: { removed: 0, remove() { this.removed++; } } } };
+  let built = 0; const rebuild = (a) => { built++; const m = mesh('new'); m.position.x = 0; a.ctx.entityMeshes.set(id, m); };
+  const k = I.introStart(app), h0 = S.getNpc(s, p).hunger; assert(app.creating === k && k.hunger === h0, 'création ouverte');
+  S.setNpc(s, p, { hunger: h0 + 40, thirst: 99, fatigue: 77 }); I.stepIntro.tick(app); const n1 = S.getNpc(s, p); assert(n1.hunger === h0 && n1.thirst === k.thirst && n1.fatigue === k.fatigue, 'besoins figés pendant la création');
+  for (let i = 0; i < 30; i++) I.stepIntro(app, 0.05); const c = app.ctx.cam; assert(c.zoomT > 1.8 && c.pitchT < 0.6 && c.idle === 0 && c.yawT > 0.8 && Math.hypot(c.panX, c.panZ) > 1.5, 'gros plan décalé, lente ronde');
+  assert(Math.abs(c.panX * Math.sin(c.yaw) + c.panZ * Math.cos(c.yaw)) < 0.2, 'décalage vers la droite de la caméra : le héros reste à gauche du volet');
+  const m2 = I.introRestyle(app, { name: 'Ysolde', sex: 1, skin: 5, hair: 'bun', origin: 13, temper: 12 }, rebuild), e = s.ext[p];
+  assert(built === 1 && app.ctx.scene.removed === 1 && m2.tag === 'new' && m2.position.x === 3 && m2.rotation.y === 1.5, 'le vrai héros est refait, à la même place');
+  assert(e.name === 'Ysolde' && e.sex === 1 && e.look.hair === 'bun' && e.ori === 13 && e.inv.herb === 3 && e.status === 'vagabond', 'fiche appliquée au héros du monde');
+  s.combat = { slots: [] }; I.stepIntro(app, 0.05); assert(app.intro.closed === 1, 'un danger referme le volet'); s.combat = null;
+  assert(I.introEnd(app, { name: 'Ysolde', sex: 1, origin: 13, temper: 12 }, rebuild) && !app.creating && /Vous vous éveillez/.test(app.hint) && app.hintT > s.tick && c.pitchT > 0.7 && !I.introEnd(app, null, rebuild), 'réveil : phrase du départ, caméra de jeu');
+  const main = await src('main'), uc = await src('ui_create');
+  assert(/appState\.creating \? Promise\.resolve\(\) : saveLocalTlv/.test(main) && /if \(app\.creating\) stepIntro\(app, dt\); else \{ stepMoveInput/.test(main) && /introStart\(appState\)/.test(main), 'création ouverte : ni sauvegarde ni déplacement');
+  assert(!/three\.module|WebGLRenderer/.test(uc) && /o\.restyle\(cleanHero/.test(uc) && /go\.id = 'begin'/.test(uc) && /Bienvenue sur/.test(uc) && /wheel\('Origine', ORIGINS/.test(uc) && /wheel\('Tempérament', TEMPERS/.test(uc), 'volet sans second rendu, origine et tempérament');
+  const s3 = S.createWorldState(9); s3.minute = 600; const hero = { hp: 50, maxHp: 50, hunger: 90, thirst: 60, cold: 0, fatigue: 0 }, seen = [];
+  for (let i = 0; i < 4; i++) seen.push(Hn.hintDue(s3, hero)); assert(seen[0] === Hn.HINTS.begin[1] && seen[1] === '' && seen[3] === '', 'un indice, une fois : ' + seen[0]);
+  s3.combat = {}; assert(Hn.hintDue(s3, hero) === Hn.HINTS.fight[1] && Hn.hintDue(s3, hero) === '', 'premier combat'); s3.combat = null;
+  hero.hp = 20; hero.hunger = 200; assert(Hn.hintDue(s3, hero) === Hn.HINTS.wound[1] && Hn.hintDue(s3, hero) === Hn.HINTS.hunger[1], 'le plus pressant d\'abord');
+  assert(Hn.hintDue(s3, hero, { win: true }) === Hn.HINTS.window[1] && s3.settings.seen > 0 && s3.settings.seen < 1024 && Object.keys(Hn.HINTS).length === 10 && Object.values(Hn.HINTS).every((v) => v[1].length < 80), 'un bit par indice, une ligne chacun');
+  s3.settings.hints = false; s3.minute = 1200; assert(Hn.hintDue(s3, hero) === '', 'micro-indices coupés'); s3.settings.hints = true; assert(Hn.hintDue(s3, hero) === Hn.HINTS.night[1], 'la nuit tombe');
+  s3.settings.seen = 0; assert(Hn.hintSeen(s3, 'begin') === false && Hn.hintOnce(s3, 'begin').length > 10 && Hn.hintOnce(s3, 'zzz') === '', 'revoir les indices');
+});
+await test('Lecture du monde : Diorama par défaut, Guidé réversible, 4 fenêtres et raccourcis, 5 boutons au plus, aperçu puis confirmation', async () => {
+  const U = await import(SRC + 'ui_system.js'), menus = await src('ui_menus'), hudS = await src('ui_hud'), sys = await src('ui_system'), tac = await src('ui_tactics');
+  const s = createWorldState(5), app = { state: s, hud: null };
+  assert(U.applySettings(app) === true, 'Diorama par défaut'); s.settings.aids = 1; assert(U.applySettings(app) === false, 'Guidé'); s.settings.aids = 0;
+  const tabs = menus.slice(menus.indexOf('const TABS'), menus.indexOf('const NAMES')); assert((tabs.match(/^  \w+: \[/gm) || []).length === 4 && /character:[\s\S]*Fiche[\s\S]*Sac[\s\S]*Atelier[\s\S]*Livre Ancien/.test(tabs) && /map:[\s\S]*Carte au Fusain[\s\S]*Quêtes[\s\S]*Registre du Fief/.test(tabs) && /kin:[\s\S]*Compagnons[\s\S]*Famille & Foyer/.test(tabs) && /sys:[\s\S]*Réglages[\s\S]*Sauvegarde[\s\S]*Diagnostic/.test(tabs), '4 fenêtres symétriques');
+  assert(/inv: \['character', 1\]/.test(menus) && /book: \['character', 3\]/.test(menus) && /quests: \['map', 1\]/.test(menus) && /startNotes\(s\)/.test(menus), 'anciens noms = raccourcis, notes de survie calculées');
+  assert(/navigator\.canShare/.test(sys) && /navigator\.share\(\{ files/.test(sys) && !/accept/.test(sys.replace(/\/\/.*$/gm, '')) && /\.enc\$/.test(sys) && !/document\.|navigator\./.test(await src('save')), 'export par la feuille de partage, import sans filtre iOS, save.js pur');
+  assert(/on\.slice\(0, 4\)\.concat\(MORE\)/.test(hudS) && /hud\.compact && !a\.off && hud\.armed !== a\.key/.test(hudS) && /'calm'/.test(hudS) && /tip: tip\(a, 1\)/.test(tac) && /% de toucher/.test(tac), '5 boutons au plus, 1er toucher = aperçu (PA, chance), 2e = exécution');
+  if (!HAS_DOM) return;
+  const css = await (await fetch('./ui.css')).text(); for (const k of ['.q-layer', '.thr-layer', '.q-track', '.cmp-wp', '.hud-minimap']) assert(css.includes('body.diorama ' + k), 'Diorama masque ' + k);
+  const UH = await import(SRC + 'ui_hud.js'), root = document.createElement('div'); document.body.appendChild(root); const got = [], hud = UH.initHud(root, { onAction: (k) => got.push(k) });
+  const A = { state: s, hud }; U.applySettings(A); assert(document.body.classList.contains('diorama') && hud.compact && hud.postureBtn.parentNode === hud.left && hud.orderBtn.parentNode === hud.left, 'posture et ordres sous le pouce gauche');
+  const acts = ['attack', 'shove', 'guard', 'throw', 'care', 'use', 'door'].map((k, i) => ({ key: k, label: k, ap: 2, off: i === 3, tip: k === 'attack' ? '72 % de toucher' : '' }));
+  const view = { day: 1, minute: 600, party: [{ name: 'A', hp: 5, maxHp: 9 }], actions: acts, inCombat: true, ap: 6 }; UH.updateHud(hud, view);
+  const shown = () => hud.actionBtns.filter((b) => b.style.display !== 'none'); assert(shown().length === 5 && hud.actionList[4].key === 'more' && !hud.actionList.some((a) => a.off), 'combat : 4 gestes possibles + Plus');
+  shown()[0].click(); assert(got.length === 0 && hud.armed === 'attack' && /72 % de toucher/.test(hud.toast.textContent) && /2 PA/.test(hud.toast.textContent), '1er toucher : aperçu'); shown()[0].click(); assert(got[0] === 'attack' && !hud.armed, '2e toucher : exécution');
+  shown()[4].click(); UH.updateHud(hud, view); assert(shown().length === 7, '« Plus » déplie tout');
+  s.settings.aids = 1; U.applySettings(A); UH.updateHud(hud, view); assert(!document.body.classList.contains('diorama') && hud.postureBtn.parentNode !== hud.left && shown().length === 7, 'Guidé : l\'ancien HUD revient'); shown()[1].click(); assert(got[1] === 'shove', 'Guidé : un toucher suffit');
+  s.settings.aids = 0; U.applySettings(A); root.remove(); if (hud.left) hud.left.remove(); document.body.classList.remove('diorama');
+  const box = document.createElement('div'); U.renderSystem(box, { state: s }); assert(box.querySelector('[data-k=aids]') && box.querySelectorAll('input[type=checkbox]').length >= 4, 'réglages : lecture du monde, son, vibrations, indices');
+  U.renderSaveTab(box, { state: s }); assert(/Exporter \.enc/.test(box.textContent) && !box.querySelector('input[type=file]').accept, 'sauvegarde : export, import');
+  U.renderMates(box, { state: s }); assert(/Vous marchez seul/.test(box.textContent), 'compagnons : fiche miroir quand il y en a');
+});
+await test('Sons lointains : cloche du bourg le plus proche (aube, midi, crépuscule), loups et prédateurs réels, vraie direction, oreille sur la caméra', async () => {
+  const Q = await import(SRC + 'audio_macro.js'), { SETTLEMENTS } = M.settlement, S = M.state, FL = M.data_world.MATH_CAPS.FLAGS;
+  const town = SETTLEMENTS.find((t) => t.r > 0), b = Q.bellSource(town.x + 40, town.y); assert(b && b.d <= 40.01 && b.name.length > 2 && Q.bellSource(9000, 9000) === null, 'clocher du bourg le plus proche, silence hors de portée');
+  assert(Q.bellHour(6) && Q.bellHour(12.05) && Q.bellHour(18) && !Q.bellHour(9) && !Q.bellHour(0), 'aube, midi, crépuscule');
+  const near = Q.macroPlace({ x: 110, y: 100 }, 100, 100), far = Q.macroPlace({ x: 100, y: 240 }, 100, 100), r = (m) => Math.hypot(m.x - 200, m.z - 200);
+  assert(Math.abs(near.z - 200) < 1e-6 && near.x > 200 && Math.abs(far.x - 200) < 1e-6 && far.z > 200, 'direction vraie (est, sud)');
+  assert(r(near) >= Q.MACRO.NEAR_M && r(far) <= Q.MACRO.FAR_M + 1e-6 && r(far) > r(near) && far.vol < near.vol && far.lp < near.lp && far.vol >= 0.14, 'plus loin = plus faible et plus sourd, toujours audible');
+  const s = S.createWorldState(31), wolf = S.dispatchIntent(s, { type: 'spawn', npc: { gridX: 30, gridY: 0, faction: 3, bitFlags: FL.BEAST, beastVar: 0 } }), bear = S.dispatchIntent(s, { type: 'spawn', npc: { gridX: 0, gridY: -20, faction: 3, bitFlags: FL.BEAST, beastVar: 2 } });
+  S.dispatchIntent(s, { type: 'spawn', npc: { gridX: 4, gridY: 4, faction: 3, bitFlags: FL.BEAST, beastVar: 0 } }); // trop près : c'est la couche proche qui s'en charge
+  const hw = Q.howlSource(s, 0, 0), ap = Q.apexSource(s, 0, 0); assert(hw && hw.idx === wolf && Math.abs(hw.d - 30) < 0.01 && ap && ap.idx === bear, 'meute réelle à 60 m, ours à 40 m');
+  const m = Q.macroSource(s, 'wolf', 0, 0); assert(m && m.x > 5 && Math.abs(m.z) < 1e-6 && Q.macroSource(s, 'bell', 18000, 18000) === null && Q.macroSource(s, 'zzz', 0, 0) === null, 'hurlement à l\'est');
+  S.setNpc(s, wolf, { bitFlags: FL.BEAST, hp: 0 }); S.setNpc(s, wolf, { gridX: 300 }); assert(Q.howlSource(s, 0, 0) === null, 'plus de loup à portée : silence');
+  const au = await src('audio'), amb = await src('audio_amb'), nb = await src('native_bridge');
+  assert(/forwardX\.value = fx/.test(au) && /face\(ctx\.rotA/.test(au) && /A\.macro = /.test(au) && /unlock\.sound = /.test(au), 'oreille alignée sur la caméra, son du jeu coupable');
+  assert(/A\.macro\(key, x, z, MAC\)/.test(amb) && /if \(!m\) continue/.test(amb) && /hour >= 5\.9 && hour < 6\.1/.test(amb), 'la cloche et les loups ne sont plus tirés au hasard');
+  assert(/audioSession\.type = 'ambient'/.test(nb) && /setAttribute\('switch', ''\)/.test(nb) && /hapticTap\.enable/.test(nb), 'musique du téléphone respectée, haptique iPhone sans navigator.vibrate');
 });
 const ok = results.filter((r) => r[0]).length;
 const lines = results.map((r) => (r[0] ? '✅ ' : '❌ ') + r[1] + (r[2] ? '\n   ' + r[2] : ''));

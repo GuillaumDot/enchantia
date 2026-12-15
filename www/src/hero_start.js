@@ -1,6 +1,8 @@
 // www/src/hero_start.js — Début d'une vie (pur, headless) : héros créé par le joueur (nom, corps, teint, pilosité), statut de vagabond,
 // strict minimum dans le sac, et lieu de départ tiré par la graine en zone 1 : au bord d'une route ou en lisière d'un bourg, jamais
 // dans une maison, dans l'eau, ni à portée d'un repaire. Même graine + même héros -> même départ (PRNG dédié, aucun autre aléa).
+// Toujours à moins de 25 m d'un repère (borne, lanterne, cairn, ou les murs d'un bourg) : landmark(). Origine et tempérament :
+// hero_traits.js, appliqués par dressHero (rejouable tant que la création est ouverte). Notes de survie du Livre : startNotes().
 import { MATH_CAPS } from './data_world.js';
 import { dispatchIntent, getNpc, setNpc, createPrng, nextItemUid } from './state.js';
 import { getCell, checkClearance } from './grid.js';
@@ -9,6 +11,8 @@ import { featAt } from './biome_feat.js';
 import { SETTLEMENTS, ROADS, townCell } from './settlement.js';
 import { SITES } from './settle_sites.js';
 import { generateUniqueNpcProfile } from './progression.js';
+import { ROAD_MARKS } from './road_marks.js';
+import { traitFx } from './hero_traits.js';
 
 export const HERO_OPTS = Object.freeze({
   body: ['Homme', 'Femme'],
@@ -23,6 +27,7 @@ const NAMES = [['Aldric', 'Bertil', 'Corwin', 'Doran', 'Edric', 'Garin', 'Hakon'
   ['Aelis', 'Brunhild', 'Clervie', 'Dalia', 'Edda', 'Gisla', 'Hermine', 'Isaure', 'Maëlle', 'Odile', 'Sibille', 'Ysolde']];
 const DIRS = ['au nord', 'au nord-est', 'à l\'est', 'au sud-est', 'au sud', 'au sud-ouest', 'à l\'ouest', 'au nord-ouest'];
 const TOWNS = SETTLEMENTS.filter((t) => t.r > 0 && t.zone === 1), FL = MATH_CAPS.FLAGS, HOSTILE = /bandit|ruin/, N = {};
+const MARK_FR = { prop_lantern: 'd\'une lanterne de route', pillar_broken: 'd\'une borne de pierre', rubble_pile: 'd\'un cairn', town: 'des murs' }, MARK_R = 12; // 12 cases = 24 m
 const at = (list, i) => list[Math.max(0, Math.min(list.length - 1, i | 0))];
 const key = (list, k) => (list.some((o) => o[0] === k) ? k : list[0][0]);
 
@@ -33,13 +38,28 @@ export function cleanHero(h, salt = 0) {
   h = h || {};
   const sex = h.sex & 1, name = String(h.name || '').replace(/[^\p{L}\p{N} '’-]/gu, '').replace(/\s+/g, ' ').trim().slice(0, 16).trim();
   const hair = key(HERO_OPTS.hair, h.hair);
-  return { name: name || randomName(sex, salt), sex, skin: Math.max(0, Math.min(5, h.skin | 0)), hair, hairCol: Math.max(0, Math.min(8, h.hairCol | 0)), beard: sex ? 'none' : key(HERO_OPTS.beard, h.beard) };
+  const trait = (v) => (v == null || v < 0 ? -1 : Math.min(15, v | 0)); // -1 : sans passé déclaré (aucun effet)
+  return { name: name || randomName(sex, salt), sex, skin: Math.max(0, Math.min(5, h.skin | 0)), hair, hairCol: Math.max(0, Math.min(8, h.hairCol | 0)), beard: sex ? 'none' : key(HERO_OPTS.beard, h.beard), origin: trait(h.origin), temper: trait(h.temper) };
 }
 
 // Fiche -> champs ext du héros (lus par npc_look : look.skin / hair / hc / beard ; ext.sex décide du corps).
 export function heroExt(h) {
   const c = cleanHero(h);
-  return { name: c.name, sex: c.sex, status: 'vagabond', look: { skin: at(HERO_OPTS.skin, c.skin), hair: c.hair, hc: at(HERO_OPTS.hairCol, c.hairCol), beard: c.beard } };
+  const out = { name: c.name, sex: c.sex, status: 'vagabond', look: { skin: at(HERO_OPTS.skin, c.skin), hair: c.hair, hc: at(HERO_OPTS.hairCol, c.hairCol), beard: c.beard } };
+  if (c.origin >= 0) out.ori = c.origin; if (c.temper >= 0) out.tmp = c.temper;
+  return out;
+}
+
+// Repère le plus proche à moins de 25 m : jalon de route (borne, lanterne, cairn : road_marks.js) ou murs d'un bourg. null sinon.
+export function landmark(x, y, r = MARK_R) {
+  let best = null, bd = r + 0.01;
+  for (const c of ROAD_MARKS) {
+    if (Math.hypot(c.x - x, c.y - y) > c.r + r) continue;
+    for (const k in c.batch) for (const m of c.batch[k]) { const d = Math.hypot(m.x - x, m.y - y); if (d < bd) { bd = d; best = { k, x: m.x, y: m.y, d, fr: MARK_FR[k] || 'd\'un jalon' }; } }
+  }
+  if (best) return best;
+  for (const t of SETTLEMENTS) { const d = Math.hypot(t.x - x, t.y - y) - t.r; if (t.r > 0 && d < bd) { bd = d; best = { k: 'town', x: t.x, y: t.y, d, fr: MARK_FR.town + ' de ' + t.name }; } }
+  return best;
 }
 
 function roadGap(x, y) { // distance (cases) à la route la plus proche, 99 si aucune à moins de 8
@@ -70,8 +90,13 @@ export function pickStart(s) {
     else if (m === 1) { const T = TOWNS[(u * TOWNS.length) | 0], d = T.r + 6 + v * 12; x = Math.round(T.x + Math.cos(a) * d); y = Math.round(T.y + Math.sin(a) * d); }
     else { const d = 8 + u * 96; x = Math.round(Math.cos(a) * d); y = Math.round(Math.sin(a) * d); }
     const k = startKind(s, x, y);
-    if (k > 1) return { x, y, kind: k };
-    if (k && !soft) soft = { x, y, kind: 1 };
+    if (k > 1 && landmark(x, y)) return { x, y, kind: k };
+    if (k && (!soft || k > soft.kind)) soft = { x, y, kind: k }; // sans repère en vue : gardé en réserve
+  }
+  const marks = []; for (const c of ROAD_MARKS) for (const k in c.batch) for (const m of c.batch[k]) marks.push(m); // tirage malchanceux : on part des jalons eux-mêmes
+  for (let i = 0, o = (rng() * marks.length) | 0; i < marks.length; i++) {
+    const m = marks[(i + o) % marks.length];
+    for (let a = 0; a < 8; a++) { const x = Math.round(m.x + Math.cos(a * 0.7854) * 4), y = Math.round(m.y + Math.sin(a * 0.7854) * 4), k = startKind(s, x, y); if (k > 1) return { x, y, kind: k }; }
   }
   if (soft) return soft;
   for (let r = 0; r < 60; r++) for (let dy = -r; dy <= r; dy++) for (let dx = -r; dx <= r; dx++) { // dernier recours : première case libre autour du carrefour
@@ -90,16 +115,43 @@ export function nearestTown(x, y) { // bourg habité de zone 1 le plus proche : 
 
 // Crée le héros dans un monde neuf. À appeler après installCollide (s.blocked) et avant de peupler la nature.
 export function startLife(s, hero) {
-  const sp = pickStart(s), fiche = heroExt(cleanHero(hero, s.seed));
+  const sp = pickStart(s);
   const p = dispatchIntent(s, { type: 'spawn', npc: { gridX: sp.x, gridY: sp.y, faction: 0, bitFlags: FL.PLAYER, copper: 5, zone: 1 } });
   generateUniqueNpcProfile(s, p); // classe et attributs tirés par la graine : le talent est là, pas encore le métier
   const n = getNpc(s, p, N), hp = Math.max(MATH_CAPS.HP_HUMAN[0], n.maxHp - (n.level - 1) * 6);
-  setNpc(s, p, { level: 1, maxHp: hp, hp, bodyFat: 88, bodyFitness: 104, hunger: 96, esteem: 20 }); // maigre, le ventre déjà creux, inconnu de tous
-  const e = s.ext[p];
-  Object.assign(e, fiche, { age: 22, kit: 2, spells: {}, inv: { ...VAGRANT_KIT }, gear: { weapon: 'dagger_bronze', armor: null, off: null, head: null }, belt: ['bread', 'bandage'] });
+  setNpc(s, p, { level: 1, maxHp: hp, hp, hunger: 96 }); // le ventre déjà creux
+  Object.assign(s.ext[p], { age: 22, kit: 2, spells: {}, gear: { weapon: 'dagger_bronze', armor: null, off: null, head: null }, belt: ['bread', 'bandage'] });
   s.structures.push({ uid: nextItemUid(s), kind: 'marker', x: sp.x, y: sp.y, seed: 1, broken: true }); // pas de coffre ni de butin de départ (interact.seedStarterLoot)
-  const t = nearestTown(sp.x, sp.y), where = sp.kind === 3 ? 'aux portes d\'un bourg' : sp.kind === 2 ? 'au bord d\'un chemin' : 'en pleine campagne';
-  s.settings.hint = `Vous vous éveillez ${where}, sans toit ni sou.` + (t ? ` ${t.name} est ${t.dir}.` : '');
-  s.start = sp;
+  const t = nearestTown(sp.x, sp.y), lm = landmark(sp.x, sp.y), where = sp.kind === 3 ? 'aux portes d\'un bourg' : sp.kind === 2 ? 'au bord d\'un chemin' : 'en pleine campagne';
+  s.settings.hint = `Vous vous éveillez ${where}, ` + (lm && lm.k !== 'town' ? `à quelques pas ${lm.fr}, ` : '') + 'sans toit ni sou.' + (t ? ` ${t.name} est ${t.dir}.` : '');
+  s.start = Object.assign(sp, { hp, moral: n.moral }); // base tirée par la graine : dressHero repart d'elle
+  dressHero(s, hero);
   return p;
+}
+
+// Habille le héros d'après sa fiche (apparence, origine, tempérament). Rejouable : repart toujours de la base du départ, si bien
+// que la création peut changer d'avis dix fois sans rien cumuler. Sans origine ni tempérament : le strict minimum, tel quel.
+export function dressHero(s, hero) {
+  const p = s.playerIdx, e = s.ext[p], b = s.start || {}, c = cleanHero(hero, s.seed), q = traitFx(c.origin, c.temper);
+  delete e.ori; delete e.tmp; Object.assign(e, heroExt(c), { inv: { ...VAGRANT_KIT } });
+  for (const k in q.inv) e.inv[k] = (e.inv[k] || 0) + q.inv[k];
+  const cl = (v, a, z) => Math.max(a, Math.min(z, v | 0)), hp = Math.max(MATH_CAPS.HP_HUMAN[0], (b.hp || getNpc(s, p, N).maxHp) + q.maxHp);
+  setNpc(s, p, { maxHp: hp, hp, bodyFat: cl(88 + q.fat, 40, 200), bodyFitness: cl(104 + q.fit, 40, 200), esteem: cl(20 + q.esteem, 0, 127), moral: cl((b.moral || 120) + q.moral, 0, 255), copper: 5 + q.copper }); // maigre, inconnu de tous
+  return e;
+}
+
+// Les trois premières lignes du Livre Ancien : des repères concrets, calculés là où se tient le héros (jamais une flèche, des mots).
+export function startNotes(s) {
+  const n = getNpc(s, s.playerIdx, N), x = n.gridX, y = n.gridY, t = nearestTown(x, y), lm = landmark(x, y, 40);
+  let water = null;
+  for (let r = 2; r <= 44 && !water; r += 3) for (let a = 0; a < 16 && !water; a++) { // anneaux de plus en plus larges : la première eau trouvée
+    const wx = Math.round(x + Math.cos(a * 0.3927) * r), wy = Math.round(y + Math.sin(a * 0.3927) * r);
+    if ((getCell(s.grid, wx, wy) & 15) === 4) water = { d: r, dir: DIRS[((Math.round(Math.atan2(wx - x, -(wy - y)) / (Math.PI / 4)) % 8) + 8) % 8] };
+  }
+  const far = (d) => (d < 30 ? 'tout près' : d < 90 ? 'à une courte marche' : 'à une longue marche');
+  return [
+    t ? `${t.name} est ${t.dir}, ${far(t.d)}. ` + (lm && lm.k !== 'town' ? 'Les bornes suivent la route, les lanternes annoncent les murs.' : 'Ses murs se voient d\'ici.') : 'Suivez les bornes : toute route mène à un bourg.',
+    water ? `De l'eau ${water.dir}, ${far(water.d * 2)}. Boire avant d'avoir soif.` : 'Pas d\'eau en vue : le puits du bourg, ou la première rivière. Boire avant d\'avoir soif.',
+    'Deux quignons ne font pas trois jours. Une ferme paie les bras en pain ; la nuit, un feu ou un toit, sinon le froid décide.'
+  ];
 }
