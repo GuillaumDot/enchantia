@@ -157,13 +157,13 @@ ALL.push('gfx_cloth', 'gfx_surface'); Object.assign(EXPORTS, { gfx_cloth: 'REGIO
 // <<< animations
 // >>> livres et écrits (lettres, gens de plume, éclaireurs, cartes) : listes ajoutées à part, pour ne pas heurter les lignes partagées
 { const P = ['wr_links', 'letters', 'wr_store', 'wr_tale', 'wr_text', 'wr_maps', 'wr_roads', 'scribes', 'explorers', 'writings', 'interact_write'];
-  CORE.push(...P); ALL.push(...P, 'ui_read');
+  CORE.push(...P); ALL.push(...P, 'ui_read', 'gfx_read');
   Object.assign(EXPORTS, {
     wr_links: 'LINKS linkModule loadLinks ask has', letters: 'LIT LIT_FR litLevel witOf lettersXp literacy gainLetters lessonLetters garble',
     wr_store: 'WR KINDS wrOf keyOf isDoc docOf authorName writeDoc copyDoc giveDoc gcDocs burnDocs docsIn', wr_tale: 'BEAST_FR MAP_IDS place deP aP whereFr tale', wr_text: 'compose',
     wr_maps: 'MAPQ DANGER_FR bitOf idsOf densNear dangerFr mapView applyMap heroMapFacts', wr_roads: 'nearestNet aimOf walkPath homeOf',
     scribes: 'PEN penOf pensIn docsOf obtainDoc stepScribesDay', explorers: 'AV avOf populateExplorers stepExplorers explorerDocs explorerState',
-    writings: 'writingsBy populateWritings installWritings stepWritings readDoc canWrite writeOwn', interact_write: 'writeChoices writeChoose', ui_read: 'closeReader openReader openWriter' }); }
+    writings: 'writingsBy populateWritings installWritings stepWritings readDoc canWrite writeOwn', interact_write: 'writeChoices writeChoose', ui_read: 'closeReader openReader openWriter', gfx_read: 'endRead formOf stageRead unstageRead' }); }
 // <<< livres et écrits
 const assert = (c, m) => { if (!c) throw new Error(m || 'assertion'); };
 async function test(name, fn) { try { await fn(); results.push([true, name]); } catch (e) { results.push([false, name, e && (e.stack || e.message) || String(e)]); } }
@@ -2580,6 +2580,11 @@ await test('Livres et écrits : lettres de chacun, gens de plume, textes tirés 
   // branchements
   const sc = await src('sim_core'), inv = await src('ui_inventory'), np = await src('npc_routine');
   assert(/populateWritings\(s\)/.test(sc) && /installWritings\(s\)/.test(sc) && /stepWritings\(s, clk\)/.test(sc) && /openReader\(app, key\)/.test(inv) && /e\.go\)\) continue/.test(np), 'branché dans le cœur, le sac, les routines');
+  // lecture vue dans le monde : forme de l'objet, geste du héros, plan de caméra demandé au fil caméra, page animée
+  const GR = await import(SRC + 'gfx_read.js'), Ge = await import(SRC + 'gesture.js'), rd = await src('ui_read'), gr = await src('gfx_read');
+  assert(GR.formOf('wr_map_3') === 'map' && GR.formOf('wr_grim_1') === 'book' && GR.formOf('wr_jrn_2') === 'book' && GR.formOf('wr_let_4') === 'scroll' && GR.formOf('paper') === 'scroll', 'forme : carte, livre, rouleau');
+  assert(Ge.actGesture('doc', 'read_map')[0] === 'read_map' && Ge.actGesture('doc', 'read_scroll')[0] === 'read_scroll' && Ge.actGesture('doc', 'read')[0] === 'read', 'geste selon l\'objet');
+  assert(/t: 'cine_focus', idx: i, k: 3, read: 1, hold: 1/.test(gr) && /t: 'cine_focus', idx: T\.i, k: 1/.test(gr) && /f-scroll/.test(rd) && /f-book/.test(rd) && /f-map/.test(rd) && /prefers-reduced-motion/.test(rd), 'plongée et ouverture animée');
 });
 // <<< tests écrits
 const ok = results.filter((r) => r[0]).length;
