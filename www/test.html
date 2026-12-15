@@ -155,6 +155,15 @@ ALL.push('gfx_cloth', 'gfx_surface'); Object.assign(EXPORTS, { gfx_cloth: 'REGIO
     anim_live: 'playGesture feedAnimFx stepAnimLive',
     cart_rig: 'cartKey swapCart stepCart' }); }
 // <<< animations
+// >>> guet de nuit (ward*) : listes ajoutées à part, pour ne pas heurter les lignes partagées
+{ const P = ['ward', 'ward_posts', 'ward_gate', 'ward_wall', 'ward_watch', 'interact_ward'];
+  CORE.push(...P); ALL.push(...P, 'ward_fx');
+  Object.assign(EXPORTS, {
+    ward: 'WARD PROFILE LEVEL_FR UPGRADE_FR WATCH_SCHED isGuardKind isSentryKind schedAt wd placeById placeKind wardState wardOf assignWatch veilleur wardKind onWatch dozing night raiseWard fundWard wardStrength stepWardDay',
+    ward_posts: 'LIFT cellKey ringOf postsOf postOf wallSpot', ward_gate: 'TOLL nightClosed gateShut barredAt shutGateNear keeperOf gateMenu gateChoose',
+    ward_wall: 'upOf liftOf goUp goDown installWalls stepWalls', ward_watch: 'sightOf raiseAlarm stepWatch installWard stepWard',
+    interact_ward: 'findWardAction useWard wardChoices wardChoose', ward_fx: 'feedWardFx stepWardFx' }); }
+// <<< guet de nuit
 const assert = (c, m) => { if (!c) throw new Error(m || 'assertion'); };
 async function test(name, fn) { try { await fn(); results.push([true, name]); } catch (e) { results.push([false, name, e && (e.stack || e.message) || String(e)]); } }
 const src = (m) => (globalThis.__readSrc ? globalThis.__readSrc(m) : fetch(SRC + m + '.js').then((r) => r.text()));
@@ -2501,6 +2510,71 @@ await test('Harmonisation 81-83 : marcher jusqu\'à l\'objet, la main le saisit,
   assert(/t === 'put_down'/.test(al) && /it\.kind === 'pickup' \|\| it\.kind === 'search'/.test(al) && /u\.onTouch = q\.touch/.test(al), 'gestes : poser, aller jusqu\'à l\'objet, la main déclenche la prise');
   assert(/stepGroundDay\(s\)/.test(sc) && !/stepGroundDay|stepCart|stepAnimLive/.test(mn), 'les pas de simulation restent dans sim_core');
 });
+// >>> tests guet de nuit
+await test('Guet de nuit : quarts, postes, chemin de ronde, herses au couvre-feu, appel du guet, alerte et tirs, assoupis, sentinelles des brigands', async () => {
+  const SC = await import(SRC + 'sim_core.js'), W = M.ward, WP = M.ward_posts, WG = M.ward_gate, WW = M.ward_wall, WT = M.ward_watch, IW = M.interact_ward, BM = await import(SRC + 'beast_mood.js'), TH = await import(SRC + 'threat.js'), I = M.interiors, ST = M.settlement;
+  for (const m of ['ward', 'ward_posts', 'ward_gate', 'ward_wall', 'ward_watch', 'interact_ward']) assert(!/three|document\.|window\./.test(await src(m)), m + ' pur');
+  const s = createWorldState(7); M.collide.installCollide(s, M.grid.getCell); SC.populateWorld(s, { name: 'Veilleur' }); SC.installSim(s); SC.installSim(s);
+  const p = s.playerIdx, id = ST.SETTLEMENTS.findIndex((t) => t.name === 'Port-aux-Saules'), t = ST.SETTLEMENTS[id], hr = () => { s.wd.hr = s.day * 24 + Math.floor(s.minute / 60); };
+  const guards = []; for (let i = 0; i < s.npcCount; i++) if (s.ext[i] && s.ext[i].town === id && s.ext[i].qt !== undefined) guards.push(i);
+  const W0 = guards.filter((i) => s.ext[i].qt === 0);
+  // quarts : deux veilles de nuit qui se chevauchent, une garde de jour ; profils par lieu
+  assert(guards.length >= 6 && [0, 1, 2].every((q) => guards.some((i) => s.ext[i].qt === q)) && W0.length >= 2, 'Saules : ' + guards.length + ' gardes en 3 quarts');
+  for (const h of [21, 23, 1, 4, 7, 10, 16]) { s.minute = h * 60 + 30; assert(guards.some((i) => W.onWatch(s, i)), 'quelqu\'un veille à ' + h + ' h'); }
+  const wo = W.wardOf(s, id), wv = W.wardOf(s, 1); assert(wo.kind === 'town' && wo.bar === 1 && wo.q === 3 && wv.kind === 'village' && !wv.bar, 'ville close : herse au couvre-feu ; village : non');
+  s.minute = 23 * 60; const v = W.veilleur(s, 3); assert(v >= 0 && W.wardKind(s, v, getNpc(s, v), 'civil') === 'v' && W.onWatch(s, v), 'hameau : un veilleur à tour de rôle');
+  // postes : portes et tronçons de ronde la nuit, portes d'abord le jour ; entrées au village ; repaire : deux sentinelles
+  const P = WP.postsOf(s, id); assert(P.ring.length > 60 && P.lift === (t.pal ? WP.LIFT.pal : WP.LIFT.wall) && P.posts[0].k === 'gate' && P.posts[1].k === 'ronde' && P.day.slice(0, 3).every((q) => q.k === 'gate'), 'postes de Saules');
+  assert(WP.postsOf(s, 1).posts.some((q) => q.k === 'entry'), 'village : guetteurs aux entrées');
+  const den = 100 + M.settle_sites.SITES.findIndex((x) => x.key === 'ecorcheurs'); let sen = -1;
+  for (let i = 0; i < s.npcCount; i++) if (s.ext[i] && s.ext[i].town === den && s.ext[i].qt === 0 && getNpc(s, i).bitFlags & FL.HOSTILE) sen = i;
+  assert(W.placeKind(den) === 'camp' && sen >= 0, 'repaire : sentinelle');
+  // chemin de ronde : on monte par la tour, on marche sur le tour de l'enceinte seulement
+  const g0 = W0.find((i) => WP.postOf(s, i).k === 'ronde'), rq = WP.postOf(s, g0); setNpc(s, g0, { gridX: rq.x, gridY: rq.y });
+  assert(WW.goUp(s, g0, id, rq) && WW.liftOf(s, g0) === P.lift && P.set.has(WP.cellKey(getNpc(s, g0).gridX, getNpc(s, g0).gridY)), 'guetteur monté sur le rempart');
+  const u = WW.upOf(s, g0), nx = P.ring[(u.k + 1) % P.ring.length], c0 = P.ring[u.k];
+  assert(!s.blocked(nx[0], nx[1], g0) && s.blocked(c0[0] + Math.sign(t.x - c0[0]) * 3, c0[1] + Math.sign(t.y - c0[1]) * 3, g0) && s.blocked(nx[0], nx[1], p), 'là-haut le tour porte ; d\'en bas, le mur reste plein');
+  const k0 = u.k; for (let k = 0; k < 400; k++) { s.tick++; WW.stepWalls(s); } assert(WW.upOf(s, g0) && WW.upOf(s, g0).k !== k0 && P.set.has(WP.cellKey(getNpc(s, g0).gridX, getNpc(s, g0).gridY)), 'la ronde avance');
+  // herses : closes la nuit au héros et aux bêtes, ouvertes aux gens du bourg ; on appelle le guet, on paie le passage
+  const gate = I.GATES.find((g) => g.town === id && Math.hypot(g.x - 113, g.y - 74) < 3), kp = W0.find((i) => i !== g0); setNpc(s, kp, { gridX: 115, gridY: 74 });
+  setNpc(s, p, { gridX: 111, gridY: 74, copper: 50 }); s.minute = 23 * 60;
+  const cit = guards.length && (() => { for (let i = 0; i < s.npcCount; i++) if (s.ext[i] && s.ext[i].town === id && s.ext[i].qt === undefined && getNpc(s, i).bitFlags & FL.CIVIL) return i; return -1; })();
+  assert(WG.barredAt(s, gate.x, gate.y, p) && !WG.barredAt(s, gate.x, gate.y, cit), 'couvre-feu : le héros reste dehors, l\'habitant rentre');
+  s.minute = 12 * 60; assert(!WG.barredAt(s, gate.x, gate.y, p), 'le jour, la porte est ouverte'); s.minute = 23 * 60;
+  const it = IW.findWardAction(s, getNpc(s, p)); assert(it && it.sub === 'gate' && /Qui va là/.test(it.text) && it.menu.some((o) => o.k === 'g_pay'), 'appeler le guet : ' + (it && it.text));
+  W.wd(s).doze[kp] = s.tick + 300; assert(/ronfler/.test(WG.gateMenu(s, gate).text), 'guetteur assoupi : on l\'entend ronfler'); IW.useWard(s, p, it, 'g_bang'); assert(!W.dozing(s, kp), 'on cogne : il se réveille');
+  const r = IW.useWard(s, p, it, 'g_pay'); assert(r.ok && getNpc(s, p).copper === 48 && !WG.barredAt(s, gate.x, gate.y, p) && s.events.some((e) => e.t === 'ward' && e.k === 'open'), 'péage de nuit payé : la herse se lève');
+  // alerte : un loup affamé sous le rempart -> cor, gardes sus à la bête, herse baissée pour les étrangers, tirs depuis le mur
+  setNpc(s, p, { gridX: 128, gridY: 80 }); s.weather = 0; let wolf = -1;
+  for (let i = 0; i < s.npcCount; i++) { const n = getNpc(s, i); if (n.bitFlags & FL.BEAST && n.bitFlags & FL.ALIVE && BM.isPredator(n, s.ext[i]) && (n.beastVar & 3) === 0) { wolf = i; break; } }
+  const gp = getNpc(s, g0), ox = Math.sign(gp.gridX - t.x) || 1; setNpc(s, wolf, { gridX: gp.gridX + ox * 4, gridY: gp.gridY, hunger: 220, bitFlags: (getNpc(s, wolf).bitFlags & ~FL.ASLEEP) | FL.ALIVE });
+  M.state.drainSimEvents(s); hr(); const ev = [];
+  for (let k = 0; k < 12; k++) { s.tick += 10 - (s.tick % 10); WT.stepWatch(s); ev.push(...s.events.filter((e) => e.t === 'ward')); s.events.length = 0; }
+  const al = ev.find((e) => e.k === 'alarm'); assert(al && al.what === 'beast' && al.p === id && s.wd.al[id] > s.tick && s.w.wd[id][0] === W.WARD.vigil, 'alerte donnée : ' + JSON.stringify(al));
+  assert(Object.keys(s.react).some((i) => s.react[i].act === 'engage' && s.react[i].tg === wolf), 'des gardes courent sus au loup');
+  assert(ev.some((e) => e.k === 'shot' && e.idx === g0 && e.tg === wolf), 'le guetteur du rempart tire');
+  const stranger = s.npcCount; spawn(s, { gridX: 0, gridY: 0, faction: 1, bitFlags: FL.CIVIL, ageLife: 3 }); s.ext[stranger] = { town: 1 }; s.minute = 12 * 60;
+  assert(WG.barredAt(s, gate.x, gate.y, stranger) && !WG.barredAt(s, gate.x, gate.y, cit), 'pendant l\'alerte, même le jour, seuls ceux du bourg rentrent');
+  assert(JSON.stringify(s.w.wd).length < 120 && W.wardStrength(s, id) > W.wardStrength(s, 1), 'sauvegarde : quelques nombres ; Saules mieux gardée que le village');
+  // sentinelles : debout devant elles, on est vu ; couché, on passe
+  s.minute = 23 * 60; const sn = getNpc(s, sen); delete s.wd.al[den]; s.wd.sus = {}; s.th = {};
+  setNpc(s, p, { gridX: sn.gridX + 3, gridY: sn.gridY, posture: 2 }); hr(); let seen = null;
+  for (let k = 0; k < 10; k++) { s.tick += 10 - (s.tick % 10); WT.stepWatch(s); seen = seen || s.events.find((e) => e.t === 'ward' && e.k === 'alarm' && e.p === den); s.events.length = 0; }
+  assert(!seen, 'couché à 3 cases : la sentinelle ne voit rien');
+  setNpc(s, p, { posture: 0 });
+  for (let k = 0; k < 10 && !seen; k++) { s.tick += 10 - (s.tick % 10); WT.stepWatch(s); seen = s.events.find((e) => e.t === 'ward' && e.k === 'alarm' && e.p === den); s.events.length = 0; }
+  assert(seen && seen.what === 'hero' && s.th[sen] && s.th[sen].st === TH.ST.ALERT && Object.keys(s.wd.rally).length >= 2, 'debout : la sentinelle donne l\'alarme, la bande se lève');
+  // le héros : monter au rempart avec la permission, scruter, redescendre
+  s.minute = 12 * 60; delete s.wd.al[id]; delete s.wd.bar[id]; WW.goDown(s, g0); const tq = P.posts.find((q) => q.k === 'ronde' && q !== rq);
+  setNpc(s, p, { gridX: tq.x, gridY: tq.y, posture: 0 }); s.wd.perm = { [id]: s.day };
+  const up = IW.findWardAction(s, getNpc(s, p)); assert(up && up.sub === 'up', 'pied de la tour : monter ' + JSON.stringify(up && up.sub));
+  assert(IW.useWard(s, p, up).ok && WW.upOf(s, p), 'le héros est sur le chemin de ronde');
+  const top = IW.findWardAction(s, getNpc(s, p)); assert(top.sub === 'top' && top.menu.some((o) => o.k === 'w_look') && top.menu.some((o) => o.k === 'w_down'), 'là-haut : scruter, descendre');
+  assert(/repères|Rien/.test(IW.useWard(s, p, top, 'w_look').text), 'scruter l\'horizon');
+  assert(IW.useWard(s, p, top, 'w_down').ok && !WW.upOf(s, p) && !P.set.has(WP.cellKey(getNpc(s, p).gridX, getNpc(s, p).gridY)), 'redescendu au pied de la tour');
+  const ch = IW.wardChoices(s, kp); assert(ch.some((o) => o.k === 'w_ask') && ch.some((o) => o.k === 'w_fund') && /guet/.test(IW.wardChoose(s, kp, 'w_ask').text), 'parler au garde du guet');
+});
+// <<< tests guet de nuit
 const ok = results.filter((r) => r[0]).length;
 const lines = results.map((r) => (r[0] ? '✅ ' : '❌ ') + r[1] + (r[2] ? '\n   ' + r[2] : ''));
 globalThis.__RESULTS__ = { ok, total: results.length, lines };

@@ -8,7 +8,7 @@ import { actInteract, stepInteractFx } from './interact_fx.js';
 import { feedThreatFx, stepThreatFx } from './threat_fx.js'; import { stepQuestFx } from './quest_fx.js'; import { stepAttackUi } from './ui_attack.js';
 import { pathTo, swapAfterStep } from './collide.js';
 import { makeWay } from './crowd.js';
-import { bumpDoor } from './doors.js'; import { stepInteriorFx } from './gfx_interior.js';
+import { bumpDoor } from './doors.js'; import { stepInteriorFx } from './gfx_interior.js'; import { stepWardFx } from './ward_fx.js';
 import { paceOf, stagger } from './body.js';
 
 const N = {}, DEAD = 0.18, RUN = 0.86, R_PX = 52; // zone morte, seuil de course, rayon du stick (px)
@@ -118,6 +118,7 @@ export function stepMoveInput(app, dt) {
   stepThreatFx(app, dt); stepAttackUi(app, dt); // marqueurs de menace, boutons Attaquer / Utiliser
   stepQuestFx(app, dt, J.it); // marqueurs de quête / de dialogue au-dessus des PNJ
   stepInteriorFx(app, dt); // maison ouverte en coupe, porte qui pivote, herses des portails
+  stepWardFx(app, dt); // guetteurs et héros perchés sur le rempart ou la tour (ward_fx.js)
   stepInteractFx(app, dt, J.it); // props animés, anneau + étiquette sur la cible, dialogue
   const mesh = app.ctx && app.ctx.entityMeshes.get(p.entityId), u = mesh ? mesh.userData : {};
   const tap = !s.combat && app.move && v.m < DEAD ? app.move : null; // trajet au tap : même pas, même cadence que le stick

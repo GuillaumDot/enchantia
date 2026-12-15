@@ -74,7 +74,7 @@ export function stepDoors(s) {
     for (let j = 0, b = 0; j < s.npcCount && !near; j++, b += ST) {
       const f = dv.getUint32(b + 32, true); if (!(f & FL.ALIVE) || f & (FL.DEAD | FL.ASLEEP)) continue;
       const x = dv.getInt16(b + 4, true), y = dv.getInt16(b + 6, true), dx = x - g.x, dy = y - g.y, w = s.ext && s.ext[j] && s.ext[j].work;
-      near = dx * dx + dy * dy <= GATE_R * GATE_R && !(w && w[0] === x && w[1] === y); // le garde à son poste ne tient pas la herse levée
+      near = dx * dx + dy * dy <= GATE_R * GATE_R && !(w && w[0] === x && w[1] === y) && !(stepDoors.shut && stepDoors.shut(s, g, j)); // le garde à son poste ne tient pas la herse levée ; la nuit, seuls ceux qu'on laisse passer (ward_gate.js)
     }
     if (near) setDoor(s, gk(g), true, g.x, g.y); else if (d.o[gk(g)] && s.tick - d.o[gk(g)] >= HOLD) setDoor(s, gk(g), false, g.x, g.y);
   }

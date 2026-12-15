@@ -29,6 +29,8 @@ import { useEnv } from './interact_env.js';
 import { healBodies } from './combat_body.js';
 import { chemStep } from './combat_chem.js';
 import { stepGroundDay } from './ground.js';
+import { installWard, stepWard } from './ward_watch.js';
+import { stepWardDay } from './ward.js';
 
 const FL = MATH_CAPS.FLAGS, N = {};
 export const SIM = Object.freeze({ TICK_S: 0.1, TICKS_PER_MIN: 10, TICKS_PER_DAY: 14400, NPC_MAX: 600, SAVE_MAX: 90000 });
@@ -52,6 +54,7 @@ export function installSim(s) {
   installProgress(s); // la pratique écoute les événements du cœur (s.taps, practice.js)
   if (!s.taps.includes(feedSociety)) s.taps.push(feedSociety); // les actes du héros, vus ou non : même écoute (society.js), donc aussi sous Node
   installWorld(s); // monde vivant : climat, stocks des bourgs, attelages (world_tick.js)
+  installWard(s); // le guet : quarts, chemin de ronde, herses closes la nuit (ward_watch.js)
   s.simOn = true;
   return s;
 }
@@ -60,7 +63,7 @@ export function installSim(s) {
 export function simDay(s) {
   stepDayEcology(s); stepSpoilage(s); stepAging(s); stepDomains(s); stepLocations(s); stepDemography(s);
   stepEvents(s); stepCoinValve(s); stepCorpseCleanup(s); stepChildrenGrowth(s); useEnv.regrow(s); stepBondsDay(s); stepSocietyDay(s); populateHerds.breed(s);
-  healBodies(s); featDay(s); stepGroundDay(s); // os ressoudés (combat_body.js) ; exploits du jour (feats.js) ; ce qui traîne au sol se gâte ou s'efface (ground.js)
+  healBodies(s); featDay(s); stepGroundDay(s); stepWardDay(s); // os ressoudés (combat_body.js) ; exploits du jour (feats.js) ; ce qui traîne au sol se gâte ou s'efface (ground.js)
   return s.day;
 }
 
@@ -72,7 +75,7 @@ export function simTick(s) {
   if (clk === 2) simDay(s);
   if (clk && s.minute % 10 === 0) stepAmbientLife(s, 10);
   stepNeeds.clock(s, clk); stepVitals(s, clk); // besoins des habitants (needs.js) ; loi du corps pour tous, héros compris (body.js, rest.js)
-  stepSociety(s, clk); stepWorld(s, clk); stepReactions(s); stepEcoHunt(s); stepNpcRoutines(s); stepCompanions(s); // réactions au danger, chasse et fuite des bêtes, routines PNJ, compagnons
+  stepSociety(s, clk); stepWorld(s, clk); stepReactions(s); stepEcoHunt(s); stepNpcRoutines(s); stepCompanions(s); stepWard(s); // réactions au danger, chasse et fuite des bêtes, routines PNJ, compagnons, guet (rondes, alertes)
   if (clk && !s.combat) chemStep(s); // huile, feu, vapeur, sang : le sol vit et s'efface (combat_chem.js ; en combat, un pas par tour de table)
   return clk;
 }

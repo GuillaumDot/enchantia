@@ -6,7 +6,7 @@ import { npcRole, deriveNpcLook } from './npc_look.js';
 import { getHeraldRumors } from './life.js';
 import { barterTrade } from './locations.js';
 import { courtNpc } from './family.js';
-import { socialChoices, socialChoose } from './interact_social.js';
+import { socialChoices, socialChoose } from './interact_social.js'; import { wardChoices, wardChoose } from './interact_ward.js';
 import { addMapPin } from './explore.js';
 import { enterCombat } from './combat.js';
 import { provoke } from './relations.js';
@@ -85,6 +85,7 @@ export function npcChoices(s, i, mode = 'root') {
   else if (HIRE[r]) out.push({ k: 'hire', label: `Rejoins-moi (${HIRE[r]} c)`, off: p.copper < HIRE[r] });
   out.push({ k: 'way', label: 'Où trouver un lieu habité ?' });
   if (GIFTS.some((g) => me.inv[g] > 0)) out.push({ k: 'gift', label: 'Offrir un présent' });
+  out.push(...wardChoices(s, i)); // garde du guet : la veille, un renfort, la permission de monter (interact_ward.js)
   out.push(...so.list); // dette envers le bourg, cour et demande en mariage, foyer, rachat d'une affaire, embauche
   if (!e.follow) out.push({ k: 'rob', label: 'Ta bourse ou ta vie !' });
   out.push({ k: 'bye', label: 'Au revoir.' });
@@ -116,6 +117,7 @@ function nearestPlace(s, n) {
 export function npcChoose(s, i, k) {
   const n = getNpc(s, i, N), r = roleOf(s, i), p = getNpc(s, s.playerIdx, P), e = ext(s, i);
   const so = socialChoose(s, i, k); if (so) return so;
+  const wa = wardChoose(s, i, k); if (wa) return wa;
   if (k === 'bye') return { text: '', close: true };
   if (k === 'back') return { text: 'Autre chose ?', mode: 'root' };
   if (k === 'trade') { shop(s, i); return { text: r === 'smith' ? 'Regarde, c\'est du bon fer.' : 'Voilà ce que j\'ai. Les prix sont honnêtes.', mode: 'trade' }; }

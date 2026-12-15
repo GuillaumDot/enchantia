@@ -56,6 +56,24 @@ function workOf(t, disc, lot, h, sites) {
   return { work: sites.plaza, wf: sites.plaza };
 }
 
+// Le guet du bourg : un garde à chaque porte, plus cité 6, ville close 4, fort 2, village 2 (de quoi tenir deux ou trois quarts).
+// Tous logent à la caserne (sinon la prison, sinon une maison du quartier d'armes) : ils n'y dorment plus au pied de la porte.
+const GARRISON = { city: 6, town: 4, village: 2, fort: 2 };
+function garrison(s, t, sites, plaza, taken) {
+  const bar = t.lots.find((l) => l.loc === 'barracks' || l.shop === 'barracks') || t.lots.find((l) => l.loc === 'prison') || t.lots.find((l) => l.q === 'arms');
+  const lodge = (i) => { if (i < 0) return 0; if (bar) { s.ext[i].house = [Math.round(bar.x), Math.round(bar.y)]; s.ext[i].home = bar.door; } return 1; };
+  let n = 0;
+  if (t.kind !== 'hamlet') for (const g of sites.gates) n += lodge(settle(s, g[0], g[1], 0, taken, { hearth: plaza, town: t.id, work: g })); // garde posté à chaque porte
+  const add = GARRISON[t.kind === 'hamlet' && t.walls.length ? 'fort' : t.kind] | 0;
+  const posts = sites.gates.length ? sites.gates : t.gates.filter((g) => g.a !== undefined).map((g) => r2([g.x, g.y]));
+  for (let k = 0; k < add; k++) {
+    const w = posts.length ? posts[k % posts.length] : plaza, a = { hearth: plaza, town: t.id, work: w };
+    let i = bar ? settle(s, bar.door[0], bar.door[1], 0, taken, a) : -1; if (i < 0) i = settle(s, w[0], w[1], 0, taken, a);
+    n += lodge(i);
+  }
+  return n;
+}
+
 function household(s, t, lot, taken, sites, hh) {
   const h = H(s, lot.x, lot.y, 7), disc = JOB[lot.loc || lot.shop] ?? TRADES[h % TRADES.length], plaza = sites.plaza;
   const base = { hearth: plaza, town: t.id, house: [Math.round(lot.x), Math.round(lot.y)] }, fam = SURNAMES[(h >>> 5) % SURNAMES.length];
@@ -98,7 +116,7 @@ export function populateTowns(s) {
       const home = r2(f.hay), i = settle(s, home[0], home[1], 5, taken, { hearth: plaza, town: t.id, house: [f.house.x, f.house.y], work: r2([f.x, f.y]), wf: r2([f.x + Math.cos(f.a), f.y + Math.sin(f.a)]) });
       if (i >= 0) { s.ext[i].fam = SURNAMES[(H(s, f.house.x, f.house.y, 3) >>> 4) % SURNAMES.length]; n++; }
     }
-    if (t.kind !== 'hamlet') for (const g of sites.gates) if (settle(s, g[0], g[1], 0, taken, { hearth: plaza, town: t.id, work: g }) >= 0) n++; // garde posté à chaque porte
+    n += garrison(s, t, sites, plaza, taken); // gardes des portes et guet : deux ou trois quarts de nuit (ward.js)
     if (sites.stalls.length > 1) for (let i = 0; i < 2; i++) if (settle(s, plaza[0] + (i ? -2 : 2), plaza[1], 7, taken, { hearth: plaza, town: t.id, work: sites.stalls[i], wf: plaza }) >= 0) n++; // marchands ambulants
   }
   for (const t of SITES) { // aubergiste, palefrenier, bûcherons, pèlerins, bandits : chacun à son poste, veillée au feu du lieu
