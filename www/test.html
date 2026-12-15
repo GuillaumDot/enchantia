@@ -156,10 +156,13 @@ ALL.push('gfx_cloth', 'gfx_surface'); Object.assign(EXPORTS, { gfx_cloth: 'REGIO
     cart_rig: 'cartKey swapCart stepCart' }); }
 // <<< animations
 // >>> ruines et fantômes (ruin_plan, ruin_past, ghosts) : listes ajoutées à part, pour ne pas heurter les lignes partagées
-{ const P = ['ruin_plan'];
+{ const P = ['ruin_plan', 'ruin_past', 'ghosts'];
   CORE.push(...P); ALL.push(...P);
   Object.assign(EXPORTS, {
-    ruin_plan: 'RUIN FALL VIOLENT ruinKind ruinFall toLocal toWorld planAt ruinCode ruinSpots ruinProps' }); }
+    ruin_plan: 'RUIN FALL VIOLENT ruinKind ruinFall toLocal toWorld planAt ruinCode ruinSpots ruinProps',
+    ruin_past: 'GHOST_KIND NEED GHOST_FR dirWord nearTown pastOf ruinList ruinById ruinAt ruinsNear ruinDiscs atName pastLine pastTale rumorOf',
+    ghosts: 'GH G ST BIT ghostsOf liveGhosts isGhost ghostById seedOf ruinGhostOf ghostTap banish appease cacheTaken lootRuin stepGhosts ghostHit',
+    ghost_talk: 'ghostName bloodPrice ghostStory findGhostAction useGhost ghostCauses', gfx_ghost: 'stepGhostGfx', ghost_fx: 'feedGhostFx' }); CORE.push('ghost_talk'); ALL.push('ghost_talk', 'gfx_ghost', 'ghost_fx'); }
 // <<< ruines et fantômes
 const assert = (c, m) => { if (!c) throw new Error(m || 'assertion'); };
 async function test(name, fn) { try { await fn(); results.push([true, name]); } catch (e) { results.push([false, name, e && (e.stack || e.message) || String(e)]); } }
@@ -2506,6 +2509,56 @@ await test('Harmonisation 81-83 : marcher jusqu\'à l\'objet, la main le saisit,
   assert(/holdGround\(app, it\.x, it\.y\)/.test(ifx) && /'rummage', 'loot_chest'/.test(ifx) && /keep: \(\) => app\.lootUi\.box === box/.test(ifx) && /stepGroundGfx\(app, dt\)/.test(ifx), 'interactions : tas tenu, fouille tant que la fenêtre est ouverte');
   assert(/t === 'put_down'/.test(al) && /it\.kind === 'pickup' \|\| it\.kind === 'search'/.test(al) && /u\.onTouch = q\.touch/.test(al), 'gestes : poser, aller jusqu\'à l\'objet, la main déclenche la prise');
   assert(/stepGroundDay\(s\)/.test(sc) && !/stepGroundDay|stepCart|stepAnimLive/.test(mn), 'les pas de simulation restent dans sim_core');
+});
+await test('Ruines et fantômes : chaque ruine a été un lieu, les morts sans tombe reviennent, on les apaise ou on les chasse sept nuits', async () => {
+  const RP = M.ruin_plan, PA = M.ruin_past, GH = M.ghosts, GT = await import(SRC + 'ghost_talk.js'), F = M.biome_feat, R = RP.RUIN, NEED = PA.NEED, GK = PA.GHOST_KIND, I = GH.G;
+  for (let q = 0; q < 4; q++) { const f = { x: 10, y: 20, h: 77, bio: 0, z: 2, r: 4, rot: q * Math.PI / 2 }, l = RP.toLocal(f, 13, 18), w = RP.toWorld(f, l[0], l[1]); assert(w[0] === 13 && w[1] === 18, 'repère local tourné ' + q); }
+  assert(RP.planAt(R.TOWER, 0, 0) === 9 && RP.planAt(R.TOWER, 2, 0) === 8 && RP.planAt(R.CHAPEL, 0, -2) === 4 && RP.planAt(R.MINE, 0, -3) === 4 && RP.planAt(R.HAMLET, 1, -2) === 4, 'plans : tour, autel, front de taille, puits');
+  const L = PA.ruinList(7), kinds = new Set(L.map((p) => p.kind)), falls = new Set(L.map((p) => p.fall));
+  assert(L.length >= 40 && kinds.size >= 5 && falls.size >= 4 && PA.ruinList(7) === L && PA.pastOf(7, F.featsIn(7, L[0].x, L[0].y, L[0].x, L[0].y)[0]) === L[0], `${L.length} ruines, ${kinds.size} genres, ${falls.size} chutes, déterministes`);
+  for (const p of L) {
+    assert(p.name && p.folk.length >= 2 && p.ago > 0 && p.culprit && PA.pastTale(p).length >= 4 && Object.keys(p.cache.items).length, 'histoire complète : ' + p.name);
+    assert(p.ghosts.every((g) => g.n && (g.kind === GK.WARDEN || g.need === NEED.PRAY || g.need === NEED.BURY)) && (!p.ghosts.length || PA.rumorOf(p).includes(p.name)), 'ses morts : ' + p.name);
+    if (p.id[0] === 'f') { const f = F.featsIn(7, p.x, p.y, p.x, p.y)[0], sp = RP.ruinSpots(f); assert(F.featCode(f, sp.door[0], sp.door[1], 0.3) === F.FC.FLOOR, 'porte ouverte : ' + p.name); }
+  }
+  assert(L.some((p) => p.ghosts.length) && L.some((p) => !p.ghosts.length) && PA.ruinById(7, 'svieuxguet').kind === R.FORT, 'des ruines hantées, d\'autres non ; Vieux-Guet est un fort tombé');
+  // règle : adulte, mort violente, sans tombe ; innocent tué : revenant ; tué par le héros : prix du sang
+  const s = createWorldState(7); s.blocked = () => false; s.day = 3; s.minute = 12 * 60;
+  const P = spawn(s, { gridX: 305, gridY: 308, bitFlags: FL.PLAYER, copper: 1000 }); s.playerIdx = P; s.ext[P] = { perks: [], traits: [], inv: {}, gear: { weapon: 'sword_iron', armor: null }, spells: {}, points: 0 };
+  const hum = (x, y, o = {}, e = {}) => { const i = spawn(s, { gridX: x, gridY: y, faction: 1, level: 3, ...o }); s.ext[i] = { perks: [], traits: [], inv: {}, gear: { weapon: 'fists', armor: null }, fam: 'Morel', town: 1, ...e }; return i; };
+  const die = (i, ev) => { setNpc(s, i, { hp: 0, bitFlags: (getNpc(s, i).bitFlags & ~FL.ALIVE) | FL.DEAD }); GH.ghostTap(s, [{ t: 'death', idx: i, tick: s.tick, ...ev }]); return GH.ghostsOf(s).g.find((r) => r[I.SRC] === i); };
+  const k = hum(320, 300), wolf = spawn(s, { gridX: 330, gridY: 300, bitFlags: FL.BEAST }), v = hum(305, 300), b = hum(330, 330), c = hum(305, 315, {}, { fam: 'Fauvel' }), kid = hum(308, 300, { ageLife: 1 }), tw = hum(58, 50), kin = hum(60, 52, {}, { fam: 'Fauvel' });
+  const rv = die(v, { by: k }), rb = die(b, { by: wolf, cause: 'wild' }), rc = die(c, { by: P });
+  assert(rv && rv[I.KIND] === GK.REVENANT && rv[I.NEED] === NEED.AVENGE && rb && rb[I.KIND] === GK.LOST && rb[I.NEED] === NEED.BURY && rc && rc[I.NEED] === NEED.ATONE && rc[I.WRATH] === 20, 'revenant à venger, âme en peine à enterrer, prix du sang');
+  assert(!die(kid, { by: k }) && !die(tw, { by: wolf, cause: 'wild' }) && !die(hum(309, 300), { cause: 'needs', why: 'hunger' }), 'un enfant, un mort du bourg, un mort de faim : ils reposent');
+  // la nuit, une fois le corps parti : il apparaît près du héros ; le jour, il s'efface
+  for (const i of [v, b, c]) setNpc(s, i, { bitFlags: getNpc(s, i).bitFlags & ~FL.DEAD, gridX: 0, gridY: 0 });
+  s.minute = 22 * 60; GH.stepGhosts(s, 1);
+  assert(rv[I.ST] === GH.ST.HAUNT && rv[I.SLOT] === v && GH.liveGhosts(s).get(v) === rv && GH.isGhost(s, v) && !(getNpc(s, v).bitFlags & FL.ALIVE) && Math.abs(getNpc(s, v).gridX - 305) <= 3, 'il apparaît la nuit, là où il est mort');
+  s.minute = 8 * 60; GH.stepGhosts(s, 1); assert(rv[I.SLOT] < 0 && !GH.isGhost(s, v) && !GH.liveGhosts(s).size, 'le jour, il s\'efface');
+  // colère du tué par le héros ; seuls l'argent et le feu mordent
+  s.minute = 22 * 60; for (let m = 0; m < 25; m++) { s.minute++; GH.stepGhosts(s, 1); }
+  assert(rc[I.WRATH] >= 40 && getNpc(s, c).bitFlags & FL.ALIVE && getNpc(s, c).bitFlags & FL.HOSTILE && !(getNpc(s, v).bitFlags & FL.ALIVE), 'sa colère monte : il se dresse contre son meurtrier, pas les autres');
+  assert(GH.ghostHit(s, P, c, 20) === 6 && (s.ext[P].gear.weapon = 'sword_silver') && GH.ghostHit(s, P, c, 20) === 20 && (s.ext[P].gear.weapon = 'fists') && GH.ghostHit(s, P, c, 20) === 0 && GH.ghostHit(s, P, k, 20) === 20, 'acier ×0,3, argent plein, poings nuls, vivants intacts');
+  GH.ghostTap(s, [{ t: 'death', idx: c, by: P, tick: s.tick }]); assert(rc[I.ST] === GH.ST.BANISHED && rc[I.UNTIL] === s.day + 7 && !GH.isGhost(s, c) && GH.ghostsOf(s).g.includes(rc), 'vaincu : chassé sept nuits, pas apaisé');
+  // apaiser : prix du sang aux siens, tombe, vengeance
+  rc[I.ST] = GH.ST.HAUNT; GH.stepGhosts(s, 1); const it = GT.findGhostAction(s, getNpc(s, P)); setNpc(s, P, { gridX: getNpc(s, c).gridX, gridY: getNpc(s, c).gridY + 1 });
+  const a2 = GT.findGhostAction(s, getNpc(s, P)); assert(a2 && a2.kind === 'ghost' && a2.menu.some((m) => m.k === 'pay') && a2.menu[0].k === 'listen' && it !== undefined, 'à deux pas : écouter, payer');
+  const story = GT.ghostStory(s, rc).join(' '); assert(/Tu m'as tué/.test(story) && /prix du sang/.test(story), 'il dit qui l\'a tué et ce qu\'il attend : ' + story);
+  const k0 = getNpc(s, kin).copper; assert(GT.useGhost(s, P, a2, 'pay').ok && !GH.ghostsOf(s).g.includes(rc) && getNpc(s, kin).copper === k0 + GT.bloodPrice(s, rc) && getNpc(s, P).copper === 1000 - GT.bloodPrice(s, rc), 'prix du sang payé aux siens : il repose');
+  setNpc(s, P, { gridX: rb[I.X], gridY: rb[I.Y] }); const a3 = GT.findGhostAction(s, getNpc(s, P)); assert(a3 && a3.menu.some((m) => m.k === 'bury'), 'ses os : enterrer');
+  assert(GT.useGhost(s, P, a3, 'bury').ok && !GH.ghostsOf(s).g.includes(rb), 'enterré : il repose');
+  setNpc(s, k, { bitFlags: (getNpc(s, k).bitFlags & ~FL.ALIVE) | FL.DEAD }); s.events.length = 0; GH.stepGhosts(s, 1);
+  assert(!GH.ghostsOf(s).g.includes(rv) && s.events.some((e) => e.t === 'ghost_rest' && e.how === 'avenge'), 'son meurtrier mort : vengé, il repose');
+  // ruine : ses morts se chargent à l'approche ; la cache se prend une fois, et ses revenants le savent
+  const hr = L.find((p) => p.ghosts.length && p.ghosts[0].kind === GK.REVENANT) || L.find((p) => p.ghosts.length);
+  setNpc(s, P, { gridX: hr.x + 4, gridY: hr.y + 4 }); s.minute = 23 * 60 + 50; GH.stepGhosts(s, 1);
+  const mine = GH.ghostsOf(s).g.filter((r) => r[I.KEY].startsWith(hr.id + ':')); assert(mine.length === hr.ghosts.length && mine.every((r) => GT.ghostName(s, r) === hr.ghosts[+r[I.KEY].split(':')[1]].n), 'les morts de ' + hr.name + ' sont là, nommés');
+  assert(GH.lootRuin(s, hr) === hr.cache.items && GH.cacheTaken(s, hr.id) && GH.lootRuin(s, hr) === null && mine.every((r) => r[I.BITS] & GH.BIT.LOOTED), 'la cache se prend une fois ; ils l\'ont vu');
+  assert(GH.appease(s, mine[0], 'bury') && GH.ghostsOf(s).a.includes(mine[0][I.KEY]), 'apaisé : sa clé est gardée, il ne reviendra plus');
+  const json = JSON.stringify(s.w.gh); assert(json.length < 3000 && GT.ghostCauses(s).every((c) => c.kind === 'ghost' && c.line), 'sauvegarde compacte (' + json.length + ' o), fiches pour les causes');
+  const sc = await src('sim_core'), cb = await src('combat'), nr = await src('npc_routine'), gp = await src('gameplay');
+  assert(/ghostTap/.test(sc) && /stepGhosts\(s, clk\)/.test(sc) && /ghostHit\(s, actorIdx, t,/.test(cb) && /FL\.GHOST/.test(nr) && /findGhostAction/.test(gp), 'branchements : cœur, combat, routines, action contextuelle');
 });
 const ok = results.filter((r) => r[0]).length;
 const lines = results.map((r) => (r[0] ? '✅ ' : '❌ ') + r[1] + (r[2] ? '\n   ' + r[2] : ''));

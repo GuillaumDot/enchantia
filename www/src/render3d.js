@@ -157,7 +157,7 @@ export function renderFrame(ctx, snap, dt) {
       const mask = near && xr < XRAY_MAX ? 1 | u.xrayBit : 1;
       if (mask !== 1) { xr++; xb |= u.xrayBit; }
       if (u.mask !== mask) { u.mask = mask; for (let j = 0; j < parts.length; j++) parts[j].layers.mask = mask; }
-      if (mesh.visible && cs < SHADOWS && ex * ex + ez * ez < 900) {
+      if (mesh.visible && cs < SHADOWS && ex * ex + ez * ez < 900 && !u.ghost) { // un mort apparu ne fait pas d'ombre (gfx_ghost.js)
         _p.set(mesh.position.x, mesh.position.y + 0.03, mesh.position.z); _s.setScalar(mesh.scale.x);
         _m.compose(_p, _q.identity(), _s); ctx.contact.setMatrixAt(cs++, _m);
       }
