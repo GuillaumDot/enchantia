@@ -7,6 +7,7 @@ import { getHeraldRumors } from './life.js';
 import { barterTrade } from './locations.js';
 import { courtNpc } from './family.js';
 import { socialChoices, socialChoose } from './interact_social.js';
+import { realmChoices, realmChoose } from './interact_realm.js';
 import { addMapPin } from './explore.js';
 import { enterCombat } from './combat.js';
 import { provoke } from './relations.js';
@@ -86,6 +87,7 @@ export function npcChoices(s, i, mode = 'root') {
   out.push({ k: 'way', label: 'Où trouver un lieu habité ?' });
   if (GIFTS.some((g) => me.inv[g] > 0)) out.push({ k: 'gift', label: 'Offrir un présent' });
   out.push(...so.list); // dette envers le bourg, cour et demande en mariage, foyer, rachat d'une affaire, embauche
+  out.push(...realmChoices(s, i)); // gagne-pain, le roi, aumône, dénonciation, solde avancée, audience (interact_realm.js)
   if (!e.follow) out.push({ k: 'rob', label: 'Ta bourse ou ta vie !' });
   out.push({ k: 'bye', label: 'Au revoir.' });
   return out;
@@ -116,6 +118,7 @@ function nearestPlace(s, n) {
 export function npcChoose(s, i, k) {
   const n = getNpc(s, i, N), r = roleOf(s, i), p = getNpc(s, s.playerIdx, P), e = ext(s, i);
   const so = socialChoose(s, i, k); if (so) return so;
+  const rl = realmChoose(s, i, k); if (rl) return rl;
   if (k === 'bye') return { text: '', close: true };
   if (k === 'back') return { text: 'Autre chose ?', mode: 'root' };
   if (k === 'trade') { shop(s, i); return { text: r === 'smith' ? 'Regarde, c\'est du bon fer.' : 'Voilà ce que j\'ai. Les prix sont honnêtes.', mode: 'trade' }; }

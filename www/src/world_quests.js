@@ -44,8 +44,9 @@ function detect(s, T, sc, R) {
   const id = T.id, t = townOf(s, id), b = sc.by[id] || {}, out = []; if (!t) return out;
   const add = (k, giver, d) => { if (giver >= 0) out.push({ id: k + ':' + id + (d.tg !== undefined ? ':' + d.tg : ''), k, town: id, giver, ...d }); };
   const band = near(sc.host, T, NEED.band);
-  if (band) { const n = Math.min(3, band.c); add('band', first(b, 'captain', 'soldier', 'watch'), { kind: 'hunt', key: 'bandit', n, x: band.x, y: band.y, rw: NEED.bounty * n, pay: R ? 'crown' : 'town', ti: 'Prime du roi',
-    say: `Des brigands rôdent ${dirOf(T, band.x, band.y)} ${of(T)}, ${band.c > 1 ? band.c + ' au moins' : 'un seul, mais armé'}. Le roi paie ${NEED.bounty} cuivres par tête : abats-en ${n}.` }); }
+  if (band) { const n = Math.min(3, band.c), arm = first(b, 'captain', 'soldier', 'watch'), crown = arm >= 0 && !!R; // sans soldat au bourg, c'est la caisse du bourg qui paie
+    add('band', crown ? arm : first(b, 'innkeeper', 'merchant', 'farmer', 'peasant'), { kind: 'hunt', key: 'bandit', n, x: band.x, y: band.y, rw: NEED.bounty * n, pay: crown ? 'crown' : 'town', ti: crown ? 'Prime du roi' : 'Les brigands du chemin',
+      say: `Des brigands rôdent ${dirOf(T, band.x, band.y)} ${of(T)}, ${band.c > 1 ? band.c + ' au moins' : 'un seul, mais armé'}. ${crown ? 'Le roi' : 'Le bourg'} paie ${NEED.bounty} cuivres par tête : abats-en ${n}.` }); }
   const pack = T.farms && T.farms.length ? near(sc.wolf, T, NEED.pack) : null;
   if (pack) { const n = Math.min(2, pack.c); add('pack', first(b, 'farmer', 'peasant', 'hunter'), { kind: 'hunt', key: 'wolf', n, x: pack.x, y: pack.y, rw: NEED.wolf * n, pay: 'town', ti: 'Les loups aux portes',
     say: `Une meute rôde ${dirOf(T, pack.x, pack.y)} du bourg et vient jusqu'aux bêtes. Abats-en ${n}, la caisse du bourg te paiera.` }); }

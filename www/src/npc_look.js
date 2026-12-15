@@ -48,6 +48,7 @@ const ROLES = {
   bandit: { head: ['bandana', 'skullcap', 'none', 'hood'], over: 'rags', armor: 1, cloak: 0.3, back: 'none', weapon: 'wpn_axe', idle: 'guard', paint: 0.6, dirt: 1 },
   raider_bow: { head: ['hood', 'bandana'], over: 'rags', armor: 1, cloak: 0.5, back: 'quiver', weapon: 'wpn_bow', idle: 'idle_breath', paint: 0.5, dirt: 1 },
   cultist: { head: ['cowl'], over: 'robe', armor: 0, cloak: 0, back: 'none', tool: 'dagger', idle: 'idle_breath', paint: 1 },
+  king: { head: ['circlet'], over: 'tabard', armor: 3, cloak: 1, fur: 1, back: 'none', weapon: 'wpn_sword', idle: 'guard' }, // le roi (crown.js) : cercle d'or, manteau fourré, plates d'acier
   warlord: { head: ['horned', 'nasal'], over: 'tabard', armor: 3, cloak: 1, fur: 1, back: 'none', weapon: 'wpn_axe', off: 'wpn_shield', idle: 'guard', paint: 0.5 }
 };
 const GEAR_KEY = { sword: 'wpn_sword', greatsword: 'wpn_sword', axe: 'wpn_axe', spear: 'wpn_spear', bow: 'wpn_bow', crossbow: 'wpn_bow', dagger: 'dagger', mace: 'mace' };
@@ -66,8 +67,8 @@ export function deriveNpcLook(npc, ext) {
     beard: sex || role === 'child' ? 'none' : pick(['full', 'short', 'none', 'mustache', 'goatee', 'full'], h(5)),
     head: pick(R.head, h(6)),
     shirt: pick(EARTH, h(7)), pants: pick(EARTH, h(8) + 3), boots: pick(LEATHER, h(9)), belt: pick(LEATHER, h(10) + 1),
-    over: R.over, overCol: role === 'guard' || role === 'warlord' ? (role === 'guard' ? 0x6a1c1c : 0x1a1a1e) : role === 'cultist' ? 0x2a1a2e : role === 'priest' ? 0xb0a890 : pick(DYE, h(11)),
-    armor: R.armor, metal: role === 'warlord' ? STEEL : poor ? RUST : IRON, trim: role === 'warlord' || role === 'priest' ? GOLD : 0,
+    over: R.over, overCol: role === 'guard' || role === 'warlord' ? (role === 'guard' ? 0x6a1c1c : 0x1a1a1e) : role === 'king' ? 0x1c2a5a : role === 'cultist' ? 0x2a1a2e : role === 'priest' ? 0xb0a890 : pick(DYE, h(11)),
+    armor: R.armor, metal: role === 'warlord' || role === 'king' ? STEEL : poor ? RUST : IRON, trim: role === 'warlord' || role === 'priest' || role === 'king' ? GOLD : 0,
     cloak: (h(12) % 100) / 100 < R.cloak ? (R.fur ? 0x4a3a2c : pick([0x3a3430, 0x2e3a2e, 0x4a3426, 0x2a2e3a, 0x5a2a22], h(13))) : 0, fur: R.fur ? 1 : 0,
     back: R.back, weapon: R.weapon || null, off: R.off || null, tool: R.tool || null,
     bare: R.bare ? 1 : 0, rolled: R.rolled || (h(14) & 3) === 0 ? 1 : 0, gloves: R.armor >= 2 || role === 'hunter' ? 1 : 0,

@@ -19,11 +19,11 @@ globalThis.__ENCHANTIA_TEST__ = true;
 const SRC = './src/';
 const CORE = ['state', 'biome', 'biome_feat', 'settle_feat', 'settle_camps', 'grid', 'data_world', 'data_gear', 'progression', 'combat', 'crafting', 'building', 'ecology', 'domain', 'explore', 'family', 'locations', 'life', 'settlement', 'settle_grid', 'settle_dress', 'settle_sites', 'settle_plan', 'settle_urban', 'town_life', 'town_solid', 'interiors', 'doors', 'collide', 'crowd', 'road_marks', 'hero_traits', 'hints', 'audio_macro', 'combat_body', 'combat_react', 'combat_chem', 'repute', 'justice', 'household', 'fief', 'ashes', 'society'];
 CORE.push('climate', 'tracks', 'economy', 'caravan', 'fire', 'entropy', 'money', 'world_tick', 'interact_world'); // monde vivant : climat, traces, économie, attelages, feu, entropie, monnaie (world_tick.js)
-CORE.push('livelihood', 'crown', 'army', 'unrest', 'world_quests', 'realm'); // royaume : métiers, couronne, armée, colère et complots, quêtes nées du monde
+CORE.push('livelihood', 'crown', 'army', 'unrest', 'world_quests', 'errand', 'interact_realm', 'realm'); // royaume : métiers, couronne, armée, colère et complots, quêtes nées du monde
 const ALL = [...CORE, 'room_use', 'gfx_interior', 'gfx_town', 'gfx_road_marks', 'gfx_feat', 'main', 'sim_worker', 'lan', 'save', 'native_bridge', 'render3d', 'anim3d', 'ui_hud', 'ui_menus', 'ui_views', 'bridge_pvp',
   'gfx_textures', 'gfx_materials', 'gfx_lighting', 'gfx_postfx', 'gfx_camera', 'gfx_cam_follow', 'gfx_title', 'gfx_props', 'asset_manifest', 'vfx3d', 'vfx_physics', 'vfx_text', 'fx_router', 'anim_blend', 'beast_gait', 'life_anim', 'gfx_decor', 'audio', 'gfx_perf', 'input_move', 'gameplay', 'npc_look', 'gfx_human', 'gfx_flora', 'gfx_flora_bake', 'gfx_atmos', 'audio_amb', 'human_rig', 'human_anim', 'combat_flow', 'ui_combat', 'combat_guard', 'gfx_fire', 'interact', 'interact_fx', 'ui_dialog', 'loco', 'inventory', 'ui_inventory', 'ui_icons', 'craft_book', 'ui_craft', 'npc_routine', 'npc_barks', 'npc_life', 'map_data', 'ui_map', 'ui_compass', 'ui_inv_doll', 'ui_inv_drag', 'interact_env', 'camp', 'loot', 'ui_loot', 'interact_npc', 'interact_beast', 'tap_pick', 'human_pose', 'beast_quad', 'threat', 'threat_fx', 'ui_attack', 'squad', 'ui_squad', 'npc_path', 'wild_life', 'signpost',
   'herd', 'beast_still', 'rig_child', 'gfx_build', 'vfx_weather', 'ui_status', 'quest_fx', 'audio_loc', 'audio_weather', 'audio_fx', 'quest_data', 'quests', 'ui_quests', 'ui_icons_gear', 'ui_icons_goods', 'ui_sheet', 'beast_mood', 'eco_hunt', 'needs', 'npc_bonds', 'npc_react', 'life_fx', 'audio_synth', 'audio_synth_fx', 'audio_life', 'audio_events', 'gfx_grade', 'combat_env', 'combat_ai', 'ui_tactics', 'relations', 'fight_ai', 'hero_start', 'ui_create', 'sim_core', 'gfx_passes', 'intro', 'ui_system', 'body', 'rest', 'dynasty', 'ui_body', 'ui_dynasty', 'combat_fx', 'ui_anatomy', 'interact_social', 'ui_society', 'ui_fief'];
-ALL.push('world_fx', 'gfx_world');
+ALL.push('world_fx', 'gfx_world', 'ui_realm');
 const EXPORTS = {
   livelihood: 'TRADES POOR lvOf tradeOf tradeName tradeRuns wageDue wagePay providerOf potOf recover stepLivelihoodDay tradeLine',
   crown: 'CROWN TAX_FR alive realmOf chronicle manor freeAt spawnSubject crownKing kingMight kingOf levyTithe crownPay stepCrownDay crownLine',
@@ -31,6 +31,7 @@ const EXPORTS = {
   unrest: 'UNREST PLOT_FR GRIEF_FR unrestOf grievances stepUnrestDay stepPlotDay expose plotRole',
   world_quests: 'NEED registerNeedSource needsOf needLive needOffer questPay',
   realm: 'CHRON_FR installRealm stepRealm civicOf realmBrief realmLine realmCheck',
+  errand: 'ERRAND ERRAND_FR drawsOf stepErrandsDay whyHere', interact_realm: 'REALM_TALK realmChoices realmChoose', ui_realm: 'renderRealm',
   climate: 'CLIMATE PHASE_FR WIND_FR worldOf transientOf airTemp windOf seasonPhase winterLook frozen iceAt groundHolds tempAt stepClimateHour stepClimateDay', tracks: 'TRACKS TRACK_FR leaveTrack stepFooting readTracks trackText eachTrack stepTrackers', economy: 'GOODS GOOD_FR census townOf stockOf goodPrice marketValue stockShop townMeal townPay townWage stepEconomyDay stepEconomyEvening marketReport', caravan: 'CARAVAN cartsOf cartAt populateCarts stepCarts stepCartsDay', fire: 'FIRE igniteCell burningAt igniteLot blazeNear eachBlaze crisisFire douse stepFire stepFireHour', entropy: 'ENTROPY WEAR_FR lotKey wearOf stageOf ownsLot addWear lotNear deedPrice buyDeed repairLot buildRule stepEntropyDay', money: 'COIN purseOf coinGrams coinText jingles changeCoins', world_tick: 'installWorld crisisHit stepWorld feltTemp worldBrief', interact_world: 'findWorldAction useWorld', world_fx: 'worldToast feedWorldFx renderAlmanac', gfx_world: 'stepWorldGfx',
   main: 'appState startGame resumeFromSleep pauseGpuForMenu', sim_worker: 'genMacroWorld stepOffscreenLod1',
   state: 'createWorldState getNpc setNpc dispatchIntent getRenderSnapshot drainSimEvents recordWeaponUse recordSpellUse createPrng hash2D nextItemUid NPC_STRIDE_64',
@@ -2509,6 +2510,43 @@ await test('Harmonisation 81-83 : marcher jusqu\'à l\'objet, la main le saisit,
   assert(/holdGround\(app, it\.x, it\.y\)/.test(ifx) && /'rummage', 'loot_chest'/.test(ifx) && /keep: \(\) => app\.lootUi\.box === box/.test(ifx) && /stepGroundGfx\(app, dt\)/.test(ifx), 'interactions : tas tenu, fouille tant que la fenêtre est ouverte');
   assert(/t === 'put_down'/.test(al) && /it\.kind === 'pickup' \|\| it\.kind === 'search'/.test(al) && /u\.onTouch = q\.touch/.test(al), 'gestes : poser, aller jusqu\'à l\'objet, la main déclenche la prise');
   assert(/stepGroundDay\(s\)/.test(sc) && !/stepGroundDay|stepCart|stepAnimLive/.test(mn), 'les pas de simulation restent dans sim_core');
+});
+await test('Royaume : un roi qui tient le royaume, une armée payée par unités, des métiers, la colère et ses causes, des quêtes nées du monde', async () => {
+  const SC = await import(SRC + 'sim_core.js'), CR = M.crown, AR = M.army, WQ = M.world_quests, LV = M.livelihood, RE = M.realm, ER = M.errand, IR = M.interact_realm, Q = await import(SRC + 'quests.js'), T0 = M.settlement.SETTLEMENTS[0];
+  const s = createWorldState(7); M.collide.installCollide(s, M.grid.getCell); SC.populateWorld(s, { name: 'Aldric' }); SC.installSim(s); SC.installSim(s);
+  const R = s.w.rk, k = CR.kingOf(s), ro = AR.rosters(s, R); let kings = 0, lost = 0;
+  for (let i = 0; i < s.npcCount; i++) { const e = s.ext[i]; if (!e || !CR.alive(s, i)) continue; if (e.job === 'king') kings++; if (e.unit !== undefined && !R.u[e.unit]) lost++; }
+  assert(k >= 0 && kings === 1 && s.ext[k].job === 'king' && getNpc(s, k).level >= 8 && M.npc_look.npcRole(getNpc(s, k), s.ext[k]) === 'king', 'un seul roi, au manoir, fort de son royaume');
+  assert(AR.unitName(R, 0) === 'Garde royale' && ro[0].length >= 2 && R.u.length >= 4 && !lost && ro.every((l, u) => l.every((i) => s.ext[i].unit === u)), 'chaque soldat appartient à une unité : ' + ro.map((l) => l.length));
+  const tally = {}; for (let i = 0; i < s.npcCount; i++) { const t = LV.tradeOf(s, i); if (t) tally[t] = (tally[t] | 0) + 1; }
+  assert(['peasant', 'farmer', 'merchant', 'smith', 'innkeeper', 'priest', 'soldier', 'mage', 'fisher'].every((t) => tally[t] > 0) && LV.TRADES.smith[1] > LV.TRADES.peasant[1], 'des métiers de ville et de village : ' + JSON.stringify(tally));
+  // un jour de royaume : la dîme entre au trésor, la solde en sort, et le registre reste petit
+  s.day += 1; assert(RE.stepRealm(s, 2) === 1 && R.tt > 0 && R.pd > 0 && RE.realmCheck(s) === '', 'dîme ' + R.tt + ', solde ' + R.pd + ' ' + RE.realmCheck(s));
+  s.events.push({ t: 'crisis', crisis: 'riot', tick: s.tick }, { t: 'crisis', crisis: 'riot', real: 1, tick: s.tick }); RE.stepRealm(s, 2);
+  assert(s.events.filter((e) => e.t === 'crisis').length === 1, 'une émeute sans cause n\'a pas lieu, celle qui a une cause reste');
+  // une quête naît d'une bande réelle : le soldat la propose, la couronne paie, de son trésor seulement
+  for (let j = 0; j < 3; j++) spawn(s, { gridX: T0.x + T0.r + 14 + j, gridY: T0.y, faction: 2, bitFlags: FL.HOSTILE, level: 4 }); s.wt.nd = null;
+  const band = WQ.needsOf(s, 0).find((d) => d.k === 'band'); assert(band && band.pay === 'crown' && s.ext[band.giver].unit !== undefined, 'la bande près de la capitale : un soldat demande de l\'aide');
+  const q = Q.questOffer(s, band.giver), c1 = R.c; assert(q && q.w === band.id && /Le roi paie/.test(q.say), 'la quête est la bande : ' + (q && q.say));
+  assert(WQ.questPay(s, q, band.giver) === q.reward && R.c === c1 - q.reward, 'la prime sort du trésor royal');
+  let rnd = 0, asked = 0; for (let i = 0; i < s.npcCount; i++) if (s.ext[i] && s.ext[i].town !== undefined && LV.tradeOf(s, i)) { const o = Q.questOffer(s, i); if (o) asked++; if (o && !o.w && !o.ch) rnd++; }
+  assert(asked && !rnd, 'chaque demande naît d\'un besoin ou d\'une histoire, aucune n\'est tirée au hasard (' + asked + ' demandes)');
+  // le mendiant de la place renseigne qui l'aide ; le soldat paie le nom ; l'espion file aux bois
+  let b = -1; for (let i = 0; i < s.npcCount && b < 0; i++) if (s.ext[i] && s.ext[i].town === 0 && LV.tradeOf(s, i) === 'peasant') b = i;
+  const eb = s.ext[b]; eb.w0 = eb.work; eb.job = 'beggar'; eb.plot = 'ec'; R.ec.push(b); setNpc(s, s.playerIdx, { copper: 100 });
+  assert(LV.tradeOf(s, b) === 'beggar' && IR.realmChoices(s, b).some((c) => c.k === 'r_alms') && /tout perdu|plus rien/.test(ER.whyHere(s, b).line), 'le mendiant tend la main');
+  for (let a = 0; a < 3; a++) IR.realmChoose(s, b, 'r_alms');
+  assert(R.kn.includes(b) && getNpc(s, s.playerIdx).copper === 94, 'trois aumônes : il avoue');
+  const cap = R.u[1].c, cH = getNpc(s, s.playerIdx).copper; assert(IR.realmChoices(s, cap).some((c) => c.k === 'r_denounce'), 'on peut le dénoncer à un soldat');
+  IR.realmChoose(s, cap, 'r_denounce'); assert(getNpc(s, b).bitFlags & FL.HOSTILE && !R.ec.slice(1).includes(b) && getNpc(s, s.playerIdx).copper === cH + IR.REALM_TALK.bounty && !R.kn.length, 'dénoncé : il file aux bois, la couronne paie');
+  // avancer la solde d'une troupe impayée : la couronne rembourse plus tard
+  R.u[1].o = 12; R.u[1].n = 2; assert(IR.realmChoices(s, cap).some((c) => c.k === 'r_lend'), 'le capitaine impayé accepte une avance');
+  IR.realmChoose(s, cap, 'r_lend'); assert(R.dt === 14 && R.u[1].o === 0 && /14 cuivres/.test(IR.realmChoose(s, k, 'r_audience').text), 'avance de solde : dette de la couronne');
+  const D = ER.drawsOf(s); assert(D.smith >= 0 && D.mage >= 0 && /lames/.test(ER.whyHere(s, D.smith).line) && /enseigne/.test(ER.whyHere(s, D.mage).line), 'le meilleur forgeron et le mage qui enseigne attirent du monde');
+  const br = RE.realmBrief(s); assert(br.units.length && br.towns.length >= 10 && br.log.length && br.line, 'page Royaume');
+  if (HAS_DOM) { const el = document.createElement('div'); M.ui_realm.renderRealm(el, s); assert(/Trésor/.test(el.textContent) && /Garde royale/.test(el.textContent), 'page Royaume rendue'); }
+  const sv = await M.save.saveLocalTlv(s), s2 = await M.save.loadLocalTlv(sv.bytes);
+  assert(JSON.stringify(s2.w.rk) === JSON.stringify(R) && JSON.stringify(s2.w.lv) === JSON.stringify(s.w.lv) && sv.size < 90000, 'royaume sauvegardé : ' + sv.size + ' octets');
 });
 const ok = results.filter((r) => r[0]).length;
 const lines = results.map((r) => (r[0] ? '✅ ' : '❌ ') + r[1] + (r[2] ? '\n   ' + r[2] : ''));

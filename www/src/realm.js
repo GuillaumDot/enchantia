@@ -1,16 +1,17 @@
 // www/src/realm.js — Le royaume en un pas (pur, 0 DOM/Three/aléa). Orchestration quotidienne, dans cet ordre : métiers et misère
-// (livelihood), dîme (crown), solde (army), cour et conseil (crown), colère et complots des bourgs (unrest), complot des Écorcheurs,
+// (livelihood), courses en ville (errand), dîme (crown), solde (army), cour et conseil (crown), colère et complots des bourgs (unrest), complot des Écorcheurs,
 // désertions et recrues, garnisons postées face aux menaces (world_quests lit les causes). Rattrape les jours sautés (nuit dormie).
 // Les crises tirées au hasard qui relèvent du royaume (émeute, mutinerie, grève, désertion, révolte fiscale, dettes) sont retirées :
 // elles ne naissent plus que de leurs causes. Lectures pour les autres domaines : civicOf, realmBrief, realmCheck.
 import { MATH_CAPS } from './data_world.js';
-import { getNpc } from './state.js';
+import { getNpc, setNpc } from './state.js';
 import { SETTLEMENTS } from './settlement.js';
-import { CROWN, TAX_FR, realmOf, crownKing, levyTithe, stepCrownDay, kingOf, crownLine, alive } from './crown.js';
+import { CROWN, TAX_FR, realmOf, crownKing, levyTithe, stepCrownDay, kingOf, crownLine, crownPay, chronicle, alive } from './crown.js';
 import { ARMY, installArmy, rosters, heldTowns, armyCost, payArmy, stepArmyDay, guardFrom, unitOf, unitName } from './army.js';
 import { stepUnrestDay, stepPlotDay, unrestOf, plotRole, PLOT_FR, GRIEF_FR } from './unrest.js';
 import { stepLivelihoodDay, tradeOf, tradeName, tradeLine, providerOf, lvOf } from './livelihood.js';
 import { needsOf } from './world_quests.js';
+import { stepErrandsDay } from './errand.js';
 
 const FL = MATH_CAPS.FLAGS, N = {}, TOWNS = SETTLEMENTS.filter((t) => t.r > 0);
 const MINE = /^(riot|debt|desertion|tax_revolt|mutiny|strike)$/;
@@ -18,7 +19,7 @@ export const CHRON_FR = Object.freeze({ reign: 'Le roi règne', crowned: 'Un nou
   tax_down: 'Le conseil allège la dîme', arrears: 'La solde en retard est payée', mutiny: 'La troupe impayée gronde', mutiny_end: 'La troupe est payée et se calme',
   guild: 'Les marchands murmurent contre la dîme', guild_end: 'Les murmures de la guilde retombent', strike: 'Grève de la dîme', crushed: 'Le roi brise la grève, le meneur en geôle',
   conceded: 'Le roi cède et allège la dîme', ec_end: 'Les Écorcheurs n\'ont plus de chef', coup_foiled: 'Coup de main des Écorcheurs repoussé', treasury_robbed: 'Le trésor royal pillé',
-  plot_bared: 'Un complot démasqué' });
+  plot_bared: 'Un complot démasqué', debt_paid: 'La couronne rembourse le héros' });
 
 // Monde neuf ou rechargé : roi, garde royale et garnisons (une seule fois), registre des gages. Après le peuplement.
 export function installRealm(s) { const R = realmOf(s); crownKing(s, R); installArmy(s, R); lvOf(s); return R; }
@@ -37,7 +38,7 @@ export function stepRealm(s, clk) {
 }
 
 function realmDay(s, R) {
-  const pov = stepLivelihoodDay(s), beg = {}, merch = {}, capBeg = [], threats = {}, unpaid = {};
+  const pov = stepLivelihoodDay(s); stepErrandsDay(s); const beg = {}, merch = {}, capBeg = [], threats = {}, unpaid = {};
   for (const id in pov) beg[id] = pov[id][1];
   for (let i = 0; i < s.npcCount; i++) {
     const e = s.ext[i]; if (!e || e.town === undefined || e.site !== undefined || !alive(s, i)) continue;
@@ -59,6 +60,7 @@ function realmDay(s, R) {
   const recruits = {}, flush = R.c / Math.max(1, cost) > CROWN.flush * 0.6;
   if (flush) R.u.forEach((u, uid) => { if (u.r) return; recruits[uid] = []; for (let i = 0; i < s.npcCount; i++) { const e = s.ext[i]; if (e && e.town === u.t && e.site === undefined && e.plot === undefined && (e.job === 'beggar' || (e.poor | 0) >= 2) && alive(s, i) && (getNpc(s, i, N).ageLife & 7) >= 3 && providerOf(s, i, getNpc(s, i, N), e) < 0) recruits[uid].push(i); } });
   stepArmyDay(s, R, ro, flush, recruits);
+  if (R.dt && R.c > cost * CROWN.reserve * 2) { const back = crownPay(s, R, Math.min(R.dt, Math.floor(R.c - cost * CROWN.reserve * 2))), p = s.playerIdx; if (p >= 0 && back) { setNpc(s, p, { copper: getNpc(s, p, N).copper + back }); R.dt -= back; chronicle(s, R, 'debt_paid', CROWN.seat); } } // la couronne rend ce que le héros a avancé
   ro = rosters(s, R);
   for (const d of needs) if ((d.k === 'band' || d.k === 'pack') && held[d.town] && d.x !== undefined) { const uid = R.u.findIndex((u) => u.t === d.town && !u.r); if (uid >= 0) guardFrom(s, R, uid, d.x, d.y, ARMY.post, ro); }
 }
