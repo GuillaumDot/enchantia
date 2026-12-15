@@ -125,7 +125,7 @@ function stepPointLights(ctx, L, dt) { // lanterne joueur + feux les plus proche
   const lp = ctx.lamps, hand = L.torch && ctx.lampHero && lp; // torche au poing (night_fx.js) : la lumière part de la main et vacille ; sinon une lueur faible (l'œil qui s'habitue)
   if (hand) P[0].position.set(lp[0], lp[1] + 0.2, lp[2]); else P[0].position.set(f.x, 3.2, f.z);
   P[0].color.setHex(0xffa850); if (!hand) P[0].color.lerp(_z.setHex(0x8ea6d8), night); // sans torche : la lueur froide de la nuit, pas une lanterne
-  P[0].intensity = (hand ? 6 + night * 24 : (4 + night * 6) * (1 - 0.7 * (L.dk || 0))) * (1 + Math.sin(L.t * 9) * (hand ? 0.12 : 0.06) + Math.sin(L.t * 23) * (hand ? 0.08 : 0.04));
+  P[0].intensity = (hand ? 6 + night * 24 : (4 + night * 9) * (1 - 0.6 * (L.dk || 0))) * (1 + Math.sin(L.t * 9) * (hand ? 0.12 : 0.06) + Math.sin(L.t * 23) * (hand ? 0.08 : 0.04));
   let used = 0;
   for (let i = 1; i < n; i++) {
     let best = -1, bd = 1e9;
