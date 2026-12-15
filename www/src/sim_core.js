@@ -33,6 +33,7 @@ import { stepGroundDay } from './ground.js';
 import { installClimb, stepClimbWorld } from './climb_ai.js';
 import { outfitWorld, stepOutfitDay } from './outfit.js';
 import { installOrigin } from './origin.js';
+import { installWounds, stepWounds, stepWoundsDay } from './wound_life.js';
 
 const FL = MATH_CAPS.FLAGS, N = {};
 export const SIM = Object.freeze({ TICK_S: 0.1, TICKS_PER_MIN: 10, TICKS_PER_DAY: 14400, NPC_MAX: 600, SAVE_MAX: 90000 });
@@ -60,6 +61,7 @@ export function installSim(s) {
   installHaul(s); // les habitants rangent et réagissent quand on déplace leurs objets (haul.js)
   installClimb(s); // grimpe et vol : qui grimpe ne marche pas, qui vole passe partout (climb_ai.js)
   installOrigin(s); // le héros retient d'où lui vient chaque ouvrage (origin.js)
+  installWounds(s); // chaque coup laisse sa marque, là où il porte (wound_life.js)
   s.simOn = true;
   return s;
 }
@@ -68,7 +70,7 @@ export function installSim(s) {
 export function simDay(s) {
   stepDayEcology(s); stepSpoilage(s); stepAging(s); stepDomains(s); stepLocations(s); stepDemography(s);
   stepEvents(s); stepCoinValve(s); stepCorpseCleanup(s); stepChildrenGrowth(s); useEnv.regrow(s); stepBondsDay(s); stepSocietyDay(s); populateHerds.breed(s);
-  healBodies(s); featDay(s); stepGroundDay(s); // os ressoudés (combat_body.js) ; exploits du jour (feats.js) ; ce qui traîne au sol se gâte ou s'efface (ground.js)
+  healBodies(s); stepWoundsDay(s); featDay(s); stepGroundDay(s); // os ressoudés (combat_body.js) ; exploits du jour (feats.js) ; ce qui traîne au sol se gâte ou s'efface (ground.js)
   stepOutfitDay(s); // loyers des outils loués, outils et tenues rachetés au bourg (outfit.js, owner.js)
   return s.day;
 }
@@ -83,6 +85,7 @@ export function simTick(s) {
   stepNeeds.clock(s, clk); stepVitals(s, clk); // besoins des habitants (needs.js) ; loi du corps pour tous, héros compris (body.js, rest.js)
   stepSociety(s, clk); stepWorld(s, clk); stepHaul(s, clk); stepReactions(s); stepEcoHunt(s); stepNpcRoutines(s); stepCompanions(s); // réactions au danger, chasse et fuite des bêtes, routines PNJ, compagnons
   stepClimbWorld(s); // ceux qui grimpent, ceux qui volent, et les PNJ qui décident de le faire (climb_ai.js)
+  stepWounds(s, clk); // sang qui coule, regards sur le héros (wound_life.js, wound_seen.js)
   if (clk && !s.combat) chemStep(s); // huile, feu, vapeur, sang : le sol vit et s'efface (combat_chem.js ; en combat, un pas par tour de table)
   return clk;
 }

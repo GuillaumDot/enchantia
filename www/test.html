@@ -187,6 +187,14 @@ ALL.push('gfx_cloth', 'gfx_surface'); Object.assign(EXPORTS, { gfx_cloth: 'REGIO
     climb_use: 'CLIMB_FR PUSH_TICKS AUTO_TICKS pushAt findClimbAction useClimb steerClimb', clips_climb: 'CLIMBS',
     climb_fx: 'CLIMB_CLIP climbToast climbPose stepClimbFx', ui_climb: 'climbStick climbBump stepClimbUi' }); }
 // <<< grimpe
+// >>> blessures visibles (marques du corps et des habits, regards) : listes ajoutées à part, pour ne pas heurter les lignes partagées
+{ CORE.push('wounds', 'wound_life', 'wound_seen'); ALL.push('wounds', 'wound_life', 'wound_seen', 'gfx_marks', 'gfx_wounds', 'ui_wounds');
+  Object.assign(EXPORTS, {
+    wounds: 'ZONE_FR MARK hourOf marksOf putMarks markZone bandageWound washMarks mendNeed mendMarks healMarks bloodScent pastScars limpOf',
+    wound_life: 'WOUND biteZone woundHit feedWounds installWounds stepWounds stepWoundsDay',
+    wound_seen: 'SEEN looksOf seenOn seenText priceMood stepNotice',
+    gfx_marks: 'zoneOfBone zoneAttr markUniforms markView MARK_GLSL', gfx_wounds: 'LINES stepWoundFx feedWoundFx', ui_wounds: 'renderWounds' }); }
+// <<< blessures visibles
 const assert = (c, m) => { if (!c) throw new Error(m || 'assertion'); };
 async function test(name, fn) { try { await fn(); results.push([true, name]); } catch (e) { results.push([false, name, e && (e.stack || e.message) || String(e)]); } }
 const src = (m) => (globalThis.__readSrc ? globalThis.__readSrc(m) : fetch(SRC + m + '.js').then((r) => r.text()));
@@ -2834,6 +2842,126 @@ await test('Grimpe : l\'arbre cède sous le poids, le héros perché hors de por
   const sc = await src('sim_core'), th = await src('threat'); assert(/stepClimbWorld\(s\)/.test(sc) && /installClimb\(s\)/.test(sc) && /s\.outOfReach && s\.outOfReach\(i\)/.test(th), 'branché dans sim_core et threat');
 });
 // <<< tests grimpe
+// >>> tests blessures visibles
+await test('Blessures : la marque reste où le coup porte, selon l\'arme ; sang de l\'autre ; panser, laver, recoudre, guérir, sauvegarder', async () => {
+  const W = M.wounds, WL = M.wound_life, WS = M.wound_seen, s = createWorldState(5); s.minute = 720; s.day = 3;
+  const X = (i, o) => (s.ext[i] = { perks: [], traits: [], inv: {}, gear: { weapon: 'fists', armor: null }, spells: {}, points: 0, ...o });
+  const p = spawn(s, { gridX: 5, gridY: 5, bitFlags: FL.PLAYER }), f = spawn(s, { gridX: 6, gridY: 5, faction: 2, bitFlags: FL.HOSTILE }), g = spawn(s, { gridX: 7, gridY: 5, faction: 1 });
+  X(p, { inv: { bandage: 2, wool: 3 } }); X(f, { gear: { weapon: 'sword_iron', armor: null } }); X(g, { gear: { weapon: 'mace_iron', armor: null } });
+  assert(W.marksOf(s.ext[p]) === W.marksOf(undefined) && !s.ext[p].mk, 'rien tant qu\'aucun coup n\'a porté');
+  WL.feedWounds(s, [{ t: 'hit', a: f, d: p, dmg: 20, crit: false, part: 3 }]);
+  let m = W.marksOf(s.ext[p], {});
+  assert(m.cut[3] === 3 && m.blood[3] === 2 && m.tear[3] === 3 && m.scar[3] === 1 && m.cut[0] + m.cut[1] + m.blood[0] + m.tear[2] === 0, 'épée au bras droit : plaie, sang, manche déchirée, là seulement');
+  const mf = W.marksOf(s.ext[f], {}); assert(mf.blood[3] === 1 && mf.spat[3] === 1 && mf.blood[0] === 1 && !mf.cut[3], 'le sang éclabousse le bras qui frappe');
+  assert(WS.looksOf(s, f).other && /pas le sien/.test(WS.seenText(s, f)) && !WS.looksOf(s, p).other, 'le sang d\'un autre se reconnaît');
+  WL.feedWounds(s, [{ t: 'hit', a: g, d: f, dmg: 12, part: 1 }]); const mh = W.marksOf(s.ext[f], {});
+  assert(mh.bruise[1] === 2 && mh.blood[1] === 1 && !mh.cut[1] && !mh.tear[1], 'masse à la tête : un bleu, un filet de sang, pas d\'entaille');
+  WL.feedWounds(s, [{ t: 'pain', idx: g, dmg: 6, why: 'fire' }]); const mg = W.marksOf(s.ext[g], {}), lg = 4 + (g & 1);
+  assert(mg.tear[lg] === 1 && mg.bruise[lg] === 1 && !mg.cut[lg], 'le feu au sol roussit le bas des braies');
+  const w = spawn(s, { gridX: 5, gridY: 6, beastVar: 0, bitFlags: FL.BEAST | FL.HOSTILE }); X(w, { grp: 1 });
+  assert(WL.biteZone(s, w, p) >= 2 && WL.biteZone(s, p, w) <= 1, 'le loup mord aux membres ; la bête est prise au flanc ou au cou');
+  WL.woundHit(s, f, w, 0, 30, false); const mw = W.marksOf(s.ext[w], {}); assert(mw.cut[0] === 3 && mw.tear[0] === 0 && mw.blood[0] === 2, 'une bête n\'a pas d\'habit à déchirer');
+  // panser, boiter
+  assert(W.bandageWound(s, p) === 3 && W.marksOf(s.ext[p], {}).band[3] === 1 && s.events.some((e) => e.t === 'mark' && e.k === 'band' && e.idx === p) && W.bandageWound(s, p) === -1, 'pansé : la pire plaie, une seule fois');
+  assert(!W.limpOf(s.ext[p]), 'bras blessé : il marche droit'); W.markZone(s, p, 4, { cut: 2 }); assert(W.limpOf(s.ext[p]) && WS.looksOf(s, p).limp, 'jambe entaillée : il boite');
+  // laver : le sang frais part ; séché, il pâlit d'un cran
+  assert(W.washMarks(s, p) === 2 && !W.marksOf(s.ext[p], {}).blood.some((v) => v), 'sang frais : parti à l\'eau');
+  s.minute = 720 + 600; const b0 = W.marksOf(s.ext[f], {}).blood.slice(); W.washMarks(s, f); const b1 = W.marksOf(s.ext[f], {}).blood;
+  assert(b0.every((v, z) => b1[z] === Math.max(0, v - 1)) && b1.some((v) => v), 'sang séché : il pâlit seulement');
+  // recoudre : du fil pour l'étoffe, du cuir pour le cuir
+  const inv = s.ext[p].inv, r = W.mendMarks(s, p, inv); m = W.marksOf(s.ext[p], {});
+  assert(r.n === 1 && r.used.wool === 2 && inv.wool === 1 && !m.tear[3] && m.patch[3] === 1, 'recousu : deux mesures de laine, une pièce sur la manche');
+  s.ext[f].gear.armor = 'leather_iron'; W.markZone(s, f, 0, { tear: 1 });
+  const rf = W.mendMarks(s, f, { wool: 5 }), rf2 = W.mendMarks(s, f, { hide: 1 });
+  assert(rf.n === 0 && rf.miss === 'leather' && rf2.n === 1 && rf2.used.hide === 1, 'une armure de cuir se recoud au cuir');
+  // guérir : un cran par jour sous bandage, un jour sur deux à l'air ; la cicatrice reste
+  for (let d = 0; d < 4; d++) { s.day++; W.healMarks(s, p); } m = W.marksOf(s.ext[p], {});
+  assert(!m.cut[3] && !m.band[3] && m.scar[3] === 1 && !m.cut[4] && m.scar[4] === 1 && s.events.some((e) => e.t === 'mark' && e.k === 'scar' && e.z === 3 && e.idx === p), 'plaies fermées, cicatrices pour toujours');
+  assert(!W.limpOf(s.ext[p]) && /cicatrice|rapiécés/.test(WS.seenText(s, p, 9)) === true, 'guéri : il ne boite plus, il reste les traces');
+  const e0 = { mk: [1, 0, 0, 0] }; W.putMarks(e0, W.marksOf({}, {})); assert(!('mk' in e0), 'plus rien : plus de clé dans la sauvegarde');
+  const keep = JSON.stringify(s.ext[p].mk), sv = await M.save.saveLocalTlv(s), s2 = await M.save.loadLocalTlv(sv.bytes);
+  assert(keep && JSON.stringify(s2.ext[p].mk) === keep && JSON.stringify(s2.ext[f].mk) === JSON.stringify(s.ext[f].mk), 'marques sauvegardées');
+  // cicatrices d'avant le jeu : vétérans, brigands ; jamais un enfant, une bête ni le héros
+  let vet = 0; for (let k = 0; k < 40; k++) { const i = spawn(s, { faction: 1, level: 9, ageLife: 4 }); X(i, { cls: 0 }); if (W.pastScars(getNpc(s, i), s.ext[i])) vet++; }
+  assert(vet === 40 && !W.pastScars(getNpc(s, p), s.ext[p]) && !W.pastScars(getNpc(s, w), s.ext[w]) && !W.pastScars({ ...getNpc(s, g), ageLife: 1 }, s.ext[g]), 'vieux gardes balafrés : ' + vet);
+});
+await test('Blessures : ce que les autres voient, et ce qu\'ils en font (garde, passant, prêtre, recrue, marchand, brigand, loup)', async () => {
+  const W = M.wounds, WS = M.wound_seen, R = M.repute, s = createWorldState(9); s.minute = 720; s.day = 2;
+  const X = (i, o) => (s.ext[i] = { perks: [], traits: [], inv: {}, gear: { weapon: 'fists', armor: null }, spells: {}, points: 0, ...o });
+  const T = R.placeById(0), tn = R.placeAt(T.x, T.y);
+  const p = spawn(s, { gridX: T.x, gridY: T.y, bitFlags: FL.PLAYER }); X(p, {});
+  const guard = spawn(s, { gridX: T.x + 2, gridY: T.y, faction: 1 }); X(guard, { cls: 0, town: tn, house: 1 });
+  let at = 0; for (let d = 0; d < 30 && !R.witnesses(s, T.x + d, T.y, -1, 5).includes(guard); d++) { at = d + 1; setNpc(s, p, { gridX: T.x + at, gridY: T.y }); setNpc(s, guard, { gridX: T.x + at + 2, gridY: T.y }); }
+  assert(R.witnesses(s, getNpc(s, p).gridX, T.y, -1, 5).includes(guard), 'un garde voit le héros');
+  const said = (k, by) => s.events.some((e) => e.t === 'noticed' && e.k === k && (by === undefined || e.by === by));
+  W.markZone(s, p, 3, { blood: 2, spat: true });
+  assert(WS.seenOn(s, p)[0].k === 'other' && WS.looksOf(s, p).any, 'couvert du sang d\'un autre');
+  WS.stepNotice(s); assert(said('blood_guard', guard) && !(R.soc(s).law[tn] && R.soc(s).law[tn][4]), 'pas de crime ce jour : le garde l\'a à l\'œil, sans plus');
+  s.wsn = null; s.events.length = 0; R.soc(s).ev.push([T.x, T.y, 0, tn, s.day, 0]); WS.stepNotice(s);
+  assert(said('suspect', guard) && R.soc(s).law[tn][4] === 1, 'un mort aujourd\'hui : le garde le soupçonne (on voudra le fouiller)');
+  // le passant a peur, la peur gagne le bourg
+  setNpc(s, guard, { gridX: T.x + 40 }); const pp = spawn(s, { gridX: getNpc(s, p).gridX + 1, gridY: T.y, faction: 1, moral: 100 }); X(pp, { cls: 5, town: tn });
+  s.wsn = null; s.events.length = 0; const c0 = R.reputeOf(s, tn).c; WS.stepNotice(s);
+  assert(said('fear', pp) && getNpc(s, pp).moral === 100 - WS.SEEN.fear && R.reputeOf(s, tn).c === c0 + 1, 'le passant a peur, le bourg aussi');
+  // le marchand surfacture un client couvert de sang, sauf à un ami
+  X(pp, { cls: 5, job: 'merchant' }); assert(WS.priceMood(s, pp) === WS.SEEN.price && (s.ext[pp].op = 30) && WS.priceMood(s, pp) === 1, 'prix : ×1,15 au client sanglant');
+  W.washMarks(s, p); assert(!WS.looksOf(s, p).any && WS.priceMood(s, guard) === 1, 'lavé : plus rien ne se remarque');
+  // le prêtre panse celui qui saigne
+  setNpc(s, pp, { gridX: T.x + 60 }); const pr = spawn(s, { gridX: getNpc(s, p).gridX + 1, gridY: T.y, faction: 1 }); X(pr, { cls: 3, town: tn });
+  W.markZone(s, p, 0, { cut: 2, blood: 1 }); setNpc(s, p, { injuryFlags: 32, hp: 30 }); s.wsn = null; s.events.length = 0; WS.stepNotice(s);
+  assert(said('heal', pr) && !(getNpc(s, p).injuryFlags & 32) && getNpc(s, p).hp === 42 && W.marksOf(s.ext[p], {}).band[0] === 1 && s.events.some((e) => e.t === 'care' && e.k === 'priest'), 'le prêtre arrête le sang et panse');
+  // la recrue tend un bandage ; le brigand repère la proie qui boite
+  setNpc(s, pr, { gridX: T.x + 70 }); const mate = spawn(s, { gridX: getNpc(s, p).gridX - 1, gridY: T.y, faction: 0 }); X(mate, { follow: 1, inv: { bandage: 1 } });
+  W.markZone(s, p, 5, { cut: 2 }); s.wsn = null; s.events.length = 0; WS.stepNotice(s);
+  assert(said('mate_heal', mate) && W.marksOf(s.ext[p], {}).band[5] === 1 && !s.ext[mate].inv.bandage, 'la recrue panse son chef avec son bandage');
+  const br = spawn(s, { gridX: getNpc(s, p).gridX + 5, gridY: T.y, faction: 2, bitFlags: FL.HOSTILE }); X(br, {}); s.wsn = null; s.events.length = 0; WS.stepNotice(s);
+  assert(said('prey', br), 'le brigand repère celui qui boite');
+  // l'odeur du sang : la meute s'enhardit, on est repéré de plus loin
+  const s3 = createWorldState(3); s3.minute = 720; const h = spawn(s3, { gridX: 10, gridY: 10, bitFlags: FL.PLAYER }), wo = spawn(s3, { gridX: 14, gridY: 10, beastVar: 0, bitFlags: FL.BEAST });
+  s3.ext[wo] = { grp: 1, inv: {}, gear: {} }; s3.ext[h] = { inv: {}, gear: {} };
+  const BM = await import(SRC + 'beast_mood.js'), TH = await import(SRC + 'threat.js'), t0 = BM.beastTemper(s3, wo, getNpc(s3, wo)), r0 = TH.detectionRadius(s3, 0, false);
+  setNpc(s3, h, { injuryFlags: 32 }); assert(W.bloodScent(s3, h) === 2 && t0 === 0 && BM.beastTemper(s3, wo, getNpc(s3, wo)) === 2 && TH.detectionRadius(s3, 0, false) === r0 + 1, 'le loup seul fuit, sauf s\'il sent le sang');
+  setNpc(s3, h, { injuryFlags: 0 }); W.markZone(s3, h, 0, { blood: 2 }); assert(W.bloodScent(s3, h) === 1, 'habits trempés de sang frais'); s3.minute += 5 * 60; assert(W.bloodScent(s3, h) === 0, 'le sang séché ne sent plus');
+});
+await test('Blessures : le cœur pose les marques tout seul ; branchements (cœur, rendu, fiche, eau, prix)', async () => {
+  const W = M.wounds, C = M.combat, sc = await import(SRC + 'sim_core.js'), s = createWorldState(21); s.minute = 720;
+  const p = spawn(s, { gridX: 5, gridY: 5, bitFlags: FL.PLAYER, level: 30 }), f = spawn(s, { gridX: 6, gridY: 5, faction: 2, bitFlags: FL.HOSTILE });
+  s.ext[p] = { perks: [], traits: [], inv: {}, gear: { weapon: 'sword_iron', armor: null }, spells: {}, points: 0 }; s.ext[f] = { perks: [], traits: [], inv: {}, gear: { weapon: 'fists', armor: null }, spells: {}, points: 0 };
+  sc.installSim(s); C.enterCombat(s, p); let hit = null;
+  for (let k = 0; k < 40 && !hit; k++) { s.combat.turn = s.combat.slots.indexOf(p); s.combat.ap[s.combat.turn] = 9; C.execAction(s, p, { kind: 'attack', targetIdx: f, part: 2 }); hit = M.state.drainSimEvents(s).find((e) => e.t === 'hit' && e.d === f && e.dmg > 0); }
+  assert(hit && W.marksOf(s.ext[f], {}).cut[2] >= 1 && W.marksOf(s.ext[f], {}).blood[2] >= 1, 'un coup d\'épée en combat laisse sa marque au bras gauche');
+  // une journée : celui qui saigne trempe ses habits d'heure en heure ; l'habitant lave et recoud avec la toile du bourg
+  const sr = await src('sim_core'), mn = await src('main'), cl = await src('gfx_cloth'), hr = await src('human_rig'), gm = await src('gfx_materials'), la = await src('life_anim');
+  assert(/installWounds\(s\)/.test(sr) && /stepWounds\(s, clk\)/.test(sr) && /stepWoundsDay\(s\)/.test(sr) && !/stepWounds\(|stepWoundsDay/.test(mn), 'les pas des blessures sont dans sim_core');
+  assert(/feedWoundFx\(app, ev\)/.test(mn) && /stepWoundFx\(app, dt\)/.test(mn) && /MARK_GLSL\.albedo/.test(cl) && /flat varying float vZone/.test(M.wounds && (await src('gfx_marks'))) && /zoneAttr\(o\)/.test(hr) && /L\.mk \|\| \(L\.mk = markUniforms\(\)\)/.test(hr) && /SURFACE\.mk/.test(gm) && /limpOf\(e\)/.test(la), 'rendu branché : habits, zones par os, bêtes, boiterie');
+  assert(/priceMood\(s, i\)/.test(await src('interact_npc')) && /'wash'/.test(await src('interact_env')) && /bandageWound\(s, idx\)/.test(await src('inventory')) && /renderWounds\(b, app, idx/.test(await src('ui_sheet')), 'eau, bandage, prix, fiche');
+  const s4 = createWorldState(8); s4.minute = 59; const b = spawn(s4, { gridX: 3, gridY: 3, injuryFlags: 32 }); s4.ext[b] = { inv: {}, gear: {} }; sc.installSim(s4);
+  M.wound_life.stepWounds(s4, 1); assert(!s4.ext[b].mk, 'rien avant l\'heure'); s4.minute = 60; M.wound_life.stepWounds(s4, 1); assert(W.marksOf(s4.ext[b], {}).blood[0] === 1, 'celui qui saigne trempe ses habits');
+  const E = (await import(SRC + 'economy.js')), tn = 0, town = E.townOf(s4, tn); const fol = spawn(s4, { gridX: 4, gridY: 3, faction: 1 }); s4.ext[fol] = { inv: {}, gear: {}, town: tn, house: 1 };
+  if (town && town.g) { town.g[E.GOODS.indexOf('cloth')] = 5; W.markZone(s4, fol, 2, { tear: 2, blood: 1, cut: 2 }); s4.minute = 600; s4.day = 1; M.wound_life.stepWoundsDay(s4); const mm = W.marksOf(s4.ext[fol], {});
+    assert(!mm.blood[2] && !mm.tear[2] && mm.patch[2] && mm.band[2] && town.g[E.GOODS.indexOf('cloth')] < 5, 'l\'habitant lave, rapièce et panse avec la toile du bourg'); }
+});
+if (HAS_DOM) await test('Blessures : le programme des habits compile avec les marques, sans programme ni draw call de plus ; bête marquée', async () => {
+  const T = await import('./vendor/three.module.min.js'), GC = await import(SRC + 'gfx_cloth.js'), GK = await import(SRC + 'gfx_marks.js'), GW = await import(SRC + 'gfx_wounds.js'), GMt = await import(SRC + 'gfx_materials.js'), GS = await import(SRC + 'gfx_surface.js');
+  const cv = document.createElement('canvas'); cv.width = cv.height = 64; const rd = new T.WebGLRenderer({ canvas: cv }), errs = []; rd.debug.onShaderError = (gl, prog) => errs.push(gl.getProgramInfoLog(prog) || 'erreur');
+  const mkMan = (mk) => { const bones = ['Hips', 'Head', 'UpperArm_L', 'UpperArm_R', 'UpperLeg_L', 'UpperLeg_R'].map((n) => { const b = new T.Bone(); b.name = n; return b; }); for (let i = 1; i < 6; i++) bones[0].add(bones[i]);
+    const g = new T.BoxGeometry(0.4, 1.8, 0.3, 2, 6, 2), n = g.attributes.position.count, si = new Float32Array(n * 4), sw = new Float32Array(n * 4), rg = new Float32Array(n);
+    for (let i = 0; i < n; i++) { si[i * 4] = i % 6; sw[i * 4] = 1; } g.setAttribute('skinIndex', new T.Uint16BufferAttribute(Uint16Array.from(si), 4)); g.setAttribute('skinWeight', new T.Float32BufferAttribute(sw, 4)); g.setAttribute('_region', new T.BufferAttribute(rg, 1));
+    const m = new T.SkinnedMesh(g, GC.createClothMaterial(Array.from({ length: GC.REGIONS }, () => new T.Color(0.5, 0.4, 0.3)), new T.Vector4(), false, mk)); m.add(bones[0]); m.bind(new T.Skeleton(bones)); GK.zoneAttr(m); return m; };
+  const sc = new T.Scene(), cam = new T.PerspectiveCamera(50, 1, 0.1, 50); cam.position.set(0, 1, 5); const a = mkMan(GK.markUniforms()), b = mkMan(GK.markUniforms()); sc.add(a, b);
+  const z = a.geometry.getAttribute('_zone'); assert(z && [0, 1, 2, 3, 4, 5].every((k) => Array.from(z.array).includes(k)) && GK.zoneOfBone('LowerArm_R') === 3 && GK.zoneOfBone('Foot_L') === 4 && GK.zoneOfBone('Spine') === 0, 'zone du corps par os dominant');
+  const bw = new T.Mesh(new T.BoxGeometry(1, 0.8, 1.4), GMt.patchDarkDioramaMaterial(new T.MeshStandardMaterial(), { rimLight: true, surf: GS.surfUniform(new T.Mesh(new T.BoxGeometry(1, 1, 1)), 'fur_dark', '') })), bw2 = new T.Mesh(bw.geometry, bw.material), grp = new T.Group(); grp.add(bw); sc.add(grp, bw2);
+  rd.render(sc, cam); const p0 = rd.info.programs.length;
+  const s = createWorldState(2), i = spawn(s, { faction: 1 }), wi = spawn(s, { beastVar: 0, bitFlags: FL.BEAST }); s.ext[i] = { inv: {}, gear: {} }; s.ext[wi] = { inv: {}, gear: {} };
+  M.wounds.markZone(s, i, 3, { cut: 3, blood: 2, tear: 2 }); M.wounds.markZone(s, wi, 0, { blood: 3 });
+  const U = a.material.userData.mk = GK.markUniforms(), on = GK.markView(s, i, U); assert(on && U.uMk.value[3].x === 2 && U.uMk.value[3].y === 2 && U.uMk.value[3].z === 3 && U.uMk0.value.w === 1, 'uniformes : sang, déchirure, plaie au bras droit');
+  const kid = spawn(s, { faction: 1, ageLife: 1 }); assert(!GK.markView(s, kid, GK.markUniforms()), 'rien à peindre sur un être sans marque');
+  const app = { state: s, ctx: { entityMeshes: new Map([[wi + 1, grp]]) } }; GW.stepWoundFx(app, 1);
+  assert(bw.material !== bw2.material && bw.material.customProgramCacheKey() === bw2.material.customProgramCacheKey() && Math.abs(grp.userData.wMk.uMkB.value.x) === 3, 'bête marquée : son propre matériau, la même clé de programme');
+  rd.render(sc, cam); assert(!errs.length, 'GLSL : ' + errs.join(' | ')); assert(p0 >= 2 && rd.info.programs.length === p0, 'programmes : ' + p0 + ' -> ' + rd.info.programs.length);
+  rd.dispose();
+});
+// <<< tests blessures visibles
 const ok = results.filter((r) => r[0]).length;
 const lines = results.map((r) => (r[0] ? '✅ ' : '❌ ') + r[1] + (r[2] ? '\n   ' + r[2] : ''));
 globalThis.__RESULTS__ = { ok, total: results.length, lines };

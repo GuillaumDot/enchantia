@@ -10,6 +10,7 @@ import { cookMeal } from './crafting.js';
 import { inspectSecretSite, updateFieldGuide } from './explore.js';
 import { itemInfo } from './inventory.js';
 import { campMenu, campAct, CAMP_OPTS } from './camp.js';
+import { marksOf, washMarks } from './wounds.js';
 import { practice, XP, yieldBonus } from './practice.js'; import { D } from './disciplines.js'; import { featMeal } from './feats.js';
 
 const N = {}, OCC = 1 << 20;
@@ -78,7 +79,9 @@ function kindAt(s, x, y) {
 
 function menuFor(s, idx, k) {
   const p = getNpc(s, idx, N), need = (o) => toolFor(s, idx, o.k) === null ? { ...o, label: o.label + ' (outil requis)', need: TOOLS[o.k][1] } : o;
-  return menuRaw(p, k).map(need);
+  const m = menuRaw(p, k).map(need);
+  if (k === 'water' && marksOf(s.ext[idx]).blood.some((v) => v)) m.splice(1, 0, { k: 'wash', label: 'Laver ses habits' }); // le sang s'en va à l'eau froide (wounds.js)
+  return m;
 }
 function menuRaw(p, k) {
   if (k === 'tree') return [{ k: 'chop', label: 'Couper du bois' }];
@@ -141,6 +144,11 @@ export function useEnv(s, idx, it, opt) {
     add(e, k, q); add(e, herb, 1); fell(s, it.x, it.y, 'bush'); // l'herbe de l'herbier est enfin cueillie pour de bon (alchimie)
     const g = updateFieldGuide(s, 'herb', herb), extra = g.isNew ? ` — Herbier : ${HERB_FR[herb]} !` : `, 1 ${HERB_FR[herb].toLowerCase()}`;
     return { ok: true, text: gain({ [k]: q }) + extra, clip: 'loot_chest', loot: { [k]: q, [herb]: 1 } };
+  }
+  if (o === 'wash') { // à genoux au bord de l'eau : le sang frais part, le sang séché pâlit ; on en ressort trempé
+    const k = washMarks(s, idx); if (!k) return { ok: false, text: 'Rien à laver.' };
+    setNpc(s, idx, { cold: Math.min(255, n.cold + 25) });
+    return { ok: true, text: marksOf(e).blood.some((v) => v) ? 'Le sang séché résiste : il en reste.' : 'Tes habits sont propres, et trempés.', clip: 'loot_chest' };
   }
   if (o === 'drink') {
     setNpc(s, idx, { thirst: Math.max(0, n.thirst - 120) });

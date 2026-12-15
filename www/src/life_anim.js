@@ -6,6 +6,7 @@ import { MATH_CAPS } from './data_world.js';
 import { getNpc } from './state.js';
 import { reactOf } from './npc_react.js';
 import { beastTemper } from './beast_mood.js';
+import { limpOf } from './wounds.js';
 
 const FL = MATH_CAPS.FLAGS, T = {}, P = {}, OUT = { mood: '', pace: 1.2, clip: null };
 const PACE = { play: 0.7, patrol: 1.1, graze: 1.8, wander: 1.3, hunt: 0.8, mourn: 0.9 }; // npc_routine SPEED, en secondes par case
@@ -57,7 +58,7 @@ export function lifeMood(s, i, n, e, a) {
 export function applyLifeAnim(s, i, n, u, a, clip) {
   const e = s.ext && s.ext[i], o = lifeMood(s, i, n, e, a);
   if (o.mood === 'chase' && u.mood !== 'chase' && u.beast && !(n.beastVar & 3) && !(e && e.lead >= 0)) u.howl = 1.8; // le chef de meute hurle en lançant la chasse
-  u.mood = o.mood; u.pace = o.pace; u.hurt = o.mood === 'hurt';
+  u.mood = o.mood; u.pace = o.pace; u.hurt = o.mood === 'hurt' || limpOf(e); // une jambe entaillée fait boiter (wounds.js)
   return o.clip || clip;
 }
 

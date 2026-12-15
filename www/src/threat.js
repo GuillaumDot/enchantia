@@ -7,6 +7,7 @@ import { getNpc, setNpc } from './state.js';
 import { enterCombat } from './combat.js';
 import { isCalm } from './interact_beast.js';
 import { beastTemper } from './beast_mood.js';
+import { bloodScent } from './wounds.js';
 import { isFeud, inParty } from './relations.js';
 
 const FL = MATH_CAPS.FLAGS, N = {}, P = {}, O = {};
@@ -22,7 +23,7 @@ export const isThreat = (n, s, i) => !(s && isCalm(s, i)) && !!(n.bitFlags & FL.
 // Rayon de détection effectif : posture, nuit (-1), course (+2), neige sous les pieds (-1), bourse qui tinte (+1).
 export function detectionRadius(s, posture = 0, sprint = false) {
   const night = s.minute < 6 * 60 || s.minute >= 21 * 60;
-  return Math.max(1, SIGHT[posture % 3] - (night ? 1 : 0) + (sprint ? 2 : 0) - (s.wt && s.wt.hush && !sprint ? 1 : 0) + (s.wt && s.wt.jingle ? 1 : 0)); // la neige étouffe les pas (tracks.js), une bourse lourde tinte (money.js)
+  return Math.max(1, SIGHT[posture % 3] - (night ? 1 : 0) + (sprint ? 2 : 0) - (s.wt && s.wt.hush && !sprint ? 1 : 0) + (s.wt && s.wt.jingle ? 1 : 0) + (bloodScent(s, s.playerIdx) >> 1)); // la neige étouffe les pas (tracks.js), une bourse lourde tinte (money.js), le sang se sent (wounds.js)
 }
 
 // Portée d'engagement d'une menace : arc / fronde tirent à distance, le reste doit venir au contact.
