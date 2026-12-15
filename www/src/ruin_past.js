@@ -12,7 +12,9 @@ export const NEED = Object.freeze({ BURY: 0, PRAY: 1, AVENGE: 2, ATONE: 3 }); //
 export const GHOST_FR = Object.freeze(['Âme en peine', 'Revenant', 'Pleureuse', 'Gardien']);
 const GM = ['Aubry', 'Baudouin', 'Clovis', 'Eudes', 'Foulques', 'Gautier', 'Herbert', 'Josselin', 'Lambert', 'Odon', 'Pépin', 'Raoul', 'Sigebert', 'Thierry', 'Ulric', 'Yves', 'Garin', 'Renaud'];
 const GF = ['Adélaïde', 'Bathilde', 'Cunégonde', 'Douce', 'Emma', 'Gisèle', 'Hildegarde', 'Jehanne', 'Oda', 'Pétronille', 'Radegonde', 'Sancie', 'Ursule', 'Yseult', 'Béatrix', 'Alix', 'Ide', 'Mélisende'];
-const FAM = ['Fauvel', 'Brisepierre', 'Lenoir', 'Chauvin', 'Roussel', 'Garnier', 'Pelletier', 'Massé', 'Boucher', 'Vilain', 'Coustel', 'Hardouin', 'Tranchant', 'Malet'];
+const FAM = ['Fauvel', 'Brisepierre', 'Lenoir', 'Chauvin', 'Roussel', 'Garnier', 'Pelletier', 'Massé', 'Boucher', 'Vilain', 'Coustel', 'Hardouin', 'Tranchant', 'Malet',
+  'Corbin', 'Aubert', 'Grimaud', 'Lebrun', 'Morin', 'Paumier', 'Rigaud', 'Thibault', 'Vautrin', 'Bastard'];
+const EXTRA = [' le Haut', ' le Bas', ' des Bois', ' du Val', ' la Vieille', ' des Combes']; // deux ruines du même nom : on les distingue
 const DOM = ['Montfroid', 'Aigremont', 'Clairval', 'Hautbois', 'Vaux-Sombre', 'Pierrelaye', 'Combe-Noire', 'Valfeuille'];
 const VEIN = ['la Veine-Grise', 'Puits-Noir', 'Roche-Fendue', 'la Taupe', 'Creux-Saint-Éloi'];
 const EPI = ['le Borgne', 'Main-Rouge', 'le Roux', 'Sans-Terre', 'Brise-Fer', 'la Balafre'];
@@ -58,8 +60,10 @@ function culpritOf(kind, fall, z, bio, x, y, ago, h) {
 
 // Histoire complète d'une ruine. f : curiosité FEAT.RUIN, ou lieu nommé { x, y, kind, fall, name, key, z }.
 export function pastOf(seed, f) {
-  if (seed !== cseed) { cache.clear(); cseed = seed; all = null; }
-  const id = f.key ? 's' + f.key : 'f' + f.id; let p = cache.get(id); if (p) return p;
+  const id = f.key ? 's' + f.key : 'f' + f.id; ruinList(seed); return cache.get(id) || make(seed, f, id);
+}
+function make(seed, f, id, taken) {
+  let p;
   const h = (f.h >>> 0) || (hash2D(f.x, f.y, seed ^ 0x5e1) >>> 0), z = f.z | 0, kind = f.key ? f.kind : ruinKind(f), fall = f.key ? f.fall : ruinFall(f);
   const ago = fall === FALL.WAR && z >= 5 ? 8 + (h >>> 3) % 23 : fall === FALL.BEAST && z >= 4 ? 2 + (h >>> 3) % 14 : 6 + (h >>> 3) % 130;
   const R = ROLES[kind], nf = kind === RUIN.HAMLET ? 5 + (h >>> 7) % 3 : kind === RUIN.FARM ? 3 + (h >>> 7) % 2 : kind === RUIN.CHAPEL ? 2 + (h >>> 7) % 2 : 4 + (h >>> 7) % 3;
@@ -67,11 +71,15 @@ export function pastOf(seed, f) {
   for (let i = 0; i < nf; i++) {
     const r = R[i % R.length], sx = r[1], u = hu(h, i, 59);
     const fate = VIOLENT[fall] ? (u < 0.72 ? 1 : u < 0.9 ? 0 : 3) : fall === FALL.COLLAPSE ? (r[1] === 0 && u < 0.7 ? 1 : 0) : u < 0.6 ? 2 : 0;
-    folk.push({ n: (sx ? pick(GF, h, i, 61) : pick(GM, h, i, 67)) + (kind <= RUIN.FARM ? ' ' + fam : ''), sx, role: r[0], age: 14 + ((h >>> i) + i * 13) % 50, fate });
+    let fn = '';
+    for (let k = 0; k < 8 && (!fn || folk.some((q) => q.n.startsWith(fn + ' ') || q.n === fn)); k++) fn = sx ? pick(GF, h, i + k * 17, 61) : pick(GM, h, i + k * 17, 67); // deux voisins ne portent pas le même prénom
+    folk.push({ n: fn + (kind <= RUIN.FARM ? ' ' + fam : ''), sx, role: r[0], age: 14 + ((h >>> i) + i * 13) % 50, fate });
   }
   const cul = culpritOf(kind, fall, z, f.bio | 0, f.x, f.y, ago, h), sp = f.key ? { door: [f.x, f.y + 2], heart: [f.x, f.y], cache: [f.x + 1, f.y], remains: [f.x - 1, f.y + 2] } : ruinSpots(f);
-  const name = f.name || [() => 'Hameau des ' + fam, () => 'Ferme ' + fam, () => 'Chapelle Saint-' + pick(GM, h, 7, 71), () => 'Tour de ' + pick(GM, h, 8, 73),
+  let name = f.name || [() => 'Hameau des ' + fam, () => 'Ferme ' + fam, () => 'Chapelle Saint-' + pick(GM, h, 7, 71), () => 'Tour de ' + pick(GM, h, 8, 73),
     () => 'Domaine de ' + pick(DOM, h, 9, 79), () => 'Mine de ' + pick(VEIN, h, 10, 83), () => 'Fort', () => 'Champ'][kind]();
+  for (let j = 0; taken && taken.has(name) && j < EXTRA.length; j++) if (!taken.has(name + EXTRA[(h + j) % EXTRA.length])) name += EXTRA[(h + j) % EXTRA.length];
+  if (taken) taken.add(name);
   const dead = folk.filter((q) => q.fate === 1 || q.fate === 2), ghosts = [], gk = kind === RUIN.FIELD || ((kind === RUIN.TOWER || kind === RUIN.MANOR || kind === RUIN.FORT) && fall === FALL.WAR) ? GHOST_KIND.WARDEN
     : fall === FALL.PLAGUE ? GHOST_KIND.WAILING : VIOLENT[fall] && fall !== FALL.BEAST ? GHOST_KIND.REVENANT : GHOST_KIND.LOST;
   const nG = ago > 90 ? (gk === GHOST_KIND.WARDEN ? 1 : 0) : Math.min(GHN[fall], dead.length);
@@ -93,9 +101,10 @@ const NAMED = { vieuxguet: [RUIN.FORT, FALL.WAR], steles: [RUIN.FIELD, FALL.WAR]
 export function ruinList(seed) {
   if (seed !== cseed) { cache.clear(); cseed = seed; all = null; }
   if (all) return all;
-  all = featsIn(seed, -720, -720, 720, 720, []).filter((f) => f.k === FEAT.RUIN).map((f) => pastOf(seed, f));
-  for (const t of SITES) if (NAMED[t.key]) all.push(pastOf(seed, { key: t.key, x: t.x, y: t.y, r: t.r, z: t.zone | 0, kind: NAMED[t.key][0], fall: NAMED[t.key][1], name: t.name }));
-  return all;
+  const taken = new Set(SITES.map((t) => t.name)), L = [];
+  for (const f of featsIn(seed, -720, -720, 720, 720, [])) if (f.k === FEAT.RUIN) L.push(make(seed, f, 'f' + f.id, taken));
+  for (const t of SITES) if (NAMED[t.key]) L.push(make(seed, { key: t.key, x: t.x, y: t.y, r: t.r, z: t.zone | 0, kind: NAMED[t.key][0], fall: NAMED[t.key][1], name: t.name }, 's' + t.key));
+  return (all = L);
 }
 export const ruinById = (seed, id) => ruinList(seed).find((p) => p.id === id) || null;
 export function ruinAt(seed, x, y) { // ruine qui couvre la case (x, y), ou null
