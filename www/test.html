@@ -20,7 +20,7 @@ const SRC = './src/';
 const CORE = ['state', 'biome', 'biome_feat', 'settle_feat', 'settle_camps', 'grid', 'data_world', 'data_gear', 'progression', 'combat', 'crafting', 'building', 'ecology', 'domain', 'explore', 'family', 'locations', 'life', 'settlement', 'settle_grid', 'settle_dress', 'settle_sites', 'settle_plan', 'settle_urban', 'town_life', 'town_solid', 'interiors', 'doors', 'collide', 'crowd', 'road_marks'];
 const ALL = [...CORE, 'room_use', 'gfx_interior', 'gfx_town', 'gfx_road_marks', 'gfx_feat', 'main', 'sim_worker', 'lan', 'save', 'native_bridge', 'render3d', 'anim3d', 'ui_hud', 'ui_menus', 'ui_views', 'bridge_pvp',
   'gfx_textures', 'gfx_materials', 'gfx_lighting', 'gfx_postfx', 'gfx_camera', 'gfx_cam_follow', 'gfx_title', 'gfx_props', 'asset_manifest', 'vfx3d', 'vfx_physics', 'vfx_text', 'fx_router', 'anim_blend', 'beast_gait', 'life_anim', 'gfx_decor', 'audio', 'gfx_perf', 'input_move', 'gameplay', 'npc_look', 'gfx_human', 'gfx_flora', 'gfx_flora_bake', 'gfx_atmos', 'audio_amb', 'human_rig', 'human_anim', 'combat_flow', 'ui_combat', 'combat_guard', 'gfx_fire', 'interact', 'interact_fx', 'ui_dialog', 'loco', 'inventory', 'ui_inventory', 'ui_icons', 'craft_book', 'ui_craft', 'npc_routine', 'npc_barks', 'npc_life', 'map_data', 'ui_map', 'ui_compass', 'ui_inv_doll', 'ui_inv_drag', 'interact_env', 'camp', 'loot', 'ui_loot', 'interact_npc', 'interact_beast', 'tap_pick', 'human_pose', 'beast_quad', 'threat', 'threat_fx', 'ui_attack', 'squad', 'ui_squad', 'npc_path', 'wild_life', 'signpost',
-  'herd', 'beast_still', 'rig_child', 'gfx_build', 'vfx_weather', 'ui_status', 'quest_fx', 'audio_loc', 'audio_weather', 'audio_fx', 'quest_data', 'quests', 'ui_quests', 'ui_icons_gear', 'ui_icons_goods', 'ui_sheet', 'beast_mood', 'eco_hunt', 'needs', 'npc_bonds', 'npc_react', 'life_fx', 'audio_synth', 'audio_synth_fx', 'audio_life', 'audio_events', 'gfx_grade', 'combat_env', 'combat_ai', 'ui_tactics', 'relations', 'fight_ai', 'hero_start', 'ui_create'];
+  'herd', 'beast_still', 'rig_child', 'gfx_build', 'vfx_weather', 'ui_status', 'quest_fx', 'audio_loc', 'audio_weather', 'audio_fx', 'quest_data', 'quests', 'ui_quests', 'ui_icons_gear', 'ui_icons_goods', 'ui_sheet', 'beast_mood', 'eco_hunt', 'needs', 'npc_bonds', 'npc_react', 'life_fx', 'audio_synth', 'audio_synth_fx', 'audio_life', 'audio_events', 'gfx_grade', 'combat_env', 'combat_ai', 'ui_tactics', 'relations', 'fight_ai', 'hero_start', 'ui_create', 'sim_core', 'gfx_passes'];
 const EXPORTS = {
   main: 'appState startGame resumeFromSleep pauseGpuForMenu', sim_worker: 'genMacroWorld stepOffscreenLod1',
   state: 'createWorldState getNpc setNpc dispatchIntent getRenderSnapshot drainSimEvents recordWeaponUse recordSpellUse createPrng hash2D nextItemUid NPC_STRIDE_64',
@@ -91,6 +91,8 @@ const EXPORTS = {
   npc_bonds: 'DEEDS TONE opinionOf addOpinion toneOf deedOfDeath witness bondOf townOpinion stepBondsDay greetGift', life_fx: 'lifeToast deedText feedLifeFx',
   audio_synth: 'synthKit SYNTH playSynth', audio_synth_fx: 'FX_SYNTH', audio_life: 'footstepOf humanPitch lifeSound stepLifeAudio', audio_events: 'useSound equipSound craftSound feedSoundEvents interactSound stepSoundPoll wireSoundEvents',
   squad: 'ORDERS STANCES isMate mates orderOf stanceOf selected toggleSelect canAttack giveOrder setStance stepSquad squadPlan', ui_squad: 'openSquad render squadTap squadSelect updateSquadHud',
+  sim_core: 'SIM populateWorld simDay simTick worldHash worldCheck',
+  gfx_passes: 'createXray sleepWhenHidden drawPasses',
 };
 const HAS_DOM = typeof document !== 'undefined' && !globalThis.__NODE__;
 const results = [];
@@ -1257,6 +1259,23 @@ await test('Relations : camps, garde alliée, gibier qui fuit, déroute, rancune
   assert(!s.combat && g <= 6 && s.ext[b5].calm > s.tick, 'emmuré, il renonce : pas de combat sans fin (' + g + ' tours)');
   const sv = await M.save.saveLocalTlv(mk(61)); const s9 = mk(61); const gg = man(s9, 2, 2, { cls: 0, feud: 7 }); const sv2 = await M.save.saveLocalTlv(s9), bk = await M.save.loadLocalTlv(sv2.bytes);
   assert(bk.ext[gg].feud === 7 && sv.bytes.length > 0, 'rancune sauvegardée (format v21 inchangé)');
+});
+// ── Vision mobile : cœur headless, ouverture, lecture du monde, pouces, fluidité ─────────────────────────────────────────
+await test('Cœur headless : frontière étanche, monde complet déterministe, le jeu exécute le même pas que les tests', async () => {
+  const seen = new Set(), walk = async (m) => { if (seen.has(m)) return; seen.add(m); const t = await src(m);
+    assert(!/three\.module|document\.|window\.|AudioContext|localStorage|navigator\.|requestAnimationFrame|Math\.random/.test(t), m + ' sort du cœur (Three / DOM / audio)');
+    for (const x of t.matchAll(/from\s+['"]\.\/(\w+)\.js['"]/g)) await walk(x[1]); };
+  await walk('sim_core'); assert(seen.size > 40 && seen.has('npc_routine') && seen.has('save') && !seen.has('render3d') && !seen.has('ui_hud'), 'fermeture des imports : ' + seen.size);
+  const main = await src('main'); assert(/simTick\(app\.state\)/.test(main) && /populateWorld\(s, hero\)/.test(main) && !/stepNpcRoutines\(s\)|stepDayEcology|stepNeeds/.test(main), 'main.js délègue au cœur');
+  const C = await import(SRC + 'sim_core.js'), mk = () => { const s = createWorldState(4242); M.collide.installCollide(s, M.grid.getCell); C.populateWorld(s, { name: 'Veilleur' }); return s; };
+  const a = mk(), b = mk(); assert(a.npcCount > 250 && a.npcCount <= C.SIM.NPC_MAX && C.worldHash(a) === C.worldHash(b), 'création identique : ' + a.npcCount);
+  let ev = 0; for (let t = 0; t < 1200; t++) { C.simTick(a); C.simTick(b); ev += M.state.drainSimEvents(a).length; M.state.drainSimEvents(b); } // 2 heures de jeu
+  assert(C.worldHash(a) === C.worldHash(b) && a.minute === b.minute, 'deux mondes de même graine restent identiques');
+  assert(C.worldCheck(a) === '', C.worldCheck(a)); assert(a.tick === 1200 && C.SIM.TICKS_PER_DAY === 14400, 'horloge');
+  const c = mk(); c.minute = 1438; c.sub = 0; let day = 0; for (let t = 0; t < 40 && !day; t++) if (C.simTick(c) === 2) day = c.day; // minuit : simDay appliqué par le pas
+  assert(day === 2 && C.worldCheck(c) === '', 'passage du jour dans le pas');
+  const r = await M.save.saveLocalTlv(a); assert(r.size < C.SIM.SAVE_MAX, 'sauvegarde ' + r.size);
+  setNpc(a, 3, { maxHp: 0 }); assert(/PV/.test(C.worldCheck(a)), 'worldCheck voit un état corrompu');
 });
 const ok = results.filter((r) => r[0]).length;
 const lines = results.map((r) => (r[0] ? '✅ ' : '❌ ') + r[1] + (r[2] ? '\n   ' + r[2] : ''));

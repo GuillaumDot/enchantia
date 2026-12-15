@@ -10,7 +10,7 @@ const POSTURES = ['Debout', 'Accroupi', 'Couché'], POSTURE_ICON = ['icon_wait_v
 const PARTS = ['Torse', 'Tête', 'Bras G', 'Bras D', 'Jambe G', 'Jambe D'], PART_ICON = ['torso', 'head', 'arm', 'arm', 'leg', 'leg'];
 const MENU = [['map', 'Carte', 'icon_map_v3'], ['craft', 'Atelier', 'icon_craft'], ['book', 'Livre', 'icon_book']]; // tiroir « Menu » ; Sac reste visible
 const NEEDS = [['hunger', 'Faim'], ['thirst', 'Soif'], ['cold', 'Froid'], ['fatigue', 'Fatigue']]; // icônes ui_need_<clé>.webp
-const ico = (name) => `url(./ui/${name}.webp)`;
+const ico = (name) => `url(./ui/${name}.webp)`, HERO = {};
 const iconBtn = (parent, cls, icon, label) => { const b = el('button', 'hud-ib ' + cls, parent); b.style.setProperty('--ico', ico(icon)); if (label) el('span', 'hud-ib-l', b, label); b.setAttribute('aria-label', label || cls); return b; };
 
 export function initHud(root, h = {}) {
@@ -99,7 +99,7 @@ function setFlag(hud, key, node, cls, on) { if (hud.last[key] !== on) { hud.last
 
 export function updateHud(hud, v) {
   updateCompass(hud.cmp, v); hud.bearing = v.bearing || 0;
-  setText(hud, 'clock', hud.clock, `J${v.day} ${String((v.minute / 60) | 0).padStart(2, '0')}:${String(v.minute % 60).padStart(2, '0')} ${v.weather || ''}`);
+  const ck = v.day * 1440 + v.minute; if (hud.ck !== ck || hud.wx !== v.weather) { hud.ck = ck; hud.wx = v.weather; hud.clock.textContent = `J${v.day} ${String((v.minute / 60) | 0).padStart(2, '0')}:${String(v.minute % 60).padStart(2, '0')} ${v.weather || ''}`; } // texte refait à la minute, pas à l'image
   const noise = Math.min(5, v.noise | 0);
   if (hud.last.noise !== noise) { hud.last.noise = noise; hud.noise.classList.toggle('on', noise > 0); [...hud.noise.children].forEach((c, i) => c.classList.toggle('on', i < noise)); }
   (v.party || []).forEach((m, i) => {
@@ -116,7 +116,7 @@ export function updateHud(hud, v) {
   if (hud.last.ap !== ap) { hud.last.ap = ap; hud.apPips.forEach((pip, i) => pip.classList.toggle('on', i < ap)); }
   const fight = !!v.inCombat;
   const list = fight ? (v.actions || []) : []; // hors combat, les menus sont en haut à droite
-  const key = list.map((a) => a.key + a.ap + a.label + (a.off ? 0 : 1)).join();
+  const key = list.length ? list.map((a) => a.key + a.ap + a.label + (a.off ? 0 : 1)).join() : '';
   if (hud.last.actions !== key) {
     hud.last.actions = key; hud.actionList = list;
     hud.actionBtns.forEach((b, i) => {
@@ -133,13 +133,13 @@ export function updateHud(hud, v) {
 
 function heroStats(hud, s) {
   if (s.playerIdx < 0) return;
-  const n = getNpc(s, s.playerIdx);
+  const n = getNpc(s, s.playerIdx, HERO);
   setText(hud, 'lvl', hud.level, String(n.level | 0 || 1));
   const sta = Math.max(0, 100 - Math.round((n.fatigue | 0) / 2.55)) + '%';
   if (hud.last.sta !== sta) { hud.last.sta = sta; hud.stamina.style.width = sta; }
   NEEDS.forEach(([k], i) => { const lvl = (n[k] | 0) > 190 ? 2 : (n[k] | 0) > 128 ? 1 : 0; if (hud.last['nd' + i] !== lvl) { hud.last['nd' + i] = lvl; hud.needIcons[i].className = ['', 'warn', 'crit'][lvl]; } });
   const now = performance.now(); // mini-carte : 4 redessins / s (cône du regard caméra)
-  if (now - hud.mapT > 250 && renderCharcoalMap.mini) { hud.mapT = now; setFlag(hud, 'mates', hud.root, 'has-mates', Object.values(s.ext || {}).some((e) => e && e.follow)); // Ordres : seulement avec des recrues
+  if (now - hud.mapT > 250 && renderCharcoalMap.mini) { hud.mapT = now; let mate = false; for (const k in s.ext) if (s.ext[k] && s.ext[k].follow) { mate = true; break; } setFlag(hud, 'mates', hud.root, 'has-mates', mate); // Ordres : seulement avec des recrues
     drawMiniOverlay(renderCharcoalMap.mini(hud.minimap, s, n), s, n, hud.bearing); hud.mmDir.style.rotate = hud.bearing.toFixed(3) + 'rad'; }
 }
 

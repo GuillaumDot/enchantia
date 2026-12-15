@@ -4,7 +4,7 @@ import { MATH_CAPS, I18N } from './data_world.js';
 import { createWorldState, getNpc, setNpc, getRenderSnapshot, drainSimEvents } from './state.js';
 import { getCell } from './grid.js';
 import { initRenderer, renderFrame, syncChunks, setQualityTier, bindContextRecovery } from './render3d.js';
-import { openTitle } from './ui_create.js'; import { startLife } from './hero_start.js';
+import { openTitle } from './ui_create.js'; import { populateWorld, simDay, simTick } from './sim_core.js';
 import { buildEntityMesh, playAction, playWakeUp } from './anim3d.js';
 import { routeFxEvents } from './fx_router.js';
 import { stepMoveInput } from './input_move.js'; import { handleTap, stepTapAct } from './tap_pick.js';
@@ -13,18 +13,15 @@ import { initHud, updateHud, setTouchOffset } from './ui_hud.js';
 import { openWindow } from './ui_menus.js';
 import { execAction, endTurn, undoMove } from './combat.js'; import { stepCombatFlow, feedCombatEvents, myTurn } from './combat_flow.js'; import { doAttack, doUse } from './ui_attack.js'; import { combatActions, doTactic } from './ui_tactics.js';
 import { useEnv } from './interact_env.js';
-import { stepDayEcology, stepSpoilage, stepAging } from './ecology.js';
-import { stepDomains } from './domain.js';
-import { revealFog } from './explore.js'; import { stepNpcRoutines } from './npc_routine.js'; import { stepCompanions } from './interact_beast.js';
-import { stepLocations } from './locations.js'; import { populateTowns } from './town_life.js'; import { populateWild } from './wild_life.js'; import { populateHerds, beastKind } from './herd.js';
-import { stepClockAndWeather, stepAmbientLife, stepDemography, stepEvents, stepCoinValve, stepCorpseCleanup } from './life.js';
-import { stepNeeds } from './needs.js'; import { stepEcoHunt } from './eco_hunt.js'; import { stepReactions } from './npc_react.js'; import { stepBondsDay } from './npc_bonds.js'; import { feedLifeFx } from './life_fx.js'; import { feedDecorFx } from './gfx_decor.js';
-import { stepChildrenGrowth } from './family.js'; import { openSquad, squadSelect, updateSquadHud } from './ui_squad.js';
+import { revealFog } from './explore.js'; import { stepNpcRoutines } from './npc_routine.js';
+import { beastKind } from './herd.js';
+import { feedLifeFx } from './life_fx.js'; import { feedDecorFx } from './gfx_decor.js';
+import { openSquad, squadSelect, updateSquadHud } from './ui_squad.js';
 import { saveLocalTlv, loadLocalTlv, exportSaveFile, importSaveFile, resetCampaign, handleSuccession } from './save.js';
 import { hapticTap, unlockAudio, resolveSoundAsset, requestPersistentStorage, lockLandscape, deleteCloudAccount } from './native_bridge.js';
 
 const FL = MATH_CAPS.FLAGS, T = I18N.fr, PARTY = [{}, {}, {}, {}], VIEW = { party: PARTY, actions: [], ap: 10 }, N = {};
-export const appState = { state: null, ctx: null, hud: null, worker: null, running: false, gpuPaused: false, hitstop: 0, last: 0, acc: 0, lod: 0, move: null, shake: 0 };
+export const appState = { state: null, ctx: null, hud: null, worker: null, running: false, gpuPaused: false, hitstop: 0, last: 0, acc: 0, lod: 0, move: null, shake: 0, hudN: 0 };
 const $ = (id) => document.getElementById(id);
 
 function crashGuard() { // GlobalCrashGuard
@@ -40,14 +37,6 @@ function crashGuard() { // GlobalCrashGuard
   };
   window.addEventListener('error', (e) => { if (e.message || e.error) onErr(e.message || e.error, e.error && e.error.stack); });
   window.addEventListener('unhandledrejection', (e) => { const r = e.reason; onErr(r && r.message ? r.name + ': ' + r.message : r, r && r.stack); });
-}
-
-function populate(s, hero) {
-  const p = startLife(s, hero), sp = s.start; // vagabond : strict minimum, départ tiré par la graine en zone 1 (hero_start.js)
-  populateTowns(s); // habitants des villes, villages et hameaux (settlement.js)
-  populateWild(s, sp.x, sp.y); // meutes, hardes, ours, camps de brigands et de chasseurs (wild_life.js)
-  populateHerds(s, sp.x, sp.y); // bétail des fermes + repaire du wyrm (herd.js)
-  return p;
 }
 
 function buildMeshes(app) {
@@ -77,20 +66,8 @@ function onEvents(app) {
   }
 }
 
-function newDay(s) {
-  stepDayEcology(s); stepSpoilage(s); stepAging(s); stepDomains(s); stepLocations(s); stepDemography(s);
-  stepEvents(s); stepCoinValve(s); stepCorpseCleanup(s); stepChildrenGrowth(s); useEnv.regrow(s); stepBondsDay(s); populateHerds.breed(s);
-  saveLocalTlv(s).catch(() => {});
-}
-
-function simStep(app) {
-  const s = app.state;
-  s.tick++;
-  const clk = stepClockAndWeather.tick(s); // 1 min de jeu = 1 s réelle
-  if (clk === 2) newDay(s);
-  if (clk && s.minute % 10 === 0) stepAmbientLife(s, 10); stepNeeds.clock(s, clk); // besoins : faim, repas, moral (needs.js)
-  stepReactions(s); stepEcoHunt(s); stepNpcRoutines(s); stepCompanions(s); // réactions au danger, chasse et fuite des bêtes, routines PNJ, compagnons
-}
+const newDay = (s) => { simDay(s); saveLocalTlv(s).catch(() => {}); }; // nuit dormie au feu : même passage de jour que minuit (sim_core.js)
+const simStep = (app) => { if (simTick(app.state) === 2) saveLocalTlv(app.state).catch(() => {}); }; // un pas de 100 ms du cœur headless
 
 function frame(t) {
   const app = appState;
@@ -111,16 +88,16 @@ function frame(t) {
   hudView(app, p);
 }
 
-function hudView(app, p) {
-  const s = app.state, cb = s.combat;
-  PARTY[0].name = openWindow.heroName(p, s); PARTY[0].hp = p.hp; PARTY[0].maxHp = p.maxHp; PARTY[0].selected = true;
-  Object.assign(VIEW, { s, day: s.day, minute: s.minute, weather: ['☀', '🌫', '🌧', '⛈', '❄'][s.weather], bearing: -((app.ctx && app.ctx.rotA) || 0), noise: (p.fatigue >> 6) + (cb ? 2 : 0), inCombat: !!cb,
-    ap: cb ? cb.ap[cb.slots.indexOf(s.playerIdx)] : 10, hint: s.tick < 600 ? s.settings.hint || T.hint_first : '' });
-  VIEW.actions = cb ? combatActions(app) : IDLE; // arc contextuel : pousser, parade, pierre, soins, porte (ui_tactics.js)
-  updateSquadHud(app, PARTY); // recrues dans l'équipe + badge d'ordre
-  updateHud(app.hud, VIEW);
+function hudView(app, p) { // par image, sans allocation : VIEW et PARTY sont réutilisés, l'escouade est relue 5 fois par seconde
+  const s = app.state, cb = s.combat, V = VIEW, me = PARTY[0];
+  me.name = openWindow.heroName(p, s); me.hp = p.hp; me.maxHp = p.maxHp; me.selected = true;
+  V.s = s; V.day = s.day; V.minute = s.minute; V.weather = WEATHER[s.weather]; V.bearing = -((app.ctx && app.ctx.rotA) || 0); V.noise = (p.fatigue >> 6) + (cb ? 2 : 0); V.inCombat = !!cb;
+  V.ap = cb ? cb.ap[cb.slots.indexOf(s.playerIdx)] : 10; V.hint = s.tick < 600 ? s.settings.hint || T.hint_first : '';
+  V.actions = cb ? combatActions(app) : IDLE; // arc contextuel : pousser, parade, pierre, soins, porte (ui_tactics.js)
+  if ((app.hudN = (app.hudN + 1) % 12) === 1) updateSquadHud(app, PARTY); // recrues dans l'équipe + badge d'ordre
+  updateHud(app.hud, V);
 }
-const IDLE = [{ key: 'map', label: 'Carte', ap: 0 }, { key: 'craft', label: 'Atelier', ap: 0 }, { key: 'book', label: 'Livre', ap: 0 }];
+const IDLE = [{ key: 'map', label: 'Carte', ap: 0 }, { key: 'craft', label: 'Atelier', ap: 0 }, { key: 'book', label: 'Livre', ap: 0 }], WEATHER = ['☀', '🌫', '🌧', '⛈', '❄'];
 
 export function pauseGpuForMenu(on) { appState.gpuPaused = !!on; if (!on) appState.last = performance.now(); return appState.gpuPaused; }
 
@@ -136,7 +113,7 @@ export async function startGame(mode = 'new', hero = null) {
   let s = mode === 'resume' ? await loadLocalTlv() : null;
   const fresh = !s; if (fresh) s = createWorldState((Date.now() ^ 0x5eed) >>> 0); // graine seule source d'aléa, puis Mulberry32
   installCollide(s, getCell); // s.blocked : décor solide + êtres vivants + coins (collide.js)
-  if (fresh) populate(s, hero); // après s.blocked : personne ne naît dans un mur ni dans une maison
+  if (fresh) populateWorld(s, hero); // après s.blocked : personne ne naît dans un mur ni dans une maison
   s.handlers.act = (st, it) => execAction(st, it.idx, it.act);
   app.state = s;
   app.ctx = initRenderer($('game'), { tier: s.settings.tier });
