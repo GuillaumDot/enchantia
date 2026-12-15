@@ -155,6 +155,12 @@ ALL.push('gfx_cloth', 'gfx_surface'); Object.assign(EXPORTS, { gfx_cloth: 'REGIO
     anim_live: 'playGesture feedAnimFx stepAnimLive',
     cart_rig: 'cartKey swapCart stepCart' }); }
 // <<< animations
+// >>> ruines et fantômes (ruin_plan, ruin_past, ghosts) : listes ajoutées à part, pour ne pas heurter les lignes partagées
+{ const P = ['ruin_plan'];
+  CORE.push(...P); ALL.push(...P);
+  Object.assign(EXPORTS, {
+    ruin_plan: 'RUIN FALL VIOLENT ruinKind ruinFall toLocal toWorld planAt ruinCode ruinSpots ruinProps' }); }
+// <<< ruines et fantômes
 const assert = (c, m) => { if (!c) throw new Error(m || 'assertion'); };
 async function test(name, fn) { try { await fn(); results.push([true, name]); } catch (e) { results.push([false, name, e && (e.stack || e.message) || String(e)]); } }
 const src = (m) => (globalThis.__readSrc ? globalThis.__readSrc(m) : fetch(SRC + m + '.js').then((r) => r.text()));
@@ -1063,7 +1069,7 @@ await test('Grand monde : 10 biomes, curiosités naturelles, bourgs des 4 régio
   for (const f of fs) { assert(!T.townCell(f.x, f.y) && F.featAt(5, f.x, f.y) === f && F.featProps(f).length >= 0, 'curiosité hors des bourgs');
     if (f.k === F.FEAT.POND) assert((cell(f.x, f.y) & 15) === 4 && ring(f, (x, y) => (cell(x, y) & 15) === 4) >= 20, 'étang en eau');
     if (f.k === F.FEAT.STONES) assert(ring(f, (x, y) => occ(x, y) && ((cell(x, y) >> 10) & 3) === 3) >= 6 && F.featProps(f).filter((p) => p.k === 'pillar_broken').length === 7, 'pierres levées bloquantes');
-    if (f.k === F.FEAT.RUIN) assert(ring(f, (x, y) => F.featCode(f, x, y, 0.5) === F.FC.WALL && occ(x, y)) >= 8 && !occ(f.x, f.y + 2) && !occ(f.x + 1, f.y + 1), 'ruine : murs + porte + dallage libre');
+    if (f.k === F.FEAT.RUIN) { const sp = M.ruin_plan.ruinSpots(f); assert(ring(f, (x, y) => F.featCode(f, x, y, 0.5) === F.FC.WALL && occ(x, y)) >= 4 && !occ(sp.door[0], sp.door[1]) && !occ(sp.cache[0], sp.cache[1]), 'ruine : murs + porte + dallage libre'); }
     if (f.k === F.FEAT.GLADE) assert(ring(f, (x, y) => Math.hypot(x - f.x, y - f.y) < f.r * 0.7 && ((cell(x, y) >> 10) & 3) === 2) === 0, 'clairière sans arbre'); }
   const towns = T.SETTLEMENTS, live = towns.filter((t) => t.kind !== 'cross');
   assert(towns.length >= 13 && new Set(towns.map((t) => t.zone)).size === 4 && new Set(live.map((t) => t.style || 'z1')).size >= 4, 'bourgs des 4 régions, 4 architectures');
