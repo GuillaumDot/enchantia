@@ -47,11 +47,11 @@ export function shotPose(k, a, b, side, u, out = {}) {
     case 'champ': // par-dessus l'épaule du héros : le visage du PNJ au-dessus du bandeau de dialogue
       ty = b.y + b.h; yaw = yAB + PI + sd * 0.52; d = gap + 2.1 - 0.3 * e; el = 0.1 + 0.03 * e; fov = gap > 6 ? Math.max(12, 34 * 8 / (gap + 2)) : 34; break;
     case 'deux': // plan à deux, de profil, qui glisse doucement
-      tx = mx; tz = mz; ty = my + Math.max(a.h, b.h) * 0.92; yaw = yAB + sd * (HALF - 0.28 + 0.14 * e); d = gap * 1.25 + 2.9; el = 0.1; fov = 34; break;
+      tx = mx; tz = mz; ty = my + Math.max(a.h, b.h) * 0.92; yaw = yAB + sd * (HALF - 0.3 + 0.14 * e); d = gap * 1.05 + 2.2; el = 0.14; fov = 36; break;
     case 'proche': // gros plan, très légère contre-plongée
       ty = b.y + b.h; yaw = yAB + PI + sd * 0.75; d = 2.6 - 0.25 * e; el = -0.04 + 0.02 * e; fov = 36; break;
-    case 'read': { // plongée serrée par-dessus l'épaule sur l'écrit tenu à hauteur de poitrine (b.ry = lacet du lecteur)
-      const ry = b.ry || 0; tx = b.x + Math.sin(ry) * 0.3; tz = b.z + Math.cos(ry) * 0.3; ty = b.y + b.h * 0.68; yaw = ry + PI + sd * 0.42; d = 2.45 - 0.45 * e; el = 1.2 + 0.1 * e; fov = 36; break; }
+    case 'read': { // plongée serrée par-dessus l'épaule gauche (+x du modèle) sur l'écrit tenu à hauteur de poitrine ; b.ry = lacet du lecteur
+      const ry = b.ry || 0; tx = b.x + Math.sin(ry) * 0.32; tz = b.z + Math.cos(ry) * 0.32; ty = b.y + b.h * 0.65; yaw = ry + PI - 0.6; d = 1.4 - 0.25 * e; el = 0.98 + 0.08 * e; fov = 40; break; }
     default: return null;
   }
   if (low) el = Math.asin(Math.max(-0.6, Math.min(0.6, (Math.min(a.y, b.y) + low - ty) / d))); // caméra à hauteur de genou
