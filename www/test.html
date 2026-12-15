@@ -896,6 +896,7 @@ await test('Chimie du terrain et météo : huile, feu, eau, vapeur, vent, couver
   assert(K.elAt(s, 8, 10) === K.EL.FIRE && getNpc(s, f).hp < 100 && s.events.some((e) => e.t === 'hit' && e.env === 'fire' && e.a === p), 'le brigand brûle');
   K.chemStep(s); assert([[7, 10], [9, 10], [8, 9], [8, 11]].every(([x, y]) => K.elAt(s, x, y) === K.EL.FIRE), 'le feu gagne toute la flaque');
   const hp = getNpc(s, f).hp; cb.turn = cb.slots.indexOf(f); s.events.length = 0; K.chemTurn(s, cb); assert(getNpc(s, f).hp < hp && s.events.some((e) => e.t === 'pain' && e.why === 'fire'), 'rester dans le feu brûle à chaque tour');
+  setNpc(s, f, { hp: 1 }); s.events.length = 0; K.chemTurn(s, cb); assert(s.events.some((e) => (e.t === 'death' || e.t === 'down') && e.idx === f && e.by === p), 'la mort par le feu revient à l\'incendiaire');
   // Tout s'éteint, l'herbe roussie repousse : la grille et la sauvegarde retrouvent leur état.
   for (let k = 0; k < 60; k++) K.chemStep(s); let fires = 0; for (const r of s.chem.values()) if (K.elAt(s, r.x, r.y) === K.EL.FIRE) fires++;
   assert(fires === 0, 'plus de feu'); s.tick += K.CHEM.scorch + 1; K.chemStep(s); assert(s.chem.size === 0 && s.grid.edits.size === e0 && G.getCell(s.grid, 8, 10) === 0, 'cases rendues, sauvegarde inchangée');
