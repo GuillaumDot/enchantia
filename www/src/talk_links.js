@@ -7,6 +7,7 @@ const WANT = Object.freeze({
   causes: ['causeOf', 'causesOf', 'townPlight', 'roadPeril', 'whereIs'], // raisons d'être des meutes, bandes, monstres (fil Monde)
   owner: ['ownerOf'], heft: ['forceOf'], // propriété, poids et force (interfaces partagées)
   realm: ['civicOf'], livelihood: ['tradeLine'], errand: ['whyHere', 'drawsOf'], // royaume vivant : métiers, revenus, raisons d'être ici
+  realm_news: ['realmNews', 'hearRealm'], // ce qui court dans le royaume jusqu'à une case, et ce que le héros en a entendu (onglet Royaume)
   unrest: ['unrestOf', 'plotRole'], army: ['unitOf'], crown: ['kingOf'], // complots, unités payées, le roi
   wound_seen: ['seenOn', 'seenText'], // ce qui se voit sur un être, du plus frappant au plus discret (fil Blessures)
   ruins: ['ruinOf', 'ruinLine'], ghosts: ['ghostOf', 'ghostLine'], // passé des lieux et des morts (noms à confirmer)
