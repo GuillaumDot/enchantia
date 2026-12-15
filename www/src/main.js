@@ -135,6 +135,7 @@ export async function resumeFromSleep() {
 export async function startGame(mode = 'new', hero = null) {
   const app = appState;
   let s = mode === 'resume' ? await loadLocalTlv() : null;
+  if (mode === 'resume' && !s) throw new Error('Sauvegarde illisible'); // jamais de monde neuf à la place d'une reprise (l'autosauvegarde écraserait la partie)
   const fresh = !s; if (fresh) s = createWorldState((Date.now() ^ 0x5eed) >>> 0); // graine seule source d'aléa, puis Mulberry32
   installCollide(s, getCell); // s.blocked : décor solide + êtres vivants + coins (collide.js)
   if (fresh) populate(s, hero); // après s.blocked : personne ne naît dans un mur ni dans une maison

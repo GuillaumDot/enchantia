@@ -115,7 +115,7 @@ async function launch(root, o, mode, hero) { // chargement : le monde se crée (
   } catch (e) {
     txt.textContent = 'Le monde n\'a pas pu être chargé.'; h('em', '', ld, String((e && e.message) || e).slice(0, 120));
     const b = h('button', '', ld, 'Retour'); b.onclick = () => location.reload();
-    throw e;
+    console.error(e);
   }
 }
 
