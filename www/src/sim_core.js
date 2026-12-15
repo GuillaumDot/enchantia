@@ -31,6 +31,8 @@ import { healBodies } from './combat_body.js';
 import { chemStep } from './combat_chem.js';
 import { stepGroundDay } from './ground.js';
 import { installClimb, stepClimbWorld } from './climb_ai.js';
+import { outfitWorld, stepOutfitDay } from './outfit.js';
+import { installOrigin } from './origin.js';
 
 const FL = MATH_CAPS.FLAGS, N = {};
 export const SIM = Object.freeze({ TICK_S: 0.1, TICKS_PER_MIN: 10, TICKS_PER_DAY: 14400, NPC_MAX: 600, SAVE_MAX: 90000 });
@@ -42,6 +44,7 @@ export function populateWorld(s, hero) {
   populateTowns(s); // habitants des villes, villages et hameaux (settlement.js)
   populateWild(s, sp.x, sp.y); // meutes, hardes, ours, camps de brigands et de chasseurs (wild_life.js)
   populateHerds(s, sp.x, sp.y); // bétail des fermes + repaire du wyrm (herd.js)
+  outfitWorld(s); // tenue de métier, outils possédés ou loués : personne ne porte rien par hasard (outfit.js)
   getCell.sparse(s.grid, false);
   return p;
 }
@@ -56,6 +59,7 @@ export function installSim(s) {
   installWorld(s); // monde vivant : climat, stocks des bourgs, attelages (world_tick.js)
   installHaul(s); // les habitants rangent et réagissent quand on déplace leurs objets (haul.js)
   installClimb(s); // grimpe et vol : qui grimpe ne marche pas, qui vole passe partout (climb_ai.js)
+  installOrigin(s); // le héros retient d'où lui vient chaque ouvrage (origin.js)
   s.simOn = true;
   return s;
 }
@@ -65,6 +69,7 @@ export function simDay(s) {
   stepDayEcology(s); stepSpoilage(s); stepAging(s); stepDomains(s); stepLocations(s); stepDemography(s);
   stepEvents(s); stepCoinValve(s); stepCorpseCleanup(s); stepChildrenGrowth(s); useEnv.regrow(s); stepBondsDay(s); stepSocietyDay(s); populateHerds.breed(s);
   healBodies(s); featDay(s); stepGroundDay(s); // os ressoudés (combat_body.js) ; exploits du jour (feats.js) ; ce qui traîne au sol se gâte ou s'efface (ground.js)
+  stepOutfitDay(s); // loyers des outils loués, outils et tenues rachetés au bourg (outfit.js, owner.js)
   return s.day;
 }
 

@@ -24,7 +24,7 @@ const ALL = [...CORE, 'room_use', 'gfx_interior', 'gfx_town', 'gfx_road_marks', 
   'herd', 'beast_still', 'rig_child', 'gfx_build', 'vfx_weather', 'ui_status', 'quest_fx', 'audio_loc', 'audio_weather', 'audio_fx', 'quest_data', 'quests', 'ui_quests', 'ui_icons_gear', 'ui_icons_goods', 'ui_sheet', 'beast_mood', 'eco_hunt', 'needs', 'npc_bonds', 'npc_react', 'life_fx', 'audio_synth', 'audio_synth_fx', 'audio_life', 'audio_events', 'gfx_grade', 'combat_env', 'combat_ai', 'ui_tactics', 'relations', 'fight_ai', 'hero_start', 'ui_create', 'sim_core', 'gfx_passes', 'intro', 'ui_system', 'body', 'rest', 'dynasty', 'ui_body', 'ui_dynasty', 'combat_fx', 'ui_anatomy', 'interact_social', 'ui_society', 'ui_fief'];
 ALL.push('world_fx', 'gfx_world');
 const EXPORTS = {
-  climate: 'CLIMATE PHASE_FR WIND_FR worldOf transientOf airTemp windOf seasonPhase winterLook frozen iceAt groundHolds tempAt stepClimateHour stepClimateDay', tracks: 'TRACKS TRACK_FR leaveTrack stepFooting readTracks trackText eachTrack stepTrackers', economy: 'GOODS GOOD_FR census townOf stockOf goodPrice marketValue stockShop townMeal townPay townWage stepEconomyDay stepEconomyEvening marketReport', caravan: 'CARAVAN cartsOf cartAt populateCarts stepCarts stepCartsDay', fire: 'FIRE igniteCell burningAt igniteLot blazeNear eachBlaze crisisFire douse stepFire stepFireHour', entropy: 'ENTROPY WEAR_FR lotKey wearOf stageOf ownsLot addWear lotNear deedPrice buyDeed repairLot buildRule stepEntropyDay', money: 'COIN purseOf coinGrams coinText jingles changeCoins', world_tick: 'installWorld crisisHit stepWorld feltTemp worldBrief', interact_world: 'findWorldAction useWorld', world_fx: 'worldToast feedWorldFx renderAlmanac', gfx_world: 'stepWorldGfx',
+  climate: 'CLIMATE PHASE_FR WIND_FR worldOf transientOf airTemp windOf seasonPhase winterLook frozen iceAt groundHolds tempAt stepClimateHour stepClimateDay', tracks: 'TRACKS TRACK_FR leaveTrack stepFooting readTracks trackText eachTrack stepTrackers', economy: 'GOODS GOOD_FR census townOf stockOf goodPrice marketValue stockShop townMeal townPay townWage townFor townTake stepEconomyDay stepEconomyEvening marketReport', caravan: 'CARAVAN cartsOf cartAt populateCarts stepCarts stepCartsDay', fire: 'FIRE igniteCell burningAt igniteLot blazeNear eachBlaze crisisFire douse stepFire stepFireHour', entropy: 'ENTROPY WEAR_FR lotKey wearOf stageOf ownsLot addWear lotNear deedPrice buyDeed repairLot buildRule stepEntropyDay', money: 'COIN purseOf coinGrams coinText jingles changeCoins', world_tick: 'installWorld crisisHit stepWorld feltTemp worldBrief', interact_world: 'findWorldAction useWorld', world_fx: 'worldToast feedWorldFx renderAlmanac', gfx_world: 'stepWorldGfx',
   main: 'appState startGame resumeFromSleep pauseGpuForMenu', sim_worker: 'genMacroWorld stepOffscreenLod1',
   state: 'createWorldState getNpc setNpc dispatchIntent getRenderSnapshot drainSimEvents recordWeaponUse recordSpellUse createPrng hash2D nextItemUid NPC_STRIDE_64',
   biome: 'BIOME BIOME_NAMES BIOME_FR fbm sampleBiome treeChance treeSpecies zoneAt',
@@ -136,6 +136,14 @@ const results = [];
 // >>> relief continu : hauteur et pente d'un point (relief.js), listes ajoutées à part
 CORE.push('relief'); ALL.push('relief', 'gfx_terrain'); Object.assign(EXPORTS, { relief: 'RELIEF reliefCell cubic heightAt slopeAt', gfx_terrain: 'createTerrain fillRelief terrainY groundMatrix buildTerrain' });
 // <<< relief
+// >>> origine et propriétaire (owner, origin, outfit) : listes ajoutées à part, pour ne pas heurter les lignes partagées
+{ const P = ['owner', 'origin', 'outfit'];
+  CORE.push(...P); ALL.push(...P);
+  Object.assign(EXPORTS, {
+    owner: 'RENT placeAt residents ownerOf keepersOf leaseOf rentOut giveBack stepLeasesDay',
+    origin: 'SOURCE_FR sourceOf madeOf known rawOf catalog originOf originText ownerText feedOrigin installOrigin',
+    outfit: 'OUTFIT metalOf kitOf outfitNpc outfitWorld provide handOver takeIn payOut homeChest stepOutfitDay' }); }
+// <<< origine et propriétaire
 // >>> objets au sol (ground.js) : listes ajoutées à part, pour ne pas heurter les lignes partagées
 { CORE.push('ground'); ALL.push('ground', 'gfx_ground', 'gfx_ground_kit', 'gfx_ground_items');
   Object.assign(EXPORTS, {
@@ -529,7 +537,7 @@ await test('Monde vivant : récolte, eau, feu, commerce, quête, recrue, cour, a
   inv().meat = 2; assert(E.fireMenu(s, p).some((o) => o.k === 'cook_roast'), 'cuisiner au feu');
   assert(E.useEnv(s, p, { kind: 'rest' }, 'cook_roast').ok && inv().roast === 1 && !inv().meat, 'rôti');
   const m = spawn(s, { gridX: wx + 1, gridY: wy + 1, faction: 1, bitFlags: FL.CIVIL, copper: 80, level: 2 });
-  let role = 'merchant'; s.ext[m] = { perks: [], traits: [], inv: {}, gear: {}, spells: {}, points: 0, cls: 7 };
+  let role = 'merchant'; s.ext[m] = { perks: [], traits: [], inv: {}, gear: {}, spells: {}, points: 0, cls: 7, town: 0 }; // rattaché à un bourg : sans réserves où puiser, un étal reste vide
   for (let id = 0; id < 50 && Q.npcChoose.roleOf(s, m) !== role; id++) setNpc(s, m, { entityId: 1000 + id });
   assert(Q.npcChoose.roleOf(s, m) === 'merchant', 'marchand');
   const ks = Q.npcChoices(s, m).map((c) => c.k); assert(['trade', 'work', 'hire', 'way', 'gift', 'rob', 'bye'].every((k) => ks.includes(k) || k === 'hire'), 'sujets : ' + ks);
@@ -627,9 +635,10 @@ await test('Maisons visitables : porte, murs, meubles, gestes ; herses des porta
   const path = Co.pathTo(s, r.x, r.y, ox + r.d[0] * 2, oy + r.d[1] * 2); assert(path.length >= 3 && path.some((c) => c[0] === ix && c[1] === iy) && path.some((c) => c[0] === ox && c[1] === oy), 'trajet au tap par la porte');
   setNpc(s, p, { gridX: chest.cx + r.d[0], gridY: chest.cy + r.d[1] }); let it = U.findRoomAction(s, getNpc(s, p));
   assert(it && it.sub === 'chest' && it.label === 'Fouiller', 'coffre à portée');
-  const w = spawn(s, { gridX: r.x, gridY: r.y, faction: 1, bitFlags: FL.CIVIL }); assert(!U.useRoom(s, p, it).ok, 'pas sous les yeux d\'un habitant');
-  setNpc(s, w, { bitFlags: FL.CIVIL | FL.ALIVE | FL.ASLEEP }); const got = U.useRoom(s, p, it); assert(got.ok && got.box && got.box === U.roomChest(s, r.id) && got.box.n0 > 0, 'coffre ouvert');
-  const k0 = Object.keys(got.box.inv)[0]; delete got.box.inv[k0]; U.roomChest.sync(s); assert(s.settings.rooms.includes(r.id), 'coffre entamé mémorisé');
+  const w = spawn(s, { gridX: r.x, gridY: r.y, faction: 1, bitFlags: FL.CIVIL, copper: 30 }); s.ext[w] = { perks: [], traits: [], inv: {}, gear: { weapon: 'fists', armor: null }, spells: {}, points: 0, house: [r.x, r.y], town: r.town };
+  assert(!U.useRoom(s, p, it).ok, 'pas sous les yeux d\'un habitant');
+  setNpc(s, w, { bitFlags: FL.CIVIL | FL.ALIVE | FL.ASLEEP }); const got = U.useRoom(s, p, it); assert(got.ok && got.box && got.box === U.roomChest(s, r.id) && got.box.n0 > 0 && got.box.inv.copper === 15, 'coffre ouvert : la moitié de la bourse du foyer');
+  delete got.box.inv.copper; U.roomChest.sync(s); assert(s.settings.rooms.includes(r.id) && getNpc(s, w).copper === 15, 'coffre entamé mémorisé, bourse du foyer allégée d\'autant');
   s.doors.ch = {}; assert(!Object.keys(U.roomChest(s, r.id).inv).length, 'vide après rechargement');
   setNpc(s, w, { gridX: bed[0], gridY: bed[1] }); setNpc(s, p, { gridX: r.x, gridY: r.y }); it = { kind: 'room', sub: 'bed', rid: r.id, x: bed[0], y: bed[1] };
   assert(U.useRoom(s, p, it).text === 'Le lit est occupé.', 'lit occupé');
@@ -1232,8 +1241,9 @@ await test('Quêtes : chaînes de métier, chasse, lieux, livraison payée à l\
   for (const m of ['quests', 'quest_data']) assert(!/three|document\.|window\./.test(await src(m)), m + ' pur');
   for (const r in D.CHAINS) for (const d of D.CHAINS[r].steps.concat(D.JOBS[r])) assert(D.QUEST_KINDS.includes(d.k) && d.rw > 0 && (typeof d.key === 'string' || d.key.every((k) => D.placeOf(k))), 'étape valide : ' + r);
   const s = createWorldState(33); s.day = 3; const p = spawn(s, { gridX: 60, gridY: 52, bitFlags: FL.PLAYER, copper: 10 }); s.playerIdx = p;
+  const Ec = await import(SRC + 'economy.js'), T0 = Ec.townOf(s, 0); T0.g.fill(20); T0.c = 500; // primes et lots sortent de la bourse du commanditaire, de la caisse et des réserves de son bourg
   s.ext[p] = { perks: [], traits: [], inv: {}, gear: {}, spells: {}, points: 0 }; const inv = s.ext[p].inv, cu = () => getNpc(s, p).copper;
-  const giver = (role, x = 61) => { const g = spawn(s, { gridX: x, gridY: 52, faction: 1, bitFlags: FL.CIVIL, copper: 50 }); s.ext[g] = { perks: [], traits: [], inv: {}, gear: {}, spells: {}, points: 0, job: role };
+  const giver = (role, x = 61) => { const g = spawn(s, { gridX: x, gridY: 52, faction: 1, bitFlags: FL.CIVIL, copper: 50 }); s.ext[g] = { perks: [], traits: [], inv: {}, gear: {}, spells: {}, points: 0, job: role, town: 0 };
     assert(IN.npcChoose.roleOf(s, g) === role, 'rôle ' + role); return g; };
   const f = giver('farmer'); assert(Q.questState(s, f) === 1 && /Récompense : 35 cuivre/.test(IN.npcChoose(s, f, 'work').text), 'offre lisible avec récompense');
   IN.npcChoose(s, f, 'accept'); const q1 = Q.questLog(s)[0]; assert(q1.kind === 'hunt' && q1.ch === 1 && q1.tr === 1 && Q.questState(s, f) === 2, 'chasse engagée et suivie');
@@ -1241,9 +1251,9 @@ await test('Quêtes : chaînes de métier, chasse, lieux, livraison payée à l\
   assert(Md.getWaypoint(s) && /Piste/.test(Md.getWaypoint(s).name), 'piste vers la meute'); setNpc(s, w[0], { bitFlags: FL.BEAST | FL.DEAD }); Q.stepQuests(s);
   assert(q1.have === 1 && s.qnews.some((t) => /1\/2/.test(t)), 'loup compté + annonce'); setNpc(s, w[1], { bitFlags: FL.BEAST | FL.DEAD }); Q.stepQuests(s); Q.stepQuests(s);
   assert(Q.questState(s, f) === 3 && Md.getWaypoint(s).name === q1.who, 'à rendre : boussole vers le commanditaire'); const c0 = cu();
-  assert(/encore besoin/.test(IN.npcChoose(s, f, 'turnin').text) && cu() === c0 + 35 && s.ext[f].qs === 1 && Q.questState(s, f) === 1, 'payé, étape suivante proposée aussitôt');
+  assert(/encore besoin/.test(IN.npcChoose(s, f, 'turnin').text) && cu() === c0 + 35 && getNpc(s, f).copper === 15 && s.ext[f].qs === 1 && Q.questState(s, f) === 1, 'payé de la bourse du commanditaire, étape suivante proposée aussitôt');
   IN.npcChoose(s, f, 'accept'); const q2 = Q.questLog(s)[0]; assert(q2.key === 'pelt' && q2.it.milk === 2 && /manque|faut/.test(IN.npcChoose(s, f, 'turnin').text), 'étape 2 : rappel si incomplet');
-  inv.pelt = 2; IN.npcChoose(s, f, 'turnin'); assert(inv.milk === 2 && !inv.pelt && s.ext[f].qs === 2, 'objets en récompense');
+  inv.pelt = 2; IN.npcChoose(s, f, 'turnin'); assert(inv.milk === 2 && !inv.pelt && s.ext[f].qs === 2 && T0.g[11] === 18 && T0.g[10] === 24 && T0.c === 500 - 21, 'lots pris sur les réserves, fourrures versées au bourg, la caisse complète la prime');
   const m = giver('merchant', 62); s.ext[m].qs = 1; IN.npcChoose(s, m, 'accept'); const q3 = Q.questOf(s, getNpc(s, m).entityId);
   assert(q3.kind === 'deliver' && Math.hypot(q3.x - 62, q3.y - 52) > 30 && q3.reward > 45, 'livraison lointaine, prime selon la distance : ' + q3.place);
   const c1 = cu(); setNpc(s, p, { gridX: q3.x + 1, gridY: q3.y }); Q.stepQuests(s); assert(q3.done && cu() === c1 + q3.reward && inv.ale === 2 && s.ext[m].qs === 2, 'payé à l\'arrivée');
@@ -1334,7 +1344,8 @@ await test('Vie approfondie : tempérament des bêtes, chasse et fuite, besoins,
   const wt = BO.witness(s, 'slay_beast', 5, 5); assert(wt.n === 2 && BO.opinionOf(s, v1) === 6 && BO.opinionOf(s, v3) === 0, 'seuls les témoins jugent');
   BO.addOpinion(s, v1, 60); BO.stepBondsDay(s); assert(BO.opinionOf(s, v3) > 0 && BO.opinionOf(s, v1) < 66 && BO.townOpinion(s, 0) > 0, 'les ragots font le tour du bourg');
   assert(BO.bondOf(s, v1, v2) === 'kin' && BO.bondOf(s, v1, wf) === 'stranger' && BO.toneOf(60) === 'warm' && BO.toneOf(-70) === 'fear', 'liens et ton');
-  assert(BO.greetGift(s, v1) && !BO.greetGift(s, v1) && Object.values(s.ext[s.playerIdx].inv).reduce((a, b) => a + b, 0) === 1, 'un cadeau par jour');
+  assert(!BO.greetGift(s, v1), 'sans le sou, pas de cadeau : rien ne sort de nulle part'); setNpc(s, v1, { copper: 12 });
+  assert(BO.greetGift(s, v1) && !BO.greetGift(s, v1) && Object.values(s.ext[s.playerIdx].inv).reduce((a, b) => a + b, 0) === 1 && getNpc(s, v1).copper < 12, 'un cadeau par jour, acheté de sa bourse au bourg');
   BO.witness(s, 'slay_civil', 3, 3); BO.witness(s, 'slay_civil', 3, 3); assert(BK.pickBark({ role: 'farmer', tone: BO.toneOf(BO.opinionOf(s, v2)), h: 1 }).length > 3 && BO.toneOf(BO.opinionOf(s, v2)) === 'fear', 'la peur après un meurtre');
   assert(BK.pickBark.alarm('beast', 0) === 'Au loup ! Au loup !' && BK.pickBark.chat(1, 'rival').length === 2 && LF.deedText('slay_bandit', 2, 9).includes('brigand') && LF.deedText('slay_beast', 0, 6) === '', 'répliques');
   const sv = await M.save.saveLocalTlv(s), bk = await M.save.loadLocalTlv(sv.bytes); assert(bk.ext[v2].op === s.ext[v2].op && bk.ext[v1].gift === 1, 'opinion sauvegardée (format v21 inchangé)');
@@ -2342,6 +2353,71 @@ await test('Relief : sol continu sans marche, berges au-dessus de l\'eau, bourgs
   }
 });
 // <<< relief continu
+// >>> origine et propriétaire : tests
+await test('Origine et propriétaire : recette et cause de chaque objet, tenue de métier, outils loués, coffres et primes pris sur le réel, sauvegarde', async () => {
+  const OW = M.owner, OR = M.origin, OF = M.outfit, Ec = await import(SRC + 'economy.js'), Co = await import(SRC + 'sim_core.js'), L = await import(SRC + 'npc_look.js'), IN = await import(SRC + 'interact_npc.js');
+  for (const m of ['owner', 'origin', 'outfit']) assert(!/three|document\.|window\./.test(await src(m)), m + ' pur');
+  // tout le catalogue se ramène à des matières tirées du monde ; plus aucune source d'objets sans cause dans le code
+  const cat = OR.catalog(); assert(cat.length >= 200, 'catalogue ' + cat.length);
+  for (const k of cat) { const raw = OR.rawOf(k); assert(OR.known(k) && raw && Object.keys(raw).every((r) => OR.SOURCE_FR[OR.sourceOf(r)]), 'sans origine : ' + k); }
+  assert(OR.sourceOf('ore_iron') === 'vein' && OR.madeOf('sword_iron').bench === 'forge' && OR.rawOf('sword_iron').ore_iron > 0 && !OR.known('xyz') && OR.madeOf('log') === null, 'du filon à la lame');
+  assert(!/gear\.(weapon|armor) = /.test(await src('progression')) && !/LOOT/.test(await src('room_use')) && !/Math\.max\(have, want/.test(await src('economy')) && !/e\.fk/.test(await src('combat_ai')), 'ni arme tirée au sort, ni table de coffre, ni étal regarni par magie');
+  assert(!/copper: p\.copper \+ q\.reward/.test(await src('quests')) && /handOver\(/.test(await src('npc_bonds')) && /townTake\(s, t, 'bread'/.test(await src('household')), 'primes, cadeaux et pain du marché : une bourse et un stock derrière chacun');
+  // monde complet : chacun porte la tenue de son métier, faite des matières du jeu ; rien sur un enfant ; la garde est équipée par le bourg
+  const s = createWorldState(7); M.collide.installCollide(s, M.grid.getCell); const p = Co.populateWorld(s, { name: 'Veilleur' }); Co.installSim(s);
+  const role = (i) => L.npcRole(getNpc(s, i), s.ext[i]), sum = () => { let c = 0; for (let i = 0; i < s.npcCount; i++) c += getNpc(s, i).copper; return c; };
+  let kids = 0, guards = 0, tools = 0, leases = 0, tenant = -1;
+  for (let i = 0; i < s.npcCount; i++) {
+    const e = s.ext[i]; if (!e || getNpc(s, i).bitFlags & (FL.BEAST | FL.PLAYER)) continue;
+    const r = role(i), g = e.gear, k = OF.kitOf(s, i); assert(OF.kitOf.same(g, OF.kitOf.gear(s, i)), 'tenue de métier : ' + r);
+    for (const key of [g.weapon, g.armor, g.off, g.head, ...Object.keys(e.inv)]) if (key && key !== 'fists') assert(OR.originOf(s, { idx: i, key }).how !== 'unknown' && OR.originText(s, OR.originOf(s, { idx: i, key })).length > 8, 'porté sans origine : ' + key);
+    if (r === 'child') { kids++; assert(g.weapon === 'fists' && !g.armor && !Object.keys(e.inv).length, 'un enfant ne porte ni arme ni armure'); }
+    if (r === 'guard') { guards++; assert(/^spear_/.test(g.weapon) && g.off === 'shield_wood' && OW.ownerOf(s, { idx: i, key: g.weapon }).kind === 'town' && /communauté/.test(OR.ownerText(s, OW.ownerOf(s, { idx: i, key: g.weapon }))), 'lance et écu : au bourg'); }
+    if (k.tool) { tools++; assert(e.inv[k.tool] === 1, 'outil de travail'); }
+    for (const key in e.lz || {}) { leases++; tenant = i; const o = OW.ownerOf(s, { idx: i, key }); assert(o.rent === e.lz[key] && o.who === o.rent && !o.mine && !o.free && getNpc(s, i).copper < OF.OUTFIT.poor && /Loué à/.test(OR.ownerText(s, o)), 'outil loué : il reste au bailleur'); }
+  }
+  assert(kids > 10 && guards > 5 && tools > 20 && leases >= 3, `tenues : ${kids} enfants, ${guards} gardes, ${tools} outils, ${leases} baux`);
+  const noForge = M.settlement.SETTLEMENTS.find((t) => t.r > 0 && !t.lots.some((l) => l.loc === 'smithy') && !(t.spots && t.spots.mine)); assert(OF.metalOf(0) === 'iron' && OF.metalOf(noForge.id) === 'bronze', 'fer là où l\'on forge, bronze ailleurs');
+  // loyer : un cuivre par jour du locataire au bailleur, rien ne se crée ; sans le sou, l'outil est rendu ; renfloué, il en rachète un au bourg
+  const key = Object.keys(s.ext[tenant].lz)[0], by = s.ext[tenant].lz[key], c0 = sum(), t0 = getNpc(s, tenant).copper, b0 = getNpc(s, by).copper; OW.stepLeasesDay(s);
+  assert(sum() === c0 && getNpc(s, tenant).copper === t0 - OW.RENT.fee && getNpc(s, by).copper > b0, 'loyer payé de bourse à bourse');
+  setNpc(s, tenant, { copper: 0 }); OW.stepLeasesDay(s); assert(!s.ext[tenant].lz && !(s.ext[tenant].inv[key] > 0) && s.ext[by].inv[key] >= 1 && OW.leaseOf(s, tenant, key) === -1, 'sans le sou : outil rendu au bailleur');
+  OF.stepOutfitDay(s); assert(!(s.ext[tenant].inv[key] > 0), 'ni acheté ni reloué sans un sou');
+  const T = Ec.townOf(s, s.ext[tenant].town), k9 = Ec.GOODS.indexOf('tool'); T.g[k9] = 5; const cs = T.c; setNpc(s, tenant, { copper: 60 }); OF.stepOutfitDay(s);
+  assert(s.ext[tenant].inv[key] === 1 && !s.ext[tenant].lz && T.g[k9] < 5 && T.c > cs && getNpc(s, tenant).copper < 60, 'renfloué : outil acheté sur le stock du bourg, payé à sa caisse');
+  // le héros loue une cognée au forgeron, la garde sans payer : vol connu du bourg
+  let sm = -1; for (let i = 0; i < s.npcCount && sm < 0; i++) if (i !== p && s.ext[i] && role(i) === 'smith' && s.ext[i].town === 0) sm = i;
+  Ec.townOf(s, 0).g[k9] = 5; setNpc(s, p, { copper: 3 }); assert(IN.npcChoices(s, sm).some((c) => c.k === 'tools') && IN.npcChoose(s, sm, 'tools').mode === 'rent', 'le forgeron loue ses outils');
+  IN.npcChoose(s, sm, 'rent:hatchet'); const oh = OW.ownerOf(s, { idx: p, key: 'hatchet' });
+  assert(s.ext[p].inv.hatchet === 1 && OW.leaseOf(s, p, 'hatchet') === sm && oh.rent === sm && !oh.mine && IN.npcChoices(s, sm, 'rent').some((c) => c.k === 'unrent:hatchet'), 'cognée louée : elle reste au forgeron');
+  OW.stepLeasesDay(s); assert(getNpc(s, p).copper === 2, 'loyer du héros'); setNpc(s, p, { copper: 0 }); M.state.drainSimEvents(s);
+  for (let d = 0; d <= OW.RENT.grace; d++) OW.stepLeasesDay(s); const ev = M.state.drainSimEvents(s);
+  assert(ev.filter((e) => e.t === 'rent_due').length === OW.RENT.grace && ev.some((e) => e.t === 'rent_default') && s.soc.hot.hatchet && s.soc.hot.hatchet[0] === 1 && OW.ownerOf(s, { idx: p, key: 'hatchet' }).hot, 'impayé : rappels, puis vol connu');
+  // mémoire du héros : ce qu'il acquiert retient le lieu ; ce qu'il fabrique est de ses mains
+  const T0 = M.settlement.SETTLEMENTS[0]; setNpc(s, p, { gridX: Math.round(T0.x), gridY: Math.round(T0.y) }); s.events.push({ t: 'coin', idx: p, tick: s.tick }); M.state.drainSimEvents(s);
+  s.ext[p].inv.bread = (s.ext[p].inv.bread | 0) + 2; s.events.push({ t: 'coin', idx: p, tick: s.tick }); M.state.drainSimEvents(s);
+  s.ext[p].inv.torch = 1; s.events.push({ t: 'crafted', idx: p, tick: s.tick }); M.state.drainSimEvents(s);
+  assert(s.ext[p].src.bread === 0 && s.ext[p].src.torch === -2 && new RegExp(T0.name).test(OR.originText(s, OR.originOf(s, { idx: p, key: 'bread' }))) && /de tes mains/.test(OR.originText(s, OR.originOf(s, { idx: p, key: 'torch' }))), 'origine retenue : ' + JSON.stringify(s.ext[p].src));
+  // coffres : économies du foyer et provisions du bourg ; maison vide = coffre vide ; ce qui sort quitte vraiment la bourse et le stock
+  const home = M.interiors.ROOMS.find((r) => r.town === 0 && OW.residents(s, r.id).length), empty = M.interiors.ROOMS.find((r) => OW.ownerOf(s, { rid: r.id }).kind === 'none');
+  const head = OW.residents(s, home.id)[0], box = OF.homeChest(s, home.id), hc = getNpc(s, head).copper, br = Ec.stockOf(s, 0, 'bread');
+  assert((box.copper | 0) === hc >> 1 && OW.ownerOf(s, { rid: home.id }).who === head && !Object.keys(OF.homeChest(s, empty.id)).length, 'coffre du foyer, coffre d\'une maison vide : ' + JSON.stringify([box, hc, OW.ownerOf(s, { rid: home.id }), OF.homeChest(s, empty.id)]));
+  OF.homeChest.take(s, home.id, 'copper', 4); if (box.bread) OF.homeChest.take(s, home.id, 'bread', 1);
+  assert(getNpc(s, head).copper === hc - Math.min(4, hc) && Ec.stockOf(s, 0, 'bread') === br - (box.bread ? 1 : 0) && !Ec.townTake(s, 0, 'bread', 1e9) && Ec.townFor(s, { work: [Math.round(T0.x), Math.round(T0.y)] }) === 0, 'pris au coffre : la bourse du foyer et le stock du bourg baissent');
+  // la garde dépouillée est rééquipée sur les réserves du bourg ; sauvegarde : la tenue de métier ne s'écrit pas, ce qui s'en écarte oui
+  let gd = -1; for (let i = 0; i < s.npcCount && gd < 0; i++) if (s.ext[i] && role(i) === 'guard' && s.ext[i].town === 0) gd = i;
+  const sv = await M.save.saveLocalTlv(s), txt = new TextDecoder().decode(sv.bytes); assert(sv.size < 70000 && (txt.match(/"gw"/g) || []).length < 8, 'sauvegarde au départ ' + sv.size + ' octets');
+  s.ext[gd].gear = { weapon: 'fists', armor: null }; const b = await M.save.loadLocalTlv((await M.save.saveLocalTlv(s)).bytes);
+  for (let i = 0; i < s.npcCount; i++) { const a = s.ext[i], c = b.ext[i]; if (a && a.gear) assert(OF.kitOf.same(a.gear, c.gear) && JSON.stringify(a.lz || 0) === JSON.stringify(c.lz || 0) && JSON.stringify(a.src || 0) === JSON.stringify(c.src || 0), 'tenue relue ' + i); }
+  assert(b.ext[gd].gear.weapon === 'fists' && b.ext[p].lz === undefined && b.ext[p].src.bread === 0, 'dépouillé reste dépouillé, mémoire du héros relue');
+  const iron = Ec.stockOf(s, 0, 'iron'); Ec.townOf(s, 0).g[Ec.GOODS.indexOf('iron')] = iron + 4; OF.stepOutfitDay(s);
+  assert(/^spear_/.test(s.ext[gd].gear.weapon) && Ec.stockOf(s, 0, 'iron') === iron + 2, 'lance rendue à la garde sur le fer du bourg');
+  // dépouille fouillée : le tas laissé au sol revient aux proches du mort (ground.stripCorpse)
+  let wd = -1; for (let i = 0; i < s.npcCount && wd < 0; i++) { const e = s.ext[i]; if (e && e.spouse != null && i !== p && getNpc(s, i).bitFlags & FL.ALIVE && getNpc(s, e.spouse).bitFlags & FL.ALIVE && role(i) !== 'child') wd = i; }
+  const wn = getNpc(s, wd); setNpc(s, wd, { bitFlags: (wn.bitFlags & ~FL.ALIVE) | FL.DEAD, gridX: 300, gridY: 300 }); const pile = M.ground.stripCorpse(s, wd, 'Dépouille');
+  const op = OW.ownerOf(s, { x: 300, y: 300 }); assert(pile && op.who === s.ext[wd].spouse && op.dead && !op.free && /Revient à/.test(OR.ownerText(s, op)), 'dépouille : à son conjoint ' + JSON.stringify(op));
+});
+// <<< origine et propriétaire : tests
 await test('Objets au sol : objet seul, sac, matières en tas, poser et reprendre, dépouille, pourrissement, plafond, sauvegarde', async () => {
   const Gd = M.ground, V = await import(SRC + 'inventory.js'), I = await import(SRC + 'interact.js'), Lo = await import(SRC + 'loot.js'), G = await import(SRC + 'gameplay.js');
   const look = (inv) => Gd.lookOf({ inv }), shapes = (inv) => look(inv).parts.map((q) => q.shape).join('+'), nm = (inv, title) => I.useWorldObject.pileName({ inv, title });

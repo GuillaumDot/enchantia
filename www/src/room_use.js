@@ -1,23 +1,20 @@
 // www/src/room_use.js — Gestes dans une maison (pur) : ouvrir / fermer la porte depuis le seuil, dormir dans un lit libre,
 // se réchauffer à l'âtre, fouiller un coffre (sous les yeux d'un habitant éveillé : un avertissement, puis c'est un vol vu), boire ou
-// louer une paillasse au comptoir, prier ou se marier à l'autel (household.js), forger / préparer (ouvre l'Atelier). Contenu des coffres déterministe (graine + pièce) ;
-// un coffre entamé reste vide après rechargement (s.settings.rooms, quelques octets).
+// louer une paillasse au comptoir, prier ou se marier à l'autel (household.js), forger / préparer (ouvre l'Atelier). Un coffre montre les économies et les
+// provisions du foyer (outfit.homeChest) : ce qu'on y prend quitte sa bourse et le stock du bourg ; entamé, il reste vide après rechargement
+// (s.settings.rooms, quelques octets). La chope sort des fûts du bourg, les sous du comptoir vont à sa caisse.
 import { MATH_CAPS } from './data_world.js';
-import { getNpc, setNpc, hash2D } from './state.js';
+import { getNpc, setNpc } from './state.js';
 import { roomAt, furnAt, roomById, roomByOut } from './interiors.js';
 import { isOpen, setDoor } from './doors.js';
 import { sleepAt, sleepMinutes } from './camp.js'; import { warmUp } from './rest.js';
 import { weddingAt, homeOf } from './household.js';
+import { homeChest } from './outfit.js'; import { townFor, townTake, townPay } from './economy.js';
 
 const FL = MATH_CAPS.FLAGS, N = {};
 const VERB = { bed: 'Dormir', chest: 'Fouiller', hearth: 'Se réchauffer', bar: 'Commander', altar: 'Prier', forge: 'Forger', alch: 'Préparer' };
 const NAME = { bed: 'Lit', chest: 'Coffre', hearth: 'Âtre', bar: 'Comptoir', altar: 'Autel', forge: 'Forge', alch: 'Table d\'alchimie' };
 const PRI = { chest: 0, bed: 1, bar: 1, altar: 1, forge: 1, alch: 1, hearth: 2 };
-const LOOT = { // [objet, quantité max] ; le cuivre varie de moitié
-  cottage: [['bread', 2], ['copper', 8], ['herb', 2]], house: [['bread', 2], ['copper', 18], ['bandage', 1], ['torch', 1]], manor: [['copper', 70], ['bandage', 2], ['relic', 1]],
-  farm: [['bread', 3], ['meat', 2], ['rope', 1], ['copper', 6]], cabin: [['plank', 3], ['rope', 1], ['meat', 1], ['copper', 5]], smithy: [['dagger_iron', 1], ['stone', 3], ['copper', 25]],
-  barracks: [['arrow', 8], ['bandage', 2], ['torch', 2], ['copper', 15]], prison: [['rope', 2], ['copper', 10], ['bandage', 1]], black_market: [['relic', 1], ['copper', 90], ['dagger_iron', 1]]
-};
 
 function witness(s, r, idx) { // habitant éveillé dans la pièce
   for (let i = 0; i < s.npcCount; i++) {
@@ -33,13 +30,15 @@ function sleeper(s, x, y, idx) { for (let i = 0; i < s.npcCount; i++) { if (i ==
 export function roomChest(s, rid) {
   const d = s.doors || (s.doors = { o: {}, n: 0 }), box = d.ch || (d.ch = {});
   if (box[rid]) return box[rid];
-  const r = roomById(rid), inv = {}, done = (s.settings.rooms || []).includes(rid);
-  if (r && !done) (LOOT[r.type] || LOOT.house).forEach(([k, q], i) => { const h = hash2D(rid * 7 + i, 91, s.seed) >>> 0, n = k === 'copper' ? Math.ceil(q / 2) + (h % (q >> 1 || 1)) : h % (q + 1); if (n > 0) inv[k] = n; });
-  return (box[rid] = { inv, n0: Object.values(inv).reduce((a, b) => a + b, 0), x: r ? r.x : 0, y: r ? r.y : 0 });
+  const r = roomById(rid), done = (s.settings.rooms || []).includes(rid), inv = r && !done ? homeChest(s, rid) : {};
+  return (box[rid] = { inv, n0: Object.values(inv).reduce((a, b) => a + b, 0), c0: { ...inv }, x: r ? r.x : 0, y: r ? r.y : 0 });
 }
 roomChest.sync = (s) => { // coffre entamé -> mémorisé (appelé à la fermeture de la fenêtre et avant chaque nouveau geste)
   const box = s.doors && s.doors.ch; if (!box) return;
-  for (const rid in box) { const b = box[rid], n = Object.values(b.inv).reduce((a, v) => a + v, 0), L = s.settings.rooms || (s.settings.rooms = []); if (n < b.n0 && !L.includes(+rid)) L.push(+rid); }
+  for (const rid in box) {
+    const b = box[rid], n = Object.values(b.inv).reduce((a, v) => a + v, 0), L = s.settings.rooms || (s.settings.rooms = []); if (n < b.n0 && !L.includes(+rid)) L.push(+rid);
+    for (const k in b.c0) { const d = b.c0[k] - (b.inv[k] | 0); if (d > 0) { homeChest.take(s, +rid, k, d); b.c0[k] -= d; } } // ce qui est sorti quitte la bourse du foyer et le stock du bourg
+  }
 };
 
 // Meuble utile visé au doigt en (x, y), si le héros est dans la même pièce (sinon null : simple déplacement).
@@ -89,8 +88,10 @@ export function useRoom(s, idx, it, opt) {
   if (it.sub === 'bar') {
     const k = opt || 'drink', cost = k === 'sleep' ? 10 : 3;
     if ((n.copper | 0) < cost) return { ok: false, text: `Il te faut ${cost} cuivres.` };
-    if (k === 'sleep') { const q = sleepAt(s, idx, { x: n.gridX, y: n.gridY }); if (q.ok) setNpc(s, idx, { copper: getNpc(s, idx, N).copper - cost }); return q; }
-    setNpc(s, idx, { copper: n.copper - cost, thirst: Math.max(0, n.thirst - 120), moral: Math.min(255, n.moral + 10) });
+    const tid = townFor(s, { town: r.town, work: [r.x, r.y] }); // les fûts et la caisse du bourg qui fournit la salle
+    if (k === 'sleep') { const q = sleepAt(s, idx, { x: n.gridX, y: n.gridY }); if (q.ok) { setNpc(s, idx, { copper: getNpc(s, idx, N).copper - cost }); townPay(s, tid, cost); } return q; }
+    if (tid >= 0 && !townTake(s, tid, 'ale', 1)) return { ok: false, text: 'Les fûts sont vides. Plus une goutte avant le prochain brassin.' };
+    setNpc(s, idx, { copper: n.copper - cost, thirst: Math.max(0, n.thirst - 120), moral: Math.min(255, n.moral + 10) }); townPay(s, tid, cost);
     return { ok: true, text: 'Une chope bien fraîche. Ça va mieux.', clip: 'drink_potion' };
   }
   if (it.sub === 'hearth') { warmUp(s, idx); return { ok: true, text: n.cold > 20 ? 'La chaleur de l\'âtre chasse le froid.' : 'Tu te réchauffes à l\'âtre.', clip: 'sit_ground' }; }
