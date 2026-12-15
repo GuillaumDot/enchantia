@@ -73,7 +73,7 @@ function hook(shader, extra) {
 export function patchDarkDioramaMaterial(material, opts = {}) {
   const { sway = false, rimLight = false, windows = false, dither = sway, build = false, grain = true, surf = null } = opts; // dither=false : herbes basses jamais tramées ; grain=false : habits (gfx_cloth) ; surf : matière d'un .glb (gfx_surface)
   material.onBeforeCompile = (shader) => {
-    hook(shader, surf ? { uSurf: { value: surf } } : null);
+    hook(shader, surf ? { uSurf: { value: surf }, ...SURFACE.mk } : null);
     let vs = (surf ? SURFACE.pars : '') + shader.vertexShader.replace('#include <project_vertex>', '#include <project_vertex>\n' + V_WORLD + (surf ? SURFACE.vert : ''));
     if (sway) vs = vs.replace('#include <begin_vertex>', '#include <begin_vertex>\n' + V_SWAY);
     shader.vertexShader = vs;

@@ -16,6 +16,7 @@ import { offerText } from './quest_data.js';
 import { lessonOffer, takeLesson, masterLine } from './masters.js';
 import { stockShop, marketValue, marketReport, townPay } from './economy.js';
 import { purseOf, changeCoins, coinText, COIN } from './money.js';
+import { priceMood } from './wound_seen.js'; import { bandageWound } from './wounds.js';
 
 const FL = MATH_CAPS.FLAGS, N = {}, P = {};
 export const NAMES = ['Aldric', 'Berthe', 'Gaspard', 'Isaure', 'Mathis', 'Ombeline', 'Roland', 'Sibylle', 'Thibaut', 'Yolande', 'Enguerrand', 'Mahaut',
@@ -40,7 +41,7 @@ const ext = (s, i) => s.ext[i] || (s.ext[i] = { perks: [], traits: [], inv: {}, 
 export const nameOf = (n, e) => NAMES[(hash2D(n.entityId | 0, 91, 7) % (NAMES.length / 2)) * 2 + deriveNpcLook.sexOf(n, e)]; // NAMES : homme, femme en alternance
 const roleOf = (s, i) => npcRole(getNpc(s, i, N), s.ext[i]);
 const value = (k) => barterTrade.valueOf ? barterTrade.valueOf(k) : 3;
-const buyPrice = (s, i, k) => Math.max(1, Math.ceil(marketValue(s, i, k, value(k)) * socialChoose.price(s, i))); // prix du lieu (economy.js) x accueil du bourg (repute.js)
+const buyPrice = (s, i, k) => Math.max(1, Math.ceil(marketValue(s, i, k, value(k)) * socialChoose.price(s, i) * priceMood(s, i))); // prix du lieu (economy.js) x accueil du bourg (repute.js) x client couvert de sang (wound_seen.js)
 const sellPrice = (s, i, k) => Math.max(1, Math.floor(marketValue(s, i, k, value(k)) * 0.6)); // prix du lieu : la rareté paie (economy.js)
 export const followers = (s) => Object.keys(s.ext).filter((i) => s.ext[i] && s.ext[i].follow && (getNpc(s, +i, N).bitFlags & FL.ALIVE)).length;
 
@@ -134,6 +135,7 @@ export function npcChoose(s, i, k) {
   if (k === 'heal') {
     if (p.copper < 6) return { text: 'Les bandages coûtent. Six cuivres.' };
     setNpc(s, s.playerIdx, { copper: p.copper - 6, hp: Math.min(p.maxHp, p.hp + Math.ceil(p.maxHp * 0.3)), injuryFlags: p.injuryFlags & ~32 });
+    for (let z = 0; z < 6 && bandageWound(s, s.playerIdx) >= 0; z++); // chaque plaie ouverte a son bandage (wounds.js)
     return { text: 'Je nettoie, je recouds, je bande. Ne bouge pas.' };
   }
   if (k === 'hire') {

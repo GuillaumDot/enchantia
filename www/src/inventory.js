@@ -6,7 +6,7 @@ import { getNpc, setNpc, hash2D } from './state.js';
 import { placeCampfire } from './camp.js';
 import { placeModule } from './building.js';
 import { catchIll, cureIll } from './body.js';
-import { PROS, fitProsthesis, splint } from './combat_body.js';
+import { PROS, fitProsthesis, splint } from './combat_body.js'; import { bandageWound } from './wounds.js';
 import { coinGrams } from './money.js';
 import { dropAt } from './ground.js';
 const BUILD_FR = { wall_wood: 'Mur en bois', wall_stone: 'Mur en pierre', door_wood: 'Porte', roof: 'Toit', bed: 'Lit', table: 'Table', chest: 'Coffre', forge_master: 'Grande forge', mill: 'Moulin à bras',
@@ -126,7 +126,7 @@ export function useItem(s, idx, key) { // vivres, boissons, soins, potions
   if (key === 'tourniquet' || fx === 'clot') patch.injuryFlags = n.injuryFlags & ~32;
   if (fx === 'sleep') patch.fatigue = n.fatigue - 60;
   if (fx === 'warm') patch.cold = n.cold - 60;
-  setNpc(s, idx, patch); carried(s, idx); if (key === 'bandage') splint(s, idx); // un os brisé : le bandage sert d'attelle
+  setNpc(s, idx, patch); carried(s, idx); if (key === 'bandage') { splint(s, idx); bandageWound(s, idx); } // un os brisé : le bandage sert d'attelle ; sinon il couvre la pire plaie (wounds.js)
   s.events.push({ t: 'use', idx, key, tick: s.tick });
   return { ok: true, key };
 }
