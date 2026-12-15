@@ -92,16 +92,26 @@ export function drawCombatUi(app, dt, F) {
   return true;
 }
 
+// Bannière d'ouverture : qui a pris l'avance (initiative.js : cb.pre = { by, on, sur, first }).
+function startLine(s, P) {
+  const me = s.playerIdx, f = P ? P.first : -1, sur = P ? P.sur : [];
+  if (sur.includes(me)) return ['Embuscade !', `${combatName(s, P.by >= 0 ? P.by : f)} vous a pris au dépourvu : demi-PA et pas de parade ce tour.`];
+  if (sur.length && f === me) return ['Pris sur le vif !', 'Il ne vous a pas vu venir : vous frappez le premier, il ne pare pas ce tour.'];
+  if (f >= 0 && f !== me) return ['Combat !', `${combatName(s, f)} est plus vif : il agit le premier. Le plus vif d'abord, dans l'ordre affiché en haut.`];
+  return ['Combat !', 'Le plus vif d\'abord : chacun joue à son tour, dans l\'ordre affiché en haut.'];
+}
+
 export function combatBanner(app, e) {
   const U = ui(app); if (!U) return false; const s = app.state;
-  let big = '', small = '';
-  if (e.t === 'combat_start') { big = 'Combat !'; small = 'Chacun joue à son tour, dans l\'ordre affiché en haut.'; }
+  let big = '', small = '', kept = false;
+  if (e.t === 'combat_start') { [big, small] = startLine(s, s.combat && s.combat.pre); U.open = [big, small]; }
+  else if (e.t === 'turn' && U.open) { [big, small] = U.open; if (e.player) small += ` À vous : ${e.ap} PA.`; U.open = null; kept = true; } // le premier tour ne masque pas qui a pris l'avance
   else if (e.t === 'combat_end') { const p = getNpc(s, s.playerIdx, N); big = p.bitFlags & 1 ? 'Victoire' : 'Défaite'; small = `Combat terminé en ${e.rounds} tour${e.rounds > 1 ? 's' : ''}.`; }
   else if (e.player) { big = `À vous — ${e.ap} PA`; small = 'Touchez un ennemi pour viser, une case colorée pour avancer. Orange : au contact. Vert : à couvert.'; }
   else { big = `Tour : ${combatName(s, e.idx)}`; small = ''; }
   if (e.t !== 'combat_start') U.aim.classList.remove('on');
   U.banner.className = 'cbt-banner on ' + (e.t === 'turn' ? (e.player ? 'me' : side(s, e.idx)) : 'big');
-  U.banner.innerHTML = `<b>${big}</b>${small ? `<small>${small}</small>` : ''}`; U.bannerT = e.t === 'turn' && !e.player ? 1.1 : 2.2;
+  U.banner.innerHTML = `<b>${big}</b>${small ? `<small>${small}</small>` : ''}`; U.bannerT = e.t === 'turn' && !e.player && !kept ? 1.1 : kept ? 3 : 2.2;
   return true;
 }
 

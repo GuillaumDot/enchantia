@@ -8,6 +8,7 @@
 import { MATH_CAPS } from './data_world.js';
 import { getNpc, setNpc } from './state.js';
 import { beastTemper } from './beast_mood.js';
+import { opener } from './initiative.js';
 
 const FL = MATH_CAPS.FLAGS, A = {}, B = {}, O = {}, E0 = Object.freeze({});
 export const SIDE = Object.freeze({ PARTY: 0, TOWN: 1, OUTLAW: 2, WILD: 3 });
@@ -85,9 +86,10 @@ export function draft(s, i) {
   return cb.n++;
 }
 
-// Le héros désigne t comme cible avant d'engager : une bête visée se sait attaquée (elle sera du combat, pour fuir ou se défendre).
-export function aggress(s, t) {
+// Le héros (ou by, des siens) désigne t comme cible avant d'engager : une bête visée se sait attaquée (elle sera du combat, pour fuir ou se défendre).
+export function aggress(s, t, by = s.playerIdx) {
   if (t == null || t < 0 || t >= s.npcCount || inParty(s, t)) return false;
+  if (!s.combat) opener(s, by, t); // il prend l'avance de l'agresseur ; t, s'il ne l'a pas vu venir, est pris sur le vif (initiative.js)
   const n = getNpc(s, t, O); if (!(n.bitFlags & FL.BEAST) || !(n.bitFlags & FL.ALIVE)) return false;
   const e = s.ext[t] || (s.ext[t] = { perks: [], traits: [], inv: {}, gear: { weapon: 'fists', armor: null }, spells: {}, points: 0 });
   e.prov = s.tick + REL.provT; if (n.bitFlags & (FL.ASLEEP | FL.FLEE)) setNpc(s, t, { bitFlags: n.bitFlags & ~(FL.ASLEEP | FL.FLEE) });

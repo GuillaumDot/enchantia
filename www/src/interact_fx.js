@@ -8,7 +8,7 @@ import { spawnParticles } from './vfx3d.js';
 import { spawnFloatingText } from './vfx_text.js';
 import { interact } from './gameplay.js';
 import { seedStarterLoot, useWorldObject } from './interact.js';
-import { openDialog, closeDialog, stepDialog } from './ui_dialog.js';
+import { openDialog, closeDialog, stepDialog } from './ui_dialog.js'; import { greetTalk } from './ui_greet.js';
 import { hapticTap, resolveSoundAsset } from './native_bridge.js';
 import { faceToward } from './loco.js'; import { playGesture } from './anim_live.js';
 import { fireMenu } from './interact_env.js';
@@ -105,12 +105,9 @@ export function actInteract(app, it) {
   const I = setup(app), p = getNpc(s, s.playerIdx, P), pm = app.ctx.entityMeshes.get(p.entityId), [x, , z] = targetPos(app, it);
   faceToward(pm, x, z); // tient tant que le héros ne repart pas (loco.js)
   hapticTap('light'); resolveSoundAsset('ui_tap')();
-  if (it.kind === 'talk') {
-    const n = getNpc(s, it.idx, N), nm = app.ctx.entityMeshes.get(n.entityId), line = interact(s, null, it);
-    if (nm && pm) { I.face.push({ m: nm, x: pm.position.x, z: pm.position.z, t: 1.2 }); playAction(nm, 'talk'); }
-    if (pm) playAction(pm, 'talk'); if (app.onInteract) app.onInteract('talk', it);
-    if (typeof document === 'undefined') return line;
-    openDialog(app, it.idx, line.replace(/^« | »$/g, '')); return '';
+  if (it.kind === 'talk') { // il dort, refuse, ignore, sursaute, se méfie ou sourit avant de parler (ui_greet.js, disposition.js)
+    if (app.onInteract) app.onInteract('talk', it);
+    return greetTalk(app, it, pm, (nm) => { if (pm) I.face.push({ m: nm, x: pm.position.x, z: pm.position.z, t: 1.2 }); });
   }
   closeDialog(app);
   if (it.kind === 'rest' && !it.menu) it.menu = fireMenu(s, s.playerIdx, it); // feu visé au doigt : même menu que le bouton

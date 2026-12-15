@@ -104,7 +104,8 @@ export function feedAnimFx(app, ev, hooks) {
     else if (t === 'combat_start' && s.combat) {
       over(get(s.playerIdx), 'draw'); let k = 0;
       for (const i of s.combat.slots || []) { const m = i >= 0 && i !== s.playerIdx && getNpc(s, i, N).bitFlags & FL.HOSTILE ? get(i) : null; if (m && flowOf(m) && k < 2) over(m, k++ ? 'taunt' : 'war_cry'); }
-    }
+      for (const i of (s.combat.pre && s.combat.pre.sur) || []) { const m = get(i); if (flowOf(m)) over(m, 'stagger_back'); else if (m && m.userData.rig && m.userData.rig.has && m.userData.rig.has('startle')) playAction(m, 'startle'); } // pris au dépourvu (initiative.js)
+    } else if (t === 'standoff') { const m = get(e.idx); if (flowOf(m) && !s.combat) { face(m, get(s.playerIdx)); over(m, e.k === 'pass' ? 'nod' : e.idx & 1 ? 'taunt' : 'arms_crossed'); } } // il tient tête, ou il laisse passer (threat.js)
   }
 }
 
