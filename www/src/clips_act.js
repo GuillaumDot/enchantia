@@ -32,6 +32,9 @@ export const ACTS = {
     2.1|hp:0,0,0,0,-.2,-.05 sp:.42 ch:.15 hd:-.1,.25 th:-.8,0,.1 sh:1.1 ft:-.3 uaR:-1.2,-.1,.05 faR:-.25 haR:.25;2.8|hp:0 sp:0 ch:0 hd:0 th:0 sh:0 ft:0 uaR:0 faR:0 haR:0 uaL:0 faL:0`) },
   // Dépecer : un genou à terre, une main tient, le couteau va et vient
   butcher: { d: 1.2, loop: 1, ev: '.3:cut', k: `0|${KNEE1} sp:.55 ch:.2 hd:-.15 uaL:-1,-.25,.05 faL:-.5 uaR:-.9,-.3,.05 faR:-.8;.6|uaR:-1.15,-.3,.05 faR:-.4` },
+  // Fouiller un sac, un tas ou une dépouille (ground.js) : un genou à terre, le buste penché dessus, les mains cherchent tour à tour
+  rummage: { d: 1.6, loop: 1, ev: '.4:rustle 1.2:rustle', k: K(`0|${KNEE1} sp:.6 ch:.25 hd:-.15 uaR:-1.2,-.25,.05 faR:-.35 haR:.3 uaL:-.95,-.25,.05 faL:-.8 haL:.3;.4|uaR:-1.05,-.3,.05 faR:-.75 haR:.7 hd:-.2,.12;
+    .8|uaR:-.95,-.25,.05 faR:-.8 haR:.3 uaL:-1.2,-.25,.05 faL:-.35 haL:.3 hd:-.15;1.2|uaL:-1.05,-.3,.05 faL:-.75 haL:.7 hd:-.2,-.12`) },
   // Boire au ruisseau : accroupi, les deux mains en coupe plongent, montent à la bouche
   scoop: { d: 2.5, ev: '.85:splash 1.45:sip', k: K(`.5|hp:0,0,0,0,-.42,-.1 sp:.6 ch:.25 hd:-.2 th:-1.45,0,.2 sh:2.1 ft:-.7 ua:-1.2,-.4,.05 fa:-.35 ha:0;.85|ua:-1.25,-.45,.05 fa:-.3 ha:.4;
     1.3|hp:0,0,0,0,-.42,-.1 sp:.35 ch:.1 hd:.1 th:-1.45,0,.2 sh:2.1 ft:-.7 ua:-.9,-.55,.05 fa:-2.3 ha:.4;1.8|hp:0,0,0,0,-.42,-.1 sp:.33 hd:-.15 th:-1.45,0,.2 sh:2.1 ft:-.7 ua:-.9,-.55,.05 fa:-2.35;

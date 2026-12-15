@@ -14,7 +14,7 @@ import { faceToward } from './loco.js'; import { playGesture } from './anim_live
 import { fireMenu } from './interact_env.js';
 import { fadeTransition } from './gfx_camera.js';
 import { gainLoot } from './loot.js';
-import { pileAt, stripCorpse, lookOf } from './ground.js'; import { stepGroundGfx, groundSpot } from './gfx_ground.js';
+import { pileAt, stripCorpse, lookOf } from './ground.js'; import { stepGroundGfx, groundSpot, holdGround } from './gfx_ground.js';
 import { openLootWindow, stepLootWindow } from './ui_loot.js'; import { beastName } from './herd.js'; import { BUILT } from './gfx_build.js'; import { useRoom } from './room_use.js'; import { openWindow } from './ui_menus.js';
 
 const N = {}, P = {}, PROP = { chest: 'int_chest', door_wood: 'prop_door_wood', grave: 'tombstone_01' }, FAR = 22;
@@ -127,7 +127,7 @@ const LOOTY = { env: 1, butcher: 1, beast: 1 }; // récolte / dépeçage (+ feu 
 const subOf = (m) => (m || '').replace(/^(Butin|Coffre) : .*$/, '').replace(/\+ [^(—]*/, '').replace(/[()—]|: *$/g, ' ').trim();
 
 function run(app, it, pm, x, z) {
-  const s = app.state, t0 = s.day * 1440 + s.minute, o = it.opt || (it.menu && it.menu[0] && it.menu[0].k) || it.kind, dom = typeof document !== 'undefined';
+  const s = app.state, t0 = s.day * 1440 + s.minute, o = it.opt || (it.menu && it.menu[0] && it.menu[0].k) || it.kind, dom = typeof document !== 'undefined', ty = targetPos(app, it)[1];
   const clip = CLIP[o] ?? (it.kind === 'pickup' || it.kind === 'search' || it.kind === 'env' || it.kind === 'beast' || o.startsWith('cook') ? 'loot_chest' : '');
   const float = (got) => app.ctx.floatText && spawnFloatingText(app.ctx.floatText, 'xp', '+ ' + Object.keys(got).map((k) => got[k] + ' ' + useWorldObject.lootText({ [k]: 0 }).slice(2)).join(', '), x, 1.2, z);
   app.ia.sync = 0; app.ia.key = ''; if (app.onInteract) app.onInteract(o, it); // son du geste (audio_events.js)
@@ -138,20 +138,25 @@ function run(app, it, pm, x, z) {
   }
   const pile = it.kind === 'search' ? stripCorpse(s, it.idx, itName(app, it)) : it.kind === 'pickup' ? pileAt(s, it.x, it.y) : null;
   if (dom && pile && !s.combat && lookOf(pile).units > 1) { // sac, tas, dépouille : on voit ce qu'il y a et on se sert ; ce qu'on laisse reste au sol
-    if (pm) playAction(pm, 'loot_chest'); openLootWindow(app, { title: useWorldObject.pileName(pile), ref: pile, x: pile.x, y: pile.y }, float); return '';
+    const box = openLootWindow(app, { title: useWorldObject.pileName(pile), ref: pile, x: pile.x, y: pile.y }, float);
+    if (pm) playGesture(app, pm, it, 'rummage', 'loot_chest', x, ty, z, { keep: () => app.lootUi.box === box }); // il va jusqu'au sac, met un genou à terre et y reste tant qu'il fouille (anim_live.js)
+    return '';
   }
   if (it.kind === 'room' && !it.staged) return roomRun(app, it, pm, x, z, float);
   let msg, items = null;
+  const held = pm && it.kind === 'pickup' ? holdGround(app, it.x, it.y) : null; // pris dans le sac tout de suite, mais visible au sol jusqu'à ce que la main y soit
   if (dom && (LOOTY[it.kind] || o === 'take' || o.startsWith('cook'))) { const g = gainLoot(s, s.playerIdx, () => interact(s, app.hud, it)); msg = g.res; items = g.items; }
   else msg = interact(s, app.hud, it);
   if ((o === 'sleep' || o === 'doze') && s.day * 1440 + s.minute !== t0) fadeTransition(() => { app.ctx.needsResync = true; }, '#000', 900); // nuit au feu : fondu au noir
-  if (pm) playGesture(app, pm, it, o, clip, x, targetPos(app, it)[1], z); // le pas vers la chose, le geste, la main sur la cible (anim_live.js)
-  if (items && Object.keys(items).length) {
+  const got = items && Object.keys(items).length, say = !got && msg && /^(\+|Coffre : )/.test(msg) && app.ctx.floatText ? () => spawnFloatingText(app.ctx.floatText, 'xp', msg.replace(/^Coffre : /, '+ ').split(' (')[0].split(' — ')[0], x, 1.2, z) : null;
+  const touch = held ? () => { held(); if (say) say(); } : say; // objet au sol : il quitte le sol et le gain s'affiche quand la main le prend
+  const played = pm && playGesture(app, pm, it, o, clip, x, ty, z, held ? { touch } : null); // le pas vers la chose, le geste, la main sur la cible (anim_live.js)
+  if (touch && !(held && played)) touch();
+  if (got) {
     const at = it.idx !== undefined ? getNpc(s, it.idx, N) : null, nm = itName(app, it) || it.label;
     openLootWindow(app, { title: it.kind === 'butcher' ? 'Dépouille · ' + nm : nm, sub: subOf(msg), items, x: at ? at.gridX : it.x, y: at ? at.gridY : it.y, live: it.kind === 'env' && /^(tree|rock|ore)$/.test(it.sub) }, float); // bois, pierre, minerai : au sol dès l'abattage
     return '';
   }
-  if (msg && /^(\+|Coffre : )/.test(msg) && app.ctx.floatText) spawnFloatingText(app.ctx.floatText, 'xp', msg.replace(/^Coffre : /, '+ ').split(' (')[0].split(' — ')[0], x, 1.2, z);
   return msg;
 }
 

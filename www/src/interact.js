@@ -16,7 +16,7 @@ const NAME = { meat: 'viande', pelt: 'fourrure', hide: 'peau', tusk: 'défense',
 const PRI = { pickup: 0, chest: 1, door: 2, rest: 3, grave: 4 };
 const DROPS = [['herb', 2], ['stone', 3], ['plank', 2], ['mushroom', 1], ['rope', 1]];
 const ext = (s, i) => s.ext[i] || (s.ext[i] = { perks: [], traits: [], inv: {}, gear: { weapon: 'fists', armor: null }, spells: {}, points: 0 });
-const lootText = (o) => Object.keys(o).map((k) => `${o[k]} ${NAME[k] || k.replace(/_/g, ' ')}`).join(', ');
+const lootText = (o) => Object.keys(o).map((k) => `${o[k]} ${NAME[k] || itemInfo(k).label.toLowerCase().replace(/_/g, ' ')}`).join(', '); // le nom du Sac, pas la clé (« épée de fer », pas « sword iron »)
 const HEAP = { wood: 'Bois', stone: 'Pierres', ore: 'Minerai', ingot: 'Lingots', sheaf: 'Gerbes', hide: 'Peaux', bone: 'Ossements', coin: 'Pièces', arrows: 'Flèches' };
 
 // Nom d'un tas au sol : son titre (dépouille), sinon ce qu'on y voit — l'objet seul, la matière et sa quantité, ou « Butin ».

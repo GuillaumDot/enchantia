@@ -9,7 +9,7 @@ export const KEEP_WALK = /^(hold_lantern|carry|carry_wounded|guard|shiver|sow|ho
 export const CLEAR = /^(wake|get_up)$/; // gestes qui finissent debout : la tenue d'avant (couché, à terre) s'efface dessous
 
 const POSE = { sit_ground: 'sit', sit_eat: 'sit', sit_drink: 'sit', beg: 'sit', sit_warm: 'sit', sit_tavern: 'chair', chair_eat: 'chair', chair_drink: 'chair', sleep_curled: 'lie', sleep_bed: 'bed',
-  prone: 'prone', kneel: 'kneel', pray: 'kneel', mourn: 'kneel', wash: 'kneel', butcher: 'kneel', tend_fire: 'kneel', pain_kneel: 'kneel', knock_down: 'down', lie_hurt: 'down', milk: 'crouch' };
+  prone: 'prone', kneel: 'kneel', pray: 'kneel', mourn: 'kneel', wash: 'kneel', butcher: 'kneel', rummage: 'kneel', tend_fire: 'kneel', pain_kneel: 'kneel', knock_down: 'down', lie_hurt: 'down', milk: 'crouch' };
 export const poseOf = (name) => (name ? POSE[name] || (HOLDS.test(name) ? 'down' : 'stand') : 'stand');
 
 // posture de départ > posture d'arrivée : [clip de passage, sens (1 : à l'endroit, -1 : à l'envers), vitesse]
@@ -21,7 +21,7 @@ export function transition(from, to, has) { const t = from === to ? null : TRANS
 
 // Fondus [entrée, sortie] en secondes : un coup reçu claque, une attaque part vite et retombe souplement, une posture se prend sans hâte.
 const FADES = [[/^(flinch|hit_|stagger|parry|block|dodge|disarm|knock_down)/, 0.07, 0.24], [/^(attack|slash|thrust|punch|kick|chop_down|shield_bash|throw|stab|bow_)/, 0.09, 0.26],
-  [/^(sit_|sleep|prone|crouch|kneel|pray|mourn|beg|chair_|flee_cower|wash|butcher|tend_fire|lie_|death|milk)/, 0.4, 0.4], [/^(wake|get_up|go_prone|lie_down|bed_in|kneel_down|chair_sit)/, 0.2, 0.34]];
+  [/^(wake|get_up|go_prone|lie_down|bed_in|kneel_down|chair_sit)/, 0.2, 0.34], [/^(sit_|sleep|prone|crouch|kneel|pray|mourn|beg|chair_|flee_cower|wash|butcher|rummage|tend_fire|lie_|death|milk)/, 0.4, 0.4]]; // les passages d'abord : « kneel_down » commence comme la tenue « kneel »
 export function fadeOf(name, src) {
   let a = 0.2, b = 0.3;
   for (const f of FADES) if (f[0].test(name)) { a = f[1]; b = f[2]; break; }

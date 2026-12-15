@@ -15,7 +15,7 @@ import { libInfo } from './anim_lib.js';
 import { opinionOf, toneOf } from './npc_bonds.js'; import { toneFor } from './repute.js';
 import { greetFor, fidgetFor, hitForce, hitZone, useGesture, actGesture } from './gesture.js';
 
-const FL = MATH_CAPS.FLAGS, CM = MATH_CAPS.CELL_M, N = {}, Q = [], CALM = /^(idle|idle_breath)?$/, TALL = /^(horse|stag|cow|bear)$/;
+const FL = MATH_CAPS.FLAGS, CM = MATH_CAPS.CELL_M, N = {}, Q = [], KEEP = [], CALM = /^(idle|idle_breath)?$/, TALL = /^(horse|stag|cow|bear)$/;
 const SND = { chop: 'syn_chop', mine: 'syn_mine', build: 'syn_chop', saw: 'syn_chop' }; // le son tombe avec le coup de hache, de pic, de marteau
 const rel = (m, x, z) => { const a = Math.atan2(x - m.position.x, z - m.position.z) - m.rotation.y; return Math.atan2(Math.sin(a), Math.cos(a)); }; // d'où ça vient, vu du corps
 const flowOf = (m) => (m && m.userData.rig && m.userData.rig.flow ? m.userData.rig : null);
@@ -28,21 +28,28 @@ function act(m, name, opt, dir) { // geste qui occupe le corps : la marche autom
 function face(m, o) { if (m && o && m !== o) faceToward(m, o.position.x, o.position.z); }
 
 // Le héros agit sur « it » (option o) en (x, y, z) monde. legacy : clip d'avant, joué si le corps n'a pas de squelette ou pas ce geste.
-export function playGesture(app, pm, it, o, legacy, x, y, z) {
+// opt.touch : appelé à l'instant où la main saisit (l'objet ramassé quitte alors le sol : gfx_ground.holdGround) ; opt.keep() : tant
+// qu'elle rend vrai, la tenue dure (à genoux devant le sac tant que la fenêtre de fouille est ouverte). Un objet au sol sur une case
+// libre : le héros marche jusqu'à lui (les tas sont posés hors du centre de leur case, jusqu'à 3,4 m de lui : ground.js).
+export function playGesture(app, pm, it, o, legacy, x, y, z, opt) {
   if (!pm) return false;
   const s = app.state, u = pm.userData, tm = it.idx !== undefined ? app.ctx.entityMeshes.get(getNpc(s, it.idx, N).entityId) : null;
   const g = flowOf(pm) ? actGesture(it.kind, o, it.sub, !!(tm && TALL.test(tm.userData.kind || ''))) : null;
   if (!g) { if (legacy) playAction(pm, legacy); return false; }
-  const dx = x - pm.position.x, dz = z - pm.position.z, d = Math.hypot(dx, dz), sh = d < 3.4 && !s.combat ? Math.min(0.95, d - g[3]) : 0;
+  const far = (it.kind === 'pickup' || it.kind === 'search') && !(s.blocked && s.blocked(it.x, it.y, s.playerIdx)), touch = opt && opt.touch;
+  const dx = x - pm.position.x, dz = z - pm.position.z, d = Math.hypot(dx, dz), sh = d < (far ? 5 : 3.4) && !s.combat ? Math.min(far ? 3 : 0.95, d - g[3]) : 0;
   if (sh > 0.15) u.spot = { x: pm.position.x + (dx / d) * sh, z: pm.position.z + (dz / d) * sh }; // le pas vers la chose (loco.js), tenu jusqu'au prochain déplacement
-  for (let k = Q.length - 1; k >= 0; k--) if (Q[k].m === pm) Q.splice(k, 1);
-  Q.push({ m: pm, g, x, y, z, t: sh > 0.15 ? 0.9 : 0, tm, legacy, o });
+  for (let k = Q.length - 1; k >= 0; k--) if (Q[k].m === pm) { if (Q[k].touch) Q[k].touch(); Q.splice(k, 1); }
+  Q.push({ m: pm, g, x, y, z, t: sh > 0.15 ? 0.5 + sh / 1.6 : 0, tm, legacy, o, touch, keep: opt && opt.keep });
   return true;
 }
 
 function start(q) { // le héros est en place : le geste part, la main ira sur la cible à l'instant du contact
   const m = q.m, g = q.g, u = m.userData, e = act(m, g[0], g[2] ? { for: g[2] } : null);
-  if (!e) { if (q.legacy) playAction(m, q.legacy); return; }
+  if (u.onTouch) { u.onTouch('grab', m); u.onTouch = null; } // un geste chasse l'autre : ce qu'il tenait est pris
+  if (!e) { if (q.legacy) playAction(m, q.legacy); if (q.touch) q.touch(); return; }
+  if (q.touch) u.onTouch = q.touch; // rendu par l'événement « grab » du clip (anim_touch.js)
+  if (q.keep) KEEP.push({ m, n: g[0], keep: q.keep, x: m.position.x, z: m.position.z });
   faceToward(m, q.x, q.z);
   const I = libInfo(e.D.name), ev = I && I.ev.length ? I.ev[0][0] : 0.5, tm = q.tm, tu = tm ? tm.userData : null;
   if (g[1] >= 0) {
@@ -60,6 +67,7 @@ function start(q) { // le héros est en place : le geste part, la main ira sur l
 export function feedAnimFx(app, ev, hooks) {
   const s = app.state, M = app.ctx.entityMeshes, get = (i) => (i >= 0 ? M.get(i + 1) : undefined);
   if (hooks && hooks.sound && !TOUCH.play) TOUCH.play = (k, m) => hooks.sound(k, m);
+  let put = -1;
   for (const e of ev) {
     const t = e.t;
     if (t === 'hit') {
@@ -87,6 +95,7 @@ export function feedAnimFx(app, ev, hooks) {
     else if (t === 'pain') { if (e.why !== 'bleed') over(get(e.idx), 'burn', { for: 1.4 }); }
     else if (t === 'use') { const m = get(e.idx), g = useGesture(e.key); if (g === 'eat') act(m, 'eat', { for: 2.2 }); else if (m) over(m, g); }
     else if (t === 'pickup') { const m = e.idx !== s.playerIdx && get(e.idx); if (m && over(m, 'pickup')) reachFor(m, e.x * CM, m.position.y + 0.06, e.y * CM, { in: 0.6, hold: 0.15, out: 0.4 }); }
+    else if (t === 'put_down') { const m = e.idx !== put && !s.combat && get(e.idx); put = e.idx; if (m) over(m, 'place'); } // il se baisse et pose (inventory.dropItem) ; « tout poser » : un seul geste
     else if (t === 'douse') { const m = get(e.idx); if (m) { faceToward(m, e.x * CM, e.y * CM); act(m, 'bucket_throw'); } }
     else if (t === 'placed' && e.x !== undefined && e.kind !== 'harvest' && e.kind !== 'regrow') {
       const m = get(s.playerIdx); if (m && Math.hypot(e.x * CM - m.position.x, e.y * CM - m.position.z) < 5) { faceToward(m, e.x * CM, e.y * CM); act(m, 'place'); }
@@ -114,6 +123,10 @@ export function stepAnimLive(ctx, s, p, dt) {
     const q = Q[k], sp = q.m.userData.spot;
     if ((q.t -= dt) > 0 && sp && Math.hypot(sp.x - q.m.position.x, sp.z - q.m.position.z) > 0.12) continue;
     Q.splice(k, 1); if (q.m.parent) start(q);
+  }
+  for (let k = KEEP.length - 1; k >= 0; k--) { // tenue gardée tant que sa raison dure (fenêtre de fouille ouverte) ; il se relève ensuite de lui-même
+    const h = KEEP[k], R = h.m.parent && flowOf(h.m);
+    if (R && !s.combat && Math.hypot(h.m.position.x - h.x, h.m.position.z - h.z) < 0.5 && h.keep()) R.play(h.m, h.n, undefined, { for: 0.5 }); else KEEP.splice(k, 1);
   }
   const pu = pm ? pm.userData : null, PR = flowOf(pm);
   if (pu) { pu.fight = !!s.combat && !!(p.bitFlags & FL.ALIVE); if (s.combat && pu.spot) pu.spot = null; }

@@ -133,7 +133,7 @@ export function flowStep(F, L, u, dt, mesh) {
     else { e.w = e.w0 + (1 - e.w0) * sm(Math.min(1, e.ft / e.T)); if (e.then && e.ft >= e.T) finish(F, e); }
     e.t += dt * e.rate * e.dirn; e.t = D.loop ? ((e.t % D.d) + D.d) % D.d : Math.max(0, Math.min(D.d, e.t));
     if (D.ev.length && F.onEvent && e.dirn > 0) for (const ev of D.ev) if (t0 < ev[0] && e.t >= ev[0]) F.onEvent(ev[1], e, mesh);
-    if (e.tier === 2 && !e.out && (e.dirn > 0 ? D.d - e.t : e.t) / e.rate <= D.out * 0.85) leave(e, D.out); // s'efface avant sa dernière pose
+    if (e.tier === 2 && !e.out && (e.dirn > 0 ? D.d - e.t : e.t) / e.rate <= D.out * 0.85) { if (e.then) finish(F, e); leave(e, D.out); } // s'efface avant sa dernière pose ; un passage plus court que son fondu d'entrée laisse quand même sa tenue (ou son absence)
     if (e.life > 0 && !e.out && (e.life -= dt) <= 0) stand(F, false); // tenue à durée comptée : on se relève
     for (const p of PARTS) if (on(e, p)) (e.tier === 2 ? A : S)[p] += e.w;
   }

@@ -137,7 +137,7 @@ const results = [];
 { CORE.push('ground'); ALL.push('ground', 'gfx_ground', 'gfx_ground_kit', 'gfx_ground_items');
   Object.assign(EXPORTS, {
     ground: 'GROUND familyOf groundOf pileAt dropAt removePile prunePile movePile liftForged lookOf findPile findCorpse heldWeapon stripCorpse stepGroundDay groundSave groundLoad',
-    gfx_ground: 'stepGroundGfx groundHits groundSpot', gfx_ground_kit: 'H TINT buildParts level sack HEAPS', gfx_ground_items: 'itemParts' }); }
+    gfx_ground: 'stepGroundGfx groundHits groundSpot holdGround', gfx_ground_kit: 'H TINT buildParts level sack HEAPS', gfx_ground_items: 'itemParts' }); }
 // <<< objets au sol
 // >>> habits et matières (gfx_cloth, gfx_surface) : listes ajoutées à part, pour ne pas heurter les lignes partagées
 ALL.push('gfx_cloth', 'gfx_surface'); Object.assign(EXPORTS, { gfx_cloth: 'REGIONS clothRegions clothStyle createClothMaterial', gfx_surface: 'SURF surfaceOf surfUniform SURFACE' });
@@ -2463,6 +2463,43 @@ await test('Gestes et transitions : clips de la bibliothèque, passages de postu
   // branchements : les gestes passent par le moteur, pas par un clip posé d'un bloc
   const fxr = await src('fx_router'), ifx = await src('interact_fx'), nl = await src('npc_life');
   assert(/feedAnimFx\(app, ev, hooks\)/.test(fxr) && /playGesture\(app, pm, it, o, clip/.test(ifx) && /richClip\(base, a, i, s\.minute, u\.mood\)/.test(nl) && /stepAnimLive\(ctx, s, p, dt\)/.test(nl), 'combat, interactions, routine des PNJ');
+});
+await test('Harmonisation 81-83 : marcher jusqu\'à l\'objet, la main le saisit, fouiller à genoux, toute tenue finit, poser, noms du butin', async () => {
+  const THREE = await import('./vendor/three.module.min.js'), AL = await import(SRC + 'anim_lib.js'), AG = M.anim_graph, GE = M.gesture, AF = await import(SRC + 'anim_flow.js'), Gd = M.ground, GG = await import(SRC + 'gfx_ground.js'), I = await import(SRC + 'interact.js');
+  // quel geste : un objet seul se ramasse d'une main, un sac, un tas ou une dépouille se fouille à genoux, un buisson se cueille debout
+  const ag = (k, o) => GE.actGesture(k, o);
+  assert(ag('pickup', 'pickup')[0] === 'pickup' && ag('pickup', 'rummage')[0] === 'rummage' && ag('search', 'search')[0] === 'rummage' && ag('env', 'search')[0] === 'gather', 'ramasser, fouiller, cueillir');
+  assert(ag('search', 'search')[1] < 0 && ag('search', 'search')[3] < 1 && ag('pickup', 'pickup')[3] < 1, 'on s\'arrête à moins d\'un mètre de l\'objet');
+  const Ir = AL.libInfo('rummage'); assert(Ir && Ir.loop && Ir.parts.lo && Ir.parts.ar && Ir.parts.al && AG.poseOf('rummage') === 'kneel' && AG.transition('stand', 'kneel', (n) => !!AL.LIB[n])[0] === 'kneel_down', 'fouiller : une tenue à genoux, des deux mains');
+  // toute tenue finit : le passage « kneel_down » garde ses fondus courts, sinon il ne s'achevait jamais et le corps restait à genoux
+  assert(AG.fadeOf('kneel_down')[0] === 0.2 && AG.fadeOf('kneel_down')[1] === 0.34 && AG.fadeOf('kneel')[0] === 0.4 && AG.fadeOf('rummage')[0] === 0.4 && AG.fadeOf('chair_sit')[0] === 0.2 && AG.fadeOf('chair_eat')[0] === 0.4, 'un passage n\'a pas les fondus d\'une tenue');
+  const mk = () => {
+    const root = new THREE.Object3D(); for (const n of ['Hips', 'Spine', 'Chest', 'Neck', 'Head', 'UpperArm_L', 'LowerArm_L', 'Hand_L', 'UpperArm_R', 'LowerArm_R', 'Hand_R', 'UpperLeg_L', 'LowerLeg_L', 'Foot_L', 'UpperLeg_R', 'LowerLeg_R', 'Foot_R']) { const b = new THREE.Bone(); b.name = n; root.add(b); }
+    const F = AF.createFlow(root, [], 0.3), L = { root, mixer: new THREE.AnimationMixer(root), rec: new Map(), recs: [] }, u = { spd: 0, post: 0, lodNear: true }, mesh = { rotation: { y: 0 }, userData: u };
+    return { F, u, run: (t, dt, each) => { for (let k = 0; k < t / dt; k++) { if (each) each(); AF.flowStep(F, L, u, dt, mesh); L.mixer.update(dt); } } };
+  };
+  let held = 0;
+  for (const clip of Object.keys(AL.LIB)) { const C = AL.libInfo(clip); if (!(C.loop || C.hold) || C.src.tr) continue;
+    for (const dt of [1 / 60, 1 / 30, 0.1]) { const { F, u, run } = mk(); run(0.3, dt); if (!AF.flowPlay(F, u, clip, undefined, { for: 0.6 })) continue;
+      held++; run(6, dt); assert(!F.stance && !F.act && !F.busy, clip + ' ne finit pas (pas de ' + dt.toFixed(3) + ' s)'); } }
+  assert(held > 60, 'tenues essayées : ' + held);
+  { const { F, u, run } = mk(); run(0.3, 1 / 60); let open = true; AF.flowPlay(F, u, 'rummage', undefined, { for: 2.2 });
+    run(5, 1 / 60, () => { if (open && F.stance) AF.flowPlay(F, u, 'rummage', undefined, { for: 0.5 }); }); assert(F.stance && F.stance.D.name === 'rummage', 'fenêtre ouverte : il reste à genoux');
+    open = false; run(4, 1 / 60); assert(!F.stance && !F.act && !F.busy, 'fenêtre fermée : il se relève'); }
+  // l'objet pris reste au sol jusqu'à ce que la main le saisisse, puis part avec elle
+  const s = createWorldState(11); s.blocked = () => false; const p = spawn(s, { gridX: 5, gridY: 5, bitFlags: FL.PLAYER }); s.playerIdx = p;
+  const app = { ctx: { scene: new THREE.Scene() }, state: s }, id = 'p6,5'; Gd.dropAt(s, 6, 5, { sword_iron: 1 }); GG.stepGroundGfx(app, 0.016);
+  const R = app.ctx.gnd, o = R.objs.get(id); assert(o && o.parent === app.ctx.scene && GG.holdGround(app, 9, 9) === null, 'l\'épée est au sol');
+  const release = GG.holdGround(app, 6, 5), r = I.useWorldObject(s, p, { kind: 'pickup', x: 6, y: 5 }); assert(r.ok && r.text === '+ 1 épée de fer' && !Gd.pileAt(s, 6, 5), 'prise : ' + r.text);
+  for (let k = 0; k < 90; k++) GG.stepGroundGfx(app, 1 / 60); assert(R.objs.get(id) === o && o.parent === app.ctx.scene && Math.abs(o.position.y - o.userData.y) < 1e-6, 'le héros marche encore : elle n\'a pas bougé');
+  release(); GG.stepGroundGfx(app, 0.05); assert(o.position.y > o.userData.y + 0.05, 'la main la soulève'); for (let k = 0; k < 20; k++) GG.stepGroundGfx(app, 1 / 60); assert(!R.objs.has(id) && o.parent === null, 'puis elle disparaît');
+  Gd.dropAt(s, 6, 5, { bread: 1 }); GG.stepGroundGfx(app, 0.016); GG.holdGround(app, 6, 5); I.useWorldObject(s, p, { kind: 'pickup', x: 6, y: 5 }); for (let k = 0; k < 330; k++) GG.stepGroundGfx(app, 1 / 60); assert(!R.objs.has(id), 'geste perdu en route : rien ne reste au sol plus de cinq secondes');
+  assert(I.useWorldObject.lootText({ sword_iron: 1, log: 2 }) === '1 épée de fer, 2 bûches' && !/_/.test(I.useWorldObject.lootText({ helm_iron: 1, mail_iron: 1, ore_iron: 3 })), 'butin : les noms du Sac, pas les clés');
+  // branchements entre les trois fils
+  const ifx = await src('interact_fx'), al = await src('anim_live'), sc = await src('sim_core'), mn = await src('main');
+  assert(/holdGround\(app, it\.x, it\.y\)/.test(ifx) && /'rummage', 'loot_chest'/.test(ifx) && /keep: \(\) => app\.lootUi\.box === box/.test(ifx) && /stepGroundGfx\(app, dt\)/.test(ifx), 'interactions : tas tenu, fouille tant que la fenêtre est ouverte');
+  assert(/t === 'put_down'/.test(al) && /it\.kind === 'pickup' \|\| it\.kind === 'search'/.test(al) && /u\.onTouch = q\.touch/.test(al), 'gestes : poser, aller jusqu\'à l\'objet, la main déclenche la prise');
+  assert(/stepGroundDay\(s\)/.test(sc) && !/stepGroundDay|stepCart|stepAnimLive/.test(mn), 'les pas de simulation restent dans sim_core');
 });
 const ok = results.filter((r) => r[0]).length;
 const lines = results.map((r) => (r[0] ? '✅ ' : '❌ ') + r[1] + (r[2] ? '\n   ' + r[2] : ''));
