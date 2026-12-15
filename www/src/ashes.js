@@ -33,7 +33,7 @@ export function stepDread(s, folk) {
     const n = getNpc(s, i, N); if (guard(n, e) || n.bitFlags & FL.EMPLOYEE) continue;
     const r = reputeOf(s, e.town); if (r.c < ASH.shut || r.c <= r.e || (e.op | 0) >= 30) continue;
     R[i] = { act: 'shelter', t: s.tick + 300 }; k++;
-    if ((R._dr | 0) <= s.tick) { R._dr = s.tick + 80; s.events.push({ t: 'alarm', idx: i, by: s.playerIdx, kind: 'dread', tick: s.tick }); }
+    if ((s._dread | 0) <= s.tick) { s._dread = s.tick + 80; s.events.push({ t: 'alarm', idx: i, by: s.playerIdx, kind: 'dread', tick: s.tick }); }
   }
   return k;
 }
@@ -54,7 +54,7 @@ export function stepAshesDay(s) {
   let gone = 0;
   for (const t of PLACES) {
     const r = reputeOf(s, t.id); if (r.c < (st >= 2 ? ASH.leave - 15 : ASH.leave) || r.c <= r.e) continue;
-    let quota = 1 + Math.floor((r.c - 45) / 12), left = 0, out = 0, fam = '';
+    let quota = r.c >= 90 ? 3 : r.c >= 75 ? 2 : 1, left = 0, out = 0, fam = ''; // foyers qui plient bagage ce matin
     for (let i = 0; i < s.npcCount; i++) {
       const e = s.ext[i]; if (!e || e.town !== t.id) continue;
       const n = getNpc(s, i, N); if (!(n.bitFlags & FL.ALIVE) || n.bitFlags & FL.BEAST || n.faction !== 1) continue;
@@ -63,7 +63,7 @@ export function stepAshesDay(s) {
       fam = fam || e.fam || ''; quota--;
     }
     if (!out) continue;
-    gone += out; S.gone = (S.gone | 0) + out;
+    gone += out; S.gone = (S.gone | 0) + out; S.rep[t.id][1] = Math.max(0, r.c - 2); // les plus effrayés sont partis : la peur retombe si on ne l'entretient pas
     s.events.push({ t: 'exodus', town: t.id, n: out, fam, ghost: left - out <= 0, tick: s.tick });
     (s.eventLog || (s.eventLog = [])).push({ t: 'crisis', crisis: left - out <= 0 ? 'ville_fantôme' : 'exode', loc: t.key, day: s.day, tick: s.tick });
   }

@@ -7,7 +7,7 @@ import { getNpc } from './state.js';
 import { iconSvg } from './ui_icons.js';
 import { nameOf } from './interact_npc.js';
 import { itemName } from './interact_env.js';
-import { myDomains, domainNear, fiefView, fund, takeStock, foundDomain } from './fief.js';
+import { myDomains, domainNear, fiefView, fund, takeStock, supply, foundDomain } from './fief.js';
 import { homeOf, kidsOf, spouseOf, parishOf, homeChoose, HOME } from './household.js';
 import { placeName } from './repute.js';
 import { socialCss } from './ui_society.js';
@@ -38,6 +38,7 @@ export function renderFief(el, s, note = '') {
     const btn = h('div', 'so-btns', box), B = (t, fn, off) => { const b = h('button', '', btn, t); b.disabled = !here || !!off; b.onclick = () => again(fn()); };
     B('Verser 50 c', () => { fund(s, d, 50); }, getNpc(s, me, N).copper < 1);
     B('Prélever 50 c', () => { fund(s, d, -50); }, d.treasury < 1);
+    B('Déposer vivres et matières', () => { const g = supply(s, d), k = Object.keys(g); return k.length ? 'Déposé : ' + k.map((q) => `${g[q]} ${itemName(q)}`).join(', ') + '.' : 'Tu ne portes rien d\'utile au domaine.'; });
     B('Charger la production', () => { const g = takeStock(s, d), k = Object.keys(g); return k.length ? 'Dans ton sac : ' + k.map((q) => `${g[q]} ${itemName(q)}`).join(', ') + '.' : ''; }, !v.stock.some((x) => x[2] !== 'food'));
     h('p', 'muted', box, 'Consignes à l\'intendant');
     chips(box, v.flow, (i) => { d.flow ^= 1 << i; });

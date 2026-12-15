@@ -31,20 +31,21 @@ export function feedSociety(s, ev) {
   if (s.playerIdx < 0 || !ev.length) return 0;
   const S = soc(s), by = s._hitBy || (s._hitBy = {}), as = s._hitDay || (s._hitDay = {}); let k = 0;
   for (const e of ev) {
-    if (e.t === 'hit') {
-      by[e.d] = e.a;
+    if (e.t === 'hit' || e.t === 'miss') { // lever la main sur un habitant, que le coup porte ou non
+      if (e.t === 'hit') by[e.d] = e.a;
       if (!inParty(s, e.a) || inParty(s, e.d) || as[e.d] === s.day) continue;
       const v = getNpc(s, e.d, N), x = s.ext[e.d] || E0;
-      if (v.bitFlags & (FL.BEAST | FL.HOSTILE) || v.faction !== 1 || x.hunt === s.day) continue; // un chasseur de primes sait ce qu'il risque
+      if (v.bitFlags & (FL.BEAST | FL.HOSTILE) || v.faction !== 1 || (x.hunt | 0) >= s.day) continue; // un chasseur de primes sait ce qu'il risque
       as[e.d] = s.day; k++;
-      commit(s, ((s.ext[e.a] || E0).gear || E0).weapon === 'fists' ? 'brawl' : 'assault', v.gridX, v.gridY, { victim: e.d, wit: v.bitFlags & FL.ALIVE ? [e.d] : [] });
+      const at = getNpc(s, e.a, P); // vu de là où se tient celui qui frappe : dans une maison, seuls ceux de la pièce ; sur le seuil, toute la rue
+      commit(s, ((s.ext[e.a] || E0).gear || E0).weapon === 'fists' ? 'brawl' : 'assault', at.gridX, at.gridY, { victim: e.d, wit: v.bitFlags & FL.ALIVE ? [e.d] : [] });
     } else if (e.t === 'death' && e.idx !== s.playerIdx) {
       const a = e.by !== undefined ? e.by : by[e.idx]; delete by[e.idx];
       if (e.cause === 'needs' || (a !== undefined ? !inParty(s, a) : !!e.cause)) continue; // tué par un loup, un brigand, la faim : pas l'affaire du héros
       let kind = deedOfDeath(s, e.idx); if (!kind) continue;
       const v = getNpc(s, e.idx, N);
       if (kind === 'slay_civil') { S.k = (S.k | 0) + 1; if (cls(v, s.ext[e.idx] || E0) === 0) kind = 'slay_guard'; }
-      commit(s, kind, v.gridX, v.gridY, { victim: e.idx }); k++;
+      const at = a !== undefined ? getNpc(s, a, P) : v; commit(s, kind, at.gridX, at.gridY, { victim: e.idx }); k++;
     } else if (e.t === 'loot' && e.idx === s.playerIdx) { // pris dans le coffre d'une maison qui n'est pas la sienne : vol (sacrilège au temple)
       const p0 = getNpc(s, s.playerIdx, P), r = roomAt(e.x, e.y) || roomAt(p0.gridX, p0.gridY), H = homeOf(s);
       if (!r || (H && H.h && roomAt(H.h[0], H.h[1]) === r) || s.domains.some((d) => d.owner === s.playerIdx && d.room === r.id)) continue; // chez soi, on se sert

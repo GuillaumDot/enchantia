@@ -9,9 +9,10 @@ import { standing } from './repute.js';
 
 const FL = MATH_CAPS.FLAGS, TETHER = MATH_CAPS.DOMAIN_TETHER_M / MATH_CAPS.CELL_M;
 const FLOW = { SELL_SURPLUS: 1, FEED_FIRST: 2, HOARD_FOOD: 4, BUY_TOOLS: 8, REPAIR: 16, HIRE: 32 };
-// Genres de domaine : prix d'achat d'une affaire, make = [produit, par ouvrier et par jour, intrant, quantité] ('copper' = recette).
-export const FIEFS = Object.freeze({ hold: { fr: 'Domaine', price: 200, make: ['food', 2] }, farm: { fr: 'Ferme', price: 260, make: ['wheat', 3] }, mine: { fr: 'Mine', price: 420, make: ['ore_iron', 2] },
-  forge: { fr: 'Forge', price: 380, make: ['ingot_iron', 1, 'ore_iron', 2] }, tavern: { fr: 'Taverne', price: 340, make: ['copper', 9, 'food', 1] }, mill: { fr: 'Moulin', price: 300, make: ['bread', 3, 'wheat', 2] } });
+// Genres de domaine : prix d'achat d'une affaire, rent = ce que la clientèle du bourg rapporte par jour (selon l'accueil fait au maître),
+// make = [produit, par ouvrier et par jour, intrant, quantité] ('copper' = recette).
+export const FIEFS = Object.freeze({ hold: { fr: 'Domaine', price: 200, rent: 0, make: ['food', 3] }, farm: { fr: 'Ferme', price: 260, rent: 5, make: ['wheat', 6] }, mine: { fr: 'Mine', price: 420, rent: 0, make: ['ore_iron', 2] },
+  forge: { fr: 'Forge', price: 380, rent: 8, make: ['ingot_iron', 1, 'ore_iron', 2] }, tavern: { fr: 'Taverne', price: 340, rent: 10, make: ['copper', 6, 'food', 1] }, mill: { fr: 'Moulin', price: 300, rent: 7, make: ['bread', 4, 'wheat', 2] } });
 const EAT = ['food', 'bread', 'wheat'], TRADE = { honored: 1.4, liked: 1.2, '': 1, disliked: 0.6, hated: 0.2, feared: 0.3 };
 const eat = (d) => { for (const k of EAT) if ((d.stock[k] | 0) > 0) { d.stock[k]--; return true; } return false; };
 const ext = (s, i) => s.ext[i] || (s.ext[i] = { perks: [], traits: [], inv: {}, gear: { weapon: 'fists', armor: null }, spells: {}, points: 0 });
@@ -95,11 +96,14 @@ export function stepDomains(s) {
     const [out, per, inp, need] = K.make; let made = 0;
     for (let h = 0; h < hands; h++) { // chaque ouvrier transforme ce qu'il y a : pas d'intrant, pas de produit
       if (winter && K.make[0] !== 'copper' && !inp && d.kind !== 'mine') break; // l'hiver, la terre ne donne rien
-      if (inp === 'food' ? !eat(d) : inp && (d.stock[inp] | 0) < need) break;
-      if (inp && inp !== 'food') d.stock[inp] -= need;
+      const lack = inp === 'food' ? !eat(d) : inp && (d.stock[inp] | 0) < need, cost = lack ? barterTrade.valueOf(inp) * need : 0;
+      if (lack && !(d.flow & FLOW.BUY_TOOLS && d.town >= 0 && d.treasury >= cost)) break; // rien en stock, et pas de consigne (ou de quoi) l'acheter au marché
+      if (lack) { d.treasury -= cost; led.out += cost; } else if (inp !== 'food' && inp) d.stock[inp] -= need;
       made += per;
     }
-    if (out === 'copper') { made = Math.round(made * (TRADE[d.town >= 0 ? standing(s, d.town) : ''] ?? 1)); d.treasury += made; led.in += made; } // la taverne vit de sa réputation
+    const fame = TRADE[d.town >= 0 ? standing(s, d.town) : ''] ?? 1, rent = d.room && d.employees.length ? Math.round(K.rent * fame * (winter && d.kind === 'farm' ? 0.4 : 1)) : 0;
+    if (rent) { d.treasury += rent; led.in += rent; led.rent = rent; } // la clientèle : une affaire vit de la réputation de son maître
+    if (out === 'copper') { made = Math.round(made * fame); d.treasury += made; led.in += made; }
     else if (made) { d.stock[out] = (d.stock[out] | 0) + made; led.made[out] = made; }
     if (d.flow & FLOW.SELL_SURPLUS && out !== 'copper') { // vend ce qui dépasse la réserve (deux jours de vivres par bouche)
       const keep = EAT.includes(out) ? d.employees.length * 2 + 6 : 0, n = Math.max(0, (d.stock[out] | 0) - keep), v = Math.round(n * barterTrade.valueOf(out) * 0.6);

@@ -108,7 +108,7 @@ export function stepChildrenGrowth(s) {
       if (c >= 0) {
         inheritChildProfile(s, c, i, e.father ?? i);
         setNpc(s, c, { hp: 50, maxHp: 50, gridX: n.gridX, gridY: n.gridY });
-        ext(s, c).born = s.day; for (const k of ['home', 'house', 'hearth', 'town', 'fam']) if (e[k] !== undefined) ext(s, c)[k] = e[k]; ext(s, c).kin = i; // né au foyer
+        ext(s, c).born = s.day; for (const k of ['home', 'house', 'hearth', 'town', 'fam']) { const v = e[k] !== undefined ? e[k] : (s.ext[e.father] || {})[k]; if (v !== undefined) ext(s, c)[k] = v; } ext(s, c).kin = i; // né au foyer (celui du père si la mère n'a pas de toit)
         for (const p of [i, e.father]) if (p != null) (ext(s, p).children || (ext(s, p).children = [])).push(c);
         births++;
         if (i === s.playerIdx || e.father === s.playerIdx) s.milestones |= 4;

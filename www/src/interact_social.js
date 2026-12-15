@@ -5,6 +5,8 @@
 import { MATH_CAPS } from './data_world.js';
 import { getNpc } from './state.js';
 import { courtNpc } from './family.js';
+import { enterCombat } from './combat.js';
+import { provoke } from './relations.js';
 import { soc, commit, standing, reputeOf, placeName } from './repute.js';
 import { duesOf, arrestMenu, arrestChoose } from './justice.js';
 import { proposeTo, homeOf, homeChoices, homeChoose, homeGreet, isHome, parishOf, HOME } from './household.js';
@@ -45,7 +47,8 @@ export function socialChoices(s, i, mode = 'root') {
   const b = bizOf(s, i);
   if (b) out.push({ k: 's_buy', label: b.price ? `Racheter ${ART[b.kind]} (${b.price} c)` : `Racheter ${ART[b.kind]}`, off: b.price > 0 && p.copper < b.price });
   if (mine(s, n)) out.push({ k: 's_report', label: 'Où en est l\'ouvrage ?' }, { k: 's_fire', label: 'Je n\'ai plus besoin de toi.' });
-  else if (n.bitFlags & FL.CIVIL && !e.follow && !e.sold && jobFor(s, i)) out.push({ k: 's_job', label: `Travaille pour moi (${wageOf(n)} c par jour)` });
+  else if (n.bitFlags & FL.CIVIL && cls(n, e) !== 0 && !e.follow && !e.sold) { const d = jobFor(s, i); if (d) out.push({ k: 's_job', label: `Viens travailler à ${d.name} (${wageOf(n)} c par jour)` }); }
+  if (n.faction === 1 && !e.follow && !(H && H.sp === i)) out.push({ k: 's_fight', label: 'Dégainer' }); // morale sans filtre : on peut s'en prendre à n'importe quel adulte, et en répondre
   return { only: false, list: out };
 }
 
@@ -71,6 +74,7 @@ export function socialChoose(s, i, k) {
     return { text: r.ok ? `Oui ! Mille fois oui. Demain, devant l'autel ${where(n)} : je préviens les miens.` : r.reason === 'shame' ? 'Pas tant que les miens te regardent comme ça. Répare d\'abord ce que tu as fait.'
       : r.reason === 'promised' ? 'Tu as donné ta parole à quelqu\'un d\'autre.' : 'Pas encore… apprends à me connaître.' };
   }
+  if (k === 's_fight') { provoke(s, i, true); enterCombat(s, s.playerIdx); return { text: cls(n, e) === 0 ? 'Aux armes !' : 'À l\'aide ! À l\'assassin !', close: true, combat: true }; }
   if (k === 's_buy') { const r = buyBusiness(s, s.playerIdx, i); return { text: r.text, close: r.ok }; }
   if (k === 's_job') { const d = jobFor(s, i); return { text: d ? employ(s, d, i).text : 'Tu n\'as plus de place pour moi.' }; }
   if (k === 's_fire') { const d = s.domains[n.domainId - 1]; return { text: d ? dismiss(s, d, i).text : '', close: true }; }
@@ -100,4 +104,4 @@ socialChoose.hot = (s, i, key) => {
   return 'Je connais cet objet. Il n\'est pas à toi… Remporte ça avant que j\'appelle la garde.';
 };
 // Rançonner l'habitant i (take cuivres pris) : il a tout vu, et le dira.
-socialChoose.rob = (s, i, take) => { const n = getNpc(s, i, N); return commit(s, 'extort', n.gridX, n.gridY, { victim: i, wit: [i], value: take }); };
+socialChoose.rob = (s, i, take) => { const p = getNpc(s, s.playerIdx, P); return commit(s, 'extort', p.gridX, p.gridY, { victim: i, wit: [i], value: take }); };

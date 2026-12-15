@@ -26,7 +26,7 @@ const KEYS = Object.keys(DEEDS), LINK = new Set(), clamp = (v, a, b) => Math.max
 for (const r of ROADS) { LINK.add(r.a + '|' + r.b); LINK.add(r.b + '|' + r.a); }
 export const PLACES = [...SETTLEMENTS.filter((t) => t.kind !== 'cross'), ...SITES.filter((t) => t.kind !== 'bandit')]; // lieux qui ont une opinion
 
-// État social sauvegardé : rep {lieu|faction: [estime, crainte]}, law {lieu: [gravité, amende due, jour, ban]}, cr méfaits vus pas encore
+// État social sauvegardé : rep {lieu|faction: [estime, crainte]}, law {lieu: [gravité, amende due, jour, ban, soupçon, lieu lésé]}, cr méfaits vus pas encore
 // rapportés, ev preuves, ru rumeurs en route, hot butin volé {objet: [n, lieu, jour]}, seen {lieu: jour}, k habitants tués, ash palier de terreur.
 export function soc(s) { return s.soc || (s.soc = { rep: {}, law: {}, cr: [], ev: [], ru: [], hot: {}, seen: {}, k: 0, ash: 0 }); }
 export const placeById = (id) => (id >= 100 ? SITES[id - 100] : SETTLEMENTS[id]) || null;
@@ -64,9 +64,10 @@ export function witnesses(s, x, y, skip = -1, r = 0) {
     if (i === s.playerIdx || i === skip) continue;
     const n = getNpc(s, i, N), f = n.bitFlags;
     if (!(f & FL.ALIVE) || f & (FL.BEAST | FL.ASLEEP | FL.HOSTILE) || n.faction !== 1 || (n.ageLife & 7) < 1 || inParty(s, i)) continue;
-    if (Math.max(Math.abs(n.gridX - x), Math.abs(n.gridY - y)) > R) continue;
+    const fight = !!(f & FL.COMBAT) && !!s.combat; // pris dans la même mêlée : il sait très bien ce qui se passe, mur ou pas
+    if (Math.max(Math.abs(n.gridX - x), Math.abs(n.gridY - y)) > (fight ? 12 : R)) continue;
     const rt = s.rt && s.rt[i], rm = roomAt(n.gridX, n.gridY), inside = (rt && rt.in) || (rm && rm.in);
-    if (room && room.in ? rm !== room : inside) continue;
+    if (!fight && (room && room.in ? rm !== room : inside)) continue;
     out.push(i);
   }
   return out;
@@ -82,18 +83,20 @@ export function known(s, kind, tn, value = 0, w = 1) {
   if (w === 1) { addRepute(s, 'g', d[6], d[2] ? d[1] / 3 : 0); addRepute(s, 'm', d[7], 0); addRepute(s, 'o', d[8], d[1] / 2); }
   if (d[2] && tn >= 0) {
     const L = S.law[tn] || (S.law[tn] = [0, 0, s.day, 0]), fine = w === 1 ? d[3] + (value | 0) : 0;
-    L[0] = Math.max(L[0], d[2]); L[1] += fine; L[2] = s.day;
+    L[0] = Math.max(L[0], d[2]); L[1] += fine; L[2] = s.day; if (L.length > 5) L.length = 5; // un méfait commis ici : le dossier devient celui du lieu
     if (d[2] >= 3 && w === 1 && s.playerIdx >= 0) setNpc(s, s.playerIdx, { bountyOrDebt: Math.min(60000, getNpc(s, s.playerIdx, P).bountyOrDebt + (d[3] >> 1)) });
   }
   if (w === 1 && tn >= 0) {
     if (d[2]) s.events.push({ t: 'crime_known', kind, town: tn, lvl: d[2], tick: s.tick });
     const from = placeById(tn), k = KEYS.indexOf(kind);
-    for (const t of PLACES) { // la nouvelle part sur les routes : voisins directs d'abord et plus fort
+    for (const t of PLACES) { // la nouvelle part sur les routes : voisins directs d'abord et plus fort ; un lieu-dit isolé ne l'apprend que s'il est proche
       if (t.id === tn || !from) continue;
-      const f = LINK.has(from.key + '|' + t.key) ? REP.near : REP.far, e = Math.round(d[0] * f), c = Math.round(d[1] * f);
-      if (e || c) S.ru.push([t.id, e, c, s.day + Math.max(1, Math.ceil(Math.hypot(t.x - from.x, t.y - from.y) / REP.cart)), tn, k]);
+      const dist = Math.hypot(t.x - from.x, t.y - from.y), near = LINK.has(from.key + '|' + t.key); if (t.id >= 100 && !near && dist > REP.cart / 2) continue;
+      const f = near ? REP.near : REP.far, e = Math.round(d[0] * f), c = Math.round(d[1] * f), day = s.day + Math.max(1, Math.ceil(dist / REP.cart)); if (!e && !c) continue;
+      const o = S.ru.find((r) => r[0] === t.id && r[3] === day && r[4] === tn); // même charrette : une seule nouvelle, la plus grave donne son nom
+      if (o) { o[1] += e; o[2] += c; if (d[2] > DEEDS[KEYS[o[5]]][2]) o[5] = k; } else S.ru.push([t.id, e, c, day, tn, k]);
     }
-    if (S.ru.length > 48) S.ru.splice(0, S.ru.length - 48);
+    if (S.ru.length > 64) S.ru.splice(0, S.ru.length - 64);
   }
   return d;
 }
@@ -154,7 +157,8 @@ export function stepReputeDay(s) {
     const r = S.ru[j]; if (r[3] > s.day) continue;
     S.ru.splice(j, 1); addRepute(s, r[0], r[1], r[2]);
     const kind = KEYS[r[5]], d = DEEDS[kind];
-    if (d && d[2] >= 3) { const L = S.law[r[0]] || (S.law[r[0]] = [0, 0, s.day, 0]); L[0] = 3; L[2] = s.day; } // tête mise à prix : connue ici aussi désormais
+    const O = S.law[r[4]], L = S.law[r[0]]; // tête mise à prix : on l'arrêtera ici aussi, pour le compte du lieu lésé (dossier renvoyant à l'origine)
+    if (d && d[2] >= 3 && O && O[0] >= 3 && !(L && L[0] >= 3)) S.law[r[0]] = [3, 0, s.day, L ? L[3] | 0 : 0, L ? L[4] | 0 : 0, r[4]];
     out.push({ town: r[0], from: r[4], kind });
   }
   for (let j = S.ev.length - 1; j >= 0; j--) { const e = S.ev[j]; if (e[3] >= 0) { S.ev.splice(j, 1); found(s, e, e[3]); } else if (s.day - e[4] > MATH_CAPS.CORPSE_DAYS) S.ev.splice(j, 1); }

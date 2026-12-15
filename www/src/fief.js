@@ -13,7 +13,7 @@ const FL = MATH_CAPS.FLAGS, N = {}, P = {};
 const ROOM_KIND = { smithy: 'forge', tavern: 'tavern', tavern_port: 'tavern', inn: 'tavern', mill: 'mill', farm: 'farm' };
 const DEAL = { honored: 0.8, liked: 0.9, '': 1.1, disliked: 1.4, feared: 0.5 }; // prix selon l'accueil ; redouté : on lui cède à vil prix
 export const LAW_FR = Object.freeze(['Armes interdites', 'Couvre-feu', 'Pas d\'alcool', 'Dîme', 'Chasse gardée', 'Marché ouvert', 'Conscription', 'Clémence']);
-export const FLOW_FR = Object.freeze(['Vendre le surplus', 'Nourrir les gens d\'abord', 'Faire des réserves', 'Acheter des outils', 'Réparer', 'Embaucher']);
+export const FLOW_FR = Object.freeze(['Vendre le surplus', 'Nourrir les gens d\'abord', 'Faire des réserves', 'Acheter ce qui manque', 'Réparer', 'Embaucher']);
 const ITEM_FR = { food: 'vivres', wheat: 'blé', bread: 'pain', ore_iron: 'minerai de fer', ingot_iron: 'lingots de fer', plank: 'planches' };
 const ext = (s, i) => s.ext[i] || (s.ext[i] = { perks: [], traits: [], inv: {}, gear: { weapon: 'fists', armor: null }, spells: {}, points: 0 });
 const cheb = (a, x, y) => Math.max(Math.abs(a.gridX - x), Math.abs(a.gridY - y));
@@ -21,7 +21,7 @@ const cheb = (a, x, y) => Math.max(Math.abs(a.gridX - x), Math.abs(a.gridY - y))
 export const myDomains = (s, idx = s.playerIdx) => s.domains.filter((d) => d.owner === idx);
 // Domaine du héros à portée (r cases), sinon null : on ne gère son bien que sur place.
 export function domainNear(s, r = 8) { const p = getNpc(s, s.playerIdx, P); return myDomains(s).find((d) => cheb(p, d.x, d.y) <= r) || null; }
-export const wageOf = (n) => 4 + (n.level >> 1);
+export const wageOf = (n) => 3 + (n.level >> 2);
 
 // L'habitant i tient-il une affaire qu'on peut lui racheter ? { kind, room, price, st } ou null (déjà vendue, simple employé, enfant…).
 export function bizOf(s, i) {
@@ -41,10 +41,10 @@ export function buyBusiness(s, idx, i) {
   if (p.copper < b.price) return { ok: false, text: `Il m'en faut ${b.price} cuivres. Reviens quand tu les auras.` };
   if (myDomains(s, idx).length >= 6 || s.domains.length >= 250) return { ok: false, text: 'Tu as déjà trop de biens à tenir.' };
   const n = getNpc(s, i, N), e = ext(s, i), d = { id: s.domains.length + 1, owner: idx, name: `${FIEFS[b.kind].fr} de ${placeName(b.room.town)}`, kind: b.kind, town: b.room.town, room: b.room.id,
-    x: b.room.out[0], y: b.room.out[1], employees: [], flow: 3, laws: 0, stock: { food: 8 }, treasury: 20, caravans: [], rivals: {}, steward: -1, lastSeen: s.day };
+    x: b.room.out[0], y: b.room.out[1], employees: [], flow: b.kind === 'tavern' || b.kind === 'mill' ? 11 : 3, laws: 0, stock: { food: 8 }, treasury: 20, caravans: [], rivals: {}, steward: -1, lastSeen: s.day };
   s.domains.push(d);
   setNpc(s, idx, { copper: p.copper - b.price, domainId: d.id }); setNpc(s, i, { copper: n.copper + b.price });
-  hireEmployee(s, d.id, i, wageOf(n)); e.sold = d.id;
+  hireEmployee(s, d.id, i, 0); e.sold = d.id; // l'ancien maître reste pour son couvert : pas de gages, c'est lui qui tient la boutique
   if (b.st === 'feared') addRepute(s, b.room.town, -2, 3); else addRepute(s, 'm', 2, 0);
   if (!(s.milestones & 2)) { s.milestones |= 2; s.events.push({ t: 'milestone', key: 'domain_claimed', tick: s.tick }); }
   s.events.push({ t: 'fief', kind: b.kind, id: d.id, tick: s.tick });
@@ -95,6 +95,16 @@ export function fund(s, d, n) {
   return n;
 }
 
+// Dépose au domaine ce que le héros porte d'utile : vivres pour ses gens, et la matière que l'affaire transforme. Retourne { clé: n }.
+export function supply(s, d) {
+  const inv = ext(s, s.playerIdx).inv, inp = (FIEFS[d.kind] || FIEFS.hold).make[2], got = {};
+  for (const k of ['bread', 'wheat', 'meat', 'fish', 'turnip', 'cabbage', inp]) {
+    const n = inv[k] | 0, to = k === inp || k === 'bread' || k === 'wheat' ? k : 'food'; if (!k || k === 'food' || n <= 0 || got[k]) continue;
+    d.stock[to] = (d.stock[to] | 0) + n; delete inv[k]; got[k] = n;
+  }
+  d.lastSeen = s.day; return got;
+}
+
 // Prend la production en stock (tout, ou la clé donnée) dans le sac du héros.
 export function takeStock(s, d, key) {
   const inv = ext(s, s.playerIdx).inv, got = {};
@@ -107,7 +117,7 @@ export function takeStock(s, d, key) {
 export function fiefView(s, d) {
   const K = FIEFS[d.kind] || FIEFS.hold, led = d.led || { in: 0, out: 0, made: {} }, wages = d.employees.reduce((a, em) => a + em.wage, 0);
   const made = Object.keys(led.made).map((k) => `${led.made[k]} ${ITEM_FR[k] || k}`).join(', ');
-  const lines = [`Hier : ${made || (led.in ? 'recette' : 'rien de produit')}${led.sold ? `, ${led.sold} vendus` : ''} · recettes ${led.in} c · gages ${led.out} c`,
+  const lines = [`Hier : ${made || (led.in ? 'la clientèle' : 'rien de produit')}${led.sold ? `, ${led.sold} vendus` : ''} · recettes ${led.in} c · dépenses ${led.out} c`,
     `Gages dus chaque aube : ${wages} c${d.treasury < wages ? ' — le trésor ne suffit pas, tes gens vont partir' : ''}`];
   if (K.make[2] && K.make[2] !== 'food' && (d.stock[K.make[2]] | 0) < K.make[3]) lines.push(`Il manque ${ITEM_FR[K.make[2]] || K.make[2]} : rien ne sortira demain.`);
   if (!d.employees.length) lines.push('Personne à l\'ouvrage. Parle aux habitants pour les embaucher.');

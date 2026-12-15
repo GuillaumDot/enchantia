@@ -22,8 +22,7 @@ const awake = (n) => (n.bitFlags & (FL.ALIVE | FL.ASLEEP | FL.COMBAT)) === FL.AL
 
 function freeNear(s, x, y) { // case libre la plus proche, hors de toute maison
   for (let r = 0; r < 8; r++) for (let dy = -r; dy <= r; dy++) for (let dx = -r; dx <= r; dx++) {
-    if (Math.max(Math.abs(dx), Math.abs(dy)) !== r) continue;
-    if (!roomAt(x + dx, y + dy) && !(s.blocked && s.blocked(x + dx, y + dy))) return [x + dx, y + dy];
+    if (Math.max(Math.abs(dx), Math.abs(dy)) === r && !roomAt(x + dx, y + dy) && !(s.blocked && s.blocked(x + dx, y + dy))) return [x + dx, y + dy];
   }
   return [x, y];
 }
@@ -31,22 +30,23 @@ function freeNear(s, x, y) { // case libre la plus proche, hors de toute maison
 // Dossier du héros dans le lieu tn : { lvl, fine, goods (butin volé ici qu'il porte encore), sus, ban } ou null s'il n'y doit rien.
 export function duesOf(s, tn) {
   const S = soc(s), L = S.law[tn]; if (!L || (!L[0] && !(L[3] >= s.day))) return null;
+  const O = L[5] !== undefined ? S.law[L[5]] : null; if (L[5] !== undefined && !(O && O[0] >= 3)) { delete S.law[tn]; return null; } // recherché pour un autre lieu, réglé depuis
   const inv = s.playerIdx >= 0 ? ext(s, s.playerIdx).inv : {}, goods = Object.keys(S.hot).filter((k) => S.hot[k][1] === tn && inv[k] > 0);
-  return { lvl: L[0], fine: L[1], goods, sus: !!L[4], ban: L[3] >= s.day };
+  return { lvl: L[0], fine: O ? O[1] : L[1], goods, sus: !!L[4], ban: L[3] >= s.day };
 }
 // Gravité la plus haute que le héros traîne, tous lieux confondus (0 = rien).
 export function wantedLevel(s) { let m = 0; const L = soc(s).law; for (const k in L) m = Math.max(m, L[k][0]); return m; }
 
-function clear(s, tn, paid) { // dette réglée : le dossier se ferme ; plus aucun dossier grave ailleurs = plus de prime
-  const S = soc(s), L = S.law[tn]; if (!L) return;
+function clear(s, tn, paid) { // dette réglée : le dossier se ferme, ici et partout où l'on recherchait le héros pour ce lieu ; plus rien de grave ailleurs = plus de prime
+  const S = soc(s), L = S.law[tn]; if (!L) return; if (L[5] !== undefined && S.law[L[5]]) { delete S.law[tn]; return clear(s, L[5], paid); }
   const due = L[1]; S.law[tn] = [0, 0, s.day, L[3] | 0];
-  let other = 0; for (const k in S.law) if (S.law[k][0] >= 2) other = 1;
+  let other = 0; for (const k in S.law) { if (S.law[k][5] === tn) delete S.law[k]; else if (S.law[k][0] >= 2) other = 1; }
   const p = getNpc(s, s.playerIdx, P); setNpc(s, s.playerIdx, { bountyOrDebt: other ? Math.max(0, p.bountyOrDebt - (due >> 1)) : 0 });
   if (paid) { addRepute(s, tn, 3, -1); addRepute(s, 'g', 2, 0); }
 }
 
 // Le garde i en veut au héros et court droit sur lui (npc_react mène la poursuite, threat.js l'annonce à portée de vue).
-function chase(s, i) { const e = ext(s, i); e.feud = s.day; e.hunt = s.day; (s.react || (s.react = {}))[i] = { act: 'engage', tg: s.playerIdx, t: s.tick + 900 }; if (s.rt) delete s.rt[i]; }
+function chase(s, i) { const e = ext(s, i); e.feud = e.hunt = s.day + 1; (s.react || (s.react = {}))[i] = { act: 'engage', tg: s.playerIdx, t: s.tick + 900 }; if (s.rt) delete s.rt[i]; }
 
 function giveBack(s, tn) { // restitution : le butin volé ici quitte le sac
   const S = soc(s), inv = ext(s, s.playerIdx).inv; let n = 0;
@@ -73,6 +73,7 @@ export function stepJustice(s, guards) {
   for (const i of guards) {
     const tn = (s.ext[i] || {}).town, d = tn !== undefined ? duesOf(s, tn) : null; if (!d || (!d.lvl && !d.sus)) continue;
     if (d.lvl === 1 && !d.sus && reputeOf(s, 'g').e >= 40) { clear(s, tn, false); continue; } // la garde ferme les yeux pour un ami
+    for (const g of guards) { const x = s.ext[g]; if (s.react) delete s.react[g]; if (x && x.hunt) { delete x.hunt; delete x.feud; } } // la traque s'arrête là : on lui laisse une chance de se rendre
     s.arrest = { by: i, tn, lvl: d.lvl, fine: d.fine, t: s.tick };
     s.events.push({ t: 'halt', idx: i, town: tn, lvl: d.lvl, tick: s.tick });
     return s.arrest;
@@ -160,7 +161,7 @@ export function jailMenu(s) {
   const j = soc(s).jail; if (!j) return [];
   const p = getNpc(s, s.playerIdx, P), left = Math.max(1, j.until - s.day);
   return [{ k: 'serve', label: `Purger ta peine (${left} jour${left > 1 ? 's' : ''})` }, { k: 'wait', label: 'Attendre une heure' },
-    { k: 'dig', label: `Creuser sous le mur (${j.dig}/${LAW.dig})` }, { k: 'break', label: 'Briser le mur', off: p.bodyFitness < LAW.strong && p.level < 6 }];
+    { k: 'dig', label: `Creuser sous le mur (${j.dig}/${LAW.dig}) — ${jailer(s, roomById(j.rid), 6) >= 0 ? 'on marche dans le couloir' : 'tout dort'}` }, { k: 'break', label: 'Briser le mur', off: p.bodyFitness < LAW.strong && p.level < 6 }];
 }
 
 function leave(s, how) { // sortie de geôle : libéré (affaires rendues, dossier clos) ou évadé (affaires perdues, tête mise à prix)
