@@ -11,10 +11,17 @@ export async function hapticTap(style = 'light') {
   try {
     if (p && p.Haptics) { await p.Haptics.impact({ style: style.toUpperCase() }); return true; }
     if (typeof navigator !== 'undefined' && navigator.vibrate) { navigator.vibrate(style === 'heavy' ? 25 : 10); return true; }
+    if (tick()) { if (style === 'heavy') setTimeout(tick, 60); return true; } // Safari iOS 18+ : pas de navigator.vibrate, mais un interrupteur natif « tique »
   } catch (e) { /* silencieux : haptique optionnelle */ }
   return false;
 }
 hapticTap.enable = (on) => { hapticsOn = !!on; };
+let sw = null; // <label><input type=checkbox switch></label> caché : basculer l'interrupteur déclenche le moteur haptique d'iOS (18 et +)
+function tick() {
+  if (typeof document === 'undefined' || !/iP(hone|ad|od)/.test(navigator.userAgent || '')) return false;
+  if (!sw) { sw = document.createElement('label'); const i = document.createElement('input'); i.type = 'checkbox'; i.setAttribute('switch', ''); sw.appendChild(i); sw.style.cssText = 'position:fixed;left:-99px;top:0;opacity:0;pointer-events:none'; sw.setAttribute('aria-hidden', 'true'); document.body.appendChild(sw); }
+  sw.click(); return true;
+}
 
 export async function lockLandscape() {
   const p = cap();
@@ -29,6 +36,7 @@ export async function unlockAudio() {
   if (audioCtx) { if (audioCtx.state !== 'running') await audioCtx.resume(); return audioCtx; }
   const AC = typeof window !== 'undefined' && (window.AudioContext || window.webkitAudioContext);
   if (!AC) return null;
+  try { if (navigator.audioSession) navigator.audioSession.type = 'ambient'; } catch (e) { /* Safari < 16.4 */ } // se mêle à la musique du téléphone, respecte le bouton silencieux
   audioCtx = new AC();
   master = audioCtx.createGain(); master.gain.value = 0.6; master.connect(audioCtx.destination);
   const b = audioCtx.createBuffer(1, 1, 22050), src = audioCtx.createBufferSource();

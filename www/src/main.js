@@ -4,7 +4,7 @@ import { MATH_CAPS, I18N } from './data_world.js';
 import { createWorldState, getNpc, setNpc, getRenderSnapshot, drainSimEvents } from './state.js';
 import { getCell } from './grid.js';
 import { initRenderer, renderFrame, syncChunks, setQualityTier, bindContextRecovery } from './render3d.js';
-import { openTitle } from './ui_create.js'; import { populateWorld, simDay, simTick } from './sim_core.js'; import { createPerfMonitor } from './gfx_perf.js';
+import { openTitle } from './ui_create.js'; import { introStart, stepIntro, introRestyle, introEnd } from './intro.js'; import { hintDue } from './hints.js'; import { populateWorld, simDay, simTick } from './sim_core.js'; import { createPerfMonitor } from './gfx_perf.js';
 import { buildEntityMesh, playAction, playWakeUp } from './anim3d.js';
 import { routeFxEvents } from './fx_router.js';
 import { stepMoveInput } from './input_move.js'; import { handleTap, stepTapAct } from './tap_pick.js';
@@ -21,7 +21,7 @@ import { saveLocalTlv, loadLocalTlv, exportSaveFile, importSaveFile, resetCampai
 import { hapticTap, unlockAudio, resolveSoundAsset, requestPersistentStorage, lockLandscape, deleteCloudAccount } from './native_bridge.js';
 
 const FL = MATH_CAPS.FLAGS, T = I18N.fr, PARTY = [{}, {}, {}, {}], VIEW = { party: PARTY, actions: [], ap: 10 }, N = {};
-export const appState = { state: null, ctx: null, hud: null, worker: null, running: false, gpuPaused: false, hitstop: 0, last: 0, acc: 0, lod: 0, move: null, shake: 0, hudN: 0 };
+export const appState = { state: null, ctx: null, hud: null, worker: null, running: false, gpuPaused: false, hitstop: 0, last: 0, acc: 0, lod: 0, move: null, shake: 0, hudN: 0, creating: null, intro: null, hint: '', hintT: 0 };
 const $ = (id) => document.getElementById(id);
 
 function crashGuard() { // GlobalCrashGuard
@@ -66,8 +66,9 @@ function onEvents(app) {
   }
 }
 
-const newDay = (s) => { simDay(s); saveLocalTlv(s).catch(() => {}); }; // nuit dormie au feu : même passage de jour que minuit (sim_core.js)
-const simStep = (app) => { if (simTick(app.state) === 2) saveLocalTlv(app.state).catch(() => {}); }; // un pas de 100 ms du cœur headless
+const keep = (s) => (appState.creating ? Promise.resolve() : saveLocalTlv(s)).catch(() => {}); // création ouverte : la partie précédente reste intacte
+const newDay = (s) => { simDay(s); keep(s); }; // nuit dormie au feu : même passage de jour que minuit (sim_core.js)
+const simStep = (app) => { if (simTick(app.state) === 2) keep(app.state); stepIntro.tick(app); }; // un pas de 100 ms du cœur headless
 
 function frame(t) {
   const app = appState;
@@ -79,7 +80,8 @@ function frame(t) {
   const s = app.state;
   app.acc += dt;
   while (app.acc >= 0.1) { app.acc -= 0.1; simStep(app); }
-  onEvents(app); stepMoveInput(app, dt); stepCombatFlow(app, dt); stepTapAct(app, dt); // joystick / manette / clavier + détection + action contextuelle
+  onEvents(app);
+  if (app.creating) stepIntro(app, dt); else { stepMoveInput(app, dt); stepCombatFlow(app, dt); stepTapAct(app, dt); } // joystick / manette / clavier + détection + action contextuelle
   const p = getNpc(s, s.playerIdx, N), ctx = app.ctx;
   renderFrame.world(ctx, s, p, dt, s.settings.shake === false ? 0 : app.shake); app.shake *= 0.85; // caméra cinématique, lumière Z1-Z5, météo
   syncChunks(ctx, s.grid, p.gridX, p.gridY);
@@ -92,12 +94,15 @@ function hudView(app, p) { // par image, sans allocation : VIEW et PARTY sont r�
   const s = app.state, cb = s.combat, V = VIEW, me = PARTY[0];
   me.name = openWindow.heroName(p, s); me.hp = p.hp; me.maxHp = p.maxHp; me.selected = true;
   V.s = s; V.day = s.day; V.minute = s.minute; V.weather = WEATHER[s.weather]; V.bearing = -((app.ctx && app.ctx.rotA) || 0); V.noise = (p.fatigue >> 6) + (cb ? 2 : 0); V.inCombat = !!cb;
-  V.ap = cb ? cb.ap[cb.slots.indexOf(s.playerIdx)] : 10; V.hint = s.tick < 600 ? s.settings.hint || T.hint_first : '';
+  V.ap = cb ? cb.ap[cb.slots.indexOf(s.playerIdx)] : 10; V.hint = s.tick < app.hintT ? app.hint : '';
   V.actions = cb ? combatActions(app) : IDLE; // arc contextuel : pousser, parade, pierre, soins, porte (ui_tactics.js)
-  if ((app.hudN = (app.hudN + 1) % 12) === 1) updateSquadHud(app, PARTY); // recrues dans l'équipe + badge d'ordre
+  if ((app.hudN = (app.hudN + 1) % 12) === 1) { // 5 fois par seconde : recrues dans l'équipe + badge d'ordre, micro-indice dû (hints.js)
+    updateSquadHud(app, PARTY);
+    if (s.tick >= app.hintT + 30) { FLAGS.talk = app.talkIdx >= 0; FLAGS.win = app.gpuPaused; const k = hintDue(s, p, FLAGS); if (k) { app.hint = k; app.hintT = s.tick + 80; } }
+  }
   updateHud(app.hud, V);
 }
-const IDLE = [{ key: 'map', label: 'Carte', ap: 0 }, { key: 'craft', label: 'Atelier', ap: 0 }, { key: 'book', label: 'Livre', ap: 0 }], WEATHER = ['☀', '🌫', '🌧', '⛈', '❄'];
+const FLAGS = { talk: false, win: false }, IDLE = [{ key: 'map', label: 'Carte', ap: 0 }, { key: 'craft', label: 'Atelier', ap: 0 }, { key: 'book', label: 'Livre', ap: 0 }], WEATHER = ['☀', '🌫', '🌧', '⛈', '❄'];
 
 export function pauseGpuForMenu(on) { appState.gpuPaused = !!on; if (!on) appState.last = performance.now(); return appState.gpuPaused; }
 
@@ -143,8 +148,9 @@ export async function startGame(mode = 'new', hero = null) {
   resolveSoundAsset('wake')();
   revealFog(s, getNpc(s, s.playerIdx, N).gridX, getNpc(s, s.playerIdx, N).gridY, 10);
   app.ctx.canvas.addEventListener('pointerup', (ev) => handleTap(app, ev));
-  window.addEventListener('pagehide', () => saveLocalTlv(s));
-  document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'hidden') saveLocalTlv(s); else resumeFromSleep(); });
+  window.addEventListener('pagehide', () => keep(s));
+  document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'hidden') keep(s); else resumeFromSleep(); });
+  app.hint = s.settings.hint || T.hint_first; app.hintT = fresh ? 600 : 0; // phrase du réveil (départ direct) ; la création la rejoue à sa fermeture
   app.running = true; app.last = performance.now();
   requestAnimationFrame(frame);
   return s;
@@ -157,6 +163,7 @@ async function boot() {
   let n = 0, t0 = 0; const ds = [], tick = (t) => { if (t0) ds.push(t - t0); t0 = t; if (++n < 24) requestAnimationFrame(tick); else createPerfMonitor.hz = 1000 / ds.sort((a, b) => a - b)[ds.length >> 1]; };
   requestAnimationFrame(tick); // cadence réelle de l'écran, mesurée sur le titre : 30 = mode économie d'énergie (gfx_perf.js)
   const has = await loadLocalTlv().catch(() => null);
-  openTitle(w, { resume: !!has, start: async (mode, hero) => { await unlock(); requestPersistentStorage(); lockLandscape(); hapticTap(); return startGame(mode, hero); } }); // écran titre -> création -> chargement (ui_create.js)
+  appState.intro = openTitle(w, { resume: !!has, restyle: (hero) => introRestyle(appState, hero, buildMeshes), begin: (hero) => introEnd(appState, hero, buildMeshes), // titre -> monde vivant -> création dedans (ui_create.js, intro.js)
+    start: async (mode, hero) => { await unlock(); requestPersistentStorage(); lockLandscape(); hapticTap(); const s = await startGame(mode, hero); if (mode === 'new') introStart(appState); return s; } });
 }
 if (typeof document !== 'undefined' && !globalThis.__ENCHANTIA_TEST__) boot();
