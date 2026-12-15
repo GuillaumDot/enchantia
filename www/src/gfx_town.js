@@ -9,6 +9,7 @@ import { getCell } from './grid.js';
 import { roadMarksTick } from './gfx_road_marks.js';
 import { featTick } from './gfx_feat.js';
 import { FIRE_ANCHORS } from './gfx_fire.js';
+import { roomAt, GATES } from './interiors.js';
 
 const C = 2, Y0 = 0.1; // bourgs aplanis (h = 0) : dessus de dalle ≈ 0,1 m
 const HOUSES = ['house_z1_01', 'house_z1_02', 'house_z1_03'];
@@ -19,7 +20,6 @@ const LOC = { // bâtiment + accessoire devant la porte : la fonction se lit de 
   bathhouse: ['bldg_baths', 'prop_well'], mill: ['bldg_mill', 'prop_cart'], herbalist: ['house_z1_01', 'mushroom_cluster_01'],
   stable: ['bldg_stable', 'haystack'], black_market: ['house_z1_01', 'prop_crate_02'], cemetery: ['shrine_z1', 'tombstone_01']
 };
-const EXTRA = { temple: 'int_candelabra', herbalist: 'int_alchemy_table', tavern: 'int_chair_wood', tavern_port: 'int_chair_wood', black_market: 'int_rug', bathhouse: 'int_cupboard', prison: 'int_bookshelf' }; // kit intérieur Bloc 5 : de l'autre côté de la porte
 const SMALL = /int_|prop_|fence|tomb|wood|laundry|hay|anvil|mushroom|boat|banner|sign/;
 const WALL = { wall: ['castle_wall_z5', 2.05], gate: ['castle_gate_z5', 1.15], tower: ['watchtower_z2', 1] };
 const ALL = [...SETTLEMENTS, ...SITES];
@@ -31,12 +31,12 @@ const NEAR = 58, FAR = 100; // streaming : un bourg est instancié à moins de r
 const STYLE = { // architecture par région : [modèles de maison, échelle de base] — pilotis des marais, bois des forêts, pierre des marches
   stilt: [['stilt_hut', 'stilt_hut', 'stilt_hut'], 0.86], wood: [['house_z1_03', 'house_z1_01', 'house_z1_03'], 0.88], stone: [['house_z1_02', 'house_z1_01', 'house_z1_02'], 1]
 };
-let curT = null, cur = null;
+let curT = null, cur = null, lotId = 0; // lotId : pièce visitable du bâtiment en cours de pose (interiors.js) -> masqué quand on y entre
 function put(spawn, ctx, key, x, y, rot, sx = 1, sz = sx) {
   if (curT && BATCH.test(key)) { (cur.batch[key] || (cur.batch[key] = [])).push({ x, y, rot, sx, sz }); return null; }
   const a = spawn(ctx, key, x * C, y * C, rot); if (!a) return null;
   a.position.y = Y0; if (sx !== 1 || sz !== 1) a.scale.set(sx, 1, sz);
-  a.userData.town = 1; if (SMALL.test(key)) a.userData.vr = 22; // petits décors : visibles de plus près (draw calls)
+  a.userData.town = 1; if (SMALL.test(key)) a.userData.vr = 22; else if (lotId) a.userData.lot = lotId; // petits décors : visibles de plus près (draw calls)
   if (cur) { cur.pieces.push(a); const an = FIRE_ANCHORS[key]; if (an && ctx.fireFx) ctx.fireFx.sp.push({ a, an }); } // torches, braseros, feux : flammes (gfx_fire)
   return a;
 }
@@ -53,11 +53,11 @@ function buildTown(ctx, t) {
     const [HS, base] = STYLE[t.style] || [HOUSES, 0];
     for (const l of t.lots) {
       const fx = Math.sin(l.rot), fy = Math.cos(l.rot), j = (hv(l.x, l.y, 1) - 0.5) * 0.12, fn = l.loc || l.shop; // légère irrégularité d'alignement
+      lotId = (roomAt(l.x, l.y) || cur).id | 0;
       if (fn && LOC[fn]) {
         const [b, acc] = LOC[fn];
-        put(spawn, ctx, b, l.x, l.y, l.rot + j);
+        put(spawn, ctx, b, l.x, l.y, l.rot + j); lotId = 0;
         put(spawn, ctx, acc, l.x + fx * 1.9 + fy * 0.9, l.y + fy * 1.9 - fx * 0.9, l.rot + 0.4);
-        if (EXTRA[fn]) put(spawn, ctx, EXTRA[fn], l.x + fx * 1.75 - fy * 0.95, l.y + fy * 1.75 + fx * 0.95, l.rot + Math.PI);
         if (fn === 'cemetery') for (let i = 0; i < 6; i++) put(spawn, ctx, 'tombstone_01', l.x - fx * (2.4 + (i >> 1) * 1.1) + fy * ((i & 1) * 1.6 - 0.8), l.y - fy * (2.4 + (i >> 1) * 1.1) - fx * ((i & 1) * 1.6 - 0.8), l.rot + (hv(i, l.x, 3) - 0.5) * 0.5);
       } else if (l.kind === 'shack') put(spawn, ctx, 'stilt_hut', l.x, l.y, l.rot + j * 2, 0.8 + hv(l.x, l.y, 4) * 0.1); // faubourg
       else if (base) put(spawn, ctx, HS[(hv(l.x, l.y, 2) * 3) | 0], l.x, l.y, l.rot + j, base + (l.tier | 0) * 0.07 + hv(l.x, l.y, 4) * 0.08);
@@ -66,14 +66,22 @@ function buildTown(ctx, t) {
         put(spawn, ctx, k, l.x, l.y, l.rot + j, sc + hv(l.x, l.y, 4) * 0.08);
       }
     }
-    for (const w of t.walls) { const [k, sx] = WALL[w.k]; put(spawn, ctx, k, w.x, w.y, w.rot, sx, 1); }
+    lotId = 0;
+    const tg = GATES.filter((g) => g.town === t.id); // portails centrés sur le passage réel de la rue + herse mobile (gfx_interior)
+    for (const w of t.walls) { const g = tg.find((q) => Math.hypot(q.x - w.x, q.y - w.y) < 0.55 + q.w * 0.6); if (g) continue; const [k, sx] = WALL[w.k === 'gate' ? 'wall' : w.k]; put(spawn, ctx, k, w.x, w.y, w.rot, sx, 1); }
+    for (const g of tg) {
+      const rot = -g.a - Math.PI / 2, sx = g.w * 0.85, a = put(spawn, ctx, 'castle_gate_z5', g.x, g.y, rot, sx, 1.25), b = put(spawn, ctx, 'prop_portcullis', g.x, g.y, rot, sx * 0.98, 1);
+      if (a) a.scale.y = 1 + (sx - 1) * 0.45; if (b) { b.scale.y = (a ? a.scale.y : 1) * 1.08; b.userData.vr = 0; (ctx.gateProps || (ctx.gateProps = [])).push({ a: b, g }); }
+    }
     for (const f of t.farms) {
       const dx = Math.cos(f.a), dy = Math.sin(f.a);
+      lotId = f.house ? (roomAt(f.house.x, f.house.y) || cur).id | 0 : 0;
       if (f.house) put(spawn, ctx, HS[(hv(f.house.x, f.house.y, 5) * 3) | 0], f.house.x, f.house.y, f.house.rot, base || 1);
-      put(spawn, ctx, 'haystack', f.hay[0], f.hay[1], f.a);
+      lotId = 0; put(spawn, ctx, 'haystack', f.hay[0], f.hay[1], f.a);
       for (const q of f.fence) put(spawn, ctx, 'fence_wood', q[0], q[1], Math.atan2(-dx, -dy) + (q[2] ? Math.PI / 2 : 0), 1.9, 1);
     }
-  } else for (const l of t.lots) put(spawn, ctx, l.key, l.x, l.y, l.rot, l.sx, l.sx); // lieu de regroupement (settle_sites.js)
+  } else for (const l of t.lots) { lotId = (roomAt(l.x, l.y) || cur).id | 0; put(spawn, ctx, l.key, l.x, l.y, l.rot, l.sx, l.sx); } // lieu de regroupement (settle_sites.js)
+  lotId = 0;
   for (const p of t.props) put(spawn, ctx, p.k, p.x, p.y, p.rot, p.sx || 1, p.sx && !BATCH.test(p.k) ? p.sx : 1);
   curT = cur = null;
   for (const k in rec.batch) ctx.townLoad(k).then((root) => root && !rec.dead && batch(ctx, rec, k, root));
@@ -86,6 +94,7 @@ function dropTown(ctx, rec) { // bourg trop loin : objets retirés de la scène,
   for (const g of rec.groups) { ctx.scene.remove(g); for (const im of g.children) im.dispose(); }
   ctx.setPieces = (ctx.setPieces || []).filter((a) => !gone.has(a));
   if (ctx.fireFx) ctx.fireFx.sp = ctx.fireFx.sp.filter((q) => !gone.has(q.a));
+  if (ctx.gateProps) ctx.gateProps = ctx.gateProps.filter((q) => !gone.has(q.a));
 }
 
 const _o = new THREE.Object3D(), _m = new THREE.Matrix4();

@@ -94,7 +94,7 @@ export function updateNpcLife(ctx, s, p, dt) {
     const n = getNpc(s, i, N), mesh = ctx.entityMeshes.get(n.entityId);
     if (!mesh) continue;
     const u = mesh.userData, dx = px - mesh.position.x, dz = pz - mesh.position.z, d2 = dx * dx + dz * dz;
-    u.hide = !!(s.rt && s.rt[i] && s.rt[i].in && !(n.bitFlags & FL.COMBAT)); // rentré chez lui : masqué (render3d)
+    u.hide = !!(s.rt && s.rt[i] && s.rt[i].in && !(n.bitFlags & FL.COMBAT)) && !(ctx.roomShow && ctx.roomShow(n.gridX, n.gridY, u)); // rentré chez lui : masqué, sauf dans la maison ouverte (gfx_interior)
     if (!u.hide && !u.beast && u.faction && n.bitFlags & FL.ALIVE) { u.d2 = d2; L.hum.push(u); } // budget d'humains dessinés
     if (!mesh.visible || u.hide || !u.faction) continue;
     if (d2 > 900) { u.gaze = null; u.near = false; continue; }

@@ -13,11 +13,11 @@ import { faceToward } from './loco.js';
 import { fireMenu } from './interact_env.js';
 import { fadeTransition } from './gfx_camera.js';
 import { gainLoot } from './loot.js';
-import { openLootWindow, stepLootWindow } from './ui_loot.js'; import { beastName } from './herd.js'; import { BUILT } from './gfx_build.js';
+import { openLootWindow, stepLootWindow } from './ui_loot.js'; import { beastName } from './herd.js'; import { BUILT } from './gfx_build.js'; import { useRoom } from './room_use.js'; import { openWindow } from './ui_menus.js';
 
 const N = {}, P = {}, PROP = { chest: 'int_chest', door_wood: 'prop_door_wood' }, FAR = 22;
-const COL = { attack: 0xff5a3a, butcher: 0xd08a5a, talk: 0x8ec8ff, pickup: 0x9be07a, chest: 0xf0c060, door: 0xf0c060, rest: 0xffa040, search: 0xf0c060, env: 0x9be07a, beast: 0xc8a0ff, sign: 0xe8d8a8 };
-const ICON = { attack: '⚔', butcher: '🔪', talk: '💬', pickup: '✋', chest: '🗝', door: '🚪', rest: '🔥', search: '🔍', env: '🌿', beast: '🐾', water: '💧', tree: '🪓', ore: '⛏', rock: '⛏', feed: '🍖', observe: '👁', sign: '🪧' };
+const COL = { attack: 0xff5a3a, butcher: 0xd08a5a, talk: 0x8ec8ff, pickup: 0x9be07a, chest: 0xf0c060, door: 0xf0c060, rest: 0xffa040, search: 0xf0c060, room: 0xf0c060, env: 0x9be07a, beast: 0xc8a0ff, sign: 0xe8d8a8 };
+const ICON = { attack: '⚔', butcher: '🔪', talk: '💬', pickup: '✋', chest: '🗝', door: '🚪', rest: '🔥', search: '🔍', env: '🌿', beast: '🐾', water: '💧', tree: '🪓', ore: '⛏', rock: '⛏', feed: '🍖', observe: '👁', sign: '🪧', bed: '🛏', hearth: '🔥', bar: '🍺', altar: '🕯', forge: '⚒', alch: '⚗' };
 const CLIP = { chop: 'forge_hammer', mine: 'forge_hammer', drink: 'drink_potion', rest: 'sit_ground', sleep: 'wake', take: 'loot_chest', attack: '' };
 const CSS = `.ia-tag{position:fixed;left:0;top:0;z-index:20;pointer-events:auto;display:none;white-space:nowrap;padding:4px 10px 4px 6px;border-radius:14px;
 border:1px solid #c9873a;background:linear-gradient(#2a2016e6,#140f0ae6);color:#f3e2c0;font:13px Georgia,serif;box-shadow:0 2px 10px #000b;will-change:transform}
@@ -94,7 +94,7 @@ function animProps(app, dt) {
 function targetPos(app, it) { // position monde + hauteur de l'étiquette
   if (it.idx !== undefined && it.kind !== 'search') { const n = getNpc(app.state, it.idx, N), m = app.ctx.entityMeshes.get(n.entityId); if (m) return [m.position.x, m.position.y, m.position.z, 2.3]; }
   const o = it.sidx && app.ia.props.get((app.state.structures[it.sidx - 1] || {}).uid);
-  return [it.x * 2, o ? o.position.y : groundY(app.ctx, it.x, it.y), it.y * 2, it.kind === 'door' ? 3.2 : it.kind === 'pickup' ? 1.2 : 1.4];
+  return [it.x * 2, o ? o.position.y : groundY(app.ctx, it.x, it.y), it.y * 2, it.kind === 'door' || it.sub === 'door' ? 2.6 : it.kind === 'pickup' ? 1.2 : 1.4];
 }
 
 function itName(app, it) {
@@ -142,6 +142,7 @@ function run(app, it, pm, x, z) {
     st.open = true; s.events.push({ t: 'intent', type: 'chest', ok: true, tick: s.tick });
     openLootWindow(app, { title: 'Coffre', ref: st, x: st.x, y: st.y }, float); return '';
   }
+  if (it.kind === 'room' && !it.staged) return roomRun(app, it, pm, x, z, float);
   let msg, items = null;
   if (dom && (LOOTY[it.kind] || o === 'take' || o.startsWith('cook'))) { const g = gainLoot(s, s.playerIdx, () => interact(s, app.hud, it)); msg = g.res; items = g.items; }
   else msg = interact(s, app.hud, it);
@@ -154,6 +155,14 @@ function run(app, it, pm, x, z) {
   }
   if (msg && /^(\+|Coffre : )/.test(msg) && app.ctx.floatText) spawnFloatingText(app.ctx.floatText, 'xp', msg.replace(/^Coffre : /, '+ ').split(' (')[0].split(' — ')[0], x, 1.2, z);
   return msg;
+}
+
+function roomRun(app, it, pm, x, z, float) { // maison : coffre -> fenêtre de fouille, forge -> Atelier, le reste suit la mise en scène commune
+  const s = app.state, r = /^(chest|forge|alch)$/.test(it.sub) ? useRoom(s, s.playerIdx, it, it.opt) : null;
+  if (r && r.box && typeof document !== 'undefined') { if (pm) playAction(pm, 'loot_chest'); openLootWindow(app, { title: 'Coffre', ref: r.box, x: it.x, y: it.y }, float); return ''; }
+  if (r && r.win && typeof document !== 'undefined') openWindow(app, r.win);
+  if (r) return r.box ? 'Coffre : ' + useWorldObject.lootText(r.box.inv) : r.text;
+  return run(app, Object.assign({}, it, { staged: 1, opt: it.opt || (it.sub === 'bed' ? 'sleep' : it.sub === 'hearth' ? 'rest' : it.sub) }), pm, x, z);
 }
 
 // Par frame (appelé par input_move) : props, surbrillance de la cible courante, étiquette, regards, dialogue.

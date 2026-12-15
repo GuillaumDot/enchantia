@@ -17,8 +17,8 @@ h1 { font-size: 17px; } .ok { color: #5fd07a; } .ko { color: #ff6060; } .sum { f
 <script type="module">
 globalThis.__ENCHANTIA_TEST__ = true;
 const SRC = './src/';
-const CORE = ['state', 'biome', 'biome_feat', 'settle_feat', 'settle_camps', 'grid', 'data_world', 'data_gear', 'progression', 'combat', 'crafting', 'building', 'ecology', 'domain', 'explore', 'family', 'locations', 'life', 'settlement', 'settle_grid', 'settle_dress', 'settle_sites', 'town_life', 'town_solid', 'collide', 'crowd', 'road_marks'];
-const ALL = [...CORE, 'gfx_town', 'gfx_road_marks', 'gfx_feat', 'main', 'sim_worker', 'lan', 'save', 'native_bridge', 'render3d', 'anim3d', 'ui_hud', 'ui_menus', 'ui_views', 'bridge_pvp',
+const CORE = ['state', 'biome', 'biome_feat', 'settle_feat', 'settle_camps', 'grid', 'data_world', 'data_gear', 'progression', 'combat', 'crafting', 'building', 'ecology', 'domain', 'explore', 'family', 'locations', 'life', 'settlement', 'settle_grid', 'settle_dress', 'settle_sites', 'town_life', 'town_solid', 'interiors', 'doors', 'collide', 'crowd', 'road_marks'];
+const ALL = [...CORE, 'room_use', 'gfx_interior', 'gfx_town', 'gfx_road_marks', 'gfx_feat', 'main', 'sim_worker', 'lan', 'save', 'native_bridge', 'render3d', 'anim3d', 'ui_hud', 'ui_menus', 'ui_views', 'bridge_pvp',
   'gfx_textures', 'gfx_materials', 'gfx_lighting', 'gfx_postfx', 'gfx_camera', 'gfx_cam_follow', 'gfx_title', 'gfx_props', 'asset_manifest', 'vfx3d', 'vfx_physics', 'vfx_text', 'fx_router', 'anim_blend', 'audio', 'gfx_perf', 'input_move', 'gameplay', 'npc_look', 'gfx_human', 'gfx_flora', 'gfx_flora_bake', 'gfx_atmos', 'audio_amb', 'human_rig', 'human_anim', 'combat_flow', 'ui_combat', 'combat_guard', 'gfx_fire', 'interact', 'interact_fx', 'ui_dialog', 'loco', 'inventory', 'ui_inventory', 'ui_icons', 'craft_book', 'ui_craft', 'npc_routine', 'npc_barks', 'npc_life', 'map_data', 'ui_map', 'ui_compass', 'ui_inv_doll', 'ui_inv_drag', 'interact_env', 'camp', 'loot', 'ui_loot', 'interact_npc', 'interact_beast', 'tap_pick', 'human_pose', 'beast_quad', 'threat', 'threat_fx', 'ui_attack', 'squad', 'ui_squad', 'npc_path', 'wild_life', 'signpost',
   'herd', 'beast_still', 'rig_child', 'gfx_build', 'vfx_weather', 'ui_status', 'quest_fx', 'audio_loc', 'audio_weather', 'audio_fx', 'quest_data', 'quests', 'ui_quests', 'ui_icons_gear', 'ui_icons_goods', 'ui_sheet', 'beast_mood', 'eco_hunt', 'needs', 'npc_bonds', 'npc_react', 'life_fx', 'gfx_grade'];
 const EXPORTS = {
@@ -79,6 +79,7 @@ const EXPORTS = {
   map_data: 'PLACE_NAMES PLACE_ICONS PIN_KINDS wrapAngle bearingTo camBearing cellsToM fmtDist knownPlaces getWaypoint setWaypoint compassMarks cellColor', ui_map: 'renderWorldMap', ui_compass: 'initCompass updateCompass drawMiniOverlay',
   interact_env: 'itemName findEnvAction fireMenu useEnv', camp: 'CAMP_OPTS sleepMinutes campMenu sleepAt takeCampfire placeCampfire campAct', interact_npc: 'NAMES LINES nameOf followers npcChoices npcChoose', interact_beast: 'isCalm petName findBeastAction useBeast stepCompanions',
   tap_pick: 'TAP_TOL pickAt tapIntent handleTap stepTapAct',
+  interiors: 'ROOM_FR ROOMS GATES roomAt furnAt gateAt roomById roomByOut doorLink roomSpots roomNook', doors: 'isOpen setDoor roomBlock bumpDoor stepDoors', room_use: 'roomChest findRoomAction useRoom', gfx_interior: 'stepInteriorFx',
   threat: 'SIGHT THREAT ST isThreat detectionRadius threatReach threatOf stepThreats pickAttackTarget firstStrike', threat_fx: 'feedThreatFx stepThreatFx', ui_attack: 'doAttack quickItem cycleQuick doUse initAttackUi stepAttackUi',
   town_solid: 'townSolid', collide: 'solidAt occupantAt blockedAt installCollide swapAfterStep nudge pathTo', crowd: 'canYield sideStep swapPlaces makeWay detour politeStep',
   herd: 'HERD_KINDS beastKind beastName isBoss populateHerds', beast_still: 'patchSegWave stillDriver', rig_child: 'HIPS_K childKey ageScale childClips shrinkProcedural mountInfant', gfx_build: 'BUILT stepBuild', vfx_weather: 'stepWeatherFx spawnSparks',
@@ -510,6 +511,43 @@ await test('Collisions : maisons, mobilier, PNJ et coins de mur solides ; recrue
   const c = spawn(cs, { gridX: 10, gridY: 10, faction: 1 }); assert(cs.blocked(11, 11, c) && !cs.blocked(11, 11), 'coin de mur non coupé');
   const path = Co.pathTo(cs, 10, 10, 16, 10); assert(path.length && path[path.length - 1][0] === 16 && path.every(([x, y]) => !(x === 13 && y > 5 && y < 15)), 'A* contourne le mur ' + path.length);
   const near = Co.pathTo(cs, 10, 10, 13, 9); assert(near.length && Math.max(Math.abs(near[near.length - 1][0] - 13), Math.abs(near[near.length - 1][1] - 9)) === 1, 'but solide : case voisine'); assert(q >= 0, 'spawn');
+});
+await test('Maisons visitables : porte, murs, meubles, gestes ; herses des portails ; habitants sur lit et siège', async () => {
+  const I = M.interiors, D = M.doors, U = await import(SRC + 'room_use.js'), Co = M.collide, s = createWorldState(33); Co.installCollide(s, M.grid.getCell); s.settings = s.settings || {};
+  assert(!/three|document\.|window\./.test(await src('interiors') + await src('doors') + await src('room_use')), 'interiors / doors / room_use purs');
+  assert(I.ROOMS.length > 100 && I.GATES.length >= 6, 'pièces et portails');
+  for (const r of I.ROOMS) {
+    assert(r.in && r.out && !M.town_solid.townSolid(r.out[0], r.out[1]) && !I.roomAt(r.out[0], r.out[1]) && I.roomAt(r.in[0], r.in[1]) === r, 'porte ' + r.id);
+    const free = [], seen = new Set([r.in + '']), q = [r.in]; for (let j = -1; j <= 1; j++) for (let i = -1; i <= 1; i++) if (!I.furnAt(r.x + i, r.y + j)) free.push([r.x + i, r.y + j]);
+    while (q.length) { const [x, y] = q.pop(); for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) { const k = [x + dx, y + dy] + ''; if (!seen.has(k) && I.roomAt(x + dx, y + dy) === r && !I.furnAt(x + dx, y + dy)) { seen.add(k); q.push([x + dx, y + dy]); } } }
+    assert(free.length >= 4 && seen.size === free.length && !I.furnAt(r.x, r.y), 'pièce praticable ' + r.type);
+    assert(I.roomSpots(r, 'bed').length + I.roomSpots(r, 'seat').length > 0 && I.furnAt(...I.roomNook(r)), 'places des habitants ' + r.type);
+  }
+  const r = I.ROOMS.find((q) => q.type === 'house' && !q.col), [ox, oy] = r.out, [ix, iy] = r.in, p = spawn(s, { gridX: ox, gridY: oy, faction: 0, bitFlags: FL.PLAYER }); s.playerIdx = p;
+  const mv = (x, y) => dispatchIntent(s, { type: 'move', idx: p, x, y }).t !== 'reject', at = () => { const n = getNpc(s, p); return [n.gridX, n.gridY]; };
+  assert(s.blocked(r.x, r.y) && s.blocked(ix, iy), 'murs pleins pour le décor seul (PNJ, bêtes)');
+  assert(!mv(ix, iy) && D.bumpDoor(s, p, ix - ox, iy - oy) === r && D.isOpen(s, r.id) && s.events.some((e) => e.t === 'door' && e.open), 'porte fermée, poussée : elle s\'ouvre');
+  assert(mv(ix, iy) && mv(r.x, r.y), 'on entre jusqu\'au centre');
+  const bed = I.roomSpots(r, 'bed')[0], chest = r.items.find((q) => q.use === 'chest');
+  for (let j = -1; j <= 1; j++) for (let i = -1; i <= 1; i++) if (I.furnAt(r.x + i, r.y + j)) assert(!mv(r.x + i, r.y + j), 'meuble solide');
+  setNpc(s, p, { gridX: r.x - r.d[1], gridY: r.y + r.d[0] }); assert(!mv(r.x - r.d[1] * 2, r.y + r.d[0] * 2), 'pas de sortie par le mur'); setNpc(s, p, { gridX: r.x, gridY: r.y });
+  const mate = spawn(s, { gridX: ox, gridY: oy, faction: 0, bitFlags: FL.CIVIL }); s.ext[mate] = { inv: {}, follow: 1 };
+  assert(s.blocked(ix, iy, mate), 'la recrue attend dehors'); setNpc(s, mate, { gridX: ox + 30, gridY: oy });
+  for (let t = 0; t < 60; t++) { s.tick++; D.stepDoors(s); } assert(!D.isOpen(s, r.id), 'la porte se referme seule');
+  const path = Co.pathTo(s, r.x, r.y, ox + r.d[0] * 2, oy + r.d[1] * 2); assert(path.length >= 3 && path.some((c) => c[0] === ix && c[1] === iy) && path.some((c) => c[0] === ox && c[1] === oy), 'trajet au tap par la porte');
+  setNpc(s, p, { gridX: chest.cx + r.d[0], gridY: chest.cy + r.d[1] }); let it = U.findRoomAction(s, getNpc(s, p));
+  assert(it && it.sub === 'chest' && it.label === 'Fouiller', 'coffre à portée');
+  const w = spawn(s, { gridX: r.x, gridY: r.y, faction: 1, bitFlags: FL.CIVIL }); assert(!U.useRoom(s, p, it).ok, 'pas sous les yeux d\'un habitant');
+  setNpc(s, w, { bitFlags: FL.CIVIL | FL.ALIVE | FL.ASLEEP }); const got = U.useRoom(s, p, it); assert(got.ok && got.box && got.box === U.roomChest(s, r.id) && got.box.n0 > 0, 'coffre ouvert');
+  const k0 = Object.keys(got.box.inv)[0]; delete got.box.inv[k0]; U.roomChest.sync(s); assert(s.settings.rooms.includes(r.id), 'coffre entamé mémorisé');
+  s.doors.ch = {}; assert(!Object.keys(U.roomChest(s, r.id).inv).length, 'vide après rechargement');
+  setNpc(s, w, { gridX: bed[0], gridY: bed[1] }); setNpc(s, p, { gridX: r.x, gridY: r.y }); it = { kind: 'room', sub: 'bed', rid: r.id, x: bed[0], y: bed[1] };
+  assert(U.useRoom(s, p, it).text === 'Le lit est occupé.', 'lit occupé');
+  setNpc(s, p, { gridX: ox, gridY: oy }); it = U.findRoomAction(s, getNpc(s, p)); assert(it.sub === 'door' && it.label === 'Ouvrir' && it.name === 'Maison' && U.useRoom(s, p, it).ok && D.isOpen(s, r.id), 'bouton Ouvrir sur le seuil');
+  const g = I.GATES[0]; setNpc(s, p, { gridX: Math.round(g.x) + 12, gridY: Math.round(g.y) }); for (let t = 0; t < 10; t++) { s.tick++; D.stepDoors(s); } assert(!D.isOpen(s, 'g' + g.id), 'herse baissée');
+  setNpc(s, p, { gridX: Math.round(g.x) + 2, gridY: Math.round(g.y) }); for (let t = 0; t < 10; t++) { s.tick++; D.stepDoors(s); } assert(D.isOpen(s, 'g' + g.id), 'herse levée à l\'approche');
+  setNpc(s, p, { gridX: Math.round(g.x) + 12, gridY: Math.round(g.y) }); for (let t = 0; t < 60; t++) { s.tick++; D.stepDoors(s); } assert(!D.isOpen(s, 'g' + g.id), 'elle retombe');
+  const sv = await M.save.saveLocalTlv(s); assert(!new TextDecoder().decode(sv.bytes).includes('"doors"'), 'état des portes hors sauvegarde');
 });
 await test('Foule : personne ne reste bloqué, on se fait de la place (couloir, porte, attroupement, héros)', async () => {
   const Cr = M.crowd, Pa = await import(SRC + 'npc_path.js'), s = createWorldState(7); s.tick = 100;

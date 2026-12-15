@@ -6,6 +6,7 @@ import { getNpc, setNpc, hash2D } from './state.js';
 import { npcRole } from './npc_look.js';
 import { stepPath, occupied } from './npc_path.js';
 import { reactOf } from './npc_react.js';
+import { roomAt, roomSpots, roomNook } from './interiors.js';
 
 const FL = MATH_CAPS.FLAGS, N = {}, P = {}, NEAR = MATH_CAPS.NEAR_M / MATH_CAPS.CELL_M;
 const BUSY = FL.PLAYER | FL.COMBAT | FL.PRISON | FL.FLEE | FL.DEAD | FL.CARCASS;
@@ -96,7 +97,11 @@ function plan(s, i, n, r, act) { // cible (tx, ty) + point regardé (fx, fy) sel
 }
 
 function goInside(s, i, n, r, e, inside) { // entrer chez soi (invisible, hors des rues) / ressortir sur le seuil
-  if (inside) { setNpc(s, i, { gridX: e.house[0], gridY: e.house[1] }); r.in = 1; return; }
+  if (inside) { // chez soi : un lit pour dormir, un siège sinon ; au-delà des places, près de l'âtre (masqué, case jamais praticable)
+    const rm = roomAt(e.house[0], e.house[1]); let c = e.house;
+    if (rm && rm.in) { c = roomNook(rm); for (const q of roomSpots(rm, r.act === 'sleep' ? 'bed' : 'seat')) if (!occupied(s, q[0], q[1], i)) { c = q; break; } }
+    setNpc(s, i, { gridX: c[0], gridY: c[1] }); r.in = 1; r.sa = r.act; return;
+  }
   if (occupied(s, r.hx, r.hy, i)) return; // le seuil est pris : on attend
   setNpc(s, i, { gridX: r.hx, gridY: r.hy }); r.in = 0;
 }
@@ -122,7 +127,7 @@ export function stepNpcRoutines(s) {
     else if (act === 'patrol' && s.minute % 40 === 0 && !(s.sub | 0)) plan(s, i, n, r, act);
     else if (RADIUS[act] && e && (e.lead >= 0 || act === 'play') && !(s.tick % 30)) plan(s, i, n, r, act); // la meute recolle au chef
     const home = near1(n, r.hx, r.hy) || (r.in && e && e.house), indoor = (INDOOR.test(act) || (act === 'social' && r.soc === 2)) && e && e.house;
-    if (indoor && home && !r.in) goInside(s, i, n, r, e, true);
+    if (indoor && home && (!r.in || r.sa !== act)) goInside(s, i, n, r, e, true);
     else if (r.in && !indoor) goInside(s, i, n, r, e, false);
     const sleep = act === 'sleep' && (r.in || (n.gridX === r.hx && n.gridY === r.hy) || (n.bitFlags & FL.BEAST && home)); // ASLEEP une fois rentré (la garde de nuit reste éveillée)
     const f = getNpc(s, i, N).bitFlags;

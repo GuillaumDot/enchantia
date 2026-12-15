@@ -13,6 +13,7 @@ import { actInteract } from './interact_fx.js';
 import { hapticTap, resolveSoundAsset } from './native_bridge.js';
 import { faceToward } from './loco.js';
 import { squadTap } from './ui_squad.js';
+import { findRoomAction } from './room_use.js';
 
 const FL = MATH_CAPS.FLAGS, N = {}, P = {};
 export const TAP_TOL = 34; // rayon du doigt (px CSS) autour de la silhouette projetée
@@ -86,7 +87,7 @@ export function pickAt(app, sx, sy) {
 export function tapIntent(s, pk) {
   if (!pk) return null;
   if (pk.kind === 'obj') return pk.it;
-  if (pk.kind !== 'npc') return { kind: 'move', x: pk.x, y: pk.y };
+  if (pk.kind !== 'npc') return findRoomAction.at(s, getNpc(s, s.playerIdx, P), pk.x, pk.y) || { kind: 'move', x: pk.x, y: pk.y }; // meuble de la pièce où l'on se tient : on y va et on s'en sert
   const n = getNpc(s, pk.idx, N);
   if (n.bitFlags & FL.CARCASS) return { kind: 'butcher', idx: pk.idx, label: 'Dépecer' };
   if (threat(n)) return { kind: 'attack', idx: pk.idx, label: 'Attaquer' };
