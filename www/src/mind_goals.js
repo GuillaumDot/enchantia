@@ -11,7 +11,7 @@ import { barterTrade } from './locations.js';
 import { npcChoose } from './interact_npc.js';
 import { willOf, capOf, dares, affOf, rollOf } from './mind_will.js';
 import { NQ, offersNear, preyFor, spareOf, npcHave } from './npc_quests.js';
-import { stallFor, orderPrice } from './mind_trade.js';
+import { stallFor, orderPrice, masterFor } from './mind_trade.js';
 import { walkMin } from './mind_go.js';
 import { mask } from './mind_links.js';
 
@@ -85,7 +85,7 @@ export function chooseGoal(s, i, act) {
   if (W.role === 'hunter' && !C.tools.skin && (n.copper | 0) >= 6 && M.tool !== s.day) add('tool', 40, [{ k: 'buy', key: 'dagger_iron' }], { mem: 'tool' });
   const keys = SELL.filter((k) => (inv[k] | 0) > 0 && !(M.q && M.q.key && (k === M.q.key || k.startsWith(M.q.key)))), worth = keys.reduce((a, k) => a + value(k) * inv[k], 0);
   if (worth >= 8 && M.sell !== s.day) { const to = near(s, i, e, 'merchant', 6); if (to >= 0) add('sell', 30 + 35 * W.greed + Math.min(20, worth / 3), [{ k: 'sell', keys, to }], { mem: 'sell' }); else M.sell = s.day; }
-  if (act !== 'eat' && (n.level | 0) < 12 && (n.copper | 0) >= 28 && W.curious >= 0.5 && !(M.learn > s.day - 3)) add('learn', 25 + 40 * W.curious, [{ k: 'learn', to: want === 'learn' && said.of >= 0 ? said.of : undefined }], { mem: 'learn' });
+  if (act !== 'eat' && (n.level | 0) < 12 && (n.copper | 0) >= 28 && W.curious >= 0.5 && !(M.learn > s.day - 3)) { const to = want === 'learn' && said.of >= 0 ? said.of : masterFor(s, i); if (to >= 0) add('learn', 25 + 40 * W.curious, [{ k: 'learn', to }], { mem: 'learn' }); else M.learn = s.day; }
   if (W.pious >= 0.6 && M.pray !== s.day && act !== 'work') add('pray', 20 + 40 * W.pious, [{ k: 'pray' }], { mem: 'pray' });
   if (W.kind >= 0.65 && (n.copper | 0) >= 25) { const b = beggarNear(s, i, n); if (b >= 0 && M.alms !== s.day) add('alms', 20 + 30 * W.kind, [{ k: 'alms', to: b }], { mem: 'alms' }); }
   if (want === 'arms' && said.of >= 0 && (n.copper | 0) >= 30) add('arms', 50, [{ k: 'order', key: C.w.range > 1 ? 'bow_iron' : 'sword_iron', to: said.of }], { mem: 'arms' });
@@ -97,7 +97,7 @@ export function chooseGoal(s, i, act) {
     for (let c = 0; c < Math.min(6, O.length); c++) { // six demandes au plus, tour à tour (le budget de la minute)
       const { j, q } = O[(c + i * 7 + s.day) % O.length], P = questPlan(s, i, q, W, C); if (!P) continue;
       const rel = Math.min(2, P.gain / (10 + (n.copper | 0) * 0.25)), sc = 30 + 25 * rel * (0.6 + W.greed) - 30 * W.sloth + affOf(s, i, j) / 4 - P.min / 30 + (W.rich ? -10 : 0);
-      if (!best || sc > best.sc) best = { k: 'quest', sc, S: P.S, j };
+      if (!best || sc > best.sc) best = { k: 'quest', sc, S: P.S, j, min: P.min };
     }
     if (best) out.push(best);
   }

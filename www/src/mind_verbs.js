@@ -12,6 +12,7 @@ import { useItem } from './inventory.js';
 import { strike } from './eco_hunt.js';
 import { butcherCarcass } from './combat.js';
 import { parishOf } from './household.js';
+import { solidAt } from './collide.js';
 import { inBubble, farStep, freeNear, sparse } from './mind_go.js';
 import { capOf, preyOf, dares, willOf } from './mind_will.js';
 import { stallFor, npcBuy, npcSell, commission, npcHeal, npcLesson, npcAlms, masterFor } from './mind_trade.js';
@@ -42,6 +43,8 @@ function reach(s, i, m, x, y, r) {
   if (inBubble(s, n)) { m.tx = x; m.ty = y; m.tr = r; return ++m.wait > 240 ? -1 : 0; } // plus de 4 h sans y arriver : on renonce
   m.tx = x; m.ty = y; m.tr = r; return farStep(s, i, m, x, y, r);
 }
+// Où trouver l'habitant j : sa case, ou le seuil de sa maison s'il est rentré (on frappe à la porte : il sort sur le pas).
+function spot(s, j) { const o = getNpc(s, j, J), e = s.ext[j]; return e && e.home && sparse(s, () => solidAt(s, o.gridX, o.gridY)) ? e.home : [o.gridX, o.gridY]; }
 // Attendre la fin du geste (durée d minutes, à partir de l'arrivée).
 const busy = (m, now, d) => { if (!m.t) { m.t = now + d; return true; } return now < m.t; };
 const beat = (m, now) => !m.t || (m.t - now) % 3 === 0; // près du héros, le geste se rejoue toutes les 3 minutes de jeu (3 s) tant que dure l'ouvrage
@@ -107,12 +110,12 @@ export function runStep(s, i, m, st, now) {
       if (busy(m, now, DUR.pray)) return 0;
       setNpc(s, i, { moral: Math.min(255, n.moral + 25) }); return 1;
     }
-    case 'take': { const g0 = getNpc(s, st.j, J), g = reach(s, i, m, g0.gridX, g0.gridY, 1); if (g <= 0) return g; m.q = npcTake(s, i, st.j); return m.q ? 1 : -1; }
+    case 'take': { const [gx, gy] = spot(s, st.j), g = reach(s, i, m, gx, gy, 1); if (g <= 0) return g; m.q = npcTake(s, i, st.j); return m.q ? 1 : -1; }
     case 'turn': { // rendre : aller au commanditaire (là où il est)
       const q = m.q; if (!q || !giverOk(s, q)) { if (q) npcDrop(s, q, 1); return -1; }
       if ((q.kind === 'visit' || q.kind === 'deliver') && !q.have) return -1;
       if (q.kind === 'deliver') return npcTurnIn(s, i, q).ok ? 1 : -1; // payé à l'arrivée, comme pour le héros
-      const g0 = getNpc(s, q.idx, J), g = reach(s, i, m, g0.gridX, g0.gridY, 1); if (g <= 0) return g;
+      const [gx, gy] = spot(s, q.idx), g = reach(s, i, m, gx, gy, 1); if (g <= 0) return g;
       if (busy(m, now, DUR.turn)) return 0;
       return npcTurnIn(s, i, q).ok ? 1 : -1;
     }
@@ -143,7 +146,7 @@ function deal(s, i, m, st, now, n, e, near) {
     if (!(m.tg >= 0)) return -1;
   }
   const o = getNpc(s, m.tg, J); if (!(o.bitFlags & FL.ALIVE)) return -1;
-  const g = reach(s, i, m, o.gridX, o.gridY, 1); if (g <= 0) return g;
+  const [ox, oy] = spot(s, m.tg), g = reach(s, i, m, ox, oy, 1); if (g <= 0) return g;
   if (busy(m, now, DUR[st.k])) return 0;
   if (st.k === 'buy') return npcBuy(s, i, m.tg, st.key, st.n || 1).ok ? 1 : -1;
   if (st.k === 'sell') { let ok = false; for (const k of st.keys) ok = npcSell(s, i, m.tg, k, (e.inv && e.inv[k]) | 0).ok || ok; return ok ? 1 : -1; }

@@ -10,7 +10,7 @@ import { getCell } from './grid.js';
 import { solidAt } from './collide.js';
 
 const N = {}, P = {}, D8 = [[1, 0], [0, 1], [-1, 0], [0, -1], [1, 1], [-1, 1], [1, -1], [-1, -1]];
-export const GO = Object.freeze({ spd: 0.8, hop: 6, stuck: 45, bubble: MATH_CAPS.NEAR_M / MATH_CAPS.CELL_M, way: 12 });
+export const GO = Object.freeze({ spd: 0.8, hop: 10, stuck: 45, lost: 90, bubble: MATH_CAPS.NEAR_M / MATH_CAPS.CELL_M, way: 12 });
 const cheb = (ax, ay, bx, by) => Math.max(Math.abs(ax - bx), Math.abs(ay - by));
 
 // Lecture clairsemée le temps de fn (sans couper celle du peuplement si elle est déjà ouverte).
@@ -70,7 +70,9 @@ export function farStep(s, i, m, tx, ty, r = 1) {
       if (cheb(x, y, tx, ty) <= r) break;
     }
     setNpc(s, i, { gridX: x, gridY: y });
-    return cheb(x, y, tx, ty) <= r ? 1 : 0;
+    const d = cheb(x, y, tx, ty); if (d <= r) return 1;
+    if (!(d >= (m.bd ?? 1e9))) { m.bd = d; m.bt = 0; } else if (++m.bt > GO.lost) return -1; // il tourne en rond (lac, falaise) : il renonce
+    return 0;
   });
 }
 

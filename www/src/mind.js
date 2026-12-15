@@ -48,23 +48,23 @@ export function installMind(s) {
   return s;
 }
 
-function end(s, i, m, ok) {
+function end(s, i, m, ok, why = '') {
   if (m.q && !m.q.done) npcDrop(s, m.q, getNpc(s, i, N).bitFlags & FL.ALIVE ? 2 : 3);
   delete s.mind[i]; s.mindSet.delete(i); unclaim(s, i); if (!ok) chooseGoal.mem(s, i)['f' + m.k] = s.day * 1440 + s.minute; // manqué : il passe à autre chose quelques heures
-  s.events.push({ t: 'mind_end', idx: i, k: m.k, ok: !!ok, at: ok ? '' : (m.S[m.si] || {}).k || 'age', tick: s.tick });
+  s.events.push({ t: 'mind_end', idx: i, k: m.k, ok: !!ok, at: ok ? '' : why || (m.S[m.si] || {}).k || '', tick: s.tick });
 }
 
 function advance(s, i, m, now) {
   const n = getNpc(s, i, N), e = s.ext[i];
-  if (!able(s, i, n, e) || now - m.born > MIND.life) return end(s, i, m, false);
-  if (!URGENT[m.k] && /^(sleep|wake)$/.test(actOf(s, i, n, e))) return; // la nuit, on s'arrête (au loin : sur place ; près du héros : drive le fait asseoir)
+  if (!able(s, i, n, e) || now - m.born > m.life) return end(s, i, m, false, now - m.born > m.life ? 'age' : 'off');
+  if (!URGENT[m.k] && /^(sleep|wake)$/.test(actOf(s, i, n, e))) { m.born++; return; } // la nuit, on s'arrête (au loin : sur place ; près du héros : drive le fait asseoir) ; la nuit ne vieillit pas le plan
   for (let h = 0; h < MIND.hops; h++) {
     const st = m.S[m.si]; if (!st) return end(s, i, m, true);
     const r = runStep(s, i, m, st, now);
     if (r === 0) return;
     if (r < 0) return end(s, i, m, false);
     const kill = m.kill; m.si = r === 2 ? m.S.findIndex((x) => x.k === 'turn') : m.si + 1;
-    m.t = 0; m.c = null; m.a = null; m.tg = undefined; m.wait = 0; m.tx = undefined; m.wp = null; m.kill = kill;
+    m.t = 0; m.c = null; m.a = null; m.tg = undefined; m.wait = 0; m.tx = undefined; m.wp = null; m.bd = undefined; m.kill = kill;
     if (m.si < 0) return end(s, i, m, false);
   }
 }
@@ -74,7 +74,7 @@ function think(s, i, now) {
   const act = actOf(s, i, n, e); if (act === 'sleep' || act === 'wake') return;
   const g = chooseGoal(s, i, act); if (!g) return;
   if (g.mem) chooseGoal.mem(s, i)[g.mem] = s.day;
-  s.mind[i] = { k: g.k, S: g.S, si: 0, born: now, j: g.j, tg: undefined };
+  s.mind[i] = { k: g.k, S: g.S, si: 0, born: now, life: Math.max(MIND.life, Math.round((g.min | 0) * 1.5)), j: g.j, tg: undefined }; // une longue route a droit à plus de temps
   s.mindSet.add(i); if (g.k === 'quest') claim(s, getNpc(s, g.j, G).entityId, i);
   s.events.push({ t: 'mind', idx: i, k: g.k, tick: s.tick });
 }
