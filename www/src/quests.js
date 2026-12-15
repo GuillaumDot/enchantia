@@ -30,7 +30,7 @@ export const questCard = (s, q) => questInfo(q, questHave(s, q));
 // Prochaine demande du PNJ i (sans l'engager) : étape suivante de sa chaîne, sinon un travail du jour. null = rien à proposer.
 export function questOffer(s, i) {
   const n = getNpc(s, i, N), e = s.ext[i] || {}, role = npcRole(n, e);
-  if (!(n.bitFlags & FL.ALIVE) || e.follow || e.qNo >= s.day || questOf(s, n.entityId)) return null;
+  if (!(n.bitFlags & FL.ALIVE) || e.follow || e.qNo >= s.day || questOf(s, n.entityId) || (questOffer.taken && questOffer.taken(s, n.entityId))) return null; // déjà prise par un habitant (mind.js)
   const chain = CHAINS[role], done = e.qs | 0, jobs = JOBS[role];
   let d, ch = 0;
   if (chain && done < chain.steps.length) { d = chain.steps[done]; ch = done + 1; }

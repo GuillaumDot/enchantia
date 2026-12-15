@@ -168,3 +168,4 @@ useEnv.kindAt = kindAt;
 useEnv.toolFor = toolFor;
 useEnv.regrow = regrowAll;
 useEnv.TOOLS = TOOLS;
+useEnv.gives = (s, x, y) => GATHER[(sampleBiome(s.seed, x, y).b | 0) % GATHER.length].map((g) => g[0]); // ce qu'un buisson de ce pays peut donner (mind_verbs.js)

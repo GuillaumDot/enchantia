@@ -72,6 +72,7 @@ export function npcChoices(s, i, mode = 'root') {
   }
   if (mode === 'quest') return [{ k: 'accept', label: 'J\'accepte.' }, { k: 'back', label: 'Pas maintenant.' }];
   out.push({ k: 'news', label: 'Quelles nouvelles ?' }, { k: 'who', label: 'Qui es-tu ?' });
+  if (npcChoose.doing && npcChoose.doing(s, i)) out.push({ k: 'doing', label: 'Que fais-tu en ce moment ?' }); // son but du moment (mind.js)
   if (r === 'child') return out.concat({ k: 'bye', label: 'Au revoir.' });
   const q = questOf(s, n.entityId), qc = q && questCard(s, q); // quêtes : quests.js (chaînes de métier, travaux du jour)
   if (q) out.push({ k: 'turnin', label: qc.ready ? `C'est fait. (${qc.reward})` : `Ta demande : ${qc.goal}${qc.count ? ' (' + qc.count + ')' : ''}` });
@@ -124,6 +125,7 @@ export function npcChoose(s, i, k) {
   if (k === 'change') { const c = changeCoins(s, s.playerIdx, (fee) => townPay(s, e.town, fee)); return { text: c.ok ? `Voilà : ${coinText(c.purse.total)}. Ta bourse pèse ${c.saved} g de moins. Le change me fait ${c.fee} c.` : 'Tu n\'as pas de quoi faire une pièce d\'argent.' }; }
   if (k === 'news') { let t = null; try { t = getHeraldRumors(s, 1)[0]; } catch (err) { /* pas de rumeur */ } return { text: t || LINES[hash2D(n.entityId, s.day, s.seed) % LINES.length] }; }
   if (k === 'who') return { text: `On m'appelle ${nameOf(n, e)}${e.fam ? ' ' + e.fam : ''}. ${ABOUT[r] || 'Je survis, comme tout le monde.'}${masterLine(s, i)}${kinLine(s, e)}` };
+  if (k === 'doing') return { text: (npcChoose.doing && npcChoose.doing(s, i)) || 'Je fais ma journée, comme d\'habitude.' };
   if (k === 'lesson') return { text: takeLesson(s, i).text };
   if (k === 'work') { const o = questOffer(s, i); return o ? { text: offerText(o), mode: 'quest' } : { text: 'Rien pour l\'instant. Repasse demain.' }; }
   if (k === 'accept') {
@@ -170,3 +172,4 @@ export function npcChoose(s, i, k) {
 npcChoose.roleOf = roleOf; npcChoose.greet = socialChoose.greet;
 npcChoose.questLog = questLog;
 npcChoose.questState = questState; // 0 rien, 1 à prendre, 2 en cours, 3 à rendre (marqueurs, dialogue)
+npcChoose.market = { shop, STOCK, sellPrice }; // les mêmes étals et les mêmes prix pour les habitants entre eux (mind_trade.js)

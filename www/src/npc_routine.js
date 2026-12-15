@@ -120,10 +120,12 @@ export function stepNpcRoutines(s) {
     if (Math.abs(n.gridX - p.gridX) > NEAR || Math.abs(n.gridY - p.gridY) > NEAR) continue;
     const ov = reactOf(s, i); // réaction en cours (npc_react.js) : à l'abri / veillée remplacent l'emploi du temps, le combat le suspend
     if (ov && ov.act === 'engage') { if (s.rt && s.rt[i]) s.rt[i].act = 'busy'; continue; }
-    const r = rtOf(s, i, n), act = ov ? ov.act : scheduleAct(r.kind, s.minute, i, s.seed | 0, s.weather | 0);
+    const r = rtOf(s, i, n), a0 = ov ? ov.act : scheduleAct(r.kind, s.minute, i, s.seed | 0, s.weather | 0);
+    const dr = !ov && stepNpcRoutines.drive ? stepNpcRoutines.drive(s, i, n, r, a0) : null, act = dr ? dr.act : a0; // un but à lui (mind.js) passe avant l'emploi du temps
     r.seen = s.tick;
     const bucket = Math.floor(s.minute / 45);
-    if (act !== r.act || (bucket !== r.leg && RADIUS[act])) { r.act = act; r.leg = bucket; plan(s, i, n, r, act); }
+    if (dr) { const k = dr.tx * 4096 + dr.ty + 1; if (act !== r.act || r.dv !== k) { r.act = act; r.dv = k; r.tx = dr.tx; r.ty = dr.ty; r.path = null; r.stuck = 0; } r.face = dr.fx === undefined ? 0 : 1; if (r.face) { r.fx = dr.fx; r.fy = dr.fy; } }
+    else if (act !== r.act || r.dv || (bucket !== r.leg && RADIUS[act])) { r.dv = 0; r.act = act; r.leg = bucket; plan(s, i, n, r, act); }
     else if (act === 'patrol' && s.minute % 40 === 0 && !(s.sub | 0)) plan(s, i, n, r, act);
     else if (RADIUS[act] && e && (e.lead >= 0 || act === 'play') && !(s.tick % 30)) plan(s, i, n, r, act); // la meute recolle au chef
     const home = near1(n, r.hx, r.hy) || (r.in && e && e.house), indoor = (INDOOR.test(act) || (act === 'social' && r.soc === 2)) && e && e.house;
@@ -159,8 +161,9 @@ stepNpcRoutines.sleeps = (s, i, n) => {
 };
 
 // Ancres hors-champ pour le Worker LOD1 : [x, y] du foyer / de la tanière par PNJ (-32768 = aucune), Int16Array transférable.
+// Un habitant occupé à un but (hold, mind.js) marche déjà lui-même : son ancre est sa place.
 stepNpcRoutines.anchors = (s) => {
   const a = new Int16Array(s.npcCount * 2).fill(-32768);
-  for (let i = 0; i < s.npcCount; i++) { const e = s.ext[i], r = s.rt && s.rt[i], c = e && !e.follow && !e.tamed && (r && r.in && e.house ? [getNpc(s, i, N).gridX, getNpc(s, i, N).gridY] : e.home || e.den); if (c) { a[i * 2] = c[0]; a[i * 2 + 1] = c[1]; } } // rentré chez soi : l'ancre est sa place (lit, siège), le Worker ne le déplace pas
+  for (let i = 0; i < s.npcCount; i++) { const e = s.ext[i], r = s.rt && s.rt[i], c = e && !e.follow && !e.tamed && ((r && r.in && e.house) || (stepNpcRoutines.hold && stepNpcRoutines.hold(s, i)) ? [getNpc(s, i, N).gridX, getNpc(s, i, N).gridY] : e.home || e.den); if (c) { a[i * 2] = c[0]; a[i * 2 + 1] = c[1]; } } // rentré chez soi : l'ancre est sa place (lit, siège), le Worker ne le déplace pas
   return a;
 };

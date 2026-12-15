@@ -43,11 +43,11 @@ function settle(s) { // un combat déclenché par une réaction : résolu par l'
 const t0 = performance.now(), a = makeWorld(), b = makeWorld(), d0 = a.day;
 if (core.worldHash(a) !== core.worldHash(b)) fail('deux mondes de même graine diffèrent dès la création');
 console.log(`graine ${seed} : ${a.npcCount} habitants et bêtes, création ${(performance.now() - t0).toFixed(0)} ms pour deux mondes`);
-let events = 0, combats = 0, peak = 0, maxSave = 0, tDay = performance.now(), slow = 0;
+let minds = 0, npcQuests = 0, events = 0, combats = 0, peak = 0, maxSave = 0, tDay = performance.now(), slow = 0;
 while (a.day < d0 + days) {
   const twin = a.day < d0 + TWIN_DAYS;
   const clk = core.simTick(a); if (a.combat) { combats++; settle(a); }
-  events += state.drainSimEvents(a).length;
+  for (const e of state.drainSimEvents(a)) { events++; if (e.t === 'mind') minds++; else if (e.t === 'npc_quest' && e.k === 'done') npcQuests++; } // buts des habitants, quêtes rendues par eux (mind.js)
   if (twin) { core.simTick(b); if (b.combat) settle(b); state.drainSimEvents(b); }
   if (!clk) continue;
   if (a.minute % 60 === 0) {
@@ -61,7 +61,7 @@ while (a.day < d0 + days) {
     const r = await save.saveLocalTlv(a); maxSave = Math.max(maxSave, r.size);
     if (r.size >= core.SIM.SAVE_MAX) fail(`sauvegarde de ${r.size} octets au jour ${a.day} (limite ${core.SIM.SAVE_MAX})`);
     let alive = 0; for (let i = 0; i < a.npcCount; i++) if (a.dv.getUint32(i * 64 + 32, true) & 1) alive++;
-    console.log(`jour ${String(a.day).padStart(3)} : ${a.npcCount} êtres dont ${alive} vivants, sauvegarde ${(r.size / 1024).toFixed(1)} Ko, ${ms.toFixed(0)} ms par jour, empreinte ${core.worldHash(a).toString(16)}`);
+    console.log(`jour ${String(a.day).padStart(3)} : ${a.npcCount} êtres dont ${alive} vivants, sauvegarde ${(r.size / 1024).toFixed(1)} Ko, ${ms.toFixed(0)} ms par jour, empreinte ${core.worldHash(a).toString(16)}, ${minds} buts et ${npcQuests} quêtes rendues par des habitants`);
   }
 }
 const r = await save.saveLocalTlv(a), back = await save.loadLocalTlv(r.bytes);

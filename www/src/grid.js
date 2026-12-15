@@ -104,6 +104,9 @@ export function setCell(c, x, y, v) {
   chunk(c, cx, cy)[(y - cy * CS) * CS + (x - cx * CS)] = v;
 }
 
+// Une retouche redevenue identique au terrain d'origine (objet remis à sa place, movables.js) est oubliée : elle ne pèse plus dans la sauvegarde.
+setCell.tidy = (c, x, y) => { const k = ekey(x, y); if (c.edits.get(k) === genCell(c.seed, x, y)) { c.edits.delete(k); c.active.delete(k); } return !c.edits.has(k); };
+
 export function getCover(c, x, y, fromX = x, fromY = y) {
   const sx = Math.sign(fromX - x), sy = Math.sign(fromY - y);
   const own = (getCell(c, x, y) >> 10) & 3;

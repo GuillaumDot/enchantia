@@ -155,6 +155,16 @@ ALL.push('gfx_cloth', 'gfx_surface'); Object.assign(EXPORTS, { gfx_cloth: 'REGIO
     anim_live: 'playGesture feedAnimFx stepAnimLive',
     cart_rig: 'cartKey swapCart stepCart' }); }
 // <<< animations
+// >>> cerveau commun (chaque PNJ agit comme le héros) : listes ajoutées à part, pour ne pas heurter les lignes partagées
+{ const P = ['mind_links', 'mind_will', 'npc_quests', 'mind_trade', 'mind_go', 'mind_verbs', 'mind_goals', 'mind'];
+  CORE.push(...P); ALL.push(...P);
+  Object.assign(EXPORTS, {
+    mind_links: 'mlink mask loadMindLinks', mind_will: 'WILL willOf capOf preyOf odds dares affOf favor rollOf',
+    npc_quests: 'NQ npcHave takenBy offersNear preyFor spareOf npcTake claim unclaim npcDrop giverOk npcTurnIn npcQuestLine',
+    mind_trade: 'TRADE priceFor stallFor npcBuy npcSell orderPrice commission npcHeal npcLesson npcAlms masterFor',
+    mind_go: 'GO sparse inBubble freeNear waypoint farStep walkMin', mind_verbs: 'DUR runStep', mind_goals: 'GOAL edible questPlan chooseGoal',
+    mind: 'MIND installMind stepMind driveNpc mindLine mindOf' }); }
+// <<< cerveau commun
 const assert = (c, m) => { if (!c) throw new Error(m || 'assertion'); };
 async function test(name, fn) { try { await fn(); results.push([true, name]); } catch (e) { results.push([false, name, e && (e.stack || e.message) || String(e)]); } }
 const src = (m) => (globalThis.__readSrc ? globalThis.__readSrc(m) : fetch(SRC + m + '.js').then((r) => r.text()));
@@ -2501,6 +2511,48 @@ await test('Harmonisation 81-83 : marcher jusqu\'à l\'objet, la main le saisit,
   assert(/t === 'put_down'/.test(al) && /it\.kind === 'pickup' \|\| it\.kind === 'search'/.test(al) && /u\.onTouch = q\.touch/.test(al), 'gestes : poser, aller jusqu\'à l\'objet, la main déclenche la prise');
   assert(/stepGroundDay\(s\)/.test(sc) && !/stepGroundDay|stepCart|stepAnimLive/.test(mn), 'les pas de simulation restent dans sim_core');
 });
+// >>> tests cerveau commun
+await test('Cerveau commun : chaque habitant choisit ses actes parmi les verbes du héros (commerce, soins, quêtes, chasse, voyage), au détail près du héros', async () => {
+  const C = await import(SRC + 'sim_core.js'), L = await import(SRC + 'npc_look.js'), I = await import(SRC + 'interact_npc.js'), Q = await import(SRC + 'quests.js');
+  const { mind: Mi, mind_will: Wi, npc_quests: Nq, mind_trade: Tr, mind_go: Go } = M;
+  const s = createWorldState(4242); M.collide.installCollide(s, M.grid.getCell); C.populateWorld(s, { name: 'Témoin' }); C.installSim(s);
+  const role = (i) => L.npcRole(getNpc(s, i), s.ext[i]), adults = [], cu = (i) => getNpc(s, i).copper | 0;
+  for (let i = 0; i < s.npcCount; i++) { const n = getNpc(s, i); if (i !== s.playerIdx && n.bitFlags & FL.ALIVE && !(n.bitFlags & (FL.BEAST | FL.HOSTILE)) && (n.ageLife & 7) >= 3 && s.ext[i]) adults.push(i); }
+  const by = (r) => adults.filter((i) => role(i) === r);
+  const w = Wi.willOf(s, adults[0]), c = Wi.capOf(s, adults[0]);
+  assert(['brave', 'greed', 'sloth', 'kind', 'pious', 'curious'].every((k) => w[k] >= 0 && w[k] <= 1) && c.dmg > 0 && 'chop' in c.tools && c.w.key, 'caractère et capacités déduits (rien de sauvegardé)');
+  const [a, b] = adults, f0 = Wi.affOf(s, a, b); Wi.favor(s, a, b, 20);
+  for (let k = 0; k < 90; k++) Wi.favor(s, adults[k % adults.length], adults[(k + 3) % adults.length], 1);
+  assert(Wi.affOf(s, a, b) > f0 && s.w.af.length <= Wi.WILL.ledger, 'un service rapproche ; carnet borné ' + s.w.af.length);
+  const mer = by('merchant')[0], cli = by('farmer')[0], pr = by('priest')[0]; I.npcChoose.market.shop(s, mer);
+  const key = Object.keys(s.ext[mer].inv).find((k) => s.ext[mer].inv[k] > 0 && Tr.priceFor(s, mer, cli, k) < 60); setNpc(s, cli, { copper: 300 });
+  const sum = cu(cli) + cu(mer), h0 = s.ext[cli].inv[key] | 0, r = Tr.npcBuy(s, cli, mer, key, 1);
+  assert(r.ok && (s.ext[cli].inv[key] | 0) === h0 + 1 && cu(cli) + cu(mer) === sum && cu(cli) < 300, 'achat entre habitants : la bourse change de main, rien ne se crée');
+  setNpc(s, cli, { hp: Math.ceil(getNpc(s, cli).maxHp / 3) }); const hp0 = getNpc(s, cli).hp, c0 = cu(cli);
+  assert(Tr.npcHeal(s, pr, cli).ok && getNpc(s, cli).hp > hp0 && cu(cli) <= c0 && s.events.some((e) => e.t === 'care' && e.a === pr && e.d === cli), 'le prêtre soigne un habitant comme le héros');
+  let j = -1, q = null; for (const g of adults) { const o = Q.questOffer(s, g); if (o && (o.kind || 'fetch') === 'fetch' && o.key !== 'ore_') { j = g; q = o; break; } }
+  const t = adults.find((i) => i !== j && i !== cli), id = getNpc(s, j).entityId, q2 = Nq.npcTake(s, t, j);
+  assert(q2 && q2.key === q.key && Nq.takenBy(s, id) === q2 && Q.questOffer(s, j) === null, 'quête prise par un habitant : la même que celle du héros, plus offerte au héros');
+  const stock = () => { const T = M.economy.townOf(s, s.ext[j].town); return T ? T.g.reduce((x, y) => x + y, 0) : 0; };
+  s.ext[t].inv[q.key] = q.n; const ct = cu(t), gi = s.ext[j].inv[q.key] | 0, st0 = stock(), done = Nq.npcTurnIn(s, t, q2);
+  assert(done.ok && done.paid > 0 && cu(t) === ct + done.paid && ((s.ext[j].inv[q.key] | 0) === gi + q.n || stock() > st0) && !s.ext[t].inv[q.key] && !Nq.takenBy(s, id), 'remise : les objets passent au commanditaire (puis au stock du bourg), il paie ' + JSON.stringify(done));
+  const p = getNpc(s, s.playerIdx), far = adults.find((i) => Math.max(Math.abs(getNpc(s, i).gridX - p.gridX), Math.abs(getNpc(s, i).gridY - p.gridY)) > 60), n0 = getNpc(s, far);
+  const goal = Go.freeNear(s, n0.gridX + 30, n0.gridY, 6), m = {}; let st = 0, min = 0; while (!st && min++ < 200) st = Go.farStep(s, far, m, goal[0], goal[1], 1);
+  assert(!Go.inBubble(s, getNpc(s, far)) && st === 1 && min >= 30 && min < 120, 'au loin : 30 cases en ' + min + ' minutes de marche résumée');
+  const nb = adults.find((i) => !s.ext[i].house && Math.max(Math.abs(getNpc(s, i).gridX - p.gridX), Math.abs(getNpc(s, i).gridY - p.gridY)) <= 8) ?? adults[1];
+  setNpc(s, nb, { gridX: p.gridX + 4, gridY: p.gridY + 2 }); s.mind[nb] = { k: 'sell', S: [{ k: 'wait', min: 600 }], si: 0, born: s.day * 1440 + s.minute, tx: p.gridX + 9, ty: p.gridY + 2 }; s.mindSet.add(nb);
+  const dv = Mi.driveNpc(s, nb, getNpc(s, nb), { hx: 0, hy: 0 }, 'work'); assert(dv && dv.act === 'work' && Math.abs(dv.tx - p.gridX - 9) <= 2, 'près du héros : la routine marche vers le but ' + JSON.stringify(dv));
+  assert(I.npcChoices(s, nb).some((o) => o.k === 'doing') && I.npcChoose(s, nb, 'doing').text === Mi.mindLine(s, nb) && /vendre/.test(Mi.mindLine(s, nb)), 'on peut lui demander ce qu\'il fait');
+  delete s.mind[nb]; s.mindSet.delete(nb);
+  const pra = await src('practice'), rt = await src('npc_routine'), sc = await src('sim_core'), qs = await src('quests');
+  assert(/e\.by == null \|\| e\.by === p/.test(pra) && /stepNpcRoutines\.drive/.test(rt) && /stepNpcRoutines\.hold/.test(rt) && /stepMind\(s, clk\)/.test(sc) && /questOffer\.taken/.test(qs), 'branchements : récolte d\'un habitant sans XP pour le héros, routine, cœur, quêtes');
+  s.minute = 420; M.state.drainSimEvents(s); const ev = {}; let kinds = new Set();
+  for (let k = 0; k < 4800; k++) { C.simTick(s); for (const e of M.state.drainSimEvents(s)) { ev[e.t] = (ev[e.t] | 0) + 1; if (e.t === 'mind') kinds.add(e.k); } } // 8 heures de jeu
+  assert(ev.mind >= 20 && kinds.size >= 3 && ev.npc_quest >= 1 && ev.npc_trade >= 3 && C.worldCheck(s) === '', '8 h de jeu : ' + JSON.stringify(ev) + ' ' + [...kinds]);
+  for (const [gid, qq] of s.nq || []) assert(Q.questOffer(s, qq.idx) === null && gid === qq.giver, 'aucune demande prise n\'est offerte deux fois');
+  const sv = await M.save.saveLocalTlv(s); assert(sv.size < C.SIM.SAVE_MAX, 'sauvegarde ' + sv.size);
+});
+// <<< tests cerveau commun
 const ok = results.filter((r) => r[0]).length;
 const lines = results.map((r) => (r[0] ? '✅ ' : '❌ ') + r[1] + (r[2] ? '\n   ' + r[2] : ''));
 globalThis.__RESULTS__ = { ok, total: results.length, lines };
