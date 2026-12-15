@@ -3,10 +3,12 @@
 import { ARMOR_MATRIX, WEAPON_MATRIX } from './data_gear.js';
 import { getNpc } from './state.js';
 import { deriveNpcLook } from './npc_look.js';
+import { bodyOf } from './combat_body.js';
+import { arcOf } from './combat_react.js';
 
 // Casques [seuil, réduction] — mêmes valeurs que le catalogue du sac (inventory.js, clés helm_*).
 export const HELM_GUARD = { hood: [1, 0.02], cap: [1, 0.03], skullcap: [3, 0.05], nasal: [4, 0.08], kettle: [5, 0.1], horned: [6, 0.12] };
-const N = {}, clamp = (lo, hi, v) => (v < lo ? lo : v > hi ? hi : v);
+const N = {}, NA = {}, BO = {}, clamp = (lo, hi, v) => (v < lo ? lo : v > hi ? hi : v);
 
 // { shield: { key, dt, dr, block } | null, helm: { key, dt, dr } | null }
 export function guardOf(s, idx) {
@@ -19,10 +21,11 @@ export function guardOf(s, idx) {
   return { shield: sh ? { key: sk, dt: sh.dt, dr: sh.dr, block: sh.cover || 25 } : null, helm: hm ? { key: hk, dt: hm[0], dr: hm[1] } : null };
 }
 
-// Chance de blocage (%) affichée et jouée : +10 contre les projectiles, -15 sur un critique, 0 si le bras gauche est perdu.
+// Chance de blocage (%) affichée et jouée : +10 contre les projectiles, -15 sur un critique, 0 si le bras du bouclier est perdu ou brisé
+// (un crochet le porte encore), 0 pour un coup venu dans le dos.
 export function blockChance(s, actorIdx, targetIdx, crit = false) {
   const gd = guardOf(s, targetIdx); if (!gd.shield) return 0;
-  const t = getNpc(s, targetIdx, N); if (t.injuryFlags & 1) return 0;
+  const t = getNpc(s, targetIdx, N); if (!bodyOf(s, targetIdx, t, BO).shield || arcOf(s, getNpc(s, actorIdx, NA), t, targetIdx) === 2) return 0;
   const e = s.ext[actorIdx], w = WEAPON_MATRIX[(e && e.gear && e.gear.weapon) || 'fists'] || WEAPON_MATRIX.fists;
   return clamp(0, 60, gd.shield.block + (w.range > 1 ? 10 : 0) - (crit ? 15 : 0));
 }

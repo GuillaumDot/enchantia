@@ -7,10 +7,13 @@ import { MATH_CAPS } from './data_world.js';
 import { getNpc, setNpc } from './state.js';
 import { getCell, getCover } from './grid.js';
 import { foes } from './relations.js';
+import { flankMods, watchPreview, watchExec } from './combat_react.js';
+import { bodyOf, limp, harm, revivePreview, reviveExec } from './combat_body.js';
+import { weatherMods, lobPreview, lobExec, bashPreview, bashExec } from './combat_chem.js';
 
-const C = MATH_CAPS, FL = C.FLAGS, O = {}, T = {};
+const C = MATH_CAPS, FL = C.FLAGS, O = {}, T = {}, BO = {};
 export const ENV = { shoveAp: 3, guardAp: 2, throwAp: 2, throwR: 6, guard: 20, guardCover: 35, pinned: 25, tree: 15, night: 15, stun: 3, hard: 2 };
-const KIND = { shove: 1, guard: 1, throw: 1 };
+const KIND = { shove: 1, guard: 1, throw: 1, watch: 2, lob: 2, revive: 2, bash: 2 }; // 2 : gestes des modules voisins (vigilance, lancer, relever, briser)
 const clamp = (lo, hi, v) => (v < lo ? lo : v > hi ? hi : v);
 const cheb = (a, b) => Math.max(Math.abs(a.gridX - b.gridX), Math.abs(a.gridY - b.gridY));
 const cell = (s, x, y) => (s.cellAt ? s.cellAt(x, y) : getCell(s.grid, x, y));
@@ -18,11 +21,11 @@ const solid = (s, x, y) => (s.blocked ? !!s.blocked(x, y) : ((cell(s, x, y) >> 2
 const env = (cb) => cb.env || (cb.env = { guard: new Uint8Array(C.BUBBLE_SLOTS), stun: new Uint8Array(C.BUBBLE_SLOTS) });
 const slotOf = (cb, idx) => { for (let i = 0; i < cb.n; i++) if (cb.slots[i] === idx) return i; return -1; };
 
-export const isEnvAct = (act) => KIND[act.kind] === 1;
+export const isEnvAct = (act) => KIND[act.kind] > 0;
 export function guarding(s, idx) { const cb = s.combat, k = cb && cb.env ? slotOf(cb, idx) : -1; return k >= 0 && cb.env.guard[k] === 1; }
 export function staggered(s, idx) { const cb = s.combat, k = cb && cb.env ? slotOf(cb, idx) : -1; return k >= 0 ? cb.env.stun[k] : 0; }
 
-function structAt(s, x, y) { const v = cell(s, x, y), i = v >>> 24; return i && (v >> 20) & 3 && s.structures ? s.structures[i - 1] || null : null; }
+function structAt(s, x, y) { const v = cell(s, x, y), i = v >>> 24; return i && !((v >> 4) & 7) && (v >> 20) & 3 && s.structures ? s.structures[i - 1] || null : null; }
 // Feu allumé sur la case (feu de camp posé) : on s'y brûle si on y est poussé.
 export function fireAt(s, x, y) { const st = structAt(s, x, y); return !!st && st.kind === 'campfire' && !st.broken && !st.taken; }
 function fireNear(s, x, y, r) { for (const m of s.structures || []) if (m.kind === 'campfire' && !m.broken && !m.taken && Math.abs(m.x - x) <= r && Math.abs(m.y - y) <= r) return true; return false; }
@@ -31,7 +34,7 @@ function fireNear(s, x, y, r) { for (const m of s.structures || []) if (m.kind =
 function opaque(s, x, y) {
   const st = structAt(s, x, y), v = cell(s, x, y);
   if (st) return !st.broken && (st.kind === 'door_wood' ? !st.open : /^wall/.test(st.kind));
-  return ((v >> 20) & 1) === 1 && ((v >> 10) & 3) === 3;
+  return ((v >> 4) & 7) === 6 || (((v >> 20) & 1) === 1 && ((v >> 10) & 3) === 3); // la vapeur bouche la vue
 }
 
 // Ligne de vue entre deux cases : { clear, trees } (arbres traversés, extrémités exclues).
@@ -74,15 +77,17 @@ export function envMods(s, ai, a, ti, d, w, res) {
   }
   if (guarding(s, ti)) { const g = ranged && backed(s, d, a) ? ENV.guardCover : ENV.guard; pen += g; notes.push(`${g > ENV.guard ? 'Abrité' : 'En garde'} −${g}`); }
   if (staggered(s, ti)) { pen -= 10; notes.push('Cible déséquilibrée +10'); }
+  pen -= flankMods(s, a, d, ti, notes); if (ranged) pen += weatherMods(s, a, d, w, notes); // de flanc, dans le dos ; vent de travers, brouillard
+  const hurtArm = bodyOf(s, ai, a, BO).acc; if (hurtArm) { pen += hurtArm; notes.push(`Bras blessé −${hurtArm}`); }
   const ha = (cell(s, a.gridX, a.gridY) >> 12) & 3, hd = (cell(s, d.gridX, d.gridY) >> 12) & 3;
   if (ha > hd) notes.push(`Hauteur +${C.HEIGHT}`);
   return pen;
 }
 
-// Coût d'un pas en PA : 2 en montée ou dans la neige, 1 sinon.
-export function moveCost(s, x0, y0, x, y) {
+// Coût d'un pas en PA : 2 en montée ou dans la neige, 1 sinon ; un boiteux (idx) paie 1 ou 2 de plus.
+export function moveCost(s, x0, y0, x, y, idx = -1) {
   const v = cell(s, x, y);
-  return (v & 15) === 7 || ((v >> 12) & 3) > ((cell(s, x0, y0) >> 12) & 3) ? ENV.hard : C.AP_FLOOR_STEP;
+  return ((v & 15) === 7 || ((v >> 12) & 3) > ((cell(s, x0, y0) >> 12) & 3) ? ENV.hard : C.AP_FLOOR_STEP) + (idx >= 0 ? limp(s, idx) : 0);
 }
 
 // Y a-t-il une pierre à lancer ? Dans le sac, sinon sous les pieds (roche, minerai, terre battue, route).
@@ -106,7 +111,9 @@ export function shoveInto(s, a, d, ti, out = {}) {
 
 // Aperçu d'un geste de terrain (même forme que previewAction) : res = { ok, hit, min, max, ap, reason, notes }.
 export function envPreview(s, idx, act, apLeft, res) {
-  const a = getNpc(s, idx, {}), t = act.targetIdx; res.notes = res.notes || [];
+  const k = act.kind, t = act.targetIdx; res.notes = res.notes || [];
+  if (KIND[k] === 2) return (k === 'watch' ? watchPreview : k === 'lob' ? lobPreview : k === 'revive' ? revivePreview : bashPreview)(s, idx, act, apLeft, res);
+  const a = getNpc(s, idx, {});
   if (act.kind === 'guard') { res.ap = ENV.guardAp; res.ok = !!s.combat && apLeft >= res.ap && !guarding(s, idx); res.reason = res.ok ? '' : !s.combat ? 'target' : apLeft < res.ap ? 'ap' : 'done'; return res; }
   if (t == null || t < 0 || t >= s.npcCount || t === idx || (s.dv.getUint8(t * 64 + 63) & 7) < 2) { res.reason = 'target'; return res; }
   const d = getNpc(s, t, {}); if (!(d.bitFlags & FL.ALIVE)) { res.reason = 'target'; return res; }
@@ -128,18 +135,13 @@ export function envPreview(s, idx, act, apLeft, res) {
   return res;
 }
 
-// Dégâts de terrain (choc, brûlure, pierre) : même événement 'hit' que les armes, mort = cadavre / carcasse.
-function hurt(s, a, d, dmg, why) {
-  const n = getNpc(s, d, O), hp = Math.max(0, n.hp - dmg), f = n.bitFlags;
-  setNpc(s, d, hp ? { hp, actionAnim: 3 } : { hp, bitFlags: (f & ~(FL.ALIVE | FL.COMBAT | FL.FLEE)) | FL.DEAD | (f & FL.BEAST ? FL.CARCASS : 0), actionAnim: 4, stateTimer: 0 });
-  s.events.push({ t: 'hit', a, d, dmg, crit: false, part: 0, env: why, tick: s.tick }, { t: 'haptic', style: 'light', tick: s.tick });
-  if (!hp) s.events.push({ t: 'death', idx: d, by: a, tick: s.tick });
-  return !hp;
-}
+// Dégâts de terrain (choc, brûlure, pierre) : même événement 'hit' que les armes.
+function hurt(s, a, d, dmg, why) { s.events.push({ t: 'haptic', style: 'light', tick: s.tick }); return harm(s, a, d, dmg, why); } // à terre ou mort : combat_body.fall
 
 // Exécute un geste de terrain ; les PA sont déjà débités par combat.execAction.
 export function envExec(s, cb, slot, idx, act, pv) {
-  const E = cb ? env(cb) : null, t = act.targetIdx;
+  const E = cb ? env(cb) : null, t = act.targetIdx, k = act.kind;
+  if (KIND[k] === 2) return k === 'watch' ? watchExec(s, idx) : k === 'lob' ? lobExec(s, idx, act, pv) : k === 'revive' ? reviveExec(s, idx, act) : bashExec(s, idx, act);
   if (act.kind === 'guard') { E.guard[slot] = 1; s.events.push({ t: 'guard', idx, tick: s.tick }); return { ok: true, kind: 'guard' }; }
   const a = getNpc(s, idx, {}), d = getNpc(s, t, {}), ts = cb ? slotOf(cb, t) : -1, roll = (lo, hi) => Math.floor(lo + s.rng() * (hi - lo + 1));
   setNpc(s, idx, { actionAnim: 2, targetId: t + 1 }); if (cb) s.memory.set(t, s.tick + C.COMBAT_MEMORY_S);

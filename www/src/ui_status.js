@@ -25,6 +25,7 @@ export function statusIcons(n, e) { // [[icône, libellé]] dans l'ordre de grav
   if (f & 32) out.push(['ui_status_bleed', 'Hémorragie']);
   if (f & 3) out.push(['ui_status_amputee_arm', 'Bras amputé']);
   if ((f >> 2) & 3) out.push(['ui_status_amputee_leg', 'Jambe amputée']);
+  if (e && e.bone) out.push([e.bone & 3 ? 'ui_status_amputee_arm' : 'ui_status_amputee_leg', e.bone & ~(e.splint | 0) ? 'Os brisé' : 'Os brisé (attelle)']);
   if (pr) out.push([PROST[pr], 'Prothèse']);
   const ill = illOf(n), L = loadOf(n).lvl;
   if (ill.sev) out.push(['ui_status_disease', ill.name + (ill.sev >= BODY.grave ? ' (grave)' : ill.sev >= 4 ? ' (forte)' : '')]);

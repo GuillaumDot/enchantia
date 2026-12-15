@@ -5,6 +5,7 @@ import { getNpc, setNpc, hash2D } from './state.js';
 import { placeCampfire } from './camp.js';
 import { placeModule } from './building.js';
 import { BODY, catchIll, cureIll } from './body.js';
+import { PROS, fitProsthesis, splint } from './combat_body.js';
 const BUILD_FR = { wall_wood: 'Mur en bois', wall_stone: 'Mur en pierre', door_wood: 'Porte', roof: 'Toit', bed: 'Lit', table: 'Table', chest: 'Coffre', forge_master: 'Grande forge', mill: 'Moulin à bras',
   chair: 'Chaise', bookshelf: 'Bibliothèque', cupboard: 'Armoire', rug: 'Tapis', candelabra: 'Candélabre', alchemy_table: 'Table d\'alchimie' };
 
@@ -12,7 +13,7 @@ export const ITEM_SLOTS = ['weapon', 'off', 'head', 'armor'];
 const HELMS = { hood: [1, 0.02, 400], cap: [1, 0.03, 500], skullcap: [3, 0.05, 1200], nasal: [4, 0.08, 1800], kettle: [5, 0.1, 2200], horned: [6, 0.12, 2600] };
 // Ce qu'on peut avaler tel quel quand on n'a rien d'autre : [faim, soif, risque de flux de ventre (1 chance sur n, 0 = aucun)]. Cuit, c'est plus sûr et plus nourrissant.
 export const RAW_FOOD = Object.freeze({ berries: [6, 4, 0], mushroom: [8, 0, 6], meat: [18, 0, 2], egg: [8, 2, 8], milk: [5, 20, 0], honey: [10, 0, 0], turnip: [8, 3, 0], cabbage: [8, 4, 0], rot: [10, 0, 1] });
-const TWO_HANDS = /^(greatsword|bow|crossbow|spear)$/;
+const TWO_HANDS = /^(greatsword|bow|crossbow|spear)$/, PROS_FR = { peg: 'Jambe de bois', hook: 'Crochet', articulated: 'Prothèse articulée' };
 const W_FR = { dagger: 'Dague', sword: 'Épée', axe: 'Hache', mace: 'Masse', spear: 'Lance', greatsword: 'Espadon', bow: 'Arc', crossbow: 'Arbalète', sling: 'Fronde', fists: 'Poings' };
 const A_FR = { gambeson: 'Gambison', leather: 'Armure de cuir', mail: 'Cotte de mailles', plate: 'Harnois', shield: 'Bouclier' };
 const H_FR = { hood: 'Capuche', cap: 'Bonnet de cuir', skullcap: 'Calotte de fer', nasal: 'Casque à nasal', kettle: 'Chapel de fer', horned: 'Casque à cornes' };
@@ -43,6 +44,8 @@ export function itemInfo(key) { // { key, kind, slot, label, icon, grams, stats 
   if (TOOL_FR[key]) return { key, kind: 'tool', label: TOOL_FR[key][0], icon: TOOL_FR[key][1], grams: 900, stats: { Usage: TOOL_FR[key][2] } };
   if (key === 'campfire') return { key, kind: 'material', label: 'Feu de camp', icon: 'campfire', grams: 2500, use: 'Poser', stats: { Usage: 'dormir, cuisiner, sauvegarder' } };
   if (BUILD_FR[key] && placeModule.kinds[key]) return { key, kind: 'material', label: BUILD_FR[key], icon: key === 'chest' ? 'chest' : /^(wall|roof|door)/.test(key) ? 'build' : 'furniture', grams: 4000, use: 'Poser', stats: { Usage: 'construction : se pose devant soi', Solidité: placeModule.kinds[key].hp } };
+  if (PROS[key]) return { key, kind: 'care', label: MISC_FR[key] || PROS_FR[key], icon: matIcon(key), grams: key === 'peg' ? 900 : 1400, use: 'Ajuster', stats: { Remplace: key === 'peg' ? 'une jambe' : key === 'hook' ? 'une main' : 'bras ou jambe', Effet: key === 'peg' ? 'marche à 1 PA de plus' : key === 'hook' ? 'frappe et porte un bouclier' : 'comme avant' } };
+  if (key === 'oil' || key === 'torch') return { key, kind: 'ammo', label: key === 'oil' ? 'Fiole d\'huile' : 'Torche', icon: matIcon(key), grams: 400, stats: { Combat: key === 'oil' ? 'se lance : on y glisse, elle s\'embrase' : 'se lance : met le feu à l\'huile et à l\'herbe sèche' } };
   if (key === 'arrow' || key === 'bolt' || key === 'stone') return { key, kind: 'ammo', label: MISC_FR[key], icon: key, grams: 30, stats: {} };
   return { key, kind: 'material', label: MISC_FR[key] || cap(key), icon: matIcon(key), grams: 500, stats: {} };
 }
@@ -107,6 +110,7 @@ function take(s, idx, key) { // retire 1 exemplaire : pile d'abord, puis objet f
 
 export function useItem(s, idx, key) { // vivres, boissons, soins, potions
   const info = itemInfo(key); if (!info.use) return { ok: false, reason: 'not_usable' };
+  if (info.use === 'Ajuster') { const r = fitProsthesis(s, idx, key); if (r.ok) carried(s, idx); return Object.assign(r, { key }); } // prothèse posée sur le membre perdu (combat_body.js)
   if (info.use === 'Poser') { const r = placeCampfire.any(s, idx, key); if (r.ok) carried(s, idx); return Object.assign(r, { key }); } // pose devant soi (camp.js)
   const n = getNpc(s, idx); if (!take(s, idx, key)) return { ok: false, reason: 'missing' };
   const c = COOKING_MATRIX[key], fx = key.startsWith('potion_') ? ALCHEMY_MATRIX[key.slice(7)].effect : null, patch = {};
@@ -118,7 +122,7 @@ export function useItem(s, idx, key) { // vivres, boissons, soins, potions
   if (key === 'tourniquet' || fx === 'clot') patch.injuryFlags = n.injuryFlags & ~32;
   if (fx === 'sleep') patch.fatigue = n.fatigue - 60;
   if (fx === 'warm') patch.cold = n.cold - 60;
-  setNpc(s, idx, patch); carried(s, idx);
+  setNpc(s, idx, patch); carried(s, idx); if (key === 'bandage') splint(s, idx); // un os brisé : le bandage sert d'attelle
   s.events.push({ t: 'use', idx, key, tick: s.tick });
   return { ok: true, key };
 }

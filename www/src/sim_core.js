@@ -23,6 +23,8 @@ import { stepLocations } from './locations.js';
 import { stepChildrenGrowth } from './family.js';
 import { stepBondsDay } from './npc_bonds.js';
 import { useEnv } from './interact_env.js';
+import { healBodies } from './combat_body.js';
+import { chemStep } from './combat_chem.js';
 
 const FL = MATH_CAPS.FLAGS, N = {};
 export const SIM = Object.freeze({ TICK_S: 0.1, TICKS_PER_MIN: 10, TICKS_PER_DAY: 14400, NPC_MAX: 600, SAVE_MAX: 90000 });
@@ -42,6 +44,7 @@ export function populateWorld(s, hero) {
 export function simDay(s) {
   stepDayEcology(s); stepSpoilage(s); stepAging(s); stepDomains(s); stepLocations(s); stepDemography(s);
   stepEvents(s); stepCoinValve(s); stepCorpseCleanup(s); stepChildrenGrowth(s); useEnv.regrow(s); stepBondsDay(s); populateHerds.breed(s);
+  healBodies(s); // os ressoudés (combat_body.js)
   return s.day;
 }
 
@@ -53,6 +56,7 @@ export function simTick(s) {
   if (clk && s.minute % 10 === 0) stepAmbientLife(s, 10);
   stepNeeds.clock(s, clk); stepVitals(s, clk); // besoins des habitants (needs.js) ; loi du corps pour tous, héros compris (body.js, rest.js)
   stepJustice(s); stepReactions(s); stepEcoHunt(s); stepNpcRoutines(s); stepCompanions(s); // réactions au danger, chasse et fuite des bêtes, routines PNJ, compagnons
+  if (clk && !s.combat) chemStep(s); // huile, feu, vapeur, sang : le sol vit et s'efface (combat_chem.js ; en combat, un pas par tour de table)
   return clk;
 }
 

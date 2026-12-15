@@ -50,7 +50,7 @@ export function renderSystem(el, app) { // onglet Réglages
   check('Son du jeu', st.sound !== false, (v) => { st.sound = v; applySettings(app); });
   check('Vibrations', st.haptic !== false, (v) => { st.haptic = v; applySettings(app); if (v) hapticTap('light'); });
   check('Micro-indices', st.hints !== false, (v) => { st.hints = v; });
-  pick('Niveau de gore', ['Aucun', 'Modéré', 'Cru'], st.gore, (v) => { st.gore = v; });
+  pick('Violence à l\'écran', ['Modérée', 'Complète'], Math.max(1, st.gore | 0) - 1, (v) => { st.gore = v + 1; }); // deux niveaux (bible 5.2) : les blessures comptent toujours, seul ce qui se voit change
   pick('Qualité graphique', QUALITY_TIERS.map((t) => ['Économie', 'Équilibré', 'Haute'][t.id]), st.tier, (v) => { st.tier = v; if (app.setQuality) app.setQuality(v); });
   check('Micro-secousses', st.shake !== false, (v) => { st.shake = v; });
   const off = h('input', '', row('Décalage du réticule (pt)')); off.type = 'range'; off.min = 0; off.max = 72; off.value = st.touchOffset ?? 36;

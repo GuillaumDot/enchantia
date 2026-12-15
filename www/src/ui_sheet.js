@@ -9,6 +9,7 @@ import { iconSvg } from './ui_icons.js';
 import { ITEM_SLOTS, itemInfo, itemRarity, gearStats } from './inventory.js';
 import { renderStatusRow, uiUrl } from './ui_status.js';
 import { BODY, illOf, loadOf } from './body.js';
+import { prosOf } from './combat_body.js';
 
 const h = (tag, cls, parent, txt) => { const e = document.createElement(tag); if (cls) e.className = cls; if (txt != null) e.textContent = txt; if (parent) parent.appendChild(e); return e; };
 const img = (parent, key, cls = '') => { const i = h('img', cls, parent); i.src = uiUrl(key); i.alt = ''; return i; };
@@ -21,6 +22,7 @@ const PERK_FR = { steady_hand: ['Main sûre', 'Précision +5'], iron_lungs: ['So
   sapper: ['Sapeur', 'Dégâts aux portes ×2'], forgemaster: ['Maître-forgeron', 'Qualité de forge +15'], green_thumb: ['Main verte', 'Récoltes +20 %'], angler: ['Pêcheur', 'Pêche +25 %'],
   miner: ['Mineur', 'Minerai +25 %'], steward: ['Intendant', 'Revenus du fief +10 %'] };
 const SYN_FR = { executioner: 'Bourreau', field_surgeon: 'Chirurgien de campagne', tireless: 'Infatigable', homesteader: 'Colon', deep_delver: 'Fouisseur' };
+const PROS_FR = ['', 'Jambe de bois', 'Crochet', 'Prothèse articulée'];
 const LIMBS = [['Bras gauche', 'ui_anat_arm'], ['Bras droit', 'ui_anat_arm'], ['Jambe gauche', 'ui_anat_leg'], ['Jambe droite', 'ui_anat_leg']];
 const pretty = (k) => String(k).replace(/_/g, ' ').replace(/^./, (c) => c.toUpperCase());
 export const classFr = (n) => CLASS_FR[CLASSES[n.primaryDisc % CLASSES.length].key];
@@ -77,13 +79,17 @@ function gear(col, e, open) {
   if (open) h('p', 'muted sh-tip', box, 'Touchez un emplacement pour ouvrir le Sac.');
 }
 
-function body(col, n) {
-  const f = n.injuryFlags | 0, pr = (f >> 6) & 3, box = section(col, 'Corps', 'sh-body');
+function body(col, n, e, day) { // membre par membre : amputé, prothèse posée, os brisé, attelle (combat_body.js)
+  const f = n.injuryFlags | 0, box = section(col, 'Corps', 'sh-body'), bone = (e && e.bone) | 0, sp = (e && e.splint) | 0; let tip = '';
   LIMBS.forEach(([label, ico], i) => {
-    const lost = (f >> i) & 1, c = h('div', 'sh-limb' + (lost ? (pr ? ' pro' : ' lost') : ''), box);
-    img(c, ico); h('span', '', c, label); h('em', '', c, lost ? (pr ? 'Prothèse' : 'Amputé') : 'Indemne');
+    const lost = (f >> i) & 1, pr = prosOf(e, f, i), brk = !lost && (bone >> i) & 1, c = h('div', 'sh-limb' + (lost ? (pr ? ' pro' : ' lost') : brk ? ' lost' : ''), box);
+    img(c, ico); h('span', '', c, label); h('em', '', c, lost ? (pr ? PROS_FR[pr] : 'Amputé') : brk ? ((sp >> i) & 1 ? 'Os brisé, attelle' : 'Os brisé') : 'Indemne');
+    if (lost && !pr) tip = i < 2 ? 'Un crochet de forge rend la main : il se pose depuis le Sac.' : 'Une jambe de bois vous remet debout : elle se pose depuis le Sac.';
   });
   if (f & 32) h('p', 'sh-warn', box, 'Hémorragie : posez un bandage ou un garrot.');
+  else if (bone & ~sp) h('p', 'sh-warn', box, 'Os brisé : un bandage sert d\'attelle et hâte la guérison.');
+  else if (bone) h('p', 'sh-warn', box, `Os en train de se ressouder : encore ${Math.max(1, (e.boneD | 0) - day)} jour(s).`);
+  else if (tip) h('p', 'sh-warn', box, tip);
 }
 
 function talents(col, el, app, idx, e, open) {
@@ -108,7 +114,7 @@ export function renderSheet(el, app, open, idx = app.state.playerIdx) { // open(
   const n = getNpc(s, idx), e = s.ext[idx] || { perks: [], traits: [], inv: {}, gear: {} }, wrap = h('div', 'sh-wrap', el);
   const a = h('div', 'sh-col', wrap), b = h('div', 'sh-col', wrap), c = h('div', 'sh-col', wrap);
   identity(a, s, idx, n); needs(a, n);
-  attributes(b, s, idx, n); body(b, n);
+  attributes(b, s, idx, n); body(b, n, e, s.day | 0);
   gear(c, e, open); talents(c, el, app, idx, e, open);
   return el;
 }

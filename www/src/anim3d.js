@@ -92,12 +92,12 @@ function poolLimb(scene) {
 export function applyDismembermentVisual(mesh, injuryFlags, scene) {
   const prev = mesh.userData.injury | 0, pros = (injuryFlags >> 6) & 3;
   RIG_SPEC.limbs.forEach((l, i) => {
-    const lost = (injuryFlags >> i) & 1, m = mesh.getObjectByName('Mesh_' + l);
+    const lost = (injuryFlags >> i) & 1, m = mesh.getObjectByName('Mesh_' + l), pi = injuryFlags & 0x1000 ? (injuryFlags >> (8 + i)) & 1 : pros; // bit 12 : prothèse par membre (combat_fx.bodyLook)
     if (!m) return;
     m.visible = !lost;
     const st = mesh.getObjectByName('Mesh_Stump_' + l), pr = mesh.getObjectByName('Mesh_Prosthetic_' + l);
-    if (st) st.visible = !!lost && !pros;
-    if (pr) pr.visible = !!lost && pros > 0;
+    if (st) st.visible = !!lost && !pi;
+    if (pr) pr.visible = !!lost && pi > 0;
     if (lost && !((prev >> i) & 1) && scene) {
       const p = poolLimb(scene); p.visible = true;
       p.position.set(mesh.position.x + 0.6, 0.12, mesh.position.z + 0.3); p.rotation.set(0, i, Math.PI / 2);
