@@ -195,6 +195,16 @@ ALL.push('gfx_cloth', 'gfx_surface'); Object.assign(EXPORTS, { gfx_cloth: 'REGIO
     wound_seen: 'SEEN looksOf seenOn seenText priceMood stepNotice',
     gfx_marks: 'zoneOfBone zoneAttr markUniforms markView MARK_GLSL', gfx_wounds: 'LINES stepWoundFx feedWoundFx', ui_wounds: 'renderWounds' }); }
 // <<< blessures visibles
+// >>> raisons d'être (bêtes, monstres, brigands, ermites : causes.js) : listes ajoutées à part, pour ne pas heurter les lignes partagées
+{ const P = ['causes', 'habitat', 'cause_acts', 'food_chain', 'wild_fate', 'outlaws', 'outlaw_fate', 'retreats', 'cause_tick'];
+  CORE.push(...P); ALL.push(...P);
+  Object.assign(EXPORTS, {
+    causes: 'CAUSE CAUSE_KINDS causesOn registry recOf groupsOf note tally setState placeOf placeTo whereIs roadName causeLine causesOf causeOf townPlight roadPeril',
+    habitat: 'TOWNS SPOT HABITAT grass forage wildness herdRoom townNear roadNear quiet settled openDens gameNear stockNear densOf bestRange beside',
+    cause_acts: 'blank inView relead slay bring relocate toOutlaw toCivil', food_chain: 'MEAT HUNGER lean stepFoodChain', wild_fate: 'FATE stepWildFate',
+    outlaws: 'OUTLAW seedOutlaws stepOutlawsMinute stepOutlawsHour stepOutlawsDay', outlaw_fate: 'RANKS destitute recruit foundBand',
+    retreats: 'RETREAT seedRetreats stepRetreatsHour stepRetreatsDay', cause_tick: 'installCauses stepCauses' }); }
+// <<< raisons d'être
 const assert = (c, m) => { if (!c) throw new Error(m || 'assertion'); };
 async function test(name, fn) { try { await fn(); results.push([true, name]); } catch (e) { results.push([false, name, e && (e.stack || e.message) || String(e)]); } }
 const src = (m) => (globalThis.__readSrc ? globalThis.__readSrc(m) : fetch(SRC + m + '.js').then((r) => r.text()));
@@ -2962,6 +2972,49 @@ if (HAS_DOM) await test('Blessures : le programme des habits compile avec les ma
   rd.dispose();
 });
 // <<< tests blessures visibles
+await test('Raisons d\'être : registre lisible, vraie chaîne alimentaire, bandes qui vivent de rapines, recrues de la disette, ermite', async () => {
+  const C = await import(SRC + 'sim_core.js'), Z = M.causes, A = M.cause_acts, F = M.food_chain, O = M.outlaws, OF = M.outlaw_fate;
+  const s = createWorldState(4242); M.collide.installCollide(s, M.grid.getCell); C.populateWorld(s, { name: 'Veilleur' }); C.installSim(s);
+  const R = s.w.cz.g, kinds = new Set(Object.values(R).map((r) => r.k));
+  for (const k of ['herd', 'pack', 'bear', 'apex', 'band', 'hold', 'hermit']) assert(kinds.has(k), 'registre : ' + k + ' / ' + [...kinds]);
+  const all = Z.causesOf(s); assert(all.length >= 15 && all.every((c) => c.line.length > 20 && !/undefined|NaN/.test(c.line)), 'fiches lisibles');
+  const bc = all.find((c) => c.kind === 'band' && c.road >= 0); assert(bc && bc.origin && /rançonne la route/.test(bc.line) && Z.roadPeril(s, bc.road).some((c) => c.id === bc.id), 'bande : ' + (bc && bc.line));
+  assert(all.some((c) => c.kind === 'hold' && c.plot === 'king'), 'le repaire retranché en veut au roi');
+  let wolf = -1; for (let i = 0; i < s.npcCount && wolf < 0; i++) { const c = Z.causeOf(s, i); if (c && c.kind === 'pack') wolf = i; } assert(wolf >= 0 && Z.causeOf(s, s.playerIdx) === null, 'causeOf');
+  setNpc(s, s.playerIdx, { gridX: 900, gridY: 900 }); // le héros au loin : tout se passe hors de sa vue
+  let I = Z.groupsOf(s, true); const pk = [...I.G.values()].find((g) => R[g.id] && R[g.id].k === 'pack'), hd = [...I.G.values()].find((g) => R[g.id] && R[g.id].k === 'herd' && g.n >= 2);
+  assert(A.relocate(s, hd.ids, pk.x + 12, pk.y) === hd.n, 'la harde change de pâture');
+  for (const i of hd.ids) Object.assign(s.ext[i], { den: [pk.x + 12, pk.y], home: [pk.x + 12, pk.y] });
+  for (const i of pk.ids) setNpc(s, i, { hunger: 160 });
+  const before = s.npcCount; s.events.length = 0; let k = 0;
+  for (let h = 18; h < 66 && !k; h++) { s.minute = (h % 24) * 60; s.day = 3 + ((h / 24) | 0); I = Z.groupsOf(s, true); k = F.stepFoodChain(s, I, R, h % 24); }
+  const d = s.events.find((e) => e.t === 'death' && e.cause === 'prey'), dv = d && getNpc(s, d.idx);
+  assert(k >= 1 && d && d.off && d.late && d.by === undefined && dv.bitFlags & FL.BEAST && !(dv.bitFlags & (FL.ALIVE | FL.DEAD)), 'une vraie proie meurt, dévorée hors de vue, sans tueur crédité');
+  assert(s.events.some((e) => e.t === 'cause' && e.k === 'kill' && e.g === pk.id) && pk.ids.every((i) => getNpc(s, i).hunger < 160), 'la meute a mangé');
+  const j = A.bring(s, pk.x + 12, pk.y, { faction: 3, bitFlags: FL.BEAST, beastVar: dv.beastVar, stage: 0 }, {});
+  assert(j === d.idx && s.npcCount === before && getNpc(s, j).bitFlags & FL.ALIVE && getNpc(s, j).entityId === j + 1, 'une naissance reprend la place du mort : ' + j + ' / ' + d.idx);
+  // embuscade : la bande prend les vivres, la bourse et la moitié du reste à l'attelage qui passe
+  I = Z.groupsOf(s, true); const B = [...I.G.values()].find((g) => R[g.id] && R[g.id].k === 'band' && R[g.id].w && g.ad >= 2), r = R[B.id];
+  Object.assign(r, { f: 0, c: 0, a: null }); const cart = M.caravan.cartsOf(s)[0]; Object.assign(cart, { st: 0, x: r.w[0], y: r.w[1], g: { 1: 12, 8: 4 }, c: 50 }); delete cart.rb; s.minute = 10 * 60;
+  assert(O.stepOutlawsMinute(s) === 1 && cart.g[1] === undefined && r.f === 12 && r.c === 30 && r.l[8] === 2 && cart.g[8] === 2, 'embuscade : ' + JSON.stringify(r));
+  assert(O.stepOutlawsMinute(s) === 0 && Z.roadPeril(s, cart.r).length >= 0 && Z.causeOf(s, B.ids[0]).toll === 1, 'un coup par jour, compté');
+  for (const i of B.ids) setNpc(s, i, { hunger: 120, copper: 0 }); O.stepOutlawsHour(s, I, R, 12);
+  assert(r.f < 12 && B.ids.every((i) => getNpc(s, i).hunger < 120), 'repas pris au garde-manger');
+  for (const i of B.ids) setNpc(s, i, { hunger: 200, copper: 5 }); s.minute = 18 * 60; (await import(SRC + 'needs.js')).stepNeeds(s); s.minute = 20 * 60; (await import(SRC + 'life.js')).stepAmbientLife(s, 10);
+  assert(B.ids.every((i) => getNpc(s, i).copper === 5 && getNpc(s, i).hunger >= 200), 'ni gages ni repas tombés du ciel pour une bande');
+  // la disette jette sur les routes : une bande naît de gens du bourg, qui pourront rentrer chez eux
+  let made = 0, Tn = null;
+  for (const T of M.habitat.TOWNS) { if (made) break; const t = M.economy.townOf(s, T.id); const who = OF.destitute(s, T.id, 4, 999); if (who.length < 3) continue; for (const i of who) setNpc(s, i, { copper: 0 }); t.want = 6; made = OF.foundBand(s, I, R); Tn = T; }
+  const nb = Object.keys(R).map(Number).filter((id) => R[id].o && R[id].o[0] === 'hunger' && R[id].k === 'band').pop(), mem = [];
+  for (let i = 0; i < s.npcCount; i++) if (s.ext[i] && s.ext[i].grp === nb) mem.push(i);
+  assert(made === 1 && mem.length >= 3 && mem.every((i) => getNpc(s, i).bitFlags & FL.HOSTILE && s.ext[i].was), 'une bande née de la disette ' + (Tn && Tn.name));
+  const back = A.toCivil(s, mem[0], 0, 0); assert(back === Tn.id && getNpc(s, mem[0]).bitFlags & FL.CIVIL && s.ext[mem[0]].grp === undefined, 'le déserteur rentre chez lui');
+  // branchements : le cœur fait tourner les causes, les besoins et la vie ne nourrissent plus les groupes inscrits
+  const sc = await src('sim_core'), nd = await src('needs'), lf = await src('life'), hd2 = await src('herd');
+  assert(/installCauses\(s\)/.test(sc) && /stepCauses\(s, clk\)/.test(sc) && /recOf\(s, e\.grp\)/.test(nd) && /crisis === 'bandits' \|\| crisis === 'wolves'/.test(lf) && /!e\.kind && s\.w && s\.w\.cz/.test(hd2), 'branchements');
+  assert(C.worldCheck(s) === '', C.worldCheck(s));
+  const sv = await M.save.saveLocalTlv(s); assert(sv.size < C.SIM.SAVE_MAX, 'sauvegarde ' + sv.size);
+});
 const ok = results.filter((r) => r[0]).length;
 const lines = results.map((r) => (r[0] ? '✅ ' : '❌ ') + r[1] + (r[2] ? '\n   ' + r[2] : ''));
 globalThis.__RESULTS__ = { ok, total: results.length, lines };
