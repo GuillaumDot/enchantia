@@ -17,39 +17,39 @@ export const RELIEF = Object.freeze({ MACRO: 11, FINE: 4, PEAK: 34, STEP: 1.1, M
 const P = RELIEF, CS = 32, CAP = 32;
 const sm = (a, b, t) => { const k = Math.max(0, Math.min(1, (t - a) / (b - a))); return k * k * (3 - 2 * k); };
 
-// Replats : disques [x, y, rayon] des lieux, des bourgs entiers et des lieux de regroupement (mêmes disques que les clairières de
-// biome.js), rangés par dalles de 32 cases. Le niveau d'un replat dépend de la graine : calculé à la première lecture, par monde.
+// Replats : disques [x, y, rayon, emprise] des bourgs entiers, des lieux de regroupement et des lieux isolés (mêmes disques que les
+// clairières de biome.js), rangés par dalles de 32 cases. L'emprise (murs, maisons) est toujours plane ; autour, le replat se
+// raccorde au pays par un talus, ou par une rampe au replat voisin. Un lieu pris dans un bourg n'a pas de replat à lui.
+// Le niveau d'un replat dépend de la graine : calculé à la première lecture, par monde.
 const DISCS = [], IDX = new Map(), DK = (x, y) => (x + 64) * 256 + (y + 64);
-function disc(x, y, r) {
-  const i = DISCS.length, m = r + P.EDGE + 1; DISCS.push(x, y, r);
+function disc(x, y, r, r0) {
+  for (let j = 0; j < DISCS.length; j += 4) if (DISCS[j + 2] >= r && Math.hypot(x - DISCS[j], y - DISCS[j + 1]) < DISCS[j + 2]) return; // déjà sur le replat d'un plus grand
+  const i = DISCS.length, m = r + P.EDGE + 1; DISCS.push(x, y, r, r0);
   for (let ty = (y - m) >> 5; ty <= (y + m) >> 5; ty++) for (let tx = (x - m) >> 5; tx <= (x + m) >> 5; tx++) { const k = DK(tx, ty); (IDX.get(k) || IDX.set(k, []).get(k)).push(i); }
 }
-for (const l of LOCATIONS) disc(l.x, l.y, 6);
-for (const t of SETTLEMENTS) disc(t.x, t.y, t.r ? t.r + (t.flat ?? 7) : 6);
-for (const t of SITES) disc(t.x, t.y, t.r + 4);
+for (const t of [...SETTLEMENTS].sort((a, b) => (b.r | 0) - (a.r | 0))) disc(t.x, t.y, t.r ? t.r + (t.flat ?? 7) : 6, t.r || 3);
+for (const t of SITES) disc(t.x, t.y, t.r + 4, t.r);
+for (const l of LOCATIONS) disc(l.x, l.y, 6, 3);
 
-const N = { h: 0, l: 0, w: 0 }; // sol naturel, niveau de l'eau si la case est en eau, eau naturelle (rivière, lac, mer) ; objet réutilisé
+const N = { h: 0, l: 0, w: 0, e: 0 }; // sol naturel, niveau de l'eau si la case est en eau, eau naturelle (rivière, lac, mer), élévation ; objet réutilisé
 function natural(seed, x, y) {
   const g = sampleBiome.elev(seed, x, y), e = g.e, lo = g.lo, m = Math.max(0, lo - 0.2), k = sm(0.2, 0.3, e);
   const ef = lo + (e - lo) * (1 - g.bank * 0.85); // plaine d'inondation : les bosses s'effacent en approchant de la rivière
   const pk = Math.max(0, lo - 0.6), q = lo * 9, st = (sm(0.3, 0.7, q - Math.floor(q)) - (q - Math.floor(q))) * P.STEP * sm(0.52, 0.7, lo); // escarpements d'altitude : la pente se concentre en ressauts
   const big = (P.MACRO * m + P.PEAK * pk * pk + st) * k;
   N.h = P.FINE * (ef - 0.2) + big;
-  N.w = g.rv || e < 0.2 ? 1 : 0; N.l = N.w ? Math.max(0, big + P.FINE * m * k - 0.1) : N.h - 0.1; // rivière, lac, mer ; sinon mare ou bassin dans sa cuvette
+  N.e = e; N.w = g.rv || e < 0.2 ? 1 : 0; N.l = N.w ? Math.max(0, big + P.FINE * m * k - 0.1) : N.h - 0.1; // rivière, lac, mer ; sinon mare ou bassin dans sa cuvette
   return N;
 }
 
-function levelOf(c, i) { // altitude du replat i : au ras de l'eau si un lac ou la mer le touche, sinon celle du terrain en son centre
-  let v = c.rel.lv[i]; if (v === v) return v;
-  const x = DISCS[i], y = DISCS[i + 1], r = DISCS[i + 2] + 2, st = r > 12 ? 3 : 2; let wet = 0, n = 0;
-  for (let dy = -r; dy <= r; dy += st) for (let dx = -r; dx <= r; dx += st) { if (dx * dx + dy * dy > r * r) continue; n++; if (sampleBiome.elev(c.seed, x + dx, y + dy).e < 0.2) wet++; }
-  const g = sampleBiome.elev(c.seed, x, y), m = Math.max(0, g.lo - 0.2), pk = Math.max(0, g.lo - 0.6);
-  v = wet > n * 0.03 ? P.QUAY : Math.max(P.QUAY + 0.15, (P.MACRO + P.FINE) * m + P.PEAK * pk * pk);
-  return (c.rel.lv[i] = v);
+function levelOf(c, i) { // altitude du replat i : celle du pays en son centre (grandes formes), jamais plus bas qu'un quai
+  let v = c.rel.lv[i >> 2]; if (v === v) return v;
+  const g = sampleBiome.elev(c.seed, DISCS[i], DISCS[i + 1]), m = Math.max(0, g.lo - 0.2), pk = Math.max(0, g.lo - 0.6);
+  return (c.rel.lv[i >> 2] = Math.max(P.QUAY + 0.15, ((P.MACRO + P.FINE) * m + P.PEAK * pk * pk) * sm(0.2, 0.3, g.e)));
 }
 
 function chunkOf(c, x, y) {
-  const R = c.rel || (c.rel = { map: new Map(), order: [], lv: new Float32Array(DISCS.length).fill(NaN), k: -1, a: null });
+  const R = c.rel || (c.rel = { map: new Map(), order: [], lv: new Float32Array(DISCS.length >> 2).fill(NaN), k: -1, a: null });
   const cx = Math.floor(x / CS), cy = Math.floor(y / CS), k = ((cx & 0xffff) << 16 | (cy & 0xffff)) >>> 0;
   if (R.k === k) return R.a;
   let a = R.map.get(k);
@@ -64,10 +64,17 @@ function raw(c, x, y) { // sol et niveau d'eau d'une case avant les règles de v
   const a = chunkOf(c, x, y), k = (y - a.oy) * CS + (x - a.ox);
   if (a.H[k] === a.H[k]) return a;
   const n = natural(c.seed, x, y), list = IDX.get(DK(x >> 5, y >> 5)), wet = n.w; let h = n.h, l = n.l, keep = 1;
-  if (list) for (const i of list) {
-    const d = Math.hypot(x - DISCS[i], y - DISCS[i + 1]) - DISCS[i + 2]; if (d >= P.EDGE) continue;
-    const t = d <= 0 ? 1 : 1 - sm(0, P.EDGE, d), lv = levelOf(c, i);
-    h += (lv - h) * t * 0.95; l += (lv - P.QUAY - l) * t; keep = Math.min(keep, 1 - t);
+  if (list) {
+    let T = 0, hard = 0, sw = 0, sl = 0;
+    for (const i of list) { // chaque replat tire vers son niveau ; son emprise l'emporte, entre deux replats voisins le sol fait une rampe
+      const dist = Math.hypot(x - DISCS[i], y - DISCS[i + 1]), R = DISCS[i + 2], r0 = DISCS[i + 3]; if (dist >= R + P.EDGE) continue;
+      const t = dist <= R ? 1 : 1 - sm(0, P.EDGE, dist - R), q = Math.min(1, (R + P.EDGE - dist) / (R + P.EDGE - r0)), w = q * q * q / (1.0001 - q);
+      sw += w; sl += w * levelOf(c, i); if (t > T) T = t; if (dist <= r0) hard = 1;
+    }
+    if (sw > 0) {
+      const lv = sl / sw, tg = T * (hard ? 1 : sm(0.2, 0.3, n.e)); // hors des murs, le sol redescend vers la rive d'un lac ou de la mer
+      h += (lv - h) * tg * 0.97; l += (lv - P.QUAY - l) * (n.e < 0.2 ? hard : tg); keep = 1 - tg; // lac et mer restent à leur niveau ; bassin, bief et rivière suivent le replat
+    }
   }
   const u = hash2D(x, y, c.seed ^ 0x2e11ef) / 4294967296 + hash2D(x >> 1, y >> 1, c.seed ^ 0x51ab) / 4294967296 - 1;
   a.H[k] = h + u * P.MICRO * keep; a.L[k] = l; a.F[k] = wet && keep > 0.5 ? 1 : 0; // grain du sol : ± 0,2 m hors des replats ; F : eau naturelle hors d'un replat (un pont l'enjambe)

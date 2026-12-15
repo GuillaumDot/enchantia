@@ -12,6 +12,7 @@ import { spawnParticles } from './vfx3d.js';
 import { spawnProjectile } from './vfx_physics.js';
 import { prosOf, limp, LIMB_FR } from './combat_body.js';
 import { windOf } from './combat_chem.js';
+import { groundMatrix } from './gfx_terrain.js';
 
 const N = {}, W = {}, MAXC = 72, _m = new THREE.Matrix4(), _c = new THREE.Color(), _p = new THREE.Vector3(), _q = new THREE.Quaternion(), _s = new THREE.Vector3(), UP = new THREE.Vector3(0, 1, 0);
 const COL = [0, 0x2a5a8a, 0xe2540f, 0x120d08, 0x5a8a2a, 0x4e0a07, 0xe4e4dc, 0xa8b44a];
@@ -114,7 +115,8 @@ function paint(app, B) { // cases touchées par la chimie (s.chem) : sol teinté
   if (M && M.size) for (const r of M.values()) {
     if (c >= MAXC) break; const v = getCell(s.grid, r.x, r.y), el = (v >> 4) & 7; if (!el) continue;
     const h = ctx.hmap ? ctx.hmap[((r.y & 63) << 6) | (r.x & 63)] : 0, y = (Number.isFinite(h) ? h : 0) + 0.07;
-    _m.makeTranslation(r.x * 2, y, r.y * 2); B.ground.setMatrixAt(c, _m); B.ground.setColorAt(c++, _c.setHex(COL[el]));
+    if (ctx.hmap) groundMatrix(ctx, _m, r.x * 2, r.y * 2, 0.07); else _m.makeTranslation(r.x * 2, y, r.y * 2);
+    B.ground.setMatrixAt(c, _m); B.ground.setColorAt(c++, _c.setHex(COL[el]));
     if (el !== 2) continue;
     for (let q = 0; q < 2; q++) { _q.setFromAxisAngle(UP, q * Math.PI / 2 + (r.x * 0.7 + r.y)); _m.compose(_p.set(r.x * 2, y, r.y * 2), _q, _s.set(1, 0.8 + ((r.x * 7 + r.y * 13) & 3) * 0.12, 1)); B.flame.setMatrixAt(f++, _m); }
   }

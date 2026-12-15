@@ -1,23 +1,20 @@
 // www/src/loco.js — Locomotion visuelle : la position simulée (case de 2 m) est suivie à vitesse réelle, pas par lissage exponentiel.
 // Accélération / freinage (inertie), arrivée sans dépassement, rotation lissée, inclinaison en course et en virage,
-// pieds collés au sol (rampe douce entre deux dalles de hauteurs différentes), cadence du cycle de marche synchronisée à la vitesse.
+// pieds collés au sol (surface lissée du relief), cadence du cycle de marche synchronisée à la vitesse.
+import { cubic } from './relief.js';
+
 const ACC = 6, DEC = 11, TURN = 11, SNAP = 8; // m/s², m/s², rad/s (lissage), m (au-delà : téléportation)
 const WALK_V = { rig: 1.5, proc: 2.6 }; // m/s couverts par le cycle walk à vitesse 1 (rig : 1,0 s, vitesse moyenne du pied d’appui mesurée ; procédural : 0,63 s)
 export const LOCO = { vNpc: 2.0, rateMin: 0.45, rateMax: 2.2 };
 export function strideK(spd) { return Math.max(1, Math.min(1.45, 1 + (spd - 1.9) * 0.22)); } // foulée du rig : > 1 en course (human_pose.js)
 
-function tileH(h, x, z) { return h[((z & 63) << 6) | (x & 63)]; }
-
-// Hauteur du sol : plateau de la dalle, rampe lissée sur 0,8 m de part et d'autre des bords (marche douce, jamais de saut).
+const row = (h, r, x, t) => cubic(h[r | ((x - 1) & 63)], h[r | (x & 63)], h[r | ((x + 1) & 63)], h[r | ((x + 2) & 63)], t);
+// Hauteur du sol en un point monde (m) : surface lissée entre les centres de cases (fenêtre 64 x 64 repliée de render3d),
+// la même que le maillage du sol (gfx_terrain.js) : les pieds suivent la pente, jamais de marche.
 export function groundSmooth(h, wx, wz) {
-  const fx = wx / 2, fz = wz / 2, ix = Math.round(fx), iz = Math.round(fz), ox = fx - ix, oz = fz - iz;
-  const sx = ox < 0 ? -1 : 1, sz = oz < 0 ? -1 : 1;
-  const bx = ramp(Math.abs(ox)), bz = ramp(Math.abs(oz));
-  const c = tileH(h, ix, iz), x1 = tileH(h, ix + sx, iz), z1 = tileH(h, ix, iz + sz), d = tileH(h, ix + sx, iz + sz);
-  const a = c + (x1 - c) * bx, b = z1 + (d - z1) * bx;
-  return a + (b - a) * bz;
+  const fx = wx / 2, fz = wz / 2, ix = Math.floor(fx), iz = Math.floor(fz), tx = fx - ix, tz = fz - iz;
+  return cubic(row(h, ((iz - 1) & 63) << 6, ix, tx), row(h, (iz & 63) << 6, ix, tx), row(h, ((iz + 1) & 63) << 6, ix, tx), row(h, ((iz + 2) & 63) << 6, ix, tx), tz);
 }
-function ramp(o) { const t = Math.max(0, Math.min(1, (o - 0.3) / 0.4)); return t * t * (3 - 2 * t); } // 0,5 pile sur le bord : continu des deux côtés
 
 function wrap(a) { return Math.atan2(Math.sin(a), Math.cos(a)); }
 
@@ -60,6 +57,10 @@ export function stepLocomotion(mesh, tx, tz, dt, hmap) {
   mv.lean += (Math.min(0.14, sp * 0.022 + Math.max(-0.05, Math.min(0.06, accel * 0.012))) - mv.lean) * Math.min(1, dt * 8); // buste en avant en course / au démarrage
   mv.bank += (Math.max(-0.1, Math.min(0.1, -yawRate * sp * 0.012)) - mv.bank) * Math.min(1, dt * 8); // penche dans le virage
   mesh.rotation.x = /^(walk|limp|idle)/.test(u.anim) ? mv.lean : 0; mesh.rotation.z = mv.bank;
+  if (hmap && u.beast) { // quadrupède : l'échine suit la pente (avant-main plus haute en montée)
+    const ax = Math.sin(mesh.rotation.y) * 0.7, az = Math.cos(mesh.rotation.y) * 0.7, pit = Math.atan((groundSmooth(hmap, p.x + ax, p.z + az) - groundSmooth(hmap, p.x - ax, p.z - az)) / 1.4);
+    mv.pit = (mv.pit || 0) + (Math.max(-0.5, Math.min(0.5, pit)) - (mv.pit || 0)) * Math.min(1, dt * 6); mesh.rotation.x -= mv.pit;
+  }
   u.spd = sp;
   u.rate = Math.max(LOCO.rateMin, Math.min(LOCO.rateMax, sp / (u.rig ? WALK_V.rig * strideK(sp) : WALK_V.proc)));
   return sp;

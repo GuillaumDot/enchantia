@@ -60,7 +60,7 @@ function voice(key, dest, x, y, z, vol = 1, fv = 0, pr = 1) { // variante 1..4 n
   const out = c.createGain(); out.gain.value = gain;
   if (x !== undefined) {
     const p = c.createPanner(); p.panningModel = 'equalpower'; p.distanceModel = 'linear'; p.refDistance = 3; p.maxDistance = 22; p.rolloffFactor = 1;
-    p.positionX.value = x; p.positionY.value = y; p.positionZ.value = z; out.connect(p); p.connect(dest);
+    p.positionX.value = x; p.positionY.value = Math.max(0, Math.min(8, y > A.gy + 0.05 ? y - A.gy : y)); p.positionZ.value = z; // hauteur au-dessus du sol de l'auditeur : une altitude monde (relief) est ramenée au sol out.connect(p); p.connect(dest);
   } else out.connect(dest);
   A.voices++;
   const done = () => { A.voices--; };
@@ -192,6 +192,6 @@ export function wireGameAudio(app) { // branche fx_router, anim (pas), toits (mu
   if (ctx.phys) ctx.phys.onImpact = (kind, x, y, z) => playAt(kind <= 1 ? 'arrow_impact' : 'wood_shatter', x, y, z);
   wireAudioFx(app, A, API); wireSoundEvents(app, A, API);
   A.macro = (key, x, z, o) => macroSource(app.state, key, x, z, o); // cloches, loups, grondements : vraies sources lointaines
-  ctx.onAudioFrame = (s, dt, gx, gz) => { updateListener(gx, 0, gz, s.weather, s.season, dt); face(ctx.rotA || 0); playerPulse(s, dt); };
+  ctx.onAudioFrame = (s, dt, gx, gz) => { A.gy = ctx.focus ? Math.max(0, ctx.focus.y - 0.9) : 0; updateListener(gx, 0, gz, s.weather, s.season, dt); face(ctx.rotA || 0); playerPulse(s, dt); };
   return A;
 }

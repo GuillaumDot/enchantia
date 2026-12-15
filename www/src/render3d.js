@@ -2,7 +2,7 @@
 import * as THREE from '../vendor/three.module.min.js';
 import { QUALITY_TIERS, MATH_CAPS, LOCATIONS } from './data_world.js';
 import { getCell } from './grid.js';
-import { GLOBAL_UNIFORMS, createTerrainMaterial, createWaterMaterial, patchDarkDioramaMaterial, createContactShadowMaterial, writeSurfCell, commitSurfMap, SURF_KIND } from './gfx_materials.js';
+import { GLOBAL_UNIFORMS, patchDarkDioramaMaterial, createContactShadowMaterial, writeSurfCell, commitSurfMap, SURF_KIND } from './gfx_materials.js';
 import { createXray, drawPasses, sleepWhenHidden } from './gfx_passes.js';
 import { createLighting, setLightingTier, updateLighting, updateWorldUniforms } from './gfx_lighting.js';
 import { createPostFx } from './gfx_postfx.js';
@@ -20,8 +20,8 @@ import { preloadZone, placeLocationSets, updateSetPieces, attachGear, upgradeBea
 import { stepLocomotion } from './loco.js';
 import { stepBuild } from './gfx_build.js'; import { stepWeatherFx } from './vfx_weather.js';
 
-import { stepWorldGfx } from './gfx_world.js';
-const MAX_VIEW = 44, POOL = MAX_VIEW * MAX_VIEW, SHADOWS = 64, XRAY_MAX = 16, BUBBLE2 = 15 * 15;
+import { stepWorldGfx } from './gfx_world.js'; import { createTerrain, fillRelief, buildTerrain, groundMatrix } from './gfx_terrain.js';
+const SHADOWS = 64, XRAY_MAX = 16, BUBBLE2 = 15 * 15;
 const ZOOMS = [0.6, 0.85, 1.1, 1.4, 1.8];
 const _m = new THREE.Matrix4(), _p = new THREE.Vector3(), _q = new THREE.Quaternion(), _s = new THREE.Vector3(), _c = new THREE.Color();
 function inst(geo, mat, n, cast, recv) {
@@ -35,19 +35,16 @@ export function initRenderer(canvas, opts = {}) {
   renderer.outputColorSpace = THREE.SRGBColorSpace; renderer.autoClear = false; renderer.info.autoReset = false;
   const scene = new THREE.Scene();
   const camera = new THREE.PerspectiveCamera(30, 1, 0.5, 260);
-  const box = new THREE.BoxGeometry(2, 1, 2);
-  const terrain = inst(box, createTerrainMaterial(), POOL, false, true);
-  const water = inst(box, createWaterMaterial(), POOL, false, true);
   const structs = inst(new THREE.BoxGeometry(1.8, 1, 1.8), patchDarkDioramaMaterial(new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.85, metalness: 0.05 }), { windows: true, dither: 'hole' }), 256, true, true);
   const contact = inst(new THREE.PlaneGeometry(1.5, 1.5).rotateX(-Math.PI / 2), createContactShadowMaterial(), SHADOWS, false, false);
-  terrain.setColorAt(0, _c.set(0xffffff)); structs.setColorAt(0, _c.set(0xffffff));
-  scene.add(terrain, water, structs, contact);
+  structs.setColorAt(0, _c.set(0xffffff));
+  scene.add(structs, contact);
   const ctx = {
-    renderer, scene, camera, terrain, water, structs, contact, canvas, zoom: 2, rot: 0, tier: 1, postFx: null, post: null, lost: false,
+    renderer, scene, camera, terrain: null, water: null, structs, contact, canvas, zoom: 2, rot: 0, tier: 1, postFx: null, post: null, lost: false,
     focus: new THREE.Vector3(), entityMeshes: new Map(), view: 36, center: { x: 1e9, y: 1e9 }, needsResync: true, time: 0,
     fires: new Float32Array(32 * 3), fireCount: 0, hmap: new Float32Array(64 * 64), grid: null, xray: null, xrayBits: 0
   };
-  createLighting(ctx); createCameraRig(ctx); createXray(ctx); preloadZone(1); placeLocationSets(ctx, LOCATIONS); createFire(ctx);
+  createTerrain(ctx); createLighting(ctx); createCameraRig(ctx); createXray(ctx); preloadZone(1); placeLocationSets(ctx, LOCATIONS); createFire(ctx);
   createFlora(ctx); createVfxEngine(ctx); createPhysicsFx(ctx); createPerfMonitor(ctx); createFloatingTexts(ctx, typeof document !== 'undefined' ? document.getElementById('hud') : null);
   ctx.onResize = () => resize(ctx);
   ctx.perf.apply = (k) => { renderer.setPixelRatio(ctx.basePR * k); resize(ctx); GLOBAL_UNIFORMS.uDetail.value = ctx.tier > 0 && k > 0.76 ? 1 : 0; }; // résolution adaptative ; sous 80 % le relief du sol (2 lectures d'atlas) ne se voit plus : coupé
@@ -96,28 +93,23 @@ export function syncChunks(ctx, cache, cx, cy, force = false) {
   if (!force && !ctx.needsResync && Math.abs(cx - ctx.center.x) < 4 && Math.abs(cy - ctx.center.y) < 4) return false;
   ctx.center.x = cx; ctx.center.y = cy; ctx.needsResync = false; ctx.grid = cache; // gfx_town lit les ponts
   const half = ctx.view >> 1, C = MATH_CAPS.CELL_M;
-  let n = 0, w = 0, st = 0, fc = 0;
-  _q.identity(); beginFlora(ctx);
+  let st = 0, fc = 0;
+  _q.identity(); fillRelief(ctx, cache, cx, cy, half); beginFlora(ctx); // relief continu (relief.js) : hmap marche, gmap sol nu, wmap eau
   for (let y = cy - half; y < cy + half; y++) for (let x = cx - half; x < cx + half; x++) {
-    const v = getCell(cache, x, y), surf = v & 15;
-    const h = (v >> 12) & 3, light = (v >> 14) & 7, el = (v >> 4) & 7, isWater = surf === 4, moist = (v >> 7) & 7;
-    const hy = isWater ? 0.25 : 0.6 + h * 0.9 + addFloraCell(ctx, cache.seed, x, y, v, 0.1 + h * 0.9); // + micro-relief, décor du biome
-    _p.set(x * C, hy / 2 - 0.5, y * C); _s.set(1, hy, 1); _m.compose(_p, _q, _s);
-    writeSurfCell(x, y, ctx.floraKind >= 0 ? ctx.floraKind : SURF_KIND[surf] ?? 2, moist / 7, isWater, el === 5 ? 255 : el === 2 ? 160 : 0);
-    ctx.hmap[((y & 63) << 6) | (x & 63)] = hy - 0.5;
-    if (isWater) { ctx.water.setMatrixAt(w++, _m); continue; }
-    ctx.terrain.setMatrixAt(n, _m); ctx.terrain.setColorAt(n++, _c.setScalar(0.9 + light * 0.02));
-    if (v >>> 24 && ((v >> 20) & 3) && st < 256 && !(ctx.structSkip && ctx.structSkip(v >>> 24))) { // structures (murs, portes, feu de camp, meubles)
+    const v = getCell(cache, x, y), surf = v & 15, i = ((y & 63) << 6) | (x & 63), hy = ctx.hmap[i], wet = ctx.wmap[i] === ctx.wmap[i];
+    const el = (v >> 4) & 7, moist = (v >> 7) & 7;
+    addFloraCell(ctx, cache.seed, x, y, v, ctx.gmap[i]); // décor du biome posé sur la surface lissée
+    writeSurfCell(x, y, wet && surf !== 4 ? 1 : ctx.floraKind >= 0 ? ctx.floraKind : SURF_KIND[surf] ?? 2, moist / 7, wet, el === 5 ? 255 : el === 2 ? 160 : 0); // sous un pont : lit de rivière
+    if (surf !== 4 && v >>> 24 && ((v >> 20) & 3) && st < 256 && !(ctx.structSkip && ctx.structSkip(v >>> 24))) { // structures (murs, portes, feu de camp, meubles)
       const fire = ((v >> 21) & 1) && !((v >> 20) & 1), tall = (v >> 20) & 1;
-      if (fire) { if (fc < 32) { ctx.fires[fc * 3] = x * C; ctx.fires[fc * 3 + 1] = hy; ctx.fires[fc * 3 + 2] = y * C; fc++; } continue; } // feu : modèle + flammes (gfx_fire), plus de cube
-      _p.set(x * C, hy - 0.5 + (tall ? 1.5 : 0.25), y * C); _s.set(1, tall ? 3 : 0.5, 1);
+      if (fire) { if (fc < 32) { ctx.fires[fc * 3] = x * C; ctx.fires[fc * 3 + 1] = hy + 0.5; ctx.fires[fc * 3 + 2] = y * C; fc++; } continue; } // feu : modèle + flammes (gfx_fire), plus de cube
+      _p.set(x * C, hy + (tall ? 1.5 : 0.25), y * C); _s.set(1, tall ? 3 : 0.5, 1);
       _m.compose(_p, _q, _s); ctx.structs.setMatrixAt(st, _m); ctx.structs.setColorAt(st++, _c.setHex(0x6a5a48));
     }
   }
-  commitSurfMap(cx - half, cy - half); commitFlora(ctx);
-  ctx.fireCount = ctx.fireBase = fc;
-  ctx.terrain.count = n; ctx.water.count = w; ctx.structs.count = st;
-  for (const im of [ctx.terrain, ctx.water, ctx.structs]) { im.instanceMatrix.needsUpdate = true; if (im.instanceColor) im.instanceColor.needsUpdate = true; }
+  commitSurfMap(cx - half, cy - half); commitFlora(ctx); buildTerrain(ctx, cx, cy, half);
+  ctx.fireCount = ctx.fireBase = fc; ctx.structs.count = st;
+  ctx.structs.instanceMatrix.needsUpdate = true; if (ctx.structs.instanceColor) ctx.structs.instanceColor.needsUpdate = true;
   return true;
 }
 
@@ -158,8 +150,7 @@ export function renderFrame(ctx, snap, dt) {
       if (mask !== 1) { xr++; xb |= u.xrayBit; }
       if (u.mask !== mask) { u.mask = mask; for (let j = 0; j < parts.length; j++) parts[j].layers.mask = mask; }
       if (mesh.visible && cs < SHADOWS && ex * ex + ez * ez < 900) {
-        _p.set(mesh.position.x, mesh.position.y + 0.03, mesh.position.z); _s.setScalar(mesh.scale.x);
-        _m.compose(_p, _q.identity(), _s); ctx.contact.setMatrixAt(cs++, _m);
+        ctx.contact.setMatrixAt(cs++, groundMatrix(ctx, _m, mesh.position.x, mesh.position.z, 0.03, 0, mesh.scale.x)); // ombre de contact couchée sur la pente
       }
     }
   }
