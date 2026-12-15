@@ -114,7 +114,7 @@ export function actInteract(app, it) {
   if (it.kind === 'talk') {
     const n = getNpc(s, it.idx, N), nm = app.ctx.entityMeshes.get(n.entityId), line = interact(s, null, it);
     if (nm && pm) { I.face.push({ m: nm, x: pm.position.x, z: pm.position.z, t: 1.2 }); playAction(nm, 'talk'); }
-    if (pm) playAction(pm, 'talk');
+    if (pm) playAction(pm, 'talk'); if (app.onInteract) app.onInteract('talk', it);
     if (typeof document === 'undefined') return line;
     openDialog(app, it.idx, line.replace(/^« | »$/g, '')); return '';
   }
@@ -136,7 +136,7 @@ function run(app, it, pm, x, z) {
   const s = app.state, t0 = s.day * 1440 + s.minute, o = it.opt || (it.menu && it.menu[0] && it.menu[0].k) || it.kind, dom = typeof document !== 'undefined';
   const clip = CLIP[o] ?? (it.kind === 'pickup' || it.kind === 'env' || it.kind === 'beast' || o.startsWith('cook') ? 'loot_chest' : '');
   const float = (got) => app.ctx.floatText && spawnFloatingText(app.ctx.floatText, 'xp', '+ ' + Object.keys(got).map((k) => got[k] + ' ' + useWorldObject.lootText({ [k]: 0 }).slice(2)).join(', '), x, 1.2, z);
-  app.ia.sync = 0; app.ia.key = '';
+  app.ia.sync = 0; app.ia.key = ''; if (app.onInteract) app.onInteract(o, it); // son du geste (audio_events.js)
   const st = it.kind === 'chest' && s.structures[(it.sidx | 0) - 1];
   if (dom && st && st.inv && Object.keys(st.inv).length && !s.combat) { // coffre : on voit le contenu avant de prendre
     st.open = true; s.events.push({ t: 'intent', type: 'chest', ok: true, tick: s.tick });

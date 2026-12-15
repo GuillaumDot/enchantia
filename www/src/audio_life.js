@@ -1,0 +1,116 @@
+// www/src/audio_life.js — La vie qu'on entend autour du joueur (4 fois par seconde, appelé par audio.js) : chaque être proche fait le bruit
+// de ce qu'il fait. PNJ : marteau du forgeron, houe et faux aux champs, balai, pièces du marchand, repas, murmure des veillées, rires des
+// enfants, ronflement, sanglots d'une veillée funèbre, voix quand il parle (bulle). Bêtes : cris de repos (meuglement, bêlement, caquet,
+// hennissement…), mastication, souffle du sommeil, cri de fuite, grondement de l'affût, curée. Pas adaptés à chaque espèce (sabots, pattes,
+// reptation). Ruisseau : boucle de bruit filtré dosée par la distance à l'eau. Budget : 1 nouveau son par passe, 18 m de portée.
+import { getNpc } from './state.js';
+import { getCell } from './grid.js';
+import { npcActivity } from './npc_routine.js';
+import { deriveNpcLook } from './npc_look.js';
+import { voiceKey } from './audio_fx.js';
+import { playSynth } from './audio_synth.js';
+
+const N = {}, R2 = 18 * 18, rnd = playSynth.rnd;
+const L = { t: 0, from: 0, next: new Map(), talk: new Map(), eco: new Map(), gap: 0, river: null, rt: 0, rd: 99 };
+// [volume du pas, hauteur, 1 = sabot / 2 = reptation] par espèce ; humains : héros 0,8, autres 0,5, enfants plus légers
+const STEP = { cow: [0.6, 0.7, 1], horse: [0.7, 0.75, 1], stag: [0.4, 0.9, 1], boar: [0.45, 0.85, 1], pig: [0.4, 0.95, 1], goat: [0.3, 1.15, 1], sheep: [0.3, 1.1, 1],
+  wolf: [0.22, 1.3, 0], hound: [0.22, 1.35, 0], bear: [0.6, 0.65, 0], chicken: [0.1, 1.9, 0], rat: [0.07, 2, 0], wyrm: [0.8, 0.5, 2], crow: [0, 1, 0], eel: [0, 1, 0] };
+const HUMAN = [0.5, 1, 0], HERO = [0.8, 1, 0], CHILD = [0.32, 1.3, 0];
+// Cri de repos : [période mini, période maxi (s), volume] ; absent = espèce silencieuse au repos (loup, ours : on les entend quand ils agissent)
+const CALL = { cow: [14, 34, 0.8], sheep: [10, 26, 0.7], goat: [10, 26, 0.65], pig: [8, 20, 0.6], chicken: [4, 10, 0.5], horse: [18, 40, 0.5], hound: [20, 45, 0.4],
+  stag: [30, 70, 0.35], boar: [16, 36, 0.4], crow: [12, 30, 0.45], rat: [8, 18, 0.3], wyrm: [14, 30, 0.6] };
+const SIZE = { cow: 0.7, horse: 0.75, bear: 0.6, wyrm: 0.5, chicken: 1.8, rat: 2, goat: 1.2, sheep: 1.15 }; // hauteur des souffles et mastications
+
+export function footstepOf(u) { // userData du mesh -> [volume, hauteur, type] du pas
+  if (u.beast) return STEP[u.kind] || STEP.wolf;
+  return u.faction === 0 ? HERO : u.age !== undefined && u.age < 2 ? CHILD : HUMAN;
+}
+
+export function humanPitch(s, i, n) { // hauteur de la voix synthétique : 1 homme, 1,7 femme, 2,3 enfant, 2,7 nourrisson
+  const age = n.ageLife & 7;
+  return age < 1 ? 2.7 : age < 2 ? 2.3 : deriveNpcLook.sexOf(n, s.ext[i]) ? 1.7 : 1;
+}
+
+// Son d'activité d'un être proche : [clé, volume, hauteur, pause mini, pause maxi] ou null (rien à faire entendre).
+export function lifeSound(s, i, n, u, a) {
+  const e = s.ext[i] || {};
+  if (u.beast) {
+    const k = u.kind || 'wolf', sz = SIZE[k] || 1, eco = s.eco && s.eco[i];
+    if (eco && eco.st === 'eat') return ['syn_chew', 0.7, sz * 0.8, 1.2, 2.4];
+    if (u.act === 'sleep_curled' || u.act === 'rest') return ['syn_breath', 0.7, sz, 4, 6];
+    if (u.act === 'graze') return (i + (L.t / 9 | 0)) % 3 ? ['syn_chew', 0.5, sz, 3, 7] : call(s, i, k, e);
+    return call(s, i, k, e);
+  }
+  if (!a) return null;
+  if (s.react && s.react[i] && s.react[i].act === 'mourn') return ['syn_sob', 0.6, humanPitch(s, i, n), 4, 7];
+  if (a.act === 'play') return ['syn_giggle', 0.6, humanPitch(s, i, n), 4, 8];
+  if (!a.arrived) return null;
+  if (a.act === 'sleep') return ['syn_snore', 0.5, 1, 4.2, 5.2];
+  if (a.act === 'eat') return (i + (L.t / 5 | 0)) % 4 ? ['syn_chew', 0.45, 1, 3, 6] : ['syn_mug', 0.5, 1, 4, 8];
+  if (a.act === 'social') return ['syn_babble', 0.35, humanPitch(s, i, n), 5, 11];
+  if (a.act !== 'work') return null;
+  if (a.role === 'smith') return ['syn_hammer', 0.7, 1, 0.8, (i + (L.t / 4 | 0)) % 4 ? 1 : 2.6]; // 3 coups puis il regarde sa pièce
+  if (a.role === 'farmer') return i % 2 ? ['syn_hoe', 0.6, 1, 1.5, 2.6] : ['syn_scythe', 0.6, 1, 1.4, 2.2];
+  if (a.role === 'merchant') return ['coin', 0.25, 1, 9, 20];
+  if (a.role === 'homemaker' || a.role === 'innkeeper' || a.role === 'servant') return ['syn_sweep', 0.5, 1, 4, 8];
+  return null;
+}
+
+function call(s, i, k, e) { // cri de repos de l'espèce (fichier du Bloc 5 ou synthèse), plus aigu pour un petit
+  const c = CALL[k]; if (!c) return null;
+  const key = k === 'wyrm' ? 'syn_hiss' : voiceKey(s, i, 'idle'); if (!key) return null;
+  return [key, c[2], 1, c[0], c[1]];
+}
+
+function stepRiver(A, grid, gx, gy, wet, dt) { // ruisseau : distance à la case d'eau la plus proche (1 fois par seconde), gain lissé
+  if ((L.rt -= dt) <= 0 && grid) {
+    L.rt = 1; let best = 99;
+    for (let y = -7; y <= 7; y++) for (let x = -7; x <= 7; x++) { const d = x * x + y * y; if (d < best && (getCell(grid, gx + x, gy + y) & 15) === 4) best = d; }
+    L.rd = Math.sqrt(best);
+  }
+  const c = A.ctx, near = L.rd < 7.5 && !A.indoor;
+  if (!L.river) {
+    if (!near || !A.noise) return 0;
+    const s = c.createBufferSource(), g = c.createGain(); s.buffer = A.noise; s.loop = true; g.gain.value = 0;
+    for (const [f, q, k] of [[1100, 0.5, 1], [3400, 0.8, 0.35], [420, 0.7, 0.5]]) { const b = c.createBiquadFilter(), bg = c.createGain(); b.type = 'bandpass'; b.frequency.value = f; b.Q.value = q; bg.gain.value = k; s.connect(b); b.connect(bg); bg.connect(g); }
+    g.connect(A.amb); s.start(); L.river = { g };
+  }
+  const v = near ? 0.3 * (1 - L.rd / 7.5) * (wet ? 0.6 : 1) : 0;
+  L.river.g.gain.setTargetAtTime(v, c.currentTime, 0.5);
+  return v;
+}
+
+// 4 Hz. `play` = { playAt } d'audio.js. Retourne le nombre de sons lancés pendant cette passe.
+export function stepLifeAudio(app, A, play, dt) {
+  const s = app.state, ctx = app.ctx; if (!s || !ctx || !A.ctx || A.ctx.state !== 'running' || s.playerIdx === undefined) return 0;
+  const p = getNpc(s, s.playerIdx, N), px = p.gridX * 2, pz = p.gridY * 2, meshes = ctx.entityMeshes, cnt = s.npcCount;
+  L.t += dt; L.gap -= dt;
+  stepRiver(A, s.grid, p.gridX, p.gridY, s.weather === 2 || s.weather === 3, dt);
+  if (s.combat) return 0; // en combat : la scène appartient aux coups et aux voix (audio_fx.js)
+  let made = 0;
+  for (let k = 0; k < cnt; k++) {
+    const i = (L.from + k) % cnt; if (i === s.playerIdx) continue;
+    const m = meshes.get(i + 1); if (!m || !m.visible) continue;
+    const dx = m.position.x - px, dz = m.position.z - pz; if (dx * dx + dz * dz > R2) continue;
+    const u = m.userData, n = getNpc(s, i, N);
+    if (u.hide || !(n.bitFlags & 1) || n.bitFlags & 4) { L.next.delete(i); continue; } // caché, mort ou en combat
+    const eco = s.eco && s.eco[i] ? s.eco[i].st : '', was = L.eco.get(i) || '';
+    if (eco !== was) { // changement d'humeur d'une bête : cri de fuite, grondement d'affût
+      L.eco.set(i, eco);
+      const key = eco === 'flee' || eco === 'stalk' ? voiceKey(s, i, 'alert') : null;
+      if (key && L.gap <= 0) { play.playAt(key, m.position.x, 1, m.position.z, eco === 'stalk' ? 0.35 : 0.8, eco === 'stalk' ? 0.72 : 1.12); L.gap = 0.5; made++; if (u.kind === 'chicken' || u.kind === 'crow') play.playAt('syn_flap', m.position.x, 1, m.position.z, 0.6); }
+    }
+    const talking = !u.beast && u.talkT > 0;
+    if (talking && !L.talk.get(i) && L.gap <= 0) { play.playAt('syn_babble', m.position.x, 1.5, m.position.z, 0.75, humanPitch(s, i, n)); L.gap = 0.35; made++; } // toute bulle se fait entendre
+    L.talk.set(i, talking);
+    if (made || talking) continue;
+    const snd = lifeSound(s, i, n, u, u.beast ? null : npcActivity(s, i)); if (!snd) { L.next.delete(i); continue; }
+    const due = L.next.get(i);
+    if (due === undefined) { L.next.set(i, L.t + rnd() * snd[4]); continue; } // premier passage : désynchronise le troupeau
+    if (L.t < due) continue;
+    L.next.set(i, L.t + snd[3] + rnd() * (snd[4] - snd[3]));
+    play.playAt(snd[0], m.position.x, 1, m.position.z, snd[1], snd[2]); made++; L.from = (i + 1) % cnt;
+  }
+  return made;
+}
+stepLifeAudio.state = L;
