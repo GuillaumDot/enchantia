@@ -38,6 +38,7 @@ export function feedSoundEvents(app, ev, P) { // événements du cœur, après a
       case 'equip': if (mine) { P.playUi(equipSound(e.key)); k++; } break;
       case 'use': if (mine) { P.playUi(useSound(e.key)); k++; } else at(useSound(e.key), m, 0.7); break;
       case 'pickup': case 'camp_take': P.playUi('syn_pickup'); k++; break;
+      case 'put_down': if (mine) { P.playUi('syn_drop', 0.7); k++; } else cell('syn_drop', e, 0.6); break; // objet posé au sol (inventory.dropItem)
       case 'placed':
         if (e.kind === 'regrow') break;
         if (e.kind !== 'harvest') cell(/fire|torch|brazier|forge/.test(e.kind || '') ? 'syn_ignite' : 'syn_build', e);
@@ -128,7 +129,7 @@ export function wireSoundEvents(app, A, P) { // appelé par audio.wireGameAudio
     const tm = it && it.idx !== undefined ? app.ctx.entityMeshes.get(it.idx + 1) : null;
     if (key === 'syn_babble' && tm) P.playAt(key, tm.position.x, 1.5, tm.position.z, 0.8, humanPitch(s, it.idx, getNpc(s, it.idx, N)));
     else if (key === 'voice') { const v = it.idx !== undefined ? voiceKey(s, it.idx, 'idle') : null; if (v && tm) P.playAt(v, tm.position.x, 1, tm.position.z, 0.6); }
-    else if (key === 'syn_chop' || key === 'syn_mine') repeat(P, key, it.x !== undefined ? it.x * 2 : x, it.y !== undefined ? it.y * 2 : z, 3, 330);
+    else if (key === 'syn_chop' || key === 'syn_mine') { if (!(pm && pm.userData.rig && pm.userData.rig.flow)) repeat(P, key, it.x !== undefined ? it.x * 2 : x, it.y !== undefined ? it.y * 2 : z, 3, 330); } // squelette : le son tombe avec chaque coup du geste (anim_live.js)
     else if (key) P.playAt(key, x, 1, z);
     return key;
   };

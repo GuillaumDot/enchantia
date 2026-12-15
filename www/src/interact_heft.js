@@ -39,9 +39,9 @@ export function findHeftAction(s, p, held = false) {
   const g = grabbed(s, s.playerIdx);
   if (g) return { kind: 'heft', sub: 'drop', label: 'Lâcher', x: g.x, y: g.y, id: g.id };
   if (held) return null;
-  let o = null, bd = 9;
+  let o = null, bd = 9; const B = s.wt && s.wt.mv && s.wt.mv.bump, last = B && s.tick - B.tk < 30 ? B.id : null;
   for (let dy = -1; dy <= 1; dy++) for (let dx = -1; dx <= 1; dx++) {
-    const q = objAt(s, p.gridX + dx, p.gridY + dy), d = Math.abs(dx) + Math.abs(dy); if (q && d < bd) { o = q; bd = d; }
+    const q = objAt(s, p.gridX + dx, p.gridY + dy), d = Math.abs(dx) + Math.abs(dy) - (q && q.id === last ? 0.5 : 0); if (q && d < bd) { o = q; bd = d; }
   }
   if (!o) return null;
   const f = objInfo(o.k), kg = kgOf(s, o), who = crew(s, s.playerIdx, o), e = canHaul(s, who, o), k = keeperOf(s, o);

@@ -152,7 +152,7 @@ export function renderFrame(ctx, snap, dt) {
       const ex = mesh.position.x - fx, ez = mesh.position.z - fz, d2 = ex * ex + ez * ez; // au-delà de la vue (zoom) ou rentré chez soi (npc_life u.hide) : pas dessiné
       mesh.visible = u.keepVisible === true || (((snap.meta[i * 2 + 1] >>> 24) & 1) === 1 && !u.hide && d2 < cull2);
       const post = (snap.meta[i * 2 + 1] >> 8) & 3, near = mesh.visible && d2 < BUBBLE2; // posture : couché -> prone, accroupi -> crouch (clips du prompt)
-      if (u.post !== post) { if (u.post !== undefined && u.anim !== 'die') playAction(mesh, post === 2 ? 'prone' : post === 1 ? 'crouch' : 'idle'); u.post = post; }
+      if (u.post !== post) { if (u.post !== undefined && u.anim !== 'die' && !(u.rig && u.rig.flow)) playAction(mesh, post === 2 ? 'prone' : post === 1 ? 'crouch' : 'idle'); u.post = post; } // humain riggé : anim_flow lit u.post (marche accroupie, reptation)
       u.lodNear = d2 < 225; // LOD anim : < 15 m 60 Hz + pas, 15-22 m 1 frame/2, > 22 m statique (translation seule)
       if (u.tick && (u.lodNear || (d2 < 484 && ((ctx.frame + i) & 1) === 0))) u.tick(u.lodNear ? dt : dt * 2, mesh);
       const mask = near && xr < XRAY_MAX ? 1 | u.xrayBit : 1;

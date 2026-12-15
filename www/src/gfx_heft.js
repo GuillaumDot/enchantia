@@ -9,6 +9,7 @@ import { displaced, objById } from './movables.js';
 import { forceWord } from './heft.js';
 import { stuckText, reactText } from './interact_heft.js';
 import { faceToward } from './loco.js';
+import { playAction } from './anim3d.js';
 import { spawnParticles } from './vfx3d.js';
 import { showBark } from './npc_barks.js';
 import { lifeToast } from './life_fx.js';
@@ -62,7 +63,8 @@ export function stepHeftGfx(ctx, s, p, dt) {
     if (t.k >= 1) S.tw.splice(i, 1);
   }
   const B = s.wt && s.wt.mv ? s.wt.mv.bump : null, pm = ctx.entityMeshes.get(p.entityId), on = !!B && B.id != null && s.tick - B.tk <= 3;
-  if (pm) { // le héros s'arc-boute : buste en avant, tourné vers l'objet
+  if (pm) { // le héros s'arc-boute : buste en avant, tourné vers l'objet, le geste de pousser (clips_act : push)
+    if (on && !S.was) playAction(pm, 'push'); S.was = on;
     const u = pm.userData; u.strain = (u.strain || 0) + ((on ? 0.26 + 0.04 * Math.sin((ctx.time || 0) * 9) : 0) - (u.strain || 0)) * Math.min(1, dt * 10);
     if (on) faceToward(pm, (p.gridX + B.dx) * C, (p.gridY + B.dy) * C);
   }
@@ -80,7 +82,7 @@ export function feedHeftFx(app, ev) {
     if (e.t === 'obj_move') {
       k++; slide(ctx, s, e);
       const m = e.by >= 0 && e.by !== s.playerIdx && !e.far ? ctx.entityMeshes.get(getNpc(s, e.by, N).entityId) : null;
-      if (m && m.visible) { faceToward(m, e.x * C, e.y * C); const S = st(ctx); if (!S.lean.some((q) => q.m === m && (q.t = 1))) S.lean.push({ m, t: 1 }); }
+      if (m && m.visible) { faceToward(m, e.x * C, e.y * C); playAction(m, 'push'); const S = st(ctx); if (!S.lean.some((q) => q.m === m && (q.t = 1))) S.lean.push({ m, t: 1 }); }
     } else if (e.t === 'obj_stuck' && e.idx === s.playerIdx) { k++; lifeToast(app, (e.slip ? 'Ça t\'échappe des mains. ' : '') + stuckText(e, e.n | 0)); }
     else if (e.t === 'obj_react') {
       k++; const m = ctx.entityMeshes.get(getNpc(s, e.idx, N).entityId);
