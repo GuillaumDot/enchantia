@@ -160,6 +160,6 @@ stepNpcRoutines.sleeps = (s, i, n) => {
 // Ancres hors-champ pour le Worker LOD1 : [x, y] du foyer / de la tanière par PNJ (-32768 = aucune), Int16Array transférable.
 stepNpcRoutines.anchors = (s) => {
   const a = new Int16Array(s.npcCount * 2).fill(-32768);
-  for (let i = 0; i < s.npcCount; i++) { const e = s.ext[i], r = s.rt && s.rt[i], c = e && !e.follow && !e.tamed && (r && r.in && e.house ? e.house : e.home || e.den); if (c) { a[i * 2] = c[0]; a[i * 2 + 1] = c[1]; } }
+  for (let i = 0; i < s.npcCount; i++) { const e = s.ext[i], r = s.rt && s.rt[i], c = e && !e.follow && !e.tamed && (r && r.in && e.house ? [getNpc(s, i, N).gridX, getNpc(s, i, N).gridY] : e.home || e.den); if (c) { a[i * 2] = c[0]; a[i * 2 + 1] = c[1]; } } // rentré chez soi : l'ancre est sa place (lit, siège), le Worker ne le déplace pas
   return a;
 };

@@ -2,7 +2,8 @@
 // Une maison est une pièce de 3x3 cases (interiors.js) : on n'y entre que par sa porte, ouverte en la poussant (bumpDoor) ou au
 // bouton d'action ; elle se referme seule quand le seuil est dégagé. Les murs restent pleins pour tout ce qui lit la grille
 // (drapeau Occ) : seuls le héros et ceux qui le combattent franchissent une porte ; les recrues attendent sur le seuil.
-// Portails : la herse se lève dès qu'un vivant approche et retombe derrière lui (aucune collision : jamais de PNJ coincé).
+// Portails : la herse se lève dès qu'un vivant approche (sauf le garde à son poste) et retombe derrière lui ; aucune collision,
+// donc jamais de PNJ coincé.
 import { MATH_CAPS } from './data_world.js';
 import { ROOMS, GATES, roomAt, furnAt, doorLink, gateAt } from './interiors.js';
 
@@ -18,9 +19,9 @@ export function setDoor(s, key, open, x, y) {
   return true;
 }
 
-function mayEnter(s, self) { // le héros, et ceux qui le combattent (ils forcent la porte) ; les recrues attendent dehors
+function mayEnter(s, self) { // le héros, et quiconque est en combat (il force la porte) ; recrues et rôdeurs restent dehors
   if (self === s.playerIdx) return true;
-  return self >= 0 && !!(s.dv.getUint32(self * ST + 32, true) & (FL.COMBAT | FL.HOSTILE));
+  return self >= 0 && !!(s.dv.getUint32(self * ST + 32, true) & FL.COMBAT);
 }
 
 // Verdict d'un pas (x0, y0) -> (x, y) : 0 = hors pièce (règles habituelles), 1 = mur / meuble / porte fermée, 2 = sol de pièce libre.
@@ -72,7 +73,8 @@ export function stepDoors(s) {
     let near = false; const dv = s.dv;
     for (let j = 0, b = 0; j < s.npcCount && !near; j++, b += ST) {
       const f = dv.getUint32(b + 32, true); if (!(f & FL.ALIVE) || f & (FL.DEAD | FL.ASLEEP)) continue;
-      const dx = dv.getInt16(b + 4, true) - g.x, dy = dv.getInt16(b + 6, true) - g.y; near = dx * dx + dy * dy <= GATE_R * GATE_R;
+      const x = dv.getInt16(b + 4, true), y = dv.getInt16(b + 6, true), dx = x - g.x, dy = y - g.y, w = s.ext && s.ext[j] && s.ext[j].work;
+      near = dx * dx + dy * dy <= GATE_R * GATE_R && !(w && w[0] === x && w[1] === y); // le garde à son poste ne tient pas la herse levée
     }
     if (near) setDoor(s, gk(g), true, g.x, g.y); else if (d.o[gk(g)] && s.tick - d.o[gk(g)] >= HOLD) setDoor(s, gk(g), false, g.x, g.y);
   }

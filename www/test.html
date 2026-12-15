@@ -521,7 +521,7 @@ await test('Maisons visitables : porte, murs, meubles, gestes ; herses des porta
     const free = [], seen = new Set([r.in + '']), q = [r.in]; for (let j = -1; j <= 1; j++) for (let i = -1; i <= 1; i++) if (!I.furnAt(r.x + i, r.y + j)) free.push([r.x + i, r.y + j]);
     while (q.length) { const [x, y] = q.pop(); for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) { const k = [x + dx, y + dy] + ''; if (!seen.has(k) && I.roomAt(x + dx, y + dy) === r && !I.furnAt(x + dx, y + dy)) { seen.add(k); q.push([x + dx, y + dy]); } } }
     assert(free.length >= 4 && seen.size === free.length && !I.furnAt(r.x, r.y), 'pièce praticable ' + r.type);
-    assert(I.roomSpots(r, 'bed').length + I.roomSpots(r, 'seat').length > 0 && I.furnAt(...I.roomNook(r)), 'places des habitants ' + r.type);
+    assert(I.roomSpots(r, 'bed').length + I.roomSpots(r, 'seat').length > 0 && !/bed|seat/.test(I.furnAt(...I.roomNook(r)).use), 'places des habitants ' + r.type);
   }
   const r = I.ROOMS.find((q) => q.type === 'house' && !q.col), [ox, oy] = r.out, [ix, iy] = r.in, p = spawn(s, { gridX: ox, gridY: oy, faction: 0, bitFlags: FL.PLAYER }); s.playerIdx = p;
   const mv = (x, y) => dispatchIntent(s, { type: 'move', idx: p, x, y }).t !== 'reject', at = () => { const n = getNpc(s, p); return [n.gridX, n.gridY]; };
