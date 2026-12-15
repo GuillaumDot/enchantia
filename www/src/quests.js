@@ -1,0 +1,157 @@
+// www/src/quests.js — Moteur de quêtes (pur, headless) : offre du PNJ (chaîne de métier puis travaux du jour), acceptation,
+// avancement (objets du sac, bêtes et brigands abattus à proximité, lieux atteints), remise, abandon, échec si le
+// commanditaire meurt, quête suivie -> objectif de la boussole. Une quête = { giver, idx, role, key, n, reward, day, done,
+// kind, ch, have, who, at, x, y, r, place, it, tr } ; les anciennes sauvegardes (sans kind) restent des « fetch ».
+import { MATH_CAPS } from './data_world.js';
+import { getNpc, setNpc, hash2D } from './state.js';
+import { npcRole } from './npc_look.js';
+import { beastKind } from './herd.js';
+import { setWaypoint } from './map_data.js';
+import { CHAINS, JOBS, placeOf, townNear, endText, questInfo, rewardText, targetName } from './quest_data.js';
+
+const FL = MATH_CAPS.FLAGS, N = {}, P = {}, FAR = 30, NEAR = 16, TRAIL = 120;
+export const MAX_QUESTS = 4;
+const list = (s) => s.quests || (s.quests = []);
+const ext = (s, i) => s.ext[i] || (s.ext[i] = { perks: [], traits: [], inv: {}, gear: { weapon: 'fists', armor: null }, spells: {}, points: 0 });
+const bag = (s) => { const e = ext(s, s.playerIdx); return e.inv || (e.inv = {}); };
+const match = (k, key) => k === key || (key.endsWith('_') && k.startsWith(key));
+const count = (inv, key) => Object.keys(inv).reduce((a, k) => a + (match(k, key) ? inv[k] | 0 : 0), 0);
+const kindOf = (q) => q.kind || 'fetch';
+const flags = (s, i) => s.dv.getUint32(i * 64 + 32, true);
+const news = (s, text) => { const q = s.qnews || (s.qnews = []); if (q.length < 6) q.push(text); };
+const prey = (s, i, f) => (f & FL.BEAST ? beastKind(getNpc(s, i, N), s.ext[i]) : f & FL.HOSTILE ? 'bandit' : '');
+
+export const questLog = (s) => list(s).filter((q) => !q.done);
+export const questOf = (s, giver) => list(s).find((q) => q.giver === giver && !q.done);
+export const questHave = (s, q) => Math.min(q.n, kindOf(q) === 'fetch' ? count(bag(s), q.key) : q.have | 0);
+export const questReady = (s, q) => questHave(s, q) >= q.n;
+export const questCard = (s, q) => questInfo(q, questHave(s, q));
+
+// Prochaine demande du PNJ i (sans l'engager) : étape suivante de sa chaîne, sinon un travail du jour. null = rien à proposer.
+export function questOffer(s, i) {
+  const n = getNpc(s, i, N), e = s.ext[i] || {}, role = npcRole(n, e);
+  if (!(n.bitFlags & FL.ALIVE) || e.follow || e.qNo >= s.day || questOf(s, n.entityId)) return null;
+  const chain = CHAINS[role], done = e.qs | 0, jobs = JOBS[role];
+  let d, ch = 0;
+  if (chain && done < chain.steps.length) { d = chain.steps[done]; ch = done + 1; }
+  else if (jobs && !(e.questDay >= s.day)) d = jobs[(hash2D(n.entityId, s.day, 77) >>> 0) % jobs.length];
+  if (!d) return null;
+  const q = { giver: n.entityId, idx: i, role, key: d.key, n: d.n, reward: d.rw, done: false, day: s.day, kind: d.k, ch, have: 0 };
+  if (d.it) q.it = { ...d.it };
+  if (d.k === 'visit' || d.k === 'deliver') { // premier lieu assez loin du commanditaire ; la prime suit la distance
+    let pl = null, dist = 0;
+    for (const k of d.key) { const c = placeOf(k), dd = c ? Math.hypot(c.x - n.gridX, c.y - n.gridY) : 0; if (dd > FAR) { pl = c; dist = dd; q.key = k; break; } }
+    if (!pl) return null;
+    Object.assign(q, { x: pl.x, y: pl.y, r: pl.r, place: pl.name, reward: d.rw + Math.floor(dist / 6) });
+  }
+  return q;
+}
+
+export function acceptQuest(s, i, who = '') { // -> quête engagée, { full: true } si le carnet est plein, null si rien à proposer
+  const q = questOffer(s, i); if (!q) return null;
+  if (questLog(s).length >= MAX_QUESTS) return { full: true };
+  const n = getNpc(s, i, N);
+  if (!q.ch) ext(s, i).questDay = s.day;
+  q.who = who; q.at = townNear(n.gridX, n.gridY);
+  list(s).push(q);
+  if (!questLog(s).some((x) => x.tr)) trackQuest(s, q);
+  return q;
+}
+
+function finish(s, q, i) { // paie, objets, estime, affection du commanditaire, étape de chaîne validée
+  const p = getNpc(s, s.playerIdx, P), inv = bag(s), last = q.ch && CHAINS[q.role] && q.ch >= CHAINS[q.role].steps.length;
+  q.done = true; q.end = s.day;
+  setNpc(s, s.playerIdx, { copper: p.copper + q.reward, esteem: Math.min(255, p.esteem + (last ? 8 : 4)) });
+  for (const k in q.it || {}) inv[k] = (inv[k] | 0) + q.it[k];
+  const e = ext(s, i); (e.affection || (e.affection = {}))[s.playerIdx] = Math.min(100, (e.affection[s.playerIdx] | 0) + (last ? 20 : 10));
+  if (q.ch) e.qs = Math.max(e.qs | 0, q.ch);
+  s.events.push({ t: 'quest_done', idx: i, reward: q.reward, major: !!last || q.reward >= 40, tick: s.tick });
+  news(s, `${last ? 'Chaîne achevée' : 'Quête accomplie'} : + ${rewardText(q)}`);
+  const old = list(s).filter((x) => x.done); if (old.length > 12) s.quests = list(s).filter((x) => !x.done || old.indexOf(x) >= old.length - 12); // la sauvegarde garde 24 entrées
+  if (q.tr) trackQuest(s, questLog(s)[0] || null);
+  return endText(q);
+}
+
+export function turnInQuest(s, i) { // remise au commanditaire -> sa réplique
+  const q = questOf(s, getNpc(s, i, N).entityId); if (!q) return '';
+  const c = questCard(s, q);
+  if (!c.ready) return kindOf(q) === 'fetch' || kindOf(q) === 'hunt' ? `Il m'en faut ${q.n}, tu en es à ${c.have}. ${c.hint}` : `Tu n'y es pas encore allé. ${q.place}, n'oublie pas.`;
+  if (kindOf(q) === 'fetch') { const inv = bag(s); let left = q.n; for (const k of Object.keys(inv)) if (left > 0 && match(k, q.key)) { const t = Math.min(left, inv[k] | 0); inv[k] -= t; left -= t; } }
+  return finish(s, q, i);
+}
+
+export function abandonQuest(s, q) { // le commanditaire ne proposera plus rien avant demain
+  if (!q || q.done) return false;
+  q.done = true; q.fail = 2; q.end = s.day;
+  if (getNpc(s, q.idx, N).entityId === q.giver) ext(s, q.idx).qNo = s.day;
+  if (q.tr) trackQuest(s, questLog(s)[0] || null);
+  return true;
+}
+
+function aim(s, q, scan) { // pose l'objectif de la boussole sur la cible de la quête suivie (seulement quand elle change)
+  const k = kindOf(q); let x, y, name;
+  if (questReady(s, q)) { const g = getNpc(s, q.idx, N); x = g.gridX; y = g.gridY; name = q.who || 'Commanditaire'; }
+  else if (k === 'visit' || k === 'deliver') { x = q.x; y = q.y; name = q.place; }
+  else if (k === 'hunt' && scan) { // piste : la proie vivante la plus proche
+    const p = getNpc(s, s.playerIdx, P); let bd = TRAIL;
+    for (let i = 0; i < s.npcCount; i++) {
+      const f = flags(s, i); if (!(f & FL.ALIVE) || prey(s, i, f) !== q.key) continue;
+      const n = getNpc(s, i, N), d = Math.hypot(n.gridX - p.gridX, n.gridY - p.gridY); if (d < bd) { bd = d; x = n.gridX; y = n.gridY; }
+    }
+    name = 'Piste : ' + targetName(q.key);
+  }
+  if (x === undefined || (q.wn === name && q.wx != null && Math.hypot(x - q.wx, y - q.wy) < 5)) return;
+  q.wx = x; q.wy = y; q.wn = name; setWaypoint(s, x, y, name).q = 1;
+}
+
+export function trackQuest(s, q) { // une seule quête suivie ; null = ne plus suivre
+  for (const x of list(s)) x.tr = 0;
+  if (s.settings && s.settings.wp && s.settings.wp.q) setWaypoint(s, null);
+  if (!q || q.done) return null;
+  q.tr = 1; q.wx = null; aim(s, q, true);
+  return q;
+}
+
+// Deux fois par seconde (quest_fx) ou à la demande (tests) : avancement, échecs, piste. Retourne le nombre de quêtes en cours.
+export function stepQuests(s) {
+  const open = questLog(s);
+  if (!open.length || s.playerIdx < 0) { s.qw = null; return 0; }
+  const p = getNpc(s, s.playerIdx, P); let need = null;
+  s.qt = (s.qt | 0) + 1;
+  for (const q of open) {
+    const g = getNpc(s, q.idx, N), k = kindOf(q);
+    if (g.entityId !== q.giver || !(g.bitFlags & FL.ALIVE)) { // commanditaire mort ou disparu
+      q.done = true; q.fail = 1; q.end = s.day; news(s, `Quête perdue : ${q.who || 'le commanditaire'} n'est plus.`);
+      if (q.tr) trackQuest(s, questLog(s)[0] || null);
+      continue;
+    }
+    if (k === 'hunt' && (q.have | 0) < q.n) (need || (need = {}))[q.key] = 1;
+    else if ((k === 'visit' || k === 'deliver') && !q.have && Math.hypot(q.x - p.gridX, q.y - p.gridY) <= q.r) {
+      q.have = 1;
+      if (k === 'deliver') { news(s, `Colis remis à ${q.place}.`); finish(s, q, q.idx); continue; }
+    }
+    const rdy = questReady(s, q) ? 1 : 0;
+    if (rdy && !q.rdy) news(s, `Objectif atteint : retournez voir ${q.who || 'le commanditaire'}.`);
+    q.rdy = rdy;
+    if (q.tr) aim(s, q, s.qt % 20 === 1);
+  }
+  if (!need) { s.qw = null; return open.length; }
+  const prev = s.qw, cur = new Map(); // proies vivantes vues près du joueur au passage précédent : mortes depuis = abattues
+  if (prev) for (const [i, k] of prev) {
+    if (flags(s, i) & FL.ALIVE) continue;
+    for (const q of open) if (!q.done && kindOf(q) === 'hunt' && q.key === k && (q.have | 0) < q.n) { q.have = (q.have | 0) + 1; if (q.have < q.n) news(s, `Chasse, ${targetName(k)} : ${q.have}/${q.n}`); }
+  }
+  for (let i = 0; i < s.npcCount; i++) {
+    const f = flags(s, i); if (!(f & FL.ALIVE) || i === s.playerIdx) continue;
+    const n = getNpc(s, i, N); if (Math.abs(n.gridX - p.gridX) > NEAR || Math.abs(n.gridY - p.gridY) > NEAR) continue;
+    const k = prey(s, i, f); if (need[k]) cur.set(i, k);
+  }
+  s.qw = cur;
+  return open.length;
+}
+
+// État de quête d'un PNJ pour les marqueurs et le dialogue : 0 rien, 1 à prendre, 2 en cours, 3 à rendre.
+export function questState(s, i) {
+  const q = questOf(s, getNpc(s, i, N).entityId);
+  return q ? (questReady(s, q) ? 3 : 2) : questOffer(s, i) ? 1 : 0;
+}
