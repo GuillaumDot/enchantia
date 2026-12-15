@@ -80,9 +80,9 @@ export function pickStart(s) {
   return { x: 8, y: 8, kind: 0 };
 }
 
-export function nearestTown(x, y) { // bourg habité le plus proche : { name, d (cases), dir }
+export function nearestTown(x, y) { // bourg habité de zone 1 le plus proche : { name, d (cases), dir }
   let best = null, bd = 1e9;
-  for (const t of SETTLEMENTS) { const d = Math.hypot(t.x - x, t.y - y); if (t.r > 0 && d < bd) { bd = d; best = t; } }
+  for (const t of TOWNS) { const d = Math.hypot(t.x - x, t.y - y); if (d < bd) { bd = d; best = t; } } // bourgs de zone 1 seulement
   if (!best) return null;
   const b = Math.atan2(best.x - x, -(best.y - y)); // 0 = nord, sens horaire (map_data.js)
   return { name: best.name, d: Math.round(bd), dir: DIRS[((Math.round(b / (Math.PI / 4)) % 8) + 8) % 8] };
