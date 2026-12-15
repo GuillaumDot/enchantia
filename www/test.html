@@ -2510,7 +2510,7 @@ await test('Plans de caméra : grammaire des plans, angle dégagé, règle des 1
   const a = { x: 0, y: 0, z: 0, h: 1.62 }, b = { x: 2, y: 0, z: 0, h: 1.62 }, P = {}, C = {}, fin = (o) => ['tx', 'ty', 'tz', 'yaw', 'el', 'd', 'fov'].every((k) => Number.isFinite(o[k]));
   for (const k of [...CS.FIGHT_SHOTS, ...CS.TALK_SHOTS, 'impact']) for (const u of [0, 0.5, 1]) for (const sd of [1, -1]) { assert(CS.shotPose(k, a, b, sd, u, P) && fin(P) && P.d > 1.5 && P.fov >= 12 && P.fov <= 50, k + ' ' + u); CS.poseCam(P, C); assert(C.y > -0.01, k + ' sous le sol'); }
   CS.shotPose('contre', a, b, 1, 0, P); CS.poseCam(P, C); assert(C.y < P.ty - 0.5 && C.y < 1, 'contre-plongée : caméra au ras du sol, sous le regard de l\'attaquant');
-  CS.shotPose('plongee', a, b, 1, 0, P); assert(P.el > 1, 'plongée : grue haute');
+  CS.shotPose('plongee', a, b, 1, 0, P); assert(P.el > 0.9 && CS.shotPose('plongee', a, b, 1, 1, P).el > 1, 'plongée : grue haute qui monte');
   CS.shotPose('epaule', a, b, 1, 0, P); CS.poseCam(P, C); assert(Math.hypot(C.x - b.x, C.z - b.z) > Math.hypot(C.x - a.x, C.z - a.z), 'épaule : la caméra est derrière l\'attaquant');
   for (const k of CS.TALK_SHOTS) { CS.shotPose(k, a, b, 1, 0, P); CS.poseCam(P, C); const up = Math.atan2(b.y + b.h - C.y, Math.hypot(b.x - C.x, b.z - C.z)) - Math.atan2(P.ty - C.y, Math.hypot(P.tx - C.x, P.tz - C.z));
     assert(up > P.fov * Math.PI / 360 * 0.25, k + ' : visage dans le tiers haut, au-dessus du bandeau de dialogue'); }
@@ -2542,6 +2542,10 @@ await test('Plans de caméra : grammaire des plans, angle dégagé, règle des 1
   app.talkIdx = -1; app.dlg.src = null; frame(3); assert(!S.on && !S.live && ctx.camera.fov === 30, 'dialogue fermé : retour au jeu');
   assert(!GS.focusOn(app, foe, 1) && GS.focusOn(app, foe, 2) && S.mode === 'focus' && frame(0.6) && ctx.camera.position.distanceTo(ctx.focus) < 24 && Math.abs(ctx.camera.fov - 30) < 2.5, 'focus léger : simple bulle = rien, un peu important = petit plan sans demi-tour');
   frame(3); assert(!S.on && !S.live, 'focus fini : retour au jeu'); GS.feedShots(app, [{ t: 'heard', by: foe, lvl: 1 }]); assert(!S.on, 'nouvelle juste utile : bulle seule'); GS.feedShots(app, [{ t: 'heard', by: foe, lvl: 2 }]); assert(S.on && S.mode === 'focus', 'nouvelle importante entendue : petit plan'); frame(3); GS.feedShots(app, [{ t: 'cine_focus', idx: foe, k: 3 }]); assert(S.on && S.mode === 'focus', 'focus demandé par un événement du cœur');
+  frame(3); GS.feedShots(app, [{ t: 'cine_focus', idx: me, k: 3, read: 1, hold: 1 }]); assert(S.on && S.kind === 'read', 'lecture : plongée sur l\'écrit');
+  frame(8); const rd = ctx.camera.position.clone(); assert(S.on && rd.y > 2.2 && rd.distanceTo(new THREE.Vector3(20, 1.1, 20)) < 3.2 && ctx.xrayCount === 0, 'lecture tenue, caméra haute et proche des mains, sans X-Ray');
+  GS.feedShots(app, [{ t: 'cine_focus', idx: me, k: 1 }]); frame(3); assert(!S.on && !S.live, 'fenêtre de lecture fermée : retour au jeu');
+  assert(GS.focusOn(app, { x: 12, y: 9 }, 2) && S.on && S.b === -1 && frame(0.5), 'focus sur un objet (case)'); frame(3);
   s.combat = { n: 0, slots: [] }; frame(3); assert(!GS.focusOn(app, foe, 3), 'jamais de focus en combat'); s.combat = null;
   const cam = await src('gfx_camera'), fx = await src('fx_router'), ui = await src('ui_system');
   assert(/cam\.cine\(ctx, yaw, el, d\)/.test(cam) && /feedShots\(app, ev\)/.test(fx) && /'Plans de caméra'/.test(ui), 'branchements : caméra, routeur d\'événements, réglage');

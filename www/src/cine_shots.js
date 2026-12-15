@@ -14,7 +14,7 @@ export const CINE = Object.freeze({
   FOG_MIN: 12 // brume existante utilisée comme profondeur : premier plan net, fond qui s'efface
 });
 export const SHOT_FR = Object.freeze({ epaule: 'par-dessus l\'épaule', contre: 'contre-plongée', plongee: 'plongée', profil: 'travelling latéral', impact: 'plan serré d\'impact',
-  champ: 'champ', deux: 'plan à deux', proche: 'gros plan' });
+  champ: 'champ', deux: 'plan à deux', proche: 'gros plan', read: 'lecture' });
 export const FIGHT_SHOTS = Object.freeze(['epaule', 'contre', 'plongee', 'profil']);
 export const TALK_SHOTS = Object.freeze(['champ', 'deux', 'proche']);
 
@@ -37,19 +37,21 @@ export function shotPose(k, a, b, side, u, out = {}) {
     case 'epaule': // derrière l'épaule de l'attaquant, on voit la cible encaisser
       yaw = yAB + PI + sd * 0.32; d = gap + 2.4 - 0.4 * e; el = 0.24 - 0.06 * e; fov = 38; break;
     case 'contre': // au ras du sol derrière la cible, on lève les yeux vers l'attaquant qui frappe
-      tx = a.x; tz = a.z; ty = a.y + a.h * 0.82; yaw = yAB + sd * 0.5; d = Math.max(3.4, gap + 2.3 - 0.3 * e); low = 0.45 + 0.25 * e; fov = 46; break;
+      tx = a.x; tz = a.z; ty = a.y + a.h * 0.82; yaw = yAB + sd * 0.78; d = Math.max(3.6, gap + 2 - 0.3 * e); low = 0.45 + 0.25 * e; fov = 46; break;
     case 'plongee': // grue haute qui tourne lentement au-dessus du duel
-      tx = mx; tz = mz; ty = my + 0.9; yaw = yAB + sd * (HALF - 0.35 + 0.3 * e); d = 7 + gap * 0.8 - 0.9 * e; el = 1.02 + 0.12 * e; fov = 36; break;
+      tx = mx; tz = mz; ty = my + 0.9; yaw = yAB + sd * (HALF - 0.5 + 0.45 * e); d = 5.4 + gap * 0.7 - 0.8 * e; el = 0.94 + 0.16 * e; fov = 38; break;
     case 'profil': // travelling latéral, les deux de profil
       tx = mx; tz = mz; ty = my + (a.h + b.h) * 0.4; yaw = yAB + sd * (HALF - 0.2 + 0.38 * e); d = gap * 1.15 + 4.6; el = 0.13 + 0.03 * e; fov = 34; break;
     case 'impact': // plan serré sur celui qui tombe, poussée vers lui
       ty = b.y + b.h * 0.55; yaw = yAB + PI + sd * 0.95; d = 4.3 - 0.9 * e; el = 0.4 + 0.1 * e; fov = 40; break;
     case 'champ': // par-dessus l'épaule du héros : le visage du PNJ au-dessus du bandeau de dialogue
-      ty = b.y + b.h; yaw = yAB + PI + sd * 0.38; d = gap + 1.7 - 0.3 * e; el = 0.06 + 0.03 * e; fov = gap > 6 ? Math.max(12, 34 * 8 / (gap + 2)) : 34; break;
+      ty = b.y + b.h; yaw = yAB + PI + sd * 0.52; d = gap + 2.1 - 0.3 * e; el = 0.1 + 0.03 * e; fov = gap > 6 ? Math.max(12, 34 * 8 / (gap + 2)) : 34; break;
     case 'deux': // plan à deux, de profil, qui glisse doucement
       tx = mx; tz = mz; ty = my + Math.max(a.h, b.h) * 0.92; yaw = yAB + sd * (HALF - 0.28 + 0.14 * e); d = gap * 1.25 + 2.9; el = 0.1; fov = 34; break;
     case 'proche': // gros plan, très légère contre-plongée
       ty = b.y + b.h; yaw = yAB + PI + sd * 0.75; d = 2.6 - 0.25 * e; el = -0.04 + 0.02 * e; fov = 36; break;
+    case 'read': { // plongée serrée par-dessus l'épaule sur l'écrit tenu à hauteur de poitrine (b.ry = lacet du lecteur)
+      const ry = b.ry || 0; tx = b.x + Math.sin(ry) * 0.3; tz = b.z + Math.cos(ry) * 0.3; ty = b.y + b.h * 0.68; yaw = ry + PI + sd * 0.42; d = 2.45 - 0.45 * e; el = 1.2 + 0.1 * e; fov = 36; break; }
     default: return null;
   }
   if (low) el = Math.asin(Math.max(-0.6, Math.min(0.6, (Math.min(a.y, b.y) + low - ty) / d))); // caméra à hauteur de genou
