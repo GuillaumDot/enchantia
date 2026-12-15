@@ -133,6 +133,9 @@ const results = [];
     ui_alchemy: 'renderAlchemy renderCircle',
     progress_fx: 'progressText feedProgressFx' }); }
 // <<< progression
+// >>> relief continu : hauteur et pente d'un point (relief.js), listes ajoutées à part
+CORE.push('relief'); ALL.push('relief'); Object.assign(EXPORTS, { relief: 'RELIEF reliefCell cubic heightAt slopeAt' });
+// <<< relief
 const assert = (c, m) => { if (!c) throw new Error(m || 'assertion'); };
 async function test(name, fn) { try { await fn(); results.push([true, name]); } catch (e) { results.push([false, name, e && (e.stack || e.message) || String(e)]); } }
 const src = (m) => (globalThis.__readSrc ? globalThis.__readSrc(m) : fetch(SRC + m + '.js').then((r) => r.text()));

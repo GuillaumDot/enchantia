@@ -1,0 +1,124 @@
+// www/src/relief.js — Relief continu du monde (headless, zéro Three/DOM). La grille garde ses cases de 2 m pour les règles du jeu,
+// mais le sol n'est plus fait de paliers : hauteur (m) = grandes formes du pays (les 2 premières octaves de l'élévation de biome.js)
+// + ondulations fines adoucies + sommets relevés et escarpements en altitude. L'eau suit la vallée : mer et lacs à 0, rivières en
+// pente le long de leur plaine, mares dans leur cuvette. Bourgs, lieux et camps tiennent sur un replat à leur propre altitude
+// (quai au ras de l'eau pour un port). Un pont passe au-dessus du lit, ses culées remontent la route. Entre les centres de cases
+// la surface est lissée (Catmull-Rom) : aucune marche. Pour les autres systèmes : heightAt (m) et slopeAt (m par m) en un point.
+import { hash2D } from './state.js';
+import { sampleBiome } from './biome.js';
+import { getCell } from './grid.js';
+import { LOCATIONS } from './data_world.js';
+import { SETTLEMENTS } from './settlement.js';
+import { SITES } from './settle_sites.js';
+
+// MACRO, FINE, PEAK : mètres par unité d'élévation ; BANK : berge au-dessus de l'eau ; BED : lit sous l'eau ; DECK : tablier d'un pont
+// au-dessus de l'eau ; QUAY : sol d'un bourg au-dessus de son eau ; EDGE : largeur (cases) du talus autour d'un replat.
+export const RELIEF = Object.freeze({ MACRO: 11, FINE: 4, PEAK: 34, STEP: 1.1, MICRO: 0.2, BANK: 0.04, BED: 0.45, DECK: 0.45, QUAY: 0.45, EDGE: 7, CELL_M: 2 });
+const P = RELIEF, CS = 32, CAP = 32;
+const sm = (a, b, t) => { const k = Math.max(0, Math.min(1, (t - a) / (b - a))); return k * k * (3 - 2 * k); };
+
+// Replats : disques [x, y, rayon] des lieux, des bourgs entiers et des lieux de regroupement (mêmes disques que les clairières de
+// biome.js), rangés par dalles de 32 cases. Le niveau d'un replat dépend de la graine : calculé à la première lecture, par monde.
+const DISCS = [], IDX = new Map(), DK = (x, y) => (x + 64) * 256 + (y + 64);
+function disc(x, y, r) {
+  const i = DISCS.length, m = r + P.EDGE + 1; DISCS.push(x, y, r);
+  for (let ty = (y - m) >> 5; ty <= (y + m) >> 5; ty++) for (let tx = (x - m) >> 5; tx <= (x + m) >> 5; tx++) { const k = DK(tx, ty); (IDX.get(k) || IDX.set(k, []).get(k)).push(i); }
+}
+for (const l of LOCATIONS) disc(l.x, l.y, 6);
+for (const t of SETTLEMENTS) disc(t.x, t.y, t.r ? t.r + (t.flat ?? 7) : 6);
+for (const t of SITES) disc(t.x, t.y, t.r + 4);
+
+const N = { h: 0, l: 0, w: 0 }; // sol naturel, niveau de l'eau si la case est en eau, eau naturelle (rivière, lac, mer) ; objet réutilisé
+function natural(seed, x, y) {
+  const g = sampleBiome.elev(seed, x, y), e = g.e, lo = g.lo, m = Math.max(0, lo - 0.2), k = sm(0.2, 0.3, e);
+  const ef = lo + (e - lo) * (1 - g.bank * 0.85); // plaine d'inondation : les bosses s'effacent en approchant de la rivière
+  const pk = Math.max(0, lo - 0.6), q = lo * 9, st = (sm(0.3, 0.7, q - Math.floor(q)) - (q - Math.floor(q))) * P.STEP * sm(0.52, 0.7, lo); // escarpements d'altitude : la pente se concentre en ressauts
+  const big = (P.MACRO * m + P.PEAK * pk * pk + st) * k;
+  N.h = P.FINE * (ef - 0.2) + big;
+  N.w = g.rv || e < 0.2 ? 1 : 0; N.l = N.w ? Math.max(0, big + P.FINE * m * k - 0.1) : N.h - 0.1; // rivière, lac, mer ; sinon mare ou bassin dans sa cuvette
+  return N;
+}
+
+function levelOf(c, i) { // altitude du replat i : au ras de l'eau si un lac ou la mer le touche, sinon celle du terrain en son centre
+  let v = c.rel.lv[i]; if (v === v) return v;
+  const x = DISCS[i], y = DISCS[i + 1], r = DISCS[i + 2] + 2, st = r > 12 ? 3 : 2; let wet = 0, n = 0;
+  for (let dy = -r; dy <= r; dy += st) for (let dx = -r; dx <= r; dx += st) { if (dx * dx + dy * dy > r * r) continue; n++; if (sampleBiome.elev(c.seed, x + dx, y + dy).e < 0.2) wet++; }
+  const g = sampleBiome.elev(c.seed, x, y), m = Math.max(0, g.lo - 0.2), pk = Math.max(0, g.lo - 0.6);
+  v = wet > n * 0.03 ? P.QUAY : Math.max(P.QUAY + 0.15, (P.MACRO + P.FINE) * m + P.PEAK * pk * pk);
+  return (c.rel.lv[i] = v);
+}
+
+function chunkOf(c, x, y) {
+  const R = c.rel || (c.rel = { map: new Map(), order: [], lv: new Float32Array(DISCS.length).fill(NaN), k: -1, a: null });
+  const cx = Math.floor(x / CS), cy = Math.floor(y / CS), k = ((cx & 0xffff) << 16 | (cy & 0xffff)) >>> 0;
+  if (R.k === k) return R.a;
+  let a = R.map.get(k);
+  if (!a) {
+    a = { ox: cx * CS, oy: cy * CS, H: new Float32Array(CS * CS).fill(NaN), L: new Float32Array(CS * CS), W: new Float32Array(CS * CS).fill(NaN), G: new Float32Array(CS * CS), F: new Uint8Array(CS * CS) };
+    R.map.set(k, a); R.order.push(k); if (R.order.length > CAP) R.map.delete(R.order.shift());
+  }
+  R.k = k; R.a = a; return a;
+}
+
+function raw(c, x, y) { // sol et niveau d'eau d'une case avant les règles de voisinage : relief naturel, replats, grain du sol
+  const a = chunkOf(c, x, y), k = (y - a.oy) * CS + (x - a.ox);
+  if (a.H[k] === a.H[k]) return a;
+  const n = natural(c.seed, x, y), list = IDX.get(DK(x >> 5, y >> 5)), wet = n.w; let h = n.h, l = n.l, keep = 1;
+  if (list) for (const i of list) {
+    const d = Math.hypot(x - DISCS[i], y - DISCS[i + 1]) - DISCS[i + 2]; if (d >= P.EDGE) continue;
+    const t = d <= 0 ? 1 : 1 - sm(0, P.EDGE, d), lv = levelOf(c, i);
+    h += (lv - h) * t * 0.95; l += (lv - P.QUAY - l) * t; keep = Math.min(keep, 1 - t);
+  }
+  const u = hash2D(x, y, c.seed ^ 0x2e11ef) / 4294967296 + hash2D(x >> 1, y >> 1, c.seed ^ 0x51ab) / 4294967296 - 1;
+  a.H[k] = h + u * P.MICRO * keep; a.L[k] = l; a.F[k] = wet && keep > 0.5 ? 1 : 0; // grain du sol : ± 0,2 m hors des replats ; F : eau naturelle hors d'un replat (un pont l'enjambe)
+  return a;
+}
+
+// Une case entière : out.walk = là où l'on marche (sol, glace ou tablier), out.ground = sol nu (lit sous l'eau et sous un pont),
+// out.water = niveau de l'eau ou NaN. Règles de voisinage : une berge domine toujours l'eau voisine, une route rejoint son pont.
+export function reliefCell(grid, x, y, out = {}) {
+  const a = raw(grid, x, y), k = (y - a.oy) * CS + (x - a.ox);
+  if (a.W[k] !== a.W[k]) {
+    const v = getCell(grid, x, y), surf = v & 15, h = a.H[k], l = a.L[k], span = surf === 2 && ((v >> 10) & 3) === 3 && a.F[k] === 1; // route sur l'eau = pont ; dans un bourg : quai plein
+    if (surf === 4 || span) { a.G[k] = h < l ? Math.min(h, l - 0.12) : l - P.BED; a.W[k] = span ? l + P.DECK : l; }
+    else {
+      let lo = -1e9; const road = surf === 2 || surf === 9;
+      for (let j = 0; j < 9; j++) {
+        if (j === 4) continue;
+        const nx = x + (j % 3) - 1, ny = y + ((j / 3) | 0) - 1, nv = getCell(grid, nx, ny), ns = nv & 15, nr = ns === 2 && ((nv >> 10) & 3) === 3;
+        if (ns !== 4 && !nr) continue;
+        const b = raw(grid, nx, ny), q = (ny - b.oy) * CS + (nx - b.ox), nb = nr && b.F[q] === 1; if (nr && !nb) continue;
+        const nl = b.L[q] + (nb && road ? P.DECK - 0.05 : P.BANK); if (nl > lo) lo = nl;
+      }
+      a.G[k] = a.W[k] = Math.max(h, lo);
+    }
+  }
+  out.walk = a.W[k]; out.ground = a.G[k]; out.water = a.W[k] > a.G[k] ? a.L[k] : NaN;
+  return out;
+}
+
+const C = {};
+const walk = (grid, x, y) => reliefCell(grid, x, y, C).walk;
+export const cubic = (a, b, c, d, t) => b + 0.5 * t * (c - a + t * (2 * a - 5 * b + 4 * c - d + t * (3 * (b - c) + d - a))); // Catmull-Rom
+
+// Hauteur du sol (m) là où l'on marche, en un point quelconque (x, y en cases, décimales admises) : surface lisse, sans marche.
+export function heightAt(grid, x, y) {
+  const ix = Math.floor(x), iy = Math.floor(y), fx = x - ix, fy = y - iy;
+  if (fx === 0 && fy === 0) return walk(grid, ix, iy);
+  let r0 = 0, r1 = 0, r2 = 0, r3 = 0;
+  for (let j = 0; j < 4; j++) {
+    const yy = iy + j - 1, r = cubic(walk(grid, ix - 1, yy), walk(grid, ix, yy), walk(grid, ix + 1, yy), walk(grid, ix + 2, yy), fx);
+    if (j === 0) r0 = r; else if (j === 1) r1 = r; else if (j === 2) r2 = r; else r3 = r;
+  }
+  return cubic(r0, r1, r2, r3, fy);
+}
+heightAt.reset = (grid) => { grid.rel = null; }; // la grille a changé d'eau ou de pont (édition) : le relief se recalcule à la demande
+
+// Pente (m de dénivelé par m parcouru : 0 plat, 0,3 raide, 1 = 45°). out reçoit dx, dy (sens de la montée, en cases) et deg.
+export function slopeAt(grid, x, y, out) {
+  const gx = (heightAt(grid, x + 0.5, y) - heightAt(grid, x - 0.5, y)) / P.CELL_M, gy = (heightAt(grid, x, y + 0.5) - heightAt(grid, x, y - 0.5)) / P.CELL_M, s = Math.hypot(gx, gy);
+  if (out) { out.dx = s > 1e-6 ? gx / s : 0; out.dy = s > 1e-6 ? gy / s : 0; out.deg = Math.atan(s) * 57.29578; out.slope = s; }
+  return s;
+}
+// Dénivelé (m) entre deux cases voisines : > 0 on monte. Pour le coût d'un pas, l'effort d'un attelage, la prise d'un grimpeur.
+slopeAt.rise = (grid, x0, y0, x1, y1) => walk(grid, x1, y1) - walk(grid, x0, y0);
