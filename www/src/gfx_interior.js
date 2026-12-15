@@ -8,6 +8,7 @@ import { getNpc } from './state.js';
 import { roomAt, furnAt, roomByOut } from './interiors.js';
 import { isOpen, stepDoors } from './doors.js';
 import { loadAsset } from './asset_manifest.js';
+import { cutLot } from './gfx_town.js';
 import { resolveSoundAsset } from './native_bridge.js';
 
 const P = {}, H = 2.7, R = 2.98, DW = 0.62, DH = 2.15; // hauteur des murs, demi-côté intérieur, demi-largeur et hauteur de la porte (m)
@@ -42,7 +43,7 @@ function shell(r) { // sol + murs intérieurs (normales vers le centre) + lintea
 function close(ctx, A) {
   for (const o of A.objs) ctx.scene.remove(o);
   A.shell.children.forEach((m) => m.geometry.dispose());
-  for (const a of A.cut) a.userData.cut = false;
+  A.cut.forEach(uncut);
   if (ctx.fireFx) ctx.fireFx.sp = ctx.fireFx.sp.filter((q) => !A.objs.includes(q.a));
   ctx.roomIn = 0;
 }
@@ -64,16 +65,15 @@ function open(ctx, r) {
   return A;
 }
 
-function cutaway(ctx, A) { // modèle de la maison + voisins situés entre elle et la caméra : masqués (asset_manifest.updateSetPieces lit u.cut)
+function cutaway(ctx, A) { // modèle de la maison + voisins situés entre elle et la caméra : masqués (pièces : u.cut lu par updateSetPieces ; maisons instanciées : cutLot)
   const cx = A.r.x * 2, cz = A.r.y * 2, vx = ctx.camera.position.x - cx, vz = ctx.camera.position.z - cz, keep = new Set();
-  for (const a of ctx.setPieces || []) {
-    const u = a.userData; if (!u.lot) continue;
-    const dx = a.position.x - cx, dz = a.position.z - cz, d2 = dx * dx + dz * dz;
-    if (u.lot === A.r.id || (d2 < 81 && dx * vx + dz * vz > 0)) { u.cut = true; keep.add(a); }
-  }
-  for (const a of A.cut) if (!keep.has(a)) a.userData.cut = false;
+  const hid = (id, x, z) => { const dx = x - cx, dz = z - cz; return id === A.r.id || (dx * dx + dz * dz < 81 && dx * vx + dz * vz > 0); };
+  for (const a of ctx.setPieces || []) { const u = a.userData; if (u.lot && hid(u.lot, a.position.x, a.position.z)) { u.cut = true; keep.add(a); } }
+  for (const [id, e] of ctx.lotInst || []) if (hid(id, e.x, e.z)) { cutLot(e, true); keep.add(e); }
+  for (const a of A.cut) if (!keep.has(a)) uncut(a);
   A.cut = [...keep];
 }
+const uncut = (a) => { if (a.parts) cutLot(a, false); else a.userData.cut = false; };
 
 function gates(ctx, s, dt, px, py) { // herses : montent quand le portail est ouvert (doors.stepDoors), grincement à portée d'oreille
   for (const q of ctx.gateProps || []) {

@@ -27,13 +27,14 @@ const hv = (x, y, k) => { let h = Math.imul(x | 0, 73856093) ^ Math.imul(y | 0, 
 
 // Décors répétés (remparts, clôtures, étals, tonneaux…) : 1 InstancedMesh par sous-maillage et par bourg -> quelques draw calls
 const BATCH = /castle_wall|fence|market_stall|prop_well|tomb|haystack|woodpile|prop_barrel|prop_crate|laundry|signpost|prop_lantern|stump|log_fallen|pillar_broken|palisade|int_bench|prop_cart|ore_|boat_row|ruin_wall|rubble/;
+const HOUSE = /^house_z1|^stilt_hut/, ZERO = new THREE.Matrix4().makeScale(0, 0, 0);
 const NEAR = 58, FAR = 100; // streaming : un bourg est instancié à moins de r + NEAR cases du joueur, libéré au-delà de r + FAR (RAM iPhone)
 const STYLE = { // architecture par région : [modèles de maison, échelle de base] — pilotis des marais, bois des forêts, pierre des marches
   stilt: [['stilt_hut', 'stilt_hut', 'stilt_hut'], 0.86], wood: [['house_z1_03', 'house_z1_01', 'house_z1_03'], 0.88], stone: [['house_z1_02', 'house_z1_01', 'house_z1_02'], 1]
 };
 let curT = null, cur = null, lotId = 0; // lotId : pièce visitable du bâtiment en cours de pose (interiors.js) -> masqué quand on y entre
 function put(spawn, ctx, key, x, y, rot, sx = 1, sz = sx) {
-  if (curT && BATCH.test(key)) { (cur.batch[key] || (cur.batch[key] = [])).push({ x, y, rot, sx, sz }); return null; }
+  if (curT && (BATCH.test(key) || (lotId && HOUSE.test(key)))) { (cur.batch[key] || (cur.batch[key] = [])).push({ x, y, rot, sx, sz, lot: lotId }); return null; } // maisons : 2 draw calls par modèle et par bourg, plus 2 par maison
   const a = spawn(ctx, key, x * C, y * C, rot); if (!a) return null;
   a.position.y = Y0; if (sx !== 1 || sz !== 1) a.scale.set(sx, 1, sz);
   a.userData.town = 1; if (SMALL.test(key)) a.userData.vr = 22; else if (lotId) a.userData.lot = lotId; // petits décors : visibles de plus près (draw calls)
@@ -48,7 +49,7 @@ export function placeTowns(ctx, spawn, load) { // à l'init : rien n'est instanc
 }
 
 function buildTown(ctx, t) {
-  const spawn = ctx.townSpawn, rec = { t, pieces: [], groups: [], batch: {}, dead: false }; curT = t; cur = rec; ctx.townObjs.set(t.id, rec);
+  const spawn = ctx.townSpawn, rec = { t, pieces: [], groups: [], batch: {}, lots: [], dead: false }; curT = t; cur = rec; ctx.townObjs.set(t.id, rec);
   if (t.farms) { // bourg (settlement.js)
     const [HS, base] = STYLE[t.style] || [HOUSES, 0];
     for (const l of t.lots) {
@@ -95,6 +96,7 @@ function dropTown(ctx, rec) { // bourg trop loin : objets retirés de la scène,
   ctx.setPieces = (ctx.setPieces || []).filter((a) => !gone.has(a));
   if (ctx.fireFx) ctx.fireFx.sp = ctx.fireFx.sp.filter((q) => !gone.has(q.a));
   if (ctx.gateProps) ctx.gateProps = ctx.gateProps.filter((q) => !gone.has(q.a));
+  for (const id of rec.lots) ctx.lotInst.delete(id);
 }
 
 const _o = new THREE.Object3D(), _m = new THREE.Matrix4();
@@ -103,7 +105,10 @@ function batch(ctx, rec, key, root) {
   root.traverse((o) => {
     if (!o.isMesh) return;
     const im = new THREE.InstancedMesh(o.geometry, o.material, list.length); im.castShadow = im.receiveShadow = true;
-    list.forEach((p, i) => { _o.position.set(p.x * C, Y0, p.y * C); _o.rotation.set(0, p.rot, 0); _o.scale.set(p.sx, key.startsWith('pillar') ? p.sx : 1, p.sz); _o.updateMatrix(); im.setMatrixAt(i, _m.multiplyMatrices(_o.matrix, o.matrixWorld)); });
+    list.forEach((p, i) => {
+      _o.position.set(p.x * C, Y0, p.y * C); _o.rotation.set(0, p.rot, 0); _o.scale.set(p.sx, key.startsWith('pillar') ? p.sx : 1, p.sz); _o.updateMatrix(); im.setMatrixAt(i, _m.multiplyMatrices(_o.matrix, o.matrixWorld));
+      if (p.lot) { const L = ctx.lotInst || (ctx.lotInst = new Map()); let e = L.get(p.lot); if (!e) { L.set(p.lot, e = { x: p.x * C, z: p.y * C, parts: [], cut: false }); rec.lots.push(p.lot); } e.parts.push({ im, i, m: _m.clone() }); } // instance masquable (maison ouverte en coupe)
+    });
     im.computeBoundingSphere(); g.add(im);
   });
   g.userData = { town: rec.t.id, t: rec.t, key: 'batch_' + key }; ctx.scene.add(g); rec.groups.push(g);
@@ -122,6 +127,8 @@ function stream(ctx, cx, cy) { // au plus un bourg construit par passage (pas de
 
 // Ponts : la rivière dépend de la graine (biome.js) -> on lit la grille autour du joueur ; une case de route sur l'eau
 // a couvert 3 (grid.genCell). Une suite de cases « pont » encadrée de terre = un tablier bridge_wood étiré.
+export function cutLot(e, on) { if (e.cut === on) return; e.cut = on; for (const q of e.parts) { q.im.setMatrixAt(q.i, on ? ZERO : q.m); q.im.instanceMatrix.needsUpdate = true; } } // masque / rétablit une maison instanciée
+
 function townTick(ctx, px, pz) {
   const g = ctx.grid; if (!g || (ctx.townT = (ctx.townT | 0) + 1) % 20 !== 1) return 0;
   const cx = px / C, cy = pz / C; let n = 0;
