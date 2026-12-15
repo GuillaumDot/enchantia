@@ -8,6 +8,7 @@ import { recenterOn } from './gfx_camera.js';
 import { spawnSparks } from './vfx_weather.js';
 import { bodyLook } from './combat_fx.js';
 import { feedAnimFx } from './anim_live.js';
+import { feedShots } from './gfx_shots.js';
 
 const N = {}, NT = {};
 // intents du cœur -> clips du prompt (anim_clips.json) ; clip absent = sans effet
@@ -24,6 +25,7 @@ export function routeFxEvents(app, ev) {
   const s = app.state, ctx = app.ctx, meshes = ctx.entityMeshes, gore = s.settings.gore | 0;
   if (hooks.events && ev.length) hooks.events(app, ev); // voix, SFX de jeu, musique (audio_fx.js)
   if (ev.length) feedAnimFx(app, ev, hooks); // force et zone des coups, esquives, gestes de combat (anim_live.js)
+  feedShots(app, ev); // plans de caméra : attaques, coups décisifs, dialogues (gfx_shots.js)
   for (const e of ev) {
     if (e.t === 'hit') {
       const m = meshes.get(e.d + 1), a = meshes.get(e.a + 1), t = getNpc(s, e.d, N), child = (t.ageLife & 7) < 2;

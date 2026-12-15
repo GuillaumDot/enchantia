@@ -1,0 +1,108 @@
+// www/src/cine_shots.js — Grammaire des plans de caméra (pur : ni moteur 3D ni page) : plans d'attaque (épaule, contre-plongée, plongée,
+// travelling latéral, impact) et de dialogue (champ, plan à deux, gros plan). Un plan = point visé + lacet + élévation + distance + focale,
+// qui glissent un peu pendant sa durée (travelling). Règle des 180° : on reste du côté de l'axe le plus proche de la vue de jeu.
+// Repère : la caméra est en (tx + sin(yaw)·cos(el)·d, ty + sin(el)·d, tz + cos(yaw)·cos(el)·d) et regarde (tx, ty, tz), comme gfx_camera.
+
+export const CINE = Object.freeze({
+  FOV: 30, // focale de la vue de jeu (render3d)
+  HOLD: 0.95, // tenue après le coup (s)
+  WAIT: 2.6, // plan d'anticipation : attente maximale du coup annoncé
+  SOLO: 1.25, // plan sans anticipation (coup du héros, riposte)
+  TALK_U: 9, // durée du lent travelling avant d'un plan de dialogue (s)
+  W_IN: 8.5, W_TALK: 4.6, W_OUT: 6.2, // raideur des ressorts (entrée en combat, dialogue, retour au jeu)
+  MAX_SWING: 2.3, // rotation maximale autour du sujet pour entrer dans un plan (rad)
+  FOG_MIN: 12 // brume existante utilisée comme profondeur : premier plan net, fond qui s'efface
+});
+export const SHOT_FR = Object.freeze({ epaule: 'par-dessus l\'épaule', contre: 'contre-plongée', plongee: 'plongée', profil: 'travelling latéral', impact: 'plan serré d\'impact',
+  champ: 'champ', deux: 'plan à deux', proche: 'gros plan' });
+export const FIGHT_SHOTS = Object.freeze(['epaule', 'contre', 'plongee', 'profil']);
+export const TALK_SHOTS = Object.freeze(['champ', 'deux', 'proche']);
+
+const PI = Math.PI, HALF = PI / 2;
+const sm = (u) => (u <= 0 ? 0 : u >= 1 ? 1 : u * u * (3 - 2 * u));
+const wrap = (a) => Math.atan2(Math.sin(a), Math.cos(a));
+
+// Hauteur des yeux d'un être (m) : adulte, enfant, bête ; o = { beast, kind, age, sy }.
+export function standH(o) {
+  const k = o && o.beast ? (/bear/.test(o.kind || '') ? 1.25 : /stag|deer|horse|boar/.test(o.kind || '') ? 1.15 : 0.75) : o && (o.age | 0) < 2 && o.age !== undefined ? 0.95 : 1.62;
+  return k * (o && o.sy > 0 ? o.sy : 1);
+}
+
+// Pose du plan k à l'instant u (0..1) ; a = acteur (attaquant, héros), b = sujet (cible, PNJ) : { x, y (sol), z, h (yeux) }.
+export function shotPose(k, a, b, side, u, out = {}) {
+  const ax = b.x - a.x, az = b.z - a.z, gap = Math.max(0.6, Math.hypot(ax, az)), yAB = Math.atan2(ax, az), e = sm(u), sd = side < 0 ? -1 : 1;
+  const mx = (a.x + b.x) / 2, mz = (a.z + b.z) / 2, my = (a.y + b.y) / 2;
+  let tx = b.x, tz = b.z, ty = b.y + b.h * 0.8, yaw = yAB + PI, el = 0.2, d = 5, fov = 36, low = 0;
+  switch (k) {
+    case 'epaule': // derrière l'épaule de l'attaquant, on voit la cible encaisser
+      yaw = yAB + PI + sd * 0.32; d = gap + 2.4 - 0.4 * e; el = 0.24 - 0.06 * e; fov = 38; break;
+    case 'contre': // au ras du sol derrière la cible, on lève les yeux vers l'attaquant qui frappe
+      tx = a.x; tz = a.z; ty = a.y + a.h * 0.82; yaw = yAB + sd * 0.5; d = Math.max(3.4, gap + 2.3 - 0.3 * e); low = 0.45 + 0.25 * e; fov = 46; break;
+    case 'plongee': // grue haute qui tourne lentement au-dessus du duel
+      tx = mx; tz = mz; ty = my + 0.9; yaw = yAB + sd * (HALF - 0.35 + 0.3 * e); d = 7 + gap * 0.8 - 0.9 * e; el = 1.02 + 0.12 * e; fov = 36; break;
+    case 'profil': // travelling latéral, les deux de profil
+      tx = mx; tz = mz; ty = my + (a.h + b.h) * 0.4; yaw = yAB + sd * (HALF - 0.2 + 0.38 * e); d = gap * 1.15 + 4.6; el = 0.13 + 0.03 * e; fov = 34; break;
+    case 'impact': // plan serré sur celui qui tombe, poussée vers lui
+      ty = b.y + b.h * 0.55; yaw = yAB + PI + sd * 0.95; d = 4.3 - 0.9 * e; el = 0.4 + 0.1 * e; fov = 40; break;
+    case 'champ': // par-dessus l'épaule du héros : le visage du PNJ au-dessus du bandeau de dialogue
+      ty = b.y + b.h; yaw = yAB + PI + sd * 0.38; d = gap + 1.7 - 0.3 * e; el = 0.06 + 0.03 * e; fov = gap > 6 ? Math.max(12, 34 * 8 / (gap + 2)) : 34; break;
+    case 'deux': // plan à deux, de profil, qui glisse doucement
+      tx = mx; tz = mz; ty = my + Math.max(a.h, b.h) * 0.92; yaw = yAB + sd * (HALF - 0.28 + 0.14 * e); d = gap * 1.25 + 2.9; el = 0.1; fov = 34; break;
+    case 'proche': // gros plan, très légère contre-plongée
+      ty = b.y + b.h; yaw = yAB + PI + sd * 0.75; d = 2.6 - 0.25 * e; el = -0.04 + 0.02 * e; fov = 36; break;
+    default: return null;
+  }
+  if (low) el = Math.asin(Math.max(-0.6, Math.min(0.6, (Math.min(a.y, b.y) + low - ty) / d))); // caméra à hauteur de genou
+  if (k === 'champ' || k === 'deux' || k === 'proche') ty -= 0.42 * d * Math.tan(fov * PI / 360); // visage dans le tiers haut : le bandeau couvre le bas
+  return Object.assign(out, { k, tx, ty, tz, yaw: wrap(yaw), el, d, fov });
+}
+
+// Position de la caméra d'une pose.
+export function poseCam(P, out = {}) {
+  const hz = Math.cos(P.el) * P.d;
+  out.x = P.tx + Math.sin(P.yaw) * hz; out.y = P.ty + Math.sin(P.el) * P.d; out.z = P.tz + Math.cos(P.yaw) * hz;
+  return out;
+}
+
+// Vue dégagée : ni décor solide (murs, troncs) ni relief entre la caméra et ~75 % du chemin vers le point visé (cases de 2 m).
+export function clearLine(blocked, height, cx, cy, cz, tx, ty, tz) {
+  for (let i = 0; i <= 6; i++) {
+    const t = i * 0.125, x = cx + (tx - cx) * t, y = cy + (ty - cy) * t, z = cz + (tz - cz) * t;
+    if (blocked && blocked(Math.round(x / 2), Math.round(z / 2))) return false;
+    if (height && height(x, z) + 0.2 > y) return false;
+  }
+  return true;
+}
+
+const _P = {}, _Q = {}, _C = {};
+// Premier plan dégagé dans l'ordre donné (à partir de start), côté le plus proche du lacet de jeu ; repli : plongée.
+export function pickAngle(list, start, a, b, gameYaw, blocked, height) {
+  const n = list.length;
+  for (let j = 0; j < n; j++) {
+    const k = list[(start + j) % n];
+    shotPose(k, a, b, 1, 0, _P); shotPose(k, a, b, -1, 0, _Q);
+    const first = Math.abs(wrap(_P.yaw - gameYaw)) <= Math.abs(wrap(_Q.yaw - gameYaw)) ? 1 : -1;
+    for (const side of [first, -first]) {
+      const P = shotPose(k, a, b, side, 0, _P);
+      if (Math.abs(wrap(P.yaw - gameYaw)) > CINE.MAX_SWING) continue; // pas de demi-tour brutal autour du sujet
+      let ok = true;
+      for (const u of [0, 1]) { shotPose(k, a, b, side, u, _Q); poseCam(_Q, _C); if (!clearLine(blocked, height, _C.x, _C.y, _C.z, _Q.tx, _Q.ty, _Q.tz)) { ok = false; break; } }
+      if (ok) return { k, side };
+    }
+  }
+  shotPose('plongee', a, b, 1, 0, _P); shotPose('plongee', a, b, -1, 0, _Q);
+  return { k: 'plongee', side: Math.abs(wrap(_P.yaw - gameYaw)) <= Math.abs(wrap(_Q.yaw - gameYaw)) ? 1 : -1, fallback: true };
+}
+
+// Faut-il un plan pour ce lot d'événements ? mode 0 aucun, 1 sobre (coups décisifs), 2 complet (chaque attaque).
+// Renvoie { a, b, kind: 'intent' | 'hit' | 'impact' } ou null ; me = index du héros.
+export function fightCue(ev, mode, me) {
+  if (!(mode > 0) || !ev || !ev.length) return null;
+  let cue = null;
+  for (const e of ev) {
+    if ((e.t === 'death' && !e.late) || e.t === 'down' || e.t === 'behead' || e.t === 'sever') { const b = e.idx, a = e.by !== undefined && e.by >= 0 ? e.by : cue ? cue.a : -1; if (a >= 0 && a !== b) return { a, b, kind: 'impact' }; }
+    else if ((e.t === 'hit' || e.t === 'miss') && e.a >= 0 && e.d >= 0 && e.a !== e.d) { if (e.crit) cue = { a: e.a, b: e.d, kind: 'impact' }; else if (!cue && mode > 1) cue = { a: e.a, b: e.d, kind: 'hit', me: e.a === me }; }
+    else if (e.t === 'intent_ai' && e.kind === 'attack' && mode > 1 && !cue && e.a >= 0 && e.d >= 0) cue = { a: e.a, b: e.d, kind: 'intent' };
+  }
+  return cue;
+}
