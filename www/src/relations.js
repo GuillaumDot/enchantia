@@ -122,7 +122,8 @@ export function provoke(s, d, force = false) {
 // Appelé par combat.execAction à chaque attaque (touchée ou non) de a sur d : bête provoquée, habitant agressé.
 export function noteAttack(s, a, d) {
   if (sideOf(s, a) !== SIDE.PARTY || a === d) return 0;
-  const n = getNpc(s, d, O);
+  const n = getNpc(s, d, O), cb = s.combat;
+  if (cb && cb.out && cb.out.delete(d) && s.ext[d]) s.ext[d].calm = 0; // frapper qui s'est rendu : il se défend de nouveau (restraint.js)
   if (n.bitFlags & FL.BEAST) { aggress(s, d); return 0; }
   return sideOf(s, d, n) === SIDE.TOWN && !isFeud(s, d) ? provoke(s, d) : 0;
 }

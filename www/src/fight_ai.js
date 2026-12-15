@@ -9,6 +9,7 @@ import { squadPlan } from './squad.js';
 import { occupied } from './npc_path.js';
 import { isPrey } from './beast_mood.js';
 import { foes, inParty, sideOf, REL, SIDE } from './relations.js';
+import { RESTRAIN, restraintOf } from './restraint.js';
 
 const C = MATH_CAPS, FL = C.FLAGS, A = {}, B = {}, P = {}, OUT = C.BUBBLE_OUT_M / C.CELL_M;
 export const FIGHT = Object.freeze({ run: 6, limp: 4, alone: 0.7, heal: 0.4 }); // cases par tour en fuite (valide / blessé), seuils de PV
@@ -16,9 +17,9 @@ const D8 = [[1, 0], [-1, 0], [0, 1], [0, -1], [1, 1], [-1, 1], [1, -1], [-1, -1]
 const cheb = (a, b) => Math.max(Math.abs(a.gridX - b.gridX), Math.abs(a.gridY - b.gridY));
 const alive = (s, i) => i >= 0 && (getNpc(s, i, B).bitFlags & FL.ALIVE) !== 0;
 
-function nearestFoe(s, idx, me) {
+function nearestFoe(s, idx, me) { // on ne frappe pas qui s'est rendu (cb.out)
   const cb = s.combat; let best = -1, bd = 1e9;
-  for (let k = 0; k < cb.n; k++) { const t = cb.slots[k]; if (t === idx || !alive(s, t) || !foes(s, idx, t)) continue; const d = cheb(getNpc(s, t, B), me); if (d < bd) { bd = d; best = t; } }
+  for (let k = 0; k < cb.n; k++) { const t = cb.slots[k]; if (t === idx || !alive(s, t) || !foes(s, idx, t) || (cb.out && cb.out.has(t))) continue; const d = cheb(getNpc(s, t, B), me); if (d < bd) { bd = d; best = t; } }
   return best;
 }
 
@@ -35,7 +36,8 @@ export function fightPlan(s, idx) {
   if (idx === s.playerIdx) return null;
   if (cb.out && cb.out.has(idx)) return { target: -1, run: FIGHT.limp, n: 0 }; // il a renoncé : il s'éloigne
   const n = getNpc(s, idx, A), e = s.ext[idx] || (s.ext[idx] = { perks: [], traits: [], inv: {}, gear: { weapon: 'fists', armor: null }, spells: {}, points: 0 });
-  const low = n.hp / Math.max(1, n.maxHp);
+  const low = n.hp / Math.max(1, n.maxHp), t0 = low >= RESTRAIN.serious ? nearestFoe(s, idx, n) : -1, R = t0 >= 0 ? restraintOf(s, idx, t0) : null; // le plus fort retient ses coups (restraint.js)
+  if (R) return R.k === 'leave' ? { target: -1, run: FIGHT.limp, n: 0 } : { target: t0, stance: R.k, n: 0 };
   if (n.bitFlags & FL.BEAST) {
     if (e.boss || e.tamed) return null;
     if (e.kind || isPrey(n, e)) return { target: -1, run: low < 0.6 ? FIGHT.limp : FIGHT.run, n: 0 }; // gibier, bétail : la fuite
@@ -98,6 +100,7 @@ export function approach(s, idx, t, leash = 0) {
 // Une action du plan : 'attack' | 'move' | 'heal' | 'done'.
 fightPlan.step = function (s, idx, plan) {
   if (plan.run) return runStep(s, idx, plan);
+  if (plan.stance) return stanceStep(s, idx, plan);
   if (plan.heal !== undefined) { const t = plan.heal; plan.heal = undefined; if (execAction(s, idx, { kind: 'heal', targetIdx: t }).ok) { s.events.push({ t: 'ally_heal', idx, of: t, tick: s.tick }); return 'heal'; } }
   if (plan.detour && alive(s, plan.target)) { // il contourne un obstacle : il garde son chemin (sinon aller-retour au pied du mur)
     if (execAction(s, idx, { kind: 'attack', targetIdx: plan.target, part: 0 }).ok) return 'attack';
@@ -118,3 +121,18 @@ fightPlan.idle = function (s, idx, acted, target) {
   (cb.out || (cb.out = new Set())).add(idx); rout(s, idx, s.ext[idx] || (s.ext[idx] = { perks: [], traits: [], inv: {}, gear: { weapon: 'fists', armor: null }, spells: {}, points: 0 }), 0);
   return true;
 };
+
+// Un geste de retenue : raisonner (épargner), narguer puis pousser (se moquer), un tour du Cercle (se jouer), fausse charge et coup de patte
+// sans griffes (intimider) ; au contact, il lève sa garde, et celui qui épargne recule d'un pas plutôt que de frapper.
+function stanceStep(s, idx, plan) {
+  const t = plan.target; if (!alive(s, t)) return 'done';
+  const k = plan.stance, d = cheb(getNpc(s, idx, A), getNpc(s, t, B)), act = (kind) => execAction(s, idx, kind === 'guard' ? { kind } : { kind, targetIdx: t }).ok;
+  if (!plan.said) { plan.said = 1; if (d <= RESTRAIN.voice && act(k === 'spare' ? 'reason' : k === 'mock' ? 'mock' : k === 'toy' ? 'trick' : 'bluff')) return 'attack'; }
+  if (k === 'toy' && !plan.m2) { plan.m2 = 1; if (d <= RESTRAIN.voice && act('mock')) return 'attack'; }
+  if ((k === 'mock' || k === 'bluff') && !plan.hit) {
+    if (d <= 1) { plan.hit = 1; if (act('shove')) return 'attack'; } else if (!plan.ch) { plan.ch = 1; if (approach(s, idx, t)) return 'move'; } // il vient le bousculer
+  }
+  if (d <= 1 && !plan.g) { plan.g = 1; if (act('guard')) return 'attack'; }
+  if (k === 'spare' && d <= 1 && !plan.back) { plan.back = 1; return runStep(s, idx, { run: 1, n: 0, bit: 1 }) === 'move' ? 'move' : 'done'; } // il esquive
+  return 'done';
+}

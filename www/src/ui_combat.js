@@ -6,7 +6,7 @@ import { foes } from './relations.js';
 import { faceOf, reactState } from './combat_react.js';
 import { isDown } from './combat_body.js';
 import { bodyLine } from './combat_fx.js';
-import { npcRole } from './npc_look.js'; import { beastName } from './herd.js';
+import { talkLine, talkBark } from './restraint_fx.js'; import { npcRole } from './npc_look.js'; import { beastName } from './herd.js';
 
 const N = {}, M = {}, _v = new THREE.Vector3(), MAX = 16, FACE = [[0, 1], [1, 1], [1, 0], [1, -1], [0, -1], [-1, -1], [-1, 0], [-1, 1]];
 const ROLE = { bandit: 'Bandit', raider_bow: 'Archer pillard', cultist: 'Cultiste', warlord: 'Chef de guerre', guard: 'Garde', scout: 'Éclaireur', scholar: 'Érudit',
@@ -116,11 +116,11 @@ export function combatBanner(app, e) {
 }
 
 function line(s, e) {
-  const A = (i) => combatName(s, i), me = (i) => i === s.playerIdx;
-  if (e.t === 'hit') return [me(e.a) ? 'me' : side(s, e.a), `${A(e.a)} ${me(e.a) ? 'touchez' : 'touche'} ${me(e.d) ? 'vous' : A(e.d)}${PART[e.part] || ''} : ${e.dmg}${e.crit ? ' — CRITIQUE' : ''}`];
-  if (e.t === 'miss') return ['dim', `${A(e.a)} ${me(e.a) ? 'ratez' : 'rate'} ${me(e.d) ? 'vous' : A(e.d)}`];
+  const A = (i) => combatName(s, i), me = (i) => i === s.playerIdx, vs = (a, d, you, he) => (me(a) ? `${A(a)} ${you} ${A(d)}` : me(d) ? `${A(a)} vous ${he}` : `${A(a)} ${he} ${A(d)}`); // « le loup vous touche »
+  if (e.t === 'hit') return [me(e.a) ? 'me' : side(s, e.a), `${vs(e.a, e.d, 'touchez', 'touche')}${PART[e.part] || ''} : ${e.dmg}${e.crit ? ' — CRITIQUE' : ''}`];
+  if (e.t === 'miss') return ['dim', vs(e.a, e.d, 'ratez', 'rate')];
   if (e.t === 'block') return [me(e.d) ? 'me' : 'dim', `${e.by === 'shield' ? (me(e.d) ? 'Votre bouclier pare' : `Le bouclier (${A(e.d)}) pare`) : me(e.d) ? 'Votre casque amortit' : `Le casque (${A(e.d)}) amortit`} : −${e.saved}`];
-  if (e.t === 'shove') return [me(e.a) ? 'me' : side(s, e.a), e.ok ? `${A(e.a)} ${me(e.a) ? 'poussez' : 'pousse'} ${me(e.d) ? 'vous' : A(e.d)}${INTO[e.into] || ''}` : `${A(e.d)} ${me(e.d) ? 'tenez' : 'tient'} bon face à la poussée`];
+  if (e.t === 'shove') return [me(e.a) ? 'me' : side(s, e.a), e.ok ? `${vs(e.a, e.d, 'poussez', 'pousse')}${INTO[e.into] || ''}` : `${A(e.d)} ${me(e.d) ? 'tenez' : 'tient'} bon face à la poussée`];
   if (e.t === 'guard') return [me(e.idx) ? 'me' : 'dim', `${A(e.idx)} ${me(e.idx) ? 'levez' : 'lève'} ${me(e.idx) ? 'votre' : 'sa'} garde`];
   if (e.t === 'throw') return [me(e.a) ? 'me' : side(s, e.a), `${A(e.a)} ${me(e.a) ? 'lancez' : 'lance'} une pierre sur ${me(e.d) ? 'vous' : A(e.d)}`];
   if (e.t === 'stagger') return ['dim', `${A(e.idx)} ${me(e.idx) ? 'êtes déséquilibré' : 'est déséquilibré'} : −${e.ap} PA`];
@@ -128,13 +128,14 @@ function line(s, e) {
   if (e.t === 'care') return ['dim', `${A(e.a)} ${e.k === 'heal' ? 'panse ses plaies' : 'se pose un garrot'}`];
   if (e.t === 'death') return ['dead', e.late ? (me(e.idx) ? 'Personne ne vous a relevé.' : `${A(e.idx)} ne se relèvera pas.`) : me(e.idx) ? 'Vous tombez.' : `${A(e.idx)} est mort.`];
   if (e.t === 'sever') return ['dead', `${A(e.idx)} perd ${LIMB[e.limb] || 'un membre'} !`];
-  if (e.t === 'intent_ai') return ['foe', `${A(e.a)} ${e.kind === 'attack' ? 'attaque' : 's\'approche de'} ${me(e.d) ? 'vous' : A(e.d)}${e.kind === 'attack' ? ` (${e.hit}%)` : ''}`];
-  return bodyLine(s, e, A, me); // blessures, réactions, sol : combat_fx.js
+  if (e.t === 'intent_ai') return ['foe', `${A(e.a)} ${e.kind === 'attack' ? 'attaque' : e.kind === 'parley' ? 'retient ses coups contre' : 's\'approche de'} ${me(e.d) ? 'vous' : A(e.d)}${e.kind === 'attack' ? ` (${e.hit}%)` : ''}`];
+  return talkLine(s, e, A, me) || bodyLine(s, e, A, me); // blessures, réactions, sol : combat_fx.js
 }
 
 export function combatLog(app, e) {
   const U = ui(app); if (!U) return false; const s = app.state;
-  if (e.t === 'intent_ai') { U.intent = e; U.tag.textContent = e.kind === 'attack' ? `⚔ ${e.hit}% → ${combatName(s, e.d)}` : `➜ ${combatName(s, e.d)}`; }
+  if (e.t === 'intent_ai') { U.intent = e; U.tag.textContent = e.kind === 'attack' ? `⚔ ${e.hit}% → ${combatName(s, e.d)}` : e.kind === 'parley' ? `🗨 → ${combatName(s, e.d)}` : `➜ ${combatName(s, e.d)}`; }
+  talkBark(app, e, (i) => app.ctx.entityMeshes.get(i + 1)); // le plus fort qui raisonne ou nargue : sa réplique au-dessus de sa tête (restraint_fx.js)
   if (!s.combat && e.t !== 'death') return false;
   const l = line(s, e); if (!l) return false;
   el('div', 'cbt-l ' + l[0], U.log, l[1]); U.logT.push(6);
