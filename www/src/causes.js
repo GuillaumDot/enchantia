@@ -1,0 +1,147 @@
+// www/src/causes.js — Registre des raisons d'être (pur, 0 DOM/Three/aléa). Plus rien de sauvage n'est là « parce que » : chaque harde,
+// meute, ours, monstre, bande de brigands, camp de chasseurs ou ermite est un groupe (ext.grp) qui a une fiche sauvegardée dans
+// s.w.cz.g[grp] : k nature · st ce qu'il fait · d depuis quel jour · f jours de famine (bêtes) ou vivres en réserve (humains) ·
+// t cible ['g' harde | 't' bourg | 'r' route, id] · o origine d'une bande [raison, bourg] · c bourse · a méfaits récents [jour, nombre]
+// · q jours de calme (ermite). Les règles (food_chain, wild_fate, outlaws, retreats) font vivre ces fiches ; ici on les LIT :
+//   causesOf(s) -> fiches lisibles · causeOf(s, idx) -> celle d'un être · townPlight(s, bourg) / roadPeril(s, route) -> ce qui pèse
+//   sur un lieu · causeLine(c) -> la phrase. Tout changement notable émet { t: 'cause', k, g, kind, ... } (note()) : c'est de ces
+// faits que naissent les quêtes, qui deviennent des aides à ce qui se passe vraiment dans le monde.
+import { MATH_CAPS } from './data_world.js';
+import { getNpc } from './state.js';
+import { SETTLEMENTS, ROADS } from './settlement.js';
+import { SITES } from './settle_sites.js';
+import { worldOf } from './climate.js';
+
+const FL = MATH_CAPS.FLAGS, N = {}, P = {}, NEAR = MATH_CAPS.NEAR_M / MATH_CAPS.CELL_M + 6, WILD = ['wolf', 'boar', 'bear', 'stag'];
+export const CAUSE = Object.freeze({ window: 7, serious: 3, grave: 5, base: 1000, site: 900 }); // fenêtre des méfaits (jours), seuils de gravité, premiers numéros de groupe
+export const CAUSE_KINDS = Object.freeze(['herd', 'pack', 'bear', 'apex', 'band', 'camp', 'hermit']);
+const TOWNS = SETTLEMENTS.filter((t) => t.r > 0), BY_KEY = Object.fromEntries(SETTLEMENTS.map((t) => [t.key, t]));
+const PLACES = [...TOWNS, ...SITES];
+
+// Le monde raisonne-t-il par causes ? (monde neuf ou repris passé par installCauses ; faux dans les mondes d'essai nus)
+export const causesOn = (s) => !!(s.w && s.w.cz);
+export function registry(s) { const W = worldOf(s); return W.cz || (W.cz = { n: CAUSE.base, h: s.day * 24 + Math.floor(s.minute / 60), d: s.day, g: {} }); }
+export const recOf = (s, gid) => (s.w && s.w.cz && s.w.cz.g[gid]) || null;
+
+// Index vivant des groupes (transitoire, refait une fois par heure de jeu, ou tout de suite si fresh) :
+// G : grp -> { id, ids, n têtes, ad adultes, lead, x, y (tanière ou camp), hun faim moyenne, sp espèce, near (dans la bulle du héros),
+// farm (bourg du troupeau), host, hum } ; stock : bourg -> têtes de bétail vivantes.
+export function groupsOf(s, fresh = false) {
+  const at = s.day * 24 + Math.floor(s.minute / 60); let I = s.czi;
+  if (I && I.at === at && !fresh) return I;
+  I = s.czi = { at, G: new Map(), stock: {} };
+  const p = s.playerIdx >= 0 ? getNpc(s, s.playerIdx, P) : null;
+  for (let i = 0; i < s.npcCount; i++) {
+    const e = s.ext[i]; if (!e || e.grp === undefined || e.tamed || e.follow) continue;
+    const n = getNpc(s, i, N), f = n.bitFlags; if (!(f & FL.ALIVE)) continue;
+    let g = I.G.get(e.grp);
+    if (!g) I.G.set(e.grp, g = { id: e.grp, ids: [], n: 0, ad: 0, lead: -1, x: 0, y: 0, hun: 0, sp: '', near: false, farm: e.farm, host: false, hum: !(f & FL.BEAST) });
+    g.ids.push(i); g.n++; g.hun += n.hunger;
+    if (f & FL.BEAST ? (n.stage | 0) >= 1 || !!e.kind : (n.ageLife & 7) >= 3) g.ad++;
+    if (g.lead < 0 || (!(e.lead >= 0) && s.ext[g.lead].lead >= 0)) g.lead = i; // le chef : celui qui ne suit personne
+    if (f & FL.HOSTILE) g.host = true;
+    if (p && Math.abs(n.gridX - p.gridX) <= NEAR && Math.abs(n.gridY - p.gridY) <= NEAR) g.near = true;
+  }
+  for (const g of I.G.values()) {
+    const e = s.ext[g.lead], n = getNpc(s, g.lead, N), c = e.den || e.home || [n.gridX, n.gridY];
+    g.x = c[0]; g.y = c[1]; g.hun = Math.round(g.hun / g.n);
+    g.sp = g.hum ? (g.host ? 'bandit' : e.hermit ? 'mage' : 'folk') : e.kind || WILD[n.beastVar & 3];
+    if (g.farm !== undefined) I.stock[g.farm] = (I.stock[g.farm] | 0) + g.n;
+  }
+  return I;
+}
+
+// Un fait du monde sauvage (k : kill, raid, starve, move, born, split, merge, gone, rob, racket, join, quit, den, wake, fence, chief).
+// harm : il compte comme méfait dans la fenêtre de CAUSE.window jours (gravité lue par townPlight / roadPeril).
+export function note(s, k, gid, o = {}, harm = 0) {
+  const r = recOf(s, gid);
+  if (r && harm) r.a = r.a && s.day - r.a[0] <= CAUSE.window ? [s.day, r.a[1] + harm] : [s.day, harm];
+  const ev = { t: 'cause', k, g: gid, kind: r ? r.k : '', day: s.day, tick: s.tick, ...o };
+  s.events.push(ev); return ev;
+}
+// Change ce que fait le groupe (st) et, s'il y a lieu, sa cible ; la date ne bouge que si l'état change.
+export function setState(s, gid, st, t) {
+  const r = recOf(s, gid); if (!r) return null;
+  if (r.st !== st) { r.st = st; r.d = s.day; }
+  if (t !== undefined) { if (t) r.t = t; else delete r.t; }
+  return r;
+}
+
+// « de Brumeval », « des Cendres », « du Repaire des Écorcheurs » ; « à », « aux », « au » de même.
+const ART = [[/^Les /, 'des ', 'aux ', 4], [/^Le /, 'du ', 'au ', 3], [/^(Carrefour|Fort|Repaire|Camp|Relais|Cercle|Pavillon|Champ)\b/, 'du ', 'au ', 0],
+  [/^(Autel|Ermitage)\b/, 'de l\'', 'à l\'', 0], [/^(Mine|Tour)\b/, 'de la ', 'à la ', 0], [/^(Cabanes|Ruines)\b/, 'des ', 'aux ', 0]];
+const art = (name, k) => { for (const a of ART) if (a[0].test(name)) return a[k] + name.slice(a[3]); return (k === 1 ? 'de ' : 'à ') + name; };
+export const placeOf = (name) => art(name, 1);
+export const placeTo = (name) => art(name, 2);
+const DIR = ['à l\'est', 'au sud-est', 'au sud', 'au sud-ouest', 'à l\'ouest', 'au nord-ouest', 'au nord', 'au nord-est']; // nord = -y, comme la boussole
+// Où est-ce, dit pour un joueur : « au nord de Brumeval », « aux abords des Cendres », « au Repaire des Écorcheurs ».
+export function whereIs(x, y) {
+  let T = null, bd = 1e9;
+  for (const t of PLACES) { const d = Math.hypot(t.x - x, t.y - y) - t.r * (t.id >= 100 ? 1 : 0.5); if (d < bd) { bd = d; T = t; } }
+  if (!T) return { id: -1, text: 'dans la campagne' };
+  const d = Math.hypot(T.x - x, T.y - y);
+  if (d <= T.r + 2 && T.id >= 100) return { id: T.id, text: placeTo(T.name) };
+  if (d <= T.r + 14) return { id: T.id, text: 'aux abords ' + placeOf(T.name) };
+  return { id: T.id, text: DIR[((Math.round(Math.atan2(y - T.y, x - T.x) / (Math.PI / 4)) % 8) + 8) % 8] + ' ' + placeOf(T.name) };
+}
+export const roadName = (r) => { const R = ROADS[r]; return R ? `la route ${placeOf(BY_KEY[R.a].name)} ${placeTo(BY_KEY[R.b].name)}` : 'la route'; };
+const townName = (id) => (SETTLEMENTS[id] || SITES[id - 100] || { name: 'le bourg' }).name;
+
+const WHO = { // [un seul, plusieurs (n)]
+  stag: ['Un cerf isolé', (n) => `Une harde de ${n} cerfs`], boar: ['Un sanglier solitaire', (n) => `Une compagnie de ${n} sangliers`], wolf: ['Un loup solitaire', (n) => `Une meute de ${n} loups`],
+  bear: ['Un ours', (n) => `${n} ours`], wyrm: ['Le wyrm', () => 'Le wyrm'], eel: ['Le serpent géant', () => 'Le serpent géant'], bandit: ['Un brigand isolé', (n) => `Une bande de ${n} brigands`],
+  folk: ['Un chasseur', (n) => `${n} chasseurs`], mage: ['Un mage ermite', (n) => `${n} ermites`] };
+const PREY = { stag: 'les cerfs', boar: 'les sangliers', wolf: 'les loups' };
+const ORIGIN = { ruin: (t) => `des paysans ${placeOf(t)} ruinés par la disette`, desert: (t) => `des déserteurs de la garde ${placeOf(t)}`, banned: (t) => `des bannis ${placeOf(t)}`, hunger: (t) => `des affamés ${placeOf(t)}` };
+const many = (n, one, more) => `${n} ${n > 1 ? more : one}`;
+const DOING = {
+  herd: { graze: () => 'pâture là où l\'herbe et l\'eau la retiennent', roam: () => 'a fui ses prédateurs et cherche une autre pâture', starve: () => 'maigrit sous la neige' },
+  pack: { hunt: (c) => `chasse ${PREY[c.preySp] || 'le gibier'} de son territoire`, raid: (c) => `affamée, s'en prend au bétail ${placeOf(townName(c.town))}${c.toll ? ` : ${many(c.toll, 'bête prise', 'bêtes prises')} en ${CAUSE.window} jours` : ''}`,
+    starve: () => 'meurt de faim : plus de gibier à sa portée', roam: () => 'a changé de territoire pour suivre le gibier', '': () => 'tient son territoire' },
+  bear: { forage: () => 'vit de baies, de racines et de poisson', den: () => 'hiberne dans son antre', raid: (c) => `affamé, descend sur les ruchers et le bétail ${placeOf(townName(c.town))}`, hunt: () => 'chasse les jeunes sangliers', starve: () => 'ne trouve plus de quoi vivre' },
+  apex: { den: () => 'digère dans son antre', raid: (c) => `se nourrit du bétail ${placeOf(townName(c.town))}${c.toll ? ` : ${many(c.toll, 'bête enlevée', 'bêtes enlevées')} en ${CAUSE.window} jours` : ''}`, hunt: () => 'se nourrit du gros gibier', starve: () => 'ne trouve plus de proie : il changera de terrain de chasse', roam: () => 'a changé de terrain de chasse' },
+  band: { ambush: (c) => `rançonne ${roadName(c.road)}${c.toll ? ` : ${many(c.toll, 'attelage dépouillé', 'attelages dépouillés')} en ${CAUSE.window} jours` : ''}`, racket: (c) => `vit sur le dos ${placeOf(townName(c.town))}${c.toll ? ` : ${many(c.toll, 'rapine', 'rapines')} en ${CAUSE.window} jours` : ''}`,
+    hide: () => 'se terre, le ventre vide : plus rien à prendre à sa portée', roam: () => 'a levé le camp pour une route plus passante' },
+  camp: { hunt: () => 'campent là où passe le gibier', starve: () => 'n\'ont plus de gibier : ils lèveront le camp', roam: () => 'ont suivi le gibier' },
+  hermit: { train: (c) => `vit à l'écart de tout pour s'exercer en paix${c.quiet ? ` : ${many(c.quiet, 'jour', 'jours')} de calme` : ''}`, roam: () => 'a été dérangé : il a cherché un coin plus tranquille', trade: () => 'est descendu troquer ses simples contre du pain' }
+};
+
+// La phrase d'une fiche : qui, où, ce qu'il fait et pourquoi. C'est elle qu'un crieur, un villageois ou le Livre peut dire telle quelle.
+export function causeLine(c) {
+  const w = WHO[c.sp] || WHO.folk, who = c.n > 1 ? w[1](c.n) : w[0], D = DOING[c.kind] || {}, f = D[c.doing] || D[''] || (() => '');
+  const what = f(c), from = c.origin && ORIGIN[c.origin.why] ? ` Ce sont ${ORIGIN[c.origin.why](townName(c.origin.town))}.` : '';
+  return `${who}, ${c.where}${what ? ', ' + what : ''}.${from}`;
+}
+
+const WHY = { herd: 'graze', pack: 'prey', bear: 'forage', apex: 'feed', band: 'loot', camp: 'game', hermit: 'quiet' };
+function sheet(s, g, r, I) {
+  const w = whereIs(g.x, g.y), t = r.t, fresh = r.a && s.day - r.a[0] <= CAUSE.window;
+  const c = { id: g.id, kind: r.k, sp: g.sp, n: g.n, x: g.x, y: g.y, near: w.id, where: w.text, since: r.d | 0, why: WHY[r.k], doing: r.st || '', town: -1, road: -1, prey: -1, preySp: '',
+    toll: fresh ? r.a[1] : 0, harm: 0, quiet: r.q | 0, food: r.k === 'band' || r.k === 'camp' ? Math.round(r.f || 0) : -1, purse: Math.round(r.c || 0), famine: r.k === 'band' || r.k === 'camp' ? r.h | 0 : r.f | 0 };
+  if (t) { if (t[0] === 't') c.town = t[1]; else if (t[0] === 'r') c.road = t[1]; else { c.prey = t[1]; const q = I.G.get(t[1]); c.preySp = q ? q.sp : ''; } }
+  c.harm = c.toll >= CAUSE.grave ? 3 : c.toll >= CAUSE.serious ? 2 : c.toll > 0 ? 1 : 0;
+  if (r.o) c.origin = { why: r.o[0], town: r.o[1] };
+  c.line = causeLine(c);
+  return c;
+}
+
+// Toutes les raisons d'être du monde, lisibles : [{ id (ext.grp), kind, sp, n, x, y, near (lieu le plus proche), where, since (jour),
+// why, doing, town / road / prey (cible, -1 sinon), toll (méfaits en 7 jours), harm 0..3, origin, food, purse, famine, quiet, line }].
+export function causesOf(s, kind) {
+  if (!causesOn(s)) return [];
+  const I = groupsOf(s), R = s.w.cz.g, out = [];
+  for (const g of I.G.values()) { const r = R[g.id]; if (r && (!kind || r.k === kind)) out.push(sheet(s, g, r, I)); }
+  return out.sort((a, b) => b.harm - a.harm || a.id - b.id);
+}
+// La raison d'être de l'être idx (sa meute, sa bande…), ou null (habitant d'un bourg, bétail, bête apprivoisée).
+export function causeOf(s, idx) {
+  const e = s.ext[idx]; if (!e || e.grp === undefined || !causesOn(s)) return null;
+  const I = groupsOf(s), g = I.G.get(e.grp), r = s.w.cz.g[e.grp];
+  return g && r ? sheet(s, g, r, I) : null;
+}
+// Ce qui pèse sur le bourg id, du plus grave au moins grave : meute qui décime le bétail, monstre, bande qui vit sur son dos.
+export const townPlight = (s, id) => causesOf(s).filter((c) => c.town === id && (c.harm > 0 || c.doing === 'raid' || c.doing === 'racket'));
+// Ce qui menace la route r (index de ROADS) : les bandes qui la rançonnent.
+export const roadPeril = (s, r) => causesOf(s, 'band').filter((c) => c.road === r);
+// Ce qu'on en dit au bourg : une phrase par menace ('' si tout va bien).
+townPlight.say = (s, id) => townPlight(s, id).map((c) => c.line).join(' ');
