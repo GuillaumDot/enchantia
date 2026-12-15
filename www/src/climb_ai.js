@@ -132,8 +132,10 @@ function bringDown(s, i) { // un combat s'ouvre : au sol. Sur un appui on se lai
 // Écoute des événements du cœur (s.taps) : coups reçus en l'air, combats, méfaits du héros, piste pour les recrues.
 export function feedClimb(s, ev) {
   if (!s.up || !ev.length) return 0;
-  const hero = s.playerIdx; let k = 0;
+  const hero = s.playerIdx, U = up(s), fx = U.fx || (U.fx = []); let k = 0;
   for (const e of ev) {
+    if (e.t.charCodeAt(0) === 99 ? e.t.startsWith('climb') : e.t.startsWith('fly')) { fx.push(e); if (fx.length > 32) fx.shift(); } // pour l'image et le son (climb_fx.js)
+    if (e.t === 'climb_fall' && e.idx === hero && e.dmg > 0) s.events.push({ t: 'shake', k: Math.min(0.5, 0.1 + e.dmg / 60) }, { t: 'haptic', style: 'heavy' });
     if (e.t === 'hit' || e.t === 'pain') {
       const i = e.t === 'hit' ? e.d : e.idx, c = aloft(s, i); if (!c || e.why === 'fall') continue;
       const part = e.dmg / Math.max(1, getNpc(s, i, N).maxHp);

@@ -66,6 +66,8 @@ export function breathOf(s, i, n = getNpc(s, i, N)) {
 
 // Souffle qu'il lui reste : on le refait au sol (CLIMB.rest pas pour tout retrouver).
 function windNow(s, i, max) { const w = up(s).wind[i]; return w ? Math.min(max, w[0] + ((s.tick - w[1]) * max) / CLIMB.rest) : max; }
+// Pour la jauge : { st, max } de i, en l'air comme au sol.
+export function breathNow(s, i) { const c = aloft(s, i); if (c && c.ph !== 'fly') return { st: Math.max(0, c.st), max: c.max }; const max = breathOf(s, i); return { st: windNow(s, i, max), max }; }
 const sky = (s, o) => { const k = frozen(s) ? CLIMB.ice : s.weather === 2 || s.weather === 3 ? CLIMB.rain : 1; return o.k === 'tree' || o.k === 'dead' ? 1 + (k - 1) * 0.4 : k; }; // paroi mouillée ou gelée ; le feuillage abrite
 // Poids de tous ceux qui se tiennent sur la prise (x, y), sauf skip.
 function weightOn(s, x, y, skip) { let kg = 0; const on = up(s).on; for (const k in on) if (+k !== skip && on[k].x === x && on[k].y === y && on[k].ph !== 'fly') kg += on[k].kg; return kg; }
@@ -151,6 +153,7 @@ export function stepClimb(s) {
       if (c.st <= 0) { fallFrom(s, i, c.h, 'spent'); continue; }
       if (c.h >= c.top - 1e-6) arrive(s, i, c);
     } else if (c.ph === 'down') {
+      if (c.wait > 0) { c.wait--; continue; }
       const d = Math.min(c.v * CLIMB.down * DT, c.h); c.h -= d; c.st -= d * c.grip * CLIMB.downCost;
       if (c.st <= 0 && c.h > CLIMB.safe) { fallFrom(s, i, c.h, 'spent'); continue; }
       if (c.h <= 1e-6) {
@@ -173,7 +176,7 @@ export function climbOver(s, i, dx, dy) {
     if (!o) {
       if ((qx === c.x0 && qy === c.y0) || s.blocked(qx, qy) || occupantAt(s, qx, qy, i) >= 0) return false;
       const from = [c.x0, c.y0]; setNpc(s, i, { gridX: qx, gridY: qy });
-      c.x0 = qx; c.y0 = qy; c.x = x; c.y = y; c.top = c.h = top; c.ph = 'down';
+      c.x0 = qx; c.y0 = qy; c.x = x; c.y = y; c.top = c.h = top; c.ph = 'down'; c.wait = 4 + k * 8; // le temps de passer le faîte
       s.events.push({ t: 'climb_over', idx: i, k: c.k, town: c.town, room: c.room, from, to: [qx, qy], tick: s.tick });
       return true;
     }
