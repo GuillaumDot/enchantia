@@ -4,31 +4,33 @@
 // Déterministe et indépendant de la graine du monde : les lieux (LOCATIONS) gardent des coordonnées fixes.
 // Le monde entier est habité : Z1 vallées (Brumeval), Z2 forêts (Sylve-Haute, Les Ruchers), Z3 marais et marches (Tourbe-Noire,
 // Havre-Gris, Bois-Joli, Fort Gardebrume), Z4 montagne (Rochefer). style = architecture, shops = échoppes, feat = settle_feat.js.
-import { TC as T0, hf, put, at, cellAt, cellKey as K, disk, freeRect } from './settle_grid.js';
+import { TC as T0, hf, put, at, cellAt, cellKey as K, disk, freeRect, plant } from './settle_grid.js';
 import { dressTown } from './settle_dress.js';
 import { layoutSites } from './settle_sites.js';
 import { layoutFeats } from './settle_feat.js';
+import { planTown, posterns } from './settle_plan.js';
+import { urbanDress } from './settle_urban.js';
 export const TC = T0;
 const DEFS = [ // x, y, r en cases (1 case = 2 m) ; o = écarts au gabarit KIND du type de bourg
-  { key: 'brumeval', name: 'Brumeval', kind: 'city', x: 58, y: 50, r: 15, locs: ['market', 'temple', 'tavern', 'smithy', 'barracks', 'prison', 'bathhouse'], feat: ['orchard', 'pasture', 'pond'] },
-  { key: 'moulin', name: 'Gué-du-Moulin', kind: 'village', x: 24, y: 100, r: 9, locs: ['mill', 'herbalist', 'stable'], feat: ['pond', 'orchard'] },
-  { key: 'saules', name: 'Port-aux-Saules', kind: 'village', x: 126, y: 78, r: 9, locs: ['tavern_port', 'black_market'], feat: ['harbor', 'pasture'] },
+  { key: 'brumeval', name: 'Brumeval', kind: 'city', x: 58, y: 50, r: 24, locs: ['market', 'temple', 'tavern', 'smithy', 'barracks', 'prison', 'bathhouse'], feat: ['orchard', 'pasture', 'pond'] },
+  { key: 'moulin', name: 'Gué-du-Moulin', kind: 'village', x: 24, y: 100, r: 11, locs: ['mill', 'herbalist', 'stable'], feat: ['pond', 'orchard'] },
+  { key: 'saules', name: 'Port-aux-Saules', kind: 'town', x: 126, y: 78, r: 16, style: 'wood', locs: ['tavern_port', 'black_market'], feat: ['harbor', 'pasture'] },
   { key: 'cendres', name: 'Les Cendres', kind: 'hamlet', x: 108, y: 18, r: 6, locs: ['cemetery'], feat: ['pasture'] },
   { key: 'carrefour', name: 'Carrefour des Pendus', kind: 'cross', x: 16, y: 22, r: 0, locs: [] },
-  { key: 'sylve', name: 'Sylve-Haute', kind: 'village', x: -62, y: -58, r: 8, zone: 2, style: 'wood', shops: ['tavern', 'stable'], feat: ['lumber', 'watch', 'pond'], o: { farms: 1 } },
+  { key: 'sylve', name: 'Sylve-Haute', kind: 'village', x: -62, y: -58, r: 11, zone: 2, style: 'wood', shops: ['tavern', 'stable'], feat: ['lumber', 'watch', 'pond'], o: { farms: 1 } },
   { key: 'tourbe', name: 'Tourbe-Noire', kind: 'hamlet', x: -150, y: 104, r: 7, zone: 3, style: 'stilt', shops: ['herbalist'], feat: ['stilts', 'dock'], o: { farms: 1, streets: 4 } },
-  { key: 'rochefer', name: 'Rochefer', kind: 'village', x: -208, y: -200, r: 9, zone: 4, style: 'stone', shops: ['smithy', 'barracks', 'tavern'], feat: ['mine', 'watch'], o: { farms: 1, wall: 1, step: 3.8, fence: 0 } },
+  { key: 'rochefer', name: 'Rochefer', kind: 'town', x: -208, y: -200, r: 16, zone: 4, style: 'stone', shops: ['smithy', 'barracks', 'tavern', 'temple'], feat: ['mine', 'watch'], o: { farms: 1 } },
   { key: 'gardebrume', name: 'Fort Gardebrume', kind: 'hamlet', x: 70, y: -170, r: 7, zone: 3, style: 'stone', shops: ['barracks', 'smithy'], feat: ['watch', 'pasture'], o: { farms: 1, wall: 1, streets: 4 } },
-  { key: 'havre', name: 'Havre-Gris', kind: 'village', x: 30, y: 196, r: 8, zone: 3, style: 'wood', shops: ['tavern', 'temple'], feat: ['harbor', 'dock', 'orchard'], o: { farms: 1 } },
+  { key: 'havre', name: 'Havre-Gris', kind: 'town', x: 30, y: 196, r: 16, zone: 3, style: 'wood', shops: ['tavern', 'temple', 'smithy'], feat: ['harbor', 'dock', 'orchard'], o: { farms: 2 } },
   { key: 'ruchers', name: 'Les Ruchers', kind: 'hamlet', x: -118, y: -8, r: 6, zone: 2, shops: ['herbalist'], feat: ['orchard', 'pasture', 'pond'], o: { farms: 2 } },
   { key: 'croix', name: 'Croix-des-Vents', kind: 'cross', x: -44, y: 30, r: 0, zone: 2, locs: [] },
   { key: 'boisjoli', name: 'Bois-Joli', kind: 'hamlet', x: 178, y: 160, r: 6, zone: 3, style: 'wood', shops: ['stable'], feat: ['lumber', 'pond'], o: { farms: 1 } }
 ];
 const LINKS = [[4, 0], [4, 1], [0, 2], [0, 3], [2, 3], [1, 0], [4, 11], [11, 5], [11, 10], [10, 6], [5, 7], [3, 8], [1, 9], [2, 12], [6, 9]];
-const KINDS = { // pr place, nb de rues, rangées de maisons, pas entre maisons, fermes, remparts, habitants
-  city: { pr: 4, streets: 6, rows: 2, step: 3.3, farms: 6, wall: 1, ring: 0.58 },
-  village: { pr: 2.6, streets: 4, rows: 1, step: 4.2, farms: 4, wall: 0, ring: 0, fence: 1 },
-  hamlet: { pr: 2, streets: 3, rows: 1, step: 4.6, farms: 2, wall: 0, ring: 0 },
+const KINDS = { // pr place, nb de rues, rangées de maisons, pas entre maisons, fermes, remparts ; plan : tracé en damier (settle_plan.js)
+  city: { pr: 4, farms: 6, wall: 1, plan: 1 }, town: { pr: 3, farms: 3, wall: 1, plan: 1 },
+  village: { pr: 3.2, streets: 4, rows: 1, step: 4, farms: 4, wall: 0, ring: 0, fence: 1 },
+  hamlet: { pr: 2.4, streets: 3, rows: 1, step: 4.6, farms: 2, wall: 0, ring: 0 },
   cross: { pr: 1.5, streets: 0, rows: 0, step: 9, farms: 0, wall: 0, ring: 0 }
 };
 const KIND = {}; for (const d of DEFS) KIND[d.key] = d.o ? { ...KINDS[d.kind], ...d.o } : KINDS[d.kind];
@@ -60,6 +62,8 @@ function curve(t, s, L) { // point de rue à l'abscisse u ∈ [0,1] : arc doux (
   return (u) => { const b = Math.sin(Math.PI * u) * s.bend; return [t.x + dx * L * u - dy * b, t.y + dy * L * u + dx * b]; };
 }
 
+const crowded = (t, x, y) => t.lots.some((l) => Math.hypot(l.x - x, l.y - y) < 3.8); // maisons tournées en biais : jamais deux toits qui se chevauchent
+
 function lotsAlong(t, pt, si, rank, from, to, len) { // maisons des deux côtés, face à la rue, 1 ou 2 rangées
   const k = KIND[t.key], lim = k.wall ? t.r - 1.2 : t.r + 0.6;
   for (let d = from; d <= to; d += k.step) {
@@ -68,16 +72,30 @@ function lotsAlong(t, pt, si, rank, from, to, len) { // maisons des deux côtés
       if (hf(t.id * 31 + si, Math.round(d * 10), side + row * 3) < (row ? 0.35 : 0.08)) continue; // dents creuses : jardins, venelles
       const nx = -ty / tl * side, ny = tx / tl * side, off = 2.5 + row * 3.3;
       const lx = Math.round(p[0] + nx * off), ly = Math.round(p[1] + ny * off);
-      if (Math.hypot(lx - t.x, ly - t.y) > lim || !freeRect(lx, ly, 1)) continue;
+      if (Math.hypot(lx - t.x, ly - t.y) > lim || !freeRect(lx, ly, 1) || crowded(t, lx, ly)) continue;
       for (let dy = -1; dy <= 1; dy++) for (let dx = -1; dx <= 1; dx++) put(lx + dx, ly + dy, TC.LOT);
       t.lots.push({ x: lx, y: ly, rot: Math.atan2(-nx, -ny), door: [Math.round(lx - nx * 2), Math.round(ly - ny * 2)], d: Math.hypot(lx - t.x, ly - t.y) / Math.max(1, t.r), rank, row, si, loc: null, kind: 'house' });
     }
   }
 }
 
+function doors(t) { // porte = case de rue la plus proche devant la façade (ancre PNJ, position des LOCATIONS)
+  for (const l of t.lots) {
+    const px = l.x + Math.sin(l.rot) * 2, py = l.y + Math.cos(l.rot) * 2; let bd = 1e9;
+    for (let dy = -3; dy <= 3; dy++) for (let dx = -3; dx <= 3; dx++) { const x = Math.round(px) + dx, y = Math.round(py) + dy, d = (x - px) ** 2 + (y - py) ** 2; if (at(x, y) >= TC.ROAD && d < bd) { bd = d; l.door = [x, y]; } }
+  }
+}
+
 function layout(t) {
-  const k = KIND[t.key], st = streetsOf(t);
-  disk(t.x, t.y, t.r + 1.5, TC.TOWN); if (t.kind === 'cross') disk(t.x, t.y, 2.5, TC.CLEAR);
+  const k = KIND[t.key];
+  disk(t.x, t.y, t.r + 1.5, TC.TOWN);
+  if (k.plan) { // ville close ou cité : tracé en damier, quartiers, mobilier urbain
+    const sp = planTown(t, LINKS.filter(([a, b]) => a === t.id || b === t.id).map(([a, b]) => ({ a: ang(t, SETTLEMENTS[a === t.id ? b : a]), to: a === t.id ? b : a })));
+    doors(t); dressTown(t, sp.sort((p, q) => p.a - q.a), k); urbanDress(t); return;
+  }
+  const st = streetsOf(t), gr = t.kind === 'cross' ? 0 : t.kind === 'village' ? 2 : 1; // arbres du commun, plantés avant le pavé
+  if (t.kind === 'cross') disk(t.x, t.y, 2.5, TC.CLEAR);
+  t.green = []; for (let i = 0; i < gr; i++) { const a = hf(t.id, 5) * 6.28 + i * 2.6; if (plant(t.x + Math.cos(a) * (k.pr - 1.1), t.y + Math.sin(a) * (k.pr - 1.1))) t.green.push(a); }
   disk(t.x, t.y, k.pr, TC.PLAZA);
   if (k.wall) { // enceinte légèrement ondulée ; portes = routes qui la traversent ; tours régulières
     const n = Math.round(Math.PI * 2 * t.r / 2), ph = hf(t.id, 7) * 6.28;
@@ -99,18 +117,14 @@ function layout(t) {
   st.forEach((s, si) => lotsAlong(t, s.pt, si, s.rank, k.pr + 2.2, s.L - 1, s.L));
   if (k.ring) { const rr = t.r * k.ring, ring = (u) => { const a = u * Math.PI * 2; return [t.x + Math.cos(a) * (rr + Math.sin(a * 3 + t.id) * 0.8), t.y + Math.sin(a) * (rr + Math.sin(a * 3 + t.id) * 0.8)]; }; lotsAlong(t, ring, 9, 3, 0, Math.PI * 2 * rr, Math.PI * 2 * rr); }
   if (t.kind !== 'cross') infill(t, k);
-  for (const l of t.lots) { // porte = case de rue la plus proche devant la façade (ancre PNJ, position des LOCATIONS)
-    const px = l.x + Math.sin(l.rot) * 2, py = l.y + Math.cos(l.rot) * 2; let bd = 1e9;
-    for (let dy = -3; dy <= 3; dy++) for (let dx = -3; dx <= 3; dx++) { const x = Math.round(px) + dx, y = Math.round(py) + dy, d = (x - px) ** 2 + (y - py) ** 2; if (at(x, y) >= TC.ROAD && d < bd) { bd = d; l.door = [x, y]; } }
-  }
-  assign(t);
+  doors(t); assign(t);
   dressTown(t, st, k); // statut social, arrière-cours, fermes + chemins, mobilier, éclairage (settle_dress.js)
 }
 
 function infill(t, k) { // remplissage des îlots : toute parcelle libre qui touche une rue reçoit une maison tournée vers elle
   const lim = k.wall ? t.r - 1.2 : t.r * 0.8;
   for (let y = Math.ceil(t.y - lim); y <= t.y + lim; y++) for (let x = Math.ceil(t.x - lim); x <= t.x + lim; x++) {
-    if (Math.hypot(x - t.x, y - t.y) > lim || !freeRect(x, y, 1) || (!k.wall && hf(x, y, 17) < 0.45)) continue;
+    if (Math.hypot(x - t.x, y - t.y) > lim || !freeRect(x, y, 1) || (!k.wall && hf(x, y, 17) < 0.45) || crowded(t, x, y)) continue;
     let fx = 0, fy = 0, bd = 9;
     for (let dy = -3; dy <= 3; dy++) for (let dx = -3; dx <= 3; dx++) { const c = at(x + dx, y + dy), d = dx * dx + dy * dy; if ((c === TC.STREET || c === TC.PLAZA) && d < bd) { bd = d; fx = dx; fy = dy; } }
     if (bd > 8) continue;
@@ -140,7 +154,7 @@ function assign(t) { // fonction des bâtiments par quartier : temple au coeur, 
 }
 
 function road(a, b, wide) { // sinueuse : déplacement du point milieu (4 niveaux), départ/arrivée aux portes
-  const pa = a.kind === 'cross' ? [a.x, a.y] : a.gates.find((g) => Math.abs(g.a - ang(a, b)) < 1e-6) || { x: a.x, y: a.y }, pb = b.kind === 'cross' ? [b.x, b.y] : b.gates.find((g) => Math.abs(g.a - ang(b, a)) < 1e-6) || { x: b.x, y: b.y };
+  const pa = a.kind === 'cross' ? [a.x, a.y] : a.gates.find((g) => (g.to ? g.to.includes(b.id) : Math.abs(g.a - ang(a, b)) < 1e-6)) || { x: a.x, y: a.y }, pb = b.kind === 'cross' ? [b.x, b.y] : b.gates.find((g) => (g.to ? g.to.includes(a.id) : Math.abs(g.a - ang(b, a)) < 1e-6)) || { x: b.x, y: b.y };
   let pts = [[pa.x ?? pa[0], pa.y ?? pa[1]], [pb.x ?? pb[0], pb.y ?? pb[1]]];
   for (let lv = 0; lv < 4; lv++) {
     const nx = [pts[0]];
@@ -170,9 +184,10 @@ function road(a, b, wide) { // sinueuse : déplacement du point milieu (4 niveau
 }
 
 for (const t of SETTLEMENTS) layout(t);
-for (const [a, b] of LINKS) road(SETTLEMENTS[a], SETTLEMENTS[b], SETTLEMENTS[a].kind === 'city' || SETTLEMENTS[b].kind === 'city');
+for (const [a, b] of LINKS) road(SETTLEMENTS[a], SETTLEMENTS[b], KIND[SETTLEMENTS[a].key].plan || KIND[SETTLEMENTS[b].key].plan);
 layoutSites(SETTLEMENTS, ROADS); // auberge-relais, camps, autel, repaire (settle_sites.js)
 layoutFeats(SETTLEMENTS, KIND); // mares, port, vergers, pâtures, chantier de coupe, mine, tour de guet (settle_feat.js)
+for (const t of SETTLEMENTS) if (t.plan) posterns(t); // sentier qui traverse l'enceinte : poterne (settle_plan.js)
 
 export const LOC_POS = {}; // clé de lieu -> case devant la porte (accessible), lue par data_world LOCATIONS
 for (const t of SETTLEMENTS) {

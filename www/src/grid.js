@@ -4,12 +4,13 @@
 import { hash2D } from './state.js';
 import { sampleBiome, treeChance, BIOME } from './biome.js';
 import { townCell, TC } from './settlement.js';
+import { paved } from './settle_grid.js';
 import { townSolid } from './town_solid.js';
 import { featAt, featCode, FC } from './biome_feat.js';
 import { townWet } from './settle_feat.js';
 
 const CS = 32;
-const SURF = { GRASS: 0, DIRT: 1, ROAD: 2, ROCK: 3, WATER: 4, FARM: 5, ORE: 6, SNOW: 7, INTERIOR: 8 };
+const SURF = { GRASS: 0, DIRT: 1, ROAD: 2, ROCK: 3, WATER: 4, FARM: 5, ORE: 6, SNOW: 7, INTERIOR: 8, PAVE: 9 }; // PAVE : dalles des places et avenues (settle_grid.pave)
 const EL = { NONE: 0, WATER: 1, FIRE: 2, OIL: 3, POISON: 4, BLOOD: 5, STEAM: 6, GAS: 7 };
 
 function pack(surf, el, moist, cover, h, light, noise, flags, dur) {
@@ -29,7 +30,7 @@ function genCell(seed, x, y) {
   const ft = tc ? null : featAt(seed, x, y), fc = ft ? featCode(ft, x, y, featAt.d) : 0;
   const pool = (bi === BIOME.MARSH && b.r < 0.24) || (bi === BIOME.BOG && b.r < 0.36); // mares du marais, trous d'eau noire de la tourbière
   const wet = e < 0.2 || b.rv || (pool && b.c < 0.5 && !fc) || fc === FC.WATER; // une curiosité assèche les mares sous elle
-  if (road) { surf = SURF.ROAD; flags |= 4; if (wet || tw === 1) { cover = 3; h = 0; } } // couvert 3 = pont (gfx_town pose bridge_wood + garde-corps)
+  if (road) { surf = paved(x, y) ? SURF.PAVE : SURF.ROAD; flags |= 4; if (wet || tw === 1) { cover = 3; h = 0; } } // couvert 3 = pont (gfx_town pose bridge_wood + garde-corps)
   else if (tw === 1) { surf = SURF.WATER; h = 0; }
   else if (built) { // bourg aplani, sans arbres : parcelles en terre battue, champs labourés, remparts bloquants
     surf = tc === TC.FARM ? SURF.FARM : tc === TC.TOWN ? SURF.GRASS : SURF.DIRT;

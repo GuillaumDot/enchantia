@@ -13,7 +13,7 @@ const FL = MATH_CAPS.FLAGS;
 // Métier (indice CLASSES -> rôle npc_look) : 0 garde, 2 érudit, 3 prêtre, 4 forgeron, 5 fermier, 6 chasseur, 7 marchand/mendiant
 const JOB = { smithy: 4, temple: 3, barracks: 0, prison: 0, tavern: 7, tavern_port: 7, black_market: 7, mill: 5, herbalist: 3, stable: 6, bathhouse: 7, cemetery: 3 };
 const TRADES = [5, 4, 7, 5, 2, 6, 5, 3, 5];
-const CAP = { city: 10, village: 5, hamlet: 3 }; // foyers par bourg : chaque humain riggé visible coûte ~15 draw calls
+const CAP = { city: 10, town: 6, village: 5, hamlet: 3 }; // foyers par bourg : chaque humain riggé visible coûte ~15 draw calls
 const SURNAMES = ['Lefèvre', 'Meunier', 'Charron', 'Tisserand', 'Berger', 'Vasseur', 'Morel', 'Fournier', 'Dubois', 'Ferrand',
   'Marchal', 'Chevrier', 'Pelletier', 'Lavandier', 'Roux', 'Delaunay'];
 
@@ -89,8 +89,9 @@ export function populateTowns(s) {
     if (!CAP[t.kind]) continue;
     const by = (k) => t.lots.find((l) => l.loc === k), plaza = [Math.round(t.x), Math.round(t.y) + 1];
     const sites = { plaza, smithy: by('smithy'), temple: by('temple') || by('cemetery'), stalls: [],
-      gates: t.walls.filter((w) => w.k === 'gate').map((w) => r2([t.x + (w.x - t.x) * 0.86, t.y + (w.y - t.y) * 0.86])) };
-    if (t.market) for (let i = 0; i < 4; i++) { const a = i * Math.PI / 2 + 0.5, r = (t.kind === 'city' ? 4 : 2.6) - 2.2; sites.stalls.push(r2([t.x + Math.cos(a) * r, t.y + Math.sin(a) * r])); }
+      gates: t.walls.filter((w) => w.k === 'gate' && !w.post).map((w) => r2([t.x + (w.x - t.x) * 0.86, t.y + (w.y - t.y) * 0.86])) };
+    if (t.stalls && t.stalls.length) sites.stalls = t.stalls; // villes tracées : devant chaque étal (settle_urban.js)
+    else if (t.market) for (let i = 0; i < 4; i++) { const a = i * Math.PI / 2 + 0.5, r = 2.6 - 2.2; sites.stalls.push(r2([t.x + Math.cos(a) * r, t.y + Math.sin(a) * r])); }
     const homes = [...t.lots.filter((l) => l.loc || l.shop), ...t.lots.filter((l) => !l.loc && !l.shop)].slice(0, CAP[t.kind]); // échoppes des bourgs lointains : lot.shop
     for (const l of homes) { n += household(s, t, l, taken, sites, hh); hh = hh % 254 + 1; }
     for (const f of t.farms) if (f.house) { // fermier qui vit à sa ferme
@@ -98,7 +99,7 @@ export function populateTowns(s) {
       if (i >= 0) { s.ext[i].fam = SURNAMES[(H(s, f.house.x, f.house.y, 3) >>> 4) % SURNAMES.length]; n++; }
     }
     if (t.kind !== 'hamlet') for (const g of sites.gates) if (settle(s, g[0], g[1], 0, taken, { hearth: plaza, town: t.id, work: g }) >= 0) n++; // garde posté à chaque porte
-    if (t.market) for (let i = 0; i < 2; i++) if (settle(s, plaza[0] + (i ? -2 : 2), plaza[1], 7, taken, { hearth: plaza, town: t.id, work: sites.stalls[i], wf: plaza }) >= 0) n++; // marchands ambulants
+    if (sites.stalls.length > 1) for (let i = 0; i < 2; i++) if (settle(s, plaza[0] + (i ? -2 : 2), plaza[1], 7, taken, { hearth: plaza, town: t.id, work: sites.stalls[i], wf: plaza }) >= 0) n++; // marchands ambulants
   }
   for (const t of SITES) { // aubergiste, palefrenier, bûcherons, pèlerins, bandits : chacun à son poste, veillée au feu du lieu
     const fire = t.camp || [t.x, t.y], lot = t.lots[0], house = lot && t.kind !== 'bandit' ? [lot.x, lot.y] : null;

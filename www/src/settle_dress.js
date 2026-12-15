@@ -8,21 +8,22 @@ const NOTABLE = /temple|tavern|bathhouse|barracks/;
 export function dressTown(t, st, k) {
   if (t.kind === 'cross') return caravan(t, st);
   for (const l of t.lots) l.tier = l.loc && NOTABLE.test(l.loc) ? 2 : t.kind === 'city' ? (l.d < 0.42 ? 2 : l.d < 0.78 ? 1 : 0) : l.d < 0.55 ? 1 : 0;
-  if (k.wall) faubourg(t, st);
+  if (k.wall) faubourg(t, st, k);
   yards(t);
   farms(t, st, k);
-  props(t, st, k);
+  if (!k.plan) props(t, st, k); // villes tracées : mobilier par quartier (settle_urban.js)
 }
 
-function faubourg(t, st) { // cabanes adossées à la route juste hors les murs : la ville déborde de son enceinte
+function faubourg(t, st, k) { // cabanes adossées à la route juste hors les murs : la ville déborde de son enceinte
   for (const s of st) {
-    if (!s.road) continue;
-    const g = t.gates.find((q) => q.a === s.a), dx = Math.cos(s.a), dy = Math.sin(s.a), len = 6;
+    if (!s.road || s.post) continue;
+    const g = t.gates.find((q) => q.a === s.a), dx = Math.cos(s.a), dy = Math.sin(s.a), len = k.plan ? 9 : 6;
     for (let u = 0; u <= len; u += 0.5) put(g.x + dx * u, g.y + dy * u, TC.STREET);
-    for (let u = 1.5; u <= len; u += 3.4) for (let side = -1; side <= 1; side += 2) {
+    for (let u = k.plan ? 3 : 1.5; u <= len; u += 3.4) for (let side = -1; side <= 1; side += 2) {
       if (hf(t.id, Math.round(s.a * 100), u * 10 + side) < 0.3) continue;
       const lx = Math.round(g.x + dx * u - dy * side * 2.6), ly = Math.round(g.y + dy * u + dx * side * 2.6);
-      if (Math.hypot(lx - t.x, ly - t.y) < t.r + 2.5 || !freeRect(lx, ly, 1, TC.CLEAR)) continue;
+      if (k.plan ? !freeRect(lx, ly, 1) : Math.hypot(lx - t.x, ly - t.y) < t.r + 2.5 || !freeRect(lx, ly, 1, TC.CLEAR)) continue;
+      if (k.plan) fillRect(lx, ly, 3, TC.TOWN); // faubourg hors du disque du bourg : sol dégagé autour de la cabane
       fillRect(lx, ly, 1, TC.LOT);
       t.lots.push({ x: lx, y: ly, rot: Math.atan2(dy * side, -dx * side), door: [Math.round(lx + dy * side * 2), Math.round(ly - dx * side * 2)], d: 1.2, rank: 2, row: 0, si: 7, loc: null, kind: 'shack', tier: 0 });
     }
@@ -70,6 +71,7 @@ function farms(t, st, k) { // champs labourés entre les routes, ferme + meule c
 function props(t, st, k) { // place : puits / braseros / étals ; grand-rue : lanternes ; portes : torches et poteaux ; cours : vie domestique
   const P = (key, x, y, rot = 0, sx = 1) => t.props.push({ k: key, x, y, rot, sx });
   P(t.kind === 'hamlet' ? 'shrine_z1' : 'prop_well', t.x, t.y, hf(t.id, 1) * 6.28);
+  for (const a of t.green || []) P('int_bench', t.x + Math.cos(a) * (k.pr - 2.2), t.y + Math.sin(a) * (k.pr - 2.2), Math.atan2(-Math.cos(a), -Math.sin(a))); // banc sous l'arbre du commun, tourné vers le puits
   if (t.kind !== 'hamlet') for (let i = 0; i < (t.kind === 'city' ? 2 : 1); i++) P('brazier_ruin', t.x + (i ? -1.8 : 1.8), t.y + (i ? 1.6 : -1.6)); // veillée sur la place (flammes gfx_fire)
   if (t.market) for (let i = 0; i < 4; i++) { const a = i * Math.PI / 2 + 0.5, r = k.pr - 1.2; P('market_stall', t.x + Math.cos(a) * r, t.y + Math.sin(a) * r, Math.atan2(-Math.cos(a), -Math.sin(a))); }
   else if (t.kind === 'village') P('market_stall', t.x + k.pr - 0.8, t.y + 0.6, -Math.PI / 2); // petit étal de village

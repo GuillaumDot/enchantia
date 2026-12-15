@@ -24,7 +24,7 @@ export function canYield(s, o, by) {
 export function sideStep(s, o, by) {
   const [x, y] = posOf(s, o), [bx, b0] = posOf(s, by), dx = Math.sign(x - bx), dy = Math.sign(y - b0);
   const tries = [[-dy, dx], [dy, -dx], [dx - dy, dy + dx], [dx + dy, dy - dx], [-dx - dy, dx - dy], [dy - dx, -dx - dy]];
-  const road = (cx, cy) => !!s.cellAt && (s.cellAt(cx, cy) & 15) === ROAD, onRoad = road(x, y);
+  const road = (cx, cy) => { const f = s.cellAt ? s.cellAt(cx, cy) & 15 : 0; return f === ROAD || f === 9; }, onRoad = road(x, y); // 9 : dalles de ville
   let alt = null; // sur une route, on se range sur la chaussée (3 cases en ville) plutôt que dans le fossé
   for (const [ax, ay] of tries) {
     const sx = Math.sign(ax), sy = Math.sign(ay); if (!sx && !sy) continue;
