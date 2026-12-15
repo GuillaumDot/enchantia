@@ -2,12 +2,16 @@
 // Modèle physique simplifié : régions Z1-Z4 en anneaux (Z1 vallées habitées, Z2 grandes forêts, Z3 basses terres marécageuses,
 // Z4 hautes terres) -> élévation (fbm + crêtes) -> rivières qui creusent leur vallée -> humidité (pluie + proximité de l'eau)
 // -> température (altitude, ombre des versants) -> biome (diagramme de Whittaker, lisières dentelées). Pente = différence finie.
+// 10 biomes : prairie, pinède, forêt profonde, marais, hautes terres, lande + boulaie claire, tourbière noire, névés d'altitude, grève.
+// Curiosités naturelles (étangs, cercles de pierres, ruines…) : biome_feat.js. Bourgs et lieux aplanis : index de clairières (CLR).
 import { hash2D } from './state.js';
 import { LOCATIONS } from './data_world.js';
 import { SITES } from './settle_sites.js';
+import { SETTLEMENTS } from './settlement.js';
 
-export const BIOME = Object.freeze({ MEADOW: 0, PINEWOOD: 1, DEEPWOOD: 2, MARSH: 3, HIGHLAND: 4, HEATH: 5 });
-export const BIOME_NAMES = Object.freeze(['meadow', 'pinewood', 'deepwood', 'marsh', 'highland', 'heath']);
+export const BIOME = Object.freeze({ MEADOW: 0, PINEWOOD: 1, DEEPWOOD: 2, MARSH: 3, HIGHLAND: 4, HEATH: 5, BIRCH: 6, BOG: 7, ALPINE: 8, SHORE: 9 });
+export const BIOME_NAMES = Object.freeze(['meadow', 'pinewood', 'deepwood', 'marsh', 'highland', 'heath', 'birch', 'bog', 'alpine', 'shore']);
+export const BIOME_FR = Object.freeze(['Prairie', 'Pinède', 'Forêt profonde', 'Marais', 'Hautes terres', 'Lande', 'Boulaie', 'Tourbière', 'Névés', 'Grève']);
 
 function vnoise(x, y, sc, seed) {
   const gx = Math.floor(x / sc), gy = Math.floor(y / sc), fx = (x / sc) - gx, fy = (y / sc) - gy;
@@ -27,11 +31,18 @@ export function fbm(x, y, sc, seed, oct = 3) { // 0..1, contraste ré-étiré (l
 const sm = (a, b, t) => { const k = Math.max(0, Math.min(1, (t - a) / (b - a))); return k * k * (3 - 2 * k); };
 const cl = (v) => (v < 0 ? 0 : v > 1 ? 1 : v);
 
-function clearingAt(x, y) { // 1 au coeur d'un lieu (village, taverne…), 0 au-delà de 11 cases : lisière douce
+// Clairières : disques [x, y, rayon plein] des lieux (LOCATIONS), bourgs entiers (fermes comprises) et lieux de regroupement,
+// rangés par dalles de 32 cases (le monde compte des dizaines de lieux : jamais de boucle complète par case).
+const CLR = new Map(), CK = (x, y) => (x + 64) * 256 + (y + 64);
+function clr(x, y, r) { for (let ty = (y - r - 11) >> 5; ty <= (y + r + 11) >> 5; ty++) for (let tx = (x - r - 11) >> 5; tx <= (x + r + 11) >> 5; tx++) { const k = CK(tx, ty); (CLR.get(k) || CLR.set(k, []).get(k)).push(x, y, r); } }
+for (const l of LOCATIONS) clr(l.x, l.y, 6);
+for (const t of SETTLEMENTS) clr(t.x, t.y, t.r ? t.r + (t.flat ?? 7) : 6);
+for (const t of SITES) clr(t.x, t.y, t.r + 4);
+function clearingAt(x, y) { // 1 au coeur d'un lieu (village, taverne, camp…), 0 à 5 cases de son bord : lisière douce
+  const l = CLR.get(CK(x >> 5, y >> 5)); if (!l) return 0;
   let best = 1e9;
-  for (let i = 0; i < LOCATIONS.length; i++) { const dx = x - LOCATIONS[i].x, dy = y - LOCATIONS[i].y, d = dx * dx + dy * dy; if (d < best) best = d; }
-  for (let i = 0; i < SITES.length; i++) { const t = SITES[i], d = Math.hypot(x - t.x, y - t.y) - t.r + 2; best = Math.min(best, Math.max(0, d) ** 2); } // camps, relais
-  return 1 - sm(36, 121, best);
+  for (let i = 0; i < l.length; i += 3) { const d = Math.hypot(x - l[i], y - l[i + 1]) - l[i + 2]; if (d < best) best = d; }
+  return best <= 0 ? 1 : 1 - sm(0, 5, best);
 }
 
 // Région continue 1..4 (anneaux autour de l'origine, bords déformés) : la difficulté et le climat montent en s'éloignant.
@@ -75,10 +86,11 @@ export function sampleBiome(seed, x, y, out = {}) {
   const t = cl(0.9 - e * 0.62 - shade + (fbm(x - 640, y + 210, 120, seed ^ 0x3e3, 2) - 0.5) * 0.3 - (zf - 1) * 0.05);
   const j = (vnoise(x, y, 4, seed ^ 0x5a5) - 0.5) * 0.08; // lisières dentelées, pas de frontière droite
   let b;
-  if (e > 0.76 + j || (s > 0.75 && e > 0.6)) b = BIOME.HIGHLAND;
-  else if ((e < 0.38 && m > 0.62 + j) || (lake > 0.3 && m > 0.52 + j && s < 0.35)) b = BIOME.MARSH;
+  if (e > 0.76 + j || (s > 0.75 && e > 0.6)) b = e > 0.87 + j ? BIOME.ALPINE : BIOME.HIGHLAND; // névés au-dessus de la limite des arbres
+  else if ((e < 0.38 && m > 0.62 + j) || (lake > 0.3 && m > 0.52 + j && s < 0.35)) b = m > 0.8 + j && marshZ > 0.3 && fbm(x + 71, y - 33, 34, seed ^ 0xb06, 2) > 0.46 ? BIOME.BOG : BIOME.MARSH; // tourbière au coeur
+  else if (e < 0.255 + j * 0.4 || (g.bank > 0.9 && !g.rv && e < 0.6)) b = BIOME.SHORE; // grève des lacs, bancs de galets des rivières
   else if (m > 0.6 + j) b = t < 0.42 + j ? BIOME.PINEWOOD : BIOME.DEEPWOOD;
-  else if (m > 0.45 + j) b = t < 0.5 + j ? BIOME.PINEWOOD : BIOME.MEADOW;
+  else if (m > 0.45 + j) b = t < 0.5 + j ? BIOME.PINEWOOD : fbm(x - 150, y + 420, 52, seed ^ 0xb1c, 2) > 0.5 - forestZ * 0.12 ? BIOME.BIRCH : BIOME.MEADOW; // boulaie claire
   else if (m < 0.22 + j || (t > 0.66 && m < 0.28 + j)) b = BIOME.HEATH; // lande sèche
   else b = BIOME.MEADOW;
   let f = fbm(x, y, 22, seed ^ 0x3355, 3) * 0.75 + m * 0.35 - 0.1 + forestZ * 0.2;
@@ -97,6 +109,10 @@ export function treeChance(s) {
     case BIOME.MARSH: return 0.02 + sm(0.4, 0.75, f) * 0.12; // saules épars
     case BIOME.HIGHLAND: return s.e > 0.82 ? 0.004 : 0.015 + sm(0.45, 0.8, f) * 0.12; // limite des arbres
     case BIOME.HEATH: return 0.008 + sm(0.6, 0.9, f) * 0.08;
+    case BIOME.BIRCH: return 0.03 + sm(0.25, 0.7, f) * 0.26; // sous-bois lumineux, troncs espacés
+    case BIOME.BOG: return 0.02 + sm(0.3, 0.7, f) * 0.1; // arbres noyés
+    case BIOME.ALPINE: return 0;
+    case BIOME.SHORE: return 0.004;
     default: return 0.006 + sm(0.62, 0.88, f) * 0.2; // bosquets isolés dans la prairie
   }
 }
@@ -109,6 +125,9 @@ export function treeSpecies(s, h) {
     case BIOME.MARSH: return h < 0.65 ? 1 : 2;
     case BIOME.HIGHLAND: return h < 0.85 ? 0 : 2;
     case BIOME.HEATH: return h < 0.45 ? 2 : h < 0.8 ? 1 : 0;
+    case BIOME.BIRCH: return h < 0.86 ? 1 : h < 0.96 ? 0 : 2;
+    case BIOME.BOG: return h < 0.78 ? 2 : 1;
+    case BIOME.SHORE: return 1;
     case BIOME.MEADOW: return cold ? (h < 0.8 ? 0 : 1) : h < 0.6 ? 1 : h < 0.95 ? 0 : 2;
     default: return h < 0.9 ? 0 : h < 0.97 ? 1 : 2;
   }

@@ -43,7 +43,7 @@ function herd(s, kind, gid, x, y, taken, extra) { // un groupe : le premier mèn
 
 function lair(s, sx, sy) { // repaire du wyrm : loin du départ et de tout lieu habité
   for (let t = 0; t < 200; t++) {
-    const h = hash2D(t, 0x77, s.seed) >>> 0, x = -60 + (h % 240), y = -60 + ((h >>> 9) % 220), d = Math.hypot(x - sx, y - sy);
+    const h = hash2D(t, 0x77, s.seed) >>> 0, x = -200 + (h % 400), y = -200 + ((h >>> 9) % 400), d = Math.hypot(x - sx, y - sy); // tout le monde habité
     if (d < 110 || townCell(x, y) || !checkClearance(s.grid, x, y, 2)) continue;
     if ([...SETTLEMENTS, ...SITES].some((T) => Math.hypot(T.x - x, T.y - y) < T.r + 30)) continue;
     return [x, y];
@@ -57,7 +57,7 @@ export function populateHerds(s, sx = 0, sy = 0) {
   for (const t of SETTLEMENTS) t.farms.forEach((f, fi) => {
     const kind = HERD_KINDS[(hash2D(t.id, fi, s.seed ^ 0x6b1) >>> 0) % HERD_KINDS.length];
     n += herd(s, kind, gid++, f.hay[0] + Math.cos(f.a) * 2, f.hay[1] + Math.sin(f.a) * 2, taken, { calm: 1e12, farm: t.id }).length;
-    if (f.house && kind !== 'chicken') n += herd(s, 'chicken', gid++, f.house.x + 2, f.house.y + 2, taken, { calm: 1e12, farm: t.id }).length; // basse-cour devant la ferme
+    if (f.house && kind !== 'chicken' && !(t.zone > 1)) n += herd(s, 'chicken', gid++, f.house.x + 2, f.house.y + 2, taken, { calm: 1e12, farm: t.id }).length; // basse-cour devant la ferme
   });
   const at = lair(s, sx, sy);
   if (at) { const ids = herd(s, 'wyrm', gid++, at[0], at[1], taken, { boss: 1 }); n += ids.length; for (const i of ids) setNpc(s, i, { level: 14 }); s.lair = at; }
