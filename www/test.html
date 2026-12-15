@@ -155,14 +155,15 @@ ALL.push('gfx_cloth', 'gfx_surface'); Object.assign(EXPORTS, { gfx_cloth: 'REGIO
     anim_live: 'playGesture feedAnimFx stepAnimLive',
     cart_rig: 'cartKey swapCart stepCart' }); }
 // <<< animations
-// >>> rouliers (meneurs d'attelage, boue, missions) : listes ajoutées à part, pour ne pas heurter les lignes partagées
-{ const P = ['cart_road', 'carter', 'cart_jobs'];
+// >>> rouliers (meneurs d'attelage, boue, casse, missions) : listes ajoutées à part, pour ne pas heurter les lignes partagées
+{ const P = ['cart_road', 'carter', 'cart_wear', 'cart_jobs'];
   CORE.push(...P); ALL.push(...P, 'cart_fx');
   Object.assign(EXPORTS, {
     cart_fx: 'seatDriver releaseDrivers feedCartFx',
-    cart_road: 'ROAD LINK PATHS NODE roadLen roadName softOf gradeOf wetOf WET_FR mudAt mudCell climbs dragOf paceOf bogRisk bogDepth bogRoll bogEase shutRoad roadShut hopToward detour',
+    cart_road: 'ROAD LINK PATHS NODE roadLen roadName softOf gradeOf wetOf WET_FR mudAt mudCell climbs dragOf paceOf bogRisk bogDepth bogRoll bogEase shutRoad roadShut hopToward detour CARGO treeNear ditchOf',
+    cart_wear: 'WEAR stuckOf axeOf breakRisk tipRisk tipCart wearStep rightCart fixStep cartHeld mendAt wheelText',
     carter: 'CARTER forceOf cartKg heave driverOf bornCarter strand stepCarter lend freeCart dig relieve stepWalkers stepCartersDay',
-    cart_jobs: 'cartOfDriver pushCart holdOf syncHold robCart cartNews takeCartJob cartChoices cartChoose cartLook cartUse stepCartJobs' }); }
+    cart_jobs: 'cartOfDriver pushCart holdOf syncHold robCart cartNews takeCartJob cartChoices cartChoose cartLook cartUse stepCartJobs mendCart' }); }
 // <<< rouliers
 const assert = (c, m) => { if (!c) throw new Error(m || 'assertion'); };
 async function test(name, fn) { try { await fn(); results.push([true, name]); } catch (e) { results.push([false, name, e && (e.stack || e.message) || String(e)]); } }
@@ -2558,6 +2559,46 @@ await test('Rouliers : un meneur par attelage, boue et enlisement, relève à pi
   // contourner : la route a un bas-côté praticable quelque part
   assert(L.some((x) => { if (x.st >= 2) return false; const d = CR.detour(s, x, 2, () => true); return d && d.length === 4; }), 'un détour possible par le bas-côté');
   assert(CR.hopToward('brumeval', ['brumeval']) === null && CR.hopToward(M.settlement.ROADS[0].a, [M.settlement.ROADS[0].b])[0] === 0, 'chemin d\'un marcheur');
+});
+await test('Rouliers : usure, roue cassée traînée ou taillée à la hache, charrette qui verse, charron', async () => {
+  const CV = M.caravan, CR = M.cart_road, W = M.cart_wear, CJ = M.cart_jobs, WT = M.world_tick, NI = await import(SRC + 'interact_npc.js');
+  const s = createWorldState(7); M.collide.installCollide(s, M.grid.getCell); const hero = spawn(s, { gridX: 30, gridY: 96, bitFlags: FL.PLAYER, copper: 50, level: 3 }); s.playerIdx = hero; s.ext[hero] = { perks: [], traits: [], inv: {}, gear: { weapon: 'fists', armor: null }, spells: {}, points: 0 };
+  M.town_life.populateTowns(s); WT.installWorld(s); s.weather = 0; s.w.cl.wet = 99; const L = CV.cartsOf(s), awake = (i) => i >= 0 && setNpc(s, i, { bitFlags: getNpc(s, i).bitFlags & ~FL.ASLEEP });
+  const run = (n, m0 = 600) => { for (let k = 0; k < n; k++) { s.minute = m0 + k; s.tick += 10; for (const c of L) awake(c.drv); CV.stepCarts(s); CJ.stepCartJobs(s); } };
+  const at = (c, r, k) => { const P = CR.PATHS[r]; Object.assign(c, { r, d: 1, k, x: P[k * 2], y: P[k * 2 + 1], cx: P[k * 2 - 2], cy: P[k * 2 - 1], st: 0, t: 0, stuck: 0 }); delete c.by; delete c.bog; setNpc(s, c.h, { gridX: c.x, gridY: c.y }); setNpc(s, c.drv, { gridX: c.cx, gridY: c.cy }); };
+  let wood = null, bare = null; // une case de route avec du bois à portée, une autre sans un arbre (et sans arbre aux 12 cases suivantes)
+  for (let r = 0; r < CR.PATHS.length && !(wood && bare); r++) for (let k = 4; k < CR.roadLen(r) - 16; k++) { const P = CR.PATHS[r], tr = (j) => CR.treeNear(s, P[j * 2 - 2], P[j * 2 - 1], W.WEAR.wood); if (!wood && tr(k)) wood = [r, k]; if (!bare && [...Array(12)].every((_, j) => !tr(k + j))) bare = [r, k]; }
+  assert(wood && bare, 'du bois au bord des routes, et des landes nues');
+  run(30); const [c, c2, c3, c4, c5] = L.filter((q) => q.st < 2 && q.drv >= 0); assert(c5, 'des attelages menés');
+  // l'usure : chaque case, plus dans la boue et sur le bas-côté ; le risque monte avec elle
+  assert(L.some((q) => q.wr > 0), 'les roues s\'usent en roulant');
+  assert(W.breakRisk({ wr: 80 }, 12, 30, 1) > W.breakRisk({ wr: 0 }, 0, 4, 0) * 10 && W.tipRisk({ wh: 2 }, 12, 30, 1, 1) > W.tipRisk({}, 0, 4, 0, 0) * 100, 'usure, boue, bas-côté, charge, descente : les risques');
+  // roue cassée, hache et bois à portée : roue de fortune taillée sur place, puis il repart
+  at(c, wood[0], wood[1]); c.wh = 2; c.ax = 1; c.wr = 30; s.events.length = 0; run(2, 620); assert(c.fix > 0 && c.k === wood[1] && s.events.some((e) => e.t === 'cart_fix'), 'il taille une roue à la hache');
+  run(c.fix + 1, 622); assert(c.wh === 1 && !(c.fix > 0) && s.events.some((e) => e.t === 'cart_fixed') && c.wr <= 60, 'roue de fortune posée');
+  // roue cassée sans hache : traînée au pas, puis l'essieu cède : épave, cheval dételé, roulier à pied
+  at(c2, bare[0], bare[1]); c2.wh = 2; c2.ax = 0; c2.g = { 1: 4 }; c2.wr = 40; const h2 = c2.h, d2 = c2.drv; run(12, 640); assert(c2.k - bare[1] <= 4 && c2.k > bare[1] && c2.wr > 40.5, 'traînée sur le moyeu : au pas, et l\'usure file');
+  c2.wr = 99.6; s.events.length = 0; run(12, 660); assert(c2.st === 2 && s.events.some((e) => e.t === 'cart_collapse' && e.why === 'wear') && !(s.ext[h2].cart > 0) && s.ext[d2].walk && M.ground.pileAt(s, c2.cx, c2.cy), 'l\'essieu cède : la charrette est perdue, sa charge au sol');
+  // elle verse : la moitié du chargement dans le fossé, le roulier se fait mal ; ramasser sous ses yeux : vol ; on la redresse ensemble
+  at(c3, wood[0], wood[1] + 3); c3.g = { 1: 10, 6: 6 }; c3.wr = 10; c3.c = 60; delete c3.wh; const hp3 = getNpc(s, c3.drv).hp; s.events.length = 0;
+  assert(W.tipCart(s, c3) === 2 && c3.tip > 0 && c3.g[1] === 5 && c3.g[6] === 3 && getNpc(s, c3.drv).hp <= hp3 && W.wheelText(c3) === 'couchée dans le fossé', 'renversée : la moitié de la charge est tombée');
+  const pile = c3.spx && M.ground.pileAt(s, c3.spx[0], c3.spx[1]); assert(!c3.spx || (pile && pile.inv.bread === 5 && pile.title), 'le chargement dans le fossé, à ramasser');
+  run(1, 700); CV.stepCarts.index(s); assert(CV.cartAt(s, c3.x, c3.y) === c3 && c3.k === wood[1] + 3, 'couchée, elle barre la route');
+  setNpc(s, hero, { gridX: c3.cx + 1, gridY: c3.cy, fatigue: 0 });
+  if (pile) { CJ.stepCartJobs(s); pile.inv.bread -= 2; s.events.length = 0; CJ.stepCartJobs(s); assert(s.events.some((e) => e.t === 'deed' && e.kind === 'theft'), 'ramassé sous ses yeux : vol'); }
+  assert(NI.npcChoices(s, c3.drv).some((o) => o.k === 'cart:push' && /redresser/.test(o.label)), 'sujet : aider à la redresser');
+  const cu = getNpc(s, hero).copper; let r, n = 0; do r = CJ.pushCart(s, c3); while (!r.freed && ++n < 40 && r.ok);
+  assert(r.freed && !(c3.tip > 0) && c3.g[1] === (pile ? 8 : 5) && c3.g[6] === 6 - (pile ? 0 : 3) && getNpc(s, hero).copper >= cu && !(pile && M.ground.pileAt(s, pile.x, pile.y)), 'redressée : on recharge ce qui reste dans le fossé');
+  // seule, elle se redresse au cheval et à la corde ; une vieille caisse peut s'y briser
+  at(c4, wood[0], wood[1] + 6); c4.g = { 0: 8 }; c4.wr = 10; delete c4.wh; W.tipCart(s, c4); assert(c4.tip > 0, 'couchée'); for (let m = 0; m < 200 && c4.tip > 0; m++) run(1, 600 + m); assert(!(c4.tip > 0) && c4.g[0] >= 4 && s.events.some((e) => e.t === 'cart_right' && e.id === c4.id && e.by === 'self'), 'redressée au cheval');
+  let res = 0; for (let m = 0; m < 60 && res !== 3; m++) { s.minute = 600 + m; c5.wr = 90; c5.g = { 1: 4 }; delete c5.tip; delete c5.wh; res = W.tipCart(s, c5); if (res === 2) W.rightCart(s, c5, 'self'); }
+  assert(res === 3 && !(s.ext[c5.h] && s.ext[c5.h].cart > 0), 'vieille caisse : brisée en versant'); run(1, 700); assert(c5.st === 2, 'épave');
+  // au bourg, le charron : roue neuve (planches du bourg), usure reprise, la bourse paie ; une hache pour qui n'en a pas
+  const T = M.settlement.SETTLEMENTS.find((q) => q.r > 0), t = M.economy.townOf(s, T.id); t.g[6] = 10; t.g[9] = 3; c4.wh = 1; c4.wr = 60; c4.c = 80; c4.ax = 0; c4.g = {};
+  const paid = W.mendAt(s, c4, T); assert(!c4.wh && c4.wr === 0 && c4.ax === 1 && t.g[6] === 8 && t.g[9] === 2 && paid > 0 && c4.c === 80 - paid, 'réparée et armée au bourg');
+  // le héros répare : une planche du sac, et le roulier remercie
+  c.wh = 2; delete c.fix; s.ext[hero].inv.plank = 1; setNpc(s, hero, { gridX: c.cx + 1, gridY: c.cy, fatigue: 0 }); assert(CJ.cartLook(s, c).menu.some((o) => o.k === 'mend') && NI.npcChoices(s, c.drv).some((o) => o.k === 'cart:mend'), 'réparer la roue : au menu');
+  const rm = CJ.mendCart(s, c); assert(rm.fixed && c.wh === 1 && !s.ext[hero].inv.plank, 'roue de fortune posée par le héros');
 });
 // <<< tests rouliers
 const ok = results.filter((r) => r[0]).length;

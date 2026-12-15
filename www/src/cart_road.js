@@ -19,6 +19,7 @@ export const PATHS = ROADS.map((r) => { const c = r.cells, p = [c[0], c[1]]; for
 export const NODE = {}; ROADS.forEach((r, i) => { (NODE[r.a] || (NODE[r.a] = [])).push([i, 1, r.b]); (NODE[r.b] || (NODE[r.b] = [])).push([i, -1, r.a]); }); // [route, sens, nœud d'arrivée]
 export const roadLen = (r) => PATHS[r].length / 2;
 export const roadName = (r) => (ROADS[r] ? [ROADS[r].a, ROADS[r].b] : ['', '']);
+export const CARGO = Object.freeze(['wheat', 'bread', 'meat', 'fish', 'ale', 'log', 'plank', 'ore_iron', 'ingot_iron', 'hatchet', 'wool', 'herb']); // clé d'objet de chaque marchandise (economy.GOODS)
 
 // Une case lue sans générer son chunk : les attelages roulent sur toute l'île, loin de la bulle du héros (grid.js, lecture clairsemée).
 function peek(s, x, y) {
@@ -119,4 +120,16 @@ export function detour(s, c, n, free) {
     if (out.length === n * 2 && Math.max(Math.abs(P[ke * 2] - x0), Math.abs(P[ke * 2 + 1] - y0)) <= 1 && m < bm) { bm = m; best = out; }
   }
   return best;
+}
+
+// Un arbre (couvert 2) à moins de r cases de (x, y) ? De quoi tailler un rayon, un moyeu de fortune. Du plus près au plus loin.
+export function treeNear(s, x, y, r) {
+  for (let d = 1; d <= r; d++) for (let dy = -d; dy <= d; dy++) for (let dx = -d; dx <= d; dx += (Math.abs(dy) === d ? 1 : 2 * d)) if (((peek(s, x + dx, y + dy) >> 10) & 3) === 2) return true;
+  return false;
+}
+// Case du fossé où verse la charrette c (à côté de la caisse, en travers de la route) : [x, y, 1 si c'est l'eau].
+export function ditchOf(s, c) {
+  let dx = Math.sign(c.x - c.cx), dy = Math.sign(c.y - c.cy); const side = c.id & 1 ? 1 : -1; if (!dx && !dy) dx = 1;
+  for (const k of [side, -side]) { const x = c.cx - dy * k, y = c.cy + dx * k; if ((peek(s, x, y) & 15) !== 4) return [x, y, 0]; }
+  return [c.cx - dy * side, c.cy + dx * side, 1];
 }
