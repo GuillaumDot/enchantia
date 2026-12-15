@@ -11,7 +11,7 @@ import { stepMoveInput } from './input_move.js'; import { handleTap, stepTapAct 
 import { unlock, wireGameAudio } from './audio.js';
 import { initHud, updateHud, setTouchOffset } from './ui_hud.js';
 import { openWindow } from './ui_menus.js';
-import { execAction, endTurn, undoMove } from './combat.js'; import { stepCombatFlow, feedCombatEvents, myTurn } from './combat_flow.js'; import { doAttack, doUse } from './ui_attack.js';
+import { execAction, endTurn, undoMove } from './combat.js'; import { stepCombatFlow, feedCombatEvents, myTurn } from './combat_flow.js'; import { doAttack, doUse } from './ui_attack.js'; import { combatActions, doTactic } from './ui_tactics.js';
 import { useEnv } from './interact_env.js';
 import { stepDayEcology, stepSpoilage, stepAging } from './ecology.js';
 import { stepDomains } from './domain.js';
@@ -116,11 +116,10 @@ function hudView(app, p) {
   PARTY[0].name = openWindow.heroName(p, s); PARTY[0].hp = p.hp; PARTY[0].maxHp = p.maxHp; PARTY[0].selected = true;
   Object.assign(VIEW, { s, day: s.day, minute: s.minute, weather: ['☀', '🌫', '🌧', '⛈', '❄'][s.weather], bearing: -((app.ctx && app.ctx.rotA) || 0), noise: (p.fatigue >> 6) + (cb ? 2 : 0), inCombat: !!cb,
     ap: cb ? cb.ap[cb.slots.indexOf(s.playerIdx)] : 10, hint: s.tick < 600 ? s.settings.hint || T.hint_first : '' });
-  VIEW.actions = cb ? ACTIONS : IDLE;
+  VIEW.actions = cb ? combatActions(app) : IDLE; // arc contextuel : pousser, parade, pierre, soins, porte (ui_tactics.js)
   updateSquadHud(app, PARTY); // recrues dans l'équipe + badge d'ordre
   updateHud(app.hud, VIEW);
 }
-const ACTIONS = [{ key: 'attack', label: 'Attaquer', ap: 0, icon: 'ui_order_attack' }, { key: 'use', label: 'Utiliser', ap: 2, icon: 'icon_heal_v2' }, { key: 'tourniquet', label: 'Garrot', ap: 2 }, { key: 'heal', label: 'Soigner', ap: 2 }, { key: 'wait', label: 'Attendre', ap: 0 }];
 const IDLE = [{ key: 'map', label: 'Carte', ap: 0 }, { key: 'craft', label: 'Atelier', ap: 0 }, { key: 'book', label: 'Livre', ap: 0 }];
 
 export function pauseGpuForMenu(on) { appState.gpuPaused = !!on; if (!on) appState.last = performance.now(); return appState.gpuPaused; }
@@ -144,7 +143,7 @@ export async function startGame(mode = 'new', hero = null) {
   bindContextRecovery(app.ctx); wireGameAudio(app); // Web Audio spatialisé + stems
   app.hud = initHud($('hud'), {
     onMenu: () => openWindow(app, 'character'), onUndo: () => undoMove(s), onEndTurn: () => s.combat && myTurn(app) && endTurn(s),
-    onAction: (k) => (/^(inv|map|craft|book)$/.test(k) ? openWindow(app, k) : k === 'attack' ? doAttack(app) : k === 'use' ? doUse(app) : k === 'wait' ? s.combat && myTurn(app) && endTurn(s) : myTurn(app) && execAction(s, s.playerIdx, { kind: k, targetIdx: s.playerIdx })),
+    onAction: (k) => (/^(inv|map|craft|book)$/.test(k) ? openWindow(app, k) : k === 'attack' ? doAttack(app) : k === 'use' ? doUse(app) : k === 'wait' ? s.combat && myTurn(app) && endTurn(s) : doTactic(app, k)),
     onPosture: (p) => setNpc(s, s.playerIdx, { posture: p }), onOrders: () => openSquad(app), onDrawer: () => openSquad(app, false),
     onSelectMember: (i) => (i ? squadSelect(app, i) : openWindow(app, 'character'))
   });

@@ -1,0 +1,113 @@
+// www/src/combat_ai.js — Cerveau de combat des PNJ, bêtes et recrues (pur, 0 DOM/Three), une action à la fois pour combat_flow.js.
+// Il contourne les obstacles (A* de collide.js) au lieu de buter dessus, vient au contact avant de frapper, panse ses plaies,
+// pousse sa cible dans le feu ou contre un mur quand le terrain s'y prête, lève sa garde avec les PA qui restent, lance une pierre
+// quand il ne peut pas approcher ; l'archer serré de près recule avant de tirer ; la bête ou le brigand trop amoché prend la fuite.
+// reachable() sert aussi à l'affichage des cases atteignables du joueur (ui_tactics.js).
+import { MATH_CAPS } from './data_world.js';
+import { WEAPON_MATRIX } from './data_gear.js';
+import { getNpc, setNpc } from './state.js';
+import { getCell } from './grid.js';
+import { previewAction, execAction, resolveDoorAction } from './combat.js';
+import { pathTo } from './collide.js';
+import { foes } from './relations.js';
+import { ENV, guarding, staggered, shoveInto, moveCost, sight } from './combat_env.js';
+
+const C = MATH_CAPS, FL = C.FLAGS, A = {}, B = {}, O = {}, S = {}, T = {};
+const D8 = [[1, 0], [-1, 0], [0, 1], [0, -1], [1, 1], [-1, 1], [1, -1], [-1, -1]];
+export const AI = { rout: 0.25, routMan: 0.18, care: 0.4, shove: { fire: 0.9, wall: 0.4, water: 0.35, body: 0.25 }, calmT: 1800 };
+const cheb = (a, b) => Math.max(Math.abs(a.gridX - b.gridX), Math.abs(a.gridY - b.gridY));
+const alive = (s, i) => i >= 0 && (getNpc(s, i, O).bitFlags & FL.ALIVE) !== 0;
+const act = (s, idx, a) => execAction(s, idx, a).ok;
+
+function foeNear(s, idx, me, x, y) { // un ennemi vivant collé à la case (x, y) ?
+  const cb = s.combat;
+  for (let i = 0; i < cb.n; i++) {
+    const o = cb.slots[i]; if (o === idx) continue; const n = getNpc(s, o, O);
+    if (n.bitFlags & FL.ALIVE && foes(s, idx, o) && Math.max(Math.abs(n.gridX - x), Math.abs(n.gridY - y)) <= 1) return true;
+  }
+  return false;
+}
+
+// Un pas vers (gx, gy) en contournant le décor ; si la case du chemin est prise, une voisine qui rapproche. true si le pas est fait.
+export function walkToward(s, idx, gx, gy) {
+  const me = getNpc(s, idx, S), x0 = me.gridX, y0 = me.gridY, d0 = Math.max(Math.abs(gx - x0), Math.abs(gy - y0));
+  const p = pathTo(s, x0, y0, gx, gy, 16)[0];
+  if (p && act(s, idx, { kind: 'move', x: p[0], y: p[1] })) return true;
+  let best = null, bd = d0 * 10;
+  for (const [dx, dy] of D8) {
+    const x = x0 + dx, y = y0 + dy, d = Math.max(Math.abs(gx - x), Math.abs(gy - y)) * 10 + (dx && dy ? 1 : 0);
+    if (d < bd && !(s.blocked && s.blocked(x, y, idx))) { bd = d; best = [x, y]; }
+  }
+  return !!best && act(s, idx, { kind: 'move', x: best[0], y: best[1] });
+}
+
+function stepAway(s, idx, me, t, needSight) { // la case voisine libre la plus loin de l'ennemi (en gardant la cible en vue pour un tireur)
+  let best = null, bd = Math.hypot(me.gridX - t.gridX, me.gridY - t.gridY) + 0.1;
+  for (const [dx, dy] of D8) {
+    const x = me.gridX + dx, y = me.gridY + dy, d = Math.hypot(x - t.gridX, y - t.gridY);
+    if (d <= bd || (s.blocked && s.blocked(x, y, idx))) continue;
+    if (needSight && (foeNear(s, idx, me, x, y) || !sight(s, x, y, t.gridX, t.gridY, T).clear)) continue;
+    bd = d; best = [x, y];
+  }
+  return !!best && act(s, idx, { kind: 'move', x: best[0], y: best[1] });
+}
+
+// Trop amoché pour continuer ? Bête (hors fauve adulte et monstre) sous 25 % de PV, brigand sous 18 % : il rompt et ne revient pas de sitôt.
+export function routed(s, idx, me, e) {
+  if (idx === s.playerIdx || (e && (e.follow || e.tamed || e.boss)) || (me.bitFlags & FL.BEAST && (me.beastVar & 3) === 2) || me.faction < 2 && !(me.bitFlags & FL.BEAST)) return false;
+  if (me.bitFlags & FL.FLEE) return true;
+  const beast = !!(me.bitFlags & FL.BEAST);
+  if (beast ? (me.stage | 0) >= 2 || me.hp >= me.maxHp * AI.rout : me.hp >= me.maxHp * AI.routMan || me.level > 12) return false;
+  setNpc(s, idx, { bitFlags: me.bitFlags | FL.FLEE }); if (e) e.calm = s.tick + AI.calmT;
+  s.events.push({ t: 'rout', idx, tick: s.tick });
+  return true;
+}
+
+// Une seule action : 'attack' | 'shove' | 'guard' | 'throw' | 'care' | 'door' | 'move' | 'done'.
+export function aiAct(s, idx, best) {
+  const cb = s.combat; if (!cb || !alive(s, idx)) return 'done';
+  const me = getNpc(s, idx, A), e = s.ext[idx] || {}, inv = e.inv || {}, k = cb.slots.indexOf(idx), ap = k < 0 ? 0 : cb.ap[k], beast = !!(me.bitFlags & FL.BEAST);
+  if (!beast && ap >= C.AP_FLOOR_ACTION) { // panser d'abord : hémorragie, puis blessure grave si personne n'est collé à lui
+    if (me.injuryFlags & 32 && (inv.tourniquet | 0) + (inv.bandage | 0) > 0 && act(s, idx, { kind: 'tourniquet', targetIdx: idx })) { s.events.push({ t: 'care', a: idx, d: idx, k: 'tourniquet', tick: s.tick }); return 'care'; }
+    if (me.hp < me.maxHp * AI.care && (inv.bandage | 0) > 0 && !foeNear(s, idx, me, me.gridX, me.gridY) && act(s, idx, { kind: 'heal', targetIdx: idx })) { s.events.push({ t: 'care', a: idx, d: idx, k: 'heal', tick: s.tick }); return 'care'; }
+  }
+  if (!alive(s, best)) return 'done';
+  const t = getNpc(s, best, B), w = WEAPON_MATRIX[e.gear && e.gear.weapon] || WEAPON_MATRIX.fists;
+  if (routed(s, idx, me, e)) return cheb(me, t) <= 12 && stepAway(s, idx, me, t, false) ? 'move' : 'done'; // hors de vue : il ne court plus
+  const pv = previewAction(s, idx, { kind: 'attack', targetIdx: best, part: 0 });
+  if (!pv.reason || pv.reason === 'ap') {
+    if (w.ammo) { // tireur : ne tire pas avec un ennemi sur le dos s'il peut reculer
+      if (cheb(me, t) === 1 && ap >= pv.ap + ENV.hard && stepAway(s, idx, me, t, true)) return 'move';
+    } else if (ap >= ENV.shoveAp && !staggered(s, best)) { // le terrain offre mieux qu'un coup : feu, mur, eau
+      const into = shoveInto(s, me, t, best).into, p = AI.shove[into] || 0;
+      if (p && (!beast || (me.beastVar & 3) === 1 || (me.stage | 0) >= 2) && s.rng() < p && act(s, idx, { kind: 'shove', targetIdx: best })) return 'shove';
+    }
+    if (pv.ok) { const part = me.level > 8 && s.rng() < 0.3 ? 2 + ((s.rng() * 4) | 0) : 0; return act(s, idx, { kind: 'attack', targetIdx: best, part }) ? 'attack' : 'done'; }
+    return !guarding(s, idx) && act(s, idx, { kind: 'guard' }) ? 'guard' : 'done'; // plus assez de PA pour frapper : il se couvre
+  }
+  if (pv.reason !== 'range' && pv.reason !== 'sight') return 'done';
+  const nx = me.gridX + Math.sign(t.gridX - me.gridX), ny = me.gridY + Math.sign(t.gridY - me.gridY);
+  if (!beast && ((getCell(s.grid, nx, ny) >> 20) & 1) && resolveDoorAction(s, idx, nx, ny, 'bash').ok) return 'door'; // porte fermée sur le chemin : il l'enfonce
+  if (walkToward(s, idx, t.gridX, t.gridY)) return 'move';
+  if (!beast && act(s, idx, { kind: 'throw', targetIdx: best })) return 'throw'; // bloqué : une pierre
+  return cheb(me, t) <= 4 && !guarding(s, idx) && act(s, idx, { kind: 'guard' }) ? 'guard' : 'done';
+}
+
+// Cases que idx peut atteindre avec ap PA (coût du terrain compris) : [[x, y, coût], …], au plus 96, sans la case de départ.
+export function reachable(s, idx, ap) {
+  const me = getNpc(s, idx, S), x0 = me.gridX, y0 = me.gridY, out = [], cost = new Map([[0, 0]]), open = [[x0, y0, 0]], taken = new Set();
+  const key = (x, y) => (x - x0) * 64 + (y - y0), wall = (x, y) => !!(s.blocked && s.blocked(x, y));
+  for (let j = 0; j < s.npcCount; j++) { const n = getNpc(s, j, O); if (j !== idx && n.bitFlags & FL.ALIVE && Math.abs(n.gridX - x0) <= 12 && Math.abs(n.gridY - y0) <= 12) taken.add(key(n.gridX, n.gridY)); }
+  while (open.length && out.length < 96) {
+    let bi = 0; for (let j = 1; j < open.length; j++) if (open[j][2] < open[bi][2]) bi = j;
+    const [x, y, c] = open.splice(bi, 1)[0]; if (c > cost.get(key(x, y))) continue;
+    if (c) out.push([x, y, c]);
+    for (const [dx, dy] of D8) {
+      const nx = x + dx, ny = y + dy, kk = key(nx, ny), nc = c + moveCost(s, x, y, nx, ny);
+      if (nc > ap || taken.has(kk) || wall(nx, ny) || (dx && dy && (wall(x + dx, y) || wall(x, y + dy)))) continue;
+      if (cost.has(kk) && cost.get(kk) <= nc) continue;
+      cost.set(kk, nc); open.push([nx, ny, nc]);
+    }
+  }
+  return out;
+}

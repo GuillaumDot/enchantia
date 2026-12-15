@@ -7,8 +7,8 @@ import { MATH_CAPS } from './data_world.js';
 import { getNpc } from './state.js';
 import { consumeDrag } from './gfx_camera.js';
 import { initHud, showAnatomyWheel } from './ui_hud.js';
-import { enterCombat, previewAction, execAction } from './combat.js';
-import { myTurn, combatMoveTo, combatAim } from './combat_flow.js';
+import { enterCombat, previewAction } from './combat.js';
+import { myTurn, combatMoveTo, combatAim, combatApproach, combatDo } from './combat_flow.js';
 import { actInteract } from './interact_fx.js';
 import { hapticTap, resolveSoundAsset } from './native_bridge.js';
 import { faceToward } from './loco.js';
@@ -131,8 +131,9 @@ export function handleTap(app, ev) {
     if (!myTurn(app)) return; // pas d'action pendant le tour adverse
     if (target >= 0 && (getNpc(s, target, N).ageLife & 7) >= 2) {
       aggress(s, target); if (!s.combat) enterCombat(s, s.playerIdx);
+      if (/range|sight/.test(previewAction(s, s.playerIdx, { kind: 'attack', targetIdx: target, part: 0 }).reason)) { combatApproach(app, target); return; } // pas au contact : on s'approche d'abord
       showAnatomyWheel(hud, [0, 1, 2, 3, 4, 5].map((part) => previewAction(s, s.playerIdx, { kind: 'attack', targetIdx: target, part })),
-        (part) => execAction(s, s.playerIdx, { kind: 'attack', targetIdx: target, part }));
+        (part) => combatDo(app, { kind: 'attack', targetIdx: target, part }));
     } else if (s.combat) combatMoveTo(app, pk.x, pk.y);
     else app.move = { x: pk.x, y: pk.y };
   });

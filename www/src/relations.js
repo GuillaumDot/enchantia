@@ -128,7 +128,7 @@ export function stillFighting(s, cb, out) {
   for (let k = 0; k < cb.n; k++) {
     const i = cb.slots[k], n = getNpc(s, i, B);
     if (!(n.bitFlags & FL.ALIVE) || Math.abs(n.gridX - cb.cx) > out || Math.abs(n.gridY - cb.cy) > out || (cb.out && cb.out.has(i))) continue; // cb.out : il a renoncé (fight_ai.js)
-    if (i !== me && foes(s, me, i)) h++; else p++;
+    if (i !== me && foes(s, me, i)) { if (!(n.bitFlags & FL.FLEE)) h++; } else p++; // un fuyard ne compte plus (combat_ai.routed)
   }
   return p > 0 && h > 0;
 }

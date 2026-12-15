@@ -1,13 +1,16 @@
 // www/src/combat_flow.js — Rythme lisible du combat (BG3 / Gothic) : un acteur à la fois, intention annoncée, actions espacées,
-// déplacement case par case (1 PA / case), fin de tour auto à 0 PA, hit-stop gradué. Lecture/écriture via l'API de combat.js uniquement.
+// déplacement case par case (1 PA / case, 2 en montée ou dans la neige), fin de tour auto à 0 PA, hit-stop gradué. Personne ne frappe
+// avant que son personnage soit réellement arrivé sur sa case (settled). Décisions des PNJ : combat_ai.js.
 import { MATH_CAPS } from './data_world.js';
 import { getNpc } from './state.js';
-import { getCell } from './grid.js';
-import { previewAction, execAction, endTurn, resolveDoorAction } from './combat.js';
+import { WEAPON_MATRIX } from './data_gear.js';
+import { previewAction, execAction, endTurn } from './combat.js';
+import { aiAct, walkToward } from './combat_ai.js';
+import { drawTactics } from './ui_tactics.js';
 import { blockChance } from './combat_guard.js';
 import { drawCombatUi, combatLog, combatBanner, showAim } from './ui_combat.js';
 import { faceToward } from './loco.js';
-import { fightPlan, approach } from './fight_ai.js';
+import { fightPlan } from './fight_ai.js';
 import { foes } from './relations.js';
 
 const C = MATH_CAPS, FL = C.FLAGS, A = {}, B = {}, D = {};
@@ -32,33 +35,24 @@ export function pickAiTarget(s, idx) {
   return best;
 }
 
-// Une seule action IA (attaque, porte, ou un pas) : 'attack' | 'door' | 'move' | 'done'.
-export function aiStep(s, idx, best) {
-  if (!alive(s, idx) || !alive(s, best)) return 'done';
-  const me = getNpc(s, idx, A), part = me.level > 8 && s.rng() < 0.3 ? 2 + ((s.rng() * 4) | 0) : 0;
-  const r = execAction(s, idx, { kind: 'attack', targetIdx: best, part });
-  const dt = s.combat ? s.combat.detour || (s.combat.detour = {}) : {}; // qui contourne un obstacle garde son chemin (sinon aller-retour sans fin au pied du mur)
-  if (r.ok) { dt[idx] = 0; return 'attack'; }
-  if (r.reason !== 'range') return 'done';
-  const t = getNpc(s, best, B), nx = me.gridX + Math.sign(t.gridX - me.gridX), ny = me.gridY + Math.sign(t.gridY - me.gridY);
-  if (((getCell(s.grid, nx, ny) >> 20) & 1) && resolveDoorAction(s, idx, nx, ny, 'bash').ok) return 'door';
-  if (dt[idx] ? approach(s, idx, best) || stepToward(s, idx, nx, ny) : stepToward(s, idx, nx, ny)) return 'move';
-  return !dt[idx] && approach(s, idx, best) ? (dt[idx] = 1, 'move') : 'done'; // pas direct impossible : contourne (fight_ai.js)
-}
+// Une seule action IA : 'attack' | 'shove' | 'guard' | 'throw' | 'care' | 'door' | 'move' | 'done' (combat_ai.js).
+export function aiStep(s, idx, best) { return aiAct(s, idx, best); }
 
-function stepToward(s, idx, nx, ny) { // pas direct, sinon contournement sur un axe
-  const me = getNpc(s, idx, A), x0 = me.gridX, y0 = me.gridY;
-  for (const [x, y] of [[nx, ny], [nx, y0], [x0, ny]]) {
-    if (x === x0 && y === y0) continue;
-    if (execAction(s, idx, { kind: 'move', x, y }).ok) return true;
-  }
-  return false;
+const inReach = (s, idx, t) => { const r = previewAction(s, idx, { kind: 'attack', targetIdx: t, part: 0 }).reason; return !r || r === 'ap'; };
+// Le personnage affiché a-t-il rejoint sa case ? (sans rendu : toujours vrai)
+function settled(app, idx) {
+  const m = app.ctx && app.ctx.entityMeshes && app.ctx.entityMeshes.get(idx + 1); if (!m) return true;
+  const n = getNpc(app.state, idx, D); return Math.hypot(m.position.x - n.gridX * 2, m.position.z - n.gridY * 2) < 0.7;
 }
 
 export function myTurn(app) { const s = app.state, cb = s && s.combat; return !cb || cb.slots[cb.turn] === s.playerIdx; }
 
 // Tap au sol en combat : déplacement case par case animé.
-export function combatMoveTo(app, x, y) { const F = flow(app); if (!myTurn(app)) return false; F.queue = { x, y }; F.t = 0; return true; }
+export function combatMoveTo(app, x, y) { const F = flow(app); if (!myTurn(app)) return false; F.queue = { x, y, to: -1 }; F.todo = null; F.t = 0; return true; }
+// Venir au contact (ou à portée de tir) de la cible, puis frapper si then est donné.
+export function combatApproach(app, target, then = null) { const F = flow(app), t = getNpc(app.state, target, B); if (!myTurn(app)) return false; F.queue = { x: t.gridX, y: t.gridY, to: target, then }; F.t = 0; return true; }
+// Action du joueur : jouée dès que son personnage est arrivé sur sa case (jamais un coup porté de loin à l'écran).
+export function combatDo(app, act) { const F = flow(app); if (!myTurn(app)) return false; F.todo = act; F.wait = 0; return true; }
 
 // Tap 1 : aperçu (cible, chances, dégâts, coût) avant confirmation.
 export function combatAim(app, target, cx, cy) {
@@ -66,17 +60,22 @@ export function combatAim(app, target, cx, cy) {
   const ap = cb ? cb.ap[cb.turn] : C.AP_TURN; F.aim = target;
   if (target >= 0 && target !== s.playerIdx) {
     const pv = previewAction(s, s.playerIdx, { kind: 'attack', targetIdx: target, part: 0 }), t = getNpc(s, target, B);
-    return showAim(app, { kind: 'attack', idx: target, hp: t.hp, maxHp: t.maxHp, pv, blk: blockChance(s, s.playerIdx, target), dist: cheb(p, t), ap, mine: myTurn(app), fight: !!cb });
+    const e = s.ext[s.playerIdx], w = WEAPON_MATRIX[e && e.gear && e.gear.weapon] || WEAPON_MATRIX.fists;
+    return showAim(app, { kind: 'attack', idx: target, hp: t.hp, maxHp: t.maxHp, pv, blk: blockChance(s, s.playerIdx, target), dist: cheb(p, t), ap, mine: myTurn(app), fight: !!cb, melee: !w.ammo });
   }
   return showAim(app, cb ? { kind: 'move', cells: Math.max(Math.abs(cx - p.gridX), Math.abs(cy - p.gridY)), ap, mine: myTurn(app), fight: true } : null);
 }
 
 function playerPhase(app, F, cb) {
-  const s = app.state, ap = cb.ap[cb.turn], q = F.queue;
+  const s = app.state, ap = cb.ap[cb.turn], q = F.queue, me = s.playerIdx;
   if (q) {
-    const p = getNpc(s, s.playerIdx, A);
-    if ((p.gridX === q.x && p.gridY === q.y) || ap < C.AP_FLOOR_STEP || !stepToward(s, s.playerIdx, p.gridX + Math.sign(q.x - p.gridX), p.gridY + Math.sign(q.y - p.gridY))) F.queue = null;
+    const p = getNpc(s, me, A), there = q.to >= 0 ? !alive(s, q.to) || inReach(s, me, q.to) : p.gridX === q.x && p.gridY === q.y;
+    if (there || ap < C.AP_FLOOR_STEP || !walkToward(s, me, q.x, q.y)) { F.queue = null; if (there && q.then && alive(s, q.to)) { F.todo = q.then; F.wait = 0; } }
     F.t = PACE.step; return F;
+  }
+  if (F.todo) { // le coup part quand le héros est en place
+    if (!settled(app, me) && (F.wait = (F.wait | 0) + 1) < 40) { F.t = 0.05; return F; }
+    const a = F.todo; F.todo = null; execAction(s, me, a); F.t = 0.12; return F;
   }
   if (ap >= C.AP_FLOOR_STEP) { F.phase = 'play'; return F; }
   if (F.phase !== 'empty') { F.phase = 'empty'; F.t = PACE.empty; return F; } // laisse voir le dernier coup
@@ -90,24 +89,26 @@ function aiPhase(app, F, cur) {
     if (F.plan && (F.plan.flee || F.plan.run)) { if (F.plan.flee) s.events.push({ t: 'squad_flee', idx: cur, tick: s.tick }); F.phase = 'act'; F.t = PACE.move; return F; }
     if (F.target < 0) { endTurn(s); return F; }
     const me = getNpc(s, cur, A), t = getNpc(s, F.target, B), pv = previewAction(s, cur, { kind: 'attack', targetIdx: F.target, part: 0 });
-    s.events.push({ t: 'intent_ai', a: cur, d: F.target, kind: pv.reason === 'range' ? 'approach' : 'attack', hit: pv.hit, dist: cheb(me, t), tick: s.tick });
+    s.events.push({ t: 'intent_ai', a: cur, d: F.target, kind: pv.reason === 'range' || pv.reason === 'sight' ? 'approach' : 'attack', hit: pv.hit, dist: cheb(me, t), tick: s.tick });
     F.phase = 'act'; F.t = PACE.telegraph; return F;
   }
-  const r = ++F.n > PACE.guard ? 'done' : F.plan ? fightPlan.step(s, cur, F.plan) : aiStep(s, cur, F.target);
+  if (F.target >= 0 && alive(s, F.target) && inReach(s, cur, F.target) && !settled(app, cur) && (F.wait = (F.wait | 0) + 1) < 40) { F.t = 0.05; return F; } // au contact à l'écran avant de frapper
+  F.wait = 0; const pl = F.plan, free = pl && !pl.flee && !pl.run && !pl.hold && !pl.leash && pl.heal === undefined; // recrue sans consigne de place : même cerveau que les autres
+  const r = ++F.n > PACE.guard ? 'done' : pl && !free ? fightPlan.step(s, cur, pl) : aiStep(s, cur, F.target);
   if (r === 'done') { fightPlan.idle(s, cur, F.n > 1, F.target); endTurn(s); return F; } // ne peut ni frapper ni approcher : il finira par renoncer
-  F.t = r === 'move' ? (F.plan && F.plan.run ? PACE.step : PACE.move) : PACE.attack; return F;
+  F.t = r === 'move' ? (pl && pl.run ? PACE.step : PACE.move) : PACE.attack; return F;
 }
 
 // Appelé à chaque frame (main.frame) : pilote les tours IA au rythme humain + dessine l'UI de combat.
 export function stepCombatFlow(app, dt) {
   const s = app.state, cb = s && s.combat, F = flow(app);
-  if (!cb) { if (F.cur !== -1) Object.assign(F, { cur: -1, queue: null, phase: '', target: -1, aim: -1 }); drawCombatUi(app, dt, F); return F; }
+  if (!cb) { if (F.cur !== -1) Object.assign(F, { cur: -1, queue: null, todo: null, phase: '', target: -1, aim: -1 }); drawCombatUi(app, dt, F); drawTactics(app, dt, F); return F; }
   const cur = cb.slots[cb.turn];
   if (cur !== F.cur || cb.round !== F.round) {
-    Object.assign(F, { cur, round: cb.round, phase: 'start', t: PACE.start, target: -1, queue: null });
+    Object.assign(F, { cur, round: cb.round, phase: 'start', t: PACE.start, target: -1, queue: null, todo: null, wait: 0 });
     s.events.push({ t: 'turn', idx: cur, round: cb.round, player: cur === s.playerIdx, ap: cb.ap[cb.turn], tick: s.tick });
   }
-  drawCombatUi(app, dt, F);
+  drawCombatUi(app, dt, F); drawTactics(app, dt, F);
   if ((F.t -= dt) > 0) return F;
   if (!alive(s, cur)) { endTurn(s); return F; }
   return cur === s.playerIdx ? playerPhase(app, F, cb) : aiPhase(app, F, cur);
