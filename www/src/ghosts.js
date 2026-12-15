@@ -81,7 +81,7 @@ function manifest(s, rec) {
   if (i < 0) return false;
   const n = getNpc(s, i, N); if (n.bitFlags & (FL.ALIVE | FL.DEAD)) return false; // corps encore là, ou case reprise
   setNpc(s, i, { gridX: rec[G.X], gridY: rec[G.Y], bitFlags: (n.bitFlags & ~OFF) | FL.GHOST, hp: n.maxHp, hunger: 0, thirst: 0, cold: 0, fatigue: 0, stateTimer: 0, actionAnim: 0 });
-  const e = s.ext[i] || (s.ext[i] = {}); for (const k of STRIP) delete e[k]; e.ghost = 1;
+  const e = s.ext[i] || (s.ext[i] = {}); for (const k of STRIP) delete e[k]; e.ghost = 1; if (rg && rg.spec) e.sex = rg.spec.sx; // case de réserve reprise : elle prend le sexe du mort
   rec[G.SLOT] = i; liveGhosts(s).set(i, rec);
   s.events.push({ t: 'ghost_rise', id: rec[G.ID], idx: i, x: rec[G.X], y: rec[G.Y], kind: rec[G.KIND], first: !(rec[G.BITS] & BIT.SEEN), tick: s.tick });
   rec[G.BITS] |= BIT.SEEN; return true;
