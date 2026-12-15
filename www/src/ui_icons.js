@@ -1,32 +1,41 @@
-// www/src/ui_icons.js — Icônes d'objets en traits SVG (style gravure, teinte = matériau). Aucune image à charger.
-const P = {
-  sword: '<path d="M20 4l-1 4-9 9-3-3 9-9z"/><path d="M5.5 12.5l6 6M3.5 20.5l3.5-3.5"/>',
-  dagger: '<path d="M18 6l-1 3-5 5-2-2 5-5z"/><path d="M7.5 10.5l6 6M5 19l3.5-3.5"/>',
-  axe: '<path d="M4 21L15 8"/><path d="M12 5c3-3 8-1 9 4-3 2-6 1-8-1z"/>',
-  mace: '<path d="M4 21l8.5-8.5"/><circle cx="15.5" cy="8.5" r="4"/><path d="M15.5 2.5v2M21.5 8.5h-2M19.8 4.2l-1.4 1.4"/>',
-  spear: '<path d="M3 21L16 8"/><path d="M14 6l7-3-3 7-2 0-2-2z"/>',
-  bow: '<path d="M5 3c9 1 15 7 16 16"/><path d="M5 3l16 16"/><path d="M3 13l10-2-2 10"/>',
-  sling: '<path d="M5 3c3 6 5 10 7 13M19 3c-3 6-5 10-7 13"/><circle cx="12" cy="18.5" r="2.5"/>',
-  fists: '<path d="M7 11V7.5a1.5 1.5 0 013 0V10M10 10V6a1.5 1.5 0 013 0v4M13 10V7a1.5 1.5 0 013 0v5c0 5-2 8-5 8s-5-2-5-5v-3a1.5 1.5 0 013 0"/>',
-  gambeson: '<path d="M8 3L4 6l2 5v10h12V11l2-5-4-3-2 2h-4z"/><path d="M6 13h12M6 16h12M6 19h12"/>',
-  leather: '<path d="M8 3L4 6l2 5v10h12V11l2-5-4-3-2 2h-4z"/><path d="M6 14h12M12 5v16"/>',
-  mail: '<path d="M8 3L4 6l2 5v10h12V11l2-5-4-3-2 2h-4z"/><path d="M8 12h.01M12 12h.01M16 12h.01M10 15h.01M14 15h.01M8 18h.01M12 18h.01M16 18h.01" stroke-width="2.4"/>',
-  plate: '<path d="M8 3L4 6l2 5v10h12V11l2-5-4-3-2 2h-4z"/><path d="M12 5v16M7 12c3 2 7 2 10 0"/>',
-  shield: '<path d="M12 3l8 3v6c0 5-4 8-8 9-4-1-8-4-8-9V6z"/><path d="M12 3v18M4.5 10h15"/>',
-  helm: '<path d="M5 16c0-7 3-11 7-11s7 4 7 11v3H5z"/><path d="M12 10v9M5 14h14"/>',
-  hood: '<path d="M4 21c0-10 3-17 8-17s8 7 8 17"/><path d="M9 21v-6a3 3 0 016 0v6"/>',
-  food: '<path d="M3 15c0-5 4-8 9-8s9 3 9 8v3H3z"/><path d="M8 10.5l1 3M12 9.5v3M16 10.5l-1 3"/>',
-  drink: '<path d="M5 7h11v13H5z"/><path d="M16 10h2a2 2 0 012 2v3a2 2 0 01-2 2h-2"/><path d="M5 7c0-2 2-3 5.5-3S16 5 16 7"/>',
-  care: '<path d="M4.5 15.5l11-11a3.5 3.5 0 015 5l-11 11a3.5 3.5 0 01-5-5z"/><path d="M10 10h.01M14 14h.01M12 12h.01" stroke-width="2.4"/>',
-  potion: '<path d="M10 3h4M10.5 3v5L6 14a4 4 0 003.5 6h5A4 4 0 0018 14l-4.5-6V3"/><path d="M7 14h10"/>',
-  ammo: '<path d="M4 20L18 6M14 5h5v5M4 15l5 5M7 15l2 2"/>',
-  build: '<path d="M3 11l9-7 9 7"/><path d="M5 10v10h14V10"/><path d="M10 20v-6h4v6"/>',
-  trap: '<path d="M3 17h18"/><path d="M5 17l2-6 2 6 2-6 2 6 2-6 2 6 2-6 1 6"/><circle cx="12" cy="20" r="1"/>',
-  material: '<path d="M4 8l8-4 8 4v8l-8 4-8-4z"/><path d="M4 8l8 4 8-4M12 12v8"/>'
-};
-export const MAT_COLOR = { wood: '#b08a5a', bronze: '#c98a4a', iron: '#a8acb2', steel: '#d6dce4', silver: '#e8e8f0', starsteel: '#8ab4ff', flesh: '#d8c8a4' };
+// www/src/ui_icons.js — Icônes d'objets peintes en SVG (aplats ombrés, contour sombre, métal teinté selon le matériau). Aucune image à charger.
+// Un dessin = suite de formes « jeton:tracé » séparées par ';'. Jeton = lettre de la palette ; « ! » = sans contour ; « ~ » = trait seul.
+// Tracé : chemin SVG, ou cX,Y,R[,RY] pour un disque/ellipse. Boîte 48x48 ; `r` = rotation autour du centre (armes dessinées debout).
+import { GEAR_ART } from './ui_icons_gear.js';
+import { GOODS_ART } from './ui_icons_goods.js';
 
-export function iconSvg(id, mat) { // chaîne SVG 24x24 (trait), couleur du matériau ou or
-  const c = MAT_COLOR[mat] || '#d8b878';
-  return `<svg viewBox="0 0 24 24" width="1em" height="1em" fill="none" stroke="${c}" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round">${P[id] || P.material}</svg>`;
+export const MAT_COLOR = { wood: '#b08a5a', bronze: '#c98a4a', iron: '#a8acb2', steel: '#d6dce4', silver: '#e8e8f0', starsteel: '#8ab4ff', flesh: '#d8c8a4' };
+const METAL = { // [base, clair, ombre]
+  wood: ['#a87a48', '#cfa06a', '#74502c'], bronze: ['#c4823e', '#efb878', '#8a5424'], iron: ['#959aa3', '#c9cdd5', '#5f646d'], steel: ['#bcc5d0', '#f2f5fa', '#7e8794'],
+  silver: ['#d9d9e6', '#ffffff', '#9a9ab0'], starsteel: ['#6a98ee', '#bcd8ff', '#3a5cae'], flesh: ['#d8b48c', '#f0d6b4', '#a8845c'], coal: ['#3a3836', '#5e5a56', '#1c1a18'] };
+const INK = '#140e09';
+const BASE = { W: '#8a5a2e', w: '#5a381a', V: '#b98848', E: '#7c4a28', e: '#4c2c16', F: '#a8703e', C: '#b9a27a', c: '#86704c', G: '#e2b24e', g: '#9a6e1e',
+  R: '#b9402c', r: '#76241a', B: '#eadfc6', b: '#b4a586', K: '#1e1610', N: '#6f9a3c', n: '#3f6226', Q: '#a8d070', U: '#5187c8', u: '#2c5488',
+  Y: '#d9a556', y: '#a06c28', I: '#f2dca4', S: '#8c8a84', s: '#5a5854', J: '#b8b6b0', P: '#c8604a', p: '#8a3626', X: '#7a4a9a', x: '#4a2a64' };
+const ALIAS = { helm: 'helm_nasal', hood: 'helm_hood', care: 'bandage', food: 'bread', drink: 'ale', ammo: 'arrow', turnip: 'crop', barley: 'wheat', hops: 'herb', sage: 'herb', nightshade: 'herb',
+  yarrow: 'herb', mandrake: 'herb', moss: 'herb', ember_root: 'herb', berries: 'grape', water: 'flask', spirit: 'flask', oil: 'flask', salt: 'wheat_seed', fat: 'meat', tusk: 'bones', antler: 'bones',
+  scale: 'hide', heart: 'meat', reed: 'flax', resin: 'honey', mushroom: 'crop', copper: 'coin', relic: 'coin', torch: 'campfire', rope: 'm_leather',
+  snare: 'trap', bear_trap: 'trap', spike_pit: 'trap', tripwire_bell: 'trap', oil_slick: 'trap', deadfall: 'trap' };
+const ART = Object.assign({}, GEAR_ART, GOODS_ART), CACHE = new Map();
+
+function shape(tok, d, pal) {
+  const col = pal[tok[0]] || '#888', f = tok[1];
+  const paint = f === '~' ? `fill="none" stroke="${col}" stroke-width="2"` : f === '!' ? `fill="${col}"` : `fill="${col}" stroke="${INK}" stroke-width="1.5"`;
+  if (d[0] === 'c') { const [x, y, rx, ry] = d.slice(1).split(','); return `<ellipse cx="${x}" cy="${y}" rx="${rx}" ry="${ry || rx}" ${paint}/>`; }
+  return `<path d="${d}" ${paint}/>`;
+}
+
+export function iconArt(id) { // id connu ? (les ids « base:matériau » portent leur teinte, ex. ingot:steel)
+  const k = String(id || '').split(':')[0];
+  return ART[k] || ART[ALIAS[k]] || null;
+}
+
+export function iconSvg(id, mat) { // chaîne SVG 48x48 ; `mat` teinte les parties métalliques (M/H/L)
+  const parts = String(id || '').split(':'), tint = mat || parts[1] || 'iron', key = parts[0] + '|' + tint;
+  let out = CACHE.get(key); if (out) return out;
+  const a = iconArt(id) || ART.material, m = METAL[tint] || METAL.iron, pal = Object.assign({ M: m[0], H: m[1], L: m[2] }, BASE);
+  let body = ''; for (const p of a.d.split(';')) { const i = p.indexOf(':'); body += shape(p.slice(0, i), p.slice(i + 1), pal); }
+  if (a.r) body = `<g transform="rotate(${a.r} 24 24)">${body}</g>`;
+  out = `<svg viewBox="0 0 48 48" width="1em" height="1em" fill-rule="evenodd" stroke-linejoin="round" stroke-linecap="round">${body}</svg>`;
+  CACHE.set(key, out); return out;
 }
