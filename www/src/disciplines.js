@@ -53,7 +53,7 @@ export function discLevel(s, i, d) {
   return e && e.dx ? levelFor(e.dx[d]) : derived(getNpc(s, i, N), d);
 }
 export function discLevels(s, i) { const out = []; for (let d = 0; d < DISC.length; d++) out.push(discLevel(s, i, d)); return out; }
-export const topLevel = (s, i) => Math.max(...discLevels(s, i)); // le « niveau » affiché d'un personnage : sa meilleure discipline
+export function topLevel(s, i) { let m = 0; for (let d = 0; d < DISC.length; d++) { const l = discLevel(s, i, d); if (l > m) m = l; } return m; } // le « niveau » affiché : la meilleure discipline (sans allocation : lu par le HUD à chaque image)
 
 // Donne une mémoire propre au personnage (héros, recrue) : ses niveaux tirés du métier deviennent son expérience de départ.
 export function learn(s, i) {

@@ -75,10 +75,10 @@ function onHit(s, M, e) {
 }
 
 function onDeath(s, M, e) {
-  const v = e.idx, k = e.by !== undefined ? e.by : M.by[v];
+  const v = e.idx, k = e.by >= 0 ? e.by : M.by[v]; // by absent ou −1 (hémorragie, feu) : le dernier à l'avoir touché
   delete M.by[v];
   if (s.ext[v] && s.ext[v].follow) bondDeath(s, v);
-  if (k === undefined || k === v || k < 0) return;
+  if (k === undefined || k === v || k < 0 || !(v >= 0 && v < s.npcCount)) return;
   const d = armDisc(s, k), beast = !!(fl(s, v) & FL.BEAST);
   gainXp(s, k, d, worth(s, k, v, d, XP.kill, XP.killRank));
   if (beast) gainXp(s, k, D.TRAQUE, worth(s, k, v, D.TRAQUE, XP.hunt, XP.huntRank)); // tuer une bête, c'est aussi chasser
