@@ -116,7 +116,7 @@ export function stepNpcRoutines(s) {
     const n = getNpc(s, i, N), e = s.ext[i];
     // traqueur annoncé (s.th, threat.js) : c'est lui qui le déplace
     if (!(n.bitFlags & FL.ALIVE) || n.bitFlags & BUSY || (s.th && s.th[i] && s.th[i].st >= 2) || (s.eco && s.eco[i])) { if (s.rt && s.rt[i]) s.rt[i].act = 'busy'; continue; }
-    if (e && (e.follow || e.tamed || e.cart !== undefined)) continue; // compagnon : interact_beast.stepCompanions ; cheval attelé : caravan.js
+    if (e && (e.follow || e.tamed || e.cart !== undefined || e.go)) continue; // compagnon : interact_beast.stepCompanions ; cheval attelé : caravan.js ; éclaireur en route : explorers.js
     if (Math.abs(n.gridX - p.gridX) > NEAR || Math.abs(n.gridY - p.gridY) > NEAR) continue;
     const ov = reactOf(s, i); // réaction en cours (npc_react.js) : à l'abri / veillée remplacent l'emploi du temps, le combat le suspend
     if (ov && ov.act === 'engage') { if (s.rt && s.rt[i]) s.rt[i].act = 'busy'; continue; }
@@ -151,7 +151,7 @@ export function npcActivity(s, idx) {
 
 // Le PNJ i dort-il à cette heure ? (stepAmbientLife : hors de la bulle, mêmes horaires que la routine, loups nocturnes compris)
 stepNpcRoutines.sleeps = (s, i, n) => {
-  const e = s.ext && s.ext[i]; if (e && (e.follow || e.tamed)) return false; // compagnon : il vit au rythme du héros, pas à celui de son espèce
+  const e = s.ext && s.ext[i]; if (e && (e.follow || e.tamed || e.go)) return false; // éclaireur en route, compagnon : il vit au rythme du héros, pas à celui de son espèce
   const r = s.rt && s.rt[i];
   if (r && s.tick - r.seen < 20) return !!(n.bitFlags & FL.ASLEEP); // dans la bulle : la routine décide
   const kind = n.bitFlags & FL.BEAST ? SPECIES[n.beastVar & 3] : KIND[npcRole(n, s.ext && s.ext[i])] || 'civil';
@@ -161,6 +161,6 @@ stepNpcRoutines.sleeps = (s, i, n) => {
 // Ancres hors-champ pour le Worker LOD1 : [x, y] du foyer / de la tanière par PNJ (-32768 = aucune), Int16Array transférable.
 stepNpcRoutines.anchors = (s) => {
   const a = new Int16Array(s.npcCount * 2).fill(-32768);
-  for (let i = 0; i < s.npcCount; i++) { const e = s.ext[i], r = s.rt && s.rt[i], c = e && !e.follow && !e.tamed && (r && r.in && e.house ? [getNpc(s, i, N).gridX, getNpc(s, i, N).gridY] : e.home || e.den); if (c) { a[i * 2] = c[0]; a[i * 2 + 1] = c[1]; } } // rentré chez soi : l'ancre est sa place (lit, siège), le Worker ne le déplace pas
+  for (let i = 0; i < s.npcCount; i++) { const e = s.ext[i], r = s.rt && s.rt[i], c = e && !e.follow && !e.tamed && !e.go && (r && r.in && e.house ? [getNpc(s, i, N).gridX, getNpc(s, i, N).gridY] : e.home || e.den); if (c) { a[i * 2] = c[0]; a[i * 2 + 1] = c[1]; } } // rentré chez soi : l'ancre est sa place (lit, siège), le Worker ne le déplace pas
   return a;
 };

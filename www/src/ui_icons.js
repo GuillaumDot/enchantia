@@ -15,7 +15,7 @@ const BASE = { W: '#8a5a2e', w: '#5a381a', V: '#b98848', E: '#7c4a28', e: '#4c2c
 const ALIAS = { helm: 'helm_nasal', hood: 'helm_hood', care: 'bandage', food: 'bread', drink: 'ale', ammo: 'arrow', turnip: 'crop', barley: 'wheat', hops: 'herb', sage: 'herb', nightshade: 'herb',
   yarrow: 'herb', mandrake: 'herb', moss: 'herb', ember_root: 'herb', berries: 'grape', water: 'flask', spirit: 'flask', oil: 'flask', salt: 'wheat_seed', fat: 'meat', tusk: 'bones', antler: 'bones',
   scale: 'hide', heart: 'meat', reed: 'flax', resin: 'honey', mushroom: 'crop', copper: 'coin', relic: 'coin', torch: 'campfire', rope: 'm_leather',
-  snare: 'trap', bear_trap: 'trap', spike_pit: 'trap', tripwire_bell: 'trap', oil_slick: 'trap', deadfall: 'trap' };
+  paper: 'scroll', snare: 'trap', bear_trap: 'trap', spike_pit: 'trap', tripwire_bell: 'trap', oil_slick: 'trap', deadfall: 'trap' };
 const ART = Object.assign({}, GEAR_ART, GOODS_ART), CACHE = new Map();
 
 function shape(tok, d, pal) {

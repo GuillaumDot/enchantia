@@ -155,6 +155,16 @@ ALL.push('gfx_cloth', 'gfx_surface'); Object.assign(EXPORTS, { gfx_cloth: 'REGIO
     anim_live: 'playGesture feedAnimFx stepAnimLive',
     cart_rig: 'cartKey swapCart stepCart' }); }
 // <<< animations
+// >>> livres et écrits (lettres, gens de plume, éclaireurs, cartes) : listes ajoutées à part, pour ne pas heurter les lignes partagées
+{ const P = ['wr_links', 'letters', 'wr_store', 'wr_tale', 'wr_text', 'wr_maps', 'wr_roads', 'scribes', 'explorers', 'writings', 'interact_write'];
+  CORE.push(...P); ALL.push(...P, 'ui_read');
+  Object.assign(EXPORTS, {
+    wr_links: 'LINKS linkModule loadLinks ask has', letters: 'LIT LIT_FR litLevel witOf lettersXp literacy gainLetters lessonLetters garble',
+    wr_store: 'WR KINDS wrOf keyOf isDoc docOf authorName writeDoc copyDoc giveDoc gcDocs burnDocs docsIn', wr_tale: 'BEAST_FR MAP_IDS place deP aP whereFr tale', wr_text: 'compose',
+    wr_maps: 'MAPQ DANGER_FR bitOf idsOf densNear dangerFr mapView applyMap heroMapFacts', wr_roads: 'nearestNet aimOf walkPath homeOf',
+    scribes: 'PEN penOf pensIn docsOf obtainDoc stepScribesDay', explorers: 'AV avOf populateExplorers stepExplorers explorerDocs explorerState',
+    writings: 'writingsBy populateWritings installWritings stepWritings readDoc canWrite writeOwn', interact_write: 'writeChoices writeChoose', ui_read: 'closeReader openReader openWriter' }); }
+// <<< livres et écrits
 const assert = (c, m) => { if (!c) throw new Error(m || 'assertion'); };
 async function test(name, fn) { try { await fn(); results.push([true, name]); } catch (e) { results.push([false, name, e && (e.stack || e.message) || String(e)]); } }
 const src = (m) => (globalThis.__readSrc ? globalThis.__readSrc(m) : fetch(SRC + m + '.js').then((r) => r.text()));
@@ -2501,6 +2511,77 @@ await test('Harmonisation 81-83 : marcher jusqu\'à l\'objet, la main le saisit,
   assert(/t === 'put_down'/.test(al) && /it\.kind === 'pickup' \|\| it\.kind === 'search'/.test(al) && /u\.onTouch = q\.touch/.test(al), 'gestes : poser, aller jusqu\'à l\'objet, la main déclenche la prise');
   assert(/stepGroundDay\(s\)/.test(sc) && !/stepGroundDay|stepCart|stepAnimLive/.test(mn), 'les pas de simulation restent dans sim_core');
 });
+// >>> tests écrits
+await test('Livres et écrits : lettres de chacun, gens de plume, textes tirés du monde, achat, lecture, cartes, éclaireurs, sac, feu, oubli, sauvegarde', async () => {
+  const L = await import(SRC + 'letters.js'), St = await import(SRC + 'wr_store.js'), Tx = await import(SRC + 'wr_text.js'), Mp = await import(SRC + 'wr_maps.js'), Sc = await import(SRC + 'scribes.js'),
+    Ex = await import(SRC + 'explorers.js'), Wr = await import(SRC + 'writings.js'), IW = await import(SRC + 'interact_write.js'), Inv = await import(SRC + 'inventory.js'), Lo = await import(SRC + 'locations.js'),
+    Gd = await import(SRC + 'ground.js'), Fo = await import(SRC + 'explore.js'), IN = await import(SRC + 'interact_npc.js');
+  const Core = await import(SRC + 'sim_core.js'), s = createWorldState(7); M.collide.installCollide(s, M.grid.getCell); Core.populateWorld(s, { name: 'Veilleur' }); Core.installSim(s);
+  const p = s.playerIdx, me = s.ext[p], bad = (t) => /undefined|NaN|\[object|null/.test(t);
+  // lettres : selon la vie de chacun ; un texte se brouille selon le lecteur
+  const lv = [0, 0, 0, 0, 0]; for (let i = 0; i < s.npcCount; i++) { const n = getNpc(s, i); if ((n.bitFlags & FL.ALIVE) && !(n.bitFlags & FL.BEAST) && i !== p) lv[L.literacy(s, i)]++; }
+  assert(lv[0] > lv[3] + lv[4] && lv[3] + lv[4] >= 10 && lv[1] + lv[2] >= 20, 'la plupart ne savent pas lire, quelques lettrés : ' + lv);
+  const line = 'Le grain se compte, la parole se pèse.';
+  assert(L.garble(line, 2, 1) === line && L.garble(line, 4, 1) === line && !/[a-z]/i.test(L.garble(line, 0, 1)) && L.garble(line, 1, 1) !== line && /grain|compte|parole/.test(L.garble(line, 1, 1) + L.garble(line, 1, 2)), 'brouillé selon les lettres');
+  // gens de plume : chaque bourg a qui écrit, et chacun écrit ce que sa vie lui fait écrire
+  const pens = {}; for (let i = 0; i < s.npcCount; i++) { const q = Sc.penOf(s, i); if (q) (pens[q.k] = pens[q.k] || []).push(i); }
+  assert(pens.clerk && pens.clerk.length === 1 && pens.scribe.length >= 3 && pens.copyist && pens.merchant && pens.hunter && pens.explorer.length === 5, 'gens de plume : ' + Object.keys(pens));
+  let n = 0; for (const k in pens) for (const i of pens[k].slice(0, 3)) for (const d of Sc.docsOf(s, i)) {
+    const t = Tx.compose(s, { i: 1, k: d.k, a: i, n: St.authorName(s, i), d: s.day, t: d.t, f: d.f, q: d.q, v: d.v, r: Sc.penOf(s, i).fr }), all = [t.title, ...t.lines, t.sign].join(' ');
+    assert(t.title && t.lines.length && !bad(all) && !/_/.test(all), `${k} ${d.k} : ${all}`); n++;
+  }
+  assert(n >= 12, 'écrits composés ' + n);
+  assert(Wr.writingsBy(s, pens.clerk[0]).some((w) => /dîme|caisses/i.test(w.title) || w.k === 'dime'), 'writingsBy pour la parole des PNJ');
+  // acheter une copie chez l'écrivain public : papier et fusain s'en vont, cuivres payés, l'écrit est un vrai objet du sac
+  const w = pens.clerk[0], ew = s.ext[w]; ew.inv.paper = 5; ew.inv.charcoal = 5; setNpc(s, p, { copper: 200 });
+  const pap = ew.inv.paper, cop = getNpc(s, w).copper, tw = IW.writeChoose(s, w, 'w_docs'); assert(tw.mode === 'w_docs', 'liste des écrits');
+  const ch = IW.writeChoices(s, w, 'w_docs'); assert(ch.only && ch.list.some((c) => c.k.startsWith('w_buy:')) && IN.npcChoices(s, w, 'w_docs').every((c) => c.k.startsWith('w_') || c.k === 'back'), 'menu des écrits');
+  const bk = ch.list.find((c) => c.k.startsWith('w_buy:')).k; IW.writeChoose(s, w, bk);
+  const key = St.docsIn(s, p)[0], r = key && St.docOf(s, key); assert(r && r.a === w && ew.inv.paper < pap && getNpc(s, w).copper > cop, 'copie achetée ' + key);
+  const ii = Inv.itemInfo(key); assert(ii.use === 'Lire' && ii.label === St.KINDS[r.k].fr && ii.stats.Auteur === r.n && Lo.barterTrade.valueOf(key) >= 1, 'objet du sac : ' + JSON.stringify(ii));
+  const u = Inv.useItem(s, p, key); assert(u.ok && u.read && me.inv[key] === 1, 'lire ne consomme rien');
+  assert(Inv.itemInfo('paper').use === 'Écrire' && Inv.itemInfo('charcoal').label === 'Fusain', 'papier et fusain');
+  // lire : illettré, il ne voit que des signes et ne perd pas la première lecture ; lettré, il lit et apprend
+  me.lt = 0; const r0 = Wr.readDoc(s, p, key); assert(!/[a-z]/i.test(r0.lines.join('')) && /ne savez pas lire/.test(r0.fx.join(' ')) && !(me.rd || []).includes(r.i), 'illettré');
+  me.lt = 160; const r1 = Wr.readDoc(s, p, key); assert(r1.lit === 4 && r1.lines.join(' ') === Tx.compose(s, r).lines.join(' ') && me.rd.includes(r.i), 'lettré : le texte entier');
+  // leçon de lettres chez un lettré (payée, une par jour, plafonnée au niveau du maître)
+  me.lt = 0; const t3 = pens.copyist[0], c0 = getNpc(s, p).copper; const l1 = L.lessonLetters(s, t3), l2 = L.lessonLetters(s, t3);
+  assert(me.lt > 0 && getNpc(s, p).copper === c0 - L.LIT.price && /par jour/.test(l2.text), 'leçon : ' + l1.text + ' / ' + l2.text);
+  // carte d'un éclaireur : ce qu'il a vu, plus ou moins juste ; reportée sur la carte du héros
+  const xi = pens.explorer[0], A = s.w.av.find((a) => a.i === xi); s.ext[xi].inv.paper = 3; s.ext[xi].inv.charcoal = 3;
+  const om = Sc.obtainDoc(s, xi, 'map', p, 'buy'); assert(om.ok && om.r.k === 'map' && om.r.f[0] === A.m, 'carte achetée');
+  const v = Mp.mapView(s, om.r); assert(v.places.length >= 3 && v.places.every((q) => Math.abs(q.x - q.tx) + Math.abs(q.y - q.ty) <= 2 * Mp.MAPQ.err[1] + 2), 'carte tracée, juste à quelques pas près');
+  const pins0 = s.pins.length; me.lt = 40; const rm = Wr.readDoc(s, p, om.key); assert(s.pins.length > pins0 && s.pins.some((q) => / \?$/.test(q.label)) && /carte/.test(rm.fx.join(' ')), 'reportée sur la carte : ' + rm.fx);
+  const q2 = St.writeDoc(s, 'map', xi, [om.r.f[0]], { q: 3 }); St.giveDoc(s, q2, p); Wr.readDoc(s, p, St.keyOf(q2)); const P0 = Mp.mapView(s, q2).places[0];
+  assert(Fo.revealFog.isRevealed(s, P0.tx, P0.ty) && P0.x === P0.tx, 'carte de maître : le brouillard se lève');
+  // l'éclaireur part voir ce qu'il n'a jamais vu, marche case à case, note et revient
+  A.nx = s.day; s.minute = 8 * 60; Ex.stepExplorers(s, 1); s.minute++; Ex.stepExplorers(s, 1); assert(A.st === 1 && A.tg.length >= 2 && s.ext[xi].go === 1, 'il part');
+  const m0 = A.m, x0 = getNpc(s, xi).gridX; let g = 0; while (A.ti === 0 && g++ < 4000) { s.minute = 8 * 60 + (g % 600); Ex.stepExplorers(s, 1); }
+  assert(A.ti >= 1 && A.m !== m0 && getNpc(s, xi).gridX !== x0 && A.j.length >= 12, 'arrivé, lieu porté sur sa carte, journal tenu');
+  assert(Ex.explorerDocs(s, xi)[1].title === 'Carte de ' + Mp.idsOf(A.m).length + ' lieux' && /Où vas-tu/.test(IW.writeChoices(s, xi).list.map((c) => c.label).join()), 'sa carte grandit ; on lui demande où il va');
+  // écrire soi-même : carte de ce qu'on sait, copie ; sans papier, rien
+  me.lt = 90; me.inv.paper = 0; assert(!Wr.writeOwn(s, p, 'map').ok, 'sans papier');
+  me.inv.paper = 3; me.inv.charcoal = 2; const wo = Wr.writeOwn(s, p, 'map'); assert(wo.ok && me.inv.paper === 2 && St.docOf(s, wo.key).a === p && St.docOf(s, wo.key).f[0] !== 0, 'ma carte');
+  const cp = Wr.writeOwn(s, p, 'copy', key); assert(cp.ok && St.docOf(s, cp.key).c === St.authorName(s, p) && St.docOf(s, cp.key).n === r.n, 'copie : même auteur, signée du copiste');
+  // au sol, le papier brûle ; ce qui n'est plus nulle part s'oublie
+  const hp = getNpc(s, p), fx = hp.gridX + 1, fy = hp.gridY; delete me.inv[cp.key]; Gd.dropAt(s, fx, fy, { [cp.key]: 1, log: 2 }); const Fi = await import(SRC + 'fire.js');
+  assert(Gd.pileAt(s, fx, fy), 'posé au sol'); const n0 = s.w.wr.L.length;
+  St.gcDocs(s); assert(s.w.wr.L.length === n0, 'au sol, il existe encore');
+  delete me.inv[wo.key]; St.gcDocs(s); assert(s.w.wr.L.length === n0 - 1 && !St.docOf(s, wo.key), 'perdu de partout : oublié');
+  Fi.igniteCell(s, fx, fy, true); if (Fi.burningAt(s, fx, fy)) { assert(St.burnDocs(s) === 1 && !(Gd.pileAt(s, fx, fy) || { inv: {} }).inv[cp.key], 'le feu prend le papier'); St.gcDocs(s); assert(!St.docOf(s, cp.key), 'brûlé : oublié'); }
+  else assert(false, 'case non embrasée');
+  // le bon d'une charrette renversée gît dans sa cargaison
+  const c = (await import(SRC + 'caravan.js')).cartsOf(s)[0]; s.minute = 600; Wr.stepWritings(s, 1); s.events.push({ t: 'cart_wreck', id: c.id, x: c.cx, y: c.cy }); M.state.drainSimEvents(s);
+  const pile = Gd.pileAt(s, c.cx, c.cy), bonKey = pile && Object.keys(pile.inv).find((k) => k.startsWith('wr_bon_'));
+  assert(bonKey && /Bon de livraison/.test(Tx.compose(s, St.docOf(s, bonKey)).title), 'bon de livraison dans la cargaison');
+  // sauvegarde : registre, éclaireurs et écrits du sac relus à l'identique
+  const sv = await M.save.saveLocalTlv(s), b = await M.save.loadLocalTlv(sv.bytes);
+  assert(JSON.stringify(b.w.wr) === JSON.stringify(s.w.wr) && JSON.stringify(b.w.av) === JSON.stringify(s.w.av) && b.ext[p].inv[key] === 1, 'sauvegarde');
+  // branchements
+  const sc = await src('sim_core'), inv = await src('ui_inventory'), np = await src('npc_routine');
+  assert(/populateWritings\(s\)/.test(sc) && /installWritings\(s\)/.test(sc) && /stepWritings\(s, clk\)/.test(sc) && /openReader\(app, key\)/.test(inv) && /e\.go\)\) continue/.test(np), 'branché dans le cœur, le sac, les routines');
+});
+// <<< tests écrits
 const ok = results.filter((r) => r[0]).length;
 const lines = results.map((r) => (r[0] ? '✅ ' : '❌ ') + r[1] + (r[2] ? '\n   ' + r[2] : ''));
 globalThis.__RESULTS__ = { ok, total: results.length, lines };
