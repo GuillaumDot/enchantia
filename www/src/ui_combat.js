@@ -9,7 +9,8 @@ const ROLE = { bandit: 'Bandit', raider_bow: 'Archer pillard', cultist: 'Cultist
   priest: 'Prêtre', smith: 'Forgeron', farmer: 'Paysan', hunter: 'Chasseur', merchant: 'Marchand', beggar: 'Mendiant', child: 'Enfant', wanderer: 'Vagabond' };
 const BEAST = ['Loup', 'Sanglier', 'Ours', 'Cerf'], PART = ['', ' à la tête', ' au bras gauche', ' au bras droit', ' à la jambe gauche', ' à la jambe droite'];
 const LIMB = ['son bras gauche', 'son bras droit', 'sa jambe gauche', 'sa jambe droite'], COL = { me: 0xf0d28a, ally: 0x5aa0e0, foe: 0xd8432c };
-const REASON = { range: 'Hors de portée', ap: 'PA insuffisants', protected: 'Cible protégée', target: 'Cible invalide' };
+const REASON = { range: 'Hors de portée', sight: 'Pas de ligne de vue : un obstacle vous sépare', ap: 'PA insuffisants', protected: 'Cible protégée', target: 'Cible invalide' };
+const INTO = { fire: ' dans le feu', wall: ' contre l\'obstacle', water: ' vers l\'eau', body: ' sur un autre combattant' };
 
 export function combatName(s, i) {
   if (i === s.playerIdx) return 'Vous';
@@ -91,7 +92,7 @@ export function combatBanner(app, e) {
   let big = '', small = '';
   if (e.t === 'combat_start') { big = 'Combat !'; small = 'Chacun joue à son tour, dans l\'ordre affiché en haut.'; }
   else if (e.t === 'combat_end') { const p = getNpc(s, s.playerIdx, N); big = p.bitFlags & 1 ? 'Victoire' : 'Défaite'; small = `Combat terminé en ${e.rounds} tour${e.rounds > 1 ? 's' : ''}.`; }
-  else if (e.player) { big = `À vous — ${e.ap} PA`; small = 'Touchez un ennemi pour viser, le sol pour avancer (1 PA par case).'; }
+  else if (e.player) { big = `À vous — ${e.ap} PA`; small = 'Touchez un ennemi pour viser, une case colorée pour avancer. Orange : au contact. Vert : à couvert.'; }
   else { big = `Tour : ${combatName(s, e.idx)}`; small = ''; }
   if (e.t !== 'combat_start') U.aim.classList.remove('on');
   U.banner.className = 'cbt-banner on ' + (e.t === 'turn' ? (e.player ? 'me' : side(s, e.idx)) : 'big');
@@ -104,6 +105,12 @@ function line(s, e) {
   if (e.t === 'hit') return [me(e.a) ? 'me' : side(s, e.a), `${A(e.a)} ${me(e.a) ? 'touchez' : 'touche'} ${me(e.d) ? 'vous' : A(e.d)}${PART[e.part] || ''} : ${e.dmg}${e.crit ? ' — CRITIQUE' : ''}`];
   if (e.t === 'miss') return ['dim', `${A(e.a)} ${me(e.a) ? 'ratez' : 'rate'} ${me(e.d) ? 'vous' : A(e.d)}`];
   if (e.t === 'block') return [me(e.d) ? 'me' : 'dim', `${e.by === 'shield' ? (me(e.d) ? 'Votre bouclier pare' : `Le bouclier (${A(e.d)}) pare`) : me(e.d) ? 'Votre casque amortit' : `Le casque (${A(e.d)}) amortit`} : −${e.saved}`];
+  if (e.t === 'shove') return [me(e.a) ? 'me' : side(s, e.a), e.ok ? `${A(e.a)} ${me(e.a) ? 'poussez' : 'pousse'} ${me(e.d) ? 'vous' : A(e.d)}${INTO[e.into] || ''}` : `${A(e.d)} ${me(e.d) ? 'tenez' : 'tient'} bon face à la poussée`];
+  if (e.t === 'guard') return [me(e.idx) ? 'me' : 'dim', `${A(e.idx)} ${me(e.idx) ? 'levez' : 'lève'} ${me(e.idx) ? 'votre' : 'sa'} garde`];
+  if (e.t === 'throw') return [me(e.a) ? 'me' : side(s, e.a), `${A(e.a)} ${me(e.a) ? 'lancez' : 'lance'} une pierre sur ${me(e.d) ? 'vous' : A(e.d)}`];
+  if (e.t === 'stagger') return ['dim', `${A(e.idx)} ${me(e.idx) ? 'êtes déséquilibré' : 'est déséquilibré'} : −${e.ap} PA`];
+  if (e.t === 'rout') return ['dim', `${A(e.idx)} prend la fuite !`];
+  if (e.t === 'care') return ['dim', `${A(e.a)} ${e.k === 'heal' ? 'panse ses plaies' : 'se pose un garrot'}`];
   if (e.t === 'death') return ['dead', me(e.idx) ? 'Vous tombez.' : `${A(e.idx)} est à terre.`];
   if (e.t === 'sever') return ['dead', `${A(e.idx)} perd ${LIMB[e.limb] || 'un membre'} !`];
   if (e.t === 'intent_ai') return ['foe', `${A(e.a)} ${e.kind === 'attack' ? 'attaque' : 's\'approche de'} ${me(e.d) ? 'vous' : A(e.d)}${e.kind === 'attack' ? ` (${e.hit}%)` : ''}`];
@@ -128,9 +135,9 @@ export function showAim(app, o) {
   if (o.kind === 'attack') {
     const pv = o.pv, ok = pv.ok && o.mine;
     h = `<b class="${side(s, o.idx)}">${combatName(s, o.idx)}</b> <span>PV ${o.hp}/${o.maxHp}</span><br>`
-      + (pv.reason && pv.reason !== 'ap' ? `<em>${REASON[pv.reason] || pv.reason}${pv.reason === 'range' ? ` (${o.dist} cases)` : ''}</em>`
-        : `Toucher <b>${pv.hit}%</b> · Dégâts <b>${pv.min}–${pv.max}</b> · <b>${pv.ap} PA</b>${o.blk ? `<br>🛡 Bouclier : pare <b>${o.blk}%</b> des coups` : ''}`)
-      + `<br><small>${!o.mine ? 'Attendez votre tour' : !o.fight ? 'Retouchez pour engager le combat' : ok ? 'Retouchez pour choisir où frapper' : pv.reason === 'ap' ? `Il vous reste ${o.ap} PA` : ''}</small>`;
+      + (pv.reason && pv.reason !== 'ap' ? `<em>${pv.reason === 'range' && o.melee ? 'Trop loin : au corps à corps, il faut être côte à côte' : REASON[pv.reason] || pv.reason}${pv.reason === 'range' ? ` (${o.dist} cases)` : ''}</em>`
+        : `Toucher <b>${pv.hit}%</b> · Dégâts <b>${pv.min}–${pv.max}</b> · <b>${pv.ap} PA</b>${o.blk ? `<br>🛡 Bouclier : pare <b>${o.blk}%</b> des coups` : ''}${pv.notes && pv.notes.length ? `<br><i>${pv.notes.join(' · ')}</i>` : ''}`)
+      + `<br><small>${!o.mine ? 'Attendez votre tour' : !o.fight ? 'Retouchez pour engager le combat' : ok ? 'Retouchez pour choisir où frapper' : pv.reason === 'range' || pv.reason === 'sight' ? 'Retouchez pour vous approcher' : pv.reason === 'ap' ? `Il vous reste ${o.ap} PA` : ''}</small>`;
   } else {
     const ok = o.mine && o.cells <= o.ap;
     h = `Avancer : <b>${o.cells} case${o.cells > 1 ? 's' : ''}</b> · <b>${o.cells} PA</b> (reste ${o.ap})<br><small>${!o.mine ? 'Attendez votre tour' : ok ? 'Retouchez pour avancer' : 'Pas assez de PA : avance jusqu\'à épuisement'}</small>`;

@@ -2,7 +2,7 @@
 import { MATH_CAPS, CLASSES } from './data_world.js';
 import { WEAPON_MATRIX, ARMOR_MATRIX, PERKS, SYNERGIES, BEAST_TRAITS } from './data_gear.js';
 import { getNpc, setNpc } from './state.js';
-import { getCell, setCell, getCover, isFlanking } from './grid.js'; import { guardHit } from './combat_guard.js';
+import { getCell, setCell, isFlanking } from './grid.js'; import { guardHit } from './combat_guard.js'; import { isEnvAct, envPreview, envExec, envMods, reach, moveCost, turnEnv } from './combat_env.js';
 
 const C = MATH_CAPS, FL = C.FLAGS, A = {}, B = {};
 const clamp = (lo, hi, v) => (v < lo ? lo : v > hi ? hi : v);
@@ -44,20 +44,20 @@ function slotOf(cb, idx) { for (let i = 0; i < cb.n; i++) if (cb.slots[i] === id
 
 export function previewAction(s, actorIdx, act) {
   const cb = s.combat, a = getNpc(s, actorIdx, A), e = ext(s, actorIdx), slot = cb ? slotOf(cb, actorIdx) : -1;
-  const res = { ok: false, hit: 0, min: 0, max: 0, ap: 0, reason: '' };
+  const res = { ok: false, hit: 0, min: 0, max: 0, ap: 0, reason: '', notes: [] }; if (isEnvAct(act)) return envPreview(s, actorIdx, act, slot < 0 ? 99 : cb.ap[slot], res); // pousser, parade, pierre
   if (act.kind === 'move' || act.kind === 'tourniquet' || act.kind === 'heal') {
-    res.ap = act.kind === 'move' ? C.AP_FLOOR_STEP : C.AP_FLOOR_ACTION; res.ok = slot < 0 || cb.ap[slot] >= res.ap; return res;
+    res.ap = act.kind === 'move' ? moveCost(s, a.gridX, a.gridY, act.x ?? a.gridX, act.y ?? a.gridY) : C.AP_FLOOR_ACTION; res.ok = slot < 0 || cb.ap[slot] >= res.ap; return res;
   }
   const t = act.targetIdx;
   if (t == null || t < 0 || t >= s.npcCount || isChild(s, t)) { res.reason = isChild(s, t | 0) ? 'protected' : 'target'; return res; }
   const d = getNpc(s, t, B), wk = e.gear.weapon, w = WEAPON_MATRIX[wk] || WEAPON_MATRIX.fists, m = getMasteryModifiers(s, actorIdx, wk);
-  const dist = Math.max(Math.abs(a.gridX - d.gridX), Math.abs(a.gridY - d.gridY));
-  if (dist > w.range) { res.reason = 'range'; return res; }
+  const why = reach(s, a, d, w); // corps à corps : cases voisines seulement ; tir : portée + ligne de vue
+  if (why) { res.reason = why; return res; }
   const de = ext(s, t), ar = ARMOR_MATRIX[de.gear.armor] || { dt: 0, dr: 0 };
   const beast = flags(s, t) & FL.BEAST ? Object.values(BEAST_TRAITS)[d.beastVar % 5] : null;
   const dt = ar.dt + (beast ? beast.dt[Math.min(2, d.stage)] : 0);
   const cls = CLASSES[a.primaryDisc % CLASSES.length];
-  const cover = w.range > 1 ? getCover(s.grid, d.gridX, d.gridY, a.gridX, a.gridY) : 0;
+  const cover = envMods(s, actorIdx, a, t, d, w, res); // couvert, arbres, nuit, garde, tireur gêné
   const ha = (getCell(s.grid, a.gridX, a.gridY) >> 12) & 3, hd = (getCell(s.grid, d.gridX, d.gridY) >> 12) & 3;
   const pen = (a.fatigue > 160 ? 10 : a.fatigue > 100 ? 5 : 0) + (a.intox >> 4), part = act.part | 0;
   res.hit = clamp(C.ACC_MIN, C.ACC_MAX, Math.round(cls.acc + a.level * C.DISC_ACC + w.acc + m.acc - cover
@@ -79,7 +79,7 @@ function juice(s, crit) {
 export function execAction(s, actorIdx, act) {
   const cb = s.combat, slot = cb ? slotOf(cb, actorIdx) : -1, pv = previewAction(s, actorIdx, act);
   if (!pv.ok) return { ok: false, reason: pv.reason || 'ap' };
-  if (slot >= 0) cb.ap[slot] -= pv.ap;
+  if (slot >= 0) cb.ap[slot] -= pv.ap; if (isEnvAct(act)) return envExec(s, cb, slot, actorIdx, act, pv);
   if (act.kind === 'move') {
     const a = getNpc(s, actorIdx, A);
     if (cb) cb.undo = { idx: actorIdx, x: a.gridX, y: a.gridY, ap: pv.ap };
@@ -173,7 +173,7 @@ function sideAlive(s, cb) {
   let p = 0, h = 0; const out = cells(C.BUBBLE_OUT_M);
   for (let i = 0; i < cb.n; i++) {
     const idx = cb.slots[i], f = flags(s, idx);
-    if (!(f & FL.ALIVE)) continue;
+    if (!(f & FL.ALIVE) || f & FL.FLEE) continue; // un fuyard ne compte plus
     const n = getNpc(s, idx, B);
     if (Math.abs(n.gridX - cb.cx) > out || Math.abs(n.gridY - cb.cy) > out) continue;
     if (n.faction >= 2) h++; else p++;
@@ -192,7 +192,7 @@ export function endTurn(s) {
   }
   let guard = 0;
   do { cb.turn = (cb.turn + 1) % cb.n; if (cb.turn === 0) cb.round++; } while (!(flags(s, cb.slots[cb.turn]) & FL.ALIVE) && ++guard < 32);
-  cb.ap[cb.turn] = Math.min(C.AP_TURN + C.AP_BANK_PERK, C.AP_TURN + cb.bank[cb.turn]); cb.bank[cb.turn] = 0;
+  cb.ap[cb.turn] = Math.min(C.AP_TURN + C.AP_BANK_PERK, C.AP_TURN + cb.bank[cb.turn]); cb.bank[cb.turn] = 0; turnEnv(s, cb);
   return cb;
 }
 

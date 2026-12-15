@@ -20,7 +20,7 @@ const SRC = './src/';
 const CORE = ['state', 'biome', 'biome_feat', 'settle_feat', 'settle_camps', 'grid', 'data_world', 'data_gear', 'progression', 'combat', 'crafting', 'building', 'ecology', 'domain', 'explore', 'family', 'locations', 'life', 'settlement', 'settle_grid', 'settle_dress', 'settle_sites', 'town_life', 'town_solid', 'collide', 'crowd', 'road_marks'];
 const ALL = [...CORE, 'gfx_town', 'gfx_road_marks', 'gfx_feat', 'main', 'sim_worker', 'lan', 'save', 'native_bridge', 'render3d', 'anim3d', 'ui_hud', 'ui_menus', 'ui_views', 'bridge_pvp',
   'gfx_textures', 'gfx_materials', 'gfx_lighting', 'gfx_postfx', 'gfx_camera', 'gfx_cam_follow', 'gfx_title', 'gfx_props', 'asset_manifest', 'vfx3d', 'vfx_physics', 'vfx_text', 'fx_router', 'anim_blend', 'audio', 'gfx_perf', 'input_move', 'gameplay', 'npc_look', 'gfx_human', 'gfx_flora', 'gfx_flora_bake', 'gfx_atmos', 'audio_amb', 'human_rig', 'human_anim', 'combat_flow', 'ui_combat', 'combat_guard', 'gfx_fire', 'interact', 'interact_fx', 'ui_dialog', 'loco', 'inventory', 'ui_inventory', 'ui_icons', 'craft_book', 'ui_craft', 'npc_routine', 'npc_barks', 'npc_life', 'map_data', 'ui_map', 'ui_compass', 'ui_inv_doll', 'ui_inv_drag', 'interact_env', 'camp', 'loot', 'ui_loot', 'interact_npc', 'interact_beast', 'tap_pick', 'human_pose', 'beast_quad', 'threat', 'threat_fx', 'ui_attack', 'squad', 'ui_squad', 'npc_path', 'wild_life', 'signpost',
-  'herd', 'beast_still', 'rig_child', 'gfx_build', 'vfx_weather', 'ui_status', 'quest_fx', 'audio_loc', 'audio_weather', 'audio_fx', 'quest_data', 'quests', 'ui_quests', 'ui_icons_gear', 'ui_icons_goods', 'ui_sheet', 'beast_mood', 'eco_hunt', 'needs', 'npc_bonds', 'npc_react', 'life_fx', 'gfx_grade'];
+  'herd', 'beast_still', 'rig_child', 'gfx_build', 'vfx_weather', 'ui_status', 'quest_fx', 'audio_loc', 'audio_weather', 'audio_fx', 'quest_data', 'quests', 'ui_quests', 'ui_icons_gear', 'ui_icons_goods', 'ui_sheet', 'beast_mood', 'eco_hunt', 'needs', 'npc_bonds', 'npc_react', 'life_fx', 'gfx_grade', 'combat_env', 'combat_ai', 'ui_tactics'];
 const EXPORTS = {
   main: 'appState startGame resumeFromSleep pauseGpuForMenu', sim_worker: 'genMacroWorld stepOffscreenLod1',
   state: 'createWorldState getNpc setNpc dispatchIntent getRenderSnapshot drainSimEvents recordWeaponUse recordSpellUse createPrng hash2D nextItemUid NPC_STRIDE_64',
@@ -72,7 +72,8 @@ const EXPORTS = {
   gameplay: 'SIGHT detectionRadius stepAwareness findInteraction interact', npc_look: 'npcRole deriveNpcLook', gfx_human: 'buildHumanModel',
   gfx_atmos: 'ATMOS_PROFILES createAtmos stepAtmos',
   audio_amb: 'stepAmbience', human_rig: 'loadHumanGlb humanPieces humanTints humanMorphs buildRiggedHuman humanClips', human_anim: 'upgradeHuman', human_pose: 'postPose loopPhase', beast_quad: 'rigBeastGlb rigBeastProc',
-  combat_flow: 'PACE pickAiTarget aiStep myTurn combatMoveTo combatAim stepCombatFlow feedCombatEvents', ui_combat: 'combatName drawCombatUi combatBanner combatLog showAim', combat_guard: 'HELM_GUARD guardOf blockChance guardHit',
+  combat_flow: 'PACE pickAiTarget aiStep myTurn combatMoveTo combatApproach combatDo combatAim stepCombatFlow feedCombatEvents',
+  combat_env: 'ENV isEnvAct guarding staggered fireAt sight reach envMods moveCost stoneAt shoveInto envPreview envExec turnEnv', combat_ai: 'AI walkToward routed aiAct reachable', ui_tactics: 'tacticTarget combatActions doTactic drawTactics', ui_combat: 'combatName drawCombatUi combatBanner combatLog showAim', combat_guard: 'HELM_GUARD guardOf blockChance guardHit',
   inventory: 'ITEM_SLOTS itemInfo listInventory gearStats equipItem unequipSlot useItem dropItem grantStarterKit itemRarity compareItem setBelt useBelt beltState', ui_inventory: 'refreshPlayerMesh renderInventory', ui_icons: 'MAT_COLOR iconArt iconSvg', ui_icons_gear: 'GEAR_ART', ui_icons_goods: 'GOODS_ART', ui_sheet: 'CLASS_FR classFr renderSheet', craft_book: 'CRAFT_CATS BENCH_FR labelOf whereOf recipeBook variantStatus listRecipes craftRecipe', ui_craft: 'renderCraft', gfx_fire: 'FIRE_ANCHORS createFire stepFire', ui_inv_doll: 'SLOT_FR renderDoll', ui_inv_drag: 'bindDrag',
   interact: 'seedStarterLoot findWorldObject useWorldObject', interact_fx: 'actInteract stepInteractFx', loot: 'openLoot gainLoot takeLoot closeLoot', ui_loot: 'openLootWindow closeLootWindow stepLootWindow', ui_dialog: 'openDialog closeDialog stepDialog',
   npc_routine: 'scheduleAct stepNpcRoutines npcActivity', npc_path: 'occupied findPath stepPath', wild_life: 'WILD populateWild', signpost: 'compass signposts findSignpost readSign useSignpost', npc_barks: 'pickBark createBarks showBark stepBarks', npc_life: 'activityClip updateNpcLife',
@@ -634,12 +635,13 @@ await test('Combat lisible : un acteur à la fois, intention annoncée, pas à p
     let frames = 0, moved = false;
     while (s.combat && frames++ < 20000) {
       const before = s.events.length; F.stepCombatFlow(app, 0.1);
-      const ev = s.events.splice(0), acts = ev.filter((e) => e.t === 'hit' || e.t === 'miss').length;
+      const ev = s.events.splice(0), acts = ev.filter((e) => (e.t === 'hit' && !e.env) || e.t === 'miss' || e.t === 'shove' || e.t === 'guard').length; // un choc de terrain accompagne la poussée
       assert(acts <= 1, 'une seule action par pas de rythme'); seen.push(...ev.map((e) => e.t)); F.feedCombatEvents(app, ev);
       if (s.combat && F.myTurn(app) && app.cflow.phase === 'play' && !app.cflow.queue) {
         const p = getNpc(s, 0), ap = s.combat.ap[s.combat.turn];
         if (!moved) { F.combatMoveTo(app, p.gridX + 3, p.gridY); moved = true; for (let i = 0; i < 30; i++) F.stepCombatFlow(app, 0.1);
-          assert(s.combat.ap[s.combat.turn] === ap - Math.abs(getNpc(s, 0).gridX - p.gridX), '1 PA par case'); }
+          const went = Math.max(Math.abs(getNpc(s, 0).gridX - p.gridX), Math.abs(getNpc(s, 0).gridY - p.gridY)), spent = ap - s.combat.ap[s.combat.turn];
+          assert(spent >= went && spent <= 2 * Math.max(went, 1) + 2, '1 PA par case, 2 en montée ou dans la neige (' + spent + ' PA pour ' + went + ')'); }
         else M.combat.endTurn(s);
       }
       if (before < 0) break;
@@ -650,6 +652,71 @@ await test('Combat lisible : un acteur à la fois, intention annoncée, pas à p
   }
   const ev = [{ t: 'hitstop', ms: 40 }, { t: 'hit', a: 0, d: 1, dmg: 9, crit: true }];
   F.feedCombatEvents({ state: world(1) }, ev); assert(ev[0].ms >= 120, 'hit-stop critique renforcé');
+});
+await test('Combat tactique : contact obligatoire, ligne de vue, terrain, pousser, parade, pierre, IA qui contourne', async () => {
+  const E = await import(SRC + 'combat_env.js'), AI = await import(SRC + 'combat_ai.js'), F = await import(SRC + 'combat_flow.js'), G = M.grid, C = M.combat;
+  const WALL = ((1 << 20) | (3 << 10)) >>> 0, TREE = ((1 << 20) | (2 << 10)) >>> 0, cheb = (a, b) => Math.max(Math.abs(a.gridX - b.gridX), Math.abs(a.gridY - b.gridY));
+  const mk = (fx = 8, fy = 10, foe = {}) => { // pré plat 30 x 30, héros en (5,10), un ennemi
+    const s = createWorldState(515); M.collide.installCollide(s, G.getCell); for (let y = -4; y < 26; y++) for (let x = -4; x < 26; x++) G.setCell(s.grid, x, y, 0);
+    const p = spawn(s, { gridX: 5, gridY: 10, bitFlags: FL.PLAYER, level: 6 }); M.progression.generateUniqueNpcProfile(s, p, 3); s.playerIdx = p; s.minute = 720;
+    const f = spawn(s, { gridX: fx, gridY: fy, faction: 2, bitFlags: FL.HOSTILE, level: 3, ...foe }); M.progression.generateUniqueNpcProfile(s, f, 4);
+    s.ext[p].gear.weapon = 'spear_iron'; s.ext[f].gear.weapon = 'sword_iron'; s.ext[f].inv = {}; return { s, p, f };
+  };
+  const why = (s, a, d) => C.previewAction(s, a, { kind: 'attack', targetIdx: d, part: 0 }).reason;
+  // corps à corps : côte à côte seulement (la lance ne frappe plus à 2 cases), jamais à travers un angle de mur
+  let { s, p, f } = mk(); assert(why(s, p, f) === 'range', 'à 3 cases : trop loin');
+  setNpc(s, f, { gridX: 7 }); assert(why(s, p, f) === 'range', 'lance à 2 cases : trop loin');
+  setNpc(s, f, { gridX: 6 }); assert(why(s, p, f) === '', 'côte à côte : on frappe');
+  setNpc(s, f, { gridX: 6, gridY: 11 }); assert(why(s, p, f) === '', 'en diagonale : on frappe');
+  G.setCell(s.grid, 6, 10, WALL); G.setCell(s.grid, 5, 11, WALL); assert(why(s, p, f) === 'sight', 'pas à travers un angle de mur');
+  // tir : ligne de vue, arbres, ennemi collé, nuit
+  ({ s, p, f } = mk(10, 10)); s.ext[p].gear.weapon = 'bow_wood';
+  const open = C.previewAction(s, p, { kind: 'attack', targetIdx: f, part: 0 }); assert(open.reason === '' && open.hit > 0, 'tir dégagé');
+  G.setCell(s.grid, 8, 10, WALL); assert(why(s, p, f) === 'sight', 'un mur coupe la ligne de vue');
+  G.setCell(s.grid, 8, 10, TREE); const tree = C.previewAction(s, p, { kind: 'attack', targetIdx: f, part: 0 }); assert(tree.reason === '' && tree.hit < open.hit && tree.notes.some((n) => /couvert/.test(n)), 'un arbre gêne le tir');
+  G.setCell(s.grid, 8, 10, 0); s.minute = 30; assert(C.previewAction(s, p, { kind: 'attack', targetIdx: f, part: 0 }).hit < open.hit, 'la nuit gêne le tir'); s.minute = 720;
+  const g2 = spawn(s, { gridX: 5, gridY: 11, faction: 2, bitFlags: FL.HOSTILE }); C.enterCombat(s, p);
+  assert(C.previewAction(s, p, { kind: 'attack', targetIdx: f, part: 0 }).hit <= open.hit - E.ENV.pinned + 1, 'tireur gêné par un ennemi au contact'); setNpc(s, g2, { gridX: 20, gridY: 20 });
+  // terrain : monter coûte 2 PA, la neige aussi ; cases atteignables
+  G.setCell(s.grid, 6, 10, 1 << 12); G.setCell(s.grid, 5, 9, 7);
+  assert(C.previewAction(s, p, { kind: 'move', x: 6, y: 10 }).ap === 2 && C.previewAction(s, p, { kind: 'move', x: 5, y: 9 }).ap === 2 && C.previewAction(s, p, { kind: 'move', x: 4, y: 10 }).ap === 1, 'coût des pas');
+  G.setCell(s.grid, 4, 11, WALL); const rc = AI.reachable(s, p, 3);
+  assert(rc.some((c) => c[0] === 2 && c[1] === 10 && c[2] === 3) && !rc.some((c) => c[0] === 4 && c[1] === 11) && rc.find((c) => c[0] === 6 && c[1] === 10)[2] === 2 && rc.every((c) => c[2] <= 3), 'cases atteignables');
+  // parade : −20 pour l'attaquant, tombe au tour suivant
+  ({ s, p, f } = mk(6, 10)); C.enterCombat(s, p); s.combat.turn = s.combat.slots.indexOf(p);
+  const h0 = C.previewAction(s, f, { kind: 'attack', targetIdx: p, part: 0 }).hit; assert(C.execAction(s, p, { kind: 'guard' }).ok && E.guarding(s, p), 'parade');
+  assert(C.previewAction(s, f, { kind: 'attack', targetIdx: p, part: 0 }).hit === Math.max(5, h0 - E.ENV.guard) && s.combat.ap[s.combat.turn] === 8 && !C.execAction(s, p, { kind: 'guard' }).ok, 'garde : −20, 2 PA, pas deux fois');
+  C.endTurn(s); C.endTurn(s); assert(!E.guarding(s, p), 'la garde tombe à son tour');
+  // pousser : contre un mur (choc + déséquilibre), dans le feu (brûlure), en terrain libre (recule)
+  const shove = (prep) => { for (let k = 0; k < 40; k++) { const w = mk(6, 10); prep(w.s); C.enterCombat(w.s, w.p); w.s.combat.turn = w.s.combat.slots.indexOf(w.p); w.s.rng = M.state.createPrng(900 + k); w.s.events.length = 0;
+    const hp = getNpc(w.s, w.f).hp, r = C.execAction(w.s, w.p, { kind: 'shove', targetIdx: w.f }); if (r.ok && r.hit) return { ...w, r, hp }; } throw new Error('poussée jamais réussie'); };
+  let o = shove((w) => G.setCell(w.grid, 7, 10, WALL)); assert(o.r.into === 'wall' && getNpc(o.s, o.f).gridX === 6 && getNpc(o.s, o.f).hp < o.hp && E.staggered(o.s, o.f) === E.ENV.stun, 'contre le mur');
+  C.endTurn(o.s); assert(o.s.combat.ap[o.s.combat.turn] === 10 - E.ENV.stun && o.s.events.some((e) => e.t === 'stagger'), 'déséquilibré : PA en moins');
+  o = shove((w) => M.building.placeModule(w, 0, 'campfire', 7, 10, { free: true })); assert(o.r.into === 'fire' && getNpc(o.s, o.f).hp <= o.hp - 10 && o.s.events.some((e) => e.t === 'hit' && e.env === 'fire'), 'dans le feu');
+  o = shove(() => {}); assert(o.r.into === '' && getNpc(o.s, o.f).gridX === 7 && getNpc(o.s, o.f).hp === o.hp, 'terrain libre : recule d\'une case');
+  assert(C.previewAction(o.s, o.p, { kind: 'shove', targetIdx: o.f }).reason === 'range', 'pousser : au contact seulement');
+  // pierre : il faut un sol caillouteux (ou une pierre dans le sac)
+  ({ s, p, f } = mk(9, 10)); assert(C.previewAction(s, p, { kind: 'throw', targetIdx: f }).reason === 'stone', 'pas de pierre dans l\'herbe');
+  G.setCell(s.grid, 5, 10, 3); const th = C.previewAction(s, p, { kind: 'throw', targetIdx: f }); assert(th.ok && th.hit > 20, 'pierre ramassée sur la roche');
+  let hit = false; for (let k = 0; k < 30 && !hit; k++) hit = !!C.execAction(s, p, { kind: 'throw', targetIdx: f }).hit; assert(hit && getNpc(s, f).hp < getNpc(s, f).maxHp, 'la pierre porte');
+  setNpc(s, f, { gridX: 15 }); assert(C.previewAction(s, p, { kind: 'throw', targetIdx: f }).reason === 'range', 'pierre : 6 cases');
+  // IA : contourne un mur pour venir au contact, ne frappe jamais de loin, se panse, fuit quand elle est trop amochée
+  ({ s, p, f } = mk(9, 10)); for (let y = 6; y <= 14; y++) G.setCell(s.grid, 7, y, WALL); C.enterCombat(s, p); let app = { state: s }, far = 0, close = 0;
+  for (let k = 0; k < 4000 && s.combat && cheb(getNpc(s, p), getNpc(s, f)) > 1; k++) { F.stepCombatFlow(app, 0.1); for (const e of s.events.splice(0)) if (e.t === 'hit' || e.t === 'miss') far++; if (s.combat && F.myTurn(app) && app.cflow.phase === 'play') C.endTurn(s); }
+  assert(cheb(getNpc(s, p), getNpc(s, f)) === 1 && far === 0, 'l\'ennemi fait le tour du mur et ne frappe qu\'au contact');
+  for (let k = 0; k < 20; k++) { const w = world(3000 + k); app = { state: w }; C.enterCombat(w, 0);
+    for (let n = 0; n < 6000 && w.combat; n++) { F.stepCombatFlow(app, 0.1);
+      for (const e of w.events.splice(0)) if ((e.t === 'hit' && !e.env) || e.t === 'miss') { const wp = M.data_gear.WEAPON_MATRIX[w.ext[e.a].gear.weapon] || {}; if (!wp.ammo) { assert(cheb(getNpc(w, e.a), getNpc(w, e.d)) <= 1, 'coup de mêlée porté à distance'); close++; } }
+      if (w.combat && F.myTurn(app) && app.cflow.phase === 'play') C.endTurn(w); }
+    assert(!w.combat, 'combat tactique sans fin ' + k); }
+  assert(close > 50, 'des coups au contact ' + close);
+  ({ s, p, f } = mk(8, 10)); s.ext[f].inv = { bandage: 1 }; setNpc(s, f, { injuryFlags: 32 }); C.enterCombat(s, p); s.combat.turn = s.combat.slots.indexOf(f);
+  assert(AI.aiAct(s, f, p) === 'care' && !(getNpc(s, f).injuryFlags & 32), 'l\'ennemi pose un garrot');
+  ({ s, p, f } = mk(6, 10, { bitFlags: FL.BEAST | FL.HOSTILE, beastVar: 0, stage: 1 })); setNpc(s, f, { hp: 5, maxHp: 80 }); C.enterCombat(s, p); s.combat.turn = s.combat.slots.indexOf(f);
+  assert(AI.aiAct(s, f, p) === 'move' && getNpc(s, f).bitFlags & FL.FLEE && cheb(getNpc(s, p), getNpc(s, f)) === 2 && s.ext[f].calm > s.tick, 'la bête blessée rompt le combat');
+  C.endTurn(s); assert(!s.combat, 'plus d\'ennemi qui se bat : le combat s\'arrête');
+  let sh = 0; for (let k = 0; k < 12; k++) { const w = mk(6, 10); M.building.placeModule(w.s, 0, 'campfire', 4, 10, { free: true }); w.s.rng = M.state.createPrng(40 + k); C.enterCombat(w.s, w.p); w.s.combat.turn = w.s.combat.slots.indexOf(w.f); if (AI.aiAct(w.s, w.f, w.p) === 'shove') sh++; }
+  assert(sh >= 6, 'l\'ennemi pousse sa cible dans le feu ' + sh);
 });
 await test('Combat : bouclier pare, casque protège la tête', async () => {
   const G = await import(SRC + 'combat_guard.js'), s = world(77);

@@ -4,8 +4,8 @@
 // Clavier F / R, manette X / Y. En combat, les deux actions passent dans l'arc d'actions (main ACTIONS -> onAction).
 import { MATH_CAPS } from './data_world.js';
 import { getNpc } from './state.js';
-import { enterCombat, previewAction, execAction } from './combat.js';
-import { myTurn, combatMoveTo } from './combat_flow.js';
+import { enterCombat, previewAction } from './combat.js';
+import { myTurn, combatApproach, combatDo } from './combat_flow.js';
 import { showAnatomyWheel } from './ui_hud.js';
 import { itemInfo, listInventory, useItem } from './inventory.js';
 import { iconSvg } from './ui_icons.js';
@@ -58,18 +58,17 @@ export function doAttack(app, wheel = false) {
   const t = combatTarget(app); if (t < 0) { toast(app, 'Plus d\'ennemi'); return false; }
   faceFoe(app, t);
   const pv = previewAction(s, s.playerIdx, { kind: 'attack', targetIdx: t, part: 0 });
-  if (pv.reason === 'range') { // trop loin : on avance jusqu'au contact
-    const p = getNpc(s, s.playerIdx, P), n = getNpc(s, t, N);
-    combatMoveTo(app, n.gridX + Math.sign(p.gridX - n.gridX), n.gridY + Math.sign(p.gridY - n.gridY));
-    toast(app, 'Trop loin : vous avancez'); return false;
+  if (pv.reason === 'range' || pv.reason === 'sight') { // trop loin ou obstacle : on contourne jusqu'au contact, puis le coup part
+    combatApproach(app, t, wheel ? null : { kind: 'attack', targetIdx: t, part: 0 });
+    toast(app, pv.reason === 'sight' ? 'Un obstacle vous sépare : vous le contournez' : 'Trop loin : vous venez au contact'); return false;
   }
   if (wheel) {
     showAnatomyWheel(app.hud, [0, 1, 2, 3, 4, 5].map((part) => previewAction(s, s.playerIdx, { kind: 'attack', targetIdx: t, part })),
-      (part) => myTurn(app) && execAction(s, s.playerIdx, { kind: 'attack', targetIdx: t, part }));
+      (part) => combatDo(app, { kind: 'attack', targetIdx: t, part }));
     return true;
   }
   if (!pv.ok) { toast(app, pv.reason === 'ap' ? `${pv.ap} PA requis` : 'Impossible'); return false; }
-  return execAction(s, s.playerIdx, { kind: 'attack', targetIdx: t, part: 0 }).ok;
+  return combatDo(app, { kind: 'attack', targetIdx: t, part: 0 });
 }
 
 // Objet rapide : celui choisi (ext.quick) s'il en reste, sinon la ceinture (ext.belt, Sac v2), sinon le premier soin / potion / vivre.
