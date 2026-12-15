@@ -2,6 +2,7 @@
 // de la grande route, camp de bûcherons en forêt, autel de pèlerins, repaire de bandits palissadé (Gothic/Kenshi : le monde
 // entre les villes est habité). Chaque lieu = clairière aplanie (biome.js), décors (gfx_town), habitants (town_life).
 import { TC, hf, put, at, disk, fillRect, track } from './settle_grid.js';
+import { CAMPS, CAMP_BUILD } from './settle_camps.js';
 
 const DEFS = [
   { key: 'relais', name: 'Relais de la Brume', kind: 'inn', road: ['brumeval', 'saules'], u: 0.42, r: 6 },
@@ -18,17 +19,17 @@ function nearestRoad(roads, x, y) { // case de route la plus proche (hors bourg)
 }
 
 export function layoutSites(towns, roads) {
-  DEFS.forEach((d, i) => {
+  [...DEFS, ...CAMPS].forEach((d, i) => { // + lieux du grand monde (settle_camps.js)
     const t = { ...d, id: 100 + i, zone: 1, lots: [], props: [], anchors: [] };
     if (d.road) { // auberge posée en retrait de la route, façade vers elle
       const r = roads.find((q) => q.a === d.road[0] && q.b === d.road[1]) || roads[0], p = r.pts, j = Math.floor(p.length * d.u);
-      const tx = p[j + 1][0] - p[j][0], ty = p[j + 1][1] - p[j][1], tl = Math.hypot(tx, ty) || 1, sd = hf(i, 3) < 0.5 ? 1 : -1;
+      const tx = p[j + 1][0] - p[j][0], ty = p[j + 1][1] - p[j][1], tl = Math.hypot(tx, ty) || 1, sd = d.side || (hf(i, 3) < 0.5 ? 1 : -1), off = d.off || 6; // off : retrait de la route
       t.face = Math.atan2(-ty / tl * sd, tx / tl * sd); t.rx = p[j][0]; t.ry = p[j][1];
-      t.x = Math.round(p[j][0] - ty / tl * sd * 6); t.y = Math.round(p[j][1] + tx / tl * sd * 6);
+      t.x = Math.round(p[j][0] - ty / tl * sd * off); t.y = Math.round(p[j][1] + tx / tl * sd * off);
     }
-    t.zone = Math.hypot(t.x, t.y) > 150 ? 2 : 1;
+    t.zone = d.zone || (Math.hypot(t.x, t.y) > 150 ? 2 : 1);
     disk(t.x, t.y, t.r + 1.5, TC.TOWN);
-    BUILD[t.kind](t, roads);
+    (BUILD[t.kind] || CAMP_BUILD[t.kind])(t, roads, { P, A, ring, fork, lot, nearestRoad });
     SITES.push(t);
   });
 }

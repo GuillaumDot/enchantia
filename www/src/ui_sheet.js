@@ -1,0 +1,110 @@
+// www/src/ui_sheet.js — Fiche du personnage façon RPG : portrait + vie + états | besoins en jauges | attributs | équipement porté (icônes peintes) |
+// corps et blessures | talents (apprendre en un toucher quand un point est disponible) | traits vécus | bourse. Lecture seule, sauf les talents.
+import { CLASSES } from './data_world.js';
+import { PERKS } from './data_gear.js';
+import { getNpc } from './state.js';
+import { getPhysique } from './ecology.js';
+import { unlockPerk, getActiveSynergies } from './progression.js';
+import { iconSvg } from './ui_icons.js';
+import { ITEM_SLOTS, itemInfo, itemRarity, gearStats } from './inventory.js';
+import { renderStatusRow, uiUrl } from './ui_status.js';
+
+const h = (tag, cls, parent, txt) => { const e = document.createElement(tag); if (cls) e.className = cls; if (txt != null) e.textContent = txt; if (parent) parent.appendChild(e); return e; };
+const img = (parent, key, cls = '') => { const i = h('img', cls, parent); i.src = uiUrl(key); i.alt = ''; return i; };
+export const CLASS_FR = { warrior: 'Guerrier', ranger: 'Rôdeur', mage: 'Mage', priest: 'Prêtre', smith: 'Forgeron', farmer: 'Paysan', hunter: 'Chasseur', rogue: 'Roublard' };
+const DISC_FR = { blade: 'voie des lames', bow: 'voie de l\'arc', arcane: 'voie des arcanes', medicine: 'voie des soins', forge: 'voie de la forge', soil: 'voie de la terre', trap: 'voie des pièges', dagger: 'voie des coups bas' };
+const SLOT_FR = { weapon: 'Main droite', off: 'Main gauche', head: 'Tête', armor: 'Corps' }, SLOT_ICO = { weapon: 'fists', off: 'shield', head: 'helm', armor: 'gambeson' };
+const NEEDS = [['hunger', 'Faim', ['Rassasié', 'Faim', 'Affamé']], ['thirst', 'Soif', ['Désaltéré', 'Soif', 'Assoiffé']], ['cold', 'Froid', ['Au chaud', 'Transi', 'Gelé']], ['fatigue', 'Fatigue', ['Reposé', 'Las', 'Épuisé']]];
+const PERK_FR = { steady_hand: ['Main sûre', 'Précision +5'], iron_lungs: ['Souffle de fer', 'Fatigue −15 %'], butcher: ['Boucher', 'Dépeçage +25 %'], banker: ['Banquier', 'Réserve de PA +3'],
+  quickstep: ['Pas vif', 'Actions −1 PA'], keen_eye: ['Œil vif', 'Critique +10 %'], bonesetter: ['Rebouteux', 'Soins +10'], hardy: ['Endurci', 'Réduction +5 %'], piercer: ['Perce-armure', 'Pénétration +10 %'],
+  sapper: ['Sapeur', 'Dégâts aux portes ×2'], forgemaster: ['Maître-forgeron', 'Qualité de forge +15'], green_thumb: ['Main verte', 'Récoltes +20 %'], angler: ['Pêcheur', 'Pêche +25 %'],
+  miner: ['Mineur', 'Minerai +25 %'], steward: ['Intendant', 'Revenus du fief +10 %'] };
+const SYN_FR = { executioner: 'Bourreau', field_surgeon: 'Chirurgien de campagne', tireless: 'Infatigable', homesteader: 'Colon', deep_delver: 'Fouisseur' };
+const LIMBS = [['Bras gauche', 'ui_anat_arm'], ['Bras droit', 'ui_anat_arm'], ['Jambe gauche', 'ui_anat_leg'], ['Jambe droite', 'ui_anat_leg']];
+const pretty = (k) => String(k).replace(/_/g, ' ').replace(/^./, (c) => c.toUpperCase());
+export const classFr = (n) => CLASS_FR[CLASSES[n.primaryDisc % CLASSES.length].key];
+
+function bar(parent, cls, ratio, text) { // jauge gravée : remplissage + reflet + texte centré
+  const b = h('span', 'sh-bar ' + cls, parent); h('b', '', b).style.width = Math.max(0, Math.min(100, ratio * 100)).toFixed(1) + '%';
+  if (text) h('em', '', b, text);
+  return b;
+}
+const section = (parent, title, cls = '') => { const box = h('section', 'sh-box ' + cls, parent); h('h4', '', box, title); return box; };
+
+function identity(col, s, idx, n) {
+  const c1 = CLASSES[n.primaryDisc % CLASSES.length], c2 = CLASSES[n.secondaryDisc % CLASSES.length], box = h('section', 'sh-box sh-id', col);
+  const face = h('div', 'sh-face', box); face.style.backgroundImage = `url(${uiUrl('portrait_01')})`; h('i', 'sh-lvl', face, String(n.level));
+  const t = h('div', 'sh-who', box); h('b', '', t, CLASS_FR[c1.key]);
+  h('small', '', t, `Niveau ${n.level} · ${DISC_FR[c1.disc]}` + (c2.key !== c1.key ? ` · initié ${CLASS_FR[c2.key].toLowerCase()}` : ''));
+  bar(t, 'hp' + (n.hp < n.maxHp * 0.3 ? ' low' : ''), n.hp / Math.max(1, n.maxHp), `${n.hp} / ${n.maxHp} PV`);
+  renderStatusRow(box, s, idx); // faction, réputation, statuts (icônes Bloc 5)
+}
+
+function needs(col, n) {
+  const box = section(col, 'Besoins', 'sh-needs');
+  for (const [k, label, words] of NEEDS) {
+    const v = n[k] | 0, lvl = v > 190 ? 2 : v > 128 ? 1 : 0, row = h('div', 'sh-need l' + lvl, box);
+    img(row, 'ui_need_' + k); h('span', '', row, label); bar(row, 'need', v / 255); h('em', '', row, words[lvl]);
+  }
+}
+
+function attributes(col, s, idx, n) {
+  const ph = getPhysique(n), g = gearStats(s, idx), box = section(col, 'Attributs', 'sh-attr'), grid = h('div', 'sh-tiles', box);
+  for (const [ico, label, v] of [['fists', 'Force', ph.strength], ['helm_cap', 'Endurance', ph.endurance], ['pelt', 'Résist. froid', ph.coldResist], ['weight', 'Charge max', ph.carryKg + ' kg'],
+    ['sword', 'Attaque', g.dmg], ['shield', 'Défense', g.dt], ['bow', 'Précision', (g.acc > 0 ? '+' : '') + g.acc], ['coin', 'Cuivre', n.copper | 0]]) {
+    const t = h('div', 'sh-tile', grid); h('span', 'inv-ico', t).innerHTML = iconSvg(ico); h('b', '', t, String(v)); h('small', '', t, label);
+  }
+  for (const [label, v, cls] of [['Moral', n.moral, 'good'], ['Estime', n.esteem, 'good'], ['Effroi', n.dread, 'bad'], ['Ivresse', n.intox, 'bad']]) {
+    const row = h('div', 'sh-meter', box); h('span', '', row, label); bar(row, cls, (v | 0) / 255); h('em', '', row, String(v | 0));
+  }
+  if (n.bountyOrDebt > 0) h('p', 'sh-warn', box, `Prime sur votre tête : ${n.bountyOrDebt} cuivres`);
+  else if (n.bountyOrDebt < 0) h('p', 'sh-warn', box, `Dette : ${-n.bountyOrDebt} cuivres`);
+}
+
+function gear(col, e, open) {
+  const box = section(col, 'Équipement porté', 'sh-gear'), g = e.gear || {};
+  for (const slot of ['head', 'armor', 'weapon', 'off']) {
+    const key = g[slot] && g[slot] !== 'fists' ? g[slot] : null, info = key && itemInfo(key), r = info && itemRarity(info), b = h('button', 'sh-slot' + (info ? ' full' : ''), box);
+    if (r) b.style.setProperty('--rar', r.color);
+    h('span', 'inv-ico' + (info ? '' : ' ghost'), b).innerHTML = iconSvg(info ? info.icon : SLOT_ICO[slot], info && info.mat);
+    const t = h('span', 'sh-st', b); h('small', '', t, SLOT_FR[slot]); h('b', '', t, info ? info.label : slot === 'weapon' ? 'Poings nus' : '—');
+    if (open) b.onclick = () => open('inv');
+  }
+  if (open) h('p', 'muted sh-tip', box, 'Touchez un emplacement pour ouvrir le Sac.');
+}
+
+function body(col, n) {
+  const f = n.injuryFlags | 0, pr = (f >> 6) & 3, box = section(col, 'Corps', 'sh-body');
+  LIMBS.forEach(([label, ico], i) => {
+    const lost = (f >> i) & 1, c = h('div', 'sh-limb' + (lost ? (pr ? ' pro' : ' lost') : ''), box);
+    img(c, ico); h('span', '', c, label); h('em', '', c, lost ? (pr ? 'Prothèse' : 'Amputé') : 'Indemne');
+  });
+  if (f & 32) h('p', 'sh-warn', box, 'Hémorragie : posez un bandage ou un garrot.');
+}
+
+function talents(col, el, app, idx, e, open) {
+  const box = section(col, 'Talents', 'sh-perks'), pts = e.points | 0, own = e.perks || [];
+  if (pts > 0) h('p', 'sh-pts', box, `${pts} point${pts > 1 ? 's' : ''} de talent à dépenser`);
+  const list = h('div', 'sh-plist', box);
+  for (const k of own) { const p = PERK_FR[k] || [pretty(k), '']; const c = h('div', 'sh-perk on', list); h('b', '', c, p[0]); h('small', '', c, p[1]); }
+  for (const syn of getActiveSynergies(own)) { const c = h('div', 'sh-perk syn', list); h('b', '', c, '✦ ' + (SYN_FR[syn.key] || pretty(syn.key))); h('small', '', c, 'Synergie active'); }
+  if (!own.length && !pts) h('p', 'muted', box, 'Aucun talent pour l\'instant.');
+  if (pts > 0) for (const k in PERKS) {
+    if (own.includes(k)) continue;
+    const p = PERK_FR[k] || [pretty(k), ''], c = h('button', 'sh-perk buy', list); h('b', '', c, p[0]); h('small', '', c, `${p[1]} · ${PERKS[k].cost} pt`);
+    c.disabled = PERKS[k].cost > pts; c.onclick = () => { if (unlockPerk(app.state, idx, k)) renderSheet(el, app, open, idx); };
+  }
+  const tr = e.traits || [];
+  if (tr.length) { h('h4', '', box, 'Traits vécus'); const row = h('div', 'sh-traits', box); for (const t of tr) h('span', 'chip', row, pretty(t)); }
+}
+
+export function renderSheet(el, app, open, idx = app.state.playerIdx) { // open(nom de fenêtre) : navigation fournie par ui_menus (pas d'import croisé)
+  el.replaceChildren();
+  const s = app.state; if (idx < 0) return el;
+  const n = getNpc(s, idx), e = s.ext[idx] || { perks: [], traits: [], inv: {}, gear: {} }, wrap = h('div', 'sh-wrap', el);
+  const a = h('div', 'sh-col', wrap), b = h('div', 'sh-col', wrap), c = h('div', 'sh-col', wrap);
+  identity(a, s, idx, n); needs(a, n);
+  attributes(b, s, idx, n); body(b, n);
+  gear(c, e, open); talents(c, el, app, idx, e, open);
+  return el;
+}

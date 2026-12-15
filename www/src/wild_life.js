@@ -10,6 +10,8 @@ import { SETTLEMENTS, ROADS, townCell } from './settlement.js';
 import { SITES } from './settle_sites.js';
 import { generateUniqueNpcProfile } from './progression.js';
 import { placeModule } from './building.js';
+import { gatherSpots } from './biome_feat.js';
+const SPOT = { stag: [1, 2], boar: [1, 5], wolf: [8, 4], bear: [8, 4] }; // curiosités où l'espèce se rassemble : étang / clairière / bosquet, tanière / chaos rocheux
 
 const FL = MATH_CAPS.FLAGS, B = BIOME;
 // k : espèce / camp, v : beastVar (0 loup, 1 sanglier, 2 ours, 3 cerf), n : nb de groupes, d : distance au départ, sz : taille
@@ -32,7 +34,15 @@ function roadDist(x, y) { // distance (cases) à la route la plus proche + la ca
 
 // Emplacement de tanière / camp : biome voulu (assoupli après 50 essais), loin des bourgs et des autres groupes.
 function site(s, g, gi, sx, sy, dens) {
-  const o = {};
+  const o = {}, sp = SPOT[g.k] ? gatherSpots(s.seed, sx, sy, 190, SPOT[g.k]) : [];
+  for (let q = 0; q < sp.length; q++) { // d'abord un point de rassemblement naturel (biome_feat.js) : point d'eau des hardes, tanière des meutes
+    const f = sp[(q + gi * 3) % sp.length], e = f.k === 1 ? f.r : 0;
+    for (const [ox, oy] of [[e, 0], [-e, 0], [0, e], [0, -e]]) {
+      const x = f.x + ox, y = f.y + oy, d = Math.hypot(x - sx, y - sy);
+      if (d < g.d[0] || d > g.d[1] || dens.some((w) => Math.hypot(w[0] - x, w[1] - y) < 16) || !checkClearance(s.grid, x, y, 2)) continue;
+      return { x, y, road: null, feat: f.k };
+    }
+  }
   for (let t = 0; t < 240; t++) {
     const h = hash2D(gi * 131 + t, g.k.length * 7 + gi, s.seed) >>> 0, x = -40 + (h % 200), y = -40 + ((h >>> 8) % 180), d = Math.hypot(x - sx, y - sy);
     if (d < g.d[0] || d > g.d[1] || townCell(x, y)) continue;
@@ -72,6 +82,7 @@ function group(s, g, gid, at, taken) {
       i = spawnAt(s, hx, hy, taken, { faction: 3, bitFlags: FL.BEAST, beastVar: g.v, stage: young ? 0 : 1, copper: 0 });
       if (i < 0) continue;
       if (young) setNpc(s, i, { hp: 45, maxHp: 45 });
+      if (g.v === 0 || g.v === 2) setNpc(s, i, { hunger: 70 + (hm % 90) }); // les prédateurs ne naissent pas repus (eco_hunt.js)
     } else {
       const bandit = g.k === 'bandit';
       i = spawnAt(s, hx, hy, taken, { faction: bandit ? 2 : 1, bitFlags: bandit ? FL.HOSTILE : FL.CIVIL, copper: 6 + (hm % 40) });

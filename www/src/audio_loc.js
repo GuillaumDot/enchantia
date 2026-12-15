@@ -15,7 +15,7 @@ export function locSources() { // [{ x, y, f (fichier), m (gain) }] : lieux des 
   if (SRC) return SRC;
   SRC = [];
   for (const l of LOCATIONS) { const [f, m] = FILE[l.key] || [l.key, 1]; SRC.push({ x: l.x, y: l.y, f, m }); if (l.key === 'tavern_port') SRC.push({ x: l.x, y: l.y, f: 'tavern', m: 0.25 }); } // port : taverne en fond à -12 dB
-  for (const t of SITES) SRC.push({ x: t.x, y: t.y, f: t.kind, m: 1 });
+  for (const t of SITES) if (t.amb !== 0) SRC.push({ x: t.x, y: t.y, f: t.amb || t.kind, m: t.amb ? 0.6 : 1 }); // lieux du grand monde : boucle la plus proche (settle_camps.js)
   return SRC;
 }
 

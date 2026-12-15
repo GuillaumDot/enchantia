@@ -1,7 +1,8 @@
-// www/src/ui_inv_doll.js — Poupée du Sac : héros en 3D (petit rendu dédié, tourne au doigt), 4 emplacements autour, ceinture, stats.
+// www/src/ui_inv_doll.js — Poupée du Sac : héros en 3D (petit rendu dédié, tourne au doigt), 4 emplacements reliés au corps, ceinture, stats, jauge de charge.
 // Le rendu n'existe que pendant que la fenêtre est ouverte (boucle stoppée dès que le canvas quitte le DOM). Repli : silhouette CSS.
 import * as THREE from '../vendor/three.module.min.js';
 import { getNpc } from './state.js';
+import { getPhysique } from './ecology.js';
 import { buildEntityMesh } from './anim3d.js';
 import { upgradeHuman } from './human_anim.js';
 import { iconSvg } from './ui_icons.js';
@@ -9,6 +10,7 @@ import { ITEM_SLOTS, itemInfo, itemRarity, gearStats, beltState } from './invent
 
 const h = (tag, cls, parent, txt) => { const e = document.createElement(tag); if (cls) e.className = cls; if (txt != null) e.textContent = txt; if (parent) parent.appendChild(e); return e; };
 export const SLOT_FR = { weapon: 'Main droite', off: 'Main gauche', head: 'Tête', armor: 'Corps' };
+const SLOT_TAG = { weapon: 'Arme', off: 'Bouclier', head: 'Tête', armor: 'Corps' };
 const SLOT_ICO = { weapon: 'fists', off: 'shield', head: 'helm', armor: 'gambeson' };
 const SIDE = { head: 'l', armor: 'l', weapon: 'r', off: 'r' };
 let P = null; // { renderer, scene, cam, pivot, mesh, sig, raf, last, yaw, spin }
@@ -62,12 +64,13 @@ function heroView(box, app) {
   return st;
 }
 
-function slotBtn(parent, slot, key, view) { // emplacement : icône teintée de la rareté, glissable vers le sac
+function slotBtn(parent, slot, key, view) { // emplacement : étiquette gravée, icône peinte, bord = rareté ; glissable vers le sac
   const info = key && itemInfo(key), r = info && itemRarity(info);
-  const b = h('button', 'inv-slot' + (info ? ' full' : '') + (info && view.sel === key ? ' sel' : ''), parent);
-  b.dataset.drop = 'slot:' + slot; if (info) { b.dataset.drag = key; b.dataset.from = 'slot:' + slot; b.style.setProperty('--rar', r.color); }
+  const b = h('button', 'inv-slot s-' + slot + (info ? ' full' : '') + (info && view.sel === key ? ' sel' : ''), parent);
+  b.dataset.drop = 'slot:' + slot; b.setAttribute('aria-label', SLOT_FR[slot] + (info ? ' : ' + info.label : ' (vide)'));
+  if (info) { b.dataset.drag = key; b.dataset.from = 'slot:' + slot; b.style.setProperty('--rar', r.color); }
   const ic = h('span', 'inv-ico' + (info ? '' : ' ghost'), b); ic.innerHTML = iconSvg(info ? info.icon : SLOT_ICO[slot], info && info.mat);
-  h('span', 'inv-sl', b, info ? info.label : SLOT_FR[slot]);
+  h('span', 'inv-sl', b, SLOT_TAG[slot]);
   return b;
 }
 
@@ -81,14 +84,17 @@ export function renderDoll(box, app, view) {
     if (it) { b.dataset.drag = it.key; b.dataset.from = 'belt:' + i; h('span', 'inv-ico', b).innerHTML = iconSvg(it.icon, it.mat); h('em', 'inv-n', b, '×' + it.n); }
     else h('span', 'inv-sl', b, 'Vide');
   });
-  stats(box, gearStats(s, idx));
+  stats(box, gearStats(s, idx), getNpc(s, idx));
   return d;
 }
 
-function stats(box, st) { // 3 gros chiffres + détails : lisible d'un coup d'œil
-  const t = h('div', 'inv-stats', box);
-  for (const [ico, k, v] of [['sword', 'Attaque', st.dmg], ['shield', 'Défense', st.dt], ['material', 'Charge', (st.grams / 1000).toFixed(1) + ' kg']]) {
-    const c = h('div', 'inv-stat', t); h('span', 'inv-ico', c).innerHTML = iconSvg(ico); h('b', '', c, String(v)); h('span', 'muted', c, k);
+function stats(box, st, n) { // 3 gros chiffres + jauge de charge (ambre au-delà de la capacité, rouge si surchargé)
+  const t = h('div', 'inv-stats', box), kg = st.grams / 1000, cap = getPhysique(n).carryKg, k = kg / cap;
+  for (const [ico, key, v] of [['sword', 'Attaque', st.dmg], ['shield', 'Défense', st.dt], ['coin', 'Cuivre', n.copper | 0]]) {
+    const c = h('div', 'inv-stat', t); h('span', 'inv-ico', c).innerHTML = iconSvg(ico); h('b', '', c, String(v)); h('span', 'muted', c, key);
   }
+  const w = h('div', 'inv-load' + (k > 1.5 ? ' over' : k > 1 ? ' heavy' : ''), box); h('span', 'inv-ico', w).innerHTML = iconSvg('weight');
+  const bar = h('i', 'inv-bar', w); h('b', '', bar).style.width = Math.min(100, k * 66.7).toFixed(1) + '%'; // 100 % de la jauge = seuil « Surchargé » (1,5 x)
+  h('span', '', w, `${kg.toFixed(1)} / ${cap} kg` + (k > 1.5 ? ' · surchargé' : ''));
   h('div', 'inv-sub muted', box, `Précision ${st.acc} · Portée ${st.range} · Réduction ${Math.round(st.dr * 100)} % · Couverture ${st.cover} %`);
 }

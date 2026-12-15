@@ -6,6 +6,7 @@ import { WEAPON_MATRIX } from './data_gear.js';
 import { getNpc, setNpc } from './state.js';
 import { enterCombat } from './combat.js';
 import { isCalm } from './interact_beast.js';
+import { beastTemper } from './beast_mood.js';
 
 const FL = MATH_CAPS.FLAGS, N = {}, P = {}, O = {};
 export const SIGHT = [5, 3, 2]; // rayon de détection (cases) : debout / accroupi / couché
@@ -15,7 +16,7 @@ export const ST = { IDLE: 0, DOUBT: 1, ALERT: 2, CHASE: 3 };
 const cheb = (a, b) => Math.max(Math.abs(a.gridX - b.gridX), Math.abs(a.gridY - b.gridY));
 const isAdult = (n) => (n.ageLife & 7) >= 2;
 export const isThreat = (n, s, i) => !(s && isCalm(s, i)) && !!(n.bitFlags & FL.ALIVE) && !(n.bitFlags & (FL.ASLEEP | FL.FLEE)) && isAdult(n) &&
-  !!((n.bitFlags & FL.HOSTILE) || ((n.bitFlags & FL.BEAST) && (n.beastVar & 3) !== 3)); // le cerf fuit
+  !!((n.bitFlags & FL.HOSTILE) || ((n.bitFlags & FL.BEAST) && (n.beastVar & 3) !== 3 && (!s || beastTemper(s, i, n) === 2))); // le cerf fuit ; loup, sanglier, ours selon leur tempérament (beast_mood.js)
 
 // Rayon de détection effectif : posture, nuit (-1), course (+2).
 export function detectionRadius(s, posture = 0, sprint = false) {

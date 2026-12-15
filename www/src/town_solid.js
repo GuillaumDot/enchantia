@@ -17,7 +17,7 @@ function prop(k, x, y) { if (!SOFT.test(k)) SOLID.add(K(Math.round(x), Math.roun
 for (const t of SETTLEMENTS) {
   for (const l of t.lots) {
     lot(l.x, l.y); KEEP.add(K(l.door[0], l.door[1]));
-    const fx = Math.sin(l.rot), fy = Math.cos(l.rot), a = l.loc && ACC[l.loc];
+    const fx = Math.sin(l.rot), fy = Math.cos(l.rot), a = ACC[l.loc || l.shop];
     if (a) prop(a, l.x + fx * 1.9 + fy * 0.9, l.y + fy * 1.9 - fx * 0.9); // accessoire de façade (gfx_town LOC)
     if (l.loc === 'cemetery') for (let i = 0; i < 6; i++) prop('tomb', l.x - fx * (2.4 + (i >> 1) * 1.1) + fy * ((i & 1) * 1.6 - 0.8), l.y - fy * (2.4 + (i >> 1) * 1.1) - fx * ((i & 1) * 1.6 - 0.8));
   }

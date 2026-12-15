@@ -1,0 +1,35 @@
+// www/src/gfx_feat.js — Rendu des curiosités naturelles de biome_feat.js (ruines, pierres levées, troncs couchés, ossements…) :
+// chaque curiosité est construite à l'approche du joueur (hauteur lue dans la grille déjà chargée), 1 InstancedMesh par
+// sous-maillage et par modèle, masquée hors de la vue. Les rochers, arbres et fleurs viennent de gfx_flora.
+import * as THREE from '../vendor/three.module.min.js';
+import { featsIn, featProps } from './biome_feat.js';
+import { getCell } from './grid.js';
+
+const C = 2, _o = new THREE.Object3D(), _m = new THREE.Matrix4(), near = [], props = [];
+
+function build(grp, root, list) {
+  root.updateMatrixWorld(true);
+  root.traverse((o) => {
+    if (!o.isMesh || !list.length) return;
+    const im = new THREE.InstancedMesh(o.geometry, o.material, list.length); im.castShadow = im.receiveShadow = true;
+    list.forEach((p, i) => { _o.position.set(p.x * C, p.h, p.y * C); _o.rotation.set(0, p.rot, 0); _o.scale.setScalar(p.sx); _o.updateMatrix(); im.setMatrixAt(i, _m.multiplyMatrices(_o.matrix, o.matrixWorld)); });
+    im.computeBoundingSphere(); grp.add(im);
+  });
+}
+
+export function featTick(ctx, cx, cy) { // appelé par gfx_town.townTick (toutes les 20 images)
+  const g = ctx.grid, load = ctx.townLoad; if (!g || !load) return 0;
+  const st = ctx.feats || (ctx.feats = new Map()), view = (ctx.view || 36) * 0.5 + 8;
+  let n = 0;
+  for (const [, e] of st) e.g.visible = Math.hypot(e.f.x - cx, e.f.y - cy) < view + 12;
+  for (const f of featsIn(g.seed, cx - view, cy - view, cx + view, cy + view, near)) {
+    if (st.has(f.id)) continue;
+    const grp = new THREE.Group(), by = {}; grp.userData = { key: 'feat_' + f.k, f }; ctx.scene.add(grp); st.set(f.id, { f, g: grp }); n++;
+    for (const p of featProps(f, props)) { // sol : 0,1 m + 0,9 m par marche (render3d) ; jamais dans l'eau sauf la barque
+      const v = getCell(g, Math.round(p.x), Math.round(p.y)), water = (v & 15) === 4; if (water && p.k !== 'boat_row') continue;
+      (by[p.k] || (by[p.k] = [])).push({ ...p, h: water ? 0.02 : 0.06 + ((v >> 12) & 3) * 0.9 });
+    }
+    for (const k in by) load(k).then((root) => root && build(grp, root, by[k]));
+  }
+  return n;
+}

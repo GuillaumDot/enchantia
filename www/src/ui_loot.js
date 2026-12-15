@@ -7,11 +7,11 @@ import { iconSvg } from './ui_icons.js';
 import { openLoot, takeLoot, closeLoot } from './loot.js';
 import { hapticTap, resolveSoundAsset } from './native_bridge.js';
 
-const P = {}, COIN = '<svg viewBox="0 0 24 24" width="1em" height="1em"><circle cx="12" cy="12" r="8" fill="#c98a4a" stroke="#f0d28a" stroke-width="1.5"/><path d="M9 12h6M12 9v6" stroke="#5a3a1a" stroke-width="1.6"/></svg>';
+const P = {};
 const FR = { copper: 'Cuivre', plank: 'Planches', stone: 'Pierres', herb: 'Herbes médicinales', berries: 'Baies', mushroom: 'Champignons', meat: 'Viande',
   pelt: 'Fourrure', hide: 'Peau', fish: 'Poisson', reed: 'Roseaux', honey: 'Miel', resin: 'Résine', bones: 'Ossements', relic: 'Relique', rope: 'Corde', torch: 'Torche' };
 const info = (k) => k === 'copper' ? { key: k, kind: 'material', label: FR.copper, icon: 'coin' } : Object.assign({}, itemInfo(k), FR[k] ? { label: FR[k] } : {});
-const ico = (r) => r.icon === 'coin' ? COIN : iconSvg(r.icon, r.mat);
+const ico = (r) => iconSvg(r.icon, r.mat);
 const h = (tag, cls, parent, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text !== undefined) e.textContent = text; if (parent) parent.appendChild(e); return e; };
 const CSS = `.loot{position:fixed;right:max(12px,env(safe-area-inset-right));top:50%;transform:translate(14px,-50%);opacity:0;z-index:31;width:min(300px,42vw);max-height:84vh;
 display:flex;flex-direction:column;gap:6px;padding:10px;border-radius:12px;background:rgba(10,8,6,.92);border:1px solid rgba(201,164,92,.45);box-shadow:0 8px 26px #000d,inset 0 0 20px #0008;
@@ -20,7 +20,7 @@ color:var(--enc-text,#f3e2c0);font:13px Georgia,serif;transition:opacity .18s,tr
 .loot-hd{display:flex;align-items:center;gap:8px}.loot-hd b{flex:1;color:var(--gold-hi,#f0d28a);font-size:16px;font-variant:small-caps;letter-spacing:.06em}
 .loot-x{width:36px;height:36px;border-radius:18px;border:1px solid #5a4630;background:#1a130c;color:var(--gold-hi,#f0d28a);font-size:16px}
 .loot-sub{font-size:11px;color:var(--enc-dim,#a8926e);margin-top:-4px}.loot .inv-grid{grid-template-columns:repeat(4,minmax(0,1fr));overflow-y:auto;overflow-x:hidden;max-height:46vh}
-.loot .inv-cell .inv-ico{font-size:22px}.loot .inv-sl{font-size:9px;line-height:1.05;max-width:100%;overflow:hidden;white-space:nowrap;text-overflow:ellipsis;color:var(--enc-dim,#a8926e)}.loot .inv-cell.sel{border-color:var(--gold-hi,#f0d28a)}
+.loot .inv-cell .inv-ico{font-size:32px}.loot .inv-sl{font-size:9px;line-height:1.05;max-width:100%;overflow:hidden;white-space:nowrap;text-overflow:ellipsis;color:var(--enc-dim,#a8926e)}.loot .inv-cell.sel{border-color:var(--gold-hi,#f0d28a)}
 .loot-nm{min-height:18px;font-size:12px;color:var(--gold-hi,#f0d28a);text-align:center}.loot-ft{display:flex;gap:6px}
 .loot-ft button{flex:1;min-height:42px;border-radius:8px;border:1px solid #6a5236;background:#1e160f;color:#e8d4b0;font:14px Georgia,serif}
 .loot-ft .loot-all{border-color:var(--gold,#c9a45c);color:var(--gold-hi,#f0d28a)}.loot-ft button:active{background:#3a2c1c}.loot-empty{padding:16px;text-align:center;color:var(--enc-dim,#a8926e)}`;

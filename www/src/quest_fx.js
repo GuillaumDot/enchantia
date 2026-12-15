@@ -1,8 +1,12 @@
 // www/src/quest_fx.js — Marqueurs au-dessus des PNJ (images du Bloc 5) : quête à prendre, quête à rendre, PNJ à qui parler.
+// Fait aussi avancer les quêtes (quests.stepQuests), affiche leurs annonces et le suivi à l'écran (ui_quests.js).
 // Les alertes de menace gardent leur « ! » rouge (threat_fx.js). Pool DOM fixe ; la liste des PNJ est recalculée 2 fois par seconde.
 import * as THREE from '../vendor/three.module.min.js';
 import { getNpc } from './state.js';
 import { npcChoose } from './interact_npc.js';
+import { stepQuests } from './quests.js';
+import { updateQuestTracker } from './ui_quests.js';
+import { openWindow } from './ui_menus.js';
 
 const MAX = 6, RANGE = 14, N = {}, _v = new THREE.Vector3();
 const FILE = ['', 'marker_quest_available', '', 'marker_quest_turnin', 'marker_interact'];
@@ -16,7 +20,8 @@ function fx(app) {
   const st = document.createElement('style'); st.textContent = CSS; document.head.appendChild(st);
   const layer = document.createElement('div'); layer.className = 'q-layer'; document.body.appendChild(layer);
   const marks = []; for (let i = 0; i < MAX; i++) { const d = document.createElement('div'); d.className = 'q-m'; layer.appendChild(d); marks.push({ d, k: 0 }); }
-  return (app.qfx = { layer, marks, list: [], t: 9 });
+  app.openQuests = () => openWindow(app, 'book');
+  return (app.qfx = { layer, marks, list: [], t: 9, say: 0 });
 }
 
 export function questMarks(s, talkIdx = -1, out = []) { // pur : [idx, état] des PNJ proches (1 à prendre, 3 à rendre, 4 parler)
@@ -37,7 +42,11 @@ export function stepQuestFx(app, dt, it) { // par frame ; `it` = interaction con
   const F = fx(app), s = app.state; if (!F || !s) return;
   const hud = document.getElementById('hud'), hide = s.combat || app.talkIdx >= 0 || (hud && hud.classList.contains('photo'));
   F.layer.style.display = hide ? 'none' : 'block';
-  if ((F.t += dt) > 0.5) { F.t = 0; questMarks(s, it && it.kind === 'talk' ? it.idx : -1, F.list); }
+  if ((F.t += dt) > 0.5) { // 2 fois par seconde : avancement des quêtes (même en combat), marqueurs, suivi, annonces une à une
+    F.t = 0; stepQuests(s); questMarks(s, it && it.kind === 'talk' ? it.idx : -1, F.list); updateQuestTracker(app, hide);
+    const t = app.hud && app.hud.toast, q = s.qnews;
+    if (--F.say <= 0 && t && q && q.length) { F.say = 5; t.textContent = q.shift(); t.classList.add('on'); clearTimeout(F.tt); F.tt = setTimeout(() => t.classList.remove('on'), 3000); }
+  }
   let k = 0;
   if (!hide) {
     const cam = app.ctx.camera, w = app.ctx.canvas.clientWidth, h = app.ctx.canvas.clientHeight;

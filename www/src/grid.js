@@ -5,6 +5,8 @@ import { hash2D } from './state.js';
 import { sampleBiome, treeChance, BIOME } from './biome.js';
 import { townCell, TC } from './settlement.js';
 import { townSolid } from './town_solid.js';
+import { featAt, featCode, FC } from './biome_feat.js';
+import { townWet } from './settle_feat.js';
 
 const CS = 32;
 const SURF = { GRASS: 0, DIRT: 1, ROAD: 2, ROCK: 3, WATER: 4, FARM: 5, ORE: 6, SNOW: 7, INTERIOR: 8 };
@@ -16,32 +18,43 @@ function pack(surf, el, moist, cover, h, light, noise, flags, dur) {
 
 const S = {}; // échantillon biome réutilisé (zéro allocation)
 // Biomes naturels (biome.js) + villes/routes (settlement.js) : lacs, rivières (ponts sur les routes), relief en terrasses,
-// éboulis sur les pentes raides, forêts, marais, hautes terres, landes. Bourgs et clairières aplanis.
+// éboulis sur les pentes raides, forêts, marais, tourbières, névés, grèves, landes. Bourgs et clairières aplanis.
+// Curiosités (biome_feat.js) : étangs, cercles de pierres, chaos rocheux, bosquets, bois brûlés, ruines, tanières.
 function genCell(seed, x, y) {
-  const b = sampleBiome(seed, x, y, S), e = b.e, r = hash2D(x, y, seed ^ 0x9e37) & 0xffff, u = r / 65536;
+  const b = sampleBiome(seed, x, y, S), e = b.e, r = hash2D(x, y, seed ^ 0x9e37) & 0xffff, u = r / 65536, bi = b.b;
   const tc = townCell(x, y), road = tc >= TC.ROAD, built = tc >= TC.TOWN && !road; // rues, places, routes entre lieux / bourgs (settlement.js)
   const ef = e - b.c * Math.max(0, e - 0.46) * 0.9; // les lieux habités sont aplanis
   let surf = SURF.GRASS, cover = 0, h = ef < 0.5 ? 0 : ef < 0.61 ? 1 : ef < 0.72 ? 2 : 3, flags = 0;
-  const wet = e < 0.2 || b.rv || (b.b === BIOME.MARSH && b.r < 0.24 && b.c < 0.5); // lacs, rivières, mares du marais
-  if (road) { surf = SURF.ROAD; flags |= 4; if (wet) { cover = 3; h = 0; } } // couvert 3 = pont (gfx_town pose bridge_wood + garde-corps)
+  const tw = tc ? townWet(x, y) : 0; // mare, bief du moulin, bassin du port (settle_feat.js) : 1 eau, 2 verger
+  const ft = tc ? null : featAt(seed, x, y), fc = ft ? featCode(ft, x, y, featAt.d) : 0;
+  const pool = (bi === BIOME.MARSH && b.r < 0.24) || (bi === BIOME.BOG && b.r < 0.36); // mares du marais, trous d'eau noire de la tourbière
+  const wet = e < 0.2 || b.rv || (pool && b.c < 0.5 && !fc) || fc === FC.WATER; // une curiosité assèche les mares sous elle
+  if (road) { surf = SURF.ROAD; flags |= 4; if (wet || tw === 1) { cover = 3; h = 0; } } // couvert 3 = pont (gfx_town pose bridge_wood + garde-corps)
+  else if (tw === 1) { surf = SURF.WATER; h = 0; }
   else if (built) { // bourg aplani, sans arbres : parcelles en terre battue, champs labourés, remparts bloquants
     surf = tc === TC.FARM ? SURF.FARM : tc === TC.TOWN ? SURF.GRASS : SURF.DIRT;
     if (tc === TC.WALL) { flags |= 1; cover = 3; } // couvert 3 : abri sans arbre dessiné (gfx_flora)
+    else if (tw === 2) { cover = 2; flags |= 1; surf = SURF.GRASS; } // verger : arbres en rangs
   } else if (wet) { surf = SURF.WATER; h = 0; }
-  else {
-    if (e < 0.24 || (b.w > 0.82 && u < 0.55)) surf = SURF.DIRT; // berge boueuse, grève
+  else if (fc && fc !== FC.TREE && fc !== FC.ASH) { // curiosité : sol et obstacles propres, jamais d'arbre au hasard
+    surf = fc === FC.SHORE || fc === FC.FLOOR ? SURF.DIRT : fc === FC.ROCK || fc === FC.BLOCK ? (u < 0.07 && fc === FC.ROCK ? SURF.ORE : SURF.ROCK) : fc === FC.WALL ? SURF.DIRT : SURF.GRASS;
+    if (fc === FC.BLOCK || fc === FC.WALL) { flags |= 1; cover = 3; } else if (fc === FC.SHORE && u < 0.6) cover = 1;
+  } else {
+    if (e < 0.24 || (b.w > 0.82 && u < 0.55) || bi === BIOME.SHORE) surf = bi === BIOME.SHORE && b.r > 0.62 ? SURF.ROCK : SURF.DIRT; // berge boueuse, grève de galets
     else if (b.s > 0.62 && b.c < 0.4) surf = u < 0.04 && e > 0.6 ? SURF.ORE : SURF.ROCK; // éboulis, falaises
-    else if (b.b === BIOME.MARSH) { surf = b.r < 0.5 ? SURF.DIRT : SURF.GRASS; if (u > 0.7) cover = 1; }
-    else if (b.b === BIOME.HIGHLAND) surf = e > 0.82 ? (u < 0.06 ? SURF.ORE : SURF.ROCK) : b.r > 0.62 ? SURF.ROCK : SURF.DIRT;
-    else if (b.b === BIOME.HEATH && b.r > 0.55) surf = SURF.DIRT;
-    if (surf !== SURF.ROCK && surf !== SURF.ORE && tc !== TC.CLEAR) { // accotements des routes dégagés
-      const t = treeChance(b), k = (hash2D(x, y, seed ^ 0x7f1) & 0xffff) / 65536;
+    else if (bi === BIOME.MARSH || bi === BIOME.BOG) { surf = b.r < (bi === BIOME.BOG ? 0.7 : 0.5) ? SURF.DIRT : SURF.GRASS; if (u > 0.7) cover = 1; }
+    else if (bi === BIOME.ALPINE) surf = b.r > 0.42 ? SURF.SNOW : u < 0.08 ? SURF.ORE : SURF.ROCK; // névés entre les dalles nues
+    else if (bi === BIOME.HIGHLAND) surf = e > 0.82 ? (u < 0.06 ? SURF.ORE : SURF.ROCK) : b.r > 0.62 ? SURF.ROCK : SURF.DIRT;
+    else if (bi === BIOME.HEATH && b.r > 0.55) surf = SURF.DIRT;
+    if (fc === FC.ASH && u < 0.7) surf = SURF.DIRT;
+    if (surf !== SURF.ROCK && surf !== SURF.ORE && surf !== SURF.SNOW && tc !== TC.CLEAR) { // accotements des routes dégagés
+      const t = fc === FC.TREE ? 1 : treeChance(b), k = (hash2D(x, y, seed ^ 0x7f1) & 0xffff) / 65536;
       if (k < t) { cover = 2; flags |= 1; }
-      else if (cover === 0 && k < t + (b.b === BIOME.HEATH ? 0.14 : b.f * 0.12 + (b.w > 0.6 ? 0.1 : 0))) cover = 1; // broussailles, roseaux
+      else if (cover === 0 && fc !== FC.ASH && k < t + (bi === BIOME.HEATH ? 0.14 : bi === BIOME.SHORE ? 0.2 : b.f * 0.12 + (b.w > 0.6 ? 0.1 : 0))) cover = 1; // broussailles, roseaux
     }
   }
   if (tc && townSolid(x, y)) { flags |= 1; cover = 3; } // maison, puits, étal, tonneau… : bloque le passage (town_solid.js)
-  const moist = surf === SURF.WATER ? 7 : Math.min(7, (b.m * 7 + (b.b === BIOME.MARSH ? 2 : 0) + (b.w > 0.6 ? 1 : 0)) | 0);
+  const moist = surf === SURF.WATER ? 7 : Math.min(7, (b.m * 7 + (bi === BIOME.MARSH || bi === BIOME.BOG ? 2 : 0) + (b.w > 0.6 ? 1 : 0)) | 0);
   return pack(surf, 0, moist, cover, h, (r >> 8) & 7, 0, flags, 0);
 }
 

@@ -5,9 +5,11 @@ import { getCell } from './grid.js';
 import { renderCraft } from './ui_craft.js';
 import { revealFog, updateFieldGuide } from './explore.js';
 import { renderWorldMap } from './ui_map.js';
+import { iconSvg } from './ui_icons.js';
 
 const h = (tag, cls, parent, txt) => { const e = document.createElement(tag); if (cls) e.className = cls; if (txt != null) e.textContent = txt; if (parent) parent.appendChild(e); return e; };
 const STAGE = ['Nourrisson', 'Enfant', 'Ado', 'Adulte', 'Aîné'];
+const empty = (el, ico, title, text) => { const b = h('div', 'win-empty', el); h('span', 'inv-ico', b).innerHTML = iconSvg(ico); h('b', '', b, title); h('span', '', b, text); return b; }; // page vide : dit quoi faire
 const SURF = ['#3b4630', '#5a4a36', '#7a705e', '#6a6864', '#13222e', '#4f3f2a', '#806c46', '#cfd4da', '#46382c'];
 
 export function renderCraftMatrix(el, s, idx, app) { return renderCraft(el, app || { state: s }); } // Atelier v2 : ui_craft.js
@@ -35,7 +37,7 @@ renderCharcoalMap.mini = (cv, s, p) => {
 export function renderDomainRegistry(el, s) {
   el.replaceChildren();
   const mine = s.domains.filter((d) => d.owner === s.playerIdx);
-  if (!mine.length) { h('p', 'muted', el, 'Aucun fief. Revendiquez une clairière (≥ 3 cases libres) avec 200 cuivres.'); return el; }
+  if (!mine.length) { empty(el, 'build', 'Aucun fief', 'Revendiquez une clairière (au moins 3 cases libres) avec 200 cuivres pour fonder votre domaine.'); return el; }
   for (const d of mine) {
     const box = h('div', 'domain', el);
     h('h4', '', box, `${d.name} — trésor ${d.treasury} · vivres ${d.stock.food | 0}`);
@@ -56,7 +58,7 @@ export function renderFamilyPanel(el, s, idx) {
   if (idx < 0) return el;
   const e = s.ext[idx] || {};
   if (e.spouse != null) { const sp = getNpc(s, e.spouse); h('p', '', el, `Conjoint·e #${sp.entityId} — moral ${sp.moral}, loyauté ${sp.loyalty}`); }
-  else h('p', 'muted', el, 'Sans conjoint·e.');
+  else if (!(e.children || []).length) empty(el, 'wheat', 'Sans famille', 'Faites la cour à un habitant qui vous apprécie pour fonder un foyer.');
   for (const c of e.children || []) {
     const k = getNpc(s, c), ek = s.ext[c] || {};
     h('div', 'child', el, `#${k.entityId} · ${STAGE[k.ageLife & 7]} · J${s.day - (ek.born | 0)} · PV ${k.hp}`);

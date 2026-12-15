@@ -30,6 +30,27 @@ const CHAT = [ // bavardages entre PNJ au coin du feu (2 répliques qui s'encha�
   ['Ma femme veut qu\'on parte vers le sud.', 'Le sud ? Y a que des bandits.'], ['Tu crois qu\'il va neiger ?', 'Mon genou dit oui.'],
   ['La forge a tourné toute la nuit.', 'La milice s\'arme. Ça sent pas bon.'], ['T\'as entendu les cloches hier ?', 'C\'était pour le vieux Hal.']
 ];
+const MOOD = { // humeur du moment (needs.js) : la faim, le froid, la fatigue et le moral s'entendent
+  hungry: ['J\'ai le ventre creux…', 'Si t\'as un quignon de pain, je dis pas non.', 'On saute des repas, ces temps-ci.'],
+  cold: ['J\'ai les doigts gelés.', 'Vivement le feu.'], tired: ['Je tiens plus debout.', 'Quelle journée…'],
+  glad: ['Belle journée, pas vrai ?', 'Ça va plutôt bien, ma foi.'], low: ['Laisse-moi.', 'À quoi bon…']
+};
+const TONE = { // opinion du joueur (npc_bonds.js)
+  warm: ['Content de te voir !', 'Te voilà ! Le bourg te doit une fière chandelle.', 'Si t\'as besoin, tu demandes.'],
+  cold: ['On sait ce que t\'as fait.', 'T\'approche pas trop.', 'Les gens parlent de toi. Pas en bien.'],
+  fear: ['Pitié, me fais pas de mal !', 'Je… je veux pas d\'ennuis.', 'Va-t\'en… s\'il te plaît.']
+};
+const ALARM = { // réactions (npc_react.js)
+  beast: ['Au loup ! Au loup !', 'Une bête ! Rentrez tous !', 'Aux abris !'], bandit: ['Des brigands !', 'La garde ! La garde !', 'Ils arrivent ! Fuyez !'],
+  guard: ['Aux armes !', 'Halte, vermine !', 'Pour le bourg !'], guard_beast: ['Arrière, sale bête !', 'Elle est à moi !', 'Restez derrière !'],
+  rout: ['Le chef est mort ! Fuyez !', 'Sauve qui peut !', 'J\'y laisserai pas ma peau !'], mourn: ['Non… pas toi…', 'Que la flamme te garde.', '…'],
+  gift: ['Tiens, pour la route.', 'Prends, tu l\'as bien mérité.'], growl: ['Grrr…', 'Rrrh…'], child: ['Maman !', 'J\'ai peur !']
+};
+const BOND = { // bavardages selon le lien (npc_bonds.bondOf)
+  kin: [['T\'as rentré le bois ?', 'Oui, oui. Comme hier.'], ['Les petits dorment ?', 'Enfin. Parle bas.'], ['On tiendra l\'hiver ?', 'On a toujours tenu.']],
+  rival: [['Ta clôture mord sur mon champ.', 'C\'est ton champ qui a rétréci.'], ['Encore toi.', 'Le feu est à tout le monde.'], ['Tu me dois trois cuivres.', 'Dans tes rêves.']],
+  friend: [['Je t\'ai gardé une part.', 'T\'es un frère.'], ['Tu te souviens de la crue ?', 'Comme si c\'était hier.']]
+};
 const _v = new THREE.Vector3(), SLOTS = 6;
 
 const pick = (a, h) => a[(h >>> 0) % a.length];
@@ -37,7 +58,10 @@ const pick = (a, h) => a[(h >>> 0) % a.length];
 // Réplique quand le joueur s'approche. ctx : { role, act, hour, weather, hostile, h } -> texte.
 export function pickBark(c) {
   if (c.act === 'sleep') return pick(TIME.sleep, c.h);
+  if (c.tone === 'fear' && !c.hostile) return pick(TONE.fear, c.h);
   const pool = [...(GREET[c.role] || GREET.any)];
+  if (!c.hostile && TONE[c.tone]) pool.push(...TONE[c.tone], ...TONE[c.tone], ...TONE[c.tone]);
+  if (!c.hostile && MOOD[c.mood] && c.role !== 'guard') pool.push(...MOOD[c.mood]);
   if (!c.hostile) {
     if (c.hour >= 5 && c.hour < 9) pool.push(...TIME.morning);
     if (c.hour >= 19 && c.hour < 22) pool.push(...TIME.evening);
@@ -47,7 +71,8 @@ export function pickBark(c) {
   }
   return pick(pool, c.h);
 }
-pickBark.chat = (h) => CHAT[(h >>> 0) % CHAT.length];
+pickBark.chat = (h, bond) => { const b = BOND[bond]; return b && (h >>> 3) % 3 ? b[(h >>> 0) % b.length] : CHAT[(h >>> 0) % CHAT.length]; }; // lien connu : 2 fois sur 3 une réplique qui lui ressemble
+pickBark.alarm = (kind, h) => pick(ALARM[kind] || ALARM.beast, h);
 
 export function createBarks(ctx) {
   if (typeof document === 'undefined') return null;

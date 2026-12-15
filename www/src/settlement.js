@@ -2,36 +2,48 @@
 // rues radiales courbes alignées sur les routes, boulevard circulaire, quartiers par fonction, remparts + portes + tours,
 // fermes en périphérie, routes sinueuses entre les lieux (ponts posés par gfx_town là où la rivière les coupe).
 // Déterministe et indépendant de la graine du monde : les lieux (LOCATIONS) gardent des coordonnées fixes.
+// Le monde entier est habité : Z1 vallées (Brumeval), Z2 forêts (Sylve-Haute, Les Ruchers), Z3 marais et marches (Tourbe-Noire,
+// Havre-Gris, Bois-Joli, Fort Gardebrume), Z4 montagne (Rochefer). style = architecture, shops = échoppes, feat = settle_feat.js.
 import { TC as T0, hf, put, at, cellAt, cellKey as K, disk, freeRect } from './settle_grid.js';
 import { dressTown } from './settle_dress.js';
 import { layoutSites } from './settle_sites.js';
+import { layoutFeats } from './settle_feat.js';
 export const TC = T0;
-const DEFS = [ // x, y, r en cases (1 case = 2 m)
-  { key: 'brumeval', name: 'Brumeval', kind: 'city', x: 58, y: 50, r: 15, locs: ['market', 'temple', 'tavern', 'smithy', 'barracks', 'prison', 'bathhouse'] },
-  { key: 'moulin', name: 'Gué-du-Moulin', kind: 'village', x: 24, y: 100, r: 9, locs: ['mill', 'herbalist', 'stable'] },
-  { key: 'saules', name: 'Port-aux-Saules', kind: 'village', x: 126, y: 78, r: 9, locs: ['tavern_port', 'black_market'] },
-  { key: 'cendres', name: 'Les Cendres', kind: 'hamlet', x: 108, y: 18, r: 6, locs: ['cemetery'] },
-  { key: 'carrefour', name: 'Carrefour des Pendus', kind: 'cross', x: 16, y: 22, r: 0, locs: [] }
+const DEFS = [ // x, y, r en cases (1 case = 2 m) ; o = écarts au gabarit KIND du type de bourg
+  { key: 'brumeval', name: 'Brumeval', kind: 'city', x: 58, y: 50, r: 15, locs: ['market', 'temple', 'tavern', 'smithy', 'barracks', 'prison', 'bathhouse'], feat: ['orchard', 'pasture', 'pond'] },
+  { key: 'moulin', name: 'Gué-du-Moulin', kind: 'village', x: 24, y: 100, r: 9, locs: ['mill', 'herbalist', 'stable'], feat: ['pond', 'orchard'] },
+  { key: 'saules', name: 'Port-aux-Saules', kind: 'village', x: 126, y: 78, r: 9, locs: ['tavern_port', 'black_market'], feat: ['harbor', 'pasture'] },
+  { key: 'cendres', name: 'Les Cendres', kind: 'hamlet', x: 108, y: 18, r: 6, locs: ['cemetery'], feat: ['pasture'] },
+  { key: 'carrefour', name: 'Carrefour des Pendus', kind: 'cross', x: 16, y: 22, r: 0, locs: [] },
+  { key: 'sylve', name: 'Sylve-Haute', kind: 'village', x: -62, y: -58, r: 8, zone: 2, style: 'wood', shops: ['tavern', 'stable'], feat: ['lumber', 'watch', 'pond'], o: { farms: 1 } },
+  { key: 'tourbe', name: 'Tourbe-Noire', kind: 'hamlet', x: -150, y: 104, r: 7, zone: 3, style: 'stilt', shops: ['herbalist'], feat: ['stilts', 'dock'], o: { farms: 1, streets: 4 } },
+  { key: 'rochefer', name: 'Rochefer', kind: 'village', x: -208, y: -200, r: 9, zone: 4, style: 'stone', shops: ['smithy', 'barracks', 'tavern'], feat: ['mine', 'watch'], o: { farms: 1, wall: 1, step: 3.8, fence: 0 } },
+  { key: 'gardebrume', name: 'Fort Gardebrume', kind: 'hamlet', x: 70, y: -170, r: 7, zone: 3, style: 'stone', shops: ['barracks', 'smithy'], feat: ['watch', 'pasture'], o: { farms: 1, wall: 1, streets: 4 } },
+  { key: 'havre', name: 'Havre-Gris', kind: 'village', x: 30, y: 196, r: 8, zone: 3, style: 'wood', shops: ['tavern', 'temple'], feat: ['harbor', 'dock', 'orchard'], o: { farms: 1 } },
+  { key: 'ruchers', name: 'Les Ruchers', kind: 'hamlet', x: -118, y: -8, r: 6, zone: 2, shops: ['herbalist'], feat: ['orchard', 'pasture', 'pond'], o: { farms: 2 } },
+  { key: 'croix', name: 'Croix-des-Vents', kind: 'cross', x: -44, y: 30, r: 0, zone: 2, locs: [] },
+  { key: 'boisjoli', name: 'Bois-Joli', kind: 'hamlet', x: 178, y: 160, r: 6, zone: 3, style: 'wood', shops: ['stable'], feat: ['lumber', 'pond'], o: { farms: 1 } }
 ];
-const LINKS = [[4, 0], [4, 1], [0, 2], [0, 3], [2, 3], [1, 0]];
-const KIND = { // pr place, nb de rues, rangées de maisons, pas entre maisons, fermes, remparts, habitants
+const LINKS = [[4, 0], [4, 1], [0, 2], [0, 3], [2, 3], [1, 0], [4, 11], [11, 5], [11, 10], [10, 6], [5, 7], [3, 8], [1, 9], [2, 12], [6, 9]];
+const KINDS = { // pr place, nb de rues, rangées de maisons, pas entre maisons, fermes, remparts, habitants
   city: { pr: 4, streets: 6, rows: 2, step: 3.3, farms: 6, wall: 1, ring: 0.58 },
   village: { pr: 2.6, streets: 4, rows: 1, step: 4.2, farms: 4, wall: 0, ring: 0, fence: 1 },
   hamlet: { pr: 2, streets: 3, rows: 1, step: 4.6, farms: 2, wall: 0, ring: 0 },
   cross: { pr: 1.5, streets: 0, rows: 0, step: 9, farms: 0, wall: 0, ring: 0 }
 };
+const KIND = {}; for (const d of DEFS) KIND[d.key] = d.o ? { ...KINDS[d.kind], ...d.o } : KINDS[d.kind];
 // Quartiers : [rue (1 route principale, 2 autre route, 3 ruelle, 0 indifférent), distance relative visée au centre]
 const ROLE = { temple: [3, 0.2], bathhouse: [0, 0.3], tavern: [1, 0.45], smithy: [1, 0.9], barracks: [2, 0.9], prison: [2, 0.8],
   mill: [3, 0.95], herbalist: [0, 0.7], stable: [1, 0.9], tavern_port: [2, 0.4], black_market: [3, 0.9], cemetery: [3, 0.5] };
 
 export function townCell(x, y) { return cellAt(x, y); }
 
-export const SETTLEMENTS = DEFS.map((d, i) => ({ ...d, id: i, zone: 1, lots: [], walls: [], props: [], farms: [], gates: [] }));
+export const SETTLEMENTS = DEFS.map((d, i) => ({ ...d, locs: d.locs || [], id: i, zone: d.zone || 1, lots: [], walls: [], props: [], farms: [], gates: [] }));
 export const ROADS = [];
 const ang = (a, b) => Math.atan2(b.y - a.y, b.x - a.x);
 
 function streetsOf(t) { // directions des routes (alignées sur les voisins) + ruelles dans les plus grands vides angulaires
-  const k = KIND[t.kind], out = [];
+  const k = KIND[t.key], out = [];
   for (const [a, b] of LINKS) if (a === t.id || b === t.id) out.push({ a: ang(t, SETTLEMENTS[a === t.id ? b : a]), road: 1 });
   out.sort((p, q) => p.a - q.a);
   while (out.length < k.streets) {
@@ -49,7 +61,7 @@ function curve(t, s, L) { // point de rue à l'abscisse u ∈ [0,1] : arc doux (
 }
 
 function lotsAlong(t, pt, si, rank, from, to, len) { // maisons des deux côtés, face à la rue, 1 ou 2 rangées
-  const k = KIND[t.kind], lim = k.wall ? t.r - 1.2 : t.r + 0.6;
+  const k = KIND[t.key], lim = k.wall ? t.r - 1.2 : t.r + 0.6;
   for (let d = from; d <= to; d += k.step) {
     const u = d / len, p = pt(u), q = pt(Math.min(1, u + 0.02)), tx = q[0] - p[0], ty = q[1] - p[1], tl = Math.hypot(tx, ty) || 1;
     for (let side = -1; side <= 1; side += 2) for (let row = 0; row < k.rows; row++) {
@@ -64,7 +76,7 @@ function lotsAlong(t, pt, si, rank, from, to, len) { // maisons des deux côtés
 }
 
 function layout(t) {
-  const k = KIND[t.kind], st = streetsOf(t);
+  const k = KIND[t.key], st = streetsOf(t);
   disk(t.x, t.y, t.r + 1.5, TC.TOWN); if (t.kind === 'cross') disk(t.x, t.y, 2.5, TC.CLEAR);
   disk(t.x, t.y, k.pr, TC.PLAZA);
   if (k.wall) { // enceinte légèrement ondulée ; portes = routes qui la traversent ; tours régulières
@@ -120,6 +132,11 @@ function assign(t) { // fonction des bâtiments par quartier : temple au coeur, 
     }
     if (best) best.loc = key;
   }
+  for (const key of t.shops || []) { // échoppes des bourgs lointains : même logique de quartier, sans LOCATIONS (lot.shop)
+    const [rank, dd] = ROLE[key] || [0, 0.5]; let best = null, bs = 1e9;
+    for (const l of t.lots) { if (l.loc || l.shop) continue; const sc = Math.abs(l.d - dd) + (rank && l.rank !== rank ? 0.6 : 0) + l.row * 0.3; if (sc < bs) { bs = sc; best = l; } }
+    if (best) best.shop = key;
+  }
 }
 
 function road(a, b, wide) { // sinueuse : déplacement du point milieu (4 niveaux), départ/arrivée aux portes
@@ -155,6 +172,7 @@ function road(a, b, wide) { // sinueuse : déplacement du point milieu (4 niveau
 for (const t of SETTLEMENTS) layout(t);
 for (const [a, b] of LINKS) road(SETTLEMENTS[a], SETTLEMENTS[b], SETTLEMENTS[a].kind === 'city' || SETTLEMENTS[b].kind === 'city');
 layoutSites(SETTLEMENTS, ROADS); // auberge-relais, camps, autel, repaire (settle_sites.js)
+layoutFeats(SETTLEMENTS, KIND); // mares, port, vergers, pâtures, chantier de coupe, mine, tour de guet (settle_feat.js)
 
 export const LOC_POS = {}; // clé de lieu -> case devant la porte (accessible), lue par data_world LOCATIONS
 for (const t of SETTLEMENTS) {
