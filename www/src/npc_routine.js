@@ -146,6 +146,7 @@ export function npcActivity(s, idx) {
 
 // Le PNJ i dort-il à cette heure ? (stepAmbientLife : hors de la bulle, mêmes horaires que la routine, loups nocturnes compris)
 stepNpcRoutines.sleeps = (s, i, n) => {
+  const e = s.ext && s.ext[i]; if (e && (e.follow || e.tamed)) return false; // compagnon : il vit au rythme du héros, pas à celui de son espèce
   const r = s.rt && s.rt[i];
   if (r && s.tick - r.seen < 20) return !!(n.bitFlags & FL.ASLEEP); // dans la bulle : la routine décide
   const kind = n.bitFlags & FL.BEAST ? SPECIES[n.beastVar & 3] : KIND[npcRole(n, s.ext && s.ext[i])] || 'civil';

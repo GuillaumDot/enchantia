@@ -7,12 +7,12 @@ import { previewAction, execAction, endTurn, resolveDoorAction } from './combat.
 import { blockChance } from './combat_guard.js';
 import { drawCombatUi, combatLog, combatBanner, showAim } from './ui_combat.js';
 import { faceToward } from './loco.js';
-import { squadPlan } from './squad.js';
+import { fightPlan, approach } from './fight_ai.js';
+import { foes } from './relations.js';
 
 const C = MATH_CAPS, FL = C.FLAGS, A = {}, B = {}, D = {};
 export const PACE = { start: 0.6, telegraph: 0.9, attack: 0.75, move: 0.3, step: 0.26, empty: 0.7, guard: 14 };
 const alive = (s, i) => i >= 0 && (getNpc(s, i, D).bitFlags & FL.ALIVE) !== 0;
-const hostile = (a, b) => a.faction !== b.faction && (a.faction >= 2 || b.faction >= 2) && a.faction !== 1 && b.faction !== 1;
 const cheb = (a, b) => Math.max(Math.abs(a.gridX - b.gridX), Math.abs(a.gridY - b.gridY));
 
 function flow(app) { return app.cflow || (app.cflow = { cur: -1, round: 0, t: 0, phase: '', target: -1, queue: null, n: 0, aim: -1 }); }
@@ -25,7 +25,7 @@ export function pickAiTarget(s, idx) {
     const o = cb.slots[i];
     if (o === idx || !alive(s, o)) continue;
     const n = getNpc(s, o, B);
-    if (!hostile(me, n)) continue;
+    if (!foes(s, idx, o)) continue;
     const d = cheb(n, me) - (s.memory.get(o) > s.tick ? 2 : 0);
     if (d < bd) { bd = d; best = o; }
   }
@@ -37,11 +37,13 @@ export function aiStep(s, idx, best) {
   if (!alive(s, idx) || !alive(s, best)) return 'done';
   const me = getNpc(s, idx, A), part = me.level > 8 && s.rng() < 0.3 ? 2 + ((s.rng() * 4) | 0) : 0;
   const r = execAction(s, idx, { kind: 'attack', targetIdx: best, part });
-  if (r.ok) return 'attack';
+  const dt = s.combat ? s.combat.detour || (s.combat.detour = {}) : {}; // qui contourne un obstacle garde son chemin (sinon aller-retour sans fin au pied du mur)
+  if (r.ok) { dt[idx] = 0; return 'attack'; }
   if (r.reason !== 'range') return 'done';
   const t = getNpc(s, best, B), nx = me.gridX + Math.sign(t.gridX - me.gridX), ny = me.gridY + Math.sign(t.gridY - me.gridY);
   if (((getCell(s.grid, nx, ny) >> 20) & 1) && resolveDoorAction(s, idx, nx, ny, 'bash').ok) return 'door';
-  return stepToward(s, idx, nx, ny) ? 'move' : 'done';
+  if (dt[idx] ? approach(s, idx, best) || stepToward(s, idx, nx, ny) : stepToward(s, idx, nx, ny)) return 'move';
+  return !dt[idx] && approach(s, idx, best) ? (dt[idx] = 1, 'move') : 'done'; // pas direct impossible : contourne (fight_ai.js)
 }
 
 function stepToward(s, idx, nx, ny) { // pas direct, sinon contournement sur un axe
@@ -84,16 +86,16 @@ function playerPhase(app, F, cb) {
 function aiPhase(app, F, cur) {
   const s = app.state;
   if (F.phase === 'start') {
-    F.plan = squadPlan(s, cur); F.target = F.plan ? F.plan.target : pickAiTarget(s, cur); F.n = 0; // recrue : suit son ordre (squad.js)
-    if (F.plan && F.plan.flee) { s.events.push({ t: 'squad_flee', idx: cur, tick: s.tick }); F.phase = 'act'; F.t = PACE.move; return F; }
+    F.plan = fightPlan(s, cur); F.target = F.plan ? F.plan.target : pickAiTarget(s, cur); F.n = 0; // recrue : son ordre ; fuyard : la fuite (fight_ai.js)
+    if (F.plan && (F.plan.flee || F.plan.run)) { s.events.push({ t: 'squad_flee', idx: cur, tick: s.tick }); F.phase = 'act'; F.t = PACE.move; return F; }
     if (F.target < 0) { endTurn(s); return F; }
     const me = getNpc(s, cur, A), t = getNpc(s, F.target, B), pv = previewAction(s, cur, { kind: 'attack', targetIdx: F.target, part: 0 });
     s.events.push({ t: 'intent_ai', a: cur, d: F.target, kind: pv.reason === 'range' ? 'approach' : 'attack', hit: pv.hit, dist: cheb(me, t), tick: s.tick });
     F.phase = 'act'; F.t = PACE.telegraph; return F;
   }
-  const r = ++F.n > PACE.guard ? 'done' : F.plan ? squadPlan.step(s, cur, F.plan) : aiStep(s, cur, F.target);
-  if (r === 'done') { endTurn(s); return F; }
-  F.t = r === 'move' ? PACE.move : PACE.attack; return F;
+  const r = ++F.n > PACE.guard ? 'done' : F.plan ? fightPlan.step(s, cur, F.plan) : aiStep(s, cur, F.target);
+  if (r === 'done') { fightPlan.idle(s, cur, F.n > 1, F.target); endTurn(s); return F; } // ne peut ni frapper ni approcher : il finira par renoncer
+  F.t = r === 'move' ? (F.plan && F.plan.run ? PACE.step : PACE.move) : PACE.attack; return F;
 }
 
 // Appelé à chaque frame (main.frame) : pilote les tours IA au rythme humain + dessine l'UI de combat.

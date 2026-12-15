@@ -13,6 +13,7 @@ import { actInteract } from './interact_fx.js';
 import { hapticTap, resolveSoundAsset } from './native_bridge.js';
 import { faceToward } from './loco.js';
 import { squadTap } from './ui_squad.js';
+import { aggress } from './relations.js';
 
 const FL = MATH_CAPS.FLAGS, N = {}, P = {};
 export const TAP_TOL = 34; // rayon du doigt (px CSS) autour de la silhouette projetée
@@ -129,7 +130,7 @@ export function handleTap(app, ev) {
   initHud.tap(hud, pk.rx, pk.ry + hud.offset, key, () => { resolveSoundAsset('ui_tap')(); combatAim(app, target, pk.x, pk.y); }, () => {
     if (!myTurn(app)) return; // pas d'action pendant le tour adverse
     if (target >= 0 && (getNpc(s, target, N).ageLife & 7) >= 2) {
-      if (!s.combat) enterCombat(s, s.playerIdx);
+      aggress(s, target); if (!s.combat) enterCombat(s, s.playerIdx);
       showAnatomyWheel(hud, [0, 1, 2, 3, 4, 5].map((part) => previewAction(s, s.playerIdx, { kind: 'attack', targetIdx: target, part })),
         (part) => execAction(s, s.playerIdx, { kind: 'attack', targetIdx: target, part }));
     } else if (s.combat) combatMoveTo(app, pk.x, pk.y);

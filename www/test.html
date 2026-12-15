@@ -20,7 +20,7 @@ const SRC = './src/';
 const CORE = ['state', 'biome', 'biome_feat', 'settle_feat', 'settle_camps', 'grid', 'data_world', 'data_gear', 'progression', 'combat', 'crafting', 'building', 'ecology', 'domain', 'explore', 'family', 'locations', 'life', 'settlement', 'settle_grid', 'settle_dress', 'settle_sites', 'town_life', 'town_solid', 'collide', 'crowd', 'road_marks'];
 const ALL = [...CORE, 'gfx_town', 'gfx_road_marks', 'gfx_feat', 'main', 'sim_worker', 'lan', 'save', 'native_bridge', 'render3d', 'anim3d', 'ui_hud', 'ui_menus', 'ui_views', 'bridge_pvp',
   'gfx_textures', 'gfx_materials', 'gfx_lighting', 'gfx_postfx', 'gfx_camera', 'gfx_cam_follow', 'gfx_title', 'gfx_props', 'asset_manifest', 'vfx3d', 'vfx_physics', 'vfx_text', 'fx_router', 'anim_blend', 'audio', 'gfx_perf', 'input_move', 'gameplay', 'npc_look', 'gfx_human', 'gfx_flora', 'gfx_flora_bake', 'gfx_atmos', 'audio_amb', 'human_rig', 'human_anim', 'combat_flow', 'ui_combat', 'combat_guard', 'gfx_fire', 'interact', 'interact_fx', 'ui_dialog', 'loco', 'inventory', 'ui_inventory', 'ui_icons', 'craft_book', 'ui_craft', 'npc_routine', 'npc_barks', 'npc_life', 'map_data', 'ui_map', 'ui_compass', 'ui_inv_doll', 'ui_inv_drag', 'interact_env', 'camp', 'loot', 'ui_loot', 'interact_npc', 'interact_beast', 'tap_pick', 'human_pose', 'beast_quad', 'threat', 'threat_fx', 'ui_attack', 'squad', 'ui_squad', 'npc_path', 'wild_life', 'signpost',
-  'herd', 'beast_still', 'rig_child', 'gfx_build', 'vfx_weather', 'ui_status', 'quest_fx', 'audio_loc', 'audio_weather', 'audio_fx', 'quest_data', 'quests', 'ui_quests', 'ui_icons_gear', 'ui_icons_goods', 'ui_sheet', 'beast_mood', 'eco_hunt', 'needs', 'npc_bonds', 'npc_react', 'life_fx', 'gfx_grade'];
+  'herd', 'beast_still', 'rig_child', 'gfx_build', 'vfx_weather', 'ui_status', 'quest_fx', 'audio_loc', 'audio_weather', 'audio_fx', 'quest_data', 'quests', 'ui_quests', 'ui_icons_gear', 'ui_icons_goods', 'ui_sheet', 'beast_mood', 'eco_hunt', 'needs', 'npc_bonds', 'npc_react', 'life_fx', 'gfx_grade', 'relations', 'fight_ai'];
 const EXPORTS = {
   main: 'appState startGame resumeFromSleep pauseGpuForMenu', sim_worker: 'genMacroWorld stepOffscreenLod1',
   state: 'createWorldState getNpc setNpc dispatchIntent getRenderSnapshot drainSimEvents recordWeaponUse recordSpellUse createPrng hash2D nextItemUid NPC_STRIDE_64',
@@ -85,7 +85,7 @@ const EXPORTS = {
   ui_status: 'uiUrl PIN_ICONS DRUNK factionIcon repIcon statusIcons renderStatusRow renderQuestLog uiImage', quest_fx: 'questMarks stepQuestFx', audio_loc: 'locSources locGain stepLocAmbience', audio_weather: 'windGain stepWeatherAudio playThunder', audio_fx: 'TRAP_VARIANT voiceKey setMusicMode feedAudioFx wireAudioFx',
   quest_data: 'QUEST_KINDS CHAINS JOBS targetName placeOf townNear stepDef rewardText goalText offerText endText questInfo',
   quests: 'MAX_QUESTS questLog questOf questHave questReady questCard questOffer acceptQuest turnInQuest abandonQuest trackQuest stepQuests questState', ui_quests: 'renderQuestJournal updateQuestTracker',
-  beast_mood: 'TEMPER MOOD fireNear packSize beastTemper isPredator isPrey', eco_hunt: 'HUNT strike stepEcoHunt', needs: 'NEEDS moodOf stepNeeds', npc_react: 'REACT reactOf isFighter stepReactions',
+  beast_mood: 'TEMPER MOOD fireNear packSize beastTemper isPredator isPrey', eco_hunt: 'HUNT strike stepEcoHunt', needs: 'NEEDS moodOf stepNeeds', npc_react: 'REACT reactOf isFighter stepReactions', relations: 'SIDE REL inParty isFeud sideOf foes joins muster draft aggress provoke noteAttack stillFighting', fight_ai: 'FIGHT fightPlan approach',
   npc_bonds: 'DEEDS TONE opinionOf addOpinion toneOf deedOfDeath witness bondOf townOpinion stepBondsDay greetGift', life_fx: 'lifeToast deedText feedLifeFx',
   squad: 'ORDERS STANCES isMate mates orderOf stanceOf selected toggleSelect canAttack giveOrder setStance stepSquad squadPlan', ui_squad: 'openSquad render squadTap squadSelect updateSquadHud',
 };
@@ -970,6 +970,71 @@ await test('Vie approfondie : tempérament des bêtes, chasse et fuite, besoins,
   BO.witness(s, 'slay_civil', 3, 3); BO.witness(s, 'slay_civil', 3, 3); assert(BK.pickBark({ role: 'farmer', tone: BO.toneOf(BO.opinionOf(s, v2)), h: 1 }).length > 3 && BO.toneOf(BO.opinionOf(s, v2)) === 'fear', 'la peur après un meurtre');
   assert(BK.pickBark.alarm('beast', 0) === 'Au loup ! Au loup !' && BK.pickBark.chat(1, 'rival').length === 2 && LF.deedText('slay_bandit', 2, 9).includes('brigand') && LF.deedText('slay_beast', 0, 6) === '', 'répliques');
   const sv = await M.save.saveLocalTlv(s), bk = await M.save.loadLocalTlv(sv.bytes); assert(bk.ext[v2].op === s.ext[v2].op && bk.ext[v1].gift === 1, 'opinion sauvegardée (format v21 inchangé)');
+});
+await test('Relations : camps, garde alliée, gibier qui fuit, déroute, rancune, recrues qui couvrent le héros, obstacles contournés', async () => {
+  const RL = await import(SRC + 'relations.js'), FA = await import(SRC + 'fight_ai.js'), CF = await import(SRC + 'combat_flow.js'), RE = await import(SRC + 'npc_react.js'), Th = await import(SRC + 'threat.js'), R = await import(SRC + 'npc_routine.js'), IN = await import(SRC + 'interact_npc.js');
+  for (const m of ['relations', 'fight_ai']) assert(!/three|document\.|window\.|fetch\(/.test(await src(m)), m + ' pur');
+  const mk = (seed) => { const s = createWorldState(seed); const p = spawn(s, { gridX: 0, gridY: 0, bitFlags: FL.PLAYER, level: 3 }); s.playerIdx = p; s.minute = 12 * 60; s.tick = 200; return s; };
+  const E = (e) => ({ perks: [], traits: [], inv: {}, gear: { weapon: 'fists', armor: null }, spells: {}, points: 0, ...e });
+  const beast = (s, x, y, v, e, o) => { const i = spawn(s, { gridX: x, gridY: y, faction: 3, bitFlags: FL.BEAST, beastVar: v, stage: 1, ...o }); s.ext[i] = E({ lead: -1, ...e }); return i; };
+  const man = (s, x, y, e, o) => { const i = spawn(s, { gridX: x, gridY: y, faction: 1, bitFlags: FL.CIVIL, ageLife: 3, level: 2, ...o }); s.ext[i] = E(e); return i; };
+  const thug = (s, x, y, e, o) => { const i = spawn(s, { gridX: x, gridY: y, faction: 2, bitFlags: FL.HOSTILE, ageLife: 3, level: 3, ...o }); s.ext[i] = E({ lead: -1, ...e }); return i; };
+  const slots = (s) => Array.from(s.combat.slots).filter((i) => i >= 0), fl = (s, i) => getNpc(s, i).bitFlags;
+  // camps : seuls ceux qui ont une raison de se battre entrent dans la bulle ; la garde défend son bourg, le bétail et le gibier restent dehors
+  let s = mk(51); const bd = thug(s, 3, 0), gd = man(s, 0, 2, { cls: 0 }), fa = man(s, 1, 3, { cls: 3 }), cow = beast(s, 2, 2, 3, { kind: 'cow', farm: 0 }), stag = beast(s, 3, 3, 3, { grp: 4 }), zz = beast(s, 4, 4, 0, { grp: 5 }, { bitFlags: FL.BEAST | FL.ASLEEP }), pet = beast(s, 0, 1, 0, { tamed: 1, follow: 1 }, { faction: 0 });
+  assert(RL.sideOf(s, s.playerIdx) === 0 && RL.sideOf(s, pet) === 0 && RL.sideOf(s, gd) === 1 && RL.sideOf(s, bd) === 2 && RL.sideOf(s, cow) === 3, 'camps');
+  assert(RL.foes(s, bd, gd) && RL.foes(s, bd, s.playerIdx) && !RL.foes(s, gd, s.playerIdx) && !RL.foes(s, pet, s.playerIdx) && RL.foes(s, zz, pet), 'ennemis');
+  M.combat.enterCombat(s, s.playerIdx);
+  assert(slots(s).join() === [s.playerIdx, bd, gd, pet].join(), 'bulle : héros, brigand, garde, compagnon (' + slots(s) + ')');
+  assert(fl(s, fa) & FL.FLEE && !(fl(s, gd) & FL.FLEE) && !(fl(s, cow) & (FL.COMBAT | FL.FLEE)) && fl(s, zz) & FL.ASLEEP, 'le fermier fuit, la vache et le loup endormi restent hors du combat');
+  assert(CF.pickAiTarget(s, gd) === bd && [s.playerIdx, gd, pet].includes(CF.pickAiTarget(s, bd)), 'la garde vise le brigand');
+  setNpc(s, bd, { hp: 0, bitFlags: FL.DEAD }); M.combat.endTurn(s); assert(!s.combat && !(fl(s, gd) & FL.COMBAT), 'plus d\'ennemi : le combat s\'arrête');
+  s = mk(52); const g2 = man(s, 0, 2, { cls: 0 }), st2 = beast(s, 1, 0, 3, { grp: 4 }, { hp: 200, maxHp: 200 }); M.combat.enterCombat(s, s.playerIdx);
+  assert(slots(s).length === 1 && !(fl(s, g2) & (FL.FLEE | FL.COMBAT)), 'sans ennemi, la garde ne bouge pas'); M.combat.endTurn(s); assert(!s.combat, 'combat vide clos');
+  // chasse : la bête visée entre dans le combat, mais pour fuir ; elle sort de la bulle et le combat se termine
+  assert(RL.aggress(s, st2) && !RL.aggress(s, g2)); M.combat.enterCombat(s, s.playerIdx); assert(slots(s).includes(st2), 'gibier visé : du combat');
+  let pl = FA.fightPlan(s, st2); assert(pl && pl.run > 0 && FA.fightPlan.step(s, st2, pl) === 'move' && getNpc(s, st2).gridX === 2, 'le cerf détale');
+  let g = 0; while (s.combat && g++ < 40) { const c = s.combat.slots[s.combat.turn], q = c === st2 ? FA.fightPlan(s, c) : null; for (let k = 0; q && k < 12; k++) if (FA.fightPlan.step(s, c, q) === 'done') break; M.combat.endTurn(s); }
+  assert(!s.combat && fl(s, st2) & FL.ALIVE && getNpc(s, st2).gridX > 10, 'le cerf a semé le héros, fin du combat');
+  // déroute : le brigand amoché lâche prise (calme ensuite), le chef tient ; le loup blessé décroche, l'ours non
+  s = mk(53); const ch = thug(s, 2, 0, {}, { level: 10, hp: 10, maxHp: 100 }), fo = thug(s, 3, 0, { lead: ch }, { hp: 20, maxHp: 100 }), wl = beast(s, 2, 2, 0, { grp: 1, prov: 1e9 }, { hp: 20, maxHp: 80 }), br = beast(s, 3, 2, 2, { grp: 2, prov: 1e9 }, { hp: 20, maxHp: 80 });
+  M.combat.enterCombat(s, s.playerIdx); s.events.length = 0;
+  assert(FA.fightPlan(s, ch) === null && FA.fightPlan(s, br) === null && FA.fightPlan(s, fo).run && FA.fightPlan(s, wl).run, 'qui fuit, qui tient');
+  assert(s.ext[fo].calm > s.tick && s.events.filter((e) => e.t === 'rout').length === 2 && !Th.isThreat(getNpc(s, fo), s, fo), 'le fuyard reste calme après coup');
+  // crime : frapper un habitant devant la garde = rancune d'un jour, prime, la garde rejoint le combat ; le racket ne fabrique plus un brigand
+  s = mk(54); s.day = 5; const g3 = man(s, 0, 2, { cls: 0 }), f3 = man(s, 1, 0, { cls: 3 }, { level: 1 }), far = man(s, 40, 40, { cls: 0 }); M.combat.enterCombat(s, s.playerIdx); assert(slots(s).length === 1);
+  M.combat.execAction(s, s.playerIdx, { kind: 'attack', targetIdx: f3, part: 0 });
+  assert(RL.isFeud(s, g3) && !RL.isFeud(s, f3) && !RL.isFeud(s, far) && slots(s).includes(g3) && getNpc(s, s.playerIdx).bountyOrDebt === RL.REL.bounty && s.events.some((e) => e.t === 'feud'), 'la garde témoin se retourne contre le héros');
+  assert(RL.foes(s, g3, s.playerIdx) && CF.pickAiTarget(s, g3) === s.playerIdx && Th.isThreat(getNpc(s, g3), s, g3), 'elle le combat et le traque');
+  M.combat.execAction(s, s.playerIdx, { kind: 'attack', targetIdx: f3, part: 0 }); assert(getNpc(s, s.playerIdx).bountyOrDebt === RL.REL.bounty, 'une seule prime par esclandre');
+  s.combat = null; s.day += 2; assert(!RL.isFeud(s, g3) && !Th.isThreat(getNpc(s, g3), s, g3), 'la rancune passe');
+  s = mk(55); const sm = man(s, 1, 0, { cls: 3 }, { level: 9 }); IN.npcChoose(s, sm, 'rob');
+  assert(getNpc(s, sm).faction === 1 && !(fl(s, sm) & FL.HOSTILE) && RL.isFeud(s, sm) && s.combat && slots(s).includes(sm), 'la victime se défend sans devenir brigand');
+  // recrues : agressive, elle va au-devant de la menace qui charge et ouvre le combat au contact ; passive, non ; laissée seule, elle se défend
+  for (const st of ['agg', 'pas']) {
+    s = mk(56); const rc = man(s, 1, 0, { cls: 6, follow: 1, stance: st }, { faction: 0, bitFlags: 0, hp: 150, maxHp: 150 }), b2 = thug(s, 5, 0); s.th = { [b2]: { st: 3, sus: 1, t: 9 } };
+    for (let t = 0; t < 40 && !s.combat; t++) { s.tick++; RE.stepReactions(s); }
+    if (st === 'agg') assert(s.combat && slots(s).includes(rc) && slots(s).includes(b2) && s.events.some((e) => e.t === 'ally_engage') && getNpc(s, rc).gridX >= 3, 'la recrue agressive intercepte');
+    else assert(!s.combat && !RE.reactOf(s, rc) && getNpc(s, rc).gridX === 1, 'la recrue passive ne bouge pas');
+  }
+  s = mk(57); const r2 = man(s, 20, 0, { cls: 6, follow: 1, order: 'hold' }, { faction: 0, bitFlags: 0, hp: 150, maxHp: 150 }), b3 = thug(s, 22, 0, {}, { hp: 150, maxHp: 150 }); s.events.length = 0;
+  for (let t = 0; t < 200; t++) { s.tick++; RE.stepReactions(s); }
+  assert(!s.combat && s.events.some((e) => e.t === 'scuffle' && e.a === r2) && s.events.some((e) => e.t === 'scuffle' && e.a === b3) && s.events.some((e) => e.t === 'alarm' && e.kind === 'ally'), 'recrue seule : attaquée, elle rend les coups hors combat tactique');
+  s = mk(58); const p2 = beast(s, 1, 0, 0, { tamed: 1, follow: 1 }, { faction: 0 }), hen = beast(s, 0, 1, 3, { kind: 'chicken', farm: 0 }); s.minute = 13 * 60;
+  assert(!R.stepNpcRoutines.sleeps(s, p2, getNpc(s, p2)) && Th.pickAttackTarget(s) === -1, 'compagnon jamais endormi debout, ni visé par Attaquer (bétail non plus)');
+  // obstacle : l'IA contourne un mur au lieu de rester figée ; enfermée, elle renonce et le combat se termine
+  s = mk(59); M.collide.installCollide(s, M.grid.getCell); const wall = (x, y) => M.grid.setCell(s.grid, x, y, (M.grid.getCell(s.grid, x, y) | 0x00100000) >>> 0);
+  for (let x = -6; x <= 8; x++) for (let y = -6; y <= 6; y++) M.grid.setCell(s.grid, x, y, (M.grid.getCell(s.grid, x, y) & 0xfff0) >>> 0); // terrain nu
+  for (let y = -1; y <= 1; y++) wall(2, y); const b4 = thug(s, 4, 0, {}, { hp: 150, maxHp: 150 }); M.combat.enterCombat(s, s.playerIdx);
+  const seq = []; for (let k = 0; k < 8; k++) { const r = CF.aiStep(s, b4, s.playerIdx); seq.push(r); if (r !== 'move') break; }
+  assert(seq.includes('attack') && seq.filter((r) => r === 'move').length >= 3 && Math.max(Math.abs(getNpc(s, b4).gridX), Math.abs(getNpc(s, b4).gridY)) === 1, 'le brigand contourne le mur et frappe (' + seq + ')');
+  s = mk(60); M.collide.installCollide(s, M.grid.getCell); for (let x = -6; x <= 12; x++) for (let y = -6; y <= 6; y++) M.grid.setCell(s.grid, x, y, (M.grid.getCell(s.grid, x, y) & 0xfff0) >>> 0);
+  for (let x = 5; x <= 7; x++) for (let y = -1; y <= 1; y++) if (x !== 6 || y) M.grid.setCell(s.grid, x, y, (M.grid.getCell(s.grid, x, y) | 0x00100000) >>> 0);
+  const b5 = thug(s, 6, 0); M.combat.enterCombat(s, s.playerIdx); assert(slots(s).includes(b5));
+  g = 0; while (s.combat && g++ < 12) { const c = s.combat.slots[s.combat.turn]; if (c === b5) FA.fightPlan.idle(s, c, CF.aiStep(s, c, s.playerIdx) !== 'done', s.playerIdx); M.combat.endTurn(s); }
+  assert(!s.combat && g <= 6 && s.ext[b5].calm > s.tick, 'emmuré, il renonce : pas de combat sans fin (' + g + ' tours)');
+  const sv = await M.save.saveLocalTlv(mk(61)); const s9 = mk(61); const gg = man(s9, 2, 2, { cls: 0, feud: 7 }); const sv2 = await M.save.saveLocalTlv(s9), bk = await M.save.loadLocalTlv(sv2.bytes);
+  assert(bk.ext[gg].feud === 7 && sv.bytes.length > 0, 'rancune sauvegardée (format v21 inchangé)');
 });
 const ok = results.filter((r) => r[0]).length;
 const lines = results.map((r) => (r[0] ? '✅ ' : '❌ ') + r[1] + (r[2] ? '\n   ' + r[2] : ''));

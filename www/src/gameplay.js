@@ -12,6 +12,7 @@ import { findEnvAction, useEnv, fireMenu } from './interact_env.js';
 import { findBeastAction, useBeast } from './interact_beast.js';
 import { findSignpost, useSignpost } from './signpost.js';
 import { stepThreats, isThreat, SIGHT as TH_SIGHT, detectionRadius as thRadius } from './threat.js';
+import { aggress } from './relations.js';
 
 const FL = MATH_CAPS.FLAGS, N = {}, P = {};
 const LINES = ['Halte, étranger. On ne traîne pas ici après la brune.', 'Tu cherches du travail ? Le bailli paie mal, mais il paie.',
@@ -60,8 +61,8 @@ const safeRumor = (s) => { try { return getHeraldRumors(s, 1)[0]; } catch (e) { 
 export function interact(s, hud, it) {
   if (!it) return '';
   if (it.kind === 'attack') {
+    const t = it.idx; aggress(s, t);
     if (!s.combat) enterCombat(s, s.playerIdx);
-    const t = it.idx;
     showAnatomyWheel(hud, [0, 1, 2, 3, 4, 5].map((part) => previewAction(s, s.playerIdx, { kind: 'attack', targetIdx: t, part })),
       (part) => (!s.combat || s.combat.slots[s.combat.turn] === s.playerIdx) && execAction(s, s.playerIdx, { kind: 'attack', targetIdx: t, part }));
     return '';

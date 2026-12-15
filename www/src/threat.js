@@ -7,6 +7,7 @@ import { getNpc, setNpc } from './state.js';
 import { enterCombat } from './combat.js';
 import { isCalm } from './interact_beast.js';
 import { beastTemper } from './beast_mood.js';
+import { isFeud, inParty } from './relations.js';
 
 const FL = MATH_CAPS.FLAGS, N = {}, P = {}, O = {};
 export const SIGHT = [5, 3, 2]; // rayon de détection (cases) : debout / accroupi / couché
@@ -16,7 +17,7 @@ export const ST = { IDLE: 0, DOUBT: 1, ALERT: 2, CHASE: 3 };
 const cheb = (a, b) => Math.max(Math.abs(a.gridX - b.gridX), Math.abs(a.gridY - b.gridY));
 const isAdult = (n) => (n.ageLife & 7) >= 2;
 export const isThreat = (n, s, i) => !(s && isCalm(s, i)) && !!(n.bitFlags & FL.ALIVE) && !(n.bitFlags & (FL.ASLEEP | FL.FLEE)) && isAdult(n) &&
-  !!((n.bitFlags & FL.HOSTILE) || ((n.bitFlags & FL.BEAST) && (n.beastVar & 3) !== 3 && (!s || beastTemper(s, i, n) === 2))); // le cerf fuit ; loup, sanglier, ours selon leur tempérament (beast_mood.js)
+  !!((n.bitFlags & FL.HOSTILE) || (s && isFeud(s, i)) || ((n.bitFlags & FL.BEAST) && (n.beastVar & 3) !== 3 && (!s || beastTemper(s, i, n) === 2))); // le cerf fuit ; loup, sanglier, ours selon leur tempérament (beast_mood.js)
 
 // Rayon de détection effectif : posture, nuit (-1), course (+2).
 export function detectionRadius(s, posture = 0, sprint = false) {
@@ -104,7 +105,8 @@ export function pickAttackTarget(s, maxD = 6) {
   for (let i = 0; i < s.npcCount; i++) {
     if (i === s.playerIdx) continue;
     const n = getNpc(s, i, N);
-    if (!(n.bitFlags & FL.ALIVE) || !isAdult(n) || !((n.bitFlags & (FL.HOSTILE | FL.BEAST)) || (s.th && s.th[i]))) continue;
+    if (!(n.bitFlags & FL.ALIVE) || !isAdult(n) || inParty(s, i) || !((n.bitFlags & (FL.HOSTILE | FL.BEAST)) || (s.th && s.th[i]))) continue; // jamais sa propre bête apprivoisée
+    if (n.bitFlags & FL.BEAST && s.ext[i] && s.ext[i].kind && !s.ext[i].boss && !(s.th && s.th[i])) continue; // ni le bétail : pour l'abattre, on le touche du doigt
     const d = cheb(n, p); if (d > maxD) continue;
     const t = s.th && s.th[i], sc = d - (t ? t.st * 2 : 0);
     if (sc < bs) { bs = sc; best = i; }

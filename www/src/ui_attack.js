@@ -11,6 +11,7 @@ import { itemInfo, listInventory, useItem } from './inventory.js';
 import { iconSvg } from './ui_icons.js';
 import { pickAttackTarget, firstStrike } from './threat.js';
 import { faceToward } from './loco.js';
+import { aggress, foes } from './relations.js';
 
 const C = MATH_CAPS, FL = C.FLAGS, N = {}, P = {}, LONG = 0.45;
 const CSS = `.atk-b{position:absolute;display:flex;align-items:center;justify-content:center;padding:0;border-radius:50%;font-size:30px;color:#f3e2c0;touch-action:none}
@@ -25,7 +26,7 @@ box-shadow:0 0 0 2px #120e0b,0 0 14px rgba(216,67,44,.55),0 6px 16px rgba(0,0,0,
 
 const toast = (app, msg) => { const t = app.hud && app.hud.toast; if (!t || !msg) return; t.textContent = msg; t.classList.add('on'); clearTimeout(app.atkT); app.atkT = setTimeout(() => t.classList.remove('on'), 2200); };
 const alive = (s, i) => i >= 0 && (getNpc(s, i, N).bitFlags & FL.ALIVE) !== 0;
-const foe = (s, i) => { const n = getNpc(s, i, N); return n.faction >= 2 || (n.bitFlags & (FL.HOSTILE | FL.BEAST)) !== 0; };
+const foe = (s, i) => foes(s, s.playerIdx, i); // camps : relations.js (jamais sa bête apprivoisée, mais le garde rancunier oui)
 
 function combatTarget(app) { // cible visée au tap, sinon l'ennemi vivant le plus proche dans la bulle
   const s = app.state, cb = s.combat, aim = app.cflow ? app.cflow.aim : -1;
@@ -51,7 +52,7 @@ export function doAttack(app, wheel = false) {
   if (!s.combat) {
     const t = pickAttackTarget(s, 7);
     if (t < 0) { toast(app, 'Aucun ennemi à portée'); return false; }
-    enterCombat(s, s.playerIdx); firstStrike(s); s.th = {}; if (app.joy) app.joy.aw.wasCombat = true;
+    aggress(s, t); enterCombat(s, s.playerIdx); firstStrike(s); s.th = {}; if (app.joy) app.joy.aw.wasCombat = true;
     if (app.cflow) app.cflow.aim = t;
   }
   if (!myTurn(app)) { toast(app, 'Attendez votre tour'); return false; }
