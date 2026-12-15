@@ -108,6 +108,28 @@ const EXPORTS = {
 };
 const HAS_DOM = typeof document !== 'undefined' && !globalThis.__NODE__;
 const results = [];
+// >>> progression (disciplines, forge, domptage, escouade) : listes ajoutées à part, pour ne pas heurter les lignes partagées
+{ const P = ['disciplines', 'weapon_life', 'forge_parts', 'mastery', 'physique', 'feats', 'masters', 'taming', 'squad_bonds', 'practice', 'forge_work', 'alchemy', 'circle'];
+  CORE.push(...P); ALL.push(...P, 'ui_disc', 'ui_forge', 'ui_alchemy', 'progress_fx');
+  Object.assign(EXPORTS, {
+    disciplines: 'DISC D TIERS GATES WAYS PERK_REQ xpFor levelFor tierOf classDisc discLevel discLevels topLevel learn waysOf gateOpen nextGate ceilOf openGate gainXp perkState learnPerk discSummary',
+    weapon_life: 'W_STAGE NAME_STAGE VICTIM wielded adopt victimKind weaponName useWeapon weaponKill nameDue weaponLore weaponBonus inherit packItems unpackItems',
+    forge_parts: 'PART_FR PROFILES GUARDS COATS partKind partCode partsOf partList partMods partCost partNeed partsLabel',
+    mastery: 'MASTERY isRanged buffOf masteryMods parryOf duelMods masteryText',
+    physique: 'MORPHS BODY morphOf morphOfNpc addEffort bodyDay morphHint',
+    feats: 'FEATS FEAT feat featKill featForge featCount featMeal featDay',
+    masters: 'LESSON canTeach lessonOffer takeLesson masterLine nearestMaster',
+    taming: 'TAME STAGE_FR BOND tamedName speciesOf foodFr tameInfo bondAdd feedWild feedPet petBeast doTrick tameKill',
+    squad_bonds: 'BONDS inSquad squadOf cohesion cohAdd cohWord pairOf pairAdd pairWord comboMods bondKill bondDown bondRevive bondHeal bondDeath bondWin bondCamp squadSummary',
+    practice: 'XP craftCat practice butcherYield yieldBonus feedPractice installProgress',
+    forge_work: 'ALLOYS FORGE_BASES smelt smeltPlan forgePlan forgeCustom forgeChoices forgeParts',
+    alchemy: 'PLANTS MINERALS ORGANS ALCH prepId prepKey prepOf prepName knows knownCount prepPower brewChance alchInfo brew usePrep',
+    circle: 'CIRCLES RITE riteOf riteName backlash ritePower ritePlan castCircle',
+    ui_disc: 'PERK_FR ensureProgCss discGives renderDisciplines',
+    ui_forge: 'weaponStory renderForge',
+    ui_alchemy: 'renderAlchemy renderCircle',
+    progress_fx: 'progressText feedProgressFx' }); }
+// <<< progression
 const assert = (c, m) => { if (!c) throw new Error(m || 'assertion'); };
 async function test(name, fn) { try { await fn(); results.push([true, name]); } catch (e) { results.push([false, name, e && (e.stack || e.message) || String(e)]); } }
 const src = (m) => (globalThis.__readSrc ? globalThis.__readSrc(m) : fetch(SRC + m + '.js').then((r) => r.text()));
@@ -1872,6 +1894,212 @@ await test('Foyer, fief, Roi des Cendres : cour, noce à la paroisse, conjoint a
   const bandit = spawn(s, { gridX: hs.out[0], gridY: hs.out[1] + 3, faction: 2, bitFlags: FL.HOSTILE, ageLife: 3, level: 4 }); s.ext[bandit] = E({}); s.tick = 2000; SO.stepSociety(s, 0); assert(s.ext[bandit].calm > s.tick, 'les hors-la-loi le laissent passer');
   const sv = await M.save.saveLocalTlv(s), bk = await M.save.loadLocalTlv(sv.bytes); assert(bk.soc.king === RP.soc(s).king && bk.soc.ash === 3 && bk.soc.gone === RP.soc(s).gone, 'la terreur est sauvegardée');
 });
+// >>> tests progression
+await test('Progression : 7 disciplines par la pratique, paliers (maître, exploit), deux Voies, talents, habitants sans mémoire', async () => {
+  const Dc = await import(SRC + 'disciplines.js'), Pr = await import(SRC + 'practice.js'), Ma = await import(SRC + 'masters.js'), Ft = await import(SRC + 'feats.js'), C = await import(SRC + 'combat.js'), St = await import(SRC + 'state.js');
+  const E = (e) => ({ perks: [], traits: [], inv: {}, gear: { weapon: 'fists', armor: null }, spells: {}, points: 0, ...e });
+  const mk = (seed) => { const s = createWorldState(seed); const p = spawn(s, { gridX: 0, gridY: 0, bitFlags: FL.PLAYER, level: 1, primaryDisc: 5, secondaryDisc: 5, copper: 500 }); s.playerIdx = p; s.ext[p] = E({ gear: { weapon: 'sword_iron', armor: null }, inv: { sword_iron: 1 } }); s.minute = 720; s.tick = 100; Pr.installProgress(s); return s; };
+  const D = Dc.D;
+  // courbe : l'inverse est exact à chaque seuil
+  for (let L = 1; L <= 100; L++) { assert(Dc.levelFor(Dc.xpFor(L)) === L, 'seuil ' + L); if (L > 1) assert(Dc.levelFor(Dc.xpFor(L) - 1) === L - 1, 'juste avant ' + L); }
+  assert(Dc.DISC.length === 7 && Dc.tierOf(1) === 'Apprenti' && Dc.tierOf(50) === 'Expert' && Dc.tierOf(100) === 'Légende', '7 disciplines, 5 rangs');
+  let s = mk(11); const p = s.playerIdx;
+  assert(s.ext[p].dx && s.ext[p].dx.length === 7, 'le héros a sa mémoire');
+  // un habitant sans mémoire : niveaux tirés du métier et du rang, rien d'écrit
+  const smith = spawn(s, { gridX: 2, gridY: 0, faction: 1, bitFlags: FL.CIVIL, ageLife: 3, level: 12, primaryDisc: 4, secondaryDisc: 0, copper: 5 }); s.ext[smith] = E({ cls: 4 });
+  assert(Dc.discLevel(s, smith, D.FORGE) >= 80 && Dc.discLevel(s, smith, D.MELEE) >= 40 && !s.ext[smith].dx, 'forgeron de rang 12 : maître, sans mémoire propre');
+  assert(Dc.gainXp(s, smith, D.FORGE, 50) === 0 && !s.ext[smith].dx, 'un habitant ne grandit pas');
+  // la pratique : un coup porté nourrit la discipline de l'arme tenue, via les événements réels
+  const foe = spawn(s, { gridX: 1, gridY: 0, faction: 2, bitFlags: FL.HOSTILE, ageLife: 3, level: 3, hp: 300, maxHp: 300 }); s.ext[foe] = E({});
+  const x0 = s.ext[p].dx[D.MELEE]; s.events.push({ t: 'hit', a: p, d: foe, dmg: 5, crit: false, part: 0, tick: s.tick }); St.drainSimEvents(s);
+  assert(s.ext[p].dx[D.MELEE] === x0 + 12, 'coup au contact : +6 +2 par rang (' + (s.ext[p].dx[D.MELEE] - x0) + ')');
+  s.ext[p].gear.weapon = 'bow_wood'; const t0 = s.ext[p].dx[D.TIR]; s.events.push({ t: 'hit', a: p, d: foe, dmg: 5, crit: false, part: 0, tick: s.tick }); St.drainSimEvents(s);
+  assert(s.ext[p].dx[D.TIR] === t0 + 12 && s.ext[p].dx[D.MELEE] === x0 + 12, 'à l\'arc : le Tir, pas la Mêlée'); s.ext[p].gear.weapon = 'sword_iron';
+  const dm = spawn(s, { gridX: 0, gridY: 1, bitFlags: FL.DUMMY, level: 1, hp: 900, maxHp: 900 }); s.ext[dm] = E({});
+  s.ext[p].dx[D.MELEE] = Dc.xpFor(15); const d0 = s.ext[p].dx[D.MELEE]; s.events.push({ t: 'hit', a: p, d: dm, dmg: 5, tick: s.tick }); St.drainSimEvents(s);
+  assert(s.ext[p].dx[D.MELEE] === d0, 'mannequin : plus rien à apprendre passé 15');
+  // palier 25 : fermé sans maître ; on est prévenu une fois par jour
+  s.ext[p].dx[D.FORGE] = Dc.xpFor(25) - 3; St.drainSimEvents(s);
+  assert(Dc.gainXp(s, p, D.FORGE, 50) === 2 && Dc.discLevel(s, p, D.FORGE) === 24 && Dc.gainXp(s, p, D.FORGE, 50) === 0, 'bloqué à 24');
+  assert(s.events.filter((e) => e.t === 'disc_gate' && !e.open).length === 1 && Dc.nextGate(s, p, D.FORGE).kind === 'master', 'palier annoncé une fois');
+  // le maître : n'enseigne pas à un inconnu, se paie, ouvre le palier
+  let o = Ma.lessonOffer(s, smith); assert(o && o.d === D.FORGE && o.gate === 0 && o.fee === 25 && o.why === 'trust', 'le forgeron propose le palier 25, mais pas à un inconnu');
+  assert(!Ma.takeLesson(s, smith).ok, 'refus'); s.ext[smith].op = 30;
+  const c0 = getNpc(s, p).copper; assert(Ma.takeLesson(s, smith).ok && getNpc(s, p).copper === c0 - 25 && Dc.gateOpen(s, p, D.FORGE, 0), 'leçon payée, palier ouvert');
+  assert(Dc.gainXp(s, p, D.FORGE, 500) > 0 && Dc.discLevel(s, p, D.FORGE) > 25, 'la route est libre');
+  o = Ma.lessonOffer(s, smith); assert(o && o.gate === -1 && o.fee === 8 && o.why === 'done', 'entre deux paliers : leçon du jour, pas le jour du palier'); s.day++;
+  const f0 = s.ext[p].dx[D.FORGE]; assert(Ma.takeLesson(s, smith).ok && s.ext[p].dx[D.FORGE] > f0 && Ma.lessonOffer(s, smith).why === 'done', 'une leçon par jour');
+  setNpc(s, smith, { bitFlags: FL.DEAD }); assert(!Ma.lessonOffer(s, smith) && !Ma.canTeach(s, smith, D.FORGE), 'maître mort : son savoir part avec lui');
+  // palier 50 : un exploit réel ; il engage une Voie ; deux Voies au plus
+  s.ext[p].dx[D.MELEE] = Dc.xpFor(25) - 1; assert(Dc.gainXp(s, p, D.MELEE, 99) === 0 && Dc.ceilOf(s, p, D.MELEE) === 24, 'Mêlée : palier 25 encore fermé');
+  Dc.openGate(s, p, D.MELEE, 0); s.ext[p].dx[D.MELEE] = Dc.xpFor(50) - 1; assert(Dc.ceilOf(s, p, D.MELEE) === 49 && Dc.gainXp(s, p, D.MELEE, 99) === 0, 'puis 49 : il faut l\'exploit');
+  const big = spawn(s, { gridX: 1, gridY: 1, faction: 2, bitFlags: FL.HOSTILE, ageLife: 3, level: 14, hp: 1, maxHp: 90 }); s.ext[big] = E({});
+  s.events.push({ t: 'hit', a: p, d: big, dmg: 9, part: 0, tick: s.tick }, { t: 'death', idx: big, tick: s.tick }); St.drainSimEvents(s);
+  assert(Dc.gateOpen(s, p, D.MELEE, 1) && s.events.some((e) => e.t === 'feat' && e.d === D.MELEE), 'exploit : vaincre plus fort que soi');
+  Dc.gainXp(s, p, D.MELEE, 400); assert(Dc.discLevel(s, p, D.MELEE) >= 50 && Dc.waysOf(s, p).includes(D.MELEE), 'Voie engagée à 50');
+  s.ext[p].dw = [D.MELEE, D.FORGE]; s.ext[p].dg = -1 >>> 4; s.ext[p].dx[D.TIR] = Dc.xpFor(49);
+  assert(Dc.ceilOf(s, p, D.TIR) === 49 && Dc.gainXp(s, p, D.TIR, 5000) > 0 && Dc.discLevel(s, p, D.TIR) === 49, 'troisième discipline : plafond 49');
+  s.ext[p].dx[D.MELEE] = Dc.xpFor(99); Dc.gainXp(s, p, D.MELEE, 99999); assert(Dc.discLevel(s, p, D.MELEE) === 100 && Dc.tierOf(100) === 'Légende', 'niveau 100 atteignable dans une Voie');
+  // talents : un point tous les 10 niveaux, chaque talent demande son métier
+  s = mk(12); const q = s.playerIdx; s.ext[q].dx[D.MELEE] = Dc.xpFor(9); Dc.gainXp(s, q, D.MELEE, 200);
+  assert(s.ext[q].points === 1 && Dc.perkState(s, q, 'hardy').ok && !Dc.perkState(s, q, 'forgemaster').ok, 'un point au niveau 10 ; Maître-forgeron demande Forge 30');
+  assert(Dc.learnPerk(s, q, 'hardy') && s.ext[q].perks.includes('hardy') && s.ext[q].points === 0, 'talent appris');
+  assert(getNpc(s, q).level === 2, 'le rang suit la meilleure discipline'); const hp0 = getNpc(s, q).maxHp; s.ext[q].dx[D.MELEE] = Dc.xpFor(20); Dc.gainXp(s, q, D.MELEE, 400);
+  assert(getNpc(s, q).level === 4 && getNpc(s, q).maxHp === hp0 + 12, '+6 PV par rang');
+  // métiers : fabriquer, abattre, dépecer, soigner nourrissent la bonne discipline
+  const before = s.ext[q].dx.slice();
+  s.events.push({ t: 'crafted', idx: q, out: 'bandage', tick: s.tick }, { t: 'placed', kind: 'harvest', sub: 'tree', x: 1, y: 1, tick: s.tick }, { t: 'care', a: q, d: q, k: 'heal', tick: s.tick }, { t: 'use', idx: q, key: 'bandage', tick: s.tick }, { t: 'crafted', idx: q, out: 'stew', cat: 'food', n: 1, tick: s.tick });
+  St.drainSimEvents(s); const dx = s.ext[q].dx;
+  assert(dx[D.REMEDES] === before[D.REMEDES] + 8 + 14 && dx[D.TERRE] === before[D.TERRE] + 6 + 6 && s.ext[q].eff === 3, 'bandage fabriqué + soin (compté une fois) -> Remèdes ; arbre + ragoût -> Terre ; effort noté');
+  assert(Pr.craftCat('sword_iron') === 'weapon' && Pr.craftCat('snare') === 'trap' && Pr.craftCat('arrow') === 'ammo' && Pr.craftCat('ingot_iron') === 'material', 'catégories');
+  // le combat réel : la maîtrise pèse, sans dépasser les bornes
+  const s2 = mk(13), a = s2.playerIdx, tg = spawn(s2, { gridX: 1, gridY: 0, faction: 2, bitFlags: FL.HOSTILE, ageLife: 3, level: 1, hp: 200, maxHp: 200 }); s2.ext[tg] = E({});
+  const m0 = C.getMasteryModifiers(s2, a, 'sword_iron'); s2.ext[a].dx[D.MELEE] = Dc.xpFor(100); const m1 = C.getMasteryModifiers(s2, a, 'sword_iron');
+  assert(m1.acc === m0.acc + 20 && m1.dmg > m0.dmg && m1.crit > m0.crit && m1.apRed >= 1 && m1.crit <= M.data_world.MATH_CAPS.CRIT_MAX, 'Légende de la Mêlée : +20 précision, dégâts, critique, −1 PA');
+  // l'héritier : les armes, et une part du savoir (jamais au-delà du premier palier)
+  const heir = spawn(s2, { gridX: 3, gridY: 3, faction: 0, ageLife: 3, level: 1 }); s2.ext[heir] = E({});
+  s2.events.push({ t: 'succession', from: a, to: heir, tick: s2.tick }); St.drainSimEvents(s2);
+  assert(Dc.discLevel(s2, heir, D.MELEE) === 24, 'héritier : ' + Dc.discLevel(s2, heir, D.MELEE));
+});
+await test('Armes vivantes, corps, domptage, escouade : rodage et nom, 6 morphologies, 3 stades, cohésion, attaque combinée, sauvegarde', async () => {
+  const Dc = await import(SRC + 'disciplines.js'), Pr = await import(SRC + 'practice.js'), W = await import(SRC + 'weapon_life.js'), Ph = await import(SRC + 'physique.js'), Tm = await import(SRC + 'taming.js'), Sb = await import(SRC + 'squad_bonds.js'),
+    C = await import(SRC + 'combat.js'), St = await import(SRC + 'state.js'), Sv = await import(SRC + 'save.js'), Ec = await import(SRC + 'ecology.js'), Bt = await import(SRC + 'interact_beast.js'), FP = await import(SRC + 'forge_parts.js'), Ms = await import(SRC + 'mastery.js');
+  const E = (e) => ({ perks: [], traits: [], inv: {}, gear: { weapon: 'fists', armor: null }, spells: {}, points: 0, ...e }), D = Dc.D;
+  const mk = (seed) => { const s = createWorldState(seed); const p = spawn(s, { gridX: 0, gridY: 0, bitFlags: FL.PLAYER, level: 2, copper: 50 }); s.playerIdx = p; s.ext[p] = E({ gear: { weapon: 'sword_iron', armor: null }, inv: { sword_iron: 1 } }); s.minute = 720; s.tick = 100; Pr.installProgress(s); return s; };
+  const hit = (s, a, d) => { s.events.push({ t: 'hit', a, d, dmg: 4, crit: false, part: 0, tick: s.tick }); St.drainSimEvents(s); };
+  // l'arme du sac devient « la tienne » au premier vrai coup, se rode (5 coups comptés par combat), compte ses morts, reçoit un nom
+  let s = mk(21); const p = s.playerIdx, wolf = spawn(s, { gridX: 1, gridY: 0, faction: 3, bitFlags: FL.BEAST, beastVar: 0, stage: 1, level: 3, hp: 500, maxHp: 500 }); s.ext[wolf] = E({});
+  hit(s, p, wolf); const it = W.wielded(s, p);
+  assert(it && it.key === 'sword_iron' && !s.ext[p].inv.sword_iron && it.xp === 1 && it.owner === p && !it.mark, 'l\'arme du sac devient un objet unique, sans poinçon');
+  for (let k = 0; k < 9; k++) hit(s, p, wolf); assert(it.xp === 5, '5 coups comptés par combat (' + it.xp + ')');
+  for (let c = 0; c < 12 && it.stage < 3; c++) { s.uses.clear(); for (let k = 0; k < 5; k++) hit(s, p, wolf); }
+  assert(it.stage === 3 && !it.nm, 'stade Éprouvée atteint'); s.events.push({ t: 'combat_end', tick: s.tick }); St.drainSimEvents(s);
+  assert(it.nm && W.weaponName(it) && s.events.some((e) => e.t === 'weapon_named'), 'en fin de combat, elle reçoit un nom');
+  const it2 = { uid: 99, key: 'axe_iron', q: 60, stage: 3, xp: 60, patina: 0, mark: 0, owner: p }; s.items.push(it2); s.ext[p].gear.weapon = 'axe_iron';
+  s.events.push({ t: 'hit', a: p, d: wolf, dmg: 9, tick: s.tick }, { t: 'death', idx: wolf, tick: s.tick }); St.drainSimEvents(s);
+  assert(it2.k === 1 && it2.nb === W.VICTIM.WOLF && /Loup|Meute|Hurlements|Louvière/.test(W.weaponName(it2)), 'son nom vient de ce qu\'elle a tué : ' + W.weaponName(it2));
+  assert(W.weaponLore(it2).stageFr === 'Éprouvée' && W.weaponBonus(it2).acc === 6 && Dc.discLevel(s, p, D.TRAQUE) >= 1 && s.ext[p].dx[D.TRAQUE] > Dc.xpFor(1), 'vécu de l\'arme ; tuer une bête nourrit aussi la Traque');
+  // pièces de forge : un octet, des effets, un coût, un niveau requis
+  const code = FP.partCode(1, 1, 2); it2.p = code; assert(FP.partsLabel('axe_iron', code) === 'lame large · garde croisée · noircie' && FP.partNeed('axe_iron', code).forge === 10 && FP.partCost(code).leather === 1 && FP.partCost(code).ore_coal === 1, 'pièces : ' + FP.partsLabel('axe_iron', code));
+  const m = C.getMasteryModifiers(s, p, 'axe_iron'), plain = (it2.p = 0, C.getMasteryModifiers(s, p, 'axe_iron')); it2.p = code;
+  assert(m.dmg > plain.dmg && m.acc === plain.acc - 5 && Math.abs(m.crit - plain.crit - 0.04) < 1e-9 && Math.abs(Ms.parryOf(s, p) - 0.03) < 1e-9, 'lame large : plus de dégâts, moins de précision ; noircie : critique ; garde croisée : parade');
+  // sauvegarde : pièces, nom, morts et disciplines traversent ; un bloc inconnu d'une vieille sauvegarde ne gêne pas
+  const sz = Sv.exportSaveFile(s), s2 = await Sv.importSaveFile(sz);
+  assert(s2 && s2.items.length === 2 && s2.items[1].p === code && s2.items[1].k === 1 && W.weaponName(s2.items[0]) === W.weaponName(it) && s2.ext[p].dx[D.MELEE] === s.ext[p].dx[D.MELEE] && Dc.discLevel(s2, p, D.TRAQUE) === Dc.discLevel(s, p, D.TRAQUE), 'sauvegarde : nom, pièces, morts et disciplines relus');
+  const pk = W.packItems(s.items), back = W.unpackItems(s.items.map((x) => ({ uid: x.uid, key: x.key })), pk);
+  assert(pk.length === s.items.length * 4 && back[1].p === code && back[1].k === 1 && back[1].nb === it2.nb && back[0].nm === it.nm && W.unpackItems([{}], undefined).length === 1, '4 octets par objet, relus à l\'identique');
+  // six morphologies : le corps suit la vie menée
+  assert(['emacie', 'sec', 'commun', 'corpulent', 'athlete', 'colosse'].every((k) => Ph.MORPHS[k]) && Ph.morphOf(50, 100).k === 'emacie' && Ph.morphOf(80, 100).k === 'sec' && Ph.morphOf(110, 100).k === 'commun' && Ph.morphOf(170, 100).k === 'corpulent' && Ph.morphOf(100, 160).k === 'athlete' && Ph.morphOf(140, 160).k === 'colosse', '6 morphologies');
+  setNpc(s, p, { bodyFat: 100, bodyFitness: 148, hunger: 100 }); for (let d = 0; d < 3; d++) { Ph.addEffort(s, p, 30); Ec.stepAging(s); }
+  assert(getNpc(s, p).bodyFitness === 154 && Ph.morphOfNpc(getNpc(s, p)).k === 'athlete' && !s.ext[p].eff && s.events.some((e) => e.t === 'morph' && e.k === 'athlete'), '3 jours d\'effort : athlète');
+  for (let d = 0; d < 12; d++) Ec.stepAging(s); assert(getNpc(s, p).bodyFitness < 150, 'l\'oisiveté défait le muscle');
+  setNpc(s, p, { hunger: 230, bodyFat: 66 }); Ec.stepAging(s); Ec.stepAging(s); assert(Ph.morphOfNpc(getNpc(s, p)).k === 'emacie', 'la faim : émacié');
+  const idle = spawn(s, { gridX: 9, gridY: 9, faction: 1, bitFlags: FL.CIVIL, ageLife: 3, primaryDisc: 4, bodyFat: 100, bodyFitness: 100, hunger: 80 }); s.ext[idle] = E({});
+  for (let d = 0; d < 80; d++) Ec.stepAging(s); assert(getNpc(s, idle).bodyFitness >= 160, 'un forgeron tend vers le corps de son métier (avant : tout le monde fondait)');
+  // domptage : chaque espèce ses goûts, le métier requis, trois stades
+  s = mk(22); const q = s.playerIdx, inv = s.ext[q].inv;
+  const boar = spawn(s, { gridX: 2, gridY: 0, faction: 3, bitFlags: FL.BEAST, beastVar: 1, stage: 0, hp: 80, maxHp: 80 }); s.ext[boar] = E({});
+  const bear = spawn(s, { gridX: 30, gridY: 0, faction: 3, bitFlags: FL.BEAST, beastVar: 2, stage: 1, hp: 200, maxHp: 200 }); s.ext[bear] = E({});
+  inv.meat = 1; let b = Bt.findBeastAction(s, getNpc(s, q)); assert(b && b.idx === boar && b.menu[0].k === 'lure', 'sanglier + viande : on le détourne, sans plus');
+  inv.meat = 0; inv.mushroom = 5; b = Bt.findBeastAction(s, getNpc(s, q)); assert(b.menu[0].k === 'lure' && /Amadouer/.test(b.label), 'champignons sans le métier : amadouer');
+  assert(/métier/.test(Bt.useBeast(s, q, b).text) && !s.ext[boar].tame && Bt.isCalm(s, boar), 'il mange et se calme, mais ne s\'attache pas (Traque 5 requise)');
+  s.ext[q].dx[D.TRAQUE] = Dc.xpFor(30); s.ext[q].dg = 1 << (D.TRAQUE * 4); b = Bt.findBeastAction(s, getNpc(s, q)); assert(b.menu[0].k === 'tame', 'avec le métier : apprivoiser');
+  for (let k = 0; k < 3; k++) Bt.useBeast(s, q, Bt.findBeastAction(s, getNpc(s, q)), 'tame');
+  assert(s.ext[boar].tamed === 1 && s.ext[boar].follow && getNpc(s, boar).faction === 0 && s.events.some((e) => e.t === 'tamed' && e.kind === 'boar'), 'sanglier apprivoisé au 3e repas');
+  assert(Tm.tameInfo(s, bear).lvl === 40 && !Tm.tameInfo(s, bear).skilled && Tm.TAME.bear.food[0] === 'honey' && Tm.TAME.wyrm.lvl[0] === 75, 'l\'ours adulte demande Traque 40 et du miel ; le wyrm, un maître');
+  setNpc(s, boar, { gridX: 1, gridY: 0 }); inv.mushroom = 9;
+  for (let d = 0; d < 4 && s.ext[boar].tamed < 2; d++) { s.day++; Bt.useBeast(s, q, { idx: boar, menu: [] }, 'feed'); Bt.useBeast(s, q, { idx: boar, menu: [] }, 'pet'); Tm.bondAdd(s, boar, Tm.BOND.kill); }
+  assert(s.ext[boar].tamed === 2 && getNpc(s, boar).stage === 1 && getNpc(s, boar).maxHp === 112, 'Dressé : il grandit (+40 % de vie)');
+  const mu = inv.mushroom; let r = Bt.useBeast(s, q, { idx: boar, menu: [] }, 'trick'); assert(r.ok && inv.mushroom === mu + 2 && !Bt.useBeast(s, q, { idx: boar, menu: [] }, 'trick').ok, 'son tour : il fouille, une fois par jour');
+  assert(Bt.findBeastAction(s, getNpc(s, q)).menu.some((o) => o.k === 'trick' && o.label === 'Fouille !'), 'le tour est proposé');
+  s.ext[boar].bond = 99; Tm.bondAdd(s, boar, 5); assert(s.ext[boar].tamed === 2, 'Apex refusé sans le métier (Traque 45)');
+  s.ext[q].dx[D.TRAQUE] = Dc.xpFor(46); Tm.bondAdd(s, boar, 1); St.drainSimEvents(s); St.drainSimEvents(s);
+  assert(s.ext[boar].tamed === 3 && getNpc(s, boar).stage === 2 && Dc.gateOpen(s, q, D.TRAQUE, 3), 'stade Apex : exploit de légende de la Traque');
+  // escouade : cohésion, liens, attaque combinée, coups durs
+  s = mk(23); const h = s.playerIdx; assert(Sb.cohesion(s) === 0 && Sb.squadSummary(s).word === '', 'seul : pas de cohésion');
+  const al = spawn(s, { gridX: 1, gridY: 1, faction: 0, ageLife: 3, level: 2 }); s.ext[al] = E({ follow: 1, gear: { weapon: 'sword_iron', armor: null } });
+  const bo = spawn(s, { gridX: 0, gridY: 1, faction: 0, ageLife: 3, level: 2 }); s.ext[bo] = E({ follow: 1 });
+  const en = spawn(s, { gridX: 1, gridY: 0, faction: 2, bitFlags: FL.HOSTILE, ageLife: 3, level: 2, hp: 400, maxHp: 400 }); s.ext[en] = E({});
+  assert(Sb.cohesion(s) === 40 && Sb.cohWord(40) === 'Rodée' && Sb.squadOf(s).length === 3, 'escouade neuve : 40, Rodée');
+  C.enterCombat(s, h); const solo = (setNpc(s, al, { gridX: 9, gridY: 9 }), setNpc(s, bo, { gridX: 9, gridY: 8 }), C.previewAction(s, h, { kind: 'attack', targetIdx: en, part: 0 }));
+  setNpc(s, al, { gridX: 2, gridY: 1 }); const duo = C.previewAction(s, h, { kind: 'attack', targetIdx: en, part: 0 });
+  assert(!solo.combo && duo.combo === 7 && duo.hit === solo.hit + 7 && duo.notes.some((n) => /combinée/.test(n)), 'un allié au contact de la cible : +5, +2 de cohésion (' + solo.hit + ' -> ' + duo.hit + ')');
+  s.ext[h].pair = { [Math.min(h, al) + ':' + Math.max(h, al)]: 60 }; assert(C.previewAction(s, h, { kind: 'attack', targetIdx: en, part: 0 }).combo === 11 && Sb.pairWord(60) === 'amis', 'entre amis : +4');
+  s.ext[h].pair = { [Math.min(h, al) + ':' + Math.max(h, al)]: -60 }; assert(C.previewAction(s, h, { kind: 'attack', targetIdx: en, part: 0 }).combo === 4, 'entre rivaux : le geste est gâché');
+  const en2 = spawn(s, { gridX: 2, gridY: 0, faction: 2, bitFlags: FL.HOSTILE, ageLife: 3, level: 2 }); s.ext[en2] = E({}); s.combat.slots[s.combat.n++] = en2;
+  setNpc(s, h, { hp: 300, maxHp: 300 }); assert(C.previewAction(s, en, { kind: 'attack', targetIdx: h, part: 0 }).combo === undefined && (setNpc(s, en2, { gridX: 1, gridY: 1 }), setNpc(s, al, { gridX: 9, gridY: 9 }), C.previewAction(s, en, { kind: 'attack', targetIdx: h, part: 0 }).combo === 5), 'les bandes adverses en profitent aussi (+5, sans cohésion)');
+  s.combat = null; s.ext[h].pair = {}; const c0 = Sb.cohesion(s);
+  s.events.push({ t: 'revive', idx: al, by: h, tick: s.tick }, { t: 'care', a: bo, d: h, k: 'heal', tick: s.tick }, { t: 'combat_end', tick: s.tick }); St.drainSimEvents(s);
+  assert(Sb.cohesion(s) === c0 + 6 + 1 + 3 && Sb.pairOf(s, h, al) >= 0 && s.ext[h].pair[Math.min(h, al) + ':' + Math.max(h, al)] !== undefined && s.ext[h].dx[D.REMEDES] > Dc.xpFor(1), 'relever, panser, vaincre ensemble : la cohésion monte, les liens se nouent');
+  s.events.push({ t: 'sleep', idx: h, mins: 480, tick: s.tick }); St.drainSimEvents(s); assert(Sb.cohesion(s) === c0 + 13, 'une nuit au même feu');
+  setNpc(s, bo, { bitFlags: FL.DEAD }); s.events.push({ t: 'death', idx: bo, tick: s.tick }); St.drainSimEvents(s);
+  assert(Sb.cohesion(s) === c0 + 13 - 15 && !Object.keys(s.ext[h].pair).some((k) => k.split(':').includes(String(bo))), 'un des siens meurt : −15, ses liens s\'effacent');
+  s.ext[h].coh = 70; const mm = C.getMasteryModifiers(s, al, 'sword_iron'); s.ext[h].coh = 50; assert(mm.acc === C.getMasteryModifiers(s, al, 'sword_iron').acc + 3, 'escouade soudée (60) : +3 de précision pour tous');
+});
+await test('Forge pièce par pièce, 480 préparations, six cercles : bas-fourneau, pièces et poinçon, découvertes, toxicité, contrecoup, rituel nommé', async () => {
+  const Dc = await import(SRC + 'disciplines.js'), Pr = await import(SRC + 'practice.js'), FW = await import(SRC + 'forge_work.js'), FP = await import(SRC + 'forge_parts.js'), W = await import(SRC + 'weapon_life.js'), Al = await import(SRC + 'alchemy.js'),
+    Ci = await import(SRC + 'circle.js'), I = await import(SRC + 'inventory.js'), St = await import(SRC + 'state.js'), Cm = await import(SRC + 'combat.js');
+  const E = (e) => ({ perks: [], traits: [], inv: {}, gear: { weapon: 'fists', armor: null }, spells: {}, points: 0, ...e }), D = Dc.D;
+  const mk = (seed) => { const s = createWorldState(seed); const p = spawn(s, { gridX: 0, gridY: 0, bitFlags: FL.PLAYER, level: 1, copper: 50 }); s.playerIdx = p; s.ext[p] = E({}); s.minute = 720; s.tick = 100; Pr.installProgress(s); return s; };
+  for (const m of ['forge_work', 'forge_parts', 'alchemy', 'circle', 'practice', 'mastery']) assert(!/three|document\.|window\.|fetch\(/.test(await src(m)), m + ' pur');
+  // bas-fourneau : l'alliage demande le minerai, le charbon et la main
+  let s = mk(31); const p = s.playerIdx, inv = s.ext[p].inv; s.ext[p].dx[D.FORGE] = Dc.xpFor(4);
+  Object.assign(inv, { ore_iron: 4, ore_coal: 6, ore_copper: 2, leather: 2 });
+  assert(FW.smelt(s, p, 'iron').reason === 'level' && FW.smelt(s, p, 'bronze').ok && inv.ingot_bronze === 1 && !inv.ore_copper, 'bronze à la portée d\'un apprenti, pas le fer (Forge 5)');
+  s.ext[p].dx[D.FORGE] = Dc.xpFor(12); assert(FW.smelt(s, p, 'iron').ok && FW.smelt(s, p, 'iron').ok && inv.ingot_iron === 2 && !inv.ore_iron && FW.smelt(s, p, 'iron').reason === 'materials', '2 minerais + 1 charbon = 1 lingot');
+  assert(FW.ALLOYS.starsteel.lvl === 50 && FW.FORGE_BASES.length === 9 && !FW.FORGE_BASES.includes('fists'), '6 alliages, 9 formes');
+  // forger pièce par pièce : niveau requis, coût des pièces, qualité tirée de la discipline, poinçon
+  const code = FP.partCode(1, 1, 2), key = 'sword_iron'; let plan = FW.forgePlan(s, p, key, code);
+  assert(plan.ok && plan.cost.ingot_iron === 2 && plan.cost.leather === 1 && plan.cost.ore_coal === 1 && plan.lvl === 10 && plan.stats.dmg > FW.forgePlan(s, p, key, 0).stats.dmg && plan.q[0] === 36, 'plan : coût complet, Forge 10, lame large plus lourde, qualité 36 à 50');
+  assert(FW.forgePlan(s, p, key, FP.partCode(3, 0, 0)).why === 'level' && FW.forgePlan(s, p, key, FP.partCode(0, 0, 5)).why === 'level' && FW.forgePlan(s, p, 'sword_steel', 0).why === 'level', 'lame dentelée (25), venin (20), acier (20) : hors de portée');
+  const ch = FW.forgeChoices(s, p, 'sword'); assert(ch.kind === 'blade' && ch.mats.length === 6 && ch.profiles[1].ok && !ch.profiles[3].ok && FW.forgeChoices(s, p, 'bow').kind === 'limb' && FW.forgeChoices(s, p, 'mace').kind === 'head', 'choix par forme : lame, tête, branches');
+  St.drainSimEvents(s); const x0 = s.ext[p].dx[D.FORGE], r = FW.forgeCustom(s, p, key, code); St.drainSimEvents(s);
+  assert(r.ok && r.item.p === code && r.item.q >= 36 && r.item.q <= 50 && (r.item.mark & 0xffff) === getNpc(s, p).entityId && !inv.ingot_iron && inv.leather === 1 && inv.ore_coal === 2, 'forgée : pièces, qualité, poinçon, matériaux consommés');
+  assert(s.ext[p].dx[D.FORGE] === x0 + 30 && s.ext[p].eff >= 3 && W.weaponLore(r.item).maker === getNpc(s, p).entityId && !FW.forgeCustom(s, p, key, code).ok, 'la Forge grandit en forgeant ; rien sans matériaux');
+  s.ext[p].perks.push('forgemaster'); s.ext[p].dx[D.FORGE] = Dc.xpFor(100); assert(FW.forgePlan(s, p, 'sword_steel', 0).q[0] === 95, 'un Maître-forgeron de légende : qualité 95 et plus');
+  // la terre rend plus à qui la connaît ; l'herbe de l'herbier est enfin cueillie
+  assert(Pr.yieldBonus(s, p) === 0 && (s.ext[p].dx[D.TERRE] = Dc.xpFor(25), Pr.yieldBonus(s, p)) === 1 && (s.ext[p].dx[D.TERRE] = Dc.xpFor(50), Pr.yieldBonus(s, p)) === 2, 'Terre 25 / 50 : +1 / +2 par geste');
+  // alchimie : 8 x 6 x 10 = 480, découvertes, réussite, puissance, toxicité
+  assert(Al.PLANTS.length * Al.MINERALS.length * Al.ORGANS.length === 480 && Al.ALCH.total === 480, '480 préparations');
+  const names = new Set(), ids = new Set(); for (let a = 0; a < 8; a++) for (let b = 0; b < 6; b++) for (let c = 0; c < 10; c++) { names.add(Al.prepName(a, b, c)); ids.add(Al.prepId(a, b, c)); assert(Al.prepOf(Al.prepKey(a, b, c)).id === Al.prepId(a, b, c), 'clé relue'); }
+  assert(names.size === 480 && ids.size === 480 && I.itemInfo('prep_000').label === 'Baume salé à la graisse' && I.itemInfo('prep_000').use === 'Boire' && I.itemInfo('prep_100').use === 'Enduire' && I.itemInfo('fang').label === 'Croc de loup', '480 noms distincts ; fiches du Sac');
+  s = mk(32); const q = s.playerIdx, qi = s.ext[q].inv; Object.assign(qi, { sage: 30, salt: 30, fat: 30, ember_root: 2, ore_gold: 2, heart: 2, nightshade: 3, ore_coal: 3, gall: 2 });
+  assert(Al.brewChance(s, q) === 56 && Al.brew(s, q, 0, 0, 5).reason === 'materials', 'apprenti : 56 % de réussite');
+  let ok = 0, bad = 0; for (let k = 0; k < 30; k++) { const b = Al.brew(s, q, 0, 0, 0); if (b.ok) ok++; else bad++; } St.drainSimEvents(s);
+  assert(ok >= 8 && bad >= 5 && qi.prep_000 === ok && !qi.sage && Al.knownCount(s, q) === 1 && Al.knows(s, q, 0) && getNpc(s, q).intox === bad * 6, `la cuve tourne parfois (${ok} réussies, ${bad} perdues) ; une seule découverte`);
+  assert(s.ext[q].dx[D.REMEDES] > Dc.xpFor(1) + ok * 16, 'les Remèdes grandissent en distillant');
+  setNpc(s, q, { hp: 20, maxHp: 100, intox: 0, injuryFlags: 32 }); const u = I.useItem(s, q, 'prep_000'), n1 = getNpc(s, q);
+  assert(u.ok && n1.hp === 38 && !(n1.injuryFlags & 32) && n1.intox === 6 && qi.prep_000 === ok - 1, 'baume : +18 PV, plaie refermée, un peu de toxicité');
+  s.ext[q].dx[D.REMEDES] = Dc.xpFor(60); s.rng = () => 0; const b2 = Al.brew(s, q, 5, 5, 4); assert(b2.ok && b2.n === 2 && b2.isNew && Al.prepPower(5, 5, 4, 60).pow === 50 && Al.prepPower(5, 5, 4, 60).tox === 21, 'Expert : 2 flacons ; élixir doré au cœur : puissance 50, toxique');
+  const m0 = Cm.getMasteryModifiers(s, q, 'fists'); I.useItem(s, q, b2.key); const m1 = Cm.getMasteryModifiers(s, q, 'fists');
+  assert(s.ext[q].buf.ardor[0] === 50 && m1.dmg > m0.dmg && getNpc(s, q).intox === 27, 'ardeur : dégâts accrus tant que l\'effet dure'); s.tick += 99999; assert(Cm.getMasteryModifiers(s, q, 'fists').dmg === m0.dmg, 'puis l\'effet passe');
+  setNpc(s, q, { intox: 190, hp: 50 }); const b3 = Al.brew(s, q, 1, 1, 9); I.useItem(s, q, b3.key); assert(getNpc(s, q).intox === 130 && s.ext[q].buf.venom, 'bile : purge le sang ; venin sur la lame');
+  setNpc(s, q, { intox: 195 }); qi.prep_150 = 1; I.useItem(s, q, 'prep_150'); assert(getNpc(s, q).hp < 50, 'sang saturé : le corps lâche');
+  Al.brew(s, q, 0, 0, 0); for (let k = s.ext[q].pk.length; k < 12; k++) s.ext[q].pk.push(400 + k); qi.sage = 1; qi.salt = 1; qi.bones = 1; Al.brew(s, q, 0, 0, 1);
+  assert(Dc.gateOpen(s, q, D.REMEDES, 1), 'exploit : 12 préparations découvertes');
+  // dépecer avec du métier : os, crocs, bile
+  s = mk(33); const hq = s.playerIdx, car = spawn(s, { gridX: 1, gridY: 0, faction: 3, bitFlags: FL.BEAST | FL.CARCASS, beastVar: 0, stage: 1 }); s.ext[car] = E({}); s.ext[hq].dx[D.TRAQUE] = Dc.xpFor(12);
+  const loot = {}; Pr.butcherYield(s, hq, car, loot); assert(loot.bones === 1 && loot.fang === 2 && s.ext[hq].inv.fang === 2 && s.ext[hq].dx[D.TRAQUE] === Dc.xpFor(12) + 10, 'loup dépecé par un chasseur : os et crocs');
+  // cercles : réactifs physiques, niveau, contrecoup, effets, rituel rodé puis nommé, exploits
+  s = mk(34); const h = s.playerIdx, hi = s.ext[h].inv; setNpc(s, h, { hp: 100, maxHp: 100, cold: 200 });
+  assert(Object.keys(Ci.CIRCLES).length === 6 && Ci.ritePlan(s, h, 'fire').why === 'materials' && Ci.ritePlan(s, h, 'light').why === 'level' && Ci.backlash(s, h, 'fire') === 45, 'six cercles ; contrecoup 45 % pour un apprenti');
+  Object.assign(hi, { ore_coal: 30, ember_root: 30, bones: 5, meat: 5 }); const fo = spawn(s, { gridX: 2, gridY: 1, faction: 2, bitFlags: FL.HOSTILE, ageLife: 3, level: 2, hp: 400, maxHp: 400 }); s.ext[fo] = E({});
+  const ally = spawn(s, { gridX: 0, gridY: 1, faction: 0, ageLife: 3, level: 1, hp: 10, maxHp: 80, cold: 150 }); s.ext[ally] = E({ follow: 1 }); const far = spawn(s, { gridX: 9, gridY: 9, faction: 2, bitFlags: FL.HOSTILE, hp: 50, maxHp: 50 }); s.ext[far] = E({});
+  s.rng = () => 0; let c = Ci.castCircle(s, h, 'fire'); assert(c.ok && c.back && getNpc(s, h).hp === 88 && hi.ore_coal === 29 && getNpc(s, fo).hp === 400 && !s.ext[h].rs, 'contrecoup : −12 % de vie, réactifs perdus, personne d\'autre touché');
+  s.rng = () => 0.99; c = Ci.castCircle(s, h, 'fire'); St.drainSimEvents(s);
+  assert(c.ok && !c.back && c.hit === 1 && getNpc(s, fo).hp === 390 && getNpc(s, far).hp === 50 && getNpc(s, h).cold === 120 && getNpc(s, ally).cold === 70 && s.ext[h].dx[D.CERCLE] > Dc.xpFor(1), 'braise : brûle l\'ennemi à 3 cases, réchauffe les siens, le Cercle grandit');
+  setNpc(s, fo, { hp: 3 }); Ci.castCircle(s, h, 'fire'); assert(getNpc(s, fo).hp === 1 && (getNpc(s, fo).bitFlags & FL.ALIVE), 'un cercle blesse, il n\'achève pas');
+  assert(Dc.gateOpen(s, h, D.CERCLE, 1) === false && (Ci.castCircle(s, h, 'fire'), Dc.gateOpen(s, h, D.CERCLE, 1)), 'exploit : trois rituels de suite sans contrecoup');
+  s.ext[h].dx[D.CERCLE] = Dc.xpFor(40); s.ext[h].dg = 0xfffffff; const hb = getNpc(s, h).hp; c = Ci.castCircle(s, h, 'blood');
+  assert(c.ok && getNpc(s, ally).hp === 10 + Ci.ritePower(s, h, 'blood') * 2 && getNpc(s, h).hp === hb - 10 && getNpc(s, fo).hp === 1, 'sang : referme les plaies des siens, au prix du sien');
+  hi.ore_coal = hi.ember_root = 99; for (let k = 0; k < 14 && !Ci.riteName('fire', Ci.riteOf(s, h, 'fire')); k++) { s.uses.clear(); for (let j = 0; j < 5; j++) Ci.castCircle(s, h, 'fire'); }
+  const sp = Ci.riteOf(s, h, 'fire'); assert(sp.stage >= 3 && Ci.riteName('fire', sp) && Ci.backlash(s, h, 'fire') <= 45 - 20 - 15 && Ci.ritePower(s, h, 'fire') > 14, 'rituel rodé : nommé « ' + Ci.riteName('fire', sp) + ' », plus sûr, plus fort');
+  const s2 = await (await import(SRC + 'save.js')).importSaveFile((await import(SRC + 'save.js')).exportSaveFile(s)); assert(Ci.riteName('fire', Ci.riteOf(s2, h, 'fire')) === Ci.riteName('fire', sp) && s2.ext[h].rc === s.ext[h].rc, 'le nom du rituel traverse la sauvegarde');
+  // annonces : texte tiré des événements, rien pour ce qui ne regarde pas le héros
+  const PF = HAS_DOM ? await import(SRC + 'progress_fx.js') : null;
+  if (PF) { assert(PF.progressText(s, { t: 'disc_up', idx: h, d: 0, lvl: 25, tier: 'Compagnon' }).title === 'Mêlée · niveau 25' && PF.progressText(s, { t: 'disc_gate', idx: h, d: 2, g: 0, lvl: 24 }).text.includes('Maître') && !PF.progressText(s, { t: 'talent', idx: fo }), 'annonces'); }
+});
+// <<< tests progression
 const ok = results.filter((r) => r[0]).length;
 const lines = results.map((r) => (r[0] ? '✅ ' : '❌ ') + r[1] + (r[2] ? '\n   ' + r[2] : ''));
 globalThis.__RESULTS__ = { ok, total: results.length, lines };

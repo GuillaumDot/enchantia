@@ -1,6 +1,6 @@
 // www/src/ui_hud.js — HUD v3 « RPG mobile » : équipe en haut à gauche, mini-carte en haut à droite, grappe d'actions sous le pouce droit.
 // Coin bas-gauche laissé libre pour le joystick virtuel. Tap1/Tap2 + réticule décalé (+36 pt) conservés.
-import { getNpc } from './state.js';
+import { getNpc } from './state.js'; import { topLevel } from './disciplines.js';
 import { renderCharcoalMap } from './ui_views.js';
 import { initCompass, updateCompass, drawMiniOverlay } from './ui_compass.js';
 
@@ -150,7 +150,7 @@ export function updateHud(hud, v) {
 function heroStats(hud, s) {
   if (s.playerIdx < 0) return;
   const n = getNpc(s, s.playerIdx, HERO);
-  setText(hud, 'lvl', hud.level, String(n.level | 0 || 1));
+  setText(hud, 'lvl', hud.level, String(topLevel(s, s.playerIdx) || 1)); // meilleure discipline (disciplines.js), comme sur la fiche
   const sta = Math.max(0, 100 - Math.round((n.fatigue | 0) / 2.55)) + '%';
   if (hud.last.sta !== sta) { hud.last.sta = sta; hud.stamina.style.width = sta; }
   NEEDS.forEach(([k], i) => { const lvl = (n[k] | 0) > 190 ? 2 : (n[k] | 0) > 128 ? 1 : 0; if (hud.last['nd' + i] !== lvl) { hud.last['nd' + i] = lvl; hud.needIcons[i].className = ['', 'warn', 'crit'][lvl]; } });

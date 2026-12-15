@@ -101,5 +101,5 @@ export function useRoom(s, idx, it, opt) {
     d.pray = s.day; setNpc(s, idx, { hp: Math.min(n.maxHp, n.hp + Math.ceil(n.maxHp * 0.15)), moral: Math.min(255, n.moral + 15) });
     return { ok: true, text: 'Tu pries. Tes plaies te pèsent moins.' };
   }
-  return { ok: true, text: '', win: 'craft' }; // forge, table d'alchimie
+  return { ok: true, text: '', win: it.sub === 'forge' ? 'forge' : it.sub === 'alch' ? 'alchemy' : 'craft' }; // forge, table d'alchimie : la page de l'Atelier qui leur correspond
 }

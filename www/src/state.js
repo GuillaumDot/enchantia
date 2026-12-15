@@ -55,7 +55,7 @@ export function createWorldState(seed = 1, cap = 768) {
     grid: createChunkCache(seed, 16), itemUid: 0, ext: [], items: [], structures: [], fields: [], pens: [], domains: [],
     pins: [], fog: new Uint8Array(2048), guide: { herb: 0, beast: 0 }, milestones: 0, combat: null, uses: new Map(),
     memory: new Map(), locations: null, nodes: null, lan: null, settings: { gore: 1, tier: 1, shake: true },
-    handlers: Object.create(null), blocked: null, events: [], eventsSpare: [], layout: BY_NAME,
+    handlers: Object.create(null), blocked: null, events: [], eventsSpare: [], taps: [], layout: BY_NAME,
     snap: { tick: 0, day: 0, minute: 0, count: 0, pos: new Float32Array(cap * 3), meta: new Uint32Array(cap * 2) }
   };
 }
@@ -132,6 +132,7 @@ export function drainSimEvents(s) {
   s.events = s.eventsSpare;
   s.events.length = 0;
   s.eventsSpare = out;
+  if (out.length && s.taps) for (const f of s.taps) f(s, out); // écoutes pures (practice.js) : ce qu'elles émettent part au lot suivant
   return out;
 }
 

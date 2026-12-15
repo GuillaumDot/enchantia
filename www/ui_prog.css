@@ -1,0 +1,54 @@
+/* www/ui_prog.css — Progression : onglet Disciplines, Forge pièce par pièce, Alchimie, jauge d'escouade, annonces. Chargée à la demande (ui_disc.js). */
+.pg-wrap { display: grid; grid-template-columns: minmax(300px, 1.15fr) minmax(250px, 1fr); gap: 10px; align-items: start; -webkit-user-select: none; user-select: none; }
+.pg-top { display: flex; align-items: center; gap: 6px; margin-bottom: 4px; } .win-body .pg-top h4 { margin: 0 auto 0 0; }
+.pg-top .chip { font-size: 11px; padding: 2px 8px; border-radius: 10px; border: 1px solid #4a3f30; color: var(--enc-dim); } .pg-top .chip.full { border-color: var(--gold); color: var(--gold-hi); }
+.pg-top .chip.pts { border-color: #6a8a3a; color: #b9d07a; background: rgba(106,138,58,.15); animation: pulse 1.6s infinite; }
+.pg-row { display: grid; grid-template-columns: 34px 96px 1fr 62px; gap: 8px; align-items: center; width: 100%; min-height: 40px; margin: 2px 0; padding: 1px 8px 1px 4px; text-align: left; border-image: none;
+  border: 1px solid #332a20; border-radius: 9px; background: rgba(0,0,0,.3); box-shadow: none; font-variant: normal; letter-spacing: 0; }
+.pg-row.on { border-color: var(--gold); background: linear-gradient(90deg, rgba(201,164,92,.18), rgba(0,0,0,.3)); } .pg-row .inv-ico { font-size: 30px; }
+.pg-name { display: flex; flex-direction: column; min-width: 0; } .pg-name b { font-size: 14px; color: var(--enc-text); } .pg-name small { font-size: 10px; color: var(--enc-dim); white-space: nowrap; }
+.pg-row.way .pg-name b { color: var(--gold-hi); } .pg-row.way .pg-name small { color: var(--gold); }
+.pg-row .sh-bar { height: 15px; } .sh-bar.way b { background: linear-gradient(180deg, #ffe08a, #c9872a); }
+.pg-cap { font-style: normal; font-size: 10px; text-align: right; color: var(--enc-dim); white-space: nowrap; } .pg-cap.at { color: var(--blood-hi); font-weight: bold; }
+.pg-hint { margin: 6px 0 0; font-size: 10.5px; line-height: 1.3; }
+.pg-head { display: grid; grid-template-columns: 44px 1fr; gap: 8px; align-items: center; margin-bottom: 6px; } .pg-head .inv-ico { font-size: 42px; }
+.pg-head b { display: block; font-size: 17px; color: var(--gold-hi); font-variant: small-caps; letter-spacing: .06em; } .pg-head small { display: block; font-size: 11px; line-height: 1.25; color: var(--enc-dim); }
+.pg-gives, .pg-fx { margin: 0 0 6px; font-size: 12px; line-height: 1.35; color: var(--enc-text); } .pg-fx { color: var(--gold-hi); }
+.pg-gate { margin: 0 0 6px; padding: 5px 8px; border-radius: 6px; font-size: 12px; line-height: 1.35; background: rgba(0,0,0,.35); border-left: 3px solid #5a4a36; color: var(--enc-dim); }
+.pg-gate.master { border-left-color: var(--gold); color: #f0dcae; background: rgba(201,164,92,.12); } .pg-gate.feat { border-left-color: var(--blood-hi); color: #ffd0c0; background: rgba(216,67,44,.12); }
+.pg-gate.done { border-left-color: #6a8a3a; color: #b9d07a; } .pg-gate.shut { border-left-color: #7a4a9a; color: #d8a8f0; }
+.sh-perk.lock { opacity: .55; } .pg-detail .sh-plist { grid-template-columns: 1fr 1fr; }
+.pg-body .sh-meter { grid-template-columns: 54px 1fr 28px; }
+/* annonces de progression (progress_fx.js) : une bannière sobre sous la boussole, jamais plus de deux lignes */
+.pg-toast { position: fixed; left: 50%; top: 58px; transform: translateX(-50%); z-index: 40; max-width: min(72vw, 520px); padding: 7px 16px 8px; border-radius: 10px; pointer-events: none; text-align: center;
+  border: 1px solid var(--gold); background: linear-gradient(180deg, rgba(34,26,18,.94), rgba(10,8,6,.94)); box-shadow: 0 4px 18px rgba(0,0,0,.7), inset 0 0 14px rgba(201,164,92,.12); opacity: 0; transition: opacity .35s; }
+.pg-toast.on { opacity: 1; } .pg-toast b { display: block; font: bold 15px Georgia, serif; font-variant: small-caps; letter-spacing: .08em; color: var(--gold-hi); } .pg-toast small { display: block; font-size: 12px; line-height: 1.3; color: var(--enc-text); }
+.pg-toast.feat { border-color: var(--blood-hi); } .pg-toast.feat b { color: #ffb0a0; }
+@media (max-width: 700px) { .pg-wrap { grid-template-columns: 1fr; } }
+/* Forge pièce par pièce (ui_forge.js) */
+.fg-head { display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px 10px; margin-bottom: 4px; } .fg-head b { font-size: 14px; color: var(--gold-hi); font-variant: small-caps; letter-spacing: .06em; } .fg-head small { font-size: 10.5px; }
+.fg-row { display: grid; grid-template-columns: 62px 1fr; gap: 6px; align-items: center; margin: 3px 0; } .fg-t { font-size: 11px; color: var(--enc-dim); font-variant: small-caps; letter-spacing: .06em; }
+.fg-chips { display: flex; gap: 5px; overflow-x: auto; scrollbar-width: none; touch-action: pan-x; padding: 1px 0; } .fg-chips::-webkit-scrollbar { display: none; }
+.fg-chips .chip { flex: none; display: flex; flex-direction: column; align-items: center; justify-content: center; min-height: 40px; min-width: 58px; margin: 0; padding: 2px 10px; border-image: none; border: 1px solid #4a3f30; border-radius: 9px; background: rgba(0,0,0,.35); box-shadow: none; font-variant: normal; letter-spacing: 0; }
+.fg-chips .chip b { font-size: 12px; font-weight: normal; color: var(--enc-text); white-space: nowrap; } .fg-chips .chip small { font-size: 9px; line-height: 1; color: #9ac85a; white-space: nowrap; }
+.fg-chips .chip.on { border-color: var(--gold); background: linear-gradient(180deg, rgba(201,164,92,.28), rgba(0,0,0,.35)); box-shadow: 0 0 8px rgba(201,164,92,.3); } .fg-chips .chip.on b { color: var(--gold-hi); }
+.fg-chips .chip.lock { opacity: .55; border-style: dashed; } .fg-chips .chip.lock small { color: var(--blood-hi); }
+.fg-chips .fg-base { min-width: 44px; padding: 0 4px; } .fg-base .inv-ico { font-size: 32px; }
+.fg-hint { margin: 4px 0 0; font-size: 10.5px; line-height: 1.3; } .fg-fx { margin: 4px 0; font-size: 11px; color: var(--gold-hi); }
+.fg-out .inv-stats { grid-template-columns: 1fr 1fr; } .fg-out .inv-stats > div { display: flex; justify-content: space-between; gap: 6px; padding: 1px 0; } .fg-out .inv-stats b { color: var(--gold-hi); font-weight: normal; }
+.fg-cost { display: flex; flex-wrap: wrap; gap: 4px; margin: 4px 0 6px; } .fg-c { display: inline-flex; align-items: center; gap: 4px; padding: 1px 8px 1px 3px; border-radius: 8px; border: 1px solid #3a4a2a; background: rgba(0,0,0,.35); }
+.fg-c .inv-ico { font-size: 22px; } .fg-c b { font-size: 12px; color: #9ac85a; } .fg-c small { font-size: 10px; color: var(--enc-dim); } .fg-c.no { border-color: var(--blood); } .fg-c.no b { color: var(--blood-hi); }
+.fg-out .inv-dt { margin-bottom: 4px; } .fg-out .inv-ico.big { font-size: 52px; }
+/* histoire d'une arme dans le Sac */
+.wl { font-size: 10.5px; line-height: 1.25; color: var(--enc-dim); } .wl-name { font-size: 14px; color: var(--gold-hi); font-style: italic; text-shadow: 0 0 10px rgba(201,135,58,.45); } .wl-life { color: #d8c08a; } .wl-parts { color: #9ac85a; }
+/* cohésion d'escouade dans le panneau d'ordres */
+.sq-coh { flex: 1; display: flex; align-items: center; gap: 8px; margin: 0 12px; font-size: 12px; font-variant: normal; letter-spacing: 0; white-space: nowrap; color: var(--gold-hi, #f0d28a); }
+.sq-coh b { flex: 1; display: block; height: 7px; border-radius: 4px; background: #120b08; border: 1px solid #3a2c1a; overflow: hidden; } .sq-coh em { display: block; height: 100%; background: linear-gradient(90deg, #8a6a34, #f0d28a); }
+.sq-ties { display: block; margin: -2px 0 6px; font-size: 10.5px; line-height: 1.25; color: #b8a888; } @media (max-height: 430px) { .sq-ties.hint { display: none; } }
+/* Alchimie et Cercle (ui_alchemy.js) */
+.fg-chips .chip.none { opacity: .5; } .fg-chips .chip.none small { color: var(--enc-dim); } .al-line { margin: 0 0 2px; font-size: 11px; line-height: 1.25; color: var(--enc-dim); } .al-line b { color: var(--enc-text); font-weight: normal; }
+.ci-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; } .ci-card { display: flex; flex-direction: column; gap: 3px; padding: 7px 9px 8px; } .ci-card.lock { opacity: .6; }
+.ci-name { font-size: 14px; color: var(--gold-hi); font-variant: small-caps; letter-spacing: .05em; } .ci-card small.muted { font-size: 10.5px; line-height: 1.25; } .ci-card .fg-cost { margin: 2px 0; }
+.ci-risk { font-style: normal; font-size: 10.5px; color: #ffb0a0; } .ci-card .inv-go { margin-top: auto; min-height: 36px; }
+@media (max-width: 700px) { .ci-grid { grid-template-columns: 1fr 1fr; } }
+.fg-chips.wrap { flex-wrap: wrap; overflow: visible; gap: 4px; } .fg-chips.wrap .chip { min-height: 36px; min-width: 0; padding: 1px 8px; } .fg-chips.wrap .chip b { font-size: 11.5px; }

@@ -1,5 +1,6 @@
 // www/src/ui_squad.js — Panneau d'ordres de l'escouade (bouton Ordres) : recrues à cocher, 6 ordres, 3 attitudes,
 // mode visée (« Aller à… » = toucher le sol, « Attaquer… » = toucher un ennemi), portraits des recrues dans l'équipe du HUD.
+import { squadSummary } from './squad_bonds.js'; import { ensureProgCss } from './ui_disc.js';
 import { MATH_CAPS } from './data_world.js';
 import { getNpc } from './state.js';
 import { nameOf } from './interact_npc.js';
@@ -64,6 +65,8 @@ export function render(app) {
   el('button', 'sq-x', head, '✕').onclick = () => openSquad(app, false);
   const list = mates(s);
   if (!list.length) { el('div', 'sq-empty', P, 'Aucune recrue. Engage un garde, un chasseur ou un mercenaire (« Rejoins-moi »), ou apprivoise un loup.'); return; }
+  const sm = squadSummary(s), coh = head.insertBefore(el('div', 'sq-coh'), head.lastChild), ties = sm.pairs.filter((x) => x.k).map((x) => `${x.a === s.playerIdx ? 'Toi' : label(s, x.a)} et ${x.b === s.playerIdx ? 'toi' : label(s, x.b)} : ${x.k}`); // cohésion et liens (squad_bonds.js)
+  ensureProgCss(); el('span', '', coh, `Cohésion · ${sm.word}`); el('em', '', el('b', '', coh)).style.width = sm.coh + '%'; el('small', 'sq-ties' + (ties.length ? '' : ' hint'), P, ties.join(' · ') || (sm.coh >= 60 ? 'Soudés : +3 de précision pour tous.' : 'Vaincre, se relever, dormir au même feu : c\'est ainsi qu\'on se soude.'));
   const sel = s.squad && s.squad.sel && s.squad.sel.length ? s.squad.sel : [], all = !sel.length, row = el('div', 'sq-mates', P);
   const tous = el('button', 'sq-chip' + (all ? ' on' : ''), row, 'Tous'); tous.onclick = () => { toggleSelect(s, -1); render(app); };
   for (const i of list) {

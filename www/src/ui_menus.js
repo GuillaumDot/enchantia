@@ -3,7 +3,7 @@
 import { I18N, MILESTONES } from './data_world.js';
 import { renderSheet, classFr } from './ui_sheet.js';
 import { renderInventory } from './ui_inventory.js';
-import { renderQuestJournal } from './ui_quests.js';
+import { renderQuestJournal } from './ui_quests.js'; import { renderDisciplines } from './ui_disc.js'; import { renderForge } from './ui_forge.js'; import { renderAlchemy, renderCircle } from './ui_alchemy.js';
 import { renderSystem, renderSaveTab, renderDiag, renderMates } from './ui_system.js';
 import { startNotes } from './hero_start.js';
 import { lineage } from './dynasty.js';
@@ -14,14 +14,16 @@ const T = I18N.fr;
 // Quatre fenêtres symétriques (vision, section 8) : vous, le monde, les vôtres, le système. Les anciens noms restent des raccourcis.
 // Un onglet porte un rendu, ou plusieurs pages [[nom, rendu]…] présentées par une rangée de pastilles : la barre d'onglets tient sur un téléphone.
 const TABS = {
-  character: [['Fiche', [['Fiche', (b, app) => renderSheet(b, app, (k) => openWindow(app, k))], ['Renommée', (b, app) => renderRepute(b, app)]]], ['Sac', (b, app) => renderInventory(b, app)],
-    ['Atelier', (b, app) => renderCraftMatrix(b, app.state, app.state.playerIdx, app)], ['Livre Ancien', (b, app) => renderRoadBook(b, app.state)], ['Herbier & Bestiaire', (b, app) => renderFieldGuide(b, app.state)]],
+  character: [['Fiche', [['Fiche', (b, app) => renderSheet(b, app, (k, t) => openWindow(app, k, t))], ['Disciplines', (b, app) => renderDisciplines(b, app)], ['Renommée', (b, app) => renderRepute(b, app)]]], ['Sac', (b, app) => renderInventory(b, app)],
+    ['Atelier', [['Recettes', (b, app) => renderCraftMatrix(b, app.state, app.state.playerIdx, app)], ['Forge', (b, app) => renderForge(b, app)], ['Alchimie', (b, app) => renderAlchemy(b, app)], ['Cercle', (b, app) => renderCircle(b, app, () => openWindow(app, null))]]],
+    ['Livre Ancien', (b, app) => renderRoadBook(b, app.state)], ['Herbier & Bestiaire', (b, app) => renderFieldGuide(b, app.state)]],
   map: [['Carte au Fusain', (b, app) => renderCharcoalMap(b, app.state, app)], ['Quêtes', (b, app) => renderQuestJournal(b, app.state)], ['Registre du Fief', (b, app) => renderDomainRegistry(b, app.state)]],
   kin: [['Compagnons', (b, app) => renderMates(b, app)], ['Famille & Foyer', (b, app) => renderFamilyPanel(b, app.state, app.state.playerIdx)]],
   sys: [['Réglages', (b, app) => renderSystem(b, app)], ['Sauvegarde', (b, app) => renderSaveTab(b, app)], ['Diagnostic', (b, app) => renderDiag(b, app)]]
 };
 const NAMES = { character: 'Personnage', map: 'Monde', kin: 'Compagnons', sys: 'Système' };
-const ALIAS = { inv: ['character', 1], craft: ['character', 2], book: ['character', 3], quests: ['map', 1], family: ['kin', 1], settings: ['sys', 0], repute: ['character', 0, 1] };
+const ALIAS = { inv: ['character', 1], craft: ['character', 2], book: ['character', 3], quests: ['map', 1], family: ['kin', 1], settings: ['sys', 0],
+  disc: ['character', 0, 1], repute: ['character', 0, 2], forge: ['character', 2, 1], alchemy: ['character', 2, 2], circle: ['character', 2, 3] }; // [fenêtre, onglet, page]
 let win = null;
 const h = (tag, cls, parent, txt) => { const e = document.createElement(tag); if (cls) e.className = cls; if (txt != null) e.textContent = txt; if (parent) parent.appendChild(e); return e; };
 

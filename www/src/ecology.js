@@ -2,7 +2,7 @@
 import { MATH_CAPS, CROPS, LIVESTOCK, ORES } from './data_world.js';
 import { COOKING_MATRIX } from './data_gear.js';
 import { getNpc, setNpc, hash2D } from './state.js';
-import { getCell, setCell } from './grid.js';
+import { getCell, setCell } from './grid.js'; import { bodyDay } from './physique.js';
 
 const FL = MATH_CAPS.FLAGS;
 const ext = (s, i) => s.ext[i] || (s.ext[i] = { perks: [], traits: [], inv: {}, gear: { weapon: 'fists', armor: null }, spells: {}, points: 0 });
@@ -55,11 +55,7 @@ export function stepAging(s) {
     if (!(n.bitFlags & FL.ALIVE)) continue;
     const e = ext(s, i);
     e.ageDays = (e.ageDays | 0) + 1;
-    const hungry = n.hunger > 180, active = n.fatigue > 60;
-    setNpc(s, i, {
-      bodyFat: n.bodyFat + (hungry ? -2 : n.hunger < 40 ? 1 : 0),
-      bodyFitness: n.bodyFitness + (active ? 1 : -1) - ((n.ageLife & 7) === 4 ? 1 : 0)
-    });
+    setNpc(s, i, bodyDay(s, i, n, e)); // le corps suit la vie menée (physique.js)
   }
 }
 

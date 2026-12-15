@@ -12,7 +12,9 @@ import { populateHerds } from './herd.js';
 import { stepClockAndWeather, stepAmbientLife, stepDemography, stepEvents, stepCoinValve, stepCorpseCleanup } from './life.js';
 import { stepNeeds } from './needs.js';
 import { stepVitals } from './rest.js';
-import { installSociety, stepSociety, stepSocietyDay } from './society.js';
+import { installSociety, feedSociety, stepSociety, stepSocietyDay } from './society.js';
+import { installProgress } from './practice.js';
+import { featDay } from './feats.js';
 import { stepEcoHunt } from './eco_hunt.js';
 import { stepReactions } from './npc_react.js';
 import { stepNpcRoutines } from './npc_routine.js';
@@ -40,11 +42,13 @@ export function populateWorld(s, hero) {
   return p;
 }
 
-// Branche sur l'état les règles qui s'y accrochent (monde neuf ou rechargé) : la geôle retient le héros dans sa cellule (society.js).
-// Après installCollide ; sans effet la deuxième fois. simTick l'appelle de lui-même si on l'a oublié.
+// Branche sur l'état les règles qui s'y accrochent (monde neuf ou rechargé) : geôle, écoutes des événements (pratique, renommée).
+// Après installCollide et le peuplement ; sans effet la deuxième fois. simTick l'appelle de lui-même si on l'a oublié.
 export function installSim(s) {
   if (s.simOn) return s;
   installSociety(s);
+  installProgress(s); // la pratique écoute les événements du cœur (s.taps, practice.js)
+  if (!s.taps.includes(feedSociety)) s.taps.push(feedSociety); // les actes du héros, vus ou non : même écoute (society.js), donc aussi sous Node
   s.simOn = true;
   return s;
 }
@@ -53,7 +57,7 @@ export function installSim(s) {
 export function simDay(s) {
   stepDayEcology(s); stepSpoilage(s); stepAging(s); stepDomains(s); stepLocations(s); stepDemography(s);
   stepEvents(s); stepCoinValve(s); stepCorpseCleanup(s); stepChildrenGrowth(s); useEnv.regrow(s); stepBondsDay(s); stepSocietyDay(s); populateHerds.breed(s);
-  healBodies(s); // os ressoudés (combat_body.js)
+  healBodies(s); featDay(s); // os ressoudés (combat_body.js) ; exploits du jour (feats.js)
   return s.day;
 }
 

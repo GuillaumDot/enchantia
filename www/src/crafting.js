@@ -3,6 +3,7 @@ import { MATH_CAPS } from './data_world.js';
 import { WEAPON_MATRIX, ARMOR_MATRIX, ALCHEMY_MATRIX, COOKING_MATRIX, RECIPES } from './data_gear.js';
 import { getNpc, setNpc, nextItemUid } from './state.js';
 import { forgeWeapon } from './progression.js';
+import { discLevel, D } from './disciplines.js';
 
 const ext = (s, i) => s.ext[i] || (s.ext[i] = { perks: [], traits: [], inv: {}, gear: { weapon: 'fists', armor: null }, spells: {}, points: 0 });
 const INGOT = { wood: 'plank', bronze: 'ingot_bronze', iron: 'ingot_iron', steel: 'ingot_steel', silver: 'ingot_silver', starsteel: 'ingot_starsteel' };
@@ -16,7 +17,7 @@ function take(inv, need) {
 
 function quality(s, idx) {
   const n = getNpc(s, idx), e = ext(s, idx);
-  return Math.min(100, 30 + n.level * 3 + (e.perks.includes('forgemaster') ? 15 : 0) + Math.floor(s.rng() * 15));
+  return Math.min(100, 30 + (discLevel(s, idx, D.FORGE) >> 1) + (e.perks.includes('forgemaster') ? 15 : 0) + Math.floor(s.rng() * 15)); // la main du forgeron : sa discipline, plus son rang
 }
 
 function gearCost(key) { // lingots (+ cuir) d'une arme/armure de la matrice ; null si inconnue
