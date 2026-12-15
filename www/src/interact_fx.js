@@ -1,4 +1,4 @@
-// www/src/interact_fx.js — Lisibilité des interactions : props animés (coffre qui s'ouvre, porte sur gonds, butin au sol qui luit),
+// www/src/interact_fx.js — Lisibilité des interactions : props animés (coffre qui s'ouvre, porte sur gonds ; objets au sol : gfx_ground.js),
 // anneau de surbrillance + étiquette flottante cliquable sur la cible, joueur et PNJ qui se font face, clips (talk, loot_chest, sit_ground).
 import * as THREE from '../vendor/three.module.min.js';
 import { getNpc } from './state.js';
@@ -14,6 +14,7 @@ import { faceToward } from './loco.js';
 import { fireMenu } from './interact_env.js';
 import { fadeTransition } from './gfx_camera.js';
 import { gainLoot } from './loot.js';
+import { pileAt, stripCorpse, lookOf } from './ground.js'; import { stepGroundGfx, groundSpot } from './gfx_ground.js';
 import { openLootWindow, stepLootWindow } from './ui_loot.js'; import { beastName } from './herd.js'; import { BUILT } from './gfx_build.js'; import { useRoom } from './room_use.js'; import { openWindow } from './ui_menus.js';
 
 const N = {}, P = {}, PROP = { chest: 'int_chest', door_wood: 'prop_door_wood', grave: 'tombstone_01' }, FAR = 22;
@@ -46,29 +47,18 @@ function setup(app) {
 
 function toast(app, msg) { const t = app.hud.toast; t.textContent = msg; t.classList.add('on'); clearTimeout(app.ia.tt); app.ia.tt = setTimeout(() => t.classList.remove('on'), 3200); }
 
-const SACK = {};
-function dropMesh() { // sac de butin : toile + lien + éclat doré qui flotte
-  const g = new THREE.Group();
-  SACK.cloth = SACK.cloth || new THREE.MeshStandardMaterial({ color: 0x8a6a42, roughness: 0.95 });
-  SACK.glint = SACK.glint || new THREE.MeshBasicMaterial({ color: 0xffd27a, transparent: true, opacity: 0.55, depthWrite: false, blending: THREE.AdditiveBlending });
-  const b = new THREE.Mesh(SACK.b || (SACK.b = new THREE.SphereGeometry(0.28, 10, 8)), SACK.cloth); b.scale.set(1, 0.8, 1); b.position.y = 0.22; b.castShadow = true;
-  const k = new THREE.Mesh(SACK.k || (SACK.k = new THREE.CylinderGeometry(0.05, 0.12, 0.18, 8)), SACK.cloth); k.position.y = 0.48;
-  const gl = new THREE.Mesh(SACK.g || (SACK.g = new THREE.OctahedronGeometry(0.09, 0)), SACK.glint); gl.name = 'glint'; gl.position.y = 0.85;
-  g.add(b, k, gl); return g;
-}
-
 function groundY(ctx, x, y) { const h = ctx.hmap && ctx.hmap[((y & 63) << 6) | (x & 63)]; return Number.isFinite(h) ? h : 0.1; }
 
 function syncProps(app, p) {
   const ctx = app.ctx, s = app.state, I = app.ia, seen = new Set();
   for (let i = 0; i < s.structures.length; i++) {
     const st = s.structures[i];
-    if (st.broken || st.taken || (!PROP[st.kind] && st.kind !== 'drop')) continue;
+    if (st.broken || st.taken || !PROP[st.kind]) continue;
     if (Math.abs(st.x - p.gridX) > FAR || Math.abs(st.y - p.gridY) > FAR) continue;
     seen.add(st.uid);
     let o = I.props.get(st.uid);
     if (!o) {
-      o = st.kind === 'drop' ? dropMesh() : getAssetSync(PROP[st.kind]); if (!o) continue;
+      o = getAssetSync(PROP[st.kind]); if (!o) continue;
       const wallX = (getCellOcc(s, st.x - 1, st.y) || getCellOcc(s, st.x + 1, st.y));
       o.rotation.y = st.kind === 'door_wood' ? (wallX ? 0 : Math.PI / 2) : st.kind === 'chest' ? ((st.uid * 1.7) % 6.28) : 0;
       if (st.kind === 'door_wood') o.scale.set(1.95, 1.5, 1.95); else if (st.kind === 'chest') o.scale.setScalar(1.15);
@@ -85,7 +75,6 @@ function animProps(app, dt) {
   const I = app.ia;
   for (const o of I.props.values()) {
     const st = o.userData.st, pv = o.userData.pivot, k = Math.min(1, dt * 6);
-    if (st.kind === 'drop') { const g = o.children[2]; g.position.y = 0.85 + Math.sin(I.t * 2.4 + st.uid) * 0.08; g.rotation.y += dt * 2; continue; }
     if (!pv) continue;
     const ax = st.kind === 'chest' ? 'x' : 'y', to = st.open ? (ax === 'x' ? -1.15 : -1.6) : 0, d = Math.min(dt, 0.05); // ressort : le couvercle dépasse puis retombe, la porte bat
     pv.userData.v = ((pv.userData.v || 0) + (to - pv.rotation[ax]) * (ax === 'x' ? 90 : 40) * d) * Math.max(0, 1 - (ax === 'x' ? 9 : 7) * d); pv.rotation[ax] += pv.userData.v * d;
@@ -96,7 +85,8 @@ function animProps(app, dt) {
 
 function targetPos(app, it) { // position monde + hauteur de l'étiquette
   if (it.idx !== undefined && it.kind !== 'search') { const n = getNpc(app.state, it.idx, N), m = app.ctx.entityMeshes.get(n.entityId); if (m) return [m.position.x, m.position.y, m.position.z, 2.3]; }
-  const o = it.sidx && app.ia.props.get((app.state.structures[it.sidx - 1] || {}).uid);
+  const o = it.sidx && app.ia.props.get((app.state.structures[it.sidx - 1] || {}).uid), g = !it.sidx && groundSpot(app, it.x, it.y); // objet au sol : là où il est posé
+  if (g) return [g.x, g.y, g.z, it.kind === 'search' ? 1.1 : 0.9];
   return [it.x * 2, o ? o.position.y : groundY(app.ctx, it.x, it.y), it.y * 2, it.kind === 'door' || it.sub === 'door' ? 2.6 : it.kind === 'pickup' ? 1.2 : 1.4];
 }
 
@@ -105,6 +95,7 @@ function itName(app, it) {
   if (it.idx === undefined) return '';
   const s = app.state, n = getNpc(s, it.idx, N);
   if (n.bitFlags & 256 || n.bitFlags & 32768) return beastName(n, s.ext[it.idx]);
+  if (it.kind === 'search') return 'Dépouille de ' + openDialog.nameOf(n, s.ext[it.idx]);
   return it.kind === 'talk' ? `${openDialog.nameOf(n, s.ext[it.idx])} · ${openDialog.roleFr(s, it.idx)}` : openDialog.roleFr(s, it.idx);
 }
 
@@ -132,18 +123,22 @@ export function actInteract(app, it) {
   return run(app, it, pm, x, z);
 }
 
-const LOOTY = { pickup: 1, env: 1, butcher: 1, beast: 1 }; // fouille / récolte / dépeçage (+ feu ramassé, plat cuisiné) : le gain s'affiche dans la fenêtre de fouille
+const LOOTY = { env: 1, butcher: 1, beast: 1 }; // récolte / dépeçage (+ feu ramassé, plat cuisiné) : le gain s'affiche dans la fenêtre de fouille ; objet au sol : pris d'un geste s'il est seul
 const subOf = (m) => (m || '').replace(/^(Butin|Coffre) : .*$/, '').replace(/\+ [^(—]*/, '').replace(/[()—]|: *$/g, ' ').trim();
 
 function run(app, it, pm, x, z) {
   const s = app.state, t0 = s.day * 1440 + s.minute, o = it.opt || (it.menu && it.menu[0] && it.menu[0].k) || it.kind, dom = typeof document !== 'undefined';
-  const clip = CLIP[o] ?? (it.kind === 'pickup' || it.kind === 'env' || it.kind === 'beast' || o.startsWith('cook') ? 'loot_chest' : '');
+  const clip = CLIP[o] ?? (it.kind === 'pickup' || it.kind === 'search' || it.kind === 'env' || it.kind === 'beast' || o.startsWith('cook') ? 'loot_chest' : '');
   const float = (got) => app.ctx.floatText && spawnFloatingText(app.ctx.floatText, 'xp', '+ ' + Object.keys(got).map((k) => got[k] + ' ' + useWorldObject.lootText({ [k]: 0 }).slice(2)).join(', '), x, 1.2, z);
   app.ia.sync = 0; app.ia.key = ''; if (app.onInteract) app.onInteract(o, it); // son du geste (audio_events.js)
   const st = it.kind === 'chest' && s.structures[(it.sidx | 0) - 1];
   if (dom && st && st.inv && Object.keys(st.inv).length && !s.combat) { // coffre : on voit le contenu avant de prendre
     st.open = true; s.events.push({ t: 'intent', type: 'chest', ok: true, tick: s.tick });
     openLootWindow(app, { title: 'Coffre', ref: st, x: st.x, y: st.y }, float); return '';
+  }
+  const pile = it.kind === 'search' ? stripCorpse(s, it.idx, itName(app, it)) : it.kind === 'pickup' ? pileAt(s, it.x, it.y) : null;
+  if (dom && pile && !s.combat && lookOf(pile).units > 1) { // sac, tas, dépouille : on voit ce qu'il y a et on se sert ; ce qu'on laisse reste au sol
+    if (pm) playAction(pm, 'loot_chest'); openLootWindow(app, { title: useWorldObject.pileName(pile), ref: pile, x: pile.x, y: pile.y }, float); return '';
   }
   if (it.kind === 'room' && !it.staged) return roomRun(app, it, pm, x, z, float);
   let msg, items = null;
@@ -153,7 +148,7 @@ function run(app, it, pm, x, z) {
   if (pm && clip) playAction(pm, clip);
   if (items && Object.keys(items).length) {
     const at = it.idx !== undefined ? getNpc(s, it.idx, N) : null, nm = itName(app, it) || it.label;
-    openLootWindow(app, { title: it.kind === 'butcher' ? 'Dépouille · ' + nm : nm, sub: subOf(msg), items, x: at ? at.gridX : it.x, y: at ? at.gridY : it.y }, float);
+    openLootWindow(app, { title: it.kind === 'butcher' ? 'Dépouille · ' + nm : nm, sub: subOf(msg), items, x: at ? at.gridX : it.x, y: at ? at.gridY : it.y, live: it.kind === 'env' && /^(tree|rock|ore)$/.test(it.sub) }, float); // bois, pierre, minerai : au sol dès l'abattage
     return '';
   }
   if (msg && /^(\+|Coffre : )/.test(msg) && app.ctx.floatText) spawnFloatingText(app.ctx.floatText, 'xp', msg.replace(/^Coffre : /, '+ ').split(' (')[0].split(' — ')[0], x, 1.2, z);
@@ -174,7 +169,7 @@ export function stepInteractFx(app, dt, it) {
   const I = setup(app), s = app.state, ctx = app.ctx, p = getNpc(s, s.playerIdx, P);
   I.t += dt;
   if ((I.sync -= dt) <= 0) { I.sync = 0.5; syncProps(app, p); }
-  animProps(app, dt);
+  animProps(app, dt); stepGroundGfx(app, dt);
   for (let i = I.face.length - 1; i >= 0; i--) { const f = I.face[i]; f.m.rotation.y = lerpAng(f.m.rotation.y, yawTo(f.m, f.x, f.z), Math.min(1, dt * 10)); if ((f.t -= dt) <= 0) I.face.splice(i, 1); }
   stepLootWindow(app);
   const talking = stepDialog(app, dt);
@@ -188,7 +183,7 @@ export function stepInteractFx(app, dt, it) {
   const [x, y, z, h] = targetPos(app, I.it), pulse = 1 + Math.sin(I.t * 5) * 0.06, col = COL[I.it.kind] || 0xf0c060;
   for (const r of [I.ring, I.halo]) { r.position.x += (x - r.position.x) * Math.min(1, dt * 14); r.position.z += (z - r.position.z) * Math.min(1, dt * 14); r.position.y = y + 0.06; r.material.color.setHex(col); }
   I.ring.scale.setScalar(pulse); I.halo.material.opacity = 0.14 + Math.sin(I.t * 5) * 0.06;
-  const key = I.it.kind + (I.it.idx ?? I.it.sidx) + I.it.label;
+  const key = I.it.kind + (I.it.idx ?? I.it.sidx ?? I.it.x + ',' + I.it.y) + I.it.label + (I.it.sidx ? '' : I.it.name);
   if (I.tag && key !== I.key) { I.key = key; const nm = itName(app, I.it); I.tag.innerHTML = `<b>E</b><i>${ICON[I.it.sub] || ICON[I.it.kind] || ''}</i>${nm || I.it.label}`; } // étiquette = nom de l'objet ; le verbe est sur le bouton d'action (pas de doublon)
   if (I.tag) {
     _v.set(x, y + h, z).project(ctx.camera);

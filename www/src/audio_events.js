@@ -38,6 +38,7 @@ export function feedSoundEvents(app, ev, P) { // événements du cœur, après a
       case 'equip': if (mine) { P.playUi(equipSound(e.key)); k++; } break;
       case 'use': if (mine) { P.playUi(useSound(e.key)); k++; } else at(useSound(e.key), m, 0.7); break;
       case 'pickup': case 'camp_take': P.playUi('syn_pickup'); k++; break;
+      case 'put_down': if (mine) { P.playUi('syn_drop', 0.7); k++; } else cell('syn_drop', e, 0.6); break; // objet posé au sol (inventory.dropItem)
       case 'placed':
         if (e.kind === 'regrow') break;
         if (e.kind !== 'harvest') cell(/fire|torch|brazier|forge/.test(e.kind || '') ? 'syn_ignite' : 'syn_build', e);
