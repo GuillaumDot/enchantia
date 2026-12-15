@@ -6,8 +6,9 @@
 // (fractures, jour de guérison, attelles) et pros (2 bits par membre). État du combat : s.combat.down[idx] = tours restants.
 import { MATH_CAPS } from './data_world.js';
 import { WEAPON_MATRIX, BEAST_TRAITS } from './data_gear.js';
-import { getNpc, setNpc, nextItemUid } from './state.js';
+import { getNpc, setNpc } from './state.js';
 import { foes } from './relations.js';
+import { dropAt } from './ground.js';
 
 const C = MATH_CAPS, FL = C.FLAGS, N = {}, D = {}, O = {}, B0 = {};
 export const BODY = Object.freeze({ cut: 0.24, bone: 0.15, blunt: 0.1, daze: 0.16, dazeAp: 3, fallAp: 3, bleed: 0.05, boneDays: 6, splintDays: 3,
@@ -65,10 +66,8 @@ function disarm(s, t, limb) { // la main tombe : l'arme (ou le bouclier) avec el
   if (limb === 0 && g.off) { out.push(g.off); g.off = null; }
   for (const key of out) {
     s.events.push({ t: 'disarm', idx: t, key, tick: s.tick });
-    if ((e.inv && e.inv[key] > 0) || s.items.some((it) => it.owner === t && it.key === key) || s.structures.length > 240) continue; // le sien : il retourne au sac
-    const pile = s.structures.find((m) => m.kind === 'drop' && m.inv && !m.taken && m.x === n.gridX && m.y === n.gridY);
-    if (pile) pile.inv[key] = (pile.inv[key] | 0) + 1;
-    else s.structures.push({ uid: nextItemUid(s), kind: 'drop', key: 'pile', n: 1, inv: { [key]: 1 }, x: n.gridX, y: n.gridY, hp: 1, max: 1, dt: 0, broken: false });
+    if ((e.inv && e.inv[key] > 0) || s.items.some((it) => it.owner === t && it.key === key)) continue; // le sien : il retourne au sac
+    dropAt(s, n.gridX, n.gridY, { [key]: 1 }); // l'arme gît là où elle est tombée (ground.js)
   }
 }
 
