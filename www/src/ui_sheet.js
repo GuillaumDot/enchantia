@@ -34,8 +34,8 @@ const section = (parent, title, cls = '') => { const box = h('section', 'sh-box 
 function identity(col, s, idx, n) {
   const c1 = CLASSES[n.primaryDisc % CLASSES.length], c2 = CLASSES[n.secondaryDisc % CLASSES.length], box = h('section', 'sh-box sh-id', col);
   const face = h('div', 'sh-face', box); face.style.backgroundImage = `url(${uiUrl('portrait_01')})`; h('i', 'sh-lvl', face, String(n.level));
-  const t = h('div', 'sh-who', box); h('b', '', t, CLASS_FR[c1.key]);
-  h('small', '', t, `Niveau ${n.level} · ${DISC_FR[c1.disc]}` + (c2.key !== c1.key ? ` · initié ${CLASS_FR[c2.key].toLowerCase()}` : ''));
+  const e = s.ext[idx] || {}, t = h('div', 'sh-who', box); h('b', '', t, e.name || CLASS_FR[c1.key]); // nom et statut social choisis / gagnés (hero_start.js)
+  h('small', '', t, (e.status ? pretty(e.status) + ' · ' : '') + (e.name ? CLASS_FR[c1.key] + ' · ' : '') + `Niveau ${n.level} · ${DISC_FR[c1.disc]}` + (c2.key !== c1.key ? ` · initié ${CLASS_FR[c2.key].toLowerCase()}` : ''));
   bar(t, 'hp' + (n.hp < n.maxHp * 0.3 ? ' low' : ''), n.hp / Math.max(1, n.maxHp), `${n.hp} / ${n.maxHp} PV`);
   renderStatusRow(box, s, idx); // faction, réputation, statuts (icônes Bloc 5)
 }

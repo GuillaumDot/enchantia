@@ -20,7 +20,7 @@ const SRC = './src/';
 const CORE = ['state', 'biome', 'biome_feat', 'settle_feat', 'settle_camps', 'grid', 'data_world', 'data_gear', 'progression', 'combat', 'crafting', 'building', 'ecology', 'domain', 'explore', 'family', 'locations', 'life', 'settlement', 'settle_grid', 'settle_dress', 'settle_sites', 'town_life', 'town_solid', 'collide', 'crowd', 'road_marks'];
 const ALL = [...CORE, 'gfx_town', 'gfx_road_marks', 'gfx_feat', 'main', 'sim_worker', 'lan', 'save', 'native_bridge', 'render3d', 'anim3d', 'ui_hud', 'ui_menus', 'ui_views', 'bridge_pvp',
   'gfx_textures', 'gfx_materials', 'gfx_lighting', 'gfx_postfx', 'gfx_camera', 'gfx_cam_follow', 'gfx_title', 'gfx_props', 'asset_manifest', 'vfx3d', 'vfx_physics', 'vfx_text', 'fx_router', 'anim_blend', 'audio', 'gfx_perf', 'input_move', 'gameplay', 'npc_look', 'gfx_human', 'gfx_flora', 'gfx_flora_bake', 'gfx_atmos', 'audio_amb', 'human_rig', 'human_anim', 'combat_flow', 'ui_combat', 'combat_guard', 'gfx_fire', 'interact', 'interact_fx', 'ui_dialog', 'loco', 'inventory', 'ui_inventory', 'ui_icons', 'craft_book', 'ui_craft', 'npc_routine', 'npc_barks', 'npc_life', 'map_data', 'ui_map', 'ui_compass', 'ui_inv_doll', 'ui_inv_drag', 'interact_env', 'camp', 'loot', 'ui_loot', 'interact_npc', 'interact_beast', 'tap_pick', 'human_pose', 'beast_quad', 'threat', 'threat_fx', 'ui_attack', 'squad', 'ui_squad', 'npc_path', 'wild_life', 'signpost',
-  'herd', 'beast_still', 'rig_child', 'gfx_build', 'vfx_weather', 'ui_status', 'quest_fx', 'audio_loc', 'audio_weather', 'audio_fx', 'quest_data', 'quests', 'ui_quests', 'ui_icons_gear', 'ui_icons_goods', 'ui_sheet', 'beast_mood', 'eco_hunt', 'needs', 'npc_bonds', 'npc_react', 'life_fx', 'gfx_grade'];
+  'herd', 'beast_still', 'rig_child', 'gfx_build', 'vfx_weather', 'ui_status', 'quest_fx', 'audio_loc', 'audio_weather', 'audio_fx', 'quest_data', 'quests', 'ui_quests', 'ui_icons_gear', 'ui_icons_goods', 'ui_sheet', 'beast_mood', 'eco_hunt', 'needs', 'npc_bonds', 'npc_react', 'life_fx', 'gfx_grade', 'hero_start', 'ui_create'];
 const EXPORTS = {
   main: 'appState startGame resumeFromSleep pauseGpuForMenu', sim_worker: 'genMacroWorld stepOffscreenLod1',
   state: 'createWorldState getNpc setNpc dispatchIntent getRenderSnapshot drainSimEvents recordWeaponUse recordSpellUse createPrng hash2D nextItemUid NPC_STRIDE_64',
@@ -54,7 +54,7 @@ const EXPORTS = {
   gfx_materials: 'SURF_MAP GLOBAL_UNIFORMS SURF_KIND writeSurfCell commitSurfMap patchDarkDioramaMaterial createTerrainMaterial createWaterMaterial createContactShadowMaterial createXRaySilhouetteMaterial',
   gfx_lighting: 'ZONE_PROFILES createLighting setLightingTier updateWorldUniforms updateLighting',
   gfx_postfx: 'createPostFx',
-  gfx_grade: 'installGrade DETAIL',
+  gfx_grade: 'installGrade DETAIL', hero_start: 'HERO_OPTS STATUS_FR VAGRANT_KIT randomName cleanHero heroExt startKind pickStart nearestTown startLife', ui_create: 'openTitle',
   gfx_cam_follow: 'stepFollow clearTerrain',
   gfx_camera: 'ZOOM_TIERS createCameraRig consumeDrag setZoomTier recenterOn updateCamera fadeTransition trackTransitions',
   gfx_title: 'startTitleDiorama',
@@ -970,6 +970,35 @@ await test('Vie approfondie : tempérament des bêtes, chasse et fuite, besoins,
   BO.witness(s, 'slay_civil', 3, 3); BO.witness(s, 'slay_civil', 3, 3); assert(BK.pickBark({ role: 'farmer', tone: BO.toneOf(BO.opinionOf(s, v2)), h: 1 }).length > 3 && BO.toneOf(BO.opinionOf(s, v2)) === 'fear', 'la peur après un meurtre');
   assert(BK.pickBark.alarm('beast', 0) === 'Au loup ! Au loup !' && BK.pickBark.chat(1, 'rival').length === 2 && LF.deedText('slay_bandit', 2, 9).includes('brigand') && LF.deedText('slay_beast', 0, 6) === '', 'répliques');
   const sv = await M.save.saveLocalTlv(s), bk = await M.save.loadLocalTlv(sv.bytes); assert(bk.ext[v2].op === s.ext[v2].op && bk.ext[v1].gift === 1, 'opinion sauvegardée (format v21 inchangé)');
+});
+await test('Début du jeu : héros créé (nom, teint, pilosité), vagabond au strict minimum, départ sûr tiré par la graine en zone 1', async () => {
+  for (const m of ['hero_start', 'npc_look', 'inventory', 'interact', 'ui_menus', 'collide']) M[m] = M[m] || await import(SRC + m + '.js');
+  const H = M.hero_start, S = M.state, L = M.npc_look, { SETTLEMENTS, townCell } = M.settlement, { SITES } = M.settle_sites, { zoneAt } = M.biome, FL = M.data_world.MATH_CAPS.FLAGS;
+  const c = H.cleanHero({ name: '  <b>Aldric</b>  le   Très-Long Nom du Nord', sex: 0, skin: 99, hair: 'nope', hairCol: -4, beard: 'goatee' });
+  assert(c.name === 'bAldricb le Très' && c.skin === 5 && c.hair === 'short' && c.hairCol === 0 && c.beard === 'goatee', 'fiche nettoyée et bornée : ' + c.name);
+  assert(H.cleanHero({ sex: 1, beard: 'full' }).beard === 'none' && H.cleanHero({}, 3).name.length > 2 && H.cleanHero({}, 3).name === H.randomName(0, 3), 'femme sans barbe, nom par défaut');
+  const hero = { name: 'Guigui', sex: 0, skin: 4, hair: 'wild', hairCol: 5, beard: 'full' }, kinds = [0, 0, 0, 0];
+  for (let seed = 1; seed <= 12; seed++) {
+    const s = S.createWorldState(seed * 7919); M.collide.installCollide(s, M.grid.getCell);
+    const p = H.startLife(s, hero), n = S.getNpc(s, p), e = s.ext[p], x = n.gridX, y = n.gridY; kinds[s.start.kind]++;
+    assert(p === s.playerIdx && n.bitFlags & FL.PLAYER && n.level === 1 && n.copper === 5 && n.hp === n.maxHp && n.zone === 1, 'vagabond niveau 1, 5 cuivres');
+    assert(zoneAt(s.seed, x, y) === 1 && !townCell(x, y) && !s.blocked(x, y) && M.grid.checkClearance(s.grid, x, y, 3), `graine ${seed} : zone 1, hors les murs, case dégagée`);
+    assert(SETTLEMENTS.every((t) => !t.r || Math.hypot(t.x - x, t.y - y) > t.r + 3) && SITES.every((t) => !/bandit|ruin/.test(t.kind) || Math.hypot(t.x - x, t.y - y) > t.r + 30), 'ni dans un bourg ni près d\'un repaire'); assert(SETTLEMENTS.every((t) => t.zone === 1 || !t.r || Math.hypot(t.x - x, t.y - y) > t.r + 29), 'loin des bourgs des zones 2 à 4');
+    assert(e.name === 'Guigui' && e.status === 'vagabond' && H.STATUS_FR[e.status] === 'Vagabond' && e.kit === 2 && JSON.stringify(e.inv) === JSON.stringify(H.VAGRANT_KIT) && e.gear.weapon === 'dagger_bronze' && !e.gear.armor, 'strict minimum');
+    assert(!M.inventory.grantStarterKit(s, p) && !e.inv.sword_iron && M.interact.seedStarterLoot(s) === 0 && !s.structures.some((m) => m.kind === 'chest' || m.kind === 'campfire'), 'ni trousseau, ni coffre, ni feu offerts');
+    const k = L.deriveNpcLook(n, e); assert(k.skin === H.HERO_OPTS.skin[4] && k.hair.style === 'wild' && k.hair.color === H.HERO_OPTS.hairCol[5] && k.beard === 'full' && k.over === 'rags' && k.sex === 0, 'teint et pilosité sur le modèle, hardes');
+    assert(/Vous vous éveillez/.test(s.settings.hint) && H.nearestTown(x, y).name.length > 2, 'premier repère : ' + s.settings.hint);
+    const again = S.createWorldState(seed * 7919); M.collide.installCollide(again, M.grid.getCell); const q = H.pickStart(again); assert(q.x === x && q.y === y, 'même graine, même départ');
+    if (seed === 1) {
+      e.gear.armor = 'gambeson_wood'; assert(L.deriveNpcLook(n, e).over !== 'rags', 'une armure remplace les hardes'); e.gear.armor = null;
+      assert(M.ui_menus.openWindow.heroName(n, s) === 'Guigui' && M.ui_menus.openWindow.heroName(n, null).length > 2, 'nom du héros au HUD');
+      const sv = await M.save.saveLocalTlv(s), bk = await M.save.loadLocalTlv(sv.bytes), b = bk.ext[bk.playerIdx];
+      assert(b.name === 'Guigui' && b.status === 'vagabond' && b.look.skin === e.look.skin && b.look.beard === 'full' && b.sex === 0 && bk.settings.hint === s.settings.hint, 'héros repris tel quel (sauvegarde v21)');
+    }
+  }
+  assert(kinds[0] === 0 && kinds[1] === 0 && kinds[2] > 0 && kinds[3] > 0, 'toujours au bord d\'un chemin ou en lisière d\'un bourg : ' + kinds);
+  const f = H.heroExt({ sex: 1, hair: 'bun', hairCol: 8, skin: 0 }), fl = L.deriveNpcLook({ entityId: 1, bitFlags: 2, faction: 0 }, { ...f, gear: { weapon: 'fists', armor: null } });
+  assert(fl.sex === 1 && fl.hair.style === 'bun' && fl.beard === 'none' && fl.skin === H.HERO_OPTS.skin[0], 'corps féminin');
 });
 const ok = results.filter((r) => r[0]).length;
 const lines = results.map((r) => (r[0] ? '✅ ' : '❌ ') + r[1] + (r[2] ? '\n   ' + r[2] : ''));

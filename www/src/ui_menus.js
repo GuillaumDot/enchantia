@@ -53,7 +53,7 @@ export function openWindow(app, name, tab = 0) {
   return w;
 }
 
-openWindow.heroName = classFr; // nom affiché du héros (HUD) : sa classe en français
+openWindow.heroName = (n, s) => { const e = s && s.ext[s.playerIdx]; return (e && e.name) || classFr(n); }; // nom choisi à la création, sinon la classe (héritier, anciennes sauvegardes)
 
 export function renderCharacterSheet(el, s, idx) { return renderSheet(el, { state: s }, null, idx); } // fiche complète : ui_sheet.js
 
