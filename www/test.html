@@ -133,6 +133,12 @@ const results = [];
     ui_alchemy: 'renderAlchemy renderCircle',
     progress_fx: 'progressText feedProgressFx' }); }
 // <<< progression
+// >>> origine et propriétaire (owner, origin, outfit) : listes ajoutées à part, pour ne pas heurter les lignes partagées
+{ const P = ['owner'];
+  CORE.push(...P); ALL.push(...P);
+  Object.assign(EXPORTS, {
+    owner: 'RENT placeAt residents ownerOf keepersOf leaseOf rentOut giveBack stepLeasesDay' }); }
+// <<< origine et propriétaire
 const assert = (c, m) => { if (!c) throw new Error(m || 'assertion'); };
 async function test(name, fn) { try { await fn(); results.push([true, name]); } catch (e) { results.push([false, name, e && (e.stack || e.message) || String(e)]); } }
 const src = (m) => (globalThis.__readSrc ? globalThis.__readSrc(m) : fetch(SRC + m + '.js').then((r) => r.text()));
