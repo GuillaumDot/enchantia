@@ -44,7 +44,7 @@ function gatesOf(t, P, links, all) { // une porte par côté : la route vise la 
 
 function walls(t, P, G, pal) { // courtine (pierre ou palissade), tours d'angle, porte entre deux tours ; cases WALL sauf dans l'ouverture
   const open = (x, y) => G.some((g) => Math.hypot(x - g.lx, y - g.ly) < 1.25);
-  octo(P.W, P.c, 0.34, (x, y) => { if (!open(x, y)) put(t.x + x, t.y + y, TC.WALL); });
+  octo(P.W, P.c, 0.34, (x, y) => put(t.x + x, t.y + y, open(x, y) ? TC.GATE : TC.WALL)); // ouverture = cases GATE : herse du portail (interiors.js, doors.js)
   octo(P.W, P.c, pal ? 1 : 2, (x, y, an, len, v) => {
     if (v) t.walls.push({ x: t.x + v[0], y: t.y + v[1], rot: -an - Math.PI / 2, k: 'tower', a: an });
     if (!G.some((g) => Math.hypot(x - g.lx, y - g.ly) < (pal ? 1.4 : 1.9))) t.walls.push({ x: t.x + x, y: t.y + y, rot: -an - Math.PI / 2, k: pal ? 'pal' : 'wall', a: an, sx: len * 1.03 }); // pieu 2 m = 1 case, courtine 4 m = 2 cases

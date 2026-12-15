@@ -51,7 +51,7 @@ export function stepLocomotion(mesh, tx, tz, dt, hmap) {
   let nx = p.x + mv.vx * dt, nz = p.z + mv.vz * dt;
   if ((tx - nx) * dx + (tz - nz) * dz <= 0) { nx = tx; nz = tz; mv.vx = mv.vz = 0; } // arrivé : jamais de dépassement
   p.x = nx; p.z = nz;
-  if (hmap) p.y = groundSmooth(hmap, p.x, p.z);
+  if (hmap) p.y = groundSmooth(hmap, p.x, p.z) + (u.lift || 0); // lift : couché sur un lit (gfx_interior)
   const sp = Math.hypot(mv.vx, mv.vz);
   if (sp > 0.25 && !u.faceLock) mv.yaw = Math.atan2(mv.vx, mv.vz);
   const dy = wrap(mv.yaw - mesh.rotation.y), turn = dy * Math.min(1, dt * TURN);

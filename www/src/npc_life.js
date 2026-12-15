@@ -96,7 +96,8 @@ export function updateNpcLife(ctx, s, p, dt) {
     if (!mesh) continue;
     const u = mesh.userData, dx = px - mesh.position.x, dz = pz - mesh.position.z, d2 = dx * dx + dz * dz;
     const ins = !!(s.rt && s.rt[i] && s.rt[i].in && !(n.bitFlags & FL.COMBAT)); // rentré chez lui : il franchit le seuil (0,7 s) puis disparaît (render3d)
-    u.inT = ins ? (u.inT || 0) + dt : 0; u.hide = ins && (!u.out || u.inT > 0.7); if (!ins) u.out = true;
+    u.inT = ins ? (u.inT || 0) + dt : 0; u.hide = ins && (!u.out || u.inT > 0.7) && !(ctx.roomShow && ctx.roomShow(n.gridX, n.gridY, u)); // sauf dans la maison ouverte (gfx_interior)
+    if (!ins) u.out = true;
     if (!u.hide && !u.beast && u.faction && n.bitFlags & FL.ALIVE) { u.d2 = d2; L.hum.push(u); } // budget d'humains dessinés
     if (!mesh.visible || u.hide || !u.faction) continue;
     if (d2 > 900) { u.gaze = null; u.near = false; continue; }

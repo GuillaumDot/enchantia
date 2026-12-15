@@ -3,6 +3,8 @@
 // le long d'un obstacle (on ne frôle plus un coin de mur). Les recrues / bêtes apprivoisées s'effacent devant le héros
 // (échange de place), un villageois bousculé fait un pas de côté ; chemin A* pour le déplacement au tap.
 import { MATH_CAPS } from './data_world.js';
+import { roomBlock } from './doors.js';
+import { roomAt } from './interiors.js';
 
 const FL = MATH_CAPS.FLAGS, ST = 64, OCC = 1 << 20;
 const SOFT_ST = { drop: 1, trap: 1, marker: 1, roof: 1 }; // structures traversables (objets au sol, pièges, toits)
@@ -15,6 +17,9 @@ export function solidAt(s, x, y) {
   const sidx = v >>> 24, st = sidx && (v >> 20) & 3 && s.structures ? s.structures[sidx - 1] : null;
   return !!(st && !st.broken && !SOFT_ST[st.kind] && !(st.kind === 'door_wood' && st.open));
 }
+
+// Décor vu depuis la case (x0, y0) : dans une maison les murs ne se passent qu'à la porte, les meubles bloquent (doors.js).
+function hit(s, x0, y0, x, y, self, plan) { const r = roomBlock(s, x0, y0, x, y, self, plan); return r === 1 || (r === 0 && solidAt(s, x, y)); }
 
 function mateOf(s, j) { const e = s.ext && s.ext[j]; return !!(e && (e.follow || e.tamed)); }
 
@@ -30,10 +35,10 @@ export function occupantAt(s, x, y, self = -1) {
 
 // s.blocked(x, y, self) : avec self, ajoute les êtres et l'interdiction de couper un coin depuis la case de self.
 export function blockedAt(s, x, y, self) {
-  if (solidAt(s, x, y)) return true;
-  if (!(self >= 0) || self >= s.npcCount) return false;
+  if (!(self >= 0) || self >= s.npcCount) return solidAt(s, x, y);
   const b = self * ST, x0 = s.dv.getInt16(b + 4, true), y0 = s.dv.getInt16(b + 6, true);
-  if (Math.abs(x - x0) === 1 && Math.abs(y - y0) === 1 && (solidAt(s, x0, y) || solidAt(s, x, y0))) return true;
+  if (hit(s, x0, y0, x, y, self)) return true;
+  if (Math.abs(x - x0) === 1 && Math.abs(y - y0) === 1 && (hit(s, x0, y0, x0, y, self) || hit(s, x0, y0, x, y0, self))) return true;
   const o = occupantAt(s, x, y, self); if (o < 0) return false;
   return !(self === s.playerIdx && mateOf(s, o)); // le héros passe : la recrue prend sa place (swapAfterStep)
 }
@@ -48,6 +53,10 @@ export function installCollide(s, getCell) {
 export function swapAfterStep(s, idx, ox, oy) {
   const b = idx * ST, x = s.dv.getInt16(b + 4, true), y = s.dv.getInt16(b + 6, true), o = occupantAt(s, x, y, idx);
   if (o < 0 || !mateOf(s, o)) return false;
+  if (roomAt(ox, oy) && !roomAt(x, y)) { // le héros sort d'une maison : la recrue du seuil s'écarte, elle n'entre pas
+    for (const [dx, dy] of D8) if (!blockedAt(s, x + dx, y + dy, o)) { ox = x + dx; oy = y + dy; break; }
+    if (roomAt(ox, oy)) return false;
+  }
   s.dv.setInt16(o * ST + 4, ox, true); s.dv.setInt16(o * ST + 6, oy, true); return true;
 }
 
@@ -72,6 +81,7 @@ const D8 = [[1, 0], [-1, 0], [0, 1], [0, -1], [1, 1], [-1, 1], [1, -1], [-1, -1]
 // rayon R, 2500 nœuds max. Si le but est solide ou hors d'atteinte : chemin vers la case atteignable la plus proche.
 export function pathTo(s, x0, y0, gx, gy, R = 40) {
   if (x0 === gx && y0 === gy) return [];
+  const me = s.playerIdx; // trajet du héros : les portes de maison sont franchissables (elles s'ouvrent en les poussant)
   const W = 2 * R + 1, key = (x, y) => (x - x0 + R) * W + (y - y0 + R), from = new Map(), g = new Map();
   const heap = [], push = (n) => { heap.push(n); let i = heap.length - 1; while (i) { const p = (i - 1) >> 1; if (heap[p][0] <= n[0]) break; heap[i] = heap[p]; i = p; } heap[i] = n; };
   const pop = () => { const top = heap[0], last = heap.pop(); if (heap.length) { let i = 0; for (;;) { let c = 2 * i + 1; if (c >= heap.length) break; if (c + 1 < heap.length && heap[c + 1][0] < heap[c][0]) c++; if (heap[c][0] >= last[0]) break; heap[i] = heap[c]; i = c; } heap[i] = last; } return top; };
@@ -83,7 +93,7 @@ export function pathTo(s, x0, y0, gx, gy, R = 40) {
     if (h < bh) { bh = h; best = k; } if (!h) break;
     for (const [dx, dy] of D8) {
       const nx = x + dx, ny = y + dy; if (Math.abs(nx - x0) > R || Math.abs(ny - y0) > R) continue;
-      if (solidAt(s, nx, ny) || (dx && dy && (solidAt(s, x + dx, y) || solidAt(s, x, y + dy)))) continue;
+      if (hit(s, x, y, nx, ny, me, 1) || (dx && dy && (hit(s, x, y, x + dx, y, me, 1) || hit(s, x, y, x, y + dy, me, 1)))) continue;
       const nk = key(nx, ny), c = gc + (dx && dy ? 1.414 : 1); if (g.has(nk) && g.get(nk) <= c) continue;
       g.set(nk, c); from.set(nk, k); push([c + hh(nx, ny), nx, ny]);
     }

@@ -3,6 +3,7 @@
 // Les .glb sont « cuits » (gfx_flora_bake.js) et remplacent le repli dès leur arrivée. Calques à cartes (Bloc 4) : 2 InstancedMesh,
 // tronc opaque fixe + cartes de feuilles (atlas veg_leaf_atlas, alphaTest, double face, vent).
 import * as THREE from '../vendor/three.module.min.js';
+import { roomAt } from './interiors.js';
 import { patchDarkDioramaMaterial, GLOBAL_UNIFORMS } from './gfx_materials.js';
 import { getAssetSync, getInstancedSource } from './asset_manifest.js';
 import { bake, proc, floraMaterial, loadCards } from './gfx_flora_bake.js';
@@ -78,7 +79,7 @@ function put(ctx, layer, x, y, gy, k, sx, sy, sz, ox, oz, tint) {
 export function addFloraCell(ctx, seed, x, y, v, top) {
   const surf = v & 15, cover = (v >> 10) & 3, b = sampleBiome(seed, x, y, S), bi = b.b;
   ctx.floraKind = -1;
-  if (surf === 4) return 0;
+  if (surf === 4 || ((v >> 20) & 1 && roomAt(x, y))) return 0; // eau ; sol d'une maison visitable : ni herbe ni relief (gfx_interior)
   const rel = surf === 2 || surf === 9 ? 0 : (b.r - 0.5) * 0.3, gy = top + rel, tier = ctx.tier | 0, winter = GLOBAL_UNIFORMS.uWinterFactor.value > 0.45;
   const ft = featAt(seed, x, y), fc = ft ? featCode(ft, x, y, featAt.d) : 0, fk = ft ? ft.k : 0; // curiosité naturelle (biome_feat.js)
   if (surf === 0) ctx.floraKind = fc === FC.ASH ? 4 : fk === FEAT.GROVE || fk === FEAT.STONES ? 3 : (bi === BIOME.DEEPWOOD && b.r > 0.55) || ((bi === BIOME.MARSH || bi === BIOME.BOG) && b.r > 0.6) ? 3 : bi === BIOME.HEATH ? (b.r < 0.35 ? 1 : 9) // cendre / mousse / boue / herbe sèche
