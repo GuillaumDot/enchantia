@@ -108,6 +108,22 @@ export function placeCampfire(s, idx, dir) {
   return { ok: false, text: 'Pas de place libre pour le feu ici.' };
 }
 
+// Pose n'importe quel module de construction du sac (mur, toit, porte, meuble…) sur la case devant soi, sinon une case voisine libre.
+placeCampfire.any = (s, idx, key, dir) => {
+  if (key === 'campfire') return placeCampfire(s, idx, dir);
+  if (s.combat) return { ok: false, text: 'Pas le moment !' };
+  const p = getNpc(s, idx, N), ring = [[1, 0], [0, 1], [-1, 0], [0, -1], [1, 1], [-1, 1], [1, -1], [-1, -1]];
+  if (dir && (dir[0] || dir[1])) ring.unshift([Math.sign(dir[0]), Math.sign(dir[1])]);
+  for (const [dx, dy] of ring) {
+    const x = p.gridX + dx, y = p.gridY + dy;
+    if (key !== 'roof' && !freeAt(s, x, y)) continue;
+    const r = placeModule(s, idx, key, x, y);
+    if (r.ok) return { ok: true, text: 'Posé.', x, y, sidx: r.sidx };
+    if (r.reason === 'missing' || r.reason === 'cap') return { ok: false, text: r.reason === 'cap' ? 'Trop de constructions.' : 'Plus rien à poser.' };
+  }
+  return { ok: false, text: 'Pas de place libre ici.' };
+};
+
 // Exécute une option du feu ; { ok, text, clip?, sleep?, resync? }.
 export function campAct(s, idx, it, opt) {
   const st = it && it.sidx ? s.structures[it.sidx - 1] : null;

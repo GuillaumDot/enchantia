@@ -13,7 +13,7 @@ import { faceToward } from './loco.js';
 import { fireMenu } from './interact_env.js';
 import { fadeTransition } from './gfx_camera.js';
 import { gainLoot } from './loot.js';
-import { openLootWindow, stepLootWindow } from './ui_loot.js';
+import { openLootWindow, stepLootWindow } from './ui_loot.js'; import { beastName } from './herd.js'; import { BUILT } from './gfx_build.js';
 
 const N = {}, P = {}, PROP = { chest: 'int_chest', door_wood: 'prop_door_wood' }, FAR = 22;
 const COL = { attack: 0xff5a3a, butcher: 0xd08a5a, talk: 0x8ec8ff, pickup: 0x9be07a, chest: 0xf0c060, door: 0xf0c060, rest: 0xffa040, search: 0xf0c060, env: 0x9be07a, beast: 0xc8a0ff, sign: 0xe8d8a8 };
@@ -33,7 +33,7 @@ function setup(app) {
   const ctx = app.ctx, s = app.state;
   const mk = (r0, r1, o) => { const m = new THREE.Mesh(new THREE.RingGeometry(r0, r1, 40).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ color: 0xf0c060, transparent: true, opacity: o, depthWrite: false, blending: THREE.AdditiveBlending })); m.renderOrder = 6; m.visible = false; ctx.scene.add(m); return m; };
   const I = app.ia = { props: new Map(), ring: mk(0.62, 0.78, 0.8), halo: mk(0.2, 0.62, 0.18), t: 0, sync: 0, face: [], key: '', tag: null, it: null };
-  ctx.structSkip = (sidx) => { const st = app.state.structures[sidx - 1]; return !!(st && PROP[st.kind] && !st.broken); }; // plus de cubes : vrais props
+  ctx.structSkip = (sidx) => { const st = app.state.structures[sidx - 1]; return !!(st && (PROP[st.kind] || BUILT[st.kind]) && !st.broken); }; // plus de cubes : vrais props
   if (seedStarterLoot(s)) ctx.needsResync = true;
   if (typeof document !== 'undefined') {
     const st = document.createElement('style'); st.textContent = CSS; document.head.appendChild(st);
@@ -101,7 +101,7 @@ function itName(app, it) {
   if (it.name) return it.name;
   if (it.idx === undefined) return '';
   const s = app.state, n = getNpc(s, it.idx, N);
-  if (n.bitFlags & 256 || n.bitFlags & 32768) return ['Loup', 'Sanglier', 'Ours', 'Cerf'][n.beastVar & 3];
+  if (n.bitFlags & 256 || n.bitFlags & 32768) return beastName(n, s.ext[it.idx]);
   return it.kind === 'talk' ? `${openDialog.nameOf(n, s.ext[it.idx])} · ${openDialog.roleFr(s, it.idx)}` : openDialog.roleFr(s, it.idx);
 }
 

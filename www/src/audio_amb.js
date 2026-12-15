@@ -11,7 +11,7 @@ const EVENTS = [
 ];
 const S = { t: 0, seed: 0x51ed, next: new Float32Array(EVENTS.length), fireT: 0 };
 const LOOPS = [['bird', 'amb_birds_day'], ['crickets', 'amb_crickets_night'], ['frog', 'amb_frogs']]; // [évènement, fichier boucle 29 s]
-const SHOTS = { owl: 'amb_owl', wolf: 'amb_wolf_howl' }; // évènement -> one-shot fichier (variantes 1..4)
+const SHOTS = { owl: 'amb_owl', wolf: 'amb_wolf_howl', crow: 'beast_crow' }; // évènement -> one-shot fichier (variantes 1..4)
 const L = LOOPS.map(([key]) => ({ ev: EVENTS.find((e) => e[0] === key), s: null, g: null, on: false }));
 
 function active(ev, bit, hour, night, wet) { // mêmes règles zone / heure / météo pour la synthèse et les boucles

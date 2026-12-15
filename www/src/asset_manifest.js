@@ -4,6 +4,7 @@ import { GLTFLoader } from '../vendor/GLTFLoader.js';
 import { patchDarkDioramaMaterial } from './gfx_materials.js';
 import { buildFallbackAsset } from './gfx_props.js';
 import { rigBeastGlb } from './beast_quad.js';
+import { patchSegWave, stillDriver } from './beast_still.js';
 import { placeTowns } from './gfx_town.js';
 
 const E = (src, cat, zone = 0, extra = {}) => Object.freeze({ src, cat, zone, ...extra });
@@ -38,6 +39,14 @@ export const ASSET_MANIFEST = Object.freeze({
   campfire_01: E('custom', 'set', 1, { light: true }), torch_wall: E('custom', 'set', 0, { light: true }), haystack: E('custom', 'set', 1), woodpile: E('custom', 'set', 1),
   laundry_line: E('custom', 'set', 1), signpost: E('custom', 'set', 1), shrine_z1: E('custom', 'set', 1), mushroom_cluster_01: E('custom', 'set', 2), log_fallen_01: E('custom', 'set', 2),
   stilt_hut: E('custom', 'building', 3, { roof: true }), dead_tree_swamp: E('custom', 'set', 3), statue_broken: E('custom', 'set', 4), brazier_ruin: E('custom', 'set', 4, { light: true }),
+  // Bloc 5 : bâtiments dédiés (toit escamotable), construction joueur, kit intérieur, cultures, filons, bétail, créatures, cadavres
+  ...Object.fromEntries(['temple', 'barracks', 'stable', 'baths', 'forge'].map((k) => ['bldg_' + k, E('custom', 'building', 0, { roof: true, light: k === 'forge' || k === 'baths' })])),
+  bldg_mill: E('custom', 'building', 0, { roof: true, pivot: 'Pivot_Sails' }), bldg_dock: E('custom', 'set'), cave_entrance: E('custom', 'set'), boat_barque: E('custom', 'set', 0, { pivot: 'Pivot_OarL' }),
+  wall_wood: E('custom', 'interactive'), wall_stone: E('custom', 'interactive'), roof: E('custom', 'interactive'), forge_master: E('custom', 'interactive', 0, { light: true }), mill: E('custom', 'interactive', 0, { pivot: 'Pivot_Stone' }),
+  int_candelabra: E('custom', 'interactive', 0, { light: true }), int_alchemy_table: E('custom', 'interactive', 0, { light: true }),
+  ...Object.fromEntries(['int_chair_wood', 'int_bookshelf', 'int_rug', 'int_cupboard'].map((k) => [k, E('custom', 'interactive')])),
+  ...Object.fromEntries(['crop_stage1', 'crop_stage2', 'crop_stage3', 'corpse_stage1', 'corpse_stage2', 'corpse_stage3', 'ore_copper', 'ore_iron', 'ore_silver', 'ore_gold', 'ore_coal', 'ore_starsteel'].map((k) => [k, E('custom', 'set')])),
+  ...Object.fromEntries(['chicken', 'goat', 'sheep', 'pig', 'cow', 'wyrm', 'eel'].map((k) => ['beast_' + k, E('custom', 'beast')])),
   ...Object.fromEntries(['tree_oak_01', 'tree_oak_02', 'tree_oak_03', 'tree_birch_01', 'tree_willow_01', 'bush_01', 'bush_02', 'bush_03', 'fern_01', 'grass_clump_01', 'grass_clump_02'].map((k) => [k, E('custom', 'flora')])),
   ...Object.fromEntries(['m', 'f', 'm_lod1', 'f_lod1'].map((k) => ['human_base_' + k, E('custom', 'human')])),
   ...Object.fromEntries(HM_PIECES.flatMap((k) => [['hm_' + k, E('custom', 'piece')], ['hm_' + k + '_lod1', E('custom', 'piece', 0, { lod: 1 })]]))
@@ -141,9 +150,10 @@ export function upgradeBeast(mesh, kind) { // .glb Grok à la place du mesh proc
   const key = 'beast_' + kind; if (!ASSET_MANIFEST[key]) return Promise.resolve(false);
   return loadAsset(key).then((a) => {
     const body = mesh.getObjectByName('Body'); if (!a || !body) return false;
-    const q = rigBeastGlb(a, kind); // .glb statique -> découpé et skinné (beast_quad.js) ; forme non reconnue : posé tel quel
+    const still = /^(chicken|wyrm|eel)$/.test(kind), q = still ? null : rigBeastGlb(a, kind); // .glb statique -> découpé et skinné (beast_quad.js) ; bipède / serpent : pilote rigide (beast_still.js)
     for (const c of body.children) if (c.isMesh) c.visible = false; else if (/^Pivot_/.test(c.name)) { c.name = 'Proc' + c.name; c.visible = false; }
     const g = q ? q.group : a; g.name = 'GlbBeast'; body.add(g); mesh.userData.piv = null; mesh.userData.parts = null;
+    if (still) mesh.userData.rig = stillDriver(patchSegWave(g, kind), kind);
     if (q) { const old = mesh.userData.rig; mesh.userData.rig = q.driver; if (old) for (const k of ['act', 'actT', 'lie', 'sleep', 'graze', 'dead', 'side', 'ph']) q.driver[k] = old[k]; } // reprend la pose du repli
     return true;
   });

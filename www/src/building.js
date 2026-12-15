@@ -9,7 +9,11 @@ const MOD = {
   door_wood: { hp: 80, dt: 3, burn: true, block: true, cover: 2, door: true }, roof: { hp: 60, dt: 2, burn: true, roof: true },
   bed: { hp: 40, dt: 1, burn: true, furniture: true }, table: { hp: 40, dt: 1, burn: true, furniture: true, cover: 1 },
   chest: { hp: 60, dt: 2, burn: true, furniture: true }, forge_master: { hp: 400, dt: 12, burn: false, block: true, rebuild: true },
-  mill: { hp: 260, dt: 6, burn: true, block: true, rebuild: true }, campfire: { hp: 20, dt: 0, burn: false, light: true }
+  mill: { hp: 260, dt: 6, burn: true, block: true, rebuild: true }, campfire: { hp: 20, dt: 0, burn: false, light: true },
+  // kit intérieur Bloc 5 (modèles int_*, gfx_build.js)
+  chair: { hp: 25, dt: 0, burn: true, furniture: true }, rug: { hp: 10, dt: 0, burn: true, furniture: true }, candelabra: { hp: 30, dt: 2, burn: false, furniture: true },
+  bookshelf: { hp: 60, dt: 1, burn: true, furniture: true, block: true, cover: 2 }, cupboard: { hp: 60, dt: 1, burn: true, furniture: true, block: true, cover: 2 },
+  alchemy_table: { hp: 50, dt: 1, burn: true, furniture: true, cover: 1 }
 };
 const FLAG_OCC = 1 << 20, FLAG_INT = 1 << 21, FLAG_INTERIOR = 1 << 23;
 const ext = (s, i) => s.ext[i] || (s.ext[i] = { perks: [], traits: [], inv: {}, gear: { weapon: 'fists', armor: null }, spells: {}, points: 0 });
@@ -80,6 +84,7 @@ function triggerTraps(s, victimIdx) {
   return null;
 }
 placeTrap.trigger = triggerTraps;
+placeModule.kinds = MOD; // inventory.js : tout module en sac se pose devant soi
 
 export function damageModule(s, uid, dmg, fire = false) {
   const st = s.structures.find((m) => m.uid === uid);

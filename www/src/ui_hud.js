@@ -9,7 +9,7 @@ const ORDERS = ['Suivre', 'Tenir', 'Attaquer', 'Repli'], ORDER_ICON = ['flank', 
 const POSTURES = ['Debout', 'Accroupi', 'Couché'], POSTURE_ICON = ['icon_wait_v2', 'icon_wait_v3', 'ui_status_prone'];
 const PARTS = ['Torse', 'Tête', 'Bras G', 'Bras D', 'Jambe G', 'Jambe D'], PART_ICON = ['torso', 'head', 'arm', 'arm', 'leg', 'leg'];
 const MENU = [['map', 'Carte', 'icon_map_v3'], ['craft', 'Atelier', 'icon_craft'], ['book', 'Livre', 'icon_book']]; // tiroir « Menu » ; Sac reste visible
-const NEEDS = [['hunger', 'Faim', '🍖'], ['thirst', 'Soif', '💧'], ['cold', 'Froid', '❄'], ['fatigue', 'Fatigue', '☾']];
+const NEEDS = [['hunger', 'Faim'], ['thirst', 'Soif'], ['cold', 'Froid'], ['fatigue', 'Fatigue']]; // icônes ui_need_<clé>.webp
 const ico = (name) => `url(./ui/${name}.webp)`;
 const iconBtn = (parent, cls, icon, label) => { const b = el('button', 'hud-ib ' + cls, parent); b.style.setProperty('--ico', ico(icon)); if (label) el('span', 'hud-ib-l', b, label); b.setAttribute('aria-label', label || cls); return b; };
 
@@ -32,7 +32,7 @@ export function initHud(root, h = {}) {
   hud.level = el('span', 'pp-lvl', hero, '1');
   const st = el('span', 'pp-st', hero.children[1]); hud.stamina = el('b', '', st);
   hud.needs = el('span', 'pp-needs', hero.children[1]);
-  hud.needIcons = NEEDS.map(([, label, g]) => { const n = el('i', '', hud.needs, g); n.title = label; return n; });
+  hud.needIcons = NEEDS.map(([k, label]) => { const n = el('i', '', hud.needs); n.style.setProperty('--img', ico('ui_need_' + k)); n.title = label; return n; });
   // Haut-centre : bandeau boussole, bruit, horloge ; indice dessous.
   const top = el('div', 'hud-top', root);
   hud.cmp = initCompass(top); hud.compass = hud.cmp.box; // bandeau : cap caméra + objectif + lieux proches

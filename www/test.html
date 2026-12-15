@@ -19,7 +19,8 @@ globalThis.__ENCHANTIA_TEST__ = true;
 const SRC = './src/';
 const CORE = ['state', 'biome', 'grid', 'data_world', 'data_gear', 'progression', 'combat', 'crafting', 'building', 'ecology', 'domain', 'explore', 'family', 'locations', 'life', 'settlement', 'settle_grid', 'settle_dress', 'settle_sites', 'town_life', 'town_solid', 'collide', 'crowd', 'road_marks'];
 const ALL = [...CORE, 'gfx_town', 'gfx_road_marks', 'main', 'sim_worker', 'lan', 'save', 'native_bridge', 'render3d', 'anim3d', 'ui_hud', 'ui_menus', 'ui_views', 'bridge_pvp',
-  'gfx_textures', 'gfx_materials', 'gfx_lighting', 'gfx_postfx', 'gfx_camera', 'gfx_cam_follow', 'gfx_title', 'gfx_props', 'asset_manifest', 'vfx3d', 'vfx_physics', 'vfx_text', 'fx_router', 'anim_blend', 'audio', 'gfx_perf', 'input_move', 'gameplay', 'npc_look', 'gfx_human', 'gfx_flora', 'gfx_flora_bake', 'gfx_atmos', 'audio_amb', 'human_rig', 'human_anim', 'combat_flow', 'ui_combat', 'combat_guard', 'gfx_fire', 'interact', 'interact_fx', 'ui_dialog', 'loco', 'inventory', 'ui_inventory', 'ui_icons', 'craft_book', 'ui_craft', 'npc_routine', 'npc_barks', 'npc_life', 'map_data', 'ui_map', 'ui_compass', 'ui_inv_doll', 'ui_inv_drag', 'interact_env', 'camp', 'loot', 'ui_loot', 'interact_npc', 'interact_beast', 'tap_pick', 'human_pose', 'beast_quad', 'threat', 'threat_fx', 'ui_attack', 'squad', 'ui_squad', 'npc_path', 'wild_life', 'signpost'];
+  'gfx_textures', 'gfx_materials', 'gfx_lighting', 'gfx_postfx', 'gfx_camera', 'gfx_cam_follow', 'gfx_title', 'gfx_props', 'asset_manifest', 'vfx3d', 'vfx_physics', 'vfx_text', 'fx_router', 'anim_blend', 'audio', 'gfx_perf', 'input_move', 'gameplay', 'npc_look', 'gfx_human', 'gfx_flora', 'gfx_flora_bake', 'gfx_atmos', 'audio_amb', 'human_rig', 'human_anim', 'combat_flow', 'ui_combat', 'combat_guard', 'gfx_fire', 'interact', 'interact_fx', 'ui_dialog', 'loco', 'inventory', 'ui_inventory', 'ui_icons', 'craft_book', 'ui_craft', 'npc_routine', 'npc_barks', 'npc_life', 'map_data', 'ui_map', 'ui_compass', 'ui_inv_doll', 'ui_inv_drag', 'interact_env', 'camp', 'loot', 'ui_loot', 'interact_npc', 'interact_beast', 'tap_pick', 'human_pose', 'beast_quad', 'threat', 'threat_fx', 'ui_attack', 'squad', 'ui_squad', 'npc_path', 'wild_life', 'signpost',
+  'herd', 'beast_still', 'rig_child', 'gfx_build', 'vfx_weather', 'ui_status', 'quest_fx', 'audio_loc', 'audio_weather', 'audio_fx'];
 const EXPORTS = {
   main: 'appState startGame resumeFromSleep pauseGpuForMenu', sim_worker: 'genMacroWorld stepOffscreenLod1',
   state: 'createWorldState getNpc setNpc dispatchIntent getRenderSnapshot drainSimEvents recordWeaponUse recordSpellUse createPrng hash2D nextItemUid NPC_STRIDE_64',
@@ -64,7 +65,7 @@ const EXPORTS = {
   vfx_text: 'createFloatingTexts spawnFloatingText stepFloatingTexts',
   fx_router: 'setFxHooks routeFxEvents routeSpell',
   anim_blend: 'DEFAULT_CLIPS ANIM_HOOKS hasClip loadAnimClips createAnimState setClip evalPose stepSpring',
-  audio: 'unlock playAt playUi playSurfaceFootstep setIndoorMuffle setCombatMusic updateListener wireGameAudio',
+  audio: 'unlock playAt playUi playSurfaceFootstep setIndoorMuffle setCombatMusic updateListener wireGameAudio playVariant',
   gfx_perf: 'createPerfMonitor stepPerf', input_move: 'initMoveInput stepMoveInput stickToGrid', loco: 'LOCO strideK groundSmooth stepLocomotion faceToward',
   gameplay: 'SIGHT detectionRadius stepAwareness findInteraction interact', npc_look: 'npcRole deriveNpcLook', gfx_human: 'buildHumanModel',
   gfx_atmos: 'ATMOS_PROFILES createAtmos stepAtmos',
@@ -78,6 +79,8 @@ const EXPORTS = {
   tap_pick: 'TAP_TOL pickAt tapIntent handleTap stepTapAct',
   threat: 'SIGHT THREAT ST isThreat detectionRadius threatReach threatOf stepThreats pickAttackTarget firstStrike', threat_fx: 'feedThreatFx stepThreatFx', ui_attack: 'doAttack quickItem cycleQuick doUse initAttackUi stepAttackUi',
   town_solid: 'townSolid', collide: 'solidAt occupantAt blockedAt installCollide swapAfterStep nudge pathTo', crowd: 'canYield sideStep swapPlaces makeWay detour politeStep',
+  herd: 'HERD_KINDS beastKind beastName isBoss populateHerds', beast_still: 'patchSegWave stillDriver', rig_child: 'HIPS_K childKey ageScale childClips shrinkProcedural mountInfant', gfx_build: 'BUILT stepBuild', vfx_weather: 'stepWeatherFx spawnSparks',
+  ui_status: 'uiUrl PIN_ICONS DRUNK factionIcon repIcon statusIcons renderStatusRow renderQuestLog uiImage', quest_fx: 'questMarks stepQuestFx', audio_loc: 'locSources locGain stepLocAmbience', audio_weather: 'windGain stepWeatherAudio playThunder', audio_fx: 'TRAP_VARIANT voiceKey setMusicMode feedAudioFx wireAudioFx',
   squad: 'ORDERS STANCES isMate mates orderOf stanceOf selected toggleSelect canAttack giveOrder setStance stepSquad squadPlan', ui_squad: 'openSquad render squadTap squadSelect updateSquadHud',
 };
 const HAS_DOM = typeof document !== 'undefined' && !globalThis.__NODE__;
@@ -90,7 +93,7 @@ for (const m of CORE.concat(['sim_worker', 'save', 'lan', 'bridge_pvp'])) M[m] =
 const { createWorldState, dispatchIntent, getNpc, setNpc } = M.state, FL = M.data_world.MATH_CAPS.FLAGS;
 const spawn = (s, npc) => dispatchIntent(s, { type: 'spawn', npc });
 
-await test('Arbo : 58 fichiers JS ≤ 220 lignes, exports figés exacts', async () => {
+await test('Arbo : fichiers JS ≤ 220 lignes, exports figés exacts', async () => {
   for (const m of ALL) {
     const t = await src(m), n = t.split('\n').length - (t.endsWith('\n') ? 1 : 0);
     assert(n <= 220, `${m}.js = ${n} lignes`);
@@ -804,6 +807,23 @@ await test('Liaison foule / panneaux / routes : sentier nommé à l\'embrancheme
   const r = M.crowd.sideStep(s, o, w); assert(r && r[0] === 10 && r[1] === 10, 'le passant se range sur la route, pas dans le fossé ' + r);
   s.cellAt = () => 0; const o2 = spawn(s, { gridX: 30, gridY: 30, faction: 1, bitFlags: FL.CIVIL }), w2 = spawn(s, { gridX: 29, gridY: 30, faction: 1, bitFlags: FL.CIVIL });
   assert(M.crowd.sideStep(s, o2, w2), 'hors route : pas de côté habituel');
+});
+await test('Bloc 5 : bétail, enfants, quêtes sauvegardées, modules à poser, sons ciblés', async () => {
+  const H = await import(SRC + 'herd.js'), AL = await import(SRC + 'audio_loc.js'), AW = await import(SRC + 'audio_weather.js'), AF = await import(SRC + 'audio_fx.js'), C = await import(SRC + 'camp.js'), IN = await import(SRC + 'interact_npc.js'), US = await import(SRC + 'ui_status.js');
+  for (const m of ['herd', 'audio_loc', 'audio_weather']) assert(!/three|document\.|window\./.test(await src(m)), m + ' pur');
+  const s = createWorldState(21), n0 = s.npcCount; H.populateHerds(s, 0, 0);
+  const kinds = new Set(); let boss = 0;
+  for (let i = n0; i < s.npcCount; i++) { const n = getNpc(s, i, {}), e = s.ext[i]; assert(n.bitFlags & FL.BEAST, 'bête'); kinds.add(H.beastKind(n, e)); if (H.isBoss(s, i)) boss++; }
+  assert(s.npcCount > n0 && s.npcCount - n0 < 90, 'troupeaux bornés : ' + (s.npcCount - n0));
+  for (const k of H.HERD_KINDS) assert(kinds.has(k), 'bétail présent : ' + k);
+  assert(boss === 1 && kinds.has('wyrm') && H.beastName({ beastVar: 0 }, { kind: 'cow' }) === 'Vache', 'un seul wyrm, noms FR');
+  assert(AL.locGain(0) === 1 && AL.locGain(999) === 0 && AL.locSources().length >= 6, 'ambiances de lieu par distance');
+  assert(AW.windGain(0, 1) === 0 && AW.windGain(3, 1) > AW.windGain(1, 1), 'vent selon la météo');
+  assert(AF.TRAP_VARIANT.bear_trap === 2 && AF.TRAP_VARIANT.spike_pit === 3, 'piège : variante ciblée');
+  assert(US.repIcon(0)[0] !== US.repIcon(255)[0] && US.PIN_ICONS.length === 5, 'icônes réputation / repères');
+  assert(typeof IN.npcChoose.questState === 'function' && typeof C.placeCampfire.any === 'function' && M.building.placeModule.kinds, 'aides attachées');
+  s.quests = [{ idx: 3, giver: 7, key: 'wood', n: 2, reward: 10, day: 1 }]; const sv = await M.save.saveLocalTlv(s);
+  const b = await M.save.loadLocalTlv(sv.bytes); assert(b && b.quests && b.quests.length === 1 && b.quests[0].key === 'wood', 'quêtes conservées après rechargement');
 });
 const ok = results.filter((r) => r[0]).length;
 const lines = results.map((r) => (r[0] ? '✅ ' : '❌ ') + r[1] + (r[2] ? '\n   ' + r[2] : ''));

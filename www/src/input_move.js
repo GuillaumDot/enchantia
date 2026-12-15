@@ -5,7 +5,7 @@ import { revealFog } from './explore.js';
 import { hapticTap } from './native_bridge.js';
 import { stepAwareness, findInteraction } from './gameplay.js';
 import { actInteract, stepInteractFx } from './interact_fx.js';
-import { feedThreatFx, stepThreatFx } from './threat_fx.js'; import { stepAttackUi } from './ui_attack.js';
+import { feedThreatFx, stepThreatFx } from './threat_fx.js'; import { stepQuestFx } from './quest_fx.js'; import { stepAttackUi } from './ui_attack.js';
 import { pathTo, swapAfterStep } from './collide.js';
 import { makeWay } from './crowd.js';
 
@@ -114,6 +114,7 @@ export function stepMoveInput(app, dt) {
     feedThreatFx(app, a); // « ? » / « ! », cri, bandeau : l'ennemi s'annonce avant d'engager
   }
   stepThreatFx(app, dt); stepAttackUi(app, dt); // marqueurs de menace, boutons Attaquer / Utiliser
+  stepQuestFx(app, dt, J.it); // marqueurs de quête / de dialogue au-dessus des PNJ
   stepInteractFx(app, dt, J.it); // props animés, anneau + étiquette sur la cible, dialogue
   const mesh = app.ctx && app.ctx.entityMeshes.get(p.entityId), u = mesh ? mesh.userData : {};
   const tap = !s.combat && app.move && v.m < DEAD ? app.move : null; // trajet au tap : même pas, même cadence que le stick

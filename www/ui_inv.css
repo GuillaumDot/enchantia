@@ -43,7 +43,8 @@
   border-radius: 10px; border: 1px solid var(--gold-hi); background: rgba(10,8,6,.8); box-shadow: 0 8px 20px #000; }
 .lift { opacity: .35; } .dragging .can { outline: 2px dashed rgba(240,210,138,.55); outline-offset: 1px; } .dragging .hot { outline: 2px solid var(--gold-hi); box-shadow: 0 0 18px rgba(240,210,138,.7); }
 /* Fiche objet. */
-.inv-detail { border: 1px solid rgba(201,164,92,.3); border-radius: 12px; padding: 10px; background: rgba(0,0,0,.4); font-size: 13px; }
+.inv-detail { border: 8px solid transparent; border-image: url(./ui/ui_frame_tooltip.webp) 16 / 8px stretch; padding: 6px; font-size: 13px;
+  background: linear-gradient(rgba(0,0,0,.45), rgba(0,0,0,.45)), url(./ui/ui_bg_tooltip.webp) 0 0 / 64px repeat; background-clip: padding-box; } /* cadre 9-slice Bloc 5 */
 .inv-dt { --rar: #a89f8f; display: flex; gap: 10px; align-items: center; margin-bottom: 8px; padding-bottom: 8px; border-bottom: 1px solid color-mix(in srgb, var(--rar) 45%, transparent); }
 .inv-dt .inv-ico { width: 56px; height: 56px; align-items: center; justify-content: center; border: 1px solid var(--rar); border-radius: 8px; background: radial-gradient(circle, color-mix(in srgb, var(--rar) 25%, transparent), rgba(0,0,0,.6)); }
 .inv-dt b { color: var(--rar); font-size: 15px; } .inv-rar { font-size: 11px; color: var(--rar); opacity: .85; }

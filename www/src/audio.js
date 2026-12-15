@@ -6,6 +6,9 @@ import { ANIM_HOOKS } from './anim_blend.js';
 import { getNpc } from './state.js';
 import { spawnDecal } from './vfx3d.js';
 import { stepAmbience } from './audio_amb.js';
+import { stepLocAmbience } from './audio_loc.js';
+import { stepWeatherAudio } from './audio_weather.js';
+import { wireAudioFx, feedAudioFx } from './audio_fx.js';
 
 const A = { ctx: null, master: null, amb: null, ambLp: null, sfx: null, ui: null, music: null, noise: null, stems: null, combat: false, voices: 0, buf: new Map(), last: new Map(), ambSrc: null, ambGain: null, zone: 0, zoneAmb: null, hb: 0, tick: 0 };
 const P = {};
@@ -25,13 +28,14 @@ export async function unlock() { // au premier tap iOS (WKWebView exige un geste
   const g = (v, to) => { const n = ctx.createGain(); n.gain.value = v; n.connect(to); return n; };
   A.master = g(0.9, ctx.destination);
   A.ambLp = ctx.createBiquadFilter(); A.ambLp.type = 'lowpass'; A.ambLp.frequency.value = 18000; A.ambLp.connect(A.master);
-  A.amb = g(0.5, A.ambLp); A.sfx = g(0.8, A.master); A.ui = g(0.6, A.master); A.music = g(0.35, A.master);
+  A.amb = g(0.5, A.ambLp); A.loc = g(0.5, A.master); A.sfx = g(0.8, A.master); // A.loc : boucles d'intérieur, hors du passe-bas 950 Hz
+  A.ui = g(0.6, A.master); A.music = g(0.35, A.master);
   const nb = ctx.createBuffer(1, ctx.sampleRate, ctx.sampleRate), d = nb.getChannelData(0);
   for (let i = 0, h = 0x9e3779b9; i < d.length; i++) { h = Math.imul(h ^ (h >>> 15), 2246822519); d[i] = ((h >>> 0) / 4294967296) * 2 - 1; }
   A.noise = nb;
   startAmbience(); startStems();
-  A.load = load; A.shot = (k, x, z, vol) => voice(k, A.amb, x, 4, z, vol); // utilisés par audio_amb.js (boucles + one-shots fichiers)
-  for (const k of ['amb_owl', 'amb_wolf_howl']) for (let v = 1; v <= 4; v++) load(`./audio/${k}_${v}.mp3`); // préchargement : pas de bip de repli
+  A.load = load; A.voice = voice; A.shot = (k, x, z, vol) => voice(k, A.amb, x, 4, z, vol); // utilisés par audio_amb.js (boucles + one-shots fichiers)
+  for (const k of ['amb_owl', 'amb_wolf_howl', 'beast_crow']) for (let v = 1; v <= 4; v++) load(`./audio/${k}_${v}.mp3`); // préchargement : pas de bip de repli
   return ctx;
 }
 
@@ -41,9 +45,10 @@ function load(url) { // fichiers Grok (fallback silencieux -> synthèse)
   A.buf.set(url, p); p.then((b) => A.buf.set(url, b)); return p;
 }
 
-function voice(key, dest, x, y, z, vol = 1) { // variante 1..4 non répétée, pitch ±8 %, gain ±10 %
+function voice(key, dest, x, y, z, vol = 1, fv = 0) { // variante 1..4 non répétée (ou imposée : fv), pitch ±8 %, gain ±10 %
   const c = A.ctx; if (!c || c.state !== 'running' || A.voices > 18) return;
-  let v = 1 + ((c.currentTime * 997) | 0) % 4; if (v === A.last.get(key)) v = (v % 4) + 1; A.last.set(key, v);
+  let v = fv || 1 + ((c.currentTime * 997) | 0) % 4; if (!fv && v === A.last.get(key)) v = (v % 4) + 1; A.last.set(key, v);
+  if (!SYN[key] && !A.buf.get(`./audio/${key}_${v}.mp3`)?.duration) { for (let k = 1; k <= 4; k++) load(`./audio/${key}_${k}.mp3`); return; } // famille Bloc 5 pas encore décodée : on charge, sans bip de repli
   const rate = 1 + (((v * 37 + (c.currentTime * 131 | 0)) % 17) / 8 - 1) * 0.08, gain = vol * (1 + (((v * 53) % 21) / 10 - 1) * 0.1);
   const out = c.createGain(); out.gain.value = gain;
   if (x !== undefined) {
@@ -65,6 +70,7 @@ function voice(key, dest, x, y, z, vol = 1) { // variante 1..4 non répétée, p
 
 export function playAt(key, x, y, z, vol = 1) { voice(key, A.sfx, x, y, z, vol); }
 export function playUi(key) { voice(key, A.ui); }
+export function playVariant(key, v, x, y, z, vol = 1) { voice(key, x === undefined ? A.ui : A.sfx, x, y, z, vol, v); } // variante imposée (piège, tonnerre, récompense majeure)
 
 export function playSurfaceFootstep(mesh, grid) {
   if (!A.ctx || !mesh) return;
@@ -98,7 +104,7 @@ function procStem(kind) { // stem de repli 8 s bouclable : exploration (luth/vio
 }
 
 function startStems() { // lecture synchronisée des 2 stems, gains croisés
-  const c = A.ctx, t0 = c.currentTime + 0.1, mk = (buf, gv) => { const s = c.createBufferSource(), g = c.createGain(); s.buffer = buf; s.loop = true; g.gain.value = gv; s.connect(g); g.connect(A.music); s.start(t0); return { s, g }; };
+  const c = A.ctx, t0 = c.currentTime + 0.1, mk = (buf, gv) => { const s = c.createBufferSource(), g = c.createGain(); s.buffer = buf; s.loop = true; g.gain.value = gv; s.connect(g); g.connect(A.music); s.start(t0); A.t0 = Math.max(t0, c.currentTime); return { s, g }; };
   A.stems = { explore: mk(procStem('explore'), 1), combat: mk(procStem('combat'), 0) };
   Promise.all([load('./audio/music_explore_stem.mp3'), load('./audio/music_combat_stem.mp3')]).then(([e, k]) => {
     if (!e || !k) return;
@@ -117,7 +123,7 @@ function startAmbience() { // vent/pluie : bruit filtré en boucle sur le bus Am
   const c = A.ctx, s = c.createBufferSource(), f = c.createBiquadFilter(), g = c.createGain();
   s.buffer = A.noise; s.loop = true; f.type = 'lowpass'; f.frequency.value = 900; g.gain.value = 0.05;
   s.connect(f); f.connect(g); g.connect(A.amb); s.start(); A.ambSrc = s; A.ambGain = g;
-  load('./audio/amb_rain.mp3').then((b) => { if (!b) return; const r = c.createBufferSource(); r.buffer = b; r.loop = true; r.connect(g); r.start(); A.ambSrc.stop(); A.ambSrc = r; });
+  load('./audio/amb_rain.mp3').then((b) => { if (!b) return; A.rainFile = true; const r = c.createBufferSource(); r.buffer = b; r.loop = true; r.connect(g); r.start(); A.ambSrc.stop(); A.ambSrc = r; });
 }
 
 const ZONE_AMB = ['', 'amb_z1_village', 'amb_z2_marches', 'amb_z3_swamp', 'amb_z4_ruins', 'amb_z5_peaks'];
@@ -143,6 +149,7 @@ function playerPulse(s, dt) { // 4 Hz : zone courante (ambiance) + battement de 
   if (!s.dv || s.playerIdx === undefined) return;
   const p = getNpc(s, s.playerIdx, P), z = Math.min(5, Math.max(1, p.zone | 0)); setZoneAmbience(z);
   stepAmbience(A, A.lx, A.lz, z, s.minute / 60, s.weather, nearestFire(A.app, A.lx, A.lz), 0.25); // vie sonore synthétisée (audio_amb.js)
+  stepLocAmbience(A, p.gridX, p.gridY, 0.25); stepWeatherAudio(A, s.weather, z, 0.25); // ambiances de lieux + vent (Bloc 5)
   if (p.hp > 0 && p.hp < p.maxHp * 0.25 && A.hb <= 0) { playUi('ui_heartbeat_low'); A.hb = 0.9; }
 }
 
@@ -151,19 +158,20 @@ export function updateListener(x, y, z, weather, winter, dt) { // appelé chaque
   const l = c.listener; A.lx = x; A.lz = z;
   if (l.positionX) { l.positionX.value = x; l.positionY.value = y + 12; l.positionZ.value = z; } else l.setPosition(x, y + 12, z);
   A.winter = winter;
-  const target = weather === 3 ? 0.5 : weather === 2 ? 0.32 : weather === 4 ? 0.22 : 0.05;
+  const target = weather === 3 ? 0.5 : weather === 2 ? 0.32 : A.rainFile ? 0 : weather === 4 ? 0.22 : 0.05; // fichier de pluie : seulement s'il pleut (le vent a sa boucle, audio_weather.js)
   A.ambGain.gain.value += (target - A.ambGain.gain.value) * Math.min(1, dt);
 }
 
 export function wireGameAudio(app) { // branche fx_router, anim (pas), toits (muffle), projectiles
   const ctx = app.ctx; A.grid = app.state.grid; A.app = ctx;
-  setFxHooks({ music: setCombatMusic,
+  setFxHooks({ music: setCombatMusic, events: feedAudioFx,
     sound: (k, m) => { if (!m) return playUi(k); playAt(k, m.position.x, 1, m.position.z); if (k === 'hit' || k === 'crit') playAt('clash', m.position.x, 1.2, m.position.z, 0.6); },
     impact: (m, a) => { if (a && Math.hypot(a.position.x - m.position.x, a.position.z - m.position.z) > 3.5) playAt('bow_release', a.position.x, 1.4, a.position.z); } });
-  ANIM_HOOKS.footstep = (m) => { if (playSurfaceFootstep(m, app.state.grid) === 'snow' && m.userData.faction === 0) spawnDecal(ctx.vfx, 3, m.position.x, m.position.z, 0.35, { y: m.position.y }); };
+  ANIM_HOOKS.footstep = (m) => { const fam = playSurfaceFootstep(m, app.state.grid); if (m.userData.faction === 0 && (fam === 'snow' || fam === 'mud')) spawnDecal(ctx.vfx, fam === 'snow' ? 3 : 7, m.position.x, m.position.z, 0.35, { y: m.position.y }); }; // empreintes : neige, boue
   if (typeof document !== 'undefined') document.addEventListener('click', (e) => { const b = e.target.closest && e.target.closest('button'); if (b) playUi(b.closest('.win') ? 'ui_parchment' : 'ui_iron_click'); }, { passive: true });
   ctx.onIndoor = setIndoorMuffle;
   if (ctx.phys) ctx.phys.onImpact = (kind, x, y, z) => playAt(kind <= 1 ? 'arrow_impact' : 'wood_shatter', x, y, z);
+  wireAudioFx(app, A, { playAt, playUi, playVariant, setCombatMusic });
   ctx.onAudioFrame = (s, dt, gx, gz) => { updateListener(gx, 0, gz, s.weather, s.season, dt); playerPulse(s, dt); };
   return A;
 }

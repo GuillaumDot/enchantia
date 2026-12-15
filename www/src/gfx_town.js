@@ -11,12 +11,13 @@ const C = 2, Y0 = 0.1; // bourgs aplanis (h = 0) : dessus de dalle ≈ 0,1 m
 const HOUSES = ['house_z1_01', 'house_z1_02', 'house_z1_03'];
 const TIER = [[0, 0.84], [0, 0.96], [1, 1.1]]; // [variante, échelle] : masures en lisière, maisons, demeures de notables au coeur
 const LOC = { // bâtiment + accessoire devant la porte : la fonction se lit de loin
-  tavern: ['tavern_z1', 'prop_barrel'], tavern_port: ['tavern_z1_02', 'boat_row'], smithy: ['house_z1_03', 'forge_anvil'],
-  temple: ['house_z1_02', 'shrine_z1'], barracks: ['watchtower_z2', 'banner_z5'], prison: ['house_z1_03', 'prop_barricade'],
-  bathhouse: ['house_z1_01', 'prop_well'], mill: ['house_z1_02', 'prop_cart'], herbalist: ['house_z1_01', 'mushroom_cluster_01'],
-  stable: ['house_z1_03', 'haystack'], black_market: ['house_z1_01', 'prop_crate_02'], cemetery: ['shrine_z1', 'tombstone_01']
+  tavern: ['tavern_z1', 'prop_barrel'], tavern_port: ['tavern_z1_02', 'boat_row'], smithy: ['bldg_forge', 'forge_anvil'],
+  temple: ['bldg_temple', 'shrine_z1'], barracks: ['bldg_barracks', 'banner_z5'], prison: ['house_z1_03', 'prop_barricade'],
+  bathhouse: ['bldg_baths', 'prop_well'], mill: ['bldg_mill', 'prop_cart'], herbalist: ['house_z1_01', 'mushroom_cluster_01'],
+  stable: ['bldg_stable', 'haystack'], black_market: ['house_z1_01', 'prop_crate_02'], cemetery: ['shrine_z1', 'tombstone_01']
 };
-const SMALL = /prop_|fence|tomb|wood|laundry|hay|anvil|mushroom|boat|banner|sign/;
+const EXTRA = { temple: 'int_candelabra', herbalist: 'int_alchemy_table', tavern: 'int_chair_wood', tavern_port: 'int_chair_wood', black_market: 'int_rug', bathhouse: 'int_cupboard', prison: 'int_bookshelf' }; // kit intérieur Bloc 5 : de l'autre côté de la porte
+const SMALL = /int_|prop_|fence|tomb|wood|laundry|hay|anvil|mushroom|boat|banner|sign/;
 const WALL = { wall: ['castle_wall_z5', 2.05], gate: ['castle_gate_z5', 1.15], tower: ['watchtower_z2', 1] };
 const hv = (x, y, k) => { let h = Math.imul(x | 0, 73856093) ^ Math.imul(y | 0, 19349663) ^ Math.imul(k, 83492791); h = Math.imul(h ^ (h >>> 13), 0x5bd1e995); return ((h ^ (h >>> 15)) >>> 0) / 4294967296; };
 
@@ -39,6 +40,7 @@ export function placeTowns(ctx, spawn, load) { // une fois à l'init ; la visibi
         const [b, acc] = LOC[l.loc];
         put(spawn, ctx, b, l.x, l.y, l.rot + j);
         put(spawn, ctx, acc, l.x + fx * 1.9 + fy * 0.9, l.y + fy * 1.9 - fx * 0.9, l.rot + 0.4);
+        if (EXTRA[l.loc]) put(spawn, ctx, EXTRA[l.loc], l.x + fx * 1.75 - fy * 0.95, l.y + fy * 1.75 + fx * 0.95, l.rot + Math.PI);
         if (l.loc === 'cemetery') for (let i = 0; i < 6; i++) put(spawn, ctx, 'tombstone_01', l.x - fx * (2.4 + (i >> 1) * 1.1) + fy * ((i & 1) * 1.6 - 0.8), l.y - fy * (2.4 + (i >> 1) * 1.1) - fx * ((i & 1) * 1.6 - 0.8), l.rot + (hv(i, l.x, 3) - 0.5) * 0.5);
       } else if (l.kind === 'shack') put(spawn, ctx, 'stilt_hut', l.x, l.y, l.rot + j * 2, 0.8 + hv(l.x, l.y, 4) * 0.1); // faubourg
       else {

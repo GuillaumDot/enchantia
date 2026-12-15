@@ -2,13 +2,14 @@
 import { I18N, MILESTONES, CLASSES, QUALITY_TIERS } from './data_world.js';
 import { getNpc } from './state.js';
 import { renderInventory } from './ui_inventory.js';
+import { renderStatusRow, renderQuestLog } from './ui_status.js';
 import { renderCraftMatrix, renderCharcoalMap, renderDomainRegistry, renderFamilyPanel, renderFieldGuide } from './ui_views.js';
 
 const T = I18N.fr;
 const TABS = {
   character: [['Fiche', (b, app) => renderCharacterSheet(b, app.state, app.state.playerIdx)], ['Réglages', (b, app) => renderSettings(b, app)]],
   inv: [['Sac', (b, app) => renderInventory(b, app)]],
-  book: [['Chronique', (b, app) => renderRoadBook(b, app.state)], ['Herbier & Bestiaire', (b, app) => renderFieldGuide(b, app.state)]],
+  book: [['Quêtes', (b, app) => renderQuestLog(b, app.state)], ['Chronique', (b, app) => renderRoadBook(b, app.state)], ['Herbier & Bestiaire', (b, app) => renderFieldGuide(b, app.state)]],
   craft: [['Recettes', (b, app) => renderCraftMatrix(b, app.state, app.state.playerIdx, app)]],
   map: [['Carte', (b, app) => renderCharcoalMap(b, app.state, app)], ['Fief', (b, app) => renderDomainRegistry(b, app.state)], ['Famille', (b, app) => renderFamilyPanel(b, app.state, app.state.playerIdx)]]
 };
@@ -63,6 +64,7 @@ export function renderCharacterSheet(el, s, idx) {
     ['Charge', (n.carryGrams / 1000).toFixed(1) + ' kg'], ['Blessures', injuries(n.injuryFlags)], ['Arme', e.gear.weapon || '—'], ['Armure', e.gear.armor || '—'],
     ['Perks', e.perks.join(', ') || '—'], ['Traits vécus', e.traits.join(', ') || '—'], ['Dette / Prime', n.bountyOrDebt]
   ];
+  renderStatusRow(el, s, idx); // faction, réputation, statuts (icônes Bloc 5)
   const tb = h('table', 'sheet', el);
   for (const [k, v] of rows) { const tr = h('tr', '', tb); h('th', '', tr, k); h('td', '', tr, String(v)); }
   const inv = h('div', 'inv', el);

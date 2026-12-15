@@ -73,6 +73,7 @@ export function openLootWindow(app, src, onTake) {
   const s = app.state, U = ui(app);
   if (U.box) closeLootWindow(app);
   U.box = src && src.took ? src : openLoot(s, src); U.sel = null; U.onTake = onTake || null;
+  if (!(src && src.took)) s.events.push({ t: 'loot_open', tick: s.tick }); // son de fouille (audio_fx.js)
   if (!U.el) return U.box;
   U.el.hidden = false; draw(app); requestAnimationFrame(() => U.el.classList.add('on'));
   return U.box;

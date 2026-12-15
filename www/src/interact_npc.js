@@ -96,11 +96,11 @@ function trade(s, i, k) {
   const [act, key] = k.split(':'), me = ext(s, s.playerIdx), e = ext(s, i), p = getNpc(s, s.playerIdx, P), n = getNpc(s, i, N);
   if (act === 'buy') {
     const c = buyPrice(s, i, key); if (p.copper < c || !(e.inv[key] > 0)) return 'Pas de cuivre, pas d\'affaire.';
-    e.inv[key]--; me.inv[key] = (me.inv[key] | 0) + 1; setNpc(s, s.playerIdx, { copper: p.copper - c }); setNpc(s, i, { copper: n.copper + c });
+    e.inv[key]--; me.inv[key] = (me.inv[key] | 0) + 1; setNpc(s, s.playerIdx, { copper: p.copper - c }); setNpc(s, i, { copper: n.copper + c }); s.events.push({ t: 'coin', idx: i, tick: s.tick });
     return `Marché conclu : ${itemName(key)} pour ${c} cuivre.`;
   }
   const c = sellPrice(key); if (n.copper < c || !(me.inv[key] > 0)) return 'Je n\'ai plus de quoi te payer.';
-  me.inv[key]--; e.inv[key] = (e.inv[key] | 0) + 1; setNpc(s, s.playerIdx, { copper: p.copper + c }); setNpc(s, i, { copper: n.copper - c });
+  me.inv[key]--; e.inv[key] = (e.inv[key] | 0) + 1; setNpc(s, s.playerIdx, { copper: p.copper + c }); setNpc(s, i, { copper: n.copper - c }); s.events.push({ t: 'coin', idx: i, tick: s.tick });
   return `Je t'en donne ${c} cuivre. Affaire faite.`;
 }
 
@@ -110,7 +110,7 @@ function turnIn(s, i, q) {
   let left = q.n; for (const k of Object.keys(me.inv)) if (left > 0 && (k === q.key || (q.key.endsWith('_') && k.startsWith(q.key)))) { const t = Math.min(left, me.inv[k] | 0); me.inv[k] -= t; left -= t; }
   q.done = true; setNpc(s, s.playerIdx, { copper: p.copper + q.reward, esteem: Math.min(255, p.esteem + 4) });
   const e = ext(s, i); (e.affection || (e.affection = {}))[s.playerIdx] = Math.min(100, (e.affection[s.playerIdx] | 0) + 10);
-  s.events.push({ t: 'quest_done', idx: i, reward: q.reward, tick: s.tick });
+  s.events.push({ t: 'quest_done', idx: i, reward: q.reward, major: q.reward >= 40, tick: s.tick });
   return `Parfait, tu es fiable. Voilà ${q.reward} cuivre.`;
 }
 
@@ -177,3 +177,6 @@ export function npcChoose(s, i, k) {
 }
 npcChoose.roleOf = roleOf;
 npcChoose.questLog = (s) => quests(s).filter((q) => !q.done);
+// État de quête d'un PNJ pour les marqueurs et le journal : 0 rien, 1 à prendre, 2 en cours, 3 à rendre (objets réunis).
+npcChoose.questState = (s, i) => { const n = getNpc(s, i, N), q = questOf(s, n), r = roleOf(s, i);
+  return q ? (has(ext(s, s.playerIdx).inv, q.key) >= q.n ? 3 : 2) : QUESTS[r] && !((s.ext[i] || {}).questDay >= s.day) && !(s.ext[i] || {}).follow ? 1 : 0; };

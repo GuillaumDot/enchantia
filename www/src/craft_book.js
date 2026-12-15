@@ -10,7 +10,8 @@ export const CRAFT_CATS = [['all', 'Tout'], ['weapon', 'Armes'], ['armor', 'Armu
 export const BENCH_FR = { hand: 'À la main', wood: 'Établi à bois', stone: 'Établi à pierre', forge: 'Forge', fire: 'Feu de camp', alembic: 'Alambic' };
 const FR = { ore_iron: 'Minerai de fer', ore_coal: 'Charbon', ingot_iron: 'Lingot de fer', ingot_steel: 'Lingot d\'acier', ingot_bronze: 'Lingot de bronze',
   ingot_silver: 'Lingot d\'argent', ingot_starsteel: 'Lingot d\'astracier', stone_block: 'Pierre taillée', feather: 'Plumes', wall_wood: 'Mur en bois',
-  wall_stone: 'Mur en pierre', door_wood: 'Porte', roof: 'Toit', bed: 'Lit', table: 'Table', chest: 'Coffre', peg: 'Jambe de bois', hook: 'Crochet',
+  wall_stone: 'Mur en pierre', door_wood: 'Porte', roof: 'Toit', bed: 'Lit', table: 'Table', chest: 'Coffre', forge_master: 'Grande forge', mill: 'Moulin à bras', chair: 'Chaise', bookshelf: 'Bibliothèque',
+  cupboard: 'Armoire', rug: 'Tapis', candelabra: 'Candélabre', alchemy_table: 'Table d\'alchimie', peg: 'Jambe de bois', hook: 'Crochet',
   articulated: 'Prothèse articulée', snare: 'Collet', bear_trap: 'Piège à mâchoires', spike_pit: 'Fosse à pieux', tripwire_bell: 'Fil à clochette',
   oil_slick: 'Flaque d\'huile', deadfall: 'Assommoir', turnip: 'Navet', barley: 'Orge', milk: 'Lait', salt: 'Sel', hops: 'Houblon', grape: 'Raisin',
   honey: 'Miel', sage: 'Sauge', nightshade: 'Belladone', yarrow: 'Achillée', mandrake: 'Mandragore', moss: 'Mousse', ember_root: 'Racine-braise',

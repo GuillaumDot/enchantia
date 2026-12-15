@@ -18,7 +18,7 @@ import { placeModule } from './building.js'; import { grantStarterKit } from './
 import { stepDayEcology, stepSpoilage, stepAging } from './ecology.js';
 import { stepDomains } from './domain.js';
 import { revealFog } from './explore.js'; import { stepNpcRoutines } from './npc_routine.js'; import { stepCompanions } from './interact_beast.js';
-import { stepLocations } from './locations.js'; import { populateTowns } from './town_life.js'; import { populateWild } from './wild_life.js';
+import { stepLocations } from './locations.js'; import { populateTowns } from './town_life.js'; import { populateWild } from './wild_life.js'; import { populateHerds, beastKind } from './herd.js';
 import { stepClockAndWeather, stepAmbientLife, stepDemography, stepEvents, stepCoinValve, stepCorpseCleanup } from './life.js';
 import { stepChildrenGrowth } from './family.js'; import { openSquad, squadSelect, updateSquadHud } from './ui_squad.js';
 import { saveLocalTlv, loadLocalTlv, exportSaveFile, importSaveFile, resolveSafeSpawn, resetCampaign, handleSuccession } from './save.js';
@@ -51,6 +51,7 @@ function populate(s) {
   placeModule(s, p, 'campfire', sp.x + 3, sp.y - 4, { free: true }); // DiegeticFirstHour : repère <= 25 m
   populateTowns(s); // habitants des villes, villages et hameaux (settlement.js)
   populateWild(s, sp.x, sp.y); // meutes, hardes, ours, camps de brigands et de chasseurs (wild_life.js)
+  populateHerds(s, sp.x, sp.y); // bétail des fermes + repaire du wyrm (herd.js)
   return p;
 }
 
@@ -59,9 +60,9 @@ function buildMeshes(app) {
   for (let i = 0; i < s.npcCount; i++) {
     const n = getNpc(s, i, N);
     if (ctx.entityMeshes.has(n.entityId)) continue;
-    const m = buildEntityMesh(n, { beast: !!(n.bitFlags & FL.BEAST), kind: ['wolf', 'boar', 'bear', 'stag'][n.beastVar & 3], ext: s.ext[i] });
+    const m = buildEntityMesh(n, { beast: !!(n.bitFlags & FL.BEAST), kind: beastKind(n, s.ext[i]), ext: s.ext[i] });
     m.position.set(n.gridX * 2, 0, n.gridY * 2);
-    if ((n.ageLife & 7) < 3) m.scale.multiplyScalar(0.55 + (n.ageLife & 7) * 0.15);
+    m.userData.age = n.ageLife & 7; // enfants : modèles à leur taille (human_child / human_infant), repli procédural réduit (rig_child.js)
     ctx.scene.add(m); ctx.entityMeshes.set(n.entityId, m);
   }
 }

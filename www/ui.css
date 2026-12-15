@@ -188,3 +188,15 @@ select, input[type=range] { font: inherit; color: var(--enc-text); background: #
 .map-info { min-height: 56px; padding: 6px 10px; border: 1px solid rgba(201,164,92,.35); border-radius: 6px; background: rgba(20,14,9,.6); }
 .map-info b { color: var(--gold-hi); font-size: 15px; } .map-acts { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 6px; }
 .map-acts button { min-height: 40px; padding: 0 14px; font-size: 13px; } .map-acts button.on { border-color: var(--blood-hi); color: #ffd0c0; }
+/* ── Bloc 5 : icônes de besoins, boutons ronds peints, statuts, quêtes ───────────────────── */
+.pp-needs i { background: var(--img) center / 14px no-repeat, rgba(10,8,6,.85); }
+.hud-sat, .hud-act, .hud-main, .wheel-item { border: 0; background: var(--ico, none) center 40% / 58% no-repeat, url(./ui/ui_btn_hud_idle.webp) center / 100% 100% no-repeat; }
+.hud-sat:active, .hud-act:active, .hud-main:active, .wheel-item:active, .hud-sat.on, .hud-act.on, .hud-main.on { background-image: var(--ico, none), url(./ui/ui_btn_hud_active.webp); }
+.hud-main { box-shadow: 0 6px 18px rgba(0,0,0,.9); } .hud-v3::after { content: ''; position: absolute; width: 0; height: 0; overflow: hidden; background: url(./ui/ui_btn_hud_active.webp); } /* précharge l'état pressé */
+.st-row { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; margin: 0 0 10px; max-width: 560px; }
+.st-chip { display: inline-flex; align-items: center; gap: 6px; padding: 3px 10px 3px 4px; border: 1px solid #4a3f30; border-radius: 14px; background: rgba(0,0,0,.35); font-size: 13px; }
+.st-chip img { width: 22px; height: 22px; } .st-chip.bad { border-color: var(--blood-hi); color: #ffd0c0; } .st-ok { color: var(--enc-dim); font-size: 13px; }
+.q-log { max-width: 620px; } .q-head { display: flex; align-items: center; gap: 8px; } .q-head img { width: 26px; height: 26px; }
+.q-row { display: flex; align-items: center; gap: 10px; padding: 7px 8px; margin: 4px 0; border: 8px solid transparent; border-image: url(./ui/ui_frame_tooltip.webp) 16 / 8px stretch;
+  background: linear-gradient(rgba(0,0,0,.35), rgba(0,0,0,.35)), url(./ui/ui_bg_tooltip.webp) 0 0 / 64px repeat; background-clip: padding-box; }
+.q-row img { width: 28px; height: 28px; flex: none; } .q-row small { color: var(--enc-dim); } .q-row.ready b { color: var(--gold-hi); } .q-row.done { opacity: .6; }

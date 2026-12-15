@@ -4,12 +4,14 @@ import * as THREE from '../vendor/three.module.min.js';
 import { buildRiggedHuman, humanClips } from './human_rig.js';
 import { ANIM_HOOKS } from './anim_blend.js';
 import { postPose, loopPhase } from './human_pose.js';
+import { ageScale, mountInfant, shrinkProcedural } from './rig_child.js';
 
 const FADE = 0.12, LIMBS = ['ArmL', 'ArmR', 'LegL', 'LegR'], LIMB_BONE = { ArmL: 'UpperArm_L', ArmR: 'UpperArm_R', LegL: 'UpperLeg_L', LegR: 'UpperLeg_R' };
 const LOWER = /^(idle|idle_breath|walk_cycle|limp_injured)$/;
 const FULL = /^(walk|flinch_\w+|death_fall_\d|prone|sleep_curled|flee_cower|loot_chest|sit_tavern|sit_ground|heal_ally|crouch|wake)$/;
 const LOOP = /^(idle|idle_breath|walk|walk_cycle|swing|limp_injured|guard|prone|sleep_curled|flee_cower|hold_lantern|forge_hammer|sit_tavern|sit_ground|carry_wounded|work_homemaker|crouch|talk)$/;
 const NEXT = { parry: 'guard' }, RATE = ['walk', 'walk_cycle', 'limp_injured', 'swing'], STEP = /^(walk|walk_cycle|limp_injured)$/;
+const FOLD = ['UpperArm_L', 'UpperArm_R', 'UpperLeg_L', 'UpperLeg_R', 'Head'];
 const SOCKETS = ['Socket_HandR', 'Socket_HandL', 'Socket_Back', 'Socket_Head', 'Socket_Lantern'];
 
 function resolve(name, dir, u, has) { // nom du code -> { lo, up, fu }
@@ -26,6 +28,7 @@ function resolve(name, dir, u, has) { // nom du code -> { lo, up, fu }
 function makeLod(root, clips) {
   const mixer = new THREE.AnimationMixer(root), sock = {};
   for (const n of SOCKETS) sock[n] = root.getObjectByName(n);
+  for (const n of FOLD) { const b = root.getObjectByName(n); if (b) b.userData.rs = b.scale.clone(); } // échelle de repos (os enfant ≠ 1)
   return { root, mixer, clips, act: new Map(), on: new Set(), sock, injury: -1, cape: root.userData.cape };
 }
 
@@ -80,7 +83,7 @@ function injure(L, flags) { // membre perdu : os à l'échelle 0 + moignon ; pro
 }
 
 function collapse(L) { // après le mixer (qui n'anime que les rotations) : membres perdus repliés
-  for (const n of ['UpperArm_L', 'UpperArm_R', 'UpperLeg_L', 'UpperLeg_R', 'Head']) { const b = L.root.getObjectByName(n); if (b) b.scale.setScalar(b.userData.lost ? 1e-4 : 1); }
+  for (const n of FOLD) { const b = L.root.getObjectByName(n); if (!b) continue; if (b.userData.lost) b.scale.setScalar(1e-4); else if (b.userData.rs) b.scale.copy(b.userData.rs); }
 }
 
 function capeSway(R, L, u, dt) {
@@ -138,9 +141,11 @@ function refreshParts(mesh) { // calques X-Ray (render3d) : liste des meshes à 
 
 export function upgradeHuman(mesh) { // Promise<boolean> : .glb à la place du procédural (procédural gardé si le corps manque)
   const u = mesh.userData; if (!u.look || u.rig) return Promise.resolve(false);
+  u.look.age = u.age ?? 3; shrinkProcedural(mesh);
+  if (u.look.age === 0) return buildRiggedHuman.infant(u.look).then((m) => { if (!m) return false; mountInfant(mesh, m); refreshParts(mesh); return true; });
   return Promise.all([buildRiggedHuman(u.look, 0), humanClips(u.look)]).then(([root, clips]) => {
     const body = mesh.getObjectByName('Body'); if (!root || !body || u.rig) return false;
-    const holder = new THREE.Group(); holder.name = 'RigHolder'; holder.scale.setScalar(u.look.height || 1); holder.add(root); mesh.add(holder);
+    const holder = new THREE.Group(); holder.name = 'RigHolder'; holder.scale.setScalar((u.look.height || 1) * ageScale(u.look)); holder.add(root); mesh.add(holder);
     const L0 = makeLod(root, clips), names = new Set(clips.map((c) => c.name));
     body.traverse((o) => { if (/^(Socket_|Mesh_|Pivot_)/.test(o.name)) { if (L0.sock[o.name]) while (o.children.length) { const c = o.children[0]; if (c.name === 'Tool') o.remove(c); else L0.sock[o.name].add(c); } o.name = 'Proc' + o.name; } });
     body.visible = false;

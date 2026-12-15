@@ -3,14 +3,15 @@
 import { getNpc, hash2D } from './state.js';
 import { npcRole } from './npc_look.js';
 import { npcChoices, npcChoose, nameOf, LINES } from './interact_npc.js';
+import { factionIcon, repIcon, uiUrl } from './ui_status.js';
 
 const N = {}, P = {};
 const ROLE_FR = { guard: 'Garde', scout: 'Éclaireur', scholar: 'Érudit', priest: 'Prêtre', smith: 'Forgeron', farmer: 'Paysan', hunter: 'Chasseur',
   merchant: 'Marchand', beggar: 'Mendiant', child: 'Enfant', wanderer: 'Vagabond', bandit: 'Brigand', raider_bow: 'Pillard', cultist: 'Cultiste', warlord: 'Chef de guerre' };
 const CSS = `.dlg{position:fixed;left:50%;bottom:max(14px,env(safe-area-inset-bottom));transform:translate(-50%,12px);opacity:0;width:min(600px,70vw);z-index:30;
-background:linear-gradient(#2a2016f0,#120d09f4);border:2px solid #8a6a42;border-radius:10px;box-shadow:0 8px 28px #000d,inset 0 0 22px #0009;color:#f3e2c0;
-font:15px Georgia,serif;padding:10px 14px 10px;transition:opacity .2s,transform .2s;pointer-events:auto;max-height:62vh;display:flex;flex-direction:column}.dlg.on{opacity:1;transform:translate(-50%,0)}.dlg:not(.on){pointer-events:none}.dlg[hidden]{display:none}
-.dlg h4{margin:0 0 4px;font-size:16px;color:#f0c060;letter-spacing:.5px}.dlg h4 small{color:#a8926e;font-weight:normal;margin-left:8px;font-size:13px}
+background:linear-gradient(#1a130cd0,#0c0906e6),url(./ui/ui_bg_dialog_parchment.webp) 0 0/128px repeat;background-clip:padding-box;border:16px solid transparent;border-image:url(./ui/ui_frame_dialog.webp) 32/16px stretch;border-radius:0;box-shadow:0 8px 28px #000d;color:#f3e2c0;
+font:15px Georgia,serif;padding:4px 8px 4px;transition:opacity .2s,transform .2s;pointer-events:auto;max-height:62vh;display:flex;flex-direction:column}.dlg.on{opacity:1;transform:translate(-50%,0)}.dlg:not(.on){pointer-events:none}.dlg[hidden]{display:none}
+.dlg h4{margin:0 0 4px;font-size:16px;color:#f0c060;letter-spacing:.5px}.dlg h4 img{width:22px;height:22px;vertical-align:-5px;margin-right:6px}.dlg h4 small{color:#a8926e;font-weight:normal;margin-left:8px;font-size:13px}
 .dlg h4 em{float:right;font-style:normal;font-size:13px;color:#d8a850}.dlg p{margin:0 0 8px;min-height:2.6em;line-height:1.35}
 .dlg .ch{display:flex;flex-wrap:wrap;gap:6px;overflow-y:auto}
 .dlg button{flex:1 1 40%;min-height:40px;border-radius:6px;border:1px solid #6a5236;background:#1e160f;color:#e8d4b0;font:14px Georgia,serif;text-align:left;padding:4px 10px}
@@ -39,7 +40,7 @@ function say(D, text) { D.full = text || ''; D.shown = 0; if (D.el) D.el.querySe
 function head(app, D) {
   if (!D.el || !D.src) return;
   const s = app.state, cu = s && s.playerIdx >= 0 ? getNpc(s, s.playerIdx, P).copper : 0;
-  D.el.querySelector('h4').innerHTML = `${D.src.title}<small>${D.src.sub || ''}</small><em>${cu} c</em>`;
+  D.el.querySelector('h4').innerHTML = `${(D.src.ico || []).map((k) => `<img src="${uiUrl(k)}" alt="">`).join('')}${D.src.title}<small>${D.src.sub || ''}</small><em>${cu} c</em>`;
 }
 
 function render(app, D) {
@@ -74,7 +75,8 @@ function show(app, D, src, text) {
 export function openDialog(app, idx, greet) {
   const D = ui(app), s = app.state, n = getNpc(s, idx, N);
   D.idx = idx; app.talkIdx = idx;
-  return show(app, D, { title: nameOf(n, s.ext[idx]), sub: ROLE_FR[roleOf(s, idx, n)] || '', at: null,
+  const qs = npcChoose.questState(s, idx), ico = [factionIcon(n, roleOf(s, idx, n))[0]]; if (qs) ico.push(['', 'ui_quest_available', 'ui_quest_active', 'ui_quest_ready'][qs]);
+  return show(app, D, { title: nameOf(n, s.ext[idx]), sub: ROLE_FR[roleOf(s, idx, n)] || '', at: null, ico,
     list: (m) => npcChoices(s, idx, m), pick: (k) => npcChoose(s, idx, k) }, greet || LINES[hash2D(n.entityId, s.day, s.seed) % LINES.length]);
 }
 
