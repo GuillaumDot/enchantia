@@ -171,11 +171,13 @@ stepCarts.shove = (s, w, from) => { const ok = shove(s, w, from); index(s); retu
 stepCarts.rot = (s) => stepCartsDay(s, true); // épave démontée : elle disparaît tout de suite
 
 // Un jour de jeu : les épaves pourrissent (pluie x3) puis ne sont plus qu'un tas de bois ; une écurie rachète un cheval.
+// Sauvegarde : les compteurs à zéro ne s'écrivent pas (lus avec | 0), l'usure garde un dixième.
+function tidy(c) { for (const k of ['idle', 'due', 'aid']) if (!c[k]) delete c[k]; if (c.wr) c.wr = Math.round(c.wr * 10) / 10; }
 export function stepCartsDay(s, only = false) {
   const L = cartsOf(s), rain = s.weather === 2 || s.weather === 3; let alive = 0;
   if (!only) for (const c of stepCartersDay(s, L)) { const he = s.ext[c.h]; if (he) delete he.cart; s.events.push({ t: 'cart_left', id: c.id, x: c.cx, y: c.cy, tick: s.tick }); } // six aubes sans meneur : on dételle, la charrette est perdue
   for (let i = L.length - 1; i >= 0; i--) {
-    const c = L[i]; if (c.st < 2) { alive++; continue; }
+    const c = L[i]; if (c.st < 2) { alive++; tidy(c); continue; }
     if (!only) c.rot += rain ? 3 : 1;
     if (c.rot < CARAVAN.rot) continue;
     if (c.rot < 99) dropAt(s, c.cx, c.cy, { plank: 2, log: 3 });
