@@ -10,8 +10,6 @@ import { nameOf } from './interact_npc.js';
 import { petName } from './interact_beast.js';
 import { hapticTap } from './native_bridge.js';
 import { fadeTransition } from './gfx_camera.js';
-import { answerArrest } from './justice.js';
-import { openDialog } from './ui_dialog.js';
 
 const N = {}, FL_BEAST = 256;
 export const BODY_SAY = Object.freeze({
@@ -67,20 +65,11 @@ function chips(app, s) { // malade / ivre / chargé : mêmes paliers que la loi 
   for (let i = 0; i < 3; i++) if (hud.bodyChips[i]._l !== lv[i]) { hud.bodyChips[i]._l = lv[i]; hud.bodyChips[i].className = ['', 'warn', 'crit'][lv[i]]; }
 }
 
-function arrest(app, s, e) { // le garde interpelle : payer, se rendre, résister, ou tourner les talons (justice.js)
-  const g = getNpc(s, s.playerIdx, N), menu = [{ k: 'jail', label: `Se rendre : ${e.days} jour${e.days > 1 ? 's' : ''} de cachot` }, { k: 'resist', label: 'Résister' }, { k: 'dodge', label: 'Tourner les talons' }];
-  if (e.can) menu.unshift({ k: 'pay', label: `Payer l'amende : ${e.fine} cuivres` });
-  hapticTap('medium');
-  openDialog.sheet(app, { title: 'Garde', sub: 'Halte !', text: `« Toi, là ! Ta tête est mise à prix. ${e.fine} cuivres, ou le cachot. »`, x: g.gridX, y: g.gridY, menu, // ancré sur le héros : s'éloigner de trois cases, c'est se dérober
-    onPick: (k) => { const r = answerArrest(s, k); if (k === 'jail' && r.days) fadeTransition(() => { if (app.ctx) app.ctx.needsResync = true; }, '#000', 1100); return r.text; } });
-}
-
 // Événements du cœur drainés par main.onEvents. Retourne le nombre de phrases dites.
 export function feedBody(app, ev) {
   const s = app.state; let k = 0;
   if (s.tick !== app.bodyTick) { app.bodyTick = s.tick; chips(app, s); }
   for (const e of ev) {
-    if (e.t === 'arrest' && typeof document !== 'undefined') arrest(app, s, e); else if (e.t === 'arrest_end') bodyToast(app, e.text, true);
     if (e.t !== 'body' && e.t !== 'wake') continue;
     const mine = e.idx === s.playerIdx, x = s.ext[e.idx], n = getNpc(s, e.idx, N);
     const mate = !mine && (/^(mate|pet)_/.test(e.k || '') || (x && (x.follow || x.tamed)));

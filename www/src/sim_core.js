@@ -12,7 +12,7 @@ import { populateHerds } from './herd.js';
 import { stepClockAndWeather, stepAmbientLife, stepDemography, stepEvents, stepCoinValve, stepCorpseCleanup } from './life.js';
 import { stepNeeds } from './needs.js';
 import { stepVitals } from './rest.js';
-import { stepJustice } from './justice.js';
+import { installSociety, stepSociety, stepSocietyDay } from './society.js';
 import { stepEcoHunt } from './eco_hunt.js';
 import { stepReactions } from './npc_react.js';
 import { stepNpcRoutines } from './npc_routine.js';
@@ -40,22 +40,32 @@ export function populateWorld(s, hero) {
   return p;
 }
 
+// Branche sur l'état les règles qui s'y accrochent (monde neuf ou rechargé) : la geôle retient le héros dans sa cellule (society.js).
+// Après installCollide ; sans effet la deuxième fois. simTick l'appelle de lui-même si on l'a oublié.
+export function installSim(s) {
+  if (s.simOn) return s;
+  installSociety(s);
+  s.simOn = true;
+  return s;
+}
+
 // Passage à un nouveau jour (minuit, ou nuit dormie au feu de camp) : écologie, péremption, âges, fiefs, lieux, démographie, crises.
 export function simDay(s) {
   stepDayEcology(s); stepSpoilage(s); stepAging(s); stepDomains(s); stepLocations(s); stepDemography(s);
-  stepEvents(s); stepCoinValve(s); stepCorpseCleanup(s); stepChildrenGrowth(s); useEnv.regrow(s); stepBondsDay(s); populateHerds.breed(s);
+  stepEvents(s); stepCoinValve(s); stepCorpseCleanup(s); stepChildrenGrowth(s); useEnv.regrow(s); stepBondsDay(s); stepSocietyDay(s); populateHerds.breed(s);
   healBodies(s); // os ressoudés (combat_body.js)
   return s.day;
 }
 
 // Un pas de 100 ms (1 minute de jeu = 10 pas). Retourne 0 (rien), 1 (nouvelle minute) ou 2 (nouveau jour, simDay déjà appliqué).
 export function simTick(s) {
+  if (!s.simOn) installSim(s);
   s.tick++;
   const clk = stepClockAndWeather.tick(s); // 1 min de jeu = 1 s réelle
   if (clk === 2) simDay(s);
   if (clk && s.minute % 10 === 0) stepAmbientLife(s, 10);
   stepNeeds.clock(s, clk); stepVitals(s, clk); // besoins des habitants (needs.js) ; loi du corps pour tous, héros compris (body.js, rest.js)
-  stepJustice(s); stepReactions(s); stepEcoHunt(s); stepNpcRoutines(s); stepCompanions(s); // réactions au danger, chasse et fuite des bêtes, routines PNJ, compagnons
+  stepSociety(s, clk); stepReactions(s); stepEcoHunt(s); stepNpcRoutines(s); stepCompanions(s); // réactions au danger, chasse et fuite des bêtes, routines PNJ, compagnons
   if (clk && !s.combat) chemStep(s); // huile, feu, vapeur, sang : le sol vit et s'efface (combat_chem.js ; en combat, un pas par tour de table)
   return clk;
 }

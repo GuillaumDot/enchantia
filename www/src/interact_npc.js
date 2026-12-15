@@ -5,7 +5,8 @@ import { getNpc, setNpc, hash2D } from './state.js';
 import { npcRole, deriveNpcLook } from './npc_look.js';
 import { getHeraldRumors } from './life.js';
 import { barterTrade } from './locations.js';
-import { courtNpc, marryNpc } from './family.js';
+import { courtNpc } from './family.js';
+import { socialChoices, socialChoose } from './interact_social.js';
 import { addMapPin } from './explore.js';
 import { enterCombat } from './combat.js';
 import { provoke } from './relations.js';
@@ -36,7 +37,7 @@ const ext = (s, i) => s.ext[i] || (s.ext[i] = { perks: [], traits: [], inv: {}, 
 export const nameOf = (n, e) => NAMES[(hash2D(n.entityId | 0, 91, 7) % (NAMES.length / 2)) * 2 + deriveNpcLook.sexOf(n, e)]; // NAMES : homme, femme en alternance
 const roleOf = (s, i) => npcRole(getNpc(s, i, N), s.ext[i]);
 const value = (k) => barterTrade.valueOf ? barterTrade.valueOf(k) : 3;
-const buyPrice = (s, i, k) => Math.max(1, Math.ceil(value(k) * (1.3 - Math.min(0.2, getNpc(s, s.playerIdx, P).esteem / 600))));
+const buyPrice = (s, i, k) => Math.max(1, Math.ceil(value(k) * socialChoose.price(s, i))); // selon l'accueil du bourg (repute.js)
 const sellPrice = (k) => Math.max(1, Math.floor(value(k) * 0.6));
 export const followers = (s) => Object.keys(s.ext).filter((i) => s.ext[i] && s.ext[i].follow && (getNpc(s, +i, N).bitFlags & FL.ALIVE)).length;
 
@@ -49,12 +50,13 @@ function kinLine(s, e) { // foyer (town_life) : conjoint, enfants, parents
 
 function shop(s, i) { // stock du métier, réapprovisionné chaque matin
   const e = ext(s, i), r = roleOf(s, i);
-  if (e.shopDay !== s.day && STOCK[r]) { e.shopDay = s.day; for (const k in STOCK[r]) e.inv[k] = Math.max(e.inv[k] | 0, STOCK[r][k]); }
+  if (e.shopDay !== s.day && STOCK[r] && !socialChoose.dry(s, r)) { e.shopDay = s.day; for (const k in STOCK[r]) e.inv[k] = Math.max(e.inv[k] | 0, STOCK[r][k]); }
   return e.inv;
 }
 
 // Sujets proposés selon le mode : root | trade | quest
 export function npcChoices(s, i, mode = 'root') {
+  const so = socialChoices(s, i, mode); if (so.only) return so.list; // interpellation, foyer (interact_social.js)
   const n = getNpc(s, i, N), r = roleOf(s, i), p = getNpc(s, s.playerIdx, P), e = ext(s, i), out = [], me = ext(s, s.playerIdx);
   if (mode === 'trade') {
     const inv = shop(s, i);
@@ -78,7 +80,7 @@ export function npcChoices(s, i, mode = 'root') {
   else if (HIRE[r]) out.push({ k: 'hire', label: `Rejoins-moi (${HIRE[r]} c)`, off: p.copper < HIRE[r] });
   out.push({ k: 'way', label: 'Où trouver un lieu habité ?' });
   if (GIFTS.some((g) => me.inv[g] > 0)) out.push({ k: 'gift', label: 'Offrir un présent' });
-  if (((e.affection || {})[s.playerIdx] | 0) >= 60 && !(n.bitFlags & FL.MARRIED) && !(p.bitFlags & FL.MARRIED)) out.push({ k: 'marry', label: 'Veux-tu m\'épouser ?' });
+  out.push(...so.list); // dette envers le bourg, cour et demande en mariage, foyer, rachat d'une affaire, embauche
   if (!e.follow) out.push({ k: 'rob', label: 'Ta bourse ou ta vie !' });
   out.push({ k: 'bye', label: 'Au revoir.' });
   return out;
@@ -91,6 +93,7 @@ function trade(s, i, k) {
     e.inv[key]--; me.inv[key] = (me.inv[key] | 0) + 1; setNpc(s, s.playerIdx, { copper: p.copper - c }); setNpc(s, i, { copper: n.copper + c }); s.events.push({ t: 'coin', idx: i, tick: s.tick });
     return `Marché conclu : ${itemName(key)} pour ${c} cuivre.`;
   }
+  const hot = socialChoose.hot(s, i, key); if (hot) return hot;
   const c = sellPrice(key); if (n.copper < c || !(me.inv[key] > 0)) return 'Je n\'ai plus de quoi te payer.';
   me.inv[key]--; e.inv[key] = (e.inv[key] | 0) + 1; setNpc(s, s.playerIdx, { copper: p.copper + c }); setNpc(s, i, { copper: n.copper - c }); s.events.push({ t: 'coin', idx: i, tick: s.tick });
   return `Je t'en donne ${c} cuivre. Affaire faite.`;
@@ -107,6 +110,7 @@ function nearestPlace(s, n) {
 // Exécute le choix k. Le texte est la réplique du PNJ (ou de la narration).
 export function npcChoose(s, i, k) {
   const n = getNpc(s, i, N), r = roleOf(s, i), p = getNpc(s, s.playerIdx, P), e = ext(s, i);
+  const so = socialChoose(s, i, k); if (so) return so;
   if (k === 'bye') return { text: '', close: true };
   if (k === 'back') return { text: 'Autre chose ?', mode: 'root' };
   if (k === 'trade') { shop(s, i); return { text: r === 'smith' ? 'Regarde, c\'est du bon fer.' : 'Voilà ce que j\'ai. Les prix sont honnêtes.', mode: 'trade' }; }
@@ -143,11 +147,10 @@ export function npcChoose(s, i, k) {
     if (!r2.ok) return { text: r2.reason === 'married' ? 'C\'est gentil, mais mon cœur est déjà pris.' : 'Merci… mais non.' };
     return { text: r2.affection >= 60 ? `Pour moi ? (${itemName(g)}) Tu sais parler à mon cœur.` : r2.affection >= 30 ? `Oh… merci. (${itemName(g)})` : `Hm. Merci. (${itemName(g)})` };
   }
-  if (k === 'marry') { const r3 = marryNpc(s, s.playerIdx, i); return { text: r3.ok ? 'Oui ! Mille fois oui. Allons au temple.' : 'Pas encore… apprends à me connaître.' }; }
   if (k === 'rob') {
     if (p.level >= n.level + 2 || r === 'beggar' || r === 'merchant') {
       const take = Math.floor(n.copper / 2); setNpc(s, i, { copper: n.copper - take, moral: Math.max(0, n.moral - 30) });
-      setNpc(s, s.playerIdx, { copper: p.copper + take, esteem: Math.max(0, p.esteem - 6), bountyOrDebt: p.bountyOrDebt + 5 });
+      setNpc(s, s.playerIdx, { copper: p.copper + take }); socialChoose.rob(s, i, take); // la victime est témoin : le bourg le saura, la garde aussi
       return { text: `Pitié ! Prends tout… (+${take} cuivre)`, close: true };
     }
     e.follow = 0; provoke(s, i, true); // il se défend, et la garde qui voit ça aussi (rancune d'un jour, relations.js) : il ne devient plus brigand à vie
@@ -156,6 +159,6 @@ export function npcChoose(s, i, k) {
   }
   return { text: '' };
 }
-npcChoose.roleOf = roleOf;
+npcChoose.roleOf = roleOf; npcChoose.greet = socialChoose.greet;
 npcChoose.questLog = questLog;
 npcChoose.questState = questState; // 0 rien, 1 à prendre, 2 en cours, 3 à rendre (marqueurs, dialogue)

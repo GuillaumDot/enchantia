@@ -17,10 +17,10 @@ h1 { font-size: 17px; } .ok { color: #5fd07a; } .ko { color: #ff6060; } .sum { f
 <script type="module">
 globalThis.__ENCHANTIA_TEST__ = true;
 const SRC = './src/';
-const CORE = ['state', 'biome', 'biome_feat', 'settle_feat', 'settle_camps', 'grid', 'data_world', 'data_gear', 'progression', 'combat', 'crafting', 'building', 'ecology', 'domain', 'explore', 'family', 'locations', 'life', 'settlement', 'settle_grid', 'settle_dress', 'settle_sites', 'settle_plan', 'settle_urban', 'town_life', 'town_solid', 'interiors', 'doors', 'collide', 'crowd', 'road_marks', 'hero_traits', 'hints', 'audio_macro', 'combat_body', 'combat_react', 'combat_chem'];
+const CORE = ['state', 'biome', 'biome_feat', 'settle_feat', 'settle_camps', 'grid', 'data_world', 'data_gear', 'progression', 'combat', 'crafting', 'building', 'ecology', 'domain', 'explore', 'family', 'locations', 'life', 'settlement', 'settle_grid', 'settle_dress', 'settle_sites', 'settle_plan', 'settle_urban', 'town_life', 'town_solid', 'interiors', 'doors', 'collide', 'crowd', 'road_marks', 'hero_traits', 'hints', 'audio_macro', 'combat_body', 'combat_react', 'combat_chem', 'repute', 'justice', 'household', 'fief', 'ashes', 'society'];
 const ALL = [...CORE, 'room_use', 'gfx_interior', 'gfx_town', 'gfx_road_marks', 'gfx_feat', 'main', 'sim_worker', 'lan', 'save', 'native_bridge', 'render3d', 'anim3d', 'ui_hud', 'ui_menus', 'ui_views', 'bridge_pvp',
   'gfx_textures', 'gfx_materials', 'gfx_lighting', 'gfx_postfx', 'gfx_camera', 'gfx_cam_follow', 'gfx_title', 'gfx_props', 'asset_manifest', 'vfx3d', 'vfx_physics', 'vfx_text', 'fx_router', 'anim_blend', 'beast_gait', 'life_anim', 'gfx_decor', 'audio', 'gfx_perf', 'input_move', 'gameplay', 'npc_look', 'gfx_human', 'gfx_flora', 'gfx_flora_bake', 'gfx_atmos', 'audio_amb', 'human_rig', 'human_anim', 'combat_flow', 'ui_combat', 'combat_guard', 'gfx_fire', 'interact', 'interact_fx', 'ui_dialog', 'loco', 'inventory', 'ui_inventory', 'ui_icons', 'craft_book', 'ui_craft', 'npc_routine', 'npc_barks', 'npc_life', 'map_data', 'ui_map', 'ui_compass', 'ui_inv_doll', 'ui_inv_drag', 'interact_env', 'camp', 'loot', 'ui_loot', 'interact_npc', 'interact_beast', 'tap_pick', 'human_pose', 'beast_quad', 'threat', 'threat_fx', 'ui_attack', 'squad', 'ui_squad', 'npc_path', 'wild_life', 'signpost',
-  'herd', 'beast_still', 'rig_child', 'gfx_build', 'vfx_weather', 'ui_status', 'quest_fx', 'audio_loc', 'audio_weather', 'audio_fx', 'quest_data', 'quests', 'ui_quests', 'ui_icons_gear', 'ui_icons_goods', 'ui_sheet', 'beast_mood', 'eco_hunt', 'needs', 'npc_bonds', 'npc_react', 'life_fx', 'audio_synth', 'audio_synth_fx', 'audio_life', 'audio_events', 'gfx_grade', 'combat_env', 'combat_ai', 'ui_tactics', 'relations', 'fight_ai', 'hero_start', 'ui_create', 'sim_core', 'gfx_passes', 'intro', 'ui_system', 'body', 'rest', 'dynasty', 'ui_body', 'ui_dynasty', 'justice', 'combat_fx', 'ui_anatomy'];
+  'herd', 'beast_still', 'rig_child', 'gfx_build', 'vfx_weather', 'ui_status', 'quest_fx', 'audio_loc', 'audio_weather', 'audio_fx', 'quest_data', 'quests', 'ui_quests', 'ui_icons_gear', 'ui_icons_goods', 'ui_sheet', 'beast_mood', 'eco_hunt', 'needs', 'npc_bonds', 'npc_react', 'life_fx', 'audio_synth', 'audio_synth_fx', 'audio_life', 'audio_events', 'gfx_grade', 'combat_env', 'combat_ai', 'ui_tactics', 'relations', 'fight_ai', 'hero_start', 'ui_create', 'sim_core', 'gfx_passes', 'intro', 'ui_system', 'body', 'rest', 'dynasty', 'ui_body', 'ui_dynasty', 'combat_fx', 'ui_anatomy', 'interact_social', 'ui_society', 'ui_fief'];
 const EXPORTS = {
   main: 'appState startGame resumeFromSleep pauseGpuForMenu', sim_worker: 'genMacroWorld stepOffscreenLod1',
   state: 'createWorldState getNpc setNpc dispatchIntent getRenderSnapshot drainSimEvents recordWeaponUse recordSpellUse createPrng hash2D nextItemUid NPC_STRIDE_64',
@@ -36,7 +36,7 @@ const EXPORTS = {
   crafting: 'craftGear craftProsthetic brewAlchemy cookMeal brewDrink fulfillCustomOrder stampMakerMark',
   building: 'craftAtBench placeModule placeTrap damageModule repairModule checkRoof',
   ecology: 'stepDayEcology stepSpoilage stepAging farmAction tendLivestock fishAction mineAction trainAtStation getPhysique',
-  domain: 'claimDomain hireEmployee setFlowRules setLocalLaws runCaravan stepDomains handleRivalry runStewardAutonomy',
+  domain: 'FIEFS claimDomain hireEmployee setFlowRules setLocalLaws runCaravan leaveDomain stepDomains handleRivalry runStewardAutonomy',
   explore: 'revealFog addMapPin sellMapCopy craftWatercraft navigateWater inspectSecretSite updateFieldGuide',
   family: 'courtNpc marryNpc stepHomemakerAi handleFamilyCrisis conceiveChild stepChildrenGrowth inheritChildProfile passSeasonAtHome evacuateChildrenToSafety',
   locations: 'stepLocations interactTavern playDice startBrawl interactPlace barterTrade runBlackMarket',
@@ -92,10 +92,11 @@ const EXPORTS = {
   quest_data: 'QUEST_KINDS CHAINS JOBS targetName placeOf townNear stepDef rewardText goalText offerText endText questInfo',
   quests: 'MAX_QUESTS questLog questOf questHave questReady questCard questOffer acceptQuest turnInQuest abandonQuest trackQuest stepQuests questState', ui_quests: 'renderQuestJournal updateQuestTracker',
   beast_mood: 'TEMPER MOOD fireNear packSize beastTemper isPredator isPrey', eco_hunt: 'HUNT strike stepEcoHunt', needs: 'NEEDS moodOf stepNeeds', npc_react: 'REACT reactOf isFighter stepReactions', relations: 'SIDE REL inParty isFeud sideOf foes joins muster draft aggress provoke noteAttack stillFighting', fight_ai: 'FIGHT fightPlan approach',
+  repute: 'REP DEEDS PLACES soc placeById placeName placeAt reputeOf standing STAND_FR addRepute witnesses known commit deedLine stepRepute stepReputeDay toneFor', justice: 'LAW duesOf wantedLevel stepJustice arrestMenu arrestChoose jailPlayer jailBlocks jailMenu jailChoose stepJusticeDay stepManhunt', household: 'HOME homeOf kidsOf spouseOf proposeTo parishOf weddingBlock weddingAt setHome isHome stepHousehold stepHouseholdDay homeGreet homeChoices homeChoose', fief: 'LAW_FR FLOW_FR myDomains domainNear wageOf bizOf buyBusiness foundDomain employBlock employ dismiss fund supply takeStock fiefView', ashes: 'ASH ASH_FR terror ashStage embargo stepDread stepAshesDay ashLine', society: 'installSociety feedSociety stepSociety stepSocietyDay', interact_social: 'socialChoices socialChoose', ui_society: 'feedSocietyFx socialCss renderRepute', ui_fief: 'renderFief renderHome',
   npc_bonds: 'DEEDS TONE opinionOf addOpinion toneOf deedOfDeath witness bondOf townOpinion stepBondsDay greetGift', life_fx: 'lifeToast deedText feedLifeFx',
   audio_synth: 'synthKit SYNTH playSynth', audio_synth_fx: 'FX_SYNTH', audio_life: 'footstepOf humanPitch lifeSound stepLifeAudio', audio_events: 'useSound equipSound craftSound feedSoundEvents interactSound stepSoundPoll wireSoundEvents',
   squad: 'ORDERS STANCES isMate mates orderOf stanceOf selected toggleSelect canAttack giveOrder setStance stepSquad squadPlan', ui_squad: 'openSquad render squadTap squadSelect updateSquadHud',
-  sim_core: 'SIM populateWorld simDay simTick worldHash worldCheck',
+  sim_core: 'SIM populateWorld installSim simDay simTick worldHash worldCheck',
   gfx_passes: 'createXray sleepWhenHidden drawPasses',
   hero_traits: 'ORIGINS TEMPERS traitsOf traitFx',
   hints: 'HINTS hintSeen hintOnce hintDue',
@@ -103,7 +104,7 @@ const EXPORTS = {
   audio_macro: 'BELL_HOURS MACRO bellHour bellSource howlSource apexSource macroPlace macroSource',
   ui_system: 'AIDS applySettings renderSystem renderSaveTab renderDiag renderMates',
   body: 'BODY illOf catchIll cureIll warmthOf exposure shelterOf loadOf paceOf stagger bodyState outbreak stepBody', rest: 'REST party wakeCause passTime sleepFor restSpot warmUp collapse stepVitals dozeOff wakeUp',
-  dynasty: 'TIES heroName whyText heirs bury epitaph lineage succeed newSurvivor', ui_body: 'BODY_SAY bodyText bodyToast feedBody', ui_dynasty: 'openSuccession', justice: 'JUSTICE fineOf jailDays guardNear stepJustice answerArrest',
+  dynasty: 'TIES heroName whyText heirs bury epitaph lineage succeed newSurvivor', ui_body: 'BODY_SAY bodyText bodyToast feedBody', ui_dynasty: 'openSuccession',
 };
 const HAS_DOM = typeof document !== 'undefined' && !globalThis.__NODE__;
 const results = [];
@@ -251,8 +252,8 @@ await test('Sprint 9 : fief (12 employés, tether), navigation & brouillard', ()
   assert(ok.ok, 'claim');
   for (let i = 1; i < 20; i++) M.domain.hireEmployee(s, ok.id, i);
   assert(s.domains[0].employees.length === 12, 'cap 12');
-  setNpc(s, s.domains[0].employees[0].idx, { gridX: 5000 }); s.domains[0].treasury = 999; M.domain.stepDomains(s);
-  assert(Math.abs(getNpc(s, s.domains[0].employees[0].idx).gridX - s.domains[0].x) <= 12, 'DomainTether 24 m');
+  const em0 = s.domains[0].employees[0].idx; setNpc(s, em0, { gridX: 5000 }); s.domains[0].treasury = 999; M.domain.stepDomains(s);
+  assert(Math.abs(s.ext[em0].work[0] - s.domains[0].x) <= 12 && getNpc(s, em0).gridX === 5000 && s.domains[0].led.out > 0, 'DomainTether 24 m : poste de travail au domaine, plus de téléportation');
   assert(M.explore.revealFog(s, 0, 0, 10) > 0 && M.explore.addMapPin(s, 1, 1).ok);
   Object.assign(s.ext[0].inv, { plank: 20, rope: 4 }); assert(M.explore.craftWatercraft(s, 0, 'barque').ok);
   s.season = 1; let wx = -1; for (let x = 0; x < 400 && wx < 0; x++) if ((M.grid.getCell(s.grid, x, 0) & 15) === 4) wx = x;
@@ -465,7 +466,8 @@ await test('Monde vivant : récolte, eau, feu, commerce, quête, recrue, cour, a
   inv().pelt = 1; const sell = Q.npcChoices(s, m, 'trade').find((c) => c.k === 'sell:pelt'); assert(sell, 'vente proposée'); Q.npcChoose(s, m, sell.k); assert(!inv().pelt, 'vendu');
   Q.npcChoose(s, m, 'work'); Q.npcChoose(s, m, 'accept'); assert(Q.npcChoose.questLog(s).length === 1, 'quête acceptée');
   inv().plank = 4; const cq = getNpc(s, p).copper; Q.npcChoose(s, m, 'turnin'); assert(getNpc(s, p).copper === cq + 20 && !Q.npcChoose.questLog(s).length && !inv().plank, 'quête rendue');
-  inv().honey = 9; for (let i = 0; i < 9; i++) Q.npcChoose(s, m, 'gift'); assert(Q.npcChoices(s, m).some((c) => c.k === 'marry'), 'cour');
+  inv().honey = 9; Q.npcChoose(s, m, 'gift'); Q.npcChoose(s, m, 'gift'); assert(!Q.npcChoices(s, m).some((c) => c.k === 'marry'), 'on ne conquiert pas un cœur en un jour');
+  for (let i = 0; i < 7; i++) { s.day++; Q.npcChoose(s, m, 'gift'); } assert(Q.npcChoices(s, m).some((c) => c.k === 'marry'), 'cour');
   assert(/carte/.test(Q.npcChoose(s, m, 'way').text) && s.pins.length === 1, 'chemin + épingle');
   const g = spawn(s, { gridX: wx + 9, gridY: wy + 9, faction: 1, bitFlags: FL.CIVIL, copper: 5, level: 2 }); s.ext[g] = { perks: [], traits: [], inv: {}, gear: {}, spells: {}, points: 0, cls: 0 };
   assert(Q.npcChoose.roleOf(s, g) === 'guard', 'garde'); Q.npcChoose(s, g, 'hire'); assert(s.ext[g].follow && getNpc(s, g).faction === 0, 'recrue');
@@ -1680,25 +1682,195 @@ await test('Mort définitive et succession : dépouille, tombe, lignée, hériti
   assert(graves === 2 && D.lineage(s).length === 2 && s.structures.filter((m) => m.kind === 'grave').length === 2 && s.domains[0].owner === -1 && !s.ext[fan].op && s.fog.every((b) => b === 0), 'le monde garde les tombes et le fief ; l\'inconnu ne connaît ni la carte ni les gens');
   assert(M.biome.zoneAt(s.seed, h.gridX, h.gridY) === 1 && s.ext[r2.heir].inv.bread === 2, 'il débute vagabond en zone 1, au strict minimum');
 });
-await test('Justice : le garde interpelle le héros recherché ; amende, cachot (les jours passent), résistance, dérobade', async () => {
-  const J = await import(SRC + 'justice.js');
-  const E = (e) => ({ perks: [], traits: [], inv: {}, gear: { weapon: 'fists', armor: null }, spells: {}, points: 0, ...e });
-  const mk = (seed, bounty, copper) => { const s = createWorldState(seed); const p = spawn(s, { gridX: 0, gridY: 0, bitFlags: FL.PLAYER, level: 3, hp: 100, maxHp: 100, ageLife: 3, bountyOrDebt: bounty, copper }); s.playerIdx = p; s.ext[p] = E({ name: 'Aldric' }); s.minute = 12 * 60; s.tick = 200;
-    const g = spawn(s, { gridX: 2, gridY: 0, faction: 1, bitFlags: FL.CIVIL, ageLife: 3, level: 4, hp: 80, maxHp: 80 }); s.ext[g] = E({ cls: 0, gear: { weapon: 'spear_iron', armor: null } }); return [s, p, g]; };
-  let [s, p, g] = mk(95, 0, 50);
-  assert(M.npc_look ? true : (M.npc_look = await import(SRC + 'npc_look.js')), 'npc_look'); assert(M.npc_look.npcRole(getNpc(s, g), s.ext[g]) === 'guard' && J.guardNear(s) === g, 'un garde à portée');
-  assert(J.stepJustice(s) === -1 && !s.arrest, 'sans prime, la garde ne dit rien');
-  [s, p, g] = mk(95, 20, 100); s.events.length = 0;
-  assert(J.stepJustice(s) === g && s.arrest.fine === 20 * J.JUSTICE.fine && s.arrest.days === 2 && s.events.some((e) => e.t === 'arrest' && e.can), 'recherché : interpellé (amende 60, 2 jours)');
-  const pay = J.answerArrest(s, 'pay'); assert(pay.ok && getNpc(s, p).copper === 40 && getNpc(s, p).bountyOrDebt === 0 && !s.arrest && J.stepJustice(s) === -1, 'amende payée, ardoise effacée');
-  [s, p, g] = mk(96, 20, 10); J.stepJustice(s); assert(!J.answerArrest(s, 'pay').ok && s.arrest, 'pas de quoi payer');
-  const d0 = s.day * 1440 + s.minute, far = spawn(s, { gridX: 30, gridY: 30, faction: 1, bitFlags: FL.CIVIL, ageLife: 3, hp: 50, maxHp: 50 }); s.events.length = 0;
-  const jl = J.answerArrest(s, 'jail'); let h = getNpc(s, p);
-  assert(jl.ok && jl.days === 2 && s.day * 1440 + s.minute === d0 + 2 * 1440 && h.bountyOrDebt === 0 && h.copper === 5 && !(h.bitFlags & FL.PRISON) && (h.bitFlags & FL.ALIVE) && h.hunger <= 120 && h.thirst <= 80, 'cachot : deux jours passent pour de bon, bourse saisie à moitié : ' + jl.text);
-  assert(s.events.filter((e) => e.t === 'day').length === 2 && s.events.some((e) => e.t === 'jailed') && getNpc(s, far).ageLife !== undefined, 'le monde a continué dehors');
-  [s, p, g] = mk(97, 20, 0); J.stepJustice(s); const b0 = getNpc(s, p).bountyOrDebt; J.answerArrest(s, 'dodge'); assert(getNpc(s, p).bountyOrDebt === b0 + J.JUSTICE.dodge && s.lawT > s.tick, 'tourner les talons alourdit la prime');
-  [s, p, g] = mk(98, 20, 0); J.stepJustice(s); s.tick += J.JUSTICE.wait + 10; s.tick -= s.tick % 10; s.events.length = 0; J.stepJustice(s); assert(!s.arrest && s.events.some((e) => e.t === 'arrest_end'), 'sans réponse : compté comme une dérobade');
-  [s, p, g] = mk(99, 20, 0); J.stepJustice(s); const rs = J.answerArrest(s, 'resist'); assert(rs.ok && s.ext[g].feud > 0 && getNpc(s, p).bountyOrDebt > 20, 'résister : la garde s\'en souvient');
+await test('Société : renommée locale par lieu, témoins vivants, preuves, rumeurs, justice graduée, geôle, chasse à l\'homme', async () => {
+  const RP = M.repute, JU = M.justice, SO = M.society, I = M.interiors, IN = await import(SRC + 'interact_npc.js'), IS = await import(SRC + 'interact_social.js');
+  for (const m of ['interact_social', 'relations', 'npc_bonds']) assert(!/three|document\.|window\.|fetch\(/.test(await src(m)), m + ' pur');
+  const B = M.settlement.SETTLEMENTS[0], E = (e) => ({ perks: [], traits: [], inv: {}, gear: { weapon: 'fists', armor: null }, spells: {}, points: 0, ...e });
+  let ox = 0, oy = 0; for (let y = B.y - 9; y < B.y + 9 && !ox; y++) for (let x = B.x - 9; x < B.x + 9; x++) { let free = RP.placeAt(x, y) === 0; for (let k = -1; k <= 11 && free; k++) if (I.roomAt(x + k, y) || I.roomAt(x + k, y + 1)) free = false; if (free) { ox = x; oy = y; break; } }
+  assert(ox, 'une rue dégagée à Brumeval');
+  const mk = (seed, o) => { const s = createWorldState(seed), p = spawn(s, { gridX: ox, gridY: oy, bitFlags: FL.PLAYER, level: 5, copper: 500, ageLife: 3, hp: 100, maxHp: 100, ...o }); s.playerIdx = p; s.ext[p] = E({ sex: 0 }); s.minute = 12 * 60; s.tick = 1000; SO.installSociety(s); return s; };
+  const man = (s, x, y, e, o) => { const i = spawn(s, { gridX: x, gridY: y, faction: 1, bitFlags: FL.CIVIL, ageLife: 3, level: 2, hp: 80, maxHp: 80, ...o }); s.ext[i] = E({ town: 0, cls: 3, ...e }); return i; };
+  const dead = (s, i) => setNpc(s, i, { hp: 0, bitFlags: (getNpc(s, i).bitFlags & ~FL.ALIVE) | FL.DEAD }), ev = (s, t) => s.events.filter((e) => e.t === t), me = (s) => getNpc(s, s.playerIdx);
+  // témoins : éveillé et à portée seulement ; rien n'est su tant que le témoin n'a pas parlé ; pas de jauge universelle
+  let s = mk(71); const w1 = man(s, ox + 3, oy), zz = man(s, ox + 1, oy + 1, {}, { bitFlags: FL.CIVIL | FL.ASLEEP }), far = man(s, ox + 30, oy);
+  let r = RP.commit(s, 'theft', ox, oy, { value: 12 });
+  assert(r.n === 1 && r.lvl === 2 && RP.soc(s).cr.length === 1 && RP.reputeOf(s, 0).e === 0 && s.ext[w1].op === -20 && !s.ext[zz].op && !s.ext[far].op, 'un seul témoin, et le bourg ne sait encore rien');
+  s.tick += RP.REP.report - 1; RP.stepRepute(s); assert(!RP.soc(s).law[0], 'il court encore prévenir la garde');
+  s.tick += 2; RP.stepRepute(s); let L = RP.soc(s).law[0];
+  assert(L && L[0] === 2 && L[1] === 32 && RP.reputeOf(s, 0).e === -9 && RP.reputeOf(s, 2).e === 0 && RP.reputeOf(s, 'm').e === -6 && ev(s, 'crime_known').length === 1, 'le bourg sait, les marchands aussi, pas les autres lieux : ' + JSON.stringify(RP.soc(s).rep));
+  assert(RP.soc(s).ru.length >= 5 && RP.soc(s).ru.every((q) => q[3] > s.day) && RP.standing(s, 0) === '' && JU.wantedLevel(s) === 2, 'la nouvelle part sur les routes');
+  // faire taire le témoin : rien n'est rapporté, mais le corps reste une preuve ; trouvée à l'aube, elle fait un suspect de celui qu'on a vu traîner
+  s = mk(72); const w2 = man(s, ox + 2, oy), vic = man(s, ox + 1, oy); dead(s, vic);
+  r = RP.commit(s, 'slay_civil', ox, oy, { victim: vic }); assert(r.n === 1 && RP.soc(s).cr[0].w[0] === w2, 'vu par un voisin');
+  dead(s, w2); s.tick += RP.REP.report + 1; RP.stepRepute(s);
+  assert(!RP.soc(s).law[0] && ev(s, 'silenced').length === 1 && RP.soc(s).ev.length === 1 && RP.reputeOf(s, 0).c === 0, 'témoin mort : personne ne parle');
+  RP.soc(s).seen[0] = s.day; s.day++; s.tick += 10; RP.stepReputeDay(s); L = RP.soc(s).law[0];
+  assert(ev(s, 'evidence').length === 1 && ev(s, 'evidence')[0].sus && L[0] === 1 && L[4] === 1 && RP.reputeOf(s, 0).c >= 10 && RP.reputeOf(s, 0).e === -10, 'preuve découverte : soupçon, peur, pas de condamnation ' + JSON.stringify([L, RP.reputeOf(s, 0)]));
+  // la nuit on voit moins loin ; dans une maison, seuls ceux de la pièce voient ; un garde témoin, c'est su tout de suite
+  s = mk(73); const w3 = man(s, ox + 7, oy); assert(RP.witnesses(s, ox, oy).length === 1, 'de jour à 7 cases'); s.minute = 23 * 60; assert(!RP.witnesses(s, ox, oy).length, 'de nuit, non');
+  s.minute = 720; const jail = I.ROOMS.find((q) => q.type === 'prison'), inn = man(s, jail.x, jail.y), outp = man(s, jail.out[0], jail.out[1]);
+  assert(RP.witnesses(s, jail.in[0], jail.in[1]).join() === '' + inn && !RP.witnesses(s, jail.out[0], jail.out[1] + 1).includes(inn), 'les murs cachent');
+  const gd = man(s, ox + 2, oy + 1, { cls: 0 }); RP.commit(s, 'theft', ox, oy, {}); assert(RP.soc(s).cr[0].t === s.tick, 'un garde a vu');
+  // rumeur : le crime de sang est su plus tard ailleurs, où l'on arrête pour le compte du lieu lésé ; payer là-bas clôt tout
+  s = mk(74); RP.known(s, 'slay_civil', 0); assert(me(s).bountyOrDebt === 60 && RP.reputeOf(s, 0).e === -30 && RP.reputeOf(s, 0).c === 22 && !RP.soc(s).law[1], 'prime sur la tête, ici seulement');
+  for (let d = 0; d < 7; d++) { s.day++; RP.stepReputeDay(s); }
+  assert(RP.reputeOf(s, 1).e < 0 && RP.soc(s).law[1][5] === 0 && JU.duesOf(s, 1).fine === RP.soc(s).law[0][1] && JU.duesOf(s, 1).lvl === 3 && !RP.soc(s).ru.length && ev(s, 'rumor').length >= 2, 'la rumeur est arrivée');
+  const g1 = man(s, ox + 2, oy, { cls: 0, town: 1 }); JU.stepJustice(s, [g1]); assert(s.arrest && s.arrest.tn === 1 && ev(s, 'halt').length === 1, 'interpellé ailleurs');
+  assert(JU.arrestMenu(s).map((c) => c.k).join() === 'pay,jail,resist' && JU.arrestMenu.text(s).includes('assassin'), 'choix : ' + JU.arrestMenu(s).map((c) => c.k)); const c0 = me(s).copper;
+  r = JU.arrestChoose(s, 'pay'); assert(me(s).copper === c0 - 240 && !JU.wantedLevel(s) && !me(s).bountyOrDebt && !JU.duesOf(s, 1) && !RP.soc(s).law[1] && !s.arrest, 'le prix du sang payé, tous les dossiers se ferment');
+  // tapage : amende ou mise dehors ; l'ami de la garde s'en tire ; détaler alourdit le dossier et lance le garde à ses trousses
+  s = mk(75); const g2 = man(s, ox + 2, oy, { cls: 0 }); RP.known(s, 'brawl', 0); JU.stepJustice(s, [g2]);
+  assert(JU.arrestMenu(s).map((c) => c.k).join() === 'pay,leave,jail,resist', 'tapage : ' + JU.arrestMenu(s).map((c) => c.k));
+  r = JU.arrestChoose(s, 'leave'); assert(RP.placeAt(me(s).gridX, me(s).gridY) !== 0 && JU.duesOf(s, 0).ban && !JU.duesOf(s, 0).lvl && ev(s, 'expelled').length === 1, 'mis dehors jusqu\'à demain');
+  s = mk(76); const g3 = man(s, ox + 2, oy, { cls: 0 }); RP.known(s, 'brawl', 0); RP.addRepute(s, 'g', 45, 0); JU.stepJustice(s, [g3]); assert(!s.arrest && !JU.wantedLevel(s), 'la garde ferme les yeux pour un ami');
+  s = mk(77); const g4 = man(s, ox + 2, oy, { cls: 0 }); RP.known(s, 'theft', 0); JU.stepJustice(s, [g4]); setNpc(s, s.playerIdx, { gridX: ox + 2 + JU.LAW.lose + 1 }); JU.stepJustice(s, []);
+  assert(!s.arrest && ev(s, 'fled').length === 1 && RP.soc(s).law[0][1] === 35 && s.react[g4].act === 'engage' && s.ext[g4].feud >= s.day, 'fuite');
+  // vol : payer et rendre le butin ; fouille sur soupçon ; le receleur du bourg reconnaît l'objet
+  s = mk(78); const g5 = man(s, ox + 2, oy, { cls: 0 }), shop = man(s, ox + 1, oy + 1, { cls: 7 }, { copper: 50 }); s.ext[s.playerIdx].inv.relic = 1; RP.soc(s).hot.relic = [1, 0, s.day];
+  assert(IS.socialChoose.hot(s, shop, 'relic').includes('garde') && JU.duesOf(s, 0).sus && !IS.socialChoose.hot(s, shop, 'bread'), 'butin reconnu');
+  JU.stepJustice(s, [g5]); assert(JU.arrestMenu(s)[0].k === 'search', 'fouille'); JU.arrestChoose(s, 'search'); assert(s.arrest && s.arrest.lvl === 2 && RP.soc(s).law[0][0] === 2, 'pris la main dans le sac');
+  JU.arrestChoose(s, 'pay'); assert(!s.ext[s.playerIdx].inv.relic && !RP.soc(s).hot.relic && !JU.wantedLevel(s), 'butin rendu');
+  // geôle : armes confisquées, cellule fermée, creuser quand le geôlier dort, purger rend les affaires
+  s = mk(79); M.collide.installCollide(s, M.grid.getCell); SO.installSociety(s); const g6 = man(s, ox + 2, oy, { cls: 0 }); Object.assign(s.ext[s.playerIdx], { gear: { weapon: 'dagger_iron', armor: null }, inv: { dagger_iron: 1, bread: 2 } });
+  RP.known(s, 'theft', 0); JU.stepJustice(s, [g6]); r = JU.arrestChoose(s, 'jail'); let J = RP.soc(s).jail;
+  assert(r.jail && J.rid === jail.id && J.until === s.day + 2 && me(s).bitFlags & FL.PRISON && s.ext[s.playerIdx].gear.weapon === 'fists' && !s.ext[s.playerIdx].inv.dagger_iron && s.ext[s.playerIdx].inv.bread === 2, 'en geôle, désarmé');
+  assert(/cadenassé/.test((await import(SRC + 'room_use.js')).useRoom(s, s.playerIdx, { kind: 'room', sub: 'chest', rid: jail.id, x: jail.x, y: jail.y }).text), 'un prisonnier ne fouille pas la geôle');
+  assert(JU.jailBlocks(s, jail.out[0], jail.out[1]) && !JU.jailBlocks(s, jail.x, jail.y) && s.blocked(jail.out[0], jail.out[1], s.playerIdx) && I.roomAt(me(s).gridX, me(s).gridY) === jail, 'la cellule le retient');
+  const jl = man(s, jail.out[0], jail.out[1] + 1, { cls: 0 }); r = JU.jailChoose(s, 'dig'); assert(J.dig === 0 && J.until === s.day + 3 && /entendu/.test(r.text) && /couloir/.test(JU.jailMenu(s)[2].label), 'le geôlier veille');
+  const nap = () => { for (const i of [jl, g6]) setNpc(s, i, { bitFlags: getNpc(s, i).bitFlags | FL.ASLEEP }); }; // l'heure qui passe réveille selon les horaires : on rendort la garde
+  nap(); JU.jailChoose(s, 'dig'); nap(); JU.jailChoose(s, 'dig'); nap(); assert(RP.soc(s).jail.dig === 2 && /dort/.test(JU.jailMenu(s)[2].label), 'il creuse ' + JSON.stringify(RP.soc(s).jail));
+  r = JU.jailChoose(s, 'dig'); assert(!RP.soc(s).jail && !(me(s).bitFlags & FL.PRISON) && !I.roomAt(me(s).gridX, me(s).gridY) && JU.wantedLevel(s) === 3 && ev(s, 'jailbreak').length === 1 && s.ext[s.playerIdx].gear.weapon === 'fists', 'évadé sans ses armes, tête mise à prix');
+  s = mk(80); Object.assign(s.ext[s.playerIdx], { gear: { weapon: 'dagger_iron', armor: null }, inv: { dagger_iron: 1 } }); RP.known(s, 'theft', 0); s.arrest = { by: man(s, ox + 1, oy, { cls: 0 }), tn: 0, lvl: 2, fine: 20, t: 0 };
+  JU.arrestChoose(s, 'jail'); const d0 = s.day; r = JU.jailChoose(s, 'serve');
+  assert(s.day === d0 + 2 && s.minute === 360 && !RP.soc(s).jail && !JU.wantedLevel(s) && s.ext[s.playerIdx].gear.weapon === 'dagger_iron' && s.ext[s.playerIdx].inv.dagger_iron === 1 && me(s).hp > 0 && ev(s, 'released').length === 1, 'peine purgée : ' + r.text);
+  // chasse à l'homme : deux gardes du bourg lésé surgissent, une fois par jour ; ils hèlent avant de frapper
+  s = mk(81, { gridX: ox + 200, gridY: oy + 200 }); const h1 = man(s, ox, oy, { cls: 0 }), h2 = man(s, ox + 1, oy, { cls: 0 }), h3 = man(s, ox + 2, oy, { cls: 0 }); RP.known(s, 'slay_guard', 0);
+  assert(JU.stepManhunt(s) === 2 && JU.stepManhunt(s) === 0 && ev(s, 'manhunt').length === 1 && Math.abs(getNpc(s, h1).gridX - me(s).gridX) <= 23 && s.react[h1].act === 'engage' && s.ext[h1].hunt > s.day, 'la traque');
+  JU.stepJustice(s, [h1, h2]); assert(s.arrest && !s.react[h1] && !s.ext[h1].hunt && JU.arrestMenu(s).some((c) => c.k === 'jail'), 'sommation');
+  r = JU.arrestChoose(s, 'resist'); assert(r.combat && s.combat && RP.soc(s).law[0][0] === 3, 'il résiste : combat');
+  // dialogue : répondre de ses actes devant un garde ; rançonner laisse un témoin ; l'accueil et les prix suivent la renommée du lieu
+  s = mk(82); const g7 = man(s, ox + 1, oy, { cls: 0 }), v7 = man(s, ox + 1, oy + 1, { cls: 7 }, { copper: 40, level: 1 }); RP.known(s, 'brawl', 0);
+  assert(IN.npcChoices(s, g7).some((c) => c.k === 's_law') && !IN.npcChoices(s, v7).some((c) => c.k === 's_law'), 'sujet : dette'); IN.npcChoose(s, g7, 's_law');
+  assert(IN.npcChoices(s, g7).map((c) => c.k).join() === 'a_pay,a_leave,a_jail,a_resist' && IN.npcChoose.greet(s, g7).includes('tapage'), 'choix d\'interpellation'); IN.npcChoose(s, g7, 'a_pay'); assert(!JU.wantedLevel(s) && !s.arrest, 'amende payée');
+  const c1 = me(s).copper; r = IN.npcChoose(s, v7, 'rob'); assert(me(s).copper === c1 + 20 && RP.soc(s).cr.length === 1 && RP.soc(s).cr[0].k === 'extort' && RP.soc(s).cr[0].w.includes(v7) && RP.soc(s).cr[0].t === s.tick, 'rançonné sous les yeux du garde');
+  RP.stepRepute(s); assert(JU.wantedLevel(s) === 2 && RP.soc(s).law[0][1] === 50, 'amende + restitution');
+  const pr = (st) => { const q = mk(83); RP.addRepute(q, 0, st, st < -60 ? 0 : 0); const m = man(q, ox + 1, oy, { cls: 7 }); return [IS.socialChoose.price(q, m), IN.npcChoose(q, m, 'trade').mode, IN.npcChoose.greet(q, m)]; };
+  assert(pr(70)[0] === 1.1 && pr(0)[0] === 1.3 && pr(-30)[0] === 1.45 && pr(-60)[1] !== 'trade' && pr(70)[2].includes('honneur') && pr(-60)[2].includes('cran'), 'prix et accueil selon le lieu');
+  // boucle : coups, morts, vols et services deviennent des actes ; la succession garde le nom, pas les dossiers ; tout est sauvegardé
+  s = mk(84); const v8 = man(s, ox + 1, oy), w8 = man(s, ox + 3, oy), wolf = spawn(s, { gridX: ox + 20, gridY: oy, faction: 3, bitFlags: FL.BEAST, beastVar: 0 }); s.ext[wolf] = E({ lead: -1 });
+  assert(SO.feedSociety(s, [{ t: 'miss', a: s.playerIdx, d: v8 }, { t: 'hit', a: s.playerIdx, d: v8 }]) === 1 && RP.soc(s).cr[0].k === 'brawl' && RP.soc(s).cr[0].w.length === 2, 'bagarre à mains nues, une fois');
+  dead(s, v8); assert(SO.feedSociety(s, [{ t: 'death', idx: v8, by: wolf }, { t: 'death', idx: v8, cause: 'needs' }]) === 0 && !RP.soc(s).k, 'tué par un loup : pas son affaire');
+  assert(SO.feedSociety(s, [{ t: 'death', idx: v8, by: s.playerIdx }]) === 1 && RP.soc(s).k === 1 && RP.soc(s).cr[1].k === 'slay_civil' && RP.soc(s).cr[1].w.join() === '' + w8, 'meurtre vu');
+  setNpc(s, s.playerIdx, { gridX: jail.x, gridY: jail.y }); SO.feedSociety(s, [{ t: 'loot', idx: s.playerIdx, got: { rope: 2, copper: 10 }, x: jail.x, y: jail.y }]);
+  assert(RP.soc(s).hot.rope[0] === 2 && RP.soc(s).hot.rope[1] === 0 && RP.soc(s).ev.some((q) => RP.DEEDS.theft && q[5] === 14), 'vol sans témoin : butin marqué, coffre vidé = preuve');
+  const o8 = s.ext[w8].op; setNpc(s, s.playerIdx, { gridX: ox, gridY: oy }); SO.feedSociety(s, [{ t: 'quest_done', idx: w8 }]); assert(RP.reputeOf(s, 0).e === 6 && s.ext[w8].op > o8, 'service rendu : connu tout de suite ' + JSON.stringify([RP.reputeOf(s, 0), o8, s.ext[w8].op]));
+  for (let k = 0; k < 40; k++) { s.tick++; SO.stepSociety(s, 0); } assert(RP.soc(s).seen[0] === s.day, 'vu au bourg aujourd\'hui');
+  s.domains.push({ id: 1, owner: s.playerIdx, name: 'F', kind: 'hold', town: -1, x: 0, y: 0, employees: [], flow: 0, laws: 0, stock: {}, treasury: 0, caravans: [], rivals: {}, steward: -1, lastSeen: 1 });
+  RP.known(s, 'theft', 0); const sv = await M.save.saveLocalTlv(s), bk = await M.save.loadLocalTlv(sv.bytes); assert(JSON.stringify(bk.soc) === JSON.stringify(s.soc) && sv.bytes.length < 90000, 'état social sauvegardé');
+  const e0 = RP.reputeOf(s, 0).e; SO.feedSociety(s, [{ t: 'succession', from: s.playerIdx, to: w8 }]); assert(!JU.wantedLevel(s) && RP.reputeOf(s, 0).e === Math.round(e0 / 2) && s.domains[0].owner === w8, 'succession');
+});
+await test('Foyer, fief, Roi des Cendres : cour, noce à la paroisse, conjoint autonome, enfants, affaires, employés, exode', async () => {
+  const RP = M.repute, JU = M.justice, SO = M.society, HH = M.household, FF = M.fief, AS = M.ashes, FA = M.family, DO = M.domain, I = M.interiors;
+  const IN = await import(SRC + 'interact_npc.js'), IS = await import(SRC + 'interact_social.js'), RU = await import(SRC + 'room_use.js');
+  const B = M.settlement.SETTLEMENTS[0], E = (e) => ({ perks: [], traits: [], inv: {}, gear: { weapon: 'fists', armor: null }, spells: {}, points: 0, ...e });
+  const room = (types) => I.ROOMS.find((q) => types.includes(q.type) && q.town === 0 && q.in && q.out), hs = room(['house', 'cottage']), temple = room(['temple']), tv = room(['tavern', 'tavern_port', 'inn']);
+  assert(hs && temple && tv, 'Brumeval a des maisons, un temple, une taverne');
+  const mk = (seed, o) => { const s = createWorldState(seed), p = spawn(s, { gridX: hs.out[0], gridY: hs.out[1], bitFlags: FL.PLAYER, level: 5, copper: 500, ageLife: 3, hp: 100, maxHp: 100, ...o }); s.playerIdx = p; s.ext[p] = E({ sex: 0, name: 'Aldric' }); s.minute = 12 * 60; s.tick = 1000; SO.installSociety(s); return s; };
+  const man = (s, x, y, e, o) => { const i = spawn(s, { gridX: x, gridY: y, faction: 1, bitFlags: FL.CIVIL, ageLife: 3, level: 2, hp: 80, maxHp: 80, ...o }); s.ext[i] = E({ town: 0, cls: 3, ...e }); return i; };
+  const ev = (s, t) => s.events.filter((e) => e.t === t), me = (s) => getNpc(s, s.playerIdx), keys = (s, i, m) => IS.socialChoices(s, i, m).list.map((c) => c.k);
+  const at = (s, hour) => { s.minute = hour * 60; return HH.stepHousehold(s); };
+  // cour : un pas par jour, selon ce que les siens pensent du prétendant ; la main se demande à 60, pas avant, et pas quand on est mal vu
+  let s = mk(90), p = s.playerIdx; const w = man(s, hs.x, hs.y, { sex: 1, house: [hs.x, hs.y], home: [hs.x, hs.y] });
+  assert(!keys(s, w).includes('s_court') && !keys(s, w).includes('marry'), 'une inconnue : ni cour ni demande');
+  s.ext[w].affection = { [p]: 12 }; assert(keys(s, w).includes('s_court'), 'elle le connaît : il peut rester un moment');
+  let r = IS.socialChoose(s, w, 's_court'); assert(s.ext[w].affection[p] === 15 && IS.socialChoices(s, w).list.find((c) => c.k === 's_court').off, 'un pas, puis à demain');
+  IS.socialChoose(s, w, 's_court'); assert(s.ext[w].affection[p] === 15, 'rien de plus le même jour');
+  RP.addRepute(s, 0, 30, 0); s.day++; IS.socialChoose(s, w, 's_court'); assert(s.ext[w].affection[p] === 20, 'apprécié au bourg : la cour va plus vite');
+  s.ext[w].affection[p] = 60; assert(keys(s, w).includes('marry'), 'la demande');
+  RP.known(s, 'theft', 0); r = IS.socialChoose(s, w, 'marry'); assert(/Répare/.test(r.text) && s.ext[p].fiance == null, 'recherché : elle refuse');
+  JU.duesOf(s, 0); s.arrest = { by: w, tn: 0, lvl: 2, fine: 20, t: 0 }; JU.arrestChoose(s, 'pay'); assert(!JU.wantedLevel(s), 'dette réglée');
+  RP.known(s, 'theft', 3); r = IS.socialChoose(s, w, 'marry'); assert(JU.wantedLevel(s) === 2 && s.ext[p].fiance === w && s.ext[w].wed === s.day + 1 && ev(s, 'betrothal').length === 1 && keys(s, w).includes('s_wed') && !keys(s, w).includes('marry'), 'fiançailles (ce que son bourg ignore ne pèse pas) : ' + r.text);
+  // noce : à l'autel d'une paroisse, le lendemain, de jour ; la fiancée y vient, le bourg s'en réjouit, le héros a un foyer
+  const altar = I.roomSpots(temple, 'altar')[0]; assert(altar && HH.parishOf(B.x, B.y) === temple, 'un autel au temple');
+  setNpc(s, p, { gridX: temple.in[0], gridY: temple.in[1] }); const it = { kind: 'room', sub: 'altar', rid: temple.id, x: altar[0], y: altar[1] };
+  assert(RU.findRoomAction.at(s, me(s), altar[0], altar[1]).menu[0].k === 'wed' && /demain/.test(RU.useRoom(s, p, it, 'wed').text), 'pas le jour même');
+  s.day++; s.minute = 22 * 60; assert(/jour/.test(RU.useRoom(s, p, it, 'wed').text) && !(me(s).bitFlags & FL.MARRIED), 'pas la nuit');
+  s.minute = 10 * 60; const e0 = RP.reputeOf(s, 0).e; r = RU.useRoom(s, p, it, 'wed'); let H = HH.homeOf(s);
+  assert(r.ok && me(s).bitFlags & FL.MARRIED && getNpc(s, w).bitFlags & FL.MARRIED && HH.spouseOf(s) === w && H.sp === w && H.heart === 60 && H.h[0] === hs.x && ev(s, 'wedding').length === 1, 'mariés : ' + r.text);
+  assert(I.roomAt(getNpc(s, w).gridX, getNpc(s, w).gridY) === temple && RP.reputeOf(s, 0).e === e0 + 4 && s.ext[p].fiance === undefined && !RU.findRoomAction.at(s, me(s), altar[0], altar[1]).menu, 'elle était à l\'autel, les cloches ont sonné');
+  assert(keys(s, w).join() === 's_home' && !HH.isHome(s), 'on parle de la maison avec son conjoint'); setNpc(s, p, { gridX: hs.out[0], gridY: hs.out[1] }); assert(HH.isHome(s), 'sur le seuil : chez soi');
+  // le conjoint vit sa vie : cuisine avec ce qu'il y a, feu l'hiver avec le bois rentré, potager l'été, marché avec la bourse du ménage
+  const inv = s.ext[w].inv; assert(at(s, 11) === '' && H.meal === 0, 'garde-manger vide : rien sur le feu');
+  Object.assign(s.ext[p].inv, { meat: 2, plank: 2, rope: 1 }); assert(keys(s, w, 'home').join() === 'h_state,h_coin,h_food,h_wood,h_child,back', 'sujets du foyer : ' + keys(s, w, 'home'));
+  IS.socialChoose(s, w, 'h_food'); IS.socialChoose(s, w, 'h_wood'); assert(inv.meat === 2 && inv.plank === 2 && !s.ext[p].inv.meat && s.ext[p].inv.rope === 1 && H.heart === 62, 'garde-manger rempli, bois rentré');
+  assert(at(s, 11) === 'cook' && H.meal === 2 && inv.meat === 1 && s.ext[w].homeAct === 'cook', 'un repas chaud');
+  setNpc(s, p, { hunger: 200, moral: 100 }); r = IS.socialChoose(s, w, 'h_eat'); assert(me(s).hunger === 70 && me(s).moral === 112 && H.meal === 1 && r.mode === 'home', 'manger chez soi');
+  s.season = 1; assert(at(s, 12) === 'fire' && H.fire === 1 && inv.plank === 1 && at(s, 13) === '' && H.fire === 1 && at(s, 18) === 'cook' && H.fire === 1 && !inv.plank && at(s, 0) === '' && H.fire === 0, 'l\'hiver, une planche toutes les six heures, puis plus de feu');
+  s.season = 0; s.day += s.day % 2; delete inv.meat; assert(at(s, 9) === 'garden' && (inv.turnip | 0) + (inv.cabbage | 0) === 2, 'potager à la belle saison');
+  delete inv.turnip; delete inv.cabbage; assert(at(s, 10) === '' && !inv.bread, 'bourse vide : pas de marché'); IS.socialChoose(s, w, 'h_coin');
+  assert(H.coin === 20 && at(s, 10) === 'market' && inv.bread === 2 && H.coin === 17, 'le marché avec la bourse du ménage'); assert(/garde-manger tient \(2\)/.test(IS.socialChoose(s, w, 'h_state').text), 'état de la maison');
+  // il réagit à la vie du héros : fierté, inquiétude, reproches ; une plaie est pansée ; à bout, il s'en va
+  H.last = s.day; RP.addRepute(s, 0, 10, 0); s.day++; H.last = s.day; let h0 = H.heart; assert(HH.stepHouseholdDay(s) === 'pride' && H.heart === h0 + 3 && /fi[eè]re/.test(HH.homeGreet(s)), 'fierté');
+  s.day += 3; h0 = H.heart; assert(HH.stepHouseholdDay(s) === 'worry' && H.heart === h0 - 1 && /3 jours sans nouvelles/.test(HH.homeGreet(s)), 'inquiétude');
+  setNpc(s, p, { hp: 30, injuryFlags: 32 }); H.note = -1; assert(/saignes/.test(HH.homeGreet(s)) && me(s).hp === 45 && !(me(s).injuryFlags & 32) && /Te voilà|jours|garde/.test(HH.homeGreet(s)), 'pansé une fois par jour');
+  setNpc(s, p, { hp: 100 }); RP.known(s, 'slay_civil', 0); s.day++; H.last = s.day; h0 = H.heart; assert(HH.stepHouseholdDay(s) === 'reproach' && H.heart === h0 - 4 && /voisins/.test(HH.homeGreet(s)), 'reproches');
+  H.heart = 8; let g = ''; for (let d = 0; d < 4 && g !== 'gone'; d++) { s.day++; H.last = s.day; g = HH.stepHouseholdDay(s); }
+  assert(g === 'gone' && !HH.homeOf(s) && HH.spouseOf(s) === -1 && !(me(s).bitFlags & FL.MARRIED) && !(getNpc(s, w).bitFlags & FL.MARRIED) && ev(s, 'separation').length === 1, 'à bout, le conjoint reprend sa vie');
+  // enfants : il faut un toit et un cœur ; né au foyer, nourri d'abord, il grandit (nourrisson, enfant, adolescent, adulte héritier) ; quatre au plus
+  s = mk(91); p = s.playerIdx; const m2 = man(s, hs.x, hs.y, { sex: 1, house: [hs.x, hs.y], home: [hs.x, hs.y], fam: 'Morel', affection: { [p]: 80 } }); s.rng = () => 0;
+  FA.marryNpc(s, p, m2); H = HH.setHome(s, m2); H.heart = 40; r = HH.homeChoose(s, 'h_child'); assert(/vraiment là/.test(r.text) && HH.homeChoices(s).find((c) => c.k === 'h_child').off, 'pas d\'enfant sans le cœur');
+  s.day++; H.heart = 70; r = HH.homeChoose(s, 'h_child'); assert(getNpc(s, m2).bitFlags & FL.PREGNANT && s.ext[m2].due === s.day + 15 && !HH.homeChoices(s).some((c) => c.k === 'h_child'), 'elle attend un enfant : ' + r.text);
+  s.day += 15; r = FA.stepChildrenGrowth(s); const kid = HH.kidsOf(s)[0];
+  assert(r.births === 1 && kid >= 0 && (getNpc(s, kid).ageLife & 7) === 0 && s.ext[kid].house[0] === hs.x && s.ext[kid].town === 0 && s.ext[kid].fam === 'Morel' && s.ext[kid].kin === m2 && ev(s, 'birth').length === 1, 'né au foyer');
+  assert(!keys(s, kid).length && !RP.witnesses(s, getNpc(s, kid).gridX, getNpc(s, kid).gridY).includes(kid), 'un nourrisson : ni sujet, ni témoin');
+  H.meal = 1; setNpc(s, kid, { hunger: 200 }); at(s, 7); assert(getNpc(s, kid).hunger === 110 && H.meal === 0, 'les enfants d\'abord'); at(s, 19); assert(H.bad === 1, 'un soir sans soupe compte');
+  const stage = () => getNpc(s, kid).ageLife & 7; s.day += 15; FA.stepChildrenGrowth(s); assert(stage() === 1, 'enfant'); s.day += 30; FA.stepChildrenGrowth(s); assert(stage() === 2, 'adolescent');
+  s.day += 30; FA.stepChildrenGrowth(s); assert(stage() === 3 && ev(s, 'grown').map((e) => e.stage).join() === '1,2,3' && /adulte/.test(HH.homeChoose(s, 'h_state').text), 'adulte héritier au jour 75');
+  for (let k = 0; k < 3; k++) { const c = man(s, hs.x, hs.y, {}, { ageLife: 1 }); s.ext[p].children.push(c); }
+  assert(HH.kidsOf(s).length === 4 && FA.conceiveChild(s, p, m2).reason === 'full' && !HH.homeChoices(s).some((c) => c.k === 'h_child'), 'quatre enfants au plus');
+  const tk = man(s, hs.x + 9, hs.y, { age: 10, ageDays: 0, kin: m2 }, { ageLife: 1 }); s.ext[m2].cls = 5; s.ext[tk].ageDays = 30; FA.stepChildrenGrowth(s); assert((getNpc(s, tk).ageLife & 7) === 2, 'les enfants du bourg grandissent aussi');
+  s.ext[tk].ageDays = 180; FA.stepChildrenGrowth(s); assert((getNpc(s, tk).ageLife & 7) === 3 && s.ext[tk].cls === 5, 'à seize ans, adulte au métier des siens');
+  // fief : racheter l'affaire d'un artisan (prix selon l'accueil), il reste à l'ouvrage ; de vrais habitants embauchés, douze au plus
+  s = mk(92); p = s.playerIdx; const boss = man(s, tv.x, tv.y, { house: [tv.x, tv.y], wf: [tv.x, tv.y], cls: 5 }, { copper: 10 }), wife = man(s, tv.x, tv.y, { house: [tv.x, tv.y], sex: 1 });
+  let b = FF.bizOf(s, boss); assert(b && b.kind === 'tavern' && b.price === 374 && !FF.bizOf(s, wife), 'celui qui tient la taverne peut la vendre'); RP.addRepute(s, 0, 30, 0); assert(FF.bizOf(s, boss).price === 306, 'apprécié : meilleur prix');
+  RP.addRepute(s, 0, -90, 0); assert(FF.bizOf(s, boss).price === 0 && !FF.buyBusiness(s, p, boss).ok, 'haï : jamais'); RP.addRepute(s, 0, 60, 0);
+  setNpc(s, p, { copper: 100 }); assert(IS.socialChoices(s, boss).list.find((c) => c.k === 's_buy').off && !FF.buyBusiness(s, p, boss).ok, 'pas assez de cuivres'); setNpc(s, p, { copper: 500 });
+  r = IS.socialChoose(s, boss, 's_buy'); let d = s.domains[0];
+  assert(r.close && d && d.kind === 'tavern' && d.room === tv.id && d.town === 0 && d.owner === p && d.employees[0].idx === boss && d.employees[0].wage === 0 && d.steward === boss && me(s).copper === 126 && getNpc(s, boss).copper === 384, 'taverne rachetée : ' + r.text);
+  assert(!FF.bizOf(s, boss) && s.ext[boss].sold === d.id && ev(s, 'fief').length === 1 && keys(s, boss).includes('s_report') && keys(s, boss).includes('s_fire') && IN.npcChoose.greet(s, boss).startsWith('Maître') && FF.domainNear(s, 400) === d, 'l\'ancien maître reste à l\'ouvrage');
+  const hand = man(s, tv.out[0] + 2, tv.out[1], { home: [tv.out[0] + 2, tv.out[1]], work: [1, 1] }), grd = man(s, tv.out[0] + 3, tv.out[1], { cls: 0 });
+  assert(keys(s, hand).includes('s_job') && /3 c par jour/.test(IS.socialChoices(s, hand).list.find((c) => c.k === 's_job').label) && !keys(s, grd).includes('s_job'), 'on embauche un habitant, pas un garde');
+  IS.socialChoose(s, hand, 's_job'); assert(d.employees.length === 2 && d.employees[1].wage === 3 && getNpc(s, hand).bitFlags & FL.EMPLOYEE && Math.abs(s.ext[hand].work[0] - d.x) <= 3 && s.ext[hand].home[0] === tv.out[0] + 2, 'il garde sa maison et vient travailler à pied');
+  // registre : la clientèle suit la renommée du maître, chaque ouvrier payé transforme ce qu'il y a, les vivres nourrissent les gens d'abord
+  d.treasury = 20; d.stock = { food: 8 }; DO.stepDomains(s);
+  assert(d.led.out === 3 && d.led.rent === 10 && d.led.in === 22 && d.treasury === 39 && d.stock.food === 4 && getNpc(s, hand).copper === 3, 'une journée de taverne : ' + JSON.stringify([d.led, d.treasury, d.stock]));
+  let v = FF.fiefView(s, d); assert(v.title.startsWith('Taverne de') && /recettes 22 c · dépenses 3 c/.test(v.lines[0]) && /Gages dus chaque aube : 3 c/.test(v.lines[1]) && v.staff.length === 2 && v.staff[0].steward && v.flow[0][1] && v.flow[3][1], 'registre lisible');
+  RP.addRepute(s, 0, -60, 0); d.stock.food = 8; DO.stepDomains(s); assert(d.led.rent === 2, 'maître haï : la clientèle déserte'); RP.addRepute(s, 0, 60, 0);
+  Object.assign(s.ext[p].inv, { bread: 3, meat: 2, rope: 1 }); r = FF.supply(s, d); assert(r.bread === 3 && r.meat === 2 && d.stock.bread === 3 && s.ext[p].inv.rope === 1 && !s.ext[p].inv.meat, 'déposer des vivres');
+  const t0 = d.treasury, c0 = me(s).copper; assert(FF.fund(s, d, 50) === 50 && d.treasury === t0 + 50 && FF.fund(s, d, -999) === -(t0 + 50) && d.treasury === 0 && me(s).copper === c0 + t0, 'verser, prélever');
+  d.stock.ingot_iron = 2; r = FF.takeStock(s, d); assert(r.ingot_iron === 2 && s.ext[p].inv.ingot_iron === 2 && !r.food && d.stock.food > 0, 'charger la production, pas les vivres des gens');
+  for (let k = 0; k < 14; k++) FF.employ(s, d, man(s, tv.out[0] + k, tv.out[1] + 3, {}));
+  assert(d.employees.length === 12 && /douze/.test(FF.employBlock(s, d, man(s, tv.out[0], tv.out[1] + 4, {}))), 'douze employés au plus');
+  while (d.employees.length > 2) FF.dismiss(s, d, d.employees[d.employees.length - 1].idx); assert(FF.dismiss(s, d, hand).ok && !(getNpc(s, hand).bitFlags & FL.EMPLOYEE) && s.ext[hand].work[0] === 1, 'renvoyé : il reprend son ancien poste');
+  FF.employ(s, d, hand); let quit = 0; for (let k = 0; k < 14 && !quit; k++) { d.treasury = 0; d.stock = {}; s.day++; DO.stepDomains(s); quit = ev(s, 'quit').length; }
+  assert(quit === 1 && d.employees.length === 1 && d.employees[0].idx === boss && /Personne|Gages/.test(FF.fiefView(s, d).lines.join()), 'sans gages, les gens s\'en vont');
+  assert(/bourg/.test(FF.foundDomain(s, p, 'tavern').text) && /acte de propriété/.test(FF.foundDomain(s, p, 'farm').text) && /filon/.test(FF.foundDomain(s, p, 'mine', '', 3, 3).text), 'on ne fonde pas n\'importe où');
+  // Roi des Cendres : volets clos devant celui qu'on craint, exode par foyers, navires qui fuient, sacre, dîme
+  s = mk(93); p = s.playerIdx; const f1 = man(s, hs.out[0] + 1, hs.out[1], { fam: 'Aubin' }), f2 = man(s, hs.out[0] + 2, hs.out[1], { sex: 1, fam: 'Aubin' }), fk = man(s, hs.out[0] + 2, hs.out[1] + 1, { parents: [f1, f2] }, { ageLife: 1 });
+  Object.assign(s.ext[f1], { spouse: f2, children: [fk] }); s.ext[f2].spouse = f1; const friend = man(s, hs.out[0] + 3, hs.out[1], { op: 40 }), gd = man(s, hs.out[0] + 4, hs.out[1], { cls: 0 });
+  assert(AS.stepDread(s, [f1, f2, friend, gd]) === 0 && RP.toneFor(s, f1, '') === '', 'un inconnu : la vie continue');
+  RP.addRepute(s, 0, -20, 55); assert(RP.standing(s, 0) === 'feared' && AS.stepDread(s, [f1, f2, friend, gd]) === 2 && s.react[f1].act === 'shelter' && !s.react[friend] && !s.react[gd] && ev(s, 'alarm').length === 1 && ev(s, 'alarm')[0].kind === 'dread', 'redouté : on rentre et on ferme les volets');
+  assert(RP.toneFor(s, f1, 'warm') === 'fear' && RP.toneFor(s, friend, 'warm') === 'warm' && /ennuis/.test(IN.npcChoose.greet(s, f1)) && IS.socialChoose.price(s, f1) === 1, 'la peur dans la voix, et personne n\'ose le voler sur le prix');
+  r = AS.stepAshesDay(s); assert(r.gone === 0 && !AS.embargo(s), 'la peur ne suffit pas encore à vider le bourg');
+  RP.addRepute(s, 0, 0, 10); r = AS.stepAshesDay(s); let x = ev(s, 'exodus')[0];
+  assert(r.gone === 3 && x && x.n === 3 && x.fam === 'Aubin' && !(getNpc(s, f1).bitFlags & FL.ALIVE) && !(getNpc(s, fk).bitFlags & FL.ALIVE) && s.ext[fk].gone === s.day && getNpc(s, friend).bitFlags & FL.ALIVE && getNpc(s, gd).bitFlags & FL.ALIVE && RP.soc(s).gone === 3 && RP.reputeOf(s, 0).c === 63, 'un foyer entier plie bagage, enfants compris');
+  assert(!s.events.some((e) => e.t === 'death') && /3 âmes/.test(AS.ashLine(s)), 'partis, pas morts');
+  for (const t of RP.PLACES) RP.addRepute(s, t.id, 0, 60); r = AS.stepAshesDay(s); assert(r.stage === 2 && AS.embargo(s) && IS.socialChoose.dry(s, 'merchant') && !IS.socialChoose.dry(s, 'smith') && ev(s, 'ash').some((e) => e.stage === 2) && /navires/.test(AS.ashLine(s)), 'les navires ne viennent plus : ' + r.terror);
+  for (const t of RP.PLACES) RP.addRepute(s, t.id, 0, 40); assert(AS.stepAshesDay(s).stage === 2 && !RP.soc(s).king, 'la terreur sans le sang ne fait pas un roi');
+  RP.soc(s).k = 10; r = AS.stepAshesDay(s); assert(r.stage === 3 && RP.soc(s).king === s.day && ev(s, 'milestone').some((e) => e.key === 'Roi des Cendres') && /Roi des Cendres depuis/.test(AS.ashLine(s)), 'Roi des Cendres');
+  s.nodes = [{ pop: 40 }, { pop: 25 }]; s.day = 30; const c1 = me(s).copper; AS.stepAshesDay(s); assert(me(s).copper === c1 + 18 && ev(s, 'tithe')[0].n === 18, 'la dîme des cendres');
+  const bandit = spawn(s, { gridX: hs.out[0], gridY: hs.out[1] + 3, faction: 2, bitFlags: FL.HOSTILE, ageLife: 3, level: 4 }); s.ext[bandit] = E({}); s.tick = 2000; SO.stepSociety(s, 0); assert(s.ext[bandit].calm > s.tick, 'les hors-la-loi le laissent passer');
+  const sv = await M.save.saveLocalTlv(s), bk = await M.save.loadLocalTlv(sv.bytes); assert(bk.soc.king === RP.soc(s).king && bk.soc.ash === 3 && bk.soc.gone === RP.soc(s).gone, 'la terreur est sauvegardée');
 });
 const ok = results.filter((r) => r[0]).length;
 const lines = results.map((r) => (r[0] ? '✅ ' : '❌ ') + r[1] + (r[2] ? '\n   ' + r[2] : ''));

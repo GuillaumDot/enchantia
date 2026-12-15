@@ -3,6 +3,7 @@ import { MATH_CAPS } from './data_world.js';
 import { getNpc, setNpc, dispatchIntent, hash2D } from './state.js';
 import { checkClearance } from './grid.js';
 import { generateUniqueNpcProfile, addLivedTrait } from './progression.js';
+import { standing } from './repute.js';
 
 const C = MATH_CAPS, FL = C.FLAGS, CURVE = C.CHILD_CURVE; // gestation 15 j, nourrisson 15 j, enfant 30 j, ado 30 j -> adulte J75
 const ext = (s, i) => s.ext[i] || (s.ext[i] = { perks: [], traits: [], inv: {}, gear: { weapon: 'fists', armor: null }, spells: {}, points: 0 });
@@ -13,13 +14,13 @@ export function courtNpc(s, a, b, gift = null) {
   const A = getNpc(s, a), B = getNpc(s, b);
   if (!adult(A) || !adult(B) || a === b) return { ok: false, reason: 'ineligible' };
   if (B.bitFlags & FL.MARRIED && B.householdId !== A.householdId) return { ok: false, reason: 'married' };
-  const e = ext(s, a);
-  let gain = 3 + (A.esteem >> 5);
+  const e = ext(s, a), eb = ext(s, b), st = eb.town !== undefined ? standing(s, eb.town) : ''; // ce que les siens pensent du prétendant (repute.js), pas une jauge universelle
+  let gain = 3 + ({ honored: 3, liked: 2, disliked: -2, hated: -5, feared: -4 }[st] | 0);
   if (gift && (e.inv[gift] | 0) > 0) { e.inv[gift]--; gain += 6; }
-  const eb = ext(s, b);
+  if (eb.cd === s.day) gain = Math.min(gain, gift ? 2 : 0); else eb.cd = s.day; // on ne conquiert pas un cœur en un après-midi : un vrai pas par jour
   eb.affection = eb.affection || {};
-  eb.affection[a] = Math.min(100, (eb.affection[a] | 0) + gain);
-  return { ok: true, affection: eb.affection[a] };
+  eb.affection[a] = Math.max(0, Math.min(100, (eb.affection[a] | 0) + gain));
+  return { ok: true, affection: eb.affection[a], gain };
 }
 
 export function marryNpc(s, a, b) {
@@ -72,8 +73,9 @@ export function handleFamilyCrisis(s, idx, kind = 'quarrel', choice = 'talk') {
 export function conceiveChild(s, a, b) {
   const A = getNpc(s, a), B = getNpc(s, b);
   if (!(A.bitFlags & FL.MARRIED) || A.householdId !== B.householdId) return { ok: false, reason: 'not_couple' };
-  const mother = (ext(s, b).sex | 0) === 1 ? a : b, M = mother === a ? A : B;
+  const mother = (ext(s, a).sex | 0) === 1 && (ext(s, b).sex | 0) !== 1 ? a : b, M = mother === a ? A : B; // sex 1 = femme (npc_look.js)
   if (M.bitFlags & FL.PREGNANT) return { ok: false, reason: 'pregnant' };
+  if ((ext(s, a).children || []).filter((c) => getNpc(s, c).bitFlags & FL.ALIVE).length >= 4) return { ok: false, reason: 'full' }; // quatre enfants au plus
   if (s.rng() > 0.5) return { ok: true, conceived: false };
   setNpc(s, mother, { bitFlags: M.bitFlags | FL.PREGNANT });
   ext(s, mother).due = s.day + CURVE[0];
@@ -106,7 +108,7 @@ export function stepChildrenGrowth(s) {
       if (c >= 0) {
         inheritChildProfile(s, c, i, e.father ?? i);
         setNpc(s, c, { hp: 50, maxHp: 50, gridX: n.gridX, gridY: n.gridY });
-        ext(s, c).born = s.day; for (const k of ['home', 'house', 'hearth', 'town', 'fam']) if (e[k] !== undefined) ext(s, c)[k] = e[k]; ext(s, c).kin = i; // né au foyer
+        ext(s, c).born = s.day; for (const k of ['home', 'house', 'hearth', 'town', 'fam']) { const v = e[k] !== undefined ? e[k] : (s.ext[e.father] || {})[k]; if (v !== undefined) ext(s, c)[k] = v; } ext(s, c).kin = i; // né au foyer (celui du père si la mère n'a pas de toit)
         for (const p of [i, e.father]) if (p != null) (ext(s, p).children || (ext(s, p).children = [])).push(c);
         births++;
         if (i === s.playerIdx || e.father === s.playerIdx) s.milestones |= 4;
@@ -115,13 +117,19 @@ export function stepChildrenGrowth(s) {
       continue;
     }
     const st = stageOf(n);
+    if (st < 3 && e.born == null && e.age !== undefined && !(n.bitFlags & FL.BEAST)) { // enfants des bourgs : un an tous les 30 jours ; à 16 ans, adulte au métier de ses parents
+      const yrs = e.age + Math.floor((e.ageDays | 0) / 30), to = yrs < 11 ? 1 : yrs < 16 ? 2 : 3;
+      if (to !== st) { setNpc(s, i, { ageLife: (n.ageLife & ~7) | to, maxHp: to === 3 ? 80 : 60, hp: Math.max(n.hp, to === 3 ? 70 : 50) }); if (to === 3 && e.kin != null && s.ext[e.kin]) { e.cls = s.ext[e.kin].cls ?? 5; e.work = s.ext[e.kin].work; if (s.rt) delete s.rt[i]; } grown++; }
+      continue;
+    }
     if (st >= 3 || e.born == null) continue;
     const age = s.day - e.born, limits = [CURVE[1], CURVE[1] + CURVE[2], CURVE[1] + CURVE[2] + CURVE[3]];
     const target = age >= limits[2] ? 3 : age >= limits[1] ? 2 : age >= limits[0] ? 1 : 0;
     if (target !== st) {
       const hp = target === 3 ? 90 : target === 2 ? 70 : 55;
       setNpc(s, i, { ageLife: (n.ageLife & ~7) | target, maxHp: hp, hp: Math.max(n.hp, hp - 10) });
-      grown++;
+      grown++; if (s.rt) delete s.rt[i]; // nouvel emploi du temps (enfant qui joue, puis adulte qui travaille)
+      s.events.push({ t: 'grown', idx: i, stage: target, tick: s.tick });
     }
   }
   return { births, grown };

@@ -1,15 +1,12 @@
 // www/src/ui_views.js — Vues : Matrice Craft, Carte au Fusain, Registre du Fief, Panneau Famille, Herbier/Bestiaire.
-import { LAWS, CROPS } from './data_world.js';
 import { getNpc } from './state.js';
 import { getCell } from './grid.js';
 import { renderCraft } from './ui_craft.js';
 import { revealFog, updateFieldGuide } from './explore.js';
 import { renderWorldMap } from './ui_map.js';
-import { iconSvg } from './ui_icons.js';
+import { renderFief, renderHome } from './ui_fief.js';
 
 const h = (tag, cls, parent, txt) => { const e = document.createElement(tag); if (cls) e.className = cls; if (txt != null) e.textContent = txt; if (parent) parent.appendChild(e); return e; };
-const STAGE = ['Nourrisson', 'Enfant', 'Ado', 'Adulte', 'Aîné'];
-const empty = (el, ico, title, text) => { const b = h('div', 'win-empty', el); h('span', 'inv-ico', b).innerHTML = iconSvg(ico); h('b', '', b, title); h('span', '', b, text); return b; }; // page vide : dit quoi faire
 const SURF = ['#3b4630', '#5a4a36', '#7a705e', '#6a6864', '#13222e', '#4f3f2a', '#806c46', '#cfd4da', '#46382c', '#8a8478'];
 
 export function renderCraftMatrix(el, s, idx, app) { return renderCraft(el, app || { state: s }); } // Atelier v2 : ui_craft.js
@@ -34,39 +31,9 @@ renderCharcoalMap.mini = (cv, s, p) => {
   return cv;
 };
 
-export function renderDomainRegistry(el, s) {
-  el.replaceChildren();
-  const mine = s.domains.filter((d) => d.owner === s.playerIdx);
-  if (!mine.length) { empty(el, 'build', 'Aucun fief', 'Revendiquez une clairière (au moins 3 cases libres) avec 200 cuivres pour fonder votre domaine.'); return el; }
-  for (const d of mine) {
-    const box = h('div', 'domain', el);
-    h('h4', '', box, `${d.name} — trésor ${d.treasury} · vivres ${d.stock.food | 0}`);
-    h('p', '', box, `Employés ${d.employees.length}/12 · caravanes ${d.caravans.length}`);
-    const laws = h('div', 'laws', box);
-    LAWS.forEach((l, i) => {
-      const c = h('label', 'chip', laws); const inp = h('input', '', c); inp.type = 'checkbox'; inp.checked = !!(d.laws & (1 << i));
-      inp.onchange = () => { d.laws ^= 1 << i; }; c.append(' ' + l.replace(/_/g, ' '));
-    });
-    const log = (s.ext[d.owner] || {}).domainLog;
-    if (log && log.length) h('p', 'muted', box, 'Intendant : ' + log.join(', '));
-  }
-  return el;
-}
+export function renderDomainRegistry(el, s) { return renderFief(el, s); } // registre du fief : ui_fief.js
 
-export function renderFamilyPanel(el, s, idx) {
-  el.replaceChildren();
-  if (idx < 0) return el;
-  const e = s.ext[idx] || {};
-  if (e.spouse != null) { const sp = getNpc(s, e.spouse); h('p', '', el, `Conjoint·e #${sp.entityId} — moral ${sp.moral}, loyauté ${sp.loyalty}`); }
-  else if (!(e.children || []).length) empty(el, 'wheat', 'Sans famille', 'Faites la cour à un habitant qui vous apprécie pour fonder un foyer.');
-  for (const c of e.children || []) {
-    const k = getNpc(s, c), ek = s.ext[c] || {};
-    h('div', 'child', el, `#${k.entityId} · ${STAGE[k.ageLife & 7]} · J${s.day - (ek.born | 0)} · PV ${k.hp}`);
-  }
-  const fields = s.fields.filter((f) => f.crop !== null);
-  if (fields.length) h('p', 'muted', el, 'Champs : ' + fields.map((f) => `${CROPS[f.crop].key} ${(f.stage * 100) | 0}%`).join(', '));
-  return el;
-}
+export function renderFamilyPanel(el, s, idx) { return renderHome(el, s, idx); } // foyer : ui_fief.js
 
 export function renderFieldGuide(el, s) {
   el.replaceChildren();

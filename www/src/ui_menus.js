@@ -7,19 +7,21 @@ import { renderQuestJournal } from './ui_quests.js';
 import { renderSystem, renderSaveTab, renderDiag, renderMates } from './ui_system.js';
 import { startNotes } from './hero_start.js';
 import { lineage } from './dynasty.js';
+import { renderRepute } from './ui_society.js';
 import { renderCraftMatrix, renderCharcoalMap, renderDomainRegistry, renderFamilyPanel, renderFieldGuide } from './ui_views.js';
 
 const T = I18N.fr;
 // Quatre fenêtres symétriques (vision, section 8) : vous, le monde, les vôtres, le système. Les anciens noms restent des raccourcis.
+// Un onglet porte un rendu, ou plusieurs pages [[nom, rendu]…] présentées par une rangée de pastilles : la barre d'onglets tient sur un téléphone.
 const TABS = {
-  character: [['Fiche', (b, app) => renderSheet(b, app, (k) => openWindow(app, k))], ['Sac', (b, app) => renderInventory(b, app)], ['Atelier', (b, app) => renderCraftMatrix(b, app.state, app.state.playerIdx, app)],
-    ['Livre Ancien', (b, app) => renderRoadBook(b, app.state)], ['Herbier & Bestiaire', (b, app) => renderFieldGuide(b, app.state)]],
+  character: [['Fiche', [['Fiche', (b, app) => renderSheet(b, app, (k) => openWindow(app, k))], ['Renommée', (b, app) => renderRepute(b, app)]]], ['Sac', (b, app) => renderInventory(b, app)],
+    ['Atelier', (b, app) => renderCraftMatrix(b, app.state, app.state.playerIdx, app)], ['Livre Ancien', (b, app) => renderRoadBook(b, app.state)], ['Herbier & Bestiaire', (b, app) => renderFieldGuide(b, app.state)]],
   map: [['Carte au Fusain', (b, app) => renderCharcoalMap(b, app.state, app)], ['Quêtes', (b, app) => renderQuestJournal(b, app.state)], ['Registre du Fief', (b, app) => renderDomainRegistry(b, app.state)]],
   kin: [['Compagnons', (b, app) => renderMates(b, app)], ['Famille & Foyer', (b, app) => renderFamilyPanel(b, app.state, app.state.playerIdx)]],
   sys: [['Réglages', (b, app) => renderSystem(b, app)], ['Sauvegarde', (b, app) => renderSaveTab(b, app)], ['Diagnostic', (b, app) => renderDiag(b, app)]]
 };
 const NAMES = { character: 'Personnage', map: 'Monde', kin: 'Compagnons', sys: 'Système' };
-const ALIAS = { inv: ['character', 1], craft: ['character', 2], book: ['character', 3], quests: ['map', 1], family: ['kin', 1], settings: ['sys', 0] };
+const ALIAS = { inv: ['character', 1], craft: ['character', 2], book: ['character', 3], quests: ['map', 1], family: ['kin', 1], settings: ['sys', 0], repute: ['character', 0, 1] };
 let win = null;
 const h = (tag, cls, parent, txt) => { const e = document.createElement(tag); if (cls) e.className = cls; if (txt != null) e.textContent = txt; if (parent) parent.appendChild(e); return e; };
 
@@ -35,14 +37,14 @@ function shell() {
   return win;
 }
 
-export function openWindow(app, name, tab = 0) {
+export function openWindow(app, name, tab = 0, page = 0) {
   const w = shell();
   if (!name) { // fermeture
     w.root.classList.add('hidden'); w.body.replaceChildren(); w.current = null;
     if (app.pauseGpuForMenu) app.pauseGpuForMenu(false);
     return null;
   }
-  if (ALIAS[name]) { tab = tab || ALIAS[name][1]; name = ALIAS[name][0]; }
+  if (ALIAS[name]) { const a = ALIAS[name]; tab = tab || a[1]; page = page || a[2] | 0; name = a[0]; }
   const tabs = TABS[name];
   if (!tabs) return null;
   if (app.pauseGpuForMenu) app.pauseGpuForMenu(true);
@@ -56,7 +58,13 @@ export function openWindow(app, name, tab = 0) {
   tabs.forEach(([label], i) => { const b = h('button', i === tab ? 'on' : '', w.tabs, label); b.onclick = () => openWindow(app, name, i); });
   w.close.onclick = () => openWindow(app, null);
   w.body.replaceChildren(); w.body.className = 'win-body'; // un onglet (carte) peut avoir changé la mise en page
-  tabs[Math.min(tab, tabs.length - 1)][1](w.body, app);
+  const cur = tabs[Math.min(tab, tabs.length - 1)][1];
+  if (typeof cur === 'function') cur(w.body, app);
+  else { // plusieurs pages sous le même onglet
+    const bar = h('div', 'win-pages', w.body), box = h('div', 'win-page', w.body), k = Math.min(page, cur.length - 1);
+    cur.forEach(([label], i) => { const b = h('button', i === k ? 'on' : '', bar, label); b.onclick = () => openWindow(app, name, tab, i); });
+    cur[k][1](box, app);
+  }
   w.root.classList.remove('hidden');
   return w;
 }
