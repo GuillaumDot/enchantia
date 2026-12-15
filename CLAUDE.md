@@ -1,0 +1,69 @@
+# Enchantia v21 — repères pour travailler vite
+
+RPG de simulation mobile (Three.js, PWA + Capacitor). Le jeu est dans `www/` : `www/src/*.js` (micro-modules ES), `www/test.html`
+(suite de tests, aussi lancée sous Node par le CI), `www/sw.js` (cache hors ligne). `scripts/` = assets et soak, `tools/` = outils
+de travail (hors du jeu, jamais servis). Spécification : la « bible v21 » dans les fichiers du projet. Réponses à l'user : en
+français, courtes.
+
+## Commandes (tout est dans `tools/`, l'en-tête de chaque fichier donne ses options)
+
+| Besoin | Commande |
+|---|---|
+| Tout vérifier avant de rendre la main | `node tools/check.mjs` (`--fast` règles seules, `--browser`, `--soak 7 70`) |
+| Suite de tests sous Node, ou une partie | `node tools/test.mjs` · `--only 'Arbo|sol'` · `--list` |
+| Ajouter / synchroniser / retirer un module | `node tools/addmod.mjs foo --block "domaine" [--core] [--new "rôle"]` · `--sync` · `--rm foo` |
+| Prévoir une fusion de PR | `node tools/merge.mjs plan 85 86 89 … [--test]` |
+| Fusionner un lot de PR | `node tools/merge.mjs run 85 86 … [--union]` puis `node tools/check.mjs` |
+| Points LINK entre fils | `node tools/links.mjs --open` · `--open --write` met à jour `docs/LINKS.md` |
+| Captures du jeu | `node tools/pw/shot.mjs out.png --at 58,50 --hour 18 --wait 20 [--dpr 2] [--win map]` |
+| Perf avant/après | `node tools/pw/perf.mjs --base origin/main --at 58,50 --passes 2` |
+| Imports réels + tests + partie dans Chromium | `node tools/pw/browser.mjs` |
+| Monde complet N jours | `node scripts/soak.mjs 7 100` (CI : job `soak`) |
+| Poids de la sauvegarde | `node tools/savesize.mjs 7 10` |
+| Carte, plan ASCII d'un bourg, lieux | `node tools/map.mjs png carte.png --at 0,0` · `town brumeval` · `find port` |
+
+Lieux graine 7 : Brumeval 58,50 ; Gué-du-Moulin 24,100 ; Port-aux-Saules 126,78 ; colline -52,14 ; pont 92,48.
+
+## Règles du code (vérifiées par `tools/check.mjs` et `test.html`)
+
+- 220 lignes au plus par module ; au-delà, un module voisin. Exports figés : `test.html` EXPORTS = exports réels
+  (`tools/addmod.mjs --sync`). Une aide de plus = propriété de fonction (`hostLan.sentenceMs`, `slopeAt.rise`), pas un export.
+- Nouveau module : `tools/addmod.mjs` l'inscrit dans `sw.js` ET `test.html` (ALL, CORE s'il est pur, EXPORTS) dans un bloc de
+  domaine à part : deux fils ne se heurtent plus sur les lignes partagées.
+- CORE = pur : 0 three, DOM, audio, fetch. Aucun `Math.random` dans tout `www/src`, même en commentaire : `createPrng` / `hash2D`
+  (lire un hachage avec `>>>`, jamais `>>`, sinon valeurs négatives).
+- Pas de simulation ailleurs que dans `sim_core.js` (`installSim`, `simTick`, `simDay`) : `main.js` délègue, un test l'impose.
+- 1 minute de jeu = 1 s réelle, pas de simulation 100 ms (TPM = 10) : un code « par minute » teste le changement de minute.
+- `getNpc(s, i, N)` réutilise l'objet passé : une aide qui rappelle `getNpc` avec le même objet écrase l'appelant → `getNpc(s, i, {})`.
+- Sauvegarde < 90 Ko (`SIM.SAVE_MAX`). Toute mécanique qui écrit dans `grid.edits` ou `s.w` : `savesize` avant/après, et soak de
+  70 jours au moins (la sécheresse arrive au 3e cycle). Jamais de clé d'`ext` d'une seule lettre majuscule (alias de `save.js`).
+- Ne jamais retirer une entrée de `s.structures` (l'indice est dans la grille) : la marquer. `worldOf(s)` crée `s.w` à la demande :
+  `if (s.w)` ne dit pas qu'un monde est installé.
+- `s.blocked(x, y)` = décor seul ; `s.blocked(x, y, self)` = décor + êtres + coins diagonaux.
+- Un catalogue qui importe beaucoup se construit au premier usage, pas à l'import (cycle d'imports = TDZ).
+- Héros : tourner par `mv.yaw` (loco.js annule `rotation.y`). CSS : `[hidden]` doit gagner sur `display` (règle globale de ui.css) ;
+  pas d'animation `scale` sur un élément placé par `transform`.
+- Version (sw.js `CACHE` et index.html `#ver`, égales) : changée seulement à la fusion sur main.
+
+## Pièges qui reviennent
+
+- **Un `//` collé en milieu de ligne avale le code qui suit** : arrivé 5 fois (loco, unrest, audio, gfx_atmos…). `node --check` ne
+  le voit pas ; `tools/check.mjs` avertit sur les lignes modifiées. Commentaire = fin de ligne, après le dernier `;`.
+- Pas de commentaire dans une chaîne de shader (casse le module dans le navigateur seulement) : `tools/pw/browser.mjs`.
+- Deux fils peuvent émettre le même nom d'événement avec deux sens : `tools/merge.mjs plan` les liste.
+- Un `cmd | tail` masque le code de sortie : écrire dans un fichier puis lire.
+- Navigateur : servir par `page.route` (serveur http en arrière-plan bloqué) ; cliquer par `evaluate(el.click())` ; prédicats
+  `waitForFunction` synchrones ; un seul navigateur à la fois ; test.html dans un contexte neuf (jamais après index.html).
+- Perf swiftshader : ±10 % entre deux passes de la même version → 2 passes au moins, contre une base ; rien ne remplace l'iPhone.
+- Après une fusion sur main, l'iPhone garde l'ancien code ~10 min (cache Pages) : fermer et rouvrir deux fois.
+
+## Façon de travailler (règles de l'user)
+
+- Un fil par mission, branche partie de main à jour, une PR ; un ajout sur un domaine déjà couvert va dans son fil.
+- Fusion par lots dès 4-5 PR finies, dans un fil « Harmoniser et fusionner » : `merge.mjs plan`, puis `run`, `check`, soak ;
+  commit de fusion (jamais squash, sinon GitHub ne marque pas les PR fusionnées) ; fusion sur main après la carte de décision
+  validée par l'user. Juste avant : `git fetch` et `merge-base --is-ancestor` sur chaque tête de PR (commits arrivés entre-temps).
+- Points LINK : un fil lit un voisin sans en dépendre (`docs/LINKS.md`) ; à la fusion, accorder les noms marqués ✗.
+- Avant de commencer : lire les notes mémoire du domaine. En fin de fil : note mémoire du domaine + Graphify `remember` des
+  règles durables. Captures pour l'user : `/mnt/project-files/rendu/`, DPR 2.
+- CI : jobs test, soak, android ; le job ios attend souvent une machine macOS sans que le code soit en cause.

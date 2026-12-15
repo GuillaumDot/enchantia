@@ -1,0 +1,38 @@
+#!/usr/bin/env node
+// tools/pw/browser.mjs — Ce que Node ne voit pas : chaque module importé pour de vrai dans Chromium (import nommé qui n'existe plus,
+// cycle d'imports en TDZ, chaîne de shader cassée par un commentaire), la suite test.html dans la page (contexte neuf, jamais après
+// index.html : la sauvegarde de pagehide fausse le test Dual-Slot), puis une partie lancée avec ses 4 fenêtres. Code 1 au moindre défaut.
+//   node tools/pw/browser.mjs [--root <arbre>] [--no-game]
+import { ROOT, testLists } from '../lib/repo.mjs';
+import { launch, serve, openGame, sleep } from './lib.mjs';
+
+const argv = process.argv.slice(2), root = argv.includes('--root') ? argv[argv.indexOf('--root') + 1] : ROOT;
+let bad = 0;
+const say = (okk, m) => { console.log((okk ? '✓ ' : '✗ ') + m); if (!okk) bad++; };
+
+// 1. Import réel de chaque module (main.js exclu : il lance le jeu ; il est couvert par la partie plus bas).
+{
+  const mods = testLists(root).ALL.filter((m) => m !== 'main');
+  const page = `<!DOCTYPE html><script type="importmap">{ "imports": { "three": "./vendor/three.module.min.js" } }</script><script type="module">
+  window.__IMP = []; for (const m of ${JSON.stringify(mods)}) { try { await import('./src/' + m + '.js'); } catch (e) { window.__IMP.push(m + ' : ' + (e && e.message)); } } window.__DONE = 1;</script>`;
+  const g = await launch({ w: 400, h: 300 }); await serve(g.page, root, (p) => (p === '/__imports.html' ? { body: page } : null));
+  await g.page.goto('http://g/__imports.html'); await g.page.waitForFunction(() => window.__DONE, null, { timeout: 180000 });
+  const errs = await g.page.evaluate(() => window.__IMP); await g.close();
+  say(!errs.length, errs.length ? 'imports en échec :\n   ' + errs.join('\n   ') : `${mods.length} modules importés dans Chromium`);
+}
+// 2. test.html dans la page.
+{
+  const g = await launch({ w: 400, h: 300 }); await serve(g.page, root);
+  await g.page.goto('http://g/test.html'); await g.page.waitForFunction(() => window.__RESULTS__, null, { timeout: 600000 });
+  const r = await g.page.evaluate(() => window.__RESULTS__); await g.close();
+  say(r.ok === r.total, `test.html dans Chromium : ${r.ok}/${r.total}` + (r.ok === r.total ? '' : '\n   ' + r.lines.filter((l) => l.startsWith('❌')).join('\n   ')));
+}
+// 3. Une partie : lancement, 10 s de jeu, les 4 fenêtres, aucune erreur de page.
+if (!argv.includes('--no-game')) {
+  const g = await openGame({ root, w: 844, h: 390 });
+  await sleep(10000);
+  for (const k of ['character', 'map', 'kin', 'sys']) { await g.page.evaluate((k) => import('./src/ui_menus.js').then((m) => m.openWindow(window.__app, k)), k); await sleep(1200); await g.page.keyboard.press('Escape'); }
+  await sleep(2000); await g.close();
+  say(!g.errors.length, g.errors.length ? 'erreurs en jeu :\n   ' + g.errors.join('\n   ') : 'partie lancée, 4 fenêtres ouvertes, aucune erreur');
+}
+process.exit(bad ? 1 : 0);
