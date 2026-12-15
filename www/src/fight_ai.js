@@ -101,7 +101,7 @@ fightPlan.step = function (s, idx, plan) {
   if (plan.heal !== undefined) { const t = plan.heal; plan.heal = undefined; if (execAction(s, idx, { kind: 'heal', targetIdx: t }).ok) { s.events.push({ t: 'ally_heal', idx, of: t, tick: s.tick }); return 'heal'; } }
   if (plan.detour && alive(s, plan.target)) { // il contourne un obstacle : il garde son chemin (sinon aller-retour au pied du mur)
     if (execAction(s, idx, { kind: 'attack', targetIdx: plan.target, part: 0 }).ok) return 'attack';
-    if (approach(s, idx, plan.target, plan.leash)) return 'move';
+    if (cheb(getNpc(s, idx, A), getNpc(s, plan.target, B)) > 1 && approach(s, idx, plan.target, plan.leash)) return 'move'; // déjà au contact (plus de PA pour frapper) : il ne bouge pas
   }
   const r = squadPlan.step(s, idx, plan);
   if (r !== 'done' || plan.flee || plan.hold || !alive(s, plan.target) || cheb(getNpc(s, idx, A), getNpc(s, plan.target, B)) <= 1) return r;

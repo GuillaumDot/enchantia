@@ -70,7 +70,7 @@ export function feedLifeFx(app, ev) {
       if (e.t === 'growl' && m) faceToward(m, pm ? pm.position.x : m.position.x, pm ? pm.position.z : m.position.z);
     } else if (e.t === 'howl') { const m = meshes.get(e.idx + 1); k++; if (m) sound(app, 'amb_wolf_howl', m, 6); }
     else if (e.t === 'death' && !e.cause && e.idx !== s.playerIdx) { // mort au combat tactique : toujours l'affaire du joueur et des siens
-      const kind = by[e.idx] !== undefined && sideOf(s, by[e.idx]) !== 0 ? null : deedOfDeath(s, e.idx); if (!kind) continue; // tué par un loup ou un brigand : personne n'en tient rigueur au héros
+      const a = e.by ?? by[e.idx], kind = a !== undefined && (a < 0 || sideOf(s, a) !== 0) ? null : deedOfDeath(s, e.idx); if (!kind) continue; // tué par un loup ou un brigand : personne n'en tient rigueur au héros
       const n = getNpc(s, e.idx, N), w = witness(s, kind, n.gridX, n.gridY), text = deedText(kind, w.n, w.d); k++;
       if (text) lifeToast(app, text);
     }

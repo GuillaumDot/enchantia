@@ -50,7 +50,7 @@ export function ignite(s, by, x, y, flash = false) {
   const dur = el === EL.FIRE ? 0 : el === EL.OIL ? (rain(s) ? CHEM.wet : CHEM.fire) : dry && !rain(s) && el !== EL.STEAM ? CHEM.grass : 0;
   const lit = dur > 0 && putEl(s, x, y, EL.FIRE, dur, by);
   if (lit) s.events.push({ t: 'ignite', x, y, tick: s.tick });
-  if (lit || flash) standers(s, x, y, (i) => harm(s, flash ? by : -1, i, burn(s), 'fire')); // brûlure différée : personne ne « frappe »
+  if (lit || flash) standers(s, x, y, (i) => harm(s, flash ? by : -1, i, burn(s), 'fire', by)); // brûlure différée : personne ne « frappe », mais l'incendiaire répond des morts
   return lit;
 }
 
@@ -78,7 +78,7 @@ export function chemStep(s) {
         else if (!ne && !wet && cb && fires < CHEM.cap && Math.abs(nx - cb.cx) <= CHEM.reach && Math.abs(ny - cb.cy) <= CHEM.reach && s.rng() < CHEM.spread && ignite(s, r.by, nx, ny)) fires++;
       }
       if (wet) dur -= 2; if (vapor) dur = 0;
-      if (!cb) standers(s, r.x, r.y, (i) => harm(s, -1, i, burn(s), 'fire'));
+      if (!cb) standers(s, r.x, r.y, (i) => harm(s, -1, i, burn(s), 'fire', r.by));
     }
     if (--dur > 0) { setCell(s.grid, r.x, r.y, ((v & 0x00ffffff) | (dur << 24)) >>> 0); continue; }
     if (el !== EL.FIRE) { restore(s, r); continue; }
@@ -92,8 +92,8 @@ export function chemStep(s) {
 
 function standIn(s, i) { // ce que le sol fait à qui s'y tient
   const n = getNpc(s, i, N); if (!(n.bitFlags & FL.ALIVE)) return false;
-  const el = elAt(s, n.gridX, n.gridY);
-  return el === EL.FIRE ? harm(s, -1, i, burn(s), 'fire') : el === EL.GAS || el === EL.POISON ? harm(s, -1, i, 4 + ((s.rng() * 3) | 0), 'gas') : false;
+  const el = elAt(s, n.gridX, n.gridY), r = s.chem && s.chem.get(key(n.gridX, n.gridY));
+  return el === EL.FIRE ? harm(s, -1, i, burn(s), 'fire', r ? r.by : -1) : el === EL.GAS || el === EL.POISON ? harm(s, -1, i, 4 + ((s.rng() * 3) | 0), 'gas') : false;
 }
 // Début du tour d'un combattant : la chimie avance d'un pas par tour de table, puis le sol le brûle s'il y a lieu. true s'il tombe.
 export function chemTurn(s, cb) { if (cb.chemR !== cb.round) { cb.chemR = cb.round; chemStep(s); } return standIn(s, cb.slots[cb.turn]); }

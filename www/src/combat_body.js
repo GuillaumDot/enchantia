@@ -120,7 +120,7 @@ export function wound(s, a, t, part, dmg, crit, lethal) {
     if (!lethal && k >= BODY.daze) { stun(s, t, BODY.dazeAp); s.events.push({ t: 'daze', idx: t, tick: s.tick }); }
     return 0;
   }
-  if (part < 2) { if (!lethal && crit && (cut || w.nat) && !(f & 32)) { setNpc(s, t, { injuryFlags: f | 32 }); s.events.push({ t: 'gash', idx: t, tick: s.tick }); return 32; } return 0; }
+  if (part < 2) { if (!lethal && crit && (cut || w.nat) && !(f & 32)) { setNpc(s, t, { injuryFlags: f | 32 }); if (s.combat) (s.combat.downBy || (s.combat.downBy = {}))[t] = a; s.events.push({ t: 'gash', idx: t, tick: s.tick }); return 32; } return 0; }
   const limb = part - 2, bit = 1 << limb; if (limb > 3 || f & bit) return 0;
   if (cut && k >= BODY.cut - w.sever * 0.5) return severLimb(s, t, limb, lethal);
   if (!lethal && !((s.ext[t] || B0).bone & bit) && k >= (BLUNT.test(w.base) ? BODY.blunt : BODY.bone)) return fracture(s, t, limb, beast);
@@ -156,13 +156,13 @@ export function fall(s, by, t, dmg = 0, final = false) {
   return 2;
 }
 
-// Dégâts hors coup d'arme (brûlure, saignement, explosion) : jamais un enfant. by < 0 : personne à blâmer. true si t tombe.
-export function harm(s, by, t, dmg, why) {
+// Dégâts hors coup d'arme (brûlure, saignement, explosion) : jamais un enfant. by < 0 : personne ne frappe ; blame : à qui la mort revient. true si t tombe.
+export function harm(s, by, t, dmg, why, blame = by) {
   const n = getNpc(s, t, D); if (!(n.bitFlags & FL.ALIVE) || isChild(s, t) || !(dmg > 0)) return false;
   const hp = Math.max(0, n.hp - dmg);
   s.events.push(by >= 0 ? { t: 'hit', a: by, d: t, dmg, crit: false, part: 0, env: why, tick: s.tick } : { t: 'pain', idx: t, dmg, why, tick: s.tick });
   if (hp) { setNpc(s, t, { hp, actionAnim: 3 }); return false; }
-  fall(s, by, t, dmg, why === 'bleed'); return true;
+  fall(s, blame, t, dmg, why === 'bleed'); return true;
 }
 
 function rise(s, t, k, by) { const n = getNpc(s, t, D), cb = s.combat, inFight = cb && slotOf(cb, t) >= 0;
@@ -189,7 +189,7 @@ export function bodyTurn(s, cb, over = false) {
   }
   cb.downR = cb.round; if (over) return 0;
   const i = cb.slots[cb.turn], n = getNpc(s, i, N); if (!(n.bitFlags & FL.ALIVE) || !(n.injuryFlags & 32)) return 0;
-  const dmg = Math.max(2, Math.round(n.maxHp * BODY.bleed)); harm(s, -1, i, dmg, 'bleed');
+  const dmg = Math.max(2, Math.round(n.maxHp * BODY.bleed)); harm(s, -1, i, dmg, 'bleed', (cb.downBy && cb.downBy[i]) ?? -1); // qui a ouvert la plaie répond de la mort
   return dmg;
 }
 
