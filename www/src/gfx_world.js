@@ -56,7 +56,12 @@ function prints(ctx, G, s, p) { // empreintes : une ellipse par pas, orientée, 
 function flames(ctx, G, s, p) { // jusqu'à dix foyers proches : maisons (deux flammes hautes), ouvrages, herbe
   const F = ctx.fireFx; if (!F) return 0; let n = 0;
   const put = (x, y, h, sc) => { if (n >= FLAMES) return; const f = G.flames[n++]; f.a.position.set(x * 2, groundY(ctx, Math.round(x), Math.round(y)) + h, y * 2); f.an[3] = sc; };
-  eachBlaze(s, (b) => { if (Math.abs(b.x - p.gridX) > 60 || Math.abs(b.y - p.gridY) > 60) return; const k = 1.2 + Math.min(1.6, b.heat / 50); put(b.x, b.y, 1.6, k); put(b.x + 0.8, b.y - 0.6, 3, k * 0.8); put(b.door[0], b.door[1], 0.6, k * 0.6); });
+  eachBlaze(s, (b) => { // la façade s'embrase côté porte (les flammes lèchent le mur, visibles de la rue), puis le faîtage et l'arrière
+    if (Math.abs(b.x - p.gridX) > 60 || Math.abs(b.y - p.gridY) > 60) return;
+    const k = 1.3 + Math.min(1.7, b.heat / 45), dx = b.door[0] - b.x, dy = b.door[1] - b.y, l = Math.hypot(dx, dy) || 1, ux = dx / l, uy = dy / l;
+    put(b.door[0], b.door[1], 0.9, k * 1.2); put(b.door[0] - uy * 1.1, b.door[1] + ux * 1.1, 2.4, k); put(b.door[0] + uy * 1.1, b.door[1] - ux * 1.1, 2, k * 0.9);
+    if (b.heat > 30) { put(b.x, b.y, 6, k * 1.6); put(b.x - ux * l, b.y - uy * l, 1.6, k); }
+  });
   for (const st of s.structures) if (st.fire > 0 && !st.broken && Math.abs(st.x - p.gridX) < FAR && Math.abs(st.y - p.gridY) < FAR) put(st.x, st.y, 0.8, 1.2);
   if (s.grid.active.size) for (const k of s.grid.active) { if (n >= FLAMES) break; const x = ((k >>> 16) << 16) >> 16, y = ((k & 0xffff) << 16) >> 16; if (Math.abs(x - p.gridX) < FAR && Math.abs(y - p.gridY) < FAR && burningAt(s, x, y)) put(x, y, 0.2, 0.9); }
   for (let i = 0; i < FLAMES; i++) { const f = G.flames[i], on = i < n; if (on === f.on) continue; f.on = on; if (on) F.sp.push(f); else { const j = F.sp.indexOf(f); if (j >= 0) F.sp.splice(j, 1); } }

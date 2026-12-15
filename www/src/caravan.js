@@ -13,7 +13,6 @@ import { GOODS, townOf, goodPrice } from './economy.js';
 const FL = MATH_CAPS.FLAGS, N = {};
 export const CARAVAN = Object.freeze({ max: 28, start: 14, load: 36, dawn: 6, dusk: 19, rot: 8, horse: 140, stall: 5, float: 90 });
 const BY = Object.fromEntries(SETTLEMENTS.map((t) => [t.key, t])), ITEM_OF = ['wheat', 'bread', 'meat', 'fish', 'ale', 'log', 'plank', 'ore_iron', 'ingot_iron', 'hatchet', 'wool', 'herb'];
-const ext = (s, i) => s.ext[i] || (s.ext[i] = { perks: [], traits: [], inv: {}, gear: { weapon: 'fists', armor: null }, spells: {}, points: 0 });
 
 // Tracés continus des routes (les rares sauts de la liste de cases sont comblés), nœuds = bourgs et carrefours.
 const PATHS = ROADS.map((r) => { const c = r.cells, p = [c[0], c[1]]; for (let k = 2; k < c.length; k += 2) { let x = p[p.length - 2], y = p[p.length - 1]; while (x !== c[k] || y !== c[k + 1]) { x += Math.sign(c[k] - x); y += Math.sign(c[k + 1] - y); p.push(x, y); } } return p; });
@@ -39,7 +38,7 @@ export function cartAt(s, x, y) { const m = s.wt && s.wt.cartAt; return (m && m.
 
 function harness(s, c) { // un vrai cheval, attelé : bête paisible, proie possible des loups
   const i = dispatchIntent(s, { type: 'spawn', npc: { gridX: c.x, gridY: c.y, zone: 1, faction: 3, bitFlags: FL.BEAST, beastVar: 3, stage: 0, copper: 0, hp: 120, maxHp: 120 } });
-  if (i >= 0) Object.assign(ext(s, i), { kind: 'horse', cart: c.id, calm: 1e12, home: [c.x, c.y] });
+  if (i >= 0) s.ext[i] = { kind: 'horse', cart: c.id, calm: 1e12, home: [c.x, c.y] }; // fiche minimale (poids de sauvegarde)
   c.h = i; return i;
 }
 
@@ -55,7 +54,8 @@ export function populateCarts(s, n = CARAVAN.start) {
 }
 
 const load = (c) => { let n = 0; for (const k in c.g) n += c.g[k]; return n; };
-function margin(s, T, U, k) { const t = townOf(s, T.id); return t.g[k] < 6 ? 0 : goodPrice(s, U.id, k) - goodPrice(s, T.id, k) * 1.15; } // le bourg garde un fond de réserve
+const keep = (t, k) => Math.max(5, (t.pop | 0) * (k === 0 ? 2 : k === 1 ? 0.9 : k < 4 ? 0.3 : 0)); // ce qu'un bourg ne vend pas : huit jours de grain, le pain du lendemain
+function margin(s, T, U, k) { const t = townOf(s, T.id); return t.g[k] < keep(t, k) + 1 ? 0 : goodPrice(s, U.id, k) - goodPrice(s, T.id, k) * 1.15; }
 function towns(key, from, out = [], hop = 0) { // bourgs atteignables depuis le nœud (à travers les carrefours) : [premier tronçon, bourg]
   for (const e of NODE[key] || []) { if (e[2] === from) continue; const U = stockTown(e[2]); if (U) out.push([hop || e, U]); else if (hop === 0 || hop === e) towns(e[2], key, out, hop || e); }
   return out;
@@ -66,7 +66,7 @@ function towns(key, from, out = [], hop = 0) { // bourgs atteignables depuis le 
 function trade(s, c, T, U) {
   const t = townOf(s, T.id), buy = []; let room = CARAVAN.load, cost = 0, sold = 0;
   for (const k of GOODS.map((_, k) => k).filter((k) => margin(s, T, U, k) > 0).sort((a, b) => margin(s, T, U, b) - margin(s, T, U, a)).slice(0, 3)) {
-    const p = goodPrice(s, T.id, k), n = Math.floor(Math.min(room, t.g[k] - 5, 18)); if (n > 0) { buy.push([k, n, p]); room -= n; cost += n * p; }
+    const p = goodPrice(s, T.id, k), n = Math.floor(Math.min(room, t.g[k] - keep(t, k), k === 0 ? 30 : 18)); if (n > 0) { buy.push([k, n, p]); room -= n; cost += n * p; } // le grain à pleine charge
   }
   let budget = cost + Math.max(0, t.c + (t.pop | 0) * 6); // ce que le bourg peut régler : ses propres marchandises, sa caisse, une ardoise
   for (const k in c.g) { const p = goodPrice(s, T.id, +k), n = Math.min(c.g[k], Math.floor(budget / Math.max(0.1, p))); if (n <= 0) continue; c.g[k] -= n; t.g[+k] += n; budget -= n * p; sold += n * p; if (!(c.g[k] > 0)) delete c.g[k]; }
@@ -122,9 +122,10 @@ export function stepCarts(s) {
   for (const c of L) {
     if (c.st >= 2) continue;
     const n = c.h >= 0 ? getNpc(s, c.h, N) : null;
-    if (!n || !(n.bitFlags & FL.ALIVE) || (s.ext[c.h] || {}).cart !== c.id) { wreck(s, c); continue; }
+    const he = (c.h >= 0 && s.ext[c.h]) || {};
+    if (!n || !(n.bitFlags & FL.ALIVE) || he.cart !== c.id || he.follow || he.tamed) { delete he.cart; wreck(s, c); continue; } // cheval mort, ou dételé et emmené : la charrette reste là
     if (n.bitFlags & (FL.COMBAT | FL.FLEE)) continue; // attaqué : l'attelage s'immobilise
-    if (c.st === 1) { if (day && s.day * 24 + hour >= c.w) depart(s, c, nodeOf(c)); else continue; }
+    if (c.st === 1) { if (day && s.day * 24 + hour >= c.w) depart(s, c, nodeOf(c)); else { if (n.gridX !== c.x || n.gridY !== c.y) setNpc(s, c.h, { gridX: c.x, gridY: c.y }); continue; } } // à l'arrêt, le cheval reste dans ses brancards
     const last = c.d > 0 ? len(c.r) - 1 : 0;
     if (c.k === last) { // arrivée : au bourg on décharge et on attend ; au carrefour on enchaîne
       const key = dest(c), T = stockTown(key);
