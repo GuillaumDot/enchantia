@@ -3,11 +3,13 @@
 // espèce (ours qui roule des épaules, cerf tête haute, sanglier le groin au sol), humeurs lues dans u.mood (life_anim.js) : traque
 // ventre à terre, fuite, curée, grognement, alerte, joie du compagnon, jeux des petits, hurlement ; idle vivant (souffle, halètement
 // après la course, regards, flair, s'ébroue, s'assoit), broute en levant la tête, s'étire au réveil, attaque propre à l'espèce,
-// coup reçu du côté du coup, mort en deux temps (les pattes cèdent, puis le flanc). 0 allocation par image.
+// coup reçu du côté du coup, mort en deux temps (les pattes cèdent, puis le flanc). Gestes posés par le jeu (anim_live.js) : caresse
+// (elle tend la tête et remue la queue), mange dans la main, boit, sursaut, menace propre à l'espèce (gratte le sol, se cabre, se
+// ramasse) ; u.pull : attelée (cart_rig.js), elle tire, encolure basse et genoux hauts. 0 allocation par image.
 import { ANIM_HOOKS } from './anim_blend.js';
 
 const TAU = Math.PI * 2;
-const HAS = /^(idle|walk|limp|limp_injured|attack.*|hit|flinch.*|die|death.*|sleep_curled|wake|graze|rest|cast.*)$/;
+const HAS = /^(idle|walk|limp|limp_injured|attack.*|hit|flinch.*|die|death.*|sleep_curled|wake|graze|rest|cast.*|pet|feed|drink|startle|threat)$/;
 // Décalage de phase par patte [AvG, AvD, ArG, ArD] et part d'appui : pas latéral, trot diagonal, galop rotatoire.
 const GAITS = [{ off: [0.25, 0.75, 0, 0.5], duty: 0.62, amp: 0.32, knee: 0.55, bob: 0.02 }, { off: [0, 0.5, 0.5, 0], duty: 0.5, amp: 0.48, knee: 0.85, bob: 0.035 }, { off: [0.55, 0.65, 0, 0.1], duty: 0.38, amp: 0.7, knee: 1.05, bob: 0.06 }];
 const STRIDE = [2.1, 2.9, 3.8]; // longueur d'un cycle complet, en hauteurs de hanche
@@ -34,7 +36,7 @@ export function makeDriver(P, info) {
   const objs = [P.root, P.spine, P.head, P.tail, ...P.legs.flatMap((l) => [l.hip, l.knee])].filter(Boolean);
   const rest = new Map(objs.map((o) => [o, o.position.clone()]));
   const R = { P, info, ph: 0, gw: [1, 0, 0], amp: 0, t: 0, act: 'idle', actT: 9, lie: 0, sleep: 0, graze: 0, dead: 0, side: 1, look: 0, sniff: 0, stepPh: 0,
-    m: [0, 0, 0, 0, 0, 0], want: [1, 0, 0], sit: 0, pant: 0, tailY: 0, yaw0: NaN, howl: 0, shuf: 0, hitS: 0 };
+    m: [0, 0, 0, 0, 0, 0], want: [1, 0, 0], sit: 0, pant: 0, tailY: 0, yaw0: NaN, howl: 0, shuf: 0, hitS: 0, pull: 0 };
   R.has = (n) => HAS.test(n);
   R.play = (mesh, name, dir) => {
     R.act = name; R.actT = 0;
@@ -69,6 +71,9 @@ function step(R, rest, dt, mesh) {
   const buckle = isDead ? sm(0, 0.3, R.actT) * (1 - R.dead) : 0, thud = isDead ? bump((R.actT - 0.62) / 0.3) * 0.05 : 0;
   const AT = 0.75, atk = /^attack/.test(a) && R.actT < AT ? R.actT / AT : -1, hit = /^(hit|flinch)/.test(a) && R.actT < 0.45 ? R.actT / 0.45 : -1;
   const wake = a === 'wake' ? bump(R.actT / 1.7) : 0, shakeOff = a === 'wake' ? bump((R.actT - 1.7) / 0.7) : 0; // s'étire puis s'ébroue
+  const env = (n, d) => (a === n && R.actT < d ? bump(R.actT / d) : 0), pet = env('pet', 2.2), feed = env('feed', 1.8), startle = env('startle', 0.55); // gestes posés par le jeu
+  const drink = a === 'drink' && R.actT < 2.4 ? sm(0, 0.5, R.actT) * (1 - sm(1.9, 2.4, R.actT)) : 0, thr = a === 'threat' && R.actT < 1.7 ? sm(0, 0.3, R.actT) * (1 - sm(1.3, 1.7, R.actT)) : 0;
+  R.pull += ((u.pull > 0 ? 1 : 0) - R.pull) * Math.min(1, dt * 3); if (u.pull > 0) u.pull--; const pull = R.pull * R.amp; // attelée : cart_rig.js le redit à chaque image
   // humeur (u.mood, life_anim.js) : canaux lissés
   const M = (!isDead && !lie && MOODS[u.mood]) || NONE, m = R.m;
   for (let i = 0; i < 6; i++) m[i] += (M[i] - m[i]) * Math.min(1, dt * 4);
@@ -88,6 +93,8 @@ function step(R, rest, dt, mesh) {
     else if (S.atk === 'toss') { lunge = bump(atk) * 0.6; hdAtk = 0.75 * sm(0, 0.3, atk) * (1 - sm(0.35, 0.55, atk)) - 0.6 * bump((atk - 0.35) / 0.55); }
     else { lunge = bump(atk); hdAtk = -0.35 * lunge + 0.3 * bump((atk - 0.4) / 0.4); paw = lunge * 0.6; }
   }
+  let scrape = 0, crouch = 0; // menace : l'ours et le cheval se cabrent, le loup se ramasse et feinte, les autres baissent la tête et grattent le sol
+  if (thr > 0) { if (S.atk === 'rear') { rear = thr * 0.7; paw = thr * 0.8; hdAtk = -thr * 0.15; } else if (S.atk === 'bite') { crouch = thr * 0.4; hdAtk = thr * 0.3; lunge = bump((R.actT - 1.1) / 0.35) * 0.45; } else { hdAtk = thr * 0.55; scrape = thr; } }
   const flin = hit >= 0 ? Math.sin(hit * Math.PI) : 0, bounce = m[5] * Math.abs(Math.sin(t * 5.2)) * (0.4 + 0.6 * still);
   // pattes
   const up = (1 - R.lie) * (1 - R.dead), act = R.amp * up;
@@ -101,30 +108,31 @@ function step(R, rest, dt, mesh) {
       const h = p < G.duty ? -1 + (2 * p) / G.duty : 1 - 2 * (0.5 - 0.5 * Math.cos(sw * Math.PI)); // appui : avant -> arrière, retour en arc
       hip += R.gw[g] * h * G.amp; knee += R.gw[g] * Math.sin(sw * Math.PI) * G.knee;
     }
-    hip *= act * (1 - m[0] * 0.3); knee *= act * (1 + m[0] * 0.5); // traque : petits pas, pattes fléchies
+    hip *= act * (1 - m[0] * 0.3); knee *= act * (1 + m[0] * 0.5 + pull * 0.4); // traque : petits pas, pattes fléchies ; attelée : genoux hauts
     if (i === 0) { const ps = R.ph < 0.5 ? 0 : 1; if (ps !== R.stepPh) { R.stepPh = ps; stepNow = act > 0.3 && spd > 0.3; } }
     knee *= l.front ? 1 : -0.8; // marche : genou antérieur vers l'arrière, jarret postérieur vers l'avant
-    const bend = (m[0] * 0.5 + buckle * 0.9 + (l.front ? wake * 0.2 : R.sit * 1.5)) * up; // ventre à terre, pattes qui cèdent, assis
+    const bend = (m[0] * 0.5 + crouch + buckle * 0.9 + (l.front ? wake * 0.2 + drink * 0.3 : R.sit * 1.5)) * up; // ventre à terre, pattes qui cèdent, assis
     // couché : antérieurs allongés devant, postérieurs repliés sous le corps ; mort : pattes raides
     const lieH = l.front ? -1.35 : -1.1, lieK = l.front ? 0.2 : 1.9;
     hip = hip * up + lieH * R.lie * (1 - R.dead) + (l.front ? -0.25 : 0.25) * R.dead + (l.front ? -bend * 0.45 - wake * 0.55 + R.sit * 0.36 : -bend * 0.5 + rear * 0.72) * up;
     knee = knee * up + lieK * R.lie * (1 - R.dead) + (l.front ? bend * 0.9 : bend * 1.05) * up;
-    if (l.front) hip -= paw * (S.atk === 'rear' ? 1.1 + Math.sin(t * 14 + i * 3) * 0.25 : 0.6) + bounce * 0.3;
+    if (l.front) hip -= paw * (S.atk === 'rear' ? 1.1 + Math.sin(t * 14 + i * 3) * 0.25 : 0.6) + bounce * 0.3 + (i === 0 ? scrape * 0.55 * Math.max(0, Math.sin(R.actT * 9)) : 0);
+    if (i === 0 && scrape) knee += scrape * 0.7 * Math.max(0, Math.sin(R.actT * 9 + 1.2)); // gratte le sol d'un antérieur
     setR(l.hip, hip, 0, 0); if (l.knee) setR(l.knee, knee, 0, 0); else if (l.hip) l.hip.rotation.x += Math.abs(knee) * 0.15;
   }
   if (stepNow && u.lodNear && ANIM_HOOKS.footstep) ANIM_HOOKS.footstep(mesh);
   // tronc : rebond, tangage au galop, roulis d'épaules, souffle / halètement, élan, recul, ventre à terre, assis, cabré
   const bob = (R.gw[0] * GAITS[0].bob + R.gw[1] * GAITS[1].bob + R.gw[2] * GAITS[2].bob) * H * act;
   const gal = Math.sin(R.ph * TAU) * 0.12 * R.gw[2] * act, bs = R.sleep > 0.5 ? 1.4 : 2.6 + R.pant * 5;
-  const breath = Math.sin(t * bs) * (0.006 + R.pant * 0.012 + R.sleep * 0.01) * H, trem = m[3] * Math.sin(t * 38) * 0.004 * H;
-  const sp = P.spine || P.root, r0 = rest.get(sp), low = (m[0] * 0.3 + buckle * 0.5 + R.sit * 0.12) * up;
+  const breath = Math.sin(t * bs) * (0.006 + R.pant * 0.012 + R.sleep * 0.01) * H, trem = (m[3] + crouch * 2) * Math.sin(t * 38) * 0.004 * H;
+  const sp = P.spine || P.root, r0 = rest.get(sp), low = (m[0] * 0.3 + crouch * 0.3 + buckle * 0.5 + R.sit * 0.12 + pull * 0.04) * up;
   if (sp) {
     sp.position.copy(r0);
-    sp.position.y += -Math.abs(Math.sin(R.ph * TAU * 2)) * bob + breath + trem - R.lie * H * 0.62 - low * H + (bounce * 0.16 + rear * 0.18 - thud) * H;
-    sp.position.z += (lunge * 0.22 - flin * 0.12 - rear * 0.1 - wake * 0.12) * H;
+    sp.position.y += -Math.abs(Math.sin(R.ph * TAU * 2)) * bob + breath + trem - R.lie * H * 0.62 - low * H + (bounce * 0.16 + rear * 0.18 - thud + startle * 0.14) * H;
+    sp.position.z += (lunge * 0.22 - flin * 0.12 - rear * 0.1 - wake * 0.12 - startle * 0.3 + feed * 0.08) * H;
     sp.position.x = r0.x + flin * R.hitS * -0.1 * H;
-    const pitch = gal + lunge * 0.12 - flin * 0.1 + R.lie * 0.04 + (m[3] * 0.09 + wake * 0.2 - R.sit * 0.42 - rear * 0.75 - bounce * 0.12) * up;
-    const roll = Math.sin(R.ph * TAU) * S.sway * act * (1 - R.gw[2]) + Math.sin(t * 30) * shake * 0.07 + flin * 0.09 * R.hitS + Math.sin(t * 0.31 + seed) * 0.012 * still;
+    const pitch = gal + lunge * 0.12 - flin * 0.1 + R.lie * 0.04 + (m[3] * 0.09 + wake * 0.2 - R.sit * 0.42 - rear * 0.75 - bounce * 0.12 + drink * 0.12 + pull * 0.07 - startle * 0.14) * up;
+    const roll = Math.sin(R.ph * TAU) * S.sway * act * (1 - R.gw[2]) + Math.sin(t * 30) * shake * 0.07 + flin * 0.09 * R.hitS + Math.sin(t * 0.31 + seed) * 0.012 * still + Math.sin(t * 2.6) * pet * 0.035;
     setR(sp, pitch, Math.sin(R.ph * TAU) * 0.035 * act + Math.sin(t * 27) * shake * 0.04, roll + (P.spine ? 0 : R.dead * 1.45 * R.side));
     if (!P.spine) sp.position.y += R.dead * R.info.halfW;
   }
@@ -136,11 +144,12 @@ function step(R, rest, dt, mesh) {
   const yawTurn = u.mv ? wrap(u.mv.yaw - mesh.rotation.y) : 0;
   const nod = Math.sin(R.ph * TAU * 2) * 0.06 * act * S.nod - gal * 0.7, chew = R.graze * (1 - vigil) * (0.95 + Math.sin(t * 5) * 0.06);
   const tear = u.mood === 'eat' ? m[1] : 0, down0 = Math.max(chew, R.sniff * 0.35 * still, R.sleep * 0.55, m[1] > 0 ? m[1] : 0);
-  const down = (S.head * (1 - R.graze) * (1 - R.sleep) + down0 + Math.min(0, m[1]) - vigil * 0.3 + hdAtk + flin * 0.3 + Math.sin(t * 9) * tear * 0.12 - R.howl * (0.95 + S.head) + R.sit * 0.3 + rear * 0.5 + wake * -0.3 + Math.sin(t * bs) * R.pant * 0.03) * (1 - R.dead);
+  const down = (S.head * (1 - R.graze) * (1 - R.sleep) + down0 + Math.min(0, m[1]) - vigil * 0.3 + hdAtk + flin * 0.3 + Math.sin(t * 9) * tear * 0.12 - R.howl * (0.95 + S.head) + R.sit * 0.3 + rear * 0.5 + wake * -0.3 + Math.sin(t * bs) * R.pant * 0.03
+    - pet * 0.24 + feed * (0.16 + Math.sin(t * 12) * 0.07) + drink * (0.95 - S.head + Math.sin(t * 7) * 0.05) - startle * 0.35 + pull * 0.22) * (1 - R.dead); // caresse : tête tendue ; boit : museau à l'eau
   const hy = (Math.max(-0.5, Math.min(0.5, yawTurn * 0.6)) * R.amp + R.look * still * (1 - R.graze * (1 - vigil)) + vigil * wave(t * 0.5) * 0.5 + Math.sin(t * 13) * tear * 0.22 + Math.sin(t * 5) * R.graze * (1 - vigil) * 0.05) * (1 - R.sleep) + R.sleep * 0.5;
-  setR(P.head, down + nod - R.lie * 0.1 + buckle * 0.3, hy + Math.sin(t * 30) * shake * 0.12, Math.sin(t * 13 + 1) * tear * 0.1 + R.dead * 0.2 * R.side);
+  setR(P.head, down + nod - R.lie * 0.1 + buckle * 0.3, hy + Math.sin(t * 30) * shake * 0.12, Math.sin(t * 13 + 1) * tear * 0.1 + R.dead * 0.2 * R.side + Math.sin(t * 5) * pet * 0.14);
   // queue : suit le corps avec retard, balance au pas, remue (joie), se raidit (traque, menace), se dresse (fuite du cerf)
   R.tailY += (Math.max(-0.7, Math.min(0.7, -yawRate * 0.25)) - R.tailY) * Math.min(1, dt * 6);
-  const wag = Math.sin(t * (9 + m[4] * 5)) * m[4] * 0.55 * S.wag + wave(t * 1.3) * 0.18 * S.wag * still * (1 - R.sleep) * (1 - m[2]);
+  const wag = Math.sin(t * (9 + m[4] * 5)) * m[4] * 0.55 * S.wag + Math.sin(t * 13) * Math.max(pet, feed * 0.6) * 0.5 * S.wag + wave(t * 1.3) * 0.18 * S.wag * still * (1 - R.sleep) * (1 - m[2]);
   setR(P.tail, -0.25 * act * (1 - m[2]) + R.lie * 0.3 + Math.sin(R.ph * TAU * 2) * 0.12 * act + (u.mood === 'flee' ? -0.7 : 0.12) * m[2] - R.sit * 0.3, Math.sin(R.ph * TAU) * 0.25 * act * (1 - m[2] * 0.7) + wag + R.tailY, 0);
 }

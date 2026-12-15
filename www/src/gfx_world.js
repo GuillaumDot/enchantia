@@ -7,7 +7,7 @@ import { getAssetSync } from './asset_manifest.js';
 import { SETTLEMENTS } from './settlement.js';
 import { roomAt } from './interiors.js';
 import { cutLot } from './gfx_town.js';
-import { cartsOf } from './caravan.js';
+import { cartsOf } from './caravan.js'; import { swapCart, stepCart } from './cart_rig.js';
 import { eachTrack } from './tracks.js';
 import { eachBlaze, burningAt } from './fire.js';
 import { wearOf, lotKey, ENTROPY } from './entropy.js';
@@ -24,18 +24,15 @@ function state(ctx) {
   return (ctx.world = { carts: new Map(), ruins: new Map(), prints, flames, t: 9, seen: new Set() });
 }
 
-function carts(ctx, G, s, p, dt) { // chaque image : la charrette glisse vers sa case, timon tourné vers le cheval
+function carts(ctx, G, s, p, dt) { // chaque image : la charrette suit son cheval (ou rejoint sa case), timon tourné vers lui
   G.seen.clear();
   for (const c of cartsOf(s)) {
     if (Math.abs(c.cx - p.gridX) > FAR || Math.abs(c.cy - p.gridY) > FAR) continue;
-    let o = G.carts.get(c.id);
-    if (!o) { o = getAssetSync(c.id & 1 ? 'prop_cart' : 'prop_cart_02'); if (!o) continue; ctx.scene.add(o); G.carts.set(c.id, o); o.position.set(c.cx * 2, groundY(ctx, c.cx, c.cy), c.cy * 2); o.userData.yaw = Math.atan2(c.x - c.cx, c.y - c.cy); }
+    let o = G.carts.get(c.id); const nu = swapCart(o, c, dt); // première vue, épave, ou .glb arrivé à la place du repli (cart_rig.js)
+    if (nu) { if (o) ctx.scene.remove(o); else { nu.position.set(c.cx * 2, groundY(ctx, c.cx, c.cy), c.cy * 2); nu.userData.yaw = Math.atan2(c.x - c.cx, c.y - c.cy); } o = nu; ctx.scene.add(o); G.carts.set(c.id, o); }
+    if (!o) continue;
     G.seen.add(c.id);
-    const k = Math.min(1, dt * 2.2), wreck = c.st === 2;
-    o.position.x += (c.cx * 2 - o.position.x) * k; o.position.z += (c.cy * 2 - o.position.z) * k;
-    o.position.y += (groundY(ctx, c.cx, c.cy) - (wreck ? Math.min(0.5, (c.rot | 0) * 0.06) : 0) - o.position.y) * k;
-    if (!wreck && (c.x !== c.cx || c.y !== c.cy)) { const yaw = Math.atan2(c.x - c.cx, c.y - c.cy); let d = yaw - o.userData.yaw; d = Math.atan2(Math.sin(d), Math.cos(d)); o.userData.yaw += d * k; }
-    o.rotation.set(wreck ? 0.1 : 0, o.userData.yaw, wreck ? 0.34 : 0);
+    stepCart(ctx, o, c, dt, groundY(ctx, c.cx, c.cy)); // attelée : timon à la croupe du cheval, roues qui tournent ; épave : penchée sur le bas-côté
   }
   for (const [id, o] of G.carts) if (!G.seen.has(id)) { ctx.scene.remove(o); G.carts.delete(id); }
 }

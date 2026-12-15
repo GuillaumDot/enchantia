@@ -133,6 +133,19 @@ const results = [];
     ui_alchemy: 'renderAlchemy renderCircle',
     progress_fx: 'progressText feedProgressFx' }); }
 // <<< progression
+// >>> animations (gestes, transitions, main sur la cible, charrette) : listes ajoutées à part, pour ne pas heurter les lignes partagées
+{ const P = ['anim_graph', 'gesture', 'clips_move', 'clips_life', 'clips_work', 'clips_act', 'clips_fight', 'clips_hurt'];
+  CORE.push(...P); ALL.push(...P, 'anim_lib', 'anim_flow', 'anim_touch', 'anim_live', 'cart_rig');
+  Object.assign(EXPORTS, {
+    anim_graph: 'LOOPS HOLDS KEEP_WALK CLEAR poseOf transition fadeOf resolve',
+    gesture: 'JOBS richClip greetFor fidgetFor hitForce hitZone useGesture actGesture',
+    clips_move: 'SIT CHAIR CURL BACK KNEE1 KNEE2 BED MOVE', clips_life: 'LIFE', clips_work: 'WORK', clips_act: 'ACTS', clips_fight: 'FIGHT', clips_hurt: 'HURT',
+    anim_lib: 'LIB PARTS partOf restOf libInfo libPart splitParts',
+    anim_flow: 'createFlow flowPlay flowStep flowDrop',
+    anim_touch: 'TOUCH joltBody reachFor',
+    anim_live: 'playGesture feedAnimFx stepAnimLive',
+    cart_rig: 'cartKey swapCart stepCart' }); }
+// <<< animations
 const assert = (c, m) => { if (!c) throw new Error(m || 'assertion'); };
 async function test(name, fn) { try { await fn(); results.push([true, name]); } catch (e) { results.push([false, name, e && (e.stack || e.message) || String(e)]); } }
 const src = (m) => (globalThis.__readSrc ? globalThis.__readSrc(m) : fetch(SRC + m + '.js').then((r) => r.text()));
@@ -2252,6 +2265,124 @@ await test('Harmonisation 74-79 : un seul cœur, un seul feu au sol, acte de pro
     for (const k of ['character', 'map', 'kin', 'sys']) assert(U.openWindow(app, k).tabs.children.length <= 5, 'fenêtre ' + k);
     U.openWindow(app, null);
   }
+});
+await test('Gestes et transitions : clips de la bibliothèque, passages de posture, coups selon force et zone, métiers, saluts, main sur la cible, bêtes, charrette', async () => {
+  const THREE = await import('./vendor/three.module.min.js'), AL = await import(SRC + 'anim_lib.js'), AG = M.anim_graph, GE = M.gesture, AF = await import(SRC + 'anim_flow.js');
+  // squelette factice de 17 os, sans WebGL : tous les clips se cuisent, sans NaN, les boucles se referment, les événements tombent dans le clip
+  const mkRig = () => {
+    const root = new THREE.Group(), b = (n, p, y) => { const o = new THREE.Bone(); o.name = n; o.position.set(0, y, 0); p.add(o); return o; };
+    const hips = b('Hips', root, 0.95), spine = b('Spine', hips, 0.15), chest = b('Chest', spine, 0.2), neck = b('Neck', chest, 0.2); b('Head', neck, 0.1);
+    for (const s of ['_L', '_R']) { const ua = b('UpperArm' + s, chest, 0.15); ua.position.x = s === '_L' ? 0.2 : -0.2; ua.rotation.z = s === '_L' ? -1.4 : 1.4; b('Hand' + s, b('LowerArm' + s, ua, 0.28), 0.26);
+      const ul = b('UpperLeg' + s, hips, 0); ul.position.x = s === '_L' ? 0.1 : -0.1; ul.rotation.x = Math.PI; b('Foot' + s, b('LowerLeg' + s, ul, 0.45), 0.42); }
+    return root;
+  };
+  const root = mkRig(), rest = AL.restOf(root), names = Object.keys(AL.LIB);
+  assert(names.length >= 100 && rest.size === 17 && AL.partOf('Foot_L') === 'lo' && AL.partOf('Hand_R') === 'ar', 'bibliothèque : ' + names.length + ' clips');
+  for (const n of names) {
+    const I = AL.libInfo(n); assert(I && I.d > 0.15 && Object.keys(I.parts).length, n + ' : durée, morceaux');
+    for (const e of I.ev) assert(e[0] >= 0 && e[0] <= I.d && e[1], n + ' : événement hors du clip');
+    if (I.src.next) assert(AL.libInfo(I.src.next), n + ' : suite inconnue');
+    for (const p of AL.PARTS) {
+      const c = AL.libPart(n, p, rest); if (!I.parts[p]) { assert(c === null, n + '~' + p); continue; }
+      for (const t of c.tracks) { const v = t.values, k = t.getValueSize(), last = v.length - k;
+        for (let j = 0; j < v.length; j++) assert(Number.isFinite(v[j]), n + ' : NaN sur ' + t.name);
+        if (I.loop) for (let j = 0; j < k; j++) assert(Math.abs(v[j] - v[last + j]) < 1e-5, n + ' : la boucle ne se referme pas sur ' + t.name); }
+    }
+  }
+  for (const n of ['sit_down', 'chair_sit', 'lie_down', 'bed_in', 'kneel_down', 'go_prone', 'sit_lie', 'knock_down', 'fish_cast']) assert(AL.LIB[n].tr === 1, n + ' : geste de passage');
+  // passages de posture : un geste, rejoué à l'envers pour revenir ; rien entre deux fois la même posture
+  const has = (n) => !!AL.LIB[n] || /^(idle|walk|wake|sit_ground|sit_tavern|sleep_curled|prone|crouch|parry|flinch_front|flinch_back|flinch_side|death_fall_[123]|attack_sword|attack_axe|attack_spear|attack_bow|drink_potion|loot_chest|heal_ally)$/.test(n);
+  for (const [a, b] of [['stand', 'sit'], ['stand', 'chair'], ['stand', 'lie'], ['stand', 'bed'], ['stand', 'kneel'], ['stand', 'prone']]) {
+    const go = AG.transition(a, b, has), back = AG.transition(b, a, has); assert(go && back && go[0] === back[0] && go[1] === 1 && back[1] === -1, a + ' <-> ' + b);
+  }
+  assert(AG.transition('sit', 'sit', has) === null && AG.transition('down', 'stand', has)[0] === 'get_up' && AG.poseOf('sleep_bed') === 'bed' && AG.poseOf('death_fall_2') === 'down' && AG.poseOf('wave') === 'stand', 'postures');
+  // coups : la force fait reculer du bon côté, la zone choisit le geste de douleur, la mort tombe à l'opposé du coup
+  const R = (n, dir, u, pose) => AG.resolve(n, dir, u || {}, has, pose || 'stand');
+  assert(R('hit', 0) === 'flinch_front' && R('hit', 3) === 'flinch_back' && R('hit', 1.5) === 'flinch_side', 'coup léger : sur place');
+  assert(R('hit', 0, { hitK: 1 }) === 'stagger_back' && R('hit', 3, { hitK: 2 }) === 'stagger_fwd' && R('hit', 1.5, { hitK: 2 }) === 'stagger_l' && R('hit', -1.5, { hitK: 2 }) === 'stagger_r', 'coup lourd : un pas à l\'opposé');
+  assert(R('hit', 0, { hitZone: 'head' }) === 'hit_head' && R('hit', 0, { hitZone: 'leg_r' }) === 'hit_leg_r' && R('hit', 0, { hitZone: 'arm_l', hitK: 1 }) === 'hit_arm_l' && R('hit', 0, { hitZone: 'arm_l', hitK: 2 }) === 'stagger_back', 'zone touchée');
+  const uh = { hitK: 2, hitZone: 'head' }; R('hit', 0, uh); assert(!uh.hitK && !uh.hitZone, 'force et zone ne servent qu\'une fois');
+  assert(R('die', 0) === 'death_fall_1' && R('die', 3) === 'death_fall_2' && R('down') === 'knock_down' && R('fall') === 'knock_down', 'mort et chute');
+  const ua = { weapon: 'sword' }, seq = [R('attack', 0, ua), R('attack', 0, ua), R('attack', 0, ua)]; assert(new Set(seq).size === 3 && seq.every(has), 'les coups s\'enchaînent sans se répéter : ' + seq);
+  const uf = { weapon: 'sword', strike: 'finish_down' }; assert(R('attack', 0, uf) === 'finish_down' && !uf.strike && R('attack', 0, { weapon: 'bow' }) === 'attack_bow', 'achever, tirer');
+  assert(R('dodge', 0) === 'dodge_back' && R('dodge', 1.5) === 'dodge_r' && R('dodge', -1.5) === 'dodge_l' && R('parry', 0, { shield: 1 }) === 'block' && R('parry', 0) === 'parry', 'esquive à l\'opposé, bouclier');
+  assert(R('eat') === 'eat' && R('eat', 0, {}, 'sit') === 'sit_eat' && R('eat', 0, {}, 'chair') === 'chair_eat' && R('drink', 0, {}, 'sit') === 'sit_drink' && R('drink') === 'drink_potion', 'manger et boire selon la posture');
+  assert(R('pickup') === 'pickup' && R('pickup', 0, {}, 'crouch') === 'pickup_low' && R('sleep_curled', 0, { lift: 0.5 }) === 'sleep_bed' && R('sleep_curled') === 'sleep_curled', 'ramasser, dormir sur un lit');
+  assert(R('wake', 0, {}, 'bed') === 'idle' && R('wake', 0, {}, 'down') === 'get_up' && R('wake', 0, {}, 'lie') === 'wake' && R('inconnu') === null, 'se relever selon la posture');
+  assert(AG.fadeOf('stagger_back')[0] < AG.fadeOf('sit_eat')[0] && AG.fadeOf('wave', { in: 0.5 })[0] === 0.5, 'un coup claque, une posture se prend sans hâte');
+  // quel geste pour quelle situation
+  const work = (r, i, m) => GE.richClip('work_homemaker', { act: 'work', arrived: true, role: r }, i, m, '');
+  assert(work('farmer', 0, 0) !== work('farmer', 1, 0) && work('farmer', 0, 0) !== work('farmer', 0, 20) && GE.JOBS.smith.includes('forge_hammer'), 'métier : deux voisins, deux gestes');
+  for (const r in GE.JOBS) for (const c of GE.JOBS[r]) assert(has(c) || /^(guard|talk|forge_hammer)$/.test(c), 'geste de métier inconnu : ' + c);
+  assert(/^sit_(eat|drink)$/.test(GE.richClip('sit_ground', { act: 'eat', arrived: true }, 3, 600, '')) && GE.richClip('idle', { act: 'eat', arrived: false }, 3, 600, '') === 'idle', 'repas assis, une fois arrivé');
+  assert(GE.richClip('crouch', null, 0, 0, 'mourn') !== 'crouch' && GE.richClip('idle', null, 0, 0, 'cold') === 'shiver' && GE.richClip(null, null, 0, 0, 'hurt') === 'hold_wound' && GE.richClip('flee_cower', null, 0, 0, 'fear') === 'flee_cower', 'humeurs');
+  assert(GE.greetFor('guard', 'warm', 0) === 'salute' && GE.greetFor('priest', '', 0) === 'bow' && GE.greetFor('farmer', 'warm', 0) === 'wave' && GE.greetFor('farmer', 'fear', 0) === null && GE.greetFor('bandit', 'warm', 0) === null && GE.greetFor('smith', 'warm', 0, true) === 'nod', 'saluts');
+  for (let h = 0; h < 16; h++) { const g = GE.fidgetFor(23, '', 'farmer', h, false), d = GE.fidgetFor(13, '', 'guard', h, false); assert((g === null || /^(yawn|stretch|look_around)$/.test(g)) && (d === null || has(d)), 'gestes d\'attente : ' + g + ' ' + d); }
+  assert(GE.fidgetFor(13, 'fear', 'farmer', 1, false) === null && GE.fidgetFor(13, '', 'farmer', 1, true) === 'cough', 'peur : immobile ; malade : il tousse');
+  assert(GE.hitForce(2, 100, false) === 0 && GE.hitForce(15, 100, false) === 1 && GE.hitForce(5, 100, true) === 1 && GE.hitForce(40, 100, false) === 2 && GE.hitForce(15, 100, true) === 2, 'force d\'un coup');
+  assert(GE.hitZone(0) === null && GE.hitZone(1) === 'head' && GE.hitZone(4) === 'leg_l' && GE.useGesture('potion_heal') === 'drink' && GE.useGesture('bread') === 'eat' && GE.useGesture('bandage') === 'use', 'zone, objet utilisé');
+  for (const [k, o, clip, reach] of [['env', 'chop', 'chop', false], ['env', 'mine', 'mine', false], ['pickup', 'pickup', 'pickup', true], ['drop', 'drop', 'pickup', true], ['env', 'fish', 'fish_cast', false], ['beast', 'pet', 'pet', true], ['beast', 'feed', 'feed_hand', true], ['butcher', 'butcher', 'butcher', false], ['env', 'cook_stew', 'stir', false], ['world', 'push', 'push', false]]) {
+    const g = GE.actGesture(k, o, '', false); assert(g && g[0] === clip && has(clip) && (g[1] >= 0) === reach && g[3] > 0, 'interaction ' + k + '/' + o);
+  }
+  assert(GE.actGesture('beast', 'pet', '', true)[0] === 'pet_high' && GE.actGesture('chest', 'chest', '', false) === null && GE.actGesture('env', 'chop', '', false)[2] > 2, 'bête haute, coffre inchangé, tenue qui dure');
+  // moteur : s'asseoir joue le geste de passage puis la tenue, se relever le rejoue à l'envers, un geste rend la main, une tenue comptée s'arrête seule
+  const F = AF.createFlow(root, [], 0.3), L = { root, mixer: new THREE.AnimationMixer(root), rec: new Map(), recs: [] }, u = { spd: 0, post: 0, lodNear: true }, mesh = { rotation: { y: 0 }, userData: u };
+  const run = (t) => { for (let k = 0; k < t * 30; k++) { AF.flowStep(F, L, u, 1 / 30, mesh); L.mixer.update(1 / 30); let w = 0; for (const r of L.recs) if (r.on) w += r.a.weight; assert(Number.isFinite(w), 'poids'); } };
+  run(0.3); let e = AF.flowPlay(F, u, 'sit_eat'); assert(e && e.D.name === 'sit_down' && e.then.stance.name === 'sit_eat' && e.dirn === 1, 'assis : par le geste de passage');
+  run(2.5); assert(F.stance && F.stance.D.name === 'sit_eat' && !F.act && F.fu === 'sit_eat' && F.busy === 0, 'puis la tenue');
+  const hipY = root.getObjectByName('Hips').position.y; assert(hipY < 0.6, 'le bassin est descendu : ' + hipY.toFixed(2));
+  e = AF.flowPlay(F, u, 'wave'); assert(e && e.nolo && F.stance.D.name === 'sit_eat', 'saluer assis : les jambes restent à la tenue'); run(3); assert(!F.act && F.stance, 'le geste rend la main');
+  e = AF.flowPlay(F, u, 'idle'); assert(e && e.D.name === 'sit_down' && e.dirn === -1 && e.lock, 'se relever : le même geste à l\'envers, sur place'); run(0.2); assert(u.lock === true, 'racine tenue');
+  run(2.5); assert(!F.stance && !F.act && F.fu === null && u.lock === false && Math.abs(root.getObjectByName('Hips').position.y - 0.95) < 0.02, 'debout');
+  AF.flowPlay(F, u, 'chop', undefined, { for: 1.2 }); run(0.5); assert(F.stance && F.busy > 0.4 && F.busy < 1.2, 'tenue comptée : le corps reste occupé'); run(1.6); assert(!F.stance && F.busy === 0, 'elle s\'arrête seule');
+  const seen = []; F.onEvent = (n) => seen.push(n); AF.flowPlay(F, u, 'pickup'); run(2); assert(seen.includes('grab') && !F.act, 'événement du clip : la main touche');
+  AF.flowPlay(F, u, 'down'); run(2.5); assert(F.stance && F.stance.D.name === 'lie_hurt' && F.fu === 'lie_hurt', 'jeté à terre puis il gît');
+  AF.flowPlay(F, u, 'still'); assert(F.dead && F.stance.rate === 0 && AF.flowPlay(F, u, 'wave') === null, 'mort là où il gisait');
+  e = AF.flowPlay(F, u, 'idle'); assert(e && e.D.name === 'get_up', 'relevé par un allié'); run(3); assert(!F.stance && !F.dead, 'debout de nouveau');
+  u.fight = true; run(1.5); assert(F.lc.fight > 0.9, 'en combat : la garde remplace le repos'); u.fight = false;
+  u.post = 2; AF.flowStep(F, L, u, 1 / 30, mesh); assert(F.lc.frz && F.lc.frz.D.name === 'go_prone' && F.lc.post === 2, 'à plat ventre : par un passage'); u.post = 0; run(2.5);
+  // main sur la cible et sursaut : la cinématique inverse amène la main au point visé, le ressort revient à zéro
+  const AT = await import(SRC + 'anim_touch.js'), AB = await import(SRC + 'anim_blend.js'), hand = root.getObjectByName('Hand_R'), tgt = new THREE.Vector3(-0.25, 1.1, 0.3), wp = new THREE.Vector3();
+  const mh = new THREE.Group(); mh.add(root); mh.userData = { rig: {} }; const uu = mh.userData;
+  assert(AT.reachFor({ userData: {} }, 0, 0, 0) === null && AT.reachFor(mh, tgt.x, tgt.y, tgt.z, { in: 0.2, hold: 0.3, out: 0.2 }), 'pas de squelette : pas de main posée');
+  mh.updateMatrixWorld(true); const d0 = hand.getWorldPosition(wp).distanceTo(tgt);
+  for (let k = 0; k < 9; k++) { AB.ANIM_HOOKS.rigPre({}, L); AB.ANIM_HOOKS.rigPost({}, L, uu, 1 / 30, mh); }
+  mh.updateMatrixWorld(true); const d1 = hand.getWorldPosition(wp).distanceTo(tgt); assert(d1 < 0.03 && d0 > 0.3, 'main sur la cible : ' + d0.toFixed(2) + ' -> ' + d1.toFixed(3));
+  for (let k = 0; k < 20; k++) { AB.ANIM_HOOKS.rigPre({}, L); AB.ANIM_HOOKS.rigPost({}, L, uu, 1 / 30, mh); } assert(uu.reach === null, 'puis elle la lâche');
+  AB.ANIM_HOOKS.rigPre({}, L); mh.updateMatrixWorld(true); assert(hand.getWorldPosition(wp).distanceTo(tgt) > 0.3, 'retouche défaite');
+  const j = AT.joltBody(mh, 0, 1.5); assert(j.vx < 0, 'coup de face : le buste part en arrière'); let peak = 0;
+  for (let k = 0; k < 60; k++) { AB.ANIM_HOOKS.rigPre({}, L); AB.ANIM_HOOKS.rigPost({}, L, uu, 1 / 60, mh); if (uu.jolt) peak = Math.max(peak, Math.abs(uu.jolt.x)); }
+  assert(peak > 0.1 && peak < 0.5 && (!uu.jolt || Math.abs(uu.jolt.x) < 0.02), 'sursaut amorti : ' + peak.toFixed(2));
+  // bêtes : caresse, mange dans la main, boit, sursaute, menace ; attelée, elle tire
+  const BG = await import(SRC + 'beast_gait.js'), o = () => ({ position: { x: 0, y: 0, z: 0, copy(v) { this.x = v.x; this.y = v.y; this.z = v.z; }, clone() { return { x: this.x, y: this.y, z: this.z }; } }, rotation: { x: 0, y: 0, z: 0, set(x, y, z) { this.x = x; this.y = y; this.z = z; } } });
+  const parts = { root: o(), spine: o(), head: o(), tail: o(), legs: [0, 1, 2, 3].map((i) => ({ hip: o(), knee: o(), front: i < 2 })) };
+  const D = BG.makeDriver(parts, { hipH: 1.1, halfW: 0.3 }), bm = { scale: { x: 1 }, rotation: { y: 0 }, userData: { entityId: 5, kind: 'horse', spd: 0, mood: '' } }, brun = (t) => { for (let k = 0; k < t * 60; k++) D.update(1 / 60, bm); };
+  for (const n of ['pet', 'feed', 'drink', 'startle', 'threat']) assert(D.has(n), 'geste de bête ' + n);
+  brun(1); const h0 = parts.head.rotation.x; D.play(bm, 'drink'); brun(1.2); assert(parts.head.rotation.x > h0 + 0.6, 'elle boit : museau à l\'eau'); brun(1.6); assert(Math.abs(parts.head.rotation.x - h0) < 0.25, 'puis relève la tête');
+  D.play(bm, 'pet'); brun(1.1); assert(parts.head.rotation.x < h0 - 0.1, 'caresse : elle tend la tête'); brun(1.5);
+  D.play(bm, 'threat'); brun(0.7); assert(parts.spine.rotation.x < -0.3, 'le cheval menacé se cabre'); brun(1.5);
+  bm.userData.kind = 'boar'; D.play(bm, 'threat'); brun(0.7); assert(parts.head.rotation.x > 0.5 && Math.abs(parts.spine.rotation.x) < 0.2, 'le sanglier baisse la hure et gratte le sol'); brun(1.5);
+  bm.userData.kind = 'horse'; bm.userData.spd = 1.6; brun(1.5);
+  const knee = (pull) => { let m = 0; for (let k = 0; k < 270; k++) { if (pull) bm.userData.pull = 3; D.update(1 / 60, bm); if (k >= 90) m = Math.max(m, Math.abs(parts.legs[0].knee.rotation.x)); } return m; };
+  const k0 = knee(false), k1 = knee(true); assert(k1 > k0 * 1.15, 'attelée : genoux plus hauts ' + k0.toFixed(2) + ' -> ' + k1.toFixed(2)); brun(0.1); assert(!bm.userData.pull, 'dételée : oublié en trois images');
+  // charrette : roues détachées du bloc, essieu qui tourne de la distance parcourue, timon à la croupe du cheval
+  const CR = await import(SRC + 'cart_rig.js'), pos = [], idx = [], addGeo = (g) => { const p = g.attributes.position, b0 = pos.length / 3; for (let i = 0; i < p.count; i++) pos.push(p.getX(i), p.getY(i), p.getZ(i)); for (const i of g.index.array) idx.push(b0 + i); };
+  addGeo(new THREE.BoxGeometry(1.1, 0.4, 2).translate(0, 0.8, 0)); addGeo(new THREE.BoxGeometry(0.07, 0.07, 1.3).translate(0.35, 0.5, 1.6));
+  for (const sx of [-1, 1]) addGeo(new THREE.CylinderGeometry(0.45, 0.45, 0.08, 12).rotateZ(Math.PI / 2).translate(sx * 0.65, 0.45, -0.2));
+  const cg = new THREE.BufferGeometry(); cg.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); cg.setIndex(idx);
+  const cart = new THREE.Group(); cart.add(new THREE.Mesh(cg, new THREE.MeshBasicMaterial())); cart.userData = { key: 'prop_cart', yaw: 0 };
+  const horse = { visible: true, position: new THREE.Vector3(0, 0, 2.2), userData: {} }, cctx = { entityMeshes: new Map([[8, horse]]), hmap: null }, c = { id: 1, h: 7, st: 0, x: 0, y: 1, cx: 0, cy: 0 };
+  assert(CR.cartKey(c) === 'prop_cart' && CR.cartKey({ st: 2 }) === 'prop_cart_02' && CR.swapCart(cart, c, 0.016) === null, 'modèle : intacte attelée, roue brisée en épave');
+  CR.stepCart(cctx, cart, c, 1 / 60, 0); const C = cart.userData.cart, axle = cart.getObjectByName('CartAxle');
+  assert(axle && Math.abs(C.r - 0.45) < 0.02 && Math.abs(axle.position.y - 0.45) < 0.02 && axle.children.length === 1 && axle.children[0].geometry.index.count + cart.children[0].geometry.index.count === idx.length && axle.children[0].geometry.index.count > 100, 'deux roues sur l\'essieu, la caisse sans elles');
+  for (let k = 0; k < 240; k++) { horse.position.z += 2 / 60; CR.stepCart(cctx, cart, c, 1 / 60, 0); }
+  assert(Math.abs(horse.position.z - cart.position.z - C.D) < 0.05 && horse.userData.pull === 3 && Math.abs(C.ang - 8 / C.r) < 0.6 && Math.abs(axle.rotation.x - C.ang) < 1e-9, 'elle suit à longueur de timon, les roues ont tourné de ' + C.ang.toFixed(1) + ' rad');
+  for (let k = 0; k < 240; k++) { horse.position.x += 2 / 60; CR.stepCart(cctx, cart, c, 1 / 60, 0); }
+  assert(Math.abs(Math.hypot(horse.position.x - cart.position.x, horse.position.z - cart.position.z) - C.D) < 0.06 && cart.userData.yaw > 1 && cart.position.x > 4, 'virage : elle tourne derrière sa bête');
+  c.st = 2; const a0 = C.ang; CR.stepCart(cctx, cart, c, 1 / 60, 0); assert(horse.userData.pull === 0 && cart.rotation.z > 0.3 && axle.rotation.x === a0, 'épave : penchée, roues arrêtées, le cheval ne tire plus');
+  // branchements : les gestes passent par le moteur, pas par un clip posé d'un bloc
+  const fxr = await src('fx_router'), ifx = await src('interact_fx'), nl = await src('npc_life');
+  assert(/feedAnimFx\(app, ev, hooks\)/.test(fxr) && /playGesture\(app, pm, it, o, clip/.test(ifx) && /richClip\(base, a, i, s\.minute, u\.mood\)/.test(nl) && /stepAnimLive\(ctx, s, p, dt\)/.test(nl), 'combat, interactions, routine des PNJ');
 });
 const ok = results.filter((r) => r[0]).length;
 const lines = results.map((r) => (r[0] ? '✅ ' : '❌ ') + r[1] + (r[2] ? '\n   ' + r[2] : ''));

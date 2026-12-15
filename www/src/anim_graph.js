@@ -59,7 +59,7 @@ export function resolve(name, dir, u, has, pose) {
   if (name === 'pickup' || name === 'place') return pick(low ? 'pickup_low' : 'pickup', 'loot_chest');
   if (name === 'sleep_curled' || name === 'sleep') return pick(u.lift > 0.3 ? 'sleep_bed' : null, 'sleep_curled'); // sur un lit : sur le dos
   if (name === 'cast') return pick('cast_spell'); if (name === 'sit') return pick('sit_tavern');
-  if (name === 'limp' || name === 'limp_injured' || name === 'walk_cycle') return 'walk';
-  if (name === 'idle_breath') return 'idle';
+  if (name === 'walk' || name === 'limp' || name === 'limp_injured' || name === 'walk_cycle') return 'walk';
+  if (name === 'idle' || name === 'idle_breath') return 'idle';
   return has(name) ? name : null;
 }

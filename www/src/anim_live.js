@@ -51,7 +51,7 @@ function start(q) { // le héros est en place : le geste part, la main ira sur l
   }
   if (tu && tu.beast && tu.rig && tu.rig.has) { // la bête répond : elle tend le museau, mange dans la main, recule
     const r = q.o === 'pet' ? 'pet' : q.o === 'feed' ? 'feed' : q.o === 'tame' || q.o === 'lure' ? 'feed' : null;
-    if (r && tu.rig.has(r)) { face(tm, m); tu.rig.play(tm, r); }
+    if (r && tu.rig.has(r)) { face(tm, m); playAction(tm, r); }
   }
   if (g[0] === 'scoop') u.drankAt = 1; // ses bêtes boivent avec lui (stepAnimLive)
 }
@@ -73,7 +73,7 @@ export function feedAnimFx(app, ev, hooks) {
     } else if (t === 'miss') {
       const m = get(e.d), a = get(e.a); if (!m || !a || getNpc(s, e.d, N).bitFlags & FL.ASLEEP) continue;
       if (flowOf(m)) over(m, 'dodge', null, rel(m, a.position.x, a.position.z));
-      else if (m.userData.beast && m.userData.rig && m.userData.rig.has('startle')) m.userData.rig.play(m, 'startle');
+      else if (m.userData.beast && m.userData.rig && m.userData.rig.has('startle')) playAction(m, 'startle');
     } else if (t === 'shove') {
       const m = get(e.d), a = get(e.a); if (a) { face(a, m); over(a, 'push'); } if (!m) continue;
       if (e.ok) { m.userData.hitK = 1; joltBody(m, a ? rel(m, a.position.x, a.position.z) : 0, 1); playAction(m, 'hit', a); }
@@ -128,8 +128,8 @@ export function stepAnimLive(ctx, s, p, dt) {
     u.fight = !!(alive && f & FL.COMBAT);
     if (u.beast) {
       if (!R.has || !alive || f & FL.COMBAT) continue;
-      if (u.mood === 'growl' && u.mdP !== 'growl' && R.has('threat')) { face(m, pm); R.play(m, 'threat'); } // elle prévient avant de mordre
-      else if (pu && pu.drankAt && it.d2 < 64 && (s.ext[it.i] || {}).tamed && R.has('drink')) R.play(m, 'drink');
+      if (u.mood === 'growl' && u.mdP !== 'growl' && R.has('threat')) { face(m, pm); playAction(m, 'threat'); } // elle prévient avant de mordre
+      else if (pu && pu.drankAt && it.d2 < 64 && (s.ext[it.i] || {}).tamed && R.has('drink')) playAction(m, 'drink');
       u.mdP = u.mood; continue;
     }
     if (!R.flow || !alive || f & (FL.ASLEEP | FL.COMBAT) || s.combat) continue;
