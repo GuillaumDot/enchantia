@@ -68,10 +68,10 @@ function chips(app, s) { // malade / ivre / chargé : mêmes paliers que la loi 
 }
 
 function arrest(app, s, e) { // le garde interpelle : payer, se rendre, résister, ou tourner les talons (justice.js)
-  const g = getNpc(s, e.idx, N), menu = [{ k: 'jail', label: `Se rendre : ${e.days} jour${e.days > 1 ? 's' : ''} de cachot` }, { k: 'resist', label: 'Résister' }, { k: 'dodge', label: 'Tourner les talons' }];
+  const g = getNpc(s, s.playerIdx, N), menu = [{ k: 'jail', label: `Se rendre : ${e.days} jour${e.days > 1 ? 's' : ''} de cachot` }, { k: 'resist', label: 'Résister' }, { k: 'dodge', label: 'Tourner les talons' }];
   if (e.can) menu.unshift({ k: 'pay', label: `Payer l'amende : ${e.fine} cuivres` });
   hapticTap('medium');
-  openDialog.sheet(app, { title: 'Garde', sub: 'Halte !', text: `« Toi, là ! Ta tête est mise à prix. ${e.fine} cuivres, ou le cachot. »`, x: g.gridX, y: g.gridY, menu,
+  openDialog.sheet(app, { title: 'Garde', sub: 'Halte !', text: `« Toi, là ! Ta tête est mise à prix. ${e.fine} cuivres, ou le cachot. »`, x: g.gridX, y: g.gridY, menu, // ancré sur le héros : s'éloigner de trois cases, c'est se dérober
     onPick: (k) => { const r = answerArrest(s, k); if (k === 'jail' && r.days) fadeTransition(() => { if (app.ctx) app.ctx.needsResync = true; }, '#000', 1100); return r.text; } });
 }
 
