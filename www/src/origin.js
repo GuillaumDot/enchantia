@@ -115,10 +115,10 @@ export function originText(s, o) {
 // À qui c'est, en clair (o = ownerOf(...)).
 export function ownerText(s, o) {
   if (o.rent >= 0) return `Loué à ${who(s, o.rent)} (${RENT.fee} c par jour)`;
-  if (o.hot) return `Volé ${o.town >= 0 ? 'à ' + placeName(o.town) : ''}`.trim();
+  if (o.hot) return `Volé ${o.town >= 0 ? at(o.town) : ''}`.trim();
   if (o.mine) return 'À toi';
   if (o.who >= 0) return (o.dead ? 'Revient à ' : 'À ') + who(s, o.who);
-  if (o.kind === 'town') return `Au bourg ${placeName.of(o.town)}`;
+  if (o.kind === 'town') return `À la communauté ${placeName.of(o.town)}`;
   return o.kind === 'cart' ? 'Cargaison d\'un attelage' : 'À personne';
 }
 

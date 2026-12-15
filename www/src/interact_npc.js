@@ -16,7 +16,7 @@ import { offerText } from './quest_data.js';
 import { lessonOffer, takeLesson, masterLine } from './masters.js';
 import { stockShop, marketValue, marketReport, townPay } from './economy.js';
 import { purseOf, changeCoins, coinText, COIN } from './money.js';
-import { provide } from './outfit.js';
+import { provide } from './outfit.js'; import { RENT, leaseOf, rentOut, giveBack } from './owner.js';
 
 const FL = MATH_CAPS.FLAGS, N = {}, P = {};
 export const NAMES = ['Aldric', 'Berthe', 'Gaspard', 'Isaure', 'Mathis', 'Ombeline', 'Roland', 'Sibylle', 'Thibaut', 'Yolande', 'Enguerrand', 'Mahaut',
@@ -28,6 +28,7 @@ const ABOUT = { guard: 'Je garde la route. Les brigands n\'aiment pas ma lance.'
   scout: 'Je cartographie les bois pour le bailli.', child: 'Maman dit que je ne dois pas parler aux étrangers !' };
 export const LINES = ['Halte, étranger. On ne traîne pas ici après la brune.', 'Garde ta lame au fourreau et on restera amis.', 'Les loups descendent quand la neige arrive.',
   'Il paraît qu\'une crypte s\'est ouverte au nord. Moi, j\'irai pas.', 'La milice a pendu deux braconniers hier.'];
+const TOOLS = ['hatchet', 'pickaxe', 'sickle'];
 const STOCK = { merchant: { bread: 6, bandage: 4, torch: 3, rope: 3, arrow: 20, ale: 4 }, smith: { dagger_iron: 1, helm_cap: 1, arrow: 10, tourniquet: 2 },
   farmer: { bread: 4, wheat: 6, milk: 3, honey: 2 }, hunter: { meat: 4, arrow: 15, hide: 2, pelt: 1 }, priest: { bandage: 4, herb: 3, tourniquet: 1 } };
 const HIRE = { guard: 40, hunter: 30, scout: 30, wanderer: 20, beggar: 5, farmer: 15 };
@@ -72,6 +73,8 @@ export function npcChoices(s, i, mode = 'root') {
     return out;
   }
   if (mode === 'quest') return [{ k: 'accept', label: 'J\'accepte.' }, { k: 'back', label: 'Pas maintenant.' }];
+  if (mode === 'rent') return TOOLS.map((t) => (leaseOf(s, s.playerIdx, t) === i ? { k: 'unrent:' + t, label: `Rendre : ${itemName(t)}` } // location d'outils (owner.js)
+    : { k: 'rent:' + t, label: `Louer : ${itemName(t)} (${RENT.fee} c par jour)`, off: leaseOf(s, s.playerIdx, t) >= 0 })).concat({ k: 'back', label: 'Rien de plus.' });
   out.push({ k: 'news', label: 'Quelles nouvelles ?' }, { k: 'who', label: 'Qui es-tu ?' });
   if (r === 'child') return out.concat({ k: 'bye', label: 'Au revoir.' });
   const q = questOf(s, n.entityId), qc = q && questCard(s, q); // quêtes : quests.js (chaînes de métier, travaux du jour)
@@ -80,6 +83,7 @@ export function npcChoices(s, i, mode = 'root') {
   if (STOCK[r]) out.push({ k: 'trade', label: 'Commercer' }, { k: 'market', label: 'Comment va le marché ?' });
   if (r === 'merchant' && purseOf(s).c >= COIN.silver + 5) out.push({ k: 'change', label: `Changer ma mitraille (${COIN.fee} %)` });
   const les = lessonOffer(s, i); if (les) out.push({ k: 'lesson', label: les.label, off: les.off }); // maître vivant : palier ou leçon du jour (masters.js)
+  if (r === 'smith') out.push({ k: 'tools', label: 'Louer un outil' });
   if (r === 'priest') out.push({ k: 'heal', label: 'Soigne mes plaies (6 c)', off: p.hp >= p.maxHp });
   if (e.follow) out.push(e.order === 'hold' || e.order === 'goto' ? { k: 'come', label: 'Suis-moi.' } : { k: 'stay', label: 'Attends-moi ici.' }, { k: 'dismiss', label: 'Tu es libre, merci.' });
   else if (e.hired) out.push({ k: 'come', label: 'Reviens avec moi.' });
@@ -122,6 +126,10 @@ export function npcChoose(s, i, k) {
   if (k === 'trade') { shop(s, i); return { text: r === 'smith' ? 'Regarde, c\'est du bon fer.' : 'Voilà ce que j\'ai. Les prix sont honnêtes.', mode: 'trade' }; }
   if (k.startsWith('buy:') || k.startsWith('sell:')) return { text: trade(s, i, k), mode: 'trade' };
   if (k === 'market') return { text: marketReport.say(s, e.town) };
+  if (k === 'tools') return { text: 'Un cuivre par jour et par outil, pris à l\'aube. Rends-le quand tu veux. Garde-le sans payer, et tout le bourg saura que tu voles.', mode: 'rent' };
+  if (k.startsWith('unrent:')) { const t = k.slice(7); return { text: ext(s, s.playerIdx).inv[t] > 0 && giveBack(s, s.playerIdx, t) ? 'Bien. Il a servi, à ce que je vois.' : 'Tu ne l\'as pas sur toi. Rapporte-le, ou paie.', mode: 'rent' }; }
+  if (k.startsWith('rent:')) { const t = k.slice(5), ok = (e.inv[t] > 0 || provide(s, i, t, 1, { keep: 6 })) && rentOut(s, i, s.playerIdx, t); // de son râtelier, sinon pris sur les outils du bourg
+    return { text: ok ? `Tiens : ${itemName(t)}. Prends-en soin, il est à moi.` : 'Je n\'en ai pas sous la main, et le bourg n\'a plus d\'outils en réserve.', mode: 'rent' }; }
   if (k === 'change') { const c = changeCoins(s, s.playerIdx, (fee) => townPay(s, e.town, fee)); return { text: c.ok ? `Voilà : ${coinText(c.purse.total)}. Ta bourse pèse ${c.saved} g de moins. Le change me fait ${c.fee} c.` : 'Tu n\'as pas de quoi faire une pièce d\'argent.' }; }
   if (k === 'news') { let t = null; try { t = getHeraldRumors(s, 1)[0]; } catch (err) { /* pas de rumeur */ } return { text: t || LINES[hash2D(n.entityId, s.day, s.seed) % LINES.length] }; }
   if (k === 'who') return { text: `On m'appelle ${nameOf(n, e)}${e.fam ? ' ' + e.fam : ''}. ${ABOUT[r] || 'Je survis, comme tout le monde.'}${masterLine(s, i)}${kinLine(s, e)}` };

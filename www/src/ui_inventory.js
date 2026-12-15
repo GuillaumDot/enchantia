@@ -7,6 +7,7 @@ import { iconSvg } from './ui_icons.js';
 import { renderDoll, SLOT_FR } from './ui_inv_doll.js';
 import { bindDrag } from './ui_inv_drag.js';
 import { ITEM_SLOTS, itemInfo, itemRarity, compareItem, listInventory, equipItem, unequipSlot, useItem, dropItem, grantStarterKit, setBelt } from './inventory.js';
+import { originOf, originText, ownerText } from './origin.js'; import { ownerOf } from './owner.js';
 
 const h = (tag, cls, parent, txt) => { const e = document.createElement(tag); if (cls) e.className = cls; if (txt != null) e.textContent = txt; if (parent) parent.appendChild(e); return e; };
 const FILTERS = [['all', 'Tout', 'material'], ['weapon', 'Armes', 'sword'], ['armor', 'Armures', 'gambeson'], ['care', 'Soins', 'care'], ['food', 'Vivres', 'food'], ['misc', 'Divers', 'ammo']];
@@ -105,6 +106,8 @@ function detail(box, el, app, s, idx, items) {
   }
   if (cmp) h('div', 'inv-vs muted', d, 'comparé à ' + (cmp.cur || 'rien'));
   h('div', 'muted inv-w', d, `Poids ${(r.grams / 1000).toFixed(1)} kg · ×${r.n}` + (r.equipped ? ' · porté' : ''));
+  const og = originText(s, originOf(s, { idx, key: r.key })), ow = ownerOf(s, { idx, key: r.key }, idx); // d'où il vient ; à qui il est, s'il n'est pas à soi (origin.js, owner.js)
+  if (og) h('div', 'muted inv-og', d, og); if (!ow.mine) h('div', 'inv-og bad', d, ownerText(s, ow));
   const btns = h('div', 'inv-btns', d);
   if (r.slot && !r.equipped) h('button', 'inv-go', btns, 'Équiper').onclick = () => act(el, app, () => doEquip(s, idx, r.key));
   if (r.equipped) h('button', '', btns, 'Ranger').onclick = () => act(el, app, () => doUnequip(s, idx, ITEM_SLOTS.find((k) => s.ext[idx].gear[k] === r.key)));

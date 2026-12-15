@@ -164,7 +164,8 @@ export function stepLeasesDay(s) {
     const e = s.ext[i]; if (!e || !e.lz) continue;
     for (const key of Object.keys(e.lz)) {
       const v = e.lz[key], L = v % 1000, late = Math.floor(v / 1000);
-      if (!alive(s, L) || !(e.inv[key] > 0)) { end(s, i, key); continue; } // bailleur mort : plus personne ne réclame ; objet perdu : le bail s'éteint
+      if (!alive(s, L)) { end(s, i, key); continue; } // bailleur mort : plus personne ne réclame
+      if (!(e.inv[key] > 0)) { end(s, i, key); if (i === s.playerIdx) s.events.push({ t: 'rent_default', idx: i, by: L, key, tick: s.tick }); continue; } // objet perdu ou vendu : le bail s'éteint ; de la part du héros, c'est un vol
       if (!alive(s, i)) { giveBack(s, i, key); continue; } // locataire mort : le bailleur reprend son bien sur la dépouille
       const c = getNpc(s, i, N).copper;
       if (c >= RENT.fee) { setNpc(s, i, { copper: c - RENT.fee }); setNpc(s, L, { copper: getNpc(s, L, N).copper + RENT.fee }); e.lz[key] = L; paid++; continue; }

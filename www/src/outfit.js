@@ -16,7 +16,7 @@ import { ownerOf, residents, rentOut, leaseOf, stepLeasesDay } from './owner.js'
 
 const FL = MATH_CAPS.FLAGS, ST = 64, N = {}, E0 = Object.freeze({});
 const TOWNS = new Map(SETTLEMENTS.map((t) => [t.id, t])), SITE = new Map(SITES.map((t) => [t.key, t]));
-export const OUTFIT = Object.freeze({ poor: 16, keep: 6, arson: 5, arsonLvl: 4, vet: 9 }); // bourse sous laquelle on loue son outil ; cuivres qu'on garde toujours ; incendiaires ; rang des vétérans
+export const OUTFIT = Object.freeze({ poor: 20, keep: 6, arson: 5, arsonLvl: 4, vet: 9 }); // bourse sous laquelle on loue son outil ; cuivres qu'on garde toujours ; incendiaires ; rang des vétérans
 const G = (good) => GOODS.indexOf(good);
 const flags = (s, i) => s.dv.getUint32(i * ST + 32, true), adult = (s, i) => (s.dv.getUint8(i * ST + 63) & 7) >= 3;
 
@@ -159,7 +159,7 @@ export function stepOutfitDay(s) {
     if (k.tool && !(e.inv[k.tool] > 0)) {
       const by = L.get(e.town);
       if (provide(s, i, k.tool, 1, { keep: OUTFIT.poor })) got++;
-      else if (by !== undefined && by !== i && leaseOf(s, i, k.tool) < 0 && ((s.ext[by].inv[k.tool] | 0) > 0 || provide(s, by, k.tool, 1, { keep: OUTFIT.keep })) && rentOut(s, by, i, k.tool)) got++;
+      else if (by !== undefined && by !== i && leaseOf(s, i, k.tool) < 0 && getNpc(s, i, N).copper >= 3 && ((s.ext[by].inv[k.tool] | 0) > 0 || provide(s, by, k.tool, 1, { keep: OUTFIT.keep })) && rentOut(s, by, i, k.tool)) got++;
       continue;
     }
     const slot = g.weapon === 'fists' && k.weapon !== 'fists' ? 'weapon' : !g.armor && k.armor ? 'armor' : !g.off && k.off ? 'off' : !g.head && k.head ? 'head' : '';
