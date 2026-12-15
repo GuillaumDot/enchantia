@@ -13,6 +13,7 @@ import { personOf } from './npc_names.js';
 import { storyOf, chronicle, deP, aP } from './npc_story.js';
 import { goalOf } from './npc_goals.js';
 import { ask } from './talk_links.js';
+import { traitsOf } from './hero_traits.js';
 
 const FL = MATH_CAPS.FLAGS, N = {}, M = {}, P = {};
 const g = (f, m, w) => (f ? w : m); // accord : homme, femme
@@ -124,10 +125,41 @@ function woundLine(r, x, f) {
 }
 talkNotice.wound = (s, i, k) => { const x = (ask('seenOn', s, s.playerIdx) || []).find((y) => y.k === k); return x ? woundLine(npcRole(getNpc(s, i, N), s.ext[i]), x, personOf(s, s.playerIdx).sex) : ''; };
 
+// Qui connaît qui : même bourg ou même camp, même famille. Le héros, lui, n'est connu que de ceux à qui il a parlé (ext.op posé).
+export function knows(s, a, b) {
+  if (a === b) return true;
+  const me = s.playerIdx; if (a === me || b === me) { const e = s.ext[a === me ? b : a]; return !!e && e.op !== undefined; }
+  const ea = s.ext[a] || {}, eb = s.ext[b] || {};
+  if ((ea.town !== undefined && ea.town === eb.town) || (ea.grp !== undefined && ea.grp === eb.grp)) return true;
+  return ea.spouse === b || eb.spouse === a || ea.kin === b || eb.kin === a || (ea.parents || []).includes(b) || (eb.parents || []).includes(a);
+}
+
+// Un inconnu jauge un inconnu : ce qui saute aux yeux (plaie, lame, cotte, escorte), sinon la question de son métier ou de son caractère.
+const ASK = { guard: 'Halte. Je ne connais pas ta tête : qu\'est-ce qui t\'amène ?', merchant: 'Un visage nouveau ! Tu cherches quelque chose ? J\'ai ce qu\'il faut.',
+  child: 'T\'es qui, toi ?', beggar: 'Une pièce pour un pauvre, étranger ?', priest: 'Bienvenue, voyageur. Que cherches-tu ici ?',
+  farmer: 'On ne voit pas souvent d\'étrangers par ici. Tu passes ou tu restes ?', hunter: 'Tu n\'es pas du coin. Tu chasses, toi aussi ?' };
+const MOOD = { hot: 'Qu\'est-ce que t\'as à me regarder, toi ?', wary: 'On se connaît ? Qu\'est-ce que tu me veux ?', curious: 'Tu n\'es pas d\'ici ! D\'où tu viens ? Qu\'est-ce qui t\'amène ?',
+  jovial: 'Un nouveau visage ! Sois le bienvenu.', proud: 'Je ne te connais pas. Tu baisses les yeux, quand on te croise ?', grim: 'Hm. Pas d\'ici, toi.', bold: 'Toi, je ne t\'ai jamais vu. Qui es-tu ?' };
+export function sizeUp(s, i, j) {
+  const r = npcRole(getNpc(s, i, N), s.ext[i]), tm = traitsOf(s, i).temper.k, ej = s.ext[j] || {}, gj = ej.gear || {};
+  const top = (ask('seenOn', s, j) || []).find((x) => x.w >= 5 && WOUND[x.k]); if (top) return woundLine(r, top, personOf(s, j).sex);
+  if (r === 'smith' && wielded(s, j)) return 'Tu n\'es pas d\'ici. Montre ta lame : qui te l\'a forgée ?';
+  if (/mail|plate/.test(gj.armor || '') && r !== 'guard') return r === 'child' ? 'Waouh, une cotte de mailles ! T\'es un chevalier ?' : 'Une cotte de mailles… Tu es soldat ? Pour qui tu te bats ?';
+  if (j === s.playerIdx && r !== 'child') { let k = 0; for (let q = 0; q < s.npcCount && k < 2; q++) if (q !== j && s.ext[q] && (s.ext[q].follow || s.ext[q].tamed) && getNpc(s, q, N).bitFlags & FL.ALIVE) k++; if (k >= 2) return 'C\'est ta bande, derrière toi ? On ne veut pas d\'histoires ici.'; }
+  return (/^(guard|child|beggar|merchant)$/.test(r) && ASK[r]) || MOOD[tm] || ASK[r] || 'Qu\'est-ce qu\'il y a ? On se connaît ?';
+}
+// La réponse de l'inconnu j à celui qui l'aborde : d'où il vient, ce qui l'amène (ce qu'il fait vraiment). Les hors-la-loi se taisent.
+export function strangerReply(s, j) {
+  const st = storyOf(s, j), go = goalOf(s, j); if (!st) return '';
+  if (st.fam === 'outlaw') return 'Ça ne te regarde pas.';
+  return (st.home >= 0 ? `Je viens ${deP(st.home)}.` : 'Je suis de passage.') + (go && go.line ? ' ' + go.line.split(/(?<=[.!?])\s/)[0] : '');
+}
+
 // L'accueil quand on aborde quelqu'un : ce qu'il voit d'abord, sinon ce qu'il est en train de faire.
 export function talkGreet(s, i) {
   const n = getNpc(s, i, N); if (n.bitFlags & FL.ASLEEP) return 'Mmh… quoi ? Il fait nuit…';
   const seen = talkNotice(s, i); if (seen) return seen;
+  if (!knows(s, i, s.playerIdx)) return sizeUp(s, i, s.playerIdx); // la première fois : qui es-tu, toi ?
   const rt = s.rt && s.rt[i], act = rt ? rt.act : '', go = goalOf(s, i), first = go ? go.line.split(/(?<=[.!?])\s/)[0] : '';
   if (act === 'work' && first) return `Fais vite, j'ai de l'ouvrage. ${first}`;
   if (act === 'eat') return 'Je mange un morceau. Assieds-toi, si tu veux.';

@@ -11,6 +11,7 @@ import { opinionOf, toneOf, bondOf, greetGift } from './npc_bonds.js'; import { 
 import { applyLifeAnim, openFacing } from './life_anim.js';
 import { richClip } from './gesture.js'; import { stepAnimLive } from './anim_live.js';
 import { barkOf, chatOf } from './npc_news.js'; // ce qui se dit vient de l'état : blessures vues, deuils, menaces, disette
+import { hear, takeSaid, MEET } from './npc_meet.js'; // qui vient parler au héros, et ce que le héros entend
 
 const FL = MATH_CAPS.FLAGS, N = {}, CM = MATH_CAPS.CELL_M;
 const WORK = { smith: 'forge_hammer', farmer: 'work_homemaker', guard: 'guard', merchant: 'talk', beggar: 'sit_ground', priest: 'talk', hunter: 'crouch' };
@@ -65,7 +66,8 @@ function bark(ctx, L, s, i, n, u, mesh, a, hostile) {
   const h = hash2D(i, (s.tick / 7) | 0, s.seed) >>> 0;
   const gift = !hostile && (!a || a.act !== 'sleep') ? greetGift(s, i) : null; // un habitant reconnaissant glisse de quoi manger (1 / jour)
   if (gift && ctx.onGift) ctx.onGift(gift);
-  const said = gift ? '' : barkOf(s, i, { act: a ? a.act : '', hostile, h }); // un fait vrai d'abord ; les salutations d'usage sinon
+  const c = { act: a ? a.act : '', hostile, h }, said = gift ? '' : barkOf(s, i, c); // un fait vrai d'abord ; les salutations d'usage sinon
+  if (c.fact) hear(s, i, c.fact, 'bark'); // une nouvelle dite au passage : le héros l'a entendue
   const text = gift ? pickBark.alarm('gift', h) : said || pickBark({ role: u.role, act: a ? a.act : '', hour: s.minute / 60, weather: s.weather | 0, hostile, h, mood: moodOf(n), tone: toneFor(s, i, toneOf(opinionOf(s, i))) });
   showBark(L.b, mesh, text, hostile);
   if (!a || a.act !== 'sleep') u.talkT = 2.4;
@@ -83,6 +85,7 @@ function chatter(ctx, L, s, px, pz) { // deux PNJ assis/debout au même feu éch
     if ((A.x - B.x) ** 2 + (A.z - B.z) ** 2 > 50) continue;
     const hc = hash2D(c[k].i, s.day * 31 + (s.tick >> 6), s.seed), pair = ((hc >>> 5) & 1 && chatOf(s, c[k].i, c[j].i, hc)) || pickBark.chat(hc, bondOf(s, c[k].i, c[j].i)); // une fois sur deux ce qu'ils partagent vraiment
     showBark(L.b, c[k].mesh, pair[0]); c[k].mesh.userData.talkT = 2.4;
+    if (pair[2] && Math.min(c[k].d2, c[j].d2) < (MEET.ear * CM) ** 2) hear(s, c[k].i, pair[2], 'overheard'); // assez près pour entendre
     L.pend = { t: 2.6, mesh: c[j].mesh, text: pair[1] };
     return;
   }
@@ -132,5 +135,6 @@ export function updateNpcLife(ctx, s, p, dt) {
   const K = HUMANS[ctx.tier | 0] ?? 14; // iPhone : au-delà des K plus proches (place du bourg à la veillée), les humains ne sont pas dessinés
   if (L.hum.length > K) { L.hum.sort(byD2); for (let j = K; j < L.hum.length; j++) L.hum[j].hide = true; }
   if (!s.combat) chatter(ctx, L, s, px, pz);
+  for (const q of takeSaid(s)) { const m = ctx.entityMeshes.get(s.dv.getUint32(q.i * 64, true)); if (m && m.visible && q.text) { showBark(L.b, m, q.text); m.userData.talkT = 2.4; } } // celui qui est venu parler (npc_meet.js)
   stepBarks(L.b, dt); stepAnimLive(ctx, s, p, dt); // saluts, gestes d'attente, garde de combat, gestes du héros en attente
 }

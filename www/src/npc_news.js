@@ -16,7 +16,7 @@ import { SETTLEMENTS } from './settlement.js';
 import { personOf } from './npc_names.js';
 import { storyOf, chronicle } from './npc_story.js';
 import { goalOf } from './npc_goals.js';
-import { talkNotice } from './npc_talk.js';
+import { talkNotice, knows, sizeUp, strangerReply } from './npc_talk.js';
 import { ask, askAt } from './talk_links.js';
 
 const FL = MATH_CAPS.FLAGS, N = {}, M = {};
@@ -76,6 +76,7 @@ const CRISIS_FR = { drought: 'la sécheresse', flood: 'une crue', plague: 'la pe
 const LOC_AT = { tavern: [50, 55, 'à la taverne'], tavern_port: [121, 76, 'à la taverne du port'], smithy: [66, 45, 'à la forge'], mill: [15, 102, 'au moulin'], market: [49, 50, 'au marché'],
   temple: [64, 50, 'au temple'], barracks: [51, 44, 'à la caserne'], prison: [46, 44, 'à la prison'], bathhouse: [55, 44, 'aux bains'], herbalist: [28, 96, 'chez l\'herboriste'],
   stable: [24, 91, 'à l\'écurie'], black_market: [120, 82, 'au marché noir'], cemetery: [110, 17, 'au cimetière'] };
+const SEVERE = /^(plague|murder|fire|arson|riot|mutiny|kidnap|bandits|tax_revolt|famine|witch_hunt|exode|ville_fantôme)$/; // ce qui vaut qu'on s'arrête pour l'écouter
 function near(x, y) { let b = null, bd = 1e9; for (const t of SETTLEMENTS) if (t.r > 0) { const d = Math.hypot(t.x - x, t.y - y); if (d < bd) { bd = d; b = t; } } return b; }
 // Le journal de l'île (crises, morts, exodes) tel qu'il est arrivé jusqu'au bourg tn : une nouvelle voyage ~120 cases par jour, et s'oublie en 5 jours.
 function herald(s, tn) {
@@ -85,34 +86,45 @@ function herald(s, tn) {
     const L = LOC_AT[ev.loc] || null, P = L ? near(L[0], L[1]) : SETTLEMENTS.find((t) => t.key === ev.loc), far = P && T ? Math.hypot(P.x - T.x, P.y - T.y) : 0;
     if (s.day - ev.day < Math.floor(far / 120)) continue; // pas encore arrivée jusqu'ici
     const where = L ? `${L[2]} ${P ? (P.id === T.id ? 'du bourg' : deOf(P.name)) : ''}`.trim() : P ? (P.id === T.id ? 'ici' : 'à ' + P.name) : '';
-    if (ev.crisis.startsWith('mort_de_')) return `On dit que ${ev.crisis.slice(8).replace(/_/g, ' ')} est mort. Paix à son âme.`;
-    const what = CRISIS_FR[ev.crisis]; if (what) return `On parle ${deArt(what)} ${where}${s.day === ev.day ? ', aujourd\'hui même' : ''}.`;
+    if (ev.crisis.startsWith('mort_de_')) return { line: `On dit que ${ev.crisis.slice(8).replace(/_/g, ' ')} est mort. Paix à son âme.`, lvl: 2 };
+    const what = CRISIS_FR[ev.crisis]; if (what) return { line: `On parle ${deArt(what)} ${where}${s.day === ev.day ? ', aujourd\'hui même' : ''}.`, lvl: SEVERE.test(ev.crisis) ? 2 : 1 };
   }
-  return '';
+  return null;
 }
 const deArt = (w) => (/^le /.test(w) ? 'du ' + w.slice(3) : /^les /.test(w) ? 'des ' + w.slice(4) : /^des /.test(w) ? 'de ' + w.slice(4) : /^une? /.test(w) ? 'd\'' + w : 'de ' + w);
 const deOf = (name) => (name.startsWith('Les ') ? 'des ' + name.slice(4) : name.startsWith('Le ') ? 'du ' + name.slice(3) : /^(Fort|Carrefour)/.test(name) ? 'du ' + name : 'de ' + name);
 
-// Ce que l'habitant i a à dire : 1 ou 2 faits vrais, choisis selon son métier. Jamais une phrase sans cause.
-export function talkNews(s, i) {
-  const n = getNpc(s, i, N), e = s.ext[i] || {}, role = npcRole(n, e), tn = e.town, out = [];
-  const add = (t) => { if (t && out.length < 2 && !out.includes(t)) out.push(t); };
-  if (OUT.has(role)) { const c = ask('causeOf', s, i); add(c && c.line ? 'Tu veux des nouvelles ? ' + c.line : ''); add(seasonLine(s, role)); return out.join(' ') || 'Les nouvelles, c\'est nous qui les faisons.'; }
+// Ce que l'habitant i sait, du plus pressant au plus banal : [{ line, lvl (0 rien, 1 utile, 2 important), id (fait du royaume) }]. Chaque métier
+// regarde d'abord ce qui le touche ; les faits du royaume ne sont que ceux arrivés jusqu'à sa case (realm_news.js).
+export function newsFacts(s, i) {
+  const n = getNpc(s, i, N), e = s.ext[i] || {}, role = npcRole(n, e), tn = e.town, F = [], x = n.gridX, y = n.gridY;
+  const add = (line, lvl = 1, id = '') => { if (line && !F.some((f) => f.line === line)) F.push({ line, lvl, id }); };
+  if (OUT.has(role)) { const c = ask('causeOf', s, i); add(c && c.line ? 'Tu veux des nouvelles ? ' + c.line : ''); add(seasonLine(s, role), 0); return F; }
   add(mourning(s, i));
-  const pl = plightOf(s, tn, role); if (pl && pl.line) add(pl.line); else if (/^(hunter|guard|farmer|scout)$/.test(role)) add(wildNear(s, tn, role)); // sans registre des causes : ce qui vit autour
+  const R = ask('realmNews', s, x, y) || []; for (const r of R) if (r && r.lvl >= 2) add(r.line, 2, r.id);
+  const pl = plightOf(s, tn, role); if (pl && pl.line) add(pl.line, pl.harm >= 2 ? 2 : 1); else if (/^(hunter|guard|farmer|scout)$/.test(role)) add(wildNear(s, tn, role)); // sans registre des causes : ce qui vit autour
   const T = tn !== undefined && tn < 100 ? townOf(s, tn) : null;
-  if (role === 'merchant' && tn !== undefined && tn < 100) add(marketReport.say(s, tn));
+  if (role === 'merchant' && T) add(marketReport.say(s, tn));
   if (role === 'priest' && tn !== undefined) { const k = sickHere(s, tn); if (k) add(`${k > 1 ? k + ' malades' : 'Un malade'} au bourg. Si tu as des herbes, apporte-les.`); }
   if (T && T.want >= 2) add('Le grenier est vide. On saute des repas depuis des jours.');
   if (T && T.cold >= 2) add('Plus une bûche au bourg. Les vieux ont froid la nuit.');
-  if (role === 'farmer' || role === 'hunter') add(seasonLine(s, role));
-  if (tn !== undefined) { const st = standing(s, tn); if (ST_FR[st]) add(ST_FR[st]); }
-  const un = ask('unrestOf', s, tn); if (un && un.line) add(un.line); // complot, grogne (royaume vivant)
+  if (role === 'farmer' || role === 'hunter') add(seasonLine(s, role), 0);
+  for (const r of R) if (r && r.lvl < 2) add(r.line, r.lvl | 0, r.id);
+  if (tn !== undefined) { const st = standing(s, tn); if (ST_FR[st]) add(ST_FR[st], 0); }
+  const un = ask('unrestOf', s, tn); if (un && un.line) add(un.line, un.lvl || 2); // complot, grogne (royaume vivant)
   const k = ask('kingOf', s); if (k && k.line && role === 'guard') add(k.line);
-  add(ashLine(s)); add(herald(s, tn)); add(seasonLine(s, role));
-  if (out.length < 2) add(wildNear(s, tn, role));
-  if (!out.length) { const st = storyOf(s, i), C = chronicle(s).filter((ev) => st && st.age - ev.ago >= 6), ev = C[hash2D(i, s.day, s.seed | 0) % Math.max(1, C.length)]; add(ev ? `Rien de neuf. Rien de pire que ${ev.fr}, en tout cas.` : 'Rien de neuf. Et c\'est tant mieux.'); }
-  return out.join(' ');
+  add(ashLine(s), 2); const hd = herald(s, tn); if (hd) add(hd.line, hd.lvl); add(seasonLine(s, role), 0);
+  if (F.length < 2) add(wildNear(s, tn, role));
+  return F;
+}
+// La réponse à « Quelles nouvelles ? » : deux faits au plus. told (facultatif) reçoit les faits dits, pour que le héros les « entende ».
+export function talkNews(s, i, told) {
+  const K = s._mt && s._mt.told, F = newsFacts(s, i), nw = (f) => !(K && K.has(f.id || f.line)), use = F.filter(nw).concat(F.filter((f) => !nw(f))).slice(0, 2); // ce que le héros ne sait pas encore d'abord
+  if (told) told.push(...use);
+  if (use.length) return use.map((f) => f.line).join(' ');
+  if (OUT.has(npcRole(getNpc(s, i, N), s.ext[i]))) return 'Les nouvelles, c\'est nous qui les faisons.';
+  const st = storyOf(s, i), C = chronicle(s).filter((ev) => st && st.age - ev.ago >= 6), ev = C[hash2D(i, s.day, s.seed | 0) % Math.max(1, C.length)];
+  return ev ? `Rien de neuf. Rien de pire que ${ev.fr}, en tout cas.` : 'Rien de neuf. Et c\'est tant mieux.';
 }
 talkNews.plight = (s, tn, role) => askAt('townPlight', 'say', s, tn) || (plightOf(s, tn, role) || {}).line || '';
 
@@ -123,20 +135,25 @@ export function barkOf(s, i, c = {}) {
   const h = c.h >>> 0, n = getNpc(s, i, N), e = s.ext[i] || {}, role = npcRole(n, e), pool = [];
   const seen = talkNotice(s, i); if (seen) return first(seen); // la blessure se remarque avant tout
   if (role === 'child') return '';
+  if (!knows(s, i, s.playerIdx) && (h >>> 4) % 3 === 0) return sizeUp(s, i, s.playerIdx); // un inconnu : il le dévisage et le questionne
   const m = mourning(s, i); if (m) pool.push(m);
-  const pl = plightOf(s, e.town, role); if (pl && pl.line && (role === 'guard' || role === 'farmer' || role === 'hunter')) pool.push(pl.line);
+  const pl = plightOf(s, e.town, role); if (pl && pl.line && (role === 'guard' || role === 'farmer' || role === 'hunter')) pool.push({ line: pl.line, lvl: pl.harm >= 2 ? 2 : 1 });
+  const r = (ask('realmNews', s, n.gridX, n.gridY) || [])[0]; if (r && r.line) pool.push({ line: r.line, lvl: r.lvl | 0, id: r.id }); // ce qui court dans le royaume
   const T = e.town !== undefined && e.town < 100 ? townOf(s, e.town) : null;
   if (T && T.want >= 2 && n.hunger > 120) pool.push('J\'ai le ventre vide depuis hier. Le grenier aussi.');
   if (c.act === 'work' || c.act === 'patrol') { const go = goalOf(s, i); if (go) pool.push(first(go.line)); }
   const st = e.town !== undefined ? standing(s, e.town) : ''; if (st === 'honored' || st === 'hated' || st === 'feared') pool.push(first(ST_FR[st]));
-  return pool.length ? pool[h % pool.length] : '';
+  const f = pool.length ? pool[h % pool.length] : ''; if (f && f.line) c.fact = f; // un fait du pays : le héros l'entend (npc_meet.hear)
+  return f && f.line ? f.line : f;
 }
 
 // Deux voisins qui bavardent : [réplique de a, réponse de b] tirées de ce qu'ils partagent, ou null (npc_barks garde ses lignes de lien).
 export function chatOf(s, a, b, h = 0) {
+  if (!knows(s, a, b)) return [sizeUp(s, a, b), strangerReply(s, b)]; // deux inconnus : l'un jauge, l'autre dit d'où il vient et ce qui l'amène
   const ea = s.ext[a] || {}, eb = s.ext[b] || {}; if (ea.town === undefined || ea.town !== eb.town) return null;
   const tn = ea.town, ra = npcRole(getNpc(s, a, N), ea), T = tn < 100 ? townOf(s, tn) : null, pb = personOf(s, b).first, opts = [];
-  const pl = plightOf(s, tn, ra); if (pl && pl.line) opts.push([`Tu sais ce qu'on dit ? ${pl.line}`, pl.kind === 'band' ? 'Que la garde s\'en occupe. Moi, je reste chez moi.' : 'Faudrait monter une battue.']);
+  const pl = plightOf(s, tn, ra); if (pl && pl.line) opts.push([`Tu sais ce qu'on dit ? ${pl.line}`, pl.kind === 'band' ? 'Que la garde s\'en occupe. Moi, je reste chez moi.' : 'Faudrait monter une battue.', { line: pl.line, lvl: pl.harm >= 2 ? 2 : 1 }]);
+  const na = getNpc(s, a, N), rn = (ask('realmNews', s, na.gridX, na.gridY) || [])[0]; if (rn && rn.line) opts.push([`Tu as entendu ? ${rn.line}`, rn.lvl >= 2 ? 'Que les dieux nous gardent.' : 'On verra bien.', { line: rn.line, lvl: rn.lvl | 0, id: rn.id }]);
   if (T && T.want >= 2) opts.push(['Encore une soupe sans pain.', `Si le grenier ne se remplit pas, ${pb} partira chez sa sœur.`]);
   if (T && T.cold >= 2) opts.push(['Plus de bois. On brûle les vieilles chaises.', 'Le bûcheron ne descend plus. Il a trop froid, lui aussi.']);
   const m = mourning(s, a); if (m) opts.push([m, 'Je suis là, si tu as besoin.']);

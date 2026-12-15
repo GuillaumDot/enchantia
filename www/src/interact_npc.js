@@ -18,6 +18,7 @@ import { purseOf, changeCoins, coinText, COIN } from './money.js';
 import { FIRST, shortName } from './npc_names.js';
 import { talkWho, talkWhy, talkPast, talkGreet } from './npc_talk.js';
 import { talkNews } from './npc_news.js';
+import { hear } from './npc_meet.js';
 
 const FL = MATH_CAPS.FLAGS, N = {}, P = {};
 export const NAMES = FIRST[0].flatMap((m, k) => [m, FIRST[1][k]]); // homme, femme en alternance (npc_names.js : 64 prénoms chacun)
@@ -111,7 +112,7 @@ export function npcChoose(s, i, k) {
   if (k.startsWith('buy:') || k.startsWith('sell:')) return { text: trade(s, i, k), mode: 'trade' };
   if (k === 'market') return { text: marketReport.say(s, e.town) };
   if (k === 'change') { const c = changeCoins(s, s.playerIdx, (fee) => townPay(s, e.town, fee)); return { text: c.ok ? `Voilà : ${coinText(c.purse.total)}. Ta bourse pèse ${c.saved} g de moins. Le change me fait ${c.fee} c.` : 'Tu n\'as pas de quoi faire une pièce d\'argent.' }; }
-  if (k === 'news') return { text: talkNews(s, i) }; // ce qu'il sait vraiment : son bourg, son métier, ses deuils, ce qu'on dit du héros (npc_news.js)
+  if (k === 'news') { const told = [], text = talkNews(s, i, told); for (const f of told) hear(s, i, f, 'dialog'); return { text }; } // ce qu'il sait vraiment : son bourg, son métier, ses deuils, ce qu'on dit du héros (npc_news.js)
   if (k === 'who') return { text: talkWho(s, i) + masterLine(s, i) }; // histoire déduite de la graine et de l'état (npc_story.js)
   if (k === 'why') return { text: talkWhy(s, i) }; // son but du moment (npc_goals.js)
   if (k === 'past') return { text: talkPast(s, i) }; // le passé commun de l'île, vu par lui
@@ -158,6 +159,6 @@ export function npcChoose(s, i, k) {
   }
   return { text: '' };
 }
-npcChoose.roleOf = roleOf; npcChoose.greet = (s, i) => socialChoose.greet(s, i) || talkGreet(s, i); // renommée, foyer, justice d'abord ; sinon ce qu'il voit ou fait
+npcChoose.roleOf = roleOf; npcChoose.greet = (s, i) => { const e = s.ext[i] || (s.ext[i] = {}); const t = socialChoose.greet(s, i) || talkGreet(s, i); if (e.op === undefined) e.op = 0; return t; }; // renommée, foyer, justice d'abord ; sinon ce qu'il voit ou fait. On se parle : on se connaît désormais
 npcChoose.questLog = questLog;
 npcChoose.questState = questState; // 0 rien, 1 à prendre, 2 en cours, 3 à rendre (marqueurs, dialogue)
