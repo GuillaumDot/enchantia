@@ -6,6 +6,7 @@ import { featsIn, FEAT } from './biome_feat.js';
 import { RUIN, FALL, VIOLENT, ruinKind, ruinFall, ruinSpots } from './ruin_plan.js';
 import { SETTLEMENTS } from './settlement.js';
 import { SITES } from './settle_sites.js';
+import { moodOf, ruinTemper, MOOD } from './ghost_mind.js';
 
 export const GHOST_KIND = Object.freeze({ LOST: 0, REVENANT: 1, WAILING: 2, WARDEN: 3 }); // âme en peine, revenant, pleureuse, gardien
 export const NEED = Object.freeze({ BURY: 0, PRAY: 1, AVENGE: 2, ATONE: 3 }); // ce qui l'apaise : sépulture, prière, vengeance, prix du sang
@@ -85,8 +86,14 @@ function make(seed, f, id, taken) {
   const nG = ago > 90 ? (gk === GHOST_KIND.WARDEN ? 1 : 0) : Math.min(GHN[fall], dead.length);
   for (let i = 0; i < nG; i++) {
     const q = dead[i], a = (h >>> (i * 3)) % 8;
+    const tmp = ruinTemper(h, i, q.role);
     ghosts.push({ n: q.n, sx: q.sx, role: q.role, kind: gk, need: gk === GHOST_KIND.WAILING || fall === FALL.FAMINE ? NEED.PRAY : NEED.BURY,
-      at: [Math.round(sp.heart[0] + Math.cos(a) * 1.5), Math.round(sp.heart[1] + Math.sin(a) * 1.5)] });
+      at: [Math.round(sp.heart[0] + Math.cos(a) * 1.5), Math.round(sp.heart[1] + Math.sin(a) * 1.5)], tmp, mood: moodOf(tmp, false), vic: 0 });
+  }
+  const chief = /^la bande à /.test(cul.c) ? cul.c.slice(11) : pick(GM, h, 12, 97) + ' ' + pick(EPI, h, 13, 101);
+  if (fall === FALL.RAID && ago <= 90 && hu(h, 14, 103) < 0.6) { // un pillard est tombé sous les coups des derniers défenseurs ; il tue encore
+    const tmp = ruinTemper(h, 9, 'pillard');
+    ghosts.push({ n: chief, sx: 0, role: 'pillard', kind: GHOST_KIND.REVENANT, need: NEED.BURY, at: [sp.door[0], sp.door[1]], tmp, mood: moodOf(tmp, true), vic: 1 + (h >>> 5) % 4 });
   }
   const loot = [{ copper: 60 }, { copper: 40, wheat: 6 }, { copper: 40, relic: 1, dagger_silver: 1 }, { copper: 50, arrow: 20 }, { copper: 260, relic: 1 }, { copper: 30, ore_silver: 3 }, { copper: 120, sword_iron: 1 }, { copper: 30, relic: 1 }][kind];
   const items = {}; for (const k in loot) if (loot[k] > 0) items[k] = Math.max(1, Math.round(loot[k] * (k === 'copper' ? 0.6 + hu(h, 11, 89) * 0.8 : 1)));
@@ -123,11 +130,12 @@ export function pastTale(p) {
   const who = p.folk.slice(0, 3).map((q) => `${q.n}, ${q.role}`).join(' ; '), lost = p.dead ? `${p.dead} n'en sont pas revenus.` : 'Tous en sont partis vivants.';
   const lines = [`${p.name} était ${p.was}.`, `${p.kind === RUIN.FIELD ? 'Y combattaient' : 'On y comptait'} ${who}.`, `Le lieu ${p.how}, il y a ${p.ago} ans. ${lost}`, `Il en reste ${p.trace}.`];
   if (p.ghosts.length) lines.push(p.ghosts.length > 1 ? `Les nuits, ${p.ghosts.length} morts y errent encore.` : `Les nuits, ${p.ghosts[0].n} y erre encore.`);
+  const k = p.ghosts.find((g) => g.mood === MOOD.MURDER); if (k) lines.push(`${k.n}, un des pillards, y est tombé. Depuis, ${k.vic} voyageur${k.vic > 1 ? 's' : ''} y ${k.vic > 1 ? 'ont' : 'a'} péri la nuit.`);
   return lines;
 }
 export function rumorOf(p, from) { // ce qu'on raconte à la taverne d'un bourg (from : { x, y } du bourg) ; vide si rien ne hante
   if (!p.ghosts.length) return '';
-  const d = from ? dirWord(p.x - from.x, p.y - from.y) : p.near ? p.near.dir : '', g = p.ghosts[0];
-  const what = g.kind === GHOST_KIND.WARDEN ? 'les morts de la garnison montent encore la garde' : g.kind === GHOST_KIND.WAILING ? 'une femme pleure entre les tombes' : g.kind === GHOST_KIND.REVENANT ? 'un mort sans sépulture rôde, la rage au ventre' : 'une âme en peine cherche sa tombe';
+  const d = from ? dirWord(p.x - from.x, p.y - from.y) : p.near ? p.near.dir : '', k = p.ghosts.find((q) => q.mood === MOOD.MURDER), g = k || p.ghosts[0];
+  const what = k ? `le spectre ${/^[AEIOUYÉÈH]/i.test(k.n) ? 'd\'' : 'de '}${k.n} égorge qui s'y arrête` : g.kind === GHOST_KIND.WARDEN ? 'les morts de la garnison montent encore la garde' : g.kind === GHOST_KIND.WAILING ? (g.sx ? 'une femme' : 'un homme') + ' pleure entre les tombes' : g.kind === GHOST_KIND.REVENANT ? 'un mort sans sépulture rôde, la rage au ventre' : 'une âme en peine cherche sa tombe';
   return `On dit qu'${d ? d + ', ' : ''}${atName(p)}, quand vient la nuit, ${what}.`;
 }

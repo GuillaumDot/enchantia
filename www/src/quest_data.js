@@ -7,7 +7,7 @@ import { SITES } from './settle_sites.js';
 import { PLACE_NAMES } from './map_data.js';
 import { itemName } from './interact_env.js';
 
-export const QUEST_KINDS = Object.freeze(['fetch', 'hunt', 'visit', 'deliver']);
+export const QUEST_KINDS = Object.freeze(['fetch', 'hunt', 'visit', 'deliver', 'spectre']); // spectre : prime des gardes (ghost_hunt.js)
 // Étape : genre, clé (objet / cible / lieux possibles), quantité, cuivre, objets offerts, demande, remerciement.
 const S = (k, key, n, rw, it, t, end) => ({ k, key, n, rw, it, t, end });
 export const CHAINS = Object.freeze({
@@ -58,9 +58,11 @@ const HINT = { pelt: 'Sur les loups, à dépecer au couteau.', hide: 'Sur les ce
   wolf: 'Les meutes rôdent dans les pinèdes.', boar: 'Dans les bois profonds et les marais.', bear: 'Sur les hauteurs et dans les pinèdes.', stag: 'Dans les prairies.',
   bandit: 'Camps au bord des routes, et le Repaire des Écorcheurs.' };
 const JOB_TEXT = { fetch: (q) => `J'ai besoin de ${q.n} × ${itemName(itemKey(q.key))}. Tu peux m'en trouver ?`, hunt: (q) => `Il y a trop de ${TARGET[q.key][1]} par ici. Abats-en ${q.n}.`,
-  visit: (q) => `Va voir comment vont les choses du côté de ${q.place}, et reviens me le dire.`, deliver: (q) => `Ce colis doit arriver à ${q.place}. On te paiera sur place.` };
+  visit: (q) => `Va voir comment vont les choses du côté de ${q.place}, et reviens me le dire.`,
+  spectre: (q) => `Le spectre ${de(q.foe)} tue la nuit, ${q.place}. ${q.vic > 1 ? q.vic + ' des nôtres n\'en sont pas revenus' : 'Un des nôtres n\'en est pas revenu'}. Le bourg paie qui l'en délivre.`, deliver: (q) => `Ce colis doit arriver à ${q.place}. On te paiera sur place.` };
 
 const itemKey = (k) => (k === 'ore_' ? 'ore_iron' : k);
+const de = (n) => (/^[AEIOUYÉÈ]/i.test(n || '') ? 'd\'' : 'de ') + n;
 export const targetName = (key, n = 2) => (TARGET[key] || [key, key])[n > 1 ? 1 : 0];
 
 export function placeOf(key) { // lieu nommé -> { x, y, name, r } : rayon d'arrivée (le repaire s'observe de loin)
@@ -78,7 +80,7 @@ export const stepDef = (q) => (q.ch && CHAINS[q.role] ? CHAINS[q.role].steps[q.c
 export const rewardText = (q) => [`${q.reward} cuivre`].concat(Object.keys(q.it || {}).map((k) => `${q.it[k]} × ${itemName(k)}`)).join(', ');
 export function goalText(q) {
   const k = q.kind || 'fetch';
-  return k === 'hunt' ? `Abattre ${q.n} ${targetName(q.key, q.n)}` : k === 'visit' ? `Se rendre : ${q.place}` : k === 'deliver' ? `Livrer le colis : ${q.place}`
+  return k === 'spectre' ? `Faire taire le spectre ${de(q.foe)}, ${q.place}` : k === 'hunt' ? `Abattre ${q.n} ${targetName(q.key, q.n)}` : k === 'visit' ? `Se rendre : ${q.place}` : k === 'deliver' ? `Livrer le colis : ${q.place}`
     : `Rapporter ${q.n} × ${itemName(itemKey(q.key))}`;
 }
 export const offerText = (q) => `${(stepDef(q) || {}).t || JOB_TEXT[q.kind](q)}\n${goalText(q)}. Récompense : ${rewardText(q)}.`;
@@ -89,8 +91,8 @@ export function endText(q) {
 // Fiche d'une quête pour le journal, le dialogue et le suivi à l'écran. `have` = avancement courant (quests.questHave).
 export function questInfo(q, have = 0) {
   const k = q.kind || 'fetch', ch = q.ch && CHAINS[q.role], ready = have >= q.n, who = q.who || 'un habitant';
-  return { title: ch ? ch.name : k === 'hunt' ? 'Prime de chasse' : k === 'visit' ? 'Reconnaissance' : k === 'deliver' ? 'Livraison' : 'Commande',
+  return { title: ch ? ch.name : k === 'spectre' ? 'Prime : spectre' : k === 'hunt' ? 'Prime de chasse' : k === 'visit' ? 'Reconnaissance' : k === 'deliver' ? 'Livraison' : 'Commande',
     step: ch ? `${q.ch}/${ch.steps.length}` : '', goal: ready ? `Retourner voir ${who}` : goalText(q), have, n: q.n, ready, kind: k,
     count: k === 'fetch' || k === 'hunt' ? `${have}/${q.n}` : '', giver: who + (q.at ? ', ' + q.at : ''), reward: rewardText(q),
-    hint: ready ? '' : k === 'visit' || k === 'deliver' ? (k === 'deliver' ? 'Payé à l\'arrivée.' : 'Suivez la marque ◆ de la boussole.') : HINT[q.key] || '' };
+    hint: ready ? '' : k === 'spectre' ? 'La nuit, près de ses os. Argent, acier d\'étoile ou torche ; ou mets ses os en terre de jour.' : k === 'visit' || k === 'deliver' ? (k === 'deliver' ? 'Payé à l\'arrivée.' : 'Suivez la marque ◆ de la boussole.') : HINT[q.key] || '' };
 }

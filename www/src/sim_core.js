@@ -30,6 +30,7 @@ import { healBodies } from './combat_body.js';
 import { chemStep } from './combat_chem.js';
 import { stepGroundDay } from './ground.js';
 import { ghostTap, stepGhosts } from './ghosts.js';
+import { stepProwl } from './ghost_hunt.js';
 
 const FL = MATH_CAPS.FLAGS, N = {};
 export const SIM = Object.freeze({ TICK_S: 0.1, TICKS_PER_MIN: 10, TICKS_PER_DAY: 14400, NPC_MAX: 600, SAVE_MAX: 90000 });
@@ -75,7 +76,7 @@ export function simTick(s) {
   if (clk && s.minute % 10 === 0) stepAmbientLife(s, 10);
   stepNeeds.clock(s, clk); stepVitals(s, clk); // besoins des habitants (needs.js) ; loi du corps pour tous, héros compris (body.js, rest.js)
   stepSociety(s, clk); stepWorld(s, clk); stepReactions(s); stepEcoHunt(s); stepNpcRoutines(s); stepCompanions(s); // réactions au danger, chasse et fuite des bêtes, routines PNJ, compagnons
-  stepGhosts(s, clk); // les morts sans sépulture apparaissent la nuit près du héros (ghosts.js)
+  stepGhosts(s, clk); stepProwl(s, clk); // les morts sans sépulture apparaissent la nuit près du héros ; les meurtriers tuent loin de lui (ghosts.js, ghost_hunt.js)
   if (clk && !s.combat) chemStep(s); // huile, feu, vapeur, sang : le sol vit et s'efface (combat_chem.js ; en combat, un pas par tour de table)
   return clk;
 }

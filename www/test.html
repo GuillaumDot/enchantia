@@ -156,12 +156,14 @@ ALL.push('gfx_cloth', 'gfx_surface'); Object.assign(EXPORTS, { gfx_cloth: 'REGIO
     cart_rig: 'cartKey swapCart stepCart' }); }
 // <<< animations
 // >>> ruines et fantômes (ruin_plan, ruin_past, ghosts) : listes ajoutées à part, pour ne pas heurter les lignes partagées
-{ const P = ['ruin_plan', 'ruin_past', 'ghosts'];
+{ const P = ['ghost_mind', 'ruin_plan', 'ruin_past', 'ghosts', 'ghost_hunt'];
   CORE.push(...P); ALL.push(...P);
   Object.assign(EXPORTS, {
+    ghost_mind: 'MOOD MOOD_FR moodWord REACH SIGHT moodOf ruinTemper npcMood sightOf faithGain shows leash',
+    ghost_hunt: 'murderers stepProwl spectreBounty spectreGone',
     ruin_plan: 'RUIN FALL VIOLENT ruinKind ruinFall toLocal toWorld planAt ruinCode ruinSpots ruinProps',
     ruin_past: 'GHOST_KIND NEED GHOST_FR dirWord nearTown pastOf ruinList ruinById ruinAt ruinsNear ruinDiscs atName pastLine pastTale rumorOf',
-    ghosts: 'GH G ST BIT ghostsOf liveGhosts isGhost ghostById seedOf ruinGhostOf ghostTap banish appease cacheTaken lootRuin stepGhosts ghostHit',
+    ghosts: 'GH G ST BIT ghostsOf liveGhosts isGhost ghostById seedOf ruinGhostOf ghostTap banish appease cacheTaken lootRuin moodOfRec reachOf stepGhosts ghostHit',
     ghost_talk: 'ghostName bloodPrice ghostStory findGhostAction useGhost ghostCauses', gfx_ghost: 'stepGhostGfx', ghost_fx: 'feedGhostFx' }); CORE.push('ghost_talk'); ALL.push('ghost_talk', 'gfx_ghost', 'ghost_fx'); }
 // <<< ruines et fantômes
 const assert = (c, m) => { if (!c) throw new Error(m || 'assertion'); };
@@ -2542,7 +2544,9 @@ await test('Ruines et fantômes : chaque ruine a été un lieu, les morts sans t
   assert(GH.ghostHit(s, P, c, 20) === 6 && (s.ext[P].gear.weapon = 'sword_silver') && GH.ghostHit(s, P, c, 20) === 20 && (s.ext[P].gear.weapon = 'fists') && GH.ghostHit(s, P, c, 20) === 0 && GH.ghostHit(s, P, k, 20) === 20, 'acier ×0,3, argent plein, poings nuls, vivants intacts');
   GH.ghostTap(s, [{ t: 'death', idx: c, by: P, tick: s.tick }]); assert(rc[I.ST] === GH.ST.BANISHED && rc[I.UNTIL] === s.day + 7 && !GH.isGhost(s, c) && GH.ghostsOf(s).g.includes(rc), 'vaincu : chassé sept nuits, pas apaisé');
   // apaiser : prix du sang aux siens, tombe, vengeance
-  rc[I.ST] = GH.ST.HAUNT; GH.stepGhosts(s, 1); const it = GT.findGhostAction(s, getNpc(s, P)); setNpc(s, P, { gridX: getNpc(s, c).gridX, gridY: getNpc(s, c).gridY + 1 });
+  rc[I.ST] = GH.ST.HAUNT; rc[I.MOOD] = M.ghost_mind.MOOD.COLD; GH.stepGhosts(s, 1); const it = GT.findGhostAction(s, getNpc(s, P)), near = () => setNpc(s, P, { gridX: getNpc(s, c).gridX, gridY: getNpc(s, c).gridY + 1 });
+  near(); assert(!GT.findGhostAction(s, getNpc(s, P)) && !s.ext[c].gv, 'sans le don, un mort qui se tient coi reste invisible');
+  s.ext[P].spi = 30; s.minute = 22 * 60 + 40; GH.stepGhosts(s, 1); near();
   const a2 = GT.findGhostAction(s, getNpc(s, P)); assert(a2 && a2.kind === 'ghost' && a2.menu.some((m) => m.k === 'pay') && a2.menu[0].k === 'listen' && it !== undefined, 'à deux pas : écouter, payer');
   const story = GT.ghostStory(s, rc).join(' '); assert(/Tu m'as tué/.test(story) && /prix du sang/.test(story), 'il dit qui l\'a tué et ce qu\'il attend : ' + story);
   const k0 = getNpc(s, kin).copper; assert(GT.useGhost(s, P, a2, 'pay').ok && !GH.ghostsOf(s).g.includes(rc) && getNpc(s, kin).copper === k0 + GT.bloodPrice(s, rc) && getNpc(s, P).copper === 1000 - GT.bloodPrice(s, rc), 'prix du sang payé aux siens : il repose');
@@ -2559,6 +2563,51 @@ await test('Ruines et fantômes : chaque ruine a été un lieu, les morts sans t
   const json = JSON.stringify(s.w.gh); assert(json.length < 3000 && GT.ghostCauses(s).every((c) => c.kind === 'ghost' && c.line), 'sauvegarde compacte (' + json.length + ' o), fiches pour les causes');
   const sc = await src('sim_core'), cb = await src('combat'), nr = await src('npc_routine'), gp = await src('gameplay');
   assert(/ghostTap/.test(sc) && /stepGhosts\(s, clk\)/.test(sc) && /ghostHit\(s, actorIdx, t,/.test(cb) && /FL\.GHOST/.test(nr) && /findGhostAction/.test(gp), 'branchements : cœur, combat, routines, action contextuelle');
+});
+await test('Fantômes : caractère du vivant, don de les voir, périmètre des os, spectres meurtriers et prime des gardes', async () => {
+  const GM = M.ghost_mind, GH = M.ghosts, GHT = M.ghost_hunt, PA = M.ruin_past, GT = await import(SRC + 'ghost_talk.js'), Q = await import(SRC + 'quests.js'), QD = await import(SRC + 'quest_data.js'), HT = await import(SRC + 'hero_traits.js'), I = GH.G, MO = GM.MOOD;
+  const tk = (k) => HT.TEMPERS.findIndex((t) => t.k === k), ok = (k) => HT.ORIGINS.findIndex((t) => t.k === k);
+  assert(GM.moodOf('gentle', false) === MO.KIND && GM.moodOf('grim', false) === MO.COLD && GM.moodOf('hot', false) === MO.MEAN && GM.moodOf('hot', true) === MO.MURDER && GM.moodOf('gentle', true) === MO.COLD, 'humeur fidèle au tempérament ; le sang sur les mains la noircit d\'un cran');
+  const all = [7, 23, 99].flatMap((g) => PA.ruinList(g)).flatMap((p) => p.ghosts), mur = all.filter((g) => g.mood === MO.MURDER);
+  assert(mur.length >= 3 && mur.every((g) => g.role === 'pillard' && g.vic >= 1) && all.every((g) => g.tmp && g.mood >= 0 && g.mood <= 3) && new Set(all.map((g) => g.mood)).size === 4, `chaque mort des ruines a son caractère ; ${mur.length} pillards meurtriers`);
+  assert(GM.leash(0, 0, 10, 30, 0)[0] === 10 && GM.leash(0, 0, 10, 3, 4)[0] === 3, 'périmètre : ramené vers ses os');
+  const s = createWorldState(7); s.blocked = () => false; s.day = 3; s.minute = 12 * 60;
+  const P = spawn(s, { gridX: 500, gridY: 500, bitFlags: FL.PLAYER, copper: 100 }); s.playerIdx = P; s.ext[P] = { perks: [], traits: [], inv: {}, gear: { weapon: 'sword_iron', armor: null }, spells: {}, points: 0, tmp: tk('hot'), ori: ok('serf') };
+  assert(GM.sightOf(s, P) < GM.SIGHT.SENSE, 'un sanguin sans magie ne voit rien');
+  s.ext[P].tmp = tk('pious'); assert(GM.sightOf(s, P) >= GM.SIGHT.SEE, 'un pieux discerne les morts');
+  s.ext[P].tmp = tk('hot'); s.ext[P].ori = ok('novice'); assert(GM.sightOf(s, P) >= GM.SIGHT.SENSE && GM.sightOf(s, P) < GM.SIGHT.SEE, 'un novice les sent sans les voir');
+  GM.faithGain(s, P, 10); assert(GM.sightOf(s, P) >= GM.SIGHT.SEE, 'prier et enterrer les morts ouvre les yeux');
+  s.ext[P].spi = 0; s.ext[P].ori = ok('serf');
+  const hum = (x, y, o = {}, e = {}) => { const i = spawn(s, { gridX: x, gridY: y, faction: 1, level: 3, ...o }); s.ext[i] = { perks: [], traits: [], inv: {}, gear: { weapon: 'fists', armor: null }, fam: 'Morel', town: 1, ...e }; return i; };
+  const die = (i, ev) => { setNpc(s, i, { hp: 0, bitFlags: (getNpc(s, i).bitFlags & ~FL.ALIVE) | FL.DEAD }); GH.ghostTap(s, [{ t: 'death', idx: i, tick: s.tick, ...ev }]); const r = GH.ghostsOf(s).g.find((q) => q[I.SRC] === i); setNpc(s, i, { bitFlags: getNpc(s, i).bitFlags & ~FL.DEAD, gridX: 0, gridY: 0 }); if (r) r[I.ST] = GH.ST.HAUNT; return r; };
+  const k = hum(520, 520), kind = hum(505, 500, {}, { tmp: tk('gentle') }), bri = hum(540, 500, { bitFlags: FL.HOSTILE, faction: 2 }, { tmp: tk('hot') });
+  const rk = die(kind, { by: k }), rb = die(bri, { by: P });
+  assert(rk && rb && rk[I.MOOD] === MO.KIND && rb[I.MOOD] === MO.MURDER && rb[I.NEED] === PA.NEED.BURY, 'le doux tué reste bienveillant ; le brigand sanguin devient meurtrier');
+  s.minute = 22 * 60; setNpc(s, P, { gridX: 505, gridY: 502 }); GH.stepGhosts(s, 1);
+  assert(GH.liveGhosts(s).has(kind) && !s.ext[kind].gv && !GT.findGhostAction(s, getNpc(s, P)), 'le bienveillant est là, mais coi : invisible sans le don');
+  s.ext[P].tmp = tk('pious'); s.minute = 22 * 60 + 10; GH.stepGhosts(s, 1); setNpc(s, P, { gridX: getNpc(s, kind).gridX, gridY: getNpc(s, kind).gridY + 1 });
+  const ak = GT.findGhostAction(s, getNpc(s, P)), m0 = getNpc(s, P).moral;
+  assert(s.ext[kind].gv === 1 && ak && ak.gid === rk[I.ID] && /bienveillant/.test(ak.text), 'un pieux le discerne : ' + (ak && ak.text));
+  const lk = GT.useGhost(s, P, ak, 'listen'); assert(lk.ok && /Ne crains rien/.test(lk.text) && getNpc(s, P).moral > m0, 'il rassure qui l\'écoute');
+  s.ext[P].tmp = tk('hot'); s.minute = 23 * 60; setNpc(s, P, { gridX: 556, gridY: 500 }); GH.stepGhosts(s, 1);
+  assert(GH.liveGhosts(s).has(bri) && !(getNpc(s, bri).bitFlags & FL.ALIVE) && !s.ext[bri].gv, 'hors de son périmètre, le meurtrier ne peut rien et reste caché');
+  setNpc(s, P, { gridX: 549, gridY: 504 }); let far = 0;
+  for (let m = 0; m < 20; m++) { s.minute++; GH.stepGhosts(s, 1); far = Math.max(far, Math.hypot(getNpc(s, bri).gridX - 540, getNpc(s, bri).gridY - 500)); }
+  assert(getNpc(s, bri).bitFlags & FL.HOSTILE && s.ext[bri].gv === 2 && far <= GM.REACH[MO.MURDER] + 0.5, 'dans son périmètre il se montre et attaque, sans quitter ses os (' + far.toFixed(1) + ' cases)');
+  rk[I.MOOD] = MO.MEAN; s.minute = 23 * 60 + 50; setNpc(s, P, { gridX: 505, gridY: 503, moral: 120 }); s.events.length = 0; GH.stepGhosts(s, 1);
+  assert(s.ext[kind].gv === 2 && !(getNpc(s, kind).bitFlags & FL.ALIVE) && getNpc(s, P).moral < 120 && s.events.some((e) => e.t === 'ghost_chill' && e.mood === MO.MEAN), 'le malveillant se montre pour nuire, sans tuer : il glace et épuise');
+  s.minute = 12 * 60; GH.stepGhosts(s, 1); setNpc(s, P, { gridX: 300, gridY: 300 });
+  const vic = hum(542, 501); let killed = false;
+  for (let d = 4; d < 30 && !killed; d++) { s.day = d; s.minute = 120; s.events.length = 0; GHT.stepProwl(s, 1); killed = s.events.some((e) => e.t === 'death' && e.idx === vic && e.cause === 'ghost'); }
+  assert(killed && getNpc(s, vic).bitFlags & FL.DEAD && GH.ghostsOf(s).k['g' + rb[I.ID]] === 1, 'la nuit, loin du héros, le meurtrier tue qui s\'attarde près de ses os');
+  GH.ghostTap(s, [{ t: 'death', idx: vic, cause: 'ghost', tick: s.tick }]); assert(!GH.ghostsOf(s).g.some((r) => r[I.SRC] === vic), 'tué par un mort : il ne revient pas');
+  const g = spawn(s, { gridX: 560, gridY: 505, faction: 1, bitFlags: FL.CIVIL, copper: 50 }); s.ext[g] = { perks: [], traits: [], inv: {}, gear: {}, spells: {}, points: 0, job: 'guard' };
+  const qo = Q.acceptQuest(s, g, 'Garde'); assert(qo && qo.kind === 'spectre' && qo.key === 'g' + rb[I.ID] && qo.vic === 1 && QD.questInfo(qo).title === 'Prime : spectre' && /spectre/.test(QD.offerText(qo)), 'le garde met sa tête à prix : ' + (qo && QD.offerText(qo)));
+  s.minute = 22 * 60; setNpc(s, P, { gridX: 546, gridY: 500 }); GH.stepGhosts(s, 1); assert(GH.liveGhosts(s).has(bri), 'il revient la nuit');
+  GH.ghostTap(s, [{ t: 'death', idx: bri, by: P, tick: s.tick }]); Q.stepQuests(s);
+  assert(!GH.ghostsOf(s).g.includes(rb) && GHT.spectreGone(s, qo.key) && Q.questReady(s, qo), 'vaincu, un meurtrier est brisé pour de bon : la prime est à toucher');
+  const gs = await src('ghosts'), sc = await src('sim_core'), gf = await src('gfx_ghost');
+  assert(/stepProwl\(s, clk\)/.test(sc) && /moodOfRec\(s, r\) === MOOD\.MURDER\) appease\(s, r, 'slain'\)/.test(gs) && /u\.keepVisible = gv > 0 \|\| hot/.test(gf), 'branchements : rôde dans le cœur, brisé au combat, invisible au rendu');
 });
 const ok = results.filter((r) => r[0]).length;
 const lines = results.map((r) => (r[0] ? '✅ ' : '❌ ') + r[1] + (r[2] ? '\n   ' + r[2] : ''));

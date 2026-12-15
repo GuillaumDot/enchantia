@@ -14,6 +14,7 @@ import { faceToward } from './loco.js'; import { playGesture } from './anim_live
 import { fireMenu } from './interact_env.js';
 import { fadeTransition } from './gfx_camera.js';
 import { gainLoot } from './loot.js';
+import { liveGhosts } from './ghosts.js'; import { ghostName } from './ghost_talk.js';
 import { pileAt, stripCorpse, lookOf } from './ground.js'; import { stepGroundGfx, groundSpot, holdGround } from './gfx_ground.js';
 import { openLootWindow, stepLootWindow } from './ui_loot.js'; import { beastName } from './herd.js'; import { BUILT } from './gfx_build.js'; import { useRoom } from './room_use.js'; import { openWindow } from './ui_menus.js';
 
@@ -94,6 +95,7 @@ function itName(app, it) {
   if (it.name) return it.name;
   if (it.idx === undefined) return '';
   const s = app.state, n = getNpc(s, it.idx, N);
+  if (n.bitFlags & 65536) { const r = liveGhosts(s).get(it.idx); return r ? 'Spectre · ' + ghostName(s, r) : 'Spectre'; } // FLAGS.GHOST : un mort, pas un brigand
   if (n.bitFlags & 256 || n.bitFlags & 32768) return beastName(n, s.ext[it.idx]);
   if (it.kind === 'search') return 'Dépouille de ' + openDialog.nameOf(n, s.ext[it.idx]);
   return it.kind === 'talk' ? `${openDialog.nameOf(n, s.ext[it.idx])} · ${openDialog.roleFr(s, it.idx)}` : openDialog.roleFr(s, it.idx);

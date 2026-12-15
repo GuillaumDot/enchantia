@@ -15,7 +15,7 @@ const groundY = (ctx, x, y) => { const h = ctx.hmap ? ctx.hmap[((y & 63) << 6) |
 function mats(ctx) {
   if (ctx.ghostMats) return ctx.ghostMats;
   const m = (c) => new THREE.MeshBasicMaterial({ color: c, transparent: true, opacity: 0.8, depthWrite: false, blending: THREE.AdditiveBlending, fog: true });
-  return (ctx.ghostMats = { calm: m(0x46658f), hot: m(0x8f3a30) });
+  return (ctx.ghostMats = { calm: m(0x46658f), hot: m(0x8f3a30), veil: m(0x5a6f86) }); // veil : discerné par un œil doué, à peine là
 }
 
 function dress(mesh, mat) { // toutes les pièces passent à la matière spectrale (le modèle riggé peut arriver après coup : refait de temps en temps)
@@ -26,13 +26,13 @@ function state(ctx) { return ctx.ghosts || (ctx.ghosts = { seen: new Set(), was:
 
 export function stepGhostGfx(ctx, s, p, dt) {
   const st = state(ctx), M = mats(ctx), L = liveGhosts(s); st.t += dt; st.f++;
-  const k = 0.62 + Math.sin(st.t * 2.3) * 0.14 + Math.sin(st.t * 7.1) * 0.06; M.calm.opacity = k; M.hot.opacity = Math.min(1, k + 0.15);
+  const k = 0.62 + Math.sin(st.t * 2.3) * 0.14 + Math.sin(st.t * 7.1) * 0.06; M.calm.opacity = k; M.hot.opacity = Math.min(1, k + 0.15); M.veil.opacity = k * 0.4;
   const now = st.seen, was = st.was; now.clear();
   for (const [i] of L) {
     const n = getNpc(s, i, N), mesh = ctx.entityMeshes && ctx.entityMeshes.get(n.entityId); if (!mesh) continue;
-    const u = mesh.userData, hot = !!(n.bitFlags & FL.ALIVE); now.add(mesh);
-    u.keepVisible = true; u.ghost = 1;
-    if (!u.spectral || u.ghostHot !== hot || (st.f + i) % 30 === 0) { dress(mesh, hot ? M.hot : M.calm); u.ghostHot = hot; }
+    const u = mesh.userData, hot = !!(n.bitFlags & FL.ALIVE), gv = (s.ext[i] && s.ext[i].gv) | 0, look = hot ? 2 : gv; now.add(mesh);
+    u.keepVisible = gv > 0 || hot; u.ghost = 1; // il se tient coi : invisible pour qui n'a pas le don (ghost_mind.shows)
+    if (!u.spectral || u.ghostLook !== look || (st.f + i) % 30 === 0) { dress(mesh, hot ? M.hot : gv === 2 ? M.calm : M.veil); u.ghostLook = look; }
     if (!u.spectral || u.anim === 'die' || u.anim === 'down') { playAction(mesh, 'idle'); u.spectral = true; }
   }
   for (const mesh of was) if (!now.has(mesh)) { const u = mesh.userData; u.keepVisible = false; u.ghost = 0; u.spectral = false; } // dissipé : la case dort
