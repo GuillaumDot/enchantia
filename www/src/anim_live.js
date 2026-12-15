@@ -96,6 +96,7 @@ export function feedAnimFx(app, ev, hooks) {
     else if (t === 'use') { const m = get(e.idx), g = useGesture(e.key); if (g === 'eat') act(m, 'eat', { for: 2.2 }); else if (m) over(m, g); }
     else if (t === 'pickup') { const m = e.idx !== s.playerIdx && get(e.idx); if (m && over(m, 'pickup')) reachFor(m, e.x * CM, m.position.y + 0.06, e.y * CM, { in: 0.6, hold: 0.15, out: 0.4 }); }
     else if (t === 'put_down') { const m = e.idx !== put && !s.combat && get(e.idx); put = e.idx; if (m) over(m, 'place'); } // il se baisse et pose (inventory.dropItem) ; « tout poser » : un seul geste
+    else if (t === 'npc_act') { const m = get(e.idx), g = m && actGesture(e.kind, e.o, e.sub, false); if (g) { faceToward(m, e.x * CM, e.y * CM); act(m, g[0], g[2] ? { for: g[2] } : null); } } // un habitant fait le geste du héros (mind_verbs.js)
     else if (t === 'douse') { const m = get(e.idx); if (m) { faceToward(m, e.x * CM, e.y * CM); act(m, 'bucket_throw'); } }
     else if (t === 'placed' && e.x !== undefined && e.kind !== 'harvest' && e.kind !== 'regrow') {
       const m = get(s.playerIdx); if (m && Math.hypot(e.x * CM - m.position.x, e.y * CM - m.position.z) < 5) { faceToward(m, e.x * CM, e.y * CM); act(m, 'place'); }

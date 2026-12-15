@@ -42,7 +42,7 @@ function preyNear(s, key, g) { // la proie existe-t-elle vraiment, vivante, à p
 // sinon l'étape suivante de sa chaîne quand sa cause existe. Plus de travail tiré au hasard : sans cause, pas de demande (null).
 export function questOffer(s, i) {
   const n = getNpc(s, i, {}), e = s.ext[i] || {}, role = npcRole(n, e); // objet propre : preyNear relit d'autres êtres dans N
-  if (!(n.bitFlags & FL.ALIVE) || e.follow || e.qNo >= s.day || questOf(s, n.entityId)) return null;
+  if (!(n.bitFlags & FL.ALIVE) || e.follow || e.qNo >= s.day || questOf(s, n.entityId) || (questOffer.taken && questOffer.taken(s, n.entityId))) return null; // déjà prise par un habitant (mind.js)
   const need = needOffer(s, i); if (need) return need;
   const chain = CHAINS[role], done = e.qs | 0;
   let d = role === 'guard' && !(done > 0 && chain && done < chain.steps.length) && !questLog(s).some((x) => x.kind === 'spectre') ? spectreBounty(s, n.gridX, n.gridY) : null, ch = 0; // un spectre meurtrier tue près du bourg : sa tête est à prix (sans couper une chaîne en cours)
