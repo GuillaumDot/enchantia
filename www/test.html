@@ -1313,6 +1313,7 @@ await test('Société : renommée locale par lieu, témoins vivants, preuves, ru
   s = mk(79); M.collide.installCollide(s, M.grid.getCell); SO.installSociety(s); const g6 = man(s, ox + 2, oy, { cls: 0 }); Object.assign(s.ext[s.playerIdx], { gear: { weapon: 'dagger_iron', armor: null }, inv: { dagger_iron: 1, bread: 2 } });
   RP.known(s, 'theft', 0); JU.stepJustice(s, [g6]); r = JU.arrestChoose(s, 'jail'); let J = RP.soc(s).jail;
   assert(r.jail && J.rid === jail.id && J.until === s.day + 2 && me(s).bitFlags & FL.PRISON && s.ext[s.playerIdx].gear.weapon === 'fists' && !s.ext[s.playerIdx].inv.dagger_iron && s.ext[s.playerIdx].inv.bread === 2, 'en geôle, désarmé');
+  assert(/cadenassé/.test((await import(SRC + 'room_use.js')).useRoom(s, s.playerIdx, { kind: 'room', sub: 'chest', rid: jail.id, x: jail.x, y: jail.y }).text), 'un prisonnier ne fouille pas la geôle');
   assert(JU.jailBlocks(s, jail.out[0], jail.out[1]) && !JU.jailBlocks(s, jail.x, jail.y) && s.blocked(jail.out[0], jail.out[1], s.playerIdx) && I.roomAt(me(s).gridX, me(s).gridY) === jail, 'la cellule le retient');
   const jl = man(s, jail.out[0], jail.out[1] + 1, { cls: 0 }); r = JU.jailChoose(s, 'dig'); assert(J.dig === 0 && J.until === s.day + 3 && /entendu/.test(r.text) && /couloir/.test(JU.jailMenu(s)[2].label), 'le geôlier veille');
   const nap = () => { for (const i of [jl, g6]) setNpc(s, i, { bitFlags: getNpc(s, i).bitFlags | FL.ASLEEP }); }; // l'heure qui passe réveille selon les horaires : on rendort la garde
@@ -1367,7 +1368,7 @@ await test('Foyer, fief, Roi des Cendres : cour, noce à la paroisse, conjoint a
   s.ext[w].affection[p] = 60; assert(keys(s, w).includes('marry'), 'la demande');
   RP.known(s, 'theft', 0); r = IS.socialChoose(s, w, 'marry'); assert(/Répare/.test(r.text) && s.ext[p].fiance == null, 'recherché : elle refuse');
   JU.duesOf(s, 0); s.arrest = { by: w, tn: 0, lvl: 2, fine: 20, t: 0 }; JU.arrestChoose(s, 'pay'); assert(!JU.wantedLevel(s), 'dette réglée');
-  r = IS.socialChoose(s, w, 'marry'); assert(s.ext[p].fiance === w && s.ext[w].wed === s.day + 1 && ev(s, 'betrothal').length === 1 && keys(s, w).includes('s_wed') && !keys(s, w).includes('marry'), 'fiançailles : ' + r.text);
+  RP.known(s, 'theft', 3); r = IS.socialChoose(s, w, 'marry'); assert(JU.wantedLevel(s) === 2 && s.ext[p].fiance === w && s.ext[w].wed === s.day + 1 && ev(s, 'betrothal').length === 1 && keys(s, w).includes('s_wed') && !keys(s, w).includes('marry'), 'fiançailles (ce que son bourg ignore ne pèse pas) : ' + r.text);
   // noce : à l'autel d'une paroisse, le lendemain, de jour ; la fiancée y vient, le bourg s'en réjouit, le héros a un foyer
   const altar = I.roomSpots(temple, 'altar')[0]; assert(altar && HH.parishOf(B.x, B.y) === temple, 'un autel au temple');
   setNpc(s, p, { gridX: temple.in[0], gridY: temple.in[1] }); const it = { kind: 'room', sub: 'altar', rid: temple.id, x: altar[0], y: altar[1] };

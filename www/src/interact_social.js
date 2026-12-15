@@ -20,7 +20,7 @@ const cls = (n, e) => ((e.cls ?? n.primaryDisc) & 7);
 const townSt = (s, e) => (e.town !== undefined ? standing(s, e.town) : '');
 const mine = (s, n) => !!(n.bitFlags & FL.EMPLOYEE) && (s.domains[n.domainId - 1] || E0).owner === s.playerIdx;
 
-const where = (n) => { const r = parishOf(n.gridX, n.gridY); return r ? `du temple de ${placeName(r.town)}` : 'de la paroisse'; };
+const where = (n) => { const r = parishOf(n.gridX, n.gridY); return r ? `du temple ${placeName.of(r.town)}` : 'de la paroisse'; };
 
 // Domaine du héros où l'habitant i pourrait venir travailler : le plus proche de chez lui qui a encore de la place.
 function jobFor(s, i) {

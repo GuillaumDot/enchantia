@@ -8,7 +8,6 @@ import { getNpc, setNpc } from './state.js';
 import { roomAt, ROOMS } from './interiors.js';
 import { marryNpc, conceiveChild } from './family.js';
 import { soc, addRepute, reputeOf, standing, placeAt } from './repute.js';
-import { wantedLevel } from './justice.js';
 
 const FL = MATH_CAPS.FLAGS, N = {}, P = {}, K = {};
 export const HOME = Object.freeze({ love: 60, child: 50, kids: 4, meals: 3, wood: 6, leave: 3 });
@@ -17,20 +16,21 @@ const ext = (s, i) => s.ext[i] || (s.ext[i] = { perks: [], traits: [], inv: {}, 
 const alive = (s, i) => i != null && i >= 0 && i < s.npcCount && !!(getNpc(s, i, K).bitFlags & FL.ALIVE);
 const fem = (s, i) => ((s.ext[i] || {}).sex | 0) === 1;
 const clamp = (v) => Math.max(0, Math.min(100, v));
+const heat = (s, tn) => ((soc(s).law[tn] || [0])[0] | 0); // ce que SON bourg sait des méfaits du héros (0 rien, 1 tapage, 2 vol, 3 sang) : un crime ignoré ici ne pèse pas
 
 export const homeOf = (s) => (s.soc && s.soc.home) || null;
 // Enfants vivants du héros [idx…] et conjoint (ou -1).
 export const kidsOf = (s) => ((s.ext[s.playerIdx] || {}).children || []).filter((c) => alive(s, c));
 export const spouseOf = (s) => { const sp = (s.ext[s.playerIdx] || {}).spouse; return alive(s, sp) ? sp : -1; };
 
-// Demande en mariage : il faut être aimé (affection ≥ 60), ne pas être haï ou redouté des siens, ni recherché. Fiançailles : la noce
+// Demande en mariage : il faut être aimé (affection ≥ 60), ne pas être haï ou redouté des siens, ni recherché chez eux. Fiançailles : la noce
 // se fait à l'autel d'une paroisse, à partir du lendemain. Retourne { ok, reason, day }.
 export function proposeTo(s, a, b) {
   const A = getNpc(s, a, P), B = getNpc(s, b, N), ea = ext(s, a), eb = ext(s, b);
   if (!(A.bitFlags & FL.ALIVE) || !(B.bitFlags & FL.ALIVE) || (B.ageLife & 7) < 3 || (A.bitFlags | B.bitFlags) & FL.MARRIED) return { ok: false, reason: 'ineligible' };
   if (((eb.affection || {})[a] | 0) < HOME.love) return { ok: false, reason: 'affection' };
   const st = eb.town !== undefined ? standing(s, eb.town) : '';
-  if (a === s.playerIdx && (st === 'hated' || st === 'feared' || wantedLevel(s) >= 2)) return { ok: false, reason: 'shame' };
+  if (a === s.playerIdx && (st === 'hated' || st === 'feared' || heat(s, eb.town) >= 2)) return { ok: false, reason: 'shame' };
   if (ea.fiance != null && ea.fiance !== b && alive(s, ea.fiance)) return { ok: false, reason: 'promised' };
   ea.fiance = b; eb.fiance = a; eb.wed = s.day + 1;
   s.events.push({ t: 'betrothal', a, b, day: eb.wed, tick: s.tick });
@@ -106,7 +106,7 @@ export function stepHousehold(s) {
 // Chaque aube : l'humeur du conjoint et le cœur. Retourne l'humeur ('pride', 'worry', 'reproach', '') ; 'gone' s'il est parti.
 export function stepHouseholdDay(s) {
   const H = homeOf(s); if (!H || H.sp < 0 || s.playerIdx < 0) return '';
-  const e = ext(s, H.sp), tn = e.town !== undefined ? e.town : -1, r = reputeOf(s, tn), away = s.day - H.last, w = wantedLevel(s), winter = s.season === 1;
+  const e = ext(s, H.sp), tn = e.town !== undefined ? e.town : -1, r = reputeOf(s, tn), away = s.day - H.last, w = heat(s, tn), winter = s.season === 1;
   const mood = w >= 3 || r.c > r.e + 30 ? 'reproach' : away >= 6 || (H.bad | 0) >= 2 ? 'reproach' : away >= 3 || w === 2 ? 'worry' : r.e - H.e0 >= 5 || r.e >= 60 ? 'pride' : '';
   H.heart = clamp(H.heart + (mood === 'pride' ? 3 : mood === 'worry' ? -1 : mood === 'reproach' ? -4 : away <= 1 ? 1 : 0) - (winter && !H.fire ? 1 : 0));
   H.mood = mood; H.e0 = r.e; H.bad = 0;
@@ -126,7 +126,7 @@ export function homeGreet(s) {
   const p = getNpc(s, s.playerIdx, P), f = fem(s, H.sp), away = Math.max(s.day - H.last, H.back | 0), hurt = p.hp < p.maxHp * 0.5, first = H.note !== s.day;
   H.last = s.day; H.note = s.day; H.back = 0;
   if (hurt && first) { setNpc(s, s.playerIdx, { hp: Math.min(p.maxHp, p.hp + Math.ceil(p.maxHp * 0.15)), injuryFlags: p.injuryFlags & ~32 }); return 'Tu saignes ! Assieds-toi, ne bouge pas… Voilà. Ne me refais jamais ça.'; }
-  if (H.mood === 'reproach') return wantedLevel(s) >= 3 || reputeOf(s, ext(s, H.sp).town).c > 40 ? 'Les voisins changent de chemin quand je passe. Qu\'as-tu fait de nous ?' : away >= 6 ? `${away} jours ! Les petits demandent où tu es, et je ne sais plus quoi répondre.` : 'Le garde-manger est vide et tu rentres les mains dans les poches.';
+  if (H.mood === 'reproach') return heat(s, ext(s, H.sp).town) >= 3 || reputeOf(s, ext(s, H.sp).town).c > 40 ? 'Les voisins changent de chemin quand je passe. Qu\'as-tu fait de nous ?' : away >= 6 ? `${away} jours ! Les petits demandent où tu es, et je ne sais plus quoi répondre.` : 'Le garde-manger est vide et tu rentres les mains dans les poches.';
   if (away >= 3 || H.mood === 'worry') return `${away >= 3 ? away + ' jours sans nouvelles…' : 'On dit que la garde te cherche…'} J'ai cru ne jamais te revoir.`;
   if (H.mood === 'pride') return `Tout le bourg parle de toi. Je suis ${f ? 'fière' : 'fier'} de porter ton nom.`;
   return H.meal > 0 ? 'Te voilà. La soupe est chaude, viens t\'asseoir.' : H.fire ? 'Te voilà. Le feu est allumé.' : 'Te voilà. Rentre, il fait meilleur dedans.';

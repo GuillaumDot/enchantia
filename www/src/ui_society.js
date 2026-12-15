@@ -18,10 +18,10 @@ const LINE = {
   deed: (s, e) => deedLine(e.kind, e.n, e.lvl),
   crime_known: (s, e) => `${placeName(e.town)} sait ce que tu as fait. ${e.lvl >= 3 ? 'Ta tête est mise à prix.' : e.lvl === 2 ? 'La garde te cherche.' : 'La garde t\'a à l\'œil.'}`,
   silenced: () => 'Plus personne pour raconter ce qui s\'est passé. Restent les traces.',
-  evidence: (s, e) => (e.sus ? `On a découvert ton œuvre à ${placeName(e.town)}. On t'y a vu traîner : on te soupçonne.` : `On a découvert quelque chose à ${placeName(e.town)}. Nul ne sait qui.`),
+  evidence: (s, e) => (e.sus ? `${placeName(e.town)} : on a découvert ton œuvre. On t'y a vu traîner, on te soupçonne.` : `${placeName(e.town)} : on a découvert quelque chose. Nul ne sait qui.`),
   rumor: (s, e) => `Les voyageurs ont parlé : ${placeName(e.town)}${e.n > 1 ? ' et d\'autres lieux savent' : ' sait'} ce que tu as fait.`,
   fled: () => 'Tu détales. La garde est à tes trousses !',
-  manhunt: (s, e) => `Des gardes de ${placeName(e.town)} ont retrouvé ta piste.`,
+  manhunt: (s, e) => `Des gardes ${placeName.of(e.town)} ont retrouvé ta piste.`,
   birth: (s, e) => (mineKid(s, e.idx) ? 'Un enfant est né sous ton toit.' : ''),
   grown: (s, e) => (mineKid(s, e.idx) ? `Ton enfant grandit : le voilà ${['nourrisson', 'enfant', 'adolescent', 'adulte, prêt à reprendre ton nom'][e.stage]}.` : ''),
   home: (s, e) => (e.meal ? 'Chez toi. Une odeur de soupe t\'accueille.' : e.fire ? 'Chez toi. Le feu est allumé.' : 'Chez toi.'),
@@ -33,7 +33,7 @@ const LINE = {
 
 function jailSheet(app) {
   const s = app.state, j = soc(s).jail, p = getNpc(s, s.playerIdx, N), left = Math.max(1, j.until - s.day);
-  openDialog.sheet(app, { title: `Geôle de ${placeName(j.tn)}`, sub: `encore ${left} jour${left > 1 ? 's' : ''}`, text: 'Quatre murs, une paillasse, une écuelle par jour. Que fais-tu ?', x: p.gridX, y: p.gridY,
+  openDialog.sheet(app, { title: `Geôle ${placeName.of(j.tn)}`, sub: `encore ${left} jour${left > 1 ? 's' : ''}`, text: 'Quatre murs, une paillasse, une écuelle par jour. Que fais-tu ?', x: p.gridX, y: p.gridY,
     bye: 'Rester là', menu: jailMenu(s), onPick: (k) => jailChoose(s, k).text });
 }
 
@@ -47,7 +47,7 @@ export function feedSocietyFx(app, ev) {
     else if (MOVED[e.t] && app.ctx) fadeTransition(() => { app.ctx.needsResync = true; }, '#000', 600);
   }
   if (U.q.length && now >= U.t && lifeToast(app, U.q[0])) { U.q.shift(); U.t = now + 3400; } // l'aube apporte parfois plusieurs nouvelles : une à la fois
-  if (app.dlg && app.dlg.src) U.next = now + (soc(s).jail ? 5000 : 1500);
+  if (app.dlg && app.dlg.src) U.next = now + (soc(s).jail ? 20000 : 1500); // « Rester là » : on le laisse tranquille vingt secondes (dormir sur la paillasse, faire les cent pas)
   else if (!s.combat && now > U.next && s.playerIdx >= 0) { // tant que rien n'est décidé, la question revient
     if (s.arrest) { U.next = now + 1500; openDialog.hail(app, s.arrest.by); } else if (soc(s).jail) { U.next = now + 5000; jailSheet(app); }
   }
@@ -84,8 +84,8 @@ export function renderRepute(el, app) {
   if (S.cr.length) h('p', 'so-warn', top, `${S.cr.length > 1 ? S.cr.length + ' témoins courent' : 'Un témoin court'} prévenir la garde. Il est encore temps de fuir… ou de le faire taire.`);
   for (const k in S.law) { const L = S.law[k]; if (L[0] || L[4]) h('p', 'so-warn', top, `${placeName(+k)} : ${L[0] ? LVL[L[0]] : 'soupçon'}${L[1] ? ` — ${L[1]} c à payer` : ''}${L[4] && L[0] <= 1 ? ' (la garde voudra te fouiller)' : ''}`); else if (L[3] >= s.day) h('p', 'so-warn', top, `${placeName(+k)} : banni jusqu'à demain.`); }
   if (w >= 3 && p.bountyOrDebt > 0) h('p', 'so-warn', top, `Ta tête vaut ${p.bountyOrDebt} c. Les gardes te cherchent sur les routes.`);
-  const by = {}; for (const r of S.ru) (by[r[0]] = by[r[0]] || []).push(r);
-  for (const k in by) { const r = by[k][0], d = Math.max(1, r[3] - s.day); h('p', 'muted', top, `Ce qui s'est passé à ${placeName(r[4])} (${KEYS[r[5]] && DEEDS[KEYS[r[5]]][2] ? 'un méfait' : 'un bienfait'}) sera su à ${placeName(+k)} dans ${d} jour${d > 1 ? 's' : ''}.`); }
+  const by = {}; for (const r of S.ru) { const o = by[r[4]] || (by[r[4]] = { bad: 0, d: {} }), d = Math.max(1, r[3] - s.day); (o.d[d] = o.d[d] || []).push(placeName(r[0])); if (KEYS[r[5]] && DEEDS[KEYS[r[5]]][2]) o.bad = 1; }
+  for (const k in by) h('p', 'muted', top, `${placeName(+k)}, ${by[k].bad ? 'un méfait' : 'un bienfait'} : la nouvelle fait route. ` + Object.keys(by[k].d).map((d) => `${+d === 1 ? 'Demain' : 'Dans ' + d + ' jours'} : ${by[k].d[d].join(', ')}`).join(' · ') + '. Tu peux encore la devancer.'); // une ligne par origine, pas une par destination
   const known = PLACES.filter((t) => S.rep[t.id] || S.seen[t.id] !== undefined), box = h('div', 'domain', el);
   h('h4', '', box, 'Lieux');
   if (!known.length) h('p', 'muted', box, 'Personne ne te connaît encore.');

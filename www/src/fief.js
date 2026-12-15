@@ -40,7 +40,7 @@ export function buyBusiness(s, idx, i) {
   if (!b.price) return { ok: false, text: 'À toi ? Jamais. Plutôt y mettre le feu.' };
   if (p.copper < b.price) return { ok: false, text: `Il m'en faut ${b.price} cuivres. Reviens quand tu les auras.` };
   if (myDomains(s, idx).length >= 6 || s.domains.length >= 250) return { ok: false, text: 'Tu as déjà trop de biens à tenir.' };
-  const n = getNpc(s, i, N), e = ext(s, i), d = { id: s.domains.length + 1, owner: idx, name: `${FIEFS[b.kind].fr} de ${placeName(b.room.town)}`, kind: b.kind, town: b.room.town, room: b.room.id,
+  const n = getNpc(s, i, N), e = ext(s, i), d = { id: s.domains.length + 1, owner: idx, name: `${FIEFS[b.kind].fr} ${placeName.of(b.room.town)}`, kind: b.kind, town: b.room.town, room: b.room.id,
     x: b.room.out[0], y: b.room.out[1], employees: [], flow: b.kind === 'tavern' || b.kind === 'mill' ? 11 : 3, laws: 0, stock: { food: 8 }, treasury: 20, caravans: [], rivals: {}, steward: -1, lastSeen: s.day };
   s.domains.push(d);
   setNpc(s, idx, { copper: p.copper - b.price, domainId: d.id }); setNpc(s, i, { copper: n.copper + b.price });

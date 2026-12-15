@@ -61,7 +61,7 @@ export function renderHome(el, s, idx) {
   if (fi >= 0) {
     const n = getNpc(s, fi, N), r = parishOf(n.gridX, n.gridY), box = h('div', 'domain', el), d = ((s.ext[fi] || {}).wed | 0) - s.day;
     h('h4', '', box, `Promis à ${name(s, fi)}`);
-    h('p', '', box, `La noce se dit de jour, à l'autel${r ? ' du temple de ' + placeName(r.town) : ''}${d > 0 ? ', à partir de demain' : ' : c\'est quand tu veux'}.`);
+    h('p', '', box, `La noce se dit de jour, à l'autel${r ? ' du temple ' + placeName.of(r.town) : ''}${d > 0 ? ', à partir de demain' : ' : c\'est quand tu veux'}.`);
   }
   if (sp >= 0 && H) {
     const f = ((s.ext[sp] || {}).sex | 0) === 1 ? 1 : 0, box = h('div', 'domain', el);

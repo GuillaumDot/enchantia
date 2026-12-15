@@ -77,6 +77,7 @@ export function useRoom(s, idx, it, opt) {
   if (it.sub === 'door') { const open = !isOpen(s, r.id); setDoor(s, r.id, open, r.in[0], r.in[1]); return { ok: true, text: open ? `${r.name} : la porte s'ouvre.` : 'Porte refermée.' }; }
   if (s.combat) return { ok: false, text: 'Pas le moment !' };
   if (it.sub === 'chest') {
+    if (n.bitFlags & FL.PRISON) return { ok: false, text: 'Le coffre du geôlier est cadenassé.' }; // un prisonnier ne fouille pas la geôle
     const H = homeOf(s), own = (H && H.h && roomAt(H.h[0], H.h[1]) === r) || s.domains.some((q) => q.owner === idx && q.room === r.id), d = s.doors || (s.doors = { o: {}, n: 0 });
     if (!own && witness(s, r, idx) >= 0 && !(d.dare === r.id && s.tick - d.dareT < 80)) { d.dare = r.id; d.dareT = s.tick; return { ok: false, text: 'On te regarde. Touche encore à ce coffre et tout le bourg le saura.' }; }
     const b = roomChest(s, r.id); return Object.keys(b.inv).length ? { ok: true, text: '', box: b } : { ok: false, text: 'Le coffre est vide.' };
