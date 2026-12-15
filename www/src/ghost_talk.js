@@ -5,7 +5,7 @@ import { MATH_CAPS } from './data_world.js';
 import { getNpc, setNpc } from './state.js';
 import { SETTLEMENTS } from './settlement.js';
 import { heroName } from './dynasty.js';
-import { npcRole } from './npc_look.js';
+import { npcRole, deriveNpcLook } from './npc_look.js';
 import { dropAt, findCorpse } from './ground.js';
 import { addMapPin } from './explore.js';
 import { coinText } from './money.js';
@@ -45,19 +45,19 @@ export function ghostStory(s, rec) {
   return L;
 }
 
-function act(s, rec, label, menu, d) {
-  return { kind: 'ghost', gid: rec[G.ID], label, x: rec[G.X], y: rec[G.Y], dist: d, menu, text: GHOST_FR[rec[G.KIND]] + ' : ' + ghostName(s, rec) };
+function act(s, rec, label, menu, d, at) { // at : où il se tient (son corps errant), sinon ses os
+  return { kind: 'ghost', gid: rec[G.ID], label, x: at ? at.gridX : rec[G.X], y: at ? at.gridY : rec[G.Y], dist: d, menu, text: GHOST_FR[rec[G.KIND]] + ' : ' + ghostName(s, rec) };
 }
 // Action de proximité : un mort apparu à 2 cases, des restes à enterrer sous les pieds, une cache sous les dalles. null sinon.
 export function findGhostAction(s, p) {
-  let rec = null, d = 3;
-  for (const [i, r] of liveGhosts(s)) { const n = getNpc(s, i, N), e = cheb(p, n.gridX, n.gridY); if (e < d && !(n.bitFlags & FL.ALIVE)) { d = e; rec = r; } } // le plus proche, s'il ne se dresse pas contre toi
+  let rec = null, d = 3, at = null;
+  for (const [i, r] of liveGhosts(s)) { const n = getNpc(s, i, N), e = cheb(p, n.gridX, n.gridY); if (e < d && !(n.bitFlags & FL.ALIVE)) { d = e; rec = r; at = { gridX: n.gridX, gridY: n.gridY }; } } // le plus proche, s'il ne se dresse pas contre toi
   if (rec) {
     const m = [{ k: 'listen', label: 'Écouter' }], nd = rec[G.NEED];
-    if (nd === NEED.PRAY) m.push({ k: 'pray', label: 'Prier pour lui' });
+    if (nd === NEED.PRAY) { const i = rec[G.SLOT]; m.push({ k: 'pray', label: deriveNpcLook.sexOf(getNpc(s, i, N), s.ext[i]) ? 'Prier pour elle' : 'Prier pour lui' }); }
     if (nd === NEED.BURY && cheb(p, rec[G.X], rec[G.Y]) <= 3) m.push({ k: 'bury', label: 'Enterrer ses restes' });
     if (nd === NEED.ATONE) m.push({ k: 'pay', label: `Payer le prix du sang (${coinText(bloodPrice(s, rec))})` });
-    return act(s, rec, ghostName(s, rec), m, d);
+    return act(s, rec, ghostName(s, rec), m, d, at);
   }
   for (const rec of ghostsOf(s).g) {
     if (rec[G.NEED] !== NEED.BURY || cheb(p, rec[G.X], rec[G.Y]) > 1) continue;
