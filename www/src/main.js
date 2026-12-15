@@ -10,7 +10,7 @@ import { routeFxEvents } from './fx_router.js';
 import { stepMoveInput } from './input_move.js'; import { handleTap, stepTapAct } from './tap_pick.js';
 import { unlock, wireGameAudio } from './audio.js';
 import { initHud, updateHud, setTouchOffset } from './ui_hud.js';
-import { openWindow } from './ui_menus.js';
+import { openWindow } from './ui_menus.js'; import { applySettings } from './ui_system.js';
 import { execAction, endTurn, undoMove } from './combat.js'; import { stepCombatFlow, feedCombatEvents, myTurn } from './combat_flow.js'; import { doAttack, doUse } from './ui_attack.js'; import { combatActions, doTactic } from './ui_tactics.js';
 import { useEnv } from './interact_env.js';
 import { revealFog } from './explore.js'; import { stepNpcRoutines } from './npc_routine.js';
@@ -130,7 +130,7 @@ export async function startGame(mode = 'new', hero = null) {
     onPosture: (p) => setNpc(s, s.playerIdx, { posture: p }), onOrders: () => openSquad(app), onDrawer: () => openSquad(app, false),
     onSelectMember: (i) => (i ? squadSelect(app, i) : openWindow(app, 'character'))
   });
-  setTouchOffset(app.hud, s.settings.touchOffset ?? 36);
+  setTouchOffset(app.hud, s.settings.touchOffset ?? 36); applySettings(app); // lecture du monde (Diorama / Guidé), son, vibrations (ui_system.js)
   Object.assign(app, { pauseGpuForMenu, legacySound: (k) => resolveSoundAsset(k)(), setQuality: (q) => setQualityTier(app.ctx, q), setTouchOffset: (v) => setTouchOffset(app.hud, v),
     exportSave: () => exportSaveFile(s), importSave: async (f) => { const st = await importSaveFile(f); if (st) { await saveLocalTlv(st); location.reload(); } },
     reset: async () => { await resetCampaign(); location.reload(); }, deleteAccount: () => deleteCloudAccount(s.settings.bridgeUrl) });

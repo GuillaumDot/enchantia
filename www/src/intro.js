@@ -5,7 +5,7 @@ import { getNpc, setNpc } from './state.js';
 import { dressHero } from './hero_start.js';
 import { setZoomTier } from './gfx_camera.js';
 
-const N = {}, SHIFT = 2.7, ZOOM = 1.9; // décalage du regard (m) et gros plan pendant la création
+const N = {}, SHIFT = 2.4, ZOOM = 2.05, PITCH = 0.5; // décalage du regard (m) et gros plan pendant la création
 
 export function introStart(app) {
   const s = app.state, n = getNpc(s, s.playerIdx, N);
@@ -18,7 +18,7 @@ export function stepIntro(app, dt) { // par image : cadrage du portrait vivant
   const c = app.ctx && app.ctx.cam, k = app.creating; if (!k) return;
   k.t += dt;
   if (c) {
-    const e = Math.min(1, dt * 3); c.zoomT = ZOOM; c.idle = 0; c.yawT += dt * 0.06;
+    const e = Math.min(1, dt * 3); c.zoomT = ZOOM; c.pitchT = PITCH; c.idle = 0; c.yawT += dt * 0.06;
     c.panX += (Math.cos(c.yaw) * SHIFT - c.panX) * e; c.panZ += (-Math.sin(c.yaw) * SHIFT - c.panZ) * e;
   }
   if (app.state.combat && app.intro && app.intro.close) app.intro.close(); // on vous réveille : la création se referme d'elle-même
@@ -40,7 +40,7 @@ export function introEnd(app, hero, rebuild) {
   if (hero) introRestyle(app, hero, rebuild);
   app.creating = null;
   if (typeof document !== 'undefined') document.body.classList.remove('creating');
-  if (app.ctx && app.ctx.cam) { setZoomTier(app.ctx, 1); app.ctx.cam.idle = 99; }
+  if (app.ctx && app.ctx.cam) { setZoomTier(app.ctx, 1); app.ctx.cam.pitchT = 0.72; app.ctx.cam.idle = 99; } // la caméra reprend sa hauteur de jeu
   app.hint = app.state.settings.hint || ''; app.hintT = app.state.tick + 110; // la phrase du réveil, onze secondes, puis les micro-indices
   return true;
 }

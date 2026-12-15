@@ -56,15 +56,16 @@ function doorNear(s, p) { // porte sur une case voisine : { x, y, mode, label, a
   return null;
 }
 
+const tip = (pv, dmg) => (pv && pv.hit > 0 ? Math.round(pv.hit) + ' % de toucher' + (dmg && pv.max > 0 ? `, ${pv.min} à ${pv.max} dégâts` : '') : ''); // aperçu du 1er toucher (ui_hud.pressAct)
 function refresh(app, T, mine) {
   const s = app.state, cb = s.combat, me = s.playerIdx, k = cb.slots.indexOf(me), ap = k < 0 ? 0 : cb.ap[k], p = getNpc(s, me, P), tg = (T.tg = tacticTarget(app));
   const pv = (kind) => (tg >= 0 ? previewAction(s, me, { kind, targetIdx: tg, part: 0 }) : null), e = s.ext[me], w = WEAPON_MATRIX[e && e.gear && e.gear.weapon] || WEAPON_MATRIX.fists;
   const a = pv('attack'), sh = pv('shove'), th = pv('throw'), g = guarding(s, me), care = (T.care = careFor(app)), door = (T.door = doorNear(s, p));
   T.list = [
-    { key: 'attack', label: 'Attaquer', ap: a ? a.ap || w.ap : w.ap, icon: 'ui_order_attack', off: !mine || tg < 0 },
-    { key: 'shove', label: 'Pousser', ap: ENV.shoveAp, css: ICO.shove, off: !mine || !sh || (!sh.ok && sh.reason !== 'range') },
+    { key: 'attack', label: 'Attaquer', ap: a ? a.ap || w.ap : w.ap, icon: 'ui_order_attack', off: !mine || tg < 0, tip: tip(a, 1) },
+    { key: 'shove', label: 'Pousser', ap: ENV.shoveAp, css: ICO.shove, off: !mine || !sh || (!sh.ok && sh.reason !== 'range'), tip: tip(sh) },
     { key: 'guard', label: g ? 'En garde' : 'Parade', ap: ENV.guardAp, icon: 'ui_order_guard', off: !mine || g || ap < ENV.guardAp },
-    { key: 'throw', label: 'Pierre', ap: ENV.throwAp, css: ICO.throw, off: !mine || !th || !th.ok },
+    { key: 'throw', label: 'Pierre', ap: ENV.throwAp, css: ICO.throw, off: !mine || !th || !th.ok, tip: tip(th, 1) },
     { key: 'care', label: care && care.k === 'tourniquet' ? 'Garrot' : 'Soigner', ap: C.AP_FLOOR_ACTION, icon: care && care.k === 'tourniquet' ? 'icon_tourniquet_v2' : 'icon_heal_v2', off: !mine || !care || ap < C.AP_FLOOR_ACTION },
     { key: 'use', label: 'Utiliser', ap: C.AP_FLOOR_ACTION, icon: 'icon_bag', off: !mine || ap < C.AP_FLOOR_ACTION }
   ];

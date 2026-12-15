@@ -20,7 +20,7 @@ function fx(app) {
   const st = document.createElement('style'); st.textContent = CSS; document.head.appendChild(st);
   const layer = document.createElement('div'); layer.className = 'q-layer'; document.body.appendChild(layer);
   const marks = []; for (let i = 0; i < MAX; i++) { const d = document.createElement('div'); d.className = 'q-m'; layer.appendChild(d); marks.push({ d, k: 0 }); }
-  app.openQuests = () => openWindow(app, 'book');
+  app.openQuests = () => openWindow(app, 'quests');
   return (app.qfx = { layer, marks, list: [], t: 9, say: 0 });
 }
 

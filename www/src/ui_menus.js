@@ -1,18 +1,24 @@
-// www/src/ui_menus.js — 4 Fenêtres (Personnage, Livre Ancien, Atelier, Carte) avec pause GPU, Réglages.
-import { I18N, MILESTONES, QUALITY_TIERS } from './data_world.js';
+// www/src/ui_menus.js — 4 fenêtres symétriques avec pause GPU : Personnage & Livre Ancien | Quêtes, Carte au Fusain & Registre du Fief |
+// Compagnons & Famille/Foyer (fiche miroir) | Réglages, Sauvegarde .enc & Diagnostic (ui_system.js).
+import { I18N, MILESTONES } from './data_world.js';
 import { renderSheet, classFr } from './ui_sheet.js';
 import { renderInventory } from './ui_inventory.js';
 import { renderQuestJournal } from './ui_quests.js';
+import { renderSystem, renderSaveTab, renderDiag, renderMates } from './ui_system.js';
+import { startNotes } from './hero_start.js';
 import { renderCraftMatrix, renderCharcoalMap, renderDomainRegistry, renderFamilyPanel, renderFieldGuide } from './ui_views.js';
 
 const T = I18N.fr;
+// Quatre fenêtres symétriques (vision, section 8) : vous, le monde, les vôtres, le système. Les anciens noms restent des raccourcis.
 const TABS = {
-  character: [['Fiche', (b, app) => renderSheet(b, app, (k) => openWindow(app, k))], ['Réglages', (b, app) => renderSettings(b, app)]],
-  inv: [['Sac', (b, app) => renderInventory(b, app)]],
-  book: [['Quêtes', (b, app) => renderQuestJournal(b, app.state)], ['Chronique', (b, app) => renderRoadBook(b, app.state)], ['Herbier & Bestiaire', (b, app) => renderFieldGuide(b, app.state)]],
-  craft: [['Recettes', (b, app) => renderCraftMatrix(b, app.state, app.state.playerIdx, app)]],
-  map: [['Carte', (b, app) => renderCharcoalMap(b, app.state, app)], ['Fief', (b, app) => renderDomainRegistry(b, app.state)], ['Famille', (b, app) => renderFamilyPanel(b, app.state, app.state.playerIdx)]]
+  character: [['Fiche', (b, app) => renderSheet(b, app, (k) => openWindow(app, k))], ['Sac', (b, app) => renderInventory(b, app)], ['Atelier', (b, app) => renderCraftMatrix(b, app.state, app.state.playerIdx, app)],
+    ['Livre Ancien', (b, app) => renderRoadBook(b, app.state)], ['Herbier & Bestiaire', (b, app) => renderFieldGuide(b, app.state)]],
+  map: [['Carte au Fusain', (b, app) => renderCharcoalMap(b, app.state, app)], ['Quêtes', (b, app) => renderQuestJournal(b, app.state)], ['Registre du Fief', (b, app) => renderDomainRegistry(b, app.state)]],
+  kin: [['Compagnons', (b, app) => renderMates(b, app)], ['Famille & Foyer', (b, app) => renderFamilyPanel(b, app.state, app.state.playerIdx)]],
+  sys: [['Réglages', (b, app) => renderSystem(b, app)], ['Sauvegarde', (b, app) => renderSaveTab(b, app)], ['Diagnostic', (b, app) => renderDiag(b, app)]]
 };
+const NAMES = { character: 'Personnage', map: 'Monde', kin: 'Compagnons', sys: 'Système' };
+const ALIAS = { inv: ['character', 1], craft: ['character', 2], book: ['character', 3], quests: ['map', 1], family: ['kin', 1], settings: ['sys', 0] };
 let win = null;
 const h = (tag, cls, parent, txt) => { const e = document.createElement(tag); if (cls) e.className = cls; if (txt != null) e.textContent = txt; if (parent) parent.appendChild(e); return e; };
 
@@ -35,13 +41,14 @@ export function openWindow(app, name, tab = 0) {
     if (app.pauseGpuForMenu) app.pauseGpuForMenu(false);
     return null;
   }
+  if (ALIAS[name]) { tab = tab || ALIAS[name][1]; name = ALIAS[name][0]; }
   const tabs = TABS[name];
   if (!tabs) return null;
   if (app.pauseGpuForMenu) app.pauseGpuForMenu(true);
   w.current = name;
   w.nav.replaceChildren();
   for (const k of Object.keys(TABS)) {
-    const b = h('button', k === name ? 'on' : '', w.nav, T['win_' + k]); b.dataset.k = k;
+    const b = h('button', k === name ? 'on' : '', w.nav, NAMES[k]); b.dataset.k = k;
     b.onclick = () => openWindow(app, k);
   }
   w.tabs.replaceChildren();
@@ -61,7 +68,7 @@ export function renderRoadBook(el, s) {
   el.replaceChildren();
   const notes = h('div', 'book-notes', el);
   h('h4', '', notes, 'Notes de survie');
-  for (const k of ['note1', 'note2', 'note3']) h('p', 'note', notes, '« ' + T[k] + ' »');
+  for (const l of (s.dv && s.playerIdx >= 0 ? startNotes(s) : ['note1', 'note2', 'note3'].map((k) => T[k]))) h('p', 'note', notes, '« ' + l + ' »'); // repères concrets, calculés là où vous êtes (hero_start.js)
   const ms = h('div', 'book-ms', el);
   h('h4', '', ms, 'Grands Accomplissements');
   MILESTONES.forEach((m, i) => h('div', (s.milestones >> i) & 1 ? 'ms done' : 'ms', ms, ((s.milestones >> i) & 1 ? '✦ ' : '· ') + m.replace(/_/g, ' ')));
@@ -71,34 +78,4 @@ export function renderRoadBook(el, s) {
   return el;
 }
 
-export function renderSettings(el, app) {
-  el.replaceChildren();
-  const s = app.state;
-  const row = (label) => { const r = h('div', 'set-row', el); h('label', '', r, label); return r; };
-  const gore = h('select', '', row('Niveau de gore'));
-  ['Aucun', 'Modéré', 'Cru'].forEach((t, i) => { const o = h('option', '', gore, t); o.value = i; if (i === s.settings.gore) o.selected = true; });
-  gore.onchange = () => { s.settings.gore = +gore.value; };
-  const q = h('select', '', row('Qualité graphique'));
-  QUALITY_TIERS.forEach((t) => { const o = h('option', '', q, ['Économie', 'Équilibré', 'Haute'][t.id]); o.value = t.id; if (t.id === s.settings.tier) o.selected = true; });
-  q.onchange = () => { s.settings.tier = +q.value; if (app.setQuality) app.setQuality(+q.value); };
-  const shake = h('input', '', row('Micro-secousses'));
-  shake.type = 'checkbox'; shake.checked = s.settings.shake !== false; shake.onchange = () => { s.settings.shake = shake.checked; };
-  const off = h('input', '', row('Décalage du réticule (pt)'));
-  off.type = 'range'; off.min = 0; off.max = 72; off.value = s.settings.touchOffset ?? 36;
-  off.onchange = () => { s.settings.touchOffset = +off.value; if (app.setTouchOffset) app.setTouchOffset(+off.value); };
-  const acts = h('div', 'set-actions', el);
-  h('button', '', acts, 'Exporter .enc').onclick = () => app.exportSave && app.exportSave();
-  const file = h('input', '', acts); file.type = 'file'; file.accept = '.enc'; file.style.display = 'none';
-  file.onchange = () => file.files[0] && app.importSave && app.importSave(file.files[0]);
-  h('button', '', acts, 'Importer .enc').onclick = () => file.click();
-  h('button', 'danger', acts, 'Recommencer').onclick = () => { if (confirmTwice(acts, 'reset')) app.reset && app.reset(); };
-  h('button', 'danger', acts, 'Supprimer le compte en ligne').onclick = () => { if (confirmTwice(acts, 'del')) app.deleteAccount && app.deleteAccount(); };
-  return el;
-}
-
-function confirmTwice(node, key) { // double tap sans boîte de dialogue bloquante
-  if (node.dataset.armed === key) { node.dataset.armed = ''; return true; }
-  node.dataset.armed = key;
-  setTimeout(() => { if (node.dataset.armed === key) node.dataset.armed = ''; }, 3000);
-  return false;
-}
+export function renderSettings(el, app) { return renderSystem(el, app); } // Réglages : ui_system.js

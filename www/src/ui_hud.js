@@ -72,7 +72,7 @@ export function initHud(root, h = {}) {
   for (let i = 0; i < 8; i++) {
     const b = el('button', 'hud-act', hud.actions);
     el('span', 'act-l', b); el('span', 'act-ap', b);
-    b.onclick = () => { const a = hud.actionList && hud.actionList[i]; if (a && h.onAction) h.onAction(a.key); };
+    b.onclick = () => { const a = hud.actionList && hud.actionList[i]; if (a) pressAct(hud, a, b); };
     hud.actionBtns.push(b);
   }
   hud.orderBtn = iconBtn(cluster, 'hud-sat hud-order', 'ui_order_flank', 'Ordres');
@@ -92,6 +92,19 @@ export function initHud(root, h = {}) {
   hud.reticle.style.display = 'none';
   setTouchOffset(hud, 36);
   return hud;
+}
+
+// Diorama (hud.compact) : 1er toucher = aperçu gravé (coût en PA, chance), 2e = exécution ; « Plus » déplie les gestes indisponibles
+// ou rares. Guidé : un toucher suffit, comme avant.
+const MORE = { key: 'more', label: 'Plus', ap: 0, css: 'none' };
+function pressAct(hud, a, b) {
+  const off = () => { hud.armed = null; clearTimeout(hud.armTo); for (const x of hud.actionBtns) x.classList.remove('armed'); hud.toast.classList.remove('on'); };
+  if (a.key === 'more') { off(); hud.all = !hud.all; hud.allT = performance.now(); hud.last.actions = null; return; }
+  if (hud.compact && !a.off && hud.armed !== a.key) {
+    off(); hud.armed = a.key; b.classList.add('armed'); hud.toast.textContent = a.label + (a.ap ? ' · ' + a.ap + ' PA' : '') + (a.tip ? ' · ' + a.tip : ''); hud.toast.classList.add('on');
+    hud.armTo = setTimeout(off, 3200); return;
+  }
+  off(); hud.all = false; if (hud.h.onAction) hud.h.onAction(a.key);
 }
 
 function setText(hud, key, node, txt) { if (hud.last[key] !== txt) { hud.last[key] = txt; node.textContent = txt; } }
@@ -115,7 +128,10 @@ export function updateHud(hud, v) {
   const ap = v.ap ?? 10;
   if (hud.last.ap !== ap) { hud.last.ap = ap; hud.apPips.forEach((pip, i) => pip.classList.toggle('on', i < ap)); }
   const fight = !!v.inCombat;
-  const list = fight ? (v.actions || []) : []; // hors combat, les menus sont en haut à droite
+  let list = fight ? (v.actions || []) : []; // hors combat, les menus sont en haut à droite
+  if (hud.all && performance.now() - hud.allT > 7000) hud.all = false;
+  if (hud.compact && !hud.all && list.length) { const on = list.filter((a) => !a.off); if (on.length < list.length || on.length > 5) list = on.slice(0, 4).concat(MORE); } // 5 boutons au plus sous le pouce
+  const me = v.party && v.party[0]; setFlag(hud, 'calm', hud.root, 'calm', !fight && !!me && me.hp >= me.maxHp); // indemne et au calme : le portrait s'efface (Diorama)
   const key = list.length ? list.map((a) => a.key + a.ap + a.label + (a.off ? 0 : 1)).join() : '';
   if (hud.last.actions !== key) {
     hud.last.actions = key; hud.actionList = list;
