@@ -4,6 +4,7 @@ import { MATH_CAPS } from './data_world.js';
 import { getNpc, setNpc } from './state.js';
 import { enterCombat, execAction } from './combat.js';
 import { politeStep } from './crowd.js';
+import { foes, aggress, isFeud } from './relations.js';
 
 const FL = MATH_CAPS.FLAGS, A = {}, B = {}, P = {};
 export const ORDERS = [
@@ -19,7 +20,6 @@ const LINES = { follow: 'Je te suis.', hold: 'Je tiens ici.', goto: 'J\'y vais.'
 const cheb = (a, b) => Math.max(Math.abs(a.gridX - b.gridX), Math.abs(a.gridY - b.gridY));
 const alive = (s, i) => i >= 0 && i < s.npcCount && (getNpc(s, i, B).bitFlags & FL.ALIVE) && !(getNpc(s, i, B).bitFlags & FL.CARCASS);
 const sq = (s) => s.squad || (s.squad = { sel: [], dx: 0, dy: 1, px: -1, py: -1 });
-const hostile = (a, b) => a.faction !== b.faction && (a.faction >= 2 || b.faction >= 2) && a.faction !== 1 && b.faction !== 1;
 
 export const isMate = (s, i) => { const e = s.ext[i]; return !!e && !!e.follow && i !== s.playerIdx && alive(s, i); };
 export function mates(s) { const out = []; for (const k in s.ext) if (isMate(s, +k)) out.push(+k); return out.sort((a, b) => a - b); }
@@ -41,7 +41,7 @@ export function toggleSelect(s, i) {
 export function canAttack(s, t) {
   if (!alive(s, t) || t === s.playerIdx || isMate(s, t)) return false;
   const n = getNpc(s, t, B), e = s.ext[t];
-  return n.faction >= 2 || !!(n.bitFlags & FL.HOSTILE) || (!!(n.bitFlags & FL.BEAST) && !(e && (e.tamed || e.calm > s.tick)));
+  return n.faction >= 2 || isFeud(s, t) || !!(n.bitFlags & FL.HOSTILE) || (!!(n.bitFlags & FL.BEAST) && !(e && (e.tamed || e.calm > s.tick)));
 }
 
 // Donne un ordre aux recrues sélectionnées. o : { x, y } pour goto, { target } pour attack. Retour : { ok, text, n }.
@@ -114,7 +114,8 @@ export function stepSquad(s) {
   if (S.px >= 0 && (p.gridX !== S.px || p.gridY !== S.py)) { S.dx = Math.sign(p.gridX - S.px); S.dy = Math.sign(p.gridY - S.py); }
   S.px = p.gridX; S.py = p.gridY;
   list.forEach((i, rank) => {
-    const e = s.ext[i], n = getNpc(s, i, B), o = e.order || 'follow', d = cheb(n, p);
+    const e = s.ext[i], n = getNpc(s, i, B), o = e.order || 'follow', d = cheb(n, p), rc = s.react && s.react[i];
+    if (rc && rc.act === 'engage' && rc.t > s.tick) return; // au contact d'une menace (npc_react.js) : pas de tiraillement avec la formation
     if (o === 'hold' || o === 'goto') {
       if (e.ax === undefined) { e.ax = n.gridX; e.ay = n.gridY; }
       const da = Math.max(Math.abs(n.gridX - e.ax), Math.abs(n.gridY - e.ay));
@@ -126,7 +127,7 @@ export function stepSquad(s) {
     if (o === 'attack') {
       if (!canAttack(s, e.tgt)) { e.order = 'follow'; e.tgt = -1; return; }
       const t = getNpc(s, e.tgt, A);
-      if (cheb(n, t) <= 1) { enterCombat(s, i); return; }
+      if (cheb(n, t) <= 1) { aggress(s, e.tgt); enterCombat(s, cheb(n, p) <= 7 ? s.playerIdx : i); return; }
       if ((s.tick + i) % 2 === 0 && walk(s, i, t.gridX, t.gridY)) moved++;
       return;
     }
@@ -150,7 +151,7 @@ export function squadPlan(s, idx) {
   const ref = o === 'defend' ? p : me; let best = -1, bd = 1e9;
   for (let j = 0; j < cb.n; j++) {
     const t = cb.slots[j]; if (t === idx || !alive(s, t)) continue;
-    const n = getNpc(s, t, B); if (!hostile(me, n)) continue;
+    const n = getNpc(s, t, B); if (!foes(s, idx, t)) continue;
     const d = cheb(n, ref) - (s.memory && s.memory.get(t) > s.tick ? 2 : 0);
     if ((st === 'def' || o === 'defend') && cheb(n, p) > 4 && cheb(n, me) > 1) continue; // défensif : ne part pas loin du héros
     if (d < bd) { bd = d; best = t; }
@@ -162,7 +163,7 @@ export function squadPlan(s, idx) {
 squadPlan.step = function (s, idx, plan) {
   const me = getNpc(s, idx, A);
   if (plan.flee) {
-    let foe = null, fd = 1e9; for (let j = 0; j < s.combat.n; j++) { const t = s.combat.slots[j]; if (!alive(s, t)) continue; const n = getNpc(s, t, B); if (hostile(me, n) && cheb(n, me) < fd) { fd = cheb(n, me); foe = { x: n.gridX, y: n.gridY }; } }
+    let foe = null, fd = 1e9; for (let j = 0; j < s.combat.n; j++) { const t = s.combat.slots[j]; if (!alive(s, t)) continue; const n = getNpc(s, t, B); if (foes(s, idx, t) && cheb(n, me) < fd) { fd = cheb(n, me); foe = { x: n.gridX, y: n.gridY }; } }
     if (!foe || fd > 6) return 'done';
     const x = me.gridX + Math.sign(me.gridX - foe.x), y = me.gridY + Math.sign(me.gridY - foe.y);
     return execAction(s, idx, { kind: 'move', x, y }).ok || execAction(s, idx, { kind: 'move', x, y: me.gridY }).ok || execAction(s, idx, { kind: 'move', x: me.gridX, y }).ok ? 'move' : 'done';

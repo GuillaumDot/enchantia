@@ -2,6 +2,7 @@
 // cercles au sol (camp / acteur actif / cible) et trait d'intention ennemie. Lecture seule de l'état ; styles dans ui.css.
 import * as THREE from '../vendor/three.module.min.js';
 import { getNpc } from './state.js';
+import { foes } from './relations.js';
 import { npcRole } from './npc_look.js'; import { beastName } from './herd.js';
 
 const N = {}, M = {}, _v = new THREE.Vector3(), MAX = 16;
@@ -16,7 +17,7 @@ export function combatName(s, i) {
   const n = getNpc(s, i, N);
   return n.bitFlags & 256 ? beastName(n, s.ext[i]) : ROLE[npcRole(n, s.ext[i])] || 'Inconnu';
 }
-const side = (s, i) => (i === s.playerIdx ? 'me' : getNpc(s, i, N).faction >= 2 ? 'foe' : 'ally');
+const side = (s, i) => (i === s.playerIdx ? 'me' : foes(s, s.playerIdx, i) ? 'foe' : 'ally'); // camps : relations.js (garde alliée, rancune)
 const el = (tag, cls, parent, txt) => { const e = document.createElement(tag); e.className = cls; if (txt != null) e.textContent = txt; if (parent) parent.appendChild(e); return e; };
 
 function ui(app) {

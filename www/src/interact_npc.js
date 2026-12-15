@@ -8,6 +8,7 @@ import { barterTrade } from './locations.js';
 import { courtNpc, marryNpc } from './family.js';
 import { addMapPin } from './explore.js';
 import { enterCombat } from './combat.js';
+import { provoke } from './relations.js';
 import { itemName } from './interact_env.js';
 import { questOffer, questOf, questCard, acceptQuest, turnInQuest, questLog, questState } from './quests.js';
 import { offerText } from './quest_data.js';
@@ -127,7 +128,7 @@ export function npcChoose(s, i, k) {
     if (followers(s) >= MAX_FOLLOW) return { text: 'Tu as déjà trop de monde avec toi.' };
     if (p.copper < HIRE[r]) return { text: 'Paie d\'abord, on causera ensuite.' };
     setNpc(s, s.playerIdx, { copper: p.copper - HIRE[r] }); setNpc(s, i, { copper: n.copper + HIRE[r], faction: 0, bitFlags: n.bitFlags & ~FL.CIVIL, loyalty: Math.max(n.loyalty, 150) });
-    e.follow = 1; e.hired = s.day;
+    e.follow = 1; e.hired = s.day; e.inv.bandage = Math.max(1, e.inv.bandage | 0); // de quoi panser le héros au combat (fight_ai.js)
     return { text: 'Entendu. Je te suis. Montre-moi le chemin.', close: true };
   }
   if (k === 'stay') { e.order = 'hold'; e.ax = n.gridX; e.ay = n.gridY; return { text: 'Je t\'attends ici. Ne tarde pas.', close: true }; }
@@ -149,7 +150,7 @@ export function npcChoose(s, i, k) {
       setNpc(s, s.playerIdx, { copper: p.copper + take, esteem: Math.max(0, p.esteem - 6), bountyOrDebt: p.bountyOrDebt + 5 });
       return { text: `Pitié ! Prends tout… (+${take} cuivre)`, close: true };
     }
-    setNpc(s, i, { faction: 2, bitFlags: (n.bitFlags | FL.HOSTILE) & ~FL.CIVIL }); e.follow = 0;
+    e.follow = 0; provoke(s, i, true); // il se défend, et la garde qui voit ça aussi (rancune d'un jour, relations.js) : il ne devient plus brigand à vie
     enterCombat(s, s.playerIdx);
     return { text: 'Essaie donc, voleur !', close: true, combat: true };
   }
