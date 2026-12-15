@@ -87,7 +87,7 @@ function aiPhase(app, F, cur) {
   const s = app.state;
   if (F.phase === 'start') {
     F.plan = fightPlan(s, cur); F.target = F.plan ? F.plan.target : pickAiTarget(s, cur); F.n = 0; // recrue : son ordre ; fuyard : la fuite (fight_ai.js)
-    if (F.plan && (F.plan.flee || F.plan.run)) { s.events.push({ t: 'squad_flee', idx: cur, tick: s.tick }); F.phase = 'act'; F.t = PACE.move; return F; }
+    if (F.plan && (F.plan.flee || F.plan.run)) { if (F.plan.flee) s.events.push({ t: 'squad_flee', idx: cur, tick: s.tick }); F.phase = 'act'; F.t = PACE.move; return F; }
     if (F.target < 0) { endTurn(s); return F; }
     const me = getNpc(s, cur, A), t = getNpc(s, F.target, B), pv = previewAction(s, cur, { kind: 'attack', targetIdx: F.target, part: 0 });
     s.events.push({ t: 'intent_ai', a: cur, d: F.target, kind: pv.reason === 'range' ? 'approach' : 'attack', hit: pv.hit, dist: cheb(me, t), tick: s.tick });

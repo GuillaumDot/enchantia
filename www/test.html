@@ -1007,7 +1007,7 @@ await test('Relations : camps, garde alliée, gibier qui fuit, déroute, rancune
   assert(RL.isFeud(s, g3) && !RL.isFeud(s, f3) && !RL.isFeud(s, far) && slots(s).includes(g3) && getNpc(s, s.playerIdx).bountyOrDebt === RL.REL.bounty && s.events.some((e) => e.t === 'feud'), 'la garde témoin se retourne contre le héros');
   assert(RL.foes(s, g3, s.playerIdx) && CF.pickAiTarget(s, g3) === s.playerIdx && Th.isThreat(getNpc(s, g3), s, g3), 'elle le combat et le traque');
   M.combat.execAction(s, s.playerIdx, { kind: 'attack', targetIdx: f3, part: 0 }); assert(getNpc(s, s.playerIdx).bountyOrDebt === RL.REL.bounty, 'une seule prime par esclandre');
-  s.combat = null; s.day += 2; assert(!RL.isFeud(s, g3) && !Th.isThreat(getNpc(s, g3), s, g3), 'la rancune passe');
+  s.combat = null; assert(Th.pickAttackTarget(s) === g3, 'le garde rancunier reste visé par Attaquer'); s.day += 2; assert(!RL.isFeud(s, g3) && !Th.isThreat(getNpc(s, g3), s, g3), 'la rancune passe');
   s = mk(55); const sm = man(s, 1, 0, { cls: 3 }, { level: 9 }); IN.npcChoose(s, sm, 'rob');
   assert(getNpc(s, sm).faction === 1 && !(fl(s, sm) & FL.HOSTILE) && RL.isFeud(s, sm) && s.combat && slots(s).includes(sm), 'la victime se défend sans devenir brigand');
   // recrues : agressive, elle va au-devant de la menace qui charge et ouvre le combat au contact ; passive, non ; laissée seule, elle se défend
