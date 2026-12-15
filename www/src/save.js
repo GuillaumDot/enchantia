@@ -2,11 +2,12 @@
 import { MATH_CAPS } from './data_world.js';
 import { WEAPON_MATRIX, ARMOR_MATRIX } from './data_gear.js';
 import { createWorldState, getNpc, setNpc, createPrng, NPC_STRIDE_64 } from './state.js';
-import { getCell, checkClearance } from './grid.js';
+import { getCell, checkClearance } from './grid.js'; import { packItems, unpackItems } from './weapon_life.js';
+import { bury, heirs, succeed } from './dynasty.js';
 
 const FL = MATH_CAPS.FLAGS, VERSION = 21, MAGIC = 0x31434e45; // 'ENC1'
 const GEAR_KEYS = [...Object.keys(WEAPON_MATRIX), ...Object.keys(ARMOR_MATRIX)];
-const T = { META: 1, NPCS: 2, EDITS: 3, FORGED: 4, RAW: 5, DICT: 6, JSON: 7, FOG: 8 };
+const T = { META: 1, NPCS: 2, EDITS: 3, FORGED: 4, RAW: 5, DICT: 6, JSON: 7, FOG: 8, ARMS: 21 }; // ARMS : pièces, nom et morts des objets forgés (4 octets chacun)
 let CRC_T = null;
 
 export function calcCrc32(bytes, len = bytes.length) {
@@ -28,15 +29,16 @@ function encode(s, seq) {
   meta.setUint8(32, s.guide.herb); meta.setUint8(33, s.guide.beast);
   push(T.META, new Uint8Array(meta.buffer));
   push(T.NPCS, new Uint8Array(s.npcBuf.slice(0, s.npcCount * NPC_STRIDE_64)));
-  const ed = new DataView(new ArrayBuffer(s.grid.edits.size * 8)); let o = 0;
-  for (const [k, v] of s.grid.edits) { ed.setUint32(o, k, true); ed.setUint32(o + 4, v, true); o += 8; }
+  const sc = s.wt && s.wt.scorch && s.wt.scorch.size ? s.wt.scorch : null, kept = sc ? [...s.grid.edits].filter((e) => !sc.has(e[0])) : [...s.grid.edits]; // l'herbe brûlée par un feu du monde repousse (fire.js) : elle ne pèse rien ici
+  const ed = new DataView(new ArrayBuffer(kept.length * 8)); let o = 0;
+  for (const [k, v] of kept) { ed.setUint32(o, k, true); ed.setUint32(o + 4, v, true); o += 8; }
   push(T.EDITS, new Uint8Array(ed.buffer));
   const items = s.items.slice(-MATH_CAPS.FORGED_CAP), fd = new DataView(new ArrayBuffer(items.length * 12));
   items.forEach((it, i) => {
     const b = i * 12; fd.setUint16(b, Math.max(0, GEAR_KEYS.indexOf(it.key)), true); fd.setUint8(b + 2, it.q); fd.setUint8(b + 3, it.stage);
     fd.setUint8(b + 4, Math.min(255, it.xp)); fd.setUint8(b + 5, it.patina); fd.setInt16(b + 6, it.owner, true); fd.setUint32(b + 8, it.mark >>> 0, true);
   });
-  push(T.FORGED, new Uint8Array(fd.buffer));
+  push(T.FORGED, new Uint8Array(fd.buffer)); push(T.ARMS, packItems(items));
   const ext = s.ext.map((e, ei) => {
     if (!e) return 0;
     const { inv, ...rest } = e;
@@ -58,8 +60,8 @@ function encode(s, seq) {
   raw.forEach(([i, k, n], j) => { rv.setUint16(j * 5, i, true); rv.setUint8(j * 5 + 2, k); rv.setUint16(j * 5 + 3, n, true); });
   push(T.DICT, new TextEncoder().encode(dict.join('\n')));
   push(T.RAW, new Uint8Array(rv.buffer));
-  const json = { ext, structures: s.structures, fields: s.fields, pens: s.pens, domains: s.domains, pins: s.pins, settings: s.settings, cut: s.cut, quests: (s.quests || []).slice(-24),
-    nodes: s.nodes && s.nodes.map((n) => [n.pop, Math.round(n.food), Math.round(n.unrest), n.ashTithe]), log: (s.eventLog || []).slice(-8) };
+  const json = { ext, structures: s.structures, fields: s.fields, pens: s.pens, domains: s.domains, pins: s.pins, settings: s.settings, cut: s.cut, quests: (s.quests || []).slice(-24), soc: s.soc,
+    nodes: s.nodes && s.nodes.map((n) => [n.pop, Math.round(n.food), Math.round(n.unrest), n.ashTithe]), log: (s.eventLog || []).slice(-8), w: s.w };
   push(T.JSON, new TextEncoder().encode(JSON.stringify(json)));
   push(T.FOG, s.fog);
   const size = 10 + parts.reduce((a, [, u]) => a + 5 + u.length, 0) + 4, out = new Uint8Array(size), dv = new DataView(out.buffer);
@@ -87,6 +89,7 @@ function decode(bytes) {
   const fd = new DataView(tags[T.FORGED].slice().buffer);
   for (let b = 0; b < fd.byteLength; b += 12) s.items.push({ uid: s.items.length + 1, key: GEAR_KEYS[fd.getUint16(b, true)], q: fd.getUint8(b + 2), stage: fd.getUint8(b + 3),
     xp: fd.getUint8(b + 4), patina: fd.getUint8(b + 5), owner: fd.getInt16(b + 6, true), mark: fd.getUint32(b + 8, true) });
+  unpackItems(s.items, tags[T.ARMS]);
   const j = JSON.parse(new TextDecoder().decode(tags[T.JSON]));
   s.ext = j.ext.map((e) => (e ? { perks: [], traits: [], spells: {}, points: 0, xp: 0, gear: { weapon: 'fists', armor: null }, ...e, inv: {} } : undefined));
   for (const e of s.ext) if (e) for (const k in ALIAS) if (ALIAS[k] in e) { e[k] = e[ALIAS[k]]; delete e[ALIAS[k]]; }
@@ -94,7 +97,7 @@ function decode(bytes) {
   for (const e of s.ext) if (e && e.den && !e.home) e.home = [e.den[0], e.den[1]];
   const dict = new TextDecoder().decode(tags[T.DICT]).split('\n'), rv = new DataView(tags[T.RAW].slice().buffer);
   for (let o = 0; o < rv.byteLength; o += 5) { const e = s.ext[rv.getUint16(o, true)]; if (e) e.inv[dict[rv.getUint8(o + 2)]] = rv.getUint16(o + 3, true); }
-  Object.assign(s, { structures: j.structures, fields: j.fields, pens: j.pens, domains: j.domains, pins: j.pins, settings: j.settings, eventLog: j.log, cut: j.cut || {}, quests: j.quests || [] }); // quêtes : absentes des anciennes sauvegardes v21
+  Object.assign(s, { structures: j.structures, fields: j.fields, pens: j.pens, domains: j.domains, pins: j.pins, settings: j.settings, eventLog: j.log, cut: j.cut || {}, quests: j.quests || [], soc: j.soc || undefined, w: j.w || undefined }); // quêtes, société, monde vivant : absents des anciennes sauvegardes v21
   s.grid.cut = s.cut; // ressources récoltées (souches, gravats ; repousse interact_env)
   if (j.nodes) s.savedNodes = j.nodes;
   s.fog.set(tags[T.FOG]);
@@ -142,13 +145,8 @@ function xorStream(bytes) {
   return out;
 }
 
-export function exportSaveFile(s) {
-  const body = xorStream(encode(s, (s.saveSeq | 0) + 1)), blob = new Blob([body], { type: 'application/octet-stream' });
-  if (typeof document !== 'undefined') {
-    const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = `enchantia_J${s.day}.enc`;
-    document.body.appendChild(a); a.click(); setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 1000);
-  }
-  return body;
+export function exportSaveFile(s) { // octets du fichier .enc ; le partage ou le téléchargement est l'affaire de l'interface (ui_system.js)
+  return xorStream(encode(s, (s.saveSeq | 0) + 1));
 }
 
 export async function importSaveFile(fileOrBytes) {
@@ -174,20 +172,9 @@ export function resolveSafeSpawn(s, x, y) {
 
 export async function resetCampaign() { await slotIO('del', 'A'); await slotIO('del', 'B'); return true; }
 
-export function handleSuccession(s, deadIdx) {
-  const dead = getNpc(s, deadIdx), e = s.ext[deadIdx] || {};
-  const pick = (list) => list.find((i) => i != null && i >= 0 && (getNpc(s, i).bitFlags & FL.ALIVE) && (getNpc(s, i).ageLife & 7) >= 3);
-  const dom = s.domains.find((d) => d.owner === deadIdx);
-  const heir = pick(e.children || []) ?? pick([e.spouse]) ?? (dom ? pick(dom.employees.map((m) => m.idx)) : undefined);
-  if (heir == null) { s.events.push({ t: 'dynasty_end', tick: s.tick }); return { ok: false, permadeath: true }; }
-  const h = getNpc(s, heir);
-  setNpc(s, heir, { bitFlags: h.bitFlags | FL.PLAYER, copper: h.copper + dead.copper, lanOwner: dead.lanOwner });
-  setNpc(s, deadIdx, { bitFlags: dead.bitFlags & ~FL.PLAYER, copper: 0 });
-  if (dom) dom.owner = heir;
-  if (s.playerIdx === deadIdx) s.playerIdx = heir;
-  const gen = (e.generation | 0) + 1;
-  (s.ext[heir] || (s.ext[heir] = { perks: [], traits: [], inv: {}, gear: { weapon: 'fists', armor: null }, spells: {}, points: 0 })).generation = gen;
-  if (gen >= 2) s.milestones |= 128;
-  s.events.push({ t: 'succession', from: deadIdx, to: heir, tick: s.tick });
-  return { ok: true, heir };
+export function handleSuccession(s, deadIdx) { // héritier d'office (sans écran) : la coutume choisit, la dépouille et la tombe restent (dynasty.js)
+  bury(s, deadIdx);
+  const h = heirs(s, deadIdx)[0];
+  if (!h) { s.events.push({ t: 'dynasty_end', tick: s.tick }); return { ok: false, permadeath: true }; }
+  return succeed(s, deadIdx, h.idx, h.tie);
 }

@@ -1,10 +1,11 @@
 // www/src/collide.js — Collisions de la simulation (pur, sans Three) : chaque être vivant occupe sa case de 2 m.
-// Décor solide = drapeau Occ (arbres, remparts, maisons, mobilier : town_solid.js), eau. Pas d'angle coupé en diagonale
+// Décor solide = drapeau Occ (arbres, remparts, maisons, mobilier : town_solid.js), eau libre. Pas d'angle coupé en diagonale
 // le long d'un obstacle (on ne frôle plus un coin de mur). Les recrues / bêtes apprivoisées s'effacent devant le héros
 // (échange de place), un villageois bousculé fait un pas de côté ; chemin A* pour le déplacement au tap.
 import { MATH_CAPS } from './data_world.js';
 import { roomBlock } from './doors.js';
 import { roomAt } from './interiors.js';
+import { iceAt } from './climate.js';
 
 const FL = MATH_CAPS.FLAGS, ST = 64, OCC = 1 << 20;
 const SOFT_ST = { drop: 1, trap: 1, marker: 1, roof: 1 }; // structures traversables (objets au sol, pièges, toits)
@@ -13,7 +14,7 @@ const SOFT_ST = { drop: 1, trap: 1, marker: 1, roof: 1 }; // structures traversa
 export function solidAt(s, x, y) {
   const g = s.grid; if (!g) return false;
   const v = s.cellAt ? s.cellAt(x, y) : 0;
-  if ((v >> 20) & 1 || (v & 15) === 4) return true;
+  if ((v >> 20) & 1 || ((v & 15) === 4 && !iceAt(s, x, y, v))) return true; // l'eau est un mur, sauf prise par la glace (climate.js)
   const sidx = v >>> 24, st = sidx && (v >> 20) & 3 && s.structures ? s.structures[sidx - 1] : null;
   return !!(st && !st.broken && !SOFT_ST[st.kind] && !(st.kind === 'door_wood' && st.open));
 }

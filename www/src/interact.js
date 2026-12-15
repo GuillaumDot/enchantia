@@ -10,7 +10,7 @@ const FL = MATH_CAPS.FLAGS, P = {}, N = {}, OCC = 1 << 20, INT = 1 << 21;
 const NAME = { meat: 'viande', pelt: 'fourrure', hide: 'peau', tusk: 'défense', fat: 'graisse', antler: 'bois de cerf', scale: 'écaille', heart: 'cœur',
   relic: 'relique', ore_silver: 'minerai d\'argent', bones: 'ossements', bread: 'pain', bandage: 'bandage', torch: 'torche', copper: 'cuivre',
   dagger_iron: 'dague en fer', herb: 'herbe médicinale', stone: 'pierre', plank: 'planche', mushroom: 'champignon', arrow: 'flèche', rope: 'corde' };
-const PRI = { pickup: 0, chest: 1, door: 2, rest: 3 };
+const PRI = { pickup: 0, chest: 1, door: 2, rest: 3, grave: 4 };
 const DROPS = [['herb', 2], ['stone', 3], ['plank', 2], ['mushroom', 1], ['rope', 1]];
 const ext = (s, i) => s.ext[i] || (s.ext[i] = { perks: [], traits: [], inv: {}, gear: { weapon: 'fists', armor: null }, spells: {}, points: 0 });
 const lootText = (o) => Object.keys(o).map((k) => `${o[k]} ${NAME[k] || k.replace(/_/g, ' ')}`).join(', ');
@@ -76,11 +76,12 @@ export function findWorldObject(s, p) {
     const d = Math.max(Math.abs(st.x - p.gridX), Math.abs(st.y - p.gridY));
     if (d > 1) continue;
     let it = null;
-    if (st.kind === 'drop' && st.inv) it = Object.keys(st.inv).length ? { kind: 'pickup', label: 'Fouiller', name: 'Butin' } : null; // tas laissé par loot.js
+    if (st.kind === 'drop' && st.inv) it = Object.keys(st.inv).length ? { kind: 'pickup', label: 'Fouiller', name: st.title || 'Butin' } : null; // tas laissé par loot.js
     else if (st.kind === 'drop') it = { kind: 'pickup', label: 'Ramasser', name: `${st.n} ${NAME[st.key] || st.key}` };
     else if (st.kind === 'chest' && st.inv && Object.keys(st.inv).length) it = { kind: 'chest', label: 'Fouiller', name: 'Coffre' };
     else if (st.kind === 'door_wood' && d === 1) it = { kind: 'door', label: st.open ? 'Fermer' : st.locked ? 'Verrouillée' : 'Ouvrir', name: 'Porte' };
     else if (st.kind === 'campfire') it = { kind: 'rest', label: 'Se reposer', name: 'Feu de camp' };
+    else if (st.kind === 'grave') it = { kind: 'grave', label: 'Lire', name: 'Tombe' }; // un héros d'avant repose ici (dynasty.js)
     if (!it) continue;
     const sc = d * 10 + PRI[it.kind]; // à distance égale : butin > coffre > porte > feu
     if (sc < bd) { best = Object.assign(it, { sidx: i + 1, x: st.x, y: st.y, dist: d }); bd = sc; }
@@ -112,9 +113,10 @@ export function useWorldObject(s, idx, it) {
   if (it.kind === 'rest') {
     const n = getNpc(s, idx, N);
     if (s.combat) return { ok: false, text: 'Pas le moment !' };
-    setNpc(s, idx, { fatigue: Math.max(0, n.fatigue - 80), hp: Math.min(n.maxHp, n.hp + Math.ceil(n.maxHp * 0.1)) });
-    return { ok: true, text: n.fatigue > 20 ? 'Tu te réchauffes au feu. La fatigue s\'en va.' : 'La chaleur du feu te fait du bien.', clip: 'sit_ground' };
+    setNpc(s, idx, { cold: Math.max(0, n.cold - 60) }); // le feu réchauffe ; seul le sommeil chasse la fatigue (body.js)
+    return { ok: true, text: n.cold > 20 ? 'Tu te réchauffes au feu.' : 'La chaleur du feu te fait du bien.', clip: 'sit_ground' };
   }
+  if (it.kind === 'grave') return { ok: true, text: st.text || 'Une tombe sans nom.' };
   return { ok: false, text: '' };
 }
 useWorldObject.lootText = lootText;

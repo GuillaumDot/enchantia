@@ -2,10 +2,12 @@
 // Avant : +0,33 de faim par pas de 10 min, tronqué à 0 par l'octet -> personne n'avait jamais faim. Ici : la faim monte, les repas se
 // prennent à l'heure du repas et se paient (le foyer partage sa bourse, le travail rapporte), l'herbivore broute (mal en hiver, sauf le
 // bétail nourri à la ferme), le prédateur doit chasser (eco_hunt.js près du joueur, tirage déterministe hors-champ). Faim, froid et
-// fatigue font le moral, que les répliques reflètent (npc_barks). Le joueur n'est pas concerné : ses besoins restent ceux de life.js.
+// fatigue font le moral, que les répliques reflètent (npc_barks). Le héros et les siens suivent la même loi, au même pas, dans body.js
+// (personne ne mange à leur place) ; soif, fatigue, froid et maladie y sont réglés pour tout le monde.
 import { MATH_CAPS } from './data_world.js';
 import { getNpc, setNpc, hash2D } from './state.js';
 import { isPredator } from './beast_mood.js';
+import { townMeal, townPay, townWage } from './economy.js';
 
 const FL = MATH_CAPS.FLAGS, N = {}, K = {};
 export const NEEDS = Object.freeze({ human: 5, grazer: 5, hunter: 4, meal: 70, graze: 9, wage: 2, hungry: 150, starving: 215, cap: 230 }); // cap : on maigrit, on ne meurt pas de faim hors-champ
@@ -28,13 +30,13 @@ function payer(s, i, n, e) { // qui paie le repas : soi, sinon le conjoint, sino
 
 function human(s, i, n, e, hour, winter) {
   const child = (n.ageLife & 7) < 3, patch = { hunger: n.hunger + NEEDS.human };
-  if (MEALS.includes(hour) && patch.hunger > 40) { // repas : payé par le foyer, sinon on saute le repas
+  const tn = e.town !== undefined && e.site === undefined ? e.town : -1; // bourg dont la caisse reçoit les repas et verse les gages (economy.js)
+  if (MEALS.includes(hour) && patch.hunger > 40 && (tn < 0 || townMeal(s, tn))) { // repas : payé par le foyer, sinon on saute le repas ; rien à servir quand la disette dure
     const who = payer(s, i, n, e);
-    if (who >= 0) { patch.hunger = Math.max(0, patch.hunger - NEEDS.meal); const c = who === i ? n.copper : getNpc(s, who, K).copper; if (who === i) patch.copper = c - 1; else setNpc(s, who, { copper: c - 1 }); }
+    if (who >= 0) { patch.hunger = Math.max(0, patch.hunger - NEEDS.meal); const c = who === i ? n.copper : getNpc(s, who, K).copper; if (who === i) patch.copper = c - 1; else setNpc(s, who, { copper: c - 1 }); if (tn >= 0) townPay(s, tn, 1); }
     else if (hour === 19 && e.town !== undefined && patch.hunger > 190) patch.hunger -= 45; // la soupe du temple, le soir, pour ceux qui n'ont rien
   }
-  if (hour === 18 && !child && (e.work || n.bitFlags & FL.HOSTILE)) patch.copper = (patch.copper ?? n.copper) + NEEDS.wage + (winter ? 0 : 1); // la journée de travail (ou de rapines) rapporte
-  if (!(n.bitFlags & FL.ASLEEP)) patch.fatigue = n.fatigue + 3;
+  if (hour === 18 && !child && (e.work || n.bitFlags & FL.HOSTILE)) patch.copper = (patch.copper ?? n.copper) + (tn >= 0 && !(n.bitFlags & FL.HOSTILE) ? townWage(s, tn, NEEDS.wage + (winter ? 0 : 1)) : NEEDS.wage + (winter ? 0 : 1)); // la journée de travail (ou de rapines) rapporte
   const h = patch.hunger, want = 150 - (h > NEEDS.hungry ? 70 : h > 110 ? 25 : 0) - (n.cold > 150 ? 30 : 0) - (n.fatigue > 190 ? 25 : 0) + (hour >= 19 && hour < 22 ? 30 : 0) + (e.spouse != null ? 10 : 0);
   patch.moral = cap(n.moral + Math.sign(want - n.moral) * Math.min(8, Math.abs(want - n.moral))); // le moral glisse vers ce que la vie permet
   patch.hunger = Math.min(NEEDS.cap, patch.hunger);

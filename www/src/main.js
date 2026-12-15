@@ -1,30 +1,28 @@
 // www/src/main.js — Composition root : GlobalCrashGuard, boucle rAF Zéro-GC, ports (rendu, audio, UI, stockage, Worker).
-import { installCollide } from './collide.js';
+import { installCollide } from './collide.js'; import { feedProgressFx } from './progress_fx.js';
 import { MATH_CAPS, I18N } from './data_world.js';
 import { createWorldState, getNpc, setNpc, getRenderSnapshot, drainSimEvents } from './state.js';
 import { getCell } from './grid.js';
 import { initRenderer, renderFrame, syncChunks, setQualityTier, bindContextRecovery } from './render3d.js';
-import { openTitle } from './ui_create.js'; import { startLife } from './hero_start.js';
+import { openTitle } from './ui_create.js'; import { introStart, stepIntro, introRestyle, introEnd } from './intro.js'; import { hintDue } from './hints.js'; import { populateWorld, installSim, simDay, simTick } from './sim_core.js'; import { createPerfMonitor } from './gfx_perf.js';
 import { buildEntityMesh, playAction, playWakeUp } from './anim3d.js';
 import { routeFxEvents } from './fx_router.js';
-import { stepMoveInput } from './input_move.js'; import { handleTap, stepTapAct } from './tap_pick.js';
+import { stepMoveInput } from './input_move.js'; import { handleTap, stepTapAct, pickAt } from './tap_pick.js'; import { initAnatomyPress } from './ui_anatomy.js'; import { feedBodyFx, stepBodyFx } from './combat_fx.js';
 import { unlock, wireGameAudio } from './audio.js';
 import { initHud, updateHud, setTouchOffset } from './ui_hud.js';
-import { openWindow } from './ui_menus.js';
+import { openWindow } from './ui_menus.js'; import { applySettings } from './ui_system.js';
 import { execAction, endTurn, undoMove } from './combat.js'; import { stepCombatFlow, feedCombatEvents, myTurn } from './combat_flow.js'; import { doAttack, doUse } from './ui_attack.js'; import { combatActions, doTactic } from './ui_tactics.js';
 import { useEnv } from './interact_env.js';
-import { stepDayEcology, stepSpoilage, stepAging } from './ecology.js';
-import { stepDomains } from './domain.js';
-import { revealFog } from './explore.js'; import { stepNpcRoutines } from './npc_routine.js'; import { stepCompanions } from './interact_beast.js';
-import { stepLocations } from './locations.js'; import { populateTowns } from './town_life.js'; import { populateWild } from './wild_life.js'; import { populateHerds, beastKind } from './herd.js';
-import { stepClockAndWeather, stepAmbientLife, stepDemography, stepEvents, stepCoinValve, stepCorpseCleanup } from './life.js';
-import { stepNeeds } from './needs.js'; import { stepEcoHunt } from './eco_hunt.js'; import { stepReactions } from './npc_react.js'; import { stepBondsDay } from './npc_bonds.js'; import { feedLifeFx } from './life_fx.js'; import { feedDecorFx } from './gfx_decor.js';
-import { stepChildrenGrowth } from './family.js'; import { openSquad, squadSelect, updateSquadHud } from './ui_squad.js';
-import { saveLocalTlv, loadLocalTlv, exportSaveFile, importSaveFile, resetCampaign, handleSuccession } from './save.js';
+import { revealFog } from './explore.js'; import { stepNpcRoutines } from './npc_routine.js';
+import { beastKind } from './herd.js';
+import { feedLifeFx } from './life_fx.js'; import { feedDecorFx } from './gfx_decor.js'; import { feedWorldFx } from './world_fx.js';
+import { feedSocietyFx } from './ui_society.js'; import { openSquad, squadSelect, updateSquadHud } from './ui_squad.js';
+import { saveLocalTlv, loadLocalTlv, exportSaveFile, importSaveFile, resetCampaign } from './save.js';
+import { dozeOff, wakeUp } from './rest.js'; import { feedBody } from './ui_body.js'; import { openSuccession } from './ui_dynasty.js';
 import { hapticTap, unlockAudio, resolveSoundAsset, requestPersistentStorage, lockLandscape, deleteCloudAccount } from './native_bridge.js';
 
 const FL = MATH_CAPS.FLAGS, T = I18N.fr, PARTY = [{}, {}, {}, {}], VIEW = { party: PARTY, actions: [], ap: 10 }, N = {};
-export const appState = { state: null, ctx: null, hud: null, worker: null, running: false, gpuPaused: false, hitstop: 0, last: 0, acc: 0, lod: 0, move: null, shake: 0 };
+export const appState = { state: null, ctx: null, hud: null, worker: null, running: false, gpuPaused: false, hitstop: 0, last: 0, acc: 0, lod: 0, move: null, shake: 0, hudN: 0, creating: null, intro: null, hint: '', hintT: 0 };
 const $ = (id) => document.getElementById(id);
 
 function crashGuard() { // GlobalCrashGuard
@@ -42,14 +40,6 @@ function crashGuard() { // GlobalCrashGuard
   window.addEventListener('unhandledrejection', (e) => { const r = e.reason; onErr(r && r.message ? r.name + ': ' + r.message : r, r && r.stack); });
 }
 
-function populate(s, hero) {
-  const p = startLife(s, hero), sp = s.start; // vagabond : strict minimum, départ tiré par la graine en zone 1 (hero_start.js)
-  populateTowns(s); // habitants des villes, villages et hameaux (settlement.js)
-  populateWild(s, sp.x, sp.y); // meutes, hardes, ours, camps de brigands et de chasseurs (wild_life.js)
-  populateHerds(s, sp.x, sp.y); // bétail des fermes + repaire du wyrm (herd.js)
-  return p;
-}
-
 function buildMeshes(app) {
   const s = app.state, ctx = app.ctx;
   for (let i = 0; i < s.npcCount; i++) {
@@ -64,33 +54,23 @@ function buildMeshes(app) {
 
 function onEvents(app) {
   const s = app.state, ev = drainSimEvents(s);
-  routeFxEvents(app, ev); feedCombatEvents(app, ev); feedLifeFx(app, ev); feedDecorFx(app, ev); // VFX, physique, textes flottants, anim, audio
+  feedSocietyFx(app, ev); // bandeaux, interpellation, geôle (ui_society.js) ; les actes eux-mêmes sont jugés dans le cœur (sim_core.installSim)
+  routeFxEvents(app, ev); feedCombatEvents(app, ev); feedLifeFx(app, ev); feedDecorFx(app, ev); feedBody(app, ev); feedBodyFx(app, ev); feedProgressFx(app, ev); feedWorldFx(app, ev); // VFX, physique, textes flottants, anim, audio
   for (const e of ev) {
     if (e.t === 'hitstop') appState.hitstop = e.ms / 1000;
     else if (e.t === 'shake') appState.shake = e.k;
     else if (e.t === 'haptic') hapticTap(e.style);
-    else if (e.t === 'death' && e.idx === s.playerIdx) handleSuccession(s, e.idx);
+    else if (e.t === 'death' && e.idx === s.playerIdx) openSuccession(app, e); // mort définitive : la partie continue avec un des siens, ou un inconnu (ui_dynasty.js)
     else if (e.t === 'spawn') buildMeshes(app);
-    else if (e.t === 'placed' || e.t === 'collapse' || e.t === 'camp_take') app.ctx.needsResync = true;
+    else if (e.t === 'placed' || e.t === 'collapse' || e.t === 'camp_take' || e.t === 'bash') app.ctx.needsResync = true;
     else if (e.t === 'day') newDay(s); // nuit dormie au feu (camp.js)
     else if (e.t === 'milestone' || e.t === 'crisis') { app.hud.toast.textContent = e.key || e.crisis.replace(/_/g, ' '); app.hud.toast.classList.add('on'); setTimeout(() => app.hud.toast.classList.remove('on'), 2500); }
   }
 }
 
-function newDay(s) {
-  stepDayEcology(s); stepSpoilage(s); stepAging(s); stepDomains(s); stepLocations(s); stepDemography(s);
-  stepEvents(s); stepCoinValve(s); stepCorpseCleanup(s); stepChildrenGrowth(s); useEnv.regrow(s); stepBondsDay(s); populateHerds.breed(s);
-  saveLocalTlv(s).catch(() => {});
-}
-
-function simStep(app) {
-  const s = app.state;
-  s.tick++;
-  const clk = stepClockAndWeather.tick(s); // 1 min de jeu = 1 s réelle
-  if (clk === 2) newDay(s);
-  if (clk && s.minute % 10 === 0) stepAmbientLife(s, 10); stepNeeds.clock(s, clk); // besoins : faim, repas, moral (needs.js)
-  stepReactions(s); stepEcoHunt(s); stepNpcRoutines(s); stepCompanions(s); // réactions au danger, chasse et fuite des bêtes, routines PNJ, compagnons
-}
+const keep = (s) => (appState.creating ? Promise.resolve() : saveLocalTlv(s)).catch(() => {}); // création ouverte : la partie précédente reste intacte
+const newDay = (s) => { simDay(s); keep(s); }; // nuit dormie au feu : même passage de jour que minuit (sim_core.js)
+const simStep = (app) => { if (simTick(app.state) === 2) keep(app.state); stepIntro.tick(app); }; // un pas de 100 ms du cœur headless
 
 function frame(t) {
   const app = appState;
@@ -100,9 +80,10 @@ function frame(t) {
   if (app.gpuPaused) return;
   if (app.hitstop > 0) { app.hitstop -= dt; return; } // TactileJuice hitstop 40 ms
   const s = app.state;
-  app.acc += dt;
-  while (app.acc >= 0.1) { app.acc -= 0.1; simStep(app); }
-  onEvents(app); stepMoveInput(app, dt); stepCombatFlow(app, dt); stepTapAct(app, dt); // joystick / manette / clavier + détection + action contextuelle
+  if (!app.dead) { app.acc += dt; while (app.acc >= 0.1) { app.acc -= 0.1; simStep(app); } } // héros mort : le monde retient son souffle le temps de choisir qui continue
+  onEvents(app);
+  if (app.dead) app.move = null; else if (app.creating) stepIntro(app, dt); else { stepMoveInput(app, dt); stepCombatFlow(app, dt); stepTapAct(app, dt); } // joystick / manette / clavier + détection + action contextuelle
+  stepBodyFx(app, dt); // sol qui brûle, mots flottants du corps (combat_fx.js)
   const p = getNpc(s, s.playerIdx, N), ctx = app.ctx;
   renderFrame.world(ctx, s, p, dt, s.settings.shake === false ? 0 : app.shake); app.shake *= 0.85; // caméra cinématique, lumière Z1-Z5, météo
   syncChunks(ctx, s.grid, p.gridX, p.gridY);
@@ -111,20 +92,24 @@ function frame(t) {
   hudView(app, p);
 }
 
-function hudView(app, p) {
-  const s = app.state, cb = s.combat;
-  PARTY[0].name = openWindow.heroName(p, s); PARTY[0].hp = p.hp; PARTY[0].maxHp = p.maxHp; PARTY[0].selected = true;
-  Object.assign(VIEW, { s, day: s.day, minute: s.minute, weather: ['☀', '🌫', '🌧', '⛈', '❄'][s.weather], bearing: -((app.ctx && app.ctx.rotA) || 0), noise: (p.fatigue >> 6) + (cb ? 2 : 0), inCombat: !!cb,
-    ap: cb ? cb.ap[cb.slots.indexOf(s.playerIdx)] : 10, hint: s.tick < 600 ? s.settings.hint || T.hint_first : '' });
-  VIEW.actions = cb ? combatActions(app) : IDLE; // arc contextuel : pousser, parade, pierre, soins, porte (ui_tactics.js)
-  updateSquadHud(app, PARTY); // recrues dans l'équipe + badge d'ordre
-  updateHud(app.hud, VIEW);
+function hudView(app, p) { // par image, sans allocation : VIEW et PARTY sont réutilisés, l'escouade est relue 5 fois par seconde
+  const s = app.state, cb = s.combat, V = VIEW, me = PARTY[0];
+  me.name = openWindow.heroName(p, s); me.hp = p.hp; me.maxHp = p.maxHp; me.selected = true;
+  V.s = s; V.day = s.day; V.minute = s.minute; V.weather = WEATHER[s.weather]; V.bearing = -((app.ctx && app.ctx.rotA) || 0); V.noise = (p.fatigue >> 6) + (cb ? 2 : 0); V.inCombat = !!cb;
+  V.ap = cb ? cb.ap[cb.slots.indexOf(s.playerIdx)] : 10; V.hint = s.tick < app.hintT ? app.hint : '';
+  V.actions = cb ? combatActions(app) : IDLE; // arc contextuel : pousser, parade, pierre, soins, porte (ui_tactics.js)
+  if ((app.hudN = (app.hudN + 1) % 12) === 1) { // 5 fois par seconde : recrues dans l'équipe + badge d'ordre, micro-indice dû (hints.js)
+    updateSquadHud(app, PARTY);
+    if (s.tick >= app.hintT + 30) { FLAGS.talk = app.talkIdx >= 0; FLAGS.win = app.gpuPaused; const k = hintDue(s, p, FLAGS); if (k) { app.hint = k; app.hintT = s.tick + 80; } }
+  }
+  updateHud(app.hud, V);
 }
-const IDLE = [{ key: 'map', label: 'Carte', ap: 0 }, { key: 'craft', label: 'Atelier', ap: 0 }, { key: 'book', label: 'Livre', ap: 0 }];
+const FLAGS = { talk: false, win: false }, IDLE = [{ key: 'map', label: 'Carte', ap: 0 }, { key: 'craft', label: 'Atelier', ap: 0 }, { key: 'book', label: 'Livre', ap: 0 }], WEATHER = ['☀', '🌫', '🌧', '⛈', '❄'];
 
 export function pauseGpuForMenu(on) { appState.gpuPaused = !!on; if (!on) appState.last = performance.now(); return appState.gpuPaused; }
 
 export async function resumeFromSleep() {
+  if (appState.state && !appState.dead) wakeUp(appState.state); // le héros et les siens se relèvent là où ils se sont endormis : 3 s de grâce (rest.js)
   await unlockAudio();
   if (appState.ctx) appState.ctx.needsResync = true;
   appState.last = performance.now();
@@ -137,7 +122,8 @@ export async function startGame(mode = 'new', hero = null) {
   if (mode === 'resume' && !s) throw new Error('Sauvegarde illisible'); // jamais de monde neuf à la place d'une reprise (l'autosauvegarde écraserait la partie)
   const fresh = !s; if (fresh) s = createWorldState((Date.now() ^ 0x5eed) >>> 0); // graine seule source d'aléa, puis Mulberry32
   installCollide(s, getCell); // s.blocked : décor solide + êtres vivants + coins (collide.js)
-  if (fresh) populate(s, hero); // après s.blocked : personne ne naît dans un mur ni dans une maison
+  if (fresh) populateWorld(s, hero); // après s.blocked : personne ne naît dans un mur ni dans une maison
+  installSim(s); // règles branchées sur l'état, monde neuf ou rechargé (sim_core.js)
   s.handlers.act = (st, it) => execAction(st, it.idx, it.act);
   app.state = s;
   app.ctx = initRenderer($('game'), { tier: s.settings.tier });
@@ -148,7 +134,7 @@ export async function startGame(mode = 'new', hero = null) {
     onPosture: (p) => setNpc(s, s.playerIdx, { posture: p }), onOrders: () => openSquad(app), onDrawer: () => openSquad(app, false),
     onSelectMember: (i) => (i ? squadSelect(app, i) : openWindow(app, 'character'))
   });
-  setTouchOffset(app.hud, s.settings.touchOffset ?? 36);
+  setTouchOffset(app.hud, s.settings.touchOffset ?? 36); applySettings(app); // lecture du monde (Diorama / Guidé), son, vibrations (ui_system.js)
   Object.assign(app, { pauseGpuForMenu, legacySound: (k) => resolveSoundAsset(k)(), setQuality: (q) => setQualityTier(app.ctx, q), setTouchOffset: (v) => setTouchOffset(app.hud, v),
     exportSave: () => exportSaveFile(s), importSave: async (f) => { const st = await importSaveFile(f); if (st) { await saveLocalTlv(st); location.reload(); } },
     reset: async () => { await resetCampaign(); location.reload(); }, deleteAccount: () => deleteCloudAccount(s.settings.bridgeUrl) });
@@ -158,16 +144,20 @@ export async function startGame(mode = 'new', hero = null) {
       app.lodBusy = false;
       if (e.data.cmd !== 'stepOffscreenLod1') return;
       const d = new Int16Array(e.data.deltas);
-      for (let i = 0; i < e.data.n; i++) { const o = i * 6, n = getNpc(s, d[o], N); if (n.bitFlags & (FL.COMBAT | FL.PLAYER) || d[o] === app.talkIdx || (s.ext[d[o]] && s.ext[d[o]].follow)) continue; const mv = (d[o + 1] || d[o + 2]) && !s.blocked(n.gridX + d[o + 1], n.gridY + d[o + 2], d[o]); setNpc(s, d[o], { gridX: n.gridX + (mv ? d[o + 1] : 0), gridY: n.gridY + (mv ? d[o + 2] : 0), hunger: n.hunger + d[o + 3], thirst: n.thirst + d[o + 4], fatigue: n.fatigue + d[o + 5] }); }
+      for (let i = 0; i < e.data.n; i++) { const o = i * 6, n = getNpc(s, d[o], N); if (n.bitFlags & (FL.COMBAT | FL.PLAYER) || d[o] === app.talkIdx || (s.ext[d[o]] && s.ext[d[o]].follow)) continue; const mv = (d[o + 1] || d[o + 2]) && !s.blocked(n.gridX + d[o + 1], n.gridY + d[o + 2], d[o]); setNpc(s, d[o], { gridX: n.gridX + (mv ? d[o + 1] : 0), gridY: n.gridY + (mv ? d[o + 2] : 0) }); } // besoins : body.js / needs.js seuls (le Worker ajoutait ~30 de faim par heure aux PNJ lointains)
     };
   } catch (e) { app.worker = null; }
-  buildMeshes(app);
+  buildMeshes(app); app.buildMeshes = () => buildMeshes(app);
+  if (!fresh) wakeUp(s);
   const pm = app.ctx.entityMeshes.get(getNpc(s, s.playerIdx, N).entityId); if (pm) playWakeUp(pm);
+  if (!(getNpc(s, s.playerIdx, N).bitFlags & FL.ALIVE)) openSuccession(app, null); // partie quittée devant l'écran de succession
   resolveSoundAsset('wake')();
   revealFog(s, getNpc(s, s.playerIdx, N).gridX, getNpc(s, s.playerIdx, N).gridY, 10);
-  app.ctx.canvas.addEventListener('pointerup', (ev) => handleTap(app, ev));
-  window.addEventListener('pagehide', () => saveLocalTlv(s));
-  document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'hidden') saveLocalTlv(s); else resumeFromSleep(); });
+  app.ctx.canvas.addEventListener('pointerup', (ev) => handleTap(app, ev)); initAnatomyPress(app, pickAt); // appui long sur un ennemi : viser un membre
+  const sleepSave = () => { if (!appState.creating) dozeOff(s); return keep(s); }; // quitter le jeu endort le groupe sur place (rest.js) ; création ouverte : rien n'est écrit
+  window.addEventListener('pagehide', sleepSave);
+  document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'hidden') sleepSave(); else resumeFromSleep(); });
+  app.hint = s.settings.hint || T.hint_first; app.hintT = fresh ? 600 : 0; // phrase du réveil (départ direct) ; la création la rejoue à sa fermeture
   app.running = true; app.last = performance.now();
   requestAnimationFrame(frame);
   return s;
@@ -177,7 +167,10 @@ async function boot() {
   crashGuard();
   const w = $('welcome');
   if (!w) return;
+  let n = 0, t0 = 0; const ds = [], tick = (t) => { if (t0) ds.push(t - t0); t0 = t; if (++n < 24) requestAnimationFrame(tick); else createPerfMonitor.hz = 1000 / ds.sort((a, b) => a - b)[ds.length >> 1]; };
+  requestAnimationFrame(tick); // cadence réelle de l'écran, mesurée sur le titre : 30 = mode économie d'énergie (gfx_perf.js)
   const has = await loadLocalTlv().catch(() => null);
-  openTitle(w, { resume: !!has, start: async (mode, hero) => { await unlock(); requestPersistentStorage(); lockLandscape(); hapticTap(); return startGame(mode, hero); } }); // écran titre -> création -> chargement (ui_create.js)
+  appState.intro = openTitle(w, { resume: !!has, restyle: (hero) => introRestyle(appState, hero, buildMeshes), begin: (hero) => introEnd(appState, hero, buildMeshes), // titre -> monde vivant -> création dedans (ui_create.js, intro.js)
+    start: async (mode, hero) => { await unlock(); requestPersistentStorage(); lockLandscape(); hapticTap(); const s = await startGame(mode, hero); if (mode === 'new') introStart(appState); return s; } });
 }
 if (typeof document !== 'undefined' && !globalThis.__ENCHANTIA_TEST__) boot();

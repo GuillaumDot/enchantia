@@ -6,7 +6,7 @@ import * as THREE from '../vendor/three.module.min.js';
 import { MATH_CAPS } from './data_world.js';
 import { getNpc } from './state.js';
 import { consumeDrag } from './gfx_camera.js';
-import { initHud, showAnatomyWheel } from './ui_hud.js';
+import { initHud } from './ui_hud.js';
 import { enterCombat, previewAction } from './combat.js';
 import { myTurn, combatMoveTo, combatAim, combatApproach, combatDo } from './combat_flow.js';
 import { actInteract } from './interact_fx.js';
@@ -19,7 +19,7 @@ import { findRoomAction } from './room_use.js';
 const FL = MATH_CAPS.FLAGS, N = {}, P = {};
 export const TAP_TOL = 34; // rayon du doigt (px CSS) autour de la silhouette projetée
 const COL = { move: 0xf3e2c0, talk: 0x8ec8ff, attack: 0xff5a3a, butcher: 0xd08a5a, pickup: 0x9be07a, chest: 0xf0c060, door: 0xf0c060, rest: 0xffa040, no: 0x9a8a78 };
-const OBJ = { drop: ['pickup', 1.0], chest: ['chest', 1.1], door_wood: ['door', 2.6], campfire: ['rest', 0.9] };
+const OBJ = { drop: ['pickup', 1.0], chest: ['chest', 1.1], door_wood: ['door', 2.6], campfire: ['rest', 0.9], grave: ['grave', 1.0] };
 const _v = new THREE.Vector3(), _a = new THREE.Vector3(), _b = new THREE.Vector3();
 const cheb = (ax, ay, bx, by) => Math.max(Math.abs(ax - bx), Math.abs(ay - by));
 const isAdult = (n) => (n.ageLife & 7) >= 2;
@@ -111,7 +111,7 @@ function queue(app, it, x, y) { app.tapAct = { it, x, y, t: 12 }; app.move = { x
 
 // Point d'entrée du tap sur le canvas (main).
 export function handleTap(app, ev) {
-  if (consumeDrag(app.ctx)) return; // glissement caméra, pas un tap
+  if (consumeDrag(app.ctx) || performance.now() - (app.pressAt || 0) < 700 || (app.anat && app.anat.root)) return; // glissement caméra, ou appui long qui vient d'ouvrir la silhouette (ui_anatomy.js)
   const s = app.state, hud = app.hud, L = app.tapLast;
   let pk = pickAt(app, ev.clientX, ev.clientY); if (!pk) return;
   if (app.squadPick && squadTap(app, pk)) { mark(app, pk, pk.kind === 'npc' ? 'attack' : 'move'); return; } // ordre d'escouade en attente de cible
@@ -133,8 +133,7 @@ export function handleTap(app, ev) {
     if (target >= 0 && (getNpc(s, target, N).ageLife & 7) >= 2) {
       aggress(s, target); if (!s.combat) enterCombat(s, s.playerIdx);
       if (/range|sight/.test(previewAction(s, s.playerIdx, { kind: 'attack', targetIdx: target, part: 0 }).reason)) { combatApproach(app, target); return; } // pas au contact : on s'approche d'abord
-      showAnatomyWheel(hud, [0, 1, 2, 3, 4, 5].map((part) => previewAction(s, s.playerIdx, { kind: 'attack', targetIdx: target, part })),
-        (part) => combatDo(app, { kind: 'attack', targetIdx: target, part }));
+      combatDo(app, { kind: 'attack', targetIdx: target, part: 0 }); // 2e tap = confirmer (torse) ; viser un membre : appui long (ui_anatomy.js)
     } else if (s.combat) combatMoveTo(app, pk.x, pk.y);
     else app.move = { x: pk.x, y: pk.y };
   });

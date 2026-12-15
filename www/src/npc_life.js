@@ -7,12 +7,12 @@ import { ANIM_HOOKS } from './anim_blend.js';
 import { npcActivity } from './npc_routine.js';
 import { pickBark, createBarks, showBark, stepBarks } from './npc_barks.js';
 import { moodOf } from './needs.js';
-import { opinionOf, toneOf, bondOf, greetGift } from './npc_bonds.js';
+import { opinionOf, toneOf, bondOf, greetGift } from './npc_bonds.js'; import { toneFor } from './repute.js';
 import { applyLifeAnim, openFacing } from './life_anim.js';
 
 const FL = MATH_CAPS.FLAGS, N = {}, CM = MATH_CAPS.CELL_M;
 const WORK = { smith: 'forge_hammer', farmer: 'work_homemaker', guard: 'guard', merchant: 'talk', beggar: 'sit_ground', priest: 'talk', hunter: 'crouch' };
-const GAZE_M = 7, FACE_M = 3.2, BARK_M = 4.5, HUMANS = [6, 10, 14]; // humains riggés dessinés au plus par Tier (bas / moyen / haut)
+const GAZE_M = 7, FACE_M = 3.2, BARK_M = 4.5, FAR2 = 60 * 60, byD2 = (a, b) => a.d2 - b.d2, HUMANS = [6, 10, 14]; // humains riggés dessinés au plus par Tier (bas / moyen / haut)
 const wrap = (a) => Math.atan2(Math.sin(a), Math.cos(a));
 
 // Clip voulu à l'arrêt pour une activité de routine (null : idle de rôle par défaut).
@@ -63,7 +63,7 @@ function bark(ctx, L, s, i, n, u, mesh, a, hostile) {
   const h = hash2D(i, (s.tick / 7) | 0, s.seed) >>> 0;
   const gift = !hostile && (!a || a.act !== 'sleep') ? greetGift(s, i) : null; // un habitant reconnaissant glisse de quoi manger (1 / jour)
   if (gift && ctx.onGift) ctx.onGift(gift);
-  const text = gift ? pickBark.alarm('gift', h) : pickBark({ role: u.role, act: a ? a.act : '', hour: s.minute / 60, weather: s.weather | 0, hostile, h, mood: moodOf(n), tone: toneOf(opinionOf(s, i)) });
+  const text = gift ? pickBark.alarm('gift', h) : pickBark({ role: u.role, act: a ? a.act : '', hour: s.minute / 60, weather: s.weather | 0, hostile, h, mood: moodOf(n), tone: toneFor(s, i, toneOf(opinionOf(s, i))) });
   showBark(L.b, mesh, text, hostile);
   if (!a || a.act !== 'sleep') u.talkT = 2.4;
   L.gap = 2.5;
@@ -92,9 +92,11 @@ export function updateNpcLife(ctx, s, p, dt) {
   const px = p.gridX * CM, pz = p.gridY * CM, hr = s.minute / 60, night = hr >= 20.5 || hr < 6;
   for (let i = 0; i < s.npcCount; i++) {
     if (i === s.playerIdx) continue;
-    const n = getNpc(s, i, N), mesh = ctx.entityMeshes.get(n.entityId);
+    const mesh = ctx.entityMeshes.get(s.dv.getUint32(i * 64, true));
     if (!mesh) continue;
     const u = mesh.userData, dx = px - mesh.position.x, dz = pz - mesh.position.z, d2 = dx * dx + dz * dz;
+    if (d2 > FAR2 && !mesh.visible) { const far = !!(s.rt && s.rt[i] && s.rt[i].in && !(s.dv.getUint32(i * 64 + 32, true) & FL.COMBAT)); u.hide = far; u.inT = far ? 1 : 0; if (!far) u.out = true; u.near = false; continue; } // loin et hors champ : rien à animer
+    const n = getNpc(s, i, N);
     const ins = !!(s.rt && s.rt[i] && s.rt[i].in && !(n.bitFlags & FL.COMBAT)); // rentré chez lui : il franchit le seuil (0,7 s) puis disparaît (render3d)
     u.inT = ins ? (u.inT || 0) + dt : 0; u.hide = ins && (!u.out || u.inT > 0.7) && !(ctx.roomShow && ctx.roomShow(n.gridX, n.gridY, u)); // sauf dans la maison ouverte (gfx_interior)
     if (!ins) u.out = true;
@@ -124,7 +126,7 @@ export function updateNpcLife(ctx, s, p, dt) {
     u.near = near;
   }
   const K = HUMANS[ctx.tier | 0] ?? 14; // iPhone : au-delà des K plus proches (place du bourg à la veillée), les humains ne sont pas dessinés
-  if (L.hum.length > K) { L.hum.sort((a, b) => a.d2 - b.d2); for (let j = K; j < L.hum.length; j++) L.hum[j].hide = true; }
+  if (L.hum.length > K) { L.hum.sort(byD2); for (let j = K; j < L.hum.length; j++) L.hum[j].hide = true; }
   if (!s.combat) chatter(ctx, L, s, px, pz);
   stepBarks(L.b, dt);
 }

@@ -1,0 +1,22 @@
+/* ── Combat anatomique (ui_anatomy.js, combat_fx.js, ui_combat.js) : silhouette à cinq zones, choix de lancer, réaction, vent ── */
+.anat { position: fixed; inset: 0; z-index: 36; pointer-events: auto; background: radial-gradient(circle at 50% 50%, rgba(8,6,5,.18), rgba(8,6,5,.5)); animation: anatIn .12s ease-out; }
+@keyframes anatIn { from { opacity: 0; } to { opacity: 1; } }
+.anat-box { position: absolute; left: 0; top: 0; width: 318px; height: 232px; display: grid; grid-template-columns: 1fr 1fr 1fr; grid-template-rows: 1fr 1fr 1fr; gap: 6px;
+  grid-template-areas: ". head ." "arml torso armr" ". legs ."; padding: 6px; border-radius: 14px; background: rgba(10,8,6,.9); border: 1px solid var(--gold, #c8a45a); box-shadow: 0 6px 24px rgba(0,0,0,.7); }
+.anat-z { min-height: 0; min-width: 0; padding: 4px 5px; border-radius: 10px; border: 1px solid #5a4630; background: linear-gradient(#2a2018, #17110c); color: #e8dcc4; font: 11px/1.2 Georgia, serif;
+  display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 1px; text-align: center; touch-action: manipulation; }
+.anat-z b { font-size: 12.5px; color: var(--gold-hi, #f0d28a); font-weight: bold; } .anat-z span { font-size: 12px; } .anat-z small { font-size: 9.5px; line-height: 1.15; color: #ffb08a; }
+.anat-z:active { background: linear-gradient(#5a3a1c, #2a2018); border-color: var(--gold-hi, #f0d28a); transform: scale(.97); }
+.anat-z.off { opacity: .45; } .anat-z.off small { display: none; }
+.z-head { grid-area: head; border-radius: 26px 26px 12px 12px; } .z-torso { grid-area: torso; border-color: var(--gold, #c8a45a); } .z-arml { grid-area: arml; border-radius: 22px 10px 10px 22px; }
+.z-armr { grid-area: armr; border-radius: 10px 22px 22px 10px; } .z-legs { grid-area: legs; border-radius: 10px 10px 22px 22px; }
+.anat-ap { position: absolute; right: 10px; top: 8px; font: bold 12px Georgia, serif; color: var(--gold-hi, #f0d28a); font-style: normal; }
+.anat-box.lob { width: auto; height: 76px; display: flex; gap: 6px; } .anat-box.lob .anat-z { width: 78px; height: 62px; } .anat-box.lob .anat-z b { font-size: 13px; }
+/* réaction de chaque combattant dans la barre d'initiative : prête, aux aguets, en parade, dépensée ; combattant à terre */
+.cbt-chip { position: relative; } .cbt-chip .rx { position: absolute; right: -3px; top: -4px; width: 9px; height: 9px; border-radius: 50%; border: 1px solid #1a140e; background: #6a5a44; text-decoration: none; }
+.cbt-chip .rx.r1 { background: #e8dcc4; } .cbt-chip .rx.r2 { background: #ffb347; box-shadow: 0 0 6px #ffb347; } .cbt-chip .rx.r3 { background: #6fb0e8; box-shadow: 0 0 6px #6fb0e8; } .cbt-chip .rx.r0 { background: transparent; border-color: #6a5a44; }
+.cbt-chip.down { opacity: .85; border-style: dashed; animation: cbtDown 1s ease-in-out infinite alternate; } .cbt-chip.down b { color: #ff8a70; }
+@keyframes cbtDown { from { box-shadow: 0 0 0 rgba(216,67,44,0); } to { box-shadow: 0 0 10px rgba(216,67,44,.8); } }
+.cbt-wind { position: absolute; top: calc(var(--pad-t, 0px) + 112px); left: 50%; transform: translateX(-50%); padding: 2px 10px; border-radius: 10px; background: rgba(8,6,5,.66); color: #cfd8e4; font: 11px Georgia, serif; opacity: 0; transition: opacity .3s; pointer-events: none; white-space: nowrap; }
+.cbt-wind.on { opacity: 1; } .cbt-wind i { display: inline-block; font-style: normal; color: #9ac0f0; margin-right: 4px; }
+@media (max-height: 380px) { .anat-box { transform-origin: 0 0; } }

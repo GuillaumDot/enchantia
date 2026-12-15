@@ -10,6 +10,7 @@ import { cookMeal } from './crafting.js';
 import { inspectSecretSite, updateFieldGuide } from './explore.js';
 import { itemInfo } from './inventory.js';
 import { campMenu, campAct, CAMP_OPTS } from './camp.js';
+import { practice, XP, yieldBonus } from './practice.js'; import { D } from './disciplines.js'; import { featMeal } from './feats.js';
 
 const N = {}, OCC = 1 << 20;
 const FR = { berries: 'baies', herb: 'herbes médicinales', mushroom: 'champignons', reed: 'roseaux', honey: 'miel', resin: 'résine', plank: 'planches',
@@ -123,22 +124,23 @@ export function useEnv(s, idx, it, opt) {
   if (o === 'cook') return { ok: false, text: 'Rien à cuire : 2 viandes, 1 poisson ou 2 blés.' };
   if (o.startsWith('cook_')) {
     const r = cookMeal(s, idx, o.slice(5));
+    if (r.ok) { practice(s, idx, D.TERRE, XP.cook); featMeal(s, idx, r.out); }
     return r.ok ? { ok: true, text: gain({ [r.out]: 1 }) + ' (cuit au feu)', clip: 'loot_chest' } : { ok: false, text: 'Il te manque des ingrédients.' };
   }
   const tool = toolFor(s, idx, o);
   if (tool === null) return { ok: false, text: `Il te faut ${TOOLS[o][1]}.`, need: TOOLS[o][1] };
   if ((o === 'chop' || o === 'gather') && kindAt(s, it.x, it.y) !== (o === 'chop' ? 'tree' : 'bush')) return { ok: false, text: 'Il n\'y a plus rien ici.' };
   if (o === 'chop') {
-    const q = /^axe_(steel|starsteel)/.test(tool) ? 4 : 3;
+    const q = (/^axe_(steel|starsteel)/.test(tool) ? 4 : 3) + yieldBonus(s, idx);
     add(e, 'plank', q); fell(s, it.x, it.y, 'tree');
     setNpc(s, idx, { fatigue: Math.min(255, n.fatigue + 10) });
     return { ok: true, text: gain({ plank: q }) + ' — l\'arbre est abattu', clip: 'forge_hammer', loot: { plank: q } };
   }
   if (o === 'gather') {
-    const b = sampleBiome(s.seed, it.x, it.y).b | 0, h = hash2D(it.x, it.y, s.seed ^ s.day), [k, q, herb] = GATHER[b % GATHER.length][h & 1];
-    add(e, k, q); fell(s, it.x, it.y, 'bush');
-    const g = updateFieldGuide(s, 'herb', herb), extra = g.isNew ? ` — Herbier : ${HERB_FR[herb]} !` : '';
-    return { ok: true, text: gain({ [k]: q }) + extra, clip: 'loot_chest', loot: { [k]: q } };
+    const b = sampleBiome(s.seed, it.x, it.y).b | 0, h = hash2D(it.x, it.y, s.seed ^ s.day), [k, q0, herb] = GATHER[b % GATHER.length][h & 1], q = q0 + yieldBonus(s, idx);
+    add(e, k, q); add(e, herb, 1); fell(s, it.x, it.y, 'bush'); // l'herbe de l'herbier est enfin cueillie pour de bon (alchimie)
+    const g = updateFieldGuide(s, 'herb', herb), extra = g.isNew ? ` — Herbier : ${HERB_FR[herb]} !` : `, 1 ${HERB_FR[herb].toLowerCase()}`;
+    return { ok: true, text: gain({ [k]: q }) + extra, clip: 'loot_chest', loot: { [k]: q, [herb]: 1 } };
   }
   if (o === 'drink') {
     setNpc(s, idx, { thirst: Math.max(0, n.thirst - 120) });
@@ -147,6 +149,7 @@ export function useEnv(s, idx, it, opt) {
   if (o === 'fish') {
     const r = fishAction(s, idx, it.x, it.y, 'line');
     setNpc(s, idx, { fatigue: Math.min(255, n.fatigue + 4) });
+    if (r.ok && r.fish) practice(s, idx, D.TERRE, XP.fish);
     return r.ok && r.fish ? { ok: true, text: gain({ fish: 1 }), clip: 'loot_chest', loot: { fish: 1 } } : { ok: false, text: r.reason === 'not_water' ? 'Pas d\'eau ici.' : 'Rien n\'a mordu…' };
   }
   if (o === 'mine') {

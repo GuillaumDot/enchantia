@@ -1,6 +1,6 @@
 // www/src/grid.js — GridCell4B 32 bits, Chunk LRU 16/36, Seed-Delta, éléments, clairance.
 // Bits : 0-3 Surface | 4-6 Element | 7-9 MoistSnow | 10-11 Cover | 12-13 Height | 14-16 Light
-//        17-19 NoiseSmell | 20-23 Flags (20 Occ, 21 Interact, 22 Route, 23 Interior) | 24-31 Duration/StructIdx
+//        17-19 NoiseSmell (eau : 1 = gèle l'hiver) | 20-23 Flags (20 Occ, 21 Interact, 22 Route, 23 Interior) | 24-31 Duration/StructIdx
 import { hash2D } from './state.js';
 import { sampleBiome, treeChance, BIOME } from './biome.js';
 import { townCell, TC } from './settlement.js';
@@ -47,7 +47,7 @@ function genCell(seed, x, y) {
     else if (bi === BIOME.ALPINE) surf = b.r > 0.42 ? SURF.SNOW : u < 0.08 ? SURF.ORE : SURF.ROCK; // névés entre les dalles nues
     else if (bi === BIOME.HIGHLAND) surf = e > 0.82 ? (u < 0.06 ? SURF.ORE : SURF.ROCK) : b.r > 0.62 ? SURF.ROCK : SURF.DIRT;
     else if (bi === BIOME.HEATH && b.r > 0.55) surf = SURF.DIRT;
-    if (fc === FC.ASH && u < 0.7) surf = SURF.DIRT;
+    if ((fc === FC.ASH && u < 0.7) || (b.z >= 5 && surf === SURF.GRASS && u < 0.6)) surf = SURF.DIRT; // bois brûlé ; Frontière Maudite : terre de cendre
     if (surf !== SURF.ROCK && surf !== SURF.ORE && surf !== SURF.SNOW && tc !== TC.CLEAR) { // accotements des routes dégagés
       const t = fc === FC.TREE ? 1 : treeChance(b), k = (hash2D(x, y, seed ^ 0x7f1) & 0xffff) / 65536;
       if (k < t) { cover = 2; flags |= 1; }
@@ -56,11 +56,11 @@ function genCell(seed, x, y) {
   }
   if (tc && townSolid(x, y)) { flags |= 1; cover = 3; } // maison, puits, étal, tonneau… : bloque le passage (town_solid.js)
   const moist = surf === SURF.WATER ? 7 : Math.min(7, (b.m * 7 + (bi === BIOME.MARSH || bi === BIOME.BOG ? 2 : 0) + (b.w > 0.6 ? 1 : 0)) | 0);
-  return pack(surf, 0, moist, cover, h, (r >> 8) & 7, 0, flags, 0);
+  return pack(surf, 0, moist, cover, h, (r >> 8) & 7, surf === SURF.WATER && e >= 0.2 ? 1 : 0, flags, 0); // bits 17-19 : 1 = eau vive peu profonde (gèle l'hiver, climate.js), 0 = lac ou mer
 }
 
 export function createChunkCache(seed, capacity = 16) {
-  return { seed: seed >>> 0, cap: capacity >= 36 ? 36 : 16, cs: CS, map: new Map(), order: [], edits: new Map(), active: new Set(), winter: false };
+  return { seed: seed >>> 0, cap: capacity >= 36 ? 36 : 16, cs: CS, map: new Map(), order: [], edits: new Map(), active: new Set(), winter: false, sparse: null };
 }
 
 function chunk(c, cx, cy) {
@@ -82,11 +82,19 @@ function chunk(c, cx, cy) {
 const ekey = (x, y) => (((x & 0xffff) << 16) | (y & 0xffff)) >>> 0;
 
 export function getCell(c, x, y) {
-  const e = c.edits.get(ekey(x, y));
+  const k = ekey(x, y), e = c.edits.get(k);
   if (e !== undefined) return e;
   const cx = Math.floor(x / CS), cy = Math.floor(y / CS);
+  if (c.sparse && !c.map.has(((cx & 0xffff) << 16 | (cy & 0xffff)) >>> 0)) { // peuplement : une case isolée ne coûte plus un chunk entier
+    let v = c.sparse.get(k);
+    if (v === undefined) c.sparse.set(k, v = genCell(c.seed, x, y));
+    return v;
+  }
   return chunk(c, cx, cy)[(y - cy * CS) * CS + (x - cx * CS)];
 }
+// Lecture clairsemée : tant qu'elle est ouverte, une case hors des chunks en cache est calculée seule (même valeur, genCell est pure).
+// Le peuplement du monde lit ~800 cases dans ~70 chunks : 105 chunks générés (400 ms) deviennent 800 cases (3 ms).
+getCell.sparse = (c, on) => { c.sparse = on ? new Map() : null; };
 
 export function setCell(c, x, y, v) {
   v >>>= 0;

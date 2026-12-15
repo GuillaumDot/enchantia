@@ -91,7 +91,7 @@ export function craftRecipe(s, idx, id, vi = 0, times = 1) { // fabrique 1..time
   let made = 0, res = null;
   for (let t = 0; t < Math.max(1, times); t++) { res = va.make(s, idx); if (!res || !res.ok) break; made++; }
   if (!made) return { ok: false, reason: (res && res.reason) || 'materials', made: 0 };
-  if (!s.events.some((e) => e.t === 'crafted' && e.tick === s.tick)) s.events.push({ t: 'crafted', idx, out: va.out, tick: s.tick });
+  if (!s.events.some((e) => e.t === 'crafted' && e.tick === s.tick)) s.events.push({ t: 'crafted', idx, out: va.out, cat: r.cat, n: made, uid: res.item ? res.item.uid : 0, tick: s.tick }); // cat, n, uid : lus par practice.js
   const it = res.item, q = it ? ` (qualité ${it.q})` : '';
   return { ok: true, made, label: r.cat === 'weapon' || r.cat === 'armor' ? itemInfo(va.out).label : r.label, q, n: va.n * made };
 }

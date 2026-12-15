@@ -1,29 +1,36 @@
-// www/src/ui_tactics.js — Le terrain rendu utilisable au toucher pendant le combat : arc d'actions contextuel (Attaquer, Pousser,
-// Parade, Pierre, Soigner / Garrot sur soi ou un allié voisin, Utiliser, Porte), boutons grisés quand le geste est impossible, et cases
+// www/src/ui_tactics.js — Le terrain rendu utilisable au toucher pendant le combat : arc de cinq gestes au plus sous le pouce, chacun
+// choisi selon la situation (Attaquer ; Pousser ; Parade au contact, sinon Vigilance ; Lancer pierre, huile, torche ou eau ; Relever,
+// Garrot, Soigner ou Utiliser ; Porte quand il y en a une), boutons grisés quand le geste est impossible, et cases
 // atteignables peintes au sol pendant le tour du joueur (bleu : on peut y aller ; orange : au contact d'un ennemi ; vert : à couvert).
 // Une seule passe de dessin (InstancedMesh), recalcul 4 fois par seconde. Les gestes passent par la file du rythme de combat (app.cflow).
 import * as THREE from '../vendor/three.module.min.js';
 import { MATH_CAPS } from './data_world.js';
-import { WEAPON_MATRIX } from './data_gear.js';
 import { getNpc } from './state.js';
 import { getCell, getCover } from './grid.js';
 import { previewAction, resolveDoorAction } from './combat.js';
 import { reachable } from './combat_ai.js';
 import { guarding, ENV } from './combat_env.js';
+import { armOf, BODY } from './combat_body.js';
+import { reactState } from './combat_react.js';
+import { lobItems, CHEM } from './combat_chem.js';
+import { openLob } from './ui_anatomy.js';
 
 const C = MATH_CAPS, FL = C.FLAGS, P = {}, N = {}, MAXT = 96, _m = new THREE.Matrix4(), _c = new THREE.Color();
 const svg = (d) => `url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 48 48'%3E${d}%3C/svg%3E")`;
 const ICO = {
   shove: svg("%3Cpath d='M5 19h21v-9l17 14-17 14v-9H5z' fill='%23e8d2a0' stroke='%232a2018' stroke-width='2.5' stroke-linejoin='round'/%3E"),
+  watch: svg("%3Cpath d='M4 24c6-9 13-13 20-13s14 4 20 13c-6 9-13 13-20 13S10 33 4 24z' fill='%23efe6d6' stroke='%232a2018' stroke-width='2.5' stroke-linejoin='round'/%3E%3Ccircle cx='24' cy='24' r='7' fill='%238a5a30' stroke='%232a2018' stroke-width='2'/%3E%3Ccircle cx='24' cy='24' r='2.6' fill='%232a2018'/%3E"),
   throw: svg("%3Cpath d='M9 30l6-13 12-5 11 8 2 11-9 7-15-1z' fill='%23b9ac98' stroke='%232a2018' stroke-width='2.5' stroke-linejoin='round'/%3E%3Cpath d='M17 22l8-4M30 33l5-4' stroke='%23efe6d6' stroke-width='2' stroke-linecap='round'/%3E"),
   door: svg("%3Cpath d='M12 43V7h24v36z' fill='%238a5a30' stroke='%232a2018' stroke-width='2.5' stroke-linejoin='round'/%3E%3Cpath d='M17 12h14v11H17zM17 28h14v10H17z' fill='none' stroke='%235a3a1c' stroke-width='2'/%3E%3Ccircle cx='31.5' cy='26' r='2.4' fill='%23e8d2a0'/%3E")
 };
-const WHY = { range: 'Trop loin', sight: 'Un obstacle vous sépare', ap: 'Pas assez de PA', target: 'Aucune cible', stone: 'Pas de pierre ici : il faut un sol de roche, de terre ou de route', done: 'Déjà en garde' };
+const WHY = { range: 'Trop loin', sight: 'Un obstacle vous sépare', ap: 'Pas assez de PA', target: 'Aucune cible', stone: 'Pas de pierre ici : il faut un sol de roche, de terre ou de route', done: 'Déjà fait ce tour',
+  spent: 'Votre réaction est déjà partie ce tour', item: 'Rien à lancer', supplies: 'Il faut un bandage' };
+const LOB_FR = { stone: 'Pierre', oil: 'Huile', torch: 'Torche', water: 'Eau' };
 const cheb = (a, b) => Math.max(Math.abs(a.gridX - b.gridX), Math.abs(a.gridY - b.gridY));
 const toast = (app, msg) => { const t = app.hud && app.hud.toast; if (!t || !msg) return; t.textContent = msg; t.classList.add('on'); clearTimeout(app.tacT); app.tacT = setTimeout(() => t.classList.remove('on'), 2200); };
 const foe = (n, e) => !(e && (e.follow || e.tamed)) && (n.faction >= 2 || (n.bitFlags & (FL.HOSTILE | FL.BEAST)) !== 0); // jamais une recrue ni une bête apprivoisée
 
-function tac(app) { return app.tac || (app.tac = { list: [], t: 0, mesh: null, on: false, care: null, door: null, tg: -1 }); }
+function tac(app) { return app.tac || (app.tac = { list: [], t: 0, mesh: null, on: false, care: null, door: null, tg: -1, lobs: [], down: -1 }); }
 
 // Cible des gestes : l'ennemi visé au tap, sinon le plus proche.
 export function tacticTarget(app) {
@@ -48,6 +55,12 @@ function careFor(app) {
   return null;
 }
 
+function downNear(s, me, p) { // allié à terre le plus proche (combat_body) : -1 si aucun
+  const dn = s.combat.down; let best = -1, bd = 1e9; if (!dn) return -1;
+  for (const k in dn) { const n = getNpc(s, +k, N); if (!foe(n, s.ext[+k]) && cheb(n, p) < bd) { bd = cheb(n, p); best = +k; } }
+  return best;
+}
+
 function doorNear(s, p) { // porte sur une case voisine : { x, y, mode, label, ap }
   for (let dy = -1; dy <= 1; dy++) for (let dx = -1; dx <= 1; dx++) {
     const v = getCell(s.grid, p.gridX + dx, p.gridY + dy), st = (v >>> 24) && (v >> 20) & 3 ? s.structures[(v >>> 24) - 1] : null;
@@ -56,20 +69,25 @@ function doorNear(s, p) { // porte sur une case voisine : { x, y, mode, label, a
   return null;
 }
 
+const tip = (pv, dmg) => (pv && pv.hit > 0 ? Math.round(pv.hit) + ' % de toucher' + (dmg && pv.max > 0 ? `, ${pv.min} à ${pv.max} dégâts` : '') : ''); // aperçu du 1er toucher (ui_hud.pressAct)
 function refresh(app, T, mine) {
   const s = app.state, cb = s.combat, me = s.playerIdx, k = cb.slots.indexOf(me), ap = k < 0 ? 0 : cb.ap[k], p = getNpc(s, me, P), tg = (T.tg = tacticTarget(app));
-  const pv = (kind) => (tg >= 0 ? previewAction(s, me, { kind, targetIdx: tg, part: 0 }) : null), e = s.ext[me], w = WEAPON_MATRIX[e && e.gear && e.gear.weapon] || WEAPON_MATRIX.fists;
+  const pv = (kind) => (tg >= 0 ? previewAction(s, me, { kind, targetIdx: tg, part: 0 }) : null), w = armOf(s, me, p);
   const a = pv('attack'), sh = pv('shove'), th = pv('throw'), g = guarding(s, me), care = (T.care = careFor(app)), door = (T.door = doorNear(s, p));
-  T.list = [
-    { key: 'attack', label: 'Attaquer', ap: a ? a.ap || w.ap : w.ap, icon: 'ui_order_attack', off: !mine || tg < 0 },
-    { key: 'shove', label: 'Pousser', ap: ENV.shoveAp, css: ICO.shove, off: !mine || !sh || (!sh.ok && sh.reason !== 'range') },
-    { key: 'guard', label: g ? 'En garde' : 'Parade', ap: ENV.guardAp, icon: 'ui_order_guard', off: !mine || g || ap < ENV.guardAp },
-    { key: 'throw', label: 'Pierre', ap: ENV.throwAp, css: ICO.throw, off: !mine || !th || !th.ok },
-    { key: 'care', label: care && care.k === 'tourniquet' ? 'Garrot' : 'Soigner', ap: C.AP_FLOOR_ACTION, icon: care && care.k === 'tourniquet' ? 'icon_tourniquet_v2' : 'icon_heal_v2', off: !mine || !care || ap < C.AP_FLOOR_ACTION },
-    { key: 'use', label: 'Utiliser', ap: C.AP_FLOOR_ACTION, icon: 'icon_bag', off: !mine || ap < C.AP_FLOOR_ACTION }
+  const wa = previewAction(s, me, { kind: 'watch' }), rs = reactState(s, me), close = !!a && (!a.reason || a.reason === 'ap') && !w.ammo; // au contact : la parade ; sinon on guette
+  const lobs = (T.lobs = (th && th.reason !== 'stone' ? ['stone'] : []).concat(lobItems(s, me))), dn = (T.down = downNear(s, me, p));
+  const L = [
+    { key: 'attack', label: 'Attaquer', ap: a ? a.ap || w.ap : w.ap, icon: 'ui_order_attack', off: !mine || tg < 0, tip: tip(a, 1) },
+    { key: 'shove', label: 'Pousser', ap: ENV.shoveAp, css: ICO.shove, off: !mine || !sh || (!sh.ok && sh.reason !== 'range'), tip: tip(sh) },
+    close || g || rs === 2 || !wa.ok ? { key: 'guard', label: g ? 'En garde' : rs === 2 ? 'Aux aguets' : 'Parade', ap: ENV.guardAp, icon: 'ui_order_guard', off: !mine || g || rs === 2 || ap < ENV.guardAp }
+      : { key: 'watch', label: w.ammo ? 'Tir de garde' : 'Vigilance', ap: wa.ap, css: ICO.watch, off: !mine },
+    { key: 'lob', label: lobs.length === 1 ? LOB_FR[lobs[0]] : 'Lancer', ap: CHEM.lobAp, css: ICO.throw, off: !mine || tg < 0 || !lobs.length || ap < CHEM.lobAp, tip: lobs[0] === 'stone' ? tip(th, 1) : '' },
+    dn >= 0 ? { key: 'revive', label: 'Relever', ap: BODY.reviveAp, icon: 'icon_heal_v2', off: !mine }
+      : care ? { key: 'care', label: care.k === 'tourniquet' ? 'Garrot' : 'Soigner', ap: C.AP_FLOOR_ACTION, icon: care.k === 'tourniquet' ? 'icon_tourniquet_v2' : 'icon_heal_v2', off: !mine || ap < C.AP_FLOOR_ACTION }
+        : { key: 'use', label: 'Utiliser', ap: C.AP_FLOOR_ACTION, icon: 'icon_bag', off: !mine || ap < C.AP_FLOOR_ACTION }
   ];
-  if (door) T.list.push({ key: 'door', label: door.label, ap: door.ap, css: ICO.door, off: !mine || ap < door.ap });
-  return T.list;
+  if (door) { const k = L.findIndex((b, i) => i && b.off); L.splice(k > 0 ? k : 3, 1, { key: 'door', label: door.label, ap: door.ap, css: ICO.door, off: !mine || ap < door.ap }); } // jamais plus de cinq : la porte prend la place d'un geste impossible
+  return (T.list = L);
 }
 
 // Liste de l'arc d'actions en combat (main.hudView).
@@ -80,15 +98,27 @@ export function doTactic(app, key) {
   const s = app.state, cb = s.combat, F = app.cflow, T = tac(app), me = s.playerIdx; if (!cb || !F) return false;
   if (cb.slots[cb.turn] !== me) { toast(app, 'Attendez votre tour'); return false; }
   refresh(app, T, true);
-  if (key === 'guard') { const pv = previewAction(s, me, { kind: 'guard' }); if (!pv.ok) { toast(app, WHY[pv.reason]); return false; } F.todo = { kind: 'guard' }; toast(app, 'En garde jusqu\'à votre prochain tour'); return true; }
+  if (key === 'guard' || key === 'watch') { const pv = previewAction(s, me, { kind: key }); if (!pv.ok) { toast(app, WHY[pv.reason]); return false; } F.todo = { kind: key };
+    toast(app, key === 'guard' ? 'En garde : le premier coup reçu de face est amorti de moitié' : pv.ranged ? 'Vous guettez : votre flèche part sur le premier ennemi qui bouge à portée' : 'Vous guettez : le premier ennemi qui vient au contact prend un coup'); return true; }
+  if (key === 'revive') { const t = T.down, pv = t >= 0 ? previewAction(s, me, { kind: 'revive', targetIdx: t }) : null, act = { kind: 'revive', targetIdx: t }; if (!pv) return false;
+    if (pv.reason === 'range') { const n = getNpc(s, t, N); F.queue = { x: n.gridX, y: n.gridY, to: -1, near: 1, then: act }; F.t = 0; toast(app, 'Vous courez vers votre allié à terre'); return true; }
+    if (!pv.ok) { toast(app, WHY[pv.reason] || 'Impossible'); return false; } F.todo = act; toast(app, 'Vous relevez votre allié'); return true; }
+  if (key === 'lob') return T.lobs.length > 1 ? openLob(app, T.lobs.map((k) => ({ key: k, label: LOB_FR[k] })), (k) => lob(app, T, k)) : lob(app, T, T.lobs[0]);
   if (key === 'care') { const c = T.care; if (!c) { toast(app, 'Personne à panser, ou plus de bandage'); return false; } F.todo = { kind: c.k, targetIdx: c.t }; toast(app, c.t === me ? (c.k === 'heal' ? 'Vous pansez vos plaies' : 'Vous posez un garrot') : 'Vous soignez votre allié'); return true; }
   if (key === 'door') { const d = T.door; if (!d) return false; const r = resolveDoorAction(s, me, d.x, d.y, d.mode); toast(app, !r.ok ? (r.reason === 'ap' ? WHY.ap : 'Impossible') : r.broken ? 'La porte cède' : r.open ? 'Porte ouverte' : 'Porte fermée : elle barre le passage'); if (r.ok && app.ctx) app.ctx.needsResync = true; return r.ok; }
-  if (key !== 'shove' && key !== 'throw') return false;
+  if (key !== 'shove') return false;
   const tg = T.tg; if (tg < 0) { toast(app, WHY.target); return false; }
   const pv = previewAction(s, me, { kind: key, targetIdx: tg }), act = { kind: key, targetIdx: tg };
   if (key === 'shove' && pv.reason === 'range') { const t = getNpc(s, tg, N); F.queue = { x: t.gridX, y: t.gridY, to: tg, then: act }; F.t = 0; toast(app, 'Vous venez au contact'); return true; }
   if (!pv.ok) { toast(app, WHY[pv.reason] || 'Impossible'); return false; }
   F.todo = act; return true;
+}
+
+function lob(app, T, item) { // pierre sur l'ennemi visé ; huile, torche, eau sur sa case
+  const s = app.state, me = s.playerIdx, tg = T.tg, act = item === 'stone' ? { kind: 'throw', targetIdx: tg } : { kind: 'lob', item, targetIdx: tg };
+  if (!item || tg < 0) { toast(app, item ? WHY.target : WHY.item); return false; }
+  const pv = previewAction(s, me, act); if (!pv.ok) { toast(app, pv.reason === 'range' ? `Trop loin : ${CHEM.lobR} cases au plus` : WHY[pv.reason] || 'Impossible'); return false; }
+  app.cflow.todo = act; toast(app, item === 'oil' ? 'Huile répandue : on y glisse, et elle s\'embrase au premier brandon' : item === 'torch' ? (pv.notes[0] || 'Le brandon vole') : item === 'water' ? 'L\'eau noie le feu : un mur de vapeur' : ''); return true;
 }
 
 function build(app, T) {

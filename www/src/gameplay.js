@@ -8,12 +8,14 @@ import { enterCombat, previewAction, execAction, butcherCarcass } from './combat
 import { getHeraldRumors } from './life.js';
 import { showAnatomyWheel } from './ui_hud.js';
 import { findWorldObject, useWorldObject } from './interact.js';
+import { findWorldAction, useWorld } from './interact_world.js';
 import { findEnvAction, useEnv, fireMenu } from './interact_env.js';
-import { findBeastAction, useBeast } from './interact_beast.js';
+import { findBeastAction, useBeast } from './interact_beast.js'; import { butcherYield } from './practice.js';
 import { findSignpost, useSignpost } from './signpost.js';
 import { findRoomAction, useRoom } from './room_use.js';
 import { stepThreats, isThreat, SIGHT as TH_SIGHT, detectionRadius as thRadius } from './threat.js';
 import { aggress } from './relations.js';
+import { restSpot } from './rest.js'; import { sleepAt } from './camp.js';
 
 const FL = MATH_CAPS.FLAGS, N = {}, P = {};
 const LINES = ['Halte, étranger. On ne traîne pas ici après la brune.', 'Tu cherches du travail ? Le bailli paie mal, mais il paie.',
@@ -27,8 +29,8 @@ export function detectionRadius(s, posture = 0, sprint = false) { return thRadiu
 // Jauge d'alerte 0..1 (œil). Délègue à threat.js : la menace s'annonce (« ? », « ! », cri), approche, puis engage au contact.
 // Retourne { alert, combat, by, ev } ; combat = true quand l'ennemi annoncé vient d'engager.
 export function stepAwareness(s, st, dt, sprint = false) {
-  const pz = getNpc(s, s.playerIdx, P); // région Z1-Z4 = position (anneaux de biome.js) ; Z5 reste réservée au Pont
-  if (s.grid && pz.zone < 5) { const z = zoneAt(s.grid.seed, pz.gridX, pz.gridY, pz.zone); if (z !== pz.zone) setNpc(s, s.playerIdx, { zone: z }); }
+  const pz = getNpc(s, s.playerIdx, P); // région Z1-Z5 = position (anneaux de biome.js, Z5 = Frontière Maudite) ; s.pvp : île du Pont, zone figée
+  if (s.grid && !s.pvp) { const z = zoneAt(s.grid.seed, pz.gridX, pz.gridY, pz.zone); if (z !== pz.zone) setNpc(s, s.playerIdx, { zone: z }); }
   return stepThreats(s, st, dt, sprint);
 }
 
@@ -45,6 +47,7 @@ export function findInteraction(s) {
     const r = f & FL.CARCASS ? 1 : !(f & FL.ALIVE) ? 9 : isThreat(n, s, i) ? 0 : f & FL.CIVIL || (s.ext[i] && s.ext[i].follow && !(f & FL.BEAST)) ? 2 : 9;
     if (r < rank || (r === rank && d < pd)) { rank = r; pd = d; pick = { kind: ['attack', 'butcher', 'talk'][r], idx: i, label: ['Attaquer', 'Dépecer', 'Parler'][r], dist: d }; }
   }
+  const wa = findWorldAction(s, p); if (wa && wa.urgent) return wa; // maison en feu : le seau d'abord (interact_world.js)
   const b = findBeastAction(s, p); // viande pour une bête menaçante : apprivoiser/amadouer passe avant l'attaque
   if (b && b.sub === 'feed' && (rank !== 0 || pick.idx === b.idx)) return b;
   const w = rank > 0 ? findWorldObject(s, p) : null; // menace > objet (coffre, porte, butin, feu) le plus proche > PNJ à parler
@@ -53,7 +56,7 @@ export function findInteraction(s) {
   const ra = rank > 0 ? findRoomAction(s, p) : null; // porte sur le seuil ; meuble utile, sauf si un habitant éveillé est à portée de voix
   if (ra && (ra.sub === 'door' || !pick || getNpc(s, pick.idx, N).bitFlags & FL.ASLEEP)) return ra;
   if (pick) return pick;
-  return b || findSignpost(s, p) || findEnvAction(s, p); // compagnon / cerf à observer > panneau à lire > ressource (arbre, buisson, eau, roche)
+  return b || restSpot(s, p) || findSignpost(s, p) || wa || findEnvAction(s, p); // compagnon / cerf à observer > couché : dormir là (rest.js) > panneau à lire > attelage, glace, feu (interact_world.js) > ressource (arbre, buisson, eau, roche)
 }
 
 const lootText = (o) => useWorldObject.lootText(o);
@@ -70,15 +73,17 @@ export function interact(s, hud, it) {
       (part) => (!s.combat || s.combat.slots[s.combat.turn] === s.playerIdx) && execAction(s, s.playerIdx, { kind: 'attack', targetIdx: t, part }));
     return '';
   }
+  if (it.kind === 'nap') return sleepAt(s, s.playerIdx, null, it.opt === 'doze' ? 60 : undefined).text; // à la belle étoile (rest.js)
   if (it.kind === 'rest') return useEnv(s, s.playerIdx, it, it.opt || 'rest').text; // feu : dormir, sauvegarder, cuisiner, ramasser (camp.js)
-  if (it.kind === 'door' || it.kind === 'chest' || it.kind === 'pickup' || it.kind === 'rest') return useWorldObject(s, s.playerIdx, it).text;
+  if (it.kind === 'door' || it.kind === 'chest' || it.kind === 'pickup' || it.kind === 'rest' || it.kind === 'grave') return useWorldObject(s, s.playerIdx, it).text;
   if (it.kind === 'room') return useRoom(s, s.playerIdx, it, it.opt).text;
   if (it.kind === 'sign') return useSignpost(s, it, it.opt).text; // panneau : destination -> objectif (signpost.js)
   if (it.kind === 'env') return useEnv(s, s.playerIdx, it, it.opt).text;
+  if (it.kind === 'world') return useWorld(s, s.playerIdx, it, it.opt).text; // seau, épave, attelage, traces, maison vide
   if (it.kind === 'beast' && it.opt === 'attack') return interact(s, hud, { kind: 'attack', idx: it.idx });
   if (it.kind === 'beast') return useBeast(s, s.playerIdx, it, it.opt).text;
   if (it.kind === 'butcher' && useEnv.toolFor(s, s.playerIdx, 'skin') === null) return 'Il te faut un couteau pour dépecer.';
-  if (it.kind === 'butcher') { const r = butcherCarcass(s, s.playerIdx, it.idx); return r.ok ? 'Butin : ' + lootText(r.loot) : 'Rien à prélever.'; }
+  if (it.kind === 'butcher') { const r = butcherCarcass(s, s.playerIdx, it.idx); if (r.ok) butcherYield(s, s.playerIdx, it.idx, r.loot); return r.ok ? 'Butin : ' + lootText(r.loot) : 'Rien à prélever.'; }
   const h = hash2D(it.idx, s.day, s.seed), rum = (h & 1) ? safeRumor(s) : null;
   return '« ' + (rum || LINES[(h >>> 1) % LINES.length]) + ' »';
 }

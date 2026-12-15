@@ -9,6 +9,7 @@ import { feedThreatFx, stepThreatFx } from './threat_fx.js'; import { stepQuestF
 import { pathTo, swapAfterStep } from './collide.js';
 import { makeWay } from './crowd.js';
 import { bumpDoor } from './doors.js'; import { stepInteriorFx } from './gfx_interior.js';
+import { paceOf, stagger } from './body.js';
 
 const N = {}, DEAD = 0.18, RUN = 0.86, R_PX = 52; // zone morte, seuil de course, rayon du stick (px)
 const STEP_S = [1.0, 1.6, 2.4], RUN_S = 0.5, CELL = 2; // s par case (2 m) : debout 2 m/s (cycle walk 1,0 s), accroupi, couché ; course 4 m/s
@@ -123,11 +124,12 @@ export function stepMoveInput(app, dt) {
   if (tap && p.gridX === tap.x && p.gridY === tap.y) app.move = null;
   if (s.combat || !(p.bitFlags & 1) || (v.m < DEAD && !app.move)) { J.walking = false; J.dir = null; return; }
   if (v.m >= DEAD) app.move = null; // le stick annule le trajet au tap
-  const tired = p.fatigue > 225, post = p.posture % 3;
-  J.sprint = !tap && v.run && !tired && post === 0;
+  const tired = p.fatigue > 225, post = p.posture % 3, pace = paceOf(p); // charge, froid, faim, maladie : le corps décide de l'allure (body.js)
+  if (pace.stop) { if (s.tick - (J.pin | 0) > 50) { J.pin = s.tick; s.events.push({ t: 'body', idx: s.playerIdx, k: 'pinned', tick: s.tick }); } app.move = null; J.walking = false; return; }
+  J.sprint = !tap && v.run && !tired && post === 0 && pace.run;
   if (J.zone) J.zone.classList.toggle('run', J.sprint);
   const amp = tap ? 1 : Math.min(1, 0.6 + (v.m - DEAD) / (RUN - DEAD) * 0.4); // stick à mi-course : marche lente
-  const stepS = (J.sprint ? RUN_S : STEP_S[post] * (tired ? 1.25 : 1)) / amp;
+  const stepS = (J.sprint ? RUN_S : STEP_S[post] * (tired ? 1.25 : 1) * pace.k) / amp;
   u.vmax = CELL / stepS; // loco.js : vitesse de croisière du mesh = vitesse de la simulation
   const c3 = app.ctx || {}, rotA = c3.rotA !== undefined ? c3.rotA : (c3.rot | 0) * Math.PI / 2 + Math.PI / 4; // caméra libre (ctx.rotA) ou quarts de tour
   let d = tap ? tapDir(J, s, p, tap) : stickToGrid(v.x, v.y, rotA);
@@ -141,7 +143,8 @@ export function stepMoveInput(app, dt) {
   const lead = Math.max(0.35, (u.vmax * u.vmax) / 22 + 0.25), rev = J.dir && d.dx === -J.dir.dx && d.dy === -J.dir.dy;
   if (mesh ? !(lag <= lead || rev || (turned && lag < 1) || J.acc >= stepS * 3) : J.acc < stepS) return;
   if (!mesh || J.acc >= stepS) J.acc = Math.min(J.acc - stepS, stepS); else J.acc = 0;
-  let r = dispatchIntent(s, { type: 'move', idx: s.playerIdx, dx: d.dx, dy: d.dy }), ok = r && r.t !== 'reject';
+  const sw = stagger(s, s.playerIdx, p, d.dx, d.dy); // ivre : un pas sur trois part de travers
+  let r = dispatchIntent(s, { type: 'move', idx: s.playerIdx, dx: sw[0], dy: sw[1] }), ok = r && r.t !== 'reject';
   if (!ok && d.dx && d.dy) ok = (r = dispatchIntent(s, { type: 'move', idx: s.playerIdx, dx: d.dx, dy: 0 })) && r.t !== 'reject'; // glisse sur l'obstacle
   if (!ok && d.dx && d.dy) ok = (r = dispatchIntent(s, { type: 'move', idx: s.playerIdx, dx: 0, dy: d.dy })) && r.t !== 'reject';
   if (!ok && bumpDoor(s, s.playerIdx, d.dx, d.dy)) { J.acc = stepS * 0.6; return; } // porte poussée : elle s'ouvre, on entre au pas suivant

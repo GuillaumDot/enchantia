@@ -1,4 +1,5 @@
 // www/src/audio.js — Web Audio natif : bus Master/Ambiance/SFX/UI/Music, spatialisation 3D, anti-répétition 4 variantes, musique adaptative en stems.
+import { macroSource } from './audio_macro.js';
 import { unlockAudio } from './native_bridge.js';
 import { getCell } from './grid.js';
 import { setFxHooks } from './fx_router.js';
@@ -161,6 +162,14 @@ function playerPulse(s, dt) { // 4 Hz : zone courante (ambiance) + battement de 
   if (p.hp > 0 && p.hp < p.maxHp * 0.25 && A.hb <= 0) { playUi('ui_heartbeat_low'); A.hb = 0.9; }
 }
 
+function face(yaw) { // l'oreille suit le regard de la caméra : ce qui est à droite de l'écran sonne à droite
+  const l = A.ctx && A.ctx.listener; if (!l || A.yaw === yaw) return; A.yaw = yaw;
+  const fx = -Math.sin(yaw), fz = -Math.cos(yaw);
+  if (l.forwardX) { l.forwardX.value = fx; l.forwardY.value = 0; l.forwardZ.value = fz; l.upX.value = 0; l.upY.value = 1; l.upZ.value = 0; } else if (l.setOrientation) l.setOrientation(fx, 0, fz, 0, 1, 0);
+}
+// Son du jeu coupé dans les Réglages : le moteur s'endort, la musique du téléphone continue seule (session « ambient », native_bridge).
+unlock.sound = (on) => { const c = A.ctx; if (c) (on ? c.resume() : c.suspend()).catch(() => {}); return !!on; };
+
 export function updateListener(x, y, z, weather, winter, dt) { // appelé chaque frame (0 allocation)
   const c = A.ctx; if (!c) return;
   const l = c.listener; A.lx = x; A.lz = z;
@@ -182,6 +191,7 @@ export function wireGameAudio(app) { // branche fx_router, anim (pas), toits (mu
   ctx.onIndoor = setIndoorMuffle;
   if (ctx.phys) ctx.phys.onImpact = (kind, x, y, z) => playAt(kind <= 1 ? 'arrow_impact' : 'wood_shatter', x, y, z);
   wireAudioFx(app, A, API); wireSoundEvents(app, A, API);
-  ctx.onAudioFrame = (s, dt, gx, gz) => { updateListener(gx, 0, gz, s.weather, s.season, dt); playerPulse(s, dt); };
+  A.macro = (key, x, z, o) => macroSource(app.state, key, x, z, o); // cloches, loups, grondements : vraies sources lointaines
+  ctx.onAudioFrame = (s, dt, gx, gz) => { updateListener(gx, 0, gz, s.weather, s.season, dt); face(ctx.rotA || 0); playerPulse(s, dt); };
   return A;
 }

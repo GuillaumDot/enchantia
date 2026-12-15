@@ -1,0 +1,102 @@
+// www/src/sim_core.js — Cœur headless : l'ordre exact d'un pas de simulation, d'un nouveau jour et du peuplement d'un monde neuf.
+// Frontière hexagonale : ce fichier et tout ce qu'il importe ignorent Three.js, le DOM et l'audio (test.html le vérifie sur la
+// fermeture complète des imports). main.js, les tests et scripts/soak.mjs exécutent donc le même code : changer de moteur 3D ne
+// touche à aucune règle. Entrée = état + intentions ; sortie = état + file d'événements (state.drainSimEvents).
+import { MATH_CAPS } from './data_world.js';
+import { getNpc } from './state.js';
+import { getCell } from './grid.js';
+import { startLife } from './hero_start.js';
+import { populateTowns } from './town_life.js';
+import { populateWild } from './wild_life.js';
+import { populateHerds } from './herd.js';
+import { stepClockAndWeather, stepAmbientLife, stepDemography, stepEvents, stepCoinValve, stepCorpseCleanup } from './life.js';
+import { stepNeeds } from './needs.js';
+import { stepVitals } from './rest.js';
+import { installSociety, feedSociety, stepSociety, stepSocietyDay } from './society.js';
+import { installProgress } from './practice.js';
+import { installWorld, stepWorld } from './world_tick.js';
+import { featDay } from './feats.js';
+import { stepEcoHunt } from './eco_hunt.js';
+import { stepReactions } from './npc_react.js';
+import { stepNpcRoutines } from './npc_routine.js';
+import { stepCompanions } from './interact_beast.js';
+import { stepDayEcology, stepSpoilage, stepAging } from './ecology.js';
+import { stepDomains } from './domain.js';
+import { stepLocations } from './locations.js';
+import { stepChildrenGrowth } from './family.js';
+import { stepBondsDay } from './npc_bonds.js';
+import { useEnv } from './interact_env.js';
+import { healBodies } from './combat_body.js';
+import { chemStep } from './combat_chem.js';
+
+const FL = MATH_CAPS.FLAGS, N = {};
+export const SIM = Object.freeze({ TICK_S: 0.1, TICKS_PER_MIN: 10, TICKS_PER_DAY: 14400, NPC_MAX: 600, SAVE_MAX: 90000 });
+
+// Monde neuf : le héros d'abord (son départ décide de l'écart des meutes), puis bourgs, nature, bétail. À appeler après installCollide.
+export function populateWorld(s, hero) {
+  getCell.sparse(s.grid, true); // l'île se peuple sans générer un seul chunk entier (grid.js)
+  const p = startLife(s, hero), sp = s.start; // vagabond : strict minimum, départ tiré par la graine en zone 1 (hero_start.js)
+  populateTowns(s); // habitants des villes, villages et hameaux (settlement.js)
+  populateWild(s, sp.x, sp.y); // meutes, hardes, ours, camps de brigands et de chasseurs (wild_life.js)
+  populateHerds(s, sp.x, sp.y); // bétail des fermes + repaire du wyrm (herd.js)
+  getCell.sparse(s.grid, false);
+  return p;
+}
+
+// Branche sur l'état les règles qui s'y accrochent (monde neuf ou rechargé) : geôle, écoutes des événements (pratique, renommée).
+// Après installCollide et le peuplement ; sans effet la deuxième fois. simTick l'appelle de lui-même si on l'a oublié.
+export function installSim(s) {
+  if (s.simOn) return s;
+  installSociety(s);
+  installProgress(s); // la pratique écoute les événements du cœur (s.taps, practice.js)
+  if (!s.taps.includes(feedSociety)) s.taps.push(feedSociety); // les actes du héros, vus ou non : même écoute (society.js), donc aussi sous Node
+  installWorld(s); // monde vivant : climat, stocks des bourgs, attelages (world_tick.js)
+  s.simOn = true;
+  return s;
+}
+
+// Passage à un nouveau jour (minuit, ou nuit dormie au feu de camp) : écologie, péremption, âges, fiefs, lieux, démographie, crises.
+export function simDay(s) {
+  stepDayEcology(s); stepSpoilage(s); stepAging(s); stepDomains(s); stepLocations(s); stepDemography(s);
+  stepEvents(s); stepCoinValve(s); stepCorpseCleanup(s); stepChildrenGrowth(s); useEnv.regrow(s); stepBondsDay(s); stepSocietyDay(s); populateHerds.breed(s);
+  healBodies(s); featDay(s); // os ressoudés (combat_body.js) ; exploits du jour (feats.js)
+  return s.day;
+}
+
+// Un pas de 100 ms (1 minute de jeu = 10 pas). Retourne 0 (rien), 1 (nouvelle minute) ou 2 (nouveau jour, simDay déjà appliqué).
+export function simTick(s) {
+  if (!s.simOn) installSim(s);
+  s.tick++;
+  const clk = stepClockAndWeather.tick(s); // 1 min de jeu = 1 s réelle
+  if (clk === 2) simDay(s);
+  if (clk && s.minute % 10 === 0) stepAmbientLife(s, 10);
+  stepNeeds.clock(s, clk); stepVitals(s, clk); // besoins des habitants (needs.js) ; loi du corps pour tous, héros compris (body.js, rest.js)
+  stepSociety(s, clk); stepWorld(s, clk); stepReactions(s); stepEcoHunt(s); stepNpcRoutines(s); stepCompanions(s); // réactions au danger, chasse et fuite des bêtes, routines PNJ, compagnons
+  if (clk && !s.combat) chemStep(s); // huile, feu, vapeur, sang : le sol vit et s'efface (combat_chem.js ; en combat, un pas par tour de table)
+  return clk;
+}
+
+// Empreinte de l'état chaud (FNV-1a sur les 64 octets de chaque PNJ + horloge) : deux mondes de même graine doivent donner la même.
+export function worldHash(s) {
+  const u = new Uint8Array(s.npcBuf, 0, s.npcCount * 64); let h = 2166136261;
+  for (let i = 0; i < u.length; i++) { h ^= u[i]; h = Math.imul(h, 16777619); }
+  h ^= s.day * 1440 + s.minute; h = Math.imul(h, 16777619); h ^= s.npcCount; h = Math.imul(h, 16777619);
+  return h >>> 0;
+}
+
+// Invariants du monde (tests, soak) : '' si tout va bien, sinon le premier défaut trouvé. Ne modifie rien.
+export function worldCheck(s) {
+  if (!(s.npcCount > 0 && s.npcCount <= SIM.NPC_MAX)) return 'population ' + s.npcCount;
+  if (!(s.minute >= 0 && s.minute < 1440) || !(s.day >= 1)) return `horloge J${s.day} ${s.minute}`;
+  let alive = 0;
+  for (let i = 0; i < s.npcCount; i++) {
+    const n = getNpc(s, i, N);
+    if (!(n.bitFlags & FL.ALIVE)) continue;
+    alive++;
+    if (n.maxHp < 1) return `PV ${n.hp}/${n.maxHp} (PNJ ${i})`;
+    if (n.gridX < -2000 || n.gridX > 2000 || n.gridY < -2000 || n.gridY > 2000) return `position ${n.gridX},${n.gridY} (PNJ ${i})`;
+  }
+  if (alive < 40) return 'île dépeuplée : ' + alive + ' vivants';
+  if (s.events.length > 4096) return 'file d\'événements non vidée : ' + s.events.length;
+  return '';
+}

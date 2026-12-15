@@ -3,9 +3,12 @@
 import * as THREE from '../vendor/three.module.min.js';
 import { getNpc } from './state.js';
 import { foes } from './relations.js';
+import { faceOf, reactState } from './combat_react.js';
+import { isDown } from './combat_body.js';
+import { bodyLine } from './combat_fx.js';
 import { npcRole } from './npc_look.js'; import { beastName } from './herd.js';
 
-const N = {}, M = {}, _v = new THREE.Vector3(), MAX = 16;
+const N = {}, M = {}, _v = new THREE.Vector3(), MAX = 16, FACE = [[0, 1], [1, 1], [1, 0], [1, -1], [0, -1], [-1, -1], [-1, 0], [-1, 1]];
 const ROLE = { bandit: 'Bandit', raider_bow: 'Archer pillard', cultist: 'Cultiste', warlord: 'Chef de guerre', guard: 'Garde', scout: 'Éclaireur', scholar: 'Érudit',
   priest: 'Prêtre', smith: 'Forgeron', farmer: 'Paysan', hunter: 'Chasseur', merchant: 'Marchand', beggar: 'Mendiant', child: 'Enfant', wanderer: 'Vagabond' };
 const BEAST = ['Loup', 'Sanglier', 'Ours', 'Cerf'], PART = ['', ' à la tête', ' au bras gauche', ' au bras droit', ' à la jambe gauche', ' à la jambe droite'];
@@ -27,7 +30,7 @@ function ui(app) {
   const root = el('div', 'cbt', app.hud.root), U = { root, key: '', logT: [], rings: [], line: null, bannerT: 0, intent: null, intentT: 0 };
   U.init = el('div', 'cbt-init', root); U.banner = el('div', 'cbt-banner', root); U.log = el('div', 'cbt-log', root);
   U.aim = el('div', 'cbt-aim', root); U.tag = el('div', 'cbt-tag', root);
-  const ring = new THREE.RingGeometry(0.62, 0.8, 32).rotateX(-Math.PI / 2);
+  const ring = new THREE.RingGeometry(0.62, 0.8, 32, 1, Math.PI * 0.72, Math.PI * 1.56).rotateX(-Math.PI / 2); // ouvert sur 100° : le dos
   for (let i = 0; i < MAX; i++) { // pool fixe : zéro allocation en jeu
     const m = new THREE.Mesh(ring, new THREE.MeshBasicMaterial({ transparent: true, depthWrite: false, opacity: 0.8 }));
     m.renderOrder = 5; m.visible = false; app.ctx.scene.add(m); U.rings.push(m);
@@ -44,12 +47,12 @@ function screen(app, mesh, y) { // position écran au-dessus d'un mesh
 
 function drawInit(U, s, cb) { // ordre de jeu à partir de l'acteur courant ; PV en barre
   let key = cb.turn + ':' + cb.round;
-  for (let i = 0; i < cb.n; i++) { const n = getNpc(s, cb.slots[i], N); key += ',' + (n.bitFlags & 1 ? n.hp : 'x'); }
+  for (let i = 0; i < cb.n; i++) { const n = getNpc(s, cb.slots[i], N); key += ',' + (n.bitFlags & 1 ? n.hp + 'r' + reactState(s, cb.slots[i]) : isDown(s, cb.slots[i]) ? 'd' + cb.down[cb.slots[i]] : 'x'); }
   if (key === U.key) return; U.key = key;
   let h = `<span class="cbt-round">Tour ${cb.round}</span>`;
   for (let k = 0; k < cb.n; k++) {
-    const i = cb.slots[(cb.turn + k) % cb.n], n = getNpc(s, i, N), dead = !(n.bitFlags & 1);
-    h += `<div class="cbt-chip ${side(s, i)}${k === 0 ? ' now' : ''}${dead ? ' dead' : ''}"><b>${combatName(s, i)}</b><i style="width:${dead ? 0 : Math.round(100 * n.hp / Math.max(1, n.maxHp))}%"></i></div>`;
+    const i = cb.slots[(cb.turn + k) % cb.n], n = getNpc(s, i, N), dead = !(n.bitFlags & 1), dn = dead && isDown(s, i), rx = dead ? 0 : reactState(s, i); // réaction : prête, aux aguets, en parade, dépensée
+    h += `<div class="cbt-chip ${side(s, i)}${k === 0 ? ' now' : ''}${dn ? ' down' : dead ? ' dead' : ''}"><b>${dn ? `À terre · ${cb.down[i]}` : combatName(s, i)}</b><i style="width:${dead ? 0 : Math.round(100 * n.hp / Math.max(1, n.maxHp))}%"></i>${dead ? '' : `<u class="rx r${rx}"></u>`}</div>`;
   }
   U.init.innerHTML = h;
 }
@@ -61,6 +64,7 @@ function drawRings(app, U, s, cb, F, t) {
     const r = U.rings[k++], now = j === cb.turn, aimed = i === F.target || i === F.aim, pulse = now ? 1.12 + Math.sin(t * 6) * 0.1 : aimed ? 1.05 + Math.sin(t * 9) * 0.06 : 0.9;
     r.visible = true; r.position.set(m.position.x, m.position.y + 0.06, m.position.z); r.scale.setScalar(pulse);
     r.material.color.setHex(aimed && i !== s.playerIdx ? 0xff7a30 : COL[side(s, i)]); r.material.opacity = now || aimed ? 0.95 : 0.5;
+    r.rotation.y = Math.atan2(FACE[faceOf(s, i)][0], FACE[faceOf(s, i)][1]); // l'anneau s'ouvre dans le dos : c'est là qu'il faut frapper
   }
   for (; k < MAX; k++) U.rings[k].visible = false;
   const a = cb && F.phase === 'act' && meshes.get(F.cur + 1), b = a && meshes.get(F.target + 1); // trait d'intention ennemie
@@ -112,10 +116,10 @@ function line(s, e) {
   if (e.t === 'stagger') return ['dim', `${A(e.idx)} ${me(e.idx) ? 'êtes déséquilibré' : 'est déséquilibré'} : −${e.ap} PA`];
   if (e.t === 'rout') return ['dim', `${A(e.idx)} prend la fuite !`];
   if (e.t === 'care') return ['dim', `${A(e.a)} ${e.k === 'heal' ? 'panse ses plaies' : 'se pose un garrot'}`];
-  if (e.t === 'death') return ['dead', me(e.idx) ? 'Vous tombez.' : `${A(e.idx)} est à terre.`];
+  if (e.t === 'death') return ['dead', e.late ? (me(e.idx) ? 'Personne ne vous a relevé.' : `${A(e.idx)} ne se relèvera pas.`) : me(e.idx) ? 'Vous tombez.' : `${A(e.idx)} est mort.`];
   if (e.t === 'sever') return ['dead', `${A(e.idx)} perd ${LIMB[e.limb] || 'un membre'} !`];
   if (e.t === 'intent_ai') return ['foe', `${A(e.a)} ${e.kind === 'attack' ? 'attaque' : 's\'approche de'} ${me(e.d) ? 'vous' : A(e.d)}${e.kind === 'attack' ? ` (${e.hit}%)` : ''}`];
-  return null;
+  return bodyLine(s, e, A, me); // blessures, réactions, sol : combat_fx.js
 }
 
 export function combatLog(app, e) {
@@ -138,10 +142,12 @@ export function showAim(app, o) {
     h = `<b class="${side(s, o.idx)}">${combatName(s, o.idx)}</b> <span>PV ${o.hp}/${o.maxHp}</span><br>`
       + (pv.reason && pv.reason !== 'ap' ? `<em>${pv.reason === 'range' && o.melee ? 'Trop loin : au corps à corps, il faut être côte à côte' : REASON[pv.reason] || pv.reason}${pv.reason === 'range' ? ` (${o.dist} cases)` : ''}</em>`
         : `Toucher <b>${pv.hit}%</b> · Dégâts <b>${pv.min}–${pv.max}</b> · <b>${pv.ap} PA</b>${o.blk ? `<br>🛡 Bouclier : pare <b>${o.blk}%</b> des coups` : ''}${pv.notes && pv.notes.length ? `<br><i>${pv.notes.join(' · ')}</i>` : ''}`)
-      + `<br><small>${!o.mine ? 'Attendez votre tour' : !o.fight ? 'Retouchez pour engager le combat' : ok ? 'Retouchez pour choisir où frapper' : pv.reason === 'range' || pv.reason === 'sight' ? 'Retouchez pour vous approcher' : pv.reason === 'ap' ? `Il vous reste ${o.ap} PA` : ''}</small>`;
+      + `<br><small>${!o.mine ? 'Attendez votre tour' : !o.fight ? 'Retouchez pour engager le combat' : ok ? 'Retouchez pour frapper · appui long : viser un membre' : pv.reason === 'range' || pv.reason === 'sight' ? 'Retouchez pour vous approcher' : pv.reason === 'ap' ? `Il vous reste ${o.ap} PA` : ''}</small>`;
   } else {
-    const ok = o.mine && o.cells <= o.ap;
-    h = `Avancer : <b>${o.cells} case${o.cells > 1 ? 's' : ''}</b> · <b>${o.cells} PA</b> (reste ${o.ap})<br><small>${!o.mine ? 'Attendez votre tour' : ok ? 'Retouchez pour avancer' : 'Pas assez de PA : avance jusqu\'à épuisement'}</small>`;
+    const ok = o.mine && o.cost <= o.ap, k = o.risk || { opp: 0, watch: 0 };
+    h = `Avancer : <b>${o.cells} case${o.cells > 1 ? 's' : ''}</b> · <b>${o.cost} PA</b> (reste ${o.ap})`
+      + (k.opp ? `<br><em>⚠ ${k.opp} attaque${k.opp > 1 ? 's' : ''} d'opportunité : vous quittez le contact</em>` : '') + (k.watch ? `<br><em>⚠ ${k.watch} ennemi${k.watch > 1 ? 's vous guettent' : ' vous guette'}</em>` : '')
+      + `<br><small>${!o.mine ? 'Attendez votre tour' : ok ? 'Retouchez pour avancer' : 'Pas assez de PA : avance jusqu\'à épuisement'}</small>`;
   }
   U.aim.innerHTML = h; U.aim.classList.add('on');
   U.aim.style.transform = `translate(${(r.left + r.width / 2) | 0}px,${(r.top - 8) | 0}px) translate(-50%,-100%)`;

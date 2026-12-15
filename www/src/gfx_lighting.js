@@ -11,6 +11,7 @@ export const ZONE_PROFILES = Object.freeze([
   { fog: 0x2a333f, density: 0.026, sun: 0xc8dcff }
 ]);
 // Soleil x2 (PR ambiance) : vraie lumière de jour contrastée, ombres franches ; nuits inchangées. Clés : h = heure centrale, sun = teinte, si = intensité soleil/lune, hi = hémisphère, sky/gnd, fog = luminosité du brouillard, env
+import { winterLook } from './climate.js';
 const KEYS = [ // haze = teinte de la brume lointaine (perspective atmosphérique : le fond s'éclaircit au lieu de virer au noir)
   { h: 1, sun: 0xa4bcf0, si: 0.62, hi: 0.78, sky: 0x30446e, gnd: 0x0e121c, fog: 0.42, env: 'night', elev: 0.9, haze: 0x101a2e },
   { h: 6.5, sun: 0xffc090, si: 2.3, hi: 0.8, sky: 0x8e9cc0, gnd: 0x32282a, fog: 0.85, env: 'dawn', elev: 0.35, haze: 0x9a8c98 },
@@ -78,7 +79,7 @@ function keyBlend(hour) { // renvoie i0, i1, t (cycle circulaire)
 export function updateWorldUniforms(s, dt) { // horloge/saison/météo -> uniforms globaux (0 allocation)
   const U = GLOBAL_UNIFORMS, dy = (s.day - 1) % 30, dayK = s.minute / 1440;
   U.uTime.value += dt;
-  U.uWinterFactor.value = dy >= 20 ? Math.min(1, (dy - 20 + dayK) * 1.5) : dy === 0 && s.day > 1 ? Math.max(0, 1 - dayK * 1.5) : 0;
+  U.uWinterFactor.value = s.w ? winterLook(s) : dy >= 20 ? Math.min(1, (dy - 20 + dayK) * 1.5) : dy === 0 && s.day > 1 ? Math.max(0, 1 - dayK * 1.5) : 0;
   const w = s.weather, target = w === 3 ? 1 : w === 2 ? 0.8 : w === 1 ? 0.35 : w === 4 ? 0.3 : 0.04;
   U.uMoisture.value += (target - U.uMoisture.value) * Math.min(1, dt * (target > U.uMoisture.value ? 0.25 : 0.02));
   const wind = w === 3 ? 1.3 : w === 4 ? 1.1 : w === 2 ? 0.6 : 0.3, a = U.uTime.value * 0.05;

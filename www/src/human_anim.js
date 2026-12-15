@@ -77,9 +77,9 @@ function injure(L, flags) { // membre perdu : os à l'échelle 0 + moignon ; pro
   if (L.injury === flags) return; L.injury = flags;
   const pros = (flags >> 6) & 3, r = L.root;
   LIMBS.forEach((l, i) => {
-    const lost = (flags >> i) & 1, show = (n, v) => { const o = r.getObjectByName(n); if (o) o.visible = v; };
-    show('Mesh_' + l, !lost); show('Mesh_Stump_' + l, !!lost && !pros); show('Mesh_Prosthetic_' + l, !!lost && pros > 0);
-    const b = r.getObjectByName(LIMB_BONE[l]); if (b) b.userData.lost = lost && !pros;
+    const lost = (flags >> i) & 1, show = (n, v) => { const o = r.getObjectByName(n); if (o) o.visible = v; }, pi = flags & 0x1000 ? (flags >> (8 + i)) & 1 : pros; // bit 12 : prothèse par membre (combat_fx.bodyLook)
+    show('Mesh_' + l, !lost); show('Mesh_Stump_' + l, !!lost && !pi); show('Mesh_Prosthetic_' + l, !!lost && pi > 0);
+    const b = r.getObjectByName(LIMB_BONE[l]); if (b) b.userData.lost = lost && !pi;
   });
   const h = r.getObjectByName('Head'); if (h) h.userData.lost = (flags >> 4) & 1;
 }
