@@ -20,7 +20,7 @@ const SRC = './src/';
 const CORE = ['state', 'biome', 'biome_feat', 'settle_feat', 'settle_camps', 'grid', 'data_world', 'data_gear', 'progression', 'combat', 'crafting', 'building', 'ecology', 'domain', 'explore', 'family', 'locations', 'life', 'settlement', 'settle_grid', 'settle_dress', 'settle_sites', 'town_life', 'town_solid', 'collide', 'crowd', 'road_marks'];
 const ALL = [...CORE, 'gfx_town', 'gfx_road_marks', 'gfx_feat', 'main', 'sim_worker', 'lan', 'save', 'native_bridge', 'render3d', 'anim3d', 'ui_hud', 'ui_menus', 'ui_views', 'bridge_pvp',
   'gfx_textures', 'gfx_materials', 'gfx_lighting', 'gfx_postfx', 'gfx_camera', 'gfx_cam_follow', 'gfx_title', 'gfx_props', 'asset_manifest', 'vfx3d', 'vfx_physics', 'vfx_text', 'fx_router', 'anim_blend', 'audio', 'gfx_perf', 'input_move', 'gameplay', 'npc_look', 'gfx_human', 'gfx_flora', 'gfx_flora_bake', 'gfx_atmos', 'audio_amb', 'human_rig', 'human_anim', 'combat_flow', 'ui_combat', 'combat_guard', 'gfx_fire', 'interact', 'interact_fx', 'ui_dialog', 'loco', 'inventory', 'ui_inventory', 'ui_icons', 'craft_book', 'ui_craft', 'npc_routine', 'npc_barks', 'npc_life', 'map_data', 'ui_map', 'ui_compass', 'ui_inv_doll', 'ui_inv_drag', 'interact_env', 'camp', 'loot', 'ui_loot', 'interact_npc', 'interact_beast', 'tap_pick', 'human_pose', 'beast_quad', 'threat', 'threat_fx', 'ui_attack', 'squad', 'ui_squad', 'npc_path', 'wild_life', 'signpost',
-  'herd', 'beast_still', 'rig_child', 'gfx_build', 'vfx_weather', 'ui_status', 'quest_fx', 'audio_loc', 'audio_weather', 'audio_fx', 'quest_data', 'quests', 'ui_quests', 'ui_icons_gear', 'ui_icons_goods', 'ui_sheet', 'beast_mood', 'eco_hunt', 'needs', 'npc_bonds', 'npc_react', 'life_fx', 'gfx_grade'];
+  'herd', 'beast_still', 'rig_child', 'gfx_build', 'vfx_weather', 'ui_status', 'quest_fx', 'audio_loc', 'audio_weather', 'audio_fx', 'quest_data', 'quests', 'ui_quests', 'ui_icons_gear', 'ui_icons_goods', 'ui_sheet', 'beast_mood', 'eco_hunt', 'needs', 'npc_bonds', 'npc_react', 'life_fx', 'audio_synth', 'audio_synth_fx', 'audio_life', 'audio_events', 'gfx_grade'];
 const EXPORTS = {
   main: 'appState startGame resumeFromSleep pauseGpuForMenu', sim_worker: 'genMacroWorld stepOffscreenLod1',
   state: 'createWorldState getNpc setNpc dispatchIntent getRenderSnapshot drainSimEvents recordWeaponUse recordSpellUse createPrng hash2D nextItemUid NPC_STRIDE_64',
@@ -87,6 +87,7 @@ const EXPORTS = {
   quests: 'MAX_QUESTS questLog questOf questHave questReady questCard questOffer acceptQuest turnInQuest abandonQuest trackQuest stepQuests questState', ui_quests: 'renderQuestJournal updateQuestTracker',
   beast_mood: 'TEMPER MOOD fireNear packSize beastTemper isPredator isPrey', eco_hunt: 'HUNT strike stepEcoHunt', needs: 'NEEDS moodOf stepNeeds', npc_react: 'REACT reactOf isFighter stepReactions',
   npc_bonds: 'DEEDS TONE opinionOf addOpinion toneOf deedOfDeath witness bondOf townOpinion stepBondsDay greetGift', life_fx: 'lifeToast deedText feedLifeFx',
+  audio_synth: 'synthKit SYNTH playSynth', audio_synth_fx: 'FX_SYNTH', audio_life: 'footstepOf humanPitch lifeSound stepLifeAudio', audio_events: 'useSound equipSound craftSound feedSoundEvents interactSound stepSoundPoll wireSoundEvents',
   squad: 'ORDERS STANCES isMate mates orderOf stanceOf selected toggleSelect canAttack giveOrder setStance stepSquad squadPlan', ui_squad: 'openSquad render squadTap squadSelect updateSquadHud',
 };
 const HAS_DOM = typeof document !== 'undefined' && !globalThis.__NODE__;
@@ -970,6 +971,33 @@ await test('Vie approfondie : tempérament des bêtes, chasse et fuite, besoins,
   BO.witness(s, 'slay_civil', 3, 3); BO.witness(s, 'slay_civil', 3, 3); assert(BK.pickBark({ role: 'farmer', tone: BO.toneOf(BO.opinionOf(s, v2)), h: 1 }).length > 3 && BO.toneOf(BO.opinionOf(s, v2)) === 'fear', 'la peur après un meurtre');
   assert(BK.pickBark.alarm('beast', 0) === 'Au loup ! Au loup !' && BK.pickBark.chat(1, 'rival').length === 2 && LF.deedText('slay_bandit', 2, 9).includes('brigand') && LF.deedText('slay_beast', 0, 6) === '', 'répliques');
   const sv = await M.save.saveLocalTlv(s), bk = await M.save.loadLocalTlv(sv.bytes); assert(bk.ext[v2].op === s.ext[v2].op && bk.ext[v1].gift === 1, 'opinion sauvegardée (format v21 inchangé)');
+});
+await test('Sons manquants : synthèse sans fichier, voix du bétail et des enfants, pas par espèce, gestes, événements', async () => {
+  const SY = await import(SRC + 'audio_synth.js'), AF = await import(SRC + 'audio_fx.js'), AL = await import(SRC + 'audio_life.js'), AE = await import(SRC + 'audio_events.js'), FLG = M.data_world.MATH_CAPS.FLAGS;
+  let nodes = 0; const prm = () => ({ value: 0, setValueAtTime() {}, linearRampToValueAtTime() {}, exponentialRampToValueAtTime() {}, setTargetAtTime() {}, cancelScheduledValues() {} });
+  const node = () => { nodes++; return { type: '', loop: false, buffer: null, frequency: prm(), gain: prm(), Q: prm(), connect() {}, start() {}, stop() {} }; };
+  const A = { ctx: { currentTime: 1, state: 'running', createOscillator: node, createGain: node, createBiquadFilter: node, createBufferSource: node }, noise: {} };
+  const keys = Object.keys(SY.SYNTH); assert(keys.length >= 60 && keys.every((k) => k.startsWith('syn_')), 'recettes : ' + keys.length);
+  for (const k of keys) { nodes = 0; const d = SY.playSynth(A, k, {}, 1); assert(d > 0.1 && d < 7 && nodes >= 2, k + ' : durée ' + d + ', ' + nodes + ' nœuds'); }
+  assert(SY.playSynth(A, 'inconnu', {}) === 0 && SY.playSynth({ ctx: null }, 'syn_cow', {}) === 0, 'clé inconnue ou audio coupé : silence');
+  const s = createWorldState(51), sp = (o, e) => { const i = spawn(s, { gridX: 2, gridY: 2, ...o }); s.ext[i] = { inv: {}, ...e }; return i; }; s.playerIdx = spawn(s, { gridX: 0, gridY: 0, bitFlags: FLG.PLAYER }); s.day = 20;
+  const cow = sp({ faction: 3, bitFlags: FLG.BEAST, beastVar: 3 }, { kind: 'cow' }), hen = sp({ faction: 3, bitFlags: FLG.BEAST, beastVar: 3 }, { kind: 'chicken', cub: 19 }), pup = sp({ faction: 3, bitFlags: FLG.BEAST, beastVar: 0 }, { cub: 18 });
+  const kid = sp({ faction: 1, bitFlags: FLG.CIVIL, ageLife: 1 }), baby = sp({ faction: 1, bitFlags: FLG.CIVIL, ageLife: 0 }), dad = sp({ faction: 1, bitFlags: FLG.CIVIL, ageLife: 3 }, { sex: 0 });
+  assert(AF.voiceKey(s, cow, 'pain') === 'syn_cow' && AF.voiceKey(s, hen, 'pain') === 'syn_chick' && AF.voiceKey(s, pup, 'alert') === 'beast_wolf@1.4', 'bétail synthétisé, petits plus aigus');
+  assert(AF.voiceKey(s, kid, 'pain') === 'npc_f_pain@1.4' && AF.voiceKey(s, baby, 'pain') === 'syn_baby' && AF.voiceKey(s, dad, 'alert') === 'npc_m_alert', 'enfant, nourrisson, adulte');
+  assert(AL.footstepOf({ beast: true, kind: 'cow' })[2] === 1 && AL.footstepOf({ beast: true, kind: 'wyrm' })[2] === 2 && AL.footstepOf({ beast: true, kind: 'crow' })[0] === 0 && AL.footstepOf({ faction: 0 })[0] === 0.8 && AL.footstepOf({ faction: 1, age: 1 })[1] > 1, 'pas : sabots, reptation, vol, héros, enfant');
+  assert(AL.humanPitch(s, kid, getNpc(s, kid)) === 2.3 && AL.humanPitch(s, dad, getNpc(s, dad)) === 1, 'hauteur de voix');
+  const ls = (i, u, a) => AL.lifeSound(s, i, getNpc(s, i), u, a);
+  assert(ls(dad, {}, { act: 'work', role: 'smith', arrived: true })[0] === 'syn_hammer' && ls(dad, {}, { act: 'work', role: 'smith', arrived: false }) === null && ls(dad, {}, { act: 'sleep', arrived: true })[0] === 'syn_snore', 'forgeron, en route, dormeur');
+  assert(ls(kid, {}, { act: 'play', arrived: false })[0] === 'syn_giggle' && ls(cow, { beast: true, kind: 'cow' })[0] === 'syn_cow' && ls(cow, { beast: true, kind: 'cow', act: 'rest' })[0] === 'syn_breath' && ls(pup, { beast: true, kind: 'wolf' }) === null, 'enfant, vache, repos, loup silencieux');
+  s.eco = { [pup]: { st: 'eat' } }; assert(ls(pup, { beast: true, kind: 'wolf' })[0] === 'syn_chew', 'curée');
+  assert(AE.useSound('bandage') === 'syn_bandage' && AE.useSound('ale') === 'syn_drink' && AE.useSound('potion_clot') === 'syn_drink' && AE.useSound('bread') === 'syn_chew', 'objets utilisés');
+  assert(AE.equipSound('sword_iron') === 'syn_equip_metal' && AE.equipSound('bow_short') === 'syn_equip_bow' && AE.equipSound(null) === 'syn_equip_cloth' && AE.craftSound('ale') === 'syn_drink' && AE.craftSound('sword_iron') === '', 'équipement, fabrication');
+  assert(AE.interactSound('chop', { kind: 'env' }) === 'syn_chop' && AE.interactSound('fish', { kind: 'env' }) === 'syn_cast' && AE.interactSound('talk', { kind: 'talk' }) === 'syn_babble' && AE.interactSound('x', { kind: 'butcher' }) === 'syn_butcher' && AE.interactSound('rest', {}) === '', 'gestes');
+  const got = [], P = { playAt: (k) => got.push(k), playUi: (k) => got.push(k) }, mesh = { position: { x: 0, z: 0 }, userData: {} }, app = { state: s, ctx: { entityMeshes: new Map([[s.playerIdx + 1, mesh], [cow + 1, { position: { x: 4, z: 4 }, userData: { beast: true, kind: 'cow' } }]]) } };
+  const n = AE.feedSoundEvents(app, [{ t: 'equip', idx: s.playerIdx, key: 'helm_iron' }, { t: 'use', idx: s.playerIdx, key: 'bread' }, { t: 'placed', kind: 'harvest', sub: 'tree', x: 1, y: 1 }, { t: 'milestone' }, { t: 'camp_save' }, { t: 'season' }, { t: 'squad_order' }, { t: 'turn', player: true }, { t: 'turn', player: false }, { t: 'birth', idx: cow }, { t: 'hit' }], P);
+  assert(n === 10 && got.join(' ') === 'syn_equip_metal syn_chew wood_break syn_thud syn_fanfare syn_save syn_season syn_whistle syn_turn syn_cow', 'événements : ' + got.join(' '));
+  for (const k of got) assert(k === 'wood_break' || SY.SYNTH[k], 'clé jouable : ' + k);
 });
 const ok = results.filter((r) => r[0]).length;
 const lines = results.map((r) => (r[0] ? '✅ ' : '❌ ') + r[1] + (r[2] ? '\n   ' + r[2] : ''));
