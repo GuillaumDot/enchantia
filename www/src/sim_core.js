@@ -29,6 +29,7 @@ import { useEnv } from './interact_env.js';
 import { healBodies } from './combat_body.js';
 import { chemStep } from './combat_chem.js';
 import { stepGroundDay } from './ground.js';
+import { namesOf } from './npc_names.js';
 
 const FL = MATH_CAPS.FLAGS, N = {};
 export const SIM = Object.freeze({ TICK_S: 0.1, TICKS_PER_MIN: 10, TICKS_PER_DAY: 14400, NPC_MAX: 600, SAVE_MAX: 90000 });
@@ -52,6 +53,7 @@ export function installSim(s) {
   installProgress(s); // la pratique écoute les événements du cœur (s.taps, practice.js)
   if (!s.taps.includes(feedSociety)) s.taps.push(feedSociety); // les actes du héros, vus ou non : même écoute (society.js), donc aussi sous Node
   installWorld(s); // monde vivant : climat, stocks des bourgs, attelages (world_tick.js)
+  namesOf(s); // prénoms uniques par bourg, avant le premier dialogue (npc_names.js)
   s.simOn = true;
   return s;
 }
