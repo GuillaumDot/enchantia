@@ -21,7 +21,7 @@ import { stepClockAndWeather, stepAmbientLife, stepDemography, stepEvents, stepC
 import { stepNeeds } from './needs.js'; import { stepEcoHunt } from './eco_hunt.js'; import { stepReactions } from './npc_react.js'; import { stepBondsDay } from './npc_bonds.js'; import { feedLifeFx } from './life_fx.js'; import { feedDecorFx } from './gfx_decor.js';
 import { stepChildrenGrowth } from './family.js'; import { openSquad, squadSelect, updateSquadHud } from './ui_squad.js';
 import { saveLocalTlv, loadLocalTlv, exportSaveFile, importSaveFile, resetCampaign } from './save.js';
-import { stepVitals, dozeOff, wakeUp } from './rest.js'; import { feedBody } from './ui_body.js'; import { openSuccession } from './ui_dynasty.js';
+import { stepVitals, dozeOff, wakeUp } from './rest.js'; import { stepJustice } from './justice.js'; import { feedBody } from './ui_body.js'; import { openSuccession } from './ui_dynasty.js';
 import { hapticTap, unlockAudio, resolveSoundAsset, requestPersistentStorage, lockLandscape, deleteCloudAccount } from './native_bridge.js';
 
 const FL = MATH_CAPS.FLAGS, T = I18N.fr, PARTY = [{}, {}, {}, {}], VIEW = { party: PARTY, actions: [], ap: 10 }, N = {};
@@ -90,7 +90,7 @@ function simStep(app) {
   const clk = stepClockAndWeather.tick(s); // 1 min de jeu = 1 s réelle
   if (clk === 2) newDay(s);
   if (clk && s.minute % 10 === 0) stepAmbientLife(s, 10); stepNeeds.clock(s, clk); stepVitals(s, clk); // besoins des habitants (needs.js) ; loi du corps pour tous, héros compris (body.js, rest.js)
-  stepReactions(s); stepEcoHunt(s); stepNpcRoutines(s); stepCompanions(s); // réactions au danger, chasse et fuite des bêtes, routines PNJ, compagnons
+  stepJustice(s); stepReactions(s); stepEcoHunt(s); stepNpcRoutines(s); stepCompanions(s); // réactions au danger, chasse et fuite des bêtes, routines PNJ, compagnons
 }
 
 function frame(t) {

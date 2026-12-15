@@ -68,7 +68,7 @@ function settle(s, dead, heir, tie) { // le flambeau passe : drapeaux, générat
   const g = eh.gear || (eh.gear = { weapon: 'fists', armor: null }); eh.inv = eh.inv || {}; // ce qu'il porte entre dans son sac (inventory.js : l'objet équipé y reste, marqué)
   for (const k of ['weapon', 'armor', 'off', 'head']) { if (g[k] === undefined) g[k] = null; if (g[k] && g[k] !== 'fists' && !(eh.inv[g[k]] > 0)) eh.inv[g[k]] = 1; }
   if (s.combat && !s.combat.slots.includes(heir)) { s.combat.over = true; s.combat = null; s.events.push({ t: 'combat_end', rounds: 0, tick: s.tick }); }
-  if (gen >= 2) s.milestones |= 128;
+  if (gen >= 2 && tie !== 'stranger') s.milestones |= 128; // troisième du même sang ou de la même maison
   delete s.settings.dead; s.settings.wp = null;
   s.graceT = s.tick + 30; // trois secondes pour reprendre ses esprits (rest.js)
   s.events.push({ t: 'succession', from: dead, to: heir, tie, gen: gen + 1, tick: s.tick });

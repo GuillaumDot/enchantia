@@ -54,7 +54,7 @@ export function findInteraction(s) {
   const ra = rank > 0 ? findRoomAction(s, p) : null; // porte sur le seuil ; meuble utile, sauf si un habitant éveillé est à portée de voix
   if (ra && (ra.sub === 'door' || !pick || getNpc(s, pick.idx, N).bitFlags & FL.ASLEEP)) return ra;
   if (pick) return pick;
-  return b || findSignpost(s, p) || findEnvAction(s, p) || restSpot(s, p); // compagnon / cerf à observer > panneau à lire > ressource (arbre, buisson, eau, roche) > couché : dormir là
+  return b || restSpot(s, p) || findSignpost(s, p) || findEnvAction(s, p); // compagnon / cerf à observer > couché : dormir là (rest.js) > panneau à lire > ressource (arbre, buisson, eau, roche)
 }
 
 const lootText = (o) => useWorldObject.lootText(o);
