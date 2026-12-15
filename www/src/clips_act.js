@@ -55,6 +55,8 @@ export const ACTS = {
     2.3|hp:0 thL:0 shL:0 ftL:0 thR:0 shR:0 ftR:0 sp:0 ch:0 hd:0 ua:0 fa:0`) },
   // Une bouchée prise debout
   bite: { d: 1.5, ev: '.4:bite', k: `.35|${MOUTH} hd:.05;.7|${MOUTH} hd:.05;.95|uaR:-.3,-.45,.05 faR:-1.45 haR:0 hd:.1;1.15|hd:.04;1.5|uaR:0 faR:0 hd:0` },
+  // À cheval : à califourchon, cuisses ouvertes autour du flanc, genoux pliés, les mains basses aux rênes ; le bassin suit le trot
+  ride: { d: 0.6, loop: 1, k: '0|hp:0,0,0,0,-.42 sp:.12 ch:.05 hd:-.05 th:-1.2,0,.55 sh:1.3 ft:.3 ua:-.5,0,.12 fa:-1.15;.3|hp:0,0,0,0,-.37 sp:.17 ch:.08 hd:-.08 th:-1.2,0,.55 sh:1.3 ft:.3 ua:-.46,0,.12 fa:-1.22;.6|hp:0,0,0,0,-.42 sp:.12 ch:.05 hd:-.05 th:-1.2,0,.55 sh:1.3 ft:.3 ua:-.5,0,.12 fa:-1.15' },
   // Dégainer : la main va à la hanche opposée, la lame sort et monte en garde
   draw: { d: 0.7, ev: '.3:draw', k: '.22|uaR:-.35,-1.1,.05 faR:-1.5 ch:.05,.2;.45|uaR:-1.2,-.2,.3 faR:-.6 ch:0,-.1;.7|uaR:0 faR:0 ch:0' }
 };

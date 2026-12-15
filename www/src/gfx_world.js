@@ -7,7 +7,7 @@ import { getAssetSync } from './asset_manifest.js';
 import { SETTLEMENTS } from './settlement.js';
 import { roomAt } from './interiors.js';
 import { cutLot } from './gfx_town.js';
-import { cartsOf } from './caravan.js'; import { swapCart, stepCart } from './cart_rig.js';
+import { cartsOf } from './caravan.js'; import { swapCart, stepCart } from './cart_rig.js'; import { seatDriver, seatRiders, releaseDrivers } from './cart_fx.js';
 import { eachTrack } from './tracks.js';
 import { eachBlaze, burningAt } from './fire.js';
 import { wearOf, lotKey, ENTROPY } from './entropy.js';
@@ -23,11 +23,11 @@ function state(ctx) {
   const prints = new THREE.InstancedMesh(new THREE.CircleGeometry(0.5, 10).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.6, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -4 }), PRINTS);
   prints.count = 0; prints.frustumCulled = false; prints.renderOrder = 1; prints.setColorAt(0, _c.setHex(0x333333)); ctx.scene.add(prints);
   const flames = []; for (let i = 0; i < FLAMES; i++) { const a = new THREE.Object3D(); ctx.scene.add(a); flames.push({ a, an: [0, 0, 0, 1], on: false }); }
-  return (ctx.world = { carts: new Map(), ruins: new Map(), prints, flames, t: 9, seen: new Set() });
+  return (ctx.world = { carts: new Map(), ruins: new Map(), prints, flames, t: 9, seen: new Set(), drv: new Set(), held: new Set() });
 }
 
 function carts(ctx, G, s, p, dt) { // chaque image : la charrette suit son cheval (ou rejoint sa case), timon tourné vers lui
-  G.seen.clear();
+  G.seen.clear(); G.held.clear();
   for (const c of cartsOf(s)) {
     if (Math.abs(c.cx - p.gridX) > FAR || Math.abs(c.cy - p.gridY) > FAR) continue;
     let o = G.carts.get(c.id); const nu = swapCart(o, c, dt); // première vue, épave, ou .glb arrivé à la place du repli (cart_rig.js)
@@ -35,7 +35,10 @@ function carts(ctx, G, s, p, dt) { // chaque image : la charrette suit son cheva
     if (!o) continue;
     G.seen.add(c.id);
     stepCart(ctx, o, c, dt, groundY(ctx, c.cx, c.cy)); // attelée : timon à la croupe du cheval, roues qui tournent ; épave : penchée sur le bas-côté
+    const dm = seatDriver(ctx, s, o, c, G); if (dm) G.held.add(dm); // le roulier sur son banc, à la roue, ou dans la bâche (cart_fx.js)
   }
+  seatRiders(ctx, s, G); // les cavaliers sur leur cheval
+  releaseDrivers(G, G.held);
   for (const [id, o] of G.carts) if (!G.seen.has(id)) { ctx.scene.remove(o); G.carts.delete(id); }
 }
 

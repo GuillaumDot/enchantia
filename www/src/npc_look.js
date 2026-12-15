@@ -44,6 +44,7 @@ const ROLES = {
   farmer: { head: ['straw', 'none', 'cap'], over: 'none', armor: 0, cloak: 0, back: 'basket', tool: 'hoe', rolled: 1, idle: 'work_homemaker' },
   hunter: { head: ['fur', 'hood', 'none'], over: 'vest', armor: 1, cloak: 0.7, fur: 1, back: 'quiver', weapon: 'wpn_bow', idle: 'idle_breath' },
   merchant: { head: ['cap', 'straw', 'none'], over: 'vest', armor: 0, cloak: 0.3, back: 'bigpack', tool: 'lantern', idle: 'idle_breath' },
+  carter: { head: ['cap', 'straw', 'hood'], over: 'vest', armor: 0, cloak: 0.5, back: 'none', tool: 'stick', rolled: 1, idle: 'idle_breath' },
   beggar: { head: ['none', 'hood'], over: 'rags', armor: 0, cloak: 0.6, back: 'bedroll', tool: 'stick', idle: 'idle_breath', dirt: 1 },
   bandit: { head: ['bandana', 'skullcap', 'none', 'hood'], over: 'rags', armor: 1, cloak: 0.3, back: 'none', weapon: 'wpn_axe', idle: 'guard', paint: 0.6, dirt: 1 },
   raider_bow: { head: ['hood', 'bandana'], over: 'rags', armor: 1, cloak: 0.5, back: 'quiver', weapon: 'wpn_bow', idle: 'idle_breath', paint: 0.5, dirt: 1 },

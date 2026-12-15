@@ -23,6 +23,7 @@ import { FIRST, shortName } from './npc_names.js';
 import { talkWho, talkWhy, talkPast, talkGreet } from './npc_talk.js';
 import { talkNews } from './npc_news.js';
 import { hear } from './npc_meet.js';
+import { cartChoices, cartChoose } from './cart_jobs.js';
 
 const FL = MATH_CAPS.FLAGS, N = {}, P = {};
 export const NAMES = FIRST[0].flatMap((m, k) => [m, FIRST[1][k]]); // homme, femme en alternance (npc_names.js : 64 prénoms chacun)
@@ -55,6 +56,7 @@ function shop(s, i) { // stock du métier : l'étal se garnit chaque matin dans 
 export function npcChoices(s, i, mode = 'root') {
   const so = socialChoices(s, i, mode); if (so.only) return so.list; // interpellation, foyer (interact_social.js)
   const wr = writeChoices(s, i, mode); if (wr.only) return wr.list; // écrits, lettres, cartes (interact_write.js)
+  const cj = cartChoices(s, i, mode); if (cj.only) return cj.list; // roulier : pousser, chargement, braquer ; nouvelle d'un attelage en peine (cart_jobs.js)
   const n = getNpc(s, i, N), r = roleOf(s, i), p = getNpc(s, s.playerIdx, P), e = ext(s, i), out = [], me = ext(s, s.playerIdx);
   if (mode === 'trade') {
     const inv = shop(s, i);
@@ -68,7 +70,7 @@ export function npcChoices(s, i, mode = 'root') {
   if (mode === 'quest') return [{ k: 'accept', label: 'J\'accepte.' }, { k: 'back', label: 'Pas maintenant.' }];
   if (mode === 'rent') return TOOLS.map((t) => (leaseOf(s, s.playerIdx, t) === i ? { k: 'unrent:' + t, label: `Rendre : ${itemName(t)}` } // location d'outils (owner.js)
     : { k: 'rent:' + t, label: `Louer : ${itemName(t)} (${RENT.fee} c par jour)`, off: leaseOf(s, s.playerIdx, t) >= 0 })).concat({ k: 'back', label: 'Rien de plus.' });
-  out.push({ k: 'news', label: 'Quelles nouvelles ?' }, { k: 'who', label: 'Qui es-tu ?' }, { k: 'why', label: 'Qu\'est-ce qui t\'occupe ?' });
+  out.push({ k: 'news', label: 'Quelles nouvelles ?' }, { k: 'who', label: 'Qui es-tu ?' }, { k: 'why', label: 'Qu\'est-ce qui t\'occupe ?' }, ...cj.list);
   if (r === 'child') return out.concat({ k: 'bye', label: 'Au revoir.' });
   out.push({ k: 'past', label: 'Parle-moi du pays.' });
   const q = questOf(s, n.entityId), qc = q && questCard(s, q); // quêtes : quests.js (chaînes de métier, travaux du jour)
@@ -115,7 +117,7 @@ function nearestPlace(s, n) {
 // Exécute le choix k. Le texte est la réplique du PNJ (ou de la narration).
 export function npcChoose(s, i, k) {
   const n = getNpc(s, i, N), r = roleOf(s, i), p = getNpc(s, s.playerIdx, P), e = ext(s, i);
-  const so = socialChoose(s, i, k); if (so) return so;
+  const so = socialChoose(s, i, k) || cartChoose(s, i, k); if (so) return so;
   const rl = realmChoose(s, i, k); if (rl) return rl;
   const wr = writeChoose(s, i, k); if (wr) return wr;
   if (k === 'bye') return { text: '', close: true };

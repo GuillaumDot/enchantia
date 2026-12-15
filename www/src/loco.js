@@ -30,6 +30,8 @@ export function stepLocomotion(mesh, tx, tz, dt, hmap) {
   const u = mesh.userData, p = mesh.position;
   const mv = u.mv || (u.mv = { vx: 0, vz: 0, yaw: mesh.rotation.y, lean: 0, bank: 0 });
   if (mesh.rotation.order !== 'YXZ') mesh.rotation.order = 'YXZ';
+  const st = u.seat; // tenu par ce qui le porte (roulier sur son banc : cart_fx.js) : ni pas ni inertie
+  if (st && Number.isFinite(st.x)) { p.set(st.x, st.y, st.z); mesh.rotation.set(0, st.yaw, 0); mv.vx = mv.vz = 0; mv.yaw = st.yaw; mv.tx = tx; mv.tz = tz; mv.lt = 0; u.spd = 0; u.rate = 1; return 0; }
   const so = u.spot; // pas fait vers la chose qu'on touche (anim_live.js) : tenu tant que la case simulée ne change pas
   if (so) { if (so.tx === undefined) { so.tx = tx; so.tz = tz; } if (so.tx !== tx || so.tz !== tz) u.spot = null; else { tx = so.x; tz = so.z; } }
   if (u.off) { tx += u.off[0]; tz += u.off[1]; } // contre la paroi qu'il grimpe, ou sur le faîte (climb_fx.js)

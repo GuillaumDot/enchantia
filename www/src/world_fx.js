@@ -10,6 +10,7 @@ import { worldBrief } from './world_tick.js';
 import { GOOD_FR, GOODS } from './economy.js';
 import { purseOf, coinText, COIN } from './money.js';
 import { feedGhostFx } from './ghost_fx.js';
+import { feedCartFx } from './cart_fx.js';
 
 const N = {}, TOWN = Object.fromEntries(SETTLEMENTS.map((t) => [t.id, t])), nm = (id) => (TOWN[id] ? TOWN[id].name : 'au bourg'), HEAR = 60;
 const CAUSE = { drought: 'La sécheresse a grillé', blight: 'La rouille a gâté', locusts: 'Les criquets ont rasé', hailstorm: 'La grêle a haché', frost: 'Le gel a tué' };
@@ -32,7 +33,7 @@ export function worldToast(e, near = true, mine = false) {
     case 'cart_wreck': return near ? 'Un cheval de trait gît sur la route : sa charrette barre le passage.' : '';
     case 'cart_push': return !near ? '' : e.sunk ? 'L\'épave bascule dans la rivière : le pont est libre.' : 'L\'épave est poussée sur le bas-côté : la route est libre.';
     case 'cart_rot': return near ? 'L\'épave n\'est plus qu\'un tas de bois pourri.' : '';
-    case 'cart_new': return near ? `Un nouvel attelage quitte ${nm(e.town)}.` : '';
+    case 'cart_new': return near ? `Un nouvel attelage quitte ${nm(e.town)}${e.rim ? ', roues cerclées de fer' : e.rim === 0 ? ', roues tout bois' : ''}.` : '';
     case 'blaze': return near ? `Au feu ! Une maison brûle à ${nm(e.town)} !` : '';
     case 'blaze_out': return !near ? '' : e.saved ? (e.chain ? `La chaîne de seaux a tenu : la maison est sauvée${e.helped ? ', et l\'on sait que tu en étais' : ''}.` : 'Le feu s\'éteint de lui-même. Il s\'en est fallu de peu.') : `La maison n'est plus que cendres${e.chain ? ' malgré les seaux' : ' : personne n\'a bougé'}.`;
     case 'wildfire': return 'De la fumée au vent : l\'herbe sèche a pris feu.';
@@ -56,6 +57,7 @@ export function feedWorldFx(app, ev) {
     if (e.t === 'ice_creak') { if (s.tick - F.creak < 80) continue; F.creak = s.tick; }
     const snd = SND[e.t]; if (snd && near && (e.t !== 'decay' || e.stage === 3)) { if (e.x === undefined && !T) playUi(snd[0], snd[1]); else playAt(snd[0], x * 2, 1, y * 2, snd[1]); }
     const txt = worldToast(e, near, mine); if (txt && lifeToast(app, txt)) k++;
+    k += feedCartFx(app, e, near); // rouliers : enlisement, entraide, relève, braquage, chargement ouvert
     if (e.t === 'blaze' || e.t === 'blaze_out' || e.t === 'decay' || e.t === 'cart_wreck' || e.t === 'cart_rot') app.ctx.needsResync = app.ctx.needsResync || false;
   }
   const j = s.wt && s.wt.jingle ? 1 : 0;
