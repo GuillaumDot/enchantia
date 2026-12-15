@@ -139,6 +139,9 @@ const results = [];
     ground: 'GROUND familyOf groundOf pileAt dropAt removePile prunePile movePile liftForged lookOf findPile findCorpse heldWeapon stripCorpse stepGroundDay groundSave groundLoad',
     gfx_ground: 'stepGroundGfx groundHits groundSpot', gfx_ground_kit: 'H TINT buildParts level sack HEAPS', gfx_ground_items: 'itemParts' }); }
 // <<< objets au sol
+// >>> habits et matières (gfx_cloth, gfx_surface) : listes ajoutées à part, pour ne pas heurter les lignes partagées
+ALL.push('gfx_cloth', 'gfx_surface'); Object.assign(EXPORTS, { gfx_cloth: 'REGIONS clothRegions clothStyle createClothMaterial', gfx_surface: 'SURF surfaceOf surfUniform SURFACE' });
+// <<< habits et matières
 const assert = (c, m) => { if (!c) throw new Error(m || 'assertion'); };
 async function test(name, fn) { try { await fn(); results.push([true, name]); } catch (e) { results.push([false, name, e && (e.stack || e.message) || String(e)]); } }
 const src = (m) => (globalThis.__readSrc ? globalThis.__readSrc(m) : fetch(SRC + m + '.js').then((r) => r.text()));
@@ -2293,6 +2296,42 @@ await test('Objets au sol : objet seul, sac, matières en tas, poser et reprendr
   s.items.push({ uid: 901, key: 'sword_steel', q: 70, stage: 1, xp: 2, patina: 1, mark: 3, owner: p }); V.dropItem(s, p, 'sword_steel');
   const sv = await M.save.saveLocalTlv(s), bk = await M.save.loadLocalTlv(sv.bytes), b1 = Gd.pileAt(bk, 5, 5), b2 = Gd.pileAt(bk, 24, 20), b3 = Gd.pileAt(bk, 21, 20);
   assert(b1 && b1.f.length === 1 && b1.f[0].q === 70 && b1.own === 1 && b2.title === 'Dépouille de Bran' && b2.keep === 1 && b3.inv.log === 1 && b3.d === 10 && Gd.groundOf(bk).size === Gd.groundOf(s).size, 'les objets au sol sont dans la sauvegarde');
+});
+await test('Habits et matières : régions des pièces, motifs et livrées par PNJ, armure à la teinte de son métal, matière lue dans le nom du matériau', async () => {
+  const C = await import(SRC + 'gfx_cloth.js'), S = await import(SRC + 'gfx_surface.js'), L = await import(SRC + 'npc_look.js'), R = await import(SRC + 'human_rig.js'), T = await import('./vendor/three.module.min.js');
+  // pièces .glb : mailles, matelassé et fourrure reçoivent leur matière au chargement, le reste ne bouge pas
+  const piece = (regs) => { const g = new T.BufferGeometry(); g.setAttribute('position', new T.BufferAttribute(new Float32Array(regs.length * 3), 3)); g.setAttribute('_region', new T.BufferAttribute(new Float32Array(regs), 1)); const sc = new T.Group(); sc.add(new T.Mesh(g)); return sc; };
+  const reg = (key, regs) => [...C.clothRegions(key, piece(regs)).children[0].geometry.getAttribute('_region').array].join();
+  assert(reg('hm_mail_f', [6, 3, 6]) === '11,3,11' && reg('hm_gambeson', [10, 3]) === '12,3' && reg('hm_cloak_fur', [10, 7]) === '13,7' && reg('hm_fur', [10]) === '13' && reg('hm_tunic', [5, 6, 10]) === '5,6,10', 'mailles, matelassé, fourrure : leur matière ; le reste intact');
+  // look : motif, galon, crasse et graine tirés de l'entityId ; pauvres rapiécés et crasseux ; gardes à la livrée de leur bourg
+  const npc = (i, o) => ({ entityId: i, faction: 1, bitFlags: FL.CIVIL, primaryDisc: 0, level: 3, ageLife: 3, bodyFat: 90, bodyFitness: 90, ...o }), pats = new Set(), trims = new Set();
+  for (let i = 1; i <= 300; i++) {
+    const a = L.deriveNpcLook(npc(i), { cls: i % 8 }); pats.add(Math.floor(a.pat)); trims.add(a.trim);
+    assert(a.trim && a.dirt >= 0 && a.dirt <= 1 && a.seed >= 0 && a.seed < 997 && a.pat >= 0 && a.pat < 5.01 && a.pat1 >= 0 && a.pat1 <= 2, 'étoffes du PNJ ' + i);
+    if (a.poor) assert(a.dirt >= 0.6 && (a.pat === 5 || a.pat === 0), 'pauvre : crasse et pièces rapportées');
+    if (a.over === 'robe') assert(a.pat > 4 && a.pat < 4.1, 'robe : galon au ras du sol');
+  }
+  assert(pats.size === 6 && trims.size >= 6, 'variété des motifs ' + pats.size + '/' + trims.size);
+  const g1 = L.deriveNpcLook(npc(11), { cls: 0, town: 2 }), g2 = L.deriveNpcLook(npc(12), { cls: 0, town: 2 }), liv = new Set();
+  for (let t = 0; t < 12; t++) liv.add(L.deriveNpcLook(npc(11), { cls: 0, town: t }).overCol);
+  assert(g1.role === 'guard' && g1.overCol === g2.overCol && g1.trim === g2.trim && (g1.pat === 3 || g1.pat > 4) && liv.size >= 3, 'gardes : même livrée dans un bourg, autre livrée ailleurs');
+  const me = { entityId: 1, faction: 0, bitFlags: FL.PLAYER }, steel = L.deriveNpcLook(me, { gear: { armor: 'mail_steel' } }), bronze = L.deriveNpcLook(me, { gear: { armor: 'plate_bronze' } });
+  assert(steel.armor === 2 && bronze.armor === 3 && steel.metal !== bronze.metal && L.deriveNpcLook(me, { gear: { armor: 'gambeson_wood' } }).armor === 1, 'armure portée : visible, à la teinte de son métal');
+  // style et teintes : un vec4 et 14 couleurs par PNJ, un seul programme pour tous les habits
+  const st = C.clothStyle({ pat: 4.325, pat1: 2, dirt: 3, seed: 500 }), d0 = C.clothStyle({});
+  assert(st.x === 4.325 && st.y === 2 && st.z === 1 && st.w > 0.5 && st.w < 0.51 && d0.x === 0 && d0.y === 0 && d0.z === 0.2, 'style : motif (ourlet en décimales), crasse bornée');
+  const t1 = R.humanTints(g1), m1 = C.createClothMaterial(t1, C.clothStyle(g1)), m2 = C.createClothMaterial(R.humanTints(steel), C.clothStyle(steel), true);
+  assert(t1.length === C.REGIONS && C.REGIONS === 14 && t1[11].getHex() === t1[6].getHex() && m1.customProgramCacheKey() === m2.customProgramCacheKey() && m1.userData.tint !== m2.userData.tint, '14 régions, mailles au métal porté, programme partagé');
+  const sh = { uniforms: {}, vertexShader: '#include <common>\n#include <begin_vertex>', fragmentShader: '#include <common>\n#include <color_fragment>\n#include <roughnessmap_fragment>\n#include <metalnessmap_fragment>\n#include <normal_fragment_maps>\n#include <opaque_fragment>' };
+  m1.onBeforeCompile(sh, {});
+  assert(sh.uniforms.uTint.value === t1 && sh.uniforms.uStyle.value === m1.userData.style && /vBP = position/.test(sh.vertexShader) && /uTint\[c_r\]/.test(sh.fragmentShader) && !/vWP\.xz \* 46/.test(sh.fragmentShader), 'détail dans la pose de repos : le motif suit le tissu (plus de grain du monde qui glisse)');
+  // objets, armes, bêtes : la matière vient du nom du matériau Grok (mot entier), sinon du nom des nœuds
+  for (const [nm, k] of [['wood_barrel', 'wood'], ['iron_hoop', 'metal'], ['int_chair_wood', 'wood'], ['mane_hair', 'fur'], ['eye_amber', 'eye'], ['grip_leather', 'leather'], ['blade_steel', 'metal'], ['wool_fleece', 'fur'], ['stone_rock', 'stone'], ['thatch_roof', 'straw'], ['sack_grain', 'cloth'], ['hide_pie', 'fur'], ['base_interior_mat', 'none']]) assert(S.surfaceOf(nm) === S.SURF[k], nm + ' -> ' + k);
+  assert(S.surfaceOf('mat_0', 'prop_cart/wheel_l') === S.SURF.wood && S.surfaceOf('iron_rim', 'prop_cart/wheel_l') === S.SURF.metal && S.surfaceOf('', '') === 0, 'matériau d\'abord, nœuds ensuite');
+  const beam = new T.Mesh(new T.BoxGeometry(0.2, 0.2, 3)), u = S.surfUniform(beam, 'iron_band', ''), w = S.surfUniform(beam, 'oak_plank', 'forge_anvil');
+  assert(u.x === S.SURF.metal && u.w === 1 && w.x === S.SURF.wood && w.y === 2 && w.w === 0, 'fil du bois le long de la pièce ; seul le fer brut rouille');
+  const am = await src('asset_manifest'), gm = await src('gfx_materials'), hr = await src('human_rig');
+  assert(/surfUniform\(/.test(am) && /SURFACE\.albedo/.test(gm) && /SURFACE\.eye/.test(gm) && /clothRegions\(key/.test(hr) && /createClothMaterial\(/.test(hr), 'branchements : manifeste, matériaux, humains riggés');
 });
 const ok = results.filter((r) => r[0]).length;
 const lines = results.map((r) => (r[0] ? '✅ ' : '❌ ') + r[1] + (r[2] ? '\n   ' + r[2] : ''));
