@@ -21,12 +21,12 @@ const LOC = { // bâtiment + accessoire devant la porte : la fonction se lit de 
 };
 const EXTRA = { temple: 'int_candelabra', herbalist: 'int_alchemy_table', tavern: 'int_chair_wood', tavern_port: 'int_chair_wood', black_market: 'int_rug', bathhouse: 'int_cupboard', prison: 'int_bookshelf' }; // kit intérieur Bloc 5 : de l'autre côté de la porte
 const SMALL = /int_|prop_|fence|tomb|wood|laundry|hay|anvil|mushroom|boat|banner|sign/;
-const WALL = { wall: ['castle_wall_z5', 2.05], gate: ['castle_gate_z5', 1.15], tower: ['watchtower_z2', 1] };
+const WALL = { wall: ['castle_wall_z5', 2.05], gate: ['castle_gate_z5', 1.15], tower: ['watchtower_z2', 1], pal: ['wall_wood', 1.03] }; // pal : palissade des villes de bois
 const ALL = [...SETTLEMENTS, ...SITES];
 const hv = (x, y, k) => { let h = Math.imul(x | 0, 73856093) ^ Math.imul(y | 0, 19349663) ^ Math.imul(k, 83492791); h = Math.imul(h ^ (h >>> 13), 0x5bd1e995); return ((h ^ (h >>> 15)) >>> 0) / 4294967296; };
 
 // Décors répétés (remparts, clôtures, étals, tonneaux…) : 1 InstancedMesh par sous-maillage et par bourg -> quelques draw calls
-const BATCH = /castle_wall|fence|market_stall|prop_well|tomb|haystack|woodpile|prop_barrel|prop_crate|laundry|signpost|prop_lantern|stump|log_fallen|pillar_broken|palisade|int_bench|prop_cart|ore_|boat_row|ruin_wall|rubble/;
+const BATCH = /castle_wall|wall_wood|watchtower|fence|market_stall|prop_well|tomb|haystack|woodpile|prop_barrel|prop_crate|laundry|signpost|prop_lantern|stump|log_fallen|pillar_broken|palisade|int_bench|prop_cart|ore_|boat_row|ruin_wall|rubble/;
 const NEAR = 58, FAR = 100; // streaming : un bourg est instancié à moins de r + NEAR cases du joueur, libéré au-delà de r + FAR (RAM iPhone)
 const STYLE = { // architecture par région : [modèles de maison, échelle de base] — pilotis des marais, bois des forêts, pierre des marches
   stilt: [['stilt_hut', 'stilt_hut', 'stilt_hut'], 0.86], wood: [['house_z1_03', 'house_z1_01', 'house_z1_03'], 0.88], stone: [['house_z1_02', 'house_z1_01', 'house_z1_02'], 1]
@@ -66,7 +66,7 @@ function buildTown(ctx, t) {
         put(spawn, ctx, k, l.x, l.y, l.rot + j, sc + hv(l.x, l.y, 4) * 0.08);
       }
     }
-    for (const w of t.walls) { const [k, sx] = WALL[w.k]; put(spawn, ctx, k, w.x, w.y, w.rot, sx, 1); }
+    for (const w of t.walls) { const [k, sx] = WALL[w.k]; put(spawn, ctx, k, w.x, w.y, w.rot, w.sx || sx, 1); }
     for (const f of t.farms) {
       const dx = Math.cos(f.a), dy = Math.sin(f.a);
       if (f.house) put(spawn, ctx, HS[(hv(f.house.x, f.house.y, 5) * 3) | 0], f.house.x, f.house.y, f.house.rot, base || 1);

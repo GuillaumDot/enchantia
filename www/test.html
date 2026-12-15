@@ -17,7 +17,7 @@ h1 { font-size: 17px; } .ok { color: #5fd07a; } .ko { color: #ff6060; } .sum { f
 <script type="module">
 globalThis.__ENCHANTIA_TEST__ = true;
 const SRC = './src/';
-const CORE = ['state', 'biome', 'biome_feat', 'settle_feat', 'settle_camps', 'grid', 'data_world', 'data_gear', 'progression', 'combat', 'crafting', 'building', 'ecology', 'domain', 'explore', 'family', 'locations', 'life', 'settlement', 'settle_grid', 'settle_dress', 'settle_sites', 'town_life', 'town_solid', 'collide', 'crowd', 'road_marks'];
+const CORE = ['state', 'biome', 'biome_feat', 'settle_feat', 'settle_camps', 'grid', 'data_world', 'data_gear', 'progression', 'combat', 'crafting', 'building', 'ecology', 'domain', 'explore', 'family', 'locations', 'life', 'settlement', 'settle_grid', 'settle_dress', 'settle_sites', 'settle_plan', 'settle_urban', 'town_life', 'town_solid', 'collide', 'crowd', 'road_marks'];
 const ALL = [...CORE, 'gfx_town', 'gfx_road_marks', 'gfx_feat', 'main', 'sim_worker', 'lan', 'save', 'native_bridge', 'render3d', 'anim3d', 'ui_hud', 'ui_menus', 'ui_views', 'bridge_pvp',
   'gfx_textures', 'gfx_materials', 'gfx_lighting', 'gfx_postfx', 'gfx_camera', 'gfx_cam_follow', 'gfx_title', 'gfx_props', 'asset_manifest', 'vfx3d', 'vfx_physics', 'vfx_text', 'fx_router', 'anim_blend', 'beast_gait', 'life_anim', 'gfx_decor', 'audio', 'gfx_perf', 'input_move', 'gameplay', 'npc_look', 'gfx_human', 'gfx_flora', 'gfx_flora_bake', 'gfx_atmos', 'audio_amb', 'human_rig', 'human_anim', 'combat_flow', 'ui_combat', 'combat_guard', 'gfx_fire', 'interact', 'interact_fx', 'ui_dialog', 'loco', 'inventory', 'ui_inventory', 'ui_icons', 'craft_book', 'ui_craft', 'npc_routine', 'npc_barks', 'npc_life', 'map_data', 'ui_map', 'ui_compass', 'ui_inv_doll', 'ui_inv_drag', 'interact_env', 'camp', 'loot', 'ui_loot', 'interact_npc', 'interact_beast', 'tap_pick', 'human_pose', 'beast_quad', 'threat', 'threat_fx', 'ui_attack', 'squad', 'ui_squad', 'npc_path', 'wild_life', 'signpost',
   'herd', 'beast_still', 'rig_child', 'gfx_build', 'vfx_weather', 'ui_status', 'quest_fx', 'audio_loc', 'audio_weather', 'audio_fx', 'quest_data', 'quests', 'ui_quests', 'ui_icons_gear', 'ui_icons_goods', 'ui_sheet', 'beast_mood', 'eco_hunt', 'needs', 'npc_bonds', 'npc_react', 'life_fx', 'audio_synth', 'audio_synth_fx', 'audio_life', 'audio_events', 'gfx_grade', 'combat_env', 'combat_ai', 'ui_tactics', 'relations', 'fight_ai', 'hero_start', 'ui_create'];
@@ -27,7 +27,7 @@ const EXPORTS = {
   biome: 'BIOME BIOME_NAMES BIOME_FR fbm sampleBiome treeChance treeSpecies zoneAt',
   biome_feat: 'FEAT FEAT_FR FC featAt featsIn featCode featProps gatherSpots', settle_feat: 'townWet pondAt layoutFeats', settle_camps: 'CAMPS CAMP_BUILD', gfx_feat: 'featTick',
   settlement: 'TC townCell SETTLEMENTS ROADS LOC_POS', road_marks: 'ROAD_MARKS', gfx_road_marks: 'roadMarksTick', town_life: 'populateTowns',
-  settle_grid: 'TC hf put cellAt at cellKey disk freeRect fillRect track', settle_dress: 'dressTown', settle_sites: 'SITES layoutSites', gfx_town: 'placeTowns',
+  settle_grid: 'TC hf put cellAt at cellKey disk freeRect fillRect track pave paved plant planted', settle_plan: 'PLAN octo posterns planTown', settle_urban: 'urbanDress', settle_dress: 'dressTown', settle_sites: 'SITES layoutSites', gfx_town: 'placeTowns',
   grid: 'createChunkCache getCell setCell getCover isFlanking stepElements checkClearance',
   data_world: 'MATH_CAPS ASSET_MANIFEST SOUND_MANIFEST RIG_SPEC QUALITY_TIERS CLASSES LOCATIONS CROPS ORES LIVESTOCK WATERCRAFT LAWS TRAPS EVENTS MILESTONES I18N',
   data_gear: 'LEGENDARIES RECIPES WEAPON_MATRIX ARMOR_MATRIX SPELL_MATRIX ALCHEMY_MATRIX COOKING_MATRIX PERKS SYNERGIES BEAST_TRAITS',
@@ -156,7 +156,7 @@ await test('Biomes : 10 biomes, rivières, climat, zones, relief, clairières, f
   for (let y = -150; y < 150; y += 3) for (let x = -150; x < 300; x += 3) { B.sampleBiome(5, x, y, a); seen.add(a.b); assert(B.sampleBiome(5, x, y).f === a.f, 'déterminisme'); }
   assert(seen.size === 10, 'biomes ' + [...seen]);
   const g = M.grid.createChunkCache(5, 36), L = M.data_world.LOCATIONS[3];
-  for (let dy = -3; dy <= 3; dy++) for (let dx = -3; dx <= 3; dx++) assert(((M.grid.getCell(g, L.x + dx, L.y + dy) >> 10) & 3) !== 2, 'clairière');
+  for (let dy = -3; dy <= 3; dy++) for (let dx = -3; dx <= 3; dx++) assert(((M.grid.getCell(g, L.x + dx, L.y + dy) >> 10) & 3) !== 2 || M.settle_grid.planted(L.x + dx, L.y + dy), 'clairière');
   for (let y = 0; y < 120; y++) for (let x = 0; x < 120; x++) { const v = M.grid.getCell(g, x, y); if ((v & 15) !== 4) { land++; occ += (v >> 20) & 1; } }
   assert(occ / land > 0.05 && occ / land < 0.3, 'densité arbres ' + (occ / land).toFixed(2));
   assert(M.grid.createChunkCache(5, 16) && M.grid.getCell(M.grid.createChunkCache(5, 16), 77, 33) === M.grid.getCell(g, 77, 33), 'grille déterministe');
@@ -754,8 +754,9 @@ await test('Routes lisibles : chaussée large, accotements dégagés, jalons, se
   const T = M.settlement, TC = T.TC, at = M.settle_grid.at, R = M.road_marks.ROAD_MARKS;
   for (const r of T.ROADS) { // largeur : nb de cases de route sur la perpendiculaire au milieu du tracé
     const i = (r.cells.length >> 2) * 2, dx = r.cells[i + 2] - r.cells[i - 2], dy = r.cells[i + 3] - r.cells[i - 1], l = Math.hypot(dx, dy), nx = -dy / l, ny = dx / l;
-    let w = 0; for (let o = -3; o <= 3; o += 0.5) { const c = at(r.cells[i] + nx * o, r.cells[i + 1] + ny * o); if (c === TC.ROAD) w++; }
-    assert(w >= (r.wide ? 5 : 3), r.a + '-' + r.b + ' largeur ' + w);
+    let w = 0, wx = 0, wy = 0; for (let o = -3; o <= 3; o += 0.5) { const c = at(r.cells[i] + nx * o, r.cells[i + 1] + ny * o); if (c === TC.ROAD) w++; }
+    for (let o = -3; o <= 3; o++) { wx += at(r.cells[i] + o, r.cells[i + 1]) === TC.ROAD; wy += at(r.cells[i], r.cells[i + 1] + o) === TC.ROAD; } // tracé en biais : largeur lue en cases
+    assert(w >= (r.wide ? 5 : 3) || Math.max(wx, wy) >= (r.wide ? 3 : 2), r.a + '-' + r.b + ' largeur ' + w);
   }
   assert(R.length >= 8 && R.every((t) => Object.values(t.batch).every((l) => l.every((p) => at(p.x, p.y) <= TC.CLEAR))), 'jalons hors chaussée ' + R.length);
   const keys = new Set(R.flatMap((t) => Object.keys(t.batch))); assert(keys.has('prop_lantern') && keys.has('pillar_broken') && keys.has('rubble_pile'), 'bornes + lanternes + cairns');
@@ -765,7 +766,7 @@ await test('Villes : bourgs organiques, lieux dans leur quartier, routes reliée
   const T = M.settlement, g = M.grid.createChunkCache(9, 36), L = M.data_world.LOCATIONS, TC = T.TC;
   const city = T.SETTLEMENTS.find((t) => t.kind === 'city'); assert(city && city.walls.filter((w) => w.k === 'gate').length >= 3, 'ville fortifiée + portes');
   assert(city.lots.length >= 20 && T.SETTLEMENTS.every((t) => t.kind === 'cross' || (t.lots.length >= 4 && t.farms.length >= 1)), 'maisons + fermes');
-  for (const l of L) { const c = T.townCell(l.x, l.y), v = M.grid.getCell(g, l.x, l.y); assert(c === TC.STREET || c === TC.PLAZA || c === TC.GATE, l.key + ' devant une rue ' + c); assert(!((v >> 20) & 1) && (v & 15) === 2, l.key + ' accessible'); }
+  for (const l of L) { const c = T.townCell(l.x, l.y), v = M.grid.getCell(g, l.x, l.y); assert(c === TC.STREET || c === TC.PLAZA || c === TC.GATE, l.key + ' devant une rue ' + c); assert(!((v >> 20) & 1) && ((v & 15) === 2 || (v & 15) === 9), l.key + ' accessible'); }
   assert(L.length === 13 && new Set(L.map((l) => l.x * 999 + l.y)).size === 13, '13 lieux distincts');
   const lot = city.lots[0], v = M.grid.getCell(g, lot.x, lot.y); assert((v & 15) === 1 && ((v >> 10) & 3) !== 2, 'parcelle en terre, sans arbre');
   const w = city.walls.find((x) => x.k === 'wall'), wc = M.grid.getCell(g, Math.round(w.x), Math.round(w.y)); assert(T.townCell(Math.round(w.x), Math.round(w.y)) !== TC.WALL || (wc >> 20) & 1, 'rempart bloquant');

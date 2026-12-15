@@ -10,7 +10,7 @@ import { iconSvg } from './ui_icons.js';
 const h = (tag, cls, parent, txt) => { const e = document.createElement(tag); if (cls) e.className = cls; if (txt != null) e.textContent = txt; if (parent) parent.appendChild(e); return e; };
 const STAGE = ['Nourrisson', 'Enfant', 'Ado', 'Adulte', 'Aîné'];
 const empty = (el, ico, title, text) => { const b = h('div', 'win-empty', el); h('span', 'inv-ico', b).innerHTML = iconSvg(ico); h('b', '', b, title); h('span', '', b, text); return b; }; // page vide : dit quoi faire
-const SURF = ['#3b4630', '#5a4a36', '#7a705e', '#6a6864', '#13222e', '#4f3f2a', '#806c46', '#cfd4da', '#46382c'];
+const SURF = ['#3b4630', '#5a4a36', '#7a705e', '#6a6864', '#13222e', '#4f3f2a', '#806c46', '#cfd4da', '#46382c', '#8a8478'];
 
 export function renderCraftMatrix(el, s, idx, app) { return renderCraft(el, app || { state: s }); } // Atelier v2 : ui_craft.js
 

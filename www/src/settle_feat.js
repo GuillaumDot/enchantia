@@ -3,10 +3,10 @@
 // tour de guet à l'entrée, étang des pilotis. Chaque élément cherche une place libre au bord du bourg (ni champ, ni route),
 // s'y relie par un sentier et laisse un repère t.spots[clé] = [x, y] (postes de travail pour la vie des PNJ et du bétail).
 // townWet(x, y) : 1 = eau, 2 = arbre de verger (lu par grid.genCell) — indépendant de la graine, comme les bourgs.
-import { TC, hf, put, at, disk, track } from './settle_grid.js';
+import { TC, hf, put, at, disk, track, planted } from './settle_grid.js';
 
 const WET = new Map(), K = (x, y) => (x + 4096) * 8192 + (y + 4096);
-export function townWet(x, y) { const v = WET.get(K(x, y)) | 0; return v === 3 ? 0 : v; }
+export function townWet(x, y) { const v = WET.get(K(x, y)) | 0; return v === 3 || !v ? (planted(x, y) ? 2 : 0) : v; } // 2 : verger ou arbre de place (settle_grid.plant)
 
 const P = (t, k, x, y, rot = 0, sx = 1) => t.props.push({ k, x, y, rot, sx });
 function free(x, y, R) { // disque entièrement libre : ni parcelle, ni champ, ni route ou accotement, ni eau déjà posée

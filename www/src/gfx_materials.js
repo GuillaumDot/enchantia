@@ -16,7 +16,7 @@ export const GLOBAL_UNIFORMS = {
   uTread: { value: [0, 1, 2, 3, 4, 5].map(() => new THREE.Vector4(0, 0, 1, 0)) } // êtres qui foulent l'herbe : x, z, rayon, force (gfx_decor.js)
 };
 // GridCell Surface (0..8) -> kind d'atlas : grass mud cobble basalt mud(berge) mud(ferme) stone snow wood
-export const SURF_KIND = [2, 1, 0, 4, 1, 1, 7, 5, 6];
+export const SURF_KIND = [2, 1, 0, 4, 1, 1, 7, 5, 6, 7]; // 9 = dalles de ville (pierre de taille)
 
 export function writeSurfCell(lx, ly, kind, moist01, water, tint) { // appelé par syncChunks (zéro allocation)
   const i = (((ly & 63) * SURF_MAP) + (lx & 63)) * 4;
