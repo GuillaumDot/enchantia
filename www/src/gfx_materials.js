@@ -1,6 +1,7 @@
 // www/src/gfx_materials.js — Matériaux Dark Diorama : uniforms globaux, splatting sol + berges, eau vivante/gel, patch humidité/neige/vent/rim, X-Ray.
 import * as THREE from '../vendor/three.module.min.js';
 import { getTerrainAtlas, makeRadialTexture, makeWaterNormal } from './gfx_textures.js';
+import { DETAIL } from './gfx_grade.js';
 
 export const SURF_MAP = 64; // fenêtre de cases encodée dans uSurfMap (≥ viewCells Tier 2)
 const surfData = new Uint8Array(SURF_MAP * SURF_MAP * 4);
@@ -10,7 +11,7 @@ surfTex.magFilter = surfTex.minFilter = THREE.NearestFilter; surfTex.needsUpdate
 export const GLOBAL_UNIFORMS = {
   uFocus: { value: new THREE.Vector3() }, // point regardé (caméra) : tramage du feuillage qui masque le héros
   uTime: { value: 0 }, uWindVec: { value: new THREE.Vector2(0.35, 0.12) }, uWinterFactor: { value: 0 },
-  uMoisture: { value: 0 }, uNightFactor: { value: 0 }, uWindowGlow: { value: 0 },
+  uMoisture: { value: 0 }, uNightFactor: { value: 0 }, uWindowGlow: { value: 0 }, uSunDir: { value: new THREE.Vector3(0, 1, 0) }, uSunCol: { value: new THREE.Color(0) }, uDetail: { value: 1 }, // soleil (gfx_lighting) : feuillage translucide ; uDetail = 0 au Tier 0 (grain et relief coupés)
   uSurfMap: { value: surfTex }, uSurfOrigin: { value: new THREE.Vector2() }
 };
 // GridCell Surface (0..8) -> kind d'atlas : grass mud cobble basalt mud(berge) mud(ferme) stone snow wood
@@ -23,8 +24,8 @@ export function writeSurfCell(lx, ly, kind, moist01, water, tint) { // appelé p
 export function commitSurfMap(ox, oy) { GLOBAL_UNIFORMS.uSurfOrigin.value.set(ox, oy); surfTex.needsUpdate = true; }
 
 const GLSL_COMMON = /* glsl */`
-uniform float uTime, uWinterFactor, uMoisture, uNightFactor, uWindowGlow; uniform vec2 uWindVec, uSurfOrigin; uniform vec3 uFocus; uniform sampler2D uSurfMap;
-varying vec3 vWP; varying vec3 vWN;
+uniform float uTime, uWinterFactor, uMoisture, uNightFactor, uWindowGlow, uDetail; uniform vec2 uWindVec, uSurfOrigin; uniform vec3 uFocus, uSunDir, uSunCol; uniform sampler2D uSurfMap;
+varying vec3 vWP; varying vec3 vWN; varying float vLY;
 float h21(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
 float vn2(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3. - 2. * f);
   return mix(mix(h21(i), h21(i + vec2(1, 0)), f.x), mix(h21(i + vec2(0, 1)), h21(i + vec2(1, 1)), f.x), f.y); }
@@ -35,7 +36,7 @@ vec4 _wp = vec4(transformed, 1.); vec3 _wn = objectNormal;
 #ifdef USE_INSTANCING
 _wp = instanceMatrix * _wp; _wn = mat3(instanceMatrix) * _wn;
 #endif
-_wp = modelMatrix * _wp; vWP = _wp.xyz; vWN = normalize(mat3(modelMatrix) * _wn);`;
+_wp = modelMatrix * _wp; vWP = _wp.xyz; vLY = position.y; vWN = normalize(mat3(modelMatrix) * _wn);`;
 
 const V_SWAY = /* glsl */`
 { vec3 _o = vec3(0.);
@@ -62,13 +63,13 @@ function hook(shader, extra) {
 }
 
 export function patchDarkDioramaMaterial(material, opts = {}) {
-  const { sway = false, rimLight = false, windows = false, dither = sway } = opts; // dither=false : herbes basses jamais tramées
+  const { sway = false, rimLight = false, windows = false, dither = sway, build = false } = opts; // dither=false : herbes basses jamais tramées
   material.onBeforeCompile = (shader) => {
     hook(shader);
     let vs = shader.vertexShader.replace('#include <project_vertex>', '#include <project_vertex>\n' + V_WORLD);
     if (sway) vs = vs.replace('#include <begin_vertex>', '#include <begin_vertex>\n' + V_SWAY);
     shader.vertexShader = vs;
-    let fs = shader.fragmentShader.replace('#include <color_fragment>', '#include <color_fragment>\n' + F_WEATHER); // après vColor : neige visible sur les glb à couleurs de sommets
+    let fs = shader.fragmentShader.replace('#include <color_fragment>', '#include <color_fragment>\n' + DETAIL.grain + (rimLight || sway ? '' : DETAIL.foot) + (build ? DETAIL.build : '') + F_WEATHER); // après vColor : neige visible sur les glb à couleurs de sommets
     if (fs.includes('#include <roughnessmap_fragment>')) {
       fs = fs.replace('#include <roughnessmap_fragment>', `#include <roughnessmap_fragment>\nroughnessFactor = mix(roughnessFactor, ${rimLight ? '.62' : '.22'}, _wet) * (1. - _snow * .3);`); // personnages : mouillés mais jamais vitreux
     }
@@ -76,8 +77,8 @@ export function patchDarkDioramaMaterial(material, opts = {}) {
 { vec3 _a = vWP - cameraPosition, _b = uFocus + vec3(0., 1., 0.) - cameraPosition; float _t = dot(_a, _b) / dot(_b, _b); // feuillage entre caméra et héros : tramé
   float _d = length(_a - _b * clamp(_t, 0., 1.)), _o = smoothstep(3.2, 1.8, _d) * step(_t, .93) + smoothstep(.56, .46, _t);
   if (h21(floor(gl_FragCoord.xy)) < min(_o, 1.) * .9) discard; }`);
-    let tail = '';
-    if (rimLight) tail += 'outgoingLight += (diffuseColor.rgb * .7 + vec3(.03, .045, .06)) * pow(1. - clamp(abs(dot(normal, normalize(vViewPosition))), 0., 1.), 4.) * uNightFactor * .3;\n'; // rim teinté par l\'albédo : contour lisible sans halo bleu « fantôme »
+    let tail = sway ? DETAIL.leaf : '';
+    if (rimLight) tail += 'outgoingLight += (diffuseColor.rgb * .7 + vec3(.03, .045, .06)) * pow(1. - clamp(abs(dot(normal, normalize(vViewPosition))), 0., 1.), 4.) * (.14 + uNightFactor * .3);\n'; // rim teinté par l\'albédo : contour lisible sans halo bleu « fantôme »
     if (windows) tail += `{ vec2 _f = abs(vWN.x) > .5 ? vWP.zy : vWP.xy; vec2 _g = fract(_f * vec2(.5, .6));
       float _win = step(.38, _g.x) * step(_g.x, .62) * step(.35, _g.y) * step(_g.y, .7) * step(.3, abs(vWN.x) + abs(vWN.z));
       outgoingLight += vec3(1., .61, .23) * _win * uWindowGlow * step(.55, h21(floor(_f * .5) + floor(vWP.xz)));
@@ -85,7 +86,7 @@ export function patchDarkDioramaMaterial(material, opts = {}) {
     if (tail) fs = fs.replace('#include <opaque_fragment>', tail + '#include <opaque_fragment>');
     shader.fragmentShader = fs;
   };
-  material.customProgramCacheKey = () => `dd${+sway}${+rimLight}${+windows}${+dither}`;
+  material.customProgramCacheKey = () => `dd${+sway}${+rimLight}${+windows}${+dither}${+build}`;
   material.userData.darkDiorama = true;
   return material;
 }
@@ -105,7 +106,7 @@ vec4 atlasTex(sampler2D s, float k, vec2 w) { vec2 g = w * (.25 * .94) / ATL; re
 vec2 _w = vWP.xz, _j = (vec2(vn2(_w * 1.3), vn2(_w * 1.3 + 17.)) - .5) * .95;
 vec4 _c = cellAt(_w + _j), _c2 = cellAt(_w - _j * .6);
 float _k = floor(_c.r * 255. + .5), _k2 = floor(_c2.r * 255. + .5);
-vec3 _al = mix(atlasTex(uAtlas, _k, _w).rgb, atlasTex(uAtlas, _k2, _w).rgb, .35 * step(.5, abs(_k - _k2)));
+vec3 _b0 = atlasTex(uAtlas, _k, _w).rgb, _al = mix(_b0, atlasTex(uAtlas, _k2, _w).rgb, .35 * step(.5, abs(_k - _k2)));
 _al = mix(_al, atlasTex(uAtlas, _k, _w.yx * 1.37 + 11.).rgb, smoothstep(.35, .65, vn2(_w * .15 + 3.)) * .5); // anti-répétition : 2e échantillon tourné
 _al *= mix(.8, 1.16, vn2(_w * .07) * .6 + vn2(_w * .23 + 5.) * .4); _al *= mix(vec3(1.), vec3(1.07, 1., .84), smoothstep(.55, .8, vn2(_w * .11 + 31.)) * .6); // macro-variation (taches sèches)
 if (_k < 2.5 && _k > 1.5) _al = mix(_al, atlasTex(uAtlas, 3., _w).rgb, smoothstep(.5, .9, _c.g) * .7);
@@ -116,15 +117,17 @@ float _bank = 0.; for (int i = 0; i < 4; i++) { vec2 o = vec2(i == 0 ? .9 : i ==
 _bank *= 1. - _c.b;
 _al = mix(_al, atlasTex(uAtlas, 1., _w).rgb * .7, _bank * .8);
 if (_c.a > .5) _al *= _c.a > .9 ? vec3(.9, .25, .2) : vec3(1.3, .7, .4);
-diffuseColor.rgb *= _al * (vWN.y < .5 ? .85 : 1.);
+${DETAIL.flank}
+diffuseColor.rgb *= _al;
 ${F_WEATHER}
 diffuseColor.rgb = mix(diffuseColor.rgb, vec3(.4, .37, .34) * mix(1., .75, _wet), _rm * _snow * .7); // neige tassée : la route reste lisible l'hiver
 if (vWN.y < .5) diffuseColor.rgb = mix(diffuseColor.rgb, vec3(.5, .54, .6), uWinterFactor * .85); // flancs enneigés
 if (uGrid.w > .01 && vWN.y > .5) { vec2 _g = abs(fract((_w + 1.) * .5) - .5) * 2.; float _ln = smoothstep(.93, .975, max(_g.x, _g.y));
   float _fd = 1. - smoothstep(uGrid.z * .55, uGrid.z, length(_w - uGrid.xy)); diffuseColor.rgb = mix(diffuseColor.rgb, vec3(1., .55, .18), _ln * _fd * uGrid.w * .35); }`)
-      .replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\nroughnessFactor = mix(atlasTex(uAtlasR, _k, _w).g, .22, max(_wet, _bank * .6)) * (1. - _snow * .3);');
+      .replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\nroughnessFactor = mix(atlasTex(uAtlasR, _k, _w).g, .3, max(_wet, _bank * .6)) * (1. - _snow * .3);')
+      .replace('#include <normal_fragment_maps>', '#include <normal_fragment_maps>\n' + DETAIL.bump);
   };
-  m.customProgramCacheKey = () => 'ddTerrain';
+  m.customProgramCacheKey = () => 'ddTerrain2';
   return m;
 }
 
@@ -143,10 +146,11 @@ normal = normalize((viewMatrix * vec4(normalize(vec3(_d.x, 1., _d.y)), 0.)).xyz)
       .replace('#include <map_fragment>', /* glsl */`#include <map_fragment>
 vec2 _cell = floor(vWP.xz * 1.25), _r = fract(vWP.xz * 1.25) - .5; float _t = fract(uTime * .8 + h21(_cell));
 float _ring = smoothstep(.07, 0., abs(length(_r) - _t * .45)) * (1. - _t) * uMoisture * (1. - uWinterFactor) * step(.45, h21(_cell + 3.));
-float _foam = 0.; for (int i = 0; i < 4; i++) { vec2 o = vec2(i == 0 ? .7 : i == 1 ? -.7 : 0., i == 2 ? .7 : i == 3 ? -.7 : 0.); _foam = max(_foam, 1. - cellAt(vWP.xz + o).b); }
-_foam *= (.55 + .45 * sin(uTime * 1.7 + vn2(vWP.xz * 2.) * 6.)) * (1. - uWinterFactor);
+float _foam = 0.; for (int i = 0; i < 4; i++) { vec2 o = vec2(i == 0 ? .7 : i == 1 ? -.7 : 0., i == 2 ? .7 : i == 3 ? -.7 : 0.); _foam = max(_foam, 1. - cellAt(vWP.xz + o + (vec2(vn2(vWP.xz * 1.3 + uTime * .15), vn2(vWP.zx * 1.3 + 31.)) - .5) * .9).b); } // rivage irrégulier, plus en damier
+float _sh = _foam; _foam *= (.55 + .45 * sin(uTime * 1.7 + vn2(vWP.xz * 2.) * 6.)) * (1. - uWinterFactor);
 float _ice = smoothstep(.6, .95, uWinterFactor);
-diffuseColor.rgb = mix(diffuseColor.rgb + _foam * .22 + _ring * .12, vec3(.36, .43, .5), _ice);`)
+${DETAIL.shore}
+diffuseColor.rgb = mix(diffuseColor.rgb + _foam * vec3(.07, .1, .1) + _ring * .12, vec3(.36, .43, .5), _ice);`)
       .replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\nroughnessFactor = mix(.12 + _foam * .5, .18, _ice);');
   };
   m.customProgramCacheKey = () => 'ddWater';

@@ -2,6 +2,7 @@
 import * as THREE from '../vendor/three.module.min.js';
 import { GLOBAL_UNIFORMS } from './gfx_materials.js';
 import { stepAtmos } from './gfx_atmos.js';
+import { installGrade } from './gfx_grade.js';
 
 export const ZONE_PROFILES = Object.freeze([
   null,
@@ -10,11 +11,11 @@ export const ZONE_PROFILES = Object.freeze([
   { fog: 0x2a333f, density: 0.026, sun: 0xc8dcff }
 ]);
 // Soleil x2 (PR ambiance) : vraie lumière de jour contrastée, ombres franches ; nuits inchangées. Clés : h = heure centrale, sun = teinte, si = intensité soleil/lune, hi = hémisphère, sky/gnd, fog = luminosité du brouillard, env
-const KEYS = [
-  { h: 1, sun: 0x9fb4e0, si: 0.32, hi: 0.6, sky: 0x26324a, gnd: 0x0c0e14, fog: 0.42, env: 'night', elev: 0.9 },
-  { h: 6.5, sun: 0xffb17a, si: 1.7, hi: 0.62, sky: 0x8a8fa8, gnd: 0x2a2018, fog: 0.85, env: 'dawn', elev: 0.35 },
-  { h: 12.5, sun: 0xfff0dc, si: 2.8, hi: 0.68, sky: 0xa9b6c8, gnd: 0x3a2e22, fog: 1.0, env: 'day', elev: 1.1 },
-  { h: 19, sun: 0xff9050, si: 1.5, hi: 0.44, sky: 0x6a5a6a, gnd: 0x22180f, fog: 0.7, env: 'dusk', elev: 0.3 }
+const KEYS = [ // haze = teinte de la brume lointaine (perspective atmosphérique : le fond s'éclaircit au lieu de virer au noir)
+  { h: 1, sun: 0xa4bcf0, si: 0.62, hi: 0.78, sky: 0x30446e, gnd: 0x0e121c, fog: 0.42, env: 'night', elev: 0.9, haze: 0x101a2e },
+  { h: 6.5, sun: 0xffc090, si: 2.3, hi: 0.8, sky: 0x8e9cc0, gnd: 0x32282a, fog: 0.85, env: 'dawn', elev: 0.35, haze: 0x9a8c98 },
+  { h: 12.5, sun: 0xfff1de, si: 3.1, hi: 0.95, sky: 0xb2c6e2, gnd: 0x4a4032, fog: 1.0, env: 'day', elev: 1.1, haze: 0x8da2b6 },
+  { h: 19, sun: 0xffb888, si: 2.3, hi: 0.85, sky: 0x6a78b4, gnd: 0x2a2228, fog: 0.7, env: 'dusk', elev: 0.3, haze: 0x5c5674 }
 ];
 const SHADOW_MAP = [512, 1024, 2048], POINTS = [4, 4, 6];
 const _a = new THREE.Color(), _b = new THREE.Color(), _z = new THREE.Color(), _f = new THREE.Color(), _v = new THREE.Vector3();
@@ -42,7 +43,7 @@ function envFor(L, key) {
 
 export function createLighting(ctx) {
   const { renderer, scene } = ctx;
-  renderer.toneMapping = THREE.ACESFilmicToneMapping; renderer.toneMappingExposure = 1.3;
+  installGrade(renderer); renderer.toneMappingExposure = 1.3; // ACES + étalonnage (gfx_grade)
   renderer.shadowMap.type = THREE.PCFSoftShadowMap; renderer.shadowMap.autoUpdate = false;
   const hemi = new THREE.HemisphereLight(0x9aa8c0, 0x2a1e14, 0.8);
   const sun = new THREE.DirectionalLight(0xffe2c0, 1.2);
@@ -59,7 +60,7 @@ export function createLighting(ctx) {
 
 export function setLightingTier(ctx, tier) {
   const L = ctx.lighting; if (!L) return;
-  L.tier = tier;
+  L.tier = tier; GLOBAL_UNIFORMS.uDetail.value = tier > 0 ? 1 : 0; // Tier 0 : ni grain ni relief (coût d'avant)
   const s = SHADOW_MAP[tier] || 1024;
   if (L.sun.shadow.mapSize.x !== s) { L.sun.shadow.mapSize.set(s, s); if (L.sun.shadow.map) { L.sun.shadow.map.dispose(); L.sun.shadow.map = null; } }
   ctx.renderer.shadowMap.enabled = true;
@@ -102,13 +103,15 @@ export function updateLighting(ctx, s, zone, dt) {
   const wf = U.uWinterFactor.value * 0.6; L.sun.color.lerp(_z.setHex(0xc8d4ea), wf); L.hemi.color.lerp(_z.setHex(0x8a96aa), wf); // hiver : lumière froide et grise
   const elev = A.elev + (B.elev - A.elev) * t, az = hour / 24 * Math.PI * 2;
   _v.set(Math.cos(az) * 30, 18 + elev * 30, Math.sin(az) * 30 + 10);
+  U.uSunDir.value.copy(_v).normalize(); U.uSunCol.value.copy(L.sun.color).multiplyScalar(L.sun.intensity * 0.3);
   L.sun.position.copy(f).add(_v); L.sun.target.position.copy(f); L.sun.target.updateMatrixWorld();
-  _f.copy(L.zf).multiplyScalar(A.fog + (B.fog - A.fog) * t).lerp(_z.setHex(0x7d8898).multiplyScalar(0.25 + 0.75 * (A.fog + (B.fog - A.fog) * t)), U.uWinterFactor.value * 0.7); // hiver : brume neigeuse claire
+  _f.copy(L.zf).multiplyScalar(A.fog + (B.fog - A.fog) * t).lerp(_a.setHex(A.haze).lerp(_b.setHex(B.haze), t), 0.62).multiplyScalar(storm * 0.4 + 0.6).lerp(_z.setHex(0x7d8898).multiplyScalar(0.25 + 0.75 * (A.fog + (B.fog - A.fog) * t)), U.uWinterFactor.value * 0.7); // hiver : brume neigeuse claire
   const camDist = ctx.camDist || 27; // caméra perspective rapprochée : brouillard dense dès l'arrière-plan (forêt qui s'efface)
-  ctx.scene.fog.color.copy(_f); ctx.scene.fog.near = camDist * 0.85; ctx.scene.fog.far = camDist + 0.45 / L.zd;
+  ctx.scene.fog.color.copy(_f); ctx.scene.fog.near = camDist * 0.85; ctx.scene.fog.far = camDist + 0.62 / L.zd;
   ctx.renderer.setClearColor(_f, 1);
+  ctx.renderer.toneMappingExposure = 1.3 + 0.75 * (1 - U.uNightFactor.value) * (0.5 + 0.5 * storm); // albédos sombres (Dark Diorama) : le jour s'expose plus fort, la nuit garde ses noirs
   const env = t < 0.5 ? A.env : B.env;
-  ctx.scene.environment = envFor(L, env); ctx.scene.environmentIntensity = 0.25 + 0.35 * (1 - U.uNightFactor.value);
+  ctx.scene.environment = envFor(L, env); ctx.scene.environmentIntensity = (0.25 + 0.35 * (1 - U.uNightFactor.value)) * (env === 'dusk' || env === 'dawn' ? 0.4 : 1); // ciel orangé : sinon l'ambiance vire au rouge uniforme
   ctx.renderer.shadowMap.needsUpdate = L.tier > 0 || (L.frame & 1) === 0; // Tier 0 : ombres 1 frame/2
   stepPointLights(ctx, L, dt);
   stepAtmos(ctx, s, zone, dt); // particules, brume au sol, puits de lumière
