@@ -2,17 +2,18 @@
 import { I18N, MILESTONES, QUALITY_TIERS } from './data_world.js';
 import { renderSheet, classFr } from './ui_sheet.js';
 import { renderInventory } from './ui_inventory.js';
-import { renderQuestJournal } from './ui_quests.js';
+import { renderQuestJournal } from './ui_quests.js'; import { renderDisciplines } from './ui_disc.js'; import { renderForge } from './ui_forge.js'; import { renderAlchemy, renderCircle } from './ui_alchemy.js';
 import { renderCraftMatrix, renderCharcoalMap, renderDomainRegistry, renderFamilyPanel, renderFieldGuide } from './ui_views.js';
 
 const T = I18N.fr;
 const TABS = {
-  character: [['Fiche', (b, app) => renderSheet(b, app, (k) => openWindow(app, k))], ['Réglages', (b, app) => renderSettings(b, app)]],
+  character: [['Fiche', (b, app) => renderSheet(b, app, (k, t) => openWindow(app, k, t))], ['Réglages', (b, app) => renderSettings(b, app)]],
   inv: [['Sac', (b, app) => renderInventory(b, app)]],
   book: [['Quêtes', (b, app) => renderQuestJournal(b, app.state)], ['Chronique', (b, app) => renderRoadBook(b, app.state)], ['Herbier & Bestiaire', (b, app) => renderFieldGuide(b, app.state)]],
   craft: [['Recettes', (b, app) => renderCraftMatrix(b, app.state, app.state.playerIdx, app)]],
   map: [['Carte', (b, app) => renderCharcoalMap(b, app.state, app)], ['Fief', (b, app) => renderDomainRegistry(b, app.state)], ['Famille', (b, app) => renderFamilyPanel(b, app.state, app.state.playerIdx)]]
 };
+TABS.character.splice(1, 0, ['Disciplines', (b, app) => renderDisciplines(b, app)]); TABS.craft.push(['Forge', (b, app) => renderForge(b, app)], ['Alchimie', (b, app) => renderAlchemy(b, app)], ['Cercle', (b, app) => renderCircle(b, app, () => openWindow(app, null))]); // progression : 7 disciplines, paliers, Voies, talents, corps (ui_disc.js)
 let win = null;
 const h = (tag, cls, parent, txt) => { const e = document.createElement(tag); if (cls) e.className = cls; if (txt != null) e.textContent = txt; if (parent) parent.appendChild(e); return e; };
 

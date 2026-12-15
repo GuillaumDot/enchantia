@@ -1,7 +1,7 @@
 // www/src/combat.js — Combat tactique headless : bulle 15/22 m, 10 PA + banking, MATH_CAPS, gore borné.
 import { MATH_CAPS, CLASSES } from './data_world.js';
 import { WEAPON_MATRIX, ARMOR_MATRIX, PERKS, SYNERGIES, BEAST_TRAITS } from './data_gear.js';
-import { getNpc, setNpc } from './state.js';
+import { getNpc, setNpc } from './state.js'; import { masteryMods, duelMods } from './mastery.js';
 import { getCell, setCell, isFlanking } from './grid.js'; import { guardHit } from './combat_guard.js'; import { foes, muster, noteAttack, stillFighting } from './relations.js'; import { isEnvAct, envPreview, envExec, envMods, reach, moveCost, turnEnv } from './combat_env.js';
 
 const C = MATH_CAPS, FL = C.FLAGS, A = {}, B = {};
@@ -18,6 +18,7 @@ export function getMasteryModifiers(s, idx, weaponKey) {
   for (const k of e.perks) if (PERKS[k]) add(PERKS[k]);
   for (const syn of SYNERGIES) if (syn.need.every((k) => e.perks.includes(k))) add(syn);
   r.acc += Math.min(20, n.level >> 2); r.dmg = Math.floor(n.level / 5) + (n.bodyFitness > 150 ? 2 : 0);
+  masteryMods(s, idx, weaponKey, w, r); // discipline, arme, corps, préparations (mastery.js)
   r.pen = clamp(0, C.ARMOR_PEN_MAX, r.pen); r.crit = clamp(0, C.CRIT_MAX, r.crit);
   r.apRed = clamp(0, C.AP_RED_MAX, r.apRed); r.fatigueRed = clamp(0, C.FATIGUE_RED_MAX, r.fatigueRed);
   return r;
@@ -61,6 +62,7 @@ export function previewAction(s, actorIdx, act) {
   const dr = clamp(0, C.DR_MAX, ar.dr), raw = w.dmg + m.dmg;
   res.min = Math.max(1, Math.floor((raw * 0.8 - effDT) * (1 - dr)));
   res.max = Math.max(1, Math.floor((raw * 1.2 - effDT) * (1 - dr)));
+  duelMods(s, actorIdx, t, res); // attaque combinée, parade de l'arme adverse (mastery.js)
   res.ap = Math.max(C.AP_FLOOR_ACTION, w.ap - m.apRed);
   res.ok = slot < 0 || cb.ap[slot] >= res.ap; if (!res.ok) res.reason = 'ap';
   return res;

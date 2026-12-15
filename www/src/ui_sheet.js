@@ -1,10 +1,10 @@
 // www/src/ui_sheet.js — Fiche du personnage façon RPG : portrait + vie + états | besoins en jauges | attributs | équipement porté (icônes peintes) |
 // corps et blessures | talents (apprendre en un toucher quand un point est disponible) | traits vécus | bourse. Lecture seule, sauf les talents.
 import { CLASSES } from './data_world.js';
-import { PERKS } from './data_gear.js';
 import { getNpc } from './state.js';
 import { getPhysique } from './ecology.js';
-import { unlockPerk, getActiveSynergies } from './progression.js';
+import { getActiveSynergies } from './progression.js';
+import { topLevel, tierOf } from './disciplines.js'; import { PERK_FR } from './ui_disc.js';
 import { iconSvg } from './ui_icons.js';
 import { ITEM_SLOTS, itemInfo, itemRarity, gearStats } from './inventory.js';
 import { renderStatusRow, uiUrl } from './ui_status.js';
@@ -15,10 +15,6 @@ export const CLASS_FR = { warrior: 'Guerrier', ranger: 'Rôdeur', mage: 'Mage', 
 const DISC_FR = { blade: 'voie des lames', bow: 'voie de l\'arc', arcane: 'voie des arcanes', medicine: 'voie des soins', forge: 'voie de la forge', soil: 'voie de la terre', trap: 'voie des pièges', dagger: 'voie des coups bas' };
 const SLOT_FR = { weapon: 'Main droite', off: 'Main gauche', head: 'Tête', armor: 'Corps' }, SLOT_ICO = { weapon: 'fists', off: 'shield', head: 'helm', armor: 'gambeson' };
 const NEEDS = [['hunger', 'Faim', ['Rassasié', 'Faim', 'Affamé']], ['thirst', 'Soif', ['Désaltéré', 'Soif', 'Assoiffé']], ['cold', 'Froid', ['Au chaud', 'Transi', 'Gelé']], ['fatigue', 'Fatigue', ['Reposé', 'Las', 'Épuisé']]];
-const PERK_FR = { steady_hand: ['Main sûre', 'Précision +5'], iron_lungs: ['Souffle de fer', 'Fatigue −15 %'], butcher: ['Boucher', 'Dépeçage +25 %'], banker: ['Banquier', 'Réserve de PA +3'],
-  quickstep: ['Pas vif', 'Actions −1 PA'], keen_eye: ['Œil vif', 'Critique +10 %'], bonesetter: ['Rebouteux', 'Soins +10'], hardy: ['Endurci', 'Réduction +5 %'], piercer: ['Perce-armure', 'Pénétration +10 %'],
-  sapper: ['Sapeur', 'Dégâts aux portes ×2'], forgemaster: ['Maître-forgeron', 'Qualité de forge +15'], green_thumb: ['Main verte', 'Récoltes +20 %'], angler: ['Pêcheur', 'Pêche +25 %'],
-  miner: ['Mineur', 'Minerai +25 %'], steward: ['Intendant', 'Revenus du fief +10 %'] };
 const SYN_FR = { executioner: 'Bourreau', field_surgeon: 'Chirurgien de campagne', tireless: 'Infatigable', homesteader: 'Colon', deep_delver: 'Fouisseur' };
 const LIMBS = [['Bras gauche', 'ui_anat_arm'], ['Bras droit', 'ui_anat_arm'], ['Jambe gauche', 'ui_anat_leg'], ['Jambe droite', 'ui_anat_leg']];
 const pretty = (k) => String(k).replace(/_/g, ' ').replace(/^./, (c) => c.toUpperCase());
@@ -32,10 +28,10 @@ function bar(parent, cls, ratio, text) { // jauge gravée : remplissage + reflet
 const section = (parent, title, cls = '') => { const box = h('section', 'sh-box ' + cls, parent); h('h4', '', box, title); return box; };
 
 function identity(col, s, idx, n) {
-  const c1 = CLASSES[n.primaryDisc % CLASSES.length], c2 = CLASSES[n.secondaryDisc % CLASSES.length], box = h('section', 'sh-box sh-id', col);
-  const face = h('div', 'sh-face', box); face.style.backgroundImage = `url(${uiUrl('portrait_01')})`; h('i', 'sh-lvl', face, String(n.level));
+  const c1 = CLASSES[n.primaryDisc % CLASSES.length], c2 = CLASSES[n.secondaryDisc % CLASSES.length], box = h('section', 'sh-box sh-id', col), lvl = topLevel(s, idx); // niveau affiché : la meilleure des 7 disciplines
+  const face = h('div', 'sh-face', box); face.style.backgroundImage = `url(${uiUrl('portrait_01')})`; h('i', 'sh-lvl', face, String(lvl));
   const e = s.ext[idx] || {}, t = h('div', 'sh-who', box); h('b', '', t, e.name || CLASS_FR[c1.key]); // nom et statut social choisis / gagnés (hero_start.js)
-  h('small', '', t, (e.status ? pretty(e.status) + ' · ' : '') + (e.name ? CLASS_FR[c1.key] + ' · ' : '') + `Niveau ${n.level} · ${DISC_FR[c1.disc]}` + (c2.key !== c1.key ? ` · initié ${CLASS_FR[c2.key].toLowerCase()}` : ''));
+  h('small', '', t, (e.status ? pretty(e.status) + ' · ' : '') + (e.name ? CLASS_FR[c1.key] + ' · ' : '') + `${tierOf(lvl)} · niveau ${lvl} · ${DISC_FR[c1.disc]}` + (c2.key !== c1.key ? ` · initié ${CLASS_FR[c2.key].toLowerCase()}` : ''));
   bar(t, 'hp' + (n.hp < n.maxHp * 0.3 ? ' low' : ''), n.hp / Math.max(1, n.maxHp), `${n.hp} / ${n.maxHp} PV`);
   renderStatusRow(box, s, idx); // faction, réputation, statuts (icônes Bloc 5)
 }
@@ -89,11 +85,7 @@ function talents(col, el, app, idx, e, open) {
   for (const k of own) { const p = PERK_FR[k] || [pretty(k), '']; const c = h('div', 'sh-perk on', list); h('b', '', c, p[0]); h('small', '', c, p[1]); }
   for (const syn of getActiveSynergies(own)) { const c = h('div', 'sh-perk syn', list); h('b', '', c, '✦ ' + (SYN_FR[syn.key] || pretty(syn.key))); h('small', '', c, 'Synergie active'); }
   if (!own.length && !pts) h('p', 'muted', box, 'Aucun talent pour l\'instant.');
-  if (pts > 0) for (const k in PERKS) {
-    if (own.includes(k)) continue;
-    const p = PERK_FR[k] || [pretty(k), ''], c = h('button', 'sh-perk buy', list); h('b', '', c, p[0]); h('small', '', c, `${p[1]} · ${PERKS[k].cost} pt`);
-    c.disabled = PERKS[k].cost > pts; c.onclick = () => { if (unlockPerk(app.state, idx, k)) renderSheet(el, app, open, idx); };
-  }
+  if (pts > 0 && open) { const go = h('button', 'sh-perk buy', list); h('b', '', go, 'Apprendre un talent'); h('small', '', go, 'Onglet Disciplines'); go.onclick = () => open('character', 1); }
   const tr = e.traits || [];
   if (tr.length) { h('h4', '', box, 'Traits vécus'); const row = h('div', 'sh-traits', box); for (const t of tr) h('span', 'chip', row, pretty(t)); }
 }

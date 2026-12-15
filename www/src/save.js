@@ -2,11 +2,11 @@
 import { MATH_CAPS } from './data_world.js';
 import { WEAPON_MATRIX, ARMOR_MATRIX } from './data_gear.js';
 import { createWorldState, getNpc, setNpc, createPrng, NPC_STRIDE_64 } from './state.js';
-import { getCell, checkClearance } from './grid.js';
+import { getCell, checkClearance } from './grid.js'; import { packItems, unpackItems } from './weapon_life.js';
 
 const FL = MATH_CAPS.FLAGS, VERSION = 21, MAGIC = 0x31434e45; // 'ENC1'
 const GEAR_KEYS = [...Object.keys(WEAPON_MATRIX), ...Object.keys(ARMOR_MATRIX)];
-const T = { META: 1, NPCS: 2, EDITS: 3, FORGED: 4, RAW: 5, DICT: 6, JSON: 7, FOG: 8 };
+const T = { META: 1, NPCS: 2, EDITS: 3, FORGED: 4, RAW: 5, DICT: 6, JSON: 7, FOG: 8, ARMS: 21 }; // ARMS : pièces, nom et morts des objets forgés (4 octets chacun)
 let CRC_T = null;
 
 export function calcCrc32(bytes, len = bytes.length) {
@@ -36,7 +36,7 @@ function encode(s, seq) {
     const b = i * 12; fd.setUint16(b, Math.max(0, GEAR_KEYS.indexOf(it.key)), true); fd.setUint8(b + 2, it.q); fd.setUint8(b + 3, it.stage);
     fd.setUint8(b + 4, Math.min(255, it.xp)); fd.setUint8(b + 5, it.patina); fd.setInt16(b + 6, it.owner, true); fd.setUint32(b + 8, it.mark >>> 0, true);
   });
-  push(T.FORGED, new Uint8Array(fd.buffer));
+  push(T.FORGED, new Uint8Array(fd.buffer)); push(T.ARMS, packItems(items));
   const ext = s.ext.map((e, ei) => {
     if (!e) return 0;
     const { inv, ...rest } = e;
@@ -87,6 +87,7 @@ function decode(bytes) {
   const fd = new DataView(tags[T.FORGED].slice().buffer);
   for (let b = 0; b < fd.byteLength; b += 12) s.items.push({ uid: s.items.length + 1, key: GEAR_KEYS[fd.getUint16(b, true)], q: fd.getUint8(b + 2), stage: fd.getUint8(b + 3),
     xp: fd.getUint8(b + 4), patina: fd.getUint8(b + 5), owner: fd.getInt16(b + 6, true), mark: fd.getUint32(b + 8, true) });
+  unpackItems(s.items, tags[T.ARMS]);
   const j = JSON.parse(new TextDecoder().decode(tags[T.JSON]));
   s.ext = j.ext.map((e) => (e ? { perks: [], traits: [], spells: {}, points: 0, xp: 0, gear: { weapon: 'fists', armor: null }, ...e, inv: {} } : undefined));
   for (const e of s.ext) if (e) for (const k in ALIAS) if (ALIAS[k] in e) { e[k] = e[ALIAS[k]]; delete e[ALIAS[k]]; }

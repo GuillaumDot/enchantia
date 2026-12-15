@@ -1,5 +1,6 @@
 // www/src/inventory.js — Sac et équipement (pur, headless) : catalogue d'objets, 4 emplacements visibles, consommables, poids porté.
 // Emplacements : weapon (main D), off (main G : bouclier), armor (corps), head (casque). L'objet équipé reste dans le sac (marqué).
+import { alchInfo, usePrep } from './alchemy.js';
 import { WEAPON_MATRIX, ARMOR_MATRIX, COOKING_MATRIX, ALCHEMY_MATRIX } from './data_gear.js';
 import { getNpc, setNpc } from './state.js';
 import { placeCampfire } from './camp.js';
@@ -39,7 +40,7 @@ export function itemInfo(key) { // { key, kind, slot, label, icon, grams, stats 
   if (key === 'campfire') return { key, kind: 'material', label: 'Feu de camp', icon: 'campfire', grams: 2500, use: 'Poser', stats: { Usage: 'dormir, cuisiner, sauvegarder' } };
   if (BUILD_FR[key] && placeModule.kinds[key]) return { key, kind: 'material', label: BUILD_FR[key], icon: key === 'chest' ? 'chest' : /^(wall|roof|door)/.test(key) ? 'build' : 'furniture', grams: 4000, use: 'Poser', stats: { Usage: 'construction : se pose devant soi', Solidité: placeModule.kinds[key].hp } };
   if (key === 'arrow' || key === 'bolt' || key === 'stone') return { key, kind: 'ammo', label: MISC_FR[key], icon: key, grams: 30, stats: {} };
-  return { key, kind: 'material', label: MISC_FR[key] || cap(key), icon: matIcon(key), grams: 500, stats: {} };
+  return alchInfo(key) || { key, kind: 'material', label: MISC_FR[key] || cap(key), icon: matIcon(key), grams: 500, stats: {} }; // préparations et ingrédients d'alchimie : alchemy.js
 }
 
 function owned(s, idx, key) { // exemplaires (pile du sac + objets forgés marqués à son nom)
@@ -103,6 +104,7 @@ function take(s, idx, key) { // retire 1 exemplaire : pile d'abord, puis objet f
 export function useItem(s, idx, key) { // vivres, boissons, soins, potions
   const info = itemInfo(key); if (!info.use) return { ok: false, reason: 'not_usable' };
   if (info.use === 'Poser') { const r = placeCampfire.any(s, idx, key); if (r.ok) carried(s, idx); return Object.assign(r, { key }); } // pose devant soi (camp.js)
+  if (key.startsWith('prep_')) { const r = usePrep(s, idx, key); carried(s, idx); return r; } // les 480 préparations (alchemy.js)
   const n = getNpc(s, idx); if (!take(s, idx, key)) return { ok: false, reason: 'missing' };
   const c = COOKING_MATRIX[key], fx = key.startsWith('potion_') ? ALCHEMY_MATRIX[key.slice(7)].effect : null, patch = {};
   if (c) Object.assign(patch, { hunger: n.hunger - (c.hunger | 0) * 2, thirst: n.thirst - (c.thirst | 0) * 2, intox: n.intox + (c.intox | 0) });

@@ -1,5 +1,5 @@
 // www/src/main.js — Composition root : GlobalCrashGuard, boucle rAF Zéro-GC, ports (rendu, audio, UI, stockage, Worker).
-import { installCollide } from './collide.js';
+import { installCollide } from './collide.js'; import { installProgress } from './practice.js'; import { featDay } from './feats.js'; import { feedProgressFx } from './progress_fx.js';
 import { MATH_CAPS, I18N } from './data_world.js';
 import { createWorldState, getNpc, setNpc, getRenderSnapshot, drainSimEvents } from './state.js';
 import { getCell } from './grid.js';
@@ -64,7 +64,7 @@ function buildMeshes(app) {
 
 function onEvents(app) {
   const s = app.state, ev = drainSimEvents(s);
-  routeFxEvents(app, ev); feedCombatEvents(app, ev); feedLifeFx(app, ev); feedDecorFx(app, ev); // VFX, physique, textes flottants, anim, audio
+  routeFxEvents(app, ev); feedCombatEvents(app, ev); feedLifeFx(app, ev); feedDecorFx(app, ev); feedProgressFx(app, ev); // VFX, physique, textes flottants, anim, audio
   for (const e of ev) {
     if (e.t === 'hitstop') appState.hitstop = e.ms / 1000;
     else if (e.t === 'shake') appState.shake = e.k;
@@ -79,7 +79,7 @@ function onEvents(app) {
 
 function newDay(s) {
   stepDayEcology(s); stepSpoilage(s); stepAging(s); stepDomains(s); stepLocations(s); stepDemography(s);
-  stepEvents(s); stepCoinValve(s); stepCorpseCleanup(s); stepChildrenGrowth(s); useEnv.regrow(s); stepBondsDay(s); populateHerds.breed(s);
+  stepEvents(s); stepCoinValve(s); stepCorpseCleanup(s); stepChildrenGrowth(s); useEnv.regrow(s); stepBondsDay(s); populateHerds.breed(s); featDay(s);
   saveLocalTlv(s).catch(() => {});
 }
 
@@ -135,7 +135,7 @@ export async function startGame(mode = 'new', hero = null) {
   const app = appState;
   let s = mode === 'resume' ? await loadLocalTlv() : null;
   const fresh = !s; if (fresh) s = createWorldState((Date.now() ^ 0x5eed) >>> 0); // graine seule source d'aléa, puis Mulberry32
-  installCollide(s, getCell); // s.blocked : décor solide + êtres vivants + coins (collide.js)
+  installCollide(s, getCell); installProgress(s); // s.blocked : décor solide + êtres vivants + coins (collide.js)
   if (fresh) populate(s, hero); // après s.blocked : personne ne naît dans un mur ni dans une maison
   s.handlers.act = (st, it) => execAction(st, it.idx, it.act);
   app.state = s;
