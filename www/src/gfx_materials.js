@@ -48,8 +48,8 @@ float _k = smoothstep(0., 1.6, position.y + .5) * max(0., position.y + .5) * .16
 transformed.xz += uWindVec * _k * (sin(_ph) * .6 + sin(_ph * 2.3) * .25 + .5);
 #ifdef USE_INSTANCING
 vec3 _w = (instanceMatrix * vec4(transformed, 1.)).xyz; float _hy = _w.y - _o.y, _hk = smoothstep(.05, .7, _hy) * (1. - smoothstep(1.8, 3., _hy)); // herbes, fougères, buissons, branches basses
-if (_hk > 0.) for (int _i = 0; _i < 6; _i++) { vec4 _t = uTread[_i]; vec2 _d = _w.xz - _t.xy; float _l = length(_d) + .001, _f = smoothstep(_t.z, _t.z * .3, _l) * _t.w * _hk;
-  if (_f > 0.) { transformed += normalize(vec3(_d.x, 0., _d.y) * mat3(instanceMatrix)) * _f * (.5 + .07 * sin(uTime * 14. + _w.x * 5.)); transformed.y -= _f * .3 * max(0., position.y); } } // s'écarte et se couche sous le pas, frémit
+if (_hk > 0.) for (int _i = 0; _i < 6; _i++) { vec4 _t = uTread[_i]; vec2 _d = _w.xz - _t.xy; float _l = length(_d) + .001, _f = (1. - smoothstep(_t.z * .3, _t.z, _l)) * _t.w * _hk;
+  if (_f > 0.) { transformed += normalize(vec3(_d.x, 0., _d.y) * mat3(instanceMatrix) + vec3(1e-5, 0., 0.)) * _f * (.5 + .07 * sin(uTime * 14. + _w.x * 5.)); transformed.y -= _f * .3 * max(0., position.y); } } // s'écarte et se couche sous le pas, frémit
 #endif
 }`;
 
@@ -84,7 +84,7 @@ export function patchDarkDioramaMaterial(material, opts = {}) {
     // au lieu du bruit qui fourmillait) et ce qui frôle la caméra. Feuillage : lucarne large ; murs, toits, mobilier ('hole') : serrée.
     if (dither) fs = fs.replace('#include <clipping_planes_fragment>', `#include <clipping_planes_fragment>
 { vec3 _a = vWP - cameraPosition, _b = uFocus + vec3(0., 1., 0.) - cameraPosition; float _t = dot(_a, _b) / dot(_b, _b);
-  float _d = length(_a - _b * clamp(_t, 0., 1.)), _o = smoothstep(${dither === 'hole' ? '1.5, .8' : '2.4, 1.3'}, _d) * step(_t, .93) * smoothstep(.05, .3, _t)${dither === 'hole' ? '' : ' + smoothstep(.34, .22, _t) * smoothstep(9., 5., _d)'};
+  float _d = length(_a - _b * clamp(_t, 0., 1.)), _o = (1. - smoothstep(${dither === 'hole' ? '.8, 1.5' : '1.3, 2.4'}, _d)) * step(_t, .93) * smoothstep(.05, .3, _t)${dither === 'hole' ? '' : ' + (1. - smoothstep(.22, .34, _t)) * (1. - smoothstep(5., 9., _d))'};
   vec2 _g = floor(gl_FragCoord.xy), _h = floor(_g * .5); float _y = fract(_h.x * .5 + _h.y * _h.y * .75) * .25 + fract(_g.x * .5 + _g.y * _g.y * .75);
   if (_y < min(_o, 1.) * ${dither === 'hole' ? '.8' : '.86'}) discard; }`);
     let tail = sway ? DETAIL.leaf : '';

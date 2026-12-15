@@ -50,7 +50,7 @@ function findTree(ctx, wx, wz) { // l'instance d'arbre plantée sur la case (ava
 }
 
 function fellTree(ctx, wx, wz, px, pz) {
-  const D = ctx.decor || (ctx.decor = { falls: [] }), h = findTree(ctx, wx, wz); if (!h || D.falls.length >= 4) return false;
+  const D = ctx.decor || (ctx.decor = { falls: [] }), h = findTree(ctx, wx, wz); if (!h || D.falls.length >= 8) return false;
   const ims = [];
   for (const src of [h.l.im, h.l.im2]) {
     if (!src || !src.visible || !src.geometry.attributes.position) continue;
@@ -72,10 +72,10 @@ export function feedDecorFx(app, ev) {
   const ctx = app.ctx; let k = 0; if (!ctx || !ctx.scene) return 0;
   for (const e of ev) {
     if (e.t !== 'placed' || e.kind !== 'harvest') continue;
-    const wx = e.x * 2, wz = e.y * 2, pm = ctx.entityMeshes.get(app.state.playerIdx + 1), y = ctx.hmap ? ctx.hmap[((e.y & 63) << 6) | (e.x & 63)] || 0 : 0; k++;
-    if (e.sub === 'tree') fellTree(ctx, wx, wz, pm ? pm.position.x : wx - 1, pm ? pm.position.z : wz);
-    else if (e.sub === 'bush') { spawnDebris(ctx.phys, wx, y + 0.2, wz, 8, 2.2, 0x3f5a2a); spawnParticles(ctx.vfx, 'dust', wx, y + 0.5, wz, 5, 0.6, 0.8); spawnDecal(ctx.vfx, DECAL_KINDS.leaves, wx, wz, 1.2); }
-    else { spawnDebris(ctx.phys, wx, y + 0.3, wz, 14, 4.2, 0x77726a); spawnParticles(ctx.vfx, 'dust', wx, y + 0.6, wz, 10, 0.9, 1.4, { size: 0.9 }); spawnParticles(ctx.vfx, 'sparks', wx, y + 0.7, wz, 4, 0.5, 1.6); spawnDecal(ctx.vfx, DECAL_KINDS.crack, wx, wz, 1.4); }
+    const wx = e.x * 2, wz = e.y * 2, pm = ctx.entityMeshes.get(app.state.playerIdx + 1), y = ctx.hmap ? ctx.hmap[((e.y & 63) << 6) | (e.x & 63)] || 0 : 0; 
+    if (e.sub === 'tree') k += fellTree(ctx, wx, wz, pm ? pm.position.x : wx - 1, pm ? pm.position.z : wz);
+    else if (e.sub === 'bush') { k++; spawnDebris(ctx.phys, wx, y + 0.2, wz, 8, 2.2, 0x3f5a2a); spawnParticles(ctx.vfx, 'dust', wx, y + 0.5, wz, 5, 0.6, 0.8); spawnDecal(ctx.vfx, DECAL_KINDS.leaves, wx, wz, 1.2); }
+    else { k++; spawnDebris(ctx.phys, wx, y + 0.3, wz, 14, 4.2, 0x77726a); spawnParticles(ctx.vfx, 'dust', wx, y + 0.6, wz, 10, 0.9, 1.4, { size: 0.9 }); spawnParticles(ctx.vfx, 'sparks', wx, y + 0.7, wz, 4, 0.5, 1.6); spawnDecal(ctx.vfx, DECAL_KINDS.crack, wx, wz, 1.4); }
   }
   return k;
 }

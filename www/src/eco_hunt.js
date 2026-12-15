@@ -31,7 +31,7 @@ function stepToward(s, i, n, x, y) { // un pas vers (x, y), en glissant le long 
   for (const [ax, ay] of tries) if (!(on && ax * on.ax + ay * on.ay < 0) && free(s, n.gridX + ax, n.gridY + ay, i)) { setNpc(s, i, { gridX: n.gridX + ax, gridY: n.gridY + ay }); return true; }
   const h = on || (H[i] = { sd: (i + (s.tick >> 5)) & 1 ? 1 : -1, t: 0, ax: 0, ay: 0 }), a0 = Math.atan2(dy, dx); // mur, palissade, rocher : on le longe du même
   h.t = s.tick + 25; // côté pendant 2,5 s au lieu de buter dessus (transitoire, jamais sauvegardé)
-  for (let k = 2; k <= 3; k++) {
+  for (let k = 2; k <= (on ? 3 : 2); k++) { // premier écart : de côté seulement ; le recul en biais ne sert qu'à suivre un mur déjà longé
     const a = a0 + h.sd * k * Math.PI / 4, ax = Math.round(Math.cos(a)), ay = Math.round(Math.sin(a));
     if (!(ax * h.ax + ay * h.ay < 0) && free(s, n.gridX + ax, n.gridY + ay, i)) { h.ax = ax; h.ay = ay; setNpc(s, i, { gridX: n.gridX + ax, gridY: n.gridY + ay }); return true; }
   }

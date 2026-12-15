@@ -68,7 +68,7 @@ export function postPose(R, L, u, dt) {
   if (md[0] || md[1] || run) {
     tilt(P, 'Spine', X, (md[0] * 0.55 + run * 0.1) * up); tilt(P, 'Chest', X, (md[0] * 0.45 + md[1] + Math.sin(t * 0.9 + sd * 5) * md[1] * 0.06) * up);
   }
-  if (md[2] > 0.02) { tilt(P, 'Spine', Z, Math.sin(t * 6.5) * 0.07 * md[2]); if (walking) for (const n of ARMS) amplify(P, n, 1 + md[2] * 0.6); }
+  if (md[2] > 0.02) { tilt(P, 'Spine', Z, Math.sin(t * 6.5) * 0.07 * md[2]); if (walking && k <= 1.01) for (const n of ARMS) amplify(P, n, 1 + md[2] * 0.6); }
   const h = P.b.Hips, hop = md[2] > 0.02 && up === 1 ? Math.abs(Math.sin(t * (walking ? 6.5 : 4.2))) * 0.05 * md[2] * (walking || Math.sin(t * 0.7 + sd * 9) > 0 ? 1 : 0) : 0;
   if (h && P.b.Foot_L && (walking || idle)) { // pieds au sol : le pied d'appui touche le sol (le clip le laisse flotter à mi-pas)
     const s = P.st.Hips || (P.st.Hips = {}); if (s.y === undefined) s.y = h.position.y;

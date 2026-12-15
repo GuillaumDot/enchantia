@@ -124,7 +124,7 @@ function step(R, rest, dt, mesh) {
     sp.position.z += (lunge * 0.22 - flin * 0.12 - rear * 0.1 - wake * 0.12) * H;
     sp.position.x = r0.x + flin * R.hitS * -0.1 * H;
     const pitch = gal + lunge * 0.12 - flin * 0.1 + R.lie * 0.04 + (m[3] * 0.09 + wake * 0.2 - R.sit * 0.42 - rear * 0.75 - bounce * 0.12) * up;
-    const roll = Math.sin(R.ph * TAU) * S.sway * act * (1 - R.gw[2]) + Math.sin(t * 30) * shake * 0.07 + flin * 0.09 * (R.hitS || R.side) + Math.sin(t * 0.31 + seed) * 0.012 * still;
+    const roll = Math.sin(R.ph * TAU) * S.sway * act * (1 - R.gw[2]) + Math.sin(t * 30) * shake * 0.07 + flin * 0.09 * R.hitS + Math.sin(t * 0.31 + seed) * 0.012 * still;
     setR(sp, pitch, Math.sin(R.ph * TAU) * 0.035 * act + Math.sin(t * 27) * shake * 0.04, roll + (P.spine ? 0 : R.dead * 1.45 * R.side));
     if (!P.spine) sp.position.y += R.dead * R.info.halfW;
   }

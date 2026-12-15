@@ -39,7 +39,7 @@ export function stepLocomotion(mesh, tx, tz, dt, hmap) {
   // PNJ : la simulation avance par cases à sa propre cadence (broute 1,8 s, fuite 0,5 s) -> croisière = reste à parcourir / cadence mesurée
   mv.lt = (mv.lt || 0) + dt;
   if (tx !== mv.tx || tz !== mv.tz) {
-    if (mv.tx !== undefined) mv.iv = mv.lt > 2.6 ? u.pace || mv.iv || 1 : mv.iv ? mv.iv + (mv.lt - mv.iv) * 0.6 : mv.lt;
+    if (mv.tx !== undefined && mv.lt > 0.12) mv.iv = mv.lt > 2.6 ? u.pace || mv.iv || 1 : mv.iv ? mv.iv + (mv.lt - mv.iv) * 0.6 : mv.lt;
     mv.tx = tx; mv.tz = tz; mv.lt = 0; mv.cv = Math.max(0.8, Math.min(7.5, (dist / Math.max(0.25, mv.iv || u.pace || 1)) * 0.97)); // 3 % de retard : jamais d'arrêt entre deux cases
   }
   const vmax = (u.vmax || mv.cv || LOCO.vNpc) + Math.max(0, dist - 3.2) * 1.5; // rattrapage seulement si la simulation a pris > 1,5 case d’avance

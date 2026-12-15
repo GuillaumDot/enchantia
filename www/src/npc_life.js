@@ -104,7 +104,7 @@ export function updateNpcLife(ctx, s, p, dt) {
     if (u.talkT > 0) u.talkT -= dt;
     const clip = applyLifeAnim(s, i, n, u, a, u.beast ? null : activityClip(a, i, night)); // humeur u.mood + clip de réaction (life_anim.js)
     if (u.beast) u.act = !alive || fight || u.mood === 'eat' ? null : asleep || (a && a.arrived && a.act === 'sleep') ? 'sleep_curled' : a && a.arrived && a.act === 'rest' ? 'rest' : a && a.act === 'graze' && u.mood !== 'alert' ? 'graze' : null; // beast_gait.js
-    else u.act = !alive || fight ? null : u.talkT > 0 && !u.mood && !/^(sit_|sleep)/.test(clip || '') ? 'talk' : clip;
+    else u.act = !alive || fight ? null : u.talkT > 0 && !/^(fear|mourn|engage)$/.test(u.mood) && !/^(sit_|sleep)/.test(clip || '') ? 'talk' : clip;
     L.near.push({ i, mesh, a, d2 });
     const aware = alive && !asleep && !fight && !u.beast;
     u.gaze = aware && d2 < GAZE_M * GAZE_M ? (u.gz0 || (u.gz0 = { x: 0, z: 0 })) : null;
