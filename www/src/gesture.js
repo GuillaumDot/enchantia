@@ -1,0 +1,93 @@
+// www/src/gesture.js — Quel geste pour quelle situation (pur : 0 Three, 0 DOM, 0 aléa). Le monde dit ce qu'un être fait (routine de
+// npc_routine, humeur de life_anim, option choisie par le joueur, coup reçu en combat) ; ce fichier dit quel clip de la bibliothèque
+// (anim_lib.js) le montre : le métier par tranches de 20 min, le repas assis, la veillée, le salut selon le rôle et l'opinion, les
+// petits gestes d'attente selon l'heure, la force d'un coup et la zone touchée, le geste du héros pour chaque interaction.
+
+// Gestes de métier qui alternent toutes les 20 min de jeu (deux voisins ne font pas le même au même moment)
+export const JOBS = { farmer: ['hoe', 'harvest', 'sow', 'dig'], smith: ['forge_hammer', 'sharpen', 'forge_hammer', 'tend_fire'], hunter: ['sharpen', 'crouch', 'hands_hips'],
+  merchant: ['talk', 'arms_crossed', 'hands_hips', 'read'], priest: ['pray', 'read', 'talk'], guard: ['guard', 'arms_crossed', 'guard', 'hands_hips'], scout: ['hands_hips', 'guard', 'think'],
+  scholar: ['read', 'think', 'talk'], beggar: ['beg'], bandit: ['sharpen', 'arms_crossed'], cultist: ['pray', 'kneel'], warlord: ['arms_crossed', 'hands_hips'], wanderer: ['sit_warm', 'arms_crossed'] };
+const CALM = /^(idle|idle_breath)?$/, SEATED = ['sit_warm', 'sit_ground', 'sit_drink', 'sit_eat'], PLAY = ['clap', 'dance', 'cheer', 'laugh'];
+
+// Clip d'arrêt d'un PNJ : « base » est ce que donnaient la routine et l'humeur (npc_life.activityClip, life_anim), on l'enrichit.
+// a : activité (npc_routine) ; i : index ; minute : minute du jour ; mood : humeur (life_anim).
+export function richClip(base, a, i, minute, mood) {
+  const slot = Math.floor(minute / 20) + i, act = a && a.arrived ? a.act : '';
+  if (mood === 'mourn') return base === 'crouch' ? (slot % 2 ? 'mourn' : 'pray') : base;
+  if (mood === 'play') return act === 'play' ? PLAY[slot % PLAY.length] : base;
+  if (mood === 'cold') return CALM.test(base || '') ? 'shiver' : base;
+  if (mood === 'hurt') return CALM.test(base || '') ? 'hold_wound' : base;
+  if (mood) return base; // peur, garde, alerte : life_anim a déjà choisi
+  if (act === 'work') { const j = JOBS[a.role]; return j ? j[slot % j.length] : base; }
+  if (act === 'eat') return slot % 3 === 2 ? 'sit_drink' : 'sit_eat';
+  if (act === 'social' && base === 'sit_ground') return SEATED[slot % SEATED.length];
+  if (act === 'social' && base === 'talk') return slot % 4 === 3 ? 'arms_crossed' : 'talk';
+  if (act === 'rest') return 'sit_ground';
+  return base;
+}
+
+// Salut d'un PNJ au passage du héros. tone : 'warm', '', 'cold', 'fear' (npc_bonds.toneOf) ; busy : au travail, à table ; h : hachage.
+export function greetFor(role, tone, h, busy) {
+  if (tone === 'fear' || tone === 'cold' || /^(bandit|raider_bow|beggar)$/.test(role || '')) return null;
+  if (busy) return 'nod';
+  const warm = tone === 'warm';
+  if (/^(guard|scout|warlord)$/.test(role)) return warm ? 'salute' : 'nod';
+  if (/^(priest|scholar|cultist)$/.test(role)) return 'bow';
+  if (role === 'merchant') return warm ? (h & 1 ? 'beckon' : 'wave') : 'nod';
+  if (role === 'child') return warm && h & 1 ? 'cheer' : 'wave';
+  return warm ? 'wave' : h & 1 ? 'nod' : 'wave';
+}
+
+// Petit geste d'attente d'un PNJ debout sans rien à faire (ou null : il reste tranquille). hour : heure du jour ; ill : malade.
+export function fidgetFor(hour, mood, role, h, ill) {
+  if (mood && mood !== 'cold') return null;
+  const k = h % 8;
+  if (ill && k < 4) return 'cough';
+  if (k === 7) return null;
+  if (hour >= 21 || hour < 6) return k < 4 ? 'yawn' : k < 6 ? 'stretch' : 'look_around';
+  if (hour < 8) return k < 3 ? 'stretch' : k < 5 ? 'yawn' : 'look_around';
+  if (mood === 'cold') return 'look_around';
+  if (role === 'guard' || role === 'scout') return k < 4 ? 'look_around' : k < 6 ? 'stretch' : 'shrug';
+  if (hour >= 11 && hour < 16 && k < 2) return 'wipe_brow';
+  return ['look_around', 'scratch_head', 'shrug', 'stretch', 'look_around', 'scratch_head', 'yawn'][k];
+}
+
+// Force d'un coup reçu : 0 il encaisse sur place, 1 il recule d'un pas, 2 il est projeté (coup critique ou très lourd).
+export function hitForce(dmg, maxHp, crit) { const k = dmg / Math.max(1, maxHp); return k >= 0.3 || (crit && k >= 0.12) ? 2 : crit || k >= 0.12 ? 1 : 0; }
+const ZONES = [null, 'head', 'arm_l', 'arm_r', 'leg_l', 'leg_r'];
+export function hitZone(part) { return ZONES[part | 0] || null; } // partie visée (combat.js) -> zone du geste de douleur
+
+// Objet utilisé (événement « use ») : il se boit, il se mange, ou il se pose sur une plaie.
+export function useGesture(key) {
+  const k = String(key || '');
+  if (/bandage|tourniquet|splint|salve|herb|poultice|ointment/.test(k)) return 'use';
+  return /potion|elixir|ale|beer|wine|water|milk|tea|brew|draught|tonic|flask|mead/.test(k) ? 'drink' : 'eat';
+}
+
+// Geste du héros pour une interaction : [clip, hauteur de la main sur la cible en m (-1 : le clip suffit), durée de la tenue en s
+// (0 : geste simple), distance d'arrêt devant la cible en m]. null : on garde le clip d'avant. tall : la cible est haute (cheval, cerf).
+export function actGesture(kind, o, sub, tall) {
+  if (kind === 'beast') {
+    if (o === 'pet') return [tall ? 'pet_high' : 'pet', tall ? 1.25 : 0.7, 0, 0.95];
+    if (o === 'feed') return ['feed_hand', tall ? 1.1 : 0.6, 0, 1];
+    if (o === 'tame' || o === 'lure' || o === 'trick') return ['tame', -1, 0, 1.6];
+    if (o === 'come') return ['beckon', -1, 0, 9]; if (o === 'stay') return ['point', -1, 0, 9];
+    if (o === 'observe') return ['think', -1, 2.2, 9];
+    return o === 'lait' ? ['milk', -1, 2.4, 0.9] : null;
+  }
+  if (o === 'chop') return ['chop', -1, 2.6, 1.05]; if (o === 'mine') return ['mine', -1, 2.5, 1.2];
+  if (o === 'planche' || o === 'planches') return ['saw', -1, 2.7, 1.05];
+  if (o === 'rummage' || kind === 'search') return ['rummage', -1, 2.2, 0.85]; // sac, tas, dépouille au sol (ground.js) : un genou à terre, tant que la fenêtre de fouille est ouverte
+  if (o === 'gather' || o === 'search' || o === 'salvage') return ['gather', -1, 1.9, 0.8];
+  if (o === 'fish') return ['fish_cast', -1, 4, 1.3]; if (o === 'drink') return ['scoop', -1, 0, 1.05];
+  if (o === 'lait') return ['milk', -1, 2.4, 0.9];
+  if (/^cook/.test(o || '')) return ['stir', -1, 2.6, 1.05];
+  if (o === 'take' || kind === 'pickup' || kind === 'drop') return ['pickup', 0.06, 0, 0.6];
+  if (kind === 'butcher') return ['butcher', -1, 2.4, 0.8]; if (kind === 'harvest') return ['harvest', -1, 2.2, 0.8];
+  if (kind === 'grave') return ['pray', -1, 3, 1.2];
+  if (o === 'rest') return ['sit_warm', -1, 5, 1.5];
+  if (o === 'push') return ['push', -1, 0, 1.05]; if (o === 'mend') return ['build', -1, 2.6, 1.05];
+  if (o === 'look') return ['look_around', -1, 0, 9]; if (o === 'deed') return ['read', -1, 2.5, 9];
+  if (sub === 'altar') return ['pray', -1, 2.6, 1.2]; if (sub === 'bar') return ['drink', -1, 0, 9];
+  return null;
+}
