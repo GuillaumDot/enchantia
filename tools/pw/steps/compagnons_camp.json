@@ -1,0 +1,42 @@
+[
+ {
+  "at": [
+   40,
+   52
+  ],
+  "hour": 10,
+  "wait": 18,
+  "eval": "Promise.all([import('./src/state.js'), import('./src/data_world.js')]).then(([S, D]) => { const FL = D.MATH_CAPS.FLAGS, p = S.getNpc(s, s.playerIdx, {}), L = []; for (let i = 0; i < s.npcCount; i++) { if (i === s.playerIdx) continue; const n = S.getNpc(s, i, {}); if (!(n.bitFlags & FL.ALIVE) || n.bitFlags & FL.BEAST || n.faction === 2) continue; L.push([Math.abs(n.gridX - p.gridX) + Math.abs(n.gridY - p.gridY), i]); } L.sort((a, b) => a[0] - b[0]); const pick = L.slice(0, 3).map((x) => x[1]); pick.forEach((i) => { const n = S.getNpc(s, i, {}); S.setNpc(s, i, { faction: 0, bitFlags: n.bitFlags & ~FL.CIVIL, loyalty: 150 }); const e = s.ext[i] || (s.ext[i] = {}); e.inv = e.inv || {}; e.follow = 1; e.order = 'follow'; e.hired = s.day; e.inv.bandage = 2; }); s.ext[pick[1]].inv.meat = 2; s.ext[pick[1]].inv.campfire = 1; window.__mates = pick; s.settings.hint = ''; app.hint = ''; return pick; })"
+ },
+ {
+  "at": [
+   -44,
+   22
+  ],
+  "wait": 18,
+  "eval": "import('./src/state.js').then((S) => { const p = S.getNpc(s, s.playerIdx, {}); window.__mates.forEach((i, k) => S.setNpc(s, i, { gridX: p.gridX + [2, -2, 0][k], gridY: p.gridY + [1, 1, 2][k] })); return window.__mates.map((i) => [i, S.getNpc(s, i, {}).gridX, S.getNpc(s, i, {}).gridY]); })"
+ },
+ {
+  "eval": "import('./src/state.js').then((S) => { const p = S.getNpc(s, s.playerIdx, {}); S.setNpc(s, s.playerIdx, { hp: Math.ceil(p.maxHp * 0.3) }); app.hint = ''; return [p.hp, p.maxHp]; })"
+ },
+ {
+  "wait": 7,
+  "eval": "[JSON.stringify(s.wt.mate && s.wt.mate.go), (window.__app.state.events || []).length]",
+  "shot": "/mnt/project-files/rendu/compagnons_soin_du_heros.png"
+ },
+ {
+  "hour": 21,
+  "wait": 2,
+  "eval": "import('./src/camp_set.js').then((m) => [m.campResume(s, 600), JSON.stringify(s.wt.wait && s.wt.wait.role), JSON.stringify(s.wt.wait && s.wt.wait.fire)])"
+ },
+ {
+  "wait": 1,
+  "shot": "/mnt/project-files/rendu/compagnons_camp_au_retour.png",
+  "eval": "app.hud.toast.textContent + ' | ' + (app.hud.toast.classList.contains('on') ? 'visible' : 'caché')"
+ },
+ {
+  "wait": 25,
+  "eval": "JSON.stringify(s.wt.wait && s.wt.wait.role)",
+  "shot": "/mnt/project-files/rendu/compagnons_camp_nuit.png"
+ }
+]
