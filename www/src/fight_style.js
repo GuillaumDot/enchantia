@@ -6,6 +6,7 @@
 //    on s'efface de côté devant un coup qui tombe de haut, on saute en arrière quand ça fauche aux chevilles, on lève le fer contre le
 //    fer (contre visible, étincelles), le bouclier encaisse tout ce qui vient de face. Un tireur : on se baisse ou on s'écarte.
 // « n » : compteur de l'attaquant (les coups s'enchaînent sans se répéter) ; « seed » : tempérament du défenseur (hash de son indice).
+import { armOf } from './arms.js';
 const FAM = { fists: 'fists', dagger: 'dagger', sword: 'blade', greatsword: 'heavy', axe: 'heavy', mace: 'heavy', spear: 'pole', staff: 'staff', bow: 'ranged', crossbow: 'ranged', sling: 'ranged' };
 export const STYLE = Object.freeze({
   fists: { guard: 'guard_box', head: ['hook_r', 'punch_r', 'hook_l', 'punch_l'], torso: ['body_blow', 'punch_l', 'punch_r'], legs: ['kick'] },
@@ -21,7 +22,9 @@ const VERT = /^(chop_down|attack_axe|staff_swing|finish_down)$/, FLAT = /^(slash
 // Temps entre le début de la défense et sa pose clé (s) : la défense part pour être en place quand le coup arrive.
 export const LEAD = Object.freeze({ duck: 0.14, slip_l: 0.12, slip_r: 0.12, block_high: 0.1, block_low: 0.12, parry_high: 0.14, parry_low: 0.14, hop_back: 0.26, dodge_back: 0.16, dodge_l: 0.15, dodge_r: 0.15, block: 0.12 });
 
-export const famOf = (base) => FAM[base] || 'fists';
+const BY_ARMS = { blade: 'blade', axe: 'heavy', blunt: 'heavy', pole: 'pole', bow: 'ranged', xbow: 'ranged', sling: 'ranged', throw: 'ranged', fist: 'fists', whip: 'heavy' };
+const LIGHT = /^(knife|seax|dagger)$/, TWOHAND = /^(greatsword|longsword)$/; // couteaux = dague ; épées à deux mains = taille lourde
+export const famOf = (base) => FAM[base] || (LIGHT.test(base) ? 'dagger' : TWOHAND.test(base) ? 'heavy' : BY_ARMS[(armOf(base) || {}).fam]) || 'fists'; // les 26 armes d'arms.js
 export const zoneOf = (part) => ((part | 0) === 1 ? 'head' : (part | 0) >= 4 ? 'legs' : 'torso'); // 0 buste, 1 tête, 2-3 bras, 4-5 jambes
 export const guardOf = (base) => STYLE[famOf(base)].guard;
 export function strikeOf(base, part, n) { const L = STYLE[famOf(base)][zoneOf(part)]; return L[(n >>> 0) % L.length]; }

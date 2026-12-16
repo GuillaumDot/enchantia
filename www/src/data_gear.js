@@ -15,7 +15,6 @@ const WBASE = [
   { key: 'bow', dmg: 18, acc: 0, ap: 3, range: 12, g: 900, part: 'limb', ammo: 'arrow' },
   { key: 'crossbow', dmg: 28, acc: 5, ap: 4, range: 14, g: 3000, part: 'limb', ammo: 'bolt', pen: 0.25 },
   { key: 'sling', dmg: 10, acc: -5, ap: 2, range: 8, g: 200, part: 'limb', ammo: 'stone' },
-  { key: 'staff', dmg: 12, acc: 8, ap: 2, range: 1, g: 1800, part: 'head' }, // bâton ferré : peu de dégâts, il assomme (combat_blow.js)
   { key: 'fists', dmg: 5, acc: 10, ap: 2, range: 1, g: 0, part: 'none' }
 ];
 

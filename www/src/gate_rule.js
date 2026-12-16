@@ -12,6 +12,7 @@ import { postsOf } from './ward_posts.js';
 import { soc, standing } from './repute.js';
 import { causesOn, townPlight } from './causes.js';
 import { noteMethod } from './ward_adapt.js';
+import { recognize } from './wanted.js'; // avis de recherche : le guetteur doit le reconnaître (PR 108)
 
 const FL = MATH_CAPS.FLAGS, N = {}, K = {}, H = {};
 export const FEAR = Object.freeze({
@@ -74,14 +75,14 @@ export const insideOf = (g, x, y) => { const t = placeById(g.town); return !!t &
 const wanted = (s, id) => { const L = soc(s).law[id]; return !!(L && (L[0] >= 2 || L[3] >= s.day)); };
 const cleared = (s, id) => !!(s.wd && s.wd.ok && s.wd.ok[id] === s.day);
 // Le jour, que fait-on de j à la porte du lieu id ? 0 il passe, 1 on le retient (on le fouille, on l'interroge), 2 on le refuse.
-export function admitOf(s, id, j, lvl = filterOf(s, id)) {
+export function admitOf(s, id, j, lvl = filterOf(s, id), by = -1) { // by : le guetteur qui le dévisage (reconnaît-il l'avis de recherche ?)
   const n = getNpc(s, j, N), e = s.ext[j] || {};
   if (n.bitFlags & (FL.HOSTILE | FL.BEAST)) return 2; // un brigand, une bête : la porte se ferme devant eux
   if (e.town === id || e.qt !== undefined || e.unit !== undefined) return 0; // les gens du lieu, le guet, la troupe
   const hero = j === s.playerIdx || (e.follow && e.follow >= 0);
   if (hero) {
     const sd = standing(s, id);
-    if (wanted(s, id) && lvl >= 1) return 2;
+    if (wanted(s, id) && lvl >= 1 && (by < 0 || recognize(s, by, id))) return 2; // capuche, nuit, sang lavé : il peut passer sous le nez du guet (wanted.js)
     if (sd === 'hated' && lvl >= 1) return 2;
     if (lvl <= 1 || sd === 'liked' || sd === 'honored' || cleared(s, id)) return 0;
     return 1; // il doit se présenter au guetteur (ward_gate.gateMenu)
@@ -100,7 +101,7 @@ export function gateWant(s, g, near, nightShut) {
   const lvl = filterOf(s, g.town), iq = W.iq || (W.iq = {}), post = g.cells.length <= 2; // poterne : barrée de l'intérieur, jour et nuit
   let pass = false, bar = false;
   for (const j of near) {
-    const q = getNpc(s, j, H), inside = insideOf(g, q.gridX, q.gridY), a = admitOf(s, g.town, j, lvl);
+    const q = getNpc(s, j, H), inside = insideOf(g, q.gridX, q.gridY), a = admitOf(s, g.town, j, lvl, kp);
     if (post) { if (inside || s.ext[j]?.town === g.town) pass = true; continue; }
     if (a === 2 && !inside) { bar = true; continue; }
     if (inside || a === 0) { pass = true; continue; }

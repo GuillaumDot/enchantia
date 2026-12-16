@@ -2518,7 +2518,7 @@ await test('Forge pièce par pièce, 480 préparations, six cercles : bas-fourne
   Object.assign(inv, { ore_iron: 4, ore_coal: 6, ore_copper: 2, leather: 2 });
   assert(FW.smelt(s, p, 'iron').reason === 'level' && FW.smelt(s, p, 'bronze').ok && inv.ingot_bronze === 1 && !inv.ore_copper, 'bronze à la portée d\'un apprenti, pas le fer (Forge 5)');
   s.ext[p].dx[D.FORGE] = Dc.xpFor(12); assert(FW.smelt(s, p, 'iron').ok && FW.smelt(s, p, 'iron').ok && inv.ingot_iron === 2 && !inv.ore_iron && FW.smelt(s, p, 'iron').reason === 'materials', '2 minerais + 1 charbon = 1 lingot');
-  assert(FW.ALLOYS.starsteel.lvl === 50 && FW.FORGE_BASES.length >= 30 && FW.FORGE_BASES.includes('halberd') && FW.FORGE_BASES.includes('staff') && !FW.FORGE_BASES.includes('fists') && !FW.FORGE_BASES.includes('whip'), '6 alliages, toutes les formes forgées (ni fouet ni poings)');
+  assert(FW.ALLOYS.starsteel.lvl === 50 && FW.FORGE_BASES.length >= 30 && FW.FORGE_BASES.includes('halberd') && !FW.FORGE_BASES.includes('fists') && !FW.FORGE_BASES.includes('whip'), '6 alliages, toutes les formes forgées (ni fouet ni poings)');
   // forger pièce par pièce : niveau requis, coût des pièces, qualité tirée de la discipline, poinçon
   s.ext[p].kn = { hammer: 80 }; const code = FP.partCode(1, 1, 2), key = 'sword_iron'; let plan = FW.forgePlan(s, p, key, code); // kn : manieur au marteau (knack.js)
   assert(plan.ok && plan.cost.ingot_iron === 2 && plan.cost.leather === 1 && plan.cost.ore_coal === 1 && plan.lvl === 10 && plan.stats.dmg > FW.forgePlan(s, p, key, 0).stats.dmg && plan.q[0] === 36, 'plan : coût complet, Forge 10, lame large plus lourde, qualité 36 à 50');
@@ -4904,7 +4904,7 @@ await test('Combat ressenti : style et zone, défense selon le coup, armure et c
     && /^dodge_[lr]$/.test(FS.defendOf('chop_down', 1, 'fists', false, false, 1)) && FS.defendOf('attack_sword', 0, 'sword', true, false, 1) === 'block' && FS.defendOf('slash_back', 0, 'sword', false, true, 1) === 'parry_high' && FS.metalOf('slash_back', 'parry_high'), 'défense selon le coup');
   // armure contre le genre du coup ; le bâton assomme, le casque protège ; l'épée n'assomme pas
   const w = createWorldState(5); w.blocked = () => false; const a = spawn(w, { gridX: 5, gridY: 5, bitFlags: FL.PLAYER }); w.playerIdx = a; const t = spawn(w, { gridX: 6, gridY: 5, faction: 1 }); setNpc(w, t, { hp: 60, maxHp: 60 });
-  w.ext[a] = { gear: { weapon: 'staff_iron' }, inv: {} }; w.ext[t] = { gear: { weapon: 'fists', armor: 'plate_iron' }, inv: {} };
+  w.ext[a] = { gear: { weapon: 'staff_wood' }, inv: {} }; w.ext[t] = { gear: { weapon: 'fists', armor: 'plate_iron' }, inv: {} };
   assert(CB.kindOf('sword') === 'cut' && CB.armorVs(w, t, 'cut') < 0.5 && CB.armorVs(w, t, 'blunt') > 1, 'la plate arrête le tranchant, pas la masse');
   w.ext[t].gear.head = 'helm_hood'; const bare = CB.koChance(w, a, t, 0.25); w.ext[t].gear.head = 'helm_kettle'; const helm = CB.koChance(w, a, t, 0.25); w.ext[a].gear.weapon = 'sword_iron';
   assert(bare > 0.4 && helm < bare * 0.5 && CB.koChance(w, a, t, 0.25) === 0, 'bâton qui assomme, casque qui protège : ' + bare.toFixed(2) + ' / ' + helm.toFixed(2));

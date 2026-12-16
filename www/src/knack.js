@@ -51,11 +51,13 @@ const weaponOf = (s, i) => { const e = s.ext[i]; return (e && e.gear && e.gear.w
 const offOf = (s, i) => { const e = s.ext[i]; return (e && e.gear && e.gear.off) || ''; };
 const byPts = (p) => { let r = 0; while (r < 4 && p >= KN.need[r + 1]) r++; return r; };
 
+// Les armes d'arms.js (PR 109) se manient comme leur cousine : la main qui sait l'une sait l'autre (FAM ne bouge pas : bits de ext.knf).
+const NEAR = { seax: 'knife', shortsword: 'sword', falchion: 'sword', sabre: 'sword', rapier: 'sword', longsword: 'greatsword', greataxe: 'axe', francisca: 'throw', javelin: 'throw', club: 'mace', morningstar: 'mace', flail: 'mace', warhammer: 'mace', maul: 'mace', warpick: 'mace', staff: 'spear', pike: 'spear', halberd: 'spear', bill: 'spear', pitchfork: 'spear', trident: 'spear', scythe: 'sickle', longbow: 'bow', knuckles: 'fists' };
 // Famille d'un objet (clé d'arme, d'outil, d'objet lancé) ; '' si l'objet ne se manie pas.
 export function famOf(key) {
   if (!key) return 'fists';
   if (FAM[key]) return key;
-  const w = WEAPON_MATRIX[key]; if (w) return w.base;
+  const w = WEAPON_MATRIX[key]; if (w) return FAM[w.base] ? w.base : NEAR[w.base] || '';
   if (/^shield/.test(key)) return 'shield';
   if (/^(bandage|tourniquet)$/.test(key)) return 'bandage';
   if (/^(stone|torch|oil)$/.test(key)) return 'throw';
