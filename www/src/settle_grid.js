@@ -15,7 +15,7 @@ export function put(x, y, c) {
   const k = K(x, y), o = cells.get(k) | 0;
   if (TREE.has(k)) return; // un arbre planté garde sa case (carré d'herbe dans le pavé)
   if (o === TC.WALL && (c === TC.STREET || c === TC.ROAD)) c = TC.GATE; // une rue traverse l'enceinte : porte
-  else if (c <= o) return;
+  else if (c <= o || (o === TC.WALL && c !== TC.GATE)) return; // un quai, une place ou une cour ne percent jamais le rempart
   cells.set(k, c);
   if (x < B[0]) B[0] = x; if (y < B[1]) B[1] = y; if (x > B[2]) B[2] = x; if (y > B[3]) B[3] = y;
 }

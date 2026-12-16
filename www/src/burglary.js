@@ -14,6 +14,7 @@ import { wd, wardOf, wardStrength, raiseWard, WARD } from './ward.js';
 import { ambient, lightAt } from './light.js';
 import { doorLock, pickLock, pickChance, mine } from './locks.js';
 import { roomChest } from './room_use.js';
+import { noteMethod } from './ward_adapt.js';
 
 const FL = MATH_CAPS.FLAGS, N = {}, P = {}, NEAR = MATH_CAPS.NEAR_M / MATH_CAPS.CELL_M;
 // base : % par heure de nuit sans lune (presque rien sous la pleine lune) ; rest : jours entre deux coups d'un même repaire ;
@@ -55,7 +56,7 @@ function rob(s, i, r) {
   return c;
 }
 function news(s, r, caught, by) {
-  bg(s)[r.town] = [s.day, r.id, caught ? 1 : 0];
+  bg(s)[r.town] = [s.day, r.id, caught ? 1 : 0]; if (!caught) noteMethod(s, r.town, 'pick'); // deux maisons forcées : de meilleures serrures (ward_adapt.js)
   raiseWard(s, r.town, caught ? WARD.vigil >> 1 : WARD.vigil);
   s.events.push({ t: 'ward', k: caught ? 'thief' : 'burgled', p: r.town, rid: r.id, idx: by, x: r.out[0], y: r.out[1], tick: s.tick });
 }

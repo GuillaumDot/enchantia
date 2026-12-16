@@ -10,6 +10,7 @@ import { featTick } from './gfx_feat.js';
 import { FIRE_ANCHORS } from './gfx_fire.js';
 import { roomAt, GATES } from './interiors.js';
 import { heightAt, reliefCell } from './relief.js';
+import { dressGate } from './gfx_gate.js';
 
 const C = 2, DECK_TOP = 0.36, BW = 2.05, R = {}; // dessus du tablier de bridge_wood au-dessus de sa base, largeur du modèle (m)
 const HOUSES = ['house_z1_01', 'house_z1_02', 'house_z1_03'];
@@ -72,7 +73,7 @@ function buildTown(ctx, t) {
     for (const w of t.walls) { const g = tg.find((q) => Math.hypot(q.x - w.x, q.y - w.y) < 0.55 + q.w * 0.6); if (g) continue; const [k, sx] = WALL[w.k === 'gate' ? 'wall' : w.k]; put(spawn, ctx, k, w.x, w.y, w.rot, w.sx || sx, 1); }
     for (const g of tg) {
       const rot = -g.a - Math.PI / 2, sx = g.w * 0.85, a = put(spawn, ctx, 'castle_gate_z5', g.x, g.y, rot, sx, 1.25), b = put(spawn, ctx, 'prop_portcullis', g.x, g.y, rot, sx * 0.98, 1);
-      if (a) a.scale.y = 1 + (sx - 1) * 0.45; if (b) { b.scale.y = (a ? a.scale.y : 1) * 1.08; b.userData.vr = 0; (ctx.gateProps || (ctx.gateProps = [])).push({ a: b, g }); }
+      if (a) a.scale.y = 1 + (sx - 1) * 0.45; if (b) { b.scale.y = (a ? a.scale.y : 1) * 1.08; b.userData.vr = 0; const dr = dressGate(ctx, a, b, g, sx, a ? a.scale.y : 1); cur.pieces.push(dr.grp); (ctx.gateProps || (ctx.gateProps = [])).push({ a: b, g, d: a, dr }); } // battants vers l'intérieur (gfx_gate.js)
     }
     for (const f of t.farms) {
       const dx = Math.cos(f.a), dy = Math.sin(f.a);
