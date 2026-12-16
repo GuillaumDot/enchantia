@@ -34,17 +34,33 @@ export function carryLook(u) {
   return true;
 }
 
+// Ce qu'on porte se pose sur l'habit, pas dans l'habit : profondeur du dos (m derrière l'axe du corps, mesurée sur les pièces) et
+// tour de hanches en plus selon la tenue ; sac, bouclier, arc et espadon passent par-dessus la cape (qui ne balance plus : capeHold).
+const BACK = { robe: 0.17, tunic: 0.14, vest: 0.16, tabard: 0.2, rags: 0.17, apron: 0.145 }, BACKA = [0, 0.14, 0.135, 0.17], HIP = { robe: 0.08, vest: 0.03, rags: 0.01 }, HIPA = [0, 0.05, 0, 0.02];
+function carryPad(L) { // look -> { b: recul du dos, h: écart aux hanches, k: clé } (cm entiers : peu de géométries cuites)
+  if (!L) return PAD0;
+  const fat = Math.max(0, Math.min(1, ((L.fat ?? 100) - 110) / 120)), a = Math.min(3, L.armor | 0), wide = L.over === 'tabard' || L.over === 'vest' ? 0.02 : 0;
+  const d = Math.max(BACK[L.over] || 0, BACKA[a], L.cloak ? (L.fur ? 0.31 : 0.3) : 0) + fat * (0.05 + wide), b = Math.round(Math.max(0, d + 0.008 - 0.15) * 100) / 100;
+  const h = Math.round((Math.max(HIP[L.over] || 0, HIPA[a]) + fat * 0.06) * 100) / 100;
+  return { b, h, k: b * 100 + ':' + h * 100, cape: L.cloak ? 1 : 0 };
+}
+const PAD0 = Object.freeze({ b: 0, h: 0, k: '0:0', cape: 0 });
+
 // Ce que porte chaque os : listes de [pièces, x, y, z, rx, ry, rz, échelle] ; mains : { w | sh, key }.
-function layout(c, drawn, toolHand) {
-  const chest = [], hips = [], O = { chest, hips, R: null, L: null }, D = BAGD[c.bag] || 0, two = c.two || c.w === 'bow';
-  let zb = -0.15 - D;
-  const P = (to, parts, x, y, z, rx = 0, ry = 0, rz = 0, s = 1) => { if (parts) to.push([parts, x, y, z, rx, ry, rz, s]); };
+function layout(c, drawn, toolHand, pad = PAD0) {
+  const chest = [], hips = [], O = { chest, hips, R: null, L: null }, D = BAGD[c.bag] || 0, two = c.two || c.w === 'bow', zf = -0.15 - pad.b;
+  let zb = zf - D;
+  const P = (to, parts, x, y, z, rx = 0, ry = 0, rz = 0, s = 1) => { // aux hanches : écarté de l'habit, mais jamais dans le couloir du bras (|x| > 21 cm) : le reste part devant ou derrière
+    if (!parts) return;
+    if (to === hips && pad.h) { const r = Math.hypot(x, z) || 1; x += (x / r) * pad.h; z += (z / r) * pad.h; const e = Math.abs(x) - 0.215; if (e > 0) { x = Math.sign(x) * 0.215; z += (z < 0 ? -1.5 : 1.5) * e; } }
+    to.push([parts, x, y, z, rx, ry, rz, s]);
+  };
   if (c.bag === 1) P(hips, gearParts('satchel'), -0.2, -0.04, -0.13, 0, 1, 0);
-  else if (c.bag) P(chest, gearParts(BAGK[c.bag]), 0, BAGY[c.bag], -0.15 - D / 2);
+  else if (c.bag) P(chest, gearParts(BAGK[c.bag]), 0, BAGY[c.bag], zf - D / 2);
   let top = c.bag >= 2 ? BAGY[c.bag] + (c.bag === 3 ? 0.46 : c.bag === 4 ? 0.2 : 0.26) : 0;
-  if (c.roll && c.bag !== 3) { if (c.bag >= 2) { P(chest, gearParts('roll'), 0, top, -0.15 - D / 2); top += 0.16; } else P(chest, gearParts('roll', { long: 1 }), 0, 0.02, -0.2, 0, 0, 0.85); }
-  if (c.top) P(chest, gearParts(c.top), 0, top, -0.15 - D / 2);
-  c.long.forEach((k, j) => { const sd = j ? -1 : 1; if (c.bag >= 2) P(chest, gearParts(k), sd * (BAGW[c.bag] + 0.03), BAGY[c.bag] + 0.1, -0.15 - D / 2, 0, 0, -sd * 0.1); else P(chest, gearParts(k), 0, -0.05, zb - 0.03 - j * 0.03, 0, 0, sd * 0.55); });
+  if (c.roll && c.bag !== 3) { if (c.bag >= 2) { P(chest, gearParts('roll'), 0, top, zf - D / 2); top += 0.16; } else P(chest, gearParts('roll', { long: 1 }), 0, 0.02, zf - 0.05, 0, 0, 0.85); }
+  if (c.top) P(chest, gearParts(c.top), 0, top, zf - D / 2);
+  c.long.forEach((k, j) => { const sd = j ? -1 : 1; if (c.bag >= 2) P(chest, gearParts(k), sd * (BAGW[c.bag] + 0.03), BAGY[c.bag] + 0.1, zf - D / 2, 0, 0, -sd * 0.1); else P(chest, gearParts(k), 0, -0.05, zb - 0.03 - j * 0.03, 0, 0, sd * 0.55); });
   if (c.quiv) P(chest, armParts('quiver', { bolt: c.quiv === 2 }), -0.13, -0.16, zb - 0.02, 0, 0, 0.35);
   if (c.sh && (!drawn || two)) {
     const m = metOf(c.sh);
@@ -53,7 +69,7 @@ function layout(c, drawn, toolHand) {
   if (c.wk) {
     const m = metOf(c.wk), w = c.w, at = c.at, o = { ...m, sh: c.sheath };
     if (drawn) { if (w === 'bow') O.L = { w: c.wk }; else O.R = { w: c.wk }; }
-    if (at === 'hip') P(hips, armParts(armParts.has(w) ? w : 'sword', drawn ? { ...o, empty: 1 } : o), 0.19, 0.13, 0.13, -2.64, 0, -0.12);
+    if (at === 'hip') P(hips, armParts(armParts.has(w) ? w : 'sword', drawn ? { ...o, empty: 1 } : o), 0.19, 0.13, 0.13, pad.h >= 0.07 ? -3.28 : -2.64, 0, -0.12); // sur une robe : fourreau droit, pointe devant la jupe
     else if (at === 'small' && (!drawn || c.sheath)) P(hips, armParts(armParts.has(w) ? w : 'dagger', drawn ? { ...o, empty: 1 } : o), -0.1, 0.12, 0.15, -2.89, 0, 0);
     else if (!drawn && at === 'belt') P(hips, armParts(armParts.has(w) ? w : 'mace', o), -0.21, -0.5, 0.03, 0.1, 0, 0.08);
     else if (!drawn && at === 'shoulder') P(chest, armParts(armParts.has(w) ? w : 'spear', o), -0.1, -0.55, zb - 0.02, 0, 0, -0.18);
@@ -70,6 +86,9 @@ function layout(c, drawn, toolHand) {
   if (toolHand && (O[toolHand])) O.hideTool = 1;
   return O;
 }
+
+carryLook.layout = (c, drawn = 0, toolHand = '', pad = PAD0) => layout(c, drawn, toolHand, pad); // pour tools/pw/clip.mjs et les tests : ce que chaque os porte
+carryLook.pad = carryPad;
 
 function handMesh(spec) {
   const key = spec.w || spec.sh, link = ARMS ? (() => { try { return ARMS(key); } catch (e) { return null; } })() : null;
@@ -96,7 +115,8 @@ function mount(mesh, S, c, drawn) {
   for (const o of S.objs) if (o.parent) o.parent.remove(o);
   S.objs.length = 0;
   stray(L, 1); // armes d'avant (attachGear), passées aux mains du modèle riggé
-  const th = u.look && u.look.tool ? (u.look.tool === 'lantern' ? 'L' : 'R') : '', O = layout(c, drawn, th), sg = carrySig(c, drawn);
+  const th = u.look && u.look.tool ? (u.look.tool === 'lantern' ? 'L' : 'R') : '', pad = carryPad(u.look), O = layout(c, drawn, th, pad), sg = carrySig(c, drawn) + '|' + pad.k;
+  u.capeHold = pad.cape && O.chest.length ? 1 : 0; // la cape reste sous ce qui est sanglé au dos (human_anim.capeSway)
   const add = (o, at) => { if (o && at) { at.add(o); S.objs.push(o); } };
   add(bake(O.chest, 'C|' + sg), A.chest); add(bake(O.hips, 'H|' + sg), A.hips);
   if (O.R) add(handMesh(O.R), L.sock.Socket_HandR); if (O.L) add(handMesh(O.L), L.sock.Socket_HandL);
@@ -132,7 +152,7 @@ export function stepCarryGfx(ctx, s, p, dt) {
       S.want = want; const hero = i === s.playerIdx && wieldWhy(s, i) === 'fight'; // le geste de début de combat est joué par anim_live
       S.t = hero || gesture(mesh, c, want) ? SWAP[want ? 0 : 1] : 0.05;
     }
-    if (carrySig(c, S.shown) !== S.sig || S.lod !== u.rig.cur || stray(u.rig.lods[u.rig.cur], 0)) { mount(mesh, S, c, S.shown); n++; }
+    if (carrySig(c, S.shown) + '|' + carryPad(u.look).k !== S.sig || S.lod !== u.rig.cur || stray(u.rig.lods[u.rig.cur], 0)) { mount(mesh, S, c, S.shown); n++; }
   }
   return n;
 }

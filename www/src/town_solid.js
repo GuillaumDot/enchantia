@@ -23,6 +23,7 @@ for (const t of SETTLEMENTS) {
     if (l.loc === 'cemetery') for (let i = 0; i < 6; i++) prop('tomb', l.x - fx * (2.4 + (i >> 1) * 1.1) + fy * ((i & 1) * 1.6 - 0.8), l.y - fy * (2.4 + (i >> 1) * 1.1) - fx * ((i & 1) * 1.6 - 0.8));
   }
   for (const p of t.props) prop(p.k, p.x, p.y);
+  for (const w of t.works || []) lot(w.x, w.y); // bergerie, cabane de bûcheron, chapelle, donjon (settle_kits.js)
   for (const f of t.farms) { if (f.house) lot(f.house.x, f.house.y); for (const q of f.fence) prop('fence', q[0], q[1]); }
 }
 for (const t of SITES) { // auberge, cabane des bûcherons, feu, piles de bois, butin du repaire (settle_sites.js) ; postes des habitants libres

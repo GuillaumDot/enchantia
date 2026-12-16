@@ -177,7 +177,7 @@ export function placeLocationSets(ctx, locations) { // bourgs complets (settleme
 }
 
 const _v = new THREE.Vector3();
-export function updateSetPieces(ctx, px, pz, dt, onIndoor) { // toits escamotables : fondu 1 -> 0 à l'entrée + muffle audio
+export function updateSetPieces(ctx, px, pz, dt, onIndoor) { // dedans / dehors (muffle audio) ; les toits ne s'effacent plus
   const list = ctx.setPieces; if (!list) return false;
   let inside = false; const vis = ((ctx.view || 36) * 0.8 + 6) ** 2; // au-delà de la dalle chargée : masqué (bourgs = centaines de décors)
   if (ctx.townTick) ctx.townTick(ctx, px, pz);
@@ -191,7 +191,7 @@ export function updateSetPieces(ctx, px, pz, dt, onIndoor) { // toits escamotabl
     if (!u.box) { u.box = new THREE.Box3().setFromObject(a); }
     const inBox = !u.lot && u.box.containsPoint(_v.set(px, u.box.min.y + 0.5, pz)); // bâtiments visitables : pièce en coupe à la place du toit fondu
     inside = inside || inBox;
-    const t = inBox ? 0 : 1;
+    const t = 1; // le toit reste plein (tout est opaque) : le héros dessous se voit en silhouette (gfx_passes.js)
     if (u.roofK !== t) setRoof(u, t > u.roofK ? Math.min(1, u.roofK + dt * 3) : Math.max(0, u.roofK - dt * 3));
   }
   inside = inside || !!ctx.roomIn;

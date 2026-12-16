@@ -9,6 +9,7 @@ import { ANIM_HOOKS } from './anim_blend.js';
 
 const NAMES = ['Spine', 'Chest', 'UpperArm_L', 'LowerArm_L', 'Hand_L', 'UpperArm_R', 'LowerArm_R', 'Hand_R'];
 const vS = new THREE.Vector3(), vE = new THREE.Vector3(), vH = new THREE.Vector3(), vT = new THREE.Vector3(), vA = new THREE.Vector3(), vB = new THREE.Vector3(), vN = new THREE.Vector3();
+const vC = new THREE.Vector3(), vF = new THREE.Vector3(), vL = new THREE.Vector3(), vR = new THREE.Vector3(), GL = { hand: 'L', p: new THREE.Vector3() }, GR = { hand: 'R', p: new THREE.Vector3() };
 const qP = new THREE.Quaternion(), qD = new THREE.Quaternion(), qM = new THREE.Quaternion(), q0 = new THREE.Quaternion(), X = new THREE.Vector3(1, 0, 0), Z = new THREE.Vector3(0, 0, 1);
 const sm = (x) => x * x * (3 - 2 * x), clamp = (x, a, b) => Math.max(a, Math.min(b, x));
 export const TOUCH = { sound: null }; // sound(nom d'événement, mesh, clip) : branché par anim_live.js
@@ -28,7 +29,9 @@ function rigPre(R, L) { // avant les retouches de pose : on défait les nôtres
 function reach(T, L, r, w) { // bras « r.hand » : la main va vers r.p (monde), dosé par w
   const s = r.hand === 'L' ? '_L' : '_R', U = T.b['UpperArm' + s], F = T.b['LowerArm' + s], H = T.b['Hand' + s]; if (!U || !F || !H) return;
   U.getWorldPosition(vS); F.getWorldPosition(vE); H.getWorldPosition(vH); vT.copy(r.p);
-  const l1 = vS.distanceTo(vE), l2 = vE.distanceTo(vH), d = clamp(vS.distanceTo(vT), Math.abs(l1 - l2) + 0.02, l1 + l2 - 0.01);
+  if (r.tip) H.localToWorld(vH.set(0, r.tip * 0.273, 0)); // r.tip : c'est le bout des doigts qui va sur la cible (la main fait 0,6 avant-bras le long de son os, où que le clip plie le poignet), le poignet reste en retrait : rien ne rentre dans ce qu'on touche
+  const l1 = vS.distanceTo(vE), l2 = vE.distanceTo(vH);
+  const d = clamp(vS.distanceTo(vT), Math.abs(l1 - l2) + 0.02, l1 + l2 - 0.01);
   vA.copy(vS).sub(vE).normalize(); vB.copy(vH).sub(vE).normalize();
   const cur = Math.acos(clamp(vA.dot(vB), -1, 1)), want = Math.acos(clamp((l1 * l1 + l2 * l2 - d * d) / (2 * l1 * l2), -1, 1));
   vN.crossVectors(vA, vB); if (vN.lengthSq() < 1e-6) vN.copy(X).applyQuaternion(L.root.getWorldQuaternion(qM)); vN.normalize();
@@ -38,8 +41,26 @@ function reach(T, L, r, w) { // bras « r.hand » : la main va vers r.p (monde),
   qD.setFromUnitVectors(vA, vB); qM.identity().slerp(qD, w); turnWorld(T, 'UpperArm' + s, qM); // l'épaule amène la main sur la cible
 }
 
+// Une charge tenue à bras (u.hold, gfx_tote.js) : { l, r : où vont les mains, Vector3 du monde (ou [gauche, haut, devant] en m dans le
+// repère du buste), null : la main suit le clip ; w : 1 tenue, 0 lâchée ; k : dosage courant (rate : sa vitesse, 7 par défaut) ; tip : longueur de la main (0,6 avant-bras) :
+// c'est alors le bout des doigts, et non le poignet, qui va sur la cible ; put(c, f, hand, mesh) : pose la
+// charge d'après le buste c, le devant f et la main droite hand (monde), et met à jour l et r avant que les bras s'y plient }.
+function hold(T, L, u, h, dt, mesh) {
+  h.k = (h.k || 0) + ((h.w || 0) - (h.k || 0)) * Math.min(1, dt * (h.rate || 7));
+  if (!h.w && h.k < 0.02) { u.hold = null; return; }
+  const C = T.b.Chest; if (!C) return;
+  L.root.updateWorldMatrix(true, true); C.getWorldPosition(vC); mesh.getWorldQuaternion(qM); vF.set(0, 0, 1).applyQuaternion(qM); vL.set(1, 0, 0).applyQuaternion(qM);
+  if (h.put && T.b.Hand_R) { T.b.Hand_R.getWorldPosition(vR); h.put(vC, vF, vR, mesh); }
+  for (const s of ['L', 'R']) {
+    const q = s === 'L' ? h.l : h.r; if (!q || h.k < 0.01) continue;
+    const g = s === 'L' ? GL : GR; g.tip = h.tip || 0;
+    if (q.isVector3) g.p.copy(q); else { g.p.copy(vC).addScaledVector(vL, q[0]).addScaledVector(vF, q[2]); g.p.y += q[1]; }
+    reach(T, L, g, h.k);
+  }
+}
+
 function rigPost(R, L, u, dt, mesh) {
-  const r = u.reach, j = u.jolt; if (!r && !j) return;
+  const r = u.reach, j = u.jolt, h = u.hold; if (!r && !j && !h) return;
   const T = L.touch || init(L);
   if (j) { // ressort amorti : raideur 130, amortissement 15
     j.vx += (-130 * j.x - 15 * j.vx) * dt; j.vz += (-130 * j.z - 15 * j.vz) * dt; j.x += j.vx * dt; j.z += j.vz * dt; j.t += dt;
@@ -59,6 +80,7 @@ function rigPost(R, L, u, dt, mesh) {
     if (r.t >= r.a + r.h + r.r) u.reach = null;
     else if (w > 0.01) { L.root.updateWorldMatrix(true, true); reach(T, L, r, w * r.k); }
   }
+  if (h) hold(T, L, u, h, dt, mesh); // les mains restent sur la charge portée, la charge suit le buste
   for (const n of T.on) T.q1[n].copy(T.b[n].quaternion);
 }
 

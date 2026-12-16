@@ -7,8 +7,8 @@ import { DEEDS, PLACES, placeName, reputeOf } from './repute.js';
 import { personOf } from './npc_names.js';
 import { newsItem } from './realm_news.js';
 import { FEATS } from './feats.js';
-import { seenLine } from './wanted.js';
-import { newsAt, placeNear, heroHears, tidById } from './tidings.js';
+import { seenLine, seenSig, describe } from './wanted.js';
+import { tidOf, newsAt, placeNear, heroHears, tidById } from './tidings.js';
 
 const N = {}, KEYS = Object.keys(DEEDS);
 export const CRISIS_FR = Object.freeze({ drought: 'la sécheresse', flood: 'une crue', plague: 'la peste', bandits: 'des brigands', wolves: 'des loups', fire: 'un incendie', famine: 'la faim', feud: 'une querelle de familles',
@@ -30,11 +30,15 @@ export const inPl = (p) => { const n = placeName(p); return n.startsWith('Les ')
 const nearPl = (p) => { const n = placeName(p); return n.startsWith('Les ') ? 'près des ' + n.slice(4) : 'près ' + (/^[AEIOUÉ]/.test(n) ? 'd\'' : 'de ') + n; };
 export const ago = (s, d) => (s.day - d <= 0 ? 'aujourd\'hui' : s.day - d === 1 ? 'hier' : `il y a ${s.day - d} jours`);
 
-// Qui est le héros pour ce lieu : son nom si sa renommée le précède, sinon « un étranger ».
+// Qui est le héros pour ce lieu : son nom si un témoin le connaissait ou si on l'a reconnu depuis (nouvelle « named » sue ici), ou si sa
+// renommée le précède ; vu sans visage (capuche, nuit : witness.js), « un inconnu encapuchonné », « une ombre » ; sinon « un étranger ».
 export function heroAs(s, place, t) {
-  const p = s.playerIdx >= 0 ? getNpc(s, s.playerIdx, N) : null, P = s.playerIdx >= 0 ? personOf(s, s.playerIdx) : null, r = place >= 0 ? reputeOf(s, place) : { e: 0, c: 0 };
-  return P && (t.lg || Math.abs(r.e) >= 40 || r.c >= 40 || (p && (p.esteem >= 70 || p.dread >= 70))) ? P.first : P && P.sex ? 'une étrangère' : 'un étranger';
+  const p = s.playerIdx >= 0 ? getNpc(s, s.playerIdx, N) : null, P = s.playerIdx >= 0 ? personOf(s, s.playerIdx) : null, r = place >= 0 ? reputeOf(s, place) : { e: 0, c: 0 }, id = seenSig.id(t.sg);
+  if (P && (id >= 2 || t.lg || namedAt(s, t, place))) return P.first;
+  if (id === 0) { const f = t.sg[0] === 1; return t.sg[4] === 1 || t.sg[4] === 2 ? (f ? 'une inconnue encapuchonnée' : 'un inconnu encapuchonné') : 'une ombre'; }
+  return P && (Math.abs(r.e) >= 40 || r.c >= 40 || (p && (p.esteem >= 70 || p.dread >= 70))) ? P.first : P && P.sex ? 'une étrangère' : 'un étranger';
 }
+const namedAt = (s, t, place) => place >= 0 && tidOf(s).L.some((x) => x.k === 'named' && x.a[0] === t.i && x.kn[place] !== undefined);
 const fem = (s, i) => i >= 0 && i < s.npcCount && personOf(s, i).sex === 1;
 const who = (s, i) => { if (!(i >= 0) || i >= s.npcCount) return 'quelqu\'un'; const P = personOf(s, i); return P.first; };
 
@@ -48,14 +52,17 @@ export function factLine(s, t, place = -1) {
     case 'death': { const [v, how, by] = t.a, nm = who(s, v), w = t.at >= 0 ? where : t.x || t.y ? nearPl(nearestPl(t.x, t.y)) : 'sur les chemins', e = fem(s, v) ? 'e' : '';
       return how === 0 ? `${nm} a été tué${e} par ${BEAST[by] || 'une bête'} ${w}.` : how === 1 ? `${nm} a été assassiné${e} par des brigands ${w}.` : how === 2 ? `${nm} a été tué${e} par un mort qui ne repose pas, ${w}.` : `${nm} a été tué${e} ${w}, on ne sait par qui.`; }
     case 'missing': return fem(s, t.a[0]) ? `${who(s, t.a[0])} n'est pas rentrée chez elle. On la cherche.` : `${who(s, t.a[0])} n'est pas rentré chez lui. On le cherche.`;
-    case 'rob': return `${who(s, t.a[0])} s'est fait détrousser ${t.at >= 0 ? where : 'sur la route'}.`;
+    case 'rob': return `${who(s, t.a[0])} s'est fait détrousser ${t.at >= 0 ? where : 'sur la route'}${t.sg ? ' par ' + lower(describe(t.sg)) : '.'}`;
     case 'body': return `On a trouvé ${FOUND[KEYS[t.a[0]]] || 'de drôles de traces'} ${where}.`;
     case 'feat': { const [d, g] = t.a, h = heroAs(s, place, t), what = d < 0 ? 'a pris un camp de brigands' : (FEAT_FR[d] || [])[g] || 'a accompli un exploit'; return `${h[0].toUpperCase() + h.slice(1)} ${what}${t.at >= 0 ? ' ' + where : ''}.`; }
     case 'ghost': return `On a vu un mort errer ${t.at >= 0 ? where : 'dans la campagne'}, la nuit.`;
     case 'seen': return seenLine(t);
+    case 'named': { const d = tidById(s, t.a[0]), P = s.playerIdx >= 0 ? personOf(s, s.playerIdx) : null, k = d && d.k === 'deed' ? KEYS[d.a[0]] : '', f = P && P.sex === 1;
+      return P ? `${k ? `${f ? 'Celle' : 'Celui'} qui ${DID[k] || 'a fait ça'} ${d.at >= 0 ? (d.at === place ? 'ici même' : inPl(d.at)) : 'sur les chemins'}` : 'Le recherché'}, c'est ${P.first}. ${who(s, t.a[1])} l'a reconnu${f ? 'e' : ''} en face.` : ''; }
     default: return '';
   }
 }
+const lower = (l) => l[0].toLowerCase() + l.slice(1);
 const deArt = (w) => (/^le /.test(w) ? 'du ' + w.slice(3) : /^les /.test(w) ? 'des ' + w.slice(4) : /^des /.test(w) ? 'de ' + w.slice(4) : /^une? /.test(w) ? 'd\'' + w : 'de ' + w);
 function nearestPl(x, y) { let b = 0, bd = 1e9; for (const P of PLACES) { const d = Math.hypot(P.x - x, P.y - y) - (P.r || 0); if (d < bd) { bd = d; b = P.id; } } return b; }
 

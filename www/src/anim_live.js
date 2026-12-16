@@ -14,7 +14,7 @@ import { joltBody, reachFor, TOUCH } from './anim_touch.js';
 import { libInfo } from './anim_lib.js';
 import { opinionOf, toneOf } from './npc_bonds.js'; import { toneFor } from './repute.js';
 import { greetFor, fidgetFor, hitForce, hitZone, useGesture, actGesture } from './gesture.js'; import { talkGesture } from './restraint_fx.js';
-import { fightLate } from './fight_fx.js'; import { feedSimAnim, stepSimAnim } from './anim_sim.js'; // gestes que réclame la simulation, contact du corps avec le décor
+import { holdLook } from './body_focus.js'; import { fightLate } from './fight_fx.js'; import { feedSimAnim, stepSimAnim } from './anim_sim.js'; // gestes que réclame la simulation, contact du corps avec le décor
 
 const FL = MATH_CAPS.FLAGS, CM = MATH_CAPS.CELL_M, N = {}, Q = [], KEEP = [], CALM = /^(idle|idle_breath)?$/, TALL = /^(horse|stag|cow|bear)$/;
 const SND = { chop: 'syn_chop', mine: 'syn_mine', build: 'syn_chop', saw: 'syn_chop' }; // le son tombe avec le coup de hache, de pic, de marteau
@@ -42,6 +42,7 @@ export function playGesture(app, pm, it, o, legacy, x, y, z, opt) {
   if (sh > 0.15) u.spot = { x: pm.position.x + (dx / d) * sh, z: pm.position.z + (dz / d) * sh }; // le pas vers la chose (loco.js), tenu jusqu'au prochain déplacement
   for (let k = Q.length - 1; k >= 0; k--) if (Q[k].m === pm) { if (Q[k].touch) Q[k].touch(); Q.splice(k, 1); }
   Q.push({ m: pm, g, x, y, z, t: sh > 0.15 ? 0.5 + sh / 1.6 : 0, tm, legacy, o, touch, keep: opt && opt.keep });
+  holdLook(pm, tm ? { m: tm, sec: 2.2 + (sh > 0.15 ? sh / 1.6 : 0), pri: 1 } : { x, z, h: (y || 0) - pm.position.y + Math.max(0, g[1]), sec: 2 + (sh > 0.15 ? sh / 1.6 : 0), pri: 1 }); // les yeux sur la chose, du premier pas à la fin du geste
   return true;
 }
 

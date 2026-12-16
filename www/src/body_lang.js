@@ -80,3 +80,31 @@ export function noticeOf(kind, d, guard) {
   const big = R >= 18;
   return { delay: 0.14 + d * 0.022, look: big ? 3.4 : 1.8, flinch: big && d < 7 && !guard, face: big && d < 13 };
 }
+
+// Regard tenu sur ce qu'on fait (body_focus.js). LINE : durée d'une réplique dite à voix haute (s) ; TURN : un échange de deux répliques ;
+// NEAR : portée (m) où le héros qui passe est remarqué par quelqu'un d'occupé ; FIRST : durée du premier coup d'œil ; EVERY / PEEK : puis un
+// coup d'œil de PEEK s toutes les EVERY à EVERY + 4 s ; PITCH : part des yeux dans un regard vers le haut ou le bas (la tête fait le reste).
+export const FOCUS = Object.freeze({ LINE: 2.4, TURN: 5.6, NEAR: 4, FIRST: 1.3, EVERY: 6, PEEK: 0.9, PITCH: 0.7 });
+
+// Gestes de tâche dont les yeux restent sur l'ouvrage (la tête du clip s'incline déjà : le regard reste droit devant).
+export const TASK_EYES = /^(forge_hammer|sharpen|tend_fire|hoe|harvest|sow|dig|sweep|knead|wash|stir|wipe_mug|write_desk|read|carry|sit_eat|pray|kneel|crouch|mend|chop|saw)$/;
+
+// Quelqu'un d'occupé et le héros tout près depuis hn s (< 0 : loin) : le regarde-t-il ? Il le remarque après son temps de réaction, le
+// regarde FIRST s, puis lève les yeux de temps en temps (sauf first : en pleine conversation, seul le premier coup d'œil). t : horloge de l'être.
+export function peekAt(hn, t, seed, first) {
+  if (!(hn >= 0)) return false;
+  const r = GAZE.REACT + ((seed || 0) - 0.5) * 0.2;
+  if (hn >= r && hn < r + FOCUS.FIRST) return true;
+  if (first || hn < r + FOCUS.FIRST + 3) return false;
+  const P = FOCUS.EVERY + (seed || 0) * 4;
+  return ((t || 0) + (seed || 0) * 11) % P < FOCUS.PEEK;
+}
+
+// Absorbé par sa tâche, il lève quand même les yeux de loin en loin vers ce qui l'entoure (angle, 0 la plupart du temps).
+export function taskGlance(t, seed) {
+  const P = 9 + (seed || 0) * 5, x = (t || 0) + (seed || 0) * 13, k = Math.floor(x / P);
+  return x - k * P < 0.7 ? (k & 1 ? 0.5 : -0.5) : 0;
+}
+
+// Tangage de la tête vers un point dy m plus bas que ses yeux (dy < 0 : plus haut) à d m (+ = tête qui s'incline), borné.
+export function pitchTo(dy, d) { return Math.max(-0.3, Math.min(0.45, Math.atan2(dy, Math.max(0.4, d)) * FOCUS.PITCH)); }

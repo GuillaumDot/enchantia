@@ -114,6 +114,7 @@ export function openTitle(root, opts) { // opts : { resume (sauvegarde présente
   const hero = { name: '', sex: 0, skin: 1, hair: 'short', hairCol: 1, beard: 'short', origin: o.salt % 16, temper: (o.salt >> 4) % 16 };
   if (root.querySelector('h1') && !root.querySelector('.hail')) root.insertBefore(h('div', 'hail', null, 'Bienvenue sur'), root.querySelector('h1'));
   if ($('choices')) $('choices').hidden = false;
+  if (opts.stale && $('choices') && !root.querySelector('.stale')) h('small', 'stale', $('choices'), 'Ta partie d\'avant ne peut pas être reprise : les bourgs naissent désormais du pays, jamais deux fois les mêmes.').style.cssText = 'text-align:center;opacity:.7;font-size:12px;max-width:260px'; // sauvegarde d'une autre version (save.js loadLocalTlv.stale)
   if ($('resume')) { $('resume').disabled = !o.resume; $('resume').onclick = (e) => { e.stopPropagation(); launch(root, o, 'resume', null); }; }
   if ($('create')) $('create').onclick = (e) => { e.stopPropagation(); creation(root, o, hero); };
   return o;

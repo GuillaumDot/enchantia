@@ -11,6 +11,7 @@
 // Avertissements (n'échouent pas) : commentaire `//` qui semble avaler du code sur une ligne modifiée, clé ext d'une lettre majuscule.
 import { spawn, spawnSync } from 'child_process';
 import path from 'path';
+import fs from 'fs';
 import os from 'os';
 import { ROOT, srcDir, srcModules, srcText, lineCount, exportsOf, testLists, swLists, versions, dups, ok, ko, warn } from './lib/repo.mjs';
 
@@ -20,7 +21,12 @@ const fail = (m) => { fails++; ko(m); };
 const mods = srcModules(), T0 = performance.now();
 
 // 1. Syntaxe : node --check en parallèle (un processus par fichier, comme le CI).
-const check = (f) => new Promise((res) => { const p = spawn(process.execPath, ['--check', f]); let e = ''; p.stderr.on('data', (d) => (e += d)); p.on('close', (c) => res(c ? e.trim().split('\n').slice(0, 4).join('\n') : null)); });
+// Les modules du jeu sont lus en module ES (stdin) : `node --check x.js` en script laisse passer un `const` déclaré deux fois dans une fonction.
+const check = (f) => new Promise((res) => {
+  const mod = f.startsWith(srcDir()), p = spawn(process.execPath, mod ? ['--input-type=module', '--check'] : ['--check', f]); let e = '';
+  if (mod) fs.createReadStream(f).pipe(p.stdin);
+  p.stderr.on('data', (d) => (e += d)); p.on('close', (c) => res(c ? (mod ? path.basename(f) + ' : ' : '') + e.trim().split('\n').slice(0, 4).join('\n') : null));
+});
 const files = mods.map((m) => path.join(srcDir(), m + '.js')).concat(path.join(ROOT, 'www', 'sw.js'));
 const errs = []; let at = 0;
 await Promise.all(Array.from({ length: Math.max(2, os.cpus().length) }, async () => { while (at < files.length) { const f = files[at++], e = await check(f); if (e) errs.push(e); } }));

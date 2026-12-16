@@ -7,11 +7,14 @@ import { stepAwareness, findInteraction } from './gameplay.js';
 import { actInteract, stepInteractFx } from './interact_fx.js';
 import { feedThreatFx, stepThreatFx } from './threat_fx.js'; import { stepQuestFx } from './quest_fx.js'; import { stepAttackUi } from './ui_attack.js';
 import { pathTo, swapAfterStep } from './collide.js';
+import { stepGripUi } from './ui_grip.js'; import { totePace } from './tote.js'; // bouton Action ; ce qu'il porte à bras
 import { makeWay } from './crowd.js';
 import { bumpDoor } from './doors.js'; import { stepInteriorFx } from './gfx_interior.js'; import { stepWardFx } from './ward_fx.js'; import { stepNightFx } from './night_fx.js';
 import { paceOf, stagger } from './body.js';
 import { bumpPush, dragPace, dragAfterStep } from './movables.js';
 import { climbStick, climbBump, stepClimbUi } from './ui_climb.js';
+import { stepWalkFx } from './walk_fx.js';
+import { stepClear } from './body_clear.js';
 
 const N = {}, DEAD = 0.18, RUN = 0.86, R_PX = 52; // zone morte, seuil de course, rayon du stick (px)
 const STEP_S = [1.0, 1.6, 2.4], RUN_S = 0.5, CELL = 2; // s par case (2 m) : debout 2 m/s (cycle walk 1,0 s), accroupi, couché ; course 4 m/s
@@ -117,12 +120,12 @@ export function stepMoveInput(app, dt) {
     if (J.act) { J.act.hidden = !J.it; if (J.it && J.act.textContent !== J.it.label) J.act.textContent = J.it.label; J.eye.style.opacity = a.alert > 0.05 ? 0.4 + a.alert * 0.6 : 0; }
     feedThreatFx(app, a); // « ? » / « ! », cri, bandeau : l'ennemi s'annonce avant d'engager
   }
-  stepThreatFx(app, dt); stepAttackUi(app, dt); // marqueurs de menace, boutons Attaquer / Utiliser
+  stepThreatFx(app, dt); stepAttackUi(app, dt); stepGripUi(app, dt); // marqueurs de menace, boutons Attaquer / Utiliser / Action (ui_grip.js)
   stepQuestFx(app, dt, J.it); // marqueurs de quête / de dialogue au-dessus des PNJ
   stepInteriorFx(app, dt); // maison ouverte en coupe, porte qui pivote, herses des portails
   stepWardFx(app, dt); stepNightFx(app); // guetteurs perchés (ward_fx.js) ; torches, lanternes et braseros qui brûlent (night_fx.js)
   stepInteractFx(app, dt, J.it); // props animés, anneau + étiquette sur la cible, dialogue
-  stepClimbUi(app, dt); // corps en l'air, jauge de souffle (ui_climb.js)
+  stepClimbUi(app, dt); stepWalkFx(app, dt); stepClear(app, dt); // corps en l'air, jauge de souffle (ui_climb.js) ; rochers franchis en marchant (walk_fx.js)
   const mesh = app.ctx && app.ctx.entityMeshes.get(p.entityId), u = mesh ? mesh.userData : {};
   const tap = !s.combat && app.move && v.m < DEAD ? app.move : null; // trajet au tap : même pas, même cadence que le stick
   if (tap && p.gridX === tap.x && p.gridY === tap.y) app.move = null;
@@ -130,7 +133,7 @@ export function stepMoveInput(app, dt) {
   if (v.m >= DEAD) app.move = null; // le stick annule le trajet au tap
   const tired = p.fatigue > 225, post = p.posture % 3, pace = paceOf(p); // charge, froid, faim, maladie : le corps décide de l'allure (body.js)
   if (pace.stop) { if (s.tick - (J.pin | 0) > 50) { J.pin = s.tick; s.events.push({ t: 'body', idx: s.playerIdx, k: 'pinned', tick: s.tick }); } app.move = null; J.walking = false; return; }
-  const drag = dragPace(s, s.playerIdx); // un objet tenu ralentit (1 = mains libres) et interdit la course (movables.js)
+  const drag = dragPace(s, s.playerIdx) * totePace(s, s.playerIdx).k; // un objet tenu ou porté ralentit (1 = mains libres) et interdit la course (movables.js, tote.js)
   J.sprint = !tap && v.run && !tired && post === 0 && pace.run && drag === 1;
   if (J.zone) J.zone.classList.toggle('run', J.sprint);
   const amp = tap ? 1 : Math.min(1, 0.6 + (v.m - DEAD) / (RUN - DEAD) * 0.4); // stick à mi-course : marche lente
@@ -145,7 +148,7 @@ export function stepMoveInput(app, dt) {
   if (!J.walking) { J.walking = true; J.acc = stepS; }
   J.acc += dt;
   // Pas suivant quand le mesh arrive à la case (vitesse constante, sans à-coup) ; demi-tour / virage : tout de suite s'il est proche.
-  const lag = mesh ? Math.hypot(mesh.position.x - p.gridX * CELL, mesh.position.z - p.gridY * CELL) : 0;
+  const so = u.spot, lag = !mesh ? 0 : Math.min(Math.hypot(mesh.position.x - p.gridX * CELL, mesh.position.z - p.gridY * CELL), so && so.hx !== undefined ? Math.hypot(mesh.position.x - so.hx, mesh.position.z - so.hz) : 9); // contre un objet qu'il pousse, tire ou prend, il se tient à son contact (gfx_contact.js, gfx_tote.js : hx, hz)
   const lead = Math.max(0.35, (u.vmax * u.vmax) / 22 + 0.25), rev = J.dir && d.dx === -J.dir.dx && d.dy === -J.dir.dy;
   if (mesh ? !(lag <= lead || rev || (turned && lag < 1) || J.acc >= stepS * 3) : J.acc < stepS) return;
   if (!mesh || J.acc >= stepS) J.acc = Math.min(J.acc - stepS, stepS); else J.acc = 0;
@@ -154,7 +157,7 @@ export function stepMoveInput(app, dt) {
   if (!ok && d.dx && d.dy) ok = (r = dispatchIntent(s, { type: 'move', idx: s.playerIdx, dx: d.dx, dy: 0 })) && r.t !== 'reject'; // glisse sur l'obstacle
   if (!ok && d.dx && d.dy) ok = (r = dispatchIntent(s, { type: 'move', idx: s.playerIdx, dx: 0, dy: d.dy })) && r.t !== 'reject';
   if (!ok && bumpDoor(s, s.playerIdx, d.dx, d.dy)) { J.acc = stepS * 0.6; return; } // porte poussée : elle s'ouvre, on entre au pas suivant
-  if (!ok && !tap && bumpPush(s, s.playerIdx, d.dx, d.dy)) { J.acc = stepS; return; } // contre un objet : il s'arc-boute, l'objet cède ou non (movables.js)
+  if (!ok && !tap && bumpPush(s, s.playerIdx, d.dx, d.dy)) { J.acc = stepS; return; } // contre un objet : il s'arc-boute, l'objet cède ou non (movables.js) ; les bras chargés, c'est la charge qui le pousse
   const way = !ok && r && r.reason === 'blocked' && makeWay(s, s.playerIdx, p.gridX + d.dx, p.gridY + d.dy); // « Pardon ! » (crowd.js)
   if (way === 'aside') { J.acc = stepS; return; } // l'autre s'écarte : on passe au pas suivant
   if (way === 'swap') { ok = true; r = { x: p.gridX + d.dx, y: p.gridY + d.dy }; s.events.push({ t: 'move', idx: s.playerIdx, x: r.x, y: r.y, tick: s.tick }); } // coincé : on échange

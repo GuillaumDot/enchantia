@@ -3,7 +3,10 @@
 import * as THREE from '../vendor/three.module.min.js';
 import { GLTFLoader } from '../vendor/GLTFLoader.js';
 import { clone as cloneSkinned } from '../vendor/SkeletonUtils.js';
-import { createClothMaterial, clothRegions, clothStyle, REGIONS } from './gfx_cloth.js';
+import { createClothMaterial, clothRegions, clothStyle, clothApron, REGIONS } from './gfx_cloth.js';
+import { fitSkirt } from './cloth_fit.js';
+import { fitRig, unfitRig } from './gfx_layers.js';
+import { signUniforms, setSigns } from './gfx_signs.js';
 import { markUniforms, zoneAttr } from './gfx_marks.js';
 import { childKey, childClips } from './rig_child.js';
 
@@ -48,9 +51,9 @@ export function humanMorphs(L) { // bodyFat / bodyFitness / âge -> influences (
   return { Fat: cl((fat - 110) / 120), Thin: cl((90 - fat) / 60), Athletic: cl((fit - 120) / 80), Old: L.old ? 1 : 0, Belly: cl((fat - 140) / 100) * 0.6 }; // Stocky, Shoulders, Tall : cibles cassées sur les pièces hm_* (pointes), jamais utilisées
 }
 
-const tintMaterial = (metal, tint, style, L) => createClothMaterial(tint, style, metal, L.mk || (L.mk = markUniforms())); // matières par région (gfx_cloth.js) : un seul programme partagé
+const tintMaterial = (metal, tint, style, L, sg) => createClothMaterial(tint, style, metal, L.mk || (L.mk = markUniforms()), sg); // matières par région (gfx_cloth.js) : un seul programme partagé
 const setTuck = (m, L) => { const k = L.tk || [0, 0, 0, 0, 0]; m.userData.tk.value.set(k[0], k[1], k[2], k[3]); m.userData.tk2.value = k[4]; }; // corps rentré sous les habits (wear.js)
-const humanMats = (L, tint, style) => { const m = [tintMaterial(false, tint, style, L), tintMaterial(true, tint, style, L)]; setTuck(m[0], L); return m; }; // [étoffe et corps, métal]
+const humanMats = (L, tint, style) => { const sg = setSigns(signUniforms(), L), m = [tintMaterial(false, tint, style, L, sg), tintMaterial(true, tint, style, L, sg)]; setTuck(m[0], L); return m; }; // [étoffe et corps, métal] ; signes partagés (gfx_signs.js)
 const TK = [new WeakMap(), new WeakMap()];
 function tuckAttr(o, v) { // 1 : sommet du corps qui rentre sous l'étoffe ; 0 : pièce (gfx_cloth.js)
   const g = o.geometry; let a = TK[v].get(g);
@@ -83,10 +86,11 @@ function boneFix(body, morphs) { // les morphs ne déplacent pas les os : recale
   }
 }
 
-function bindPiece(src, body, rig, mats, morphs, cape) { // pièce skinnée : squelette reconstruit par nom d'os, boneInverses propres
+function bindPiece(src, body, rig, mats, morphs, cape, key) { // pièce skinnée : squelette reconstruit par nom d'os, boneInverses propres
   const out = [];
   src.traverse((o) => {
     if (!o.isSkinnedMesh) return;
+    fitSkirt(key, o.geometry, o.skeleton.bones.map((b) => b.name)); // pans de tabard et de tablier qui suivent les cuisses (cloth_fit.js)
     const m = o.clone(), bones = o.skeleton.bones.map((b) => (b.name === 'Cape' ? cape : body.getObjectByName(b.name)));
     if (bones.some((b) => !b)) return;
     m.bind(new THREE.Skeleton(bones, o.skeleton.boneInverses.map((x) => x.clone())), new THREE.Matrix4());
@@ -107,14 +111,18 @@ function addPiece(p, body, rig, key, mats, morphs) { // une pièce montée : les
   if (!p) return [];
   let skinned = false; p.scene.traverse((o) => { skinned = skinned || !!o.isSkinnedMesh; });
   if (!skinned) { const t = mountTool(p.scene, body, key, mats, morphs); return t ? [t.parent] : []; }
-  const cape = /^hm_cloak/.test(key) ? capeBone(p.scene, body) : null, out = bindPiece(p.scene, body, rig, mats, morphs, cape);
+  const cape = /^hm_cloak/.test(key) ? capeBone(p.scene, body) : null, out = bindPiece(p.scene, body, rig, mats, morphs, cape, key);
   if (cape) out.push(cape);
   return out;
 }
 
+// Prise : le manche passe devant l'avant-bras (dans le poing, pas dans le poignet), un peu en dehors, le pied du bâton écarté de la
+// robe. Repère du montage = repère du monde au repos (x dehors pour la main gauche, z devant). [dehors, devant, pied en dehors (rad)]
+const GRIP = { staff: [0.012, 0.05, 0.06], stick: [0.012, 0.05, 0.05], hoe: [0.012, 0.05, 0.04], hammer: [0.01, 0.03, 0], lantern: [0.035, 0.03, 0] };
 function mountTool(src, body, key, mats, morphs) { // outil rigide : origine = paume ; lanterne en main gauche
-  const s = body.getObjectByName(key === 'hm_tool_lantern' ? 'Socket_HandL' : 'Socket_HandR'); if (!s) return null;
-  const mount = new THREE.Object3D(); mount.name = 'ToolMount'; mount.position.copy(s.position); mount.quaternion.copy(s.quaternion); s.parent.add(mount);
+  const left = key === 'hm_tool_lantern', s = body.getObjectByName(left ? 'Socket_HandL' : 'Socket_HandR'); if (!s) return null;
+  const mount = new THREE.Object3D(), g = GRIP[key.slice(8)], sd = left ? 1 : -1; mount.name = 'ToolMount'; mount.position.copy(s.position); mount.quaternion.copy(s.quaternion); s.parent.add(mount);
+  if (g) { mount.translateX(sd * g[0]); mount.translateZ(g[1]); mount.rotateZ(-sd * g[2]); }
   const t = src.clone(true); t.name = 'Tool';
   t.traverse((o) => { if (o.isMesh) dress(o, mats, morphs); });
   mount.add(t);
@@ -130,9 +138,11 @@ export function buildRiggedHuman(L, lod) { // Promise<Object3D | null> : corps +
     const body = cloneSkinned(b.scene), hips = body.getObjectByName('Hips'), rig = hips ? hips.parent : body;
     body.traverse((o) => { if (o.isMesh) { dress(o, mats, morphs, 1); if (o.isSkinnedMesh) o.boundingSphere = SPHERE; if (/^Mesh_(Stump|Prosthetic)_/.test(o.name)) o.visible = false; } });
     pieces.forEach((p, i) => { pm[keys[i]] = addPiece(p, body, rig, keys[i], mats, morphs); });
+    clothApron(pm.hm_apron, L.apron); // tablier de toile ou de cuir (harmony.js)
     boneFix(body, morphs);
     body.name = 'Rig' + (lod ? 1 : 0);
-    body.userData = { clips: b.clips, lod: lod ? 1 : 0, cape: body.getObjectByName('Cape'), mats, pieces: keys, pm };
+    body.userData = { clips: b.clips, lod: lod ? 1 : 0, cape: body.getObjectByName('Cape'), mats, pieces: keys, pm, kid: !!kid, armOut: kid ? 0 : 0.18 * morphs.Fat }; // gros : bras écartés du ventre (human_pose.js)
+    if (!kid) fitRig(body, L); // couches sans traversée (gfx_layers.js)
     return body;
   });
 }
@@ -142,12 +152,13 @@ export function buildRiggedHuman(L, lod) { // Promise<Object3D | null> : corps +
 buildRiggedHuman.redress = (body, L) => {
   const u = body.userData, sfx = u.lod ? '_lod1' : '', keys = humanPieces(L), pm = u.pm || (u.pm = {}), hips = body.getObjectByName('Hips'), rig = hips ? hips.parent : body;
   const tint = humanTints(L), morphs = humanMorphs(L);
-  u.mats[0].userData.tint.forEach((c, k) => c.copy(tint[k])); for (const m of u.mats) m.userData.style.copy(clothStyle(L)); setTuck(u.mats[0], L);
-  for (const k in pm) if (!keys.includes(k)) { for (const o of pm[k]) o.removeFromParent(); delete pm[k]; }
+  u.mats[0].userData.tint.forEach((c, k) => c.copy(tint[k])); for (const m of u.mats) m.userData.style.copy(clothStyle(L)); setTuck(u.mats[0], L); setSigns(u.mats[0].userData.sg, L);
+  unfitRig(body); for (const k in pm) if (!keys.includes(k)) { for (const o of pm[k]) o.removeFromParent(); delete pm[k]; }
   const add = keys.filter((k) => !pm[k]);
   return Promise.all(add.map((k) => loadHumanGlb(k + sfx))).then((ps) => {
     ps.forEach((p, j) => { pm[add[j]] = addPiece(p, body, rig, add[j], u.mats, morphs); });
-    u.pieces = keys; u.cape = body.getObjectByName('Cape');
+    clothApron(pm.hm_apron, L.apron);
+    u.pieces = keys; u.cape = body.getObjectByName('Cape'); if (!u.kid) { u.armOut = 0.18 * morphs.Fat; fitRig(body, L); }
     return body;
   });
 };
@@ -158,7 +169,7 @@ export function humanClips(L) { // clips LOD0 (les clips du LOD0 jouent tels que
 
 buildRiggedHuman.infant = (L) => loadHumanGlb('human_infant').then((b) => { // nourrisson statique, teinté par _region comme un humain
   if (!b) return null;
-  const tint = humanTints(L), style = clothStyle(L), mats = [tintMaterial(false, tint, style, L), tintMaterial(true, tint, style, L)], m = b.scene.clone(true);
+  const tint = humanTints(L), style = clothStyle(L), mats = humanMats(L, tint, style), m = b.scene.clone(true);
   m.traverse((o) => { if (o.isMesh) dress(o, mats, {}); });
   return m;
 });

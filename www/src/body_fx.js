@@ -9,6 +9,7 @@ import { MATH_CAPS } from './data_world.js';
 import { getNpc, hash2D } from './state.js';
 import { opinionOf, toneOf } from './npc_bonds.js'; import { toneFor } from './repute.js';
 import { speechGesture, beatAt, listenBeat, noticeOf } from './body_lang.js';
+import { feedFocusFx } from './body_focus.js';
 
 const FL = MATH_CAPS.FLAGS, N = {}, P = {}, TOUGH = /^(guard|scout|hunter|bandit|warlord|raider|soldier|knight)/;
 
@@ -45,6 +46,7 @@ export function stepTalkBody(app, dt, talking) {
 // Lot d'événements (fx_router) : les témoins se tournent vers ce qu'ils perçoivent.
 export function feedBodyFx(app, ev) {
   const ctx = app && app.ctx, s = app && app.state, L = ctx && ctx.npcLife; if (!s || !ev || !ev.length) return 0;
+  feedFocusFx(app, ev); // approche et rencontre entre gens : ils se regardent (body_focus.js)
   let n = 0;
   for (const e of ev) {
     const kind = e.t === 'hit' ? (e.crit ? 'crit' : e.dmg > 0 ? 'hit' : '') : e.t === 'miss' ? 'miss' : e.t === 'death' && !e.late ? 'death' : /^(behead|sever|down)$/.test(e.t) ? e.t : '';

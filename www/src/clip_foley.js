@@ -33,6 +33,7 @@ export const FOLEY = Object.freeze({
   lean_back: '.2:body', lean_side: '.2:body', lean_rail: '.2:seat',
   // tâches (PR 106, clips_task)
   push_heavy: '.3:v_grunt .6:drag', pull_drag: '.2:v_grunt .5:drag', lift_heavy: '.65:v_grunt', carry_heavy: '.9:v_grunt', strain: '.3:v_grunt',
+  lift_arms: '.3:knee .9:v_grunt', lift_quick: '.5:body', carry_strain: '.6:v_grunt', set_down: '.55:knee .65:body', set_quick: '.4:body', heave_up: '.25:v_grunt', // porter à bras (clips_tote)
   crank: '.4:click .8:click 1.2:click 1.3:seat', torch_raise: '.4:whoosh_f',
   // passages (PR 106, clips_flow)
   land_hard: '.1:v_grunt', land_roll: '.5:body .9:scuff', fall_air: '.05:v_gasp', run_stop: '.1:scuff .3:scuff', hit_down: '.05:v_ouch',

@@ -78,7 +78,7 @@ export function gearStats(s, idx) { // résumé pour la fiche : attaque, défens
 }
 
 function carried(s, idx) {
-  let g = coinGrams(s, idx); for (const r of listInventory(s, idx)) g += r.grams * r.n; // les pièces pèsent (money.js)
+  let g = coinGrams(s, idx) + (gearStats.arms ? gearStats.arms(s, idx) : 0); for (const r of listInventory(s, idx)) g += r.grams * r.n; // les pièces pèsent (money.js) ; ce qu'il porte à bras aussi (tote.js)
   setNpc(s, idx, { carryGrams: g });
   return g;
 }

@@ -1,0 +1,74 @@
+// www/src/settle_pick.js — Où fonder un bourg, où cacher un repaire (pur : settle_land.js + settle_grid.js). Chaque lieu garde
+// son nom, son rôle et sa région, mais cherche autour de son emplacement de principe le site que le pays lui offre dans CETTE
+// partie : un coeur plat et sec, des terres à labourer à sa porte, et ce que son nom promet — Port-aux-Saules sur une eau,
+// Gué-du-Moulin au bord d'une rivière, Rochefer au pied de la roche, Tourbe-Noire dans la tourbière, Fort Gardebrume sur une
+// hauteur, Sylve-Haute et Bois-Joli sous les arbres. need : poids de chaque attente { river, lake, water, forest, rock, bog, hill, meadow, hidden }.
+import { probe, around } from './settle_land.js';
+import { hf } from './settle_grid.js';
+
+const REACH = { city: 22, town: 26, village: 26, hamlet: 24, cross: 14 }, GAP = 20, H = {};
+const clamp = (v, a, b) => (v < a ? a : v > b ? b : v);
+
+function wants(need, c, h, pool) { // ce que le lieu attend de ses abords (couronne h), en points
+  const q = h.n; let sc = 0;
+  if (need.river) sc += need.river * (Math.min(1, h.river / 3) * 3 + Math.min(1, h.wet / 4));
+  if (need.lake) sc += need.lake * (Math.min(1, h.lake / 5) * 3 + Math.min(1, h.wet / 4));
+  if (need.water) sc += need.water * Math.min(1, h.wet / 4) * 3;
+  if (need.forest) sc += need.forest * ((h.forest / q) * 3 + h.f * 2);
+  if (need.rock) sc += need.rock * (Math.min(1, h.rock / (q * 0.5)) * 3 + c.e * 2);
+  if (need.bog) sc += need.bog * Math.min(1, (h.bog + pool * 2) / (q * 0.5)) * 3;
+  if (need.hill) sc += need.hill * clamp((c.e - h.e) * 30, -1, 2);
+  if (need.meadow) sc += need.meadow * (h.meadow / q) * 3;
+  return sc;
+}
+
+function score(d, x, y, R, floor) { // note d'un site de bourg : coeur (3 cercles) + abords (couronne à 4-14 cases du bord) ; floor : note à battre
+  const r = Math.max(3, d.r), c = probe(x, y), need = d.need || {}, g = r >= 12 ? 4 : 2;
+  if (c.sea || c.z >= 5) return -99;
+  let wet = c.wet === 1 || c.wet === 2 ? 3 : 0, pool = 0, lo = c.e, hi = c.e;
+  for (let j = 1; j <= 3; j++) for (let i = 0, m = 2 + j * 3; i < m; i++) {
+    const a = (i + j * 0.37) * 6.2832 / m, p = probe(Math.round((x + Math.cos(a) * r * j / 3) / g) * g, Math.round((y + Math.sin(a) * r * j / 3) / g) * g);
+    if (p.e < lo) lo = p.e; if (p.e > hi) hi = p.e;
+    if (p.sea) return -99; if (p.wet === 1 || p.wet === 2) wet += j < 3 ? 1.5 : 1; else if (p.wet === 3) pool++;
+  }
+  const dd = Math.hypot(x - d.x, y - d.y) / R, core = -wet * (need.bog ? 2.5 : 5) - (hi - lo) * 30 - dd * dd * 1.8 + (hf(d.id * 977 + 13, x * 31 + y, 0x51fe) - 0.5) * 1.4;
+  if (core + d.top < floor) return -98; // même avec des abords parfaits, ce site ne battrait pas le meilleur déjà vu
+  const h = around(x, y, r + 4, r + 14, H, 4, 12);
+  return core + 1.5 * h.flat / h.n + wants(need, c, h, pool);
+}
+
+// Site d'un bourg d : { x, y } le mieux noté à portée de son emplacement de principe, à bonne distance des lieux déjà fondés.
+// Ce que son nom promet (rivière, lac, tourbière) introuvable à portée : il va le chercher plus loin (wide).
+export function pickSite(d, placed = [], wide = 1) {
+  const R = Math.round((REACH[d.kind] || 20) * wide), r = d.r | 0, st = wide > 1 ? 5 : 4, need = d.need || {}; let best = null, bs = -50;
+  d.top = 1.5; for (const k in need) d.top += need[k] * (k === 'hill' ? 2 : k === 'forest' || k === 'rock' ? 5 : 4); // le mieux que des abords puissent rapporter
+  for (let oy = -R; oy <= R; oy += st) for (let ox = -R; ox <= R; ox += st) {
+    if (ox * ox + oy * oy > R * R) continue;
+    const x = d.x + ox, y = d.y + oy;
+    if (placed.some((p) => Math.hypot(p.x - x, p.y - y) < r + (p.r | 0) + GAP)) continue;
+    const sc = score(d, x, y, R, bs);
+    if (sc > bs) { bs = sc; best = { x, y, fit: sc }; }
+  }
+  if (best && wide === 1 && (need.river >= 2 || need.lake >= 2 || need.bog >= 2)) {
+    const h = around(best.x, best.y, r + 4, r + 14, H, 2, 16);
+    if (need.river >= 2 ? h.river < 2 : need.lake >= 2 ? h.lake < 3 : h.bog < 6) { const far = pickSite(d, placed, 1.8); if (far.fit > best.fit) best = far; }
+  }
+  return best || (wide < 4 ? pickSite(d, placed, wide * 1.7) : { x: d.x, y: d.y, fit: -99 }); // tout est pris à portée (un voisin s'est rapproché) : plus loin
+}
+pickSite.at = (seed, d) => { const old = probe.use(seed), r = pickSite(d); probe.use(old); return r; }; // même bourg, autre graine (essais, outils)
+
+// Place d'un lieu de regroupement (camp, autel, repaire, ruine) : à R cases au plus de (x, y), sur un sol libre (free), selon need.
+export function pickCamp(t, need, R, free) {
+  const r = t.r | 0; let best = null, bs = -50;
+  for (let oy = -R; oy <= R; oy += 3) for (let ox = -R; ox <= R; ox += 3) {
+    if (ox * ox + oy * oy > R * R) continue;
+    const x = t.x + ox, y = t.y + oy, c = probe(x, y);
+    if (c.sea || c.z >= 5 || !free(x, y)) continue;
+    const core = around(x, y, 0, r, H, 1, 10), wet = core.wet, span = core.hi - core.lo;
+    if (wet > 1 && !need.water) continue;
+    const h = around(x, y, r + 2, r + 10, H, 2, 14), dd = Math.hypot(ox, oy) / R;
+    const sc = -wet * 3 - span * 22 + wants(need, c, h, 0) - dd * dd * 1.5 + (hf(t.id * 131 + 7, x * 31 + y, 0x7c3) - 0.5) * 1.6;
+    if (sc > bs) { bs = sc; best = { x, y, fit: sc }; }
+  }
+  return best;
+}

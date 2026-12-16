@@ -5,15 +5,15 @@
 import { TC, hf, put, at, disk, fillRect, track } from './settle_grid.js';
 import { pondAt } from './settle_feat.js';
 
-export const CAMPS = [ // road + u : posé le long de cette route, en retrait de `off` cases (côté side) ; sinon coordonnées fixes (repaires cachés)
+export const CAMPS = [ // road + u : le long de cette route, en retrait de `off` cases (côté side) ; by : entre ces bourgs, à l'écart (repaires cachés) ; la graine et le pays fixent la place (settle_sites.place)
   { key: 'corbeau', name: 'Mine du Corbeau', kind: 'mine', road: ['sylve', 'rochefer'], u: 0.72, off: 20, r: 6, zone: 3, amb: 0 },
   { key: 'lac', name: 'Cabanes du Lac', kind: 'fisher', road: ['saules', 'boisjoli'], u: 0.45, off: 18, side: 1, r: 7, zone: 2, amb: 'port' },
-  { key: 'vieuxguet', name: 'Ruines de Vieux-Guet', kind: 'ruin', x: 150, y: -90, r: 7, zone: 3, amb: 'bandit', danger: 1 },
+  { key: 'vieuxguet', name: 'Ruines de Vieux-Guet', kind: 'ruin', by: ['cendres', 'gardebrume'], out: 44, r: 7, zone: 3, amb: 'bandit', danger: 1 },
   { key: 'peage', name: 'Tour du Péage', kind: 'tower', road: ['sylve', 'rochefer'], u: 0.4, r: 5, zone: 3, amb: 'barracks' },
   { key: 'ermitage', name: 'Ermitage du Vieux Saule', kind: 'hermit', road: ['ruchers', 'tourbe'], u: 0.78, off: 22, r: 5, zone: 3, amb: 'shrine' },
   { key: 'rouliers', name: 'Camp des Rouliers', kind: 'nomad', road: ['ruchers', 'tourbe'], u: 0.45, r: 6, zone: 2, amb: 'market' },
   { key: 'anciens', name: 'Cercle des Anciens', kind: 'stones', road: ['cendres', 'gardebrume'], u: 0.5, off: 18, r: 6, zone: 2, amb: 'shrine' },
-  { key: 'loupsgris', name: 'Camp des Loups-Gris', kind: 'bandit', x: -96, y: 172, r: 7, zone: 3 },
+  { key: 'loupsgris', name: 'Camp des Loups-Gris', kind: 'bandit', by: ['tourbe', 'havre'], out: 30, r: 7, zone: 3 },
   { key: 'pavillon', name: 'Pavillon de chasse', kind: 'hunt', road: ['saules', 'boisjoli'], u: 0.8, off: 20, side: -1, r: 5, zone: 3, amb: 'lumber' },
   { key: 'steles', name: 'Champ des Stèles', kind: 'graves', road: ['moulin', 'havre'], u: 0.55, off: 14, r: 6, zone: 2, amb: 'cemetery' }
 ];

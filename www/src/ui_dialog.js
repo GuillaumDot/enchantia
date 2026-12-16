@@ -7,6 +7,7 @@ import { npcChoices, npcChoose, nameOf, LINES } from './interact_npc.js';
 import { factionIcon, repIcon, uiUrl } from './ui_status.js';
 import { kenCard } from './ui_ken.js'; import { meet, noteTalk } from './kin_know.js'; import { noteDialog } from './nemesis.js'; import { plateOf } from './ui_plate.js'; import { portraitOf } from './gfx_portrait.js';
 import { personOf } from './npc_names.js';
+import { talkOpen, talkTurn } from './npc_patience.js';
 
 const N = {}, P = {};
 const ROLE_FR = { guard: 'Garde', scout: 'Éclaireur', scholar: 'Érudit', priest: 'Prêtre', smith: 'Forgeron', farmer: 'Paysan', hunter: 'Chasseur',
@@ -23,7 +24,7 @@ background:linear-gradient(to top,rgba(10,7,4,.74),rgba(10,7,4,.5) 58%,rgba(10,7
 .dlg p{margin:0 0 6px;max-width:min(680px,84vw);min-height:1.3em;flex:0 0 auto;max-height:24vh;overflow-y:auto;font:italic 16px/1.32 Georgia,serif;text-shadow:0 1px 3px #000,0 0 10px #000a}
 .dlg .ch{display:flex;flex-wrap:wrap;justify-content:center;gap:2px 4px;max-width:min(800px,94vw);min-height:0;overflow-y:auto;flex:0 1 auto}
 .dlg button{flex:0 0 auto;min-height:32px;padding:4px 11px;border:0;border-radius:16px;background:rgba(18,12,7,.32);color:#e8d4b0d9;font:14px Georgia,serif;text-shadow:0 1px 2px #000;transition:background .15s,color .15s}
-.dlg button:active,.dlg button:hover{background:rgba(240,192,96,.18);color:#fff3d6}.dlg button[disabled]{opacity:.35}.dlg button b{color:#c9873a99;font-size:11px;margin-right:5px}
+.dlg button:active,.dlg button:hover{background:rgba(240,192,96,.18);color:#fff3d6}.dlg button[disabled]{opacity:.35}.dlg button.asked{color:#e8d4b07a}.dlg button b{color:#c9873a99;font-size:11px;margin-right:5px}
 @media (hover:none){.dlg button b{display:none}}`;
 
 const roleOf = (s, i, n) => npcRole(n, s.ext[i]);
@@ -59,11 +60,11 @@ function render(app, D) {
   if (!D.el || !D.src) return;
   head(app, D);
   const box = D.el.querySelector('.ch'); box.textContent = '';
-  const all = D.src.list(D.mode), off = (c) => !!c.off || (D.mode === 'root' && D.asked.has(c.k) && /^(news|who|why|past)$/.test(c.k));
+  const all = D.src.list(D.mode), off = (c) => !!c.off; // redemander reste possible : ça lasse (npc_patience.js)
   let vis = all; // plus de 8 choix : les 6 premiers encore ouverts, « Autres… », puis l'adieu ; la scène garde la place
   if (!D.more && all.length > 8) { const bye = all.filter((c) => c.k === 'bye'); vis = all.filter((c) => c.k !== 'bye' && !off(c)).slice(0, 6).concat({ k: '_more', label: 'Autres…' }, bye); }
   vis.forEach((c, i) => {
-    const b = document.createElement('button'); b.innerHTML = i < 9 ? `<b>${i + 1}</b>` : ''; b.append(c.label); b.disabled = off(c);
+    const b = document.createElement('button'); b.innerHTML = i < 9 ? `<b>${i + 1}</b>` : ''; b.append(c.label); b.disabled = off(c); if (D.asked.has(c.k) && talkTurn.chat(c.k)) b.className = 'asked';
     b.onclick = (e) => { e.stopPropagation(); if (c.k === '_more') { D.more = true; render(app, D); } else pick(app, D, c.k); }; box.appendChild(b);
   });
 }
@@ -91,9 +92,11 @@ export function openDialog(app, idx, greet, lead = '') { // lead : sa première 
   const D = ui(app), s = app.state, n = getNpc(s, idx, N);
   D.idx = idx; app.talkIdx = idx;
   const qs = npcChoose.questState(s, idx), ico = [factionIcon(n, roleOf(s, idx, n))[0]]; if (qs) ico.push(['', 'ui_quest_available', 'ui_quest_active', 'ui_quest_ready'][qs]);
-  const met = meet(s, idx); // il se présente s'il t'apprécie ou s'il est bavard (kin_know.js)
-  return show(app, D, { title: titleFor(s, idx), sub: roleFr(s, idx, n), at: null, ico, face: idx,
-    list: (m) => npcChoices(s, idx, m), pick: (k) => npcChoose(s, idx, k) }, (met === 'intro' ? `Moi, c'est ${nameOf(n, s.ext[idx])}. ` : '') + (lead ? lead + ' ' : '') + (npcChoose.greet(s, idx) || greet || LINES[0])); // sa première réaction (disposition.js), puis l'accueil : renommée locale, foyer, justice, sinon ce qu'il voit sur le héros ou ce qu'il fait (npc_talk.js)
+  const met = meet(s, idx), cold = talkOpen(s, idx); // il se présente s'il t'apprécie ou s'il est bavard (kin_know.js) ; cold : il t'a déjà coupé court (npc_patience.js)
+  const list = (m) => { const l = npcChoices(s, idx, m); return cold && m === 'root' ? l.filter((c) => !talkTurn.chat(c.k)) : l; }; // fâché : affaires seulement, plus de causette
+  const pick = (k) => (D.mode === 'root' && !D.src.far ? talkTurn(s, idx, k, () => npcChoose(s, idx, k)) : npcChoose(s, idx, k)); // sa patience selon ses priorités (mind.js)
+  return show(app, D, { title: titleFor(s, idx), sub: roleFr(s, idx, n), at: null, ico, face: idx, list, pick },
+    cold ? cold.text : (met === 'intro' ? `Moi, c'est ${nameOf(n, s.ext[idx])}. ` : '') + (lead ? lead + ' ' : '') + (npcChoose.greet(s, idx) || greet || LINES[0])); // sa première réaction (disposition.js), puis l'accueil : renommée locale, foyer, justice, sinon ce qu'il voit sur le héros ou ce qu'il fait (npc_talk.js)
 }
 // Interpellation : le garde idx hèle le héros de loin (far cases) ; le dialogue ne propose que les choix de justice.arrestMenu.
 openDialog.hail = (app, idx, far = 14) => { const t = openDialog(app, idx); if (app.dlg.src) app.dlg.src.far = far; return t; };

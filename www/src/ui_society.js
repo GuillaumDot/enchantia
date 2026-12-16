@@ -16,7 +16,10 @@ const MOVED = { jailed: 1, released: 1, jailbreak: 1, expelled: 1 }; // le héro
 const mineKid = (s, i) => ((s.ext[s.playerIdx] || {}).children || []).includes(i);
 const LINE = {
   deed: (s, e) => deedLine(e.kind, e.n, e.lvl),
-  crime_known: (s, e) => `${placeName(e.town)} sait ce que tu as fait. ${e.lvl >= 3 ? 'Ta tête est mise à prix.' : e.lvl === 2 ? 'La garde te cherche.' : 'La garde t\'a à l\'œil.'}`,
+  crime_known: (s, e) => (e.anon ? `${placeName(e.town)} sait ce qui s'est passé. Nul n'a vu ton visage… pour l'instant.` : `${placeName(e.town)} sait ce que tu as fait. ${e.lvl >= 3 ? 'Ta tête est mise à prix.' : e.lvl === 2 ? 'La garde te cherche.' : 'La garde t\'a à l\'œil.'}`),
+  hushed: (s, e) => (e.n > 1 ? 'Les témoins se taisent… pour l\'instant.' : 'Le témoin se tait… pour l\'instant.'),
+  denounced: (s, e) => (e.late ? `Un témoin a fini par parler : ${placeName(e.town)} sait ce que tu as fait.` : ''),
+  unmasked: (s, e) => `On t'a reconnu : ${placeName(e.town)} sait que c'était toi.`,
   silenced: () => 'Plus personne pour raconter ce qui s\'est passé. Restent les traces.',
   evidence: (s, e) => (e.sus ? `${placeName(e.town)} : on a découvert ton œuvre. On t'y a vu traîner, on te soupçonne.` : `${placeName(e.town)} : on a découvert quelque chose. Nul ne sait qui.`),
   rumor: (s, e) => `Les voyageurs ont parlé : ${placeName(e.town)}${e.n > 1 ? ' et d\'autres lieux savent' : ' sait'} ce que tu as fait.`,

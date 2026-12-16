@@ -24,6 +24,7 @@ const flags = (s, i) => s.dv.getUint32(i * ST + 32, true), adult = (s, i) => (s.
 export const metalOf = (town) => { const t = TOWNS.get(town); return t && ((t.lots || []).some((l) => l.loc === 'smithy') || (t.spots && t.spots.mine)) ? 'iron' : 'bronze'; };
 // Filière et unités de stock d'un objet : celles de l'étal (economy.js), sinon selon sa matière.
 function sector(key) {
+  if (!key) return [null, 1];
   const g = marketReport.item(key); if (g) return [g, marketReport.units(key)];
   if (/^(leather|gambeson|hide|whip)_/.test(key) || /^helm_(hood|fur|straw)$/.test(key)) return ['cloth', 3];
   if (/_wood$/.test(key)) return ['plank', 2];
@@ -35,6 +36,7 @@ function sector(key) {
 export function kitOf(s, i) {
   const n = getNpc(s, i, N), e = s.ext[i]; if (!e || n.bitFlags & (FL.BEAST | FL.PLAYER) || n.faction === 0) return null;
   const role = npcRole(n, e), lvl = n.level | 0, k = armsKit(s, i, n, e, role, lvl), h = hash2D(n.entityId, 0x0F17, s.seed) >>> 0; // métier, rang, bourg, pays : arsenal.js
+  if (!k.weapon) k.weapon = 'fists'; // arme de base sans modèle dans aucune matière (gearKey nul) : les poings, pas un objet nul
   if (role === 'cultist') k.inv.potion_nightshade_water = 1; // la dague et son venin (afflict.js)
   if (n.faction >= 2 && lvl >= OUTFIT.arsonLvl && hash2D(i, 77, s.seed) % OUTFIT.arson === 0) { k.inv.oil = 1; k.inv.torch = 1; } // l'incendiaire de la bande (combat_ai.js)
   if (role === 'bandit' && lvl >= 4 && (h >>> 5) % 5 === 0) k.inv[(h >>> 9) & 1 ? 'potion_mandrake_water' : 'potion_nightshade_water'] = 1; // détrousseur : endormir ou empoisonner

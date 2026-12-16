@@ -1,0 +1,65 @@
+// www/src/climb_holds.js — Les prises de la paroi et l'ordre des membres (pur, 0 aléa, 0 rendu). Chaque paroi a ses prises fixées dans le
+// monde, selon sa matière : joints de pierre serrés d'un rempart, planches d'une palissade, fourches et nœuds d'un tronc, arêtes d'un
+// rocher, rangs de tuiles d'un toit. Une main posée reste sur SA prise pendant que le corps monte (le geste d'Assassin's Creed et de Dying
+// Light) ; quand elle tombe trop bas sous l'épaule, elle lâche et va chercher la prise au-dessus, puis le pied opposé suit (en diagonale).
+// Repère de la paroi : x latéral (m, + = à droite du grimpeur), y hauteur au-dessus du pied de la paroi. climb_ik.js en fait des points du
+// monde (lancer de rayon sur le vrai modèle 3D) et y pose mains et pieds ; climb_fx.climbPose donne au corps le rythme des tractions.
+import { hash2D } from './state.js';
+
+// [pas entre deux prises (m), écart latéral (m), ce que la main enfonce dans la prise (m), matière : son et geste]
+export const HOLD = Object.freeze({
+  tree: [0.52, 0.17, 0.05, 'bark'], dead: [0.5, 0.17, 0.04, 'bark'], pal: [0.46, 0.22, 0.02, 'wood'], built: [0.4, 0.24, 0.02, 'wood'], prop: [0.3, 0.22, 0.02, 'wood'],
+  wall: [0.34, 0.26, 0.03, 'stone'], tower: [0.34, 0.26, 0.03, 'stone'], ruin: [0.38, 0.28, 0.05, 'stone'], stone: [0.42, 0.24, 0.03, 'stone'],
+  rock: [0.4, 0.3, 0.04, 'stone'], cliff: [0.4, 0.32, 0.04, 'stone'], roof: [0.3, 0.28, 0.01, 'tile']
+});
+const DEF = HOLD.wall;
+// Membres : 0 main gauche, 1 main droite, 2 pied gauche, 3 pied droit. Côté (x) et fenêtre de confort autour de la hanche (m) :
+// [idéal, plus bas toléré, plus haut toléré]. Une main sous « plus bas » lâche et remonte ; un pied au-dessus de « plus haut » descend.
+export const LIMB = Object.freeze({ side: [-1, 1, -1, 1], win: [[0.95, 0.55, 1.4], [0.95, 0.55, 1.4], [-0.5, -0.86, -0.15], [-0.5, -0.86, -0.15]], move: [0.24, 0.24, 0.26, 0.26], arc: [0.12, 0.12, 0.08, 0.08] });
+const NEXT = [3, 2, 1, 0]; // main gauche puis pied droit, main droite puis pied gauche : la diagonale qui tient le corps
+
+export const holdOf = (k) => HOLD[k] || DEF;
+// La prise i (rang de hauteur) du côté side sur la paroi de graine seed : { x, y } dans le repère de la paroi.
+export function holdAt(k, seed, i, side, foot, out = {}) {
+  const [step, spread] = holdOf(k), h = hash2D(i, side + (foot ? 7 : 3), seed) >>> 0, u = (h & 0xffff) / 65536, v = (h >>> 16) / 65536;
+  out.y = (i + 0.5 + (u - 0.5) * 0.4) * step; out.x = side * spread * (foot ? 0.75 : 1) * (0.75 + v * 0.5); out.i = i; return out;
+}
+// Le rang de la prise la plus proche de la hauteur y.
+export const rankAt = (k, y) => Math.max(0, Math.round(y / holdOf(k)[0] - 0.5));
+
+// État des quatre membres d'un grimpeur, posé sur les prises autour de la hanche hy (m au-dessus du pied de la paroi).
+export function limbsAt(k, seed, hy) {
+  const L = { k, seed, m: [], last: 1 };
+  for (let j = 0; j < 4; j++) { const p = holdAt(k, seed, rankAt(k, hy + LIMB.win[j][0]), LIMB.side[j], j > 1); L.m.push({ x: p.x, y: p.y, i: p.i, fx: p.x, fy: p.y, tx: p.x, ty: p.y, ti: p.i, z: 0, t: 1, d: 1 }); }
+  return L;
+}
+
+// Une image : la hanche est à hy (montée si up, descente sinon), top = hauteur du faîte. Une main et un pied au plus bougent ensemble (la
+// diagonale) : le membre quitte sa prise et suit un arc (z : écart de la paroi) jusqu'à la suivante, d'autant plus vite qu'il est en retard.
+// Retourne le masque des membres qui viennent de saisir leur prise (bit j) : le son, la poussière.
+export function stepLimbs(L, hy, top, dt, up = true) {
+  let grabbed = 0;
+  for (let j = 0; j < 4; j++) {
+    const a = L.m[j]; if (a.t >= 1) continue;
+    a.t = Math.min(1, a.t + dt / a.d); const k = a.t * a.t * (3 - 2 * a.t);
+    a.x = a.fx + (a.tx - a.fx) * k; a.y = a.fy + (a.ty - a.fy) * k; a.z = Math.sin(Math.PI * a.t) * LIMB.arc[j];
+    if (a.t >= 1) { a.x = a.tx; a.y = a.ty; a.i = a.ti; a.z = 0; L.last = j; grabbed |= 1 << j; }
+  }
+  for (let g = 0; g < 4; g += 2) { // mains (0, 1) puis pieds (2, 3)
+    if (L.m[g].t < 1 || L.m[g + 1].t < 1) continue;
+    let pick = -1, worst = 0;
+    for (let j = g; j < g + 2; j++) { const r = L.m[j].y - hy, w = LIMB.win[j], miss = up ? w[1] - r : r - w[2]; if (miss > worst) { worst = miss; pick = j; } }
+    const n = NEXT[L.last]; if (n >= g && n < g + 2 && pick >= 0 && worst < 0.25) { const rn = L.m[n].y - hy, wn = LIMB.win[n]; if (up ? rn < wn[1] + 0.15 : rn > wn[2] - 0.15) pick = n; } // la diagonale d'abord
+    if (pick < 0) continue;
+    const a = L.m[pick], foot = pick > 1;
+    let i = rankAt(L.k, Math.min(hy + LIMB.win[pick][0], top - (foot ? 0.3 : 0.04)));
+    if (up ? i <= a.i : i >= a.i) i = a.i + (up ? 1 : -1);
+    const p = holdAt(L.k, L.seed, Math.max(0, i), LIMB.side[pick], foot, {});
+    if (up && (foot ? p.y > top - 0.25 : a.y >= top - 0.05)) continue; // au faîte : la main reste sur l'arête, le pied ne monte pas plus haut que la paroi
+    if (!foot && p.y > top - 0.04) p.y = top - 0.04; // la main sur l'arête du faîte
+    a.fx = a.x; a.fy = a.y; a.tx = p.x; a.ty = p.y; a.ti = p.i; a.t = 0; a.d = LIMB.move[pick] / (1 + 2 * Math.max(0, worst - 0.2)); // en retard : plus vif
+  }
+  return grabbed;
+}
+// Le rythme des tractions : la hanche marque un temps sur chaque prise puis se hisse (même vitesse moyenne que la simulation).
+export function pullRhythm(k, h) { const st = holdOf(k)[0], f = h / st - Math.floor(h / st), e = Math.max(0, (f - 0.35) / 0.65); return (Math.floor(h / st) + e * e * (3 - 2 * e)) * st; }

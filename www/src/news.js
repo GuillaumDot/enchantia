@@ -10,18 +10,27 @@ import { stepWanted } from './wanted.js';
 import { PATHS, roadName, shutRoad } from './cart_road.js';
 import { SETTLEMENTS } from './settlement.js';
 import { stepNpcRoutines } from './npc_routine.js';
+import { commit, stepRepute, DEEDS } from './repute.js';
+import { sigSeenBy, reportOf, stanceOf, stepWitnessDay, witnessTap, bribeFor } from './witness.js';
+import { arrestMenu } from './justice.js';
 
 export const ADAPT = Object.freeze({ road: 3, shut: 2, fresh: 2, fear: 1 }); // cases d'une route ; jours d'évitement ; fraîcheur ; jours de crainte
-const KEY_ID = Object.fromEntries(SETTLEMENTS.map((t) => [t.key, t.id]));
+const KEY_ID = Object.fromEntries(SETTLEMENTS.map((t) => [t.key, t.id])), KEYS = Object.keys(DEEDS);
 
-export function installNews(s) { installTidings(s); learn.on(adapt); stepNpcRoutines.dread = dreadOf; return s; }
+export function installNews(s) {
+  installTidings(s); learn.on(adapt); stepNpcRoutines.dread = dreadOf;
+  commit.sig = sigSeenBy; stepRepute.talk = reportOf; arrestMenu.bribe = bribeFor; // ce que les témoins ont vu, ce qu'ils en font, le garde qui se laisse acheter (witness.js)
+  stepWanted.quiet = (w, i, t) => /^(keep|fear)$/.test(stanceOf(w, i, { k: KEYS[t.a[0]], d: t.d, vi: -1 })); // il le reconnaît mais se tait ; l'avide parle (la prime)
+  if (!s.taps.includes(witnessTap)) s.taps.push(witnessTap);
+  return s;
+}
 export function stepNews(s, clk) {
   if (!clk) return 0;
   if (s.minute % 60 === 0) scanLogs(s);
   stepGazette(s, clk); stepWanted(s, clk);
   return stepCarry(s, clk);
 }
-export function stepNewsDay(s) { const n = stepTidingsDay(s); stepChronicle(s); missingDay(s); return n; }
+export function stepNewsDay(s) { const n = stepTidingsDay(s); stepChronicle(s); missingDay(s); stepWitnessDay(s); return n; }
 
 // La route où (x, y) se trouve (à ADAPT.road cases près), ou -1. Calculé une fois par nouvelle (t.rd).
 export function roadAtCell(x, y) {

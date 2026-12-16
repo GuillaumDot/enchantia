@@ -16,6 +16,7 @@ import { roomAt } from './interiors.js';
 import { CLIMB, siteAt } from './climb_site.js';
 import { up, aloft, climbPlan, startClimb, stepClimb, climbDown, fallFrom } from './climb.js';
 import { canFly, takeOff, land, stepFlight, shotDown, installAloft } from './flight.js';
+import { detourLong, vaultOver } from './climb_path.js';
 
 const FL = MATH_CAPS.FLAGS, N = {}, P = {}, CHASE = 3;
 export const CLIMB_AI = Object.freeze({ every: 5, stuck: 2, siege: 40, calm: 900, trail: 900, near: 6, flee: 20 }); // pas entre deux décisions ; décisions bloqué avant de grimper ; siège (x 0,5 s) ; trêve et piste (pas)
@@ -158,6 +159,7 @@ export function feedClimb(s, ev) {
 export function installClimb(s) {
   up(s); installAloft(s);
   s.outOfReach = (i) => outOfReach(s, i);
+  s.vault = (S, i, n, dx, dy, P, tx, ty) => detourLong(P, n.gridX, n.gridY, tx, ty) && (vaultOver(S, i, n, dx, 0) || vaultOver(S, i, n, 0, dy)); // npc_path : par-dessus plutôt qu'un long détour
   if (s.taps && !s.taps.includes(feedClimb)) s.taps.push(feedClimb);
   return s;
 }

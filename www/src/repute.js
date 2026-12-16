@@ -86,20 +86,22 @@ const isGuard = (s, i) => { const e = s.ext[i] || {}; return ((e.cls ?? getNpc(s
 // Le lieu `tn` apprend l'acte : sa renommée et celle des factions changent, la justice l'inscrit (gravité, amende, prime), la rumeur part.
 export function known(s, kind, tn, value = 0, w = 1, sg = null) {
   const d = DEEDS[kind], S = soc(s); if (!d) return null;
-  if (tn >= 0) addRepute(s, tn, d[0] * w, d[1] * w);
-  if (w === 1) { addRepute(s, 'g', d[6], d[2] ? d[1] / 3 : 0); addRepute(s, 'm', d[7], 0); addRepute(s, 'o', d[8], d[1] / 2); }
+  const anon = w === 1 && d[2] > 0 && !!sg && sg.length > 12 && !sg[12]; // vu sans visage (capuche, nuit) : on sait ce qui s'est passé, pas qui (unmask)
+  if (tn >= 0) addRepute(s, tn, anon ? 0 : d[0] * w, d[1] * w);
+  if (w === 1 && !anon) blame(s, d);
+  if (anon) { const A = S.an || (S.an = []); A.push([tn, KEYS.indexOf(kind), value | 0]); if (A.length > 8) A.shift(); }
   if (d[2] && tn >= 0) {
     const L = S.law[tn] || (S.law[tn] = [0, 0, s.day, 0]), fine = w === 1 ? d[3] + (value | 0) : 0;
     L[0] = Math.max(L[0], d[2]); L[1] += fine; L[2] = s.day; if (L.length > 5) L.length = 5; // un méfait commis ici : le dossier devient celui du lieu
-    if (d[2] >= 3 && w === 1 && s.playerIdx >= 0) setNpc(s, s.playerIdx, { bountyOrDebt: Math.min(60000, getNpc(s, s.playerIdx, P).bountyOrDebt + (d[3] >> 1)) });
+    if (d[2] >= 3 && w === 1 && !anon) bounty(s, d);
   }
   if (w === 1 && tn >= 0) {
-    if (d[2]) s.events.push({ t: 'crime_known', kind, town: tn, lvl: d[2], tick: s.tick });
+    if (d[2]) s.events.push({ t: 'crime_known', kind, town: tn, lvl: d[2], anon: anon ? 1 : 0, tick: s.tick });
     const from = placeById(tn), k = KEYS.indexOf(kind), tid = known.tell ? known.tell(s, kind, tn, value, sg) : 0; // la nouvelle naît ici et ne voyage qu'avec des gens (tidings.js)
     for (const t of PLACES) { // la nouvelle part sur les routes : voisins directs d'abord et plus fort ; un lieu-dit isolé ne l'apprend que s'il est proche
       if (t.id === tn || !from) continue;
       const dist = Math.hypot(t.x - from.x, t.y - from.y), near = LINK.has(from.key + '|' + t.key); if (t.id >= 100 && !near && dist > REP.cart / 2) continue;
-      const f = near ? REP.near : REP.far, e = Math.round(d[0] * f), c = Math.round(d[1] * f), day = s.day + Math.max(1, Math.ceil(dist / REP.cart)); if (!e && !c) continue;
+      const f = near ? REP.near : REP.far, e = anon ? 0 : Math.round(d[0] * f), c = Math.round(d[1] * f), day = s.day + Math.max(1, Math.ceil(dist / REP.cart)); if (!e && !c) continue;
       if (tid) { S.ru.push([t.id, e, c, 0, tn, k, tid]); continue; } // arrivera quand quelqu'un l'apportera (known.heard)
       const o = S.ru.find((r) => r[0] === t.id && r[3] === day && r[4] === tn); // même charrette : une seule nouvelle, la plus grave donne son nom
       if (o) { o[1] += e; o[2] += c; if (d[2] > DEEDS[KEYS[o[5]]][2]) o[5] = k; } else S.ru.push([t.id, e, c, day, tn, k]);
@@ -107,6 +109,16 @@ export function known(s, kind, tn, value = 0, w = 1, sg = null) {
     if (S.ru.length > 64) S.ru.splice(0, S.ru.length - 64);
   }
   return d;
+}
+
+const blame = (s, d) => { addRepute(s, 'g', d[6], d[2] ? d[1] / 3 : 0); addRepute(s, 'm', d[7], 0); addRepute(s, 'o', d[8], d[1] / 2); };
+const bounty = (s, d) => { if (s.playerIdx >= 0) setNpc(s, s.playerIdx, { bountyOrDebt: Math.min(60000, getNpc(s, s.playerIdx, P).bountyOrDebt + (d[3] >> 1)) }); };
+// Le héros vient d'être reconnu en tn : les méfaits commis là sans visage lui sont imputés (estime, factions, tête mise à prix).
+export function unmask(s, tn) {
+  const A = soc(s).an; let n = 0; if (!A || !A.length) return 0;
+  for (let j = A.length - 1; j >= 0; j--) { const [t, k] = A[j], d = DEEDS[KEYS[k]]; if (t !== tn || !d) continue; A.splice(j, 1); addRepute(s, tn, d[0], 0); blame(s, d); if (d[2] >= 3) bounty(s, d); n++; }
+  if (n) s.events.push({ t: 'unmasked', town: tn, n, tick: s.tick });
+  return n;
 }
 
 // Le héros (ou les siens) commet l'acte `kind` en (x, y). o : { victim (jamais témoin), value (butin), wit [témoins sûrs], town }.
@@ -118,7 +130,7 @@ export function commit(s, kind, x, y, o = {}) {
   const tn = here >= 0 ? here : W.length ? townOf(s, W[0]) : -1;
   if (!W.length) { if (d[5]) { S.ev.push([x, y, KEYS.indexOf(kind), tn, s.day, o.value | 0]); if (S.ev.length > 16) S.ev.shift(); } return { n: 0, town: tn, lvl: d[2] }; }
   if (!d[2]) known(s, kind, tn);
-  else { S.cr.push({ k: kind, tn, t: s.tick + (W.some((i) => isGuard(s, i)) ? 0 : REP.report), w: W.slice(0, 5), v: o.value | 0, x, y, sg: commit.sig ? commit.sig(s) : undefined }); if (S.cr.length > 12) S.cr.shift(); } // sg : ce que les témoins ont vu de lui (wanted.js)
+  else { S.cr.push({ k: kind, tn, t: s.tick + (W.some((i) => isGuard(s, i)) ? 0 : REP.report), w: W.slice(0, 5), v: o.value | 0, x, y, vi: o.victim ?? -1, d: s.day, sg: commit.sig ? commit.sig(s, x, y, W) : undefined }); if (S.cr.length > 12) S.cr.shift(); } // sg : ce que les témoins ont vu de lui (witness.js)
   s.events.push({ t: 'deed', kind, n: W.length, lvl: d[2], town: tn, tick: s.tick });
   return { n: W.length, town: tn, lvl: d[2] };
 }
@@ -129,14 +141,17 @@ export function deedLine(kind, n, lvl) {
   return lvl ? `${who} ${what}. ${n > 1 ? 'Ils courent' : 'Il court'} prévenir la garde.` : `${who} ${what}. On parlera de toi au coin du feu.`;
 }
 
+deedLine.fr = DEED_FR;
+
 // Une fois par seconde : les témoins encore en vie rapportent ; un passant éveillé qui tombe sur une preuve donne l'alerte.
 export function stepRepute(s) {
   const S = soc(s); let k = 0;
   for (let j = S.cr.length - 1; j >= 0; j--) {
     const c = S.cr[j]; if (c.t > s.tick) continue;
     S.cr.splice(j, 1);
-    if (c.w.some((i) => getNpc(s, i, N).bitFlags & FL.ALIVE)) { known(s, c.k, c.tn, c.v, 1, c.sg); k++; }
-    else { if (DEEDS[c.k][5]) S.ev.push([c.x, c.y, KEYS.indexOf(c.k), c.tn, s.day, c.v]); s.events.push({ t: 'silenced', kind: c.k, tick: s.tick }); } // plus personne pour parler
+    const r = stepRepute.talk ? stepRepute.talk(s, c) : c.w.some((i) => getNpc(s, i, N).bitFlags & FL.ALIVE) || null; // witness.js : chacun décide de parler ou non
+    if (r) { known(s, c.k, c.tn, c.v, 1, c.sg); k++; }
+    else if (r === null) { if (DEEDS[c.k][5]) S.ev.push([c.x, c.y, KEYS.indexOf(c.k), c.tn, s.day, c.v]); s.events.push({ t: 'silenced', kind: c.k, tick: s.tick }); } // plus personne pour parler
   }
   if (S.ev.length && s.playerIdx >= 0) {
     const p = getNpc(s, s.playerIdx, P);
