@@ -13,7 +13,7 @@ import { CROWN } from './crown.js';
 import { tidOf, birth, learn, tidById, tidByKey, knownAt, reachedHere } from './tidings.js';
 import { give, carrierOk, writeLetters, postWant } from './tid_carry.js';
 import { stepRidersDay } from './riders.js';
-import { sigOf } from './wanted.js';
+import { sigOf, viewOf, seenSig } from './wanted.js';
 import { pensIn } from './scribes.js';
 import { inParty } from './relations.js';
 
@@ -42,7 +42,7 @@ export function tidingTap(s, ev) {
   for (const e of ev) {
     if (e.t === 'crown' && NEWS_SAY[e.k]) { realmBorn(s, s.day, e.k, e.at); n++; }
     else if (e.t === 'death' && e.idx !== s.playerIdx) n += deathBorn(s, e);
-    else if (e.t === 'robbed' && e.idx !== s.playerIdx) { const v = getNpc(s, e.idx, N); bornAt(s, 'rob', v.gridX, v.gridY, { lv: 1, a: [e.idx, e.by, e.c | 0], carry: [e.idx], skip: e.by }); n++; } // la victime le racontera
+    else if (e.t === 'robbed' && e.idx !== s.playerIdx) { const v = getNpc(s, e.idx, N), sg = e.by >= 0 && e.by !== s.playerIdx ? seenSig(s, e.by, viewOf(s, e.idx, e.by, true)) : undefined; bornAt(s, 'rob', v.gridX, v.gridY, { lv: 1, a: [e.idx, e.by, e.c | 0], carry: [e.idx], skip: e.by, sg }); n++; } // la victime le racontera, et dira à quoi ressemblait le voleur
     else if (e.t === 'evidence' && e.town >= 0) { birth(s, 'body', { at: e.town, lv: 1, a: [KEYS.indexOf(e.kind)] }); n++; }
     else if ((e.t === 'feat' && inParty(s, e.idx)) || e.t === 'camp_take') { const p = getNpc(s, s.playerIdx, N); bornAt(s, 'feat', p.gridX, p.gridY, { lv: e.g || e.t === 'camp_take' ? 2 : 1, a: e.t === 'feat' ? [e.d, e.g] : [-1, 1], carry: party(s) }); n++; }
     else if (e.t === 'ghost_chill' && e.seen >= 2) { const p = getNpc(s, s.playerIdx, N); bornAt(s, 'ghost', p.gridX, p.gridY, { lv: 1, a: [e.mood | 0], u: 'g:' + e.id + ':' + s.day }); n++; }

@@ -27,7 +27,7 @@ MODULES.push('light', 'locks', 'burglary', 'night_fx'); // nuit et voleurs
 MODULES.push('pack'); // sauvegarde compressée
 MODULES.push('uprising'); // révolte
 MODULES.push('wild', 'tool_hand', 'gfx_flora_wild', 'fodder', 'pasture', 'forest_life', 'fish_stock', 'small_life', 'gfx_flora_life', 'gfx_small'); // nature
-MODULES.push('tidings', 'tid_carry', 'gazette', 'wanted', 'manhunt', 'tid_born', 'tid_say', 'news', 'boards', 'board_spot', 'interact_news', 'ui_board', 'ui_wanted'); // nouvelles
+MODULES.push('tidings', 'tid_carry', 'gazette', 'wanted', 'manhunt', 'tid_born', 'tid_say', 'news', 'boards', 'board_spot', 'interact_news', 'ui_board', 'ui_wanted', 'witness', 'witness_talk'); // nouvelles
 MODULES.push('guard_up', 'squad_sense'); // parade
 MODULES.push('clips_sim', 'clips_task', 'clips_flow', 'gest_more', 'env_probe', 'gest_events', 'anim_links', 'anim_inert', 'env_touch', 'anim_sim', 'npc_wait', 'wait_anim', 'gait', 'gait_feed', 'npc_camp', 'wake_view'); // gestes de la simulation et contact du décor
 MODULES.push('afflict', 'combat_blow', 'clips_def', 'fight_style', 'fight_fx'); // combat ressenti : coups, poids, assommer, poisons

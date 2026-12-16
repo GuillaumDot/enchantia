@@ -8,6 +8,7 @@ import { DEEDS, standing } from './repute.js';
 import { tidOf, tidById, heroNews, learn, placeNear } from './tidings.js';
 import { factLine, inPl } from './tid_say.js';
 import { wantedAt, recognize, describe } from './wanted.js';
+import { witChoices, witChoose } from './witness_talk.js';
 
 export const TELL = Object.freeze({ list: 4, fresh: 10, cut: 70 }); // sujets proposés ; âge max d'une nouvelle qu'on colporte ; longueur d'un libellé
 const N = {}, KEYS = Object.keys(DEEDS);
@@ -33,7 +34,7 @@ export function toBoast(s, i) {
 export function newsChoices(s, i, mode = 'root') {
   if (!ok(s)) return { only: false, list: [] };
   if (mode === 'tell') return { only: true, list: toTell(s, i).map((t) => ({ k: 'tell:' + t.i, label: short(factLine(s, t, -1)) })).concat({ k: 'back', label: 'Rien d\'autre.' }) };
-  const out = [];
+  const out = witChoices(s, i); // devant un témoin : acheter son silence, le menacer
   if (toTell(s, i).length) out.push({ k: 'tell', label: 'J\'ai des nouvelles d\'ailleurs.' });
   if (toBoast(s, i).length) out.push({ k: 'boast', label: 'Laisse-moi te raconter ce que j\'ai fait.' });
   out.push({ k: 'said', label: 'Que dit-on de moi, ici ?' });
@@ -42,6 +43,7 @@ export function newsChoices(s, i, mode = 'root') {
 
 // Exécute le sujet k ; null si ce n'est pas un sujet des nouvelles.
 export function newsChoose(s, i, k) {
+  const wt = witChoose(s, i, k); if (wt) return wt;
   if (!ok(s) || !/^(tell|boast|said)/.test(k)) return null;
   const p = placeOf(s, i);
   if (k === 'tell') return { text: 'Ah ? Raconte.', mode: 'tell' };
@@ -68,7 +70,7 @@ export function saidHere(s, i, p = placeOf(s, i)) {
   const T = tidOf(s).L.filter((t) => (mine(t) || t.k === 'seen') && t.kn[p] !== undefined).sort((a, b) => b.lv - a.lv || b.d - a.d).slice(0, 2);
   const W = wantedAt(s, p), parts = T.map((t) => factLine(s, t, p));
   if (W.length) {
-    const g = W[0].t.sg, seen = recognize(s, i, p);
+    const g = W[0].t.sg, seen = recognize(s, i, p, true); // en face : la capuche ne cache plus le visage
     parts.push(seen ? `On cloue ton signalement au panneau : « ${describe(g)} » C'est toi, n'est-ce pas ?` : `Un avis est cloué au panneau : « ${describe(g)} » On cherche ce gaillard ${inPl(W[0].t.at)}.`);
     if (seen) s.events.push({ t: 'recognized', by: i, place: p, tick: s.tick }); // pour le guet : un habitant l'a reconnu en face
   }

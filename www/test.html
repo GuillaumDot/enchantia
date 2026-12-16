@@ -104,7 +104,7 @@ const EXPORTS = {
   quest_data: 'QUEST_KINDS CHAINS targetName placeOf townNear stepDef rewardText goalText offerText endText questInfo',
   quests: 'MAX_QUESTS questLog questOf questHave questReady questCard questOffer acceptQuest turnInQuest abandonQuest trackQuest stepQuests questState', ui_quests: 'renderQuestJournal updateQuestTracker',
   beast_mood: 'TEMPER MOOD fireNear packSize beastTemper isPredator isPrey', eco_hunt: 'HUNT strike stepEcoHunt', needs: 'NEEDS moodOf stepNeeds', npc_react: 'REACT reactOf isFighter stepReactions', relations: 'SIDE REL inParty isFeud sideOf foes joins muster draft aggress provoke noteAttack stillFighting', fight_ai: 'FIGHT fightPlan approach',
-  repute: 'REP DEEDS PLACES soc placeById placeName placeAt reputeOf standing STAND_FR addRepute witnesses known commit deedLine stepRepute stepReputeDay toneFor', justice: 'LAW duesOf wantedLevel stepJustice arrestMenu arrestChoose jailPlayer jailBlocks jailMenu jailChoose stepJusticeDay', household: 'HOME homeOf kidsOf spouseOf proposeTo parishOf weddingBlock weddingAt setHome ownHome isHome stepHousehold stepHouseholdDay homeGreet homeChoices homeChoose', fief: 'LAW_FR FLOW_FR myDomains domainNear wageOf bizOf buyBusiness foundDomain employBlock employ dismiss fund supply takeStock fiefView', ashes: 'ASH ASH_FR terror ashStage embargo stepDread stepAshesDay ashLine', society: 'installSociety feedSociety stepSociety stepSocietyDay', interact_social: 'socialChoices socialChoose', ui_society: 'feedSocietyFx socialCss renderRepute', ui_fief: 'renderFief renderHome',
+  repute: 'REP DEEDS PLACES soc placeById placeName placeAt reputeOf standing STAND_FR addRepute witnesses known commit deedLine stepRepute stepReputeDay toneFor unmask', justice: 'LAW duesOf wantedLevel stepJustice arrestMenu arrestChoose jailPlayer jailBlocks jailMenu jailChoose stepJusticeDay', household: 'HOME homeOf kidsOf spouseOf proposeTo parishOf weddingBlock weddingAt setHome ownHome isHome stepHousehold stepHouseholdDay homeGreet homeChoices homeChoose', fief: 'LAW_FR FLOW_FR myDomains domainNear wageOf bizOf buyBusiness foundDomain employBlock employ dismiss fund supply takeStock fiefView', ashes: 'ASH ASH_FR terror ashStage embargo stepDread stepAshesDay ashLine', society: 'installSociety feedSociety stepSociety stepSocietyDay', interact_social: 'socialChoices socialChoose', ui_society: 'feedSocietyFx socialCss renderRepute', ui_fief: 'renderFief renderHome',
   npc_bonds: 'DEEDS TONE opinionOf addOpinion toneOf deedOfDeath witness bondOf townOpinion stepBondsDay greetGift', life_fx: 'lifeToast deedText feedLifeFx',
   audio_synth: 'synthKit SYNTH playSynth', audio_synth_fx: 'FX_SYNTH', audio_life: 'footstepOf humanPitch lifeSound stepLifeAudio', audio_events: 'useSound equipSound craftSound feedSoundEvents interactSound stepSoundPoll wireSoundEvents',
   squad: 'ORDERS STANCES isMate mates orderOf stanceOf selected toggleSelect canAttack giveOrder setStance stepSquad squadPlan', ui_squad: 'openSquad render squadTap squadSelect updateSquadHud',
@@ -380,12 +380,12 @@ Object.assign(EXPORTS, {
   gfx_small: 'SMALL_GFX stepSmallGfx' });
 // <<< nature
 // >>> nouvelles : listes ajoutées à part, pour ne pas heurter les lignes partagées (tools/addmod.mjs)
-CORE.push('tidings', 'tid_carry', 'gazette', 'wanted', 'manhunt', 'tid_born', 'tid_say', 'news', 'boards', 'board_spot', 'interact_news'); ALL.push('tidings', 'tid_carry', 'gazette', 'wanted', 'manhunt', 'tid_born', 'tid_say', 'news', 'boards', 'board_spot', 'interact_news', 'ui_board', 'ui_wanted');
+CORE.push('tidings', 'tid_carry', 'gazette', 'wanted', 'manhunt', 'tid_born', 'tid_say', 'news', 'boards', 'board_spot', 'interact_news', 'witness', 'witness_talk'); ALL.push('tidings', 'tid_carry', 'gazette', 'wanted', 'manhunt', 'tid_born', 'tid_say', 'news', 'boards', 'board_spot', 'interact_news', 'ui_board', 'ui_wanted', 'witness', 'witness_talk');
 Object.assign(EXPORTS, {
   tidings: 'HOW TID tidOf tidById tidByKey birth learn knownAt placesKnowing newsAt newsHere heroHears heroNews heroKnows stepTidingsDay placeNear reachedHere',
   tid_carry: 'CARRY carrierOk give carried stepCarry post postWant writeLetters',
   gazette: 'GZ editorOf stepGazette gzPick gzCarry gazetteAt stepChronicle chronicler',
-  wanted: 'WANTED sigOf describe likeness wantedAt recognize stepWanted seenLine',
+  wanted: 'WANTED sigOf describe likeness wantedAt recognize stepWanted seenLine viewOf seenSig',
   manhunt: 'HUNT lastSeen stepManhunt',
   tid_born: 'SEVERE placeOfLoc bornAt tidingTap scanLogs missingDay installTidings',
   tid_say: 'CRISIS_FR inPl ago heroAs factLine sourceLine sayTiding heardHere hearTiding',
@@ -394,7 +394,9 @@ Object.assign(EXPORTS, {
   board_spot: 'boards boardAt',
   interact_news: 'TELL toTell toBoast newsChoices newsChoose saidHere',
   ui_board: 'closeBoard openBoard',
-  ui_wanted: 'drawWanted' });
+  ui_wanted: 'drawWanted',
+  witness: 'WIT nameKnownBy stanceOf priceOf bribeFor sigSeenBy reportOf stepWitnessDay witnessOf witnessTap',
+  witness_talk: 'faceGreet witChoices witChoose' });
 // <<< nouvelles
 // >>> parade : listes ajoutées à part, pour ne pas heurter les lignes partagées (tools/addmod.mjs)
 CORE.push('guard_up', 'squad_sense'); ALL.push('guard_up', 'squad_sense');
@@ -4839,7 +4841,7 @@ await test('Nouvelles : rien ne voyage seul (voyageurs, lettres, Gazette, chroni
   setNpc(s, p, { gridX: B0.x + 2, gridY: B0.y + 2 }); const e0 = RP.reputeOf(s, far).e;
   RP.known(s, 'slay_civil', 0, 0, 1, WT.sigOf(s));
   const t = TD.tidOf(s).L.find((x) => x.k === 'deed');
-  assert(t && t.kn[0] !== undefined && t.kn[far] === undefined && t.sg && t.sg.length === 11 && t.lv === 2, 'su à Brumeval seulement, avec un signalement');
+  assert(t && t.kn[0] !== undefined && t.kn[far] === undefined && t.sg && t.sg.length === 12 && t.lv === 2, 'su à Brumeval seulement, avec un signalement');
   assert(RP.soc(s).ru.some((r) => r[6] === t.i && r[0] === far), 'la rumeur pour Rochefer attend qu\'on la porte');
   const d0 = s.day; s.day = d0 + 4; RP.stepReputeDay(s); assert(RP.reputeOf(s, far).e === e0, 'quatre jours sans porteur : Rochefer l\'ignore');
   // un voyageur part de Brumeval avec ce qu'on y sait et le raconte en arrivant ; la rumeur compte ce jour-là
@@ -4889,6 +4891,68 @@ await test('Nouvelles : rien ne voyage seul (voyageurs, lettres, Gazette, chroni
   const GE = M.gesture || await import(SRC + 'gesture.js'), CS = M.cine_shots || await import(SRC + 'cine_shots.js'), hb = { x: 0, y: 0, z: 0, h: 1.62 }, pb = { x: 0, y: 0, z: 1.9, h: 1.45 }, P = {}, Q = {};
   assert(GE.actGesture('board')[0] === 'read_board' && GE.actGesture('board')[3] < 1.2 && (await import(SRC + 'gfx_read.js')).formOf('board:3') === 'board', 'geste : lire le panneau, debout devant');
   for (const u of [0, 1]) { CS.shotPose('board', hb, pb, 1, u, P); CS.poseCam(P, Q); assert(Q.z < hb.z && Q.y > pb.h && Math.abs(P.ty - pb.h) < 0.01, 'plan du panneau : derrière le héros, au-dessus des planches'); }
+});
+await test('Témoins : de loin ou en face, capuche et nuit, visage et nom ; dénoncer, se taire, se vendre ; acheter, menacer, garde corrompu', async () => {
+  const im = async (m) => M[m] || await import(SRC + m + '.js'), SC = await import(SRC + 'sim_core.js'), CL = await im('collide'), WT = M.wanted, WI = await im('witness'), WK = await im('witness_talk'), RP = M.repute, TD = M.tidings;
+  const TS = await im('tid_say'), JU = await im('justice'), HT = await im('hero_traits'), NL = await im('npc_look'), NN = await im('npc_names'), TB = await im('tid_born');
+  const s = createWorldState(7); CL.installCollide(s, M.grid.getCell); SC.populateWorld(s, { name: 'Aldric' }); SC.installSim(s);
+  const p = s.playerIdx, B0 = M.settlement.SETTLEMENTS[0], gear = s.ext[p].gear, me = NN.personOf(s, p).first, tmp = (i, k) => { s.ext[i].tmp = HT.TEMPERS.findIndex((t) => t.k === k); };
+  const L = []; for (let i = 0; i < s.npcCount && L.length < 5; i++) { const e = s.ext[i]; if (M.tid_carry.carrierOk(s, i) && e.town === 0 && NL.npcRole(getNpc(s, i), e) !== 'guard') L.push(i); }
+  const [a, b, c, v, r] = L, put = (i, dx) => setNpc(s, i, { gridX: B0.x + dx, gridY: B0.y });
+  for (const i of L) { delete s.ext[i].kt; delete s.ext[i].hn; delete s.ext[i].op; delete s.ext[i].nm; setNpc(s, i, { moral: 150, level: 1 }); }
+  setNpc(s, p, { gridX: B0.x, gridY: B0.y, level: 1, dread: 0, esteem: 0, copper: 200 }); s.minute = 720; gear.head = null;
+  // ce que voit un témoin : de près tout, de loin pas la cicatrice ; sous la capuche ni cheveux ni visage, sauf en face ; la nuit, une silhouette
+  put(a, 3); let vw = WT.viewOf(s, a); assert(vw.face && !vw.near && !vw.far && WT.seenSig(s, p, vw)[1] >= 0, 'à trois pas, en plein jour : son visage');
+  put(a, 6); assert(WT.viewOf(s, a).far && WT.seenSig(s, p, WT.viewOf(s, a))[9] === -1, 'de loin : pas de détail du visage');
+  gear.head = 'head_hood'; put(a, 3); vw = WT.viewOf(s, a); const hs = WT.seenSig(s, p, vw);
+  assert(vw.hood && !vw.face && hs[1] === -1 && hs[3] === -1 && hs[9] === -1 && hs[5] >= 0, 'sous la capuche : ni cheveux ni visage, mais les habits');
+  assert(WT.viewOf(s, a, p, true).face, 'en face, on voit sous la capuche');
+  const nt = WT.seenSig(s, p, { dark: true, hood: false, near: false, face: false, far: false });
+  assert(nt[0] >= 0 && nt[5] >= 0 && nt[8] >= 0 && nt[2] === -1 && nt[6] === -1 && /, vu de nuit\.$/.test(WT.describe(nt)), 'la nuit : une silhouette — ' + WT.describe(nt));
+  // le signalement des témoins : capuche = sans visage ; à visage découvert = un visage ; s'il le connaît = son nom
+  const anon = WI.sigSeenBy(s, B0.x, B0.y, [a]); assert(anon[12] === 0 && /capuche/.test(WT.describe(anon)), 'capuche : sans visage');
+  gear.head = null; const face = WI.sigSeenBy(s, B0.x, B0.y, [a]); assert(face[12] === 1, 'visage découvert : un visage');
+  s.ext[a].hn = 1; assert(WI.sigSeenBy(s, B0.x, B0.y, [a])[12] === 2 && WI.nameKnownBy(s, a) && !WI.nameKnownBy(s, b), 'il le connaît : son nom'); delete s.ext[a].hn;
+  // un méfait vu sans visage : le bourg sait ce qui s'est passé, pas qui ; reconnu plus tard, il lui est imputé, et son nom part s'il est su
+  const e0 = RP.reputeOf(s, 0).e, c0 = RP.reputeOf(s, 0).c; RP.known(s, 'theft', 0, 5, 1, anon.slice());
+  const td = TD.tidOf(s).L.filter((x) => x.k === 'deed').pop();
+  assert(RP.reputeOf(s, 0).e === e0 && RP.reputeOf(s, 0).c > c0 && RP.soc(s).an.length === 1 && RP.soc(s).law[0][0] === 2, 'su sans coupable : la peur, pas le blâme');
+  assert(/^Un inconnu encapuchonné a volé/.test(TS.factLine(s, td, 0)), 'raconté sans nom : ' + TS.factLine(s, td, 0));
+  put(c, 4); assert(WT.recognize(s, c, 0), 'tête nue, mêmes habits que le voleur encapuchonné : on le reconnaît à ses habits'); gear.head = 'head_hood';
+  assert(!WT.recognize(s, c, 0), 'capuchon rabattu : personne ne le reconnaît de loin'); assert(WT.recognize(s, c, 0, true), 'en lui parlant, si : mêmes habits');
+  gear.head = null; s.events.length = 0; s.ext[b].hn = 1; WI.witnessTap(s, [{ t: 'recognized', by: b, place: 0, nm: 1 }]);
+  assert(RP.reputeOf(s, 0).e < e0 && !RP.soc(s).an.length && TD.tidOf(s).L.some((x) => x.k === 'named' && x.a[0] === td.i), 'reconnu : le vol lui est imputé, son nom circule');
+  assert(TS.factLine(s, td, 0).startsWith(me) && new RegExp('c\'est ' + me).test(TS.factLine(s, TD.tidOf(s).L.find((x) => x.k === 'named'), 0)), 'à Brumeval on dit son nom');
+  // ce que chacun fera de ce qu'il a vu
+  const cr = { k: 'theft', tn: 0, vi: v, d: s.day }, st = (i, k = cr) => WI.stanceOf(s, i, k);
+  tmp(a, 'pious'); tmp(b, 'greedy'); tmp(c, 'gentle'); tmp(r, 'bold');
+  assert(st(a) === 'tell' && st(b) === 'sell', 'le pieux dénonce, l\'avide monnaye');
+  s.ext[a].op = 40; assert(st(a) === 'keep' && st(a, { ...cr, k: 'slay_civil' }) === 'tell', 'un ami tait un vol, pas un meurtre');
+  s.ext[a].op = 70; s.ext[v].spouse = a; assert(st(a) === 'tell', 'la famille de la victime parle, ami ou pas'); delete s.ext[v].spouse;
+  setNpc(s, p, { dread: 200 }); assert(st(c) === 'fear' && st(r) !== 'fear', 'le doux se tait de peur, le téméraire non'); setNpc(s, p, { dread: 0 });
+  s.ext[c].hu = s.day; assert(st(c) === 'keep', 'acheté ou menacé : il tient parole'); assert(st(c, { ...cr, cry: c }) === 'tell', 'il a déjà crié à la garde : c\'est dit'); delete s.ext[c].hu; delete s.ext[a].op;
+  // le moment de parler : l'avide se tait d'abord, puis va voir la garde si personne ne l'a payé
+  const S = RP.soc(s); S.cr.length = 0; S.sc = []; S.law[0] = [0, 0, s.day, 0]; const fk = face.slice();
+  S.cr.push({ k: 'theft', tn: 0, t: s.tick, w: [b], v: 0, x: B0.x, y: B0.y, vi: v, d: s.day, sg: fk }); RP.stepRepute(s);
+  assert(!S.law[0][0] && S.sc.length === 1 && s.events.some((e) => e.t === 'hushed'), 'il se tait, pour l\'instant');
+  put(b, 1); assert(/cuivres/.test(WK.faceGreet(s, b)), 'en face, il demande son prix');
+  const ch = WK.witChoices(s, b), pr = WI.priceOf(s, b, S.sc[0]); assert(ch.some((o) => o.k === 'hush') && ch.some((o) => o.k === 'threat') && pr > 0, 'acheter ou menacer');
+  assert(/Marché conclu/.test(WK.witChoose(s, b, 'hush').text) && getNpc(s, p).copper === 200 - pr && s.ext[b].hu === s.day, 'silence acheté');
+  s.day += 3; WI.stepWitnessDay(s); assert(!S.law[0][0] && S.sc.length === 1, 'acheté, il se tait même après');
+  delete s.ext[b].hu; WI.stepWitnessDay(s); assert(S.law[0][0] === 2 && !S.sc.length && s.events.some((e) => e.t === 'denounced' && e.late), 'pas payé : il finit par dénoncer');
+  // menacer : le doux plie, le pieux court à la garde
+  S.law[0] = [0, 0, s.day, 0]; S.sc.push({ k: 'theft', tn: 0, w: [c, a], v: 0, x: B0.x, y: B0.y, vi: -1, d: s.day, sg: fk.slice() });
+  setNpc(s, p, { level: 6 }); assert(/rien vu/.test(WK.witChoose(s, c, 'threat').text) && s.ext[c].hu === s.day, 'le doux plie');
+  assert(/garde saura/.test(WK.witChoose(s, a, 'threat').text) && S.law[0][0] === 2, 'le pieux refuse et dénonce');
+  // le garde qui interpelle : corrompu, il se laisse acheter ; honnête, non
+  let gd = -1; for (let i = 0; i < s.npcCount && gd < 0; i++) if (s.ext[i] && s.ext[i].town === 0 && NL.npcRole(getNpc(s, i), s.ext[i]) === 'guard') gd = i;
+  assert(gd >= 0, 'un garde à Brumeval'); tmp(gd, 'greedy'); setNpc(s, gd, { moral: 40 }); S.law[0] = [2, 20, s.day, 0];
+  s.arrest = { by: gd, tn: 0, lvl: 2, fine: 20, t: s.tick }; const br = JU.arrestMenu(s).find((o) => o.k === 'bribe');
+  assert(br && /empoche/.test(JU.arrestChoose(s, 'bribe').text) && !s.arrest, 'garde corrompu : il regarde ailleurs');
+  tmp(gd, 'pious'); s.arrest = { by: gd, tn: 0, lvl: 2, fine: 20, t: s.tick }; assert(!JU.arrestMenu(s).some((o) => o.k === 'bribe'), 'garde honnête : pas de marché'); s.arrest = null;
+  // les PNJ aussi se reconnaissent à leurs habits : le détroussé dit à quoi ressemblait le voleur
+  TB.tidingTap(s, [{ t: 'robbed', idx: v, by: r, c: 3 }]); const rb = TD.tidOf(s).L.filter((x) => x.k === 'rob').pop();
+  assert(rb && rb.sg && / par une? /.test(TS.factLine(s, rb, -1)), 'le voleur décrit : ' + (rb && TS.factLine(s, rb, -1)));
 });
 // <<< tests nouvelles
 await test('Gestes de la simulation : clips nouveaux, posture d\'abord, relevé avant le geste, inertialisation, appuis au décor, événements, rangs, attente du héros', async () => {
