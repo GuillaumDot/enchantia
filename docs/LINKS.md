@@ -1,6 +1,6 @@
 # Points LINK entre modules
 
-Généré par `node tools/links.mjs --open --write` le 2026-12-16 sur : main, PR 112, PR 113, PR 114, PR 115, PR 116, PR 117, PR 118, PR 119, PR 120, PR 121, PR 122.
+Généré par `node tools/links.mjs --open --write` le 2026-12-16 sur : main, PR 115, PR 116, PR 120, PR 121.
 Un point LINK = un module qui lit une fonction d'un module d'un autre fil, sans dépendre de sa présence (il marche seul sur main).
 
 ## Convention
@@ -10,7 +10,7 @@ Un point LINK = un module qui lit une fonction d'un module d'un autre fil, sans 
 - Les noms dans WANT font foi : le fil fournisseur exporte ces noms-là, ou la fusion d'harmonisation accorde l'un à l'autre. À l'harmonisation, les imports dynamiques peuvent devenir statiques.
 - Une ligne « ✗ fonction absente » = les deux fils n'ont pas le même nom : à accorder avant ou pendant la fusion (sinon `ask` rend `null` en silence).
 
-## Demandes (58)
+## Demandes (59)
 
 | demandeur | forme | module voisin | fonction | état | vu dans |
 |---|---|---|---|---|---|
@@ -70,10 +70,11 @@ Un point LINK = un module qui lit une fonction d'un module d'un autre fil, sans 
 | wr_links | registre | ruin_past.js | ruinsNear | ✓ sur main | main |
 | wr_links | registre | ruin_past.js | pastLine | ✓ sur main | main |
 | wr_links | registre | interact_npc.js | nameOf | ✓ sur main | main |
-| home_links | registre | npc_patience.js | patienceOf | ✓ PR 117 | PR 121 |
-| home_links | registre | npc_patience.js | patienceLeft | ✓ PR 117 | PR 121 |
+| cart_road | LINK (à brancher) | heft.js | loadedKg | ✓ sur main | PR 120 |
+| home_links | registre | npc_patience.js | patienceOf | ✓ sur main | PR 121 |
+| home_links | registre | npc_patience.js | patienceLeft | ✓ sur main | PR 121 |
 
-## Notes « à brancher » dans le code (8)
+## Notes « à brancher » dans le code (7)
 
 - body.js:220 (main) : à brancher sur l'horloge, comme stepNeeds.clock
 - cart_jobs.js:9 (main) : endormi : on peut jauger, pousser, fouiller (vol, si quelqu'un le voit). À qui est la cargaison : owner.js quand il est là (LINK.owner).
@@ -81,5 +82,4 @@ Un point LINK = un module qui lit une fonction d'un module d'un autre fil, sans 
 - cart_road.js:8 (main) : LINK : les modules des fils voisins, posés d'une ligne à la fusion (relief.js : pente réelle ; heft.js : poids et force ;
 - carter.js:9 (main) : charrette enlisée (heave) : seules lectures du poids et de la force, relayées par heft.js quand il est là (cart_road.LINK.heft).
 - dress_fx.js:42 (main) : crochet posé par gfx_carry à la fusion (carryLook), appelé avant le rhabillage du modèle riggé
-- wanted.js:41 (PR 119) : couleurs d'un bourg : brassard, écharpe (L.sg.fl, L.town : signs.js de la PR 114, actif quand il sera sur main)
 - cart_jobs.js:110 (PR 120) : la cargaison est-elle à quelqu'un, et qui s'en soucie ici ? (owner.js quand il est là)
