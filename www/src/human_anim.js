@@ -41,7 +41,7 @@ function collapse(L) { // après le mixer (qui n'anime que les rotations) : memb
 
 function capeSway(R, L, u, dt) {
   if (!L.cape) return;
-  const free = /^sit_/.test(R.fu || '') ? 0.35 : u.spd > 3.2 ? 0.55 : u.spd > 0.5 ? 0.25 : 0.05, target = u.capeHold ? Math.min(free, 0.08) : free; // sous un sac ou un bouclier, la cape ne balance pas
+  const free = /^sit_/.test(R.fu || '') ? 0.35 : u.spd > 3.2 ? 0.55 : u.spd > 0.5 ? 0.32 : 0.05, target = u.capeHold ? Math.min(free, 0.08) : free; // sous un sac ou un bouclier, la cape ne balance pas
   R.capeA += (target - R.capeA) * Math.min(1, dt * 4); R.capeT += dt;
   L.cape.rotation.x = L.cape.userData.rest + R.capeA + Math.sin(R.capeT * 2.1) * 0.02;
   L.cape.rotation.z = Math.sin(R.capeT * 1.3) * 0.03 * (0.5 + R.capeA);

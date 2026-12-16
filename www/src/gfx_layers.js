@@ -1,11 +1,13 @@
 // www/src/gfx_layers.js — Pose les couches de layer_fit.js sur un humain riggé : pour chaque maillage du corps et chaque pièce
 // d'habit, une géométrie « ajustée » qui partage tout avec l'originale sauf les positions de repos (morphs figés + poussée le long
-// de la normale). Calcul une fois par tenue (clé : pièces, tuck, morphs arrondis, tablier) ; même géométrie pour tous ceux qui la
-// portent. Le corps garde son rentré du shader (uTk de gfx_cloth) : la poussée vient en plus, mesurée corps déjà rentré.
+// du dehors) : même index, aucun triangle ôté. Une fois par tenue (clé : pièces, tuck, morphs arrondis, tablier), la même pour tous
+// ceux qui la portent : le rangement rapide tout de suite, le complet au retour du Worker (layer_job.js), sans à-coup.
 import * as THREE from '../vendor/three.module.min.js';
-import { fitLayers, layerOf, axisOf } from './layer_fit.js';
+import { layerOf } from './layer_fit.js';
+import { fitJob } from './layer_job.js';
 
-const CACHE = new Map(), BODY = /^Mesh_(ArmL|ArmR|LegL|LegR|Torso|Head)$/;
+const CACHE = new Map(), JOBS = new Map(); let WK = null, SEQ = 0; // JOBS : calculs complets en cours (layer_job.js en Worker), par numéro
+const BODY = /^Mesh_(ArmL|ArmR|LegL|LegR|Torso|Head)$/;
 const zoneOf = (n) => (/Head|Neck/.test(n) ? 1 : /Hand/.test(n) ? 4 : /Arm/.test(n) ? 2 : /Leg|Foot/.test(n) ? 3 : 0); // layer_fit.ZONES
 const groupOf = (n) => (/Head|Neck/.test(n) ? 1 : /Arm|Hand/.test(n) ? (/_L$/.test(n) ? 2 : 3) : /Leg|Foot/.test(n) ? (/_L$/.test(n) ? 4 : 5) : 0); // tronc, tête, bras G/D, jambe G/D
 const q = (v) => Math.round((v || 0) * 10) / 10;
@@ -34,11 +36,11 @@ function tucked(P, g, tk) { // le rentré du shader (gfx_cloth TUCK), pour mesur
   return out;
 }
 
-function wrap(g, P) { // même index, mêmes attributs et mêmes morphs (même programme que les autres pièces), positions propres
+function wrap(g, P, rim) { // mêmes attributs, même index et mêmes morphs (même programme que les autres pièces) ; positions propres (P)
   const w = new THREE.BufferGeometry(); w.index = g.index;
   for (const k in g.attributes) if (k !== 'position') w.setAttribute(k, g.attributes[k]);
-  w.setAttribute('position', new THREE.BufferAttribute(P, 3)); w.morphAttributes = g.morphAttributes; w.morphTargetsRelative = g.morphTargetsRelative;
-  w.groups = g.groups; w.userData = { fit0: g };
+  w.setAttribute('position', P ? new THREE.BufferAttribute(P, 3) : g.attributes.position); w.morphAttributes = g.morphAttributes; w.morphTargetsRelative = g.morphTargetsRelative;
+  w.groups = g.groups; w.userData = { fit0: g, rim }; // rim : sommets cachés au repos (le bord de ce qui reste est une couture : tools/pw/clip.mjs)
   return w;
 }
 
@@ -53,7 +55,7 @@ function skeletonAxis(m) { // segments de repos du squelette (layer_fit.axisOf) 
     const ua = p['UpperArm_' + s], la = p['LowerArm_' + s], h = p['Hand_' + s], ul = p['UpperLeg_' + s], ll = p['LowerLeg_' + s], f = p['Foot_' + s];
     seg(0, [0, ua[1], 0], ua); seg(2 + j, ua, la); seg(2 + j, la, h); seg(2 + j, h, ext(la, h, 0.35)); seg(4 + j, p.Hips, ul); seg(4 + j, ul, ll); seg(4 + j, ll, f); seg(4 + j, f, f && [f[0], f[1] - 0.04, f[2] + 0.13]);
   });
-  return { S: new Float32Array(S), SG: new Uint8Array(SG) };
+  return { S: new Float32Array(S), SG: new Uint8Array(SG), yArm: p.UpperArm_L[1] };
 }
 
 function meshesOf(body, pm) { // [{ m, key }] : maillages du corps puis pièces d'habit (os) ; cheveux, barbe et outils à part
@@ -64,7 +66,33 @@ function meshesOf(body, pm) { // [{ m, key }] : maillages du corps puis pièces 
 }
 
 export function unfitRig(body) { // rend à chaque maillage sa géométrie d'origine (avant rhabillage et changement de tablier)
+  if (body.userData) body.userData.fitKey = null;
   body.traverse((o) => { if (o.isMesh && o.geometry && o.geometry.userData && o.geometry.userData.fit0) o.geometry = o.geometry.userData.fit0; });
+}
+
+function geosOf(list, r) { // géométries ajustées d'un résultat de layer_job.fitJob : poussée posée sur la position sans morphs
+  const geos = []; let n = 0;
+  list.forEach((e, j) => {
+    const g = e.m.geometry.userData.fit0 || e.m.geometry, U = r.push[j], P = flat(g.attributes.position), N = r.D[j], X = r.lane[j]; let any = false;
+    for (let i = 0; i < U.length; i++) if (U[i] || (X && X[i])) { any = true; n++; P[i * 3] -= N[i * 3] * U[i] - (X ? X[i] : 0); P[i * 3 + 1] -= N[i * 3 + 1] * U[i]; P[i * 3 + 2] -= N[i * 3 + 2] * U[i]; }
+    geos.push(any || r.rim[j] ? wrap(g, any ? P : null, r.rim[j]) : null);
+  });
+  geos.n = n; geos.left = r.left; return geos;
+}
+const put = (list, geos) => list.forEach((e, j) => { e.m.geometry = geos[j] || e.m.geometry.userData.fit0 || e.m.geometry; });
+
+function worker() { // faux sans Worker de module (tests sous Node, vieux navigateur) : le calcul complet se fait alors sur place
+  if (WK !== null || fitRig.sync) return fitRig.sync ? false : WK;
+  try {
+    WK = new Worker(new URL('./layer_job.js', import.meta.url), { type: 'module' });
+    WK.onmessage = (e) => { // le rangement complet remplace le rapide, sur tous ceux qui portent encore cette tenue
+      const J = JOBS.get(e.data.id); JOBS.delete(e.data.id); if (!J || e.data.error) return;
+      const geos = geosOf(J.who[0].list, e.data); CACHE.set(J.key, geos); fitRig.left = geos.left;
+      for (const w of J.who) if (w.body.userData.fitKey === J.key) put(w.list, geos);
+    };
+    WK.onerror = () => { WK = false; JOBS.clear(); };
+  } catch (e) { WK = false; }
+  return WK;
 }
 
 // Ajuste les couches d'un humain riggé (build ou rhabillage). L : look (tk, apron) ; renvoie le nombre de sommets poussés.
@@ -76,16 +104,15 @@ export function fitRig(body, L) {
   let geos = CACHE.get(key);
   if (!geos) {
     const A = skeletonAxis(list[0].m); if (!A) return 0;
-    const parts = list.map((e) => { const g = e.m.geometry, P0 = morphed(e.m, g), P = e.key === 'body' ? tucked(P0, g, L.tk) : P0, zg = zones(e.m, g); return { key: e.key, P, ...axisOf(P, A.S, A.SG, zg.G), I: g.index ? g.index.array : null, Z: zg.Z }; });
-    const push = fitLayers(parts); geos = []; let n = 0;
-    parts.forEach((p, j) => {
-      const g = list[j].m.geometry, U = push[j], P = flat(g.attributes.position), N = p.D; let any = false; // poussée posée sur la position sans morphs
-      for (let i = 0; i < U.length; i++) if (U[i]) { any = true; n++; P[i * 3] -= N[i * 3] * U[i]; P[i * 3 + 1] -= N[i * 3 + 1] * U[i]; P[i * 3 + 2] -= N[i * 3 + 2] * U[i]; }
-      geos.push(any ? wrap(g, P) : null);
-    });
-    geos.n = n; CACHE.set(key, geos);
+    const parts = list.map((e) => { const g = e.m.geometry, P0 = morphed(e.m, g), P = e.key === 'body' ? tucked(P0, g, L.tk) : P0, zg = zones(e.m, g); return { key: e.key, P, I: g.index ? g.index.array : null, Z: zg.Z, G: zg.G }; });
+    const job = { parts, S: A.S, SG: A.SG, yArm: A.yArm, id: ++SEQ }, w = worker();
+    if (w) { JOBS.set(job.id, { key, who: [] }); w.postMessage(job); } // copie envoyée avant que le rangement rapide ne touche aux positions
+    geos = geosOf(list, fitJob({ ...job, quick: w ? 1 : 0 })); geos.job = w ? job.id : 0; CACHE.set(key, geos);
   }
-  list.forEach((e, j) => { if (geos[j]) e.m.geometry = geos[j]; });
-  return geos.n;
+  const J = geos.job && JOBS.get(geos.job); if (J) J.who.push({ body, list }); // même tenue encore en calcul : ce corps recevra le résultat
+  u.fitKey = key; put(list, geos);
+  fitRig.left = geos.left; return geos.n;
 }
 fitRig.cache = CACHE;
+fitRig.sync = false; // vrai : tout sur place, sans Worker (outils de mesure : tools/pw/clip.mjs, rig.mjs)
+fitRig.idle = () => new Promise((ok) => { const t = () => (JOBS.size ? setTimeout(t, 8) : ok()); t(); }); // plus aucun calcul en cours

@@ -1,7 +1,8 @@
-// www/src/cloth_fit.js — Les pans qui suivent les jambes (pur, rendu seulement). Le tabard et le tablier des modèles .glb pendent
-// du bassin seul, comme des planches : en marchant, la cuisse qui avance traverse le pan de devant, celle qui recule le pan de
-// derrière. Comme les jupes de Red Dead Redemption, le bas du pan prend une part du mouvement de la cuisse de son côté : il s'ouvre
-// sur la jambe qui avance, se replie sur celle qui recule, et le milieu suit les deux à moitié. Rien ne bouge au-dessus des hanches.
+// www/src/cloth_fit.js — Les pans qui suivent les jambes (pur, rendu seulement). Les jupes et les pans des modèles .glb pendent du
+// bassin, comme des planches : en marchant, la cuisse qui avance traverse le pan de devant, celle qui recule le pan de derrière.
+// Comme les jupes de Red Dead Redemption, le bas de chaque habit (tabard, tablier, tunique, gambison, mailles, gilet, haillons,
+// robe) suit en entier la cuisse de son côté, le milieu les deux à moitié. Le partage commence sous l'articulation de la hanche
+// (top 0,94) : plus haut, le pli rentrerait dans le ventre quand la cuisse se lève (assis). Rien ne bouge au-dessus des hanches.
 // Une fois par géométrie, au chargement (human_rig.bindPiece) ; 0 calcul par image, 0 os de plus (les cuisses sont déjà dans la peau).
 
 // Par pièce : haut et bas de la zone qui suit (m, pose de repos), part de la cuisse tout en bas, demi-largeur du partage gauche/droite.
@@ -10,8 +11,8 @@
 // le dos, entre les bras : sous l'épaule (top -> mid) le bord de devant se replie sur le flanc, puis (mid -> bot) le flanc se range
 // au bord du dos (half, edge). Aux épaules, le manteau suit à moitié le haut du bras qui se lève (arm).
 // Robe : la jupe suit la cuisse de son côté, et son bas (shin : haut, bas, part) le mollet : le talon qui recule ne sort plus du dos.
-const ROBE = { top: 0.95, bot: 0.45, w: 0.55, half: 0.12, shin: [0.52, 0.15, 0.75] };
-export const FIT = Object.freeze({ hm_tabard: { top: 1.02, bot: 0.5, w: 0.6, half: 0.12 }, hm_apron: { top: 1.0, bot: 0.55, w: 0.5, half: 0.12 }, hm_robe: ROBE, hm_robe_f: ROBE,
+const ROBE = { top: 0.94, bot: 0.78, w: 1, half: 0.07, shin: [0.52, 0.36, 1] }, SKIRT = { top: 0.94, bot: 0.78, w: 1, half: 0.07 };
+export const FIT = Object.freeze({ hm_tabard: SKIRT, hm_apron: SKIRT, hm_robe: ROBE, hm_robe_f: ROBE, hm_tunic: SKIRT, hm_gambeson: SKIRT, hm_mail: SKIRT, hm_vest: SKIRT, hm_rags: SKIRT,
   hm_cloak: { cape: 1, top: 1.34, mid: 1.23, bot: 1.12, half: 0.215, edge: -0.15, arm: 0.5 }, hm_cloak_fur: { cape: 1, top: 1.34, mid: 1.23, bot: 1.12, half: 0.215, edge: -0.15, arm: 0.5 } });
 const DONE = new WeakSet();
 const sstep = (a, b, x) => { const t = Math.max(0, Math.min(1, (x - a) / (b - a))); return t * t * (3 - 2 * t); };

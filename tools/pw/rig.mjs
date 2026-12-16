@@ -34,6 +34,7 @@ await serve(g.page, ROOT, (p) => (p === '/__rig.html' ? { body: '<!doctype html>
 await g.page.goto('http://g/__rig.html');
 const r = await g.page.evaluate(async ([looks, CLIP, T, COLS, BACK, SIDE, WEAR, HIDE, BUST]) => {
   const THREE = await import('./vendor/three.module.min.js'), H = await import('./src/human_rig.js'), NL = await import('./src/npc_look.js');
+  const GLs = await import('./src/gfx_layers.js').catch(() => null); if (GLs) GLs.fitRig.sync = true; // rangement complet sur place, sans Worker : ce qu'on mesure est l'état final
   const W8 = WEAR ? await import('./src/wear.js').catch(() => null) : null;
   const cw = 160, ch = 300, rows = Math.ceil(looks.length / COLS), W = COLS * cw, Hh = rows * ch, cv = document.getElementById('c');
   const rd = new THREE.WebGLRenderer({ canvas: cv, antialias: true, preserveDrawingBuffer: true }); rd.setSize(W, Hh); rd.setPixelRatio(window.devicePixelRatio); rd.setClearColor(0x1c1612); rd.setScissorTest(true);
