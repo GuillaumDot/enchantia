@@ -109,10 +109,11 @@ export function expose(s, R, i) {
   s.events.push({ t: 'plot', kind: 3, idx: i, exposed: 1, tick: s.tick });
   return true;
 }
-// Rôle de l'habitant i dans un complot : 'lead' (meneur de la guilde), 'agent' (Écorcheurs), '' sinon.
+// Rôle de l'habitant i dans un complot : 'lead' (meneur de la guilde), 'agent' (Écorcheurs), 'pretender' (révolte), '' sinon.
 export function plotRole(s, i) {
   const R = s.w && s.w.rk; if (!R) return '';
   if (s.ext[i] && s.ext[i].plot === 'ec') return 'agent';
+  if (s.ext[i] && s.ext[i].plot === 'pr') return 'pretender'; // uprising.js
   for (const id in R.ur) if (R.ur[id][1] && R.ur[id][2] === 1 && R.ur[id][3] === i) return 'lead';
   return '';
 }

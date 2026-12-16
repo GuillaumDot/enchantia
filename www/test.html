@@ -307,6 +307,11 @@ CORE.push('pack'); ALL.push('pack');
 Object.assign(EXPORTS, {
   pack: 'lzwPack lzwUnpack' });
 // <<< sauvegarde compressée
+// >>> révolte : listes ajoutées à part, pour ne pas heurter les lignes partagées (tools/addmod.mjs)
+CORE.push('uprising'); ALL.push('uprising');
+Object.assign(EXPORTS, {
+  uprising: 'RISING pretenderOf ralliedTowns stepUprisingDay' });
+// <<< révolte
 const assert = (c, m) => { if (!c) throw new Error(m || 'assertion'); };
 async function test(name, fn) { try { await fn(); results.push([true, name]); } catch (e) { results.push([false, name, e && (e.stack || e.message) || String(e)]); } }
 const src = (m) => (globalThis.__readSrc ? globalThis.__readSrc(m) : fetch(SRC + m + '.js').then((r) => r.text()));
@@ -3583,9 +3588,47 @@ await test('Harmonisation 85-100 : une balance, une force, un propriétaire, un 
     const z = PK.lzwPack(big); assert(PK.lzwUnpack(z.subarray(0, z.length >> 1)) === null, 'flux tronqué : refusé');
     const sv = await M.save.saveLocalTlv(s), txt = M.save.saveLocalTlv.text(sv.bytes), back = await M.save.loadLocalTlv(sv.bytes);
     assert(sv.size < 60000 && txt.length > 40000 && back && back.npcCount === s.npcCount && SC.worldHash(back) === SC.worldHash(s) && back.ext.filter(Boolean).length === s.ext.filter(Boolean).length, 'monde sauvé compressé (' + sv.size + ' o, JSON de ' + txt.length + ' caractères) puis relu à l\'identique'); }
+  { // guet de nuit (99) et royaume (92) : le garde de porte sert le roi, les miliciens du bourg (ext.guet) sont payés par sa caisse
+    const R = s.w.rk, ro = M.army.rosters(s, R), mil = []; for (let i = 0; i < s.npcCount; i++) if (s.ext[i] && s.ext[i].guet && (getNpc(s, i).bitFlags & FL.ALIVE)) mil.push(i);
+    assert(mil.length >= 20 && mil.every((i) => s.ext[i].unit === undefined && M.livelihood.tradeOf(s, i, getNpc(s, i, {}), s.ext[i]) === 'watch'), 'miliciens payés par le bourg');
+    assert(ro.reduce((a, l) => a + l.length, 0) <= 26 && M.army.armyCost(R, ro) <= 110, 'solde du roi à la mesure de la dîme : ' + M.army.armyCost(R, ro)); }
   assert(SC.worldCheck(s) === '', SC.worldCheck(s));
 });
 // <<< tests harmonisation 85-96
+// >>> tests révolte
+await test('Révolte : un roi impuissant voit un prétendant se lever, les bourgs se rallier, puis tomber ou briser la révolte', async () => {
+  const SC = await import(SRC + 'sim_core.js'), UP = M.uprising, CR = M.crown, AR = M.army, RN = M.realm_news;
+  const make = () => { const s = createWorldState(7); M.collide.installCollide(s, M.grid.getCell); SC.populateWorld(s, { name: 'Veilleur' }); SC.installSim(s); return s; };
+  const s = make(), R = s.w.rk, king = CR.kingOf(s), ro = AR.rosters(s, R), uid = R.u.findIndex((u, k) => !u.r && ro[k].length >= 2), cap = R.u[uid].c;
+  assert(king >= 0 && uid > 0 && cap >= 0, 'un roi, une garnison et son capitaine');
+  // un roi qui paie et des bourgs calmes : personne ne se lève
+  assert(UP.stepUprisingDay(s, R, { might: 18, ro, cost: 100 }) === '' && !R.pr, 'royaume tenu : pas de prétendant');
+  // trésor vide, garnison impayée, bourgs en colère : le capitaine de la troupe sans solde se lève
+  const angry = [1, 2, 3].filter((id) => R.ur[id] || (R.ur[id] = [0, 0, 0, -1, 0, 0])); for (const id of angry) R.ur[id][0] = 60;
+  R.c = 0; R.u[uid].n = AR.ARMY.mutiny + 1;
+  assert(UP.stepUprisingDay(s, R, { might: 10, ro, cost: 100 }) === 'pretender' && UP.pretenderOf(s) === cap && s.ext[cap].plot === 'pr' && M.unrest.plotRole(s, cap) === 'pretender', 'le capitaine impayé se lève');
+  const ral = UP.ralliedTowns(s, R); assert(angry.every((id) => ral[id]) && !ral[CR.CROWN.seat], 'les bourgs en colère se rallient, pas la capitale');
+  assert(R.log.some((l) => l[1] === 'pretender') && RN.NEWS_SAY.pretender[1]('à Brumeval').includes('contre le roi'), 'la nouvelle se répand');
+  // le soutien monte jour après jour, puis il marche sur Brumeval : la troupe impayée passe à lui, la Garde ne suffit pas
+  R.u[0].n = AR.ARMY.mutiny; let out = '', d = 0; while (!out && d++ < 30) out = UP.stepUprisingDay(s, R, { might: 9, ro, cost: 100 });
+  assert(out === 'usurped' && CR.kingOf(s) === cap && s.ext[cap].job === 'king' && s.ext[cap].unit === undefined && s.ext[king].was === 'king' && s.ext[king].job === undefined, 'le prétendant règne, le roi déchu s\'en va');
+  assert(R.u.every((u) => !u.n && !u.o) && R.tax <= 1 && !R.pr && ro[uid].filter((j) => j !== cap).every((j) => s.ext[j].guet === 1 && s.ext[j].unit === undefined), 'arriérés effacés, dîme légère, troupe impayée renvoyée au guet du bourg');
+  assert(angry.every((id) => R.ur[id][0] <= 30) && R.log.some((l) => l[1] === 'usurped'), 'la colère retombe, on le sait');
+  assert(s.ext[cap].gear && s.ext[cap].gear.armor === 'plate_steel', 'le nouveau roi porte les plates');
+  // une Garde payée et nombreuse brise la révolte : le meneur en geôle
+  const s2 = make(), R2 = s2.w.rk, ro2 = AR.rosters(s2, R2), u2 = R2.u.findIndex((u, k) => !u.r && ro2[k].length >= 1); for (const id of angry) (R2.ur[id] || (R2.ur[id] = [0, 0, 0, -1, 0, 0]))[0] = 60;
+  R2.c = 0; R2.u[u2].n = AR.ARMY.mutiny; ro2[0].push(...Array(12).fill(ro2[0][0]));
+  assert(UP.stepUprisingDay(s2, R2, { might: 10, ro: ro2, cost: 100 }) === 'pretender', 'levée'); const p2 = UP.pretenderOf(s2);
+  out = ''; d = 0; while (!out && d++ < 30) out = UP.stepUprisingDay(s2, R2, { might: 10, ro: ro2, cost: 100 });
+  assert(out === 'rising_crushed' && s2.ext[p2].jl > s2.day && s2.ext[p2].plot === undefined && CR.kingOf(s2) === R2.k && !R2.pr, 'révolte brisée, le roi tient');
+  // le roi se reprend (solde payée, colère retombée) : le prétendant renonce
+  const s3 = make(), R3 = s3.w.rk, ro3 = AR.rosters(s3, R3), u3 = R3.u.findIndex((u, k) => !u.r && ro3[k].length >= 1); for (const id of angry) (R3.ur[id] || (R3.ur[id] = [0, 0, 0, -1, 0, 0]))[0] = 60;
+  R3.c = 0; R3.u[u3].n = AR.ARMY.mutiny; assert(UP.stepUprisingDay(s3, R3, { might: 10, ro: ro3, cost: 100 }) === 'pretender', 'levée');
+  R3.u[u3].n = 0; for (const id of angry) R3.ur[id][0] = 0; out = ''; d = 0; while (!out && d++ < 30) { s3.day++; out = UP.stepUprisingDay(s3, R3, { might: 18, ro: ro3, cost: 100 }); }
+  assert(out === 'pretender_end' && !R3.pr && M.realm.CHRON_FR.pretender_end, 'le prétendant renonce');
+  assert(/stepUprisingDay\(s, R, \{ might, ro, cost \}\)/.test(await src('realm')) && /ralliedTowns\(s, R\)/.test(await src('realm')), 'branché dans le jour du royaume');
+});
+// <<< tests révolte
 // >>> tests rouliers
 await test('Rouliers : un meneur par attelage, boue et enlisement, relève à pied, gages, pousser et braquer', async () => {
   const CV = M.caravan, CR = M.cart_road, CT = M.carter, CJ = M.cart_jobs, WT = M.world_tick, RP = M.repute, LT = await import(SRC + 'loot.js'), NI = await import(SRC + 'interact_npc.js'), LK = await import(SRC + 'npc_look.js');

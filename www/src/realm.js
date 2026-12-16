@@ -13,6 +13,7 @@ import { stepLivelihoodDay, tradeOf, tradeName, tradeLine, providerOf, lvOf } fr
 import { needsOf } from './world_quests.js';
 import { stepErrandsDay } from './errand.js';
 import { witnessRealm } from './realm_news.js';
+import { stepUprisingDay, ralliedTowns } from './uprising.js';
 
 const FL = MATH_CAPS.FLAGS, N = {}, TOWNS = SETTLEMENTS.filter((t) => t.r > 0);
 const MINE = /^(riot|debt|desertion|tax_revolt|mutiny|strike)$/;
@@ -20,7 +21,8 @@ export const CHRON_FR = Object.freeze({ reign: 'Le roi règne', crowned: 'Un nou
   tax_down: 'Le conseil allège la dîme', arrears: 'La solde en retard est payée', mutiny: 'La troupe impayée gronde', mutiny_end: 'La troupe est payée et se calme',
   guild: 'Les marchands murmurent contre la dîme', guild_end: 'Les murmures de la guilde retombent', strike: 'Grève de la dîme', crushed: 'Le roi brise la grève, le meneur en geôle',
   conceded: 'Le roi cède et allège la dîme', ec_end: 'Les Écorcheurs n\'ont plus de chef', coup_foiled: 'Coup de main des Écorcheurs repoussé', treasury_robbed: 'Le trésor royal pillé',
-  plot_bared: 'Un complot démasqué', debt_paid: 'La couronne rembourse le héros' });
+  plot_bared: 'Un complot démasqué', debt_paid: 'La couronne rembourse le héros', pretender: 'Un prétendant se lève contre le roi',
+  usurped: 'Le prétendant prend le trône', rising_crushed: 'La révolte est brisée, son meneur en geôle', pretender_end: 'Le prétendant renonce' });
 
 // Monde neuf ou rechargé : roi, garde royale et garnisons (une seule fois), registre des gages. Après le peuplement.
 export function installRealm(s) { const R = realmOf(s); crownKing(s, R); installArmy(s, R); lvOf(s); return R; }
@@ -51,6 +53,7 @@ function realmDay(s, R) {
   const needs = needsOf(s); for (const d of needs) if (d.k === 'band' || d.k === 'pack') threats[d.town] = (threats[d.town] | 0) + 1;
   let ro = rosters(s, R); const held = heldTowns(R, ro), strike = {};
   for (const id in R.ur) if (R.ur[id][1] === 2 && R.ur[id][2] === 1) strike[id] = 1;
+  Object.assign(strike, ralliedTowns(s, R)); // bourgs ralliés au prétendant (uprising.js) : plus de dîme au roi
   R.tt = levyTithe(s, R, held, strike).got;
   R.pd = payArmy(s, R, ro).paid;
   R.u.forEach((u) => { if (u.n && u.t < 100) unpaid[u.t] = Math.max(unpaid[u.t] | 0, u.n); });
@@ -59,6 +62,7 @@ function realmDay(s, R) {
   const k = kingOf(s), might = k >= 0 ? getNpc(s, k, N).level : 0;
   stepUnrestDay(s, R, { held, threats, beg, merch, unpaid }, might, ro);
   stepPlotDay(s, R, might, ro, R.ur[CROWN.seat] ? R.ur[CROWN.seat][0] : 0, capBeg);
+  stepUprisingDay(s, R, { might, ro, cost }); // un roi impuissant : un prétendant se lève, les bourgs se rallient, le trône change de main
   const recruits = {}, flush = R.c / Math.max(1, cost) > CROWN.flush * 0.6;
   if (flush) R.u.forEach((u, uid) => { if (u.r) return; recruits[uid] = []; for (let i = 0; i < s.npcCount; i++) { const e = s.ext[i]; if (e && e.town === u.t && e.site === undefined && e.plot === undefined && (e.job === 'beggar' || (e.poor | 0) >= 2) && alive(s, i) && (getNpc(s, i, N).ageLife & 7) >= 3 && providerOf(s, i, getNpc(s, i, N), e) < 0) recruits[uid].push(i); } });
   stepArmyDay(s, R, ro, flush, recruits);
@@ -87,7 +91,7 @@ export function realmBrief(s) {
 export function realmLine(s) {
   const R = s.w && s.w.rk; if (!R) return '';
   const ro = rosters(s, R), men = ro.reduce((a, l) => a + l.length, 0), plots = Object.keys(R.ur).filter((id) => R.ur[id][1]).map((id) => SETTLEMENTS[id].key + ':' + R.ur[id][2] + '/' + R.ur[id][1]);
-  return `roi ${kingOf(s) >= 0 ? 'niv ' + getNpc(s, kingOf(s), N).level : 'aucun'} soldats ${men} dîme+${R.tt | 0} solde-${R.pd | 0} dû ${R.u.reduce((a, u) => a + u.o, 0)} Écorcheurs ${R.ec[0]}/${R.ec.length - 1}${plots.length ? ' complots ' + plots.join(',') : ''}`;
+  return `roi ${kingOf(s) >= 0 ? 'niv ' + getNpc(s, kingOf(s), N).level : 'aucun'} soldats ${men} dîme+${R.tt | 0} solde-${R.pd | 0} dû ${R.u.reduce((a, u) => a + u.o, 0)} Écorcheurs ${R.ec[0]}/${R.ec.length - 1}${plots.length ? ' complots ' + plots.join(',') : ''}${R.pr ? ' prétendant ' + R.pr[2] + '/100' : ''}${R.log.some((l) => l[1] === 'usurped') ? ' (roi usurpateur)' : ''}`;
 }
 // Invariants du royaume (tests, soak) : '' si tout va bien, sinon le premier défaut.
 export function realmCheck(s) {

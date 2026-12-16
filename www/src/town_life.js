@@ -60,6 +60,7 @@ function workOf(t, disc, lot, h, sites) {
 
 // Le guet du bourg : un garde à chaque porte, plus cité 6, ville close 4, fort 2, village 2 (de quoi tenir deux ou trois quarts).
 // Tous logent à la caserne (sinon la prison, sinon une maison du quartier d'armes) : ils n'y dorment plus au pied de la porte.
+// Le garde de porte sert le roi (garnison, army.js) ; les autres sont les miliciens du bourg (ext.guet), payés par sa caisse.
 const GARRISON = { city: 6, town: 4, village: 2, fort: 2 };
 function garrison(s, t, sites, plaza, taken) {
   const bar = t.lots.find((l) => l.loc === 'barracks' || l.shop === 'barracks') || t.lots.find((l) => l.loc === 'prison') || t.lots.find((l) => l.q === 'arms');
@@ -71,7 +72,7 @@ function garrison(s, t, sites, plaza, taken) {
   for (let k = 0; k < add; k++) {
     const w = posts.length ? posts[k % posts.length] : plaza, a = { hearth: plaza, town: t.id, work: w };
     let i = bar ? settle(s, bar.door[0], bar.door[1], 0, taken, a) : -1; if (i < 0) i = settle(s, w[0], w[1], 0, taken, a);
-    n += lodge(i);
+    if (i >= 0) s.ext[i].guet = 1; n += lodge(i); // milicien du guet, payé par la caisse du bourg (livelihood 'watch'), pas soldat du roi
   }
   return n;
 }

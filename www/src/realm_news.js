@@ -20,7 +20,10 @@ export const NEWS_SAY = Object.freeze({
   conceded: [2, (at) => `Le roi a cédé aux marchands ${at} : la dîme baisse.`], ec_end: [1, () => 'On dit que les Écorcheurs n\'ont plus de chef.'],
   coup_foiled: [2, () => 'Les Écorcheurs ont tenté un coup sur le trésor du roi. La garde les a repoussés !'],
   treasury_robbed: [2, () => 'Le trésor du roi a été pillé ! Les Écorcheurs, à ce qu\'on dit.'], plot_bared: [2, (at) => `Un complot démasqué ${at} !`],
-  debt_paid: [1, () => 'La couronne a remboursé ce qu\'elle devait.'] });
+  debt_paid: [1, () => 'La couronne a remboursé ce qu\'elle devait.'],
+  pretender: [2, (at) => `Quelqu'un s'est levé ${at} contre le roi : il se dit plus digne du trône, et les bourgs en colère le suivent.`],
+  usurped: [2, () => 'Le roi est tombé ! Le prétendant a pris le manoir de Brumeval et se fait couronner.'],
+  rising_crushed: [2, (at) => `La révolte ${at} est brisée, et son meneur croupit en geôle.`], pretender_end: [1, (at) => `Le prétendant ${at} a renoncé : le roi s'est repris.`] });
 
 const TAX_SAY = ['Cette année, le roi ne lève aucune dîme.', 'La dîme est légère cette année.', 'La dîme est ordinaire cette année, ni plus ni moins.', 'La dîme est lourde cette année.',
   'La dîme est écrasante cette année : on ne s\'en relèvera pas.'];
