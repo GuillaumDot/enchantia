@@ -120,7 +120,7 @@ export function drawHold(u, n) {
 
 // Position monde de la zone `name` ('' = celle du geste `clip`) de l'arme que tient mesh dans sa main droite ; null si rien en main.
 export function zoneAt(mesh, key, clip, out) {
-  const G = mesh && mesh.userData.grip, e = G && G.R, o = e && e.obj; if (!o || !o.parent) return null;
+  const G = mesh && mesh.userData.gripS, e = G && G.R, o = e && e.obj; if (!o || !o.parent) return null;
   const z = zoneOf(key, clip); if (!z) return null;
   o.updateWorldMatrix(true, false); return o.localToWorld(out.set(0, zoneOf.mid(z), 0));
 }

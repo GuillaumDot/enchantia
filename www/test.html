@@ -6128,6 +6128,19 @@ await test('Escalade fidèle : prises fixées dans le monde selon la matière, m
   assert(Math.abs(g.S.sw - 1.7) < 0.01 && Math.abs(g.face - (1.7 - G.GRIP.gap)) < 0.01 && Math.abs(g.yaw - Math.PI / 2) < 0.01, 'le corps se tient à un empan de la vraie pierre, face à elle (ni l\'herbe ni le passant ne comptent)');
   assert(held > 100 && off < 0.02, `chaque prise est sur la face du mur (écart ${off.toFixed(3)} m)`);
   assert(g.P[0].y > 4 && g.P[1].y > 4 && g.P[0].x > 1.7 && m.userData.grip.w[0] > 0.9 && m.userData.grip.w[1] < 0.1, 'pendu au faîte : les deux mains SUR l\'arête, les pieds lâchent');
+  // un personnage armé grimpe aussi : la prise en main (gfx_grip) et les prises d'escalade gardent chacune leur état sur le corps (vu en vraie
+  // partie : les deux le rangeaient sous le même nom, d'où une erreur à chaque image dès qu'un personnage riggé était à l'écran)
+  const GG = M.gfx_grip || await import(SRC + 'gfx_grip.js'), AB = M.anim_blend || await import(SRC + 'anim_blend.js'), hr = new THREE.Object3D(), h = new THREE.Object3D(), thrown = (fn) => { try { fn(); return ''; } catch (e) { return String((e && e.message) || e); } };
+  const bone = (n, par, x, y) => { const b = new THREE.Bone(); b.name = n; b.position.set(x, y, 0); par.add(b); return b; }, hb = bone('Hips', hr, 0, 0.95);
+  for (const [a, b, c2, x, y] of [['UpperArm_L', 'LowerArm_L', 'Hand_L', 0.2, 0.45], ['UpperArm_R', 'LowerArm_R', 'Hand_R', -0.2, 0.45], ['UpperLeg_L', 'LowerLeg_L', 'Foot_L', 0.1, 0], ['UpperLeg_R', 'LowerLeg_R', 'Foot_R', -0.1, 0]]) bone(c2, bone(b, bone(a, hb, x, y), 0, -0.3), 0, -0.3);
+  h.add(hr); h.userData = { rig: { lods: [{ root: hr, sock: {} }], cur: 0 }, mv: { lift: 0 }, entityId: 2 }; h.updateMatrixWorld(true);
+  const hu = h.userData, hooks = () => thrown(() => { AB.ANIM_HOOKS.climbPost(hu.rig, hu.rig.lods[0], hu, 1 / 30, h); AB.ANIM_HOOKS.rigLast(hu.rig, hu.rig.lods[0], hu, 1 / 30, h); });
+  GG.stepGrip.one(h); const e0 = hooks(); assert(e0 === '', 'armé, au sol : l\'escalade ne lit pas l\'état de la prise en main (' + e0 + ')');
+  const ch = { x0: 0, y0: 0, x: 1, y: 0, h: 1.5, top: 4, k: 'wall', hold: 1, ph: 'up', dn: 0, wait: 0 }, fh = {}; h.position.set(0, 1.5, 0); let e1 = '';
+  for (let t = 0; t < 1 && !e1; t += 1 / 30) e1 = thrown(() => { G.stepGrip({ ctx }, h, ch, fh, 1 / 30, false); GG.stepGrip.one(h); }) || hooks();
+  assert(e1 === '' && hu.grip && hu.grip.w.length === 2 && hu.grip.w[0] > 0, 'armé, il grimpe : ses mains prennent les prises, sa prise en main reste la sienne (' + e1 + ')');
+  for (let t = 0; t < 2 && !e1; t += 1 / 30) e1 = thrown(() => { G.dropGrip(h, fh, 1 / 30); GG.stepGrip.one(h); }) || hooks();
+  assert(e1 === '' && !hu.grip, 'redescendu : les prises d\'escalade sont lâchées, rien ne casse (' + e1 + ')');
   const root = new THREE.Bone(), U = new THREE.Bone(), K = new THREE.Bone(), E = new THREE.Bone(); root.add(U); U.add(K); K.add(E); U.position.set(0, 1.4, 0); K.position.set(0, -0.3, 0); E.position.set(0, -0.28, 0);
   const C = { b: { UpperArm_L: U, LowerArm_L: K, Hand_L: E }, q0: {}, q1: {}, on: [] }; for (const k in C.b) { C.q0[k] = new THREE.Quaternion(); C.q1[k] = new THREE.Quaternion(); }
   const T = new THREE.Vector3(0.25, 1.65, 0.3); root.updateWorldMatrix(true, true); IK.twoBone(C, 0, T, new THREE.Vector3(-1, -1, 0).normalize(), 1); root.updateWorldMatrix(true, true);

@@ -5,7 +5,8 @@
 // paraît en main le temps du geste, l'outil de rôle (ToolMount) s'efface alors. Le rang de maîtrise (knack.rankOf) règle l'écart des
 // mains, la pointe qui tombe, le tremblement, le bouclier de travers. Retouches posées en tout dernier (ANIM_HOOKS.rigLast, après le
 // rattrapage d'anim_inert : sinon un coup de pioche vif passait pour un saut de pose, les bras traînaient et l'outil partait de travers)
-// et défaites les premières à l'image suivante (rigFirst), là où le mixer n'a pas réécrit l'os.
+// et défaites les premières à l'image suivante (rigFirst), là où le mixer n'a pas réécrit l'os. État par corps : u.gripS (u.grip est aux
+// prises d'escalade, climb_grip.js).
 import * as THREE from '../vendor/three.module.min.js';
 import { ANIM_HOOKS } from './anim_blend.js';
 import './anim_inert.js'; // ses crochets d'abord : on les enchaîne
@@ -132,7 +133,7 @@ function strap(e, G, B, L, mesh) { // bouclier sanglé : au milieu de l'avant-br
 }
 
 function rigLast(R, L, u, dt, mesh) {
-  const G = u.grip; if (!G || u.lodNear === false) return;
+  const G = u.gripS; if (!G || u.lodNear === false) return;
   G.t += dt; G.dt = dt; work(G, u, R, L); if (u.carryS) for (const o of u.carryS.objs) solid(o); // l'arme au dos ou à la ceinture non plus n'est jamais tramée
   const e1 = G.R && G.R.obj && G.R.obj.parent ? G.R : null, e2 = G.L && G.L.obj && G.L.obj.parent ? G.L : null, B = bones(L);
   const rw = reachStep(u, R, L, B, dt); if (!e1 && !e2) { if (rw) for (let i = 0; i < B.n; i++) B.q1[i].copy(B.on[i].quaternion); return; } // dégainer : la main va d'abord à l'objet rangé (gfx_reach.js)
@@ -194,16 +195,16 @@ export function stepGrip(ctx, s, dt) {
   C.t += dt; C.s = s; let n = 0;
   for (const [id, mesh] of ctx.entityMeshes) {
     const u = mesh.userData; if (!u.rig || u.beast || !mesh.visible || u.lodNear === false) continue;
-    const G = u.grip || (u.grip = { id, t: 0, sw: 0, next: (id % 9) * 0.045, R: null, L: null, rank: 2, wk: '', hand: '' });
+    const G = u.gripS || (u.gripS = { id, t: 0, sw: 0, next: (id % 9) * 0.045, R: null, L: null, rank: 2, wk: '', hand: '' });
     if (C.t < G.next) continue; G.next = C.t + SCAN; scan(s, id - 1, mesh, u, G); n++;
   }
   return n;
 }
 // Ce que gfx_carry vient de monter (arme tirée, rangée, changée) est pris en main dans l'image même : jamais une image le long du bras.
 stepGrip.fresh = (mesh) => { const u = mesh.userData, id = u.entityId | 0; if (!C.s || !u.rig || !id || u.beast) return;
-  const G = u.grip || (u.grip = { id, t: 0, sw: 0, next: 0, R: null, L: null, rank: 2, wk: '', hand: '' });
+  const G = u.gripS || (u.gripS = { id, t: 0, sw: 0, next: 0, R: null, L: null, rank: 2, wk: '', hand: '' });
   scan(C.s, id - 1, mesh, u, G); if (u.lodNear !== false) rigLast(u.rig, u.rig.lods[u.rig.cur], u, 0, mesh); };
 // Planches (tools/pw/grip.mjs) : une relecture sans monde, rang imposé par u.gripRank.
-stepGrip.one = (mesh) => { const u = mesh.userData, G = u.grip || (u.grip = { id: u.entityId | 0, t: 0, sw: 0, next: 0, R: null, L: null, rank: 2, wk: '', hand: '' });
+stepGrip.one = (mesh) => { const u = mesh.userData, G = u.gripS || (u.gripS = { id: u.entityId | 0, t: 0, sw: 0, next: 0, R: null, L: null, rank: 2, wk: '', hand: '' });
   const fake = { ext: [], npcCount: 0 }; scan(fake, -1, mesh, u, G); const r = u.gripRank ?? 2; G.rank = r;
   for (const e of [G.R, G.L]) if (e) e.g = gripOf(e.g.kind, r); u.gripKind = [G.R && G.R.g.kind, G.L && G.L.g.kind].filter(Boolean).join('+'); };

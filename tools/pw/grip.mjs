@@ -62,7 +62,7 @@ const r = await g.page.evaluate(async ([cells, RANK, COLS, cw, ch, SIDE, AXES, B
     labels.push({ x, y: y + ch - 26, t: o.t + (u.gripKind ? ' · ' + u.gripKind : '') });
     if (INFO) { const P = (v) => v.toArray().map((a) => +a.toFixed(2)), Rl = R.lods[R.cur], row = { t: o.t };
       for (const nm of ['Socket_HandR', 'Socket_HandL']) { const so = Rl.sock[nm]; if (!so) continue; row[nm.slice(-5)] = P(so.getWorldPosition(new THREE.Vector3())); for (const it of so.children) if (it.isObject3D && !it.isAxesHelper) row[nm.slice(-5) + ':' + (it.name || '?')] = [P(it.getWorldPosition(new THREE.Vector3())), P(it.localToWorld(new THREE.Vector3(0, 0.5, 0))), P(mesh.worldToLocal(it.getWorldPosition(new THREE.Vector3()))), P(mesh.worldToLocal(it.localToWorld(new THREE.Vector3(0, 1, 0))).sub(mesh.worldToLocal(it.getWorldPosition(new THREE.Vector3()))).normalize())]; }
-      if (u.reachS) row.reach = [+u.reachS.R.w.toFixed(2), +u.reachS.L.w.toFixed(2)]; row.kind = u.gripKind || ''; if (u.grip && u.grip.up) row.up = +u.grip.up.toFixed(2); if (u.reachS) row.x = +Math.min(99, u.reachS.R.x).toFixed(2);
+      if (u.reachS) row.reach = [+u.reachS.R.w.toFixed(2), +u.reachS.L.w.toFixed(2)]; row.kind = u.gripKind || ''; if (u.gripS && u.gripS.up) row.up = +u.gripS.up.toFixed(2); if (u.reachS) row.x = +Math.min(99, u.reachS.R.x).toFixed(2);
       row.arm = ['Chest', 'UpperArm_R', 'LowerArm_R', 'Hand_R'].map((nm) => { const bo = Rl.root.getObjectByName(nm); return bo ? P(mesh.worldToLocal(bo.getWorldPosition(new THREE.Vector3()))) : null; }); // buste, épaule, coude, poignet (repère du corps)
       info.push(row); }
   }
