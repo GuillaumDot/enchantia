@@ -1,6 +1,6 @@
 # Points LINK entre modules
 
-Généré par `node tools/links.mjs --open --write` le 2026-12-16 sur : main, PR 115, PR 116, PR 120, PR 121.
+Généré par `node tools/links.mjs --open --write` le 2026-12-16 sur : main, PR 115, PR 116, PR 120, PR 121, PR 124.
 Un point LINK = un module qui lit une fonction d'un module d'un autre fil, sans dépendre de sa présence (il marche seul sur main).
 
 ## Convention
