@@ -107,3 +107,23 @@ body.diorama .hud-hint { left: calc(var(--pad-l) + 150px); right: auto; transfor
 .inv-grid.kg .inv-cell.empty.hv { border: 1px dashed rgba(240,192,96,.35); background: rgba(176,122,42,.08); } /* au-delà de la charge : le pas s'alourdit */
 .inv-grid.kg.over { border-color: var(--blood-hi); box-shadow: inset 0 0 18px rgba(216,67,44,.35); }
 .ms { text-transform: none; } /* jalons écrits en français : pas de majuscule à chaque mot */
+/* Liens : prénom sans cadre au-dessus de la tête (inconnu : l'icône seule), parole sur un fondu léger, têtes vivantes, Livre des Liens */
+body .ia-tag.np { border: 0; background: none; box-shadow: none; padding: 0 6px 2px; opacity: 1; font: 16px/1.1 var(--fell); letter-spacing: .02em; color: #f1dfb6; text-shadow: 0 1px 2px #000, 0 0 8px #000, 0 0 14px rgba(0,0,0,.6); }
+body .ia-tag.np i { margin: 0; color: inherit; font-size: 18px; text-shadow: 0 1px 3px #000, 0 0 10px rgba(0,0,0,.8); }
+body .ia-tag.np.foe, .bark .bk-n.foe, .bd-card.foe .bd-name { color: #f2876a; } body .ia-tag.np.ally, .bark .bk-n.ally, .bd-card.ally .bd-name { color: #bfe39a; }
+.bark { position: absolute; left: 0; top: 0; max-width: 250px; text-align: center; display: none; will-change: transform, opacity; }
+.bark .bk-t { display: inline-block; padding: 8px 22px 9px; font: italic 13.5px/1.3 Georgia, serif; color: #f3e8d2; text-shadow: 0 1px 2px #000;
+  background: radial-gradient(closest-side, rgba(14,10,7,.68), rgba(14,10,7,.44) 58%, rgba(14,10,7,0)); }
+.bark.hot .bk-t { color: #ffd9c8; background: radial-gradient(closest-side, rgba(64,14,8,.66), rgba(44,10,6,.42) 58%, rgba(44,10,6,0)); }
+.bark .bk-n { display: block; margin-top: -3px; font: 15px/1.1 var(--fell); color: #f1dfb6; text-shadow: 0 1px 2px #000, 0 0 8px #000; } .bark .bk-n:empty { display: none; }
+.dlg-face { display: inline-block; width: 44px; height: 44px; margin: -8px 8px -4px -2px; vertical-align: middle; border-radius: 50%; background: #2a1f15 center / cover; border: 2px solid var(--gold, #c9a45c); box-shadow: 0 2px 8px #000; }
+.hud-portrait.live .pp-face { background-size: cover; }
+.bd-list { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 330px), 1fr)); gap: 10px; align-content: start; }
+.bd-card { display: grid; grid-template-columns: 64px 1fr; gap: 10px; padding: 9px 11px; border: 1px solid rgba(201,164,92,.28); border-radius: 6px; background: var(--tx-cuir, none) 0 0 / 128px, linear-gradient(#211810, #150f0a); background-blend-mode: soft-light, normal; }
+.bd-card.foe { border-color: rgba(216,90,60,.45); box-shadow: inset 3px 0 0 rgba(216,90,60,.55); } .bd-card.ally { border-color: rgba(150,200,110,.4); box-shadow: inset 3px 0 0 rgba(150,200,110,.5); }
+.bd-face { width: 64px; height: 64px; border-radius: 50%; background: #2a1f15 center / cover; border: 2px solid rgba(201,164,92,.6); box-shadow: inset 0 0 10px #000; }
+.bd-face.none { background-image: radial-gradient(circle at 50% 38%, #4a3a2a 0 22%, transparent 23%), radial-gradient(ellipse at 50% 100%, #4a3a2a 0 44%, transparent 45%); }
+.bd-body header { display: flex; align-items: baseline; gap: 8px; } .bd-name { font: 17px/1.15 var(--fell); color: var(--enc-text); }
+.bd-rank { display: inline-flex; gap: 3px; margin-left: auto; } .bd-rank i { width: 7px; height: 7px; transform: rotate(45deg); border: 1px solid var(--gold, #c9a45c); } .bd-rank i.on { background: var(--gold, #c9a45c); }
+.bd-sub { display: block; font: italic 12px/1.3 Georgia, serif; color: var(--enc-dim); } .bd-memo { margin: 5px 0 0; font: 13px/1.3 Georgia, serif; color: #e6d6b6; }
+.bd-facts { margin: 4px 0 0; font: 12px/1.35 Georgia, serif; color: var(--enc-dim); } .bd-empty { grid-column: 1 / -1; max-width: 60ch; font: italic 14px/1.5 Georgia, serif; color: var(--enc-dim); }

@@ -43,7 +43,7 @@ export function initHud(root, h = {}) {
   const tr = el('div', 'hud-tr', root);
   hud.menuBtn = hud.portraits[0]; // fiche personnage = toucher le portrait du héros
   hud.sealBtn = el('button', 'hud-seal', tr); hud.sealBtn.setAttribute('aria-label', 'Menu');
-  hud.seal = attachSeal(hud.sealBtn, { onPick: (k) => (k === 'photo' ? togglePhotoMode(hud, true) : h.onAction && h.onAction(k)), info: (k) => petalInfo(hud.st, k),
+  hud.seal = attachSeal(hud.sealBtn, { onPick: (k) => (k === 'photo' ? togglePhotoMode(hud, true) : h.onAction && h.onAction(k)), info: (k) => petalInfo(hud.st, k), icon: (k) => (k === 'sheet' ? hud.face : null),
     onTap: () => hud.photo && !togglePhotoMode(hud, false), onOpen: () => h.onDrawer && h.onDrawer() }); // en photo, le Sceau est la sortie
   const mm = el('button', 'hud-minimap', tr);
   hud.minimap = el('canvas', '', mm); hud.minimap.width = hud.minimap.height = 96;

@@ -60,7 +60,7 @@ export function attachSeal(btn, o = {}) {
   const show = (mode) => {
     if (!fan) build();
     const [x, y] = center(); fan.style.left = x + 'px'; fan.style.top = y + 'px';
-    for (const p of petals) p.i.textContent = o.info ? o.info(p.key) || '' : '';
+    for (const p of petals) { p.i.textContent = o.info ? o.info(p.key) || '' : ''; const u = o.icon && o.icon(p.key); if (u && p.u !== u) { p.u = u; p.b.style.setProperty('--ico', `url(${u})`); } } // la Fiche montre la tête du héros (gfx_portrait.js)
     F.open = true; F.mode = mode; F.sel = -2; mark(-1); fan.hidden = false; fan.classList.toggle('drag', mode === 'drag');
     btn.classList.add('open'); document.body.classList.add('seal-open');
     playUi('syn_ui_slide', 0.7); if (o.onOpen) o.onOpen();

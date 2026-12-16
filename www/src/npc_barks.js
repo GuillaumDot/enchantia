@@ -1,6 +1,8 @@
 // www/src/npc_barks.js — Répliques ambiantes des PNJ (barks façon Gothic) : salut au passage selon rôle / heure / météo,
-// grognements des bandits, bavardages au coin du feu, ronflements. Bulles DOM (pool de 6) qui suivent la tête du PNJ.
+// grognements des bandits, bavardages au coin du feu, ronflements. Bulles DOM (pool de 6) qui suivent la tête du PNJ : la parole sur
+// un fondu léger, le prénom juste dessous s'il est connu (ui_plate.js), rien d'autre pour un inconnu.
 import * as THREE from '../vendor/three.module.min.js';
+import { plateOf, sideClass, idxOfMesh } from './ui_plate.js';
 
 const GREET = {
   smith: ['Pas le temps, j\'ai trois lames à finir pour la milice.', 'Si tu casses ton arme, tu sais où me trouver.', 'Le fer de la mine est plein de scories, ces temps-ci.'],
@@ -84,13 +86,11 @@ export function createBarks(ctx) {
   layer.style.cssText = 'position:fixed;inset:0;pointer-events:none;overflow:hidden;z-index:3';
   document.body.appendChild(layer);
   const slots = [];
-  for (let i = 0; i < SLOTS; i++) {
-    const d = document.createElement('div');
-    d.style.cssText = 'position:absolute;left:0;top:0;max-width:220px;padding:4px 9px;border-radius:9px;background:rgba(18,14,10,.78);border:1px solid rgba(214,190,140,.35);' +
-      'color:#eadfc8;font:italic 13px/1.3 Georgia,serif;text-align:center;text-shadow:0 1px 2px #000;display:none;will-change:transform,opacity';
-    layer.appendChild(d); slots.push({ d, mesh: null, life: 0, max: 1 });
+  for (let i = 0; i < SLOTS; i++) { // parole sur un fondu léger, prénom dessous s'il est connu (ui_book.css .bark)
+    const d = document.createElement('div'); d.className = 'bark'; d.innerHTML = '<span class="bk-t"></span><b class="bk-n"></b>';
+    layer.appendChild(d); slots.push({ d, t: d.firstChild, n: d.lastChild, mesh: null, idx: -1, tg: false, life: 0, max: 1 });
   }
-  return (ctx.barks = { ctx, layer, slots, cur: 0 });
+  return (ctx.barks = { ctx, layer, slots, cur: 0, s: null, tg: -1 });
 }
 
 // Bulle au-dessus de la tête du mesh (remplace la bulle précédente du même PNJ). hostile : liseré rouge.
@@ -98,25 +98,37 @@ export function showBark(b, mesh, text, hostile = false) {
   if (!b || !mesh || !text) return;
   let s = b.slots.find((x) => x.mesh === mesh && x.life > 0);
   if (!s) s = b.slots[b.cur++ % SLOTS];
-  s.mesh = mesh; s.d.textContent = text; s.max = s.life = 2.2 + Math.min(2.5, text.length * 0.045);
-  s.d.style.borderColor = hostile ? 'rgba(200,60,40,.7)' : 'rgba(214,190,140,.35)';
-  s.d.style.display = 'block';
+  const idx = idxOfMesh(mesh), pl = plateOf(b.s, idx); // le prénom ne s'affiche que si le héros le connaît (kin_know.js)
+  s.mesh = mesh; s.idx = idx; s.t.textContent = text; s.max = s.life = 2.2 + Math.min(2.5, text.length * 0.045);
+  s.n.textContent = pl && pl.known ? pl.name : ''; s.n.className = 'bk-n ' + (pl ? sideClass(pl.side) : '');
+  s.d.className = hostile ? 'bark hot' : 'bark'; s.tg = false; s.n.hidden = false;
+  s.d.style.display = 'block'; s.bw = 0; // taille mesurée à la première image (empilement)
 }
 
 export function stepBarks(b, dt) {
   if (!b) return;
   const hud = document.getElementById('hud'), photo = hud && hud.classList.contains('photo');
   b.layer.style.display = photo ? 'none' : 'block';
-  const cam = b.ctx.camera, w = b.ctx.canvas.clientWidth, h = b.ctx.canvas.clientHeight;
+  const cam = b.ctx.camera, w = b.ctx.canvas.clientWidth, h = b.ctx.canvas.clientHeight, on = PLACED; on.length = 0;
   for (const s of b.slots) {
     if (s.life <= 0) continue;
     s.life -= dt;
     if (s.life <= 0 || !s.mesh.visible) { s.life = 0; s.d.style.display = 'none'; s.mesh = null; continue; }
     const k = 1 - s.life / s.max, p = s.mesh.position;
-    _v.set(p.x, p.y + 2.25 * (s.mesh.userData.look ? s.mesh.userData.look.height || 1 : 1), p.z).project(cam);
+    _v.set(p.x, plateOf.headY(s.mesh), p.z).project(cam);
     if (_v.z > 1) { s.d.style.opacity = '0'; continue; }
     const x = (_v.x * 0.5 + 0.5) * w, y = (-_v.y * 0.5 + 0.5) * h;
-    s.d.style.transform = `translate3d(${x | 0}px,${(y | 0) - 48}px,0) translate(-50%,-100%)`; // 48 px plus haut : l'étiquette d'interaction (interact_fx) tient juste au-dessus de la tête
+    const tg = s.idx >= 0 && s.idx === b.tg; if (s.tg !== tg) { s.tg = tg; s.n.hidden = tg; } // la cible porte déjà son prénom (interact_fx) : la parole monte au-dessus
+    if (!s.bw) { const r = s.d.getBoundingClientRect(); s.bw = r.width || 1; s.bh = r.height; }
+    s.x = x; s.y = s.y0 = y - (tg ? 24 : 2); on.push(s);
     s.d.style.opacity = (k < 0.08 ? k / 0.08 : k > 0.85 ? (1 - k) / 0.15 : 1).toFixed(2);
   }
+  on.sort((a, c) => c.y - a.y); // du plus bas à l'écran (le plus proche) au plus haut : une parole qui en chevauche une autre monte au-dessus
+  for (let i = 0; i < on.length; i++) {
+    const s = on[i];
+    for (let j = 0; j < i; j++) { const o = on[j]; if (Math.abs(s.x - o.x) * 2 < s.bw + o.bw && s.y > o.y - o.bh && s.y - s.bh < o.y) { s.y = o.y - o.bh - 2; j = -1; } }
+    s.d.style.transform = `translate3d(${s.x | 0}px,${s.y | 0}px,0) translate(-50%,-100%)`;
+    if (s.y - s.bh < 40 && j0(s)) s.d.style.opacity = '0'; // poussée sous la boussole : elle se tait (la plus lointaine cède)
+  }
 }
+const PLACED = [], j0 = (s) => s.y !== s.y0;

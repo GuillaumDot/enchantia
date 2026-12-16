@@ -2,6 +2,7 @@
 // mode visée (« Aller à… » = toucher le sol, « Attaquer… » = toucher un ennemi), portraits des recrues dans l'équipe du HUD.
 import { squadSummary } from './squad_bonds.js'; import { ensureProgCss } from './ui_disc.js';
 import { MATH_CAPS } from './data_world.js';
+import { portraitOf } from './gfx_portrait.js';
 import { getNpc } from './state.js';
 import { nameOf } from './interact_npc.js';
 import { petName } from './interact_beast.js';
@@ -117,6 +118,10 @@ export function updateSquadHud(app, party) {
     if (i === undefined) { m.name = ''; continue; }
     const n = getNpc(s, i, N); m.name = label(s, i); m.hp = n.hp; m.maxHp = n.maxHp; m.selected = sel.includes(i);
     const p = hud && hud.portraits && hud.portraits[k], g = glyph(orderOf(s, i)); if (p && p.dataset.ord !== g) p.dataset.ord = g;
+  }
+  if (hud && hud.portraits) for (let k = 0; k < hud.portraits.length; k++) { // l'icône d'un personnage est sa tête (gfx_portrait.js) ; sans rendu, le portrait peint reste
+    const i = k ? list[k - 1] : s.playerIdx, p = hud.portraits[k], u = i !== undefined && i >= 0 ? portraitOf(app, i) : null;
+    if (u && p.dataset.face !== u) { p.dataset.face = u; p.firstChild.style.backgroundImage = `url(${u}), radial-gradient(circle at 50% 35%, #6a5440, #1a1410)`; p.classList.add('live'); if (!k) hud.face = u; }
   }
   if (hud && hud.orderBtn) { const on = list.length > 0; if (hud.orderBtn.dataset.sq !== String(on)) { hud.orderBtn.dataset.sq = String(on); hud.orderBtn.style.opacity = on ? '' : '0.45'; } }
 }

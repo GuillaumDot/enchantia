@@ -164,6 +164,19 @@ Object.assign(EXPORTS, {
   bag_map: 'KG_CELL tileOf bagMap',
   ui_grain: 'GRAINS grainPixel weaveGrain' });
 // <<< interface
+// >>> liens : listes ajoutées à part, pour ne pas heurter les lignes partagées (tools/addmod.mjs)
+CORE.push('kin_know', 'nemesis_lines', 'nemesis_fight', 'nemesis', 'nemesis_hunt'); ALL.push('kin_know', 'nemesis_lines', 'nemesis_fight', 'nemesis', 'nemesis_hunt', 'ui_plate', 'nemesis_fx', 'gfx_portrait', 'ui_bonds');
+Object.assign(EXPORTS, {
+  kin_know: 'KNOW KNOW_FR knowOf learn meet noteTalk factsOf',
+  nemesis_lines: 'KINDS KIND_ID TITLES T titleOf lineOf memoOf',
+  nemesis_fight: 'fightOf closeFight',
+  nemesis: 'NEM sideOfRec recOf bondSide nemList note kinOf feedNemesis noteDialog joinFight',
+  nemesis_hunt: 'callOf stepNemesis stepNemesisDay',
+  ui_plate: 'plateOf sideClass idxOfMesh',
+  nemesis_fx: 'feedNemesisFx',
+  gfx_portrait: 'headShot portraitOf',
+  ui_bonds: 'bondsPage renderBonds' });
+// <<< liens
 const assert = (c, m) => { if (!c) throw new Error(m || 'assertion'); };
 async function test(name, fn) { try { await fn(); results.push([true, name]); } catch (e) { results.push([false, name, e && (e.stack || e.message) || String(e)]); } }
 const src = (m) => (globalThis.__readSrc ? globalThis.__readSrc(m) : fetch(SRC + m + '.js').then((r) => r.text()));
@@ -2553,6 +2566,69 @@ await test('Interface : le Sceau au glisser du pouce, le Grimoire à signets, pa
   U.openWindow(app, null); root.remove();
   const Gr = await import(SRC + 'ui_grain.js'); Gr.weaveGrain(true); assert(Gr.GRAINS.every((k) => /^url\(data:image\/png/.test(document.documentElement.style.getPropertyValue('--tx-' + k))), 'matières tissées en variables CSS');
 });
+await test('Liens : on découvre les PNJ en leur parlant, Némésis dans les deux sens (ennemis et alliés jurés)', async () => {
+  const K = await import(SRC + 'kin_know.js'), Nm = await import(SRC + 'nemesis.js'), Nh = await import(SRC + 'nemesis_hunt.js'), Nl = await import(SRC + 'nemesis_lines.js'), Bo = await import(SRC + 'npc_bonds.js'), Rl = await import(SRC + 'relations.js');
+  const s = createWorldState(91); s.minute = 600; s.day = 5;
+  const me = spawn(s, { gridX: 40, gridY: 40, bitFlags: FL.PLAYER, level: 5 }), vil = (x, y, o = {}) => spawn(s, { gridX: x, gridY: y, faction: 1, bitFlags: FL.CIVIL, level: 3, ...o });
+  const ex = (i) => s.ext[i] || (s.ext[i] = { perks: [], traits: [], inv: {}, gear: { weapon: 'fists', armor: null }, spells: {}, points: 0 });
+  // connaître : personne d'avance ; « Qui es-tu ? » donne le nom ; l'affection, les causeries et les siens font le reste
+  const v = vil(60, 60), w = vil(61, 60), x = vil(62, 60), f = vil(63, 60); ex(v).tmp = 0; ex(w).tmp = 10; ex(x).tmp = 0;
+  assert(K.knowOf(s, v) === 0 && K.meet(s, v) === '' && K.knowOf(s, v) === 0, 'un inconnu stoïque ne dit pas son nom');
+  assert(K.noteTalk(s, v, 'who') && K.knowOf(s, v) === 1 && !K.noteTalk(s, v, 'who'), 'Qui es-tu ? : le nom');
+  Bo.addOpinion(s, v, 35); assert(K.knowOf(s, v) === 2, 'l\'affection ouvre sa vie'); Bo.addOpinion(s, v, 30); assert(K.knowOf(s, v) === 3, 'une vraie amitié ouvre son âme');
+  assert(K.meet(s, w) === 'intro' && K.knowOf(s, w) === 1, 'un jovial se présente de lui-même');
+  K.noteTalk(s, x, 'who'); for (let d = 6; d <= 8; d++) { s.day = d; K.meet(s, x); } assert(K.knowOf(s, x) === 2 && K.factsOf(s, x).includes('town'), 'trois jours de causerie : sa vie');
+  ex(f).follow = 1; assert(K.knowOf(s, f) === 3, 'les siens sont connus d\'emblée'); s.day = 5;
+  // ennemi juré : il prend tes coups, fuit humilié, t'abat ; il prend un titre, des rangs, des niveaux
+  const b = spawn(s, { gridX: 48, gridY: 40, faction: 2, bitFlags: FL.HOSTILE, level: 4 }); ex(b).tmp = 5;
+  let r = Nm.note(s, b, 'struck'); assert(r && r[0] === -12 && Nl.titleOf(r[2], 0) === 'le Balafré' && Nm.bondSide(s, b) === 0, 'frappé, il s\'en tire : le Balafré');
+  Nm.note(s, b, 'humbled'); r = Nm.note(s, b, 'slew');
+  assert(Nm.bondSide(s, b) === -1 && r[1] === 3 && getNpc(s, b, {}).level === 7 && Nl.titleOf(r[2], 0) === 'Tueur de héros', 'vainqueur du héros : ennemi juré, rang 3, +3 niveaux, Tueur de héros');
+  let c = Nh.callOf(s, b); assert(c.k === 'hunt' && /couché/.test(c.line), 'il te crie ce qu\'il a fait : ' + c.line);
+  ex(me).generation = 1; assert(/précédé/.test(Nh.callOf(s, b).line), 'l\'héritier : « celui qui t\'a précédé »'); ex(me).generation = 0;
+  assert(Nh.stepNemesis(s, 1) === 1 && s.react[b].act === 'engage' && Rl.isFeud(s, b) && K.knowOf(s, b) >= 1 && s.events.some((e) => e.t === 'nemesis' && e.k === 'hunt' && e.idx === b), 'à 8 cases il vient te chercher, crie son nom ; se défendre ne coûte rien');
+  assert(Nh.stepNemesis(s, 1) === 0, 'une fois par jour');
+  // allié juré : aidé puis sauvé ; il te salue ; un ami qu'on trahit devient ennemi, un ennemi qu'on aide se repent
+  const a = vil(44, 40); Nm.note(s, a, 'helped'); r = Nm.note(s, a, 'saved');
+  assert(Nm.bondSide(s, a) === 1 && r[1] >= 2 && Nl.titleOf(r[2], 1) === 'la Rescapée' && /vie/.test(Nh.callOf(s, a).line), 'sauvé : allié juré, la Rescapée, « je te dois la vie »');
+  const t = vil(70, 70); Nm.note(s, t, 'saved'); Nm.note(s, t, 'robbed'); Nm.note(s, t, 'robbed'); r = Nm.note(s, t, 'kin');
+  assert(Nm.bondSide(s, t) === -1 && r[2] === Nl.T.betrayed && /ami/.test(Nh.callOf(s, t).line), 'l\'ami trahi : le Trahi');
+  for (let k = 0; k < 4; k++) r = Nm.note(s, t, 'helped'); r = Nm.note(s, t, 'saved'); assert(Nm.bondSide(s, t) === 1 && r[2] === Nl.T.repentant, 'l\'ennemi aidé et sauvé : le Repenti');
+  // combat : qui fuit (selon son tempérament), qui se bat à tes côtés, qui tu sauves ; les alliés jurés accourent
+  const b2 = spawn(s, { gridX: 41, gridY: 40, faction: 2, bitFlags: FL.HOSTILE }), b3 = spawn(s, { gridX: 42, gridY: 41, faction: 2, bitFlags: FL.HOSTILE }), g = vil(40, 41, { level: 6 }), vv = vil(42, 42);
+  ex(b2).tmp = 5; ex(g).gear.weapon = 'sword_iron';
+  s.combat = { n: 4, slots: [me, b2, b3, g, -1, -1, -1, -1], ap: [0, 0, 0, 0, 0, 0, 0, 0], cx: 41, cy: 41 };
+  s.events.length = 0; M.state.drainSimEvents(s);
+  Nm.feedNemesis(s, [{ t: 'combat_start' }]);
+  assert(s.combat.slots.includes(a) && s.events.some((e) => e.t === 'nemesis' && e.k === 'join' && e.idx === a), 'l\'allié juré tout proche accourt');
+  Nm.feedNemesis(s, [{ t: 'hit', a: me, d: b2, dmg: 4 }, { t: 'hit', a: b2, d: me, dmg: 3 }, { t: 'hit', a: g, d: b2, dmg: 5 }, { t: 'hit', a: b3, d: vv, dmg: 6 }, { t: 'rout', idx: b2 }]);
+  setNpc(s, b3, { bitFlags: FL.DEAD, hp: 0 }); s.combat = null;
+  Nm.feedNemesis(s, [{ t: 'death', idx: b3, by: me }, { t: 'combat_end' }]);
+  assert(Nm.recOf(s, b2)[3] === Nl.KIND_ID.humbled && Nm.recOf(s, g)[3] === Nl.KIND_ID.beside && Nm.recOf(s, vv)[3] === Nl.KIND_ID.saved, 'le fier fuit humilié, le garde devient frère d\'armes, le passant est sauvé');
+  // vengeance : tuer quelqu'un dresse sa famille contre toi
+  const hb = vil(80, 80), wf = vil(81, 80); ex(hb).spouse = wf; ex(wf).spouse = hb; ex(wf).sex = 1;
+  setNpc(s, hb, { bitFlags: FL.DEAD, hp: 0 }); Nm.feedNemesis(s, [{ t: 'death', idx: hb, by: me }]);
+  r = Nm.recOf(s, wf); assert(Nm.bondSide(s, wf) === -1 && Nl.titleOf(r[2], 1) === 'la Vengeresse' && /miens/.test(Nh.callOf(s, wf).line), 'la veuve : la Vengeresse');
+  assert(/^Jour \d+, /.test(Nl.memoOf(r)), 'mémoire datée et située : ' + Nl.memoOf(r));
+  // la nuit : l'ennemi juré s'entraîne, les morts sont oubliés ; la mémoire reste bornée
+  const lv = getNpc(s, wf, {}).level; s.day += 4; Nh.stepNemesisDay(s); assert(getNpc(s, wf, {}).level === lv + 1 && !Nm.recOf(s, hb), 'il s\'entraîne en pensant à toi');
+  Nm.nemList.reset(s); Nm.note(s, vil(98, 5), 'gift'); assert(new Set(Nm.nemList(s)).size === Nm.nemList(s).length, 'liste rebâtie puis lien neuf : pas de doublon');
+  for (let k = 0; k < 70; k++) Nm.note(s, vil(100 + k, 5), 'gift'); assert(Nm.nemList(s).length <= Nm.NEM.max && JSON.stringify(Nm.recOf(s, b)).length < 48, 'au plus 64 liens, 48 octets chacun');
+  // à l'écran : prénom seulement s'il est connu, teinté selon le lien ; le Livre des Liens
+  const Pl = await import(SRC + 'ui_plate.js'), u = vil(90, 90); ex(u).tmp = 0;
+  assert(!Pl.plateOf(s, u).known && Pl.plateOf(s, u).name === '' && Pl.plateOf(s, b).known && Pl.sideClass(Pl.plateOf(s, b).side) === 'foe' && Pl.plateOf(s, a).side === 1, 'inconnu sans nom ; ennemi juré en rouge, allié en vert');
+  if (typeof document !== 'undefined') {
+    const Bd = await import(SRC + 'ui_bonds.js'), Bk = await import(SRC + 'npc_barks.js'), el = document.createElement('div'), app = { state: s, ctx: {} };
+    Bd.renderBonds(el, app, -1); assert(el.querySelectorAll('.bd-card.foe').length === Bd.bondsPage(s, -1).length && /Tueur de héros/.test(el.textContent) && /Inconnue|Vengeresse/.test(el.textContent), 'page des ennemis jurés : titres, l\'inconnue sans nom');
+    Bd.renderBonds(el, app, 1); assert(/Rescapée/.test(el.textContent) && el.querySelector('.bd-memo'), 'page des alliés jurés, souvenir daté');
+    const s0 = createWorldState(5); spawn(s0, { bitFlags: FL.PLAYER }); Bd.renderBonds(el, { state: s0, ctx: {} }, 0); assert(el.querySelector('.bd-empty'), 'page vide : une phrase qui dit quoi faire');
+    const bk = Bk.createBarks({}); bk.s = s; const mk = (i) => ({ userData: { entityId: i + 1 }, visible: true });
+    Bk.showBark(bk, mk(u), 'Hm.'); Bk.showBark(bk, mk(v), 'Salut.');
+    assert(bk.slots[0].n.textContent === '' && bk.slots[1].n.textContent !== '' && bk.slots[0].d.className === 'bark', 'bulle : le prénom sous la parole seulement s\'il est connu');
+    bk.layer.remove();
+  }
+});
+
 const ok = results.filter((r) => r[0]).length;
 const lines = results.map((r) => (r[0] ? '✅ ' : '❌ ') + r[1] + (r[2] ? '\n   ' + r[2] : ''));
 globalThis.__RESULTS__ = { ok, total: results.length, lines };
