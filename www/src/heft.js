@@ -78,7 +78,7 @@ export function trainOf(s, i) {
 export function forceOf(s, i) {
   const n = getNpc(s, i, N), e = s.ext[i], f = n.bitFlags;
   if (!(f & FL.ALIVE) || f & FL.DEAD) return 0;
-  if (f & FL.BEAST) return Math.round((BEAST[kindOf(n, e)] || BEAST.wolf)[0] * (e && e.cub != null ? 0.4 : 1));
+  if (f & FL.BEAST) { const k = kindOf(n, e); if (k === 'horse' && e && e.lv) return 110 + e.lv * 15; return Math.round((BEAST[k] || BEAST.wolf)[0] * (e && e.cub != null ? 0.4 : 1)); } // cheval : son niveau (cart_make.js), rosse 125 … percheron 185
   const craft = Math.max(discLevel(s, i, D.FORGE), discLevel(s, i, D.TERRE), discLevel(s, i, D.MELEE));
   let v = getPhysique(n).strength * HEFT.muscle + craft * HEFT.craft + trainOf(s, i);
   v *= AGE[Math.min(4, n.ageLife & 7)];

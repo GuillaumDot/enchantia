@@ -107,7 +107,7 @@ export function syncHold(s, close = false) {
 }
 function claim(s, c) { // la cargaison est-elle à quelqu'un, et qui s'en soucie ici ? (owner.js quand il est là)
   const dn = driverOf(s, c, N), wit = dn && !(dn.bitFlags & FL.ASLEEP) ? [c.drv] : [];
-  if (LINK.owner) { const o = LINK.owner.ownerOf(s, { cart: c }); return { owned: o != null && o !== false && o !== s.playerIdx, wit: wit.concat(LINK.owner.keepersOf ? LINK.owner.keepersOf(s, o, c.cx, c.cy, 8) || [] : []) }; }
+  if (LINK.owner) { const o = LINK.owner.ownerOf(s, { cart: c }); return { owned: !o.free, wit: wit.concat(LINK.owner.keepersOf ? LINK.owner.keepersOf(s, o, c.cx, c.cy, 8) || [] : []) }; }
   return { owned: c.st < 2, wit };
 }
 

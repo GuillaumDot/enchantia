@@ -13,6 +13,7 @@ import { SETTLEMENTS, ROADS } from './settlement.js';
 import { worldOf, transientOf } from './climate.js';
 import { townOf } from './economy.js';
 import { generateUniqueNpcProfile } from './progression.js';
+import { outfitNpc } from './outfit.js';
 import { PATHS, NODE, roadLen, hopToward, dragOf, bogEase, LINK, ROAD } from './cart_road.js';
 
 const FL = MATH_CAPS.FLAGS, N = {}, K = {};
@@ -39,7 +40,7 @@ export const cartKg = (c) => (LINK.heft ? LINK.heft.massOf('prop_cart') : CARTER
 // aides comptent pour 85 %). Retourne les points d'ornière regagnés ; 0 = rien ne bouge (il faut du renfort, ou un sol plus sec).
 export function heave(s, c, who, mud, k = 1) {
   const kg = cartKg(c), mu = dragOf(mud); let ratio = 0;
-  if (LINK.heft) ratio = LINK.heft.effort(s, who, kg, mu).ratio;
+  if (LINK.heft) { const ef = LINK.heft.effort(s, who, kg, mu); ratio = ef.have / ef.need; } // heft.effort.ratio = besoin / force (1 = à la limite) : ici force / besoin
   else { who.forEach((i, j) => { ratio += forceOf(s, i) * (j ? 0.85 : 1); }); ratio /= kg * mu; }
   return ratio < ROAD.give ? 0 : Math.max(1, Math.round((ratio - 0.5) * 5 * k));
 }
@@ -68,8 +69,8 @@ export function bornCarter(s, c) {
   const e = generateUniqueNpcProfile(s, i);
   setNpc(s, i, { primaryDisc: CARTER.cls, level: 2 + ((h >>> 5) % 5) });
   Object.assign(e, { sex: (h >>> 9) % 100 < 15 ? 1 : 0, fam: FAM[(h >>> 12) % FAM.length], town: c.own });
-  e.gear.weapon = (h >>> 16) & 1 ? 'mace_bronze' : 'dagger_iron'; e.gear.armor = 'gambeson_wood'; // un gourdin sous le siège
-  return take(s, c, i);
+  take(s, c, i); outfitNpc(s, i); // sa tenue de métier (outfit.js) : un gourdin sous le siège, le gambeson
+  return i;
 }
 
 function afoot(s, i, r, d, k, goal) { // i part à pied sur le réseau depuis la case k de la route r (goal : charrette à rejoindre, 0 = chez lui)

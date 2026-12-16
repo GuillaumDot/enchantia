@@ -43,6 +43,7 @@ export function kitOf(s, i) {
   else if (role === 'scholar') { k.inv.paper = 2; k.inv.relic = 1; } // ses notes, et la pierre ancienne qu'il étudie
   else if (role === 'smith') { k.weapon = `mace_${m}`; k.armor = 'leather_wood'; } // marteau et tablier de cuir
   else if (role === 'merchant') k.weapon = `dagger_${m}`;
+  else if (role === 'carter') { k.weapon = h & 1 ? 'mace_bronze' : 'dagger_iron'; k.armor = 'gambeson_wood'; } // un gourdin sous le siège (carter.js)
   else if (role === 'farmer') { // faucille aux champs, cognée au camp des bûcherons ; rien pour qui tient la maison ou le moulin
     const st = e.site !== undefined ? SITE.get(e.site) : null, indoor = e.house && e.wf && Math.round(e.wf[0]) === e.house[0] && Math.round(e.wf[1]) === e.house[1];
     k.tool = st ? (st.kind === 'lumber' ? 'hatchet' : '') : indoor || !e.wf ? '' : 'sickle';

@@ -42,6 +42,8 @@ import { populateWritings, installWritings, stepWritings } from './writings.js';
 import { namesOf } from './npc_names.js';
 import { stepMeet } from './npc_meet.js'; // rencontres : qui vient parler au héros, inconnus qui s'abordent
 import { installMind, stepMind } from './mind.js'; // cerveau commun : chaque PNJ choisit ses actes parmi les verbes du héros
+import { LINK as CART_LINK } from './cart_road.js'; import * as relief from './relief.js'; import * as heft from './heft.js'; import * as owner from './owner.js';
+Object.assign(CART_LINK, { relief, heft, owner }); // rouliers : pente réelle, poids et force, propriétaire de la cargaison (une ligne, après tous les imports : pas de cycle)
 import { installWard, stepWard, raiseAlarm } from './ward_watch.js';
 import { stepLight } from './light.js';
 import { stepLocks } from './locks.js';

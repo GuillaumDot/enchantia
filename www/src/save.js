@@ -57,6 +57,7 @@ function encode(s, seq) {
     else if (rest.gear && rest.gear.weapon === 'fists' && rest.gear.armor == null && Object.keys(rest.gear).length === 2) { if (kit) rest.gw = 'fists|'; delete rest.gear; } // dépouillé : à écrire
     else if (rest.gear && Object.keys(rest.gear).length === 2 && 'armor' in rest.gear && !/\|/.test(rest.gear.weapon + (rest.gear.armor || ''))) { rest.gw = rest.gear.weapon + '|' + (rest.gear.armor || ''); delete rest.gear; } // arme|armure : ~8 Ko de moins
     for (const k of ['calm', 'rest', 'prov']) if (rest[k] <= s.tick) delete rest[k]; // délais échus : sans effet (toujours comparés à s.tick)
+    if (rest.calm >= 1e12) { delete rest.calm; rest.cz = 1; } // bétail et chevaux à jamais paisibles : 1 octet au lieu de 13 (~1,5 Ko)
     for (const k in ALIAS) if (k in rest && !(ALIAS[k] in rest)) { rest[ALIAS[k]] = rest[k]; delete rest[k]; } // noms de champs courts dans le fichier
     return rest;
   });
@@ -100,6 +101,7 @@ function decode(bytes) {
   for (const e of s.ext) if (e) for (const k in ALIAS) if (ALIAS[k] in e) { e[k] = e[ALIAS[k]]; delete e[ALIAS[k]]; }
   for (const e of s.ext) if (e && e.gw) { const [w, ar] = e.gw.split('|'); e.gear = { weapon: w, armor: ar || null }; delete e.gw; }
   for (const e of s.ext) if (e && e.den && !e.home) e.home = [e.den[0], e.den[1]];
+  for (const e of s.ext) if (e && e.cz) { e.calm = 1e12; delete e.cz; }
   const dict = new TextDecoder().decode(tags[T.DICT]).split('\n'), rv = new DataView(tags[T.RAW].slice().buffer);
   for (let o = 0; o < rv.byteLength; o += 5) { const e = s.ext[rv.getUint16(o, true)]; if (e) e.inv[dict[rv.getUint8(o + 2)]] = rv.getUint16(o + 3, true); }
   Object.assign(s, { structures: j.structures, fields: j.fields, pens: j.pens, domains: j.domains, pins: j.pins, settings: j.settings, eventLog: j.log, cut: j.cut || {}, quests: j.quests || [], soc: j.soc || undefined, w: j.w || undefined }); // quêtes, société, monde vivant : absents des anciennes sauvegardes v21

@@ -13,7 +13,7 @@ import { ROADS } from './settlement.js';
 import { worldOf, transientOf, airTemp, seasonPhase, CLIMATE } from './climate.js';
 
 export const ROAD = Object.freeze({ slow: 6, crawl: 12, give: 0.6, dry: 6, frost: 16, shut: 2, steep: 0.12 }); // boue qui ralentit / qui colle ; part de l'effort sous laquelle rien ne bouge ; ce que le sol rend par heure (sec, gel) ; jours où l'on évite un axe barré ; pente (m par m) qui compte
-export const LINK = { relief: null, heft: null, owner: null };
+export const LINK = { relief: null, heft: null, owner: null }; // posés par sim_core.js (fusion 85-100) : pente réelle, poids et force, propriétaire
 // Tracés continus des routes (les rares sauts de la liste de cases sont comblés), nœuds = bourgs et carrefours.
 export const PATHS = ROADS.map((r) => { const c = r.cells, p = [c[0], c[1]]; for (let k = 2; k < c.length; k += 2) { let x = p[p.length - 2], y = p[p.length - 1]; while (x !== c[k] || y !== c[k + 1]) { x += Math.sign(c[k] - x); y += Math.sign(c[k + 1] - y); p.push(x, y); } } return p; });
 export const NODE = {}; ROADS.forEach((r, i) => { (NODE[r.a] || (NODE[r.a] = [])).push([i, 1, r.b]); (NODE[r.b] || (NODE[r.b] = [])).push([i, -1, r.a]); }); // [route, sens, nœud d'arrivée]
