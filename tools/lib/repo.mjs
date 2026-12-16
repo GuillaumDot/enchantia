@@ -55,6 +55,10 @@ export function versions(root = ROOT) {
 // Noms d'événements émis par un texte source : { t: 'nom', ... } (pushEvent, dispatch, files d'événements).
 export const eventsOf = (t) => [...new Set([...t.matchAll(/\bt:\s*'([a-z][a-z0-9_]*)'/g)].map((x) => x[1]))];
 
+// États qu'un module pose sur le corps d'un être (mesh.userData : « u.nom = … », « u.nom || (u.nom = … ») : deux fils qui prennent le
+// même nom s'écrasent l'un l'autre, et seul le navigateur le voit (u.grip : escalade et prise en main, lot 121-115-116).
+export const statesOf = (t) => [...new Set([...t.matchAll(/(?:\bu|\buserData)\.([A-Za-z_]\w*)\s*=(?![=>])/g)].map((x) => x[1]))];
+
 // Doublons d'une liste.
 export const dups = (a) => [...new Set(a.filter((x, i) => a.indexOf(x) !== i))];
 
