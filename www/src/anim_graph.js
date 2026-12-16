@@ -21,7 +21,7 @@ const TRANS = { 'stand>sit': ['sit_down', 1, 1], 'sit>stand': ['sit_down', -1, 1
 export function transition(from, to, has) { const t = from === to ? null : TRANS[from + '>' + to]; return t && has(t[0]) ? t : null; }
 
 // Fondus [entrée, sortie] en secondes : un coup reçu claque, une attaque part vite et retombe souplement, une posture se prend sans hâte.
-const FADES = [[/^(flinch|hit_|stagger|parry|block|dodge|disarm|knock_down|topple_|startle|stumble|run_stop|land_)/, 0.07, 0.24], [/^(attack|slash|thrust|punch|kick|chop_down|shield_bash|throw|stab|bow_)/, 0.09, 0.26],
+const FADES = [[/^(flinch|hit_|stagger|parry|block|dodge|disarm|knock_down|topple_|startle|stumble|run_stop|land_)/, 0.07, 0.24], [/^(attack|slash|thrust|punch|kick|chop_down|shield_bash|throw|stab|bow_|jab|cross|uppercut|knee_|elbow_|pommel|lunge|spin_|overhead|sweep_|staff_|hook_|body_blow)/, 0.09, 0.26],
   [/^(wake|get_up|go_prone|lie_down|bed_in|kneel_down|chair_sit|die_|vault)/, 0.2, 0.34], [/^(sit_|sleep|prone|crouch|kneel|pray|mourn|beg|chair_|flee_cower|wash|butcher|rummage|tend_fire|lie_|death|milk|beg_mercy|propose|cover_head|pick_lock|drive_reins|write_sit|lean_)/, 0.4, 0.4]]; // les passages d'abord : « kneel_down » commence comme la tenue « kneel »
 export function fadeOf(name, src) {
   let a = 0.2, b = 0.3;
@@ -71,4 +71,4 @@ export function resolve(name, dir, u, has, pose) {
   return has(name) ? name : null;
 }
 // Gestes qui demandent d'être debout : pris assis, à genoux ou couché, le corps se relève d'abord (anim_flow.js), puis frappe.
-poseOf.rise = /^(attack_\w+|slash_back|chop_down|thrust|stab|punch_[lr]|kick|shield_bash|throw|dodge_\w+|war_cry|taunt|finish_down|draw|push|strain|hug|vault|bow|handshake|back_off|ward_off|flourish|fist_shake|ring_bell|post_notice)$/;
+poseOf.rise = /^(attack_\w+|slash_\w+|chop_down|thrust|stab|stab_twin|punch_[lr]|kick|kick_\w+|jab|cross|uppercut|knee_strike|elbow_strike|pommel_strike|lunge_thrust|spin_slash|overhead|sweep_heavy|staff_butt|shield_bash|throw|dodge_\w+|war_cry|taunt|finish_down|draw|push|strain|hug|vault|bow|handshake|back_off|ward_off|flourish|fist_shake|ring_bell|post_notice)$/;

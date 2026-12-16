@@ -10,7 +10,7 @@ import { previewAction, execAction, resolveDoorAction } from './combat.js';
 import { pathTo } from './collide.js';
 import { foes } from './relations.js';
 import { ENV, guarding, staggered, shoveInto, moveCost, sight } from './combat_env.js';
-import { armOf } from './combat_body.js';
+import { armOf } from './combat_body.js'; import { comboAct } from './combo_ai.js';
 import { reactState } from './combat_react.js';
 import { CHEM, EL, elAt, lobItems } from './combat_chem.js';
 
@@ -108,7 +108,7 @@ export function aiAct(s, idx, best) {
       const into = shoveInto(s, me, t, best).into, p = AI.shove[into] || 0;
       if (p && (!beast || (me.beastVar & 3) === 1 || (me.stage | 0) >= 2) && s.rng() < p && act(s, idx, { kind: 'shove', targetIdx: best })) return 'shove';
     }
-    if (pv.ok) { const part = me.level > 8 && s.rng() < 0.3 ? 2 + ((s.rng() * 4) | 0) : 0; return act(s, idx, { kind: 'attack', targetIdx: best, part }) ? 'attack' : 'done'; }
+    if (pv.ok) return act(s, idx, comboAct(s, idx, best)) || act(s, idx, { kind: 'attack', targetIdx: best, part: 0 }) ? 'attack' : 'done'; // son enchaînement (combo_ai.js)
     return !guarding(s, idx) && act(s, idx, { kind: 'guard' }) ? 'guard' : 'done'; // plus assez de PA pour frapper : il se couvre
   }
   if (pv.reason !== 'range' && pv.reason !== 'sight') return 'done';

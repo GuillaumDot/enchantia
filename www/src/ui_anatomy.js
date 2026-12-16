@@ -8,7 +8,7 @@ import { previewAction, enterCombat } from './combat.js';
 import { woundNeed } from './combat_body.js';
 import { combatDo, combatApproach, myTurn } from './combat_flow.js';
 import { aggress } from './relations.js';
-import { hapticTap } from './native_bridge.js';
+import { hapticTap } from './native_bridge.js'; import { limbsOf, LIMB, LIMB_FR } from './combo.js';
 
 const N = {}, P = {}, HOLD = 420, SLOP = 14, FAR = { min: 0, max: 1e9 };
 const ZONES = [['head', 1, 'Tête'], ['arml', 2, 'Bras gauche'], ['torso', 0, 'Torse'], ['armr', 3, 'Bras droit'], ['legs', 4, 'Jambes']];
@@ -51,6 +51,10 @@ export function openAnatomy(app, target, sx, sy) {
     el('small', '', b, ok ? woundHint(s, me, target, part, far ? FAR : pv) : '');
     b.onclick = (e) => { e.stopPropagation(); if (!ok) { hapticTap('light'); return; } close(app); hapticTap('medium'); if (far) combatApproach(app, target, act); else combatDo(app, act); };
   }
+  const has = limbsOf(s, me), slot = { l1: has.includes('elbow') && 'elbow', l2: has.includes('pommel') ? 'pommel' : has.includes('knee') && 'knee', l3: has.includes('kick') && 'kick', l4: has.includes('bash') ? 'bash' : has.includes('pommel') && has.includes('knee') && 'knee' };
+  for (const z in slot) { const k = slot[z]; if (!k) continue; const act = { kind: 'attack', targetIdx: target, part: LIMB[k].zone === 'h' ? 1 : 0, limb: k }, pv = previewAction(s, me, act), ok = far || pv.ok; // le corps entier, pas que l'arme
+    const b = el('button', 'anat-z anat-l z-' + z + (ok ? '' : ' off'), box); el('b', '', b, LIMB_FR[k]); el('span', '', b, far ? '' : pv.ok ? `${pv.hit}% · ${pv.min}–${pv.max}` : WHY[pv.reason] || '—');
+    b.onclick = (e) => { e.stopPropagation(); if (!ok) { hapticTap('light'); return; } close(app); hapticTap('medium'); if (far) combatApproach(app, target, act); else combatDo(app, act); }; }
   el('i', 'anat-ap', box, far ? 'trop loin' : `${base.ap} PA`);
   const c = app.ctx && app.ctx.canvas, m = app.ctx && app.ctx.entityMeshes.get(t.entityId);
   if (sx == null && m && c) { const v = m.position.clone(); v.y += 1; v.project(app.ctx.camera); sx = (v.x * 0.5 + 0.5) * c.clientWidth; sy = (-v.y * 0.5 + 0.5) * c.clientHeight; }

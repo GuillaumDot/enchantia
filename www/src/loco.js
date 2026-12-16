@@ -36,6 +36,7 @@ export function stepLocomotion(mesh, tx, tz, dt, hmap) {
   const so = u.spot; // pas fait vers la chose qu'on touche (anim_live.js) : tenu tant que la case simulée ne change pas
   if (so) { if (so.tx === undefined) { so.tx = tx; so.tz = tz; } if (so.tx !== tx || so.tz !== tz) u.spot = null; else { tx = so.x; tz = so.z; } }
   if (u.off) { tx += u.off[0]; tz += u.off[1]; } // contre la paroi qu'il grimpe, ou sur le faîte (climb_fx.js)
+  if (mv.lx || mv.lz) { p.x -= mv.lx; p.z -= mv.lz; mv.lx = mv.lz = 0; } // fente du coup (fight_fx.js) : ôtée avant le pas, remise après
   let dx = tx - p.x, dz = tz - p.z, dist = Math.hypot(dx, dz);
   if (!(dist <= SNAP)) { p.x = tx; p.z = tz; mv.vx = mv.vz = 0; dist = 0; dx = dz = 0; } // apparition / téléportation (ou position NaN)
   if (!(dt > 0) || !(dt < 1)) { if (hmap) p.y = groundSmooth(hmap, p.x, p.z); return u.spd || 0; } // 1re frame / onglet réveillé : dt invalide
@@ -57,7 +58,7 @@ export function stepLocomotion(mesh, tx, tz, dt, hmap) {
   let nx = p.x + mv.vx * dt, nz = p.z + mv.vz * dt;
   if (dist <= sp1 * dt + 1e-3 || (Math.hypot(tx - nx, tz - nz) < 0.05 && sp1 < 0.6)) { nx = tx; nz = tz; mv.vx = mv.vz = 0; if (!direct && sp0 > 0.25) { const fx = tx - (mv.sx ?? p.x), fz = tz - (mv.sz ?? p.z); mv.yaw = mv.hd = Math.hypot(fx, fz) > 0.3 ? Math.atan2(fx, fz) : ht; } } // arrivé : posé sur sa case, d'aplomb dans le sens de sa marche
   else if (want0 > 0) { const ex = tx - nx, ez = tz - nz, el = Math.hypot(ex, ez), lat = (ex * mv.vz - ez * mv.vx) / Math.max(0.2, sp1); if (el < 1.2 && Math.abs(lat) > 0.02) { nx += (ex / el) * Math.min(el, 0.6 * dt); nz += (ez / el) * Math.min(el, 0.6 * dt); } } // près du but, l'arc se resserre : jamais d'orbite autour de la case
-  p.x = nx; p.z = nz;
+  p.x = nx; p.z = nz; const lg = u.lng; if (lg && (lg[0] || lg[1])) { p.x += (mv.lx = lg[0]); p.z += (mv.lz = lg[1]); } // il se fend jusqu'à la cible puis revient sur sa case
   mv.lift = (mv.lift || 0) + ((u.lift || 0) - (mv.lift || 0)) * Math.min(1, dt * 4); // lift : couché sur un lit (gfx_interior), assis sur un siège : on y monte, on n'y saute pas
   if (hmap) p.y = groundSmooth(hmap, p.x, p.z) + mv.lift;
   const sp = Math.hypot(mv.vx, mv.vz);

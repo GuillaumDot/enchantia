@@ -9,7 +9,7 @@ import { squadPlan } from './squad.js';
 import { occupied } from './npc_path.js';
 import { isPrey } from './beast_mood.js';
 import { foes, inParty, sideOf, REL, SIDE } from './relations.js';
-import { RESTRAIN, restraintOf } from './restraint.js'; import { armUp } from './afflict.js';
+import { RESTRAIN, restraintOf } from './restraint.js'; import { armUp } from './afflict.js'; import { comboAct } from './combo_ai.js';
 
 const C = MATH_CAPS, FL = C.FLAGS, A = {}, B = {}, P = {}, OUT = C.BUBBLE_OUT_M / C.CELL_M;
 export const FIGHT = Object.freeze({ run: 6, limp: 4, alone: 0.7, heal: 0.4 }); // cases par tour en fuite (valide / blessé), seuils de PV
@@ -71,7 +71,7 @@ function runStep(s, idx, plan) { // un pas de fuite : la case libre voisine la p
   const q = getNpc(s, f, B), x0 = me.gridX, y0 = me.gridY, fx = q.gridX, fy = q.gridY, d0 = Math.hypot(x0 - fx, y0 - fy);
   const opts = D8.map(([dx, dy]) => [Math.hypot(x0 + dx - fx, y0 + dy - fy), x0 + dx, y0 + dy]).filter((o) => o[0] > d0).sort((a, b) => b[0] - a[0]);
   for (const [, x, y] of opts) if (execAction(s, idx, { kind: 'move', x, y }).ok) return 'move';
-  return !plan.bit && cheb(me, q) <= 1 && execAction(s, idx, { kind: 'attack', targetIdx: f, part: 0 }).ok ? (plan.bit = 1, 'attack') : 'done'; // acculé : un coup par tour
+  return !plan.bit && cheb(me, q) <= 1 && execAction(s, idx, comboAct(s, idx, f)).ok ? (plan.bit = 1, 'attack') : 'done'; // acculé : un coup par tour
 }
 
 // Contourner l'obstacle : premier pas d'un parcours en largeur borné (rayon 7) qui évite décor ET êtres, jusqu'au contact de la cible t.
@@ -103,7 +103,7 @@ fightPlan.step = function (s, idx, plan) {
   if (plan.stance) return stanceStep(s, idx, plan);
   if (plan.heal !== undefined) { const t = plan.heal; plan.heal = undefined; if (execAction(s, idx, { kind: 'heal', targetIdx: t }).ok) { s.events.push({ t: 'ally_heal', idx, of: t, tick: s.tick }); return 'heal'; } }
   if (plan.detour && alive(s, plan.target)) { // il contourne un obstacle : il garde son chemin (sinon aller-retour au pied du mur)
-    if (execAction(s, idx, { kind: 'attack', targetIdx: plan.target, part: 0 }).ok) return 'attack';
+    if (execAction(s, idx, comboAct(s, idx, plan.target)).ok) return 'attack';
     if (cheb(getNpc(s, idx, A), getNpc(s, plan.target, B)) > 1 && approach(s, idx, plan.target, plan.leash)) return 'move'; // déjà au contact (plus de PA pour frapper) : il ne bouge pas
   }
   const r = squadPlan.step(s, idx, plan);

@@ -95,7 +95,7 @@ export function spawnParticles(v, kind, x, y, z, n = 8, spread = 1, up = 1.5, op
   for (let k = 0; k < n; k++) {
     const i = v.partCur++ % PARTS, a = (v.partCur * 2.399) % 6.283, r = ((v.partCur * 0.618) % 1) * spread;
     v.pPos[i * 3] = x; v.pPos[i * 3 + 1] = y; v.pPos[i * 3 + 2] = z;
-    v.pVel[i * 3] = Math.cos(a) * r * 2; v.pVel[i * 3 + 1] = up * (0.5 + ((v.partCur * 0.37) % 1)); v.pVel[i * 3 + 2] = Math.sin(a) * r * 2;
+    v.pVel[i * 3] = Math.cos(a) * r * 2; v.pVel[i * 3 + 1] = up * (0.5 + ((v.partCur * 0.37) % 1)); v.pVel[i * 3 + 2] = Math.sin(a) * r * 2; if (opts.dir) { v.pVel[i * 3] += opts.dir[0]; v.pVel[i * 3 + 2] += opts.dir[1]; } // gerbe dans le sens du coup (hit_mark.js)
     v.pMax[i] = v.pLife[i] = kind === 'breath' ? 1.2 : 0.7 + (k % 3) * 0.15; v.pSize[i] = opts.size ?? (kind === 'breath' ? 0.35 : 0.5); if (opts.life) v.pMax[i] = v.pLife[i] = opts.life;
     v.pAttr.setXYZW(i, 1, _c.r, _c.g, _c.b); v.eAttr.setX(i, FLIP_EL[kind] ?? -1);
   }

@@ -153,11 +153,11 @@ function fumble(s, a) {
 const dummy = (s, t) => t >= 0 && t < s.npcCount && !!(flags(s, t) & FL.DUMMY);
 // Écoute des événements de la simulation (s.taps, comme practice.feedPractice).
 export function feedKnack(s, ev) {
-  const P = KN.pts, M = s.knr || (s.knr = {});
+  const P = KN.pts, M = s.knr || (s.knr = {}), wk = (e) => (e.limb ? (e.limb === 'bash' ? 'shield' : 'fists') : weaponOf(s, e.a)); // pied, coude… : la main nue (combo.js)
   for (const e of ev) {
     const t = e.t;
-    if (t === 'hit' && !e.env && e.a >= 0) { knackUse(s, e.a, weaponOf(s, e.a), P.hit, dummy(s, e.d) ? KN.need[3] - 1 : KN.max); sty(s, e.a, weaponOf(s, e.a), e.crit || e.part > 0 ? 3 : 0, 1); } // on ne devient pas doué contre un mannequin
-    else if (t === 'miss' && e.a >= 0) { knackUse(s, e.a, weaponOf(s, e.a), P.miss, dummy(s, e.d) ? KN.need[3] - 1 : KN.max); fumble(s, e.a); }
+    if (t === 'hit' && !e.env && e.a >= 0) { knackUse(s, e.a, wk(e), P.hit, dummy(s, e.d) ? KN.need[3] - 1 : KN.max); sty(s, e.a, wk(e), e.crit || e.part > 0 ? 3 : 0, 1); } // on ne devient pas doué contre un mannequin
+    else if (t === 'miss' && e.a >= 0) { knackUse(s, e.a, wk(e), P.miss, dummy(s, e.d) ? KN.need[3] - 1 : KN.max); fumble(s, e.a); }
     else if ((t === 'death' || t === 'down') && e.by >= 0 && !dummy(s, e.idx)) { knackUse(s, e.by, weaponOf(s, e.by), P.kill); sty(s, e.by, weaponOf(s, e.by), 2, 2); }
     else if (t === 'react' && e.k === 'parry') { knackUse(s, e.a, weaponOf(s, e.a), P.parry); sty(s, e.a, weaponOf(s, e.a), 1, 2); }
     else if (t === 'block' && e.by === 'shield') { knackUse(s, e.d, offOf(s, e.d) || 'shield', P.block); sty(s, e.d, 'shield', 1, 2); }

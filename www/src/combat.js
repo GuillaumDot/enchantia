@@ -5,6 +5,7 @@ import { getNpc, setNpc } from './state.js'; import { ghostHit } from './ghosts.
 import { getCell, setCell } from './grid.js'; import { armOf, wound, fall, severLimb, splint, bodyTurn } from './combat_body.js'; import { leave, arrive, face, parry, turnStart } from './combat_react.js'; import { stain, coverHit } from './combat_chem.js'; import { evacuateChildrenToSafety } from './family.js'; import { guardHit } from './combat_guard.js'; import { foes, muster, noteAttack, stillFighting } from './relations.js'; import { isEnvAct, envPreview, envExec, envMods, reach, moveCost, turnEnv } from './combat_env.js'; import { preCombat, seize, turnSurprise } from './initiative.js';
 
 import { blowMods, afterBlow } from './combat_blow.js'; import { koSkip } from './afflict.js'; // genre du coup, poids, assommer, enduits
+import { withLimb, comboMods, comboAfter } from './combo.js'; // enchaînements ; pied, genou, coude, pommeau, bouclier
 const C = MATH_CAPS, FL = C.FLAGS, A = {}, B = {};
 const clamp = (lo, hi, v) => (v < lo ? lo : v > hi ? hi : v);
 const ext = (s, i) => s.ext[i] || (s.ext[i] = { perks: [], traits: [], inv: {}, gear: { weapon: 'fists', armor: null }, spells: {}, points: 0 });
@@ -39,7 +40,8 @@ export function enterCombat(s, centerIdx) {
 
 function slotOf(cb, idx) { for (let i = 0; i < cb.n; i++) if (cb.slots[i] === idx) return i; return -1; }
 
-export function previewAction(s, actorIdx, act) {
+export function previewAction(s, actorIdx, act) { return withLimb(s, actorIdx, act, () => preview0(s, actorIdx, act), { ok: false, hit: 0, min: 0, max: 0, ap: 0, reason: 'limb', notes: [] }); }
+function preview0(s, actorIdx, act) {
   const cb = s.combat, a = getNpc(s, actorIdx, A), e = ext(s, actorIdx), slot = cb ? slotOf(cb, actorIdx) : -1;
   const res = { ok: false, hit: 0, min: 0, max: 0, ap: 0, reason: '', notes: [] }; if (isEnvAct(act)) return envPreview(s, actorIdx, act, slot < 0 ? 99 : cb.ap[slot], res); // pousser, parade, pierre
   if (act.kind === 'move' || act.kind === 'tourniquet' || act.kind === 'heal') {
@@ -47,7 +49,7 @@ export function previewAction(s, actorIdx, act) {
   }
   const t = act.targetIdx;
   if (t == null || t < 0 || t >= s.npcCount || isChild(s, t) || !(flags(s, t) & FL.ALIVE)) { res.reason = t >= 0 && t < s.npcCount && isChild(s, t) ? 'protected' : 'target'; return res; }
-  const d = getNpc(s, t, B), wk = e.gear.weapon, w = armOf(s, actorIdx, a), m = getMasteryModifiers(s, actorIdx, wk); // crocs de la bête, arme tenue, poings du manchot (combat_body.js)
+  const d = getNpc(s, t, B), wk = act.limb ? 'fists' : e.gear.weapon, w = armOf(s, actorIdx, a), m = getMasteryModifiers(s, actorIdx, wk); // crocs de la bête, arme tenue, poings du manchot (combat_body.js)
   const why = reach(s, a, d, w); // corps à corps : cases voisines seulement ; tir : portée + ligne de vue
   if (why) { res.reason = why; return res; }
   const de = ext(s, t), ar = ARMOR_MATRIX[de.gear.armor] || { dt: 0, dr: 0 };
@@ -63,7 +65,7 @@ export function previewAction(s, actorIdx, act) {
   const dr = clamp(0, C.DR_MAX, ar.dr), raw = w.dmg + m.dmg;
   res.min = Math.max(1, Math.floor((raw * 0.8 - effDT) * (1 - dr)));
   res.max = Math.max(1, Math.floor((raw * 1.2 - effDT) * (1 - dr)));
-  duelMods(s, actorIdx, t, res); blowMods(s, actorIdx, t, w, res); // attaque combinée, parade de l'arme adverse (mastery.js) ; armure contre tranchant, pointe ou masse, poids porté (combat_blow.js)
+  duelMods(s, actorIdx, t, res); blowMods(s, actorIdx, t, w, res); comboMods(s, actorIdx, t, res); // attaque combinée, parade de l'arme adverse (mastery.js) ; armure contre tranchant, pointe ou masse, poids porté (combat_blow.js)
   res.ap = Math.max(C.AP_FLOOR_ACTION, w.ap - m.apRed);
   res.ok = slot < 0 || cb.ap[slot] >= res.ap; if (!res.ok) res.reason = 'ap';
   return res;
@@ -74,7 +76,8 @@ function juice(s, crit) {
   if (s.settings.shake) s.events.push({ t: 'shake', k: crit ? 0.4 : 0.2, tick: s.tick });
 }
 
-export function execAction(s, actorIdx, act) {
+export function execAction(s, actorIdx, act) { return withLimb(s, actorIdx, act, () => exec0(s, actorIdx, act), { ok: false, reason: 'limb' }); }
+function exec0(s, actorIdx, act) {
   const cb = s.combat, slot = cb ? slotOf(cb, actorIdx) : -1, pv = previewAction(s, actorIdx, act);
   if (!pv.ok || !(flags(s, actorIdx) & FL.ALIVE)) return { ok: false, reason: pv.ok ? 'dead' : pv.reason || 'ap' };
   if (slot >= 0) cb.ap[slot] -= pv.ap; if (isEnvAct(act)) { if (cb) cb.undo = null; return envExec(s, cb, slot, actorIdx, act, pv); }
@@ -96,12 +99,12 @@ export function execAction(s, actorIdx, act) {
   }
   const t = act.targetIdx, hit = s.rng() * 100 < pv.hit;
   setNpc(s, actorIdx, { actionAnim: 2, targetId: t + 1 }); if (cb) s.memory.set(t, s.tick + C.COMBAT_MEMORY_S); noteAttack(s, actorIdx, t); face(s, actorIdx, t);
-  if (!hit) { s.events.push({ t: 'miss', a: actorIdx, d: t, part: act.part | 0, react: act.react, tick: s.tick }); coverHit(s, actorIdx, t); return { ok: true, hit: false }; }
-  const m = getMasteryModifiers(s, actorIdx, ext(s, actorIdx).gear.weapon), crit = s.rng() < 0.05 + m.crit;
+  if (!hit) { s.events.push({ t: 'miss', a: actorIdx, d: t, part: act.part | 0, react: act.react, tick: s.tick }); comboAfter(s, actorIdx, t, act, false, 0); coverHit(s, actorIdx, t); return { ok: true, hit: false }; }
+  const m = getMasteryModifiers(s, actorIdx, act.limb ? 'fists' : ext(s, actorIdx).gear.weapon), crit = s.rng() < 0.05 + m.crit;
   const dmg = ghostHit(s, actorIdx, t, parry(s, actorIdx, t, guardHit(s, actorIdx, t, Math.max(1, Math.floor((pv.min + s.rng() * (pv.max - pv.min + 1)) * (crit ? 1.5 : 1))), act.part | 0, crit))); // bouclier / casque, parade en réaction, puis fantôme : seuls l'argent et le feu mordent (ghosts.js)
   const d = getNpc(s, t, B), hp = Math.max(0, d.hp - dmg);
   setNpc(s, t, { hp, actionAnim: 3 }); juice(s, crit);
-  s.events.push({ t: 'hit', a: actorIdx, d: t, dmg, crit, part: act.part | 0, react: act.react, tick: s.tick });
+  s.events.push({ t: 'hit', a: actorIdx, d: t, dmg, crit, part: act.part | 0, react: act.react, tick: s.tick }); comboAfter(s, actorIdx, t, act, true, dmg); // geste de la série, déséquilibre du coup de pied
   const lethal = hp === 0;
   if (!(flags(s, t) & FL.GHOST)) wound(s, actorIdx, t, act.part | 0, dmg, crit, lethal); afterBlow(s, actorIdx, t, act.part | 0, dmg, crit, lethal); if (lethal) kill(s, t, actorIdx, dmg); // os brisé, membre tranché, entaille, tête ; puis à terre ou mort (combat_body.js)
   return { ok: true, hit: true, dmg, crit, lethal };

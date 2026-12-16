@@ -45,7 +45,7 @@ export function bodyOf(s, idx, n = getNpc(s, idx, N), out = {}) {
 }
 
 // Arme réellement utilisée : crocs de la bête, arme tenue, sinon crochet ou poings quand le corps ne permet plus de la tenir.
-export function armOf(s, idx, n = getNpc(s, idx, N)) {
+export function armOf(s, idx, n = getNpc(s, idx, N)) { const U = armOf.use; if (U && U.i === idx) return U.w; // coup de pied, genou, coude, pommeau, bouclier (combo.withLimb)
   if (n.bitFlags & FL.BEAST) return natural(n);
   const e = s.ext[idx], w = WEAPON_MATRIX[e && e.gear && e.gear.weapon] || WEAPON_MATRIX.fists;
   if (!(n.injuryFlags & 3) && !(e && e.bone & 3)) return w;

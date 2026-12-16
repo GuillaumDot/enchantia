@@ -476,6 +476,14 @@ Object.assign(EXPORTS, {
   gfx_carry: 'GESTURE carryLook stepCarryGfx',
   carry_fx: 'UN_LINES uneaseLine stepCarryFx' });
 // <<< équipement porté
+// >>> combat enchaîné : listes ajoutées à part, pour ne pas heurter les lignes partagées (tools/addmod.mjs)
+CORE.push('combo', 'combo_ai', 'clips_combo'); ALL.push('combo', 'combo_ai', 'clips_combo', 'hit_mark');
+Object.assign(EXPORTS, {
+  combo: 'COMBO LIMB LIMB_FR weaponBase limbOk limbsOf limbClip withLimb comboNext comboMods comboAfter',
+  combo_ai: 'comboAct',
+  clips_combo: 'COMBO_CLIPS',
+  hit_mark: 'HITMARK markHit feedHitMarks stepHitMarks' });
+// <<< combat enchaîné
 const assert = (c, m) => { if (!c) throw new Error(m || 'assertion'); };
 async function test(name, fn) { try { await fn(); results.push([true, name]); } catch (e) { results.push([false, name, e && (e.stack || e.message) || String(e)]); } }
 const src = (m) => (globalThis.__readSrc ? globalThis.__readSrc(m) : fetch(SRC + m + '.js').then((r) => r.text()));
@@ -4944,6 +4952,39 @@ await test('Combat ressenti : style et zone, défense selon le coup, armure et c
   const fx = await src('fx_router'), af = await src('anim_flow'), mn = await src('main'), cm = await src('combat');
   assert(/fightLate\(app, e/.test(fx) && /u\.guard/.test(af) && /closeEyes/.test(mn) && /stepWake/.test(mn) && /t: 'miss', a: actorIdx, d: t, part/.test(cm), 'branchements');
 });
+// >>> tests combat enchaîné
+await test('Combat enchaîné : séries selon la maîtrise, coup final, pied, genou, coude, pommeau, bouclier, l\'IA suit sa série, impacts au contact', async () => {
+  const CO = await import(SRC + 'combo.js'), CA = await import(SRC + 'combo_ai.js'), C = await import(SRC + 'combat.js'), CBd = await import(SRC + 'combat_body.js'), AL = await import(SRC + 'anim_lib.js'), KN = await import(SRC + 'knack.js');
+  const has = (n) => !!AL.libInfo(n) || /^attack_(sword|axe|spear|bow)$/.test(n), cs = await src('combo');
+  for (const m of cs.matchAll(/'([a-z_]+:[htl](?::[a-z]+)?(?: [a-z_]+:[htl](?::[a-z]+)?)*)'/g)) for (const st of m[1].split(' ')) assert(has(st.split(':')[0]), 'geste de série : ' + st);
+  for (const n of ['kick_low', 'kick_round', 'staff_butt', 'pommel_strike', 'knee_strike', 'elbow_strike', 'shield_bash', 'step_in', 'step_back', 'circle_l', 'circle_r', 'bob_weave', 'feint']) assert(has(n), 'geste ' + n);
+  const E = (x) => Object.assign({ perks: [], traits: [], inv: {}, gear: { weapon: 'fists', armor: null }, spells: {}, points: 0 }, x);
+  const w = createWorldState(5); w.blocked = () => false; const a = spawn(w, { gridX: 5, gridY: 5, bitFlags: FL.PLAYER, level: 3 }); w.playerIdx = a;
+  const t = spawn(w, { gridX: 6, gridY: 5, faction: 2, bitFlags: FL.HOSTILE, level: 1 }); setNpc(w, t, { hp: 900, maxHp: 900 }); setNpc(w, a, { hp: 900, maxHp: 900 }); w.ext[a] = E({}); w.ext[t] = E({});
+  C.enterCombat(w, a); const cb = w.combat, sa = cb.slots.indexOf(a), st = cb.slots.indexOf(t), hit = (act) => { w.rng = () => 0.1; cb.ap[sa] = 10; return C.execAction(w, a, act); };
+  const P = { kind: 'attack', targetIdx: t, part: 0 }, cap = CO.COMBO.cap[KN.rankOf(w, a)], p1 = C.previewAction(w, a, P);
+  assert(p1.ok && p1.chain === 1 && !p1.notes.some((n) => /Enchaînement/.test(n)), 'premier coup : pas de série');
+  assert(hit(P).hit && w.events.filter((e) => e.t === 'hit').pop().cn === 1, 'le coup dit son rang dans la série');
+  const p2 = C.previewAction(w, a, P); assert(p2.chain === 2 && p2.hit === Math.min(95, p1.hit + CO.COMBO.acc) && p2.notes.some((n) => /Enchaînement/.test(n)), 'deuxième coup : l\'autre est en retard (' + p1.hit + ' -> ' + p2.hit + ')');
+  for (let k = 2; k < cap; k++) hit(P); const pf = C.previewAction(w, a, P); assert(pf.fin && pf.max >= Math.round(p1.max * CO.COMBO.fin) - 1, 'coup final au bout de la série (' + cap + ' coups au rang ' + KN.rankOf(w, a) + ')');
+  hit(P); assert(w.events.some((e) => e.t === 'combo' && e.fin === 1 && e.a === a) && C.previewAction(w, a, P).chain === 1, 'après le coup final, la série repart');
+  hit(P); w.rng = () => 0.99; cb.ap[sa] = 10; C.execAction(w, a, P); assert(C.previewAction(w, a, P).chain === 1, 'un coup manqué casse la série');
+  // le corps entier : pied, genou, coude ; pommeau avec une lame ; bouclier au bras ; jambe perdue : plus de coup de pied
+  assert(CO.limbsOf(w, a).join() === 'kick,knee,elbow', 'mains nues : pied, genou, coude (' + CO.limbsOf(w, a) + ')');
+  cb.cmb = {}; const pk = C.previewAction(w, a, { kind: 'attack', targetIdx: t, part: 0, limb: 'kick' }), p0 = C.previewAction(w, a, P);
+  assert(pk.ok && pk.ap === 3 && pk.max > p0.max && C.previewAction(w, a, { kind: 'attack', targetIdx: t, part: 0, limb: 'bash' }).reason === 'limb', 'le pied frappe plus fort que le poing ; pas de bouclier, pas de coup de bouclier');
+  cb.env && (cb.env.stun[st] = 0); hit({ kind: 'attack', targetIdx: t, part: 0, limb: 'kick' }); const ek = w.events.filter((e) => e.t === 'hit').pop();
+  assert(ek.limb === 'kick' && ek.clip === 'kick' && cb.env.stun[st] >= 1 && CBd.armOf(w, a).base === 'fists', 'coup de pied : il chancelle (PA perdus), l\'arme revient en main');
+  w.ext[a].gear.weapon = 'sword_iron'; w.ext[a].gear.off = 'shield_wood'; assert(CO.limbsOf(w, a).includes('pommel') && CO.limbsOf(w, a).includes('bash') && CO.limbClip('pommel', 'h', 'blade') === 'pommel_strike', 'lame et bouclier : pommeau et coup de bouclier');
+  setNpc(w, a, { injuryFlags: 12 }); assert(!CO.limbOk(w, a, 'kick') && C.execAction(w, a, { kind: 'attack', targetIdx: t, part: 0, limb: 'kick' }).reason === 'limb', 'jambes perdues : plus de coup de pied'); setNpc(w, a, { injuryFlags: 0 });
+  // l'IA suit sa série : chaque coup choisi est jouable, les gestes s'enchaînent
+  w.ext[t].gear.weapon = 'sword_iron'; const acts = []; for (let k = 0; k < 6; k++) { const ac = CA.comboAct(w, t, a); acts.push(ac); w.rng = () => 0.1; cb.ap[st] = 10; assert(C.execAction(w, t, ac).ok, 'coup IA jouable : ' + JSON.stringify(ac)); }
+  const clips = w.events.filter((e) => e.t === 'hit' && e.a === t).map((e) => e.clip || '-'); assert(new Set(clips).size >= 2 && w.events.some((e) => e.t === 'combo' && e.a === t), 'le PNJ enchaîne des gestes variés : ' + clips.join(' '));
+  // branchements : le geste de la série joué au contact, fente, marques de coup, IA, silhouette du héros
+  const ff = await src('fight_fx'), fx = await src('fx_router'), lc = await src('loco'), sq = await src('squad'), ca = await src('combat_ai'), ua = await src('ui_anatomy'), mn = await src('main');
+  assert(/e\.clip/.test(ff) && /lunge\(/.test(ff) && /footwork\(/.test(ff) && /u\.lng/.test(lc) && /markHit\(/.test(fx) && /comboAct/.test(sq) && /comboAct/.test(ca) && /limbsOf/.test(ua) && /app\.slow/.test(mn), 'branchements');
+});
+// <<< tests combat enchaîné
 // >>> tests portes et rondes
 await test('Portes et rondes : remparts sans brèche, portail qui s\'ouvre de l\'intérieur, filtrage selon la peur des brigands, « Halte ! » au village, rondes et fouilles, corps trouvé, guet qui s\'adapte', async () => {
   const SC = await import(SRC + 'sim_core.js'), GR = M.gate_rule, PT = M.patrol, AD = M.ward_adapt, W = M.ward, WG = M.ward_gate, WT = M.ward_watch, IW = M.interact_ward, I = M.interiors, ST = M.settlement, D = M.doors, K = M.locks;

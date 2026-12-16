@@ -77,7 +77,8 @@ function frame(t) {
   const app = appState;
   if (!app.running) return;
   requestAnimationFrame(frame);
-  const dt = Math.min(0.05, (t - app.last) / 1000 || 0); app.last = t;
+  let dt = Math.min(0.05, (t - app.last) / 1000 || 0); app.last = t;
+  if (app.slow > 0) { app.slow -= dt; dt *= 0.3; } // ralenti du coup décisif (hit_mark.js)
   if (app.gpuPaused) return;
   stepWake(app, dt); // paupières (wake_view.js)
   if (app.hitstop > 0) { app.hitstop -= dt; return; } // TactileJuice hitstop 40 ms
