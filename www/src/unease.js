@@ -6,7 +6,7 @@
 // le méfiant s'éloigne, le doux s'enfuit à l'abri, le pieux prie, le curieux regarde, l'ami demande ce qui se passe, l'ennemi juré
 // dégaine. La même règle vaut quand c'est un habitant qui brandit (lame tirée par choix, brigand sur le point de frapper).
 // Une fois par minute de jeu, hors combat, autour du héros. Événement 'unease' { by, idx, k, why, lvl } lu par carry_fx.js (répliques,
-// gestes, regards). État transitoire s.uns = { cd: { 'témoin|auteur|quoi': tick }, warn: { 'auteur|quoi': [sommations, tick, rapporté] } }.
+// gestes, regards). État transitoire s.uns = { cd: { 'témoin|auteur|quoi': tick }, warn: { 'auteur|quoi': [sommations, tick, rapporté] }, log: [[tick, témoin, auteur, réaction, quoi]] }.
 import { MATH_CAPS } from './data_world.js';
 import { getNpc, setNpc } from './state.js';
 import { witnesses, commit } from './repute.js';
@@ -26,7 +26,7 @@ export const UNEASE = Object.freeze({ near: 24, cool: 300, warnT: 50, law: 100, 
 // draw tire son arme, mock se moque, ask demande ce qui se passe, pray prie. Effet sur le moral et l'opinion (envers le héros).
 export const UN_FX = Object.freeze({ eye: [0, 0], warn: [0, -1], scold: [0, -3], plead: [-2, -1], back: [-4, -2], flee: [-10, -4], hide: [-8, -2], draw: [-2, -5], mock: [0, -1], ask: [0, 0], pray: [2, -1] });
 const BRAVE = /^(bold|hot|proud)$/, SHARP = /^(wary|sly)$/, CALM = /^(stoic|grim|hardy)$/, SOFT = /^(gentle|dreamy|pious)$/;
-const U = (s) => s.uns || (s.uns = { cd: {}, warn: {} });
+const U = (s) => s.uns || (s.uns = { cd: {}, warn: {}, log: [] });
 const cheb = (a, b) => Math.max(Math.abs(a.gridX - b.gridX), Math.abs(a.gridY - b.gridY));
 const isLaw = (n, e, role) => role === 'guard' || role === 'king' || role === 'soldier' || ((e.cls ?? n.primaryDisc) & 7) === 0;
 
@@ -88,6 +88,7 @@ export function stepUnease(s, clk) {
   if (!clk || s.combat || s.playerIdx < 0) return 0;
   const S = U(s), p = getNpc(s, s.playerIdx, PL), who = [s.playerIdx];
   for (const k in S.cd) if (S.cd[k] <= s.tick) delete S.cd[k];
+  if (S.log.length > 24) S.log.splice(0, S.log.length - 24);
   for (const k in (s.wld && s.wld.d) || {}) who.push(+k);
   for (const k in s.rite || {}) who.push(+k);
   for (let i = 0; i < s.npcCount; i++) { const e = s.ext[i]; if (e && e.lit > s.tick) who.push(i); }
@@ -107,7 +108,7 @@ export function stepUnease(s, clk) {
         const k = applyUnease(s, w, i, sh, k0);
         if (k === 'warn' && sh.why !== 'torch') law(s, w, i, sh, Pl, wit);
         S.cd[ck] = s.tick + (k === 'warn' ? UNEASE.warnT : UNEASE.cool); m++;
-        s.events.push({ t: 'unease', by: w, idx: i, k, why: sh.line, lvl: sh.lvl, tick: s.tick });
+        s.events.push({ t: 'unease', by: w, idx: i, k, why: sh.line, lvl: sh.lvl, tick: s.tick }); S.log.push([s.tick, w, i, k, sh.line]); // le rendu lit S.log (carry_fx.js)
       }
       total += m;
     }

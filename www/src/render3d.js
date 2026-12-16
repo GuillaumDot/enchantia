@@ -22,6 +22,7 @@ import { stepBuild } from './gfx_build.js'; import { stepWeatherFx } from './vfx
 
 import { stepWorldGfx } from './gfx_world.js'; import { createTerrain, fillRelief, buildTerrain, groundMatrix } from './gfx_terrain.js';
 import { stepHeftGfx } from './gfx_heft.js';
+import { carryLook, stepCarryGfx } from './gfx_carry.js';
 const SHADOWS = 64, XRAY_MAX = 16, BUBBLE2 = 15 * 15;
 const ZOOMS = [0.6, 0.85, 1.1, 1.4, 1.8];
 const _m = new THREE.Matrix4(), _p = new THREE.Vector3(), _q = new THREE.Quaternion(), _s = new THREE.Vector3(), _c = new THREE.Color();
@@ -119,7 +120,7 @@ function prepEntity(mesh) { // une seule fois par entité : ombres portées + li
   const parts = [], u = mesh.userData;
   if (!u.beast && u.look) { if (u.look.weapon) attachGear(mesh, u.look.weapon); if (u.look.off) attachGear(mesh, u.look.off); } // arme selon rôle/équipement
   else if (!u.beast && mesh.getObjectByName('Socket_HandR')) attachGear(mesh, u.hostile ? 'wpn_axe' : 'wpn_sword');
-  if (!u.glbTried) { u.glbTried = true; if (u.beast) upgradeBeast(mesh, u.kind || 'wolf'); else if (u.look) upgradeHuman(mesh); } // .glb riggés, procédural en repli
+  if (!u.glbTried) { u.glbTried = true; if (u.beast) upgradeBeast(mesh, u.kind || 'wolf'); else if (u.look) { carryLook(u); upgradeHuman(mesh); } } // .glb riggés, procédural en repli ; armes, sacs et objets portés : gfx_carry.js
   mesh.traverse((o) => { if (o.isMesh) { o.castShadow = true; parts.push(o); } });
   u.parts = parts;
   u.xrayBit = u.faction === 0 ? 2 : u.hostile ? 4 : 16;
@@ -177,6 +178,7 @@ renderFrame.world = (ctx, s, p, dt, shake = 0) => {
   if (ctx.onAudioFrame) ctx.onAudioFrame(s, dt, p.gridX * 2, p.gridY * 2);
   stepVfx(ctx.vfx, dt, ctx.tier, s.weather, GLOBAL_UNIFORMS.uWinterFactor.value); stepPhysicsFx(ctx.phys, dt, s.blocked); stepFloatingTexts(ctx.floatText, dt);
   updateNpcLife(ctx, s, p, dt); // PNJ : routines -> clips, regard, barks
+  stepCarryGfx(ctx, s, p, dt); // ce que chacun porte se voit : fourreau, dos, bandoulière, sac, outils ; lame tirée ou rangée (gfx_carry.js)
   stepWeatherFx(ctx, s, dt); stepBuild(ctx, s, p, dt); stepWorldGfx(ctx, s, p, dt); stepHeftGfx(ctx, s, p, dt); stepDecor(ctx, dt); // modèles Bloc 5 : construction, cultures, filons, cadavres, port (gfx_build.js)
   upgradeFlora(ctx); // .glb Grok arrivés : remplacent les replis procéduraux de la végétation
 };

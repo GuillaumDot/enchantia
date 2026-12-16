@@ -33,7 +33,7 @@ const DRINK = /^(water|ale|wine|milk|mead)$/, MAXB = 3, MAXL = 2;
 export function armInfo(key) {
   if (!key || key === 'fists') return null;
   const L = ask('armOf', key);
-  if (L && L.base) { const at = L.carry || CARRY[L.base] || 'belt'; return { base: L.base, two: !!L.two, at, len: +L.len || LEN[L.base] || 1, sheath: L.sheath != null ? L.sheath | 0 : at === 'hip' ? 1 : 0 }; }
+  if (L && L.base && L.kind !== 'shield' && L.kind !== 'armor' && L.kind !== 'helm') { const at = L.carry || CARRY[L.base] || 'belt'; return { base: L.base, two: !!L.two, at, len: +L.len || LEN[L.base] || 1, sheath: L.sheath != null ? L.sheath | 0 : at === 'hip' ? 1 : 0 }; }
   const w = WEAPON_MATRIX[key], b = w ? w.base : String(key).split('_')[0];
   if (!CARRY[b]) return null;
   return { base: b, two: TWO.test(b), at: CARRY[b], len: LEN[b], sheath: b === 'sword' || b === 'dagger' ? 1 : 0 };
@@ -42,7 +42,7 @@ export function armInfo(key) {
 // Un bouclier : { at } ('back' ou 'belt' pour la bocle) ; null sinon.
 export function shieldInfo(key) {
   if (!key) return null;
-  const L = ask('armOf', key); if (L && (L.shield || L.base === 'shield' || /^(buckler|bocle|targe|ecu|pavise|pavois)/.test(L.base || ''))) return { at: L.carry === 'belt' ? 'belt' : 'back' };
+  const L = ask('armOf', key); if (L && (L.kind === 'shield' || L.base === 'shield' || /^(buckler|bocle|targe|ecu|kite|pavise|pavois)/.test(L.base || ''))) return { at: L.carry === 'belt' ? 'belt' : 'back' };
   const a = ARMOR_MATRIX[key]; return (a && a.base === 'shield') || /^shield/.test(key) ? { at: 'back' } : null;
 }
 

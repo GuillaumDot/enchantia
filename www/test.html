@@ -313,7 +313,7 @@ Object.assign(EXPORTS, {
   uprising: 'RISING pretenderOf ralliedTowns stepUprisingDay' });
 // <<< révolte
 // >>> équipement porté : listes ajoutées à part, pour ne pas heurter les lignes partagées (tools/addmod.mjs)
-CORE.push('carry_links', 'carry', 'wield', 'odd_place', 'rite_ready', 'unease', 'carry_sim'); ALL.push('carry_links', 'carry', 'wield', 'odd_place', 'rite_ready', 'unease', 'carry_sim');
+CORE.push('carry_links', 'carry', 'wield', 'odd_place', 'rite_ready', 'unease', 'carry_sim'); ALL.push('carry_links', 'carry', 'wield', 'odd_place', 'rite_ready', 'unease', 'carry_sim', 'gfx_carry_kit', 'gfx_carry_gear', 'gfx_carry', 'carry_fx');
 Object.assign(EXPORTS, {
   carry_links: 'CLINKS linkCarry loadCarryLinks ask',
   carry: 'CARRY SLOT_FR BAG BAG_FR armInfo shieldInfo carryOf carrySig carryText',
@@ -321,7 +321,11 @@ Object.assign(EXPORTS, {
   odd_place: 'PLACE_FR BLADE RITE_LVL ODD isSacred placeOf oddTorch',
   rite_ready: 'READY riteReady readyRite releaseRite stepRites',
   unease: 'UNEASE UN_FX showsOf reactionOf applyUnease stepUnease',
-  carry_sim: 'stepCarrySim' });
+  carry_sim: 'stepCarrySim',
+  gfx_carry_kit: 'KC METAL kitMats BOX CYL SPH CONE TOR put place bakeKit kitMesh armParts',
+  gfx_carry_gear: 'gearParts',
+  gfx_carry: 'GESTURE carryLook stepCarryGfx',
+  carry_fx: 'UN_LINES uneaseLine stepCarryFx' });
 // <<< équipement porté
 const assert = (c, m) => { if (!c) throw new Error(m || 'assertion'); };
 async function test(name, fn) { try { await fn(); results.push([true, name]); } catch (e) { results.push([false, name, e && (e.stack || e.message) || String(e)]); } }
