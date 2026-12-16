@@ -30,7 +30,7 @@ export function bondsPage(s, side) {
     return out.sort((a, b) => recOf(s, b)[1] - recOf(s, a)[1] || Math.abs(recOf(s, b)[0]) - Math.abs(recOf(s, a)[0]));
   }
   for (let i = 0; i < s.npcCount; i++) {
-    const e = s.ext[i]; if (!e || !(e.kn & 3) || i === s.playerIdx || sideOfRec(e.nm)) continue;
+    const e = s.ext[i]; if (!e || !(e.kw & 3) || i === s.playerIdx || sideOfRec(e.nm)) continue;
     if (getNpc(s, i, N).bitFlags & FL.ALIVE) out.push(i);
   }
   return out.sort((a, b) => (s.ext[b].kt | 0) - (s.ext[a].kt | 0)).slice(0, 40);
