@@ -10,6 +10,7 @@ import { cookMeal } from './crafting.js';
 import { inspectSecretSite, updateFieldGuide } from './explore.js';
 import { itemInfo } from './inventory.js';
 import { campMenu, campAct, CAMP_OPTS } from './camp.js';
+import { groomMenu, groomAct } from './groom.js';
 import { marksOf, washMarks } from './wounds.js';
 import { practice, XP, yieldBonus } from './practice.js'; import { D } from './disciplines.js'; import { featMeal } from './feats.js';
 
@@ -112,7 +113,7 @@ export function findEnvAction(s, p) {
 export function fireMenu(s, idx, it) {
   const inv = ext(s, idx).inv, out = campMenu(s, idx, it), cook = [];
   for (const [meal, label, need] of COOK) if (Object.keys(need).every((k) => (inv[k] | 0) >= need[k])) cook.push({ k: 'cook_' + meal, label });
-  out.splice(2, 0, ...(cook.length ? cook : [{ k: 'cook', label: 'Cuisiner' }]));
+  out.splice(2, 0, ...(cook.length ? cook : [{ k: 'cook', label: 'Cuisiner' }]), ...groomMenu(s, idx)); // se raser, se couper les cheveux (groom.js)
   return out;
 }
 
@@ -124,6 +125,7 @@ export function useEnv(s, idx, it, opt) {
   const e = ext(s, idx), n = getNpc(s, idx, N), o = opt || (it.menu && it.menu[0] && it.menu[0].k) || '';
   if (s.combat) return { ok: false, text: 'Pas le moment !' };
   if (CAMP_OPTS.includes(o)) return campAct(s, idx, it, o);
+  if (o.startsWith('groom_')) return groomAct(s, idx, o);
   if (o === 'cook') return { ok: false, text: 'Rien à cuire : 2 viandes, 1 poisson ou 2 blés.' };
   if (o.startsWith('cook_')) {
     const r = cookMeal(s, idx, o.slice(5));

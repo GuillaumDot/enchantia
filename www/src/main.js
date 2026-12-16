@@ -15,7 +15,7 @@ import { execAction, endTurn, undoMove } from './combat.js'; import { stepCombat
 import { useEnv } from './interact_env.js';
 import { revealFog } from './explore.js'; import { stepNpcRoutines } from './npc_routine.js';
 import { beastKind } from './herd.js';
-import { feedLifeFx } from './life_fx.js'; import { feedDecorFx } from './gfx_decor.js'; import { feedWorldFx } from './world_fx.js'; import { feedHeftFx } from './gfx_heft.js'; import { feedWardFx } from './ward_fx.js'; import { feedNightFx } from './night_fx.js';
+import { feedLifeFx } from './life_fx.js'; import { feedDecorFx } from './gfx_decor.js'; import { feedWorldFx } from './world_fx.js'; import { feedHeftFx } from './gfx_heft.js'; import { feedWardFx } from './ward_fx.js'; import { feedNightFx } from './night_fx.js'; import { feedDress } from './dress_fx.js';
 import { feedSocietyFx } from './ui_society.js'; import { openSquad, squadSelect, updateSquadHud } from './ui_squad.js';
 import { saveLocalTlv, loadLocalTlv, exportSaveFile, importSaveFile, resetCampaign } from './save.js';
 import { dozeOff, wakeUp } from './rest.js'; import { feedBody } from './ui_body.js'; import { openSuccession } from './ui_dynasty.js';
@@ -45,7 +45,7 @@ function buildMeshes(app) {
   for (let i = 0; i < s.npcCount; i++) {
     const n = getNpc(s, i, N);
     if (ctx.entityMeshes.has(n.entityId)) continue;
-    const m = buildEntityMesh(n, { beast: !!(n.bitFlags & FL.BEAST), kind: beastKind(n, s.ext[i]), ext: s.ext[i] });
+    const m = buildEntityMesh(n, { beast: !!(n.bitFlags & FL.BEAST), kind: beastKind(n, s.ext[i]), ext: s.ext[i], day: s.day });
     m.position.set(n.gridX * 2, 0, n.gridY * 2);
     m.userData.age = n.ageLife & 7; // enfants : modèles à leur taille (human_child / human_infant), repli procédural réduit (rig_child.js)
     ctx.scene.add(m); ctx.entityMeshes.set(n.entityId, m);
@@ -55,7 +55,7 @@ function buildMeshes(app) {
 function onEvents(app) {
   const s = app.state, ev = drainSimEvents(s);
   feedSocietyFx(app, ev); // bandeaux, interpellation, geôle (ui_society.js) ; les actes eux-mêmes sont jugés dans le cœur (sim_core.installSim)
-  routeFxEvents(app, ev); feedCombatEvents(app, ev); feedLifeFx(app, ev); feedDecorFx(app, ev); feedBody(app, ev); feedBodyFx(app, ev); feedWoundFx(app, ev); feedProgressFx(app, ev); feedWorldFx(app, ev); feedHeftFx(app, ev); feedWardFx(app, ev); feedNightFx(app, ev); // VFX, physique, textes flottants, anim, audio
+  routeFxEvents(app, ev); feedCombatEvents(app, ev); feedLifeFx(app, ev); feedDecorFx(app, ev); feedBody(app, ev); feedBodyFx(app, ev); feedWoundFx(app, ev); feedProgressFx(app, ev); feedWorldFx(app, ev); feedHeftFx(app, ev); feedWardFx(app, ev); feedNightFx(app, ev); feedDress(app, ev); // VFX, physique, textes flottants, anim, audio
   for (const e of ev) {
     if (e.t === 'hitstop') appState.hitstop = e.ms / 1000;
     else if (e.t === 'shake') appState.shake = e.k;

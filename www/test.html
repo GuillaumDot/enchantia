@@ -313,14 +313,17 @@ Object.assign(EXPORTS, {
   uprising: 'RISING pretenderOf ralliedTowns stepUprisingDay' });
 // <<< révolte
 // >>> armes, armures et tenues : listes ajoutées à part, pour ne pas heurter les lignes partagées (tools/addmod.mjs)
-CORE.push('arms', 'arsenal', 'garb', 'arms_shape'); ALL.push('arms', 'arsenal', 'garb', 'ui_icons_arms', 'arms_shape', 'gfx_arms');
+CORE.push('arms', 'arsenal', 'garb', 'arms_shape', 'wear', 'groom'); ALL.push('arms', 'arsenal', 'garb', 'ui_icons_arms', 'arms_shape', 'gfx_arms', 'wear', 'groom', 'dress_fx');
 Object.assign(EXPORTS, {
   arms: 'ARMS ARMOR_INFO HELMS armOf',
   arsenal: 'gearKey forgeOf armsKit',
   garb: 'GARB garbLook',
   ui_icons_arms: 'ARMS_ART',
   arms_shape: 'ARM_TINT armParts',
-  gfx_arms: 'armMesh' });
+  gfx_arms: 'armMesh',
+  wear: 'COVER wearLook',
+  groom: 'HABIT hairNow beardNow groomDays groomLook groomMenu groomAct',
+  dress_fx: 'lookSig redressMesh feedDress' });
 // <<< armes, armures et tenues
 const assert = (c, m) => { if (!c) throw new Error(m || 'assertion'); };
 async function test(name, fn) { try { await fn(); results.push([true, name]); } catch (e) { results.push([false, name, e && (e.stack || e.message) || String(e)]); } }
@@ -4123,6 +4126,39 @@ await test('Armes, armures et tenues : 26 armes de plus, chacune décrite, forg�
   assert(straw >= 15 && fur >= 15 && dyedCity > dyedHam, `paille ${straw}, fourrure ${fur}, teint ${dyedCity} contre ${dyedHam}`);
   const lg = look(5, 0, 0, { weapon: 'halberd_iron', armor: 'brigandine_iron', head: 'helm_coif' }), ls = look(5, 0, 0, { weapon: 'sword_iron', armor: 'gambeson_wood', off: 'buckler_iron' });
   assert(lg.armor === 2 && !lg.off && lg.head === 'hood' && lg.headCol === 0x6a6e74 && ls.armor === 1 && ls.off === 'wpn_shield', 'ce qu\'on porte se voit : brigandine, camail, bocle ; pas de bouclier fantôme');
+});
+await test('Habits sans conflit, corps sous l\'étoffe, cheveux et barbe qui poussent : chaque couche à sa place, la lame au feu de camp', async () => {
+  const im = (m) => M[m] || import(SRC + m + '.js'), [WR, GR, L, E, SC] = await Promise.all(['wear', 'groom', 'npc_look', 'interact_env', 'sim_core'].map(im));
+  for (const m of ['wear', 'groom']) assert(!/three|document\.|window\./.test(await src(m)), m + ' pur');
+  // couches : l'armure d'abord, une main = une chose, le corps rentre sous ce qui le couvre, plus chez le gros
+  const w = (o) => WR.wearLook({ role: 'farmer', fat: 100, fit: 100, over: 'none', armor: 0, ...o });
+  assert(w({ armor: 2, over: 'tunic' }).over === 'none' && w({ armor: 2, over: 'tunic', role: 'guard' }).over === 'tabard' && w({ armor: 3, over: 'robe' }).over === 'none' && w({ armor: 1, over: 'vest' }).over === 'vest', 'pas de tunique sur les mailles');
+  assert(!w({ off: 'wpn_shield', tool: 'lantern' }).tool && !w({ weapon: 'wpn_sword', tool: 'hoe' }).tool && w({ tool: 'hoe' }).tool === 'hoe' && w({ back: 'quiver', weapon: 'wpn_spear' }).back === 'pack', 'une main, une chose ; pas de carquois sans arc');
+  const thin = w({ over: 'tunic', fat: 60 }).tk, fat = w({ over: 'tunic', fat: 240 }).tk, bare = w({}).tk;
+  assert(bare.every((v) => v === 0) && fat[0] > thin[0] && thin[0] > 0 && !fat[4] && w({ over: 'robe' }).tk[4] > 0 && w({ armor: 3 }).tk[4] > 0, 'le corps rentre sous l\'étoffe : ' + fat);
+  assert(/_tuck/.test(await src('gfx_cloth')) && /tuckAttr\(o, body\)/.test(await src('human_rig')) && /redress/.test(await src('human_rig')) && /feedDress\(app, ev\)/.test(await src('main')), 'shader, rhabillage, branchement');
+  // pousse : une semaine, un mois ; la coupe courte devient hirsute puis longue
+  assert(GR.beardNow('none', 3) === 'none' && GR.beardNow('none', 10) === 'short' && GR.beardNow('none', 40) === 'full' && GR.beardNow('goatee', 10) === 'goatee' && GR.hairNow('short', 90) === 'wild' && GR.hairNow('short', 200) === 'long' && GR.hairNow('bald', 900) === 'bald', 'stades de la pousse');
+  // un monde : chacun s'entretient selon son état, aucune tenue en conflit, même jour = même tête
+  const sv = createWorldState(7); M.collide.installCollide(sv, M.grid.getCell); SC.populateWorld(sv, { name: 'Barbier' }); SC.installSim(sv);
+  let shaved = 0, men = 0, wildB = 0, banditM = 0;
+  for (let i = 0; i < sv.npcCount; i++) {
+    const n = getNpc(sv, i, {}), e = sv.ext[i]; if (!e || n.bitFlags & (FL.BEAST | FL.PLAYER) || !(n.bitFlags & FL.ALIVE)) continue;
+    const a = L.deriveNpcLook(n, e, 30), b = L.deriveNpcLook(n, e, 30);
+    assert(JSON.stringify(a) === JSON.stringify(b), 'même jour, même tête');
+    assert(!(a.armor >= 2 && !/^(none|tabard)$/.test(a.over)) && !(a.off && a.tool === 'lantern') && !(a.weapon && a.tool && a.tool !== 'lantern'), 'tenue sans conflit : ' + a.role + ' ' + a.over + ' ' + a.armor);
+    if (!a.sex && a.role === 'merchant') { men++; if (a.bd < 2 && a.hd < 21) shaved++; }
+    if (!a.sex && /^(bandit|beggar)$/.test(a.role)) { banditM++; if (a.beard === 'full') wildB++; }
+  }
+  assert(!men || shaved === men, `marchands soignés : ${shaved}/${men}`); assert(!banditM || wildB === banditM, `brigands hirsutes : ${wildB}/${banditM}`);
+  // le héros : sans lame, rien ; avec un couteau, rasé ce jour, la barbe revient en une semaine
+  const h = sv.playerIdx, he = sv.ext[h]; he.sex = 0; he.look = { ...(he.look || {}), hair: 'short', beard: 'none' }; sv.day = 40;
+  assert(L.deriveNpcLook(getNpc(sv, h, {}), he, 40).beard === 'full', 'jamais rasé depuis le départ : barbe fournie');
+  for (const k in he.inv) if (/^(knife|dagger|seax|razor)/.test(k)) delete he.inv[k]; he.gear.weapon = 'fists'; assert(!GR.groomAct(sv, h, 'groom_shave').ok && GR.groomMenu(sv, h).every((o) => o.off), 'il faut une lame');
+  he.inv.knife = 1; const ev0 = sv.events.length, r = GR.groomAct(sv, h, 'groom_shave');
+  assert(r.ok && he.hg.b === 40 && he.hg.bs === 'none' && sv.events.slice(ev0).some((x) => x.t === 'groom' && x.idx === h), 'rasé de près, événement');
+  assert(L.deriveNpcLook(getNpc(sv, h, {}), he, 40).beard === 'none' && L.deriveNpcLook(getNpc(sv, h, {}), he, 50).beard === 'short', 'la barbe revient');
+  assert(E.fireMenu(sv, h, { sidx: 0 }).some((o) => o.k === 'groom_cut'), 'au feu de camp : se couper les cheveux');
 });
 // <<< tests armes, armures et tenues
 const ok = results.filter((r) => r[0]).length;

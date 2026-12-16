@@ -20,7 +20,7 @@ const BAG_COLS = 30; // cases affichées au minimum (vides comprises) : l'œil l
 export function refreshPlayerMesh(app) { // nouveau mesh à la même place : look recalculé depuis ext.gear
   const s = app.state, ctx = app.ctx; if (!ctx || !ctx.entityMeshes || s.playerIdx < 0) return null;
   const n = getNpc(s, s.playerIdx), old = ctx.entityMeshes.get(n.entityId);
-  const m = buildEntityMesh(n, { beast: false, ext: s.ext[s.playerIdx] });
+  const m = buildEntityMesh(n, { beast: false, ext: s.ext[s.playerIdx], day: s.day });
   if (old) { m.position.copy(old.position); m.rotation.copy(old.rotation); m.scale.copy(old.scale); ctx.scene.remove(old); }
   else m.position.set(n.gridX * 2, 0, n.gridY * 2);
   ctx.scene.add(m); ctx.entityMeshes.set(n.entityId, m);

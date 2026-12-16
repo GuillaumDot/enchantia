@@ -2,6 +2,8 @@
 // Pur rendu : ne lit que les champs NpcHotState + ext (classe, équipement). Même entityId -> même apparence (hash, jamais d'aléa).
 import { armOf } from './arms.js';
 import { garbLook } from './garb.js';
+import { groomLook } from './groom.js';
+import { wearLook } from './wear.js';
 const FL = { PLAYER: 2, BEAST: 256, CIVIL: 512, HOSTILE: 4096 };
 const CLS = ['warrior', 'ranger', 'mage', 'priest', 'smith', 'farmer', 'hunter', 'rogue'];
 
@@ -56,7 +58,7 @@ const ROLES = {
 };
 const ARMOR_TIER = { tunic: 0, robe: 0, gambeson: 1, leather: 1, padded: 1, mail: 2, chain: 2, scale: 2, plate: 3 };
 
-export function deriveNpcLook(npc, ext) {
+export function deriveNpcLook(npc, ext, day = 0) { // day : jour du monde, pour la pousse des cheveux et de la barbe (groom.js)
   const id = npc.entityId | 0, h = (k) => hs(id, k), role = npcRole(npc, ext), R = ROLES[role] || ROLES.wanderer;
   const kin = ext && ext.kin != null ? (ext.kin | 0) + 1 : id, hk = (k) => hs(kin, k); // enfant : peau et cheveux du parent (town_life)
   const old = ext && ext.age > 46, sex = role === 'warlord' ? 0 : deriveNpcLook.sexOf(npc, ext); // 1 = femme
@@ -93,8 +95,9 @@ export function deriveNpcLook(npc, ext) {
   L.pat = role === 'guard' ? (v < 5 ? 3 : hem) : L.poor ? (v < 7 ? 5 : 0) : robed ? hem : role === 'merchant' ? [1, 2, hem][v % 3] : role === 'farmer' || role === 'child' ? (v < 2 ? 2 : 0) : v < 3 ? hem : v < 4 ? 1 : 0;
   L.pat1 = (role === 'farmer' || role === 'merchant' || role === 'wanderer' || role === 'smith') && h(24) % 5 === 0 ? 1 + ((h(24) >> 4) & 1) : 0;
   L.dirt = L.poor ? Math.max(0.6, DIRT[role] ?? 0) : DIRT[role] ?? 0.12; L.seed = h(25) % 997;
+  groomLook(L, npc, ext, day); // cheveux et barbe qui repoussent depuis le dernier passage de lame
   garbLook(L, npc, ext); // variété des étoffes et coiffes selon le pays, la richesse et le rang ; l'équipement porté se voit (garb.js)
-  return L;
+  return wearLook(L); // couches sans conflit : l'armure, puis ce qui peut aller dessus ; le corps rentre sous l'étoffe
 }
 
 // Sexe (1 = femme) : fixé par le foyer (ext.sex, town_life / family) sinon tiré de l'entityId. Utilisé aussi pour les prénoms.

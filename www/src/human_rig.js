@@ -45,13 +45,22 @@ export function humanTints(L) { // _region 0..13 -> teinte (couleurs linéaires)
 
 export function humanMorphs(L) { // bodyFat / bodyFitness / âge -> influences (même valeur sur corps et pièces)
   const cl = (v) => Math.max(0, Math.min(1, v)), fat = L.fat ?? 100, fit = L.fit ?? 100;
-  return { Fat: cl((fat - 110) / 120), Thin: cl((90 - fat) / 60), Athletic: cl((fit - 120) / 80), Old: L.old ? 1 : 0, Belly: cl((fat - 140) / 100) * 0.6 };
+  return { Fat: cl((fat - 110) / 120), Thin: cl((90 - fat) / 60), Athletic: cl((fit - 120) / 80), Old: L.old ? 1 : 0, Belly: cl((fat - 140) / 100) * 0.6 }; // Stocky, Shoulders, Tall : cibles cassées sur les pièces hm_* (pointes), jamais utilisées
 }
 
 const tintMaterial = (metal, tint, style, L) => createClothMaterial(tint, style, metal, L.mk || (L.mk = markUniforms())); // matières par région (gfx_cloth.js) : un seul programme partagé
+const setTuck = (m, L) => { const k = L.tk || [0, 0, 0, 0, 0]; m.userData.tk.value.set(k[0], k[1], k[2], k[3]); m.userData.tk2.value = k[4]; }; // corps rentré sous les habits (wear.js)
+const humanMats = (L, tint, style) => { const m = [tintMaterial(false, tint, style, L), tintMaterial(true, tint, style, L)]; setTuck(m[0], L); return m; }; // [étoffe et corps, métal]
+const TK = [new WeakMap(), new WeakMap()];
+function tuckAttr(o, v) { // 1 : sommet du corps qui rentre sous l'étoffe ; 0 : pièce (gfx_cloth.js)
+  const g = o.geometry; let a = TK[v].get(g);
+  if (!a) { a = new THREE.BufferAttribute(new Float32Array(g.attributes.position.count).fill(v), 1); TK[v].set(g, a); }
+  g.setAttribute('_tuck', a);
+}
 
 function namePath(o) { let p = '', n = o; while (n) { p += n.name + ' '; n = n.parent; } return p; }
-function dress(o, mats, morphs) { // matériau teinté + morphs + ombres (mesh déjà cloné)
+function dress(o, mats, morphs, body = 0) { // matériau teinté + morphs + ombres (mesh déjà cloné) ; body : le corps rentre sous l'étoffe
+  tuckAttr(o, body);
   if (!o.geometry.getAttribute('_region')) { // pièce sans _region : couleur naturelle (10)
     let a = REG10.get(o.geometry); if (!a) { a = new THREE.BufferAttribute(new Float32Array(o.geometry.attributes.position.count).fill(10), 1); REG10.set(o.geometry, a); }
     o.geometry.setAttribute('_region', a);
@@ -94,6 +103,15 @@ function capeBone(src, body) { // os Cape ajouté sous Chest (une fois par insta
   return cape;
 }
 
+function addPiece(p, body, rig, key, mats, morphs) { // une pièce montée : les objets à retirer si on l'ôte (rhabiller)
+  if (!p) return [];
+  let skinned = false; p.scene.traverse((o) => { skinned = skinned || !!o.isSkinnedMesh; });
+  if (!skinned) { const t = mountTool(p.scene, body, key, mats, morphs); return t ? [t.parent] : []; }
+  const cape = /^hm_cloak/.test(key) ? capeBone(p.scene, body) : null, out = bindPiece(p.scene, body, rig, mats, morphs, cape);
+  if (cape) out.push(cape);
+  return out;
+}
+
 function mountTool(src, body, key, mats, morphs) { // outil rigide : origine = paume ; lanterne en main gauche
   const s = body.getObjectByName(key === 'hm_tool_lantern' ? 'Socket_HandL' : 'Socket_HandR'); if (!s) return null;
   const mount = new THREE.Object3D(); mount.name = 'ToolMount'; mount.position.copy(s.position); mount.quaternion.copy(s.quaternion); s.parent.add(mount);
@@ -108,22 +126,31 @@ export function buildRiggedHuman(L, lod) { // Promise<Object3D | null> : corps +
   if (kid && lod) return Promise.resolve(null); // pas de LOD1 enfant : le LOD0 (léger) sert à toute distance
   return Promise.all([loadHumanGlb(bodyKey), ...keys.map((k) => loadHumanGlb(k + sfx))]).then(([b, ...pieces]) => {
     if (!b) return null;
-    const tint = humanTints(L), style = clothStyle(L), mats = [tintMaterial(false, tint, style, L), tintMaterial(true, tint, style, L)], morphs = humanMorphs(L);
+    const tint = humanTints(L), style = clothStyle(L), mats = humanMats(L, tint, style), morphs = humanMorphs(L), pm = {};
     const body = cloneSkinned(b.scene), hips = body.getObjectByName('Hips'), rig = hips ? hips.parent : body;
-    body.traverse((o) => { if (o.isMesh) { dress(o, mats, morphs); if (o.isSkinnedMesh) o.boundingSphere = SPHERE; if (/^Mesh_(Stump|Prosthetic)_/.test(o.name)) o.visible = false; } });
-    pieces.forEach((p, i) => {
-      if (!p) return;
-      let skinned = false; p.scene.traverse((o) => { skinned = skinned || !!o.isSkinnedMesh; });
-      if (!skinned) { mountTool(p.scene, body, keys[i], mats, morphs); return; }
-      const cape = /^hm_cloak/.test(keys[i]) ? capeBone(p.scene, body) : null;
-      bindPiece(p.scene, body, rig, mats, morphs, cape);
-    });
+    body.traverse((o) => { if (o.isMesh) { dress(o, mats, morphs, 1); if (o.isSkinnedMesh) o.boundingSphere = SPHERE; if (/^Mesh_(Stump|Prosthetic)_/.test(o.name)) o.visible = false; } });
+    pieces.forEach((p, i) => { pm[keys[i]] = addPiece(p, body, rig, keys[i], mats, morphs); });
     boneFix(body, morphs);
     body.name = 'Rig' + (lod ? 1 : 0);
-    body.userData = { clips: b.clips, lod: lod ? 1 : 0, cape: body.getObjectByName('Cape'), mats, pieces: keys };
+    body.userData = { clips: b.clips, lod: lod ? 1 : 0, cape: body.getObjectByName('Cape'), mats, pieces: keys, pm };
     return body;
   });
 }
+
+// Rhabille un modèle déjà monté (même squelette, même animation) : ôte les pièces qu'on n'a plus, monte les nouvelles, reteint,
+// recale le corps sous les habits. Promise<body>. Pas de nouveau programme : mêmes matériaux, autres valeurs.
+buildRiggedHuman.redress = (body, L) => {
+  const u = body.userData, sfx = u.lod ? '_lod1' : '', keys = humanPieces(L), pm = u.pm || (u.pm = {}), hips = body.getObjectByName('Hips'), rig = hips ? hips.parent : body;
+  const tint = humanTints(L), morphs = humanMorphs(L);
+  u.mats[0].userData.tint.forEach((c, k) => c.copy(tint[k])); for (const m of u.mats) m.userData.style.copy(clothStyle(L)); setTuck(u.mats[0], L);
+  for (const k in pm) if (!keys.includes(k)) { for (const o of pm[k]) o.removeFromParent(); delete pm[k]; }
+  const add = keys.filter((k) => !pm[k]);
+  return Promise.all(add.map((k) => loadHumanGlb(k + sfx))).then((ps) => {
+    ps.forEach((p, j) => { pm[add[j]] = addPiece(p, body, rig, add[j], u.mats, morphs); });
+    u.pieces = keys; u.cape = body.getObjectByName('Cape');
+    return body;
+  });
+};
 
 export function humanClips(L) { // clips LOD0 (les clips du LOD0 jouent tels quels sur le LOD1)
   return loadHumanGlb(L.sex ? 'human_base_f' : 'human_base_m').then((b) => (!b ? [] : childKey(L) ? childClips(b.clips) : b.clips));
