@@ -30,13 +30,16 @@ export function redressMesh(s, i, mesh) {
   if (u.lookSig === undefined) u.lookSig = lookSig(u.look);
   if (sig === u.lookSig) return false;
   const old = u.look; L.age = old.age; L.mk = old.mk; u.look = L; u.lookSig = sig;
-  if (L.weapon !== old.weapon) { if (L.weapon) attachGear(mesh, L.weapon); else clearSock(mesh, 'Socket_HandR'); }
-  if (L.off !== old.off) { if (L.off) attachGear(mesh, L.off); else clearSock(mesh, 'Socket_HandL'); }
+  if (u.carryOn) { if (redressMesh.carry) redressMesh.carry(u); } else { // LINK gfx_carry (branche jhslb6) : il tient mains et dos, crochet = carryLook
+    if (L.weapon !== old.weapon) { if (L.weapon) attachGear(mesh, L.weapon); else clearSock(mesh, 'Socket_HandR'); }
+    if (L.off !== old.off) { if (L.off) attachGear(mesh, L.off); else clearSock(mesh, 'Socket_HandL'); }
+  }
   const R = u.rig; if (!R || !R.lods) return true;
   for (const lod of R.lods) if (lod) buildRiggedHuman.redress(lod.root, L).then(() => { lod.cape = lod.root.userData.cape; refreshParts(mesh); });
   return true;
 }
 redressMesh.sig = lookSig;
+redressMesh.carry = null; // crochet posé par gfx_carry à la fusion (carryLook), appelé avant le rhabillage du modèle riggé
 
 export function feedDress(app, ev) {
   const s = app.state, M = app.ctx && app.ctx.entityMeshes; if (!s || !M) return;
