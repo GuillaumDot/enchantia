@@ -131,7 +131,7 @@ export function feedCombatEvents(app, ev) {
     if (e.t === 'hit' || e.t === 'miss') {
       const a = meshes && meshes.get(e.a + 1), m = meshes && meshes.get(e.d + 1);
       if (a && m) { a.rotation.y = Math.atan2(m.position.x - a.position.x, m.position.z - a.position.z); faceToward(a, m.position.x, m.position.z); } // mv.yaw sinon loco.js le retourne ; la cible garde son regard (flanc et dos comptent)
-      const k = e.crit ? HS.crit : HS.hit; if (e.t === 'hit' && !fightLate(app, e, () => { app.hitstop = Math.max(app.hitstop || 0, k); })) stop = Math.max(stop, k); // le temps s'arrête quand le coup porte (fight_fx.js)
+      const k = e.crit || e.fin ? HS.crit : HS.hit; if (e.t === 'hit' && !fightLate(app, e, () => { app.hitstop = Math.max(app.hitstop || 0, k); })) stop = Math.max(stop, k); // le temps s'arrête quand le coup porte (fight_fx.js)
     } else if (((e.t === 'death' && !e.late) || e.t === 'down' || e.t === 'behead') && !fightLate.at(e.idx, () => { app.hitstop = Math.max(app.hitstop || 0, HS.kill); })) stop = Math.max(stop, HS.kill);
     if (e.t === 'turn' || e.t === 'combat_start' || e.t === 'combat_end') combatBanner(app, e);
     combatLog(app, e);

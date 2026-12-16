@@ -103,7 +103,7 @@ export function gateChoose(s, g, k) {
   if (m.menu.every((o) => o.k !== k)) return { ok: false, text: k === 'g_pick' ? 'Rien à crocheter ici.' : 'Le guetteur ne bouge pas.' };
   if (k === 'g_lift') { open(s, g, s.playerIdx, 'lift'); if (nt) noteMethod(s, g.town, 'night'); return { ok: true, text: 'Tu soulèves la lourde barre ; les battants grincent et s\'ouvrent vers l\'intérieur.' }; }
   if (k === 'g_pick') { // poterne crochetée : elle reste entrouverte jusqu'à l'aube, sans un bruit de treuil
-    const r = pickLock(s, s.playerIdx, 'gate', g.id); if (r.picked) wd(s).open[g.id] = s.tick + OPEN * 2;
+    const r = pickLock(s, s.playerIdx, 'gate', g.id); if (r.picked) gateChoose.ajar(s, g);
     return r;
   }
   if (k === 'g_bang') {
@@ -119,3 +119,5 @@ export function gateChoose(s, g, k) {
   open(s, g, kp); if (!nt) clearHero(s, g.town); // le jour, une fois admis, on passe jusqu'au soir
   return { ok: true, text: k === 'g_bribe' ? '« J\'ai rien vu. » Le portail s\'entrouvre juste assez.' : cost ? `Le guetteur empoche ${cost} cuivres et ôte la barre.` : '« Ah, c\'est toi. Entre. »' };
 }
+gateChoose.ajar = (s, g) => { if (g) wd(s).open[g.id] = s.tick + OPEN * 2; }; // poterne crochetée (coup de dé ou mini-jeu, pick_job.js)
+gateChoose.lift = (s, g) => { if (!g) return; open(s, g, s.playerIdx, 'lift'); if (nightClosed(s, g.town)) noteMethod(s, g.town, 'night'); }; // treuil gagné au mini-jeu : la barre est levée, guetteur revenu ou pas

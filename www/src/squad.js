@@ -2,7 +2,7 @@
 // déplacement hors combat (petit A* borné) et plan de tour en combat. Données : s.ext[i].order/stance/ax/ay/tgt, s.squad.sel.
 import { MATH_CAPS } from './data_world.js';
 import { getNpc, setNpc } from './state.js';
-import { enterCombat, execAction } from './combat.js';
+import { enterCombat, execAction } from './combat.js'; import { comboAct } from './combo_ai.js';
 import { politeStep } from './crowd.js';
 import { foes, aggress, isFeud } from './relations.js';
 
@@ -116,6 +116,7 @@ export function stepSquad(s) {
   S.px = p.gridX; S.py = p.gridY;
   list.forEach((i, rank) => {
     const e = s.ext[i], n = getNpc(s, i, B), o = e.order || 'follow', d = cheb(n, p), rc = s.react && s.react[i];
+    if (o === 'ride') { if (n.gridX !== p.gridX || n.gridY !== p.gridY) { setNpc(s, i, { gridX: p.gridX, gridY: p.gridY }); moved++; } return; } // le cheval que monte le héros reste sous lui (steed.js)
     if (rc && rc.act === 'engage' && rc.t > s.tick) return; // au contact d'une menace (npc_react.js) : pas de tiraillement avec la formation
     if (o === 'hold' || o === 'goto') {
       if (e.ax === undefined) { e.ax = n.gridX; e.ay = n.gridY; }
@@ -170,7 +171,7 @@ squadPlan.step = function (s, idx, plan) {
     return execAction(s, idx, { kind: 'move', x, y }).ok || execAction(s, idx, { kind: 'move', x, y: me.gridY }).ok || execAction(s, idx, { kind: 'move', x: me.gridX, y }).ok ? 'move' : 'done';
   }
   if (!alive(s, plan.target)) return 'done';
-  const r = execAction(s, idx, { kind: 'attack', targetIdx: plan.target, part: 0 });
+  const r = execAction(s, idx, comboAct(s, idx, plan.target)); // son enchaînement : zone, pied, coude, bouclier (combo_ai.js)
   if (r.ok) return 'attack';
   if (r.reason !== 'range' || plan.hold) return 'done';
   const t = getNpc(s, plan.target, B), p = getNpc(s, s.playerIdx, P), x0 = me.gridX, y0 = me.gridY, nx = x0 + Math.sign(t.gridX - x0), ny = y0 + Math.sign(t.gridY - y0);

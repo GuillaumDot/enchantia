@@ -351,7 +351,7 @@ Object.assign(EXPORTS, { cine_shots: 'CINE SHOT_FR FIGHT_SHOTS TALK_SHOTS standH
 CORE.push('light', 'locks', 'burglary'); ALL.push('light', 'locks', 'burglary', 'night_fx');
 Object.assign(EXPORTS, {
   light: 'LIGHT MOON_FR moonPhase moonOf moonName daylight moonLight ambient isDark litOf stepLight lightAt visOf seeRange lightTorch',
-  locks: 'DOOR_LOCK CHEST_LOCK GATE_LOCK PICK lk mine doorLock chestLock gateLock pickChance pickLock bumpLocked stepLocks',
+  locks: 'DOOR_LOCK CHEST_LOCK GATE_LOCK PICK lk mine doorLock chestLock gateLock pickChance pickLock bumpLocked stepLocks ROYAL_LOCK',
   burglary: 'THIEF stepBurglary',
   night_fx: 'feedNightFx stepNightFx' });
 // <<< nuit et voleurs
@@ -478,6 +478,19 @@ Object.assign(EXPORTS, {
   gfx_carry: 'GESTURE carryLook stepCarryGfx',
   carry_fx: 'UN_LINES uneaseLine stepCarryFx' });
 // <<< équipement porté
+// >>> charrettes (voies, relais, manœuvres) : listes ajoutées à part, pour ne pas heurter les lignes partagées (tools/addmod.mjs)
+CORE.push('cart_town', 'cart_turn', 'cart_halt', 'steed', 'cart_heist', 'cart_clear', 'cart_load'); ALL.push('cart_town', 'cart_turn', 'gfx_cargo', 'cart_halt', 'steed', 'cart_heist', 'cart_clear', 'gfx_harness', 'cart_load');
+Object.assign(EXPORTS, {
+  cart_town: 'laneFree RELAY townLanes relayOf bayAt',
+  cart_turn: 'CPV migrate joinTo uturn aimAt turnBack nearEnd meet around giveWay stepAside',
+  gfx_cargo: 'cargoOf cargoTick docksTick',
+  cart_halt: 'HALT haltsOf haltAt haltStep',
+  steed: 'STEED steedOf takeHorse steedMenu steedUse stepSteed',
+  cart_heist: 'HEIST reactOf fleeCart holdUp unseat heistChoices heistChoose stepHeist',
+  cart_clear: 'rigCells sideOf clearRigs',
+  gfx_harness: 'TACK horsePt harnessTick',
+  cart_load: 'LOAD cargoKg rigKg rollOf pullOf tire breathe pullText rideOf' });
+// <<< charrettes (voies, relais, manœuvres)
 // >>> regard tenu : listes ajoutées à part, pour ne pas heurter les lignes partagées (tools/addmod.mjs)
 ALL.push('body_focus');
 Object.assign(EXPORTS, {
@@ -537,6 +550,57 @@ Object.assign(EXPORTS, {
   ui_grip: 'initGripUi stepGripUi',
   gfx_contact: 'boxOf wallBack stepContactGfx feedContactFx' });
 // <<< porter à bras
+// >>> maisons vivantes : listes ajoutées à part, pour ne pas heurter les lignes partagées (tools/addmod.mjs)
+CORE.push('keys', 'theft_law', 'intrude', 'home_links', 'homes', 'decor'); ALL.push('keys', 'theft_law', 'intrude', 'home_links', 'homes', 'home_fx', 'decor');
+Object.assign(EXPORTS, {
+  keys: 'KEYS PRIVATE keyOf keyRef holdersOf hasKey homeNow awayShut mayGoIn keysOn lendKey keyName',
+  theft_law: 'THEFT LADDER LADDER_FR theftStep gradeTheft jailDays cellNear hang npcCaught stepTheftLawDay ladderLine installTheftLaw',
+  intrude: 'INTRUDE HOW_FR reactionOf react stepIntrusion intrudeChoices believes intrudeChoose',
+  home_links: 'HLINKS linkHome loadHomeLinks ask',
+  homes: 'installHomes stepHomes stepHomesDay',
+  home_fx: 'feedHomeFx',
+  decor: 'DECOR householdOf tasteOf decorOf' });
+// <<< maisons vivantes
+// >>> crochetage : listes ajoutées à part, pour ne pas heurter les lignes partagées (tools/addmod.mjs)
+CORE.push('lock_mech', 'lockgame', 'pick_job', 'pick_halt'); ALL.push('lock_mech', 'lockgame', 'pick_job', 'pick_halt', 'ui_pick_draw', 'ui_pick', 'pick_fx');
+Object.assign(EXPORTS, {
+  lock_mech: 'MECH TUNE mechOf tuneOf',
+  lockgame: 'newGame needle bindOf contactOf gameStep gameInput autoGame',
+  pick_job: 'PICKJ pickStart pickFeed pickStop jobOf',
+  pick_halt: 'HALT stepPickJobs haltChoices haltChoose npcPick haltNpc',
+  ui_pick_draw: 'pickLayout pickHit drawPick',
+  ui_pick: 'openPick closePick',
+  pick_fx: 'pickTry feedPickFx' });
+// <<< crochetage
+// >>> combat enchaîné : listes ajoutées à part, pour ne pas heurter les lignes partagées (tools/addmod.mjs)
+CORE.push('combo', 'combo_ai', 'clips_combo'); ALL.push('combo', 'combo_ai', 'clips_combo', 'hit_mark');
+Object.assign(EXPORTS, {
+  combo: 'COMBO LIMB LIMB_FR weaponBase limbOk limbsOf limbClip withLimb comboNext comboMods comboAfter',
+  combo_ai: 'comboAct',
+  clips_combo: 'COMBO_CLIPS',
+  hit_mark: 'HITMARK markHit feedHitMarks stepHitMarks' });
+// <<< combat enchaîné
+// >>> gestes variés : listes ajoutées à part, pour ne pas heurter les lignes partagées (tools/addmod.mjs)
+CORE.push('bearing', 'gest_vary', 'clips_vary', 'clips_trade', 'gest_trade'); ALL.push('bearing', 'gest_vary', 'clips_vary', 'clips_trade', 'gest_trade');
+Object.assign(EXPORTS, {
+  bearing: 'BEAR bearingOf',
+  gest_vary: 'varyOf',
+  clips_vary: 'VARY_CLIPS',
+  clips_trade: 'TRADE_CLIPS',
+  gest_trade: 'TRADE_WORK ROLE_WORK workOf' });
+// <<< gestes variés
+// >>> prises en main : listes ajoutées à part, pour ne pas heurter les lignes partagées (tools/addmod.mjs)
+CORE.push('grip', 'arm_parts', 'arm_heft', 'clips_draw'); ALL.push('grip', 'gfx_grip', 'gfx_grip_tools', 'arm_parts', 'arm_heft', 'gfx_grip_heft', 'clips_draw', 'gfx_reach');
+Object.assign(EXPORTS, {
+  grip: 'GRIP RANKED WORK_TOOL kindOf shieldKind workTool rankFam gripOf wobble',
+  gfx_grip: 'stepGrip',
+  gfx_grip_tools: 'toolMesh',
+  arm_parts: 'ZONE_FR MATTER partsOf matterOf zoneOf strikeOf cuts',
+  arm_heft: 'HEFT HEFT_FR handleOf heftMods heftLine',
+  gfx_grip_heft: 'heftKit heftGrip lagOne lagAxis shieldDrop holdTorch hang heftRate zoneAt drawHold carryUp',
+  clips_draw: 'DRAW_CLIPS drawOf',
+  gfx_reach: 'STOW REACH reachKit slotOf reachW reachStep reachPose' });
+// <<< prises en main
 const assert = (c, m) => { if (!c) throw new Error(m || 'assertion'); };
 async function test(name, fn) { try { await fn(); results.push([true, name]); } catch (e) { results.push([false, name, e && (e.stack || e.message) || String(e)]); } }
 const src = (m) => (globalThis.__readSrc ? globalThis.__readSrc(m) : fetch(SRC + m + '.js').then((r) => r.text()));
@@ -3234,7 +3298,7 @@ await test('Gestes et transitions : clips de la bibliothèque, passages de postu
   c.st = 2; const a0 = C.ang; CR.stepCart(cctx, cart, c, 1 / 60, 0); assert(horse.userData.pull === 0 && cart.rotation.z > 0.3 && axle.rotation.x === a0, 'épave : penchée, roues arrêtées, le cheval ne tire plus');
   // branchements : les gestes passent par le moteur, pas par un clip posé d'un bloc
   const fxr = await src('fx_router'), ifx = await src('interact_fx'), nl = await src('npc_life');
-  assert(/feedAnimFx\(app, ev, hooks\)/.test(fxr) && /playGesture\(app, pm, it, o, clip/.test(ifx) && /richClip\(base, a, i, s\.minute, u\.mood\)/.test(nl) && /stepAnimLive\(ctx, s, p, dt\)/.test(nl), 'combat, interactions, routine des PNJ');
+  assert(/feedAnimFx\(app, ev, hooks\)/.test(fxr) && /playGesture\(app, pm, it, o, clip/.test(ifx) && /richClip\(base, a, i, s\.minute, u\.mood/.test(nl) && /stepAnimLive\(ctx, s, p, dt\)/.test(nl), 'combat, interactions, routine des PNJ');
 });
 await test('Harmonisation 81-83 : marcher jusqu\'à l\'objet, la main le saisit, fouiller à genoux, toute tenue finit, poser, noms du butin', async () => {
   const THREE = await import('./vendor/three.module.min.js'), AL = await import(SRC + 'anim_lib.js'), AG = M.anim_graph, GE = M.gesture, AF = await import(SRC + 'anim_flow.js'), Gd = M.ground, GG = await import(SRC + 'gfx_ground.js'), I = await import(SRC + 'interact.js');
@@ -3447,6 +3511,8 @@ await test('Objets : plus rien n\'est décor — pousser, tirer, bousculer ; la 
   assert(back.ok && !o2.away && !Mv.displaced(s2).length && G.getCell(s2.grid, hx + 1, hy) === n0 && s2.grid.edits.size === e0 && s2.blocked(hx, hy), 'remis à sa place : plus une retouche de grille, plus une fiche');
   // tirer : on l'empoigne, il suit ; on ne court plus
   at(o.x + 1, o.y); assert(IH.useHeft(s, p, { id: o.id }, 'pull').ok && Mv.grabbed(s, p).id === o.id && Mv.dragPace(s, p) > 1.2 && GP.findInteraction(s).sub === 'drop', 'empoigné : « Lâcher » devient le geste');
+  { const v0 = Mv.dragPace(s, p); let off = 0, n = 0; for (let j = 0; j < s.npcCount && n < 40; j++) { const e = s.ext[j], q = e && St.getNpc(s, j, {}); if (j === p || !e || e.follow || e.tamed || Math.abs(q.gridX - o.x) < 30) continue; n++; e.follow = true; if (Mv.dragPace(s, p) !== v0) off++; delete e.follow; }
+    assert(n === 40 && off === 0, 'un suivant resté au loin ne change pas l\'allure de celui qui tire : le sol compté est le sien (' + off + ' sur ' + n + ')'); }
   for (let k = 0; k < 2; k++) { const q = St.getNpc(s, p), ox = q.gridX, oy = q.gridY; at(ox + 1, oy); assert(Mv.dragAfterStep(s, p, ox, oy).ok, 'il suit'); }
   assert(Mv.objById(s, o.id).x === hx + 3 && GP.interact(s, null, GP.findInteraction(s)) === 'Tu lâches prise.' && !Mv.grabbed(s, p) && Mv.dragPace(s, p) === 1, 'tiré de deux cases, puis lâché');
   // ce qui ne passe pas : trop lourd, l'eau, une maison, la laisse
@@ -3577,7 +3643,7 @@ await test('Grimpe : l\'arbre cède sous le poids, le héros perché hors de por
   s.th = { [brig]: { st: 3, sus: 1, t: 0 } }; run(s, 300, () => getNpc(s, brig).gridX > X + 6);
   assert(getNpc(s, brig).gridX > X + 6, 'le brigand a franchi le mur derrière lui'); s.th = {};
   const w = spawn(s, { gridX: X + 12, gridY: Y, faction: 1, bitFlags: FL.CIVIL, ageLife: 3, level: 2, primaryDisc: 5 }); s.ext[w] = E({});
-  assert(Rp.DEEDS.scale && Rp.DEEDS.prowl && Object.keys(Rp.DEEDS).slice(-2).join() === 'scale,prowl', 'deux méfaits ajoutés en fin de table');
+  assert(Rp.DEEDS.scale && Rp.DEEDS.prowl && (Object.keys(Rp.DEEDS).join() + ',').includes('scale,prowl,'), 'deux méfaits ajoutés à la suite en fin de table');
   s.events.push({ t: 'climb_top', idx: p, x: X + 6, y: Y, k: 'pal', town: 2, room: 0, tick: s.tick }); M.state.drainSimEvents(s);
   assert(Rp.soc(s).cr.some((r) => r.k === 'scale' && r.w.includes(w)), 'le témoin court prévenir la garde');
   // le cœur : simTick fait vivre la grimpe, le vol et l'IA
@@ -4301,7 +4367,7 @@ await test('Rouliers : un meneur par attelage, boue et enlisement, relève à pi
   M.town_life.populateTowns(s); WT.installWorld(s); const L = CV.cartsOf(s), awake = (i) => setNpc(s, i, { bitFlags: getNpc(s, i).bitFlags & ~FL.ASLEEP });
   assert(L.every((c) => c.drv >= 0 && s.ext[c.drv].cart === c.id && s.ext[c.drv].job === 'carter' && LK.npcRole(getNpc(s, c.drv), s.ext[c.drv]) === 'carter' && getNpc(s, c.drv).gridX === c.cx && M.settlement.SETTLEMENTS[c.own].r > 0), 'un roulier, habitant d\'un bourg, sur chaque charrette');
   const run = (n, m0 = 600) => { for (let k = 0; k < n; k++) { s.minute = m0 + k; s.tick += 10; for (const c of L) if (c.drv >= 0) awake(c.drv); CV.stepCarts(s); CJ.stepCartJobs(s); } };
-  s.weather = 0; s.w.cl.wet = 99; run(40); const c = L.find((q) => q.st === 0 && q.k > 4 && q.k < CR.roadLen(q.r) - 12); assert(c, 'des attelages en route');
+  s.weather = 0; s.w.cl.wet = 99; run(40); const c = L.find((q) => q.st === 0 && !CR.roadLen.inLane(q.r, q.k) && q.k < CR.roadLen(q.r) - 12 && !L.some((o) => o !== q && Math.abs(o.cx - q.cx) + Math.abs(o.cy - q.cy) < 30)); assert(c, 'des attelages en route'); // seul sur sa portion : le roulier sera le seul témoin
   // le sol : chaussée, boue, gel ; l'allure et le risque
   assert(CR.wetOf(s) === 0 && CR.softOf(9) === 0 && CR.softOf(2 | (6 << 7)) === 3 && CR.softOf(2 | (6 << 7), 1) === 2 && CR.paceOf(s, CR.ROAD.crawl) === 3 && CR.paceOf(s, 0) === 1 && CR.bogRisk(2, 36) === 0 && CR.bogRisk(15, 36) > CR.bogRisk(15, 4), 'sol, allure, risque');
   s.weather = 2; assert(CR.wetOf(s) === 3, 'la pluie détrempe'); s.weather = 0;
@@ -4338,7 +4404,7 @@ await test('Rouliers : un meneur par attelage, boue et enlisement, relève à pi
   const dn = getNpc(s, w).copper; c3.c = 10; c3.pd = s.day - 1; s.minute = 18 * 60 + 5; CT.stepCarter(s, c3, 18); assert(getNpc(s, w).copper === dn + CT.CARTER.wage && c3.c === 10 - CT.CARTER.wage, 'gages du soir');
   c3.c = 0; c3.due = CT.CARTER.unpaid; c3.st = 1; c3.k = 0; CT.stepCarter(s, c3, 9); assert(c3.drv === -1 && s.ext[w].walk && s.ext[w].goal === 0, 'pas payé : il rentre chez lui');
   // affamé, il mange sur son chargement ; six aubes sans meneur, on dételle
-  const c4 = L.find((x) => x.st < 2 && x.drv >= 0 && ![c, c2, c3].includes(x)); c4.g = { 1: 3 }; setNpc(s, c4.drv, { hunger: 200 }); CT.stepCarter(s, c4, 12); assert(c4.g[1] === 2 && getNpc(s, c4.drv).hunger < 200, 'il mange son pain');
+  const c4 = L.find((x) => x.st < 2 && x.drv >= 0 && ![c, c2, c3].includes(x) && !(getNpc(s, x.drv).bitFlags & (FL.FLEE | FL.COMBAT))); c4.g = { 1: 3 }; setNpc(s, c4.drv, { hunger: 200 }); CT.stepCarter(s, c4, 12); assert(c4.g[1] === 2 && getNpc(s, c4.drv).hunger < 200, 'il mange son pain');
   c3.idle = CT.CARTER.idle; CV.stepCartsDay(s); s.minute = 700; CV.stepCarts(s); assert(c3.st === 2, 'personne pour le mener : dételé, la charrette est perdue');
   // contourner : la route a un bas-côté praticable quelque part
   assert(L.some((x) => { if (x.st >= 2) return false; const d = CR.detour(s, x, 2, () => true); return d && d.length === 4; }), 'un détour possible par le bas-côté');
@@ -4349,9 +4415,9 @@ await test('Rouliers : usure, roue cassée traînée ou taillée à la hache, ch
   const s = createWorldState(7); M.collide.installCollide(s, M.grid.getCell); const hero = spawn(s, { gridX: 30, gridY: 96, bitFlags: FL.PLAYER, copper: 50, level: 3 }); s.playerIdx = hero; s.ext[hero] = { perks: [], traits: [], inv: {}, gear: { weapon: 'fists', armor: null }, spells: {}, points: 0 };
   M.town_life.populateTowns(s); WT.installWorld(s); s.weather = 0; s.w.cl.wet = 99; const L = CV.cartsOf(s), awake = (i) => i >= 0 && setNpc(s, i, { bitFlags: getNpc(s, i).bitFlags & ~FL.ASLEEP });
   const run = (n, m0 = 600) => { for (let k = 0; k < n; k++) { s.minute = m0 + k; s.tick += 10; for (const c of L) awake(c.drv); CV.stepCarts(s); CJ.stepCartJobs(s); } };
-  const at = (c, r, k) => { const P = CR.PATHS[r]; Object.assign(c, { r, d: 1, k, x: P[k * 2], y: P[k * 2 + 1], cx: P[k * 2 - 2], cy: P[k * 2 - 1], st: 0, t: 0, stuck: 0 }); delete c.by; delete c.bog; setNpc(s, c.h, { gridX: c.x, gridY: c.y }); setNpc(s, c.drv, { gridX: c.cx, gridY: c.cy }); };
+  const at = (c, r, k) => { const P = CR.PATHS[r]; Object.assign(c, { r, d: 1, k, x: P[k * 2], y: P[k * 2 + 1], cx: P[k * 2 - 2], cy: P[k * 2 - 1], st: 0, t: 0, stuck: 0 }); delete c.by; delete c.kb; delete c.hs; delete c.bog; setNpc(s, c.h, { gridX: c.x, gridY: c.y }); setNpc(s, c.drv, { gridX: c.cx, gridY: c.cy }); };
   let wood = null, bare = null; // une case de route avec du bois à portée, une autre sans un arbre (et sans arbre aux 12 cases suivantes)
-  for (let r = 0; r < CR.PATHS.length && !(wood && bare); r++) for (let k = 4; k < CR.roadLen(r) - 16; k++) { const P = CR.PATHS[r], tr = (j) => CR.treeNear(s, P[j * 2 - 2], P[j * 2 - 1], W.WEAR.wood); if (!wood && tr(k)) wood = [r, k]; if (!bare && [...Array(12)].every((_, j) => !tr(k + j))) bare = [r, k]; }
+  for (let r = 0; r < CR.PATHS.length && !(wood && bare); r++) for (let k = 4; k < CR.roadLen(r) - 16; k++) { if (CR.roadLen.inLane(r, k) || CR.roadLen.inLane(r, k + 14) || M.cart_halt.haltsOf(r).some((q) => q.k >= k - 2 && q.k <= k + 14)) continue; const P = CR.PATHS[r], tr = (j) => CR.treeNear(s, P[j * 2 - 2], P[j * 2 - 1], W.WEAR.wood); if (!wood && tr(k)) wood = [r, k]; if (!bare && [...Array(12)].every((_, j) => !tr(k + j))) bare = [r, k]; }
   assert(wood && bare, 'du bois au bord des routes, et des landes nues');
   run(30); const [c, c2, c3, c4, c5] = L.filter((q) => q.st < 2 && q.drv >= 0); assert(c5, 'des attelages menés');
   // l'usure : chaque case, plus dans la boue et sur le bas-côté ; le risque monte avec elle
@@ -4410,8 +4476,10 @@ await test('Charrons, éleveurs, cavaliers : la charrette se fabrique, le cheval
   assert(nd > 0 && R.length === nd && nd <= RD.RIDE.max, 'des gens se mettent en selle');
   const i = R[0], e = s.ext[i], h = e.mount, awake = (j) => setNpc(s, j, { bitFlags: getNpc(s, j).bitFlags & ~FL.ASLEEP });
   assert(h >= 0 && s.ext[h].rider === i && s.ext[h].kind === 'horse' && e.cart === 0 && e.ride && RD.mountOf(s, i) === h && getNpc(s, h).gridX === getNpc(s, i).gridX, 'à cheval sur la route');
-  const x0 = getNpc(s, i).gridX, y0 = getNpc(s, i).gridY; s.minute = 600; awake(i); RD.stepRiders(s); const dd = Math.max(Math.abs(getNpc(s, i).gridX - x0), Math.abs(getNpc(s, i).gridY - y0));
-  assert(dd >= 2 && dd <= 3 && getNpc(s, h).gridX === getNpc(s, i).gridX, 'au trot : deux ou trois cases par minute, la bête sous lui');
+  const k0 = e.ride[2], bay = M.cart_road.PATHS[e.ride[0]], x0 = getNpc(s, i).gridX, y0 = getNpc(s, i).gridY; assert((x0 !== bay[k0 * 2] || y0 !== bay[k0 * 2 + 1]) && Math.max(Math.abs(x0 - bay[k0 * 2]), Math.abs(y0 - bay[k0 * 2 + 1])) <= 2, 'il attend à côté de la baie du relais, pas dedans');
+  const LN = M.cart_road.roadLen, out = () => !LN.inLane(e.ride[0], e.ride[2]) && !e.rs; let m1 = 0; for (; m1 < 60 && !out(); m1++) { s.minute = 600 + m1; awake(i); RD.stepRiders(s); } // il regagne la route et sort du bourg (foule du marché : il patiente, il ne passe à travers personne)
+  const k1 = e.ride[2]; s.minute = 700; awake(i); RD.stepRiders(s); const dd = Math.abs(e.ride[2] - k1);
+  assert(out() && dd >= 2 && dd <= 3 && getNpc(s, h).gridX === getNpc(s, i).gridX, 'au trot : deux ou trois cases par minute, la bête sous lui (' + [m1, dd, k0, k1] + ')');
   let k = 0; for (; k < 4000 && !e.rw; k++) { s.minute = 400 + (k % 600); awake(i); RD.stepRiders(s); } assert(e.rw === s.day + 1 && e.ride[4] === 1, 'arrivé : la nuit à l\'auberge');
   const m0 = getNpc(s, i).gridX; s.minute = 600; RD.stepRiders(s); assert(getNpc(s, i).gridX === m0, 'il attend le lendemain');
   s.day++; for (k = 0; k < 4000 && e.ride; k++) { s.minute = 400 + (k % 600); awake(i); RD.stepRiders(s); }
@@ -4422,6 +4490,185 @@ await test('Charrons, éleveurs, cavaliers : la charrette se fabrique, le cheval
   const j2 = R.find((q) => s.ext[q].mount >= 0); if (j2 !== undefined) { const h2 = s.ext[j2].mount; setNpc(s, j2, { bitFlags: (getNpc(s, j2).bitFlags & ~FL.ALIVE) | FL.DEAD, hp: 0 }); RD.stepRiders(s); assert(s.ext[h2].rider === undefined && s.ext[h2].cart === undefined && !R.includes(j2), 'cavalier mort : le cheval est libre'); }
 });
 // <<< tests rouliers
+// >>> tests charrettes voies
+await test('Charrettes : voies jusqu\'au relais des bourgs, personne ne traverse l\'attelage, demi-tour en boucle, collecte aux lieux, voie tenue rase', async () => {
+  const CV = M.caravan, CR = M.cart_road, CT = M.cart_town, TU = M.cart_turn, CH = M.cart_halt, ST = M.settlement, SS = M.settle_sites, EC = M.economy;
+  // les voies : un relais dans chaque bourg, la route va de baie à baie sans saut de case
+  const stock = ST.SETTLEMENTS.filter((t) => t.r > 0); let jump = 0, bad = 0;
+  assert(stock.every((t) => CT.relayOf(t.key) && CT.relayOf(t.key).bays.length > 0), 'un relais dans chaque bourg');
+  CR.PATHS.forEach((P) => { for (let k = 2; k < P.length; k += 2) if (Math.max(Math.abs(P[k] - P[k - 2]), Math.abs(P[k + 1] - P[k - 1])) > 1) jump++; });
+  for (const t of stock) for (const b of CT.relayOf(t.key).bays) { const P = CR.PATHS[b[2]], k = b[3] ? P.length / 2 - 1 : 0; if (P[k * 2] !== b[0] || P[k * 2 + 1] !== b[1] || !CR.roadLen.inLane(b[2], k)) bad++; }
+  assert(jump === 0 && bad === 0, 'pas de saut, la route finit à la baie (' + jump + ', ' + bad + ')');
+  const s = createWorldState(7); M.collide.installCollide(s, M.grid.getCell); const hero = spawn(s, { gridX: 30, gridY: 96, bitFlags: FL.PLAYER, copper: 50, level: 3 }); s.playerIdx = hero; s.ext[hero] = { perks: [], traits: [], inv: {}, gear: { weapon: 'fists', armor: null }, spells: {}, points: 0 };
+  M.town_life.populateTowns(s); M.world_tick.installWorld(s); const L = CV.cartsOf(s), awake = (i) => setNpc(s, i, { bitFlags: getNpc(s, i).bitFlags & ~FL.ASLEEP });
+  const put = (c, r, d, k) => { const P = CR.PATHS[r]; c.r = r; c.d = d; c.k = k; c.st = 0; c.x = P[k * 2]; c.y = P[k * 2 + 1]; c.cx = P[(k - d) * 2]; c.cy = P[(k - d) * 2 + 1]; delete c.by; delete c.kb; delete c.hs; delete c.hv; delete c.bog; delete c.tip; setNpc(s, c.h, { gridX: c.x, gridY: c.y }); setNpc(s, c.drv, { gridX: c.cx, gridY: c.cy }); CV.stepCarts.index(s); };
+  const c = L.find((q) => q.st < 2 && q.drv >= 0); assert(c && L.every((q) => q.k >= 0 && q.k < CR.roadLen(q.r)), 'attelages sur les voies');
+  const r0 = CR.PATHS.findIndex((P, r) => CR.roadLen(r) > 60), k0 = 30; put(c, r0, 1, k0);
+  // personne ne traverse : la caisse et le cheval barrent leurs cases à tous, sauf à l'équipage
+  assert(s.blocked(c.cx, c.cy, hero) && s.blocked(c.x, c.y, hero) && !s.blocked(c.cx, c.cy, c.drv), 'la caisse barre sa case, sauf à son roulier');
+  const w = spawn(s, { gridX: c.cx + 1, gridY: c.cy, bitFlags: FL.ALIVE | FL.CIVIL }); assert(s.blocked(c.cx, c.cy, w) && !M.collide.nudge(s, c.x, c.y, w), 'un passant ne passe pas à travers, et on ne pousse pas un cheval attelé');
+  setNpc(s, w, { bitFlags: 0 });
+  // demi-tour en boucle : le cheval passe par une case libre à côté, la charrette pivote derrière lui, sans saut
+  const run = (n, m0) => { const tr = []; for (let k = 0; k < n; k++) { s.minute = m0 + k; s.tick += 10; for (const q of L) if (q.drv >= 0) awake(q.drv); s.w.cl.wet = 0; s.weather = 0; CV.stepCarts(s); tr.push([c.x, c.y, c.cx, c.cy]); } return tr; };
+  const turned = TU.turnBack(s, c); assert(c.d === -1 && (!turned || (c.by.length === 2 && !(c.by[0] === c.cx && c.by[1] === c.cy) && Math.max(Math.abs(c.by[0] - c.x), Math.abs(c.by[1] - c.y)) === 1)), 'boucle par le côté');
+  const tr = run(12, 600); let hop = 0, on = 0; for (let k = 1; k < tr.length; k++) { if (Math.max(Math.abs(tr[k][0] - tr[k - 1][0]), Math.abs(tr[k][1] - tr[k - 1][1])) > 1) hop++; if (tr[k][0] === tr[k][2] && tr[k][1] === tr[k][3]) on++; }
+  const P0 = CR.PATHS[r0]; assert(hop === 0 && on === 0 && !c.by && c.k < k0 && P0[c.k * 2] === c.x && P0[(c.k + 1) * 2] === c.cx, 'retourné, il repart dans l\'autre sens (' + [hop, on, c.k] + ')');
+  // collecte : à l'embranchement du camp de bûcherons, il monte, charge du bois payé au bourg tuteur, redescend et reprend la route
+  let st = null, rr = -1; for (let r = 0; r < CR.PATHS.length && !st; r++) { st = CH.haltsOf(r).find((q) => SS.SITES[q.i].kind === 'lumber') || null; rr = r; }
+  assert(st && CR.PATHS.reduce((n, _, r) => n + CH.haltsOf(r).length, 0) >= 6, 'des lieux où s\'arrêter');
+  put(c, rr, 1, st.k); c.g = {}; c.c = 90; const T = EC.townOf(s, st.town), cash = c.c + T.c, d0 = s.events.length;
+  assert(CH.haltAt(s, c, 10) && c.hs === st.i + 1 && c.by.length >= 2, 'il prend le sentier');
+  const t2 = []; for (let m = 0; m < 300 && (c.hs || !t2.length); m++) t2.push(...run(1, 610 + m)); let hop2 = 0; for (let k = 1; k < t2.length; k++) if (Math.max(Math.abs(t2[k][0] - t2[k - 1][0]), Math.abs(t2[k][1] - t2[k - 1][1])) > 1) hop2++;
+  assert(s.events.slice(d0).some((e) => e.t === 'cart_stop') && (c.g[5] > 0 || c.g[6] > 0) && Math.abs(c.c + T.c - cash) < 1e-6, 'chargé au camp, payé au bourg (rien ne se perd)');
+  const P1 = CR.PATHS[rr]; assert(!c.hs && c.hv === st.i + 1 && !c.by && hop2 === 0 && c.k - st.k <= 1 && c.k >= st.k && P1[c.k * 2] === c.x && P1[c.k * 2 + 1] === c.y, 'redescendu sans saut, il reprend la route à l\'embranchement (' + [c.hs, c.k, st.k, hop2, t2.length] + ')');
+  run(3, 920); assert(c.k > st.k && !c.hs, 'et poursuit son voyage');
+  // la voie tenue rase : autour d'un bourg vidé, la chaussée des attelages et ses bas-côtés ne repoussent pas
+  const W = M.wild, rb = ST.ROADS.findIndex((q) => q.a === 'brumeval'), kb = CR.roadLen.lane[rb][0] + 2, b0 = [CR.PATHS[rb][kb * 2], CR.PATHS[rb][kb * 2 + 1]], g = { wild: new Float32Array(64).fill(4) }, p = W.placeOf(b0[0], b0[1]);
+  assert(p >= 0 && W.wildCell(g, b0[0], b0[1], 0) === 0 && W.wildCell(g, b0[0] + 1, b0[1] + 1, 0) <= 2, 'les roues entretiennent la grand-route, même autour d\'un bourg vidé');
+  // ce qu'elle transporte se voit : une pièce par lot de marchandise
+  const GC = await import(SRC + 'gfx_cargo.js'); assert(JSON.stringify(GC.cargoOf({ 0: 10, 4: 8, 9: 1 })) === '[[0,2],[4,2],[9,1]]' && GC.cargoOf({}).length === 0, 'sacs, tonneaux, caisses');
+});
+// <<< tests charrettes voies
+// >>> tests braquage
+await test('Braquage : le roulier cède, détale ou se bat, on le jette à bas, son cheval se vole, se monte et se revend ; cavalier hélé, désarçonné, dépouillé', async () => {
+  const CV = M.caravan, CR = M.cart_road, CJ = M.cart_jobs, HE = M.cart_heist, SD = M.steed, RD = M.riders, CM = M.cart_make, RP = M.repute, SQ = await import(SRC + 'squad.js'), EC = M.economy, ST = M.settlement, NI = await import(SRC + 'interact_npc.js');
+  const s = createWorldState(7); M.collide.installCollide(s, M.grid.getCell); const hero = spawn(s, { gridX: 30, gridY: 96, bitFlags: FL.PLAYER, copper: 50, level: 5, bodyFitness: 120 }); s.playerIdx = hero; s.ext[hero] = { perks: [], traits: [], inv: {}, gear: { weapon: 'fists', armor: null }, spells: {}, points: 0 };
+  M.town_life.populateTowns(s); M.world_tick.installWorld(s); const L = CV.cartsOf(s), awake = (i) => setNpc(s, i, { bitFlags: getNpc(s, i).bitFlags & ~FL.ASLEEP });
+  const run = (n, m0 = 600) => { for (let k = 0; k < n; k++) { s.minute = m0 + k; s.tick += 10; s.w.cl.wet = 0; s.weather = 0; CV.stepCarts(s); RD.stepRiders(s); CJ.stepCartJobs(s); HE.stepHeist(s); } };
+  const put = (c, r, k) => { const P = CR.PATHS[r]; c.r = r; c.d = 1; c.k = k; c.st = 0; c.x = P[k * 2]; c.y = P[k * 2 + 1]; c.cx = P[(k - 1) * 2]; c.cy = P[(k - 1) * 2 + 1]; for (const f of ['by', 'kb', 'hs', 'hv', 'bog', 'tip', 'pk']) delete c[f]; setNpc(s, c.h, { gridX: c.x, gridY: c.y }); setNpc(s, c.drv, { gridX: c.cx, gridY: c.cy }); CV.stepCarts.index(s); };
+  const dist = (a, x, y) => Math.max(Math.abs(getNpc(s, a).gridX - x), Math.abs(getNpc(s, a).gridY - y)), beside = (c) => { for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1], [1, 1], [-1, -1], [1, -1], [-1, 1]]) if (!s.blocked(c.cx + dx, c.cy + dy) && !s.wt.cartAt.get((c.cx + dx) * 4096 + c.cy + dy)) return setNpc(s, hero, { gridX: c.cx + dx, gridY: c.cy + dy }); };
+  const crimes = (k) => RP.soc(s).cr.filter((q) => q.k === k).length, r0 = CR.PATHS.findIndex((P, r) => CR.roadLen(r) > 80), cs = L.filter((q) => q.st < 2 && q.drv >= 0 && q.h >= 0); assert(cs.length >= 3, 'des attelages');
+  cs.forEach((q, n) => put(q, r0, 20 + n * 14)); // trois attelages bien séparés sur la même grand-route
+  // qui cède, qui fuit, qui se bat : selon ce qu'il est et ce qu'est le héros
+  const [c, c2, c3] = cs, d = c.drv; setNpc(s, d, { level: 5, moral: 100, hp: 100, maxHp: 100 });
+  setNpc(s, hero, { level: 14 }); assert(HE.reactOf(s, d) === 'yield', 'bien plus fort : il cède');
+  setNpc(s, hero, { level: 5 }); setNpc(s, d, { level: 9, moral: 200 }); assert(HE.reactOf(s, d) === 'fight', 'plus aguerri : il se bat');
+  const timid = cs.find((q) => { setNpc(s, q.drv, { level: 5, moral: 100, hp: 100, maxHp: 100 }); return HE.reactOf(s, q.drv) === 'flee'; }); assert(timid, 'ni l\'un ni l\'autre : il fuit'); setNpc(s, d, { level: 5, moral: 100 });
+  // « Vide ta charrette ! » : il saute de son siège et détale ; la charrette reste, on peut fouiller et dételer ; il donnera l'alarme
+  const f = timid, fd = f.drv; beside(f); s.minute = 599; const e0 = crimes('extort'), ev0 = s.events.length, rf = CJ.robCart(s, f);
+  assert(rf.flee && f.fl !== undefined && dist(fd, f.cx, f.cy) >= 1 && crimes('extort') === e0 + 1 && RP.soc(s).cr.at(-1).w.includes(fd) && s.events.slice(ev0).some((e) => e.t === 'cart_flee'), 'il détale et sera témoin');
+  const mk = CJ.cartLook(s, f).menu.map((o) => o.k); assert(mk.includes('search') && mk.includes('unhitch'), 'charrette laissée : fouiller, dételer (' + mk + ')');
+  const kf = f.k; run(12); assert(f.k === kf && f.fl !== undefined && dist(fd, getNpc(s, hero).gridX, getNpc(s, hero).gridY) >= 4, 'il se tient loin tant que le héros est là, rien ne roule');
+  setNpc(s, hero, { gridX: f.cx + 40, gridY: f.cy }); run(40, 620); assert(f.fl === undefined && dist(fd, f.cx, f.cy) === 0, 'le héros parti, il revient à son siège'); run(6, 670); assert(f.k !== kf, 'et repart');
+  // le jeter à bas : force contre force ; raté contre plus fort, il réagit ; réussi, il tombe sonné à côté de sa charrette
+  const g = cs.find((q) => q !== f), gd = g.drv; beside(g); setNpc(s, hero, { level: 1, bodyFitness: 0, fatigue: 0 }); setNpc(s, gd, { level: 9, moral: 200, bodyFitness: 255, hp: 100, maxHp: 100 });
+  assert(NI.npcChoices(s, gd).some((o) => o.k === 'heist:pull'), 'sujet du roulier : le jeter à bas'); const a0 = crimes('assault'), rm = HE.unseat(s, gd);
+  assert(rm.fight && s.combat && crimes('assault') === a0 + 1 && g.fl === undefined, 'raté contre plus fort : il se défend'); s.combat = null; setNpc(s, gd, { bitFlags: getNpc(s, gd).bitFlags & ~FL.COMBAT }); delete s.ext[gd].feud;
+  setNpc(s, hero, { level: 14, bodyFitness: 255, fatigue: 0, posture: 1 }); setNpc(s, gd, { level: 3, moral: 100, bodyFitness: 0 }); const hp0 = getNpc(s, gd).hp, rd = HE.unseat(s, gd);
+  assert(rd.down && g.fl !== undefined && getNpc(s, gd).bitFlags & FL.ASLEEP && s.ext[gd].ko > s.tick && getNpc(s, gd).hp < hp0 && dist(gd, g.cx, g.cy) === 1 && s.events.some((e) => e.t === 'cart_pull' && e.ok), 'jeté à bas : sonné au bord du chemin');
+  setNpc(s, hero, { posture: 0 }); const kg = g.k; run(3, 700); assert(g.k === kg, 'sans meneur sur le siège, l\'attelage attend');
+  // dételer : le cheval suit le héros, c'est un vol ; la charrette reste là, le roulier rentrera à pied
+  const h = g.h, lv = CM.horseLv(s, h), t0 = crimes('theft') + RP.soc(s).ev.length, ru = CJ.cartUse(s, hero, g, 'unhitch');
+  assert(ru.ok && s.ext[h].follow === 1 && s.ext[h].hot === 1 && s.ext[h].cart === undefined && SD.steedOf(s) === h && crimes('theft') + RP.soc(s).ev.length === t0 + 1 && SQ.mates(s).includes(h), 'cheval dételé et emmené : un vol');
+  assert(!SD.takeHorse(s, c3.h).ok, 'un seul cheval à la fois'); run(2, 705); assert(g.st === 2 && g.h === -1 && g.fl === undefined && s.ext[gd].cart !== g.id, 'la charrette reste, brancards à terre');
+  // en selle : le pas du cheval, la bête sous le héros ; accroupi ou au combat, pied à terre
+  const up = SD.steedMenu(s, h, 1); assert(up && up.sub === 'steed' && up.menu.some((o) => o.k === 'up') && SD.steedOf.pace(s) === 1, 'à la bride : on peut monter');
+  assert(SD.steedUse(s, h, 'up').ok && SD.steedOf.up(s) === h && Math.abs(SD.steedOf.pace(s) - (SD.STEED.pace - lv * SD.STEED.per) * M.cart_load.rideOf(s, h, hero, getNpc(s, hero).gridX, getNpc(s, hero).gridY).k) < 1e-9 && SD.steedOf.pace(s) < 0.9, 'en selle : plus vite qu\'à pied');
+  const hx = getNpc(s, hero).gridX + 3, hy = getNpc(s, hero).gridY; setNpc(s, hero, { gridX: hx, gridY: hy }); SQ.stepSquad(s); assert(dist(h, hx, hy) === 0 && SD.steedMenu(s, h, 0).menu[0].k === 'down', 'la bête reste sous lui');
+  setNpc(s, hero, { posture: 1 }); HE.stepHeist(s); assert(SD.steedOf.up(s) === -1 && SD.steedOf.pace(s) === 1 && s.ext[h].order === 'follow', 'accroupi : pied à terre'); setNpc(s, hero, { posture: 0 });
+  // l'éleveur le rachète : l'argent sort de la caisse du bourg, le cheval retourne à l'écurie
+  const T = ST.SETTLEMENTS.find((q) => CM.studOf(q)), S = CM.studs(s), tw = EC.townOf(s, T.id); S[T.id] = [2]; tw.c = 500; setNpc(s, hero, { gridX: Math.round(T.x), gridY: Math.round(T.y) }); setNpc(s, h, { gridX: Math.round(T.x) + 1, gridY: Math.round(T.y) });
+  const sell = SD.steedMenu(s, h, 1).menu.find((o) => o.k === 'sell'), cu = getNpc(s, hero).copper, pay = Math.round(CM.horsePrice(lv) * SD.STEED.hot); assert(sell && sell.label.includes(pay + ' c'), 'l\'éleveur fait son prix (volé : moins)');
+  assert(SD.steedUse(s, h, 'sell').ok && getNpc(s, hero).copper === cu + pay && tw.c === 500 - pay && S[T.id].length === 2 && S[T.id][1] === lv && !(getNpc(s, h).bitFlags & FL.ALIVE) && SD.steedOf(s) === -1, 'vendu : rien ne sort de nulle part');
+  // cavaliers : hélé il retient sa bête ; jeté bas il tombe, se relève et reprend son cheval au galop ; menacé par bien plus fort il le cède
+  for (const id in S) S[id] = [2, 3, 4]; s.minute = 365; RD.stepRidersDay(s); const R = s.w.rid || []; assert(R.length > 0, 'des cavaliers');
+  const i = R[0], e = s.ext[i], hm = e.mount, at = () => [getNpc(s, i).gridX, getNpc(s, i).gridY], hail = () => setNpc(s, hero, { gridX: at()[0] + 1, gridY: at()[1] }); awake(i); setNpc(s, i, { level: 3, moral: 100, bodyFitness: 0, hp: 100, maxHp: 100 });
+  hail(); let q = at(); s.minute = 600; RD.stepRiders(s); assert(dist(i, q[0], q[1]) === 0, 'hélé : il retient sa bête'); assert(NI.npcChoices(s, i).some((o) => o.k === 'heist:down') && NI.npcChoices(s, i).some((o) => o.k === 'heist:pull'), 'sujets du cavalier');
+  setNpc(s, hero, { posture: 1, fatigue: 0 }); const rr = HE.unseat(s, i); setNpc(s, hero, { posture: 0 });
+  assert(rr.down && e.mount === undefined && s.ext[hm].of === i && getNpc(s, i).bitFlags & FL.ASLEEP && RD.mountOf(s, i) === -1, 'désarçonné : à terre, sonné, sa bête à côté');
+  const tk = SD.steedMenu(s, hm, 1); assert(tk && tk.menu[0].k === 'take', 'son cheval est à prendre');
+  awake(i); delete s.ext[i].ko; s.minute = 610; HE.stepHeist(s); assert(e.mount === hm && s.ext[hm].rider === i && RD.mountOf(s, i) === hm, 'relevé, il saute en selle'); q = at(); const k0 = e.ride[2]; RD.stepRiders(s); assert((e.ride[2] - k0) * e.ride[1] >= 4 && dist(i, q[0], q[1]) >= 2, 'et file au galop (quatre cases de route d\'un coup, les passants se rangent)');
+  s.wt.heist.clear(); delete s.wt.hail; hail(); const e1 = crimes('extort'), ry = HE.holdUp(s, i);
+  assert(ry.horse === hm && e.mount === undefined && s.ext[hm].follow === 1 && SD.steedOf(s) === hm && crimes('extort') === e1 + 1 && RP.soc(s).cr.at(-1).v === CM.horsePrice(CM.horseLv(s, hm)), 'menacé par bien plus fort : il met pied à terre et cède sa bête');
+  q = at(); s.minute = 620; RD.stepRiders(s); assert(dist(i, q[0], q[1]) === 0, 'les mains levées tant que le héros est là');
+  assert(/stepHeist\(s\)/.test(await src('world_tick')) && /steedOf\.pace\(s\)/.test(await src('input_move')) && /o === 'ride'/.test(await src('squad')) && /steedOf\.up\(s\)/.test(await src('cart_fx')), 'branché : minute du monde, pas du héros, escouade, rendu');
+});
+// <<< tests braquage
+// >>> tests attelage
+await test('Attelage : chaque marchandise a son poids, la bête, le sol et la pente font l\'allure, le cheval s\'essouffle et souffle ; nul ne reste sous un attelage, les cavaliers doublent par le côté, en selle le poids et la boue comptent', async () => {
+  const CV = M.caravan, CR = M.cart_road, CL = M.cart_load, CC = M.cart_clear, CT = M.carter, RD = M.riders, SD = M.steed, CM = M.cart_make, EC = M.economy;
+  const s = createWorldState(7); M.collide.installCollide(s, M.grid.getCell); const hero = spawn(s, { gridX: 30, gridY: 96, bitFlags: FL.PLAYER, copper: 50, level: 5, bodyFitness: 120 }); s.playerIdx = hero; s.ext[hero] = { perks: [], traits: [], inv: {}, gear: { weapon: 'fists', armor: null }, spells: {}, points: 0 };
+  M.town_life.populateTowns(s); M.world_tick.installWorld(s); const L = CV.cartsOf(s), c = L.find((q) => q.st < 2 && q.drv >= 0 && q.h >= 0); assert(c, 'un attelage');
+  const was = { ...CR.LINK }; Object.assign(CR.LINK, { relief: M.relief, heft: M.heft }); try { // comme en jeu (sim_core.js) : pente vraie, poids et force de heft.js
+  assert(CL.cargoKg({ 7: 10 }) === 200 && CL.cargoKg({ 11: 10 }) === 30 && CL.cargoKg({}) === 0 && CL.LOAD.kg.length === EC.GOODS.length && Math.abs(CL.LOAD.kg.reduce((a, b) => a + b, 0) / 12 - CL.LOAD.unit) < 0.5, 'le minerai pèse, les herbes non ; 12 kg le lot en moyenne');
+  c.g = {}; const empty = CL.rigKg(c); c.g = { 7: 36 }; assert(empty === M.heft.massOf('prop_cart') && CL.rigKg(c) === empty + 720 && CT.cartKg(c) === CL.rigKg(c), 'la charrette et sa charge : un seul poids pour l\'ornière et pour la route');
+  delete c.tw; delete c.wh; s.w.cl.snow = 0; s.ext[c.h].lv = 2; const pull = (g, mud, rise) => { c.g = g; return CL.pullOf(s, c, mud, rise); }, ORE = { 7: 36 }, HERB = { 11: 36 };
+  const ore = pull(ORE, 0, 0), herb = pull(HERB, 0, 0); assert(ore.pace === 1 && herb.pace === 1 && ore.e > herb.e * 2 && ore.have === 140, 'bonne route à plat : tout roule, l\'effort n\'est pas le même');
+  const oreUp = pull(ORE, 0, 0.1), oreMud = pull(ORE, 12, 0), herbUp = pull(HERB, 0, 0.1), herbMud = pull(HERB, 12, 0), oreDown = pull(ORE, 0, -0.1);
+  assert(oreUp.pace > herbUp.pace && oreMud.pace > herbMud.pace && herbMud.pace >= 2 && oreMud.pace <= CL.LOAD.max && oreDown.e < ore.e && oreDown.need > 0, 'la côte et la boue se paient au poids, la descente soulage');
+  c.g = ORE; s.ext[c.h].lv = 5; const strong = CL.pullOf(s, c, 0, 0.1); s.ext[c.h].lv = 1; const weak = CL.pullOf(s, c, 0, 0.1); s.ext[c.h].lv = 2;
+  assert(strong.pace < weak.pace && strong.have === 185 && weak.have === 125, 'un percheron monte où une rosse cale');
+  s.w.cl.snow = 99; const snowy = pull(HERB, 0, 0).e; s.w.cl.snow = 0; c.wh = 2; const hub = pull({ 1: 4 }, 0, 0).pace; delete c.wh; assert(snowy > herb.e && hub >= 3, 'neige qui tient, moyeu traîné');
+  c.g = ORE; c.tw = 100; const blown = CL.pullOf(s, c, 0, 0.1); delete c.tw; assert(blown.e > oreUp.e * 1.3 && blown.have < oreUp.have, 'à bout de souffle, il tire moins');
+  assert(CL.tire(c, 0.3, 1) === 0 && c.tw === undefined, 'au pas tranquille : pas de fatigue'); let n = 0; while (!CL.tire(c, 1.2, 3) && n < 50) n++;
+  assert(c.tw === CL.LOAD.blow && n > 2 && n < 20, 'il s\'essouffle en forçant'); CL.breathe(c, 5); assert(c.tw === 70, 'il souffle à l\'arrêt'); CL.breathe(c, 20); assert(c.tw === undefined, 'reposé : plus rien à écrire');
+  assert(/kg/.test(CL.pullText(s, c, 0, 0)) && /collent/.test(CL.pullText(s, c, 12, 0)) && /pied à pied|arc-boute/.test(CL.pullText(s, c, 12, 0.1)) && typeof CL.pullText.here(s, c) === 'string', 'jauger : le poids et la peine du cheval');
+  for (const q of L) if (q !== c) { q.st = 2; q.rot = 99; } s.weather = 3; let r0 = -1, k0 = 0; // seul sur une route détrempée
+  for (let r = 0; r < CR.PATHS.length && r0 < 0; r++) for (let k = 12; k < CR.roadLen(r) - 50; k++) { let m = 0; for (let j = 0; j < 30; j++) if (CR.mudAt(s, r, k + j) >= 6) m++; if (m >= 24) { r0 = r; k0 = k; break; } }
+  assert(r0 >= 0, 'une route de terre');
+  const put = (k, g, tw) => { const P = CR.PATHS[r0]; Object.assign(c, { r: r0, d: 1, k, st: 0, x: P[k * 2], y: P[k * 2 + 1], cx: P[(k - 1) * 2], cy: P[(k - 1) * 2 + 1], g, t: 0, w: 0 }); for (const f of ['by', 'kb', 'hs', 'hv', 'hb', 'hn', 'bog', 'tip', 'pk', 'wh', 'tw', 'fix', 'fl', 'rob']) delete c[f]; if (tw) c.tw = tw; setNpc(s, c.h, { gridX: c.x, gridY: c.y }); setNpc(s, c.drv, { gridX: c.cx, gridY: c.cy, bitFlags: getNpc(s, c.drv).bitFlags & ~FL.ASLEEP, hunger: 0, fatigue: 0 }); CV.stepCarts.index(s); };
+  const run = (m, m0 = 600) => { for (let k = 0; k < m; k++) { s.minute = m0 + k; s.tick += 10; s.weather = 3; for (const f of ['bog', 'tip', 'fix', 'wh']) delete c[f]; CV.stepCarts(s); } };
+  put(k0, { 7: 36 }); run(40); const dH = c.k - k0; put(k0, { 11: 6 }); run(40); const dL = c.k - k0;
+  assert(dH > 0 && dL > dH, `dans la boue, la charrette légère va plus loin que la lourde (${dL} cases contre ${dH})`);
+  put(k0, { 7: 36 }, 96); const e0 = s.events.length; run(12); const blow = s.events.slice(e0).find((e) => e.t === 'cart_blow' && e.id === c.id), kb = c.k;
+  assert(blow && c.st === 1 && c.tw < 96, 'hors d\'haleine : le roulier arrête sa bête, elle souffle'); run(30, 612); assert(c.st === 0 && c.k > kb, 'puis l\'attelage repart');
+  s.weather = 0; put(k0, { 0: 5 }); c.st = 1; c.w = 1e9; CV.stepCarts.index(s); // un passant sous la caisse, un autre sous le cheval
+  const v1 = spawn(s, { gridX: c.cx, gridY: c.cy, bitFlags: FL.CIVIL }), v2 = spawn(s, { gridX: c.x, gridY: c.y, bitFlags: FL.CIVIL }); s.ext[v1] = {}; s.ext[v2] = {};
+  const moved = CC.clearRigs(s), K = CC.rigCells(s), at = (i) => getNpc(s, i).gridX * 4096 + getNpc(s, i).gridY;
+  assert(moved >= 2 && !K.has(at(v1)) && !K.has(at(v2)) && at(v1) !== at(v2) && !s.blocked(getNpc(s, v1).gridX, getNpc(s, v1).gridY) && at(c.h) === c.x * 4096 + c.y && at(c.drv) === c.cx * 4096 + c.cy && CC.clearRigs(s) === 0, 'les passants pris sous l\'attelage font un pas de côté ; cheval et meneur restent');
+  const S = CM.studs(s); for (const id in S) S[id] = [2, 3, 4]; s.minute = 365; RD.stepRidersDay(s); const R = s.w.rid || []; assert(R.length > 0, 'des cavaliers');
+  const i = R[0], e = s.ext[i], h = RD.mountOf(s, i), rr = e.ride[0], P = CR.PATHS[rr], free = (x, y) => !s.blocked(x, y) && !s.blocked(x + 1, y) && !s.blocked(x - 1, y) && !s.blocked(x, y + 1) && !s.blocked(x, y - 1); let kr = -1;
+  for (let k = 8; k < CR.roadLen(rr) - 12 && kr < 0; k++) { let ok = true; for (let j = 0; j <= 6; j++) if (!free(P[(k + j) * 2], P[(k + j) * 2 + 1])) ok = false; if (ok) kr = k; }
+  if (kr >= 0 && h >= 0) { // un attelage arrêté en travers de sa route : il passe à côté, jamais dessus
+    e.ride[1] = 1; e.ride[2] = kr; delete e.rs; setNpc(s, i, { gridX: P[kr * 2], gridY: P[kr * 2 + 1], bitFlags: getNpc(s, i).bitFlags & ~FL.ASLEEP }); setNpc(s, h, { gridX: P[kr * 2], gridY: P[kr * 2 + 1] });
+    Object.assign(c, { r: rr, d: 1, k: kr + 3, st: 1, w: 1e9, x: P[(kr + 3) * 2], y: P[(kr + 3) * 2 + 1], cx: P[(kr + 2) * 2], cy: P[(kr + 2) * 2 + 1] }); setNpc(s, c.h, { gridX: c.x, gridY: c.y }); setNpc(s, c.drv, { gridX: c.cx, gridY: c.cy }); CV.stepCarts.index(s);
+    let through = 0; for (let k = 0; k < 7 && e.ride; k++) { s.minute = 600 + k; RD.stepRiders(s); const a = at(i); if (a === c.x * 4096 + c.y || a === c.cx * 4096 + c.cy) through++; }
+    assert(!through && e.ride && e.ride[2] > kr + 3, 'le cavalier double l\'attelage par le bas-côté');
+  }
+  const hs = CM.spawnHorse ? CM.spawnHorse(s, 30, 97, 3, {}) : -1; if (hs >= 0) { // en selle : la bête porte, le sol colle
+    const dry = CL.rideOf(s, hs, hero, 30, 96); setNpc(s, hero, { carryGrams: 60000 }); const heavy = CL.rideOf(s, hs, hero, 30, 96); setNpc(s, hero, { carryGrams: 0 });
+    assert(dry.k >= 1 && heavy.kg > dry.kg + 50 && heavy.k > dry.k && heavy.e > dry.e, 'cavalier chargé : le cheval trotte moins vite');
+  }
+  } finally { Object.assign(CR.LINK, was); }
+});
+await test('Attelage : de face ils se croisent par les bas-côtés, dans une ruelle les passants se rangent et le moins chargé recule, jamais l\'un dans l\'autre', async () => {
+  const CV = M.caravan, CR = M.cart_road, CO = M.collide, LN = CR.roadLen;
+  const mk = () => { const s = createWorldState(7); CO.installCollide(s, M.grid.getCell); const hero = spawn(s, { gridX: 30, gridY: 96, bitFlags: FL.PLAYER, copper: 50, level: 3 }); s.playerIdx = hero; s.ext[hero] = { perks: [], traits: [], inv: {}, gear: { weapon: 'fists', armor: null }, spells: {}, points: 0 }; M.town_life.populateTowns(s); M.world_tick.installWorld(s); return s; };
+  const put = (s, c, r, d, k) => { const P = CR.PATHS[r]; c.r = r; c.d = d; c.k = k; c.st = 0; c.x = P[k * 2]; c.y = P[k * 2 + 1]; c.cx = P[(k - d) * 2]; c.cy = P[(k - d) * 2 + 1]; for (const f of ['by', 'kb', 'hs', 'hv', 'bog', 'tip', 'pk', 'hb', 'hn', 'tw', 'wh', 'fix']) delete c[f]; c.stuck = 0; c.t = 0; setNpc(s, c.h, { gridX: c.x, gridY: c.y }); setNpc(s, c.drv, { gridX: c.cx, gridY: c.cy }); };
+  const two = (s) => { const L = CV.cartsOf(s), [a, b] = L.filter((q) => q.st < 2 && q.drv >= 0); for (const q of L) if (q !== a && q !== b) { q.st = 1; q.w = 1e9; } return [L, a, b]; }; // les autres restent au relais
+  const away = (s, x, y, R, keep) => { for (let i = 0; i < s.npcCount; i++) { const n = getNpc(s, i, {}); if (!keep.includes(i) && Math.abs(n.gridX - x) < R && Math.abs(n.gridY - y) < R) setNpc(s, i, { gridX: n.gridX + 60, gridY: n.gridY }); } };
+  const run = (s, L, n, each) => { for (let k = 0; k < n; k++) { s.minute = 600 + k; s.tick += 10; for (const q of L) if (q.drv >= 0) setNpc(s, q.drv, { bitFlags: getNpc(s, q.drv, {}).bitFlags & ~FL.ASLEEP }); s.w.cl.wet = 0; s.weather = 0; CV.stepCarts(s); each(k); } };
+  const watch = (a, b, ux = 0, uy = 0) => { const o = { over: 0, hop: 0, crossed: 0, back: 0, nose: 0 }; let pa = [a.x, a.y], pb = [b.x, b.y], kb = b.k; const tip = (h, w) => { for (const q of [[w.x, w.y], [w.cx, w.cy]]) { const dx = q[0] - h.x, dy = q[1] - h.y; if (dx * uy - dy * ux === 0 && Math.abs(dx * ux + dy * uy) === 1) o.nose++; } }; // un cheval nez contre l'autre attelage, dans l'axe de la route
+    o.step = () => { for (const p of [[a.x, a.y], [a.cx, a.cy]]) for (const q of [[b.x, b.y], [b.cx, b.cy]]) if (p[0] === q[0] && p[1] === q[1]) o.over++; if (ux || uy) { tip(a, b); tip(b, a); }
+    if (Math.max(Math.abs(a.x - pa[0]), Math.abs(a.y - pa[1]), Math.abs(b.x - pb[0]), Math.abs(b.y - pb[1])) > 1) o.hop++; if (!b.by && b.r === a.r && b.d < 0 && b.k > kb) o.back++; if (a.r === b.r && a.k > b.k + 1) o.crossed = 1; pa = [a.x, a.y]; pb = [b.x, b.y]; kb = b.k; }; return o; };
+  // sur la grand-route, deux attelages de face : chacun prend son bas-côté, sans attendre et sans se toucher (un tronçon droit dans chaque axe)
+  for (const [ux, uy] of [[1, 0], [0, 1]]) {
+    const s = mk(), [L, a, b] = two(s); let r0 = -1, k0 = -1;
+    CR.PATHS.forEach((P, r) => { const n = LN(r), ln = LN.lane[r]; for (let k = ln[0] + 6; k < n - ln[1] - 12 && r0 < 0; k++) { let ok = true; for (let j = 0; j < 8; j++) if (P[(k + j + 1) * 2] - P[(k + j) * 2] !== ux || P[(k + j + 1) * 2 + 1] - P[(k + j) * 2 + 1] !== uy) ok = false; if (ok) { r0 = r; k0 = k; } } });
+    assert(r0 >= 0, 'un tronçon droit'); const P = CR.PATHS[r0]; away(s, P[(k0 + 4) * 2], P[(k0 + 4) * 2 + 1], 8, [a.h, a.drv, b.h, b.drv]);
+    put(s, a, r0, 1, k0 + 1); put(s, b, r0, -1, k0 + 5); a.g = { 0: 12 }; b.g = { 0: 2 }; CV.stepCarts.index(s); const o = watch(a, b, ux, uy); run(s, L, 16, o.step);
+    assert(o.crossed && o.over === 0 && o.hop === 0 && o.nose === 0, 'de face sur la route ' + [ux, uy] + ' : croisés par les bas-côtés, une case d\'écart, jamais nez à nez (' + [o.crossed, o.over, o.hop, o.nose, a.k, b.k] + ')');
+    assert(s.wt.cartAt.get(a.x * 4096 + a.y) === a && s.wt.cartAt.get(a.cx * 4096 + a.cy) === a, 'l\'attelage tient deux cases : la caisse et le cheval');
+  }
+  // la ruelle (des murs des deux côtés) : deux passants sans place pour un pas de côté filent se ranger, l'attelage passe sans les toucher
+  const alley = (s) => { let r1 = -1, k1 = -1; CR.PATHS.forEach((P, r) => { for (let k = 2; k < P.length / 2 - 3; k++) { const x = P[k * 2], y = P[k * 2 + 1], x2 = P[k * 2 + 2], y2 = P[k * 2 + 3], dx = x2 - x, dy = y2 - y; if (r1 < 0 && !(dx && dy) && CO.solidAt(s, x - dy, y + dx) && CO.solidAt(s, x + dy, y - dx) && CO.solidAt(s, x2 - dy, y2 + dx) && CO.solidAt(s, x2 + dy, y2 - dx)) { r1 = r; k1 = k; } } }); return [r1, k1]; };
+  { const s = mk(), [L, a] = two(s), [r1, k1] = alley(s); assert(r1 >= 0, 'une ruelle sur une voie'); const P = CR.PATHS[r1]; L.forEach((q) => { if (q !== a) { q.st = 1; q.w = 1e9; } }); away(s, P[k1 * 2], P[k1 * 2 + 1], 4, [a.h, a.drv]);
+    put(s, a, r1, 1, k1 - 1); CV.stepCarts.index(s); const ws = [0, 1].map((j) => spawn(s, { gridX: P[(k1 + j) * 2], gridY: P[(k1 + j) * 2 + 1], bitFlags: FL.ALIVE | FL.CIVIL })); let on = 0;
+    run(s, L, 30, () => { for (const w of ws) { const n = getNpc(s, w, {}); if ((n.gridX === a.x && n.gridY === a.y) || (n.gridX === a.cx && n.gridY === a.cy)) on++; } });
+    assert((a.k > k1 + 1 || a.st === 1) && on === 0 && ws.every((w) => !CO.solidAt(s, getNpc(s, w, {}).gridX, getNpc(s, w, {}).gridY)), 'les passants de la ruelle se rangent, l\'attelage passe (' + [a.k, k1, a.st, on] + ')'); }
+  // nez à nez dans la ruelle : le moins chargé recule, case par case, puis ils se croisent à la sortie
+  { const s = mk(), [L, a, b] = two(s), [r1, k1] = alley(s), P = CR.PATHS[r1]; away(s, P[k1 * 2], P[k1 * 2 + 1], 7, [a.h, a.drv, b.h, b.drv]);
+    put(s, a, r1, 1, k1); put(s, b, r1, -1, k1 + 2); a.g = { 0: 20 }; b.g = {}; CV.stepCarts.index(s); const o = watch(a, b); run(s, L, 40, o.step);
+    assert(o.crossed && o.over === 0 && o.hop === 0 && o.back > 0, 'nez à nez : l\'attelage à vide recule, puis ils se croisent (' + [o.crossed, o.over, o.hop, o.back, a.k, b.k] + ')'); }
+  // du relais vers chaque autre route du bourg : il prend la voie là où son chemin la croise, sans aller tourner bride au fond de la baie (le cheval y passerait à travers sa caisse)
+  { const s = mk(), [L, a] = two(s), RL = M.cart_town.RELAY; let tries = 0, swaps = 0; for (const q of L) if (q !== a) { q.st = 1; q.w = 1e9; }
+    for (const key in RL) { const B = RL[key].bays; away(s, RL[key].x, RL[key].y, 12, L.flatMap((q) => [q.h, q.drv]));
+      for (const from of B) for (const to of B) { if (from === to) continue; const r = from[2], d = from[3] ? 1 : -1; put(s, a, r, d, from[3] ? LN(r) - 1 : 0); CV.stepCarts.index(s); // arrivé : le cheval dans la baie, la caisse sur la voie
+        const how = M.cart_turn.aimAt(s, a, to[2], to[3] ? -1 : 1); if (how === 'busy' || how === 'jump') continue; tries++; let h = [a.x, a.y], c = [a.cx, a.cy];
+        run(s, [a], 10, () => { if (a.x === c[0] && a.y === c[1] && a.cx === h[0] && a.cy === h[1]) swaps++; h = [a.x, a.y]; c = [a.cx, a.cy]; }); } }
+    assert(tries >= 8 && swaps === 0, 'départs du relais : ' + tries + ' essais, ' + swaps + ' demi-tour(s) sur place'); }
+});
+// <<< tests attelage
 await test('Avant-combat : sens propres à chacun, discrétion, vitesse, jugement avant d\'engager, le plus vif d\'abord, pris sur le vif', async () => {
   const I = M.initiative, J = M.judge, P = M.perceive, T = await import(SRC + 'threat.js'), C = await import(SRC + 'combat.js'), Rl = await import(SRC + 'relations.js');
   const mk = (seed) => { const s = createWorldState(seed); s.minute = 720; s.tick = 400; s.playerIdx = spawn(s, { gridX: 10, gridY: 10, bitFlags: FL.PLAYER }); return s; };
@@ -4721,7 +4968,7 @@ await test('Nuit et voleurs : vraie nuit (lune, torches, lanternes), témoins da
   // coffre : fermé, crocheté, fouillé
   const rc = I.ROOMS.find((q) => q.type === 'manor' && q.in), ch = rc.items.find((q) => q.use === 'chest');
   setNpc(s, p, { gridX: ch.cx + rc.d[0], gridY: ch.cy + rc.d[1] }); let it = U.findRoomAction(s, getNpc(s, p));
-  assert(it && it.sub === 'pick' && it.what === 'chest' && it.label === 'Crocheter le coffre' && K.chestLock(s, rc) === 3, 'coffre de la demeure : serrure 3');
+  assert(it && it.sub === 'pick' && it.what === 'chest' && it.label === 'Crocheter le coffre' && K.chestLock(s, rc) === (K.chestLock.royal(s, rc) ? K.ROYAL_LOCK : 3), 'coffre de la demeure : serrure 3, ou 5 si le roi y loge (coffre du roi)');
   e.dx[DI.D.TRAQUE] = DI.xpFor(90); e.inv.lockpick = 3; got = null;
   for (let k = 0; k < 20 && !(got && got.picked); k++) { s.tick += K.PICK.cd; got = U.useRoom(s, p, it); }
   it = U.findRoomAction(s, getNpc(s, p)); assert(got.picked && it.sub === 'chest', 'crocheté, il se fouille');
@@ -5117,6 +5364,288 @@ await test('Combat ressenti : style et zone, défense selon le coup, armure et c
   const fx = await src('fx_router'), af = await src('anim_flow'), mn = await src('main'), cm = await src('combat');
   assert(/fightLate\(app, e/.test(fx) && /u\.guard/.test(af) && /closeEyes/.test(mn) && /stepWake/.test(mn) && /t: 'miss', a: actorIdx, d: t, part/.test(cm), 'branchements');
 });
+// >>> tests combat enchaîné
+await test('Combat enchaîné : séries selon la maîtrise, coup final, pied, genou, coude, pommeau, bouclier, l\'IA suit sa série, impacts au contact', async () => {
+  const CO = await import(SRC + 'combo.js'), CA = await import(SRC + 'combo_ai.js'), C = await import(SRC + 'combat.js'), CBd = await import(SRC + 'combat_body.js'), AL = await import(SRC + 'anim_lib.js'), KN = await import(SRC + 'knack.js');
+  const has = (n) => !!AL.libInfo(n) || /^attack_(sword|axe|spear|bow)$/.test(n), cs = await src('combo');
+  for (const m of cs.matchAll(/'([a-z_]+:[htl](?::[a-z]+)?(?: [a-z_]+:[htl](?::[a-z]+)?)*)'/g)) for (const st of m[1].split(' ')) assert(has(st.split(':')[0]), 'geste de série : ' + st);
+  for (const n of ['kick_low', 'kick_round', 'staff_butt', 'pommel_strike', 'knee_strike', 'elbow_strike', 'shield_bash', 'step_in', 'step_back', 'circle_l', 'circle_r', 'bob_weave', 'feint']) assert(has(n), 'geste ' + n);
+  const E = (x) => Object.assign({ perks: [], traits: [], inv: {}, gear: { weapon: 'fists', armor: null }, spells: {}, points: 0 }, x);
+  const w = createWorldState(5); w.blocked = () => false; const a = spawn(w, { gridX: 5, gridY: 5, bitFlags: FL.PLAYER, level: 3 }); w.playerIdx = a;
+  const t = spawn(w, { gridX: 6, gridY: 5, faction: 2, bitFlags: FL.HOSTILE, level: 1 }); setNpc(w, t, { hp: 900, maxHp: 900 }); setNpc(w, a, { hp: 900, maxHp: 900 }); w.ext[a] = E({}); w.ext[t] = E({});
+  C.enterCombat(w, a); const cb = w.combat, sa = cb.slots.indexOf(a), st = cb.slots.indexOf(t), hit = (act) => { w.rng = () => 0.1; cb.ap[sa] = 10; return C.execAction(w, a, act); };
+  const P = { kind: 'attack', targetIdx: t, part: 0 }, cap = CO.COMBO.cap[KN.rankOf(w, a)], p1 = C.previewAction(w, a, P);
+  assert(p1.ok && p1.chain === 1 && !p1.notes.some((n) => /Enchaînement/.test(n)), 'premier coup : pas de série');
+  assert(hit(P).hit && w.events.filter((e) => e.t === 'hit').pop().cn === 1, 'le coup dit son rang dans la série');
+  const p2 = C.previewAction(w, a, P); assert(p2.chain === 2 && p2.hit === Math.min(95, p1.hit + CO.COMBO.acc) && p2.notes.some((n) => /Enchaînement/.test(n)), 'deuxième coup : l\'autre est en retard (' + p1.hit + ' -> ' + p2.hit + ')');
+  for (let k = 2; k < cap; k++) hit(P); const pf = C.previewAction(w, a, P); assert(pf.fin && pf.max >= Math.round(p1.max * CO.COMBO.fin) - 1, 'coup final au bout de la série (' + cap + ' coups au rang ' + KN.rankOf(w, a) + ')');
+  hit(P); assert(w.events.some((e) => e.t === 'combo' && e.fin === 1 && e.a === a) && C.previewAction(w, a, P).chain === 1, 'après le coup final, la série repart');
+  hit(P); w.rng = () => 0.99; cb.ap[sa] = 10; C.execAction(w, a, P); assert(C.previewAction(w, a, P).chain === 1, 'un coup manqué casse la série');
+  // le corps entier : pied, genou, coude ; pommeau avec une lame ; bouclier au bras ; jambe perdue : plus de coup de pied
+  assert(CO.limbsOf(w, a).join() === 'kick,knee,elbow', 'mains nues : pied, genou, coude (' + CO.limbsOf(w, a) + ')');
+  cb.cmb = {}; const pk = C.previewAction(w, a, { kind: 'attack', targetIdx: t, part: 0, limb: 'kick' }), p0 = C.previewAction(w, a, P);
+  assert(pk.ok && pk.ap === 3 && pk.max > p0.max && C.previewAction(w, a, { kind: 'attack', targetIdx: t, part: 0, limb: 'bash' }).reason === 'limb', 'le pied frappe plus fort que le poing ; pas de bouclier, pas de coup de bouclier');
+  cb.env && (cb.env.stun[st] = 0); hit({ kind: 'attack', targetIdx: t, part: 0, limb: 'kick' }); const ek = w.events.filter((e) => e.t === 'hit').pop();
+  assert(ek.limb === 'kick' && ek.clip === 'kick' && cb.env.stun[st] >= 1 && CBd.armOf(w, a).base === 'fists', 'coup de pied : il chancelle (PA perdus), l\'arme revient en main');
+  w.ext[a].gear.weapon = 'sword_iron'; w.ext[a].gear.off = 'shield_wood'; assert(CO.limbsOf(w, a).includes('pommel') && CO.limbsOf(w, a).includes('bash') && CO.limbClip('pommel', 'h', 'blade') === 'pommel_strike', 'lame et bouclier : pommeau et coup de bouclier');
+  setNpc(w, a, { injuryFlags: 12 }); assert(!CO.limbOk(w, a, 'kick') && C.execAction(w, a, { kind: 'attack', targetIdx: t, part: 0, limb: 'kick' }).reason === 'limb', 'jambes perdues : plus de coup de pied'); setNpc(w, a, { injuryFlags: 0 });
+  // l'IA suit sa série : chaque coup choisi est jouable, les gestes s'enchaînent
+  w.ext[t].gear.weapon = 'sword_iron'; const acts = []; for (let k = 0; k < 6; k++) { const ac = CA.comboAct(w, t, a); acts.push(ac); w.rng = () => 0.1; cb.ap[st] = 10; assert(C.execAction(w, t, ac).ok, 'coup IA jouable : ' + JSON.stringify(ac)); }
+  const clips = w.events.filter((e) => e.t === 'hit' && e.a === t).map((e) => e.clip || '-'); assert(new Set(clips).size >= 2 && w.events.some((e) => e.t === 'combo' && e.a === t), 'le PNJ enchaîne des gestes variés : ' + clips.join(' '));
+  // branchements : le geste de la série joué au contact, fente, marques de coup, IA, silhouette du héros
+  const ff = await src('fight_fx'), fx = await src('fx_router'), lc = await src('loco'), sq = await src('squad'), ca = await src('combat_ai'), ua = await src('ui_anatomy'), mn = await src('main');
+  assert(/e\.clip/.test(ff) && /lunge\(/.test(ff) && /footwork\(/.test(ff) && /u\.lng/.test(lc) && /markHit\(/.test(fx) && /comboAct/.test(sq) && /comboAct/.test(ca) && /limbsOf/.test(ua) && /app\.slow/.test(mn), 'branchements');
+});
+// <<< tests combat enchaîné
+// >>> tests gestes variés
+await test('Gestes variés : le port selon l\'âge, le métier, la richesse, le tempérament ; chacun salue, s\'incline et attend à sa façon', async () => {
+  const BR = await import(SRC + 'bearing.js'), GV = await import(SRC + 'gest_vary.js'), AL = await import(SRC + 'anim_lib.js'), CV = await import(SRC + 'clips_vary.js');
+  for (const n of Object.keys(CV.VARY_CLIPS)) assert(AL.libInfo(n), 'variante ' + n);
+  const w = createWorldState(9), mk = (p) => spawn(w, Object.assign({ gridX: 3, gridY: 3, faction: 1, bitFlags: FL.CIVIL }, p));
+  const old = BR.bearingOf(w, mk({ ageLife: 4 }), 'farmer'), ad = BR.bearingOf(w, mk({ ageLife: 3 }), 'farmer'), kid = BR.bearingOf(w, mk({ ageLife: 1 }), '');
+  const rich = BR.bearingOf(w, mk({ copper: 5000 }), 'merchant'), poor = BR.bearingOf(w, mk({ copper: 2 }), 'merchant'), sol = BR.bearingOf(w, mk({}), 'guard'), smith = BR.bearingOf(w, mk({}), 'smith');
+  assert(old.stoop > ad.stoop + 0.1 && old.rate < ad.rate && kid.rate > ad.rate && old.prof === 'old' && kid.prof === 'child', 'le vieux se voûte et ralentit, l\'enfant va vite');
+  assert(rich.chin < poor.chin && rich.prof === 'rich' && poor.prof === 'poor' && sol.chest < smith.chest && sol.prof === 'soldier' && smith.prof === 'worker', 'le riche lève le menton, le soldat bombe le torse');
+  const twins = [mk({}), mk({})].map((i) => BR.bearingOf(w, i, 'farmer')); assert(twins[0].lean !== twins[1].lean && twins[0].sd !== twins[1].sd, 'deux voisins ne se tiennent pas pareil');
+  const all = (n) => !n.includes('@'), U = (b) => ({ bear: b }); // la main et l'ampleur : test suivant
+  assert(GV.varyOf('wave', U(old), all) === 'wave_low' && GV.varyOf('yawn', U(rich), all) === 'yawn_cover' && GV.varyOf('bow', U(poor), all) === 'bow_deep' && GV.varyOf('bow', U(rich), all) === 'bow_curt', 'saluer, bâiller, s\'incliner : chacun sa façon');
+  assert(GV.varyOf('wave', U(old), (n) => n === 'wave') === 'wave' && GV.varyOf('wave', {}, all) === 'wave' && GV.varyOf('walk', U(old), all) === 'walk', 'variante absente : le geste d\'origine');
+  const u = U(old), got = new Set(); for (let k = 0; k < 16; k++) got.add(GV.varyOf('look_around', u, all));
+  assert(got.has('look_around') && ['rub_back', 'stretch_back', 'scratch_neck'].some((n) => got.has(n)) && ![...got].some((n) => AL.libInfo(n) && AL.libInfo(n).loop), 'petits gestes d\'attente : les siens et les communs, jamais une tenue sans fin : ' + [...got].join(' '));
+  const hp = await src('human_pose'), lv = await src('anim_live'), gr = await src('anim_graph'), sm = await src('anim_sim');
+  assert(/u\.bear/.test(hp) && /bearingOf\(/.test(lv) && /varyOf\(/.test(gr) && /bear\.rate/.test(sm), 'branchements');
+});
+await test('Gestes de métier : meunier, maçon, pêcheur, bûcheron, mineur, palefrenier, herboriste, mage, soldat, roulier ; chacun dans son ordre, de sa main, avec son ampleur', async () => {
+  const GT = M.gest_trade, CT = M.clips_trade, GV = M.gest_vary, GE = M.gesture, AL = await import(SRC + 'anim_lib.js'), AG = await import(SRC + 'anim_graph.js'), LV = M.livelihood;
+  const has = (n) => !!AL.libInfo(n) || /^(guard|talk|forge_hammer|crouch)$/.test(n), all = () => true;
+  for (const n of Object.keys(CT.TRADE_CLIPS)) { const I = AL.libInfo(n); assert(I && I.loop && I.d > 0.5, 'geste de métier ' + n); }
+  for (const T of [GT.TRADE_WORK, GT.ROLE_WORK]) for (const k in T) for (const c of T[k]) assert(has(c) && (AL.libInfo(c) ? AL.libInfo(c).loop : true), k + ' : boucle inconnue ' + c);
+  for (const k in LV.TRADES) assert(k === 'site' || GT.TRADE_WORK[k], 'métier sans gestes : ' + k);
+  assert(AG.poseOf('mend_net') === 'sit' && AG.poseOf('pick_low') === 'kneel' && AG.poseOf('check_wheel') === 'crouch' && AG.poseOf('mend_net@la') === 'sit' && AG.KEEP_WALK.test('carry_sack'), 'postures des gestes de métier');
+  // chacun son ordre ; le rôle sans métier précis garde ses gestes (JOBS) ; un roulier a les siens
+  const seq = (i) => [0, 1, 2, 3].map((k) => GT.workOf('farmer', 'miller', i, k)).join(), orders = new Set(); for (let i = 0; i < 12; i++) orders.add(seq(i));
+  assert(orders.size >= 4 && GT.TRADE_WORK.miller.every((c) => seq(5).includes(c)), 'deux meuniers, deux ordres : ' + orders.size);
+  const work = (r, t, i = 3) => GE.richClip('work_homemaker', { act: 'work', arrived: true, role: r }, i, 600, '', t);
+  assert(GT.TRADE_WORK.miller.includes(work('farmer', 'miller')) && GT.TRADE_WORK.fisher.includes(work('farmer', 'fisher')) && GT.TRADE_WORK.soldier.includes(work('guard', 'soldier')), 'le métier réel choisit');
+  assert(GT.ROLE_WORK.carter.includes(work('carter', 'peasant')) && GE.JOBS.scribe.includes(work('scribe', 'peasant')) && GE.JOBS.farmer.includes(work('farmer', undefined)), 'roulier, écrivain, sans métier connu');
+  // la main et l'ampleur : le gaucher salue en miroir mais garde l'outil à droite ; jamais un coup ni une chute
+  const H = GV.varyOf.handed;
+  assert(H('wave', { hand: 'l', amp: 'a' }, all) === 'wave@la' && H('hoe', { hand: 'l', amp: '' }, all) === 'hoe' && H('hoe', { hand: '', amp: 'r' }, all) === 'hoe@r' && H('chisel', { hand: 'l', amp: 'a' }, all) === 'chisel@a', 'gaucher, ample, retenu');
+  assert(H('attack_sword', { hand: 'l', amp: 'a' }, all) === 'attack_sword' && H('walk', { hand: 'l', amp: 'a' }, all) === 'walk' && H('salute', { hand: 'l', amp: '' }, all) === 'salute' && H('eat', { hand: 'l', amp: '' }, all) === 'eat' && H('wave', { hand: 'l' }, (n) => n === 'wave') === 'wave', 'combat, allures, salut, objet en main : tels quels');
+  for (const n of ['wave@l', 'hoe@a', 'sit_warm@r', 'circle_r@la', 'mend_net@l']) { const I = AL.libInfo(n), B = AL.libInfo(n.split('@')[0]); assert(I && I.d === B.d && I.loop === B.loop && I.ev.length === B.ev.length && I.src.mir, 'variante cuite ' + n); }
+  assert(GV.varyOf('wave', { bear: { prof: '', tmp: '', sd: 0.5, hand: 'l', amp: '' } }, all) === 'wave@l', 'varyOf passe par la main');
+  // dans un monde peuplé : presque chaque habitant d'un bourg a des gestes de travail, et ils sont variés
+  const SC = await import(SRC + 'sim_core.js'), NL = await import(SRC + 'npc_look.js'), s = createWorldState(7), N = {}, BR = M.bearing; M.collide.installCollide(s, M.grid.getCell); SC.populateWorld(s, { name: 'Passant' });
+  let n = 0, ok = 0, lh = 0; const got = new Set(), trades = new Set();
+  for (let i = 0; i < s.npcCount; i++) {
+    const p = getNpc(s, i, N); if (i === s.playerIdx || !(p.bitFlags & FL.ALIVE) || p.bitFlags & (FL.BEAST | FL.HOSTILE)) continue;
+    const t = LV.tradeOf(s, i), r = NL.npcRole(p, s.ext[i]); if (!t || t === 'site') continue;
+    n++; trades.add(t); const c = GE.richClip('idle', { act: 'work', arrived: true, role: r }, i, 600, '', t); if (c !== 'idle') { ok++; got.add(c); }
+    const b = BR.bearingOf(s, i, r); if (b.hand === 'l') lh++; assert(b.trade === t && /^[ar]?$/.test(b.amp), 'port : métier, ampleur');
+  }
+  assert(n > 40 && ok >= n * 0.95 && got.size >= 15 && trades.size >= 8 && lh > 0 && lh < n / 4, n + ' habitants, ' + ok + ' au travail, ' + got.size + ' gestes, ' + trades.size + ' métiers, ' + lh + ' gauchers');
+  const lf = await src('npc_life'), ac = await src('audio_clips'), lb = await src('anim_lib');
+  assert(/bear\.trade/.test(lf) && /split\('@'\)/.test(ac) && /function varied/.test(lb), 'branchements');
+});
+// <<< tests gestes variés
+// >>> tests prises en main
+await test('Prises en main : chaque arme a sa prise (épée, espadon, lance, pique, hache, arc, arbalète, bâton, bouclier sanglé ou au poing) ; un bouclier change la prise', async () => {
+  const G = M.grip, A = M.arms, K = (k, sh) => G.kindOf(A.armOf(k), !!sh);
+  assert(K('sword_iron') === 'blade1' && K('dagger_iron') === 'blade1' && K('greatsword_iron') === 'blade2' && K('axe_iron') === 'haft1' && K('greataxe_iron') === 'haft2' && K('mace_iron') === 'haft1', 'lames et manches, à une ou deux mains');
+  assert(K('spear_iron') === 'pole2' && K('spear_iron', 1) === 'pole1' && K('halberd_iron') === 'pole2' && K('pike_iron') === 'pike' && K('staff_wood') === 'staff' && K('javelin_iron') === 'pole1', 'hampes : à deux mains, à une main derrière le bouclier');
+  assert(K('bow_wood') === 'bow' && K('crossbow_wood') === 'xbow' && K('sling') === 'cord' && K('greatsword_iron', 1) === 'blade1' && G.kindOf(null) === '', 'arc, arbalète, fronde ; rien en main');
+  assert(G.shieldKind('shield_iron') === 'strap' && G.shieldKind('kite_iron') === 'strap' && G.shieldKind('buckler_iron') === 'fist' && G.GRIP.bow.side === 'L' && G.GRIP.strap.side === 'L', 'bouclier sanglé à l\'avant-bras gauche, bocle au poing, arc dans la main gauche');
+  for (const k of Object.keys(G.GRIP)) { const g = G.GRIP[k]; assert((g.one ? 1 : 0) + (g.rigid ? 1 : 0) + (g.line ? 1 : 0) + (g.strap ? 1 : 0) === 1, 'une seule façon de tenir : ' + k); assert(!g.fam || M.knack.FAM[g.fam], 'famille de rang connue : ' + k); }
+  assert(G.rankFam('blade1', 'sword_iron') === 'sword_iron' && G.rankFam('strap') === 'shield' && G.rankFam('fist', 'buckler_iron') === 'shield' && G.rankFam('spade') === 'sickle' && G.rankFam('pick') === 'pickaxe', 'le rang lu : l\'arme, le bouclier, le métier de l\'outil');
+});
+await test('Prises en main : le rang se voit (novice : mains serrées près du fer, pointe qui tombe et tremble, bouclier bas et de travers ; maître : prise large, pointe haute et ferme)', async () => {
+  const G = M.grip, R = G.RANKED, g = (k, r) => G.gripOf(k, r), sp = (k, r) => Math.abs(g(k, r).f - g(k, r).a);
+  for (const k of ['pole2', 'staff', 'haft2', 'spade', 'pick', 'fork']) assert(sp(k, 0) < sp(k, 2) && sp(k, 2) <= sp(k, 4) && sp(k, 0) >= 0.12 - 1e-9, 'écart des mains selon le rang : ' + k);
+  assert(g('pole2', 0).a > g('pole2', 2).a && Math.abs(g('pole2', 2).a - G.GRIP.pole2.a) < 1e-9 && Math.abs(g('pole2', 2).f - G.GRIP.pole2.f) < 1e-9, 'le novice remonte vers le fer ; le confirmé tient où il faut');
+  for (const k of ['wob', 'droop', 'tilt', 'loose']) for (let r = 1; r < 5; r++) assert(R[k][r] <= R[k][r - 1], k + ' décroît avec le rang');
+  assert(g('blade1', 0).droop > 0.3 && g('blade1', 4).droop < 0 && g('strap', 0).tilt > 0.4 && g('strap', 4).tilt === 0 && g('strap', 4).loose === 0 && g('blade1', 0).wob > 10 * g('blade1', 4).wob, 'pointe qui tombe ou se relève, bouclier de travers ou droit');
+  assert(g('blade1', 9).r === 4 && g('blade1', -3).r === 0 && g('zzz', 2).kind === 'blade1' && g('blade2', 2).rigid && g('bow', 2).one && g('strap', 2).strap && g('spade', 2).lead === 'down' && g('spade', 2).len > 1 && g('pick', 2).lead === 'swing', 'bornes et sortes');
+  const a = G.wobble(0.1, 3.3, 7), b = G.wobble(0.1, 3.3, 7), c = G.wobble(0.1, 3.3, 8), z = G.wobble(0, 3.3, 7); let mx = 0;
+  for (let t = 0; t < 40; t += 0.13) { const w = G.wobble(0.1, t, 7); mx = Math.max(mx, Math.abs(w[0]), Math.abs(w[1])); }
+  assert(a[0] === b[0] && a[1] === b[1] && (a[0] !== c[0] || a[1] !== c[1]) && z[0] === 0 && z[1] === 0 && mx <= 0.1 + 1e-9 && mx > 0.05, 'tremblement : sans aléa, propre à chacun, borné');
+});
+await test('Prises en main : l\'outil du geste (bêche, pelle, houe, fourche, pioche, cognée, faux, balai…), le sien s\'il en tient un ; branchements, rien de fantôme', async () => {
+  const G = M.grip, AL = await import(SRC + 'anim_lib.js');
+  assert(G.workTool('dig') === 'spade' && G.workTool('muck_out') === 'shovel' && G.workTool('hoe') === 'hoe' && G.workTool('pitch_hay') === 'fork' && G.workTool('mine') === 'pick' && G.workTool('chop') === 'felling' && G.workTool('harvest') === 'scythe' && G.workTool('sweep') === 'broom', 'l\'outil de chaque geste');
+  assert(G.workTool('dig@l') === 'spade' && G.workTool('wave') === '' && G.workTool('') === '' && G.workTool('gather', 'scythe_iron') === 'scythe' && G.workTool('gather', 'sword_iron') === 'sickle' && G.workTool('mine', 'pickaxe_iron') === 'pick', 'variantes de geste, mains nues, l\'outil qu\'on tient s\'il est du métier');
+  const tools = await src('gfx_grip_tools'), kinds = new Set(Object.values(G.WORK_TOOL));
+  for (const k of kinds) assert(G.GRIP[k] && new RegExp('\\b' + k + ': \\(L\\) =>').test(tools), 'outil sans prise ou sans forme : ' + k);
+  for (const c of Object.keys(G.WORK_TOOL)) assert(AL.libInfo(c) || /^(forge_hammer|build|scoop|stir|saw|gather|butcher|fish_cast|fish_wait)$/.test(c), 'geste inconnu : ' + c);
+  const gg = await src('gfx_grip'), fr = await src('fx_router'), r3 = await src('render3d'), pf = await src('gfx_postfx'), ps = await src('gfx_passes'), gc = await src('gfx_carry');
+  assert(/import '\.\/anim_inert\.js'/.test(gg) && /ANIM_HOOKS\.rigLast = /.test(gg) && /ANIM_HOOKS\.rigFirst = /.test(gg) && /stepGrip\(ctx, s, dt\)/.test(gc), 'prises posées après le rattrapage des poses, défaites les premières ; branchées au rendu');
+  assert(!/startWeaponTrail/.test(fr) && /solidMat/.test(gg) && /stencil: true/.test(r3) && /stencilBuffer: true/.test(pf) && /NotEqualStencilFunc/.test(ps) && /drawPasses\.solid = /.test(ps), 'plus de traînée translucide, armes en main pleines, silhouettes jamais sur un corps');
+});
+await test('Prise et zones : chaque arme, bouclier, outil, la torche et la lanterne ont un endroit où on les prend et des endroits qui blessent, chacun à sa façon ; le geste dit la zone qui touche', async () => {
+  const P = M.arm_parts, G = M.grip, A = M.arms, D = M.data_gear, keys = Object.keys(D.WEAPON_MATRIX).concat(Object.keys(D.ARMOR_MATRIX).filter((k) => (A.armOf(k) || {}).kind === 'shield'));
+  const bases = new Set(), HOLD = /^(haft|face|boss|fist|shot|body)$/, hands = (g) => (g.line || g.rigid ? [g.a, g.f] : [g.y || 0]);
+  for (const k of keys) { const a = A.armOf(k), p = P.partsOf(k); assert(p && p.z.length && p.g[0] <= p.g[1] && p.kg >= 0 && Object.isFrozen(p) && P.partsOf(k) === p, 'anatomie : ' + k); bases.add(a.base);
+    for (const h of hands(G.GRIP[a.kind === 'shield' ? G.shieldKind(k) : G.kindOf(a, false)])) assert(h >= p.g[0] - 1e-9 && h <= p.g[1] + 1e-9, 'main hors de la prise : ' + k + ' ' + h);
+    for (const z of p.z) assert(z[1] <= z[2] && z[4] > 0 && P.ZONE_FR[z[0]] && /^(cut|thrust|blunt|burn)$/.test(z[3]) && (HOLD.test(z[0]) || z[2] <= p.g[0] + 1e-9 || z[1] >= p.g[1] - 1e-9), 'zone de dégât dans la prise : ' + k + ' ' + z[0]); }
+  assert(bases.size >= 40 && P.partsOf('zzz') === null && P.partsOf('') === null, 'toutes les armes et tous les boucliers : ' + bases.size);
+  for (const k of [...new Set(Object.values(G.WORK_TOOL)), 'torch', 'lantern']) { const p = P.partsOf.tool(k); assert(p && p.kg > 0 && G.GRIP[k], 'outil sans anatomie : ' + k); for (const h of hands(G.GRIP[k])) assert(h >= p.g[0] - 1e-9 && h <= p.g[1] + 1e-9, 'main hors du manche : ' + k); }
+  const T = P.partsOf.tool('torch'), L = P.partsOf.tool('lantern'); assert(T.z[0][0] === 'flame' && T.z[0][3] === 'burn' && T.z[0][1] > T.g[1] && T.mat === 'wood' && L.hang && L.cg < 0 && !T.hang && G.GRIP.torch.raise && G.GRIP.lantern.hang, 'la torche brûle par sa tête, la lanterne pend sous l\'anse');
+  const zn = (k, c) => P.zoneOf(k, c)[0], mid = (k, c) => P.zoneOf.mid(P.zoneOf(k, c));
+  assert(zn('sword_iron') === 'edge' && zn('sword_iron', 'slash') === 'edge' && zn('sword_iron', 'thrust') === 'point' && zn('sword_iron', 'pommel_strike') === 'pommel' && zn('sword_iron', 'thrust@l') === 'point' && zn('sword_iron', 'spin_slash@a') === 'edge', 'épée : le fil taille, la pointe pique, le pommeau sonne');
+  assert(zn('dagger_iron') === 'point' && P.zoneOf('dagger_iron', 'slash')[4] < 1 && P.zoneOf('rapier_steel', 'slash')[4] < P.zoneOf('dagger_iron', 'slash')[4] && zn('spear_iron') === 'point' && zn('spear_iron', 'staff_butt') === 'butt' && zn('mace_iron', 'chop_down') === 'head' && zn('axe_iron') === 'edge', 'dague et rapière d\'estoc, lance, masse, hache');
+  assert(zn('halberd_iron') === 'edge' && zn('halberd_iron', 'thrust') === 'point' && zn('staff_wood', 'staff_butt') === 'butt' && zn('shield_wood', 'shield_bash') === 'boss' && zn('bow_wood') === 'shot' && zn('fists') === 'fist' && P.zoneOf('zzz', 'slash') === null, 'hallebarde, bâton, bouclier, arc, poings');
+  assert(P.zoneOf.motion('thrust') === 'point' && P.zoneOf.motion('slash_low') === 'swing' && P.zoneOf.motion('pommel_strike@l') === 'butt' && P.zoneOf.motion('wave') === '', 'le geste dit ce qui frappe');
+  assert(mid('sword_iron', 'thrust') > mid('sword_iron', 'slash') && mid('sword_iron', 'slash') > 0 && mid('sword_iron', 'pommel_strike') < 0 && mid('spear_iron') > mid('sword_iron') && mid('sword_iron') > mid('dagger_iron'), 'allonge : la zone qui touche, depuis la main');
+  const H = (k) => P.partsOf(k).H; assert(P.partsOf('axe_iron').cg > P.partsOf('sword_iron').cg && H('maul_iron') > H('greatsword_iron') && H('greatsword_iron') > H('sword_iron') && H('sword_iron') > H('dagger_iron') && H('sword_wood') < H('sword_iron') && H('sword_bronze') > H('sword_iron'), 'la hache pèse en tête ; coût à mouvoir = poids × bras de levier');
+  assert(P.partsOf.key({ base: 'sword', mat: 'iron' }) === 'sword_iron' && P.partsOf.key({ base: 'kick', limb: 1, mat: 'flesh' }) === '' && P.partsOf.key({ base: 'bite', nat: 1 }) === '' && P.partsOf.key('axe_steel') === 'axe_steel', 'clé de l\'arme de combat');
+});
+await test('Matière : le bois ne tranche pas, il meurtrit, frappe moins fort et l\'armure l\'arrête ; bronze, fer, acier, astracier : fil et choc de plus en plus nets ; étincelles du fer, éclats du bois', async () => {
+  const P = M.arm_parts, CB = M.combat_blow, C = await import(SRC + 'combat.js'), MT = P.MATTER, m = (k) => P.matterOf(k, {}), st = (k, c) => P.strikeOf(k, c, {});
+  assert(MT.wood.edge === 0 && MT.bronze.edge < MT.iron.edge && MT.iron.edge < MT.steel.edge && MT.steel.edge < MT.starsteel.edge && MT.wood.hard < MT.bronze.hard && MT.bronze.hard < MT.iron.hard && MT.iron.hard < MT.steel.hard && MT.steel.hard < MT.starsteel.hard, 'fil et dureté par matière');
+  assert(MT.iron.metal && MT.iron.spark > 0 && !MT.wood.metal && MT.wood.dust > 0 && MT.wood.quick && !MT.iron.quick && !MT.flesh.metal, 'le fer étincelle, le bois éclate et revient vite');
+  assert(m('sword_wood').edge === 0 && m('sword_wood').quick === 1 && m('sword_wood').hard < 1 && m('sword_steel').edge > 1 && m('sword_steel').hard > 1 && m('sword_bronze').edge < 1 && m('sword_iron').edge === 1 && m('sword_iron').hard === 1, 'par rapport au fer');
+  assert(m('staff_wood').edge === 1 && m('staff_wood').hard === 1 && m('staff_wood').quick === 0 && m('club_wood').hard === 1 && m('whip_wood').mat === 'leather' && m('fists').mat === 'flesh' && m({ base: 'kick', limb: 1 }).mat === 'flesh' && m('shield_iron').hard > m('shield_wood').hard, 'le bâton, le gourdin et le bouclier sont de bois d\'origine : rien à leur retirer');
+  assert(st('sword_wood', 'slash').kind === 'blunt' && st('sword_wood', 'slash').dull === 1 && st('sword_iron', 'slash').kind === 'cut' && st('sword_iron', 'slash').dull === 0 && st('sword_iron', 'thrust').kind === 'thrust' && st('sword_iron', 'pommel_strike').kind === 'blunt' && st('sword_iron', 'pommel_strike').k < 0.5 && st('sword_wood', 'thrust').kind === 'thrust' && st('sword_wood', 'thrust').dull === 1 && st('spear_wood').dull === 1 && st('spear_iron').dull === 0, 'le coup : genre et part des dégâts selon la zone ; la pointe de bois perce mal');
+  assert(st('bow_wood').kind === 'thrust' && st('bow_wood').dull === 0 && st('mace_wood').kind === 'blunt' && st('mace_wood').dull === 0 && st('whip_wood').kind === 'cut', 'la flèche perce (pas le bois de l\'arc), la masse de bois reste une masse, le fouet cingle');
+  assert(P.cuts('sword', { base: 'sword', mat: 'iron' }) && !P.cuts('sword', { base: 'sword', mat: 'wood' }) && !P.cuts('mace', { base: 'mace', mat: 'iron' }) && P.cuts('axe', { base: 'axe', mat: 'bronze' }) && !P.cuts('dagger', { base: 'dagger', mat: 'iron' }), 'trancher : une lame de métal seulement');
+  assert(CB.kindOf('falchion') === 'cut' && CB.kindOf('sabre') === 'cut' && CB.kindOf('pike') === 'thrust' && CB.kindOf('trident') === 'thrust' && CB.kindOf('mace') === 'blunt' && CB.kindOf('sword') === 'cut', 'les armes d\'arms.js ont leur genre (fauchon, pique)');
+  const E = (x) => Object.assign({ perks: [], traits: [], inv: {}, gear: { weapon: 'fists', armor: null }, spells: {}, points: 0 }, x);
+  const w = createWorldState(5); w.blocked = () => false; const a = spawn(w, { gridX: 5, gridY: 5, bitFlags: FL.PLAYER, level: 3 }); w.playerIdx = a;
+  const t = spawn(w, { gridX: 6, gridY: 5, faction: 2, bitFlags: FL.HOSTILE, level: 1 }); setNpc(w, t, { hp: 900, maxHp: 900 }); setNpc(w, a, { hp: 900, maxHp: 900 }); w.ext[a] = E({}); w.ext[t] = E({}); C.enterCombat(w, a);
+  const pv = (wk, ar, part = 0) => { w.ext[a].gear.weapon = wk; w.ext[t].gear.armor = ar; return C.previewAction(w, a, { kind: 'attack', targetIdx: t, part }); };
+  const spM = pv('spear_wood', 'mail_iron'), siM = pv('spear_iron', 'mail_iron'); assert(spM.kind === 'thrust' && spM.dull === 1 && spM.vs < siM.vs && /perce mal/.test(M.arm_heft.heftLine(spM)), 'l\'épieu de bois ne passe pas la maille');
+  const wd = pv('sword_wood', null), ir = pv('sword_iron', null), sl = pv('sword_steel', null), wdM = pv('sword_wood', 'mail_iron'), irM = pv('sword_iron', 'mail_iron'), mwM = pv('mace_wood', 'mail_iron'), mw = pv('mace_wood', null);
+  assert(wd.ok && wd.dull === 1 && wd.kind === 'blunt' && wd.mat === 'wood' && ir.kind === 'cut' && ir.dull === 0 && ir.mat === 'iron' && wd.max < ir.max && ir.max < sl.max, 'bois < fer < acier : ' + wd.max + ' / ' + ir.max + ' / ' + sl.max);
+  assert(wdM.vs < 1 && wdM.vs === irM.vs && mwM.vs > 1 && wdM.max / wd.max < mwM.max / mw.max && irM.max < ir.max, 'la maille arrête la lame de bois comme une lame, pas la masse : ' + wdM.max + '/' + wd.max + ' ' + mwM.max + '/' + mw.max);
+  // le coup au but : l'événement dit la zone, la matière, le fer rencontré ; le bois n'ouvre pas la chair, le fer oui
+  const hit = (wk, ar) => { w.ext[a].gear.weapon = wk; w.ext[t].gear.armor = ar; setNpc(w, t, { hp: 60, maxHp: 60, injuryFlags: 0, gridX: 6, gridY: 5 }); w.combat.ap[w.combat.slots.indexOf(a)] = 10; w.rng = () => 0.1; w.events.length = 0; C.execAction(w, a, { kind: 'attack', targetIdx: t, part: 0 }); return w.events.find((e) => e.t === 'blow'); };
+  const b1 = hit('sword_iron', 'mail_iron'); assert(b1 && b1.z === 'edge' && b1.mat === 'iron' && b1.ar === 1 && b1.kind === 'cut' && !b1.gash, 'fer sur maille : ' + JSON.stringify(b1));
+  const b2 = hit('sword_iron', null); assert(b2 && b2.gash === 1 && !b2.ar && getNpc(w, t).injuryFlags & 32, 'le fil du fer ouvre la chair nue');
+  const b3 = hit('sword_wood', null); assert(b3 && b3.mat === 'wood' && b3.kind === 'blunt' && !b3.gash && !(getNpc(w, t).injuryFlags & 32), 'l\'épée de bois meurtrit sans ouvrir : ' + JSON.stringify(b3));
+  w.ext[a].gear.weapon = 'mace_iron'; const ko = (hard) => CB.koChance(w, a, t, 0.25, undefined, 'blunt', hard); assert(ko(0.6) < ko(1) && ko(1) < ko(1.2) && ko(3) === ko(1.25), 'le métal dur assomme mieux');
+});
+await test('Poids en main : la force du bras contre le poids et le bras de levier ; trop lourd : moins juste, plus lent, essouffle, un PA de plus, deux mains si l\'autre est libre ; bois vif sur le coup enchaîné ; pommeau et bouclier frappent selon leur poids', async () => {
+  const H = M.arm_heft, HF = M.heft, C = await import(SRC + 'combat.js'), X = H.HEFT;
+  const E = (x) => Object.assign({ perks: [], traits: [], inv: {}, gear: { weapon: 'fists', armor: null }, spells: {}, points: 0 }, x);
+  const w = createWorldState(5); w.blocked = () => false; const a = spawn(w, { gridX: 5, gridY: 5, bitFlags: FL.PLAYER, level: 3 }); w.playerIdx = a;
+  const t = spawn(w, { gridX: 6, gridY: 5, faction: 2, bitFlags: FL.HOSTILE, level: 1 }); setNpc(w, t, { hp: 900, maxHp: 900 }); setNpc(w, a, { hp: 900, maxHp: 900 }); w.ext[a] = E({}); w.ext[t] = E({});
+  const arm = (fit, fat) => { setNpc(w, a, { bodyFitness: fit, bodyFat: fat }); return HF.forceOf(w, a); }, hd = (k) => H.handleOf(w, a, k, {}), ALL = ['dagger_iron', 'sword_wood', 'sword_iron', 'sword_bronze', 'axe_iron', 'mace_iron', 'greatsword_iron', 'maul_iron', 'staff_wood', 'spear_iron'];
+  const fS = arm(255, 160), hS = ALL.map((k) => hd(k).h), fM = arm(100, 100), hM = ALL.map((k) => hd(k).h), fW = arm(0, 100), hW = ALL.map((k) => hd(k).h);
+  assert(fW < 25 && fM > fW + 15 && fS > fM + 25 && fM < X.force && fS > X.force, 'bras frêle, ordinaire, fort : ' + fW + ' / ' + fM + ' / ' + fS);
+  for (let k = 0; k < ALL.length; k++) assert(hW[k] <= hM[k] && hM[k] <= hS[k] && hW[k] >= -2 && hS[k] <= 2, 'plus le bras est fort, plus l\'arme est maniable : ' + ALL[k]);
+  const d = hd('dagger_iron'), sw = hd('sword_iron'), ax = hd('axe_iron'), gs = hd('greatsword_iron'); // bras frêle
+  assert(ax.ap === 1 && ax.two === 1 && ax.tired === 2 && ax.acc < sw.acc && ax.acc >= -X.accMax && ax.rate < 0.9 && ax.rate >= 0.72 && ax.droop > 0.2 && ax.tau > sw.tau && sw.tau > d.tau && ax.word === H.HEFT_FR.slow, 'hache trop lourde pour un bras frêle : ' + JSON.stringify(ax));
+  assert(gs.ap === 1 && gs.two === 0 && sw.two === 1 && sw.ap === 0 && d.two === 0 && d.ap === 0 && Math.abs(d.h) < Math.abs(ax.h), 'l\'espadon est déjà à deux mains ; l\'épée se prend à deux mains ; une dague ne pèse presque à personne');
+  w.ext[a].gear.off = 'shield_wood'; const axS = hd('axe_iron'); w.ext[a].gear.off = null; assert(axS.two === 0 && axS.h < ax.h, 'bouclier au bras : pas de seconde main pour aider');
+  arm(100, 100); const swM = hd('sword_iron'), wdM = hd('sword_wood'), axM = hd('axe_iron'), stM = hd('staff_wood');
+  assert(swM.h === 0 && swM.acc === 0 && swM.ap === 0 && swM.rate === 1 && swM.word === '' && swM.droop === 0 && wdM.quick === 1 && wdM.rate > 1 && wdM.word === H.HEFT_FR.quick && stM.quick === 0 && stM.h === 0, 'bras ordinaire : l\'épée de fer ne change rien, le bois est vif, le bâton est ce qu\'il est');
+  assert(axM.h < 0 && axM.ap === 0 && axM.tired === 1 && axM.two === 0 && axM.word === H.HEFT_FR.heavy, 'la hache lui pèse sans le clouer');
+  arm(255, 160); const gsS = hd('greatsword_iron'), bw = hd('bow_wood');
+  assert(gsS.h > 0 && gsS.acc > 0 && gsS.rate > 1 && gsS.rate <= 1.25 && gsS.droop === 0 && gsS.word === H.HEFT_FR.light && bw.h === 0 && bw.rate === 1 && H.handleOf(w, -1, 'axe_iron', {}).h === 0 && H.handleOf(w, a, 'zzz', {}).h === 0, 'bras fort : l\'espadon devient léger ; un arc, personne : rien');
+  // en combat : PA, précision, ligne d'aperçu
+  C.enterCombat(w, a); const cb = w.combat, sa = cb.slots.indexOf(a), P0 = { kind: 'attack', targetIdx: t, part: 0 }, pv = (wk, o = P0) => { w.ext[a].gear.weapon = wk; return C.previewAction(w, a, o); };
+  const hit = () => { w.rng = () => 0.1; cb.ap[sa] = 10; return C.execAction(w, a, P0); }, reset = () => { w.rng = () => 0.99; cb.ap[sa] = 10; C.execAction(w, a, P0); };
+  arm(100, 100); const pM = pv('axe_iron'); arm(0, 100); const pW = pv('axe_iron');
+  assert(pW.ok && pW.apHeft === 1 && pM.apHeft === 0 && pW.ap === pM.ap + 1 && pW.hit < pM.hit && pW.zone === 'edge' && pW.zoneFr === 'Tranchant' && pW.mat === 'iron' && pW.heft < pM.heft, 'trop lourde : un PA de plus, moins juste (' + pM.ap + ' -> ' + pW.ap + ' PA, ' + pM.hit + ' -> ' + pW.hit + ' %)');
+  assert(/^Tranchant · fer · trop lourd/.test(H.heftLine(pW)) && H.heftLine({}) === '' && H.heftLine(null) === '', 'ligne d\'aperçu : ' + H.heftLine(pW));
+  arm(100, 100); const i1 = pv('sword_iron'), w1 = pv('sword_wood'); assert(w1.apHeft === 0 && w1.ap === i1.ap && w1.max < i1.max && /ne tranche pas\) · bois · vif en main$/.test(H.heftLine(w1)), 'premier coup : le bois ne coûte pas moins, il frappe moins fort : ' + H.heftLine(w1));
+  assert(hit().hit, 'coup au but'); const w2 = pv('sword_wood'), i2 = pv('sword_iron'); assert(w2.chain === 2 && w2.apHeft === -1 && w2.ap === w1.ap - 1 && i2.apHeft === 0 && i2.ap === i1.ap, 'le bois revient plus vite : le coup enchaîné coûte un PA de moins (' + w1.ap + ' -> ' + w2.ap + ')');
+  reset(); assert(pv('sword_wood').apHeft === 0, 'série cassée : plus de PA gagné');
+  // pommeau, talon, bouclier : le poids et la matière de ce qui cogne ; pied : la règle d'avant
+  const lim = (wk, l, off = null) => { w.ext[a].gear.off = off; const r = pv(wk, { kind: 'attack', targetIdx: t, part: 0, limb: l }); w.ext[a].gear.off = null; return r; };
+  const pS = lim('sword_iron', 'pommel'), pG = lim('greatsword_iron', 'pommel'), pD = lim('sword_wood', 'pommel'), bW = lim('sword_iron', 'bash', 'shield_wood'), bK = lim('sword_iron', 'bash', 'kite_iron'), kk = lim('sword_iron', 'kick');
+  assert(pS.ok && pS.zone === 'pommel' && pS.kind === 'blunt' && pG.max > pS.max && pD.max <= pS.max && pD.mat === 'wood' && pS.apHeft === 0, 'pommeau : ' + pD.max + ' / ' + pS.max + ' / ' + pG.max);
+  assert(bW.ok && bW.zone === 'boss' && bW.mat === 'wood' && bK.mat === 'iron' && bK.max > bW.max && kk.ok && kk.zone === '' && H.heftLine(kk) === '', 'bouclier : ' + bW.max + ' / ' + bK.max + ' ; le pied garde sa règle');
+});
+await test('Dégainer et rengainer : chaque objet a son geste (bouclier du dos, bocle, espadon hissé par-dessus l\'épaule, lance décrochée, arme et bouclier ensemble, torche soufflée) ; branchements du poids, de la torche et des marques', async () => {
+  const D = M.clips_draw, AL = await import(SRC + 'anim_lib.js'), has = (n) => !!AL.libInfo(n), names = Object.keys(D.DRAW_CLIPS);
+  for (const n of names) { const i = AL.libInfo(n), on = /^draw/.test(n); assert(i && !i.loop && i.ev.length === 1 && i.ev[0][1] === (on ? 'draw' : 'sheathe') && i.ev[0][0] >= 0.25 && i.ev[0][0] <= i.d - 0.2 && i.d <= 1.4, 'geste ' + n + ' : l\'instant où l\'objet change de place'); }
+  assert(names.length === 23 && ['draw', 'draw_belt', 'draw_back', 'sheathe', 'sheathe_belt', 'sheathe_back'].every((b) => has(b) && D.DRAW_CLIPS[b + '_sh'] && D.DRAW_CLIPS[b + '_bk'] && AL.libInfo(b + '_sh').ev[0][0] === AL.libInfo(b).ev[0][0]), 'arme + bouclier : composés des gestes de base, même instant');
+  assert(/uaL:/.test(D.DRAW_CLIPS.draw_sh.k) && /uaR:/.test(D.DRAW_CLIPS.draw_sh.k) && AL.libInfo('draw_sh').parts.al && AL.libInfo('draw_great').parts.al && AL.libInfo('draw_great').parts.ar && AL.libInfo('draw_shield').d > AL.libInfo('draw_buckler').d, 'les deux bras travaillent ; le bouclier du dos est plus long à venir que la bocle');
+  const dr = (c, on = 1) => D.drawOf(Object.assign({ w: '', at: '', two: false, sh: '', shAt: '', lit: 0 }, c), on, has);
+  assert(dr({ w: 'sword', at: 'hip' }) === 'draw' && dr({ w: 'sword', at: 'hip' }, 0) === 'sheathe' && dr({ w: 'dagger', at: 'small' }) === 'draw_belt' && dr({ w: 'axe', at: 'belt' }, 0) === 'sheathe_belt' && dr({ w: 'bow', at: 'bowback', two: true }) === 'draw_bow', 'hanche, ceinture, arc');
+  assert(dr({ w: 'greatsword', at: 'back', two: true }) === 'draw_great' && dr({ w: 'greatsword', at: 'back', two: true }, 0) === 'sheathe_great' && dr({ w: 'spear', at: 'shoulder', two: true }) === 'draw_pole' && dr({ w: 'staff', at: 'shoulder', two: true }, 0) === 'sheathe_pole', 'grande arme du dos, hampe sanglée');
+  assert(dr({ w: 'greataxe', wk: 'greataxe_iron', at: 'back', two: true }) === 'draw_haft' && dr({ w: 'maul', at: 'back', two: true }, 0) === 'sheathe_haft' && dr({ w: 'crossbow', at: 'back', two: true }) === 'draw_back', 'grande hache, maillet : un manche ne se reçoit pas comme une lame ; l\'arbalète garde son geste');
+  assert(dr({ w: 'sword', at: 'hip', sh: 'shield_wood', shAt: 'back' }) === 'draw_sh' && dr({ w: 'sword', at: 'hip', sh: 'buckler_iron', shAt: 'belt' }, 0) === 'sheathe_bk' && dr({ w: 'spear', at: 'shoulder', sh: 'kite_iron', shAt: 'back' }) === 'draw_back_sh' && dr({ w: 'axe', at: 'belt', sh: 'shield_iron', shAt: 'back' }) === 'draw_belt_sh', 'arme et bouclier ensemble');
+  assert(dr({ sh: 'shield_wood', shAt: 'back' }) === 'draw_shield' && dr({ sh: 'shield_wood', shAt: 'back' }, 0) === 'sheathe_shield' && dr({ sh: 'buckler_iron', shAt: 'belt' }) === 'draw_buckler' && dr({}) === '' && dr({ w: 'sword', at: 'hip', sh: 'shield_wood', shAt: 'back', lit: 1 }) === 'draw', 'bouclier seul ; torche allumée : le bouclier reste au dos');
+  assert(D.drawOf({ w: 'greatsword', at: 'back', two: true }, 1, () => false) === 'draw' && D.drawOf({ w: 'sword', at: 'hip', sh: 'x', shAt: 'back' }, 0, (n) => n === 'sheathe') === 'sheathe', 'rig sans le geste : celui de base');
+  assert(dr({ w: 'crossbow', at: 'back', two: true }) === 'draw_back', 'l\'arbalète en bandoulière garde son geste');
+  // la main va à l'objet rangé, l'objet part de sa place (gfx_reach) : là où gfx_carry.layout le pose, sur tout habit (plus bas)
+  const RC = await import(SRC + 'gfx_reach.js'), T3 = await import('./vendor/three.module.min.js'), GC = M.gfx_carry || await import(SRC + 'gfx_carry.js'); // gfx_carry d'abord : gfx_grip pose son outillage (reachKit) à l'import, l'essai pose le sien après
+  assert(RC.reachW(-1) === 0 && RC.reachW(0) === 1 && RC.reachW(RC.REACH.out) === 0 && RC.reachW(-0.2) < RC.reachW(-0.1) && RC.reachW(0.05) > RC.reachW(0.15) && RC.reachW(-0.1) > 0, 'la main arrive pour l\'instant de la saisie, puis repart');
+  const so = RC.slotOf, S = RC.STOW; assert(so({ wk: 'sword_iron', w: 'sword', at: 'hip' }, 'R') === S.hip && so({ wk: 'crossbow_wood', w: 'crossbow', at: 'back' }, 'R') === null && so({ wk: '', at: '' }, 'R') === null && so({ sh: 'shield_wood', shAt: 'back' }, 'L') === S.shield
+    && so({ sh: 'buckler_iron', shAt: 'belt', wk: 'sword_iron', w: 'sword' }, 'L') === S.buckler && so({ sh: 'shield_wood', shAt: 'back', two: true }, 'L') === null && so({ sh: 'shield_wood', shAt: 'back', lit: 1 }, 'L') === null && so(null, 'R') === null, 'ce que chaque main va chercher');
+  const root = new T3.Object3D(), chest = new T3.Object3D(), hips = new T3.Object3D(), sR = new T3.Object3D(), sL = new T3.Object3D(), V = (x, y, z) => new T3.Vector3(x, y, z); chest.name = 'Chest'; hips.name = 'Hips';
+  hips.position.set(0, 0.95, 0); chest.position.set(0, 0.4, 0); root.add(hips, sR, sL); hips.add(chest); sR.position.set(-0.4, 1, 0.2); root.rotation.y = 0.7; root.position.set(3, 0, -2); root.updateMatrixWorld(true);
+  const calls = [], wraps = []; RC.reachKit({ ik: (B, L, hd, p, sock, w) => calls.push([hd, p.clone(), w]), placeWorld: (o, p, q) => { o.userData.p = p.clone(); o.userData.q = q.clone(); }, wrap: (B, hd, sock, ax) => wraps.push([hd, ax.clone()]) });
+  const mk = (c, name, t, pad) => ({ u: { carryS: { pad, c: Object.assign({ wk: '', w: '', at: '', sh: '', shAt: '', bag: 0, two: false, lit: 0 }, c) } }, R: { flow: { act: { D: { name, ev: [[0.3, /^draw/.test(name) ? 'draw' : 'sheathe']] }, t, rate: 1, w: 1, dirn: 1 } } }, L: { root, sock: { Socket_HandR: sR, Socket_HandL: sL } } });
+  const go = (k) => { calls.length = 0; return RC.reachStep(k.u, k.R, k.L, {}, 1 / 60); }, wq = (b, o) => b.getWorldQuaternion(new T3.Quaternion()).multiply(new T3.Quaternion().setFromEuler(new T3.Euler(o[4], o[5], o[6])));
+  let k = mk({ wk: 'sword_iron', w: 'sword', at: 'hip' }, 'draw', 0.3);
+  assert(go(k) === 1 && calls.length === 1 && calls[0][0] === 'R' && calls[0][2] === 1 && calls[0][1].distanceTo(hips.localToWorld(V(0.19, 0.13, 0.13))) < 1e-6, 'la main droite va à la poignée de l\'épée, à la hanche gauche');
+  const o = new T3.Object3D(); sR.add(o); o.updateMatrixWorld(true); RC.reachPose(k.u, 'R', o, false, 1 / 60);
+  assert(o.userData.q && o.userData.q.angleTo(wq(hips, S.hip)) < 1e-5 && o.userData.p.distanceTo(sR.getWorldPosition(V(0, 0, 0))) < 1e-6, 'l\'épée saisie est encore dans l\'axe du fourreau, dans la main');
+  assert(go(mk({ wk: 'sword_iron', w: 'sword', at: 'hip' }, 'draw', 0)) === 0 && !calls.length, 'avant le geste : rien');
+  k.R.flow.act.t = 0.3; go(k); k.R.flow.act = null; let n = 0; while (go(k) && n < 60) n++; assert(n > 2 && n < 20 && go(k) === 0, 'geste coupé : la main est relâchée en douceur (' + n + ' images)');
+  k = mk({ wk: 'axe_iron', w: 'axe', at: 'belt' }, 'draw_belt', 0.3); go(k); const P0 = hips.localToWorld(V(-0.21, -0.5, 0.03));
+  assert(Math.abs(calls[0][1].distanceTo(P0) - 0.34) < 1e-6 && calls[0][1].y > P0.y + 0.3, 'la hache pend sous la ceinture : on la prend sous son fer');
+  delete o.userData.p; RC.reachPose(k.u, 'R', o, false, 1 / 60); assert(Math.abs(o.userData.p.distanceTo(sR.getWorldPosition(V(0, 0, 0))) - 0.34) < 1e-6, 'elle glisse dans la main jusqu\'à sa prise');
+  k = mk({ wk: 'greatsword_iron', w: 'greatsword', at: 'back', two: true, bag: 2 }, 'draw_great', 0.3); go(k); assert(calls[0][1].distanceTo(chest.localToWorld(V(-0.24, 0.36, -0.04 - 0.15 - 0.2))) < 1e-6, 'l\'espadon par-dessus le sac');
+  k = mk({ sh: 'shield_wood', shAt: 'back' }, 'draw_shield', 0.3); assert(go(k) === 2 && calls[0][0] === 'L' && calls[0][1].distanceTo(chest.localToWorld(V(0.3, 0, -0.18))) < 1e-6, 'la main gauche prend le bouclier du dos par son bord');
+  k = mk({ wk: 'sword_iron', w: 'sword', at: 'hip', sh: 'shield_wood', shAt: 'back' }, 'sheathe_sh', 0.25); assert(go(k) === 3 && calls.length === 2 && calls[0][2] > 0.5 && calls[0][2] < 1, 'arme et bouclier : les deux mains, déjà en route avant l\'instant');
+  // mêmes places que gfx_carry.layout, sur tout habit : la robe écarte le fourreau et le redresse, la cape, la cuirasse et le ventre reculent le dos (carryLook.pad, gardé dans carryS par mount)
+  const KIT = { hip: { wk: 'sword_iron', w: 'sword', at: 'hip', sheath: 1 }, small: { wk: 'dagger_iron', w: 'dagger', at: 'small', sheath: 1 }, belt: { wk: 'axe_iron', w: 'axe', at: 'belt' }, back: { wk: 'greatsword_iron', w: 'greatsword', at: 'back', two: true },
+    shoulder: { wk: 'spear_iron', w: 'spear', at: 'shoulder', two: true }, shield: { sh: 'shield_wood', shAt: 'back' }, buckler: { sh: 'buckler_iron', shAt: 'belt' } };
+  assert(Object.keys(KIT).join() === Object.keys(S).join(), 'un objet d\'essai par place de rangement');
+  let seen = 0; for (const [pn, look] of [['sans habit épais', null], ['robe', { over: 'robe' }], ['cape', { over: 'tunic', cloak: 1 }], ['robe et ventre', { over: 'robe', fat: 240 }], ['cuirasse', { armor: 3 }]]) for (const kk in S) for (const more of [{}, { bag: 1 }, { bag: 2 }, { bag: 3 }, { bag: 4 }, { sh: 'shield_wood', shAt: 'back' }]) {
+    const st = S[kk], hd = st[7]; if (hd === 'L' && more.sh) continue;
+    const pd = GC.carryLook.pad(look), c = Object.assign({ wk: '', w: '', at: '', sh: '', shAt: '', bag: 0, two: false, lit: 0, belt: [], long: [] }, more, KIT[kk]), it = GC.carryLook.layout(c, 0, '', pd)[st[0]].pop(), b = st[0] === 'chest' ? chest : hips;
+    const kx = mk(c, 'draw', 0.3, pd); go(kx); const call = calls.find((q) => q[0] === hd), r = kx.u.reachS[hd], at = b.localToWorld(V(it[1], it[2], it[3])), H = b.localToWorld(V(st[8], st[9], 0).applyEuler(new T3.Euler(it[4], it[5], it[6])).add(V(it[1], it[2], it[3])));
+    assert(call && r.P.distanceTo(at) < 1e-6 && r.Q.angleTo(wq(b, it)) < 1e-5 && call[1].distanceTo(H) < 1e-6, `${kk} (${pn}${more.bag ? ', sac ' + more.bag : more.sh ? ', bouclier au dos' : ''}) : la main va là où l'objet est rangé (écart ${call ? (r.P.distanceTo(at) * 100).toFixed(1) : '?'} cm, ${call ? (r.Q.angleTo(wq(b, it)) * 57.3).toFixed(0) : '?'}°)`); seen++;
+  }
+  assert(seen === 5 * (5 * 6 + 2 * 5), 'toutes les places, tous les habits (' + seen + ')');
+  // lance du dos : au poing replié derrière l'épaule elle partirait pointe en arrière, à travers le buste — elle bascule vers l'avant
+  const o2 = new T3.Object3D(); o2.quaternion.setFromEuler(new T3.Euler(-2.2, 0, 0)); sR.add(o2); o2.updateMatrixWorld(true);
+  const fwd = V(0, 0, 1).applyQuaternion(root.getWorldQuaternion(new T3.Quaternion())), tip = () => V(0, 1, 0).applyQuaternion(o2.userData.q);
+  for (const [nm, x] of [['draw_pole', RC.REACH.out * 0.5], ['draw_pole', RC.REACH.out * 0.9], ['sheathe_pole', -RC.REACH.in * 0.6], ['sheathe_pole', -RC.REACH.in * 0.95]]) {
+    k = mk({ wk: 'spear_iron', w: 'spear', at: 'shoulder', two: true }, nm, 0.3 + x); go(k); wraps.length = 0; RC.reachPose(k.u, 'R', o2, { a: -0.45 }, 1 / 60, {}, sR, {});
+    assert(tip().dot(fwd) > 0.15 && tip().y > 0.3, nm + ' : la pointe de la lance passe par l\'avant (' + tip().dot(fwd).toFixed(2) + ')');
+    assert(wraps.length === 1 && wraps[0][0] === 'R' && wraps[0][1].distanceTo(tip()) < 1e-6, 'le poing se referme dans l\'axe de la hampe');
+    const v = 1 - x / (RC.REACH.out + RC.REACH.catch), w = x > 0 ? v * v * (3 - 2 * v) : RC.reachW(x), at = o2.userData.p.clone().sub(sR.getWorldPosition(V(0, 0, 0))).dot(tip()); // où est la prise de la hampe, comptée du poing ; en sortant elle file jusqu'à ce que l'autre main l'ait reçue
+    assert(Math.abs(at - (0.45 - 1.35 * w)) < 1e-6 && (x < 0 || w > RC.reachW(x)) && Math.abs(o2.userData.p.distanceTo(sR.getWorldPosition(V(0, 0, 0))) - Math.abs(at)) < 1e-6, nm + ' : la hampe glisse dans le poing sans le quitter');
+  }
+  for (const nm of ['draw_pole', 'sheathe_pole']) { k = mk({ wk: 'spear_iron', w: 'spear', at: 'shoulder', two: true }, nm, 0.3); go(k); RC.reachPose(k.u, 'R', o2, { a: -0.45 }, 1 / 60, {}, sR, {});
+    assert(o2.userData.q.angleTo(wq(chest, S.shoulder)) < 1e-5 && Math.abs(o2.userData.p.distanceTo(sR.getWorldPosition(V(0, 0, 0))) - 0.9) < 1e-6, nm + ' : à l\'instant de la saisie, la lance est à sa place dans le dos, prise à 90 cm de son talon'); }
+  // grande arme du dos : hors de sa place elle se couche sur l'épaule, fer en arrière et levé (jamais pendante devant le buste)
+  k = mk({ wk: 'greataxe_iron', w: 'greataxe', at: 'back', two: true }, 'draw_haft', 0.3 + RC.REACH.out * 0.85); go(k); RC.reachPose(k.u, 'R', o2, { a: 0.3, f: -0.16, line: 1 }, 1 / 60, {}, sR, {});
+  assert(tip().dot(fwd) < -0.5 && tip().y > 0.2, 'la grande hache quitte le dos fer en arrière, par-dessus l\'épaule (' + tip().dot(fwd).toFixed(2) + ', ' + tip().y.toFixed(2) + ')');
+  assert(go(mk({ wk: 'sword_iron', w: 'sword', at: 'hip' }, 'draw@l', 0.3)) === 0 && go(mk({ wk: 'sword_iron', w: 'sword', at: 'hip' }, 'stow_torch', 0.3)) === 0 && go(mk({ wk: 'bow_wood', w: 'bow', at: 'bowback' }, 'draw_bow', 0.3)) === 0, 'geste en miroir, torche, arc : le geste seul');
+  assert(go(mk({ wk: 'sword_iron', w: 'sword', at: 'hip' }, 'sheathe@r', 0.3)) === 1 && go(mk({ wk: 'sword_iron', w: 'sword', at: 'hip' }, 'draw@a', 0.3)) === 1 && go(mk({ wk: 'sword_iron', w: 'sword', at: 'hip' }, 'draw@la', 0.3)) === 0, 'geste ample ou retenu (seul le buste change, anim_lib.varied) : la main va quand même à la poignée ; en miroir, non (vu en vraie partie : le héros rengainait sans toucher son fourreau)');
+  const [gc, as, nf, hm, ge, gg, ff, uc, cm, cbd, gh, fr] = await Promise.all(['gfx_carry', 'anim_sim', 'night_fx', 'hit_mark', 'gest_events', 'gfx_grip', 'fight_fx', 'ui_combat', 'combat', 'combat_body', 'gfx_grip_heft', 'fx_router'].map(src));
+  assert(/drawOf\(c, on,/.test(gc) && /drawHold\(u, n\)/.test(gc) && /S\.pad = pad/.test(gc) && /aim\(r, c, L, S\.pad\)/.test(await src('gfx_reach')) && /'hand\|torch'/.test(gc) && /heftRate\(u, n\)/.test(as) && /lampAt/.test(nf) && /u\.lampAt/.test(gh) && /stow_torch/.test(ge), 'chaque objet son geste, à la vitesse de son poids ; torche en main, lumière à sa tête');
+  assert(/lagOne\(/.test(gg) && /lagAxis\(/.test(gg) && /holdTorch\(/.test(gg) && /shieldDrop\(/.test(gg) && /kindOf\.both\(/.test(gg) && /reachStep\(u, R, L, B, dt\)/.test(gg) && /reachPose\(u, 'R', e1\.obj/.test(gg) && /reachPose\(u, 'L', e2\.obj/.test(gg) && /zoneAt/.test(ff) && /fightLate\.blow\(e\)/.test(fr) && /MATTER/.test(hm) && /spawnSparks/.test(hm), 'inertie, deux mains, torche, bouclier bas ; allonge par zone ; marque selon la matière');
+  assert(/heftLine\(pv\)/.test(uc) && /res\.apHeft/.test(cm) && /blowMods\(s, actorIdx, t, w, res, part\)/.test(cm) && /CUT\.test\(w\.base, w, a, t, s\.tick\)/.test(cbd), 'aperçu, PA, zone du coup, trancher selon le coup');
+});
+await test('Lance à une main hors de la garde : portée droite, talon près du sol, le poing fermé dans l\'axe ; en garde elle retourne au poignet', async () => {
+  const GH = await import(SRC + 'gfx_grip_heft.js'), T3 = await import('./vendor/three.module.min.js'), AP = M.arm_parts, V = (x, y, z) => new T3.Vector3(x, y, z);
+  assert(typeof GH.carryUp === 'function', 'gfx_grip_heft.carryUp');
+  const mesh = new T3.Object3D(), sock = new T3.Object3D(), o = new T3.Object3D(), placed = [], wraps = []; mesh.add(sock); sock.add(o); mesh.position.set(4, 0.3, -1); mesh.rotation.y = 1.1;
+  sock.position.set(-0.34, 0.85, 0.05); sock.rotation.set(0.4, 0.2, -1.3); o.rotation.set(Math.PI / 2 + 1.25, 0, 0); o.position.set(0.012, -0.1, 0); mesh.updateMatrixWorld(true); // bras ballant : au poignet, la pointe plonge
+  const tip0 = V(0, 1, 0).applyQuaternion(o.getWorldQuaternion(new T3.Quaternion()));
+  GH.heftKit({ ik: () => {}, wrap: (B, hd, sk, ax) => wraps.push([hd, ax.clone()]), placeWorld: (ob, p, q) => { placed.push([p.clone(), q.clone()]); },
+    basis: (ax, ref, q) => { const z = ref.clone().addScaledVector(ax, -ref.dot(ax)).normalize(), x = new T3.Vector3().crossVectors(ax, z); return q.setFromRotationMatrix(new T3.Matrix4().makeBasis(x, ax, z)); } });
+  const e = { obj: o, g: { kind: 'pole1', one: 1 }, key: 'spear_iron' }, G = {}; let ok = false; for (let i = 0; i < 90; i++) ok = GH.carryUp(e, G, {}, mesh, sock, 1 / 30, true);
+  const [p, q] = placed[placed.length - 1], tip = V(0, 1, 0).applyQuaternion(q), fist = sock.getWorldPosition(V(0, 0, 0)), butt = AP.partsOf.zone(AP.partsOf('spear_iron'), 'butt')[1];
+  assert(ok && tip.y > 0.98 && tip0.y < -0.3, 'au repos la lance est droite, pointe au ciel (au poignet elle plongeait : ' + tip0.y.toFixed(2) + ')');
+  assert(p.y + butt * tip.y >= mesh.position.y - 1e-6 && p.y + butt * tip.y < mesh.position.y + 0.12, 'le talon reste au-dessus du sol, tout près (' + (p.y + butt * tip.y - mesh.position.y).toFixed(2) + ' m)');
+  assert(fist.clone().sub(p).cross(tip).length() < 1e-6 && wraps.length && wraps[wraps.length - 1][0] === 'R' && wraps[wraps.length - 1][1].distanceTo(tip) < 1e-6, 'la hampe passe dans le poing, fermé dans son axe');
+  const n0 = placed.length; let k = 0; while (GH.carryUp(e, G, {}, mesh, sock, 1 / 30, false) && k < 90) k++;
+  assert(k > 3 && k < 60 && GH.carryUp(e, G, {}, mesh, sock, 1 / 30, false) === false && placed.length === n0 + k, 'en garde : elle revient au poignet en douceur (' + k + ' images), puis la prise de garde reprend seule');
+  assert(['pole1', 'pole2', 'pike', 'staff'].every((x) => GH.carryUp.how(x) === 'up') && GH.carryUp.how('haft2') === 'shoulder' && !['blade2', 'blade1', 'haft1', 'walk', 'spade', ''].some(GH.carryUp.how), 'au repos : toute arme d\'hast droite, grande hache et maillet sur l\'épaule ; ni les lames, ni les outils');
+  const G2 = {}, e2 = { obj: o, g: { kind: 'haft2' }, key: 'greataxe_iron' }, m0 = placed.length; o.rotation.set(1.2, 0.4, 0); o.position.set(0, 0, 0); for (let i = 0; i < 90; i++) GH.carryUp(e2, G2, {}, mesh, sock, 1 / 30, true);
+  const [p2, q2] = placed[placed.length - 1], t2 = V(0, 1, 0).applyQuaternion(q2), fwd = V(0, 0, 1).applyQuaternion(mesh.getWorldQuaternion(new T3.Quaternion())), bt2 = AP.partsOf.zone(AP.partsOf('greataxe_iron'), 'butt')[1];
+  assert(placed.length === m0 + 90 && t2.y > 0.7 && t2.dot(fwd) < -0.45 && Math.abs(V(0, 0, 1).applyQuaternion(q2).y) > 0.3 && Math.abs(V(0, 0, 1).applyQuaternion(q2).dot(V(0, 1, 0).cross(fwd))) < 0.05 && Math.abs(fist.clone().sub(p2).dot(t2) - (bt2 + 0.3)) < 1e-3 && fist.clone().sub(p2).cross(t2).length() < 1e-6, 'grande hache : couchée sur l\'épaule, fer en arrière et en haut, tranchant dans le plan du corps (jamais vers le cou), le poing sur le bas du manche');
+  const gg = await src('gfx_grip'); assert(/carryUp\(e1, G, B, mesh, L\.sock\.Socket_HandR, dt, /.test(gg) && /key: c\.wk/.test(gg) && /heftKit\(\{ ik, placeWorld, basis, wrap \}\)/.test(gg) && /twoHand\(e1, G, B, L, mesh, up \? 1 - /.test(gg), 'branchée dans gfx_grip ; à deux mains, l\'autre main lâche la hampe à mesure qu\'elle se redresse');
+});
+// <<< tests prises en main
 // >>> tests portes et rondes
 await test('Portes et rondes : remparts sans brèche, portail qui s\'ouvre de l\'intérieur, filtrage selon la peur des brigands, « Halte ! » au village, rondes et fouilles, corps trouvé, guet qui s\'adapte', async () => {
   const SC = await import(SRC + 'sim_core.js'), GR = M.gate_rule, PT = M.patrol, AD = M.ward_adapt, W = M.ward, WG = M.ward_gate, WT = M.ward_watch, IW = M.interact_ward, I = M.interiors, ST = M.settlement, D = M.doors, K = M.locks;
@@ -5608,6 +6137,17 @@ await test('Équipement porté : sort préparé (cercle tracé d\'avance, libér
   const core = await src('sim_core'), sv = await src('save');
   assert(/stepCarrySim\(s, clk\)/.test(core) && !/wld|uns|rite\b/.test(sv.match(/KEEP[^\n]*/)?.[0] || ''), 'pas de sim branché, rien de transitoire sauvegardé');
 });
+await test('Équipement porté : dégainer et rengainer se voient de la caméra du jeu (geste ample, lame qui change de main à l\'événement du clip, garde basse)', async () => {
+  const lib = { draw: M.clips_act.ACTS.draw, sheathe: M.clips_sim.SIM.sheathe, ...M.clips_def.DEF };
+  for (const n of ['draw', 'sheathe', 'draw_belt', 'sheathe_belt', 'draw_back', 'sheathe_back', 'draw_bow', 'sheathe_bow']) {
+    const c = lib[n], ev = c && /^([.\d]+):(draw|sheathe)$/.exec(c.ev || ''), K = String(c && c.k);
+    assert(ev && +ev[1] > 0.2 && +ev[1] <= c.d - 0.3 && ev[2] === n.split('_')[0], n + ' : la main atteint le fourreau avant la fin (' + (c && c.ev) + ', ' + (c && c.d) + ' s)');
+    if (n.startsWith('draw')) assert(/ua[RL]:-(1\.[5-9]|2\.\d)/.test(K) && c.d >= 0.9, n + ' : la lame monte assez haut, assez longtemps, pour se voir de loin');
+  }
+  const g = await src('gfx_carry'), f = await src('anim_flow');
+  assert(/ANIM_HOOKS\.clipEvent = /.test(g) && /prevEv\(name, e, m\)/.test(g), 'l\'arme change de place à l\'événement du clip, sans couper le crochet d\'anim_touch');
+  assert(/u\.armed = /.test(g) && /u\.fight \? 1 : u\.armed/.test(f) && !/link\.scale/.test(g), 'lame tirée : garde basse ; arme en main à taille réelle (la prise l\'oriente)');
+});
 // <<< tests équipement porté
 await test('Caméra naturelle : elle prend son élan et se pose sans à-coup, zone morte à l\'arrêt, recul en course, relief sans tressauts, colline franchie, respiration au repos', async () => {
   const CAM = await import(SRC + 'gfx_camera.js'), THREE = await import('./vendor/three.module.min.js');
@@ -5785,6 +6325,19 @@ await test('Escalade fidèle : prises fixées dans le monde selon la matière, m
   assert(Math.abs(g.S.sw - 1.7) < 0.01 && Math.abs(g.face - (1.7 - G.GRIP.gap)) < 0.01 && Math.abs(g.yaw - Math.PI / 2) < 0.01, 'le corps se tient à un empan de la vraie pierre, face à elle (ni l\'herbe ni le passant ne comptent)');
   assert(held > 100 && off < 0.02, `chaque prise est sur la face du mur (écart ${off.toFixed(3)} m)`);
   assert(g.P[0].y > 4 && g.P[1].y > 4 && g.P[0].x > 1.7 && m.userData.grip.w[0] > 0.9 && m.userData.grip.w[1] < 0.1, 'pendu au faîte : les deux mains SUR l\'arête, les pieds lâchent');
+  // un personnage armé grimpe aussi : la prise en main (gfx_grip) et les prises d'escalade gardent chacune leur état sur le corps (vu en vraie
+  // partie : les deux le rangeaient sous le même nom, d'où une erreur à chaque image dès qu'un personnage riggé était à l'écran)
+  const GG = M.gfx_grip || await import(SRC + 'gfx_grip.js'), AB = M.anim_blend || await import(SRC + 'anim_blend.js'), hr = new THREE.Object3D(), h = new THREE.Object3D(), thrown = (fn) => { try { fn(); return ''; } catch (e) { return String((e && e.message) || e); } };
+  const bone = (n, par, x, y) => { const b = new THREE.Bone(); b.name = n; b.position.set(x, y, 0); par.add(b); return b; }, hb = bone('Hips', hr, 0, 0.95);
+  for (const [a, b, c2, x, y] of [['UpperArm_L', 'LowerArm_L', 'Hand_L', 0.2, 0.45], ['UpperArm_R', 'LowerArm_R', 'Hand_R', -0.2, 0.45], ['UpperLeg_L', 'LowerLeg_L', 'Foot_L', 0.1, 0], ['UpperLeg_R', 'LowerLeg_R', 'Foot_R', -0.1, 0]]) bone(c2, bone(b, bone(a, hb, x, y), 0, -0.3), 0, -0.3);
+  h.add(hr); h.userData = { rig: { lods: [{ root: hr, sock: {} }], cur: 0 }, mv: { lift: 0 }, entityId: 2 }; h.updateMatrixWorld(true);
+  const hu = h.userData, hooks = () => thrown(() => { AB.ANIM_HOOKS.climbPost(hu.rig, hu.rig.lods[0], hu, 1 / 30, h); AB.ANIM_HOOKS.rigLast(hu.rig, hu.rig.lods[0], hu, 1 / 30, h); });
+  GG.stepGrip.one(h); const e0 = hooks(); assert(e0 === '', 'armé, au sol : l\'escalade ne lit pas l\'état de la prise en main (' + e0 + ')');
+  const ch = { x0: 0, y0: 0, x: 1, y: 0, h: 1.5, top: 4, k: 'wall', hold: 1, ph: 'up', dn: 0, wait: 0 }, fh = {}; h.position.set(0, 1.5, 0); let e1 = '';
+  for (let t = 0; t < 1 && !e1; t += 1 / 30) e1 = thrown(() => { G.stepGrip({ ctx }, h, ch, fh, 1 / 30, false); GG.stepGrip.one(h); }) || hooks();
+  assert(e1 === '' && hu.grip && hu.grip.w.length === 2 && hu.grip.w[0] > 0, 'armé, il grimpe : ses mains prennent les prises, sa prise en main reste la sienne (' + e1 + ')');
+  for (let t = 0; t < 2 && !e1; t += 1 / 30) e1 = thrown(() => { G.dropGrip(h, fh, 1 / 30); GG.stepGrip.one(h); }) || hooks();
+  assert(e1 === '' && !hu.grip, 'redescendu : les prises d\'escalade sont lâchées, rien ne casse (' + e1 + ')');
   const root = new THREE.Bone(), U = new THREE.Bone(), K = new THREE.Bone(), E = new THREE.Bone(); root.add(U); U.add(K); K.add(E); U.position.set(0, 1.4, 0); K.position.set(0, -0.3, 0); E.position.set(0, -0.28, 0);
   const C = { b: { UpperArm_L: U, LowerArm_L: K, Hand_L: E }, q0: {}, q1: {}, on: [] }; for (const k in C.b) { C.q0[k] = new THREE.Quaternion(); C.q1[k] = new THREE.Quaternion(); }
   const T = new THREE.Vector3(0.25, 1.65, 0.3); root.updateWorldMatrix(true, true); IK.twoBone(C, 0, T, new THREE.Vector3(-1, -1, 0).normalize(), 1); root.updateWorldMatrix(true, true);
@@ -5976,6 +6529,375 @@ await test('Porter, pousser au contact : l\'habitant immobile pose sa charge (le
   assert(HT.ARMS.take > 0 && HT.ARMS.take < TO.TOTE.still && /r\.tip/.test(at_) && /stepContactGfx\(ctx, s, p, dt, H, front\)/.test(gt) && /feedContactFx\(app, ev, H\)/.test(gt) && /t\.w > 0/.test(gh) && /t\.d \|\| SLIDE/.test(gh) && /so\.hx !== undefined/.test(im) && /function drive\(/.test(await src('gfx_contact')), 'branché : doigts sur la cible, contact, objet mené par celui qui le déplace, retard mesuré au contact');
 });
 // <<< tests porter à bras
+// >>> tests maisons vivantes
+await test('Maisons vivantes : une clé par membre du foyer (porte, coffre, poterne), maison fermée quand tous sont sortis, enfant sur le seuil, double confié, clés sur le mort', async () => {
+  const SC = await import(SRC + 'sim_core.js'), KY = await import(SRC + 'keys.js'), K = M.locks, I = M.interiors, OW = await import(SRC + 'owner.js'), IV = await import(SRC + 'inventory.js'), G = await import(SRC + 'ground.js');
+  for (const m of ['keys', 'theft_law', 'intrude', 'homes', 'decor', 'home_links']) assert(!/three|document\.|window\./.test(await src(m)), m + ' pur');
+  const s = createWorldState(7); M.collide.installCollide(s, M.grid.getCell); SC.populateWorld(s, { name: 'Passe-muraille' }); SC.installSim(s);
+  const p = s.playerIdx, e = s.ext[p], adult = (i) => (getNpc(s, i).ageLife & 7) >= 3;
+  const r = I.ROOMS.find((q) => KY.PRIVATE.test(q.type) && q.in && OW.residents(s, q.id).filter(adult).length >= 2 && !s.domains.some((d) => d.room === q.id));
+  const L = OW.residents(s, r.id), [a, b] = L.filter(adult), far = (i) => setNpc(s, i, { gridX: r.x + 40, gridY: r.y + 40, bitFlags: getNpc(s, i).bitFlags & ~FL.ASLEEP });
+  assert(KY.holdersOf(s, r.id).includes(a) && KY.hasKey(s, a, 'door', r.id) && KY.hasKey(s, a, 'chest', r.id) && !KY.hasKey(s, p, 'door', r.id), 'chaque grand du foyer a sa clé, pas le héros');
+  s.minute = 12 * 60; for (const i of L) far(i); setNpc(s, p, { gridX: r.out[0], gridY: r.out[1] });
+  assert(KY.awayShut(s, r) && K.doorLock(s, r) > 0 && K.doorLock.why(s, r) === 'away' && K.doorLock(s, r, false, a) === 0, 'en plein jour, tout le foyer dehors : fermé à clé, sauf pour eux');
+  setNpc(s, b, { gridX: r.x, gridY: r.y }); assert(!KY.awayShut(s, r) && K.doorLock(s, r) === 0 && !K.doorLock.stranger(s, r), 'quelqu\'un est là : la porte s\'ouvre');
+  far(b); const kid = spawn(s, { gridX: r.out[0], gridY: r.out[1], faction: 1, bitFlags: FL.CIVIL, ageLife: 1 }); s.ext[kid] = { house: [r.x, r.y], town: r.town };
+  assert(!KY.mayGoIn(s, kid, r) && !KY.hasKey(s, kid, 'door', r.id), 'le petit sans clé attend sur le seuil');
+  setNpc(s, b, { gridX: r.x, gridY: r.y }); assert(KY.mayGoIn(s, kid, r), 'un grand rentre : il peut entrer'); far(b);
+  // un double confié par qui aime le héros ; refusé par un inconnu
+  s.ext[b].affection = {}; assert(!KY.lendKey(s, b).ok, 'un inconnu ne confie pas sa clé');
+  s.ext[a].affection = { [p]: 70 }; const lent = KY.lendKey(s, a), key = KY.keyOf('door', r.id);
+  assert(lent.ok && e.inv[key] === 1 && e.kl.includes(r.id) && K.doorLock(s, r) === 0 && K.chestLock(s, r) === 0 && s.events.some((q) => q.t === 'key' && q.to === p), 'le double ouvre porte et coffre');
+  const info = IV.itemInfo(key); assert(info.icon === 'key' && /^Clé /.test(info.label) && info.label === KY.keyName(s, key), 'la clé au sac a un nom : ' + info.label);
+  assert(!KY.lendKey(s, a).ok, 'pas deux doubles'); delete e.inv[key]; e.kl = [];
+  // le mort porte ses clés ; le garde, celle de la poterne
+  assert(KY.keysOn(s, a)[key] === 1 && typeof G.stripCorpse.keys === 'function', 'les clés sont sur le mort (fouille)');
+  const gd = Array.from({ length: s.npcCount }, (_, i) => i).find((i) => s.ext[i] && s.ext[i].qt !== undefined && I.GATES.some((g) => g.town === s.ext[i].town && g.cells.length <= 2));
+  assert(gd !== undefined, 'un garde de poterne'); { const g = I.GATES.find((q) => q.town === s.ext[gd].town && q.cells.length <= 2); assert(KY.hasKey(s, gd, 'gate', g.id) && K.gateLock(s, g, gd) === 0 && KY.keysOn(s, gd)[KY.keyOf('gate', g.id)], 'le garde a la clé de la poterne'); }
+  setNpc(s, kid, { bitFlags: FL.DEAD });
+});
+await test('Maisons vivantes : effraction, chacun réagit selon son caractère (se défend, a peur, crédule, appelle la garde) ; invité ou non', async () => {
+  const SC = await import(SRC + 'sim_core.js'), KY = await import(SRC + 'keys.js'), X = await import(SRC + 'intrude.js'), HT = M.hero_traits, I = M.interiors, OW = await import(SRC + 'owner.js'), R = M.repute;
+  const s = createWorldState(7); M.collide.installCollide(s, M.grid.getCell); SC.populateWorld(s, { name: 'Passe-muraille' }); SC.installSim(s);
+  const p = s.playerIdx, tmp = (i, k) => { s.ext[i].tmp = HT.TEMPERS.findIndex((t) => t.k === k); s.ext[i].cls = 7; setNpc(s, i, { primaryDisc: 7 }); }, adult = (i) => (getNpc(s, i).ageLife & 7) >= 3;
+  const homes = I.ROOMS.filter((q) => KY.PRIVATE.test(q.type) && q.in && OW.residents(s, q.id).some(adult) && !s.domains.some((d) => d.room === q.id));
+  const al = [], ra = (...a) => al.push(a), sec = () => { s.tick += 10 - (s.tick % 10); return X.stepIntrusion(s, ra); };
+  // table des tempéraments ; l'enfant a peur ; on croit volontiers qui l'on aime
+  const j0 = OW.residents(s, homes[0].id).find(adult); const kOf = (k) => { tmp(j0, k); return X.reactionOf(s, j0); };
+  assert(kOf('hot') === 'fight' && kOf('wary') === 'fear' && kOf('dreamy') === 'gullible' && kOf('stoic') === 'guard', 'sanguin se défend, méfiant a peur, rêveur crédule, stoïque crie');
+  tmp(j0, 'stoic'); s.ext[j0].op = 80; assert(X.reactionOf(s, j0) === 'gullible', 'un ami croit ce qu\'on lui dit'); s.ext[j0].op = 0;
+  const kid = spawn(s, { gridX: 0, gridY: 0, faction: 1, bitFlags: FL.CIVIL, ageLife: 1 }); s.ext[kid] = {}; assert(X.reactionOf(s, kid) === 'fear', 'un enfant se cache');
+  // une maison vide en plein jour : le héros entre (crochet), l'habitant rentre et le trouve
+  const scene = (r, k) => {
+    const L = OW.residents(s, r.id), j = L.find(adult); for (const i of L) setNpc(s, i, { gridX: r.x + 40, gridY: r.y + 40 });
+    tmp(j, k); s.minute = 12 * 60; s.combat = null; s.intr = null; if (s.lk) s.lk.ix = null; setNpc(s, p, { gridX: r.x, gridY: r.y, bitFlags: getNpc(s, p).bitFlags & ~FL.COMBAT }); sec();
+    assert(s.lk.ix && s.lk.ix.rid === r.id && !s.lk.ix.guest, 'entré quand c\'était fermé : intrus');
+    const sp = I.roomSpots(r, 'bed')[0] || r.in; setNpc(s, j, { gridX: sp[0], gridY: sp[1], bitFlags: (getNpc(s, j).bitFlags | FL.ALIVE) & ~(FL.ASLEEP | FL.COMBAT) });
+    const cr0 = (s.soc.cr || []).length; s.events.length = 0; sec(); return { j, ev: s.events.find((q) => q.t === 'intrude' && q.idx === j), crimes: (s.soc.cr || []).length - cr0 };
+  };
+  let o = scene(homes[1], 'wary'); assert(o.ev && o.ev.k === 'fear' && o.crimes === 1 && s.wd.rally[o.j], 'il a peur : il s\'enfuit, l\'effraction est vue');
+  o = scene(homes[2], 'stoic'); assert(o.ev && o.ev.k === 'guard' && al.length && s.events.some((q) => q.t === 'lock' && q.k === 'cry' && q.idx === o.j), 'il crie, le guet est alerté');
+  assert(s.soc.cr.at(-1).k === 'break_in' && s.soc.cr.at(-1).t <= s.tick + X.INTRUDE.cry, 'la garde l\'apprend tout de suite');
+  o = scene(homes[3], 'hot'); assert(o.ev && o.ev.k === 'fight' && s.combat, 'il se défend : combat'); s.combat = null;
+  o = scene(homes[4], 'dreamy'); assert(o.ev && o.ev.k === 'gullible' && s.intr && s.intr.by === o.j && o.crimes === 0 && /chez moi/.test(X.intrudeChoices.greet(s, o.j)), 'le crédule demande ce qu\'on fait là');
+  const ch = X.intrudeChoices(s, o.j); assert(ch.length === 6 && ch.some((c) => c.k === 'x_sent'), 'six réponses');
+  let res = null; for (const k of ['x_lost', 'x_watch', 'x_lost']) { if (!s.intr) break; res = X.intrudeChoose(s, o.j, k, ra); }
+  assert(res && res.close, 'il finit par trancher');
+  if (res.ok) { s.tick += X.INTRUDE.leave + 20; s.events.length = 0; sec(); assert(s.events.some((q) => q.t === 'intrude' && q.idx === o.j && q.k === 'guard'), 'cru, mais on traîne : il appelle la garde'); }
+  else assert(s.combat || s.events.some((q) => q.t === 'intrude' && q.k !== 'gullible'), 'pas cru : il se fâche');
+  s.combat = null;
+  // pot-de-vin : l'économe se laisse acheter, le gourmand non
+  o = scene(homes[5], 'thrifty'); s.ext[o.j].op = 80; s.intr = null; s.lk.ix.seen = {}; sec(); setNpc(s, p, { copper: 50 }); setNpc(s, o.j, { copper: 30 });
+  assert(s.intr && s.intr.by === o.j, 'l\'ami crédule demande'); const q = X.intrudeChoose(s, o.j, 'x_coin', ra); assert(q.ok && getNpc(s, p).copper === 50 - X.INTRUDE.bribe, 'l\'économe empoche et n\'a rien vu');
+  // invité : entré quand quelqu'un était là, personne ne crie
+  const rg = homes[6], jg = OW.residents(s, rg.id).find(adult); s.intr = null; s.lk.ix = null; setNpc(s, jg, { gridX: rg.x, gridY: rg.y, bitFlags: getNpc(s, jg).bitFlags & ~FL.ASLEEP }); setNpc(s, p, { gridX: rg.x, gridY: rg.y });
+  s.events.length = 0; sec(); sec(); assert(s.lk.ix.guest && !s.events.some((q) => q.t === 'intrude'), 'porte ouverte, quelqu\'un à la maison : on est reçu');
+  setNpc(s, kid, { bitFlags: FL.DEAD }); assert(Object.keys(R.DEEDS).slice(-4).join() === 'break_in,theft_grave,theft_crime,theft_death', 'méfaits ajoutés en fin de table');
+});
+await test('Maisons vivantes : le vol repris monte l\'échelle (délit, délit grave, crime, corde) ; même loi pour les voleurs des repaires ; décor choisi par chaque foyer', async () => {
+  const SC = await import(SRC + 'sim_core.js'), TL = await import(SRC + 'theft_law.js'), J = M.justice, R = M.repute, I = M.interiors, OW = await import(SRC + 'owner.js'), DC = await import(SRC + 'decor.js'), HT = M.hero_traits, KY = await import(SRC + 'keys.js');
+  const s = createWorldState(7); M.collide.installCollide(s, M.grid.getCell); SC.populateWorld(s, { name: 'Passe-muraille' }); SC.installSim(s);
+  const p = s.playerIdx, tn = 0, steps = [];
+  for (let k = 0; k < 4; k++) { R.known(s, 'theft', tn, 5); steps.push(s.soc.law[tn][0]); }
+  assert(TL.theftStep(s) === 4 && steps.join() === '2,2,3,4' && s.events.filter((q) => q.t === 'sentence' && q.idx === p).map((q) => q.step).join() === '1,2,3,4', 'pris quatre fois : ' + steps.join());
+  assert(/corde/.test(TL.ladderLine(s)) && TL.jailDays(s, 2, J.LAW.jail) === TL.THEFT.jail[1], 'l\'échelle se lit ; un délit grave coûte plus de geôle');
+  assert(TL.THEFT.jail.join() === [J.LAW.jail[2], TL.jailDays(s, 2, J.LAW.jail), TL.jailDays(s, 3, J.LAW.jail)].join(), 'le barème écrit (THEFT.jail) est celui qu\'on applique : ' + TL.THEFT.jail.join(', ') + ' jours');
+  const gd = Array.from({ length: s.npcCount }, (_, i) => i).find((i) => s.ext[i] && s.ext[i].town === tn && s.ext[i].qt !== undefined);
+  s.arrest = { by: gd, tn, lvl: 4, fine: 0, t: s.tick }; const menu = J.arrestMenu(s);
+  assert(menu.some((o) => o.k === 'hang') && !menu.some((o) => o.k === 'pay') && /corde/.test(J.arrestMenu.text(s)), 'condamné : plus rien ne s\'achète');
+  // pas même le garde : celui qui se vend pour un vol (witness.bribeFor) ne vend pas un condamné à la corde
+  s.ext[gd].tmp = HT.TEMPERS.findIndex((t) => t.k === 'greedy'); setNpc(s, gd, { moral: 40 }); setNpc(s, p, { copper: 900 }); s.events.length = 0;
+  assert(J.arrestMenu.bribe(s, { ...s.arrest, lvl: 2 }) > 0 && J.arrestMenu.bribe(s, s.arrest) > 0, 'le garde est à vendre');
+  assert(!J.arrestMenu(s).some((o) => o.k === 'bribe'), 'condamné : le garde qui se vend ne propose plus de marché');
+  assert(!/empoche/.test(J.arrestChoose(s, 'bribe').text) && getNpc(s, p).copper === 900 && !s.events.some((e) => e.t === 'bribed'), 'condamné : les pièces glissées dans sa main ne l\'achètent pas');
+  s.soc.halt = 0; s.arrest = { by: gd, tn, lvl: 4, fine: 0, t: s.tick };
+  const q = J.arrestChoose(s, 'hang'); assert(q.jail && s.soc.jail && s.soc.jail.hang, 'une nuit en geôle');
+  const out = J.jailChoose(s, 'serve'); assert(!(getNpc(s, p).bitFlags & FL.ALIVE) && s.events.some((q) => q.t === 'death' && q.idx === p && q.why === 'gallows'), 'à l\'aube, la corde : ' + (out && out.text));
+  s.soc.fl = [2, s.day - TL.THEFT.fade]; TL.stepTheftLawDay(s); assert(s.soc.fl[0] === 1, 'un pas s\'oublie au bout d\'un mois');
+  // un voleur des repaires pris par le guet : amende, amende lourde, geôle, la corde
+  const th = spawn(s, { gridX: 10, gridY: 10, faction: 2, bitFlags: FL.HOSTILE, ageLife: 3, copper: 300 }); s.ext[th] = { town: tn };
+  const c0 = getNpc(s, th).copper; assert(TL.npcCaught(s, th, tn) === 1 && getNpc(s, th).copper === c0 - TL.THEFT.fine[0], 'délit : amende');
+  TL.npcCaught(s, th, tn); assert(TL.npcCaught(s, th, tn) === 3 && getNpc(s, th).bitFlags & FL.PRISON && s.ext[th].go, 'crime : la geôle');
+  s.day += TL.THEFT.npcJail; TL.stepTheftLawDay(s); assert(!(getNpc(s, th).bitFlags & FL.PRISON) && s.ext[th].jl === undefined, 'peine purgée, il sort');
+  assert(TL.npcCaught(s, th, tn) === 4 && !(getNpc(s, th).bitFlags & FL.ALIVE) && s.events.some((q) => q.t === 'hanged' && q.idx === th), 'repris encore : pendu');
+  assert(/npcCaught\(s, i, r\.town\)/.test(await src('burglary')), 'le guet qui prend un voleur le juge (burglary.far)');
+  // décor : lu dans ce que le foyer a, fait, aime et peut s'offrir ; rien dans les bâtiments publics
+  const adult = (i) => (getNpc(s, i).ageLife & 7) >= 3, homes = I.ROOMS.filter((r) => /^(house|cottage|farm)$/.test(r.type) && r.in && OW.residents(s, r.id).some(adult));
+  const all = homes.map((r) => DC.decorOf(s, r)), ks = new Set(all.flat().map((d) => d.k));
+  assert(all.filter((d) => d.length).length >= homes.length * 0.7 && ks.size >= 12, 'des maisons toutes différentes : ' + ks.size + ' sortes d\'objets');
+  assert(JSON.stringify(DC.decorOf(s, homes[0])) === JSON.stringify(DC.decorOf(s, homes[0])), 'le même foyer, le même décor');
+  assert(!DC.decorOf(s, I.ROOMS.find((r) => r.type === 'temple' && r.in)).length, 'le temple n\'est la maison de personne');
+  for (const [r, D] of homes.map((r, i) => [r, all[i]])) for (const d of D) {
+    const ax = (d.x - r.x) * r.d[0] + (d.y - r.y) * r.d[1], ay = (d.x - r.x) * r.d[1] - (d.y - r.y) * r.d[0];
+    assert(Math.abs(ax) <= 1.5 && Math.abs(ay) <= 1.5 && Number.isFinite(d.rot) && (d.wall || d.top || d.k === 'int_rug' || Math.hypot(d.x - r.in[0], d.y - r.in[1]) > 0.8), 'dans la pièce, la porte libre : ' + d.k);
+  }
+  const r = homes.find((q) => !q.items.some((it) => it.k === 'int_bookshelf')), L = OW.residents(s, r.id).filter(adult), j = L[0], ej = s.ext[j];
+  for (const i of L) { s.ext[i].tmp = HT.TEMPERS.findIndex((t) => t.k === 'pious'); setNpc(s, i, { copper: 40 }); }
+  ej.gear = { ...(ej.gear || {}), weapon: 'sword_iron' in M.data_gear.WEAPON_MATRIX ? 'sword_iron' : Object.keys(M.data_gear.WEAPON_MATRIX).find((k) => M.data_gear.WEAPON_MATRIX[k].base === 'sword') };
+  let D = DC.decorOf(s, r); assert(D.some((d) => d.k === 'shrine_z1') && D.some((d) => d.k === 'wpn_sword' && d.wall && /lame/.test(d.why)), 'le pieux a son autel, l\'épée est au mur : ' + D.map((d) => d.k).join(' '));
+  s.w.bg = { [r.town]: [s.day, r.id, 0] }; D = DC.decorOf(s, r); assert(D.some((d) => d.k === 'prop_barricade'), 'cambriolé : la porte barricadée');
+  for (const i of OW.residents(s, r.id)) setNpc(s, i, { copper: 0 }); delete s.w.bg; D = DC.decorOf(s, r);
+  assert(D.length <= (r.tier ? DC.DECOR.max : 3), 'le pauvre n\'a presque rien : ' + D.length);
+  assert(/decorOf\(s, r\)/.test(await src('gfx_interior')) && /installHomes\(s, raiseAlarm\)/.test(await src('sim_core')) && /feedHomeFx\(app, ev\)/.test(await src('main')), 'branchements : rendu, cœur, mise en scène');
+});
+// <<< tests maisons vivantes
+// >>> tests crochetage
+await test('Crochetage : goupilles pour les serrures simples, mécanismes complexes selon la chose (gorges, coffre à secret du roi, sceau du temple, porte lourde, treuil)', async () => {
+  const SC = await import(SRC + 'sim_core.js'), LM = await import(SRC + 'lock_mech.js'), K = M.locks, I = M.interiors, OW = await import(SRC + 'owner.js');
+  for (const m of ['lock_mech', 'lockgame', 'pick_job', 'pick_halt']) assert(!/three|document\.|window\./.test(await src(m)), m + ' pur');
+  const s = createWorldState(7); M.collide.installCollide(s, M.grid.getCell); SC.populateWorld(s, { name: 'Rossignol' }); SC.installSim(s);
+  const p = s.playerIdx, e = s.ext[p]; e.inv.lockpick = 3; s.minute = 23 * 60;
+  const room = (t, f = () => true) => I.ROOMS.find((q) => q.type === t && q.in && !K.mine(s, q) && f(q)), kingAt = (q) => OW.residents(s, q.id).some((j) => (s.ext[j] || {}).job === 'king');
+  const cot = room('cottage'), hou = room('house'), man = room('manor', (q) => !kingAt(q)), royal = I.ROOMS.find((q) => q.type === 'manor' && kingAt(q)), tem = room('temple'), bar = room('barracks');
+  assert(cot && hou && man && royal && tem && bar, 'les pièces du monde');
+  const mk = (what, r) => LM.mechOf(s, what, r.id);
+  assert(mk('door', cot).k === 'pins' && mk('door', hou).k === 'pins' && mk('chest', hou).k === 'pins' && !LM.MECH.pins.hard, 'bas niveau : goupilles, le jeu simple');
+  assert(mk('door', man).k === 'levers' && mk('door', bar).k === 'levers' && LM.MECH.levers.hard === 1, 'demeure, caserne : serrure à gorges, complexe');
+  const st = mk('chest', man), ry = mk('chest', royal), sl = mk('chest', tem);
+  assert(st.k === 'strong' && !st.royal && ry.k === 'strong' && ry.royal && ry.lvl === LM.TUNE.royal && ry.lvl > st.lvl && K.chestLock(s, royal) === ry.lvl, 'coffre à secret ; celui du roi est le plus dur : ' + ry.lvl);
+  assert(sl.k === 'seal' && /sceau/i.test(sl.fr), 'le tronc du temple est scellé : ' + sl.fr);
+  assert(LM.mechOf(s, 'door', tem.id) === null, 'pas de serrure : pas de mécanisme');
+  const pot = (kinds) => I.GATES.find((g) => g.cells.length <= 2 && kinds.includes((M.settlement.SETTLEMENTS[g.town] || {}).kind)), big = I.GATES.find((g) => g.cells.length > 2 && /town|city|fort/.test((M.settlement.SETTLEMENTS[g.town] || {}).kind));
+  const pc = pot(['town', 'city', 'fort']), pv = pot(['hamlet', 'village']);
+  if (pc) assert(LM.mechOf(s, 'gate', pc.id).k === 'heavy', 'poterne de cité : mécanisme lourd');
+  if (pv) assert(LM.mechOf(s, 'gate', pv.id).k === 'pins', 'poterne de village : goupilles');
+  assert(pc || pv, 'au moins une poterne'); assert(big && LM.mechOf(s, 'winch', big.id).k === 'heavy' && LM.mechOf(s, 'winch', big.id).what === 'winch', 'herse de château : le treuil, mécanisme lourd');
+  // l'adresse et la lumière règlent le jeu : zone plus étroite sur une serrure forte, dans le noir, pour une main novice
+  const t1 = LM.tuneOf(s, p, mk('door', cot)), t4 = LM.tuneOf(s, p, mk('door', man));
+  assert(t1.w > t4.w && t1.pct > t4.pct && t1.w <= 0.2 && t4.w >= 0.04, `zone ${t1.w.toFixed(3)} (chaumière) > ${t4.w.toFixed(3)} (demeure)`);
+  const dk = I.ROOMS.find((q) => q.in && K.CHEST_LOCK[q.type] > 0 && !K.mine(s, q) && M.light.lightAt(s, q.x, q.y) < 0.12) || hou;
+  s.minute = 12 * 60; const day = LM.tuneOf(s, p, mk('chest', dk)); s.minute = 23 * 60; const ngt = LM.tuneOf(s, p, mk('chest', dk)), blind = M.light.lightAt(s, dk.x, dk.y) < 0.12;
+  assert(day.dark === false && ngt.dark === blind && (blind ? day.w > ngt.w : day.w >= ngt.w), 'en plein jour on voit le mécanisme ; dans le noir, à tâtons, la zone se resserre');
+  // jouable à la main : le temps pendant lequel le bon geste est possible, mesuré sur le vrai jeu, pas à pas d'une milliseconde
+  const LG = await import(SRC + 'lockgame.js'), span = (m, tu = LM.tuneOf(s, p, m)) => { let worst = 1e9; const n = LG.newGame(m, tu, s.seed).el.length;
+    for (let j = 0; j < n; j++) for (const c of [].concat(LG.newGame(m, tu, s.seed).el[j].c)) { const G = LG.newGame(m, tu, s.seed); let run = 0, best = 0;
+      if (G.k === 'pins') { G.cur = j; for (let t = 0; t < G.el[j].per * 2; t++) { LG.gameStep(G, 1); if (Math.abs(LG.needle(G) - c) <= G.w) best = Math.max(best, ++run); else run = 0; } }
+      else { LG.gameInput(G, 'down', j); while (G.hold) { LG.gameStep(G, 1); if (G.hold && Math.abs(G.h - c) <= G.w) best++; } }
+      worst = Math.min(worst, best); }
+    return worst; };
+  const mc = mk('door', cot), mh = mk('door', hou), mm = mk('door', man), mw = LM.mechOf(s, 'winch', big.id); s.minute = 12 * 60; // serrures fermées la nuit, mesurées à la lumière du jour
+  const wc = span(mc), wh = span(mh), wm = span(mm), wr = span(ry), wg = span(mw), tr = LM.tuneOf(s, p, ry); s.minute = 23 * 60;
+  assert(tr.pct === K.PICK.min && tr.w === LM.TUNE.w0, 'main novice au coffre du roi : la pire main qui soit');
+  assert(wc >= 100 && wh >= 70 && wc > wh, `goupilles, main novice : ${wc} ms à la chaumière, ${wh} ms à la maison (au moins 100 et 70)`);
+  assert(wm >= 100 && wr >= 100 && wg >= 100 && wm > wr, `mécanismes complexes, pire main : gorges ${wm} ms, coffre du roi ${wr} ms, treuil ${wg} ms (jamais sous 100)`);
+  M.disciplines.gainXp(s, p, M.disciplines.D.TRAQUE, 4000); const t1b = LM.tuneOf(s, p, mk('door', cot));
+  assert(t1b.w > t1.w && t1b.wear >= t1.wear, 'la Traque élargit la zone et ménage le crochet');
+  s.minute = 12 * 60; const wc2 = span(mc); assert(wc2 > wc * 1.25 && wc2 <= 260, `main exercée : ${wc2} ms à la chaumière, le métier se sent`);
+});
+await test('Crochetage : chaque mini-jeu se gagne à la main, se rate, casse le crochet ; l\'ordre des gorges, la roue à secret, les runes', async () => {
+  const LG = await import(SRC + 'lockgame.js');
+  const tune = { pct: 62, w: 0.12, wear: 3, feel: true, dark: false, show: 500, tol: 1 }, mech = (k, n, lvl = 2, o = {}) => Object.assign({ k, n, lvl, what: 'door', id: 5 }, o);
+  const ks = [mech('pins', 3), mech('levers', 4, 4), mech('strong', 3, 3), mech('strong', 4, 5, { royal: true }), mech('seal', 6, 3), mech('heavy', 3, 4)];
+  // gagnable, toujours pareil pour une même serrure, différent d'une serrure à l'autre
+  for (const m of ks) {
+    const a = LG.autoGame(LG.newGame(m, tune, 77), 1, 1), b = LG.autoGame(LG.newGame(m, tune, 77), 1, 1);
+    assert(a.open && a.miss === 0 && a.ms > 300 && a.ms === b.ms, `${m.k}${m.royal ? ' royal' : ''} se gagne sans faute en ${(a.ms / 1000).toFixed(1)} s`);
+  }
+  const sig = (G) => JSON.stringify([G.el, G.order, G.seq, G.dial && G.dial.T]);
+  assert(sig(LG.newGame(ks[1], tune, 77)) === sig(LG.newGame(ks[1], tune, 77)) && sig(LG.newGame(ks[1], tune, 77)) !== sig(LG.newGame(Object.assign({}, ks[1], { id: 6 }), tune, 77)), 'une serrure garde son secret, chaque serrure a le sien');
+  const easy = LG.autoGame(LG.newGame(ks[0], tune, 77), 1, 1).ms, hard = LG.autoGame(LG.newGame(ks[3], tune, 77), 1, 1).ms; assert(hard > easy * 2, `le coffre du roi demande plus de temps (${hard} ms) qu'une serrure simple (${easy} ms)`);
+  // une main moins sûre rate plus, et finit par casser le crochet
+  let m9 = 0, m5 = 0, br = 0; for (let k = 0; k < 40; k++) { m9 += LG.autoGame(LG.newGame(ks[1], tune, 77), 0.9, k).miss; const r = LG.autoGame(LG.newGame(ks[1], tune, 77), 0.4, k); m5 += r.miss; br += r.open ? 0 : 1; }
+  assert(m5 > m9 && br > 0, `main sûre ${m9} fautes, main gauche ${m5} fautes et ${br} crochets cassés sur 40`);
+  // goupilles : toucher quand la goupille est dans la zone
+  { const G = LG.newGame(ks[0], tune, 77), el = G.el[0]; let guard = 0;
+    while (Math.abs(LG.needle(G) - el.c) <= G.w && guard++ < 999) LG.gameStep(G, 16); LG.gameInput(G, 'down');
+    assert(G.miss === 1 && G.cur === 0 && G.ev.some((q) => q.k === 'miss'), 'hors de la zone : raté, la goupille retombe');
+    while (Math.abs(LG.needle(G) - el.c) > G.w * 0.5 && guard++ < 9999) LG.gameStep(G, 8); LG.gameInput(G, 'down');
+    assert(G.cur === 1 && G.el[0].set && G.ev.some((q) => q.k === 'set'), 'dans la zone : clic, goupille suivante');
+    for (let k = 0; k < 9 && !G.done; k++) { while (Math.abs(LG.needle(G) - G.el[G.cur].c) <= G.w && guard++ < 99999) LG.gameStep(G, 16); LG.gameInput(G, 'down'); }
+    assert(G.done === 2 && G.miss === tune.wear + 1 && G.ev.some((q) => q.k === 'break'), 'trop de fautes : le crochet casse'); }
+  // gorges : seule celle qui accroche se pose ; une autre fait retomber la précédente ; forcer coince
+  { const G = LG.newGame(ks[1], tune, 77), lift = (j, stop) => { LG.gameInput(G, 'down', j); let g = 0; while (G.hold && (stop ? Math.abs(G.h - G.el[j].c) > G.w * 0.4 : true) && g++ < 9999) LG.gameStep(G, 4); if (G.hold) LG.gameInput(G, 'up'); };
+    assert(LG.bindOf(G) === G.order[0], 'on sent celle qui accroche'); lift(G.order[0], true); assert(G.el[G.order[0]].set === 1 && G.set === 1, 'la bonne gorge, à la bonne hauteur : posée');
+    lift(G.order[2], true); assert(G.set === 0 && !G.el[G.order[0]].set && G.ev.some((q) => q.k === 'drop'), 'dans le désordre : tout retombe d\'un cran');
+    const w0 = G.miss; lift(G.order[0], false); assert(G.miss === w0 + 1 && !G.hold && G.h === 0, 'levée jusqu\'en butée : coincé, une faute'); }
+  // coffre à secret : les gorges, puis la roue ; dépasser le cran remet la roue à zéro
+  { const G = LG.newGame(ks[2], tune, 77), lift = (j) => { LG.gameInput(G, 'down', j); let g = 0; while (G.hold && Math.abs(G.h - G.el[j].c) > G.w * 0.4 && g++ < 9999) LG.gameStep(G, 4); LG.gameInput(G, 'up'); };
+    for (const j of G.order) lift(j); assert(G.phase === 1 && !G.done && G.dial.T.length === 2, 'gorges posées : reste la roue à secret, 2 crans');
+    let g = 0; while (!LG.contactOf(G) && g++ < 99) LG.gameInput(G, 'turn', 1); assert(LG.contactOf(G), 'on sent le cran');
+    for (let k = 0; k < 6; k++) LG.gameInput(G, 'turn', 1); assert(G.dial.j === 0 && G.ev.some((q) => q.k === 'drop'), 'dépassé : la roue repart de zéro');
+    g = 0; while (!LG.contactOf(G) && g++ < 99) LG.gameInput(G, 'turn', 1); LG.gameInput(G, 'turn', -1); assert(G.dial.j === 1 && G.dial.dir === -1, 'arrêté sur le cran puis inversé : premier cran pris');
+    g = 0; while (!LG.contactOf(G) && g++ < 99) LG.gameInput(G, 'turn', -1); LG.gameInput(G, 'turn', 1); assert(G.done === 1, 'deuxième cran : le coffre s\'ouvre');
+    assert(LG.newGame(ks[3], tune, 77).dial.T.length === 3 && LG.newGame(ks[3], tune, 77).el.length === 4, 'le coffre du roi : 4 gorges et 3 crans'); }
+  // sceau : la suite de runes se montre, puis se rejoue ; une rune fausse décharge le sceau
+  { const G = LG.newGame(ks[4], tune, 77); assert(G.phase === 0 && G.seq.length === 4 && G.n === 6, 'le sceau montre 4 runes sur 6');
+    const seen = []; let g = 0; while (G.phase === 0 && g++ < 9999) { LG.gameStep(G, 20); if (G.lit >= 0 && seen[seen.length - 1] !== G.lit) seen.push(G.lit); }
+    assert(seen.join() === G.seq.join(), 'il les éclaire dans l\'ordre : ' + seen.join(' '));
+    LG.gameInput(G, 'rune', G.seq[0]); LG.gameInput(G, 'rune', (G.seq[1] + 1) % 6);
+    assert(G.set === 0 && G.miss === 1 && G.phase === 0 && G.ev.some((q) => q.k === 'miss' && q.loud), 'rune fausse : décharge, tout est à refaire, il remontre');
+    g = 0; while (G.phase === 0 && g++ < 9999) LG.gameStep(G, 20); for (const r of G.seq) LG.gameInput(G, 'rune', r); assert(G.done === 1, 'la suite juste ouvre le sceau'); }
+  // porte lourde : chaque verrou en deux crans, dans l'ordre qu'on veut ; lâcher à côté fait du bruit
+  { const G = LG.newGame(ks[5], tune, 77), lift = (j, ok) => { LG.gameInput(G, 'down', j); let g = 0; while (G.hold && (ok ? Math.abs(G.h - G.el[j].c[G.el[j].st]) > G.w * 0.4 : g < 1) && g++ < 9999) LG.gameStep(G, 4); LG.gameInput(G, 'up'); };
+    assert(LG.bindOf(G) === -1 && G.order === null, 'pas d\'ordre caché'); lift(2, true); assert(G.el[2].st === 1 && !G.el[2].set, 'premier cran'); lift(2, true); assert(G.el[2].set === 1, 'second cran : verrou tiré');
+    lift(0, false); assert(G.ev.some((q) => q.k === 'miss' && q.loud), 'la chaîne claque : du bruit'); }
+});
+await test('Crochetage : le mini-jeu ouvre vraiment la serrure, les fautes font du bruit et cassent le crochet ; coffre du roi, sceau qui brûle, treuil sans crochet', async () => {
+  const SC = await import(SRC + 'sim_core.js'), PJ = await import(SRC + 'pick_job.js'), LG = await import(SRC + 'lockgame.js'), K = M.locks, I = M.interiors, OW = await import(SRC + 'owner.js');
+  const s = createWorldState(7); M.collide.installCollide(s, M.grid.getCell); SC.populateWorld(s, { name: 'Rossignol' }); SC.installSim(s);
+  const p = s.playerIdx, e = s.ext[p], ev = (k) => s.events.filter((q) => q.t === 'lock' && q.k === k), room = (t, f = () => true) => I.ROOMS.find((q) => q.type === t && q.in && !K.mine(s, q) && f(q));
+  const far = (r) => { for (let j = 0; j < s.npcCount; j++) if (j !== p) { const n = getNpc(s, j); if (Math.max(Math.abs(n.gridX - r.x), Math.abs(n.gridY - r.y)) < 14) setNpc(s, j, { gridX: n.gridX + 60, gridY: n.gridY + 60 }); } };
+  s.minute = 23 * 60; delete e.inv.lockpick; const cot = room('cottage'); far(cot); setNpc(s, p, { gridX: cot.out[0], gridY: cot.out[1] });
+  const no = PJ.pickStart(s, p, 'door', cot.id); assert(!no.ok && !no.game && /crochet/.test(no.text) && !K.lk(s).job, 'sans crochet : pas de partie');
+  e.inv.lockpick = 2; const st = PJ.pickStart(s, p, 'door', cot.id);
+  assert(st.ok && st.game.k === 'pins' && st.mech.lvl === 1 && K.lk(s).job.G === st.game && ev('start').some((q) => q.idx === p && q.mech === 'pins'), 'la partie commence : goupilles');
+  assert(PJ.pickStart(s, p, 'door', cot.id).game === st.game, 'reprise de la même partie');
+  const xp0 = e.dx ? e.dx[M.disciplines.D.TRAQUE] : 0; LG.autoGame(st.game, 1, 1); const won = PJ.pickFeed(s);
+  assert(won.open && /Clic/.test(won.text) && K.doorLock(s, cot) === 0 && ev('picked').some((q) => q.what === 'door' && q.id === cot.id) && !K.lk(s).job && e.dx[M.disciplines.D.TRAQUE] > xp0, 'gagnée : la porte est ouverte jusqu\'à l\'aube, la Traque progresse');
+  assert(PJ.pickStart(s, p, 'door', cot.id).picked === true, 'déjà ouverte : rien à crocheter');
+  // fautes : du bruit à chaque fois, puis le crochet casse
+  const hou = room('house', (q) => q.id !== cot.id); far(hou); setNpc(s, p, { gridX: hou.out[0], gridY: hou.out[1] }); const g2 = PJ.pickStart(s, p, 'door', hou.id).game; let guard = 0;
+  const flub = () => { while (Math.abs(LG.needle(g2) - g2.el[g2.cur].c) <= g2.w && guard++ < 99999) LG.gameStep(g2, 16); LG.gameInput(g2, 'down'); return PJ.pickFeed(s); };
+  const f1 = flub(); assert(!f1.open && !f1.broke && ev('slip').length === 1 && e.inv.lockpick === 2, 'une faute : ça grince, le crochet tient');
+  let last = f1; for (let k = 0; k < 8 && K.lk(s).job; k++) last = flub();
+  assert(last.broke && /casse/.test(last.text) && e.inv.lockpick === 1 && !K.lk(s).job && ev('fail').some((q) => q.snap) && K.doorLock(s, hou) > 0 && K.lk(s).cd[p] > s.tick, 'trop de fautes : le crochet casse, la porte reste close');
+  s.tick += 40; const q1 = PJ.pickStart(s, p, 'door', hou.id); assert(q1.game && q1.game !== g2 && q1.game.set === 0, 'nouvel essai : tout est à refaire'); PJ.pickStop(s, 'quit');
+  assert(!K.lk(s).job && ev('stop').some((q) => q.why === 'quit'), 'renoncer referme la partie');
+  // le coffre du roi : gorges puis roue à secret
+  const royal = I.ROOMS.find((q) => q.type === 'manor' && OW.residents(s, q.id).some((j) => (s.ext[j] || {}).job === 'king')); far(royal); setNpc(s, p, { gridX: royal.x, gridY: royal.y });
+  const kg = PJ.pickStart(s, p, 'chest', royal.id); assert(kg.game.k === 'strong' && kg.game.royal && kg.game.dial.T.length === 3 && kg.tune.w < st.tune.w, 'coffre du roi : le plus dur');
+  LG.autoGame(kg.game, 1, 1); assert(PJ.pickFeed(s).open && K.chestLock(s, royal) === 0, 'la roue à secret cède : le coffre du roi s\'ouvre');
+  // le sceau du temple : une rune fausse brûle
+  const tem = room('temple'); far(tem); setNpc(s, p, { gridX: tem.x, gridY: tem.y, hp: 40, maxHp: 40 }); const sg = PJ.pickStart(s, p, 'chest', tem.id).game; assert(sg.k === 'seal', 'tronc du temple : un sceau');
+  while (sg.phase === 0 && guard++ < 999999) LG.gameStep(sg, 20); const sl0 = ev('slip').length; LG.gameInput(sg, 'down'); PJ.pickFeed(s);
+  assert(sg.phase === 0 && getNpc(s, p).hp === 40 && ev('slip').length === sl0 + 1 && ev('slip').at(-1).loud && !ev('slip').at(-1).burn, 'revoir la suite : le sceau luit, on le voit de loin, mais il ne brûle pas');
+  while (sg.phase === 0 && guard++ < 999999) LG.gameStep(sg, 20); LG.gameInput(sg, 'rune', (sg.seq[0] + 1) % sg.n); const burn = PJ.pickFeed(s);
+  assert(getNpc(s, p).hp < 40 && getNpc(s, p).hp >= 1 && ev('slip').at(-1).loud && ev('slip').at(-1).burn && !burn.open, 'rune fausse : le sceau décharge et brûle'); PJ.pickStop(s, 'quit');
+  // le treuil de la herse : à mains nues ; ouvert, la barre se lève (crochet posé par l'installateur)
+  const big = I.GATES.find((g) => g.cells.length > 2 && /town|city|fort/.test((M.settlement.SETTLEMENTS[g.town] || {}).kind)); delete e.inv.lockpick; let lifted = 0; const keep = PJ.pickFeed.lift; PJ.pickFeed.lift = (st2, id) => { lifted = id; };
+  const wg = PJ.pickStart(s, p, 'winch', big.id); assert(wg.ok && wg.game.k === 'heavy' && wg.tune.wear > 50 && typeof keep === 'function', 'treuil : pas besoin de crochet, rien à casser');
+  LG.autoGame(wg.game, 1, 1); const wo = PJ.pickFeed(s); PJ.pickFeed.lift = keep; assert(wo.open && lifted === big.id, 'verrous tirés : la barre se lève');
+  const WG = await import(SRC + 'ward_gate.js'), gd = Array.from({ length: s.npcCount }, (_, j) => j).find((j) => j !== p && (s.ext[j] || {}).town === big.town && s.ext[j].qt !== undefined && (getNpc(s, j).bitFlags & (FL.ALIVE | FL.HOSTILE | FL.ASLEEP)) === FL.ALIVE);
+  WG.gateChoose.ajar(s, big); delete s.wd.open[big.id]; s.wd.bar[big.town] = s.tick + 9999; setNpc(s, gd, { gridX: Math.round(big.x), gridY: Math.round(big.y) }); // un guetteur est revenu à la porte pendant la partie
+  assert(WG.keeperOf(s, big) === gd && !WG.gateMenu(s, big).menu.some((o) => o.k === 'g_lift'), 'guetteur à la porte : le menu ne propose plus de lever la barre');
+  keep(s, big.id); assert(s.wd.open[big.id] > s.tick && s.events.some((q) => q.t === 'ward' && q.k === 'lift' && q.g === big.id), 'la barre levée à la main est levée, guetteur ou pas');
+});
+await test('Crochetage : vu en train de crocheter, on est interpellé ; s\'arrêter, mentir, payer ou se battre ; le voleur PNJ s\'arrête ou se bat', async () => {
+  const SC = await import(SRC + 'sim_core.js'), PJ = await import(SRC + 'pick_job.js'), PH = await import(SRC + 'pick_halt.js'), KY = await import(SRC + 'keys.js'), HT = M.hero_traits, K = M.locks, I = M.interiors, OW = await import(SRC + 'owner.js'), R = M.repute, B = await import(SRC + 'npc_bonds.js');
+  const s = createWorldState(7); M.collide.installCollide(s, M.grid.getCell); SC.populateWorld(s, { name: 'Rossignol' }); SC.installSim(s);
+  const p = s.playerIdx, e = s.ext[p], adult = (i) => (getNpc(s, i).ageLife & 7) >= 3, ev = (k) => s.events.filter((q) => q.t === 'lock' && q.k === k), L = K.lk(s);
+  const tmp = (i, k) => { s.ext[i].tmp = HT.TEMPERS.findIndex((t) => t.k === k); s.ext[i].cls = 7; setNpc(s, i, { primaryDisc: 7 }); delete s.ext[i].qt; };
+  const al = [], ra = (...a) => al.push(a), sec = () => { s.tick += 10 - (s.tick % 10); return PH.stepPickJobs(s, ra); };
+  const r = I.ROOMS.find((q) => q.type === 'house' && q.in && OW.residents(s, q.id).some(adult) && !K.mine(s, q)), own = OW.residents(s, r.id).find(adult);
+  const folk = Array.from({ length: s.npcCount }, (_, i) => i).filter((i) => i !== p && adult(i) && s.ext[i] && s.ext[i].town === r.town && !OW.residents(s, r.id).includes(i) && getNpc(s, i).faction === 1 && !(getNpc(s, i).bitFlags & (FL.HOSTILE | FL.BEAST)));
+  const [a, b, c] = folk, away = (i) => { setNpc(s, i, { gridX: r.x + 50, gridY: r.y + 50 }); }, spot = (d, k = 0) => { const o = []; for (let y = -d; y <= d; y++) for (let x = -d; x <= d; x++) if (Math.max(Math.abs(x), Math.abs(y)) === d && !I.roomAt(r.out[0] + x, r.out[1] + y) && !s.blocked(r.out[0] + x, r.out[1] + y)) o.push([r.out[0] + x, r.out[1] + y]); assert(o.length > k, 'une case libre dehors à ' + d + ' du seuil'); return o[k]; }; // lue dans le tracé : jamais de case ni de sens de façade en dur
+  const here = (i, d = 1, k = 0) => { const [x, y] = spot(d, k); setNpc(s, i, { gridX: x, gridY: y, bitFlags: getNpc(s, i).bitFlags & ~FL.ASLEEP }); if (s.rt && s.rt[i]) s.rt[i].in = 0; };
+  for (let j = 0; j < s.npcCount; j++) if (j !== p) { const n = getNpc(s, j); if (Math.max(Math.abs(n.gridX - r.x), Math.abs(n.gridY - r.y)) < 16) away(j); }
+  s.minute = 12 * 60; e.inv.lockpick = 5; setNpc(s, p, { gridX: r.out[0], gridY: r.out[1], copper: 50 }); assert(K.doorLock(s, r) > 0 && K.doorLock.why(s, r) === 'away', 'le foyer est sorti : fermé à clé');
+  const start = () => { s.tick += 40; const q = PJ.pickStart(s, p, 'door', r.id); assert(q.game, 'partie ouverte : ' + q.text + ' (pas ' + s.tick + ')'); return q; }, crimes = () => R.soc(s).cr.length;
+  // personne ne regarde : on travaille en paix
+  start(); assert(sec() === 0 && !L.halt && L.job.on === 1, 'sans témoin, rien');
+  // un téméraire passe : il interpelle ; s'arrêter n'est pas un crime, recommencer devant lui si
+  tmp(a, 'bold'); here(a); const c0 = crimes(), o0 = B.opinionOf(s, a); assert(sec() === 1 && L.halt && L.halt.by === a && L.job.on === 0 && ev('halt').some((q) => q.idx === a && q.tg === p), 'vu : « Hé, toi ! »');
+  const ch = PH.haltChoices(s); assert(ch.length === 4 && ['h_stop', 'h_lie', 'h_coin', 'h_fight'].every((k) => ch.some((o) => o.k === k)) && PH.haltChoices.text(s).length > 8 && PH.haltChoices.by(s) === a, 'quatre réponses');
+  const stop = PH.haltChoose(s, 'h_stop', ra); assert(stop.close && !L.job && !L.halt && crimes() === c0 && B.opinionOf(s, a) < o0 && !al.length, 's\'arrêter : il grogne, pas de crime, pas d\'alerte');
+  start(); assert(sec() === 1 && !L.halt && !L.job && crimes() === c0 + 1 && al.length === 1 && ev('cry').some((q) => q.idx === a), 'repris par le même témoin le même jour : « Au voleur ! », effraction, alerte');
+  away(a); al.length = 0;
+  // un craintif n'ose rien dire en face : il ira le raconter
+  tmp(b, 'wary'); here(b); start(); const c1 = crimes(); assert(sec() === 1 && !L.halt && L.job && L.job.on === 1 && crimes() === c1 + 1 && ev('told').some((q) => q.idx === b) && !al.length, 'le craintif passe son chemin et le dira');
+  assert(sec() === 0 && crimes() === c1 + 1, 'une seule fois'); away(b); PJ.pickStop(s, 'quit');
+  // le maître des lieux ne croit pas qu'on est chez soi ; le crédule qui nous aime, si
+  tmp(own, 'bold'); here(own, 2); start(); sec(); assert(L.halt && L.halt.by === own && ev('halt').at(-1).own === 1, 'le propriétaire revient'); const lie = PH.haltChoose(s, 'h_lie', ra);
+  assert(lie.cry && lie.close && !L.job && al.length === 1 && /MA maison/.test(lie.text), 'mentir au propriétaire : « C\'est MA maison ! »'); away(own); al.length = 0;
+  tmp(c, 'jovial'); s.ext[c].op = 90; here(c); const g0 = start().game; sec(); assert(L.halt && L.halt.by === c, 'un jovial demande'); const ok = PH.haltChoose(s, 'h_lie', ra);
+  assert(ok.resume && ok.close && !L.halt && L.job && L.job.G === g0 && L.job.ok[c] > s.tick && !al.length, 'il nous croit : on reprend où on en était'); PJ.pickStart(s, p, 'door', r.id); assert(sec() === 0, 'il ne redemande pas');
+  // payer : l'économe prend la pièce
+  away(c); const d = folk[3]; tmp(d, 'thrifty'); here(d); sec(); assert(L.halt && L.halt.by === d, 'un économe interpelle'); const cu = getNpc(s, p).copper, pay = PH.haltChoose(s, 'h_coin', ra);
+  assert(pay.resume && getNpc(s, p).copper === cu - PH.HALT.bribe && L.job.ok[d] > s.tick, 'il empoche et regarde ailleurs'); away(d);
+  // ne pas répondre : il crie ; dégainer : le combat
+  const f = folk[4]; tmp(f, 'proud'); here(f); PJ.pickStart(s, p, 'door', r.id); sec(); assert(L.halt && L.halt.by === f, 'un fier interpelle'); s.tick += 100; sec(); assert(PH.HALT.answer >= 120 && L.halt && L.job && !al.length, 'dix secondes après, il attend encore : le temps de lire quatre réponses'); s.tick += PH.HALT.answer; sec();
+  assert(!L.halt && !L.job && al.length === 1 && ev('cry').some((q) => q.idx === f), 'pas de réponse : il crie'); al.length = 0; away(f);
+  const h = folk[5]; tmp(h, 'grim'); here(h); start(); sec(); const fight = PH.haltChoose(s, 'h_fight', ra); assert(fight.combat && s.combat && !L.job && !L.halt, 'dégainer : le combat s\'engage');
+  s.combat = null; setNpc(s, h, { bitFlags: getNpc(s, h).bitFlags & ~(FL.COMBAT | FL.HOSTILE) }); setNpc(s, p, { bitFlags: getNpc(s, p).bitFlags & ~FL.COMBAT }); away(h);
+  // le voleur PNJ : le craintif s'arrête et file, le téméraire se bat ; le héros peut l'interpeller lui-même
+  const thief = spawn(s, { gridX: r.out[0], gridY: r.out[1], faction: 2, bitFlags: FL.ALIVE | FL.HOSTILE, ageLife: 3, level: 3, hp: 30, maxHp: 30 }); s.ext[thief] = { inv: { lockpick: 1 }, gear: {}, town: 100, tmp: HT.TEMPERS.findIndex((t) => t.k === 'wary') };
+  setNpc(s, p, { gridX: spot(3)[0], gridY: spot(3)[1] }); const j1 = PH.npcPick(s, thief, 'door', r.id);
+  assert(j1.until - s.tick >= PH.HALT.npcMin && j1.until - s.tick <= PH.HALT.npcMax && L.pj[thief] === j1 && PH.npcPick(s, thief, 'door', r.id) === j1 && ev('start').some((q) => q.idx === thief), `le voleur met ${(j1.until - s.tick) / 10} s à crocheter`);
+  sec(); assert(ev('spot').some((q) => q.idx === thief), 'le héros le remarque'); const n0 = ev('spot').length; sec(); assert(ev('spot').length === n0, 'une fois');
+  assert(PH.haltNpc(s, p, thief) === 'stop' && j1.halt === 'stop' && ev('reply').some((q) => q.idx === thief && q.how === 'stop' && q.by === p) && PH.haltNpc(s, p, thief) === '', 'interpellé par le héros, le craintif lâche la serrure');
+  PH.npcPick.end(s, thief); assert(!L.pj[thief], 'fin du travail');
+  s.ext[thief].tmp = HT.TEMPERS.findIndex((t) => t.k === 'bold'); setNpc(s, thief, { level: 40, hp: 200, maxHp: 200 }); tmp(a, 'bold'); here(a, 1); setNpc(s, p, { gridX: r.out[0] + 30, gridY: r.out[1] + 30 });
+  const j2 = PH.npcPick(s, thief, 'door', r.id); sec(); assert(j2.halt === 'fight' && j2.by === a && s.react[thief] && s.react[thief].act === 'engage' && s.react[thief].tg === a, 'interpellé par un passant, le téméraire plus fort se bat');
+  // le héros interpellé pendant qu'on dénonce un voleur PNJ à côté : le cri pour l'autre n'efface pas son interpellation
+  const [w1, w2] = folk.slice(6); PH.npcPick.end(s, thief); away(a); s.combat = null; setNpc(s, p, { gridX: r.out[0], gridY: r.out[1] }); setNpc(s, thief, { gridX: spot(1, 1)[0], gridY: spot(1, 1)[1] });
+  tmp(w1, 'bold'); here(w1); start(); sec(); assert(L.halt && L.halt.by === w1, 'le héros est interpellé'); away(w1);
+  tmp(w2, 'wary'); here(w2, 2); PH.npcPick(s, thief, 'door', r.id); const n3 = ev('cry').length; sec();
+  assert(ev('cry').length === n3 + 1 && ev('cry').at(-1).tg === thief && ev('cry').at(-1).idx === w2, 'le craintif crie au voleur pour le crocheteur d\'à côté');
+  assert(L.halt && L.halt.by === w1 && L.job && PH.haltChoices(s), 'le héros doit toujours répondre à celui qui l\'a interpellé'); PH.haltChoose(s, 'h_stop', ra); PH.npcPick.end(s, thief); away(w2);
+  // branchements
+  assert(/npcPick/.test(await src('burglary')) && /stepPickJobs/.test(await src('homes')) && /haltChoose\.alarm/.test(await src('homes')), 'cambrioleurs et boucle du monde branchés');
+});
+await test('Crochetage : l\'écran du mini-jeu (où tombe le doigt, dessin de chaque mécanisme), le zoom de caméra sur la serrure, « Interpeller » un voleur, le tronc du temple, branchements', async () => {
+  const SC = await import(SRC + 'sim_core.js'), LG = await import(SRC + 'lockgame.js'), PD = await import(SRC + 'ui_pick_draw.js'), PJ = await import(SRC + 'pick_job.js'), PH = await import(SRC + 'pick_halt.js'), CS = await import(SRC + 'cine_shots.js'), GP = await import(SRC + 'gameplay.js'), RU = await import(SRC + 'room_use.js'), HT = M.hero_traits, K = M.locks, I = M.interiors;
+  // où tombe le doigt : n'importe où pour une goupille, la colonne pour une gorge ou un verrou, la rune ou le centre du sceau, la roue
+  const tune = { pct: 62, w: 0.12, wear: 3, feel: true, dark: false, show: 500, tol: 1 }, mech = (k, n, lvl = 2, o = {}) => Object.assign({ k, n, lvl, what: 'door', id: 5 }, o), W = 340, H = 220;
+  const gp = LG.newGame(mech('pins', 3), tune, 7), gl = LG.newGame(mech('levers', 4, 4), tune, 7), gs = LG.newGame(mech('strong', 3, 3), tune, 7), gr = LG.newGame(mech('seal', 6, 3), tune, 7), gh = LG.newGame(mech('heavy', 3, 4), tune, 7);
+  assert(PD.pickHit(gp, W, H, 20, 30).k === 'down' && PD.pickHit(gp, W, H, 300, 200).k === 'down', 'goupilles : toucher n\'importe où');
+  for (const G of [gl, gh, gs]) { const L = PD.pickLayout(G, W, H); for (let j = 0; j < G.n; j++) { const a = PD.pickHit(G, W, H, L.colX(j), H / 2); assert(a && a.k === 'down' && a.v === j, `${G.k} : la colonne ${j} sous le doigt`); } assert(PD.pickHit(G, W, H, 1, H / 2) === null, 'dans la marge : rien'); }
+  const Lr = PD.pickLayout(gr, W, H); for (let j = 0; j < 6; j++) { const [x, y] = Lr.rune(j), a = PD.pickHit(gr, W, H, x, y); assert(a && a.k === 'rune' && a.v === j, 'la rune ' + j + ' sous le doigt'); }
+  assert(PD.pickHit(gr, W, H, Lr.cx, Lr.cy).k === 'down', 'le cœur du sceau : revoir la suite');
+  for (const j of gs.order) { LG.gameInput(gs, 'down', j); let g = 0; while (gs.hold && Math.abs(gs.h - gs.el[j].c) > gs.w * 0.4 && g++ < 9999) LG.gameStep(gs, 4); LG.gameInput(gs, 'up'); }
+  assert(gs.phase === 1 && PD.pickHit(gs, W, H, W / 2, H / 2).k === 'dial', 'gorges posées : le doigt prend la roue');
+  // une goupille posée au doigt : pickHit -> gameInput
+  { let g = 0; while (Math.abs(LG.needle(gp) - gp.el[0].c) > gp.w * 0.5 && g++ < 9999) LG.gameStep(gp, 8); const a = PD.pickHit(gp, W, H, 100, 100); LG.gameInput(gp, a.k, a.v); assert(gp.cur === 1, 'touché dans la zone : goupille posée'); }
+  // le dessin de chaque mécanisme, de jour et à tâtons (contexte 2D de l'appelant : ici un faux)
+  const calls = [], grad = () => ({ addColorStop() {} }), ctx = new Proxy({}, { get: (t, k) => (k in t ? t[k] : /Gradient$/.test(String(k)) ? grad : k === 'measureText' ? () => ({ width: 10 }) : (...a) => { calls.push(k); }), set: (t, k, v) => { t[k] = v; return true; } });
+  for (const G of [gp, gl, gs, gr, gh, LG.newGame(mech('levers', 4, 4), Object.assign({}, tune, { dark: true }), 7)]) { const n0 = calls.length; PD.drawPick(ctx, G, W, H, { now: 1000, ok: { 0: 900 }, bad: 950, badJ: 1 }); assert(calls.length - n0 > 20 && calls.includes('fillRect'), `${G.k}${G.dark ? ' dans le noir' : ''} dessiné (${calls.length - n0} tracés)`); }
+  assert(!/document\.|window\./.test(await src('ui_pick_draw')), 'le dessin ne touche pas la page');
+  // le plan de caméra : serré, par-dessus l'épaule du crocheteur, sur la serrure ; il se resserre ; la serrure remonte si le panneau est en bas
+  const a = { x: 0, y: 0, z: 0, h: 1.62 }, b = { x: 0, y: 0, z: 1, h: 1.05, up: 0 }, P0 = CS.shotPose('pick', a, b, 1, 0, {}), P1 = CS.shotPose('pick', a, b, 1, 1, {}), Bd = CS.shotPose('board', a, b, 1, 0, {}); const wide = (P) => P.d * Math.tan(P.fov * Math.PI / 360); // demi-largeur de ce que le plan montre, à la distance du sujet
+  assert(P0 && P0.k === 'pick' && CS.poseCam(P0, {}).z < a.z && wide(P0) < wide(Bd) && P1.d < P0.d && Math.hypot(P0.tx - b.x, P0.tz - b.z) < 0.6 && P0.fov <= 40 && CS.SHOT_FR.pick, 'plan serré derrière l\'épaule, sur la serrure, qui se resserre');
+  assert(CS.shotPose('pick', a, Object.assign({}, b, { up: 0.4 }), 1, 0, {}).ty < P0.ty && CS.shotPose('pick', a, b, -1, 0, {}).yaw !== P0.yaw, 'la serrure remonte dans le cadre ; deux côtés possibles');
+  const gsx = await src('gfx_shots'); assert(/read\|board\|pick/.test(gsx) && /opt\.pick/.test(gsx) && /opt\.by/.test(gsx), 'le réalisateur tient le plan « pick » sur qui crochète');
+  // le monde : le tronc du temple se crochète (sceau), le geste ouvre une partie, le réglage « coup de dé » la saute
+  const s = createWorldState(7); M.collide.installCollide(s, M.grid.getCell); SC.populateWorld(s, { name: 'Rossignol' }); SC.installSim(s);
+  const p = s.playerIdx, e = s.ext[p], L = K.lk(s), ev = (k) => s.events.filter((q) => q.t === 'lock' && q.k === k); e.inv.lockpick = 3; s.minute = 12 * 60;
+  const clear = (x, y, r = 14) => { for (let j = 0; j < s.npcCount; j++) if (j !== p) { const n = getNpc(s, j); if (Math.max(Math.abs(n.gridX - x), Math.abs(n.gridY - y)) < r) setNpc(s, j, { gridX: x + 60, gridY: y + 60 }); } };
+  const tem = I.ROOMS.find((q) => q.type === 'temple' && q.in), box = I.roomSpots(tem, 'chest')[0]; assert(box && I.roomSpots(tem, 'altar').length === 1 && I.furnAt(box[0], box[1]).use === 'chest', 'le temple a son tronc, près de l\'autel');
+  clear(tem.x, tem.y); setNpc(s, p, { gridX: tem.x, gridY: tem.y }); assert(Math.max(Math.abs(box[0] - tem.x), Math.abs(box[1] - tem.y)) === 1, 'à portée de main depuis le milieu du temple');
+  const it = RU.findRoomAction.at(s, getNpc(s, p), box[0], box[1]); assert(it && it.sub === 'pick' && it.what === 'chest' && /Crocheter/.test(it.label), 'tronc scellé : « Crocheter le coffre »');
+  const pl = PJ.pickStart.plan(s, it); assert(pl && pl.what === 'chest' && pl.id === tem.id && PJ.pickStart(s, p, pl.what, pl.id).game.k === 'seal', 'le geste ouvre le mini-jeu du sceau'); PJ.pickStop(s, 'quit');
+  s.settings.pickGame = 0; assert(PJ.pickStart.plan(s, it) === null, 'réglage « coup de dé » : pas de mini-jeu'); delete s.settings.pickGame;
+  const PF = await import(SRC + 'pick_fx.js'), bi = tem.items.find((q) => q.use === 'chest'), sp = PF.pickTry.spot(s, pl, it); // la main et la caméra visent le coffre lui-même, pas le milieu de sa case
+  assert(Math.abs(sp.x - bi.x) < 1e-9 && Math.abs(sp.y - bi.y) < 1e-9 && sp.h < 1 && (sp.x !== it.x || sp.y !== it.y), 'la main et la caméra vont au coffre, là où il est posé dans sa case');
+  assert(PJ.pickStart.plan(s, { kind: 'room', sub: 'chest', rid: tem.id }) === null && PJ.pickStart.plan(s, null) === null, 'un geste ordinaire n\'ouvre rien');
+  // portails : crocheter la poterne, le treuil des grandes portes ; les petites se lèvent d'un geste ; on reste au treuil à 2 cases d'un battant
+  const kind = (g) => (M.settlement.SETTLEMENTS[g.town] || {}).kind, big = I.GATES.find((g) => g.cells.length > 2 && /town|city|fort/.test(kind(g))), low = I.GATES.find((g) => !/town|city|fort/.test(kind(g)));
+  const gate = (g, o) => PJ.pickStart.plan(s, { kind: 'ward', sub: 'gate', g: g.id }, o);
+  assert(gate(big, 'g_lift').what === 'winch' && gate(big, 'g_lift').id === big.id && gate(big, 'g_pick').what === 'gate' && gate(big, 'g_bang') === null && (!low || gate(low, 'g_lift') === null), 'herse de château : le treuil ; petite porte : la barre se lève d\'un geste');
+  const ax = big.cells[0][0] === big.cells[1][0] ? [0, 1] : [1, 0], at = [big.x + ax[0] * 3 + ax[1] * 2, big.y + ax[1] * 3 + ax[0] * 2]; clear(big.x, big.y); setNpc(s, p, { gridX: at[0], gridY: at[1] });
+  assert(Math.max(Math.abs(at[0] - big.x), Math.abs(at[1] - big.y)) > 2 && big.cells.some((c) => Math.max(Math.abs(c[0] - at[0]), Math.abs(c[1] - at[1])) <= 2), 'à 2 cases d\'un battant, à 3 du milieu');
+  delete e.inv.lockpick; const wj = PJ.pickStart(s, p, 'winch', big.id); assert(wj.game && wj.game.k === 'heavy', 'au treuil, sans crochet'); s.tick += 10 - (s.tick % 10); PH.stepPickJobs(s, () => 0);
+  assert(L.job && !ev('stop').some((q) => q.why === 'moved'), 'il reste au treuil'); L.halt = { by: p, t: s.tick, n: 0 }; assert(/treuil/.test(PH.haltChoices.text(s)) && /treuil|sergent/.test(PH.haltChoices(s)[1].label), 'au treuil, on ne parle pas de serrure'); L.halt = null;
+  const c1 = big.cells[1], nrm = [ax[1], ax[0]]; setNpc(s, p, { gridX: c1[0] + nrm[0], gridY: c1[1] + nrm[1] }); const w1 = PF.pickTry.spot(s, { what: 'winch', id: big.id }, {}); setNpc(s, p, { gridX: at[0], gridY: at[1] });
+  assert(Math.abs(w1.x - (c1[0] + nrm[0] / 2)) < 1e-9 && Math.abs(w1.y - (c1[1] + nrm[1] / 2)) < 1e-9, 'face à un battant : la main va droit devant, pas en biais vers le battant voisin');
+  const ws = PF.pickTry.spot(s, { what: 'winch', id: big.id }, {}), hp = getNpc(s, p), far2 = (c) => Math.hypot(c[0] - hp.gridX, c[1] - hp.gridY), leaf = big.cells.reduce((q, c) => (far2(c) < far2(q) ? c : q)), dsp = Math.hypot(ws.x - hp.gridX, ws.y - hp.gridY);
+  assert(dsp > 0.3 && dsp <= 0.76 && Math.hypot(ws.x - leaf[0], ws.y - leaf[1]) < far2(leaf) && ws.h > 1, 'la manivelle est à portée de bras, du côté du battant : le plan garde le héros dans le cadre');
+  setNpc(s, p, { gridX: at[0] + ax[0] * 4, gridY: at[1] + ax[1] * 4 }); s.tick += 10; PH.stepPickJobs(s, () => 0); assert(!L.job && ev('stop').some((q) => q.why === 'moved'), 'il s\'éloigne : le treuil retombe'); e.inv.lockpick = 3;
+  // « Interpeller » : le héros voit un voleur à une serrure, à portée de voix
+  const r = I.ROOMS.find((q) => q.type === 'house' && q.in && !K.mine(s, q)); clear(r.x, r.y);
+  const thief = spawn(s, { gridX: r.out[0], gridY: r.out[1], faction: 2, bitFlags: FL.ALIVE | FL.HOSTILE, ageLife: 3, level: 3, hp: 30, maxHp: 30 }); s.ext[thief] = { inv: { lockpick: 1 }, gear: {}, town: 100, calm: 1, tmp: HT.TEMPERS.findIndex((t) => t.k === 'wary') };
+  const off = [r.out[0] - r.in[0], r.out[1] - r.in[1]]; setNpc(s, p, { gridX: r.out[0] + off[0] * 4, gridY: r.out[1] + off[1] * 4 }); assert(!(GP.findInteraction(s) || {}).idx, 'rien à interpeller tant qu\'il ne crochète pas');
+  const j = PH.npcPick(s, thief, 'door', r.id); s.tick += 10 - (s.tick % 10); PH.stepPickJobs(s, () => 0);
+  assert(s.events.some((q) => q.t === 'npc_act' && q.idx === thief && q.sub === 'pick' && q.x === r.in[0] && q.y === r.in[1]), 'le voleur fait le geste du crocheteur, tourné vers la porte');
+  const hi = GP.findInteraction(s); assert(hi && hi.kind === 'halt' && hi.idx === thief && /Interpeller/.test(hi.label), 'bouton d\'action : « Interpeller »');
+  setNpc(s, p, { gridX: r.out[0] + off[0] * (PH.HALT.near + 3), gridY: r.out[1] + off[1] * (PH.HALT.near + 3) }); assert((GP.findInteraction(s) || {}).kind !== 'halt', 'trop loin pour être entendu');
+  setNpc(s, p, { gridX: r.out[0] + off[0] * 4, gridY: r.out[1] + off[1] * 4 }); const say = GP.interact(s, null, hi);
+  assert(j.halt === 'stop' && /Hé, toi/.test(say) && (GP.findInteraction(s) || {}).kind !== 'halt', 'interpellé : il lâche la serrure ; on ne l\'interpelle pas deux fois');
+  // interpellé : la caméra se tourne vers le témoin et le remonte dans l'image, au-dessus de la feuille de réponses (focusOn, opt.up)
+  { const GS = await import(SRC + 'gfx_shots.js'), THREE = await import('./vendor/three.module.min.js'), w = createWorldState(5); w.blocked = () => false; const me = spawn(w, { gridX: 10, gridY: 10, bitFlags: FL.PLAYER, hp: 30, maxHp: 30 }), foe = spawn(w, { gridX: 11, gridY: 10, hp: 30, maxHp: 30 }); w.playerIdx = me;
+    const meshes = new Map(); for (const i of [me, foe]) { const m = new THREE.Object3D(), n = getNpc(w, i); m.position.set(n.gridX * 2, 0, n.gridY * 2); m.userData = { age: 4 }; m.visible = true; meshes.set(n.entityId, m); }
+    const cx = { camera: new THREE.PerspectiveCamera(30, 2, 0.5, 260), cam: { interior: -1, moved: false }, focus: new THREE.Vector3(20, 0.9, 20), entityMeshes: meshes, time: 0 }, ap = { ctx: cx, state: w, shake: 0 };
+    const frame = (sec) => { for (let k = 0; k < sec * 30; k++) { cx.time += 1 / 30; cx.camera.position.set(37, 16, 37); cx.camera.lookAt(cx.focus); cx.camera.fov = 30; cx.camDist = 24; GS.stepShots(cx, Math.PI / 4, 0.72, 24); } };
+    const seen = (o) => { assert(GS.focusOn(ap, foe, 3, 2.4, o), 'le plan part'); frame(2); cx.camera.updateProjectionMatrix(); cx.camera.updateMatrixWorld(); const v = new THREE.Vector3(22, 1.2, 20).project(cx.camera); frame(4); return v.y; };
+    const y0 = seen({}), y1 = seen({ up: 0.4 }); assert(y1 > y0 + 0.2 && y1 < 0.95, `le témoin remonte dans l'image (${y0.toFixed(2)} → ${y1.toFixed(2)})`); }
+  assert(/k === 'halt' && e\.tg === me[^\n]*focusOn\(app, e\.idx, 3, [\d.]+, \{ up:/.test(await src('pick_fx')), 'l\'interpellation du héros demande ce cadrage');
+  // branchements : le geste du héros ouvre l'écran, la boucle d'effets, le réglage, la mise en scène
+  const fx = await src('pick_fx'), up = await src('ui_pick');
+  assert(/pickTry\(/.test(await src('interact_fx')) && /feedPickFx\(/.test(await src('main')) && /pickGame/.test(await src('ui_system')) && /kind === 'halt'/.test(await src('gameplay')), 'héros, boucle, réglage et « Interpeller » branchés');
+  assert(/gameStep\(/.test(up) && /pickFeed\(/.test(up) && /pick: 1/.test(up) && /pickStop\(/.test(up) && /haltChoose\(/.test(fx) && /'spot'/.test(fx) && /'reply'/.test(fx) && /openDialog\.sheet/.test(fx) && /playGesture\(/.test(fx), 'écran, zoom tenu, interpellation et geste mis en scène');
+});
+// <<< tests crochetage
 const ok = results.filter((r) => r[0]).length;
 const lines = results.map((r) => (r[0] ? '✅ ' : '❌ ') + r[1] + (r[2] ? '\n   ' + r[2] : ''));
 globalThis.__RESULTS__ = { ok, total: results.length, lines };

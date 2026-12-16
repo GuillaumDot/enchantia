@@ -81,7 +81,8 @@ export function stepExplorers(s, clk) {
     const path = leg(s, A), me = getNpc(s, A.i, N);
     if (A.k * 2 >= path.length) { arrive(s, A); continue; }
     const x = path[A.k * 2], y = path[A.k * 2 + 1], hero = getNpc(s, s.playerIdx, P), near = Math.max(Math.abs(hero.gridX - x), Math.abs(hero.gridY - y)) < AV.far;
-    if (near && s.blocked && s.blocked(x, y, A.i)) { // quelqu'un ou quelque chose sur la route : il attend, puis contourne (plus loin sur sa route)
+    const C = s.wt && s.wt.cartAt; // une charrette sur le chemin se voit même loin du héros
+    if ((near && s.blocked && s.blocked(x, y, A.i)) || (C && C.has(x * 4096 + y))) { // quelqu'un ou quelque chose sur la route : il attend, puis contourne (plus loin sur sa route)
       if ((A.b = (A.b | 0) + 1) < 6) continue;
       let j = A.k + 1; while (j < A.k + 8 && j * 2 < path.length && s.blocked(path[j * 2], path[j * 2 + 1], A.i)) j++;
       if (j * 2 >= path.length || j >= A.k + 8) continue;

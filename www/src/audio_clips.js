@@ -34,7 +34,10 @@ const BY_CLIP = { 'impact:chop': ['syn_chop', 0.8], 'impact:mine': ['syn_mine', 
   'scrape:sharpen': ['syn_equip_metal', 0.35, 1.15], 'scrape:saw': ['syn_build', 0.5], 'splash:bucket_throw': ['syn_splash', 0.6], 'splash:scoop': ['fol_water', 0.4],
   'knock:knock': ['fol_knock', 0.6], 'knock:build': ['syn_hammer', 0.6], 'knock:post_notice': ['fol_knock', 0.5, 1.15], 'thud:knock_down': ['syn_fall', 0.7],
   'thud:land_hard': ['syn_fall', 0.6], 'thud:land_roll': ['syn_surf_soft', 0.5], 'thud:topple_kneel': ['syn_surf_soft', 0.5], 'thud:topple_sit': ['syn_surf_soft', 0.5],
-  'grab:handshake': ['syn_surf_soft', 0.25, 1.4], 'grab:filch': ['fol_cloth', 0.2, 1.3], 'grab:vault': ['syn_surf_hard', 0.35, 1.2] };
+  'grab:handshake': ['syn_surf_soft', 0.25, 1.4], 'grab:filch': ['fol_cloth', 0.2, 1.3], 'grab:vault': ['syn_surf_hard', 0.35, 1.2],
+  'poke:chisel': ['syn_hammer', 0.45, 1.35], 'poke:lay_stone': ['fol_knock', 0.4, 0.9], 'impact:pick_low': ['syn_mine', 0.7, 1.05], 'cut:gut_fish': ['syn_butcher', 0.4, 1.2],
+  'scrape:skin_hide': ['syn_butcher', 0.35, 0.85], 'thud:stack_logs': ['syn_fall', 0.45, 1.25], 'swish:pump_bellows': ['fol_whoosh', 0.35, 0.6], 'squirt:quench': ['syn_sizzle', 0.6],
+  'click:count_coins': ['syn_mat_coin', 0.3], 'click:rattle_cup': ['syn_mat_coin', 0.35, 0.9], 'click:weigh_goods': ['syn_mat_coin', 0.25, 0.8] }; // gestes de métier (clips_trade)
 // Cris : marque -> [mimique, force] ; '' = babil (une prière, un secret). cry/halt : l'appel qui accompagne le geste.
 export const VOCAL = Object.freeze({ v_cheer: ['yes', 'call'], v_laugh: ['laugh', 'talk'], v_yawn: ['yawn', 'murmur'], v_sigh: ['sigh', 'murmur'],
   v_think: ['think', 'murmur'], v_cough: ['cough', 'talk'], v_ask: ['ask', 'talk'], v_pray: ['', 'whisper'], v_sad: ['sad', 'murmur'],
@@ -46,7 +49,7 @@ const QUIET = /^(hit|grab|use|look)$/, HERO_UI = /^(draw|sheathe|cloth)$/; // le
 
 // Son d'un instant de clip : [clé, volume, hauteur, écart, attente] ou null. hero : c'est le héros.
 export function clipSound(name, clip, hero) {
-  const b = BY_CLIP[name + ':' + clip]; if (b) return [b[0], b[1], b[2] || 1, 0.08, 0.3];
+  clip = (clip || '').split('@')[0]; const b = BY_CLIP[name + ':' + clip]; if (b) return [b[0], b[1], b[2] || 1, 0.08, 0.3]; // « nom@variante » : le son du geste d'origine
   if (QUIET.test(name) || (hero && HERO_UI.test(name))) return null;
   if (name === 'cry' && clip === 'war_cry') return null; // le cri de guerre : voir clipVoice
   return MARKS[name] || null;

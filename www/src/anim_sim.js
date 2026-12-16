@@ -17,9 +17,10 @@ import { askAnim, loadAnimLinks } from './anim_links.js';
 import { braceFor, doorTouch, stepEnvTouch } from './env_touch.js';
 import { feedWaitFx, stepHeroWait } from './wait_anim.js';
 import { stepGait } from './gait_feed.js';
-import { feedFight, stepFight } from './fight_fx.js';
+import { feedFight, stepFight } from './fight_fx.js'; import { stepHitMarks } from './hit_mark.js';
 import './anim_inert.js';
 import { holdLook } from './body_focus.js'; // les yeux sur celui ou ce vers quoi le geste se tourne
+import { heftRate } from './gfx_grip_heft.js';
 
 const CM = MATH_CAPS.CELL_M, FL = MATH_CAPS.FLAGS, N = {}, LATE = [];
 const S = { app: null, t: 0, ld: 0 };
@@ -29,13 +30,14 @@ const meshOf = (app, i) => (ok(i) ? app.ctx.entityMeshes.get(i + 1) : null);
 const human = (m) => !!(m && m.parent !== null && m.userData.rig && m.userData.rig.flow && !m.userData.beast);
 
 // Cadence selon la maîtrise : gardée 2 s par être et par clé d'outil (rankOf n'est pas rappelé à chaque geste).
-flowPlay.rate = (u, n) => {
+flowPlay.rate = (u, n) => rankRate(u, n) * ((u && u.bear && u.bear.rate) || 1) * heftRate(u, n); // et selon le port : le vieux plus lent, l'enfant plus vif (bearing.js) ; et selon le poids de l'arme pour ce bras (arm_heft.js)
+function rankRate(u, n) {
   const s = S.app && S.app.state; if (!SIMANIM.rank || !s || !u || !u.entityId) return 1;
   const k = rankKey(n); if (k === null) return 1;
   const c = u.rkC; if (c && c.k === k && c.t > S.t) return c.v;
   const r = askAnim('rankOf', s, u.entityId - 1, k || undefined), v = r === null ? 1 : rankStyle(r).rate;
   u.rkC = { k, t: S.t + 2, v }; return v;
-};
+}
 
 function brace(app, s, q, m) { // d'où vient la poussée : de celui qui frappe, sinon droit devant (il glisse, il trébuche)
   const a = meshOf(app, q.by); let dx, dz;
@@ -100,7 +102,7 @@ export function feedSimAnim(app, ev) {
 export function stepSimAnim(ctx, s, dt) {
   S.t += dt; if (!SIMANIM.on) return;
   for (let k = LATE.length - 1; k >= 0; k--) { const d = LATE[k]; if ((d.t -= dt) > 0) continue; LATE.splice(k, 1); if (S.app) run(S.app, s, d.q, d.i, d.m); }
-  stepFight(ctx, s, dt); stepEnvTouch(ctx, s, dt); if (ctx.animLive) stepGait(ctx, s, ctx.animLive, dt); // poids, armure, sac : la démarche de chacun (gait_feed.js)
+  stepFight(ctx, s, dt); stepHitMarks(ctx, dt); stepEnvTouch(ctx, s, dt); if (ctx.animLive) stepGait(ctx, s, ctx.animLive, dt); // poids, armure, sac : la démarche de chacun (gait_feed.js)
   if (ctx.animLive) stepHeroWait(ctx, s, ctx.entityMeshes.get(s.playerIdx + 1), ctx.animLive); // le joueur a lâché les commandes
 }
 feedSimAnim.clock = () => S.t;

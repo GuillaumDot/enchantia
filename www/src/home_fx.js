@@ -1,0 +1,49 @@
+// www/src/home_fx.js — Mise en scène des maisons vivantes (intrude.js, theft_law.js, keys.js) : ce que crie l'habitant surpris chez lui
+// selon sa réaction (il se défend, a peur, croit l'intrus, appelle la garde), le bandeau du héros pris à voler (pas de l'échelle),
+// le voleur des repaires condamné, la pendaison sur la place, la clé confiée. Aucun état de jeu.
+import { getNpc } from './state.js';
+import { showBark } from './npc_barks.js';
+import { playAt } from './audio.js';
+import { placeName } from './repute.js';
+import { LADDER_FR } from './theft_law.js';
+import { personOf } from './npc_names.js';
+
+const N = {}, CELL = 2;
+const SAY = {
+  fight: ['Sors de chez moi !', 'Dehors, voleur !', 'Tu vas le regretter !', 'Pas sous mon toit !'],
+  fear: ['Au secours !', 'Ne me faites pas de mal…', 'Prenez ce que vous voulez !', 'Pitié !'],
+  gullible: ['Oh ! Je ne vous attendais pas…', 'Tiens, une visite ?', 'Vous cherchez quelqu\'un ?'],
+  guard: ['À la garde !', 'Gardes ! Un intrus !', 'Au voleur ! À la garde !', 'Quelqu\'un ! Il y a un voleur !'] };
+const HERO = { fight: '⚔ On se défend : tu es chez lui.', fear: 'Il a peur de toi. On te verra quand même sortir.', guard: '⚠ Il appelle la garde !' };
+
+const meshOf = (app, s, i) => (i >= 0 && i < s.npcCount ? app.ctx.entityMeshes.get(getNpc(s, i, N).entityId) : null);
+function say(app, s, i, pool, hostile) {
+  const m = meshOf(app, s, i); if (!m || !m.visible || !app.ctx.barks) return false;
+  showBark(app.ctx.barks, m, pool[(i + (s.tick / 10 | 0)) % pool.length], hostile); m.userData.talkT = 2; return true;
+}
+function toast(app, msg) {
+  const t = app.hud && app.hud.toast; if (!t) return;
+  t.textContent = msg; t.classList.add('on'); clearTimeout(app.hmT); app.hmT = setTimeout(() => t.classList.remove('on'), 4200);
+}
+const near = (s, x, y, r) => { const p = getNpc(s, s.playerIdx, N); return Math.max(Math.abs(p.gridX - x), Math.abs(p.gridY - y)) <= r; };
+const nameOf = (s, i) => { try { return personOf(s, i).full || 'un voleur'; } catch (e) { return 'un voleur'; } };
+
+export function feedHomeFx(app, ev) {
+  const s = app.state; if (!s || !app.ctx || typeof document === 'undefined') return;
+  for (const e of ev) {
+    if (e.t === 'intrude') {
+      const hero = e.tg === s.playerIdx, k = SAY[e.k] ? e.k : 'guard';
+      say(app, s, e.idx, SAY[k], k !== 'gullible' && k !== 'fear'); if (!hero) continue;
+      if (HERO[k]) toast(app, HERO[k]);
+      if (k === 'guard') playAt('syn_sting', e.x * CELL, 1, e.y * CELL, 0.4, 1.4);
+    } else if (e.t === 'sentence') {
+      const step = Math.max(1, Math.min(4, e.step | 0)), what = LADDER_FR[step - 1];
+      if (e.idx === s.playerIdx) toast(app, step >= 4 ? '☠ Voleur repris : c\'est la peine de mort.' : `⚖ Vol pris sur le fait à ${placeName(e.town)} : ${what}.` + (step < 4 ? ` La prochaine fois : ${LADDER_FR[step]}.` : ''));
+      else { const n = getNpc(s, e.idx, N); if (near(s, n.gridX, n.gridY, 40)) toast(app, `${nameOf(s, e.idx)}, voleur pris par le guet de ${placeName(e.town)} : ${what}.`); }
+    } else if (e.t === 'hanged' && e.idx !== s.playerIdx) {
+      const n = getNpc(s, e.idx, N); if (near(s, n.gridX, n.gridY, 60)) toast(app, `On a pendu ${nameOf(s, e.idx)} à ${placeName(e.town)}, à l'aube.`);
+    } else if (e.t === 'key' && e.to === s.playerIdx) {
+      toast(app, '🔑 On te confie une clé : tu entres chez eux comme chez toi.');
+    }
+  }
+}

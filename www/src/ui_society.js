@@ -46,13 +46,13 @@ export function feedSocietyFx(app, ev) {
   for (const e of ev) {
     const f = LINE[e.t], line = f ? f(s, e) : '';
     if (line && U.q[U.q.length - 1] !== line) U.q.push(line);
-    if (e.t === 'halt') { hapticTap('heavy'); openDialog.hail(app, e.idx); U.next = now + 1500; }
+    if (e.t === 'halt' || (e.t === 'intrude' && e.k === 'gullible' && e.tg === s.playerIdx)) { hapticTap('heavy'); openDialog.hail(app, e.idx, e.t === 'halt' ? 14 : 6); U.next = now + 1500; } // interpellé, ou trouvé chez quelqu'un (intrude.js)
     else if (MOVED[e.t] && app.ctx) fadeTransition(() => { app.ctx.needsResync = true; }, '#000', 600);
   }
   if (U.q.length && now >= U.t && lifeToast(app, U.q[0])) { U.q.shift(); U.t = now + 3400; } // l'aube apporte parfois plusieurs nouvelles : une à la fois
   if (app.dlg && app.dlg.src) U.next = now + (soc(s).jail ? 20000 : 1500); // « Rester là » : on le laisse tranquille vingt secondes (dormir sur la paillasse, faire les cent pas)
   else if (!s.combat && now > U.next && s.playerIdx >= 0) { // tant que rien n'est décidé, la question revient
-    if (s.arrest) { U.next = now + 1500; openDialog.hail(app, s.arrest.by); } else if (soc(s).jail) { U.next = now + 5000; jailSheet(app); }
+    if (s.arrest) { U.next = now + 1500; openDialog.hail(app, s.arrest.by); } else if (s.intr) { U.next = now + 1500; openDialog.hail(app, s.intr.by, 6); } else if (soc(s).jail) { U.next = now + 5000; jailSheet(app); }
   }
   return U.q.length;
 }

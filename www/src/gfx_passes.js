@@ -11,7 +11,8 @@ const XRAY_DEF = { xray_ally: [0x6fb3ff, 0.75], xray_enemy: [0xff4a3a, 0.78], xr
 const XRAY_BITS = [2, 4, 16], UPDATE = THREE.Object3D.prototype.updateMatrixWorld;
 
 function xrayMat(hex, op) { // silhouette tirée de 1 m vers la caméra : ni auto-occlusion ni herbes aux pieds (effet fantôme)
-  const m = createXRaySilhouetteMaterial(hex, op);
+  const m = createXRaySilhouetteMaterial(hex, op); // jamais par-dessus un corps : le pochoir écrit par les êtres (drawPasses.solid) l'arrête
+  Object.assign(m, { stencilWrite: true, stencilWriteMask: 0, stencilRef: 1, stencilFunc: THREE.NotEqualStencilFunc, stencilZPass: THREE.KeepStencilOp });
   m.onBeforeCompile = (sh) => { sh.vertexShader = sh.vertexShader.replace('#include <project_vertex>', '#include <project_vertex>\nmvPosition.z += 1.; gl_Position = projectionMatrix * mvPosition;'); };
   return m;
 }
@@ -44,3 +45,7 @@ export function drawPasses(ctx) { // ctx.xrayBits : calques X-Ray présents cett
   for (let i = 0; i < 3; i++) if (bits & XRAY_BITS[i]) { cam.layers.mask = XRAY_BITS[i]; sc.overrideMaterial = ctx.xray[i]; r.render(sc, cam); }
   sc.overrideMaterial = null; sc.matrixWorldAutoUpdate = true; cam.layers.mask = 1;
 }
+// Un être (corps, habits, ce qu'il tient) écrit 1 au pochoir là où il se dessine : la silhouette d'un autre ne passe plus par-dessus
+// lui (combattants serrés, passants : plus de fantôme coloré sur les corps), seulement par-dessus le décor. Réglage d'état GL, sans
+// recompiler. Appelé par gfx_grip.js quand la liste des pièces change (modèle riggé arrivé, rhabillé).
+drawPasses.solid = (root) => { if (root) root.traverse((o) => { if (!o.isMesh || !o.material) return; for (const m of Array.isArray(o.material) ? o.material : [o.material]) if (!m.stencilWrite) Object.assign(m, { stencilWrite: true, stencilRef: 1, stencilFunc: THREE.AlwaysStencilFunc, stencilZPass: THREE.ReplaceStencilOp }); }); };

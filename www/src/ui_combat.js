@@ -7,7 +7,7 @@ import { faceOf, reactState } from './combat_react.js';
 import { isDown } from './combat_body.js';
 import { bodyLine } from './combat_fx.js';
 import { talkLine, talkBark } from './restraint_fx.js'; import { npcRole } from './npc_look.js'; import { beastName } from './herd.js';
-import { guarding } from './combat_env.js'; import { guardUp } from './guard_up.js';
+import { guarding } from './combat_env.js'; import { guardUp } from './guard_up.js'; import { heftLine } from './arm_heft.js';
 
 const N = {}, M = {}, _v = new THREE.Vector3(), MAX = 16, FACE = [[0, 1], [1, 1], [1, 0], [1, -1], [0, -1], [-1, -1], [-1, 0], [-1, 1]];
 const ROLE = { bandit: 'Bandit', raider_bow: 'Archer pillard', cultist: 'Cultiste', warlord: 'Chef de guerre', guard: 'Garde', scout: 'Éclaireur', scholar: 'Érudit',
@@ -153,7 +153,7 @@ export function showAim(app, o) {
     const pv = o.pv, ok = pv.ok && o.mine;
     h = `<b class="${side(s, o.idx)}">${combatName(s, o.idx)}</b> <span>PV ${o.hp}/${o.maxHp}</span><br>`
       + (pv.reason && pv.reason !== 'ap' ? `<em>${pv.reason === 'range' && o.melee ? 'Trop loin : au corps à corps, il faut être côte à côte' : REASON[pv.reason] || pv.reason}${pv.reason === 'range' ? ` (${o.dist} cases)` : ''}</em>`
-        : `Toucher <b>${pv.hit}%</b> · Dégâts <b>${pv.min}–${pv.max}</b> · <b>${pv.ap} PA</b>${o.blk ? `<br>🛡 Bouclier : pare <b>${o.blk}%</b> des coups` : ''}${pv.notes && pv.notes.length ? `<br><i>${pv.notes.join(' · ')}</i>` : ''}${pv.read ? `<br><i class="kn-read">${pv.read}</i>` : ''}`)
+        : `Toucher <b>${pv.hit}%</b> · Dégâts <b>${pv.min}–${pv.max}</b> · <b>${pv.ap} PA</b>${o.blk ? `<br>🛡 Bouclier : pare <b>${o.blk}%</b> des coups` : ''}${heftLine(pv) ? `<br><i class="kn-read">${heftLine(pv)}</i>` : ''}${pv.notes && pv.notes.length ? `<br><i>${pv.notes.join(' · ')}</i>` : ''}${pv.read ? `<br><i class="kn-read">${pv.read}</i>` : ''}`)
       + `<br><small>${!o.mine ? 'Attendez votre tour' : !o.fight ? 'Retouchez pour engager le combat' : ok ? 'Retouchez pour frapper · appui long : viser un membre' : pv.reason === 'range' || pv.reason === 'sight' ? 'Retouchez pour vous approcher' : pv.reason === 'ap' ? `Il vous reste ${o.ap} PA` : ''}</small>`;
   } else {
     const ok = o.mine && o.cost <= o.ap, k = o.risk || { opp: 0, watch: 0 };

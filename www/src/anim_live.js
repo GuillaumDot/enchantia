@@ -15,6 +15,7 @@ import { libInfo } from './anim_lib.js';
 import { opinionOf, toneOf } from './npc_bonds.js'; import { toneFor } from './repute.js';
 import { greetFor, fidgetFor, hitForce, hitZone, useGesture, actGesture } from './gesture.js'; import { talkGesture } from './restraint_fx.js';
 import { holdLook } from './body_focus.js'; import { fightLate } from './fight_fx.js'; import { feedSimAnim, stepSimAnim } from './anim_sim.js'; // gestes que réclame la simulation, contact du corps avec le décor
+import { bearingOf } from './bearing.js';
 
 const FL = MATH_CAPS.FLAGS, CM = MATH_CAPS.CELL_M, N = {}, Q = [], KEEP = [], CALM = /^(idle|idle_breath)?$/, TALL = /^(horse|stag|cow|bear)$/;
 const SND = { chop: 'syn_chop', mine: 'syn_mine', build: 'syn_chop', saw: 'syn_chop' }; // le son tombe avec le coup de hache, de pic, de marteau
@@ -135,6 +136,7 @@ export function stepAnimLive(ctx, s, p, dt) {
   }
   const pu = pm ? pm.userData : null, PR = flowOf(pm);
   if (pu) { pu.fight = !!s.combat && !!(p.bitFlags & FL.ALIVE); if (s.combat && pu.spot) pu.spot = null; }
+  if (pu && !(pu.brT > A.t)) { pu.bear = bearingOf(s, s.playerIdx, '', pu.bear || {}); pu.brT = A.t + 20; } // le héros aussi a son port
   if (PR && p.bitFlags & FL.ALIVE && !s.combat) {
     idle(pm, pu, PR, dt, hr, s.playerIdx + 97, 'wanderer', '', (p.disease & 63) > 0);
     if ((A.st -= dt) <= 0 && !PR.flow.stance && PR.busy === 0) { A.st = 7; if (p.cold > 150) over(pm, 'shiver', { for: 3.5 }); else if (p.hp < p.maxHp * 0.3) over(pm, 'hold_wound', { for: 4 }); } // le corps du héros se lit comme celui des autres
@@ -150,6 +152,7 @@ export function stepAnimLive(ctx, s, p, dt) {
       else if (pu && pu.drankAt && it.d2 < 64 && (s.ext[it.i] || {}).tamed && R.has('drink')) playAction(m, 'drink');
       u.mdP = u.mood; continue;
     }
+    if (R.flow && !(u.brT > A.t)) { u.bear = bearingOf(s, it.i, u.role, u.bear || {}); u.brT = A.t + 20 + (it.i % 9); } // son port : âge, métier, richesse, tempérament (bearing.js)
     if (!R.flow || !alive || f & (FL.ASLEEP | FL.COMBAT) || s.combat) continue;
     const close = it.d2 < 12.5, asleep = it.a && it.a.act === 'sleep';
     if (close && !u.grN && !(f & FL.HOSTILE) && !asleep && !(u.grAt > A.t - 45) && !/^(fear|engage|mourn|alert)$/.test(u.mood || '')) { // le héros arrive à portée de voix : on le salue

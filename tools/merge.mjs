@@ -15,7 +15,7 @@ import { spawnSync } from 'child_process';
 import fs from 'fs';
 import os from 'os';
 import path from 'path';
-import { ROOT, eventsOf, paint, ok, ko, warn } from './lib/repo.mjs';
+import { ROOT, eventsOf, statesOf, paint, ok, ko, warn } from './lib/repo.mjs';
 import { mergeText } from './lib/diff3.mjs';
 
 const LISTS = ['www/sw.js', 'www/test.html'];
@@ -71,6 +71,7 @@ function mergeOne(cwd, p, commit, union) {
   const msg = `Fusion de la ${p.label}${p.title ? ` (${p.title})` : ''}`;
   if (git(cwd, 'merge-base', '--is-ancestor', p.sha, 'HEAD').status === 0) { ok(`${p.label} déjà fusionnée, sautée`); return { ok: true, skip: true, files: [] }; }
   const m = git(cwd, 'merge', '--no-ff', '--no-commit', p.sha);
+  if (m.status && /overwritten by merge/.test(m.stderr || '')) return { ok: false, files: [], err: 'git refuse la fusion, des fichiers de la copie diffèrent (prévoir depuis main : tools/ est recopié dans la copie jetable) : ' + (m.stderr.match(/^\s+(\S+)$/m) || ['', '?'])[1] };
   const { left, unioned } = m.status ? resolveLists(cwd, union) : { left: [], unioned: [] };
   if (left.length) return { ok: false, files: left, unioned };
   if (fs.existsSync(path.join(cwd, 'tools', 'addmod.mjs')) && syncExports(cwd)) git(cwd, 'add', 'www/test.html');
@@ -104,18 +105,19 @@ const main = out(git(ROOT, 'rev-parse', 'FETCH_HEAD')), wt = path.join(os.tmpdir
 git(ROOT, 'worktree', 'add', '-q', '--detach', wt, main);
 fs.cpSync(path.join(ROOT, 'tools'), path.join(wt, 'tools'), { recursive: true });
 const idc = ['-c', 'user.name=plan', '-c', 'user.email=plan@localhost'];
-const mainEv = new Set(), P = [], report = [];
-for (const f of out(git(wt, 'ls-files', 'www/src')).split('\n')) for (const e of eventsOf(fs.readFileSync(path.join(wt, f), 'utf8'))) mainEv.add(e);
+const mainEv = new Set(), mainSt = {}, P = [], report = [];
+for (const f of out(git(wt, 'ls-files', 'www/src')).split('\n')) { const t = fs.readFileSync(path.join(wt, f), 'utf8'); for (const e of eventsOf(t)) mainEv.add(e); for (const k of statesOf(t)) (mainSt[k] = mainSt[k] || new Set()).add(f); }
 try {
   for (const id of ids) {
     const p = resolveRef(id); P.push(p);
     p.files = out(git(ROOT, 'diff', '--name-only', `${main}...${p.sha}`)).split('\n').filter(Boolean);
     p.added = out(git(ROOT, 'diff', '--name-only', '--diff-filter=A', `${main}...${p.sha}`, '--', 'www/src')).split('\n').filter(Boolean).map((f) => path.basename(f, '.js'));
     p.ev = new Set(); for (const f of p.files.filter((x) => x.startsWith('www/src/'))) { const r = git(ROOT, 'show', `${p.sha}:${f}`); if (!r.status) for (const e of eventsOf(r.stdout)) if (!mainEv.has(e)) p.ev.add(e); }
+    p.st = {}; for (const f of p.files.filter((x) => x.startsWith('www/src/'))) { const r = git(ROOT, 'show', `${p.sha}:${f}`); if (!r.status) for (const k of statesOf(r.stdout)) if (!(mainSt[k] && mainSt[k].has(f))) (p.st[k] = p.st[k] || []).push(path.basename(f)); } // états du corps que la PR se met à écrire
     p.behind = +out(git(ROOT, 'rev-list', '--count', `${p.sha}..${main}`));
     const r = mergeOne(wt, p, (msg) => git(wt, ...idc, 'commit', '-q', '-m', msg), !flags.has('--no-union'));
-    p.ok = r.ok; p.conf = r.files; p.unioned = r.unioned || [];
-    if (!r.ok) { git(wt, 'merge', '--abort'); ko(`${p.label} : conflit de code dans ${r.files.join(', ')} (mise de côté pour la suite de la prévision)`); }
+    p.ok = r.ok; p.conf = r.files.length || r.ok ? r.files : [r.err || 'fusion impossible']; p.unioned = r.unioned || [];
+    if (!r.ok) { git(wt, 'merge', '--abort'); ko(`${p.label} : ${r.files.length ? 'conflit de code dans ' + r.files.join(', ') : r.err || 'fusion impossible'} (mise de côté pour la suite de la prévision)`); }
   }
   const shared = {}; for (const p of P) for (const f of p.files) if (!LISTS.includes(f)) (shared[f] = shared[f] || []).push(p.label);
   const evBy = {}; for (const p of P) for (const e of p.ev) (evBy[e] = evBy[e] || []).push(p.label);
@@ -126,6 +128,8 @@ try {
   report.push('', `## Fichiers touchés par plusieurs PR (${hot.length}) : à relire à la fusion même sans conflit`, '', ...hot.map(([f, v]) => `- ${f} : ${v.join(', ')}`));
   const evd = Object.entries(evBy).filter(([, v]) => v.length > 1);
   report.push('', `## Événements de même nom nouveaux dans plusieurs PR (${evd.length}) : vérifier qu'ils ont le même sens`, '', ...(evd.length ? evd.map(([e, v]) => `- \`${e}\` : ${v.join(', ')}`) : ['- aucun']));
+  const std = []; for (const p of P) for (const k in p.st) { const el = [...(mainSt[k] || [])].filter((f) => !p.files.includes(f)).map((f) => path.basename(f)), ot = P.filter((q) => q !== p && q.st[k]).map((q) => q.label); if (el.length || ot.length) std.push(`- \`u.${k}\` : ${p.label} (${p.st[k].join(', ')})${el.length ? ' ; déjà sur main : ' + el.slice(0, 6).join(', ') + (el.length > 6 ? '…' : '') : ''}${ot.length ? ' ; aussi ' + ot.join(', ') : ''}`); }
+  report.push('', `## États posés sur le corps (u.nom) qu'une PR se met à écrire et qu'un autre écrit déjà (${std.length}) : même sens, ou renommer`, '', ...(std.length ? std : ['- aucun']));
   const chk = sh(wt, process.execPath, [path.join(wt, 'tools', 'check.mjs'), '--fast', '--base', main], { env: { ...process.env, NO_COLOR: '1' } });
   report.push('', '## Règles sur le résultat de toutes les fusions qui passent (tools/check.mjs --fast)', '', '```', out(chk) || `(aucune sortie, code ${chk.status}) ${(chk.stderr || chk.error || '').toString().slice(0, 400)}`, '```');
   if (fs.existsSync(path.join(wt, 'tools', 'links.mjs'))) report.push('', out(sh(wt, process.execPath, [path.join(wt, 'tools', 'links.mjs'), '--md'])));

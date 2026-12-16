@@ -9,7 +9,7 @@
 //  - écrits (fil Écrits) : { kind: 'doc', o: 'write' }
 const BY_SUB = { pick: ['pick_lock', -1, 2.6, 0.7], gate: ['call_out', -1, 0, 9], top: ['shade_eyes', -1, 0, 9], lectern: ['write_desk', -1, 3, 0.8], bell: ['ring_bell', -1, 4.2, 0.8], winch: ['crank', -1, 4.8, 0.9] };
 const BY_OPT = { listen: ['listen_door', -1, 0, 0.6], write: ['write_desk', -1, 3.5, 9], seal: ['seal_letter', -1, 0, 9], post: ['post_notice', -1, 0, 0.8], light: ['light_torch', -1, 0, 9],
-  hug: ['hug', -1, 0, 0.7], trade: ['handshake', -1, 0, 1], hire: ['handshake', -1, 0, 1], gift: ['give', 1.1, 0, 1], turnin: ['give', 1.1, 0, 1], rob: ['filch', -1, 0, 0.7], steal: ['filch', -1, 0, 0.7],
+  hug: ['hug', -1, 0, 0.7], halt: ['call_out', -1, 0, 9], trade: ['handshake', -1, 0, 1], hire: ['handshake', -1, 0, 1], gift: ['give', 1.1, 0, 1], turnin: ['give', 1.1, 0, 1], rob: ['filch', -1, 0, 0.7], steal: ['filch', -1, 0, 0.7],
   marry: ['propose', -1, 3, 1.1], bury: ['dig', -1, 3, 1.1], spit: ['spit', -1, 0, 9], beg: ['beg_mercy', -1, 3, 1.2], bell: ['ring_bell', -1, 4.2, 0.8], crank: ['crank', -1, 4.8, 0.9], winch: ['crank', -1, 4.8, 0.9] };
 
 export function actMore(kind, o, sub, tall) {
@@ -24,7 +24,7 @@ export function actMore(kind, o, sub, tall) {
 const KEY = { chop: 'hatchet', mine: 'pickaxe', harvest: 'sickle', gather: 'sickle', butcher: 'knife', fish_cast: 'rod', saw: 'saw', hoe: 'hoe', dig: 'shovel', sow: 'hoe', build: 'hammer',
   forge_hammer: 'hammer', sharpen: 'whetstone', stir: 'pot', pick_lock: 'lockpick', use: 'bandage', milk: 'bucket', write_desk: 'quill', write_sit: 'quill', bow_draw: 'bow' };
 const FIGHT = /^(attack_\w+|slash_back|chop_down|thrust|stab|punch_[lr]|kick|shield_bash|throw|finish_down|block|parry|dodge_\w+)$/;
-export function rankKey(clip) { if (FIGHT.test(clip || '')) return /^(punch_[lr]|kick)$/.test(clip) ? 'fists' : ''; return KEY[clip] || null; }
+export function rankKey(clip) { clip = (clip || '').split('@')[0]; if (FIGHT.test(clip || '')) return /^(punch_[lr]|kick)$/.test(clip) ? 'fists' : ''; return KEY[clip] || null; }
 
 // rank : 0 novice, 1 débutant, 2 manieur, 3 doué, 4 génie. rate : cadence du geste ; fumble : un raté peut le déséquilibrer
 // (geste « stumble », sur l'événement « fumble » du fil Rangs) ; flair : après un coup qui tue, il fait tournoyer sa lame (« flourish »).

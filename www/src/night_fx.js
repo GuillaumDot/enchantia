@@ -34,7 +34,7 @@ export function feedNightFx(app, ev) {
       else if (e.idx === s.playerIdx && e.k === 'out') toast(app, e.burnt ? 'Ta torche s\'est consumée.' : 'Ta torche s\'éteint.');
     } else if (e.t === 'lock') {
       const me = e.idx === s.playerIdx;
-      if (e.k === 'locked' && me) toast(app, e.pick ? 'Fermé à clé pour la nuit. Crocheter : bouton d\'action.' : 'Fermé à clé pour la nuit. Il faudrait un crochet.');
+      if (e.k === 'locked' && me) { const w = e.why === 'away' ? 'Fermé à clé : il n\'y a personne.' : 'Fermé à clé pour la nuit.'; toast(app, w + (e.pick ? ' Crocheter : bouton d\'action.' : ' Il faudrait la clé, ou un crochet.')); }
       else if (e.k === 'picked' && near(s, e.x, e.y, 12)) playAt('door_creak', e.x * CELL, 1, e.y * CELL, 0.35, 1.3);
       else if (e.k === 'fail' && near(s, e.x, e.y, 12)) playAt(e.snap ? 'syn_sting' : 'syn_equip_metal', e.x * CELL, 1, e.y * CELL, 0.45, e.snap ? 1.6 : 1.9);
       else if (e.k === 'cry') { say(app, s, e.idx, SAY.cry, true); if (e.tg === s.playerIdx) toast(app, '⚠ « Au voleur ! » On t\'a vu.'); }
@@ -46,12 +46,13 @@ export function feedNightFx(app, ev) {
   }
 }
 
-// Par frame : ctx.lamps [x, y, z, échelle] — la torche du héros d'abord (ctx.lampHero), puis les autres flammes proches.
+// Par frame : ctx.lamps [x, y, z, échelle] — la torche du héros d'abord (ctx.lampHero), puis les autres flammes proches. La flamme part
+// de la vraie tête de la torche tenue en main, ou du corps de la lanterne pendue (u.lampAt, gfx_grip_heft) ; de loin : place convenue.
 export function stepNightFx(app) {
   const s = app.state, ctx = app.ctx; if (!s || !ctx || !ctx.entityMeshes || s.playerIdx < 0) return;
   const lp = ctx.lamps || (ctx.lamps = new Float32Array(MAXL * 4)); let n = 0;
   const put = (x, y, z, k) => { if (n < MAXL) { lp[n * 4] = x; lp[n * 4 + 1] = y; lp[n * 4 + 2] = z; lp[n * 4 + 3] = k; n++; } };
-  const carry = (i, up, side, k) => { const m = meshOf(app, s, i); if (!m || !m.visible) return false; const a = m.rotation.y, c = Math.cos(a), sn = Math.sin(a); put(m.position.x + c * side + sn * 0.22, m.position.y + up + (m.userData.lift || 0), m.position.z - sn * side + c * 0.22, k); return true; };
+  const carry = (i, up, side, k) => { const m = meshOf(app, s, i); if (!m || !m.visible) return false; const P = m.userData.lodNear !== false && m.userData.lampAt; if (P) { put(P[0], P[1], P[2], k); return true; } const a = m.rotation.y, c = Math.cos(a), sn = Math.sin(a); put(m.position.x + c * side + sn * 0.22, m.position.y + up + (m.userData.lift || 0), m.position.z - sn * side + c * 0.22, k); return true; };
   ctx.lampHero = litOf(s, s.playerIdx) && carry(s.playerIdx, 1.55, -0.32, 0.26) ? 1 : 0;
   const L = s.lt ? s.lt.L : [];
   for (const l of L) {

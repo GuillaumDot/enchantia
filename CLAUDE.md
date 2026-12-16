@@ -55,7 +55,10 @@ changent avec la graine (les outils prennent `--seed N`, 7 par défaut) : `node 
 - **Un `//` collé en milieu de ligne avale le code qui suit** : arrivé 5 fois (loco, unrest, audio, gfx_atmos…). `node --check` ne
   le voit pas ; `tools/check.mjs` avertit sur les lignes modifiées. Commentaire = fin de ligne, après le dernier `;`.
 - Pas de commentaire dans une chaîne de shader (casse le module dans le navigateur seulement) : `tools/pw/browser.mjs`.
-- Deux fils peuvent émettre le même nom d'événement avec deux sens : `tools/merge.mjs plan` les liste.
+- Deux fils peuvent émettre le même nom d'événement avec deux sens, ou ranger leur état sur le corps sous le même nom (`u.grip` : escalade
+  et prise en main, le monde ne s'affichait plus) : `tools/merge.mjs plan` liste les deux. Un état du corps = un nom propre au module (`u.gripS`).
+- Une fusion verte sous Node peut casser la vraie partie : `tools/pw/browser.mjs` avant toute fusion, et jouer la mécanique fusionnée dans une
+  vraie partie (`tools/pw/shot.mjs --steps`, vrais boutons), pas seulement sur planche.
 - Un `cmd | tail` masque le code de sortie : écrire dans un fichier puis lire.
 - Navigateur : servir par `page.route` (serveur http en arrière-plan bloqué) ; cliquer par `evaluate(el.click())` ; prédicats
   `waitForFunction` synchrones ; un seul navigateur à la fois ; test.html dans un contexte neuf (jamais après index.html).
