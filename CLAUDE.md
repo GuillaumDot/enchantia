@@ -18,6 +18,7 @@ français, courtes.
 | Captures du jeu | `node tools/pw/shot.mjs out.png --at 40,52 --hour 18 --wait 20 [--dpr 2] [--win map]` |
 | Perf avant/après | `node tools/pw/perf.mjs --base origin/main --at 40,52 --passes 2` |
 | Imports réels + tests + partie dans Chromium | `node tools/pw/browser.mjs` |
+| Passage d'une version à la suivante dans WebKit (moteur de l'iPhone), vrai service worker | `/usr/bin/python3.12 tools/wk/upgrade.py --sw --maxage 0 /tmp/ancien:title:45 .:title:60 .:title:40` (`--fail motif=N` : réseau instable) |
 | Habits, sacs, outils qui se traversent, là où ça se voit | `node tools/pw/clip.mjs --where [--pose 'idle\|walk\|sit'] [--only robe] [--seams --root /tmp/base]` (`--all` : cachées aussi) |
 | Monde complet N jours | `node scripts/soak.mjs 7 100` (CI : job `soak`) |
 | Poids de la sauvegarde | `node tools/savesize.mjs 7 10` |
@@ -63,7 +64,11 @@ changent avec la graine (les outils prennent `--seed N`, 7 par défaut) : `node 
 - Navigateur : servir par `page.route` (serveur http en arrière-plan bloqué) ; cliquer par `evaluate(el.click())` ; prédicats
   `waitForFunction` synchrones ; un seul navigateur à la fois ; test.html dans un contexte neuf (jamais après index.html).
 - Perf swiftshader : ±10 % entre deux passes de la même version → 2 passes au moins, contre une base ; rien ne remplace l'iPhone.
-- Après une fusion sur main, l'iPhone garde l'ancien code ~10 min (cache Pages) : fermer et rouvrir deux fois.
+- Mise en ligne : le jeu installé reste ENTIER sur sa version (sw.js sert le jeu depuis le cache de sa version, jamais un fichier du
+  réseau mêlé aux siens) ; la nouvelle s'installe à côté, puis le titre se recharge seul dessus. Avant la v21.25.1, une requête ratée
+  glissait un module de l'ancienne version dans la nouvelle page : titre affiché, muet, boutons morts (liens cassés, rien à l'écran).
+- Un titre qui ne s'arme pas le dit (boot.js : étape, panne, « Réessayer », « Réparer »). Rien d'autre ne teste WebKit ni le service
+  worker : avant une fusion, `tools/wk/upgrade.py` depuis un arbre de la version en ligne (`git worktree add /tmp/ancien origin/main`).
 
 ## Façon de travailler (règles de l'user)
 
