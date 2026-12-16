@@ -5,6 +5,7 @@
 import { getNpc, setNpc } from './state.js';
 import { discLevel, gainXp, D } from './disciplines.js';
 import { featCount } from './feats.js';
+import { jobFx } from './knack_jobs.js';
 
 const P = (k, fr, form, fx, tox, does) => Object.freeze({ k, fr, form, fx, tox, does });
 export const PLANTS = Object.freeze([P('sage', 'Sauge', 'Baume', 'heal', 6, 'referme les plaies'), P('nightshade', 'Belladone', 'Venin', 'venom', 22, 'enduit la lame : coups heureux plus fréquents'),
@@ -38,7 +39,7 @@ export function prepPower(p, m, o, L = 1) {
   const pl = PLANTS[p], mn = MINERALS[m], org = ORGANS[o];
   return { pow: Math.round((ALCH.base + p) * mn.pow * (org.k === 'heart' ? 1.5 : 1) * (1 + L / 200)), tox: org.k === 'gall' ? 0 : Math.round(pl.tox * mn.tox), dur: Math.round(ALCH.dur * mn.dur * (org.k === 'feather' ? 1.25 : 1)) };
 }
-export const brewChance = (s, i) => Math.min(ALCH.cap, ALCH.chance + discLevel(s, i, D.REMEDES));
+export const brewChance = (s, i) => Math.max(5, Math.min(ALCH.cap, ALCH.chance + discLevel(s, i, D.REMEDES) + jobFx(s, i, 'mortar', 'brew'))); // la main de l'alchimiste (knack_jobs.js)
 
 // Fiche d'un objet d'alchimie pour le Sac (inventory.itemInfo) : préparation ou ingrédient nouveau ; null sinon.
 export function alchInfo(key) {

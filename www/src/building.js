@@ -2,7 +2,7 @@
 import { TRAPS } from './data_world.js';
 import { RECIPES } from './data_gear.js';
 import { getNpc, setNpc, nextItemUid } from './state.js';
-import { getCell, setCell } from './grid.js';
+import { getCell, setCell } from './grid.js'; import { jobFx } from './knack_jobs.js';
 
 const MOD = {
   wall_wood: { hp: 120, dt: 4, burn: true, block: true, cover: 2 }, wall_stone: { hp: 300, dt: 10, burn: false, block: true, cover: 2 },
@@ -78,8 +78,9 @@ function triggerTraps(s, victimIdx) {
     if (st.kind !== 'trap' || !st.armed || st.x !== n.gridX || st.y !== n.gridY || st.owner === victimIdx) continue;
     const tr = TRAPS.find((t) => t.key === st.trap);
     st.armed = false;
-    setNpc(s, victimIdx, { hp: Math.max(0, n.hp - tr.dmg), injuryFlags: tr.cripple ? n.injuryFlags | 32 : n.injuryFlags });
-    s.events.push({ t: 'trap', trap: st.trap, idx: victimIdx, tick: s.tick });
+    const dmg = Math.round(tr.dmg * (100 + (st.owner >= 0 ? jobFx(s, st.owner, 'trap', 'dmg') : 0)) / 100); // piège bien ou mal tendu (knack_jobs.js)
+    setNpc(s, victimIdx, { hp: Math.max(0, n.hp - dmg), injuryFlags: tr.cripple ? n.injuryFlags | 32 : n.injuryFlags });
+    s.events.push({ t: 'trap', trap: st.trap, idx: victimIdx, by: st.owner ?? -1, tick: s.tick });
     return tr;
   }
   return null;

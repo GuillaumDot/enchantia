@@ -3,7 +3,7 @@
 // gêné par un ennemi collé à lui, pas plus chers en montée et dans la neige. Trois gestes : Pousser (contre un mur, un arbre, dans le feu,
 // sur un autre combattant), Parade (jusqu'à son prochain tour, meilleure adossé à un abri), Pierre (ramassée sur un sol caillouteux).
 // État transitoire dans s.combat.env = { guard, stun } par emplacement de la bulle. Appelé par combat.js (preview / exec / endTurn).
-import { MATH_CAPS } from './data_world.js';
+import { MATH_CAPS } from './data_world.js'; import { knackFx } from './knack.js';
 import { getNpc, setNpc } from './state.js';
 import { getCell, getCover } from './grid.js';
 import { foes } from './relations.js';
@@ -122,7 +122,7 @@ export function envPreview(s, idx, act, apLeft, res) {
   const dist = cheb(a, d), big = (d.bitFlags & FL.BEAST && (d.stage | 0) >= 2) || (s.ext[t] && s.ext[t].boss);
   if (act.kind === 'shove') {
     res.ap = ENV.shoveAp; res.reason = reach(s, a, d, { ammo: null }); if (res.reason) return res;
-    res.hit = clamp(10, 90, Math.round(55 + (a.bodyFitness - d.bodyFitness) / 5 + (a.level - d.level) * 2 - (guarding(s, t) ? 15 : 0) + (staggered(s, t) ? 15 : 0) - (big ? 30 : 0)));
+    res.hit = clamp(10, 90, Math.round(55 + (a.bodyFitness - d.bodyFitness) / 5 + (a.level - d.level) * 2 - (guarding(s, t) ? 15 : 0) + (staggered(s, t) ? 15 : 0) - (big ? 30 : 0) + knackFx(s, idx, 'fists', 'acc'))); // bousculer : la main nue d'un novice ou d'un génie (knack.js)
     const to = shoveInto(s, a, d, t); res.into = to.into; res.min = to.into === 'fire' ? 10 : to.into === 'wall' ? 6 : to.into === 'body' ? 3 : 0; res.max = to.into === 'fire' ? 17 : to.into === 'wall' ? 11 : to.into === 'body' ? 5 : 0;
     res.notes.push({ fire: 'Dans le feu : brûlure', water: 'Vers l\'eau : déséquilibré', wall: 'Contre l\'obstacle : choc', body: 'Sur un autre combattant' }[to.into] || 'Recule d\'une case');
   } else {
@@ -130,7 +130,7 @@ export function envPreview(s, idx, act, apLeft, res) {
     if (dist > ENV.throwR) { res.reason = 'range'; return res; }
     if (!sight(s, a.gridX, a.gridY, d.gridX, d.gridY, T).clear) { res.reason = 'sight'; return res; }
     if (!stoneAt(s, idx, a)) { res.reason = 'stone'; return res; }
-    res.hit = clamp(C.ACC_MIN, 90, Math.round(62 + a.level - dist * 4 - envMods(s, idx, a, t, d, { ammo: 'stone' }, res)));
+    res.hit = clamp(C.ACC_MIN, 90, Math.round(62 + a.level - dist * 4 - envMods(s, idx, a, t, d, { ammo: 'stone' }, res) + knackFx(s, idx, 'throw', 'acc'))); // rang au lancer (knack.js)
     res.min = 4; res.max = 8 + (a.bodyFitness > 150 ? 2 : 0);
   }
   res.ok = apLeft >= res.ap; if (!res.ok) res.reason = 'ap';

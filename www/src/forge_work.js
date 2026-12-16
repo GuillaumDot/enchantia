@@ -3,7 +3,7 @@
 // forgeron (discipline Forge) borne ce qu'il sait fondre et monter, et fait la qualité ; l'objet sort poinçonné à son nom et au jour.
 import { WEAPON_MATRIX } from './data_gear.js';
 import { craftGear } from './crafting.js';
-import { discLevel, D } from './disciplines.js';
+import { discLevel, D } from './disciplines.js'; import { jobFx } from './knack_jobs.js';
 import { partKind, partNeed, partCost, partMods, partsOf, PROFILES, GUARDS, COATS } from './forge_parts.js';
 
 // Alliages : ce qu'un lingot demande au bas-fourneau, et le niveau de Forge pour le réussir.
@@ -23,9 +23,10 @@ export function smelt(s, i, mat) {
   if (discLevel(s, i, D.FORGE) < A.lvl) return { ok: false, reason: 'level', lvl: A.lvl };
   if (rows(e.inv, A.inp).some((r) => !r.ok)) return { ok: false, reason: 'materials' };
   for (const k in A.inp) e.inv[k] -= A.inp[k];
-  e.inv[A.ingot] = (e.inv[A.ingot] | 0) + 1;
-  s.events.push({ t: 'crafted', idx: i, out: A.ingot, cat: 'material', n: 1, tick: s.tick });
-  return { ok: true, out: A.ingot };
+  if (s.rng() * 100 < jobFx(s, i, 'smelt', 'botch')) { s.events.push({ t: 'crafted', idx: i, out: A.ingot, cat: 'material', n: 0, tick: s.tick }); return { ok: false, reason: 'botched' }; } // fonte ratée : le métal est perdu, la main apprend quand même
+  const n = 1 + (s.rng() * 100 < jobFx(s, i, 'smelt', 'more') ? 1 : 0); e.inv[A.ingot] = (e.inv[A.ingot] | 0) + n; // le fondeur doué tire un lingot de plus (knack_jobs.js)
+  s.events.push({ t: 'crafted', idx: i, out: A.ingot, cat: 'material', n, tick: s.tick });
+  return { ok: true, out: A.ingot, n };
 }
 
 // Peut-on fondre cet alliage maintenant ? { ok, lvl, rows }
@@ -41,7 +42,7 @@ export function forgePlan(s, i, key, code = 0) {
   const cost = { ...craftGear.cost(key) }, extra = partCost(code); for (const k in extra) cost[k] = (cost[k] | 0) + extra[k];
   const need = partNeed(key, code), A = ALLOYS[w.mat], L = discLevel(s, i, D.FORGE), R = discLevel(s, i, D.REMEDES), r = rows(e.inv, cost), m = partMods(key, code);
   const lvl = Math.max(need.forge, A ? A.lvl : 1), why = L < lvl ? 'level' : R < need.remedes ? 'remedes' : r.some((x) => !x.ok) ? 'materials' : '';
-  const q0 = Math.min(100, 30 + (L >> 1) + (e.perks.includes('forgemaster') ? 15 : 0));
+  const q0 = Math.max(1, Math.min(100, 30 + (L >> 1) + (e.perks.includes('forgemaster') ? 15 : 0) + jobFx(s, i, 'hammer', 'q'))); // rang au marteau (knack.js)
   return { ok: !why, why, key, code, cost, rows: r, lvl, remedes: need.remedes, have: L, mods: m, q: [q0, Math.min(100, q0 + 14)],
     stats: { dmg: Math.round(w.dmg * (1 + m.dmg)), acc: w.acc + m.acc, pen: Math.round((w.pen + m.pen) * 100), crit: Math.round(m.crit * 100), dr: Math.round(m.dr * 100), ap: w.ap, range: w.range } };
 }

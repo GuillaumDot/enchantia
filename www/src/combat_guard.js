@@ -5,6 +5,7 @@ import { getNpc } from './state.js';
 import { deriveNpcLook } from './npc_look.js';
 import { bodyOf } from './combat_body.js';
 import { arcOf } from './combat_react.js';
+import { knackFx } from './knack.js';
 
 // Casques [seuil, réduction] — mêmes valeurs que le catalogue du sac (inventory.js, clés helm_*).
 export const HELM_GUARD = { hood: [1, 0.02], cap: [1, 0.03], skullcap: [3, 0.05], nasal: [4, 0.08], kettle: [5, 0.1], horned: [6, 0.12] };
@@ -27,7 +28,7 @@ export function blockChance(s, actorIdx, targetIdx, crit = false) {
   const gd = guardOf(s, targetIdx); if (!gd.shield) return 0;
   const t = getNpc(s, targetIdx, N); if (!bodyOf(s, targetIdx, t, BO).shield || arcOf(s, getNpc(s, actorIdx, NA), t, targetIdx) === 2) return 0;
   const e = s.ext[actorIdx], w = WEAPON_MATRIX[(e && e.gear && e.gear.weapon) || 'fists'] || WEAPON_MATRIX.fists;
-  return clamp(0, 60, gd.shield.block + (w.range > 1 ? 10 : 0) - (crit ? 15 : 0));
+  return clamp(0, 60, gd.shield.block + (w.range > 1 ? 10 : 0) - (crit ? 15 : 0) + knackFx(s, targetIdx, 'shield', 'block')); // rang au bouclier (knack.js)
 }
 
 // Appelé par combat.execAction sur chaque coup au but : retourne les dégâts après bouclier puis casque (0 = paré).

@@ -9,6 +9,7 @@ import { evolveSpell } from './progression.js';
 import { discLevel, D } from './disciplines.js';
 import { feat, featCount } from './feats.js';
 import { foes } from './relations.js';
+import { jobFx } from './knack_jobs.js';
 
 const FL = MATH_CAPS.FLAGS, N = {}, O = {};
 const C = (fr, lvl, need, does) => Object.freeze({ fr, lvl, need, does });
@@ -31,8 +32,8 @@ const cheb = (a, b) => Math.max(Math.abs(a.gridX - b.gridX), Math.abs(a.gridY - 
 export const riteOf = (s, i, elem) => (s.ext[i] && s.ext[i].spells && s.ext[i].spells['circle_' + elem]) || { stage: 0, xp: 0 };
 export const riteName = (elem, sp) => (sp && sp.nm ? NAMES[elem][(sp.nm - 1) & 3] : '');
 // Risque de contrecoup (%) : 45 au départ, −1 tous les 2 niveaux de Cercle, −5 par stade du rituel, jamais sous 5.
-export const backlash = (s, i, elem) => Math.max(RITE.floor, RITE.risk - (discLevel(s, i, D.CERCLE) >> 1) - RITE.perStage * riteOf(s, i, elem).stage);
-export const ritePower = (s, i, elem) => Math.round(RITE.base * (1 + discLevel(s, i, D.CERCLE) / 100) * (1 + 0.25 * riteOf(s, i, elem).stage));
+export const backlash = (s, i, elem) => Math.max(RITE.floor, RITE.risk - (discLevel(s, i, D.CERCLE) >> 1) - RITE.perStage * riteOf(s, i, elem).stage + jobFx(s, i, 'rite', 'risk')); // main sûre ou tremblante (knack_jobs.js)
+export const ritePower = (s, i, elem) => Math.round(RITE.base * (1 + discLevel(s, i, D.CERCLE) / 100) * (1 + 0.25 * riteOf(s, i, elem).stage) * (1 + jobFx(s, i, 'rite', 'pow') / 100));
 
 // Ce qu'il faut pour tracer : { ok, why: 'level' | 'materials' | 'ap' | '', lvl, rows, risk, power }
 export function ritePlan(s, i, elem) {
