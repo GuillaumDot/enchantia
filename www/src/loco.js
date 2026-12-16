@@ -39,7 +39,8 @@ export function stepLocomotion(mesh, tx, tz, dt, hmap) {
   if (so) { if (so.tx === undefined) { so.tx = tx; so.tz = tz; } if (so.tx !== tx || so.tz !== tz) u.spot = null; else { tx = so.x; tz = so.z; } }
   if (u.off) { tx += u.off[0]; tz += u.off[1]; } // contre la paroi qu'il grimpe, ou sur le faîte (climb_fx.js)
   const B = hmap && hmap.bumps, blim = !B || u.off || u.lift ? 99 : u.agile ? BUMP.mantle : BUMP.step; u.gh = hmap; // bosses franchies sans détour (bumps.js) ; u.gh : le sol pour les pieds (foot_plant.js)
-  if (blim < 99) { const c = mv.cs || (mv.cs = [0, 0, NaN, NaN]); if (c[2] !== tx || c[3] !== tz) { clearSpot(B, tx, tz, p.x, p.z, blim, BUMP.clear, c); c[2] = tx; c[3] = tz; } tx = c[0]; tz = c[1]; } // pas debout dans un rocher
+  const hlim = u.spot ? BUMP.hard : blim; // qui vient au contact d'un objet exprès (u.spot : pousser, s'adosser) s'en approche ; les autres contournent ses boîtes dures
+  if (blim < 99) { const c = mv.cs || (mv.cs = [0, 0, NaN, NaN]); if (c[2] !== tx || c[3] !== tz) { clearSpot(B, tx, tz, p.x, p.z, hlim, BUMP.clear, c); c[2] = tx; c[3] = tz; } tx = c[0]; tz = c[1]; } // pas debout dans un rocher ni dans une caisse
   if (mv.lx || mv.lz) { p.x -= mv.lx; p.z -= mv.lz; mv.lx = mv.lz = 0; } // fente du coup (fight_fx.js) : ôtée avant le pas, remise après
   let dx = tx - p.x, dz = tz - p.z, dist = Math.hypot(dx, dz);
   if (!(dist <= SNAP)) { p.x = tx; p.z = tz; mv.vx = mv.vz = 0; dist = 0; dx = dz = 0; } // apparition / téléportation (ou position NaN)
@@ -54,7 +55,7 @@ export function stepLocomotion(mesh, tx, tz, dt, hmap) {
   const G = u.gait || GAIT0, vmax = (u.push > 0 ? 6 : u.vmax || mv.cv || LOCO.vNpc) + Math.max(0, dist - 3.2) * 1.5; // rattrapage seulement si la simulation a pris > 1,5 case d’avance
   const want0 = dist > 1e-3 && !u.lock ? Math.min(vmax, Math.sqrt(2 * G.dec * dist)) : 0; // freinage pour s'arrêter pile sur la case ; u.lock : il se relève d'abord (anim_flow.js)
   const sp0 = Math.hypot(mv.vx, mv.vz); if (!Number.isFinite(mv.hd)) mv.hd = sp0 > 0.05 ? Math.atan2(mv.vx, mv.vz) : mesh.rotation.y;
-  const ht = dist > 1e-3 ? (blim < 99 && dist > 0.3 ? steerBy(B, p.x, p.z, tx, tz, Math.atan2(dx, dz), blim, mv) : Math.atan2(dx, dz)) : mv.hd, da = wrap(ht - mv.hd), tr = (direct ? 99 : turnRate(G, sp0) * (u.fight ? 2 : 1)) * dt; mv.ah = ht; // cap voulu (la tête le devance : npc_life.npcPost)
+  const ht = dist > 1e-3 ? (blim < 99 && dist > 0.3 ? steerBy(B, p.x, p.z, tx, tz, Math.atan2(dx, dz), hlim, mv) : Math.atan2(dx, dz)) : mv.hd, da = wrap(ht - mv.hd), tr = (direct ? 99 : turnRate(G, sp0) * (u.fight ? 2 : 1)) * dt; mv.ah = ht; // cap voulu (la tête le devance : npc_life.npcPost)
   mv.hd = wrap(mv.hd + (da > tr ? tr : da < -tr ? -tr : da)); // le cap tourne à sa vitesse : un arc en marche, un pivot à l'arrêt
   const ck = direct ? 1 : cornerK(wrap(ht - mv.hd)), want = want0 * (sp0 < 0.6 ? ck * ck * ck : ck) * (mv.bu ? 0.4 : 1), lim = (u.push > 0 ? 40 : want > sp0 ? G.acc : G.dec) * dt; // il ralentit avant un virage serré ; à l'arrêt il pivote d'abord, puis part
   const sp1 = want > sp0 ? Math.min(want, sp0 + lim) : Math.max(want, sp0 - lim);

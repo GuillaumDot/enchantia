@@ -47,6 +47,7 @@ MODULES.push('lock_mech', 'lockgame', 'pick_job', 'pick_halt', 'ui_pick_draw', '
 MODULES.push('combo', 'combo_ai', 'clips_combo', 'hit_mark'); // combat enchaîné
 MODULES.push('bearing', 'gest_vary', 'clips_vary', 'clips_trade', 'gest_trade'); // gestes variés
 MODULES.push('grip', 'gfx_grip', 'gfx_grip_tools', 'arm_parts', 'arm_heft', 'gfx_grip_heft', 'clips_draw', 'gfx_reach'); // prises en main
+MODULES.push('foot', 'foot_data', 'foot_bumps'); // emprise des objets
 const ASSETS = ['./', './index.html', './ui.css', './manifest.json', './icon-192.png', './icon-512.png', './privacy.html', './credits.html', './vendor/three.module.min.js', './vendor/GLTFLoader.js', './vendor/SkeletonUtils.js', './ui_inv.css', './ui_win.css', './ui_fight.css',
   ...MODULES.map((m) => `./src/${m}.js`)];
 ASSETS.push('./ui_prog.css', ...['disciplines', 'weapon_life', 'forge_parts', 'mastery', 'physique', 'feats', 'masters', 'taming', 'squad_bonds', 'practice', 'forge_work', 'alchemy', 'circle', 'ui_disc', 'ui_forge', 'ui_alchemy', 'progress_fx'].map((m) => `./src/${m}.js`)); // progression, forge, domptage, escouade

@@ -14,6 +14,8 @@ import { bridgeTick } from './gfx_bridge.js';
 import { dressGate } from './gfx_gate.js';
 import { footOf } from './gfx_found.js';
 import { boardAt } from './board_spot.js';
+import { footBumps } from './foot_bumps.js';
+import { bumpReg, bumpReset } from './bumps.js';
 
 const C = 2;
 const HOUSES = ['house_z1_01', 'house_z1_02', 'house_z1_03'];
@@ -38,11 +40,12 @@ const STYLE = { // architecture par région : [modèles de maison, échelle de b
 };
 let curT = null, cur = null, lotId = 0; // lotId : pièce visitable du bâtiment en cours de pose (interiors.js) -> masqué quand on y entre
 function put(spawn, ctx, key, x, y, rot, sx = 1, sz = sx, pi = -1) { // pi : rang de l'objet déplaçable (movables.js), suivi par gfx_heft
-  if (curT && (BATCH.test(key) || (lotId && HOUSE.test(key)))) { (cur.batch[key] || (cur.batch[key] = [])).push({ x, y, rot, sx, sz, lot: lotId, pi, h: heightAt(ctx.grid, x, y) }); return null; } // maisons : 2 draw calls par modèle et par bourg, plus 2 par maison
+  const fb = curT && footBumps(ctx.bumps || (ctx.bumps = ctx.hmap.bumps = bumpReg()), key, x * C, y * C, rot, sx, sz, pi >= 0 ? curT.id * 1024 + pi : -1, curT.id) && pi >= 0 ? [key, rot, sx, sz, curT.id] : null; // ses pleins, boîtes dures que les corps contournent (foot_bumps.js) ; fb : elles le suivent quand on le déplace (gfx_heft)
+  if (curT && (BATCH.test(key) || (lotId && HOUSE.test(key)))) { (cur.batch[key] || (cur.batch[key] = [])).push({ x, y, rot, sx, sz, lot: lotId, pi, h: heightAt(ctx.grid, x, y), fb }); return null; } // maisons : 2 draw calls par modèle et par bourg, plus 2 par maison
   const a = spawn(ctx, key, x * C, y * C, rot); if (!a) return null;
   a.position.y = heightAt(ctx.grid, x, y); if (sx !== 1 || sz !== 1) a.scale.set(sx, 1, sz); // chaque pièce à l'altitude de son replat (relief.js)
   if (cur) cur.solo.push({ key, a, x, y, rot, sx, sz }); // fondations posées au chargement du modèle (found.js)
-  a.userData.town = 1; if (pi >= 0 && cur) cur.mv.set(pi, { a, parts: null, p: { x, y } }); if (SMALL.test(key)) a.userData.vr = 22; else if (lotId) a.userData.lot = lotId; // petits décors : visibles de plus près (draw calls)
+  a.userData.town = 1; if (pi >= 0 && cur) cur.mv.set(pi, { a, parts: null, p: { x, y }, fb }); if (SMALL.test(key)) a.userData.vr = 22; else if (lotId) a.userData.lot = lotId; // petits décors : visibles de plus près (draw calls)
   if (cur) { cur.pieces.push(a); const an = FIRE_ANCHORS[key]; if (an && ctx.fireFx) ctx.fireFx.sp.push({ a, an }); } // torches, braseros, feux : flammes (gfx_fire)
   return a;
 }
@@ -101,7 +104,7 @@ function buildTown(ctx, t) {
 }
 
 function dropTown(ctx, rec) { // bourg trop loin : objets retirés de la scène, des décors suivis et des feux (géométries partagées conservées)
-  rec.dead = true; ctx.townObjs.delete(rec.t.id);
+  rec.dead = true; ctx.townObjs.delete(rec.t.id); bumpReset.town(ctx.bumps, rec.t.id); // ses boîtes dures partent avec lui
   const gone = new Set(rec.pieces);
   for (const a of rec.pieces) { ctx.scene.remove(a); for (const r of a.userData.roofs || []) r.material.dispose(); }
   for (const g of rec.groups) { ctx.scene.remove(g); for (const im of g.children) im.dispose(); }
