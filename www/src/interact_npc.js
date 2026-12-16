@@ -25,6 +25,7 @@ import { talkWho, talkWhy, talkPast, talkGreet } from './npc_talk.js';
 import { talkNews } from './npc_news.js';
 import { hear } from './npc_meet.js';
 import { cartChoices, cartChoose } from './cart_jobs.js';
+import { newsChoices, newsChoose } from './interact_news.js';
 
 const FL = MATH_CAPS.FLAGS, N = {}, P = {};
 export const NAMES = FIRST[0].flatMap((m, k) => [m, FIRST[1][k]]); // homme, femme en alternance (npc_names.js : 64 prénoms chacun)
@@ -58,6 +59,7 @@ export function npcChoices(s, i, mode = 'root') {
   const so = socialChoices(s, i, mode); if (so.only) return so.list; // interpellation, foyer (interact_social.js)
   const wr = writeChoices(s, i, mode); if (wr.only) return wr.list; // écrits, lettres, cartes (interact_write.js)
   const cj = cartChoices(s, i, mode); if (cj.only) return cj.list; // roulier : pousser, chargement, braquer ; nouvelle d'un attelage en peine (cart_jobs.js)
+  const nw = newsChoices(s, i, mode); if (nw.only) return nw.list; // nouvelles : en apporter, raconter ses hauts faits, ce qu'on dit de soi (interact_news.js)
   const n = getNpc(s, i, N), r = roleOf(s, i), p = getNpc(s, s.playerIdx, P), e = ext(s, i), out = [], me = ext(s, s.playerIdx);
   if (mode === 'trade') {
     const inv = shop(s, i);
@@ -71,7 +73,7 @@ export function npcChoices(s, i, mode = 'root') {
   if (mode === 'quest') return [{ k: 'accept', label: 'J\'accepte.' }, { k: 'back', label: 'Pas maintenant.' }];
   if (mode === 'rent') return TOOLS.map((t) => (leaseOf(s, s.playerIdx, t) === i ? { k: 'unrent:' + t, label: `Rendre : ${itemName(t)}` } // location d'outils (owner.js)
     : { k: 'rent:' + t, label: `Louer : ${itemName(t)} (${RENT.fee} c par jour)`, off: leaseOf(s, s.playerIdx, t) >= 0 })).concat({ k: 'back', label: 'Rien de plus.' });
-  out.push({ k: 'news', label: 'Quelles nouvelles ?' }, { k: 'who', label: 'Qui es-tu ?' }, { k: 'why', label: 'Qu\'est-ce qui t\'occupe ?' }, ...cj.list);
+  out.push({ k: 'news', label: 'Quelles nouvelles ?' }, ...nw.list, { k: 'who', label: 'Qui es-tu ?' }, { k: 'why', label: 'Qu\'est-ce qui t\'occupe ?' }, ...cj.list);
   if (npcChoose.doing && npcChoose.doing(s, i)) out.push({ k: 'doing', label: 'Que fais-tu en ce moment ?' }); // son geste du moment (mind.js)
   if (r === 'child') return out.concat({ k: 'bye', label: 'Au revoir.' });
   out.push({ k: 'past', label: 'Parle-moi du pays.' });
@@ -124,6 +126,7 @@ export function npcChoose(s, i, k) {
   const rl = realmChoose(s, i, k); if (rl) return rl;
   const wr = writeChoose(s, i, k); if (wr) return wr;
   const wa = wardChoose(s, i, k); if (wa) return wa;
+  const nw = newsChoose(s, i, k); if (nw) return nw;
   if (k === 'bye') return { text: '', close: true };
   if (k === 'back') return { text: 'Autre chose ?', mode: 'root' };
   if (k === 'trade') { shop(s, i); return { text: r === 'smith' ? 'Regarde, c\'est du bon fer.' : 'Voilà ce que j\'ai. Les prix sont honnêtes.', mode: 'trade' }; }

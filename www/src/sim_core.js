@@ -49,6 +49,7 @@ import { stepLight } from './light.js';
 import { stepLocks } from './locks.js';
 import { stepBurglary } from './burglary.js';
 import { stepWardDay } from './ward.js';
+import { installNews, stepNews, stepNewsDay } from './news.js'; // nouvelles portées par de vrais gens, lettres, Gazette, signalements (news.js)
 
 const FL = MATH_CAPS.FLAGS, N = {};
 export const SIM = Object.freeze({ TICK_S: 0.1, TICKS_PER_MIN: 10, TICKS_PER_DAY: 14400, NPC_MAX: 600, SAVE_MAX: 90000 });
@@ -85,6 +86,7 @@ export function installSim(s) {
   namesOf(s); // prénoms uniques par bourg, avant le premier dialogue (npc_names.js)
   installMind(s); // buts, plans et quêtes des habitants (mind.js)
   installWard(s); // le guet : quarts, chemin de ronde, herses closes la nuit (ward_watch.js)
+  installNews(s); // ce qui arrive naît en un lieu et ne voyage qu'avec quelqu'un (news.js)
   s.simOn = true;
   return s;
 }
@@ -92,7 +94,7 @@ export function installSim(s) {
 // Passage à un nouveau jour (minuit, ou nuit dormie au feu de camp) : écologie, péremption, âges, fiefs, lieux, démographie, crises.
 export function simDay(s) {
   stepDayEcology(s); stepSpoilage(s); stepAging(s); stepDomains(s); stepLocations(s); stepDemography(s);
-  stepEvents(s); stepCoinValve(s); stepCorpseCleanup(s); stepChildrenGrowth(s); useEnv.regrow(s); stepBondsDay(s); stepSocietyDay(s); populateHerds.breed(s);
+  stepEvents(s); stepCoinValve(s); stepCorpseCleanup(s); stepChildrenGrowth(s); useEnv.regrow(s); stepBondsDay(s); stepSocietyDay(s); stepNewsDay(s); populateHerds.breed(s);
   healBodies(s); stepWoundsDay(s); featDay(s); stepGroundDay(s); stepWardDay(s); // os ressoudés (combat_body.js) ; exploits du jour (feats.js) ; ce qui traîne au sol se gâte ou s'efface (ground.js)
   stepOutfitDay(s); // loyers des outils loués, outils et tenues rachetés au bourg (outfit.js, owner.js)
   return s.day;
@@ -106,7 +108,7 @@ export function simTick(s) {
   if (clk === 2) simDay(s);
   if (clk && s.minute % 10 === 0) stepAmbientLife(s, 10);
   stepNeeds.clock(s, clk); stepVitals(s, clk); // besoins des habitants (needs.js) ; loi du corps pour tous, héros compris (body.js, rest.js)
-  stepSociety(s, clk); stepWorld(s, clk); stepRealm(s, clk); stepHaul(s, clk); stepCauses(s, clk); stepWritings(s, clk); stepReactions(s); stepEcoHunt(s); stepMind(s, clk); stepNpcRoutines(s); stepMeet(s); stepCompanions(s); stepWard(s); stepLight(s); stepLocks(s); stepBurglary(s, raiseAlarm); // réactions au danger, chasse et fuite des bêtes, buts des habitants (mind.js), routines PNJ, rencontres (npc_meet.js), compagnons, guet (rondes, alertes), lumières de la nuit, serrures, cambriolages
+  stepSociety(s, clk); stepWorld(s, clk); stepRealm(s, clk); stepHaul(s, clk); stepCauses(s, clk); stepWritings(s, clk); stepReactions(s); stepEcoHunt(s); stepMind(s, clk); stepNpcRoutines(s); stepMeet(s); stepCompanions(s); stepWard(s); stepLight(s); stepLocks(s); stepBurglary(s, raiseAlarm); stepNews(s, clk); // réactions au danger, chasse et fuite des bêtes, buts des habitants (mind.js), routines PNJ, rencontres (npc_meet.js), compagnons, guet (rondes, alertes), lumières de la nuit, serrures, cambriolages
   stepClimbWorld(s); // ceux qui grimpent, ceux qui volent, et les PNJ qui décident de le faire (climb_ai.js)
   stepWounds(s, clk); // sang qui coule, regards sur le héros (wound_life.js, wound_seen.js)
   stepGhosts(s, clk); stepProwl(s, clk); // les morts sans sépulture apparaissent la nuit près du héros ; les meurtriers tuent loin de lui (ghosts.js, ghost_hunt.js)

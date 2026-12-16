@@ -10,6 +10,7 @@ import { featTick } from './gfx_feat.js';
 import { FIRE_ANCHORS } from './gfx_fire.js';
 import { roomAt, GATES } from './interiors.js';
 import { heightAt, reliefCell } from './relief.js';
+import { boardAt } from './board_spot.js';
 
 const C = 2, DECK_TOP = 0.36, BW = 2.05, R = {}; // dessus du tablier de bridge_wood au-dessus de sa base, largeur du modèle (m)
 const HOUSES = ['house_z1_01', 'house_z1_02', 'house_z1_03'];
@@ -84,6 +85,7 @@ function buildTown(ctx, t) {
   } else for (const l of t.lots) { lotId = (roomAt(l.x, l.y) || cur).id | 0; put(spawn, ctx, l.key, l.x, l.y, l.rot, l.sx, l.sx); } // lieu de regroupement (settle_sites.js)
   lotId = 0;
   t.props.forEach((p, i) => put(spawn, ctx, p.k, p.x, p.y, p.rot, p.sx || 1, p.sx && !BATCH.test(p.k) ? p.sx : 1, i));
+  const bd = boardAt(t.id); if (bd) put(spawn, ctx, 'notice_board', bd.x, bd.y, bd.rot); // panneau d'affichage de la place (boards.js), hors t.props : les rangs des objets déplaçables ne bougent pas
   curT = cur = null;
   for (const k in rec.batch) ctx.townLoad(k).then((root) => root && !rec.dead && batch(ctx, rec, k, root));
 }

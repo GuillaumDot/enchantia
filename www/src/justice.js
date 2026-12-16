@@ -11,6 +11,8 @@ import { passTime } from './rest.js';
 import { enterCombat } from './combat.js';
 import { provoke } from './relations.js';
 import { soc, known, addRepute, reputeOf, placeAt, placeById, placeName } from './repute.js';
+import { recognize } from './wanted.js';
+export { stepManhunt } from './manhunt.js'; // la chasse à l'homme suit les signalements (manhunt.js)
 
 const FL = MATH_CAPS.FLAGS, N = {}, P = {}, G = {};
 export const LAW = Object.freeze({ see: 6, cool: 300, lose: 10, jail: [0, 1, 2, 6], forget: [0, 3, 10, 0], dig: 3, strong: 120, hunt: 60, posse: 2 });
@@ -71,7 +73,7 @@ export function stepJustice(s, guards) {
   if (B && B[3] >= s.day && !B[0]) { B[0] = 1; B[1] += 10; B[2] = s.day; } // chassé du bourg et revenu avant l'heure
   if ((S.halt | 0) > s.tick) return null;
   for (const i of guards) {
-    const tn = (s.ext[i] || {}).town, d = tn !== undefined ? duesOf(s, tn) : null; if (!d || (!d.lvl && !d.sus)) continue;
+    const tn = (s.ext[i] || {}).town, d = tn !== undefined ? duesOf(s, tn) : null; if (!d || (!d.lvl && !d.sus) || (d.lvl && !recognize(s, i, tn))) continue; // il faut le reconnaître (wanted.js)
     if (d.lvl === 1 && !d.sus && reputeOf(s, 'g').e >= 40) { clear(s, tn, false); continue; } // la garde ferme les yeux pour un ami
     for (const g of guards) { const x = s.ext[g]; if (s.react) delete s.react[g]; if (x && x.hunt) { delete x.hunt; delete x.feud; } } // la traque s'arrête là : on lui laisse une chance de se rendre
     s.arrest = { by: i, tn, lvl: d.lvl, fine: d.fine, t: s.tick };
@@ -198,19 +200,4 @@ export function stepJusticeDay(s) {
   return hot;
 }
 
-// Chaque heure : tête mise à prix assez cher -> des gardes du bourg lésé prennent la piste et surgissent à portée de vue (annoncés par threat.js).
-export function stepManhunt(s) {
-  const S = soc(s), p = getNpc(s, s.playerIdx, P);
-  if (S.jail || s.combat || p.bountyOrDebt < LAW.hunt || wantedLevel(s) < 3 || (S.hunt | 0) === s.day) return 0;
-  let tn = -1; for (const k in S.law) if (S.law[k][0] >= 3 && S.law[k][1] > 0) { tn = +k; break; }
-  const t = placeById(tn); if (!t) return 0;
-  const ang = Math.atan2(t.y - p.gridY, t.x - p.gridX); let k = 0;
-  for (let i = 0; i < s.npcCount && k < LAW.posse; i++) {
-    const n = getNpc(s, i, N), e = s.ext[i];
-    if (!e || e.town !== tn || !isGuard(s, i, n) || !(n.bitFlags & FL.ALIVE) || n.bitFlags & FL.COMBAT || cheb(n, p.gridX, p.gridY) < 20) continue;
-    const c = freeNear(s, Math.round(p.gridX + Math.cos(ang + k * 0.5) * 15), Math.round(p.gridY + Math.sin(ang + k * 0.5) * 15));
-    setNpc(s, i, { gridX: c[0], gridY: c[1], bitFlags: n.bitFlags & ~(FL.ASLEEP | FL.FLEE) }); chase(s, i); k++;
-  }
-  if (k) { S.hunt = s.day; s.events.push({ t: 'manhunt', n: k, town: tn, tick: s.tick }); }
-  return k;
-}
+stepJustice.chase = chase; stepJustice.freeNear = freeNear; // pour la chasse à l'homme (manhunt.js)

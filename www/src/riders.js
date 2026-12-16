@@ -40,7 +40,8 @@ export function stepRidersDay(s) {
     const n = getNpc(s, i, N), f = n.bitFlags, st = n.ageLife & 7;
     if (!(f & FL.ALIVE) || !(f & FL.CIVIL) || f & (FL.PLAYER | FL.BEAST | FL.HOSTILE | FL.PRISON | FL.PREGNANT) || st < 3 || st > 4) continue;
     if (!(mountOk(s, i, e) >= 0 || e.cls === 7 || e.cls === 0 || n.copper >= RIDE.rich)) continue; // marchand, messager de la garde, ou gens aisés
-    C.push([(hash2D(i, s.day, s.seed ^ 0x51de) >>> 0) % 1000, i]);
+    const mail = stepRidersDay.mail ? stepRidersDay.mail(s, e.town) : -1; // du courrier attend au bourg (tid_carry.postWant) : le messager de la garde part ce jour
+    C.push([e.cls === 0 && mail >= 0 ? 0 : (hash2D(i, s.day, s.seed ^ 0x51de) >>> 0) % 1000, i]);
   }
   C.sort((a, b) => a[0] - b[0]);
   for (const [sc, i] of C) {
@@ -53,7 +54,8 @@ export function stepRidersDay(s) {
       if (!(e.mount >= 0)) { delete e.mount; continue; }
       s.events.push({ t: 'horse_sold', idx: i, h: e.mount, lv: o.lv, town: o.id, price: o.price, tick: s.tick });
     }
-    const far = STOCK.filter((U) => U !== T && U.key !== T.key).sort((a, b) => Math.hypot(a.x - T.x, a.y - T.y) - Math.hypot(b.x - T.x, b.y - T.y)), U = far[sc % Math.min(3, far.length)];
+    const far = STOCK.filter((U) => U !== T && U.key !== T.key).sort((a, b) => Math.hypot(a.x - T.x, a.y - T.y) - Math.hypot(b.x - T.x, b.y - T.y)), m = stepRidersDay.mail ? stepRidersDay.mail(s, e.town) : -1;
+    const U = (m >= 0 && far.find((V) => V.id === m)) || far[sc % Math.min(3, far.length)]; // le courrier d'abord, sinon un des trois bourgs les plus proches
     const hop = U && hopToward(T.key, [U.key]); if (!hop) continue;
     const [r, d] = hop, k = d > 0 ? 0 : roadLen(r) - 1;
     e.r0 = e.home ? [e.home[0], e.home[1]] : [n.gridX, n.gridY]; e.cart = 0; e.ride = [r, d, k, U.id, 0];

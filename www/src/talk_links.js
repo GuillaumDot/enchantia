@@ -11,7 +11,8 @@ const WANT = Object.freeze({
   unrest: ['unrestOf', 'plotRole'], army: ['unitOf'], crown: ['kingOf'], // complots, unités payées, le roi
   wound_seen: ['seenOn', 'seenText'], // ce qui se voit sur un être, du plus frappant au plus discret (fil Blessures)
   ruin_past: ['ruinLine'], // la ruine voisine du bourg et ses morts, comme on les raconte (fil Ruines)
-  writings: ['writingsBy', 'literacy'] // livres et écrits : ce qu'un habitant a écrit, s'il sait lire
+  writings: ['writingsBy', 'literacy'], // livres et écrits : ce qu'un habitant a écrit, s'il sait lire
+  tid_say: ['heardHere', 'hearTiding'] // nouvelles apportées au lieu par des gens (tidings.js), et ce que le héros en retient
 });
 export const LINKS = {}; // nom de fonction -> fonction trouvée
 const SEEN = {}; // module -> true (chargé), false (absent)

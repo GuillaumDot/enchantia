@@ -1,5 +1,6 @@
 // www/src/realm_news.js — Ce qu'on sait du royaume : seulement ce qui est arrivé jusqu'à soi, puis ce qu'on a entendu (pur).
-// Une nouvelle part du lieu où elle s'est passée et voyage ~120 cases par jour ; on l'oublie après 6 jours. L'état durable (le roi,
+// Une nouvelle part du lieu où elle s'est passée et ne voyage qu'avec des gens (tidings.js : rouliers, cavaliers, lettres, Gazette) ;
+// sans registre des nouvelles (tests unitaires), elle avance ~120 cases par jour et s'oublie après 6 jours. L'état durable (le roi,
 // la dîme, l'humeur d'un bourg, la solde de sa garnison) se dit sur place. La règle vaut pour tout le monde : realmNews(s, x, y) donne ce
 // que sait n'importe quel habitant à sa case. Le héros ne retient (hearRealm) que ce qu'on lui a dit, ou ce qu'il a vu de ses yeux.
 // Importance : 1 utile (une bulle suffit), 2 important (mérite un plan rapproché sur celui qui parle). L'onglet Royaume lit heardBrief.
@@ -32,14 +33,16 @@ const placeAt = (at) => SETTLEMENTS[at] || CAP;
 const inWord = (T) => (T.name.startsWith('Les ') ? 'aux ' + T.name.slice(4) : 'à ' + T.name);
 const ofWord = (T) => (T.name.startsWith('Les ') ? 'des ' + T.name.slice(4) : 'de ' + T.name);
 const townAt = (x, y) => { let b = null, bd = 1e9; for (const T of TOWNS) { const d = Math.hypot(T.x - x, T.y - y) - T.r; if (d < bd) { bd = d; b = T; } } return bd <= NEWS.local ? b : null; };
-const reached = (s, at, day, x, y) => { const T = placeAt(at); return s.day - day <= NEWS.forget && Math.max(0, Math.hypot(T.x - x, T.y - y) - T.r) <= (s.day - day + 0.5) * NEWS.spread; };
+const reached = (s, at, day, x, y, code) => { // quelqu'un l'a-t-il apportée jusqu'ici (tidings.js, branché par installTidings) ? Sans registre : ~120 cases par jour
+  const r = realmNews.reach ? realmNews.reach(s, `r:c:${day}:${code}:${at}`, x, y) : null; if (r !== null) return r;
+  const T = placeAt(at); return s.day - day <= NEWS.forget && Math.max(0, Math.hypot(T.x - x, T.y - y) - T.r) <= (s.day - day + 0.5) * NEWS.spread; };
 const de = (g) => (g.startsWith('les ') ? 'des ' + g.slice(4) : g.startsWith('le ') ? 'du ' + g.slice(3) : 'de ' + g);
 const band = (v, a, b) => (v >= b ? 2 : v >= a ? 1 : 0);
 
 // Faits arrivés jusqu'à la case (x, y) ce jour : [{ id, lvl, line, at, day }], les plus importants et les plus frais d'abord.
 export function realmNews(s, x, y) {
   const R = s.w && s.w.rk, out = []; if (!R) return out;
-  for (const [day, code, at] of R.log) if (NEWS_SAY[code] && reached(s, at, day, x, y)) out.push(item(s, `r:c:${day}:${code}:${at}`, day));
+  for (const [day, code, at] of R.log) if (NEWS_SAY[code] && reached(s, at, day, x, y, code)) out.push(item(s, `r:c:${day}:${code}:${at}`, day));
   const k = kingOf(s), lv = k >= 0 ? getNpc(s, k, N).level : 0;
   out.push(item(s, k >= 0 ? `r:k:${band(lv, 12, 16)}:${band(R.c, 400, 1500)}` : 'r:k:v', s.day), item(s, `r:t:${R.tax}`, s.day));
   const T = townAt(x, y);

@@ -1,8 +1,9 @@
 // www/src/repute.js — Renommée locale (pur, 0 DOM/Three/aléa). Pas de jauge morale universelle : chaque bourg et chaque faction tient
 // séparément son Estime (-100..100) et sa Crainte (0..100), et seulement pour ce qu'un TÉMOIN VIVANT a vu. Un méfait vu n'est connu du
 // bourg que lorsqu'un témoin encore en vie a eu le temps de parler (REP.report) : d'ici là on peut fuir… ou le faire taire. Sans témoin
-// il reste des preuves (corps, coffre vidé) qu'un passant ou l'aube feront découvrir. Puis la nouvelle voyage à la vitesse des
-// charrettes : elle atteint les autres bourgs en 1 à 4 jours, affaiblie — on peut la devancer. État sauvegardé : s.soc (quelques octets).
+// il reste des preuves (corps, coffre vidé) qu'un passant ou l'aube feront découvrir. Puis la nouvelle ne voyage qu'avec des gens
+// (tidings.js : rouliers, cavaliers, lettres, Gazette) et compte, affaiblie, dans un autre bourg le jour où elle y arrive — on peut la
+// devancer, ou elle n'y arrive jamais. Sans registre des nouvelles : 120 cases par jour. État sauvegardé : s.soc (quelques octets).
 import { MATH_CAPS } from './data_world.js';
 import { getNpc, setNpc } from './state.js';
 import { SETTLEMENTS, ROADS } from './settlement.js';
@@ -83,7 +84,7 @@ const townOf = (s, i) => { const e = s.ext[i]; return e && e.town !== undefined 
 const isGuard = (s, i) => { const e = s.ext[i] || {}; return ((e.cls ?? getNpc(s, i, N).primaryDisc) & 7) === 0; };
 
 // Le lieu `tn` apprend l'acte : sa renommée et celle des factions changent, la justice l'inscrit (gravité, amende, prime), la rumeur part.
-export function known(s, kind, tn, value = 0, w = 1) {
+export function known(s, kind, tn, value = 0, w = 1, sg = null) {
   const d = DEEDS[kind], S = soc(s); if (!d) return null;
   if (tn >= 0) addRepute(s, tn, d[0] * w, d[1] * w);
   if (w === 1) { addRepute(s, 'g', d[6], d[2] ? d[1] / 3 : 0); addRepute(s, 'm', d[7], 0); addRepute(s, 'o', d[8], d[1] / 2); }
@@ -94,11 +95,12 @@ export function known(s, kind, tn, value = 0, w = 1) {
   }
   if (w === 1 && tn >= 0) {
     if (d[2]) s.events.push({ t: 'crime_known', kind, town: tn, lvl: d[2], tick: s.tick });
-    const from = placeById(tn), k = KEYS.indexOf(kind);
+    const from = placeById(tn), k = KEYS.indexOf(kind), tid = known.tell ? known.tell(s, kind, tn, value, sg) : 0; // la nouvelle naît ici et ne voyage qu'avec des gens (tidings.js)
     for (const t of PLACES) { // la nouvelle part sur les routes : voisins directs d'abord et plus fort ; un lieu-dit isolé ne l'apprend que s'il est proche
       if (t.id === tn || !from) continue;
       const dist = Math.hypot(t.x - from.x, t.y - from.y), near = LINK.has(from.key + '|' + t.key); if (t.id >= 100 && !near && dist > REP.cart / 2) continue;
       const f = near ? REP.near : REP.far, e = Math.round(d[0] * f), c = Math.round(d[1] * f), day = s.day + Math.max(1, Math.ceil(dist / REP.cart)); if (!e && !c) continue;
+      if (tid) { S.ru.push([t.id, e, c, 0, tn, k, tid]); continue; } // arrivera quand quelqu'un l'apportera (known.heard)
       const o = S.ru.find((r) => r[0] === t.id && r[3] === day && r[4] === tn); // même charrette : une seule nouvelle, la plus grave donne son nom
       if (o) { o[1] += e; o[2] += c; if (d[2] > DEEDS[KEYS[o[5]]][2]) o[5] = k; } else S.ru.push([t.id, e, c, day, tn, k]);
     }
@@ -116,7 +118,7 @@ export function commit(s, kind, x, y, o = {}) {
   const tn = here >= 0 ? here : W.length ? townOf(s, W[0]) : -1;
   if (!W.length) { if (d[5]) { S.ev.push([x, y, KEYS.indexOf(kind), tn, s.day, o.value | 0]); if (S.ev.length > 16) S.ev.shift(); } return { n: 0, town: tn, lvl: d[2] }; }
   if (!d[2]) known(s, kind, tn);
-  else { S.cr.push({ k: kind, tn, t: s.tick + (W.some((i) => isGuard(s, i)) ? 0 : REP.report), w: W.slice(0, 5), v: o.value | 0, x, y }); if (S.cr.length > 12) S.cr.shift(); }
+  else { S.cr.push({ k: kind, tn, t: s.tick + (W.some((i) => isGuard(s, i)) ? 0 : REP.report), w: W.slice(0, 5), v: o.value | 0, x, y, sg: commit.sig ? commit.sig(s) : undefined }); if (S.cr.length > 12) S.cr.shift(); } // sg : ce que les témoins ont vu de lui (wanted.js)
   s.events.push({ t: 'deed', kind, n: W.length, lvl: d[2], town: tn, tick: s.tick });
   return { n: W.length, town: tn, lvl: d[2] };
 }
@@ -133,7 +135,7 @@ export function stepRepute(s) {
   for (let j = S.cr.length - 1; j >= 0; j--) {
     const c = S.cr[j]; if (c.t > s.tick) continue;
     S.cr.splice(j, 1);
-    if (c.w.some((i) => getNpc(s, i, N).bitFlags & FL.ALIVE)) { known(s, c.k, c.tn, c.v); k++; }
+    if (c.w.some((i) => getNpc(s, i, N).bitFlags & FL.ALIVE)) { known(s, c.k, c.tn, c.v, 1, c.sg); k++; }
     else { if (DEEDS[c.k][5]) S.ev.push([c.x, c.y, KEYS.indexOf(c.k), c.tn, s.day, c.v]); s.events.push({ t: 'silenced', kind: c.k, tick: s.tick }); } // plus personne pour parler
   }
   if (S.ev.length && s.playerIdx >= 0) {
@@ -160,7 +162,7 @@ function found(s, e, tn) {
 export function stepReputeDay(s) {
   const S = soc(s), out = [];
   for (let j = S.ru.length - 1; j >= 0; j--) {
-    const r = S.ru[j]; if (r[3] > s.day) continue;
+    const r = S.ru[j], h = r[6] && known.heard ? known.heard(s, r[6], r[0]) : r[3] > s.day ? 0 : 1; if (h < 0) S.ru.splice(j, 1); if (h <= 0) continue; // apportée par quelqu'un (tidings.js), sinon à la date prévue
     S.ru.splice(j, 1); addRepute(s, r[0], r[1], r[2]);
     const kind = KEYS[r[5]], d = DEEDS[kind];
     const O = S.law[r[4]], L = S.law[r[0]]; // tête mise à prix : on l'arrêtera ici aussi, pour le compte du lieu lésé (dossier renvoyant à l'origine)
