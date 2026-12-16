@@ -3,13 +3,14 @@
 // sur un essieu qui tourne de la distance parcourue divisée par le rayon. Attelée, elle ne glisse plus de case en case : le bout du
 // timon reste à la croupe du cheval et l'essieu suit (cinématique de remorque), elle coupe donc les virages comme une vraie, épouse
 // la pente entre elle et sa bête et cahote sur ses roues. Le cheval, lui, tire : u.pull lu par beast_gait.js. Une épave garde le
-// modèle à la roue brisée, penché sur le bas-côté. Les géométries découpées sont partagées par toutes les charrettes.
+// modèle à la roue brisée, penché sur le bas-côté ; une charrette traînée sur sa roue cassée aussi, de guingois ; une roue de fortune
+// la fait boiter ; renversée, elle est couchée sur le flanc, dételée. Les géométries découpées sont partagées par toutes les charrettes.
 import * as THREE from '../vendor/three.module.min.js';
 import { getAssetSync } from './asset_manifest.js';
 import { groundSmooth } from './loco.js';
 
 const SPLIT = new Map(), _i = new THREE.Matrix4(), _v = new THREE.Vector3();
-export const cartKey = (c) => (c.st === 2 ? 'prop_cart_02' : 'prop_cart'); // épave : la charrette à la roue tombée
+export const cartKey = (c) => (c.st === 2 || c.wh === 2 ? 'prop_cart_02' : 'prop_cart'); // épave ou roue cassée : la charrette à la roue tombée
 
 function comps(geo, M) { // pièces connexes d'une primitive, boîtes dans le repère de la charrette (positions quantifiées : getX dénormalise)
   const p = geo.attributes.position, n = p.count, par = new Int32Array(n), f = (x) => { while (par[x] !== x) x = par[x] = par[par[x]]; return x; };
@@ -74,8 +75,8 @@ export function swapCart(o, c, dt) {
 
 // Une image pour la charrette c (caravan.js) : gy = hauteur du sol de sa case. Pose position, cap, pente, cahots, roues.
 export function stepCart(ctx, o, c, dt, gy) {
-  const U = o.userData, C = U.cart || rig(o), wreck = c.st === 2, p = o.position, k = Math.min(1, dt * 2.2);
-  const hm = c.h >= 0 ? ctx.entityMeshes.get(c.h + 1) : null, tied = !!(!wreck && hm && hm.visible && Math.hypot(hm.position.x - p.x, hm.position.z - p.z) < C.D + 2.6);
+  const U = o.userData, C = U.cart || rig(o), wreck = c.st === 2, tip = !wreck && c.tip > 0, p = o.position, k = Math.min(1, dt * 2.2);
+  const hm = c.h >= 0 ? ctx.entityMeshes.get(c.h + 1) : null, tied = !!(!wreck && !tip && hm && hm.visible && Math.hypot(hm.position.x - p.x, hm.position.z - p.z) < C.D + 2.6);
   if (o.rotation.order !== 'YXZ') o.rotation.order = 'YXZ';
   if (!Number.isFinite(U.yaw)) U.yaw = 0;
   if (hm) hm.userData.pull = tied ? 3 : 0; // elle tire : redit à chaque image, oublié en trois (beast_gait.js)
@@ -85,16 +86,17 @@ export function stepCart(ctx, o, c, dt, gy) {
     const f = (C.tie = Math.min(1, (C.tie || 0) + dt * 2.5)); // elle rejoint son cheval en douceur, puis le timon est rigide
     p.x += (hx - Math.sin(U.yaw) * C.D - p.x) * f; p.z += (hz - Math.cos(U.yaw) * C.D - p.z) * f;
   } else { // dételée, épave, ou cheval hors de vue : elle rejoint sa case
-    C.tie = 0;
-    p.x += (c.cx * 2 - p.x) * k; p.z += (c.cy * 2 - p.z) * k;
-    if (!wreck && (c.x !== c.cx || c.y !== c.cy)) { let a = Math.atan2(c.x - c.cx, c.y - c.cy) - U.yaw; a = Math.atan2(Math.sin(a), Math.cos(a)); U.yaw += a * k; }
+    C.tie = 0; const lx = tip ? 0.55 : 0; // couchée : la caisse déborde du côté où elle a versé
+    p.x += (c.cx * 2 + Math.cos(U.yaw) * lx - p.x) * k; p.z += (c.cy * 2 - Math.sin(U.yaw) * lx - p.z) * k;
+    if (!wreck && !tip && (c.x !== c.cx || c.y !== c.cy)) { let a = Math.atan2(c.x - c.cx, c.y - c.cy) - U.yaw; a = Math.atan2(Math.sin(a), Math.cos(a)); U.yaw += a * k; }
   }
   const fwd = (p.x - C.x) * Math.sin(U.yaw) + (p.z - C.z) * Math.cos(U.yaw), v = dt > 0 ? Math.min(1, Math.abs(fwd) / dt) : 0; C.x = p.x; C.z = p.z;
   if (Math.abs(fwd) < 3) { C.ang += fwd / C.r; C.dist += Math.abs(fwd); } // au-delà : apparition, pas un trajet
   if (C.axle && !wreck) C.axle.rotation.x = C.ang; // la roue tourne de ce qu'elle a roulé
   const g = tied && ctx.hmap ? groundSmooth(ctx.hmap, p.x, p.z) : gy;
-  p.y += (g - (wreck ? Math.min(0.5, (c.rot | 0) * 0.06) : 0) + Math.abs(Math.sin(C.dist * 5.3)) * 0.012 * v - p.y) * Math.min(1, dt * (tied ? 9 : 2.2));
+  p.y += (g - (wreck ? Math.min(0.5, (c.rot | 0) * 0.06) : c.bog > 0 ? 0.24 : tip ? -0.6 : c.wh === 2 ? 0.12 : 0) + Math.abs(Math.sin(C.dist * 5.3)) * 0.012 * v - p.y) * Math.min(1, dt * (tied ? 9 : 2.2));
   const pitch = tied ? Math.max(-0.22, Math.min(0.22, Math.atan2(p.y - hm.position.y, C.D))) : 0; // les brancards montent ou descendent vers la bête
-  o.rotation.set(wreck ? 0.1 : pitch + Math.sin(C.dist * 4.1 + 1) * 0.007 * v, U.yaw, wreck ? 0.34 : Math.sin(C.dist * 6.3) * 0.012 * v);
+  const lean = wreck ? 0.34 : tip ? 1.38 : c.bog > 0 ? 0.06 : c.wh === 2 ? 0.2 + Math.sin(C.dist * 3.7) * 0.03 * v : Math.sin(C.dist * (c.wh === 1 ? 2.1 : 6.3)) * (c.wh === 1 ? 0.035 : 0.012) * v; // enlisée : enfoncée de guingois ; roue cassée : sur le moyeu ; roue de fortune : elle boite
+  o.rotation.set(wreck ? 0.1 : tip ? 0 : pitch + Math.sin(C.dist * 4.1 + 1) * 0.007 * v + (c.bog > 0 ? 0.05 : 0), U.yaw, lean);
   return tied;
 }

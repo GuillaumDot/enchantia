@@ -8,6 +8,7 @@ import { getNpc, setNpc } from './state.js';
 import { roomAt, ROOMS } from './interiors.js';
 import { marryNpc, conceiveChild } from './family.js';
 import { soc, addRepute, reputeOf, standing, placeAt } from './repute.js';
+import { townFor, townTake, townPay } from './economy.js';
 
 const FL = MATH_CAPS.FLAGS, N = {}, P = {}, K = {};
 export const HOME = Object.freeze({ love: 60, child: 50, kids: 4, meals: 3, wood: 6, leave: 3 });
@@ -95,7 +96,7 @@ export function stepHousehold(s) {
   if (winter && hour % 6 === 0) { H.fire = take(inv, 'plank') ? 1 : 0; if (H.fire) act = 'fire'; } // l'hiver, une planche toutes les six heures
   else if (!winter) H.fire = hour >= 18 && hour < 23 && (inv.plank | 0) > 0 ? 1 : 0;
   if (!winter && hour === 9 && s.day % 2 === 0 && (inv.turnip | 0) + (inv.cabbage | 0) < 8) { const k = s.day % 4 ? 'turnip' : 'cabbage'; inv[k] = (inv[k] | 0) + 2; act = 'garden'; } // potager
-  if ((hour === 10 || hour === 16) && !RAW.some((k) => inv[k] > 0) && !(inv.bread > 0) && H.coin >= 3) { H.coin -= 3; inv.bread = (inv.bread | 0) + 2; act = 'market'; } // le marché, avec la bourse du ménage
+  if ((hour === 10 || hour === 16) && !RAW.some((k) => inv[k] > 0) && !(inv.bread > 0) && H.coin >= 3) { const t = townFor(s, { work: H.h }); if (townTake(s, t, 'bread', 2)) { H.coin -= 3; townPay(s, t, 3); inv.bread = (inv.bread | 0) + 2; act = 'market'; } } // le marché : la bourse du ménage paie la caisse du bourg, le pain sort de son stock
   if ((hour === 11 || hour === 18) && H.meal < HOME.meals) { // un repas chaud par personne servie, avec ce qu'il y a
     const k = RAW.find((q) => inv[q] > 0);
     if (k && take(inv, k)) { H.meal += 2; act = 'cook'; } else if (take(inv, 'bread')) { H.meal += 1; act = 'cook'; }

@@ -74,6 +74,10 @@ export const SYNTH = Object.freeze({
   },
   syn_giggle(K, t, r) { const n = 4 + (r() * 3 | 0); for (let i = 0; i < n; i++) K.voc(t + i * 0.11, 0.07, (300 - i * 16) * K.p, (340 - i * 16) * K.p, 0.24, 1200, 2800); return n * 0.11 + 0.08; },
   syn_sob(K, t) { for (let i = 0; i < 2; i++) K.voc(t + i * 0.55, 0.4, 150 * K.p, 104 * K.p, 0.2, 600, 1500, 0.3, 6); return 1; },
+  // --- morts qui ne reposent pas (ghost_fx.js) : plainte, murmure, accord du repos ---
+  syn_wail(K, t, r) { const f = (380 + r() * 80) * K.p; K.voc(t, 2.2, f, f * 0.7, 0.2, 650, 1500, 0.45, 9); K.noise(t, 2.4, 900, 0.6, 0.07, 0.6); return 2.5; },
+  syn_whisper(K, t, r) { for (let i = 0; i < 5; i++) K.noise(t + i * 0.18, 0.14, 2600 + r() * 1400, 2.5, 0.12, 0.8); return 1; },
+  syn_rest(K, t) { K.tone('sine', t, 2.2, 220, 220, 0.12); K.tone('sine', t + 0.15, 2, 277, 277, 0.1); K.tone('sine', t + 0.3, 1.9, 330, 330, 0.09); return 2.4; },
   syn_baby(K, t, r) { for (let i = 0; i < 3; i++) K.voc(t + i * 0.52, 0.44, 430 + r() * 40, 520, 0.3, 1100, 2800, 0.25, 7); return 1.6; },
   ...FX_SYNTH,
   ...MAT_SYNTH

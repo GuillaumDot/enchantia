@@ -55,6 +55,7 @@ export function renderSystem(el, app) { // onglet Réglages
   pick('Violence à l\'écran', ['Modérée', 'Complète'], Math.max(1, st.gore | 0) - 1, (v) => { st.gore = v + 1; }); // deux niveaux (bible 5.2) : les blessures comptent toujours, seul ce qui se voit change
   pick('Qualité graphique', QUALITY_TIERS.map((t) => ['Économie', 'Équilibré', 'Haute'][t.id]), st.tier, (v) => { st.tier = v; if (app.setQuality) app.setQuality(v); });
   check('Micro-secousses', st.shake !== false, (v) => { st.shake = v; });
+  pick('Plans de caméra', ['Aucun : vue de jeu seule', 'Sobre : dialogues et coups décisifs', 'Complet : chaque attaque'], st.cine === undefined ? 2 : st.cine | 0, (v) => { st.cine = v; }).dataset.k = 'cine'; // gfx_shots.js
   const off = h('input', '', row('Décalage du réticule (pt)')); off.type = 'range'; off.min = 0; off.max = 72; off.value = st.touchOffset ?? 36;
   off.onchange = () => { st.touchOffset = +off.value; if (app.setTouchOffset) app.setTouchOffset(+off.value); };
   h('button', '', h('div', 'set-actions', el), 'Revoir les micro-indices').onclick = (e) => { st.seen = 0; e.target.textContent = 'Les indices reviendront'; };

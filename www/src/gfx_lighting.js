@@ -3,6 +3,7 @@ import * as THREE from '../vendor/three.module.min.js';
 import { GLOBAL_UNIFORMS } from './gfx_materials.js';
 import { stepAtmos } from './gfx_atmos.js';
 import { installGrade } from './gfx_grade.js';
+import { moonLight, litOf } from './light.js';
 
 export const ZONE_PROFILES = Object.freeze([
   null,
@@ -95,12 +96,13 @@ export function updateLighting(ctx, s, zone, dt) {
   L.zf.lerp(_z.setHex(zp.fog), k); L.zs.lerp(_z.setHex(zp.sun), k); L.zd += (zp.density - L.zd) * k;
   const night = (A.env === 'night' ? 1 - t : B.env === 'night' ? t : 0) + (A.env === 'dusk' || A.env === 'dawn' ? 0.35 * (1 - t) : 0);
   U.uNightFactor.value = Math.min(1, night);
+  const dk = U.uNightFactor.value * (1 - Math.min(1, 0.15 + 0.85 * moonLight(s))); L.dk = dk; L.torch = s.playerIdx >= 0 && litOf(s, s.playerIdx); // nuit noire (light.js) : 0 en plein jour ou sous la pleine lune, ~0.85 sans lune
   U.uWindowGlow.value = hour >= 17 ? Math.min(1, (hour - 17) / 1.5) : hour < 7 ? Math.min(1, (7 - hour) / 1.5) : 0; // fenêtres #ff9c3b
   const storm = s.weather === 3 ? 0.55 : s.weather === 2 || s.weather === 1 ? 0.75 : 1;
   L.sun.color.copy(_a.setHex(A.sun).lerp(_b.setHex(B.sun), t)).multiply(L.zs);
-  L.sun.intensity = (A.si + (B.si - A.si) * t) * storm;
+  L.sun.intensity = (A.si + (B.si - A.si) * t) * storm * (1 - 0.85 * dk);
   L.hemi.color.copy(_a.setHex(A.sky).lerp(_b.setHex(B.sky), t)); L.hemi.groundColor.copy(_a.setHex(A.gnd).lerp(_b.setHex(B.gnd), t));
-  L.hemi.intensity = (A.hi + (B.hi - A.hi) * t) * 1.25;
+  L.hemi.intensity = (A.hi + (B.hi - A.hi) * t) * 1.25 * (1 - 0.8 * dk);
   const wf = U.uWinterFactor.value * 0.6; L.sun.color.lerp(_z.setHex(0xc8d4ea), wf); L.hemi.color.lerp(_z.setHex(0x8a96aa), wf); // hiver : lumière froide et grise
   const elev = A.elev + (B.elev - A.elev) * t, az = hour / 24 * Math.PI * 2;
   _v.set(Math.cos(az) * 30, 18 + elev * 30, Math.sin(az) * 30 + 10);
@@ -108,11 +110,11 @@ export function updateLighting(ctx, s, zone, dt) {
   L.sun.position.copy(f).add(_v); L.sun.target.position.copy(f); L.sun.target.updateMatrixWorld();
   _f.copy(L.zf).multiplyScalar(A.fog + (B.fog - A.fog) * t).lerp(_a.setHex(A.haze).lerp(_b.setHex(B.haze), t), 0.62).multiplyScalar(storm * 0.4 + 0.6).lerp(_z.setHex(0x7d8898).multiplyScalar(0.25 + 0.75 * (A.fog + (B.fog - A.fog) * t)), U.uWinterFactor.value * 0.7); // hiver : brume neigeuse claire
   const camDist = ctx.camDist || 27; // caméra perspective rapprochée : brouillard dense dès l'arrière-plan (forêt qui s'efface)
-  ctx.scene.fog.color.copy(_f); ctx.scene.fog.near = camDist * 0.85; ctx.scene.fog.far = camDist + 0.62 / L.zd;
+  _f.multiplyScalar(1 - 0.65 * dk); ctx.scene.fog.color.copy(_f); ctx.scene.fog.near = camDist * 0.85; ctx.scene.fog.far = camDist + 0.62 / L.zd;
   ctx.renderer.setClearColor(_f, 1);
-  ctx.renderer.toneMappingExposure = 1.3 + 0.75 * (1 - U.uNightFactor.value) * (0.5 + 0.5 * storm); // albédos sombres (Dark Diorama) : le jour s'expose plus fort, la nuit garde ses noirs
+  ctx.renderer.toneMappingExposure = (1.3 + 0.75 * (1 - U.uNightFactor.value) * (0.5 + 0.5 * storm)) * (1 - 0.3 * dk); // albédos sombres (Dark Diorama) : le jour s'expose plus fort, la nuit garde ses noirs
   const env = t < 0.5 ? A.env : B.env;
-  ctx.scene.environment = envFor(L, env); ctx.scene.environmentIntensity = (0.25 + 0.35 * (1 - U.uNightFactor.value)) * (env === 'dusk' || env === 'dawn' ? 0.4 : 1); // ciel orangé : sinon l'ambiance vire au rouge uniforme
+  ctx.scene.environment = envFor(L, env); ctx.scene.environmentIntensity = (0.25 + 0.35 * (1 - U.uNightFactor.value)) * (env === 'dusk' || env === 'dawn' ? 0.4 : 1) * (1 - 0.8 * dk); // ciel orangé : sinon l'ambiance vire au rouge uniforme
   ctx.renderer.shadowMap.needsUpdate = L.tier > 0 || (L.frame & 1) === 0; // Tier 0 : ombres 1 frame/2
   stepPointLights(ctx, L, dt);
   stepAtmos(ctx, s, zone, dt); // particules, brume au sol, puits de lumière
@@ -120,8 +122,10 @@ export function updateLighting(ctx, s, zone, dt) {
 
 function stepPointLights(ctx, L, dt) { // lanterne joueur + feux les plus proches, flicker déterministe ±12 %
   const P = L.points, f = ctx.focus, n = POINTS[L.tier], fires = ctx.fires, fc = ctx.fireCount | 0, night = GLOBAL_UNIFORMS.uNightFactor.value;
-  P[0].position.set(f.x, 3.2, f.z);
-  P[0].intensity = (4 + night * 20) * (1 + Math.sin(L.t * 9) * 0.06 + Math.sin(L.t * 23) * 0.04);
+  const lp = ctx.lamps, hand = L.torch && ctx.lampHero && lp; // torche au poing (night_fx.js) : la lumière part de la main et vacille ; sinon une lueur faible (l'œil qui s'habitue)
+  if (hand) P[0].position.set(lp[0], lp[1] + 0.2, lp[2]); else P[0].position.set(f.x, f.y + 2.3, f.z); // 3,2 m au-dessus du sol sous la caméra, quelle que soit l'altitude
+  P[0].color.setHex(0xffa850); if (!hand) P[0].color.lerp(_z.setHex(0x8ea6d8), night); // sans torche : la lueur froide de la nuit, pas une lanterne
+  P[0].intensity = (hand ? 6 + night * 24 : (4 + night * 9) * (1 - 0.6 * (L.dk || 0))) * (1 + Math.sin(L.t * 9) * (hand ? 0.12 : 0.06) + Math.sin(L.t * 23) * (hand ? 0.08 : 0.04));
   let used = 0;
   for (let i = 1; i < n; i++) {
     let best = -1, bd = 1e9;

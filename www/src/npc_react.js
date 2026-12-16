@@ -12,6 +12,7 @@ import { isPredator, packSize, fireNear } from './beast_mood.js';
 import { strike } from './eco_hunt.js';
 import { enterCombat } from './combat.js';
 import { inParty, isFeud, aggress } from './relations.js';
+import { judge } from './judge.js'; import { quicker, opener } from './initiative.js'; import { sneaking, noticeR } from './perceive.js';
 
 const FL = MATH_CAPS.FLAGS, N = {}, T = {}, O = {}, P = {}, NEAR = MATH_CAPS.NEAR_M / MATH_CAPS.CELL_M;
 export const REACT = Object.freeze({ see: 7, leash: 16, shelterT: 300, engageT: 450, mournT: 600, alarmGap: 60, routT: 3000, quit: 0.3, meet: 8, reach: 3, tether: 10, bubble: 7, maraud: 125 });
@@ -60,10 +61,10 @@ function scan(s, R, p) { // 1 fois par seconde
     }
     if (!awake(n) || (r && r.in)) continue; // endormi ou déjà enfermé chez lui
     let by = -1, bd = REACT.see + 1;
-    for (const j of dang) { const q = getNpc(s, j, O), d = cheb(q, n); if (d < bd) { bd = d; by = j; } }
+    for (const j of dang) { const q = getNpc(s, j, O), d = cheb(q, n); if (d < bd && (d <= 2 || !sneaking(s, j) || d <= noticeR(s, i, j))) { bd = d; by = j; } } // celui qui se glisse sans bruit (assassin, guetteur) passe sous ses yeux s'il ne le voit pas (perceive.js)
     if (by < 0) continue;
     const q = getNpc(s, by, O), kind = q.bitFlags & FL.BEAST ? 'beast' : 'bandit', post = e.work || e.home;
-    if (fighter && n.hp > n.maxHp * REACT.quit && (!post || Math.max(Math.abs(post[0] - q.gridX), Math.abs(post[1] - q.gridY)) <= REACT.leash)) {
+    if (fighter && n.hp > n.maxHp * REACT.quit && (!post || Math.max(Math.abs(post[0] - q.gridX), Math.abs(post[1] - q.gridY)) <= REACT.leash) && (R[i] && R[i].act === 'engage' || judge(s, i, by).k !== 'shun')) { // seul contre plus fort que lui (ours, bande) : il donne l'alarme au lieu d'y aller (judge.js)
       if (!R[i] || R[i].act !== 'engage') { R[i] = { act: 'engage', tg: by, t: s.tick + REACT.engageT }; alarm(s, R, i, by, kind === 'beast' ? 'guard_beast' : 'guard'); }
     } else if (!R[i] || R[i].act !== 'shelter') {
       R[i] = { act: 'shelter', t: s.tick + REACT.shelterT }; setNpc(s, i, { moral: n.moral - 12 }); alarm(s, R, i, by, kind);
@@ -110,6 +111,7 @@ function cover(s, R, p, mates, dang, folk) {
     for (const i of mates) {
       const n = getNpc(s, i, N);
       if (cheb(n, q) > REACT.reach || (q.bitFlags & FL.BEAST && fireNear(s, n.gridX, n.gridY))) continue;
+      const v = judge(s, j, i); if (v.k !== 'attack' && v.k !== 'ambush' && !(v.k === 'stand' && judge.hold(v))) continue; // il jauge la recrue (et ceux qui l'entourent) avant de s'y frotter
       R[j] = { act: 'engage', tg: i, t: s.tick + REACT.engageT }; alarm(s, R, i, j, 'ally'); break;
     }
   }
@@ -121,11 +123,12 @@ function fight(s, R, i, o, p) { // un combattant au contact de sa cible : échan
   const d = cheb(n, q);
   if (d > REACT.leash || (o.mate && cheb(n, p) > REACT.tether && (s.ext[i].order || 'follow') !== 'hold')) { delete R[i]; return; } // une recrue ne poursuit pas au loin
   if (party >= 0 && d <= 1 && cheb(party === i ? n : q, p) <= REACT.bubble) { // les siens au contact, le héros tout près : combat tactique
-    delete R[i]; aggress(s, party === i ? o.tg : i); enterCombat(s, s.playerIdx); s.events.push({ t: 'haptic', style: 'heavy' }); return;
+    delete R[i]; aggress(s, party === i ? o.tg : i, party === i ? i : s.playerIdx); if (party !== i) opener(s, i, o.tg); enterCombat(s, s.playerIdx); s.events.push({ t: 'haptic', style: 'heavy' }); return;
   }
   if (n.bitFlags & FL.ASLEEP) setNpc(s, i, { bitFlags: n.bitFlags & ~FL.ASLEEP });
   if (d > 1) { if ((s.tick + i) % 5 === 0) strike.toward(s, i, n, q.gridX, q.gridY); return; }
-  const ph = (s.tick + i) % 12, h = (hash2D(i, s.tick, s.seed) >>> 0) % 5;
+  if (o.c === undefined) o.c = s.tick + (quicker(s, i, o.tg, 2) ? 0 : 6); // au premier contact, le plus vif porte le premier coup (initiative.js)
+  const ph = (s.tick - o.c + 120) % 12, h = (hash2D(i, s.tick, s.seed) >>> 0) % 5;
   if (ph === 0) {
     if (strike(s, i, o.tg, 5 + (n.level >> 1) + h)) { delete R[i]; return; }
     const t = getNpc(s, o.tg, T);

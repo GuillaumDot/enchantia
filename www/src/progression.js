@@ -20,16 +20,14 @@ export function generateUniqueNpcProfile(s, idx, seed = s.seed) {
   const h = hash2D(idx, seed, 0xC1A55), h2 = hash2D(seed, idx, 0xFACE);
   const cls = h % CLASSES.length, c = CLASSES[cls], lvl = 1 + (h2 % 12);
   const hp = Math.min(MATH_CAPS.HP_HUMAN[1], Math.max(MATH_CAPS.HP_HUMAN[0], c.hp + lvl * 6 + ((h >> 8) % 30)));
-  const fat = 60 + ((h >> 12) % 120), fit = 60 + ((h >> 20) % 120);
+  const fat = 60 + ((h >>> 12) % 120), fit = 60 + ((h >>> 20) % 120); // >>> : un h au-dessus de 2^31 donnait des corps à 0 de muscle (un habitant sur deux)
   setNpc(s, idx, {
     level: lvl, primaryDisc: cls, secondaryDisc: (h >> 4) % CLASSES.length, maxHp: hp, hp, bodyFat: fat, bodyFitness: fit,
     rig: (h >> 16) % 6, esteem: (h2 >> 8) & 127, moral: 100 + ((h2 >> 16) & 63)
   });
   const e = ext(s, idx);
   e.cls = cls; e.age = 18 + (h2 % 40);
-  const W = ['sword', 'axe', 'spear', 'bow', 'dagger', 'mace'], M = ['bronze', 'iron', 'iron', 'steel'];
-  e.gear.weapon = c.key === 'mage' || c.key === 'priest' ? 'dagger_iron' : `${W[(h >>> 3) % W.length]}_${M[(h2 >>> 3) % M.length]}`;
-  e.gear.armor = lvl > 6 ? 'mail_iron' : 'gambeson_wood';
+  // ni arme ni armure ici : la tenue vient du métier et du bourg (outfit.js), jamais du sort
   if (c.key === 'mage') e.spells.bolt_fire = { stage: 0, xp: 0 };
   return e;
 }

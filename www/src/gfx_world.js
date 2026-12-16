@@ -7,10 +7,12 @@ import { getAssetSync } from './asset_manifest.js';
 import { SETTLEMENTS } from './settlement.js';
 import { roomAt } from './interiors.js';
 import { cutLot } from './gfx_town.js';
-import { cartsOf } from './caravan.js'; import { swapCart, stepCart } from './cart_rig.js';
+import { cartsOf } from './caravan.js'; import { swapCart, stepCart } from './cart_rig.js'; import { seatDriver, seatRiders, releaseDrivers } from './cart_fx.js';
 import { eachTrack } from './tracks.js';
 import { eachBlaze, burningAt } from './fire.js';
 import { wearOf, lotKey, ENTROPY } from './entropy.js';
+import { groundMatrix } from './gfx_terrain.js';
+import { stepGhostGfx } from './gfx_ghost.js';
 
 const FAR = 36, PRINTS = 160, FLAMES = 10, _m = new THREE.Matrix4(), _q = new THREE.Quaternion(), _p = new THREE.Vector3(), _s = new THREE.Vector3(), _c = new THREE.Color(), UP = new THREE.Vector3(0, 1, 0);
 const SIZE = { human: [0.44, 0.8], hero: [0.44, 0.8], horse: [1.2, 1.8], bear: [0.6, 0.7], boar: [0.36, 0.5], stag: [0.36, 0.55], wolf: [0.32, 0.5] };
@@ -21,11 +23,11 @@ function state(ctx) {
   const prints = new THREE.InstancedMesh(new THREE.CircleGeometry(0.5, 10).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.6, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -4 }), PRINTS);
   prints.count = 0; prints.frustumCulled = false; prints.renderOrder = 1; prints.setColorAt(0, _c.setHex(0x333333)); ctx.scene.add(prints);
   const flames = []; for (let i = 0; i < FLAMES; i++) { const a = new THREE.Object3D(); ctx.scene.add(a); flames.push({ a, an: [0, 0, 0, 1], on: false }); }
-  return (ctx.world = { carts: new Map(), ruins: new Map(), prints, flames, t: 9, seen: new Set() });
+  return (ctx.world = { carts: new Map(), ruins: new Map(), prints, flames, t: 9, seen: new Set(), drv: new Set(), held: new Set() });
 }
 
 function carts(ctx, G, s, p, dt) { // chaque image : la charrette suit son cheval (ou rejoint sa case), timon tourné vers lui
-  G.seen.clear();
+  G.seen.clear(); G.held.clear();
   for (const c of cartsOf(s)) {
     if (Math.abs(c.cx - p.gridX) > FAR || Math.abs(c.cy - p.gridY) > FAR) continue;
     let o = G.carts.get(c.id); const nu = swapCart(o, c, dt); // première vue, épave, ou .glb arrivé à la place du repli (cart_rig.js)
@@ -33,7 +35,10 @@ function carts(ctx, G, s, p, dt) { // chaque image : la charrette suit son cheva
     if (!o) continue;
     G.seen.add(c.id);
     stepCart(ctx, o, c, dt, groundY(ctx, c.cx, c.cy)); // attelée : timon à la croupe du cheval, roues qui tournent ; épave : penchée sur le bas-côté
+    const dm = seatDriver(ctx, s, o, c, G); if (dm) G.held.add(dm); // le roulier sur son banc, à la roue, ou dans la bâche (cart_fx.js)
   }
+  seatRiders(ctx, s, G); // les cavaliers sur leur cheval
+  releaseDrivers(G, G.held);
   for (const [id, o] of G.carts) if (!G.seen.has(id)) { ctx.scene.remove(o); G.carts.delete(id); }
 }
 
@@ -42,9 +47,7 @@ function prints(ctx, G, s, p) { // empreintes : une ellipse par pas, orientée, 
   eachTrack(s, (x, y, dir, kind, g, age) => {
     if (n >= PRINTS || Math.abs(x - p.gridX) > FAR || Math.abs(y - p.gridY) > FAR) return;
     const z = SIZE[kind] || SIZE.wolf, f = 1 - age * 0.55, side = ((x * 7 + y * 13) & 1) - 0.5;
-    _q.setFromAxisAngle(UP, -dir * Math.PI / 4);
-    _p.set(x * 2 + Math.cos(dir * Math.PI / 4) * side * 0.4, groundY(ctx, x, y) + 0.06, y * 2 + Math.sin(dir * Math.PI / 4) * side * 0.4);
-    _m.compose(_p, _q, _s.set(z[0] * f, 1, z[1] * f)); im.setMatrixAt(n, _m);
+    groundMatrix(ctx, _m, x * 2 + Math.cos(dir * Math.PI / 4) * side * 0.4, y * 2 + Math.sin(dir * Math.PI / 4) * side * 0.4, 0.06, -dir * Math.PI / 4, z[0] * f, z[1] * f); im.setMatrixAt(n, _m); // empreinte couchée sur la pente
     im.setColorAt(n, _c.setHex(g === 2 ? 0x3b4756 : 0x231b12)); n++;
   });
   im.count = n; im.instanceMatrix.needsUpdate = true; if (im.instanceColor) im.instanceColor.needsUpdate = true;
@@ -83,7 +86,7 @@ function ruins(ctx, G, s, p) { // maison à l'état de ruine : le modèle instan
 // Chaque image, après les décors (render3d) : p = héros. Retourne le nombre de charrettes affichées.
 export function stepWorldGfx(ctx, s, p, dt) {
   const G = state(ctx);
-  carts(ctx, G, s, p, dt);
+  carts(ctx, G, s, p, dt); stepGhostGfx(ctx, s, p, dt); // morts apparus : lueur pâle, os des morts sans tombe (gfx_ghost.js)
   if ((G.t += dt) < 0.35) return G.carts.size;
   G.t = 0; prints(ctx, G, s, p); flames(ctx, G, s, p); ruins(ctx, G, s, p);
   return G.carts.size;

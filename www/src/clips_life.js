@@ -66,6 +66,10 @@ export const LIFE = {
   mourn: { d: 1.6, loop: 1, k: K(`0|hp:0,0,0,0,-.6,-.06 th:.1,0,.1 sh:2.3 ft:.6 sp:.5 ch:.32 hd:.4 ua:-.9,-.5,.05 fa:-2.6;.4|ch:.4 hd:.46;.6|ch:.33;.8|ch:.41 hd:.44;1.1|ch:.3 hd:.4`) },
   // Lire : le livre tenu à deux mains, une page tournée de temps à autre
   read: { d: 5, loop: 1, k: '0|uaL:-.45,-.45,.05 faL:-1.75 uaR:-.45,-.45,.05 faR:-1.75 hd:.36,.06 ch:.06;2.2|hd:.4,-.08;3.6|uaR:-.45,-.45,.05 faR:-1.75;4|uaR:-.5,-.8,.05 faR:-1.9;4.4|uaR:-.45,-.45,.05 faR:-1.75 hd:.36,.06' },
+  // Lire un rouleau (feuille, rôle, supplique) : tenu des deux mains par ses bouts, les yeux descendent la page ; une carte : dépliée bas
+  // et large, le buste penché, le regard va d'un bord à l'autre (fil des écrits, ui_read.js)
+  read_scroll: { d: 5, loop: 1, k: '0|uaL:-.5,-.2,.15 faL:-1.45 uaR:-.5,-.2,.15 faR:-1.45 hd:.3,0 ch:.05;1.6|hd:.38,.04;3.2|hd:.46,-.03 uaL:-.48,-.2,.16 uaR:-.48,-.2,.16;4.4|uaL:-.5,-.2,.15 faL:-1.45 uaR:-.5,-.2,.15 faR:-1.45 hd:.3,0' },
+  read_map: { d: 6, loop: 1, k: '0|uaL:-.62,-.08,.22 faL:-.95 uaR:-.62,-.08,.22 faR:-.95 hd:.52,0 ch:.14;1.5|hd:.55,.2;3|hd:.6,0 ch:.16;4.5|hd:.55,-.2;5.4|uaL:-.62,-.08,.22 faL:-.95 uaR:-.62,-.08,.22 faR:-.95 hd:.52,0 ch:.14' },
   // Danser à la fête : le bassin balance, les bras montent tour à tour, petits pas
   dance: { d: 1.6, loop: 1, k: K(`0|hp:0,.12,.06,.04,-.04 sp:0,-.1,-.06 ch:0,-.1 uaL:-1.9,0,.5 faL:-1 uaR:-.3,0,.4 faR:-1.2 thL:-.35 shL:.6 thR:0 shR:.12;.4|hp:0,0,0,0,0 thL:0 shL:.1 thR:0 shR:.1;
     .8|hp:0,-.12,-.06,-.04,-.04 sp:0,.1,.06 ch:0,.1 uaR:-1.9,0,.5 faR:-1 uaL:-.3,0,.4 faL:-1.2 thR:-.35 shR:.6 thL:0 shL:.12;1.2|hp:0,0,0,0,0 thR:0 shR:.1 thL:0 shL:.1`) }
