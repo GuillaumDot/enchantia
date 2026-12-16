@@ -38,7 +38,7 @@ function hue(c) { if (!c) return 0; const r = (c >> 16) & 255, g = (c >> 8) & 25
 
 // Le signalement de i tel qu'on le voit maintenant (tableau de 11 petits entiers).
 export function sigOf(s, i = s.playerIdx) {
-  const n = getNpc(s, i, N), e = s.ext[i] || {}, L = deriveNpcLook(n, e, s.day, s), mk = marksOf(e), cs = L.sg && L.sg.fl & 3 ? 1 + ((L.town ?? e.town) | 0) : 0; // couleurs d'un bourg : brassard, écharpe (L.sg.fl, L.town : signs.js de la PR 114, actif quand il sera sur main)
+  const n = getNpc(s, i, N), e = s.ext[i] || {}, L = deriveNpcLook(n, e, s.day, s), mk = marksOf(e), cs = L.sg && L.sg.fl & 3 ? 1 + ((L.town ?? e.town) | 0) : 0; // couleurs d'un bourg : brassard, écharpe (L.sg.fl, L.town : signs.js)
   const wear = L.armor >= 1 ? 5 + Math.min(3, L.armor) : at(WEAR, L.over);
   const face = mk.scar[0] || mk.cut[0] >= 2 || mk.band[0] || L.scar ? 1 : 0;
   return [L.sex | 0, at(STYLE, L.hair && L.hair.style), tint(L.hair ? L.hair.color : 0), at(BEARD, L.beard), at(HEAD, L.head), wear, hue(L.armor >= 2 ? 0 : L.overCol), L.cloak ? 1 + hue(L.cloak) : 0,
