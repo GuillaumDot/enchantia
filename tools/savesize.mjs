@@ -9,9 +9,10 @@ import { pathToFileURL } from 'url';
 import { srcDir } from './lib/repo.mjs';
 
 const imp = (m) => import(pathToFileURL(srcDir() + '/' + m + '.js').href);
-const [core, state, grid, collide, save, town] = await Promise.all(['sim_core', 'state', 'grid', 'collide', 'save', 'settlement'].map(imp));
 const pos = process.argv.slice(2).filter((a) => !a.startsWith('--')), opt = (k, d) => { const i = process.argv.indexOf(k); return i > 0 ? +process.argv[i + 1] : d; };
 const seed = +(pos[0] || 7) >>> 0, days = +(pos[1] || 10), every = opt('--every', 5), top = opt('--top', 12);
+globalThis.ENCHANTIA_SEED = seed; // la graine fixe les bourgs : posée avant de charger le jeu
+const [core, state, grid, collide, save, town] = await Promise.all(['sim_core', 'state', 'grid', 'collide', 'save', 'settlement'].map(imp));
 const s = state.createWorldState(seed); collide.installCollide(s, grid.getCell); core.populateWorld(s, { name: 'Veilleur' }); core.installSim(s);
 const TOWNS = town.SETTLEMENTS.filter((t) => t.r > 0);
 const kb = (n) => (n / 1024).toFixed(1).padStart(6) + ' Ko';

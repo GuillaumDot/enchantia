@@ -5,11 +5,16 @@
 // Sortie : même contrat que les bourgs organiques (t.lots, t.walls, t.gates, t.market) + t.sq (places) et lot.q (quartier).
 import { TC, hf, put, at, freeRect, fillRect, pave, plant } from './settle_grid.js';
 
-export const PLAN = { // W demi-largeur de l'enceinte, c pan coupé, lines = rues (écart au centre), rd = chemin de ronde
+export const PLAN = { // gabarits (t.plan = le tracé réel du bourg, varié par la graine) : W demi-largeur de l'enceinte, c pan coupé, lines = rues (écart au centre), rd = chemin de ronde
   city: { W: 20, c: 7, lines: [-14, -5, 5, 14], av: 5, rd: 18 },
   town: { W: 13, c: 4, lines: [-4, 4], av: 4, rd: 12 }
 };
 // Quartier d'un îlot selon sa place (u vers la grande porte, v à sa droite) : cité 5 x 5 îlots, ville 3 x 3.
+function vary(t, B) { // chaque ville close a son tracé : pans coupés plus ou moins larges, îlots inégaux, quartiers en miroir (graine)
+  const h = (n) => hf(t.id, 0x70 + n, 37), city = t.kind === 'city', W = B.W + (h(1) < 0.5 ? 0 : 1), o = city && W > B.W ? 1 : 0; // jamais plus serré que le gabarit : les îlots gardent leurs cours
+  const lines = city ? [-(14 + (o && h(3) < 0.5 ? 1 : 0)), -B.av, B.av, 14 + (o && h(4) < 0.5 ? 1 : 0)] : B.lines; // enceinte plus large seulement : la couronne des bas-quartiers garde un rang de masures
+  return { W, c: B.c + Math.round((h(2) - 0.5) * (city ? 5 : 2.4)), lines, av: B.av, rd: W - (B.W - B.rd), flip: h(5) < 0.5 ? -1 : 1 };
+}
 const QUART = {
   city: (u, v) => (Math.abs(u) === 2 || Math.abs(v) === 2 ? 'low' : u === 1 ? ['inn', 'market', 'arms'][v + 1] : u === -1 ? ['noble', 'temple', 'craft'][v + 1] : 'bourg'),
   town: (u, v) => (u && v ? (u > 0 ? 'low' : v > 0 ? 'arms' : 'bourg') : u === 1 ? 'inn' : u === -1 ? 'temple' : v === 1 ? 'craft' : 'bourg')
@@ -100,7 +105,7 @@ function blocks(t, P, F) { // îlots entre les rues : rôle du quartier, places 
     const ci = i - mid, cj = j - mid; if (!ci && !cj) continue;
     const b = { x0: t.x + cuts[i] + 1, x1: t.x + cuts[i + 1] - 1, y0: t.y + cuts[j] + 1, y1: t.y + cuts[j + 1] - 1, cx: ci, cy: cj };
     if (!trim(b)) continue;
-    const q = quart(ci * fx + cj * fy, cj * fx - ci * fy); let cand = rows(t, b, q, q === 'temple');
+    const q = quart(ci * fx + cj * fy, (cj * fx - ci * fy) * P.flip); let cand = rows(t, b, q, q === 'temple');
     if (q === 'market') { for (let y = b.y0; y <= b.y1; y++) for (let x = b.x0; x <= b.x1; x++) put(x, y, TC.PLAZA); t.sq.market = b; t.market = [(b.x0 + b.x1) >> 1, (b.y0 + b.y1) >> 1]; continue; }
     if (q === 'temple') { cand = cand.filter((l) => l.near); t.sq.temple = b; } // le temple seul face à la place, jardin clos derrière
     if (q === 'arms' && cand.some((l) => !l.near)) { cand = cand.filter((l) => l.near); t.sq.arms = b; }
@@ -134,7 +139,7 @@ export function posterns(t) { // un sentier (port, mare, mine…) a percé l'enc
 }
 
 export function planTown(t, links) { // links : [{ a: cap de la route, to: id du voisin }], le premier = grande porte
-  const P = PLAN[t.kind], pal = t.style === 'wood' || t.style === 'stilt', G = gatesOf(t, P, links, t.kind === 'city');
+  const P = vary(t, PLAN[t.kind]), pal = t.style === 'wood' || t.style === 'stilt', G = gatesOf(t, P, links, t.kind === 'city');
   t.plan = P; t.pal = pal ? 1 : 0;
   walls(t, P, G, pal); streets(t, P, G); blocks(t, P, G[0].s); assign(t);
   t.gates = G;

@@ -10,9 +10,9 @@ const argv = process.argv.slice(2), root = argv.includes('--root') ? argv[argv.i
 let bad = 0;
 const say = (okk, m) => { console.log((okk ? '✓ ' : '✗ ') + m); if (!okk) bad++; };
 
-// 1. Import réel de chaque module (main.js exclu : il lance le jeu ; il est couvert par la partie plus bas).
+// 1. Import réel de chaque module (main.js et boot.js exclus : ils lancent le jeu ; ils sont couverts par la partie plus bas).
 {
-  const mods = testLists(root).ALL.filter((m) => m !== 'main');
+  const mods = testLists(root).ALL.filter((m) => m !== 'main' && m !== 'boot');
   const page = `<!DOCTYPE html><script type="importmap">{ "imports": { "three": "./vendor/three.module.min.js" } }</script><script type="module">
   window.__IMP = []; for (const m of ${JSON.stringify(mods)}) { try { await import('./src/' + m + '.js'); } catch (e) { window.__IMP.push(m + ' : ' + (e && e.message)); } } window.__DONE = 1;</script>`;
   const g = await launch({ w: 400, h: 300 }); await serve(g.page, root, (p) => (p === '/__imports.html' ? { body: page } : null));

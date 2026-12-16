@@ -1,6 +1,6 @@
 // tools/pw/lib.mjs — Le jeu dans Chromium sans serveur : chaque requête http://g/… est servie depuis www/ par page.route
 // (un serveur http en arrière-plan est bloqué dans ces conteneurs). Utilisé par shot.mjs, perf.mjs, browser.mjs.
-//   const { page, close } = await openGame({ root, w: 844, h: 390, dpr: 1, seed: 7 }); await tp(page, 58, 50); await shot(page, 'x.png');
+//   const { page, close } = await openGame({ root, w: 844, h: 390, dpr: 1, seed: 7 }); await tp(page, 40, 52); await shot(page, 'x.png');
 // Pièges connus : cliquer par evaluate (el.click()) — elementHandle.click() dépasse le délai sous swiftshader ; waitForFunction avec
 // une fonction async rend une promesse, donc « vrai » tout de suite : prédicats synchrones seulement ; pas de `//` dans le code passé
 // à evaluate s'il est aplati sur une ligne ; ne pas lancer deux navigateurs à la fois (swiftshader prend tout le processeur).
@@ -40,11 +40,13 @@ export async function launch({ w = 844, h = 390, dpr = 1, touch = true } = {}) {
   return { browser, context, page, errors, close: () => browser.close() };
 }
 
-// Ouvre le jeu et lance une partie : #create, attente du volet de création (#begin), Commencer. seed fige Date.now jusque-là
+// Ouvre le jeu et lance une partie : #create, attente du volet de création (#begin), Commencer. seed = graine du monde (bourgs,
+// lieux et terrain : les mêmes que sous Node avec cette graine) ; elle fige aussi Date.now jusque-là
 // (même monde pour deux versions comparées) ; perf : mesure du temps JS de chaque image (rAF) dès le chargement.
 export async function openGame({ root = ROOT, seed = 7, wait = 60000, ...o } = {}) {
   const g = await launch(o), { page } = g;
   await page.addInitScript(({ seed }) => {
+    if (seed != null) globalThis.ENCHANTIA_SEED = seed >>> 0; // graine du monde (boot.js la respecte) : mêmes bourgs que `node tools/map.mjs --seed`
     const now = Date.now.bind(Date); let frozen = seed != null; Date.now = () => (frozen ? 1.7e12 + seed * 86400000 : now()); window.__unfreeze = () => { frozen = false; };
     const raf = window.requestAnimationFrame.bind(window); window.__pf = []; window.__calls = [];
     window.requestAnimationFrame = (cb) => raf((t) => { const a = performance.now(); cb(t); window.__pf.push(performance.now() - a); const r = window.__app && window.__app.ctx && window.__app.ctx.renderer; if (r) window.__calls.push(r.info.render.calls); });
@@ -53,10 +55,17 @@ export async function openGame({ root = ROOT, seed = 7, wait = 60000, ...o } = {
   await page.goto('http://g/index.html');
   await page.waitForFunction(() => document.getElementById('create'), null, { timeout: wait });
   await page.evaluate(() => import('./src/main.js').then((m) => { window.__app = m.appState; }));
+  await page.waitForFunction(() => window.__app && window.__app.intro, null, { timeout: wait }); // boot.js tire la graine puis charge le jeu : attendre que le titre soit branché avant de cliquer
   await page.evaluate(() => document.getElementById('create').click());
   await page.waitForFunction(() => document.getElementById('begin'), null, { timeout: wait });
   await page.evaluate(() => { document.getElementById('begin').click(); window.__unfreeze(); });
   await page.waitForFunction(() => window.__app && window.__app.running && !window.__app.creating && window.__app.ctx, null, { timeout: wait });
+  // Le héros ouvre les yeux (wake_view.js) : image par image sous swiftshader cela prend des minutes, la capture est noire et la caméra
+  // du réveil écrase le zoom demandé. On laisse les paupières se fermer, puis on joue le réveil d'un trait (deux passes : voile, réveil).
+  for (let k = 0; k < 2; k++) {
+    await page.waitForFunction(() => document.getElementById('wake'), null, { timeout: 3000 }).catch(() => {});
+    await page.evaluate(() => import('./src/wake_view.js').then((W) => { for (let i = 0; i < 900 && W.closeEyes.open(); i++) W.stepWake(window.__app, 0.05); }));
+  }
   await page.evaluate(() => { const p = window.__app.ctx.perf; if (p) p.cool = 1e9; }); // pas de baisse de Tier pendant les captures
   return g;
 }

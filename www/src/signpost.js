@@ -59,7 +59,7 @@ export function signposts() {
     const x = Math.round(p.x), y = Math.round(p.y), fork = p.fork != null, host = fork ? null : hostOf(p.x, p.y);
     if (LIST.some((q) => q.x === x && q.y === y)) continue;
     const dests = destsOf(host || roadHost(p.x, p.y), p.x, p.y); // embranchement : le sentier d'abord, puis la route qu'il quitte
-    if (fork) { const i = dests.findIndex((d) => d.key === t.key); if (i >= 0) dests.splice(i, 1); dests.unshift({ key: t.key, name: t.name, kind: t.kind, x: t.x, y: t.y, by: 'path', len: pathLen(t.path, p.fork) }); }
+    if (fork) { const i = dests.findIndex((d) => d.key === t.key); if (i >= 0) dests.splice(i, 1); dests.unshift({ key: t.key, name: t.name, kind: t.kind, x: t.x, y: t.y, by: 'path', len: pathLen(t.path, p.fork) + Math.hypot(t.x - t.path[0], t.y - t.path[1]) }); } // jusqu'au coeur du lieu : le sentier s'arrête au bord de sa place
     LIST.push({ x, y, fork: fork ? { key: t.key, name: t.name } : null, host: host && { key: host.key, name: host.name, kind: host.kind }, dests });
   }
   return LIST;

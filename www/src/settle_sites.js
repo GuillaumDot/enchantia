@@ -1,32 +1,60 @@
-// www/src/settle_sites.js — Lieux de regroupement hors des bourgs (pur, ZÉRO import hors settle_grid) : auberge-relais au bord
-// de la grande route, camp de bûcherons en forêt, autel de pèlerins, repaire de bandits palissadé (Gothic/Kenshi : le monde
-// entre les villes est habité). Chaque lieu = clairière aplanie (biome.js), décors (gfx_town), habitants (town_life).
+// www/src/settle_sites.js — Lieux de regroupement hors des bourgs (pur : settle_grid, settle_pick, settle_land) : auberge-relais
+// au bord de la grande route, camp de bûcherons en forêt, autel de pèlerins, repaire de bandits palissadé (Gothic/Kenshi : le
+// monde entre les villes est habité). Chaque lieu = clairière aplanie (biome.js), décors (gfx_town), habitants (town_life).
+// Leur place naît de la graine et du pays : le long d'une route (u, côté et retrait tirés par la graine, sol sec) ou entre des
+// bourgs (by), puis là où le terrain donne ce que le lieu attend (WANT : forêt, roche, eau, hauteur, à l'écart des routes).
 import { TC, hf, put, at, disk, fillRect, track } from './settle_grid.js';
 import { CAMPS, CAMP_BUILD } from './settle_camps.js';
+import { pickCamp } from './settle_pick.js';
+import { fit } from './settle_land.js';
 
-const DEFS = [
+const DEFS = [ // road : le long de cette route ; by : entre ces bourgs (out : écart tiré par la graine)
   { key: 'relais', name: 'Relais de la Brume', kind: 'inn', road: ['brumeval', 'saules'], u: 0.42, r: 6 },
-  { key: 'haches', name: 'Camp des Haches', kind: 'lumber', x: 86, y: 106, r: 6 },
-  { key: 'autel', name: 'Autel des Brumes', kind: 'shrine', x: 32, y: 70, r: 5 },
-  { key: 'ecorcheurs', name: 'Repaire des Écorcheurs', kind: 'bandit', x: 156, y: 32, r: 7 }
+  { key: 'haches', name: 'Camp des Haches', kind: 'lumber', by: ['brumeval', 'saules', 'moulin'], out: 16, r: 6 },
+  { key: 'autel', name: 'Autel des Brumes', kind: 'shrine', by: ['brumeval', 'moulin'], out: 8, r: 5 },
+  { key: 'ecorcheurs', name: 'Repaire des Écorcheurs', kind: 'bandit', by: ['saules', 'cendres'], out: 34, r: 7 }
 ];
+const WANT = { lumber: { forest: 3 }, shrine: { hill: 1.5 }, bandit: { forest: 1.5 }, ruin: { hill: 2 }, mine: { rock: 3 }, fisher: { water: 2.5 }, // ce que le lieu attend du pays
+  hermit: { forest: 1.5, bog: 0.5 }, stones: { hill: 2 }, hunt: { forest: 2.5 }, graves: { hill: 0.8, meadow: 0.5 } };
+const HIDDEN = /bandit|ruin/; // repaires : loin de toute route
 export const SITES = [];
 
 function nearestRoad(roads, x, y) { // case de route la plus proche (hors bourg) : départ du sentier
   let b = null, bd = 1e9;
   for (const r of roads) for (let i = 0; i < r.cells.length; i += 2) { const d = (r.cells[i] - x) ** 2 + (r.cells[i + 1] - y) ** 2; if (d < bd) { bd = d; b = [r.cells[i], r.cells[i + 1]]; } }
+  if (b) b.d = Math.sqrt(bd);
   return b;
+}
+
+function place(t, d, i, towns, roads) { // où poser le lieu dans CETTE partie
+  const near = (x, y, m) => towns.some((q) => Math.hypot(q.x - x, q.y - y) < q.r + m) || SITES.some((q) => Math.hypot(q.x - x, q.y - y) < q.r + t.r + 8);
+  const clear = (x, y, R) => { for (let dy = -R; dy <= R; dy += 2) for (let dx = -R; dx <= R; dx += 2) if (at(x + dx, y + dy) > TC.CLEAR) return false; return true; };
+  if (d.road) { // le long de la route : plusieurs abscisses et les deux côtés, le sol le plus sec et le plus plat l'emporte
+    const r = roads.find((q) => q.a === d.road[0] && q.b === d.road[1]) || roads[0], p = r.pts, off = Math.round((d.off || 6) * (0.85 + hf(i, 0x21, 5) * 0.4)); let best = null, bs = -1e9;
+    for (let k = -6; k <= 6; k++) for (const sd of d.side ? [d.side] : [1, -1]) {
+      const u = Math.min(0.86, Math.max(0.14, d.u + (hf(i, 0x21, 7) - 0.5) * 0.2 + k * 0.035)), j = Math.min(p.length - 2, Math.floor(p.length * u));
+      const tx = p[j + 1][0] - p[j][0], ty = p[j + 1][1] - p[j][1], tl = Math.hypot(tx, ty) || 1, x = Math.round(p[j][0] - ty / tl * sd * off), y = Math.round(p[j][1] + tx / tl * sd * off);
+      const gap = Math.min(...towns.map((q) => Math.hypot(q.x - x, q.y - y) - q.r), ...SITES.map((q) => Math.hypot(q.x - x, q.y - y) - q.r - 2)) - t.r; // route courte entre deux bourgs rapprochés : le plus loin des deux
+      const sc = fit('', x, y, t.r) + fit('', p[j][0], p[j][1], 2) * 0.5 - Math.abs(k) * 0.25 + hf(i, k, sd + 9) * 0.8 - (gap < 10 ? (10 - gap) * 3 : 0);
+      if (sc > bs) { bs = sc; best = { x, y, face: Math.atan2(-ty / tl * sd, tx / tl * sd), rx: p[j][0], ry: p[j][1] }; }
+    }
+    Object.assign(t, best || { x: Math.round(p[p.length >> 1][0]) + 6, y: Math.round(p[p.length >> 1][1]), face: 0, rx: p[p.length >> 1][0], ry: p[p.length >> 1][1] });
+  } else { // entre des bourgs, à l'écart : la graine tire la direction
+    const by = d.by.map((k) => towns.find((q) => q.key === k)), a = hf(i, 0x22, 3) * 6.2832, o = (d.out || 0) * (0.5 + hf(i, 0x22, 4) * 0.5);
+    t.x = Math.round(by.reduce((v, q) => v + q.x, 0) / by.length + Math.cos(a) * o); t.y = Math.round(by.reduce((v, q) => v + q.y, 0) / by.length + Math.sin(a) * o);
+  }
+  const need = WANT[t.kind]; if (!need || (d.road && !(d.off >= 12))) return; // au bord de la route : il y reste
+  const hid = HIDDEN.test(t.kind), free = (x, y) => {
+    if (near(x, y, 20) || !clear(x, y, t.r + 2)) return false;
+    const g = nearestRoad(roads, x, y); return !g || (hid ? g.d >= 12 : g.d >= t.r + 4 && g.d <= 46);
+  };
+  for (const w of [1, 1.8, 3]) { const b = pickCamp(t, need, Math.round((d.road ? 9 : 26) * w), free); if (b) { t.x = b.x; t.y = b.y; break; } } // rien de libre à portée (bourgs voisins cette partie-ci) : plus loin
 }
 
 export function layoutSites(towns, roads) {
   [...DEFS, ...CAMPS].forEach((d, i) => { // + lieux du grand monde (settle_camps.js)
     const t = { ...d, id: 100 + i, zone: 1, lots: [], props: [], anchors: [] };
-    if (d.road) { // auberge posée en retrait de la route, façade vers elle
-      const r = roads.find((q) => q.a === d.road[0] && q.b === d.road[1]) || roads[0], p = r.pts, j = Math.floor(p.length * d.u);
-      const tx = p[j + 1][0] - p[j][0], ty = p[j + 1][1] - p[j][1], tl = Math.hypot(tx, ty) || 1, sd = d.side || (hf(i, 3) < 0.5 ? 1 : -1), off = d.off || 6; // off : retrait de la route
-      t.face = Math.atan2(-ty / tl * sd, tx / tl * sd); t.rx = p[j][0]; t.ry = p[j][1];
-      t.x = Math.round(p[j][0] - ty / tl * sd * off); t.y = Math.round(p[j][1] + tx / tl * sd * off);
-    }
+    place(t, d, i, towns, roads);
     t.zone = d.zone || (Math.hypot(t.x, t.y) > 150 ? 2 : 1);
     disk(t.x, t.y, t.r + 1.5, TC.TOWN);
     (BUILD[t.kind] || CAMP_BUILD[t.kind])(t, roads, { P, A, ring, fork, lot, nearestRoad });

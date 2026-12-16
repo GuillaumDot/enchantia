@@ -5,7 +5,7 @@
 //   node tools/pw/audio.mjs --nature [regex] [--wav x.wav] voix de la nature (audio_nature.NATURE_PLAY) : jour léger, nuit inquiétante
 //   node tools/pw/audio.mjs --music 0,2,4 [--bars 8] [--heat 0.6] [--wav /tmp/m.wav]   morceaux de combat (music_score + music_inst)
 //   node tools/pw/audio.mjs --voice [regex] [--emo anger] [--level shout] [--wav x.wav]  mimiques des PNJ, 4 timbres, émotion, niveau
-//   node tools/pw/audio.mjs --game [--secs 40] [--at -10,92]            partie réelle : nuit, jour, combat ; voix de nature entendues, morceau, nœuds audio
+//   node tools/pw/audio.mjs --game [--secs 40] [--at 38,132]            partie réelle : nuit, jour, combat ; voix de nature entendues, morceau, nœuds audio
 //   node tools/pw/audio.mjs --foley [--secs 30]            partie réelle : instants de clip qui sonnent (bourg, gestes du héros), bêtes en forêt
 //   node tools/pw/audio.mjs --ir                            réponses impulsionnelles des lieux (audio_space.buildIR) : longueur, temps de calcul
 // Repères : crête 0,1-0,9 (au-delà de 1 : saturation, sous 0,02 : inaudible) ; RMS d'un morceau de musique 0,05-0,25.
@@ -52,7 +52,7 @@ if (MODE === '--foley') { // bruitage des gestes (audio_clips.js) : ce que le je
     T.TOUCH.sound = (n, m, c) => { const t = m.userData.folT; s0(n, m, c); L.push((m.userData.folT !== t ? '♪ ' : '· ') + c + '.' + n); };
     B.ANIM_HOOKS.beastFx = (m, R, a, sh, th) => { const t = m.userData.folT; b0(m, R, a, sh, th); if (m.userData.folT !== t) L.push('♪ ' + m.userData.kind + '.' + a); }; }));
   const take = async (label) => { const L = await page.evaluate(() => window.__fol.splice(0)); const c = {}; for (const k of L) c[k] = (c[k] || 0) + 1; log[label] = c; };
-  await tp(page, 58, 50); await hour(page, 10, secs); await sleep(2000); await page.evaluate(() => window.__fol.splice(0));
+  const mid = await run(page, "import('./src/settlement.js').then((T) => [T.SETTLEMENTS[0].x, T.SETTLEMENTS[0].y])"); await tp(page, mid[0], mid[1]); await hour(page, 10, secs); await sleep(2000); await page.evaluate(() => window.__fol.splice(0));
   for (const g of ['clap', 'sit_down', 'get_up', 'cough', 'dodge_l', 'stagger_back', 'kneel_down', 'read', 'stretch']) { // le héros joue ses gestes
     await run(page, `import('./src/anim3d.js').then((A) => A.playAction(ctx.entityMeshes.get(s.playerIdx + 1) || [...ctx.entityMeshes.values()][0], '${g}'))`); await sleep(1800); }
   await sleep(secs * 500); await take('bourg');
@@ -71,7 +71,7 @@ if (MODE === '--game') { // partie réelle : l'oreille du jeu, sans haut-parleur
   await page.evaluate(() => { const f = window.fetch, L = (window.__aud = []); window.fetch = (u, o) => f(u, o).then((r) => { if (/\/audio\//.test(String(u))) L.push([String(u).replace(/^.*\/audio\//, ''), r.ok]); return r; }); }); // fichiers son demandés
   await page.mouse.click(420, 200); await page.evaluate(() => import('./src/audio.js').then((a) => a.unlock()));
   const probe = () => page.evaluate(() => Promise.all(['audio_nature', 'music_combat', 'audio_space'].map((m) => import(`./src/${m}.js`))).then(([n, m, sp]) => ({ nature: n.stepNature.state.log.slice(), env: sp.SP.info.env, hrtf: sp.SP.hrtf, verb: !!sp.SP.verb, music: m.MUS.on, tier: m.MUS.tier, played: m.MUS.played, file: m.MUS.file ? m.MUS.file.tier : -1, ear: [Math.round(sp.SP.lx / 2), Math.round(sp.SP.lz / 2)], trees: sp.SP.info.trees })));
-  const rows = [], at = String(opt('--at', '-10,92')).split(',').map(Number); await tp(page, at[0], at[1]); await sleep(3000); // forêt du monde des captures (openGame, graine 7)
+  const rows = [], at = String(opt('--at', '38,132')).split(',').map(Number); await tp(page, at[0], at[1]); await sleep(3000); // forêt du monde des captures (openGame, graine 7)
   // sous swiftshader le pouls sonore tourne 4 fois moins vite : on n'attend pas le premier tirage de chaque voix
   for (const [label, h] of [['nuit', 23], ['jour', 9]]) { await hour(page, h, secs / 2); await sleep(1500); await page.evaluate(() => import('./src/audio_nature.js').then((n) => { const S = n.stepNature.state; S.log.length = 0; S.next.fill(0.001); S.gap = 0; })); await sleep(secs * 500); rows.push([label, await probe()]); }
   await run(page, "import('./src/combat.js').then((C) => import('./src/state.js').then((S) => { const p = S.getNpc(s, s.playerIdx, {}); for (let k = 0; k < 3; k++) S.dispatchIntent(s, { type: 'spawn', npc: { gridX: p.gridX + 2 + k, gridY: p.gridY + 1, faction: 2, level: 6, hp: 70, maxHp: 70, bitFlags: 4096 } }); C.enterCombat(s, s.playerIdx); }))");
