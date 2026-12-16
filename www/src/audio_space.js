@@ -74,7 +74,7 @@ export function moveSpatial(ch, x, y, z, vol = 1, now = false) {
 
 // 4 Hz : position de l'oreille (mètres), vent, lieu sonore (lu 1 fois par seconde). Retourne le lieu courant.
 export function stepSpace(A, grid, lx, lz, wind, dt) {
-  SP.grid = grid; SP.lx = lx; SP.lz = lz; SP.wind = wind; SP.t -= dt;
+  SP.grid = grid; SP.lx = lx; SP.lz = lz; SP.wind = wind; SP.gy = +A.gy || 0; SP.t -= dt; // A.gy : sol sous le héros (relief continu, PR 89)
   if (SP.t <= 0 && grid) { SP.t = 1; envAt(grid, lx / 2, lz / 2, SP.info); setSpaceEnv(A, SP.info.env); }
   return SP.env;
 }

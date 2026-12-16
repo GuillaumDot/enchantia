@@ -32,7 +32,7 @@ export const NATURE = Object.freeze([
   ['moan', NIGHT, pl('forest', 'ruin', 'valley'), (c) => c.w >= 1, 0.5, [10, 20], 'any', 1],
   ['trunk', NIGHT, pl('forest'), () => true, 0.8, [8, 20], 'tree', 0.9]
 ]);
-const S = { t: 0, next: new Float32Array(NATURE.length), seed: 0x6a7, gap: 0, pos: { x: 0, z: 0, y: 0 } };
+const S = { t: 0, next: new Float32Array(NATURE.length), seed: 0x6a7, gap: 0, pos: { x: 0, z: 0, y: 0 }, log: [] }; // log : 12 dernières voix (outils, tests)
 function rnd() { let h = (S.seed = (S.seed + 0x6d2b79f5) | 0); h = Math.imul(h ^ (h >>> 15), h | 1); h ^= h + Math.imul(h ^ (h >>> 7), h | 61); return ((h ^ (h >>> 14)) >>> 0) / 4294967296; }
 const notes = (K, t, n, f, dur, gap, vol, glide = 1, type = 'sine') => { let k = t; for (let i = 0; i < n; i++) { const g = f(i), d = dur(i); K.tone(type, k, d, g, g * glide, vol); k += d + gap(i); } return k - t; };
 
@@ -93,6 +93,7 @@ export function stepNature(A, s, px, py, dt) {
     if (!ok) continue;
     const y = src === 'sky' ? 14 : src === 'tree' ? 4 + rnd() * 3 : 0.4, K = synthKit(A, spatialIn(A, A.amb, S.pos.x, y, S.pos.z, vol * Math.min(6, (dist[0] + dist[1]) / 8)), 1); // un merle porte loin : niveau à la source selon sa distance d'écoute
     NATURE_PLAY[key](K, A.ctx.currentTime + 0.05, rnd);
+    S.log.push(key); if (S.log.length > 12) S.log.shift();
     S.gap = when === NIGHT ? 3 + rnd() * 4 : 1.2 + rnd() * 1.5; // léger le jour, longs silences la nuit
     return key;
   }

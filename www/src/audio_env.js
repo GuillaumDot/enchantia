@@ -12,17 +12,17 @@ const solid = (v) => (v >> 20) & 1, inside = (v) => (v >> 23) & 1, cover = (v) =
 // Lieu sonore autour de la case (x, y). out = { env, trees, water, walls, inside, rooms, paved, rough, biome }.
 export function envAt(grid, x, y, out = {}) {
   x = Math.round(x); y = Math.round(y);
-  let trees = 0, water = 0, walls = 0, rooms = 0, paved = 0, lo = 9, hi = -1;
+  let trees = 0, water = 0, walls = 0, rooms = 0, paved = 0, road = 0, lo = 9, hi = -1;
   for (let dy = -R; dy <= R; dy++) for (let dx = -R; dx <= R; dx++) {
     const v = getCell(grid, x + dx, y + dy), c = cover(v), su = surf(v), h = high(v);
     if (c === 2) trees++; else if (solid(v)) walls++;
-    if (su === 4) water++; if (su === 2 || su === 9) paved++; if (inside(v)) rooms++;
+    if (su === 4) water++; if (su === 9) paved++; else if (su === 2) road++; if (inside(v)) rooms++;
     if (h < lo) lo = h; if (h > hi) hi = h;
   }
   const here = getCell(grid, x, y), bi = grid.seed !== undefined ? sampleBiome(grid.seed, x, y, B).b : 0;
   out.trees = trees; out.water = water; out.walls = walls; out.rooms = rooms; out.paved = paved; out.rough = hi - lo; out.inside = inside(here); out.biome = bi;
   out.env = out.inside ? (rooms > 40 ? 'hall' : 'room')
-    : walls > 26 && paved > 8 ? 'town'
+    : paved > 30 || (walls > 26 && paved + road > 8) ? 'town' // place dallée, ou rues bordées de maisons
     : walls > 18 ? 'ruin'
     : trees > 30 ? 'forest'
     : out.rough >= 2 || bi === BIOME.ALPINE || bi === BIOME.HIGHLAND && out.rough >= 1 ? 'valley'
