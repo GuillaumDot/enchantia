@@ -1,7 +1,7 @@
 // www/src/haul.js — Les habitants et les objets déplacés (pur, headless, 0 aléa). Chaque objet a quelqu'un qui y tient (keeperOf : le
 // marchand pour son étal, l'artisan pour ce qui borde son échoppe, le bourg pour un banc, toi pour ce qui est chez toi). Un habitant sait
 // S'IL FAUT le bouger (mustMove : 1 plus à sa place, 2 il gêne une rue, une route, un seuil) et S'IL LE PEUT (canHaul : sa force contre le
-// poids, heft.js). Il vient, s'arc-boute et le ramène case par case ; trop lourd, il appelle un voisin ; toujours trop lourd, il attend
+// poids, heft.js). Ce qu'il soulève, il le rapporte dans ses bras (haul_tote.js) ; sinon il s'arc-boute et le ramène case par case ; il appelle un voisin, puis attend
 // près de l'objet et te demande un coup de main (pousse avec lui : vos forces s'ajoutent). Sans chemin, il le range sur le bas-côté.
 // Loin du héros, les bourgs rangent en quelques heures. Et ils RÉAGISSENT : bousculer sous ses yeux ce qu'un habitant a posé le fâche,
 // déplacer le bien du bourg fait gronder un témoin, 3 objets dérangés le même jour (un étal compte double) = tapage puni (repute : disorder).
@@ -16,7 +16,7 @@ import { commit, placeAt, witnesses } from './repute.js';
 import { inParty } from './relations.js';
 import { reactOf } from './npc_react.js';
 import { MOVE, objById, displaced, canRest, shift, kgOf, crew } from './movables.js';
-import { HEFT, objInfo, effort, gripOf, strain, forceOf } from './heft.js';
+import { HEFT, objInfo, effort, gripOf, strain, forceOf } from './heft.js'; import { armsJob, armsWork, armsDrop } from './haul_tote.js';
 import { ownerOf } from './owner.js';
 
 const FL = MATH_CAPS.FLAGS, N = {}, P = {}, NEAR = MATH_CAPS.NEAR_M / MATH_CAPS.CELL_M, D4 = [[1, 0], [-1, 0], [0, 1], [0, -1]];
@@ -92,7 +92,7 @@ function stand(s, j, o) { // où se mettre : derrière l'objet (à l'opposé de 
   for (const [ax, ay] of [[-dx, -dy], [-dy, dx], [dy, -dx], [-dx - dy, dx - dy], [dy - dx, -dx - dy]]) if (!s.blocked(o.x + ax, o.y + ay)) { c = [o.x + ax, o.y + ay]; break; }
   Object.assign(j.ov, { x: c[0], y: c[1], cx: o.x, cy: o.y }); poke(s, j.who);
 }
-function drop(s, H, j) { H.jobs.delete(j.id); for (const i of [j.who, j.help]) if (i >= 0) { H.who.delete(i); poke(s, i); } }
+function drop(s, H, j) { H.jobs.delete(j.id); if (j.arms) armsDrop(s, j); for (const i of [j.who, j.help]) if (i >= 0) { H.who.delete(i); poke(s, i); } }
 
 function worker(s, H, o, k, need) { // celui qui y tient s'il l'a remarqué ; pour un bien commun ou un passage coupé, le plus proche (un garde d'abord)
   if (k.kind === 'person' && free(s, H, k.who)) {
@@ -123,19 +123,19 @@ function helper(s, H, j, o, ef) { // le voisin libre le plus fort, s'il suffit �
 function assign(s, H, p) { // une fois par minute de jeu : qui, près du héros, va ranger quoi
   for (const r of displaced(s)) {
     if (H.jobs.size >= HAUL.jobs) return;
-    if (H.jobs.has(r[0]) || s.tick - (r.tk | 0) < 30 || r.no === s.day || cheb(r[1], r[2], p.gridX, p.gridY) > NEAR) continue;
+    if (H.jobs.has(r[0]) || r[4] & MOVE.HELD || s.tick - (r.tk | 0) < 30 || r.no === s.day || cheb(r[1], r[2], p.gridX, p.gridY) > NEAR) continue;
     const o = objById(s, r[0]), need = mustMove(s, o); if (!need) continue;
-    const w = worker(s, H, o, keeperOf(s, o), need); if (w < 0) continue;
-    let path = route(s, o, 0), side = 0; if (!path.length && need === 2) { path = route(s, o, 1); side = 1; }
-    if (!path.length) { r.no = s.day; say(s, 'blocked', w, o); continue; }
-    const j = { id: o.id, who: w, help: -1, path, pi: 0, side, x: o.x, y: o.y, t: s.tick, wait: 0, ask: 0, ov: { act: 'haul', pace: HAUL.pace }, ov2: null };
-    stand(s, j, o); H.jobs.set(o.id, j); H.who.set(w, j); r[4] |= MOVE.SEEN; say(s, 'haul', w, o);
+    const w = worker(s, H, o, keeperOf(s, o), need); if (w < 0) continue; const arms = armsJob(s, w, o); // ce qu'il soulève, il le porte (haul_tote.js)
+    let path = arms ? [] : route(s, o, 0), side = 0; if (!arms && !path.length && need === 2) { path = route(s, o, 1); side = 1; }
+    if (!path.length && !arms) { r.no = s.day; say(s, 'blocked', w, o); continue; }
+    const j = { id: o.id, who: w, help: -1, path, pi: 0, side, arms, x: o.x, y: o.y, t: s.tick, wait: 0, ask: 0, ov: { act: 'haul', pace: HAUL.pace, x: o.x, y: o.y, cx: o.x, cy: o.y }, ov2: null };
+    if (!arms) stand(s, j, o); H.jobs.set(o.id, j); H.who.set(w, j); r[4] |= MOVE.SEEN; say(s, 'haul', w, o);
   }
 }
 
 function work(s, H, j) { // un pas du rangement : venir au contact, s'arc-bouter, avancer l'objet d'une case, le suivre
   const o = objById(s, j.id); if (!o || !fit(s, j.who)) return drop(s, H, j);
-  const r = o.rec, n = getNpc(s, j.who, N);
+  const r = o.rec, n = getNpc(s, j.who, N); if (j.arms) return armsWork(s, j, o, n, () => drop(s, H, j), say, poke);
   if (!r) { if (j.ask) { addOpinion(s, j.who, 3); say(s, 'thanks', j.who, o); } return drop(s, H, j); } // remis à sa place sans lui : c'est toi
   if (o.x !== j.x || o.y !== j.y) { // quelqu'un d'autre l'a bougé : celui qui attendait de l'aide suit, les autres laissent faire
     if (!j.ask) return drop(s, H, j);
@@ -169,7 +169,7 @@ function work(s, H, j) { // un pas du rangement : venir au contact, s'arc-bouter
 function tidyFar(s, H, p) { // une fois par heure, loin du héros : le bourg range ce qu'il peut porter ; au-delà du plafond, le plus ancien rentre
   const L = displaced(s);
   for (let q = L.length - 1; q >= 0; q--) {
-    const r = L[q]; if (cheb(r[1], r[2], p.gridX, p.gridY) <= NEAR || H.jobs.has(r[0])) continue;
+    const r = L[q]; if (cheb(r[1], r[2], p.gridX, p.gridY) <= NEAR || H.jobs.has(r[0]) || r[4] & MOVE.HELD) continue;
     const o = objById(s, r[0]), over = L.length > MOVE.cap && q === 0, k = keeperOf(s, o); let who = k.who;
     if (!over && (!mustMove(s, o) || s.tick - (r.tk | 0) < HAUL.far * 10)) continue;
     if (!over) { // les deux plus forts du lieu (celui qui y tient d'abord) y suffisent-ils ?

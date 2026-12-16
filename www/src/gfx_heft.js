@@ -1,16 +1,16 @@
 // www/src/gfx_heft.js — Les objets déplacés à l'écran. Un objet poussé, tiré ou rangé (movables.js : événement obj_move) glisse d'une
 // case à l'autre au lieu de sauter, soulève un peu de poussière, et reste où on l'a mis : à chaque retour d'un bourg dans la scène
-// (streaming de gfx_town) ou à la reprise d'une partie, il est reposé à sa case. Celui qui pousse se penche (u.strain, loco.js), le
-// héros dès qu'il s'arc-boute, l'habitant quand il range. Les bulles et le bandeau viennent des phrases d'interact_heft.js.
+// (streaming de gfx_town) ou à la reprise d'une partie, il est reposé à sa case. Celui qui pousse ou tire vient au contact, les mains
+// sur l'objet, et l'objet avance à son pas (gfx_contact.js règle l'attente t.w et la durée t.d du glissement). Les bulles et le bandeau
+// viennent des phrases d'interact_heft.js. Ce qu'on porte à bras : gfx_tote.js.
 // gfx_town garde pour chaque objet son rang (rec.mv : pièce seule ou instances d'un lot) : aucun maillage en plus, aucun draw call.
 import * as THREE from '../vendor/three.module.min.js';
 import { getNpc, hash2D } from './state.js';
 import { displaced, objById } from './movables.js';
+import { stepToteGfx, feedToteFx } from './gfx_tote.js'; // porté à bras : l'objet dans les bras, les mains dessus
 import { forceWord } from './heft.js';
 import { heightAt } from './relief.js';
 import { stuckText, reactText } from './interact_heft.js';
-import { faceToward } from './loco.js';
-import { playAction } from './anim3d.js';
 import { spawnParticles } from './vfx3d.js';
 import { showBark } from './npc_barks.js';
 import { lifeToast } from './life_fx.js';
@@ -56,26 +56,20 @@ function sync(ctx, s) { // deux fois par seconde : ce qui est hors place l'est a
   }
 }
 
+const H = { handle, place, spot, st }; // aides prêtées à gfx_tote.js (porter à bras)
+
 // Par image (render3d.renderFrame.world). p : le héros.
 export function stepHeftGfx(ctx, s, p, dt) {
   const S = st(ctx);
-  if ((S.t -= dt) <= 0) { S.t = 0.5; sync(ctx, s); }
+  if ((S.t -= dt) <= 0 && !s.events.some((e) => e.t === 'obj_move')) { S.t = 0.5; sync(ctx, s); } // pas pendant qu'un déplacement attend d'être montré (il glisserait deux fois)
   for (let i = S.tw.length - 1; i >= 0; i--) {
-    const t = S.tw[i]; t.k = Math.min(1, t.k + dt / SLIDE);
+    const t = S.tw[i]; if (t.w > 0) { t.w -= dt; continue; } // il attend que celui qui pousse ait les mains dessus (gfx_contact.js)
+    t.k = Math.min(1, t.k + dt / (t.d || SLIDE)); // t.d : au pas de celui qui le déplace
     const k = t.k * t.k * (3 - 2 * t.k), a = t.a, b = t.b;
     place(t.h, a[0] + (b[0] - a[0]) * k, a[1] + (b[1] - a[1]) * k, a[2] + (b[2] - a[2]) * k, t.k >= 1);
     if (t.k >= 1) S.tw.splice(i, 1);
   }
-  const B = s.wt && s.wt.mv ? s.wt.mv.bump : null, pm = ctx.entityMeshes.get(p.entityId), on = !!B && B.id != null && s.tick - B.tk <= 3;
-  if (pm) { // le héros s'arc-boute : buste en avant, tourné vers l'objet, le geste de pousser (clips_act : push)
-    if (on && !S.was) playAction(pm, 'push'); S.was = on;
-    const u = pm.userData; u.strain = (u.strain || 0) + ((on ? 0.26 + 0.04 * Math.sin((ctx.time || 0) * 9) : 0) - (u.strain || 0)) * Math.min(1, dt * 10);
-    if (on) faceToward(pm, (p.gridX + B.dx) * C, (p.gridY + B.dy) * C);
-  }
-  for (let i = S.lean.length - 1; i >= 0; i--) { // un habitant qui pousse : penché une seconde
-    const q = S.lean[i]; q.t -= dt; q.m.userData.strain = q.t > 0 ? 0.24 * Math.min(1, q.t / 0.3) : 0;
-    if (q.t <= 0) S.lean.splice(i, 1);
-  }
+  stepToteGfx(ctx, s, p, dt, H); // ce qu'on porte à bras suit son porteur (gfx_tote.js) ; qui pousse ou tire vient au contact (gfx_contact.js)
   return S.tw.length;
 }
 
@@ -84,14 +78,12 @@ export function feedHeftFx(app, ev) {
   const s = app.state, ctx = app.ctx; let k = 0;
   for (const e of ev) {
     if (e.t === 'obj_move') {
-      k++; slide(ctx, s, e);
-      const m = e.by >= 0 && e.by !== s.playerIdx && !e.far ? ctx.entityMeshes.get(getNpc(s, e.by, N).entityId) : null;
-      if (m && m.visible) { faceToward(m, e.x * C, e.y * C); playAction(m, 'push'); const S = st(ctx); if (!S.lean.some((q) => q.m === m && (q.t = 1))) S.lean.push({ m, t: 1 }); }
+      k++; slide(ctx, s, e); // celui qui le pousse ou le tire : gfx_contact.js (par feedToteFx)
     } else if (e.t === 'obj_stuck' && e.idx === s.playerIdx) { k++; lifeToast(app, (e.slip ? 'Ça t\'échappe des mains. ' : '') + stuckText(e, e.n | 0)); }
     else if (e.t === 'obj_react') {
       k++; const m = ctx.entityMeshes.get(getNpc(s, e.idx, N).entityId);
       if (m && m.visible && ctx.barks) { showBark(ctx.barks, m, reactText(e.kind, e.k, hash2D(e.idx, e.tick, s.seed | 0)), e.kind === 'mine' || e.kind === 'mess'); m.userData.talkT = 2.4; }
     } else if (e.t === 'force_up' && e.idx === s.playerIdx) { k++; lifeToast(app, `Tes bras forcissent : force ${e.f} (${forceWord(e.f).toLowerCase()}).`); }
   }
-  return k;
+  return k + feedToteFx(app, ev, H); // soulevé, posé, lâché (gfx_tote.js)
 }

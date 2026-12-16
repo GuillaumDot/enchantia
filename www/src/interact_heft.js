@@ -1,11 +1,13 @@
 // www/src/interact_heft.js — Les gestes du héros sur un objet déplaçable (pur, 0 DOM/Three/aléa). En marchant contre un objet on le
 // pousse déjà (movables.bumpPush) ; ici le bouton contextuel : jauger (poids, force qu'il faut, la sienne), pousser d'un cran, l'empoigner
-// pour le tirer derrière soi, le lâcher. findHeftAction propose (gameplay.findInteraction, après tout le reste), useHeft exécute.
+// pour le tirer derrière soi, le lâcher ; le soulever dans ses bras s'il n'est pas trop lourd, le poser (tote.js). findHeftAction propose
+// (gameplay.findInteraction, après tout le reste), useHeft exécute.
 // stuckText / reactText : les phrases du bandeau et des bulles (heft_fx.js les affiche ; les tests les lisent sans écran).
 import { getNpc } from './state.js';
 import { objInfo, forceOf, forceWord } from './heft.js';
 import { objAt, objById, kgOf, crew, tryPush, pushObj, grab, grabbed } from './movables.js';
 import { keeperOf, canHaul } from './haul.js';
+import { TOTE_FR, toteOf, canLift, liftObj, putDown } from './tote.js';
 
 const N = {};
 const WHY = { blocked: 'Ça bute : pas la place.', being: 'Quelqu\'un est dans le passage.', room: 'Ça ne passe pas la porte.', gate: 'Pas sous la porte de la ville.',
@@ -34,9 +36,10 @@ export function reactText(kind, k, v = 0) {
   return L ? L[(v >>> 0) % L.length] : '';
 }
 
-// Geste proposé près d'un objet : { kind: 'heft', sub, label, x, y, id, text, menu } ou null. held : seulement « Lâcher » (objet tenu).
+// Geste proposé près d'un objet : { kind: 'heft', sub, label, x, y, id, text, menu } ou null. held : seulement « Lâcher » (objet tenu) ; rien s'il porte à bras.
 export function findHeftAction(s, p, held = false) {
-  const g = grabbed(s, s.playerIdx);
+  const g = grabbed(s, s.playerIdx), a = toteOf(s, s.playerIdx);
+  if (a) return null; // porté à bras : le bouton Action le pose (ui_grip.js), le bouton du contexte reste aux autres gestes
   if (g) return { kind: 'heft', sub: 'drop', label: 'Lâcher', x: g.x, y: g.y, id: g.id };
   if (held) return null;
   let o = null, bd = 9; const B = s.wt && s.wt.mv && s.wt.mv.bump, last = B && s.tick - B.tk < 30 ? B.id : null;
@@ -47,16 +50,19 @@ export function findHeftAction(s, p, held = false) {
   const f = objInfo(o.k), kg = kgOf(s, o), who = crew(s, s.playerIdx, o), e = canHaul(s, who, o), k = keeperOf(s, o);
   const whose = k.kind === 'self' ? ' À toi.' : k.kind === 'person' ? ' Quelqu\'un y tient.' : k.kind === 'town' ? ' Au bourg.' : '';
   const text = `${f.fr} : ${Math.round(kg)} kg.${whose} Il faut ${e.need} de force${f.roll < 1 ? ' (ça roule)' : ''} ; ${who.length > 1 ? 'à vous ' + who.length + ', ' : 'tu en as '}${e.have}${who.length > 1 ? '' : ' (' + forceWord(forceOf(s, s.playerIdx)).toLowerCase() + ')'}.`;
-  return { kind: 'heft', sub: 'obj', label: f.fr + ' …', x: o.x, y: o.y, id: o.id, text, menu: [{ k: 'push', label: 'Pousser' }, { k: 'pull', label: 'Tirer derrière moi' }, { k: 'leave', label: 'Laisser' }] };
+  const menu = [{ k: 'push', label: 'Pousser' }, { k: 'pull', label: 'Tirer derrière moi' }, { k: 'leave', label: 'Laisser' }]; if (canLift(s, s.playerIdx, o).ok) menu.unshift({ k: 'lift', label: 'Soulever' });
+  return { kind: 'heft', sub: 'obj', label: f.fr + ' …', x: o.x, y: o.y, id: o.id, text, menu };
 }
 
-// Exécute (opt : push | pull | leave ; sub drop : lâcher). Retourne { ok, text }.
-export function useHeft(s, idx, it, opt) {
+// Exécute (opt : lift | push | pull | leave ; sub drop : lâcher ; sub put : poser devant, face [dx, dy] facultatif). Retourne { ok, text }.
+export function useHeft(s, idx, it, opt, face) {
   if (it.sub === 'drop') { grab(s, idx, null); return { ok: true, text: 'Tu lâches prise.' }; }
+  if (it.sub === 'put') { const r = putDown(s, idx, face); return { ok: r.ok, text: r.ok ? (r.home ? 'Remis à sa place.' : '') : TOTE_FR[r.why] || '' }; }
   if (opt === 'leave') return { ok: true, text: '' };
   const o = objById(s, it.id), p = getNpc(s, idx, N);
   if (!o || Math.max(Math.abs(o.x - p.gridX), Math.abs(o.y - p.gridY)) > 1) return { ok: false, text: 'Trop loin.' };
   const who = crew(s, idx, o), fr = le(o.k);
+  if (opt === 'lift') { const c = liftObj(s, idx, o); return { ok: c.ok, text: liftText(c, fr) }; }
   if (opt === 'pull') {
     const e = canHaul(s, who, o); if (!e.ok) return { ok: false, text: stuckText({ why: 'heavy', kg: kgOf(s, o), need: e.need, have: e.have }, who.length) };
     grab(s, idx, o); return { ok: true, text: `Tu empoignes ${fr}. Marche : ça suit.` };
@@ -65,3 +71,10 @@ export function useHeft(s, idx, it, opt) {
   const r = pushObj(s, who, o, dx, dy);
   return r.ok ? { ok: true, text: '' } : { ok: false, text: stuckText(r, who.length) };
 }
+// Ce que dit un essai de soulever (tote.canLift / liftObj) : '' s'il est dans les bras. Aussi useHeft.liftText (bouton Action).
+function liftText(c, fr = 'ça') {
+  if (c.ok) return '';
+  if (c.why === 'heavy') return `${TOTE_FR.heavy} (${Math.round(c.kg)} kg, tu soulèves ${c.max} kg) : saisis ${fr} pour le pousser ou le tirer.`;
+  return c.why === 'fixed' ? 'Ça ne se soulève pas.' : TOTE_FR[c.why] || TOTE_FR.busy;
+}
+useHeft.liftText = liftText;

@@ -526,6 +526,17 @@ Object.assign(EXPORTS, {
   settle_kits: 'layoutKits',
   boot: 'bootSeed' });
 // <<< bourgs selon la graine
+// >>> porter à bras : listes ajoutées à part, pour ne pas heurter les lignes partagées (tools/addmod.mjs)
+CORE.push('tote', 'grip_act', 'haul_tote', 'clips_tote'); ALL.push('tote', 'grip_act', 'haul_tote', 'clips_tote', 'gfx_tote', 'ui_grip', 'gfx_contact');
+Object.assign(EXPORTS, {
+  tote: 'TOTE TOTE_FR toteOf armsGrams totes canLift liftObj putSpot putDown totePace stepTote',
+  grip_act: 'findGrip useGrip endGrip',
+  haul_tote: 'ARMS armsJob armsWork armsDrop',
+  clips_tote: 'TOTE_CLIPS toteGrip',
+  gfx_tote: 'stepToteGfx feedToteFx',
+  ui_grip: 'initGripUi stepGripUi',
+  gfx_contact: 'boxOf wallBack stepContactGfx feedContactFx' });
+// <<< porter à bras
 const assert = (c, m) => { if (!c) throw new Error(m || 'assertion'); };
 async function test(name, fn) { try { await fn(); results.push([true, name]); } catch (e) { results.push([false, name, e && (e.stack || e.message) || String(e)]); } }
 const src = (m) => (globalThis.__readSrc ? globalThis.__readSrc(m) : fetch(SRC + m + '.js').then((r) => r.text()));
@@ -3422,7 +3433,7 @@ await test('Objets : plus rien n\'est décor — pousser, tirer, bousculer ; la 
   let o = null; for (const t of SETTLEMENTS) for (let i = 0; i < t.props.length && !o; i++) { const q = Mv.objById(s, t.id * 1024 + i); if (q && q.k === 'prop_crate' && s.blocked(q.x, q.y) && !s.blocked(q.x - 1, q.y) && !Mv.canRest(s, q, q.x + 1, q.y) && !Mv.canRest(s, q, q.x + 2, q.y)) o = q; }
   const hx = o.hx, hy = o.hy, n0 = Mv.objAt(s, hx, hy) && G.getCell(s.grid, hx + 1, hy); at(hx - 1, hy);
   assert(Mv.objAt(s, hx, hy).id === o.id && Mv.kgOf(s, o) === 28, 'objAt : la caisse à sa place');
-  const it = IH.findHeftAction(s, St.getNpc(s, p)), it0 = GP.findInteraction(s); assert(it && it.kind === 'heft' && it0 && (it0.kind === 'heft' || it0.kind === 'talk') && / …$/.test(it.label) && / kg\. .*Il faut \d+ de force ; tu en as \d+/.test(it.text) && it.menu.length === 3, 'bouton contextuel : « Caisse … » (poids, force qu\'il faut, la sienne) : ' + it.text);
+  const it = IH.findHeftAction(s, St.getNpc(s, p)), it0 = GP.findInteraction(s); assert(it && it.kind === 'heft' && it0 && (it0.kind === 'heft' || it0.kind === 'talk') && / …$/.test(it.label) && / kg\. .*Il faut \d+ de force ; tu en as \d+/.test(it.text) && it.menu.length === 3 + (it.menu[0].k === 'lift' ? 1 : 0), 'bouton contextuel : « Caisse … » (poids, force qu\'il faut, la sienne) : ' + it.text);
   s.events.length = 0; let r = null, n = 0; do { r = Mv.bumpPush(s, p, 1, 0); s.tick++; } while (r.st === 'strain' && n++ < 30);
   assert(r.st === 'moved' && n >= 3 && n <= 9 && s.wt.mv.bump.id === null, 'buter contre la caisse : elle cède en ' + n + ' pas');
   o = Mv.objById(s, o.id); const ev = s.events.find((e) => e.t === 'obj_move'); assert(ev && ev.x === hx + 1 && ev.fx === hx && ev.by === p && !ev.home, 'événement obj_move');
@@ -5886,6 +5897,81 @@ await test('Bourgs selon la graine : sites choisis par le pays, plans et motifs 
   await M.save.resetCampaign();
 });
 // <<< tests bourgs selon la graine
+// >>> tests porter à bras
+await test('Porter à bras : soulever ce qu\'on peut, le porter (sa case libérée, le poids dans la démarche), le poser ; sauvegarde ; lâché au combat ou trop loin (tote.js)', async () => {
+  const SC = await import(SRC + 'sim_core.js'), Mv = M.movables, Hf = M.heft, St = M.state, G = M.grid, TO = M.tote, CT = M.clips_tote, { SETTLEMENTS } = await import(SRC + 'settlement.js');
+  const s = createWorldState(7); M.collide.installCollide(s, G.getCell); SC.populateWorld(s, { name: 'Aldric' }); SC.installSim(s);
+  const p = s.playerIdx, at = (x, y) => St.setNpc(s, p, { gridX: x, gridY: y }), N = () => St.getNpc(s, p, {}), find = (k) => { for (const t of SETTLEMENTS) for (let i = 0; i < t.props.length; i++) { const q = Mv.objById(s, t.id * 1024 + i); if (q && q.k === k && s.blocked(q.x, q.y) && !s.blocked(q.x - 1, q.y) && !s.blocked(q.x - 2, q.y)) return q; } return null; };
+  const o = find('prop_crate'), c0 = N().carryGrams | 0; at(o.x - 1, o.y); s.events.length = 0;
+  assert(!s.w || !s.w.mv || !TO.totes(s).length, 'personne ne porte rien au départ (et toteOf ne crée pas s.w)');
+  const c = TO.liftObj(s, p, o);
+  assert(c.ok && c.kg === 28 && c.max === Hf.liftKg(s, p) && TO.toteOf(s, p).id === o.id && !s.blocked(o.hx, o.hy) && !Mv.objAt(s, o.hx, o.hy) && !Mv.objAt(s, o.x - 1, o.y), 'la caisse (28 kg) est dans ses bras : sa case est libre, elle n\'est plus au sol');
+  assert(N().carryGrams - c0 >= 27000 && TO.armsGrams(s, p) === 28000 && TO.totePace(s, p).k > 1.1 && !TO.totePace(s, p).run && s.events.some((e) => e.t === 'obj_lift' && e.idx === p && e.fx === o.hx), 'son poids compte dans la charge ; il ne court plus');
+  for (let k = 0; k < 3; k++) { at(N().gridX - 1, N().gridY); SC.simTick(s); }
+  const r0 = s.w.mv.find((r) => r[0] === o.id); assert(r0[1] === N().gridX && r0[2] === N().gridY && r0[4] & Mv.MOVE.HELD && r0[6] === p, 'la fiche suit son porteur : ' + JSON.stringify(r0));
+  const sv = await M.save.saveLocalTlv(s), s2 = await M.save.loadLocalTlv(sv.bytes); M.collide.installCollide(s2, G.getCell);
+  assert(TO.toteOf(s2, s2.playerIdx) && TO.toteOf(s2, s2.playerIdx).id === o.id && !Mv.objAt(s2, N().gridX, N().gridY), 'partie reprise : toujours dans ses bras');
+  s.events.length = 0; const cl = N().carryGrams | 0, r = TO.putDown(s, p, [-1, 0]);
+  assert(r.ok && r.x === N().gridX - 1 && s.blocked(r.x, r.y) && !TO.toteOf(s, p) && cl - (N().carryGrams | 0) === 28000 && s.events.some((e) => e.t === 'obj_put' && !e.home), 'posé devant lui : la case se bouche, la charge s\'allège');
+  at(r.x + 1, r.y); assert(TO.liftObj(s, p, Mv.objById(s, o.id)).ok, 'repris'); at(o.hx - 1, o.hy);
+  const h = TO.putDown(s, p, null, '', [o.hx, o.hy]); assert(h.ok && h.home && !Mv.displaced(s).length && s.blocked(o.hx, o.hy), 'remis à sa place : plus rien de déplacé');
+  const b = find('prop_barrel'); at(b.x - 1, b.y); const cb = TO.canLift(s, p, b); assert(!cb.ok && cb.why === 'heavy' && cb.kg > cb.max, 'un tonneau plein ne se soulève pas : ' + cb.kg + ' kg');
+  at(o.hx - 1, o.hy); TO.liftObj(s, p, Mv.objById(s, o.id)); St.setNpc(s, p, { bitFlags: N().bitFlags | FL.COMBAT }); s.events.length = 0; TO.stepTote(s);
+  assert(!TO.toteOf(s, p) && s.events.some((e) => e.t === 'obj_put' && e.why === 'fight'), 'combat : il le lâche'); St.setNpc(s, p, { bitFlags: N().bitFlags & ~FL.COMBAT });
+  const o2 = Mv.objById(s, o.id); at(o2.x - 1, o2.y); assert(TO.liftObj(s, p, o2).ok, 'repris'); const tp = SETTLEMENTS.find((q) => q.id === o2.t), far = (tp.r || 6) + Mv.MOVE.leash + 1; let fx = -1, fy = tp.y; for (let d = 0; d < 64 * 12 && fx < 0; d++) { const an = (d % 64) * Math.PI / 32, rr = far + ((d / 64) | 0), x = Math.round(tp.x + Math.cos(an) * rr), y = Math.round(tp.y + Math.sin(an) * rr); if (!s.blocked(x, y) && !s.blocked(x - 1, y) && !s.blocked(x + 1, y)) { fx = x; fy = y; } } at(fx, fy); s.events.length = 0; TO.stepTote(s);
+  assert(!TO.toteOf(s, p) && s.events.some((e) => e.t === 'obj_put' && e.why === 'leash'), 'au bout de la laisse du lieu : il le pose');
+  const L = CT.toteGrip, LB = (await import(SRC + 'anim_lib.js')).LIB, names = [L('prop_lantern', 3, 30), L('prop_barrel', 20, 30), L('prop_crate', 28, 30), L('prop_crate', 6, 30, 1), L('int_bench', 12, 30)];
+  assert(names[0].hold === 'one' && names[1].carry === 'carry_hug' && names[2].carry === 'carry_strain' && names[3].lift === 'lift_quick' && names[4].hold === 'shoulder' && L('prop_crate', 10, 30, 0).carry !== L('prop_crate', 10, 30, 1).carry, 'prises : une main, serré, à bout de forces, d\'un coup de reins, sur l\'épaule ; deux porteurs, deux façons');
+  assert(names.every((g) => [g.carry, g.lift, g.put, g.heave].every((n) => !n || LB[n])) && ['carry_front', 'carry_hug', 'carry_strain', 'carry_side', 'carry_shoulder'].every((n) => M.anim_graph.KEEP_WALK.test(n) && !/(^|;)[^|]*\|[^;]*\b(hp|sp|th|sh|ft):/.test(CT.TOTE_CLIPS[n].k)), 'chaque geste existe ; les tenues gardent la marche (ni bassin ni jambes)');
+});
+await test('Porter à bras : les habitants rangent dans leurs bras ; bouton Action, un appui soulève, saisit ou grimpe, deux appuis posent (haul_tote, grip_act, ui_grip)', async () => {
+  const SC = await import(SRC + 'sim_core.js'), Mv = M.movables, St = M.state, G = M.grid, TO = M.tote, GA = M.grip_act, { SETTLEMENTS } = await import(SRC + 'settlement.js');
+  const s = createWorldState(7); M.collide.installCollide(s, G.getCell); SC.populateWorld(s, { name: 'Aldric' }); SC.installSim(s); s.minute = 600;
+  const p = s.playerIdx, at = (x, y) => St.setNpc(s, p, { gridX: x, gridY: y }), N = () => St.getNpc(s, p, {});
+  let o = null; for (let i = 0; i < SETTLEMENTS[0].props.length && !o; i++) { const q = Mv.objById(s, SETTLEMENTS[0].id * 1024 + i); if (q && q.k === 'prop_crate' && s.blocked(q.x, q.y) && [1, 2, 3].every((d) => !s.blocked(q.x - d, q.y))) o = q; }
+  at(o.x - 1, o.y); const g = GA.findGrip(s, [1, 0]);
+  assert(g && g.verb === 'lift' && g.label === 'Soulever' && !g.end && g.id === o.id, 'devant la caisse : « Soulever »');
+  assert(GA.useGrip(s, g, [1, 0]).ok && TO.toteOf(s, p) && GA.findGrip(s, [1, 0]).verb === 'put' && GA.findGrip(s, [1, 0]).end, 'un appui : dans ses bras ; le bouton dit « Poser »');
+  at(o.x - 3, o.y); SC.simTick(s); const e = GA.endGrip(s, [-1, 0]); assert(e.ok && !TO.toteOf(s, p) && Mv.objById(s, o.id).away, 'deux appuis : posé loin de sa place');
+  at(o.x - 9, o.y + 2); let who = -1, home = false, carry = -1;
+  for (let k = 0; k < 4000 && !home; k++) { SC.simTick(s); for (const v of s.events) { if (v.t === 'obj_lift' && v.idx !== p) who = v.idx; if (v.t === 'obj_put' && v.idx === who && v.home) { home = true; carry = St.getNpc(s, who, {}).carryGrams | 0; } } s.events.length = 0; }
+  assert(who >= 0 && home && !Mv.displaced(s).length && carry < 20000, 'un habitant la soulève, la rapporte dans ses bras, la pose à sa place : ' + who);
+  let b = null; for (const t of SETTLEMENTS) for (let i = 0; i < t.props.length && !b; i++) { const q = Mv.objById(s, t.id * 1024 + i); if (q && q.k === 'prop_barrel' && s.blocked(q.x, q.y) && !s.blocked(q.x - 1, q.y)) b = q; }
+  at(b.x - 1, b.y); const gb = GA.findGrip(s, [1, 0]); assert(gb && gb.verb === 'grab' && gb.label === 'Saisir' && gb.why === 'heavy', 'trop lourd à porter : « Saisir » (pousser, tirer)');
+  const ub = GA.useGrip(s, gb, [1, 0]); if (ub.ok) { assert(GA.findGrip(s, [1, 0]).verb === 'drop' && GA.endGrip(s, [1, 0]).ok && !Mv.grabbed(s, p), 'deux appuis : lâché'); } else assert(/force/.test(ub.text), 'trop lourd même pour le pousser : ' + ub.text);
+  const im = await src('input_move'), gh = await src('gfx_heft'), core = await src('sim_core');
+  assert(/stepGripUi\(app, dt\)/.test(im) && /!tap && bumpPush/.test(im) && /totePace\(s, s\.playerIdx\)\.k/.test(im) && /stepToteGfx\(ctx, s, p, dt, H\)/.test(gh) && /feedToteFx\(app, ev, H\)/.test(gh) && /stepTote\(s\)/.test(core), 'branché : bouton, allure, rendu, simulation');
+});
+await test('Porter, pousser au contact : l\'habitant immobile pose sa charge (le héros la garde), la charge ne rentre pas dans le décor, on pousse les bras chargés (tote, haul_tote, gfx_contact)', async () => {
+  const SC = await import(SRC + 'sim_core.js'), Mv = M.movables, St = M.state, G = M.grid, TO = M.tote, GC = await import(SRC + 'gfx_contact.js'), { SETTLEMENTS } = await import(SRC + 'settlement.js');
+  const s = createWorldState(7); M.collide.installCollide(s, G.getCell); SC.populateWorld(s, { name: 'Aldric' }); SC.installSim(s);
+  const p = s.playerIdx, N = (i) => St.getNpc(s, i, {}), at = (i, x, y) => St.setNpc(s, i, { gridX: x, gridY: y }), all = []; for (const t of SETTLEMENTS) for (let i = 0; i < t.props.length; i++) { const q = Mv.objById(s, t.id * 1024 + i); if (q) all.push(q); }
+  const o = all.find((q) => q.k === 'prop_crate' && s.blocked(q.x, q.y) && [1, 2, 3].every((d) => !s.blocked(q.x - d, q.y))), X = o.hx, Y = o.hy; at(p, X - 1, Y);
+  const wb = GC.wallBack(s, p, [X * 2 - 0.8, Y * 2, X * 2 - 1.3, Y * 2], 1, 0, 0);
+  assert(Math.abs(wb - 0.24) < 1e-6 && Math.abs(GC.wallBack(s, p, [X * 2 - 1.04, Y * 2], 1, 0, 0.24) - wb) < 1e-6 && GC.wallBack(s, p, [X * 2 - 1.3, Y * 2], 1, 0, 0) === 0 && GC.wallBack(s, p, [X * 2 - 0.8, Y * 2], 1, 0, 0, [X, Y]) === 0, 'la charge dépasse de 20 cm dans la case pleine : il recule de 24 cm, pas devant ce qu\'il pousse : ' + wb);
+  const z = GC.boxOf({ tz: { w: 1, h: 1, d: 1, y0: 0 } }); assert(z.w === 1 && typeof GC.stepContactGfx === 'function' && typeof GC.feedContactFx === 'function', 'boîte d\'un objet');
+  let w = -1; for (let i = 0; i < s.npcCount && w < 0; i++) { const n = N(i); if (i === p || (n.bitFlags & (FL.ALIVE | FL.DEAD | FL.BEAST | FL.ASLEEP | FL.COMBAT)) !== FL.ALIVE) continue; const x0 = n.gridX, y0 = n.gridY; at(i, X - 1, Y); if (TO.canLift(s, i, o).ok) w = i; else at(i, x0, y0); }
+  Mv.grab(s, p, o); assert(w >= 0 && Mv.grabbed(s, p) && TO.liftObj(s, w, o).ok && !Mv.grabbed(s, p), 'un habitant assez fort la soulève : le héros qui la tirait ne la tient plus'); at(p, X - 9, Y); at(w, X - 3, Y); s.events.length = 0;
+  for (let k = 0; k < TO.TOTE.still; k++) { s.tick++; TO.stepTote(s); } assert(TO.toteOf(s, w), 'il la tient encore juste avant le délai');
+  at(w, X - 2, Y); for (let k = 0; k < TO.TOTE.still; k++) { s.tick++; TO.stepTote(s); } assert(TO.toteOf(s, w), 'un pas : le délai repart');
+  s.tick++; TO.stepTote(s); const ev = s.events.find((e) => e.t === 'obj_put' && e.idx === w);
+  assert(!TO.toteOf(s, w) && ev && ev.why === 'still' && ev.x === X - 1 && ev.y === Y && Mv.objAt(s, X - 1, Y), 'immobile ' + TO.TOTE.still + ' pas : il la pose devant lui : ' + JSON.stringify(ev));
+  const HT = M.haul_tote, j = { who: w, id: o.id, ov: {}, wait: 0, t: s.tick, lifted: 1 }; let ended = 0; const work = () => HT.armsWork(s, j, Mv.objById(s, o.id), N(w), () => { ended++; }, () => {}, () => {});
+  work(); assert(!TO.toteOf(s, w) && j.rest === s.tick, 'le rangeur qui a dû la poser souffle avant de la reprendre');
+  s.tick += HT.ARMS.wait; work(); assert(TO.toteOf(s, w) && j.lifted === 2 && !j.rest && !ended, 'puis il la reprend');
+  for (let k = 0; k < 2; k++) { TO.putDown(s, w, null, 'still'); work(); s.tick += HT.ARMS.wait; work(); }
+  assert(!TO.toteOf(s, w) && j.lifted === HT.ARMS.tries && ended === 1, 'posée ' + HT.ARMS.tries + ' fois en route : il renonce');
+  const j2 = { who: w, id: o.id, ov: {}, wait: 0, t: s.tick }, wk2 = () => HT.armsWork(s, j2, Mv.objById(s, o.id), N(w), () => { ended++; }, () => {}, () => {}); Mv.objById(s, o.id).rec.tk = s.tick; wk2();
+  assert(!TO.toteOf(s, w) && ended === 1, 'elle vient de bouger (on la tire encore) : il ne l\'arrache pas des mains'); s.tick += HT.ARMS.calm; wk2(); assert(TO.toteOf(s, w), 'arrêtée ' + HT.ARMS.calm + ' pas : il la prend'); TO.putDown(s, w, null, 'still');
+  at(w, X - 12, Y); at(p, X - 2, Y); assert(TO.liftObj(s, p, Mv.objById(s, o.id)).ok, 'le héros la prend');
+  for (let k = 0; k < TO.TOTE.still * 2; k++) { s.tick++; TO.stepTote(s); } assert(TO.toteOf(s, p) && TO.toteOf(s, p).id === o.id, 'le héros, lui, la garde tant qu\'il veut');
+  const b = all.find((q) => q.id !== o.id && s.blocked(q.x, q.y) && !s.blocked(q.x - 1, q.y) && !s.blocked(q.x + 1, q.y) && Mv.tryPush(s, p, q, 1, 0).ok); at(p, b.x - 1, b.y); TO.stepTote(s);
+  let r = null; for (let k = 0; k < 40 && !(r && r.st === 'moved'); k++) { s.tick++; r = Mv.bumpPush(s, p, 1, 0); }
+  assert(r && r.st === 'moved' && Mv.objById(s, b.id).x === b.x + 1 && TO.toteOf(s, p), 'les bras chargés, il pousse quand même ce qui cède : ' + (r && r.st));
+  const at_ = await src('anim_touch'), gt = await src('gfx_tote'), gh = await src('gfx_heft'), im = await src('input_move');
+  assert(HT.ARMS.take > 0 && HT.ARMS.take < TO.TOTE.still && /r\.tip/.test(at_) && /stepContactGfx\(ctx, s, p, dt, H, front\)/.test(gt) && /feedContactFx\(app, ev, H\)/.test(gt) && /t\.w > 0/.test(gh) && /t\.d \|\| SLIDE/.test(gh) && /so\.hx !== undefined/.test(im) && /function drive\(/.test(await src('gfx_contact')), 'branché : doigts sur la cible, contact, objet mené par celui qui le déplace, retard mesuré au contact');
+});
+// <<< tests porter à bras
 const ok = results.filter((r) => r[0]).length;
 const lines = results.map((r) => (r[0] ? '✅ ' : '❌ ') + r[1] + (r[2] ? '\n   ' + r[2] : ''));
 globalThis.__RESULTS__ = { ok, total: results.length, lines };

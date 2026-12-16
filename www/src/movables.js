@@ -4,7 +4,7 @@
 // le remet à sa place (haul.js). Ce qui est maçonné, planté, scellé ou en tas ne bouge pas (heft.objInfo().fixed) et reste hors catalogue.
 // Catalogue = les props de settlement.js et settle_sites.js + l'accessoire de façade des échoppes : identifiant stable lieu * 1024 + rang.
 // État sauvegardé : s.w.mv = [[id, x, y, jour, drapeaux, code]] pour les seuls objets hors de leur place (drapeaux : 1 déplacé par le héros ou
-// les siens, 2 gardé là par son maître, 4 vu). La grille suit (case quittée libérée, case prise solide : combat, chemins et vue le savent).
+// les siens, 2 gardé là par son maître, 4 vu, 8 porté à bras par r[6] : tote.js). La grille suit (case quittée libérée, case prise solide).
 import { getNpc } from './state.js';
 import { SETTLEMENTS, TC, townCell } from './settlement.js';
 import { SITES } from './settle_sites.js';
@@ -20,7 +20,7 @@ import { WILD, wildAt, wildById } from './wild_mv.js';
 const N = {}, OCC = 1 << 20, INT = 1 << 21, COV = 3 << 10, SIDX = 0xff000000, PLACES = [...SETTLEMENTS, ...SITES];
 const K = (x, y) => (((x & 0xffff) << 16) | (y & 0xffff)) >>> 0;
 const ACC = { tavern: 'prop_barrel', smithy: 'forge_anvil', prison: 'prop_barricade', mill: 'prop_cart', black_market: 'prop_crate_02' }; // town_solid / gfx_town
-export const MOVE = Object.freeze({ leash: 24, cap: 48, say: 8, HERO: 1, KEPT: 2, SEEN: 4 }); // laisse : cases au-delà du rayon du lieu ; objets hors place au plus ; pas avant de dire que ça ne vient pas
+export const MOVE = Object.freeze({ leash: 24, cap: 48, say: 8, HERO: 1, KEPT: 2, SEEN: 4, HELD: 8 }); // laisse : cases au-delà du rayon du lieu ; objets hors place au plus ; pas avant de dire que ça ne vient pas ; HELD : porté à bras (tote.js)
 const BY = new Map(), HOME = new Map(), OWN = new Set(), PLACE = new Map(PLACES.map((t) => [t.id, t]));
 const sd = (s) => (s.grid ? s.grid.seed : s.seed) >>> 0, look = (s, id) => (id >= WILD.base ? wildById(sd(s), id) : BY.get(id)); // objets du dehors : wild_mv.js
 const ownN = (s, o, hk) => { const c = look(s, o.id); return c && c.own ? c.n : OWN.has(hk) ? HOME.get(hk).length : 0; }; // objets dont la case d'origine ne tient qu'à eux
@@ -188,3 +188,5 @@ export function dragAfterStep(s, idx, ox, oy) {
   if (!r.ok) { I.grab = null; s.events.push({ t: 'obj_stuck', id: o.id, k: o.k, idx, why: r.why, need: r.need, have: r.have, kg: r.kg, slip: 1, x: o.x, y: o.y, tick: s.tick }); }
   return r;
 }
+// Porter à bras (tote.js) : l'index et la grille des objets, sans export de plus (tote.js garde les objets tenus hors de la grille).
+shift.raw = Object.freeze({ index, free, key: K });
