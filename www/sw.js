@@ -1,5 +1,5 @@
 // www/sw.js — Offline-first : cache relatif (GitHub Pages /enchantia/www/ et Capacitor).
-const CACHE = 'enchantia-v21.25.0';
+const CACHE = 'enchantia-v21.25.1';
 const MODULES = ['combat_body', 'combat_react', 'combat_chem', 'combat_fx', 'ui_anatomy', 'combat_env', 'combat_ai', 'ui_tactics', 'main', 'sim_worker', 'state', 'biome', 'biome_feat', 'gfx_feat', 'settle_feat', 'settle_camps', 'settlement', 'settle_plan', 'settle_urban', 'settle_grid', 'settle_dress', 'settle_sites', 'town_life', 'town_solid', 'interiors', 'doors', 'room_use', 'gfx_interior', 'collide', 'crowd', 'road_marks', 'gfx_town', 'gfx_road_marks', 'grid', 'data_world', 'data_gear', 'progression', 'combat', 'crafting', 'building',
   'ecology', 'domain', 'explore', 'family', 'locations', 'life', 'lan', 'save', 'native_bridge', 'render3d', 'anim3d', 'ui_hud',
   'ui_menus', 'ui_views', 'bridge_pvp', 'gfx_textures', 'gfx_materials', 'gfx_lighting', 'gfx_postfx', 'gfx_camera', 'gfx_cam_follow', 'hero_start', 'ui_create', 'gfx_title', 'gfx_props', 'asset_manifest', 'vfx3d', 'vfx_physics', 'vfx_text', 'fx_router', 'anim_blend', 'beast_gait', 'life_anim', 'gfx_decor', 'audio', 'gfx_perf', 'input_move', 'gameplay', 'npc_look', 'gfx_human', 'gfx_flora', 'gfx_flora_bake', 'gfx_atmos', 'audio_amb', 'human_rig', 'human_anim', 'gfx_fire', 'combat_flow', 'ui_combat', 'combat_guard', 'interact', 'interact_fx', 'ui_dialog', 'loco', 'inventory', 'ui_inventory', 'ui_icons', 'craft_book', 'ui_craft', 'npc_routine', 'npc_barks', 'npc_life', 'map_data', 'ui_map', 'ui_compass', 'ui_inv_doll', 'ui_inv_drag', 'interact_env', 'camp', 'loot', 'ui_loot', 'interact_npc', 'interact_beast', 'tap_pick', 'human_pose', 'beast_quad', 'threat', 'threat_fx', 'ui_attack', 'squad', 'ui_squad', 'npc_path', 'wild_life', 'signpost', 'herd', 'beast_still', 'rig_child', 'gfx_build', 'vfx_weather', 'ui_status', 'quest_fx', 'audio_loc', 'audio_weather', 'audio_fx', 'quest_data', 'quests', 'ui_quests', 'ui_icons_gear', 'ui_icons_goods', 'ui_sheet', 'beast_mood', 'eco_hunt', 'needs', 'npc_bonds', 'npc_react', 'relations', 'fight_ai', 'life_fx', 'audio_synth', 'audio_synth_fx', 'audio_life', 'audio_events', 'gfx_grade', 'sim_core', 'gfx_passes', 'hero_traits', 'hints', 'intro', 'audio_macro', 'ui_system', 'body', 'rest', 'dynasty', 'ui_body', 'ui_dynasty', 'justice', 'repute', 'household', 'fief', 'ashes', 'society', 'interact_social', 'ui_society', 'ui_fief'];
@@ -56,20 +56,48 @@ ASSETS.push(...['relief', 'gfx_terrain'].map((m) => `./src/${m}.js`)); // relief
 ASSETS.push(...['heft', 'movables', 'haul', 'interact_heft', 'gfx_heft'].map((m) => `./src/${m}.js`)); // objets déplaçables, poids et force
 ASSETS.push(...['owner', 'origin', 'outfit'].map((m) => `./src/${m}.js`)); // origine et propriétaire des objets
 
+// Une version entière ou rien. Le jeu (ASSETS : pages, styles, modules) est servi depuis le cache de SA version, jamais depuis le
+// réseau d'une autre : après une mise en ligne, une page tenue par l'ancien service worker reste entièrement l'ancienne, puis la
+// nouvelle version s'installe à côté, entière, s'active et le titre se recharge dessus (index.html, controllerchange). Avant, le
+// réseau passait d'abord et le cache dépannait fichier par fichier : une seule requête ratée glissait un module de l'ancienne
+// version dans la nouvelle page, l'édition de liens échouait, le titre restait muet (v21.25.0 sur iPhone).
+const VER = CACHE.slice(CACHE.indexOf('-v') + 2), POOL = 8; // version du jeu ; requêtes de front à l'installation (iOS en perd au-delà)
+let CODE = null; // chemins du jeu (calculés au premier usage : self.location n'existe pas pour les outils qui lisent les listes)
+const isCode = (req) => (CODE || (CODE = new Set(ASSETS.map((u) => new URL(u, self.location.href).pathname)))).has(new URL(req.url).pathname);
+
+async function fill() { // toute la version dans son cache ; reprend où une installation coupée s'était arrêtée
+  const c = await caches.open(CACHE), todo = ASSETS.slice();
+  const one = async () => {
+    for (let u = todo.pop(); u; u = todo.pop()) {
+      if (await c.match(u)) continue;
+      const res = await fetch(u + '?v=' + VER, { cache: 'no-store' }); // adresse propre à la version : ni le navigateur ni le site ne peuvent rendre une vieille copie
+      if (!res.ok) throw new Error(u + ' : ' + res.status);
+      await c.put(u, res);
+    }
+  };
+  await Promise.all(Array.from({ length: POOL }, one));
+}
+
 self.addEventListener('install', (e) => {
-  e.waitUntil(caches.open(CACHE).then((c) => c.addAll(ASSETS)).then(() => self.skipWaiting()));
+  e.waitUntil(fill().then(() => self.skipWaiting()));
 });
 
 self.addEventListener('activate', (e) => {
   e.waitUntil(caches.keys().then((ks) => Promise.all(ks.filter((k) => k !== CACHE).map((k) => caches.delete(k)))).then(() => self.clients.claim()));
 });
 
+async function serve(req) {
+  const c = await caches.open(CACHE), code = isCode(req);
+  if (code) { const hit = await c.match(req, { ignoreSearch: true }); if (hit) return hit; } // le jeu : la version installée, sans réseau
+  try { // le reste (modèles, sons, textures) : réseau d'abord, copie gardée pour le hors-ligne
+    const res = await fetch(req, req.mode === 'navigate' ? undefined : { cache: 'no-cache' });
+    if (res.ok && !code) c.put(req, res.clone()); // un fichier du jeu perdu par le navigateur est dépanné par le réseau sans entrer dans le cache de la version
+    return res;
+  } catch (err) { const hit = await c.match(req, { ignoreSearch: true }); if (hit) return hit; throw err; }
+}
+
 self.addEventListener('fetch', (e) => {
   const req = e.request;
   if (req.method !== 'GET' || new URL(req.url).origin !== self.location.origin) return; // le Pont Zone 5 n'est jamais mis en cache
-  const net = req.mode === 'navigate' ? fetch(req) : fetch(req, { cache: 'no-cache' }); // revalide : jamais de modules de 2 versions mélangées
-  e.respondWith(net.then((res) => { // réseau d'abord (déploiements GitHub Pages visibles tout de suite), cache hors-ligne
-    if (res.ok) { const copy = res.clone(); caches.open(CACHE).then((c) => c.put(req, copy)); }
-    return res;
-  }).catch(() => caches.match(req, { ignoreSearch: true })));
+  e.respondWith(serve(req));
 });

@@ -182,6 +182,7 @@ async function boot() {
       if (mode === 'new' && has && has.seed === townCell.seed && bootSeed.again()) return new Promise(() => {}); // les bourgs chargés sont ceux de la partie gardée : un autre monde demande une autre graine
       await (again ? Promise.race([unlock(), new Promise((r) => setTimeout(r, 300))]) : unlock()); // après rechargement, pas de geste : le son se débloque au premier toucher
       requestPersistentStorage(); lockLandscape(); hapticTap(); const s = await startGame(mode, hero); if (mode === 'new') introStart(appState); return s; } });
+  if (bootSeed.ready) bootSeed.ready(); // titre armé : boot.js retire sa ligne d'état et ses secours (un boot.js d'avant ne l'a pas)
   if (again) { window.addEventListener('pointerdown', () => unlock(), { once: true }); $('create').click(); }
 }
-if (typeof document !== 'undefined' && !globalThis.__ENCHANTIA_TEST__) boot();
+if (typeof document !== 'undefined' && !globalThis.__ENCHANTIA_TEST__) boot().catch((e) => bootSeed.fail && bootSeed.fail(e)); // une panne avant le titre se voit (boot.js)
