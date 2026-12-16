@@ -19,6 +19,7 @@ import { startCombatMusic, stopCombatMusic, stepCombatMusic, MUS } from './music
 import { windOf } from './climate.js';
 import { say as sayVoice } from './audio_voice.js';
 import { stepNature } from './audio_nature.js';
+import { feedActSounds, stepRattle } from './audio_acts.js';
 
 const A = { ctx: null, master: null, amb: null, ambLp: null, sfx: null, ui: null, music: null, noise: null, voices: 0, buf: new Map(), last: new Map(), ambSrc: null, ambGain: null, zone: 0, zoneAmb: null, hb: 0, tick: 0 };
 const P = {};
@@ -162,10 +163,10 @@ export function updateListener(x, y, z, weather, winter, dt) { // appelé chaque
 export function wireGameAudio(app) { // branche fx_router, anim (pas), toits (muffle), projectiles
   const ctx = app.ctx; A.grid = app.state.grid; A.app = ctx;
   A.game = app;
-  setFxHooks({ music: setCombatMusic, events: (a, ev) => { feedAudioFx(a, ev); feedSoundEvents(a, ev, API); },
+  setFxHooks({ music: setCombatMusic, events: (a, ev) => { feedAudioFx(a, ev); feedSoundEvents(a, ev, API); feedActSounds(a, ev, API, A.winter > 0.5); },
     sound: (k, m) => { if (!m) return playUi(k); playAt(k, m.position.x, 1, m.position.z); if (k === 'hit' || k === 'crit') playAt('clash', m.position.x, 1.2, m.position.z, 0.6); },
     impact: (m, a) => { if (a && Math.hypot(a.position.x - m.position.x, a.position.z - m.position.z) > 3.5) playAt('bow_release', a.position.x, 1.4, a.position.z); } });
-  ANIM_HOOKS.footstep = (m) => { const f = footstepOf(m.userData), fam = f[0] > 0 ? playSurfaceFootstep(m, app.state.grid, f[0], f[1]) : ''; if (f[2]) playAt(f[2] === 2 ? 'syn_slither' : 'syn_hoof', m.position.x, 0.2, m.position.z, f[0] * 1.2, f[1]); // pas par espèce (audio_life.js)
+  ANIM_HOOKS.footstep = (m) => { const f = footstepOf(m.userData), fam = f[0] > 0 ? playSurfaceFootstep(m, app.state.grid, f[0], f[1]) : ''; stepRattle(app, m, API); if (f[2]) playAt(f[2] === 2 ? 'syn_slither' : 'syn_hoof', m.position.x, 0.2, m.position.z, f[0] * 1.2, f[1]); // pas par espèce (audio_life.js)
     if (m.userData.faction === 0 && (fam === 'snow' || fam === 'mud')) spawnDecal(ctx.vfx, fam === 'snow' ? 3 : 7, m.position.x, m.position.z, 0.35, { y: m.position.y }); }; // empreintes : neige, boue
   if (typeof document !== 'undefined') document.addEventListener('click', (e) => { const b = e.target.closest && e.target.closest('button'); if (b) playUi(b.closest('.win') ? 'ui_parchment' : 'ui_iron_click'); }, { passive: true });
   ctx.onIndoor = setIndoorMuffle;

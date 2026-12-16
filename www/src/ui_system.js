@@ -15,7 +15,7 @@ export const AIDS = Object.freeze(['Diorama', 'Guidé']);
 // Réglages -> jeu. À appeler au lancement et à chaque changement. Sans DOM (tests) : ne fait que les réglages moteur.
 export function applySettings(app) {
   const st = app.state.settings, diorama = (st.aids | 0) !== 1, hud = app.hud;
-  unlock.sound(st.sound !== false); hapticTap.enable(st.haptic !== false);
+  unlock.sound(st.sound !== false); unlock.surround(st.surround !== false); unlock.music(st.music !== false); hapticTap.enable(st.haptic !== false);
   if (typeof document === 'undefined') return diorama;
   document.body.classList.toggle('diorama', diorama);
   if (hud && hud.postureBtn) { // pouce gauche : posture et ordres quittent la grappe de droite (Diorama), y reviennent (Guidé)
@@ -49,6 +49,8 @@ export function renderSystem(el, app) { // onglet Réglages
   pick('Lecture du monde', ['Diorama : rien ne flotte à l\'écran', 'Guidé : marqueurs, flèches, mini-carte'], (st.aids | 0) === 1 ? 1 : 0, (v) => { st.aids = v; applySettings(app); }).dataset.k = 'aids';
   check('Son du jeu', st.sound !== false, (v) => { st.sound = v; applySettings(app); });
   check('Vibrations', st.haptic !== false, (v) => { st.haptic = v; applySettings(app); if (v) hapticTap('light'); });
+  check('Son 3D (casque)', st.surround !== false, (v) => { st.surround = v; applySettings(app); }); // HRTF ; sans casque, panoramique simple
+  check('Musique de combat', st.music !== false, (v) => { st.music = v; applySettings(app); }); // hors combat, jamais de musique
   check('Micro-indices', st.hints !== false, (v) => { st.hints = v; });
   pick('Violence à l\'écran', ['Modérée', 'Complète'], Math.max(1, st.gore | 0) - 1, (v) => { st.gore = v + 1; }); // deux niveaux (bible 5.2) : les blessures comptent toujours, seul ce qui se voit change
   pick('Qualité graphique', QUALITY_TIERS.map((t) => ['Économie', 'Équilibré', 'Haute'][t.id]), st.tier, (v) => { st.tier = v; if (app.setQuality) app.setQuality(v); });

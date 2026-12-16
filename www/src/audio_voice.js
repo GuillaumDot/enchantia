@@ -49,7 +49,7 @@ export function speak(A, dest, v, syl, o = {}) {
 // Limites : 1 réplique par habitant toutes les 1,4 s, 3 voix à la fois, 30 m d'écoute. Retourne la durée (0 : rien dit).
 export function say(A, app, idx, what, level = 'talk', o = {}) {
   if (!A || !A.ctx || A.ctx.state !== 'running' || !app || idx < 0) return 0;
-  const s = app.state, now = A.ctx.currentTime, m = app.ctx && app.ctx.entityMeshes.get(getNpc(s, idx, N).entityId);
+  const s = app.state, now = A.ctx.currentTime, n = getNpc(s, idx, N), m = !(n.bitFlags & 256) && app.ctx && app.ctx.entityMeshes.get(n.entityId); // une bête n'a pas de voix humaine
   while (LIVE.length && LIVE[0] < now) LIVE.shift();
   if (!m || LIVE.length >= 3 || now - (LAST.get(idx) || -9) < 1.4) return 0;
   if (Math.hypot(m.position.x - (A.lx || 0), m.position.z - (A.lz || 0)) > 30) return 0;
