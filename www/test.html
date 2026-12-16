@@ -4028,9 +4028,10 @@ await test('Rencontres : un inconnu vient voir le héros selon son caractère, l
   assert(TK.talkGreet(s, b) === (TK.talkNotice(s, b) || TK.sizeUp(s, b, me)), 'première fois : l\'inconnu demande qui on est');
   IN.npcChoose.greet(s, a); assert(TK.knows(s, a, me) && s.ext[a].op === 0, 'après un échange, on se connaît');
   // au cœur du bourg, de jour : quelqu'un vient de lui-même, pour une raison qui tient à lui ; même graine, même visiteur
-  place(s); const ev = run(s, 3000), ap = ev.find((e) => e.t === 'approach' && e.to === me), mt = ev.find((e) => e.t === 'meet' && e.to === me);
+  place(s); let near = 99; const gap = (i) => { const q = getNpc(s, i, {}), h = getNpc(s, me, {}); return Math.max(Math.abs(q.gridX - h.gridX), Math.abs(q.gridY - h.gridY)); }; // écart mesuré quand il parle : il repart ensuite à sa journée
+  const ev = run(s, 3000, (e) => { if (e.t === 'meet' && e.to === me && near === 99) near = gap(e.by); return false; }), ap = ev.find((e) => e.t === 'approach' && e.to === me), mt = ev.find((e) => e.t === 'meet' && e.to === me);
   assert(ap && mt && mt.by === ap.by && mt.line && !/undefined|NaN|\{/.test(mt.line), 'un habitant vient parler au héros : ' + (mt && mt.line));
-  const n = getNpc(s, mt.by); assert(Math.max(Math.abs(n.gridX - getNpc(s, me).gridX), Math.abs(n.gridY - getNpc(s, me).gridY)) <= 1 && ev.some((e) => e.t === 'cine_focus' && e.idx === mt.by && e.k === 2), 'il arrive à côté, la caméra le cadre');
+  assert(near <= 1 && ev.some((e) => e.t === 'cine_focus' && e.idx === mt.by && e.k === 2), 'il arrive à côté, la caméra le cadre');
   assert(ap.k === 'curious' && !TK.knows(s, mt.by, me), 'il vient parce qu\'il ne le connaît pas');
   const s2 = mk(); place(s2); const ap2 = run(s2, 3000).find((e) => e.t === 'approach'); assert(ap2 && ap2.by === ap.by, 'même graine, même visiteur');
   // une nouvelle importante du royaume : on vient la dire, le héros l'entend une fois (bulle + plan), l'onglet Royaume la reçoit
