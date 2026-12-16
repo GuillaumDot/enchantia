@@ -5340,6 +5340,7 @@ await test('Relief et obstacles : les objets du dehors se poussent aussi — tro
   const sv = await M.save.saveLocalTlv(s), s2 = await M.save.loadLocalTlv(sv.bytes); M.collide.installCollide(s2, M.grid.getCell);
   const o2 = Mv.objById(s2, lg.id); assert(o2.away && o2.x === lg.hx + 1 && s2.blocked(lg.hx + 1, lg.hy), 'rechargé : le tronc est resté où on l\'a roulé');
   const H = await import(SRC + 'haul.js'); assert(H.mustMove(s, Mv.objById(s, lg.id)) === 0, 'à personne : nul ne vient le ranger');
+  const Of = await import(SRC + 'outfit.js'); assert(Of.provide(s, 0, null) === 0, 'tenue : une arme nulle ne fait plus tomber l\'aube (outfit.sector, soak 100 j)');
   const gh = await src('gfx_heft'), gf = await src('gfx_feat'); assert(/wildObjs/.test(gh) && /wildObjs/.test(gf) && /bumpReset/.test(gh), 'rendu : gfx_feat donne une poignée par objet, gfx_heft le fait glisser et ôte sa bosse');
 });
 // <<< tests relief et obstacles
