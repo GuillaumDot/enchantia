@@ -61,7 +61,7 @@ export function simGestures(e, s, P = s.playerIdx) {
     case 'quest_done': return pair(i, 'handshake', P, e.major ? 'fist_pump' : 'nod');
     case 'betrothal': return pair(e.a, 'propose', e.b, 'gasp', { for: 3 });
     // --- apprendre, échanger, écrire ---
-    case 'lesson': case 'npc_lesson': return pair(e.by, 'point', i, 'nod');
+    case 'lesson': case 'npc_lesson': case 'knack_lesson': return pair(e.by, 'point', i, 'nod'); // knack_lesson : fil Rangs (PR 102)
     case 'lesson_letters': return pair(e.by, 'point', i, 'read', null, { for: 2 });
     case 'npc_trade': return pair(i, 'handshake', e.from, 'handshake');
     case 'crafted_for': return pair(i, 'give', e.by, 'take'); // idx : l'artisan, by : l'acheteur (npc_trade)
@@ -105,7 +105,7 @@ simGestures.reads = ['hit', 'shove', 'nudge', 'slip', 'door', 'alarm', 'halt', '
   'tamed', 'force_up', 'knack_up', 'quest_done', 'betrothal', 'lesson', 'npc_lesson', 'lesson_letters', 'npc_trade', 'crafted_for', 'coin',
   'title_deed', 'doc_written', 'study', 'plot', 'recruit', 'robbed', 'equip', 'roof_fall', 'ice_creak', 'ice_break', 'ghost_rise',
   'ghost_banish', 'climb_over', 'climb_fall', 'fly_end', 'climb_giveup', 'obj_stuck', 'cart_heave', 'cart_drv', 'cart_bog', 'carter_eat',
-  'lock', 'light', 'fumble'];
+  'lock', 'light', 'fumble', 'knack_lesson'];
 
 // Vivant et réveillé : un mort ou un dormeur ne fait pas de geste (sauf se rattraper, qui ne vient que d'un coup reçu éveillé).
 simGestures.able = (s, i) => { if (!ok(i)) return false; const f = getNpc(s, i, N).bitFlags; return !!(f & FL.ALIVE) && !(f & FL.ASLEEP); };
