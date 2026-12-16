@@ -49,6 +49,7 @@ import { stepLight } from './light.js';
 import { stepLocks } from './locks.js';
 import { stepBurglary } from './burglary.js';
 import { stepWardDay } from './ward.js';
+import { stepCarrySim } from './carry_sim.js';
 
 const FL = MATH_CAPS.FLAGS, N = {};
 export const SIM = Object.freeze({ TICK_S: 0.1, TICKS_PER_MIN: 10, TICKS_PER_DAY: 14400, NPC_MAX: 600, SAVE_MAX: 90000 });
@@ -109,6 +110,7 @@ export function simTick(s) {
   stepSociety(s, clk); stepWorld(s, clk); stepRealm(s, clk); stepHaul(s, clk); stepCauses(s, clk); stepWritings(s, clk); stepReactions(s); stepEcoHunt(s); stepMind(s, clk); stepNpcRoutines(s); stepMeet(s); stepCompanions(s); stepWard(s); stepLight(s); stepLocks(s); stepBurglary(s, raiseAlarm); // réactions au danger, chasse et fuite des bêtes, buts des habitants (mind.js), routines PNJ, rencontres (npc_meet.js), compagnons, guet (rondes, alertes), lumières de la nuit, serrures, cambriolages
   stepClimbWorld(s); // ceux qui grimpent, ceux qui volent, et les PNJ qui décident de le faire (climb_ai.js)
   stepWounds(s, clk); // sang qui coule, regards sur le héros (wound_life.js, wound_seen.js)
+  stepCarrySim(s, clk); // lames tirées ou rangées, cercles tracés d'avance, ce que les témoins en pensent (carry_sim.js)
   stepGhosts(s, clk); stepProwl(s, clk); // les morts sans sépulture apparaissent la nuit près du héros ; les meurtriers tuent loin de lui (ghosts.js, ghost_hunt.js)
   if (clk && !s.combat) chemStep(s); // huile, feu, vapeur, sang : le sol vit et s'efface (combat_chem.js ; en combat, un pas par tour de table)
   return clk;
