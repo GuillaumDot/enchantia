@@ -1,0 +1,56 @@
+// www/src/life_tick.js — Le vécu branché sur le cœur (pur, 0 DOM/Three/aléa) : ce que les souvenirs font faire aux gens (scars.js),
+// les expéditions des héros du pays, les lieux baptisés, les histoires qui grossissent, les apprentissages. memo_tick l'appelle
+// (installMemory, stepMemory, stepMemoryDay) : sim_core n'a qu'une entrée pour toute la mémoire du monde.
+import { remember } from './memo.js';
+import { memLine } from './memo_say.js';
+import { chatMem } from './memo_talk.js';
+import { memoChoices } from './interact_memo.js';
+import { daresMem, shyOf, lockMem, debtJoin, vendettaGoal, preyOfStep, avengeAfter } from './scars.js';
+import { stepExpeditionDay, stepExpeditionCall, stepExpedition, expeditionGoal, expeditionPrey, inRaid, raidShare, countKill, expChoices, expChoose, expLine } from './expedition.js';
+import { topoAfter, topoPlace, topoPlaces, stepTopo } from './toponym.js';
+import { taleLine, taleFix } from './tales.js';
+import { stepApprenticeDay, apprentGoal, apChat, apLine } from './apprentice.js';
+import { apChoices, apChoose, feedApprentice } from './apprentice_hero.js';
+import { personOf } from './npc_names.js';
+import { dares, odds } from './mind_will.js';
+import { runStep } from './mind_verbs.js';
+import { chooseGoal } from './mind_goals.js';
+import { mindLine } from './mind.js';
+import { stepReactions } from './npc_react.js';
+import { doorLock } from './locks.js';
+import { knownPlaces } from './map_data.js';
+
+export const LIFE = Object.freeze({ topo: 5, exp: 20, call: 19 }); // minutes entre deux regards : lieux nommés, expéditions finies ; heure des appels
+const add = (L, f) => { if (!L.includes(f)) L.push(f); };
+// Écoute du cœur : au début d'un combat du héros, ceux qui lui doivent la vie accourent ; l'épreuve d'apprentissage remise ; les bêtes
+// abattues par une expédition.
+function lifeTap(s, ev) { let k = feedApprentice(s, ev); for (const e of ev) k += e.t === 'combat_start' ? debtJoin(s) : countKill(s, e); return k; }
+const goals = [(s, i, act, W) => vendettaGoal(s, i, W), (s, i) => expeditionGoal(s, i, chooseGoal.mem(s, i)), (s, i, act) => apprentGoal(s, i, act)];
+function lineOf(s, i, m) {
+  if (m.k === 'raid') return expLine(s, i);
+  if (m.k === 'apprent') return apLine(s, i);
+  if (m.k === 'avenge') { const j = m.S[0] && m.S[0].j; return j >= 0 ? `${personOf(s, j).first} a du sang des miens sur les mains. Je vais le trouver.` : ''; }
+  return '';
+}
+const expChat = (s, a, b) => { const t = expLine(s, a); return t ? [[t, 'Que les dieux vous gardent.']] : []; };
+
+export function installLife(s, chat = []) {
+  for (const f of [avengeAfter, topoAfter]) add(remember.after, f);
+  if (!s.taps.includes(lifeTap)) s.taps.push(lifeTap);
+  dares.mem = daresMem; daresMem.party = inRaid; odds.share = raidShare; stepReactions.shy = shyOf; doorLock.mem = lockMem; runStep.prey = preyOfStep; preyOfStep.more = expeditionPrey;
+  for (const f of goals) add(chooseGoal.more, f);
+  add(memoChoices.more, expChoices); add(memoChoices.more, apChoices); add(memoChoices.more.choose, expChoose); add(memoChoices.more.choose, apChoose);
+  memLine.place = topoPlace; memLine.tale = taleLine; chatMem.fix = taleFix; knownPlaces.more = topoPlaces; mindLine.more = lineOf;
+  add(chat, apChat); add(chat, expChat);
+  return s;
+}
+// Chaque minute de jeu (stepMemory) : de temps en temps, les lieux nommés que le héros approche, les expéditions finies.
+export function stepLife(s) {
+  let k = 0;
+  if (s.minute % LIFE.topo === 0) k += stepTopo(s);
+  if (s.minute % LIFE.exp === 0) k += stepExpedition(s);
+  if (s.minute === LIFE.call * 60) k += stepExpeditionCall(s);
+  return k;
+}
+// Chaque nuit (stepMemoryDay) : départs et fins d'expédition, apprentis qui avancent ou sont reçus.
+export function stepLifeDay(s) { return stepExpeditionDay(s) + stepApprenticeDay(s); }

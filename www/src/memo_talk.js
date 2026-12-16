@@ -40,8 +40,9 @@ export function chatMem(s, a, b, h = 0) {
   if (!s.w || !s.w.mo) return null;
   const L = heldBy(s, a, (m) => !!holds(s, b, m) && MK[m[1]][0] !== 'said' && MK[m[1]][0] !== 'promise' && m[5] >= 3);
   const m = L[(h >>> 3) % Math.min(3, L.length || 1)]; if (!m) return null;
-  return [`Tu te souviens ? ${memLine(s, a, m, b)}`, replyTo(s, m, h >>> 5)];
+  return [`Tu te souviens ? ${memLine(s, a, m, b)}`, (chatMem.fix && chatMem.fix(s, a, b, m)) || replyTo(s, m, h >>> 5)]; // chatMem.fix : le témoin rectifie (tales.js)
 }
+chatMem.fix = null;
 
 // « Raconte-moi ce qui s'est passé ici » : un souvenir que le héros ne sait pas encore ; il le sait désormais. '' si rien.
 export function talkMemory(s, i) {

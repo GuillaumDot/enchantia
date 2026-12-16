@@ -20,6 +20,7 @@ import { factLine } from './tid_say.js';
 import { chatOf } from './npc_news.js';
 import { npcChoose } from './interact_npc.js';
 import { MEET, stepMeet } from './npc_meet.js';
+import { installLife, stepLife, stepLifeDay } from './life_tick.js';
 
 export const MEMTICK = Object.freeze({ ask: 3, confront: 4, lore: 8 }); // une question vaut qu'on vienne la poser dès ce poids ; 1 veillée sur 4 tourne au reproche, 1 sur 8 apprend un savoir utile
 const P = {};
@@ -35,8 +36,10 @@ function chatMore(s, a, b, h) {
   const out = [], m = chatMem(s, a, b, h); if (m) out.push(m, m);
   const n = getNpc(s, a, P), H = heroesAt(s, n.gridX, n.gridY, 1)[0];
   if (H && H.i !== a && H.i !== b) out.push([`Tu as entendu parler de ${personOf(s, H.i).first} ${H.ep} ?`, H.dark ? 'Ne prononce pas ce nom ici.' : `Qui n'en a pas entendu parler ? ${H.did[0].toUpperCase() + H.did.slice(1)}, à ce qu'on dit.`]);
+  for (const f of chatMore.more) out.push(...f(s, a, b, h));
   return out;
 }
+chatMore.more = []; // maître et apprenti, expédition (life_tick)
 // « Qui es-tu ? » d'un prodige : il le sait, ou le héros le devine le premier en l'écoutant.
 function whoMore(s, i) { const f = giftOf(s, i); if (!f) return ''; const t = giftLine(s, i); if (!revealed(s, i)) reveal(s, i, f, -1); return t; }
 
@@ -49,13 +52,15 @@ export function installMemory(s) {
   duelMods.lore = loreDuel; trainedOf.gift = giftRank; odds.know = loreHunt; affOf.mem = feelOf;
   factLine.more = (s2, t) => renownLine(s2, t) || prodigyLine(s2, t);
   chatOf.more = chatMore; npcChoose.whoMore = whoMore;
+  installLife(s, chatMore.more);
   stepMeet.ask = (s2, i) => { const e = s2.ext[i]; if (e && e.follow) return null; const q = questionFor(s2, i); return q && q.w >= MEMTICK.ask ? q : null; }; // il vient poser sa question
   return s;
 }
 // Chaque minute de jeu : à l'heure pile, veillées et recrues.
 export function stepMemory(s, clk) {
-  if (!clk || s.minute % 60 !== 0) return 0;
-  return gossip(s) + stepMateHour(s);
+  if (!clk) return 0; const k = stepLife(s); // chaque minute : lieux nommés entendus, expéditions finies (life_tick)
+  if (s.minute % 60 !== 0) return k;
+  return k + gossip(s) + stepMateHour(s);
 }
 // Chaque nuit (minuit ou nuit dormie) : oubli, gloire, dons, regrets.
-export function stepMemoryDay(s) { stepMemoDay(s); stepRenownDay(s); stepProdigyDay(s); stepMateDay(s); return s.day; }
+export function stepMemoryDay(s) { stepMemoDay(s); stepRenownDay(s); stepProdigyDay(s); stepMateDay(s); stepLifeDay(s); return s.day; }

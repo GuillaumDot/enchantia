@@ -38,7 +38,7 @@ export function nameFor(s, i, j, to = -1) {
 
 // Le souvenir m dit par i à to (to = s.playerIdx : il tutoie le héros). '' si rien à en dire.
 export function memLine(s, i, m, to = -1) {
-  const k = MK[m[1]][0], a = m[2], b = m[3], when = agoFr(s, m[0]), where = atFr(m[4]);
+  const k = MK[m[1]][0], a = m[2], b = m[3], when = agoFr(s, m[0]), where = (memLine.place && memLine.place(s, m, to)) || atFr(m[4]); // le lieu qu'il a baptisé (toponym.js)
   let core = '';
   if (k === 'slay') { const X = BEAST_FR[m[6]] ? BEAST_FR[m[6]][0] : 'une bête', A = a === i ? 'j\'ai' : a === to ? 'tu as' : `${nameFor(s, i, a, to)} a`; core = `${A} abattu ${b >= 0 && m[6] === 5 ? nameFor(s, i, b, to) : X}`; }
   else if (k === 'maul') { const X = BEAST_FR[m[6]] ? BEAST_FR[m[6]][0] : 'une bête', dead = b >= 0 && !(getNpc(s, b, N).bitFlags & 1), v = dead ? 'tué' : MAUL[m[6]] || 'blessé'; core = b === i ? `${X} m'a ${v}${fem(s, i) && !dead ? 'e' : ''}` : b === to ? `${X} t'a ${v}` : `${X} a ${v} ${nameFor(s, i, b, to)}`; }
@@ -54,8 +54,10 @@ export function memLine(s, i, m, to = -1) {
     else if (b < 0) core = `${S} ${pp}${prep === 'chez' ? ' au bourg' : ''}`;
     else core = `${S} ${pp} ${prep ? prep + ' ' : ''}${nameFor(s, i, b, to)}`;
   }
-  return `${cap(core)}, ${when}, ${where}.`;
+  const T = memLine.tale && memLine.tale(s, i, m, core); // de bouche en bouche, l'histoire grossit (tales.js)
+  return `${T || cap(core)}, ${when}, ${where}.`;
 }
+memLine.place = null; memLine.tale = null;
 
 // Ce qu'on répond à un souvenir raconté, selon ce qu'il est et ce que l'auditeur en pense (sentiment s du point de vue de l'auditeur).
 const REPLY = { kill: ['Que les dieux le punissent.', 'On ne laissera pas faire ça.', 'Il faudra bien que quelqu\'un paie.'], slay: ['Il faudra lui payer à boire.', 'Un brave, celui-là.', 'Une bête de moins.'],

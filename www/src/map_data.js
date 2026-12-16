@@ -41,8 +41,10 @@ export function knownPlaces(s, out = []) {
     seen.add(k); out.push({ x: st.x, y: st.y, kind: st.kind, name: PLACE_NAMES[st.kind], icon: PLACE_ICONS[st.kind], minor: true });
   }
   (s.pins || []).forEach((p, i) => out.push({ x: p.x, y: p.y, kind: 'pin', pin: i, name: SECRET[p.label] || p.label || 'Repère', icon: PIN_ICON[p.icon] || '✦' }));
+  if (knownPlaces.more) knownPlaces.more(s, out); // lieux baptisés par l'histoire (toponym.js)
   return out;
 }
+knownPlaces.more = null;
 
 // Objectif suivi (sauvegardé avec les réglages) : { x, y, name }.
 export function getWaypoint(s) { const w = s.settings && s.settings.wp; return w && Number.isFinite(w.x) ? w : null; }

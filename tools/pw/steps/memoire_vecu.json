@@ -1,0 +1,21 @@
+[
+ {
+  "at": [40, 52], "hour": 17, "wait": 20,
+  "eval": "Promise.all(['state','apprentice','ui_dialog'].map((m) => import('./src/' + m + '.js'))).then(([ST, AP, UD]) => { const me = s.playerIdx, p = ST.getNpc(s, me, {}); let best = -1, bd = 1e9; for (let i = 0; i < s.npcCount; i++) { if (AP.craftOf(s, i) < 0) continue; const n = ST.getNpc(s, i, {}); const d = Math.abs(n.gridX - p.gridX) + Math.abs(n.gridY - p.gridY); if (d < bd) { bd = d; best = i; } } window.__ap = best; return [best, bd, AP.craftOf(s, best), UD.openDialog(app, best)]; })"
+ },
+ { "wait": 2, "eval": "(() => { const b = [...document.querySelectorAll('button')].find((x) => /Autres/.test(x.textContent)); if (b) b.click(); return b ? b.textContent : null; })()" },
+ { "wait": 1, "eval": "(() => { const b = [...document.querySelectorAll('button')].find((x) => /apprenti/.test(x.textContent)); if (b) b.click(); return b ? b.textContent : null; })()" },
+ { "wait": 6, "shot": "/mnt/project-files/rendu/apprentissage_demande.png" },
+ { "wait": 1, "eval": "(() => { const b = [...document.querySelectorAll('button')].find((x) => /Au revoir/.test(x.textContent)); if (b) b.click(); return b ? b.textContent : null; })()" },
+ { "wait": 2, "win": "quests", "shot": "/mnt/project-files/rendu/apprentissage_journal.png" },
+ {
+  "wait": 1,
+  "eval": "Promise.all(['state','memo','toponym','lore','causes','expedition','ui_menus','ui_dialog'].map((m) => import('./src/' + m + '.js'))).then(([ST, MM, TP, LO, CZ, EX, UM, UD]) => { UM.openWindow(app, null); const me = s.playerIdx, p = ST.getNpc(s, me, {}), V = []; for (let i = 0; i < s.npcCount && V.length < 9; i++) { const n = ST.getNpc(s, i, {}); if (i === me || i === window.__ap || !(n.bitFlags & 1) || n.bitFlags & 6400 || (n.ageLife & 7) < 3 || n.faction !== 1) continue; if (Math.abs(n.gridX - p.gridX) + Math.abs(n.gridY - p.gridY) < 30) V.push(i); } for (let k = 0; k < 5; k++) MM.remember(s, 'slay', me, -1, { x0: 0, w: 4, wit: V.slice(0, 3), noWit: 1 }); const m = MM.remember(s, 'save', me, V[3], { w: 7, wit: V.slice(4, 7), noWit: 1 }); for (const j of V.slice(0, 3)) MM.tell(s, V[4], j, m); for (let k = 0; k < 6; k++) MM.remember(s, 'slay', V[7], -1, { x0: 2, w: 5, noWit: 1 }); LO.learnLore(s, me, LO.LKEY.wolf, V[0]); LO.learnLore(s, me, LO.LKEY.herbs, V[1]); const t = TP.topoMark(s, p.gridX + 44, p.gridY + 6, (x, y) => TP.topoNoun(s, x, y, 'aux-Loups'), MM.MKEY.slay, V[2], -1); if (t) TP.hearTopo(s, t); const c = CZ.causesOf(s).filter((q) => q.kind === 'pack').sort((a, b) => Math.hypot(a.x - p.gridX, a.y - p.gridY) - Math.hypot(b.x - p.gridX, b.y - p.gridY))[0]; if (c) { EX.expOf(s).L.push([V[5], c.id, c.x, c.y, s.day, 0, 0, Math.max(1, c.n), 0, 0, V[6], V[8]]); window.__lead = V[5]; } return [V, t && t[2], c && c.id]; })"
+ },
+ { "wait": 1, "win": "legends", "shot": "/mnt/project-files/rendu/memoire_legendes.png" },
+ { "wait": 1, "eval": "import('./src/ui_menus.js').then((m) => { m.openWindow(app, 'map', 0); return 1; })" },
+ { "wait": 2, "shot": "/mnt/project-files/rendu/lieux_baptises_carte.png" },
+ { "wait": 1, "eval": "Promise.all(['ui_menus','ui_dialog','state'].map((m) => import('./src/' + m + '.js'))).then(([UM, UD, ST]) => { UM.openWindow(app, null); const p = ST.getNpc(s, s.playerIdx, {}); ST.setNpc(s, window.__lead, { gridX: p.gridX + 1, gridY: p.gridY }); return UD.openDialog(app, window.__lead); })" },
+ { "wait": 2, "eval": "(() => { const b = [...document.querySelectorAll('button')].find((x) => /Je viens avec vous/.test(x.textContent)); if (b) b.click(); return b ? b.textContent : null; })()" },
+ { "wait": 6, "shot": "/mnt/project-files/rendu/expedition_rejoindre.png" }
+]

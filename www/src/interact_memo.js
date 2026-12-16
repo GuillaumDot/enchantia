@@ -31,13 +31,17 @@ export function memoChoices(s, i, mode = 'root') {
   if (loreFor(s, me, i, 1).length && ((s.ext[i] || {}).op | 0) >= 0) list.push({ k: 'lore:give', label: 'Laisse-moi t\'apprendre quelque chose.' });
   if (heroesAt(s, p.gridX, p.gridY, 1).length) list.push({ k: 'mem:heroes', label: 'On parle de quelqu\'un, par ici ?' });
   if (pastOf(s, i)) list.push({ k: 'mate:past', label: 'Ton ancien métier te manque ?' });
-  return { top: a.list, list };
+  const top = a.list.slice(); for (const f of memoChoices.more) for (const c of f(s, i) || []) (c.low ? list : top).push(c); // expédition (en tête), apprentissage (avec « Autres »), life_tick
+  return { top, list };
 }
+memoChoices.more = []; // f(s, i) -> [{ k, label }] mis en tête
+memoChoices.more.choose = []; // f(s, i, k) -> { text, … } ou null
 
 export function memoChoose(s, i, k) {
   const me = s.playerIdx;
   if (k === 'trade' && memoPrice(s, i) === Infinity) return { text: 'Je ne fais pas affaire avec toi. Pas après ce que tu as fait.' };
   if (k.startsWith('ans:') || k === 'favor') return askChoose(s, i, k);
+  for (const f of memoChoices.more.choose || []) { const r = f(s, i, k); if (r) return r; }
   if (k === 'mem:tell') return { text: talkMemory(s, i) || 'Rien de neuf, par ici. Rien que je sache.' };
   if (k === 'mem:me') { const L = memOfHero(s, i, 2), f = feelOf(s, i, me); return { text: L.length ? `${L.join(' ')} ${f >= 20 ? 'Je ne l\'oublierai pas.' : f <= -20 ? 'Ça non plus, je ne l\'oublie pas.' : ''}`.trim() : 'Je devrais ?' }; }
   if (k === 'mem:heroes') { const p = getNpc(s, me, P), H = heroesAt(s, p.gridX, p.gridY, 2); return { text: H.length ? H.map((h) => `${personOf(s, h.i).first} ${h.ep} ${h.did}.`).join(' ') + (H[0].dark ? ' Méfie-toi.' : ' Il en faudrait d\'autres comme ça.') : 'Pas que je sache.' }; }

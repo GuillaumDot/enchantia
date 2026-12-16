@@ -61,10 +61,10 @@ function scan(s, R, p) { // 1 fois par seconde
     }
     if (!awake(n) || (r && r.in)) continue; // endormi ou déjà enfermé chez lui
     let by = -1, bd = REACT.see + 1;
-    for (const j of dang) { const q = getNpc(s, j, O), d = cheb(q, n); if (d < bd && (d <= 2 || !sneaking(s, j) || d <= noticeR(s, i, j))) { bd = d; by = j; } } // celui qui se glisse sans bruit (assassin, guetteur) passe sous ses yeux s'il ne le voit pas (perceive.js)
+    for (const j of dang) { const q = getNpc(s, j, O), d0 = cheb(q, n), d = d0 - (stepReactions.shy ? stepReactions.shy(s, i, j) : 0); if (d < bd && (d0 <= 2 || !sneaking(s, j) || d0 <= noticeR(s, i, j))) { bd = d; by = j; } } // celui qui se glisse sans bruit (assassin, guetteur) passe sous ses yeux s'il ne le voit pas (perceive.js) ; stepReactions.shy : ce qu'il craint, il le fuit de plus loin (scars.js)
     if (by < 0) continue;
     const q = getNpc(s, by, O), kind = q.bitFlags & FL.BEAST ? 'beast' : 'bandit', post = e.work || e.home;
-    if (fighter && n.hp > n.maxHp * REACT.quit && (!post || Math.max(Math.abs(post[0] - q.gridX), Math.abs(post[1] - q.gridY)) <= REACT.leash) && (R[i] && R[i].act === 'engage' || judge(s, i, by).k !== 'shun')) { // seul contre plus fort que lui (ours, bande) : il donne l'alarme au lieu d'y aller (judge.js)
+    if (fighter && n.hp > n.maxHp * REACT.quit && !(stepReactions.shy && stepReactions.shy(s, i, by) >= 3) && (!post || Math.max(Math.abs(post[0] - q.gridX), Math.abs(post[1] - q.gridY)) <= REACT.leash) && (R[i] && R[i].act === 'engage' || judge(s, i, by).k !== 'shun')) { // seul contre plus fort que lui (ours, bande) : il donne l'alarme au lieu d'y aller (judge.js)
       if (!R[i] || R[i].act !== 'engage') { R[i] = { act: 'engage', tg: by, t: s.tick + REACT.engageT }; alarm(s, R, i, by, kind === 'beast' ? 'guard_beast' : 'guard'); }
     } else if (!R[i] || R[i].act !== 'shelter') {
       R[i] = { act: 'shelter', t: s.tick + REACT.shelterT }; setNpc(s, i, { moral: n.moral - 12 }); alarm(s, R, i, by, kind);
@@ -144,6 +144,7 @@ function fight(s, R, i, o, p) { // un combattant au contact de sa cible : échan
 }
 
 // À chaque pas de simulation (100 ms), AVANT stepNpcRoutines. Retourne le nombre de réactions en cours.
+stepReactions.shy = null; // posé par memo_tick (scars.shyOf)
 export function stepReactions(s) {
   if (s.combat || s.playerIdx < 0) return 0;
   const R = s.react || (s.react = {}), p = getNpc(s, s.playerIdx, P);

@@ -122,7 +122,8 @@ export function mindLine(s, i) {
   if (m.k === 'quest') { if (m.q) return npcQuestLine(s, m.q); const g = m.j >= 0 ? getNpc(s, m.j, G) : null; return g ? `${nameOf(g, s.ext[m.j])} a besoin d'un coup de main : je vais le voir.` : ''; }
   if (m.k === 'nurse') { const j = m.S[0].to; return `Je vais au chevet de ${nameOf(getNpc(s, j, G), s.ext[j])}.`; }
   if (m.k === 'use') return useLine(s, i); // réparer sa maison, se loger, soigner (need_use.js)
-  return LINE[m.k] || '';
+  return LINE[m.k] || (mindLine.more ? mindLine.more(s, i, m) : '');
 }
+mindLine.more = null; // expédition, vendetta, apprentissage (life_tick)
 // Plan en cours de i (lecture pour les tests et l'interface), ou null.
 export const mindOf = (s, i) => (s.mind && s.mind[i]) || null;

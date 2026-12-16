@@ -67,7 +67,7 @@ export function townNear(x, y) { // nom du bourg ou du lieu le plus proche (« p
   return best;
 }
 export const stepDef = (q) => (q.ch && CHAINS[q.role] ? CHAINS[q.role].steps[q.ch - 1] : null);
-export const rewardText = (q) => [`${q.reward} cuivre`].concat(Object.keys(q.it || {}).map((k) => `${q.it[k]} × ${itemName(k)}`)).join(', ');
+export const rewardText = (q) => q.rwT || [`${q.reward} cuivre`].concat(Object.keys(q.it || {}).map((k) => `${q.it[k]} × ${itemName(k)}`)).join(', ');
 export function goalText(q) {
   const k = q.kind || 'fetch';
   return k === 'cart' ? `Dégager ${q.place}` : k === 'spectre' ? `Faire taire le spectre ${de(q.foe)}, ${q.place}` : k === 'hunt' ? `Abattre ${q.n} ${targetName(q.key, q.n)}` : k === 'visit' ? `Se rendre : ${q.place}` : k === 'deliver' ? `Livrer le colis : ${q.place}`
@@ -75,6 +75,7 @@ export function goalText(q) {
 }
 export const offerText = (q) => `${q.say || (stepDef(q) || {}).t || JOB_TEXT[q.kind](q)}\n${goalText(q)}. Récompense : ${rewardText(q)}.`;
 export function endText(q) {
+  if (q.endT) return q.endT; // apprentissage : l'épreuve suivante, ou la leçon (apprentice_hero.js)
   const d = stepDef(q), last = d && q.ch >= CHAINS[q.role].steps.length;
   return d && d.end ? d.end + (last ? '' : ' J\'ai encore besoin de toi, si tu veux.') : `Parfait, tu es fiable. Voilà ${q.reward} cuivre.`;
 }

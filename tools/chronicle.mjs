@@ -1,7 +1,8 @@
 #!/usr/bin/env node
 // tools/chronicle.mjs — Chronique d'une partie sous Node : ce dont l'île se souvient après N jours (memo.js), les héros et les noirs qui
 // sont nés (renown.js), les prodiges révélés (prodigy.js), les savoirs passés de bouche en bouche (lore.js), les questions qui attendent
-// le héros (asks.js), le regret des recrues (mate_past.js). Même voyageur que tools/savesize.mjs (nourri, change de bourg).
+// le héros (asks.js), le regret des recrues (mate_past.js) ; le vécu (scars.js : peurs, vendettas), les expéditions, les lieux baptisés,
+// les histoires gonflées (tales.js), les apprentis (apprentice.js). Même voyageur que tools/savesize.mjs (nourri, change de bourg).
 //   node tools/chronicle.mjs [graine=7] [jours=10] [--hire 2] [--lines 8]
 // --hire N : le héros recrute les N habitants les plus proches au départ (métier noté, regret suivi jour après jour).
 import { pathToFileURL } from 'url';
@@ -30,10 +31,10 @@ function recruit(k) { // les k habitants adultes les plus proches suivent le hé
   return L.slice(0, k).map((x) => x[1]);
 }
 
-const mates = hire ? recruit(hire) : [], regret = [];
+const mates = hire ? recruit(hire) : [], regret = [], story = [];
 while (s.day < 1 + days) {
   const clk = core.simTick(s);
-  for (const e of state.drainSimEvents(s) || []) if (/^(memo|memo_told|lore|renown|prodigy|confront|answered|npc_say|mate_quit)$/.test(e.t)) ev[e.t] = (ev[e.t] || 0) + 1;
+  for (const e of state.drainSimEvents(s) || []) if (/^(memo|memo_told|lore|renown|prodigy|confront|answered|npc_say|mate_quit|expedition|topo|apprentice|scar)$/.test(e.t)) { const k = e.k && /^(expedition|topo|apprentice|scar)$/.test(e.t) ? e.t + ':' + e.k : e.t; ev[k] = (ev[k] || 0) + 1; if (/^(expedition|topo)$/.test(e.t) && e.k !== 'heard') story.push(`j${s.day} ${e.t} ${e.k} ${e.name || name(e.idx)}${e.dead !== undefined ? ' morts ' + e.dead + ' reste ' + e.left : ''}${e.n ? ' (' + e.n + ')' : ''}`); }
   if (s.combat) { let g = 0; const combat = await imp('combat'); while (s.combat && g++ < 5000) combat.runAiTurn(s, s.combat.slots[s.combat.turn]); }
   if (clk && s.minute % 60 === 0) tend(s.minute / 60);
   if (clk === 2 && mates.length) regret.push(mates.map((i) => (MP.pastOf(s, i) || { regret: '-' }).regret).join('/'));
@@ -55,3 +56,12 @@ console.log(`savoirs appris : ${lo.length} êtres (${Object.entries(bits).map(([
 let q = 0; const qs = []; for (let i = 0; i < s.npcCount; i++) { const x = AS.questionFor(s, i); if (x) { q++; if (qs.length < 4) qs.push(`  ${name(i)} (${x.t}) : « ${x.line} »`); } }
 console.log(`\nquestions qui attendent le héros : ${q}\n${qs.join('\n')}`);
 if (mates.length) console.log(`\nrecrues ${mates.map((i) => name(i) + ' (' + ((MP.pastOf(s, i) || {}).trade || 'partie') + ')').join(', ')} ; regret par jour : ${regret.join(' ')}`);
+const SC = await imp('scars'), TL = await imp('tales'), AP = await imp('apprentice');
+let feud = 0, fear = 0, wary = 0, debt = 0; for (let i = 0; i < s.npcCount; i++) { const o = SC.scarsOf(s, i); if (o.feud.length) feud++; if (o.fear.some((f) => f > 4)) fear++; if (o.wary >= SC.SCAR.wary) wary++; if (o.debt.length) debt++; }
+console.log(`\nle vécu : ${fear} craignent une bête, ${wary} gardent leur bourse, ${debt} doivent la vie à quelqu'un, ${feud} cherchent un meurtrier`);
+console.log(`expéditions et lieux :\n  ${story.slice(0, lines * 2).join('\n  ') || 'rien'}`);
+console.log(`lieux baptisés : ${((s.w && s.w.tp) || []).map((t) => t[2] + (t[5] ? ' (connu)' : '')).join(', ') || 'aucun'}`);
+const tall = L.map((m) => [TL.taleCount(s, m), m]).filter((x) => x[0]).sort((a, b) => b[0] - a[0]).slice(0, 3);
+for (const [k, m] of tall) { const t = m.slice(9).find((j) => TL.taleOf(s, j, m)); console.log(`  histoire gonflée ×${k} : « ${MS.memLine(s, t, m, -1)} »`); }
+const ap = [...Array(s.npcCount).keys()].filter((i) => (s.ext[i] || {}).ap && i !== s.playerIdx);
+console.log(`apprentis : ${ap.length} en cours (${ap.slice(0, 6).map((i) => name(i) + ' chez ' + name(s.ext[i].ap[0]) + ', ' + AP.CRAFT[s.ext[i].ap[1]][2] + ' ' + s.ext[i].ap[2] + '/' + AP.APP.days).join(' ; ')})`);

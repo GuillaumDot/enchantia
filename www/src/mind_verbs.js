@@ -79,7 +79,7 @@ export function runStep(s, i, m, st, now) {
     case 'hunt': { // une bête ou un brigand près du commanditaire (quête) ou près de soi
       const q = m.q;
       if (m.tg === undefined || !(getNpc(s, m.tg, J).bitFlags & FL.ALIVE)) {
-        const L = q ? preyFor(s, q, n.gridX, n.gridY, st.key) : [];
+        const L = q ? preyFor(s, q, n.gridX, n.gridY, st.key) : runStep.prey ? runStep.prey(s, i, st) : []; // sans commanditaire : vendetta, expédition (scars.js)
         m.tg = L.find((j) => dares(s, i, j)); if (m.tg === undefined) return -1;
       }
       const t = getNpc(s, m.tg, J), g = reach(s, i, m, t.gridX, t.gridY, capOf(s, i).w.range > 1 ? 4 : 1); if (g < 0) return g; if (g === 0) return 0;
