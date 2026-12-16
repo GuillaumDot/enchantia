@@ -18,8 +18,9 @@ export const MECH = Object.freeze({
   seal: Object.freeze({ fr: 'Sceau', hard: 1, sk: D.CERCLE, pick: 1, how: 'Regarde les runes s\'éclairer, puis touche-les dans le même ordre.' }),
   heavy: Object.freeze({ fr: 'Mécanisme de porte', hard: 1, sk: D.TRAQUE, pick: 1, how: 'Chaque verrou a deux crans : lève et lâche dans la zone, deux fois. À côté, la chaîne claque.' }) });
 // simple : dernier niveau du jeu simple ; royal : niveau du coffre du roi ; w0..w1 : demi-zone (part de la course) du pire au meilleur ;
+// (réglées pour que le bon geste reste possible au moins 100 ms : chaumière en main novice, pire main sur un mécanisme complexe) ;
 // wear : fautes pardonnées avant que le crochet casse ; feel : chance à partir de laquelle on sent la gorge qui accroche et le cran.
-export const TUNE = Object.freeze({ simple: 2, royal: 5, w0: 0.045, w1: 0.16, wear: 2, wearMax: 5, feel: 50, tol: 60, show: 420, showMax: 900 });
+export const TUNE = Object.freeze({ simple: 2, royal: 5, w0: 0.07, w1: 0.18, wear: 2, wearMax: 5, feel: 50, tol: 60, show: 420, showMax: 900 });
 
 // Le mécanisme de la chose pour who : null si rien n'est fermé pour lui. what 'door' | 'chest' (id = pièce) | 'gate' (poterne) |
 // 'winch' (treuil de la grande porte, id = porte des enceintes). -> { k, what, id, lvl, n, royal, fr, x, y, town }

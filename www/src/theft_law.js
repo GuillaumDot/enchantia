@@ -11,7 +11,7 @@ import { townPay } from './economy.js';
 
 const FL = MATH_CAPS.FLAGS, N = {};
 // fade : jours pour oublier un pas ; jail : jours de geôle par pas (délit, délit grave, crime) ; fine : amende d'un voleur PNJ par pas.
-export const THEFT = Object.freeze({ fade: 30, jail: [2, 4, 8], fine: [20, 60, 150], npcJail: 6 });
+export const THEFT = Object.freeze({ fade: 30, jail: [2, 4, 6], fine: [20, 60, 150], npcJail: 6 });
 export const LADDER = Object.freeze(['theft', 'theft_grave', 'theft_crime', 'theft_death']); // actes de repute.DEEDS, gravité 2, 2, 3, 4
 export const LADDER_FR = Object.freeze(['délit', 'délit grave', 'crime', 'peine de mort']);
 

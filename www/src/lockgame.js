@@ -19,7 +19,7 @@ export function newGame(m, tune, seed) {
   const G = { k: m.k, n: m.n, lvl: m.lvl, royal: !!m.royal, w: tune.w, wear: tune.wear, feel: !!tune.feel, dark: !!tune.dark, tol: tune.tol | 0, show: tune.show || 500,
     seed: (seed ^ Math.imul(m.id + 1, 0x9e3779b1) ^ ((WHAT[m.what] | 0) << 20) ^ (m.lvl << 26)) | 0, t: 0, t0: 0, done: 0, miss: 0, slip: 0, set: 0, cur: -1, h: 0, hold: 0, phase: 0, lit: -1, sp: 0,
     ev: [], el: [], order: null, seq: null, dial: null };
-  if (G.k === 'pins') { G.cur = 0; for (let j = 0; j < G.n; j++) { const per = (1500 - 150 * G.lvl) * (1 - 0.12 * j) * (0.9 + 0.2 * U(G, j, 2)); G.el.push({ c: 0.5 + 0.32 * U(G, j, 1), per, ph: U(G, j, 3) * per, set: 0 }); } }
+  if (G.k === 'pins') { G.cur = 0; for (let j = 0; j < G.n; j++) { const per = (1800 - 150 * G.lvl) * (1 - 0.08 * j) * (0.9 + 0.2 * U(G, j, 2)); G.el.push({ c: 0.5 + 0.32 * U(G, j, 1), per, ph: U(G, j, 3) * per, set: 0 }); } }
   else if (G.k === 'heavy') { G.sp = 1 / (1900 - 100 * G.lvl); for (let j = 0; j < G.n; j++) G.el.push({ c: [0.25 + 0.25 * U(G, j, 1), 0.62 + 0.28 * U(G, j, 2)], st: 0, set: 0 }); }
   else if (G.k === 'seal') {
     G.seq = []; const L = Math.min(6, G.lvl + 1);

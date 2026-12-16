@@ -5367,6 +5367,7 @@ await test('Maisons vivantes : le vol repris monte l\'échelle (délit, délit g
   for (let k = 0; k < 4; k++) { R.known(s, 'theft', tn, 5); steps.push(s.soc.law[tn][0]); }
   assert(TL.theftStep(s) === 4 && steps.join() === '2,2,3,4' && s.events.filter((q) => q.t === 'sentence' && q.idx === p).map((q) => q.step).join() === '1,2,3,4', 'pris quatre fois : ' + steps.join());
   assert(/corde/.test(TL.ladderLine(s)) && TL.jailDays(s, 2, J.LAW.jail) === TL.THEFT.jail[1], 'l\'échelle se lit ; un délit grave coûte plus de geôle');
+  assert(TL.THEFT.jail.join() === [J.LAW.jail[2], TL.jailDays(s, 2, J.LAW.jail), TL.jailDays(s, 3, J.LAW.jail)].join(), 'le barème écrit (THEFT.jail) est celui qu\'on applique : ' + TL.THEFT.jail.join(', ') + ' jours');
   const gd = Array.from({ length: s.npcCount }, (_, i) => i).find((i) => s.ext[i] && s.ext[i].town === tn && s.ext[i].qt !== undefined);
   s.arrest = { by: gd, tn, lvl: 4, fine: 0, t: s.tick }; const menu = J.arrestMenu(s);
   assert(menu.some((o) => o.k === 'hang') && !menu.some((o) => o.k === 'pay') && /corde/.test(J.arrestMenu.text(s)), 'condamné : plus rien ne s\'achète');
@@ -5427,8 +5428,21 @@ await test('Crochetage : goupilles pour les serrures simples, mécanismes comple
   const dk = I.ROOMS.find((q) => q.in && K.CHEST_LOCK[q.type] > 0 && !K.mine(s, q) && M.light.lightAt(s, q.x, q.y) < 0.12) || hou;
   s.minute = 12 * 60; const day = LM.tuneOf(s, p, mk('chest', dk)); s.minute = 23 * 60; const ngt = LM.tuneOf(s, p, mk('chest', dk)), blind = M.light.lightAt(s, dk.x, dk.y) < 0.12;
   assert(day.dark === false && ngt.dark === blind && (blind ? day.w > ngt.w : day.w >= ngt.w), 'en plein jour on voit le mécanisme ; dans le noir, à tâtons, la zone se resserre');
+  // jouable à la main : le temps pendant lequel le bon geste est possible, mesuré sur le vrai jeu, pas à pas d'une milliseconde
+  const LG = await import(SRC + 'lockgame.js'), span = (m, tu = LM.tuneOf(s, p, m)) => { let worst = 1e9; const n = LG.newGame(m, tu, s.seed).el.length;
+    for (let j = 0; j < n; j++) for (const c of [].concat(LG.newGame(m, tu, s.seed).el[j].c)) { const G = LG.newGame(m, tu, s.seed); let run = 0, best = 0;
+      if (G.k === 'pins') { G.cur = j; for (let t = 0; t < G.el[j].per * 2; t++) { LG.gameStep(G, 1); if (Math.abs(LG.needle(G) - c) <= G.w) best = Math.max(best, ++run); else run = 0; } }
+      else { LG.gameInput(G, 'down', j); while (G.hold) { LG.gameStep(G, 1); if (G.hold && Math.abs(G.h - c) <= G.w) best++; } }
+      worst = Math.min(worst, best); }
+    return worst; };
+  const mc = mk('door', cot), mh = mk('door', hou), mm = mk('door', man), mw = LM.mechOf(s, 'winch', big.id); s.minute = 12 * 60; // serrures fermées la nuit, mesurées à la lumière du jour
+  const wc = span(mc), wh = span(mh), wm = span(mm), wr = span(ry), wg = span(mw), tr = LM.tuneOf(s, p, ry); s.minute = 23 * 60;
+  assert(tr.pct === K.PICK.min && tr.w === LM.TUNE.w0, 'main novice au coffre du roi : la pire main qui soit');
+  assert(wc >= 100 && wh >= 70 && wc > wh, `goupilles, main novice : ${wc} ms à la chaumière, ${wh} ms à la maison (au moins 100 et 70)`);
+  assert(wm >= 100 && wr >= 100 && wg >= 100 && wm > wr, `mécanismes complexes, pire main : gorges ${wm} ms, coffre du roi ${wr} ms, treuil ${wg} ms (jamais sous 100)`);
   M.disciplines.gainXp(s, p, M.disciplines.D.TRAQUE, 4000); const t1b = LM.tuneOf(s, p, mk('door', cot));
   assert(t1b.w > t1.w && t1b.wear >= t1.wear, 'la Traque élargit la zone et ménage le crochet');
+  s.minute = 12 * 60; const wc2 = span(mc); assert(wc2 > wc * 1.25 && wc2 <= 260, `main exercée : ${wc2} ms à la chaumière, le métier se sent`);
 });
 await test('Crochetage : chaque mini-jeu se gagne à la main, se rate, casse le crochet ; l\'ordre des gorges, la roue à secret, les runes', async () => {
   const LG = await import(SRC + 'lockgame.js');
@@ -5526,7 +5540,8 @@ await test('Crochetage : vu en train de crocheter, on est interpellé ; s\'arrê
   const al = [], ra = (...a) => al.push(a), sec = () => { s.tick += 10 - (s.tick % 10); return PH.stepPickJobs(s, ra); };
   const r = I.ROOMS.find((q) => q.type === 'house' && q.in && OW.residents(s, q.id).some(adult) && !K.mine(s, q)), own = OW.residents(s, r.id).find(adult);
   const folk = Array.from({ length: s.npcCount }, (_, i) => i).filter((i) => i !== p && adult(i) && s.ext[i] && s.ext[i].town === r.town && !OW.residents(s, r.id).includes(i) && getNpc(s, i).faction === 1 && !(getNpc(s, i).bitFlags & (FL.HOSTILE | FL.BEAST)));
-  const [a, b, c] = folk, away = (i) => { setNpc(s, i, { gridX: r.x + 50, gridY: r.y + 50 }); }, here = (i, dx = 1) => { setNpc(s, i, { gridX: r.out[0] + dx, gridY: r.out[1], bitFlags: getNpc(s, i).bitFlags & ~FL.ASLEEP }); if (s.rt && s.rt[i]) s.rt[i].in = 0; };
+  const [a, b, c] = folk, away = (i) => { setNpc(s, i, { gridX: r.x + 50, gridY: r.y + 50 }); }, spot = (d, k = 0) => { const o = []; for (let y = -d; y <= d; y++) for (let x = -d; x <= d; x++) if (Math.max(Math.abs(x), Math.abs(y)) === d && !I.roomAt(r.out[0] + x, r.out[1] + y) && !s.blocked(r.out[0] + x, r.out[1] + y)) o.push([r.out[0] + x, r.out[1] + y]); assert(o.length > k, 'une case libre dehors à ' + d + ' du seuil'); return o[k]; }; // lue dans le tracé : jamais de case ni de sens de façade en dur
+  const here = (i, d = 1, k = 0) => { const [x, y] = spot(d, k); setNpc(s, i, { gridX: x, gridY: y, bitFlags: getNpc(s, i).bitFlags & ~FL.ASLEEP }); if (s.rt && s.rt[i]) s.rt[i].in = 0; };
   for (let j = 0; j < s.npcCount; j++) if (j !== p) { const n = getNpc(s, j); if (Math.max(Math.abs(n.gridX - r.x), Math.abs(n.gridY - r.y)) < 16) away(j); }
   s.minute = 12 * 60; e.inv.lockpick = 5; setNpc(s, p, { gridX: r.out[0], gridY: r.out[1], copper: 50 }); assert(K.doorLock(s, r) > 0 && K.doorLock.why(s, r) === 'away', 'le foyer est sorti : fermé à clé');
   const start = () => { s.tick += 40; const q = PJ.pickStart(s, p, 'door', r.id); assert(q.game, 'partie ouverte : ' + q.text + ' (pas ' + s.tick + ')'); return q; }, crimes = () => R.soc(s).cr.length;
@@ -5550,13 +5565,13 @@ await test('Crochetage : vu en train de crocheter, on est interpellé ; s\'arrê
   away(c); const d = folk[3]; tmp(d, 'thrifty'); here(d); sec(); assert(L.halt && L.halt.by === d, 'un économe interpelle'); const cu = getNpc(s, p).copper, pay = PH.haltChoose(s, 'h_coin', ra);
   assert(pay.resume && getNpc(s, p).copper === cu - PH.HALT.bribe && L.job.ok[d] > s.tick, 'il empoche et regarde ailleurs'); away(d);
   // ne pas répondre : il crie ; dégainer : le combat
-  const f = folk[4]; tmp(f, 'proud'); here(f); PJ.pickStart(s, p, 'door', r.id); sec(); assert(L.halt && L.halt.by === f, 'un fier interpelle'); s.tick += PH.HALT.answer + 10; sec();
+  const f = folk[4]; tmp(f, 'proud'); here(f); PJ.pickStart(s, p, 'door', r.id); sec(); assert(L.halt && L.halt.by === f, 'un fier interpelle'); s.tick += 100; sec(); assert(PH.HALT.answer >= 120 && L.halt && L.job && !al.length, 'dix secondes après, il attend encore : le temps de lire quatre réponses'); s.tick += PH.HALT.answer; sec();
   assert(!L.halt && !L.job && al.length === 1 && ev('cry').some((q) => q.idx === f), 'pas de réponse : il crie'); al.length = 0; away(f);
   const h = folk[5]; tmp(h, 'grim'); here(h); start(); sec(); const fight = PH.haltChoose(s, 'h_fight', ra); assert(fight.combat && s.combat && !L.job && !L.halt, 'dégainer : le combat s\'engage');
   s.combat = null; setNpc(s, h, { bitFlags: getNpc(s, h).bitFlags & ~(FL.COMBAT | FL.HOSTILE) }); setNpc(s, p, { bitFlags: getNpc(s, p).bitFlags & ~FL.COMBAT }); away(h);
   // le voleur PNJ : le craintif s'arrête et file, le téméraire se bat ; le héros peut l'interpeller lui-même
   const thief = spawn(s, { gridX: r.out[0], gridY: r.out[1], faction: 2, bitFlags: FL.ALIVE | FL.HOSTILE, ageLife: 3, level: 3, hp: 30, maxHp: 30 }); s.ext[thief] = { inv: { lockpick: 1 }, gear: {}, town: 100, tmp: HT.TEMPERS.findIndex((t) => t.k === 'wary') };
-  setNpc(s, p, { gridX: r.out[0] + 3, gridY: r.out[1] }); const j1 = PH.npcPick(s, thief, 'door', r.id);
+  setNpc(s, p, { gridX: spot(3)[0], gridY: spot(3)[1] }); const j1 = PH.npcPick(s, thief, 'door', r.id);
   assert(j1.until - s.tick >= PH.HALT.npcMin && j1.until - s.tick <= PH.HALT.npcMax && L.pj[thief] === j1 && PH.npcPick(s, thief, 'door', r.id) === j1 && ev('start').some((q) => q.idx === thief), `le voleur met ${(j1.until - s.tick) / 10} s à crocheter`);
   sec(); assert(ev('spot').some((q) => q.idx === thief), 'le héros le remarque'); const n0 = ev('spot').length; sec(); assert(ev('spot').length === n0, 'une fois');
   assert(PH.haltNpc(s, p, thief) === 'stop' && j1.halt === 'stop' && ev('reply').some((q) => q.idx === thief && q.how === 'stop' && q.by === p) && PH.haltNpc(s, p, thief) === '', 'interpellé par le héros, le craintif lâche la serrure');
@@ -5564,7 +5579,7 @@ await test('Crochetage : vu en train de crocheter, on est interpellé ; s\'arrê
   s.ext[thief].tmp = HT.TEMPERS.findIndex((t) => t.k === 'bold'); setNpc(s, thief, { level: 40, hp: 200, maxHp: 200 }); tmp(a, 'bold'); here(a, 1); setNpc(s, p, { gridX: r.out[0] + 30, gridY: r.out[1] + 30 });
   const j2 = PH.npcPick(s, thief, 'door', r.id); sec(); assert(j2.halt === 'fight' && j2.by === a && s.react[thief] && s.react[thief].act === 'engage' && s.react[thief].tg === a, 'interpellé par un passant, le téméraire plus fort se bat');
   // le héros interpellé pendant qu'on dénonce un voleur PNJ à côté : le cri pour l'autre n'efface pas son interpellation
-  const [w1, w2] = folk.slice(6); PH.npcPick.end(s, thief); away(a); s.combat = null; setNpc(s, p, { gridX: r.out[0], gridY: r.out[1] }); setNpc(s, thief, { gridX: r.out[0] + 1, gridY: r.out[1] + 1 });
+  const [w1, w2] = folk.slice(6); PH.npcPick.end(s, thief); away(a); s.combat = null; setNpc(s, p, { gridX: r.out[0], gridY: r.out[1] }); setNpc(s, thief, { gridX: spot(1, 1)[0], gridY: spot(1, 1)[1] });
   tmp(w1, 'bold'); here(w1); start(); sec(); assert(L.halt && L.halt.by === w1, 'le héros est interpellé'); away(w1);
   tmp(w2, 'wary'); here(w2, 2); PH.npcPick(s, thief, 'door', r.id); const n3 = ev('cry').length; sec();
   assert(ev('cry').length === n3 + 1 && ev('cry').at(-1).tg === thief && ev('cry').at(-1).idx === w2, 'le craintif crie au voleur pour le crocheteur d\'à côté');

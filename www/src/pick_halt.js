@@ -25,9 +25,9 @@ import { newGame, autoGame } from './lockgame.js';
 import { pickStop } from './pick_job.js';
 
 const FL = MATH_CAPS.FLAGS, N = {}, P = {}, BRAVE = /^(hot|bold|proud|hardy|grim)$/, VENAL = /^(sly|thrifty)$/;
-// answer : pas laissés pour répondre ; leave : pas pendant lesquels le témoin convaincu ferme les yeux ; bribe : la pièce ; coins : bourse
+// answer : pas laissés pour répondre (12 s : le temps de lire quatre réponses sur un téléphone) ; leave : pas pendant lesquels le témoin convaincu ferme les yeux ; bribe : la pièce ; coins : bourse
 // sous laquelle on la prend ; near : cases d'où le héros peut interpeller ; npcMin..npcMax : pas que dure le travail d'un voleur PNJ.
-export const HALT = Object.freeze({ answer: 80, leave: 300, bribe: 10, coins: 8, near: 6, npcMin: 30, npcMax: 240, stale: 900 });
+export const HALT = Object.freeze({ answer: 120, leave: 300, bribe: 10, coins: 8, near: 6, npcMin: 30, npcMax: 240, stale: 900 });
 const cheb = (a, x, y) => Math.max(Math.abs(a.gridX - x), Math.abs(a.gridY - y));
 const guardOf = (s, w) => { const e = s.ext[w]; return !!e && e.qt !== undefined; };
 const owns = (s, w, J) => (J.what === 'door' || J.what === 'chest' ? holdersOf(s, J.id).includes(w) : guardOf(s, w));
