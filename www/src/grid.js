@@ -56,7 +56,7 @@ function genCell(seed, x, y) {
       else if (cover === 0 && fc !== FC.ASH && k < t + (bi === BIOME.HEATH ? 0.14 : bi === BIOME.SHORE ? 0.2 : b.f * 0.12 + (b.w > 0.6 ? 0.1 : 0)) + BR[st] * (0.4 + b.m)) cover = 1; // broussailles, roseaux ; ronces et fourrés là où l'on n'entretient plus
     }
   }
-  if (tc && townSolid.walk(x, y)) { flags |= 1; cover = 3; } // maison, puits, étal, charrette… : ferme le passage là où son modèle le couvre (town_solid.js, foot.js)
+  if (townSolid.walk(x, y)) { flags |= 1; cover = 3; } // maison, puits, étal, charrette… : ferme le passage là où son modèle le couvre (town_solid.js, foot.js)
   const moist = surf === SURF.WATER ? 7 : Math.min(7, (b.m * 7 + (bi === BIOME.MARSH || bi === BIOME.BOG ? 2 : 0) + (b.w > 0.6 ? 1 : 0)) | 0);
   return pack(surf, 0, moist, cover, h, (r >> 8) & 7, surf === SURF.WATER ? (e >= 0.2 ? 1 : 0) : st, flags, 0); // bits 17-19 : eau = 1 si eau vive peu profonde (gèle l'hiver, climate.js), 0 lac ou mer ; sinon stade de reconquête
 }

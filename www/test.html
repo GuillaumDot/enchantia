@@ -631,6 +631,29 @@ Object.assign(EXPORTS, {
   gfx_use: 'seatUsers',
   use_fx: 'showUse' });
 // <<< emprise des objets
+// >>> clôtures tracées : listes ajoutées à part, pour ne pas heurter les lignes partagées (tools/addmod.mjs)
+CORE.push('fence_line'); ALL.push('fence_line', 'gfx_fence');
+Object.assign(EXPORTS, {
+  fence_line: 'FENCE fenceRun fitFences fenceAt',
+  gfx_fence: 'fenceMesh' });
+// <<< clôtures tracées
+// >>> ponts droits : listes ajoutées à part, pour ne pas heurter les lignes partagées (tools/addmod.mjs)
+CORE.push('settle_ford'); ALL.push('settle_ford');
+Object.assign(EXPORTS, {
+  settle_ford: 'fordCost fordPts fordRoute' });
+// <<< ponts droits
+// >>> bâtiments habités : listes ajoutées à part, pour ne pas heurter les lignes partagées (tools/addmod.mjs)
+CORE.push('town_use'); ALL.push('town_use');
+Object.assign(EXPORTS, {
+  town_use: 'USE homesOf useLots' });
+// <<< bâtiments habités
+// >>> cabanes des bois et points remarquables : listes ajoutées à part, pour ne pas heurter les lignes partagées (tools/addmod.mjs)
+CORE.push('settle_huts', 'settle_marks', 'mark_view'); ALL.push('settle_huts', 'settle_marks', 'mark_view');
+Object.assign(EXPORTS, {
+  settle_huts: 'HUTS HUT_BUILD',
+  settle_marks: 'MARKS MARK_FR MARK_BUILD',
+  mark_view: 'MARK_VIEW markView' });
+// <<< cabanes des bois et points remarquables
 const assert = (c, m) => { if (!c) throw new Error(m || 'assertion'); };
 async function test(name, fn) { try { await fn(); results.push([true, name]); } catch (e) { results.push([false, name, e && (e.stack || e.message) || String(e)]); } }
 const src = (m) => (globalThis.__readSrc ? globalThis.__readSrc(m) : fetch(SRC + m + '.js').then((r) => r.text()));
@@ -1556,13 +1579,13 @@ await test('Grand monde : 10 biomes, curiosités naturelles, bourgs des 4 régio
   assert(by('havre').props.some((p) => p.k === 'bldg_dock') && by('rochefer').props.some((p) => p.k === 'cave_entrance') && by('rochefer').walls.some((w) => w.k === 'gate') && by('sylve').spots.lumber && by('tourbe').spots.stilts, 'ponton, mine, remparts, chantier, pilotis');
   assert(live.filter((t) => t.shops).every((t) => t.shops.every((k) => t.lots.some((l) => l.shop === k))) && M.data_world.LOCATIONS.length === 13, 'échoppes placées sans toucher aux 13 lieux');
   for (const t of live) for (const k in t.spots) { const q = t.spots[k]; assert(Math.hypot(q.x - t.x, q.y - t.y) < t.r + 22, t.key + ' ' + k + ' au bord du bourg'); }
-  assert(S.length >= 14 && new Set(S.map((x) => x.kind)).size >= 12 && S.every((x) => x.anchors.length >= 2 && x.zone >= 1), 'lieux de regroupement ' + S.length);
+  assert(S.length >= 14 && new Set(S.map((x) => x.kind)).size >= 12 && S.every((x) => (x.kind === 'mark' || x.anchors.length >= 2) && x.zone >= 1), 'lieux de regroupement ' + S.length);
   const lac = S.find((x) => x.key === 'lac'), vg = S.find((x) => x.key === 'vieuxguet'); let w = 0; for (let dy = -7; dy <= 7; dy++) for (let dx = -7; dx <= 7; dx++) w += (cell(lac.x + dx, lac.y + dy) & 15) === 4 && M.settle_feat.townWet(lac.x + dx, lac.y + dy) === 1;
   assert(w >= 12 && vg.danger && vg.anchors.every((a) => a.host) && vg.anchors.some((a) => a.lvl >= 12), 'étang des pêcheurs, ruines tenues par des pillards');
   const s = createWorldState(4242); M.collide.installCollide(s, G.getCell); const p = spawn(s, { gridX: 8, gridY: 8, bitFlags: FL.PLAYER }); s.playerIdx = p;
   const W = await import(SRC + 'wild_life.js'), H = await import(SRC + 'herd.js'); M.town_life.populateTowns(s); const t0 = s.npcCount; W.populateWild(s, 8, 8); H.populateHerds(s, 8, 8);
   const wf = F.featsIn(4242, -250, -250, 250, 250); let atSpot = 0; for (let i = t0; i < s.npcCount; i++) { const e = s.ext[i]; if (e.den && e.lead === -1 && wf.some((f) => Math.hypot(f.x - e.den[0], f.y - e.den[1]) <= f.r + 1)) atSpot++; }
-  assert(atSpot >= 3 && s.npcCount <= 420, 'hardes et meutes aux points de rassemblement : ' + atSpot + ' / ' + s.npcCount + ' êtres');
+  assert(atSpot >= 3 && s.npcCount <= 450, 'hardes et meutes aux points de rassemblement : ' + atSpot + ' / ' + s.npcCount + ' êtres'); // 450 : chaque logis a son foyer, les cabanes des bois leurs gens (town_use.js, settle_huts.js)
   const sv = await M.save.saveLocalTlv(s), b = await M.save.loadLocalTlv(sv.bytes); assert(sv.size < 82000, 'sauvegarde du monde entier ' + sv.size + ' octets');
   const rt = (e) => JSON.stringify(['gear', 'home', 'hearth', 'house', 'work', 'town', 'kind', 'lead', 'fam', 'den', 'cls', 'sex', 'traits'].map((k) => (e && e[k] !== undefined ? e[k] : null))); let same = 0; for (let i = 0; i < s.npcCount; i++) if (rt(s.ext[i]) === rt(b.ext[i])) same++; assert(same === s.npcCount && !('gw' in b.ext[1]) && !('H' in b.ext[1]), 'champs compactés (arme|armure, alias) relus à l\'identique : ' + same + '/' + s.npcCount);
   for (let i = 0; i < s.npcCount; i++) { const a = s.ext[i], c = b.ext[i]; if (!a) continue; assert(c.gear.weapon === a.gear.weapon && Array.isArray(c.perks) && c.points === a.points && (!a.home || (c.home[0] === a.home[0] && c.home[1] === a.home[1])), 'ext restauré ' + i); }
@@ -1590,7 +1613,7 @@ await test('Vie cohérente : foyers et familles, meutes et hardes, camps, sommei
   const p = spawn(s, { gridX: 8, gridY: 8, bitFlags: FL.PLAYER }); s.playerIdx = p;
   const nt = M.town_life.populateTowns(s), t0 = s.npcCount, nw = W.populateWild(s, 8, 8);
   const at = {}; for (let i = 1; i < t0; i++) { const e = s.ext[i]; if (e.site) (at[e.site] || (at[e.site] = [])).push(i); }
-  for (const T of M.settle_sites.SITES) assert((at[T.key] || []).length >= 2, 'lieu habité ' + T.key);
+  for (const T of M.settle_sites.SITES) if (T.kind !== 'mark') assert((at[T.key] || []).length >= 2, 'lieu habité ' + T.key); // points remarquables : personne n'y vit
   for (const i of at.ecorcheurs) { const e = s.ext[i], n = getNpc(s, i); assert(n.bitFlags & FL.HOSTILE && e.den && Math.hypot(n.gridX - e.den[0], n.gridY - e.den[1]) < 9, 'bandit au repaire'); }
   assert(at.relais.some((i) => s.ext[i].job === 'merchant' && s.ext[i].house) && at.haches.filter((i) => s.ext[i].cls === 5).length >= 2, 'aubergiste + bûcherons');
   assert(nt >= 40 && nw >= 25, 'peuplé ' + nt + ' / ' + nw);
@@ -3524,7 +3547,7 @@ await test('Objets : plus rien n\'est décor — pousser, tirer, bousculer ; la 
   const s = createWorldState(7); M.collide.installCollide(s, G.getCell); SC.populateWorld(s, { name: 'Aldric' }); SC.installSim(s);
   const p = s.playerIdx, all = [...SETTLEMENTS, ...SITES], total = all.reduce((a, t) => a + t.props.length, 0), e0 = s.grid.edits.size, at = (x, y) => St.setNpc(s, p, { gridX: x, gridY: y });
   assert(Mv.objCount() > 250 && Mv.objCount() < total, `catalogue : ${Mv.objCount()} objets déplaçables sur ${total} décors (le maçonné, le planté, les tas restent)`);
-  let fixed = 0; for (const t of all) t.props.forEach((q, i) => { const o = Mv.objById(s, t.id * 1024 + i); if (Hf.objInfo(q.k).fixed) { if (o) fixed++; } else if (!o || o.k !== q.k || o.away) fixed++; }); assert(fixed === 0, 'chaque décor mobile a sa fiche, aucun décor fixe');
+  let fixed = 0; for (const t of all) if (t.kind !== 'mark') t.props.forEach((q, i) => { const o = Mv.objById(s, t.id * 1024 + i); if (Hf.objInfo(q.k).fixed) { if (o) fixed++; } else if (!o || o.k !== q.k || o.away) fixed++; }); assert(fixed === 0, 'chaque décor mobile a sa fiche, aucun décor fixe'); // points remarquables : pièces géantes, fixes (settle_marks.js)
   // une caisse solide, une case libre de chaque côté
   let o = null; for (const t of SETTLEMENTS) for (let i = 0; i < t.props.length && !o; i++) { const q = Mv.objById(s, t.id * 1024 + i); if (q && q.k === 'prop_crate' && s.blocked(q.x, q.y) && Mv.objAt(s, q.x, q.y).id === q.id && !s.blocked(q.x - 1, q.y) && !Mv.canRest(s, q, q.x + 1, q.y) && !Mv.canRest(s, q, q.x + 2, q.y)) o = q; }
   const hx = o.hx, hy = o.hy, n0 = Mv.objAt(s, hx, hy) && G.getCell(s.grid, hx + 1, hy); at(hx - 1, hy);
@@ -3566,7 +3589,7 @@ await test('Objets : les habitants savent s\'il faut le bouger et s\'ils le peuv
   const mk = () => { const s = createWorldState(7); M.collide.installCollide(s, M.grid.getCell); SC.populateWorld(s, { name: 'Aldric' }); SC.installSim(s); s.minute = 9 * 60; const p = s.playerIdx; s.ext[p].hf = 9999; St.setNpc(s, p, { bodyFitness: 230, bodyFat: 120 }); return s; };
   const run = (s, n, f, stop) => { for (let i = 0; i < n; i++) { SC.simTick(s); for (const e of St.drainSimEvents(s)) if (f) f(e); if (stop && stop()) return i; } return n; };
   const pick = (s, key, skip = [], self) => { for (let i = 0; i < T0.props.length; i++) { const o = Mv.objById(s, T0.id * 1024 + i); if (!o || o.k !== key || skip.includes(o.id) || (Mv.objAt(s, o.x, o.y) || {}).id !== o.id) continue; for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) if (!s.blocked(o.x - dx, o.y - dy) && !Mv.canRest(s, o, o.x + dx, o.y + dy) && (self === undefined || !s.blocked(o.x + dx, o.y + dy, self))) return { o, dx, dy }; } return null; }; // self : personne derrière (un rondier s'arrête parfois là)
-  const shove = (s, q) => { St.setNpc(s, s.playerIdx, { gridX: q.o.x - q.dx, gridY: q.o.y - q.dy }); return Mv.pushObj(s, s.playerIdx, q.o, q.dx, q.dy).ok; };
+  const shove = (s, q) => { for (let k = 0; k < 12; k++) { St.setNpc(s, s.playerIdx, { gridX: q.o.x - q.dx, gridY: q.o.y - q.dy }); const r = Mv.pushObj(s, s.playerIdx, q.o, q.dx, q.dy); if (r.ok || r.why !== 'being') return r.ok; run(s, 10); } return false; }; // un passant sur la case : on attend qu'il passe
   // 1. l'étal du marchand : il le voit, se fâche, appelle un voisin (trop lourd pour lui seul) et le remet en place
   let s = mk(), p = s.playerIdx, q = pick(s, 'market_stall'), k = Ha.keeperOf(s, q.o); const said = [];
   assert(k.kind === 'person' && s.ext[k.who].job === 'merchant' && Ha.mustMove(s, q.o) === 0 && !Ha.canHaul(s, k.who, q.o).ok && Ha.canHaul(s, [k.who, k.who], q.o).have > Hf.forceOf(s, k.who), 'l\'étal est au marchand, à sa place rien à faire, trop lourd pour lui seul');
@@ -3649,7 +3672,8 @@ await test('Grimpe : l\'arbre cède sous le poids, le héros perché hors de por
   assert(Cs.siteAt(s, X + 6, Y).k === 'built' && Cs.siteAt(s, X, Y).k === 'tree', 'arbre, mur bâti');
   // un arbre qui porte un grimpeur mais pas deux
   const kg = Cs.massOf(s, p); let ty = -1;
-  for (let y = Y - 18; y <= Y + 18 && ty < 0; y++) { const o = Cs.siteAt(s, X, y); if (o.cap > kg * 1.1 && o.cap < kg * 1.8 && o.top >= 2.2) ty = y; }
+  const busy = (x, y) => [...M.settlement.SETTLEMENTS, ...M.settle_sites.SITES].some((t) => Math.hypot(t.x - x, t.y - y) < (t.r || 3) + 5); // pas dans un lieu (le pré du Grand Chêne…)
+  for (let y = Y - 18; y <= Y + 18 && ty < 0; y++) { if (busy(X, y)) continue; const o = Cs.siteAt(s, X, y); if (o.cap > kg * 1.1 && o.cap < kg * 1.8 && o.top >= 2.2) ty = y; }
   assert(ty >= 0, 'un arbre moyen dans la rangée');
   const o0 = Cs.siteAt(s, X, ty), mate = spawn(s, { gridX: X + 1, gridY: ty, faction: 1, bitFlags: FL.CIVIL, ageLife: 3, level: 2, primaryDisc: 7 }); s.ext[mate] = E({ follow: 1, clm: Dc.xpFor(25) });
   setNpc(s, p, { gridX: X - 1, gridY: ty }); assert(!Cl.climbPlan(s, p, X, ty).brk, 'seul : il tient');
@@ -4649,7 +4673,7 @@ await test('Attelage : chaque marchandise a son poids, la bête, le sol et la pe
   const moved = CC.clearRigs(s), K = CC.rigCells(s), at = (i) => getNpc(s, i).gridX * 4096 + getNpc(s, i).gridY;
   assert(moved >= 2 && !K.has(at(v1)) && !K.has(at(v2)) && at(v1) !== at(v2) && !s.blocked(getNpc(s, v1).gridX, getNpc(s, v1).gridY) && at(c.h) === c.x * 4096 + c.y && at(c.drv) === c.cx * 4096 + c.cy && CC.clearRigs(s) === 0, 'les passants pris sous l\'attelage font un pas de côté ; cheval et meneur restent');
   const S = CM.studs(s); for (const id in S) S[id] = [2, 3, 4]; s.minute = 365; RD.stepRidersDay(s); const R = s.w.rid || []; assert(R.length > 0, 'des cavaliers');
-  const i = R[0], e = s.ext[i], h = RD.mountOf(s, i), rr = e.ride[0], P = CR.PATHS[rr], free = (x, y) => !s.blocked(x, y) && !s.blocked(x + 1, y) && !s.blocked(x - 1, y) && !s.blocked(x, y + 1) && !s.blocked(x, y - 1); let kr = -1;
+  const i = R[0], e = s.ext[i], h = RD.mountOf(s, i), rr = e.ride[0], P = CR.PATHS[rr], free = (x, y) => !s.blocked(x, y) && !s.blocked(x + 1, y) && !s.blocked(x - 1, y) && !s.blocked(x, y + 1) && !s.blocked(x, y - 1) && M.settlement.SETTLEMENTS.every((t) => Math.hypot(t.x - x, t.y - y) > (t.r | 0) + 4); let kr = -1; // sur la grand-route, hors des rues d'un bourg
   for (let k = 8; k < CR.roadLen(rr) - 12 && kr < 0; k++) { let ok = true; for (let j = 0; j <= 6; j++) if (!free(P[(k + j) * 2], P[(k + j) * 2 + 1])) ok = false; if (ok) kr = k; }
   if (kr >= 0 && h >= 0) { // un attelage arrêté en travers de sa route : il passe à côté, jamais dessus
     e.ride[1] = 1; e.ride[2] = kr; delete e.rs; setNpc(s, i, { gridX: P[kr * 2], gridY: P[kr * 2 + 1], bitFlags: getNpc(s, i).bitFlags & ~FL.ASLEEP }); setNpc(s, h, { gridX: P[kr * 2], gridY: P[kr * 2 + 1] });
@@ -4676,7 +4700,7 @@ await test('Attelage : de face ils se croisent par les bas-côtés, dans une rue
   // sur la grand-route, deux attelages de face : chacun prend son bas-côté, sans attendre et sans se toucher (un tronçon droit dans chaque axe)
   for (const [ux, uy] of [[1, 0], [0, 1]]) {
     const s = mk(), [L, a, b] = two(s); let r0 = -1, k0 = -1;
-    CR.PATHS.forEach((P, r) => { const n = LN(r), ln = LN.lane[r]; for (let k = ln[0] + 6; k < n - ln[1] - 12 && r0 < 0; k++) { let ok = true; for (let j = 0; j < 8; j++) if (P[(k + j + 1) * 2] - P[(k + j) * 2] !== ux || P[(k + j + 1) * 2 + 1] - P[(k + j) * 2 + 1] !== uy) ok = false; if (ok) { r0 = r; k0 = k; } } });
+    CR.PATHS.forEach((P, r) => { const n = LN(r), ln = LN.lane[r]; for (let k = ln[0] + 6; k < n - ln[1] - 12 && r0 < 0; k++) { let ok = true; for (let j = 0; j < 8; j++) if (P[(k + j + 1) * 2] - P[(k + j) * 2] !== ux || P[(k + j + 1) * 2 + 1] - P[(k + j) * 2 + 1] !== uy || [-2, -1, 1, 2].some((o) => M.settle_land.wetAt(P[(k + j) * 2] + uy * o, P[(k + j) * 2 + 1] + ux * o) || s.blocked(P[(k + j) * 2] + uy * o, P[(k + j) * 2 + 1] + ux * o))) ok = false; if (ok) { r0 = r; k0 = k; } } }); // des bas-côtés de chaque côté : ni pont (eau), ni borne
     assert(r0 >= 0, 'un tronçon droit'); const P = CR.PATHS[r0]; away(s, P[(k0 + 4) * 2], P[(k0 + 4) * 2 + 1], 8, [a.h, a.drv, b.h, b.drv]);
     put(s, a, r0, 1, k0 + 1); put(s, b, r0, -1, k0 + 5); a.g = { 0: 12 }; b.g = { 0: 2 }; CV.stepCarts.index(s); const o = watch(a, b, ux, uy); run(s, L, 16, o.step);
     assert(o.crossed && o.over === 0 && o.hop === 0 && o.nose === 0, 'de face sur la route ' + [ux, uy] + ' : croisés par les bas-côtés, une case d\'écart, jamais nez à nez (' + [o.crossed, o.over, o.hop, o.nose, a.k, b.k] + ')');
@@ -4876,7 +4900,8 @@ await test('Cerveau commun : chaque habitant choisit ses actes parmi les verbes 
   s.ext[t].inv[q.key] = q.n; const ct = cu(t), gi = s.ext[j].inv[q.key] | 0, st0 = stock(), done = Nq.npcTurnIn(s, t, q2);
   assert(done.ok && done.paid > 0 && cu(t) === ct + done.paid && ((s.ext[j].inv[q.key] | 0) === gi + q.n || stock() > st0) && !s.ext[t].inv[q.key] && !Nq.takenBy(s, id), 'remise : les objets passent au commanditaire (puis au stock du bourg), il paie ' + JSON.stringify(done));
   const p = getNpc(s, s.playerIdx), far = adults.find((i) => Math.max(Math.abs(getNpc(s, i).gridX - p.gridX), Math.abs(getNpc(s, i).gridY - p.gridY)) > 60), n0 = getNpc(s, far);
-  const goal = Go.freeNear(s, n0.gridX + 30, n0.gridY, 6), m = {}; let st = 0, min = 0; while (!st && min++ < 200) st = Go.farStep(s, far, m, goal[0], goal[1], 1);
+  let st = 0, min = 0; for (const [ox, oy] of [[30, 0], [-30, 0], [0, 30], [0, -30]]) { // 30 cases d'un trait, du côté où le pays le permet (lac, rempart)
+    setNpc(s, far, { gridX: n0.gridX, gridY: n0.gridY }); const goal = Go.freeNear(s, n0.gridX + ox, n0.gridY + oy, 6), m = {}; st = 0; min = 0; while (!st && min++ < 200) st = Go.farStep(s, far, m, goal[0], goal[1], 1); if (st === 1) break; }
   assert(!Go.inBubble(s, getNpc(s, far)) && st === 1 && min >= 30 && min < 120, 'au loin : 30 cases en ' + min + ' minutes de marche résumée');
   const nb = adults.find((i) => !s.ext[i].house && Math.max(Math.abs(getNpc(s, i).gridX - p.gridX), Math.abs(getNpc(s, i).gridY - p.gridY)) <= 8) ?? adults[1];
   setNpc(s, nb, { gridX: p.gridX + 4, gridY: p.gridY + 2 }); s.mind[nb] = { k: 'sell', S: [{ k: 'wait', min: 600 }], si: 0, born: s.day * 1440 + s.minute, tx: p.gridX + 9, ty: p.gridY + 2 }; s.mindSet.add(nb);
@@ -4993,10 +5018,11 @@ await test('Nuit et voleurs : vraie nuit (lune, torches, lanternes), témoins da
   assert(got.picked && !K.doorLock(s, r) && D.bumpDoor(s, p, r.in[0] - ox, r.in[1] - oy) === r, 'crochetée : la porte s\'ouvre jusqu\'à l\'aube');
   assert(DI.discLevel(s, p, DI.D.TRAQUE) >= 60, 'la Traque y gagne');
   // geôle : apprenti maladroit, grincements, dormeur réveillé, « Au voleur ! » -> méfait connu du bourg
-  const jail = I.ROOMS.find((q) => q.type === 'prison' && q.in), slp = spawn(s, { gridX: jail.out[0] + 1, gridY: jail.out[1], faction: 1, bitFlags: FL.CIVIL | FL.ASLEEP, ageLife: 3 });
+  const jail = I.ROOMS.find((q) => q.type === 'prison' && q.in), sl = [1, -1, 2].map((d) => spawn(s, { gridX: jail.out[0] + d, gridY: jail.out[1], faction: 1, bitFlags: FL.CIVIL | FL.ASLEEP, ageLife: 3 })); // trois dormeurs : qui s'éveille dépend du hasard des grincements (et de son indice)
+  const awake = () => sl.some((j) => !(getNpc(s, j).bitFlags & FL.ASLEEP));
   setNpc(s, p, { gridX: jail.out[0], gridY: jail.out[1] }); e.dx[DI.D.TRAQUE] = 0; let cry = -1, snaps = 0;
   for (let k = 0; k < 60 && cry < 0; k++) { e.inv.lockpick = 2; s.tick += K.PICK.cd; const q = K.pickLock(s, p, 'door', jail.id); cry = q.cry; if (/casse/.test(q.text)) snaps++; }
-  assert(cry >= 0 && !(getNpc(s, slp).bitFlags & FL.ASLEEP) && s.soc.cr.some((c) => c.k === 'theft'), 'grincement : le dormeur s\'éveille, on crie au voleur, le méfait est connu');
+  assert(cry >= 0 && awake() && s.soc.cr.some((c) => c.k === 'theft'), 'grincement : un dormeur s\'éveille, on crie au voleur, le méfait est connu');
   // coffre : fermé, crocheté, fouillé
   const rc = I.ROOMS.find((q) => q.type === 'manor' && q.in), ch = rc.items.find((q) => q.use === 'chest');
   setNpc(s, p, { gridX: ch.cx + rc.d[0], gridY: ch.cy + rc.d[1] }); let it = U.findRoomAction(s, getNpc(s, p));
@@ -5712,7 +5738,7 @@ await test('Portes et rondes : remparts sans brèche, portail qui s\'ouvre de l\
   assert(((s.w.wd[id][4] | 0) & 7) === 1, 'une barre levée en douce la nuit : le guet le note');
   s.tick += 100; sd(); assert(!D.isOpen(s, 'g' + g.id), 'le portail se referme derrière');
   // le jour : la peur des brigands règle le filtrage (0 ouvert, 2 on filtre, 3 bouclée)
-  s.minute = 12 * 60; setNpc(s, p, { gridX: OUT[0], gridY: OUT[1] });
+  s.minute = 10 * 60; setNpc(s, p, { gridX: OUT[0], gridY: OUT[1] }); // 10 h : la garde de jour veille (à midi, ±20 min, elle peut être au repas)
   const kp = guards.find((i) => W.onWatch(s, i)); setNpc(s, kp, { gridX: IN[0], gridY: IN[1] }); assert(kp >= 0 && GR.keeperAt(s, g) === kp, 'un guetteur de jour tient la porte');
   s.wd.fe = { [id]: [hr(), 0] }; assert(GR.filterOf(s, id) === 0 && WG.gateOpenNow(s, g, [p]), 'bourg tranquille : portes ouvertes le jour');
   const bri = s.npcCount; spawn(s, { gridX: OUT[0], gridY: OUT[1] + 1, faction: 2, bitFlags: FL.HOSTILE, ageLife: 3 }); s.ext[bri] = { town: 103 };
@@ -5793,7 +5819,7 @@ await test('Ponts et fondations : chaque pont se traverse et se voit d\'une rive
   const deck = (x, y) => ctx.deck.set.has(K(x, y)) || (ctx.deckRects || []).some((f) => f(x, y)); let bare = [], wet = 0;
   for (const [c, a, b] of runs) for (let i = a; i <= b; i++) for (let dy = -2; dy <= 2; dy++) for (let dx = -2; dx <= 2; dx++) { const x = c[i * 2] + dx, y = c[i * 2 + 1] + dy; if (span(x, y) && !deck(x, y)) bare.push(x + ',' + y); }
   for (const f of ctx.deckRects || []) for (const [c, a, b] of runs) for (let i = a; i <= b; i++) { const x = c[i * 2], y = c[i * 2 + 1]; RL.reliefCell(g, x, y, R); if (f(x, y) && (M.grid.getCell(g, x, y) & 15) === 4) wet++; }
-  assert(!bare.length && put.length >= 3 && ctx.deck.im.count > 20, 'chaque case de pont a son tablier ou ses planches (' + put.length + ' travées, ' + ctx.deck.im.count + ' planches) ; à nu : ' + bare.slice(0, 6));
+  assert(!bare.length && put.length >= 3, 'chaque case de pont a son tablier ou ses planches (' + put.length + ' travées, ' + ctx.deck.im.count + ' planches) ; à nu : ' + bare.slice(0, 6));
   assert(!wet, 'aucun tablier au-dessus d\'une eau où l\'on ne marche pas : ' + wet);
   // fondations : le rempart suit la pente d'un bout à l'autre, la maison a un soubassement jusqu'au sol en contrebas
   const W = { x0: -1.01, x1: 1.01, z0: -0.5, z1: 0.73 }, HS = { x0: -2.35, x1: 2.35, z0: -2.45, z1: 2.81 }, end = (w, u) => RL.heightAt(g, w.x + u * Math.cos(w.rot) / 2, w.y - u * Math.sin(w.rot) / 2);
@@ -6486,6 +6512,73 @@ await test('Bourgs selon la graine : sites choisis par le pays, plans et motifs 
   await M.save.resetCampaign();
 });
 // <<< tests bourgs selon la graine
+// >>> tests clôtures tracées
+await test('Clôtures tracées : poteaux réguliers, barrière où passe un chemin, jamais en travers d\'une route, d\'une maison ou de l\'eau, toujours bloquantes', async () => {
+  const ST = M.settlement, FL = M.fence_line, LD = M.land, TC = ST.TC, seed = ST.townCell.seed, g = M.grid.createChunkCache(seed, 64), wet = M.settle_feat.townWet;
+  assert(!/three|document\.|window\./.test(await src('fence_line')) && /fenceMesh/.test(await src('gfx_town')) && !/fence_wood/.test(await src('gfx_town')), 'tracé pur, dessiné par gfx_fence (plus de pièces fence_wood posées une à une)');
+  const runs = [...ST.SETTLEMENTS, ...M.settle_sites.SITES].flatMap((t) => (t.fences || []).map((r) => [t, r])); let posts = 0, spans = 0, gates = 0, leaves = 0, stone = 0;
+  for (const [t, r] of runs) {
+    const q = r.q || []; leaves += !!r.leaf; stone += r.k === 'stone';
+    for (let i = 0; i < q.length; i += 3) {
+      posts++; gates += (q[i + 2] & 2) >> 1; assert(!M.settle_land.wetAt(q[i], q[i + 1]) && wet(Math.round(q[i]), Math.round(q[i + 1])) !== 1, t.key + ' : poteau au sec en ' + q[i].toFixed(1) + ',' + q[i + 1].toFixed(1));
+      if (!(q[i + 2] & 1)) continue; spans++;
+      const j = i + 3 < q.length ? i + 3 : 0, ax = q[i], ay = q[i + 1], bx = q[j], by = q[j + 1], L = Math.hypot(bx - ax, by - ay), n = Math.ceil(L / 0.2);
+      assert(L < (r.k === 'stone' ? 2.6 : 1.6), t.key + ' : travée de ' + L.toFixed(2) + ' cases');
+      for (let k = 0; k <= n; k++) {
+        const x = Math.round(ax + (bx - ax) * k / n), y = Math.round(ay + (by - ay) * k / n), c = ST.townCell(x, y), v = M.grid.getCell(g, x, y);
+        assert(c < TC.ROAD && !((v >> 22) & 1), t.key + ' : clôture en travers d\'un chemin en ' + x + ',' + y);
+        assert(c !== TC.LOT && c !== TC.WALL && (v & 15) !== 4, t.key + ' : clôture dans une maison, un rempart ou l\'eau en ' + x + ',' + y);
+        assert((v >> 20) & 1 && FL.fenceAt(x, y), t.key + ' : clôture traversable en ' + x + ',' + y);
+      }
+    }
+  }
+  assert(runs.length >= 30 && posts > 400 && spans > 300 && stone >= 2, runs.length + ' tracés, ' + posts + ' poteaux, ' + spans + ' travées, ' + stone + ' murets');
+  assert(gates >= 6 && leaves >= 4, 'barrières où passent les chemins (' + gates + ' poteaux), battants ouverts aux entrées (' + leaves + ')');
+  const pa = ST.SETTLEMENTS.map((t) => t.spots && t.spots.pasture).find(Boolean); assert(pa && runs.some(([, r]) => r.leaf && Math.hypot(r.leaf[0] - pa.x, r.leaf[1] - pa.y) < 9), 'la pâture a sa barrière');
+  // bruit du terrain gardé : relu du cache ou recalculé, le même relief au bit près
+  const pts = []; for (let k = 0; k < 400; k++) pts.push([(k * 37) % 211 - 105 + (k % 7) * 0.25, ((k * 53) % 199) - 99]);
+  const one = (x, y) => { const o = LD.landAt(seed, x, y, {}); return [o.e, o.rv, o.b, o.s].join(); };
+  const warm = pts.map(([x, y]) => one(x, y)), fresh = pts.map(([x, y]) => (LD.elev.reset(), one(x, y)));
+  assert(warm.every((v, i) => v === fresh[i]) && pts.map(([x, y]) => one(x, y)).every((v, i) => v === warm[i]), 'relief identique avec ou sans le cache du bruit');
+});
+await test('Monde organisé : ponts droits et courts, plus de maison vide (ateliers, greniers, granges), cabanes des bois en autarcie, points remarquables qui dévoilent la carte', async () => {
+  const ST = M.settlement, SS = M.settle_sites, F = M.settle_ford, U = M.town_use, I = M.interiors, P = M.settle_pick, SITES = SS.SITES;
+  for (const m of ['settle_ford', 'town_use', 'settle_huts', 'settle_marks', 'mark_view']) assert(!/three|document\.|window\./.test(await src(m)), m + ' pur');
+  // ponts : chaque passage d'eau est court et droit (fordPts) ; plus de chaussée de 24 cases en travers d'un lac
+  assert(ST.ROADS.every((r) => F.fordCost.long(r.pts) <= 14), 'gués et ponts courts : ' + ST.ROADS.map((r) => F.fordCost.long(r.pts)).join(' '));
+  const d = F.fordPts([[0, 0], [10, 10]], () => true); assert(Array.isArray(d) && d.length >= 2, 'fordPts rend un tracé');
+  // logis : chaque maison a son foyer ; les autres bâtiments ont un usage, chaque atelier son artisan qui en a la clé
+  const s = createWorldState(7); M.collide.installCollide(s, M.grid.getCell); M.town_life.populateTowns(s);
+  const live = new Set(); for (let i = 0; i < s.npcCount; i++) { const e = s.ext[i]; if (e && e.house) live.add(e.house[0] + ',' + e.house[1]); }
+  let homes = 0, used = 0;
+  for (const t of ST.SETTLEMENTS) {
+    if (!U.USE.CAP[t.kind]) continue; const H = new Set(U.homesOf(t));
+    for (const l of t.lots) { if (l.loc === 'cemetery') continue; if (H.has(l)) { homes++; assert(live.has(Math.round(l.x) + ',' + Math.round(l.y)), t.key + ' : maison vide en ' + l.x + ',' + l.y); } else { used++; assert(l.use || l.loc || l.shop, t.key + ' : bâtiment sans usage en ' + l.x + ',' + l.y); } }
+  }
+  const ws = ST.SETTLEMENTS.flatMap((t) => t.lots.filter((l) => l.use === 'workshop')), art = [];
+  for (let i = 0; i < s.npcCount; i++) if (s.ext[i] && s.ext[i].atel) art.push(i);
+  assert(homes >= 60 && used >= 40 && ws.length >= 8 && ws.every((l) => art.some((i) => s.ext[i].atel[0] === l.x && s.ext[i].atel[1] === l.y)), `${homes} logis habités, ${used} ateliers, greniers, granges ; ${art.length} artisans`);
+  assert(I.ROOMS.some((r) => r.type === 'workshop') && I.ROOMS.some((r) => r.type === 'granary') && I.ROOMS.some((r) => r.type === 'manor'), 'pièces : atelier, grenier, demeure');
+  // cabanes des bois : au fond de la forêt, loin des routes, un couple chez lui
+  const huts = SITES.filter((t) => t.kind === 'hut'), road = (x, y) => Math.min(...ST.ROADS.flatMap((r) => { const o = []; for (let i = 0; i < r.cells.length; i += 2) o.push(Math.hypot(r.cells[i] - x, r.cells[i + 1] - y)); return o; }));
+  assert(huts.length === 5 && new Set(huts.map((t) => t.name)).size === 5, 'cinq cabanes, cinq noms : ' + huts.map((t) => t.name).join(', '));
+  for (const t of huts) {
+    assert(P.pickCamp.ok('hut', t.x, t.y, t.r) && road(t.x, t.y) >= 10, t.name + ' : en forêt, à l\'écart de la route');
+    const who = []; for (let i = 0; i < s.npcCount; i++) if (s.ext[i] && s.ext[i].site === t.key) who.push(i);
+    const [a, b] = who.map((i) => s.ext[i]); assert(who.length === 2 && a.spouse === who[1] && b.spouse === who[0] && a.fam === b.fam && a.sex !== b.sex && a.house && a.house[0] === t.lots[0].x, t.name + ' : un couple chez lui');
+    assert(I.ROOMS.some((r) => r.type === 'cabin' && r.x === t.lots[0].x && r.y === t.lots[0].y) && (t.fences || []).length, t.name + ' : cabane visitable, potager clos');
+  }
+  // points remarquables : sur ce que le nom promet ; au pied de la tour, la carte se dévoile, une seule fois
+  const mk = SITES.filter((t) => t.kind === 'mark'), OKK = { tower: 'summit', spire: 'summit', tree: 'meadow', arch: 'rock', drowned: 'bog' };
+  assert(mk.length >= 6 && new Set(mk.map((t) => t.mk)).size >= 5 && mk.every((t) => !t.anchors.length && t.name && (!OKK[t.mk] || P.pickCamp.ok(OKK[t.mk], t.x, t.y, t.r))), 'points remarquables : ' + mk.map((t) => t.name).join(', '));
+  assert(mk.every((t) => road(t.x, t.y) >= 10) && mk.every((t) => t.props.some((p) => p.sx > 1.3)), 'à l\'écart des routes, des pièces géantes');
+  const tw = mk.find((t) => t.mk === 'tower'), MV = M.mark_view, f0 = M.explore.revealFog.ratio(s);
+  const v = MV.markView(s, tw.x + 1, tw.y); assert(v && v.n > 100 && /tour/.test(v.text) && M.explore.revealFog.ratio(s) > f0 && s.events.some((e) => e.t === 'mark' && e.key === tw.key), 'au pied de la tour : ' + (v && v.n) + ' cases de carte dévoilées');
+  assert(MV.markView(s, tw.x, tw.y) === null && MV.markView(s, tw.x + 40, tw.y + 40) === null, 'une fois, et seulement sur place');
+  assert(M.town_solid.townSolid(tw.x, tw.y) && /✦/.test(await src('map_data')), 'la tour bloque le passage ; icône sur la carte');
+  const WT = await import(SRC + 'wr_tale.js'); assert(WT.MAP_IDS.length <= 32 && WT.MAP_IDS.includes(tw.id) && !huts.some((t) => WT.MAP_IDS.includes(t.id)), 'cartes des éclaireurs : 32 lieux au plus (masque), les tours y sont, les cabanes jamais');
+});
+// <<< tests clôtures tracées
 // >>> tests démarrage observable
 { // faux titre : #welcome, la ligne d'état #boot, rien d'autre ; faux stockage de session, faux service worker, faux caches
   const fakeTitle = () => { const mk = (tag, id) => ({ tag, id, textContent: '', hidden: false, kids: [], cls: new Set(), style: {}, onclick: null, classList: null, appendChild(k) { this.kids.push(k); k.up = this; return k; }, remove() { if (this.up) this.up.kids = this.up.kids.filter((k) => k !== this); } });

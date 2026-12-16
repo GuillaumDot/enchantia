@@ -57,7 +57,7 @@ function cat() { // catalogue fait au premier usage (pas à l'import : heft.js p
       const o = Object.freeze({ id: t.id * 1024 + pi, k, hx: Math.round(x), hy: Math.round(y), t: t.id, pi, kc: code(k), fx: x, fy: y, rot, sx }), key = K(o.hx, o.hy);
       BY.set(o.id, o); if (HOME.has(key)) HOME.get(key).push(o); else HOME.set(key, [o]);
     };
-    t.props.forEach((p, i) => add(p.k, p.x, p.y, i, p.rot || 0, p.sx || 1));
+    if (t.kind !== 'mark') t.props.forEach((p, i) => add(p.k, p.x, p.y, i, p.rot || 0, p.sx || 1)); // points remarquables (settle_marks.js) : pièces géantes, rien ne s'y déplace
     (t.lots || []).forEach((l, i) => { const a = ACC[l.loc || l.shop], fx = Math.sin(l.rot), fy = Math.cos(l.rot); if (a) add(a, l.x + fx * 1.9 + fy * 0.9, l.y + fy * 1.9 - fx * 0.9, t.props.length + i, l.rot + 0.4); });
   }
 }

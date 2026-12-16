@@ -4,6 +4,7 @@
 // sur la grand-rue, torches aux portes, campement de caravanes au carrefour (Kenshi/Gothic : chaque lieu dit qui y vit).
 import { TC, hf, put, at, freeRect, fillRect, track } from './settle_grid.js';
 import { farms } from './settle_farm.js';
+import { fenceRun } from './fence_line.js';
 
 const NOTABLE = /temple|tavern|bathhouse|barracks/;
 export function dressTown(t, st, k) {
@@ -68,7 +69,7 @@ function props(t, st, k) { // place : puits / braseros / étals ; grand-rue : la
     if (!l.yard || l.loc) continue;
     const fx = Math.sin(l.rot), fy = Math.cos(l.rot), h = hf(l.x, l.y, 6), list = t.kind === 'city' ? CITY : RURAL;
     if (!l.yard.veg || h < 0.5) P(list[(h * 4) | 0], l.yard.x + fy * 0.8, l.yard.y - fx * 0.8, l.rot + Math.PI / 2);
-    if (t.kind !== 'city') P('fence_wood', l.x - fx * 3.6, l.y - fy * 3.6, l.rot, 2.8); // clôture du fond de jardin
+    if (t.kind !== 'city') fenceRun.piece(t, l.x - fx * 3.6, l.y - fy * 3.6, l.rot, 2.8); // clôture du fond de jardin (fence_line.js)
   }
 }
 

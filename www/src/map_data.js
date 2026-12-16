@@ -7,7 +7,7 @@ import { SITES } from './settle_sites.js';
 import { featsIn, FEAT_FR } from './biome_feat.js';
 const FEAT_ICON = ['', '≈', '✿', '◌', '▲', '♣', '♨', '☗', '◓'], FT = []; // curiosités naturelles découvertes (étang, clairière, cercle de pierres…)
 const TOWN_ICON = { city: '♜', village: '⌂', hamlet: '⌂', cross: '✚', inn: '🍺', lumber: '🪓', shrine: '✟', bandit: '☠',
-  mine: '⚒', fisher: '⚓', ruin: '☠', tower: '♖', hermit: '❦', nomad: '⛺', stones: '◌', hunt: '➶', graves: '✟' }; // lieux du grand monde (settle_camps.js)
+  mine: '⚒', fisher: '⚓', ruin: '☠', tower: '♖', hermit: '❦', nomad: '⛺', stones: '◌', hunt: '➶', graves: '✟', hut: '♣', mark: '✦' }; // lieux du grand monde (settle_camps.js)
 
 export const PLACE_NAMES = Object.freeze({ tavern: 'Taverne', tavern_port: 'Taverne du port', smithy: 'Forge', mill: 'Moulin', market: 'Marché',
   temple: 'Temple', barracks: 'Caserne', prison: 'Prison', bathhouse: 'Bains', herbalist: 'Herboriste', stable: 'Écurie',

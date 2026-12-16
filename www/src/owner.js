@@ -40,6 +40,7 @@ function index(s) {
     const e = s.ext[i]; if (!e || i === s.playerIdx) continue;
     const r = e.house ? roomAt(e.house[0], e.house[1]) : null;
     if (r) { const L = rooms.get(r.id); if (L) L.push(i); else rooms.set(r.id, [i]); }
+    const w = e.atel ? roomAt(e.atel[0], e.atel[1]) : null; if (w) { const L = rooms.get(w.id); if (L) L.push(i); else rooms.set(w.id, [i]); } // l'artisan et son atelier (town_use.js)
     if (e.job === 'merchant' && e.work) stalls.set(e.work[0] * 4096 + e.work[1], i);
   }
   return (s._own = { n: s.npcCount, d: s.day, rooms, stalls });

@@ -1,5 +1,5 @@
 // www/src/town_solid.js — Emprise au sol des bourgs (pur, sans Three) : maisons (parcelle 3x3), bâtiments de fonction,
-// mobilier de place (puits, étals, braseros, sanctuaire), tonneaux / caisses / bois des abords, tombes, clôtures de ferme.
+// mobilier de place (puits, étals, braseros, sanctuaire), tonneaux / caisses / bois des abords, tombes, clôtures et murets tracés.
 // grid.genCell pose le drapeau Occ (bit 20) sur les cases de townSolid.walk : héros, PNJ et bêtes ne les traversent plus.
 // Jamais bloquant : rues, routes, portes de ville, case devant chaque porte (ancre des PNJ et des LOCATIONS).
 // Deux lectures : townSolid (case entière dès qu'un décor y loge : plans des maisons, voies des charrettes, panneaux, grimpe) et
@@ -7,6 +7,7 @@
 import { SETTLEMENTS, TC, townCell } from './settlement.js';
 import { SITES } from './settle_sites.js';
 import { footOf, footDiscs, cellShut } from './foot.js';
+import { fenceAt } from './fence_line.js';
 
 const K = (x, y) => (((x & 0xffff) << 16) | (y & 0xffff)) >>> 0;
 const SOLID = new Set(), KEEP = new Set(), CNT = new Map(); // CNT : combien de choses rendent la case solide
@@ -23,6 +24,11 @@ function prop(k, x, y, rot = 0, sx = 1, id = -1) { // id : celui de movables.js 
   const c = K(Math.round(x), Math.round(y)); solid(c);
   if (footOf(k)) PEND.push({ id, k, x, y, rot, sx, D: null }); else walk(c, id);
 }
+function huge(k, x, y, rot, sx) { // grand décor fixe d'un lieu (points remarquables, settle_marks.js) : 3x3 cases ; arche géante : ses deux piles, on passe dessous
+  const big = (c) => { solid(c); walk(c); };
+  if (/archway/.test(k)) { for (const d of [-0.8, 0.8]) big(K(Math.round(x + Math.cos(rot) * d * sx), Math.round(y - Math.sin(rot) * d * sx))); return; }
+  for (let dy = -1; dy <= 1; dy++) for (let dx = -1; dx <= 1; dx++) big(K(Math.round(x) + dx, Math.round(y) + dy));
+}
 
 for (const t of SETTLEMENTS) {
   for (const l of t.lots) {
@@ -33,13 +39,14 @@ for (const t of SETTLEMENTS) {
   }
   t.props.forEach((p, i) => prop(p.k, p.x, p.y, p.rot, p.sx || 1, t.id * 1024 + i));
   for (const w of t.works || []) lot(w.x, w.y); // bergerie, cabane de bûcheron, chapelle, donjon (settle_kits.js)
-  for (const f of t.farms) { if (f.house) lot(f.house.x, f.house.y); for (const q of f.fence) prop('fence', q[0], q[1]); }
+  for (const f of t.farms) if (f.house) lot(f.house.x, f.house.y);
 }
 for (const t of SITES) { // auberge, cabane des bûcherons, feu, piles de bois, butin du repaire (settle_sites.js) ; postes des habitants libres
   for (const l of t.lots) lot(l.x, l.y);
-  t.props.forEach((p, i) => prop(p.k, p.x, p.y, p.rot, p.sx || 1, t.id * 1024 + i));
+  t.props.forEach((p, i) => (p.sx >= 2 ? huge : prop)(p.k, p.x, p.y, p.rot, p.sx || 1, t.id * 1024 + i));
   for (const a of t.anchors) KEEP.add(K(a.x, a.y));
 }
+for (const [x, y] of fenceAt.cells()) { const k = K(x, y); solid(k); walk(k); } // clôtures et murets : toute case sous une lisse ferme le pas (fence_line.js)
 // Les rues, routes et portes restent praticables (un tonneau ne coupe jamais une ruelle d'une case).
 const lane = (k) => { const x = (k >>> 16) << 16 >> 16, y = (k & 0xffff) << 16 >> 16, c = townCell(x, y); return KEEP.has(k) || c === TC.STREET || c === TC.ROAD || c === TC.GATE; };
 for (const k of [...SOLID, ...WALK.keys()]) if (lane(k)) { SOLID.delete(k); WALK.delete(k); }

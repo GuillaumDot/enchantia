@@ -16,6 +16,7 @@ import { footOf } from './gfx_found.js';
 import { boardAt } from './board_spot.js';
 import { footBumps } from './foot_bumps.js';
 import { bumpReg, bumpReset } from './bumps.js';
+import { fenceMesh } from './gfx_fence.js';
 
 const C = 2;
 const HOUSES = ['house_z1_01', 'house_z1_02', 'house_z1_03'];
@@ -48,6 +49,16 @@ function put(spawn, ctx, key, x, y, rot, sx = 1, sz = sx, pi = -1) { // pi : ran
   a.userData.town = 1; if (pi >= 0 && cur) cur.mv.set(pi, { a, parts: null, p: { x, y }, fb }); if (SMALL.test(key)) a.userData.vr = 22; else if (lotId) a.userData.lot = lotId; // petits décors : visibles de plus près (draw calls)
   if (cur) { cur.pieces.push(a); const an = FIRE_ANCHORS[key]; if (an && ctx.fireFx) ctx.fireFx.sp.push({ a, an }); } // torches, braseros, feux : flammes (gfx_fire)
   return a;
+}
+
+function big(spawn, ctx, p, i) { // pièce d'un point remarquable (settle_marks.js) : seule, à l'échelle entière, vue de plus loin qu'un décor
+  const t = curT, rec = cur; curT = null; const a = put(spawn, ctx, p.k, p.x, p.y, p.rot, p.sx, p.sx, i); curT = t;
+  if (a) { a.scale.y = p.sx; a.userData.vr = 120; return a; }
+  ctx.townLoad(p.k).then(() => { // arbre de la flore (sans repli) : posé quand son modèle arrive
+    const b = !rec.dead && spawn(ctx, p.k, p.x * C, p.y * C, p.rot); if (!b) return;
+    b.position.y = heightAt(ctx.grid, p.x, p.y); b.scale.setScalar(p.sx); Object.assign(b.userData, { town: 1, vr: 120 }); rec.pieces.push(b);
+  });
+  return null;
 }
 
 export function placeTowns(ctx, spawn, load) { // à l'init : rien n'est instancié ; townTick construit les bourgs proches (streaming)
@@ -83,16 +94,16 @@ function buildTown(ctx, t) {
       if (a) a.scale.y = 1 + (sx - 1) * 0.45; if (b) { b.scale.y = (a ? a.scale.y : 1) * 1.08; b.userData.vr = 0; const dr = dressGate(ctx, a, b, g, sx, a ? a.scale.y : 1); cur.pieces.push(dr.grp); (ctx.gateProps || (ctx.gateProps = [])).push({ a: b, g, d: a, dr }); } // battants vers l'intérieur (gfx_gate.js)
     }
     for (const f of t.farms) {
-      const dx = Math.cos(f.a), dy = Math.sin(f.a);
       lotId = f.house ? (roomAt(f.house.x, f.house.y) || cur).id | 0 : 0;
       if (f.house) put(spawn, ctx, HS[(hv(f.house.x, f.house.y, 5) * 3) | 0], f.house.x, f.house.y, f.house.rot, base || 1);
       lotId = 0; put(spawn, ctx, 'haystack', f.hay[0], f.hay[1], f.a);
-      for (const q of f.fence) put(spawn, ctx, 'fence_wood', q[0], q[1], Math.atan2(-dx, -dy) + (q[2] ? Math.PI / 2 : 0), 1.9, 1);
     }
     for (const w of t.works || []) put(spawn, ctx, w.k, w.x, w.y, w.rot, w.sx, w.sx); // bâtiments de travail des motifs (settle_kits.js)
   } else for (const l of t.lots) { lotId = (roomAt(l.x, l.y) || cur).id | 0; put(spawn, ctx, l.key, l.x, l.y, l.rot, l.sx, l.sx); } // lieu de regroupement (settle_sites.js)
   lotId = 0;
-  t.props.forEach((p, i) => put(spawn, ctx, p.k, p.x, p.y, p.rot, p.sx || 1, p.sx && !BATCH.test(p.k) ? p.sx : 1, i));
+  t.props.forEach((p, i) => (t.kind === 'mark' && p.sx > 1.3 ? big(spawn, ctx, p, i) : put(spawn, ctx, p.k, p.x, p.y, p.rot, p.sx || 1, p.sx && !BATCH.test(p.k) ? p.sx : 1, i)));
+  const fz = fenceMesh(ctx, t); for (const w of fz.stones) put(spawn, ctx, 'ruin_wall_01', w.x, w.y, w.rot, w.sx, 1); // clôtures et murets tracés (fence_line.js, gfx_fence.js)
+  if (fz.g) { ctx.scene.add(fz.g); rec.groups.push(fz.g); }
   const bd = boardAt(t.id); if (bd) put(spawn, ctx, 'notice_board', bd.x, bd.y, bd.rot); // panneau d'affichage de la place (boards.js), hors t.props : les rangs des objets déplaçables ne bougent pas
   curT = cur = null;
   const pl = [], keys = new Set([...Object.keys(rec.batch), ...rec.solo.map((q) => q.key)]); // chaque construction épouse le relief (found.js)
@@ -130,11 +141,17 @@ function batch(ctx, rec, key, root) {
   g.userData = { town: rec.t.id, t: rec.t, key: 'batch_' + key }; ctx.scene.add(g); rec.groups.push(g);
 }
 
+const _s = new THREE.Sphere();
+function near(g, cx, cy) { // distance (cases) du joueur au bord de ce que porte le groupe : une ferme loin du centre reste visible quand on la longe
+  let b = g.userData.bs;
+  if (!b) { const all = new THREE.Box3(); for (const im of g.children) { if (!im.boundingSphere) im.computeBoundingSphere(); _s.copy(im.boundingSphere).applyMatrix4(im.matrixWorld); all.expandByPoint(_s.center.clone().addScalar(-_s.radius)).expandByPoint(_s.center.clone().addScalar(_s.radius)); } all.getBoundingSphere(_s); b = g.userData.bs = [_s.center.x / C, _s.center.z / C, _s.radius / C]; }
+  return Math.hypot(b[0] - cx, b[1] - cy) - b[2];
+}
 function stream(ctx, cx, cy) { // au plus un bourg construit par passage (pas de à-coup), les plus proches d'abord
   let best = null, bd = 1e9;
   for (const t of ALL) {
     const d = Math.hypot(t.x - cx, t.y - cy) - (t.r || 6), rec = ctx.townObjs.get(t.id);
-    if (rec) { if (d > FAR) dropTown(ctx, rec); else for (const g of rec.groups) g.visible = d < 12 + (ctx.view || 36) * 0.5; }
+    if (rec) { if (d > FAR) dropTown(ctx, rec); else for (const g of rec.groups) g.visible = near(g, cx, cy) < 12 + (ctx.view || 36) * 0.5; }
     else if (d < NEAR && d < bd) { bd = d; best = t; }
   }
   if (best) buildTown(ctx, best);

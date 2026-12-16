@@ -35,20 +35,38 @@ const RING = 105;
 export const COAST = 5.3;
 export function zoneRaw(seed, x, y) { return 1 + Math.max(0, (Math.hypot(x, y) + (fbm(x, y, 70, seed ^ 0x2f0e, 2) - 0.5) * 70) / RING - 0.15); }
 
+// Bruits de l'élévation qui ne dépendent que de la case (pas de la région) : gardés dans un petit cache à adresse directe. landAt lit
+// l'élévation de la case et de ses deux voisines (pente) : sans cache, chaque case calculait trois fois ses 14 octaves ; avec, une fois.
+// Les valeurs sont exactement les mêmes (même calcul, gardé) : le monde ne change pas d'un bit (test « Biomes : bruit gardé »).
+const NC = 1 << 14, NX = new Float64Array(NC * 2), NS = new Uint32Array(NC), NOK = new Uint8Array(NC), NV = new Float64Array(NC * 6);
+function noiseAt(seed, x, y) { // indice dans NV : wx, wy (déformés), crête, fond, rivière, fond lissé (NaN : pas encore lu)
+  const i = (Math.imul(Math.floor(x * 4) | 0, 0x9e3779b1) ^ Math.imul(Math.floor(y * 4) | 0, 0x85ebca6b)) >>> 18;
+  if (NOK[i] && NX[i * 2] === x && NX[i * 2 + 1] === y && NS[i] === seed) return i;
+  const wx = x + (fbm(x, y, 38, seed ^ 0xa1b2, 2) - 0.5) * 26, wy = y + (fbm(x, y, 38, seed ^ 0xc3d4, 2) - 0.5) * 26, o = i * 6;
+  NV[o] = wx; NV[o + 1] = wy;
+  NV[o + 2] = 1 - Math.abs(fbm(wx + 400, wy, 64, seed ^ 0x6d1, 3) * 2 - 1); // crêtes montagneuses
+  NV[o + 3] = fbm(wx, wy, 56, seed ^ 0x51, 4);
+  NV[o + 4] = Math.abs(fbm(wx * 0.9 - 211, wy * 0.9 + 97, 96, seed ^ 0x7a7, 3) - 0.5); // rivières : lignes de niveau d'un bruit lent
+  NV[o + 5] = NaN; NX[i * 2] = x; NX[i * 2 + 1] = y; NS[i] = seed; NOK[i] = 1;
+  return i;
+}
+noiseAt.reset = () => NOK.fill(0);
+elev.reset = noiseAt.reset; // vide le cache (tests : le même relief, gardé ou recalculé)
+
 // Élévation brute + lit de rivière (sans pente) : réutilisé pour les voisins (différence finie).
 const E = { e: 0, rv: 0, bank: 0, lo: 0, hi: 0 };
 export function elev(seed, x, y, zf, lo) {
-  const wx = x + (fbm(x, y, 38, seed ^ 0xa1b2, 2) - 0.5) * 26, wy = y + (fbm(x, y, 38, seed ^ 0xc3d4, 2) - 0.5) * 26;
+  const o = noiseAt(seed >>> 0, x, y) * 6, wx = NV[o], wy = NV[o + 1], ridge = NV[o + 2];
   const hi = sm(3.2, 4.1, zf), low = sm(2.5, 3.0, zf) * (1 - sm(3.5, 3.9, zf)); // Z4 relevé, Z3 affaissé
-  const ridge = 1 - Math.abs(fbm(wx + 400, wy, 64, seed ^ 0x6d1, 3) * 2 - 1); // crêtes montagneuses
-  let e = fbm(wx, wy, 56, seed ^ 0x51, 4) * 0.7 + ridge * ridge * (0.1 + hi * 0.3) + hi * 0.12 - low * 0.1 + 0.1;
+  let e = NV[o + 3] * 0.7 + ridge * ridge * (0.1 + hi * 0.3) + hi * 0.12 - low * 0.1 + 0.1;
   // Rivières : lignes de niveau d'un bruit lent, larges en plaine, ruisseaux en montée, sources au pied des collines.
-  const rn = Math.abs(fbm(wx * 0.9 - 211, wy * 0.9 + 97, 96, seed ^ 0x7a7, 3) - 0.5);
+  const rn = NV[o + 4];
   const w = (0.008 + sm(0.56, 0.3, e) * 0.016) * (1 - sm(0.5, 0.56, e)), bank = 1 - sm(w, w * 5 + 0.02, rn);
   const cut = bank * 0.08 * (1 - hi * 0.5), sea = zf > COAST - 0.28; e -= cut; // la rivière creuse sa vallée (berges en pente douce)
   if (sea) e = e * (1 - sm(COAST - 0.28, COAST, zf)) - sm(COAST, COAST + 0.1, zf) * 0.2; // grève puis mer profonde
   if (lo) { // relief.js : la même élévation sans ses petites ondulations (2 octaves sur 4) = grandes formes du pays
-    let m = (0.5 + (fbm(wx, wy, 56, seed ^ 0x51, 2) - 0.5) * 0.907) * 0.7 + ridge * ridge * (0.1 + hi * 0.3) + hi * 0.12 - low * 0.1 + 0.1 - cut;
+    if (NV[o + 5] !== NV[o + 5]) NV[o + 5] = fbm(wx, wy, 56, seed ^ 0x51, 2);
+    let m = (0.5 + (NV[o + 5] - 0.5) * 0.907) * 0.7 + ridge * ridge * (0.1 + hi * 0.3) + hi * 0.12 - low * 0.1 + 0.1 - cut;
     if (sea) m = m * (1 - sm(COAST - 0.28, COAST, zf)) - sm(COAST, COAST + 0.1, zf) * 0.2;
     E.lo = cl(m); E.hi = hi;
   }
