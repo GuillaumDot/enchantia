@@ -70,6 +70,8 @@ export const LIFE = {
   // et large, le buste penché, le regard va d'un bord à l'autre (fil des écrits, ui_read.js)
   read_scroll: { d: 5, loop: 1, k: '0|uaL:-.5,-.2,.15 faL:-1.45 uaR:-.5,-.2,.15 faR:-1.45 hd:.3,0 ch:.05;1.6|hd:.38,.04;3.2|hd:.46,-.03 uaL:-.48,-.2,.16 uaR:-.48,-.2,.16;4.4|uaL:-.5,-.2,.15 faL:-1.45 uaR:-.5,-.2,.15 faR:-1.45 hd:.3,0' },
   read_map: { d: 6, loop: 1, k: '0|uaL:-.62,-.08,.22 faL:-.95 uaR:-.62,-.08,.22 faR:-.95 hd:.52,0 ch:.14;1.5|hd:.55,.2;3|hd:.6,0 ch:.16;4.5|hd:.55,-.2;5.4|uaL:-.62,-.08,.22 faL:-.95 uaR:-.62,-.08,.22 faR:-.95 hd:.52,0 ch:.14' },
+  // Lire un panneau d'affichage (boards.js) : debout devant les planches, l'index suit les lignes d'une feuille, la tête va d'un avis à l'autre
+  read_board: { d: 6.4, loop: 1, k: '0|uaR:-.1,0,.08 faR:-.2 haR:0 uaL:-.05,0,.06 faL:-.15 hd:.02,.22 ch:0,.06;1.1|uaR:-1.3,-.05,.1 faR:-.45 haR:-.25 hd:0,.16 ch:0,.1;2.3|uaR:-1.24,.14,.1 faR:-.5 haR:-.2 hd:.04,-.1 ch:0,.02;3.3|uaR:-.1,0,.08 faR:-.2 haR:0 hd:.02,-.24 ch:0,-.06;4.4|hd:-.04,-.04 ch:0,0;5.4|uaR:-.1,0,.08 faR:-.2 haR:0 hd:.02,.18 ch:0,.05' },
   // Danser à la fête : le bassin balance, les bras montent tour à tour, petits pas
   dance: { d: 1.6, loop: 1, k: K(`0|hp:0,.12,.06,.04,-.04 sp:0,-.1,-.06 ch:0,-.1 uaL:-1.9,0,.5 faL:-1 uaR:-.3,0,.4 faR:-1.2 thL:-.35 shL:.6 thR:0 shR:.12;.4|hp:0,0,0,0,0 thL:0 shL:.1 thR:0 shR:.1;
     .8|hp:0,-.12,-.06,-.04,-.04 sp:0,.1,.06 ch:0,.1 uaR:-1.9,0,.5 faR:-1 uaL:-.3,0,.4 faL:-1.2 thR:-.35 shR:.6 thL:0 shL:.12;1.2|hp:0,0,0,0,0 thR:0 shR:.1 thL:0 shL:.1`) }

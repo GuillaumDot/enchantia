@@ -2,17 +2,23 @@
 // recherche (portrait à l'encre d'après le signalement, ce qu'on lui reproche, la prime, la dernière fois qu'on l'a vu), primes du bourg
 // (bouton Prendre : le commanditaire l'engage), proclamations du roi, ce qu'on raconte d'étrange dans la région, la dernière Gazette. Les
 // mots se lisent selon vos lettres (boards.readBoard) ; le portrait et les chiffres des sceaux se voient toujours. Lire, c'est apprendre :
-// le héros retient ce qu'il a pu lire (boards.heroReads). Fermeture : ✕, Échap, toucher hors des planches.
+// le héros retient ce qu'il a pu lire (boards.heroReads). Fermeture : ✕, Échap, toucher hors des planches. Même mise en scène que la
+// lecture d'un écrit (gfx_read.js) : il va devant le panneau, la caméra passe par-dessus son épaule, les planches jaillissent du panneau
+// et les feuilles s'y clouent une à une ; à la fermeture elles y retournent et la vue de jeu revient.
 import { readBoard, heroReads, takeBounty } from './boards.js';
 import { drawWanted } from './ui_wanted.js';
 import { hapticTap } from './native_bridge.js';
 import { playUi } from './audio.js';
+import { stageRead, unstageRead } from './gfx_read.js';
 
 const h = (tag, cls, parent, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; if (parent) parent.appendChild(e); return e; };
+const OUT_MS = 280;
 const CSS = `.bd{position:fixed;inset:0;z-index:45;display:flex;align-items:center;justify-content:center;background:radial-gradient(ellipse at 50% 50%,#06040230,#060402b8);pointer-events:auto;-webkit-user-select:none;user-select:none;animation:bd-bg .3s ease-out both}
-.bd[hidden]{display:none!important}@keyframes bd-bg{from{opacity:0}}
+.bd[hidden]{display:none!important}@keyframes bd-bg{from{opacity:0}}.bd.out{animation:bd-bgo ${OUT_MS}ms ease-in both}@keyframes bd-bgo{to{opacity:0}}
 .bd-wood{position:relative;width:min(680px,94vw);max-height:90vh;overflow-y:auto;padding:12px 12px 14px;border-radius:6px;border:7px solid #2e1a0c;box-shadow:0 14px 50px #000d,inset 0 0 40px #0008;
-background:repeating-linear-gradient(0deg,#0000 0 58px,#1a0e0699 58px 61px),repeating-linear-gradient(90deg,#6a4426 0,#5e3a1e 7px,#6e4828 13px,#583620 22px),#5a381c}
+background:repeating-linear-gradient(0deg,#0000 0 58px,#1a0e0699 58px 61px),repeating-linear-gradient(90deg,#6a4426 0,#5e3a1e 7px,#6e4828 13px,#583620 22px),#5a381c;animation:bd-zin .62s cubic-bezier(.2,.85,.25,1) .28s both}
+.bd.out .bd-wood{animation:bd-zout ${OUT_MS}ms ease-in both}
+@keyframes bd-zin{from{transform:translate(var(--dx,0),var(--dy,0)) scale(.06) rotateX(28deg);opacity:0}35%{opacity:1}}@keyframes bd-zout{to{transform:translate(var(--dx,0),var(--dy,0)) scale(.1);opacity:0}}
 .bd-h{margin:0 40px 10px;text-align:center;font:bold 18px/1.2 Georgia,serif;font-variant:small-caps;letter-spacing:.06em;color:#f0d8a0;text-shadow:0 2px 0 #000a}
 .bd-lit{text-align:center;font:italic 11px Georgia,serif;color:#e0c890;margin:-6px 0 8px;opacity:.85}
 .bd-x{position:absolute;right:6px;top:6px;width:36px;height:36px;border-radius:18px;border:1px solid #2e1a0c;background:#e8d4a8;color:#3a2410;font-size:16px;z-index:2}
@@ -30,8 +36,9 @@ box-shadow:2px 4px 8px #000a;transform:rotate(var(--r,0deg));animation:bd-in .45
 .bd-sh button{display:block;width:100%;min-height:38px;margin-top:7px;border-radius:5px;border:1px solid #3a2410;background:#3a2a18;color:#f0dcb0;font:13px Georgia,serif}
 .bd-sh button[disabled]{opacity:.5}.bd-why{min-height:16px;margin-top:3px;font-size:11.5px;color:#7a2a1a}
 .bd-empty{grid-column:1/-1;text-align:center;color:#f0d8a0;font:italic 14px Georgia,serif;padding:30px 0}
-body.bd-on .ia-tag,body.bd-on .hud-hint,body.bd-on .hud-reticle{opacity:0!important;transition:opacity .3s}
-@media (prefers-reduced-motion:reduce){.bd,.bd-sh{animation:none!important}}
+body.bd-on .ia-tag,body.bd-on .hud-hint,body.bd-on .hud-reticle,body.bd-on .hud-toast{opacity:0!important;transition:opacity .3s}
+@media (min-aspect-ratio:6/5){.bd{justify-content:flex-end;padding-right:3vw;background:linear-gradient(90deg,#06040200 0%,#06040214 30%,#060402b0 75%)}.bd-wood{width:min(580px,58vw)}}
+@media (prefers-reduced-motion:reduce){.bd,.bd-sh,.bd-wood{animation:none!important}}
 @media (max-height:440px){.bd-wood{max-height:94vh;padding:8px}.bd-sh{font-size:12px}.bd-want canvas{width:84px;height:98px}}`;
 
 function ui(app) {
@@ -45,13 +52,17 @@ function ui(app) {
   window.addEventListener('keydown', (e) => { if (!U.el.hidden && e.code === 'Escape') closeBoard(app); });
   return U;
 }
+function aim(U, T) { // décalage du centre des planches posées vers le panneau du monde (gfx_read.js : T.sx, T.sy)
+  const cx = U.wood.offsetLeft + U.wood.offsetWidth / 2, cy = U.wood.offsetTop + U.wood.offsetHeight / 2;
+  U.wood.style.setProperty('--dx', Math.round((T && T.sx != null ? T.sx : innerWidth / 3) - cx) + 'px'); U.wood.style.setProperty('--dy', Math.round((T && T.sy != null ? T.sy : innerHeight / 2) - cy) + 'px');
+}
 export function closeBoard(app) {
-  const U = ui(app); if (U.place < 0) return; U.place = -1;
-  if (U.el) { U.el.hidden = true; document.body.classList.remove('bd-on'); playUi('syn_rustle', 0.35, 1.3); }
+  const U = ui(app); if (U.place < 0) return; U.place = -1; unstageRead(app, U.T); if (U.wood) aim(U, U.T); // elles retournent au panneau
+  if (U.el) { document.body.classList.remove('bd-on'); U.el.classList.add('out'); clearTimeout(U.tm); U.tm = setTimeout(() => { U.el.hidden = true; U.el.classList.remove('out'); }, OUT_MS); playUi('syn_rustle', 0.35, 1.3); }
 }
 
 let tilt = 0;
-function sheet(U, cls, k) { const e = h('div', 'bd-sh' + (cls ? ' ' + cls : ''), U.grid); tilt = (tilt * 7 + 3 + k) % 9; e.style.setProperty('--r', (tilt - 4) * 0.55 + 'deg'); e.style.setProperty('--d', (0.05 + k * 0.06).toFixed(2) + 's'); return e; }
+function sheet(U, cls, k) { const e = h('div', 'bd-sh' + (cls ? ' ' + cls : ''), U.grid); tilt = (tilt * 7 + 3 + k) % 9; e.style.setProperty('--r', (tilt - 4) * 0.55 + 'deg'); e.style.setProperty('--d', (0.8 + Math.min(k, 12) * 0.08).toFixed(2) + 's'); return e; }
 
 // Ouvre le panneau du lieu `place` (rend ce qui est affiché, ou null sans écran).
 export function openBoard(app, place) {
@@ -82,6 +93,11 @@ export function openBoard(app, place) {
     const ul = h('ul', null, e); for (const it of B.gazette.items) h('li', null, ul, it.line);
   }
   if (!k) h('div', 'bd-empty', U.grid, 'Rien n\'est cloué au panneau. Des clous rouillés, les restes d\'un avis arraché.');
-  clearTimeout(U.tm); U.el.hidden = false; document.body.classList.add('bd-on'); hapticTap('light'); playUi('syn_rustle', 0.7, 0.9);
+  clearTimeout(U.tm); U.el.classList.remove('out'); U.el.hidden = false; document.body.classList.add('bd-on'); // étiquettes et indices s'effacent
+  U.wood.style.animation = 'none'; void U.wood.offsetWidth; U.wood.style.animation = ''; // rejouer le jaillissement
+  const T = U.T = stageRead(app, 'board:' + place, () => U.place === place, () => closeBoard(app), U.T);
+  const t0 = performance.now(), go = () => { if (U.place !== place) return; aim(U, T); if (performance.now() - t0 < 950) requestAnimationFrame(go); };
+  requestAnimationFrame(go); // les planches jaillissent du panneau, suivi à l'écran pendant que la caméra passe par-dessus l'épaule
+  hapticTap('light'); playUi('syn_rustle', 0.7, 0.9);
   return B;
 }

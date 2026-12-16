@@ -3363,7 +3363,7 @@ await test('Livres et écrits : lettres de chacun, gens de plume, textes tirés 
   const GR = await import(SRC + 'gfx_read.js'), Ge = await import(SRC + 'gesture.js'), rd = await src('ui_read'), gr = await src('gfx_read');
   assert(GR.formOf('wr_map_3') === 'map' && GR.formOf('wr_grim_1') === 'book' && GR.formOf('wr_jrn_2') === 'book' && GR.formOf('wr_let_4') === 'scroll' && GR.formOf('paper') === 'scroll', 'forme : carte, livre, rouleau');
   assert(Ge.actGesture('doc', 'read_map')[0] === 'read_map' && Ge.actGesture('doc', 'read_scroll')[0] === 'read_scroll' && Ge.actGesture('doc', 'read')[0] === 'read', 'geste selon l\'objet');
-  assert(/t: 'cine_focus', idx: i, k: 3, read: 1, hold: 1/.test(gr) && /t: 'cine_focus', idx: T\.i, k: 1/.test(gr) && /f-scroll/.test(rd) && /f-book/.test(rd) && /f-map/.test(rd) && /prefers-reduced-motion/.test(rd), 'plongée et ouverture animée');
+  assert(/\{ idx: i \}, \{ t: 'cine_focus', k: 3, read: 1, hold: 1/.test(gr) && /\{ idx: T\.i \}, \{ t: 'cine_focus', k: 1/.test(gr) && /f-scroll/.test(rd) && /f-book/.test(rd) && /f-map/.test(rd) && /prefers-reduced-motion/.test(rd), 'plongée et ouverture animée');
 });
 // <<< tests écrits
 // >>> tests parole des PNJ
@@ -4133,6 +4133,10 @@ await test('Nouvelles : rien ne voyage seul (voyageurs, lettres, Gazette, chroni
   // tout tient dans la sauvegarde
   const r = await M.save.saveLocalTlv(s), s2 = await M.save.loadLocalTlv(r.bytes);
   assert(s2 && s2.w.nv && s2.w.nv.L.length === TD.tidOf(s).L.length && s2.w.nv.L.find((x) => x.i === t.i).lg === 1, 'registre sauvegardé');
+  // lire le panneau : même mise en scène qu'un écrit (gfx_read) ; geste debout devant les planches, plan par-dessus l'épaule du héros
+  const GE = M.gesture || await import(SRC + 'gesture.js'), CS = M.cine_shots || await import(SRC + 'cine_shots.js'), hb = { x: 0, y: 0, z: 0, h: 1.62 }, pb = { x: 0, y: 0, z: 1.9, h: 1.45 }, P = {}, Q = {};
+  assert(GE.actGesture('board')[0] === 'read_board' && GE.actGesture('board')[3] < 1.2 && (await import(SRC + 'gfx_read.js')).formOf('board:3') === 'board', 'geste : lire le panneau, debout devant');
+  for (const u of [0, 1]) { CS.shotPose('board', hb, pb, 1, u, P); CS.poseCam(P, Q); assert(Q.z < hb.z && Q.y > pb.h && Math.abs(P.ty - pb.h) < 0.01, 'plan du panneau : derrière le héros, au-dessus des planches'); }
 });
 // <<< tests nouvelles
 const ok = results.filter((r) => r[0]).length;
