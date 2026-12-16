@@ -2,6 +2,7 @@
 // (minerai + charbon -> lingots), choisir la forme, composer les pièces (profil, garde, enduit : forge_parts.js), frapper. La main du
 // forgeron (discipline Forge) borne ce qu'il sait fondre et monter, et fait la qualité ; l'objet sort poinçonné à son nom et au jour.
 import { WEAPON_MATRIX } from './data_gear.js';
+import { armOf } from './arms.js';
 import { craftGear } from './crafting.js';
 import { discLevel, D } from './disciplines.js';
 import { partKind, partNeed, partCost, partMods, partsOf, PROFILES, GUARDS, COATS } from './forge_parts.js';
@@ -12,7 +13,7 @@ export const ALLOYS = Object.freeze({
   iron: { fr: 'Fer', ingot: 'ingot_iron', lvl: 5, inp: { ore_iron: 2, ore_coal: 1 } }, steel: { fr: 'Acier', ingot: 'ingot_steel', lvl: 20, inp: { ingot_iron: 2, ore_coal: 2 } },
   silver: { fr: 'Argent', ingot: 'ingot_silver', lvl: 30, inp: { ore_silver: 2, ore_coal: 1 } }, starsteel: { fr: 'Astracier', ingot: 'ingot_starsteel', lvl: 50, inp: { ore_starsteel: 2, ingot_steel: 1, ore_coal: 2 } }
 });
-export const FORGE_BASES = Object.freeze([...new Set(Object.values(WEAPON_MATRIX).map((w) => w.base))].filter((b) => b !== 'fists'));
+export const FORGE_BASES = Object.freeze([...new Set(Object.values(WEAPON_MATRIX).map((w) => w.base))].filter((b) => b !== 'fists' && armOf(b) && armOf(b).part && !armOf(b).cost)); // ni fouet, ni gourdin, ni bâton : cuir et bois (arms.js)
 const ext = (s, i) => s.ext[i] || (s.ext[i] = { perks: [], traits: [], inv: {}, gear: { weapon: 'fists', armor: null }, spells: {}, points: 0 });
 const rows = (inv, need) => Object.keys(need).map((k) => ({ k, need: need[k], have: inv[k] | 0, ok: (inv[k] | 0) >= need[k] }));
 

@@ -9,13 +9,13 @@ import { MATH_CAPS } from './data_world.js';
 import { getNpc, setNpc, hash2D } from './state.js';
 import { npcRole } from './npc_look.js';
 import { SETTLEMENTS } from './settlement.js';
-import { SITES } from './settle_sites.js';
 import { roomById } from './interiors.js';
 import { GOODS, townOf, townFor, townTake, townPay, townWage, goodPrice, marketReport } from './economy.js';
 import { ownerOf, residents, rentOut, leaseOf, stepLeasesDay } from './owner.js';
+import { armsKit } from './arsenal.js';
 
 const FL = MATH_CAPS.FLAGS, ST = 64, N = {}, E0 = Object.freeze({});
-const TOWNS = new Map(SETTLEMENTS.map((t) => [t.id, t])), SITE = new Map(SITES.map((t) => [t.key, t]));
+const TOWNS = new Map(SETTLEMENTS.map((t) => [t.id, t]));
 export const OUTFIT = Object.freeze({ poor: 20, keep: 6, arson: 5, arsonLvl: 4, vet: 9 }); // bourse sous laquelle on loue son outil ; cuivres qu'on garde toujours ; incendiaires ; rang des vétérans
 const G = (good) => GOODS.indexOf(good);
 const flags = (s, i) => s.dv.getUint32(i * ST + 32, true), adult = (s, i) => (s.dv.getUint8(i * ST + 63) & 7) >= 3;
@@ -25,35 +25,16 @@ export const metalOf = (town) => { const t = TOWNS.get(town); return t && ((t.lo
 // Filière et unités de stock d'un objet : celles de l'étal (economy.js), sinon selon sa matière.
 function sector(key) {
   const g = marketReport.item(key); if (g) return [g, marketReport.units(key)];
-  if (/^(leather|gambeson)_/.test(key) || key === 'helm_hood') return ['cloth', 3];
+  if (/^(leather|gambeson|hide|whip)_/.test(key) || /^helm_(hood|fur|straw)$/.test(key)) return ['cloth', 3];
   if (/_wood$/.test(key)) return ['plank', 2];
-  if (/_(bronze|iron|steel)$/.test(key) || key.startsWith('helm_')) return ['iron', /^(mail|plate)_/.test(key) ? 5 : 2];
+  if (/_(bronze|iron|steel)$/.test(key) || key.startsWith('helm_')) return ['iron', /^(mail|plate|scale|brigandine)_/.test(key) ? 5 : 2];
   return [null, 1];
 }
 
 // Tenue et sac de métier du PNJ i : { weapon, armor, off?, head?, inv, tool? } ; null pour une bête, un héros, un compagnon de route.
 export function kitOf(s, i) {
   const n = getNpc(s, i, N), e = s.ext[i]; if (!e || n.bitFlags & (FL.BEAST | FL.PLAYER) || n.faction === 0) return null;
-  const role = npcRole(n, e), lvl = n.level | 0, m = metalOf(e.town), h = hash2D(n.entityId, 0x0F17, s.seed) >>> 0, vet = lvl >= OUTFIT.vet;
-  const k = { weapon: 'fists', armor: null, inv: {} };
-  if (role === 'guard') { const g = e.unit === 0 ? 'steel' : m; k.weapon = `spear_${g}`; k.off = 'shield_wood'; k.armor = vet ? `mail_${g}` : 'gambeson_wood'; k.head = vet ? 'helm_kettle' : 'helm_cap'; } // Garde royale (army.js) : l'acier du roi
-  else if (role === 'king') { k.weapon = 'sword_steel'; k.armor = 'plate_steel'; } // le roi (crown.js)
-  else if (role === 'scout' || role === 'hunter') { k.weapon = 'bow_wood'; k.armor = 'leather_wood'; k.inv.arrow = 8; }
-  else if (role === 'priest') { k.weapon = 'mace_wood'; k.inv.bandage = 2; } // bâton de marche, linge propre
-  else if (role === 'scholar') { k.inv.paper = 2; k.inv.relic = 1; } // ses notes, et la pierre ancienne qu'il étudie
-  else if (role === 'smith') { k.weapon = `mace_${m}`; k.armor = 'leather_wood'; } // marteau et tablier de cuir
-  else if (role === 'merchant') k.weapon = `dagger_${m}`;
-  else if (role === 'carter') { k.weapon = h & 1 ? 'mace_bronze' : 'dagger_iron'; k.armor = 'gambeson_wood'; } // un gourdin sous le siège (carter.js)
-  else if (role === 'farmer') { // faucille aux champs, cognée au camp des bûcherons ; rien pour qui tient la maison ou le moulin
-    const st = e.site !== undefined ? SITE.get(e.site) : null, indoor = e.house && e.wf && Math.round(e.wf[0]) === e.house[0] && Math.round(e.wf[1]) === e.house[1];
-    k.tool = st ? (st.kind === 'lumber' ? 'hatchet' : '') : indoor || !e.wf ? '' : 'sickle';
-    if (k.tool) k.inv[k.tool] = 1; else delete k.tool;
-  } else if (role === 'bandit') { // armes de rapine : du gourdin au fer pris sur la route
-    k.weapon = lvl >= 6 ? ['axe_iron', 'sword_iron', 'mace_iron'][h % 3] : ['mace_wood', 'axe_bronze', 'spear_wood', 'dagger_bronze'][h % 4];
-    k.armor = lvl >= 6 ? 'leather_wood' : h & 8 ? 'gambeson_wood' : null;
-  } else if (role === 'raider_bow') { k.weapon = 'bow_wood'; k.armor = lvl >= 6 ? 'leather_wood' : null; k.inv.arrow = 6; }
-  else if (role === 'cultist') k.weapon = 'dagger_iron';
-  else if (role === 'warlord') { k.weapon = lvl >= 11 ? 'axe_steel' : 'axe_iron'; k.armor = 'mail_iron'; k.off = 'shield_wood'; k.head = 'helm_horned'; }
+  const role = npcRole(n, e), lvl = n.level | 0, k = armsKit(s, i, n, e, role, lvl); // métier, rang, bourg, pays : arsenal.js
   if (n.faction >= 2 && lvl >= OUTFIT.arsonLvl && hash2D(i, 77, s.seed) % OUTFIT.arson === 0) { k.inv.oil = 1; k.inv.torch = 1; } // l'incendiaire de la bande (combat_ai.js)
   return k;
 }

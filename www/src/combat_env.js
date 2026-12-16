@@ -52,8 +52,8 @@ export function sight(s, x0, y0, x1, y1, out = {}) {
 // Peut-on frapper ? '' oui | 'range' trop loin | 'sight' obstacle entre les deux.
 export function reach(s, a, d, w) {
   const dist = cheb(a, d);
-  if (!w.ammo) { // corps à corps : côte à côte seulement
-    if (dist > 1) return 'range';
+  if (!w.ammo) { // corps à corps : côte à côte, ou à deux cases pour une arme d'allonge (pique, fouet : range 2 sans munition)
+    if (dist > 1) return dist > Math.min(2, w.range | 0) ? 'range' : sight(s, a.gridX, a.gridY, d.gridX, d.gridY, T).clear ? '' : 'sight';
     return a.gridX !== d.gridX && a.gridY !== d.gridY && solid(s, a.gridX, d.gridY) && solid(s, d.gridX, a.gridY) ? 'sight' : '';
   }
   if (dist > w.range) return 'range';

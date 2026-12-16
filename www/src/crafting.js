@@ -1,6 +1,7 @@
 // www/src/crafting.js — Craft combinatoire (armes/boucliers/munitions/armures), alchimie, cuisine, boissons, prothèses.
 import { MATH_CAPS } from './data_world.js';
 import { WEAPON_MATRIX, ARMOR_MATRIX, ALCHEMY_MATRIX, COOKING_MATRIX, RECIPES } from './data_gear.js';
+import { armOf } from './arms.js';
 import { getNpc, setNpc, nextItemUid } from './state.js';
 import { forgeWeapon } from './progression.js';
 import { discLevel, D } from './disciplines.js';
@@ -23,6 +24,7 @@ function quality(s, idx) {
 function gearCost(key) { // lingots (+ cuir) d'une arme/armure de la matrice ; null si inconnue
   const w = WEAPON_MATRIX[key], a = ARMOR_MATRIX[key];
   if (!w && !a) return null;
+  const own = armOf.cost(key); if (own) return own; // bois, cuir, peaux : gourdin, bâton, fouet, armure de peaux (arms.js)
   const need = { [INGOT[(w || a).mat]]: w ? Math.max(1, Math.ceil(w.grams / 1000)) : Math.max(2, Math.ceil(a.grams / 3000)) };
   if (a && a.base !== 'shield') need.leather = 1;
   return need;

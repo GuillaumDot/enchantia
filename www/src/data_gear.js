@@ -26,6 +26,32 @@ for (const b of WBASE) for (const m of MATS) {
   };
 }
 WEAPON_MATRIX.fists = { base: 'fists', mat: 'flesh', dmg: 5, acc: 10, ap: 2, range: 1, pen: 0, sever: 0, grams: 0, ammo: null };
+// Armes ajoutées (fiche descriptive : arms.js). v: 2 = après les anciennes dans la sauvegarde (save.js garde l'ordre des indices).
+// mats = matières où elle existe (un gourdin n'est que de bois, une rapière que d'acier ou d'argent) ; range 2 sans munition = allonge.
+const NOB = ['wood'], BIF = ['bronze', 'iron', 'steel'], IS = ['iron', 'steel'], ISS = ['iron', 'steel', 'silver'], ALL = ['iron', 'steel', 'silver', 'starsteel'];
+const WBASE2 = [
+  { key: 'knife', dmg: 9, acc: 12, ap: 2, range: 1, g: 250, mats: BIF }, { key: 'seax', dmg: 16, acc: 8, ap: 2, range: 1, g: 700, mats: BIF, sever: 0.08 },
+  { key: 'shortsword', dmg: 18, acc: 8, ap: 2, range: 1, g: 1000, mats: ['bronze', ...ALL], pen: 0.05 }, { key: 'falchion', dmg: 23, acc: 2, ap: 3, range: 1, g: 1500, mats: BIF, sever: 0.12 },
+  { key: 'sabre', dmg: 21, acc: 6, ap: 3, range: 1, g: 1300, mats: ISS, sever: 0.1 }, { key: 'longsword', dmg: 28, acc: 6, ap: 3, range: 1, g: 1700, mats: ALL, sever: 0.12, pen: 0.05 },
+  { key: 'rapier', dmg: 18, acc: 14, ap: 2, range: 1, g: 1150, mats: ['steel', 'silver', 'starsteel'], pen: 0.2 },
+  { key: 'greataxe', dmg: 36, acc: -6, ap: 4, range: 1, g: 3000, mats: IS, sever: 0.25 }, { key: 'francisca', dmg: 17, acc: 0, ap: 2, range: 5, g: 900, mats: BIF, sever: 0.1, ammo: 'francisca' },
+  { key: 'club', dmg: 12, acc: 2, ap: 2, range: 1, g: 1200, mats: NOB }, { key: 'staff', dmg: 11, acc: 8, ap: 2, range: 1, g: 1600, mats: NOB },
+  { key: 'morningstar', dmg: 26, acc: -2, ap: 3, range: 1, g: 2200, mats: IS, pen: 0.1 }, { key: 'flail', dmg: 27, acc: -6, ap: 3, range: 1, g: 2000, mats: IS, pen: 0.1 },
+  { key: 'warhammer', dmg: 23, acc: 0, ap: 3, range: 1, g: 1800, mats: IS, pen: 0.3 }, { key: 'maul', dmg: 32, acc: -8, ap: 4, range: 1, g: 4200, mats: ['wood', 'iron'], pen: 0.2 },
+  { key: 'warpick', dmg: 24, acc: -2, ap: 3, range: 1, g: 1900, mats: IS, pen: 0.4 },
+  { key: 'pike', dmg: 22, acc: 4, ap: 3, range: 2, g: 3200, mats: IS }, { key: 'halberd', dmg: 30, acc: 0, ap: 4, range: 1, g: 3000, mats: IS, sever: 0.2, pen: 0.15 },
+  { key: 'bill', dmg: 25, acc: 0, ap: 3, range: 1, g: 2600, mats: BIF, sever: 0.15 }, { key: 'pitchfork', dmg: 15, acc: 4, ap: 3, range: 1, g: 1800, mats: ['bronze', 'iron'] },
+  { key: 'scythe', dmg: 22, acc: -6, ap: 4, range: 1, g: 2200, mats: ['bronze', 'iron'], sever: 0.2 }, { key: 'trident', dmg: 17, acc: 6, ap: 3, range: 1, g: 1600, mats: ['bronze', 'iron'] },
+  { key: 'javelin', dmg: 19, acc: 2, ap: 3, range: 6, g: 1100, mats: BIF, ammo: 'javelin' },
+  { key: 'longbow', dmg: 25, acc: -2, ap: 4, range: 16, g: 1300, mats: NOB, ammo: 'arrow' }, { key: 'whip', dmg: 6, acc: 4, ap: 2, range: 2, g: 500, mats: NOB, sever: 0 },
+  { key: 'knuckles', dmg: 8, acc: 10, ap: 2, range: 1, g: 300, mats: ['bronze', 'iron'] }
+];
+for (const b of WBASE2) for (const m of MATS) if (b.mats.includes(m.key)) {
+  WEAPON_MATRIX[`${b.key}_${m.key}`] = {
+    base: b.key, mat: m.key, dmg: Math.round(b.dmg * m.dmg), acc: b.acc, ap: b.ap, range: b.range, v: 2,
+    pen: Math.min(0.65, (b.pen || 0) + m.pen), sever: b.sever ?? 0.05, grams: Math.round(b.g * m.kg), ammo: b.ammo || null
+  };
+}
 
 const ABASE = [
   { key: 'gambeson', dt: 2, dr: 0.1, g: 3000, fat: 0 }, { key: 'leather', dt: 3, dr: 0.15, g: 5000, fat: 0.02 },
@@ -36,6 +62,18 @@ export const ARMOR_MATRIX = {};
 for (const a of ABASE) for (const m of MATS) {
   ARMOR_MATRIX[`${a.key}_${m.key}`] = {
     base: a.key, mat: m.key, dt: a.dt + m.dt, dr: Math.min(0.75, a.dr * m.dmg), grams: Math.round(a.g * m.kg), fat: a.fat, cover: a.cover || 0
+  };
+}
+// Armures et boucliers ajoutés (v: 2). Un bouclier garde base 'shield' (main gauche, parade) ; form = lequel (arms.js).
+const ABASE2 = [
+  { key: 'hide', dt: 3, dr: 0.12, g: 7000, fat: 0.03, mats: NOB }, { key: 'scale', dt: 7, dr: 0.28, g: 13000, fat: 0.06, mats: BIF },
+  { key: 'brigandine', dt: 7, dr: 0.26, g: 10000, fat: 0.04, mats: IS },
+  { key: 'buckler', form: 1, dt: 2, dr: 0.05, g: 1500, fat: 0.01, cover: 12, mats: ['wood', 'bronze', 'iron', 'steel'] },
+  { key: 'kite', form: 1, dt: 5, dr: 0.12, g: 5500, fat: 0.04, cover: 32, mats: ['wood', 'iron', 'steel'] }, { key: 'pavise', form: 1, dt: 6, dr: 0.15, g: 9000, fat: 0.06, cover: 50, mats: NOB }
+];
+for (const a of ABASE2) for (const m of MATS) if (a.mats.includes(m.key)) {
+  ARMOR_MATRIX[`${a.key}_${m.key}`] = {
+    base: a.form ? 'shield' : a.key, form: a.key, mat: m.key, dt: a.dt + m.dt, dr: Math.min(0.75, a.dr * m.dmg), grams: Math.round(a.g * m.kg), fat: a.fat, cover: a.cover || 0, v: 2
   };
 }
 

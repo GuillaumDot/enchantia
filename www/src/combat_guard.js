@@ -27,7 +27,7 @@ export function blockChance(s, actorIdx, targetIdx, crit = false) {
   const gd = guardOf(s, targetIdx); if (!gd.shield) return 0;
   const t = getNpc(s, targetIdx, N); if (!bodyOf(s, targetIdx, t, BO).shield || arcOf(s, getNpc(s, actorIdx, NA), t, targetIdx) === 2) return 0;
   const e = s.ext[actorIdx], w = WEAPON_MATRIX[(e && e.gear && e.gear.weapon) || 'fists'] || WEAPON_MATRIX.fists;
-  return clamp(0, 60, gd.shield.block + (w.range > 1 ? 10 : 0) - (crit ? 15 : 0));
+  return clamp(0, 60, gd.shield.block + (w.ammo ? 10 : 0) - (crit ? 15 : 0));
 }
 
 // Appelé par combat.execAction sur chaque coup au but : retourne les dégâts après bouclier puis casque (0 = paré).

@@ -1,5 +1,7 @@
 // www/src/npc_look.js — Apparence déterministe des PNJ (rôle, morphologie, tenue, coiffe, équipement, comportement visible).
 // Pur rendu : ne lit que les champs NpcHotState + ext (classe, équipement). Même entityId -> même apparence (hash, jamais d'aléa).
+import { armOf } from './arms.js';
+import { garbLook } from './garb.js';
 const FL = { PLAYER: 2, BEAST: 256, CIVIL: 512, HOSTILE: 4096 };
 const CLS = ['warrior', 'ranger', 'mage', 'priest', 'smith', 'farmer', 'hunter', 'rogue'];
 
@@ -52,7 +54,6 @@ const ROLES = {
   king: { head: ['circlet'], over: 'tabard', armor: 3, cloak: 1, fur: 1, back: 'none', weapon: 'wpn_sword', idle: 'guard' }, // le roi (crown.js) : cercle d'or, manteau fourré, plates d'acier
   warlord: { head: ['horned', 'nasal'], over: 'tabard', armor: 3, cloak: 1, fur: 1, back: 'none', weapon: 'wpn_axe', off: 'wpn_shield', idle: 'guard', paint: 0.5 }
 };
-const GEAR_KEY = { sword: 'wpn_sword', greatsword: 'wpn_sword', axe: 'wpn_axe', spear: 'wpn_spear', bow: 'wpn_bow', crossbow: 'wpn_bow', dagger: 'dagger', mace: 'mace' };
 const ARMOR_TIER = { tunic: 0, robe: 0, gambeson: 1, leather: 1, padded: 1, mail: 2, chain: 2, scale: 2, plate: 3 };
 
 export function deriveNpcLook(npc, ext) {
@@ -81,10 +82,10 @@ export function deriveNpcLook(npc, ext) {
   const k = ext && ext.look; // héros créé par le joueur (hero_start.js) : teint et pilosité choisis ; sans armure il porte ses hardes et son baluchon
   if (k) { L.skin = k.skin; L.hair = { style: k.hair, color: k.hc }; L.beard = k.beard; L.old = 0; if (me && !g.armor) { L.over = 'rags'; L.overCol = 0x5a4c3a; L.back = 'bedroll'; L.cloak = 0; L.poor = 1; } }
   if (L.head === 'bandana' || L.head === 'cowl' || L.head === 'hood') L.headCol = L.head === 'cowl' ? L.overCol : L.cloak || pick(DYE, h(19));
-  if (g && g.weapon && role !== 'child' && !R.tool) { const b = String(g.weapon).split('_')[0]; if (GEAR_KEY[b]) { L.weapon = GEAR_KEY[b]; if (/bow/.test(b)) L.back = 'quiver'; } }
-  if (L.weapon === 'dagger' || L.weapon === 'mace') { L.tool = L.weapon; L.weapon = null; }
+  if (g && g.weapon && role !== 'child' && !R.tool) { const a = armOf(g.weapon); if (a && a.look) { L.weapon = a.look; if (a.fam === 'bow' || a.fam === 'xbow') L.back = 'quiver'; } } // modèle de repli : arms.js
+  if (L.weapon && !L.weapon.startsWith('wpn_')) { L.tool = L.weapon; L.weapon = null; } // dague, masse, marteau, bâton, fouet : pièce hm_tool_*
   if (L.weapon === 'wpn_bow' || L.weapon === 'wpn_spear') L.off = null;
-  if (g && g.armor && (me || role === 'wanderer' || role === 'guard' || role === 'bandit')) { const [b, m] = String(g.armor).split('_'), t = ARMOR_TIER[b]; if (t !== undefined) { L.armor = Math.max(L.armor, t); L.gloves = L.gloves || +(t >= 2); if (t >= 2 && GEAR_TINT[m]) L.metal = GEAR_TINT[m]; } }
+  if (g && g.armor && (me || role === 'wanderer' || role === 'guard' || role === 'bandit')) { const [b, m] = String(g.armor).split('_'), t = (armOf(g.armor) || {}).look ?? ARMOR_TIER[b]; if (t !== undefined) { L.armor = Math.max(L.armor, t); L.gloves = L.gloves || +(t >= 2); if (t >= 2 && GEAR_TINT[m]) L.metal = GEAR_TINT[m]; } }
   if (role === 'child') { L.build.sh *= 0.9; L.weapon = L.off = L.tool = null; L.beard = 'none'; }
   // Étoffes (gfx_cloth.js) : livrée du bourg, galon, motif de la surcouche (1 rayures, 2 carreaux, 3 mi-parti, 4 + ourlet/2 galon d'ourlet, 5 pièces) et de la chemise, crasse, graine
   if (role === 'guard') { const lv = LIVERY[hs(ext && ext.town != null ? +ext.town || 0 : id, 21) % LIVERY.length]; L.overCol = lv[0]; L.trim = lv[1]; } else if (!L.trim) L.trim = pick(TRIM, h(22));
@@ -92,6 +93,7 @@ export function deriveNpcLook(npc, ext) {
   L.pat = role === 'guard' ? (v < 5 ? 3 : hem) : L.poor ? (v < 7 ? 5 : 0) : robed ? hem : role === 'merchant' ? [1, 2, hem][v % 3] : role === 'farmer' || role === 'child' ? (v < 2 ? 2 : 0) : v < 3 ? hem : v < 4 ? 1 : 0;
   L.pat1 = (role === 'farmer' || role === 'merchant' || role === 'wanderer' || role === 'smith') && h(24) % 5 === 0 ? 1 + ((h(24) >> 4) & 1) : 0;
   L.dirt = L.poor ? Math.max(0.6, DIRT[role] ?? 0) : DIRT[role] ?? 0.12; L.seed = h(25) % 997;
+  garbLook(L, npc, ext); // variété des étoffes et coiffes selon le pays, la richesse et le rang ; l'équipement porté se voit (garb.js)
   return L;
 }
 

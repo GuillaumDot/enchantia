@@ -11,7 +11,7 @@ import { comboMods } from './squad_bonds.js';
 const FL = MATH_CAPS.FLAGS;
 // Paliers d'une discipline d'arme : ce que chaque palier franchi apporte pour de bon.
 export const MASTERY = Object.freeze({ acc: 0.2, dmg: 1 / 300, crit25: 0.05, pen50: 0.05, ap75: 1, crit100: 0.1, coh: 60, cohAcc: 3, parry: 0.2 });
-export const isRanged = (w) => !!w && (!!w.ammo || w.range > 1);
+export const isRanged = (w) => !!w && !!w.ammo; // une pique (allonge 2, sans munition) reste une arme de mêlée
 
 // Effets encore actifs des préparations d'alchimie (ext.buf = { effet: [puissance, tick de fin] }).
 export function buffOf(s, i, k) { const b = s.ext[i] && s.ext[i].buf, x = b && b[k]; return x && x[1] > s.tick ? x[0] : 0; }
