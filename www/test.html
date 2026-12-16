@@ -460,6 +460,21 @@ Object.assign(EXPORTS, {
   groom: 'HABIT hairNow beardNow groomDays groomLook groomMenu groomAct',
   dress_fx: 'lookSig redressMesh feedDress' });
 // <<< armes, armures et tenues
+// >>> équipement porté : listes ajoutées à part, pour ne pas heurter les lignes partagées (tools/addmod.mjs)
+CORE.push('carry_links', 'carry', 'wield', 'odd_place', 'rite_ready', 'unease', 'carry_sim'); ALL.push('carry_links', 'carry', 'wield', 'odd_place', 'rite_ready', 'unease', 'carry_sim', 'gfx_carry_kit', 'gfx_carry_gear', 'gfx_carry', 'carry_fx');
+Object.assign(EXPORTS, {
+  carry_links: 'CLINKS linkCarry loadCarryLinks ask',
+  carry: 'CARRY SLOT_FR BAG BAG_FR armInfo shieldInfo carryOf carrySig carryText',
+  wield: 'WIELD WHY_FR bladeOf onDuty wieldWhy wieldOf brandishing setWield toggleWield stepWield',
+  odd_place: 'PLACE_FR BLADE RITE_LVL ODD isSacred placeOf oddTorch',
+  rite_ready: 'READY riteReady readyRite releaseRite stepRites',
+  unease: 'UNEASE UN_FX showsOf reactionOf applyUnease stepUnease',
+  carry_sim: 'stepCarrySim',
+  gfx_carry_kit: 'KC METAL kitMats BOX CYL SPH CONE TOR put place bakeKit kitMesh armParts',
+  gfx_carry_gear: 'gearParts',
+  gfx_carry: 'GESTURE carryLook stepCarryGfx',
+  carry_fx: 'UN_LINES uneaseLine stepCarryFx' });
+// <<< équipement porté
 const assert = (c, m) => { if (!c) throw new Error(m || 'assertion'); };
 async function test(name, fn) { try { await fn(); results.push([true, name]); } catch (e) { results.push([false, name, e && (e.stack || e.message) || String(e)]); } }
 const src = (m) => (globalThis.__readSrc ? globalThis.__readSrc(m) : fetch(SRC + m + '.js').then((r) => r.text()));
@@ -5150,6 +5165,112 @@ await test('Habits sans conflit, corps sous l\'étoffe, cheveux et barbe qui pou
   assert(E.fireMenu(sv, h, { sidx: 0 }).some((o) => o.k === 'groom_cut'), 'au feu de camp : se couper les cheveux');
 });
 // <<< tests armes, armures et tenues
+// >>> tests équipement porté
+await test('Équipement porté : chaque arme a sa place (fourreau de cuir, dos façon Berserk, bandoulière), bouclier au dos, sac selon la charge, ce qu\'on transporte se voit', async () => {
+  const C = M.carry, CL = M.carry_links, s = createWorldState(7); s.minute = 720;
+  const X = (i, o) => (s.ext[i] = { perks: [], traits: [], inv: {}, gear: { weapon: 'fists', armor: null }, spells: {}, points: 0, ...o });
+  const p = spawn(s, { gridX: 10, gridY: 10, bitFlags: FL.PLAYER }); X(p, { gear: { weapon: 'sword_iron', armor: null }, inv: { sword_iron: 1 } });
+  let c = C.carryOf(s, p, {});
+  assert(c.w === 'sword' && c.at === 'hip' && c.sheath === 1 && c.bag === 0 && c.roll === 1 && c.kg === 0, 'épée au fourreau à la hanche, baluchon du vagabond, l\'épée portée ne pèse pas au sac');
+  assert(/fourreau/.test(C.carryText(s, p)) && /en main/.test(C.carryText(s, p, 1)), 'la fiche le dit : ' + C.carryText(s, p));
+  s.ext[p].gear.weapon = 'greatsword_steel'; c = C.carryOf(s, p, {}); assert(c.at === 'back' && c.two && c.len > 1.4, 'espadon en travers du dos');
+  s.ext[p].gear = { weapon: 'bow_wood', off: 'shield_wood', armor: 'leather' }; c = C.carryOf(s, p, {});
+  assert(c.at === 'bowback' && c.quiv === 1 && c.sh === 'shield_wood' && c.shAt === 'back' && !c.roll, 'arc en bandoulière, carquois, bouclier au dos');
+  for (const [n, b] of [[0, 0], [6, 1], [20, 2], [40, 3]]) { s.ext[p].inv = { ore_iron: n }; assert(C.carryOf(s, p, {}).bag === b, `${n / 2} kg -> sac ${b}`); }
+  s.ext[p].inv = { ore_iron: 20, hatchet: 1, pickaxe: 1, torch: 2, wood: 4, dagger_iron: 1, lockpick: 3 }; c = C.carryOf(s, p, {});
+  assert(c.belt.join() === 'dagger_iron,hatchet,torch' && c.long.join() === 'pickaxe' && c.top === 'wood' && !c.belt.includes('lockpick'), 'dague de rechange, hachette et torche à la ceinture, pioche sanglée, fagot ; les crochets restent cachés : ' + c.belt);
+  s.ext[p].inv = { water: 1 }; setNpc(s, p, { copper: 500 }); c = C.carryOf(s, p, {}); assert(c.belt.join() === 'flask,purse_big', 'gourde et bourse lourde : ' + c.belt);
+  const sg = C.carrySig(c); assert(sg !== C.carrySig(c, 1) && sg === C.carrySig(C.carryOf(s, p, {})), 'empreinte stable, change quand on dégaine');
+  // métiers, enfant
+  const mer = spawn(s, { gridX: 12, gridY: 10, faction: 1 }); X(mer, { cls: 7, job: 'merchant', gear: { weapon: 'dagger_iron' } });
+  const far = spawn(s, { gridX: 13, gridY: 10, faction: 1 }); X(far, { cls: 5 });
+  const kid = spawn(s, { gridX: 14, gridY: 10, faction: 1, ageLife: 1 }); X(kid, { gear: { weapon: 'sword_iron' } });
+  assert(C.carryOf(s, mer, {}).bag === 3 && C.carryOf(s, mer, {}).at === 'small' && C.carryOf(s, far, {}).bag === 4 && C.carryOf(s, kid, {}).kid && !C.carryOf(s, kid, {}).wk, 'balle du marchand, hotte du paysan, l\'enfant ne porte pas d\'arme');
+  // catalogue du fil Variété (LINK armOf) avant le repli
+  assert(!C.armInfo('warhammer_iron'), 'arme inconnue du repli');
+  CL.linkCarry('arms', { armOf: (k) => (/^warhammer/.test(k) ? { base: 'warhammer', two: true, len: 1.2, carry: 'back', sheath: 0 } : null) });
+  assert(C.armInfo('warhammer_iron').at === 'back' && C.armInfo('sword_iron').at === 'hip', 'LINK armOf lu, repli pour le reste');
+  CL.linkCarry('arms', null); assert(!C.armInfo('warhammer_iron') && !CL.CLINKS.armOf, 'LINK débranché');
+});
+await test('Équipement porté : dégainer et rengainer (héros = habitant) ; combat, recrue, garde de faction, brigand qui va frapper, lame tirée en réponse', async () => {
+  const W = M.wield, s = createWorldState(7); s.minute = 720; s.tick = 100;
+  const X = (i, o) => (s.ext[i] = { perks: [], traits: [], inv: {}, gear: { weapon: 'fists', armor: null }, spells: {}, points: 0, ...o });
+  const p = spawn(s, { gridX: 10, gridY: 10, bitFlags: FL.PLAYER }); X(p, { gear: { weapon: 'sword_iron', armor: null } });
+  const ev = (on, i) => s.events.filter((e) => e.t === 'wield' && e.on === on && (i === undefined || e.idx === i));
+  assert(W.wieldOf(s, p) === 0 && W.toggleWield(s, p) && W.wieldWhy(s, p) === 'own' && W.brandishing(s, p), 'dégainée');
+  assert(ev(1, p)[0].at === 'hip' && ev(1, p)[0].w === 'sword', 'événement pour le geste (hanche, épée)');
+  const mate = spawn(s, { gridX: 12, gridY: 10, faction: 0 }); X(mate, { follow: 1, gear: { weapon: 'spear_wood' } });
+  assert(W.wieldWhy(s, mate) === 'mate' && !W.brandishing(s, mate), 'la recrue suit son chef');
+  W.toggleWield(s, p); assert(W.wieldOf(s, p) === 0 && ev(0, p).length === 1 && W.wieldWhy(s, mate) === '', 'rengainée : la recrue aussi');
+  const nu = spawn(s, { gridX: 15, gridY: 10, faction: 1 }); X(nu, {}); assert(!W.setWield(s, nu, 1), 'poings nus : rien à tirer');
+  const g = spawn(s, { gridX: 20, gridY: 10, faction: 1 }); X(g, { cls: 0, gear: { weapon: 'spear_iron', off: 'shield_wood' } }); s.rt = { [g]: { act: 'watch' } };
+  assert(W.wieldWhy(s, g) === 'duty' && !W.brandishing(s, g), 'le garde à son poste tient sa lance, personne ne s\'en étonne');
+  const b = spawn(s, { gridX: 30, gridY: 10, faction: 2, bitFlags: FL.HOSTILE }); X(b, { gear: { weapon: 'axe_iron' } }); s.th = { [b]: { st: 2 } };
+  assert(W.wieldWhy(s, b) === 'threat' && W.brandishing(s, b), 'le brigand qui va frapper tire sa hache');
+  const t = spawn(s, { gridX: 25, gridY: 10, faction: 1 }); X(t, { gear: { weapon: 'dagger_iron' } }); s.events.length = 0;
+  assert(W.setWield(s, t, 1, 'answer', 30) && W.wieldWhy(s, t) === 'answer', 'lame tirée en réponse');
+  s.tick += 31; W.stepWield(s); assert(W.wieldOf(s, t) === 0 && ev(0, t).length === 1, 'rengainée à son heure');
+  s.combat = { slots: new Int32Array([p, -1]), ap: new Uint8Array([4, 0]), turn: 0 }; setNpc(s, p, { bitFlags: FL.PLAYER | FL.ALIVE | FL.COMBAT }); W.stepWield(s);
+  assert(W.wieldWhy(s, p) === 'fight' && !W.setWield(s, p, 0), 'au combat la lame reste en main');
+  s.combat = null; setNpc(s, p, { bitFlags: FL.PLAYER | FL.ALIVE }); assert(W.wieldWhy(s, p) === 'own', 'après le combat le héros la garde en main');
+  s.ext[p].gear.weapon = 'fists'; s.events.length = 0; W.stepWield(s); assert(W.wieldOf(s, p) === 0 && ev(0, p).length === 1, 'arme déséquipée : plus rien en main');
+});
+await test('Équipement porté : ce qu\'est un lieu (temple, taverne, foin, marché, rue, campagne) ; torche de jour, au temple, près du foin', async () => {
+  const O = M.odd_place, I = M.interiors, s = createWorldState(7); s.minute = 720;
+  const tp = I.ROOMS.find((r) => r.type === 'temple'), tv = I.ROOMS.find((r) => r.type === 'tavern'), fm = I.ROOMS.find((r) => r.type === 'farm' || r.type === 'stable');
+  const k = (x, y) => O.placeOf(s, x, y, {}).k;
+  assert(k(tp.x, tp.y) === 'temple' && k(tv.x, tv.y) === 'tavern' && k(fm.x, fm.y) === 'barn' && k(48, 50) === 'market' && k(73, 50) === 'street' && k(-300, -300) === 'wild', 'lieux de Brumeval');
+  assert(O.oddTorch(s, tp.x, tp.y).why === 'torch_temple' && O.oddTorch(s, 73, 50).why === 'torch_day' && O.oddTorch(s, fm.x, fm.y).lvl === 3, 'à midi : torche au temple, en pleine rue, près du foin');
+  s.minute = 23 * 60; assert(!O.oddTorch(s, 73, 50) && O.oddTorch(s, fm.x, fm.y).why === 'torch_hay' && O.oddTorch(s, tp.x, tp.y), 'la nuit : torche normale dehors, jamais près du foin ni au temple');
+  assert(O.BLADE.wild === 0 && O.BLADE.road === 1 && O.BLADE.market === 3 && O.RITE_LVL.wild === 1 && O.isSacred('shrine'), 'gravités');
+});
+await test('Équipement porté : les témoins réagissent selon qui ils sont (garde, prêtre, enfant, marchand, lettré, tempéraments, ami, ennemi) ; sommations puis justice', async () => {
+  const U = M.unease, W = M.wield, R = M.repute, s = createWorldState(7); s.minute = 720; s.day = 2; s.tick = 1000;
+  const X = (i, o) => (s.ext[i] = { perks: [], traits: [], inv: {}, gear: { weapon: 'fists', armor: null }, spells: {}, points: 0, ...o });
+  const p = spawn(s, { gridX: 48, gridY: 50, bitFlags: FL.PLAYER }); X(p, { gear: { weapon: 'sword_iron', armor: null } });
+  const NPC = (o, e) => { const i = spawn(s, { gridX: 48 + (o.dx || 2), gridY: 50 + (o.dy || 0), faction: 1, level: o.level || 1, ageLife: o.age || 3 }); X(i, { town: 0, ...e }); return i; };
+  const Pm = M.odd_place.placeOf(s, 48, 50, {}), sh = { why: 'blade', lvl: 3, line: 'blade_market' }, rt = { why: 'rite', lvl: 3, line: 'rite' }, to = { why: 'torch', lvl: 1, line: 'torch_day' };
+  const g = NPC({}, { cls: 0, gear: { weapon: 'spear_iron' } }), pr = NPC({ dy: 1 }, { cls: 3 }), kid = NPC({ dy: -1, age: 1 }, {}), mer = NPC({ dx: 3 }, { cls: 7, job: 'merchant' }), sch = NPC({ dx: 3, dy: 1 }, { cls: 2 });
+  const tm = (t, o = {}, e = {}) => NPC(o, { cls: 5, tmp: t, ...e });
+  const soft = tm(4), bold = tm(3, { level: 40 }, { gear: { weapon: 'axe_iron' } }), stoic = tm(0, { dx: 4 }), jov = tm(10, { dx: 4, dy: 1 }), pious = tm(12, { dx: 4, dy: -1 }), fr = tm(13, { dx: 5 }, { op: 40 }), foe = tm(9, { dx: 5, dy: 1 }, { op: -60, gear: { weapon: 'dagger_iron' } });
+  W.setWield(s, p, 1);
+  const r = (w, x) => U.reactionOf(s, w, p, x, Pm);
+  assert(r(g, sh) === 'warn' && r(pr, sh) === 'plead' && r(kid, sh) === 'hide' && r(mer, sh) === 'back', 'garde somme, prêtre supplie, enfant se cache, marchand recule');
+  assert(r(soft, sh) === 'flee' && r(bold, sh) === 'draw' && r(stoic, sh) === 'back' && r(fr, sh) === 'ask' && r(foe, sh) === 'draw', 'doux fuit, téméraire armé tire, stoïque recule, l\'ami demande, l\'ennemi juré dégaine');
+  assert(r(sch, rt) === 'eye' && r(pious, rt) === 'pray' && r(pr, rt) === 'pray' && r(kid, rt) === 'hide', 'cercle : le lettré fixe, le pieux prie, l\'enfant se cache');
+  assert(r(jov, to) === 'mock' && r(stoic, to) === 'eye' && r(g, to) === 'eye' && r(g, { why: 'torch', lvl: 3, line: 'torch_hay' }) === 'warn', 'torche en plein jour : on sourit ; près du foin on crie');
+  assert(U.reactionOf(s, pr, p, sh, { k: 'temple' }) === 'scold', 'au temple le prêtre gronde');
+  // en jeu : une minute, des réactions, des effets, la justice si l'on s'obstine
+  const m0 = getNpc(s, soft).moral; s.events.length = 0; const n = U.stepUnease(s, 1);
+  const said = (k, by) => s.events.some((e) => e.t === 'unease' && e.k === k && e.by === by);
+  assert(n > 0 && said('warn', g) && getNpc(s, soft).moral < m0 && s.react[soft] && s.react[soft].act === 'shelter', 'il fuit à l\'abri, le garde somme : ' + s.events.filter((e) => e.t === 'unease').map((e) => e.k + e.by));
+  assert(W.wieldWhy(s, bold) === 'answer' || W.wieldWhy(s, foe) === 'answer', 'quelqu\'un répond, lame au clair');
+  s.events.length = 0; U.stepUnease(s, 1); assert(!said('warn', g), 'pas deux fois la même minute');
+  s.tick += U.UNEASE.warnT; U.stepUnease(s, 1); assert(said('warn', g) && W.wieldWhy(s, g) === 'answer', 'deuxième sommation : le garde tire');
+  s.tick += U.UNEASE.warnT; s.events.length = 0; U.stepUnease(s, 1);
+  assert(s.events.some((e) => e.t === 'deed' && e.kind === 'disorder'), 'il s\'obstine : désordre rapporté');
+  W.setWield(s, p, 0); s.tick += U.UNEASE.cool; s.events.length = 0; U.stepUnease(s, 1);
+  assert(!s.events.some((e) => e.t === 'unease' && e.idx === p) && !Object.keys(s.uns.warn).some((k) => +k.split('|')[0] === p), 'rengainé : on oublie');
+  // dans la campagne, personne ne s'en étonne ; un habitant qui brandit est remarqué aussi
+  assert(!U.showsOf(s, p).length && (W.setWield(s, p, 1), setNpc(s, p, { gridX: -300, gridY: -300 }), !U.showsOf(s, p).length), 'campagne : rien');
+  W.setWield(s, p, 0); setNpc(s, p, { gridX: 48, gridY: 50 }); const st = NPC({ dx: 6 }, { cls: 5, gear: { weapon: 'sword_iron' } }); W.setWield(s, st, 1); s.events.length = 0; s.tick += U.UNEASE.cool; U.stepUnease(s, 1);
+  assert(U.showsOf(s, st)[0].why === 'blade' && s.events.some((e) => e.t === 'unease' && e.idx === st), 'même règle quand c\'est un habitant');
+});
+await test('Équipement porté : sort préparé (cercle tracé d\'avance, libéré pour 1 PA) ; branchements (sim_core, sauvegarde)', async () => {
+  const RR = M.rite_ready, Dc = M.disciplines, s = createWorldState(7); s.minute = 720; s.tick = 100;
+  const p = spawn(s, { gridX: 10, gridY: 10, bitFlags: FL.PLAYER, hp: 100, maxHp: 100 });
+  s.ext[p] = { perks: [], traits: [], inv: { ore_coal: 2, ember_root: 2 }, gear: { weapon: 'fists', armor: null }, spells: {}, points: 0, dx: [0, 0, 0, 0, 0, 0, Dc.xpFor(10)] };
+  assert(!RR.readyRite(s, p, 'light').ok && RR.readyRite(s, p, 'fire').ok && s.ext[p].inv.ore_coal === 1 && RR.riteReady(s, p)[0] === 'fire', 'tracé d\'avance : matières prises');
+  assert(!RR.readyRite(s, p, 'fire').ok && RR.releaseRite(s, p).why === 'calm', 'un seul à la fois ; il attend le combat');
+  const fo = spawn(s, { gridX: 12, gridY: 10, faction: 2, bitFlags: FL.HOSTILE, hp: 300, maxHp: 300 }); s.ext[fo] = { inv: {}, gear: {} };
+  s.combat = { slots: new Int32Array([p, fo]), ap: new Uint8Array([1, 3]), turn: 0 }; s.rng = () => 0.99;
+  const c = RR.releaseRite(s, p); assert(c.ok && s.combat.ap[0] === 0 && s.ext[p].inv.ore_coal === 1 && !RR.riteReady(s, p) && getNpc(s, fo).hp < 300, 'libéré pour 1 PA, sans reprendre de matières : ' + c.text);
+  s.combat = null; RR.readyRite(s, p, 'fire'); setNpc(s, p, { gridX: 20 }); s.tick += 10 - (s.tick % 10); s.events.length = 0; RR.stepRites(s);
+  assert(!RR.riteReady(s, p) && s.events.some((e) => e.t === 'rite_fade'), 'quitté : il s\'efface');
+  const core = await src('sim_core'), sv = await src('save');
+  assert(/stepCarrySim\(s, clk\)/.test(core) && !/wld|uns|rite\b/.test(sv.match(/KEEP[^\n]*/)?.[0] || ''), 'pas de sim branché, rien de transitoire sauvegardé');
+});
+// <<< tests équipement porté
 const ok = results.filter((r) => r[0]).length;
 const lines = results.map((r) => (r[0] ? '✅ ' : '❌ ') + r[1] + (r[2] ? '\n   ' + r[2] : ''));
 globalThis.__RESULTS__ = { ok, total: results.length, lines };

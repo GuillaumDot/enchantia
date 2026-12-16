@@ -7,6 +7,7 @@ import { itemName } from './interact_env.js';
 import { discLevel, D, tierOf } from './disciplines.js';
 import { PLANTS, MINERALS, ORGANS, ALCH, prepId, prepName, prepPower, knows, knownCount, brewChance, brew } from './alchemy.js';
 import { CIRCLES, RITE, ritePlan, riteOf, riteName, castCircle } from './circle.js';
+import { READY, readyRite, riteReady, releaseRite } from './rite_ready.js';
 import { lifeToast } from './life_fx.js';
 import { ensureProgCss } from './ui_disc.js';
 
@@ -58,6 +59,9 @@ export function renderCircle(el, app, close) {
     h('em', 'ci-risk', card, p.why === 'level' ? `Cercle ${c.lvl} requis` : `Contrecoup ${p.risk} % · puissance ${p.power}` + (sp.stage ? ` · rodé ${sp.stage}/4` : ''));
     const go = h('button', 'inv-go', card, p.why === 'ap' ? 'Pas ton tour' : 'Tracer'); go.disabled = !p.ok;
     go.onclick = () => { const r = castCircle(s, idx, elem); if (close) close(); lifeToast(app, r.text); };
+    const rd = riteReady(s, idx), mine = rd && rd[0] === elem, pre = h('button', 'inv-go', card, mine ? (s.combat ? `Libérer (${READY.ap} PA)` : 'Tracé, il attend') : 'Tracer d\'avance'); // sort préparé (rite_ready.js)
+    pre.disabled = mine ? !s.combat : !!s.combat || !!rd || p.why === 'level' || p.why === 'materials';
+    pre.onclick = () => { const r = mine ? releaseRite(s, idx) : readyRite(s, idx, elem); if (close) close(); lifeToast(app, r.text); };
   }
   return el;
 }
