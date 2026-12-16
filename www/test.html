@@ -7433,6 +7433,7 @@ await test('Mémoire du monde : un acte devient un souvenir (auteur, victime, fa
   M.repute.commit(s, 'theft', nb.gridX, nb.gridY, { victim: x, value: 6 }); assert(MM.heldBy(s, x, (q) => MM.kindOf(q) === 'theft' && q[2] === me).length === 1, 'le volé s\'en souvient');
   // héros = PNJ : un habitant qui en tue un autre, une bête qui mord, un soin, tout passe par la même écoute
   MF.feedMemo(s, [{ t: 'care', a, d: x, k: 'bandage' }]); assert(MM.feelOf(s, x, a) > 0, 'soigné : il lui en sait gré');
+  MM.remember(s, 'rob', a, x, { noWit: 1 }); const wr = MM.remember.wrongs(s); assert(wr.some((w) => w[0] === x && w[1] === a && w[2] === 'rob') && !wr.some((w) => w[0] === me || w[1] === me), 'torts graves entre habitants pour les assassins (le héros à part) : ' + JSON.stringify(wr));
   const r = await M.save.saveLocalTlv(s), s2 = await M.save.loadLocalTlv(r.bytes); assert(s2.w.mo.L.length === s.w.mo.L.length && JSON.stringify(s2.w.mo.L[0]) === JSON.stringify(s.w.mo.L[0]), 'sauvegardé tel quel');
   assert(/stepMemory\(s, clk\)/.test(await src('sim_core')) && /installMemory\(s\)/.test(await src('sim_core')) && /stepMemoryDay\(s\)/.test(await src('sim_core')) && /commit\.mem/.test(await src('repute')), 'branché au cœur');
 });

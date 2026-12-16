@@ -121,3 +121,17 @@ export function forgetDay(s) {
   if (M.L.length !== n0) { M.v++; s._mf = null; }
   return n0 - M.L.length;
 }
+
+// Torts graves entre habitants, pour qui voudrait commander un assassin (LINK fil « discrétion et assassins », PR 133 : à la fusion,
+// stepAssassinsDay.wrongs = remember.wrongs). Rend [[client, cible, raison], …] ; le héros n'en est ni client ni cible (la Némésis le vise déjà).
+const WRONG = Object.freeze({ kill: 6, burn: 5, rob: 5, broke: 4 });
+remember.wrongs = (s, max = 4) => {
+  const out = [], H = s.playerIdx; if (!s.w || !s.w.mo) return out;
+  for (const m of s.w.mo.L) {
+    const k = kindOf(m), t = m[2]; if (!WRONG[k] || t < 0 || t === H || !alive(s, t) || strength(s, m) < WRONG[k]) continue;
+    const cl = k === 'kill' ? kinOf(s, m[3]).find((j) => j !== t && j !== H && alive(s, j)) : m[3];
+    if (cl != null && cl >= 0 && cl !== H && cl !== t && alive(s, cl) && !out.some((o) => o[0] === cl && o[1] === t)) out.push([cl, t, k]);
+    if (out.length >= max) break;
+  }
+  return out;
+};
