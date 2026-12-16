@@ -29,7 +29,7 @@ const cl = (v) => (v < 0 ? 0 : v > 1 ? 1 : v);
 
 // Volonté de l'habitant i : { brave, greed, sloth, kind, pious, curious, role, rich, poor } (0..1, plus la bourse).
 export function willOf(s, i) {
-  const n = getNpc(s, i, N), e = s.ext[i] || {}, role = npcRole(n, e), t = TEMPER[traitsOf(s, i).temper.id] || [0.45, 0.4, 0.35, 0.4, 0.2, 0.3], r = ROLE[role] || [0, 0, 0, 0, 0, 0];
+  const n = getNpc(s, i, N), e = s.ext[i] || {}, role = npcRole(n, e), t = TEMPER[traitsOf(s, i).temper.k] || [0.45, 0.4, 0.35, 0.4, 0.2, 0.3], r = ROLE[role] || [0, 0, 0, 0, 0, 0];
   const lv = Math.min(0.2, (n.level | 0) / 60), c = n.copper | 0;
   return { brave: cl(t[0] + r[0] + lv), greed: cl(t[1] + r[1] - (c > WILL.rich ? 0.2 : 0)), sloth: cl(t[2] + r[2] + (c > WILL.rich ? 0.15 : 0)), kind: cl(t[3] + r[3]),
     pious: cl(t[4] + r[4]), curious: cl(t[5] + r[5]), role, rich: c > WILL.rich, poor: c < WILL.poor };

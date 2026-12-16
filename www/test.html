@@ -4568,6 +4568,8 @@ await test('Cerveau commun : chaque habitant choisit ses actes parmi les verbes 
   const w = Wi.willOf(s, adults[0]), c = Wi.capOf(s, adults[0]);
   assert(['brave', 'greed', 'sloth', 'kind', 'pious', 'curious'].every((k) => w[k] >= 0 && w[k] <= 1) && c.dmg > 0 && 'chop' in c.tools && c.w.key, 'caractère et capacités déduits (rien de sauvegardé)');
   const [a, b] = adults, f0 = Wi.affOf(s, a, b); Wi.favor(s, a, b, 20);
+  { const TP = (await import(SRC + 'hero_traits.js')).TEMPERS, t0 = s.ext[a].tmp, as = (k) => { s.ext[a].tmp = TP.findIndex((t) => t.k === k); return Wi.willOf(s, a); }; // le tempérament se lit par temper.k
+    assert(as('bold').brave > as('wary').brave + 0.4 && as('pious').pious > as('sly').pious + 0.4 && as('sly').greed > as('gentle').greed + 0.4, 'la volonté suit le tempérament : téméraire brave, pieux dévot, rusé âpre au gain'); s.ext[a].tmp = t0; }
   for (let k = 0; k < 90; k++) Wi.favor(s, adults[k % adults.length], adults[(k + 3) % adults.length], 1);
   assert(Wi.affOf(s, a, b) > f0 && s.w.af.length <= Wi.WILL.ledger, 'un service rapproche ; carnet borné ' + s.w.af.length);
   const mer = by('merchant')[0], cli = by('farmer')[0], pr = by('priest')[0]; I.npcChoose.market.shop(s, mer);
@@ -4941,7 +4943,8 @@ await test('Témoins : de loin ou en face, capuche et nuit, visage et nom ; dén
   const TS = await im('tid_say'), JU = await im('justice'), HT = await im('hero_traits'), NL = await im('npc_look'), NN = await im('npc_names'), TB = await im('tid_born');
   const s = createWorldState(7); CL.installCollide(s, M.grid.getCell); SC.populateWorld(s, { name: 'Aldric' }); SC.installSim(s);
   const p = s.playerIdx, B0 = M.settlement.SETTLEMENTS[0], gear = s.ext[p].gear, me = NN.personOf(s, p).first, tmp = (i, k) => { s.ext[i].tmp = HT.TEMPERS.findIndex((t) => t.k === k); };
-  const L = []; for (let i = 0; i < s.npcCount && L.length < 5; i++) { const e = s.ext[i]; if (M.tid_carry.carrierOk(s, i) && e.town === 0 && NL.npcRole(getNpc(s, i), e) !== 'guard') L.push(i); }
+  const kin = (i, j) => { const A = s.ext[i], B = s.ext[j]; return A.spouse === j || B.spouse === i || (A.children || []).includes(j) || (B.children || []).includes(i); }; // témoins et victime sans lien de famille : la famille de la victime parle toujours
+  const L = []; for (let i = 0; i < s.npcCount && L.length < 5; i++) { const e = s.ext[i]; if (M.tid_carry.carrierOk(s, i) && e.town === 0 && NL.npcRole(getNpc(s, i), e) !== 'guard' && !L.some((j) => kin(i, j))) L.push(i); }
   const [a, b, c, v, r] = L, put = (i, dx) => setNpc(s, i, { gridX: B0.x + dx, gridY: B0.y });
   for (const i of L) { delete s.ext[i].kt; delete s.ext[i].hn; delete s.ext[i].op; delete s.ext[i].nm; setNpc(s, i, { moral: 150, level: 1 }); }
   setNpc(s, p, { gridX: B0.x, gridY: B0.y, level: 1, dread: 0, esteem: 0, copper: 200 }); s.minute = 720; gear.head = null;
