@@ -27,7 +27,7 @@ export function gossip(s) {
     if (h % Math.max(2, GOSSIP.odds - ch) !== 0) continue;
     pairs++;
     const [t, l] = (h >>> 8) & 1 ? [a, b] : [b, a], m = L.length ? toTell(s, t, l, L) : null; // le plus bavard des deux parle d'abord
-    if (m && tell(s, t, l, m)) { k++; if (s.events) s.events.push({ t: 'told', by: t, to: l, k: MK[m[1]][0], tick: s.tick }); }
+    if (m && tell(s, t, l, m)) { k++; if (s.events) s.events.push({ t: 'memo_told', by: t, to: l, k: MK[m[1]][0], tick: s.tick }); }
     for (const f of gossip.after) f(s, t, l, h);
     break; // une causerie par personne et par heure
   }

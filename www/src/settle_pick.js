@@ -72,3 +72,13 @@ export function pickCamp(t, need, R, free) {
   }
   return best;
 }
+// Le lieu tient-il ce que son nom promet ? Cabanes du lac au bord d'une eau, mine dans la roche, camp de bûcherons ou de chasse sous
+// les arbres, repaire à couvert, autel et cercle de pierres sur une hauteur, champ des morts au sec (settle_sites.place cherche plus
+// loin tant que ce n'est pas le cas).
+const OK = {
+  fisher: (o) => o.lake + o.river >= 3, mine: (o) => o.rock / o.n >= 0.2, lumber: (o) => o.forest / o.n >= 0.35, hunt: (o) => o.forest / o.n >= 0.35,
+  hermit: (o) => (o.forest + o.bog) / o.n >= 0.3, bandit: (o) => (o.forest + o.rock) / o.n >= 0.25, graves: (o) => o.wet / o.n < 0.1,
+  shrine: (o, c) => c.e - o.e > 0.015, stones: (o, c) => c.e - o.e > 0.015, ruin: (o, c) => c.e - o.e > 0.01, hut: (o) => o.forest / o.n >= 0.45,
+  summit: (o, c) => c.e - o.e > 0.02, meadow: (o) => o.meadow / o.n >= 0.3 && o.forest / o.n < 0.3, rock: (o) => o.rock / o.n >= 0.12, bog: (o) => o.bog / o.n >= 0.2 // points remarquables (settle_marks.js)
+};
+pickCamp.ok = (kind, x, y, r) => { const f = OK[kind]; return !f || f(around(x, y, r + 1, r + 10, {}, 2, 14), probe(x, y)); };

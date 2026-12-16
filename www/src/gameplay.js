@@ -9,7 +9,7 @@ import { getHeraldRumors } from './life.js';
 import { showAnatomyWheel } from './ui_hud.js';
 import { findWorldObject, useWorldObject } from './interact.js';
 import { findWorldAction, useWorld } from './interact_world.js';
-import { findHeftAction, useHeft } from './interact_heft.js';
+import { findHeftAction, useHeft } from './interact_heft.js'; import { findUseAction, useAct } from './obj_use.js';
 import { findEnvAction, useEnv, fireMenu } from './interact_env.js';
 import { findBeastAction, useBeast } from './interact_beast.js'; import { butcherYield } from './practice.js';
 import { findSignpost, useSignpost } from './signpost.js';
@@ -44,7 +44,8 @@ export function stepAwareness(s, st, dt, sprint = false) {
 // Cible d'interaction la plus pertinente à portée (case du joueur + 8 voisines).
 export function findInteraction(s) {
   if (s.combat || s.playerIdx < 0) return null;
-  const p = getNpc(s, s.playerIdx, P), ca = findClimbAction(s, p); if (ca) return ca; // en l'air, ou poussé contre une paroi : la grimpe d'abord (climb_use.js)
+  const p = getNpc(s, s.playerIdx, P), ca = findClimbAction(s, p), aloft = ca && /^(land|down|drop)$/.test(ca.sub), ua = aloft ? null : findUseAction(s, p); // en l'air : la grimpe d'abord (climb_use.js) ; contre une paroi : un objet à servir passe avant
+  if (ua && ua.sub === 'up') return ua; if (ca && !ua) return ca;
   let pick = null, rank = 9, pd = 9;
   for (let i = 0; i < s.npcCount; i++) {
     if (i === s.playerIdx) continue;
@@ -63,12 +64,14 @@ export function findInteraction(s) {
   if (b && b.sub === 'feed' && (rank !== 0 || pick.idx === b.idx)) return b;
   const w = rank > 0 ? findWorldObject(s, p) : null; // menace > objet (coffre, porte, butin, feu) le plus proche > PNJ à parler
   if (w && w.kind === 'rest') { w.menu = fireMenu(s, s.playerIdx, w); if (w.menu.length > 1) w.label += ' …'; }
+  if (ua && (!pick || ua.dist < pd) && !(w && w.dist < ua.dist)) return ua; // s'asseoir, regarder dedans, prendre : avant de bouger l'objet ou de grimper (obj_use.js)
   if (w && (!pick || w.dist < pd || (pick.kind === 'talk' && w.dist === pd && w.kind === 'pickup'))) return w;
   const ra = rank > 0 ? findRoomAction(s, p) : null; // porte sur le seuil ; meuble utile, sauf si un habitant éveillé est à portée de voix
   if (ra && (ra.sub === 'door' || !pick || getNpc(s, pick.idx, N).bitFlags & FL.ASLEEP)) return ra;
   const gh = rank > 0 ? findGhostAction(s, p) : null; if (gh && (!pick || gh.dist <= pd)) return gh; // un mort apparu, des restes à enterrer, une dalle à desceller (ghost_talk.js)
   const bd = rank > 0 ? findBoard(s, p) : null; if (bd && (!pick || bd.dist < pd)) return bd; // panneau d'affichage de la place (boards.js)
   if (pick) return pick;
+  if (ua) return ua; if (ca) return ca;
   if (gw) return gw; // pied d'une tour : monter au chemin de ronde
   return b || findCorpse(s, p) || restSpot(s, p) || findSignpost(s, p) || findHeftAction(s, p) || wa || findEnvAction(s, p) || findGhostAction.ruin(s, p); // compagnon / cerf à observer > dépouille à fouiller (ground.js) > couché : dormir là (rest.js) > panneau à lire > objet à pousser ou tirer (interact_heft.js) > attelage, glace, feu, maison (interact_world.js) > ressource (arbre, buisson, eau, roche) > ruine (ghost_talk.js)
 }
@@ -98,6 +101,7 @@ export function interact(s, hud, it) {
   if (it.kind === 'sign') return useSignpost(s, it, it.opt).text; // panneau : destination -> objectif (signpost.js)
   if (it.kind === 'board') return useBoard(s, it, it.opt).text; // panneau d'affichage : primes, avis de recherche, nouvelles (boards.js)
   if (it.kind === 'env') return useEnv(s, s.playerIdx, it, it.opt).text;
+  if (it.kind === 'use') return useAct(s, s.playerIdx, it, it.opt).text; // s'asseoir, dormir, regarder dedans, prendre (obj_use.js)
   if (it.kind === 'heft') return useHeft(s, s.playerIdx, it, it.opt).text; // pousser, tirer, lâcher un objet (interact_heft.js)
   if (it.kind === 'ghost') return useGhost(s, s.playerIdx, it, it.opt).text; // écouter, prier, enterrer, prix du sang, ruines (ghost_talk.js)
   if (it.kind === 'world') return useWorld(s, s.playerIdx, it, it.opt).text; // seau, épave, attelage, traces, maison vide

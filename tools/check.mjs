@@ -8,12 +8,13 @@
 //   node tools/check.mjs --fast --all    cherche les commentaires suspects dans tous les modules, pas seulement les lignes modifiées
 // Règles : syntaxe (node --check), 220 lignes par module, chaque module dans sw.js ET test.html (ALL + EXPORTS exacts),
 // CORE pur (0 three/DOM/audio/fetch), 0 Math.random même en commentaire, versions sw.js = index.html, doublons de listes.
-// Avertissements (n'échouent pas) : commentaire `//` qui semble avaler du code sur une ligne modifiée, clé ext d'une lettre majuscule.
+// Avertissements (n'échouent pas) : commentaire `//` qui semble avaler du code sur une ligne modifiée, clé ext d'une lettre majuscule,
+// champ d'ext rangé sous deux genres par deux modules dont un modifié (ext.kn : {points} contre 5 : plantage au premier mélange).
 import { spawn, spawnSync } from 'child_process';
 import path from 'path';
 import fs from 'fs';
 import os from 'os';
-import { ROOT, srcDir, srcModules, srcText, lineCount, exportsOf, testLists, swLists, versions, dups, ok, ko, warn } from './lib/repo.mjs';
+import { ROOT, srcDir, srcModules, srcText, lineCount, exportsOf, testLists, swLists, versions, dups, extFieldsOf, ok, ko, warn } from './lib/repo.mjs';
 
 const argv = process.argv, has = (k) => argv.includes(k), arg = (k, d) => { const i = argv.indexOf(k); return i > 0 && argv[i + 1] && !argv[i + 1].startsWith('--') ? argv[i + 1] : d; };
 let fails = 0;
@@ -75,6 +76,9 @@ if (mb) {
     const up = /\bext(?:\[[^\]]+\])?\.([A-Z])\b/.exec(code); if (up) { warn(`${file}:${ln} : ext.${up[1]} : les clés d'une lettre majuscule sont réservées aux alias de save.js`); nw++; }
     ln++;
   }
+  const touched = new Set((has('--all') ? mods.map((m) => m + '.js') : (git('diff', '--name-only', mb, '--', 'www/src').stdout || '').split('\n').map((f) => path.basename(f))).filter(Boolean)), X = new Map();
+  for (const m of mods) for (const [k, g] of extFieldsOf(T[m])) (X.get(k) || X.set(k, new Map()).get(k)).set(m + '.js', g);
+  for (const [k, M] of X) if (new Set([...M.values()].flatMap((g) => [...g])).size > 1 && [...M.keys()].some((f) => touched.has(f))) { warn(`ext.${k} : ${[...M].map(([f, g]) => f + ' ' + [...g].join('/')).join(', ')} : deux genres sous un même nom (l'un plante sur la valeur de l'autre) : renommer l'un`); nw++; }
   if (!nw) ok(has('--all') ? 'tous les modules : aucun commentaire suspect' : `lignes modifiées depuis ${/^[0-9a-f]{40}$/.test(mb) ? mb.slice(0, 7) : mb} : aucun commentaire suspect`);
 }
 

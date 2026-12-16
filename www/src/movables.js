@@ -4,7 +4,9 @@
 // le remet à sa place (haul.js). Ce qui est maçonné, planté, scellé ou en tas ne bouge pas (heft.objInfo().fixed) et reste hors catalogue.
 // Catalogue = les props de settlement.js et settle_sites.js + l'accessoire de façade des échoppes : identifiant stable lieu * 1024 + rang.
 // État sauvegardé : s.w.mv = [[id, x, y, jour, drapeaux, code]] pour les seuls objets hors de leur place (drapeaux : 1 déplacé par le héros ou
-// les siens, 2 gardé là par son maître, 4 vu, 8 porté à bras par r[6] : tote.js). La grille suit (case quittée libérée, case prise solide).
+// les siens, 2 gardé là par son maître, 4 vu, 8 porté à bras par r[6] : tote.js). La grille suit : chez lui, il fermait les cases que son
+// modèle couvre (town_solid.walk, foot.js) : elles se rouvrent quand tous ceux qui les fermaient sont partis ; ailleurs, il ne ferme sa
+// case que s'il n'y laisse plus où tenir debout ou barre un bord (une lanterne déplacée ne barre rien).
 import { getNpc } from './state.js';
 import { SETTLEMENTS, TC, townCell } from './settlement.js';
 import { SITES } from './settle_sites.js';
@@ -17,43 +19,62 @@ import { cartAt } from './caravan.js';
 import { objInfo, invKg, gripOf, effort, strain } from './heft.js';
 import { slopeAt } from './relief.js';
 import { WILD, wildAt, wildById } from './wild_mv.js';
+import { footOf, footDiscs, cellShut } from './foot.js';
 
 const N = {}, OCC = 1 << 20, INT = 1 << 21, COV = 3 << 10, SIDX = 0xff000000, PLACES = [...SETTLEMENTS, ...SITES];
 const K = (x, y) => (((x & 0xffff) << 16) | (y & 0xffff)) >>> 0;
 const ACC = { tavern: 'prop_barrel', smithy: 'forge_anvil', prison: 'prop_barricade', mill: 'prop_cart', black_market: 'prop_crate_02' }; // town_solid / gfx_town
-export const MOVE = Object.freeze({ leash: 24, cap: 48, say: 8, HERO: 1, KEPT: 2, SEEN: 4, HELD: 8 }); // laisse : cases au-delà du rayon du lieu ; objets hors place au plus ; pas avant de dire que ça ne vient pas ; HELD : porté à bras (tote.js)
-const BY = new Map(), HOME = new Map(), OWN = new Set(), PLACE = new Map(PLACES.map((t) => [t.id, t]));
+export const MOVE = Object.freeze({ leash: 24, cap: 48, say: 8, HERO: 1, KEPT: 2, SEEN: 4, HELD: 8, GONE: 16 }); // laisse : cases au-delà du rayon du lieu ; objets hors place au plus ; pas avant de dire que ça ne vient pas ; HELD : porté à bras (tote.js) ; GONE : dans un sac (obj_use.js)
+const BY = new Map(), HOME = new Map(), CELLS = new Map(), PLACE = new Map(PLACES.map((t) => [t.id, t]));
 const sd = (s) => (s.grid ? s.grid.seed : s.seed) >>> 0, look = (s, id) => (id >= WILD.base ? wildById(sd(s), id) : BY.get(id)); // objets du dehors : wild_mv.js
-const ownN = (s, o, hk) => { const c = look(s, o.id); return c && c.own ? c.n : OWN.has(hk) ? HOME.get(hk).length : 0; }; // objets dont la case d'origine ne tient qu'à eux
+// Cases qu'il ferme chez lui (dehors : sa case FC.BLOCK, wild_mv.js) ; stays : la case reste-t-elle fermée sans ceux que gone(id) désigne ?
+function cellsOf(s, o) {
+  const c = look(s, o.id); if (!c) return [];
+  if (c.own) return [K(o.hx, o.hy)];
+  if (c.fx === undefined) return [];
+  let L = CELLS.get(o.id); if (L) return L; L = [];
+  const f = footOf(c.k), r = f ? Math.ceil((Math.hypot(Math.max(-f.x0, f.x1), Math.max(-f.z0, f.z1)) * Math.max(1, c.sx) + 1.5) / 2) : 0;
+  for (let y = c.hy - r; y <= c.hy + r; y++) for (let x = c.hx - r; x <= c.hx + r; x++) {
+    const w = townSolid.who(x, y); if (w && w.includes(o.id) && !w.includes(-1) && townCell(x, y) !== TC.WALL) L.push(K(x, y));
+  }
+  CELLS.set(o.id, L); return L;
+}
+// Posé hors de chez lui en (x, y) : ferme-t-il la case ? Gardant son décalage et son cap d'origine (gfx_heft.spot), oui s'il n'y laisse
+// plus où tenir debout ou s'il en barre un bord (foot.cellShut.close) ; un objet sans emprise mesurée (dehors, meuble bâti) la ferme toujours.
+function blk(s, o, x, y) {
+  const c = look(s, o.id); if (!c || c.own || c.fx === undefined || !footOf(c.k)) return true;
+  return cellShut.close(footDiscs(c.k, x + c.fx - c.hx, y + c.fy - c.hy, c.rot, c.sx), x, y);
+}
+const kx = (k) => (k >>> 16) << 16 >> 16, ky = (k) => (k & 0xffff) << 16 >> 16;
+const stays = (s, o, c, gone) => (look(s, o.id).own ? wildAt(sd(s), kx(c), ky(c)).some((w) => !gone(w.id)) : townSolid.left(kx(c), ky(c), gone));
 const code = (k) => { let h = 7; for (let i = 0; i < k.length; i++) h = (h * 31 + k.charCodeAt(i)) & 0xfff; return h; };
 let built = false;
 function cat() { // catalogue fait au premier usage (pas à l'import : heft.js peut ne pas être prêt dans un cycle d'imports)
   if (built) return; built = true;
   for (const t of PLACES) {
-    const add = (k, x, y, pi) => {
+    const add = (k, x, y, pi, rot = 0, sx = 1) => { // fx, fy, rot, sx : sa vraie place et son cap (gfx_town), pour son emprise (foot.js)
       if (objInfo(k).fixed) return;
-      const o = Object.freeze({ id: t.id * 1024 + pi, k, hx: Math.round(x), hy: Math.round(y), t: t.id, pi, kc: code(k) }), key = K(o.hx, o.hy);
+      const o = Object.freeze({ id: t.id * 1024 + pi, k, hx: Math.round(x), hy: Math.round(y), t: t.id, pi, kc: code(k), fx: x, fy: y, rot, sx }), key = K(o.hx, o.hy);
       BY.set(o.id, o); if (HOME.has(key)) HOME.get(key).push(o); else HOME.set(key, [o]);
     };
-    t.props.forEach((p, i) => add(p.k, p.x, p.y, i));
-    (t.lots || []).forEach((l, i) => { const a = ACC[l.loc || l.shop], fx = Math.sin(l.rot), fy = Math.cos(l.rot); if (a) add(a, l.x + fx * 1.9 + fy * 0.9, l.y + fy * 1.9 - fx * 0.9, t.props.length + i); });
+    if (t.kind !== 'mark') t.props.forEach((p, i) => add(p.k, p.x, p.y, i, p.rot || 0, p.sx || 1)); // points remarquables (settle_marks.js) : pièces géantes, rien ne s'y déplace
+    (t.lots || []).forEach((l, i) => { const a = ACC[l.loc || l.shop], fx = Math.sin(l.rot), fy = Math.cos(l.rot); if (a) add(a, l.x + fx * 1.9 + fy * 0.9, l.y + fy * 1.9 - fx * 0.9, t.props.length + i, l.rot + 0.4); });
   }
-  // Cases dont la solidité ne tient qu'aux objets qui y logent (ni mur, ni maison, ni puits) : elles se libèrent quand tous sont partis.
-  for (const [key, l] of HOME) { const o = l[0]; if (townSolid(o.hx, o.hy) && townSolid.n(o.hx, o.hy) === l.length && townCell(o.hx, o.hy) !== TC.WALL) OWN.add(key); }
 }
 
 function index(s) { // index transitoire des objets hors place, refait après un chargement ; une fiche qui ne colle plus au monde est oubliée
   cat(); const W = worldOf(s), T = transientOf(s), L = W.mv || (W.mv = []);
   if (T.mv && T.mv.src === L) return T.mv;
-  const I = T.mv = { src: L, at: new Map(), by: new Map(), away: new Map(), bump: { id: null, tk: 0, t0: 0, k: 0 }, grab: null };
+  const I = T.mv = { src: L, at: new Map(), by: new Map(), bump: { id: null, tk: 0, t0: 0, k: 0 }, grab: null };
   for (let k = L.length - 1; k >= 0; k--) {
     const r = L[k], o = look(s, r[0]);
     if (!o || o.kc !== r[5]) { L.splice(k, 1); free(s, r[1], r[2]); continue; }
-    const h = K(o.hx, o.hy); I.by.set(o.id, r); I.at.set(K(r[1], r[2]), r); I.away.set(h, (I.away.get(h) | 0) + 1);
+    I.by.set(o.id, r); if (r[4] & MOVE.GONE) { r.pv = -1; continue; } I.at.set(K(r[1], r[2]), r); // dans un sac : nulle part au sol
+    if (!(r[4] & MOVE.HELD) && !blk(s, o, r[1], r[2])) r.pv = -1; // sa case n'a pas été fermée : rien à rouvrir quand il repartira
   }
   return I;
 }
-function free(s, x, y, pv = 0) { const g = s.grid, v = getCell(g, x, y); setCell(g, x, y, ((v & ~(OCC | COV)) | (pv & COV)) >>> 0); setCell.tidy(g, x, y); }
+function free(s, x, y, pv = 0) { if (pv === -1) return; const g = s.grid, v = getCell(g, x, y); setCell(g, x, y, ((v & ~(OCC | COV)) | (pv & COV)) >>> 0); setCell.tidy(g, x, y); } // pv -1 : case jamais fermée
 function fill(s, x, y) { const g = s.grid, v = getCell(g, x, y); setCell(g, x, y, (v | OCC | COV) >>> 0); setCell.tidy(g, x, y); return v; }
 const view = (o, r) => ({ id: o.id, k: o.k, x: r ? r[1] : o.hx, y: r ? r[2] : o.hy, hx: o.hx, hy: o.hy, t: o.t, pi: o.pi, away: !!r, rec: r, st: null });
 const sview = (st, sidx) => ({ id: -sidx, k: st.kind, x: st.x, y: st.y, hx: st.x, hy: st.y, t: -1, pi: -1, away: false, rec: null, st });
@@ -77,7 +98,9 @@ export const kgOf = (s, o) => objInfo(o.k).kg + (o.st && o.st.inv ? invKg(o.st.i
 export function canRest(s, o, x, y, skip) {
   cat();
   const b = occupantAt(s, x, y); if (b >= 0 && !(skip && skip.includes(b))) return 'being';
-  if (!o.st && x === o.hx && y === o.hy && !index(s).at.has(K(x, y))) return ''; // sa place l'attend toujours
+  const I = index(s), a = I.at.get(K(x, y));
+  if (!o.st && x === o.hx && y === o.hy && !a) return ''; // sa place l'attend toujours
+  if (a && a[0] !== o.id) return 'blocked'; // un autre objet déplacé y est déjà (même s'il ne ferme pas la case)
   const v = getCell(s.grid, x, y);
   if (v & (OCC | INT) || ((v & 15) === 4 && !/^boat/.test(o.k)) || cartAt(s, x, y) || ((HOME.has(K(x, y)) || wildAt(sd(s), x, y).length) && objAt(s, x, y))) return 'blocked';
   if (roomAt(x, y)) return 'room';
@@ -94,17 +117,16 @@ export function shift(s, o, x, y, by = -1, far = 0) {
     setCell(g, fx, fy, (v0 & ~(OCC | INT | COV | SIDX)) >>> 0); setCell.tidy(g, fx, fy);
     setCell(g, x, y, ((getCell(g, x, y) & ~(COV | SIDX)) | bits) >>> 0); o.st.x = x; o.st.y = y;
   } else {
-    const hk = K(o.hx, o.hy); let r = I.by.get(o.id);
+    let r = I.by.get(o.id);
     if (r) { I.at.delete(K(fx, fy)); free(s, fx, fy, r.pv); }
-    else { const n = (I.away.get(hk) | 0) + 1, own = ownN(s, o, hk); I.away.set(hk, n); if (own && n === own) free(s, fx, fy); }
+    else { const gone = (i) => i === o.id || I.by.has(i); for (const c of cellsOf(s, o)) if (!stays(s, o, c, gone)) free(s, kx(c), ky(c)); } // il quitte sa place : ce que ses voisins restés ne ferment plus se rouvre
     home = x === o.hx && y === o.hy;
     if (home) {
       if (r) { I.by.delete(o.id); I.src.splice(I.src.indexOf(r), 1); }
-      const n = (I.away.get(hk) | 0) - 1; if (n > 0) I.away.set(hk, n); else I.away.delete(hk);
-      if (ownN(s, o, hk)) fill(s, x, y);
+      { const gone = (i) => I.by.has(i); for (const c of cellsOf(s, o)) if (stays(s, o, c, gone)) fill(s, kx(c), ky(c)); }
     } else {
       if (r) { r[1] = x; r[2] = y; } else { r = [o.id, x, y, s.day, 0, look(s, o.id).kc]; I.src.push(r); I.by.set(o.id, r); }
-      r.pv = fill(s, x, y); r.tk = s.tick; I.at.set(K(x, y), r);
+      r.pv = blk(s, o, x, y) ? fill(s, x, y) : -1; r.tk = s.tick; I.at.set(K(x, y), r);
     }
     o.rec = home ? null : r; o.away = !home;
   }

@@ -42,12 +42,13 @@ export function placeModule(s, idx, kind, x, y, opts = {}) {
   const v = getCell(s.grid, x, y);
   if ((v & FLAG_OCC) && !def.roof) return { ok: false, reason: 'occupied' };
   if ((v & 15) === 4) return { ok: false, reason: 'water' };
-  if (s.structures.length >= 255) return { ok: false, reason: 'cap' };
+  const j = kind === 'campfire' ? s.structures.findIndex((o, k) => o.kind === 'campfire' && o.taken && (getCell(s.grid, o.x, o.y) >>> 24) !== k + 1) : -1; // un feu ramassé cède sa place
+  if (j < 0 && s.structures.length >= 255) return { ok: false, reason: 'cap' };
   const rule = !free && s.buildRule ? s.buildRule(x, y, def) : ''; if (rule) return { ok: false, reason: rule }; // ni sur la route, ni en ville hors de son bien (entropy.js)
   if (!free) e.inv[kind]--;
   const st = { uid: nextItemUid(s), kind, x, y, hp: def.hp, max: def.hp, dt: def.dt, fire: 0, open: false, locked: !!opts.locked, broken: false, owner: idx };
-  s.structures.push(st);
-  const sidx = s.structures.length;
+  if (j >= 0) s.structures[j] = st; else s.structures.push(st);
+  const sidx = j >= 0 ? j + 1 : s.structures.length;
   let nv = v;
   if (def.block) nv = (nv | FLAG_OCC) >>> 0;
   if (def.cover) nv = ((nv & ~(3 << 10)) | (def.cover << 10)) >>> 0;

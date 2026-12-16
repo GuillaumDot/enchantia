@@ -7,7 +7,7 @@ import { getAssetSync } from './asset_manifest.js';
 import { SETTLEMENTS } from './settlement.js';
 import { roomAt } from './interiors.js';
 import { cutLot } from './gfx_town.js';
-import { cartsOf } from './caravan.js'; import { swapCart, stepCart } from './cart_rig.js'; import { seatDriver, seatRiders, releaseDrivers } from './cart_fx.js'; import { cargoTick, docksTick } from './gfx_cargo.js'; import { harnessTick } from './gfx_harness.js';
+import { cartsOf } from './caravan.js'; import { swapCart, stepCart } from './cart_rig.js'; import { seatDriver, seatRiders, releaseDrivers } from './cart_fx.js'; import { cargoTick, docksTick } from './gfx_cargo.js'; import { seatUsers } from './gfx_use.js'; import { harnessTick } from './gfx_harness.js';
 import { eachTrack } from './tracks.js';
 import { eachBlaze, burningAt } from './fire.js';
 import { wearOf, lotKey, ENTROPY } from './entropy.js';
@@ -40,6 +40,7 @@ function carts(ctx, G, s, p, dt) { // chaque image : la charrette suit son cheva
     cargoTick(o, c, dt); // ce qu'elle transporte, sur le plancher (gfx_cargo.js)
   }
   seatRiders(ctx, s, G); // les cavaliers sur leur cheval
+  seatUsers(ctx, s, G); // assis, couchés sur un banc, une caisse, une charrette (gfx_use.js)
   releaseDrivers(G, G.held);
   for (const [id, o] of G.carts) if (!G.seen.has(id)) { ctx.scene.remove(o); G.carts.delete(id); }
   docksTick(ctx, s, p, G, FAR, groundY); // bornes de chargement des relais

@@ -55,8 +55,9 @@ export function memoChoose(s, i, k) {
 }
 // Ce qu'il apprend au héros : la tanière qui ronge le pays d'abord, puis une bête, puis un tour de main (payant hors amis).
 function teachMe(s, i) {
-  const c = denFor(s, i); if (c) { tellDen(s, c); return { text: `${c.line || 'Il y a quelque chose de mauvais dans les parages.'} Je te l'ai marqué sur ta carte.` }; }
-  const b = loreFor(s, i, s.playerIdx, 1)[0]; if (b === undefined) return { text: 'Je t\'ai dit tout ce que je sais.' };
+  const c = denFor(s, i), b = loreFor(s, i, s.playerIdx, 1)[0];
+  if (c && (c.harm > 0 || b === undefined)) { tellDen(s, c); return { text: `${c.line || 'Il y a quelque chose de mauvais dans les parages.'} Je te l'ai marqué sur ta carte.` }; } // ce qui menace d'abord
+  if (b === undefined) return { text: 'Je t\'ai dit tout ce que je sais.' };
   const c2 = fee(s, i, b); if (c2) { s._lk = { i, b }; return { text: `Ça, c'est un secret de métier : ${LORE[b][3]}. ${c2} cuivres, et je te le dis.`, mode: 'lore' }; }
   return { text: give(s, i, b) };
 }

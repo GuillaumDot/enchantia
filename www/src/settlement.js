@@ -7,8 +7,10 @@
 // Havre-Gris, Bois-Joli, Fort Gardebrume), Z4 montagne (Rochefer). style = architecture, shops = échoppes, feat = settle_feat.js.
 import { TC as T0, hf, at, cellAt, disk } from './settle_grid.js';
 import { dressTown } from './settle_dress.js';
-import { layoutSites } from './settle_sites.js';
-import { layoutFeats } from './settle_feat.js';
+import { layoutSites, SITES } from './settle_sites.js';
+import { layoutFeats, townWet } from './settle_feat.js';
+import { fitFences } from './fence_line.js';
+import { useLots } from './town_use.js';
 import { planTown, posterns } from './settle_plan.js';
 import { urbanDress } from './settle_urban.js';
 import { villagePlan } from './settle_village.js';
@@ -102,6 +104,8 @@ layoutFeats(SETTLEMENTS, KIND); // mares, port, vergers, pâtures, chantier de c
 layoutKits(SETTLEMENTS, KIND); // motifs selon le pays : bûcheron, bergerie, chapelle et cimetière, moulin, rucher, donjon (settle_kits.js)
 layRoad.mend(ROADS); // jonctions des sentiers sur les routes : chaussée sans trou, même sur l'eau
 for (const t of SETTLEMENTS) if (t.plan) posterns(t); // sentier qui traverse l'enceinte : poterne (settle_plan.js)
+fitFences([...SETTLEMENTS, ...SITES], townWet); // clôtures et murets ajustés : poteaux sur chaque coin, ouverts où passe un chemin, jamais dans l'eau (fence_line.js)
+useLots(SETTLEMENTS); // aucun bâtiment vide : logis des foyers, et pour les autres grenier, entrepôts, ateliers, granges (town_use.js)
 
 export const LOC_POS = {}; // clé de lieu -> case devant la porte (accessible), lue par data_world LOCATIONS
 for (const t of SETTLEMENTS) {

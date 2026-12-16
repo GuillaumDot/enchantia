@@ -53,14 +53,18 @@ export function passTime(s, mins, o = {}) {
   return { mins: s.day * 1440 + s.minute - t0, woke };
 }
 
-// Dort (héros et les siens) : { mins, woke, state } — state : 'rested' | 'weary' | 'cold' | 'thirst' | 'hunger' | 'pain' | 'dead'.
+// Dort (héros et les siens) : { mins, woke, state } — state : 'rested' | 'weary' | 'cold' | 'thirst' | 'hunger' | 'pain' | 'alert' | 'dead'.
+// Un compagnon veille pendant ce temps (s.handlers.ward : mate_watch.js, branché par sim_core) : il ne dort pas avec les autres,
+// se fait relever, et réveille tout le monde si un hostile approche ('alert').
 export function sleepFor(s, mins) {
-  const r = passTime(s, mins, { asleep: party(s), wake: wakeCause }), n = getNpc(s, s.playerIdx, N);
+  const W = s.handlers && s.handlers.ward, who = party(s);
+  const r = passTime(s, mins, { asleep: W ? W.who(s, who) : who, wake: W ? (st) => wakeCause(st) || W.wake(st) : wakeCause }), n = getNpc(s, s.playerIdx, N);
+  if (W) W.done(s, r);
   r.state = r.woke || (n.fatigue > 60 ? 'weary' : 'rested');
   s.events.push({ t: 'sleep', idx: s.playerIdx, mins: r.mins, tick: s.tick });
   return r;
 }
-const WOKE = { rested: 'reposé', weary: 'encore las', cold: 'transi : le froid t\'a tiré du sommeil', thirst: 'la gorge en feu', hunger: 'le ventre tordu par la faim', pain: 'réveillé par la douleur', dead: '' };
+const WOKE = { rested: 'reposé', weary: 'encore las', alert: 'secoué par celui qui veillait : on a de la visite', cold: 'transi : le froid t\'a tiré du sommeil', thirst: 'la gorge en feu', hunger: 'le ventre tordu par la faim', pain: 'réveillé par la douleur', dead: '' };
 sleepFor.text = (r, hhmm) => (r.state === 'dead' ? 'Tu ne te réveilles pas.' : `Tu te réveilles à ${hhmm}, ${WOKE[r.state]}.`);
 
 // Couché sans rien d'autre à faire : on peut dormir là, à la belle étoile (ou sous le toit, ou près du feu où l'on se trouve).

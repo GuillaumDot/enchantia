@@ -12,6 +12,8 @@ import { getNpc, setNpc, hash2D } from './state.js';
 import { cookMeal } from './crafting.js';
 import { bandageWound } from './wounds.js';
 import { koNow } from './afflict.js';
+import { shiftOf, noteShift, WATCH } from './mate_watch.js'; // tours de garde la nuit
+import { workOf, stepWork } from './camp_work.js'; // cueillette, pêche, remèdes, cercle de garde
 
 const FL = MATH_CAPS.FLAGS, N = {}, T = {};
 export const CAMP = { every: 10, cook: 15, mend: 10, sleep: 40, see: 8, alert: 30, hurt: 0.7, hungry: 150, heal: 12 }; // minutes ; cases ; part de PV
@@ -23,14 +25,15 @@ const armed = (s, i) => { const g = s.ext[i] && s.ext[i].gear; return !!(g && g.
 const hurt = (n) => n.hp < n.maxHp * CAMP.hurt || (n.injuryFlags & 32) !== 0;
 const canCook = (s, i) => { const v = inv(s, i), need = cookMeal.need; return MEALS.find((m) => need[m] && Object.keys(need[m]).every((k) => (v[k] | 0) >= need[m][k])) || null; };
 
-// Qui fait quoi : { i: 'guard' | 'cook' | 'mend' | 'whet' | 'rest' }. night : la nuit ; fire : un feu brûle au camp.
-export function campRoles(s, who, night, fire) {
+// Qui fait quoi : { i: 'guard' | 'cook' | 'mend' | 'forage' | 'fish' | 'brew' | 'ward' | 'whet' | 'rest' }. night : la nuit ; fire : un feu brûle ;
+// t : minutes de veille (depuis 19 h, ou depuis l'arrêt s'il est plus tard : le premier tour revient au meilleur).
+export function campRoles(s, who, night, fire, t) {
   const R = {}; if (!who.length) return R;
-  if (who.length >= 2) { let g = -1, best = -1; for (const i of who) { const v = getNpc(s, i, N).level * 4 + (armed(s, i) ? 8 : 0); if (v > best) { best = v; g = i; } } R[g] = 'guard'; }
+  if (who.length >= 2) { let g = night ? shiftOf(s, who, t) : -1, best = -1; if (g < 0) for (const i of who) { const v = getNpc(s, i, N).level * 4 + (armed(s, i) ? 8 : 0); if (v > best) { best = v; g = i; } } R[g] = 'guard'; } // la nuit : chacun son tour (mate_watch.js)
   const free = who.filter((i) => !R[i]), sick = who.concat(s.playerIdx).find((i) => hurt(getNpc(s, i, N)));
-  const mender = sick !== undefined && free.find((i) => i !== sick && (inv(s, i).bandage | 0) > 0); if (mender !== undefined) R[mender] = 'mend';
+  const mender = sick === undefined ? undefined : free.find((i) => i !== sick && (inv(s, i).bandage | 0) > 0); if (mender !== undefined) R[mender] = 'mend';
   const ck = fire ? free.find((i) => !R[i] && canCook(s, i)) : undefined; if (ck !== undefined) R[ck] = 'cook';
-  for (const i of free) if (!R[i]) R[i] = !night && armed(s, i) && (hash2D(i, s.day | 0, s.seed | 0) >>> 0) % 3 === 0 ? 'whet' : 'rest';
+  for (const i of free) if (!R[i]) R[i] = workOf(s, i, night) || (!night && armed(s, i) && (hash2D(i, s.day | 0, s.seed | 0) >>> 0) % 3 === 0 ? 'whet' : 'rest'); // son métier d'abord (camp_work.js)
   return R;
 }
 
@@ -44,7 +47,7 @@ function watch(s, w, g) { // le guetteur scrute la nuit : un hostile éveillé �
   const n = getNpc(s, g, N);
   for (let i = 0; i < s.npcCount; i++) {
     const o = getNpc(s, i, T); if ((o.bitFlags & (FL.ALIVE | FL.HOSTILE | FL.ASLEEP)) !== (FL.ALIVE | FL.HOSTILE)) continue;
-    if (Math.max(Math.abs(o.gridX - n.gridX), Math.abs(o.gridY - n.gridY)) > CAMP.see) continue;
+    if (Math.max(Math.abs(o.gridX - n.gridX), Math.abs(o.gridY - n.gridY)) > CAMP.see + (w.ward !== undefined ? WATCH.ward : 0)) continue; // le cercle d'un mage porte plus loin
     w.alertAt = s.tick; wake(s, w, 'alert');
     s.events.push({ t: 'wait_alert', idx: g, foe: i, line: (hash2D(g, s.tick, s.seed | 0) >>> 0) % CAMP_LINES.alert.length, tick: s.tick }); return;
   }
@@ -67,12 +70,13 @@ function mend(s, i, who) {
 // Une minute de camp (npc_wait.stepWaiting) : w = s.wt.wait, who = ceux qui suivent, à portée, éveillés ou dormant au camp.
 export function stepCamp(s, w, who, night, fire) {
   if (!w.slept) w.slept = {};
-  if (!w.role || w.m % CAMP.every === 0 || w.rf !== fire) { w.role = campRoles(s, who, night, fire); w.rf = fire; } // revus quand le feu prend
+  if (!w.role || w.m % CAMP.every === 0 || w.rf !== fire) { w.role = campRoles(s, who, night, fire, Math.min(shiftOf.since(s.minute), w.m | 0)); w.rf = fire; let g = -1; for (const k in w.role) if (w.role[k] === 'guard') g = +k; noteShift(s, w, night ? g : -1); } // revus quand le feu prend ; la relève
   for (const i of who) {
     const r = w.role[i], n = getNpc(s, i, N);
     if (r === 'guard') { if (n.bitFlags & FL.ASLEEP && !koNow(s, i)) setNpc(s, i, { bitFlags: n.bitFlags & ~FL.ASLEEP }); if (night && s.tick - (w.alertAt || -1e9) > CAMP.alert * 10) watch(s, w, i); }
     else if (r === 'cook' && w.m % CAMP.cook === 0) cook(s, w, i, who);
     else if (r === 'mend' && w.m % CAMP.mend === 0) mend(s, i, who);
+    else if (r === 'forage' || r === 'fish' || r === 'brew' || r === 'ward') stepWork(s, w, i, r);
     else if (r === 'rest' && night && w.m >= CAMP.sleep && s.tick - (w.alertAt || -1e9) > CAMP.alert * 10 && !(n.bitFlags & FL.ASLEEP) && !koNow(s, i)) { setNpc(s, i, { bitFlags: n.bitFlags | FL.ASLEEP }); w.slept[i] = 1; }
   }
 }

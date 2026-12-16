@@ -67,7 +67,7 @@ function update(dt, mesh) {
   if (R.far > 0.5) { if (R.lods[want]) switchLod(mesh, R, want); else if (!R.loading) loadLod(mesh, R, want); }
   const L = R.lods[R.cur];
   flowStep(F, L, u, dt, mesh); R.fu = F.fu; R.lo = F.lo; R.strideK = F.strideK; R.busy = F.busy;
-  injure(L, u.injury | 0); L.mixer.update(dt); if (ANIM_HOOKS.rigFirst) ANIM_HOOKS.rigFirst(R, L); collapse(L); if (ANIM_HOOKS.clearPre) ANIM_HOOKS.clearPre(R, L); if (ANIM_HOOKS.climbPre) ANIM_HOOKS.climbPre(R, L); if (ANIM_HOOKS.feetPre) ANIM_HOOKS.feetPre(R, L); if (ANIM_HOOKS.rigPre) ANIM_HOOKS.rigPre(R, L); // retouches de l'image d'avant défaites, dans l'ordre inverse (anim_inert.js, anim_touch.js)
+  injure(L, u.injury | 0); L.mixer.update(dt); if (ANIM_HOOKS.lookPre) ANIM_HOOKS.lookPre(R, L); if (ANIM_HOOKS.rigFirst) ANIM_HOOKS.rigFirst(R, L); collapse(L); if (ANIM_HOOKS.clearPre) ANIM_HOOKS.clearPre(R, L); if (ANIM_HOOKS.climbPre) ANIM_HOOKS.climbPre(R, L); if (ANIM_HOOKS.feetPre) ANIM_HOOKS.feetPre(R, L); if (ANIM_HOOKS.rigPre) ANIM_HOOKS.rigPre(R, L); // retouches de l'image d'avant défaites, dans l'ordre inverse : regard (npc_life.js, posé le dernier), puis anim_inert.js, anim_touch.js
   if (u.lodNear !== false) { postPose(R, L, u, dt); if (ANIM_HOOKS.rigPost) ANIM_HOOKS.rigPost(R, L, u, dt, mesh); if (ANIM_HOOKS.feetPost) ANIM_HOOKS.feetPost(R, L, u, dt, mesh); if (ANIM_HOOKS.climbPost) ANIM_HOOKS.climbPost(R, L, u, dt, mesh); if (ANIM_HOOKS.clearPost) ANIM_HOOKS.clearPost(R, L, u, dt, mesh); } capeSway(R, L, u, dt); // pieds sur le sol réel : foot_plant.js ; mains et pieds sur les prises : climb_ik.js ; rien ne traverse le décor : body_clear.js
   if (ANIM_HOOKS.rigLast) ANIM_HOOKS.rigLast(R, L, u, dt, mesh); // rattrapage des sauts de pose et élan, en dernier
 }

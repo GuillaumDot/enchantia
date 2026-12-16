@@ -10,6 +10,7 @@ import { getCell } from './grid.js';
 import { sampleBiome, treeSpecies } from './biome.js';
 import { featAt, FEAT } from './biome_feat.js';
 import { SETTLEMENTS, TC, townCell } from './settlement.js';
+import { fenceAt } from './fence_line.js';
 import { SITES } from './settle_sites.js';
 import { townSolid } from './town_solid.js';
 import { roomAt } from './interiors.js';
@@ -69,8 +70,8 @@ function propAt(x, y) { // mobilier de bourg : clôture, tonneau, étal, puits�
   for (const t of ALL) {
     if (Math.hypot(x - t.x, y - t.y) > (t.r || 8) + 16) continue;
     for (const p of t.props) { const d = Math.hypot(p.x - x, p.y - y); if (d < bd) { bd = d; key = p.k; } }
-    for (const f of t.farms || []) for (const q of f.fence || []) if (Math.round(q[0]) === x && Math.round(q[1]) === y) key = 'fence';
   }
+  const fz = fenceAt(x, y); if (fz) key = fz.k === 'stone' ? 'ruin_wall' : 'fence'; // clôture ou muret tracé (fence_line.js)
   let h = 1.2; for (const [re, v] of PROP) if (re.test(key)) { h = v; break; }
   return mk('prop', h, h > 1.6 ? 1 : 0.7, 1, 0, false);
 }

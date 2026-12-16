@@ -19,7 +19,7 @@ const FR = { ore_iron: 'Minerai de fer', ore_coal: 'Charbon', ingot_iron: 'Lingo
 const EFFECT_FR = { antiseptic: 'Antiseptique', poison: 'Poison', clot: 'Coagulant', sleep: 'Somnifère', warm: 'Réchauffant', fire_oil: 'Huile de feu' };
 const MAT_ORDER = ['wood', 'bronze', 'iron', 'steel', 'silver', 'starsteel'];
 // où trouver un ingrédient manquant (indice court affiché sous l'ingrédient)
-const WHERE = [[/^log$/, 'Abattre un arbre (hache)'], [/^plank$/, 'Bûches à l\'établi à bois'], [/^stone$/, 'Casser une roche (pioche)'], [/^ore_/, 'Miner un filon (pioche)'],
+const WHERE = [[/^log$/, 'Abattre un arbre (hache)'], [/^(twig|branch)$/, 'Bois mort au pied des arbres (à la main)'], [/^plank$/, 'Bûches à l\'établi à bois'], [/^stone$/, 'Casser une roche (pioche)'], [/^ore_/, 'Miner un filon (pioche)'],
   [/^ingot_(iron|steel)$/, 'Fondre du minerai à la forge'], [/^ingot_/, 'Marchand ou butin'], [/^(leather|hide|pelt|meat|feather|fat)$/, 'Chasser un animal'],
   [/^(wheat|barley|turnip|flax|hops|grape)$/, 'Cultiver ou acheter'], [/^(milk|wool|honey|egg)$/, 'Élevage ou marché'], [/^fish$/, 'Pêcher (canne)'], [/^reed$/, 'Cueillir au bord de l\'eau'],
   [/^(sage|nightshade|yarrow|mandrake|moss|ember_root)$/, 'Cueillir dans la nature'], [/^(water|spirit|oil|salt)$/, 'Marchand ou taverne']];
@@ -42,7 +42,7 @@ function build() { // catalogue figé, construit une fois (les matrices sont con
       vars: keys.map((k) => v(k, craftGear.cost(k), (s, i) => craftGear(s, i, k), { tag: itemInfo(k).label.split(' de ').pop(), mat: itemInfo(k).mat })) });
   }
   const CAT = { arrow: 'ammo', bolt: 'ammo', bandage: 'care', tourniquet: 'care', peg: 'care', hook: 'care', articulated: 'care',
-    hatchet: 'tool', pickaxe: 'tool', sickle: 'tool', rod: 'tool', ingot_iron: 'material', ingot_steel: 'material', plank: 'material', stone_block: 'material',
+    hatchet: 'tool', pickaxe: 'tool', torch: 'tool', campfire: 'tool', sickle: 'tool', rod: 'tool', ingot_iron: 'material', ingot_steel: 'material', plank: 'material', stone_block: 'material',
     snare: 'trap', bear_trap: 'trap', spike_pit: 'trap', tripwire_bell: 'trap', oil_slick: 'trap', deadfall: 'trap' };
   for (const k in RECIPES) {
     const r = RECIPES[k], cat = CAT[k] || 'build', n = r.out === 'arrow' || r.out === 'bolt' ? 10 : 1;

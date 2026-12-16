@@ -13,10 +13,11 @@ import { beastKind } from './herd.js';
 import { townOf, townWage } from './economy.js';
 import { townPlight } from './causes.js';
 import { frozen } from './climate.js';
-import { wearOf, addWear, ENTROPY } from './entropy.js';
+import { addWear } from './entropy.js';
 import { CROWN, alive, crownPay, chronicle } from './crown.js';
 import { tradeOf } from './livelihood.js';
 import { expose } from './unrest.js';
+import { selfNeeds } from './need_self.js';
 
 const FL = MATH_CAPS.FLAGS, N = {}, K = {}, TOWNS = SETTLEMENTS.filter((t) => t.r > 0), SRC = [];
 export const NEED = Object.freeze({ band: 45, pack: 32, bounty: 22, wolf: 14, food: 4, wood: 4, ore: 3, plank: 4, spy: 40, agent: 60 });
@@ -53,15 +54,10 @@ function detect(s, T, sc, R) {
     say: `Une meute rôde ${dirOf(T, pack.x, pack.y)} du bourg et vient jusqu'aux bêtes. Abats-en ${n}, la caisse du bourg te paiera.${why('pack')}` }); }
   if (t.want >= 1) add('food', first(b, 'innkeeper', 'merchant', 'miller'), { kind: 'fetch', key: 'meat', n: NEED.food, rw: Math.round(NEED.food * 5 * (1 + t.want * 0.2)), pay: 'town', ti: 'Disette',
     say: `Les greniers ${of(T)} sont presque vides et le marché n'a plus rien à vendre. Rapporte ${NEED.food} viandes : la caisse du bourg te les paiera.` });
-  if (frozen(s) && t.g[5] < t.pop / 2) add('wood', first(b, 'home', 'peasant', 'priest'), { kind: 'fetch', key: 'plank', n: NEED.wood, rw: NEED.wood * 4, pay: 'town', ti: 'Du bois pour l\'hiver',
-    say: `Le gel mord et les foyers ${of(T)} n'ont plus de bois. Rapporte ${NEED.wood} planches à brûler, le bourg te paiera.` });
+  if (frozen(s) && t.g[5] < t.pop / 2) add('wood', first(b, 'home', 'peasant', 'priest'), { kind: 'fetch', key: 'branch', n: NEED.wood, rw: NEED.wood * 3, pay: 'town', ti: 'Du bois pour l\'hiver',
+    say: `Le gel mord et les foyers ${of(T)} n'ont plus de bois. Ramasse ${NEED.wood} branches mortes au pied des arbres, le bourg te les paiera.` });
   if (b.smith && t.g[7] < 2 && t.g[8] < 1) add('ore', b.smith[0], { kind: 'fetch', key: 'ore_', n: NEED.ore, rw: NEED.ore * 9, pay: 'giver', ti: 'La forge froide',
     say: `Ma forge est froide : plus un gramme de minerai au bourg. Ramène-m'en ${NEED.ore}, je te paie de ma bourse.` });
-  if (t.g[6] < 0.5) for (const k of ['home', 'peasant', 'fisher']) for (const i of b[k] || []) {
-    const e = s.ext[i], key = e.house ? e.house[0] * 4096 + e.house[1] : 0, w = key ? wearOf(s, key) : 0;
-    if (w >= ENTROPY.shabby && w < ENTROPY.ruin && !out.some((x) => x.k === 'ruin')) add('ruin', i, { kind: 'fetch', key: 'plank', n: NEED.plank, rw: NEED.plank * 5, pay: 'giver', lot: key, ti: 'Le toit qui fuit',
-      say: `Ma maison tombe en morceaux et il n'y a plus une planche au bourg. Apporte-m'en ${NEED.plank}, je te paierai ce que je peux.` });
-  }
   const u = R && R.ur[id], cap = first(b, 'captain');
   if (u && u[1] && u[2] === 1 && alive(s, u[3]) && cap >= 0) { const w = s.ext[u[3]].work || [T.x, T.y];
     add('plot', cap, { kind: 'visit', key: 'plot', n: 1, rw: NEED.spy, pay: 'crown', x: w[0], y: w[1], place: 'l\'étal du meneur', tg: u[3], ti: 'Les murmures de la guilde',
@@ -79,6 +75,7 @@ export function needsOf(s, town) {
   if (!wt.nd || wt.nd.d !== s.day) {
     const sc = scan(s), R = s.w && s.w.rk, list = [];
     for (const T of TOWNS) list.push(...detect(s, T, sc, R));
+    list.push(...selfNeeds(s, sc)); // maison qui prend l'eau, sans-toit, malade, roue de fortune : ce que l'habitant ne peut se procurer seul (need_self.js)
     for (const fn of SRC) for (const d of fn(s) || []) if (d && d.id && alive(s, d.giver)) list.push(d);
     wt.nd = { d: s.day, list };
   }
@@ -101,6 +98,7 @@ export function needOffer(s, i) {
     w: d.id, pay: d.pay, town: d.town, say: d.say, ti: d.ti };
   if (d.kind === 'visit') Object.assign(q, { x: d.x, y: d.y, r: 3, place: d.place, tg: d.tg });
   if (d.lot) q.lot = d.lot;
+  if (d.use) Object.assign(q, { use: d.use, tg: d.tg }); // à quoi ça va servir, et pour qui (need_use.js)
   return q;
 }
 
@@ -111,8 +109,8 @@ export function questPay(s, q, i) {
   else if (q.pay === 'town') paid = townWage(s, q.town, want);
   if (paid < want && alive(s, i)) { const g = getNpc(s, i, K), more = Math.max(0, Math.min(g.copper, want - paid)); setNpc(s, i, { copper: g.copper - more }); paid += more; }
   const [k] = (q.w || '').split(':');
-  // vivres, bois, minerai remis : ils rejoignent les réserves du bourg par quests.turnInQuest -> outfit.takeIn (une seule entrée)
-  if (k === 'ruin' && q.lot) addWear(s, q.lot, -45);
+  // vivres, bois, minerai remis : ils rejoignent les réserves du bourg par quests.turnInQuest -> outfit.takeIn ; le reste sert au commanditaire (need_use)
+  if (k === 'ruin' && q.lot) addWear(s, q.lot, -45); // anciennes sauvegardes
   if (k === 'plot' && R && alive(s, q.tg)) { const u = R.ur[q.town], g = getNpc(s, q.tg, K), fine = g.copper >> 1; setNpc(s, q.tg, { copper: g.copper - fine }); R.c += fine; s.ext[q.tg].jl = s.day + 3; if (u) { u[1] = 0; u[2] = 0; u[0] = Math.max(0, u[0] - 15); } chronicle(s, R, 'plot_bared', q.town); }
   if (k === 'spy' && R) expose(s, R, q.tg);
   if (s.wt && s.wt.nd) s.wt.nd.d = -1; // les besoins se relisent

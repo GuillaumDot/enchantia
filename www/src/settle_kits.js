@@ -13,6 +13,7 @@ import { TC, hf, put, at, disk, freeRect, fillRect } from './settle_grid.js';
 import { around, probe } from './settle_land.js';
 import { LAND } from './land.js';
 import { layoutFeats } from './settle_feat.js';
+import { fenceRun } from './fence_line.js';
 
 const TAU = Math.PI * 2, O = {}, H = layoutFeats.h;
 const face = (dx, dy) => Math.atan2(dx, dy); // rot d'un bâtiment ou d'un décor dont la façade regarde vers (dx, dy)
@@ -58,8 +59,8 @@ function herd(t, s) { // élevage : l'enclos (7 x 6, barrière côté bourg) re�
   }
   if (v === 1 && work(t, 'bldg_stable', s.x + nx * sd * 6.4, s.y + ny * sd * 6.4, face(-nx * sd, -ny * sd), 0.66, 'herd')) { // étable sur le flanc, basse-cour devant elle
     const cx = s.x + nx * sd * 6.4 - s.dx * 3.4, cy = s.y + ny * sd * 6.4 - s.dy * 3.4;
-    for (const u of [-1, 1]) P(t, 'fence_wood', cx + nx * u * 1.5, cy + ny * u * 1.5, face(-s.dx, -s.dy) + Math.PI / 2, 1.9);
-    P(t, 'fence_wood', cx - s.dx * 1.4, cy - s.dy * 1.4, face(-s.dx, -s.dy), 1.9); P(t, 'prop_crate', cx, cy, s.a + 0.5); return 'étable';
+    const Q = (v, u) => [cx + s.dx * v + nx * u, cy + s.dy * v + ny * u]; fenceRun(t, [Q(1, -1.5), Q(-1.4, -1.5), Q(-1.4, 1.5), Q(1, 1.5)]); // basse-cour ouverte sur l'étable
+    P(t, 'prop_crate', cx, cy, s.a + 0.5); return 'étable';
   }
   const o = around(s.x, s.y, 5, 12, O, 2, 12), wx = Math.round(s.x - nx * sd * 6.5), wy = Math.round(s.y - ny * sd * 6.5);
   if (o.wet / o.n < 0.05 && freeRect(wx, wy, 2) && H.dry(wx, wy)) { disk(wx, wy, 2.6, TC.TOWN); H.water({ x: wx, y: wy }, 1.4, t.id + 5); t.flats.push([wx, wy, 4, 2]); return 'abreuvoir'; } // l'eau est loin : on la creuse
@@ -70,7 +71,7 @@ function grave(t, k, wall, a0) { // cimetière au sec sur une hauteur, tourné v
   const big = !!k.plan, vil = t.kind === 'village', R = big ? 4 : 3, s = H.spot(t, R, a0, t.r + (wall ? 9 : 5), 'high'); if (!s) return null;
   const b = probe(s.x, s.y).b, sad = b === LAND.MARSH || b === LAND.BOG || b === LAND.HEATH, nx = -s.dy, ny = s.dx, home = face(-s.dx, -s.dy);
   disk(s.x, s.y, R + 1.6, TC.TOWN); H.link(t, s, R + 0.5, wall);
-  H.fence(t, s, R * 2, R * 2, 1, big || vil ? 'ruin_wall_01' : 'fence_wood', big || vil ? 1.75 : 1.9);
+  H.fence(t, s, R * 2, R * 2, 1, big || vil ? 'stone' : 'wood'); // vieux muret de pierre ou enclos de bois, entrée côté bourg
   for (let v = -R + 1.2, j = 0; v <= R - 2.2; v += 1.7, j++) for (let u = -R + 1; u <= R - 1; u += 1.5) { // rangs de tombes, allée au milieu
     if (Math.abs(u) < 0.8 || hf(t.id * 7 + j, Math.round(u * 10), 0x43) < 0.18) continue;
     P(t, 'tombstone_01', s.x + s.dx * v + nx * u, s.y + s.dy * v + ny * u, home + (hf(j, Math.round(u * 10), t.id) - 0.5) * 0.5);

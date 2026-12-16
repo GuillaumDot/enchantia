@@ -1,5 +1,5 @@
 // www/src/lore.js — Le savoir vrai (pur, 0 DOM/Three/aléa). Ce qu'un habitant sait lui vient de son métier, de son âge et de ce qu'il a
-// vécu (souvenirs : la bête qu'il a tuée, celle qui l'a mordu) ; ce qu'il a appris en parlant reste dans ext.lo (un bit par savoir).
+// vécu (souvenirs : la bête qu'il a tuée, celle qui l'a mordu) ; ce qu'il a appris en parlant reste dans ext.lr (un bit par savoir ; ext.lo est l'huile de la lanterne, light.js).
 // Un savoir sert vraiment : contre la bête qu'on connaît le coup porte mieux (héros et habitants, même règle), un tour de main fait
 // gagner de la pratique (knack.js), et l'on sait où gîte la meute qui ronge le bourg (registre des causes, repère sur la carte).
 import { MATH_CAPS } from './data_world.js';
@@ -14,7 +14,7 @@ import { SPECIES, MKEY } from './memo.js';
 import { qid } from './asks.js';
 
 const FL = MATH_CAPS.FLAGS, N = {}, B = {};
-// [clé, ce qu'il dit, famille de knack (tour de main) ou '' (bête), effet lisible]. L'ordre est celui des bits d'ext.lo : ne jamais réordonner.
+// [clé, ce qu'il dit, famille de knack (tour de main) ou '' (bête), effet lisible]. L'ordre est celui des bits d'ext.lr : ne jamais réordonner.
 export const LORE = Object.freeze([
   ['wolf', 'Le loup chasse en meute et tâte d\'abord. Frappe celui qui mène : les autres hésitent.', '', 'loup'],
   ['boar', 'Le sanglier charge tout droit. Un pas de côté au dernier moment, et son flanc est à toi.', '', 'sanglier'],
@@ -39,6 +39,7 @@ const BY_TRADE = { hunter: M('wolf', 'boar', 'stag', 'trap'), scout: M('wolf', '
   peasant: M('boar'), smith: M('forge'), miner: M('ore'), logger: M('wood', 'bear'), fisher: M('fish'), herbalist: M('herbs', 'brew'), priest: M('herbs'),
   innkeeper: M('cook', 'haggle'), merchant: M('haggle'), groom: M('tame'), miller: M('cook'), mage: M('wyrm', 'brew'), beggar: M('haggle') };
 const BEASTS = M('wolf', 'boar', 'bear', 'stag', 'bandit');
+const DEN = new Set(['pack', 'bear', 'apex', 'band']); // ce qui gîte et menace (registre des causes) ; la harde, seuls chasseurs et éclaireurs en parlent
 
 // Ce que i sait de naissance et de métier (sans ce qu'il a appris) : caché pour la journée (s._lo, jamais sauvegardé).
 function innate(s, i) {
@@ -54,7 +55,7 @@ function innate(s, i) {
   C.m.set(i, v); return v;
 }
 // Tous les savoirs de i (bits).
-export const loreOf = (s, i) => (i >= 0 && i < s.npcCount ? innate(s, i) | ((s.ext[i] && s.ext[i].lo) | 0) : 0);
+export const loreOf = (s, i) => (i >= 0 && i < s.npcCount ? innate(s, i) | ((s.ext[i] && s.ext[i].lr) | 0) : 0);
 export const knows = (s, i, key) => !!((loreOf(s, i) >>> (typeof key === 'number' ? key : LKEY[key])) & 1);
 // Genre de l'être j pour le savoir : bit de son espèce (bête) ou 'bandit' (brigand), sinon −1.
 export function kindBit(s, j) {
@@ -66,7 +67,7 @@ export function kindBit(s, j) {
 // i apprend le savoir b (de qui : -1 si de lui-même). Un tour de main fait gagner de la pratique tout de suite. Rend true si c'est neuf.
 export function learnLore(s, i, b, from = -1) {
   if (!(i >= 0 && i < s.npcCount) || b < 0 || b >= LORE.length || knows(s, i, b)) return false;
-  const e = s.ext[i] || (s.ext[i] = {}); e.lo = (e.lo | 0) | (1 << b);
+  const e = s.ext[i] || (s.ext[i] = {}); e.lr = (e.lr | 0) | (1 << b);
   if (LORE[b][2]) knackUse(s, i, LORE[b][2], LORE_FX.pts); // hors suiveurs et héros, knackUse ne garde rien : le savoir reste, à transmettre
   s.events.push({ t: 'lore', idx: i, b, by: from, tick: s.tick });
   return true;
@@ -93,13 +94,14 @@ export function denFor(s, i) {
   if (!local && r !== 'hunter' && r !== 'scout') return null;
   for (const c of near(s, n.gridX, n.gridY)) {
     if ((s.pins || []).some((p) => Math.abs(p.x - c.x) + Math.abs(p.y - c.y) <= 4)) continue;
+    if (!DEN.has(c.kind) && !(c.kind === 'herd' && (r === 'hunter' || r === 'scout'))) continue; // pas un camp de chasseurs, pas un ermite
     if (!(c.harm > 0 || r === 'hunter' || r === 'scout' || r === 'guard')) continue; // un repaire tranquille, seuls ceux qui battent la campagne le connaissent
     return c;
   }
   return null;
 }
 // Le héros (ou who) reçoit le repère : marqué sur sa carte.
-export function tellDen(s, c) { return addMapPin(s, c.x, c.y, 1, (c.kind === 'band' ? 'Repaire' : 'Tanière') + (c.sp && LKEY[c.sp] !== undefined ? ' : ' + LORE[LKEY[c.sp]][3] : '')).ok; }
+export function tellDen(s, c) { return addMapPin(s, c.x, c.y, c.kind === 'herd' ? 0 : 1, (c.kind === 'band' ? 'Repaire' : c.kind === 'herd' ? 'Harde' : 'Tanière') + (c.sp && LKEY[c.sp] !== undefined ? ' : ' + LORE[LKEY[c.sp]][3] : '')).ok; }
 
 // Combat : contre la bête (ou le brigand) qu'il connaît, le coup porte mieux ; contre qui le connaît lui, moins bien (mastery.duelMods).
 export function loreDuel(s, a, t, res) {

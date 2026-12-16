@@ -19,6 +19,7 @@ import { takenBy, npcDrop, npcQuestLine, claim, unclaim } from './npc_quests.js'
 import { loadMindLinks } from './mind_links.js';
 import { stockShop } from './economy.js';
 import { setCell } from './grid.js';
+import { useLine } from './need_use.js';
 
 const FL = MATH_CAPS.FLAGS, N = {}, G = {};
 export const MIND = Object.freeze({ think: 30, life: 1080, hops: 4 });
@@ -120,6 +121,7 @@ export function mindLine(s, i) {
   const m = s.mind && s.mind[i]; if (!m) return '';
   if (m.k === 'quest') { if (m.q) return npcQuestLine(s, m.q); const g = m.j >= 0 ? getNpc(s, m.j, G) : null; return g ? `${nameOf(g, s.ext[m.j])} a besoin d'un coup de main : je vais le voir.` : ''; }
   if (m.k === 'nurse') { const j = m.S[0].to; return `Je vais au chevet de ${nameOf(getNpc(s, j, G), s.ext[j])}.`; }
+  if (m.k === 'use') return useLine(s, i); // réparer sa maison, se loger, soigner (need_use.js)
   return LINE[m.k] || '';
 }
 // Plan en cours de i (lecture pour les tests et l'interface), ou null.

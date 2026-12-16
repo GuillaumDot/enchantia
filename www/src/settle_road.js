@@ -1,9 +1,10 @@
 // www/src/settle_road.js — Routes entre les bourgs (pur : settle_grid.js + settle_land.js). Sinueuses (déplacement du point
 // milieu, 4 niveaux), elles partent des portes et lisent le pays : entre plusieurs tracés possibles, la route prend celui qui
-// longe les lacs au lieu de les couper et franchit les rivières au plus court (là, gfx_bridge pose un pont). Chaussée sans trou
+// longe les lacs au lieu de les couper et franchit les rivières au plus étroit, tout droit (settle_ford.js ; gfx_bridge y pose un pont). Chaussée sans trou
 // ni pincement en diagonale, accotements dégagés. Sortie : ROADS.push({ a, b, pts, cells, wide }).
 import { TC, hf, put, at, cellKey as K } from './settle_grid.js';
-import { wetAt } from './settle_land.js';
+import { fordCost, fordPts, fordRoute } from './settle_ford.js';
+import { probe } from './settle_land.js';
 
 const ang = (a, b) => Math.atan2(b.y - a.y, b.x - a.x);
 function trace(a, b, p0, p1, v) { // ligne brisée du tracé n° v
@@ -18,10 +19,9 @@ function trace(a, b, p0, p1, v) { // ligne brisée du tracé n° v
   }
   return pts;
 }
-function wetCost(pts) { // cases d'eau sous le tracé (une rivière coûte peu, un lac beaucoup) + longueur
-  let w = 0, len = 0;
-  for (let i = 1; i < pts.length; i++) { const p = pts[i - 1], q = pts[i], l = Math.hypot(q[0] - p[0], q[1] - p[1]); len += l; for (let u = 0; u < l; u += 1.5) if (wetAt(p[0] + (q[0] - p[0]) * u / l, p[1] + (q[1] - p[1]) * u / l)) w++; }
-  wetCost.w = w; return w * 4 + len * 0.15;
+function wetCost(pts) { // eau sous le tracé (une rivière coûte peu, un lac beaucoup : settle_ford.fordCost) + longueur
+  let len = 0; for (let i = 1; i < pts.length; i++) len += Math.hypot(pts[i][0] - pts[i - 1][0], pts[i][1] - pts[i - 1][1]);
+  const w = fordCost(pts); wetCost.w = w; return w + len * 0.15;
 }
 const rd = (x, y) => at(x, y) >= TC.ROAD, free = (x, y) => at(x, y) < TC.TOWN || at(x, y) === TC.FARM;
 function mend(out) { // chaussée sans trou ni pincement en diagonale : un pont se traverse d'une rive à l'autre
@@ -37,6 +37,12 @@ export function layRoad(ROADS, a, b, wide) { // départ / arrivée aux portes de
   const ga = gate(a, b), gb = gate(b, a), p0 = [ga.x, ga.y], p1 = [gb.x, gb.y];
   let pts = null, bc = 1e9;
   for (let v = 0, bw = 99; v < (bw > 7 ? 12 : 5); v++) { const q = trace(a, b, p0, p1, v), c = wetCost(q); if (c < bc - 0.01) { bc = c; pts = q; bw = wetCost.w; } } // un lac en travers : des détours plus larges sont essayés
+  if (fordCost.long(pts) > 6) { // une grande eau en travers malgré tout : la route en fait le tour (plus court chemin sur le pays)
+    const q = fordRoute(p0, p1, (x, y, px, py) => { const c = probe(x, y), t = at(x, y), own = Math.hypot(x - a.x, y - a.y) < (a.r | 0) + 3 || Math.hypot(x - b.x, y - b.y) < (b.r | 0) + 3;
+      return (t >= TC.TOWN && t !== TC.FARM && t < TC.ROAD && !own ? 40 : 1) + (c.wet === 2 ? 60 : c.wet === 1 ? 6 : c.wet === 3 ? 2 : 0) + Math.abs(c.e - probe(px, py).e) * 60 + (c.sea ? 1e9 : 0); });
+    if (q && wetCost(q) < bc) pts = q;
+  }
+  pts = fordPts(pts, (x, y) => at(x, y) < TC.TOWN || at(x, y) === TC.FARM || at(x, y) >= TC.ROAD); // ponts droits au plus étroit du lit
   const out = [], seen = new Set();
   for (let i = 1; i < pts.length; i++) {
     const p = pts[i - 1], q = pts[i], l = Math.hypot(q[0] - p[0], q[1] - p[1]);

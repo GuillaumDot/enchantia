@@ -1,0 +1,40 @@
+// www/src/mate_fx.js — Ce que disent et regardent les compagnons, à l'écran (rendu ; appelé par anim_sim.feedSimAnim). La bulle
+// au-dessus de la tête (npc_barks.showBark), les yeux et le buste vers ce qu'ils montrent (body_focus.holdLook), le doigt tendu
+// vers le danger, le gibier, la ruine ; la réponse de l'autre un peu plus tard quand ils causent ; et, au retour d'un verrouillage,
+// un mot en bas de l'écran : le camp a été monté. Les phrases viennent du cœur (mate_lines.js) : rien n'est inventé ici.
+import { MATH_CAPS } from './data_world.js';
+import { faceToward } from './loco.js';
+import { showBark } from './npc_barks.js';
+import { holdLook } from './body_focus.js';
+
+const CM = MATH_CAPS.CELL_M;
+const POINT = /^(beast|bandit|game|ground|ruin|town)$/, WARN = /^(beast|bandit)$/;
+const meshOf = (app, i) => (typeof i === 'number' && i >= 0 ? app.ctx.entityMeshes.get(i + 1) : null);
+
+function say(app, m, text, hot) { const L = app.ctx.npcLife; if (L && L.b && m && m.visible && text) { showBark(L.b, m, text, !!hot); m.userData.talkT = 2.4; } }
+
+function look(m, x, z, sec, pri) { if (m) holdLook(m, { x, z, sec, pri, face: true }); }
+
+function toast(app, text) {
+  const t = app.hud && app.hud.toast; if (!t) return;
+  t.textContent = text; t.classList.add('on'); clearTimeout(t._life); t._life = setTimeout(() => t.classList.remove('on'), 5000); // même minuterie que life_fx.lifeToast : le retour au jeu se lit sans hâte
+}
+
+// Un événement des compagnons (feedMateFx.reads).
+export function feedMateFx(app, e) {
+  const s = app.state, m = meshOf(app, e.idx), R = m && m.userData.rig, hero = meshOf(app, s.playerIdx);
+  if (!m) return;
+  if (e.t === 'mate_say' || e.t === 'mate_go') {
+    const to = e.to !== undefined && e.to >= 0 ? meshOf(app, e.to) : e.t === 'mate_say' ? hero : null, go = () => { say(app, m, e.text); if (to && R && R.flow && !R.flow.stance) faceToward(m, to.position.x, to.position.z); };
+    if (e.late > 0) setTimeout(go, e.late * 1000); else go(); return;
+  }
+  if (e.t === 'mate_eye') {
+    say(app, m, e.text, WARN.test(e.k));
+    if (e.x !== undefined) { look(m, e.x * CM, e.y * CM, 2.4, WARN.test(e.k) ? 3 : 1); if (POINT.test(e.k) && R && R.has && R.has('point') && !(R.flow && R.flow.stance)) R.play(m, 'point'); }
+    else if (hero) look(m, hero.position.x, hero.position.z, 2, 1);
+    return;
+  }
+  if (e.t === 'camp_set') { say(app, m, e.text); if (hero && R && R.flow && !R.flow.stance) faceToward(m, hero.position.x, hero.position.z); if (e.why === 'resume') toast(app, 'Pendant ton absence, les tiens ont monté le camp.'); return; }
+  if (e.t === 'camp_shift') { say(app, m, e.text); const o = meshOf(app, e.to); if (o) { look(m, o.position.x, o.position.z, 2, 2); const r = o.userData.rig; if (r && r.has && r.has('nod')) setTimeout(() => r.play(o, 'nod'), 900); } }
+}
+feedMateFx.reads = /^(mate_(say|go|eye)|camp_(set|shift))$/;
