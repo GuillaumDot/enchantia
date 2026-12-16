@@ -3,7 +3,7 @@ import { MATH_CAPS, CROPS, LIVESTOCK, ORES } from './data_world.js';
 import { COOKING_MATRIX } from './data_gear.js';
 import { getNpc, setNpc, hash2D } from './state.js';
 import { getCell, setCell } from './grid.js'; import { bodyDay } from './physique.js';
-import { frozen } from './climate.js';
+import { frozen } from './climate.js'; import { jobFx } from './knack_jobs.js';
 
 const FL = MATH_CAPS.FLAGS;
 const ext = (s, i) => s.ext[i] || (s.ext[i] = { perks: [], traits: [], inv: {}, gear: { weapon: 'fists', armor: null }, spells: {}, points: 0 });
@@ -120,7 +120,7 @@ export function fishAction(s, idx, x, y, mode = 'line') {
   const v = getCell(s.grid, x, y);
   if ((v & 15) !== 4) return { ok: false, reason: 'not_water' };
   if (frozen(s) && mode === 'trap') return { ok: false, reason: 'frozen' }; // nasse prise dans la glace ; la ligne passe par un trou
-  const e = ext(s, idx), p = mode === 'trap' ? 0.55 : 0.35 + (e.perks.includes('angler') ? 0.15 : 0);
+  const e = ext(s, idx), p = mode === 'trap' ? 0.55 : 0.35 + (e.perks.includes('angler') ? 0.15 : 0) + jobFx(s, idx, 'rod', 'bite') / 100; // la main du pêcheur (knack_jobs.js)
   if (s.rng() < p) { e.inv.fish = (e.inv.fish | 0) + 1; (e.perish || (e.perish = {})).fish = s.day + 2; return { ok: true, fish: 1 }; }
   return { ok: true, fish: 0 };
 }
@@ -129,7 +129,7 @@ export function mineAction(s, idx, x, y, shored = false) {
   const v = getCell(s.grid, x, y), surf = v & 15;
   if (surf !== 3 && surf !== 6) return { ok: false, reason: 'not_rock' };
   const e = ext(s, idx), n = getNpc(s, idx), h = hash2D(x, y, s.seed ^ 0x0e);
-  if (!shored && s.rng() < 0.08) { // effondrement sans étais
+  if (!shored && s.rng() < 0.08 * jobFx(s, idx, 'pickaxe', 'fall') / 100) { // effondrement sans étais ; le mineur doué sent la roche (knack_jobs.js)
     setNpc(s, idx, { hp: Math.max(1, n.hp - 25) });
     return { ok: false, reason: 'cave_in' };
   }

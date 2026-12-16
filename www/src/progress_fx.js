@@ -11,7 +11,7 @@ import { cohWord } from './squad_bonds.js';
 import { nameOf } from './interact_npc.js';
 import { refreshPlayerMesh } from './ui_inventory.js';
 import { ensureProgCss } from './ui_disc.js';
-import { CIRCLES } from './circle.js'; import { routeSpell } from './fx_router.js'; import { spawnDecal } from './vfx3d.js';
+import { knackBanner } from './ui_knack.js'; import { CIRCLES } from './circle.js'; import { routeSpell } from './fx_router.js'; import { spawnDecal } from './vfx3d.js';
 
 const N = {}, SHOW_MS = 2800;
 const who = (s, i) => (i === s.playerIdx ? '' : nameOf(getNpc(s, i, N), s.ext[i]));
@@ -24,6 +24,7 @@ export function progressText(s, e) {
     if (!me) return e.tier ? { key: 'up' + e.idx, title: `${who(s, e.idx)} · ${e.tier}`, text: `${fr}, niveau ${e.lvl}.` } : null;
     return { key: 'up' + e.d, title: `${fr} · niveau ${e.lvl}`, text: e.tier ? `Tu es désormais ${e.tier}.` : '' };
   }
+  if (e.t === 'knack_up' || e.t === 'fumble') return knackBanner(s, e, me ? '' : who(s, e.idx)); // rangs de maîtrise (knack.js)
   if (e.t === 'talent' && me) return { key: 'talent', title: 'Point de talent', text: 'À dépenser dans Personnage, onglet Disciplines.' };
   if (e.t === 'disc_gate' && me) {
     const fr = DISC[e.d].fr, g = GATES[e.g];

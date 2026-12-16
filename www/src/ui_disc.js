@@ -11,7 +11,7 @@ import { morphOfNpc, morphHint, BODY } from './physique.js';
 import { TAME } from './taming.js';
 import { PROFILES, GUARDS, COATS } from './forge_parts.js';
 import { nameOf } from './interact_npc.js';
-import { iconSvg } from './ui_icons.js';
+import { iconSvg } from './ui_icons.js'; import { knackBox } from './ui_knack.js';
 
 const h = (tag, cls, parent, txt) => { const e = document.createElement(tag); if (cls) e.className = cls; if (txt != null) e.textContent = txt; if (parent) parent.appendChild(e); return e; };
 const DIRS = ['à l\'est', 'au sud-est', 'au sud', 'au sud-ouest', 'à l\'ouest', 'au nord-ouest', 'au nord', 'au nord-est'];
@@ -81,6 +81,7 @@ function detail(col, app, idx, row, redraw) {
   h('p', 'pg-gives', box, discGives(row.d, row.lvl));
   const [kind, txt] = gateText(s, idx, row); h('p', 'pg-gate ' + kind, box, txt);
   for (let g = 0; g < GATES.length; g++) if (GATES[g].kind === 'feat' && gateOpen(s, idx, row.d, g) && row.lvl < GATES[g].lvl) h('p', 'pg-gate done', box, `Exploit du palier ${GATES[g].lvl} déjà accompli.`);
+  knackBox(box, s, idx, row.d); // rang de chaque objet de la discipline, novice à génie (ui_knack.js)
   h('h4', '', box, 'Talents'); talents(box, app, idx, row.d, redraw);
 }
 
@@ -113,6 +114,6 @@ export function renderDisciplines(el, app, idx = app.state.playerIdx) {
     b.onclick = () => { el.dataset.d = r.d; redraw(); };
   }
   h('p', 'muted pg-hint', list, 'On ne distribue rien : chaque geste réel nourrit sa discipline. Deux Voies seulement dépassent le niveau 49.');
-  detail(right, app, idx, rows[sel] || best, redraw); bodyBox(left, s, idx);
+  detail(right, app, idx, rows[sel] || best, redraw); knackBox(left, s, idx, -1, 'Autres métiers'); bodyBox(left, s, idx); // marchandage : hors discipline (ui_knack.js)
   return el;
 }

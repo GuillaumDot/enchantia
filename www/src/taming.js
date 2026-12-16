@@ -8,6 +8,7 @@
 import { MATH_CAPS } from './data_world.js';
 import { getNpc, setNpc } from './state.js';
 import { discLevel, gainXp, D } from './disciplines.js';
+import { knackUse, KN } from './knack.js'; import { jobFx } from './knack_jobs.js';
 
 const FL = MATH_CAPS.FLAGS, N = {}, O = {}, WILD = ['wolf', 'boar', 'bear', 'stag'];
 // food : mets acceptés (le premier possédé est donné) ; need : repas pour apprivoiser selon l'âge (jeune, adulte, apex) ;
@@ -70,7 +71,7 @@ export function feedWild(s, hero, i) {
   me.inv[food]--; e.calm = s.tick + x.T.calm; setNpc(s, i, { hunger: 0 });
   if (!x.food) return { ok: true, text: `Le ${fr} se jette sur la viande et t'oublie un moment.` };
   if (!x.skilled) { gainXp(s, hero, D.TRAQUE, 4); return { ok: true, text: `Le ${fr} mange et te tolère, sans plus. Il te faudrait plus de métier (Traque ${x.lvl}).` }; }
-  e.tame = x.have + 1; gainXp(s, hero, D.TRAQUE, 6);
+  e.tame = x.have + 1 + jobFx(s, hero, 'tame', 'more'); gainXp(s, hero, D.TRAQUE, 6); knackUse(s, hero, 'tame', KN.pts.tame); // le dresseur génie gagne la bête plus vite (knack_jobs.js)
   if (e.tame < x.need) return { ok: true, text: `Le ${fr} dévore ${foodFr(food) === 'viande' ? 'la viande' : 'ton offrande'} et te fixe… encore ${x.need - e.tame} repas.` };
   e.tamed = 1; e.follow = 1; e.bond = 0;
   setNpc(s, i, { faction: 0, bitFlags: n.bitFlags & ~(FL.HOSTILE | FL.FLEE | FL.ASLEEP), loyalty: 200 });

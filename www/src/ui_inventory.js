@@ -1,6 +1,6 @@
 // www/src/ui_inventory.js — Fenêtre Sac façon RPG mobile : héros 3D + emplacements | grille à rareté | fiche + comparaison stat par stat.
 // Toucher = fiche, double-toucher = équiper / utiliser / ranger, glisser = déposer sur un emplacement, la ceinture ou le sac.
-import { weaponStory } from './ui_forge.js'; import { ensureProgCss } from './ui_disc.js';
+import { weaponStory } from './ui_forge.js'; import { ensureProgCss } from './ui_disc.js'; import { knackLine } from './knack.js';
 import { getNpc } from './state.js';
 import { buildEntityMesh } from './anim3d.js';
 import { iconSvg } from './ui_icons.js';
@@ -97,6 +97,7 @@ function detail(box, el, app, s, idx, items) {
   const tt = h('div', '', top); h('b', '', tt, r.label);
   h('div', 'inv-rar', tt, `${rar.label} · ${r.slot ? SLOT_FR[r.slot] : KIND_FR[r.kind]}` + (r.two ? ' · 2 mains' : '') + (r.q ? ` · Q${r.q}` : ''));
   if (r.kind === 'weapon') { ensureProgCss(); for (const [cls, txt] of weaponStory(s, idx, r.key)) h('div', 'wl ' + cls, tt, txt); } // nom gagné, vécu, poinçon, pièces (weapon_life.js)
+  const kl = knackLine(s, idx, r.key); if (kl) { ensureProgCss(); h('div', 'wl kn', tt, kl); } // rang de pratique avec cet objet (knack.js)
   const cmp = r.slot && !r.equipped ? compareItem(s, idx, r.key) : null, rows = cmp ? cmp.rows : Object.keys(r.stats).map((k) => ({ k, a: r.stats[k] }));
   const tb = h('div', 'inv-rows', d);
   for (const x of rows) {

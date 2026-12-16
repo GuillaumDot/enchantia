@@ -3,7 +3,7 @@ import { MATH_CAPS } from './data_world.js';
 import { WEAPON_MATRIX, ARMOR_MATRIX, ALCHEMY_MATRIX, COOKING_MATRIX, RECIPES } from './data_gear.js';
 import { getNpc, setNpc, nextItemUid } from './state.js';
 import { forgeWeapon } from './progression.js';
-import { discLevel, D } from './disciplines.js';
+import { discLevel, D } from './disciplines.js'; import { jobFx } from './knack_jobs.js';
 
 const ext = (s, i) => s.ext[i] || (s.ext[i] = { perks: [], traits: [], inv: {}, gear: { weapon: 'fists', armor: null }, spells: {}, points: 0 });
 const INGOT = { wood: 'plank', bronze: 'ingot_bronze', iron: 'ingot_iron', steel: 'ingot_steel', silver: 'ingot_silver', starsteel: 'ingot_starsteel' };
@@ -17,7 +17,7 @@ function take(inv, need) {
 
 function quality(s, idx) {
   const n = getNpc(s, idx), e = ext(s, idx);
-  return Math.min(100, 30 + (discLevel(s, idx, D.FORGE) >> 1) + (e.perks.includes('forgemaster') ? 15 : 0) + Math.floor(s.rng() * 15)); // la main du forgeron : sa discipline, plus son rang
+  return Math.max(1, Math.min(100, 30 + (discLevel(s, idx, D.FORGE) >> 1) + (e.perks.includes('forgemaster') ? 15 : 0) + jobFx(s, idx, 'hammer', 'q') + Math.floor(s.rng() * 15))); // la main du forgeron : sa discipline, son rang au marteau (knack.js)
 }
 
 function gearCost(key) { // lingots (+ cuir) d'une arme/armure de la matrice ; null si inconnue
@@ -87,9 +87,10 @@ export function cookMeal(s, idx, meal) {
   const m = COOKING_MATRIX[meal], need = MEALS[meal], e = ext(s, idx);
   if (!m || !need) return { ok: false, reason: 'unknown' };
   if (!take(e.inv, need)) return { ok: false, reason: 'materials' };
-  e.inv[meal] = (e.inv[meal] | 0) + 1;
+  if (s.rng() * 100 < jobFx(s, idx, 'pot', 'burn')) return { ok: false, reason: 'burnt' }; // le novice laisse brûler (knack_jobs.js)
+  const n = 1 + (s.rng() * 100 < jobFx(s, idx, 'pot', 'more') ? 1 : 0); e.inv[meal] = (e.inv[meal] | 0) + n;
   (e.perish || (e.perish = {}))[meal] = s.day + m.spoilDays;
-  return { ok: true, out: meal };
+  return { ok: true, out: meal, n };
 }
 
 cookMeal.need = MEALS; brewDrink.need = DRINKS; craftGear.cost = gearCost; // lus par craft_book.js (exports figés)

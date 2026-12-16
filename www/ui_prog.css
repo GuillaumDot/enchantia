@@ -52,3 +52,14 @@
 .ci-risk { font-style: normal; font-size: 10.5px; color: #ffb0a0; } .ci-card .inv-go { margin-top: auto; min-height: 36px; }
 @media (max-width: 700px) { .ci-grid { grid-template-columns: 1fr 1fr; } }
 .fg-chips.wrap { flex-wrap: wrap; overflow: visible; gap: 4px; } .fg-chips.wrap .chip { min-height: 36px; min-width: 0; padding: 1px 8px; } .fg-chips.wrap .chip b { font-size: 11.5px; }
+/* Aisance des gestes (ui_knack.js) : cinq crans du novice au génie */
+.kn-box { margin: 6px 0 8px; padding: 6px 8px; border-radius: 8px; background: rgba(0,0,0,.28); } .kn-box h4 { margin: 0 0 4px; }
+.kn-row { display: grid; grid-template-columns: 1fr auto 62px; grid-template-rows: auto auto; column-gap: 8px; align-items: center; padding: 3px 0; border-top: 1px solid rgba(255,255,255,.05); font-size: 12px; }
+.kn-row b { font-weight: 600; color: var(--enc-text); } .kn-row em { font-style: normal; text-align: right; color: var(--enc-dim); } .kn-row small { grid-column: 1 / -1; font-size: 10.5px; }
+.kn-pips { display: flex; gap: 3px; } .kn-pips i { width: 9px; height: 9px; transform: rotate(45deg); border: 1px solid #6b5a40; background: rgba(0,0,0,.4); }
+.kn-pips i.on { background: linear-gradient(135deg, #e8c77a, #a8742a); border-color: #e8c77a; }
+.kn-row.r0 em { color: #b98a7a; } .kn-row.r3 em { color: var(--gold-hi); } .kn-row.r4 em { color: #ffe08a; text-shadow: 0 0 8px rgba(255,200,90,.6); }
+.kn-row.r4 .kn-pips i.on { box-shadow: 0 0 6px rgba(255,210,110,.75); } .wl.kn { color: #e0c890; }
+.kn-row { cursor: pointer; } .kn-row .kn-fx { grid-column: 1 / -1; font-style: normal; font-size: 11px; color: #cdb98a; }
+.kn-all { grid-column: 1 / -1; margin: 3px 0 2px; padding: 4px 6px; border-radius: 6px; background: rgba(0,0,0,.35); }
+.kn-all p { margin: 1px 0; font-size: 10.5px; color: var(--enc-dim); } .kn-all p.on { color: var(--gold-hi); }

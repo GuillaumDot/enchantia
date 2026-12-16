@@ -1,7 +1,7 @@
 // www/src/combat.js — Combat tactique headless : bulle 15/22 m, 10 PA + banking, MATH_CAPS, gore borné.
 import { MATH_CAPS, CLASSES } from './data_world.js';
 import { WEAPON_MATRIX, ARMOR_MATRIX, PERKS, SYNERGIES, BEAST_TRAITS } from './data_gear.js';
-import { getNpc, setNpc } from './state.js'; import { masteryMods, duelMods } from './mastery.js';
+import { getNpc, setNpc } from './state.js'; import { masteryMods, duelMods } from './mastery.js'; import { jobFx } from './knack_jobs.js';
 import { getCell, setCell } from './grid.js'; import { armOf, wound, fall, severLimb, splint, bodyTurn } from './combat_body.js'; import { leave, arrive, face, parry, turnStart } from './combat_react.js'; import { stain, coverHit } from './combat_chem.js'; import { evacuateChildrenToSafety } from './family.js'; import { guardHit } from './combat_guard.js'; import { foes, muster, noteAttack, stillFighting } from './relations.js'; import { isEnvAct, envPreview, envExec, envMods, reach, moveCost, turnEnv } from './combat_env.js';
 
 const C = MATH_CAPS, FL = C.FLAGS, A = {}, B = {};
@@ -91,7 +91,7 @@ export function execAction(s, actorIdx, act) {
   if (act.kind === 'heal') { // Prêtre-Guérisseur : fournitures + PA, portée 1 case, zéro soin magique
     const t = getNpc(s, act.targetIdx, B), a = getNpc(s, actorIdx, A), e = ext(s, actorIdx);
     if (Math.max(Math.abs(t.gridX - a.gridX), Math.abs(t.gridY - a.gridY)) > 1 || (e.inv.bandage | 0) < 1) { if (slot >= 0) cb.ap[slot] += pv.ap; return { ok: false, reason: 'supplies_or_range' }; }
-    e.inv.bandage--; setNpc(s, act.targetIdx, { hp: Math.min(t.maxHp, t.hp + 12), injuryFlags: t.injuryFlags & ~32 }); splint(s, act.targetIdx); s.events.push({ t: 'care', a: actorIdx, d: act.targetIdx, k: 'heal', tick: s.tick }); return { ok: true, kind: 'heal' };
+    e.inv.bandage--; setNpc(s, act.targetIdx, { hp: Math.min(t.maxHp, t.hp + 12 + jobFx(s, actorIdx, 'bandage', 'care')), injuryFlags: t.injuryFlags & ~32 }); splint(s, act.targetIdx); s.events.push({ t: 'care', a: actorIdx, d: act.targetIdx, k: 'heal', tick: s.tick }); return { ok: true, kind: 'heal' };
   }
   const t = act.targetIdx, hit = s.rng() * 100 < pv.hit;
   setNpc(s, actorIdx, { actionAnim: 2, targetId: t + 1 }); if (cb) s.memory.set(t, s.tick + C.COMBAT_MEMORY_S); noteAttack(s, actorIdx, t); face(s, actorIdx, t);

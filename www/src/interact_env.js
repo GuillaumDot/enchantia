@@ -10,7 +10,7 @@ import { cookMeal } from './crafting.js';
 import { inspectSecretSite, updateFieldGuide } from './explore.js';
 import { itemInfo } from './inventory.js';
 import { campMenu, campAct, CAMP_OPTS } from './camp.js';
-import { practice, XP, yieldBonus } from './practice.js'; import { D } from './disciplines.js'; import { featMeal } from './feats.js';
+import { practice, XP, yieldBonus } from './practice.js'; import { knackUse, KN } from './knack.js'; import { jobFx } from './knack_jobs.js'; import { D } from './disciplines.js'; import { featMeal } from './feats.js';
 
 const N = {}, OCC = 1 << 20;
 const FR = { berries: 'baies', herb: 'herbes médicinales', mushroom: 'champignons', reed: 'roseaux', honey: 'miel', resin: 'résine', plank: 'planches',
@@ -124,20 +124,21 @@ export function useEnv(s, idx, it, opt) {
   if (o === 'cook') return { ok: false, text: 'Rien à cuire : 2 viandes, 1 poisson ou 2 blés.' };
   if (o.startsWith('cook_')) {
     const r = cookMeal(s, idx, o.slice(5));
-    if (r.ok) { practice(s, idx, D.TERRE, XP.cook); featMeal(s, idx, r.out); }
-    return r.ok ? { ok: true, text: gain({ [r.out]: 1 }) + ' (cuit au feu)', clip: 'loot_chest' } : { ok: false, text: 'Il te manque des ingrédients.' };
+    if (r.ok || r.reason === 'burnt') { practice(s, idx, D.TERRE, XP.cook); knackUse(s, idx, 'pot', KN.pts.tool); } if (r.ok) featMeal(s, idx, r.out); // la main du cuisinier (knack.js)
+    if (r.reason === 'burnt') return { ok: false, text: 'Brûlé ! Le repas part en fumée.', clip: 'loot_chest' };
+    return r.ok ? { ok: true, text: gain({ [r.out]: r.n || 1 }) + ' (cuit au feu)', clip: 'loot_chest' } : { ok: false, text: 'Il te manque des ingrédients.' };
   }
   const tool = toolFor(s, idx, o);
   if (tool === null) return { ok: false, text: `Il te faut ${TOOLS[o][1]}.`, need: TOOLS[o][1] };
   if ((o === 'chop' || o === 'gather') && kindAt(s, it.x, it.y) !== (o === 'chop' ? 'tree' : 'bush')) return { ok: false, text: 'Il n\'y a plus rien ici.' };
   if (o === 'chop') {
-    const q = (/^axe_(steel|starsteel)/.test(tool) ? 4 : 3) + yieldBonus(s, idx);
+    const q = Math.max(1, (/^axe_(steel|starsteel)/.test(tool) ? 4 : 3) + yieldBonus(s, idx) + jobFx(s, idx, tool, 'more')); // le novice gâche du bois, le génie n'en perd pas (knack_jobs.js)
     add(e, 'plank', q); fell(s, it.x, it.y, 'tree');
-    setNpc(s, idx, { fatigue: Math.min(255, n.fatigue + 10) });
+    setNpc(s, idx, { fatigue: Math.max(0, Math.min(255, n.fatigue + 10 + jobFx(s, idx, tool, 'tire'))) }); knackUse(s, idx, tool, KN.pts.tool);
     return { ok: true, text: gain({ plank: q }) + ' — l\'arbre est abattu', clip: 'forge_hammer', loot: { plank: q } };
   }
   if (o === 'gather') {
-    const b = sampleBiome(s.seed, it.x, it.y).b | 0, h = hash2D(it.x, it.y, s.seed ^ s.day), [k, q0, herb] = GATHER[b % GATHER.length][h & 1], q = q0 + yieldBonus(s, idx);
+    const b = sampleBiome(s.seed, it.x, it.y).b | 0, h = hash2D(it.x, it.y, s.seed ^ s.day), [k, q0, herb] = GATHER[b % GATHER.length][h & 1], q = Math.max(1, q0 + yieldBonus(s, idx) + jobFx(s, idx, tool, 'more')); knackUse(s, idx, tool, KN.pts.tool);
     add(e, k, q); add(e, herb, 1); fell(s, it.x, it.y, 'bush'); // l'herbe de l'herbier est enfin cueillie pour de bon (alchimie)
     const g = updateFieldGuide(s, 'herb', herb), extra = g.isNew ? ` — Herbier : ${HERB_FR[herb]} !` : `, 1 ${HERB_FR[herb].toLowerCase()}`;
     return { ok: true, text: gain({ [k]: q }) + extra, clip: 'loot_chest', loot: { [k]: q, [herb]: 1 } };
@@ -149,12 +150,12 @@ export function useEnv(s, idx, it, opt) {
   if (o === 'fish') {
     const r = fishAction(s, idx, it.x, it.y, 'line');
     setNpc(s, idx, { fatigue: Math.min(255, n.fatigue + 4) });
-    if (r.ok && r.fish) practice(s, idx, D.TERRE, XP.fish);
+    if (r.ok && r.fish) { practice(s, idx, D.TERRE, XP.fish); knackUse(s, idx, tool, KN.pts.tool); }
     return r.ok && r.fish ? { ok: true, text: gain({ fish: 1 }), clip: 'loot_chest', loot: { fish: 1 } } : { ok: false, text: r.reason === 'not_water' ? 'Pas d\'eau ici.' : 'Rien n\'a mordu…' };
   }
   if (o === 'mine') {
     const r = mineAction(s, idx, it.x, it.y, false);
-    if (r.ok) { fell(s, it.x, it.y, 'rubble'); return { ok: true, text: gain({ [r.item]: r.amt }) + ' — la roche vole en éclats', clip: 'forge_hammer', loot: { [r.item]: r.amt } }; }
+    if (r.ok) { const more = jobFx(s, idx, 'pickaxe', 'more'); if (more) add(e, r.item, more); knackUse(s, idx, tool, KN.pts.tool); fell(s, it.x, it.y, 'rubble'); return { ok: true, text: gain({ [r.item]: r.amt + more }) + ' — la roche vole en éclats', clip: 'forge_hammer', loot: { [r.item]: r.amt + more } }; } // le doué trouve le bon filon
     return { ok: false, text: r.reason === 'cave_in' ? 'Éboulement ! Tu es blessé.' : r.reason === 'firedamp' ? 'Une odeur de grisou… recule !' : 'La roche résiste.' };
   }
   if (o === 'search') {
