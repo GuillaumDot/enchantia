@@ -66,7 +66,11 @@ function ringHit(f, x, y, n, rr) { // la case porte-t-elle une des n pierres du 
 export function featCode(f, x, y, d) {
   const u = hx(x, y, f.h), dx = x - f.x, dy = y - f.y;
   switch (f.k) {
-    case F.POND: return d < 0.66 + (u - 0.5) * 0.1 ? FC.WATER : d < 0.86 ? FC.SHORE : d < 1.05 ? FC.CLEAR : 0;
+    case F.POND: { // étang ovale aux rives découpées (anses, presqu'îles), pas un disque
+      const a = Math.atan2(dy, dx), c = Math.cos(f.rot), sn = Math.sin(f.rot), q = Math.hypot(dx * c + dy * sn, (dy * c - dx * sn) * 1.3) / f.r;
+      const e = q - Math.sin(3 * a + (f.h & 7)) * 0.09 - Math.sin(5 * a + ((f.h >>> 3) & 7)) * 0.05 - Math.sin(2 * a + ((f.h >>> 6) & 7)) * 0.06 + (u - 0.5) * 0.08;
+      return e < 0.6 ? FC.WATER : e < 0.8 ? FC.SHORE : e < 0.95 ? FC.CLEAR : 0;
+    }
     case F.GLADE: return d < 0.95 + (u - 0.5) * 0.2 ? FC.CLEAR : 0;
     case F.STONES: return d > 1 ? 0 : (!dx && !dy) || ringHit(f, x, y, 7, f.r * 0.72) ? FC.BLOCK : FC.CLEAR;
     case F.CHAOS: return d > 1 ? 0 : u < 0.2 * (1.15 - d) + 0.03 ? FC.BLOCK : u < 0.85 - d * 0.4 ? FC.ROCK : 0;

@@ -49,7 +49,7 @@ function result(box, el, app, s, idx, key, code) {
     renderForge(el, app);
   };
   const mat = view.mat, sp = smeltPlan(s, idx, mat); // bas-fourneau : proposé dès que le minerai est là
-  if (mat !== 'wood' && sp.known && sp.ok) h('button', '', btns, `Fondre 1 lingot (${ALLOYS[mat].fr.toLowerCase()})`).onclick = () => { const r = smelt(s, idx, mat); view.ok = r.ok; view.msg = r.ok ? `Le bas-fourneau rend un lingot : ${itemName(r.out)}.` : 'Le fourneau reste froid.'; renderForge(el, app); };
+  if (mat !== 'wood' && sp.known && sp.ok) h('button', '', btns, `Fondre 1 lingot (${ALLOYS[mat].fr.toLowerCase()})`).onclick = () => { const r = smelt(s, idx, mat); view.ok = r.ok; view.msg = r.ok ? `Le bas-fourneau rend ${r.n > 1 ? 'deux lingots' : 'un lingot'} : ${itemName(r.out)}.` : r.reason === 'botched' ? 'La fonte rate : le métal est perdu. La main apprend quand même.' : 'Le fourneau reste froid.'; renderForge(el, app); };
   else if (mat !== 'wood' && p.why === 'materials') h('p', 'muted fg-hint', d, sp.known ? 'Bas-fourneau : ' + sp.rows.map((r) => `${r.need} ${itemName(r.k)}`).join(' + ') + ' donnent 1 lingot.' : `Fondre cet alliage demande Forge ${sp.lvl}.`);
 }
 

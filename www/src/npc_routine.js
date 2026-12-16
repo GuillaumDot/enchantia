@@ -11,6 +11,7 @@ import { roomAt, roomSpots, roomNook } from './interiors.js';
 import { WATCH_SCHED, wardKind, isGuardKind, isSentryKind, dozing } from './ward.js';
 import { postOf } from './ward_posts.js';
 import { goUp } from './ward_wall.js';
+import { guardStep } from './patrol.js';
 
 const FL = MATH_CAPS.FLAGS, N = {}, P = {}, NEAR = MATH_CAPS.NEAR_M / MATH_CAPS.CELL_M;
 const BUSY = FL.PLAYER | FL.COMBAT | FL.PRISON | FL.FLEE | FL.DEAD | FL.CARCASS | FL.GHOST; // un fantôme n'a plus d'emploi du temps
@@ -73,7 +74,7 @@ function fireNear(s, r, e) { // lieu de veillée : feu du camp / place du bourg 
 
 function watchPost(s, i, r, e) { // poste de nuit tiré du plan du lieu (ward_posts.js) ; feu : la veillée autour, comme avant
   r.post = null; if (!isGuardKind(r.kind) && !isSentryKind(r.kind)) return false;
-  const q = postOf(s, i); if (!q || q.k === 'fire' || (q.k === 'work' && !e.work)) return false;
+  const q = postOf(s, i); if (!q || q.k === 'fire' || q.k === 'beat' || (q.k === 'work' && !e.work)) return false; // beat : patrol.guardStep le mène
   if (q.k === 'work') { const f = e.wf || e.hearth || [r.tx, r.ty + 1]; r.tx = e.work[0]; r.ty = e.work[1]; r.fx = 2 * e.work[0] - f[0]; r.fy = 2 * e.work[1] - f[1]; r.face = 1; return true; }
   r.tx = q.x; r.ty = q.y; r.fx = q.fx; r.fy = q.fy; r.face = 1; r.post = q; return true;
 }
@@ -138,10 +139,13 @@ export function stepNpcRoutines(s) {
     if (ov && ov.act === 'engage') { if (s.rt && s.rt[i]) s.rt[i].act = 'busy'; continue; }
     const r = rtOf(s, i, n); r.kind = wardKind(s, i, n, r.base); // quart du guet, sentinelle, veilleur de la nuit (ward.js)
     const ral = s.wd && s.wd.rally[i] && s.wd.rally[i].t > s.tick, a0 = ov ? ov.act : ral ? 'rally' : scheduleAct(r.kind, s.minute, i, s.seed | 0, s.weather | 0);
-    const dr = !ov && !ral && a0 !== 'watch' && stepNpcRoutines.drive ? stepNpcRoutines.drive(s, i, n, r, a0) : null, act = dr ? dr.act : a0; // un but à lui (mind.js) passe avant l'emploi du temps, pas avant le guet
+    const a1 = !ov && s.minute >= 1020 && (a0 === 'social' || a0 === 'play' || a0 === 'work') && (r.kind === 'civil' || r.kind === 'child') && stepNpcRoutines.dread && e && stepNpcRoutines.dread(s, e.town) ? 'shelter' : a0; // une bête a tué l'un des leurs : on rentre dès 17 h (news.dreadOf)
+    const dr = !ov && !ral && a0 !== 'watch' && stepNpcRoutines.drive ? stepNpcRoutines.drive(s, i, n, r, a1) : null, act = dr ? dr.act : a1; // un but à lui (mind.js) passe avant l'emploi du temps, pas avant le guet
     r.seen = s.tick;
     const bucket = Math.floor(s.minute / 45);
-    if (dr) { const k = dr.tx * 4096 + dr.ty + 1; if (act !== r.act || r.dv !== k) { r.act = act; r.dv = k; r.tx = dr.tx; r.ty = dr.ty; r.path = null; r.stuck = 0; } r.face = dr.fx === undefined ? 0 : 1; if (r.face) { r.fx = dr.fx; r.fy = dr.fy; } }
+    const gd = !ov && !dr && (isGuardKind(r.kind) || isSentryKind(r.kind) || r.kind === 'hostile') && guardStep(s, i, n, r, act); // ronde, fouille, « je vais voir » (patrol.js)
+    if (gd) r.dv = 0;
+    else if (dr) { const k = dr.tx * 4096 + dr.ty + 1; if (act !== r.act || r.dv !== k) { r.act = act; r.dv = k; r.tx = dr.tx; r.ty = dr.ty; r.path = null; r.stuck = 0; } r.face = dr.fx === undefined ? 0 : 1; if (r.face) { r.fx = dr.fx; r.fy = dr.fy; } }
     else if (act !== r.act || r.dv || (bucket !== r.leg && RADIUS[act])) { r.dv = 0; r.act = act; r.leg = bucket; plan(s, i, n, r, act); }
     else if (act === 'patrol' && s.minute % 40 === 0 && !(s.sub | 0)) plan(s, i, n, r, act);
     else if (RADIUS[act] && e && (e.lead >= 0 || act === 'play') && !(s.tick % 30)) plan(s, i, n, r, act); // la meute recolle au chef

@@ -2,8 +2,9 @@
 // (minerai + charbon -> lingots), choisir la forme, composer les pièces (profil, garde, enduit : forge_parts.js), frapper. La main du
 // forgeron (discipline Forge) borne ce qu'il sait fondre et monter, et fait la qualité ; l'objet sort poinçonné à son nom et au jour.
 import { WEAPON_MATRIX } from './data_gear.js';
+import { armOf } from './arms.js';
 import { craftGear } from './crafting.js';
-import { discLevel, D } from './disciplines.js';
+import { discLevel, D } from './disciplines.js'; import { jobFx } from './knack_jobs.js';
 import { partKind, partNeed, partCost, partMods, partsOf, PROFILES, GUARDS, COATS } from './forge_parts.js';
 
 // Alliages : ce qu'un lingot demande au bas-fourneau, et le niveau de Forge pour le réussir.
@@ -12,7 +13,7 @@ export const ALLOYS = Object.freeze({
   iron: { fr: 'Fer', ingot: 'ingot_iron', lvl: 5, inp: { ore_iron: 2, ore_coal: 1 } }, steel: { fr: 'Acier', ingot: 'ingot_steel', lvl: 20, inp: { ingot_iron: 2, ore_coal: 2 } },
   silver: { fr: 'Argent', ingot: 'ingot_silver', lvl: 30, inp: { ore_silver: 2, ore_coal: 1 } }, starsteel: { fr: 'Astracier', ingot: 'ingot_starsteel', lvl: 50, inp: { ore_starsteel: 2, ingot_steel: 1, ore_coal: 2 } }
 });
-export const FORGE_BASES = Object.freeze([...new Set(Object.values(WEAPON_MATRIX).map((w) => w.base))].filter((b) => b !== 'fists'));
+export const FORGE_BASES = Object.freeze([...new Set(Object.values(WEAPON_MATRIX).map((w) => w.base))].filter((b) => b !== 'fists' && armOf(b) && armOf(b).part && !armOf(b).cost)); // ni fouet, ni gourdin, ni bâton : cuir et bois (arms.js)
 const ext = (s, i) => s.ext[i] || (s.ext[i] = { perks: [], traits: [], inv: {}, gear: { weapon: 'fists', armor: null }, spells: {}, points: 0 });
 const rows = (inv, need) => Object.keys(need).map((k) => ({ k, need: need[k], have: inv[k] | 0, ok: (inv[k] | 0) >= need[k] }));
 
@@ -23,9 +24,10 @@ export function smelt(s, i, mat) {
   if (discLevel(s, i, D.FORGE) < A.lvl) return { ok: false, reason: 'level', lvl: A.lvl };
   if (rows(e.inv, A.inp).some((r) => !r.ok)) return { ok: false, reason: 'materials' };
   for (const k in A.inp) e.inv[k] -= A.inp[k];
-  e.inv[A.ingot] = (e.inv[A.ingot] | 0) + 1;
-  s.events.push({ t: 'crafted', idx: i, out: A.ingot, cat: 'material', n: 1, tick: s.tick });
-  return { ok: true, out: A.ingot };
+  if (s.rng() * 100 < jobFx(s, i, 'smelt', 'botch')) { s.events.push({ t: 'crafted', idx: i, out: A.ingot, cat: 'material', n: 0, tick: s.tick }); return { ok: false, reason: 'botched' }; } // fonte ratée : le métal est perdu, la main apprend quand même
+  const n = 1 + (s.rng() * 100 < jobFx(s, i, 'smelt', 'more') ? 1 : 0); e.inv[A.ingot] = (e.inv[A.ingot] | 0) + n; // le fondeur doué tire un lingot de plus (knack_jobs.js)
+  s.events.push({ t: 'crafted', idx: i, out: A.ingot, cat: 'material', n, tick: s.tick });
+  return { ok: true, out: A.ingot, n };
 }
 
 // Peut-on fondre cet alliage maintenant ? { ok, lvl, rows }
@@ -41,7 +43,7 @@ export function forgePlan(s, i, key, code = 0) {
   const cost = { ...craftGear.cost(key) }, extra = partCost(code); for (const k in extra) cost[k] = (cost[k] | 0) + extra[k];
   const need = partNeed(key, code), A = ALLOYS[w.mat], L = discLevel(s, i, D.FORGE), R = discLevel(s, i, D.REMEDES), r = rows(e.inv, cost), m = partMods(key, code);
   const lvl = Math.max(need.forge, A ? A.lvl : 1), why = L < lvl ? 'level' : R < need.remedes ? 'remedes' : r.some((x) => !x.ok) ? 'materials' : '';
-  const q0 = Math.min(100, 30 + (L >> 1) + (e.perks.includes('forgemaster') ? 15 : 0));
+  const q0 = Math.max(1, Math.min(100, 30 + (L >> 1) + (e.perks.includes('forgemaster') ? 15 : 0) + jobFx(s, i, 'hammer', 'q'))); // rang au marteau (knack.js)
   return { ok: !why, why, key, code, cost, rows: r, lvl, remedes: need.remedes, have: L, mods: m, q: [q0, Math.min(100, q0 + 14)],
     stats: { dmg: Math.round(w.dmg * (1 + m.dmg)), acc: w.acc + m.acc, pen: Math.round((w.pen + m.pen) * 100), crit: Math.round(m.crit * 100), dr: Math.round(m.dr * 100), ap: w.ap, range: w.range } };
 }

@@ -39,6 +39,8 @@ button { font: inherit; color: var(--ink); background: linear-gradient(180deg, r
 <link rel="stylesheet" href="./ui_inv.css">
 <link rel="stylesheet" href="./ui_win.css">
 <link rel="stylesheet" href="./ui_fight.css">
+<link rel="stylesheet" href="./ui_book.css">
+<link rel="preload" href="./fonts/im_fell_english_sc.woff2" as="font" type="font/woff2" crossorigin>
 </head>
 <body>
 <canvas id="game"></canvas>
@@ -48,7 +50,7 @@ button { font: inherit; color: var(--ink); background: linear-gradient(180deg, r
 <div id="welcome">
   <h1>Enchantia</h1>
   <div id="choices"><button id="create">Nouvelle partie</button><button id="resume" disabled>Continuer</button></div>
-  <small id="ver" style="position:fixed;right:10px;bottom:6px;z-index:3;opacity:.45;font-size:11px">v21.22.0</small>
+  <small id="ver" style="position:fixed;right:10px;bottom:6px;z-index:3;opacity:.45;font-size:11px">v21.23.0</small>
 </div>
 <script type="module" src="./src/main.js"></script>
 <script>

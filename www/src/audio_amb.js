@@ -1,7 +1,9 @@
 // www/src/audio_amb.js — Vie sonore par zone : oiseaux, corbeaux, cloche, grillons, hibou, loups, grenouilles, rafales, feu.
-// Fichiers Grok (Bloc 4) : boucles amb_birds_day / amb_crickets_night / amb_frogs, one-shots amb_owl / amb_wolf_howl (1..4).
+// Fichiers : boucles amb_birds_day (0 A.D.) / amb_crickets_night (vrais grillons) / amb_frogs (Bloc 4), one-shots amb_owl / amb_wolf_howl (1..4).
 // Synthèse Web Audio en repli tant qu'un fichier est absent ou pas décodé (jamais les deux en même temps).
 // Planificateur déterministe (hash du temps), contrôlé à 4 Hz, 0 allocation hors création des nœuds audio.
+import { spatialIn, SP } from './audio_space.js';
+import { loopIt, LOOP_LEN } from './audio_files.js';
 
 // [clé, zones (bits 1..5), moment : 0 jour / 1 nuit / 2 toujours, cadence par minute réelle]
 const EVENTS = [
@@ -10,7 +12,7 @@ const EVENTS = [
   ['creak', 0b010000, 2, 1.5], ['drip', 0b011000, 2, 4]
 ];
 const S = { t: 0, seed: 0x51ed, next: new Float32Array(EVENTS.length), fireT: 0 };
-const LOOPS = [['bird', 'amb_birds_day'], ['crickets', 'amb_crickets_night'], ['frog', 'amb_frogs']]; // [évènement, fichier boucle 29 s]
+const LOOPS = [['bird', 'amb_birds_day', 0.2], ['crickets', 'amb_crickets_night', 0.22], ['frog', 'amb_frogs', 0.3]]; // [évènement, fichier boucle 29 s, volume] : fond léger, les voix nettes viennent d'audio_nature.js
 const SHOTS = { owl: 'amb_owl', wolf: 'amb_wolf_howl', crow: 'beast_crow' }; // évènement -> one-shot fichier (variantes 1..4)
 const L = LOOPS.map(([key]) => ({ ev: EVENTS.find((e) => e[0] === key), s: null, g: null, on: false }));
 
@@ -30,8 +32,8 @@ function stepLoops(A, bit, hour, night, wet) { // boucles : fondu 2 s à l'entr�
     if (on && !ready(A, f)) { if (A.load && !A.buf.has(`./audio/${f}.mp3`)) A.load(`./audio/${f}.mp3`); continue; }
     const c = A.ctx, t = c.currentTime; l.on = on;
     if (on) {
-      const s = c.createBufferSource(), g = c.createGain(), b = A.buf.get(`./audio/${f}.mp3`); s.buffer = b; s.loop = true;
-      g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(0.3, t + 2); s.connect(g); g.connect(A.amb); s.start(t, rnd() * b.duration); l.s = s; l.g = g;
+      const s = c.createBufferSource(), g = c.createGain(), b = A.buf.get(`./audio/${f}.mp3`), a = loopIt(s, b, f);
+      g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(LOOPS[j][2], t + 2); s.connect(g); g.connect(A.amb); s.start(t, a + rnd() * (LOOP_LEN[f] || b.duration - a)); l.s = s; l.g = g;
     } else if (l.s) { const g = l.g.gain; g.cancelScheduledValues(t); g.setValueAtTime(g.value, t); g.linearRampToValueAtTime(0, t + 2); l.s.stop(t + 2.1); l.s = l.g = null; }
   }
 }
@@ -40,7 +42,9 @@ const MAC = {};
 function rnd() { let h = (S.seed = (S.seed + 0x6d2b79f5) | 0); h = Math.imul(h ^ (h >>> 15), h | 1); h ^= h + Math.imul(h ^ (h >>> 7), h | 61); return ((h ^ (h >>> 14)) >>> 0) / 4294967296; }
 
 function out(A, x, z, dist, vol, lpHz) { // panner + passe-bas de distance -> bus Ambiance (dist < 0 : source exactement en x, z)
-  const c = A.ctx, a = rnd() * 6.283, d = dist < 0 ? 0 : dist || 8 + rnd() * 18, p = c.createPanner(), lp = c.createBiquadFilter(), g = c.createGain();
+  const a = rnd() * 6.283, d = dist < 0 ? 0 : dist || 8 + rnd() * 18;
+  if (!lpHz && SP.verb) return spatialIn(A, A.amb, x + Math.cos(a) * d, dist < 0 ? 0.8 : 4, z + Math.sin(a) * d, vol); // son 3D, salle, murs et vent (audio_space.js)
+  const c = A.ctx, p = c.createPanner(), lp = c.createBiquadFilter(), g = c.createGain();
   p.panningModel = 'equalpower'; p.distanceModel = 'inverse'; p.refDistance = 6; p.rolloffFactor = 0.6;
   p.positionX.value = x + Math.cos(a) * d; p.positionY.value = 4; p.positionZ.value = z + Math.sin(a) * d;
   lp.type = 'lowpass'; lp.frequency.value = lpHz || (dist < 0 ? 12000 : 9000 - d * 220); g.gain.value = vol;

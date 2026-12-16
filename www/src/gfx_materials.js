@@ -8,12 +8,14 @@ export const SURF_MAP = 64; // fenêtre de cases encodée dans uSurfMap (≥ vie
 const surfData = new Uint8Array(SURF_MAP * SURF_MAP * 4);
 const surfTex = new THREE.DataTexture(surfData, SURF_MAP, SURF_MAP, THREE.RGBAFormat);
 surfTex.magFilter = surfTex.minFilter = THREE.NearestFilter; surfTex.needsUpdate = true;
+const depthData = new Uint8Array(SURF_MAP * SURF_MAP).fill(0), depthTex = new THREE.DataTexture(depthData, SURF_MAP, SURF_MAP, THREE.RedFormat); // profondeur d'eau au centre de chaque case (gfx_terrain), filtrée : rivage continu
+depthTex.magFilter = depthTex.minFilter = THREE.LinearFilter; depthTex.wrapS = depthTex.wrapT = THREE.RepeatWrapping; depthTex.needsUpdate = true;
 
 export const GLOBAL_UNIFORMS = {
   uFocus: { value: new THREE.Vector3() }, // point regardé (caméra) : tramage du feuillage qui masque le héros
   uTime: { value: 0 }, uWindVec: { value: new THREE.Vector2(0.35, 0.12) }, uWinterFactor: { value: 0 },
   uMoisture: { value: 0 }, uNightFactor: { value: 0 }, uWindowGlow: { value: 0 }, uSunDir: { value: new THREE.Vector3(0, 1, 0) }, uSunCol: { value: new THREE.Color(0) }, uDetail: { value: 1 }, // soleil (gfx_lighting) : feuillage translucide ; uDetail = 0 au Tier 0 (grain et relief coupés)
-  uSurfMap: { value: surfTex }, uSurfOrigin: { value: new THREE.Vector2() },
+  uSurfMap: { value: surfTex }, uSurfOrigin: { value: new THREE.Vector2() }, uDepthMap: { value: depthTex },
   uTread: { value: [0, 1, 2, 3, 4, 5].map(() => new THREE.Vector4(0, 0, 1, 0)) } // êtres qui foulent l'herbe : x, z, rayon, force (gfx_decor.js)
 };
 // GridCell Surface (0..8) -> kind d'atlas : grass mud cobble basalt mud(berge) mud(ferme) stone snow wood
@@ -24,14 +26,18 @@ export function writeSurfCell(lx, ly, kind, moist01, water, tint) { // appelé p
   surfData[i] = kind; surfData[i + 1] = moist01 * 255; surfData[i + 2] = water ? 255 : 0; surfData[i + 3] = tint;
 }
 export function commitSurfMap(ox, oy) { GLOBAL_UNIFORMS.uSurfOrigin.value.set(ox, oy); surfTex.needsUpdate = true; }
+// Profondeur (m) sous la surface de l'eau au centre d'une case : > 0 dans l'eau, < 0 sous une berge (-2 au plus), codée sur un octet.
+writeSurfCell.depth = (x, y, d) => { depthData[((y & 63) << 6) | (x & 63)] = d >= 2 ? 255 : d <= -2 ? 0 : 128 + d * 63.5; };
+commitSurfMap.depth = () => { depthTex.needsUpdate = true; };
 
 const GLSL_COMMON = /* glsl */`
-uniform float uTime, uWinterFactor, uMoisture, uNightFactor, uWindowGlow, uDetail; uniform vec2 uWindVec, uSurfOrigin; uniform vec3 uFocus, uSunDir, uSunCol; uniform sampler2D uSurfMap; uniform vec4 uTread[6];
+uniform float uTime, uWinterFactor, uMoisture, uNightFactor, uWindowGlow, uDetail; uniform vec2 uWindVec, uSurfOrigin; uniform vec3 uFocus, uSunDir, uSunCol; uniform sampler2D uSurfMap, uDepthMap; uniform vec4 uTread[6];
 varying vec3 vWP; varying vec3 vWN; varying float vLY;
 float h21(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
 float vn2(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3. - 2. * f);
   return mix(mix(h21(i), h21(i + vec2(1, 0)), f.x), mix(h21(i + vec2(0, 1)), h21(i + vec2(1, 1)), f.x), f.y); }
-vec4 cellAt(vec2 wxz) { vec2 c = floor(wxz * .5 + .5); return texture2D(uSurfMap, (mod(c, 64.) + .5) / 64.); }`;
+vec4 cellAt(vec2 wxz) { vec2 c = floor(wxz * .5 + .5); return texture2D(uSurfMap, (mod(c, 64.) + .5) / 64.); }
+float depthAt(vec2 wxz) { return (texture2D(uDepthMap, (wxz * .5 + .5) / 64.).r * 255. - 128.) / 63.5; }`;
 
 const V_WORLD = /* glsl */`
 vec4 _wp = vec4(transformed, 1.); vec3 _wn = objectNormal;
@@ -125,9 +131,8 @@ if (_k < 2.5 && _k > 1.5) _al = mix(_al, atlasTex(uAtlas, 3., _w).rgb, smoothste
 float _rs = (step(_k, .5) + step(_k2, .5) + step(cellAt(_w + vec2(.7, -.5)).r, .002) + step(cellAt(_w - vec2(.5, -.7)).r, .002)) * .25; // routes (kind 0)
 float _rm = smoothstep(.3, .7, _rs), _lip = smoothstep(.02, .3, _rs) * (1. - _rm); // chaussée claire + liseré sombre d'herbe foulée
 _al = mix(_al * (1. - _lip * .38), _al * vec3(1.42, 1.32, 1.14) + vec3(.075, .06, .04), _rm * (.8 + .2 * vn2(_w * .6)));
-float _bank = 0.; for (int i = 0; i < 4; i++) { vec2 o = vec2(i == 0 ? .9 : i == 1 ? -.9 : 0., i == 2 ? .9 : i == 3 ? -.9 : 0.); _bank = max(_bank, cellAt(_w + o + _j * .4).b); }
-_bank *= 1. - _c.b;
-_al = mix(_al, atlasTex(uAtlas, 1., _w).rgb * .7, _bank * .8);
+float _dp = depthAt(_w + _j * .25), _bank = smoothstep(-.7, -.06, _dp) * (1. - _c.b); // berge : vase sur la vraie ligne d'eau (profondeur filtrée), plus sur le bord des cases
+_al = mix(_al, atlasTex(uAtlas, 1., _w).rgb * .7, _bank * .8); _al *= 1. - smoothstep(-.3, -.02, _dp) * .3; // frange mouillée juste au-dessus de l'eau
 if (_c.a > .5) _al *= _c.a > .9 ? vec3(.9, .25, .2) : vec3(1.3, .7, .4);
 ${DETAIL.flank}
 diffuseColor.rgb *= _al;
@@ -138,7 +143,7 @@ if (uGrid.w > .01 && vWN.y > .5) { vec2 _g = abs(fract((_w + 1.) * .5) - .5) * 2
       .replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\nroughnessFactor = mix(max(atlasTex(uAtlasR, _k, _w).g, .62 - uMoisture * .3), .46 + (1. - vWN.y) * 1.4, max(max(uMoisture, _wet * .35), _bank * .5)) * (1. - _snow * .3);') // luisant sous la pluie et au bord de l'eau ; par temps sec la boue (rugosité 0,07 par endroits) ne fait plus miroir au soleil sur les pentes douces
       .replace('#include <normal_fragment_maps>', '#include <normal_fragment_maps>\n' + DETAIL.bump);
   };
-  m.customProgramCacheKey = () => 'ddTerrain5';
+  m.customProgramCacheKey = () => 'ddTerrain6';
   return m;
 }
 
@@ -157,11 +162,13 @@ normal = normalize((viewMatrix * vec4(normalize(vec3(_d.x, 1., _d.y)), 0.)).xyz)
       .replace('#include <map_fragment>', /* glsl */`#include <map_fragment>
 vec2 _cell = floor(vWP.xz * 1.25), _r = fract(vWP.xz * 1.25) - .5; float _t = fract(uTime * .8 + h21(_cell));
 float _ring = smoothstep(.07, 0., abs(length(_r) - _t * .45)) * (1. - _t) * uMoisture * (1. - uWinterFactor) * step(.45, h21(_cell + 3.));
-float _foam = 0.; for (int i = 0; i < 4; i++) { vec2 o = vec2(i == 0 ? .7 : i == 1 ? -.7 : 0., i == 2 ? .7 : i == 3 ? -.7 : 0.); _foam = max(_foam, 1. - cellAt(vWP.xz + o + (vec2(vn2(vWP.xz * 1.3 + uTime * .15), vn2(vWP.zx * 1.3 + 31.)) - .5) * .9).b); } // rivage irrégulier, plus en damier
-float _sh = _foam; _foam *= (.55 + .45 * sin(uTime * 1.7 + vn2(vWP.xz * 2.) * 6.)) * (1. - uWinterFactor);
+float _dp = depthAt(vWP.xz) + (vn2(vWP.xz * 1.6 + uTime * .06) - .5) * .1; // profondeur réelle : écume sur la ligne du rivage, fond deviné en eau basse
+float _foam = 1. - smoothstep(.03, .2, _dp), _sh = 1. - smoothstep(.02, 1.1, _dp);
+_foam *= (.6 + .4 * sin(uTime * 1.7 + vn2(vWP.xz * 2.) * 6.)) * (.5 + .5 * vn2(vWP.xz * 3.1 - uTime * .1)) * (1. - uWinterFactor);
 float _ice = smoothstep(.6, .95, uWinterFactor);
 ${DETAIL.shore}
-diffuseColor.rgb = mix(diffuseColor.rgb + _foam * vec3(.07, .1, .1) + _ring * .12, vec3(.36, .43, .5), _ice);`)
+diffuseColor.rgb = mix(diffuseColor.rgb, vec3(.085, .09, .055), _sh * _sh * .6 * (1. - uNightFactor * .6));
+diffuseColor.rgb = mix(diffuseColor.rgb + _foam * vec3(.15, .17, .16) + _ring * .12, vec3(.36, .43, .5), _ice);`)
       .replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\nroughnessFactor = mix(.12 + _foam * .5, .18, _ice);');
   };
   m.customProgramCacheKey = () => 'ddWater';

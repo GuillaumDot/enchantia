@@ -2,6 +2,7 @@
 // armures pliées, casques, outils, vivres, flacons, soins, torche, corde, coffre, prothèses… Ce qui n'a pas de forme à lui devient
 // un ballot ficelé. Mêmes pièces que gfx_ground_kit.js : [forme, couleur, sx, sy, sz, x, y, z, rx, ry, rz, métal].
 import { H, TINT, sack } from './gfx_ground_kit.js';
+import { armParts } from './arms_shape.js';
 
 const WOOD = 0x7a5a38, GRIP = 0x4a3020, ROPE = 0xd2bc8e, PI = Math.PI;
 const tint = (k) => TINT[k.slice(k.lastIndexOf('_') + 1)] || TINT.iron;
@@ -15,6 +16,7 @@ function axe(len, c) { return [haft(len), ['box', c, 0.14, 0.03, 0.2, len / 2 - 
 const WEAPON = {
   dagger: (c) => blade(0.26, 0.05, c), sword: (c) => blade(0.74, 0.065, c), greatsword: (c) => blade(1.1, 0.09, c), axe: (c) => axe(0.78, c),
   mace: (c) => [haft(0.56), ['sph', c, 0.15, 0.15, 0.15, 0.3, 0.075, 0, 0, 0, 0, 1], ...[0, 1, 2, 3].map((i) => ['box', c, 0.05, 0.2, 0.03, 0.3, 0.075, 0, i * PI / 4, 0, 0, 1])],
+  staff: (c) => [haft(1.7, 0, 0.03), ['cyl', c, 0.036, 0.08, 0.036, 0.83, 0.03, 0, 0, 0, H, 1], ['cyl', c, 0.036, 0.08, 0.036, -0.83, 0.03, 0, 0, 0, H, 1]],
   spear: (c) => [haft(1.6, 0, 0.034), ['cone', c, 0.07, 0.26, 0.03, 0.93, 0.03, 0, 0, 0, -H, 1]],
   bow: () => [['arc', WOOD, 1.1, 0.5, 1, 0, 0.03, 0, -H, 0, 0], ['box', 0xe6dfd0, 1.1, 0.006, 0.006, 0, 0.03, 0]],
   crossbow: (c) => [['box', WOOD, 0.62, 0.05, 0.06, 0, 0.04, 0], ['arc', c, 0.6, 0.24, 1, 0.26, 0.06, 0, -H, H, 0, 1], ['box', 0xe6dfd0, 0.006, 0.006, 0.6, 0.26, 0.06, 0]],
@@ -82,6 +84,8 @@ export function itemParts(key) {
   if (SHAPE[key]) return SHAPE[key]();
   if (WEAPON[base]) return WEAPON[base](tint(key));
   if (base === 'shield') return shield(tint(key));
+  const arm = armParts(key), up = /^(buckler|kite|pavise)_/.test(key); // armes et boucliers ajoutés (arms_shape.js) ; bouclier couché face au ciel (+Z -> +Y)
+  if (arm && arm.length) return arm.map((p) => { const q = p.slice(); if (up) { const y = q[6] || 0; q[6] = (q[7] || 0) + 0.02; q[7] = -y; q[8] = (q[8] || 0) - H; } else q[6] = (q[6] || 0) + 0.03; return q; });
   if (SUIT[base]) return suit(base);
   if (key.startsWith('helm_')) return helm(key.slice(5));
   if (/^(potion|prep)_/.test(key)) { let h = 0; for (let i = 0; i < key.length; i++) h = (h * 31 + key.charCodeAt(i)) >>> 0; return flask([0x8a3aa8, 0x3a8a6a, 0xa83a4a, 0x3a6aa8, 0xa88a3a][h % 5], 1); }

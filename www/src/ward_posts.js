@@ -9,6 +9,7 @@ export const LIFT = Object.freeze({ wall: 2.95, pal: 1.75, tower: 3 }); // m : c
 export const cellKey = (x, y) => (x + 4096) * 8192 + (y + 4096);
 const r2 = (x, y) => [Math.round(x), Math.round(y)];
 const wallish = (c) => c === TC.WALL || c === TC.GATE;
+const BEAT_POST = Object.freeze({ k: 'beat' });
 
 // Cases de l'enceinte triées par angle autour du centre (le tour du chemin de ronde).
 export function ringOf(t) {
@@ -37,7 +38,8 @@ const out = (t, x, y, k = 4) => { const l = Math.hypot(x - t.x, y - t.y) || 1; r
 function spread(n) { const o = []; for (let b = 1; o.length < n; b *= 2) for (let i = 0; i < b && o.length < n; i++) { const k = Math.floor(((2 * i + 1) * n) / (2 * b)); if (!o.includes(k)) o.push(k); } for (let i = 0; i < n; i++) if (!o.includes(i)) o.push(i); return o; }
 
 // Postes d'un lieu : { id, kind, ring (cases), set (case -> rang), lift (m), posts: [{ k, x, y, fx, fy, top, a, b }], day } dans l'ordre où on les tient.
-// k : gate (porte), ronde (tour + tronçon de chemin de ronde a -> b), tower (tour de guet seule), entry (entrée), fire (feu), work (poste d'origine).
+// k : gate (porte), ronde (tour + tronçon de chemin de ronde a -> b), tower (tour de guet seule), entry (entrée), fire (feu), work (poste d'origine),
+// beat (ronde à pied d'un point à l'autre du lieu, patrol.js).
 export function postsOf(s, id) {
   const W = wd(s); if (W.P[id]) return W.P[id];
   const t = placeById(id), kind = placeKind(id), P = { id, kind, ring: null, set: null, lift: 0, posts: [] };
@@ -60,13 +62,13 @@ export function postsOf(s, id) {
   const fire = t.camp || [Math.round(t.x), Math.round(t.y)];
   const F = { k: 'fire', x: fire[0], y: fire[1], fx: fire[0], fy: fire[1] + 1 };
   if (kind === 'city' || kind === 'town' || kind === 'fort') { // nuit : une porte, un tronçon de ronde, une porte… ; jour : les portes d'abord
-    for (let i = 0; i < Math.max(gates.length, rondes.length); i++) { if (gates[i]) P.posts.push(gates[i]); if (rondes[i]) P.posts.push(rondes[i]); }
-    P.posts.push(...towers); if (gates.length) P.day = [...gates, ...rondes, ...towers];
+    for (let i = 0; i < Math.max(gates.length, rondes.length); i++) { if (gates[i]) P.posts.push(gates[i]); if (rondes[i]) P.posts.push(rondes[i]); if (i === 0) P.posts.push(BEAT_POST); } // la porte, le rempart, une ronde à pied…
+    P.posts.push(...towers); if (gates.length) P.day = [...gates, BEAT_POST, ...rondes, ...towers];
   }
-  else if (kind === 'village') P.posts.push(...entries, ...towers, F);
+  else if (kind === 'village') P.posts.push(...entries, BEAT_POST, ...towers, F);
   else if (kind === 'hamlet') P.posts.push(F, ...entries);
   else if (kind === 'cross') P.posts.push(F);
-  else P.posts.push(...towers, { k: 'work' });
+  else P.posts.push(...towers, ...(kind === 'camp' ? [BEAT_POST] : []), { k: 'work' }); // repaire : la tour, puis le tour de la palissade
   if (!P.posts.length) P.posts.push(F);
   return P;
 }

@@ -1,9 +1,10 @@
 // www/src/combat.js — Combat tactique headless : bulle 15/22 m, 10 PA + banking, MATH_CAPS, gore borné.
 import { MATH_CAPS, CLASSES } from './data_world.js';
 import { WEAPON_MATRIX, ARMOR_MATRIX, PERKS, SYNERGIES, BEAST_TRAITS } from './data_gear.js';
-import { getNpc, setNpc } from './state.js'; import { ghostHit } from './ghosts.js'; import { masteryMods, duelMods } from './mastery.js';
+import { getNpc, setNpc } from './state.js'; import { ghostHit } from './ghosts.js'; import { masteryMods, duelMods } from './mastery.js'; import { jobFx } from './knack_jobs.js';
 import { getCell, setCell } from './grid.js'; import { armOf, wound, fall, severLimb, splint, bodyTurn } from './combat_body.js'; import { leave, arrive, face, parry, turnStart } from './combat_react.js'; import { stain, coverHit } from './combat_chem.js'; import { evacuateChildrenToSafety } from './family.js'; import { guardHit } from './combat_guard.js'; import { foes, muster, noteAttack, stillFighting } from './relations.js'; import { isEnvAct, envPreview, envExec, envMods, reach, moveCost, turnEnv } from './combat_env.js'; import { preCombat, seize, turnSurprise } from './initiative.js';
 
+import { blowMods, afterBlow } from './combat_blow.js'; import { koSkip } from './afflict.js'; // genre du coup, poids, assommer, enduits
 const C = MATH_CAPS, FL = C.FLAGS, A = {}, B = {};
 const clamp = (lo, hi, v) => (v < lo ? lo : v > hi ? hi : v);
 const ext = (s, i) => s.ext[i] || (s.ext[i] = { perks: [], traits: [], inv: {}, gear: { weapon: 'fists', armor: null }, spells: {}, points: 0 });
@@ -62,7 +63,7 @@ export function previewAction(s, actorIdx, act) {
   const dr = clamp(0, C.DR_MAX, ar.dr), raw = w.dmg + m.dmg;
   res.min = Math.max(1, Math.floor((raw * 0.8 - effDT) * (1 - dr)));
   res.max = Math.max(1, Math.floor((raw * 1.2 - effDT) * (1 - dr)));
-  duelMods(s, actorIdx, t, res); // attaque combinée, parade de l'arme adverse (mastery.js)
+  duelMods(s, actorIdx, t, res); blowMods(s, actorIdx, t, w, res); // attaque combinée, parade de l'arme adverse (mastery.js) ; armure contre tranchant, pointe ou masse, poids porté (combat_blow.js)
   res.ap = Math.max(C.AP_FLOOR_ACTION, w.ap - m.apRed);
   res.ok = slot < 0 || cb.ap[slot] >= res.ap; if (!res.ok) res.reason = 'ap';
   return res;
@@ -91,18 +92,18 @@ export function execAction(s, actorIdx, act) {
   if (act.kind === 'heal') { // Prêtre-Guérisseur : fournitures + PA, portée 1 case, zéro soin magique
     const t = getNpc(s, act.targetIdx, B), a = getNpc(s, actorIdx, A), e = ext(s, actorIdx);
     if (Math.max(Math.abs(t.gridX - a.gridX), Math.abs(t.gridY - a.gridY)) > 1 || (e.inv.bandage | 0) < 1) { if (slot >= 0) cb.ap[slot] += pv.ap; return { ok: false, reason: 'supplies_or_range' }; }
-    e.inv.bandage--; setNpc(s, act.targetIdx, { hp: Math.min(t.maxHp, t.hp + 12), injuryFlags: t.injuryFlags & ~32 }); splint(s, act.targetIdx); s.events.push({ t: 'care', a: actorIdx, d: act.targetIdx, k: 'heal', tick: s.tick }); return { ok: true, kind: 'heal' };
+    e.inv.bandage--; setNpc(s, act.targetIdx, { hp: Math.min(t.maxHp, t.hp + 12 + jobFx(s, actorIdx, 'bandage', 'care')), injuryFlags: t.injuryFlags & ~32 }); splint(s, act.targetIdx); s.events.push({ t: 'care', a: actorIdx, d: act.targetIdx, k: 'heal', tick: s.tick }); return { ok: true, kind: 'heal' };
   }
   const t = act.targetIdx, hit = s.rng() * 100 < pv.hit;
   setNpc(s, actorIdx, { actionAnim: 2, targetId: t + 1 }); if (cb) s.memory.set(t, s.tick + C.COMBAT_MEMORY_S); noteAttack(s, actorIdx, t); face(s, actorIdx, t);
-  if (!hit) { s.events.push({ t: 'miss', a: actorIdx, d: t, react: act.react, tick: s.tick }); coverHit(s, actorIdx, t); return { ok: true, hit: false }; }
+  if (!hit) { s.events.push({ t: 'miss', a: actorIdx, d: t, part: act.part | 0, react: act.react, tick: s.tick }); coverHit(s, actorIdx, t); return { ok: true, hit: false }; }
   const m = getMasteryModifiers(s, actorIdx, ext(s, actorIdx).gear.weapon), crit = s.rng() < 0.05 + m.crit;
   const dmg = ghostHit(s, actorIdx, t, parry(s, actorIdx, t, guardHit(s, actorIdx, t, Math.max(1, Math.floor((pv.min + s.rng() * (pv.max - pv.min + 1)) * (crit ? 1.5 : 1))), act.part | 0, crit))); // bouclier / casque, parade en réaction, puis fantôme : seuls l'argent et le feu mordent (ghosts.js)
   const d = getNpc(s, t, B), hp = Math.max(0, d.hp - dmg);
   setNpc(s, t, { hp, actionAnim: 3 }); juice(s, crit);
   s.events.push({ t: 'hit', a: actorIdx, d: t, dmg, crit, part: act.part | 0, react: act.react, tick: s.tick });
   const lethal = hp === 0;
-  if (!(flags(s, t) & FL.GHOST)) wound(s, actorIdx, t, act.part | 0, dmg, crit, lethal); if (lethal) kill(s, t, actorIdx, dmg); // os brisé, membre tranché, entaille, tête ; puis à terre ou mort (combat_body.js)
+  if (!(flags(s, t) & FL.GHOST)) wound(s, actorIdx, t, act.part | 0, dmg, crit, lethal); afterBlow(s, actorIdx, t, act.part | 0, dmg, crit, lethal); if (lethal) kill(s, t, actorIdx, dmg); // os brisé, membre tranché, entaille, tête ; puis à terre ou mort (combat_body.js)
   return { ok: true, hit: true, dmg, crit, lethal };
 }
 
@@ -172,7 +173,7 @@ export function endTurn(s) {
     return cb;
   }
   let guard = 0;
-  do { cb.turn = (cb.turn + 1) % cb.n; if (cb.turn === 0) cb.round++; } while (!(flags(s, cb.slots[cb.turn]) & FL.ALIVE) && ++guard < 32);
+  do { cb.turn = (cb.turn + 1) % cb.n; if (cb.turn === 0) cb.round++; } while ((!(flags(s, cb.slots[cb.turn]) & FL.ALIVE) || koSkip(s, cb, cb.slots[cb.turn])) && ++guard < 32); // assommé, endormi : son tour passe (afflict.js)
   cb.ap[cb.turn] = Math.min(C.AP_TURN + C.AP_BANK_PERK, C.AP_TURN + cb.bank[cb.turn]); cb.bank[cb.turn] = 0; turnEnv(s, cb); turnStart(s, cb); turnSurprise(s, cb); // réaction rendue, hémorragie, sol en feu, surpris à demi-PA
   return cb;
 }

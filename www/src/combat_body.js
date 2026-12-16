@@ -6,6 +6,7 @@
 // (fractures, jour de guérison, attelles) et pros (2 bits par membre). État du combat : s.combat.down[idx] = tours restants.
 import { MATH_CAPS } from './data_world.js';
 import { WEAPON_MATRIX, BEAST_TRAITS } from './data_gear.js';
+import { armOf as armInfo } from './arms.js';
 import { getNpc, setNpc } from './state.js';
 import { foes } from './relations.js';
 import { dropAt } from './ground.js';
@@ -14,7 +15,7 @@ const C = MATH_CAPS, FL = C.FLAGS, N = {}, D = {}, O = {}, B0 = {};
 export const BODY = Object.freeze({ cut: 0.24, bone: 0.15, blunt: 0.1, daze: 0.16, dazeAp: 3, fallAp: 3, bleed: 0.05, boneDays: 6, splintDays: 3,
   terror: 8, awe: 2, down: 3, up: 0.15, stand: 0.1, overkill: 0.35, reviveAp: 2, weak: 10, art: 5, broken: 20, near: 11 });
 export const PROS = Object.freeze({ peg: 1, hook: 2, articulated: 3 }); export const LIMB_FR = ['bras gauche', 'bras droit', 'jambe gauche', 'jambe droite'];
-const CUT = /^(sword|axe|greatsword)$/, BLUNT = /^(mace|fists|sling|bite|hook)$/, TWO = /^(greatsword|bow|crossbow|spear)$/, NAT = {};
+const AI = (b) => armInfo(b) || {}, NAT = {}, CUT = { test: (b) => AI(b).cut === 'cut' }, BLUNT = { test: (b) => AI(b).cut === 'blunt' || b === 'bite' || b === 'hook' }, TWO = { test: (b) => !!AI(b).two }; // taille, choc, deux mains : arms.js
 const HOOK = Object.freeze({ base: 'hook', mat: 'iron', dmg: 12, acc: 5, ap: 2, range: 1, pen: 0.05, sever: 0, grams: 0, ammo: null });
 const xt = (s, i) => s.ext[i] || (s.ext[i] = { perks: [], traits: [], inv: {}, gear: { weapon: 'fists', armor: null }, spells: {}, points: 0 });
 const bag = (s, i) => { const e = xt(s, i); return e.inv || (e.inv = {}); }, isChild = (s, i) => (s.dv.getUint8(i * 64 + 63) & 7) < 2;

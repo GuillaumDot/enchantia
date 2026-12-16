@@ -3,7 +3,7 @@
 // gêné par un ennemi collé à lui, pas plus chers en montée et dans la neige. Trois gestes : Pousser (contre un mur, un arbre, dans le feu,
 // sur un autre combattant), Parade (jusqu'à son prochain tour, meilleure adossé à un abri), Pierre (ramassée sur un sol caillouteux).
 // État transitoire dans s.combat.env = { guard, stun } par emplacement de la bulle. Appelé par combat.js (preview / exec / endTurn).
-import { MATH_CAPS } from './data_world.js';
+import { MATH_CAPS } from './data_world.js'; import { knackFx } from './knack.js';
 import { getNpc, setNpc } from './state.js';
 import { getCell, getCover } from './grid.js';
 import { foes } from './relations.js';
@@ -11,6 +11,8 @@ import { flankMods, watchPreview, watchExec } from './combat_react.js';
 import { bodyOf, limp, harm, revivePreview, reviveExec } from './combat_body.js';
 import { weatherMods, lobPreview, lobExec, bashPreview, bashExec } from './combat_chem.js';
 import { talkPreview, talkExec } from './combat_talk.js';
+import { guardUp } from './guard_up.js';
+import { loadOf } from './body.js'; import { afflictTurn } from './afflict.js';
 
 const C = MATH_CAPS, FL = C.FLAGS, O = {}, T = {}, BO = {};
 export const ENV = { shoveAp: 3, guardAp: 2, throwAp: 2, throwR: 6, guard: 20, guardCover: 35, pinned: 25, tree: 15, night: 15, stun: 3, hard: 2 };
@@ -52,8 +54,8 @@ export function sight(s, x0, y0, x1, y1, out = {}) {
 // Peut-on frapper ? '' oui | 'range' trop loin | 'sight' obstacle entre les deux.
 export function reach(s, a, d, w) {
   const dist = cheb(a, d);
-  if (!w.ammo) { // corps à corps : côte à côte seulement
-    if (dist > 1) return 'range';
+  if (!w.ammo) { // corps à corps : côte à côte, ou à deux cases pour une arme d'allonge (pique, fouet : range 2 sans munition)
+    if (dist > 1) return dist > Math.min(2, w.range | 0) ? 'range' : sight(s, a.gridX, a.gridY, d.gridX, d.gridY, T).clear ? '' : 'sight';
     return a.gridX !== d.gridX && a.gridY !== d.gridY && solid(s, a.gridX, d.gridY) && solid(s, d.gridX, a.gridY) ? 'sight' : '';
   }
   if (dist > w.range) return 'range';
@@ -76,7 +78,7 @@ export function envMods(s, ai, a, ti, d, w, res) {
     if (pinned(s, ai, a)) { pen += ENV.pinned; notes.push(`Ennemi au contact −${ENV.pinned}`); }
     if ((s.minute < 300 || s.minute >= 1260) && cheb(a, d) > 3 && !fireNear(s, d.gridX, d.gridY, 3)) { pen += ENV.night; notes.push(`Nuit −${ENV.night}`); }
   }
-  if (guarding(s, ti)) { const g = ranged && backed(s, d, a) ? ENV.guardCover : ENV.guard; pen += g; notes.push(`${g > ENV.guard ? 'Abrité' : 'En garde'} −${g}`); }
+  if (guarding(s, ti)) { const gu = guardUp(s, ti), cov = ranged && backed(s, d, a), g = cov ? Math.max(ENV.guardCover, gu.pen) : gu.pen; pen += g; notes.push(`${cov ? 'Abrité' : gu.word} −${g}`); } // bouclier, lame ou esquive (guard_up.js)
   if (staggered(s, ti)) { pen -= 10; notes.push('Cible déséquilibrée +10'); }
   pen -= flankMods(s, a, d, ti, notes); if (ranged) pen += weatherMods(s, a, d, w, notes); // de flanc, dans le dos ; vent de travers, brouillard
   const hurtArm = bodyOf(s, ai, a, BO).acc; if (hurtArm) { pen += hurtArm; notes.push(`Bras blessé −${hurtArm}`); }
@@ -88,7 +90,7 @@ export function envMods(s, ai, a, ti, d, w, res) {
 // Coût d'un pas en PA : 2 en montée ou dans la neige, 1 sinon ; un boiteux (idx) paie 1 ou 2 de plus.
 export function moveCost(s, x0, y0, x, y, idx = -1) {
   const v = cell(s, x, y);
-  return ((v & 15) === 7 || ((v >> 12) & 3) > ((cell(s, x0, y0) >> 12) & 3) ? ENV.hard : C.AP_FLOOR_STEP) + (idx >= 0 ? limp(s, idx) : 0);
+  return ((v & 15) === 7 || ((v >> 12) & 3) > ((cell(s, x0, y0) >> 12) & 3) ? ENV.hard : C.AP_FLOOR_STEP) + (idx >= 0 ? limp(s, idx) + (loadOf(getNpc(s, idx, {})).lvl >= 2 ? 1 : 0) : 0); // surchargé : un PA de plus par pas
 }
 
 // Y a-t-il une pierre à lancer ? Dans le sac, sinon sous les pieds (roche, minerai, terre battue, route).
@@ -122,7 +124,7 @@ export function envPreview(s, idx, act, apLeft, res) {
   const dist = cheb(a, d), big = (d.bitFlags & FL.BEAST && (d.stage | 0) >= 2) || (s.ext[t] && s.ext[t].boss);
   if (act.kind === 'shove') {
     res.ap = ENV.shoveAp; res.reason = reach(s, a, d, { ammo: null }); if (res.reason) return res;
-    res.hit = clamp(10, 90, Math.round(55 + (a.bodyFitness - d.bodyFitness) / 5 + (a.level - d.level) * 2 - (guarding(s, t) ? 15 : 0) + (staggered(s, t) ? 15 : 0) - (big ? 30 : 0)));
+    res.hit = clamp(10, 90, Math.round(55 + (a.bodyFitness - d.bodyFitness) / 5 + (a.level - d.level) * 2 - (guarding(s, t) ? 15 : 0) + (staggered(s, t) ? 15 : 0) - (big ? 30 : 0) + knackFx(s, idx, 'fists', 'acc'))); // bousculer : la main nue d'un novice ou d'un génie (knack.js)
     const to = shoveInto(s, a, d, t); res.into = to.into; res.min = to.into === 'fire' ? 10 : to.into === 'wall' ? 6 : to.into === 'body' ? 3 : 0; res.max = to.into === 'fire' ? 17 : to.into === 'wall' ? 11 : to.into === 'body' ? 5 : 0;
     res.notes.push({ fire: 'Dans le feu : brûlure', water: 'Vers l\'eau : déséquilibré', wall: 'Contre l\'obstacle : choc', body: 'Sur un autre combattant' }[to.into] || 'Recule d\'une case');
   } else {
@@ -130,7 +132,7 @@ export function envPreview(s, idx, act, apLeft, res) {
     if (dist > ENV.throwR) { res.reason = 'range'; return res; }
     if (!sight(s, a.gridX, a.gridY, d.gridX, d.gridY, T).clear) { res.reason = 'sight'; return res; }
     if (!stoneAt(s, idx, a)) { res.reason = 'stone'; return res; }
-    res.hit = clamp(C.ACC_MIN, 90, Math.round(62 + a.level - dist * 4 - envMods(s, idx, a, t, d, { ammo: 'stone' }, res)));
+    res.hit = clamp(C.ACC_MIN, 90, Math.round(62 + a.level - dist * 4 - envMods(s, idx, a, t, d, { ammo: 'stone' }, res) + knackFx(s, idx, 'throw', 'acc'))); // rang au lancer (knack.js)
     res.min = 4; res.max = 8 + (a.bodyFitness > 150 ? 2 : 0);
   }
   res.ok = apLeft >= res.ap; if (!res.ok) res.reason = 'ap';
@@ -166,7 +168,7 @@ export function envExec(s, cb, slot, idx, act, pv) {
 
 // Début du tour d'un combattant (combat.endTurn) : la parade tombe, le déséquilibre coûte des PA.
 export function turnEnv(s, cb) {
-  if (!cb.env) return 0;
+  afflictTurn(s, cb, cb.slots[cb.turn]); if (!cb.env) return 0; // le poison mord à chaque tour (afflict.js)
   const k = cb.turn, st = cb.env.stun[k]; cb.env.guard[k] = 0; cb.env.stun[k] = 0;
   if (st) { cb.ap[k] = Math.max(0, cb.ap[k] - st); s.events.push({ t: 'stagger', idx: cb.slots[k], ap: st, tick: s.tick }); }
   return st;

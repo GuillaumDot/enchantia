@@ -7,6 +7,7 @@ import { faceOf, reactState } from './combat_react.js';
 import { isDown } from './combat_body.js';
 import { bodyLine } from './combat_fx.js';
 import { talkLine, talkBark } from './restraint_fx.js'; import { npcRole } from './npc_look.js'; import { beastName } from './herd.js';
+import { guarding } from './combat_env.js'; import { guardUp } from './guard_up.js';
 
 const N = {}, M = {}, _v = new THREE.Vector3(), MAX = 16, FACE = [[0, 1], [1, 1], [1, 0], [1, -1], [0, -1], [-1, -1], [-1, 0], [-1, 1]];
 const ROLE = { bandit: 'Bandit', raider_bow: 'Archer pillard', cultist: 'Cultiste', warlord: 'Chef de guerre', guard: 'Garde', scout: 'Éclaireur', scholar: 'Érudit',
@@ -118,7 +119,7 @@ export function combatBanner(app, e) {
 function line(s, e) {
   const A = (i) => combatName(s, i), me = (i) => i === s.playerIdx, vs = (a, d, you, he) => (me(a) ? `${A(a)} ${you} ${A(d)}` : me(d) ? `${A(a)} vous ${he}` : `${A(a)} ${he} ${A(d)}`); // « le loup vous touche »
   if (e.t === 'hit') return [me(e.a) ? 'me' : side(s, e.a), `${vs(e.a, e.d, 'touchez', 'touche')}${PART[e.part] || ''} : ${e.dmg}${e.crit ? ' — CRITIQUE' : ''}`];
-  if (e.t === 'miss') return ['dim', vs(e.a, e.d, 'ratez', 'rate')];
+  if (e.t === 'miss') { if (!guarding(s, e.d)) return ['dim', vs(e.a, e.d, 'ratez', 'rate')]; const g = guardUp(s, e.d); return [me(e.d) ? 'me' : 'dim', `${A(e.d)} ${me(e.d) ? g.you : g.he} le coup${me(e.a) ? '' : ' de ' + A(e.a)}`]; } // la Parade a tenu : bloqué, paré, esquivé (guard_up.js)
   if (e.t === 'block') return [me(e.d) ? 'me' : 'dim', `${e.by === 'shield' ? (me(e.d) ? 'Votre bouclier pare' : `Le bouclier (${A(e.d)}) pare`) : me(e.d) ? 'Votre casque amortit' : `Le casque (${A(e.d)}) amortit`} : −${e.saved}`];
   if (e.t === 'shove') return [me(e.a) ? 'me' : side(s, e.a), e.ok ? `${vs(e.a, e.d, 'poussez', 'pousse')}${INTO[e.into] || ''}` : `${A(e.d)} ${me(e.d) ? 'tenez' : 'tient'} bon face à la poussée`];
   if (e.t === 'guard') return [me(e.idx) ? 'me' : 'dim', `${A(e.idx)} ${me(e.idx) ? 'levez' : 'lève'} ${me(e.idx) ? 'votre' : 'sa'} garde`];
@@ -152,7 +153,7 @@ export function showAim(app, o) {
     const pv = o.pv, ok = pv.ok && o.mine;
     h = `<b class="${side(s, o.idx)}">${combatName(s, o.idx)}</b> <span>PV ${o.hp}/${o.maxHp}</span><br>`
       + (pv.reason && pv.reason !== 'ap' ? `<em>${pv.reason === 'range' && o.melee ? 'Trop loin : au corps à corps, il faut être côte à côte' : REASON[pv.reason] || pv.reason}${pv.reason === 'range' ? ` (${o.dist} cases)` : ''}</em>`
-        : `Toucher <b>${pv.hit}%</b> · Dégâts <b>${pv.min}–${pv.max}</b> · <b>${pv.ap} PA</b>${o.blk ? `<br>🛡 Bouclier : pare <b>${o.blk}%</b> des coups` : ''}${pv.notes && pv.notes.length ? `<br><i>${pv.notes.join(' · ')}</i>` : ''}`)
+        : `Toucher <b>${pv.hit}%</b> · Dégâts <b>${pv.min}–${pv.max}</b> · <b>${pv.ap} PA</b>${o.blk ? `<br>🛡 Bouclier : pare <b>${o.blk}%</b> des coups` : ''}${pv.notes && pv.notes.length ? `<br><i>${pv.notes.join(' · ')}</i>` : ''}${pv.read ? `<br><i class="kn-read">${pv.read}</i>` : ''}`)
       + `<br><small>${!o.mine ? 'Attendez votre tour' : !o.fight ? 'Retouchez pour engager le combat' : ok ? 'Retouchez pour frapper · appui long : viser un membre' : pv.reason === 'range' || pv.reason === 'sight' ? 'Retouchez pour vous approcher' : pv.reason === 'ap' ? `Il vous reste ${o.ap} PA` : ''}</small>`;
   } else {
     const ok = o.mine && o.cost <= o.ap, k = o.risk || { opp: 0, watch: 0 };

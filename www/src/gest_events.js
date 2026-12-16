@@ -1,0 +1,112 @@
+// www/src/gest_events.js — Ce que le corps fait quand le monde parle (pur : ni rendu, ni page, ni aléa). Un événement du cœur donne une liste
+// d'ordres de geste ; anim_sim.js les joue sur les êtres présents à l'écran. Héros et PNJ sont traités pareil : celui qui apprend se tourne
+// vers le maître et hoche la tête, le garde qui donne l'alerte crie la main en porte-voix, celui dont le toit s'effondre se protège la tête.
+// Ordre : { i: indice de l'être | at: [x, y, r] (les gens à r m de la case x, y), c: 'clip' ou 'clip|repli', o: options du clip,
+//          f: indice vers qui se tourner, fc: [x, y] case vers où se tourner, act: 1 (le geste occupe le corps), cd: secondes avant
+//          de rejouer ce geste sur le même être, brace: force du rattrapage (main au mur, à l'épaule du voisin), by: d'où vient la poussée,
+//          door: [x, y] (la main pousse la porte), late: secondes d'attente avant le geste }.
+// Les événements des fils voisins (grimpe, charrettes, serrures, guet, écrits, fantômes…) sont lus avec leurs champs de main v21.22 ;
+// ceux du fil Rangs (knack_up, fumble) attendent sa fusion : sans eux rien ne part.
+import { MATH_CAPS } from './data_world.js';
+import { getNpc } from './state.js';
+import { hitForce } from './gesture.js';
+
+const FL = MATH_CAPS.FLAGS, N = {};
+const G = (i, c, o, f, more) => Object.assign({ i, c, o: o || null, f: f === undefined ? -1 : f }, more || null);
+const ok = (i) => typeof i === 'number' && i >= 0;
+const SQUAD = { follow: 'beckon', hold: 'halt', goto: 'point', attack: 'point', defend: 'beckon', retreat: 'call_out' };
+const LOCK = { cry: 'call_out', fail: 'shake_head', picked: 'nod', woken: 'startle', locked: 'shrug' };
+const WARD = { alarm: 'call_out', challenge: 'halt', doubt: 'size_up', woken: 'startle' }; // ward.js, ward_watch.js : les autres sortes (tir, chute, fonds) n'ont pas de geste ici
+
+// Les deux êtres d'un échange se font face et font chacun leur geste.
+function pair(a, ca, b, cb, oa, ob) { const r = []; if (ok(a)) r.push(G(a, ca, oa, b)); if (ok(b)) r.push(G(b, cb, ob, a)); return r; }
+
+// Ordres de geste d'un événement (tableau vide s'il ne dit rien au corps). P : indice du héros.
+export function simGestures(e, s, P = s.playerIdx) {
+  const t = e.t, i = e.idx;
+  switch (t) {
+    // --- le corps encaisse : main au mur ou à l'épaule du voisin (env_touch.braceFor) ---
+    case 'hit': { if (!e.dmg || !ok(e.d)) return []; const k = hitForce(e.dmg, getNpc(s, e.d, N).maxHp, e.crit);
+      return k >= 1.1 ? [{ i: e.d, brace: Math.min(2, k), by: e.a }] : []; }
+    case 'shove': return e.ok && ok(e.d) ? [{ i: e.d, brace: 1.3, by: e.a }] : [];
+    case 'nudge': return ok(i) ? [{ i, brace: e.how === 'swap' ? 0.5 : 0.7, by: e.by }] : [];
+    case 'slip': return ok(i) ? [G(i, 'stumble', null, -1, { cd: 3 }), { i, brace: 0.9, by: -1 }] : [];
+    case 'door': return e.open && e.x !== undefined ? [{ door: [e.x, e.y] }] : [];
+    // --- alerte, ordres, guet ---
+    case 'alarm': return ok(i) ? [G(i, e.kind === 'dread' ? 'gasp' : 'call_out', null, e.by, { cd: 8 })] : [];
+    case 'halt': return ok(i) ? [G(i, 'halt', null, P, { cd: 6 })] : [];
+    case 'squad_order': { const r = [G(P, SQUAD[e.k] || 'point', null, -1, { cd: 1.5 })];
+      for (const w of (e.who || []).slice(0, 4)) r.push(G(w, 'nod', null, P, { cd: 2, late: 0.35 })); return r; }
+    case 'ward': return ok(i) && WARD[e.k] ? [G(i, e.k === 'alarm' && e.horn ? 'blow_horn' : WARD[e.k], null, -1, { cd: 6 })] : [];
+    case 'watch': return ok(i) ? [G(i, 'size_up', null, -1, { cd: 20 })] : [];
+    case 'cart_rob': return ok(i) ? [G(i, 'halt', null, P, { cd: 6 })] : [];
+    // --- soins et blessures ---
+    case 'ally_heal': return ok(i) ? [G(i, 'heal_ally|use', null, e.of)] : [];
+    case 'fracture': return ok(i) ? [G(i, 'hold_wound', { for: 3 }, -1, { cd: 4 })] : [];
+    case 'gash': return ok(i) ? [G(i, 'hold_wound', { for: 2 }, -1, { cd: 4 })] : [];
+    case 'trap': return ok(i) ? [G(i, 'pain_kneel', { for: 2 }, -1, { act: 1, cd: 4 })] : [];
+    case 'splint': return ok(i) ? [G(i, 'use')] : [];
+    case 'prosthetic': case 'mended': return ok(i) ? [G(i, 'stretch', null, -1, { cd: 10 })] : [];
+    case 'ghost_chill': return ok(i) ? [G(i, 'shiver', { for: 2 }, -1, { cd: 8 })] : [];
+    // --- deuil, foi, joie ---
+    case 'mourn': return ok(i) && e.of !== undefined ? [G(i, 'weep', { for: 5 }, -1, { act: 1, cd: 30 })] : [];
+    case 'ritual': return ok(i) ? [G(i, 'invoke', null, -1, { cd: 3 })] : [];
+    case 'weapon_named': return ok(i) ? [G(i, 'raise_blade', null, -1, { cd: 10 })] : [];
+    case 'feat': return ok(i) ? [G(i, 'fist_pump', null, -1, { cd: 20 })] : [];
+    case 'disc_up': return ok(i) && e.tier ? [G(i, 'fist_pump', null, -1, { cd: 20 })] : [];
+    case 'talent': return ok(i) ? [G(i, 'think', null, -1, { cd: 20 })] : [];
+    case 'tamed': return ok(P) ? [G(P, 'fist_pump', null, i, { cd: 10 })] : [];
+    case 'force_up': return ok(i) ? [G(i, 'fist_pump', null, -1, { cd: 20 })] : [];
+    case 'knack_up': return ok(i) ? [G(i, (e.r | 0) >= 4 ? 'raise_blade' : 'fist_pump', null, -1, { cd: 15 })] : [];
+    case 'quest_done': return pair(i, 'handshake', P, e.major ? 'fist_pump' : 'nod');
+    case 'betrothal': return pair(e.a, 'propose', e.b, 'gasp', { for: 3 });
+    // --- apprendre, échanger, écrire ---
+    case 'lesson': case 'npc_lesson': case 'knack_lesson': return pair(e.by, 'point', i, 'nod'); // knack_lesson : fil Rangs (PR 102)
+    case 'lesson_letters': return pair(e.by, 'point', i, 'read', null, { for: 2 });
+    case 'npc_trade': return pair(i, 'handshake', e.from, 'handshake');
+    case 'crafted_for': return pair(i, 'give', e.by, 'take'); // idx : l'artisan, by : l'acheteur (npc_trade)
+    case 'coin': return ok(i) && i !== P ? [G(i, 'nod', null, P, { cd: 30 })] : [];
+    case 'title_deed': return ok(i) ? [G(i, 'read', { for: 2 }, -1, { cd: 10 })] : [];
+    case 'doc_written': return ok(i) ? [G(i, 'write_desk', { for: 3 }, -1, { act: 1, cd: 10 })] : [];
+    case 'study': return ok(i) ? [G(i, 'read', { for: 3 }, -1, { act: 1, cd: 10 })] : [];
+    case 'plot': return ok(i) ? [G(i, 'whisper', null, -1, { cd: 15 })] : [];
+    case 'recruit': return ok(i) ? [G(i, 'salute', null, P, { cd: 10 })] : [];
+    case 'robbed': return ok(i) ? [G(i, 'fist_shake', null, e.by, { cd: 8 })] : [];
+    case 'equip': // l'arme équipée va au fourreau : dégainer, c'est l'événement « wield » (fil Équipement)
+      return ok(i) && !(s.combat && e.slot !== 'weapon') ? [G(i, e.slot !== 'weapon' ? 'don_armor' : 'adjust_belt', null, -1, { cd: 1 })] : [];
+    // --- le décor bouge : glace, toit, fantôme ---
+    case 'roof_fall': return [{ at: [e.x, e.y, 9], c: 'cover_head', o: { for: 1.5 }, f: -1, cd: 6 }];
+    case 'ice_creak': return [{ at: [e.x, e.y, 4], c: 'balance', o: { for: 1.5 }, f: -1, cd: 5 }];
+    case 'ice_break': return ok(i) ? [G(i, 'fall_air', { for: 0.8 }, -1, { cd: 3 })] : [];
+    case 'ghost_rise': return [{ at: [e.x, e.y, 12], c: 'startle', o: null, f: -1, fc: [e.x, e.y], cd: 10 }];
+    case 'ghost_banish': return ok(e.by) ? [G(e.by, 'ward_off', null, i)] : [];
+    // --- grimpe, vol (fil Grimpe) ---
+    case 'climb_over': return ok(i) ? [G(i, 'vault', null, -1, { cd: 1 })] : [];
+    case 'climb_fall': return ok(i) && (e.h || 0) < 1.5 ? [G(i, 'land_hard', null, -1, { cd: 1 })] : [];
+    case 'fly_end': return ok(i) ? [G(i, 'land_roll', null, -1, { cd: 1 })] : [];
+    case 'climb_giveup': return ok(i) ? [G(i, 'shrug', null, -1, { cd: 5 })] : [];
+    // --- objets lourds, charrettes (fils Objets, Rouliers) ---
+    case 'obj_stuck': return ok(i) ? [G(i, 'strain', null, -1, { cd: 4 })] : [];
+    case 'cart_heave': return [{ at: [e.x, e.y, 3], c: 'push_heavy', o: { for: 2 }, f: -1, fc: [e.x, e.y], cd: 4 }];
+    case 'cart_drv': return ok(i) ? [G(i, 'whip_reins', null, -1, { cd: 5 })] : [];
+    case 'cart_bog': return [{ at: [e.x, e.y, 4], c: 'shake_head', o: null, f: -1, fc: [e.x, e.y], cd: 8 }];
+    case 'carter_eat': return ok(i) ? [G(i, 'eat', { for: 2.2 }, -1, { act: 1, cd: 30 })] : [];
+    // --- serrures, lumière (fil Nuit) ---
+    case 'lock': return ok(i) && LOCK[e.k] ? [G(i, LOCK[e.k], null, e.k === 'cry' ? e.tg : -1, { cd: 4 })] : []; // cry : le témoin crie vers le voleur (tg)
+    case 'light': return ok(i) && e.k === 'on' ? [G(i, 'light_torch', null, -1, { cd: 6 })] : [];
+    // --- maladresse du novice (fil Rangs) ---
+    case 'fumble': return ok(i) ? [G(i, 'stumble', null, -1, { cd: 3 }), { i, brace: 0.6, by: -1 }] : [];
+    default: return [];
+  }
+}
+
+// Les événements qu'on lit (pour les tests et pour merge.mjs : un nom repris par un autre fil avec un autre sens se voit ici).
+simGestures.reads = ['hit', 'shove', 'nudge', 'slip', 'door', 'alarm', 'halt', 'squad_order', 'ward', 'watch', 'cart_rob', 'ally_heal',
+  'fracture', 'gash', 'trap', 'splint', 'prosthetic', 'mended', 'ghost_chill', 'mourn', 'ritual', 'weapon_named', 'feat', 'disc_up', 'talent',
+  'tamed', 'force_up', 'knack_up', 'quest_done', 'betrothal', 'lesson', 'npc_lesson', 'lesson_letters', 'npc_trade', 'crafted_for', 'coin',
+  'title_deed', 'doc_written', 'study', 'plot', 'recruit', 'robbed', 'equip', 'roof_fall', 'ice_creak', 'ice_break', 'ghost_rise',
+  'ghost_banish', 'climb_over', 'climb_fall', 'fly_end', 'climb_giveup', 'obj_stuck', 'cart_heave', 'cart_drv', 'cart_bog', 'carter_eat',
+  'lock', 'light', 'fumble', 'knack_lesson'];
+
+// Vivant et réveillé : un mort ou un dormeur ne fait pas de geste (sauf se rattraper, qui ne vient que d'un coup reçu éveillé).
+simGestures.able = (s, i) => { if (!ok(i)) return false; const f = getNpc(s, i, N).bitFlags; return !!(f & FL.ALIVE) && !(f & FL.ASLEEP); };

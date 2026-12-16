@@ -10,6 +10,8 @@ import { bodyLook } from './combat_fx.js';
 import { feedAnimFx } from './anim_live.js';
 import { feedShots } from './gfx_shots.js';
 import { feedBodyFx } from './body_fx.js';
+import { fightLate } from './fight_fx.js';
+import { guardOf } from './combat_guard.js';
 
 const N = {}, NT = {};
 // intents du cœur -> clips du prompt (anim_clips.json) ; clip absent = sans effet
@@ -22,6 +24,27 @@ const sty = (ctx, k, alt) => (ctx.floatText && ctx.floatText.styles[k] ? k : alt
 
 function shakeDir(app, a, m, k) { const c = app.ctx.cam; if (!c || !a || !m) return; const dx = m.position.x - a.position.x, dz = m.position.z - a.position.z, l = Math.hypot(dx, dz) || 1; c.sdx = dx / l; c.sdz = dz / l; app.shake = Math.max(app.shake, k); }
 
+// Le coup arrive (tout de suite, ou à l'instant du contact : fight_fx.fightLate) : son, sang, étincelles, sursaut, chiffres.
+const ZY = [1.15, 1.6, 1.25, 1.25, 0.5, 0.5]; // hauteur de l'impact selon la partie touchée (combat.js : act.part)
+function landHit(app, e) {
+  const s = app.state, ctx = app.ctx, meshes = ctx.entityMeshes, gore = s.settings.gore | 0, m = meshes.get(e.d + 1), a = meshes.get(e.a + 1);
+  const t = getNpc(s, e.d, N), child = (t.ageLife & 7) < 2, parried = !e.dmg, shield = /^shield/.test(((s.ext[e.d] || {}).gear || {}).off || ''); // dégâts nuls : parade ou blocage, ni sang ni son de coup
+  if (hooks.sound) hooks.sound(parried ? (shield ? 'block_shield' : 'parry') : e.crit ? 'crit' : 'hit', m, e); else if (app.legacySound) app.legacySound(e.crit ? 'crit' : 'hit');
+  if (!m) return;
+  const hy = m.position.y + ZY[e.part | 0] * (m.scale.y || 1), hx = m.position.x + (a ? (a.position.x - m.position.x) * 0.15 : 0), hz = m.position.z + (a ? (a.position.z - m.position.z) * 0.15 : 0);
+  if (a && Math.hypot(a.position.x - m.position.x, a.position.z - m.position.z) > 3.5) spawnProjectile(ctx.phys, 0, a.position.x, a.position.y + 1.4, a.position.z, m.position.x, m.position.y + 1.1, m.position.z);
+  if (parried) { if (!fightLate.def(e)) playAction(m, 'parry', a); spawnSparks(ctx, m.position.x + (a ? (a.position.x - m.position.x) * 0.3 : 0), m.position.y + 1.2, m.position.z + (a ? (a.position.z - m.position.z) * 0.3 : 0));
+    spawnFloatingText(ctx.floatText, 'block', shield ? 'Bloqué' : 'Paré', m.position.x, m.position.y + 1.8, m.position.z); if (a) shakeDir(app, a, m, 0.12); return; }
+  playAction(m, 'hit', a);
+  if (!child) spawnDecal(ctx.vfx, 0, m.position.x + (e.dmg % 3 - 1) * 0.3, m.position.z, 0.6 + gore * 0.35 + (e.crit ? 0.4 : 0), { gore, ageLife: t.ageLife & 7, y: m.position.y });
+  spawnParticles(ctx.vfx, 'impact', hx, hy, hz, e.crit ? 10 : 5, 0.6, 1.2); // là où le coup a porté : tête, bras, buste, jambes
+  if ((e.part | 0) === 1 && guardOf(s, e.d).helm) spawnSparks(ctx, hx, hy + 0.1, hz); // le casque encaisse : le fer sonne
+  spawnFloatingText(ctx.floatText, e.crit ? sty(ctx, 'damage_crit', 'crit') : sty(ctx, 'damage_normal', 'damage'), e.crit ? `${e.dmg}!` : `${e.dmg}`, m.position.x, m.position.y + 1.8, m.position.z);
+  if (a) { applyKnockback(ctx.phys, m, m.position.x - a.position.x, m.position.z - a.position.z, (e.crit ? 4 : 1.6) * (1 + (m.userData.hitK | 0) * 0.35)); shakeDir(app, a, m, e.crit ? 0.4 : 0.2 + (m.userData.hitK | 0) * 0.06); }
+  applyDismembermentVisual(m, bodyLook(s, e.d, t), child ? null : ctx.scene); // membre par membre, prothèses comprises (combat_fx.js)
+  if (hooks.impact) hooks.impact(m, a, e);
+}
+
 export function routeFxEvents(app, ev) {
   const s = app.state, ctx = app.ctx, meshes = ctx.entityMeshes, gore = s.settings.gore | 0;
   if (hooks.events && ev.length) hooks.events(app, ev); // voix, SFX de jeu, musique (audio_fx.js)
@@ -30,26 +53,14 @@ export function routeFxEvents(app, ev) {
   if (ev.length) feedBodyFx(app, ev); // les témoins se tournent vers le bruit, sursautent si c'est violent et proche (body_fx.js)
   for (const e of ev) {
     if (e.t === 'hit') {
-      const m = meshes.get(e.d + 1), a = meshes.get(e.a + 1), t = getNpc(s, e.d, N), child = (t.ageLife & 7) < 2;
-      const parried = !e.dmg, shield = /^shield/.test(((s.ext[e.d] || {}).gear || {}).off || ''); // dégâts nuls : parade ou blocage, ni sang ni son de coup
-      if (hooks.sound) hooks.sound(parried ? (shield ? 'block_shield' : 'parry') : e.crit ? 'crit' : 'hit', m, e); else if (app.legacySound) app.legacySound(e.crit ? 'crit' : 'hit');
-      if (a) { playAction(a, 'attack', m); const sock = a.getObjectByName('Socket_HandR'); if (sock) startWeaponTrail(ctx.phys, sock, e.crit ? 'fire' : 'steel'); if (e.a !== s.playerIdx) recenterOn(ctx, a.position.x, a.position.z); }
-      if (!m) continue;
-      if (a && Math.hypot(a.position.x - m.position.x, a.position.z - m.position.z) > 3.5) spawnProjectile(ctx.phys, 0, a.position.x, a.position.y + 1.4, a.position.z, m.position.x, m.position.y + 1.1, m.position.z);
-      if (parried) { playAction(m, 'parry', a); spawnSparks(ctx, m.position.x + (a ? (a.position.x - m.position.x) * 0.3 : 0), m.position.y + 1.2, m.position.z + (a ? (a.position.z - m.position.z) * 0.3 : 0));
-        spawnFloatingText(ctx.floatText, 'block', shield ? 'Bloqué' : 'Paré', m.position.x, m.position.y + 1.8, m.position.z); if (a) shakeDir(app, a, m, 0.12); continue; }
-      playAction(m, 'hit', a);
-      if (!child) spawnDecal(ctx.vfx, 0, m.position.x + (e.dmg % 3 - 1) * 0.3, m.position.z, 0.6 + gore * 0.35 + (e.crit ? 0.4 : 0), { gore, ageLife: t.ageLife & 7, y: m.position.y });
-      spawnParticles(ctx.vfx, 'impact', m.position.x, m.position.y + 1.1, m.position.z, e.crit ? 10 : 5, 0.6, 1.2);
-      spawnFloatingText(ctx.floatText, e.crit ? sty(ctx, 'damage_crit', 'crit') : sty(ctx, 'damage_normal', 'damage'), e.crit ? `${e.dmg}!` : `${e.dmg}`, m.position.x, m.position.y + 1.8, m.position.z);
-      if (a) { applyKnockback(ctx.phys, m, m.position.x - a.position.x, m.position.z - a.position.z, e.crit ? 4 : 1.6); shakeDir(app, a, m, e.crit ? 0.4 : 0.2); }
-      applyDismembermentVisual(m, bodyLook(s, e.d, t), child ? null : ctx.scene); // membre par membre, prothèses comprises (combat_fx.js)
-      if (hooks.impact) hooks.impact(m, a, e);
+      const a = meshes.get(e.a + 1), m0 = meshes.get(e.d + 1);
+      if (a) { playAction(a, 'attack', m0); const sock = a.getObjectByName('Socket_HandR'); if (sock) startWeaponTrail(ctx.phys, sock, e.crit ? 'fire' : 'steel'); if (e.a !== s.playerIdx) recenterOn(ctx, a.position.x, a.position.z); }
+      if (!fightLate(app, e, () => landHit(app, e))) landHit(app, e); // l'impact tombe quand la lame arrive (fight_fx.js)
     } else if (e.t === 'miss') {
-      const m = meshes.get(e.d + 1), a = meshes.get(e.a + 1);
-      if (hooks.sound) hooks.sound('miss', m); else if (app.legacySound) app.legacySound('miss');
+      const a = meshes.get(e.a + 1), m = meshes.get(e.d + 1);
       if (a) playAction(a, 'attack', m);
-      if (m) spawnFloatingText(ctx.floatText, sty(ctx, 'status_dodge', 'miss'), 'Raté', m.position.x, m.position.y + 1.8, m.position.z);
+      const go = () => { const d = meshes.get(e.d + 1); if (hooks.sound) hooks.sound('miss', d); else if (app.legacySound) app.legacySound('miss'); if (d) spawnFloatingText(ctx.floatText, sty(ctx, 'status_dodge', 'miss'), 'Raté', d.position.x, d.position.y + 1.8, d.position.z); };
+      if (!fightLate(app, e, go)) go();
     } else if (e.t === 'sever') {
       const m = meshes.get(e.idx + 1), t = getNpc(s, e.idx, NT);
       if (!m) continue;
@@ -59,8 +70,9 @@ export function routeFxEvents(app, ev) {
     } else if (e.t === 'death' || e.t === 'down') { // à terre : même chute ; mort tardive (late) : il gît déjà
       const m = meshes.get(e.idx + 1), t = getNpc(s, e.idx, NT);
       if (!m || e.late) continue;
-      m.userData.keepVisible = true; playAction(m, e.t === 'down' && m.userData.rig ? 'down' : 'die', meshes.get(e.by + 1)); // à terre : jeté sur le dos, il souffre ; mort : il tombe à l'opposé du coup
-      if ((t.ageLife & 7) >= 2) spawnDecal(ctx.vfx, 0, m.position.x, m.position.z + 0.4, 1.6 + gore * 0.3, { gore, ageLife: t.ageLife & 7, y: m.position.y });
+      m.userData.keepVisible = true; const kind = e.t === 'down' && m.userData.rig ? 'down' : 'die', ag = t.ageLife & 7;
+      const go = () => { playAction(m, kind, meshes.get(e.by + 1)); if (ag >= 2) spawnDecal(ctx.vfx, 0, m.position.x, m.position.z + 0.4, 1.6 + gore * 0.3, { gore, ageLife: ag, y: m.position.y }); }; // à terre : jeté sur le dos, il souffre ; mort : il tombe à l'opposé du coup
+      if (!fightLate.at(e.idx, go)) go(); // il tombe quand le coup arrive
     } else if (e.t === 'collapse' && e.x !== undefined) spawnDebris(ctx.phys, e.x * 2, 0.5, e.y * 2, 14, 5);
     else if (e.t === 'combat_start' || e.t === 'combat_end') { if (hooks.music) hooks.music(e.t === 'combat_start'); }
     else if (e.t === 'crafted') { const m = meshes.get(s.playerIdx + 1); if (m) playAction(m, 'forge_hammer'); }

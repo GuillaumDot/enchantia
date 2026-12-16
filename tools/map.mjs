@@ -2,7 +2,8 @@
 // tools/map.mjs — Voir le monde sans navigateur (cœur pur sous Node, même genCell que le jeu).
 //   node tools/map.mjs find [texte]                  bourgs et lieux (id, clé, nom, case, rayon) : où téléporter une capture
 //   node tools/map.mjs town brumeval [--pad 6]       plan ASCII d'un bourg (rues, maisons, portes des remparts, pièces, eau, arbres)
-//   node tools/map.mjs png out.png [--at 58,50] [--size 400] [--px 2] [--seed 7]   carte en couleurs (PNG sans dépendance)
+//   node tools/map.mjs png out.png [--at 58,50] [--size 400] [--px 2] [--seed 7] [--biome]   carte en couleurs (PNG sans dépendance) ;
+//                                                    --biome : teinte du biome (biome.js) sous les arbres et l'eau
 // Légende ASCII : ~ eau  = route  + dalles  # bloqué (mur, maison, meuble)  G porte de rempart  r pièce visitable  T arbre
 //                 " broussaille  . herbe  , terre  f champ  ^ roche  o filon  * neige  @ centre du bourg
 import fs from 'fs';
@@ -11,7 +12,7 @@ import { pathToFileURL } from 'url';
 import { srcDir } from './lib/repo.mjs';
 
 const imp = (m) => import(pathToFileURL(srcDir() + '/' + m + '.js').href);
-const [grid, town, sites, rooms] = await Promise.all(['grid', 'settlement', 'settle_sites', 'interiors'].map(imp));
+const [grid, town, sites, rooms, bio] = await Promise.all(['grid', 'settlement', 'settle_sites', 'interiors', 'biome'].map(imp));
 const argv = process.argv.slice(2), opt = (k, d) => { const i = argv.indexOf(k); return i >= 0 ? argv[i + 1] : d; };
 const seed = +opt('--seed', 7) >>> 0, c = grid.createChunkCache(seed, 64), cmd = argv[0];
 const places = [...town.SETTLEMENTS.map((t) => ({ ...t, what: 'bourg' })), ...sites.SITES.map((t) => ({ ...t, what: 'lieu' }))];
@@ -38,12 +39,14 @@ if (cmd === 'find') {
   console.log(out.join('\n'));
 } else if (cmd === 'png') {
   const file = argv[1] || 'carte.png', [cx, cy] = (opt('--at', '0,0')).split(',').map(Number), N = +opt('--size', 400), px = +opt('--px', 2), W = N * px;
+  const SB = {}, BIO = argv.includes('--biome') && [[150, 176, 92], [70, 104, 70], [52, 86, 50], [96, 116, 88], [150, 136, 110], [170, 140, 96], [170, 186, 120], [80, 74, 60], [230, 232, 236], [196, 180, 140]]; // prairie … grève
   const COL = [[96, 130, 70], [120, 100, 72], [196, 176, 130], [130, 130, 128], [52, 92, 140], [128, 96, 60], [90, 80, 96], [235, 238, 242], [70, 60, 50], [170, 168, 160]];
   const raw = Buffer.alloc((W * 3 + 1) * W);
   for (let j = 0; j < N; j++) for (let i = 0; i < N; i++) {
     const x = cx - (N >> 1) + i, y = cy - (N >> 1) + j, k = cell(x, y);
     let col = COL[k.surf] || [255, 0, 255];
-    if (k.cover === 2 && k.flags & 1) col = [38, 70, 40]; else if (k.flags & 1) col = [40, 36, 34]; else if (k.cover === 1) col = col.map((v) => v * 0.85);
+    if (BIO && k.surf !== 4 && !(k.flags & 4)) { const b = bio.sampleBiome(seed, x, y, SB); col = BIO[b.b].map((v) => v * (0.82 + b.e * 0.35)); if (k.cover === 2 && k.flags & 1) col = col.map((v) => v * 0.55); }
+    else if (k.cover === 2 && k.flags & 1) col = [38, 70, 40]; else if (k.flags & 1) col = [40, 36, 34]; else if (k.cover === 1) col = col.map((v) => v * 0.85);
     for (let b = 0; b < px; b++) for (let a = 0; a < px; a++) { const o = (j * px + b) * (W * 3 + 1) + 1 + (i * px + a) * 3; raw[o] = col[0]; raw[o + 1] = col[1]; raw[o + 2] = col[2]; }
   }
   for (const p of places) { const i = p.x - cx + (N >> 1), j = p.y - cy + (N >> 1); if (i < 1 || j < 1 || i >= N - 1 || j >= N - 1) continue; for (let d = -2 * px; d <= 2 * px; d++) for (const [a, b] of [[i * px + d, j * px], [i * px, j * px + d]]) { const o = b * (W * 3 + 1) + 1 + a * 3; if (o > 0 && o < raw.length - 3) raw.set(p.what === 'bourg' ? [255, 60, 40] : [255, 220, 0], o); } }

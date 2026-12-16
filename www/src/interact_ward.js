@@ -3,7 +3,7 @@
 // une herse close ; parler au garde : comment se tient le guet, payer un renfort, demander la permission de monter.
 // findWardAction propose (gameplay.findInteraction), useWard exécute ; wardChoices / wardChoose s'ajoutent au dialogue d'un garde.
 import { MATH_CAPS } from './data_world.js';
-import { getNpc } from './state.js';
+import { getNpc, setNpc } from './state.js';
 import { wd, wardOf, wardState, placeById, WARD, LEVEL_FR, UPGRADE_FR, fundWard, night } from './ward.js';
 import { postsOf } from './ward_posts.js';
 import { upOf, goUp, goDown } from './ward_wall.js';
@@ -14,6 +14,8 @@ import { GATES } from './interiors.js';
 import { revealFog } from './explore.js';
 import { soc, standing, addRepute, placeName } from './repute.js';
 import { isPredator } from './beast_mood.js';
+import { fearOf, filterOf, admitOf, clearHero, FEE, FILTER_FR } from './gate_rule.js';
+import { adaptLine } from './ward_adapt.js';
 
 const FL = MATH_CAPS.FLAGS, N = {}, P = {}, DIRS = ['à l\'est', 'au sud-est', 'au sud', 'au sud-ouest', 'à l\'ouest', 'au nord-ouest', 'au nord', 'au nord-est'];
 const cheb = (a, x, y) => Math.max(Math.abs(a.gridX - x), Math.abs(a.gridY - y));
@@ -89,16 +91,24 @@ export function wardChoices(s, i) {
   const w = wardOf(s, e.town), out = [{ k: 'w_ask', label: 'Comment se tient le guet ?' }];
   if (w.u < 3) out.push({ k: 'w_fund', label: `Payer ${UPGRADE_FR[w.u + 1]} (${WARD.fund[w.u + 1]} c)`, off: getNpc(s, s.playerIdx, P).copper < WARD.fund[w.u + 1] });
   if (postsOf(s, e.town).posts.some((q) => q.top) && !onWatchOk(s, e.town)) out.push({ k: 'w_perm', label: 'Puis-je monter sur le rempart ?' });
+  if (filterOf(s, e.town) >= 2 && admitOf(s, e.town, s.playerIdx) === 1) { const f = FEE[filterOf(s, e.town)]; out.push({ k: 'w_pass', label: f ? `Se présenter (droit de passage ${f} c)` : 'Se présenter', off: getNpc(s, s.playerIdx, P).copper < f }); } // filtrage à l'entrée (gate_rule.js)
   return out;
 }
 export function wardChoose(s, i, k) {
-  if (!/^w_(ask|fund|perm)$/.test(k)) return null;
+  if (!/^w_(ask|fund|perm|pass)$/.test(k)) return null;
   const e = s.ext[i], id = e.town, w = wardOf(s, id), st = wardState(s, id), t = placeById(id);
   if (k === 'w_ask') {
     const q = ['la première veille', 'la seconde veille', 'la garde de jour'][e.qt] || 'la veille', last = st.d && s.day - st.d <= 3 ? ` On a sonné l'alerte ${s.day === st.d ? 'cette nuit' : 'il y a ' + (s.day - st.d) + ' jours'}.` : '';
     const b = s.w && s.w.bg && s.w.bg[id], ago = b ? s.day - b[0] : 9, when = ago <= 0 ? 'cette nuit' : ago === 1 ? 'la nuit dernière' : `il y a ${ago} nuits`; // cambriolage (burglary.js)
     const thief = ago <= 4 ? (b[2] ? ` On a surpris un voleur des repaires ${when}.` : ` Un voleur a forcé une maison ${when}. On double les rondes.`) : '';
-    return { text: `${placeName(id)} a ${LEVEL_FR[w.lvl]}. Je prends ${q}.${w.bar ? ` Les portes ferment à ${WARD.curfew} h, jusqu'à l'aube.` : ''}${w.u ? ` On a ${UPGRADE_FR.slice(1, w.u + 1).join(', ')}.` : ''}${last}${thief}${t && t.walls && t.walls.length ? ' Rien ne passe le rempart sans qu\'on le voie.' : ''}` };
+    const why = {}, fear = fearOf(s, id, why), top = why.top, lvl = filterOf(s, id), cause = !top ? '' : top.k === 'camp' ? ` Les brigands du ${top.name} ne sont pas loin.` : top.k === 'road' ? ' Des bandes rançonnent nos routes.' : top.k === 'thief' ? ' On a eu un voleur.' : top.k === 'alarm' ? ' On vient de sonner l\'alerte.' : '';
+    const gate = fear < 20 ? '' : ` Aux entrées, ${FILTER_FR[lvl]}.${cause}`;
+    return { text: `${placeName(id)} a ${LEVEL_FR[w.lvl]}. Je prends ${q}.${w.bar ? ` Les portes ferment à ${WARD.curfew} h, jusqu'à l'aube.` : ''}${w.u ? ` On a ${UPGRADE_FR.slice(1, w.u + 1).join(', ')}.` : ''}${last}${thief}${gate}${adaptLine(s, id)}${t && t.walls && t.walls.length ? ' Rien ne passe le rempart sans qu\'on le voie.' : ''}` };
+  }
+  if (k === 'w_pass') { // le héros se présente : nom, affaire, droit de passage ; il entre jusqu'au soir
+    const f = FEE[filterOf(s, id)], p = getNpc(s, s.playerIdx, P); if (p.copper < f) return { text: 'Pas un sou ? Alors tu attends dehors.' };
+    if (f) { setNpc(s, s.playerIdx, { copper: p.copper - f }); const n = getNpc(s, i, N); setNpc(s, i, { copper: n.copper + f }); }
+    clearHero(s, id); return { text: f ? `Le garde empoche ${f} cuivres. « C'est bon, passe. Et pas d'histoires. »` : '« Bon. Passe, mais je t\'ai à l\'œil. »' };
   }
   if (k === 'w_fund') { const r = fundWard(s, id); if (r.ok) addRepute(s, id, 4, 0); return { text: r.ok ? `${r.text} Merci pour le bourg.` : r.text }; }
   const L = soc(s).law[id], sd = standing(s, id);

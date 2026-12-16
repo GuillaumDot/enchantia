@@ -13,6 +13,7 @@ import { armOf, bodyTurn } from './combat_body.js';
 import { guarding, staggered, sight } from './combat_env.js';
 import { previewAction, execAction } from './combat.js';
 import { chemTurn, chemEnter } from './combat_chem.js';
+import { guardUp } from './guard_up.js';
 
 const C = MATH_CAPS, FL = C.FLAGS, A = {}, B = {}, O = {}, T = {};
 export const REACT = Object.freeze({ flank: 10, back: C.FLANK, parry: 0.5 });
@@ -94,8 +95,8 @@ export function arrive(s, cb, idx) {
 export function parry(s, a, t, dmg) {
   const cb = s.combat; if (!cb || !(dmg > 0) || !guarding(s, t) || rx(cb).used[t]) return dmg;
   if (arcOf(s, getNpc(s, a, A), getNpc(s, t, B), t) === 2) return dmg;
-  const left = Math.floor(dmg * REACT.parry); rx(cb).used[t] = 1;
-  s.events.push({ t: 'react', a: t, d: a, k: 'parry', saved: dmg - left, tick: s.tick });
+  const g = guardUp(s, t), left = Math.floor(dmg * g.keep); rx(cb).used[t] = 1; // bouclier 30 %, lame 50 %, à mains nues 60 % (guard_up.js)
+  s.events.push({ t: 'react', a: t, d: a, k: 'parry', g: g.k, saved: dmg - left, tick: s.tick });
   return left;
 }
 

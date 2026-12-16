@@ -9,6 +9,7 @@ import { MATH_CAPS } from './data_world.js';
 import { getNpc, setNpc, hash2D } from './state.js';
 import { SETTLEMENTS } from './settlement.js';
 import { SITES } from './settle_sites.js';
+import { stepAdaptDay } from './ward_adapt.js';
 
 const FL = MATH_CAPS.FLAGS, N = {}, O = {};
 export const WARD = Object.freeze({
@@ -144,8 +145,8 @@ export function stepWardDay(s) {
   for (const id in m) {
     const r = m[id]; if (s.day - r[2] > 1) r[0] = Math.max(0, r[0] - WARD.forget);
     if (r[0] >= 60 && r[1] < 1 && +id < 100) { r[1] = 1; s.events.push({ t: 'ward', k: 'fund', p: +id, u: 1, town: 1, tick: s.tick }); }
-    if (!r[0] && !r[1]) delete m[id];
+    if (!r[0] && !r[1] && !r[3] && !r[4]) delete m[id]; // [3] [4] : ce que le guet a appris (ward_adapt.js)
   }
-  assignWatch(s);
+  stepAdaptDay(s); assignWatch(s);
   if (s.wd) { s.wd.doze = {}; s.wd.sus = {}; }
 }

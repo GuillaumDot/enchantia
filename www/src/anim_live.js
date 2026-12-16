@@ -14,6 +14,7 @@ import { joltBody, reachFor, TOUCH } from './anim_touch.js';
 import { libInfo } from './anim_lib.js';
 import { opinionOf, toneOf } from './npc_bonds.js'; import { toneFor } from './repute.js';
 import { greetFor, fidgetFor, hitForce, hitZone, useGesture, actGesture } from './gesture.js'; import { talkGesture } from './restraint_fx.js';
+import { fightLate } from './fight_fx.js'; import { feedSimAnim, stepSimAnim } from './anim_sim.js'; // gestes que réclame la simulation, contact du corps avec le décor
 
 const FL = MATH_CAPS.FLAGS, CM = MATH_CAPS.CELL_M, N = {}, Q = [], KEEP = [], CALM = /^(idle|idle_breath)?$/, TALL = /^(horse|stag|cow|bear)$/;
 const SND = { chop: 'syn_chop', mine: 'syn_mine', build: 'syn_chop', saw: 'syn_chop' }; // le son tombe avec le coup de hache, de pic, de marteau
@@ -36,7 +37,7 @@ export function playGesture(app, pm, it, o, legacy, x, y, z, opt) {
   const s = app.state, u = pm.userData, tm = it.idx !== undefined ? app.ctx.entityMeshes.get(getNpc(s, it.idx, N).entityId) : null;
   const g = flowOf(pm) ? actGesture(it.kind, o, it.sub, !!(tm && TALL.test(tm.userData.kind || ''))) : null;
   if (!g) { if (legacy) playAction(pm, legacy); return false; }
-  const far = (it.kind === 'pickup' || it.kind === 'search') && !(s.blocked && s.blocked(it.x, it.y, s.playerIdx)), touch = opt && opt.touch;
+  const far = (it.kind === 'pickup' || it.kind === 'search' || it.kind === 'board') && !(s.blocked && s.blocked(it.x, it.y, s.playerIdx)), touch = opt && opt.touch;
   const dx = x - pm.position.x, dz = z - pm.position.z, d = Math.hypot(dx, dz), sh = d < (far ? 5 : 3.4) && !s.combat ? Math.min(far ? 3 : 0.95, d - g[3]) : 0;
   if (sh > 0.15) u.spot = { x: pm.position.x + (dx / d) * sh, z: pm.position.z + (dz / d) * sh }; // le pas vers la chose (loco.js), tenu jusqu'au prochain déplacement
   for (let k = Q.length - 1; k >= 0; k--) if (Q[k].m === pm) { if (Q[k].touch) Q[k].touch(); Q.splice(k, 1); }
@@ -67,7 +68,7 @@ function start(q) { // le héros est en place : le geste part, la main ira sur l
 export function feedAnimFx(app, ev, hooks) {
   const s = app.state, M = app.ctx.entityMeshes, get = (i) => (i >= 0 ? M.get(i + 1) : undefined);
   if (hooks && hooks.sound && !TOUCH.play) TOUCH.play = (k, m) => hooks.sound(k, m);
-  let put = -1;
+  let put = -1; feedSimAnim(app, ev);
   for (const e of ev) {
     const t = e.t;
     if (t === 'hit') {
@@ -75,11 +76,11 @@ export function feedAnimFx(app, ev, hooks) {
       const u = m.userData, dir = a ? rel(m, a.position.x, a.position.z) : undefined;
       u.shield = /^shield/.test(((s.ext[e.d] || {}).gear || {}).off || '');
       if (flowOf(a) && flowOf(m) && /^(lie_hurt|knock_down)$/.test(u.rig.fu || '')) a.userData.strike = 'finish_down'; // il achève un homme à terre
-      if (!e.dmg) { joltBody(m, dir, 0.35); continue; }
+      if (!e.dmg) { if (!fightLate(app, e, () => joltBody(m, dir, 0.35))) joltBody(m, dir, 0.35); continue; }
       u.hitK = hitForce(e.dmg, getNpc(s, e.d, N).maxHp, e.crit); u.hitZone = hitZone(e.part);
-      joltBody(m, dir, 0.6 + u.hitK * 0.45);
+      const k = 0.6 + u.hitK * 0.45; if (!fightLate(app, e, () => joltBody(m, dir, k + (u.hitK | 0) * 0.2))) joltBody(m, dir, k); // le buste encaisse quand le coup arrive (fight_fx.js)
     } else if (t === 'miss') {
-      const m = get(e.d), a = get(e.a); if (!m || !a || getNpc(s, e.d, N).bitFlags & FL.ASLEEP) continue;
+      const m = get(e.d), a = get(e.a); if (!m || !a || getNpc(s, e.d, N).bitFlags & FL.ASLEEP || fightLate.def(e)) continue; // défense déjà choisie selon le coup (fight_fx.js)
       if (flowOf(m)) over(m, 'dodge', null, rel(m, a.position.x, a.position.z));
       else if (m.userData.beast && m.userData.rig && m.userData.rig.has('startle')) playAction(m, 'startle');
     } else if (t === 'shove') {
@@ -92,7 +93,7 @@ export function feedAnimFx(app, ev, hooks) {
     else if (t === 'care' || t === 'revive') { const a = get(t === 'care' ? e.a : e.by), d = get(t === 'care' ? e.d : e.idx); face(a, d); if (a && !over(a, 'heal_ally')) over(a, 'use'); }
     else if (t === 'daze') act(get(e.idx), 'daze', { for: 2.5 });
     else if (t === 'disarm') over(get(e.idx), 'disarm');
-    else if (t === 'pain') { if (e.why !== 'bleed' && e.why !== 'fall') over(get(e.idx), 'burn', { for: 1.4 }); }
+    else if (t === 'pain') { if (e.why === 'poison') over(get(e.idx), (e.dmg | 0) > 1 ? 'retch' : 'hold_wound', { for: 1.4 }); else if (e.why !== 'bleed' && e.why !== 'fall') over(get(e.idx), 'burn', { for: 1.4 }); } // le poison tord le ventre
     else if (t === 'use') { const m = get(e.idx), g = useGesture(e.key); if (g === 'eat') act(m, 'eat', { for: 2.2 }); else if (m) over(m, g); }
     else if (t === 'pickup') { const m = e.idx !== s.playerIdx && get(e.idx); if (m && over(m, 'pickup')) reachFor(m, e.x * CM, m.position.y + 0.06, e.y * CM, { in: 0.6, hold: 0.15, out: 0.4 }); }
     else if (t === 'put_down') { const m = e.idx !== put && !s.combat && get(e.idx); put = e.idx; if (m) over(m, 'place'); } // il se baisse et pose (inventory.dropItem) ; « tout poser » : un seul geste
@@ -137,7 +138,7 @@ export function stepAnimLive(ctx, s, p, dt) {
     idle(pm, pu, PR, dt, hr, s.playerIdx + 97, 'wanderer', '', (p.disease & 63) > 0);
     if ((A.st -= dt) <= 0 && !PR.flow.stance && PR.busy === 0) { A.st = 7; if (p.cold > 150) over(pm, 'shiver', { for: 3.5 }); else if (p.hp < p.maxHp * 0.3) over(pm, 'hold_wound', { for: 4 }); } // le corps du héros se lit comme celui des autres
   }
-  if (!L) return;
+  stepSimAnim(ctx, s, dt); if (!L) return;
   for (const it of L.near) {
     const m = it.mesh, u = m.userData, R = u.rig; if (!R) continue;
     const n = getNpc(s, it.i, N), f = n.bitFlags, alive = f & FL.ALIVE;

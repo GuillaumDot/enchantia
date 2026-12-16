@@ -15,7 +15,7 @@ import { provoke } from './relations.js';
 import { itemName } from './interact_env.js';
 import { questOffer, questOf, questCard, acceptQuest, turnInQuest, questLog, questState } from './quests.js';
 import { offerText } from './quest_data.js';
-import { lessonOffer, takeLesson, masterLine } from './masters.js';
+import { lessonOffer, takeLesson, masterLine } from './masters.js'; import { knackSay, knackUse, KN } from './knack.js'; import { jobFx, haggle } from './knack_jobs.js'; import { showOffer, showMe, knackFeat } from './knack_trial.js';
 import { stockShop, marketValue, marketReport, townPay } from './economy.js';
 import { purseOf, changeCoins, coinText, COIN } from './money.js';
 import { provide } from './outfit.js'; import { RENT, leaseOf, rentOut, giveBack } from './owner.js';
@@ -25,6 +25,7 @@ import { talkWho, talkWhy, talkPast, talkGreet } from './npc_talk.js';
 import { talkNews } from './npc_news.js';
 import { hear } from './npc_meet.js';
 import { cartChoices, cartChoose } from './cart_jobs.js';
+import { newsChoices, newsChoose } from './interact_news.js';
 
 const FL = MATH_CAPS.FLAGS, N = {}, P = {};
 export const NAMES = FIRST[0].flatMap((m, k) => [m, FIRST[1][k]]); // homme, femme en alternance (npc_names.js : 64 prénoms chacun)
@@ -43,8 +44,8 @@ const ext = (s, i) => s.ext[i] || (s.ext[i] = { perks: [], traits: [], inv: {}, 
 export const nameOf = (n, e) => shortName(n, e); // prénom unique dans son bourg, titre compris (Frère, Maître) : npc_names.js
 const roleOf = (s, i) => npcRole(getNpc(s, i, N), s.ext[i]);
 const value = (k) => barterTrade.valueOf ? barterTrade.valueOf(k) : 3;
-const buyPrice = (s, i, k) => Math.max(1, Math.ceil(marketValue(s, i, k, value(k)) * socialChoose.price(s, i) * priceMood(s, i))); // prix du lieu (economy.js) x accueil du bourg (repute.js) x client couvert de sang (wound_seen.js)
-const sellPrice = (s, i, k) => Math.max(1, Math.floor(marketValue(s, i, k, value(k)) * 0.6)); // prix du lieu : la rareté paie (economy.js)
+const buyPrice = (s, i, k) => Math.max(1, Math.ceil(marketValue(s, i, k, value(k)) * socialChoose.price(s, i) * priceMood(s, i) * haggle(s, s.playerIdx, i))); // prix du lieu (economy.js) x accueil du bourg (repute.js) x client couvert de sang (wound_seen.js) x marchandage (knack_jobs.js)
+const sellPrice = (s, i, k) => Math.max(1, Math.floor(marketValue(s, i, k, value(k)) * 0.6 / haggle(s, i, s.playerIdx))); // prix du lieu : la rareté paie (economy.js) ; le meilleur marchandeur tire le prix (knack_jobs.js)
 export const followers = (s) => Object.keys(s.ext).filter((i) => s.ext[i] && s.ext[i].follow && (getNpc(s, +i, N).bitFlags & FL.ALIVE)).length;
 
 function shop(s, i) { // stock du métier : l'étal se garnit chaque matin dans les réserves du bourg, rien ne sort de nulle part
@@ -58,6 +59,7 @@ export function npcChoices(s, i, mode = 'root') {
   const so = socialChoices(s, i, mode); if (so.only) return so.list; // interpellation, foyer (interact_social.js)
   const wr = writeChoices(s, i, mode); if (wr.only) return wr.list; // écrits, lettres, cartes (interact_write.js)
   const cj = cartChoices(s, i, mode); if (cj.only) return cj.list; // roulier : pousser, chargement, braquer ; nouvelle d'un attelage en peine (cart_jobs.js)
+  const nw = newsChoices(s, i, mode); if (nw.only) return nw.list; // nouvelles : en apporter, raconter ses hauts faits, ce qu'on dit de soi (interact_news.js)
   const n = getNpc(s, i, N), r = roleOf(s, i), p = getNpc(s, s.playerIdx, P), e = ext(s, i), out = [], me = ext(s, s.playerIdx);
   if (mode === 'trade') {
     const inv = shop(s, i);
@@ -71,7 +73,7 @@ export function npcChoices(s, i, mode = 'root') {
   if (mode === 'quest') return [{ k: 'accept', label: 'J\'accepte.' }, { k: 'back', label: 'Pas maintenant.' }];
   if (mode === 'rent') return TOOLS.map((t) => (leaseOf(s, s.playerIdx, t) === i ? { k: 'unrent:' + t, label: `Rendre : ${itemName(t)}` } // location d'outils (owner.js)
     : { k: 'rent:' + t, label: `Louer : ${itemName(t)} (${RENT.fee} c par jour)`, off: leaseOf(s, s.playerIdx, t) >= 0 })).concat({ k: 'back', label: 'Rien de plus.' });
-  out.push({ k: 'news', label: 'Quelles nouvelles ?' }, { k: 'who', label: 'Qui es-tu ?' }, { k: 'why', label: 'Qu\'est-ce qui t\'occupe ?' }, ...cj.list);
+  out.push({ k: 'news', label: 'Quelles nouvelles ?' }, ...nw.list, { k: 'who', label: 'Qui es-tu ?' }, { k: 'why', label: 'Qu\'est-ce qui t\'occupe ?' }, ...cj.list);
   if (npcChoose.doing && npcChoose.doing(s, i)) out.push({ k: 'doing', label: 'Que fais-tu en ce moment ?' }); // son geste du moment (mind.js)
   if (r === 'child') return out.concat({ k: 'bye', label: 'Au revoir.' });
   out.push({ k: 'past', label: 'Parle-moi du pays.' });
@@ -81,6 +83,7 @@ export function npcChoices(s, i, mode = 'root') {
   if (STOCK[r]) out.push({ k: 'trade', label: 'Commercer' }, { k: 'market', label: 'Comment va le marché ?' });
   if (r === 'merchant' && purseOf(s).c >= COIN.silver + 5) out.push({ k: 'change', label: `Changer ma mitraille (${COIN.fee} %)` });
   const les = lessonOffer(s, i); if (les) out.push({ k: 'lesson', label: les.label, off: les.off }); // maître vivant : palier ou leçon du jour (masters.js)
+  const sh = showOffer(s, i); if (sh) out.push({ k: 'show', label: sh.label, off: !!sh.why }); // un doué, un génie montre son geste (knack_trial.js)
   if (r === 'smith') out.push({ k: 'tools', label: 'Louer un outil' });
   if (r === 'priest') out.push({ k: 'heal', label: 'Soigne mes plaies (6 c)', off: p.hp >= p.maxHp });
   if (e.follow) out.push(e.order === 'hold' || e.order === 'goto' ? { k: 'come', label: 'Suis-moi.' } : { k: 'stay', label: 'Attends-moi ici.' }, { k: 'dismiss', label: 'Tu es libre, merci.' });
@@ -100,12 +103,12 @@ function trade(s, i, k) {
   const [act, key] = k.split(':'), me = ext(s, s.playerIdx), e = ext(s, i), p = getNpc(s, s.playerIdx, P), n = getNpc(s, i, N);
   if (act === 'buy') {
     const c = buyPrice(s, i, key); if (p.copper < c || !(e.inv[key] > 0)) return 'Pas de cuivre, pas d\'affaire.';
-    e.inv[key]--; me.inv[key] = (me.inv[key] | 0) + 1; setNpc(s, s.playerIdx, { copper: p.copper - c }); setNpc(s, i, { copper: n.copper + c }); s.events.push({ t: 'coin', idx: i, tick: s.tick });
+    e.inv[key]--; me.inv[key] = (me.inv[key] | 0) + 1; setNpc(s, s.playerIdx, { copper: p.copper - c }); setNpc(s, i, { copper: n.copper + c }); s.events.push({ t: 'coin', idx: i, tick: s.tick }); knackUse(s, s.playerIdx, 'haggle', KN.pts.trade);
     return `Marché conclu : ${itemName(key)} pour ${c} cuivre.`;
   }
   const hot = socialChoose.hot(s, i, key); if (hot) return hot;
   const c = sellPrice(s, i, key); if (n.copper < c || !(me.inv[key] > 0)) return 'Je n\'ai plus de quoi te payer.';
-  me.inv[key]--; e.inv[key] = (e.inv[key] | 0) + 1; setNpc(s, s.playerIdx, { copper: p.copper + c }); setNpc(s, i, { copper: n.copper - c }); s.events.push({ t: 'coin', idx: i, tick: s.tick });
+  me.inv[key]--; e.inv[key] = (e.inv[key] | 0) + 1; setNpc(s, s.playerIdx, { copper: p.copper + c }); setNpc(s, i, { copper: n.copper - c }); s.events.push({ t: 'coin', idx: i, tick: s.tick }); knackUse(s, s.playerIdx, 'haggle', KN.pts.trade); if (c >= 100) knackFeat(s, s.playerIdx, 'haggle'); // cent cuivres : l'épreuve du marchand
   return `Je t'en donne ${c} cuivre. Affaire faite.`;
 }
 
@@ -124,6 +127,7 @@ export function npcChoose(s, i, k) {
   const rl = realmChoose(s, i, k); if (rl) return rl;
   const wr = writeChoose(s, i, k); if (wr) return wr;
   const wa = wardChoose(s, i, k); if (wa) return wa;
+  const nw = newsChoose(s, i, k); if (nw) return nw;
   if (k === 'bye') return { text: '', close: true };
   if (k === 'back') return { text: 'Autre chose ?', mode: 'root' };
   if (k === 'trade') { shop(s, i); return { text: r === 'smith' ? 'Regarde, c\'est du bon fer.' : 'Voilà ce que j\'ai. Les prix sont honnêtes.', mode: 'trade' }; }
@@ -135,11 +139,12 @@ export function npcChoose(s, i, k) {
     return { text: ok ? `Tiens : ${itemName(t)}. Prends-en soin, il est à moi.` : 'Je n\'en ai pas sous la main, et le bourg n\'a plus d\'outils en réserve.', mode: 'rent' }; }
   if (k === 'change') { const c = changeCoins(s, s.playerIdx, (fee) => townPay(s, e.town, fee)); return { text: c.ok ? `Voilà : ${coinText(c.purse.total)}. Ta bourse pèse ${c.saved} g de moins. Le change me fait ${c.fee} c.` : 'Tu n\'as pas de quoi faire une pièce d\'argent.' }; }
   if (k === 'news') { const told = [], text = talkNews(s, i, told); for (const f of told) hear(s, i, f, 'dialog'); return { text }; } // ce qu'il sait vraiment : son bourg, son métier, ses deuils, ce qu'on dit du héros (npc_news.js)
-  if (k === 'who') return { text: talkWho(s, i) + masterLine(s, i) }; // histoire déduite de la graine et de l'état (npc_story.js)
+  if (k === 'who') return { text: talkWho(s, i) + knackSay(s, i) + masterLine(s, i) }; // histoire déduite de la graine et de l'état (npc_story.js)
   if (k === 'why') return { text: talkWhy(s, i) }; // son but du moment (npc_goals.js)
   if (k === 'past') return { text: talkPast(s, i) }; // le passé commun de l'île, vu par lui
   if (k === 'doing') return { text: (npcChoose.doing && npcChoose.doing(s, i)) || 'Je fais ma journée, comme d\'habitude.' };
   if (k === 'lesson') return { text: takeLesson(s, i).text };
+  if (k === 'show') return { text: showMe(s, i).text };
   if (k === 'work') { const o = questOffer(s, i); return o ? { text: offerText(o), mode: 'quest' } : { text: 'Rien pour l\'instant. Repasse demain.' }; }
   if (k === 'accept') {
     const q = acceptQuest(s, i, nameOf(n, e));
@@ -150,7 +155,7 @@ export function npcChoose(s, i, k) {
     if (p.copper < 6) return { text: 'Les bandages coûtent. Six cuivres.' };
     if (!(e.inv.bandage > 0) && !provide(s, i, 'bandage', 1)) return { text: 'Plus un linge propre, ni chez moi ni au bourg. Reviens quand il en sera arrivé.' }; // son linge, sinon celui qu'il achète au bourg
     e.inv.bandage--; setNpc(s, i, { copper: getNpc(s, i, N).copper + 6 }); // les six cuivres sont pour le soigneur
-    setNpc(s, s.playerIdx, { copper: p.copper - 6, hp: Math.min(p.maxHp, p.hp + Math.ceil(p.maxHp * 0.3)), injuryFlags: p.injuryFlags & ~32 });
+    setNpc(s, s.playerIdx, { copper: p.copper - 6, hp: Math.min(p.maxHp, p.hp + Math.ceil(p.maxHp * jobFx(s, i, 'bandage', 'heal') / 100)), injuryFlags: p.injuryFlags & ~32 }); // la main du guérisseur, de novice à génie (knack_jobs.js)
     for (let z = 0; z < 6 && bandageWound(s, s.playerIdx) >= 0; z++); // chaque plaie ouverte a son bandage (wounds.js)
     return { text: 'Je nettoie, je recouds, je bande. Ne bouge pas.' };
   }

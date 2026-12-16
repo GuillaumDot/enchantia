@@ -1,5 +1,6 @@
 // www/src/ui_sheet.js — Fiche du personnage façon RPG : portrait + vie + états | besoins en jauges | attributs | équipement porté (icônes peintes) |
 // corps et blessures | talents (apprendre en un toucher quand un point est disponible) | traits vécus | bourse. Lecture seule, sauf les talents.
+import { portraitOf } from './gfx_portrait.js';
 import { CLASSES } from './data_world.js';
 import { getNpc } from './state.js';
 import { getPhysique } from './ecology.js';
@@ -30,9 +31,9 @@ function bar(parent, cls, ratio, text) { // jauge gravée : remplissage + reflet
 }
 const section = (parent, title, cls = '') => { const box = h('section', 'sh-box ' + cls, parent); h('h4', '', box, title); return box; };
 
-function identity(col, s, idx, n) {
+function identity(col, s, idx, n, app) {
   const c1 = CLASSES[n.primaryDisc % CLASSES.length], c2 = CLASSES[n.secondaryDisc % CLASSES.length], box = h('section', 'sh-box sh-id', col), lvl = topLevel(s, idx); // niveau affiché : la meilleure des 7 disciplines
-  const face = h('div', 'sh-face', box); face.style.backgroundImage = `url(${uiUrl('portrait_01')})`; h('i', 'sh-lvl', face, String(lvl));
+  const face = h('div', 'sh-face', box); face.style.backgroundImage = `url(${portraitOf(app, idx, true) || uiUrl('portrait_01')})`; h('i', 'sh-lvl', face, String(lvl));
   const e = s.ext[idx] || {}, t = h('div', 'sh-who', box); h('b', '', t, e.name || CLASS_FR[c1.key]); // nom et statut social choisis / gagnés (hero_start.js)
   h('small', '', t, (e.status ? pretty(e.status) + ' · ' : '') + (e.name ? CLASS_FR[c1.key] + ' · ' : '') + `${tierOf(lvl)} · niveau ${lvl} · ${DISC_FR[c1.disc]}` + (c2.key !== c1.key ? ` · initié ${CLASS_FR[c2.key].toLowerCase()}` : ''));
   bar(t, 'hp' + (n.hp < n.maxHp * 0.3 ? ' low' : ''), n.hp / Math.max(1, n.maxHp), `${n.hp} / ${n.maxHp} PV`);
@@ -105,7 +106,7 @@ export function renderSheet(el, app, open, idx = app.state.playerIdx) { // open(
   const s = app.state; if (idx < 0) return el;
   const n = getNpc(s, idx), e = s.ext[idx] || { perks: [], traits: [], inv: {}, gear: {} }, wrap = h('div', 'sh-wrap', el);
   const a = h('div', 'sh-col', wrap), b = h('div', 'sh-col', wrap), c = h('div', 'sh-col', wrap);
-  identity(a, s, idx, n); needs(a, n);
+  identity(a, s, idx, n, app); needs(a, n);
   attributes(b, s, idx, n); body(b, n, e, s.day | 0); renderWounds(b, app, idx, () => renderSheet(el, app, open, idx)); // sang, plaies, accrocs (ui_wounds.js)
   gear(c, e, open); talents(c, el, app, idx, e, open);
   return el;

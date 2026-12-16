@@ -42,7 +42,7 @@ function detail(box, el, app, s, idx, x) {
   }
   const btns = h('div', 'inv-btns', d), go = h('button', 'inv-go cr-go', btns, st.ok ? 'Fabriquer' : `Il manque ${st.missing} ingrédient${st.missing > 1 ? 's' : ''}`);
   go.disabled = !st.ok;
-  const make = (n) => { const res = craftRecipe(s, idx, r.id, vi, n); view.ok = res.ok; view.msg = res.ok ? `${res.label}${res.n > 1 ? ' ×' + res.n : ''}${res.q || ''} → rangé dans le Sac` : 'Impossible : ingrédients manquants'; renderCraft(el, app); };
+  const make = (n) => { const res = craftRecipe(s, idx, r.id, vi, n); view.ok = res.ok; view.msg = res.ok ? `${res.label}${res.n > 1 ? ' ×' + res.n : ''}${res.q || ''} → rangé dans le Sac` : res.reason === 'burnt' ? 'Brûlé ! Le repas part en fumée (cuisine de novice).' : 'Impossible : ingrédients manquants'; renderCraft(el, app); };
   go.onclick = () => make(1);
   if (st.times > 1) h('button', '', btns, `Tout (×${Math.min(st.times, 20)})`).onclick = () => make(Math.min(st.times, 20));
 }
