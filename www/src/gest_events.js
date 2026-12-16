@@ -72,7 +72,8 @@ export function simGestures(e, s, P = s.playerIdx) {
     case 'plot': return ok(i) ? [G(i, 'whisper', null, -1, { cd: 15 })] : [];
     case 'recruit': return ok(i) ? [G(i, 'salute', null, P, { cd: 10 })] : [];
     case 'robbed': return ok(i) ? [G(i, 'fist_shake', null, e.by, { cd: 8 })] : [];
-    case 'equip': return ok(i) && !(s.combat && e.slot !== 'weapon') ? [G(i, e.slot !== 'weapon' ? 'don_armor' : e.key && e.key !== 'fists' ? 'draw' : 'sheathe', null, -1, { cd: 1 })] : [];
+    case 'equip': // l'arme équipée va au fourreau : dégainer, c'est l'événement « wield » (fil Équipement)
+      return ok(i) && !(s.combat && e.slot !== 'weapon') ? [G(i, e.slot !== 'weapon' ? 'don_armor' : 'adjust_belt', null, -1, { cd: 1 })] : [];
     // --- le décor bouge : glace, toit, fantôme ---
     case 'roof_fall': return [{ at: [e.x, e.y, 9], c: 'cover_head', o: { for: 1.5 }, f: -1, cd: 6 }];
     case 'ice_creak': return [{ at: [e.x, e.y, 4], c: 'balance', o: { for: 1.5 }, f: -1, cd: 5 }];

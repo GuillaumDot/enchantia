@@ -4,6 +4,7 @@
 import { getNpc, setNpc } from './state.js';
 import { dressHero } from './hero_start.js';
 import { setZoomTier } from './gfx_camera.js';
+import { closeEyes } from './wake_view.js';
 
 const N = {}, SHIFT = 2.4, ZOOM = 2.05, PITCH = 0.5; // décalage du regard (m) et gros plan pendant la création
 
@@ -41,6 +42,7 @@ export function introEnd(app, hero, rebuild) {
   app.creating = null;
   if (typeof document !== 'undefined') document.body.classList.remove('creating');
   if (app.ctx && app.ctx.cam) { setZoomTier(app.ctx, 1); app.ctx.cam.pitchT = 0.72; app.ctx.cam.idle = 99; } // la caméra reprend sa hauteur de jeu
-  app.hint = app.state.settings.hint || ''; app.hintT = app.state.tick + 110; // la phrase du réveil, onze secondes, puis les micro-indices
+  const pm = app.ctx && app.ctx.entityMeshes.get(getNpc(app.state, app.state.playerIdx, N).entityId); closeEyes(app, { pm }); // l'histoire commence : il ouvre les yeux (wake_view.js)
+  app.hint = app.state.settings.hint || ''; app.hintT = app.state.tick + 150; // la phrase du réveil, quinze secondes (les yeux s'ouvrent d'abord), puis les micro-indices
   return true;
 }

@@ -111,7 +111,7 @@ function locoStep(F, u, dt, mesh) { // poids des allures selon la posture et la 
   W.idle = st * (1 - m) * (1 - sh) * (1 - lc.fight); W.fight = st * (1 - m) * (1 - sh) * lc.fight; W.shuf = st * (1 - m) * sh; W.walk = st * m * (1 - r) * (1 - lc.limp); W.limp = st * m * lc.limp; W.run = st * m * r;
   W.crouch = lc.p[1] * (1 - m); W.cwalk = lc.p[1] * m; W.prone = lc.p[2] * (1 - m); W.crawl = lc.p[2] * m;
   const sk = 1 + (strideK(spd) - 1) * (1 - r), mov = W.walk + W.limp + W.run + W.cwalk + W.crawl;
-  const stride = (mov > 0.01 ? (W.walk * 1.5 * sk + W.limp * 1.2 + W.run * 2.9 + W.cwalk * 1.15 + W.crawl * 0.95) / mov : 1.5) * F.rest.k * ((u.look && u.look.height) || 1);
+  const stride = (mov > 0.01 ? (W.walk * 1.5 * sk + W.limp * 1.2 + W.run * 2.9 + W.cwalk * 1.15 + W.crawl * 0.95) / mov : 1.5) * F.rest.k * ((u.look && u.look.height) || 1) * (u.gait ? 2 - u.gait.tempo : 1); // chacun sa foulée (gait.js)
   F.strideK = sk;
   lc.ph = (lc.ph + (spd / stride + lc.shuf * (1 - m) * 1.5) * dt) % 1; lc.it += dt * (0.88 + F.ph0 * 0.24); // chacun son tempo au repos
   const half = lc.ph < 0.5 ? 0 : 1;
@@ -149,7 +149,7 @@ export function flowStep(F, L, u, dt, mesh) {
     const base = (1 - Math.min(1, S[p])) * (1 - Math.min(1, A[p])); if (base < 1e-3) continue;
     for (const k of KEYS) {
       const w = lc.w[k]; if (w < 1e-3) continue;
-      const N = NODES[k], D = def(F, p === 'lo' ? N[0] : N[1]), c = D && part(F, D, p);
+      const N = NODES[k], D = (k === 'fight' && u.guard && def(F, u.guard)) || def(F, p === 'lo' ? N[0] : N[1]), c = D && part(F, D, p); // la garde de son arme (fight_fx.js)
       if (c) use(L, c, w * base, N[2] ? lc.ph * D.d : lc.it % D.d, fr);
     }
   }

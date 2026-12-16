@@ -9,6 +9,7 @@ import { drawTactics } from './ui_tactics.js';
 import { blockChance } from './combat_guard.js';
 import { drawCombatUi, combatLog, combatBanner, showAim } from './ui_combat.js';
 import { faceToward } from './loco.js';
+import { fightLate } from './fight_fx.js';
 import { fightPlan } from './fight_ai.js';
 import { foes } from './relations.js';
 import { armOf } from './combat_body.js';
@@ -130,8 +131,8 @@ export function feedCombatEvents(app, ev) {
     if (e.t === 'hit' || e.t === 'miss') {
       const a = meshes && meshes.get(e.a + 1), m = meshes && meshes.get(e.d + 1);
       if (a && m) { a.rotation.y = Math.atan2(m.position.x - a.position.x, m.position.z - a.position.z); faceToward(a, m.position.x, m.position.z); } // mv.yaw sinon loco.js le retourne ; la cible garde son regard (flanc et dos comptent)
-      if (e.t === 'hit') stop = Math.max(stop, e.crit ? HS.crit : HS.hit);
-    } else if ((e.t === 'death' && !e.late) || e.t === 'down' || e.t === 'behead') stop = Math.max(stop, HS.kill);
+      const k = e.crit ? HS.crit : HS.hit; if (e.t === 'hit' && !fightLate(app, e, () => { app.hitstop = Math.max(app.hitstop || 0, k); })) stop = Math.max(stop, k); // le temps s'arrête quand le coup porte (fight_fx.js)
+    } else if (((e.t === 'death' && !e.late) || e.t === 'down' || e.t === 'behead') && !fightLate.at(e.idx, () => { app.hitstop = Math.max(app.hitstop || 0, HS.kill); })) stop = Math.max(stop, HS.kill);
     if (e.t === 'turn' || e.t === 'combat_start' || e.t === 'combat_end') combatBanner(app, e);
     combatLog(app, e);
   }

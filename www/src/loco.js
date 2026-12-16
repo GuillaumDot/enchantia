@@ -2,8 +2,9 @@
 // Accélération / freinage (inertie), arrivée sans dépassement, rotation lissée, inclinaison en course et en virage,
 // pieds collés au sol (surface lissée du relief), cadence du cycle de marche synchronisée à la vitesse.
 import { cubic } from './relief.js';
+import { GAIT0, turnRate, cornerK, leanStep } from './gait.js';
 
-const ACC = 6, DEC = 11, TURN = 11, SNAP = 8; // m/s², m/s², rad/s (lissage), m (au-delà : téléportation)
+const SNAP = 8; // m (au-delà : téléportation) ; élan, freinage, virage et buste : la démarche de chacun (gait.js, u.gait)
 const WALK_V = { rig: 1.5, proc: 2.6 }; // m/s couverts par le cycle walk à vitesse 1 (rig : 1,0 s, vitesse moyenne du pied d’appui mesurée ; procédural : 0,63 s)
 export const LOCO = { vNpc: 2.0, rateMin: 0.45, rateMax: 2.2 };
 export function strideK(spd) { return Math.max(1, Math.min(1.45, 1 + (spd - 1.9) * 0.22)); } // foulée du rig : > 1 en course (human_pose.js)
@@ -42,25 +43,29 @@ export function stepLocomotion(mesh, tx, tz, dt, hmap) {
   mv.lt = (mv.lt || 0) + dt;
   if (tx !== mv.tx || tz !== mv.tz) {
     if (mv.tx !== undefined && mv.lt > 0.12) mv.iv = mv.lt > 2.6 ? u.pace || mv.iv || 1 : mv.iv ? mv.iv + (mv.lt - mv.iv) * 0.6 : mv.lt;
-    mv.tx = tx; mv.tz = tz; mv.lt = 0; mv.cv = Math.max(0.8, Math.min(7.5, (dist / Math.max(0.25, mv.iv || u.pace || 1)) * 0.97)); // 3 % de retard : jamais d'arrêt entre deux cases
+    mv.tx = tx; mv.tz = tz; mv.lt = 0; mv.sx = p.x; mv.sz = p.z; mv.cv = Math.max(0.8, Math.min(7.5, (dist / Math.max(0.25, mv.iv || u.pace || 1)) * 0.97)); // 3 % de retard : jamais d'arrêt entre deux cases ; sx, sz : d'où part ce pas (il finit d'aplomb dans ce sens)
   }
-  const vmax = (u.vmax || mv.cv || LOCO.vNpc) + Math.max(0, dist - 3.2) * 1.5; // rattrapage seulement si la simulation a pris > 1,5 case d’avance
-  const want = dist > 1e-3 && !u.lock ? Math.min(vmax, Math.sqrt(2 * DEC * dist)) : 0; // freinage pour s'arrêter pile sur la case ; u.lock : il se relève d'abord (anim_flow.js)
-  const wx = dist > 1e-3 ? (dx / dist) * want : 0, wz = dist > 1e-3 ? (dz / dist) * want : 0;
-  const ex = wx - mv.vx, ez = wz - mv.vz, el = Math.hypot(ex, ez);
-  const sp0 = Math.hypot(mv.vx, mv.vz), lim = (want > sp0 ? ACC : DEC) * dt;
-  if (el > lim) { mv.vx += (ex / el) * lim; mv.vz += (ez / el) * lim; } else { mv.vx = wx; mv.vz = wz; }
+  if (u.push > 0) u.push -= dt; const direct = u.faceLock || u.push > 0; // porté contre une paroi, projeté par un coup (anim_blow.js) : il glisse droit, sans virage
+  const G = u.gait || GAIT0, vmax = (u.push > 0 ? 6 : u.vmax || mv.cv || LOCO.vNpc) + Math.max(0, dist - 3.2) * 1.5; // rattrapage seulement si la simulation a pris > 1,5 case d’avance
+  const want0 = dist > 1e-3 && !u.lock ? Math.min(vmax, Math.sqrt(2 * G.dec * dist)) : 0; // freinage pour s'arrêter pile sur la case ; u.lock : il se relève d'abord (anim_flow.js)
+  const sp0 = Math.hypot(mv.vx, mv.vz); if (!Number.isFinite(mv.hd)) mv.hd = sp0 > 0.05 ? Math.atan2(mv.vx, mv.vz) : mesh.rotation.y;
+  const ht = dist > 1e-3 ? Math.atan2(dx, dz) : mv.hd, da = wrap(ht - mv.hd), tr = (direct ? 99 : turnRate(G, sp0) * (u.fight ? 2 : 1)) * dt; mv.ah = ht; // cap voulu (la tête le devance : npc_life.npcPost)
+  mv.hd = wrap(mv.hd + (da > tr ? tr : da < -tr ? -tr : da)); // le cap tourne à sa vitesse : un arc en marche, un pivot à l'arrêt
+  const ck = direct ? 1 : cornerK(wrap(ht - mv.hd)), want = want0 * (sp0 < 0.6 ? ck * ck * ck : ck), lim = (u.push > 0 ? 40 : want > sp0 ? G.acc : G.dec) * dt; // il ralentit avant un virage serré ; à l'arrêt il pivote d'abord, puis part
+  const sp1 = want > sp0 ? Math.min(want, sp0 + lim) : Math.max(want, sp0 - lim);
+  mv.vx = Math.sin(mv.hd) * sp1; mv.vz = Math.cos(mv.hd) * sp1;
   let nx = p.x + mv.vx * dt, nz = p.z + mv.vz * dt;
-  if ((tx - nx) * dx + (tz - nz) * dz <= 0) { nx = tx; nz = tz; mv.vx = mv.vz = 0; } // arrivé : jamais de dépassement
+  if (dist <= sp1 * dt + 1e-3 || (Math.hypot(tx - nx, tz - nz) < 0.05 && sp1 < 0.6)) { nx = tx; nz = tz; mv.vx = mv.vz = 0; if (!direct && sp0 > 0.25) { const fx = tx - (mv.sx ?? p.x), fz = tz - (mv.sz ?? p.z); mv.yaw = mv.hd = Math.hypot(fx, fz) > 0.3 ? Math.atan2(fx, fz) : ht; } } // arrivé : posé sur sa case, d'aplomb dans le sens de sa marche
+  else if (want0 > 0) { const ex = tx - nx, ez = tz - nz, el = Math.hypot(ex, ez), lat = (ex * mv.vz - ez * mv.vx) / Math.max(0.2, sp1); if (el < 1.2 && Math.abs(lat) > 0.02) { nx += (ex / el) * Math.min(el, 0.6 * dt); nz += (ez / el) * Math.min(el, 0.6 * dt); } } // près du but, l'arc se resserre : jamais d'orbite autour de la case
   p.x = nx; p.z = nz;
   mv.lift = (mv.lift || 0) + ((u.lift || 0) - (mv.lift || 0)) * Math.min(1, dt * 4); // lift : couché sur un lit (gfx_interior), assis sur un siège : on y monte, on n'y saute pas
   if (hmap) p.y = groundSmooth(hmap, p.x, p.z) + mv.lift;
   const sp = Math.hypot(mv.vx, mv.vz);
-  if (sp > 0.25 && !u.faceLock) mv.yaw = Math.atan2(mv.vx, mv.vz);
-  const dy = wrap(mv.yaw - mesh.rotation.y), turn = dy * Math.min(1, dt * TURN);
+  if (sp > 0.25 && !direct) mv.yaw = Math.atan2(mv.vx, mv.vz);
+  const dy = wrap(mv.yaw - mesh.rotation.y), turn = dy * Math.min(1, dt * G.body);
   mesh.rotation.y = wrap(mesh.rotation.y + turn);
   const yawRate = dt > 0 ? turn / dt : 0, accel = dt > 0 ? (sp - (u.spd || 0)) / dt : 0;
-  mv.lean += (Math.min(0.14, sp * 0.022 + Math.max(-0.05, Math.min(0.06, accel * 0.012))) - mv.lean) * Math.min(1, dt * 8); // buste en avant en course / au démarrage
+  mv.lean = leanStep(mv, Math.min(0.15, sp * G.lean + Math.max(-0.06, Math.min(0.07, accel * 0.012))), G.settle, dt); // buste en avant en course ; à l'arrêt il continue sur sa lancée puis revient
   mv.bank += (Math.max(-0.1, Math.min(0.1, -yawRate * sp * 0.012)) - mv.bank) * Math.min(1, dt * 8); // penche dans le virage
   mesh.rotation.x = (/^(walk|limp|idle)/.test(u.anim) ? mv.lean : 0) + (u.strain || 0); mesh.rotation.z = mv.bank; // u.strain : arc-bouté contre un objet (gfx_heft.js)
   if (hmap && u.beast) { // quadrupède : l'échine suit la pente (avant-main plus haute en montée)

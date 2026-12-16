@@ -10,6 +10,7 @@ import { nameOf } from './interact_npc.js';
 import { petName } from './interact_beast.js';
 import { hapticTap } from './native_bridge.js';
 import { fadeTransition } from './gfx_camera.js';
+import { closeEyes } from './wake_view.js';
 
 const N = {}, FL_BEAST = 256;
 export const BODY_SAY = Object.freeze({
@@ -78,8 +79,9 @@ export function feedBody(app, ev) {
     const grave = (e.lvl | 0) >= 2 || /left|collapse|passout|woke/.test(e.k || '');
     if (bodyToast(app, bodyText(e, mine, who), grave)) k++;
     if (mine && grave) hapticTap((e.lvl | 0) >= 3 || e.k === 'collapse' || e.k === 'passout' ? 'heavy' : 'medium');
-    if (mine && e.k === 'woke') fadeTransition(() => { if (app.ctx) app.ctx.needsResync = true; }, '#000', 900); // trou noir de l'évanouissement
-    if (e.t === 'wake' || (mine && e.k === 'woke')) for (const i of party(s)) { const m = app.ctx && app.ctx.entityMeshes.get(i + 1); if (m) playWakeUp(m); } // tout le groupe se relève
+    const hm = mine && e.k === 'woke' && app.ctx && app.ctx.entityMeshes.get(s.playerIdx + 1);
+    if (mine && e.k === 'woke') { if (app.ctx) app.ctx.needsResync = true; if (!closeEyes(app, { pm: hm })) fadeTransition(() => {}, '#000', 900); } // trou noir de l'évanouissement, puis il rouvre les yeux (wake_view.js)
+    if (e.t === 'wake' || (mine && e.k === 'woke')) for (const i of party(s)) { const m = app.ctx && app.ctx.entityMeshes.get(i + 1); if (m && m !== hm) playWakeUp(m); } // tout le groupe se relève
   }
   return k;
 }

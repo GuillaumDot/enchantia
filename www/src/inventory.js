@@ -9,7 +9,8 @@ import { catchIll, cureIll } from './body.js';
 import { PROS, fitProsthesis, splint } from './combat_body.js'; import { bandageWound } from './wounds.js';
 import { coinGrams } from './money.js';
 import { dropAt } from './ground.js';
-import { lightTorch } from './light.js';
+import { lightTorch } from './light.js'; import { coatWith } from './afflict.js';
+
 const BUILD_FR = { wall_wood: 'Mur en bois', wall_stone: 'Mur en pierre', door_wood: 'Porte', roof: 'Toit', bed: 'Lit', table: 'Table', chest: 'Coffre', forge_master: 'Grande forge', mill: 'Moulin à bras',
   chair: 'Chaise', bookshelf: 'Bibliothèque', cupboard: 'Armoire', rug: 'Tapis', candelabra: 'Candélabre', alchemy_table: 'Table d\'alchimie' };
 
@@ -17,8 +18,9 @@ export const ITEM_SLOTS = ['weapon', 'off', 'head', 'armor'];
 const HELMS = { hood: [1, 0.02, 400], cap: [1, 0.03, 500], skullcap: [3, 0.05, 1200], nasal: [4, 0.08, 1800], kettle: [5, 0.1, 2200], horned: [6, 0.12, 2600] };
 // Ce qu'on peut avaler tel quel quand on n'a rien d'autre : [faim, soif, risque de flux de ventre (1 chance sur n, 0 = aucun)]. Cuit, c'est plus sûr et plus nourrissant.
 export const RAW_FOOD = Object.freeze({ berries: [6, 4, 0], mushroom: [8, 0, 6], meat: [18, 0, 2], egg: [8, 2, 8], milk: [5, 20, 0], honey: [10, 0, 0], turnip: [8, 3, 0], cabbage: [8, 4, 0], rot: [10, 0, 1] });
-const TWO_HANDS = /^(greatsword|bow|crossbow|spear)$/, PROS_FR = { peg: 'Jambe de bois', hook: 'Crochet', articulated: 'Prothèse articulée' };
-const W_FR = { dagger: 'Dague', sword: 'Épée', axe: 'Hache', mace: 'Masse', spear: 'Lance', greatsword: 'Espadon', bow: 'Arc', crossbow: 'Arbalète', sling: 'Fronde', fists: 'Poings' };
+const COAT = /^(poison|sleep)$/; // potions qui s'étalent sur une lame au lieu de se boire
+const TWO_HANDS = /^(greatsword|bow|crossbow|spear|staff)$/, PROS_FR = { peg: 'Jambe de bois', hook: 'Crochet', articulated: 'Prothèse articulée' };
+const W_FR = { dagger: 'Dague', sword: 'Épée', axe: 'Hache', mace: 'Masse', spear: 'Lance', greatsword: 'Espadon', bow: 'Arc', crossbow: 'Arbalète', sling: 'Fronde', staff: 'Bâton', fists: 'Poings' };
 const A_FR = { gambeson: 'Gambison', leather: 'Armure de cuir', mail: 'Cotte de mailles', plate: 'Harnois', shield: 'Bouclier' };
 const H_FR = { hood: 'Capuche', cap: 'Bonnet de cuir', skullcap: 'Calotte de fer', nasal: 'Casque à nasal', kettle: 'Chapel de fer', horned: 'Casque à cornes' };
 const M_FR = { wood: 'bois', bronze: 'bronze', iron: 'fer', steel: 'acier', silver: 'argent', starsteel: 'astracier', flesh: '' };
@@ -43,7 +45,7 @@ export function itemInfo(key) { // { key, kind, slot, label, icon, grams, stats 
   const c = COOKING_MATRIX[key];
   if (c) return { key, kind: 'food', label: MISC_FR[key] || cap(key), icon: key, grams: 300, use: c.drink ? 'Boire' : 'Manger', stats: c.drink ? { Soif: -c.thirst, Ivresse: '+' + c.intox } : { Faim: -c.hunger, ...(c.thirst ? { Soif: -c.thirst } : {}) } };
   if (key === 'bandage' || key === 'tourniquet') return { key, kind: 'care', label: MISC_FR[key], icon: key, grams: 80, use: 'Soigner', stats: key === 'bandage' ? { PV: '+12', Saignement: 'stoppé' } : { Saignement: 'stoppé' } };
-  if (key.startsWith('potion_') && ALCHEMY_MATRIX[key.slice(7)]) { const p = ALCHEMY_MATRIX[key.slice(7)]; return { key, kind: 'care', label: 'Potion (' + p.effect.replace('_', ' ') + ')', icon: 'potion', grams: 250, use: 'Boire', stats: { Puissance: p.power } }; }
+  if (key.startsWith('potion_') && ALCHEMY_MATRIX[key.slice(7)]) { const p = ALCHEMY_MATRIX[key.slice(7)]; return { key, kind: 'care', label: 'Potion (' + p.effect.replace('_', ' ') + ')', icon: 'potion', grams: 250, use: COAT.test(p.effect) ? 'Enduire' : 'Boire', stats: { Puissance: p.power, ...(COAT.test(p.effect) ? { Lame: '3 coups qui saignent ' + (p.effect === 'poison' ? 'empoisonnent' : 'endorment') } : {}) } }; }
   if (RAW_FOOD[key]) { const r = RAW_FOOD[key]; return { key, kind: key === 'rot' ? 'material' : 'food', label: MISC_FR[key] || cap(key), icon: matIcon(key), grams: key === 'meat' ? 500 : 200, use: r[0] < r[1] ? 'Boire' : key === 'meat' ? 'Manger cru' : 'Manger', stats: { Faim: -r[0] * 2, ...(r[1] ? { Soif: -r[1] * 2 } : {}), ...(r[2] ? { Risque: r[2] <= 2 ? 'ventre malade' : 'parfois malade' } : {}) } }; }
   if (key === 'herb') return { key, kind: 'care', label: MISC_FR[key], icon: 'herb', grams: 60, use: 'Mâcher', stats: { Fièvre: 'apaisée', Ventre: 'apaisé' } };
   if (TOOL_FR[key]) return { key, kind: 'tool', label: TOOL_FR[key][0], icon: TOOL_FR[key][1], grams: 900, stats: { Usage: TOOL_FR[key][2] } };
@@ -119,6 +121,7 @@ export function useItem(s, idx, key) { // vivres, boissons, soins, potions
   if (info.use === 'Ajuster') { const r = fitProsthesis(s, idx, key); if (r.ok) carried(s, idx); return Object.assign(r, { key }); } // prothèse posée sur le membre perdu (combat_body.js)
   if (info.use === 'Poser') { const r = placeCampfire.any(s, idx, key); if (r.ok) carried(s, idx); return Object.assign(r, { key }); } // pose devant soi (camp.js)
   if (key.startsWith('prep_')) { const r = usePrep(s, idx, key); carried(s, idx); return r; } // les 480 préparations (alchemy.js)
+  if (info.use === 'Enduire') { const r = coatWith(s, idx, key); if (r.ok) carried(s, idx); return r; } // venin ou somnifère sur la lame (afflict.js)
   if (key === 'torch') return lightTorch(s, idx); // la nuit noire (light.js) : la torche ne s'use qu'en brûlant
   const n = getNpc(s, idx); if (!take(s, idx, key)) return { ok: false, reason: 'missing' };
   const c = COOKING_MATRIX[key], fx = key.startsWith('potion_') ? ALCHEMY_MATRIX[key.slice(7)].effect : null, patch = {};

@@ -5,7 +5,8 @@ import { createWorldState, getNpc, setNpc, getRenderSnapshot, drainSimEvents } f
 import { getCell } from './grid.js';
 import { initRenderer, renderFrame, syncChunks, setQualityTier, bindContextRecovery } from './render3d.js';
 import { openTitle } from './ui_create.js'; import { introStart, stepIntro, introRestyle, introEnd } from './intro.js'; import { hintDue } from './hints.js'; import { populateWorld, installSim, simDay, simTick } from './sim_core.js'; import { createPerfMonitor } from './gfx_perf.js';
-import { buildEntityMesh, playAction, playWakeUp } from './anim3d.js';
+import { buildEntityMesh, playAction } from './anim3d.js';
+import { closeEyes, stepWake } from './wake_view.js';
 import { routeFxEvents } from './fx_router.js';
 import { stepMoveInput } from './input_move.js'; import { handleTap, stepTapAct, pickAt } from './tap_pick.js'; import { initAnatomyPress } from './ui_anatomy.js'; import { feedBodyFx, stepBodyFx } from './combat_fx.js'; import { feedWoundFx, stepWoundFx } from './gfx_wounds.js';
 import { unlock, wireGameAudio } from './audio.js';
@@ -78,6 +79,7 @@ function frame(t) {
   requestAnimationFrame(frame);
   const dt = Math.min(0.05, (t - app.last) / 1000 || 0); app.last = t;
   if (app.gpuPaused) return;
+  stepWake(app, dt); // paupières (wake_view.js)
   if (app.hitstop > 0) { app.hitstop -= dt; return; } // TactileJuice hitstop 40 ms
   const s = app.state;
   if (!app.dead) { app.acc += dt; while (app.acc >= 0.1) { app.acc -= 0.1; simStep(app); } } // héros mort : le monde retient son souffle le temps de choisir qui continue
@@ -149,7 +151,7 @@ export async function startGame(mode = 'new', hero = null) {
   } catch (e) { app.worker = null; }
   buildMeshes(app); app.buildMeshes = () => buildMeshes(app);
   if (!fresh) wakeUp(s);
-  const pm = app.ctx.entityMeshes.get(getNpc(s, s.playerIdx, N).entityId); if (pm) playWakeUp(pm);
+  const pm = app.ctx.entityMeshes.get(getNpc(s, s.playerIdx, N).entityId); closeEyes(app, fresh ? { soft: true } : { pm }); // yeux fermés le temps que tout soit prêt (wake_view.js) ; reprise : il se réveille
   if (!(getNpc(s, s.playerIdx, N).bitFlags & FL.ALIVE)) openSuccession(app, null); // partie quittée devant l'écran de succession
   resolveSoundAsset('wake')();
   revealFog(s, getNpc(s, s.playerIdx, N).gridX, getNpc(s, s.playerIdx, N).gridY, 10);

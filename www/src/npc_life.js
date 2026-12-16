@@ -70,7 +70,7 @@ function npcPost(dt, mesh) {
     want = Math.abs(a) < 2 || tg === see ? Math.max(-1.1, Math.min(1.1, a)) : 0; src = tg === see ? 2 : 1; // un bruit dans son dos : il tourne la tête autant qu'il peut
     if (u.spk && !see) want += aversion(u.t || 0, sd); // il parle : ses yeux se détournent un instant pour chercher ses mots
   } else if ((u.spd || 0) < 0.25) { want = glance(u, GK); src = 10 + GK.k; } // personne à regarder : coups d'œil autour de soi, jamais figé
-  else { want = Math.max(-0.4, Math.min(0.4, (u.mv ? wrap(u.mv.yaw - mesh.rotation.y) : 0) * 0.8)); src = 3; } // en marche : la tête devance le virage
+  else { want = Math.max(-0.4, Math.min(0.4, (u.mv ? wrap((u.mv.ah ?? u.mv.yaw) - mesh.rotation.y) : 0) * 0.8)); src = 3; } // en marche : la tête devance le virage (cap voulu, loco.js)
   const gz = u.gz = gazeStep(u.gst || (u.gst = {}), want, src, dt, sd), c = torsoOf(gz);
   u.gzC = (u.gzC || 0) + (c - (u.gzC || 0)) * Math.min(1, dt * 4); // le buste suit, plus lentement (human_pose.js)
   if (u.nodK) { u.ndV = (u.ndV || 0) + u.nodK * GAZE.NOD * 16; u.nodK = 0; } // hochement : une impulsion qui retombe (ressort critique)

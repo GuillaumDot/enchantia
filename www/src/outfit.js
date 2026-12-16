@@ -39,7 +39,7 @@ export function kitOf(s, i) {
   if (role === 'guard') { const g = e.unit === 0 ? 'steel' : m; k.weapon = `spear_${g}`; k.off = 'shield_wood'; k.armor = vet ? `mail_${g}` : 'gambeson_wood'; k.head = vet ? 'helm_kettle' : 'helm_cap'; } // Garde royale (army.js) : l'acier du roi
   else if (role === 'king') { k.weapon = 'sword_steel'; k.armor = 'plate_steel'; } // le roi (crown.js)
   else if (role === 'scout' || role === 'hunter') { k.weapon = 'bow_wood'; k.armor = 'leather_wood'; k.inv.arrow = 8; }
-  else if (role === 'priest') { k.weapon = 'mace_wood'; k.inv.bandage = 2; } // bâton de marche, linge propre
+  else if (role === 'priest') { k.weapon = 'staff_wood'; k.inv.bandage = 2; } // bâton de marche (il assomme, ne tue guère), linge propre
   else if (role === 'scholar') { k.inv.paper = 2; k.inv.relic = 1; } // ses notes, et la pierre ancienne qu'il étudie
   else if (role === 'smith') { k.weapon = `mace_${m}`; k.armor = 'leather_wood'; } // marteau et tablier de cuir
   else if (role === 'merchant') k.weapon = `dagger_${m}`;
@@ -49,12 +49,13 @@ export function kitOf(s, i) {
     k.tool = st ? (st.kind === 'lumber' ? 'hatchet' : '') : indoor || !e.wf ? '' : 'sickle';
     if (k.tool) k.inv[k.tool] = 1; else delete k.tool;
   } else if (role === 'bandit') { // armes de rapine : du gourdin au fer pris sur la route
-    k.weapon = lvl >= 6 ? ['axe_iron', 'sword_iron', 'mace_iron'][h % 3] : ['mace_wood', 'axe_bronze', 'spear_wood', 'dagger_bronze'][h % 4];
+    k.weapon = lvl >= 6 ? ['axe_iron', 'sword_iron', 'mace_iron'][h % 3] : ['mace_wood', 'axe_bronze', 'spear_wood', 'dagger_bronze', 'staff_wood'][h % 5];
     k.armor = lvl >= 6 ? 'leather_wood' : h & 8 ? 'gambeson_wood' : null;
   } else if (role === 'raider_bow') { k.weapon = 'bow_wood'; k.armor = lvl >= 6 ? 'leather_wood' : null; k.inv.arrow = 6; }
-  else if (role === 'cultist') k.weapon = 'dagger_iron';
+  else if (role === 'cultist') { k.weapon = 'dagger_iron'; k.inv.potion_nightshade_water = 1; } // la dague et son venin (afflict.js)
   else if (role === 'warlord') { k.weapon = lvl >= 11 ? 'axe_steel' : 'axe_iron'; k.armor = 'mail_iron'; k.off = 'shield_wood'; k.head = 'helm_horned'; }
   if (n.faction >= 2 && lvl >= OUTFIT.arsonLvl && hash2D(i, 77, s.seed) % OUTFIT.arson === 0) { k.inv.oil = 1; k.inv.torch = 1; } // l'incendiaire de la bande (combat_ai.js)
+  if (role === 'bandit' && lvl >= 4 && (h >>> 5) % 5 === 0) k.inv[(h >>> 9) & 1 ? 'potion_mandrake_water' : 'potion_nightshade_water'] = 1; // détrousseur : endormir ou empoisonner
   return k;
 }
 const gearOf = (k) => { const g = { weapon: k.weapon, armor: k.armor }; if (k.off) g.off = k.off; if (k.head) g.head = k.head; return g; };

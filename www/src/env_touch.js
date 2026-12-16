@@ -55,9 +55,9 @@ export function doorTouch(app, x, y) {
   reachFor(best, tx, best.position.y + 1.05, tz, { hand: hand(best, tx, tz), in: 0.22, hold: 0.25, out: 0.4 }); return true;
 }
 
-function idleLong(u, R, f, dt, mate) { // il attend sans rien faire depuis un moment (celui qui attend le héros quitte sa pose de métier)
+function idleLong(u, R, f, dt, mate) { // il attend sans rien faire depuis un moment (celui qui attend le héros quitte sa pose de métier) ; mate 'rest' : il dort au camp
   const st = R.flow.stance, free = !st || (mate && !MINE.test(st.D.name));
-  const ok = !(f & (FL.ASLEEP | FL.COMBAT | FL.HOSTILE)) && f & FL.ALIVE && (mate || !u.act || CALM.test(u.act)) && !(u.spd > (mate ? 0.5 : 0.05)) && free && R.busy === 0 && (mate || !u.mood) && !(u.talkT > 0) && !u.reach;
+  const ok = !(f & ((mate === 'rest' ? 0 : FL.ASLEEP) | FL.COMBAT | FL.HOSTILE)) && f & FL.ALIVE && (mate || !u.act || CALM.test(u.act)) && !(u.spd > (mate ? 0.5 : 0.05)) && free && R.busy === 0 && (mate || !u.mood) && !(u.talkT > 0) && !u.reach;
   u.stT = ok ? (u.stT || 0) + dt : 0; if (u.spd > 0.3) u.wn = 0; return ok; // wn : attentes enchaînées sur place (la 2e fois il s'assoit)
 }
 
@@ -104,7 +104,7 @@ function one(ctx, s, L, A, it, dt) { // un être à portée : rejoindre sa place
   const m = it.mesh, u = m.userData, R = u.rig; if (u.beast || !R || !R.flow || u.lodNear === false || it.d2 > 625) return;
   if (u.lnP) { arrive(m, u, R, dt); return; }
   const mate = waitOf(s, it.i); // il attend le héros (npc_wait) : il s'assoit tout de suite
-  if (!idleLong(u, R, getNpc(s, it.i, N).bitFlags, dt, !!mate) || u.stT < (mate ? 1.5 : ENV.still + ((it.i * 7) % 5)) || (u.lnAt || 0) > A.t) return;
+  if (!idleLong(u, R, getNpc(s, it.i, N).bitFlags, dt, mate) || u.stT < (mate ? 1.5 : ENV.still + ((it.i * 7) % 5)) || (u.lnAt || 0) > A.t) return;
   const h = hash2D(it.i, Math.floor(A.t / 30), s.seed | 0) >>> 0, wn = (u.wn = (u.wn | 0) + 1);
   u.lnAt = A.t + (mate ? 4 : 25 + (h % 40)); u.stT = 0;
   if (!mate && ENV.beast && beast(s, m, u, L, A.t)) return;

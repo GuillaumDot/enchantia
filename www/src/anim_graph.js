@@ -29,7 +29,7 @@ export function fadeOf(name, src) {
   return [(src && src.in) || a, (src && src.out) || b];
 }
 
-const ATTACKS = { sword: ['attack_sword', 'slash_back', 'chop_down'], axe: ['attack_axe', 'chop_down', 'slash_back'], spear: ['attack_spear', 'thrust', 'attack_spear'], bow: ['attack_bow'], dagger: ['stab', 'slash_back'], mace: ['chop_down', 'attack_axe'], fists: ['punch_r', 'punch_l', 'punch_r', 'kick'] };
+const ATTACKS = { sword: ['attack_sword', 'slash_back', 'chop_down'], axe: ['attack_axe', 'chop_down', 'slash_back'], spear: ['attack_spear', 'thrust', 'attack_spear'], bow: ['attack_bow'], dagger: ['stab', 'slash_back'], mace: ['chop_down', 'attack_axe'], staff: ['thrust', 'chop_down', 'slash_back'], fists: ['punch_r', 'punch_l', 'punch_r', 'kick'] };
 const LYING = /^(lie|bed|down|prone)$/;
 const SIDE = (dir) => (dir === undefined ? 0 : Math.abs(dir) < 0.9 ? 0 : Math.abs(dir) > 2.3 ? 2 : 1); // 0 de face, 1 de côté, 2 de dos
 
@@ -52,7 +52,7 @@ export function resolve(name, dir, u, has, pose) {
   }
   if (/^attack(_|$)/.test(name)) {
     if (u.strike) { const n = u.strike; u.strike = null; if (has(n)) return n; } // coup imposé par la situation (achever un homme à terre)
-    const w = u.weapon || (u.look && u.look.tool === 'dagger' ? 'dagger' : u.look && u.look.tool === 'mace' ? 'mace' : name === 'attack' ? 'fists' : name.slice(7)), l = ATTACKS[w] || ATTACKS.sword;
+    const w = u.weapon || (u.look && u.look.tool === 'dagger' ? 'dagger' : u.look && u.look.tool === 'mace' ? 'mace' : u.look && u.look.tool === 'staff' && u.fight ? 'staff' : name === 'attack' ? 'fists' : name.slice(7)), l = ATTACKS[w] || ATTACKS.sword;
     u.combo = ((u.combo | 0) + 1) % l.length; // les coups s'enchaînent sans se répéter
     return pick(l[u.combo], l[0], name, 'attack_sword');
   }
