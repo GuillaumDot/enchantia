@@ -4,6 +4,7 @@
 // Recette : (K, t, r) => durée en s ; K = trousse liée à la sortie (tone / noise / voc), K.p = hauteur demandée (1 = normale), r = tirage
 // déterministe (jamais deux fois le même cri). Les recettes d'actions, d'interface et du monde sont dans audio_synth_fx.js.
 import { FX_SYNTH } from './audio_synth_fx.js';
+import { MAT_SYNTH } from './audio_mat_fx.js';
 
 let seed = 0x2f6e35;
 function rnd() { let h = (seed = (seed + 0x6d2b79f5) | 0); h = Math.imul(h ^ (h >>> 15), h | 1); h ^= h + Math.imul(h ^ (h >>> 7), h | 61); return ((h ^ (h >>> 14)) >>> 0) / 4294967296; }
@@ -78,7 +79,8 @@ export const SYNTH = Object.freeze({
   syn_whisper(K, t, r) { for (let i = 0; i < 5; i++) K.noise(t + i * 0.18, 0.14, 2600 + r() * 1400, 2.5, 0.12, 0.8); return 1; },
   syn_rest(K, t) { K.tone('sine', t, 2.2, 220, 220, 0.12); K.tone('sine', t + 0.15, 2, 277, 277, 0.1); K.tone('sine', t + 0.3, 1.9, 330, 330, 0.09); return 2.4; },
   syn_baby(K, t, r) { for (let i = 0; i < 3; i++) K.voc(t + i * 0.52, 0.44, 430 + r() * 40, 520, 0.3, 1100, 2800, 0.25, 7); return 1.6; },
-  ...FX_SYNTH
+  ...FX_SYNTH,
+  ...MAT_SYNTH
 });
 
 // Joue une recette sur `dest` (gain déjà spatialisé par audio.js) ; retourne sa durée en secondes (0 si clé inconnue).

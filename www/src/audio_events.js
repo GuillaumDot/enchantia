@@ -6,11 +6,10 @@
 import { getNpc } from './state.js';
 import { COOKING_MATRIX } from './data_gear.js';
 import { voiceKey } from './audio_fx.js';
-import { humanPitch } from './audio_life.js';
 
 const N = {}, HEAR2 = 26 * 26, METAL = /sword|axe|mace|dagger|spear|mail|plate|helm|shield|iron|steel|hammer|pick|sickle|knife/;
 const DENY = /^(Impossible|Trop loin|Aucun|Plus d'|Attendez|Rien |Touche |Il te faut|Il faut|Pas assez|Sac plein)|requis|manque/;
-const U = { q: -1, post: -1, ui: null, open: 0, toast: '', t: 0, last: 0 };
+const U = { q: -1, post: -1, ui: null, open: 0, toast: '', t: 0, last: 0, line: '', duck: false, A: null };
 
 export function useSound(key) { // objet consommé -> son
   if (!key) return 'syn_ui_talk';
@@ -37,8 +36,7 @@ export function feedSoundEvents(app, ev, P) { // événements du cœur, après a
     switch (e.t) {
       case 'equip': if (mine) { P.playUi(equipSound(e.key)); k++; } break;
       case 'use': if (mine) { P.playUi(useSound(e.key)); k++; } else at(useSound(e.key), m, 0.7); break;
-      case 'pickup': case 'camp_take': P.playUi('syn_pickup'); k++; break;
-      case 'put_down': if (mine) { P.playUi('syn_drop', 0.7); k++; } else cell('syn_drop', e, 0.6); break; // objet posé au sol (inventory.dropItem)
+      case 'camp_take': P.playUi('syn_pickup'); k++; break; // ramasser / poser un objet : sa matière sonne (audio_acts.js)
       case 'placed':
         if (e.kind === 'regrow' || e.kind === 'nature') break; // repousse, vie de la forêt (forest_life.js) : silencieuses
         if (e.kind !== 'harvest') cell(/fire|torch|brazier|forge/.test(e.kind || '') ? 'syn_ignite' : 'syn_build', e);
@@ -92,7 +90,7 @@ export function feedSoundEvents(app, ev, P) { // événements du cœur, après a
 export function interactSound(o, it) {
   if (it.kind === 'butcher') return 'syn_butcher';
   if (it.kind === 'sign') return 'ui_parchment';
-  if (it.kind === 'talk') return 'syn_babble';
+  if (it.kind === 'talk') return 'voice'; // la réplique d'accueil parle d'elle-même (stepSoundPoll)
   if (o === 'chop' || o === 'planche' || o === 'planches') return 'syn_chop';
   if (o === 'mine') return 'syn_mine';
   if (o === 'drink' || o === 'lait') return 'syn_drink';
@@ -115,8 +113,10 @@ function pollUi(P) { // fenêtres, tiroir, fouille, dialogue : son d'ouverture /
   U.toast = text;
 }
 
-export function stepSoundPoll(app, P, p) { // 4 Hz (audio.js) : nouvelle quête, posture du héros, état de l'interface
-  const s = app.state, q = s.quests ? s.quests.length : 0;
+export function stepSoundPoll(app, P, p) { // 4 Hz (audio.js) : nouvelle quête, posture du héros, état de l'interface, répliques du dialogue
+  const s = app.state, q = s.quests ? s.quests.length : 0, D = app.dlg, line = D && D.src ? D.full || '' : '';
+  if (line !== U.line) { U.line = line; if (line && D.idx >= 0 && P.say) P.say(D.idx, line, 'auto'); } // chaque réplique a sa mimique, à la voix du PNJ
+  if (U.A && U.A.amb && U.A.ctx && !!line !== U.duck) { U.duck = !!line; U.A.amb.gain.setTargetAtTime(line ? 0.28 : 0.5, U.A.ctx.currentTime, 0.5); } // on baisse le monde pour écouter
   if (U.q >= 0 && q > U.q) P.playUi('syn_quest_new');
   U.q = q;
   if (U.post >= 0 && p.posture !== U.post) P.playUi('syn_equip_cloth', 0.5);
@@ -125,10 +125,11 @@ export function stepSoundPoll(app, P, p) { // 4 Hz (audio.js) : nouvelle quête,
 }
 
 export function wireSoundEvents(app, A, P) { // appelé par audio.wireGameAudio
+  U.A = A;
   app.onInteract = (o, it) => { // geste du joueur (interact_fx.js)
     const s = app.state, key = interactSound(o || '', it || {}), pm = app.ctx.entityMeshes.get(s.playerIdx + 1), x = pm ? pm.position.x : 0, z = pm ? pm.position.z : 0;
     const tm = it && it.idx !== undefined ? app.ctx.entityMeshes.get(it.idx + 1) : null;
-    if (key === 'syn_babble' && tm) P.playAt(key, tm.position.x, 1.5, tm.position.z, 0.8, humanPitch(s, it.idx, getNpc(s, it.idx, N)));
+    if (key === 'voice' && it.kind === 'talk') { /* l'accueil du dialogue porte la voix */ }
     else if (key === 'voice') { const v = it.idx !== undefined ? voiceKey(s, it.idx, 'idle') : null; if (v && tm) P.playAt(v, tm.position.x, 1, tm.position.z, 0.6); }
     else if (key === 'syn_chop' || key === 'syn_mine') { if (!(pm && pm.userData.rig && pm.userData.rig.flow)) repeat(P, key, it.x !== undefined ? it.x * 2 : x, it.y !== undefined ? it.y * 2 : z, 3, 330); } // squelette : le son tombe avec chaque coup du geste (anim_live.js)
     else if (key) P.playAt(key, x, 1, z);

@@ -100,7 +100,7 @@ const EXPORTS = {
   threat: 'SIGHT THREAT ST isThreat detectionRadius threatReach threatOf stepThreats pickAttackTarget firstStrike', threat_fx: 'feedThreatFx stepThreatFx', ui_attack: 'doAttack quickItem cycleQuick doUse initAttackUi stepAttackUi',
   town_solid: 'townSolid', collide: 'solidAt occupantAt blockedAt installCollide swapAfterStep nudge pathTo', crowd: 'canYield sideStep swapPlaces makeWay detour politeStep',
   herd: 'HERD_KINDS beastKind beastName isBoss populateHerds', beast_still: 'patchSegWave stillDriver', rig_child: 'HIPS_K childKey ageScale childClips shrinkProcedural mountInfant', gfx_build: 'BUILT stepBuild', vfx_weather: 'stepWeatherFx spawnSparks',
-  ui_status: 'uiUrl PIN_ICONS DRUNK factionIcon repIcon statusIcons renderStatusRow renderQuestLog uiImage', quest_fx: 'questMarks stepQuestFx', audio_loc: 'locSources locGain stepLocAmbience', audio_weather: 'windGain stepWeatherAudio playThunder', audio_fx: 'TRAP_VARIANT voiceKey setMusicMode feedAudioFx wireAudioFx',
+  ui_status: 'uiUrl PIN_ICONS DRUNK factionIcon repIcon statusIcons renderStatusRow renderQuestLog uiImage', quest_fx: 'questMarks stepQuestFx', audio_loc: 'locSources locGain stepLocAmbience', audio_weather: 'windGain stepWeatherAudio playThunder', audio_fx: 'TRAP_VARIANT voiceKey feedAudioFx wireAudioFx',
   quest_data: 'QUEST_KINDS CHAINS targetName placeOf townNear stepDef rewardText goalText offerText endText questInfo',
   quests: 'MAX_QUESTS questLog questOf questHave questReady questCard questOffer acceptQuest turnInQuest abandonQuest trackQuest stepQuests questState', ui_quests: 'renderQuestJournal updateQuestTracker',
   beast_mood: 'TEMPER MOOD fireNear packSize beastTemper isPredator isPrey', eco_hunt: 'HUNT strike stepEcoHunt', needs: 'NEEDS moodOf stepNeeds', npc_react: 'REACT reactOf isFighter stepReactions', relations: 'SIDE REL inParty isFeud sideOf foes joins muster draft aggress provoke noteAttack stillFighting', fight_ai: 'FIGHT fightPlan approach',
@@ -209,6 +209,25 @@ Object.assign(EXPORTS, {
   ui_ken: 'seenOf knownOf kenCard',
   npc_humor: 'HUMOR humorsOf humorOf' });
 // <<< liens
+// >>> sons et musique : listes ajoutées à part, pour ne pas heurter les lignes partagées (tools/addmod.mjs)
+CORE.push('music_threat', 'music_score', 'audio_env', 'voice_mimic', 'audio_mat', 'clip_foley'); ALL.push('music_threat', 'music_score', 'audio_env', 'voice_mimic', 'music_inst', 'music_combat', 'audio_space', 'audio_voice', 'audio_nature', 'audio_mat', 'audio_mat_fx', 'audio_acts', 'audio_files', 'clip_foley', 'audio_clips');
+Object.assign(EXPORTS, {
+  music_threat: 'TIERS powerOf encounterThreat tierOf nextTier heatOf',
+  music_score: 'SCORES chordOf stepNotes',
+  audio_env: 'ENVS envAt occlusion windCarry SPACES',
+  voice_mimic: 'VOWELS LEVELS MIMICS mimicFor babbleOf voiceFrom voiceOf EMOTE',
+  music_inst: 'INST STINGS',
+  music_combat: 'MUS startCombatMusic stopCombatMusic stepCombatMusic',
+  audio_space: 'SP buildIR installReverb setSpaceEnv spatialIn moveSpatial stepSpace',
+  audio_voice: 'speak say',
+  audio_nature: 'NATURE NATURE_PLAY stepNature',
+  audio_mat: 'MATS matOf surfaceOf objectSound gearRattle',
+  audio_mat_fx: 'MAT_SYNTH',
+  audio_acts: 'feedActSounds stepRattle',
+  audio_files: 'REAL LOOP_LEN VOICES loadAll loopIt playReal sayReal',
+  clip_foley: 'FOLEY foleyEv',
+  audio_clips: 'MARKS VOCAL clipSound clipVoice beastCue wireClipSounds' });
+// <<< sons et musique
 // >>> objets (poids, force, objets déplaçables, rangement) : listes ajoutées à part
 { const P = ['heft', 'movables', 'haul', 'interact_heft'];
   CORE.push(...P); ALL.push(...P, 'gfx_heft');
@@ -1600,12 +1619,143 @@ await test('Sons manquants : synthèse sans fichier, voix du bétail et des enfa
   s.eco = { [pup]: { st: 'eat' } }; assert(ls(pup, { beast: true, kind: 'wolf' })[0] === 'syn_chew', 'curée');
   assert(AE.useSound('bandage') === 'syn_bandage' && AE.useSound('ale') === 'syn_drink' && AE.useSound('potion_clot') === 'syn_drink' && AE.useSound('bread') === 'syn_chew', 'objets utilisés');
   assert(AE.equipSound('sword_iron') === 'syn_equip_metal' && AE.equipSound('bow_short') === 'syn_equip_bow' && AE.equipSound(null) === 'syn_equip_cloth' && AE.craftSound('ale') === 'syn_drink' && AE.craftSound('sword_iron') === '', 'équipement, fabrication');
-  assert(AE.interactSound('chop', { kind: 'env' }) === 'syn_chop' && AE.interactSound('fish', { kind: 'env' }) === 'syn_cast' && AE.interactSound('talk', { kind: 'talk' }) === 'syn_babble' && AE.interactSound('x', { kind: 'butcher' }) === 'syn_butcher' && AE.interactSound('rest', {}) === '', 'gestes');
+  assert(AE.interactSound('chop', { kind: 'env' }) === 'syn_chop' && AE.interactSound('fish', { kind: 'env' }) === 'syn_cast' && AE.interactSound('talk', { kind: 'talk' }) === 'voice' && AE.interactSound('x', { kind: 'butcher' }) === 'syn_butcher' && AE.interactSound('rest', {}) === '', 'gestes');
   const got = [], P = { playAt: (k) => got.push(k), playUi: (k) => got.push(k) }, mesh = { position: { x: 0, z: 0 }, userData: {} }, app = { state: s, ctx: { entityMeshes: new Map([[s.playerIdx + 1, mesh], [cow + 1, { position: { x: 4, z: 4 }, userData: { beast: true, kind: 'cow' } }]]) } };
   const n = AE.feedSoundEvents(app, [{ t: 'equip', idx: s.playerIdx, key: 'helm_iron' }, { t: 'use', idx: s.playerIdx, key: 'bread' }, { t: 'placed', kind: 'harvest', sub: 'tree', x: 1, y: 1 }, { t: 'milestone' }, { t: 'camp_save' }, { t: 'season' }, { t: 'squad_order' }, { t: 'turn', player: true }, { t: 'turn', player: false }, { t: 'birth', idx: cow }, { t: 'hit' }], P);
   assert(n === 10 && got.join(' ') === 'syn_equip_metal syn_chew wood_break syn_thud syn_fanfare syn_save syn_season syn_whistle syn_turn syn_cow', 'événements : ' + got.join(' '));
   got.length = 0; AE.feedSoundEvents(app, [{ t: 'shove', a: s.playerIdx, d: cow }, { t: 'guard', idx: s.playerIdx }, { t: 'care', a: s.playerIdx, d: s.playerIdx, k: 'heal' }, { t: 'stagger', idx: cow }, { t: 'throw', a: s.playerIdx, d: cow }], P); assert(got.join(' ') === 'syn_thud syn_equip_metal syn_bandage syn_drop syn_swing syn_thud', 'gestes du combat tactique : ' + got.join(' '));
   for (const k of got) assert(k === 'wood_break' || SY.SYNTH[k], 'clé jouable : ' + k);
+});
+await test('Sons v2 : musique de combat selon le danger, son 3D, mimiques et émotions, nature du jour et de la nuit, matière des objets', async () => {
+  const MT = await import(SRC + 'music_threat.js'), MS = await import(SRC + 'music_score.js'), MI = await import(SRC + 'music_inst.js'), MC = await import(SRC + 'music_combat.js'), SY = await import(SRC + 'audio_synth.js');
+  const AV = await import(SRC + 'audio_env.js'), SPm = await import(SRC + 'audio_space.js'), VM = await import(SRC + 'voice_mimic.js'), VO = await import(SRC + 'audio_voice.js');
+  const AN = await import(SRC + 'audio_nature.js'), AM = await import(SRC + 'audio_mat.js'), AX = await import(SRC + 'audio_acts.js'), G = M.grid;
+  assert(!/three|document\.|window\.|AudioContext|fetch\(/.test(await src('music_threat') + await src('music_score') + await src('voice_mimic') + await src('audio_mat')), 'danger, partitions, mimiques, matières : purs');
+  // paliers : on monte dès que le danger est franc, on ne redescend qu'après un vrai répit, un cran à la fois
+  assert(MT.tierOf(0.1) === 0 && MT.tierOf(0.5) === 1 && MT.tierOf(1) === 2 && MT.tierOf(2) === 3 && MT.tierOf(5) === 4 && MT.tierOf(0.1, true) === 4, 'cinq paliers, un boss est mortel');
+  assert(MT.nextTier(1, 0.82) === 1 && MT.nextTier(1, 0.9) === 2 && MT.nextTier(2, 0.7) === 2 && MT.nextTier(2, 0.5) === 1 && MT.nextTier(4, 0.1) === 3, 'hystérésis');
+  const s = createWorldState(61); s.grid = G.createChunkCache(7);
+  const me = spawn(s, { gridX: 0, gridY: 0, level: 5, hp: 80, maxHp: 80, bitFlags: FL.PLAYER | FL.CIVIL }); s.playerIdx = me; s.ext[me] = { gear: { weapon: 'sword_iron', armor: 'leather_wood' } };
+  const foe = (x, w) => { const i = spawn(s, { gridX: x, gridY: 1, faction: 2, level: 5, hp: 60, maxHp: 60, bitFlags: FL.HOSTILE }); s.ext[i] = { gear: { weapon: w, armor: 'mail_iron' } }; return i; };
+  const b1 = foe(1, 'dagger_iron'), kid = spawn(s, { gridX: 2, gridY: 0, ageLife: 1 });
+  assert(MT.powerOf(s, me) > 0 && MT.powerOf(s, b1) > 0 && MT.powerOf(s, kid) === 0, 'force : vie, arme, armure, niveau ; un enfant ne pèse pas');
+  const cb = { slots: Int32Array.from([me, b1, -1]), n: 3, round: 1 }, t1 = MT.encounterThreat(s, cb, {});
+  const band = [me]; for (let k = 0; k < 5; k++) band.push(foe(3 + k, 'axe_steel')); const t5 = MT.encounterThreat(s, { slots: Int32Array.from(band), n: band.length }, {});
+  assert(t1.n === 1 && t5.n === 5 && MT.tierOf(t5.ratio) > MT.tierOf(t1.ratio) && MT.heatOf({ ratio: 1, hero: 0.2 }) > MT.heatOf({ ratio: 1, hero: 1 }), 'un brigand : ' + MT.TIERS[MT.tierOf(t1.ratio)].fr + ', cinq haches : ' + MT.TIERS[MT.tierOf(t5.ratio)].fr);
+  // partitions : chaque note a son instrument, plus d'ardeur = plus de couches
+  const ev = []; let hot = 0, calm = 0;
+  for (let st = 0; st < 16; st++) { MS.stepNotes(2, 1, st, 0.9, ev); hot += ev.length; for (const e of ev) assert(MI.INST[e[0]], 'instrument ' + e[0]); MS.stepNotes(2, 1, st, 0.05, ev); calm += ev.length; }
+  assert(MS.SCORES.length === 5 && hot > calm && calm > 0 && MS.stepNotes.secPerStep(4) > MS.stepNotes.secPerStep(3), 'Bataille : ' + calm + ' puis ' + hot + ' notes ; Mortel plus lent que Péril');
+  // moteur : faux contexte audio, aucune musique hors combat
+  let nodes = 0; const prm = () => ({ value: 0, setValueAtTime() {}, linearRampToValueAtTime() {}, exponentialRampToValueAtTime() {}, setTargetAtTime() {}, cancelScheduledValues() {} });
+  const node = () => { nodes++; return { type: '', loop: false, buffer: null, context: ctx, frequency: prm(), detune: prm(), playbackRate: prm(), gain: prm(), Q: prm(), threshold: prm(), ratio: prm(), attack: prm(), release: prm(), positionX: prm(), positionY: prm(), positionZ: prm(), connect() {}, disconnect() {}, start() {}, stop() {} }; };
+  const ctx = { currentTime: 1, sampleRate: 2000, state: 'running', createOscillator: node, createGain: node, createBiquadFilter: node, createBufferSource: node, createPanner: node, createDynamicsCompressor: node, createConvolver: node, createBuffer: (c, n, sr) => ({ duration: n / sr, getChannelData: () => new Float32Array(n) }) };
+  const A = { ctx, noise: {}, music: node(), sfx: node(), amb: node(), ui: node() };
+  assert(MC.stepCombatMusic(A, s, 0.1) === 0, 'hors combat : silence');
+  s.combat = cb; const tier = MC.startCombatMusic(A, s); ctx.currentTime = 2; const k1 = MC.stepCombatMusic(A, s, 0.1);
+  assert(tier >= 0 && MC.MUS.on && k1 > 0, 'combat : palier ' + tier + ', ' + k1 + ' notes programmées');
+  MC.stopCombatMusic(A, s); assert(!MC.MUS.on && MC.stepCombatMusic(A, s, 0.1) === 0, 'fin du combat : la musique se tait');
+  MC.MUS.off = true; assert(MC.startCombatMusic(A, s) === -1, 'réglage : musique coupée'); MC.MUS.off = false; s.combat = null;
+  // son 3D : un mur étouffe, le vent porte, la chaîne passe par le panoramique
+  let ax = 0; while (G.getCell(s.grid, ax, 40) & (1 << 20) || G.getCell(s.grid, ax + 4, 40) & (1 << 20)) ax++;
+  const o0 = AV.occlusion(s.grid, ax, 40, ax + 4, 40); for (let y = 38; y <= 42; y++) G.setCell(s.grid, ax + 2, y, (G.getCell(s.grid, ax + 2, y) | (1 << 20)) >>> 0);
+  assert(AV.occlusion(s.grid, ax, 40, ax + 4, 40) >= o0 + 0.5 && AV.windCarry({ dx: 1, dy: 0, f: 3 }, 0, 0, 10, 0) > 0.9 && AV.windCarry({ dx: 1, dy: 0, f: 3 }, 10, 0, 0, 0) < -0.9, 'mur entre deux, vent porteur ou contraire');
+  assert(AV.ENVS.includes(AV.envAt(s.grid, 58, 50, {}).env) && Object.keys(AV.SPACES).length === 8, 'chaque lieu a sa salle : ' + AV.envAt(s.grid, 58, 50, {}).env);
+  SPm.SP.grid = s.grid; SPm.SP.lx = 0; SPm.SP.lz = 0; const ch = SPm.spatialIn(A, A.sfx, 30, 1, 0, 1, true); assert(ch.p && ch.lp && SPm.SP.hrtf && ch.p.panningModel === 'HRTF', 'casque : HRTF');
+  // mimiques : l'humeur et la prestance changent le timbre, jamais de voix humaine pour une bête
+  assert(VM.mimicFor('Halte ! Qui va là ?') === 'halt' && VM.mimicFor('Au secours !') === 'alarm' && VM.mimicFor('Merci bien.') !== VM.mimicFor('Non.') && VM.babbleOf('Le blé a gelé cette nuit près du vieux moulin', 3).length > 3, 'la réplique choisit sa mimique');
+  const v1 = VM.voiceFrom(0, 3, 0.9, 0.9, 1), v2 = VM.voiceFrom(1, 3, 0.2, 0.2, 1), v3 = VM.voiceFrom(0, 6, 0.5, 0.5, 1);
+  assert(v2.f0 > v1.f0 && v1.gain > v2.gain && v3.old, 'femme plus aiguë, fort et charismatique plus sonore, vieillard');
+  const sad = spawn(s, { gridX: 3, gridY: 3, moral: 20 }), scared = spawn(s, { gridX: 3, gridY: 4, dread: 200 }); s.ext[sad] = {}; s.ext[scared] = {};
+  assert(VM.voiceOf(s, sad, {}).emo === 'sad' && VM.voiceOf(s, scared, {}).emo === 'fear' && VM.EMOTE.fear[0] > 1, 'tristesse, peur : ' + VM.voiceOf(s, sad, {}).emo);
+  nodes = 0; const d = VO.speak(A, A.sfx, v1, VM.MIMICS.greet, { emo: 'joy', level: 'call' }); assert(d > 0.2 && nodes > 6 && nodes < 60, 'une réplique : ' + nodes + ' nœuds, ' + d.toFixed(2) + ' s');
+  // nature : la nuit seulement des sons de nuit, la pluie fait taire les oiseaux le jour
+  const wolf = spawn(s, { gridX: 4, gridY: 1, faction: 3, bitFlags: FL.BEAST }); s.ext[wolf] = { kind: 'wolf' };
+  SPm.SP.info.env = 'forest'; s.weather = 0; s.minute = 23 * 60; const night = new Set(AN.NATURE.filter((n) => n[1] & 8).map((n) => n[0])), heard = [];
+  for (let k = 0; k < 60; k++) { const key = AN.stepNature(A, s, 0, 0, 20); if (key) heard.push(key); }
+  assert(heard.length > 2 && heard.every((k) => night.has(k)), 'nuit : ' + heard.slice(0, 6).join(' '));
+  s.minute = 12 * 60; s.weather = 2; heard.length = 0; for (let k = 0; k < 40; k++) { const key = AN.stepNature(A, s, 0, 0, 20); if (key) heard.push(key); } assert(!heard.length, 'pluie de midi : les oiseaux se taisent');
+  s.weather = 0; for (const k in AN.NATURE_PLAY) assert(AN.NATURE.some((n) => n[0] === k), 'recette rattachée : ' + k);
+  // matières : chaque objet sonne selon ce qu'il est, son poids et le sol
+  assert(AM.matOf('sword_iron').mat === 'metal' && AM.matOf('mail_iron').mat === 'chain' && AM.matOf('bow_steel').mat === 'wood' && AM.matOf('potion_heal').mat === 'glass' && AM.matOf('ale').mat === 'liquid' && AM.matOf('copper').mat === 'coin' && AM.matOf('bread').mat === 'food', 'matières');
+  assert(AM.matOf('plate_steel').pr < AM.matOf('dagger_iron').pr && AM.surfaceOf(4) === 'water' && AM.surfaceOf(0, true) === 'snow' && AM.surfaceOf(1 << 23) === 'wood', 'lourd = grave ; eau, neige, plancher');
+  assert(AM.objectSound('sword_iron', 'drop', 'water')[0][0] === 'syn_splash' && AM.objectSound('bandage', 'drop', 'hard').length === 1 && AM.objectSound('plate_steel', 'drop', 'hard').length === 2 && !AM.objectSound('fists', 'drop').length, 'éclaboussure, tissu sans choc, armure qui tombe');
+  assert(AM.gearRattle({ armor: 'mail_iron' }) === 'syn_mat_chain' && AM.gearRattle({ armor: 'gambeson_wood' }) === '' && AM.gearRattle({}, true) === 'syn_mat_coin', 'au pas : mailles, rien, bourse');
+  // actes : voix, corps, portes, objets
+  const got = [], said = [], mesh = (i, x) => [i + 1, { position: { x, y: 0, z: 0 }, userData: { entityId: i + 1, faction: i === me ? 0 : 2 } }];
+  const P = { playAt: (k) => got.push(k), playUi: (k) => got.push(k), say: (i, w, l) => { said.push(w + ':' + l + ':' + i); return 1; } };
+  const app = { state: s, ctx: { entityMeshes: new Map([mesh(me, 0), mesh(b1, 2), mesh(wolf, 8)]) } };
+  AX.feedActSounds(app, [{ t: 'alarm', idx: b1 }, { t: 'fled', idx: wolf }, { t: 'fall', idx: b1 }, { t: 'door', key: 'r3', open: true, x: 1, y: 0 }, { t: 'door', key: 'r3', open: false, x: 1, y: 0 }, { t: 'put_down', idx: me, key: 'plate_steel', x: 0, y: 0 }, { t: 'pickup', idx: me, got: { copper: 30, bread: 1 }, x: 0, y: 0 }, { t: 'hit', a: me, d: b1, dmg: 6 }, { t: 'howl', idx: wolf }], P);
+  assert(said.join(' ') === `alarm:shout:${b1} ouch:call:${b1}`, 'cris : ' + said.join(' '));
+  assert(got.includes(AM.surfaceOf(G.getCell(s.grid, 0, 0)) === 'water' ? 'syn_splash' : 'syn_mat_metal'), 'armure posée : ' + got.join(' '));
+  for (const k of ['syn_fall', 'syn_door_wood', 'syn_lock', 'syn_mat_coin', 'syn_mat_chain', 'beast_wolf']) assert(got.includes(k), k + ' dans ' + got.join(' '));
+  for (const k of got) assert(SY.SYNTH[k] || /^beast_/.test(k), 'clé jouable : ' + k);
+  const bm = app.ctx.entityMeshes.get(b1 + 1); assert(AX.stepRattle(app, bm, P) === '' && AX.stepRattle(app, bm, P) === 'syn_mat_chain', 'les mailles cliquettent un pas sur deux');
+});
+await test('Sons réels : vrais enregistrements libres préférés à la synthèse, boucles sans couture, voix enregistrées des habitants', async () => {
+  const AF = await import(SRC + 'audio_files.js'), SY = await import(SRC + 'audio_synth.js'), AN = await import(SRC + 'audio_nature.js'), VM = await import(SRC + 'voice_mimic.js');
+  for (const k in AF.REAL) assert(SY.SYNTH[k] || /^(nat_|mus_|fol_)/.test(k), 'repli de synthèse : ' + k); // fol_ : chargés d'avance (audio_clips.js)
+  for (const k in AF.REAL) if (k.startsWith('nat_')) assert(AN.NATURE_PLAY[k.slice(4)], 'nature rattachée : ' + k);
+  for (const k in AF.VOICES) assert(k === 'chat' || VM.MIMICS[k], 'mimique : ' + k);
+  const loads = [], buf = new Map(), prm = () => ({ value: 0 }), node = () => ({ connect() {}, start() {}, stop() {}, gain: prm(), playbackRate: prm(), frequency: prm(), buffer: null, loop: false });
+  const A = { ctx: { currentTime: 3, createBufferSource: node, createGain: node, createBiquadFilter: node, createOscillator: node }, buf, load: (u) => loads.push(u) };
+  assert(AF.playReal(A, 'syn_mat_metal', node()) === 0 && loads.length === 4, 'pas encore décodé : rien, les 4 variantes demandées');
+  for (const u of loads) buf.set(u, { duration: 0.3 });
+  assert(Math.abs(AF.playReal(A, 'syn_mat_metal', node(), 1.5) - 0.2) < 1e-9, 'décodé : joué (0,3 s à 1,5x)');
+  const s1 = node(), L = AF.LOOP_LEN.mus_t2a; AF.loopIt(s1, { duration: L + 0.6 }, 'mus_t2a');
+  assert(s1.loop && s1.loopStart === 0.3 && Math.abs(s1.loopEnd - 0.3 - L) < 1e-9, 'boucle entre les pads');
+  const s2 = node(); AF.loopIt(s2, { duration: L + 0.65 }, 'mus_t2a'); assert(s2.loopStart > 0.3 && s2.loopStart < 0.33, 'retard du MP3 gardé par le décodeur : boucle décalée');
+  const v = VM.voiceFrom(1, 1, 0.3, 0.5, 9); buf.clear(); loads.length = 0;
+  assert(AF.sayReal(A, node(), v, 'greet', '', 'talk', 7) === 0 && loads.length === AF.VOICES.greet[1] && loads.every((u) => /vo_greet_f_\d/.test(u)), 'une fille : ses répliques à elle');
+  for (const u of loads) buf.set(u, { duration: 0.6 }); const d = AF.sayReal(A, node(), v, 'greet', '', 'talk', 7);
+  assert(d > 0 && d < 0.6, 'enfant : voix plus aiguë donc plus courte : ' + d.toFixed(2) + ' s');
+  const MC = await src('music_combat'), VOs = await src('audio_voice'), NA = await src('audio_nature');
+  for (const k of Object.keys(AF.LOOP_LEN).filter((k) => k.startsWith('mus_'))) assert(MC.includes(`'${k}'`), 'morceau branché : ' + k);
+  assert(/sayReal\(/.test(VOs) && /playReal\(A, 'nat_'/.test(NA) && /playReal\(A, how === 'win'/.test(MC), 'voix, nature, fanfares : fichiers d\'abord');
+  if (!HAS_DOM) return;
+  const all = []; for (const [k, n] of Object.entries(AF.REAL)) for (let i = 1; i <= n; i++) all.push(`${k}_${i}`);
+  for (const k in AF.LOOP_LEN) all.push(k); for (const [k, [m, f]] of Object.entries(AF.VOICES)) { for (let i = 1; i <= m; i++) all.push(`vo_${k}_m_${i}`); for (let i = 1; i <= f; i++) all.push(`vo_${k}_f_${i}`); }
+  const miss = []; await Promise.all(all.map((k) => fetch(`./audio/${k}.mp3`, { method: 'HEAD' }).then((r) => { if (!r.ok) miss.push(k); }, () => miss.push(k))));
+  assert(!miss.length, all.length + ' fichiers, absents : ' + miss.slice(0, 5).join(' '));
+});
+await test('Bruitage des gestes : chaque instant du clip sonne (étoffe, genou, page, air fendu, douleur, effort), bêtes qui broutent, lapent, s\'ébrouent', async () => {
+  const CF = await import(SRC + 'clip_foley.js'), AC = await import(SRC + 'audio_clips.js'), LB = await import(SRC + 'anim_lib.js'), AF = await import(SRC + 'audio_files.js');
+  const SY = await import(SRC + 'audio_synth.js'), VM = await import(SRC + 'voice_mimic.js');
+  assert(!/three|document\.|window\.|fetch\(|Math\.random/.test(await src('clip_foley')), 'clip_foley pur');
+  const has = (k) => k === '@step' || AF.REAL[k] || SY.SYNTH[k] || /^(loot_search)$/.test(k);
+  let n = 0;
+  for (const [clip, t] of Object.entries(CF.FOLEY)) {
+    const I = LB.libInfo(clip), ev = CF.foleyEv(I ? I.ev : [], clip);
+    for (const [at, mk] of ev) { if (I) assert(at >= 0 && at < I.d, `${clip} : ${mk} à ${at} s dans ${I.d} s`);
+      const v = AC.clipVoice(mk, clip), d = AC.clipSound(mk, clip, false);
+      if (v) assert(!v[0] || VM.MIMICS[v[0]], 'mimique : ' + v[0]); else if (!/^(hit|grab|use|look)$/.test(mk)) { assert(d && has(d[0]), `${clip}.${mk} : son ${d && d[0]}`); n++; } }
+  }
+  assert(n > 90, 'instants bruités : ' + n);
+  // tous les instants déjà posés par la bibliothèque sonnent, sauf ceux que le combat ou l'objet font déjà entendre
+  const quiet = [];
+  for (const c of Object.keys(LB.LIB)) { const I = LB.libInfo(c); for (const [, mk] of I.ev) if (!AC.clipVoice(mk, c) && !AC.clipSound(mk, c, false)) quiet.push(c + '.' + mk); }
+  assert(quiet.every((q) => /\.(hit|grab|use|look)$/.test(q)), 'muets : ' + quiet.filter((q) => !/\.(hit|grab|use|look)$/.test(q)).join(' '));
+  // l'instant de contact (anim_live : la main sur la cible) ne bouge pas, le bruitage s'ajoute ; un miroir hérite ; outil et matière
+  const fc = CF.foleyEv(LB.libInfo('fish_cast').ev, 'fish_cast');
+  assert(LB.libInfo('fish_cast').ev[0][0] === 0.62 && fc.map((e) => e[1]).join() === 'whoosh,cast,plop', 'canne : ' + fc.map((e) => e.join(':')).join(' '));
+  assert(CF.foleyEv([], 'dodge_r', 'dodge_l').length === 2 && CF.foleyEv([], 'nothing_here').length === 0, 'miroir et clip sans bruitage');
+  assert(AC.clipSound('impact', 'hoe')[0] === 'syn_hoe' && AC.clipSound('impact', 'dig')[0] === 'fol_dig' && AC.clipSound('knock', 'build')[0] === 'syn_hammer', 'l\'outil fait le son');
+  assert(AC.clipSound('draw', 'draw', true) === null && AC.clipSound('draw', 'draw', false)[0] === 'syn_equip_metal', 'le héros entend déjà s\'armer par l\'interface');
+  assert(AC.clipVoice('cry', 'war_cry')[0] === 'alarm' && AC.clipVoice('v_ouch', 'hit_head')[0] === 'ouch' && AF.VOICES.ouch && AF.VOICES.grunt, 'cris : guerre, douleur, effort enregistrés');
+  // bêtes : bouchées régulières en broutant, lapements, s'ébrouer et se cabrer sur un front montant seulement
+  const st = { a: 'idle' }, R = { graze: 1, sniff: 0, actT: 0 }; let bites = 0;
+  for (let t = 0; t < 12; t += 0.1) bites += AC.beastCue(st, R, 'graze', 0, 0, t, 'cow').filter((c) => c[0] === 'syn_scythe').length;
+  assert(bites >= 6 && bites <= 11, 'bouchées en 12 s : ' + bites);
+  const s2 = { a: 'idle' }, R2 = { graze: 0, sniff: 0, actT: 0 }, keys = [];
+  for (let t = 0; t < 2.4; t += 0.05) { R2.actT = t; for (const c of AC.beastCue(s2, R2, 'drink', 0, 0, t, 'horse')) keys.push(c[0]); }
+  assert(keys.filter((k) => k === 'fol_water').length >= 3, 'lape : ' + keys.join(' '));
+  const s3 = { a: 'idle' }, o = [];
+  for (const sh of [0, 0.7, 0.9, 0.2, 0.8]) o.push(...AC.beastCue(s3, R2, 'idle', sh, 0, 9, 'horse').map((c) => c[0]));
+  assert(o.join() === 'fol_snort,fol_snort', 's\'ébroue deux fois : ' + o.join());
+  assert(AC.beastCue({ a: 'idle' }, R2, 'attack', 0, 0, 1, 'horse').some((c) => c[0] === 'fol_whinny') && !AC.beastCue({ a: 'idle' }, R2, 'attack', 0, 0, 1, 'wolf').length, 'le cheval hennit en se cabrant, pas le loup');
+  // branchements : anim_flow joint le bruitage, beast_gait appelle le crochet, audio_life se tait quand le geste sonne
+  assert(/foleyEv\(I\.ev, name/.test(await src('anim_flow')) && /ANIM_HOOKS\.beastFx\(mesh, R, a, shake, thr\)/.test(await src('beast_gait')), 'crochets posés');
+  assert(/u\.folT > A\.ctx\.currentTime - 4/.test(await src('audio_life')) && /wireClipSounds\(app, A, API/.test(await src('audio')), 'minuteur muet quand le geste sonne');
 });
 await test('Animations vivantes : cadence calée sur la simulation, humeurs, allures des bêtes, décors qui réagissent, abord des murs', async () => {
   const L = await import(SRC + 'loco.js'), LA = await import(SRC + 'life_anim.js'), BG = await import(SRC + 'beast_gait.js'), GD = await import(SRC + 'gfx_decor.js'), EH = await import(SRC + 'eco_hunt.js');

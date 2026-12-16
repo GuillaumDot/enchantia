@@ -14,6 +14,7 @@ MODULES.push('anim_lib', 'anim_graph', 'anim_flow', 'anim_touch', 'anim_live', '
 MODULES.push('knack', 'ui_knack', 'knack_jobs', 'knack_body', 'knack_style', 'knack_trial'); // rangs de maîtrise
 MODULES.push('ui_flick', 'ui_seal', 'ui_book', 'bag_map', 'ui_grain'); // interface
 MODULES.push('kin_know', 'nemesis_lines', 'nemesis_fight', 'nemesis', 'nemesis_hunt', 'ui_plate', 'nemesis_fx', 'gfx_portrait', 'ui_bonds', 'ui_ken', 'npc_humor'); // liens
+MODULES.push('music_threat', 'music_score', 'audio_env', 'voice_mimic', 'music_inst', 'music_combat', 'audio_space', 'audio_voice', 'audio_nature', 'audio_mat', 'audio_mat_fx', 'audio_acts', 'audio_files', 'clip_foley', 'audio_clips'); // sons et musique
 MODULES.push('climb_site', 'climb', 'flight', 'climb_ai', 'climb_use', 'clips_climb', 'climb_fx', 'ui_climb'); // grimpe, souffle, chute, vol
 MODULES.push('wounds', 'wound_life', 'wound_seen', 'gfx_marks', 'gfx_wounds', 'ui_wounds'); // blessures visibles
 MODULES.push('ghost_mind', 'ruin_plan', 'ruin_past', 'ghosts', 'ghost_hunt', 'ghost_talk', 'gfx_ghost', 'ghost_fx'); // ruines et fantômes

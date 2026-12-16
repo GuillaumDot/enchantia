@@ -10,6 +10,7 @@ import { ANIM_HOOKS } from './anim_blend.js';
 import { PARTS, libInfo, libPart, splitParts, restOf } from './anim_lib.js';
 import { LOOPS, HOLDS, KEEP_WALK, CLEAR, poseOf, transition, fadeOf, resolve } from './anim_graph.js';
 import { strideK } from './loco.js';
+import { foleyEv } from './clip_foley.js';
 
 const NONE = {}, POSTURE = ['stand', 'crouch', 'prone'], sm = (x) => x * x * (3 - 2 * x), s01 = (a, b, x) => sm(Math.max(0, Math.min(1, (x - a) / (b - a))));
 const wrap = (a) => Math.atan2(Math.sin(a), Math.cos(a));
@@ -29,8 +30,8 @@ export function createFlow(root, clips, ph0 = 0) {
 function def(F, name) { // fiche d'un clip : durée, boucle, morceaux, fondus, étage, posture
   let D = F.defs.get(name); if (D !== undefined) return D;
   const I = libInfo(name), g = I ? null : THREE.AnimationClip.findByName(F.clips, name);
-  if (I) D = { name, d: I.d, loop: I.loop, hold: I.hold, mask: I.parts, ev: I.ev, src: I.src, clip: {}, lib: true };
-  else if (g) { const P = splitParts(g); D = { name, d: g.duration, loop: LOOPS.test(name), hold: HOLDS.test(name), mask: P, ev: [], src: NONE, clip: P, lib: false }; }
+  if (I) D = { name, d: I.d, loop: I.loop, hold: I.hold, mask: I.parts, ev: foleyEv(I.ev, name, I.src && I.src.mir), src: I.src, clip: {}, lib: true };
+  else if (g) { const P = splitParts(g); D = { name, d: g.duration, loop: LOOPS.test(name), hold: HOLDS.test(name), mask: P, ev: foleyEv([], name), src: NONE, clip: P, lib: false }; }
   else D = null;
   if (D) { const f = fadeOf(name, D.src); D.in = f[0]; D.out = f[1]; D.rate = D.src.rate || 1; D.tier = (D.loop || D.hold) && !D.src.tr ? 1 : 2; D.pose = poseOf(name); }
   F.defs.set(name, D); return D;

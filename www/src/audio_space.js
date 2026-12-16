@@ -1,0 +1,80 @@
+// www/src/audio_space.js — Son 3D « surround » : chaque son posé dans le monde passe par la même chaîne. Panoramique HRTF (casque :
+// devant, derrière, gauche, droite se distinguent), distance réelle depuis la tête du héros, air qui mange les aigus avec la distance,
+// murs qui étouffent (occlusion, audio_env.js), vent qui porte ou retient, et envoi vers la réverbération du lieu où l'on se tient
+// (deux convolueurs en fondu enchaîné, réponses impulsionnelles générées, sans fichier). Réglage « Son 3D » : HRTF ou panoramique simple.
+import { occlusion, windCarry, envAt, SPACES } from './audio_env.js';
+
+export const SP = { hrtf: true, grid: null, lx: 0, lz: 0, gy: 0, wind: null, wet: 0.08, env: '', verb: null, info: {}, t: 0 };
+const IR = new Map(); // lieu -> AudioBuffer (3 au plus)
+
+// Réponse impulsionnelle stéréo : bruit décorrélé qui chute de 60 dB en rt secondes, aigus amortis avec le temps, réflexions premières.
+export function buildIR(c, P, seed = 0x5eed) {
+  const sr = c.sampleRate, pre = Math.round(P.pre * sr / 1000), last = P.er.length ? P.er[P.er.length - 1][0] : 0;
+  const len = pre + Math.ceil(sr * (P.rt + last / 1000 + 0.05)), b = c.createBuffer(2, len, sr);
+  for (let ch = 0; ch < 2; ch++) {
+    const d = b.getChannelData(ch); let h = (seed + ch * 0x9e3779b9) | 0, y = 0;
+    for (let i = pre; i < len; i++) {
+      h = Math.imul(h ^ (h >>> 15), 2246822519); h ^= h >>> 13; const n = ((h >>> 0) / 4294967296) * 2 - 1, t = (i - pre) / sr;
+      const fc = P.damp * (1 - 0.7 * Math.min(1, t / P.rt)), a = 1 - Math.exp(-6.283 * fc / sr); y += a * (n - y);
+      d[i] = y * Math.pow(10, -3 * t / P.rt);
+    }
+    for (const [ms, g] of P.er) { const k = pre + Math.round((ms + ch * 0.7) * sr / 1000); if (k < len) d[k] += g * ((ms * 7 + ch) % 3 ? 1 : -1) * 3; }
+  }
+  return b;
+}
+function irOf(c, key) {
+  let b = IR.get(key); if (b) return b;
+  b = buildIR(c, SPACES[key] || SPACES.open); IR.set(key, b);
+  if (IR.size > 3) for (const k of IR.keys()) if (k !== key && k !== SP.env) { IR.delete(k); break; }
+  return b;
+}
+
+// Réverbération du monde : entrée unique (SP.verb.in), deux convolueurs en fondu, sortie vers dest. Retourne l'objet.
+export function installReverb(A, dest) {
+  const c = A.ctx, mk = () => { const cv = c.createConvolver(), g = c.createGain(); g.gain.value = 0; cv.connect(g); g.connect(dest); return { cv, g, on: false }; };
+  const v = SP.verb = { in: c.createGain(), a: mk(), b: mk(), cur: null, t: 0 };
+  return v;
+}
+
+// Change le lieu sonore : la réponse du nouveau lieu entre dans le convolueur libre, fondu 1,5 s, l'ancien est débranché ensuite.
+export function setSpaceEnv(A, key) {
+  const v = SP.verb; if (!v || !A.ctx || key === SP.env) return false;
+  const c = A.ctx, t = c.currentTime, nxt = v.cur === v.a ? v.b : v.a, old = v.cur, P = SPACES[key] || SPACES.open;
+  SP.env = key; SP.wet = P.wet;
+  nxt.cv.buffer = irOf(c, key); if (!nxt.on) { v.in.connect(nxt.cv); nxt.on = true; }
+  nxt.g.gain.cancelScheduledValues(t); nxt.g.gain.setValueAtTime(nxt.g.gain.value, t); nxt.g.gain.linearRampToValueAtTime(1, t + 1.5);
+  if (old) { old.g.gain.cancelScheduledValues(t); old.g.gain.setValueAtTime(old.g.gain.value, t); old.g.gain.linearRampToValueAtTime(0, t + 1.5);
+    setTimeout(() => { if (v.cur !== old && old.on) { try { v.in.disconnect(old.cv); } catch (e) { /* déjà débranché */ } old.on = false; } }, 1700); } // un seul convolueur actif au repos
+  v.cur = nxt;
+  return true;
+}
+
+// Chaîne d'un son posé en (x, y, z) mètres : entrée -> passe-bas (air, mur, vent) -> panoramique 3D -> dest, + envoi réverbération.
+// keep : rend { in, p, lp, w } pour déplacer une source qui dure (moveSpatial) ; sinon l'entrée seule.
+export function spatialIn(A, dest, x, y, z, vol = 1, keep = false) {
+  const c = A.ctx, g = c.createGain(), lp = c.createBiquadFilter(), p = c.createPanner(), ch = { in: g, p, lp, w: null };
+  p.panningModel = SP.hrtf ? 'HRTF' : 'equalpower'; p.distanceModel = 'inverse'; p.refDistance = 2.5; p.rolloffFactor = 1; p.maxDistance = 90;
+  lp.type = 'lowpass'; g.gain.value = vol; g.connect(lp); lp.connect(p); p.connect(dest);
+  if (SP.verb) { ch.w = c.createGain(); g.connect(ch.w); ch.w.connect(SP.verb.in); }
+  moveSpatial(ch, x, y, z, vol, true);
+  return keep ? ch : g;
+}
+
+// Replace une source : distance, occlusion et vent recalculés (une source qui dure les met à jour 4 fois par seconde au plus).
+export function moveSpatial(ch, x, y, z, vol = 1, now = false) {
+  const p = ch.p, d = Math.hypot(x - SP.lx, z - SP.lz), occ = SP.grid && d > 3 ? occlusion(SP.grid, SP.lx / 2, SP.lz / 2, x / 2, z / 2) : 0;
+  const wc = d > 8 ? windCarry(SP.wind, x, z, SP.lx, SP.lz) : 0, f = Math.min(18000 / (1 + d * 0.05) * (1 + 0.3 * wc), 9000 * (1 - occ) + 650);
+  const yy = Math.max(0, Math.min(8, y > SP.gy + 0.05 ? y - SP.gy : y)); // hauteur au-dessus du sol de l'auditeur (relief : SP.gy)
+  if (now || !p.positionX.setTargetAtTime) { p.positionX.value = x; p.positionY.value = yy; p.positionZ.value = z; ch.lp.frequency.value = f; }
+  else { const t = p.context.currentTime; p.positionX.setTargetAtTime(x, t, 0.08); p.positionY.value = yy; p.positionZ.setTargetAtTime(z, t, 0.08); ch.lp.frequency.setTargetAtTime(f, t, 0.15); }
+  ch.in.gain.value = vol * (1 - 0.45 * occ) * Math.max(0.55, 1 + 0.35 * wc);
+  if (ch.w) ch.w.gain.value = SP.wet * (0.45 + Math.min(1, d / 24) * 0.8) * (1 + occ * 0.6); // plus loin, plus de salle que de son direct
+  return occ;
+}
+
+// 4 Hz : position de l'oreille (mètres), vent, lieu sonore (lu 1 fois par seconde). Retourne le lieu courant.
+export function stepSpace(A, grid, lx, lz, wind, dt) {
+  SP.grid = grid; SP.lx = lx; SP.lz = lz; SP.wind = wind; SP.gy = +A.gy || 0; SP.t -= dt; // A.gy : sol sous le héros (relief continu, PR 89)
+  if (SP.t <= 0 && grid) { SP.t = 1; envAt(grid, lx / 2, lz / 2, SP.info); setSpaceEnv(A, SP.info.env); }
+  return SP.env;
+}

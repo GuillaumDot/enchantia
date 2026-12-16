@@ -121,6 +121,7 @@ function step(R, rest, dt, mesh) {
     setR(l.hip, hip, 0, 0); if (l.knee) setR(l.knee, knee, 0, 0); else if (l.hip) l.hip.rotation.x += Math.abs(knee) * 0.15;
   }
   if (stepNow && u.lodNear && ANIM_HOOKS.footstep) ANIM_HOOKS.footstep(mesh);
+  if (u.lodNear && ANIM_HOOKS.beastFx) ANIM_HOOKS.beastFx(mesh, R, a, shake, thr); // brouter, laper, s'ébrouer, flairer, gratter (audio_clips.js)
   // tronc : rebond, tangage au galop, roulis d'épaules, souffle / halètement, élan, recul, ventre à terre, assis, cabré
   const bob = (R.gw[0] * GAITS[0].bob + R.gw[1] * GAITS[1].bob + R.gw[2] * GAITS[2].bob) * H * act;
   const gal = Math.sin(R.ph * TAU) * 0.12 * R.gw[2] * act, bs = R.sleep > 0.5 ? 1.4 : 2.6 + R.pant * 5;
