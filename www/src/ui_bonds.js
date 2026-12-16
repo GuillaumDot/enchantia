@@ -36,12 +36,12 @@ export function bondsPage(s, side) {
   return out.sort((a, b) => (s.ext[b].kt | 0) - (s.ext[a].kt | 0)).slice(0, 40);
 }
 
-function facts(s, i, n, fem) { // ce qu'on sait, en mots
+function facts(s, i, n, fem, noW) { // ce qu'on sait, en mots
   const e = s.ext[i] || E0, f = factsOf(s, i), out = [];
   if (f.includes('role')) { const r = openDialog.roleFr(s, i); const t = e.town != null ? placeName(e.town) : ''; if (r || t) out.push([r, t && 'de ' + t].filter(Boolean).join(' ')); }
   if (f.includes('family')) { const k = (e.children || []).length; const m = fem ? 'mariée' : 'marié'; out.push(e.spouse != null && e.spouse >= 0 ? (k ? `${m}, ${k} enfant${k > 1 ? 's' : ''}` : m) : k ? `${k} enfant${k > 1 ? 's' : ''}` : 'sans famille'); }
   if (f.includes('temper')) { const T = traitsOf(s, i); out.push(`${T.temper.fr} : ${T.temper.line.replace(/\.$/, '')}`, T.origin.fr); }
-  if (f.includes('weapon')) { const w = (e.gear || E0).weapon; out.push(w && w !== 'fists' ? itemName(w) : 'mains nues'); }
+  if (f.includes('weapon') && !noW) { const w = (e.gear || E0).weapon; out.push(w && w !== 'fists' ? itemName(w) : 'mains nues'); }
   if (f.includes('level')) out.push('niveau ' + n.level);
   return out;
 }
@@ -66,3 +66,4 @@ export function renderBonds(el, app, side) {
   for (const i of ids) card(list, app, i);
   return el;
 }
+renderBonds.facts = facts; // ce qu'on sait, en mots : aussi pour la fiche du regard (ui_ken.js)

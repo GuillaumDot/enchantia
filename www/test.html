@@ -185,7 +185,7 @@ Object.assign(EXPORTS, {
   ui_grain: 'GRAINS grainPixel weaveGrain' });
 // <<< interface
 // >>> liens : listes ajoutées à part, pour ne pas heurter les lignes partagées (tools/addmod.mjs)
-CORE.push('kin_know', 'nemesis_lines', 'nemesis_fight', 'nemesis', 'nemesis_hunt'); ALL.push('kin_know', 'nemesis_lines', 'nemesis_fight', 'nemesis', 'nemesis_hunt', 'ui_plate', 'nemesis_fx', 'gfx_portrait', 'ui_bonds');
+CORE.push('kin_know', 'nemesis_lines', 'nemesis_fight', 'nemesis', 'nemesis_hunt', 'npc_humor'); ALL.push('kin_know', 'nemesis_lines', 'nemesis_fight', 'nemesis', 'nemesis_hunt', 'ui_plate', 'nemesis_fx', 'gfx_portrait', 'ui_bonds', 'ui_ken', 'npc_humor');
 Object.assign(EXPORTS, {
   kin_know: 'KNOW KNOW_FR knowOf learn meet noteTalk factsOf',
   nemesis_lines: 'KINDS KIND_ID TITLES T titleOf lineOf memoOf',
@@ -195,7 +195,9 @@ Object.assign(EXPORTS, {
   ui_plate: 'plateOf sideClass idxOfMesh',
   nemesis_fx: 'feedNemesisFx',
   gfx_portrait: 'headShot portraitOf',
-  ui_bonds: 'bondsPage renderBonds' });
+  ui_bonds: 'bondsPage renderBonds',
+  ui_ken: 'seenOf knownOf kenCard',
+  npc_humor: 'HUMOR humorsOf humorOf' });
 // <<< liens
 // >>> objets (poids, force, objets déplaçables, rangement) : listes ajoutées à part
 { const P = ['heft', 'movables', 'haul', 'interact_heft'];
@@ -2889,6 +2891,9 @@ await test('Liens : on découvre les PNJ en leur parlant, Némésis dans les deu
   // à l'écran : prénom seulement s'il est connu, teinté selon le lien ; le Livre des Liens
   const Pl = await import(SRC + 'ui_plate.js'), u = vil(90, 90); ex(u).tmp = 0;
   assert(!Pl.plateOf(s, u).known && Pl.plateOf(s, u).name === '' && Pl.plateOf(s, b).known && Pl.sideClass(Pl.plateOf(s, b).side) === 'foe' && Pl.plateOf(s, a).side === 1, 'inconnu sans nom ; ennemi juré en rouge, allié en vert');
+  const Hu = await import(SRC + 'npc_humor.js'); const h0 = Hu.humorsOf(s, u); assert(h0[0].w <= 0.12 && Hu.humorOf(s, u).word, 'humeur : quand rien ne pèse, son caractère ou son ouvrage');
+  setNpc(s, u, { hunger: 230, fatigue: 220 }); const hm = Hu.humorOf(s, u); assert(hm.k === 'hungry' && hm.also === 'épuisé' && hm.tone < 0, 'affamé, puis épuisé : la plus forte cause donne le mot');
+  setNpc(s, u, { bitFlags: getNpc(s, u, {}).bitFlags | FL.FLEE }); assert(Hu.humorOf(s, u).word === 'terrifié', 'il fuit : terrifié'); setNpc(s, u, { hunger: 0, fatigue: 0, bitFlags: getNpc(s, u, {}).bitFlags & ~FL.FLEE });
   if (typeof document !== 'undefined') {
     const Bd = await import(SRC + 'ui_bonds.js'), Bk = await import(SRC + 'npc_barks.js'), el = document.createElement('div'), app = { state: s, ctx: {} };
     Bd.renderBonds(el, app, -1); assert(el.querySelectorAll('.bd-card.foe').length === Bd.bondsPage(s, -1).length && /Tueur de héros/.test(el.textContent) && /Inconnue|Vengeresse/.test(el.textContent), 'page des ennemis jurés : titres, l\'inconnue sans nom');
@@ -2898,6 +2903,16 @@ await test('Liens : on découvre les PNJ en leur parlant, Némésis dans les deu
     Bk.showBark(bk, mk(u), 'Hm.'); Bk.showBark(bk, mk(v), 'Salut.');
     assert(bk.slots[0].n.textContent === '' && bk.slots[1].n.textContent !== '' && bk.slots[0].d.className === 'bark', 'bulle : le prénom sous la parole seulement s\'il est connu');
     bk.layer.remove();
+    const Kn = await import(SRC + 'ui_ken.js'), ap = { state: s, ctx: {} }; // la fiche du regard : ce que tu vois de lui, ce que tu sais
+    assert(Kn.seenOf(s, u).some((l) => /arme/.test(l)) && !Kn.knownOf(s, u).length && Kn.knownOf(s, v).some((l) => /t'apprécie/.test(l)), 'tu vois l\'inconnu, tu ne sais rien de lui ; l\'ami : il t\'apprécie');
+    const kc = Kn.kenCard(ap, u); assert(kc.classList.contains('on') && /Tu ne sais rien/.test(kc.textContent) && /Rien encore/.test(kc.textContent), 'fiche : un inconnu, et quoi faire pour le connaître');
+    Kn.kenCard(ap, v); assert(/Tu sais : son âme/.test(kc.textContent) && !/Rien encore/.test(kc.textContent), 'fiche : ce qu\'on sait s\'ajoute');
+    assert(kc.querySelector('.km'), 'humeur sur la fiche');
+    Kn.kenCard(ap, -1); assert(!kc.classList.contains('on'), 'fiche cachée à la fin du dialogue'); kc.remove();
+    const Dg = await import(SRC + 'ui_dialog.js'), ad = { state: s, ctx: {} }, many = Array.from({ length: 12 }, (_, j) => ({ k: 'c' + j, label: 'Choix ' + j })).concat({ k: 'bye', label: 'Au revoir.' });
+    Dg.openDialog.sheet(ad, { title: 'Test', menu: many, bye: '', text: 'Bonjour.', onPick: () => '' }); const bt = () => [...ad.dlg.el.querySelectorAll('.ch button')];
+    assert(bt().length === 8 && bt()[6].textContent.endsWith('Autres…') && bt()[7].textContent.endsWith('Au revoir.'), 'plus de 8 choix : 6, « Autres… », l\'adieu');
+    bt()[6].click(); assert(bt().length === 13, 'Autres… : tous les choix'); Dg.closeDialog(ad); ad.dlg.el.remove(); if (ad.ken) ad.ken.remove();
   }
 });
 

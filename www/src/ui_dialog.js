@@ -5,7 +5,7 @@ import { getNpc } from './state.js';
 import { npcRole } from './npc_look.js';
 import { npcChoices, npcChoose, nameOf, LINES } from './interact_npc.js';
 import { factionIcon, repIcon, uiUrl } from './ui_status.js';
-import { meet, noteTalk } from './kin_know.js'; import { noteDialog } from './nemesis.js'; import { plateOf } from './ui_plate.js'; import { portraitOf } from './gfx_portrait.js';
+import { kenCard } from './ui_ken.js'; import { meet, noteTalk } from './kin_know.js'; import { noteDialog } from './nemesis.js'; import { plateOf } from './ui_plate.js'; import { portraitOf } from './gfx_portrait.js';
 import { personOf } from './npc_names.js';
 
 const N = {}, P = {};
@@ -52,16 +52,19 @@ function head(app, D) {
   const s = app.state, cu = s && s.playerIdx >= 0 ? getNpc(s, s.playerIdx, P).copper : 0;
   const face = D.src.face !== undefined ? portraitOf(app, D.src.face, true) : null; // la tête du PNJ, rendue depuis son vrai modèle (gfx_portrait.js)
   D.el.querySelector('h4').innerHTML = `${face ? `<i class="dlg-face" style="background-image:url(${face})"></i>` : ''}${(D.src.ico || []).map((k) => `<img src="${uiUrl(k)}" alt="">`).join('')}${D.src.title}<small>${D.src.sub || ''}</small><em>${cu} c</em>`;
+  kenCard(app, D.idx); // dans le coin : ce que ton perso sait de lui et ce qu'il voit (ui_ken.js)
 }
 
 function render(app, D) {
   if (!D.el || !D.src) return;
   head(app, D);
   const box = D.el.querySelector('.ch'); box.textContent = '';
-  D.src.list(D.mode).forEach((c, i) => {
-    const b = document.createElement('button'); b.innerHTML = i < 9 ? `<b>${i + 1}</b>` : ''; b.append(c.label);
-    b.disabled = !!c.off || (D.mode === 'root' && D.asked.has(c.k) && /^(news|who|why|past)$/.test(c.k));
-    b.onclick = (e) => { e.stopPropagation(); pick(app, D, c.k); }; box.appendChild(b);
+  const all = D.src.list(D.mode), off = (c) => !!c.off || (D.mode === 'root' && D.asked.has(c.k) && /^(news|who|why|past)$/.test(c.k));
+  let vis = all; // plus de 8 choix : les 6 premiers encore ouverts, « Autres… », puis l'adieu ; la scène garde la place
+  if (!D.more && all.length > 8) { const bye = all.filter((c) => c.k === 'bye'); vis = all.filter((c) => c.k !== 'bye' && !off(c)).slice(0, 6).concat({ k: '_more', label: 'Autres…' }, bye); }
+  vis.forEach((c, i) => {
+    const b = document.createElement('button'); b.innerHTML = i < 9 ? `<b>${i + 1}</b>` : ''; b.append(c.label); b.disabled = off(c);
+    b.onclick = (e) => { e.stopPropagation(); if (c.k === '_more') { D.more = true; render(app, D); } else pick(app, D, c.k); }; box.appendChild(b);
   });
 }
 
@@ -70,7 +73,7 @@ function pick(app, D, k) {
   D.asked.add(k);
   const r = D.src.pick(k) || {};
   if (D.idx >= 0) { const s = app.state; noteDialog(s, D.idx, k, r); if (noteTalk(s, D.idx, k)) D.src.title = titleFor(s, D.idx); } // « Qui es-tu ? » : on sait son nom ; présent, vol : il s'en souviendra
-  if (r.mode) D.mode = r.mode;
+  if (r.mode) { D.more = D.more && r.mode === D.mode; D.mode = r.mode; }
   if (r.text !== undefined && r.text !== '') say(D, r.text);
   if (r.close) { if (r.text && app.hud && app.hud.toast) { const t = app.hud.toast; t.textContent = r.text; t.classList.add('on'); setTimeout(() => t.classList.remove('on'), 3200); } closeDialog(app); return r; }
   render(app, D);
@@ -78,7 +81,7 @@ function pick(app, D, k) {
 }
 
 function show(app, D, src, text) {
-  D.src = src; D.mode = 'root'; D.asked.clear(); say(D, text);
+  D.src = src; D.mode = 'root'; D.more = false; D.asked.clear(); say(D, text);
   if (D.el) { D.el.hidden = false; render(app, D); requestAnimationFrame(() => D.el.classList.add('on')); document.body.classList.add('talking'); } // le reste de l'interface s'efface (ui_book.css)
   return D.full;
 }
@@ -106,7 +109,7 @@ openDialog.pick = (app, k) => app.dlg && app.dlg.src ? pick(app, app.dlg, k) : n
 export function closeDialog(app) {
   const D = app.dlg; if (!D || !D.src) return '';
   D.idx = -1; D.src = null; app.talkIdx = -1;
-  if (D.el) { D.el.classList.remove('on'); document.body.classList.remove('talking'); setTimeout(() => { if (!D.src) D.el.hidden = true; }, 220); }
+  kenCard(app, -1); if (D.el) { D.el.classList.remove('on'); document.body.classList.remove('talking'); setTimeout(() => { if (!D.src) D.el.hidden = true; }, 220); }
   return '';
 }
 
