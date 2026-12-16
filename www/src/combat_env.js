@@ -11,6 +11,7 @@ import { flankMods, watchPreview, watchExec } from './combat_react.js';
 import { bodyOf, limp, harm, revivePreview, reviveExec } from './combat_body.js';
 import { weatherMods, lobPreview, lobExec, bashPreview, bashExec } from './combat_chem.js';
 import { talkPreview, talkExec } from './combat_talk.js';
+import { guardUp } from './guard_up.js';
 
 const C = MATH_CAPS, FL = C.FLAGS, O = {}, T = {}, BO = {};
 export const ENV = { shoveAp: 3, guardAp: 2, throwAp: 2, throwR: 6, guard: 20, guardCover: 35, pinned: 25, tree: 15, night: 15, stun: 3, hard: 2 };
@@ -76,7 +77,7 @@ export function envMods(s, ai, a, ti, d, w, res) {
     if (pinned(s, ai, a)) { pen += ENV.pinned; notes.push(`Ennemi au contact −${ENV.pinned}`); }
     if ((s.minute < 300 || s.minute >= 1260) && cheb(a, d) > 3 && !fireNear(s, d.gridX, d.gridY, 3)) { pen += ENV.night; notes.push(`Nuit −${ENV.night}`); }
   }
-  if (guarding(s, ti)) { const g = ranged && backed(s, d, a) ? ENV.guardCover : ENV.guard; pen += g; notes.push(`${g > ENV.guard ? 'Abrité' : 'En garde'} −${g}`); }
+  if (guarding(s, ti)) { const gu = guardUp(s, ti), cov = ranged && backed(s, d, a), g = cov ? Math.max(ENV.guardCover, gu.pen) : gu.pen; pen += g; notes.push(`${cov ? 'Abrité' : gu.word} −${g}`); } // bouclier, lame ou esquive (guard_up.js)
   if (staggered(s, ti)) { pen -= 10; notes.push('Cible déséquilibrée +10'); }
   pen -= flankMods(s, a, d, ti, notes); if (ranged) pen += weatherMods(s, a, d, w, notes); // de flanc, dans le dos ; vent de travers, brouillard
   const hurtArm = bodyOf(s, ai, a, BO).acc; if (hurtArm) { pen += hurtArm; notes.push(`Bras blessé −${hurtArm}`); }

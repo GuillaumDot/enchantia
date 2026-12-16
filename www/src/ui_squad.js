@@ -8,6 +8,7 @@ import { nameOf } from './interact_npc.js';
 import { petName } from './interact_beast.js';
 import { showBark } from './npc_barks.js';
 import { ORDERS, STANCES, mates, selected, toggleSelect, giveOrder, setStance, orderOf, stanceOf, canAttack } from './squad.js';
+import { orderWhy, takeSquadSay } from './squad_sense.js';
 
 const N = {}, BEAST = MATH_CAPS.FLAGS.BEAST;
 const CSS = `.sq-panel{position:fixed;right:max(12px,var(--sar,0px));bottom:max(84px,calc(var(--sab,0px) + 74px));width:min(400px,64vw);max-height:calc(100vh - 110px);overflow:auto;z-index:40;pointer-events:auto;
@@ -17,7 +18,7 @@ padding:8px 10px 10px;border-radius:12px;background:rgba(10,8,6,.88);border:1px 
 .sq-mates{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:10px}.sq-chip{min-height:40px;padding:4px 10px;border-radius:20px;border:1px solid rgba(201,164,92,.3);background:rgba(0,0,0,.35);color:#cbbd9f;display:flex;gap:6px;align-items:center}
 .sq-chip.on{border-color:var(--gold,#c9a45c);background:rgba(201,164,92,.22);color:#fff}.sq-chip i{font-style:normal;opacity:.85}.sq-chip b{display:block;width:34px;height:4px;border-radius:2px;background:#3a1210;overflow:hidden}.sq-chip b em{display:block;height:100%;background:#c23a2a}
 .sq-grid{display:grid;grid-template-columns:repeat(3,1fr);gap:6px;margin-bottom:8px}@media (max-height:430px){.sq-ord .h{display:none}.sq-panel{padding:8px 10px 10px}.sq-head{margin-bottom:6px}.sq-mates{margin-bottom:8px}}.sq-ord{min-height:50px;padding:4px;border-radius:8px;border:1px solid var(--iron-hi,#4a3f33);background:var(--panel);box-shadow:none;color:#eadfc8;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px}
-.sq-ord .g{font-size:20px;line-height:1}.sq-ord .l{font-variant:small-caps;letter-spacing:.06em}.sq-ord .h{font-size:10.5px;opacity:.6;text-align:center}.sq-ord.cur{border-color:var(--gold,#c9a45c);box-shadow:inset 0 0 0 1px rgba(240,210,138,.35)}
+.sq-ord.off{opacity:.42}.sq-ord .g{font-size:20px;line-height:1}.sq-ord .l{font-variant:small-caps;letter-spacing:.06em}.sq-ord .h{font-size:10.5px;opacity:.6;text-align:center}.sq-ord.cur{border-color:var(--gold,#c9a45c);box-shadow:inset 0 0 0 1px rgba(240,210,138,.35)}
 .sq-st{display:flex;border-radius:8px;overflow:hidden;border:1px solid var(--iron-hi,#4a3f33)}.sq-st button{flex:1;min-height:40px;border:0;border-radius:0;background:rgba(0,0,0,.35);color:#cbbd9f}.sq-st button.on{background:rgba(201,164,92,.25);color:#fff}
 .sq-empty{opacity:.75;padding:6px 2px 2px}.sq-pick{position:fixed;left:50%;top:max(64px,calc(var(--sat,0px) + 54px));transform:translateX(-50%);z-index:41;pointer-events:auto;display:flex;gap:10px;align-items:center;padding:6px 10px 6px 26px;border-radius:0;
 background:linear-gradient(90deg,transparent,rgba(10,8,6,.9) 14%,rgba(10,8,6,.9) 86%,transparent);border:0;border-top:1px solid var(--gold,#c9a45c);border-bottom:1px solid var(--gold,#c9a45c);color:var(--gold-hi,#f0d28a);font-size:15px;font-variant:small-caps;letter-spacing:.08em}.sq-pick[hidden]{display:none!important}.sq-pick button{min-height:34px;padding:0 12px;border-radius:17px}
@@ -48,8 +49,8 @@ function barkAll(app, who, line) {
 
 function apply(app, k, o) {
   const s = app.state, r = giveOrder(s, k, o);
-  toast(app, r.text); if (r.ok) barkAll(app, selected(s), r.line);
-  render(app); return r;
+  toast(app, r.text); if (r.ok) { barkAll(app, selected(s), r.line); openSquad(app, false); } else render(app); // un ordre donné : le panneau se ferme, la scène revient
+  return r;
 }
 
 // Ouvre / ferme le panneau d'ordres.
@@ -78,9 +79,9 @@ export function render(app) {
   }
   const who = selected(s), cur = who.every((i) => orderOf(s, i) === orderOf(s, who[0])) ? orderOf(s, who[0]) : '', grid = el('div', 'sq-grid', P);
   for (const o of ORDERS) {
-    const b = el('button', 'sq-ord' + (o.k === cur ? ' cur' : ''), grid);
-    el('span', 'g', b, o.g); el('span', 'l', b, o.label); el('span', 'h', b, o.hint);
-    b.onclick = () => (o.pick ? startPick(app, o) : apply(app, o.k));
+    const why = orderWhy(s, o.k), b = el('button', 'sq-ord' + (o.k === cur ? ' cur' : '') + (why ? ' off' : ''), grid); // sans objet ici : grisé, la raison à la place de l'aide (squad_sense.js)
+    el('span', 'g', b, o.g); el('span', 'l', b, o.label); el('span', 'h', b, why || o.hint);
+    b.onclick = () => (why ? toast(app, why) : o.pick ? startPick(app, o) : apply(app, o.k));
   }
   const sc = stanceOf(s, who[0]), seg = el('div', 'sq-st', P);
   for (const t of STANCES) { const b = el('button', who.every((i) => stanceOf(s, i) === t.k) && t.k === sc ? 'on' : '', seg, t.label); b.onclick = () => { setStance(s, t.k); toast(app, 'Attitude : ' + t.label); render(app); }; }
@@ -123,5 +124,6 @@ export function updateSquadHud(app, party) {
     const i = k ? list[k - 1] : s.playerIdx, p = hud.portraits[k], u = i !== undefined && i >= 0 ? portraitOf(app, i) : null;
     if (u && p.dataset.face !== u) { p.dataset.face = u; p.firstChild.style.backgroundImage = `url(${u}), radial-gradient(circle at 50% 35%, #6a5440, #1a1410)`; p.classList.add('live'); if (!k) hud.face = u; }
   }
+  const b = app.ctx && app.ctx.barks; for (const q of takeSquadSay(s)) { const m = b && app.ctx.entityMeshes.get(getNpc(s, q.i, N).entityId); if (m && m.visible) { showBark(b, m, q.text); m.userData.talkT = 2; } } // le chef se baisse : ils s'interrogent (squad_sense.js)
   if (hud && hud.orderBtn) { const on = list.length > 0; if (hud.orderBtn.dataset.sq !== String(on)) { hud.orderBtn.dataset.sq = String(on); hud.orderBtn.style.opacity = on ? '' : '0.45'; } }
 }

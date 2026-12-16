@@ -31,7 +31,7 @@ import { healBodies } from './combat_body.js';
 import { chemStep } from './combat_chem.js';
 import { stepGroundDay } from './ground.js';
 import { feedNemesis } from './nemesis.js';
-import { stepNemesis, stepNemesisDay } from './nemesis_hunt.js';
+import { stepNemesis, stepNemesisDay } from './nemesis_hunt.js'; import { stepSquadSense } from './squad_sense.js';
 import { installClimb, stepClimbWorld } from './climb_ai.js';
 import { outfitWorld, stepOutfitDay } from './outfit.js';
 import { installOrigin } from './origin.js';
@@ -113,7 +113,7 @@ export function simTick(s) {
   stepClimbWorld(s); // ceux qui grimpent, ceux qui volent, et les PNJ qui décident de le faire (climb_ai.js)
   stepWounds(s, clk); // sang qui coule, regards sur le héros (wound_life.js, wound_seen.js)
   stepGhosts(s, clk); stepProwl(s, clk); // les morts sans sépulture apparaissent la nuit près du héros ; les meurtriers tuent loin de lui (ghosts.js, ghost_hunt.js)
-  stepNemesis(s, clk); // l'ennemi juré revient te chercher, l'allié juré te salue (nemesis_hunt.js)
+  stepNemesis(s, clk); stepSquadSense(s); // l'ennemi juré revient te chercher, l'allié juré te salue (nemesis_hunt.js) ; l'escouade imite le chef qui se baisse (squad_sense.js)
   if (clk && !s.combat) chemStep(s); // huile, feu, vapeur, sang : le sol vit et s'efface (combat_chem.js ; en combat, un pas par tour de table)
   return clk;
 }

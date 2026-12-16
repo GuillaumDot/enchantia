@@ -336,6 +336,12 @@ CORE.push('uprising'); ALL.push('uprising');
 Object.assign(EXPORTS, {
   uprising: 'RISING pretenderOf ralliedTowns stepUprisingDay' });
 // <<< révolte
+// >>> parade : listes ajoutées à part, pour ne pas heurter les lignes partagées (tools/addmod.mjs)
+CORE.push('guard_up', 'squad_sense'); ALL.push('guard_up', 'squad_sense');
+Object.assign(EXPORTS, {
+  guard_up: 'GUARD guardUp',
+  squad_sense: 'SENSE standsFor stepSquadSense takeSquadSay orderWhy' });
+// <<< parade
 const assert = (c, m) => { if (!c) throw new Error(m || 'assertion'); };
 async function test(name, fn) { try { await fn(); results.push([true, name]); } catch (e) { results.push([false, name, e && (e.stack || e.message) || String(e)]); } }
 const src = (m) => (globalThis.__readSrc ? globalThis.__readSrc(m) : fetch(SRC + m + '.js').then((r) => r.text()));
@@ -4015,6 +4021,40 @@ await test('Retenue : le plus fort raisonne, nargue, se joue (Cercle) ou gronde 
     const ks = UT.talkOptions(s, 0, e).map((o) => o.key).join(); assert(/reason/.test(ks) && /mock/.test(ks) && /yield/.test(ks), 'options : ' + ks);
     const l = FX.talkLine(s, { t: 'talk', k: 'reason', a: e, d: 0, ok: true, line: 'Rentre chez toi, va.', fx: '' }, (i) => 'Bandit ' + i, (i) => i === 0); assert(/Bandit [0-9]* vous raisonne/.test(l[1]) && /«/.test(l[1]), l[1]); }
 });
+// >>> tests parade
+await test('Parade et escouade : bloquer, parer ou esquiver selon la prise ; ordres utiles en combat ; le chef se baisse, chacun suit à son rythme', async () => {
+  const C = M.combat, G = M.grid, E = await import(SRC + 'combat_env.js'), GU = await import(SRC + 'guard_up.js'), GD = await import(SRC + 'combat_guard.js'), SS = await import(SRC + 'squad_sense.js');
+  const mk = (wp = 'sword_iron') => {
+    const s = createWorldState(515); M.collide.installCollide(s, G.getCell); for (let y = -4; y < 26; y++) for (let x = -4; x < 26; x++) G.setCell(s.grid, x, y, 0);
+    const p = spawn(s, { gridX: 5, gridY: 10, bitFlags: FL.PLAYER }); M.progression.generateUniqueNpcProfile(s, p, 3); s.playerIdx = p; s.minute = 720; s.weather = 0;
+    const f = spawn(s, { gridX: 6, gridY: 10, faction: 2, bitFlags: FL.HOSTILE }); M.progression.generateUniqueNpcProfile(s, f, 4);
+    setNpc(s, p, { level: 6, hp: 100, maxHp: 100 }); setNpc(s, f, { level: 3, hp: 100, maxHp: 100 });
+    s.ext[p].gear = { weapon: wp, armor: null }; s.ext[f].gear = { weapon: 'sword_iron', armor: null }; s.ext[f].inv = {}; s.ext[p].inv = {}; return { s, p, f };
+  };
+  // la prise décide : lame = parer, bouclier = bloquer, mains nues = esquiver (le sac lourd fige)
+  let { s, p, f } = mk(); assert(GU.guardUp(s, p).k === 'blade' && GU.guardUp(s, p).pen === GU.GUARD.blade && GU.guardUp(s, p).keep === 0.5, 'épée : on pare');
+  s.ext[p].gear.off = 'shield_wood'; const sh = GU.guardUp(s, p); assert(sh.k === 'shield' && sh.pen > GU.GUARD.blade && sh.keep < 0.5 && sh.he === 'bloque', 'bouclier : on bloque, mieux');
+  s.ext[p].gear = { weapon: 'fists', armor: null }; const bare = GU.guardUp(s, p); assert(bare.k === 'bare' && bare.he === 'esquive', 'mains nues : on esquive');
+  setNpc(s, p, { carryGrams: 30000 }); assert(GU.guardUp(s, p).pen < bare.pen, 'chargé : on esquive moins'); setNpc(s, p, { carryGrams: 0 });
+  // en jeu : le malus au toucher suit la prise, le bouclier levé bloque plus souvent, et le coup qui passe est amputé d'autant
+  ({ s, p, f } = mk()); s.ext[p].gear.off = 'shield_wood'; C.enterCombat(s, p); const cb = s.combat; cb.turn = cb.slots.indexOf(p);
+  const h0 = C.previewAction(s, f, { kind: 'attack', targetIdx: p, part: 0 }).hit, b0 = GD.blockChance(s, f, p);
+  assert(C.execAction(s, p, { kind: 'guard' }).ok && E.guarding(s, p), 'parade levée');
+  const pv = C.previewAction(s, f, { kind: 'attack', targetIdx: p, part: 0 }); assert(pv.hit === Math.max(5, h0 - GU.guardUp(s, p).pen) && pv.notes.some((n) => /Bouclier levé/.test(n)), 'bouclier levé : −25 au toucher, et dit pourquoi');
+  assert(GD.blockChance(s, f, p) === b0 + GU.GUARD.block, 'bouclier levé : +20 au blocage');
+  // escouade : ordres sans objet, posture du chef imitée à son rythme
+  const w = createWorldState(9); const hero = spawn(w, { gridX: 10, gridY: 10, bitFlags: FL.PLAYER }); w.playerIdx = hero; w.minute = 720;
+  const m = [0, 1, 2].map((k) => { const i = spawn(w, { gridX: 11 + k, gridY: 11, faction: 0 }); w.ext[i] = { follow: 1, order: 'follow', inv: {}, gear: {} }; return i; });
+  assert(SS.orderWhy(w, 'retreat') && !SS.orderWhy(w, 'hold') && SS.orderWhy(w, 'attack') === 'Aucun ennemi en vue', 'hors combat : pas de repli, personne à attaquer');
+  setNpc(w, m[2], { carryGrams: 30000 }); SS.stepSquadSense(w); setNpc(w, hero, { posture: 1 }); const at = {};
+  for (let k = 0; k < 40; k++) { w.tick++; SS.stepSquadSense(w); m.forEach((i) => { if (at[i] === undefined && getNpc(w, i).posture === 1) at[i] = k; }); }
+  assert(at[m[0]] >= 1 && at[m[1]] >= 1 && at[m[2]] === undefined, 'les deux libres se baissent après un temps ; le chargé reste debout');
+  assert(at[m[0]] !== at[m[1]] || at[m[0]] > 0, 'chacun à son rythme');
+  const said = []; w.tick += 30; said.push(...SS.takeSquadSay(w)); assert(said.length >= 1 && said.every((q) => m.includes(q.i) && q.text), 'ils s\'interrogent à voix haute');
+  setNpc(w, hero, { posture: 0 }); for (let k = 0; k < 30; k++) { w.tick++; SS.stepSquadSense(w); } assert(m.slice(0, 2).every((i) => getNpc(w, i).posture === 0), 'le chef se relève : eux aussi');
+  w.combat = { slots: Int32Array.from([hero, m[0]]), n: 2 }; assert(SS.standsFor(w, m[0]) === 'combat' && SS.standsFor(w, m[1]) === '', 'en combat : debout'); w.combat = null;
+});
+
 // >>> tests cerveau commun
 await test('Cerveau commun : chaque habitant choisit ses actes parmi les verbes du héros (commerce, soins, quêtes, chasse, voyage), au détail près du héros', async () => {
   const C = await import(SRC + 'sim_core.js'), L = await import(SRC + 'npc_look.js'), I = await import(SRC + 'interact_npc.js'), Q = await import(SRC + 'quests.js');

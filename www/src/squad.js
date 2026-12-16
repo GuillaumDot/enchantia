@@ -135,7 +135,7 @@ export function stepSquad(s) {
     if (o === 'retreat' && d <= 2) e.order = 'follow';
     if (d > 24) { const f = spot(s, ...slot(s, rank, false), rank, i); setNpc(s, i, { gridX: f[0], gridY: f[1] }); moved++; return; } // trop loin : rejoint
     const [gx, gy] = slot(s, rank, o === 'defend'), dg = Math.max(Math.abs(n.gridX - gx), Math.abs(n.gridY - gy));
-    if (dg === 0 || (d <= (o === 'defend' ? 1 : 2) && dg <= 1) || (s.tick + i) % (d > 6 ? 2 : 4)) return;
+    if (dg === 0 || (d <= (o === 'defend' ? 1 : 2) && dg <= 1) || (s.tick + i) % ((d > 6 ? 2 : 4) + ((n.posture | 0) % 3 ? 2 : 0))) return; // baissé : il avance à pas comptés (squad_sense.js)
     if (walk(s, i, gx, gy)) moved++;
   });
   return moved;
