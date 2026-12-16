@@ -28,13 +28,14 @@ const meshOf = (app, i) => (ok(i) ? app.ctx.entityMeshes.get(i + 1) : null);
 const human = (m) => !!(m && m.parent !== null && m.userData.rig && m.userData.rig.flow && !m.userData.beast);
 
 // Cadence selon la maîtrise : gardée 2 s par être et par clé d'outil (rankOf n'est pas rappelé à chaque geste).
-flowPlay.rate = (u, n) => {
+flowPlay.rate = (u, n) => rankRate(u, n) * ((u && u.bear && u.bear.rate) || 1); // et selon le port : le vieux plus lent, l'enfant plus vif (bearing.js)
+function rankRate(u, n) {
   const s = S.app && S.app.state; if (!SIMANIM.rank || !s || !u || !u.entityId) return 1;
   const k = rankKey(n); if (k === null) return 1;
   const c = u.rkC; if (c && c.k === k && c.t > S.t) return c.v;
   const r = askAnim('rankOf', s, u.entityId - 1, k || undefined), v = r === null ? 1 : rankStyle(r).rate;
   u.rkC = { k, t: S.t + 2, v }; return v;
-};
+}
 
 function brace(app, s, q, m) { // d'où vient la poussée : de celui qui frappe, sinon droit devant (il glisse, il trébuche)
   const a = meshOf(app, q.by); let dx, dz;

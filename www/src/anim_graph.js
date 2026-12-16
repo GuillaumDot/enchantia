@@ -3,6 +3,7 @@
 // passage (s'asseoir, se coucher, se relever…) au lieu d'un simple fondu, le même geste rejoué à l'envers pour revenir. Ce fichier dit
 // aussi quel clip répond à un nom du jeu (« attack », « hit », « die »…) selon l'arme, le côté d'où vient le coup, sa force et la zone
 // touchée, et combien de temps durent les fondus d'entrée et de sortie de chaque famille de gestes.
+import { varyOf } from './gest_vary.js';
 export const LOOPS = /^(idle|idle_breath|walk|walk_cycle|swing|limp_injured|guard|prone|sleep_curled|flee_cower|hold_lantern|forge_hammer|sit_tavern|sit_ground|carry_wounded|work_homemaker|crouch|talk)$/; // boucles livrées avec le modèle
 export const HOLDS = /^(death_fall_\d|die_[a-z]+)$/; // morts : la dernière pose est tenue, le corps ne se relève plus de lui-même
 export const KEEP_WALK = /^(hold_lantern|carry|carry_wounded|guard|shiver|sow|hold_wound|surrender|arms_crossed|push_heavy|pull_drag|carry_heavy|cradle|bound|weep)$/; // gestes du haut du corps gardés en marchant
@@ -68,7 +69,7 @@ export function resolve(name, dir, u, has, pose) {
   if (name === 'cast') return pick('cast_spell'); if (name === 'sit') return pick('sit_tavern');
   if (name === 'walk' || name === 'limp' || name === 'limp_injured' || name === 'walk_cycle') return 'walk';
   if (name === 'idle' || name === 'idle_breath') return 'idle';
-  return has(name) ? name : null;
+  return has(name) ? varyOf(name, u, has) : null; // chacun sa façon : âge, métier, richesse, tempérament (gest_vary.js)
 }
 // Gestes qui demandent d'être debout : pris assis, à genoux ou couché, le corps se relève d'abord (anim_flow.js), puis frappe.
 poseOf.rise = /^(attack_\w+|slash_\w+|chop_down|thrust|stab|stab_twin|punch_[lr]|kick|kick_\w+|jab|cross|uppercut|knee_strike|elbow_strike|pommel_strike|lunge_thrust|spin_slash|overhead|sweep_heavy|staff_butt|shield_bash|throw|dodge_\w+|war_cry|taunt|finish_down|draw|push|strain|hug|vault|bow|handshake|back_off|ward_off|flourish|fist_shake|ring_bell|post_notice)$/;

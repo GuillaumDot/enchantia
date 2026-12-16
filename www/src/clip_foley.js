@@ -41,7 +41,16 @@ export const FOLEY = Object.freeze({
   slash_low: '.28:whoosh', thrust_low: '.28:whoosh_s', staff_swing: '.3:whoosh_f', staff_sweep: '.32:whoosh_f .6:scuff', hook_r: '.18:whoosh_s',
   body_blow: '.17:whoosh_s', duck: '.06:whoosh_s .3:scuff', slip_l: '.06:whoosh_s .28:scuff', block_high: '.12:body', block_low: '.12:body',
   parry_high: '.1:body', parry_low: '.1:body .35:scuff', hop_back: '.08:whoosh_s .42:land', adjust_belt: '.3:cloth .8:body', disarm: '.1:v_ouch',
-  salute: '.3:body', beckon: '.4:body', point: '.4:body', listen_door: '.4:body'
+  salute: '.3:body', beckon: '.4:body', point: '.4:body', listen_door: '.4:body',
+  // enchaînements, coups du corps, jeu de jambes (clips_combo) ; l'effort sur le coup final passe par la voix (v_grunt)
+  jab: '.1:whoosh_s', cross: '.14:whoosh_s .26:scuff', uppercut: '.2:whoosh_s .3:v_grunt', knee_strike: '.25:cloth', elbow_strike: '.15:whoosh_s',
+  kick_round: '.28:whoosh .45:scuff', kick_low: '.2:whoosh_s .4:scuff', pommel_strike: '.16:whoosh_s', slash_rise: '.26:whoosh', stab_twin: '.15:whoosh_s .36:whoosh_s',
+  lunge_thrust: '.33:whoosh_s .45:scuff', spin_slash: '.3:scuff .48:whoosh_f', overhead: '.4:whoosh_f .48:v_grunt', sweep_heavy: '.38:whoosh_f .5:scuff', staff_butt: '.2:whoosh_s',
+  step_in: '.22:scuff', step_back: '.22:scuff', circle_l: '.25:scuff .5:scuff', bob_weave: '.22:whoosh_s .5:whoosh_s', feint: '.16:scuff',
+  // variantes du quotidien (clips_vary)
+  wave_low: '.3:body', wave_big: '.3:body', bow_deep: '.7:body', bow_curt: '.3:body', yawn_cover: '.5:v_yawn', rub_back: '.5:rub 1.5:v_sigh', stretch_back: '.6:body 1.5:v_sigh',
+  scratch_neck: '.65:rub 1.15:rub', check_purse: '.6:click .85:click', adjust_collar: '.4:cloth', rub_hands: '.55:rub .8:rub 1.05:rub', chin_stroke: '1.2:v_think',
+  wipe_hands: '.45:wipe 1.05:wipe', crack_knuckles: '.6:click', tap_foot: '.2:step .6:step 1:step', hop_skip: '.5:step .82:step'
 });
 
 const CACHE = new Map();
