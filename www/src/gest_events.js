@@ -5,7 +5,8 @@
 //          f: indice vers qui se tourner, fc: [x, y] case vers où se tourner, act: 1 (le geste occupe le corps), cd: secondes avant
 //          de rejouer ce geste sur le même être, brace: force du rattrapage (main au mur, à l'épaule du voisin), by: d'où vient la poussée,
 //          door: [x, y] (la main pousse la porte), late: secondes d'attente avant le geste }.
-// Les événements des fils voisins (grimpe, charrettes, serrures, guet, écrits, fantômes, rangs…) sont déjà lus : sans eux rien ne part.
+// Les événements des fils voisins (grimpe, charrettes, serrures, guet, écrits, fantômes…) sont lus avec leurs champs de main v21.22 ;
+// ceux du fil Rangs (knack_up, fumble) attendent sa fusion : sans eux rien ne part.
 import { MATH_CAPS } from './data_world.js';
 import { getNpc } from './state.js';
 import { hitForce } from './gesture.js';
@@ -14,8 +15,8 @@ const FL = MATH_CAPS.FLAGS, N = {};
 const G = (i, c, o, f, more) => Object.assign({ i, c, o: o || null, f: f === undefined ? -1 : f }, more || null);
 const ok = (i) => typeof i === 'number' && i >= 0;
 const SQUAD = { follow: 'beckon', hold: 'halt', goto: 'point', attack: 'point', defend: 'beckon', retreat: 'call_out' };
-const LOCK = { cry: 'call_out', fail: 'shake_head', picked: 'nod', woken: 'startle' };
-const WARD = { alarm: 'call_out', challenge: 'halt', doubt: 'size_up' };
+const LOCK = { cry: 'call_out', fail: 'shake_head', picked: 'nod', woken: 'startle', locked: 'shrug' };
+const WARD = { alarm: 'call_out', challenge: 'halt', doubt: 'size_up', woken: 'startle' }; // ward.js, ward_watch.js : les autres sortes (tir, chute, fonds) n'ont pas de geste ici
 
 // Les deux êtres d'un échange se font face et font chacun leur geste.
 function pair(a, ca, b, cb, oa, ob) { const r = []; if (ok(a)) r.push(G(a, ca, oa, b)); if (ok(b)) r.push(G(b, cb, ob, a)); return r; }
@@ -36,7 +37,7 @@ export function simGestures(e, s, P = s.playerIdx) {
     case 'halt': return ok(i) ? [G(i, 'halt', null, P, { cd: 6 })] : [];
     case 'squad_order': { const r = [G(P, SQUAD[e.k] || 'point', null, -1, { cd: 1.5 })];
       for (const w of (e.who || []).slice(0, 4)) r.push(G(w, 'nod', null, P, { cd: 2, late: 0.35 })); return r; }
-    case 'ward': return ok(i) ? [G(i, e.k === 'alarm' && e.horn ? 'blow_horn' : WARD[e.k] || 'size_up', null, -1, { cd: 6 })] : [];
+    case 'ward': return ok(i) && WARD[e.k] ? [G(i, e.k === 'alarm' && e.horn ? 'blow_horn' : WARD[e.k], null, -1, { cd: 6 })] : [];
     case 'watch': return ok(i) ? [G(i, 'size_up', null, -1, { cd: 20 })] : [];
     case 'cart_rob': return ok(i) ? [G(i, 'halt', null, P, { cd: 6 })] : [];
     // --- soins et blessures ---
@@ -63,7 +64,7 @@ export function simGestures(e, s, P = s.playerIdx) {
     case 'lesson': case 'npc_lesson': return pair(e.by, 'point', i, 'nod');
     case 'lesson_letters': return pair(e.by, 'point', i, 'read', null, { for: 2 });
     case 'npc_trade': return pair(i, 'handshake', e.from, 'handshake');
-    case 'crafted_for': return pair(e.by, 'give', i, 'take');
+    case 'crafted_for': return pair(i, 'give', e.by, 'take'); // idx : l'artisan, by : l'acheteur (npc_trade)
     case 'coin': return ok(i) && i !== P ? [G(i, 'nod', null, P, { cd: 30 })] : [];
     case 'title_deed': return ok(i) ? [G(i, 'read', { for: 2 }, -1, { cd: 10 })] : [];
     case 'doc_written': return ok(i) ? [G(i, 'write_desk', { for: 3 }, -1, { act: 1, cd: 10 })] : [];
@@ -84,12 +85,13 @@ export function simGestures(e, s, P = s.playerIdx) {
     case 'fly_end': return ok(i) ? [G(i, 'land_roll', null, -1, { cd: 1 })] : [];
     case 'climb_giveup': return ok(i) ? [G(i, 'shrug', null, -1, { cd: 5 })] : [];
     // --- objets lourds, charrettes (fils Objets, Rouliers) ---
-    case 'obj_stuck': return ok(i) ? (e.slip ? [G(i, 'stumble', null, -1, { cd: 3 }), { i, brace: 0.8, by: -1 }] : [G(i, 'strain', null, -1, { cd: 4 })]) : [];
+    case 'obj_stuck': return ok(i) ? [G(i, 'strain', null, -1, { cd: 4 })] : [];
     case 'cart_heave': return [{ at: [e.x, e.y, 3], c: 'push_heavy', o: { for: 2 }, f: -1, fc: [e.x, e.y], cd: 4 }];
-    case 'cart_drv': case 'cart_bog': return ok(i) ? [G(i, 'whip_reins', null, -1, { cd: 5 })] : [];
+    case 'cart_drv': return ok(i) ? [G(i, 'whip_reins', null, -1, { cd: 5 })] : [];
+    case 'cart_bog': return [{ at: [e.x, e.y, 4], c: 'shake_head', o: null, f: -1, fc: [e.x, e.y], cd: 8 }];
     case 'carter_eat': return ok(i) ? [G(i, 'eat', { for: 2.2 }, -1, { act: 1, cd: 30 })] : [];
     // --- serrures, lumière (fil Nuit) ---
-    case 'lock': return ok(i) && LOCK[e.k] ? [G(i, LOCK[e.k], null, e.k === 'woken' ? -1 : e.by, { cd: 4 })] : [];
+    case 'lock': return ok(i) && LOCK[e.k] ? [G(i, LOCK[e.k], null, e.k === 'cry' ? e.tg : -1, { cd: 4 })] : []; // cry : le témoin crie vers le voleur (tg)
     case 'light': return ok(i) && e.k === 'on' ? [G(i, 'light_torch', null, -1, { cd: 6 })] : [];
     // --- maladresse du novice (fil Rangs) ---
     case 'fumble': return ok(i) ? [G(i, 'stumble', null, -1, { cd: 3 }), { i, brace: 0.6, by: -1 }] : [];

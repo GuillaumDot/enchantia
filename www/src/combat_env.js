@@ -10,10 +10,11 @@ import { foes } from './relations.js';
 import { flankMods, watchPreview, watchExec } from './combat_react.js';
 import { bodyOf, limp, harm, revivePreview, reviveExec } from './combat_body.js';
 import { weatherMods, lobPreview, lobExec, bashPreview, bashExec } from './combat_chem.js';
+import { talkPreview, talkExec } from './combat_talk.js';
 
 const C = MATH_CAPS, FL = C.FLAGS, O = {}, T = {}, BO = {};
 export const ENV = { shoveAp: 3, guardAp: 2, throwAp: 2, throwR: 6, guard: 20, guardCover: 35, pinned: 25, tree: 15, night: 15, stun: 3, hard: 2 };
-const KIND = { shove: 1, guard: 1, throw: 1, watch: 2, lob: 2, revive: 2, bash: 2 }; // 2 : gestes des modules voisins (vigilance, lancer, relever, briser)
+const KIND = { shove: 1, guard: 1, throw: 1, watch: 2, lob: 2, revive: 2, bash: 2, reason: 3, mock: 3, trick: 3, bluff: 3, yield: 3 }; // 2 : gestes des modules voisins (vigilance, lancer, relever, briser) ; 3 : parler (combat_talk.js)
 const clamp = (lo, hi, v) => (v < lo ? lo : v > hi ? hi : v);
 const cheb = (a, b) => Math.max(Math.abs(a.gridX - b.gridX), Math.abs(a.gridY - b.gridY));
 const cell = (s, x, y) => (s.cellAt ? s.cellAt(x, y) : getCell(s.grid, x, y));
@@ -112,6 +113,7 @@ export function shoveInto(s, a, d, ti, out = {}) {
 // Aperçu d'un geste de terrain (même forme que previewAction) : res = { ok, hit, min, max, ap, reason, notes }.
 export function envPreview(s, idx, act, apLeft, res) {
   const k = act.kind, t = act.targetIdx; res.notes = res.notes || [];
+  if (KIND[k] === 3) return talkPreview(s, idx, act, apLeft, res);
   if (KIND[k] === 2) return (k === 'watch' ? watchPreview : k === 'lob' ? lobPreview : k === 'revive' ? revivePreview : bashPreview)(s, idx, act, apLeft, res);
   const a = getNpc(s, idx, {});
   if (act.kind === 'guard') { res.ap = ENV.guardAp; res.ok = !!s.combat && apLeft >= res.ap && !guarding(s, idx); res.reason = res.ok ? '' : !s.combat ? 'target' : apLeft < res.ap ? 'ap' : 'done'; return res; }
@@ -141,6 +143,7 @@ function hurt(s, a, d, dmg, why) { s.events.push({ t: 'haptic', style: 'light', 
 // Exécute un geste de terrain ; les PA sont déjà débités par combat.execAction.
 export function envExec(s, cb, slot, idx, act, pv) {
   const E = cb ? env(cb) : null, t = act.targetIdx, k = act.kind;
+  if (KIND[k] === 3) return talkExec(s, cb, slot, idx, act, pv);
   if (KIND[k] === 2) return k === 'watch' ? watchExec(s, idx) : k === 'lob' ? lobExec(s, idx, act, pv) : k === 'revive' ? reviveExec(s, idx, act) : bashExec(s, idx, act);
   if (act.kind === 'guard') { E.guard[slot] = 1; s.events.push({ t: 'guard', idx, tick: s.tick }); return { ok: true, kind: 'guard' }; }
   const a = getNpc(s, idx, {}), d = getNpc(s, t, {}), ts = cb ? slotOf(cb, t) : -1, roll = (lo, hi) => Math.floor(lo + s.rng() * (hi - lo + 1));

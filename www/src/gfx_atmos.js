@@ -129,7 +129,7 @@ export function stepAtmos(ctx, s, zone, dt) { // appelé par updateLighting (0 a
   // lucioles / feux follets / braises : surtout la nuit
   const G = zp.g, gTarget = (G[3] + (G[4] - G[3]) * night) * (wet ? 0.3 : 1) * (1 - winter * 0.7) * indoor;
   A.k.gD += (gTarget - A.k.gD) * k; gu.uDens.value = Math.max(A.k.gD, ctx.fireCount ? 0.24 : 0); // braises des feux toujours actives
-  A.cg.lerp(_c.setHex(G[0]), k); gu.uCol.value.copy(A.cg); gu.uSize.value = G[1]; gu.uFall.value = -G[2]; gu.uH.value = G[2] > 0.5 ? 8 : 3.5; // lucioles basses, braises hautes gu.uSwirl.value = 0.8;
+  A.cg.lerp(_c.setHex(G[0]), k); gu.uCol.value.copy(A.cg); gu.uSize.value = G[1]; gu.uFall.value = -G[2]; gu.uH.value = G[2] > 0.5 ? 8 : 3.5; gu.uSwirl.value = 0.8; // lucioles basses, braises hautes
   for (let i = 0; i < 4; i++) { const p = L && L.points[i + 1]; if (p && p.intensity > 0 && p.visible) A.fires[i].set(p.position.x, p.position.y - 1, p.position.z); else A.fires[i].set(0, -99, 0); }
   // brume au sol : marais, aube, nuit, pluie
   A.k.mist += ((zp.mist * (0.55 + dawn * 0.8 + night * 0.4) + (wet ? 0.35 : 0)) * indoor - A.k.mist) * k;

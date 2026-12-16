@@ -2,14 +2,14 @@
 // les commandes, le héros reste planté là : ceux qui le suivent (escouade, recrues) ne restent pas figés comme des piquets.
 //  - au bout de quelques minutes ils s'assoient (le corps : wait_anim.js, qui lit waitOf) ;
 //  - la nuit, celui qui porte un feu de camp dans son sac le pose (camp.placeCampfire, le vrai : il chauffe, on peut s'y reposer)
-//    et le range quand on repart (camp.takeCampfire) ; sans feu, celui qui a une torche l'allume (fil Nuit : light.lightTorch) ;
+//    et le range quand on repart (camp.takeCampfire) ; sans feu, celui qui a une torche l'allume (light.lightTorch) ;
 //  - la nuit tombée, si le héros ne bouge toujours pas, ils se plaignent (froid, faim, pas de feu, la nuit) : événement wait_moan.
 // Rien n'est tiré au hasard : hash2D sur la graine. État transitoire s.wt.wait (jamais sauvé) ; le feu posé est une structure ordinaire.
 import { MATH_CAPS } from './data_world.js';
 import { getNpc, hash2D } from './state.js';
 import { mates } from './squad.js';
 import { placeCampfire, takeCampfire } from './camp.js';
-import { askAnim } from './anim_links.js';
+import { lightTorch } from './light.js';
 import { transientOf } from './climate.js';
 
 const FL = MATH_CAPS.FLAGS, N = {}, H = {};
@@ -56,7 +56,7 @@ function lightUp(s, w, who) { // la nuit : un feu si quelqu'un en porte un (hors
   }
   for (const i of who) {
     if (w.lit[i] || s.ext[i].lit > s.tick || ((s.ext[i].inv || {}).torch | 0) < 1) continue; // déjà allumée : lightTorch l'éteindrait
-    const r = askAnim('lightTorch', s, i); if (!r || !r.ok) continue; // sans le fil Nuit, pas de torche en main : rien ne s'allume
+    const r = lightTorch(s, i); if (!r || !r.ok) continue; // l'orage l'éteint aussitôt (light.js)
     w.lit[i] = 1; s.events.push({ t: 'wait_fire', idx: i, k: 'torch', tick: s.tick }); return;
   }
 }

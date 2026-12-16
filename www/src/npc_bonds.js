@@ -5,6 +5,7 @@
 import { MATH_CAPS } from './data_world.js';
 import { getNpc, setNpc, hash2D } from './state.js';
 import { isPredator } from './beast_mood.js';
+import { provide, handOver } from './outfit.js';
 
 const FL = MATH_CAPS.FLAGS, N = {}, V = {};
 export const DEEDS = Object.freeze({ slay_beast: 6, slay_bandit: 9, slay_civil: -45, slay_stock: -16, gift: 10, help: 12, theft: -20 });
@@ -75,7 +76,8 @@ export function stepBondsDay(s) {
 export function greetGift(s, i) {
   const e = s.ext[i], n = getNpc(s, i, N);
   if (!e || e.gift || (e.op | 0) < TONE.gift || !(n.bitFlags & FL.CIVIL) || (n.ageLife & 7) < 3 || s.playerIdx < 0) return null;
-  const key = ['bread', 'cheese', 'bandage'][(hash2D(i, s.day, s.seed) >>> 0) % 3], me = ext(s, s.playerIdx);
-  e.gift = 1; me.inv[key] = (me.inv[key] | 0) + 1;
+  const key = ['bread', 'cheese', 'bandage'][(hash2D(i, s.day, s.seed) >>> 0) % 3];
+  if (!((e.inv || {})[key] > 0) && !provide(s, i, key, 1, { keep: 4 })) return null; // de son sac, sinon acheté de sa bourse au bourg : pas de pain, pas de cadeau
+  e.gift = 1; ext(s, s.playerIdx); handOver(s, i, key, 1);
   return key;
 }

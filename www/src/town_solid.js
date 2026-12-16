@@ -6,13 +6,14 @@ import { SETTLEMENTS, TC, townCell } from './settlement.js';
 import { SITES } from './settle_sites.js';
 
 const K = (x, y) => (((x & 0xffff) << 16) | (y & 0xffff)) >>> 0;
-const SOLID = new Set(), KEEP = new Set();
+const SOLID = new Set(), KEEP = new Set(), CNT = new Map(); // CNT : combien de choses rendent la case solide (movables.js ne libère que celles d'un objet seul)
+const solid = (k) => { SOLID.add(k); CNT.set(k, (CNT.get(k) | 0) + 1); };
 // Décors traversables : linge étendu (on passe dessous), champignons, bannière plantée au sol ; meule = ancre du fermier.
 const SOFT = /laundry|mushroom|banner|boat|haystack/;
 const ACC = { tavern: 'prop_barrel', tavern_port: 0, smithy: 'forge_anvil', temple: 'shrine_z1', barracks: 0, prison: 'prop_barricade', bathhouse: 'prop_well', mill: 'prop_cart', herbalist: 0, stable: 0, black_market: 'prop_crate_02', cemetery: 'tombstone_01' };
 
-function lot(x, y) { for (let dy = -1; dy <= 1; dy++) for (let dx = -1; dx <= 1; dx++) SOLID.add(K(x + dx, y + dy)); }
-function prop(k, x, y) { if (!SOFT.test(k)) SOLID.add(K(Math.round(x), Math.round(y))); }
+function lot(x, y) { for (let dy = -1; dy <= 1; dy++) for (let dx = -1; dx <= 1; dx++) solid(K(x + dx, y + dy)); }
+function prop(k, x, y) { if (!SOFT.test(k)) solid(K(Math.round(x), Math.round(y))); }
 
 for (const t of SETTLEMENTS) {
   for (const l of t.lots) {
@@ -34,3 +35,4 @@ for (const k of [...SOLID]) { const x = (k >>> 16) << 16 >> 16, y = (k & 0xffff)
 
 export function townSolid(x, y) { return SOLID.has(K(x, y)); }
 townSolid.count = () => SOLID.size;
+townSolid.n = (x, y) => (SOLID.has(K(x, y)) ? CNT.get(K(x, y)) | 0 : 0);

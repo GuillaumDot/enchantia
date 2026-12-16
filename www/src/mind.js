@@ -1,0 +1,126 @@
+// www/src/mind.js — Le cerveau commun des habitants (pur, 0 DOM/Three/aléa) : ce que le héros peut faire, un habitant le peut.
+// Chaque minute de jeu, une tranche d'habitants réfléchit (chacun toutes les 30 minutes environ, jamais en dormant) : mind_goals
+// choisit un but selon son corps, son métier, sa bourse, son caractère et ce que le monde lui offre, mind_verbs l'exécute avec
+// les gestes du héros. Niveau de détail : près du héros la routine le fait marcher case par case (npc_routine.drive) et l'on voit
+// ses gestes ; au loin, la marche et les actes se résument minute par minute, mais leurs effets sont les mêmes (l'arbre tombe, la
+// bourse change de main, le loup meurt). Budget : une tranche de npcCount / 30 réflexions par minute, et les plans en cours.
+// État transitoire s.mind[idx] (jamais sauvegardé : après un chargement, chacun refait son choix) ; seul le carnet s.w.af reste.
+import { MATH_CAPS } from './data_world.js';
+import { getNpc } from './state.js';
+import { npcRole } from './npc_look.js';
+import { scheduleAct, stepNpcRoutines } from './npc_routine.js';
+import { reactOf } from './npc_react.js';
+import { questOffer } from './quests.js';
+import { npcChoose, nameOf } from './interact_npc.js';
+import { chooseGoal } from './mind_goals.js';
+import { runStep } from './mind_verbs.js';
+import { waypoint } from './mind_go.js';
+import { takenBy, npcDrop, npcQuestLine, claim, unclaim } from './npc_quests.js';
+import { loadMindLinks } from './mind_links.js';
+import { stockShop } from './economy.js';
+import { setCell } from './grid.js';
+
+const FL = MATH_CAPS.FLAGS, N = {}, G = {};
+export const MIND = Object.freeze({ think: 30, life: 1080, hops: 4 });
+const SKIP = FL.BEAST | FL.PLAYER | FL.HOSTILE | FL.COMBAT | FL.PRISON | FL.FLEE | FL.EMPLOYEE | FL.DEAD;
+const KIND = { guard: 'guard', scout: 'roamer', hunter: 'roamer', child: 'child' }; // emploi du temps (comme npc_routine)
+const URGENT = { eat: 1, heal: 1 };
+const HERBS = ['yarrow', 'sage', 'moss', 'nightshade', 'wolfsbane', 'mandrake', 'saffron', 'ember_root'];
+const LINE = { eat: 'J\'ai le ventre creux. Je vais manger un morceau.', heal: 'Je suis mal en point : je vais me faire soigner.', sell: 'Je vais vendre ce que j\'ai rapporté.',
+  learn: 'Je vais prendre une leçon. On n\'en sait jamais assez.', pray: 'Je vais prier au temple.', alms: 'Je donne une pièce à plus pauvre que moi.', beg: 'Je cherche une âme charitable.',
+  tool: 'Il me faut un couteau : je passe chez le forgeron.', arms: 'Je vais chez le meilleur forgeron : il me faut une vraie lame.' };
+
+const actOf = (s, i, n, e) => scheduleAct(KIND[npcRole(n, e)] || 'civil', s.minute, i, s.seed | 0, s.weather | 0);
+function able(s, i, n, e) { // peut-il décider de quelque chose de lui-même ?
+  return !!(n.bitFlags & FL.ALIVE) && !(n.bitFlags & SKIP) && (n.ageLife & 7) >= 3 && !!e && !e.follow && !e.tamed && e.cart === undefined
+    && !(s.arrest && s.arrest.by === i) && !(s.th && s.th[i] && s.th[i].st >= 2) && !reactOf(s, i);
+}
+
+// Branche le cerveau sur un monde (neuf ou rechargé) : routine, quêtes du héros, dialogues, voisins. Sans effet la deuxième fois.
+export function installMind(s) {
+  if (s.mindOn) return s;
+  s.mind = []; s.mindSet = new Set(); s.mindCur = 0;
+  stepNpcRoutines.drive = driveNpc; stepNpcRoutines.hold = (s2, i) => !!(s2.mind && s2.mind[i]);
+  questOffer.taken = (s2, id) => !!takenBy(s2, id); // une demande prise par un habitant n'est plus offerte au héros
+  npcChoose.doing = mindLine;
+  loadMindLinks();
+  s.mindOn = true;
+  return s;
+}
+
+function end(s, i, m, ok, why = '') {
+  if (m.q && !m.q.done) npcDrop(s, m.q, getNpc(s, i, N).bitFlags & FL.ALIVE ? 2 : 3);
+  delete s.mind[i]; s.mindSet.delete(i); unclaim(s, i); if (!ok) chooseGoal.mem(s, i)['f' + m.k] = s.day * 1440 + s.minute; // manqué : il passe à autre chose quelques heures
+  s.events.push({ t: 'mind_end', idx: i, k: m.k, ok: !!ok, at: ok ? '' : why || (m.S[m.si] || {}).k || '', tick: s.tick });
+}
+
+function advance(s, i, m, now) {
+  const n = getNpc(s, i, N), e = s.ext[i];
+  if (!able(s, i, n, e) || now - m.born > m.life) return end(s, i, m, false, now - m.born > m.life ? 'age' : 'off');
+  if (!URGENT[m.k] && /^(sleep|wake)$/.test(actOf(s, i, n, e))) { m.born++; return; } // la nuit, on s'arrête (au loin : sur place ; près du héros : drive le fait asseoir) ; la nuit ne vieillit pas le plan
+  for (let h = 0; h < MIND.hops; h++) {
+    const st = m.S[m.si]; if (!st) return end(s, i, m, true);
+    const r = runStep(s, i, m, st, now);
+    if (r === 0) return;
+    if (r < 0) return end(s, i, m, false);
+    const kill = m.kill; m.si = r === 2 ? m.S.findIndex((x) => x.k === 'turn') : m.si + 1;
+    m.t = 0; m.c = null; m.a = null; m.tg = undefined; m.wait = 0; m.tx = undefined; m.wp = null; m.bd = undefined; m.kill = kill;
+    if (m.si < 0) return end(s, i, m, false);
+  }
+}
+
+function think(s, i, now) {
+  const n = getNpc(s, i, N), e = s.ext[i]; if (!able(s, i, n, e) || n.bitFlags & FL.ASLEEP) return;
+  const act = actOf(s, i, n, e); if (act === 'sleep' || act === 'wake') return;
+  const g = chooseGoal(s, i, act); if (!g) return;
+  if (g.mem) chooseGoal.mem(s, i)[g.mem] = s.day;
+  s.mind[i] = { k: g.k, S: g.S, si: 0, born: now, life: Math.max(MIND.life, Math.round((g.min | 0) * 1.5)), j: g.j, tg: undefined }; // une longue route a droit à plus de temps
+  s.mindSet.add(i); if (g.k === 'quest') claim(s, getNpc(s, g.j, G).entityId, i);
+  s.events.push({ t: 'mind', idx: i, k: g.k, tick: s.tick });
+}
+
+// Nouveau jour : l'étal de la veille est remballé dans le stock du bourg (il se regarnit à la première vente, comme avant), les dates
+// échues s'effacent (toujours comparées au jour courant), le front de taille des habitants est déblayé au bout de 6 jours (la
+// roche se retaille) : la sauvegarde ne grossit pas avec les années.
+function tidy(s) {
+  const mk = npcChoose.market, z = {};
+  s.ext.forEach((e, j) => {
+    if (!e) return;
+    if (e.shopDay < s.day) { const r = npcChoose.roleOf(s, j), st = mk && mk.STOCK[r]; if (st && e.inv && e.town !== undefined) { for (const k in r === 'merchant' ? e.inv : st) z[k] = 0; stockShop(s, j, z); for (const k in z) { if (!(e.inv[k] > 0)) delete e.inv[k]; delete z[k]; } } delete e.shopDay; } // le marchand revend aussi au bourg ce qu'il a racheté
+    if (e.qNo < s.day) delete e.qNo; if (e.questDay < s.day) delete e.questDay;
+    if (e.inv && !e.follow && j !== s.playerIdx) for (const h of HERBS) if (e.inv[h] > 0) { e.inv.herb = (e.inv.herb | 0) + e.inv[h]; delete e.inv[h]; } // pour un habitant, une simple herbe (l'herbier reste au héros)
+  });
+  for (const k in s.cut || {}) { const c = s.cut[k]; if (c[0] === 'rubble' && c[3] && s.day - c[3] >= 6) delete s.cut[k]; }
+  const g = s.grid; if (g && g.edits) for (const k of [...g.edits.keys()]) setCell.tidy(g, (k >>> 16) << 16 >> 16, (k & 0xffff) << 16 >> 16); // arbre ou buisson repoussé : la retouche s'oublie
+}
+
+// À chaque pas de simulation (sim_core) ; ne travaille qu'au changement de minute. Retourne le nombre de plans en cours.
+export function stepMind(s, clk) {
+  if (!clk || !s.mindOn || s.playerIdx < 0) return 0;
+  if (clk === 2) tidy(s);
+  const now = s.day * 1440 + s.minute;
+  for (const i of s.mindSet) advance(s, i, s.mind[i], now);
+  const k = Math.ceil(s.npcCount / MIND.think);
+  for (let c = 0; c < k; c++) { const i = s.mindCur = ((s.mindCur | 0) + 1) % s.npcCount; if (!s.mind[i]) think(s, i, now); }
+  return s.mindSet.size;
+}
+
+// Branché sur la routine (bulle du héros) : où marcher pour son but, ou null (l'emploi du temps reprend la main).
+export function driveNpc(s, i, n, r, act) {
+  const m = s.mind && s.mind[i]; if (!m) return null;
+  const e = s.ext[i] || {}, h = e.home || [r.hx, r.hy];
+  if (act === 'sleep' || act === 'wake') return URGENT[m.k] || Math.hypot(n.gridX - h[0], n.gridY - h[1]) < 30 ? null : { act: 'rest', tx: n.gridX, ty: n.gridY }; // loin de chez lui : il veille sur place
+  if (m.tx === undefined) return { act: 'work', tx: n.gridX, ty: n.gridY };
+  if (!m.wp || m.wk !== m.tx * 4096 + m.ty || (n.gridX === m.wp[0] && n.gridY === m.wp[1])) { m.wp = waypoint(s, n, m.tx, m.ty); m.wk = m.tx * 4096 + m.ty; }
+  return { act: 'work', tx: m.wp[0], ty: m.wp[1], fx: m.c ? m.c[0] : undefined, fy: m.c ? m.c[1] : undefined };
+}
+
+// Ce que l'habitant dirait de ce qu'il fait (1re personne), ou '' s'il suit simplement sa journée.
+export function mindLine(s, i) {
+  const m = s.mind && s.mind[i]; if (!m) return '';
+  if (m.k === 'quest') { if (m.q) return npcQuestLine(s, m.q); const g = m.j >= 0 ? getNpc(s, m.j, G) : null; return g ? `${nameOf(g, s.ext[m.j])} a besoin d'un coup de main : je vais le voir.` : ''; }
+  if (m.k === 'nurse') { const j = m.S[0].to; return `Je vais au chevet de ${nameOf(getNpc(s, j, G), s.ext[j])}.`; }
+  return LINE[m.k] || '';
+}
+// Plan en cours de i (lecture pour les tests et l'interface), ou null.
+export const mindOf = (s, i) => (s.mind && s.mind[i]) || null;

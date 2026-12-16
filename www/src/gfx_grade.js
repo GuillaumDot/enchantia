@@ -41,16 +41,17 @@ if (uDetail > .5) { float _dn = vn2(vWP.xz * 3.1 + vWP.y * 2.3), _dm = vn2(vWP.x
     diffuseColor.rgb = mix(diffuseColor.rgb, diffuseColor.rgb * (.86 + .3 * h21(floor(_g))) * (1. - _j * .4), _fade); } }`,
   // Feuillage : lumière transmise sur les faces à contre-jour (les houppiers ne sont plus des masses noires).
   leaf: /* glsl */`outgoingLight += diffuseColor.rgb * uSunCol * (.07 + .2 * max(0., -dot(vWN, uSunDir)));\n`,
-  // Sol : flancs des marches en terre stratifiée (triplanaire) avec lèvre d'herbe, au lieu de la dalle étirée.
+  // Sol : les pentes raides (au-delà de 30°, pleines à 45°) montrent la terre stratifiée et la roche, bord irrégulier ; l'herbe tient ailleurs.
   flank: /* glsl */`
-if (vWN.y < .5) { vec2 _s = vec2(vWP.x + vWP.z, vWP.y * 1.5) * 1.4; float _st = vn2(vec2(_s.x * .3, vWP.y * 6.)) * .6 + vn2(_s * 2.) * .4;
-  vec3 _e = mix(atlasTex(uAtlas, 1., _s).rgb, atlasTex(uAtlas, 7., _s).rgb, smoothstep(.45, .7, vn2(_s * .21 + 9.))) * (.42 + .5 * _st);
-  _al = mix(_e, _al * .85, smoothstep(.16, .36, vLY + (vn2(_s * 1.7) - .5) * .12)); }`,
+{ float _cl = 1. - smoothstep(.7, .87, vWN.y + (vn2(vWP.xz * .9) - .5) * .1);
+  if (_cl > 0.) { vec2 _s = vec2(vWP.x + vWP.z, vWP.y * 1.5) * 1.4; float _st = vn2(vec2(_s.x * .3, vWP.y * 6.)) * .6 + vn2(_s * 2.) * .4;
+    vec3 _e = mix(atlasTex(uAtlas, 1., _s).rgb, atlasTex(uAtlas, 7., _s).rgb, smoothstep(.45, .7, vn2(_s * .21 + 9.))) * (.5 + .5 * _st);
+    _al = mix(_al, _e, _cl); } }`,
   // Sol : relief dérivé de l'albédo par différences finies, 2 lectures de plus, seulement à moins de 44 m (pas d'atlas normal en mémoire) : cailloux, feuilles et pavés accrochent soleil et lanterne.
   bump: /* glsl */`
-if (vWN.y > .5 && uDetail > .5 && length(vViewPosition) < 44.) { float _h0 = dot(_b0, vec3(1.)), _hx = dot(atlasTex(uAtlas, _k, _w + vec2(.045, 0.)).rgb, vec3(1.)), _hz = dot(atlasTex(uAtlas, _k, _w + vec2(0., .045)).rgb, vec3(1.));
+if (uDetail > .5 && length(vViewPosition) < 44.) { float _h0 = dot(_b0, vec3(1.)), _hx = dot(atlasTex(uAtlas, _k, _w + vec2(.045, 0.)).rgb, vec3(1.)), _hz = dot(atlasTex(uAtlas, _k, _w + vec2(0., .045)).rgb, vec3(1.));
   vec2 _g = clamp(vec2(_h0 - _hx, _h0 - _hz) * 2., -.5, .5) * (1. - smoothstep(22., 44., length(vViewPosition))) * (1. - _wet * .6);
-  normal = normalize((viewMatrix * vec4(normalize(vec3(_g.x, 1., _g.y)), 0.)).xyz); }`,
+  normal = normalize((viewMatrix * vec4(normalize(normalize(vWN) + vec3(_g.x, 0., _g.y)), 0.)).xyz); }`, // grain posé sur la pente réelle, plus sur un sol supposé plat
   // Eau : fond sarcelle le jour, hauts-fonds clairs le long des berges.
   shore: /* glsl */`diffuseColor.rgb = mix(diffuseColor.rgb, vec3(.02, .07, .08), (1. - uNightFactor) * .8) + vec3(.012, .04, .034) * _sh * (1. - uNightFactor * .8);`
 });

@@ -13,7 +13,7 @@ import { faceToward } from './loco.js';
 import { joltBody, reachFor, TOUCH } from './anim_touch.js';
 import { libInfo } from './anim_lib.js';
 import { opinionOf, toneOf } from './npc_bonds.js'; import { toneFor } from './repute.js';
-import { greetFor, fidgetFor, hitForce, hitZone, useGesture, actGesture } from './gesture.js';
+import { greetFor, fidgetFor, hitForce, hitZone, useGesture, actGesture } from './gesture.js'; import { talkGesture } from './restraint_fx.js';
 import { feedSimAnim, stepSimAnim } from './anim_sim.js'; // gestes que réclame la simulation, contact du corps avec le décor
 
 const FL = MATH_CAPS.FLAGS, CM = MATH_CAPS.CELL_M, N = {}, Q = [], KEEP = [], CALM = /^(idle|idle_breath)?$/, TALL = /^(horse|stag|cow|bear)$/;
@@ -93,10 +93,11 @@ export function feedAnimFx(app, ev, hooks) {
     else if (t === 'care' || t === 'revive') { const a = get(t === 'care' ? e.a : e.by), d = get(t === 'care' ? e.d : e.idx); face(a, d); if (a && !over(a, 'heal_ally')) over(a, 'use'); }
     else if (t === 'daze') act(get(e.idx), 'daze', { for: 2.5 });
     else if (t === 'disarm') over(get(e.idx), 'disarm');
-    else if (t === 'pain') { if (e.why !== 'bleed') over(get(e.idx), 'burn', { for: 1.4 }); }
+    else if (t === 'pain') { if (e.why !== 'bleed' && e.why !== 'fall') over(get(e.idx), 'burn', { for: 1.4 }); }
     else if (t === 'use') { const m = get(e.idx), g = useGesture(e.key); if (g === 'eat') act(m, 'eat', { for: 2.2 }); else if (m) over(m, g); }
     else if (t === 'pickup') { const m = e.idx !== s.playerIdx && get(e.idx); if (m && over(m, 'pickup')) reachFor(m, e.x * CM, m.position.y + 0.06, e.y * CM, { in: 0.6, hold: 0.15, out: 0.4 }); }
     else if (t === 'put_down') { const m = e.idx !== put && !s.combat && get(e.idx); put = e.idx; if (m) over(m, 'place'); } // il se baisse et pose (inventory.dropItem) ; « tout poser » : un seul geste
+    else if (t === 'npc_act') { const m = get(e.idx), g = m && actGesture(e.kind, e.o, e.sub, false); if (g) { faceToward(m, e.x * CM, e.y * CM); act(m, g[0], g[2] ? { for: g[2] } : null); } } // un habitant fait le geste du héros (mind_verbs.js)
     else if (t === 'douse') { const m = get(e.idx); if (m) { faceToward(m, e.x * CM, e.y * CM); act(m, 'bucket_throw'); } }
     else if (t === 'placed' && e.x !== undefined && e.kind !== 'harvest' && e.kind !== 'regrow') {
       const m = get(s.playerIdx); if (m && Math.hypot(e.x * CM - m.position.x, e.y * CM - m.position.z) < 5) { faceToward(m, e.x * CM, e.y * CM); act(m, 'place'); }
@@ -105,7 +106,9 @@ export function feedAnimFx(app, ev, hooks) {
     else if (t === 'combat_start' && s.combat) {
       over(get(s.playerIdx), 'draw'); let k = 0;
       for (const i of s.combat.slots || []) { const m = i >= 0 && i !== s.playerIdx && getNpc(s, i, N).bitFlags & FL.HOSTILE ? get(i) : null; if (m && flowOf(m) && k < 2) over(m, k++ ? 'taunt' : 'war_cry'); }
-    }
+      for (const i of (s.combat.pre && s.combat.pre.sur) || []) { const m = get(i); if (flowOf(m)) over(m, 'stagger_back'); else if (m && m.userData.rig && m.userData.rig.has && m.userData.rig.has('startle')) playAction(m, 'startle'); } // pris au dépourvu (initiative.js)
+    } else if (t === 'talk' || t === 'yield' || t === 'enrage' || t === 'spurn' || t === 'shaken') { const i = t === 'talk' ? e.a : e.idx, m = get(i), g = talkGesture(s, e); if (g && flowOf(m)) { if (t === 'talk') face(m, get(e.d)); over(m, g); } } // retenue au combat (restraint_fx.js)
+    else if (t === 'standoff') { const m = get(e.idx); if (flowOf(m) && !s.combat) { face(m, get(s.playerIdx)); over(m, e.k === 'pass' ? 'nod' : e.idx & 1 ? 'taunt' : 'arms_crossed'); } } // il tient tête, ou il laisse passer (threat.js)
   }
 }
 

@@ -58,7 +58,7 @@ export function stepPath(s, i, n, r, p) {
     if (politeStep(s, i, x, y, nx, ny, r.stuck | 0, (a, b) => a === p.gridX && b === p.gridY)) { r.pi += 2; r.stuck = 0; return true; }
     if ((r.stuck = (r.stuck | 0) + 1) > 6) { r.path = null; r.stuck = 0; } return false;
   }
-  if (Math.max(Math.abs(x - n.gridX), Math.abs(y - n.gridY)) > 1) { r.path = null; return false; } // déplacé entre-temps
+  if (Math.max(Math.abs(x - n.gridX), Math.abs(y - n.gridY)) > 1 || wall(s, x, y, i)) { r.path = null; return false; } // déplacé entre-temps, ou un objet poussé en travers (movables.js)
   setNpc(s, i, { gridX: x, gridY: y }); r.pi += 2; r.stuck = 0;
   return true;
 }

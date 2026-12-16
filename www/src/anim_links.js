@@ -1,10 +1,9 @@
-// www/src/anim_links.js — Ce que les gestes et les attentes (npc_wait.js) lisent chez les fils voisins (pur, 0 DOM/Three/aléa). Même forme que judge_links.js (fil
+// www/src/anim_links.js — Ce que les gestes lisent chez les fils voisins (pur, 0 DOM/Three/aléa). Même forme que judge_links.js (fil
 // Avant-combat) : le module voisin est chargé s'il existe (import dynamique, une fois), chaque appel passe par askAnim(), qui rend null
 // quand le module manque, que la fonction n'existe pas ou qu'elle lève. Les gestes marchent donc seuls sur main et prennent le rang de
 // maîtrise (novice … génie) dès que le fil Rangs est fusionné. À la fusion, l'import pourra devenir statique : les noms font foi.
 const WANT = Object.freeze({
-  knack: ['rankOf', 'famOf'], // rankOf(s, idx, clé d'outil ou d'arme) -> 0 novice … 4 génie ; famOf(clé) -> famille (fil Rangs)
-  light: ['lightTorch'] // lightTorch(s, idx) -> { ok } : allume (ou éteint) la torche du sac ; ceux qui attendent la nuit l'allument (fil Nuit)
+  knack: ['rankOf', 'famOf'] // rankOf(s, idx, clé d'outil ou d'arme) -> 0 novice … 4 génie ; famOf(clé) -> famille (fil Rangs)
 });
 export const ALINKS = {}; // nom de fonction -> fonction trouvée
 const SEEN = {}; // module -> true (chargé), false (absent)
