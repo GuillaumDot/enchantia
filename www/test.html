@@ -4880,7 +4880,7 @@ await test('Témoins : de loin ou en face, capuche et nuit, visage et nom ; dén
   s.ext[a].op = 40; assert(st(a) === 'keep' && st(a, { ...cr, k: 'slay_civil' }) === 'tell', 'un ami tait un vol, pas un meurtre');
   s.ext[a].op = 70; s.ext[v].spouse = a; assert(st(a) === 'tell', 'la famille de la victime parle, ami ou pas'); delete s.ext[v].spouse;
   setNpc(s, p, { dread: 200 }); assert(st(c) === 'fear' && st(r) !== 'fear', 'le doux se tait de peur, le téméraire non'); setNpc(s, p, { dread: 0 });
-  s.ext[c].hu = s.day; assert(st(c) === 'keep', 'acheté ou menacé : il tient parole'); delete s.ext[c].hu; delete s.ext[a].op;
+  s.ext[c].hu = s.day; assert(st(c) === 'keep', 'acheté ou menacé : il tient parole'); assert(st(c, { ...cr, cry: c }) === 'tell', 'il a déjà crié à la garde : c\'est dit'); delete s.ext[c].hu; delete s.ext[a].op;
   // le moment de parler : l'avide se tait d'abord, puis va voir la garde si personne ne l'a payé
   const S = RP.soc(s); S.cr.length = 0; S.sc = []; S.law[0] = [0, 0, s.day, 0]; const fk = face.slice();
   S.cr.push({ k: 'theft', tn: 0, t: s.tick, w: [b], v: 0, x: B0.x, y: B0.y, vi: v, d: s.day, sg: fk }); RP.stepRepute(s);

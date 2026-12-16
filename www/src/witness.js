@@ -41,6 +41,7 @@ function kinOfVictim(s, v, i) {
 // Ce que le témoin i fera du méfait c ({ k, tn, vi victime, d jour }) : 'tell' dénoncer, 'keep' se taire, 'sell' monnayer, 'fear' se taire de peur.
 export function stanceOf(s, i, c) {
   const e = s.ext[i] || E0, n = getNpc(s, i, N), g = (DEEDS[c.k] || [0, 0, 0])[2], op = opinionOf(s, i), tk = traitsOf(s, i).temper.k, side = bondSide(s, i);
+  if (c.cry === i) return 'tell'; // il a déjà crié à la garde (habitant surpris chez lui : fil maisons, cr.cry) : c'est dit
   if (e.hu !== undefined && e.hu >= (c.d | 0) && op > WIT.turn) return 'keep'; // acheté ou menacé depuis le méfait : il tient parole tant qu'on ne l'a pas trahi
   if (n.bitFlags & FL.HOSTILE || n.faction !== 1 || side > 0 || knowOf.kin(s, i)) return 'keep'; // hors-la-loi, allié juré, les siens
   if (side < 0 || kinOfVictim(s, c.vi, i)) return 'tell'; // l'ennemi juré, la famille de la victime : rien ne les arrête
