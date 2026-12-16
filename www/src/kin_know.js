@@ -1,8 +1,9 @@
 // www/src/kin_know.js — Ce que le héros sait des habitants (pur, 0 DOM/Three/aléa). On ne connaît personne d'avance : le nom vient
 // en parlant (l'ami ou le bavard se présente, l'inconnu répond à « Qui es-tu ? »), sa vie (métier, bourg, famille) vient avec les
 // causeries de jours différents ou l'affection (ext.op), son âme (tempérament, passé, force) avec une vraie amitié ou une longue
-// histoire commune (nemesis.js : un ennemi juré, on finit par tout savoir de lui). ext.kn = niveau (0-3) + 4 × jours de causerie,
-// ext.kt = dernier jour de causerie. Les siens (recrues, bêtes apprivoisées, conjoint, enfants) sont connus d'emblée.
+// histoire commune (nemesis.js : un ennemi juré, on finit par tout savoir de lui). ext.kw = niveau (0-3) + 4 × jours de causerie,
+// ext.kt = dernier jour de causerie. Les siens (recrues, bêtes apprivoisées, conjoint, enfants) sont connus d'emblée. Pas ext.kn : ce sont
+// les points de maîtrise (knack.js) ; les deux s'y écrasaient et un compagnon connu de nom plantait au premier coup (save.js reprend).
 import { opinionOf } from './npc_bonds.js';
 import { traitsOf } from './hero_traits.js';
 
@@ -11,8 +12,8 @@ export const KNOW_FR = Object.freeze(['Inconnu', 'Son nom', 'Sa vie', 'Son âme'
 const CHATTY = new Set(['jovial', 'gentle', 'curious', 'dreamy']); // ceux-là se présentent d'eux-mêmes, même à un inconnu
 const E0 = {};
 const ext = (s, i) => s.ext[i] || (s.ext[i] = { perks: [], traits: [], inv: {}, gear: { weapon: 'fists', armor: null }, spells: {}, points: 0 });
-const stored = (e) => (e ? (e.kn | 0) & 3 : 0);
-const talks = (e) => (e ? (e.kn | 0) >> 2 : 0);
+const stored = (e) => (e ? (e.kw | 0) & 3 : 0);
+const talks = (e) => (e ? (e.kw | 0) >> 2 : 0);
 
 // Les siens : recrue, bête apprivoisée, conjoint ou enfant du héros.
 function kin(s, i) {
@@ -38,7 +39,7 @@ export function knowOf(s, i) {
 export function learn(s, i, lv = KNOW.name) {
   if (i < 0 || i === s.playerIdx) return false;
   const before = knowOf(s, i), e = ext(s, i);
-  if (stored(e) < lv) e.kn = (talks(e) << 2) | lv;
+  if (stored(e) < lv) e.kw = (talks(e) << 2) | lv;
   return knowOf(s, i) > before;
 }
 
@@ -47,15 +48,15 @@ export function learn(s, i, lv = KNOW.name) {
 export function meet(s, i) {
   if (i < 0 || i === s.playerIdx) return '';
   const e = ext(s, i), before = knowOf(s, i);
-  if (e.kt !== s.day) { e.kt = s.day; if (stored(e)) e.kn = ((Math.min(15, talks(e) + 1)) << 2) | stored(e); }
+  if (e.kt !== s.day) { e.kt = s.day; if (stored(e)) e.kw = ((Math.min(15, talks(e) + 1)) << 2) | stored(e); }
   const op = opinionOf(s, i), chatty = CHATTY.has(traitsOf(s, i).temper.k);
-  if (!stored(e) && (op >= KNOW.intro || (chatty && op >= 0))) { e.kn = (1 << 2) | KNOW.name; return 'intro'; }
+  if (!stored(e) && (op >= KNOW.intro || (chatty && op >= 0))) { e.kw = (1 << 2) | KNOW.name; return 'intro'; }
   return knowOf(s, i) > before ? 'more' : '';
 }
 
 // Ce qu'une réplique du dialogue apprend : « Qui es-tu ? » donne le nom (et compte comme une causerie).
 export function noteTalk(s, i, k) {
-  if (k === 'who') { const e = ext(s, i), had = stored(e); if (!had) e.kn = (1 << 2) | KNOW.name; return !had; }
+  if (k === 'who') { const e = ext(s, i), had = stored(e); if (!had) e.kw = (1 << 2) | KNOW.name; return !had; }
   return false;
 }
 

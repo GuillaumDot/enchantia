@@ -51,7 +51,7 @@ export function castCircle(s, i, elem) {
   if (cb) cb.ap[Array.prototype.indexOf.call(cb.slots, i)] -= RITE.ap;
   if (s.rng() * 100 < p.risk) { // contrecoup : le cercle se referme sur celui qui l'a tracé
     const d = Math.max(1, Math.round(me.maxHp * RITE.back));
-    setNpc(s, i, { hp: Math.max(1, me.hp - d), fatigue: Math.min(255, me.fatigue + 40) }); e.rs = 0;
+    setNpc(s, i, { hp: Math.max(1, me.hp - d), fatigue: Math.min(255, me.fatigue + 40) }); e.rq = 0;
     s.events.push({ t: 'ritual', idx: i, elem, ok: false, dmg: d, tick: s.tick });
     return { ok: true, back: true, hit: 0, text: `Le ${c.fr.toLowerCase()} se referme sur toi : −${d} PV.` };
   }
@@ -76,8 +76,8 @@ export function castCircle(s, i, elem) {
   if (elem === 'light') { setNpc(s, i, { moral: Math.min(255, me.moral + 30), dread: Math.max(0, me.dread - 40) }); if (!hit) evolveSpell(s, i, key, i); }
   const sp = e.spells[key] || (e.spells[key] = { stage: 0, xp: 0 });
   if (!sp.nm && sp.stage >= RITE.name) { sp.nm = 1 + ((hash2D(i, ELEMS.indexOf(elem), s.seed) >>> 0) & 3); s.events.push({ t: 'ritual_named', idx: i, elem, name: riteName(elem, sp), tick: s.tick }); }
-  e.rs = (e.rs | 0) + 1; e.rc = (e.rc | 0) | (1 << ELEMS.indexOf(elem));
-  if (e.rs >= RITE.streak) feat(s, i, D.CERCLE, 0);
+  e.rq = (e.rq | 0) + 1; e.rc = (e.rc | 0) | (1 << ELEMS.indexOf(elem));
+  if (e.rq >= RITE.streak) feat(s, i, D.CERCLE, 0);
   let n = 0; for (let b = e.rc; b; b >>= 1) n += b & 1; featCount(s, i, D.CERCLE, n);
   s.events.push({ t: 'ritual', idx: i, elem, ok: true, hit, tick: s.tick });
   return { ok: true, back: false, hit, text: `${riteName(elem, sp) || c.fr} : ${hit ? hit + ' touché' + (hit > 1 ? 's' : '') : 'le cercle tient'}.` };

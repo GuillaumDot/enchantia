@@ -36,12 +36,16 @@ export function activityClip(a, i, night) {
   }
 }
 
-function turnBone(L, key, name, ang, pit) { // lacet (Y) puis tangage (X, + = tête qui s'incline) ajoutés après le mixer, annulés si le mixer n'a pas réécrit l'os
+function turnBone(L, key, name, ang, pit) { // lacet (Y) puis tangage (X, + = tête qui s'incline) posés en dernier sur la pose ; défaits par lookPre
   const b = L[key + 'B'] || (L[key + 'B'] = L.root.getObjectByName(name)); if (!b) return;
-  const st = L[key] || (L[key] = { q: new THREE.Quaternion(), a: 0, p: 0, ok: false });
-  if (st.ok && b.quaternion.equals(st.q)) { b.rotateX(-st.p); b.rotateY(-st.a); }
-  b.rotateY(ang); b.rotateX(pit); st.q.copy(b.quaternion); st.a = ang; st.p = pit; st.ok = true;
+  const st = L[key] || (L[key] = { q0: new THREE.Quaternion(), q1: new THREE.Quaternion(), ok: false });
+  st.q0.copy(b.quaternion); b.rotateY(ang); b.rotateX(pit); st.q1.copy(b.quaternion); st.ok = true;
 }
+// Juste après le mixer (human_anim), avant toute autre retouche défaite : le regard de l'image d'avant est ôté là où le mixer n'a pas
+// réécrit l'os (pose tenue : garde, lame tirée, fin de geste). Il était défait dans npcPost, après le port de human_pose : chacun ne se
+// défaisait que si l'os portait encore SA dernière valeur, les deux se masquaient et s'additionnaient à chaque image (tête renversée).
+function lookPre(R, L) { for (const k of ['gH', 'gN']) { const st = L[k]; if (st && st.ok) { const b = L[k + 'B']; if (b.quaternion.equals(st.q1)) b.quaternion.copy(st.q0); st.ok = false; } } }
+ANIM_HOOKS.lookPre = lookPre;
 
 function glance(u, o) { // cible de regard par paliers (2-5 s), propre à chacun, avec retours face ; o.k = numéro du palier
   const t = (u.t || 0) + (u.entityId | 0) * 3.7, k = Math.floor(t / 3.2), h = Math.imul(k * 2654435761 + (u.entityId | 0), 2246822519) >>> 0;

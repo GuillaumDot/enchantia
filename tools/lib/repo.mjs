@@ -57,6 +57,16 @@ export const eventsOf = (t) => [...new Set([...t.matchAll(/\bt:\s*'([a-z][a-z0-9
 
 // États qu'un module pose sur le corps d'un être (mesh.userData : « u.nom = … », « u.nom || (u.nom = … ») : deux fils qui prennent le
 // même nom s'écrasent l'un l'autre, et seul le navigateur le voit (u.grip : escalade et prise en main, lot 121-115-116).
+// Champs d'ext écrits par un module, avec le genre de la valeur (objet, liste, nombre, texte) : deux modules qui rangent deux genres sous un
+// même nom plantent au premier mélange (ext.kn : points de maîtrise {…} contre niveau de connaissance 5 ; iPhone : « Attempted to assign
+// to readonly property »). Variables lues : e et toute variable posée depuis s.ext[…] ou ext(s, …). Approximatif : sert aux avertissements.
+const kindOf = (v) => (/^\[/.test(v) ? 'liste' : /^\{/.test(v) ? 'objet' : /^['"`]/.test(v) ? 'texte' : /^(true|false)\b/.test(v) ? '' : /^[-\d(]|^Math\.|\|\s*0\b|<<|>>/.test(v) ? 'nombre' : '');
+export function extFieldsOf(t) {
+  const vars = new Set(['e']), out = new Map();
+  for (const m of t.matchAll(/(?:const|let|,)\s*(\w+)\s*=\s*\(?(?:s\d?\.ext\[|ext\(s)/g)) vars.add(m[1]);
+  for (const v of vars) for (const m of t.matchAll(new RegExp(`\\b${v}\\.([a-z]\\w{0,5})\\s*=(?![=>])\\s*([^;,)]{0,30})`, 'g'))) { const g = kindOf(m[2].trim()); if (g) (out.get(m[1]) || out.set(m[1], new Set()).get(m[1])).add(g); }
+  return out;
+}
 export const statesOf = (t) => [...new Set([...t.matchAll(/(?:\bu|\buserData)\.([A-Za-z_]\w*)\s*=(?![=>])/g)].map((x) => x[1]))];
 
 // Doublons d'une liste.

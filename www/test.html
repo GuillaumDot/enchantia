@@ -2697,7 +2697,7 @@ await test('Forge pièce par pièce, 480 préparations, six cercles : bas-fourne
   assert(Object.keys(Ci.CIRCLES).length === 6 && Ci.ritePlan(s, h, 'fire').why === 'materials' && Ci.ritePlan(s, h, 'light').why === 'level' && Ci.backlash(s, h, 'fire') === 45, 'six cercles ; contrecoup 45 % pour un apprenti');
   Object.assign(hi, { ore_coal: 30, ember_root: 30, bones: 5, meat: 5 }); const fo = spawn(s, { gridX: 2, gridY: 1, faction: 2, bitFlags: FL.HOSTILE, ageLife: 3, level: 2, hp: 400, maxHp: 400 }); s.ext[fo] = E({});
   const ally = spawn(s, { gridX: 0, gridY: 1, faction: 0, ageLife: 3, level: 1, hp: 10, maxHp: 80, cold: 150 }); s.ext[ally] = E({ follow: 1 }); const far = spawn(s, { gridX: 9, gridY: 9, faction: 2, bitFlags: FL.HOSTILE, hp: 50, maxHp: 50 }); s.ext[far] = E({});
-  s.rng = () => 0; let c = Ci.castCircle(s, h, 'fire'); assert(c.ok && c.back && getNpc(s, h).hp === 88 && hi.ore_coal === 29 && getNpc(s, fo).hp === 400 && !s.ext[h].rs, 'contrecoup : −12 % de vie, réactifs perdus, personne d\'autre touché');
+  s.rng = () => 0; let c = Ci.castCircle(s, h, 'fire'); assert(c.ok && c.back && getNpc(s, h).hp === 88 && hi.ore_coal === 29 && getNpc(s, fo).hp === 400 && !s.ext[h].rq, 'contrecoup : −12 % de vie, réactifs perdus, personne d\'autre touché');
   s.rng = () => 0.99; c = Ci.castCircle(s, h, 'fire'); St.drainSimEvents(s);
   assert(c.ok && !c.back && c.hit === 1 && getNpc(s, fo).hp === 390 && getNpc(s, far).hp === 50 && getNpc(s, h).cold === 120 && getNpc(s, ally).cold === 70 && s.ext[h].dx[D.CERCLE] > Dc.xpFor(1), 'braise : brûle l\'ennemi à 3 cases, réchauffe les siens, le Cercle grandit');
   setNpc(s, fo, { hp: 3 }); Ci.castCircle(s, h, 'fire'); assert(getNpc(s, fo).hp === 1 && (getNpc(s, fo).bitFlags & FL.ALIVE), 'un cercle blesse, il n\'achève pas');
@@ -6898,6 +6898,46 @@ await test('Crochetage : l\'écran du mini-jeu (où tombe le doigt, dessin de ch
   assert(/gameStep\(/.test(up) && /pickFeed\(/.test(up) && /pick: 1/.test(up) && /pickStop\(/.test(up) && /haltChoose\(/.test(fx) && /'spot'/.test(fx) && /'reply'/.test(fx) && /openDialog\.sheet/.test(fx) && /playGesture\(/.test(fx), 'écran, zoom tenu, interpellation et geste mis en scène');
 });
 // <<< tests crochetage
+// >>> tests têtes et combat
+await test('Têtes des PNJ : regard et port ne s\'additionnent jamais d\'une image à l\'autre, même sur une pose figée (garde, lame tirée)', async () => {
+  const THREE = await import('./vendor/three.module.min.js'), AB = await import(SRC + 'anim_blend.js'), HP = await import(SRC + 'human_pose.js'); await import(SRC + 'npc_life.js');
+  const root = new THREE.Group(), mk = (n, p, y) => { const b = new THREE.Bone(); b.name = n; b.position.y = y; p.add(b); return b; };
+  const hips = mk('Hips', root, 1), chest = mk('Chest', mk('Spine', hips, 0.1), 0.2), neck = mk('Neck', chest, 0.25), head = mk('Head', neck, 0.1);
+  const q = new THREE.Quaternion().setFromEuler(new THREE.Euler(0.2, 0.1, 0)), held = (n) => new THREE.QuaternionKeyframeTrack(n + '.quaternion', [0, 1], [...q.toArray(), ...q.toArray()]);
+  const L = { root, mixer: new THREE.AnimationMixer(root) }, R = { fu: null, lo: 'idle', lods: [L], cur: 0 }, mesh = new THREE.Group(); mesh.add(root);
+  L.mixer.clipAction(new THREE.AnimationClip('garde', 1, [held('Neck'), held('Head')])).play(); // pose tenue : le mixer ne réécrit plus l'os d'une image à l'autre (PropertyMixer.apply)
+  const u = mesh.userData = { rig: R, look: {}, faction: 1, spd: 0, t: 0, entityId: 41, mv: { yaw: 0 }, lodNear: true, bear: { stoop: 0.1, chin: 0.12, chest: 0, lean: 0 } };
+  let mxH = 0, mxN = 0, turned = 0; const dt = 1 / 30;
+  for (let k = 0; k < 600; k++) { // l'ordre de human_anim.update, puis anim3d.tickAnim
+    u.t += dt; L.mixer.update(dt); if (AB.ANIM_HOOKS.lookPre) AB.ANIM_HOOKS.lookPre(R, L); HP.postPose(R, L, u, dt); AB.ANIM_HOOKS.npcPost(dt, mesh);
+    mxH = Math.max(mxH, head.quaternion.angleTo(q)); mxN = Math.max(mxN, neck.quaternion.angleTo(q)); turned = Math.max(turned, Math.abs(u.gz || 0));
+  }
+  assert(turned > 0.1, 'il regarde autour de lui (coups d\'œil) : ' + turned.toFixed(2));
+  assert(mxH < 0.06 + 0.6 * 1.1 + 0.02 && mxN < 0.03 + 0.4 * 1.1 + 0.02, `tête et cou restent dans leur course (port + regard) : tête ${mxH.toFixed(2)} rad, cou ${mxN.toFixed(2)} rad`);
+  for (let k = 0; k < 90; k++) { u.t += dt; L.mixer.update(dt); if (AB.ANIM_HOOKS.lookPre) AB.ANIM_HOOKS.lookPre(R, L); HP.postPose(R, L, u, dt); }
+  assert(head.quaternion.angleTo(q) < 0.07 && neck.quaternion.angleTo(q) < 0.04, 'regard coupé (PNJ éloigné, mort) : la tête revient à la pose du clip, port compris');
+  assert(/mixer\.update\(dt\); if \(ANIM_HOOKS\.lookPre\) ANIM_HOOKS\.lookPre\(R, L\); if \(ANIM_HOOKS\.rigFirst\)/.test(await src('human_anim')), 'branché juste après le mixer, avant toute autre retouche défaite');
+});
+await test('Compagnon connu de nom au combat : sa maîtrise (ext.kn, knack.js) et ce que le héros sait de lui (ext.kw, kin_know.js) ne se marchent plus dessus (« Attempted to assign to readonly property » sur iPhone)', async () => {
+  const K = await import(SRC + 'kin_know.js'), Kn = await import(SRC + 'knack.js'), Sv = await import(SRC + 'save.js');
+  const s = createWorldState(93); s.minute = 600; s.day = 5;
+  const me = spawn(s, { gridX: 40, gridY: 40, bitFlags: FL.PLAYER, ageLife: 3, level: 8 }); s.playerIdx = me;
+  const ex = (i) => s.ext[i] || (s.ext[i] = { perks: [], traits: [], inv: {}, gear: { weapon: 'fists', armor: null }, spells: {}, points: 0 });
+  const mate = (x) => { const i = spawn(s, { gridX: x, gridY: 41, faction: 0, bitFlags: FL.CIVIL, ageLife: 3, level: 5 }); ex(i).follow = 1; ex(i).gear.weapon = 'sword_iron'; return i; };
+  const bear = spawn(s, { gridX: 41, gridY: 40, faction: 3, bitFlags: FL.BEAST | FL.HOSTILE, ageLife: 3, level: 6, hp: 900, maxHp: 900 }); ex(bear);
+  const a = mate(39), b = mate(38), c = spawn(s, { gridX: 60, gridY: 60, faction: 1, bitFlags: FL.CIVIL, ageLife: 3, level: 3 }); ex(c).tmp = 0;
+  // Mahaut : son nom d'abord (« Qui es-tu ? »), puis elle frappe l'ours ; Gaspard : il frappe d'abord, puis on lui parle
+  K.noteTalk(s, a, 'who'); K.noteTalk(s, c, 'who'); let err = '';
+  try { Kn.feedKnack(s, [{ t: 'hit', a, d: bear, dmg: 4, part: 0, tick: s.tick }, { t: 'miss', a, d: bear, tick: s.tick }, { t: 'guard', idx: a, tick: s.tick }]); } catch (e) { err = String(e && e.message); } // pile de l'iPhone : drainSimEvents -> feedKnack -> knackUse
+  assert(!err, 'un compagnon connu de nom frappe sans planter (' + err + ')');
+  Kn.feedKnack(s, [{ t: 'hit', a: b, d: bear, dmg: 4, part: 0, tick: s.tick + 1 }]); const pb = s.ext[b].kn && s.ext[b].kn.sword; K.noteTalk(s, b, 'who');
+  assert(typeof s.ext[a].kn === 'object' && s.ext[a].kn.sword > 0 && K.knowOf(s, c) === 1 && typeof s.ext[b].kn === 'object' && s.ext[b].kn.sword === pb && pb > 0, 'la maîtrise reste un carnet de points, même après « Qui es-tu ? »');
+  assert(!s.ext[c].kn && s.ext[c].kw === ((1 << 2) | 1), 'un habitant connu de nom ne gagne pas de points de maîtrise pour autant');
+  // vieille sauvegarde : ext.kn était un nombre (ce qu'on sait de lui) -> repris dans ext.kw au chargement, jamais pris pour des points
+  s.ext[c].kn = (2 << 2) | 1; delete s.ext[c].kw; s.ext[c].rs = 2; const r = await Sv.saveLocalTlv(s), s2 = await Sv.loadLocalTlv(r.bytes);
+  assert(s2 && s2.ext[c].kw === ((2 << 2) | 1) && !('kn' in s2.ext[c]) && K.knowOf(s2, c) >= 1 && s2.ext[a].kn.sword === s.ext[a].kn.sword && s2.ext[c].rq === 2 && !('rs' in s2.ext[c]), 'ancienne sauvegarde : ce qu\'on sait de lui passe dans ext.kw, ses rituels d\'affilée dans ext.rq (ext.rs : bas-côté d\'un cavalier)');
+});
+// <<< tests têtes et combat
 const ok = results.filter((r) => r[0]).length;
 const lines = results.map((r) => (r[0] ? '✅ ' : '❌ ') + r[1] + (r[2] ? '\n   ' + r[2] : ''));
 globalThis.__RESULTS__ = { ok, total: results.length, lines };
