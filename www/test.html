@@ -176,7 +176,7 @@ ALL.push('gfx_cloth', 'gfx_surface'); Object.assign(EXPORTS, { gfx_cloth: 'REGIO
     cart_rig: 'cartKey swapCart stepCart' }); }
 // <<< animations
 // >>> sons et musique : listes ajoutées à part, pour ne pas heurter les lignes partagées (tools/addmod.mjs)
-CORE.push('music_threat', 'music_score', 'audio_env', 'voice_mimic', 'audio_mat'); ALL.push('music_threat', 'music_score', 'audio_env', 'voice_mimic', 'music_inst', 'music_combat', 'audio_space', 'audio_voice', 'audio_nature', 'audio_mat', 'audio_mat_fx', 'audio_acts');
+CORE.push('music_threat', 'music_score', 'audio_env', 'voice_mimic', 'audio_mat'); ALL.push('music_threat', 'music_score', 'audio_env', 'voice_mimic', 'music_inst', 'music_combat', 'audio_space', 'audio_voice', 'audio_nature', 'audio_mat', 'audio_mat_fx', 'audio_acts', 'audio_files');
 Object.assign(EXPORTS, {
   music_threat: 'TIERS powerOf encounterThreat tierOf nextTier heatOf',
   music_score: 'SCORES chordOf stepNotes',
@@ -189,7 +189,8 @@ Object.assign(EXPORTS, {
   audio_nature: 'NATURE NATURE_PLAY stepNature',
   audio_mat: 'MATS matOf surfaceOf objectSound gearRattle',
   audio_mat_fx: 'MAT_SYNTH',
-  audio_acts: 'feedActSounds stepRattle' });
+  audio_acts: 'feedActSounds stepRattle',
+  audio_files: 'REAL LOOP_LEN VOICES loadAll loopIt playReal sayReal' });
 // <<< sons et musique
 // >>> objets (poids, force, objets déplaçables, rangement) : listes ajoutées à part
 { const P = ['heft', 'movables', 'haul', 'interact_heft'];
@@ -1588,6 +1589,32 @@ await test('Sons v2 : musique de combat selon le danger, son 3D, mimiques et ém
   for (const k of ['syn_fall', 'syn_door_wood', 'syn_lock', 'syn_mat_coin', 'syn_mat_chain', 'beast_wolf']) assert(got.includes(k), k + ' dans ' + got.join(' '));
   for (const k of got) assert(SY.SYNTH[k] || /^beast_/.test(k), 'clé jouable : ' + k);
   const bm = app.ctx.entityMeshes.get(b1 + 1); assert(AX.stepRattle(app, bm, P) === '' && AX.stepRattle(app, bm, P) === 'syn_mat_chain', 'les mailles cliquettent un pas sur deux');
+});
+await test('Sons réels : vrais enregistrements libres préférés à la synthèse, boucles sans couture, voix enregistrées des habitants', async () => {
+  const AF = await import(SRC + 'audio_files.js'), SY = await import(SRC + 'audio_synth.js'), AN = await import(SRC + 'audio_nature.js'), VM = await import(SRC + 'voice_mimic.js');
+  for (const k in AF.REAL) assert(SY.SYNTH[k] || /^(nat_|mus_)/.test(k), 'repli de synthèse : ' + k);
+  for (const k in AF.REAL) if (k.startsWith('nat_')) assert(AN.NATURE_PLAY[k.slice(4)], 'nature rattachée : ' + k);
+  for (const k in AF.VOICES) assert(k === 'chat' || VM.MIMICS[k], 'mimique : ' + k);
+  const loads = [], buf = new Map(), prm = () => ({ value: 0 }), node = () => ({ connect() {}, start() {}, stop() {}, gain: prm(), playbackRate: prm(), frequency: prm(), buffer: null, loop: false });
+  const A = { ctx: { currentTime: 3, createBufferSource: node, createGain: node, createBiquadFilter: node, createOscillator: node }, buf, load: (u) => loads.push(u) };
+  assert(AF.playReal(A, 'syn_mat_metal', node()) === 0 && loads.length === 4, 'pas encore décodé : rien, les 4 variantes demandées');
+  for (const u of loads) buf.set(u, { duration: 0.3 });
+  assert(Math.abs(AF.playReal(A, 'syn_mat_metal', node(), 1.5) - 0.2) < 1e-9, 'décodé : joué (0,3 s à 1,5x)');
+  const s1 = node(), L = AF.LOOP_LEN.mus_t2a; AF.loopIt(s1, { duration: L + 0.6 }, 'mus_t2a');
+  assert(s1.loop && s1.loopStart === 0.3 && Math.abs(s1.loopEnd - 0.3 - L) < 1e-9, 'boucle entre les pads');
+  const s2 = node(); AF.loopIt(s2, { duration: L + 0.65 }, 'mus_t2a'); assert(s2.loopStart > 0.3 && s2.loopStart < 0.33, 'retard du MP3 gardé par le décodeur : boucle décalée');
+  const v = VM.voiceFrom(1, 1, 0.3, 0.5, 9); buf.clear(); loads.length = 0;
+  assert(AF.sayReal(A, node(), v, 'greet', '', 'talk', 7) === 0 && loads.length === AF.VOICES.greet[1] && loads.every((u) => /vo_greet_f_\d/.test(u)), 'une fille : ses répliques à elle');
+  for (const u of loads) buf.set(u, { duration: 0.6 }); const d = AF.sayReal(A, node(), v, 'greet', '', 'talk', 7);
+  assert(d > 0 && d < 0.6, 'enfant : voix plus aiguë donc plus courte : ' + d.toFixed(2) + ' s');
+  const MC = await src('music_combat'), VOs = await src('audio_voice'), NA = await src('audio_nature');
+  for (const k of Object.keys(AF.LOOP_LEN).filter((k) => k.startsWith('mus_'))) assert(MC.includes(`'${k}'`), 'morceau branché : ' + k);
+  assert(/sayReal\(/.test(VOs) && /playReal\(A, 'nat_'/.test(NA) && /playReal\(A, how === 'win'/.test(MC), 'voix, nature, fanfares : fichiers d\'abord');
+  if (!HAS_DOM) return;
+  const all = []; for (const [k, n] of Object.entries(AF.REAL)) for (let i = 1; i <= n; i++) all.push(`${k}_${i}`);
+  for (const k in AF.LOOP_LEN) all.push(k); for (const [k, [m, f]] of Object.entries(AF.VOICES)) { for (let i = 1; i <= m; i++) all.push(`vo_${k}_m_${i}`); for (let i = 1; i <= f; i++) all.push(`vo_${k}_f_${i}`); }
+  const miss = []; await Promise.all(all.map((k) => fetch(`./audio/${k}.mp3`, { method: 'HEAD' }).then((r) => { if (!r.ok) miss.push(k); }, () => miss.push(k))));
+  assert(!miss.length, all.length + ' fichiers, absents : ' + miss.slice(0, 5).join(' '));
 });
 await test('Animations vivantes : cadence calée sur la simulation, humeurs, allures des bêtes, décors qui réagissent, abord des murs', async () => {
   const L = await import(SRC + 'loco.js'), LA = await import(SRC + 'life_anim.js'), BG = await import(SRC + 'beast_gait.js'), GD = await import(SRC + 'gfx_decor.js'), EH = await import(SRC + 'eco_hunt.js');

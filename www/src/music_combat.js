@@ -1,16 +1,18 @@
 // www/src/music_combat.js — La musique ne joue qu'en combat. Au premier coup, une semonce ; puis le morceau du palier de danger
 // (music_threat.js : Escarmouche, Rixe, Bataille, Péril, Mortel), joué note à note par un séquenceur (music_score.js, music_inst.js)
 // avec 0,25 s d'avance sur l'horloge audio. Toutes les 0,5 s le rapport de forces est relu : le morceau change à la barre de mesure,
-// les couches (cuivres, chœur, roulements) suivent l'ardeur. Variété : un combat sur deux, Rixe et Péril prennent les morceaux
-// enregistrés du Bloc 5 ; un vrai boss garde le sien. Fin : victoire, défaite ou fuite, puis silence (pas de musique hors combat).
+// les couches (cuivres, chœur, roulements) suivent l'ardeur. Dès qu'il est décodé, un vrai morceau enregistré prend la place du
+// séquenceur : 0 A.D. (Taiko, Alba Longa…) et Flare (thèmes de bataille et de boss), un par palier, deux en alternance pour Rixe et
+// Péril, en boucle calée sur la mesure. Fin : victoire, défaite ou fuite, puis silence (pas de musique hors combat).
 import { SCORES, stepNotes } from './music_score.js';
 import { INST, STINGS } from './music_inst.js';
 import { encounterThreat, nextTier, tierOf, heatOf } from './music_threat.js';
 import { buildIR } from './audio_space.js';
 import { getNpc } from './state.js';
 import { MATH_CAPS } from './data_world.js';
+import { loopIt, playReal } from './audio_files.js';
 
-const FILES = { 1: 'music_combat_stem', 3: 'music_combat_var_stem', 4: 'music_boss_stem' }, AHEAD = 0.25, FL = MATH_CAPS.FLAGS, N = {};
+const FILES = [['mus_t0a'], ['mus_t1a', 'mus_t1b'], ['mus_t2a'], ['mus_t3a', 'mus_t3b'], ['mus_t4a']], AHEAD = 0.25, FL = MATH_CAPS.FLAGS, N = {};
 export const MUS = { on: false, tier: -1, want: -1, bar: 0, step: 0, next: 0, heat: 0.3, enc: 0, bus: null, file: null, look: 0, th: {}, cb: null, ev: [], played: 0, M: null, off: false };
 
 function bus(A) { // bus du morceau : compresseur doux + petite salle de concert, fondu d'entrée
@@ -24,17 +26,19 @@ function release(A, b, after = 0.1, fade = 1.5) { // fondu de sortie puis débra
   if (!b) return; const t = A.ctx.currentTime + after; b.g.gain.cancelScheduledValues(t); b.g.gain.setValueAtTime(Math.max(0.0001, b.g.gain.value), t); b.g.gain.exponentialRampToValueAtTime(0.0001, t + fade);
   setTimeout(() => { try { b.g.disconnect(); b.cv.disconnect(); } catch (e) { /* déjà fait */ } }, (after + fade + 2.6) * 1000);
 }
-const useFile = (tier) => FILES[tier] && (tier === 4 ? MUS.th.boss : MUS.enc % 2 === 0);
+const fileOf = (tier) => { const f = FILES[tier]; return f ? f[MUS.enc % f.length] : ''; };
+const useFile = (tier) => !!fileOf(tier);
+const want = (A, tier) => { const f = fileOf(tier); if (f && A.load) A.load(`./audio/${f}.mp3`); }; // préchargé avant d'en avoir besoin
 
 function fileOn(A, tier) { // morceau enregistré en boucle (silence si absent : le séquenceur reprend)
-  const url = `./audio/${FILES[tier]}.mp3`, c = A.ctx;
+  const key = fileOf(tier), url = `./audio/${key}.mp3`, c = A.ctx;
   Promise.resolve(A.load ? A.load(url) : null).then((b) => {
     if (!b || !b.duration || !MUS.on || MUS.tier !== tier || MUS.file) { if (!b || !b.duration) MUS.noFile = (MUS.noFile || 0) | (1 << tier); return; }
-    const s = c.createBufferSource(), g = c.createGain(), t = c.currentTime; s.buffer = b; s.loop = true; g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(1.3, t + 1.2);
-    s.connect(g); g.connect(MUS.bus.g); s.start(t); MUS.file = { s, g, tier };
+    const s = c.createBufferSource(), g = c.createGain(), t = c.currentTime, a = loopIt(s, b, key); g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(1.3, t + 1.2);
+    s.connect(g); g.connect(MUS.bus.g); s.start(t, a); MUS.file = { s, g, tier }; MUS.bus.wet.gain.setTargetAtTime(0.04, t, 0.4); // l'enregistrement a déjà sa salle
   });
 }
-function fileOff(A) { const f = MUS.file; if (!f) return; const t = A.ctx.currentTime; f.g.gain.cancelScheduledValues(t); f.g.gain.setValueAtTime(Math.max(0.0001, f.g.gain.value), t); f.g.gain.exponentialRampToValueAtTime(0.0001, t + 1.2); f.s.stop(t + 1.3); MUS.file = null; }
+function fileOff(A) { const f = MUS.file; if (!f) return; const t = A.ctx.currentTime; if (MUS.bus) MUS.bus.wet.gain.setTargetAtTime(0.22, t, 0.4); f.g.gain.cancelScheduledValues(t); f.g.gain.setValueAtTime(Math.max(0.0001, f.g.gain.value), t); f.g.gain.exponentialRampToValueAtTime(0.0001, t + 1.2); f.s.stop(t + 1.3); MUS.file = null; }
 
 function setTier(A, tier) { // changement de morceau, toujours à la barre de mesure
   if (tier === MUS.tier) return; MUS.tier = tier; MUS.bar = 0; fileOff(A);
@@ -49,6 +53,7 @@ export function startCombatMusic(A, s) {
   MUS.on = true; MUS.tier = -1; MUS.heat = heatOf(MUS.th, 1); MUS.bus = bus(A); MUS.M = { ctx: A.ctx, noise: A.noise };
   const t = A.ctx.currentTime + 0.05, tier = tierOf(MUS.th.ratio, MUS.th.boss);
   STINGS.start(MUS.M, MUS.bus.g, t, SCORES[tier].root);
+  for (const k of [tier - 1, tier + 1]) want(A, k); if (A.load) { A.load('./audio/mus_win_1.mp3'); A.load('./audio/mus_lose_1.mp3'); }
   setTier(A, tier); MUS.want = tier; MUS.step = 0; MUS.next = t + 0.55; MUS.look = 0.5;
   return tier;
 }
@@ -58,7 +63,7 @@ export function stopCombatMusic(A, s, how) {
   if (!MUS.on || !A || !A.ctx) return '';
   MUS.on = false; fileOff(A);
   if (!how && s) { const p = s.playerIdx >= 0 ? getNpc(s, s.playerIdx, N) : null; encounterThreat(s, MUS.cb, MUS.th); how = !p || !(p.bitFlags & FL.ALIVE) || p.hp <= 0 ? 'lose' : MUS.th.n > 0 ? 'fled' : 'win'; }
-  if (how !== 'swap') STINGS[how in STINGS ? how : 'fled'](MUS.M, MUS.bus.g, A.ctx.currentTime + 0.05, SCORES[Math.max(0, MUS.tier)].root);
+  if (how !== 'swap' && !((how === 'win' || how === 'lose') && playReal(A, how === 'win' ? 'mus_win' : 'mus_lose', A.music, 1, 1.2))) STINGS[how in STINGS ? how : 'fled'](MUS.M, MUS.bus.g, A.ctx.currentTime + 0.05, SCORES[Math.max(0, MUS.tier)].root); // fanfare ou complainte enregistrée
   release(A, MUS.bus, how === 'swap' ? 0 : 1.8, how === 'swap' ? 0.6 : 2); MUS.bus = null; MUS.cb = null;
   return how;
 }

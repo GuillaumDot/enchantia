@@ -1,6 +1,8 @@
-// www/src/audio_weather.js — Météo sonore séparée (Bloc 5) : boucle de vent seul (amb_wind_loop, 24 s) dosée par le temps et la zone,
+// www/src/audio_weather.js — Météo sonore séparée : boucle de vent seul (amb_wind_loop, vrai vent 0 A.D.) dosée par le temps et la zone,
 // tonnerres amb_thunder_1..4 dont la variante code la distance (1 proche … 4 lointain) : sélection ciblée par vfx_weather.js
 // (éclair, puis son retardé de distance / 343 m/s). La pluie reste dans audio.js (amb_rain, seulement s'il pleut).
+import { loopIt } from './audio_files.js';
+
 const W = { s: null, g: null, asked: false, thunder: false };
 const URL = './audio/amb_wind_loop.mp3';
 
@@ -15,8 +17,8 @@ export function stepWeatherAudio(A, weather, zone, dt) { // appelé à 4 Hz par 
   if ((weather === 2 || weather === 3) && !W.thunder) { W.thunder = true; for (let v = 1; v <= 4; v++) A.load(`./audio/amb_thunder_${v}.mp3`); } // prêts avant le premier éclair
   const b = A.buf.get(URL);
   if (!W.s && g > 0 && b && b.duration) {
-    W.s = A.ctx.createBufferSource(); W.g = A.ctx.createGain(); W.s.buffer = b; W.s.loop = true; W.g.gain.value = 0;
-    W.s.connect(W.g); W.g.connect(A.amb); W.s.start();
+    W.s = A.ctx.createBufferSource(); W.g = A.ctx.createGain(); W.g.gain.value = 0;
+    W.s.connect(W.g); W.g.connect(A.amb); W.s.start(0, loopIt(W.s, b, 'amb_wind_loop'));
   }
   if (W.g) W.g.gain.setTargetAtTime(g, A.ctx.currentTime, 1.2);
   return g;

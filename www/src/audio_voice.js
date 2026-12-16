@@ -3,9 +3,12 @@
 // nez pour « m », « n » et les voyelles nasales, consonnes en petits bruits (plosives, sifflantes, r roulé). Le timbre vient du
 // locuteur (hauteur, taille du conduit vocal, éraillement, souffle), la couleur de l'émotion et la force de la voix (chuchotement…cri) :
 // un cri monte et s'ouvre, un chuchotement perd sa voix. say(A, app, idx, clé|texte, niveau) la place dans le monde (audio_space).
+// Voix enregistrées d'abord (audio_files.sayReal : vraies répliques dans des langues anciennes, à la hauteur du locuteur) ; la synthèse
+// garde les sons sans mots (rire, soupir, bâillement, fredonnement…) et sert de repli tant que les fichiers ne sont pas décodés.
 import { MIMICS, VOWELS, LEVELS, EMOTE, mimicFor, babbleOf, voiceOf } from './voice_mimic.js';
 import { spatialIn } from './audio_space.js';
 import { getNpc } from './state.js';
+import { sayReal, VOICES } from './audio_files.js';
 
 const CN = { p: [900, 0.012], b: [500, 0.01], t: [3800, 0.012], d: [2600, 0.01], k: [1900, 0.016], g: [1300, 0.012], s: [6200, 0.11], ch: [3200, 0.12], f: [4500, 0.09], r: [300, 0.05] };
 const VO = {}, LAST = new Map(), LIVE = [], N = {};
@@ -56,7 +59,8 @@ export function say(A, app, idx, what, level = 'talk', o = {}) {
   voiceOf(s, idx, VO); const emo = o.emo !== undefined ? o.emo : VO.emo;
   const key = MIMICS[what] ? what : mimicFor(what, emo), syl = key ? MIMICS[key] : babbleOf(what, (s.seed | 0) + idx);
   const lvl = level === 'auto' ? (key === 'alarm' || key === 'halt' || key === 'fear' ? 'shout' : key === 'greet' || key === 'call' ? 'call' : 'talk') : level;
-  const d = speak(A, spatialIn(A, A.sfx, m.position.x, 1.6, m.position.z), VO.v, syl, { emo, level: lvl, whisper: o.whisper });
+  const dest = spatialIn(A, A.sfx, m.position.x, 1.6, m.position.z), rk = key || 'chat';
+  const d = (VOICES[rk] && sayReal(A, dest, VO.v, rk, emo, o.whisper ? 'whisper' : lvl, (n.entityId || idx + 1) * 31 + rk.length)) || speak(A, dest, VO.v, syl, { emo, level: lvl, whisper: o.whisper });
   LAST.set(idx, now); LIVE.push(now + d); LIVE.sort((a, b) => a - b);
   return d;
 }

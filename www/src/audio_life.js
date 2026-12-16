@@ -10,6 +10,7 @@ import { npcActivity } from './npc_routine.js';
 import { deriveNpcLook } from './npc_look.js';
 import { voiceKey } from './audio_fx.js';
 import { playSynth } from './audio_synth.js';
+import { loopIt } from './audio_files.js';
 
 const N = {}, R2 = 18 * 18, rnd = playSynth.rnd, CHAT = ['chat', 'yes', 'chat', 'laugh', 'ask', 'chat', 'chuckle', 'think', 'chat', 'no'];
 const barkOf = (ctx, m) => { const b = ctx.barks && ctx.barks.slots && ctx.barks.slots.find((x) => x.mesh === m && x.life > 0); return b && b.d ? b.d.textContent : ''; };
@@ -75,10 +76,12 @@ function stepRiver(A, grid, gx, gy, wet, dt) { // ruisseau : distance à la case
   const c = A.ctx, near = L.rd < 7.5 && !A.indoor;
   if (!L.river) {
     if (!near || !A.noise) return 0;
-    const s = c.createBufferSource(), g = c.createGain(); s.buffer = A.noise; s.loop = true; g.gain.value = 0;
-    for (const [f, q, k] of [[1100, 0.5, 1], [3400, 0.8, 0.35], [420, 0.7, 0.5]]) { const b = c.createBiquadFilter(), bg = c.createGain(); b.type = 'bandpass'; b.frequency.value = f; b.Q.value = q; bg.gain.value = k; s.connect(b); b.connect(bg); bg.connect(g); }
-    g.connect(A.amb); s.start(); L.river = { g };
+    const s = c.createBufferSource(), g = c.createGain(), rb = A.buf && A.buf.get('./audio/amb_river.mp3'); g.gain.value = 0;
+    if (rb && rb.duration) { s.connect(g); s.start(0, loopIt(s, rb, 'amb_river')); } // vraie eau courante (0 A.D.)
+    else { if (A.load) A.load('./audio/amb_river.mp3'); s.buffer = A.noise; s.loop = true; s.start(); for (const [f, q, k] of [[1100, 0.5, 1], [3400, 0.8, 0.35], [420, 0.7, 0.5]]) { const b = c.createBiquadFilter(), bg = c.createGain(); b.type = 'bandpass'; b.frequency.value = f; b.Q.value = q; bg.gain.value = k; s.connect(b); b.connect(bg); bg.connect(g); } }
+    g.connect(A.amb); L.river = { g, s, file: !!(rb && rb.duration) };
   }
+  if (!near && !L.river.file && L.river.g.gain.value < 0.002 && A.buf && A.buf.get('./audio/amb_river.mp3')?.duration) { L.river.s.stop(); L.river = null; return 0; } // le fichier est arrivé : la prochaine approche le prendra
   const v = near ? 0.3 * (1 - L.rd / 7.5) * (wet ? 0.6 : 1) : 0;
   L.river.g.gain.setTargetAtTime(v, c.currentTime, 0.5);
   return v;

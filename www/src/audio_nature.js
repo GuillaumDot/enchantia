@@ -4,6 +4,7 @@
 // vrais — effraie qui crie, renarde, engoulevent, tronc qui grince, vent qui gémit — et, tout près, une brindille qui casse ou un
 // buisson qui bouge là où rôde vraiment une bête. Pluie : les oiseaux se taisent. Hiver : mésanges et pics seulement, pas d'insectes.
 import { synthKit } from './audio_synth.js';
+import { playReal } from './audio_files.js';
 import { spatialIn, SP } from './audio_space.js';
 import { getCell } from './grid.js';
 import { MATH_CAPS } from './data_world.js';
@@ -91,8 +92,8 @@ export function stepNature(A, s, px, py, dt) {
     S.next[i] = S.t + (0.5 + rnd()) * 60 / (rate * boost);
     const ok = src === 'beast' ? beastNear(s, px, py, dist[0], dist[1]) || cellNear(s.grid, px, py, dist[0], dist[1], 1) : cellNear(s.grid, px, py, dist[0], dist[1], src === 'tree' ? 2 : src === 'bush' ? 1 : 0);
     if (!ok) continue;
-    const y = src === 'sky' ? 14 : src === 'tree' ? 4 + rnd() * 3 : 0.4, K = synthKit(A, spatialIn(A, A.amb, S.pos.x, y, S.pos.z, vol * Math.min(6, (dist[0] + dist[1]) / 8)), 1); // un merle porte loin : niveau à la source selon sa distance d'écoute
-    NATURE_PLAY[key](K, A.ctx.currentTime + 0.05, rnd);
+    const y = src === 'sky' ? 14 : src === 'tree' ? 4 + rnd() * 3 : 0.4, dest = spatialIn(A, A.amb, S.pos.x, y, S.pos.z, vol * Math.min(6, (dist[0] + dist[1]) / 8)); // un merle porte loin : niveau à la source selon sa distance d'écoute
+    if (!playReal(A, 'nat_' + key, dest, 0.94 + rnd() * 0.12, 0.3)) NATURE_PLAY[key](synthKit(A, dest, 1), A.ctx.currentTime + 0.05, rnd); // vrai chant enregistré, sinon synthèse
     S.log.push(key); if (S.log.length > 12) S.log.shift();
     S.gap = when === NIGHT ? 3 + rnd() * 4 : 1.2 + rnd() * 1.5; // léger le jour, longs silences la nuit
     return key;

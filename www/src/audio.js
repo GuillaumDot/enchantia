@@ -20,6 +20,7 @@ import { windOf } from './climate.js';
 import { say as sayVoice } from './audio_voice.js';
 import { stepNature } from './audio_nature.js';
 import { feedActSounds, stepRattle } from './audio_acts.js';
+import { REAL, loadAll, loopIt } from './audio_files.js';
 
 const A = { ctx: null, master: null, amb: null, ambLp: null, sfx: null, ui: null, music: null, noise: null, voices: 0, buf: new Map(), last: new Map(), ambSrc: null, ambGain: null, zone: 0, zoneAmb: null, hb: 0, tick: 0 };
 const P = {};
@@ -61,9 +62,11 @@ function load(url) { // fichiers Grok (fallback silencieux -> synthèse)
 function voice(key, dest, x, y, z, vol = 1, fv = 0, pr = 1) { // variante 1..4 non répétée (ou imposée : fv), pitch ±8 % × pr, gain ±10 %
   const c = A.ctx; if (!c || c.state !== 'running' || A.voices > 18) return;
   const at = key.indexOf('@'); if (at > 0) { pr *= +key.slice(at + 1) || 1; key = key.slice(0, at); } // 'npc_f_pain@1.4' : hauteur imposée (enfant, petit d'une bête)
-  const syn = SYNTH[key]; // sons sans fichier : synthèse (audio_synth.js)
-  let v = fv || 1 + ((c.currentTime * 997) | 0) % 4; if (!fv && v === A.last.get(key)) v = (v % 4) + 1; A.last.set(key, v);
-  if (!syn && !SYN[key] && !A.buf.get(`./audio/${key}_${v}.mp3`)?.duration) { for (let k = 1; k <= 4; k++) load(`./audio/${key}_${k}.mp3`); return; } // famille Bloc 5 pas encore décodée : on charge, sans bip de repli
+  const nf = REAL[key], n = nf || 4; // vrais enregistrements (audio_files.js) : préférés à la synthèse dès qu'ils sont décodés
+  let v = fv ? ((fv - 1) % n) + 1 : 1 + ((c.currentTime * 997) | 0) % n; if (!fv && n > 1 && v === A.last.get(key)) v = (v % n) + 1; A.last.set(key, v);
+  const real = nf && A.buf.get(`./audio/${key}_${v}.mp3`)?.duration; if (nf && !real) loadAll(A, key, nf);
+  const syn = real ? null : SYNTH[key]; // sinon synthèse (audio_synth.js), le temps du décodage
+  if (!syn && !SYN[key] && !A.buf.get(`./audio/${key}_${v}.mp3`)?.duration) { if (!nf) for (let k = 1; k <= 4; k++) load(`./audio/${key}_${k}.mp3`); return; } // famille Bloc 5 pas encore décodée : on charge, sans bip de repli
   const rate = (1 + (((v * 37 + (c.currentTime * 131 | 0)) % 17) / 8 - 1) * 0.08) * pr, gain = vol * (1 + (((v * 53) % 21) / 10 - 1) * 0.1);
   const out = c.createGain(); out.gain.value = gain;
   if (x !== undefined) out.connect(spatialIn(A, dest, x, y, z)); // HRTF, distance, air, murs, vent, réverbération du lieu (audio_space.js)
@@ -110,7 +113,7 @@ function startAmbience() { // vent/pluie : bruit filtré en boucle sur le bus Am
   const c = A.ctx, s = c.createBufferSource(), f = c.createBiquadFilter(), g = c.createGain();
   s.buffer = A.noise; s.loop = true; f.type = 'lowpass'; f.frequency.value = 900; g.gain.value = 0.05;
   s.connect(f); f.connect(g); g.connect(A.amb); s.start(); A.ambSrc = s; A.ambGain = g;
-  load('./audio/amb_rain.mp3').then((b) => { if (!b) return; A.rainFile = true; const r = c.createBufferSource(); r.buffer = b; r.loop = true; r.connect(g); r.start(); A.ambSrc.stop(); A.ambSrc = r; });
+  load('./audio/amb_rain.mp3').then((b) => { if (!b) return; A.rainFile = true; const r = c.createBufferSource(); r.start(0, loopIt(r, b, 'amb_rain')); r.connect(g); A.ambSrc.stop(); A.ambSrc = r; }); // vraie pluie (0 A.D.), boucle sans couture
 }
 
 const ZONE_AMB = ['', 'amb_z1_village', 'amb_z2_marches', 'amb_z3_swamp', 'amb_z4_ruins', 'amb_z5_peaks'];

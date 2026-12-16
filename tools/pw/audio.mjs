@@ -46,14 +46,17 @@ window.ready = true;
 
 if (MODE === '--game') { // partie réelle : l'oreille du jeu, sans haut-parleur
   const { page, close, errors } = await openGame({ w: 844, h: 390 }), secs = +opt('--secs', 40) || 40;
+  await page.evaluate(() => { const f = window.fetch, L = (window.__aud = []); window.fetch = (u, o) => f(u, o).then((r) => { if (/\/audio\//.test(String(u))) L.push([String(u).replace(/^.*\/audio\//, ''), r.ok]); return r; }); }); // fichiers son demandés
   await page.mouse.click(420, 200); await page.evaluate(() => import('./src/audio.js').then((a) => a.unlock()));
-  const probe = () => page.evaluate(() => Promise.all(['audio_nature', 'music_combat', 'audio_space'].map((m) => import(`./src/${m}.js`))).then(([n, m, sp]) => ({ nature: n.stepNature.state.log.slice(), env: sp.SP.info.env, hrtf: sp.SP.hrtf, verb: !!sp.SP.verb, music: m.MUS.on, tier: m.MUS.tier, played: m.MUS.played, ear: [Math.round(sp.SP.lx / 2), Math.round(sp.SP.lz / 2)], trees: sp.SP.info.trees })));
+  const probe = () => page.evaluate(() => Promise.all(['audio_nature', 'music_combat', 'audio_space'].map((m) => import(`./src/${m}.js`))).then(([n, m, sp]) => ({ nature: n.stepNature.state.log.slice(), env: sp.SP.info.env, hrtf: sp.SP.hrtf, verb: !!sp.SP.verb, music: m.MUS.on, tier: m.MUS.tier, played: m.MUS.played, file: m.MUS.file ? m.MUS.file.tier : -1, ear: [Math.round(sp.SP.lx / 2), Math.round(sp.SP.lz / 2)], trees: sp.SP.info.trees })));
   const rows = [], at = String(opt('--at', '-10,92')).split(',').map(Number); await tp(page, at[0], at[1]); await sleep(3000); // forêt du monde des captures (openGame, graine 7)
   // sous swiftshader le pouls sonore tourne 4 fois moins vite : on n'attend pas le premier tirage de chaque voix
   for (const [label, h] of [['nuit', 23], ['jour', 9]]) { await hour(page, h, secs / 2); await sleep(1500); await page.evaluate(() => import('./src/audio_nature.js').then((n) => { const S = n.stepNature.state; S.log.length = 0; S.next.fill(0.001); S.gap = 0; })); await sleep(secs * 500); rows.push([label, await probe()]); }
   await run(page, "import('./src/combat.js').then((C) => import('./src/state.js').then((S) => { const p = S.getNpc(s, s.playerIdx, {}); for (let k = 0; k < 3; k++) S.dispatchIntent(s, { type: 'spawn', npc: { gridX: p.gridX + 2 + k, gridY: p.gridY + 1, faction: 2, level: 6, hp: 70, maxHp: 70, bitFlags: 4096 } }); C.enterCombat(s, s.playerIdx); }))");
   await sleep(12000); rows.push(['combat', await probe()]);
-  for (const [l, r] of rows) console.log(`${l.padEnd(7)} oreille ${r.ear} lieu ${String(r.env).padEnd(7)} (${r.trees} arbres) HRTF ${r.hrtf} salle ${r.verb} · nature : ${r.nature.join(' ') || '—'} · musique ${r.music ? 'palier ' + r.tier + ', ' + r.played + ' notes' : 'non'}`);
+  for (const [l, r] of rows) console.log(`${l.padEnd(7)} oreille ${r.ear} lieu ${String(r.env).padEnd(7)} (${r.trees} arbres) HRTF ${r.hrtf} salle ${r.verb} · nature : ${r.nature.join(' ') || '—'} · musique ${r.music ? 'palier ' + r.tier + (r.file >= 0 ? ', enregistrée' : ', ' + r.played + ' notes') : 'non'}`);
+  const got = await page.evaluate(() => window.__aud), fam = {}; for (const [u, ok] of got) { const k = u.replace(/(_\d+)?\.mp3$/, ''); fam[k] = (fam[k] || '') + (ok ? '+' : '!'); }
+  console.log(`fichiers son : ${got.length} demandés, ${got.filter((g) => !g[1]).length} absents · ` + Object.entries(fam).map(([k, v]) => k + (v.includes('!') ? '(absent)' : '')).join(' '));
   const bad = !rows[2][1].music || rows[0][1].music || rows[1][1].music;
   if (bad) console.log('ÉCHEC : la musique doit jouer en combat et seulement en combat');
   if (errors.length) console.error(errors.join('\n'));
