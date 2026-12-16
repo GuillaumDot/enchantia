@@ -8,7 +8,7 @@
 // recharge), --eval "js" (app, s, ctx connus), --zoom n (molette, + = dézoom), --night (minuit tenu). Erreurs de la page affichées.
 // Lieux graine 7 : Brumeval 58,50 ; Gué-du-Moulin 24,100 ; Port-aux-Saules 126,78 ; pont 92,48 ; colline -52,14 (map.mjs find).
 import fs from 'fs';
-import { openGame, tp, hour, run, shot, sleep } from './lib.mjs';
+import { openGame, tp, hour, run, shot, sleep, openEyes } from './lib.mjs';
 
 const argv = process.argv.slice(2), opt = (k, d) => { const i = argv.indexOf(k); return i >= 0 ? argv[i + 1] : d; };
 const [w, h] = opt('--size', '844x390').split('x').map(Number);
@@ -26,6 +26,7 @@ try {
     if (st.hour != null) await hour(g.page, st.hour, (st.wait || 0) + 60);
     if (st.zoom) for (let i = 0; i < Math.abs(st.zoom); i++) { await g.page.mouse.move(w / 2, h / 2); await g.page.mouse.wheel(0, st.zoom > 0 ? 400 : -400); await sleep(400); }
     if (st.wait) await sleep(st.wait * 1000);
+    await openEyes(g.page); // un sommeil pendant l'attente referme les yeux
     if (st.eval) console.log('eval :', JSON.stringify(await run(g.page, st.eval)));
     if (st.win) { await g.page.evaluate((k) => import('./src/ui_menus.js').then((m) => m.openWindow(window.__app, k)), st.win); await sleep(1500); }
     if (st.shot) console.log('capture : ' + await shot(g.page, st.shot));

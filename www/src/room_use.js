@@ -84,7 +84,7 @@ export function useRoom(s, idx, it, opt) {
   const r = roomById(it.rid), n = getNpc(s, idx, N); if (!r) return { ok: false, text: '' };
   roomChest.sync(s);
   if (it.sub === 'pick') return pickLock(s, idx, it.what, r.id); // serrure (locks.js) : la même règle pour tous
-  if (it.sub === 'door' && !isOpen(s, r.id) && doorLock(s, r, roomAt(n.gridX, n.gridY) === r)) return { ok: false, text: 'Fermé à clé pour la nuit.' };
+  if (it.sub === 'door' && !isOpen(s, r.id) && doorLock(s, r, roomAt(n.gridX, n.gridY) === r)) return { ok: false, text: doorLock.why(s, r) === 'away' ? 'Fermé à clé : il n\'y a personne.' : 'Fermé à clé pour la nuit.' };
   if (it.sub === 'door') { const open = !isOpen(s, r.id); setDoor(s, r.id, open, r.in[0], r.in[1]); return { ok: true, text: open ? `${r.name} : la porte s'ouvre.` : 'Porte refermée.' }; }
   if (s.combat) return { ok: false, text: 'Pas le moment !' };
   if (it.sub === 'chest') {

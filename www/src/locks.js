@@ -14,6 +14,7 @@ import { homeOf } from './household.js';
 import { lightAt, litOf } from './light.js';
 import { hearNoise } from './patrol.js';
 import { noteMethod, adaptOf, ADAPT } from './ward_adapt.js';
+import { hasKey, awayShut } from './keys.js';
 
 const FL = MATH_CAPS.FLAGS, N = {}, M = {};
 // Force des serrures (0 = pas de serrure) : porte et coffre, par type de pièce (interiors.js ROOM_FR).
@@ -37,22 +38,25 @@ export function mine(s, r) {
   const H = homeOf(s), S = soc(s);
   return !!r && ((H && H.h && roomAt(H.h[0], H.h[1]) === r) || (S.own && roomAt(S.own[0], S.own[1]) === r) || s.domains.some((d) => d.owner === s.playerIdx && d.room === r.id));
 }
-// Force de la serrure qui ferme la porte de r pour qui vient de dehors (inside : de dedans), 0 si elle s'ouvre.
-export function doorLock(s, r, inside = false) {
+// Force de la serrure qui ferme la porte de r pour who venu de dehors (inside : de dedans), 0 si elle s'ouvre. Fermée la nuit, et le jour
+// quand tout le foyer est sorti (keys.awayShut) ; qui a la clé (foyer, commis, double au sac) ouvre.
+export function doorLock(s, r, inside = false, who = s.playerIdx) {
   if (!r) return 0;
   const lvl = better(s, r.town, DOOR_LOCK[r.type] | 0);
-  if (!lvl || (inside && r.type !== 'prison') || lk(s).d[r.id] > s.tick || mine(s, r)) return 0;
-  return r.type === 'prison' || shut(s) ? lvl : 0;
+  if (!lvl || (inside && r.type !== 'prison') || lk(s).d[r.id] > s.tick || (who === s.playerIdx && mine(s, r)) || (r.type !== 'prison' && hasKey(s, who, 'door', r.id))) return 0;
+  return r.type === 'prison' || shut(s) || awayShut(s, r) ? lvl : 0;
 }
-// Force de la serrure du coffre de r, 0 s'il s'ouvre (chez soi, déjà crocheté, ou vidé).
-export function chestLock(s, r) {
+doorLock.why = (s, r) => (r && r.type === 'prison' ? 'jail' : shut(s) ? 'night' : 'away'); // pourquoi c'est fermé (bandeau)
+doorLock.stranger = (s, r) => !!r && !!(DOOR_LOCK[r.type] | 0) && (shut(s) || awayShut(s, r)); // fermée pour qui n'a pas la clé (effraction : intrude.js)
+// Force de la serrure du coffre de r, 0 s'il s'ouvre (chez soi, clé en poche, déjà crocheté, ou vidé).
+export function chestLock(s, r, who = s.playerIdx) {
   if (!r) return 0;
   const lvl = better(s, r.town, CHEST_LOCK[r.type] | 0);
-  if (!lvl || lk(s).c[r.id] > s.tick || mine(s, r) || (s.settings.rooms || []).includes(r.id)) return 0;
+  if (!lvl || lk(s).c[r.id] > s.tick || (who === s.playerIdx && mine(s, r)) || hasKey(s, who, 'chest', r.id) || (s.settings.rooms || []).includes(r.id)) return 0;
   return lvl;
 }
-export function gateLock(s, g) {
-  if (!g || g.cells.length > 2 || lk(s).g[g.id] > s.tick) return 0; // une herse ne se crochète pas : seulement les poternes
+export function gateLock(s, g, who = s.playerIdx) {
+  if (!g || g.cells.length > 2 || lk(s).g[g.id] > s.tick || hasKey(s, who, 'gate', g.id)) return 0; // une herse ne se crochète pas : seulement les poternes ; la clé du garde l'ouvre
   const t = SETTLEMENTS[g.town]; return better(s, g.town, GATE_LOCK[t && t.kind] || 2);
 }
 
@@ -88,7 +92,7 @@ function seen(s, i, x, y, town) {
 // Tente de crocheter : what 'door' | 'chest' (id = pièce) | 'gate' (id = porte des enceintes). -> { ok, text, picked, cry, clip }
 export function pickLock(s, i, what, id) {
   const L = lk(s), r = what === 'gate' ? null : roomById(id), g = what === 'gate' ? GATES[id - 1] : null;
-  const lvl = what === 'gate' ? gateLock(s, g) : what === 'chest' ? chestLock(s, r) : doorLock(s, r);
+  const lvl = what === 'gate' ? gateLock(s, g, i) : what === 'chest' ? chestLock(s, r, i) : doorLock(s, r, false, i);
   const x = g ? g.x : r ? (what === 'door' ? r.out[0] : r.x) : 0, y = g ? g.y : r ? (what === 'door' ? r.out[1] : r.y) : 0, town = g ? g.town : r ? r.town : -1;
   if (!lvl) return { ok: true, picked: true, text: 'Ce n\'est pas fermé.' };
   if (!hasPick(s, i)) return { ok: false, text: 'Fermé à clé. Il te faudrait un crochet (forgeron, arrière-boutique).' };
@@ -114,7 +118,7 @@ export function pickLock(s, i, what, id) {
 export function bumpLocked(s, r, i, x0, y0) {
   if (i !== s.playerIdx) return false;
   const lvl = doorLock(s, r, roomAt(x0, y0) === r); if (!lvl) return false;
-  const L = lk(s); if (!(L.msg > s.tick && L.mr === r.id)) { L.msg = s.tick + 30; L.mr = r.id; s.events.push({ t: 'lock', k: 'locked', what: 'door', id: r.id, idx: i, pick: hasPick(s, i), x: r.out[0], y: r.out[1], tick: s.tick }); }
+  const L = lk(s); if (!(L.msg > s.tick && L.mr === r.id)) { L.msg = s.tick + 30; L.mr = r.id; s.events.push({ t: 'lock', k: 'locked', what: 'door', id: r.id, idx: i, pick: hasPick(s, i), why: doorLock.why(s, r), x: r.out[0], y: r.out[1], tick: s.tick }); }
   return true;
 }
 bumpLocked.has = hasPick;
@@ -130,7 +134,7 @@ export function stepLocks(s) {
     if (Math.max(Math.abs(n.gridX - p.gridX), Math.abs(n.gridY - p.gridY)) > 2 || (hash2D(j, s.tick, s.seed ^ 0x51e) >>> 0) % 100 >= noise) continue;
     setNpc(s, j, { bitFlags: n.bitFlags & ~FL.ASLEEP }); const rt = s.rt && s.rt[j]; if (rt) rt.wk = s.tick + 300;
     s.events.push({ t: 'lock', k: 'woken', idx: j, by: i, x: n.gridX, y: n.gridY, tick: s.tick }); k++;
-    seen(s, i, p.gridX, p.gridY, r.town); noteMethod(s, r.town, 'night');
+    noteMethod(s, r.town, 'night'); // éveillé, il réagit selon son caractère (intrude.js)
   }
   return k;
 }

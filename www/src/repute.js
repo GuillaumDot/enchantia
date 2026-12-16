@@ -22,11 +22,12 @@ export const DEEDS = Object.freeze({
   theft: [-9, 1, 2, 20, -20, 1, -3, -6, 2], slay_stock: [-8, 3, 2, 25, -16, 1, -2, -2, 0], slay_civil: [-30, 22, 3, 120, -45, 1, -10, -6, 4],
   slay_guard: [-36, 28, 3, 160, -50, 1, -25, -6, 8], arson: [-28, 25, 3, 150, -40, 1, -8, -8, 3], sacrilege: [-25, 18, 3, 100, -35, 1, -6, -2, 1], jailbreak: [-6, 10, 3, 40, -10, 0, -8, 0, 6],
   disorder: [-4, 1, 1, 10, -5, 0, -1, -3, 0], // marché ou place mis sens dessus dessous (haul.js)
-  scale: [-3, 2, 1, 12, -6, 0, -3, 0, 2], prowl: [-2, 1, 1, 6, -5, 0, -1, -1, 1] // grimpe (climb_ai.js) : franchir une enceinte, rôder sur le toit d'autrui. Toujours ajouter en fin de table (index sauvegardés)
+  scale: [-3, 2, 1, 12, -6, 0, -3, 0, 2], prowl: [-2, 1, 1, 6, -5, 0, -1, -1, 1], // grimpe (climb_ai.js) : franchir une enceinte, rôder sur le toit d'autrui. Toujours ajouter en fin de table (index sauvegardés)
+  break_in: [-6, 2, 2, 15, -15, 1, -2, -2, 1], theft_grave: [-14, 3, 2, 60, -28, 1, -5, -8, 3], theft_crime: [-22, 8, 3, 150, -35, 1, -8, -10, 4], theft_death: [-30, 12, 4, 200, -40, 1, -10, -12, 5] // effraction (intrude.js) ; vol repris : délit grave, crime, peine de mort (theft_law.js)
 });
 const DEED_FR = { slay_beast: 'tuer la bête', slay_bandit: 'abattre un brigand', help: 'rendre service', brawl: 'te battre', assault: 'frapper un habitant', extort: 'rançonner un habitant',
   theft: 'voler', slay_stock: 'abattre une bête de ferme', slay_civil: 'tuer l\'un des leurs', slay_guard: 'tuer un garde', arson: 'mettre le feu', sacrilege: 'profaner le temple', jailbreak: 'fuir la geôle', disorder: 'mettre le désordre',
-  scale: 'franchir l\'enceinte', prowl: 'rôder sur un toit' };
+  scale: 'franchir l\'enceinte', prowl: 'rôder sur un toit', break_in: 'forcer une maison', theft_grave: 'voler encore', theft_crime: 'voler une fois de trop', theft_death: 'voler, encore et toujours' };
 const KEYS = Object.keys(DEEDS), LINK = new Set(), clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 for (const r of ROADS) { LINK.add(r.a + '|' + r.b); LINK.add(r.b + '|' + r.a); }
 export const PLACES = [...SETTLEMENTS.filter((t) => t.kind !== 'cross'), ...SITES.filter((t) => t.kind !== 'bandit')]; // lieux qui ont une opinion
@@ -85,6 +86,7 @@ const isGuard = (s, i) => { const e = s.ext[i] || {}; return ((e.cls ?? getNpc(s
 
 // Le lieu `tn` apprend l'acte : sa renommée et celle des factions changent, la justice l'inscrit (gravité, amende, prime), la rumeur part.
 export function known(s, kind, tn, value = 0, w = 1, sg = null) {
+  if (known.grade) kind = known.grade(s, kind, tn, w, sg); // vol repris : délit grave, crime, peine de mort (theft_law.js)
   const d = DEEDS[kind], S = soc(s); if (!d) return null;
   if (tn >= 0) addRepute(s, tn, d[0] * w, d[1] * w);
   if (w === 1) { addRepute(s, 'g', d[6], d[2] ? d[1] / 3 : 0); addRepute(s, 'm', d[7], 0); addRepute(s, 'o', d[8], d[1] / 2); }

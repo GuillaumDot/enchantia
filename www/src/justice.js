@@ -12,10 +12,11 @@ import { enterCombat } from './combat.js';
 import { provoke } from './relations.js';
 import { soc, known, addRepute, reputeOf, placeAt, placeById, placeName } from './repute.js';
 import { recognize } from './wanted.js';
+import { jailDays, hang } from './theft_law.js';
 export { stepManhunt } from './manhunt.js'; // la chasse à l'homme suit les signalements (manhunt.js)
 
 const FL = MATH_CAPS.FLAGS, N = {}, P = {}, G = {};
-export const LAW = Object.freeze({ see: 6, cool: 300, lose: 10, jail: [0, 1, 2, 6], forget: [0, 3, 10, 0], dig: 3, strong: 120, hunt: 60, posse: 2 });
+export const LAW = Object.freeze({ see: 6, cool: 300, lose: 10, jail: [0, 1, 2, 6, 1], forget: [0, 3, 10, 0, 0], dig: 3, strong: 120, hunt: 60, posse: 2 }); // gravité 4 : la corde (theft_law.js)
 const TOOL = /^(pickaxe|hatchet|axe_|knife|sickle)/;
 const ext = (s, i) => s.ext[i] || (s.ext[i] = { perks: [], traits: [], inv: {}, gear: { weapon: 'fists', armor: null }, spells: {}, points: 0 });
 const cheb = (a, x, y) => Math.max(Math.abs(a.gridX - x), Math.abs(a.gridY - y));
@@ -34,7 +35,7 @@ export function duesOf(s, tn) {
   const S = soc(s), L = S.law[tn]; if (!L || (!L[0] && !(L[3] >= s.day))) return null;
   const O = L[5] !== undefined ? S.law[L[5]] : null; if (L[5] !== undefined && !(O && O[0] >= 3)) { delete S.law[tn]; return null; } // recherché pour un autre lieu, réglé depuis
   const inv = s.playerIdx >= 0 ? ext(s, s.playerIdx).inv : {}, goods = Object.keys(S.hot).filter((k) => S.hot[k][1] === tn && inv[k] > 0);
-  return { lvl: L[0], fine: O ? O[1] : L[1], goods, sus: !!L[4], ban: L[3] >= s.day };
+  return { lvl: O ? Math.max(L[0], O[0]) : L[0], fine: O ? O[1] : L[1], goods, sus: !!L[4], ban: L[3] >= s.day };
 }
 // Gravité la plus haute que le héros traîne, tous lieux confondus (0 = rien).
 export function wantedLevel(s) { let m = 0; const L = soc(s).law; for (const k in L) m = Math.max(m, L[k][0]); return m; }
@@ -86,8 +87,9 @@ export function stepJustice(s, guards) {
 // Choix offerts pendant l'interpellation : [{ k, label, off }].
 export function arrestMenu(s) {
   const a = s.arrest; if (!a) return [];
-  const d = duesOf(s, a.tn) || { lvl: 0, fine: 0, goods: [] }, p = getNpc(s, s.playerIdx, P), out = [], days = LAW.jail[d.lvl], r = reputeOf(s, a.tn);
+  const d = duesOf(s, a.tn) || { lvl: 0, fine: 0, goods: [] }, p = getNpc(s, s.playerIdx, P), out = [], days = jailDays(s, d.lvl, LAW.jail), r = reputeOf(s, a.tn);
   if (d.sus && d.lvl <= 1 && !d.fine) out.push({ k: 'search', label: 'Se laisser fouiller' });
+  else if (d.lvl >= 4) out.push({ k: 'hang', label: 'Se rendre (une nuit en geôle, la corde à l\'aube)' }); // condamné : plus rien ne s'achète
   else if (d.lvl >= 3) out.push({ k: 'pay', label: `Payer le prix du sang (${d.fine * 2} c)`, off: p.copper < d.fine * 2 }, { k: 'jail', label: `Se rendre (${days} jours de geôle, bourse saisie)` });
   else {
     out.push({ k: 'pay', label: d.goods.length ? `Payer ${d.fine} c et rendre le butin` : `Payer l'amende (${d.fine} c)`, off: p.copper < d.fine });
@@ -99,7 +101,7 @@ export function arrestMenu(s) {
   return out;
 }
 arrestMenu.text = (s) => { const a = s.arrest; if (!a) return ''; const d = duesOf(s, a.tn) || {};
-  return d.sus && d.lvl <= 1 && !d.fine ? 'Halte. On a trouvé des choses louches par ici. Vide ton sac.' : a.lvl >= 3 ? 'Halte, assassin ! Ta tête est mise à prix. Rends-toi.' : a.lvl === 2 ? 'Halte, voleur ! Tu vas rendre ce que tu as pris.' : 'Halte. On ne veut pas de tapage ici.'; };
+  return d.sus && d.lvl <= 1 && !d.fine ? 'Halte. On a trouvé des choses louches par ici. Vide ton sac.' : a.lvl >= 4 ? 'Halte ! Tu es condamné à la corde. Au nom du roi, suis-moi.' : a.lvl >= 3 ? 'Halte, assassin ! Ta tête est mise à prix. Rends-toi.' : a.lvl === 2 ? 'Halte, voleur ! Tu vas rendre ce que tu as pris.' : 'Halte. On ne veut pas de tapage ici.'; };
 
 // Exécute le choix : { text, close, combat? }.
 export function arrestChoose(s, k) {
@@ -119,7 +121,8 @@ export function arrestChoose(s, k) {
   }
   if (k === 'leave') { L[0] = 0; L[1] = 0; L[3] = s.day + 1; const t = placeById(a.tn), ang = Math.atan2(p.gridY - t.y, p.gridX - t.x), c = freeNear(s, Math.round(t.x + Math.cos(ang) * (t.r + 12)), Math.round(t.y + Math.sin(ang) * (t.r + 12)));
     setNpc(s, s.playerIdx, { gridX: c[0], gridY: c[1] }); s.events.push({ t: 'expelled', town: a.tn, tick: s.tick }); return { text: `On te jette hors ${placeName.of(a.tn)}. Ne reviens pas avant demain.`, close: true }; }
-  if (k === 'jail') return jailPlayer(s, a.tn, LAW.jail[Math.max(1, d.lvl)]);
+  if (k === 'jail') return jailPlayer(s, a.tn, jailDays(s, Math.max(1, d.lvl), LAW.jail));
+  if (k === 'hang') { const q = jailPlayer(s, a.tn, 1); if (S.jail) S.jail.hang = 1; return { ...q, text: 'La porte claque. Une nuit, puis la corde.' }; }
   if (k === 'menace' && (reputeOf(s, a.tn).c >= 75 || p.level + 2 >= g.level)) { S.halt = s.tick + 3000; addRepute(s, a.tn, -1, 2); return { text: 'Il blêmit et recule. « Je… je n\'ai rien vu. »', close: true }; }
   L[0] = Math.max(L[0], 2); L[1] += 30; L[2] = s.day; provoke(s, a.by, true); enterCombat(s, s.playerIdx); // résister (ou menace ratée)
   return { text: k === 'menace' ? '« Tu ne me fais pas peur. Aux armes ! »' : '« Aux armes ! Il résiste ! »', close: true, combat: true };
@@ -158,7 +161,7 @@ function jailer(s, r, R) { for (let i = 0; i < s.npcCount; i++) { const n = getN
 export function jailMenu(s) {
   const j = soc(s).jail; if (!j) return [];
   const p = getNpc(s, s.playerIdx, P), left = Math.max(1, j.until - s.day);
-  return [{ k: 'serve', label: `Purger ta peine (${left} jour${left > 1 ? 's' : ''})` }, { k: 'wait', label: 'Attendre une heure' },
+  return [{ k: 'serve', label: j.hang ? 'Attendre l\'aube, et la corde' : `Purger ta peine (${left} jour${left > 1 ? 's' : ''})` }, { k: 'wait', label: 'Attendre une heure' },
     { k: 'dig', label: `Creuser sous le mur (${j.dig}/${LAW.dig}) — ${jailer(s, roomById(j.rid), 6) >= 0 ? 'on marche dans le couloir' : 'tout dort'}` }, { k: 'break', label: 'Briser le mur', off: p.bodyFitness < LAW.strong && p.level < 6 }];
 }
 
@@ -167,6 +170,7 @@ function leave(s, how) { // sortie de geôle : libéré (affaires rendues, dossi
   const c = how === 'free' ? freeNear(s, r.out[0], r.out[1]) : freeNear(s, r.x - r.d[0] * 2, r.y - r.d[1] * 2);
   setNpc(s, s.playerIdx, { gridX: c[0], gridY: c[1], bitFlags: p.bitFlags & ~FL.PRISON, fatigue: how === 'free' ? 0 : Math.min(255, p.fatigue + 40) });
   S.jail = null;
+  if (how === 'free' && j.hang) return hang.hero(s, j); // condamné : à l'aube, la corde (theft_law.js)
   if (how === 'free') {
     for (const k in j.st) { if (k[0] === '@') e.gear.weapon = k.slice(1); else e.inv[k] = (e.inv[k] | 0) + j.st[k]; }
     clear(s, j.tn, true); s.events.push({ t: 'released', town: j.tn, tick: s.tick });

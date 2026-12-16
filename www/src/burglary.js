@@ -15,6 +15,7 @@ import { ambient, lightAt } from './light.js';
 import { doorLock, pickLock, pickChance, mine } from './locks.js';
 import { roomChest } from './room_use.js';
 import { noteMethod } from './ward_adapt.js';
+import { npcCaught } from './theft_law.js';
 
 const FL = MATH_CAPS.FLAGS, N = {}, P = {}, NEAR = MATH_CAPS.NEAR_M / MATH_CAPS.CELL_M;
 // base : % par heure de nuit sans lune (presque rien sous la pleine lune) ; rest : jours entre deux coups d'un même repaire ;
@@ -75,8 +76,8 @@ function lurk(s, i, r, p) {
 function far(s, i, r) {
   const W = wardOf(s, r.town), h = hash2D(i, r.id, s.seed ^ s.day) >>> 0, dark = 1 - Math.min(1, lightAt(s, r.out[0], r.out[1]) * 2);
   const catchP = Math.min(THIEF.catchMax, wardStrength(s, r.town) * THIEF.guard + W.v) * (0.5 + 0.5 * (1 - dark));
-  if (h % 100 < catchP) { news(s, r, true, i); return 'caught'; }
-  const lvl = doorLock(s, r); if (lvl && ((h >>> 8) % 100) >= pickChance(s, i, lvl, r.out[0], r.out[1])) return 'foiled';
+  if (h % 100 < catchP) { news(s, r, true, i); npcCaught(s, i, r.town); return 'caught'; } // pris : même échelle que le héros (theft_law.js)
+  const lvl = doorLock(s, r, false, i); if (lvl && ((h >>> 8) % 100) >= pickChance(s, i, lvl, r.out[0], r.out[1])) return 'foiled';
   rob(s, i, r); news(s, r, false, i); return 'robbed';
 }
 

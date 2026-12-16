@@ -11,6 +11,7 @@ import { stepGates } from './gfx_gate.js';
 import { loadAsset } from './asset_manifest.js';
 import { cutLot } from './gfx_town.js';
 import { resolveSoundAsset } from './native_bridge.js';
+import { decorOf } from './decor.js';
 
 const P = {}, H = 2.7, R = 2.98, DW = 0.62, DH = 2.15; // hauteur des murs, demi-côté intérieur, demi-largeur et hauteur de la porte (m)
 const STONE = /temple|barracks|prison|bathhouse|smithy/, DIRT = /stable|shack|mill/;
@@ -44,18 +45,24 @@ function shell(r) { // sol + murs intérieurs (normales vers le centre) + lintea
 function close(ctx, A) {
   for (const o of A.objs) ctx.scene.remove(o);
   A.shell.children.forEach((m) => m.geometry.dispose());
-  A.cut.forEach(uncut);
+  A.cut.forEach(uncut); A.mats.forEach((m) => m.dispose());
   if (ctx.fireFx) ctx.fireFx.sp = ctx.fireFx.sp.filter((q) => !A.objs.includes(q.a));
   ctx.roomIn = 0;
 }
 
-function open(ctx, r) {
-  const y0 = (ctx.hmap ? ctx.hmap[((r.y & 63) << 6) | (r.x & 63)] : 0.1) || 0.1, A = { r, objs: [], cut: [], y0, t: 0, door: null, scan: 0, dead: false };
+function open(ctx, r, s) {
+  const y0 = (ctx.hmap ? ctx.hmap[((r.y & 63) << 6) | (r.x & 63)] : 0.1) || 0.1, A = { r, objs: [], cut: [], mats: [], hung: [], y0, t: 0, door: null, scan: 0, dead: false };
   A.shell = shell(r); A.shell.position.set(r.x * 2, y0, r.y * 2); A.shell.scale.y = 0.2; ctx.scene.add(A.shell); A.objs.push(A.shell);
   const add = (k, fn) => loadAsset(k).then((o) => { if (!o || A.dead) return; fn(o); o.traverse((m) => { if (m.isMesh) { m.castShadow = true; m.receiveShadow = true; } }); ctx.scene.add(o); A.objs.push(o); });
   for (const it of r.items) add(it.k, (o) => {
     o.position.set(it.x * 2, y0 + 0.05, it.y * 2); o.rotation.y = it.rot; o.scale.setScalar(it.sc);
     if (it.use === 'hearth' && ctx.fireFx) ctx.fireFx.sp.push({ a: o, an: it.k === 'campfire_01' ? [0, 0.3, 0, 0.6] : [0, 0.4, 0.22, 0.5] });
+  });
+  for (const d of decorOf(s, r)) add(d.k, (o) => { // ce que le foyer a choisi d'y mettre (decor.js) : armes au mur, autel, plantes, tonneaux, tapis teint…
+    o.position.set(d.x * 2, y0 + 0.05 + d.h, d.y * 2); o.rotation.set(0, d.rot, d.tilt); o.scale.setScalar(d.sc);
+    if (d.tint !== null) o.traverse((m) => { if (!m.isMesh) return; const m0 = m.material, m1 = m.material = m0.clone(); m1.onBeforeCompile = m0.onBeforeCompile; m1.customProgramCacheKey = m0.customProgramCacheKey; if (m1.color) m1.color.setHex(d.tint); A.mats.push(m1); });
+    if (d.wall) A.hung.push(o);
+    if (d.k === 'torch_wall' && ctx.fireFx) ctx.fireFx.sp.push(o.userData.fire = { a: o, an: [0, 0.62, 0.42, 0.22] });
   });
   add('prop_door_wood', (o) => { // battant : charnière sur le montant, s'ouvre vers l'extérieur
     const th = Math.atan2(r.d[0], r.d[1]), lx = (r.col | 0) * 2 - DW, cs = Math.cos(th), sn = Math.sin(th);
@@ -83,7 +90,7 @@ export function stepInteriorFx(app, dt) {
   const at = roomAt(p.gridX, p.gridY), o = at ? null : roomByOut(p.gridX, p.gridY), r = at && at.in ? at : o && isOpen(s, o.id) ? o : null;
   let A = I.A;
   if (A && A.r !== r) { A.dead = true; close(ctx, A); A = I.A = null; }
-  if (r && !A) { A = I.A = open(ctx, r); resolveSoundAsset('door_creak')(); }
+  if (r && !A) { A = I.A = open(ctx, r, s); resolveSoundAsset('door_creak')(); }
   if (!ctx.roomShow) ctx.roomShow = (x, y, u) => { // habitant rentré : visible s'il occupe un lit ou un siège de la pièce ouverte
     const a = app.rooms.A, f = a && furnAt(x, y), ok = !!f && f.room === a.r.id && (f.use === 'bed' || f.use === 'seat');
     u.lift = ok && f.use === 'bed' ? 0.5 : 0; if (ok && u.mv) u.mv.yaw = f.rot + Math.PI;
@@ -92,7 +99,11 @@ export function stepInteriorFx(app, dt) {
   stepGates(ctx, s, dt, p.gridX, p.gridY); // battants et herses (gfx_gate.js) ; portes et portails vivent dans la simulation (ward_watch.stepWard -> doors.stepDoors)
   if (!A) return null;
   A.t += dt; A.shell.scale.y = Math.min(1, 0.2 + A.t * 4); // les murs se lèvent en 0,2 s
-  if ((A.scan -= dt) <= 0) { A.scan = 0.3; cutaway(ctx, A); }
+  if ((A.scan -= dt) <= 0) {
+    A.scan = 0.3; cutaway(ctx, A);
+    const h = ctx.hmap ? ctx.hmap[((A.r.y & 63) << 6) | (A.r.x & 63)] : 0; if (h && Math.abs(h - A.y0) > 0.08) { A.dead = true; close(ctx, A); I.A = null; return A.r; } // le relief est arrivé après la pièce (chargement, téléport) : on la repose
+    for (const o of A.hung) { o.visible = Math.sin(o.rotation.y) * (ctx.camera.position.x - o.position.x) + Math.cos(o.rotation.y) * (ctx.camera.position.z - o.position.z) > 0; if (o.userData.fire) o.userData.fire.an[3] = o.visible ? 0.22 : 0; } // ce qui pend à un mur escamoté (face à la caméra) disparaît avec lui
+  }
   if (A.door) { const on = isOpen(s, A.r.id), t = A.door0 + (on ? -1.75 : 0); if (A.on !== undefined && A.on !== on) resolveSoundAsset('door_creak')(); A.on = on; A.door.rotation.y += (t - A.door.rotation.y) * Math.min(1, dt * 7); }
   return A.r;
 }

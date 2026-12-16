@@ -476,6 +476,17 @@ Object.assign(EXPORTS, {
   gfx_carry: 'GESTURE carryLook stepCarryGfx',
   carry_fx: 'UN_LINES uneaseLine stepCarryFx' });
 // <<< équipement porté
+// >>> maisons vivantes : listes ajoutées à part, pour ne pas heurter les lignes partagées (tools/addmod.mjs)
+CORE.push('keys', 'theft_law', 'intrude', 'home_links', 'homes', 'decor'); ALL.push('keys', 'theft_law', 'intrude', 'home_links', 'homes', 'home_fx', 'decor');
+Object.assign(EXPORTS, {
+  keys: 'KEYS PRIVATE keyOf keyRef holdersOf hasKey homeNow awayShut mayGoIn keysOn lendKey keyName',
+  theft_law: 'THEFT LADDER LADDER_FR theftStep gradeTheft jailDays cellNear hang npcCaught stepTheftLawDay ladderLine installTheftLaw',
+  intrude: 'INTRUDE HOW_FR reactionOf react stepIntrusion intrudeChoices believes intrudeChoose',
+  home_links: 'HLINKS linkHome loadHomeLinks ask',
+  homes: 'installHomes stepHomes stepHomesDay',
+  home_fx: 'feedHomeFx',
+  decor: 'DECOR householdOf tasteOf decorOf' });
+// <<< maisons vivantes
 const assert = (c, m) => { if (!c) throw new Error(m || 'assertion'); };
 async function test(name, fn) { try { await fn(); results.push([true, name]); } catch (e) { results.push([false, name, e && (e.stack || e.message) || String(e)]); } }
 const src = (m) => (globalThis.__readSrc ? globalThis.__readSrc(m) : fetch(SRC + m + '.js').then((r) => r.text()));
@@ -3516,7 +3527,7 @@ await test('Grimpe : l\'arbre cède sous le poids, le héros perché hors de por
   s.th = { [brig]: { st: 3, sus: 1, t: 0 } }; run(s, 300, () => getNpc(s, brig).gridX > X + 6);
   assert(getNpc(s, brig).gridX > X + 6, 'le brigand a franchi le mur derrière lui'); s.th = {};
   const w = spawn(s, { gridX: X + 12, gridY: Y, faction: 1, bitFlags: FL.CIVIL, ageLife: 3, level: 2, primaryDisc: 5 }); s.ext[w] = E({});
-  assert(Rp.DEEDS.scale && Rp.DEEDS.prowl && Object.keys(Rp.DEEDS).slice(-2).join() === 'scale,prowl', 'deux méfaits ajoutés en fin de table');
+  assert(Rp.DEEDS.scale && Rp.DEEDS.prowl && (Object.keys(Rp.DEEDS).join() + ',').includes('scale,prowl,'), 'deux méfaits ajoutés à la suite en fin de table');
   s.events.push({ t: 'climb_top', idx: p, x: X + 6, y: Y, k: 'pal', town: 2, room: 0, tick: s.tick }); M.state.drainSimEvents(s);
   assert(Rp.soc(s).cr.some((r) => r.k === 'scale' && r.w.includes(w)), 'le témoin court prévenir la garde');
   // le cœur : simTick fait vivre la grimpe, le vol et l'IA
@@ -5273,6 +5284,111 @@ await test('Équipement porté : sort préparé (cercle tracé d\'avance, libér
   assert(/stepCarrySim\(s, clk\)/.test(core) && !/wld|uns|rite\b/.test(sv.match(/KEEP[^\n]*/)?.[0] || ''), 'pas de sim branché, rien de transitoire sauvegardé');
 });
 // <<< tests équipement porté
+// >>> tests maisons vivantes
+await test('Maisons vivantes : une clé par membre du foyer (porte, coffre, poterne), maison fermée quand tous sont sortis, enfant sur le seuil, double confié, clés sur le mort', async () => {
+  const SC = await import(SRC + 'sim_core.js'), KY = await import(SRC + 'keys.js'), K = M.locks, I = M.interiors, OW = await import(SRC + 'owner.js'), IV = await import(SRC + 'inventory.js'), G = await import(SRC + 'ground.js');
+  for (const m of ['keys', 'theft_law', 'intrude', 'homes', 'decor', 'home_links']) assert(!/three|document\.|window\./.test(await src(m)), m + ' pur');
+  const s = createWorldState(7); M.collide.installCollide(s, M.grid.getCell); SC.populateWorld(s, { name: 'Passe-muraille' }); SC.installSim(s);
+  const p = s.playerIdx, e = s.ext[p], adult = (i) => (getNpc(s, i).ageLife & 7) >= 3;
+  const r = I.ROOMS.find((q) => KY.PRIVATE.test(q.type) && q.in && OW.residents(s, q.id).filter(adult).length >= 2 && !s.domains.some((d) => d.room === q.id));
+  const L = OW.residents(s, r.id), [a, b] = L.filter(adult), far = (i) => setNpc(s, i, { gridX: r.x + 40, gridY: r.y + 40, bitFlags: getNpc(s, i).bitFlags & ~FL.ASLEEP });
+  assert(KY.holdersOf(s, r.id).includes(a) && KY.hasKey(s, a, 'door', r.id) && KY.hasKey(s, a, 'chest', r.id) && !KY.hasKey(s, p, 'door', r.id), 'chaque grand du foyer a sa clé, pas le héros');
+  s.minute = 12 * 60; for (const i of L) far(i); setNpc(s, p, { gridX: r.out[0], gridY: r.out[1] });
+  assert(KY.awayShut(s, r) && K.doorLock(s, r) > 0 && K.doorLock.why(s, r) === 'away' && K.doorLock(s, r, false, a) === 0, 'en plein jour, tout le foyer dehors : fermé à clé, sauf pour eux');
+  setNpc(s, b, { gridX: r.x, gridY: r.y }); assert(!KY.awayShut(s, r) && K.doorLock(s, r) === 0 && !K.doorLock.stranger(s, r), 'quelqu\'un est là : la porte s\'ouvre');
+  far(b); const kid = spawn(s, { gridX: r.out[0], gridY: r.out[1], faction: 1, bitFlags: FL.CIVIL, ageLife: 1 }); s.ext[kid] = { house: [r.x, r.y], town: r.town };
+  assert(!KY.mayGoIn(s, kid, r) && !KY.hasKey(s, kid, 'door', r.id), 'le petit sans clé attend sur le seuil');
+  setNpc(s, b, { gridX: r.x, gridY: r.y }); assert(KY.mayGoIn(s, kid, r), 'un grand rentre : il peut entrer'); far(b);
+  // un double confié par qui aime le héros ; refusé par un inconnu
+  s.ext[b].affection = {}; assert(!KY.lendKey(s, b).ok, 'un inconnu ne confie pas sa clé');
+  s.ext[a].affection = { [p]: 70 }; const lent = KY.lendKey(s, a), key = KY.keyOf('door', r.id);
+  assert(lent.ok && e.inv[key] === 1 && e.kl.includes(r.id) && K.doorLock(s, r) === 0 && K.chestLock(s, r) === 0 && s.events.some((q) => q.t === 'key' && q.to === p), 'le double ouvre porte et coffre');
+  const info = IV.itemInfo(key); assert(info.icon === 'key' && /^Clé /.test(info.label) && info.label === KY.keyName(s, key), 'la clé au sac a un nom : ' + info.label);
+  assert(!KY.lendKey(s, a).ok, 'pas deux doubles'); delete e.inv[key]; e.kl = [];
+  // le mort porte ses clés ; le garde, celle de la poterne
+  assert(KY.keysOn(s, a)[key] === 1 && typeof G.stripCorpse.keys === 'function', 'les clés sont sur le mort (fouille)');
+  const gd = Array.from({ length: s.npcCount }, (_, i) => i).find((i) => s.ext[i] && s.ext[i].qt !== undefined && I.GATES.some((g) => g.town === s.ext[i].town && g.cells.length <= 2));
+  assert(gd !== undefined, 'un garde de poterne'); { const g = I.GATES.find((q) => q.town === s.ext[gd].town && q.cells.length <= 2); assert(KY.hasKey(s, gd, 'gate', g.id) && K.gateLock(s, g, gd) === 0 && KY.keysOn(s, gd)[KY.keyOf('gate', g.id)], 'le garde a la clé de la poterne'); }
+  setNpc(s, kid, { bitFlags: FL.DEAD });
+});
+await test('Maisons vivantes : effraction, chacun réagit selon son caractère (se défend, a peur, crédule, appelle la garde) ; invité ou non', async () => {
+  const SC = await import(SRC + 'sim_core.js'), KY = await import(SRC + 'keys.js'), X = await import(SRC + 'intrude.js'), HT = M.hero_traits, I = M.interiors, OW = await import(SRC + 'owner.js'), R = M.repute;
+  const s = createWorldState(7); M.collide.installCollide(s, M.grid.getCell); SC.populateWorld(s, { name: 'Passe-muraille' }); SC.installSim(s);
+  const p = s.playerIdx, tmp = (i, k) => { s.ext[i].tmp = HT.TEMPERS.findIndex((t) => t.k === k); s.ext[i].cls = 7; setNpc(s, i, { primaryDisc: 7 }); }, adult = (i) => (getNpc(s, i).ageLife & 7) >= 3;
+  const homes = I.ROOMS.filter((q) => KY.PRIVATE.test(q.type) && q.in && OW.residents(s, q.id).some(adult) && !s.domains.some((d) => d.room === q.id));
+  const al = [], ra = (...a) => al.push(a), sec = () => { s.tick += 10 - (s.tick % 10); return X.stepIntrusion(s, ra); };
+  // table des tempéraments ; l'enfant a peur ; on croit volontiers qui l'on aime
+  const j0 = OW.residents(s, homes[0].id).find(adult); const kOf = (k) => { tmp(j0, k); return X.reactionOf(s, j0); };
+  assert(kOf('hot') === 'fight' && kOf('wary') === 'fear' && kOf('dreamy') === 'gullible' && kOf('stoic') === 'guard', 'sanguin se défend, méfiant a peur, rêveur crédule, stoïque crie');
+  tmp(j0, 'stoic'); s.ext[j0].op = 80; assert(X.reactionOf(s, j0) === 'gullible', 'un ami croit ce qu\'on lui dit'); s.ext[j0].op = 0;
+  const kid = spawn(s, { gridX: 0, gridY: 0, faction: 1, bitFlags: FL.CIVIL, ageLife: 1 }); s.ext[kid] = {}; assert(X.reactionOf(s, kid) === 'fear', 'un enfant se cache');
+  // une maison vide en plein jour : le héros entre (crochet), l'habitant rentre et le trouve
+  const scene = (r, k) => {
+    const L = OW.residents(s, r.id), j = L.find(adult); for (const i of L) setNpc(s, i, { gridX: r.x + 40, gridY: r.y + 40 });
+    tmp(j, k); s.minute = 12 * 60; s.combat = null; s.intr = null; if (s.lk) s.lk.ix = null; setNpc(s, p, { gridX: r.x, gridY: r.y, bitFlags: getNpc(s, p).bitFlags & ~FL.COMBAT }); sec();
+    assert(s.lk.ix && s.lk.ix.rid === r.id && !s.lk.ix.guest, 'entré quand c\'était fermé : intrus');
+    const sp = I.roomSpots(r, 'bed')[0] || r.in; setNpc(s, j, { gridX: sp[0], gridY: sp[1], bitFlags: (getNpc(s, j).bitFlags | FL.ALIVE) & ~(FL.ASLEEP | FL.COMBAT) });
+    const cr0 = (s.soc.cr || []).length; s.events.length = 0; sec(); return { j, ev: s.events.find((q) => q.t === 'intrude' && q.idx === j), crimes: (s.soc.cr || []).length - cr0 };
+  };
+  let o = scene(homes[1], 'wary'); assert(o.ev && o.ev.k === 'fear' && o.crimes === 1 && s.wd.rally[o.j], 'il a peur : il s\'enfuit, l\'effraction est vue');
+  o = scene(homes[2], 'stoic'); assert(o.ev && o.ev.k === 'guard' && al.length && s.events.some((q) => q.t === 'lock' && q.k === 'cry' && q.idx === o.j), 'il crie, le guet est alerté');
+  assert(s.soc.cr.at(-1).k === 'break_in' && s.soc.cr.at(-1).t <= s.tick + X.INTRUDE.cry, 'la garde l\'apprend tout de suite');
+  o = scene(homes[3], 'hot'); assert(o.ev && o.ev.k === 'fight' && s.combat, 'il se défend : combat'); s.combat = null;
+  o = scene(homes[4], 'dreamy'); assert(o.ev && o.ev.k === 'gullible' && s.intr && s.intr.by === o.j && o.crimes === 0 && /chez moi/.test(X.intrudeChoices.greet(s, o.j)), 'le crédule demande ce qu\'on fait là');
+  const ch = X.intrudeChoices(s, o.j); assert(ch.length === 6 && ch.some((c) => c.k === 'x_sent'), 'six réponses');
+  let res = null; for (const k of ['x_lost', 'x_watch', 'x_lost']) { if (!s.intr) break; res = X.intrudeChoose(s, o.j, k, ra); }
+  assert(res && res.close, 'il finit par trancher');
+  if (res.ok) { s.tick += X.INTRUDE.leave + 20; s.events.length = 0; sec(); assert(s.events.some((q) => q.t === 'intrude' && q.idx === o.j && q.k === 'guard'), 'cru, mais on traîne : il appelle la garde'); }
+  else assert(s.combat || s.events.some((q) => q.t === 'intrude' && q.k !== 'gullible'), 'pas cru : il se fâche');
+  s.combat = null;
+  // pot-de-vin : l'économe se laisse acheter, le gourmand non
+  o = scene(homes[5], 'thrifty'); s.ext[o.j].op = 80; s.intr = null; s.lk.ix.seen = {}; sec(); setNpc(s, p, { copper: 50 }); setNpc(s, o.j, { copper: 30 });
+  assert(s.intr && s.intr.by === o.j, 'l\'ami crédule demande'); const q = X.intrudeChoose(s, o.j, 'x_coin', ra); assert(q.ok && getNpc(s, p).copper === 50 - X.INTRUDE.bribe, 'l\'économe empoche et n\'a rien vu');
+  // invité : entré quand quelqu'un était là, personne ne crie
+  const rg = homes[6], jg = OW.residents(s, rg.id).find(adult); s.intr = null; s.lk.ix = null; setNpc(s, jg, { gridX: rg.x, gridY: rg.y, bitFlags: getNpc(s, jg).bitFlags & ~FL.ASLEEP }); setNpc(s, p, { gridX: rg.x, gridY: rg.y });
+  s.events.length = 0; sec(); sec(); assert(s.lk.ix.guest && !s.events.some((q) => q.t === 'intrude'), 'porte ouverte, quelqu\'un à la maison : on est reçu');
+  setNpc(s, kid, { bitFlags: FL.DEAD }); assert(Object.keys(R.DEEDS).slice(-4).join() === 'break_in,theft_grave,theft_crime,theft_death', 'méfaits ajoutés en fin de table');
+});
+await test('Maisons vivantes : le vol repris monte l\'échelle (délit, délit grave, crime, corde) ; même loi pour les voleurs des repaires ; décor choisi par chaque foyer', async () => {
+  const SC = await import(SRC + 'sim_core.js'), TL = await import(SRC + 'theft_law.js'), J = M.justice, R = M.repute, I = M.interiors, OW = await import(SRC + 'owner.js'), DC = await import(SRC + 'decor.js'), HT = M.hero_traits, KY = await import(SRC + 'keys.js');
+  const s = createWorldState(7); M.collide.installCollide(s, M.grid.getCell); SC.populateWorld(s, { name: 'Passe-muraille' }); SC.installSim(s);
+  const p = s.playerIdx, tn = 0, steps = [];
+  for (let k = 0; k < 4; k++) { R.known(s, 'theft', tn, 5); steps.push(s.soc.law[tn][0]); }
+  assert(TL.theftStep(s) === 4 && steps.join() === '2,2,3,4' && s.events.filter((q) => q.t === 'sentence' && q.idx === p).map((q) => q.step).join() === '1,2,3,4', 'pris quatre fois : ' + steps.join());
+  assert(/corde/.test(TL.ladderLine(s)) && TL.jailDays(s, 2, J.LAW.jail) === TL.THEFT.jail[1], 'l\'échelle se lit ; un délit grave coûte plus de geôle');
+  const gd = Array.from({ length: s.npcCount }, (_, i) => i).find((i) => s.ext[i] && s.ext[i].town === tn && s.ext[i].qt !== undefined);
+  s.arrest = { by: gd, tn, lvl: 4, fine: 0, t: s.tick }; const menu = J.arrestMenu(s);
+  assert(menu.some((o) => o.k === 'hang') && !menu.some((o) => o.k === 'pay') && /corde/.test(J.arrestMenu.text(s)), 'condamné : plus rien ne s\'achète');
+  const q = J.arrestChoose(s, 'hang'); assert(q.jail && s.soc.jail && s.soc.jail.hang, 'une nuit en geôle');
+  const out = J.jailChoose(s, 'serve'); assert(!(getNpc(s, p).bitFlags & FL.ALIVE) && s.events.some((q) => q.t === 'death' && q.idx === p && q.why === 'gallows'), 'à l\'aube, la corde : ' + (out && out.text));
+  s.soc.fl = [2, s.day - TL.THEFT.fade]; TL.stepTheftLawDay(s); assert(s.soc.fl[0] === 1, 'un pas s\'oublie au bout d\'un mois');
+  // un voleur des repaires pris par le guet : amende, amende lourde, geôle, la corde
+  const th = spawn(s, { gridX: 10, gridY: 10, faction: 2, bitFlags: FL.HOSTILE, ageLife: 3, copper: 300 }); s.ext[th] = { town: tn };
+  const c0 = getNpc(s, th).copper; assert(TL.npcCaught(s, th, tn) === 1 && getNpc(s, th).copper === c0 - TL.THEFT.fine[0], 'délit : amende');
+  TL.npcCaught(s, th, tn); assert(TL.npcCaught(s, th, tn) === 3 && getNpc(s, th).bitFlags & FL.PRISON && s.ext[th].go, 'crime : la geôle');
+  s.day += TL.THEFT.npcJail; TL.stepTheftLawDay(s); assert(!(getNpc(s, th).bitFlags & FL.PRISON) && s.ext[th].jl === undefined, 'peine purgée, il sort');
+  assert(TL.npcCaught(s, th, tn) === 4 && !(getNpc(s, th).bitFlags & FL.ALIVE) && s.events.some((q) => q.t === 'hanged' && q.idx === th), 'repris encore : pendu');
+  assert(/npcCaught\(s, i, r\.town\)/.test(await src('burglary')), 'le guet qui prend un voleur le juge (burglary.far)');
+  // décor : lu dans ce que le foyer a, fait, aime et peut s'offrir ; rien dans les bâtiments publics
+  const adult = (i) => (getNpc(s, i).ageLife & 7) >= 3, homes = I.ROOMS.filter((r) => /^(house|cottage|farm)$/.test(r.type) && r.in && OW.residents(s, r.id).some(adult));
+  const all = homes.map((r) => DC.decorOf(s, r)), ks = new Set(all.flat().map((d) => d.k));
+  assert(all.filter((d) => d.length).length >= homes.length * 0.7 && ks.size >= 12, 'des maisons toutes différentes : ' + ks.size + ' sortes d\'objets');
+  assert(JSON.stringify(DC.decorOf(s, homes[0])) === JSON.stringify(DC.decorOf(s, homes[0])), 'le même foyer, le même décor');
+  assert(!DC.decorOf(s, I.ROOMS.find((r) => r.type === 'temple' && r.in)).length, 'le temple n\'est la maison de personne');
+  for (const [r, D] of homes.map((r, i) => [r, all[i]])) for (const d of D) {
+    const ax = (d.x - r.x) * r.d[0] + (d.y - r.y) * r.d[1], ay = (d.x - r.x) * r.d[1] - (d.y - r.y) * r.d[0];
+    assert(Math.abs(ax) <= 1.5 && Math.abs(ay) <= 1.5 && Number.isFinite(d.rot) && (d.wall || d.top || d.k === 'int_rug' || Math.hypot(d.x - r.in[0], d.y - r.in[1]) > 0.8), 'dans la pièce, la porte libre : ' + d.k);
+  }
+  const r = homes.find((q) => !q.items.some((it) => it.k === 'int_bookshelf')), L = OW.residents(s, r.id).filter(adult), j = L[0], ej = s.ext[j];
+  for (const i of L) { s.ext[i].tmp = HT.TEMPERS.findIndex((t) => t.k === 'pious'); setNpc(s, i, { copper: 40 }); }
+  ej.gear = { ...(ej.gear || {}), weapon: 'sword_iron' in M.data_gear.WEAPON_MATRIX ? 'sword_iron' : Object.keys(M.data_gear.WEAPON_MATRIX).find((k) => M.data_gear.WEAPON_MATRIX[k].base === 'sword') };
+  let D = DC.decorOf(s, r); assert(D.some((d) => d.k === 'shrine_z1') && D.some((d) => d.k === 'wpn_sword' && d.wall && /lame/.test(d.why)), 'le pieux a son autel, l\'épée est au mur : ' + D.map((d) => d.k).join(' '));
+  s.w.bg = { [r.town]: [s.day, r.id, 0] }; D = DC.decorOf(s, r); assert(D.some((d) => d.k === 'prop_barricade'), 'cambriolé : la porte barricadée');
+  for (const i of OW.residents(s, r.id)) setNpc(s, i, { copper: 0 }); delete s.w.bg; D = DC.decorOf(s, r);
+  assert(D.length <= (r.tier ? DC.DECOR.max : 3), 'le pauvre n\'a presque rien : ' + D.length);
+  assert(/decorOf\(s, r\)/.test(await src('gfx_interior')) && /installHomes\(s, raiseAlarm\)/.test(await src('sim_core')) && /feedHomeFx\(app, ev\)/.test(await src('main')), 'branchements : rendu, cœur, mise en scène');
+});
+// <<< tests maisons vivantes
 const ok = results.filter((r) => r[0]).length;
 const lines = results.map((r) => (r[0] ? '✅ ' : '❌ ') + r[1] + (r[2] ? '\n   ' + r[2] : ''));
 globalThis.__RESULTS__ = { ok, total: results.length, lines };

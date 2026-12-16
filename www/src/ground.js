@@ -124,6 +124,7 @@ export function stripCorpse(s, idx, title) {
   for (let i = s.items.length - 1; i >= 0; i--) if (s.items[i].owner === idx) forged.push(s.items.splice(i, 1)[0]);
   for (const k of SLOTS) { const g = e.gear && e.gear[k]; if (g && g !== 'fists' && !(items[g] > 0) && !forged.some((it) => it.key === g)) items[g] = 1; }
   if (n.copper > 0) items.copper = n.copper;
+  if (stripCorpse.keys) Object.assign(items, stripCorpse.keys(s, idx)); // ses clés (keys.keysOn) : maison, poterne
   e.inv = {}; e.gear = { weapon: 'fists', armor: null }; e.bare = 1; setNpc(s, idx, { copper: 0, carryGrams: 0 });
   return dropAt(s, n.gridX, n.gridY, items, { title, forged });
 }
