@@ -29,7 +29,9 @@ function rigPre(R, L) { // avant les retouches de pose : on défait les nôtres
 function reach(T, L, r, w) { // bras « r.hand » : la main va vers r.p (monde), dosé par w
   const s = r.hand === 'L' ? '_L' : '_R', U = T.b['UpperArm' + s], F = T.b['LowerArm' + s], H = T.b['Hand' + s]; if (!U || !F || !H) return;
   U.getWorldPosition(vS); F.getWorldPosition(vE); H.getWorldPosition(vH); vT.copy(r.p);
-  const l1 = vS.distanceTo(vE), l2 = vE.distanceTo(vH), d = clamp(vS.distanceTo(vT), Math.abs(l1 - l2) + 0.02, l1 + l2 - 0.01);
+  if (r.tip) H.localToWorld(vH.set(0, r.tip * 0.273, 0)); // r.tip : c'est le bout des doigts qui va sur la cible (la main fait 0,6 avant-bras le long de son os, où que le clip plie le poignet), le poignet reste en retrait : rien ne rentre dans ce qu'on touche
+  const l1 = vS.distanceTo(vE), l2 = vE.distanceTo(vH);
+  const d = clamp(vS.distanceTo(vT), Math.abs(l1 - l2) + 0.02, l1 + l2 - 0.01);
   vA.copy(vS).sub(vE).normalize(); vB.copy(vH).sub(vE).normalize();
   const cur = Math.acos(clamp(vA.dot(vB), -1, 1)), want = Math.acos(clamp((l1 * l1 + l2 * l2 - d * d) / (2 * l1 * l2), -1, 1));
   vN.crossVectors(vA, vB); if (vN.lengthSq() < 1e-6) vN.copy(X).applyQuaternion(L.root.getWorldQuaternion(qM)); vN.normalize();
@@ -40,17 +42,18 @@ function reach(T, L, r, w) { // bras « r.hand » : la main va vers r.p (monde),
 }
 
 // Une charge tenue à bras (u.hold, gfx_tote.js) : { l, r : où vont les mains, Vector3 du monde (ou [gauche, haut, devant] en m dans le
-// repère du buste), null : la main suit le clip ; w : 1 tenue, 0 lâchée ; k : dosage courant ; put(c, f, hand) : pose la charge
-// d'après le buste c, le devant f et la main droite hand (monde), et met à jour l et r avant que les bras s'y plient }.
+// repère du buste), null : la main suit le clip ; w : 1 tenue, 0 lâchée ; k : dosage courant (rate : sa vitesse, 7 par défaut) ; tip : longueur de la main (0,6 avant-bras) :
+// c'est alors le bout des doigts, et non le poignet, qui va sur la cible ; put(c, f, hand, mesh) : pose la
+// charge d'après le buste c, le devant f et la main droite hand (monde), et met à jour l et r avant que les bras s'y plient }.
 function hold(T, L, u, h, dt, mesh) {
-  h.k = (h.k || 0) + ((h.w || 0) - (h.k || 0)) * Math.min(1, dt * 7);
+  h.k = (h.k || 0) + ((h.w || 0) - (h.k || 0)) * Math.min(1, dt * (h.rate || 7));
   if (!h.w && h.k < 0.02) { u.hold = null; return; }
   const C = T.b.Chest; if (!C) return;
   L.root.updateWorldMatrix(true, true); C.getWorldPosition(vC); mesh.getWorldQuaternion(qM); vF.set(0, 0, 1).applyQuaternion(qM); vL.set(1, 0, 0).applyQuaternion(qM);
-  if (h.put && T.b.Hand_R) { T.b.Hand_R.getWorldPosition(vR); h.put(vC, vF, vR); }
+  if (h.put && T.b.Hand_R) { T.b.Hand_R.getWorldPosition(vR); h.put(vC, vF, vR, mesh); }
   for (const s of ['L', 'R']) {
     const q = s === 'L' ? h.l : h.r; if (!q || h.k < 0.01) continue;
-    const g = s === 'L' ? GL : GR;
+    const g = s === 'L' ? GL : GR; g.tip = h.tip || 0;
     if (q.isVector3) g.p.copy(q); else { g.p.copy(vC).addScaledVector(vL, q[0]).addScaledVector(vF, q[2]); g.p.y += q[1]; }
     reach(T, L, g, h.k);
   }

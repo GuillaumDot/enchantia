@@ -35,7 +35,7 @@ MODULES.push('ui_credits', 'credits_text'); // fusion 102-108
 MODULES.push('gate_rule', 'patrol', 'ward_adapt', 'gfx_gate', 'gfx_bridge', 'found', 'gfx_found'); // portes et rondes
 MODULES.push('arms', 'arsenal', 'garb', 'ui_icons_arms', 'arms_shape', 'gfx_arms', 'wear', 'groom', 'dress_fx'); // armes, armures et tenues
 MODULES.push('carry_links', 'carry', 'wield', 'odd_place', 'rite_ready', 'unease', 'carry_sim', 'gfx_carry_kit', 'gfx_carry_gear', 'gfx_carry', 'carry_fx'); // équipement porté
-MODULES.push('tote', 'grip_act', 'haul_tote', 'clips_tote', 'gfx_tote', 'ui_grip'); // porter à bras
+MODULES.push('tote', 'grip_act', 'haul_tote', 'clips_tote', 'gfx_tote', 'ui_grip', 'gfx_contact'); // porter à bras
 const ASSETS = ['./', './index.html', './ui.css', './manifest.json', './icon-192.png', './icon-512.png', './privacy.html', './credits.html', './vendor/three.module.min.js', './vendor/GLTFLoader.js', './vendor/SkeletonUtils.js', './ui_inv.css', './ui_win.css', './ui_fight.css',
   ...MODULES.map((m) => `./src/${m}.js`)];
 ASSETS.push('./ui_prog.css', ...['disciplines', 'weapon_life', 'forge_parts', 'mastery', 'physique', 'feats', 'masters', 'taming', 'squad_bonds', 'practice', 'forge_work', 'alchemy', 'circle', 'ui_disc', 'ui_forge', 'ui_alchemy', 'progress_fx'].map((m) => `./src/${m}.js`)); // progression, forge, domptage, escouade

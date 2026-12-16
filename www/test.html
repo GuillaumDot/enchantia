@@ -477,14 +477,15 @@ Object.assign(EXPORTS, {
   carry_fx: 'UN_LINES uneaseLine stepCarryFx' });
 // <<< équipement porté
 // >>> porter à bras : listes ajoutées à part, pour ne pas heurter les lignes partagées (tools/addmod.mjs)
-CORE.push('tote', 'grip_act', 'haul_tote', 'clips_tote'); ALL.push('tote', 'grip_act', 'haul_tote', 'clips_tote', 'gfx_tote', 'ui_grip');
+CORE.push('tote', 'grip_act', 'haul_tote', 'clips_tote'); ALL.push('tote', 'grip_act', 'haul_tote', 'clips_tote', 'gfx_tote', 'ui_grip', 'gfx_contact');
 Object.assign(EXPORTS, {
   tote: 'TOTE TOTE_FR toteOf armsGrams totes canLift liftObj putSpot putDown totePace stepTote',
   grip_act: 'findGrip useGrip endGrip',
   haul_tote: 'ARMS armsJob armsWork armsDrop',
   clips_tote: 'TOTE_CLIPS toteGrip',
   gfx_tote: 'stepToteGfx feedToteFx',
-  ui_grip: 'initGripUi stepGripUi' });
+  ui_grip: 'initGripUi stepGripUi',
+  gfx_contact: 'boxOf wallBack stepContactGfx feedContactFx' });
 // <<< porter à bras
 const assert = (c, m) => { if (!c) throw new Error(m || 'assertion'); };
 async function test(name, fn) { try { await fn(); results.push([true, name]); } catch (e) { results.push([false, name, e && (e.stack || e.message) || String(e)]); } }
@@ -5326,7 +5327,36 @@ await test('Porter à bras : les habitants rangent dans leurs bras ; bouton Acti
   at(b.x - 1, b.y); const gb = GA.findGrip(s, [1, 0]); assert(gb && gb.verb === 'grab' && gb.label === 'Saisir' && gb.why === 'heavy', 'trop lourd à porter : « Saisir » (pousser, tirer)');
   const ub = GA.useGrip(s, gb, [1, 0]); if (ub.ok) { assert(GA.findGrip(s, [1, 0]).verb === 'drop' && GA.endGrip(s, [1, 0]).ok && !Mv.grabbed(s, p), 'deux appuis : lâché'); } else assert(/force/.test(ub.text), 'trop lourd même pour le pousser : ' + ub.text);
   const im = await src('input_move'), gh = await src('gfx_heft'), core = await src('sim_core');
-  assert(/stepGripUi\(app, dt\)/.test(im) && /!arms && bumpPush/.test(im) && /totePace\(s, s\.playerIdx\)\.k/.test(im) && /stepToteGfx\(ctx, s, p, dt, H\)/.test(gh) && /feedToteFx\(app, ev, H\)/.test(gh) && /stepTote\(s\)/.test(core), 'branché : bouton, allure, pas de poussée en portant, rendu, simulation');
+  assert(/stepGripUi\(app, dt\)/.test(im) && /!tap && bumpPush/.test(im) && /totePace\(s, s\.playerIdx\)\.k/.test(im) && /stepToteGfx\(ctx, s, p, dt, H\)/.test(gh) && /feedToteFx\(app, ev, H\)/.test(gh) && /stepTote\(s\)/.test(core), 'branché : bouton, allure, rendu, simulation');
+});
+await test('Porter, pousser au contact : l\'habitant immobile pose sa charge (le héros la garde), la charge ne rentre pas dans le décor, on pousse les bras chargés (tote, haul_tote, gfx_contact)', async () => {
+  const SC = await import(SRC + 'sim_core.js'), Mv = M.movables, St = M.state, G = M.grid, TO = M.tote, GC = await import(SRC + 'gfx_contact.js'), { SETTLEMENTS } = await import(SRC + 'settlement.js');
+  const s = createWorldState(7); M.collide.installCollide(s, G.getCell); SC.populateWorld(s, { name: 'Aldric' }); SC.installSim(s);
+  const p = s.playerIdx, N = (i) => St.getNpc(s, i, {}), at = (i, x, y) => St.setNpc(s, i, { gridX: x, gridY: y }), all = []; for (const t of SETTLEMENTS) for (let i = 0; i < t.props.length; i++) { const q = Mv.objById(s, t.id * 1024 + i); if (q) all.push(q); }
+  const o = all.find((q) => q.k === 'prop_crate' && s.blocked(q.x, q.y) && [1, 2, 3].every((d) => !s.blocked(q.x - d, q.y))), X = o.hx, Y = o.hy; at(p, X - 1, Y);
+  const wb = GC.wallBack(s, p, [X * 2 - 0.8, Y * 2, X * 2 - 1.3, Y * 2], 1, 0, 0);
+  assert(Math.abs(wb - 0.24) < 1e-6 && Math.abs(GC.wallBack(s, p, [X * 2 - 1.04, Y * 2], 1, 0, 0.24) - wb) < 1e-6 && GC.wallBack(s, p, [X * 2 - 1.3, Y * 2], 1, 0, 0) === 0 && GC.wallBack(s, p, [X * 2 - 0.8, Y * 2], 1, 0, 0, [X, Y]) === 0, 'la charge dépasse de 20 cm dans la case pleine : il recule de 24 cm, pas devant ce qu\'il pousse : ' + wb);
+  const z = GC.boxOf({ tz: { w: 1, h: 1, d: 1, y0: 0 } }); assert(z.w === 1 && typeof GC.stepContactGfx === 'function' && typeof GC.feedContactFx === 'function', 'boîte d\'un objet');
+  let w = -1; for (let i = 0; i < s.npcCount && w < 0; i++) { const n = N(i); if (i === p || (n.bitFlags & (FL.ALIVE | FL.DEAD | FL.BEAST | FL.ASLEEP | FL.COMBAT)) !== FL.ALIVE) continue; const x0 = n.gridX, y0 = n.gridY; at(i, X - 1, Y); if (TO.canLift(s, i, o).ok) w = i; else at(i, x0, y0); }
+  Mv.grab(s, p, o); assert(w >= 0 && Mv.grabbed(s, p) && TO.liftObj(s, w, o).ok && !Mv.grabbed(s, p), 'un habitant assez fort la soulève : le héros qui la tirait ne la tient plus'); at(p, X - 9, Y); at(w, X - 3, Y); s.events.length = 0;
+  for (let k = 0; k < TO.TOTE.still; k++) { s.tick++; TO.stepTote(s); } assert(TO.toteOf(s, w), 'il la tient encore juste avant le délai');
+  at(w, X - 2, Y); for (let k = 0; k < TO.TOTE.still; k++) { s.tick++; TO.stepTote(s); } assert(TO.toteOf(s, w), 'un pas : le délai repart');
+  s.tick++; TO.stepTote(s); const ev = s.events.find((e) => e.t === 'obj_put' && e.idx === w);
+  assert(!TO.toteOf(s, w) && ev && ev.why === 'still' && ev.x === X - 1 && ev.y === Y && Mv.objAt(s, X - 1, Y), 'immobile ' + TO.TOTE.still + ' pas : il la pose devant lui : ' + JSON.stringify(ev));
+  const HT = M.haul_tote, j = { who: w, id: o.id, ov: {}, wait: 0, t: s.tick, lifted: 1 }; let ended = 0; const work = () => HT.armsWork(s, j, Mv.objById(s, o.id), N(w), () => { ended++; }, () => {}, () => {});
+  work(); assert(!TO.toteOf(s, w) && j.rest === s.tick, 'le rangeur qui a dû la poser souffle avant de la reprendre');
+  s.tick += HT.ARMS.wait; work(); assert(TO.toteOf(s, w) && j.lifted === 2 && !j.rest && !ended, 'puis il la reprend');
+  for (let k = 0; k < 2; k++) { TO.putDown(s, w, null, 'still'); work(); s.tick += HT.ARMS.wait; work(); }
+  assert(!TO.toteOf(s, w) && j.lifted === HT.ARMS.tries && ended === 1, 'posée ' + HT.ARMS.tries + ' fois en route : il renonce');
+  const j2 = { who: w, id: o.id, ov: {}, wait: 0, t: s.tick }, wk2 = () => HT.armsWork(s, j2, Mv.objById(s, o.id), N(w), () => { ended++; }, () => {}, () => {}); Mv.objById(s, o.id).rec.tk = s.tick; wk2();
+  assert(!TO.toteOf(s, w) && ended === 1, 'elle vient de bouger (on la tire encore) : il ne l\'arrache pas des mains'); s.tick += HT.ARMS.calm; wk2(); assert(TO.toteOf(s, w), 'arrêtée ' + HT.ARMS.calm + ' pas : il la prend'); TO.putDown(s, w, null, 'still');
+  at(w, X - 12, Y); at(p, X - 2, Y); assert(TO.liftObj(s, p, Mv.objById(s, o.id)).ok, 'le héros la prend');
+  for (let k = 0; k < TO.TOTE.still * 2; k++) { s.tick++; TO.stepTote(s); } assert(TO.toteOf(s, p) && TO.toteOf(s, p).id === o.id, 'le héros, lui, la garde tant qu\'il veut');
+  const b = all.find((q) => q.id !== o.id && s.blocked(q.x, q.y) && !s.blocked(q.x - 1, q.y) && !s.blocked(q.x + 1, q.y) && Mv.tryPush(s, p, q, 1, 0).ok); at(p, b.x - 1, b.y); TO.stepTote(s);
+  let r = null; for (let k = 0; k < 40 && !(r && r.st === 'moved'); k++) { s.tick++; r = Mv.bumpPush(s, p, 1, 0); }
+  assert(r && r.st === 'moved' && Mv.objById(s, b.id).x === b.x + 1 && TO.toteOf(s, p), 'les bras chargés, il pousse quand même ce qui cède : ' + (r && r.st));
+  const at_ = await src('anim_touch'), gt = await src('gfx_tote'), gh = await src('gfx_heft'), im = await src('input_move');
+  assert(HT.ARMS.take > 0 && HT.ARMS.take < TO.TOTE.still && /r\.tip/.test(at_) && /stepContactGfx\(ctx, s, p, dt, H, front\)/.test(gt) && /feedContactFx\(app, ev, H\)/.test(gt) && /t\.w > 0/.test(gh) && /t\.d \|\| SLIDE/.test(gh) && /so\.hx !== undefined/.test(im) && /function drive\(/.test(await src('gfx_contact')), 'branché : doigts sur la cible, contact, objet mené par celui qui le déplace, retard mesuré au contact');
 });
 // <<< tests porter à bras
 const ok = results.filter((r) => r[0]).length;

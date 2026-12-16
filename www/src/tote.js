@@ -5,7 +5,8 @@
 // lieu) tombe aux pieds. Héros et habitants suivent la même loi (haul_tote.js : un habitant rapporte dans ses bras ce qu'il soulève).
 // Les meubles bâtis (coffre, table, lit) se poussent ou se tirent, ils ne se portent pas.
 // État : la fiche movables de l'objet (s.w.mv) prend le drapeau MOVE.HELD et r[6] = qui le porte ; r[1], r[2] suivent ses pas.
-// Événements : obj_lift { id, k, idx, kg, x, y, fx, fy } ; obj_put { id, k, idx, x, y, home, why } (why '' posé, ou fight | sleep | dead | climb | leash).
+// Un habitant ne reste pas planté les bras chargés : immobile TOTE.still pas, il pose sa charge devant lui (le héros la garde).
+// Événements : obj_lift { id, k, idx, kg, x, y, fx, fy } ; obj_put { id, k, idx, x, y, home, why } (why '' posé, ou fight | sleep | dead | climb | leash | still).
 import { MATH_CAPS } from './data_world.js';
 import { getNpc, setNpc } from './state.js';
 import { getCell } from './grid.js';
@@ -19,8 +20,9 @@ import { aloft } from './climb.js';
 import { MOVE, objById, canRest, shift, kgOf, grabbed } from './movables.js';
 
 const FL = MATH_CAPS.FLAGS, N = {}, P = {}, GONE = FL.DEAD | FL.CARCASS;
-// light : sous ce poids on court encore les bras chargés ; slow : ralentissement à la limite de ses forces.
-export const TOTE = Object.freeze({ light: 8, slow: 0.3, edge: 1 });
+// light : sous ce poids on court encore les bras chargés ; slow : ralentissement à la limite de ses forces ; still : pas de simulation
+// (5 s) qu'un habitant passe sans bouger avant de poser ce qu'il porte.
+export const TOTE = Object.freeze({ light: 8, slow: 0.3, edge: 1, still: 50 });
 export const TOTE_FR = Object.freeze({ heavy: 'Trop lourd à soulever', load: 'Trop chargé : pose du poids d\'abord.', hands: 'Tes bras sont déjà pris.',
   built: 'Un meuble se pousse ou se tire, il ne se porte pas.', busy: 'Pas maintenant.', under: 'Recule d\'un pas : tu es dessus.', far: 'Trop loin.',
   held: 'Quelqu\'un le porte déjà.', none: 'Rien à porter ici.', blocked: 'Pas de place pour le poser ici.',
@@ -32,7 +34,7 @@ let PLACE = null; const placeOf = (id) => (PLACE || (PLACE = new Map([...SETTLEM
 // Carte porteur -> fiche des objets tenus ; refaite quand l'index des objets l'est (partie chargée) : une fiche tenue sort de la carte des cases.
 function held(s) {
   const X = shift.raw, I = X.index(s); if (I.tote && I.tote.src === I.src) return I.tote.by;
-  const by = new Map(); I.tote = { src: I.src, by };
+  const by = new Map(); I.tote = { src: I.src, by, still: new Map() }; // still : porteur -> [x, y, pas] depuis quand il n'a pas bougé
   for (const r of I.src) if (r[4] & MOVE.HELD) { const k = X.key(r[1], r[2]); if (I.at.get(k) === r) I.at.delete(k); if (by.has(r[6])) r[4] &= ~MOVE.HELD; else by.set(r[6], r); }
   return by;
 }
@@ -78,6 +80,7 @@ export function liftObj(s, idx, o) {
   const k = X.key(r[1], r[2]); if (I.at.get(k) === r) I.at.delete(k);
   X.free(s, r[1], r[2], r.pv);
   r[1] = n.gridX; r[2] = n.gridY; r[4] |= MOVE.HELD; r[6] = idx; r.tk = s.tick; held(s).set(idx, r);
+  if (I.grab && I.grab.id === o.id) I.grab = null; // plus personne ne le tire : il est dans des bras
   weigh(s, idx, c.kg); strain(s, idx, c.kg / Math.max(1, c.max));
   s.events.push({ t: 'obj_lift', id: o.id, k: o.k, idx, kg: c.kg, x: n.gridX, y: n.gridY, fx, fy, tick: s.tick });
   return c;
@@ -124,12 +127,14 @@ function tooFar(s, r, n) { // au bord de la laisse de son lieu (movables.MOVE.le
 // Chaque pas de simulation (sim_core) : l'objet suit son porteur ; il tombe s'il meurt, s'endort, se bat, grimpe ou s'éloigne trop.
 export function stepTote(s) {
   if (!anyHeld(s)) return 0;
-  let k = 0;
-  for (const [idx, r] of [...held(s)]) {
-    const n = getNpc(s, idx, N), f = n.bitFlags; k++;
-    const why = !(f & FL.ALIVE) || f & GONE ? 'dead' : f & FL.COMBAT ? 'fight' : f & FL.ASLEEP ? 'sleep' : aloft(s, idx) ? 'climb' : tooFar(s, r, n) ? 'leash' : '';
+  let k = 0; const by = held(s), still = shift.raw.index(s).tote.still;
+  for (const [idx, r] of [...by]) {
+    const n = getNpc(s, idx, N), f = n.bitFlags; let q = still.get(idx); k++;
+    if (!q || q[0] !== n.gridX || q[1] !== n.gridY) still.set(idx, (q = [n.gridX, n.gridY, s.tick, q ? n.gridX - q[0] : 0, q ? n.gridY - q[1] : 0])); // q[3], q[4] : son dernier pas (il pose devant lui)
+    const why = !(f & FL.ALIVE) || f & GONE ? 'dead' : f & FL.COMBAT ? 'fight' : f & FL.ASLEEP ? 'sleep' : aloft(s, idx) ? 'climb' : tooFar(s, r, n) ? 'leash' : idx !== s.playerIdx && s.tick - q[2] >= TOTE.still ? 'still' : '';
     r[1] = n.gridX; r[2] = n.gridY;
-    if (why && putDown(s, idx, null, why).ok) k--;
+    if (why && putDown(s, idx, why === 'still' ? [q[3], q[4]] : null, why).ok) k--;
   }
+  if (still.size > by.size) for (const i of [...still.keys()]) if (!by.has(i)) still.delete(i);
   return k;
 }
