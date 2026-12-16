@@ -24,7 +24,7 @@ import { footOf, footDiscs, cellShut } from './foot.js';
 const N = {}, OCC = 1 << 20, INT = 1 << 21, COV = 3 << 10, SIDX = 0xff000000, PLACES = [...SETTLEMENTS, ...SITES];
 const K = (x, y) => (((x & 0xffff) << 16) | (y & 0xffff)) >>> 0;
 const ACC = { tavern: 'prop_barrel', smithy: 'forge_anvil', prison: 'prop_barricade', mill: 'prop_cart', black_market: 'prop_crate_02' }; // town_solid / gfx_town
-export const MOVE = Object.freeze({ leash: 24, cap: 48, say: 8, HERO: 1, KEPT: 2, SEEN: 4, HELD: 8 }); // laisse : cases au-delà du rayon du lieu ; objets hors place au plus ; pas avant de dire que ça ne vient pas ; HELD : porté à bras (tote.js)
+export const MOVE = Object.freeze({ leash: 24, cap: 48, say: 8, HERO: 1, KEPT: 2, SEEN: 4, HELD: 8, GONE: 16 }); // laisse : cases au-delà du rayon du lieu ; objets hors place au plus ; pas avant de dire que ça ne vient pas ; HELD : porté à bras (tote.js) ; GONE : dans un sac (obj_use.js)
 const BY = new Map(), HOME = new Map(), CELLS = new Map(), PLACE = new Map(PLACES.map((t) => [t.id, t]));
 const sd = (s) => (s.grid ? s.grid.seed : s.seed) >>> 0, look = (s, id) => (id >= WILD.base ? wildById(sd(s), id) : BY.get(id)); // objets du dehors : wild_mv.js
 // Cases qu'il ferme chez lui (dehors : sa case FC.BLOCK, wild_mv.js) ; stays : la case reste-t-elle fermée sans ceux que gone(id) désigne ?
@@ -69,7 +69,7 @@ function index(s) { // index transitoire des objets hors place, refait après un
   for (let k = L.length - 1; k >= 0; k--) {
     const r = L[k], o = look(s, r[0]);
     if (!o || o.kc !== r[5]) { L.splice(k, 1); free(s, r[1], r[2]); continue; }
-    I.by.set(o.id, r); I.at.set(K(r[1], r[2]), r);
+    I.by.set(o.id, r); if (r[4] & MOVE.GONE) { r.pv = -1; continue; } I.at.set(K(r[1], r[2]), r); // dans un sac : nulle part au sol
     if (!(r[4] & MOVE.HELD) && !blk(s, o, r[1], r[2])) r.pv = -1; // sa case n'a pas été fermée : rien à rouvrir quand il repartira
   }
   return I;

@@ -160,6 +160,7 @@ export function stepNpcRoutines(s) {
     const talking = n.bitFlags & FL.CIVIL && Math.max(Math.abs(n.gridX - p.gridX), Math.abs(n.gridY - p.gridY)) <= 1 && act !== 'sleep' && act !== 'haul';
     if (talking) continue; // le joueur est à côté : on s'arrête pour lui parler (Gothic)
     if (sleep) continue;
+    if (e && e.on && stepNpcRoutines.seated && stepNpcRoutines.seated(s, i, act)) continue; // assis au repas ou à la veillée (obj_use.js)
     if (act === 'watch' && r.post && r.post.top && n.gridX === r.tx && n.gridY === r.ty && e && goUp(s, i, e.town, r.post)) continue; // au pied de la tour : on monte
     if ((s.tick + i * 5) % (ov ? ov.pace || 6 : SPEED[act] || 12) === 0 && stepPath(s, i, getNpc(s, i, N), r, p)) moved++;
   }
