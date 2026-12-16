@@ -14,6 +14,7 @@ import { CHAINS, placeOf, townNear, endText, questInfo, rewardText, targetName }
 import { payOut, handOver, takeIn } from './outfit.js';
 import { needOffer, needLive, questPay } from './world_quests.js';
 import { spectreBounty, spectreGone } from './ghost_hunt.js';
+import { whyOf } from './need_why.js'; import { useNeed, PERSONAL } from './need_use.js';
 
 const FL = MATH_CAPS.FLAGS, N = {}, P = {}, FAR = 30, NEAR = 16, TRAIL = 120, PREY = 140;
 export const MAX_QUESTS = 4;
@@ -49,10 +50,13 @@ export function questOffer(s, i) {
   if (!d && chain && done < chain.steps.length) { d = chain.steps[done]; ch = done + 1; }
   if (!d) return null;
   if (d.k === 'hunt' && !preyNear(s, d.key, n)) return null; // la chaîne attend que la menace existe
+  const why = whyOf(s, i, d); if (!why) return null; // ni froid, ni malade, ni manque : l'étape attend sa cause (need_why.js)
   const q = { giver: n.entityId, idx: i, role, key: d.key, n: d.n, reward: d.rw, done: false, day: s.day, kind: d.k, ch, have: 0 };
   if (d.it) q.it = { ...d.it };
+  if (d.use) q.use = d.use; if (why.tg !== undefined) q.tg = why.tg; if (why.say) q.say = why.say; if (why.gd) q.gd = why.gd; // ce qu'il en fera, pour qui
   if (d.k === 'spectre') Object.assign(q, { x: d.x, y: d.y, r: d.r, place: d.place, foe: d.foe, vic: d.vic });
-  if (d.k === 'visit' || d.k === 'deliver') { // premier lieu assez loin du commanditaire ; la prime suit la distance
+  if (why.gd) Object.assign(q, { key: why.pk, x: why.x, y: why.y, r: why.r, place: why.place, reward: d.rw + Math.floor(why.dist / 6) }); // le bourg qui en manque
+  else if (d.k === 'visit' || d.k === 'deliver') { // premier lieu assez loin du commanditaire ; la prime suit la distance
     let pl = null, dist = 0;
     for (const k of d.key) { const c = placeOf(k), dd = c ? Math.hypot(c.x - n.gridX, c.y - n.gridY) : 0; if (dd > FAR) { pl = c; dist = dd; q.key = k; break; } }
     if (!pl) return null;
@@ -75,6 +79,7 @@ function finish(s, q, i) { // paie (le vrai payeur : jamais plus que ce qu'il a)
   const last = q.ch && CHAINS[q.role] && q.ch >= CHAINS[q.role].steps.length, want = q.reward | 0, p = getNpc(s, s.playerIdx, P);
   if (q.w) { q.reward = questPay(s, q, i); setNpc(s, s.playerIdx, { copper: p.copper + q.reward }); } // besoin du monde : trésor du roi ou caisse du bourg, puis bourse du commanditaire (world_quests.js)
   else q.reward = payOut(s, i, want); // étape de métier : bourse du commanditaire, puis caisse de son bourg (outfit.js)
+  if (q.use) useNeed(s, q, i); // ce qu'on a rapporté sert : réparer, soigner, couvrir, livrer (need_use.js)
   const short = q.reward < want;
   q.done = true; q.end = s.day;
   const got = {};
@@ -94,7 +99,7 @@ export function turnInQuest(s, i) { // remise au commanditaire -> sa réplique
   const q = questOf(s, getNpc(s, i, N).entityId); if (!q) return '';
   const c = questCard(s, q);
   if (!c.ready) return kindOf(q) === 'fetch' || kindOf(q) === 'hunt' ? `Il m'en faut ${q.n}, tu en es à ${c.have}. ${c.hint}` : `Tu n'y es pas encore allé. ${q.place}, n'oublie pas.`;
-  if (kindOf(q) === 'fetch') { const inv = bag(s); let left = q.n; for (const k of Object.keys(inv)) if (left > 0 && match(k, q.key)) { const t = Math.min(left, inv[k] | 0); inv[k] -= t; left -= t; if (!/^ruin:/.test(q.w || '')) takeIn(s, i, k, t); } } // ce qu'on remet rejoint les réserves du bourg ; les planches du toit qui fuit, elles, y passent
+  if (kindOf(q) === 'fetch') { const inv = bag(s); let left = q.n; for (const k of Object.keys(inv)) if (left > 0 && match(k, q.key)) { const t = Math.min(left, inv[k] | 0); inv[k] -= t; left -= t; if (PERSONAL.has(q.use)) { const e = ext(s, i), g = e.inv || (e.inv = {}); g[k] = (g[k] | 0) + t; } else if (!/^ruin:/.test(q.w || '')) takeIn(s, i, k, t); } } // ce qu'on remet rejoint les réserves du bourg ; les planches du toit qui fuit, elles, y passent
   return finish(s, q, i);
 }
 

@@ -5,7 +5,7 @@
 // Un toit sans mur porteur à côté s'effondre. Les ouvrages de bois du joueur laissés loin de lui s'usent aux intempéries.
 // État sauvegardé : s.w.lots = { clé du lot: usure 0..130 }, s.w.deeds = { clé: jour d'achat }.
 import { MATH_CAPS } from './data_world.js';
-import { getNpc, setNpc } from './state.js';
+import { getNpc, setNpc, hash2D } from './state.js';
 import { getCell } from './grid.js';
 import { damageModule, placeModule } from './building.js';
 import { SETTLEMENTS } from './settlement.js';
@@ -13,7 +13,7 @@ import { worldOf, transientOf } from './climate.js';
 import { townOf, townPay } from './economy.js';
 
 const FL = MATH_CAPS.FLAGS, N = {}, ST = 64;
-export const ENTROPY = Object.freeze({ worn: 25, shabby: 60, ruin: 100, burnt: 130, idle: 2, mend: 3, plank: 20, deed: 320, far: 48 });
+export const ENTROPY = Object.freeze({ worn: 25, shabby: 60, ruin: 100, burnt: 130, idle: 2, mend: 3, plank: 20, deed: 320, far: 48, gust: 12 });
 export const WEAR_FR = Object.freeze(['en bon état', 'défraîchie', 'délabrée', 'en ruine']);
 export const lotKey = (l) => Math.round(l.x) * 4096 + Math.round(l.y);
 const LOTS = new Map(); // clé -> { T, l }
@@ -52,6 +52,8 @@ export function lotNear(s, x, y, r = 2) {
   const o = LOTS.get(best), w = wearOf(s, best), st = stageOf(w), people = homes(s).get(best) | 0;
   return { key: best, town: o.T.id, name: o.T.name, x: Math.round(o.l.x), y: Math.round(o.l.y), loc: o.l.loc || null, wear: w, stage: st, fr: WEAR_FR[st], owned: ownsLot(s, best), people, price: deedPrice(s, best) };
 }
+
+lotNear.of = (key) => LOTS.get(key) || null; // { T, l } du lot (porte : l.door), pour qui y va (need_use.js)
 
 // Prix de l'acte d'une maison vide : selon le rang du bourg et l'état des murs.
 export function deedPrice(s, key) {
@@ -98,7 +100,9 @@ export function stepEntropyDay(s) {
   for (const [key, o] of LOTS) {
     const w = wearOf(s, key), t = townOf(s, o.T.id), mine = D[key] && p && Math.abs(p.gridX - o.l.x) < ENTROPY.far && Math.abs(p.gridY - o.l.y) < ENTROPY.far;
     if (H.get(key) || mine || o.l.loc) { // habitée (ou atelier, échoppe) : on bouche les trous tant que le bourg a des planches
-      if (w > 0 && w < ENTROPY.ruin && (mine || (t && t.g[6] >= 0.5))) { if (!mine) t.g[6] = Math.round((t.g[6] - 0.5) * 10) / 10; addWear(s, key, -ENTROPY.mend); k++; }
+      const h = hash2D(key | 0, s.day, (s.seed | 0) ^ 0x570) >>> 0;
+      if (!mine && s.weather === 3 && h % 100 < ENTROPY.gust) { addWear(s, key, 20 + (h >>> 8) % 15); k++; continue; } // la tempête arrache des tuiles : l'habitant demandera des planches s'il n'en trouve pas (need_self.js)
+      if (w > 0 && w < ENTROPY.ruin && (mine || (t && t.g[6] >= 0.5))) { if (!mine) t.g[6] = Math.round((t.g[6] - 0.5) * 10) / 10; addWear(s, key, -(mine ? ENTROPY.mend : 2 * ENTROPY.mend)); k++; }
     } else if (w < ENTROPY.ruin && (w > 0 || lived.has(key) || D[key])) { addWear(s, key, ENTROPY.idle + (bad ? 1 : 0)); k++; } // seule une maison qu'on a quittée se dégrade (les maisons jamais ouvertes au jeu restent closes)
   }
   for (const st of s.structures) { // ouvrages du joueur

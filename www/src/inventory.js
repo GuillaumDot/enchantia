@@ -11,6 +11,7 @@ import { coinGrams } from './money.js';
 import { dropAt } from './ground.js';
 import { lightTorch } from './light.js'; import { coatWith } from './afflict.js';
 import { armOf, HELMS as HM } from './arms.js';
+import { kindle, makeTorch } from './deadwood.js';
 const BUILD_FR = { wall_wood: 'Mur en bois', wall_stone: 'Mur en pierre', door_wood: 'Porte', roof: 'Toit', bed: 'Lit', table: 'Table', chest: 'Coffre', forge_master: 'Grande forge', mill: 'Moulin à bras',
   chair: 'Chaise', bookshelf: 'Bibliothèque', cupboard: 'Armoire', rug: 'Tapis', candelabra: 'Candélabre', alchemy_table: 'Table d\'alchimie' };
 
@@ -23,7 +24,7 @@ const TWO_HANDS = { test: (b) => !!(armOf(b) || {}).two }, PROS_FR = { peg: 'Jam
 const H_FR = Object.fromEntries(Object.entries(HM).map(([k, h]) => [k, h.fr])); // noms : arms.js (armOf.label)
 const MISC_FR = { bread: 'Pain', stew: 'Ragoût', fish: 'Poisson', cheese: 'Fromage', porridge: 'Bouillie', pie: 'Tourte', roast: 'Rôti', jerky: 'Viande séchée',
   ale: 'Bière', wine: 'Vin', mead: 'Hydromel', bandage: 'Bandage', tourniquet: 'Garrot', arrow: 'Flèches', bolt: 'Carreaux', stone: 'Pierres', plank: 'Planches',
-  log: 'Bûches', meat: 'Viande crue', pelt: 'Fourrure', hide: 'Peau', leather: 'Cuir', wheat: 'Blé', wheat_seed: 'Semences de blé', campfire: 'Feu de camp', wool: 'Laine', flax: 'Lin',
+  log: 'Bûches', meat: 'Viande crue', pelt: 'Fourrure', hide: 'Peau', leather: 'Cuir', wheat: 'Blé', wheat_seed: 'Semences de blé', campfire: 'Feu de camp', twig: 'Brindilles', branch: 'Branches mortes', wool: 'Laine', flax: 'Lin',
   ore_iron: 'Minerai de fer', ore_coal: 'Charbon', ingot_iron: 'Lingot de fer', ingot_steel: 'Lingot d\'acier', ingot_bronze: 'Lingot de bronze', ingot_silver: 'Lingot d\'argent', ingot_starsteel: 'Lingot d\'astracier',
   stone_block: 'Pierre taillée', paper: 'Papier', charcoal: 'Fusain', feather: 'Plumes', herb: 'Herbes', berries: 'Baies', mushroom: 'Champignons', reed: 'Roseaux', honey: 'Miel', bones: 'Ossements', fat: 'Graisse', egg: 'Œufs', milk: 'Lait', salt: 'Sel', rot: 'Nourriture gâtée', turnip: 'Navets', cabbage: 'Choux' };
 const TOOL_FR = { hatchet: ['Hache de bûcheron', 'hatchet', 'Abattre les arbres'], pickaxe: ['Pioche', 'pickaxe', 'Casser roches et filons'], sickle: ['Serpe', 'sickle', 'Cueillir les buissons'], rod: ['Canne à pêche', 'rod', 'Pêcher'], lockpick: ['Crochets de serrurier', 'sickle', 'Crocheter portes, coffres et poternes'] };
@@ -52,6 +53,7 @@ export function itemInfo(key) { // { key, kind, slot, label, icon, grams, stats 
   if (PROS[key]) return { key, kind: 'care', label: MISC_FR[key] || PROS_FR[key], icon: matIcon(key), grams: key === 'peg' ? 900 : 1400, use: 'Ajuster', stats: { Remplace: key === 'peg' ? 'une jambe' : key === 'hook' ? 'une main' : 'bras ou jambe', Effet: key === 'peg' ? 'marche à 1 PA de plus' : key === 'hook' ? 'frappe et porte un bouclier' : 'comme avant' } };
   if (key === 'oil' || key === 'torch') return { key, kind: 'ammo', label: key === 'oil' ? 'Fiole d\'huile' : 'Torche', icon: matIcon(key), grams: 400, stats: { Combat: key === 'oil' ? 'se lance : on y glisse, elle s\'embrase' : 'se lance : met le feu à l\'huile et à l\'herbe sèche', ...(key === 'torch' ? { Nuit: 'éclaire 3 h ; on te voit de loin' } : {}) }, ...(key === 'torch' ? { use: 'Allumer / souffler' } : {}) };
   if (key === 'arrow' || key === 'bolt' || key === 'stone') return { key, kind: 'ammo', label: MISC_FR[key], icon: key, grams: 30, stats: {} };
+  if (key === 'twig' || key === 'branch') return { key, kind: 'material', label: MISC_FR[key], icon: 'log', grams: key === 'twig' ? 40 : 700, use: key === 'twig' ? 'Faire un feu' : 'Faire une torche', stats: key === 'twig' ? { Feu: '3 brindilles, 2 branches' } : { Torche: '1 branche, 1 brindille' } }; // bois mort (deadwood.js)
   return alchInfo(key) || { key, kind: 'material', label: MISC_FR[key] || cap(key), icon: matIcon(key), grams: 500, stats: {} }; // préparations et ingrédients d'alchimie : alchemy.js
 }
 
@@ -120,6 +122,7 @@ export function useItem(s, idx, key) { // vivres, boissons, soins, potions
   if (info.use === 'Poser') { const r = placeCampfire.any(s, idx, key); if (r.ok) carried(s, idx); return Object.assign(r, { key }); } // pose devant soi (camp.js)
   if (key.startsWith('prep_')) { const r = usePrep(s, idx, key); carried(s, idx); return r; } // les 480 préparations (alchemy.js)
   if (info.use === 'Enduire') { const r = coatWith(s, idx, key); if (r.ok) carried(s, idx); return r; } // venin ou somnifère sur la lame (afflict.js)
+  if (key === 'twig' || key === 'branch') { const r = key === 'twig' ? kindle(s, idx) : makeTorch(s, idx); if (r.ok) carried(s, idx); return Object.assign(r, { key }); } // feu de camp ou torche avec le bois mort du sac
   if (key === 'torch') return lightTorch(s, idx); // la nuit noire (light.js) : la torche ne s'use qu'en brûlant
   const n = getNpc(s, idx); if (!take(s, idx, key)) return { ok: false, reason: 'missing' };
   const c = COOKING_MATRIX[key], fx = key.startsWith('potion_') ? ALCHEMY_MATRIX[key.slice(7)].effect : null, patch = {};

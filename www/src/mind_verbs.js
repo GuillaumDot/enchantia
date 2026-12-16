@@ -18,10 +18,12 @@ import { capOf, preyOf, dares, willOf } from './mind_will.js';
 import { stallFor, npcBuy, npcSell, commission, npcHeal, npcLesson, npcAlms, masterFor } from './mind_trade.js';
 import { npcTake, npcTurnIn, npcHave, preyFor, giverOk, npcDrop } from './npc_quests.js';
 import { edible, GOAL } from './mind_goals.js';
+import { deadwoodAt } from './deadwood.js';
+import { useTarget, doUse } from './need_use.js';
 
 const FL = MATH_CAPS.FLAGS, N = {}, J = {};
-export const DUR = Object.freeze({ chop: 10, gather: 6, mine: 14, fish: 18, drink: 2, butcher: 8, buy: 4, sell: 4, order: 30, heal: 10, nurse: 12, learn: 60, pray: 30, eat: 4, alms: 2, beg: 6, take: 5, turn: 5, wait: 30 });
-const KIND = { chop: 'tree', gather: 'bush', mine: 'ore', fish: 'water', drink: 'water' };
+export const DUR = Object.freeze({ chop: 10, gather: 6, mine: 14, fish: 18, drink: 2, butcher: 8, buy: 4, sell: 4, order: 30, heal: 10, nurse: 12, learn: 60, pray: 30, eat: 4, alms: 2, beg: 6, take: 5, turn: 5, wait: 30, deadwood: 5, use: 30 });
+const KIND = { chop: 'tree', gather: 'bush', mine: 'ore', fish: 'water', drink: 'water', deadwood: 'tree' };
 const cheb = (n, x, y) => Math.max(Math.abs(n.gridX - x), Math.abs(n.gridY - y));
 const gesture = (s, i, kind, o, sub, x, y) => s.events.push({ t: 'npc_act', idx: i, kind, o, sub, x, y, tick: s.tick });
 
@@ -31,7 +33,7 @@ function findKind(s, x, y, k, r = 14, want = '') {
   return sparse(s, () => {
     for (let d = 1; d <= r; d++) for (let dy = -d; dy <= d; dy++) for (let dx = -d; dx <= d; dx++) {
       if (Math.max(Math.abs(dx), Math.abs(dy)) !== d) continue;
-      const kk = useEnv.kindAt(s, x + dx, y + dy); if ((kk === k && !(want && useEnv.gives && !useEnv.gives(s, x + dx, y + dy).includes(want))) || (k === 'ore' && kk === 'rock')) return [x + dx, y + dy];
+      const kk = useEnv.kindAt(s, x + dx, y + dy); if ((kk === k && (want === 'dead' ? !!deadwoodAt(s, x + dx, y + dy) : !(want && useEnv.gives && !useEnv.gives(s, x + dx, y + dy).includes(want)))) || (k === 'ore' && kk === 'rock')) return [x + dx, y + dy];
     }
     return null;
   });
@@ -121,6 +123,13 @@ export function runStep(s, i, m, st, now) {
     }
     case 'visit': { const q = m.q, g = reach(s, i, m, q.x, q.y, Math.max(1, (q.r | 0) - 1)); if (g <= 0) return g; q.have = 1; return 1; }
     case 'have': return m.q && npcHave(s, i, m.q) >= m.q.n ? 2 : 1; // 2 : objectif atteint, le plan saute à la remise
+    case 'use': { // ce qu'on lui a rapporté sert : il va réparer sa maison, bâtir son toit, soigner le voisin (need_use.js)
+      const u = e.nu, at = u && useTarget(s, i); if (!at) { if (u) delete e.nu; return u ? -1 : 1; }
+      const g = reach(s, i, m, at[0], at[1], 1); if (g <= 0) return g;
+      const care = u[0] === 'remedy' || u[0] === 'salve'; if (near && beat(m, now) && !care) gesture(s, i, 'env', 'mend', 'house', at[0], at[1]);
+      if (busy(m, now, care ? 12 : DUR.use)) return 0;
+      return doUse(s, i).ok ? 1 : -1;
+    }
     case 'wait': return busy(m, now, st.min || DUR.wait) ? 0 : 1;
   }
   return -1;
