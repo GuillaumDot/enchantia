@@ -133,6 +133,7 @@ export function chatOf(s, a, b, h = 0) {
   const m = mourning(s, a); if (m) opts.push([m, 'Je suis là, si tu as besoin.']);
   const st = standing(s, tn); if (st === 'honored') opts.push(['Tu as vu passer l\'étranger ? On lui doit beaucoup.', 'Pour une fois qu\'on nous aide.']);
   if (st === 'feared' || st === 'hated') opts.push(['L\'étranger est revenu.', 'Rentre les petits. Et ne le regarde pas.']);
+  if (chatOf.more) opts.push(...chatOf.more(s, a, b, h)); // un souvenir commun, le héros du pays (memo_tick.js)
   const C = chronicle(s), ev = C[(h >>> 2) % C.length], sa = storyOf(s, a);
   if (sa && sa.age - ev.ago >= 6) opts.push([`Tu te souviens de ${ev.fr} ?`, sa.age > 45 ? 'Comme si c\'était hier.' : 'J\'étais trop jeune. Mais mon père en parlait.']);
   const ph = seasonPhase(s); if (ph.k === 1 && ph.toWinter <= 6) opts.push([`L'hiver dans ${ph.toWinter} jours.`, 'Et le grenier qui n\'est pas plein…']);

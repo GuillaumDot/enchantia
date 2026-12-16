@@ -95,7 +95,7 @@ export function trainedOf(s, i, key) {
   const f = famOf(key === undefined ? weaponOf(s, i) : key);
   if (!FAM[f] || flags(s, i) & FL.BEAST) return 2;
   const b = base(s, i, f), e = s.ext[i], p = e && e.kn ? e.kn[f] : undefined;
-  return p === undefined ? b : Math.max(b, Math.min(byPts(p), capOf(s, i, f), trialDone(e, f) ? 4 : 3));
+  return Math.min(4, (p === undefined ? b : Math.max(b, Math.min(byPts(p), capOf(s, i, f), trialDone(e, f) ? 4 : 3))) + (trainedOf.gift ? trainedOf.gift(s, i, f) : 0)); // un prodige apprend un rang plus haut (prodigy.js)
 }
 // Rang du jour 0..4 de i avec l'objet key (clé ou famille ; sans clé : l'arme tenue) : le rang appris moins ce que le corps retire.
 export function rankOf(s, i, key) {

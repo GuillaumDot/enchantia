@@ -1,0 +1,37 @@
+[
+ {
+  "at": [
+   40,
+   52
+  ],
+  "hour": 17,
+  "wait": 20,
+  "eval": "Promise.all(['state','memo','ui_dialog','npc_look'].map((m) => import('./src/' + m + '.js'))).then(([ST, MM, UD, LK]) => { const me = s.playerIdx, p = ST.getNpc(s, me, {}); let best = -1, bd = 1e9; for (let i = 0; i < s.npcCount; i++) { const n = ST.getNpc(s, i, {}); if (i === me || !(n.bitFlags & 1) || n.bitFlags & 6400 || (n.ageLife & 7) < 3 || n.faction !== 1) continue; const r = LK.npcRole(n, s.ext[i]); if (!/farmer|smith|merchant|hunter|priest/.test(r)) continue; const d = Math.abs(n.gridX - p.gridX) + Math.abs(n.gridY - p.gridY); if (d < bd) { bd = d; best = i; } } window.__mi = best; ST.setNpc(s, me, { copper: 120 }); MM.remember(s, 'rob', me, best, { noWit: 1, d: s.day - 3, w: 6 }); return [best, bd, UD.openDialog(app, best)]; })",
+  "shot": "/mnt/project-files/rendu/memoire_question.png"
+ },
+ {
+  "wait": 2,
+  "eval": "(() => { const b = [...document.querySelectorAll('button')].find((x) => /rends ton dû/.test(x.textContent)); if (b) b.click(); return !!b; })()",
+  "shot": "/mnt/project-files/rendu/memoire_reponse.png"
+ },
+ {
+  "wait": 1,
+  "eval": "(() => { const b = [...document.querySelectorAll('button')].find((x) => /Au revoir/.test(x.textContent)); if (b) b.click(); return b ? b.textContent : null; })()"
+ },
+ {
+  "wait": 3,
+  "eval": "Promise.all(['state','memo','ui_dialog','kin_know','lore'].map((m) => import('./src/' + m + '.js'))).then(([ST, MM, UD, KK, LO]) => { const me = s.playerIdx, p = ST.getNpc(s, me, {}); let best = -1, bd = 1e9; for (let i = 0; i < s.npcCount; i++) { const n = ST.getNpc(s, i, {}); if (i === me || i === window.__mi || !(n.bitFlags & 1) || n.bitFlags & 6400 || (n.ageLife & 7) < 3 || n.faction !== 1 || !LO.loreFor(s, i, me, 1).length) continue; const d = Math.abs(n.gridX - p.gridX) + Math.abs(n.gridY - p.gridY); if (d < bd) { bd = d; best = i; } } for (let k = 0; k < 5; k++) MM.remember(s, 'slay', best, -1, { x0: 0, w: 3, noWit: 1 }); KK.learn(s, best, 2); return [best, bd, UD.openDialog(app, best)]; })"
+ },
+ {
+  "wait": 2,
+  "eval": "(() => { const b = [...document.querySelectorAll('button')].find((x) => /Autres/.test(x.textContent)); if (b) b.click(); return b ? b.textContent : null; })()"
+ },
+ {
+  "wait": 1,
+  "eval": "(() => { const b = [...document.querySelectorAll('button')].find((x) => /apprendre \\\\?/.test(x.textContent)); if (b) b.click(); return b ? b.textContent : null; })()"
+ },
+ {
+  "wait": 3,
+  "shot": "/mnt/project-files/rendu/memoire_savoir.png"
+ }
+]

@@ -33,6 +33,7 @@ export function hear(s, by, f, how = 'near') {
 function motive(s, i, n, M) {
   const r = npcRole(n, s.ext[i]), act = s.rt && s.rt[i] ? s.rt[i].act : '';
   const f = newsFacts(s, i).find((x) => x.lvl >= 2 && !M.told.has(x.id || x.line)); if (f) return { k: 'news', w: 3, f };
+  const q = stepMeet.ask && stepMeet.ask(s, i); if (q) return { k: 'ask', w: 2.5, f: { line: q.line } }; // une question qui presse : il vient la poser (asks.js, posé par memo_tick.js)
   if ((r === 'priest' || r === 'merchant') && talkNotice(s, i)) return { k: 'help', w: 2 };
   if (knows(s, i, s.playerIdx) || (act === 'work' && r !== 'merchant' && r !== 'beggar')) return null; // au travail, on regarde sans lâcher l'ouvrage
   return GO.has(traitsOf(s, i).temper.k) || /^(child|beggar|guard|merchant|priest)$/.test(r) ? { k: 'curious', w: 1 } : null; // le garde contrôle, le marchand racole, le prêtre accueille
@@ -76,7 +77,7 @@ function walk(s, M, p) {
   const said = { by: i, to: M.to, k: M.k, line: '' };
   if (M.to !== s.playerIdx) { said.line = sizeUp(s, i, M.to); M.q.push({ i, text: said.line, t: s.tick }, { i: M.to, text: strangerReply(s, M.to), t: s.tick + MEET.reply }); }
   else {
-    said.line = M.k === 'news' ? `Tu as entendu ? ${M.f.line}` : M.k === 'help' ? talkNotice(s, i) : sizeUp(s, i, M.to);
+    said.line = M.k === 'news' ? `Tu as entendu ? ${M.f.line}` : M.k === 'ask' ? M.f.line : M.k === 'help' ? talkNotice(s, i) : sizeUp(s, i, M.to);
     M.q.push({ i, text: said.line, t: s.tick });
     if (M.k === 'news') hear(s, i, M.f, 'told');
     if (s.events) s.events.push({ t: 'cine_focus', idx: i, k: 2 }); // le fil caméra cadre celui qui vient parler (jamais en combat ni sur un dialogue)

@@ -128,6 +128,7 @@ export function unmask(s, tn) {
 export function commit(s, kind, x, y, o = {}) {
   const d = DEEDS[kind]; if (!d) return { n: 0, town: -1, lvl: 0 };
   const S = soc(s), W = (o.wit || []).concat(witnesses(s, x, y, o.victim ?? -1)), here = o.town ?? placeAt(x, y);
+  if (commit.mem) commit.mem(s, kind, o, x, y, W); // la victime et les témoins s'en souviendront (memo_feed.js)
   for (const i of W) { addOpinion(s, i, d[4]); if (d[4] < 0) setNpc(s, i, { moral: getNpc(s, i, N).moral - 15 }); }
   const tn = here >= 0 ? here : W.length ? townOf(s, W[0]) : -1;
   if (!W.length) { if (d[5]) { S.ev.push([x, y, KEYS.indexOf(kind), tn, s.day, o.value | 0]); if (S.ev.length > 16) S.ev.shift(); } return { n: 0, town: tn, lvl: d[2] }; }

@@ -14,7 +14,7 @@ import { butcherCarcass } from './combat.js';
 import { parishOf } from './household.js';
 import { solidAt } from './collide.js';
 import { inBubble, farStep, freeNear, sparse } from './mind_go.js';
-import { capOf, preyOf, dares, willOf } from './mind_will.js';
+import { capOf, preyOf, dares, willOf, odds } from './mind_will.js';
 import { stallFor, npcBuy, npcSell, commission, npcHeal, npcLesson, npcAlms, masterFor } from './mind_trade.js';
 import { npcTake, npcTurnIn, npcHave, preyFor, giverOk, npcDrop } from './npc_quests.js';
 import { edible, GOAL } from './mind_goals.js';
@@ -51,7 +51,7 @@ const beat = (m, now) => !m.t || (m.t - now) % 3 === 0; // près du héros, le g
 
 // Un échange de coups entre le chasseur i et sa proie j. -> 1 proie abattue, -1 il rompt (ou tombe), 0 on continue.
 function duel(s, i, j, near) {
-  const c = capOf(s, i), p = preyOf(s, j), h = hash2D(i * 977 + j, s.tick, s.seed | 0) >>> 0, acc = 0.55 + Math.min(0.3, c.lvl * 0.02) + c.w.acc / 100;
+  const c = capOf(s, i), p = preyOf(s, j), h = hash2D(i * 977 + j, s.tick, s.seed | 0) >>> 0, acc = 0.55 + Math.min(0.3, c.lvl * 0.02) + c.w.acc / 100 + (odds.know ? odds.know(s, i, p.k) : 0);
   if (h % 100 < acc * 100 && strike(s, i, j, c.dmg)) return 1;
   if ((!p.flee || (h >>> 8) % 100 < 25) && (h >>> 16) % 100 < 60 && strike(s, j, i, p.dmg)) return -1;
   const me = getNpc(s, i, N); if (me.hp < me.maxHp * 0.3) return -1; // blessé : il rompt et rentre se soigner
