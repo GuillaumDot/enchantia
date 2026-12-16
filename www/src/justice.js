@@ -96,7 +96,7 @@ export function arrestMenu(s) {
     if (d.lvl === 1) out.push({ k: 'leave', label: 'Quitter le bourg jusqu\'à demain' });
     out.push({ k: 'jail', label: `Suivre le garde (${days} jour${days > 1 ? 's' : ''} de geôle)` });
   }
-  const br = arrestMenu.bribe ? arrestMenu.bribe(s, a) : 0; if (br) out.push({ k: 'bribe', label: `Glisser ${br} c dans sa main`, off: p.copper < br }); // garde corrompu (witness.bribeFor)
+  const br = d.lvl < 4 && arrestMenu.bribe ? arrestMenu.bribe(s, a) : 0; if (br) out.push({ k: 'bribe', label: `Glisser ${br} c dans sa main`, off: p.copper < br }); // garde corrompu (witness.bribeFor) ; un condamné à la corde ne s'achète pas
   if (r.c >= 50 || reputeOf(s, 'g').c >= 40) out.push({ k: 'menace', label: 'Tu sais qui je suis.' });
   out.push({ k: 'resist', label: 'Résister' });
   return out;
@@ -124,7 +124,7 @@ export function arrestChoose(s, k) {
     setNpc(s, s.playerIdx, { gridX: c[0], gridY: c[1] }); s.events.push({ t: 'expelled', town: a.tn, tick: s.tick }); return { text: `On te jette hors ${placeName.of(a.tn)}. Ne reviens pas avant demain.`, close: true }; }
   if (k === 'jail') return jailPlayer(s, a.tn, jailDays(s, Math.max(1, d.lvl), LAW.jail));
   if (k === 'hang') { const q = jailPlayer(s, a.tn, 1); if (S.jail) S.jail.hang = 1; return { ...q, text: 'La porte claque. Une nuit, puis la corde.' }; }
-  const br = k === 'bribe' && arrestMenu.bribe ? arrestMenu.bribe(s, a) : 0;
+  const br = k === 'bribe' && d.lvl < 4 && arrestMenu.bribe ? arrestMenu.bribe(s, a) : 0;
   if (br && p.copper >= br) { setNpc(s, s.playerIdx, { copper: p.copper - br }); setNpc(s, a.by, { copper: g.copper + br }); ext(s, a.by).hu = s.day; S.halt = s.tick + 3000; s.events.push({ t: 'bribed', by: a.by, c: br, tick: s.tick }); return { text: 'Il empoche les pièces et regarde ailleurs. « Circule. Je ne t\'ai pas vu. »', close: true }; }
   if (k === 'bribe') { L[1] += 10; return { text: 'Il repousse ta main. « Tu crois m\'acheter ? Dix cuivres de plus à l\'amende. »', close: true }; }
   if (k === 'menace' && (reputeOf(s, a.tn).c >= 75 || p.level + 2 >= g.level)) { S.halt = s.tick + 3000; addRepute(s, a.tn, -1, 2); return { text: 'Il blêmit et recule. « Je… je n\'ai rien vu. »', close: true }; }

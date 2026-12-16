@@ -126,7 +126,7 @@ function mount(mesh, S, c, drawn) {
   S.objs.length = 0;
   stray(L, 1); // armes d'avant (attachGear), passées aux mains du modèle riggé
   const th = u.look && u.look.tool ? (u.look.tool === 'lantern' ? 'L' : 'R') : '', pad = carryPad(u.look), O = layout(c, drawn, th, pad), sg = carrySig(c, drawn) + '|' + pad.k;
-  u.capeHold = pad.cape && O.chest.length ? 1 : 0; // la cape reste sous ce qui est sanglé au dos (human_anim.capeSway)
+  u.capeHold = pad.cape && O.chest.length ? 1 : 0; S.pad = pad; // la cape reste sous ce qui est sanglé au dos (human_anim.capeSway) ; la main qui dégaine vise la place sur l'habit (gfx_reach.aim)
   const add = (o, at) => { if (o && at) { at.add(o); S.objs.push(o); } };
   add(bake(O.chest, 'C|' + sg), A.chest); add(bake(O.hips, 'H|' + sg), A.hips);
   if (O.R) add(handMesh(O.R), L.sock.Socket_HandR); if (O.L) add(handMesh(O.L), L.sock.Socket_HandL);

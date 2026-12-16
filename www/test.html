@@ -5373,17 +5373,15 @@ await test('Dégainer et rengainer : chaque objet a son geste (bouclier du dos, 
   assert(dr({ sh: 'shield_wood', shAt: 'back' }) === 'draw_shield' && dr({ sh: 'shield_wood', shAt: 'back' }, 0) === 'sheathe_shield' && dr({ sh: 'buckler_iron', shAt: 'belt' }) === 'draw_buckler' && dr({}) === '' && dr({ w: 'sword', at: 'hip', sh: 'shield_wood', shAt: 'back', lit: 1 }) === 'draw', 'bouclier seul ; torche allumée : le bouclier reste au dos');
   assert(D.drawOf({ w: 'greatsword', at: 'back', two: true }, 1, () => false) === 'draw' && D.drawOf({ w: 'sword', at: 'hip', sh: 'x', shAt: 'back' }, 0, (n) => n === 'sheathe') === 'sheathe', 'rig sans le geste : celui de base');
   assert(dr({ w: 'crossbow', at: 'back', two: true }) === 'draw_back', 'l\'arbalète en bandoulière garde son geste');
-  // la main va à l'objet rangé, l'objet part de sa place (gfx_reach) : mêmes places que gfx_carry.layout
-  const RC = await import(SRC + 'gfx_reach.js'), T3 = await import('./vendor/three.module.min.js'), gcs = await src('gfx_carry'), lit = (x) => (x === Math.PI ? 'PI' : x === Math.PI / 2 ? 'PI / 2' : String(x));
-  for (const k in RC.STOW) { const o = RC.STOW[k], z = o[0] === 'chest' ? 'zb - ' + String(-o[3]) : String(o[3]); assert(gcs.includes([o[1], o[2]].map(lit).join(', ') + ', ' + z + ', ' + [o[4], o[5], o[6]].map(lit).join(', ')), 'place de rangement changée dans gfx_carry.layout : ' + k); }
-  assert(gcs.includes('BAGD = [' + RC.REACH.bag.join(', ') + ']') && gcs.includes('let zb = ' + RC.REACH.back + ' - D') && gcs.includes('zb -= ' + RC.REACH.over), 'profondeur du dos, des sacs, du bouclier');
+  // la main va à l'objet rangé, l'objet part de sa place (gfx_reach) : là où gfx_carry.layout le pose, sur tout habit (plus bas)
+  const RC = await import(SRC + 'gfx_reach.js'), T3 = await import('./vendor/three.module.min.js'), GC = M.gfx_carry || await import(SRC + 'gfx_carry.js'); // gfx_carry d'abord : gfx_grip pose son outillage (reachKit) à l'import, l'essai pose le sien après
   assert(RC.reachW(-1) === 0 && RC.reachW(0) === 1 && RC.reachW(RC.REACH.out) === 0 && RC.reachW(-0.2) < RC.reachW(-0.1) && RC.reachW(0.05) > RC.reachW(0.15) && RC.reachW(-0.1) > 0, 'la main arrive pour l\'instant de la saisie, puis repart');
   const so = RC.slotOf, S = RC.STOW; assert(so({ wk: 'sword_iron', w: 'sword', at: 'hip' }, 'R') === S.hip && so({ wk: 'crossbow_wood', w: 'crossbow', at: 'back' }, 'R') === null && so({ wk: '', at: '' }, 'R') === null && so({ sh: 'shield_wood', shAt: 'back' }, 'L') === S.shield
     && so({ sh: 'buckler_iron', shAt: 'belt', wk: 'sword_iron', w: 'sword' }, 'L') === S.buckler && so({ sh: 'shield_wood', shAt: 'back', two: true }, 'L') === null && so({ sh: 'shield_wood', shAt: 'back', lit: 1 }, 'L') === null && so(null, 'R') === null, 'ce que chaque main va chercher');
   const root = new T3.Object3D(), chest = new T3.Object3D(), hips = new T3.Object3D(), sR = new T3.Object3D(), sL = new T3.Object3D(), V = (x, y, z) => new T3.Vector3(x, y, z); chest.name = 'Chest'; hips.name = 'Hips';
   hips.position.set(0, 0.95, 0); chest.position.set(0, 0.4, 0); root.add(hips, sR, sL); hips.add(chest); sR.position.set(-0.4, 1, 0.2); root.rotation.y = 0.7; root.position.set(3, 0, -2); root.updateMatrixWorld(true);
   const calls = [], wraps = []; RC.reachKit({ ik: (B, L, hd, p, sock, w) => calls.push([hd, p.clone(), w]), placeWorld: (o, p, q) => { o.userData.p = p.clone(); o.userData.q = q.clone(); }, wrap: (B, hd, sock, ax) => wraps.push([hd, ax.clone()]) });
-  const mk = (c, name, t) => ({ u: { carryS: { c: Object.assign({ wk: '', w: '', at: '', sh: '', shAt: '', bag: 0, two: false, lit: 0 }, c) } }, R: { flow: { act: { D: { name, ev: [[0.3, /^draw/.test(name) ? 'draw' : 'sheathe']] }, t, rate: 1, w: 1, dirn: 1 } } }, L: { root, sock: { Socket_HandR: sR, Socket_HandL: sL } } });
+  const mk = (c, name, t, pad) => ({ u: { carryS: { pad, c: Object.assign({ wk: '', w: '', at: '', sh: '', shAt: '', bag: 0, two: false, lit: 0 }, c) } }, R: { flow: { act: { D: { name, ev: [[0.3, /^draw/.test(name) ? 'draw' : 'sheathe']] }, t, rate: 1, w: 1, dirn: 1 } } }, L: { root, sock: { Socket_HandR: sR, Socket_HandL: sL } } });
   const go = (k) => { calls.length = 0; return RC.reachStep(k.u, k.R, k.L, {}, 1 / 60); }, wq = (b, o) => b.getWorldQuaternion(new T3.Quaternion()).multiply(new T3.Quaternion().setFromEuler(new T3.Euler(o[4], o[5], o[6])));
   let k = mk({ wk: 'sword_iron', w: 'sword', at: 'hip' }, 'draw', 0.3);
   assert(go(k) === 1 && calls.length === 1 && calls[0][0] === 'R' && calls[0][2] === 1 && calls[0][1].distanceTo(hips.localToWorld(V(0.19, 0.13, 0.13))) < 1e-6, 'la main droite va à la poignée de l\'épée, à la hanche gauche');
@@ -5397,6 +5395,17 @@ await test('Dégainer et rengainer : chaque objet a son geste (bouclier du dos, 
   k = mk({ wk: 'greatsword_iron', w: 'greatsword', at: 'back', two: true, bag: 2 }, 'draw_great', 0.3); go(k); assert(calls[0][1].distanceTo(chest.localToWorld(V(-0.24, 0.36, -0.04 - 0.15 - 0.2))) < 1e-6, 'l\'espadon par-dessus le sac');
   k = mk({ sh: 'shield_wood', shAt: 'back' }, 'draw_shield', 0.3); assert(go(k) === 2 && calls[0][0] === 'L' && calls[0][1].distanceTo(chest.localToWorld(V(0.3, 0, -0.18))) < 1e-6, 'la main gauche prend le bouclier du dos par son bord');
   k = mk({ wk: 'sword_iron', w: 'sword', at: 'hip', sh: 'shield_wood', shAt: 'back' }, 'sheathe_sh', 0.25); assert(go(k) === 3 && calls.length === 2 && calls[0][2] > 0.5 && calls[0][2] < 1, 'arme et bouclier : les deux mains, déjà en route avant l\'instant');
+  // mêmes places que gfx_carry.layout, sur tout habit : la robe écarte le fourreau et le redresse, la cape, la cuirasse et le ventre reculent le dos (carryLook.pad, gardé dans carryS par mount)
+  const KIT = { hip: { wk: 'sword_iron', w: 'sword', at: 'hip', sheath: 1 }, small: { wk: 'dagger_iron', w: 'dagger', at: 'small', sheath: 1 }, belt: { wk: 'axe_iron', w: 'axe', at: 'belt' }, back: { wk: 'greatsword_iron', w: 'greatsword', at: 'back', two: true },
+    shoulder: { wk: 'spear_iron', w: 'spear', at: 'shoulder', two: true }, shield: { sh: 'shield_wood', shAt: 'back' }, buckler: { sh: 'buckler_iron', shAt: 'belt' } };
+  assert(Object.keys(KIT).join() === Object.keys(S).join(), 'un objet d\'essai par place de rangement');
+  let seen = 0; for (const [pn, look] of [['sans habit épais', null], ['robe', { over: 'robe' }], ['cape', { over: 'tunic', cloak: 1 }], ['robe et ventre', { over: 'robe', fat: 240 }], ['cuirasse', { armor: 3 }]]) for (const kk in S) for (const more of [{}, { bag: 1 }, { bag: 2 }, { bag: 3 }, { bag: 4 }, { sh: 'shield_wood', shAt: 'back' }]) {
+    const st = S[kk], hd = st[7]; if (hd === 'L' && more.sh) continue;
+    const pd = GC.carryLook.pad(look), c = Object.assign({ wk: '', w: '', at: '', sh: '', shAt: '', bag: 0, two: false, lit: 0, belt: [], long: [] }, more, KIT[kk]), it = GC.carryLook.layout(c, 0, '', pd)[st[0]].pop(), b = st[0] === 'chest' ? chest : hips;
+    const kx = mk(c, 'draw', 0.3, pd); go(kx); const call = calls.find((q) => q[0] === hd), r = kx.u.reachS[hd], at = b.localToWorld(V(it[1], it[2], it[3])), H = b.localToWorld(V(st[8], st[9], 0).applyEuler(new T3.Euler(it[4], it[5], it[6])).add(V(it[1], it[2], it[3])));
+    assert(call && r.P.distanceTo(at) < 1e-6 && r.Q.angleTo(wq(b, it)) < 1e-5 && call[1].distanceTo(H) < 1e-6, `${kk} (${pn}${more.bag ? ', sac ' + more.bag : more.sh ? ', bouclier au dos' : ''}) : la main va là où l'objet est rangé (écart ${call ? (r.P.distanceTo(at) * 100).toFixed(1) : '?'} cm, ${call ? (r.Q.angleTo(wq(b, it)) * 57.3).toFixed(0) : '?'}°)`); seen++;
+  }
+  assert(seen === 5 * (5 * 6 + 2 * 5), 'toutes les places, tous les habits (' + seen + ')');
   // lance du dos : au poing replié derrière l'épaule elle partirait pointe en arrière, à travers le buste — elle bascule vers l'avant
   const o2 = new T3.Object3D(); o2.quaternion.setFromEuler(new T3.Euler(-2.2, 0, 0)); sR.add(o2); o2.updateMatrixWorld(true);
   const fwd = V(0, 0, 1).applyQuaternion(root.getWorldQuaternion(new T3.Quaternion())), tip = () => V(0, 1, 0).applyQuaternion(o2.userData.q);
@@ -5414,7 +5423,7 @@ await test('Dégainer et rengainer : chaque objet a son geste (bouclier du dos, 
   assert(tip().dot(fwd) < -0.5 && tip().y > 0.2, 'la grande hache quitte le dos fer en arrière, par-dessus l\'épaule (' + tip().dot(fwd).toFixed(2) + ', ' + tip().y.toFixed(2) + ')');
   assert(go(mk({ wk: 'sword_iron', w: 'sword', at: 'hip' }, 'draw@l', 0.3)) === 0 && go(mk({ wk: 'sword_iron', w: 'sword', at: 'hip' }, 'stow_torch', 0.3)) === 0 && go(mk({ wk: 'bow_wood', w: 'bow', at: 'bowback' }, 'draw_bow', 0.3)) === 0, 'geste en miroir, torche, arc : le geste seul');
   const [gc, as, nf, hm, ge, gg, ff, uc, cm, cbd, gh, fr] = await Promise.all(['gfx_carry', 'anim_sim', 'night_fx', 'hit_mark', 'gest_events', 'gfx_grip', 'fight_fx', 'ui_combat', 'combat', 'combat_body', 'gfx_grip_heft', 'fx_router'].map(src));
-  assert(/drawOf\(c, on,/.test(gc) && /drawHold\(u, n\)/.test(gc) && /'hand\|torch'/.test(gc) && /heftRate\(u, n\)/.test(as) && /lampAt/.test(nf) && /u\.lampAt/.test(gh) && /stow_torch/.test(ge), 'chaque objet son geste, à la vitesse de son poids ; torche en main, lumière à sa tête');
+  assert(/drawOf\(c, on,/.test(gc) && /drawHold\(u, n\)/.test(gc) && /S\.pad = pad/.test(gc) && /aim\(r, c, L, S\.pad\)/.test(await src('gfx_reach')) && /'hand\|torch'/.test(gc) && /heftRate\(u, n\)/.test(as) && /lampAt/.test(nf) && /u\.lampAt/.test(gh) && /stow_torch/.test(ge), 'chaque objet son geste, à la vitesse de son poids ; torche en main, lumière à sa tête');
   assert(/lagOne\(/.test(gg) && /lagAxis\(/.test(gg) && /holdTorch\(/.test(gg) && /shieldDrop\(/.test(gg) && /kindOf\.both\(/.test(gg) && /reachStep\(u, R, L, B, dt\)/.test(gg) && /reachPose\(u, 'R', e1\.obj/.test(gg) && /reachPose\(u, 'L', e2\.obj/.test(gg) && /zoneAt/.test(ff) && /fightLate\.blow\(e\)/.test(fr) && /MATTER/.test(hm) && /spawnSparks/.test(hm), 'inertie, deux mains, torche, bouclier bas ; allonge par zone ; marque selon la matière');
   assert(/heftLine\(pv\)/.test(uc) && /res\.apHeft/.test(cm) && /blowMods\(s, actorIdx, t, w, res, part\)/.test(cm) && /CUT\.test\(w\.base, w, a, t, s\.tick\)/.test(cbd), 'aperçu, PA, zone du coup, trancher selon le coup');
 });
@@ -6386,6 +6395,12 @@ await test('Maisons vivantes : le vol repris monte l\'échelle (délit, délit g
   const gd = Array.from({ length: s.npcCount }, (_, i) => i).find((i) => s.ext[i] && s.ext[i].town === tn && s.ext[i].qt !== undefined);
   s.arrest = { by: gd, tn, lvl: 4, fine: 0, t: s.tick }; const menu = J.arrestMenu(s);
   assert(menu.some((o) => o.k === 'hang') && !menu.some((o) => o.k === 'pay') && /corde/.test(J.arrestMenu.text(s)), 'condamné : plus rien ne s\'achète');
+  // pas même le garde : celui qui se vend pour un vol (witness.bribeFor) ne vend pas un condamné à la corde
+  s.ext[gd].tmp = HT.TEMPERS.findIndex((t) => t.k === 'greedy'); setNpc(s, gd, { moral: 40 }); setNpc(s, p, { copper: 900 }); s.events.length = 0;
+  assert(J.arrestMenu.bribe(s, { ...s.arrest, lvl: 2 }) > 0 && J.arrestMenu.bribe(s, s.arrest) > 0, 'le garde est à vendre');
+  assert(!J.arrestMenu(s).some((o) => o.k === 'bribe'), 'condamné : le garde qui se vend ne propose plus de marché');
+  assert(!/empoche/.test(J.arrestChoose(s, 'bribe').text) && getNpc(s, p).copper === 900 && !s.events.some((e) => e.t === 'bribed'), 'condamné : les pièces glissées dans sa main ne l\'achètent pas');
+  s.soc.halt = 0; s.arrest = { by: gd, tn, lvl: 4, fine: 0, t: s.tick };
   const q = J.arrestChoose(s, 'hang'); assert(q.jail && s.soc.jail && s.soc.jail.hang, 'une nuit en geôle');
   const out = J.jailChoose(s, 'serve'); assert(!(getNpc(s, p).bitFlags & FL.ALIVE) && s.events.some((q) => q.t === 'death' && q.idx === p && q.why === 'gallows'), 'à l\'aube, la corde : ' + (out && out.text));
   s.soc.fl = [2, s.day - TL.THEFT.fade]; TL.stepTheftLawDay(s); assert(s.soc.fl[0] === 1, 'un pas s\'oublie au bout d\'un mois');

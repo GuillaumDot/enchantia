@@ -8,7 +8,8 @@
 //  - l'objet, une fois dans la main, part de la place exacte qu'il avait au fourreau et s'en dégage (position et orientation fondues) :
 //    la lame sort du fourreau, la hache remonte de la ceinture en glissant dans la main, le bouclier quitte le dos ; l'inverse en rangeant.
 // Une arme à deux mains est tenue d'une main le temps de la saisie ; le passage à deux mains est adouci (EASE).
-// STOW reprend les places de gfx_carry.layout (os, position, angles ; un test compare les deux). Zéro allocation par image.
+// STOW reprend les places de gfx_carry.layout sans habit épais (os, position, angles) ; aim() y ajoute l'épaisseur de la tenue. Un test
+// compare la saisie à ce que layout pose, place par place et habit par habit. Zéro allocation par image.
 import * as THREE from '../vendor/three.module.min.js';
 
 // emplacement -> [os, x, y, z, rx, ry, rz, main, ox, oy, site, cap] ; z des objets du dos : compté depuis le dos (sac, bouclier : voir aim) ;
@@ -22,7 +23,7 @@ export const STOW = Object.freeze({
   shoulder: ['chest', -0.1, -0.55, -0.02, 0, 0, -0.18, 'R', 0, 0.9, 0.5, 0.25], shield: ['chest', 0, 0, -0.03, 0, Math.PI, 0, 'L', -0.3, 0],
   buckler: ['hips', 0.22, -0.08, -0.12, 0, Math.PI / 2, 0, 'L', 0, 0]
 });
-export const REACH = Object.freeze({ in: 0.3, out: 0.22, ease: 0.18, catch: 0.3, back: -0.15, bag: [0, 0, 0.2, 0.34, 0.4], over: 0.06 }); // s de clip ; dos, sacs, arme par-dessus le bouclier (gfx_carry)
+export const REACH = Object.freeze({ in: 0.3, out: 0.22, ease: 0.18, catch: 0.3, back: -0.15, bag: [0, 0, 0.2, 0.34, 0.4], over: 0.06, lane: 0.215, robe: [0.07, -3.28] }); // s de clip ; dos, sacs, arme par-dessus le bouclier, couloir du bras, fourreau droit sur une robe (gfx_carry)
 const vA = new THREE.Vector3(), vB = new THREE.Vector3(), vC = new THREE.Vector3(), qA = new THREE.Quaternion(), qB = new THREE.Quaternion(), eA = new THREE.Euler();
 const sm = (x) => x * x * (3 - 2 * x), EV = (x) => x[1] === 'draw' || x[1] === 'sheathe';
 let KIT = null; // { ik, placeWorld, wrap } de gfx_grip.js
@@ -38,12 +39,16 @@ export function slotOf(c, hand) {
 // Poids de la saisie à l'instant x (s de clip, 0 = l'objet change de place) : monte avant, retombe après.
 export const reachW = (x) => { const k = x < 0 ? 1 + x / REACH.in : 1 - x / REACH.out; return k <= 0 ? 0 : sm(Math.min(1, k)); };
 
-// Place monde de l'objet rangé (rs.P, rs.Q) et du point que la main saisit (rs.H).
-function aim(rs, c, L) {
+// Place monde de l'objet rangé (rs.P, rs.Q) et du point que la main saisit (rs.H). pad : ce que l'habit ajoute (gfx_carry.carryPad, gardé
+// dans carryS par mount) — même règle que gfx_carry.layout (un test compare les deux sur chaque habit) : le dos recule de pad.b ; aux
+// hanches l'objet s'écarte de pad.h sans entrer dans le couloir du bras, et le fourreau de la hanche se redresse sur une robe.
+function aim(rs, c, L, pad) {
   const s = rs.slot, A = L.reachA || (L.reachA = { chest: L.root.getObjectByName('Chest'), hips: L.root.getObjectByName('Hips') }), b = A[s[0]]; if (!b) return false;
-  const z = s[0] === 'chest' ? s[3] + REACH.back - (REACH.bag[c.bag] || 0) - (s[7] === 'R' && c.sh && c.shAt !== 'belt' ? REACH.over : 0) : s[3];
-  qA.setFromEuler(eA.set(s[4], s[5], s[6])); b.updateWorldMatrix(true, false);
-  rs.P.set(s[1], s[2], z); rs.H.set(s[8], s[9], 0).applyQuaternion(qA).add(rs.P); b.localToWorld(rs.P); b.localToWorld(rs.H);
+  let x = s[1], z = s[3], rx = s[4]; const h = (pad && pad.h) || 0;
+  if (s[0] === 'chest') z += REACH.back - ((pad && pad.b) || 0) - (REACH.bag[c.bag] || 0) - (s[7] === 'R' && c.sh && c.shAt !== 'belt' ? REACH.over : 0);
+  else if (h) { const r = Math.hypot(x, z) || 1; x += (x / r) * h; z += (z / r) * h; const e = Math.abs(x) - REACH.lane; if (e > 0) { x = Math.sign(x) * REACH.lane; z += (z < 0 ? -1.5 : 1.5) * e; } if (s === STOW.hip && h >= REACH.robe[0]) rx = REACH.robe[1]; }
+  qA.setFromEuler(eA.set(rx, s[5], s[6])); b.updateWorldMatrix(true, false);
+  rs.P.set(x, s[2], z); rs.H.set(s[8], s[9], 0).applyQuaternion(qA).add(rs.P); b.localToWorld(rs.P); b.localToWorld(rs.H);
   b.getWorldQuaternion(rs.Q).multiply(qA); if (s[10] !== undefined) L.root.getWorldQuaternion(rs.A).multiply(qA.setFromEuler(eA.set(Math.PI / 2 - s[10], s[11], 0, 'YXZ'))); return true;
 }
 
@@ -58,7 +63,7 @@ export function reachStep(u, R, L, B, dt) {
     const hd = k ? 'L' : 'R', r = rs[hd], w0 = live ? reachW(x) * Math.min(1, e.w * 2) : 0; r.x = x;
     if (w0 > 0) r.slot = slotOf(c, hd);
     r.w = r.slot ? (w0 >= r.w ? w0 : Math.max(w0, r.w - dt * 7)) : 0; if (!(r.w > 0.005)) { r.w = 0; continue; }
-    const sock = L.sock['Socket_Hand' + hd]; if (!sock || !c || !aim(r, c, L)) { r.w = 0; continue; }
+    const sock = L.sock['Socket_Hand' + hd]; if (!sock || !c || !aim(r, c, L, S.pad)) { r.w = 0; continue; }
     KIT.ik(B, L, hd, vA.copy(r.H), sock, r.w); bits |= k + 1;
   }
   return bits;
