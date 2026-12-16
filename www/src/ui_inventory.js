@@ -5,7 +5,7 @@ import { getNpc } from './state.js';
 import { buildEntityMesh } from './anim3d.js';
 import { iconSvg } from './ui_icons.js';
 import { renderDoll, SLOT_FR } from './ui_inv_doll.js';
-import { bindDrag } from './ui_inv_drag.js';
+import { bindDrag } from './ui_inv_drag.js'; import { bagMap } from './bag_map.js'; import { getPhysique } from './ecology.js';
 import { openReader, openWriter } from './ui_read.js';
 import { ITEM_SLOTS, itemInfo, itemRarity, compareItem, listInventory, equipItem, unequipSlot, useItem, dropItem, grantStarterKit, setBelt } from './inventory.js';
 import { originOf, originText, ownerText } from './origin.js'; import { ownerOf } from './owner.js';
@@ -15,7 +15,7 @@ const FILTERS = [['all', 'Tout', 'material'], ['weapon', 'Armes', 'sword'], ['ar
 const KIND_FR = { weapon: 'Arme', armor: 'Armure', care: 'Soin', food: 'Vivres', ammo: 'Munitions', material: 'Matériau', tool: 'Outil' };
 const view = { sel: null, filter: 'all', armed: null, msg: '', ok: true };
 const match = (r, f) => f === 'all' || r.kind === f || (f === 'misc' && (r.kind === 'ammo' || r.kind === 'material' || r.kind === 'tool'));
-const BAG_COLS = 30; // cases affichées au minimum (vides comprises) : l'œil lit « sac » et non « liste »
+const FREE_MAX = 90; // cases libres dessinées au plus (une case = un kilo, bag_map.js)
 
 export function refreshPlayerMesh(app) { // nouveau mesh à la même place : look recalculé depuis ext.gear
   const s = app.state, ctx = app.ctx; if (!ctx || !ctx.entityMeshes || s.playerIdx < 0) return null;
@@ -68,8 +68,9 @@ function accept(key, from, to) {
   return k === 'bag' && from !== 'bag';
 }
 
-function cell(grid, r, s, idx) {
-  const rar = itemRarity(r), c = h('button', 'inv-cell' + (r.equipped ? ' eq' : '') + (view.sel === r.key ? ' sel' : ''), grid);
+function cell(grid, r, s, idx, t) { // t = bloc de la carte du sac : la case grandit avec le poids de la pile
+  const rar = itemRarity(r), c = h('button', 'inv-cell' + (r.equipped ? ' eq' : '') + (view.sel === r.key ? ' sel' : '') + (t && t.w * t.h > 1 ? ' big' : ''), grid);
+  if (t && t.w * t.h > 1) { c.style.gridColumn = 'span ' + t.w; c.style.gridRow = 'span ' + t.h; h('small', 'inv-kg', c, String(t.kg).replace('.', ',') + ' kg'); }
   c.dataset.drag = r.key; c.style.setProperty('--rar', rar.color); c.setAttribute('aria-label', r.label);
   h('span', 'inv-ico', c).innerHTML = iconSvg(r.icon, r.mat);
   if (r.n > 1) h('em', 'inv-n', c, '×' + r.n);
@@ -83,11 +84,11 @@ function bag(mid, s, idx, items) {
     const b = h('button', 'inv-tab' + (view.filter === k ? ' on' : ''), bar); b.dataset.f = k; b.title = lb;
     h('span', 'inv-ico', b).innerHTML = iconSvg(ic); h('span', 'inv-tl', b, lb);
   }
-  const grid = h('div', 'inv-grid', mid); grid.dataset.drop = 'bag';
-  for (const r of list) cell(grid, r, s, idx);
-  for (let i = list.length; i < BAG_COLS; i++) h('i', 'inv-cell empty', grid);
-  const kg = list.reduce((a, r) => a + r.grams * r.n, 0);
-  h('div', 'inv-foot muted', mid, `${list.length} objet${list.length > 1 ? 's' : ''} · ${(kg / 1000).toFixed(1)} kg · double-toucher pour équiper ou utiliser`);
+  const all = view.filter === 'all', M = bagMap(list, getPhysique(getNpc(s, idx, {})).carryKg), grid = h('div', 'inv-grid kg' + (all && M.over ? ' over' : ''), mid); grid.dataset.drop = 'bag';
+  list.forEach((r, i) => cell(grid, r, s, idx, M.tiles[i]));
+  if (all) for (let i = M.used; i < Math.min(M.used + M.free, M.used + FREE_MAX); i++) h('i', 'inv-cell empty' + (i >= M.heavyAt ? ' hv' : ''), grid); // la force qui reste ; en pointillé ambre, le pas alourdi
+  const kg = list.reduce((a, r) => a + r.grams * r.n, 0), n = `${list.length} objet${list.length > 1 ? 's' : ''} · ${(kg / 1000).toFixed(1)} kg`;
+  h('div', 'inv-foot muted', mid, all ? n + ` · une case = un kilo` + (M.over ? ` · surchargé de ${M.over} kg` : '') + ' · double-toucher pour équiper ou utiliser' : n);
   return bar;
 }
 

@@ -12,6 +12,8 @@ MODULES.push('initiative', 'judge', 'judge_links', 'perceive', 'disposition', 'u
 MODULES.push('mind_links', 'mind_will', 'npc_quests', 'mind_trade', 'mind_go', 'mind_verbs', 'mind_goals', 'mind'); // cerveau commun des habitants
 MODULES.push('anim_lib', 'anim_graph', 'anim_flow', 'anim_touch', 'anim_live', 'gesture', 'cart_rig', 'clips_move', 'clips_life', 'clips_work', 'clips_act', 'clips_fight', 'clips_hurt'); // gestes et transitions
 MODULES.push('knack', 'ui_knack', 'knack_jobs', 'knack_body', 'knack_style', 'knack_trial'); // rangs de maîtrise
+MODULES.push('ui_flick', 'ui_seal', 'ui_book', 'bag_map', 'ui_grain'); // interface
+MODULES.push('kin_know', 'nemesis_lines', 'nemesis_fight', 'nemesis', 'nemesis_hunt', 'ui_plate', 'nemesis_fx', 'gfx_portrait', 'ui_bonds', 'ui_ken', 'npc_humor'); // liens
 MODULES.push('climb_site', 'climb', 'flight', 'climb_ai', 'climb_use', 'clips_climb', 'climb_fx', 'ui_climb'); // grimpe, souffle, chute, vol
 MODULES.push('wounds', 'wound_life', 'wound_seen', 'gfx_marks', 'gfx_wounds', 'ui_wounds'); // blessures visibles
 MODULES.push('ghost_mind', 'ruin_plan', 'ruin_past', 'ghosts', 'ghost_hunt', 'ghost_talk', 'gfx_ghost', 'ghost_fx'); // ruines et fantômes
@@ -25,9 +27,11 @@ MODULES.push('pack'); // sauvegarde compressée
 MODULES.push('uprising'); // révolte
 MODULES.push('wild', 'tool_hand', 'gfx_flora_wild', 'fodder', 'pasture', 'forest_life', 'fish_stock', 'small_life', 'gfx_flora_life', 'gfx_small'); // nature
 MODULES.push('tidings', 'tid_carry', 'gazette', 'wanted', 'manhunt', 'tid_born', 'tid_say', 'news', 'boards', 'board_spot', 'interact_news', 'ui_board', 'ui_wanted'); // nouvelles
+MODULES.push('guard_up', 'squad_sense'); // parade
 const ASSETS = ['./', './index.html', './ui.css', './manifest.json', './icon-192.png', './icon-512.png', './privacy.html', './vendor/three.module.min.js', './vendor/GLTFLoader.js', './vendor/SkeletonUtils.js', './ui_inv.css', './ui_win.css', './ui_fight.css',
   ...MODULES.map((m) => `./src/${m}.js`)];
 ASSETS.push('./ui_prog.css', ...['disciplines', 'weapon_life', 'forge_parts', 'mastery', 'physique', 'feats', 'masters', 'taming', 'squad_bonds', 'practice', 'forge_work', 'alchemy', 'circle', 'ui_disc', 'ui_forge', 'ui_alchemy', 'progress_fx'].map((m) => `./src/${m}.js`)); // progression, forge, domptage, escouade
+ASSETS.push('./ui_book.css', './fonts/im_fell_english_sc.woff2'); // interface : Grimoire et police d'imprimeur
 ASSETS.push(...['relief', 'gfx_terrain'].map((m) => `./src/${m}.js`)); // relief continu : hauteur et pente d'un point, sol et eau en surfaces lisses
 ASSETS.push(...['heft', 'movables', 'haul', 'interact_heft', 'gfx_heft'].map((m) => `./src/${m}.js`)); // objets déplaçables, poids et force
 ASSETS.push(...['owner', 'origin', 'outfit'].map((m) => `./src/${m}.js`)); // origine et propriétaire des objets

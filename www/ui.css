@@ -73,12 +73,12 @@ button:active { filter: brightness(1.35); transform: translateY(1px); } button:d
 #hud:not(.has-mates) .hud-order { display: none; }
 .hud-end { border-color: var(--blood-hi); }
 #hud:not(.in-combat) .hud-end, #hud:not(.in-combat) .hud-undo, #hud:not(.in-combat) .hud-ap { display: none; }
-#hud.in-combat .hud-posture, #hud.in-combat .hud-order { display: none; }
+#hud.in-combat .hud-posture, #hud.in-combat .hud-order[data-sq="false"] { display: none; } /* en combat, l'escouade se commande encore */
 /* Actions de combat en arc autour du gros bouton (Diablo-like). */
 .hud-actions { position: absolute; inset: 0; }
 .hud-act { --r: calc(122px + var(--g, 0) * 68px); --a: calc(180deg - var(--g, 0) * 14deg - var(--i) * (90deg - var(--g, 0) * 22deg) / max(var(--n) - 1, 1)); position: absolute; right: 14px; bottom: 14px; width: 60px; height: 60px; min-height: 0; padding: 0; border-radius: 50%;
   border: 2px solid #6a5236; background: var(--ico) center 40% / 58% no-repeat, var(--panel); box-shadow: var(--edge);
-  transform: translate(calc(cos(var(--a)) * var(--r)), calc(sin(var(--a)) * var(--r) * -1)); }
+  translate: calc(cos(var(--a)) * var(--r)) calc(sin(var(--a)) * var(--r) * -1); } /* translate, pas transform : button:active et .armed (transform) le déplaçaient sous le doigt, le clic tombait sur la scène */
 .act-l { position: absolute; left: 50%; bottom: -6px; transform: translateX(-50%); font-size: 10px; white-space: nowrap; padding: 1px 4px; border-radius: 3px; background: rgba(8,6,5,.9); border: 1px solid #3a2f24; }
 .act-ap { position: absolute; top: -4px; right: -4px; font-size: 9px; padding: 1px 4px; border-radius: 8px; background: #3a2810; border: 1px solid var(--gold); color: var(--gold-hi); }
 .act-ap:empty { display: none; }
@@ -213,7 +213,7 @@ body.diorama .hud-menu-bar { flex-direction: row; gap: 8px; } body.diorama .hud-
 body.diorama .hud-hint { top: auto; bottom: calc(var(--pad-b) + 10px); max-width: 46vw; font-size: 13.5px; letter-spacing: .03em; color: #e6d6ae; text-shadow: 0 1px 0 #000, 0 0 12px #000, 0 0 3px #000; } /* une ligne gravée, en bas, hors du regard */
 .hud-left { position: absolute; left: var(--pad-l); bottom: var(--pad-b); display: flex; flex-direction: column; gap: 8px; z-index: 1; } /* pouce gauche : posture, ordres */
 .hud-left .hud-sat { position: static; width: 46px; height: 46px; opacity: .85; } .hud-left .hud-ib-l { font-size: 9px; } .hud-left:empty { display: none; }
-#hud.in-combat .hud-left .hud-sat { display: none; }
+#hud.in-combat .hud-left .hud-sat:not(.hud-order) { display: none; }
 .hud-act.armed { box-shadow: 0 0 0 2px var(--gold-hi), 0 0 16px rgba(240,210,138,.7); transform: scale(1.08); } /* 1er toucher : aperçu ; 2e : exécution */
 .win-nav [data-k=kin] { --ico: url(./ui/ui_faction_party.webp); } .win-nav [data-k=sys] { --ico: url(./ui/icon_craft_v2.webp); }
 .win-body .set-row > span { color: var(--enc-text); } .win-body .set-actions button.on { border-color: var(--gold); color: var(--gold-hi); }

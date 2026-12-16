@@ -185,6 +185,30 @@ Object.assign(EXPORTS, {
   knack_style: 'STY styled styleFeed styleOf styleFx',
   knack_trial: 'TRIAL SHOW trialText knackFeat feedTrial showOffer showMe' });
 // <<< rangs de maîtrise
+// >>> interface : listes ajoutées à part, pour ne pas heurter les lignes partagées (tools/addmod.mjs)
+CORE.push('ui_flick', 'bag_map'); ALL.push('ui_flick', 'ui_seal', 'ui_book', 'bag_map', 'ui_grain');
+Object.assign(EXPORTS, {
+  ui_flick: 'FAN fanAngles fanLayout flickPick swipeOf turnPage',
+  ui_seal: 'PETALS petalInfo attachSeal',
+  ui_book: 'bindBook leaf engrave',
+  bag_map: 'KG_CELL tileOf bagMap',
+  ui_grain: 'GRAINS grainPixel weaveGrain' });
+// <<< interface
+// >>> liens : listes ajoutées à part, pour ne pas heurter les lignes partagées (tools/addmod.mjs)
+CORE.push('kin_know', 'nemesis_lines', 'nemesis_fight', 'nemesis', 'nemesis_hunt', 'npc_humor'); ALL.push('kin_know', 'nemesis_lines', 'nemesis_fight', 'nemesis', 'nemesis_hunt', 'ui_plate', 'nemesis_fx', 'gfx_portrait', 'ui_bonds', 'ui_ken', 'npc_humor');
+Object.assign(EXPORTS, {
+  kin_know: 'KNOW KNOW_FR knowOf learn meet noteTalk factsOf',
+  nemesis_lines: 'KINDS KIND_ID TITLES T titleOf lineOf memoOf',
+  nemesis_fight: 'fightOf closeFight',
+  nemesis: 'NEM sideOfRec recOf bondSide nemList note kinOf feedNemesis noteDialog joinFight',
+  nemesis_hunt: 'callOf stepNemesis stepNemesisDay',
+  ui_plate: 'plateOf sideClass idxOfMesh',
+  nemesis_fx: 'feedNemesisFx',
+  gfx_portrait: 'headShot portraitOf',
+  ui_bonds: 'bondsPage renderBonds',
+  ui_ken: 'seenOf knownOf kenCard',
+  npc_humor: 'HUMOR humorsOf humorOf' });
+// <<< liens
 // >>> objets (poids, force, objets déplaçables, rangement) : listes ajoutées à part
 { const P = ['heft', 'movables', 'haul', 'interact_heft'];
   CORE.push(...P); ALL.push(...P, 'gfx_heft');
@@ -353,6 +377,12 @@ Object.assign(EXPORTS, {
   ui_board: 'closeBoard openBoard',
   ui_wanted: 'drawWanted' });
 // <<< nouvelles
+// >>> parade : listes ajoutées à part, pour ne pas heurter les lignes partagées (tools/addmod.mjs)
+CORE.push('guard_up', 'squad_sense'); ALL.push('guard_up', 'squad_sense');
+Object.assign(EXPORTS, {
+  guard_up: 'GUARD guardUp',
+  squad_sense: 'SENSE standsFor stepSquadSense takeSquadSay orderWhy' });
+// <<< parade
 const assert = (c, m) => { if (!c) throw new Error(m || 'assertion'); };
 async function test(name, fn) { try { await fn(); results.push([true, name]); } catch (e) { results.push([false, name, e && (e.stack || e.message) || String(e)]); } }
 const src = (m) => (globalThis.__readSrc ? globalThis.__readSrc(m) : fetch(SRC + m + '.js').then((r) => r.text()));
@@ -2958,6 +2988,125 @@ await test('Harmonisation 81-83 : marcher jusqu\'à l\'objet, la main le saisit,
   assert(/t === 'put_down'/.test(al) && /it\.kind === 'pickup' \|\| it\.kind === 'search'/.test(al) && /u\.onTouch = q\.touch/.test(al), 'gestes : poser, aller jusqu\'à l\'objet, la main déclenche la prise');
   assert(/stepGroundDay\(s\)/.test(sc) && !/stepGroundDay|stepCart|stepAnimLive/.test(mn), 'les pas de simulation restent dans sim_core');
 });
+await test('Interface : le Sceau au glisser du pouce, le Grimoire à signets, pages tournées au doigt, monde figé en gravure', async () => {
+  const F = await import(SRC + 'ui_flick.js'), R = [5, 4], at = (a, d) => F.flickPick(Math.cos(a * Math.PI / 180) * d, Math.sin(a * Math.PI / 180) * d, R);
+  assert(F.flickPick(5, 8, R) === null, 'zone morte au centre du Sceau');
+  assert(at(180, 120).ring === 0 && at(180, 120).i === 0 && at(135, 120).i === 2 && at(90, 120).i === 4 && at(158, 140).i === 1, 'couronne intérieure : gauche = Carte, diagonale = Sac, bas = Atelier');
+  assert(at(180, 260).ring === 1 && at(180, 260).i === 0 && at(90, 260).i === 3 && at(-120, 120).i === 0 && at(20, 120).i === 4, 'couronne extérieure ; un geste hors du quart vise le bord le plus proche');
+  const L = F.fanLayout(R); assert(L.length === 9 && L[0].x < -200 && L[0].y > 10 && L[4].x > -30 && L[4].x < 0 && L[4].y > 200 && L[5].x < -270, 'disposition en quart de cercle, marges du haut et du bord droit');
+  for (let k = 1; k < 9; k++) if (L[k].ring === L[k - 1].ring) assert(Math.hypot(L[k].x - L[k - 1].x, L[k].y - L[k - 1].y) >= 68, 'pétales de 68 px sans chevauchement');
+  assert(F.swipeOf(-90, 10, 200) === 1 && F.swipeOf(90, -12, 300) === -1 && F.swipeOf(-40, 0, 100) === 0 && F.swipeOf(-90, 70, 200) === 0 && F.swipeOf(-120, 0, 900) === 0, 'glisser : suivante, précédente ; trop court, trop vertical, trop lent = rien');
+  const C = [3, 1, 4]; assert(F.turnPage(C, 0, 2, 1).join() === '1,0' && F.turnPage(C, 1, 0, 1).join() === '2,0' && F.turnPage(C, 2, 0, -1).join() === '1,0' && F.turnPage(C, 1, 0, -1).join() === '0,2' && F.turnPage(C, 2, 3, 1) === null && F.turnPage(C, 0, 0, -1) === null, 'pages puis onglets, sans boucle');
+  const Se = await import(SRC + 'ui_seal.js'), s = world(77, 4); s.playerIdx = 0; s.quests = [{ done: false }, { done: true }];
+  assert(/^\d+ \/ \d+ PV$/.test(Se.petalInfo(s, 'sheet')) && Se.petalInfo(s, 'quests') === '1 en cours' && /^Jour \d+$/.test(Se.petalInfo(s, 'book')) && Se.petalInfo(null, 'inv') === '', 'lignes vivantes des pétales');
+  assert(Se.PETALS[0].length === 5 && Se.PETALS.flat().every(([k]) => /^(map|quests|inv|sheet|craft|book|kin|sys|photo)$/.test(k)) && /inv\|map\|craft\|book\|quests\|sheet\|kin\|sys/.test(await src('main')), 'chaque pétale s\'ouvre depuis main');
+  const B = await import(SRC + 'bag_map.js'), Gr0 = await import(SRC + 'ui_grain.js');
+  assert(B.tileOf(200).cells === 1 && B.tileOf(2400).w === 2 && B.tileOf(4000).w * B.tileOf(4000).h === 4 && B.tileOf(30000).w === 3 && B.tileOf(30000).h === 3, 'une case = un kilo, blocs lisibles');
+  const bm = B.bagMap([{ key: 'a', grams: 1200, n: 1 }, { key: 'b', grams: 3000, n: 2 }], 20); assert(bm.used === 1 + 6 && bm.max === 30 && bm.free === 23 && bm.heavyAt === 20 && bm.over === 0 && B.bagMap([{ key: 'c', grams: 40000, n: 1 }], 20).over === 10, 'charge, « chargé » au-delà, surcharge');
+  for (const k of Gr0.GRAINS) { const a = Gr0.grainPixel(k, 0, 5), b = Gr0.grainPixel(k, 128, 5), c = Gr0.grainPixel(k, 3, 7); assert(c.length === 4 && c[3] >= 0 && c[3] <= 255 && Math.abs(a[3] - b[3]) < 1e-6, 'matière ' + k + ' sans couture'); }
+  if (!HAS_DOM) return;
+  const H = await import(SRC + 'ui_hud.js'), U = await import(SRC + 'ui_menus.js'), root = document.createElement('div'); document.body.appendChild(root);
+  const got = [], hud = H.initHud(root, { onAction: (k) => got.push(k) });
+  assert(hud.sealBtn.classList.contains('seal') && !root.querySelector('.hud-drawer, .hud-more'), 'le Sceau remplace Sac + tiroir');
+  hud.sealBtn.click(); assert(hud.seal.open && !hud.seal.el.hidden && hud.seal.el.querySelectorAll('.petal').length === 9, 'toucher : l\'éventail reste ouvert');
+  hud.seal.el.querySelector('.petal[data-k=inv]').click(); assert(got[0] === 'inv' && !hud.seal.open, 'pétale touché = Sac');
+  const r = hud.sealBtn.getBoundingClientRect(), cx = r.left + r.width / 2, cy = r.top + r.height / 2;
+  const ev = (el, t, x, y) => el.dispatchEvent(new PointerEvent(t, { pointerId: 7, clientX: x, clientY: y, bubbles: true, isPrimary: true }));
+  ev(hud.sealBtn, 'pointerdown', cx, cy); ev(hud.sealBtn, 'pointermove', cx - 60, cy + 60); ev(hud.sealBtn, 'pointermove', cx - 150, cy + 4);
+  assert(hud.seal.open && hud.seal.el.querySelector('.petal.on').dataset.k === 'map' && /Carte/.test(hud.seal.el.querySelector('.seal-cap').textContent), 'glisser : le pétale visé s\'allume, son nom en grand');
+  ev(hud.sealBtn, 'pointerup', cx - 150, cy + 4); assert(got[1] === 'map' && !hud.seal.open, 'relâcher ouvre, sans regarder');
+  ev(hud.sealBtn, 'pointerdown', cx, cy); ev(hud.sealBtn, 'pointermove', cx - 15, cy + 12); ev(hud.sealBtn, 'pointerup', cx - 15, cy + 12); assert(got.length === 2 && !hud.seal.open, 'relâcher au centre : rien');
+  const app = { state: s, hud, pauseGpuForMenu(on) { app.paused = on; } };
+  let w = U.openWindow(app, 'inv'); assert(document.body.classList.contains('enc-fige') && app.paused && w.close.classList.contains('seal'), 'livre ouvert : monde en gravure, le même Sceau au coin');
+  U.openWindow(app, 'map'); w = U.openWindow(app, 'character'); assert(w.at[1] === 1 && w.tabs.querySelector('.on').title === 'Sac', 'signet : la fenêtre rouvre la page laissée');
+  w = U.openWindow(app, 'sheet'); assert(w.at[1] === 0 && w.at[2] === 0 && w.root.classList.contains('paged') && w.tabs.children[3].textContent === 'Livre', 'Fiche ; onglets courts quand les pages partagent la ligne');
+  ev(w.body, 'pointerdown', 400, 200); ev(w.body, 'pointerup', 300, 205); assert(w.at[2] === 1 && w.body.querySelector('.win-page.leaf-n'), 'glisser vers la gauche : Disciplines');
+  ev(w.body, 'pointerdown', 300, 200); ev(w.body, 'pointerup', 420, 190); assert(w.at[2] === 0 && w.body.querySelector('.win-page.leaf-p'), 'vers la droite : retour à la Fiche');
+  ev(w.body, 'pointerdown', 300, 200); ev(w.body, 'pointerup', 420, 190); assert(w.at[1] === 0 && w.at[2] === 0 && w.body.querySelector('.leaf-bump'), 'début du livre : la page rebondit');
+  U.openWindow(app, 'kin'); assert(w.body.classList.contains('leaf-u'), 'autre signet : la page glisse');
+  w.close.click(); assert(w.root.classList.contains('sealing') && !document.body.classList.contains('enc-fige') && app.paused === false, 'toucher le Sceau : le livre se rescelle, le monde reprend ses couleurs');
+  await new Promise((ok) => setTimeout(ok, 320)); assert(w.root.classList.contains('hidden') && !w.root.classList.contains('sealing'), 'puis disparaît');
+  w = U.openWindow(app, 'inv'); U.openWindow(app, null); U.openWindow(app, 'inv'); await new Promise((ok) => setTimeout(ok, 320)); assert(!w.root.classList.contains('hidden'), 'rouvrir pendant la fermeture annule');
+  const grid = w.body.querySelector('.inv-grid.kg'); assert(grid && grid.querySelectorAll('.inv-cell.empty').length > 10 && /une case = un kilo/.test(w.body.textContent), 'le Sac en kilos');
+  U.openWindow(app, null); root.remove();
+  const Gr = await import(SRC + 'ui_grain.js'); Gr.weaveGrain(true); assert(Gr.GRAINS.every((k) => /^url\(data:image\/png/.test(document.documentElement.style.getPropertyValue('--tx-' + k))), 'matières tissées en variables CSS');
+});
+await test('Liens : on découvre les PNJ en leur parlant, Némésis dans les deux sens (ennemis et alliés jurés)', async () => {
+  const K = await import(SRC + 'kin_know.js'), Nm = await import(SRC + 'nemesis.js'), Nh = await import(SRC + 'nemesis_hunt.js'), Nl = await import(SRC + 'nemesis_lines.js'), Bo = await import(SRC + 'npc_bonds.js'), Rl = await import(SRC + 'relations.js');
+  const s = createWorldState(91); s.minute = 600; s.day = 5;
+  const me = spawn(s, { gridX: 40, gridY: 40, bitFlags: FL.PLAYER, level: 5 }), vil = (x, y, o = {}) => spawn(s, { gridX: x, gridY: y, faction: 1, bitFlags: FL.CIVIL, level: 3, ...o });
+  const ex = (i) => s.ext[i] || (s.ext[i] = { perks: [], traits: [], inv: {}, gear: { weapon: 'fists', armor: null }, spells: {}, points: 0 });
+  // connaître : personne d'avance ; « Qui es-tu ? » donne le nom ; l'affection, les causeries et les siens font le reste
+  const v = vil(60, 60), w = vil(61, 60), x = vil(62, 60), f = vil(63, 60); ex(v).tmp = 0; ex(w).tmp = 10; ex(x).tmp = 0;
+  assert(K.knowOf(s, v) === 0 && K.meet(s, v) === '' && K.knowOf(s, v) === 0, 'un inconnu stoïque ne dit pas son nom');
+  assert(K.noteTalk(s, v, 'who') && K.knowOf(s, v) === 1 && !K.noteTalk(s, v, 'who'), 'Qui es-tu ? : le nom');
+  Bo.addOpinion(s, v, 35); assert(K.knowOf(s, v) === 2, 'l\'affection ouvre sa vie'); Bo.addOpinion(s, v, 30); assert(K.knowOf(s, v) === 3, 'une vraie amitié ouvre son âme');
+  assert(K.meet(s, w) === 'intro' && K.knowOf(s, w) === 1, 'un jovial se présente de lui-même');
+  K.noteTalk(s, x, 'who'); for (let d = 6; d <= 8; d++) { s.day = d; K.meet(s, x); } assert(K.knowOf(s, x) === 2 && K.factsOf(s, x).includes('town'), 'trois jours de causerie : sa vie');
+  ex(f).follow = 1; assert(K.knowOf(s, f) === 3, 'les siens sont connus d\'emblée'); s.day = 5;
+  // ennemi juré : il prend tes coups, fuit humilié, t'abat ; il prend un titre, des rangs, des niveaux
+  const b = spawn(s, { gridX: 48, gridY: 40, faction: 2, bitFlags: FL.HOSTILE, level: 4 }); ex(b).tmp = 5;
+  let r = Nm.note(s, b, 'struck'); assert(r && r[0] === -12 && Nl.titleOf(r[2], 0) === 'le Balafré' && Nm.bondSide(s, b) === 0, 'frappé, il s\'en tire : le Balafré');
+  Nm.note(s, b, 'humbled'); r = Nm.note(s, b, 'slew');
+  assert(Nm.bondSide(s, b) === -1 && r[1] === 3 && getNpc(s, b, {}).level === 7 && Nl.titleOf(r[2], 0) === 'Tueur de héros', 'vainqueur du héros : ennemi juré, rang 3, +3 niveaux, Tueur de héros');
+  let c = Nh.callOf(s, b); assert(c.k === 'hunt' && /couché/.test(c.line), 'il te crie ce qu\'il a fait : ' + c.line);
+  ex(me).generation = 1; assert(/précédé/.test(Nh.callOf(s, b).line), 'l\'héritier : « celui qui t\'a précédé »'); ex(me).generation = 0;
+  assert(Nh.stepNemesis(s, 1) === 1 && s.react[b].act === 'engage' && Rl.isFeud(s, b) && K.knowOf(s, b) >= 1 && s.events.some((e) => e.t === 'nemesis' && e.k === 'hunt' && e.idx === b), 'à 8 cases il vient te chercher, crie son nom ; se défendre ne coûte rien');
+  assert(Nh.stepNemesis(s, 1) === 0, 'une fois par jour');
+  // allié juré : aidé puis sauvé ; il te salue ; un ami qu'on trahit devient ennemi, un ennemi qu'on aide se repent
+  const a = vil(44, 40); Nm.note(s, a, 'helped'); r = Nm.note(s, a, 'saved');
+  assert(Nm.bondSide(s, a) === 1 && r[1] >= 2 && Nl.titleOf(r[2], 1) === 'la Rescapée' && /vie/.test(Nh.callOf(s, a).line), 'sauvé : allié juré, la Rescapée, « je te dois la vie »');
+  const t = vil(70, 70); Nm.note(s, t, 'saved'); Nm.note(s, t, 'robbed'); Nm.note(s, t, 'robbed'); r = Nm.note(s, t, 'kin');
+  assert(Nm.bondSide(s, t) === -1 && r[2] === Nl.T.betrayed && /ami/.test(Nh.callOf(s, t).line), 'l\'ami trahi : le Trahi');
+  for (let k = 0; k < 4; k++) r = Nm.note(s, t, 'helped'); r = Nm.note(s, t, 'saved'); assert(Nm.bondSide(s, t) === 1 && r[2] === Nl.T.repentant, 'l\'ennemi aidé et sauvé : le Repenti');
+  // combat : qui fuit (selon son tempérament), qui se bat à tes côtés, qui tu sauves ; les alliés jurés accourent
+  const b2 = spawn(s, { gridX: 41, gridY: 40, faction: 2, bitFlags: FL.HOSTILE }), b3 = spawn(s, { gridX: 42, gridY: 41, faction: 2, bitFlags: FL.HOSTILE }), g = vil(40, 41, { level: 6 }), vv = vil(42, 42);
+  ex(b2).tmp = 5; ex(g).gear.weapon = 'sword_iron';
+  s.combat = { n: 4, slots: [me, b2, b3, g, -1, -1, -1, -1], ap: [0, 0, 0, 0, 0, 0, 0, 0], cx: 41, cy: 41 };
+  s.events.length = 0; M.state.drainSimEvents(s);
+  Nm.feedNemesis(s, [{ t: 'combat_start' }]);
+  assert(s.combat.slots.includes(a) && s.events.some((e) => e.t === 'nemesis' && e.k === 'join' && e.idx === a), 'l\'allié juré tout proche accourt');
+  Nm.feedNemesis(s, [{ t: 'hit', a: me, d: b2, dmg: 4 }, { t: 'hit', a: b2, d: me, dmg: 3 }, { t: 'hit', a: g, d: b2, dmg: 5 }, { t: 'hit', a: b3, d: vv, dmg: 6 }, { t: 'rout', idx: b2 }]);
+  setNpc(s, b3, { bitFlags: FL.DEAD, hp: 0 }); s.combat = null;
+  Nm.feedNemesis(s, [{ t: 'death', idx: b3, by: me }, { t: 'combat_end' }]);
+  assert(Nm.recOf(s, b2)[3] === Nl.KIND_ID.humbled && Nm.recOf(s, g)[3] === Nl.KIND_ID.beside && Nm.recOf(s, vv)[3] === Nl.KIND_ID.saved, 'le fier fuit humilié, le garde devient frère d\'armes, le passant est sauvé');
+  // vengeance : tuer quelqu'un dresse sa famille contre toi
+  const hb = vil(80, 80), wf = vil(81, 80); ex(hb).spouse = wf; ex(wf).spouse = hb; ex(wf).sex = 1;
+  setNpc(s, hb, { bitFlags: FL.DEAD, hp: 0 }); Nm.feedNemesis(s, [{ t: 'death', idx: hb, by: me }]);
+  r = Nm.recOf(s, wf); assert(Nm.bondSide(s, wf) === -1 && Nl.titleOf(r[2], 1) === 'la Vengeresse' && /miens/.test(Nh.callOf(s, wf).line), 'la veuve : la Vengeresse');
+  assert(/^Jour \d+, /.test(Nl.memoOf(r)), 'mémoire datée et située : ' + Nl.memoOf(r));
+  // la nuit : l'ennemi juré s'entraîne, les morts sont oubliés ; la mémoire reste bornée
+  const lv = getNpc(s, wf, {}).level; s.day += 4; Nh.stepNemesisDay(s); assert(getNpc(s, wf, {}).level === lv + 1 && !Nm.recOf(s, hb), 'il s\'entraîne en pensant à toi');
+  Nm.nemList.reset(s); Nm.note(s, vil(98, 5), 'gift'); assert(new Set(Nm.nemList(s)).size === Nm.nemList(s).length, 'liste rebâtie puis lien neuf : pas de doublon');
+  for (let k = 0; k < 70; k++) Nm.note(s, vil(100 + k, 5), 'gift'); assert(Nm.nemList(s).length <= Nm.NEM.max && JSON.stringify(Nm.recOf(s, b)).length < 48, 'au plus 64 liens, 48 octets chacun');
+  // à l'écran : prénom seulement s'il est connu, teinté selon le lien ; le Livre des Liens
+  const Pl = await import(SRC + 'ui_plate.js'), u = vil(90, 90); ex(u).tmp = 0;
+  assert(!Pl.plateOf(s, u).known && Pl.plateOf(s, u).name === '' && Pl.plateOf(s, b).known && Pl.sideClass(Pl.plateOf(s, b).side) === 'foe' && Pl.plateOf(s, a).side === 1, 'inconnu sans nom ; ennemi juré en rouge, allié en vert');
+  const Hu = await import(SRC + 'npc_humor.js'); const h0 = Hu.humorsOf(s, u); assert(h0[0].w <= 0.12 && Hu.humorOf(s, u).word, 'humeur : quand rien ne pèse, son caractère ou son ouvrage');
+  setNpc(s, u, { hunger: 230, fatigue: 220 }); const hm = Hu.humorOf(s, u); assert(hm.k === 'hungry' && hm.also === 'épuisé' && hm.tone < 0, 'affamé, puis épuisé : la plus forte cause donne le mot');
+  setNpc(s, u, { bitFlags: getNpc(s, u, {}).bitFlags | FL.FLEE }); assert(Hu.humorOf(s, u).word === 'terrifié', 'il fuit : terrifié'); setNpc(s, u, { hunger: 0, fatigue: 0, bitFlags: getNpc(s, u, {}).bitFlags & ~FL.FLEE });
+  if (typeof document !== 'undefined') {
+    const Bd = await import(SRC + 'ui_bonds.js'), Bk = await import(SRC + 'npc_barks.js'), el = document.createElement('div'), app = { state: s, ctx: {} };
+    Bd.renderBonds(el, app, -1); assert(el.querySelectorAll('.bd-card.foe').length === Bd.bondsPage(s, -1).length && /Tueur de héros/.test(el.textContent) && /Inconnue|Vengeresse/.test(el.textContent), 'page des ennemis jurés : titres, l\'inconnue sans nom');
+    Bd.renderBonds(el, app, 1); assert(/Rescapée/.test(el.textContent) && el.querySelector('.bd-memo'), 'page des alliés jurés, souvenir daté');
+    const s0 = createWorldState(5); spawn(s0, { bitFlags: FL.PLAYER }); Bd.renderBonds(el, { state: s0, ctx: {} }, 0); assert(el.querySelector('.bd-empty'), 'page vide : une phrase qui dit quoi faire');
+    const bk = Bk.createBarks({}); bk.s = s; const mk = (i) => ({ userData: { entityId: i + 1 }, visible: true });
+    Bk.showBark(bk, mk(u), 'Hm.'); Bk.showBark(bk, mk(v), 'Salut.');
+    assert(bk.slots[0].n.textContent === '' && bk.slots[1].n.textContent !== '' && bk.slots[0].d.className === 'bark', 'bulle : le prénom sous la parole seulement s\'il est connu');
+    bk.layer.remove();
+    const Kn = await import(SRC + 'ui_ken.js'), ap = { state: s, ctx: {} }; // la fiche du regard : ce que tu vois de lui, ce que tu sais
+    assert(Kn.seenOf(s, u).some((l) => /arme/.test(l)) && !Kn.knownOf(s, u).length && Kn.knownOf(s, v).some((l) => /t'apprécie/.test(l)), 'tu vois l\'inconnu, tu ne sais rien de lui ; l\'ami : il t\'apprécie');
+    const kc = Kn.kenCard(ap, u); assert(kc.classList.contains('on') && /Tu ne sais rien/.test(kc.textContent) && /Rien encore/.test(kc.textContent), 'fiche : un inconnu, et quoi faire pour le connaître');
+    Kn.kenCard(ap, v); assert(/Tu sais : son âme/.test(kc.textContent) && !/Rien encore/.test(kc.textContent), 'fiche : ce qu\'on sait s\'ajoute');
+    assert(kc.querySelector('.km'), 'humeur sur la fiche');
+    Kn.kenCard(ap, -1); assert(!kc.classList.contains('on'), 'fiche cachée à la fin du dialogue'); kc.remove();
+    const Dg = await import(SRC + 'ui_dialog.js'), ad = { state: s, ctx: {} }, many = Array.from({ length: 12 }, (_, j) => ({ k: 'c' + j, label: 'Choix ' + j })).concat({ k: 'bye', label: 'Au revoir.' });
+    Dg.openDialog.sheet(ad, { title: 'Test', menu: many, bye: '', text: 'Bonjour.', onPick: () => '' }); const bt = () => [...ad.dlg.el.querySelectorAll('.ch button')];
+    assert(bt().length === 8 && bt()[6].textContent.endsWith('Autres…') && bt()[7].textContent.endsWith('Au revoir.'), 'plus de 8 choix : 6, « Autres… », l\'adieu');
+    bt()[6].click(); assert(bt().length === 13, 'Autres… : tous les choix'); Dg.closeDialog(ad); ad.dlg.el.remove(); if (ad.ken) ad.ken.remove();
+  }
+});
+
 // >>> tests objets (poids, force, objets déplaçables, habitants qui rangent et réagissent)
 await test('Objets : poids et force — tout pèse, la force vient du corps, du métier et de l\'effort ; une seule balance pour tous (heft.js)', async () => {
   const SC = await import(SRC + 'sim_core.js'), Hf = M.heft, St = M.state, { npcRole } = await import(SRC + 'npc_look.js');
@@ -4059,6 +4208,40 @@ await test('Retenue : le plus fort raisonne, nargue, se joue (Cercle) ou gronde 
     const ks = UT.talkOptions(s, 0, e).map((o) => o.key).join(); assert(/reason/.test(ks) && /mock/.test(ks) && /yield/.test(ks), 'options : ' + ks);
     const l = FX.talkLine(s, { t: 'talk', k: 'reason', a: e, d: 0, ok: true, line: 'Rentre chez toi, va.', fx: '' }, (i) => 'Bandit ' + i, (i) => i === 0); assert(/Bandit [0-9]* vous raisonne/.test(l[1]) && /«/.test(l[1]), l[1]); }
 });
+// >>> tests parade
+await test('Parade et escouade : bloquer, parer ou esquiver selon la prise ; ordres utiles en combat ; le chef se baisse, chacun suit à son rythme', async () => {
+  const C = M.combat, G = M.grid, E = await import(SRC + 'combat_env.js'), GU = await import(SRC + 'guard_up.js'), GD = await import(SRC + 'combat_guard.js'), SS = await import(SRC + 'squad_sense.js');
+  const mk = (wp = 'sword_iron') => {
+    const s = createWorldState(515); M.collide.installCollide(s, G.getCell); for (let y = -4; y < 26; y++) for (let x = -4; x < 26; x++) G.setCell(s.grid, x, y, 0);
+    const p = spawn(s, { gridX: 5, gridY: 10, bitFlags: FL.PLAYER }); M.progression.generateUniqueNpcProfile(s, p, 3); s.playerIdx = p; s.minute = 720; s.weather = 0;
+    const f = spawn(s, { gridX: 6, gridY: 10, faction: 2, bitFlags: FL.HOSTILE }); M.progression.generateUniqueNpcProfile(s, f, 4);
+    setNpc(s, p, { level: 6, hp: 100, maxHp: 100 }); setNpc(s, f, { level: 3, hp: 100, maxHp: 100 });
+    s.ext[p].gear = { weapon: wp, armor: null }; s.ext[f].gear = { weapon: 'sword_iron', armor: null }; s.ext[f].inv = {}; s.ext[p].inv = {}; return { s, p, f };
+  };
+  // la prise décide : lame = parer, bouclier = bloquer, mains nues = esquiver (le sac lourd fige)
+  let { s, p, f } = mk(); assert(GU.guardUp(s, p).k === 'blade' && GU.guardUp(s, p).pen === GU.GUARD.blade && GU.guardUp(s, p).keep === 0.5, 'épée : on pare');
+  s.ext[p].gear.off = 'shield_wood'; const sh = GU.guardUp(s, p); assert(sh.k === 'shield' && sh.pen > GU.GUARD.blade && sh.keep < 0.5 && sh.he === 'bloque', 'bouclier : on bloque, mieux');
+  s.ext[p].gear = { weapon: 'fists', armor: null }; const bare = GU.guardUp(s, p); assert(bare.k === 'bare' && bare.he === 'esquive', 'mains nues : on esquive');
+  setNpc(s, p, { carryGrams: 30000 }); assert(GU.guardUp(s, p).pen < bare.pen, 'chargé : on esquive moins'); setNpc(s, p, { carryGrams: 0 });
+  // en jeu : le malus au toucher suit la prise, le bouclier levé bloque plus souvent, et le coup qui passe est amputé d'autant
+  ({ s, p, f } = mk()); s.ext[p].gear.off = 'shield_wood'; C.enterCombat(s, p); const cb = s.combat; cb.turn = cb.slots.indexOf(p);
+  const h0 = C.previewAction(s, f, { kind: 'attack', targetIdx: p, part: 0 }).hit, b0 = GD.blockChance(s, f, p);
+  assert(C.execAction(s, p, { kind: 'guard' }).ok && E.guarding(s, p), 'parade levée');
+  const pv = C.previewAction(s, f, { kind: 'attack', targetIdx: p, part: 0 }); assert(pv.hit === Math.max(5, h0 - GU.guardUp(s, p).pen) && pv.notes.some((n) => /Bouclier levé/.test(n)), 'bouclier levé : −25 au toucher, et dit pourquoi');
+  assert(GD.blockChance(s, f, p) === b0 + GU.GUARD.block, 'bouclier levé : +20 au blocage');
+  // escouade : ordres sans objet, posture du chef imitée à son rythme
+  const w = createWorldState(9); const hero = spawn(w, { gridX: 10, gridY: 10, bitFlags: FL.PLAYER }); w.playerIdx = hero; w.minute = 720;
+  const m = [0, 1, 2].map((k) => { const i = spawn(w, { gridX: 11 + k, gridY: 11, faction: 0 }); w.ext[i] = { follow: 1, order: 'follow', inv: {}, gear: {} }; return i; });
+  assert(SS.orderWhy(w, 'retreat') && !SS.orderWhy(w, 'hold') && SS.orderWhy(w, 'attack') === 'Aucun ennemi en vue', 'hors combat : pas de repli, personne à attaquer');
+  setNpc(w, m[2], { carryGrams: 30000 }); SS.stepSquadSense(w); setNpc(w, hero, { posture: 1 }); const at = {};
+  for (let k = 0; k < 40; k++) { w.tick++; SS.stepSquadSense(w); m.forEach((i) => { if (at[i] === undefined && getNpc(w, i).posture === 1) at[i] = k; }); }
+  assert(at[m[0]] >= 1 && at[m[1]] >= 1 && at[m[2]] === undefined, 'les deux libres se baissent après un temps ; le chargé reste debout');
+  assert(at[m[0]] !== at[m[1]] || at[m[0]] > 0, 'chacun à son rythme');
+  const said = []; w.tick += 30; said.push(...SS.takeSquadSay(w)); assert(said.length >= 1 && said.every((q) => m.includes(q.i) && q.text), 'ils s\'interrogent à voix haute');
+  setNpc(w, hero, { posture: 0 }); for (let k = 0; k < 30; k++) { w.tick++; SS.stepSquadSense(w); } assert(m.slice(0, 2).every((i) => getNpc(w, i).posture === 0), 'le chef se relève : eux aussi');
+  w.combat = { slots: Int32Array.from([hero, m[0]]), n: 2 }; assert(SS.standsFor(w, m[0]) === 'combat' && SS.standsFor(w, m[1]) === '', 'en combat : debout'); w.combat = null;
+});
+
 // >>> tests cerveau commun
 await test('Cerveau commun : chaque habitant choisit ses actes parmi les verbes du héros (commerce, soins, quêtes, chasse, voyage), au détail près du héros', async () => {
   const C = await import(SRC + 'sim_core.js'), L = await import(SRC + 'npc_look.js'), I = await import(SRC + 'interact_npc.js'), Q = await import(SRC + 'quests.js');

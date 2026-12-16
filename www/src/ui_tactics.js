@@ -16,6 +16,7 @@ import { lobItems, CHEM } from './combat_chem.js';
 import { openLob } from './ui_anatomy.js';
 import { groundMatrix } from './gfx_terrain.js';
 import { talkButton, doTalk } from './ui_talk.js';
+import { guardUp } from './guard_up.js';
 
 const C = MATH_CAPS, FL = C.FLAGS, P = {}, N = {}, MAXT = 96, _m = new THREE.Matrix4(), _c = new THREE.Color();
 const svg = (d) => `url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 48 48'%3E${d}%3C/svg%3E")`;
@@ -75,13 +76,13 @@ const tip = (pv, dmg) => (pv && pv.hit > 0 ? Math.round(pv.hit) + ' % de toucher
 function refresh(app, T, mine) {
   const s = app.state, cb = s.combat, me = s.playerIdx, k = cb.slots.indexOf(me), ap = k < 0 ? 0 : cb.ap[k], p = getNpc(s, me, P), tg = (T.tg = tacticTarget(app));
   const pv = (kind) => (tg >= 0 ? previewAction(s, me, { kind, targetIdx: tg, part: 0 }) : null), w = armOf(s, me, p);
-  const a = pv('attack'), sh = pv('shove'), th = pv('throw'), g = guarding(s, me), care = (T.care = careFor(app)), door = (T.door = doorNear(s, p));
+  const a = pv('attack'), sh = pv('shove'), th = pv('throw'), g = guarding(s, me), gu = guardUp(s, me), care = (T.care = careFor(app)), door = (T.door = doorNear(s, p));
   const wa = previewAction(s, me, { kind: 'watch' }), rs = reactState(s, me), close = !!a && (!a.reason || a.reason === 'ap') && !w.ammo; // au contact : la parade ; sinon on guette
   const lobs = (T.lobs = (th && th.reason !== 'stone' ? ['stone'] : []).concat(lobItems(s, me))), dn = (T.down = downNear(s, me, p));
   const L = [
     { key: 'attack', label: 'Attaquer', ap: a ? a.ap || w.ap : w.ap, icon: 'ui_order_attack', off: !mine || tg < 0, tip: tip(a, 1) },
     { key: 'shove', label: 'Pousser', ap: ENV.shoveAp, css: ICO.shove, off: !mine || !sh || (!sh.ok && sh.reason !== 'range'), tip: tip(sh) },
-    close || g || rs === 2 || !wa.ok ? { key: 'guard', label: g ? 'En garde' : rs === 2 ? 'Aux aguets' : 'Parade', ap: ENV.guardAp, icon: 'ui_order_guard', off: !mine || g || rs === 2 || ap < ENV.guardAp }
+    close || g || rs === 2 || !wa.ok ? { key: 'guard', label: g ? gu.word : rs === 2 ? 'Aux aguets' : gu.label, ap: ENV.guardAp, icon: 'ui_order_guard', tip: `−${gu.pen} pour vous toucher, ${Math.round((1 - gu.keep) * 100)} % du coup arrêté`, off: !mine || g || rs === 2 || ap < ENV.guardAp }
       : { key: 'watch', label: w.ammo ? 'Tir de garde' : 'Vigilance', ap: wa.ap, css: ICO.watch, off: !mine },
     { key: 'lob', label: lobs.length === 1 ? LOB_FR[lobs[0]] : 'Lancer', ap: CHEM.lobAp, css: ICO.throw, off: !mine || tg < 0 || !lobs.length || ap < CHEM.lobAp, tip: lobs[0] === 'stone' ? tip(th, 1) : '' },
     dn >= 0 ? { key: 'revive', label: 'Relever', ap: BODY.reviveAp, icon: 'icon_heal_v2', off: !mine }
@@ -102,7 +103,7 @@ export function doTactic(app, key) {
   if (cb.slots[cb.turn] !== me) { toast(app, 'Attendez votre tour'); return false; }
   refresh(app, T, true);
   if (key === 'guard' || key === 'watch') { const pv = previewAction(s, me, { kind: key }); if (!pv.ok) { toast(app, WHY[pv.reason]); return false; } F.todo = { kind: key };
-    toast(app, key === 'guard' ? 'En garde : le premier coup reçu de face est amorti de moitié' : pv.ranged ? 'Vous guettez : votre flèche part sur le premier ennemi qui bouge à portée' : 'Vous guettez : le premier ennemi qui vient au contact prend un coup'); return true; }
+    const gu = guardUp(s, me); toast(app, key === 'guard' ? `${gu.word} jusqu'à votre prochain tour : −${gu.pen} pour vous toucher, le premier coup de face perd ${Math.round((1 - gu.keep) * 100)} %` : pv.ranged ? 'Vous guettez : votre flèche part sur le premier ennemi qui bouge à portée' : 'Vous guettez : le premier ennemi qui vient au contact prend un coup'); return true; }
   if (key === 'revive') { const t = T.down, pv = t >= 0 ? previewAction(s, me, { kind: 'revive', targetIdx: t }) : null, act = { kind: 'revive', targetIdx: t }; if (!pv) return false;
     if (pv.reason === 'range') { const n = getNpc(s, t, N); F.queue = { x: n.gridX, y: n.gridY, to: -1, near: 1, then: act }; F.t = 0; toast(app, 'Vous courez vers votre allié à terre'); return true; }
     if (!pv.ok) { toast(app, WHY[pv.reason] || 'Impossible'); return false; } F.todo = act; toast(app, 'Vous relevez votre allié'); return true; }

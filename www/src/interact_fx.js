@@ -16,6 +16,7 @@ import { fadeTransition } from './gfx_camera.js';
 import { gainLoot } from './loot.js';
 import { liveGhosts } from './ghosts.js'; import { ghostName } from './ghost_talk.js';
 import { pileAt, stripCorpse, lookOf } from './ground.js'; import { stepGroundGfx, groundSpot, holdGround } from './gfx_ground.js';
+import { plateOf, sideClass } from './ui_plate.js';
 import { openLootWindow, stepLootWindow } from './ui_loot.js'; import { beastName } from './herd.js'; import { BUILT } from './gfx_build.js'; import { useRoom } from './room_use.js'; import { openWindow } from './ui_menus.js'; import { openBoard } from './ui_board.js';
 import { stepTalkBody } from './body_fx.js';
 
@@ -86,7 +87,7 @@ function animProps(app, dt) {
 }
 
 function targetPos(app, it) { // position monde + hauteur de l'étiquette
-  if (it.idx !== undefined && it.kind !== 'search') { const n = getNpc(app.state, it.idx, N), m = app.ctx.entityMeshes.get(n.entityId); if (m) return [m.position.x, m.position.y, m.position.z, 2.3]; }
+  if (it.idx !== undefined && it.kind !== 'search') { const n = getNpc(app.state, it.idx, N), m = app.ctx.entityMeshes.get(n.entityId); if (m) return [m.position.x, m.position.y, m.position.z, plateOf.headY(m) - m.position.y]; } // juste au-dessus de la tête
   const o = it.sidx && app.ia.props.get((app.state.structures[it.sidx - 1] || {}).uid), g = !it.sidx && groundSpot(app, it.x, it.y); // objet au sol : là où il est posé
   if (g) return [g.x, g.y, g.z, it.kind === 'search' ? 1.1 : 0.9];
   return [it.x * 2, o ? o.position.y : groundY(app.ctx, it.x, it.y), it.y * 2, it.kind === 'door' || it.sub === 'door' ? 2.6 : it.kind === 'pickup' ? 1.2 : 1.4];
@@ -98,8 +99,9 @@ function itName(app, it) {
   const s = app.state, n = getNpc(s, it.idx, N);
   if (n.bitFlags & 65536) { const r = liveGhosts(s).get(it.idx); return r ? 'Spectre · ' + ghostName(s, r) : 'Spectre'; } // FLAGS.GHOST : un mort, pas un brigand
   if (n.bitFlags & 256 || n.bitFlags & 32768) return beastName(n, s.ext[it.idx]);
-  if (it.kind === 'search') return 'Dépouille de ' + openDialog.nameOf(n, s.ext[it.idx]);
-  return it.kind === 'talk' ? `${openDialog.nameOf(n, s.ext[it.idx])} · ${openDialog.roleFr(s, it.idx)}` : openDialog.roleFr(s, it.idx);
+  const pl = plateOf(s, it.idx), who = pl && pl.known ? pl.name : ''; // un inconnu n'a pas de nom : on le découvre en lui parlant (kin_know.js)
+  if (it.kind === 'search') return who ? 'Dépouille de ' + who : 'Dépouille';
+  return it.kind === 'talk' ? who || openDialog.roleFr(s, it.idx) : openDialog.roleFr(s, it.idx);
 }
 
 // Exécute l'interaction avec mise en scène ; retourne le texte du toast ('' si dialogue ouvert / roue).
@@ -181,6 +183,7 @@ export function stepInteractFx(app, dt, it) {
   const talking = stepDialog(app, dt);
   stepTalkBody(app, dt, talking); // il fait face au héros et parle avec le corps ; le héros l'écoute (body_fx.js)
   I.it = talking || s.combat ? null : it;
+  if (ctx.barks) { ctx.barks.s = s; ctx.barks.tg = I.it && I.it.idx !== undefined ? I.it.idx : -1; } // bulles : le prénom de la cible est déjà sur l'étiquette
   if (talking && app.joy && app.joy.act) app.joy.act.hidden = true; // le dialogue porte déjà les choix
   const on = !!I.it, hr = typeof document !== 'undefined' && document.getElementById('hud'), photo = !!(hr && hr.classList.contains('photo'));
   I.ring.visible = I.halo.visible = on && !photo;
@@ -189,8 +192,13 @@ export function stepInteractFx(app, dt, it) {
   const [x, y, z, h] = targetPos(app, I.it), pulse = 1 + Math.sin(I.t * 5) * 0.06, col = COL[I.it.kind] || 0xf0c060;
   for (const r of [I.ring, I.halo]) { r.position.x += (x - r.position.x) * Math.min(1, dt * 14); r.position.z += (z - r.position.z) * Math.min(1, dt * 14); r.position.y = y + 0.06; r.material.color.setHex(col); }
   I.ring.scale.setScalar(pulse); I.halo.material.opacity = 0.14 + Math.sin(I.t * 5) * 0.06;
-  const key = I.it.kind + (I.it.idx ?? I.it.sidx ?? I.it.x + ',' + I.it.y) + I.it.label + (I.it.sidx ? '' : I.it.name);
-  if (I.tag && key !== I.key) { I.key = key; const nm = itName(app, I.it); I.tag.innerHTML = `<b>E</b><i>${ICON[I.it.sub] || ICON[I.it.kind] || ''}</i>${nm || I.it.label}`; } // étiquette = nom de l'objet ; le verbe est sur le bouton d'action (pas de doublon)
+  const pl = (I.it.kind === 'talk' || I.it.kind === 'attack') && I.it.idx !== undefined ? plateOf(s, I.it.idx) : null, ic = ICON[I.it.sub] || ICON[I.it.kind] || '';
+  const key = I.it.kind + (I.it.idx ?? I.it.sidx ?? I.it.x + ',' + I.it.y) + I.it.label + (I.it.sidx ? '' : I.it.name) + (pl ? pl.lv + ':' + pl.side : '');
+  if (I.tag && key !== I.key) {
+    I.key = key; const nm = itName(app, I.it);
+    I.tag.className = pl ? 'ia-tag np ' + (pl.known ? sideClass(pl.side) : 'unk') : 'ia-tag'; // un habitant : son prénom, sans cadre ; inconnu : l'icône seule
+    I.tag.innerHTML = pl ? (pl.known ? `<span>${pl.name}</span>` : `<i>${ic}</i>`) : `<b>E</b><i>${ic}</i>${nm || I.it.label}`; // le verbe est sur le bouton d'action (pas de doublon)
+  }
   if (I.tag) {
     _v.set(x, y + h, z).project(ctx.camera);
     const w = ctx.canvas.clientWidth, hh = ctx.canvas.clientHeight;
