@@ -55,19 +55,23 @@ export function createFlora(ctx) {
     ctx.scene.add(im); return im;
   };
   ctx.flora = LAYERS.map(([name, key, max, sway, cast, dither, fb]) => {
-    if (fb) { // calque à cartes : repli procédural (im) puis tronc (im) + feuilles (im2) dès que le .glb est cuit
-      loadCards(key);
-      const im = mk(bake(proc(fb), fb !== 'tree' && fb !== 'bush'), floraMaterial(false, THREE.DoubleSide, sway && fb !== 'tree', dither), max, cast);
-      const im2 = mk(EMPTY, floraMaterial(true, THREE.DoubleSide, sway, dither), max, cast); im2.visible = false;
-      return { im, im2, key, max, n: 0, procedural: true, cards: true };
-    }
-    const glb = key ? getAssetSync(key) : null; // lance aussi le chargement du .glb
-    const geo = bake(glb || proc(name), name === 'flower' || name === 'lily');
-    const mat = patchDarkDioramaMaterial(new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.92, metalness: 0.02, side: key ? THREE.FrontSide : THREE.DoubleSide }), { sway: !!sway, dither: !!dither });
-    return { im: mk(geo, mat, max, cast), key, max, n: 0, procedural: !glb || !!(glb.userData && glb.userData.procedural) };
+    const L = floraLayer(mk, name, key, max, sway, cast, dither, fb); if (NO_GRIP.test(name)) L.im.userData.noGrip = true; return L; // herbes, fleurs, buissons : pas des prises (climb_grip.js)
   });
   ctx.floraKind = -1;
   return ctx.flora;
+}
+const NO_GRIP = /^(reeds|mush|lily|flower|brush|pebble|grass|fern|bush)/;
+function floraLayer(mk, name, key, max, sway, cast, dither, fb) {
+  if (fb) { // calque à cartes : repli procédural (im) puis tronc (im) + feuilles (im2) dès que le .glb est cuit
+    loadCards(key);
+    const im = mk(bake(proc(fb), fb !== 'tree' && fb !== 'bush'), floraMaterial(false, THREE.DoubleSide, sway && fb !== 'tree', dither), max, cast);
+    const im2 = mk(EMPTY, floraMaterial(true, THREE.DoubleSide, sway, dither), max, cast); im2.visible = false;
+    return { im, im2, key, max, n: 0, procedural: true, cards: true };
+  }
+  const glb = key ? getAssetSync(key) : null; // lance aussi le chargement du .glb
+  const geo = bake(glb || proc(name), name === 'flower' || name === 'lily');
+  const mat = patchDarkDioramaMaterial(new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.92, metalness: 0.02, side: key ? THREE.FrontSide : THREE.DoubleSide }), { sway: !!sway, dither: !!dither });
+  return { im: mk(geo, mat, max, cast), key, max, n: 0, procedural: !glb || !!(glb.userData && glb.userData.procedural) };
 }
 
 export function beginFlora(ctx) { for (const l of ctx.flora) l.n = 0; if (!ctx.bumps) ctx.bumps = ctx.hmap.bumps = bumpReg(); bumpReset(ctx.bumps, 'f'); } // bosses : bumps.js (loco, pieds)

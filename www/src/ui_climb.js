@@ -47,7 +47,7 @@ export function climbBump(app, p, d) {
 // Chaque image (input_move.js) : corps en l'air (climb_fx.js) et jauge de souffle au-dessus du héros.
 export function stepClimbUi(app, dt) {
   const s = app.state, ctx = app.ctx; if (!s || !ctx) return;
-  stepClimbFx(app);
+  stepClimbFx(app, dt);
   const U = ui(app); if (!U.g) return;
   const hero = s.playerIdx, c = aloft(s, hero), b = breathNow(s, hero), show = !!c && c.ph !== 'fly' || (b.max > 0 && b.st < b.max - 0.05 && !s.combat);
   if (!c) U.said = '';

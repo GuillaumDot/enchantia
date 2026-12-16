@@ -12,7 +12,7 @@ const depthData = new Uint8Array(SURF_MAP * SURF_MAP).fill(0), depthTex = new TH
 depthTex.magFilter = depthTex.minFilter = THREE.LinearFilter; depthTex.wrapS = depthTex.wrapT = THREE.RepeatWrapping; depthTex.needsUpdate = true;
 
 export const GLOBAL_UNIFORMS = {
-  uFocus: { value: new THREE.Vector3() }, // point regardé (caméra) : tramage du feuillage qui masque le héros
+  uFocus: { value: new THREE.Vector3() }, // point regardé (caméra) : la neige, la brume, les feuilles qui tombent autour de lui (gfx_atmos.js) ; plus aucun tramage, tout est opaque
   uTime: { value: 0 }, uWindVec: { value: new THREE.Vector2(0.35, 0.12) }, uWinterFactor: { value: 0 },
   uMoisture: { value: 0 }, uNightFactor: { value: 0 }, uWindowGlow: { value: 0 }, uSunDir: { value: new THREE.Vector3(0, 1, 0) }, uSunCol: { value: new THREE.Color(0) }, uDetail: { value: 1 }, // soleil (gfx_lighting) : feuillage translucide ; uDetail = 0 au Tier 0 (grain et relief coupés)
   uSurfMap: { value: surfTex }, uSurfOrigin: { value: new THREE.Vector2() }, uDepthMap: { value: depthTex },
@@ -87,13 +87,8 @@ export function patchDarkDioramaMaterial(material, opts = {}) {
     if (fs.includes('#include <roughnessmap_fragment>')) {
       fs = fs.replace('#include <roughnessmap_fragment>', `#include <roughnessmap_fragment>\n${surf ? SURFACE.rough : ''}roughnessFactor = mix(roughnessFactor, ${rimLight ? '.62' : '.22'}, _wet) * (1. - _snow * .3);`); // personnages : mouillés mais jamais vitreux
     }
-    // Opacité : le décor reste plein partout, sauf une lucarne nette autour du héros quand il passe derrière (trame ordonnée 4x4, stable,
-    // au lieu du bruit qui fourmillait) et ce qui frôle la caméra. Feuillage : lucarne large ; murs, toits, mobilier ('hole') : serrée.
-    if (dither) fs = fs.replace('#include <clipping_planes_fragment>', `#include <clipping_planes_fragment>
-{ vec3 _a = vWP - cameraPosition, _b = uFocus + vec3(0., 1., 0.) - cameraPosition; float _t = dot(_a, _b) / dot(_b, _b);
-  float _d = length(_a - _b * clamp(_t, 0., 1.)), _o = (1. - smoothstep(${dither === 'hole' ? '.8, 1.5' : '1.3, 2.4'}, _d)) * step(_t, .93) * smoothstep(.05, .3, _t)${dither === 'hole' ? '' : ' + (1. - smoothstep(.22, .34, _t)) * (1. - smoothstep(5., 9., _d))'};
-  vec2 _g = floor(gl_FragCoord.xy), _h = floor(_g * .5); float _y = fract(_h.x * .5 + _h.y * _h.y * .75) * .25 + fract(_g.x * .5 + _g.y * _g.y * .75);
-  if (_y < min(_o, 1.) * ${dither === 'hole' ? '.8' : '.86'}) discard; }`);
+    // Opacité : tout reste plein, toits, murs, feuillage, mobilier (choix de Guigui, 2026-12-16) : plus de lucarne tramée autour du
+    // héros. Celui qui passe derrière se voit en silhouette (gfx_passes.js, X-ray). L'option dither est gardée pour les appelants, sans effet.
     let tail = sway ? DETAIL.leaf : '';
     if (rimLight) tail += 'outgoingLight += (diffuseColor.rgb * .7 + vec3(.03, .045, .06)) * pow(1. - clamp(abs(dot(normal, normalize(vViewPosition))), 0., 1.), 4.) * (.14 + uNightFactor * .3);\n'; // rim teinté par l\'albédo : contour lisible sans halo bleu « fantôme »
     if (windows) tail += `{ vec2 _f = abs(vWN.x) > .5 ? vWP.zy : vWP.xy; vec2 _g = fract(_f * vec2(.5, .6));
