@@ -48,6 +48,7 @@ const r = await g.page.evaluate(async ([looks, CLIP, T, COLS, BACK, SIDE, WEAR, 
     if (HIDE) root.traverse((m) => { if (m.isMesh && new RegExp(HIDE).test(m.name)) m.visible = false; });
     const clips = root.userData.clips || [], c = clips.find((x) => x.name === CLIP) || clips.find((x) => x.name === 'idle');
     const mixer = new THREE.AnimationMixer(root); if (c) { mixer.clipAction(c).play(); mixer.setTime(T * c.duration); }
+    const ao = root.userData.armOut; if (ao && c) for (const [n, sg] of [['UpperArm_L', -1], ['UpperArm_R', 1]]) root.getObjectByName(n).quaternion.multiply(new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 0, 1), sg * ao)); // gros : bras écartés, comme en jeu (human_pose.postPose)
     root.updateMatrixWorld(true); root.rotation.y = SIDE ? Math.PI / 2 : BACK ? Math.PI + 0.35 : -0.35;
     const cam = new THREE.PerspectiveCamera(26, cw / (ch - 40), 0.1, 50); if (BUST) { cam.position.set(0, 1.62, 2.5); cam.lookAt(0, 1.5, 0); } else { cam.position.set(0, 1.2, 5.4); cam.lookAt(0, 0.95, 0); }
     const x = (k % COLS) * cw, y = Math.floor(k / COLS) * ch; scene.add(root);

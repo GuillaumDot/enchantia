@@ -18,6 +18,7 @@ français, courtes.
 | Captures du jeu | `node tools/pw/shot.mjs out.png --at 58,50 --hour 18 --wait 20 [--dpr 2] [--win map]` |
 | Perf avant/après | `node tools/pw/perf.mjs --base origin/main --at 58,50 --passes 2` |
 | Imports réels + tests + partie dans Chromium | `node tools/pw/browser.mjs` |
+| Habits, sacs, outils qui se traversent (mesuré) | `node tools/pw/clip.mjs --pose 'idle\|walk\|talk' --where [--root /tmp/base] [--only robe]` |
 | Monde complet N jours | `node scripts/soak.mjs 7 100` (CI : job `soak`) |
 | Poids de la sauvegarde | `node tools/savesize.mjs 7 10` |
 | Carte, plan ASCII d'un bourg, lieux | `node tools/map.mjs png carte.png --at 0,0` · `town brumeval` · `find port` |

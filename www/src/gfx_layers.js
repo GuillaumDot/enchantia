@@ -1,0 +1,91 @@
+// www/src/gfx_layers.js — Pose les couches de layer_fit.js sur un humain riggé : pour chaque maillage du corps et chaque pièce
+// d'habit, une géométrie « ajustée » qui partage tout avec l'originale sauf les positions de repos (morphs figés + poussée le long
+// de la normale). Calcul une fois par tenue (clé : pièces, tuck, morphs arrondis, tablier) ; même géométrie pour tous ceux qui la
+// portent. Le corps garde son rentré du shader (uTk de gfx_cloth) : la poussée vient en plus, mesurée corps déjà rentré.
+import * as THREE from '../vendor/three.module.min.js';
+import { fitLayers, layerOf, axisOf } from './layer_fit.js';
+
+const CACHE = new Map(), BODY = /^Mesh_(ArmL|ArmR|LegL|LegR|Torso|Head)$/;
+const zoneOf = (n) => (/Head|Neck/.test(n) ? 1 : /Hand/.test(n) ? 4 : /Arm/.test(n) ? 2 : /Leg|Foot/.test(n) ? 3 : 0); // layer_fit.ZONES
+const groupOf = (n) => (/Head|Neck/.test(n) ? 1 : /Arm|Hand/.test(n) ? (/_L$/.test(n) ? 2 : 3) : /Leg|Foot/.test(n) ? (/_L$/.test(n) ? 4 : 5) : 0); // tronc, tête, bras G/D, jambe G/D
+const q = (v) => Math.round((v || 0) * 10) / 10;
+const flat = (a) => { const o = new Float32Array(a.count * 3); for (let i = 0; i < a.count; i++) { o[i * 3] = a.getX(i); o[i * 3 + 1] = a.getY(i); o[i * 3 + 2] = a.getZ(i); } return o; }; // attributs entrelacés du .glb
+
+function morphed(m, g) { // positions de repos avec les morphs (arrondis au dixième) de ce maillage : là où on mesure
+  const P = flat(g.attributes.position), M = g.morphAttributes.position, inf = m.morphTargetInfluences;
+  if (M && inf) for (let k = 0; k < M.length; k++) { const w = q(inf[k]); if (!w) continue; const D = flat(M[k]); for (let i = 0; i < P.length; i++) P[i] += D[i] * w; }
+  return P;
+}
+
+function zones(m, g) { // par sommet (os dominant) : Z zone (torse, tête, bras, jambe, main) et G groupe (layer_fit.axisOf)
+  const si = g.attributes.skinIndex, sw = g.attributes.skinWeight, n = g.attributes.position.count, Z = new Uint8Array(n), G = new Uint8Array(n);
+  if (!si || !sw || !m.skeleton) return { Z, G };
+  const nm = m.skeleton.bones.map((b) => (b && b.name) || ''), zb = nm.map(zoneOf), gb = nm.map(groupOf);
+  for (let i = 0; i < n; i++) { let bw = -1, bb = 0; for (let c = 0; c < 4; c++) { const w = sw.getComponent(i, c); if (w > bw) { bw = w; bb = si.getComponent(i, c); } } Z[i] = zb[bb] || 0; G[i] = gb[bb] || 0; }
+  return { Z, G };
+}
+
+function tucked(P, g, tk) { // le rentré du shader (gfx_cloth TUCK), pour mesurer le corps où il est vraiment
+  const N = g.attributes.normal, zo = g.attributes._zone, out = Float32Array.from(P); if (!tk || !N) return out;
+  for (let i = 0; i < out.length / 3; i++) {
+    const z = zo ? zo.getX(i) : 0, y = g.attributes.position.getY(i), a = z < 0.5 ? tk[0] : z < 1.5 ? 0 : z < 3.5 ? (y > 1.15 ? tk[1] : tk[2]) : y > 0.55 ? tk[3] : tk[4];
+    out[i * 3] -= N.getX(i) * a; out[i * 3 + 1] -= N.getY(i) * a; out[i * 3 + 2] -= N.getZ(i) * a;
+  }
+  return out;
+}
+
+function wrap(g, P) { // même index, mêmes attributs et mêmes morphs (même programme que les autres pièces), positions propres
+  const w = new THREE.BufferGeometry(); w.index = g.index;
+  for (const k in g.attributes) if (k !== 'position') w.setAttribute(k, g.attributes[k]);
+  w.setAttribute('position', new THREE.BufferAttribute(P, 3)); w.morphAttributes = g.morphAttributes; w.morphTargetsRelative = g.morphTargetsRelative;
+  w.groups = g.groups; w.userData = { fit0: g };
+  return w;
+}
+
+const _m = new THREE.Matrix4(), _v = new THREE.Vector3();
+function skeletonAxis(m) { // segments de repos du squelette (layer_fit.axisOf) : tronc vertical, épaules, bras, bassin, jambes, tête
+  const sk = m.skeleton, p = {};
+  sk.bones.forEach((b, j) => { if (b) p[b.name] = _v.setFromMatrixPosition(_m.copy(sk.boneInverses[j]).invert()).toArray(); });
+  if (!p.Hips || !p.Neck || !p.Head || !p.UpperArm_L) return null;
+  const S = [], SG = [], seg = (g, a, b) => { if (a && b) { S.push(...a, ...b); SG.push(g); } }, ext = (a, b, k) => a && b && [b[0] + (b[0] - a[0]) * k, b[1] + (b[1] - a[1]) * k, b[2] + (b[2] - a[2]) * k];
+  seg(0, [p.Hips[0], 0.05, p.Hips[2]], p.Hips); seg(0, p.Hips, p.Spine); seg(0, p.Spine, p.Chest); seg(0, p.Chest, p.Neck); seg(1, p.Neck, p.Head); seg(1, p.Head, [p.Head[0], p.Head[1] + 0.2, p.Head[2]]);
+  ['L', 'R'].forEach((s, j) => {
+    const ua = p['UpperArm_' + s], la = p['LowerArm_' + s], h = p['Hand_' + s], ul = p['UpperLeg_' + s], ll = p['LowerLeg_' + s], f = p['Foot_' + s];
+    seg(0, [0, ua[1], 0], ua); seg(2 + j, ua, la); seg(2 + j, la, h); seg(2 + j, h, ext(la, h, 0.35)); seg(4 + j, p.Hips, ul); seg(4 + j, ul, ll); seg(4 + j, ll, f); seg(4 + j, f, f && [f[0], f[1] - 0.04, f[2] + 0.13]);
+  });
+  return { S: new Float32Array(S), SG: new Uint8Array(SG) };
+}
+
+function meshesOf(body, pm) { // [{ m, key }] : maillages du corps puis pièces d'habit (os) ; cheveux, barbe et outils à part
+  const out = [];
+  body.traverse((o) => { if (o.isSkinnedMesh && BODY.test(o.name)) out.push({ m: o, key: 'body' }); });
+  for (const k of Object.keys(pm || {}).sort()) if (layerOf(k)) for (const o of pm[k]) if (o.isSkinnedMesh) out.push({ m: o, key: k });
+  return out;
+}
+
+export function unfitRig(body) { // rend à chaque maillage sa géométrie d'origine (avant rhabillage et changement de tablier)
+  body.traverse((o) => { if (o.isMesh && o.geometry && o.geometry.userData && o.geometry.userData.fit0) o.geometry = o.geometry.userData.fit0; });
+}
+
+// Ajuste les couches d'un humain riggé (build ou rhabillage). L : look (tk, apron) ; renvoie le nombre de sommets poussés.
+export function fitRig(body, L) {
+  const u = body.userData || {}, list = meshesOf(body, u.pm); unfitRig(body);
+  if (!list.some((e) => e.key !== 'body')) return 0;
+  const tor = list.find((e) => e.key === 'body' && /Torso/.test(e.m.name)), inf = tor && tor.m.morphTargetInfluences ? Array.from(tor.m.morphTargetInfluences, q).join() : '';
+  const key = [u.lod | 0, L.sex ? 1 : 0, list.map((e) => e.key + ':' + e.m.name).join(','), (L.tk || []).map((v) => v.toFixed(3)).join(), inf, L.apron | 0].join('|');
+  let geos = CACHE.get(key);
+  if (!geos) {
+    const A = skeletonAxis(list[0].m); if (!A) return 0;
+    const parts = list.map((e) => { const g = e.m.geometry, P0 = morphed(e.m, g), P = e.key === 'body' ? tucked(P0, g, L.tk) : P0, zg = zones(e.m, g); return { key: e.key, P, ...axisOf(P, A.S, A.SG, zg.G), I: g.index ? g.index.array : null, Z: zg.Z }; });
+    const push = fitLayers(parts); geos = []; let n = 0;
+    parts.forEach((p, j) => {
+      const g = list[j].m.geometry, U = push[j], P = flat(g.attributes.position), N = p.D; let any = false; // poussée posée sur la position sans morphs
+      for (let i = 0; i < U.length; i++) if (U[i]) { any = true; n++; P[i * 3] -= N[i * 3] * U[i]; P[i * 3 + 1] -= N[i * 3 + 1] * U[i]; P[i * 3 + 2] -= N[i * 3 + 2] * U[i]; }
+      geos.push(any ? wrap(g, P) : null);
+    });
+    geos.n = n; CACHE.set(key, geos);
+  }
+  list.forEach((e, j) => { if (geos[j]) e.m.geometry = geos[j]; });
+  return geos.n;
+}
+fitRig.cache = CACHE;

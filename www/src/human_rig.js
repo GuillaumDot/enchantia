@@ -5,6 +5,7 @@ import { GLTFLoader } from '../vendor/GLTFLoader.js';
 import { clone as cloneSkinned } from '../vendor/SkeletonUtils.js';
 import { createClothMaterial, clothRegions, clothStyle, clothApron, REGIONS } from './gfx_cloth.js';
 import { fitSkirt } from './cloth_fit.js';
+import { fitRig, unfitRig } from './gfx_layers.js';
 import { signUniforms, setSigns } from './gfx_signs.js';
 import { markUniforms, zoneAttr } from './gfx_marks.js';
 import { childKey, childClips } from './rig_child.js';
@@ -115,9 +116,13 @@ function addPiece(p, body, rig, key, mats, morphs) { // une pièce montée : les
   return out;
 }
 
+// Prise : le manche passe devant l'avant-bras (dans le poing, pas dans le poignet), un peu en dehors, le pied du bâton écarté de la
+// robe. Repère du montage = repère du monde au repos (x dehors pour la main gauche, z devant). [dehors, devant, pied en dehors (rad)]
+const GRIP = { staff: [0.012, 0.05, 0.06], stick: [0.012, 0.05, 0.05], hoe: [0.012, 0.05, 0.04], hammer: [0.01, 0.03, 0], lantern: [0.035, 0.03, 0] };
 function mountTool(src, body, key, mats, morphs) { // outil rigide : origine = paume ; lanterne en main gauche
-  const s = body.getObjectByName(key === 'hm_tool_lantern' ? 'Socket_HandL' : 'Socket_HandR'); if (!s) return null;
-  const mount = new THREE.Object3D(); mount.name = 'ToolMount'; mount.position.copy(s.position); mount.quaternion.copy(s.quaternion); s.parent.add(mount);
+  const left = key === 'hm_tool_lantern', s = body.getObjectByName(left ? 'Socket_HandL' : 'Socket_HandR'); if (!s) return null;
+  const mount = new THREE.Object3D(), g = GRIP[key.slice(8)], sd = left ? 1 : -1; mount.name = 'ToolMount'; mount.position.copy(s.position); mount.quaternion.copy(s.quaternion); s.parent.add(mount);
+  if (g) { mount.translateX(sd * g[0]); mount.translateZ(g[1]); mount.rotateZ(-sd * g[2]); }
   const t = src.clone(true); t.name = 'Tool';
   t.traverse((o) => { if (o.isMesh) dress(o, mats, morphs); });
   mount.add(t);
@@ -136,7 +141,8 @@ export function buildRiggedHuman(L, lod) { // Promise<Object3D | null> : corps +
     clothApron(pm.hm_apron, L.apron); // tablier de toile ou de cuir (harmony.js)
     boneFix(body, morphs);
     body.name = 'Rig' + (lod ? 1 : 0);
-    body.userData = { clips: b.clips, lod: lod ? 1 : 0, cape: body.getObjectByName('Cape'), mats, pieces: keys, pm };
+    body.userData = { clips: b.clips, lod: lod ? 1 : 0, cape: body.getObjectByName('Cape'), mats, pieces: keys, pm, kid: !!kid, armOut: kid ? 0 : 0.18 * morphs.Fat }; // gros : bras écartés du ventre (human_pose.js)
+    if (!kid) fitRig(body, L); // couches sans traversée (gfx_layers.js)
     return body;
   });
 }
@@ -147,12 +153,12 @@ buildRiggedHuman.redress = (body, L) => {
   const u = body.userData, sfx = u.lod ? '_lod1' : '', keys = humanPieces(L), pm = u.pm || (u.pm = {}), hips = body.getObjectByName('Hips'), rig = hips ? hips.parent : body;
   const tint = humanTints(L), morphs = humanMorphs(L);
   u.mats[0].userData.tint.forEach((c, k) => c.copy(tint[k])); for (const m of u.mats) m.userData.style.copy(clothStyle(L)); setTuck(u.mats[0], L); setSigns(u.mats[0].userData.sg, L);
-  for (const k in pm) if (!keys.includes(k)) { for (const o of pm[k]) o.removeFromParent(); delete pm[k]; }
+  unfitRig(body); for (const k in pm) if (!keys.includes(k)) { for (const o of pm[k]) o.removeFromParent(); delete pm[k]; }
   const add = keys.filter((k) => !pm[k]);
   return Promise.all(add.map((k) => loadHumanGlb(k + sfx))).then((ps) => {
     ps.forEach((p, j) => { pm[add[j]] = addPiece(p, body, rig, add[j], u.mats, morphs); });
     clothApron(pm.hm_apron, L.apron);
-    u.pieces = keys; u.cape = body.getObjectByName('Cape');
+    u.pieces = keys; u.cape = body.getObjectByName('Cape'); if (!u.kid) { u.armOut = 0.18 * morphs.Fat; fitRig(body, L); }
     return body;
   });
 };
