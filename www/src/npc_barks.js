@@ -116,7 +116,7 @@ export function stepBarks(b, dt) {
     _v.set(p.x, p.y + 2.25 * (s.mesh.userData.look ? s.mesh.userData.look.height || 1 : 1), p.z).project(cam);
     if (_v.z > 1) { s.d.style.opacity = '0'; continue; }
     const x = (_v.x * 0.5 + 0.5) * w, y = (-_v.y * 0.5 + 0.5) * h;
-    s.d.style.transform = `translate3d(${x | 0}px,${y | 0}px,0) translate(-50%,-100%)`;
+    s.d.style.transform = `translate3d(${x | 0}px,${(y | 0) - 48}px,0) translate(-50%,-100%)`; // 48 px plus haut : l'étiquette d'interaction (interact_fx) tient juste au-dessus de la tête
     s.d.style.opacity = (k < 0.08 ? k / 0.08 : k > 0.85 ? (1 - k) / 0.15 : 1).toFixed(2);
   }
 }

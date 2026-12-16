@@ -2,13 +2,12 @@
 // Coin bas-gauche laissé libre pour le joystick virtuel. Tap1/Tap2 + réticule décalé (+36 pt) conservés.
 import { getNpc } from './state.js'; import { topLevel } from './disciplines.js';
 import { renderCharcoalMap } from './ui_views.js';
-import { initCompass, updateCompass, drawMiniOverlay } from './ui_compass.js';
+import { initCompass, updateCompass, drawMiniOverlay } from './ui_compass.js'; import { attachSeal, petalInfo } from './ui_seal.js';
 
 const el = (tag, cls, parent, txt) => { const e = document.createElement(tag); if (cls) e.className = cls; if (txt != null) e.textContent = txt; if (parent) parent.appendChild(e); return e; };
 const ORDERS = ['Suivre', 'Tenir', 'Attaquer', 'Repli'], ORDER_ICON = ['flank', 'guard', 'attack', 'retreat'];
 const POSTURES = ['Debout', 'Accroupi', 'Couché'], POSTURE_ICON = ['icon_wait_v2', 'icon_wait_v3', 'ui_status_prone'];
 const PARTS = ['Torse', 'Tête', 'Bras G', 'Bras D', 'Jambe G', 'Jambe D'], PART_ICON = ['torso', 'head', 'arm', 'arm', 'leg', 'leg'];
-const MENU = [['map', 'Carte', 'icon_map_v3'], ['craft', 'Atelier', 'icon_craft'], ['book', 'Livre', 'icon_book']]; // tiroir « Menu » ; Sac reste visible
 const NEEDS = [['hunger', 'Faim'], ['thirst', 'Soif'], ['cold', 'Froid'], ['fatigue', 'Fatigue']]; // icônes ui_need_<clé>.webp
 const ico = (name) => `url(./ui/${name}.webp)`, HERO = {};
 const iconBtn = (parent, cls, icon, label) => { const b = el('button', 'hud-ib ' + cls, parent); b.style.setProperty('--ico', ico(icon)); if (label) el('span', 'hud-ib-l', b, label); b.setAttribute('aria-label', label || cls); return b; };
@@ -40,23 +39,12 @@ export function initHud(root, h = {}) {
   for (let i = 0; i < 5; i++) el('i', '', hud.noise);
   hud.clock = el('div', 'hud-clock', top, '');
   hud.hint = el('div', 'hud-hint', root, '');
-  // Haut-droite : Sac + Menu (tiroir Carte/Atelier/Livre/Photo) + mini-carte ronde. Moins d'icônes à l'écran.
+  // Haut-droite : le Sceau (menu au glisser du pouce, ui_seal.js) remplace Sac + tiroir ; mini-carte ronde en mode Guidé.
   const tr = el('div', 'hud-tr', root);
-  const menu = el('div', 'hud-menu-bar', tr);
-  iconBtn(menu, 'hud-mb', 'icon_bag', 'Sac').onclick = () => h.onAction && h.onAction('inv');
-  const more = el('button', 'hud-mb hud-more', menu, '☰'); more.setAttribute('aria-label', 'Menu');
-  hud.drawer = el('div', 'hud-drawer', tr); hud.drawer.hidden = true;
-  const closeDrawer = () => { hud.drawer.hidden = true; more.classList.remove('on'); };
-  more.onclick = () => { hud.drawer.hidden = !hud.drawer.hidden; more.classList.toggle('on', !hud.drawer.hidden); if (!hud.drawer.hidden && h.onDrawer) h.onDrawer(); }; // un seul panneau ouvert
-  if (typeof document !== 'undefined') document.addEventListener('pointerdown', (e) => { if (!hud.drawer.hidden && !hud.photo && !tr.contains(e.target)) closeDrawer(); }, true); // toucher ailleurs = refermer
-  hud.menuBtns = MENU.map(([key, label, icon]) => {
-    const b = el('button', 'hud-dr', hud.drawer, label); b.style.setProperty('--ico', ico(icon));
-    b.onclick = () => { closeDrawer(); if (h.onAction) h.onAction(key); };
-    return b;
-  });
   hud.menuBtn = hud.portraits[0]; // fiche personnage = toucher le portrait du héros
-  hud.photoBtn = el('button', 'hud-dr hud-photo', hud.drawer, 'Photo'); hud.photoBtn.style.setProperty('--ico', ico('ui_icon_photo'));
-  hud.photoBtn.onclick = () => { if (!hud.photo) closeDrawer(); togglePhotoMode(hud); };
+  hud.sealBtn = el('button', 'hud-seal', tr); hud.sealBtn.setAttribute('aria-label', 'Menu');
+  hud.seal = attachSeal(hud.sealBtn, { onPick: (k) => (k === 'photo' ? togglePhotoMode(hud, true) : h.onAction && h.onAction(k)), info: (k) => petalInfo(hud.st, k),
+    onTap: () => hud.photo && !togglePhotoMode(hud, false), onOpen: () => h.onDrawer && h.onDrawer() }); // en photo, le Sceau est la sortie
   const mm = el('button', 'hud-minimap', tr);
   hud.minimap = el('canvas', '', mm); hud.minimap.width = hud.minimap.height = 96;
   hud.mmDir = el('i', 'mm-dir', mm, '▲');
@@ -124,7 +112,7 @@ export function updateHud(hud, v) {
     setFlag(hud, 'ps' + i, p, 'sel', !!m.selected);
     if (hud.last['pv' + i] !== !!m.name) { hud.last['pv' + i] = !!m.name; p.style.display = m.name ? '' : 'none'; }
   });
-  if (v.s) heroStats(hud, v.s);
+  if (v.s) { hud.st = v.s; heroStats(hud, v.s); }
   const ap = v.ap ?? 10;
   if (hud.last.ap !== ap) { hud.last.ap = ap; hud.apPips.forEach((pip, i) => pip.classList.toggle('on', i < ap)); }
   const fight = !!v.inCombat;
@@ -143,7 +131,7 @@ export function updateHud(hud, v) {
     });
   }
   setFlag(hud, 'fight', hud.root, 'in-combat', fight);
-  if (fight && hud.drawer && !hud.drawer.hidden && !hud.photo) hud.drawer.hidden = true;
+  if (fight && hud.seal && hud.seal.open) hud.seal.close();
   setText(hud, 'hint', hud.hint, v.hint || '');
 }
 

@@ -155,6 +155,15 @@ ALL.push('gfx_cloth', 'gfx_surface'); Object.assign(EXPORTS, { gfx_cloth: 'REGIO
     anim_live: 'playGesture feedAnimFx stepAnimLive',
     cart_rig: 'cartKey swapCart stepCart' }); }
 // <<< animations
+// >>> interface : listes ajoutées à part, pour ne pas heurter les lignes partagées (tools/addmod.mjs)
+CORE.push('ui_flick', 'bag_map'); ALL.push('ui_flick', 'ui_seal', 'ui_book', 'bag_map', 'ui_grain');
+Object.assign(EXPORTS, {
+  ui_flick: 'FAN fanAngles fanLayout flickPick swipeOf turnPage',
+  ui_seal: 'PETALS petalInfo attachSeal',
+  ui_book: 'bindBook leaf engrave',
+  bag_map: 'KG_CELL tileOf bagMap',
+  ui_grain: 'GRAINS grainPixel weaveGrain' });
+// <<< interface
 const assert = (c, m) => { if (!c) throw new Error(m || 'assertion'); };
 async function test(name, fn) { try { await fn(); results.push([true, name]); } catch (e) { results.push([false, name, e && (e.stack || e.message) || String(e)]); } }
 const src = (m) => (globalThis.__readSrc ? globalThis.__readSrc(m) : fetch(SRC + m + '.js').then((r) => r.text()));
@@ -2500,6 +2509,49 @@ await test('Harmonisation 81-83 : marcher jusqu\'à l\'objet, la main le saisit,
   assert(/holdGround\(app, it\.x, it\.y\)/.test(ifx) && /'rummage', 'loot_chest'/.test(ifx) && /keep: \(\) => app\.lootUi\.box === box/.test(ifx) && /stepGroundGfx\(app, dt\)/.test(ifx), 'interactions : tas tenu, fouille tant que la fenêtre est ouverte');
   assert(/t === 'put_down'/.test(al) && /it\.kind === 'pickup' \|\| it\.kind === 'search'/.test(al) && /u\.onTouch = q\.touch/.test(al), 'gestes : poser, aller jusqu\'à l\'objet, la main déclenche la prise');
   assert(/stepGroundDay\(s\)/.test(sc) && !/stepGroundDay|stepCart|stepAnimLive/.test(mn), 'les pas de simulation restent dans sim_core');
+});
+await test('Interface : le Sceau au glisser du pouce, le Grimoire à signets, pages tournées au doigt, monde figé en gravure', async () => {
+  const F = await import(SRC + 'ui_flick.js'), R = [5, 4], at = (a, d) => F.flickPick(Math.cos(a * Math.PI / 180) * d, Math.sin(a * Math.PI / 180) * d, R);
+  assert(F.flickPick(5, 8, R) === null, 'zone morte au centre du Sceau');
+  assert(at(180, 120).ring === 0 && at(180, 120).i === 0 && at(135, 120).i === 2 && at(90, 120).i === 4 && at(158, 140).i === 1, 'couronne intérieure : gauche = Carte, diagonale = Sac, bas = Atelier');
+  assert(at(180, 260).ring === 1 && at(180, 260).i === 0 && at(90, 260).i === 3 && at(-120, 120).i === 0 && at(20, 120).i === 4, 'couronne extérieure ; un geste hors du quart vise le bord le plus proche');
+  const L = F.fanLayout(R); assert(L.length === 9 && L[0].x < -200 && L[0].y > 10 && L[4].x > -30 && L[4].x < 0 && L[4].y > 200 && L[5].x < -270, 'disposition en quart de cercle, marges du haut et du bord droit');
+  for (let k = 1; k < 9; k++) if (L[k].ring === L[k - 1].ring) assert(Math.hypot(L[k].x - L[k - 1].x, L[k].y - L[k - 1].y) >= 68, 'pétales de 68 px sans chevauchement');
+  assert(F.swipeOf(-90, 10, 200) === 1 && F.swipeOf(90, -12, 300) === -1 && F.swipeOf(-40, 0, 100) === 0 && F.swipeOf(-90, 70, 200) === 0 && F.swipeOf(-120, 0, 900) === 0, 'glisser : suivante, précédente ; trop court, trop vertical, trop lent = rien');
+  const C = [3, 1, 4]; assert(F.turnPage(C, 0, 2, 1).join() === '1,0' && F.turnPage(C, 1, 0, 1).join() === '2,0' && F.turnPage(C, 2, 0, -1).join() === '1,0' && F.turnPage(C, 1, 0, -1).join() === '0,2' && F.turnPage(C, 2, 3, 1) === null && F.turnPage(C, 0, 0, -1) === null, 'pages puis onglets, sans boucle');
+  const Se = await import(SRC + 'ui_seal.js'), s = world(77, 4); s.playerIdx = 0; s.quests = [{ done: false }, { done: true }];
+  assert(/^\d+ \/ \d+ PV$/.test(Se.petalInfo(s, 'sheet')) && Se.petalInfo(s, 'quests') === '1 en cours' && /^Jour \d+$/.test(Se.petalInfo(s, 'book')) && Se.petalInfo(null, 'inv') === '', 'lignes vivantes des pétales');
+  assert(Se.PETALS[0].length === 5 && Se.PETALS.flat().every(([k]) => /^(map|quests|inv|sheet|craft|book|kin|sys|photo)$/.test(k)) && /inv\|map\|craft\|book\|quests\|sheet\|kin\|sys/.test(await src('main')), 'chaque pétale s\'ouvre depuis main');
+  const B = await import(SRC + 'bag_map.js'), Gr0 = await import(SRC + 'ui_grain.js');
+  assert(B.tileOf(200).cells === 1 && B.tileOf(2400).w === 2 && B.tileOf(4000).w * B.tileOf(4000).h === 4 && B.tileOf(30000).w === 3 && B.tileOf(30000).h === 3, 'une case = un kilo, blocs lisibles');
+  const bm = B.bagMap([{ key: 'a', grams: 1200, n: 1 }, { key: 'b', grams: 3000, n: 2 }], 20); assert(bm.used === 1 + 6 && bm.max === 30 && bm.free === 23 && bm.heavyAt === 20 && bm.over === 0 && B.bagMap([{ key: 'c', grams: 40000, n: 1 }], 20).over === 10, 'charge, « chargé » au-delà, surcharge');
+  for (const k of Gr0.GRAINS) { const a = Gr0.grainPixel(k, 0, 5), b = Gr0.grainPixel(k, 128, 5), c = Gr0.grainPixel(k, 3, 7); assert(c.length === 4 && c[3] >= 0 && c[3] <= 255 && Math.abs(a[3] - b[3]) < 1e-6, 'matière ' + k + ' sans couture'); }
+  if (!HAS_DOM) return;
+  const H = await import(SRC + 'ui_hud.js'), U = await import(SRC + 'ui_menus.js'), root = document.createElement('div'); document.body.appendChild(root);
+  const got = [], hud = H.initHud(root, { onAction: (k) => got.push(k) });
+  assert(hud.sealBtn.classList.contains('seal') && !root.querySelector('.hud-drawer, .hud-more'), 'le Sceau remplace Sac + tiroir');
+  hud.sealBtn.click(); assert(hud.seal.open && !hud.seal.el.hidden && hud.seal.el.querySelectorAll('.petal').length === 9, 'toucher : l\'éventail reste ouvert');
+  hud.seal.el.querySelector('.petal[data-k=inv]').click(); assert(got[0] === 'inv' && !hud.seal.open, 'pétale touché = Sac');
+  const r = hud.sealBtn.getBoundingClientRect(), cx = r.left + r.width / 2, cy = r.top + r.height / 2;
+  const ev = (el, t, x, y) => el.dispatchEvent(new PointerEvent(t, { pointerId: 7, clientX: x, clientY: y, bubbles: true, isPrimary: true }));
+  ev(hud.sealBtn, 'pointerdown', cx, cy); ev(hud.sealBtn, 'pointermove', cx - 60, cy + 60); ev(hud.sealBtn, 'pointermove', cx - 150, cy + 4);
+  assert(hud.seal.open && hud.seal.el.querySelector('.petal.on').dataset.k === 'map' && /Carte/.test(hud.seal.el.querySelector('.seal-cap').textContent), 'glisser : le pétale visé s\'allume, son nom en grand');
+  ev(hud.sealBtn, 'pointerup', cx - 150, cy + 4); assert(got[1] === 'map' && !hud.seal.open, 'relâcher ouvre, sans regarder');
+  ev(hud.sealBtn, 'pointerdown', cx, cy); ev(hud.sealBtn, 'pointermove', cx - 15, cy + 12); ev(hud.sealBtn, 'pointerup', cx - 15, cy + 12); assert(got.length === 2 && !hud.seal.open, 'relâcher au centre : rien');
+  const app = { state: s, hud, pauseGpuForMenu(on) { app.paused = on; } };
+  let w = U.openWindow(app, 'inv'); assert(document.body.classList.contains('enc-fige') && app.paused && w.close.classList.contains('seal'), 'livre ouvert : monde en gravure, le même Sceau au coin');
+  U.openWindow(app, 'map'); w = U.openWindow(app, 'character'); assert(w.at[1] === 1 && w.tabs.querySelector('.on').title === 'Sac', 'signet : la fenêtre rouvre la page laissée');
+  w = U.openWindow(app, 'sheet'); assert(w.at[1] === 0 && w.at[2] === 0 && w.root.classList.contains('paged') && w.tabs.children[3].textContent === 'Livre', 'Fiche ; onglets courts quand les pages partagent la ligne');
+  ev(w.body, 'pointerdown', 400, 200); ev(w.body, 'pointerup', 300, 205); assert(w.at[2] === 1 && w.body.querySelector('.win-page.leaf-n'), 'glisser vers la gauche : Disciplines');
+  ev(w.body, 'pointerdown', 300, 200); ev(w.body, 'pointerup', 420, 190); assert(w.at[2] === 0 && w.body.querySelector('.win-page.leaf-p'), 'vers la droite : retour à la Fiche');
+  ev(w.body, 'pointerdown', 300, 200); ev(w.body, 'pointerup', 420, 190); assert(w.at[1] === 0 && w.at[2] === 0 && w.body.querySelector('.leaf-bump'), 'début du livre : la page rebondit');
+  U.openWindow(app, 'kin'); assert(w.body.classList.contains('leaf-u'), 'autre signet : la page glisse');
+  w.close.click(); assert(w.root.classList.contains('sealing') && !document.body.classList.contains('enc-fige') && app.paused === false, 'toucher le Sceau : le livre se rescelle, le monde reprend ses couleurs');
+  await new Promise((ok) => setTimeout(ok, 320)); assert(w.root.classList.contains('hidden') && !w.root.classList.contains('sealing'), 'puis disparaît');
+  w = U.openWindow(app, 'inv'); U.openWindow(app, null); U.openWindow(app, 'inv'); await new Promise((ok) => setTimeout(ok, 320)); assert(!w.root.classList.contains('hidden'), 'rouvrir pendant la fermeture annule');
+  const grid = w.body.querySelector('.inv-grid.kg'); assert(grid && grid.querySelectorAll('.inv-cell.empty').length > 10 && /une case = un kilo/.test(w.body.textContent), 'le Sac en kilos');
+  U.openWindow(app, null); root.remove();
+  const Gr = await import(SRC + 'ui_grain.js'); Gr.weaveGrain(true); assert(Gr.GRAINS.every((k) => /^url\(data:image\/png/.test(document.documentElement.style.getPropertyValue('--tx-' + k))), 'matières tissées en variables CSS');
 });
 const ok = results.filter((r) => r[0]).length;
 const lines = results.map((r) => (r[0] ? '✅ ' : '❌ ') + r[1] + (r[2] ? '\n   ' + r[2] : ''));

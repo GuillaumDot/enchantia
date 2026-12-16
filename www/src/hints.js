@@ -5,7 +5,7 @@ export const HINTS = Object.freeze({
   begin: [0, 'Pouce gauche pour marcher. Touchez ce que vous voulez atteindre.'],
   fight: [1, 'Un toucher montre le coup et sa chance. Un second le porte.'],
   wound: [2, 'Vous saignez. Un bandage arrête le sang : il est dans votre sac.'],
-  window: [3, 'Quatre fenêtres : vous, le monde, les vôtres, le système.'],
+  window: [3, 'Un livre à quatre signets. Glissez le doigt pour tourner la page.'],
   talk: [4, 'Les gens se souviennent de ce que vous leur faites.'],
   thirst: [5, 'La gorge brûle. Un puits, une rivière : buvez.'],
   hunger: [6, 'Le ventre crie. Mangez avant que les forces vous quittent.'],
