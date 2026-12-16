@@ -476,6 +476,11 @@ Object.assign(EXPORTS, {
   gfx_carry: 'GESTURE carryLook stepCarryGfx',
   carry_fx: 'UN_LINES uneaseLine stepCarryFx' });
 // <<< équipement porté
+// >>> patience des PNJ : listes ajoutées à part, pour ne pas heurter les lignes partagées (tools/addmod.mjs)
+CORE.push('npc_patience'); ALL.push('npc_patience');
+Object.assign(EXPORTS, {
+  npc_patience: 'PATIENCE patienceOf talkOpen talkTurn patienceLeft' });
+// <<< patience des PNJ
 const assert = (c, m) => { if (!c) throw new Error(m || 'assertion'); };
 async function test(name, fn) { try { await fn(); results.push([true, name]); } catch (e) { results.push([false, name, e && (e.stack || e.message) || String(e)]); } }
 const src = (m) => (globalThis.__readSrc ? globalThis.__readSrc(m) : fetch(SRC + m + '.js').then((r) => r.text()));
@@ -4000,6 +4005,46 @@ await test('Rencontres : un inconnu vient voir le héros selon son caractère, l
   ec.town = t0; assert(MT.takeSaid(s).every((q) => q.text && q.t <= s.tick), 'file des bulles');
 });
 // <<< tests parole des PNJ
+// >>> tests patience des PNJ
+await test('Patience : un habitant pressé par son plan coupe court, redemander le lasse, il boude une heure ; affaires et loi ne coûtent rien', async () => {
+  const SC = await import(SRC + 'sim_core.js'), PT = await import(SRC + 'npc_patience.js'), IN = await import(SRC + 'interact_npc.js'), LO = await import(SRC + 'npc_look.js'), HT = await import(SRC + 'hero_traits.js');
+  const s = createWorldState(4242); M.collide.installCollide(s, M.grid.getCell); SC.populateWorld(s, { name: 'Veilleur' }); SC.installSim(s);
+  const me = s.playerIdx, role = (i) => LO.npcRole(getNpc(s, i), s.ext[i]), ask = (i, k) => PT.talkTurn(s, i, k, () => IN.npcChoose(s, i, k));
+  let a = -1; for (let i = 0; i < s.npcCount && a < 0; i++) { const n = getNpc(s, i); if (n.bitFlags & FL.ALIVE && !(n.bitFlags & (FL.BEAST | FL.PLAYER | FL.ASLEEP)) && s.ext[i] && s.ext[i].town === 0 && /^(farmer|smith|hunter)$/.test(role(i)) && HT.traitsOf(s, i).temper.k === 'bold') a = i; }
+  assert(a >= 0, 'un adulte au caractère neutre');
+  const e = s.ext[a]; e.op = 0; s.mind = s.mind || []; s.rt = s.rt || []; delete s.mind[a]; s.rt[a] = { act: 'wander' };
+  const base = PT.patienceOf(s, a); assert(base.max === PT.PATIENCE.base && base.why === '', 'rien ne le presse : ' + base.max);
+  s.mind[a] = { k: 'eat' }; const hungry = PT.patienceOf(s, a); assert(hungry.max === base.max - 3 && hungry.why === 'eat', 'il a faim : moins de temps');
+  e.op = 60; assert(PT.patienceOf(s, a).max === hungry.max + 3, 'un ami : plus de temps'); e.op = 0;
+  s.rt[a] = { act: 'work' }; assert(PT.patienceOf(s, a).max === hungry.max - 1, 'à l\'ouvrage : encore moins');
+  s.rt[a] = { act: 'wander' }; delete s.mind[a];
+  // la conversation : chaque question use un cran, la même question deux, et la réponse se résume
+  assert(PT.talkOpen(s, a) === null && PT.patienceLeft(s, a) === base.max, 'il écoute');
+  const w1 = ask(a, 'who'); assert(w1.text && !/déjà dit/.test(w1.text) && PT.patienceLeft(s, a) === base.max - 1, 'première fois : toute l\'histoire');
+  const t0 = PT.patienceLeft(s, a); ask(a, 'trade'); ask(a, 'back'); assert(PT.patienceLeft(s, a) === t0, 'les affaires ne lassent pas');
+  const w2 = ask(a, 'who'); assert(/^Je te l'ai déjà dit\./.test(w2.text) && w2.text.length < w1.text.length + 40, 'redemander : il résume : ' + w2.text);
+  assert(PT.patienceLeft(s, a) === t0 - 2, 'redemander coûte deux crans');
+  const op0 = e.op | 0, ev0 = s.events.length, r = ask(a, 'who');
+  assert(r && r.close && /radotes|Assez/.test(r.text), 'il coupe court : ' + (r && r.text));
+  assert(e.op < op0 && s.events.slice(ev0).some((v) => v.t === 'patience' && v.idx === a && v.rep), 'un peu de rancune, et on le sait');
+  const cold = PT.talkOpen(s, a); assert(cold && /plus rien à te dire/.test(cold.text) && PT.patienceLeft(s, a) === 0, 'il refuse de reparler : ' + (cold && cold.text));
+  // le garde qui t'arrête, lui, va au bout ; une heure plus tard, il reparle, pressé par la faim, et se souvient de ce qu'on lui a demandé
+  s.arrest = { by: a }; assert(PT.talkOpen(s, a) === null, 'une arrestation va au bout'); s.arrest = null; s._pt.get(a).until = s.tick + 5;
+  s.tick += PT.PATIENCE.cool + 10; s.mind[a] = { k: 'eat' };
+  assert(PT.talkOpen(s, a) === null && PT.patienceLeft(s, a) === hungry.max, 'une heure après : il reparle');
+  const y = ask(a, 'why'); assert(/ventre creux\.$/.test(y.text) && PT.patienceLeft(s, a) === hungry.max - 1, 'il presse le héros : ' + y.text);
+  // fermer puis rouvrir ne remet pas les compteurs à zéro ; la patience revient d'un cran par 10 minutes
+  const l1 = PT.patienceLeft(s, a); PT.talkOpen(s, a); assert(PT.patienceLeft(s, a) === l1, 'rouvrir tout de suite : rien de rendu');
+  s.tick += PT.PATIENCE.back * 2; PT.talkOpen(s, a); assert(PT.patienceLeft(s, a) === Math.min(hungry.max, l1 + 2), '20 minutes : la patience revient');
+  const ev1 = s.events.length, z = ask(a, 'who'); assert(z.close && s.events.slice(ev1).some((v) => v.t === 'patience' && v.why === 'eat'), 'la même journée, la question déjà posée l\'achève : ' + z.text);
+  assert(PT.talkTurn.chat('news') && !PT.talkTurn.chat('trade') && !PT.talkTurn.chat('a_pay') && !PT.talkTurn.chat('turnin'), 'seule la causette coûte');
+  if (typeof document !== 'undefined') { // l'interface : fâché, il ne propose plus que ses affaires
+    const Dg = await import(SRC + 'ui_dialog.js'), ad = { state: s, ctx: {} }; s._pt.get(a).until = s.tick + 50; s._pt.get(a).rep = 1;
+    const g = Dg.openDialog(ad, a); assert(/plus rien à te dire/.test(g) && ad.dlg.src.list('root').every((c) => !PT.talkTurn.chat(c.k)), 'dialogue fâché : ' + g);
+    Dg.closeDialog(ad); ad.dlg.el.remove(); if (ad.ken) ad.ken.remove();
+  }
+});
+// <<< tests patience des PNJ
 await test('Plans de caméra : grammaire des plans, angle dégagé, règle des 180°, attaque annoncée puis coup, dialogue qui alterne, retour exact à la vue de jeu', async () => {
   const CS = M.cine_shots, GS = await import(SRC + 'gfx_shots.js'), THREE = await import('./vendor/three.module.min.js');
   const a = { x: 0, y: 0, z: 0, h: 1.62 }, b = { x: 2, y: 0, z: 0, h: 1.62 }, P = {}, C = {}, fin = (o) => ['tx', 'ty', 'tz', 'yaw', 'el', 'd', 'fov'].every((k) => Number.isFinite(o[k]));
