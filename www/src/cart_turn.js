@@ -6,6 +6,7 @@
 // Les détours passent par c.by (cases du cheval) et c.kb (indice où il reprend la route), comme le doublement de caravan.js.
 import { PATHS, roadLen as len, detour } from './cart_road.js';
 import { nudge, solidAt } from './collide.js';
+import { haltStep } from './cart_halt.js';
 
 export const CPV = 1; // version des tracés : 1 = les routes entrent dans les bourgs jusqu'au relais (cart_town.js)
 const D8 = [[1, 0], [-1, 0], [0, 1], [0, -1], [1, 1], [-1, 1], [1, -1], [-1, -1]];
@@ -52,7 +53,7 @@ export function aimAt(s, c, r, d) {
   const P = PATHS[r], n = len(r), lane = len.lane[r], from = d > 0 ? 0 : n - 1, span = Math.min(n, (d > 0 ? lane[0] : lane[1]) + 3);
   let bk = from, bd = 1e9;
   for (let j = 0; j < span; j++) { const k = from + j * d, dd = cheb(P[k * 2], P[k * 2 + 1], c.x, c.y); if (dd < bd) { bd = dd; bk = k; } }
-  c.r = r; c.d = d; c.k = bk; delete c.by; delete c.kb; delete c.pk;
+  c.r = r; c.d = d; c.k = bk; delete c.by; delete c.kb; delete c.pk; delete c.hs; delete c.hb; delete c.hn;
   if (bd === 0) return uturn(s, c) ? 'turn' : 'on';
   const way = bd === 1 ? [] : joinTo(s, c, P[bk * 2], P[bk * 2 + 1]);
   if (way) { c.by = way; c.kb = bk; return 'join'; }
@@ -68,6 +69,7 @@ export const nearEnd = (c) => (c.d > 0 ? c.k >= len(c.r) - 1 - len.lane[c.r][1] 
 // Un attelage w sur la case suivante : 'park' (relais plein, on se gare), 'wait', 'by' (on le croise ou le double par le côté),
 // 'through' (de face dans une ruelle, après une longue attente : on se faufile, comme avant).
 export function meet(s, c, w) {
+  if (c.hs) return haltStep.dodge(s, c) ? 'by' : (c.stuck = (c.stuck | 0) + 1) > 20 ? 'through' : 'wait'; // sur le sentier d'un lieu : on refait le chemin autour de lui
   if (nearEnd(c) && len.inLane(c.r, c.k) && !(w.st === 0 && w.r === c.r && w.d === c.d)) return 'park'; // au relais, la place est prise (ou on y manœuvre) : on se gare là
   if (w.st === 0 && w.r === c.r && w.d === c.d) return 'wait'; // on le suit : il avance
   const way = detour(s, c, 2, (x, y) => open(s, c, x, y) && !s.blocked(x, y, c.h));
@@ -89,6 +91,6 @@ export function around(s, c) {
 // Un être sur la case suivante : il s'écarte (comme devant le héros), sinon on patiente, puis on le contourne. Jamais à travers.
 export function giveWay(s, c, nx, ny, stall) {
   if (nudge(s, nx, ny, c.h)) return true;
-  if ((c.stuck = (c.stuck | 0) + 1) >= stall && around(s, c)) return false;
+  if ((c.stuck = (c.stuck | 0) + 1) >= stall && !c.hs && around(s, c)) return false; // hors de la route (lieu) : on attend qu'il s'écarte
   return false;
 }

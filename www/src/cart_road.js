@@ -11,6 +11,7 @@ import { hash2D } from './state.js';
 import { getCell } from './grid.js';
 import { ROADS } from './settlement.js';
 import { townLanes } from './cart_town.js';
+import { wildCell } from './wild.js';
 import { worldOf, transientOf, airTemp, seasonPhase, CLIMATE } from './climate.js';
 
 export const ROAD = Object.freeze({ slow: 6, crawl: 12, give: 0.6, dry: 6, frost: 16, shut: 2, steep: 0.12 }); // boue qui ralentit / qui colle ; part de l'effort sous laquelle rien ne bouge ; ce que le sol rend par heure (sec, gel) ; jours où l'on évite un axe barré ; pente (m par m) qui compte
@@ -25,6 +26,7 @@ export const NODE = {}; ROADS.forEach((r, i) => { (NODE[r.a] || (NODE[r.a] = [])
 export const roadLen = (r) => PATHS[r].length / 2;
 roadLen.lane = LANE; // [cases de voie dans le bourg de départ, dans celui d'arrivée] par route
 roadLen.inLane = (r, k) => k < LANE[r][0] || k >= PATHS[r].length / 2 - LANE[r][1]; // case k dans les rues d'un bourg
+{ const W = new Set(); PATHS.forEach((P, r) => { for (let k = 0; k < P.length; k += 2) if (!roadLen.inLane(r, k / 2)) W.add(P[k] * 4096 + P[k + 1]); }); wildCell.lanes = W; } // les roues entretiennent la grand-route (wild.js) ; les rues d'un bourg vidé, elles, retournent à la friche
 export const roadName = (r) => (ROADS[r] ? [ROADS[r].a, ROADS[r].b] : ['', '']);
 export const CARGO = Object.freeze(['wheat', 'bread', 'meat', 'fish', 'ale', 'log', 'plank', 'ore_iron', 'ingot_iron', 'hatchet', 'wool', 'herb']); // clé d'objet de chaque marchandise (economy.GOODS)
 

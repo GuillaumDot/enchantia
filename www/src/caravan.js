@@ -19,7 +19,7 @@ import { bornCarter, stepCarter, stepWalkers, stepCartersDay, relieve, strand, d
 import { stuckOf, wearStep, cartHeld, mendAt } from './cart_wear.js';
 import { spawnHorse, firstLv, buildCart, smithOf, stepStudDay } from './cart_make.js';
 import { CPV, migrate, aimAt, turnBack, meet, giveWay } from './cart_turn.js';
-import { relayOf } from './cart_town.js';
+import { relayOf } from './cart_town.js'; import { haltAt, haltStep } from './cart_halt.js';
 
 const FL = MATH_CAPS.FLAGS, N = {};
 export const CARAVAN = Object.freeze({ max: 28, start: 14, load: 36, dawn: 6, dusk: 19, rot: 8, horse: 140, stall: 5, float: 90 });
@@ -121,7 +121,7 @@ function shove(s, w, from) { // l'épave est poussée sur le bas-côté (premiè
 }
 
 function arrive(s, c, T, hour) { // au relais (ou garé dans la rue derrière lui) : réparé, déchargé vite, le troc se fait avant de repartir
-  mendAt(s, c, T); c.st = 1; c.w = s.day * 24 + hour + (relayOf(T.key) ? 0.5 + (c.id % 2) * 0.5 : 1 + (c.id % 3)); // relais : collecte rapide
+  mendAt(s, c, T); delete c.hv; c.st = 1; c.w = s.day * 24 + hour + (relayOf(T.key) ? 0.5 + (c.id % 2) * 0.5 : 1 + (c.id % 3)); // relais : collecte rapide
   if (s.playerIdx >= 0 && Math.abs(c.x - s.dv.getInt16(s.playerIdx * 64 + 4, true)) < 40 && Math.abs(c.y - s.dv.getInt16(s.playerIdx * 64 + 6, true)) < 40) s.events.push({ t: 'cart_in', id: c.id, town: T.id, x: c.x, y: c.y, tick: s.tick });
 }
 
@@ -147,6 +147,7 @@ export function stepCarts(s) {
       if (T) { arrive(s, c, T, hour); continue; }
       depart(s, c, key);
     }
+    if (haltStep(s, c, hour) || (day && haltAt(s, c, hour))) continue; // lieu de regroupement : on y charge vite, ou on y dort (cart_halt.js)
     if (!day) { c.st = 1; c.w = 0; continue; } // la nuit tombe en chemin : halte sur place jusqu'à l'aube
     const P = PATHS[c.r], by = c.by, side = by && by.length, nk = by ? c.kb : c.k + c.d, nx = side ? by[0] : P[nk * 2], ny = side ? by[1] : P[nk * 2 + 1];
     if (c.bog > 0 && !dig(s, c, by ? mudCell(s, c.x, c.y, wet) : mudAt(s, c.r, c.k, wet), true)) continue; // dans l'ornière : on tire, on pousse

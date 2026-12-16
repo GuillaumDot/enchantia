@@ -477,10 +477,12 @@ Object.assign(EXPORTS, {
   carry_fx: 'UN_LINES uneaseLine stepCarryFx' });
 // <<< équipement porté
 // >>> charrettes (voies, relais, manœuvres) : listes ajoutées à part, pour ne pas heurter les lignes partagées (tools/addmod.mjs)
-CORE.push('cart_town', 'cart_turn'); ALL.push('cart_town', 'cart_turn');
+CORE.push('cart_town', 'cart_turn', 'cart_halt'); ALL.push('cart_town', 'cart_turn', 'gfx_cargo', 'cart_halt');
 Object.assign(EXPORTS, {
   cart_town: 'laneFree RELAY townLanes relayOf bayAt',
-  cart_turn: 'CPV migrate joinTo uturn aimAt turnBack nearEnd meet around giveWay' });
+  cart_turn: 'CPV migrate joinTo uturn aimAt turnBack nearEnd meet around giveWay',
+  gfx_cargo: 'cargoOf cargoTick docksTick',
+  cart_halt: 'HALT haltsOf haltAt haltStep' });
 // <<< charrettes (voies, relais, manœuvres)
 const assert = (c, m) => { if (!c) throw new Error(m || 'assertion'); };
 async function test(name, fn) { try { await fn(); results.push([true, name]); } catch (e) { results.push([false, name, e && (e.stack || e.message) || String(e)]); } }
@@ -4252,9 +4254,9 @@ await test('Rouliers : usure, roue cassée traînée ou taillée à la hache, ch
   const s = createWorldState(7); M.collide.installCollide(s, M.grid.getCell); const hero = spawn(s, { gridX: 30, gridY: 96, bitFlags: FL.PLAYER, copper: 50, level: 3 }); s.playerIdx = hero; s.ext[hero] = { perks: [], traits: [], inv: {}, gear: { weapon: 'fists', armor: null }, spells: {}, points: 0 };
   M.town_life.populateTowns(s); WT.installWorld(s); s.weather = 0; s.w.cl.wet = 99; const L = CV.cartsOf(s), awake = (i) => i >= 0 && setNpc(s, i, { bitFlags: getNpc(s, i).bitFlags & ~FL.ASLEEP });
   const run = (n, m0 = 600) => { for (let k = 0; k < n; k++) { s.minute = m0 + k; s.tick += 10; for (const c of L) awake(c.drv); CV.stepCarts(s); CJ.stepCartJobs(s); } };
-  const at = (c, r, k) => { const P = CR.PATHS[r]; Object.assign(c, { r, d: 1, k, x: P[k * 2], y: P[k * 2 + 1], cx: P[k * 2 - 2], cy: P[k * 2 - 1], st: 0, t: 0, stuck: 0 }); delete c.by; delete c.bog; setNpc(s, c.h, { gridX: c.x, gridY: c.y }); setNpc(s, c.drv, { gridX: c.cx, gridY: c.cy }); };
+  const at = (c, r, k) => { const P = CR.PATHS[r]; Object.assign(c, { r, d: 1, k, x: P[k * 2], y: P[k * 2 + 1], cx: P[k * 2 - 2], cy: P[k * 2 - 1], st: 0, t: 0, stuck: 0 }); delete c.by; delete c.kb; delete c.hs; delete c.bog; setNpc(s, c.h, { gridX: c.x, gridY: c.y }); setNpc(s, c.drv, { gridX: c.cx, gridY: c.cy }); };
   let wood = null, bare = null; // une case de route avec du bois à portée, une autre sans un arbre (et sans arbre aux 12 cases suivantes)
-  for (let r = 0; r < CR.PATHS.length && !(wood && bare); r++) for (let k = 4; k < CR.roadLen(r) - 16; k++) { const P = CR.PATHS[r], tr = (j) => CR.treeNear(s, P[j * 2 - 2], P[j * 2 - 1], W.WEAR.wood); if (!wood && tr(k)) wood = [r, k]; if (!bare && [...Array(12)].every((_, j) => !tr(k + j))) bare = [r, k]; }
+  for (let r = 0; r < CR.PATHS.length && !(wood && bare); r++) for (let k = 4; k < CR.roadLen(r) - 16; k++) { if (CR.roadLen.inLane(r, k) || CR.roadLen.inLane(r, k + 14) || M.cart_halt.haltsOf(r).some((q) => q.k >= k - 2 && q.k <= k + 14)) continue; const P = CR.PATHS[r], tr = (j) => CR.treeNear(s, P[j * 2 - 2], P[j * 2 - 1], W.WEAR.wood); if (!wood && tr(k)) wood = [r, k]; if (!bare && [...Array(12)].every((_, j) => !tr(k + j))) bare = [r, k]; }
   assert(wood && bare, 'du bois au bord des routes, et des landes nues');
   run(30); const [c, c2, c3, c4, c5] = L.filter((q) => q.st < 2 && q.drv >= 0); assert(c5, 'des attelages menés');
   // l'usure : chaque case, plus dans la boue et sur le bas-côté ; le risque monte avec elle
@@ -4325,6 +4327,45 @@ await test('Charrons, éleveurs, cavaliers : la charrette se fabrique, le cheval
   const j2 = R.find((q) => s.ext[q].mount >= 0); if (j2 !== undefined) { const h2 = s.ext[j2].mount; setNpc(s, j2, { bitFlags: (getNpc(s, j2).bitFlags & ~FL.ALIVE) | FL.DEAD, hp: 0 }); RD.stepRiders(s); assert(s.ext[h2].rider === undefined && s.ext[h2].cart === undefined && !R.includes(j2), 'cavalier mort : le cheval est libre'); }
 });
 // <<< tests rouliers
+// >>> tests charrettes voies
+await test('Charrettes : voies jusqu\'au relais des bourgs, personne ne traverse l\'attelage, demi-tour en boucle, collecte aux lieux, voie tenue rase', async () => {
+  const CV = M.caravan, CR = M.cart_road, CT = M.cart_town, TU = M.cart_turn, CH = M.cart_halt, ST = M.settlement, SS = M.settle_sites, EC = M.economy;
+  // les voies : un relais dans chaque bourg, la route va de baie à baie sans saut de case
+  const stock = ST.SETTLEMENTS.filter((t) => t.r > 0); let jump = 0, bad = 0;
+  assert(stock.every((t) => CT.relayOf(t.key) && CT.relayOf(t.key).bays.length > 0), 'un relais dans chaque bourg');
+  CR.PATHS.forEach((P) => { for (let k = 2; k < P.length; k += 2) if (Math.max(Math.abs(P[k] - P[k - 2]), Math.abs(P[k + 1] - P[k - 1])) > 1) jump++; });
+  for (const t of stock) for (const b of CT.relayOf(t.key).bays) { const P = CR.PATHS[b[2]], k = b[3] ? P.length / 2 - 1 : 0; if (P[k * 2] !== b[0] || P[k * 2 + 1] !== b[1] || !CR.roadLen.inLane(b[2], k)) bad++; }
+  assert(jump === 0 && bad === 0, 'pas de saut, la route finit à la baie (' + jump + ', ' + bad + ')');
+  const s = createWorldState(7); M.collide.installCollide(s, M.grid.getCell); const hero = spawn(s, { gridX: 30, gridY: 96, bitFlags: FL.PLAYER, copper: 50, level: 3 }); s.playerIdx = hero; s.ext[hero] = { perks: [], traits: [], inv: {}, gear: { weapon: 'fists', armor: null }, spells: {}, points: 0 };
+  M.town_life.populateTowns(s); M.world_tick.installWorld(s); const L = CV.cartsOf(s), awake = (i) => setNpc(s, i, { bitFlags: getNpc(s, i).bitFlags & ~FL.ASLEEP });
+  const put = (c, r, d, k) => { const P = CR.PATHS[r]; c.r = r; c.d = d; c.k = k; c.st = 0; c.x = P[k * 2]; c.y = P[k * 2 + 1]; c.cx = P[(k - d) * 2]; c.cy = P[(k - d) * 2 + 1]; delete c.by; delete c.kb; delete c.hs; delete c.hv; delete c.bog; delete c.tip; setNpc(s, c.h, { gridX: c.x, gridY: c.y }); setNpc(s, c.drv, { gridX: c.cx, gridY: c.cy }); CV.stepCarts.index(s); };
+  const c = L.find((q) => q.st < 2 && q.drv >= 0); assert(c && L.every((q) => q.k >= 0 && q.k < CR.roadLen(q.r)), 'attelages sur les voies');
+  const r0 = CR.PATHS.findIndex((P, r) => CR.roadLen(r) > 60), k0 = 30; put(c, r0, 1, k0);
+  // personne ne traverse : la caisse et le cheval barrent leurs cases à tous, sauf à l'équipage
+  assert(s.blocked(c.cx, c.cy, hero) && s.blocked(c.x, c.y, hero) && !s.blocked(c.cx, c.cy, c.drv), 'la caisse barre sa case, sauf à son roulier');
+  const w = spawn(s, { gridX: c.cx + 1, gridY: c.cy, bitFlags: FL.ALIVE | FL.CIVIL }); assert(s.blocked(c.cx, c.cy, w) && !M.collide.nudge(s, c.x, c.y, w), 'un passant ne passe pas à travers, et on ne pousse pas un cheval attelé');
+  setNpc(s, w, { bitFlags: 0 });
+  // demi-tour en boucle : le cheval passe par une case libre à côté, la charrette pivote derrière lui, sans saut
+  const run = (n, m0) => { const tr = []; for (let k = 0; k < n; k++) { s.minute = m0 + k; s.tick += 10; for (const q of L) if (q.drv >= 0) awake(q.drv); s.w.cl.wet = 0; s.weather = 0; CV.stepCarts(s); tr.push([c.x, c.y, c.cx, c.cy]); } return tr; };
+  const turned = TU.turnBack(s, c); assert(c.d === -1 && (!turned || (c.by.length === 2 && !(c.by[0] === c.cx && c.by[1] === c.cy) && Math.max(Math.abs(c.by[0] - c.x), Math.abs(c.by[1] - c.y)) === 1)), 'boucle par le côté');
+  const tr = run(12, 600); let hop = 0, on = 0; for (let k = 1; k < tr.length; k++) { if (Math.max(Math.abs(tr[k][0] - tr[k - 1][0]), Math.abs(tr[k][1] - tr[k - 1][1])) > 1) hop++; if (tr[k][0] === tr[k][2] && tr[k][1] === tr[k][3]) on++; }
+  const P0 = CR.PATHS[r0]; assert(hop === 0 && on === 0 && !c.by && c.k < k0 && P0[c.k * 2] === c.x && P0[(c.k + 1) * 2] === c.cx, 'retourné, il repart dans l\'autre sens (' + [hop, on, c.k] + ')');
+  // collecte : à l'embranchement du camp de bûcherons, il monte, charge du bois payé au bourg tuteur, redescend et reprend la route
+  let st = null, rr = -1; for (let r = 0; r < CR.PATHS.length && !st; r++) { st = CH.haltsOf(r).find((q) => SS.SITES[q.i].kind === 'lumber') || null; rr = r; }
+  assert(st && CR.PATHS.reduce((n, _, r) => n + CH.haltsOf(r).length, 0) >= 6, 'des lieux où s\'arrêter');
+  put(c, rr, 1, st.k); c.g = {}; c.c = 90; const T = EC.townOf(s, st.town), cash = c.c + T.c, d0 = s.events.length;
+  assert(CH.haltAt(s, c, 10) && c.hs === st.i + 1 && c.by.length >= 2, 'il prend le sentier');
+  const t2 = []; for (let m = 0; m < 300 && (c.hs || !t2.length); m++) t2.push(...run(1, 610 + m)); let hop2 = 0; for (let k = 1; k < t2.length; k++) if (Math.max(Math.abs(t2[k][0] - t2[k - 1][0]), Math.abs(t2[k][1] - t2[k - 1][1])) > 1) hop2++;
+  assert(s.events.slice(d0).some((e) => e.t === 'cart_stop') && (c.g[5] > 0 || c.g[6] > 0) && Math.abs(c.c + T.c - cash) < 1e-6, 'chargé au camp, payé au bourg (rien ne se perd)');
+  const P1 = CR.PATHS[rr]; assert(!c.hs && c.hv === st.i + 1 && !c.by && hop2 === 0 && c.k - st.k <= 1 && c.k >= st.k && P1[c.k * 2] === c.x && P1[c.k * 2 + 1] === c.y, 'redescendu sans saut, il reprend la route à l\'embranchement (' + [c.hs, c.k, st.k, hop2, t2.length] + ')');
+  run(3, 920); assert(c.k > st.k && !c.hs, 'et poursuit son voyage');
+  // la voie tenue rase : autour d'un bourg vidé, la chaussée des attelages et ses bas-côtés ne repoussent pas
+  const W = M.wild, rb = ST.ROADS.findIndex((q) => q.a === 'brumeval'), kb = CR.roadLen.lane[rb][0] + 2, b0 = [CR.PATHS[rb][kb * 2], CR.PATHS[rb][kb * 2 + 1]], g = { wild: new Float32Array(64).fill(4) }, p = W.placeOf(b0[0], b0[1]);
+  assert(p >= 0 && W.wildCell(g, b0[0], b0[1], 0) === 0 && W.wildCell(g, b0[0] + 1, b0[1] + 1, 0) <= 2, 'les roues entretiennent la grand-route, même autour d\'un bourg vidé');
+  // ce qu'elle transporte se voit : une pièce par lot de marchandise
+  const GC = await import(SRC + 'gfx_cargo.js'); assert(JSON.stringify(GC.cargoOf({ 0: 10, 4: 8, 9: 1 })) === '[[0,2],[4,2],[9,1]]' && GC.cargoOf({}).length === 0, 'sacs, tonneaux, caisses');
+});
+// <<< tests charrettes voies
 await test('Avant-combat : sens propres à chacun, discrétion, vitesse, jugement avant d\'engager, le plus vif d\'abord, pris sur le vif', async () => {
   const I = M.initiative, J = M.judge, P = M.perceive, T = await import(SRC + 'threat.js'), C = await import(SRC + 'combat.js'), Rl = await import(SRC + 'relations.js');
   const mk = (seed) => { const s = createWorldState(seed); s.minute = 720; s.tick = 400; s.playerIdx = spawn(s, { gridX: 10, gridY: 10, bitFlags: FL.PLAYER }); return s; };
