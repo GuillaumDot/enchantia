@@ -3,7 +3,7 @@ import { MATH_CAPS } from './data_world.js';
 import { WEAPON_MATRIX, ARMOR_MATRIX, ALCHEMY_MATRIX, COOKING_MATRIX, RECIPES } from './data_gear.js';
 import { getNpc, setNpc, nextItemUid } from './state.js';
 import { forgeWeapon } from './progression.js';
-import { discLevel, D } from './disciplines.js'; import { jobFx } from './knack_jobs.js';
+import { discLevel, D } from './disciplines.js'; import { jobFx } from './knack_jobs.js'; import { knackFeat } from './knack_trial.js';
 
 const ext = (s, i) => s.ext[i] || (s.ext[i] = { perks: [], traits: [], inv: {}, gear: { weapon: 'fists', armor: null }, spells: {}, points: 0 });
 const INGOT = { wood: 'plank', bronze: 'ingot_bronze', iron: 'ingot_iron', steel: 'ingot_steel', silver: 'ingot_silver', starsteel: 'ingot_starsteel' };
@@ -89,7 +89,7 @@ export function cookMeal(s, idx, meal) {
   if (!take(e.inv, need)) return { ok: false, reason: 'materials' };
   if (s.rng() * 100 < jobFx(s, idx, 'pot', 'burn')) return { ok: false, reason: 'burnt' }; // le novice laisse brûler (knack_jobs.js)
   const n = 1 + (s.rng() * 100 < jobFx(s, idx, 'pot', 'more') ? 1 : 0); e.inv[meal] = (e.inv[meal] | 0) + n;
-  (e.perish || (e.perish = {}))[meal] = s.day + m.spoilDays;
+  (e.perish || (e.perish = {}))[meal] = s.day + m.spoilDays; if (/^(pie|roast)$/.test(meal)) knackFeat(s, idx, 'pot'); // un festin : l'épreuve des fourneaux
   return { ok: true, out: meal, n };
 }
 

@@ -156,11 +156,14 @@ ALL.push('gfx_cloth', 'gfx_surface'); Object.assign(EXPORTS, { gfx_cloth: 'REGIO
     cart_rig: 'cartKey swapCart stepCart' }); }
 // <<< animations
 // >>> rangs de maîtrise : listes ajoutées à part, pour ne pas heurter les lignes partagées (tools/addmod.mjs)
-CORE.push('knack', 'knack_jobs'); ALL.push('knack', 'ui_knack', 'knack_jobs');
+CORE.push('knack', 'knack_jobs', 'knack_body', 'knack_style', 'knack_trial'); ALL.push('knack', 'ui_knack', 'knack_jobs', 'knack_body', 'knack_style', 'knack_trial');
 Object.assign(EXPORTS, {
-  knack: 'RANK_FR KN FAM famOf rankOf knackFx knackUse feedKnack knackDuel knackRow knackRows knackLine knackSay',
+  knack: 'RANK_FR KN FAM famOf rankOf knackFx knackUse feedKnack knackDuel knackRow knackRows knackLine knackSay trialDone trialMark trainedOf mentorOf announce knackRead',
   ui_knack: 'RANK_SAY knackBanner knackBox',
-  knack_jobs: 'JOBS jobFx haggle jobText' });
+  knack_jobs: 'JOBS jobFx haggle jobText',
+  knack_body: 'KB knackBody leftLearns',
+  knack_style: 'STY styled styleFeed styleOf styleFx',
+  knack_trial: 'TRIAL SHOW trialText knackFeat feedTrial showOffer showMe' });
 // <<< rangs de maîtrise
 const assert = (c, m) => { if (!c) throw new Error(m || 'assertion'); };
 async function test(name, fn) { try { await fn(); results.push([true, name]); } catch (e) { results.push([false, name, e && (e.stack || e.message) || String(e)]); } }
@@ -2163,18 +2166,18 @@ await test('Rangs de maîtrise : novice à génie par objet (mains nues comprise
   assert(K.rankOf(s, p) === 2 && ups.length === 1 && ups[0].f === 'sword' && ups[0].r === 2, 'manieur à l\'épée, annoncé une fois');
   // plafond : doué demande la Mêlée 15, génie la Mêlée 45 ; le mannequin n'apprend rien au-delà de manieur
   s.ext[p].kn.sword = 900; assert(K.rankOf(s, p) === 2, 'manieur tant que la Mêlée est basse');
-  s.ext[p].dx[D.MELEE] = Dc.xpFor(15); assert(K.rankOf(s, p) === 3, 'doué'); s.ext[p].dx[D.MELEE] = Dc.xpFor(45); assert(K.rankOf(s, p) === 4, 'génie');
+  s.ext[p].dx[D.MELEE] = Dc.xpFor(15); assert(K.rankOf(s, p) === 3, 'doué'); s.ext[p].dx[D.MELEE] = Dc.xpFor(45); assert(K.rankOf(s, p) === 3, 'génie : pas sans épreuve'); K.trialMark(s, p, 'sword', 'feat'); assert(K.rankOf(s, p) === 4, 'génie');
   const dm = spawn(s, { gridX: 0, gridY: 1, bitFlags: FL.DUMMY, ageLife: 3, level: 1, hp: 900, maxHp: 900 }); s.ext[dm] = E({}); s.ext[p].gear.weapon = 'axe_iron';
   for (let k = 0; k < 200; k++) s.events.push({ t: 'hit', a: p, d: dm, dmg: 3, part: 0, tick: s.tick }); St.drainSimEvents(s);
   assert(s.ext[p].kn.axe === K.KN.need[3] - 1 && K.rankOf(s, p) === 2, 'mannequin : jamais doué (' + s.ext[p].kn.axe + ')');
   // mains nues, bouclier, lancer, pansement, forge : chaque objet a son rang
   s.events.push({ t: 'shove', a: p, d: foe, ok: true, tick: s.tick }, { t: 'lob', a: p, x: 1, y: 1, tick: s.tick }, { t: 'care', a: p, d: p, k: 'heal', tick: s.tick }, { t: 'use', idx: p, key: 'bandage', tick: s.tick }, { t: 'crafted', idx: p, out: 'sword_iron', cat: 'weapon', n: 1, tick: s.tick });
   St.drainSimEvents(s);
-  assert(s.ext[p].kn.fists === 22 && s.ext[p].kn.throw === 2 && s.ext[p].kn.bandage === 3 && s.ext[p].kn.hammer === 3, 'mains nues, lancer, pansement compté une fois, marteau');
+  assert(s.ext[p].kn.fists === 22 && s.ext[p].kn.throw === 2 && s.ext[p].kn.bandage === 3 && s.ext[p].kn.hammer === 5, 'mains nues, lancer, pansement compté une fois, marteau sous l\'œil du forgeron génie (×1,5) : ' + [s.ext[p].kn.fists, s.ext[p].kn.throw, s.ext[p].kn.bandage, s.ext[p].kn.hammer]);
   // effets réels au combat : précision, écart des dégâts, note lisible
   const s2 = mk(32), a = s2.playerIdx, t2 = spawn(s2, { gridX: 1, gridY: 0, faction: 2, bitFlags: FL.HOSTILE, ageLife: 3, level: 1, hp: 300, maxHp: 300 }); s2.ext[t2] = E({});
   s2.ext[a].gear.weapon = 'mace_iron'; const m0 = C.getMasteryModifiers(s2, a, 'mace_iron'), p0 = C.previewAction(s2, a, { kind: 'attack', targetIdx: t2 });
-  s2.ext[a].dx[D.MELEE] = Dc.xpFor(45); const lv = C.getMasteryModifiers(s2, a, 'mace_iron'), rl = K.rankOf(s2, a); s2.ext[a].kn = { mace: 800 };
+  s2.ext[a].dx[D.MELEE] = Dc.xpFor(45); const lv = C.getMasteryModifiers(s2, a, 'mace_iron'), rl = K.rankOf(s2, a); s2.ext[a].kn = { mace: 800 }; K.trialMark(s2, a, 'mace', 'feat');
   const m1 = C.getMasteryModifiers(s2, a, 'mace_iron'), p1 = C.previewAction(s2, a, { kind: 'attack', targetIdx: t2 });
   assert(K.rankOf(s2, a) === 4 && rl === 1 && K.rankOf(s2, a) - 0 === 4 && m1.acc - lv.acc === 8 + 5 && m1.crit > lv.crit && m0.acc < lv.acc, 'génie : +8 contre −5 au débutant (' + (m1.acc - lv.acc) + ')');
   assert(p0.notes.includes('Masse : novice') && p1.notes.includes('Masse : génie') && p1.min > p0.min && (p1.max - p1.min) / p1.max < (p0.max - p0.min) / p0.max + 0.3, 'notes et dégâts plus sûrs');
@@ -2198,7 +2201,7 @@ await test('Maîtrise des métiers : cuisine, fonte, soins, alchimie, cercles, p
   for (const m of ['knack', 'knack_jobs']) assert(!/three|document\.|window\.|fetch\(|Math\.random/.test(await src(m)), m + ' pur');
   const E = (e) => ({ perks: [], traits: [], inv: {}, gear: { weapon: 'fists', armor: null }, spells: {}, points: 0, ...e }), D = Dc.D;
   const s = createWorldState(41), p = spawn(s, { gridX: 0, gridY: 0, bitFlags: FL.PLAYER, ageLife: 3, level: 1, primaryDisc: 0, copper: 500 }); s.playerIdx = p; s.ext[p] = E({ kn: {} }); s.minute = 720; s.tick = 100; Pr.installProgress(s);
-  const npc = (x, cls, level) => { const i = spawn(s, { gridX: x, gridY: 0, faction: 1, bitFlags: FL.CIVIL, ageLife: 3, level, primaryDisc: cls }); s.ext[i] = E({}); return i; };
+  const npc = (x, cls, level) => { const i = spawn(s, { gridX: x + 20, gridY: 0, faction: 1, bitFlags: FL.CIVIL, ageLife: 3, level, primaryDisc: cls }); s.ext[i] = E({}); return i; };
   const smith = npc(2, 4, 12), priest = npc(3, 3, 12), farmer = npc(4, 5, 12), hunter = npc(5, 6, 12), rogue = npc(6, 7, 6), mage = npc(7, 2, 12);
   const R = (i, f) => K.rankOf(s, i, f);
   assert(R(p, 'smelt') === 0 && R(p, 'pot') === 0 && R(p, 'bandage') === 0 && R(p, 'haggle') === 0, 'le héros commence novice aux métiers');
@@ -2225,10 +2228,58 @@ await test('Maîtrise des métiers : cuisine, fonte, soins, alchimie, cercles, p
   s.events.push({ t: 'crafted', idx: p, out: 'ingot_iron', cat: 'material', n: 1, tick: s.tick }, { t: 'crafted', idx: p, out: 'prep_000', cat: 'potion', n: 1, tick: s.tick }, { t: 'crafted', idx: p, out: 'bread', cat: 'food', n: 2, tick: s.tick },
     { t: 'ritual', idx: p, ok: true, tick: s.tick }, { t: 'trap', idx: rogue, by: p, tick: s.tick }, { t: 'trap', idx: p, by: p, tick: s.tick }, { t: 'tamed', idx: hunter, by: p, tick: s.tick }); St.drainSimEvents(s);
   const g = (f) => (kn[f] | 0) - (was[f] | 0);
-  assert(g('smelt') === 3 && g('mortar') === 3 && g('pot') === 6 && g('rite') === 4 && g('trap') === 4 && g('tame') === 10, 'fonte, alambic, fourneaux, cercles, piège (pas sur soi), dressage : ' + ['smelt', 'mortar', 'pot', 'rite', 'trap', 'tame'].map(g));
+  assert(g('smelt') === 3 && g('mortar') === 3 && g('pot') === 6 && g('rite') === 4 && g('trap') === 4 + 5 && g('tame') === 10 + 2, 'fonte, alambic, fourneaux, cercles, piège (pas sur soi), dressage ; pièges et dressage s\'entraident : ' + ['smelt', 'mortar', 'pot', 'rite', 'trap', 'tame'].map(g));
   // chaque famille, chaque rang : un texte d'effet
   for (const f in K.FAM) for (let r = 0; r < 5; r++) assert(typeof J.jobText(f, r) === 'string' && J.jobText(f, r).length > 4, 'texte ' + f + ' ' + r);
   assert(J.jobText('pot', 0).includes('brûl') && J.jobText('sword', 2) === 'Sans malus ni bonus.' && J.jobText('haggle', 4).includes('%'), 'textes lisibles');
+});
+await test('Maîtrise unique : corps du jour, main gauche, rouille, style né de la pratique, épreuve du génie, leçon d\'un génie, maître à portée, héritage, gestes voisins, jauger', async () => {
+  const K = await import(SRC + 'knack.js'), KB = await import(SRC + 'knack_body.js'), KS = await import(SRC + 'knack_style.js'), KT = await import(SRC + 'knack_trial.js'),
+    Dc = await import(SRC + 'disciplines.js'), Pr = await import(SRC + 'practice.js'), St = await import(SRC + 'state.js'), C = await import(SRC + 'combat.js');
+  for (const m of ['knack_body', 'knack_style', 'knack_trial']) assert(!/three|document\.|window\.|fetch\(|Math\.random/.test(await src(m)), m + ' pur');
+  const E = (e) => ({ perks: [], traits: [], inv: {}, gear: { weapon: 'fists', armor: null }, spells: {}, points: 0, ...e }), D = Dc.D;
+  const s = createWorldState(51), p = spawn(s, { gridX: 0, gridY: 0, bitFlags: FL.PLAYER, ageLife: 3, level: 1, primaryDisc: 0, copper: 500 }); s.playerIdx = p;
+  s.ext[p] = E({ gear: { weapon: 'sword_iron', armor: null }, kn: { sword: 300 } }); s.minute = 720; s.tick = 100; s.day = 10; Pr.installProgress(s); s.ext[p].dx[D.MELEE] = Dc.xpFor(50);
+  const at = (i, x, y) => { St.setNpc(s, i, { gridX: x, gridY: y }); s.knm = {}; };
+  // le corps du jour : bras droit perdu, prothèse, la main gauche qui réapprend ; ivresse, épuisement, vieillesse
+  assert(K.rankOf(s, p) === 3 && K.trainedOf(s, p) === 3, 'doué à l\'épée');
+  St.setNpc(s, p, { injuryFlags: 2 }); assert(K.rankOf(s, p) === 1 && K.trainedOf(s, p) === 3 && K.rankOf(s, p, 'haggle') === K.trainedOf(s, p, 'haggle'), 'bras droit perdu : doué −2 ; le marchandage ne demande pas de main');
+  for (let k = 0; k < 10; k++) K.knackUse(s, p, 'sword', 60); assert(s.ext[p].kgl === 600 && K.rankOf(s, p) === 3, 'la main gauche a réappris (' + s.ext[p].kgl + ')');
+  St.setNpc(s, p, { injuryFlags: 1 }); assert(K.rankOf(s, p) === 3 && K.rankOf(s, p, 'bow_wood') < K.trainedOf(s, p, 'bow_wood') || K.trainedOf(s, p, 'bow_wood') === 0, 'bras gauche : l\'arc souffre, pas l\'épée');
+  St.setNpc(s, p, { injuryFlags: 0, intox: 120 }); const why = []; KB.knackBody(s, p, 'sword', 3, why); assert(K.rankOf(s, p) === 2 && why[0][0] === 'Ivre', 'ivre : −1');
+  St.setNpc(s, p, { intox: 0, fatigue: 250 }); assert(K.rankOf(s, p) === 1, 'à bout de forces : −2'); St.setNpc(s, p, { fatigue: 0 });
+  // rouille : 40 jours sans le geste
+  s.day = 60; assert(K.rankOf(s, p) === 2 && K.trainedOf(s, p) === 3, 'rouillé après 50 jours'); K.knackUse(s, p, 'sword', 1); assert(K.rankOf(s, p) === 3, 'un geste et la rouille part');
+  // style né de la pratique : la parade fait la « Lame de garde », +4 % de parade dès doué
+  const foe = spawn(s, { gridX: 1, gridY: 0, faction: 2, bitFlags: FL.HOSTILE, ageLife: 3, level: 2, hp: 900, maxHp: 900 }); s.ext[foe] = E({});
+  const par0 = K.knackFx(s, p, 'sword', 'parry');
+  for (let k = 0; k < 20; k++) s.events.push({ t: 'react', k: 'parry', a: p, d: foe, tick: s.tick + k }); for (let k = 0; k < 6; k++) s.events.push({ t: 'hit', a: p, d: foe, dmg: 2, part: 0, tick: s.tick }); St.drainSimEvents(s);
+  const st = KS.styleOf(s.ext[p], 'sword'); assert(st && st.name === 'Lame de garde' && K.knackFx(s, p, 'sword', 'parry') - par0 > 0.039, 'style : ' + (st && st.name));
+  assert(!s.ext[foe].kst, 'un habitant ne tient pas de registre de style');
+  // épreuve du génie : les points s'arrêtent à doué ; abattre un adversaire doué ouvre la voie
+  s.ext[p].kn.sword = 900; assert(K.trainedOf(s, p) === 3 && K.knackRows(s, p, D.MELEE).find((w) => w.f === 'sword').trial, 'génie : l\'épreuve manque');
+  const champ = spawn(s, { gridX: 2, gridY: 0, faction: 2, bitFlags: FL.HOSTILE, ageLife: 3, level: 9, primaryDisc: 0, hp: 50, maxHp: 50 }); s.ext[champ] = E({ gear: { weapon: 'sword_iron', armor: null } });
+  assert(K.trainedOf(s, champ) >= 3, 'le champion est doué');
+  s.events.push({ t: 'death', idx: champ, by: p, tick: s.tick }); St.drainSimEvents(s); assert(K.trainedOf(s, p) === 4 && s.events.some((e) => e.t === 'knack_trial' && e.f === 'sword'), 'épreuve passée : génie');
+  // leçon d'un génie : « Montre-moi ton geste », payée, une fois par jour, points bornés au rang du maître, lignée = épreuve
+  const smith = spawn(s, { gridX: 20, gridY: 0, faction: 1, bitFlags: FL.CIVIL, ageLife: 3, level: 12, primaryDisc: 4 }); s.ext[smith] = E({ cls: 4 }); at(p, 21, 0);
+  const of = KT.showOffer(s, smith); assert(of && of.f === 'hammer' && of.mr === 4 && of.fee === 160 && of.label.includes('marteau'), 'le forgeron montre son marteau, prix double pour un inconnu');
+  const c0 = St.getNpc(s, p).copper, r1 = KT.showMe(s, smith); assert(r1.ok && St.getNpc(s, p).copper === c0 - 160 && K.trialDone(s.ext[p], 'hammer') && s.ext[p].kml.hammer === smith, 'leçon de génie : épreuve par la lignée');
+  assert(!KT.showMe(s, smith).ok && KT.showOffer(s, smith).why === 'done', 'une leçon par jour');
+  // maître à portée de vue : ×1,5 ; héritage d'un parent ; gestes voisins jusqu'à manieur
+  const h0 = s.ext[p].kn.hammer; K.knackUse(s, p, 'hammer', 10); assert(s.ext[p].kn.hammer - h0 === 15 && K.mentorOf(s, p, 'hammer') === smith, 'sous l\'œil du forgeron : 15 au lieu de 10');
+  at(p, 60, 0); const h1 = s.ext[p].kn.hammer; K.knackUse(s, p, 'hammer', 10); assert(s.ext[p].kn.hammer - h1 === 10, 'loin de lui : 10');
+  const son = spawn(s, { gridX: 22, gridY: 0, faction: 1, bitFlags: FL.CIVIL, ageLife: 3, level: 14, primaryDisc: 5, secondaryDisc: 4 }); s.ext[son] = E({ kin: smith });
+  const other = spawn(s, { gridX: 23, gridY: 0, faction: 1, bitFlags: FL.CIVIL, ageLife: 3, level: 14, primaryDisc: 5, secondaryDisc: 4 }); s.ext[other] = E({});
+  assert(K.rankOf(s, son, 'hammer') === K.rankOf(s, other, 'hammer') + 1, 'fils de forgeron : un rang de plus au marteau (' + K.rankOf(s, son, 'hammer') + ' / ' + K.rankOf(s, other, 'hammer') + ', Forge ' + Dc.discLevel(s, son, D.FORGE) + ')');
+  assert(s.ext[p].kn.greatsword >= 40 && s.ext[p].kn.greatsword <= K.KN.need[2] && s.ext[p].kn.mace >= 20, 'gestes voisins : l\'épée aide l\'espadon, le marteau la masse, jusqu\'à manieur');
+  // jauger : un novice ne lit pas un génie ; le génie lit tout le monde
+  const kid = spawn(s, { gridX: 61, gridY: 0, faction: 1, bitFlags: FL.CIVIL, ageLife: 3, level: 1, primaryDisc: 5 }); s.ext[kid] = E({});
+  assert(K.knackRead(s, kid, p) === -1 && K.knackRead(s, p, kid) >= 0, 'jauger');
+  at(p, 0, 0); const pv = C.previewAction(s, p, { kind: 'attack', targetIdx: foe }); assert(/^En face : /.test(pv.read || ''), 'aperçu : ' + pv.read);
+  // tout cela tient dans la sauvegarde du héros
+  const sv = await M.save.saveLocalTlv(s), s2 = await M.save.loadLocalTlv(sv.bytes), e2 = s2.ext[p];
+  assert(K.trialDone(e2, 'sword') && K.trialDone(e2, 'hammer') && e2.kst.sword[1] >= 20 && e2.kml.hammer === smith && e2.knd.sword > 0 && e2.kgl === 600, 'sauvegarde : épreuves, style, maître, rouille, main gauche');
 });
 // <<< tests rangs de maîtrise
 await test('Monde vivant : île, gel et traces, économie matérielle, attelages, feu et chaîne de seaux, entropie, acte, monnaie, sauvegarde', async () => {

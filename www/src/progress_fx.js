@@ -24,7 +24,7 @@ export function progressText(s, e) {
     if (!me) return e.tier ? { key: 'up' + e.idx, title: `${who(s, e.idx)} · ${e.tier}`, text: `${fr}, niveau ${e.lvl}.` } : null;
     return { key: 'up' + e.d, title: `${fr} · niveau ${e.lvl}`, text: e.tier ? `Tu es désormais ${e.tier}.` : '' };
   }
-  if (e.t === 'knack_up' || e.t === 'fumble') return knackBanner(s, e, me ? '' : who(s, e.idx)); // rangs de maîtrise (knack.js)
+  if (e.t === 'knack_up' || e.t === 'fumble' || e.t === 'knack_trial') return knackBanner(s, e, me ? '' : who(s, e.idx)); // rangs de maîtrise (knack.js)
   if (e.t === 'talent' && me) return { key: 'talent', title: 'Point de talent', text: 'À dépenser dans Personnage, onglet Disciplines.' };
   if (e.t === 'disc_gate' && me) {
     const fr = DISC[e.d].fr, g = GATES[e.g];

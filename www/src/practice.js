@@ -12,7 +12,7 @@ import { feat, featKill, featForge, featMeal } from './feats.js';
 import { addEffort } from './physique.js';
 import { inSquad, bondKill, bondDown, bondRevive, bondHeal, bondDeath, bondWin, bondCamp } from './squad_bonds.js';
 import { tameKill } from './taming.js';
-import { feedKnack, knackUse, KN } from './knack.js'; import { jobFx } from './knack_jobs.js';
+import { feedKnack, knackUse, KN } from './knack.js'; import { jobFx } from './knack_jobs.js'; import { feedTrial, knackFeat } from './knack_trial.js';
 
 const FL = MATH_CAPS.FLAGS, A = {}, B = {};
 // Ce que vaut un geste. hit/kill montent avec le rang de l'adversaire ; weak = adversaire très inférieur ; dummy = mannequin.
@@ -52,7 +52,7 @@ export function butcherYield(s, i, c, loot) {
   for (const k in more) { inv[k] = (inv[k] | 0) + more[k]; if (loot) loot[k] = (loot[k] | 0) + more[k]; }
   const kx = jobFx(s, i, 'knife', 'more'), hk = kx > 0 ? 'meat' : 'hide'; // doué : un morceau de plus ; novice : la peau abîmée (knack_jobs.js)
   if (kx > 0 || (kx < 0 && loot && (loot.hide | 0) > 0)) { inv[hk] = Math.max(0, (inv[hk] | 0) + kx); if (loot) loot[hk] = (loot[hk] | 0) + kx; more[hk] = (more[hk] | 0) + kx; }
-  gainXp(s, i, D.TRAQUE, XP.butcher + 2 * (n.stage | 0)); knackUse(s, i, 'knife', KN.pts.tool); // la main du dépeceur (knack.js)
+  gainXp(s, i, D.TRAQUE, XP.butcher + 2 * (n.stage | 0)); knackUse(s, i, 'knife', KN.pts.tool); if ((n.level | 0) >= 6) knackFeat(s, i, 'knife'); // la main du dépeceur ; une grande bête = l'épreuve (knack_trial.js)
   return more;
 }
 
@@ -148,6 +148,7 @@ export function installProgress(s) {
   if (!s.taps) s.taps = [];
   if (!s.taps.includes(feedPractice)) s.taps.push(feedPractice);
   if (!s.taps.includes(feedKnack)) s.taps.push(feedKnack); // rangs de maîtrise des gestes, novice à génie (knack.js)
+  if (!s.taps.includes(feedTrial)) s.taps.push(feedTrial); // épreuves du génie : les exploits que le monde a vus (knack_trial.js)
   if (s.playerIdx >= 0) learn(s, s.playerIdx);
   return s;
 }

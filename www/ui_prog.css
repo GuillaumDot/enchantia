@@ -63,3 +63,7 @@
 .kn-row { cursor: pointer; } .kn-row .kn-fx { grid-column: 1 / -1; font-style: normal; font-size: 11px; color: #cdb98a; }
 .kn-all { grid-column: 1 / -1; margin: 3px 0 2px; padding: 4px 6px; border-radius: 6px; background: rgba(0,0,0,.35); }
 .kn-all p { margin: 1px 0; font-size: 10.5px; color: var(--enc-dim); } .kn-all p.on { color: var(--gold-hi); }
+.kn-pips i.lost { background: transparent; border-color: #b0503c; opacity: .9; }
+.kn-more { grid-column: 1 / -1; margin: 2px 0 0; font-size: .82em; line-height: 1.3; }
+.kn-more.why { color: #e08a6e; } .kn-more.sty { color: #e6c77a; } .kn-more.trial { color: #c9b8f0; } .kn-more.master, .kn-more.mentor { color: #9fc79a; }
+.kn-read { color: #c9b8f0; }
