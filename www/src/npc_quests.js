@@ -12,6 +12,7 @@ import { nameOf } from './interact_npc.js';
 import { itemName } from './interact_env.js';
 import { townWage, stockShop } from './economy.js';
 import { favor, rollOf } from './mind_will.js';
+import { useNeed, PERSONAL } from './need_use.js';
 
 const FL = MATH_CAPS.FLAGS, N = {}, G = {}, T = {};
 export const NQ = Object.freeze({ reach: 70, prey: 55, floor: Object.freeze({ wolf: 12, boar: 6, bear: 2, stag: 10, bandit: 10 }), max: 24 });
@@ -103,12 +104,13 @@ export function npcTurnIn(s, i, q) {
   if (!giverOk(s, q)) { npcDrop(s, q, 1); return { ok: false, text: 'Il n\'est plus là.' }; }
   if (npcHave(s, i, q) < q.n) return { ok: false, text: 'Pas encore.' };
   const g = getNpc(s, q.idx, G), eg = s.ext[q.idx], gin = bagOf(s, q.idx), inv = bagOf(s, i);
-  if ((q.kind || 'fetch') === 'fetch') { let left = q.n; for (const k of Object.keys(inv)) if (left > 0 && match(k, q.key)) { const t = Math.min(left, inv[k] | 0); inv[k] -= t; gin[k] = (gin[k] | 0) + t; left -= t; if (!inv[k]) delete inv[k]; if (eg && eg.town !== undefined) stockShop(s, q.idx, { [k]: 0 }); } } // il s'en sert : peaux, planches, minerai rejoignent le stock du bourg (economy.js)
+  if ((q.kind || 'fetch') === 'fetch') { let left = q.n; for (const k of Object.keys(inv)) if (left > 0 && match(k, q.key)) { const t = Math.min(left, inv[k] | 0); inv[k] -= t; gin[k] = (gin[k] | 0) + t; left -= t; if (!inv[k]) delete inv[k]; if (eg && eg.town !== undefined && !PERSONAL.has(q.use)) stockShop(s, q.idx, { [k]: 0 }); } } // il s'en sert : peaux, planches, minerai rejoignent le stock du bourg (economy.js)
   const own = Math.min(q.reward, g.copper | 0), town = eg && eg.town !== undefined && eg.site === undefined ? eg.town : -1, rest = q.reward - own, more = rest > 0 && town >= 0 ? townWage(s, town, rest) : 0;
   setNpc(s, q.idx, { copper: (g.copper | 0) - own });
   const me = getNpc(s, i, T); setNpc(s, i, { copper: (me.copper | 0) + own + more, esteem: Math.min(255, me.esteem + 2) });
   for (const k in q.it || {}) { const t = Math.min(q.it[k], gin[k] | 0); if (t > 0) { gin[k] -= t; inv[k] = (inv[k] | 0) + t; } } // rien ne sort de nulle part : il donne ce qu'il a
   if (q.ch) eg.qs = Math.max(eg.qs | 0, q.ch);
+  if (q.use) useNeed(s, q, q.idx); // réparer, se loger, soigner, livrer : ce qu'on rapporte sert (need_use.js)
   favor(s, q.idx, i, q.ch ? 20 : 12); if (own + more < q.reward) favor(s, i, q.idx, -Math.ceil((q.reward - own - more) / 2));
   q.done = true; q.end = s.day; map(s).delete(q.giver);
   emit(s, 'done', q, i, { paid: own + more, x: me.gridX, y: me.gridY });

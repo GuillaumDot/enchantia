@@ -601,6 +601,14 @@ Object.assign(EXPORTS, {
   clips_draw: 'DRAW_CLIPS drawOf',
   gfx_reach: 'STOW REACH reachKit slotOf reachW reachStep reachPose' });
 // <<< prises en main
+// >>> besoins réels : listes ajoutées à part, pour ne pas heurter les lignes partagées (tools/addmod.mjs)
+CORE.push('deadwood', 'need_why', 'need_self', 'need_use'); ALL.push('deadwood', 'need_why', 'need_self', 'need_use');
+Object.assign(EXPORTS, {
+  deadwood: 'DEAD deadwoodAt pickDeadwood stepDeadwoodDay kindle makeTorch',
+  need_why: 'WHY GOOD_FR sickIn tradeFor whyOf',
+  need_self: 'SELF vacantOf selfNeeds',
+  need_use: 'USE PERSONAL useNeed useTarget doUse useLine stepNeedUseDay' });
+// <<< besoins réels
 const assert = (c, m) => { if (!c) throw new Error(m || 'assertion'); };
 async function test(name, fn) { try { await fn(); results.push([true, name]); } catch (e) { results.push([false, name, e && (e.stack || e.message) || String(e)]); } }
 const src = (m) => (globalThis.__readSrc ? globalThis.__readSrc(m) : fetch(SRC + m + '.js').then((r) => r.text()));
@@ -951,7 +959,8 @@ await test('Monde vivant : récolte, eau, feu, commerce, quête, recrue, cour, a
   inv().meat = 2; assert(E.fireMenu(s, p).some((o) => o.k === 'cook_roast'), 'cuisiner au feu');
   assert(E.useEnv(s, p, { kind: 'rest' }, 'cook_roast').ok && inv().roast === 1 && !inv().meat, 'rôti');
   const m = spawn(s, { gridX: wx + 1, gridY: wy + 1, faction: 1, bitFlags: FL.CIVIL, copper: 80, level: 2 });
-  let role = 'merchant'; s.ext[m] = { perks: [], traits: [], inv: {}, gear: {}, spells: {}, points: 0, cls: 7, town: 0 }; // rattaché à un bourg : sans réserves où puiser, un étal reste vide
+  let role = 'merchant'; s.ext[m] = { perks: [], traits: [], inv: {}, gear: {}, spells: {}, points: 0, cls: 7, town: 0, house: [wx + 1, wy + 3] }; // rattaché à un bourg : sans réserves où puiser, un étal reste vide
+  M.entropy.addWear(s, (wx + 1) * 4096 + wy + 3, 45, true); // sa maison prend l'eau : sa demande de planches a une cause (need_why.js)
   for (let id = 0; id < 50 && Q.npcChoose.roleOf(s, m) !== role; id++) setNpc(s, m, { entityId: 1000 + id });
   assert(Q.npcChoose.roleOf(s, m) === 'merchant', 'marchand');
   const ks = Q.npcChoices(s, m).map((c) => c.k); assert(['trade', 'work', 'hire', 'way', 'gift', 'rob', 'bye'].every((k) => ks.includes(k) || k === 'hire'), 'sujets : ' + ks);
@@ -996,7 +1005,7 @@ await test('Feu de camp : poser, ramasser, cuisiner, dormir (le temps passe), sa
   assert(/Partie sauvegardée/.test(G.interact(s, null, Object.assign({}, f, { opt: 'rest' }))), 'se réchauffer sauvegarde');
   G.interact(s, null, Object.assign({}, f, { opt: 'take' })); assert(st.taken && s.ext[p].inv.campfire === 1 && !(M.grid.getCell(s.grid, r.x, r.y) >>> 24), 'feu ramassé, case libre');
   assert(!G.findInteraction(s) || G.findInteraction(s).kind !== 'rest', 'feu ramassé ignoré');
-  const r2 = I.useItem(s, p, 'campfire'); assert(r2.ok && r2.sidx !== r.sidx, 'reposé ailleurs');
+  const r2 = I.useItem(s, p, 'campfire'); assert(r2.ok && s.structures[r2.sidx - 1] !== st && s.structures[r2.sidx - 1].kind === 'campfire' && !s.structures[r2.sidx - 1].taken, 'reposé : un feu neuf, à la place du feu ramassé (rien ne s\'accumule)');
   assert(!K.placeCampfire(s, p).ok, 'sac vide');
 });
 await test('Collisions : maisons, mobilier, PNJ et coins de mur solides ; recrue échange sa place ; chemin au tap', async () => {
@@ -1669,9 +1678,10 @@ await test('Quêtes : chaînes de métier, chasse, lieux, livraison payée à l\
   assert(Md.getWaypoint(s) && /Piste/.test(Md.getWaypoint(s).name), 'piste vers la meute'); setNpc(s, w[0], { bitFlags: FL.BEAST | FL.DEAD }); Q.stepQuests(s);
   assert(q1.have === 1 && s.qnews.some((t) => /1\/2/.test(t)), 'loup compté + annonce'); setNpc(s, w[1], { bitFlags: FL.BEAST | FL.DEAD }); Q.stepQuests(s); Q.stepQuests(s);
   assert(Q.questState(s, f) === 3 && Md.getWaypoint(s).name === q1.who, 'à rendre : boussole vers le commanditaire'); const c0 = cu();
+  s.day = 17; // l'automne : la maisonnée a froid, l'étape des fourrures a sa cause (need_why.js)
   assert(/encore besoin/.test(IN.npcChoose(s, f, 'turnin').text) && cu() === c0 + 35 && getNpc(s, f).copper === 15 && s.ext[f].qs === 1 && Q.questState(s, f) === 1, 'payé de la bourse du commanditaire, étape suivante proposée aussitôt');
   IN.npcChoose(s, f, 'accept'); const q2 = Q.questLog(s)[0]; assert(q2.key === 'pelt' && q2.it.milk === 2 && /manque|faut/.test(IN.npcChoose(s, f, 'turnin').text), 'étape 2 : rappel si incomplet');
-  inv.pelt = 2; IN.npcChoose(s, f, 'turnin'); assert(inv.milk === 2 && !inv.pelt && s.ext[f].qs === 2 && T0.g[11] === 18 && T0.g[10] === 24 && T0.c === 500 - 21, 'lots pris sur les réserves, fourrures versées au bourg, la caisse complète la prime');
+  inv.pelt = 2; IN.npcChoose(s, f, 'turnin'); assert(inv.milk === 2 && !inv.pelt && s.ext[f].qs === 2 && T0.g[11] === 18 && T0.g[10] === 20 && T0.c === 500 - 21, 'lots pris sur les réserves, fourrures cousues pour la maisonnée (pas au marché), la caisse complète la prime');
   const m = giver('merchant', 62); s.ext[m].qs = 1; IN.npcChoose(s, m, 'accept'); const q3 = Q.questOf(s, getNpc(s, m).entityId);
   assert(q3.kind === 'deliver' && Math.hypot(q3.x - 62, q3.y - 52) > 30 && q3.reward > 45, 'livraison lointaine, prime selon la distance : ' + q3.place);
   const c1 = cu(); setNpc(s, p, { gridX: q3.x + 1, gridY: q3.y }); Q.stepQuests(s); assert(q3.done && cu() === c1 + q3.reward && inv.ale === 2 && s.ext[m].qs === 2, 'payé à l\'arrivée');
@@ -3554,7 +3564,7 @@ await test('Objets : les habitants savent s\'il faut le bouger et s\'ils le peuv
   assert(t3 < 3000 && t3 > 600 && far && far.far === 1 && far.home && far.by >= 0, 'rangé hors champ après ' + Math.round(t3 / 10) + ' minutes');
   // 4. trop lourd et personne pour aider : il attend près de l'objet et demande ; on pousse ensemble, il remercie
   s = mk(); p = s.playerIdx; q = pick(s, 'market_stall'); k = Ha.keeperOf(s, q.o); const said4 = [];
-  for (let i = 0; i < s.npcCount; i++) if (i !== p && i !== k.who) St.setNpc(s, i, { bitFlags: St.getNpc(s, i).bitFlags | FL.PRISON });
+  for (let i = 0; i < s.npcCount; i++) if (i !== p && i !== k.who) { const n = St.getNpc(s, i); St.setNpc(s, i, { bitFlags: n.bitFlags | FL.PRISON, ...(Math.max(Math.abs(n.gridX - q.o.x), Math.abs(n.gridY - q.o.y)) <= 14 ? { gridX: q.o.x + 160 + (i % 12), gridY: q.o.y + 160 + ((i / 12) | 0) % 12 } : {}) }); } // au cachot, loin : personne pour aider, ni pour barrer le passage
   St.setNpc(s, p, { gridX: q.o.x - q.dx, gridY: q.o.y - q.dy }); run(s, 150); shove(s, q); run(s, 900, (e) => { if (e.t === 'obj_react') said4.push(e.kind); }, () => said4.includes('heavy'));
   assert(said4.includes('heavy') && Ha.haulOf(s, k.who) && Ha.haulOf(s, k.who).act === 'haul', 'il demande : ' + said4.join(', '));
   St.setNpc(s, p, { bodyFitness: 120, bodyFat: 80, gridX: q.o.x + q.dx, gridY: q.o.y + q.dy }); s.ext[p].hf = 0;
@@ -6970,6 +6980,119 @@ await test('Crochetage : l\'écran du mini-jeu (où tombe le doigt, dessin de ch
   assert(/gameStep\(/.test(up) && /pickFeed\(/.test(up) && /pick: 1/.test(up) && /pickStop\(/.test(up) && /haltChoose\(/.test(fx) && /'spot'/.test(fx) && /'reply'/.test(fx) && /openDialog\.sheet/.test(fx) && /playGesture\(/.test(fx), 'écran, zoom tenu, interpellation et geste mis en scène');
 });
 // <<< tests crochetage
+// >>> tests besoins réels (bois mort, quêtes nées des vrais besoins)
+await test('Bois mort : brindilles et branches au pied des arbres, à la main ; un feu de camp ou une torche ; les habitants font le même geste', async () => {
+  const DW = await import(SRC + 'deadwood.js'), IE = await import(SRC + 'interact_env.js'), INV = await import(SRC + 'inventory.js'), OR = await import(SRC + 'origin.js'), EC = M.economy, MV = await import(SRC + 'mind_verbs.js');
+  assert(!/three|document\.|window\./.test(await src('deadwood')), 'deadwood pur');
+  const s = createWorldState(41); s.day = 8; M.collide.installCollide(s, M.grid.getCell);
+  const p = spawn(s, { gridX: 30, gridY: 30, bitFlags: FL.PLAYER }); s.playerIdx = p; s.ext[p] = { perks: [], traits: [], inv: {}, gear: { weapon: 'fists' }, spells: {}, points: 0 };
+  const OCC = 1 << 20, tree = (x, y) => M.grid.setCell(s.grid, x, y, (OCC | (2 << 10)) >>> 0), inv = s.ext[p].inv;
+  for (let dy = -3; dy <= 3; dy++) for (let dx = -3; dx <= 8; dx++) M.grid.setCell(s.grid, 30 + dx, 30 + dy, 0);
+  tree(31, 30);
+  const it = IE.findEnvAction(s, getNpc(s, p));
+  assert(it && it.sub === 'tree' && it.menu[0].k === 'deadwood' && /bois mort/i.test(it.label), 'sans hache en main : ramasser le bois mort d\'abord : ' + (it && it.label));
+  assert(it.menu.some((o) => o.k === 'chop'), 'couper reste au menu (avec une hache)');
+  const d0 = DW.deadwoodAt(s, 31, 30); assert(d0 && d0.twig >= 2 && d0.branch >= 1, 'du bois mort au pied de l\'arbre : ' + JSON.stringify(d0));
+  const r = IE.useEnv(s, p, it, 'deadwood');
+  assert(r.ok && inv.twig === d0.twig && inv.branch === d0.branch && /brindille/.test(r.text) && r.clip, 'ramassé à la main, sans outil : ' + r.text);
+  assert(!DW.deadwoodAt(s, 31, 30) && IE.useEnv.kindAt(s, 31, 30) === 'tree', 'l\'arbre reste debout, son bois mort est pris');
+  const it2 = IE.findEnvAction(s, getNpc(s, p)); assert(it2.menu[0].k === 'chop' && !it2.menu.some((o) => o.k === 'deadwood'), 'plus de bois mort : couper seulement');
+  assert(!IE.useEnv(s, p, it, 'deadwood').ok, 'on ne ramasse pas deux fois le même bois');
+  s.day += DW.DEAD.back; DW.stepDeadwoodDay(s); assert(DW.deadwoodAt(s, 31, 30) && !Object.keys(s.w.dw || {}).length, 'le vent en refait tomber quelques jours après ; la mémoire se vide');
+  // une torche, un feu de camp : du sac, d'un geste
+  inv.twig = 4; inv.branch = 3; delete inv.campfire;
+  assert(INV.itemInfo('twig').use === 'Faire un feu' && INV.itemInfo('branch').use === 'Faire une torche' && INV.itemInfo('twig').grams < INV.itemInfo('branch').grams, 'les brindilles font un feu, les branches une torche');
+  const t = INV.useItem(s, p, 'branch'); assert(t.ok && inv.torch === 1 && inv.branch === 2 && inv.twig === 3, 'une torche : une branche et une brindille');
+  const f = INV.useItem(s, p, 'twig'), st = s.structures.find((x) => x.kind === 'campfire' && !x.broken);
+  assert(f.ok && st && !inv.twig && !inv.branch && !(inv.campfire | 0) && Math.max(Math.abs(st.x - 30), Math.abs(st.y - 30)) === 1, 'un feu de camp allumé à côté : 3 brindilles et 2 branches : ' + f.text);
+  assert(!INV.useItem(s, p, 'twig').ok && !INV.useItem(s, p, 'branch').ok, 'plus de bois : ni feu ni torche');
+  const n0 = s.structures.length; inv.campfire = 1; const CP = await import(SRC + 'camp.js'); CP.takeCampfire(s, p, st); assert(inv.campfire === 2, 'le feu se ramasse'); CP.placeCampfire(s, p); assert(s.structures.length === n0, 'un feu reposé reprend la place d\'un feu ramassé (rien ne s\'accumule)');
+  // recettes, origine, valeur au marché
+  const RC = M.data_gear.RECIPES; assert(RC.torch.inp.branch === 1 && RC.torch.inp.twig === 1 && RC.campfire.inp.twig === 3 && RC.campfire.inp.branch === 2 && RC.campfire.bench === 'hand', 'recettes à la main, à l\'Atelier aussi');
+  assert(OR.sourceOf('twig') === 'dead' && OR.sourceOf('branch') === 'dead' && OR.rawOf('torch').branch === 1 && /au pied des arbres/.test(OR.SOURCE_FR.dead), 'origine : ramassé au pied des arbres');
+  assert(EC.marketReport.item('branch') === 'wood' && EC.marketReport.item('twig') === 'wood', 'le bois mort est du bois de chauffe au marché');
+  // un habitant fait le même geste, sans outil (une demande de branches se fait au pied des arbres)
+  tree(37, 30); setNpc(s, p, { gridX: 140, gridY: 140 }); const h = spawn(s, { gridX: 36, gridY: 31, faction: 1, bitFlags: FL.CIVIL, ageLife: 3 }); s.ext[h] = structuredClone(s.ext[p]); s.ext[h].inv = {};
+  const m = {}; let k = 0, now = s.day * 1440 + 600, rr = 0; while ((rr = MV.runStep(s, h, m, { k: 'env', o: 'deadwood', key: 'dead' }, now)) === 0 && k++ < 120) now++;
+  assert(rr === 1 && s.ext[h].inv.branch >= 1 && s.ext[h].inv.twig >= 1, 'l\'habitant a ramassé du bois mort : ' + rr + ' ' + JSON.stringify(s.ext[h].inv));
+  assert(/branch: 'deadwood'/.test(await src('mind_goals')) && /deadwood: 'tree'/.test(await src('mind_verbs')), 'branches et brindilles : au pied des arbres, sans outil');
+});
+await test('Quêtes nées des vrais besoins : la maison abîmée qu\'on répare soi-même, le sans-toit qui se loge, le malade, la charrette ; ce qu\'on rapporte sert vraiment', async () => {
+  const SC = await import(SRC + 'sim_core.js'), Q = await import(SRC + 'quests.js'), WQ = M.world_quests, NU = await import(SRC + 'need_use.js'), NS = await import(SRC + 'need_self.js'), EN = await import(SRC + 'entropy.js'), EC = M.economy, LV = M.livelihood, MV = await import(SRC + 'mind_verbs.js'), MG = await import(SRC + 'mind_goals.js'), NQ = await import(SRC + 'npc_quests.js'), BO = await import(SRC + 'body.js'), CV = await import(SRC + 'caravan.js'), CA = await import(SRC + 'carter.js');
+  for (const m of ['need_self', 'need_use']) assert(!/three|document\.|window\./.test(await src(m)), m + ' pur');
+  const s = createWorldState(7); M.collide.installCollide(s, M.grid.getCell); SC.populateWorld(s, { name: 'Aldric' }); SC.installSim(s);
+  const p = s.playerIdx, inv = s.ext[p].inv, t0 = EC.townOf(s, 0), PL = EC.GOODS.indexOf('plank'), HB = EC.GOODS.indexOf('herb'), T0 = M.settlement.SETTLEMENTS[0];
+  setNpc(s, p, { gridX: T0.x + 300, gridY: T0.y + 300 }); // le héros au loin : les habitants marchent « en résumé » (mind_go.farStep)
+  const adult = (i) => { const n = getNpc(s, i), e = s.ext[i]; return e && (n.bitFlags & FL.ALIVE) && !(n.bitFlags & (FL.BEAST | FL.PLAYER | FL.HOSTILE)) && (n.ageLife & 7) >= 3 && e.unit === undefined && !e.guet && e.site === undefined && e.cart === undefined; };
+  const find = (f) => { for (let i = 0; i < s.npcCount; i++) if (adult(i) && f(i, s.ext[i])) return i; return -1; };
+  const run = (i, S) => { const m = { S, si: 0 }; let now = s.day * 1440 + 600, k = 0; for (; m.si < S.length && k < 3000; k++, now++) { const r = MV.runStep(s, i, m, S[m.si], now); if (r < 0) return false; if (r > 0) { m.si++; m.t = 0; m.c = null; m.a = null; m.tg = undefined; m.wait = 0; } } return m.si >= S.length; };
+  // 1. réparer son bien : la tempête a abîmé la maison, le marché n'a plus une planche ; l'habitant demande des planches et répare lui-même
+  const home = find((i, e) => e.town === 0 && e.house && !['smith', 'merchant', 'priest', 'herbalist', 'soldier', 'watch'].includes(LV.tradeOf(s, i)));
+  const key = s.ext[home].house[0] * 4096 + s.ext[home].house[1]; EN.addWear(s, key, 45, true); t0.g[PL] = 0; s.wt.nd = null;
+  const need = WQ.needsOf(s, 0).find((d) => d.giver === home);
+  assert(need && need.k === 'mend' && need.key === 'plank' && need.use === 'mend' && need.n === 3 && need.tg === key && /planche/.test(need.say) && /moi-même|je (la|le) répare/.test(need.say), 'besoin né de la maison abîmée : ' + JSON.stringify(need));
+  const q = Q.acceptQuest(s, home, 'Lise'); assert(q && q.w === need.id && q.use === 'mend', 'la demande faite au héros est ce besoin-là');
+  inv.plank = 3; const g0 = t0.g[PL]; Q.turnInQuest(s, home); const eh = s.ext[home];
+  assert(q.done && !inv.plank && (eh.inv.plank | 0) === 3 && t0.g[PL] === g0 && EN.wearOf(s, key) === 45 && eh.nu && eh.nu[0] === 'mend', 'les planches vont à l\'habitant, pas au marché : il va s\'en servir');
+  const g = MG.chooseGoal(s, home, 'work'); assert(g && g.k === 'use' && /répar/.test(NU.useLine(s, home)), 'son but : réparer sa maison (' + (g && g.k) + ')');
+  assert(run(home, g.S) && EN.wearOf(s, key) < 5 && !(eh.inv.plank | 0) && !eh.nu, 'il est allé chez lui et l\'a réparée avec ces planches-là (usure ' + EN.wearOf(s, key) + ')');
+  s.wt.nd = null; assert(!WQ.needsOf(s, 0).some((d) => d.giver === home), 'maison réparée : plus de demande');
+  EN.addWear(s, key, 45, true); t0.g[PL] = 40; setNpc(s, home, { copper: 80 }); s.wt.nd = null; assert(!WQ.needsOf(s, 0).some((d) => d.giver === home), 'des planches au marché et de quoi les payer : il se débrouille seul');
+  EN.addWear(s, key, 0, true);
+  // 2. construire : un sans-toit du bourg remet debout une maison vide (planches) et s'y loge ; un voisin peut l'aider à la place du héros
+  const lone = find((i, e) => e.town !== undefined && !e.house && ['peasant', 'merchant', 'beggar', 'home'].includes(LV.tradeOf(s, i)));
+  assert(lone >= 0, 'un sans-toit en ville'); const tn = s.ext[lone].town; EC.townOf(s, tn).g[PL] = 0; s.wt.nd = null;
+  const nd2 = WQ.needsOf(s, tn).find((d) => d.giver === lone);
+  assert(nd2 && nd2.k === 'settle' && nd2.key === 'plank' && nd2.n >= 4 && nd2.pay === 'town' && NS.vacantOf(s, tn).includes(nd2.tg) && /toit/.test(nd2.say), 'un toit à remettre : ' + JSON.stringify(nd2));
+  const helper = find((i, e) => e.town === tn && i !== lone && !s.mind[i]); s.ext[helper].inv.plank = nd2.n;
+  const q2 = NQ.npcTake(s, helper, lone); assert(q2 && q2.w === nd2.id && NQ.npcTurnIn(s, helper, q2).ok && s.ext[lone].nu && s.ext[lone].nu[0] === 'settle', 'un voisin apporte les planches (même demande que pour le héros)');
+  const g2 = MG.chooseGoal(s, lone, 'work'); assert(g2 && g2.k === 'use' && run(lone, g2.S), 'il va bâtir');
+  const el = s.ext[lone], lot = nd2.tg; assert(el.house && el.house[0] * 4096 + el.house[1] === lot && el.home && !(el.inv.plank | 0) && !el.nu, 'il a remis la maison en état et y habite : ' + JSON.stringify(el.house));
+  s.wt.nd = null; assert(!WQ.needsOf(s, tn).some((d) => d.giver === lone && d.k === 'settle') && !NS.vacantOf(s, tn).includes(lot), 'logé : plus de demande, la maison n\'est plus vide');
+  // 3. soigner : l'herboriste n'a plus d'herbes et un voisin brûle de fièvre ; les herbes rapportées guérissent ce voisin-là
+  const hb = find((i) => LV.tradeOf(s, i) === 'herbalist'), ht = s.ext[hb].town, sick = find((i, e) => e.town === ht && i !== hb && i !== lone);
+  BO.catchIll(s, sick, 1, 5); s.ext[hb].inv.herb = 0; EC.townOf(s, ht).g[HB] = 0; s.wt.nd = null;
+  const nd3 = WQ.needsOf(s, ht).find((d) => d.giver === hb);
+  assert(nd3 && nd3.k === 'remedy' && nd3.key === 'herb' && nd3.tg === sick && nd3.say.includes(M.npc_names.shortName(getNpc(s, sick), s.ext[sick])), 'le malade a un nom : ' + JSON.stringify(nd3));
+  s.ext[hb].inv.herb = nd3.n; NU.useNeed(s, { ...nd3, w: nd3.id }, hb); const g3 = MG.chooseGoal(s, hb, 'work');
+  const r3 = g3 && g3.k === 'use' && run(hb, g3.S);
+  assert(r3 && BO.illOf(getNpc(s, sick)).sev < 5 && !(s.ext[hb].inv.herb | 0), 'il est allé au chevet du malade avec ces herbes : ' + JSON.stringify([g3 && g3.k, r3, BO.illOf(getNpc(s, sick)).sev, s.ext[hb].inv.herb, s.ext[hb].nu]));
+  // 4. la charrette : roue de fortune, et plus de planches au bourg ; le roulier les met dans sa charrette sur-le-champ
+  const c = CV.cartsOf(s)[0]; if (!(c.drv >= 0)) CA.bornCarter(s, c); c.wh = 1; c.wr = 70; EC.townOf(s, c.own).g[PL] = 0; s.wt.nd = null;
+  const nd4 = WQ.needsOf(s).find((d) => d.giver === c.drv && d.k === 'cart');
+  assert(nd4 && nd4.key === 'plank' && nd4.tg === c.id && /roue/.test(nd4.say), 'le roulier et sa roue de fortune : ' + JSON.stringify(nd4));
+  s.ext[c.drv].inv.plank = (s.ext[c.drv].inv.plank | 0) + nd4.n; NU.useNeed(s, { ...nd4, w: nd4.id }, c.drv);
+  assert(!c.wh && c.wr <= 30 && !(s.ext[c.drv].inv.plank | 0), 'roue refaite avec les planches : ' + c.wh + ' ' + c.wr);
+  // 5. au loin, sans que personne le voie : ce qui est promis se fait quand même (pas d'objet qui dort dans un sac)
+  EN.addWear(s, key, 45, true); eh.inv.plank = 3; eh.nu = ['mend', key, s.day]; s.day += 2; NU.stepNeedUseDay(s);
+  assert(!eh.nu && EN.wearOf(s, key) < 5, 'deux jours après, la maison est réparée même hors de vue');
+  // 6. plus aucune demande sans cause : rien n'est tiré au hasard
+  for (const d of WQ.needsOf(s)) assert(d.giver >= 0 && d.say && d.kind && (d.use || ['band', 'pack', 'food', 'wood', 'ore', 'plot', 'spy'].includes(d.k) || d.src), 'besoin réel : ' + d.id);
+});
+await test('Quêtes de métier : chaque étape a sa cause dans le monde et sert vraiment (fourrures l\'hiver, herbes pour un malade, livraison là où ça manque)', async () => {
+  const Q = await import(SRC + 'quests.js'), D = await import(SRC + 'quest_data.js'), IN = await import(SRC + 'interact_npc.js'), EC = M.economy, BO = await import(SRC + 'body.js');
+  for (const r in D.CHAINS) for (const d of D.CHAINS[r].steps) assert(d.k !== 'fetch' && d.k !== 'deliver' || (d.why && d.use), 'étape de ramassage ou de livraison sans cause ni usage : ' + r + ' ' + d.key);
+  const s = createWorldState(33); s.day = 3; const p = spawn(s, { gridX: 60, gridY: 52, bitFlags: FL.PLAYER, copper: 10 }); s.playerIdx = p;
+  s.ext[p] = { perks: [], traits: [], inv: {}, gear: {}, spells: {}, points: 0 }; const inv = s.ext[p].inv, T0 = EC.townOf(s, 0); T0.g.fill(20); T0.c = 500;
+  const giver = (role, x, more = {}) => { const g = spawn(s, { gridX: x, gridY: 52, faction: 1, bitFlags: FL.CIVIL, copper: 50, ageLife: 3 }); s.ext[g] = { perks: [], traits: [], inv: {}, gear: {}, spells: {}, points: 0, job: role, town: 0, house: [x, 50], ...more }; return g; };
+  // le prêtre : pas de malade, pas de demande d'herbes ; un malade au bourg, il le nomme ; les herbes le guérissent
+  const pr = giver('priest', 61); assert(Q.questOffer(s, pr) === null, 'personne de malade : le prêtre ne demande rien');
+  const sick = giver('farmer', 62); BO.catchIll(s, sick, 1, 5); const qp = Q.questOffer(s, pr);
+  assert(qp && qp.key === 'herb' && qp.ch === 1 && qp.tg === sick && qp.say.includes(M.npc_names.shortName(getNpc(s, sick), s.ext[sick])), 'un malade au bourg : herbes pour lui : ' + (qp && qp.say));
+  IN.npcChoose(s, pr, 'accept'); inv.herb = 3; IN.npcChoose(s, pr, 'turnin'); assert((s.ext[pr].inv.herb | 0) === 3 && s.ext[pr].nu && s.ext[pr].nu[1] === sick && T0.g[11] === 20, 'les herbes vont au prêtre, pour ce malade');
+  // le fermier : les fourrures, seulement quand le froid vient ; elles réchauffent sa maisonnée
+  const f = giver('farmer', 63), kid = giver('child', 64, { house: [63, 50] }); s.ext[f].qs = 1; setNpc(s, f, { cold: 90 }); setNpc(s, kid, { cold: 90, ageLife: 2 });
+  assert(Q.questOffer(s, f) === null, 'en été, pas de fourrures à coudre'); s.day = 17;
+  const qf = Q.questOffer(s, f); assert(qf && qf.key === 'pelt' && qf.use === 'warm', 'l\'automne vient : fourrures pour la maisonnée');
+  IN.npcChoose(s, f, 'accept'); inv.pelt = 2; IN.npcChoose(s, f, 'turnin');
+  assert(getNpc(s, f).cold < 30 && getNpc(s, kid).cold < 30 && !(s.ext[f].inv.pelt | 0) && T0.g[10] === 20, 'la maisonnée n\'a plus froid ; les fourrures ne partent pas au marché');
+  // le marchand : la livraison va là où un bien manque vraiment, et le bien y arrive
+  const mc = giver('merchant', 65); s.ext[mc].qs = 1; IN.npcChoose(s, mc, 'accept'); const q3 = Q.questOf(s, getNpc(s, mc).entityId);
+  assert(q3 && q3.kind === 'deliver' && q3.gd && q3.gd[2] === 0 && q3.gd[3] !== 0 && /manque|plus de|n'a plus/.test(q3.say), 'livraison vers un bourg en manque : ' + (q3 && q3.say));
+  const dest = EC.townOf(s, q3.gd[3]), k = q3.gd[0], d0 = dest.g[k], s0 = T0.g[k]; setNpc(s, p, { gridX: q3.x, gridY: q3.y }); Q.stepQuests(s);
+  assert(q3.done && dest.g[k] > d0 && T0.g[k] < s0, 'le bien est arrivé : ' + EC.GOODS[k] + ' ' + d0 + ' -> ' + dest.g[k]);
+});
+// <<< tests besoins réels
 const ok = results.filter((r) => r[0]).length;
 const lines = results.map((r) => (r[0] ? '✅ ' : '❌ ') + r[1] + (r[2] ? '\n   ' + r[2] : ''));
 globalThis.__RESULTS__ = { ok, total: results.length, lines };

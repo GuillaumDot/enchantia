@@ -8,40 +8,41 @@ import { PLACE_NAMES } from './map_data.js';
 import { itemName } from './interact_env.js';
 
 export const QUEST_KINDS = Object.freeze(['fetch', 'hunt', 'visit', 'deliver', 'spectre']); // spectre : prime des gardes (ghost_hunt.js)
-// Étape : genre, clé (objet / cible / lieux possibles), quantité, cuivre, objets offerts, demande, remerciement.
-const S = (k, key, n, rw, it, t, end) => ({ k, key, n, rw, it, t, end });
+// Étape : genre, clé (objet / cible / lieux possibles), quantité, cuivre, objets offerts, demande, remerciement ; why = la cause dans le
+// monde sans laquelle l'étape n'est pas proposée (need_why.js), use = ce que le commanditaire fait de ce qu'on rapporte (need_use.js).
+const S = (k, key, n, rw, it, t, end, why, use, more) => ({ k, key, n, rw, it, t, end, ...(why ? { why, use } : {}), ...more });
 export const CHAINS = Object.freeze({
   farmer: { name: 'Les loups de la bergerie', steps: [
     S('hunt', 'wolf', 2, 35, null, 'Les loups ont saigné deux brebis cette nuit. Abats-en 2 et je te paie.', 'Deux de moins. Mes bêtes dormiront mieux.'),
-    S('fetch', 'pelt', 2, 30, { milk: 2 }, 'Le gel arrive. Rapporte-moi 2 fourrures pour couvrir les agneaux.', 'Bien épaisses. Tiens, du lait frais en plus.'),
+    S('fetch', 'pelt', 2, 30, { milk: 2 }, 'Le froid vient et ma maisonnée grelotte. Rapporte-moi 2 fourrures : on en coudra des couvertures.', 'Bien épaisses. Les petits dormiront au chaud ; tiens, du lait frais.', 'cold', 'warm'),
     S('hunt', 'bear', 1, 80, { honey: 2, bread: 2 }, 'Un ours éventre mes ruches. Personne n\'ose y aller. Toi, peut-être ?', 'Tu l\'as eu ! Tout le village te doit une fière chandelle.')] },
   hunter: { name: 'La grande traque', steps: [
-    S('fetch', 'hide', 2, 25, null, 'Je rachète les peaux propres. Apporte-m\'en 2 : cerf ou sanglier.', 'Du beau travail, pas une entaille.'),
+    S('fetch', 'hide', 2, 25, null, 'Le marché n\'a plus de cuir et les tanneurs chôment. Apporte-moi 2 peaux propres : cerf ou sanglier.', 'Du beau travail, pas une entaille. Elles partent au tannage.', 'stock', 'stock', { good: 'cloth' }),
     S('hunt', 'boar', 2, 40, { arrow: 10 }, 'Les sangliers retournent les collets. Abats-en 2, je fournis les flèches.', 'Voilà qui calmera la harde.'),
-    S('fetch', 'antler', 2, 70, { arrow: 20 }, 'Le bailli veut des trophées. Rapporte 2 bois de cerf, et tu chasseras avec moi.', 'Magnifiques. Tu es des nôtres, maintenant.')] },
+    S('fetch', 'meat', 4, 60, { arrow: 20 }, 'Les fumoirs sont vides et le bourg a faim. Rapporte 4 viandes, et tu chasseras avec moi.', 'De quoi fumer pour des semaines. Tu es des nôtres, maintenant.', 'food', 'stock')] },
   smith: { name: 'Le fer des hauteurs', steps: [
-    S('fetch', 'ore_', 2, 40, null, 'Ramène-moi 2 minerais des hauteurs rocheuses, je te ferai un prix.', 'Bon filon. La forge va chanter.'),
-    S('fetch', 'stone', 3, 25, { torch: 1 }, 'Mes meules sont usées. Il me faut 3 pierres bien dures.', 'Parfait pour affûter.'),
-    S('deliver', ['haches', 'saules', 'brumeval'], 1, 60, { dagger_iron: 1 }, 'Ma commande est prête. Porte ces fers à leur destinataire : on te paiera sur place.', '')] },
+    S('fetch', 'ore_', 2, 40, null, 'Le bourg n\'a presque plus de minerai. Ramène-m\'en 2 des hauteurs rocheuses, je te ferai un prix.', 'Bon filon. La forge va chanter.', 'ore', 'stock'),
+    S('fetch', 'branch', 4, 20, { torch: 1 }, 'Ma forge mange du bois et le bourg n\'en a plus guère. Ramasse-moi 4 branches mortes au pied des arbres.', 'Ça tiendra la braise toute la journée.', 'fuel', 'stock'),
+    S('deliver', ['haches', 'saules', 'brumeval'], 1, 60, { dagger_iron: 1 }, 'Ma commande est prête. Porte ces fers à leur destinataire : on te paiera sur place.', '', 'trade', 'trade', { job: 'smith', u: 2 })] },
   merchant: { name: 'La route du cuivre', steps: [
-    S('fetch', 'plank', 4, 20, null, 'Ma charrette a cassé un essieu. Coupe-moi 4 planches.', 'Elle roulera jusqu\'au port avec ça.'),
-    S('deliver', ['relais', 'brumeval', 'saules'], 1, 45, { ale: 2 }, 'J\'ai un colis en retard. Porte-le pour moi : on te paiera à l\'arrivée.', ''),
+    S('fetch', 'plank', 4, 20, null, 'Ma maison prend l\'eau. Apporte-moi 4 planches : je la répare moi-même.', 'Le toit tiendra l\'hiver.', 'mend', 'mend'),
+    S('deliver', ['relais', 'brumeval', 'saules'], 1, 45, { ale: 2 }, 'Un bourg manque de ce que nous avons de trop. Porte-leur ce chargement : on te paiera à l\'arrivée.', '', 'trade', 'trade'),
     S('hunt', 'bandit', 3, 90, { rope: 1, torch: 2 }, 'Des brigands rançonnent mes convois. Débarrasse la route de 3 d\'entre eux.', 'La route est sûre ! Voilà ta part, et largement.')] },
   priest: { name: 'Les malades de l\'hiver', steps: [
-    S('fetch', 'herb', 3, 20, null, 'Mes malades ont besoin d\'herbes médicinales. Cueille-m\'en 3.', 'Elles sont fraîches. Merci, mon enfant.'),
-    S('visit', ['autel', 'cemetery'], 1, 35, { bandage: 2 }, 'Va prier pour eux sur un lieu saint, puis reviens me dire ce que tu as vu.', 'Ta prière a porté : la fièvre est tombée.'),
-    S('fetch', 'honey', 2, 40, { bandage: 3, tourniquet: 1 }, 'Il me faut 2 pots de miel pour le baume des convalescents.', 'Ils te doivent la vie. Prends ceci, tu en auras l\'usage.')] },
+    S('fetch', 'herb', 3, 20, null, 'Un malade a besoin d\'herbes médicinales. Cueille-m\'en 3.', 'Elles sont fraîches. Je vais lui préparer la tisane.', 'sick', 'remedy'),
+    S('visit', ['autel', 'cemetery'], 1, 35, { bandage: 2 }, 'Va prier pour nos malades sur un lieu saint, puis reviens me dire ce que tu as vu.', 'Ta prière a porté : la fièvre est tombée.'),
+    S('fetch', 'honey', 2, 40, { bandage: 3, tourniquet: 1 }, 'Un blessé a besoin d\'un baume. Il me faut 2 pots de miel.', 'Il te doit la vie. Prends ceci, tu en auras l\'usage.', 'hurt', 'salve')] },
   scholar: { name: 'Les pierres anciennes', steps: [
-    S('fetch', 'mushroom', 3, 18, null, 'Les champignons des sous-bois m\'intéressent. 3 suffiront.', 'Fascinant. Regarde ces lamelles…'),
+    S('fetch', 'mushroom', 3, 18, null, 'J\'étudie les champignons des sous-bois, ceux qui guérissent et ceux qui tuent. 3 suffiront.', 'Fascinant. Regarde ces lamelles…', 'study', 'study'),
     S('visit', ['autel', 'carrefour'], 1, 35, null, 'On parle de gravures plus vieilles que le royaume. Va les voir et décris-les moi.', 'Ces signes… je les ai vus dans un seul livre.'),
     S('visit', ['cemetery', 'cendres', 'haches'], 1, 55, { relic: 1 }, 'La même marque serait gravée ailleurs. Vérifie pour moi, j\'ai peur d\'avoir raison.', 'C\'est donc vrai. Garde cette relique : elle te protégera mieux que moi.')] },
   guard: { name: 'Les Écorcheurs', steps: [
-    S('fetch', 'meat', 3, 22, null, 'Les gars de la tour ont faim. Rapporte 3 viandes.', 'Ça nous tiendra la semaine.'),
+    S('fetch', 'meat', 3, 22, null, 'Le marché n\'a plus de viande et les gars de la tour ont faim. Rapporte 3 viandes.', 'Ça nous tiendra la semaine.', 'hungry', 'feed'),
     S('visit', ['ecorcheurs'], 1, 50, null, 'Les Écorcheurs ont un repaire palissadé. Approche-toi sans te faire prendre et reviens me dire ce que tu as vu.', 'Une seule porte, des guetteurs… Bien observé.'),
     S('hunt', 'bandit', 4, 120, { helm_cap: 1 }, 'Il est temps de frapper. Abats 4 de ces chiens et la garde te devra beaucoup.', 'Ils ne s\'en relèveront pas. Ce casque est à toi, soldat.')] }
 });
 const TARGET = { wolf: ['loup', 'loups'], boar: ['sanglier', 'sangliers'], bear: ['ours', 'ours'], stag: ['cerf', 'cerfs'], bandit: ['brigand', 'brigands'] };
-const HINT = { pelt: 'Sur les loups, à dépecer au couteau.', hide: 'Sur les cerfs et les sangliers, à dépecer au couteau.', meat: 'Sur le gibier abattu.', antler: 'Sur les cerfs des prairies.',
+const HINT = { pelt: 'Sur les loups, à dépecer au couteau.', hide: 'Sur les cerfs et les sangliers, à dépecer au couteau.', meat: 'Sur le gibier abattu.', antler: 'Sur les cerfs des prairies.', branch: 'Au pied des arbres, à la main.', twig: 'Au pied des arbres, à la main.',
   ore_: 'Dans les roches des hauteurs, à la pioche.', stone: 'Sur les rochers, à la pioche.', plank: 'Sur les arbres, à la hache.', herb: 'Dans les buissons et les prés.',
   mushroom: 'Au pied des arbres des sous-bois.', honey: 'Chez les fermiers, ou dans les fourrés.', berries: 'Dans les buissons.',
   wolf: 'Les meutes rôdent dans les pinèdes.', boar: 'Dans les bois profonds et les marais.', bear: 'Sur les hauteurs et dans les pinèdes.', stag: 'Dans les prairies.',
