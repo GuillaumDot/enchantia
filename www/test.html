@@ -160,7 +160,7 @@ CORE.push('relief'); ALL.push('relief', 'gfx_terrain'); Object.assign(EXPORTS, {
     gfx_ground: 'stepGroundGfx groundHits groundSpot holdGround', gfx_ground_kit: 'H TINT buildParts level sack HEAPS', gfx_ground_items: 'itemParts' }); }
 // <<< objets au sol
 // >>> habits et matières (gfx_cloth, gfx_surface) : listes ajoutées à part, pour ne pas heurter les lignes partagées
-ALL.push('gfx_cloth', 'gfx_surface'); Object.assign(EXPORTS, { gfx_cloth: 'REGIONS clothRegions clothStyle createClothMaterial', gfx_surface: 'SURF surfaceOf surfUniform SURFACE' });
+ALL.push('gfx_cloth', 'gfx_surface'); Object.assign(EXPORTS, { gfx_cloth: 'REGIONS clothRegions clothStyle createClothMaterial clothApron', gfx_surface: 'SURF surfaceOf surfUniform SURFACE' });
 // <<< habits et matières
 // >>> animations (gestes, transitions, main sur la cible, charrette) : listes ajoutées à part, pour ne pas heurter les lignes partagées
 { const P = ['anim_graph', 'gesture', 'clips_move', 'clips_life', 'clips_work', 'clips_act', 'clips_fight', 'clips_hurt'];
@@ -488,6 +488,18 @@ CORE.push('npc_patience'); ALL.push('npc_patience');
 Object.assign(EXPORTS, {
   npc_patience: 'PATIENCE patienceOf talkOpen talkTurn patienceLeft' });
 // <<< patience des PNJ
+// >>> signes des habits : listes ajoutées à part, pour ne pas heurter les lignes partagées (tools/addmod.mjs)
+CORE.push('signs', 'harmony', 'cloth_fit', 'layer_fit', 'layer_cut'); ALL.push('signs', 'gfx_signs', 'harmony', 'cloth_fit', 'layer_fit', 'gfx_layers', 'layer_cut', 'layer_job');
+Object.assign(EXPORTS, {
+  signs: 'CHARGE_FR ARMS_OF STAINS wealthOf signLook WEALTH_FR wealthWord signsText',
+  gfx_signs: 'SIGN_PARS SIGN_ALBEDO SIGN_POST SIGN_LIGHT signUniforms setSigns SIGN_ROUGH',
+  harmony: 'toHsl toHex hueGap LINEN harmonyLook',
+  cloth_fit: 'FIT fitSkirt',
+  layer_fit: 'ZONES layerOf fitLayers axisOf',
+  gfx_layers: 'unfitRig fitRig',
+  layer_cut: 'cutGrid seenAt capsOf deepOf armLane',
+  layer_job: 'fitJob' });
+// <<< signes des habits
 const assert = (c, m) => { if (!c) throw new Error(m || 'assertion'); };
 async function test(name, fn) { try { await fn(); results.push([true, name]); } catch (e) { results.push([false, name, e && (e.stack || e.message) || String(e)]); } }
 const src = (m) => (globalThis.__readSrc ? globalThis.__readSrc(m) : fetch(SRC + m + '.js').then((r) => r.text()));
@@ -5280,6 +5292,167 @@ await test('Habits sans conflit, corps sous l\'étoffe, cheveux et barbe qui pou
   assert(E.fireMenu(sv, h, { sidx: 0 }).some((o) => o.k === 'groom_cut'), 'au feu de camp : se couper les cheveux');
 });
 // <<< tests armes, armures et tenues
+// >>> tests signes des habits
+await test('Signes des habits : armes du bourg sur la cotte du guet, couronne du roi, brassard des bandes, écharpe du grade, taches du métier, bourse et réputation lisibles', async () => {
+  const im = (m) => M[m] || import(SRC + m + '.js'), [SG, NL, GS] = await Promise.all(['signs', 'npc_look', 'gfx_signs'].map(im));
+  const P = (o, e) => NL.deriveNpcLook({ entityId: 41, bitFlags: 513, faction: 1, level: 3, ageLife: 3, copper: 40, esteem: 50, dread: 0, ...o }, e);
+  // bannières : guet du bourg à ses armes, soldats du roi à la couronne, capitaine à l'écharpe d'or
+  const w7 = P({}, { cls: 0, town: 7 }), w11 = P({ entityId: 42 }, { cls: 0, town: 11 }), w7b = P({ entityId: 43 }, { cls: 0, town: 7 });
+  assert(w7.trade === 'watch' && w7.sg.sh === SG.ARMS_OF[7][2] && w7.overCol === SG.ARMS_OF[7][0] && w7.trim === SG.ARMS_OF[7][1] && w7b.sg.sh === w7.sg.sh && w11.sg.sh !== w7.sg.sh, 'guet de Rochefer à ses armes, Croix-des-Vents aux siennes');
+  const so = P({}, { cls: 0, town: 7, unit: 2 }), cap = P({}, { cls: 0, town: 7, unit: 2, rank: 1 });
+  assert(so.sg.sh === 11 && so.overCol === 0x1c2a5a && !(so.sg.fl & 2) && cap.sg.fl & 2 && cap.sg.w > so.sg.w, 'soldat du roi couronné, capitaine à l\'écharpe et mieux mis');
+  // bandes : même repaire, même brassard ; prêtre au soleil ; culte à l'œil
+  const b1 = P({ entityId: 51, faction: 2, bitFlags: 4097 }, { site: 'ecorcheurs' }), b2 = P({ entityId: 52, faction: 2, bitFlags: 4097 }, { site: 'ecorcheurs' }), b3 = P({ entityId: 53, faction: 2, bitFlags: 4097 }, { site: 'loups' });
+  assert(b1.sg.fl & 1 && b1.sg.bd === b2.sg.bd && b1.sg.bd === 0x7a1010 && b3.sg.fl & 1 && b1.sg.w <= 0.13, 'brassard des Écorcheurs, d\'une autre bande, misère des brigands');
+  assert(P({}, { cls: 3 }).sg.sh === 13, 'prêtre au soleil du temple');
+  // métier : suie, farine ; tablier qui le dit ; richesse par la bourse
+  const sm = P({}, { cls: 4 }), smRich = P({ copper: 200 }, { cls: 4, town: 0 }), smPoor = P({ copper: 0 }, { cls: 4, town: 10 });
+  assert(sm.stain === 'smith' && sm.sg.pw === 1 && sm.sg.z[1] > 0.5 && sm.sg.st === SG.STAINS.smith.c, 'forgeron couvert de suie');
+  assert(smRich.sg.w > sm.sg.w && sm.sg.w > smPoor.sg.w && smRich.sg.fl & 8 && !(smPoor.sg.fl & 8), 'bourse et bourg : broderies du riche, rien chez le pauvre');
+  // réputation : l'estimé soigné à la fibule, le craint peint et taché de sang
+  const est = P({ esteem: 130 }, { cls: 0, town: 7 }), dr = P({ dread: 120 }, { cls: 0, town: 7 });
+  assert(est.sg.fl & 4 && est.dirt < w7.dirt && dr.paint && dr.stain === 'blood', 'estime -> fibule et mise soignée ; crainte -> peinture et sang');
+  // ce qu'un regard en dit (fiche du regard)
+  const tx = SG.signsText(w7).join(' · '), tc = SG.signsText(cap).join(' · ');
+  assert(/armes de Rochefer/.test(tx) && /couronne du roi/.test(tc) && /capitaine/.test(tc) && /suie/.test(SG.signsText(sm).join()), 'texte : ' + tx + ' / ' + tc);
+  // shader : uniformes posés, insérés dans le programme des habits
+  const u = GS.setSigns(GS.signUniforms(), cap); assert(u.uSg.value.x === 11 && (u.uSg.value.w & 2) && u.uSgC.value[1].getHex() > 0, 'uniformes du shader');
+  const cl = await src('gfx_cloth'), rg = await src('human_rig'), dx = await src('dress_fx');
+  assert(/SIGN_ALBEDO/.test(cl) && /SIGN_ROUGH/.test(cl) && /Object\.assign\(sh\.uniforms, sg\)/.test(cl) && /setSigns\(u\.mats\[0\]\.userData\.sg, L\)/.test(rg) && /L\.sg/.test(dx), 'branché : shader, rhabillage, empreinte');
+  // vrai monde : chacun a ses signes, déterministes ; guet et soldats armoriés, métiers tachés, bourses variées
+  const s = createWorldState(7); M.collide.installCollide(s, M.grid.getCell); const C = await import(SRC + 'sim_core.js'); C.populateWorld(s, { name: 'Veilleur' });
+  let n = 0, crest = 0, stained = new Set(), lo = 0, hi = 0;
+  for (let i = 0; i < s.npcCount; i++) { const g = getNpc(s, i, {}); if (!(g.bitFlags & 1) || g.bitFlags & 256) continue; const L = NL.deriveNpcLook(g, s.ext[i], 0, s); n++;
+    if (L.sg.sh > 0 && L.sg.sh < 12) crest++; if (L.stain) stained.add(L.stain); if (L.sg.w <= 0.2) lo++; if (L.sg.w >= 0.6) hi++;
+    if (i % 37 === 0) assert(JSON.stringify(NL.deriveNpcLook(getNpc(s, i, {}), s.ext[i], 0, s).sg) === JSON.stringify(L.sg), 'déterministe'); }
+  assert(n > 200 && crest >= 10 && stained.size >= 5 && lo >= 5 && hi >= 3, `monde : ${n} gens, ${crest} armoriés, taches ${[...stained]}, ${lo} pauvres, ${hi} riches`);
+});
+await test('Harmonie des tenues : une couleur forte et des neutres étagés, un seul cuir, capuche de la cape, ensembles du guet, du roi et des bandes ; pans qui suivent les cuisses, tablier de toile ou de cuir', async () => {
+  const im = (m) => M[m] || import(SRC + m + '.js'), [HM, NL, CF, GC] = await Promise.all(['harmony', 'npc_look', 'cloth_fit', 'gfx_cloth'].map(im)), T = await import('./vendor/three.module.min.js');
+  assert(HM.toHex(...HM.toHsl(0x6a2a24)) === 0x6a2a24 && HM.toHex(...HM.toHsl(0x9aa0a8)) === 0x9aa0a8 && HM.toHex(...HM.toHsl(0x24365a)) === 0x24365a && HM.hueGap(350, 10) === 20, 'couleurs : aller-retour HSL');
+  const Lm = (c) => HM.toHsl(c)[2], Sat = (c) => HM.toHsl(c)[1], P = (o, e) => NL.deriveNpcLook({ entityId: 41, bitFlags: 513, faction: 1, level: 3, ageLife: 3, copper: 40, ...o }, e);
+  // gens ordinaires : chemise claire sous la couleur forte, braies un cran plus loin, neutres peu saturés, un seul cuir, capuche de la cape
+  let n = 0, litN = 0, lit = 0, step = 0, neut = 0, hood = 0, hoods = 0, belt = 0, caps = 0, capOk = 0; const shirts = new Set(), pants = new Set();
+  for (let i = 1; i <= 300; i++) {
+    const a = P({ entityId: i, copper: (i * 37) % 120 }, { cls: i % 8, town: i % 13 }); if (a.role === 'guard' || a.over === 'robe') continue;
+    const over = a.over !== 'none' && a.over !== 'apron', top = over ? Lm(a.overCol) : Lm(a.shirt);
+    n++; shirts.add(a.shirt); pants.add(a.pants); belt += a.belt === a.boots; step += Math.abs(Lm(a.pants) - top) >= 0.05; neut += Sat(a.pants) <= 0.2;
+    if (over && !a.bare && Lm(a.overCol) < 0.38) { litN++; lit += Lm(a.shirt) - Lm(a.overCol) >= 0.06; }
+    if (a.head === 'hood' && a.cloak) { hoods++; hood += a.headCol === a.cloak; }
+    if (a.head === 'cap' && a.over === 'none') { caps++; capOk += Sat(a.overCol) <= 0.3; }
+  }
+  assert(n > 150 && lit >= litN * 0.85 && step >= n * 0.9 && neut === n && belt === n && hood === hoods && capOk === caps, `valeurs : chemise claire ${lit}/${litN}, braies ${step}/${n}, neutres ${neut}, cuir ${belt}, capuches ${hood}/${hoods}, bonnets ${capOk}/${caps}`);
+  assert(shirts.size >= 8 && pants.size >= 30, `variété : ${shirts.size} chemises, ${pants.size} braies`);
+  // ensembles : le guet d'un bourg partage braies, bottes et cape ; les soldats du roi l'azur ; une bande la couleur de son brassard
+  const g1 = P({ entityId: 61 }, { cls: 0, town: 7 }), g2 = P({ entityId: 62 }, { cls: 0, town: 7 }), g3 = P({ entityId: 63 }, { cls: 0, town: 2 });
+  assert(g1.suit === 'watch' && g1.pants === g2.pants && g1.boots === g2.boots && (g1.pants !== g3.pants || g1.boots !== g3.boots), 'guet : un ensemble par bourg');
+  const s1 = P({ entityId: 64 }, { cls: 0, town: 7, unit: 2 }), s2 = P({ entityId: 65 }, { cls: 0, town: 3, unit: 4 });
+  assert(s1.suit === 'royal' && s1.pants === s2.pants && s1.boots === s2.boots && s1.overCol === 0x1c2a5a, 'soldats du roi : un seul ensemble');
+  const B = (id, site) => P({ entityId: id, faction: 2, bitFlags: 4097 }, { site }), b = [71, 72, 73, 74, 75, 76].map((id) => B(id, 'ecorcheurs')), hb = b.filter((x) => x.head === 'hood' || x.head === 'bandana');
+  assert(b.every((x) => x.suit === 'band' && x.pants === b[0].pants) && hb.length >= 2 && hb.every((x) => x.headCol === hb[0].headCol) && B(77, 'loups').pants !== b[0].pants, 'bande : mêmes braies, même foulard ou capuche');
+  // tablier : de cuir au forgeron (couleur des bottes), de toile écrue au paysan
+  const sm = P({}, { cls: 4 }), fa = [...Array(40)].map((_, k) => P({ entityId: 100 + k }, { cls: 5, town: 1 })).filter((x) => x.over === 'apron');
+  assert(sm.over === 'apron' && sm.apron === 0 && sm.overCol === sm.boots && fa.length && fa.every((x) => x.apron === 1 && Lm(x.overCol) > 0.38), 'tabliers : cuir du forgeron, toile du paysan');
+  assert(JSON.stringify(P({ entityId: 9 }, { cls: 1, town: 5 })) === JSON.stringify(P({ entityId: 9 }, { cls: 1, town: 5 })), 'déterministe');
+  // pans du tabard : le bas suit la cuisse de son côté, le haut reste au bassin ; une fois par géométrie
+  const g = new T.BufferGeometry(), pos = [0, 1.3, 0.2, 0.1, 0.5, 0.2, -0.1, 0.5, 0.2, 0, 0.5, -0.19];
+  g.setAttribute('position', new T.BufferAttribute(new Float32Array(pos), 3)); g.setAttribute('skinIndex', new T.BufferAttribute(new Uint16Array(16), 4));
+  g.setAttribute('skinWeight', new T.BufferAttribute(new Float32Array([1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 0]), 4));
+  const bones = ['Hips', 'UpperLeg_L', 'UpperLeg_R'], k = CF.fitSkirt('hm_tabard', g, bones), W = (i, b) => { let w = 0; for (let c = 0; c < 4; c++) if (g.attributes.skinIndex.getComponent(i, c) === b) w += g.attributes.skinWeight.getComponent(i, c); return w; };
+  assert(k === 3 && W(0, 0) === 1 && W(1, 1) > 0.5 && W(1, 2) < 0.1 && W(2, 2) > 0.5 && Math.abs(W(3, 1) - W(3, 2)) < 1e-6 && Math.abs(W(1, 0) + W(1, 1) + W(1, 2) - 1) < 1e-6, 'pans : cuisse de son côté, milieu partagé');
+  assert(CF.fitSkirt('hm_tabard', g, bones) === 0 && CF.fitSkirt('hm_tunic', new T.BufferGeometry(), bones) === 0, 'une fois ; rien sans attributs');
+  // tablier de toile : copie de la géométrie, région cuir -> surcouche ; retour au cuir
+  const ag = new T.BufferGeometry(); ag.setAttribute('position', new T.BufferAttribute(new Float32Array(9), 3)); ag.setAttribute('_region', new T.BufferAttribute(new Float32Array([3, 3, 10]), 1));
+  const am = new T.Mesh(ag); GC.clothApron([am], 1); const cloth = [...am.geometry.getAttribute('_region').array].join(); GC.clothApron([am], 0);
+  assert(cloth === '5,5,10' && am.geometry === ag && [...ag.getAttribute('_region').array].join() === '3,3,10', 'tablier : toile ou cuir');
+});
+await test('Couches sans traversée : chaque pièce rangée sur ou sous ses voisines, peau cachée sous l\'habit fermé, cape tombant dans le dos, jupe de robe sur la cuisse et le mollet, sacs posés sur l\'étoffe, gros aux bras écartés', async () => {
+  const im = (m) => M[m] || import(SRC + m + '.js'), [LF, CF, GL, GY] = await Promise.all(['layer_fit', 'cloth_fit', 'gfx_layers', 'gfx_carry'].map(im)), T = await import('./vendor/three.module.min.js');
+  const lo = LF.layerOf, eq = (a, b) => Math.abs(a - b) < 2e-4;
+  assert(lo('hm_robe_f').k === 'robe' && lo('hm_robe_f').closed && !lo('hm_tabard').closed && lo('hm_plate').rigid && lo('hm_cloak_fur').cloak && lo('hm_pauldrons_plate').l > lo('hm_tabard').l && lo('hm_cloak').l > lo('hm_pauldrons_plate').l && lo('hm_hood').l > lo('hm_cloak').l && lo('hm_hair_short') === null && lo('hm_tool_staff') === null, 'couches : ordre, fermé, rigide ; cheveux et outils à part');
+  // le dehors d'un sommet se lit depuis l'os de son groupe : le flanc sous un bras pendant reste au tronc
+  const seg = new Float32Array([0, 0, 0, 0, 2, 0, 0.25, 1.5, 0, 0.25, 0.9, 0]), pts = new Float32Array([0.2, 1, 0, 0.3, 1.4, 0]), a1 = LF.axisOf(pts, seg, new Uint8Array([0, 2]), new Uint8Array([0, 2])), a2 = LF.axisOf(pts, seg, new Uint8Array([0, 2]), null);
+  assert(eq(a1.R[0], 0.2) && eq(a1.D[0], 1) && eq(a1.R[1], 0.05) && eq(a1.D[3], 1) && eq(a2.R[0], 0.05) && eq(a2.D[0], -1), 'axe : par groupe d\'os, sinon le segment le plus proche');
+  // nappes face à face (dehors = +z) : la petite est celle qui bouge, la grande la référence
+  const quad = (key, z, h, Z) => ({ key, P: new Float32Array([-h, 1 - h, z, h, 1 - h, z, h, 1 + h, z, -h, 1 + h, z]), D: new Float32Array([0, 0, 1, 0, 0, 1, 0, 0, 1, 0, 0, 1]), R: new Float32Array(4).fill(z), I: [0, 1, 2, 0, 2, 3], Z: Z === undefined ? null : new Uint8Array(4).fill(Z) });
+  const fit = (...p) => LF.fitLayers(p).map((u) => +u[0].toFixed(4)), is = (r, ...v) => r.length === v.length && r.every((x, i) => eq(x, v[i]));
+  assert(is(fit(quad('body', 0.1, 0.05, 0), quad('hm_tunic', 0.12, 0.3)), LF.ZONES[0][1], 0), 'peau couverte par un habit fermé : cachée à la profondeur de sa zone');
+  assert(is(fit(quad('body', 0.1, 0.05, 0), quad('hm_tunic', 0.095, 0.3)), 0.05, 0), 'peau qui perce un habit fermé : cachée, retirée à mi-chemin de l\'os');
+  assert(is(fit(quad('body', 0.1, 0.05, 4), quad('hm_tunic', 0.08, 0.3)), LF.ZONES[4][2], 0), 'main : plafonnée (elle ne fond pas)');
+  assert(is(fit(quad('body', 0.1, 0.05, 0), quad('hm_tabard', 0.12, 0.3)), 0, 0) && is(fit(quad('body', 0.1, 0.05, 0), quad('hm_tabard', 0.105, 0.3)), 0.007, 0), 'sous un pan ouvert : pas cachée, juste écartée');
+  assert(is(fit(quad('hm_mail', 0.11, 0.3), quad('hm_tabard', 0.105, 0.05)), 0, -0.023), 'tabard passé par-dessus les mailles, avec la marge d\'un pan ouvert');
+  assert(is(fit(quad('hm_gambeson', 0.11, 0.05), quad('hm_tunic', 0.105, 0.3)), 0.055, 0), 'gambison caché sous la tunique, qui ne gonfle pas');
+  assert(is(fit(quad('hm_plate', 0.11, 0.3), quad('hm_tunic', 0.105, 0.05)), 0, -0.015), 'tunique par-dessus la cuirasse rigide');
+  assert(is(fit(quad('hm_plate', 0.2, 0.3), quad('hm_tunic', 0.105, 0.05)), 0, 0), 'pièce lointaine : pas une traversée');
+  assert(is(fit(quad('body', 0.1, 0.04, 0), quad('hm_tabard', 0.102, 0.05), quad('hm_mail', 0.104, 0.3)), LF.ZONES[0][1], -0.02, 0), 'trois couches : tabard dessus, mailles en place, peau cachée');
+  const tb = quad('hm_tabard', 0.105, 0.05); tb.P = new Float32Array([...tb.P, 0.065, 0.95, 0.105, 0.09, 0.95, 0.105]); tb.D = new Float32Array([...tb.D, 0, 0, 1, 0, 0, 1]); tb.R = new Float32Array(6).fill(0.105); tb.I = [0, 1, 2, 0, 2, 3, 1, 4, 5];
+  const sp = LF.fitLayers([quad('hm_mail', 0.11, 0.06), tb])[1]; assert(eq(sp[1], -0.023) && eq(sp[4], -0.023) && sp[5] === 0, 'double paroi : le voisin à moins de 2 cm bouge du même pas');
+  // sur un squelette : géométrie ajustée qui partage tout sauf les positions, la même pour la même tenue, rendue au rhabillage
+  const NB = { Hips: [0, 0.95, 0], Spine: [0, 1.1, 0], Chest: [0, 1.25, 0], Neck: [0, 1.5, 0], Head: [0, 1.6, 0] }; for (const [sd, x] of [['L', 1], ['R', -1]]) Object.assign(NB, { ['UpperArm_' + sd]: [0.18 * x, 1.45, 0], ['LowerArm_' + sd]: [0.23 * x, 1.16, 0], ['Hand_' + sd]: [0.28 * x, 0.9, 0], ['UpperLeg_' + sd]: [0.1 * x, 0.93, 0], ['LowerLeg_' + sd]: [0.1 * x, 0.5, 0], ['Foot_' + sd]: [0.1 * x, 0.09, 0] });
+  const man = () => { const root = new T.Object3D(), bones = Object.keys(NB).map((n) => { const b = new T.Bone(); b.name = n; b.position.fromArray(NB[n]); root.add(b); return b; }); root.updateMatrixWorld(true);
+    const mesh = (name, z, h) => { const q = quad('', z, h), g = new T.BufferGeometry(); g.setAttribute('position', new T.BufferAttribute(Float32Array.from(q.P, (v, i) => (i % 3 === 1 ? v + 0.2 : v)), 3)); g.setIndex(q.I); g.setAttribute('skinIndex', new T.Uint16BufferAttribute(new Uint16Array(16).fill(0).map((_, i) => (i % 4 ? 0 : 2)), 4)); g.setAttribute('skinWeight', new T.Float32BufferAttribute(new Float32Array(16).map((_, i) => (i % 4 ? 0 : 1)), 4));
+      const m = new T.SkinnedMesh(g); m.name = name; root.add(m); m.bind(new T.Skeleton(bones), new T.Matrix4()); return m; };
+    const torso = mesh('Mesh_Torso', 0.1, 0.05), tunic = mesh('Tunic', 0.095, 0.3); root.userData = { lod: 0, pm: { hm_tunic: [tunic] } }; return { root, torso, tunic, g0: torso.geometry, t0: tunic.geometry }; };
+  const A = man(), n = GL.fitRig(A.root, { tk: [0, 0, 0, 0, 0] }), w = A.torso.geometry, B = man(); GL.fitRig(B.root, { tk: [0, 0, 0, 0, 0] });
+  assert(n === 4 && w !== A.g0 && w.userData.fit0 === A.g0 && w.index === A.g0.index && w.attributes.skinIndex === A.g0.attributes.skinIndex && w.attributes.position.getZ(0) < 0.095 - 0.008 && A.g0.attributes.position.getZ(0) > 0.0999 && A.tunic.geometry === A.t0 && w.userData.rim && w.userData.rim.length === 4 && w.userData.rim[0] > 0, `rig : ${n} sommets du corps rentrés, la tunique intacte, la peau couverte marquée (couture)`);
+  assert(B.torso.geometry === w && GL.fitRig.cache.size >= 1, 'même tenue : même géométrie ajustée');
+  GL.unfitRig(A.root); assert(A.torso.geometry === A.g0 && GL.fitRig(new T.Object3D(), {}) === 0, 'rhabillage : géométrie d\'origine rendue ; rien sans pièce');
+  // cape : le flanc et le bord de devant se rangent au bord du dos, le manteau des épaules suit à moitié le bras
+  const geo = (pos, nb) => { const g = new T.BufferGeometry(), k = pos.length / 3; g.setAttribute('position', new T.BufferAttribute(new Float32Array(pos), 3)); g.setAttribute('skinIndex', new T.BufferAttribute(new Uint16Array(k * 4), 4)); g.setAttribute('skinWeight', new T.BufferAttribute(Float32Array.from({ length: k * 4 }, (_, i) => (i % 4 ? 0 : 1)), 4)); return g; };
+  const Wt = (g, i, b) => { let s = 0; for (let c = 0; c < 4; c++) if (g.attributes.skinIndex.getComponent(i, c) === b) s += g.attributes.skinWeight.getComponent(i, c); return s; };
+  const cb = ['Chest', 'Cape', 'UpperLeg_L', 'UpperLeg_R', 'UpperArm_L', 'UpperArm_R'], cg = geo([0, 1.5, -0.12, 0.37, 0.9, 0, -0.3, 0.9, 0.11, 0.3, 1.33, 0]), cn = CF.fitSkirt('hm_cloak', cg, cb), cp = cg.attributes.position, f = CF.FIT.hm_cloak;
+  assert(cn === 3 && eq(cp.getX(0), 0) && eq(cp.getZ(0), -0.12) && eq(cp.getX(1), f.half) && eq(cp.getZ(1), f.edge) && eq(cp.getX(2), -f.half) && eq(cp.getZ(2), f.edge) && eq(cp.getX(3), 0.3), 'cape : flanc et devant rangés dans le dos, entre les bras ; col et épaules en place');
+  assert(eq(Wt(cg, 3, 4), f.arm) && eq(Wt(cg, 3, 0), 1 - f.arm) && Wt(cg, 1, 0) === 1 && CF.fitSkirt('hm_cloak', cg, cb) === 0 && CF.fitSkirt('hm_cloak', geo([0.37, 0.9, 0]), ['Chest', 'UpperLeg_L', 'UpperLeg_R']) === 0, 'cape : le manteau suit le haut du bras ; une fois ; rien sans os de bras');
+  // robe : le bas de la jupe passe de la cuisse au mollet de son côté
+  const rb = ['Hips', 'UpperLeg_L', 'UpperLeg_R', 'LowerLeg_L', 'LowerLeg_R'], rg = geo([0.1, 0.2, 0.1, 0.1, 0.9, 0.1, -0.1, 0.2, 0.1]), rn = CF.fitSkirt('hm_robe', rg, rb);
+  assert(rn === 3 && eq(Wt(rg, 0, 3), 1) && Wt(rg, 0, 0) === 0 && Wt(rg, 1, 3) === 0 && Wt(rg, 1, 1) > 0.1 && Wt(rg, 1, 2) === 0 && Wt(rg, 1, 0) > 0.8 && eq(Wt(rg, 2, 4), 1), 'robe : le bas tout au mollet de son côté, la cuisse plus haut, le bassin aux hanches');
+  // ce qu'on porte se pose sur l'habit : derrière la cape (tenue : capeHold), fourreau droit hors de la robe et hors du couloir du bras
+  const pad = GY.carryLook.pad, p0 = pad(null), pr = pad({ over: 'robe' }), pc = pad({ over: 'tunic', cloak: 1 }), pf = pad({ over: 'robe', fat: 240 });
+  assert(p0.b === 0 && p0.h === 0 && p0.k === '0:0' && pad({}).k === '0:0' && pr.h === 0.08 && pr.b > 0 && pc.cape === 1 && pc.b > pr.b + 0.1 && pf.b > pr.b && pf.h > pr.h && pc.k !== pr.k, `recul : robe ${pr.k}, cape ${pc.k}, gros ${pf.k}`);
+  const bag = { bag: 2, belt: [], long: [] }, sw = { wk: 'sword_iron', w: 'sword', at: 'hip', sheath: 1, belt: [], long: [] }, lay = GY.carryLook.layout;
+  assert(eq(lay(bag, 0, '', pc).chest[0][3] - lay(bag, 0, '').chest[0][3], -pc.b), 'sac : reculé de l\'épaisseur de la cape');
+  const h1 = lay(sw, 0, '', pr).hips[0], h0 = lay(sw, 0, '').hips[0];
+  assert(Math.abs(h1[1]) <= 0.2151 && Math.hypot(h1[1], h1[3]) > Math.hypot(h0[1], h0[3]) + 0.05 && h1[4] < h0[4] && h0[1] === lay(sw, 0, '', p0).hips[0][1], 'fourreau : écarté de la robe, droit, jamais dans le couloir du bras');
+  const [ca, ha, hp, hr] = await Promise.all(['gfx_carry', 'human_anim', 'human_pose', 'human_rig'].map(src));
+  assert(/u\.capeHold = pad\.cape && O\.chest\.length \? 1 : 0/.test(ca) && /u\.capeHold \? Math\.min\(free, 0\.08\) : free/.test(ha), 'cape tenue sous un sac ou un bouclier');
+  assert(/armOut: kid \? 0 : 0\.18 \* morphs\.Fat/.test(hr) && /tilt\(P, 'UpperArm_L', Z, -ao\); tilt\(P, 'UpperArm_R', Z, ao\)/.test(hp) && /if \(!kid\) fitRig\(body, L\)/.test(hr) && /unfitRig\(body\)/.test(hr), 'gros : bras écartés du ventre ; couches posées au montage et au rhabillage');
+});
+await test('Zéro traversée visible : seul ce qui se voit du dehors compte, bouts de manche et coutures à part, peau cachée retirée vers l\'os sans trou, couloir des bras, jupes sur les jambes sous la hanche, cape plus ample en marche', async () => {
+  const im = (m) => M[m] || import(SRC + m + '.js'), [LF, LC, CF] = await Promise.all(['layer_fit', 'layer_cut', 'cloth_fit'].map(im)), T3 = await import('./vendor/three.module.min.js');
+  // une boîte fermée cache ce qu'elle contient ; sans son toit, on voit dedans par le haut
+  const box = (cx, cy, cz, h, open) => { const c = [-1, 1].flatMap((x) => [-1, 1].flatMap((y) => [-1, 1].map((z) => [cx + x * h, cy + y * h, cz + z * h]))), o = [];
+    [[0, 1, 3, 2], [4, 6, 7, 5], [0, 4, 5, 1], [2, 3, 7, 6], [0, 2, 6, 4], [1, 5, 7, 3]].forEach((f, k) => { if (!(open && k === 3)) for (const t of [[f[0], f[1], f[2]], [f[0], f[2], f[3]]]) for (const i of t) o.push(...c[i]); }); return new Float32Array(o); };
+  const shut = LC.cutGrid([box(0, 1, 0, 0.1)]), top = LC.cutGrid([box(0, 1, 0, 0.1, 1)]);
+  assert(LC.seenAt.dirs === 25 && LC.seenAt(shut, 0.03, 1, 0.01) === 0 && LC.seenAt(shut, 0.3, 1, 0.01) === 1 && LC.seenAt(shut, 0.03, 1.2, 0.01) === 1 && LC.seenAt(top, 0.03, 1, 0.01) === 1 && shut.T.length === 108, 'vu du dehors : un rayon sur 25 s\'échappe ; rien dans un volume fermé');
+  // bouts : les faces qui regardent le long du membre (fond de col, bout de manche) ; un objet sans os n'en a pas
+  const bt = box(0, 1, 0, 0.1), up = new Float32Array([0, 0.5, 0, 0, 1.5, 0]), caps = LC.capsOf(bt, new Int8Array(12), up, new Uint8Array(1)), none = LC.capsOf(bt, new Int8Array(12).fill(-1), up, new Uint8Array(1));
+  assert(caps.reduce((a, v) => a + v, 0) === 4 && caps[4] === 1 && caps[6] === 1 && caps[0] === 0 && none.every((v) => v === 0), 'bouts : dessus et dessous d\'un manchon, pas ses flancs');
+  // profondeur de ce qui est caché : le bord reste, le cœur se retire
+  const dp = LC.deepOf([0, 1, 2, 1, 2, 3, 2, 3, 4, 3, 4, 5, 4, 5, 6], [0, 1, 1, 1, 1, 1, 1], 7);
+  assert(dp.join() === '0,1,1,2,2,3,3' && LC.deepOf(null, [0, 0, 0], 3).join() === '0,0,0', 'profondeur : ' + dp.join());
+  const quad = (key, z, h, Z) => ({ key, P: new Float32Array([-h, 1 - h, z, h, 1 - h, z, h, 1 + h, z, -h, 1 + h, z]), D: new Float32Array([0, 0, 1, 0, 0, 1, 0, 0, 1, 0, 0, 1]), R: new Float32Array(4).fill(z), I: [0, 1, 2, 0, 2, 3], Z: Z === undefined ? null : new Uint8Array(4).fill(Z) });
+  const cut = LF.fitLayers([quad('body', 0.1, 0.05, 0), quad('hm_tunic', 0.095, 0.3)]), cov = LF.fitLayers([quad('body', 0.1, 0.05, 0), quad('hm_tunic', 0.12, 0.3)]), hand = LF.fitLayers([quad('body', 0.1, 0.05, 4), quad('hm_tunic', 0.08, 0.3)]), pan = LF.fitLayers([quad('body', 0.1, 0.05, 0), quad('hm_tabard', 0.105, 0.3)]);
+  assert(cut.rim[0][0] === 2 && cut.cov[0][0] === 1 && Math.abs(cut[0][0] - 0.05) < 2e-4 && cut.left === 0, 'peau qui perce un habit fermé : cachée, retirée vers l\'os, plus rien ne dépasse');
+  assert(cov.rim[0][0] === 1 && cov.cov[0][0] === 0 && hand.rim[0][0] === 3 && hand.cov[0][0] === 0 && pan.rim[0][0] === 0 && pan.left === 0 && cut.rim[1].every((v) => v === 0), 'couture sous l\'habit fermé ; ce qui se voit encore reste entier ; une main ne s\'ôte jamais ; rien sous un pan ouvert');
+  // couloir des bras : le flanc d'un habit large se tasse en deçà du bras ; ni la peau, ni la cape ; un gros ventre garde sa largeur
+  const lane = (wide, key = 'hm_rags') => { const parts = [{ key: 'body', P: new Float32Array([0.2, 1, 0, wide, 1, 0]), G: new Uint8Array([2, 0]) }, { key, P: new Float32Array([0.25, 1, 0, 0.1, 1, 0, 0.25, 1.4, 0, 0.3, 1, 0]), G: new Uint8Array([0, 0, 0, 2]) }], d = LC.armLane(parts, 1.45); return { d, P: parts[1].P }; };
+  const l1 = lane(0.12), l2 = lane(0.12, 'hm_cloak'), l3 = lane(0.3);
+  assert(l1.d[0] === null && l1.P[0] < 0.185 && l1.P[0] > 0.17 && Math.abs(l1.d[1][0] - (l1.P[0] - 0.25)) < 1e-6 && l1.P[3] === Math.fround(0.1) && l1.P[6] === 0.25 && l1.P[9] === Math.fround(0.3) && l2.d[1] === null && l3.d[1] === null, 'couloir : flanc ramené à ' + l1.P[0].toFixed(3) + ' sous le bras (0,2), manche et aisselle en place');
+  // jupes : toutes suivent la jambe de leur côté, à partir de sous la hanche (plus haut, le pli rentrerait dans le ventre une fois assis)
+  const F = CF.FIT, skirts = ['hm_tabard', 'hm_apron', 'hm_tunic', 'hm_gambeson', 'hm_mail', 'hm_vest', 'hm_rags', 'hm_robe', 'hm_robe_f'];
+  assert(skirts.every((k) => F[k] && F[k].w === 1 && F[k].top <= 0.95 && F[k].bot < F[k].top) && F.hm_robe.shin && !F.hm_tunic.shin, 'jupes : part entière de la jambe, départ sous la hanche');
+  const tg = new T3.BufferGeometry(); tg.setAttribute('position', new T3.BufferAttribute(new Float32Array([0.1, 0.5, 0.1, -0.1, 0.5, 0.1, 0.1, 1.0, 0.1]), 3)); tg.setAttribute('skinIndex', new T3.BufferAttribute(new Uint16Array(12), 4)); tg.setAttribute('skinWeight', new T3.BufferAttribute(Float32Array.from({ length: 12 }, (_, i) => (i % 4 ? 0 : 1)), 4));
+  const W = (i, b) => { let w = 0; for (let c = 0; c < 4; c++) if (tg.attributes.skinIndex.getComponent(i, c) === b) w += tg.attributes.skinWeight.getComponent(i, c); return w; };
+  assert(CF.fitSkirt('hm_tunic', tg, ['Hips', 'UpperLeg_L', 'UpperLeg_R']) === 2 && Math.abs(W(0, 1) - 1) < 1e-6 && Math.abs(W(1, 2) - 1) < 1e-6 && W(2, 0) === 1, 'tunique : le bas tout à la cuisse de son côté, la taille au bassin');
+  // le calcul complet (layer_job.fitJob, en Worker dans le jeu) et le rangement rapide posé tout de suite : mêmes coutures, rien de compté en rapide
+  const LJ = await im('layer_job'), jq = (quick) => LJ.fitJob({ parts: [quad('body', 0.1, 0.05, 0), quad('hm_tunic', 0.095, 0.3)].map((p) => ({ key: p.key, P: p.P, I: p.I, Z: p.Z || new Uint8Array(4), G: new Uint8Array(4) })), S: new Float32Array([0, 0, 0, 0, 2, 0]), SG: new Uint8Array(1), yArm: 1.45, quick });
+  const full = jq(0), fast = jq(1);
+  assert(full.left === 0 && fast.left === -1 && full.push.length === 2 && full.D[0].length === 12 && fast.push[0][0] > 0.01 && full.push[0][0] > fast.push[0][0] + 0.01 && full.rim[0].join() === fast.rim[0].join() && full.rim[0][0] === 2 && full.rim[1] === null && full.lane[0] === null, 'rapide : peau rentrée de ' + fast.push[0][0].toFixed(3) + ' ; complet : cachée, retirée de ' + full.push[0][0].toFixed(3));
+  const [ha, gl, lj] = await Promise.all(['human_anim', 'gfx_layers', 'layer_job'].map(src));
+  assert(/u\.spd > 0\.5 \? 0\.32 : 0\.05/.test(ha) && /armLane\(parts, job\.yArm\)/.test(lj) && /userData = \{ fit0: g, rim \}/.test(gl) && !/setIndex|\.index = new/.test(gl), 'cape plus ample en marche (la jupe ne la rattrape plus) ; aucun triangle ôté : pas de trou');
+  assert(/new Worker\(new URL\('\.\/layer_job\.js', import\.meta\.url\), \{ type: 'module' \}\)/.test(gl) && /quick: w \? 1 : 0/.test(gl) && /fitKey === J\.key/.test(gl) && /self\.onmessage/.test(lj), 'hors du fil du jeu : rapide tout de suite, complet au retour du Worker, seulement sur qui porte encore la tenue');
+});
+// <<< tests signes des habits
 // >>> tests équipement porté
 await test('Équipement porté : chaque arme a sa place (fourreau de cuir, dos façon Berserk, bandoulière), bouclier au dos, sac selon la charge, ce qu\'on transporte se voit', async () => {
   const C = M.carry, CL = M.carry_links, s = createWorldState(7); s.minute = 720;

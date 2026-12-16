@@ -4,6 +4,8 @@ import { armOf } from './arms.js';
 import { garbLook } from './garb.js';
 import { groomLook } from './groom.js';
 import { wearLook } from './wear.js';
+import { signLook } from './signs.js';
+import { harmonyLook } from './harmony.js';
 const FL = { PLAYER: 2, BEAST: 256, CIVIL: 512, HOSTILE: 4096 };
 const CLS = ['warrior', 'ranger', 'mage', 'priest', 'smith', 'farmer', 'hunter', 'rogue'];
 
@@ -58,7 +60,7 @@ const ROLES = {
 };
 const ARMOR_TIER = { tunic: 0, robe: 0, gambeson: 1, leather: 1, padded: 1, mail: 2, chain: 2, scale: 2, plate: 3 };
 
-export function deriveNpcLook(npc, ext, day = 0) { // day : jour du monde, pour la pousse des cheveux et de la barbe (groom.js)
+export function deriveNpcLook(npc, ext, day = 0, s = null) { // day : jour du monde (pousse, groom.js) ; s : état du monde, pour le métier et l'unité (signs.js)
   const id = npc.entityId | 0, h = (k) => hs(id, k), role = npcRole(npc, ext), R = ROLES[role] || ROLES.wanderer;
   const kin = ext && ext.kin != null ? (ext.kin | 0) + 1 : id, hk = (k) => hs(kin, k); // enfant : peau et cheveux du parent (town_life)
   const old = ext && ext.age > 46, sex = role === 'warlord' ? 0 : deriveNpcLook.sexOf(npc, ext); // 1 = femme
@@ -97,7 +99,9 @@ export function deriveNpcLook(npc, ext, day = 0) { // day : jour du monde, pour 
   L.dirt = L.poor ? Math.max(0.6, DIRT[role] ?? 0) : DIRT[role] ?? 0.12; L.seed = h(25) % 997;
   groomLook(L, npc, ext, day); // cheveux et barbe qui repoussent depuis le dernier passage de lame
   garbLook(L, npc, ext); // variété des étoffes et coiffes selon le pays, la richesse et le rang ; l'équipement porté se voit (garb.js)
-  return wearLook(L); // couches sans conflit : l'armure, puis ce qui peut aller dessus ; le corps rentre sous l'étoffe
+  signLook(L, npc, ext, s); // ce que l'habit dit : métier, bannière, grade, richesse, réputation (signs.js -> gfx_signs.js)
+  wearLook(L); // couches sans conflit : l'armure, puis ce qui peut aller dessus ; le corps rentre sous l'étoffe
+  return harmonyLook(L, npc, ext); // accord des couleurs : une couleur forte, des neutres étagés, un seul cuir, l'ensemble du corps ou de la bande
 }
 
 // Sexe (1 = femme) : fixé par le foyer (ext.sex, town_life / family) sinon tiré de l'entityId. Utilisé aussi pour les prénoms.

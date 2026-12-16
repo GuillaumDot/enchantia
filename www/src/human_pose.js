@@ -62,6 +62,7 @@ export function postPose(R, L, u, dt) {
     tilt(P, 'Chest', X, br * 0.022); tilt(P, 'Spine', Z, sh * 0.03); tilt(P, 'Spine', X, Math.sin(t * 0.17 + sd * 9) * 0.015);
     tilt(P, 'UpperArm_L', Z, -sh * 0.025 + br * 0.01); tilt(P, 'UpperArm_R', Z, -sh * 0.025 - br * 0.01);
   }
+  const ao = L.root.userData.armOut; if (ao) { tilt(P, 'UpperArm_L', Z, -ao); tilt(P, 'UpperArm_R', Z, ao); } // gros : les bras pendent écartés du ventre et de la robe (human_rig.js)
   if (u.gzC) tilt(P, 'Chest', Y, u.gzC); // le buste suit le regard quand la tête ne suffit plus (npc_life.npcPost, body_lang.torsoOf)
   // humeur (u.mood, life_anim.js) : dos voûté, buste incliné, sautillement ; buste engagé en course
   const M = MOOD[u.mood] || ZERO, md = P.md, kd = Math.min(1, dt * 3.5);
