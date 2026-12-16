@@ -25,7 +25,7 @@ import { talkWho, talkWhy, talkPast, talkGreet } from './npc_talk.js';
 import { talkNews } from './npc_news.js';
 import { hear } from './npc_meet.js';
 import { cartChoices, cartChoose } from './cart_jobs.js';
-import { newsChoices, newsChoose } from './interact_news.js';
+import { newsChoices, newsChoose } from './interact_news.js'; import { faceGreet } from './witness_talk.js';
 
 const FL = MATH_CAPS.FLAGS, N = {}, P = {};
 export const NAMES = FIRST[0].flatMap((m, k) => [m, FIRST[1][k]]); // homme, femme en alternance (npc_names.js : 64 prénoms chacun)
@@ -190,7 +190,7 @@ export function npcChoose(s, i, k) {
   }
   return { text: '' };
 }
-npcChoose.roleOf = roleOf; npcChoose.greet = (s, i) => { const e = s.ext[i] || (s.ext[i] = {}); const t = socialChoose.greet(s, i) || talkGreet(s, i); if (e.op === undefined) e.op = 0; return t; }; // renommée, foyer, justice d'abord ; sinon ce qu'il voit ou fait. On se parle : on se connaît désormais
+npcChoose.roleOf = roleOf; npcChoose.greet = (s, i) => { const e = s.ext[i] || (s.ext[i] = {}); const t = faceGreet(s, i) || socialChoose.greet(s, i) || talkGreet(s, i); if (e.op === undefined) e.op = 0; return t; }; // le témoin ou le lecteur de l'avis qui le reconnaît (witness_talk.js), puis renommée, foyer, justice ; sinon ce qu'il voit ou fait. On se parle : on se connaît désormais
 npcChoose.questLog = questLog;
 npcChoose.questState = questState; // 0 rien, 1 à prendre, 2 en cours, 3 à rendre (marqueurs, dialogue)
 npcChoose.market = { shop, STOCK, sellPrice }; // les mêmes étals et les mêmes prix pour les habitants entre eux (mind_trade.js)
