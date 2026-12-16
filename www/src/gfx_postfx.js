@@ -33,7 +33,7 @@ export function createPostFx(ctx, tier) {
   if (tier < 2) return null;
   const r = ctx.renderer, ext = r.extensions;
   const type = ext.has('EXT_color_buffer_float') || ext.has('EXT_color_buffer_half_float') ? THREE.HalfFloatType : THREE.UnsignedByteType;
-  const rtScene = new THREE.WebGLRenderTarget(1, 1, { type, samples: 4 });
+  const rtScene = new THREE.WebGLRenderTarget(1, 1, { type, samples: 4, stencilBuffer: true }); // pochoir des corps (gfx_passes)
   const rtA = new THREE.WebGLRenderTarget(1, 1, { type }), rtB = new THREE.WebGLRenderTarget(1, 1, { type });
   const mk = (fs, u) => new THREE.ShaderMaterial({ vertexShader: VS, fragmentShader: fs, uniforms: u, depthTest: false, depthWrite: false });
   const bright = mk(BRIGHT, { tSrc: { value: null }, uTh: { value: 0.88 } });

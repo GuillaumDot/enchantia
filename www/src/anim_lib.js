@@ -18,8 +18,12 @@ import { TASK } from './clips_task.js';
 import { FLOW } from './clips_flow.js';
 import { DEF } from './clips_def.js'; // gardes, coups par zone, défenses (fight_style.js)
 import { TOTE_CLIPS } from './clips_tote.js'; // soulever, porter à bras, poser (tote.js, gfx_tote.js)
+import { COMBO_CLIPS } from './clips_combo.js'; // enchaînements, coups du corps, jeu de jambes (combo.js)
+import { VARY_CLIPS } from './clips_vary.js'; // variantes des gestes du quotidien (gest_vary.js)
+import { TRADE_CLIPS } from './clips_trade.js'; // gestes de chaque métier (gest_trade.js)
+import { DRAW_CLIPS } from './clips_draw.js'; // sortir et ranger chaque objet : bouclier, grande arme, hampe, torche
 
-export const LIB = Object.assign({}, MOVE, LIFE, WORK, ACTS, FIGHT, HURT, SIM, TASK, FLOW, DEF, TOTE_CLIPS);
+export const LIB = Object.assign({}, MOVE, LIFE, WORK, ACTS, FIGHT, HURT, SIM, TASK, FLOW, DEF, TOTE_CLIPS, COMBO_CLIPS, VARY_CLIPS, TRADE_CLIPS, DRAW_CLIPS);
 export const PARTS = ['lo', 'to', 'al', 'ar'];
 const CODE = { hp: 'Hips', sp: 'Spine', ch: 'Chest', nk: 'Neck', hd: 'Head', ua: 'UpperArm', fa: 'LowerArm', ha: 'Hand', th: 'UpperLeg', sh: 'LowerLeg', ft: 'Foot' };
 const BONES = { lo: ['Hips', 'Spine', 'UpperLeg_L', 'LowerLeg_L', 'Foot_L', 'UpperLeg_R', 'LowerLeg_R', 'Foot_R'], to: ['Chest', 'Neck', 'Head'], al: ['UpperArm_L', 'LowerArm_L', 'Hand_L'], ar: ['UpperArm_R', 'LowerArm_R', 'Hand_R'] };
@@ -96,8 +100,19 @@ export function restOf(root) {
   return R;
 }
 
+// Variante « nom@f » de tout clip de la bibliothèque, pour un être (gest_vary.js) : l = gaucher (miroir), a = ample, r = retenu. L'ampleur
+// ne touche que le buste et la tête (bassin, jambes et bras gardent leurs appuis, leurs prises d'outil) ; les instants restent les mêmes.
+const AMP = { a: 1.25, r: 0.75 }, TRUNK = /^(Spine|Chest|Neck|Head)$/;
+function varied(B, name, f) {
+  if (!B) return null;
+  let tr = f.includes('l') ? mirror(B.tr) : B.tr; const k = AMP[f.replace('l', '')] || 1;
+  if (k !== 1) { const o = new Map(); for (const [b, a] of tr) o.set(b, TRUNK.test(b) ? a.map(([t, v]) => [t, v.map((x) => x * k)]) : a); tr = o; }
+  return { name, d: B.d, loop: B.loop, hold: B.hold, tr, parts: B.parts, ev: B.ev, src: Object.assign({}, B.src, { mir: B.src.mir || B.name }) }; // mir : le bruitage du geste d'origine
+}
+
 function specOf(name) {
   let S = INFO.get(name); if (S) return S;
+  const at = name.indexOf('@'); if (at > 0) { S = varied(specOf(name.slice(0, at)), name, name.slice(at + 1)); if (S) INFO.set(name, S); return S; }
   const c = LIB[name]; if (!c) return null;
   const src = c.mir ? LIB[c.mir] : c, tr = c.mir ? mirror(parse(src.k)) : parse(src.k), parts = {};
   for (const b of tr.keys()) parts[PART_OF[b]] = true;

@@ -1,7 +1,7 @@
 // www/src/fx_router.js — Routeur d'événements combat.js -> VFX, physique, textes flottants, animation, audio (lecture seule du cœur).
 import { getNpc } from './state.js';
 import { spawnDecal, spawnParticles } from './vfx3d.js';
-import { spawnProjectile, spawnSeveredLimb, applyKnockback, startWeaponTrail, spawnDebris } from './vfx_physics.js';
+import { spawnProjectile, spawnSeveredLimb, applyKnockback, spawnDebris } from './vfx_physics.js';
 import { spawnFloatingText } from './vfx_text.js';
 import { playAction, applyDismembermentVisual } from './anim3d.js';
 import { recenterOn } from './gfx_camera.js';
@@ -12,6 +12,7 @@ import { feedShots } from './gfx_shots.js';
 import { feedBodyFx } from './body_fx.js';
 import { fightLate } from './fight_fx.js';
 import { guardOf } from './combat_guard.js';
+import { markHit, feedHitMarks } from './hit_mark.js';
 
 const N = {}, NT = {};
 // intents du cœur -> clips du prompt (anim_clips.json) ; clip absent = sans effet
@@ -34,13 +35,14 @@ function landHit(app, e) {
   const hy = m.position.y + ZY[e.part | 0] * (m.scale.y || 1), hx = m.position.x + (a ? (a.position.x - m.position.x) * 0.15 : 0), hz = m.position.z + (a ? (a.position.z - m.position.z) * 0.15 : 0);
   if (a && Math.hypot(a.position.x - m.position.x, a.position.z - m.position.z) > 3.5) spawnProjectile(ctx.phys, 0, a.position.x, a.position.y + 1.4, a.position.z, m.position.x, m.position.y + 1.1, m.position.z);
   if (parried) { if (!fightLate.def(e)) playAction(m, 'parry', a); spawnSparks(ctx, m.position.x + (a ? (a.position.x - m.position.x) * 0.3 : 0), m.position.y + 1.2, m.position.z + (a ? (a.position.z - m.position.z) * 0.3 : 0));
-    spawnFloatingText(ctx.floatText, 'block', shield ? 'Bloqué' : 'Paré', m.position.x, m.position.y + 1.8, m.position.z); if (a) shakeDir(app, a, m, 0.12); return; }
+    spawnFloatingText(ctx.floatText, 'block', shield ? 'Bloqué' : 'Paré', m.position.x, m.position.y + 1.8, m.position.z); if (a) shakeDir(app, a, m, 0.12); markHit(app, e, m, a, hx, hy, hz, 'block'); return; }
   playAction(m, 'hit', a);
   if (!child) spawnDecal(ctx.vfx, 0, m.position.x + (e.dmg % 3 - 1) * 0.3, m.position.z, 0.6 + gore * 0.35 + (e.crit ? 0.4 : 0), { gore, ageLife: t.ageLife & 7, y: m.position.y });
   spawnParticles(ctx.vfx, 'impact', hx, hy, hz, e.crit ? 10 : 5, 0.6, 1.2); // là où le coup a porté : tête, bras, buste, jambes
   if ((e.part | 0) === 1 && guardOf(s, e.d).helm) spawnSparks(ctx, hx, hy + 0.1, hz); // le casque encaisse : le fer sonne
-  spawnFloatingText(ctx.floatText, e.crit ? sty(ctx, 'damage_crit', 'crit') : sty(ctx, 'damage_normal', 'damage'), e.crit ? `${e.dmg}!` : `${e.dmg}`, m.position.x, m.position.y + 1.8, m.position.z);
-  if (a) { applyKnockback(ctx.phys, m, m.position.x - a.position.x, m.position.z - a.position.z, (e.crit ? 4 : 1.6) * (1 + (m.userData.hitK | 0) * 0.35)); shakeDir(app, a, m, e.crit ? 0.4 : 0.2 + (m.userData.hitK | 0) * 0.06); }
+  const how = !(t.hp > 0) ? 'kill' : e.fin ? 'fin' : e.crit ? 'crit' : 'hit'; markHit(app, e, m, a, hx, hy, hz, how, fightLate.blow(e)); // éclair, anneau, gerbe, croix du héros ; selon la matière qui frappe (hit_mark.js)
+  spawnFloatingText(ctx.floatText, e.crit || e.fin ? sty(ctx, 'damage_crit', 'crit') : sty(ctx, 'damage_normal', 'damage'), e.crit ? `${e.dmg}!` : `${e.dmg}`, m.position.x, m.position.y + 1.8, m.position.z, e.fin || how === 'kill' ? 2.1 : e.crit ? 1.8 : 1.25 + Math.min(0.4, e.dmg / 60)); // le chiffre claque
+  if (a) { applyKnockback(ctx.phys, m, m.position.x - a.position.x, m.position.z - a.position.z, (e.crit ? 4 : 1.6) * (1 + (m.userData.hitK | 0) * 0.35)); shakeDir(app, a, m, e.crit || e.fin ? 0.45 : 0.22 + (m.userData.hitK | 0) * 0.07); }
   applyDismembermentVisual(m, bodyLook(s, e.d, t), child ? null : ctx.scene); // membre par membre, prothèses comprises (combat_fx.js)
   if (hooks.impact) hooks.impact(m, a, e);
 }
@@ -50,11 +52,12 @@ export function routeFxEvents(app, ev) {
   if (hooks.events && ev.length) hooks.events(app, ev); // voix, SFX de jeu, musique (audio_fx.js)
   if (ev.length) feedAnimFx(app, ev, hooks); // force et zone des coups, esquives, gestes de combat (anim_live.js)
   feedShots(app, ev); // plans de caméra : attaques, coups décisifs, dialogues (gfx_shots.js)
+  if (ev.length) feedHitMarks(app, ev); // « ×3 », « Coup final », « Coup de pied » (hit_mark.js)
   if (ev.length) feedBodyFx(app, ev); // les témoins se tournent vers le bruit, sursautent si c'est violent et proche (body_fx.js)
   for (const e of ev) {
     if (e.t === 'hit') {
       const a = meshes.get(e.a + 1), m0 = meshes.get(e.d + 1);
-      if (a) { playAction(a, 'attack', m0); const sock = a.getObjectByName('Socket_HandR'); if (sock) startWeaponTrail(ctx.phys, sock, e.crit ? 'fire' : 'steel'); if (e.a !== s.playerIdx) recenterOn(ctx, a.position.x, a.position.z); }
+      if (a) { playAction(a, 'attack', m0); if (e.a !== s.playerIdx) recenterOn(ctx, a.position.x, a.position.z); }
       if (!fightLate(app, e, () => landHit(app, e))) landHit(app, e); // l'impact tombe quand la lame arrive (fight_fx.js)
     } else if (e.t === 'miss') {
       const a = meshes.get(e.a + 1), m = meshes.get(e.d + 1);

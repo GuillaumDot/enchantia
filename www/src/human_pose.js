@@ -1,5 +1,5 @@
 // www/src/human_pose.js — Retouches après le mixer (humain riggé) : pieds posés au sol (bassin abaissé), foulée allongée
-// en course, vie de l'idle (respiration, transfert de poids, bras), humeur du moment (peur, deuil, froid, jeu), désynchronisation par individu. Additif : chaque retouche
+// en course, vie de l'idle (respiration, transfert de poids, bras), humeur du moment (peur, deuil, froid, jeu), port de chacun (bearing.js), désynchronisation par individu. Additif : chaque retouche
 // est annulée à la frame suivante si le mixer n'a pas réécrit l'os (pas de dérive).
 import * as THREE from '../vendor/three.module.min.js';
 import { strideK } from './loco.js';
@@ -18,7 +18,7 @@ function seedOf(u) { const h = Math.imul((u.entityId | 0) + 0x9e37, 0x85ebca6b) 
 
 function initPose(L, u) {
   const P = { b: {}, rest: {}, st: {}, md: [0, 0, 0], ankle: 0.09, t: seedOf(u) * 60, sd: seedOf(u), drop: 0 };
-  for (const n of new Set(SWING.concat(LIFE, ['Hips', 'Foot_L', 'Foot_R']))) { const b = L.root.getObjectByName(n); if (b) { P.b[n] = b; P.rest[n] = b.quaternion.clone(); } }
+  for (const n of new Set(SWING.concat(LIFE, ['Hips', 'Foot_L', 'Foot_R', 'Neck', 'Head']))) { const b = L.root.getObjectByName(n); if (b) { P.b[n] = b; P.rest[n] = b.quaternion.clone(); } }
   const h = P.b.Hips; P.hy = h ? h.position.y : 0;
   if (h && P.b.Foot_L) P.ankle = footY(P, h);
   L.pose = P; return P;
@@ -72,6 +72,8 @@ export function postPose(R, L, u, dt) {
     tilt(P, 'Spine', X, (md[0] * 0.55 + run * 0.1) * up); tilt(P, 'Chest', X, (md[0] * 0.45 + md[1] + Math.sin(t * 0.9 + sd * 5) * md[1] * 0.06) * up);
   }
   if (md[2] > 0.02) { tilt(P, 'Spine', Z, Math.sin(t * 6.5) * 0.07 * md[2]); if (walking && k <= 1.01) for (const n of ARMS) amplify(P, n, 1 + md[2] * 0.6); }
+  const B = u.bear; // le port de chacun (bearing.js) : dos voûté du vieux, menton levé du riche, torse du soldat ; la tête compense le dos
+  if (B && (walking || idle) && u.lodNear !== false) { const w = walking ? 0.75 : 1; tilt(P, 'Spine', X, B.stoop * 0.55 * w); tilt(P, 'Chest', X, (B.stoop * 0.35 + B.chest) * w); tilt(P, 'Neck', X, B.chin * 0.5 - B.stoop * 0.35); tilt(P, 'Head', X, B.chin * 0.5); if (idle) tilt(P, 'Spine', Z, B.lean * 0.5); }
   const G = walking && u.gait && R.flow ? u.gait : null, ph = G ? R.flow.lc.ph : 0, ld = G ? stepLoad(ph) * Math.min(1, (u.spd || 0) / 1.2) : 0; // le poids tombe sur la jambe d'appui (gait.js)
   if (G) { tilt(P, 'Spine', X, G.dip * ld * 1.4); tilt(P, 'Chest', Z, Math.sin(ph * Math.PI * 2) * G.sway); } // le buste plonge à l'appui, les épaules roulent d'un pied sur l'autre
   const h = P.b.Hips, hop = (md[2] > 0.02 && up === 1 ? Math.abs(Math.sin(t * (walking ? 6.5 : 4.2))) * 0.05 * md[2] * (walking || Math.sin(t * 0.7 + sd * 9) > 0 ? 1 : 0) : 0) - (G ? G.dip * 0.5 * ld : 0); // appui lourd : le bassin s'enfonce un peu

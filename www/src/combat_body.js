@@ -6,7 +6,7 @@
 // (fractures, jour de guérison, attelles) et pros (2 bits par membre). État du combat : s.combat.down[idx] = tours restants.
 import { MATH_CAPS } from './data_world.js';
 import { WEAPON_MATRIX, BEAST_TRAITS } from './data_gear.js';
-import { armOf as armInfo } from './arms.js';
+import { armOf as armInfo } from './arms.js'; import { cuts } from './arm_parts.js';
 import { getNpc, setNpc } from './state.js';
 import { foes } from './relations.js';
 import { dropAt } from './ground.js';
@@ -15,7 +15,7 @@ const C = MATH_CAPS, FL = C.FLAGS, N = {}, D = {}, O = {}, B0 = {};
 export const BODY = Object.freeze({ cut: 0.24, bone: 0.15, blunt: 0.1, daze: 0.16, dazeAp: 3, fallAp: 3, bleed: 0.05, boneDays: 6, splintDays: 3,
   terror: 8, awe: 2, down: 3, up: 0.15, stand: 0.1, overkill: 0.35, reviveAp: 2, weak: 10, art: 5, broken: 20, near: 11 });
 export const PROS = Object.freeze({ peg: 1, hook: 2, articulated: 3 }); export const LIMB_FR = ['bras gauche', 'bras droit', 'jambe gauche', 'jambe droite'];
-const AI = (b) => armInfo(b) || {}, NAT = {}, CUT = { test: (b) => AI(b).cut === 'cut' }, BLUNT = { test: (b) => AI(b).cut === 'blunt' || b === 'bite' || b === 'hook' }, TWO = { test: (b) => !!AI(b).two }; // taille, choc, deux mains : arms.js
+const AI = (b) => armInfo(b) || {}, NAT = {}, CUT = { test: cuts }, BLUNT = { test: (b) => AI(b).cut === 'blunt' || b === 'bite' || b === 'hook' }, TWO = { test: (b) => !!AI(b).two }; // taille, choc, deux mains : arms.js
 const HOOK = Object.freeze({ base: 'hook', mat: 'iron', dmg: 12, acc: 5, ap: 2, range: 1, pen: 0.05, sever: 0, grams: 0, ammo: null });
 const xt = (s, i) => s.ext[i] || (s.ext[i] = { perks: [], traits: [], inv: {}, gear: { weapon: 'fists', armor: null }, spells: {}, points: 0 });
 const bag = (s, i) => { const e = xt(s, i); return e.inv || (e.inv = {}); }, isChild = (s, i) => (s.dv.getUint8(i * 64 + 63) & 7) < 2;
@@ -45,7 +45,7 @@ export function bodyOf(s, idx, n = getNpc(s, idx, N), out = {}) {
 }
 
 // Arme réellement utilisée : crocs de la bête, arme tenue, sinon crochet ou poings quand le corps ne permet plus de la tenir.
-export function armOf(s, idx, n = getNpc(s, idx, N)) {
+export function armOf(s, idx, n = getNpc(s, idx, N)) { const U = armOf.use; if (U && U.i === idx) return U.w; // coup de pied, genou, coude, pommeau, bouclier (combo.withLimb)
   if (n.bitFlags & FL.BEAST) return natural(n);
   const e = s.ext[idx], w = WEAPON_MATRIX[e && e.gear && e.gear.weapon] || WEAPON_MATRIX.fists;
   if (!(n.injuryFlags & 3) && !(e && e.bone & 3)) return w;
@@ -114,7 +114,7 @@ export function terror(s, by, of) {
 // Suites d'un coup au but de a sur t (dégâts déjà retirés) : tête, torse, membre. Appelé par combat.execAction avant la mise à mort.
 export function wound(s, a, t, part, dmg, crit, lethal) {
   if (!(dmg > 0) || isChild(s, t)) return 0;
-  const d = getNpc(s, t, D), w = armOf(s, a), k = dmg / Math.max(1, d.maxHp), cut = CUT.test(w.base), f = d.injuryFlags | 0, beast = !!(d.bitFlags & FL.BEAST);
+  const d = getNpc(s, t, D), w = armOf(s, a), k = dmg / Math.max(1, d.maxHp), cut = CUT.test(w.base, w, a, t, s.tick), f = d.injuryFlags | 0, beast = !!(d.bitFlags & FL.BEAST);
   if (part === 1) {
     if (lethal && cut && dmg >= 30 && !beast) { setNpc(s, t, { injuryFlags: f | 16 }); s.events.push({ t: 'behead', idx: t, by: a, tick: s.tick }); terror(s, a, t); return 16; }
     if (!lethal && k >= BODY.daze) { stun(s, t, BODY.dazeAp); s.events.push({ t: 'daze', idx: t, tick: s.tick }); }
@@ -129,7 +129,7 @@ export function wound(s, a, t, part, dmg, crit, lethal) {
 
 // Dégâts qu'il faut à a pour trancher (cut), briser (bone), sonner (daze) ou décapiter (head) t à cet endroit ; 0 = impossible. Sert la roue anatomique.
 export function woundNeed(s, a, t, part, out = {}) {
-  const d = getNpc(s, t, D), w = armOf(s, a), hp = Math.max(1, d.maxHp), f = d.injuryFlags | 0, limb = part - 2, free = part >= 2 && !((f >> limb) & 1), cut = CUT.test(w.base);
+  const d = getNpc(s, t, D), w = armOf(s, a), hp = Math.max(1, d.maxHp), f = d.injuryFlags | 0, limb = part - 2, free = part >= 2 && !((f >> limb) & 1), cut = CUT.test(w.base, w);
   out.cut = free && cut && !(limb < 2 && f & 3) ? Math.ceil((BODY.cut - w.sever * 0.5) * hp) : 0;
   out.bone = free && !(((s.ext[t] || B0).bone >> limb) & 1) ? Math.ceil((BLUNT.test(w.base) ? BODY.blunt : BODY.bone) * hp) : 0;
   out.daze = part === 1 ? Math.ceil(BODY.daze * hp) : 0; out.head = part === 1 && cut && !(d.bitFlags & FL.BEAST) ? 30 : 0; out.gash = part === 0 && (cut || !!w.nat);

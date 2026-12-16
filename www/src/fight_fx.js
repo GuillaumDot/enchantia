@@ -17,11 +17,12 @@ import { armOf } from './combat_body.js';
 import { guardOf } from './combat_guard.js';
 import { spawnSparks } from './vfx_weather.js';
 import { TOUCH } from './anim_touch.js';
-import { strikeOf, defendOf, guardOf as stanceOf, LEAD, metalOf } from './fight_style.js';
+import { strikeOf, defendOf, guardOf as stanceOf, LEAD, metalOf, famOf } from './fight_style.js';
 import { guarding } from './combat_env.js'; import { guardUp } from './guard_up.js';
+import { partsOf, zoneOf } from './arm_parts.js'; import { zoneAt } from './gfx_grip_heft.js';
 
 const FL = MATH_CAPS.FLAGS, N = {}, Q = [], DL = new WeakMap(), DEF = new WeakSet(), LAST = new Map(); // LAST : délai du dernier coup reçu par chacun, ce lot-ci
-export const FIGHTFX = { on: 1, ev: 0.36, max: 0.7, min: 0.04, every: 0.4 }; // contact par défaut (clip sans « hit »), délai au plus, garde revue toutes les 0,4 s
+export const FIGHTFX = { on: 1, ev: 0.36, max: 0.7, min: 0.04, every: 0.4, lunge: 1.5, foot: 1 }; // contact par défaut (clip sans « hit »), délai au plus, garde revue toutes les 0,4 s
 const S = { app: null, t: 0, g: 0 };
 const human = (m) => !!(m && m.parent !== null && m.userData.rig && m.userData.rig.flow && !m.userData.beast);
 const meshOf = (app, i) => (i >= 0 ? app.ctx.entityMeshes.get(i + 1) : null);
@@ -41,12 +42,18 @@ function defend(m, a, d, metal) { // la défense part ; au contact : étincelles
     spawnSparks(S.app.ctx, x, m.position.y + 1.25, z); if (TOUCH.play) TOUCH.play('parry', m); });
 }
 
+// Sans geste de série : un coup du style qui montre la zone ordinaire de l'arme (l'épée taille, la dague pique), celle que le cœur a comptée.
+function pick(au, base, key, part) {
+  const P = partsOf(key); let n = '';
+  for (let k = 0; k < 4; k++) { n = strikeOf(base, part, (au.combo = (au.combo | 0) + 1)); if (!P || zoneOf(P, n) === P.z[0]) break; }
+  return n;
+}
 function strike(app, s, e, blow) { // un coup (touché, paré ou manqué) d'un humain sur un autre
   const a = meshOf(app, e.a), m = meshOf(app, e.d); if (!human(a) || e.env) return;
-  const au = a.userData, base = armOf(s, e.a).base, n = strikeOf(base, e.part, (au.combo = (au.combo | 0) + 1));
+  const au = a.userData, w = armOf(s, e.a), base = w.base, key = partsOf.key(w), n = e.clip && au.rig.has(e.clip) ? e.clip : pick(au, base, key, e.part); // le geste de la série (combo.js)
   if (au.rig.has(n)) au.strike = n;
   const t = contact(au, au.strike || n), k = blow ? (blow.f >= 2.2 ? 2 : blow.f >= 1.2 ? 1 : 0) : 0;
-  DL.set(e, { t, k, back: blow && blow.back }); LAST.set(e.d, t);
+  DL.set(e, { t, k: Math.max(k, e.fin ? 1 : 0), back: blow && blow.back, fin: e.fin, limb: e.limb, blow }); LAST.set(e.d, t); if (m) lunge(a, m, famOf(base), n, t, zoneAt.reach(key, n));
   if (!m || !human(m) || getNpc(s, e.d, N).bitFlags & FL.ASLEEP || (e.t === 'hit' && e.dmg)) return;
   const gk = guarding(s, e.d) ? guardUp(s, e.d).k : ''; // en Parade : le geste dit ce que dit le journal (guard_up.js) : la lame pare, le bouclier bloque
   const d = defendOf(n, e.part, armOf(s, e.d).base, shieldOf(s, e.d) || gk === 'shield', e.t === 'hit' || gk === 'blade', hash2D(e.d, s.tick >>> 4) >>> 0);
@@ -77,12 +84,37 @@ export function fightLate(app, e, fn) {
   return true;
 }
 fightLate.def = (e) => DEF.has(e);
+fightLate.blow = (e) => { const d = DL.get(e); return (d && d.blow) || null; }; // l'événement « blow » de ce coup : zone, matière, force (hit_mark)
 fightLate.at = (i, fn, plus = 0) => { const t = LAST.get(i); if (!(t > FIGHTFX.min)) return false; later(t + plus, fn); return true; }; // ce qui suit le dernier coup reçu par i (chute, mort)
+
+// Fente : l'attaquant franchit l'écart jusqu'à porter (allonge du bras, de l'arme ou de la jambe), tient, puis revient sur sa case.
+const REACH = { fists: 0.55, dagger: 0.75, blade: 1.2, heavy: 1.25, pole: 1.9, staff: 1.6, ranged: 0.55 }, LREACH = { kick: 1, kick_round: 1, kick_low: 0.9, knee_strike: 0.45, elbow_strike: 0.45, pommel_strike: 0.6, shield_bash: 0.55, staff_butt: 1 };
+const LG = new Set(), sm = (x) => (x <= 0 ? 0 : x >= 1 ? 1 : x * x * (3 - 2 * x));
+function lunge(a, m, fam, clip, t, zr) { // zr : distance de la main à la zone de l'arme qui frappe (c'est le fil ou la pointe qui arrive, pas la garde)
+  const dx = m.position.x - a.position.x, dz = m.position.z - a.position.z, L = Math.hypot(dx, dz), r = LREACH[clip] || (zr > 0 ? 0.6 + zr : REACH[fam]) || 0.6;
+  if (L > 4.5 || clip === 'attack_bow') return; const d = Math.min(FIGHTFX.lunge, Math.max(0, L - 0.55 - r)); if (d < 0.08) return;
+  a.userData.lgo = { x: dx / L, z: dz / L, d, t: 0, ta: Math.max(0.12, t * 0.9), tb: t + 0.12 }; LG.add(a);
+}
+function stepLunge(dt) {
+  for (const a of LG) { const g = a.userData.lgo, u = a.userData; g.t += dt;
+    const f = g.t < g.tb ? sm(g.t / g.ta) : 1 - sm((g.t - g.tb) / 0.5); if (a.parent === null || (f <= 0 && g.t > g.tb)) { u.lng = null; u.lgo = null; LG.delete(a); continue; }
+    const o = u.lng || (u.lng = [0, 0]); o[0] = g.x * g.d * f; o[1] = g.z * g.d * f; }
+}
+// Jeu de jambes entre deux coups : on tourne autour, on plonge sous la garde, on feinte, on avance d'un pas puis on revient.
+const FOOT = { fists: ['bob_weave', 'circle_l', 'circle_r', 'step_in', 'feint', 'step_back'], heavy: ['circle_l', 'circle_r', 'step_back'], ranged: ['step_back', 'circle_l', 'circle_r'] }, FOOT0 = ['circle_l', 'circle_r', 'step_in', 'feint', 'step_back'];
+const FW = new WeakMap();
+function footwork(s, m, i, fam) {
+  const u = m.userData, F = u.rig.flow, nx = FW.get(m) || 0; if (S.t < nx || (F && F.busy > 0) || (u.spd || 0) > 0.3 || u.lgo || u.lateFall) return;
+  const h = hash2D(i, (S.t * 4) | 0) >>> 0, L = FOOT[fam] || FOOT0; FW.set(m, S.t + 1.3 + (h % 170) / 100);
+  if (nx && !(getNpc(s, i, N).bitFlags & FL.ASLEEP)) u.rig.play(m, L[(h >>> 8) % L.length]);
+}
 
 // Chaque image (anim_sim.stepSimAnim).
 export function stepFight(ctx, s, dt) {
   S.t += dt;
   for (let k = Q.length - 1; k >= 0; k--) if ((Q[k].t -= dt) <= 0) { const q = Q[k]; Q.splice(k, 1); q.fn(); }
-  if (!s.combat || (S.g -= dt) > 0) return; S.g = FIGHTFX.every;
-  for (const i of s.combat.slots || []) { const m = i >= 0 ? ctx.entityMeshes.get(i + 1) : null; if (human(m)) m.userData.guard = stanceOf(armOf(s, i).base); } // chacun sa garde
+  if (LG.size) stepLunge(dt);
+  if (!s.combat) return; const fw = (S.g -= dt) <= 0; if (fw) S.g = FIGHTFX.every;
+  for (const i of s.combat.slots || []) { const m = i >= 0 ? ctx.entityMeshes.get(i + 1) : null; if (!human(m)) continue; const b = armOf(s, i).base;
+    if (fw) m.userData.guard = stanceOf(b); if (FIGHTFX.foot) footwork(s, m, i, famOf(b)); } // chacun sa garde, son jeu de jambes
 }
