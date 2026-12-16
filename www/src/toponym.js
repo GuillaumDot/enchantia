@@ -71,7 +71,7 @@ export function stepTopo(s) {
 export const atTopo = (name) => (name.startsWith('le ') ? 'au ' + name.slice(3) : 'à ' + name);
 // memo_say (memLine.place) : le souvenir qui a nommé un lieu se dit avec ce nom, et le héros qui l'entend l'apprend.
 export function topoPlace(s, m, to = -1) {
-  const t = topoList(s).find((q) => q[KIND] === m[1] && q[A] === m[2] && q[B] === m[3]); if (!t) return '';
+  const t = topoList(s).find((q) => q[KIND] === m[1] && q[A] === m[2] && q[B] === m[3] && Math.abs(m[0] - q[DAY]) <= 1); if (!t) return ''; // le même fait, pas un autre du même auteur
   if (to === s.playerIdx) hearTopo(s, t);
   return atTopo(t[NAME]);
 }

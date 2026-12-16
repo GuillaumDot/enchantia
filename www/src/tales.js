@@ -9,6 +9,7 @@ import { MK } from './memo.js';
 export const TALE = Object.freeze({ eye: 2, odds: 2 }); // les 2 premiers qui le savent l'ont vu (ou presque) ; 1 conteur sur 2 en rajoute
 const EMB = {
   slay: [' — et pas un seul : une meute entière', ' à mains nues, à ce qu\'il paraît', ' d\'un seul coup, sans même reculer', ' — une bête grande comme un cheval'],
+  slayp: [' — et toute sa bande avec lui', ' d\'un seul coup, sans même reculer', ' à un contre cinq, à ce qu\'il paraît'],
   maul: [' — une bête grande comme un cheval', ' — et elle rôde encore, la nuit', ' — on n\'a retrouvé que ses bottes'],
   kill: [' — à la hache, en pleine nuit', ' — sans un mot, sans une raison', ' — et il a ri, paraît-il'],
   save: [' — on le croyait déjà mort', ' — de ses mains, toute la nuit, sans dormir'],
@@ -25,7 +26,7 @@ const pos = (m, i) => { const k = m.indexOf(i, 7); return k < 7 ? -1 : k - 7; };
 
 // La version de i du souvenir m : null s'il l'a vu (ou presque), sinon [début, ce qu'il y ajoute] — une fois sur TALE.odds.
 export function taleOf(s, i, m) {
-  const p = pos(m, i), E = EMB[MK[m[1]][0]]; if (p < TALE.eye || !E) return null;
+  const k = MK[m[1]][0], p = pos(m, i), E = EMB[k === 'slay' && m[3] >= 0 ? 'slayp' : k]; if (p < TALE.eye || !E) return null; // un brigand abattu : pas de meute
   const h = hash2D(m[0] * 31 + m[1], i * 7 + m[2], s.seed | 0) >>> 0; if (h % TALE.odds) return null;
   return ['On raconte que ', E[(h >>> 4) % E.length]];
 }
