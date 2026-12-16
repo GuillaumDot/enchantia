@@ -53,10 +53,10 @@ function aim(rs, c, L, pad) {
 }
 
 // Par image, avant les prises (gfx_grip.rigLast) : amène les mains sur ce qu'elles vont saisir. Rend 1 (droite) | 2 (gauche) tant qu'une
-// main est à la saisie.
+// main est à la saisie. Un geste en miroir (« nom@l ») se joue seul ; ample ou retenu (« @a », « @r » : seul le buste change), la main y va.
 export function reachStep(u, R, L, B, dt) {
   const F = R.flow, e = F && F.act, S = u.carryS, c = S && S.c; let x = 1e9, rs = u.reachS, bits = 0;
-  if (e && c && KIT && e.dirn > 0) { const D = e.D, ev = D.rk !== undefined ? D.rk : (D.rk = /@|^stow_/.test(D.name) ? null : D.ev.find(EV) || null); if (ev) x = e.t - ev[0]; }
+  if (e && c && KIT && e.dirn > 0) { const D = e.D, ev = D.rk !== undefined ? D.rk : (D.rk = /@\w*l|^stow_/.test(D.name) ? null : D.ev.find(EV) || null); if (ev) x = e.t - ev[0]; }
   const live = x < 1e8; if (!live && !rs) return 0;
   if (!rs) rs = u.reachS = { R: side(), L: side(), live: false }; rs.live = live;
   for (let k = 0; k < 2; k++) {
