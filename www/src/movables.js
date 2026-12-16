@@ -15,12 +15,15 @@ import { roomAt } from './interiors.js';
 import { occupantAt } from './collide.js';
 import { cartAt } from './caravan.js';
 import { objInfo, invKg, gripOf, effort, strain } from './heft.js';
+import { WILD, wildAt, wildById } from './wild_mv.js';
 
 const N = {}, OCC = 1 << 20, INT = 1 << 21, COV = 3 << 10, SIDX = 0xff000000, PLACES = [...SETTLEMENTS, ...SITES];
 const K = (x, y) => (((x & 0xffff) << 16) | (y & 0xffff)) >>> 0;
 const ACC = { tavern: 'prop_barrel', smithy: 'forge_anvil', prison: 'prop_barricade', mill: 'prop_cart', black_market: 'prop_crate_02' }; // town_solid / gfx_town
 export const MOVE = Object.freeze({ leash: 24, cap: 48, say: 8, HERO: 1, KEPT: 2, SEEN: 4 }); // laisse : cases au-delà du rayon du lieu ; objets hors place au plus ; pas avant de dire que ça ne vient pas
 const BY = new Map(), HOME = new Map(), OWN = new Set(), PLACE = new Map(PLACES.map((t) => [t.id, t]));
+const sd = (s) => (s.grid ? s.grid.seed : s.seed) >>> 0, look = (s, id) => (id >= WILD.base ? wildById(sd(s), id) : BY.get(id)); // objets du dehors : wild_mv.js
+const ownN = (s, o, hk) => { const c = look(s, o.id); return c && c.own ? c.n : OWN.has(hk) ? HOME.get(hk).length : 0; }; // objets dont la case d'origine ne tient qu'à eux
 const code = (k) => { let h = 7; for (let i = 0; i < k.length; i++) h = (h * 31 + k.charCodeAt(i)) & 0xfff; return h; };
 let built = false;
 function cat() { // catalogue fait au premier usage (pas à l'import : heft.js peut ne pas être prêt dans un cycle d'imports)
@@ -43,7 +46,7 @@ function index(s) { // index transitoire des objets hors place, refait après un
   if (T.mv && T.mv.src === L) return T.mv;
   const I = T.mv = { src: L, at: new Map(), by: new Map(), away: new Map(), bump: { id: null, tk: 0, t0: 0, k: 0 }, grab: null };
   for (let k = L.length - 1; k >= 0; k--) {
-    const r = L[k], o = BY.get(r[0]);
+    const r = L[k], o = look(s, r[0]);
     if (!o || o.kc !== r[5]) { L.splice(k, 1); free(s, r[1], r[2]); continue; }
     const h = K(o.hx, o.hy); I.by.set(o.id, r); I.at.set(K(r[1], r[2]), r); I.away.set(h, (I.away.get(h) | 0) + 1);
   }
@@ -58,10 +61,11 @@ const sview = (st, sidx) => ({ id: -sidx, k: st.kind, x: st.x, y: st.y, hx: st.x
 export function objAt(s, x, y) {
   const I = index(s), k = K(x, y), r = I.at.get(k); if (r) return view(BY.get(r[0]), r);
   const l = HOME.get(k); if (l) for (const o of l) if (!I.by.has(o.id)) return view(o, null);
+  if (s.grid) for (const o of wildAt(sd(s), x, y)) if (!I.by.has(o.id)) return view(o, null); // tronc, barque, pierre levée du dehors
   const v = s.grid ? getCell(s.grid, x, y) : 0, sidx = v >>> 24, st = sidx && (v >> 20) & 3 && s.structures ? s.structures[sidx - 1] : null;
   return st && !st.broken && !st.taken && st.x === x && st.y === y && !objInfo(st.kind).fixed ? sview(st, sidx) : null;
 }
-export function objById(s, id) { cat(); if (id < 0) { const st = s.structures[-id - 1]; return st ? sview(st, -id) : null; } const o = BY.get(id); return o ? view(o, index(s).by.get(id) || null) : null; }
+export function objById(s, id) { cat(); if (id < 0) { const st = s.structures[-id - 1]; return st ? sview(st, -id) : null; } const o = look(s, id); return o ? view(o, index(s).by.get(id) || null) : null; }
 // Fiches des objets hors de leur place (les tableaux sauvegardés eux-mêmes : haul.js y pose ses drapeaux).
 export const displaced = (s) => index(s).src;
 export const objCount = () => { cat(); return BY.size; };
@@ -74,7 +78,7 @@ export function canRest(s, o, x, y, skip) {
   const b = occupantAt(s, x, y); if (b >= 0 && !(skip && skip.includes(b))) return 'being';
   if (!o.st && x === o.hx && y === o.hy && !index(s).at.has(K(x, y))) return ''; // sa place l'attend toujours
   const v = getCell(s.grid, x, y);
-  if (v & (OCC | INT) || ((v & 15) === 4 && !/^boat/.test(o.k)) || cartAt(s, x, y) || (HOME.has(K(x, y)) && objAt(s, x, y))) return 'blocked';
+  if (v & (OCC | INT) || ((v & 15) === 4 && !/^boat/.test(o.k)) || cartAt(s, x, y) || ((HOME.has(K(x, y)) || wildAt(sd(s), x, y).length) && objAt(s, x, y))) return 'blocked';
   if (roomAt(x, y)) return 'room';
   if (townCell(x, y) === TC.GATE) return 'gate';
   const t = PLACE.get(o.t); if (t && Math.hypot(x - t.x, y - t.y) > (t.r || 6) + MOVE.leash) return 'leash';
@@ -91,14 +95,14 @@ export function shift(s, o, x, y, by = -1, far = 0) {
   } else {
     const hk = K(o.hx, o.hy); let r = I.by.get(o.id);
     if (r) { I.at.delete(K(fx, fy)); free(s, fx, fy, r.pv); }
-    else { const n = (I.away.get(hk) | 0) + 1; I.away.set(hk, n); if (OWN.has(hk) && n === HOME.get(hk).length) free(s, fx, fy); }
+    else { const n = (I.away.get(hk) | 0) + 1, own = ownN(s, o, hk); I.away.set(hk, n); if (own && n === own) free(s, fx, fy); }
     home = x === o.hx && y === o.hy;
     if (home) {
       if (r) { I.by.delete(o.id); I.src.splice(I.src.indexOf(r), 1); }
       const n = (I.away.get(hk) | 0) - 1; if (n > 0) I.away.set(hk, n); else I.away.delete(hk);
-      if (OWN.has(hk)) fill(s, x, y);
+      if (ownN(s, o, hk)) fill(s, x, y);
     } else {
-      if (r) { r[1] = x; r[2] = y; } else { r = [o.id, x, y, s.day, 0, BY.get(o.id).kc]; I.src.push(r); I.by.set(o.id, r); }
+      if (r) { r[1] = x; r[2] = y; } else { r = [o.id, x, y, s.day, 0, look(s, o.id).kc]; I.src.push(r); I.by.set(o.id, r); }
       r.pv = fill(s, x, y); r.tk = s.tick; I.at.set(K(x, y), r);
     }
     o.rec = home ? null : r; o.away = !home;

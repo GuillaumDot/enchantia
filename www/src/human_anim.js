@@ -41,8 +41,8 @@ function collapse(L) { // après le mixer (qui n'anime que les rotations) : memb
 
 function capeSway(R, L, u, dt) {
   if (!L.cape) return;
-  const free = /^sit_/.test(R.fu || '') ? 0.35 : u.spd > 3.2 ? 0.55 : u.spd > 0.5 ? 0.32 : 0.05, target = u.capeHold ? Math.min(free, 0.08) : free; // sous un sac ou un bouclier, la cape ne balance pas
-  R.capeA += (target - R.capeA) * Math.min(1, dt * 4); R.capeT += dt;
+  const room = u.capeMax ?? 9, free = /^sit_/.test(R.fu || '') ? 0.35 : u.spd > 3.2 ? 0.55 : u.spd > 0.5 ? 0.32 : 0.05, target = Math.min(room, u.capeHold ? Math.min(free, 0.08) : free); // sous un sac ou un bouclier, la cape ne balance pas ; room : la place derrière le dos (body_clear.js)
+  R.capeA += (target - R.capeA) * Math.min(1, dt * (R.capeA > room ? 12 : 4)); R.capeT += dt;
   L.cape.rotation.x = L.cape.userData.rest + R.capeA + Math.sin(R.capeT * 2.1) * 0.02;
   L.cape.rotation.z = Math.sin(R.capeT * 1.3) * 0.03 * (0.5 + R.capeA);
 }
@@ -67,8 +67,8 @@ function update(dt, mesh) {
   if (R.far > 0.5) { if (R.lods[want]) switchLod(mesh, R, want); else if (!R.loading) loadLod(mesh, R, want); }
   const L = R.lods[R.cur];
   flowStep(F, L, u, dt, mesh); R.fu = F.fu; R.lo = F.lo; R.strideK = F.strideK; R.busy = F.busy;
-  injure(L, u.injury | 0); L.mixer.update(dt); if (ANIM_HOOKS.rigFirst) ANIM_HOOKS.rigFirst(R, L); collapse(L); if (ANIM_HOOKS.rigPre) ANIM_HOOKS.rigPre(R, L); // retouches de l'image d'avant défaites, dans l'ordre inverse (anim_inert.js, anim_touch.js)
-  if (u.lodNear !== false) { postPose(R, L, u, dt); if (ANIM_HOOKS.rigPost) ANIM_HOOKS.rigPost(R, L, u, dt, mesh); } capeSway(R, L, u, dt);
+  injure(L, u.injury | 0); L.mixer.update(dt); if (ANIM_HOOKS.rigFirst) ANIM_HOOKS.rigFirst(R, L); collapse(L); if (ANIM_HOOKS.clearPre) ANIM_HOOKS.clearPre(R, L); if (ANIM_HOOKS.climbPre) ANIM_HOOKS.climbPre(R, L); if (ANIM_HOOKS.feetPre) ANIM_HOOKS.feetPre(R, L); if (ANIM_HOOKS.rigPre) ANIM_HOOKS.rigPre(R, L); // retouches de l'image d'avant défaites, dans l'ordre inverse (anim_inert.js, anim_touch.js)
+  if (u.lodNear !== false) { postPose(R, L, u, dt); if (ANIM_HOOKS.rigPost) ANIM_HOOKS.rigPost(R, L, u, dt, mesh); if (ANIM_HOOKS.feetPost) ANIM_HOOKS.feetPost(R, L, u, dt, mesh); if (ANIM_HOOKS.climbPost) ANIM_HOOKS.climbPost(R, L, u, dt, mesh); if (ANIM_HOOKS.clearPost) ANIM_HOOKS.clearPost(R, L, u, dt, mesh); } capeSway(R, L, u, dt); // pieds sur le sol réel : foot_plant.js ; mains et pieds sur les prises : climb_ik.js ; rien ne traverse le décor : body_clear.js
   if (ANIM_HOOKS.rigLast) ANIM_HOOKS.rigLast(R, L, u, dt, mesh); // rattrapage des sauts de pose et élan, en dernier
 }
 

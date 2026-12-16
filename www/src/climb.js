@@ -94,7 +94,7 @@ export function startClimb(s, i, x, y, over = null) {
   const p = climbPlan(s, i, x, y, n); if (!p || !p.ok) return null;
   const o = p.site, lvl = climbLevel(s, i, n), grip = r1(o.grip * sky(s, o)), dn = o.dir < 0;
   const c = U.on[i] = { x0: n.gridX, y0: n.gridY, x, y, h: dn ? o.top : 0, top: o.top, k: o.k, grip, hold: o.hold, cap: o.cap, town: o.town, room: o.room | 0, ph: dn ? 'down' : 'up',
-    st: p.st, max: p.max, v: r1((CLIMB.speed + CLIMB.speedLvl * lvl) / Math.sqrt(grip)), kg: p.kg, m: 0, warn: 0, over, dn: dn ? 1 : 0, cliff: o.k === 'cliff' ? 1 : 0 };
+    st: p.st, max: p.max, v: r1(((CLIMB.speed + CLIMB.speedLvl * lvl) / Math.sqrt(grip)) * (o.top <= CLIMB.ledge ? CLIMB.hoist : 1)), kg: p.kg, m: 0, warn: 0, over, dn: dn ? 1 : 0, cliff: o.k === 'cliff' ? 1 : 0 };
   U.n++; delete U.wind[i];
   s.events.push({ t: 'climb', idx: i, x, y, k: o.k, top: o.top, tick: s.tick });
   return c;

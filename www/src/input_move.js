@@ -12,6 +12,8 @@ import { bumpDoor } from './doors.js'; import { stepInteriorFx } from './gfx_int
 import { paceOf, stagger } from './body.js';
 import { bumpPush, dragPace, dragAfterStep } from './movables.js';
 import { climbStick, climbBump, stepClimbUi } from './ui_climb.js';
+import { stepWalkFx } from './walk_fx.js';
+import { stepClear } from './body_clear.js';
 
 const N = {}, DEAD = 0.18, RUN = 0.86, R_PX = 52; // zone morte, seuil de course, rayon du stick (px)
 const STEP_S = [1.0, 1.6, 2.4], RUN_S = 0.5, CELL = 2; // s par case (2 m) : debout 2 m/s (cycle walk 1,0 s), accroupi, couché ; course 4 m/s
@@ -122,7 +124,7 @@ export function stepMoveInput(app, dt) {
   stepInteriorFx(app, dt); // maison ouverte en coupe, porte qui pivote, herses des portails
   stepWardFx(app, dt); stepNightFx(app); // guetteurs perchés (ward_fx.js) ; torches, lanternes et braseros qui brûlent (night_fx.js)
   stepInteractFx(app, dt, J.it); // props animés, anneau + étiquette sur la cible, dialogue
-  stepClimbUi(app, dt); // corps en l'air, jauge de souffle (ui_climb.js)
+  stepClimbUi(app, dt); stepWalkFx(app, dt); stepClear(app, dt); // corps en l'air, jauge de souffle (ui_climb.js) ; rochers franchis en marchant (walk_fx.js)
   const mesh = app.ctx && app.ctx.entityMeshes.get(p.entityId), u = mesh ? mesh.userData : {};
   const tap = !s.combat && app.move && v.m < DEAD ? app.move : null; // trajet au tap : même pas, même cadence que le stick
   if (tap && p.gridX === tap.x && p.gridY === tap.y) app.move = null;

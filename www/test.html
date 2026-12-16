@@ -500,6 +500,20 @@ Object.assign(EXPORTS, {
   layer_cut: 'cutGrid seenAt capsOf deepOf armLane',
   layer_job: 'fitJob' });
 // <<< signes des habits
+// >>> relief et obstacles : listes ajoutées à part, pour ne pas heurter les lignes partagées (tools/addmod.mjs)
+CORE.push('bumps', 'climb_path', 'wild_mv', 'climb_holds'); ALL.push('bumps', 'climb_path', 'foot_plant', 'walk_fx', 'wild_mv', 'climb_holds', 'climb_grip', 'climb_ik', 'decor_field', 'body_clear');
+Object.assign(EXPORTS, {
+  bumps: 'BUMP bumpReg bumpReset bumpAdd topOf bumpTop bumpAhead aroundCap clearSpot steerBy',
+  climb_path: 'VAULT detourLong vaultOver',
+  foot_plant: 'FOOT groundUnder',
+  walk_fx: 'WALK agileOf stepWalkFx',
+  wild_mv: 'WILD wildAt wildById wildOf',
+  climb_holds: 'HOLD LIMB holdOf holdAt rankAt limbsAt stepLimbs pullRhythm',
+  climb_grip: 'GRIP gripMesh castGrip stepGrip dropGrip trisOf eachSolid',
+  climb_ik: 'CLIMB_IK twoBone',
+  decor_field: 'FIELD fieldJob runJob buildField fieldAt',
+  body_clear: 'CLEAR stepClear' });
+// <<< relief et obstacles
 const assert = (c, m) => { if (!c) throw new Error(m || 'assertion'); };
 async function test(name, fn) { try { await fn(); results.push([true, name]); } catch (e) { results.push([false, name, e && (e.stack || e.message) || String(e)]); } }
 const src = (m) => (globalThis.__readSrc ? globalThis.__readSrc(m) : fetch(SRC + m + '.js').then((r) => r.text()));
@@ -5646,6 +5660,171 @@ await test('Regard tenu : ceux qui se parlent se regardent, le cercle regarde qu
   const nl = await src('npc_life'), as = await src('anim_sim'), al = await src('anim_live'), et = await src('env_touch'), bf = await src('body_fx');
   assert(/lookOf\(u, mesh, dt, LK\)/.test(nl) && /chatLook\(L, c\[k\]\.mesh/.test(nl) && /holdLook\(m, \{ m: o/.test(as) && /holdLook\(pm, tm/.test(al) && /holdLook\(m, \{ m: b/.test(et) && /feedFocusFx\(app, ev\)/.test(bf), 'branchements : vie des PNJ, gestes de la simulation, gestes d\'usage, contact du décor, événements');
 });
+// >>> tests relief et obstacles
+await test('Relief et obstacles : rocher, tronc, souche — on enjambe, on y monte d\'un mouvement, on contourne ; buste penché en montée (bumps.js, loco.js)', async () => {
+  const L = await import(SRC + 'loco.js'), Bm = M.bumps, h = new Float32Array(4096), B = Bm.bumpReg(); h.bumps = B;
+  Bm.bumpAdd(B, 'f', 6, 0, 0, 0.7, 0.7, 0.3, 'dome'); Bm.bumpAdd(B, 'f', 14, 0, 0, 1.0, 1.0, 2.0, 'dome'); Bm.bumpAdd(B, 'g', 24, 0, 0, 1.2, 0.3, 0.4, 'log', 77);
+  assert(Math.abs(Bm.bumpTop(B, 6, 0) - 0.3) < 0.02 && Bm.bumpTop(B, 9, 0) === 0 && Bm.bumpTop(B, 14, 0) > 1.9 && Bm.bumpTop(B, 24, 0) > 0.35, 'hauteur de chaque bosse, rien entre elles');
+  const mk = (x, z, agile) => ({ position: { x, y: 0, z }, rotation: { x: 0, y: Math.PI / 2, z: 0, order: 'XYZ' }, userData: { vmax: 2, anim: 'walk', agile } });
+  const walk = (m, tx, hm, n, fn) => { for (let i = 0; i < n; i++) { L.stepLocomotion(m, tx, 0, 1 / 60, hm); fn(m.position); } };
+  let m = mk(2, 0), ym = 0, zm = 0; walk(m, 10, h, 400, (q) => { ym = Math.max(ym, q.y); zm = Math.max(zm, Math.abs(q.z)); });
+  assert(ym > 0.12 && ym < 0.35 && zm < 0.3 && Math.abs(m.position.x - 10) < 0.01, `petit rocher : le pied posé dessus, sans détour (y ${ym.toFixed(2)})`);
+  m = mk(10, 0); let dm = 99; ym = 0; walk(m, 18, h, 600, (q) => { dm = Math.min(dm, Math.hypot(q.x - 14, q.z)); ym = Math.max(ym, q.y); });
+  assert(dm > 1.0 && ym < 0.05 && Math.abs(m.position.x - 18) < 0.05, `grand rocher : contourné à ${dm.toFixed(2)} m de son cœur`);
+  m = mk(20, 0); ym = 0; zm = 0; walk(m, 28, h, 400, (q) => { ym = Math.max(ym, q.y); zm = Math.max(zm, Math.abs(q.z)); }); assert(ym > 0.15 && zm < 0.3, 'tronc couché : enjambé');
+  Bm.bumpReset(B, 'g', 77); assert(Bm.bumpTop(B, 24, 0) === 0, 'objet poussé ailleurs : sa bosse s\'en va avec lui');
+  const B2 = Bm.bumpReg(), h2 = new Float32Array(4096); h2.bumps = B2; Bm.bumpAdd(B2, 'f', 6, 0, 0, 1.2, 1.2, 1.2, 'dome');
+  m = mk(2, 0, true); ym = 0; walk(m, 6, h2, 600, (q) => { ym = Math.max(ym, q.y); });
+  assert(ym > 1.1 && m.userData.mv.bm > Bm.BUMP.step && Math.hypot(m.position.x - 6, m.position.z) < 0.01, 'rocher d\'1,2 m : le héros (ou qui sait grimper) s\'y hisse d\'un mouvement (mv.bm : walk_fx joue le geste)');
+  m = mk(2, 0, false); ym = 0; walk(m, 6, h2, 600, (q) => { ym = Math.max(ym, q.y); });
+  assert(ym < 0.05 && Math.hypot(m.position.x - 6, m.position.z) > 1.2, 'un passant ordinaire s\'arrête au pied, jamais debout dans la pierre');
+  const hs = new Float32Array(4096); for (let y = 0; y < 64; y++) for (let x = 0; x < 64; x++) hs[(y << 6) | x] = x * 0.5;
+  m = mk(4, 4); for (let i = 0; i < 60; i++) L.stepLocomotion(m, 12, 4, 1 / 60, hs); assert(m.userData.mv.sl > 0.05 && m.rotation.x > 0.05, 'en montée, le buste se penche');
+  const fp = await src('foot_plant'), ha = await src('human_anim');
+  assert(/feetPre/.test(ha) && /feetPost/.test(ha) && /groundUnder/.test(fp) && !/Math\.random/.test(fp), 'pieds posés sur le sol réel (foot_plant.js, crochets de human_anim)');
+});
+await test('Relief et obstacles : un rocher se gravit d\'une poussée, un passant franchit plutôt qu\'un long détour (climb_path.js)', async () => {
+  const Cs = await import(SRC + 'climb_site.js'), Ca = await import(SRC + 'climb_ai.js'), CP = M.climb_path, CU = await import(SRC + 'climb_use.js'), BF = await import(SRC + 'biome_feat.js');
+  const s = createWorldState(7); M.collide.installCollide(s, M.grid.getCell); Ca.installClimb(s);
+  let at = null; for (const f of BF.featsIn(7, -300, -300, 300, 300, [])) for (let y = f.y - f.r; f.k === BF.FEAT.CHAOS && !at && y <= f.y + f.r; y++) for (let x = f.x - f.r; !at && x <= f.x + f.r; x++) { const o = Cs.siteAt(s, x, y); if (o && o.k === 'rock' && o.top <= CP.VAULT.top && s.blocked(x, y) && !s.blocked(x - 1, y) && !s.blocked(x + 1, y)) at = { x, y }; }
+  assert(at, 'un rocher du chaos, libre devant et derrière');
+  const { x, y } = at, E = (e) => ({ perks: [], traits: [], inv: {}, gear: { weapon: 'fists', armor: null }, spells: {}, points: 0, ...e });
+  const p = spawn(s, { gridX: x - 6, gridY: y + 6, bitFlags: FL.PLAYER, level: 3, ageLife: 3, primaryDisc: 7 }); s.playerIdx = p; s.ext[p] = E({ dx: [0, 0, 0, 0, 0, 0, 0] });
+  const i = spawn(s, { gridX: x - 1, gridY: y, bitFlags: FL.ALIVE, level: 4, ageLife: 3, primaryDisc: 7, faction: 1 }); s.ext[i] = E({ dx: [0, 0, 0, 0, 0, 0, 0] });
+  const long = []; for (let k = 0; k < 12; k++) long.push(x - 1, y + k); long.push(x + 1, y);
+  assert(CP.detourLong([], x - 1, y, x + 1, y) && CP.detourLong(long, x - 1, y, x + 1, y) && !CP.detourLong([x, y - 1, x + 1, y - 1, x + 1, y], x - 1, y, x + 1, y), 'détour : sans chemin ou 12 cases pour 2, il passe par-dessus ; 3 cases, il contourne');
+  assert(typeof s.vault === 'function' && /s\.vault\(/.test(await src('npc_path')), 'npc_path.stepPath demande le raccourci (installClimb)');
+  assert(CP.vaultOver(s, i, null, 1, 0) && s.up.on[i], 'il se hisse sur le rocher');
+  let k = 0; while (k < 200 && s.up.on[i]) { s.tick++; Ca.stepClimbWorld(s); M.state.drainSimEvents(s); k++; }
+  const n = getNpc(s, i); assert(n.gridX === x + 1 && n.gridY === y && k < 60, `retombé derrière en ${(k / 10).toFixed(1)} s`);
+  assert(!CP.vaultOver(s, p, null, 1, 0), 'le héros, lui, passe par la poussée ou le bouton');
+  setNpc(s, p, { gridX: x - 1, gridY: y }); CU.pushAt(s, x, y, x - 1, y); const a = CU.findClimbAction(s);
+  assert(a && a.sub === 'up' && a.k === 'rock' && a.top <= 2.6 && CU.AUTO_TICKS <= 4, 'contre un rocher : « Grimper », et une poussée de 0,4 s suffit (ui_climb)');
+  assert(/NATURE/.test(await src('ui_climb')), 'ui_climb : rocher, pierre, ruine montés sans bouton');
+});
+await test('Relief et obstacles : les objets du dehors se poussent aussi — troncs, barques, pierres levées, caisses des ruines (wild_mv.js)', async () => {
+  const Mv = M.movables, W = M.wild_mv, BF = await import(SRC + 'biome_feat.js'), Hf = M.heft, SC = await import(SRC + 'sim_core.js');
+  const s = createWorldState(7); M.collide.installCollide(s, M.grid.getCell); SC.populateWorld(s, { name: 'Aldric' }); SC.installSim(s);
+  const fs = BF.featsIn(7, -400, -400, 400, 400, []), all = fs.flatMap((f) => W.wildOf(7, f)), kinds = new Set(all.map((o) => o.k));
+  assert(all.length > 200 && ['log_fallen_01', 'boat_row', 'pillar_broken', 'statue_broken', 'prop_crate_02'].every((k) => kinds.has(k)) && all.every((o) => !Hf.objInfo(o.k).fixed && o.id >= W.WILD.base), `${all.length} objets du dehors au catalogue, rien de maçonné ni d'enraciné`);
+  const pil = all.find((o) => o.k === 'pillar_broken' && o.own), lg = all.find((o) => o.k === 'log_fallen_01' && !s.blocked(o.hx, o.hy));
+  assert(Mv.objAt(s, pil.hx, pil.hy).id === pil.id && s.blocked(pil.hx, pil.hy) && Mv.objById(s, lg.id).k === 'log_fallen_01' && W.wildById(7, lg.id) === lg, 'objAt / objById les trouvent (pierre levée solide, tronc sur l\'herbe)');
+  const p = s.playerIdx; setNpc(s, p, { gridX: lg.hx - 1, gridY: lg.hy });
+  const t1 = Mv.tryPush(s, p, Mv.objById(s, lg.id), 1, 0); assert(t1.kg === 190 && (t1.ok || t1.why === 'heavy'), 'un tronc pèse 190 kg : seul, il faut de la force');
+  const r = Mv.pushObj(s, [p, p, p, p], Mv.objById(s, lg.id), 1, 0); assert(r.ok && Mv.objById(s, lg.id).x === lg.hx + 1 && s.blocked(lg.hx + 1, lg.hy) && Mv.displaced(s).length === 1, 'à quatre, il roule d\'une case');
+  const op = Mv.objById(s, pil.id), d = [[1, 0], [-1, 0], [0, 1], [0, -1]].find(([dx, dy]) => !Mv.canRest(s, op, pil.hx + dx, pil.hy + dy));
+  Mv.shift(s, op, pil.hx + d[0], pil.hy + d[1], p); assert(!s.blocked(pil.hx, pil.hy) && s.blocked(pil.hx + d[0], pil.hy + d[1]), 'la pierre levée déplacée : sa case se libère, l\'autre se ferme');
+  Mv.shift(s, Mv.objById(s, pil.id), pil.hx, pil.hy, p); assert(s.blocked(pil.hx, pil.hy) && Mv.displaced(s).length === 1, 'remise à sa place : la case redevient pierre');
+  const sv = await M.save.saveLocalTlv(s), s2 = await M.save.loadLocalTlv(sv.bytes); M.collide.installCollide(s2, M.grid.getCell);
+  const o2 = Mv.objById(s2, lg.id); assert(o2.away && o2.x === lg.hx + 1 && s2.blocked(lg.hx + 1, lg.hy), 'rechargé : le tronc est resté où on l\'a roulé');
+  const H = await import(SRC + 'haul.js'); assert(H.mustMove(s, Mv.objById(s, lg.id)) === 0, 'à personne : nul ne vient le ranger');
+  const Of = await import(SRC + 'outfit.js'); assert(Of.provide(s, 0, null) === 0, 'tenue : une arme nulle ne fait plus tomber l\'aube (outfit.sector, soak 100 j)');
+  const gh = await src('gfx_heft'), gf = await src('gfx_feat'); assert(/wildObjs/.test(gh) && /wildObjs/.test(gf) && /bumpReset/.test(gh), 'rendu : gfx_feat donne une poignée par objet, gfx_heft le fait glisser et ôte sa bosse');
+});
+await test('Escalade fidèle : prises fixées dans le monde selon la matière, mains et pieds en diagonale, posés sur le vrai modèle 3D (climb_holds, climb_grip, climb_ik)', async () => {
+  const CH = M.climb_holds, THREE = await import('./vendor/three.module.min.js'), G = await import(SRC + 'climb_grip.js'), IK = await import(SRC + 'climb_ik.js');
+  assert(CH.holdOf('tree')[0] > CH.holdOf('wall')[0] && CH.holdOf('tree')[3] === 'bark' && CH.holdOf('roof')[3] === 'tile' && CH.holdOf('???') === CH.HOLD.wall, 'pas et matière des prises selon la paroi (écorce, bois, pierre, tuile)');
+  const a = CH.holdAt('wall', 9, 4, -1, false), b = CH.holdAt('wall', 9, 4, -1, false); assert(a.x === b.x && a.y === b.y && a.x < 0, 'une prise est fixe : même paroi, même place');
+  for (const k of ['wall', 'tree', 'rock', 'roof']) { // montée à 0,35 m/s, la hanche au rythme des tractions
+    const top = 4, L = CH.limbsAt(k, 9, 0.95), lo = [9, 9, 9, 9], hi = [-9, -9, -9, -9]; let h = 0, both = 0, slip = 0, above = 0, n = 0;
+    for (let t = 0; t < 12; t += 1 / 30) {
+      h = Math.min(top - 0.3, h + 0.35 / 30); const hy = CH.pullRhythm(k, h) + 0.95, before = L.m.map((m) => (m.t >= 1 ? [m.x, m.y] : null)), g = CH.stepLimbs(L, hy, top, 1 / 30, true);
+      for (let j = 0; j < 4; j++) { const m = L.m[j]; if (g & (1 << j)) n++; if (before[j] && m.t >= 1 && (m.x !== before[j][0] || m.y !== before[j][1])) slip++; if (m.y > top - 0.04 + 1e-9) above++; }
+      if ((L.m[0].t < 1 && L.m[1].t < 1) || (L.m[2].t < 1 && L.m[3].t < 1)) both++;
+      if (h > 0.6 && h < top - 1.3) for (let j = 0; j < 4; j++) { const r = L.m[j].y - hy; lo[j] = Math.min(lo[j], r); hi[j] = Math.max(hi[j], r); }
+    }
+    assert(slip === 0 && both === 0 && above === 0 && n > 15, `${k} : une main posée reste sur SA prise, jamais deux mains ni deux pieds en l'air ensemble, la main s'arrête à l'arête (${n} prises)`);
+    assert(lo[0] > 0.25 && lo[1] > 0.25 && hi[0] < 1.1 && hi[1] < 1.1 && lo[2] > -1.15 && lo[3] > -1.15 && hi[2] < -0.3 && hi[3] < -0.3, `${k} : mains au-dessus de la hanche, pieds dessous, à portée`);
+  }
+  const D = CH.limbsAt('wall', 9, 3.5), y0 = D.m.reduce((s, m) => s + m.y, 0); let hd = 2.55; for (let t = 0; t < 8; t += 1 / 30) { hd = Math.max(0, hd - 0.3 / 30); CH.stepLimbs(D, hd + 0.95, 4, 1 / 30, false); }
+  assert((y0 - D.m.reduce((s, m) => s + m.y, 0)) / 4 > 1.5, 'en descente, les prises se cherchent en dessous');
+  assert(CH.pullRhythm('wall', 0.05) === 0 && CH.pullRhythm('wall', 0.36) === 0.34 && CH.pullRhythm('wall', 0.6) <= 0.6, 'la hanche marque un temps sur chaque prise, puis se hisse');
+  const scene = new THREE.Scene(), box = (w, h, d, x, y, z) => { const o = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), new THREE.MeshStandardMaterial()); o.position.set(x, y, z); scene.add(o); return o; };
+  box(0.6, 4, 2, 2, 2, 0); box(0.2, 1, 2, 1.2, 0.5, 0).userData.noGrip = true; const ent = box(0.3, 2, 0.3, 0.9, 1, 0); // mur à 1,7 m ; herbe haute devant ; un passant
+  const ctx = { scene, entityMeshes: new Map([[1, ent]]) }, m = new THREE.Object3D(); m.userData = { rig: true, mv: { lift: 0 } };
+  const c = { x0: 0, y0: 0, x: 1, y: 0, h: 0, top: 4, k: 'wall', hold: 1, ph: 'up', dn: 0, wait: 0 }, f = {}; let g = null, off = 0, held = 0;
+  for (let t = 0; t < 14; t += 1 / 30) {
+    c.h = Math.min(c.top, c.h + 0.35 / 30); if (c.h >= c.top) { c.ph = 'top'; c.hold = 0; } m.position.set(0, c.h, 0); g = G.stepGrip({ ctx }, m, c, f, 1 / 30, false);
+    if (c.ph === 'up') for (let j = 0; j < 4; j++) if (g.L.m[j].t >= 1 && g.L.m[j].y < c.top - 0.05) { held++; off = Math.max(off, Math.abs(g.P[j].x - (1.7 - (j > 1 ? G.GRIP.ankle : G.GRIP.wrist) + 0.03))); }
+  }
+  assert(Math.abs(g.S.sw - 1.7) < 0.01 && Math.abs(g.face - (1.7 - G.GRIP.gap)) < 0.01 && Math.abs(g.yaw - Math.PI / 2) < 0.01, 'le corps se tient à un empan de la vraie pierre, face à elle (ni l\'herbe ni le passant ne comptent)');
+  assert(held > 100 && off < 0.02, `chaque prise est sur la face du mur (écart ${off.toFixed(3)} m)`);
+  assert(g.P[0].y > 4 && g.P[1].y > 4 && g.P[0].x > 1.7 && m.userData.grip.w[0] > 0.9 && m.userData.grip.w[1] < 0.1, 'pendu au faîte : les deux mains SUR l\'arête, les pieds lâchent');
+  const root = new THREE.Bone(), U = new THREE.Bone(), K = new THREE.Bone(), E = new THREE.Bone(); root.add(U); U.add(K); K.add(E); U.position.set(0, 1.4, 0); K.position.set(0, -0.3, 0); E.position.set(0, -0.28, 0);
+  const C = { b: { UpperArm_L: U, LowerArm_L: K, Hand_L: E }, q0: {}, q1: {}, on: [] }; for (const k in C.b) { C.q0[k] = new THREE.Quaternion(); C.q1[k] = new THREE.Quaternion(); }
+  const T = new THREE.Vector3(0.25, 1.65, 0.3); root.updateWorldMatrix(true, true); IK.twoBone(C, 0, T, new THREE.Vector3(-1, -1, 0).normalize(), 1); root.updateWorldMatrix(true, true);
+  const e = new THREE.Vector3(), el = new THREE.Vector3(); E.getWorldPosition(e); K.getWorldPosition(el);
+  assert(e.distanceTo(T) < 1e-3 && el.x < 0.1 && el.y < 1.5, 'cinématique inverse : la main sur la prise, le coude en bas et en dehors');
+  const ha = await src('human_anim'), cf = await src('climb_fx'); assert(/climbPre/.test(ha) && /climbPost/.test(ha) && /stepGrip/.test(cf) && /pullRhythm/.test(cf), 'branché : human_anim (crochets), climb_fx (prises et rythme)');
+});
+await test('Tout est opaque : plus de lucarne tramée autour du héros, les toits ne s\'effacent plus (gfx_materials, asset_manifest)', async () => {
+  const gm = await src('gfx_materials'), am = await src('asset_manifest'), fl = await src('gfx_flora');
+  assert(!/discard/.test(gm) && !/uFocus\.xz/.test(gm), 'aucun fragment jeté autour du héros');
+  assert(/const t = 1;/.test(am) && !/inBox \? 0 : 1/.test(am), 'le toit d\'une maison reste plein, même quand on est dessous');
+  assert(/noGrip/.test(fl), 'les herbes et les fleurs ne servent pas de prises');
+});
+await test('Rien ne traverse le décor : carte des obstacles relevée sur les vrais modèles, à hauteur de corps (decor_field)', async () => {
+  const THREE = await import('./vendor/three.module.min.js'), DF = await import(SRC + 'decor_field.js');
+  const scene = new THREE.Scene(), box = (w, h, d, x, y, z) => { const o = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), new THREE.MeshStandardMaterial()); o.position.set(x, y, z); scene.add(o); return o; };
+  box(0.6, 4, 8, 2.3, 2, 0); box(1.2, 0.1, 0.8, -2, 0.8, 0); box(2, 0.2, 2, 0, 0.1, 3); box(2, 0.1, 2, 0, 2.4, -3); // mur (face à x = 2), plateau de table à 0,8 m, marche basse, auvent à 2,4 m
+  box(0.4, 1, 0.4, -4, 0.5, 3).userData.noGrip = true; const ent = box(0.5, 1.8, 0.5, 1, 0.9, 1), ctx = { scene, entityMeshes: new Map([[1, ent]]) }; // herbe haute ; un passant
+  for (const [w, d, x, z] of [[0.1, 2.9, 3.2, 0], [0.1, 2.9, 6, 0], [2.9, 0.1, 4.6, -1.4], [2.9, 0.1, 4.6, 1.4], [0.6, 0.1, -4.5, -4.8], [0.6, 0.1, -4.5, -4.2], [0.1, 0.6, -4.8, -4.5], [0.1, 0.6, -4.2, -4.5]]) box(w, 3, d, x, 1.5, z); // une pièce close de 2,8 m ; un tronc creux de 60 cm
+  const F = DF.buildField(ctx, 0, 0, null), o = {}, at = (x, z) => (DF.fieldAt(F, x, z, o) ? o.d : 9);
+  assert(F.tris > 10 && Math.abs(at(1.5, 0) - 0.46) < 0.07 && o.gx < -0.95 && Math.abs(o.gz) < 0.1, `à 0,5 m du mur : la distance (${at(1.5, 0).toFixed(2)}, jamais plus que la vraie), et le sens pour s'en éloigner`);
+  assert(at(2.2, 0) < -0.15 && o.gx < -0.9 && at(2.3, 0) < -0.25 && at(1.0, 1.0) > 0.5, 'le cœur du mur est plein (la sortie est du côté le plus proche) ; un passant n\'est pas un obstacle');
+  assert(at(-2, 0) < 0 && Math.abs(o.bot - 0.75) < 0.02 && Math.abs(o.top - 0.85) < 0.02, 'la table : pleine entre 0,75 et 0,85 m (une main levée passe au-dessus)');
+  assert(at(0, 3) > 1 && at(0, -3) > 1 && at(-4, 3) > 1 && !DF.fieldAt(F, 40, 0, o), 'la marche basse, l\'auvent et l\'herbe ne comptent pas ; rien hors de la carte');
+  assert(at(4.6, 0) > 1 && at(3.4, 0) > 0 && o.gx > 0.9 && at(-4.5, -4.5) < -0.05, 'une pièce close reste un lieu où l\'on tient (son mur repousse vers le dedans) ; le creux d\'un tronc est plein');
+  const J = DF.fieldJob(ctx, 0, 0, null); let steps = 1; while (!DF.runJob(J, 0)) steps++;
+  assert(steps >= 3 && [[1.5, 0], [2.3, 0], [-2, 0], [-1.2, 0.3]].every(([x, z]) => { const a = at(x, z); return DF.fieldAt(J.F, x, z, o) && Math.abs(o.d - a) < 1e-6; }), 'relevée par petits bouts sur plusieurs images : la même carte');
+});
+await test('Rien ne traverse le décor : le corps fait un pas de côté, la lame s\'arrête au mur, la cape retombe, l\'arme est rangée en grimpant (body_clear, loco, wield, climb_grip)', async () => {
+  const THREE = await import('./vendor/three.module.min.js'), BC = await import(SRC + 'body_clear.js'), { ANIM_HOOKS } = await import(SRC + 'anim_blend.js'), LO = await import(SRC + 'loco.js'), G = await import(SRC + 'climb_grip.js');
+  const scene = new THREE.Scene(), mat = new THREE.MeshStandardMaterial(), box = (w, h, d, x, y, z) => { const o = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), mat); o.position.set(x, y, z); scene.add(o); return o; };
+  const rig = (x, z, yaw = 0) => { // squelette minimal, debout, bras le long du corps
+    const mesh = new THREE.Group(); mesh.position.set(x, 0, z); mesh.rotation.y = yaw; scene.add(mesh); const root = new THREE.Group(), sock = {}; mesh.add(root);
+    const B = (n, par, px, py, pz) => { const b = new THREE.Bone(); b.name = n; b.position.set(px, py, pz); par.add(b); return b; }, hips = B('Hips', root, 0, 0.95, 0), chest = B('Chest', hips, 0, 0.4, 0); B('Head', chest, 0, 0.3, 0);
+    for (const [sd, k] of [['L', 1], ['R', -1]]) sock['Socket_Hand' + sd] = B('Socket_Hand' + sd, B('Hand_' + sd, B('LowerArm_' + sd, B('UpperArm_' + sd, chest, 0.2 * k, 0.12, 0), 0, -0.28, 0.02), 0, -0.26, 0.02), 0, -0.05, 0);
+    mesh.userData.mv = { hd: yaw }; return { mesh, L: { root, sock }, R: { holder: { scale: { x: 1 } }, fu: null, lo: 'idle' }, u: mesh.userData, chest };
+  };
+  const blade = (len) => { const g = new THREE.BoxGeometry(0.04, 0.02, len); g.translate(0, 0, len / 2); return new THREE.Mesh(g, mat); }, tip = (b, len) => b.localToWorld(new THREE.Vector3(0, 0, len)).x;
+  const run = (P, n, move) => { // n images : la carte, les crochets, puis l'écart posé comme le fait loco
+    const ctx = { scene, entityMeshes: new Map(P.map((q, i) => [i + 1, q.mesh])) };
+    for (let i = 0; i < n; i++) { BC.stepClear({ ctx, state: { playerIdx: 0 } }, 1 / 60); for (const q of P) { const mv = q.u.mv; q.mesh.position.x -= mv.cx || 0; q.mesh.position.z -= mv.cz || 0; if (move) move(q); mv.cx = q.u.clr ? q.u.clr[0] : 0; mv.cz = q.u.clr ? q.u.clr[1] : 0; q.mesh.position.x += mv.cx; q.mesh.position.z += mv.cz; scene.updateMatrixWorld(true); ANIM_HOOKS.clearPre(q.R, q.L); ANIM_HOOKS.clearPost(q.R, q.L, q.u, 1 / 60, q.mesh); } }
+    scene.updateMatrixWorld(true); return ctx;
+  };
+  box(0.6, 4, 8, 2.3, 2, 0); // mur épais, face à x = 2
+  const a = rig(1.85, 0); run([a], 120); assert(a.mesh.position.x < 1.74 && a.mesh.position.x > 1.6 && Math.abs(a.u.clr[1]) < 0.01, `debout à 15 cm d'un mur : le corps s'en écarte d'un pas de côté (x ${a.mesh.position.x.toFixed(2)})`);
+  const b = rig(1.3, 3, Math.PI / 2); b.u.spd = 1.4; b.u.mv.hd = Math.PI / 2; run([b], 20, (q) => { q.mesh.position.x += 1.4 / 60; }); assert(Math.hypot(b.u.clr[0], b.u.clr[1]) < 0.01, 'en marche vers le mur : jamais retenu (de côté seulement)');
+  const c = rig(1.2, -3, Math.PI / 2), bl = blade(0.9); c.L.sock.Socket_HandR.add(bl); c.L.root.getObjectByName('UpperArm_R').rotation.x = -1.2; scene.updateMatrixWorld(true);
+  const t0 = tip(bl, 0.9); run([c], 90); assert(t0 > 2.05 && tip(bl, 0.9) < 2 && tip(bl, 0.9) > 1.8 && Math.abs(c.mesh.position.x - 1.2) < 0.01, `lame tenue vers le mur : le bras se replie, la pointe s'arrête devant (${t0.toFixed(2)} -> ${tip(bl, 0.9).toFixed(2)}), le corps ne bouge pas`);
+  ANIM_HOOKS.clearPre(c.R, c.L); scene.updateMatrixWorld(true); assert(Math.abs(tip(bl, 0.9) - t0) < 1e-6, 'la retouche du bras est défaite à l\'image suivante (la pose du clip est intacte)');
+  const d = rig(1.6, 3.2, -Math.PI / 2), gs = blade(1.3); gs.position.set(0, -0.3, -0.16); gs.rotation.set(-1.9, 0, 0); d.chest.add(gs); d.u.carryS = { objs: [gs] }; scene.updateMatrixWorld(true);
+  const far = () => Math.max(tip(gs, 0), tip(gs, 1.3)), g0 = far(); run([d], 150);
+  assert(g0 > 2.1 && far() < 2 && d.u.clr[0] < -0.15 && d.u.capeMax < 0.7, `dos au mur, espadon au dos : le corps avance jusqu'à ce que la lame en sorte (${g0.toFixed(2)} -> ${far().toFixed(2)}), la cape ne se soulève pas plus que la place libre`);
+  box(0.1, 3, 6, -3, 1.5, 0); const e = rig(-2.3, 0, -Math.PI / 2), other = rig(-4.5, 0), b2 = blade(0.9); e.L.sock.Socket_HandR.add(b2); e.L.root.getObjectByName('UpperArm_R').rotation.x = -1.2; scene.updateMatrixWorld(true);
+  const t5 = tip(b2, 0.9); run([e, other], 90); assert(t5 < -3.1 && tip(b2, 0.9) > -2.95, `cloison mince, du monde des deux côtés : la lame passée derrière revient du bon côté (${t5.toFixed(2)} -> ${tip(b2, 0.9).toFixed(2)})`);
+  box(1, 0.6, 1, 0, 0.3, -6); const hm = { bumps: M.bumps.bumpReg() }; M.bumps.bumpAdd(hm.bumps, 'f', 0, -6, 0, 0.6, 0.6, 0.6, 'dome');
+  const r1 = rig(0.6, -6), r2 = rig(0.6, -6); r1.u.gh = hm; run([r1], 90); run([r2], 90); assert(r1.u.clr[0] === 0 && r2.u.clr[0] > 0.15, 'un rocher que la marche enjambe ne repousse pas le corps ; la même caisse, si');
+  const s7 = rig(2.05, 1.5), s8 = rig(1.85, -1.5), s9 = rig(1.3, -1.5, -Math.PI / 2); s7.u.spot = { x: 2.05, z: 1.5 }; s8.u.seat = { x: 1.85 }; s9.R.fu = 'lean_back'; run([s7, s8, s9], 150);
+  assert(s7.mesh.position.x < 1.83 && s7.mesh.position.x > 1.74 && !s8.u.clr[0], `qui vient toucher le mur (sa place tombait dedans) s'arrête contre la vraie surface, plus près qu'un passant (x ${s7.mesh.position.x.toFixed(2)}) ; qui est assis n'est pas déplacé`);
+  assert(s9.mesh.position.x > 1.7 && s9.mesh.position.x < 1.83, `adossé à 70 cm de son mur : il recule jusqu'à lui (x ${s9.mesh.position.x.toFixed(2)})`);
+  const m = new THREE.Object3D(); m.position.set(4, 0, 6); m.rotation.y = 0.7; m.userData.clr = [0.2, -0.1];
+  for (let i = 0; i < 30; i++) LO.stepLocomotion(m, 4, 6, 1 / 60, null);
+  assert(Math.abs(m.position.x - 4.2) < 1e-6 && Math.abs(m.position.z - 5.9) < 1e-6 && Math.abs(m.rotation.y - 0.7) < 1e-6 && m.userData.spd === 0, 'loco : l\'écart est un pas de côté posé par-dessus la route, sans virage ni marche');
+  m.userData.clr = [0, 0]; LO.stepLocomotion(m, 4, 6, 1 / 60, null); assert(Math.abs(m.position.x - 4) < 1e-6 && Math.abs(m.position.z - 6) < 1e-6, 'écart rendu : revenu sur sa case');
+  const W = M.wield, s = createWorldState(7); s.minute = 720; s.tick = 100; const p = spawn(s, { gridX: 10, gridY: 10, bitFlags: FL.PLAYER });
+  s.ext[p] = { perks: [], traits: [], inv: {}, gear: { weapon: 'sword_iron', armor: null }, spells: {}, points: 0 }; W.toggleWield(s, p); assert(W.wieldOf(s, p) === 1, 'lame en main');
+  s.up = { on: { [p]: { ph: 'up', hold: 1 } } }; assert(W.wieldOf(s, p) === 0 && W.wieldWhy(s, p) === 'own', 'en pleine paroi les mains sont sur les prises : l\'arme attend au fourreau');
+  s.up.on[p] = { ph: 'top', hold: 1 }; assert(W.wieldOf(s, p) === 1, 'juché en haut : elle revient en main'); s.up = null;
+  const sc2 = new THREE.Scene(), bx = (w, h, dd, x, y, z) => { const o = new THREE.Mesh(new THREE.BoxGeometry(w, h, dd), mat); o.position.set(x, y, z); sc2.add(o); }; bx(0.6, 5, 2, 2, 2.5, 0); bx(0.3, 0.3, 2, 1.55, 3.85, 0); // mur à 1,7 m, corniche de 30 cm à 3,7 m
+  const cm = new THREE.Object3D(); cm.userData = { rig: true, mv: { lift: 0 } }; const cc = { x0: 0, y0: 0, x: 1, y: 0, h: 0, top: 5, k: 'wall', hold: 1, ph: 'up', dn: 0, wait: 0 }, cf = {}, face = [];
+  for (let t = 0; t < 9; t += 1 / 30) { cc.h = Math.min(3, cc.h + 0.35 / 30); cm.position.set(0, cc.h, 0); const g = G.stepGrip({ ctx: { scene: sc2, entityMeshes: new Map() } }, cm, cc, cf, 1 / 30, false); face.push([cc.h, g.face]); }
+  const low = face.find((f) => f[0] > 1)[1], high = face[face.length - 1][1];
+  assert(Math.abs(low - (1.7 - G.GRIP.gap)) < 0.02 && high < low - 0.2 && high > low - 0.4, `en grimpant, le buste et la tête s'écartent de la corniche avant d'y entrer (${low.toFixed(2)} -> ${high.toFixed(2)} m)`);
+  const ha = await src('human_anim'), im = await src('input_move'); assert(/clearPre/.test(ha) && /clearPost/.test(ha) && /capeMax/.test(ha) && /stepClear\(app, dt\)/.test(im), 'branché : human_anim (crochets, cape), input_move (la carte suit le héros)');
+});
+// <<< tests relief et obstacles
 const ok = results.filter((r) => r[0]).length;
 const lines = results.map((r) => (r[0] ? '✅ ' : '❌ ') + r[1] + (r[2] ? '\n   ' + r[2] : ''));
 globalThis.__RESULTS__ = { ok, total: results.length, lines };

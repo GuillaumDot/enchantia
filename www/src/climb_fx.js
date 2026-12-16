@@ -11,6 +11,9 @@ import { spawnParticles } from './vfx3d.js';
 import { playAt } from './audio.js';
 import { heroName } from './dynasty.js';
 import { CLIMBS } from './clips_climb.js';
+import { pullRhythm } from './climb_holds.js';
+import { stepGrip, dropGrip } from './climb_grip.js';
+import './climb_ik.js'; // mains et pieds sur les prises (ANIM_HOOKS.climbPre / climbPost)
 
 Object.assign(LIB, CLIMBS); // gestes de grimpe et de vol : ajoutés à la bibliothèque avant leur premier emploi
 const CM = MATH_CAPS.CELL_M, FL = MATH_CAPS.FLAGS, N = {};
@@ -24,19 +27,23 @@ export function climbToast(app, msg) {
   t.textContent = msg; t.classList.add('on'); clearTimeout(app.clbT); app.clbT = setTimeout(() => t.classList.remove('on'), 3200);
 }
 
-// Où poser le corps : { ox, oz (m, depuis le centre de la case du pied), lift (m), clip, yaw (ou null : libre) }. Pur.
-export function climbPose(c, out = {}) {
-  const wx = c.x - c.x0, wy = c.y - c.y0, face = FACE[c.k] ?? 1;
+// Où poser le corps : { ox, oz (m, depuis le centre de la case du pied), lift (m), clip, yaw (ou null : libre) }. Pur. face : distance
+// mesurée sur le vrai modèle (climb_grip.js, en pas de case), sinon celle de la sorte de paroi. En montée, la hanche marque un temps
+// sur chaque prise puis se hisse (climb_holds.pullRhythm).
+export function climbPose(c, out = {}, face0 = 0) {
+  const wx = c.x - c.x0, wy = c.y - c.y0, face = face0 > 0 ? face0 : FACE[c.k] ?? 1;
   if (c.ph === 'fly') { out.ox = out.oz = 0; out.lift = c.h; out.clip = CLIMB_CLIP.fly; out.yaw = null; return out; }
   const top = c.ph === 'top', hang = top && !c.hold, near = c.dn ? 1 : Math.max(0, Math.min(1, (c.h - (c.top - 1)) / 1)); // dernier mètre : on bascule sur l'appui
   const d = top && c.hold ? CM : hang || c.wait > 0 ? (c.wait > 0 ? CM : face) : face + (c.hold && c.ph === 'up' ? (CM - face) * near * near : 0);
-  out.ox = wx * d; out.oz = wy * d; out.lift = hang ? Math.max(0, c.top - 0.95) : c.dn ? c.h - c.top : c.h;
+  out.ox = wx * d; out.oz = wy * d; out.lift = hang ? Math.max(0, c.top - 0.95) : c.dn ? c.h - c.top : c.ph === 'up' ? pullRhythm(c.k, c.h) : c.h;
   out.clip = top && c.hold ? CLIMB_CLIP.perch : hang ? CLIMB_CLIP.hang : CLIMB_CLIP.up; out.yaw = Math.atan2(wx, wy);
   return out;
 }
 
-function hold(m, c, f) { // une image pour un corps en l'air
-  const u = m.userData, P = climbPose(c, f.P || (f.P = {}));
+function hold(m, c, f, app, dt, hero) { // une image pour un corps en l'air
+  const u = m.userData, g = u.rig && u.lodNear !== false && c.ph !== 'fly' ? stepGrip(app, m, c, f, dt, hero) : null, wall = !!g && (c.ph === 'up' || c.ph === 'down') && !c.dn;
+  if (!g && u.grip) dropGrip(m, f, dt);
+  const P = climbPose(c, f.P || (f.P = {}), wall && g.face > 0 ? g.face / Math.hypot(c.x - c.x0, c.y - c.y0) : 0); if (wall && g.yaw !== null) P.yaw = g.yaw; // contre la vraie paroi, face à elle
   if (!u.off) u.off = [0, 0];
   if (u.off[0] !== P.ox || u.off[1] !== P.oz) { u.off[0] = P.ox; u.off[1] = P.oz; }
   u.lift = P.lift; u.faceLock = P.yaw !== null; if (P.yaw !== null && u.mv) u.mv.yaw = P.yaw;
@@ -46,8 +53,9 @@ function hold(m, c, f) { // une image pour un corps en l'air
   f.pitch = u.beast && c.ph !== 'fly' ? -1.15 : 0;
 }
 
-function free(m, f) { // retour au sol : on rend au corps ce qu'on lui a pris
+function free(m, f, F) { // retour au sol : on rend au corps ce qu'on lui a pris
   const u = m.userData; u.off = null; u.lift = 0; u.faceLock = false; u.auto = f.auto; u.vmax = f.vmax; if (f.tick) u.tick = f.tick;
+  if (u.grip) F.rel.set(m, f); // les membres lâchent les prises en douceur
   if (u.rig && u.rig.flow && f.clip) playAction(m, 'idle');
 }
 
@@ -77,9 +85,9 @@ function events(app, s, M) { // ce que le cœur a émis depuis la dernière imag
 }
 
 // Chaque image (appelé par ui_climb.stepClimbUi) : porte les corps en l'air, rend ceux qui sont redescendus, joue les événements.
-export function stepClimbFx(app) {
+export function stepClimbFx(app, dt = 1 / 60) {
   const ctx = app.ctx, s = app.state; if (!ctx || !s || !s.up || !ctx.entityMeshes) return 0;
-  const M = ctx.entityMeshes, F = app.climbFx || (app.climbFx = { on: new Map(), fr: 0 }), on = s.up.on; F.fr++;
+  const M = ctx.entityMeshes, F = app.climbFx || (app.climbFx = { on: new Map(), rel: new Map(), fr: 0 }), on = s.up.on; F.fr++;
   for (const key in on) {
     const m = M.get(+key + 1); if (!m) continue;
     let f = F.on.get(m);
@@ -87,9 +95,10 @@ export function stepClimbFx(app) {
       const u = m.userData; f = { auto: u.auto, vmax: u.vmax, clip: '', tick: null, pitch: 0, fr: 0 }; F.on.set(m, f); u.auto = false;
       if (u.beast && u.tick) { f.tick = u.tick; u.tick = (dt, mm) => { f.tick(dt, mm); if (f.pitch) mm.rotation.x = f.pitch; }; } // après loco : la bête dressée contre le tronc
     }
-    f.fr = F.fr; hold(m, on[key], f);
+    f.fr = F.fr; hold(m, on[key], f, app, dt, +key === s.playerIdx);
   }
-  for (const [m, f] of F.on) if (f.fr !== F.fr) { free(m, f); F.on.delete(m); }
+  for (const [m, f] of F.on) if (f.fr !== F.fr) { free(m, f, F); F.on.delete(m); }
+  for (const [m, f] of F.rel) if (F.on.has(m) || dropGrip(m, f, dt)) F.rel.delete(m);
   events(app, s, M);
   return F.on.size;
 }
