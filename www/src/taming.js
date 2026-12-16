@@ -16,12 +16,12 @@ export const TAME = Object.freeze({
   wolf: { fr: 'Loup', food: ['meat'], need: [2, 3, 5], lvl: [1, 10, 40], calm: 600, trick: 'track', order: 'Cherche !' },
   boar: { fr: 'Sanglier', food: ['mushroom', 'berries', 'turnip'], need: [3, 4, 6], lvl: [5, 20, 45], calm: 400, trick: 'dig', order: 'Fouille !' },
   bear: { fr: 'Ours', food: ['honey', 'fish', 'meat'], need: [4, 6, 8], lvl: [25, 40, 60], calm: 300, trick: 'roar', order: 'Gronde !' },
-  stag: { fr: 'Cerf', food: ['berries', 'wheat', 'herb'], need: [3, 4, 6], lvl: [10, 25, 45], calm: 500, trick: 'watch', order: 'Guette !', crouch: true },
+  stag: { fr: 'Cerf', food: ['berries', 'wheat', 'herb', 'hay'], need: [3, 4, 6], lvl: [10, 25, 45], calm: 500, trick: 'watch', order: 'Guette !', crouch: true },
   wyrm: { fr: 'Wyrm', food: ['heart', 'meat'], need: [9, 9, 9], lvl: [75, 75, 75], calm: 200, trick: 'roar', order: 'Rugis !' }
 });
 export const STAGE_FR = Object.freeze(['Sauvage', 'Apprivoisée', 'Dressée', 'Apex']);
 export const BOND = Object.freeze({ feed: 8, snack: 2, pet: 3, kill: 6, hunt: 3, drill: 35, apex: 100, grow: 1.4 });
-const FOOD_FR = { meat: 'viande', mushroom: 'champignons', berries: 'baies', turnip: 'navet', honey: 'miel', fish: 'poisson', wheat: 'blé', herb: 'herbes', heart: 'cœur' };
+const FOOD_FR = { meat: 'viande', mushroom: 'champignons', berries: 'baies', turnip: 'navet', honey: 'miel', fish: 'poisson', wheat: 'blé', herb: 'herbes', heart: 'cœur', hay: 'foin' };
 const PET = ['Croc', 'Brume', 'Cendre', 'Givre', 'Suie', 'Orage'], DIRS = ['à l\'est', 'au sud-est', 'au sud', 'au sud-ouest', 'à l\'ouest', 'au nord-ouest', 'au nord', 'au nord-est'];
 const ext = (s, i) => s.ext[i] || (s.ext[i] = { perks: [], traits: [], inv: {}, gear: { weapon: 'fists', armor: null }, spells: {}, points: 0 });
 const cheb = (a, b) => Math.max(Math.abs(a.gridX - b.gridX), Math.abs(a.gridY - b.gridY));

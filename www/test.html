@@ -313,11 +313,12 @@ Object.assign(EXPORTS, {
   uprising: 'RISING pretenderOf ralliedTowns stepUprisingDay' });
 // <<< révolte
 // >>> nature : listes ajoutées à part, pour ne pas heurter les lignes partagées (tools/addmod.mjs)
-CORE.push('wild', 'tool_hand'); ALL.push('wild', 'tool_hand', 'gfx_flora_wild');
+CORE.push('wild', 'tool_hand', 'fodder'); ALL.push('wild', 'tool_hand', 'gfx_flora_wild', 'fodder');
 Object.assign(EXPORTS, {
   wild: 'WILD WILD_FR placeOf wildStatic wildCell wildAt installWild stepWildDay',
   tool_hand: 'TOOLS toolInHand toolOwned gripTool stowTool',
-  gfx_flora_wild: 'GRASS_H saplingOf wildFlora roadWeeds naturalFlora waterFlora' });
+  gfx_flora_wild: 'GRASS_H saplingOf wildFlora roadWeeds naturalFlora waterFlora',
+  fodder: 'RATION FODDER barnOf hayOf hayShort stepFodderDay deliverHay' });
 // <<< nature
 const assert = (c, m) => { if (!c) throw new Error(m || 'assertion'); };
 async function test(name, fn) { try { await fn(); results.push([true, name]); } catch (e) { results.push([false, name, e && (e.stack || e.message) || String(e)]); } }
@@ -4116,6 +4117,28 @@ await test('Outil en main : couper, faucher, casser, dépecer seulement l\'outil
   assert(!E.useEnv(s, p, { kind: 'env', sub: 'grass', x: gx, y: gy, menu: [{ k: 'mow' }] }).ok || s.grid.wild, 'plus rien à faucher');
   s.day += 4; E.useEnv.regrow(s); assert(((M.grid.getCell(s.grid, gx, gy) >> 17) & 7) === st0 && !s.cut[gx + ',' + gy] && ((M.grid.getCell(s.grid, gx, gy) >> 10) & 3) === ((v0 >> 10) & 3), 'l\'herbe repousse au même stade');
   const k = M.mind_will.capOf(s, w); assert(k.tools.chop && !k.tools.mine, 'capacités : la hache d\'arme compte, pas de pioche');
+});
+await test('Foin : fauché l\'été par les fermiers du bourg, mangé l\'hiver par vaches, chevaux, chèvres et moutons ; grange vide = bêtes qui maigrissent', async () => {
+  const F = M.fodder, Bt = await import(SRC + 'interact_beast.js'), H = await import(SRC + 'herd.js'), Nd = await import(SRC + 'needs.js');
+  const s = createWorldState(7); M.collide.installCollide(s, M.grid.getCell); M.town_life.populateTowns(s); H.populateHerds(s);
+  const cows = []; for (let i = 0; i < s.npcCount; i++) { const e = s.ext[i]; if (e && e.kind === 'cow' && e.farm !== undefined) cows.push(i); }
+  assert(cows.length >= 2 && F.barnOf(s, s.ext[cows[0]]) === s.ext[cows[0]].farm && F.barnOf(s, { kind: 'wolf' }) === -1, 'vaches rattachées à leur ferme');
+  const id = s.ext[cows[0]].farm; s.season = 0; let made = 0;
+  for (let d = 0; d < 20; d++) made += F.stepFodderDay(s).made;
+  const full = F.hayOf(s, id); assert(made > 0 && full > 0, 'fenaison : ' + full + ' bottes');
+  assert(F.stepFodderDay(s).made === 0 || F.hayOf(s, id) === full, 'réserve plafonnée à un hiver et demi');
+  s.season = 1; F.stepFodderDay(s); assert(F.hayOf(s, id) < full && !F.hayShort(s, id), 'l\'hiver, la grange se vide');
+  s.events.length = 0; for (let d = 0; d < 30 && !F.hayShort(s, id); d++) F.stepFodderDay(s);
+  assert(F.hayShort(s, id) && s.events.some((e) => e.t === 'hay_short' && e.town === id), 'grange vide, le bourg le sait');
+  const c = cows[0]; setNpc(s, c, { hunger: 50 }); s.minute = 10 * 60; Nd.stepNeeds(s); const h1 = getNpc(s, c).hunger;
+  assert(h1 > 50, 'sans foin, la vache a faim l\'hiver : ' + h1);
+  const p = spawn(s, { gridX: getNpc(s, c).gridX + 1, gridY: getNpc(s, c).gridY, bitFlags: FL.PLAYER, level: 3 }); s.playerIdx = p;
+  s.ext[p] = { perks: [], traits: [], inv: { hay: 4 }, gear: { weapon: 'fists', armor: null }, spells: {}, points: 0 };
+  const it = Bt.findBeastAction(s, getNpc(s, p)); assert(it && it.menu.some((o) => o.k === 'hay') && it.menu.some((o) => o.k === 'barn'), 'foin au sac : donner ou déposer');
+  const b = it.idx, r = Bt.useBeast(s, p, it, 'hay'); assert(r.ok && getNpc(s, b).hunger === 0 && s.ext[p].inv.hay === 3, 'la bête mange');
+  const r2 = Bt.useBeast(s, p, it, 'barn'), bid = F.barnOf(s, s.ext[b]); assert(r2.ok && F.hayOf(s, bid) >= 3 && !F.hayShort(s, bid) && !s.ext[p].inv.hay, 'déposé à la grange : ' + r2.text);
+  setNpc(s, c, { hunger: 50 }); if (bid === id) { Nd.stepNeeds(s); assert(getNpc(s, c).hunger <= 50, 'grange pleine : la vache tient'); }
+  assert(JSON.parse(JSON.stringify(s.w.fd))[bid] === F.hayOf(s, bid), 'stock sauvegardable');
 });
 // <<< tests nature
 const ok = results.filter((r) => r[0]).length;
