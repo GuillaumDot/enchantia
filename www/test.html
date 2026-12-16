@@ -91,7 +91,7 @@ const EXPORTS = {
   threat: 'SIGHT THREAT ST isThreat detectionRadius threatReach threatOf stepThreats pickAttackTarget firstStrike', threat_fx: 'feedThreatFx stepThreatFx', ui_attack: 'doAttack quickItem cycleQuick doUse initAttackUi stepAttackUi',
   town_solid: 'townSolid', collide: 'solidAt occupantAt blockedAt installCollide swapAfterStep nudge pathTo', crowd: 'canYield sideStep swapPlaces makeWay detour politeStep',
   herd: 'HERD_KINDS beastKind beastName isBoss populateHerds', beast_still: 'patchSegWave stillDriver', rig_child: 'HIPS_K childKey ageScale childClips shrinkProcedural mountInfant', gfx_build: 'BUILT stepBuild', vfx_weather: 'stepWeatherFx spawnSparks',
-  ui_status: 'uiUrl PIN_ICONS DRUNK factionIcon repIcon statusIcons renderStatusRow renderQuestLog uiImage', quest_fx: 'questMarks stepQuestFx', audio_loc: 'locSources locGain stepLocAmbience', audio_weather: 'windGain stepWeatherAudio playThunder', audio_fx: 'TRAP_VARIANT voiceKey setMusicMode feedAudioFx wireAudioFx',
+  ui_status: 'uiUrl PIN_ICONS DRUNK factionIcon repIcon statusIcons renderStatusRow renderQuestLog uiImage', quest_fx: 'questMarks stepQuestFx', audio_loc: 'locSources locGain stepLocAmbience', audio_weather: 'windGain stepWeatherAudio playThunder', audio_fx: 'TRAP_VARIANT voiceKey feedAudioFx wireAudioFx',
   quest_data: 'QUEST_KINDS CHAINS JOBS targetName placeOf townNear stepDef rewardText goalText offerText endText questInfo',
   quests: 'MAX_QUESTS questLog questOf questHave questReady questCard questOffer acceptQuest turnInQuest abandonQuest trackQuest stepQuests questState', ui_quests: 'renderQuestJournal updateQuestTracker',
   beast_mood: 'TEMPER MOOD fireNear packSize beastTemper isPredator isPrey', eco_hunt: 'HUNT strike stepEcoHunt', needs: 'NEEDS moodOf stepNeeds', npc_react: 'REACT reactOf isFighter stepReactions', relations: 'SIDE REL inParty isFeud sideOf foes joins muster draft aggress provoke noteAttack stillFighting', fight_ai: 'FIGHT fightPlan approach',
@@ -155,6 +155,18 @@ ALL.push('gfx_cloth', 'gfx_surface'); Object.assign(EXPORTS, { gfx_cloth: 'REGIO
     anim_live: 'playGesture feedAnimFx stepAnimLive',
     cart_rig: 'cartKey swapCart stepCart' }); }
 // <<< animations
+// >>> sons et musique : listes ajoutées à part, pour ne pas heurter les lignes partagées (tools/addmod.mjs)
+CORE.push('music_threat', 'music_score', 'audio_env', 'voice_mimic'); ALL.push('music_threat', 'music_score', 'audio_env', 'voice_mimic', 'music_inst', 'music_combat', 'audio_space', 'audio_voice');
+Object.assign(EXPORTS, {
+  music_threat: 'TIERS powerOf encounterThreat tierOf nextTier heatOf',
+  music_score: 'SCORES chordOf stepNotes',
+  audio_env: 'ENVS envAt occlusion windCarry SPACES',
+  voice_mimic: 'VOWELS LEVELS MIMICS mimicFor babbleOf voiceFrom voiceOf EMOTE',
+  music_inst: 'INST STINGS',
+  music_combat: 'MUS startCombatMusic stopCombatMusic stepCombatMusic',
+  audio_space: 'SP buildIR installReverb setSpaceEnv spatialIn moveSpatial stepSpace',
+  audio_voice: 'speak say' });
+// <<< sons et musique
 const assert = (c, m) => { if (!c) throw new Error(m || 'assertion'); };
 async function test(name, fn) { try { await fn(); results.push([true, name]); } catch (e) { results.push([false, name, e && (e.stack || e.message) || String(e)]); } }
 const src = (m) => (globalThis.__readSrc ? globalThis.__readSrc(m) : fetch(SRC + m + '.js').then((r) => r.text()));

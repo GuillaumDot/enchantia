@@ -1,0 +1,57 @@
+#!/usr/bin/env node
+// tools/pw/audio.mjs — Écouter sans oreille : rend hors ligne (OfflineAudioContext, Chromium) les sons synthétisés du jeu et donne
+// crête / RMS / durée, ou écrit un .wav à écouter ailleurs. Aucune dépendance au jeu lancé : la page importe les modules de www/src.
+//   node tools/pw/audio.mjs --synth [regex]                 chaque recette SYNTH (audio_synth.js) : crête, RMS ; signale silence et saturation
+//   node tools/pw/audio.mjs --music 0,2,4 [--bars 8] [--heat 0.6] [--wav /tmp/m.wav]   morceaux de combat (music_score + music_inst)
+//   node tools/pw/audio.mjs --voice [regex] [--wav x.wav]  mimiques des PNJ (voice_mimic + audio_voice), plusieurs timbres
+//   node tools/pw/audio.mjs --ir                            réponses impulsionnelles des lieux (audio_space.buildIR) : longueur, temps de calcul
+// Repères : crête 0,1-0,9 (au-delà de 1 : saturation, sous 0,02 : inaudible) ; RMS d'un morceau de musique 0,05-0,25.
+import fs from 'fs';
+import { launch, serve } from './lib.mjs';
+
+const argv = process.argv.slice(2), opt = (k, d = null) => { const i = argv.indexOf(k); return i < 0 ? d : argv[i + 1] && !argv[i + 1].startsWith('--') ? argv[i + 1] : true; };
+const MODE = argv.find((a) => ['--synth', '--music', '--voice', '--ir'].includes(a)) || '--synth', ARG = opt(MODE), WAV = opt('--wav');
+const PAGE = `<!doctype html><meta charset="utf-8"><script type="module">
+const S = '/src/', st = (d) => { let p = 0, q = 0; for (let c = 0; c < d.numberOfChannels; c++) { const x = d.getChannelData(c); for (let i = 0; i < x.length; i++) { const v = Math.abs(x[i]); if (v > p) p = v; q += x[i] * x[i]; } } return { peak: +p.toFixed(3), rms: +Math.sqrt(q / (d.length * d.numberOfChannels)).toFixed(4), dur: +d.duration.toFixed(2) }; };
+const noiseOf = (c) => { const b = c.createBuffer(1, c.sampleRate, c.sampleRate), d = b.getChannelData(0); for (let i = 0, h = 0x9e3779b9; i < d.length; i++) { h = Math.imul(h ^ (h >>> 15), 2246822519); d[i] = ((h >>> 0) / 4294967296) * 2 - 1; } return b; };
+const wav = (d) => { const n = d.length, ch = d.numberOfChannels, buf = new DataView(new ArrayBuffer(44 + n * ch * 2)), w = (o, s) => { for (let i = 0; i < s.length; i++) buf.setUint8(o + i, s.charCodeAt(i)); };
+  w(0, 'RIFF'); buf.setUint32(4, 36 + n * ch * 2, true); w(8, 'WAVEfmt '); buf.setUint32(16, 16, true); buf.setUint16(20, 1, true); buf.setUint16(22, ch, true); buf.setUint32(24, d.sampleRate, true); buf.setUint32(28, d.sampleRate * ch * 2, true); buf.setUint16(32, ch * 2, true); buf.setUint16(34, 16, true); w(36, 'data'); buf.setUint32(40, n * ch * 2, true);
+  for (let i = 0; i < n; i++) for (let c = 0; c < ch; c++) buf.setInt16(44 + (i * ch + c) * 2, Math.max(-1, Math.min(1, d.getChannelData(c)[i])) * 32767, true);
+  let s = ''; const u = new Uint8Array(buf.buffer); for (let i = 0; i < u.length; i += 0x8000) s += String.fromCharCode.apply(null, u.subarray(i, i + 0x8000)); return btoa(s); };
+window.run = async (mode, arg) => {
+  const out = [];
+  if (mode === '--synth') { const { SYNTH, playSynth } = await import(S + 'audio_synth.js'); const re = new RegExp(arg === true || !arg ? '.' : arg);
+    for (const k of Object.keys(SYNTH).filter((k) => re.test(k))) { const c = new OfflineAudioContext(2, 44100 * 7, 44100), A = { ctx: c, noise: noiseOf(c) }; const g = c.createGain(); g.connect(c.destination); playSynth(A, k, g, 1); out.push({ k, ...st(await c.startRendering()) }); } }
+  if (mode === '--music') { const { SCORES, stepNotes } = await import(S + 'music_score.js'), { INST } = await import(S + 'music_inst.js'), { buildIR } = await import(S + 'audio_space.js');
+    for (const tier of String(arg === true ? '0,1,2,3,4' : arg).split(',').map(Number)) {
+      const bars = +(window.BARS || 4), heat = +(window.HEAT || 0.6), sp = stepNotes.secPerStep(tier), c = new OfflineAudioContext(2, Math.ceil(44100 * (bars * 16 * sp + 3)), 44100), M = { ctx: c, noise: noiseOf(c) };
+      const g = c.createGain(), comp = c.createDynamicsCompressor(), cv = c.createConvolver(), wet = c.createGain(); g.gain.value = 0.35; comp.threshold.value = -16; comp.ratio.value = 3; g.connect(comp); comp.connect(c.destination);
+      cv.buffer = buildIR(c, { rt: 1.6, pre: 14, er: [[21, 0.3], [43, 0.2]], damp: 4200 }); wet.gain.value = 0.22; g.connect(wet); wet.connect(cv); cv.connect(c.destination);
+      const ev = []; let n = 0; for (let b = 0; b < bars; b++) for (let s = 0; s < 16; s++) { stepNotes(tier, b, s, heat, ev); for (const e of ev) { INST[e[0]](M, g, 0.05 + (b * 16 + s + (e[4] || 0)) * sp, e[1], e[2], Math.max(0.05, e[3] * sp)); n++; } }
+      const d = await c.startRendering(); out.push({ k: SCORES[tier].key, notes: n, ...st(d), wav: window.WAV ? wav(d) : '' }); } }
+  if (mode === '--voice') { const V = await import(S + 'voice_mimic.js'), AV = await import(S + 'audio_voice.js'), re = new RegExp(arg === true || !arg ? '.' : arg);
+    const who = [{ sex: 0, age: 3, str: 0.8 }, { sex: 1, age: 3 }, { sex: 0, age: 1 }, { sex: 1, age: 6, cha: 0.9 }];
+    for (const k of Object.keys(V.MIMICS).filter((k) => re.test(k))) for (const w of who) { const c = new OfflineAudioContext(2, 44100 * 3, 44100), A = { ctx: c, noise: noiseOf(c) }, g = c.createGain(); g.connect(c.destination);
+      const vo = V.voiceFrom(w.sex, w.age, w.str || 0.5, w.cha || 0.5, 7), d0 = AV.speak(A, g, vo, V.MIMICS[k], { emo: '' }); const d = await c.startRendering(); out.push({ k: k + '/' + (w.sex ? 'f' : 'm') + w.age, len: +d0.toFixed(2), ...st(d), wav: window.WAV ? wav(d) : '' }); } }
+  if (mode === '--ir') { const { buildIR } = await import(S + 'audio_space.js'), { SPACES } = await import(S + 'audio_env.js'), c = new OfflineAudioContext(2, 44100, 44100);
+    for (const k of Object.keys(SPACES)) { const t = performance.now(), b = buildIR(c, SPACES[k]); out.push({ k, dur: +b.duration.toFixed(2), ms: +(performance.now() - t).toFixed(1), ...st(b) }); } }
+  return out;
+};
+window.ready = true;
+</script>`;
+
+const { page, close, errors } = await launch({ w: 400, h: 300 });
+await serve(page, undefined, (p) => (p === '/__audio.html' ? { body: PAGE } : null));
+await page.goto('http://g/__audio.html'); await page.waitForFunction(() => window.ready === true, null, { timeout: 20000 });
+await page.evaluate(([b, h, w]) => { window.BARS = b; window.HEAT = h; window.WAV = w; }, [opt('--bars', 4), opt('--heat', 0.6), !!WAV]);
+const rows = await page.evaluate(([m, a]) => window.run(m, a), [MODE, ARG]).catch((e) => { console.error(String(e)); return []; });
+let bad = 0;
+for (const r of rows) {
+  const flag = MODE === '--ir' ? '' : r.peak > 1 ? '  SATURE' : r.peak < 0.02 && MODE !== '--ir' ? '  MUET' : '';
+  if (flag) bad++;
+  console.log(`${r.k.padEnd(28)} crête ${String(r.peak).padEnd(6)} RMS ${String(r.rms).padEnd(7)} ${r.dur ?? ''} s${r.notes ? ` · ${r.notes} notes` : ''}${r.ms !== undefined ? ` · ${r.ms} ms` : ''}${r.len !== undefined ? ` · ${r.len} s` : ''}${flag}`);
+}
+if (WAV && rows.length) { rows.filter((r) => r.wav).forEach((r, i, all) => { const f = all.length > 1 ? String(WAV).replace(/\.wav$/, `_${r.k.replace(/\W+/g, '_')}.wav`) : WAV; fs.writeFileSync(f, Buffer.from(r.wav, 'base64')); console.log('écrit', f); }); }
+if (errors.length) console.error(errors.join('\n'));
+await close();
+process.exit(bad || errors.length ? 1 : 0);
