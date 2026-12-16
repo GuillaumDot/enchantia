@@ -11,7 +11,7 @@ import { inspectSecretSite, updateFieldGuide } from './explore.js';
 import { itemInfo } from './inventory.js';
 import { campMenu, campAct, CAMP_OPTS } from './camp.js';
 import { marksOf, washMarks } from './wounds.js';
-import { practice, XP, yieldBonus } from './practice.js'; import { TOOLS, toolInHand, toolOwned, gripTool } from './tool_hand.js'; import { wildCell } from './wild.js'; import { D } from './disciplines.js'; import { featMeal } from './feats.js';
+import { practice, XP, yieldBonus } from './practice.js'; import { TOOLS, toolInHand, toolOwned, gripTool } from './tool_hand.js'; import { wildCell } from './wild.js'; import { floraSeason } from './pasture.js'; import { smallAt } from './small_life.js'; import { D } from './disciplines.js'; import { featMeal } from './feats.js';
 
 const N = {}, OCC = 1 << 20;
 const FR = { berries: 'baies', herb: 'herbes médicinales', mushroom: 'champignons', reed: 'roseaux', honey: 'miel', resin: 'résine', plank: 'planches',
@@ -47,7 +47,7 @@ function regrowAll(s) {
   for (const k in cut) {
     const [kind, v0, d] = cut[k]; if (!d || d > s.day) continue;
     const i = k.indexOf(','), x = +k.slice(0, i), y = +k.slice(i + 1);
-    if (kind === 'tree' && occupantAt(s, x, y) >= 0) continue;
+    if ((v0 & OCC) && occupantAt(s, x, y) >= 0) continue; // arbre qui revient (coupe, chablis, semis de forest_life.js) : jamais sous les pieds de quelqu'un
     const m = mask(kind); setCell(s.grid, x, y, ((getCell(s.grid, x, y) & ~m) | (v0 & m)) >>> 0);
     delete cut[k]; n++;
   }
@@ -144,7 +144,8 @@ function act(s, idx, it, o, tool, e, n) {
     return { ok: true, text: gain({ hay: q }) + ' — l\'herbe est fauchée', clip: 'loot_chest', loot: { hay: q } };
   }
   if (o === 'gather') {
-    const b = sampleBiome(s.seed, it.x, it.y).b | 0, h = hash2D(it.x, it.y, s.seed ^ s.day), [k, q0, herb] = GATHER[b % GATHER.length][h & 1], q = q0 + yieldBonus(s, idx);
+    const b = sampleBiome(s.seed, it.x, it.y).b | 0, h = hash2D(it.x, it.y, s.seed ^ s.day), [k0, q0, herb] = GATHER[b % GATHER.length][h & 1], fs = floraSeason(s);
+    const k = k0 === 'berries' && (fs === 0 || fs === 3) ? 'herb' : k0, q = q0 + yieldBonus(s, idx) + (k === 'berries' && smallAt(s, it.x, it.y).bee >= 0.5 ? 1 : 0) + (fs === 2 && (k === 'berries' || k === 'mushroom') ? 1 : 0); // baies d'été et d'automne, fleurs butinées
     add(e, k, q); add(e, herb, 1); fell(s, it.x, it.y, 'bush'); // l'herbe de l'herbier est enfin cueillie pour de bon (alchimie)
     const g = updateFieldGuide(s, 'herb', herb), extra = g.isNew ? ` — Herbier : ${HERB_FR[herb]} !` : `, 1 ${HERB_FR[herb].toLowerCase()}`;
     return { ok: true, text: gain({ [k]: q }) + extra, clip: 'loot_chest', loot: { [k]: q, [herb]: 1 } };

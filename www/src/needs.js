@@ -10,7 +10,7 @@ import { isPredator } from './beast_mood.js';
 import { townMeal, townPay } from './economy.js';
 import { recOf } from './causes.js';
 import { wagePay, potOf } from './livelihood.js';
-import { barnOf, hayShort } from './fodder.js';
+import { barnOf, hayShort } from './fodder.js'; import { graze } from './pasture.js';
 
 const FL = MATH_CAPS.FLAGS, N = {}, K = {};
 export const NEEDS = Object.freeze({ human: 5, grazer: 5, hunter: 4, meal: 70, graze: 9, wage: 2, hungry: 150, starving: 215, cap: 230 }); // cap : on maigrit, on ne meurt pas de faim hors-champ
@@ -57,7 +57,7 @@ function beast(s, i, n, e, hour, winter) {
     setNpc(s, i, { hunger: Math.min(NEEDS.cap, h) });
     return;
   }
-  const barn = barnOf(s, e), fed = barn >= 0 && !hayShort(s, barn), eat = asleep ? 0 : winter && !fed ? 3 : NEEDS.graze; // l'hiver, l'herbe est sous la neige : foin de la grange (fodder.js), sinon on maigrit
+  const barn = barnOf(s, e), fed = barn >= 0 && !hayShort(s, barn), food = asleep ? 1 : graze(s, n, e, winter), eat = asleep ? 0 : winter && !fed ? 3 : winter ? NEEDS.graze : Math.round(NEEDS.graze * food); // pré trop brouté : moins à manger (pasture.js) // l'hiver, l'herbe est sous la neige : foin de la grange (fodder.js), sinon on maigrit
   setNpc(s, i, { hunger: Math.max(0, Math.min(!fed && e.grp !== undefined && recOf(s, e.grp) ? 250 : NEEDS.cap, n.hunger + (asleep ? 0 : NEEDS.grazer) - eat)) }); // une harde sauvage peut mourir de l'hiver
 }
 

@@ -313,12 +313,18 @@ Object.assign(EXPORTS, {
   uprising: 'RISING pretenderOf ralliedTowns stepUprisingDay' });
 // <<< révolte
 // >>> nature : listes ajoutées à part, pour ne pas heurter les lignes partagées (tools/addmod.mjs)
-CORE.push('wild', 'tool_hand', 'fodder'); ALL.push('wild', 'tool_hand', 'gfx_flora_wild', 'fodder');
+CORE.push('wild', 'tool_hand', 'fodder', 'pasture', 'forest_life', 'fish_stock', 'small_life'); ALL.push('wild', 'tool_hand', 'gfx_flora_wild', 'fodder', 'pasture', 'forest_life', 'fish_stock', 'small_life', 'gfx_flora_life', 'gfx_small');
 Object.assign(EXPORTS, {
   wild: 'WILD WILD_FR placeOf wildStatic wildCell wildAt installWild stepWildDay',
   tool_hand: 'TOOLS toolInHand toolOwned gripTool stowTool',
   gfx_flora_wild: 'GRASS_H saplingOf wildFlora roadWeeds naturalFlora waterFlora',
-  fodder: 'RATION FODDER barnOf hayOf hayShort stepFodderDay deliverHay' });
+  fodder: 'RATION FODDER barnOf hayOf hayShort stepFodderDay deliverHay',
+  pasture: 'PASTURE SEASON_FR floraSeason pastureAt graze stepPastureDay installPasture',
+  forest_life: 'FOREST stepForestDay',
+  fish_stock: 'FISH fishCap fishAt fishOdds takeFish stepFishDay',
+  small_life: 'SMALL smallAt birdsAt huntSmall stepSmallDay',
+  gfx_flora_life: 'FLOWER_K natureCut grassLife seasonLeaf seasonGrass springGrass',
+  gfx_small: 'SMALL_GFX stepSmallGfx' });
 // <<< nature
 const assert = (c, m) => { if (!c) throw new Error(m || 'assertion'); };
 async function test(name, fn) { try { await fn(); results.push([true, name]); } catch (e) { results.push([false, name, e && (e.stack || e.message) || String(e)]); } }
@@ -4139,6 +4145,57 @@ await test('Foin : fauché l\'été par les fermiers du bourg, mangé l\'hiver p
   const r2 = Bt.useBeast(s, p, it, 'barn'), bid = F.barnOf(s, s.ext[b]); assert(r2.ok && F.hayOf(s, bid) >= 3 && !F.hayShort(s, bid) && !s.ext[p].inv.hay, 'déposé à la grange : ' + r2.text);
   setNpc(s, c, { hunger: 50 }); if (bid === id) { Nd.stepNeeds(s); assert(getNpc(s, c).hunger <= 50, 'grange pleine : la vache tient'); }
   assert(JSON.parse(JSON.stringify(s.w.fd))[bid] === F.hayOf(s, bid), 'stock sauvegardable');
+});
+await test('Symbiose : les bêtes broutent et fument le pré, le sanglier fouille, les cadavres engraissent, saisons de la flore', async () => {
+  const P = M.pasture, s = createWorldState(7); s.day = 8; M.collide.installCollide(s, M.grid.getCell); P.installPasture(s);
+  let f = 1; for (let h = 0; h < 200; h++) f = P.graze(s, { gridX: 40, gridY: 40, beastVar: 2 }, { kind: 'cow' }, false);
+  const a = P.pastureAt(s, 40, 40); assert(a.g >= 59 && a.f > 20 && f < 0.8 && f >= P.PASTURE.MIN, 'pré ras : ' + JSON.stringify(a) + ', nourrit ' + f.toFixed(2));
+  assert(P.pastureAt(s, 41, 46).g === a.g && P.pastureAt(s, 48, 40).g === 0, 'maille de 8 cases');
+  const w0 = P.graze(s, { gridX: 40, gridY: 40, beastVar: 2 }, { kind: 'cow' }, true); assert(P.pastureAt(s, 40, 40).g === a.g && w0 <= f && w0 >= P.PASTURE.MIN, 'l\'hiver, l\'herbe dort');
+  P.graze(s, { gridX: 40, gridY: 40, beastVar: 1 }, null, false); assert(P.pastureAt(s, 40, 40).r === P.PASTURE.ROOT, 'le sanglier fouille');
+  const d = spawn(s, { gridX: 80, gridY: 80 }); setNpc(s, d, { bitFlags: FL.DEAD | FL.BEAST }); // spawn ajoute ALIVE
+  const g0 = P.pastureAt(s, 40, 40).g; P.stepPastureDay(s); assert(P.pastureAt(s, 40, 40).g <= g0 - P.PASTURE.GROW - 1, 'fumé, il repousse plus vite');
+  assert(P.pastureAt(s, 80, 80).f > 0 && s.grid.pa === s.w.pa, 'la charogne engraisse sa maille');
+  for (let i = 0; i < 30; i++) P.stepPastureDay(s); assert(!P.pastureAt(s, 40, 40).g, 'repoussé');
+  const fs = (d) => { s.day = d; return P.floraSeason(s); }; assert(fs(1) === 0 && fs(5) === 0 && fs(6) === 1 && fs(16) === 2 && fs(21) === 3 && fs(31) === 0, 'printemps, été, automne, hiver');
+  s.day = 16; s.events.length = 0; P.stepPastureDay(s); assert(s.events.some((e) => e.t === 'season_flora' && e.k === 2) && s.grid.fs === 2, 'l\'automne arrive');
+  setNpc(s, d, { bitFlags: 0, gridX: 0, gridY: 0 }); assert(JSON.parse(JSON.stringify(s.w.pa)), 'sauvegardable');
+});
+await test('Forêt vivante : chablis, semis et chicot de foudre passent par s.cut et repoussent ; un pré brouté reste ouvert', async () => {
+  const E = await import(SRC + 'interact_env.js'), Fo = M.forest_life, Wd = M.wild, P = M.pasture;
+  const mk = () => { const s = createWorldState(7); s.day = 8; s.season = 0; s.blocked = () => false; M.collide.installCollide(s, M.grid.getCell); Wd.installWild(s); P.installPasture(s); s.playerIdx = spawn(s, { gridX: 0, gridY: 0, bitFlags: FL.PLAYER, level: 3 }); return s; };
+  const s = mk(), by = (k) => Object.entries(s.cut || {}).filter(([, c]) => c[0] === k);
+  let o = { fall: 0, seed: 0, snag: 0 }; for (let d = 8; d < 14; d++) { s.day = d; const r = Fo.stepForestDay(s); o.fall += r.fall; o.seed += r.seed; }
+  assert(o.fall >= 3 && o.seed >= 3 && by('fall').length === o.fall && by('seed').length === o.seed, 'six jours : ' + JSON.stringify(o));
+  const [fk, fc] = by('fall')[0], [fx, fy] = fk.split(',').map(Number); const vf = M.grid.getCell(s.grid, fx, fy);
+  assert(!(vf & (1 << 20)) && !((vf >> 10) & 3) && fc[2] === fc[2] && Wd.wildCell(s.grid, fx, fy, fc[1]) >= 4, 'le vieil arbre est couché');
+  const [sk, sc] = by('seed')[0], [sx, sy] = sk.split(',').map(Number);
+  s.weather = 3; s.events.length = 0; s.day = 14; const st = Fo.stepForestDay(s);
+  assert(st.snag === 1 && st.fall >= 1 && s.events.some((e) => e.t === 'lightning') && s.events.some((e) => e.t === 'placed' && e.kind === 'nature'), 'orage : la foudre frappe ' + JSON.stringify(st));
+  s.day = 40; E.useEnv.regrow(s);
+  const vt = M.grid.getCell(s.grid, fx, fy), vs = M.grid.getCell(s.grid, sx, sy); assert(((vt >> 10) & 3) === 2 && ((vs >> 10) & 3) === 2 && !by('fall').length && !by('seed').length && !by('snag').length, 'la trouée s\'est refermée, le semis est un arbre');
+  const t = mk(), day = +sc[2] - Fo.FOREST.SEED; t.w.pa[P.pastureAt.key(sx, sy)] = [80, 0]; t.day = day; Fo.stepForestDay(t);
+  assert(!(t.cut && t.cut[sk]), 'sur un pré brouté, la graine ne lève pas');
+});
+await test('Poissons comptés, petite faune, abeilles et corbeaux : l\'eau trop pêchée ne mord plus, le gibier s\'épuise et revient', async () => {
+  const Fi = M.fish_stock, Sm = M.small_life, P = M.pasture, Ec = await import(SRC + 'ecology.js'), Li = await import(SRC + 'life.js'), E = await import(SRC + 'interact_env.js');
+  const s = createWorldState(7); s.day = 8; s.season = 0; M.collide.installCollide(s, M.grid.getCell); P.installPasture(s);
+  const find = (f) => { for (let y = -150; y < 150; y++) for (let x = -150; x < 150; x++) if (f(x, y)) return [x, y]; return null; };
+  const [wx, wy] = find((x, y) => (M.grid.getCell(s.grid, x, y) & 15) === 4), cap = Fi.fishCap(s, wx, wy);
+  assert(Fi.fishAt(s, wx, wy) === cap && Fi.fishOdds(s, wx, wy) === 1 && !s.w.fs, 'eau intacte : rien de sauvegardé');
+  let got = 0; for (let i = 0; i < 40; i++) got += Fi.takeFish(s, wx, wy, 1); assert(got === cap && Fi.fishAt(s, wx, wy) === 0 && Fi.fishOdds(s, wx, wy) === 0, 'vidée : ' + got);
+  const p = spawn(s, { gridX: wx, gridY: wy, bitFlags: FL.PLAYER, level: 3 }); s.ext[p] = { perks: [], traits: [], inv: {}, gear: { weapon: 'fists', armor: null }, spells: {}, points: 0 };
+  let f = 0; for (let i = 0; i < 30; i++) f += Ec.fishAction(s, p, wx, wy, 'line').fish; assert(f === 0, 'ça ne mord plus');
+  for (let d = 0; d < 40; d++) Fi.stepFishDay(s); assert(Fi.fishAt(s, wx, wy) === cap && !Object.keys(s.w.fs).length, 'l\'eau s\'est repeuplée');
+  const [hx, hy] = find((x, y) => Sm.smallAt(s, x, y).hare > 0.5), h0 = Sm.smallAt(s, hx, hy).hare; let k = 1;
+  for (let i = 0; i < 400; i++) k = Sm.huntSmall(s, hx, hy, 3); assert(k >= Sm.SMALL.FLOOR && k < 0.75 && Sm.smallAt(s, hx, hy).hare < h0, 'gibier épuisé : ' + k.toFixed(2));
+  for (let d = 0; d < 30; d++) Sm.stepSmallDay(s); assert(Sm.smallAt(s, hx, hy).hare === h0 && !Object.keys(s.w.sm).length, 'il revient');
+  s.day = 25; assert(Sm.smallAt(s, hx, hy).bee === 0, 'pas d\'abeilles l\'hiver');
+  const bush = (d) => find((x, y) => E.useEnv.kindAt(s, x, y) === 'bush' && E.useEnv.gives(s, x, y)[M.state.hash2D(x, y, s.seed ^ d) & 1] === 'berries');
+  s.day = 3; const [bx, by] = bush(3); s.ext[p].inv.knife = 1; setNpc(s, p, { gridX: bx, gridY: by }); const r = E.useEnv(s, p, { kind: 'env', sub: 'bush', x: bx, y: by, menu: [{ k: 'gather' }] });
+  assert(r.ok && !s.ext[p].inv.berries && s.ext[p].inv.herb >= 1, 'au printemps, pas de baies : ' + r.text);
+  const c = spawn(s, { gridX: hx, gridY: hy }); setNpc(s, c, { bitFlags: FL.DEAD | FL.BEAST, stateTimer: 0 }); s.day = 10; s.weather = 0; Li.stepCorpseCleanup(s);
+  assert(getNpc(s, c).stateTimer === (Sm.birdsAt(s, hx, hy) > 0.6 ? 2 : 1), 'corbeaux et renards nettoient la charogne : ' + getNpc(s, c).stateTimer);
 });
 // <<< tests nature
 const ok = results.filter((r) => r[0]).length;

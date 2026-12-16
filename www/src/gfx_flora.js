@@ -8,7 +8,7 @@ import { patchDarkDioramaMaterial, GLOBAL_UNIFORMS } from './gfx_materials.js';
 import { getAssetSync, getInstancedSource } from './asset_manifest.js';
 import { bake, proc, floraMaterial, loadCards } from './gfx_flora_bake.js';
 import { sampleBiome, treeSpecies, BIOME } from './biome.js';
-import { wildCell } from './wild.js';
+import { wildCell } from './wild.js'; import { natureCut, grassLife, seasonLeaf, seasonGrass, springGrass, FLOWER_K } from './gfx_flora_life.js';
 import { wildFlora, roadWeeds, naturalFlora, waterFlora, saplingOf, GRASS_H, GRASS_N } from './gfx_flora_wild.js';
 import { featAt, featCode, FEAT, FC } from './biome_feat.js';
 import { groundSmooth } from './loco.js';
@@ -71,12 +71,13 @@ export function createFlora(ctx) {
 
 export function beginFlora(ctx) { for (const l of ctx.flora) l.n = 0; }
 
+let LEAF = null; const _l = new THREE.Color();
 function emit(ctx, layer, x, y, k, px, py, pz, sx, sy, sz, tint) {
   const l = ctx.flora[LI[layer]]; if (l.n >= l.max) return;
   _q.setFromAxisAngle(_up, hc(x, y, k) * 6.283);
   _p.set(px, py, pz); _s.set(sx, sy, sz); _m.compose(_p, _q, _s);
   l.im.setMatrixAt(l.n, _m); l.im.setColorAt(l.n, tint);
-  if (l.im2) { l.im2.setMatrixAt(l.n, _m); l.im2.setColorAt(l.n, tint); }
+  if (l.im2) { l.im2.setMatrixAt(l.n, _m); l.im2.setColorAt(l.n, LEAF || tint); } // feuillage de saison (gfx_flora_life.js), le tronc garde sa teinte
   l.n++;
 }
 const put = (ctx, layer, x, y, gy, k, sx, sy, sz, ox, oz, tint) => emit(ctx, layer, x, y, k, x * 2 + ox, gy + groundSmooth(ctx.gmap, x * 2 + ox, y * 2 + oz) - G0, y * 2 + oz, sx, sy, sz, tint); // posé sur la pente, pas à la hauteur du centre de la case
@@ -101,6 +102,7 @@ export function addFloraCell(ctx, seed, x, y, v, top) {
     if (rc[0] === 'tree') { put(ctx, 'stump', x, y, gy, 1, 1 + h1 * 0.3, 0.9 + h2 * 0.3, 1 + h1 * 0.3, jx, jz, _w); const e = 5 - (rc[2] - (ctx.grid.day | 0)); if (e >= 1 && e <= 4) put(ctx, saplingOf(b, h3), x, y, gy, 2, REG[e], REG[e], REG[e], -jz * 0.6, jx * 0.6, _w); } // l'arbre abattu repousse par stades
     else if (rc[0] === 'bush') put(ctx, 'brush', x, y, gy, 3, 0.45 + h1 * 0.2, 0.3 + h2 * 0.15, 0.45 + h3 * 0.2, jx, jz, _c.setRGB(0.55, 0.45, 0.32));
     else if (rc[0] === 'grass') { if (rc[2] - (ctx.grid.day | 0) >= 2) put(ctx, 'brush', x, y, gy - 0.04, 3, 0.7 + h1 * 0.3, 0.12, 0.35 + h2 * 0.15, jx, jz, _c.setRGB(0.78, 0.68, 0.42)); } // andain du jour de fauche
+    else if (rc[0] === 'fall' || rc[0] === 'seed' || rc[0] === 'snag') natureCut(F, ctx, rc, x, y, gy, saplingOf(b, h3), h1, h2, h3, jx, jz); // chablis, semis, chicot (forest_life.js)
     else if (rc[0] === 'rubble') { put(ctx, 'pebble', x, y, gy, 5, 1.6 + h2, 1.2, 1.6 + h3, jx, jz, _w); put(ctx, 'rock', x, y, gy - 0.05, 4, 0.18 + h2 * 0.1, 0.12 + h3 * 0.1, 0.2 + h1 * 0.1, -jz, jx, _c.setScalar(0.8)); }
   }
   const dark = fc === FC.ASH ? 0.42 : bi === BIOME.DEEPWOOD || bi === BIOME.BOG ? 0.82 : bi === BIOME.HIGHLAND ? 0.9 : 1;
@@ -110,7 +112,8 @@ export function addFloraCell(ctx, seed, x, y, v, top) {
     const sv = b.st - 0.5; _c.setRGB(dark * (0.9 + h3 * 0.12 + sv * 0.14), dark * (0.93 + h2 * 0.1 - sv * 0.06), dark * (0.88 + h1 * 0.1 - sv * 0.1)); // teinte du peuplement, un peu de chaque arbre
     const lf = grove ? OAK[(h3 * 3) | 0] : broadleaf(b, sp, hc(x, y, 15)), kf = lf === 'birch' ? 0.8 : lf ? 0.72 : 1; // feuillus à cartes (6,3 m) ramenés vers le sapin
     const bogT = sp === 2 && (bi === BIOME.BOG || bi === BIOME.MARSH) && fc !== FC.ASH; // arbres noyés du marais
-    put(ctx, lf || (sp === 0 ? PINE[(hc(x, y, 17) * 3) | 0] : sp === 1 ? 'twisted' : bogT ? 'swamp' : 'dead'), x, y, gy, 1, k * kf, k * tall * kf, k * kf, jx, jz, _c); // jusqu'à 0,55 m du centre de la case : la forêt ne suit plus la trame
+    LEAF = lf ? seasonLeaf(_l.copy(_c), ctx.grid.fs | 0, hc(x, y, 18), st === 0) : null; // feuillus : printemps, automne roux, hiver ; vergers en fleurs
+    put(ctx, lf || (sp === 0 ? PINE[(hc(x, y, 17) * 3) | 0] : sp === 1 ? 'twisted' : bogT ? 'swamp' : 'dead'), x, y, gy, 1, k * kf, k * tall * kf, k * kf, jx, jz, _c); LEAF = null; // jusqu'à 0,55 m du centre de la case : la forêt ne suit plus la trame
     if ((bi === BIOME.PINEWOOD || bi === BIOME.DEEPWOOD) && h2 < 0.55) put(ctx, 'fern', x, y, gy, 2, 0.5 + h1 * 0.5, 0.9 + h3 * 0.6, 0.5 + h1 * 0.5, -jz, jx, _c.setScalar(dark));
     return rel;
   }
@@ -118,7 +121,7 @@ export function addFloraCell(ctx, seed, x, y, v, top) {
   if (cover === 1) { // broussailles : roseaux au bord de l'eau, buissons en forêt / prairie, branchages secs en lande
     if (wet) put(ctx, 'reeds', x, y, gy, 3, 0.9 + h1 * 0.5, 0.9 + h2 * 0.6, 0.9 + h1 * 0.5, jx, jz, _w);
     else if (bi === BIOME.HEATH || bi === BIOME.HIGHLAND || bi === BIOME.SHORE) put(ctx, 'brush', x, y, gy, 3, 0.7 + h1 * 0.6, 0.7 + h2 * 0.5, 0.7 + h1 * 0.6, jx, jz, _w);
-    else put(ctx, BUSH[(hc(x, y, 16) * 3) | 0], x, y, gy, 3, 0.8 + h1 * 0.7, 0.7 + h2 * 0.6, 0.8 + h3 * 0.6, jx, jz, _c.setRGB(dark * (0.85 + h3 * 0.3), dark * (0.9 + h1 * 0.2), dark * 0.9));
+    else put(ctx, BUSH[(hc(x, y, 16) * 3) | 0], x, y, gy, 3, 0.8 + h1 * 0.7, 0.7 + h2 * 0.6, 0.8 + h3 * 0.6, jx, jz, seasonLeaf(_c.setRGB(dark * (0.85 + h3 * 0.3), dark * (0.9 + h1 * 0.2), dark * 0.9), ctx.grid.fs | 0, h2, false));
   }
   if (surf === 3 || surf === 6) { // affleurements rocheux
     if (h1 < 0.4) put(ctx, 'rock', x, y, gy - 0.1, 4, 0.45 + h2 * 0.5, 0.4 + h3 * 0.6, 0.45 + h3 * 0.4, jx, jz, _c.setScalar(0.85 + h2 * 0.3));
@@ -139,8 +142,10 @@ export function addFloraCell(ctx, seed, x, y, v, top) {
   if (surf !== 0 && !(surf === 1 && wet)) return rel;
   // tapis d'herbe : 1 à 3 touffes selon biome et Tier (la moitié en hiver), teinte du biome légèrement variée
   if (fc === FC.ASH || bi === BIOME.ALPINE) return rel; // sol brûlé, névés : rien ne pousse
-  const glade = fk === FEAT.GLADE, dens = (bi === BIOME.MEADOW || glade ? 3 : bi === BIOME.DEEPWOOD || bi === BIOME.BOG || bi === BIOME.SHORE ? 1 : 2) - (tier === 0 ? 1 : 0) + (tier === 2 ? 1 : 0) + GRASS_N[st] - shade;
-  const gc = GRASS[bi], gh = GRASS_H[st], dry = Math.min(0.5, Math.max(0, (0.42 - b.m) * 1.6 + b.s * 0.3)), lush = st === 0 ? 0.25 : Math.min(0.4, Math.max(0, (b.m - 0.58) * 1.5)); // fauché court près des hommes ; paille sur sol sec, vert profond sur sol frais
+  const fs = ctx.grid.fs | 0, L = grassLife(ctx, x, y); if (L.kind >= 0 && surf === 0) ctx.floraKind = L.kind; else if (fs === 2 && ctx.floraKind < 0 && surf === 0 && (forest || st >= 4)) ctx.floraKind = 10; // pré brouté, boutis ; feuilles mortes d'automne
+  if (L.clods) put(ctx, 'pebble', x, y, gy, 5, 1.2 + h1, 0.9, 1.2 + h2, jx, jz, _c.setRGB(0.42, 0.33, 0.24)); // mottes retournées
+  const glade = fk === FEAT.GLADE, dens = (bi === BIOME.MEADOW || glade ? 3 : bi === BIOME.DEEPWOOD || bi === BIOME.BOG || bi === BIOME.SHORE ? 1 : 2) - (tier === 0 ? 1 : 0) + (tier === 2 ? 1 : 0) + GRASS_N[st] - shade + L.dn;
+  const gc = GRASS[bi], gh = GRASS_H[st] * L.hk, dry = Math.min(0.75, Math.max(0, (0.42 - b.m) * 1.6 + b.s * 0.3) + L.dry + seasonGrass(fs)), lush = Math.min(0.5, (st === 0 ? 0.25 : Math.min(0.4, Math.max(0, (b.m - 0.58) * 1.5))) + L.lush + springGrass(fs)); // fauché court près des hommes ; paille sur sol sec, vert profond sur sol frais
   for (let i = 0; i < dens; i++) {
     const a = hc(x, y, 20 + i), c2 = hc(x, y, 30 + i);
     if (winter && a < 0.5) continue;
@@ -148,7 +153,7 @@ export function addFloraCell(ctx, seed, x, y, v, top) {
     put(ctx, c2 < 0.5 ? 'grass1' : 'grass2', x, y, gy, 20 + i, 0.8 + a * 0.7, (0.7 + c2 * 0.8) * gh, 0.8 + a * 0.7, (a - 0.5) * 1.8, (c2 - 0.5) * 1.8, _c);
   }
   const fl = glade ? 0.7 : bi === BIOME.MEADOW ? 0.3 : bi === BIOME.BIRCH ? 0.24 : bi === BIOME.HEATH ? 0.18 : bi === BIOME.PINEWOOD ? 0.05 : 0;
-  if (!winter && h3 < fl) {
+  if (!winter && h3 < fl * FLOWER_K[fs]) { // floraison de printemps, rares fleurs d'automne
     const pal = bi === BIOME.HEATH ? 2 : (hc(x >> 2, y >> 2, 40) * FLOWERS.length) | 0; // fleurs en taches d'une même couleur
     put(ctx, 'flower', x, y, gy, 9, 1 + h1 * 0.6, 0.8 + h2 * 0.6, 1 + h1 * 0.6, jz, jx, _c.setHex(FLOWERS[pal]).multiplyScalar(0.8));
   }

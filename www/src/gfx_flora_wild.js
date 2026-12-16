@@ -68,7 +68,7 @@ export function naturalFlora(F, ctx, x, y, gy, b, cover) {
     const s = 0.75 + h3 * 0.45, m = b.m > 0.55 ? 0.82 : 0.95;
     F.put(ctx, 'log', x, y, gy - 0.06, 66, s, s * (0.85 + h1 * 0.3), s, jx * 0.4, jz * 0.4, _c.setRGB(m * 0.92, m, m * 0.86));
     if (h3 < 0.5 && b.m > 0.35) F.put(ctx, 'mush', x, y, gy, 67, 0.8 + h1 * 0.5, 0.8 + h2 * 0.5, 0.8 + h1 * 0.5, -jz * 0.6, jx * 0.6, _w);
-  } else if (pot > 0.22 && b.m > 0.5 && h2 > 0.982) F.put(ctx, 'mush', x, y, gy, 68, 0.7 + h3 * 0.6, 0.7 + h1 * 0.6, 0.7 + h3 * 0.6, jx, jz, _w); // ronds de sorcière épars
+  } else if (pot > 0.22 && b.m > 0.5 && h2 > (ctx.grid && ctx.grid.fs === 2 ? 0.95 : 0.982)) F.put(ctx, 'mush', x, y, gy, 68, 0.7 + h3 * 0.6, 0.7 + h1 * 0.6, 0.7 + h3 * 0.6, jx, jz, _w); // ronds de sorcière épars
   return pot > 0.4 ? 2 : pot > 0.28 ? 1 : 0;
 }
 
