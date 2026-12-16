@@ -172,7 +172,7 @@ async function boot() {
   let n = 0, t0 = 0; const ds = [], tick = (t) => { if (t0) ds.push(t - t0); t0 = t; if (++n < 24) requestAnimationFrame(tick); else createPerfMonitor.hz = 1000 / ds.sort((a, b) => a - b)[ds.length >> 1]; };
   requestAnimationFrame(tick); // cadence réelle de l'écran, mesurée sur le titre : 30 = mode économie d'énergie (gfx_perf.js)
   const has = await loadLocalTlv().catch(() => null), again = !!globalThis.ENCHANTIA_NEW; // again : monde neuf redemandé, la page vient d'être rechargée (boot.js)
-  appState.intro = openTitle(w, { resume: !!has, restyle: (hero) => introRestyle(appState, hero, buildMeshes), begin: (hero) => introEnd(appState, hero, buildMeshes), // titre -> monde vivant -> création dedans (ui_create.js, intro.js)
+  appState.intro = openTitle(w, { resume: !!has, stale: !has && await loadLocalTlv.stale().catch(() => false), restyle: (hero) => introRestyle(appState, hero, buildMeshes), begin: (hero) => introEnd(appState, hero, buildMeshes), // titre -> monde vivant -> création dedans (ui_create.js, intro.js)
     start: async (mode, hero) => {
       if (mode === 'new' && has && has.seed === townCell.seed && bootSeed.again()) return new Promise(() => {}); // les bourgs chargés sont ceux de la partie gardée : un autre monde demande une autre graine
       await (again ? Promise.race([unlock(), new Promise((r) => setTimeout(r, 300))]) : unlock()); // après rechargement, pas de geste : le son se débloque au premier toucher

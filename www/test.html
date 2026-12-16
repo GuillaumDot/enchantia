@@ -5894,6 +5894,10 @@ await test('Bourgs selon la graine : sites choisis par le pays, plans et motifs 
   // la graine se lit dans la sauvegarde sans charger le jeu (boot.js)
   const sv = await M.save.saveLocalTlv(s), got = BT.bootSeed.of(sv.bytes);
   assert(got && got.seed === (s.seed >>> 0) && got.seq === s.saveSeq && BT.bootSeed.of(new Uint8Array(30)) === null && BT.bootSeed.of(null) === null, 'graine de la partie gardée : ' + JSON.stringify(got));
+  { const oldSave = sv.bytes.slice(), dv = new DataView(oldSave.buffer); dv.setUint16(4, 21, true); // une partie d'avant (version 21) : ses bourgs étaient ailleurs, on ne la rouvre pas dans un monde qui n'est plus le sien
+    assert(dv.getUint16(4, true) !== new DataView(sv.bytes.buffer).getUint16(4, true) && BT.bootSeed.of(oldSave) === null && (await M.save.loadLocalTlv(oldSave)) === null && (await M.save.loadLocalTlv(sv.bytes)), 'ancienne sauvegarde écartée : ni reprise ni graine reprise');
+    const mem = globalThis.__encMem; if (mem) { const keep = { ...mem }; assert(!(await M.save.loadLocalTlv.stale()), 'partie à jour : rien à dire'); mem.A = oldSave; mem.B = undefined; // sous Node, les emplacements sont en mémoire
+      assert((await M.save.loadLocalTlv()) === null && (await M.save.loadLocalTlv.stale()), 'le titre sait qu\'une partie d\'avant dort là'); Object.assign(mem, keep); } }
   await M.save.resetCampaign();
 });
 // <<< tests bourgs selon la graine

@@ -6,12 +6,12 @@
 //      et globalThis.ENCHANTIA_NEW dit à main.js de rouvrir la création sans repasser par le titre ;
 //   3. une partie est gardée : sa graine, lue dans l'en-tête de la sauvegarde sans charger le jeu (bootSeed.of) ;
 //   4. sinon une graine neuve : deux parties ne donnent jamais le même monde.
-const FLAG = 'enchantia.newworld', MAGIC = 0x31434e45, META = 1; // save.js : 'ENC1', bloc META (graine en tête)
+const FLAG = 'enchantia.newworld', MAGIC = 0x31434e45, VERSION = 22, META = 1; // save.js : 'ENC1', sa version, bloc META (graine en tête)
 
 function seedOf(bytes) { // { seed, seq } d'une sauvegarde TLV (save.js encode), ou null
   if (!bytes || bytes.length < 19) return null;
   const dv = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
-  if (dv.getUint32(0, true) !== MAGIC) return null;
+  if (dv.getUint32(0, true) !== MAGIC || dv.getUint16(4, true) !== VERSION) return null; // une partie d'avant les bourgs selon la graine : pas la sienne
   for (let p = 10; p + 9 <= bytes.length;) { const t = dv.getUint8(p), l = dv.getUint32(p + 1, true); if (t === META) return { seed: dv.getUint32(p + 5, true), seq: dv.getUint32(6, true) }; p += 5 + l; }
   return null;
 }
