@@ -5,6 +5,7 @@ import { getNpc, setNpc } from './state.js';
 import { updateFieldGuide } from './explore.js';
 import { stepSquad } from './squad.js';
 import { tameInfo, feedWild, feedPet, petBeast, doTrick, foodFr } from './taming.js';
+import { RATION, barnOf, deliverHay } from './fodder.js';
 
 const FL = MATH_CAPS.FLAGS, N = {};
 const KIND = ['wolf', 'boar', 'bear', 'stag'], FR = ['Loup', 'Sanglier', 'Ours', 'Cerf'];
@@ -22,7 +23,7 @@ export const petName = (n) => PET[(n.entityId | 0) % PET.length];
 // Action animale la plus pertinente (≤ 3 cases pour nourrir, ≤ 4 pour un cerf, ≤ 1 pour un compagnon). Goûts et stades : taming.js.
 export function findBeastAction(s, p) {
   if (s.combat) return null;
-  const meat = (ext(s, s.playerIdx).inv.meat | 0) > 0;
+  const meat = (ext(s, s.playerIdx).inv.meat | 0) > 0, hay = (ext(s, s.playerIdx).inv.hay | 0) > 0;
   let best = null, bd = 99;
   for (let i = 0; i < s.npcCount; i++) {
     const n = getNpc(s, i, N), f = n.bitFlags;
@@ -38,6 +39,8 @@ export function findBeastAction(s, p) {
     } else if (!e.tamed && x && (x.food || (meat && x.kind !== 'stag')) && d <= (x.kind === 'stag' ? 4 : 3)) {
       const tame = x.food && x.skilled ? [{ k: 'tame', label: `Apprivoiser (${foodFr(x.food)})` }] : [{ k: 'lure', label: x.food ? `Amadouer (${foodFr(x.food)})` : 'Lancer de la viande' }];
       it = { sub: 'feed', label: tame[0].label, menu: d <= 1 ? tame.concat({ k: 'attack', label: 'Attaquer' }) : tame };
+    } else if (hay && d <= 1 && RATION[e.kind] && !e.tamed) { // bête domestique : un peu de foin, ou toute la botte à la grange de son bourg
+      const b = barnOf(s, e); it = { sub: 'feed', label: 'Donner du foin', menu: [{ k: 'hay', label: 'Donner du foin' }].concat(b >= 0 ? [{ k: 'barn', label: 'Déposer le foin à la grange' }] : []) };
     } else if (v === 3 && !e.kind && d <= 4 && !(s.guide.beast & 8)) it = { sub: 'observe', label: 'Observer le cerf', menu: [{ k: 'observe', label: 'Observer' }] };
     if (it && d < bd) { bd = d; best = Object.assign(it, { kind: 'beast', idx: i, dist: d }); }
   }
@@ -51,6 +54,9 @@ export function useBeast(s, idx, it, opt) {
   if (o === 'observe') return { ok: true, text: `${FR[v]} : ${LORE[v]} (Bestiaire)` };
   if (o === 'lure' || o === 'tame') return Object.assign(feedWild(s, idx, i), { clip: 'loot_chest' }); // goûts, métier requis, stades : taming.js
   if (o === 'feed') return Object.assign(feedPet(s, idx, i), { clip: 'loot_chest' });
+  if (o === 'hay' || o === 'barn') { const me = ext(s, idx); if (!(me.inv.hay > 0)) return { ok: false, text: 'Plus de foin.' };
+    if (o === 'barn') { const q = deliverHay(s, idx, barnOf(s, e)); return { ok: true, text: `${q} botte${q > 1 ? 's' : ''} de foin à la grange : l'hiver sera moins dur.`, clip: 'loot_chest' }; }
+    me.inv.hay--; setNpc(s, i, { hunger: 0 }); return { ok: true, text: 'La bête mâche le foin, tranquille.', clip: 'loot_chest' }; }
   if (o === 'pet') return Object.assign(petBeast(s, idx, i), { clip: 'loot_chest' });
   if (o === 'trick') { const r = doTrick(s, idx, i); const w = s.settings.wp; if (r.x !== undefined && (!w || w.name === 'Piste')) s.settings.wp = { x: r.x, y: r.y, name: 'Piste' }; return r; } // la piste s'affiche à la boussole
   if (o === 'stay') { e.follow = 1; e.order = 'hold'; e.ax = n.gridX; e.ay = n.gridY; return { ok: true, text: `${petName(n)} se couche et t'attend.` }; }

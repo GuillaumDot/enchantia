@@ -9,6 +9,7 @@ import { getNpc, setNpc, hash2D } from './state.js';
 import { setState, note, tally } from './causes.js';
 import { gameNear, stockNear, forage, grass } from './habitat.js';
 import { slay, inView } from './cause_acts.js';
+import { huntSmall } from './small_life.js';
 
 const FL = MATH_CAPS.FLAGS, N = {}, SUMMER = MATH_CAPS.DAYS_SUMMER, YEAR = SUMMER + MATH_CAPS.DAYS_WINTER;
 // Ce que vaut une proie, en points de faim pour qui la dévore (partagés entre les mangeurs). Un petit compte pour moitié.
@@ -69,7 +70,7 @@ export function stepFoodChain(s, I, R, hour) {
     if (r.k === 'bear') {
       if (winter) { setState(s, g.id, 'den'); continue; } // il hiberne sur ses réserves : sa faim ne bouge plus
       if (hour >= 7 && hour < 20) rate -= 5 * forage(s.seed, g.x, g.y) * (lean(s) ? 0.3 : 1); // baies, racines, glands, poisson
-    } else if (r.k === 'pack' && !winter) rate -= 0.6 * forage(s.seed, g.x, g.y); // lièvres, mulots, oiseaux : le petit gibier n'est pas un être du monde
+    } else if (r.k === 'pack' && !winter) rate -= 0.6 * forage(s.seed, g.x, g.y) * huntSmall(s, g.x, g.y, g.n); // lièvres, mulots, oiseaux : comptés par maille, la meute les épuise (small_life.js)
     for (const i of g.ids) setNpc(s, i, { hunger: Math.max(0, Math.min(250, getNpc(s, i, N).hunger + rate)) }); // au-delà de 240 on dépérit (life.js)
     g.hun = Math.max(0, Math.min(250, g.hun + rate));
     if (g.near) continue; // sous les yeux du héros : eco_hunt.js fait chasser pour de vrai

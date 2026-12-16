@@ -41,6 +41,8 @@ import { stepProwl } from './ghost_hunt.js';
 import { populateWritings, installWritings, stepWritings } from './writings.js';
 import { namesOf } from './npc_names.js';
 import { stepMeet } from './npc_meet.js'; // rencontres : qui vient parler au héros, inconnus qui s'abordent
+import { installWild, stepWildDay } from './wild.js'; import { stepFodderDay } from './fodder.js'; // la nature reprend ce que les hommes n'entretiennent plus
+import { installPasture, stepPastureDay } from './pasture.js'; import { stepForestDay } from './forest_life.js'; import { stepFishDay } from './fish_stock.js'; import { stepSmallDay } from './small_life.js'; // faune et flore liées
 import { installMind, stepMind } from './mind.js'; // cerveau commun : chaque PNJ choisit ses actes parmi les verbes du héros
 import { LINK as CART_LINK } from './cart_road.js'; import * as relief from './relief.js'; import * as heft from './heft.js'; import * as owner from './owner.js';
 Object.assign(CART_LINK, { relief, heft, owner }); // rouliers : pente réelle, poids et force, propriétaire de la cargaison (une ligne, après tous les imports : pas de cycle)
@@ -85,6 +87,7 @@ export function installSim(s) {
   namesOf(s); // prénoms uniques par bourg, avant le premier dialogue (npc_names.js)
   installMind(s); // buts, plans et quêtes des habitants (mind.js)
   installWard(s); // le guet : quarts, chemin de ronde, herses closes la nuit (ward_watch.js)
+  installWild(s); installPasture(s); // habitants de départ de chaque lieu, abandon lu par le rendu (wild.js)
   s.simOn = true;
   return s;
 }
@@ -95,6 +98,9 @@ export function simDay(s) {
   stepEvents(s); stepCoinValve(s); stepCorpseCleanup(s); stepChildrenGrowth(s); useEnv.regrow(s); stepBondsDay(s); stepSocietyDay(s); populateHerds.breed(s);
   healBodies(s); stepWoundsDay(s); featDay(s); stepGroundDay(s); stepWardDay(s); // os ressoudés (combat_body.js) ; exploits du jour (feats.js) ; ce qui traîne au sol se gâte ou s'efface (ground.js)
   stepOutfitDay(s); // loyers des outils loués, outils et tenues rachetés au bourg (outfit.js, owner.js)
+  stepWildDay(s); // lieux qui se vident : la nature reprend ses droits par stades (wild.js)
+  stepFodderDay(s); // fenaison l'été, foin des granges l'hiver pour vaches, chevaux, chèvres, moutons (fodder.js)
+  stepPastureDay(s); stepForestDay(s); stepFishDay(s); stepSmallDay(s); // prés broutés et fumés, chablis et semis, poissons et petit gibier qui se refont
   return s.day;
 }
 

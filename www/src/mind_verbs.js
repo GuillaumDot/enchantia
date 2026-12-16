@@ -95,7 +95,7 @@ export function runStep(s, i, m, st, now) {
       const g = reach(s, i, m, t.gridX, t.gridY, 1); if (g <= 0) return g;
       if (near && beat(m, now)) gesture(s, i, 'butcher', '', '', t.gridX, t.gridY);
       if (busy(m, now, DUR.butcher)) return 0;
-      butcherCarcass(s, i, m.kill); m.kill = undefined; return 1;
+      if (!useEnv.grip(s, i, 'skin')) return 1; butcherCarcass(s, i, m.kill); m.kill = undefined; return 1; // le couteau passe du sac à la main
     }
     case 'buy': case 'sell': case 'order': case 'heal': case 'learn': case 'alms': case 'nurse': case 'beg': return deal(s, i, m, st, now, n, e, near);
     case 'eat': { // bandage ou herbe : une fois ; nourriture : jusqu'à n'avoir plus faim (4 bouchées au plus)

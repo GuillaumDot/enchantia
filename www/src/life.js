@@ -2,7 +2,7 @@
 import { MATH_CAPS, EVENTS, LOCATIONS, I18N } from './data_world.js';
 import { getNpc, setNpc, hash2D } from './state.js';
 import { stepNpcRoutines } from './npc_routine.js';
-import { townPay } from './economy.js';
+import { townPay } from './economy.js'; import { birdsAt } from './small_life.js';
 
 const C = MATH_CAPS, FL = C.FLAGS, N = {};
 const WEATHER = ['clair', 'brume', 'pluie', 'orage', 'neige'];
@@ -128,7 +128,7 @@ export function stepCorpseCleanup(s) {
   for (let i = 0; i < s.npcCount; i++) {
     const n = getNpc(s, i, N);
     if (!(n.bitFlags & FL.DEAD) || n.bitFlags & FL.ALIVE) continue;
-    const t = n.stateTimer + (s.weather === 2 || s.weather === 3 ? 2 : 1); // la pluie accélère la décomposition
+    const t = n.stateTimer + (s.weather === 2 || s.weather === 3 ? 2 : 1) + (n.bitFlags & FL.BEAST && birdsAt(s, n.gridX, n.gridY) > 0.6 ? 1 : 0); // la pluie accélère la décomposition ; corbeaux et renards nettoient une charogne (small_life.js)
     if (t >= C.CORPSE_DAYS) { setNpc(s, i, { stateTimer: 0, bitFlags: n.bitFlags & ~(FL.DEAD | FL.CARCASS), gridX: 0, gridY: 0 }); buried++; }
     else setNpc(s, i, { stateTimer: t });
   }

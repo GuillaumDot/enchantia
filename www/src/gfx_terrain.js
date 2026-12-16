@@ -6,7 +6,7 @@
 import * as THREE from '../vendor/three.module.min.js';
 import { reliefCell, cubic } from './relief.js';
 import { groundSmooth } from './loco.js';
-import { createTerrainMaterial, createWaterMaterial } from './gfx_materials.js';
+import { createTerrainMaterial, createWaterMaterial, writeSurfCell, commitSurfMap } from './gfx_materials.js';
 
 const MAXN = 44, MAXV = MAXN * 2 + 1, MARGIN = 2, C = 2;
 const ROWS = new Float32Array((MAXN + 4) * MAXV), HH = new Float32Array(MAXV * MAXV), R = {};
@@ -89,7 +89,7 @@ export function buildTerrain(ctx, cx, cy, half) {
 }
 
 function buildWater(ctx, x0, y0, N) { // nappe : un sommet par centre de case ; mailles posées là où un coin au moins est en eau
-  const w = ctx.wmap, geo = ctx.water.geometry, pos = geo.attributes.position.array, ix = geo.index.array, s = MAXN + 1;
+  const w = ctx.wmap, g = ctx.gmap, geo = ctx.water.geometry, pos = geo.attributes.position.array, ix = geo.index.array, s = MAXN + 1;
   let k = 0;
   for (let j = 0; j <= N; j++) for (let i = 0; i <= N; i++) {
     const x = x0 + i, y = y0 + j, v = (j * s + i) * 3; let lv = w[((y & 63) << 6) | (x & 63)];
@@ -98,8 +98,9 @@ function buildWater(ctx, x0, y0, N) { // nappe : un sommet par centre de case ; 
       for (let q = 0; q < 9; q++) { const nv = w[(((y + ((q / 3) | 0) - 1) & 63) << 6) | ((x + (q % 3) - 1) & 63)]; if (nv === nv) { sum += nv; c++; } }
       lv = c ? sum / c : -50;
     }
-    pos[v] = x * C; pos[v + 1] = lv; pos[v + 2] = y * C;
+    pos[v] = x * C; pos[v + 1] = lv; pos[v + 2] = y * C; writeSurfCell.depth(x, y, lv - g[((y & 63) << 6) | (x & 63)]); // profondeur pour l'écume et la vase des rives
   }
+  commitSurfMap.depth();
   for (let j = 0; j < N; j++) for (let i = 0; i < N; i++) {
     const x = x0 + i, y = y0 + j, r0 = (y & 63) << 6, r1 = ((y + 1) & 63) << 6, a0 = w[r0 | (x & 63)], a1 = w[r0 | ((x + 1) & 63)], a2 = w[r1 | (x & 63)], a3 = w[r1 | ((x + 1) & 63)];
     if (a0 !== a0 && a1 !== a1 && a2 !== a2 && a3 !== a3) continue;

@@ -40,12 +40,13 @@ export function feedSoundEvents(app, ev, P) { // événements du cœur, après a
       case 'pickup': case 'camp_take': P.playUi('syn_pickup'); k++; break;
       case 'put_down': if (mine) { P.playUi('syn_drop', 0.7); k++; } else cell('syn_drop', e, 0.6); break; // objet posé au sol (inventory.dropItem)
       case 'placed':
-        if (e.kind === 'regrow') break;
+        if (e.kind === 'regrow' || e.kind === 'nature') break; // repousse, vie de la forêt (forest_life.js) : silencieuses
         if (e.kind !== 'harvest') cell(/fire|torch|brazier|forge/.test(e.kind || '') ? 'syn_ignite' : 'syn_build', e);
         else if (e.sub === 'tree') { cell('wood_break', e); cell('syn_thud', e, 0.8); } // l'arbre tombe
         else cell(e.sub === 'bush' ? 'syn_rustle' : 'syn_drop', e);
         break;
       case 'collapse': cell('wood_shatter', e); cell('syn_rumble', e); break;
+      case 'lightning': cell('syn_rumble', e, 1); cell('wood_break', e, 0.7); break; // la foudre fend un grand arbre (forest_life.js)
       case 'explosion': cell('grisou_detonate', e); break;
       case 'squad_order': P.playUi('syn_whistle'); k++; break;
       case 'squad_arrive': P.playUi('syn_ui_talk'); k++; break;

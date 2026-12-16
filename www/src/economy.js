@@ -7,7 +7,7 @@
 // État sauvegardé : s.w.eco = { t: { id: { g: [12 stocks], c: caisse, f: [pousse des champs], want, cold } } }.
 import { MATH_CAPS } from './data_world.js';
 import { SETTLEMENTS } from './settlement.js';
-import { worldOf, airTemp, frozen } from './climate.js';
+import { worldOf, airTemp, frozen } from './climate.js'; import { takeFish } from './fish_stock.js';
 
 const FL = MATH_CAPS.FLAGS, ST = 64, WINTER = MATH_CAPS.DAYS_SUMMER, YEAR = WINTER + MATH_CAPS.DAYS_WINTER;
 export const GOODS = Object.freeze(['grain', 'bread', 'meat', 'fish', 'ale', 'wood', 'plank', 'ore', 'iron', 'tool', 'cloth', 'herb']);
@@ -109,7 +109,7 @@ function produce(s, T, t, c, winter, dy) { // ce que les habitants vivants tiren
   if (sp.pasture) { g[G.meat] += 2; g[G.cloth] += 1; g[G.herb] += 1; }
   if (sp.orchard && !winter) g[G.herb] += 2;
   g[G.meat] += j[6] * (winter ? 1 : 2); g[G.cloth] += j[6] * 0.5; // chasse : viande et peaux
-  if (sp.harbor && !frozen(s)) g[G.fish] += 3 + c.pop * 0.12; // le port nourrit, sauf pris par la glace
+  if (sp.harbor && !frozen(s)) g[G.fish] += takeFish.bulk(s, (sp.harbor.x ?? sp.harbor[0]) | 0, (sp.harbor.y ?? sp.harbor[1]) | 0, Math.round(3 + c.pop * 0.12)); // le port nourrit, sauf pris par la glace ; de vrais poissons, qui s'épuisent (fish_stock.js)
   const hh = Math.max(1, c.homes.size); g[G.wood] += (sp.lumber && g[G.wood] < hh * 70 ? 9 : 0) * tools + (g[G.wood] < hh * 32 ? c.pop * (winter ? 0.2 : 0.9) : 0); if (sp.lumber) g[G.plank] += 3 * tools; // coupe + fagots ramassés autour du bourg
   if (sp.mine) g[G.ore] += 8 * tools;
   for (let n = j[4] * 3; n > 0 && g[G.wood] >= 1; n--) { // forge : minerai + charbon de bois -> fer ; fer -> outils quand ils manquent
