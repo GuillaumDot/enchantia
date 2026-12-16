@@ -601,6 +601,18 @@ Object.assign(EXPORTS, {
   clips_draw: 'DRAW_CLIPS drawOf',
   gfx_reach: 'STOW REACH reachKit slotOf reachW reachStep reachPose' });
 // <<< prises en main
+// >>> compagnons : listes ajoutées à part, pour ne pas heurter les lignes partagées (tools/addmod.mjs)
+CORE.push('mate_lines', 'mate_go', 'mate_care', 'mate_watch', 'mate_eye', 'camp_work', 'camp_set'); ALL.push('mate_lines', 'mate_go', 'mate_care', 'mate_watch', 'mate_eye', 'camp_work', 'camp_set', 'mate_fx');
+Object.assign(EXPORTS, {
+  mate_lines: 'MATE_LINES BANTER lineOf',
+  mate_go: 'ERRAND mateState goOf nearKind sendOn stepErrands',
+  mate_care: 'CARE needsCare kitOf tend foodOf stepMateCare',
+  mate_watch: 'WATCH watchers shiftOf foeNear noteShift WARD installWatch',
+  mate_eye: 'EYE stepMateEye',
+  camp_work: 'WORK brewOf workOf stepWork',
+  camp_set: 'CAMPSET waitState makeFire wantsFire campSet campResume',
+  mate_fx: 'feedMateFx' });
+// <<< compagnons
 const assert = (c, m) => { if (!c) throw new Error(m || 'assertion'); };
 async function test(name, fn) { try { await fn(); results.push([true, name]); } catch (e) { results.push([false, name, e && (e.stack || e.message) || String(e)]); } }
 const src = (m) => (globalThis.__readSrc ? globalThis.__readSrc(m) : fetch(SRC + m + '.js').then((r) => r.text()));
@@ -6898,6 +6910,87 @@ await test('Crochetage : l\'écran du mini-jeu (où tombe le doigt, dessin de ch
   assert(/gameStep\(/.test(up) && /pickFeed\(/.test(up) && /pick: 1/.test(up) && /pickStop\(/.test(up) && /haltChoose\(/.test(fx) && /'spot'/.test(fx) && /'reply'/.test(fx) && /openDialog\.sheet/.test(fx) && /playGesture\(/.test(fx), 'écran, zoom tenu, interpellation et geste mis en scène');
 });
 // <<< tests crochetage
+// >>> tests compagnons
+await test('Compagnons autonomes : ils te soignent, se soignent, mangent, boivent, cueillent, veillent à tour de rôle, observent, montent le camp', async () => {
+  const MC = await import(SRC + 'mate_care.js'), MG = await import(SRC + 'mate_go.js'), MW = await import(SRC + 'mate_watch.js'), ME = await import(SRC + 'mate_eye.js'), CS = await import(SRC + 'camp_set.js'), CW = await import(SRC + 'camp_work.js');
+  const NW = await import(SRC + 'npc_wait.js'), R = await import(SRC + 'rest.js'), IB = await import(SRC + 'interact_beast.js'), IE = await import(SRC + 'interact_env.js'), DI = await import(SRC + 'disciplines.js');
+  const near = (w, x, y, k, r) => MG.nearKind(w, x, y, k, r);
+  // une clairière avec un buisson, de l'eau et un arbre à quelques pas (cherchée, jamais écrite en dur)
+  const base = createWorldState(77); let X = 0, Y = 0;
+  for (let y = -60; y < 160 && !X; y += 3) for (let x = -60; x < 160 && !X; x += 3) {
+    let ok = true; for (let dx = -2; dx <= 2 && ok; dx++) for (let dy = -2; dy <= 2; dy++) { const v = M.grid.getCell(base.grid, x + dx, y + dy); if (v & (3 << 20) || (v & 15) === 4 || (v & 15) === 3 || v >>> 24 || ((v >> 10) & 3) >= 2 || IE.useEnv.kindAt(base, x + dx, y + dy)) { ok = false; break; } }
+    if (ok && near(base, x, y, 'bush', 7) && near(base, x, y, 'water', 7) && near(base, x, y, 'tree', 7)) { X = x; Y = y; }
+  }
+  assert(X || Y, 'clairière');
+  const world = (minute = 12 * 60) => { const w = createWorldState(77); w.blocked = (x, y, self) => self !== undefined && [...Array(w.npcCount).keys()].some((j) => j !== self && getNpc(w, j).gridX === x && getNpc(w, j).gridY === y && getNpc(w, j).bitFlags & FL.ALIVE); w.minute = minute; const h = spawn(w, { gridX: X, gridY: Y, bitFlags: FL.PLAYER }); w.playerIdx = h; setNpc(w, h, { hp: 80, maxHp: 80 }); w.ext[h] = { inv: {}, gear: { weapon: 'fists' } }; return w; };
+  const mate = (w, dx, dy, x, lvl) => { const i = spawn(w, { gridX: X + dx, gridY: Y + dy, faction: 0, level: lvl || 2 }); setNpc(w, i, { hp: 80, maxHp: 80, loyalty: 150 }); w.ext[i] = Object.assign({ inv: {}, gear: { weapon: 'fists' }, follow: 1 }, x); return i; };
+  const minutes = (w, n, f) => { for (let k = 0; k < n; k++) { for (let t = 0; t < 10; t++) { w.tick++; MG.stepErrands(w); } w.minute = (w.minute + 1) % 1440; if (f) f(w); else { NW.stepWaiting(w, 1); MC.stepMateCare(w, 1); } } };
+  const ev = (w, t, f = () => true) => w.events.filter((e) => e.t === t && f(e));
+  // 1. il te soigne : à côté, tout de suite ; plus loin, dès que tu t'arrêtes (il vient à toi) ; en marche, il attend (sauf si tu es au plus mal)
+  let w = world(), h = w.playerIdx, a = mate(w, 1, 0, { inv: { bandage: 2 } }), a2 = mate(w, 0, 2, { inv: { bandage: 2 } });
+  setNpc(w, h, { hp: 40, injuryFlags: 32 }); MC.stepMateCare(w, 1);
+  assert(!MG.goOf(w, a2) && w.ext[a2].inv.bandage === 2, 'un seul à la fois sur la même plaie');
+  assert(getNpc(w, h).hp > 40 && !(getNpc(w, h).injuryFlags & 32) && w.ext[a].inv.bandage === 1 && ev(w, 'mate_care', (e) => e.idx === a && e.d === h).length && ev(w, 'care', (e) => e.a === a && e.d === h).length && ev(w, 'mate_say', (e) => e.k === 'heal_hero').length, 'pansé par son compagnon');
+  w = world(); h = w.playerIdx; a = mate(w, 4, 0, { inv: { bandage: 1 } }); setNpc(w, h, { hp: 40, injuryFlags: 32 }); MG.mateState(w); NW.stepWaiting(w, 1);
+  MC.stepMateCare(w, 1); assert(!MG.goOf(w, a) && getNpc(w, h).hp === 40, 'tu marches : il attend que tu t\'arrêtes');
+  minutes(w, 4); assert(getNpc(w, h).hp > 40 && ev(w, 'mate_go', (e) => e.idx === a && e.k === 'tend').length && !MG.goOf(w, a), 'tu t\'arrêtes : il vient te panser');
+  // 2. il se soigne seul ; 3. il soigne un autre compagnon
+  w = world(); a = mate(w, 1, 0, { inv: { bandage: 1 } }); setNpc(w, a, { hp: 30 }); MC.stepMateCare(w, 1); assert(getNpc(w, a).hp > 30 && ev(w, 'use', (e) => e.idx === a && e.key === 'bandage').length, 'il se panse lui-même');
+  w = world(); a = mate(w, 1, 0, { inv: { bandage: 1 } }); let b = mate(w, 2, 0); setNpc(w, b, { hp: 20, injuryFlags: 32 }); MC.stepMateCare(w, 1); assert(getNpc(w, b).hp > 20 && ev(w, 'care', (e) => e.a === a && e.d === b).length, 'il panse son camarade');
+  assert(MC.kitOf(w, b) === '' && MC.foodOf(w, b) === '', 'rien dans le sac');
+  // 4. il mange de son sac quand il a faim ; aux heures des repas, à l'arrêt, on mange ensemble ; sac vide : il demande, une fois
+  w = world(9 * 60); a = mate(w, 1, 0, { inv: { bread: 1, meat: 1 } }); setNpc(w, a, { hunger: 150 }); MC.stepMateCare(w, 1);
+  assert(getNpc(w, a).hunger < 150 && !w.ext[a].inv.bread && w.ext[a].inv.meat === 1, 'il mange son pain, pas la viande crue');
+  w = world(12 * 60); a = mate(w, 1, 0, { inv: { bread: 1 } }); b = mate(w, 0, 1, { inv: { cheese: 1 } }); setNpc(w, a, { hunger: 80 }); setNpc(w, b, { hunger: 80 }); minutes(w, 3);
+  assert(getNpc(w, a).hunger < 80 && getNpc(w, b).hunger < 80 && ev(w, 'mate_say', (e) => e.k === 'meal').length === 1, 'repas de midi pris ensemble');
+  w = world(15 * 60); a = mate(w, 1, 0); setNpc(w, a, { hunger: 200 }); minutes(w, 3); minutes(w, 20);
+  assert(ev(w, 'mate_say', (e) => e.idx === a && e.k === 'ask_food').length === 1, 'sac vide : il te demande un morceau, une fois');
+  // 5. il va cueillir (serpe), boire à l'eau, et revient ; l'escouade ne le tire pas en arrière pendant la course
+  w = world(15 * 60); w.day = 9; a = mate(w, 1, 0, { inv: { knife: 1 } }); setNpc(w, a, { hunger: 200, thirst: 0 }); minutes(w, 30);
+  assert(ev(w, 'mate_go', (e) => e.idx === a && e.k === 'gather').length && ev(w, 'npc_act', (e) => e.idx === a && e.o === 'gather').length && getNpc(w, a).hunger < 200, 'il cueille de quoi manger, avec le geste du héros');
+  w = world(15 * 60); w.day = 1; a = mate(w, 1, 0, { inv: { knife: 1 } }); setNpc(w, a, { hunger: 150, thirst: 0 }); minutes(w, 60);
+  assert(ev(w, 'mate_go', (e) => e.idx === a && e.k === 'gather').length === MC.CARE.tries, 'au printemps les buissons ne donnent que des herbes : trois essais, puis rien avant deux heures');
+  w = world(15 * 60); a = mate(w, 1, 0); setNpc(w, a, { thirst: 170 }); minutes(w, 30);
+  assert(ev(w, 'mate_go', (e) => e.idx === a && e.k === 'drink').length && getNpc(w, a).thirst < 100, 'il va boire à l\'eau');
+  assert(/go && go\[i\]/.test(await src('squad')) && /stepSquad\.walk = walk/.test(await src('squad')), 'l\'escouade laisse faire la course');
+  // 6. la veille : tours de garde, le meilleur d'abord ; seul, trois heures ; le héros qui dort est gardé, réveillé si un hostile vient
+  w = world(21 * 60); a = mate(w, 1, 0, { gear: { weapon: 'sword_iron' } }, 5); b = mate(w, 0, 1, {}, 3); const c = mate(w, -1, 0, {}, 1);
+  assert(MW.shiftOf(w, [a, b, c], 0) === a && MW.shiftOf(w, [a, b, c], 130) === b && MW.shiftOf(w, [a, b, c], 250) === c && MW.shiftOf(w, [a], 200) === -1 && MW.shiftOf(w, [a], 60) === a, 'tours de garde');
+  MW.installWatch(w); let r = R.sleepFor(w, 480);
+  assert(r.state !== 'alert' && ev(w, 'mate_say', (e) => e.idx === a && e.k === 'watch').length && ev(w, 'mate_say', (e) => e.k === 'night_calm').length && [a, b, c].every((i) => !(getNpc(w, i).bitFlags & FL.ASLEEP)), 'nuit calme, un veilleur ; tout le monde debout au réveil');
+  w.minute = 22 * 60; spawn(w, { gridX: X + 5, gridY: Y + 3, faction: 3, bitFlags: FL.HOSTILE | FL.BEAST }); r = R.sleepFor(w, 480);
+  assert(r.state === 'alert' && r.mins < 480 && ev(w, 'wait_alert').length && /visite/.test(R.sleepFor.text(r, '23:00')), 'un loup approche : le veilleur te réveille');
+  // au camp la nuit : la relève passe d'un mot, l'ancien guetteur va dormir (et reste endormi : stepCompanions ne le relève plus)
+  w = world(20 * 60 + 50); a = mate(w, 1, 0, { gear: { weapon: 'sword_iron' } }, 5); b = mate(w, 0, 1, { gear: { weapon: 'axe_iron' } }, 3);
+  minutes(w, 150, (q) => { NW.stepWaiting(q, 1); IB.stepCompanions(q); });
+  assert(ev(w, 'camp_shift', (e) => e.idx === a && e.to === b).length && NW.waitOf(w, b) === 'guard' && getNpc(w, a).bitFlags & FL.ASLEEP, 'la relève, deux heures après le premier tour : ' + JSON.stringify(w.wt.wait.role));
+  // 7. ils observent : le loup (et ce qu'on en sait), une fois ; le cerf ; ils causent au camp
+  w = world(15 * 60); a = mate(w, 1, 0); b = mate(w, 0, 1); const wolf = spawn(w, { gridX: X + 8, gridY: Y, faction: 3, bitFlags: FL.HOSTILE | FL.BEAST, beastVar: 0 });
+  ME.stepMateEye(w, 1); w.minute++; ME.stepMateEye(w, 1);
+  assert(ev(w, 'mate_eye', (e) => e.k === 'beast' && e.o === wolf && /loup/.test(e.text) && /meute/.test(e.text)).length === 1, 'le loup, signalé une fois');
+  setNpc(w, wolf, { hp: 0, bitFlags: FL.DEAD }); spawn(w, { gridX: X - 6, gridY: Y, faction: 3, bitFlags: FL.BEAST, beastVar: 3 }); w.minute += 60; ME.stepMateEye(w, 1);
+  assert(ev(w, 'mate_eye', (e) => e.k === 'game' && /cerf/.test(e.text)).length, 'le cerf, du gibier');
+  NW.stepWaiting(w, 1); w.wt.wait.m = 30; w.minute += 60; ME.stepMateEye(w, 1); ME.stepMateEye(w, 1);
+  assert(ev(w, 'mate_say', (e) => e.k === 'banter').length === 2 && ev(w, 'mate_say', (e) => e.k === 'banter' && e.late > 0).length === 1, 'deux causent au camp, la réponse vient après');
+  // 8. le joueur lâche l'écran : on monte le camp, le feu se monte sur place (2 planches + 2 pierres) ; touché il y a peu : rien
+  w = world(10 * 60); a = mate(w, 1, 0, { inv: { plank: 2, stone: 2, meat: 2 } }); b = mate(w, -1, 0, {}); w.idleIn = 5; minutes(w, 50, (q) => NW.stepWaiting(q, 1));
+  assert(!w.wt.wait.camp && !ev(w, 'camp_set').length, 'l\'écran a été touché : pas de camp');
+  w.idleIn = 60; minutes(w, 1, (q) => NW.stepWaiting(q, 1));
+  assert(ev(w, 'camp_set', (e) => e.why === 'idle').length && w.structures.some((st) => st.kind === 'campfire' && !st.taken) && !w.ext[a].inv.plank && ev(w, 'crafted', (e) => e.out === 'campfire').length, 'camp monté, feu de planches et de pierres');
+  setNpc(w, h = w.playerIdx, { gridX: X + 7 }); minutes(w, 1, (q) => NW.stepWaiting(q, 1)); assert(!w.wt.wait.camp && w.ext[a].inv.campfire === 1, 'on repart : le foyer est remballé');
+  // 9. retour après un verrouillage : la nuit, le camp est déjà là, chacun à sa place ; les dormeurs dorment, le guetteur veille
+  w = world(23 * 60); a = mate(w, 9, 0, { inv: { campfire: 1 }, gear: { weapon: 'sword_iron' } }, 5); b = mate(w, 0, 8); c === c;
+  assert(!CS.campResume(w, 5) && CS.campResume(w, 600), 'trente secondes au moins');
+  const p0 = getNpc(w, w.playerIdx); assert([a, b].every((i) => Math.max(Math.abs(getNpc(w, i).gridX - p0.gridX), Math.abs(getNpc(w, i).gridY - p0.gridY)) <= 2), 'chacun près du héros');
+  assert(ev(w, 'camp_set', (e) => e.why === 'resume').length && w.structures.some((st) => st.kind === 'campfire' && !st.taken) && NW.waitOf(w, a) === 'guard' && getNpc(w, b).bitFlags & FL.ASLEEP && NW.waitOf(w, b) === 'rest', 'le camp est là : ' + JSON.stringify(w.wt.wait.role));
+  // 10. les métiers au camp : le cueilleur, le guérisseur qui prépare un remède, le mage qui trace son cercle
+  w = world(10 * 60); a = mate(w, 1, 0, { inv: { knife: 1 }, dx: [0, 0, 0, 0, DI.xpFor(20), 0, 0] }); b = mate(w, 0, 1, { inv: { yarrow: 2, water: 1 }, dx: [0, 0, 0, DI.xpFor(20), 0, 0, 0] });
+  assert(CW.workOf(w, a, false) === 'forage' && CW.workOf(w, a, true) === '' && (CW.brewOf(w, b) === '' || CW.workOf(w, b, false) === 'brew'), 'cueilleur, guérisseur');
+  // branchements : le cœur, la reprise, l'écran touché, les bulles
+  const sc = await src('sim_core'), mn = await src('main'), as = await src('anim_sim'), rs = await src('rest');
+  assert(/stepErrands\(s\); stepMateCare\(s, clk\); stepMateEye\(s, clk\)/.test(sc) && /installWatch\(s\)/.test(sc) && /campResume\(/.test(mn) && /s\.idleIn = /.test(mn) && /napAt = Date\.now\(\)/.test(mn) && /feedMateFx\(app, e\)/.test(as) && /W\.who\(s, who\)/.test(rs), 'branchements');
+});
+// <<< tests compagnons
 const ok = results.filter((r) => r[0]).length;
 const lines = results.map((r) => (r[0] ? '✅ ' : '❌ ') + r[1] + (r[2] ? '\n   ' + r[2] : ''));
 globalThis.__RESULTS__ = { ok, total: results.length, lines };

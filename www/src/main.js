@@ -19,7 +19,7 @@ import { beastKind } from './herd.js';
 import { feedLifeFx } from './life_fx.js'; import { feedNemesisFx } from './nemesis_fx.js'; import { feedDecorFx } from './gfx_decor.js'; import { feedWorldFx } from './world_fx.js'; import { feedHeftFx } from './gfx_heft.js'; import { feedWardFx } from './ward_fx.js'; import { feedNightFx } from './night_fx.js'; import { feedHomeFx } from './home_fx.js'; import { feedPickFx } from './pick_fx.js'; import { feedDress } from './dress_fx.js';
 import { feedSocietyFx } from './ui_society.js'; import { openSquad, squadSelect, updateSquadHud } from './ui_squad.js';
 import { saveLocalTlv, loadLocalTlv, exportSaveFile, importSaveFile, resetCampaign } from './save.js';
-import { dozeOff, wakeUp } from './rest.js'; import { feedBody } from './ui_body.js'; import { openSuccession } from './ui_dynasty.js';
+import { dozeOff, wakeUp } from './rest.js'; import { campResume } from './camp_set.js'; import { feedBody } from './ui_body.js'; import { openSuccession } from './ui_dynasty.js';
 import { hapticTap, unlockAudio, resolveSoundAsset, requestPersistentStorage, lockLandscape, deleteCloudAccount } from './native_bridge.js';
 
 const FL = MATH_CAPS.FLAGS, T = I18N.fr, PARTY = [{}, {}, {}, {}], VIEW = { party: PARTY, actions: [], ap: 10 }, N = {};
@@ -83,6 +83,7 @@ function frame(t) {
   stepWake(app, dt); // paupières (wake_view.js)
   if (app.hitstop > 0) { app.hitstop -= dt; return; } // TactileJuice hitstop 40 ms
   const s = app.state;
+  s.idleIn = (t - app.touchT) / 1000; // secondes sans toucher l'écran : au-delà de 45, les compagnons montent le camp (camp_set.js)
   if (!app.dead) { app.acc += dt; while (app.acc >= 0.1) { app.acc -= 0.1; simStep(app); } } // héros mort : le monde retient son souffle le temps de choisir qui continue
   onEvents(app);
   if (app.dead) app.move = null; else if (app.creating) stepIntro(app, dt); else { stepMoveInput(app, dt); stepCombatFlow(app, dt); stepTapAct(app, dt); } // joystick / manette / clavier + détection + action contextuelle
@@ -111,8 +112,10 @@ const FLAGS = { talk: false, win: false }, IDLE = [{ key: 'map', label: 'Carte',
 
 export function pauseGpuForMenu(on) { appState.gpuPaused = !!on; if (!on) appState.last = performance.now(); return appState.gpuPaused; }
 
+const awayOf = (s) => { const t = s.settings.napAt; delete s.settings.napAt; return t ? (Date.now() - t) / 1000 : 0; }; // secondes passées hors du jeu (téléphone verrouillé, partie quittée)
 export async function resumeFromSleep() {
-  if (appState.state && !appState.dead) wakeUp(appState.state); // le héros et les siens se relèvent là où ils se sont endormis : 3 s de grâce (rest.js)
+  if (appState.state && !appState.dead) { const away = awayOf(appState.state); wakeUp(appState.state); campResume(appState.state, away); } // le héros et les siens se relèvent là où ils se sont endormis : 3 s de grâce (rest.js) ; absent longtemps : le camp est monté (camp_set.js)
+  appState.touchT = performance.now();
   await unlockAudio();
   if (appState.ctx) appState.ctx.needsResync = true;
   appState.last = performance.now();
@@ -151,17 +154,18 @@ export async function startGame(mode = 'new', hero = null) {
     };
   } catch (e) { app.worker = null; }
   buildMeshes(app); app.buildMeshes = () => buildMeshes(app);
-  if (!fresh) wakeUp(s);
+  if (!fresh) { const away = awayOf(s); wakeUp(s); campResume(s, away); } // partie reprise : le camp a été monté pendant l'absence (camp_set.js)
   const pm = app.ctx.entityMeshes.get(getNpc(s, s.playerIdx, N).entityId); closeEyes(app, fresh ? { soft: true } : { pm }); // yeux fermés le temps que tout soit prêt (wake_view.js) ; reprise : il se réveille
   if (!(getNpc(s, s.playerIdx, N).bitFlags & FL.ALIVE)) openSuccession(app, null); // partie quittée devant l'écran de succession
   resolveSoundAsset('wake')();
   revealFog(s, getNpc(s, s.playerIdx, N).gridX, getNpc(s, s.playerIdx, N).gridY, 10);
   app.ctx.canvas.addEventListener('pointerup', (ev) => handleTap(app, ev)); initAnatomyPress(app, pickAt); // appui long sur un ennemi : viser un membre
-  const sleepSave = () => { if (!appState.creating) dozeOff(s); return keep(s); }; // quitter le jeu endort le groupe sur place (rest.js) ; création ouverte : rien n'est écrit
+  const sleepSave = () => { if (!appState.creating) { dozeOff(s); s.settings.napAt = Date.now(); } return keep(s); }; // quitter le jeu endort le groupe sur place (rest.js) ; création ouverte : rien n'est écrit
   window.addEventListener('pagehide', sleepSave);
   document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'hidden') sleepSave(); else resumeFromSleep(); });
   app.hint = s.settings.hint || T.hint_first; app.hintT = fresh ? 600 : 0; // phrase du réveil (départ direct) ; la création la rejoue à sa fermeture
-  app.running = true; app.last = performance.now();
+  app.running = true; app.last = app.touchT = performance.now();
+  for (const k of ['pointerdown', 'keydown']) window.addEventListener(k, () => { app.touchT = performance.now(); }, { capture: true, passive: true }); // le joueur a-t-il lâché l'écran ? (s.idleIn, lu par npc_wait)
   requestAnimationFrame(frame);
   return s;
 }

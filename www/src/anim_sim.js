@@ -16,6 +16,7 @@ import { rankKey, rankStyle } from './gest_more.js';
 import { askAnim, loadAnimLinks } from './anim_links.js';
 import { braceFor, doorTouch, stepEnvTouch } from './env_touch.js';
 import { feedWaitFx, stepHeroWait } from './wait_anim.js';
+import { feedMateFx } from './mate_fx.js'; // ce que disent et montrent les compagnons
 import { stepGait } from './gait_feed.js';
 import { feedFight, stepFight } from './fight_fx.js'; import { stepHitMarks } from './hit_mark.js';
 import './anim_inert.js';
@@ -94,6 +95,7 @@ export function feedSimAnim(app, ev) {
   for (const e of ev) {
     if (e.t === 'death') { flair(app, s, e); continue; }
     if (feedWaitFx.reads.test(e.t)) { feedWaitFx(app, e); continue; } // ceux qui attendent le héros se plaignent, font du feu
+    if (feedMateFx.reads.test(e.t)) { feedMateFx(app, e); continue; } // les compagnons parlent, montrent, se relaient (mate_fx.js)
     const L = simGestures(e, s); for (let k = 0; k < L.length; k++) put(app, s, L[k]);
   }
 }

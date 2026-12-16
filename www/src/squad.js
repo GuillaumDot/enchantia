@@ -101,6 +101,8 @@ function walk(s, i, gx, gy) {
   return (x !== n.gridX || y !== n.gridY) && !!politeStep(s, i, x, y, null, null, 1);
 }
 
+stepSquad.walk = walk; // un pas vers (gx, gy) : courses des compagnons (mate_go.js)
+
 // Formation derrière le héros selon sa dernière direction de marche (rang 0 derrière, puis flancs arrière).
 function slot(s, rank, tight) {
   const p = getNpc(s, s.playerIdx, P), S = sq(s), bx = -S.dx, by = -S.dy, qx = -by, qy = bx, c = (v) => Math.max(-2, Math.min(2, v));
@@ -111,13 +113,14 @@ function slot(s, rank, tight) {
 // Par pas de simulation, hors combat : chaque recrue applique son ordre. Retourne le nombre de pas faits.
 export function stepSquad(s) {
   if (s.combat || s.playerIdx < 0) return 0;
-  const p = getNpc(s, s.playerIdx, P), S = sq(s), list = mates(s); let moved = 0;
+  const p = getNpc(s, s.playerIdx, P), S = sq(s), list = mates(s), go = s.wt && s.wt.mate && s.wt.mate.go; let moved = 0;
   if (S.px >= 0 && (p.gridX !== S.px || p.gridY !== S.py)) { S.dx = Math.sign(p.gridX - S.px); S.dy = Math.sign(p.gridY - S.py); }
   S.px = p.gridX; S.py = p.gridY;
   list.forEach((i, rank) => {
     const e = s.ext[i], n = getNpc(s, i, B), o = e.order || 'follow', d = cheb(n, p), rc = s.react && s.react[i];
     if (o === 'ride') { if (n.gridX !== p.gridX || n.gridY !== p.gridY) { setNpc(s, i, { gridX: p.gridX, gridY: p.gridY }); moved++; } return; } // le cheval que monte le héros reste sous lui (steed.js)
     if (rc && rc.act === 'engage' && rc.t > s.tick) return; // au contact d'une menace (npc_react.js) : pas de tiraillement avec la formation
+    if (go && go[i]) return; // en course (mate_go.js) : il revient de lui-même
     if (o === 'hold' || o === 'goto') {
       if (e.ax === undefined) { e.ax = n.gridX; e.ay = n.gridY; }
       const da = Math.max(Math.abs(n.gridX - e.ax), Math.abs(n.gridY - e.ay));

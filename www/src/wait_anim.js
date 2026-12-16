@@ -41,7 +41,7 @@ export function waitPose(ctx, s, m, u, i, stT, h) {
 
 // Les rôles du camp (npc_camp.js) : le guetteur posté face au dehors, le cuisinier qui remue la marmite, le soigneur à genoux, celui
 // qui aiguise sa lame, le dormeur roulé sur le côté. Le centre du camp : le feu, sinon le héros.
-const ROLE = { guard: 1, cook: 1, mend: 1, whet: 1, rest: 1 };
+const ROLE = { guard: 1, cook: 1, mend: 1, whet: 1, rest: 1, brew: 1, ward: 1 }; // brew : le remède au feu ; ward : le mage à genoux dans son cercle (camp_work.js)
 function role(ctx, s, m, u, r, h, night) {
   const pm = ctx.entityMeshes.get(s.playerIdx + 1), f = fireOf(ctx, m.position.x, m.position.z), c = f || (pm ? pm.position : m.position);
   const pick = (...L) => L.find((k) => u.rig.has(k)) || L[L.length - 1];
@@ -49,6 +49,8 @@ function role(ctx, s, m, u, r, h, night) {
     u.spot = { x: c.x + Math.sin(a) * R, z: c.z + Math.cos(a) * R }; u.lnP = { clip: pick(night ? 'look_around' : 'arms_crossed', 'guard', 'arms_crossed'), t: 6, for: 30 + (h % 20), fx: c.x + Math.sin(a) * R * 3, fz: c.z + Math.cos(a) * R * 3 }; return true; }
   if (r === 'cook' && f) { const a = Math.atan2(m.position.x - f.x, m.position.z - f.z); u.spot = { x: f.x + Math.sin(a) * 0.9, z: f.z + Math.cos(a) * 0.9 }; u.lnP = { clip: pick('stir', 'tend_fire'), t: 4, for: 25, fx: f.x, fz: f.z }; return true; }
   if (r === 'mend' && pm) { u.spot = { x: pm.position.x + 0.7, z: pm.position.z + 0.4 }; u.lnP = { clip: pick('kneel', 'sit_rest'), t: 4, for: 20, fx: pm.position.x, fz: pm.position.z }; return true; }
+  if (r === 'brew') { const a = f ? Math.atan2(m.position.x - f.x, m.position.z - f.z) + 0.8 : 0; u.spot = f ? { x: f.x + Math.sin(a) * 1.1, z: f.z + Math.cos(a) * 1.1 } : null; u.lnP = { clip: pick('stir', 'kneel', 'sit_rest'), t: 4, for: 25, fx: c.x, fz: c.z }; return true; }
+  if (r === 'ward') { u.spot = null; u.lnP = { clip: pick('pray', 'kneel', 'sit_rest'), t: 0, for: 30, fx: c.x, fz: c.z }; return true; }
   if (r === 'whet') { u.spot = null; u.lnP = { clip: pick('sharpen', 'sit_rest'), t: 0, for: 20 + (h % 15) }; return true; }
   if (r === 'rest') { u.spot = null; u.lnP = { clip: pick('sleep_curled', 'lie_hurt'), t: 0, for: 240 }; return true; } // endormi : le vrai sommeil (body.js)
   return false;
@@ -78,7 +80,7 @@ export function feedWaitFx(app, e) {
     m.userData.lnP = null; if (o) faceToward(m, o.position.x, o.position.z); R.play(m, R.has('point') ? 'point' : 'call_out');
   } else if (e.t === 'camp_cook') { say(app, m, CAMP_LINES.cook[(e.idx + (s.day | 0)) & 1]); const o = e.to >= 0 && app.ctx.entityMeshes.get(e.to + 1); if (o) faceToward(m, o.position.x, o.position.z); R.play(m, 'give');
   } else if (e.t === 'wait_fire') {
-    const pool = WAIT_LINES[e.k === 'torch' ? 'torch' : 'fire']; say(app, m, pool[(e.idx + (s.day | 0)) % pool.length]);
+    const pool = WAIT_LINES[e.k === 'torch' ? 'torch' : 'fire']; if (!e.quiet) say(app, m, pool[(e.idx + (s.day | 0)) % pool.length]); // quiet : sa réplique du camp vient d'être dite (camp_set.js)
     if (e.k === 'fire' && e.x !== undefined) { faceToward(m, e.x * CM, e.y * CM); R.play(m, 'tend_fire', undefined, { for: 3 }); }
   }
 }
