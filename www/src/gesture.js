@@ -79,7 +79,7 @@ export function actGesture(kind, o, sub, tall) {
   if (o === 'planche' || o === 'planches') return ['saw', -1, 2.7, 1.05];
   if (o === 'rummage' || kind === 'search') return ['rummage', -1, 2.2, 0.85]; // sac, tas, dépouille au sol (ground.js) : un genou à terre, tant que la fenêtre de fouille est ouverte
   if (o === 'gather' || o === 'search' || o === 'salvage') return ['gather', -1, 1.9, 0.8];
-  if (o === 'fish') return ['fish_cast', -1, 4, 1.3]; if (o === 'drink') return ['scoop', -1, 0, 1.05];
+  if (o === 'fish') return ['fish_cast', -1, 4, 1.3]; if (o === 'drink') return ['scoop', -1, 0, 1.05]; if (o === 'wash') return ['wash', -1, 2.4, 1.05];
   if (o === 'lait') return ['milk', -1, 2.4, 0.9];
   if (/^cook/.test(o || '')) return ['stir', -1, 2.6, 1.05];
   if (o === 'take' || kind === 'pickup' || kind === 'drop') return ['pickup', 0.06, 0, 0.6];
@@ -88,6 +88,7 @@ export function actGesture(kind, o, sub, tall) {
   if (o === 'rest') return ['sit_warm', -1, 5, 1.5];
   if (o === 'push') return ['push', -1, 0, 1.05]; if (o === 'mend') return ['build', -1, 2.6, 1.05];
   if (o === 'look') return ['look_around', -1, 0, 9]; if (o === 'deed') return ['read', -1, 2.5, 9];
+  if (kind === 'doc') return [o === 'read_map' || o === 'read_scroll' ? o : 'read', -1, 0.8, 9]; // lire un écrit : livre, rouleau ou carte (ui_read.js), tenu tant que la fenêtre est ouverte
   if (sub === 'altar') return ['pray', -1, 2.6, 1.2]; if (sub === 'bar') return ['drink', -1, 0, 9];
   return null;
 }

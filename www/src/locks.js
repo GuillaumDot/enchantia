@@ -1,0 +1,132 @@
+// www/src/locks.js — Serrures et crochets (pur, 0 DOM/Three/aléa). Les maisons ferment à clé la nuit (21 h -> 7 h), la geôle toujours ;
+// les coffres ont leur serrure, plus ou moins forte selon la pièce ; les poternes des enceintes sont barrées. Qui a un crochet (forgeron,
+// arrière-boutique, brigands) peut tenter sa chance : la Traque guide la main, la serrure résiste, le noir complet fait chercher à
+// tâtons. Raté : ça grince, le crochet peut casser, les dormeurs voisins s'éveillent ; vu (lumière, light.js), c'est un vol aux yeux
+// du bourg. Même règle pour le héros et pour les voleurs des repaires (burglary.js). On ouvre toujours de l'intérieur (sauf la geôle).
+// Transitoire : s.lk = { d: portes crochetées, c: coffres, g: poternes (jusqu'à l'aube), cd, msg }.
+import { MATH_CAPS } from './data_world.js';
+import { getNpc, setNpc, hash2D } from './state.js';
+import { roomAt, roomById, GATES } from './interiors.js';
+import { SETTLEMENTS } from './settlement.js';
+import { discLevel, gainXp, D } from './disciplines.js';
+import { witnesses, commit, soc } from './repute.js';
+import { homeOf } from './household.js';
+import { lightAt, litOf } from './light.js';
+
+const FL = MATH_CAPS.FLAGS, N = {}, M = {};
+// Force des serrures (0 = pas de serrure) : porte et coffre, par type de pièce (interiors.js ROOM_FR).
+export const DOOR_LOCK = Object.freeze({ cottage: 1, shack: 0, house: 2, manor: 4, farm: 1, cabin: 1, tavern: 0, tavern_port: 0, inn: 0, smithy: 3, temple: 0,
+  barracks: 4, prison: 5, bathhouse: 2, mill: 2, herbalist: 2, stable: 1, black_market: 3 });
+export const CHEST_LOCK = Object.freeze({ cottage: 0, shack: 0, house: 1, manor: 3, farm: 0, cabin: 0, tavern: 1, tavern_port: 1, inn: 1, smithy: 2, temple: 3,
+  barracks: 2, prison: 3, bathhouse: 1, mill: 1, herbalist: 1, stable: 0, black_market: 4 });
+export const GATE_LOCK = Object.freeze({ hamlet: 1, village: 2, town: 3, city: 4, fort: 4 });
+// base : chance (%) d'un apprenti sur une serrure 0 ; lvl : ce que retire chaque cran ; dark : à tâtons ; snap : casse du crochet ;
+// wake : chance qu'un dormeur à 3 cases s'éveille au grincement ; cd : pas entre deux essais ; xp : par cran crocheté.
+export const PICK = Object.freeze({ base: 62, lvl: 16, dark: 10, snap: 30, wake: 40, wakeR: 3, cd: 20, xp: 3, min: 6, max: 95, close: 21, open: 7 });
+
+export const lk = (s) => s.lk || (s.lk = { d: {}, c: {}, g: {}, cd: {}, msg: 0 });
+const dawnTick = (s) => s.tick + (((PICK.open * 60 - s.minute + 1440) % 1440) || 1440) * 10; // crocheté : ouvert jusqu'au matin
+const shut = (s) => s.minute >= PICK.close * 60 || s.minute < PICK.open * 60;
+const hasPick = (s, i) => ((s.ext[i] || {}).inv || {}).lockpick > 0;
+
+// La pièce r est-elle au héros (foyer, maison achetée, chambre louée) ?
+export function mine(s, r) {
+  const H = homeOf(s), S = soc(s);
+  return !!r && ((H && H.h && roomAt(H.h[0], H.h[1]) === r) || (S.own && roomAt(S.own[0], S.own[1]) === r) || s.domains.some((d) => d.owner === s.playerIdx && d.room === r.id));
+}
+// Force de la serrure qui ferme la porte de r pour qui vient de dehors (inside : de dedans), 0 si elle s'ouvre.
+export function doorLock(s, r, inside = false) {
+  if (!r) return 0;
+  const lvl = DOOR_LOCK[r.type] | 0;
+  if (!lvl || (inside && r.type !== 'prison') || lk(s).d[r.id] > s.tick || mine(s, r)) return 0;
+  return r.type === 'prison' || shut(s) ? lvl : 0;
+}
+// Force de la serrure du coffre de r, 0 s'il s'ouvre (chez soi, déjà crocheté, ou vidé).
+export function chestLock(s, r) {
+  if (!r) return 0;
+  const lvl = CHEST_LOCK[r.type] | 0;
+  if (!lvl || lk(s).c[r.id] > s.tick || mine(s, r) || (s.settings.rooms || []).includes(r.id)) return 0;
+  return lvl;
+}
+export function gateLock(s, g) {
+  if (!g || g.cells.length > 2 || lk(s).g[g.id] > s.tick) return 0; // une herse ne se crochète pas : seulement les poternes
+  const t = SETTLEMENTS[g.town]; return GATE_LOCK[t && t.kind] || 2;
+}
+
+// Chance (%) que i crochète une serrure de force lvl en (x, y).
+export function pickChance(s, i, lvl, x, y) {
+  const sk = discLevel(s, i, D.TRAQUE), dark = lightAt(s, x, y) < 0.12 && !litOf(s, i);
+  return Math.max(PICK.min, Math.min(PICK.max, PICK.base + sk - lvl * PICK.lvl - (dark ? PICK.dark : 0)));
+}
+
+// Grincement : les dormeurs proches peuvent s'éveiller (ceux de la pièce si on est dedans ou sur le seuil).
+function creak(s, x, y, by, salt) {
+  const out = [];
+  for (let j = 0; j < s.npcCount; j++) {
+    if (j === by) continue;
+    const n = getNpc(s, j, M); if ((n.bitFlags & (FL.ALIVE | FL.ASLEEP | FL.DEAD | FL.BEAST)) !== (FL.ALIVE | FL.ASLEEP)) continue;
+    if (Math.max(Math.abs(n.gridX - x), Math.abs(n.gridY - y)) > PICK.wakeR) continue;
+    if ((hash2D(j, s.tick + salt, s.seed ^ 0x3a7) >>> 0) % 100 >= PICK.wake) continue;
+    setNpc(s, j, { bitFlags: n.bitFlags & ~FL.ASLEEP }); if (s.wd && s.wd.doze) delete s.wd.doze[j];
+    const r = s.rt && s.rt[j]; if (r) r.wk = s.tick + 300; // éveillé en sursaut : il ne se rendort pas tout de suite
+    out.push(j); s.events.push({ t: 'lock', k: 'woken', idx: j, by, x: n.gridX, y: n.gridY, tick: s.tick });
+  }
+  return out;
+}
+// Vu en train de crocheter : pour le héros, un vol aux yeux du bourg ; pour un voleur des repaires, on crie au voleur (burglary.js).
+function seen(s, i, x, y, town) {
+  const W = witnesses(s, x, y, i); if (!W.length) return -1;
+  if (i === s.playerIdx) commit(s, 'theft', x, y, { town, wit: [] });
+  s.events.push({ t: 'lock', k: 'cry', idx: W[0], tg: i, x, y, tick: s.tick });
+  return W[0];
+}
+
+// Tente de crocheter : what 'door' | 'chest' (id = pièce) | 'gate' (id = porte des enceintes). -> { ok, text, picked, cry, clip }
+export function pickLock(s, i, what, id) {
+  const L = lk(s), r = what === 'gate' ? null : roomById(id), g = what === 'gate' ? GATES[id - 1] : null;
+  const lvl = what === 'gate' ? gateLock(s, g) : what === 'chest' ? chestLock(s, r) : doorLock(s, r);
+  const x = g ? g.x : r ? (what === 'door' ? r.out[0] : r.x) : 0, y = g ? g.y : r ? (what === 'door' ? r.out[1] : r.y) : 0, town = g ? g.town : r ? r.town : -1;
+  if (!lvl) return { ok: true, picked: true, text: 'Ce n\'est pas fermé.' };
+  if (!hasPick(s, i)) return { ok: false, text: 'Fermé à clé. Il te faudrait un crochet (forgeron, arrière-boutique).' };
+  if (L.cd[i] > s.tick) return { ok: false, text: 'Doucement… tes doigts tremblent encore.' };
+  L.cd[i] = s.tick + PICK.cd;
+  const salt = id * 7 + (what === 'gate' ? 3 : what === 'chest' ? 1 : 0), h = hash2D(s.tick, salt, s.seed ^ 0x10c4) >>> 0, pct = pickChance(s, i, lvl, x, y);
+  if (h % 100 < pct) {
+    const until = dawnTick(s); if (what === 'gate') L.g[id] = until; else if (what === 'chest') L.c[id] = until; else L.d[id] = until;
+    gainXp(s, i, D.TRAQUE, PICK.xp * lvl);
+    s.events.push({ t: 'lock', k: 'picked', what, id, idx: i, x, y, tick: s.tick });
+    const w = seen(s, i, x, y, town);
+    return { ok: true, picked: true, cry: w, clip: 'loot_chest', text: (what === 'chest' ? 'Clic. Le couvercle se soulève.' : what === 'gate' ? 'Le pêne cède : la poterne s\'entrouvre.' : 'Clic. La porte cède sans bruit.') + (w >= 0 ? ' « Au voleur ! »' : '') };
+  }
+  gainXp(s, i, D.TRAQUE, 1);
+  const e = s.ext[i], snap = ((h >>> 8) % 100) < PICK.snap - (discLevel(s, i, D.TRAQUE) >> 2);
+  if (snap) e.inv.lockpick--;
+  s.events.push({ t: 'lock', k: 'fail', what, id, idx: i, x, y, snap, tick: s.tick });
+  const woke = creak(s, x, y, i, salt), w = woke.length ? seen(s, i, x, y, town) : -1;
+  return { ok: false, cry: w, clip: 'loot_chest', text: (snap ? 'Le crochet casse dans la serrure.' : `La serrure résiste (${pct} %).`) + (w >= 0 ? ' Quelqu\'un s\'est réveillé : « Au voleur ! »' : woke.length ? ' On remue, à côté…' : '') };
+}
+
+// Dans le doors.bumpDoor : la porte poussée est-elle fermée à clé pour i ? Annonce une fois par porte et par 3 s.
+export function bumpLocked(s, r, i, x0, y0) {
+  if (i !== s.playerIdx) return false;
+  const lvl = doorLock(s, r, roomAt(x0, y0) === r); if (!lvl) return false;
+  const L = lk(s); if (!(L.msg > s.tick && L.mr === r.id)) { L.msg = s.tick + 30; L.mr = r.id; s.events.push({ t: 'lock', k: 'locked', what: 'door', id: r.id, idx: i, pick: hasPick(s, i), x: r.out[0], y: r.out[1], tick: s.tick }); }
+  return true;
+}
+bumpLocked.has = hasPick;
+
+// Une fois par seconde : le héros qui rôde dans la maison d'autrui la nuit, debout ou torche au poing, peut réveiller un dormeur.
+export function stepLocks(s) {
+  if (s.tick % 10 || s.playerIdx < 0 || s.combat) return 0;
+  const i = s.playerIdx, p = getNpc(s, i, N), r = roomAt(p.gridX, p.gridY); if (!r || !r.in || mine(s, r) || !shut(s)) return 0;
+  const noise = (p.posture % 3 ? 2 : 6) + (litOf(s, i) ? 18 : 0); let k = 0; // % par seconde, par dormeur à 2 cases
+  for (let j = 0; j < s.npcCount; j++) {
+    if (j === i) continue;
+    const n = getNpc(s, j, M); if ((n.bitFlags & (FL.ALIVE | FL.ASLEEP | FL.BEAST)) !== (FL.ALIVE | FL.ASLEEP) || roomAt(n.gridX, n.gridY) !== r) continue;
+    if (Math.max(Math.abs(n.gridX - p.gridX), Math.abs(n.gridY - p.gridY)) > 2 || (hash2D(j, s.tick, s.seed ^ 0x51e) >>> 0) % 100 >= noise) continue;
+    setNpc(s, j, { bitFlags: n.bitFlags & ~FL.ASLEEP }); const rt = s.rt && s.rt[j]; if (rt) rt.wk = s.tick + 300;
+    s.events.push({ t: 'lock', k: 'woken', idx: j, by: i, x: n.gridX, y: n.gridY, tick: s.tick }); k++;
+    seen(s, i, p.gridX, p.gridY, r.town);
+  }
+  return k;
+}

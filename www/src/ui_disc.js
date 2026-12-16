@@ -8,6 +8,7 @@ import { FEATS } from './feats.js';
 import { nearestMaster } from './masters.js';
 import { MASTERY } from './mastery.js';
 import { morphOfNpc, morphHint, BODY } from './physique.js';
+import { HEFT, forceOf, forceWord, trainOf, pushKg, liftKg, loadedKg } from './heft.js';
 import { TAME } from './taming.js';
 import { PROFILES, GUARDS, COATS } from './forge_parts.js';
 import { nameOf } from './interact_npc.js';
@@ -91,7 +92,9 @@ function bodyBox(col, s, idx) {
   for (const [label, v] of [['Chair', n.bodyFat], ['Muscle', n.bodyFitness]]) { const r = h('div', 'sh-meter', box); h('span', '', r, label); bar(r, 'good', (v | 0) / BODY.cap); h('em', '', r, String(v | 0)); }
   const fx = [m.dmg ? `dégâts ${m.dmg > 0 ? '+' : ''}${m.dmg}` : '', m.acc ? `précision ${m.acc > 0 ? '+' : ''}${m.acc}` : '', m.kg ? `charge ${m.kg > 0 ? '+' : ''}${m.kg} kg` : '', m.cold ? `froid ${m.cold > 0 ? '+' : ''}${m.cold}` : ''].filter(Boolean);
   if (fx.length) h('p', 'pg-fx', box, fx.join(' · '));
-  h('p', 'muted pg-hint', box, morphHint(n));
+  const f = forceOf(s, idx), r = h('div', 'sh-meter', box); h('span', '', r, 'Force'); bar(r, 'good', Math.min(1, f / 100)); h('em', '', r, String(f)); // heft.js : muscle + métier + gestes de force
+  h('p', 'pg-fx', box, `${forceWord(f)} · pousse ${pushKg(s, idx)} kg · soulève ${liftKg(s, idx)} kg · pèse ${Math.round(loadedKg(s, idx))} kg chargé`);
+  h('p', 'muted pg-hint', box, morphHint(n) + (trainOf(s, idx) < HEFT.train ? ' Pousser, tirer, porter lourd : la force vient en forçant.' : ''));
 }
 
 // Rend l'onglet dans el. el.dataset.d garde la discipline choisie.

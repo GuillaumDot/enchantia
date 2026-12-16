@@ -1,0 +1,50 @@
+#!/usr/bin/env node
+// tools/savesize.mjs — Où partent les octets de la sauvegarde (limite 90 Ko, SIM.SAVE_MAX) : par bloc du fichier, par clé du JSON
+// (ext, w, soc, gnd…), par sous-clé de s.w, et par champ d'ext (poids cumulé sur tous les êtres). Monde complet sous Node (sim_core),
+// voyageur nourri qui change de bourg comme dans scripts/soak.mjs.
+//   node tools/savesize.mjs [graine=7] [jours=10] [--every 5] [--top 12]
+// Avant d'ajouter un champ d'ext ou une clé de s.w : mesurer ici avant/après ; un champ fréquent peut prendre un alias dans save.js
+// (jamais une clé d'ext d'une seule lettre majuscule : réservées aux alias).
+import { pathToFileURL } from 'url';
+import { srcDir } from './lib/repo.mjs';
+
+const imp = (m) => import(pathToFileURL(srcDir() + '/' + m + '.js').href);
+const [core, state, grid, collide, save, town] = await Promise.all(['sim_core', 'state', 'grid', 'collide', 'save', 'settlement'].map(imp));
+const pos = process.argv.slice(2).filter((a) => !a.startsWith('--')), opt = (k, d) => { const i = process.argv.indexOf(k); return i > 0 ? +process.argv[i + 1] : d; };
+const seed = +(pos[0] || 7) >>> 0, days = +(pos[1] || 10), every = opt('--every', 5), top = opt('--top', 12);
+const s = state.createWorldState(seed); collide.installCollide(s, grid.getCell); core.populateWorld(s, { name: 'Veilleur' }); core.installSim(s);
+const TOWNS = town.SETTLEMENTS.filter((t) => t.r > 0);
+const kb = (n) => (n / 1024).toFixed(1).padStart(6) + ' Ko';
+const len = (v) => (v === undefined ? 0 : JSON.stringify(v).length);
+
+function tend(hour) { // même voyageur que scripts/soak.mjs : nourri, et il change de bourg toutes les deux heures
+  const p = s.playerIdx, n = state.getNpc(s, p); if (!(n.bitFlags & 1)) return;
+  state.setNpc(s, p, { hunger: 40, thirst: 40, cold: 0, fatigue: 20, hp: n.maxHp });
+  if (hour % 2 || !TOWNS.length) return;
+  const t = TOWNS[((s.day * 12 + (hour >> 1)) >>> 0) % TOWNS.length];
+  for (let r = t.r + 3; r < t.r + 30; r++) for (let k = 0; k < 8; k++) { const x = Math.round(t.x + Math.cos(k * 0.785) * r), y = Math.round(t.y + Math.sin(k * 0.785) * r); if (!s.blocked(x, y, p)) { state.setNpc(s, p, { gridX: x, gridY: y }); return; } }
+}
+
+async function report() {
+  const r = await save.saveLocalTlv(s), b = r.bytes, dv = new DataView(b.buffer, b.byteOffset, b.byteLength), blocks = [];
+  let json = null; try { json = JSON.parse(save.saveLocalTlv.text(b)); } catch (e) { /* ancien format */ }
+  for (let p = 10; p < b.length - 4;) { const t = dv.getUint8(p), l = dv.getUint32(p + 1, true), u = b.subarray(p + 5, p + 5 + l); blocks.push([t, l]); if (!json && u[0] === 123) try { json = JSON.parse(new TextDecoder().decode(u)); } catch (e) { /* pas le JSON */ } p += 5 + l; }
+  console.log(`\njour ${s.day} : ${kb(r.size)} sur ${kb(core.SIM.SAVE_MAX)} (${s.npcCount} êtres, ${s.grid.edits.size} cases retouchées)`);
+  const NAMES = { 1: 'META', 2: 'NPCS (64 o/être)', 3: 'EDITS (8 o/case)', 4: 'FORGED', 5: 'RAW (inventaires, 5 o/objet)', 6: 'DICT', 7: 'JSON', 8: 'FOG', 9: 'JSON compressé', 21: 'ARMS' }; // save.js T
+  console.log('  blocs : ' + blocks.sort((a, c) => c[1] - a[1]).filter(([, l]) => l >= 512).map(([t, l]) => `${NAMES[t] || 'bloc ' + t} ${kb(l).trim()}`).join(' · '));
+  if (!json) return;
+  const keys = Object.keys(json).map((k) => [k, len(json[k])]).sort((a, c) => c[1] - a[1]);
+  console.log('  JSON (caractères) : ' + keys.slice(0, top).map(([k, n]) => `${k} ${kb(n).trim()}`).join(' · '));
+  if (json.w) console.log('  s.w : ' + Object.keys(json.w).map((k) => [k, len(json.w[k])]).sort((a, c) => c[1] - a[1]).slice(0, top).map(([k, n]) => `${k} ${kb(n).trim()}`).join(' · '));
+  const ext = {}; let beings = 0;
+  for (const e of json.ext || []) if (e && typeof e === 'object') { beings++; for (const k in e) ext[k] = (ext[k] || 0) + k.length + 3 + len(e[k]); }
+  console.log(`  ext (${beings} êtres, champ : poids cumulé) : ` + Object.entries(ext).sort((a, c) => c[1] - a[1]).slice(0, top).map(([k, n]) => `${k} ${kb(n).trim()}`).join(' · '));
+}
+
+const d0 = s.day; await report();
+while (s.day < d0 + days) {
+  const clk = core.simTick(s); state.drainSimEvents(s);
+  if (s.combat) { let g = 0; const combat = await imp('combat'); while (s.combat && g++ < 5000) combat.runAiTurn(s, s.combat.slots[s.combat.turn]); }
+  if (clk && s.minute % 60 === 0) tend(s.minute / 60);
+  if (clk === 2 && (s.day - d0) % every === 0) await report();
+}

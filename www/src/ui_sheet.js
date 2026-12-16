@@ -9,7 +9,7 @@ import { iconSvg } from './ui_icons.js';
 import { ITEM_SLOTS, itemInfo, itemRarity, gearStats } from './inventory.js';
 import { renderStatusRow, uiUrl } from './ui_status.js';
 import { BODY, illOf, loadOf } from './body.js';
-import { prosOf } from './combat_body.js';
+import { prosOf } from './combat_body.js'; import { renderWounds } from './ui_wounds.js';
 
 const h = (tag, cls, parent, txt) => { const e = document.createElement(tag); if (cls) e.className = cls; if (txt != null) e.textContent = txt; if (parent) parent.appendChild(e); return e; };
 const img = (parent, key, cls = '') => { const i = h('img', cls, parent); i.src = uiUrl(key); i.alt = ''; return i; };
@@ -106,7 +106,7 @@ export function renderSheet(el, app, open, idx = app.state.playerIdx) { // open(
   const n = getNpc(s, idx), e = s.ext[idx] || { perks: [], traits: [], inv: {}, gear: {} }, wrap = h('div', 'sh-wrap', el);
   const a = h('div', 'sh-col', wrap), b = h('div', 'sh-col', wrap), c = h('div', 'sh-col', wrap);
   identity(a, s, idx, n); needs(a, n);
-  attributes(b, s, idx, n); body(b, n, e, s.day | 0);
+  attributes(b, s, idx, n); body(b, n, e, s.day | 0); renderWounds(b, app, idx, () => renderSheet(el, app, open, idx)); // sang, plaies, accrocs (ui_wounds.js)
   gear(c, e, open); talents(c, el, app, idx, e, open);
   return el;
 }

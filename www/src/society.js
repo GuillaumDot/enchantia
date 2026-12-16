@@ -16,6 +16,7 @@ import { soc, commit, stepRepute, stepReputeDay, reputeOf } from './repute.js';
 import { stepJustice, stepJusticeDay, stepManhunt, jailBlocks, jailChoose, LAW } from './justice.js';
 import { stepHousehold, stepHouseholdDay, homeOf, isHome, ownHome } from './household.js';
 import { stepDread, stepAshesDay, ASH } from './ashes.js';
+import { ownerOf } from './owner.js';
 
 const FL = MATH_CAPS.FLAGS, N = {}, P = {}, E0 = Object.freeze({});
 const cls = (n, e) => ((e.cls ?? n.primaryDisc) & 7);
@@ -47,10 +48,13 @@ export function feedSociety(s, ev) {
       if (kind === 'slay_civil') { S.k = (S.k | 0) + 1; if (cls(v, s.ext[e.idx] || E0) === 0) kind = 'slay_guard'; }
       const at = a !== undefined ? getNpc(s, a, P) : v; commit(s, kind, at.gridX, at.gridY, { victim: e.idx }); k++;
     } else if (e.t === 'loot' && e.idx === s.playerIdx) { // pris dans le coffre d'une maison qui n'est pas la sienne : vol (sacrilège au temple)
-      const p0 = getNpc(s, s.playerIdx, P), r = roomAt(e.x, e.y) || roomAt(p0.gridX, p0.gridY), H = homeOf(s);
-      if (!r || (H && H.h && roomAt(H.h[0], H.h[1]) === r) || (S.own && roomAt(S.own[0], S.own[1]) === r) || s.domains.some((d) => d.owner === s.playerIdx && d.room === r.id)) continue; // chez soi, on se sert
+      const p0 = getNpc(s, s.playerIdx, P), r = roomAt(e.x, e.y) || roomAt(p0.gridX, p0.gridY);
+      if (!r || ownerOf(s, { rid: r.id }).free) continue; // chez soi, chez les siens ou dans une maison à personne, on se sert (owner.js)
       let v = 0; for (const q in e.got) { v += (q === 'copper' ? 1 : barterTrade.valueOf(q)) * e.got[q]; if (q !== 'copper') { const h = S.hot[q] || (S.hot[q] = [0, r.town, s.day]); h[0] += e.got[q]; h[1] = r.town; h[2] = s.day; } }
       const p = getNpc(s, s.playerIdx, P); commit(s, r.type === 'temple' ? 'sacrilege' : 'theft', p.gridX, p.gridY, { value: v, town: r.town }); k++;
+    } else if (e.t === 'rent_default' && e.idx === s.playerIdx) { // outil loué, jamais rendu ni payé : pour le bailleur et son bourg, c'est un vol
+      const g = getNpc(s, e.by, N), t = (s.ext[e.by] || E0).town, h = S.hot[e.key] || (S.hot[e.key] = [0, t, s.day]); h[0]++;
+      commit(s, 'theft', g.gridX, g.gridY, { value: barterTrade.valueOf(e.key), town: t, wit: [e.by], victim: e.by }); k++;
     } else if (e.t === 'quest_done') { const g = getNpc(s, e.idx, N); commit(s, 'help', g.gridX, g.gridY, { wit: g.bitFlags & FL.ALIVE ? [e.idx] : [], victim: e.idx }); k++; }
     else if (e.t === 'combat_start' && s.combat) evacuateChildrenToSafety(s, s.combat.cx, s.combat.cy); // les enfants ne restent jamais dans la mêlée
     else if (e.t === 'succession') inherit(s, e.from, e.to, e.tie);

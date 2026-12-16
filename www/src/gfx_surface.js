@@ -35,7 +35,8 @@ export function surfUniform(mesh, name, path) { // (matière, axe du fil = plus 
 }
 
 export const SURFACE = Object.freeze({
-  pars: /* glsl */`uniform vec4 uSurf; varying vec4 vLP;\n`,
+  pars: /* glsl */`uniform vec4 uSurf, uMkB, uMkC; varying vec4 vLP;\n`,
+  mk: Object.freeze({ uMkB: { value: new THREE.Vector4() }, uMkC: { value: new THREE.Vector4() } }), // sang d'une bête (gfx_wounds.js) ; zéro partout ailleurs
   // Après project_vertex (V_WORLD) : position de repos en mètres dans le repère de l'objet ; w = teinte propre à l'objet (variété entre voisins).
   vert: /* glsl */`
 #ifdef USE_INSTANCING
@@ -64,8 +65,17 @@ if (uDetail > .5) {
   else if (s_k == 8) { diffuseColor.rgb *= .9 + .2 * vn2(vec2(s_al * 30., s_ac * 6.)) * s_mid; s_ro = .42; }                                                                      // os, corne
   else if (s_k == 9) s_ro = .14; else if (s_k == 10) s_ro = .58;
   else diffuseColor.rgb *= .88 + .24 * vn2(vLP.xz * 9. + vLP.y * 7.) * s_mid;
+}
+float s_bw = 0.;
+if (abs(uMkB.x) + uMkB.y > 0. && s_k != 9 && s_k != 2) { // sang sur la bête (gfx_wounds.js) : un flanc (côté = signe), le museau ; coulures vers le bas
+  vec3 s_d = vLP.xyz - uMkC.xyz; float s_L = uMkC.w, s_g = uMkB.w > 1.5 ? 1. : .72, s_bn = vn2(vLP.xy * 19. + vLP.z * 13.) - .5, s_fl = abs(uMkB.x);
+  vec2 s_q = vec2(s_d.y - .05 * s_L, s_d.z); s_q.x *= s_q.x < 0. ? .45 : 1.; float s_rf = (.07 + .035 * s_fl) * s_L * s_g;
+  if (s_fl > 0.) s_bw = (1. - smoothstep(s_rf * .6, s_rf, length(s_q) + s_bn * s_rf * .7)) * step(0., s_d.x * uMkB.x);
+  vec3 s_m = s_d - vec3(0., .22, .42) * s_L; s_m.y *= s_m.y < 0. ? .5 : 1.; float s_rm = (.04 + .02 * uMkB.y) * s_L * s_g;
+  if (uMkB.y > 0.) s_bw = max(s_bw, 1. - smoothstep(s_rm * .6, s_rm, length(s_m) + s_bn * s_rm * .7));
+  diffuseColor.rgb = mix(diffuseColor.rgb, mix(vec3(.07, .022, .014), s_g > .9 ? vec3(.3, .012, .01) : vec3(.15, .02, .012), uMkB.z), s_bw * .92);
 }`,
-  rough: /* glsl */`if (s_ro >= 0.) roughnessFactor = s_ro;\n`,
+  rough: /* glsl */`if (s_ro >= 0.) roughnessFactor = s_ro;\nroughnessFactor = mix(roughnessFactor, .3, s_bw * uMkB.z);\n`,
   // Avant opaque_fragment. Acteurs (bêtes) : rebond du sol, pelage duveteux à contre-jour ; yeux : reflet de braise la nuit.
   actor: /* glsl */`
 { float s_f = 1. - clamp(dot(normal, normalize(vViewPosition)), 0., 1.);

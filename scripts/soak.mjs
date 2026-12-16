@@ -2,14 +2,14 @@
 // scripts/soak.mjs — Validation du cœur headless : le monde complet (bourgs, meutes, bétail, héros) simulé N jours sous Node,
 // avec le même code que le jeu (www/src/sim_core.js), sans Three.js, sans DOM, sans audio.
 //   node scripts/soak.mjs [graine=7] [jours=100]
-// Vérifie : déterminisme (deux mondes de même graine restent identiques), invariants (population, PV, horloge, file d'événements),
+// Vérifie : déterminisme (deux mondes de même graine restent identiques), invariants (population, PV, horloge, file d'événements, royaume),
 // sauvegarde sous 90 Ko et relue à l'identique, aucun combat bloqué, temps de calcul par jour. Sortie 1 au premier défaut.
 import { fileURLToPath, pathToFileURL } from 'url';
 import path from 'path';
 
 const SRC = path.join(path.dirname(fileURLToPath(import.meta.url)), '..', 'www', 'src') + path.sep;
 const imp = (m) => import(pathToFileURL(SRC + m + '.js').href);
-const [core, state, grid, collide, combat, save, town] = await Promise.all(['sim_core', 'state', 'grid', 'collide', 'combat', 'save', 'settlement'].map(imp));
+const [core, state, grid, collide, combat, save, town, mv, realm] = await Promise.all(['sim_core', 'state', 'grid', 'collide', 'combat', 'save', 'settlement', 'movables', 'realm'].map(imp));
 const seed = +(process.argv[2] || 7) >>> 0, days = Math.max(1, +(process.argv[3] || 100) | 0), TWIN_DAYS = Math.min(days, 2);
 const fail = (msg) => { console.error('ÉCHEC : ' + msg); process.exit(1); };
 
@@ -31,8 +31,21 @@ function tend(s, hour) {
   const t = TOWNS[((s.day * 12 + (hour >> 1)) >>> 0) % TOWNS.length];
   for (let r = t.r + 3; r < t.r + 30; r++) for (let k = 0; k < 8; k++) {
     const x = Math.round(t.x + Math.cos(k * 0.785) * r), y = Math.round(t.y + Math.sin(k * 0.785) * r);
-    if (!s.blocked(x, y, p)) { state.setNpc(s, p, { gridX: x, gridY: y }); return; }
+    if (!s.blocked(x, y, p)) { state.setNpc(s, p, { gridX: x, gridY: y }); shove(s, t); return; }
   }
+}
+// Et il bouscule ce qu'il trouve : trois objets du bourg poussés d'une ou deux cases (movables.js) ; les habitants rangent (haul.js).
+let shoved = 0;
+function shove(s, t) {
+  const p = s.playerIdx, n = state.getNpc(s, p), x0 = n.gridX, y0 = n.gridY, D = [[1, 0], [-1, 0], [0, 1], [0, -1]];
+  for (let k = 0, done = 0; k < t.props.length && done < 3; k++) {
+    const o = mv.objById(s, t.id * 1024 + ((k + s.day * 7) % t.props.length)); if (!o) continue;
+    const [dx, dy] = D[(o.id + s.day) & 3]; if (s.blocked(o.x - dx, o.y - dy, p)) continue;
+    state.setNpc(s, p, { gridX: o.x - dx, gridY: o.y - dy });
+    for (let q = 0; q < 1 + (o.id & 1); q++) if (mv.pushObj(s, p, o, dx, dy).ok) { shoved++; state.setNpc(s, p, { gridX: o.x - dx, gridY: o.y - dy }); }
+    done++;
+  }
+  state.setNpc(s, p, { gridX: x0, gridY: y0 });
 }
 
 function settle(s) { // un combat déclenché par une réaction : résolu par l'IA des deux camps, borné
@@ -43,11 +56,11 @@ function settle(s) { // un combat déclenché par une réaction : résolu par l'
 const t0 = performance.now(), a = makeWorld(), b = makeWorld(), d0 = a.day;
 if (core.worldHash(a) !== core.worldHash(b)) fail('deux mondes de même graine diffèrent dès la création');
 console.log(`graine ${seed} : ${a.npcCount} habitants et bêtes, création ${(performance.now() - t0).toFixed(0)} ms pour deux mondes`);
-let events = 0, combats = 0, peak = 0, maxSave = 0, tDay = performance.now(), slow = 0;
+let minds = 0, npcQuests = 0, events = 0, combats = 0, peak = 0, maxSave = 0, tDay = performance.now(), slow = 0;
 while (a.day < d0 + days) {
   const twin = a.day < d0 + TWIN_DAYS;
   const clk = core.simTick(a); if (a.combat) { combats++; settle(a); }
-  events += state.drainSimEvents(a).length;
+  for (const e of state.drainSimEvents(a)) { events++; if (e.t === 'mind') minds++; else if (e.t === 'npc_quest' && e.k === 'done') npcQuests++; } // buts des habitants, quêtes rendues par eux (mind.js)
   if (twin) { core.simTick(b); if (b.combat) settle(b); state.drainSimEvents(b); }
   if (!clk) continue;
   if (a.minute % 60 === 0) {
@@ -61,7 +74,9 @@ while (a.day < d0 + days) {
     const r = await save.saveLocalTlv(a); maxSave = Math.max(maxSave, r.size);
     if (r.size >= core.SIM.SAVE_MAX) fail(`sauvegarde de ${r.size} octets au jour ${a.day} (limite ${core.SIM.SAVE_MAX})`);
     let alive = 0; for (let i = 0; i < a.npcCount; i++) if (a.dv.getUint32(i * 64 + 32, true) & 1) alive++;
-    console.log(`jour ${String(a.day).padStart(3)} : ${a.npcCount} êtres dont ${alive} vivants, sauvegarde ${(r.size / 1024).toFixed(1)} Ko, ${ms.toFixed(0)} ms par jour, empreinte ${core.worldHash(a).toString(16)}`);
+    if (mv.displaced(a).length > mv.MOVE.cap + 3) fail(`${mv.displaced(a).length} objets hors de leur place au jour ${a.day}`);
+    console.log(`jour ${String(a.day).padStart(3)} : ${a.npcCount} êtres dont ${alive} vivants, ${shoved} poussées, ${mv.displaced(a).length} objets hors place, sauvegarde ${(r.size / 1024).toFixed(1)} Ko, ${ms.toFixed(0)} ms par jour, empreinte ${core.worldHash(a).toString(16)}, ${minds} buts et ${npcQuests} quêtes rendues par des habitants`);
+    if (a.w && a.w.rk) console.log('          royaume : ' + realm.realmLine(a));
   }
 }
 const r = await save.saveLocalTlv(a), back = await save.loadLocalTlv(r.bytes);

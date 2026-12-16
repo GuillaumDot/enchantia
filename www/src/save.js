@@ -1,14 +1,16 @@
 // www/src/save.js — IStorageAdapter : Seed-Delta TLV v21, Dual-Slot A/B + CRC32 (< 90 Ko), .enc, SafeSpawn, Succession.
 import { MATH_CAPS } from './data_world.js';
 import { WEAPON_MATRIX, ARMOR_MATRIX } from './data_gear.js';
+import { kitOf } from './outfit.js';
 import { createWorldState, getNpc, setNpc, createPrng, NPC_STRIDE_64 } from './state.js';
 import { getCell, checkClearance } from './grid.js'; import { packItems, unpackItems } from './weapon_life.js';
 import { bury, heirs, succeed } from './dynasty.js';
 import { groundSave, groundLoad } from './ground.js';
+import { lzwPack, lzwUnpack } from './pack.js';
 
 const FL = MATH_CAPS.FLAGS, VERSION = 21, MAGIC = 0x31434e45; // 'ENC1'
 const GEAR_KEYS = [...Object.keys(WEAPON_MATRIX), ...Object.keys(ARMOR_MATRIX)];
-const T = { META: 1, NPCS: 2, EDITS: 3, FORGED: 4, RAW: 5, DICT: 6, JSON: 7, FOG: 8, ARMS: 21 }; // ARMS : pièces, nom et morts des objets forgés (4 octets chacun)
+const T = { META: 1, NPCS: 2, EDITS: 3, FORGED: 4, RAW: 5, DICT: 6, JSON: 7, FOG: 8, JSONZ: 9, ARMS: 21 }; // JSONZ : le JSON compressé (pack.js), JSON : anciennes sauvegardes // ARMS : pièces, nom et morts des objets forgés (4 octets chacun)
 let CRC_T = null;
 
 export function calcCrc32(bytes, len = bytes.length) {
@@ -51,9 +53,12 @@ function encode(s, seq) {
     if (rest.perks && !rest.perks.length) delete rest.perks; if (rest.traits && !rest.traits.length) delete rest.traits; // valeurs par défaut omises
     if (rest.points === 0) delete rest.points; if (rest.xp === 0) delete rest.xp; if (rest.spells && !Object.keys(rest.spells).length) delete rest.spells; //  (monde entier habité : < 90 Ko)
     if (rest.den && rest.home && rest.den[0] === rest.home[0] && rest.den[1] === rest.home[1]) delete rest.home; // bête : foyer = tanière
-    if (rest.gear && rest.gear.weapon === 'fists' && rest.gear.armor == null && Object.keys(rest.gear).length === 2) delete rest.gear;
+    const kit = kitOf.gear(s, ei); // tenue de métier (outfit.js) : déduite au chargement, seul ce qui s'en écarte est écrit (~9 Ko de moins)
+    if (kit && kitOf.same(rest.gear, kit)) delete rest.gear;
+    else if (rest.gear && rest.gear.weapon === 'fists' && rest.gear.armor == null && Object.keys(rest.gear).length === 2) { if (kit) rest.gw = 'fists|'; delete rest.gear; } // dépouillé : à écrire
     else if (rest.gear && Object.keys(rest.gear).length === 2 && 'armor' in rest.gear && !/\|/.test(rest.gear.weapon + (rest.gear.armor || ''))) { rest.gw = rest.gear.weapon + '|' + (rest.gear.armor || ''); delete rest.gear; } // arme|armure : ~8 Ko de moins
     for (const k of ['calm', 'rest', 'prov']) if (rest[k] <= s.tick) delete rest[k]; // délais échus : sans effet (toujours comparés à s.tick)
+    if (rest.calm >= 1e12) { delete rest.calm; rest.cz = 1; } // bétail et chevaux à jamais paisibles : 1 octet au lieu de 13 (~1,5 Ko)
     for (const k in ALIAS) if (k in rest && !(ALIAS[k] in rest)) { rest[ALIAS[k]] = rest[k]; delete rest[k]; } // noms de champs courts dans le fichier
     return rest;
   });
@@ -62,8 +67,8 @@ function encode(s, seq) {
   push(T.DICT, new TextEncoder().encode(dict.join('\n')));
   push(T.RAW, new Uint8Array(rv.buffer));
   const json = { ext, structures: s.structures, fields: s.fields, pens: s.pens, domains: s.domains, pins: s.pins, settings: s.settings, cut: s.cut, quests: (s.quests || []).slice(-24), soc: s.soc,
-    nodes: s.nodes && s.nodes.map((n) => [n.pop, Math.round(n.food), Math.round(n.unrest), n.ashTithe]), log: (s.eventLog || []).slice(-8), w: s.w, gnd: groundSave(s) }; // gnd : objets laissés au sol (ground.js)
-  push(T.JSON, new TextEncoder().encode(JSON.stringify(json)));
+    nodes: s.nodes && s.nodes.map((n) => [n.pop, Math.round(n.food), Math.round(n.unrest), n.ashTithe]), log: (s.eventLog || []).slice(-8), w: s.w, gnd: groundSave(s), kit: 1 }; // gnd : objets laissés au sol (ground.js) ; kit : tenues de métier déduites (outfit.js)
+  push(T.JSONZ, lzwPack(new TextEncoder().encode(JSON.stringify(json)))); // 4 fois plus petit (fusion 85-100 : le monde complet dépassait 90 Ko)
   push(T.FOG, s.fog);
   const size = 10 + parts.reduce((a, [, u]) => a + 5 + u.length, 0) + 4, out = new Uint8Array(size), dv = new DataView(out.buffer);
   dv.setUint32(0, MAGIC, true); dv.setUint16(4, VERSION, true); dv.setUint32(6, seq, true);
@@ -91,16 +96,20 @@ function decode(bytes) {
   for (let b = 0; b < fd.byteLength; b += 12) s.items.push({ uid: s.items.length + 1, key: GEAR_KEYS[fd.getUint16(b, true)], q: fd.getUint8(b + 2), stage: fd.getUint8(b + 3),
     xp: fd.getUint8(b + 4), patina: fd.getUint8(b + 5), owner: fd.getInt16(b + 6, true), mark: fd.getUint32(b + 8, true) });
   unpackItems(s.items, tags[T.ARMS]);
-  const j = JSON.parse(new TextDecoder().decode(tags[T.JSON]));
+  const jb = tags[T.JSONZ] ? lzwUnpack(tags[T.JSONZ]) : tags[T.JSON]; if (!jb) return null;
+  const j = JSON.parse(new TextDecoder().decode(jb));
+  const worn = j.kit ? j.ext.map((e) => !!e && !e.gear && !e.gw) : []; // sans tenue écrite : celle du métier (outfit.js) ; anciennes sauvegardes : tout est écrit
   s.ext = j.ext.map((e) => (e ? { perks: [], traits: [], spells: {}, points: 0, xp: 0, gear: { weapon: 'fists', armor: null }, ...e, inv: {} } : undefined));
   for (const e of s.ext) if (e) for (const k in ALIAS) if (ALIAS[k] in e) { e[k] = e[ALIAS[k]]; delete e[ALIAS[k]]; }
   for (const e of s.ext) if (e && e.gw) { const [w, ar] = e.gw.split('|'); e.gear = { weapon: w, armor: ar || null }; delete e.gw; }
   for (const e of s.ext) if (e && e.den && !e.home) e.home = [e.den[0], e.den[1]];
+  for (const e of s.ext) if (e && e.cz) { e.calm = 1e12; delete e.cz; }
   const dict = new TextDecoder().decode(tags[T.DICT]).split('\n'), rv = new DataView(tags[T.RAW].slice().buffer);
   for (let o = 0; o < rv.byteLength; o += 5) { const e = s.ext[rv.getUint16(o, true)]; if (e) e.inv[dict[rv.getUint8(o + 2)]] = rv.getUint16(o + 3, true); }
   Object.assign(s, { structures: j.structures, fields: j.fields, pens: j.pens, domains: j.domains, pins: j.pins, settings: j.settings, eventLog: j.log, cut: j.cut || {}, quests: j.quests || [], soc: j.soc || undefined, w: j.w || undefined }); // quêtes, société, monde vivant : absents des anciennes sauvegardes v21
   groundLoad(s, j.gnd); // objets au sol ; les tas des anciennes sauvegardes (rangés dans structures) y sont repris
   s.grid.cut = s.cut; // ressources récoltées (souches, gravats ; repousse interact_env)
+  worn.forEach((w, i) => { const g = w ? kitOf.gear(s, i) : null; if (g) s.ext[i].gear = g; });
   if (j.nodes) s.savedNodes = j.nodes;
   s.fog.set(tags[T.FOG]);
   return { state: s, seq: dv.getUint32(6, true) };
@@ -131,6 +140,10 @@ export async function saveLocalTlv(s) {
   await slotIO('put', slot, bytes);
   return { ok: true, size: bytes.length, slot, bytes };
 }
+// Le JSON d'une sauvegarde, en clair (tests, outils) : bloc JSONZ décompressé, ou JSON des anciennes sauvegardes.
+saveLocalTlv.text = (bytes) => { const dv = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
+  for (let p = 10; p < bytes.length - 4;) { const t = dv.getUint8(p), l = dv.getUint32(p + 1, true), b = bytes.subarray(p + 5, p + 5 + l); if (t === T.JSONZ || t === T.JSON) return new TextDecoder().decode(t === T.JSONZ ? lzwUnpack(b) : b); p += 5 + l; }
+  return ''; };
 
 export async function loadLocalTlv(bytes = null) {
   if (bytes) { const d = decode(bytes); return d ? d.state : null; }

@@ -1,13 +1,14 @@
 // www/src/gfx_cam_follow.js — Suivi caméra : héros lissé (position du mesh, pas la case), anticipation dans le sens de marche,
 // hauteur du sol lissée, cadrage automatique du combat (tous les combattants à l'écran, acteur du tour mis en avant), anti-collision terrain.
 import { getNpc } from './state.js';
+import { groundSmooth } from './loco.js';
 
 const LEAD_S = 0.35, LEAD_MAX = 2.6, FOLLOW_K = 7, SNAP_M = 18, EYE_Y = 0.9, CB_R = 22, CLEAR_M = 1.1;
 const _n = {}, ease = (k, dt) => 1 - Math.exp(-k * dt);
 
-function hAt(ctx, wx, wz) { // même échantillonnage que render3d groundAt (fenêtre 64x64 cases de 2 m)
+function hAt(ctx, wx, wz) { // sol lissé sous un point monde (fenêtre 64x64 cases de 2 m, même surface que les pieds : loco.groundSmooth)
   const h = ctx.hmap; if (!h) return 0;
-  const v = h[((Math.round(wz / 2) & 63) << 6) | (Math.round(wx / 2) & 63)];
+  const v = groundSmooth(h, wx, wz);
   return v === v ? v : 0;
 }
 
@@ -23,7 +24,7 @@ export function stepFollow(ctx, px, pz, dt) {
   const pm = p && ctx.entityMeshes ? ctx.entityMeshes.get(p.entityId) : null;
   const tx = pm ? pm.position.x : px, tz = pm ? pm.position.z : pz;
   if (cam.tx === undefined || Math.hypot(tx - cam.tx, tz - cam.tz) > SNAP_M) { // 1re frame ou téléportation : coupe franche
-    cam.tx = cam.focusX = tx; cam.tz = cam.focusZ = tz; cam.leadX = cam.leadZ = 0; cam.fy = hAt(ctx, tx, tz) + EYE_Y;
+    cam.tx = cam.focusX = tx; cam.tz = cam.focusZ = tz; cam.leadX = cam.leadZ = 0; cam.fy = hAt(ctx, tx, tz) + EYE_Y + (ctx.camLift || 0);
     cam.offX = cam.offZ = cam.fitD = cam.pMin = cam.cw = 0;
   }
   const vx = (tx - cam.tx) / Math.max(dt, 1e-3), vz = (tz - cam.tz) / Math.max(dt, 1e-3); cam.tx = tx; cam.tz = tz;
@@ -34,7 +35,7 @@ export function stepFollow(ctx, px, pz, dt) {
   const kl = ease(ll > 0.05 ? 2.5 : 1.2, dt); cam.leadX += (lx - cam.leadX) * kl; cam.leadZ += (lz - cam.leadZ) * kl;
   const kf = ease(FOLLOW_K, dt);
   cam.focusX += (tx + cam.leadX - cam.focusX) * kf; cam.focusZ += (tz + cam.leadZ - cam.focusZ) * kf;
-  cam.fy += (hAt(ctx, cam.focusX, cam.focusZ) + EYE_Y - cam.fy) * ease(4, dt);
+  cam.fy += (hAt(ctx, cam.focusX, cam.focusZ) + EYE_Y + (ctx.camLift || 0) - cam.fy) * ease(4, dt); // camLift : héros sur le rempart (ward_fx.js)
   frameCombat(ctx, cam, s, tx, tz, inCb, dt);
 }
 

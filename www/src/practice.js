@@ -130,7 +130,7 @@ export function feedPractice(s, ev) {
       case 'down': bondDown(s, e.idx); break;
       case 'revive': gainXp(s, e.by, D.REMEDES, XP.revive); bondRevive(s, e.by, e.idx); break;
       case 'crafted': onCraft(s, e); break;
-      case 'placed': if (e.kind === 'harvest' && p >= 0) { if (e.sub === 'tree') practice(s, p, D.TERRE, XP.chop, 3); else if (e.sub === 'bush') practice(s, p, D.TERRE, XP.gather, 1); else practice(s, p, D.FORGE, XP.mine, 3); } break;
+      case 'placed': if (e.kind === 'harvest' && p >= 0 && (e.by == null || e.by === p)) { if (e.sub === 'tree') practice(s, p, D.TERRE, XP.chop, 3); else if (e.sub === 'bush') practice(s, p, D.TERRE, XP.gather, 1); else practice(s, p, D.FORGE, XP.mine, 3); } break;
       case 'tamed': if (p >= 0) { gainXp(s, p, D.TRAQUE, XP.tame); if (e.adult) feat(s, p, D.TRAQUE, 0); } break;
       case 'beast_stage': if (e.st >= 3 && p >= 0) feat(s, p, D.TRAQUE, 1); break;
       case 'trap': if (p >= 0 && e.idx !== p) gainXp(s, p, D.TRAQUE, XP.trap); break;

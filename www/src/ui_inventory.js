@@ -6,7 +6,9 @@ import { buildEntityMesh } from './anim3d.js';
 import { iconSvg } from './ui_icons.js';
 import { renderDoll, SLOT_FR } from './ui_inv_doll.js';
 import { bindDrag } from './ui_inv_drag.js';
+import { openReader, openWriter } from './ui_read.js';
 import { ITEM_SLOTS, itemInfo, itemRarity, compareItem, listInventory, equipItem, unequipSlot, useItem, dropItem, grantStarterKit, setBelt } from './inventory.js';
+import { originOf, originText, ownerText } from './origin.js'; import { ownerOf } from './owner.js';
 
 const h = (tag, cls, parent, txt) => { const e = document.createElement(tag); if (cls) e.className = cls; if (txt != null) e.textContent = txt; if (parent) parent.appendChild(e); return e; };
 const FILTERS = [['all', 'Tout', 'material'], ['weapon', 'Armes', 'sword'], ['armor', 'Armures', 'gambeson'], ['care', 'Soins', 'care'], ['food', 'Vivres', 'food'], ['misc', 'Divers', 'ammo']];
@@ -37,8 +39,9 @@ function doEquip(s, idx, key) {
   return { gear: x.ok, ok: x.ok, msg: x.ok ? `${label(key)} équipé` + (x.removed.length ? ` · ${x.removed.map(label).join(', ')} rangé` : '') : 'Impossible : objet manquant' };
 }
 function doUnequip(s, idx, slot) { const x = unequipSlot(s, idx, slot); return { gear: x.ok, ok: x.ok, msg: x.ok ? `${label(x.key)} rangé dans le sac` : '' }; }
-function doUse(s, idx, key) {
+function doUse(s, idx, key, app, el) {
   const r = itemInfo(key), x = useItem(s, idx, key);
+  if (x.read || x.write) { if (app) { (x.read ? openReader(app, key) : openWriter(app)); if (app.readUi && el) app.readUi.onClose = () => { app.readUi.onClose = null; renderInventory(el, app); }; } return { ok: true, msg: '' }; } // écrits : ui_read.js (copie faite : le sac se redessine)
   if (x.ok && !listInventory(s, idx).some((i) => i.key === key) && view.sel === key) view.sel = null;
   return { ok: x.ok, msg: x.text || (x.ok ? `${r.label} : ${r.use.toLowerCase()} ✓` : 'Plus aucun exemplaire') };
 }
@@ -46,7 +49,7 @@ function doUse(s, idx, key) {
 function quick(el, app, key, from) { // double-toucher : l'action évidente
   const s = app.state, idx = s.playerIdx, r = itemInfo(key);
   if (from.startsWith('slot:')) return act(el, app, () => doUnequip(s, idx, from.slice(5)));
-  if (from.startsWith('belt:') || r.use) return act(el, app, () => doUse(s, idx, key));
+  if (from.startsWith('belt:') || r.use) return act(el, app, () => doUse(s, idx, key, app, el));
   if (r.slot) return act(el, app, () => doEquip(s, idx, key));
 }
 
@@ -106,10 +109,12 @@ function detail(box, el, app, s, idx, items) {
   }
   if (cmp) h('div', 'inv-vs muted', d, 'comparé à ' + (cmp.cur || 'rien'));
   h('div', 'muted inv-w', d, `Poids ${(r.grams / 1000).toFixed(1)} kg · ×${r.n}` + (r.equipped ? ' · porté' : ''));
+  const og = originText(s, originOf(s, { idx, key: r.key })), ow = ownerOf(s, { idx, key: r.key }, idx); // d'où il vient ; à qui il est, s'il n'est pas à soi (origin.js, owner.js)
+  if (og) h('div', 'muted inv-og', d, og); if (!ow.mine) h('div', 'inv-og bad', d, ownerText(s, ow));
   const btns = h('div', 'inv-btns', d);
   if (r.slot && !r.equipped) h('button', 'inv-go', btns, 'Équiper').onclick = () => act(el, app, () => doEquip(s, idx, r.key));
   if (r.equipped) h('button', '', btns, 'Ranger').onclick = () => act(el, app, () => doUnequip(s, idx, ITEM_SLOTS.find((k) => s.ext[idx].gear[k] === r.key)));
-  if (r.use) h('button', 'inv-go', btns, r.use).onclick = () => act(el, app, () => doUse(s, idx, r.key));
+  if (r.use) h('button', 'inv-go', btns, r.use).onclick = () => act(el, app, () => doUse(s, idx, r.key, app, el));
   const put = (n) => act(el, app, () => { const was = r.equipped && r.n <= n, x = dropItem(s, idx, r.key, n); if (x.ok && r.n <= n) view.sel = null; return { gear: was, ok: x.ok, msg: x.ok ? `${r.label}${x.n > 1 ? ' ×' + x.n : ''} : posé à vos pieds` : '' }; });
   h('button', '', btns, 'Poser').onclick = () => put(1); // rien n'est détruit : l'objet reste au sol, visible, à reprendre (ground.js)
   if (r.n > 1) h('button', '', btns, 'Tout poser').onclick = () => put(r.n);

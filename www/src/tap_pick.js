@@ -12,7 +12,7 @@ import { myTurn, combatMoveTo, combatAim, combatApproach, combatDo } from './com
 import { actInteract } from './interact_fx.js';
 import { groundHits } from './gfx_ground.js';
 import { hapticTap, resolveSoundAsset } from './native_bridge.js';
-import { faceToward } from './loco.js';
+import { faceToward, groundSmooth } from './loco.js';
 import { squadTap } from './ui_squad.js';
 import { aggress } from './relations.js';
 import { findRoomAction } from './room_use.js';
@@ -26,7 +26,7 @@ const cheb = (ax, ay, bx, by) => Math.max(Math.abs(ax - bx), Math.abs(ay - by));
 const isAdult = (n) => (n.ageLife & 7) >= 2;
 const threat = (n) => (n.bitFlags & FL.ALIVE) && isAdult(n) && ((n.bitFlags & FL.HOSTILE) || ((n.bitFlags & FL.BEAST) && (n.beastVar & 3) !== 3));
 
-function groundAt(ctx, wx, wz) { const h = ctx.hmap && ctx.hmap[((Math.round(wz / 2) & 63) << 6) | (Math.round(wx / 2) & 63)]; return Number.isFinite(h) ? h : 0.1; }
+function groundAt(ctx, wx, wz) { const h = ctx.hmap ? groundSmooth(ctx.hmap, wx, wz) : NaN; return Number.isFinite(h) ? h : 0.1; } // surface lissée : celle que l'on voit et où l'on marche
 
 function proj(ctx, r, x, y, z) { _v.set(x, y, z).project(ctx.camera); return [r.left + (_v.x + 1) / 2 * r.width, r.top + (1 - _v.y) / 2 * r.height, _v.z]; }
 

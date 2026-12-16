@@ -10,6 +10,7 @@ import { SITES } from './settle_sites.js';
 import { addOpinion } from './npc_bonds.js';
 import { roomAt } from './interiors.js';
 import { inParty } from './relations.js';
+import { visOf, lightAt, seeRange } from './light.js';
 
 const FL = MATH_CAPS.FLAGS, N = {}, P = {};
 export const REP = Object.freeze({ see: 9, night: 5, report: 300, cart: 120, near: 0.5, far: 0.25, liked: 25, honored: 60, disliked: -20, hated: -50, feared: 50 });
@@ -18,10 +19,13 @@ export const DEEDS = Object.freeze({
   slay_beast: [4, 1, 0, 0, 6, 0, 1, 0, 0], slay_bandit: [7, 3, 0, 0, 9, 0, 5, 1, -8], help: [6, 0, 0, 0, 12, 0, 1, 2, 0], gift: [1, 0, 0, 0, 10, 0, 0, 0, 0],
   feast: [4, 0, 0, 0, 8, 0, 0, 1, 0], brawl: [-3, 2, 1, 8, -6, 0, -1, 0, 1], assault: [-10, 8, 2, 30, -20, 0, -4, -1, 2], extort: [-12, 10, 2, 30, -25, 0, -4, -3, 3],
   theft: [-9, 1, 2, 20, -20, 1, -3, -6, 2], slay_stock: [-8, 3, 2, 25, -16, 1, -2, -2, 0], slay_civil: [-30, 22, 3, 120, -45, 1, -10, -6, 4],
-  slay_guard: [-36, 28, 3, 160, -50, 1, -25, -6, 8], arson: [-28, 25, 3, 150, -40, 1, -8, -8, 3], sacrilege: [-25, 18, 3, 100, -35, 1, -6, -2, 1], jailbreak: [-6, 10, 3, 40, -10, 0, -8, 0, 6]
+  slay_guard: [-36, 28, 3, 160, -50, 1, -25, -6, 8], arson: [-28, 25, 3, 150, -40, 1, -8, -8, 3], sacrilege: [-25, 18, 3, 100, -35, 1, -6, -2, 1], jailbreak: [-6, 10, 3, 40, -10, 0, -8, 0, 6],
+  disorder: [-4, 1, 1, 10, -5, 0, -1, -3, 0], // marché ou place mis sens dessus dessous (haul.js)
+  scale: [-3, 2, 1, 12, -6, 0, -3, 0, 2], prowl: [-2, 1, 1, 6, -5, 0, -1, -1, 1] // grimpe (climb_ai.js) : franchir une enceinte, rôder sur le toit d'autrui. Toujours ajouter en fin de table (index sauvegardés)
 });
 const DEED_FR = { slay_beast: 'tuer la bête', slay_bandit: 'abattre un brigand', help: 'rendre service', brawl: 'te battre', assault: 'frapper un habitant', extort: 'rançonner un habitant',
-  theft: 'voler', slay_stock: 'abattre une bête de ferme', slay_civil: 'tuer l\'un des leurs', slay_guard: 'tuer un garde', arson: 'mettre le feu', sacrilege: 'profaner le temple', jailbreak: 'fuir la geôle' };
+  theft: 'voler', slay_stock: 'abattre une bête de ferme', slay_civil: 'tuer l\'un des leurs', slay_guard: 'tuer un garde', arson: 'mettre le feu', sacrilege: 'profaner le temple', jailbreak: 'fuir la geôle', disorder: 'mettre le désordre',
+  scale: 'franchir l\'enceinte', prowl: 'rôder sur un toit' };
 const KEYS = Object.keys(DEEDS), LINK = new Set(), clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 for (const r of ROADS) { LINK.add(r.a + '|' + r.b); LINK.add(r.b + '|' + r.a); }
 export const PLACES = [...SETTLEMENTS.filter((t) => t.kind !== 'cross'), ...SITES.filter((t) => t.kind !== 'bandit')]; // lieux qui ont une opinion
@@ -57,10 +61,11 @@ export function addRepute(s, key, dE, dC) {
 }
 
 // Témoins vivants de ce qui se passe en (x, y) : habitants éveillés (jamais les brigands ni les siens) à portée de vue. La nuit on voit
-// moins loin, accroupi encore moins ; les murs cachent : dans une maison, seuls ceux de la pièce voient, et de dedans on ne voit pas la rue.
+// selon la lumière (lune, lanternes, torche du héros), accroupi encore moins ; les murs cachent : dans une maison, seuls ceux de la pièce voient, et de dedans on ne voit pas la rue.
 export function witnesses(s, x, y, skip = -1, r = 0) {
-  const out = [], night = s.minute < 5 * 60 || s.minute >= 22 * 60, room = roomAt(x, y);
-  const crouch = s.playerIdx >= 0 ? getNpc(s, s.playerIdx, P).posture % 3 : 0, R = r || Math.max(2, (night ? REP.night : REP.see) - crouch * 2);
+  const out = [], room = roomAt(x, y), h = s.playerIdx >= 0 ? getNpc(s, s.playerIdx, P) : null, crouch = h ? h.posture % 3 : 0;
+  const vis = h && Math.max(Math.abs(h.gridX - x), Math.abs(h.gridY - y)) <= 1 ? visOf(s, s.playerIdx) : lightAt(s, x, y); // la nuit, on ne voit que ce qui est éclairé (light.js)
+  const R = r || Math.max(2, seeRange(REP.see, vis) - crouch * 2);
   for (let i = 0; i < s.npcCount; i++) {
     if (i === s.playerIdx || i === skip) continue;
     const n = getNpc(s, i, N), f = n.bitFlags;

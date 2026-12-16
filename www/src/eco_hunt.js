@@ -6,6 +6,7 @@ import { MATH_CAPS } from './data_world.js';
 import { getNpc, setNpc, hash2D } from './state.js';
 import { occupied } from './npc_path.js';
 import { beastTemper, isPredator, isPrey, fireNear } from './beast_mood.js';
+import { quicker } from './initiative.js';
 
 const FL = MATH_CAPS.FLAGS, N = {}, T = {}, P = {}, O = {}, NEAR = MATH_CAPS.NEAR_M / MATH_CAPS.CELL_M;
 export const HUNT = { hunger: 90, roam: 125, scav: 60, see: 9, give: 15, chaseT: 320, eatT: 420, panic: 6, herd: 7, calmT: 60, growl: 5 };
@@ -77,7 +78,7 @@ function scan(s, eco, p) { // 1 fois par seconde : qui chasse quoi, qui prend pe
     if (isPrey(n, e) || (isPredator(n, e) && !eco[i] && cheb(n, p) <= 4 && beastTemper(s, i, n) === 0)) { // proie, ou loup isolé qui évite l'homme
       let tx = 0, ty = 0, bd = 99;
       for (const j of near) { // prédateur en chasse à portée
-        const o = eco[j]; if (!o || o.st !== 'chase' || j === i) continue;
+        const o = eco[j]; if (!o || o.st !== 'chase' || j === i || (o.tg === i && o.frz > s.tick)) continue; // prise sur le vif : elle reste figée un instant
         const q = getNpc(s, j, O), d = cheb(q, n); if (d < bd && d <= HUNT.panic) { bd = d; tx = q.gridX; ty = q.gridY; }
       }
       const dp = cheb(n, p), wild = !e.kind, chicken = e.kind === 'chicken';
@@ -102,6 +103,7 @@ function scan(s, eco, p) { // 1 fois par seconde : qui chasse quoi, qui prend pe
     if (tg < 0) continue;
     const t = s.tick + (eat ? HUNT.eatT : st === 'stalk' ? 1200 : HUNT.chaseT);
     eco[i] = { st, tg, t };
+    if (st === 'chase') { if (quicker(s, tg, i)) flee(s, eco, tg, getNpc(s, tg, O), n.gridX, n.gridY); else eco[i].frz = s.tick + 15; } // la plus vive détale aussitôt, la plus lente se fige
     if (st === 'chase' && (n.beastVar & 3) === 0) s.events.push({ t: 'howl', idx: i, tick: s.tick });
     for (const j of near) { const g = s.ext[j]; if (j !== i && g && g.lead === i && !eco[j] && awake(getNpc(s, j, O)) && !(g.tamed || g.follow)) eco[j] = { st, tg, t }; } // la meute suit
   }
@@ -136,7 +138,7 @@ export function stepEcoHunt(s) {
     const q = getNpc(s, o.tg, T), d = cheb(n, q), wolf = (n.beastVar & 3) === 0;
     if (o.st === 'stalk') { // approche au pas ; à portée de vue, la course commence
       if (!(q.bitFlags & FL.ALIVE) || s.tick > o.t) { end(s, eco, i, n, 200); continue; }
-      if (d <= HUNT.see - 2) { o.st = 'chase'; o.t = s.tick + HUNT.chaseT; if (wolf && !(s.ext[i].lead >= 0)) s.events.push({ t: 'howl', idx: i, tick: s.tick }); }
+      if (d <= HUNT.see - 2) { o.st = 'chase'; o.t = s.tick + HUNT.chaseT; if (quicker(s, o.tg, i)) flee(s, eco, o.tg, q, n.gridX, n.gridY); else o.frz = s.tick + 15; if (wolf && !(s.ext[i].lead >= 0)) s.events.push({ t: 'howl', idx: i, tick: s.tick }); }
       else if ((s.tick + i) % 8 === 0) stepToward(s, i, n, q.gridX, q.gridY);
       continue;
     }

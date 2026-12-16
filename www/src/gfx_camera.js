@@ -77,6 +77,7 @@ updateCamera.place = (ctx, rotA) => {
   const hz = Math.cos(el) * d;
   ctx.camera.position.set(ctx.focus.x + Math.sin(yaw) * hz, ctx.focus.y + Math.sin(el) * d, ctx.focus.z + Math.cos(yaw) * hz);
   ctx.camera.lookAt(ctx.focus);
+  if (cam && cam.cine) cam.cine(ctx, yaw, el, d); // plans de caméra (gfx_shots.js) : prennent la main puis la rendent en douceur
 };
 
 export function consumeDrag(ctx) { // true si le geste était un glissement (le tap est alors ignoré)
