@@ -22,7 +22,7 @@ MODULES.push('ward', 'ward_posts', 'ward_gate', 'ward_wall', 'ward_watch', 'inte
 MODULES.push('light', 'locks', 'burglary', 'night_fx'); // nuit et voleurs
 MODULES.push('pack'); // sauvegarde compressée
 MODULES.push('uprising'); // révolte
-MODULES.push('gate_rule', 'patrol', 'ward_adapt', 'gfx_gate'); // portes et rondes
+MODULES.push('gate_rule', 'patrol', 'ward_adapt', 'gfx_gate', 'gfx_bridge', 'found', 'gfx_found'); // portes et rondes
 const ASSETS = ['./', './index.html', './ui.css', './manifest.json', './icon-192.png', './icon-512.png', './privacy.html', './vendor/three.module.min.js', './vendor/GLTFLoader.js', './vendor/SkeletonUtils.js', './ui_inv.css', './ui_win.css', './ui_fight.css',
   ...MODULES.map((m) => `./src/${m}.js`)];
 ASSETS.push('./ui_prog.css', ...['disciplines', 'weapon_life', 'forge_parts', 'mastery', 'physique', 'feats', 'masters', 'taming', 'squad_bonds', 'practice', 'forge_work', 'alchemy', 'circle', 'ui_disc', 'ui_forge', 'ui_alchemy', 'progress_fx'].map((m) => `./src/${m}.js`)); // progression, forge, domptage, escouade

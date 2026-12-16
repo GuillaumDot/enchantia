@@ -313,12 +313,15 @@ Object.assign(EXPORTS, {
   uprising: 'RISING pretenderOf ralliedTowns stepUprisingDay' });
 // <<< révolte
 // >>> portes et rondes : listes ajoutées à part, pour ne pas heurter les lignes partagées (tools/addmod.mjs)
-CORE.push('gate_rule', 'patrol', 'ward_adapt'); ALL.push('gate_rule', 'patrol', 'ward_adapt', 'gfx_gate');
+CORE.push('gate_rule', 'patrol', 'ward_adapt', 'found'); ALL.push('gate_rule', 'patrol', 'ward_adapt', 'gfx_gate', 'gfx_bridge', 'found', 'gfx_found');
 Object.assign(EXPORTS, {
   gate_rule: 'FEAR FILTER_FR FEE fearOf filterOf keeperAt insideOf admitOf gateWant stepCheckpoint clearHero entriesOf',
   patrol: 'BEAT beatOf investigate hearNoise guardStep',
   ward_adapt: 'ADAPT ADAPT_FR adaptOf noteMethod stepAdaptDay adaptLine',
-  gfx_gate: 'dressGate stepGates' });
+  gfx_gate: 'dressGate stepGates',
+  gfx_bridge: 'bridgeTick',
+  found: 'FOUND fitOf',
+  gfx_found: 'footOf' });
 // <<< portes et rondes
 const assert = (c, m) => { if (!c) throw new Error(m || 'assertion'); };
 async function test(name, fn) { try { await fn(); results.push([true, name]); } catch (e) { results.push([false, name, e && (e.stack || e.message) || String(e)]); } }
@@ -4156,6 +4159,47 @@ await test('Portes et rondes : remparts sans brèche, portail qui s\'ouvre de l\
   const pg = I.GATES.find((q) => q.cells.length <= 2), l0 = K.gateLock(s, pg); AD.noteMethod(s, pg.town, 'pick'); AD.noteMethod(s, pg.town, 'pick'); AD.stepAdaptDay(s);
   assert(K.gateLock(s, pg) === l0 + 1, 'deux serrures forcées : de meilleures serrures (' + l0 + ' -> ' + K.gateLock(s, pg) + ')');
   assert(JSON.stringify(s.w.wd).length < 200, 'sauvegarde : quelques nombres ' + JSON.stringify(s.w.wd));
+});
+await test('Ponts et fondations : chaque pont se traverse et se voit d\'une rive à l\'autre ; remparts, maisons et décors épousent la pente', async () => {
+  const B = await import(SRC + 'gfx_bridge.js'), GF = await import(SRC + 'gfx_found.js'), THREE = await import('./vendor/three.module.min.js'), F = M.found, RL = M.relief, ST = M.settlement;
+  assert(!/three|document\.|window\./.test(await src('found')), 'found pur');
+  const s = createWorldState(7), g = s.grid, R = {}, K = (x, y) => (x + 4096) * 8192 + (y + 4096); M.collide.installCollide(s, M.grid.getCell);
+  const span = (x, y) => { RL.reliefCell(g, x, y, R); return R.water === R.water && R.walk > R.water + 0.1; };
+  const ok = (x, y) => !s.blocked(x, y), runs = [];
+  ST.ROADS.forEach((r) => { const c = r.cells, n = c.length >> 1; for (let i = 1; i < n; i++) { if (!span(c[i * 2], c[i * 2 + 1]) || span(c[i * 2 - 2], c[i * 2 - 1])) continue; let j = i; while (j < n && span(c[j * 2], c[j * 2 + 1])) j++; if (j < n) runs.push([c, i - 1, j]); } });
+  assert(runs.length >= 6, 'des routes passent l\'eau : ' + runs.length);
+  for (const [c, a, b] of runs) { // praticable : de la rive d'avant à celle d'après sans quitter la chaussée, ni passer en biais entre deux coins
+    const zone = new Set(); for (let i = a; i <= b; i++) for (let dy = -3; dy <= 3; dy++) for (let dx = -3; dx <= 3; dx++) zone.add(K(c[i * 2] + dx, c[i * 2 + 1] + dy));
+    const go = [[c[a * 2], c[a * 2 + 1]]], seen = new Set([K(...go[0])]), end = K(c[b * 2], c[b * 2 + 1]);
+    while (go.length && !seen.has(end)) { const [x, y] = go.pop(); for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1], [1, 1], [1, -1], [-1, 1], [-1, -1]]) { const nx = x + dx, ny = y + dy, k = K(nx, ny); if (seen.has(k) || !zone.has(k) || !ok(nx, ny) || (dx && dy && (!ok(x + dx, y) || !ok(x, y + dy)))) continue; seen.add(k); go.push([nx, ny]); } }
+    assert(seen.has(end), 'pont praticable de ' + c.slice(a * 2, a * 2 + 2) + ' à ' + c.slice(b * 2, b * 2 + 2));
+  }
+  const holes = []; for (const [c, a, b] of runs) for (let i = a; i <= b; i++) for (let dy = -2; dy <= 2; dy++) for (let dx = -2; dx <= 2; dx++) { // chaussée pleine : ni trou d'eau entre deux planches, ni passage en biais entre deux coins
+    const x = c[i * 2] + dx, y = c[i * 2 + 1] + dy;
+    if (!ok(x, y) && ((span(x - 1, y) && span(x + 1, y)) || (span(x, y - 1) && span(x, y + 1)))) holes.push(x + ',' + y);
+    else if (span(x, y)) for (const sy of [-1, 1]) if (span(x + 1, y + sy) && !ok(x + 1, y) && !ok(x, y + sy)) holes.push(x + ',' + y + '/');
+  }
+  assert(!holes.length, 'pas de trou dans les ponts : ' + [...new Set(holes)].slice(0, 8));
+  const ctx = { grid: g, scene: { add() {} }, bridgeScan: ST.ROADS.map((r) => new Uint8Array(r.cells.length >> 1)) }, put = [];
+  for (const [c, a, b] of runs) for (let k = 0; k < 3; k++) B.bridgeTick(ctx, c[(a + b) & ~1], c[((a + b) & ~1) + 1], (key, x, y, rot, sx) => (put.push([key, x, y, sx]), { position: {} }));
+  const deck = (x, y) => ctx.deck.set.has(K(x, y)) || (ctx.deckRects || []).some((f) => f(x, y)); let bare = [], wet = 0;
+  for (const [c, a, b] of runs) for (let i = a; i <= b; i++) for (let dy = -2; dy <= 2; dy++) for (let dx = -2; dx <= 2; dx++) { const x = c[i * 2] + dx, y = c[i * 2 + 1] + dy; if (span(x, y) && !deck(x, y)) bare.push(x + ',' + y); }
+  for (const f of ctx.deckRects || []) for (const [c, a, b] of runs) for (let i = a; i <= b; i++) { const x = c[i * 2], y = c[i * 2 + 1]; RL.reliefCell(g, x, y, R); if (f(x, y) && (M.grid.getCell(g, x, y) & 15) === 4) wet++; }
+  assert(!bare.length && put.length > 5 && ctx.deck.im.count > 50, 'chaque case de pont a son tablier ou ses planches (' + put.length + ' travées, ' + ctx.deck.im.count + ' planches) ; à nu : ' + bare.slice(0, 6));
+  assert(!wet, 'aucun tablier au-dessus d\'une eau où l\'on ne marche pas : ' + wet);
+  // fondations : le rempart suit la pente d'un bout à l'autre, la maison a un soubassement jusqu'au sol en contrebas
+  const W = { x0: -1.01, x1: 1.01, z0: -0.5, z1: 0.73 }, HS = { x0: -2.35, x1: 2.35, z0: -2.45, z1: 2.81 }, end = (w, u) => RL.heightAt(g, w.x + u * Math.cos(w.rot) / 2, w.y - u * Math.sin(w.rot) / 2);
+  let steep = null, k0 = 0; for (const t of ST.SETTLEMENTS) for (const w of t.walls || []) if (w.k === 'wall') { const d = Math.abs(end(w, 2.07) - end(w, -2.07)); if (d > k0 && d < 2) { k0 = d; steep = w; } }
+  const fw = F.fitOf(g, 'castle_wall_z5', steep.x, steep.y, steep.rot, W, 2.05, 1);
+  assert(k0 > 0.4 && Math.abs(fw.y + fw.k * 2.07 - end(steep, 2.07)) < 0.02 && Math.abs(fw.y - fw.k * 2.07 - end(steep, -2.07)) < 0.02, 'rempart en pente (' + k0.toFixed(2) + ' m) : sa base touche le sol aux deux bouts');
+  let worst = null, d0 = 0; for (const t of ST.SETTLEMENTS) for (const l of t.lots) { const f = F.fitOf(g, 'house_z1_01', l.x, l.y, l.rot, HS); if (f.pl && f.y - f.pl.y0 > d0) { d0 = f.y - f.pl.y0; worst = f; } }
+  assert(worst && worst.pl.y1 < worst.y && worst.pl.y1 > worst.y - 0.1 && d0 > 0.6, 'maison sur le talus : soubassement de ' + d0.toFixed(2) + ' m sous le plancher');
+  const fb = F.fitOf(g, 'prop_barrel', steep.x, steep.y, 0, { x0: -0.4, x1: 0.4, z0: -0.4, z1: 0.4 }), fg = F.fitOf(g, 'castle_gate_z5', steep.x, steep.y, 0, W, 2, 1);
+  assert(fb.y <= RL.heightAt(g, steep.x, steep.y) && !fb.pl && fg.y === RL.heightAt(g, steep.x, steep.y) && !fg.k && !fg.pl, 'le tonneau s\'enfonce côté haut, le portail reste au niveau de la rue');
+  const root = new THREE.Group(), body = new THREE.Mesh(new THREE.BoxGeometry(4, 3, 4).translate(0, 1.5, 0)), roof = new THREE.Mesh(new THREE.BoxGeometry(6, 1, 6).translate(0, 3.5, 0)); root.add(body, roof);
+  const fp = GF.footOf('t_house', root), m = GF.footOf.mat(new THREE.Matrix4(), { x: 0, y: 0, rot: 0, h: 1, k: 0.5 }, 2, 1, 1, null), v = new THREE.Vector3(1, 0, 0).applyMatrix4(m);
+  assert(Math.abs(fp.x1 - 2) < 0.01 && Math.abs(fp.z0 + 2) < 0.01 && Math.abs(v.y - 2) < 1e-6, 'emprise lue au pied des murs (pas l\'avant-toit) ' + JSON.stringify(fp) + ', mur cisaillé : ' + v.y);
+  assert(GF.footOf.plinths([{ x: 0, y: 0, rot: 0, k: 0, y0: -1, y1: 0, cx: 0, cz: 0, w: 4, d: 4 }]).count === 1 && GF.footOf.plinths([]) === null, 'soubassements : un seul InstancedMesh par bourg');
 });
 // <<< tests portes et rondes
 const ok = results.filter((r) => r[0]).length;

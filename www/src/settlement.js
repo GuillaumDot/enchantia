@@ -178,6 +178,12 @@ function road(a, b, wide) { // sinueuse : déplacement du point milieu (4 niveau
       }
     }
   }
+  const rd = (x, y) => at(x, y) >= TC.ROAD, free = (x, y) => at(x, y) < TC.TOWN || at(x, y) === TC.FARM;
+  for (let i = 0; i < out.length; i += 2) for (let dy = -2; dy <= 2; dy++) for (let dx = -2; dx <= 2; dx++) { // chaussée sans trou ni pincement en diagonale : un pont se traverse d'une rive à l'autre
+    const x = out[i] + dx, y = out[i + 1] + dy;
+    if (!rd(x, y)) { if (free(x, y) && ((rd(x - 1, y) && rd(x + 1, y)) || (rd(x, y - 1) && rd(x, y + 1)))) put(x, y, TC.ROAD); continue; }
+    for (const sy of [-1, 1]) if (rd(x + 1, y + sy) && !rd(x + 1, y) && !rd(x, y + sy) && free(x + 1, y)) put(x + 1, y, TC.ROAD);
+  }
   const m = wide ? 2 : 1; // accotements sans arbres (une case au-delà de la chaussée)
   for (let i = 0; i < out.length; i += 2) for (let dy = -m - 1; dy <= m + 1; dy++) for (let dx = -m - 1; dx <= m + 1; dx++) if (dx * dx + dy * dy <= (m + 1) ** 2) put(out[i] + dx, out[i + 1] + dy, TC.CLEAR);
   ROADS.push({ a: a.key, b: b.key, pts, cells: out, wide: wide ? 1 : 0 });
