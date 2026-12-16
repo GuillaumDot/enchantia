@@ -44,7 +44,7 @@ export function keeperOf(s, o) {
   else {
     let best = -1, bd = HAUL.own + 1;
     for (let i = 0; i < s.npcCount; i++) {
-      const e = s.ext[i]; if (i === s.playerIdx || !e || !e.home || e.follow) continue;
+      const e = s.ext[i]; if (i === s.playerIdx || !e || !e.home || e.follow || e.cart !== undefined) continue; // ni roulier ni cavalier : son « chez lui » est l'attelage qui stationne
       let d = 99; for (const a of [e.work, e.home, e.house]) if (a) d = Math.min(d, cheb(a[0], a[1], o.hx, o.hy));
       if (o.k === 'market_stall' && e.job === 'merchant') d -= 2; // l'étal est au marchand qui s'y tient
       if (d >= bd) continue;

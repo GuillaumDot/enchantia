@@ -42,8 +42,8 @@ export function joinTo(s, c, gx, gy, r = 8, held = null) {
 }
 
 // Demi-tour en boucle si la case visée (k + d) est celle de la caisse : le cheval passe par une voisine commune libre.
-export function uturn(s, c) {
-  const P = PATHS[c.r], j = c.k + c.d; if (j < 0 || j >= len(c.r) || P[j * 2] !== c.cx || P[j * 2 + 1] !== c.cy) return false;
+export function uturn(s, c, j = c.k + c.d) {
+  const P = PATHS[c.r]; if (j < 0 || j >= len(c.r) || P[j * 2] !== c.cx || P[j * 2 + 1] !== c.cy) return false;
   const fx = c.x - c.cx, fy = c.y - c.cy, side = [];
   for (const [dx, dy] of D8) { const x = c.x + dx, y = c.y + dy; if (cheb(x, y, c.cx, c.cy) === 1 && !(x === c.cx && y === c.cy) && open(s, c, x, y)) side.push([x, y, Math.abs(dx * fx + dy * fy)]); }
   if (!side.length) return false; // pas la place : il recule tout droit (l'attelage se retourne d'un bloc)
@@ -60,8 +60,18 @@ export function aimAt(s, c, r, d) {
   if (bk < 0 || (bd > 0 && !late && !way && rigNear(s, c))) return 'busy'; // la voie visée est prise, ou un attelage barre les rues : on patiente plutôt que de s'y poser
   c.r = r; c.d = d; c.k = bk; delete c.by; delete c.kb; delete c.pk; delete c.hs; delete c.hb; delete c.hn;
   if (bd === 0) return uturn(s, c) ? 'turn' : 'on';
-  if (way) { c.by = way; c.kb = bk; return 'join'; }
+  if (P[bk * 2] === c.cx && P[bk * 2 + 1] === c.cy && uturn(s, c, bk)) return 'turn'; // la voie reprend sur notre propre caisse (un autre est garé derrière) : la boucle, pas à travers elle
+  if (way) { c.by = way; c.kb = bk; snip(s, c, span); c.k = c.kb; return 'join'; }
   return 'jump'; // rien ne mène à la voie : l'attelage y est posé (caravan.place au prochain pas)
+}
+// Le détour (c.by, vers P[c.kb]) croise la voie plus loin dans le sens de marche : on la prend là, plutôt que d'aller au fond de la
+// baie ou de revenir en arrière pour tourner bride sur place (le cheval y passerait à travers sa caisse).
+function snip(s, c, far = 4) {
+  const P = PATHS[c.r], n = len(c.r), by = c.by;
+  for (let m = 0; m < by.length; m += 2) for (let j = 1; j <= far; j++) {
+    const k = c.kb + j * c.d; if (k < 0 || k >= n) break; const o = cartOn(s, P[k * 2], P[k * 2 + 1]);
+    if (P[k * 2] === by[m] && P[k * 2 + 1] === by[m + 1] && (!o || o === c)) { c.by = by.slice(0, m); c.kb = k; return; }
+  }
 }
 const rigNear = (s, c) => { for (const q of (s.wt && s.wt.cartAt ? s.wt.cartAt.values() : [])) if (q !== c && q.st < 2 && cheb(q.x, q.y, c.x, c.y) <= 8) return true; return false; };
 
@@ -95,6 +105,7 @@ export function meet(s, c, w, far) {
   if (c.hs) return haltStep.dodge(s, c) ? 'by' : (c.stuck = (c.stuck | 0) + 1) > 20 ? 'through' : 'wait'; // sur le sentier d'un lieu : on refait le chemin autour de lui
   if (!far && nearEnd(c) && len.inLane(c.r, c.k) && !live(s, w)) return 'park'; // au relais, la place est prise par un attelage à l'arrêt : on se gare là (s'il roule vers nous, on se croise ou l'un recule)
   if (w.st === 0 && w.r === c.r && w.d === c.d) return seq(s) - (nb(s).get(-c.id) || -99) < 3 && canBack(s, c) ? 'back' : 'wait'; // on le suit : il avance ; s'il doit reculer, on recule devant lui
+  if (far) { const P2 = PATHS[c.r], k2 = (c.k + 2 * c.d) * 2; if (w.x !== P2[k2] || w.y !== P2[k2 + 1] || yielder(s, c, w) !== c) { fresh(s, c, w.id); return (c.stuck = (c.stuck | 0) + 1) > 4 ? 'through' : 'wait'; } } // c'est à lui de sortir de la chaussée (ou sa caisse y est encore) : on garde une case d'écart, pas de nez à nez
   fresh(s, c, w.id); const wb = w.by && w.by.length ? w.by : null, way = detour(s, c, 2, (x, y) => open(s, c, x, y) && !s.blocked(x, y, c.h) && !(wb && cheb(x, y, wb[0], wb[1]) <= 1)); // jamais le bas-côté que l'autre vient de prendre
   if (way) { c.by = way; c.kb = c.k + 3 * c.d; return 'by'; }
   const n = (c.stuck = (c.stuck | 0) + 1), P = PATHS[c.r], k1 = c.k + c.d; if (far) return 'wait'; // on lui laisse la place de venir
@@ -106,10 +117,11 @@ export function meet(s, c, w, far) {
   return n > 180 ? 'through' : 'wait'; // arrêté (garé, à la halte, roulier endormi) ou en travers : il repartira
 }
 meet.live = (s, c) => { nb(s).set(c.id + 0.5, seq(s)); };
-// L'attelage de face dont le cheval est deux cases plus loin, si c'est à nous de céder : on s'arrête avant d'être nez à nez.
+// L'attelage de face (son cheval ou sa caisse) deux cases plus loin : on s'arrête avant d'être nez à nez. Celui qui cède sort par
+// le bas-côté, l'autre attend que la chaussée soit libre (meet, far).
 meet.ahead = (s, c) => {
   const P = PATHS[c.r], k = c.k + 2 * c.d; if (k < 0 || k >= len(c.r) || c.stuck > 8) return null;
-  const w = cartOn(s, P[k * 2], P[k * 2 + 1]); return w && w !== c && w.st === 0 && w.x === P[k * 2] && w.y === P[k * 2 + 1] && !(w.r === c.r && w.d === c.d) && yielder(s, c, w) === c ? w : null;
+  const w = cartOn(s, P[k * 2], P[k * 2 + 1]); return w && w !== c && w.st === 0 && !(w.r === c.r && w.d === c.d) ? w : null;
 };
 
 // Contourner ce qui barre la case suivante (dormeur, caisse poussée, autre attelage) : rejoindre la route 2 à 5 cases plus loin,
@@ -122,7 +134,7 @@ export function around(s, c) {
   }
   for (let j = 2; j <= 5; j++) {
     const k = c.k + j * c.d; if (k < 0 || k >= len(c.r) || !open(s, c, P[k * 2], P[k * 2 + 1]) || held.has(P[k * 2] * 4096 + P[k * 2 + 1])) continue;
-    const way = joinTo(s, c, P[k * 2], P[k * 2 + 1], 6, held); if (way && way.length <= 2 * (j + 3)) { c.by = way; c.kb = k; return true; }
+    const way = joinTo(s, c, P[k * 2], P[k * 2 + 1], 6, held); if (way && way.length <= 2 * (j + 3)) { c.by = way; c.kb = k; snip(s, c); return true; }
   }
   return false;
 }
@@ -153,12 +165,22 @@ export function stepAside(s, c, j) {
 // Le héros, lui, on l'attend : jamais à travers. w : l'attelage qui tient la case (détour barré).
 export function giveWay(s, c, nx, ny, stall, w) {
   if (w) { // un attelage sur notre détour : on cherche un autre passage, on attend qu'il reparte
-    fresh(s, c, w.id); const P = PATHS[c.r], k = c.by && !c.by.length ? c.kb - c.d : -1, n = (c.stuck = (c.stuck | 0) + 1);
-    if (k >= 0 && k < len(c.r) && P[k * 2] === c.x && P[k * 2 + 1] === c.y) { c.k = k; delete c.by; delete c.kb; return false; } // détour fini sur la chaussée : on y est, la rencontre se règle comme sur la route (meet : croiser, reculer)
+    fresh(s, c, w.id); const P = PATHS[c.r], n = (c.stuck = (c.stuck | 0) + 1);
+    if (c.by && !c.by.length) for (let j = 1; j <= 3; j++) { const k = c.kb - j * c.d; if (k >= 0 && k < len(c.r) && P[k * 2] === c.x && P[k * 2 + 1] === c.y) { c.k = k; delete c.by; delete c.kb; return false; } } // détour fini sur la chaussée : on y est, la rencontre se règle comme sur la route (meet : croiser, reculer)
     if (n % stall === 0 && !c.hs) around(s, c); return n > (live(s, w) ? 30 : 180);
   }
+  const o = occupantAt(s, nx, ny, c.h);
+  if (o < 0 && nx !== c.x && ny !== c.y && !solidAt(s, nx, ny)) { // en biais, un coin est tenu (la caisse d'un attelage qu'on croise, un passant) : on passe en équerre par l'autre coin, sans le frôler
+    let rig = 0;
+    for (const [fx, fy] of [[nx, c.y], [c.x, ny]]) {
+      const q = cartOn(s, fx, fy); if (q && q !== c) rig = 1;
+      if (q || (fx === c.cx && fy === c.cy) || s.blocked(fx, fy, c.h)) continue;
+      if (!c.by) c.kb = c.k + c.d; c.by = [fx, fy, ...(c.by || [])]; snip(s, c); return false;
+    }
+    if (rig) { fresh(s, c, 0); return (c.stuck = (c.stuck | 0) + 1) > 4; } // l'autre coin est un mur (poche d'une ruelle) : après cinq minutes on passe au ras de sa caisse plutôt que de se bloquer l'un l'autre
+  }
   if (nudge(s, nx, ny, c.h)) return true;
-  fresh(s, c, 0); const n = (c.stuck = (c.stuck | 0) + 1), o = occupantAt(s, nx, ny, c.h), f = o >= 0 ? s.dv.getUint32(o * ST + 32, true) : 0, e = (o >= 0 && s.ext[o]) || {};
+  fresh(s, c, 0); const n = (c.stuck = (c.stuck | 0) + 1), f = o >= 0 ? s.dv.getUint32(o * ST + 32, true) : 0, e = (o >= 0 && s.ext[o]) || {};
   if (o >= 0 && o === s.playerIdx) return false;
   if (o >= 0 && n >= (f & FL.ASLEEP ? 12 : 2) && !(f & (FL.COMBAT | FL.HOSTILE)) && !(e.cart > 0) && stepAside(s, c, o)) return true;
   if (n >= stall && n % stall === 0 && !c.hs) around(s, c); // hors de la route (lieu) : on attend qu'il s'écarte

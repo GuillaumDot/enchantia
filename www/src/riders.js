@@ -12,7 +12,7 @@ import { worldOf } from './climate.js';
 import { townOf } from './economy.js';
 import { PATHS, NODE, roadLen, roadName, hopToward } from './cart_road.js';
 import { horseFor, buyHorse, spawnHorse } from './cart_make.js';
-import { occupantAt } from './collide.js';
+import { occupantAt, nudge } from './collide.js';
 
 const FL = MATH_CAPS.FLAGS, N = {}, K = {}, STOCK = SETTLEMENTS.filter((t) => t.r > 0 && (NODE[t.key] || []).length);
 export const RIDE = Object.freeze({ max: 5, dawn: 6, dusk: 19, inn: 3, rich: 120, wait: 8 }); // cavaliers sur les routes au plus ; heures de selle ; prix de l'auberge ; aisé
@@ -87,7 +87,8 @@ function step(s, i, e, h) { // une case ; true s'il est arrivé (au bourg visé,
   const R = e.ride; let [r, d, k] = R;
   if (k !== (d > 0 ? roadLen(r) - 1 : 0)) { // un attelage, un passant devant : il double par le bas-côté, jamais à travers
     const P = PATHS[r], q = (k + d) * 2, tx = P[q], ty = P[q + 1], cx = e.rs ? e.rs[0] : P[k * 2], cy = e.rs ? e.rs[1] : P[k * 2 + 1];
-    if (cheb(cx, cy, tx, ty) <= 1 && clear(s, tx, ty, i, h)) { R[2] = k + d; R.length = 5; delete e.rs; return false; }
+    const go = () => cheb(cx, cy, tx, ty) <= 1 && clear(s, tx, ty, i, h);
+    if (go() || (cheb(cx, cy, tx, ty) <= 1 && !(s.wt && s.wt.cartAt && s.wt.cartAt.get(tx * 4096 + ty)) && (place(s, i, e), nudge(s, tx, ty, i)) && go())) { R[2] = k + d; R.length = 5; delete e.rs; return false; } // un passant devant : il se range
     if (e.rs && clear(s, P[k * 2], P[k * 2 + 1], i, h)) { delete e.rs; return false; } // rangé à l'écart : il revient d'abord sur la route
     for (const [dx, dy] of SIDE) { const x = tx + dx, y = ty + dy; if (cheb(cx, cy, x, y) <= 1 && (x !== cx || y !== cy) && clear(s, x, y, i, h, 1)) { R[2] = k + d; R.length = 5; e.rs = [x, y]; return false; } }
     if ((R[5] = (R[5] | 0) + 1) <= RIDE.wait) return null;
