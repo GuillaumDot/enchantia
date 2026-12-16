@@ -1,4 +1,4 @@
-// www/src/gfx_interior.js — Maison ouverte en coupe + herses des portails (Three). Une seule pièce existe à la fois : celle où se
+// www/src/gfx_interior.js — Maison ouverte en coupe (+ appel des portails, gfx_gate.js) (Three). Une seule pièce existe à la fois : celle où se
 // tient le héros, ou celle dont il vient d'ouvrir la porte depuis le seuil. Le modèle extérieur (et ses voisins côté caméra) est
 // masqué, remplacé par un sol, quatre murs tournés vers l'intérieur (ceux qui font face à la caméra ne se dessinent pas : on voit
 // toujours dedans, quel que soit l'angle), la porte qui pivote et les meubles du plan (interiors.js). ~15 draw calls, 0 lumière ajoutée :
@@ -6,7 +6,8 @@
 import * as THREE from '../vendor/three.module.min.js';
 import { getNpc } from './state.js';
 import { roomAt, furnAt, roomByOut } from './interiors.js';
-import { isOpen, stepDoors } from './doors.js';
+import { isOpen } from './doors.js';
+import { stepGates } from './gfx_gate.js';
 import { loadAsset } from './asset_manifest.js';
 import { cutLot } from './gfx_town.js';
 import { resolveSoundAsset } from './native_bridge.js';
@@ -75,20 +76,10 @@ function cutaway(ctx, A) { // modèle de la maison + voisins situés entre elle 
 }
 const uncut = (a) => { if (a.parts) cutLot(a, false); else a.userData.cut = false; };
 
-function gates(ctx, s, dt, px, py) { // herses : montent quand le portail est ouvert (doors.stepDoors), grincement à portée d'oreille
-  for (const q of ctx.gateProps || []) {
-    const pv = q.pv || (q.pv = q.a.getObjectByName('Pivot_Lift') || q.a.children[0]); if (!pv) continue;
-    const on = isOpen(s, 'g' + q.g.id), y = on ? 2.25 : 0;
-    if (q.on !== undefined && q.on !== on && Math.abs(q.g.x - px) < 14 && Math.abs(q.g.y - py) < 14) resolveSoundAsset('door_creak')();
-    q.on = on; pv.position.y += (y - pv.position.y) * Math.min(1, dt * (on ? 2.2 : 3.5));
-  }
-}
-
-// Par frame (appelé par input_move) : fait vivre les portes (10 pas / s), ouvre / ferme la pièce en coupe, anime battant et herses.
+// Par frame (appelé par input_move) : ouvre / ferme la pièce en coupe, anime battant et portails.
 export function stepInteriorFx(app, dt) {
   const ctx = app.ctx, s = app.state; if (!ctx || !s || s.playerIdx < 0 || typeof document === 'undefined') return null;
   const I = app.rooms || (app.rooms = { A: null, acc: 0 }), p = getNpc(s, s.playerIdx, P);
-  for (I.acc += Math.min(dt, 0.5); I.acc >= 0.1; I.acc -= 0.1) stepDoors(s);
   const at = roomAt(p.gridX, p.gridY), o = at ? null : roomByOut(p.gridX, p.gridY), r = at && at.in ? at : o && isOpen(s, o.id) ? o : null;
   let A = I.A;
   if (A && A.r !== r) { A.dead = true; close(ctx, A); A = I.A = null; }
@@ -98,7 +89,7 @@ export function stepInteriorFx(app, dt) {
     u.lift = ok && f.use === 'bed' ? 0.5 : 0; if (ok && u.mv) u.mv.yaw = f.rot + Math.PI;
     return ok;
   };
-  gates(ctx, s, dt, p.gridX, p.gridY);
+  stepGates(ctx, s, dt, p.gridX, p.gridY); // battants et herses (gfx_gate.js) ; portes et portails vivent dans la simulation (ward_watch.stepWard -> doors.stepDoors)
   if (!A) return null;
   A.t += dt; A.shell.scale.y = Math.min(1, 0.2 + A.t * 4); // les murs se lèvent en 0,2 s
   if ((A.scan -= dt) <= 0) { A.scan = 0.3; cutaway(ctx, A); }

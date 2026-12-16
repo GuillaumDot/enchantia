@@ -2,8 +2,8 @@
 // Une maison est une pièce de 3x3 cases (interiors.js) : on n'y entre que par sa porte, ouverte en la poussant (bumpDoor) ou au
 // bouton d'action ; elle se referme seule quand le seuil est dégagé. Les murs restent pleins pour tout ce qui lit la grille
 // (drapeau Occ) : seuls le héros et ceux qui le combattent franchissent une porte ; les recrues attendent sur le seuil.
-// Portails : la herse se lève dès qu'un vivant approche (sauf le garde à son poste) et retombe derrière lui ; aucune collision,
-// donc jamais de PNJ coincé.
+// Portails : battants et herse s'ouvrent de l'intérieur pour qui le guet laisse passer (stepDoors.gate, gate_rule.js) et se referment
+// derrière lui ; fermés, ils arrêtent tout le monde (ward_gate.barredAt), jamais sur quelqu'un resté sous la voûte.
 import { MATH_CAPS } from './data_world.js';
 import { ROOMS, GATES, roomAt, furnAt, doorLink, gateAt } from './interiors.js';
 
@@ -70,13 +70,14 @@ export function stepDoors(s) {
   }
   for (const g of GATES) {
     if (Math.abs(g.x - px) > 40 || Math.abs(g.y - py) > 40) { if (d.o[gk(g)]) delete d.o[gk(g)]; continue; }
-    let near = false; const dv = s.dv;
-    for (let j = 0, b = 0; j < s.npcCount && !near; j++, b += ST) {
+    const near = [], dv = s.dv;
+    for (let j = 0, b = 0; j < s.npcCount; j++, b += ST) {
       const f = dv.getUint32(b + 32, true); if (!(f & FL.ALIVE) || f & (FL.DEAD | FL.ASLEEP)) continue;
       const x = dv.getInt16(b + 4, true), y = dv.getInt16(b + 6, true), dx = x - g.x, dy = y - g.y, w = s.ext && s.ext[j] && s.ext[j].work;
-      near = dx * dx + dy * dy <= GATE_R * GATE_R && !(w && w[0] === x && w[1] === y) && !(stepDoors.shut && stepDoors.shut(s, g, j)); // le garde à son poste ne tient pas la herse levée ; la nuit, seuls ceux qu'on laisse passer (ward_gate.js)
+      if (dx * dx + dy * dy <= GATE_R * GATE_R && !(w && w[0] === x && w[1] === y)) near.push(j); // le garde à son poste ne tient pas le portail ouvert
     }
-    if (near) setDoor(s, gk(g), true, g.x, g.y); else if (d.o[gk(g)] && s.tick - d.o[gk(g)] >= HOLD) setDoor(s, gk(g), false, g.x, g.y);
+    const want = stepDoors.gate ? stepDoors.gate(s, g, near) : near.some((j) => !(stepDoors.shut && stepDoors.shut(s, g, j))); // qui passe : ward_gate.gateOpenNow
+    if (want) setDoor(s, gk(g), true, g.x, g.y); else if (d.o[gk(g)] && s.tick - d.o[gk(g)] >= HOLD && !anyoneAt(s, g.cells)) setDoor(s, gk(g), false, g.x, g.y);
   }
   return n;
 }

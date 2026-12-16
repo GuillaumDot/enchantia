@@ -5,15 +5,16 @@ import * as THREE from '../vendor/three.module.min.js';
 import { featsIn, featProps } from './biome_feat.js';
 import { getCell } from './grid.js';
 import { heightAt, reliefCell } from './relief.js';
+import { footOf } from './gfx_found.js';
 
-const C = 2, _o = new THREE.Object3D(), _m = new THREE.Matrix4(), near = [], props = [], R = {};
+const _m = new THREE.Matrix4(), near = [], props = [], R = {};
 
 function build(grp, root, list) {
   root.updateMatrixWorld(true);
   root.traverse((o) => {
     if (!o.isMesh || !list.length) return;
     const im = new THREE.InstancedMesh(o.geometry, o.material, list.length); im.castShadow = im.receiveShadow = true;
-    list.forEach((p, i) => { _o.position.set(p.x * C, p.h, p.y * C); _o.rotation.set(0, p.rot, 0); _o.scale.setScalar(p.sx); _o.updateMatrix(); im.setMatrixAt(i, _m.multiplyMatrices(_o.matrix, o.matrixWorld)); });
+    list.forEach((p, i) => im.setMatrixAt(i, footOf.mat(_m, p, p.sx, p.sx, p.sx, o.matrixWorld))); // un pan de ruine suit la pente (found.js)
     im.computeBoundingSphere(); grp.add(im);
   });
 }
@@ -28,9 +29,9 @@ export function featTick(ctx, cx, cy) { // appelé par gfx_town.townTick (toutes
     const grp = new THREE.Group(), by = {}; grp.userData = { key: 'feat_' + f.k, f }; ctx.scene.add(grp); st.set(f.id, { f, g: grp }); n++;
     for (const p of featProps(f, props)) { // posé sur le relief (relief.js) ; jamais dans l'eau sauf la barque, qui flotte au niveau de l'eau
       const v = getCell(g, Math.round(p.x), Math.round(p.y)), water = (v & 15) === 4; if (water && p.k !== 'boat_row') continue;
-      (by[p.k] || (by[p.k] = [])).push({ ...p, h: water ? reliefCell(g, Math.round(p.x), Math.round(p.y), R).water + 0.02 : heightAt(g, p.x, p.y) - 0.04 });
+      (by[p.k] || (by[p.k] = [])).push({ ...p, fix: water, h: water ? reliefCell(g, Math.round(p.x), Math.round(p.y), R).water + 0.02 : heightAt(g, p.x, p.y) - 0.04 });
     }
-    for (const k in by) load(k).then((root) => root && build(grp, root, by[k]));
+    for (const k in by) load(k).then((root) => { if (!root) return; footOf.fit(g, k, footOf(k, root), by[k], null); for (const p of by[k]) if (!p.fix) p.h -= 0.04; build(grp, root, by[k]); });
   }
   return n;
 }

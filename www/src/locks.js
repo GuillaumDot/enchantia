@@ -12,6 +12,8 @@ import { discLevel, gainXp, D } from './disciplines.js';
 import { witnesses, commit, soc } from './repute.js';
 import { homeOf } from './household.js';
 import { lightAt, litOf } from './light.js';
+import { hearNoise } from './patrol.js';
+import { noteMethod, adaptOf, ADAPT } from './ward_adapt.js';
 
 const FL = MATH_CAPS.FLAGS, N = {}, M = {};
 // Force des serrures (0 = pas de serrure) : porte et coffre, par type de pièce (interiors.js ROOM_FR).
@@ -28,6 +30,7 @@ export const lk = (s) => s.lk || (s.lk = { d: {}, c: {}, g: {}, cd: {}, msg: 0 }
 const dawnTick = (s) => s.tick + (((PICK.open * 60 - s.minute + 1440) % 1440) || 1440) * 10; // crocheté : ouvert jusqu'au matin
 const shut = (s) => s.minute >= PICK.close * 60 || s.minute < PICK.open * 60;
 const hasPick = (s, i) => ((s.ext[i] || {}).inv || {}).lockpick > 0;
+const better = (s, town, lvl) => (lvl && adaptOf(s, town) & ADAPT.pick ? lvl + 1 : lvl); // serrures changées après deux effractions (ward_adapt.js)
 
 // La pièce r est-elle au héros (foyer, maison achetée, chambre louée) ?
 export function mine(s, r) {
@@ -37,20 +40,20 @@ export function mine(s, r) {
 // Force de la serrure qui ferme la porte de r pour qui vient de dehors (inside : de dedans), 0 si elle s'ouvre.
 export function doorLock(s, r, inside = false) {
   if (!r) return 0;
-  const lvl = DOOR_LOCK[r.type] | 0;
+  const lvl = better(s, r.town, DOOR_LOCK[r.type] | 0);
   if (!lvl || (inside && r.type !== 'prison') || lk(s).d[r.id] > s.tick || mine(s, r)) return 0;
   return r.type === 'prison' || shut(s) ? lvl : 0;
 }
 // Force de la serrure du coffre de r, 0 s'il s'ouvre (chez soi, déjà crocheté, ou vidé).
 export function chestLock(s, r) {
   if (!r) return 0;
-  const lvl = CHEST_LOCK[r.type] | 0;
+  const lvl = better(s, r.town, CHEST_LOCK[r.type] | 0);
   if (!lvl || lk(s).c[r.id] > s.tick || mine(s, r) || (s.settings.rooms || []).includes(r.id)) return 0;
   return lvl;
 }
 export function gateLock(s, g) {
   if (!g || g.cells.length > 2 || lk(s).g[g.id] > s.tick) return 0; // une herse ne se crochète pas : seulement les poternes
-  const t = SETTLEMENTS[g.town]; return GATE_LOCK[t && t.kind] || 2;
+  const t = SETTLEMENTS[g.town]; return better(s, g.town, GATE_LOCK[t && t.kind] || 2);
 }
 
 // Chance (%) que i crochète une serrure de force lvl en (x, y).
@@ -71,6 +74,7 @@ function creak(s, x, y, by, salt) {
     const r = s.rt && s.rt[j]; if (r) r.wk = s.tick + 300; // éveillé en sursaut : il ne se rendort pas tout de suite
     out.push(j); s.events.push({ t: 'lock', k: 'woken', idx: j, by, x: n.gridX, y: n.gridY, tick: s.tick });
   }
+  hearNoise(s, x, y, out.length ? 12 : 6); // le guet entend grincer : le plus proche vient voir (patrol.js)
   return out;
 }
 // Vu en train de crocheter : pour le héros, un vol aux yeux du bourg ; pour un voleur des repaires, on crie au voleur (burglary.js).
@@ -89,7 +93,7 @@ export function pickLock(s, i, what, id) {
   if (!lvl) return { ok: true, picked: true, text: 'Ce n\'est pas fermé.' };
   if (!hasPick(s, i)) return { ok: false, text: 'Fermé à clé. Il te faudrait un crochet (forgeron, arrière-boutique).' };
   if (L.cd[i] > s.tick) return { ok: false, text: 'Doucement… tes doigts tremblent encore.' };
-  L.cd[i] = s.tick + PICK.cd;
+  L.cd[i] = s.tick + PICK.cd; if (i === s.playerIdx) noteMethod(s, town, 'pick');
   const salt = id * 7 + (what === 'gate' ? 3 : what === 'chest' ? 1 : 0), h = hash2D(s.tick, salt, s.seed ^ 0x10c4) >>> 0, pct = pickChance(s, i, lvl, x, y);
   if (h % 100 < pct) {
     const until = dawnTick(s); if (what === 'gate') L.g[id] = until; else if (what === 'chest') L.c[id] = until; else L.d[id] = until;
@@ -126,7 +130,7 @@ export function stepLocks(s) {
     if (Math.max(Math.abs(n.gridX - p.gridX), Math.abs(n.gridY - p.gridY)) > 2 || (hash2D(j, s.tick, s.seed ^ 0x51e) >>> 0) % 100 >= noise) continue;
     setNpc(s, j, { bitFlags: n.bitFlags & ~FL.ASLEEP }); const rt = s.rt && s.rt[j]; if (rt) rt.wk = s.tick + 300;
     s.events.push({ t: 'lock', k: 'woken', idx: j, by: i, x: n.gridX, y: n.gridY, tick: s.tick }); k++;
-    seen(s, i, p.gridX, p.gridY, r.town);
+    seen(s, i, p.gridX, p.gridY, r.town); noteMethod(s, r.town, 'night');
   }
   return k;
 }

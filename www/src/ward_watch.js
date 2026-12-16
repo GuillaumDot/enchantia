@@ -9,7 +9,7 @@ import { getNpc, setNpc, hash2D } from './state.js';
 import { wd, wardOf, placeById, WARD, onWatch, dozing, night, raiseWard, assignWatch } from './ward.js';
 import { postOf, postsOf } from './ward_posts.js';
 import { upOf, goUp, installWalls, stepWalls } from './ward_wall.js';
-import { gateShut } from './ward_gate.js';
+import { gateShut, gateOpenNow } from './ward_gate.js';
 import { stepDoors, bumpDoor } from './doors.js';
 import { bumpLocked } from './locks.js';
 import { isPredator } from './beast_mood.js';
@@ -18,6 +18,9 @@ import { REACT } from './npc_react.js';
 import { inParty } from './relations.js';
 import { ST, THREAT } from './threat.js';
 import { visOf, seeRange, LIGHT } from './light.js';
+import { investigate } from './patrol.js';
+import { noteMethod, adaptOf, ADAPT } from './ward_adapt.js';
+import { stepCheckpoint } from './gate_rule.js';
 
 const FL = MATH_CAPS.FLAGS, N = {}, O = {}, T = {}, P = {}, NEAR = MATH_CAPS.NEAR_M / MATH_CAPS.CELL_M, HIDE = [0, 3, 4], POP = 16;
 const cheb = (a, b) => Math.max(Math.abs(a.gridX - b.gridX), Math.abs(a.gridY - b.gridY));
@@ -37,9 +40,9 @@ function lampsOf(s, eyes) {
   if (!night(s)) return null;
   const out = [], done = {};
   for (const i of eyes) {
-    const n = getNpc(s, i, O), id = s.ext[i].town; if (n.bitFlags & FL.HOSTILE) continue;
+    const n = getNpc(s, i, O), id = s.ext[i].town, ad = adaptOf(s, id) & ADAPT.night; if (n.bitFlags & FL.HOSTILE && !ad) continue; // repaire surpris la nuit : ses sentinelles prennent des torches
     out.push([n.gridX, n.gridY, LIGHT.lamp[0], LIGHT.lamp[1], i]);
-    if (done[id] || wardOf(s, id).u < 1) continue; done[id] = 1;
+    if (done[id] || (wardOf(s, id).u < 1 && !ad)) continue; done[id] = 1;
     for (const q of postsOf(s, id).posts) if (q.k === 'gate' || q.k === 'tower' || q.k === 'fire') out.push([q.x, q.y, LIGHT.post[0], LIGHT.post[1], -1]);
   }
   return out;
@@ -65,6 +68,7 @@ function rouse(s, id, tg, what) {
       delete W.doze[i]; if (n.bitFlags & FL.ASLEEP) setNpc(s, i, { bitFlags: n.bitFlags & ~FL.ASLEEP });
       const r = s.rt && s.rt[i]; if (r && r.in && e.home) { setNpc(s, i, { gridX: e.home[0], gridY: e.home[1] }); r.in = 0; }
       if (bandit) W.rally[i] = { x: q.gridX, y: q.gridY, t: s.tick + (WARD.alarmT >> 1) };
+      else if (what === 'body') investigate(s, i, q.gridX + (i % 3) - 1, q.gridY + ((i >> 2) % 3) - 1); // un corps : on accourt, on fouille autour
       else if (what !== 'hero' && upOf(s, i) === undefined) R[i] = { act: 'engage', tg, t: s.tick + REACT.engageT };
     } else if (!camp && n.bitFlags & FL.CIVIL && awake(n) && !(s.rt && s.rt[i] && s.rt[i].in)) R[i] = { act: 'shelter', t: s.tick + REACT.shelterT };
   }
@@ -101,6 +105,23 @@ function toPost(s, i, n, e) { // loin des yeux du héros, le guetteur est déjà
   else if (!(s.blocked && s.blocked(q.x, q.y, i))) setNpc(s, i, { gridX: q.x, gridY: q.y });
 }
 
+// Un corps des siens à portée de vue : l'alerte, on fouille autour, et le lieu s'en souvient (ward_adapt.js).
+function found(s, i, n, id, R, dead) {
+  for (const j of dead) {
+    const q = getNpc(s, j, T), e = s.ext[j]; if (!e || e.town !== id || cheb(n, q) > seeRange(R, visOf(s, j))) continue;
+    const W = wd(s); (W.bd || (W.bd = {}))[j] = 1; noteMethod(s, id, 'kill');
+    raiseAlarm(s, id, i, j, 'body'); investigate(s, i, q.gridX, q.gridY); return true;
+  }
+  return false;
+}
+
+function missing(s, j, eyes) { // un guetteur des siens manque à l'appel : on le dit, on va voir à son poste, le lieu s'en souvient
+  const W = wd(s), id = s.ext[j].town, by = eyes.find((i) => s.ext[i].town === id); if (by === undefined || (W.bd && W.bd[j])) return; // son corps est déjà trouvé
+  (W.ms || (W.ms = {}))[j] = 1; const q = postOf(s, j), n = getNpc(s, j, T);
+  s.events.push({ t: 'ward', k: 'missing', idx: by, tg: j, p: id, tick: s.tick }); raiseWard(s, id, 6); noteMethod(s, id, 'kill');
+  investigate(s, by, q && q.x !== undefined ? q.x : n.gridX, q && q.x !== undefined ? q.y : n.gridY);
+}
+
 // Une fois par seconde (10 pas). Retourne le nombre de guetteurs éveillés dans la bulle.
 export function stepWatch(s) {
   if (s.tick % 10 || s.playerIdx < 0 || s.combat) return 0;
@@ -116,7 +137,7 @@ export function stepWatch(s) {
       toPost(s, i, n, e); n = getNpc(s, i, N); if (cheb(n, p) > NEAR) continue;
     }
     if (onWatch(s, i, n)) {
-      if (roll && night(s) && !(W.al[e.town] > s.tick)) { const w = wardOf(s, e.town), c = (WARD.doze[w.kind] | 0) * (w.u >= 2 ? 0 : 1) * (100 - w.v) / 100; if ((hash2D(i, hour, s.seed) >>> 0) % 100 < c) { W.doze[i] = s.tick + 200 + (hash2D(hour, i, s.seed) >>> 0) % 300; setNpc(s, i, { bitFlags: n.bitFlags | FL.ASLEEP }); } }
+      if (roll && night(s) && !(W.al[e.town] > s.tick)) { const w = wardOf(s, e.town), c = (WARD.doze[w.kind] | 0) * (w.u >= 2 || adaptOf(s, e.town) & ADAPT.kill ? 0 : 1) * (100 - w.v) / 100; if ((hash2D(i, hour, s.seed) >>> 0) % 100 < c) { W.doze[i] = s.tick + 200 + (hash2D(hour, i, s.seed) >>> 0) % 300; setNpc(s, i, { bitFlags: n.bitFlags | FL.ASLEEP }); } }
       if (dozing(s, i)) { if (cheb(n, p) <= 1 && p.posture % 3 === 0) { delete W.doze[i]; setNpc(s, i, { bitFlags: n.bitFlags & ~FL.ASLEEP }); s.events.push({ t: 'ward', k: 'woken', idx: i, p: e.town, tick: s.tick }); W.sus[i] = 1; } continue; }
       if (n.bitFlags & FL.ASLEEP) { if (upOf(s, i) === undefined) continue; setNpc(s, i, { bitFlags: n.bitFlags & ~FL.ASLEEP }); }
       if (cheb(n, p) > POP && upOf(s, i) === undefined && !(n.bitFlags & FL.COMBAT)) toPost(s, i, n, e);
@@ -125,9 +146,12 @@ export function stepWatch(s) {
   }
   s.lamps = lampsOf(s, eyes);
   if (!eyes.length) return 0;
-  const dv = s.dv, HB = FL.HOSTILE | FL.BEAST, AW = FL.ALIVE | FL.ASLEEP | FL.DEAD; // lecture brute : drapeaux et case, sans décoder la fiche
+  const dv = s.dv, HB = FL.HOSTILE | FL.BEAST, AW = FL.ALIVE | FL.ASLEEP | FL.DEAD, dead = []; // lecture brute : drapeaux et case, sans décoder la fiche
   for (let j = 0; j < s.npcCount; j++) {
-    const b = j * 64, f = dv.getUint32(b + 32, true); if (!(f & HB) || (f & AW) !== FL.ALIVE || j === s.playerIdx) continue;
+    const b = j * 64, f = dv.getUint32(b + 32, true);
+    if (f & FL.DEAD && !(f & (FL.ALIVE | FL.BEAST)) && dv.getUint16(b + 48, true) <= 1 && !(W.bd && W.bd[j]) && Math.max(Math.abs(dv.getInt16(b + 4, true) - p.gridX), Math.abs(dv.getInt16(b + 6, true) - p.gridY)) <= NEAR) dead.push(j); // mort d'aujourd'hui ou d'hier
+    if (roll && f & FL.DEAD && s.ext[j] && s.ext[j].qt !== undefined && dv.getUint16(b + 48, true) <= 1 && !(W.ms && W.ms[j])) (W.mi || (W.mi = [])).push(j); // à la relève : un guetteur ne répond plus
+    if (!(f & HB) || (f & AW) !== FL.ALIVE || j === s.playerIdx) continue;
     if (Math.max(Math.abs(dv.getInt16(b + 4, true) - p.gridX), Math.abs(dv.getInt16(b + 6, true) - p.gridY)) <= NEAR) foes.push(j);
   }
   for (const i of eyes) {
@@ -137,22 +161,24 @@ export function stepWatch(s) {
       const Rh = Math.max(1, seeRange(R, visOf(s, s.playerIdx)) - HIDE[p.posture % 3] - (back ? 3 : 0)); // dans le noir, il faut presque lui marcher dessus
       if (d <= Rh && p.bitFlags & FL.ALIVE) W.sus[i] = Math.min(1, (W.sus[i] || 0) + (d <= 2 ? 1 : 1.6 / d));
       else if (W.sus[i]) W.sus[i] = Math.max(0, W.sus[i] - 0.25);
-      if (W.sus[i] >= 1 && !(W.al[id] > s.tick)) { (s.th || (s.th = {}))[i] = { st: ST.ALERT, sus: 1, t: THREAT.warnS }; raiseAlarm(s, id, i, s.playerIdx, 'hero'); }
-      else if (W.sus[i] >= 0.5 && !W.ch) { W.ch = 1; s.events.push({ t: 'ward', k: 'doubt', idx: i, p: id, tick: s.tick }); }
+      if (W.sus[i] >= 1 && !(W.al[id] > s.tick)) { (s.th || (s.th = {}))[i] = { st: ST.ALERT, sus: 1, t: THREAT.warnS }; raiseAlarm(s, id, i, s.playerIdx, 'hero'); if (night(s)) noteMethod(s, id, 'night'); }
+      else if (W.sus[i] >= 0.5) { if (!W.ch) { W.ch = 1; s.events.push({ t: 'ward', k: 'doubt', idx: i, p: id, tick: s.tick }); } investigate(s, i, p.gridX, p.gridY); } // « ? » : il va voir
       continue;
     }
     for (const j of foes) { const q = getNpc(s, j, T), d = cheb(n, q); if (d > R || d > seeRange(R, visOf(s, j))) continue; const what = menace(s, j, q, d, R); if (what) { raiseAlarm(s, id, i, j, what); break; } }
+    found(s, i, n, id, R, dead);
     if (u && W.al[id] > s.tick && (s.tick + i * 3) % WARD.shotT < 10) shoot(s, i, id, foes);
     if (night(s) && !(W.al[id] > s.tick) && cheb(n, p) <= Math.min(seeRange(R, visOf(s, s.playerIdx)), 6) && !(W.ck && W.ck[id] > s.tick)) { (W.ck || (W.ck = {}))[id] = s.tick + 600; s.events.push({ t: 'ward', k: 'challenge', idx: i, p: id, tick: s.tick }); } // un seul « Qui va là ? » par lieu et par heure
   }
   if (W.ch && !eyes.some((i) => W.sus[i] >= 0.5)) W.ch = 0;
+  if (W.mi) { for (const j of W.mi) missing(s, j, eyes); W.mi = null; }
   return eyes.length;
 }
 
 // Branche le guet sur l'état (monde neuf ou rechargé, après installCollide et le peuplement) : quarts, chemin de ronde, herses.
 export function installWard(s) {
-  assignWatch(s); installWalls(s); stepDoors.shut = gateShut; bumpDoor.locked = bumpLocked; // herses closes, portes fermées à clé la nuit (locks.js)
+  assignWatch(s); installWalls(s); stepDoors.shut = gateShut; stepDoors.gate = gateOpenNow; bumpDoor.locked = bumpLocked; // herses closes, portes fermées à clé la nuit (locks.js)
   return s;
 }
-// À chaque pas de simulation : la ronde sur les murs, puis (une fois par seconde) les yeux du guet.
-export function stepWard(s) { if (s.combat) return 0; stepWalls(s); return stepWatch(s); }
+// À chaque pas de simulation : portes et portails, la ronde sur les murs, puis (une fois par seconde) les yeux du guet.
+export function stepWard(s) { stepDoors(s); if (s.combat) return 0; stepWalls(s); stepCheckpoint(s, investigate); return stepWatch(s); } // portes et portails : 2 fois par seconde (doors.js)
