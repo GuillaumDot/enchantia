@@ -32,6 +32,7 @@ export function stepLocomotion(mesh, tx, tz, dt, hmap) {
   const u = mesh.userData, p = mesh.position;
   const mv = u.mv || (u.mv = { vx: 0, vz: 0, yaw: mesh.rotation.y, lean: 0, bank: 0 });
   if (mesh.rotation.order !== 'YXZ') mesh.rotation.order = 'YXZ';
+  if (mv.cx || mv.cz) { p.x -= mv.cx; p.z -= mv.cz; mv.cx = mv.cz = 0; } // l'écart au décor de l'image d'avant est rendu : le pas se calcule sur la vraie route
   const st = u.seat; // tenu par ce qui le porte (roulier sur son banc : cart_fx.js) : ni pas ni inertie
   if (st && Number.isFinite(st.x)) { p.set(st.x, st.y, st.z); mesh.rotation.set(0, st.yaw, 0); mv.vx = mv.vz = 0; mv.yaw = st.yaw; mv.tx = tx; mv.tz = tz; mv.lt = 0; u.spd = 0; u.rate = 1; return 0; }
   const so = u.spot; // pas fait vers la chose qu'on touche (anim_live.js) : tenu tant que la case simulée ne change pas
@@ -60,7 +61,8 @@ export function stepLocomotion(mesh, tx, tz, dt, hmap) {
   let nx = p.x + mv.vx * dt, nz = p.z + mv.vz * dt;
   if (dist <= sp1 * dt + 1e-3 || (Math.hypot(tx - nx, tz - nz) < 0.05 && sp1 < 0.6)) { nx = tx; nz = tz; mv.vx = mv.vz = 0; if (!direct && sp0 > 0.25) { const fx = tx - (mv.sx ?? p.x), fz = tz - (mv.sz ?? p.z); mv.yaw = mv.hd = Math.hypot(fx, fz) > 0.3 ? Math.atan2(fx, fz) : ht; } } // arrivé : posé sur sa case, d'aplomb dans le sens de sa marche
   else if (want0 > 0) { const ex = tx - nx, ez = tz - nz, el = Math.hypot(ex, ez), lat = (ex * mv.vz - ez * mv.vx) / Math.max(0.2, sp1); if (el < 1.2 && Math.abs(lat) > 0.02) { nx += (ex / el) * Math.min(el, 0.6 * dt); nz += (ez / el) * Math.min(el, 0.6 * dt); } } // près du but, l'arc se resserre : jamais d'orbite autour de la case
-  p.x = nx; p.z = nz;
+  const cl = u.clr; if (cl && (cl[0] || cl[1])) { mv.cx = cl[0]; mv.cz = cl[1]; } // écarté du décor qu'il frôle (body_clear.js) : un pas de côté posé par-dessus la route, sans virage ni retard
+  p.x = nx + (mv.cx || 0); p.z = nz + (mv.cz || 0);
   mv.lift = (mv.lift || 0) + ((u.lift || 0) - (mv.lift || 0)) * Math.min(1, dt * 4); // lift : couché sur un lit (gfx_interior), assis sur un siège : on y monte, on n'y saute pas
   const top = blim < 99 ? bumpTop(B, p.x, p.z) : 0, bt = top > blim ? 0 : top < BUMP.step ? top * 0.7 : top, bl = mv.bl || 0; // sur la bosse : un pas posé dessus, ou il se hisse
   mv.bu = bt - bl > 0.3; if (mv.bu && !mv.bm && bt > BUMP.step) mv.bm = bt; // mv.bm : il se hisse (walk_fx.js joue le geste)

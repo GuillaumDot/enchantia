@@ -28,8 +28,9 @@ function climbPre(R, L) { // défait la retouche de l'image d'avant (seulement l
   C.on.length = 0;
 }
 
-// Membre j : l'extrémité va vers T (monde), dosée par w ; le coude ou le genou se tourne vers pole (direction monde).
-export function twoBone(C, j, T, pole, w) {
+// Membre j : l'extrémité va vers T (monde), dosée par w ; le coude ou le genou se tourne vers pole (direction monde), dosé par wp
+// (0 : il garde le plan du clip ; body_clear.js retire ainsi une main du décor sans changer le geste).
+export function twoBone(C, j, T, pole, w, wp = w) {
   const [nu, nl, ne] = LIMBS[j], U = C.b[nu], K = C.b[nl], E = C.b[ne];
   U.getWorldPosition(vS); K.getWorldPosition(vK); E.getWorldPosition(vE); E.getWorldQuaternion(qW);
   vT.lerpVectors(vE, T, w); // le poids déplace la cible : le membre glisse de la pose du clip à la prise, sans saut
@@ -41,9 +42,9 @@ export function twoBone(C, j, T, pole, w) {
   vA.copy(vE).sub(vS).normalize(); vB.copy(vT).sub(vS).normalize(); qD.setFromUnitVectors(vA, vB); turnWorld(C, nu, qD); // l'épaule vise la prise
   vK.sub(vS).applyQuaternion(qD); vN.copy(vB); // le coude tourne autour de l'axe épaule-prise jusqu'au côté voulu
   vA.copy(vK).addScaledVector(vN, -vK.dot(vN)); vP.copy(pole).addScaledVector(vN, -pole.dot(vN));
-  if (vA.lengthSq() > 1e-5 && vP.lengthSq() > 1e-5) {
+  if (wp > 0 && vA.lengthSq() > 1e-5 && vP.lengthSq() > 1e-5) {
     vA.normalize(); vP.normalize(); const ang = Math.atan2(vR.crossVectors(vA, vP).dot(vN), clamp(vA.dot(vP), -1, 1));
-    qD.setFromAxisAngle(vN, ang * w); turnWorld(C, nu, qD);
+    qD.setFromAxisAngle(vN, ang * wp); turnWorld(C, nu, qD);
   }
   mark(C, ne); U.updateWorldMatrix(false, true); E.parent.getWorldQuaternion(qP); // la main, le pied : l'orientation du clip, dans le monde
   qD.copy(qP).invert().multiply(qW); E.quaternion.slerp(qD, w);
