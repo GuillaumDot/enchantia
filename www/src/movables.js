@@ -178,8 +178,8 @@ export function grabbed(s, idx) {
 // Allure de celui qui tire : multiplicateur du temps par case (1 = rien en main ; 1,4 une caisse ; 2,5 à la limite de ses forces).
 export function dragPace(s, idx) {
   const o = grabbed(s, idx); if (!o) return 1;
-  const p = getNpc(s, idx, N), g = s.grid; // le sol et la pente entre l'objet et celui qui le tire : boue, labour, côte
-  return 1.2 + 1.3 * Math.min(1, effort(s, crew(s, idx, o), kgOf(s, o), gripOf(getCell(g, o.x, o.y), getCell(g, p.gridX, p.gridY), objInfo(o.k).roll, slopeAt.rise(g, o.x, o.y, p.gridX, p.gridY))).ratio) ** 2;
+  const p = getNpc(s, idx, N), g = s.grid, px = p.gridX, py = p.gridY; // le sol et la pente entre l'objet et celui qui le tire : boue, labour, côte (lus avant crew, qui réutilise N)
+  return 1.2 + 1.3 * Math.min(1, effort(s, crew(s, idx, o), kgOf(s, o), gripOf(getCell(g, o.x, o.y), getCell(g, px, py), objInfo(o.k).roll, slopeAt.rise(g, o.x, o.y, px, py))).ratio) ** 2;
 }
 // Le meneur vient de quitter (ox, oy) : l'objet qu'il tient prend la case laissée. Retourne le bilan (ok faux : l'objet lui a échappé).
 export function dragAfterStep(s, idx, ox, oy) {
