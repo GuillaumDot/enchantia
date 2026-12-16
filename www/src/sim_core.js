@@ -15,6 +15,7 @@ import { stepVitals } from './rest.js';
 import { installSociety, feedSociety, stepSociety, stepSocietyDay } from './society.js';
 import { installProgress } from './practice.js';
 import { installWorld, stepWorld } from './world_tick.js';
+import { installHaul, stepHaul } from './haul.js';
 import { featDay } from './feats.js';
 import { stepEcoHunt } from './eco_hunt.js';
 import { stepReactions } from './npc_react.js';
@@ -31,6 +32,25 @@ import { chemStep } from './combat_chem.js';
 import { stepGroundDay } from './ground.js';
 import { feedNemesis } from './nemesis.js';
 import { stepNemesis, stepNemesisDay } from './nemesis_hunt.js';
+import { installClimb, stepClimbWorld } from './climb_ai.js';
+import { outfitWorld, stepOutfitDay } from './outfit.js';
+import { installOrigin } from './origin.js';
+import { installWounds, stepWounds, stepWoundsDay } from './wound_life.js';
+import { installCauses, stepCauses } from './cause_tick.js';
+import { installRealm, stepRealm, realmCheck } from './realm.js';
+import { ghostTap, stepGhosts } from './ghosts.js';
+import { stepProwl } from './ghost_hunt.js';
+import { populateWritings, installWritings, stepWritings } from './writings.js';
+import { namesOf } from './npc_names.js';
+import { stepMeet } from './npc_meet.js'; // rencontres : qui vient parler au héros, inconnus qui s'abordent
+import { installMind, stepMind } from './mind.js'; // cerveau commun : chaque PNJ choisit ses actes parmi les verbes du héros
+import { LINK as CART_LINK } from './cart_road.js'; import * as relief from './relief.js'; import * as heft from './heft.js'; import * as owner from './owner.js';
+Object.assign(CART_LINK, { relief, heft, owner }); // rouliers : pente réelle, poids et force, propriétaire de la cargaison (une ligne, après tous les imports : pas de cycle)
+import { installWard, stepWard, raiseAlarm } from './ward_watch.js';
+import { stepLight } from './light.js';
+import { stepLocks } from './locks.js';
+import { stepBurglary } from './burglary.js';
+import { stepWardDay } from './ward.js';
 
 const FL = MATH_CAPS.FLAGS, N = {};
 export const SIM = Object.freeze({ TICK_S: 0.1, TICKS_PER_MIN: 10, TICKS_PER_DAY: 14400, NPC_MAX: 600, SAVE_MAX: 90000 });
@@ -42,6 +62,8 @@ export function populateWorld(s, hero) {
   populateTowns(s); // habitants des villes, villages et hameaux (settlement.js)
   populateWild(s, sp.x, sp.y); // meutes, hardes, ours, camps de brigands et de chasseurs (wild_life.js)
   populateHerds(s, sp.x, sp.y); // bétail des fermes + repaire du wyrm (herd.js)
+  populateWritings(s); // éclaireurs cartographes (explorers.js), avant les tenues : eux aussi partent vêtus de leur état
+  outfitWorld(s); // tenue de métier, outils possédés ou loués : personne ne porte rien par hasard (outfit.js)
   getCell.sparse(s.grid, false);
   return p;
 }
@@ -54,7 +76,18 @@ export function installSim(s) {
   installProgress(s); // la pratique écoute les événements du cœur (s.taps, practice.js)
   if (!s.taps.includes(feedSociety)) s.taps.push(feedSociety); // les actes du héros, vus ou non : même écoute (society.js), donc aussi sous Node
   if (!s.taps.includes(feedNemesis)) s.taps.push(feedNemesis); // ceux que le héros a marqués s'en souviennent, en bien ou en mal (nemesis.js)
+  if (!s.taps.includes(ghostTap)) s.taps.push(ghostTap); // morts sans repos : qui reviendra hanter (ghosts.js)
   installWorld(s); // monde vivant : climat, stocks des bourgs, attelages (world_tick.js)
+  installHaul(s); // les habitants rangent et réagissent quand on déplace leurs objets (haul.js)
+  installClimb(s); // grimpe et vol : qui grimpe ne marche pas, qui vole passe partout (climb_ai.js)
+  installOrigin(s); // le héros retient d'où lui vient chaque ouvrage (origin.js)
+  installWounds(s); // chaque coup laisse sa marque, là où il porte (wound_life.js)
+  installCauses(s); // raisons d'être : chaque meute, harde, monstre, bande, ermite a sa fiche et sa cause (cause_tick.js)
+  installRealm(s); // le royaume : roi, garde royale, garnisons, trésor (realm.js)
+  installWritings(s); // livres et écrits : registre, écoute des naufrages et des morts (writings.js)
+  namesOf(s); // prénoms uniques par bourg, avant le premier dialogue (npc_names.js)
+  installMind(s); // buts, plans et quêtes des habitants (mind.js)
+  installWard(s); // le guet : quarts, chemin de ronde, herses closes la nuit (ward_watch.js)
   s.simOn = true;
   return s;
 }
@@ -63,7 +96,8 @@ export function installSim(s) {
 export function simDay(s) {
   stepDayEcology(s); stepSpoilage(s); stepAging(s); stepDomains(s); stepLocations(s); stepDemography(s);
   stepEvents(s); stepCoinValve(s); stepCorpseCleanup(s); stepChildrenGrowth(s); useEnv.regrow(s); stepBondsDay(s); stepSocietyDay(s); populateHerds.breed(s);
-  healBodies(s); featDay(s); stepGroundDay(s); stepNemesisDay(s); // os ressoudés (combat_body.js) ; exploits du jour (feats.js) ; ce qui traîne au sol se gâte ou s'efface (ground.js)
+  healBodies(s); stepWoundsDay(s); featDay(s); stepGroundDay(s); stepWardDay(s); stepNemesisDay(s); // os ressoudés (combat_body.js) ; exploits du jour (feats.js) ; ce qui traîne au sol se gâte ou s'efface (ground.js)
+  stepOutfitDay(s); // loyers des outils loués, outils et tenues rachetés au bourg (outfit.js, owner.js)
   return s.day;
 }
 
@@ -75,7 +109,10 @@ export function simTick(s) {
   if (clk === 2) simDay(s);
   if (clk && s.minute % 10 === 0) stepAmbientLife(s, 10);
   stepNeeds.clock(s, clk); stepVitals(s, clk); // besoins des habitants (needs.js) ; loi du corps pour tous, héros compris (body.js, rest.js)
-  stepSociety(s, clk); stepWorld(s, clk); stepReactions(s); stepEcoHunt(s); stepNpcRoutines(s); stepCompanions(s); // réactions au danger, chasse et fuite des bêtes, routines PNJ, compagnons
+  stepSociety(s, clk); stepWorld(s, clk); stepRealm(s, clk); stepHaul(s, clk); stepCauses(s, clk); stepWritings(s, clk); stepReactions(s); stepEcoHunt(s); stepMind(s, clk); stepNpcRoutines(s); stepMeet(s); stepCompanions(s); stepWard(s); stepLight(s); stepLocks(s); stepBurglary(s, raiseAlarm); // réactions au danger, chasse et fuite des bêtes, buts des habitants (mind.js), routines PNJ, rencontres (npc_meet.js), compagnons, guet (rondes, alertes), lumières de la nuit, serrures, cambriolages
+  stepClimbWorld(s); // ceux qui grimpent, ceux qui volent, et les PNJ qui décident de le faire (climb_ai.js)
+  stepWounds(s, clk); // sang qui coule, regards sur le héros (wound_life.js, wound_seen.js)
+  stepGhosts(s, clk); stepProwl(s, clk); // les morts sans sépulture apparaissent la nuit près du héros ; les meurtriers tuent loin de lui (ghosts.js, ghost_hunt.js)
   stepNemesis(s, clk); // l'ennemi juré revient te chercher, l'allié juré te salue (nemesis_hunt.js)
   if (clk && !s.combat) chemStep(s); // huile, feu, vapeur, sang : le sol vit et s'efface (combat_chem.js ; en combat, un pas par tour de table)
   return clk;
@@ -103,5 +140,6 @@ export function worldCheck(s) {
   }
   if (alive < 40) return 'île dépeuplée : ' + alive + ' vivants';
   if (s.events.length > 4096) return 'file d\'événements non vidée : ' + s.events.length;
+  const rk = s.w && s.w.rk ? realmCheck(s) : ''; if (rk) return 'royaume : ' + rk;
   return '';
 }

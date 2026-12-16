@@ -16,8 +16,8 @@ const G = Object.fromEntries(GOODS.map((k, i) => [k, i])), BASE = [1, 3, 4, 3, 2
 const KEEP = [0.995, 0.8, 0.55, 0.5, 0.98, 1, 1, 1, 1, 1, 1, 0.85]; // part qui se garde d'un jour à l'autre (le gel conserve viande et poisson)
 // Objet du sac -> bien du bourg (et combien d'unités il en coûte) : ce que vend un étal sort du stock, ce qu'on lui vend y retourne.
 const ITEM = { wheat: 'grain', barley: 'grain', bread: 'bread', meat: 'meat', fish: 'fish', ale: 'ale', log: 'wood', torch: 'wood', plank: 'plank', arrow: 'plank', ore_iron: 'ore',
-  ingot_iron: 'iron', dagger_iron: 'iron', helm_cap: 'iron', hatchet: 'tool', pickaxe: 'tool', sickle: 'tool', bandage: 'cloth', rope: 'cloth', tourniquet: 'cloth', hide: 'cloth',
-  pelt: 'cloth', wool: 'cloth', herb: 'herb', milk: 'herb', honey: 'herb', berries: 'herb', mushroom: 'herb' };
+  ingot_iron: 'iron', dagger_iron: 'iron', helm_cap: 'iron', hatchet: 'tool', pickaxe: 'tool', sickle: 'tool', lockpick: 'tool', bandage: 'cloth', rope: 'cloth', tourniquet: 'cloth', hide: 'cloth',
+  pelt: 'cloth', wool: 'cloth', herb: 'herb', milk: 'herb', honey: 'herb', berries: 'herb', mushroom: 'herb', cheese: 'herb' };
 const UNITS = { arrow: 0.1, dagger_iron: 2, helm_cap: 2, pelt: 2, torch: 0.5 };
 const TOWN = new Map(SETTLEMENTS.filter((t) => t.r > 0).map((t) => [t.id, t]));
 const YIELD = 70; // grain d'une moisson (un champ, huit jours)
@@ -67,10 +67,10 @@ export function marketValue(s, i, key, base) {
 
 // L'étal du PNJ i se garnit dans le stock de son bourg (want : { objet: quantité visée }) ; son surplus y retourne. Retourne les objets ajoutés.
 export function stockShop(s, i, want) {
-  const e = s.ext[i], t = e && TOWN.has(e.town) ? townOf(s, e.town) : null; let got = 0;
+  const e = s.ext[i], t = e ? townOf(s, townFor(s, e)) : null; let got = 0; // relais, auberge, camp : fournis par le bourg le plus proche
   for (const key in want) {
     const good = ITEM[key], u = UNITS[key] || 1, have = e.inv[key] | 0;
-    if (!t || !good) { if (!t) e.inv[key] = Math.max(have, want[key]); else if (have < want[key] && s.day % 3 === 0) e.inv[key] = have + 1; continue; } // hors bourg : comme avant ; objet hors filière : un tous les trois jours
+    if (!t || !good) continue; // ni bourg ni filière : rien n'arrive sur l'étal
     const k = G[good];
     if (have > want[key] * 2) { const back = have - want[key] * 2; e.inv[key] = have - back; t.g[k] = r1(t.g[k] + back * u); continue; } // racheté au joueur : rejoint le stock du bourg
     const take = Math.min(want[key] - have, Math.floor(Math.max(0, t.g[k] - 1) / u)); if (take <= 0) continue;
@@ -84,6 +84,18 @@ export function townMeal(s, id) { const t = s.w && s.w.eco && s.w.eco.t[id]; ret
 // Les sous d'un repas vont à la caisse du bourg ; les gages en sortent (needs.js). townWage retourne ce qui est réellement payé.
 export function townPay(s, id, c) { const t = s.w && s.w.eco && s.w.eco.t[id]; if (t) t.c += c; return c; }
 export function townWage(s, id, c) { const t = s.w && s.w.eco && s.w.eco.t[id]; if (!t) return c; const p = Math.max(0, Math.min(c, Math.floor(t.c))); t.c -= p; return p; }
+// Bourg qui fournit un habitant : le sien, sinon le bourg à réserves le plus proche de son poste (auberge, relais, camp). -1 : aucun.
+export function townFor(s, e) {
+  if (!e) return -1; if (TOWN.has(e.town)) return e.town;
+  const p = e.work || e.home || e.den; let b = -1, bd = 1e12; if (!p) return -1;
+  for (const [id, T] of TOWN) { const d = (T.x - p[0]) ** 2 + (T.y - p[1]) ** 2; if (d < bd) { bd = d; b = id; } }
+  return b;
+}
+// Prend u unités d'un bien dans le stock du bourg (u < 0 : les y verse). Faux si le stock ne suffit pas : don, lot, coffre, tout passe par là.
+export function townTake(s, id, good, u = 1) {
+  const t = townOf(s, id), k = G[good]; if (!t || k === undefined || (u > 0 && t.g[k] < u)) return false;
+  t.g[k] = r1(t.g[k] - u); return true;
+}
 
 function produce(s, T, t, c, winter, dy) { // ce que les habitants vivants tirent de leurs champs, bois, mine, port et ateliers
   const g = t.g, sp = T.spots || {}, j = c.j, tools = g[G.tool] >= 1 ? 1 : 0.75, wx = s.weather | 0, dry = worldOf(s).cl.dry | 0;
@@ -153,6 +165,7 @@ export function marketReport(s, id) {
   return { id, name: T.name, pop: t.pop | 0, want: t.want, cold: t.cold, purse: Math.round(t.c), rows };
 }
 marketReport.item = (key) => ITEM[key] || null; // filière d'un objet du sac
+marketReport.units = (key) => UNITS[key] || 1; // ce qu'un objet coûte au stock, en unités de sa filière
 // La même chose dite par un marchand : ce qui manque (et se vend cher), ce qui abonde, l'état de la caisse.
 marketReport.say = (s, id) => {
   const m = marketReport(s, id); if (!m) return 'Je vends ce que je porte, rien de plus.';

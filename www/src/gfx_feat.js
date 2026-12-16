@@ -4,8 +4,9 @@
 import * as THREE from '../vendor/three.module.min.js';
 import { featsIn, featProps } from './biome_feat.js';
 import { getCell } from './grid.js';
+import { heightAt, reliefCell } from './relief.js';
 
-const C = 2, _o = new THREE.Object3D(), _m = new THREE.Matrix4(), near = [], props = [];
+const C = 2, _o = new THREE.Object3D(), _m = new THREE.Matrix4(), near = [], props = [], R = {};
 
 function build(grp, root, list) {
   root.updateMatrixWorld(true);
@@ -25,9 +26,9 @@ export function featTick(ctx, cx, cy) { // appelé par gfx_town.townTick (toutes
   for (const f of featsIn(g.seed, cx - view, cy - view, cx + view, cy + view, near)) {
     if (st.has(f.id)) continue;
     const grp = new THREE.Group(), by = {}; grp.userData = { key: 'feat_' + f.k, f }; ctx.scene.add(grp); st.set(f.id, { f, g: grp }); n++;
-    for (const p of featProps(f, props)) { // sol : 0,1 m + 0,9 m par marche (render3d) ; jamais dans l'eau sauf la barque
+    for (const p of featProps(f, props)) { // posé sur le relief (relief.js) ; jamais dans l'eau sauf la barque, qui flotte au niveau de l'eau
       const v = getCell(g, Math.round(p.x), Math.round(p.y)), water = (v & 15) === 4; if (water && p.k !== 'boat_row') continue;
-      (by[p.k] || (by[p.k] = [])).push({ ...p, h: water ? 0.02 : 0.06 + ((v >> 12) & 3) * 0.9 });
+      (by[p.k] || (by[p.k] = [])).push({ ...p, h: water ? reliefCell(g, Math.round(p.x), Math.round(p.y), R).water + 0.02 : heightAt(g, p.x, p.y) - 0.04 });
     }
     for (const k in by) load(k).then((root) => root && build(grp, root, by[k]));
   }

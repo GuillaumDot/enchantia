@@ -22,6 +22,8 @@ jobs:
         run: |
           node --check www/sw.js
           for f in www/src/*.js; do node --check "$f"; n=$(wc -l < "$f"); [ "$n" -le 220 ] || { echo "$f: $n lignes"; exit 1; }; done
+      - name: Listes partagées (chaque module servi hors ligne par sw.js et testé, versions égales)
+        run: node tools/check.mjs --fast
       - name: Tests headless (test.html exécuté sous Node)
         run: |
           cat > /tmp/run.mjs <<'JS'

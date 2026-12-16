@@ -3,6 +3,7 @@
 import * as THREE from '../vendor/three.module.min.js';
 import { ROAD_MARKS } from './road_marks.js';
 import { getCell } from './grid.js';
+import { heightAt } from './relief.js';
 
 const C = 2, _o = new THREE.Object3D(), _m = new THREE.Matrix4();
 
@@ -27,9 +28,9 @@ export function roadMarksTick(ctx, cx, cy) { // appelé par gfx_town.townTick (t
     const grp = st[i] = new THREE.Group(); grp.userData = { key: 'road_marks', i }; ctx.scene.add(grp); n++;
     for (const k in t.batch) {
       const list = [];
-      for (const p of t.batch[k]) { // sol : 0,1 m + 0,9 m par marche (render3d) ; jamais dans l'eau
+      for (const p of t.batch[k]) { // posé sur le relief (relief.js) ; jamais dans l'eau
         const v = getCell(g, Math.round(p.x), Math.round(p.y)); if ((v & 15) === 4) continue;
-        list.push({ ...p, h: 0.06 + ((v >> 12) & 3) * 0.9 });
+        list.push({ ...p, h: heightAt(g, p.x, p.y) - 0.04 });
       }
       load(k).then((root) => root && build(grp, root, list));
     }

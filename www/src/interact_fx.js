@@ -8,15 +8,17 @@ import { spawnParticles } from './vfx3d.js';
 import { spawnFloatingText } from './vfx_text.js';
 import { interact } from './gameplay.js';
 import { seedStarterLoot, useWorldObject } from './interact.js';
-import { openDialog, closeDialog, stepDialog } from './ui_dialog.js';
+import { openDialog, closeDialog, stepDialog } from './ui_dialog.js'; import { greetTalk } from './ui_greet.js';
 import { hapticTap, resolveSoundAsset } from './native_bridge.js';
 import { faceToward } from './loco.js'; import { playGesture } from './anim_live.js';
 import { fireMenu } from './interact_env.js';
 import { fadeTransition } from './gfx_camera.js';
 import { gainLoot } from './loot.js';
+import { liveGhosts } from './ghosts.js'; import { ghostName } from './ghost_talk.js';
 import { pileAt, stripCorpse, lookOf } from './ground.js'; import { stepGroundGfx, groundSpot, holdGround } from './gfx_ground.js';
 import { plateOf, sideClass } from './ui_plate.js';
 import { openLootWindow, stepLootWindow } from './ui_loot.js'; import { beastName } from './herd.js'; import { BUILT } from './gfx_build.js'; import { useRoom } from './room_use.js'; import { openWindow } from './ui_menus.js';
+import { stepTalkBody } from './body_fx.js';
 
 const N = {}, P = {}, PROP = { chest: 'int_chest', door_wood: 'prop_door_wood', grave: 'tombstone_01' }, FAR = 22;
 const COL = { attack: 0xff5a3a, butcher: 0xd08a5a, talk: 0x8ec8ff, pickup: 0x9be07a, chest: 0xf0c060, door: 0xf0c060, rest: 0xffa040, nap: 0x8ea8d8, grave: 0xb8b0a0, search: 0xf0c060, room: 0xf0c060, env: 0x9be07a, beast: 0xc8a0ff, sign: 0xe8d8a8 };
@@ -95,6 +97,7 @@ function itName(app, it) {
   if (it.name) return it.name;
   if (it.idx === undefined) return '';
   const s = app.state, n = getNpc(s, it.idx, N);
+  if (n.bitFlags & 65536) { const r = liveGhosts(s).get(it.idx); return r ? 'Spectre · ' + ghostName(s, r) : 'Spectre'; } // FLAGS.GHOST : un mort, pas un brigand
   if (n.bitFlags & 256 || n.bitFlags & 32768) return beastName(n, s.ext[it.idx]);
   const pl = plateOf(s, it.idx), who = pl && pl.known ? pl.name : ''; // un inconnu n'a pas de nom : on le découvre en lui parlant (kin_know.js)
   if (it.kind === 'search') return who ? 'Dépouille de ' + who : 'Dépouille';
@@ -107,12 +110,9 @@ export function actInteract(app, it) {
   const I = setup(app), p = getNpc(s, s.playerIdx, P), pm = app.ctx.entityMeshes.get(p.entityId), [x, , z] = targetPos(app, it);
   faceToward(pm, x, z); // tient tant que le héros ne repart pas (loco.js)
   hapticTap('light'); resolveSoundAsset('ui_tap')();
-  if (it.kind === 'talk') {
-    const n = getNpc(s, it.idx, N), nm = app.ctx.entityMeshes.get(n.entityId), line = interact(s, null, it);
-    if (nm && pm) { I.face.push({ m: nm, x: pm.position.x, z: pm.position.z, t: 1.2 }); playAction(nm, 'talk'); }
-    if (pm) playAction(pm, 'talk'); if (app.onInteract) app.onInteract('talk', it);
-    if (typeof document === 'undefined') return line;
-    openDialog(app, it.idx, line.replace(/^« | »$/g, '')); return '';
+  if (it.kind === 'talk') { // il dort, refuse, ignore, sursaute, se méfie ou sourit avant de parler (ui_greet.js, disposition.js)
+    if (app.onInteract) app.onInteract('talk', it);
+    return greetTalk(app, it, pm, (nm) => { if (pm) I.face.push({ m: nm, x: pm.position.x, z: pm.position.z, t: 1.2 }); });
   }
   closeDialog(app);
   if (it.kind === 'rest' && !it.menu) it.menu = fireMenu(s, s.playerIdx, it); // feu visé au doigt : même menu que le bouton
@@ -180,7 +180,7 @@ export function stepInteractFx(app, dt, it) {
   for (let i = I.face.length - 1; i >= 0; i--) { const f = I.face[i]; f.m.rotation.y = lerpAng(f.m.rotation.y, yawTo(f.m, f.x, f.z), Math.min(1, dt * 10)); if ((f.t -= dt) <= 0) I.face.splice(i, 1); }
   stepLootWindow(app);
   const talking = stepDialog(app, dt);
-  if (talking) { const n = getNpc(s, app.talkIdx, N), nm = ctx.entityMeshes.get(n.entityId), pm = ctx.entityMeshes.get(p.entityId); if (nm && pm) nm.rotation.y = lerpAng(nm.rotation.y, yawTo(nm, pm.position.x, pm.position.z), Math.min(1, dt * 6)); }
+  stepTalkBody(app, dt, talking); // il fait face au héros et parle avec le corps ; le héros l'écoute (body_fx.js)
   I.it = talking || s.combat ? null : it;
   if (ctx.barks) { ctx.barks.s = s; ctx.barks.tg = I.it && I.it.idx !== undefined ? I.it.idx : -1; } // bulles : le prénom de la cible est déjà sur l'étiquette
   if (talking && app.joy && app.joy.act) app.joy.act.hidden = true; // le dialogue porte déjà les choix

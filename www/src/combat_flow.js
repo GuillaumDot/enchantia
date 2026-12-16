@@ -96,11 +96,11 @@ function aiPhase(app, F, cur) {
     if (F.plan && (F.plan.flee || F.plan.run)) { if (F.plan.flee) s.events.push({ t: 'squad_flee', idx: cur, tick: s.tick }); F.phase = 'act'; F.t = PACE.move; return F; }
     if (F.target < 0) { endTurn(s); return F; }
     const me = getNpc(s, cur, A), t = getNpc(s, F.target, B), pv = previewAction(s, cur, { kind: 'attack', targetIdx: F.target, part: 0 });
-    s.events.push({ t: 'intent_ai', a: cur, d: F.target, kind: pv.reason === 'range' || pv.reason === 'sight' ? 'approach' : 'attack', hit: pv.hit, dist: cheb(me, t), tick: s.tick });
+    s.events.push({ t: 'intent_ai', a: cur, d: F.target, kind: F.plan && F.plan.stance ? 'parley' : pv.reason === 'range' || pv.reason === 'sight' ? 'approach' : 'attack', hit: pv.hit, dist: cheb(me, t), tick: s.tick });
     F.phase = 'act'; F.t = PACE.telegraph; return F;
   }
   if (F.target >= 0 && alive(s, F.target) && inReach(s, cur, F.target) && !settled(app, cur) && (F.wait = (F.wait | 0) + 1) < 40) { F.t = 0.05; return F; } // au contact à l'écran avant de frapper
-  F.wait = 0; const pl = F.plan, free = pl && !pl.flee && !pl.run && !pl.hold && !pl.leash && pl.heal === undefined; // recrue sans consigne de place : même cerveau que les autres
+  F.wait = 0; const pl = F.plan, free = pl && !pl.flee && !pl.run && !pl.hold && !pl.leash && pl.heal === undefined && !pl.stance; // recrue sans consigne de place : même cerveau que les autres
   const r = ++F.n > PACE.guard ? 'done' : pl && !free ? ((!pl.flee && !pl.run && rescue(s, cur)) || fightPlan.step(s, cur, pl)) : aiStep(s, cur, F.target); // une recrue relève d'abord celui qui est à terre
   if (r === 'done') { if (!(pl && (pl.flee || pl.run))) overwatch(s, cur, F.target); fightPlan.idle(s, cur, F.n > 1, F.target); endTurn(s); return F; } // ne peut ni frapper ni approcher : il finira par renoncer
   F.t = r === 'move' ? (pl && pl.run ? PACE.step : PACE.move) : PACE.attack; return F;

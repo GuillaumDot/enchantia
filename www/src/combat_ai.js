@@ -77,11 +77,10 @@ export function rescue(s, idx, me = getNpc(s, idx, S)) {
   return '';
 }
 
-// Incendiaire : un brigand aguerri sur cinq porte une fiole d'huile et une torche (données une fois, e.fk ; à ramasser sur lui sinon).
+// Incendiaire : un brigand aguerri sur cinq porte une fiole d'huile et une torche depuis le peuplement (outfit.kitOf ; à ramasser sur lui sinon).
 // À distance de jet, il arrose sa cible puis y met le feu, jamais si l'un des siens se tient à côté. '' = rien à lancer.
 function arson(s, idx, me, e, best, t) {
   if (me.faction < 2 || !e.inv) return '';
-  if (!e.fk && me.level >= AI.arsonLvl && hash2D(idx, 77, s.seed) % AI.arson === 0) { e.fk = 1; e.inv.oil = (e.inv.oil | 0) + 1; e.inv.torch = (e.inv.torch | 0) + 1; }
   const d = cheb(me, t), el = elAt(s, t.gridX, t.gridY), cb = s.combat; if (d < 2 || d > CHEM.lobR || !((e.inv.oil | 0) > 0 || el === EL.OIL)) return '';
   for (let k = 0; k < cb.n; k++) { const o = cb.slots[k]; if (o !== best && !foes(s, idx, o) && alive(s, o) && cheb(O, t) <= 1) return ''; }
   const item = el === EL.OIL ? 'torch' : !el && lobItems(s, idx).includes('torch') ? 'oil' : '';

@@ -1,0 +1,81 @@
+// tools/pw/lib.mjs — Le jeu dans Chromium sans serveur : chaque requête http://g/… est servie depuis www/ par page.route
+// (un serveur http en arrière-plan est bloqué dans ces conteneurs). Utilisé par shot.mjs, perf.mjs, browser.mjs.
+//   const { page, close } = await openGame({ root, w: 844, h: 390, dpr: 1, seed: 7 }); await tp(page, 58, 50); await shot(page, 'x.png');
+// Pièges connus : cliquer par evaluate (el.click()) — elementHandle.click() dépasse le délai sous swiftshader ; waitForFunction avec
+// une fonction async rend une promesse, donc « vrai » tout de suite : prédicats synchrones seulement ; pas de `//` dans le code passé
+// à evaluate s'il est aplati sur une ligne ; ne pas lancer deux navigateurs à la fois (swiftshader prend tout le processeur).
+import fs from 'fs';
+import path from 'path';
+import { createRequire } from 'module';
+import { ROOT } from '../lib/repo.mjs';
+
+const MIME = { html: 'text/html', js: 'text/javascript', mjs: 'text/javascript', css: 'text/css', json: 'application/json', png: 'image/png', webp: 'image/webp', jpg: 'image/jpeg', glb: 'model/gltf-binary', mp3: 'audio/mpeg', ogg: 'audio/ogg', svg: 'image/svg+xml', wasm: 'application/wasm' };
+
+export async function playwright() {
+  try { return (await import('playwright')).default || (await import('playwright')); } catch (e) { /* pas dans node_modules : chemins globaux */ }
+  for (const d of [process.env.NODE_PATH, '/opt/node-tools/node_modules', '/usr/lib/node_modules', '/usr/local/lib/node_modules'].filter(Boolean).flatMap((x) => x.split(':'))) {
+    try { return createRequire(path.join(d, 'x.js'))('playwright'); } catch (e) { /* suivant */ }
+  }
+  throw new Error('playwright introuvable (NODE_PATH ?)');
+}
+
+// Sert root/www sous http://g/ ; extra(urlPath) peut rendre { body, type } pour une page fabriquée (ex. /__imports.html).
+export async function serve(page, root = ROOT, extra = null) {
+  const W = path.join(root, 'www');
+  await page.route('http://g/**', async (route) => {
+    const u = new URL(route.request().url()), p = decodeURIComponent(u.pathname), x = extra && extra(p);
+    if (x) return route.fulfill({ status: 200, contentType: x.type || 'text/html', body: x.body });
+    const f = path.join(W, p.endsWith('/') ? p + 'index.html' : p);
+    if (!f.startsWith(W) || !fs.existsSync(f) || fs.statSync(f).isDirectory()) return route.fulfill({ status: 404, body: '' });
+    route.fulfill({ status: 200, contentType: MIME[path.extname(f).slice(1)] || 'application/octet-stream', body: fs.readFileSync(f) });
+  });
+}
+
+export async function launch({ w = 844, h = 390, dpr = 1, touch = true } = {}) {
+  const pw = await playwright(), browser = await pw.chromium.launch({ args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'] });
+  const context = await browser.newContext({ viewport: { width: w, height: h }, deviceScaleFactor: dpr, hasTouch: touch });
+  const page = await context.newPage(), errors = [];
+  page.on('pageerror', (e) => errors.push(String(e && e.stack || e).split('\n').slice(0, 3).join(' | ')));
+  page.on('console', (m) => { if (m.type() === 'error' && !/404|Failed to load resource/.test(m.text())) errors.push(m.text().slice(0, 300)); });
+  return { browser, context, page, errors, close: () => browser.close() };
+}
+
+// Ouvre le jeu et lance une partie : #create, attente du volet de création (#begin), Commencer. seed fige Date.now jusque-là
+// (même monde pour deux versions comparées) ; perf : mesure du temps JS de chaque image (rAF) dès le chargement.
+export async function openGame({ root = ROOT, seed = 7, wait = 60000, ...o } = {}) {
+  const g = await launch(o), { page } = g;
+  await page.addInitScript(({ seed }) => {
+    const now = Date.now.bind(Date); let frozen = seed != null; Date.now = () => (frozen ? 1.7e12 + seed * 86400000 : now()); window.__unfreeze = () => { frozen = false; };
+    const raf = window.requestAnimationFrame.bind(window); window.__pf = []; window.__calls = [];
+    window.requestAnimationFrame = (cb) => raf((t) => { const a = performance.now(); cb(t); window.__pf.push(performance.now() - a); const r = window.__app && window.__app.ctx && window.__app.ctx.renderer; if (r) window.__calls.push(r.info.render.calls); });
+  }, { seed });
+  await serve(page, root);
+  await page.goto('http://g/index.html');
+  await page.waitForFunction(() => document.getElementById('create'), null, { timeout: wait });
+  await page.evaluate(() => import('./src/main.js').then((m) => { window.__app = m.appState; }));
+  await page.evaluate(() => document.getElementById('create').click());
+  await page.waitForFunction(() => document.getElementById('begin'), null, { timeout: wait });
+  await page.evaluate(() => { document.getElementById('begin').click(); window.__unfreeze(); });
+  await page.waitForFunction(() => window.__app && window.__app.running && !window.__app.creating && window.__app.ctx, null, { timeout: wait });
+  await page.evaluate(() => { const p = window.__app.ctx.perf; if (p) p.cool = 1e9; }); // pas de baisse de Tier pendant les captures
+  return g;
+}
+
+// Téléporte le héros (cases) ; la scène se recale à la prochaine image.
+export const tp = (page, x, y) => page.evaluate(([x, y]) => import('./src/state.js').then((S) => { const a = window.__app, s = a.state; S.setNpc(s, s.playerIdx, { gridX: x, gridY: y }); a.ctx.needsResync = true; }), [x, y]);
+// Heure du jeu (0-24, minutes permises : 18.5) ; tenue tant que hold > 0 s.
+export const hour = (page, h, hold = 0) => page.evaluate(([h, hold]) => { const s = window.__app.state, m = Math.round(h * 60) % 1440; s.minute = m; if (hold) { const id = setInterval(() => { s.minute = m; }, 200); setTimeout(() => clearInterval(id), hold * 1000); } }, [h, hold]);
+// Exécute du JS dans la page avec `app`, `s` (état), `ctx` (rendu) ; rend la valeur (JSON).
+export const run = (page, js) => page.evaluate((js) => { const app = window.__app, s = app && app.state, ctx = app && app.ctx; return (0, eval)('(function(app, s, ctx){ return (' + js + '); })')(app, s, ctx); }, js);
+export const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+export async function shot(page, file, clip = null) { fs.mkdirSync(path.dirname(path.resolve(file)), { recursive: true }); await page.screenshot({ path: file, timeout: 150000, ...(clip ? { clip } : {}) }); return file; }
+
+// Temps JS par image et appels de dessin sur `secs` secondes (après remise à zéro).
+export async function measure(page, secs = 8) {
+  await page.evaluate(() => { window.__pf.length = 0; window.__calls.length = 0; });
+  await sleep(secs * 1000);
+  return page.evaluate(() => {
+    const a = window.__pf.slice().sort((x, y) => x - y), c = window.__calls, n = a.length, avg = a.reduce((x, y) => x + y, 0) / Math.max(1, n);
+    return { frames: n, js: +avg.toFixed(2), p95: +(a[Math.floor(n * 0.95)] || 0).toFixed(2), calls: Math.round(c.reduce((x, y) => x + y, 0) / Math.max(1, c.length)), tier: window.__app.ctx.tier, heap: performance.memory ? Math.round(performance.memory.usedJSHeapSize / 1e6) : null };
+  });
+}

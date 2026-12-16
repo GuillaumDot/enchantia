@@ -7,6 +7,7 @@ import { buildFallbackAsset } from './gfx_props.js';
 import { rigBeastGlb } from './beast_quad.js';
 import { patchSegWave, stillDriver } from './beast_still.js';
 import { placeTowns } from './gfx_town.js';
+import { heightAt } from './relief.js';
 
 const E = (src, cat, zone = 0, extra = {}) => Object.freeze({ src, cat, zone, ...extra });
 const HM_PIECES = ('hood cowl kettle nasal horned skullcap fur cap straw circlet bandana hair_short hair_long hair_pony hair_bun hair_topknot hair_wild beard_full beard_short beard_mustache beard_goatee '
@@ -182,7 +183,7 @@ export function updateSetPieces(ctx, px, pz, dt, onIndoor) { // toits escamotabl
   if (ctx.townTick) ctx.townTick(ctx, px, pz);
   for (let i = 0; i < list.length; i++) {
     const a = list[i], u = a.userData;
-    if (a.position.y === 0 && ctx.hmap) { const x = Math.round(a.position.x / 2), z = Math.round(a.position.z / 2); a.position.y = ctx.hmap[((z & 63) << 6) | (x & 63)]; }
+    if (a.position.y === 0 && ctx.grid) a.position.y = heightAt(ctx.grid, a.position.x / 2, a.position.z / 2) || 1e-4; // décor posé sans altitude : sur le relief (relief.js)
     const dx = px - a.position.x, dz = pz - a.position.z;
     a.visible = !u.cut && dx * dx + dz * dz < (u.vr ? u.vr * u.vr : vis); // cut : maison ouverte en coupe (gfx_interior)
     if (!u.roofs.length || !a.visible) continue;

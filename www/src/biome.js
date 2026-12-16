@@ -57,8 +57,8 @@ export function zoneAt(seed, x, y, cur = 0) { // cur : zone actuelle -> hystér�
 zoneAt.sea = (seed, x, y) => zoneRaw(seed >>> 0, x, y) > COAST + 0.12; // pleine mer (au large de la grève)
 
 // Élévation brute + lit de rivière (sans pente) : réutilisé pour les voisins (différence finie).
-const E = { e: 0, rv: 0, bank: 0 };
-function elev(seed, x, y, zf) {
+const E = { e: 0, rv: 0, bank: 0, lo: 0, hi: 0 };
+function elev(seed, x, y, zf, lo) {
   const wx = x + (fbm(x, y, 38, seed ^ 0xa1b2, 2) - 0.5) * 26, wy = y + (fbm(x, y, 38, seed ^ 0xc3d4, 2) - 0.5) * 26;
   const hi = sm(3.2, 4.1, zf), low = sm(2.5, 3.0, zf) * (1 - sm(3.5, 3.9, zf)); // Z4 relevé, Z3 affaissé
   const ridge = 1 - Math.abs(fbm(wx + 400, wy, 64, seed ^ 0x6d1, 3) * 2 - 1); // crêtes montagneuses
@@ -66,8 +66,13 @@ function elev(seed, x, y, zf) {
   // Rivières : lignes de niveau d'un bruit lent, larges en plaine, ruisseaux en montée, sources au pied des collines.
   const rn = Math.abs(fbm(wx * 0.9 - 211, wy * 0.9 + 97, 96, seed ^ 0x7a7, 3) - 0.5);
   const w = (0.008 + sm(0.56, 0.3, e) * 0.016) * (1 - sm(0.5, 0.56, e)), bank = 1 - sm(w, w * 5 + 0.02, rn);
-  e -= bank * 0.08 * (1 - hi * 0.5); // la rivière creuse sa vallée (berges en pente douce)
-  if (zf > COAST - 0.28) e = e * (1 - sm(COAST - 0.28, COAST, zf)) - sm(COAST, COAST + 0.1, zf) * 0.2; // grève puis mer profonde
+  const cut = bank * 0.08 * (1 - hi * 0.5), sea = zf > COAST - 0.28; e -= cut; // la rivière creuse sa vallée (berges en pente douce)
+  if (sea) e = e * (1 - sm(COAST - 0.28, COAST, zf)) - sm(COAST, COAST + 0.1, zf) * 0.2; // grève puis mer profonde
+  if (lo) { // relief.js : la même élévation sans ses petites ondulations (2 octaves sur 4) = grandes formes du pays
+    let m = (0.5 + (fbm(wx, wy, 56, seed ^ 0x51, 2) - 0.5) * 0.907) * 0.7 + ridge * ridge * (0.1 + hi * 0.3) + hi * 0.12 - low * 0.1 + 0.1 - cut;
+    if (sea) m = m * (1 - sm(COAST - 0.28, COAST, zf)) - sm(COAST, COAST + 0.1, zf) * 0.2;
+    E.lo = cl(m); E.hi = hi;
+  }
   E.e = cl(e); E.rv = w > 0.001 && rn < w ? 1 : 0; E.bank = bank;
   return E;
 }
@@ -100,6 +105,8 @@ export function sampleBiome(seed, x, y, out = {}) {
   out.r = vnoise(x, y, 5, seed ^ 0x2468) * 0.6 + vnoise(x, y, 2.5, seed ^ 0x1357) * 0.4;
   return out;
 }
+
+sampleBiome.elev = (seed, x, y) => elev(seed >>> 0, x, y, zoneRaw(seed >>> 0, x, y), true); // { e, lo, rv, bank, hi } d'un point (objet réutilisé) : relief.js
 
 // Probabilité d'arbre (case bloquante) par biome : massifs denses au centre, lisières clairsemées ; ≤ 0.46 pour rester traversable.
 export function treeChance(s) {

@@ -6,6 +6,7 @@
 import { MATH_CAPS } from './data_world.js';
 import { dispatchIntent, setNpc, hash2D } from './state.js';
 import { generateUniqueNpcProfile } from './progression.js';
+import { fitGoal } from './physique.js';
 import { SETTLEMENTS } from './settlement.js';
 import { SITES } from './settle_sites.js';
 
@@ -32,6 +33,7 @@ function settle(s, x, y, disc, taken, a) {
     if (!(idx >= 0)) return -1;
     generateUniqueNpcProfile(s, idx);
     setNpc(s, idx, { primaryDisc: disc }); const e = s.ext[idx]; e.cls = disc;
+    setNpc(s, idx, { bodyFitness: fitGoal({ primaryDisc: disc, entityId: idx + 1, ageLife: 3 }) }); // le corps de son métier (physique.js) : sa force en découle (heft.js)
     if (a.lvl || host || disc === 0) setNpc(s, idx, { level: a.lvl || (host ? 4 + (h % 4) : 6 + (h % 6)) }); // gardes aguerris, bandits
     const free = !(s.blocked && s.blocked(x, y)); // ancre sur un décor (feu, étal) : le foyer est la case trouvée
     Object.assign(e, { home: free ? [x, y] : [xx, yy], hearth: a.hearth, town: a.town, work: a.work || [x, y] });
@@ -54,6 +56,26 @@ function workOf(t, disc, lot, h, sites) {
   if (disc === 7 && sites.stalls.length) { const st = sites.stalls[h % sites.stalls.length]; return { work: st, wf: sites.plaza }; }
   if (disc === 6) { const a = (h % 628) / 100, d = t.r + 7; return { work: r2([t.x + Math.cos(a) * d, t.y + Math.sin(a) * d]) }; } // chasseur : lisière
   return { work: sites.plaza, wf: sites.plaza };
+}
+
+// Le guet du bourg : un garde à chaque porte, plus cité 3, ville close 2, fort 1, village 1 (avec les gardes de porte, deux ou trois quarts ;
+// le double affamait les bourgs l'hiver : fusion 85-100).
+// Tous logent à la caserne (sinon la prison, sinon une maison du quartier d'armes) : ils n'y dorment plus au pied de la porte.
+// Le garde de porte sert le roi (garnison, army.js) ; les autres sont les miliciens du bourg (ext.guet), payés par sa caisse.
+const GARRISON = { city: 3, town: 2, village: 1, fort: 1 };
+function garrison(s, t, sites, plaza, taken) {
+  const bar = t.lots.find((l) => l.loc === 'barracks' || l.shop === 'barracks') || t.lots.find((l) => l.loc === 'prison') || t.lots.find((l) => l.q === 'arms');
+  const lodge = (i) => { if (i < 0) return 0; if (bar) { s.ext[i].house = [Math.round(bar.x), Math.round(bar.y)]; s.ext[i].home = bar.door; } return 1; };
+  let n = 0;
+  if (t.kind !== 'hamlet') for (const g of sites.gates) n += lodge(settle(s, g[0], g[1], 0, taken, { hearth: plaza, town: t.id, work: g })); // garde posté à chaque porte
+  const add = GARRISON[t.kind === 'hamlet' && t.walls.length ? 'fort' : t.kind] | 0;
+  const posts = sites.gates.length ? sites.gates : t.gates.filter((g) => g.a !== undefined).map((g) => r2([g.x, g.y]));
+  for (let k = 0; k < add; k++) {
+    const w = posts.length ? posts[k % posts.length] : plaza, a = { hearth: plaza, town: t.id, work: w };
+    let i = bar ? settle(s, bar.door[0], bar.door[1], 0, taken, a) : -1; if (i < 0) i = settle(s, w[0], w[1], 0, taken, a);
+    if (i >= 0) s.ext[i].guet = 1; n += lodge(i); // milicien du guet, payé par la caisse du bourg (livelihood 'watch'), pas soldat du roi
+  }
+  return n;
 }
 
 function household(s, t, lot, taken, sites, hh) {
@@ -98,7 +120,7 @@ export function populateTowns(s) {
       const home = r2(f.hay), i = settle(s, home[0], home[1], 5, taken, { hearth: plaza, town: t.id, house: [f.house.x, f.house.y], work: r2([f.x, f.y]), wf: r2([f.x + Math.cos(f.a), f.y + Math.sin(f.a)]) });
       if (i >= 0) { s.ext[i].fam = SURNAMES[(H(s, f.house.x, f.house.y, 3) >>> 4) % SURNAMES.length]; n++; }
     }
-    if (t.kind !== 'hamlet') for (const g of sites.gates) if (settle(s, g[0], g[1], 0, taken, { hearth: plaza, town: t.id, work: g }) >= 0) n++; // garde posté à chaque porte
+    n += garrison(s, t, sites, plaza, taken); // gardes des portes et guet : deux ou trois quarts de nuit (ward.js)
     if (sites.stalls.length > 1) for (let i = 0; i < 2; i++) if (settle(s, plaza[0] + (i ? -2 : 2), plaza[1], 7, taken, { hearth: plaza, town: t.id, work: sites.stalls[i], wf: plaza }) >= 0) n++; // marchands ambulants
   }
   for (const t of SITES) { // aubergiste, palefrenier, bûcherons, pèlerins, bandits : chacun à son poste, veillée au feu du lieu

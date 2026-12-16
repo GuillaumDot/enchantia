@@ -5,6 +5,7 @@
 import { hash2D } from './state.js';
 import { sampleBiome, BIOME as B } from './biome.js';
 import { townCell } from './settlement.js';
+import { ruinCode, ruinProps } from './ruin_plan.js';
 
 export const FEAT = Object.freeze({ NONE: 0, POND: 1, GLADE: 2, STONES: 3, CHAOS: 4, GROVE: 5, BURN: 6, RUIN: 7, DEN: 8 });
 export const FEAT_FR = Object.freeze(['', 'Étang', 'Clairière fleurie', 'Cercle de pierres', 'Chaos rocheux', 'Bosquet ancien', 'Bois brûlé', 'Ruines', 'Tanière']);
@@ -71,12 +72,7 @@ export function featCode(f, x, y, d) {
     case F.CHAOS: return d > 1 ? 0 : u < 0.2 * (1.15 - d) + 0.03 ? FC.BLOCK : u < 0.85 - d * 0.4 ? FC.ROCK : 0;
     case F.GROVE: return d > 1.05 ? 0 : d < 0.42 ? FC.CLEAR : d > 0.55 && u < 0.5 ? FC.TREE : 0;
     case F.BURN: return d < 1 + (u - 0.5) * 0.3 ? FC.ASH : 0;
-    case F.RUIN: { // enceinte rectangulaire 7x5 éventrée, porte au sud, dallage à l'intérieur
-      if (d > 1.1) return 0; const ax = Math.abs(dx), ay = Math.abs(dy);
-      if (ax > 3 || ay > 2) return d < 1 ? FC.CLEAR : 0;
-      if (ax < 3 && ay < 2) return !dx && !dy ? FC.BLOCK : FC.FLOOR;
-      return (!dx && dy === 2) || u < 0.3 ? FC.FLOOR : FC.WALL;
-    }
+    case F.RUIN: return ruinCode(f, x, y, d); // hameau, ferme, chapelle, tour, domaine ou mine tombés (ruin_plan.js)
     case F.DEN: { // fer à cheval de rochers ouvert d'un côté, sol de terre battue
       if (d > 1) return 0; const a = Math.atan2(dy, dx) - f.rot, open = Math.abs(((a + Math.PI * 5) % (Math.PI * 2)) - Math.PI) < 0.75;
       return d > 0.5 && d < 0.95 && !open ? FC.BLOCK : d < 0.5 ? FC.FLOOR : FC.CLEAR;
@@ -96,10 +92,7 @@ export function featProps(f, out = []) {
   else if (f.k === F.BURN) ring(4, f.r * 0.55, (x, y, a, i) => P(i & 1 ? 'log_fallen_01' : 'stump_01', x, y, a * 3));
   else if (f.k === F.POND) { P('log_fallen_01', f.x + Math.cos(f.rot) * f.r * 0.8, f.y + Math.sin(f.rot) * f.r * 0.8, f.rot + 1.2); if (f.h & 0x100) P('boat_row', f.x - Math.cos(f.rot) * f.r * 0.45, f.y - Math.sin(f.rot) * f.r * 0.45, f.rot); }
   else if (f.k === F.DEN) { P('corpse_stage3', f.x + 0.4, f.y - 0.3, u(2) * 6); P('rubble_pile', f.x - Math.cos(f.rot) * 1.2, f.y - Math.sin(f.rot) * 1.2, u(3) * 6, 0.5); }
-  else if (f.k === F.RUIN) {
-    for (let dy = -2; dy <= 2; dy++) for (let dx = -3; dx <= 3; dx++) if ((Math.abs(dx) === 3 || Math.abs(dy) === 2) && featCode(f, f.x + dx, f.y + dy, 0.5) === FC.WALL) P('ruin_wall_01', f.x + dx, f.y + dy, Math.abs(dx) === 3 ? Math.PI / 2 : 0);
-    P(f.h & 0x100 ? 'statue_broken' : 'pillar_broken', f.x, f.y, f.rot); P('archway_stone', f.x, f.y + 2, 0); P('rubble_pile', f.x - 2, f.y + 3.4, u(4) * 6, 0.7); P('pillar_broken', f.x + 4.2, f.y - 3, u(5) * 6);
-  }
+  else if (f.k === F.RUIN) ruinProps(f, P);
   return out;
 }
 
