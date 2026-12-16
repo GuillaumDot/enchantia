@@ -88,6 +88,7 @@ export function actGesture(kind, o, sub, tall) {
   if (o === 'rest') return ['sit_warm', -1, 5, 1.5];
   if (o === 'push') return ['push', -1, 0, 1.05]; if (o === 'mend') return ['build', -1, 2.6, 1.05];
   if (o === 'look') return ['look_around', -1, 0, 9]; if (o === 'deed') return ['read', -1, 2.5, 9];
+  if (kind === 'board') return ['read_board', -1, 0.8, 0.95]; // panneau d'affichage : il va devant les planches et y reste tant qu'il lit (ui_board.js)
   if (kind === 'doc') return [o === 'read_map' || o === 'read_scroll' ? o : 'read', -1, 0.8, 9]; // lire un écrit : livre, rouleau ou carte (ui_read.js), tenu tant que la fenêtre est ouverte
   if (sub === 'altar') return ['pray', -1, 2.6, 1.2]; if (sub === 'bar') return ['drink', -1, 0, 9];
   return null;

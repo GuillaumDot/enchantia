@@ -104,7 +104,7 @@ const EXPORTS = {
   quest_data: 'QUEST_KINDS CHAINS targetName placeOf townNear stepDef rewardText goalText offerText endText questInfo',
   quests: 'MAX_QUESTS questLog questOf questHave questReady questCard questOffer acceptQuest turnInQuest abandonQuest trackQuest stepQuests questState', ui_quests: 'renderQuestJournal updateQuestTracker',
   beast_mood: 'TEMPER MOOD fireNear packSize beastTemper isPredator isPrey', eco_hunt: 'HUNT strike stepEcoHunt', needs: 'NEEDS moodOf stepNeeds', npc_react: 'REACT reactOf isFighter stepReactions', relations: 'SIDE REL inParty isFeud sideOf foes joins muster draft aggress provoke noteAttack stillFighting', fight_ai: 'FIGHT fightPlan approach',
-  repute: 'REP DEEDS PLACES soc placeById placeName placeAt reputeOf standing STAND_FR addRepute witnesses known commit deedLine stepRepute stepReputeDay toneFor', justice: 'LAW duesOf wantedLevel stepJustice arrestMenu arrestChoose jailPlayer jailBlocks jailMenu jailChoose stepJusticeDay stepManhunt', household: 'HOME homeOf kidsOf spouseOf proposeTo parishOf weddingBlock weddingAt setHome ownHome isHome stepHousehold stepHouseholdDay homeGreet homeChoices homeChoose', fief: 'LAW_FR FLOW_FR myDomains domainNear wageOf bizOf buyBusiness foundDomain employBlock employ dismiss fund supply takeStock fiefView', ashes: 'ASH ASH_FR terror ashStage embargo stepDread stepAshesDay ashLine', society: 'installSociety feedSociety stepSociety stepSocietyDay', interact_social: 'socialChoices socialChoose', ui_society: 'feedSocietyFx socialCss renderRepute', ui_fief: 'renderFief renderHome',
+  repute: 'REP DEEDS PLACES soc placeById placeName placeAt reputeOf standing STAND_FR addRepute witnesses known commit deedLine stepRepute stepReputeDay toneFor', justice: 'LAW duesOf wantedLevel stepJustice arrestMenu arrestChoose jailPlayer jailBlocks jailMenu jailChoose stepJusticeDay', household: 'HOME homeOf kidsOf spouseOf proposeTo parishOf weddingBlock weddingAt setHome ownHome isHome stepHousehold stepHouseholdDay homeGreet homeChoices homeChoose', fief: 'LAW_FR FLOW_FR myDomains domainNear wageOf bizOf buyBusiness foundDomain employBlock employ dismiss fund supply takeStock fiefView', ashes: 'ASH ASH_FR terror ashStage embargo stepDread stepAshesDay ashLine', society: 'installSociety feedSociety stepSociety stepSocietyDay', interact_social: 'socialChoices socialChoose', ui_society: 'feedSocietyFx socialCss renderRepute', ui_fief: 'renderFief renderHome',
   npc_bonds: 'DEEDS TONE opinionOf addOpinion toneOf deedOfDeath witness bondOf townOpinion stepBondsDay greetGift', life_fx: 'lifeToast deedText feedLifeFx',
   audio_synth: 'synthKit SYNTH playSynth', audio_synth_fx: 'FX_SYNTH', audio_life: 'footstepOf humanPitch lifeSound stepLifeAudio', audio_events: 'useSound equipSound craftSound feedSoundEvents interactSound stepSoundPoll wireSoundEvents',
   squad: 'ORDERS STANCES isMate mates orderOf stanceOf selected toggleSelect canAttack giveOrder setStance stepSquad squadPlan', ui_squad: 'openSquad render squadTap squadSelect updateSquadHud',
@@ -336,6 +336,23 @@ Object.assign(EXPORTS, {
   gfx_flora_life: 'FLOWER_K natureCut grassLife seasonLeaf seasonGrass springGrass',
   gfx_small: 'SMALL_GFX stepSmallGfx' });
 // <<< nature
+// >>> nouvelles : listes ajoutées à part, pour ne pas heurter les lignes partagées (tools/addmod.mjs)
+CORE.push('tidings', 'tid_carry', 'gazette', 'wanted', 'manhunt', 'tid_born', 'tid_say', 'news', 'boards', 'board_spot', 'interact_news'); ALL.push('tidings', 'tid_carry', 'gazette', 'wanted', 'manhunt', 'tid_born', 'tid_say', 'news', 'boards', 'board_spot', 'interact_news', 'ui_board', 'ui_wanted');
+Object.assign(EXPORTS, {
+  tidings: 'HOW TID tidOf tidById tidByKey birth learn knownAt placesKnowing newsAt newsHere heroHears heroNews heroKnows stepTidingsDay placeNear reachedHere',
+  tid_carry: 'CARRY carrierOk give carried stepCarry post postWant writeLetters',
+  gazette: 'GZ editorOf stepGazette gzPick gzCarry gazetteAt stepChronicle chronicler',
+  wanted: 'WANTED sigOf describe likeness wantedAt recognize stepWanted seenLine',
+  manhunt: 'HUNT lastSeen stepManhunt',
+  tid_born: 'SEVERE placeOfLoc bornAt tidingTap scanLogs missingDay installTidings',
+  tid_say: 'CRISIS_FR inPl ago heroAs factLine sourceLine sayTiding heardHere hearTiding',
+  news: 'ADAPT installNews stepNews stepNewsDay roadAtCell dreadOf',
+  boards: 'BOARD boardOf readBoard heroReads takeBounty findBoard useBoard',
+  board_spot: 'boards boardAt',
+  interact_news: 'TELL toTell toBoast newsChoices newsChoose saidHere',
+  ui_board: 'closeBoard openBoard',
+  ui_wanted: 'drawWanted' });
+// <<< nouvelles
 const assert = (c, m) => { if (!c) throw new Error(m || 'assertion'); };
 async function test(name, fn) { try { await fn(); results.push([true, name]); } catch (e) { results.push([false, name, e && (e.stack || e.message) || String(e)]); } }
 const src = (m) => (globalThis.__readSrc ? globalThis.__readSrc(m) : fetch(SRC + m + '.js').then((r) => r.text()));
@@ -3304,7 +3321,9 @@ await test('Royaume : un roi qui tient le royaume, une armée payée par unités
   assert(!NW.heardBrief(s).length && NW.realmNews(s, T0.x, T0.y).some((x) => x.id === 'r:c:1:reign:0'), 'au départ le héros ne sait rien ; la capitale sait que le roi règne');
   const far = M.settlement.SETTLEMENTS.find((T) => T.r > 0 && Math.hypot(T.x - T0.x, T.y - T0.y) - T.r > 70 && Math.hypot(T.x - T0.x, T.y - T0.y) - T.r < 170);
   assert(far && !NW.realmNews(s, far.x, far.y).some((x) => x.kind === 'c'), 'loin de la capitale, la nouvelle n\'est pas encore arrivée');
-  s.day = 2; assert(NW.realmNews(s, far.x, far.y).some((x) => x.id === 'r:c:1:reign:0'), 'le lendemain, elle est arrivée'); s.day = 9; assert(!NW.realmNews(s, T0.x, T0.y).some((x) => x.kind === 'c'), 'au bout d\'une semaine, on l\'a oubliée'); s.day = 1;
+  s.day = 2; assert(!NW.realmNews(s, far.x, far.y).some((x) => x.kind === 'c'), 'le lendemain, personne ne l\'a encore apportée'); // les nouvelles ne voyagent qu'avec des gens (tidings.js)
+  const TD = M.tidings; TD.learn(s, TD.tidByKey(s, 'r:c:1:reign:0'), far.id, 'carter'); assert(NW.realmNews(s, far.x, far.y).some((x) => x.id === 'r:c:1:reign:0'), 'un roulier l\'apporte : elle est arrivée');
+  s.day = 9; TD.stepTidingsDay(s); assert(!NW.realmNews(s, T0.x, T0.y).some((x) => x.kind === 'c'), 'au bout d\'une semaine, on l\'a oubliée'); s.day = 1;
   assert(NW.hearRealm(s, 'r:c:1:reign:0', -1) && !NW.hearRealm(s, 'r:c:1:reign:0', -1) && NW.heardBrief(s)[0].line && NW.newsItem(s, 'r:c:1:strike:6').lvl === 2 && NW.newsItem(s, 'r:t:3').lvl === 1, 'entendre une fois ; importance : utile ou importante');
   R.hd = [];
   for (let i = 0; i < s.npcCount; i++) { const e = s.ext[i]; if (!e || !CR.alive(s, i)) continue; if (e.job === 'king') kings++; if (e.unit !== undefined && !R.u[e.unit]) lost++; }
@@ -3512,7 +3531,7 @@ await test('Livres et écrits : lettres de chacun, gens de plume, textes tirés 
   const GR = await import(SRC + 'gfx_read.js'), Ge = await import(SRC + 'gesture.js'), rd = await src('ui_read'), gr = await src('gfx_read');
   assert(GR.formOf('wr_map_3') === 'map' && GR.formOf('wr_grim_1') === 'book' && GR.formOf('wr_jrn_2') === 'book' && GR.formOf('wr_let_4') === 'scroll' && GR.formOf('paper') === 'scroll', 'forme : carte, livre, rouleau');
   assert(Ge.actGesture('doc', 'read_map')[0] === 'read_map' && Ge.actGesture('doc', 'read_scroll')[0] === 'read_scroll' && Ge.actGesture('doc', 'read')[0] === 'read', 'geste selon l\'objet');
-  assert(/t: 'cine_focus', idx: i, k: 3, read: 1, hold: 1/.test(gr) && /t: 'cine_focus', idx: T\.i, k: 1/.test(gr) && /f-scroll/.test(rd) && /f-book/.test(rd) && /f-map/.test(rd) && /prefers-reduced-motion/.test(rd), 'plongée et ouverture animée');
+  assert(/\{ idx: i \}, \{ t: 'cine_focus', k: 3, read: 1, hold: 1/.test(gr) && /\{ idx: T\.i \}, \{ t: 'cine_focus', k: 1/.test(gr) && /f-scroll/.test(rd) && /f-book/.test(rd) && /f-map/.test(rd) && /prefers-reduced-motion/.test(rd), 'plongée et ouverture animée');
 });
 // <<< tests écrits
 // >>> tests parole des PNJ
@@ -4352,6 +4371,68 @@ await test('Poissons comptés, petite faune, abeilles et corbeaux : l\'eau trop 
   assert(getNpc(s, c).stateTimer === (Sm.birdsAt(s, hx, hy) > 0.6 ? 2 : 1), 'corbeaux et renards nettoient la charogne : ' + getNpc(s, c).stateTimer);
 });
 // <<< tests nature
+// >>> tests nouvelles
+await test('Nouvelles : rien ne voyage seul (voyageurs, lettres, Gazette, chronique), signalement et déguisement, traque, panneau d\'affichage, dialogues, gens qui s\'adaptent', async () => {
+  const SC = await import(SRC + 'sim_core.js'), CL = M.collide || await import(SRC + 'collide.js'), TD = M.tidings, TC = M.tid_carry, GZ = M.gazette, WT = M.wanted, BD = M.boards, IN = M.interact_news, RP = M.repute, NW = M.news;
+  const s = createWorldState(7); CL.installCollide(s, M.grid.getCell); SC.populateWorld(s, { name: 'Aldric' }); SC.installSim(s);
+  const p = s.playerIdx, ST = M.settlement.SETTLEMENTS, B0 = ST[0], far = 6, R = ST[far];
+  const civ = (tn, skip = []) => { for (let i = 0; i < s.npcCount; i++) if (!skip.includes(i) && TC.carrierOk(s, i) && s.ext[i].town === tn && !s.ext[i].ride && s.ext[i].job !== 'carter') return i; return -1; };
+  // un méfait rapporté naît à Brumeval, avec le signalement des témoins ; Rochefer n'en sait rien, la rumeur attend un porteur
+  setNpc(s, p, { gridX: B0.x + 2, gridY: B0.y + 2 }); const e0 = RP.reputeOf(s, far).e;
+  RP.known(s, 'slay_civil', 0, 0, 1, WT.sigOf(s));
+  const t = TD.tidOf(s).L.find((x) => x.k === 'deed');
+  assert(t && t.kn[0] !== undefined && t.kn[far] === undefined && t.sg && t.sg.length === 11 && t.lv === 2, 'su à Brumeval seulement, avec un signalement');
+  assert(RP.soc(s).ru.some((r) => r[6] === t.i && r[0] === far), 'la rumeur pour Rochefer attend qu\'on la porte');
+  const d0 = s.day; s.day = d0 + 4; RP.stepReputeDay(s); assert(RP.reputeOf(s, far).e === e0, 'quatre jours sans porteur : Rochefer l\'ignore');
+  // un voyageur part de Brumeval avec ce qu'on y sait et le raconte en arrivant ; la rumeur compte ce jour-là
+  const c = civ(0); assert(c >= 0, 'un habitant de Brumeval');
+  setNpc(s, c, { gridX: B0.x, gridY: B0.y }); s.minute = 600; TC.stepCarry(s, 1);
+  setNpc(s, c, { gridX: R.x, gridY: R.y }); s.minute = 660; assert(TC.stepCarry(s, 1) > 0 && TD.knownAt(s, t, far).how === 'walker', 'il l\'apporte à Rochefer');
+  RP.stepReputeDay(s); assert(RP.reputeOf(s, far).e < e0, 'le jour où elle arrive, elle compte');
+  // une plume de Brumeval a écrit l'avis aux bourgs voisins ; un messager de la garde le porte
+  const L = TD.tidOf(s).p.find((l) => l[0] === t.i && l[1] === 0 && l[3] === -1); assert(L, 'une lettre attend à Brumeval');
+  const m = civ(0, [c]), D = ST[L[2]]; s.ext[m].ride = [0, 1, 0, L[2], 0]; s.ext[m].cls = 0; setNpc(s, m, { gridX: B0.x, gridY: B0.y });
+  s.minute = 720; TC.stepCarry(s, 1); s.minute = 780; TC.stepCarry(s, 1); assert(L[3] === m, 'le messager prend la lettre');
+  setNpc(s, m, { gridX: D.x, gridY: D.y }); s.minute = 840; TC.stepCarry(s, 1); assert(TD.knownAt(s, t, L[2]).how === 'letter', 'la lettre est lue à ' + D.name);
+  // la Gazette de la capitale, la chronique : ce qui est grave et su en trois lieux devient légende
+  s.day = d0 + 6 - ((d0 + 6) % 3); s.minute = 480; GZ.stepGazette(s, 1); const gz = GZ.gazetteAt(s, 0);
+  assert(gz && gz.items.some((x) => x.i === t.i), 'la Gazette en parle');
+  GZ.stepChronicle(s); assert(t.lg === 1, 'consigné dans la chronique');
+  // signalement et déguisement : capuche et autres habits, la nuit, l'autre sexe
+  const sg = t.sg, alt = sg.slice(); alt[4] = 1; alt[5] = (sg[5] + 1) % 5; alt[6] = (sg[6] + 3) % 7; alt[8] = sg[8] ? 0 : 1;
+  assert(WT.likeness(sg, sg, 1) === 1 && WT.likeness(sg, sg, 0.1) === WT.WANTED.night && WT.likeness(sg, alt, 1) < WT.WANTED.ok && WT.likeness(sg, sg.map((v, k) => (k ? v : 1 - v)), 1) === 0, 'ressemblance');
+  assert(/^Une? /.test(WT.describe(sg)) && WT.describe(sg).endsWith('.'), 'avis lisible : ' + WT.describe(sg));
+  // vu par un habitant qui a lu l'avis : la nouvelle « vu à » part ; la traque du bourg lésé s'y fie
+  s.minute = 900; setNpc(s, p, { gridX: B0.x + 2, gridY: B0.y + 2 }); let seen = null;
+  for (let k = 0; k < 6 && !seen; k++) { s.minute = 900 + k * 10; seen = WT.stepWanted(s, 1); }
+  assert(seen && seen.k === 'seen' && s.events.some((e) => e.t === 'spotted'), 'reconnu, signalé');
+  assert(M.manhunt.lastSeen(s, 0).t === seen && M.manhunt.stepManhunt(s) > 0 && s.events.some((e) => e.t === 'manhunt' && e.found === 1), 'les gardes viennent là où on l\'a vu');
+  // le panneau d'affichage : avis de recherche ; illettré, les mots sont brouillés ; lettré, il retient ce qu'il lit
+  assert(M.board_spot.boards().length === ST.filter((T) => T.r > 0 && T.kind !== 'cross').length, 'un panneau par bourg');
+  const b0 = M.board_spot.boardAt(0), it = BD.findBoard(s, { gridX: b0.x + 1, gridY: b0.y });
+  assert(it && it.kind === 'board' && it.place === 0, 'panneau à portée');
+  const bo = BD.boardOf(s, 0); assert(bo.wanted.length && bo.wanted[0].prize >= 10 && bo.wanted[0].look === WT.describe(sg) && bo.wanted[0].seen, 'avis de recherche cloué, avec la prime et le dernier signalement');
+  assert(!BD.takeBounty(s, 0, 'nope:0').ok, 'une prime arrachée ne se prend pas');
+  if (M.letters.literacy(s, p) < 1) assert(/〰/.test(BD.readBoard(s, 0).wanted[0].look) && !BD.heroReads(s, 0), 'illettré : des signes');
+  M.letters.gainLetters(s, p, 400); assert(BD.heroReads(s, 0) > 0 && TD.heroKnows(s, t.i) && BD.useBoard(s, it).ok, 'lettré : il lit et retient');
+  // dialogues : ce qu'on dit de lui ici ; colporter une nouvelle d'ailleurs
+  const g = civ(far, [c, m]); assert(/signalement|avis/i.test(IN.saidHere(s, civ(0, [c, m]), 0)), 'à Brumeval on parle de l\'avis');
+  const cr = TD.birth(s, 'crisis', { at: 0, lv: 1, a: ['wolves', ''], u: 'x:test:wolves' }); TD.heroHears(s, cr.i, 'walker', 0);
+  setNpc(s, g, { gridX: R.x, gridY: R.y }); assert(IN.toTell(s, g).includes(cr) && IN.newsChoices(s, g).list.some((x) => x.k === 'tell'), 'il a une nouvelle à donner');
+  assert(IN.newsChoose(s, g, 'tell:' + cr.i).text && TD.knownAt(s, cr, far).how === 'hero', 'Rochefer la tient du héros');
+  // les gens s'adaptent : une bête tue près de Gué-du-Moulin, on y rentre tôt ; on détrousse sur une route, les rouliers l'évitent
+  TD.birth(s, 'death', { at: 1, lv: 1, a: [g, 0, 0, 1] }); assert(NW.dreadOf(s, 1), 'Gué-du-Moulin a peur');
+  const P0 = M.cart_road.PATHS[0], rb = TD.birth(s, 'rob', { at: -1, x: P0[40], y: P0[41], lv: 1, a: [g, -1, 3] }), ends = M.cart_road.roadName(0).map((k) => ST.find((T) => T.key === k).id);
+  TD.learn(s, rb, ends[0], 'walker'); assert(M.cart_road.roadShut(s, 0) && s.events.some((e) => e.t === 'road_fear'), 'la route est évitée');
+  // tout tient dans la sauvegarde
+  const r = await M.save.saveLocalTlv(s), s2 = await M.save.loadLocalTlv(r.bytes);
+  assert(s2 && s2.w.nv && s2.w.nv.L.length === TD.tidOf(s).L.length && s2.w.nv.L.find((x) => x.i === t.i).lg === 1, 'registre sauvegardé');
+  // lire le panneau : même mise en scène qu'un écrit (gfx_read) ; geste debout devant les planches, plan par-dessus l'épaule du héros
+  const GE = M.gesture || await import(SRC + 'gesture.js'), CS = M.cine_shots || await import(SRC + 'cine_shots.js'), hb = { x: 0, y: 0, z: 0, h: 1.62 }, pb = { x: 0, y: 0, z: 1.9, h: 1.45 }, P = {}, Q = {};
+  assert(GE.actGesture('board')[0] === 'read_board' && GE.actGesture('board')[3] < 1.2 && (await import(SRC + 'gfx_read.js')).formOf('board:3') === 'board', 'geste : lire le panneau, debout devant');
+  for (const u of [0, 1]) { CS.shotPose('board', hb, pb, 1, u, P); CS.poseCam(P, Q); assert(Q.z < hb.z && Q.y > pb.h && Math.abs(P.ty - pb.h) < 0.01, 'plan du panneau : derrière le héros, au-dessus des planches'); }
+});
+// <<< tests nouvelles
 const ok = results.filter((r) => r[0]).length;
 const lines = results.map((r) => (r[0] ? '✅ ' : '❌ ') + r[1] + (r[2] ? '\n   ' + r[2] : ''));
 globalThis.__RESULTS__ = { ok, total: results.length, lines };

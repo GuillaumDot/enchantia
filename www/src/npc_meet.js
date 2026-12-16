@@ -24,7 +24,7 @@ export function hear(s, by, f, how = 'near') {
   if (!f || !f.line || s.playerIdx < 0) return false;
   const M = mt(s), key = f.id || f.line; if (M.told.has(key)) return false;
   M.told.add(key); if (M.told.size > 64) M.told.delete(M.told.values().next().value);
-  if (f.id) ask('hearRealm', s, f.id, by);
+  if (f.id) ask(f.id.startsWith('n:') ? 'hearTiding' : 'hearRealm', s, f.id, by); // nouvelle portée (tidings.js) ou fait du royaume
   const n = getNpc(s, by, Q); if ((f.lvl | 0) >= 1 && s.events) s.events.push({ t: 'heard', by, lvl: f.lvl | 0, line: f.line, id: f.id || '', x: n.gridX, y: n.gridY, how, tick: s.tick });
   return true;
 }

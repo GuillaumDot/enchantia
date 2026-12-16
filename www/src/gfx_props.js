@@ -39,6 +39,7 @@ const B = {
   prop_well: (o) => { add(o, cyl(0.8, 0.85, 0.8, 10), mat(STONE), 0, 0.4, 0); add(o, box(0.1, 1.6, 0.1), mat(DARKWOOD), -0.7, 1.2, 0); add(o, box(0.1, 1.6, 0.1), mat(DARKWOOD), 0.7, 1.2, 0); add(o, roofGeo(1.8, 1.4, 0.6), mat(THATCH), 0, 2.2, 0); },
   prop_cart: (o) => { add(o, box(1.2, 0.4, 2), mat(WOOD), 0, 0.7, 0); for (const s of [-1, 1]) add(o, cyl(0.45, 0.45, 0.08, 10), mat(DARKWOOD), s * 0.65, 0.45, 0).rotation.z = Math.PI / 2; },
   prop_brazier: (o) => { add(o, cyl(0.35, 0.15, 0.5, 8), mat(IRON, 0.5, 0.8), 0, 0.85, 0); add(o, cyl(0.05, 0.05, 0.6, 5), mat(IRON, 0.5, 0.8), 0, 0.3, 0); },
+  notice_board: (o) => { for (const x of [-0.92, 0.92]) add(o, box(0.14, 2.4, 0.14), mat(DARKWOOD), x, 1.2, 0); add(o, box(1.8, 1.05, 0.06), mat(WOOD), 0, 1.45, 0); add(o, roofGeo(2.3, 0.7, 0.3), mat(DARKWOOD), 0, 2.45, 0); for (const [x, y, r] of [[-0.58, 1.55, 0.05], [-0.08, 1.6, -0.07], [0.52, 1.66, 0.03], [0.2, 1.2, -0.12]]) add(o, box(0.4, 0.45, 0.01), mat(0xe6d6ae, 0.95, 0), x, y, 0.04).rotation.z = r; }, // panneau d'affichage (boards.js)
   prop_lantern: (o) => { add(o, box(0.18, 0.26, 0.18), mat(0xffb060, 0.4, 0.2), 0, 0.13, 0, 'glow'); },
   forge_anvil: (o) => { add(o, box(0.35, 0.5, 0.35), mat(DARKWOOD), 0, 0.25, 0); add(o, box(0.7, 0.2, 0.25), mat(IRON, 0.45, 0.9), 0, 0.6, 0); },
   market_stall: (o) => { add(o, box(2, 0.9, 1), mat(WOOD), 0, 0.45, 0); for (const x of [-0.95, 0.95]) add(o, box(0.08, 2.2, 0.08), mat(DARKWOOD), x, 1.1, 0.45); add(o, box(2.2, 0.06, 1.4), mat(CLOTH, 0.95, 0), 0, 2.2, 0.2).rotation.x = -0.2; },

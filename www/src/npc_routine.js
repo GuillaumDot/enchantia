@@ -138,7 +138,8 @@ export function stepNpcRoutines(s) {
     if (ov && ov.act === 'engage') { if (s.rt && s.rt[i]) s.rt[i].act = 'busy'; continue; }
     const r = rtOf(s, i, n); r.kind = wardKind(s, i, n, r.base); // quart du guet, sentinelle, veilleur de la nuit (ward.js)
     const ral = s.wd && s.wd.rally[i] && s.wd.rally[i].t > s.tick, a0 = ov ? ov.act : ral ? 'rally' : scheduleAct(r.kind, s.minute, i, s.seed | 0, s.weather | 0);
-    const dr = !ov && !ral && a0 !== 'watch' && stepNpcRoutines.drive ? stepNpcRoutines.drive(s, i, n, r, a0) : null, act = dr ? dr.act : a0; // un but à lui (mind.js) passe avant l'emploi du temps, pas avant le guet
+    const a1 = !ov && s.minute >= 1020 && (a0 === 'social' || a0 === 'play' || a0 === 'work') && (r.kind === 'civil' || r.kind === 'child') && stepNpcRoutines.dread && e && stepNpcRoutines.dread(s, e.town) ? 'shelter' : a0; // une bête a tué l'un des leurs : on rentre dès 17 h (news.dreadOf)
+    const dr = !ov && !ral && a0 !== 'watch' && stepNpcRoutines.drive ? stepNpcRoutines.drive(s, i, n, r, a1) : null, act = dr ? dr.act : a1; // un but à lui (mind.js) passe avant l'emploi du temps, pas avant le guet
     r.seen = s.tick;
     const bucket = Math.floor(s.minute / 45);
     if (dr) { const k = dr.tx * 4096 + dr.ty + 1; if (act !== r.act || r.dv !== k) { r.act = act; r.dv = k; r.tx = dr.tx; r.ty = dr.ty; r.path = null; r.stuck = 0; } r.face = dr.fx === undefined ? 0 : 1; if (r.face) { r.fx = dr.fx; r.fy = dr.fy; } }

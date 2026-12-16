@@ -49,6 +49,8 @@ export function shotPose(k, a, b, side, u, out = {}) {
       tx = mx; tz = mz; ty = my + Math.max(a.h, b.h) * 0.92; yaw = yAB + sd * (HALF - 0.3 + 0.14 * e); d = gap * 1.05 + 2.2; el = 0.14; fov = 36; break;
     case 'proche': // gros plan, très légère contre-plongée
       ty = b.y + b.h; yaw = yAB + PI + sd * 0.75; d = 2.6 - 0.25 * e; el = -0.04 + 0.02 * e; fov = 36; break;
+    case 'board': // par-dessus l'épaule du lecteur, un peu haut, on s'approche du panneau d'affichage (ui_board.js) ; b.h = milieu des planches
+      ty = b.y + b.h; yaw = yAB + PI + sd * 0.36; d = gap + 2.3 - 0.6 * e; el = 0.36 - 0.1 * e; fov = 40; break;
     case 'read': { // plongée serrée côté gauche (+x du modèle), un peu en arrière, sur l'écrit tenu à hauteur de poitrine ; b.ry = lacet du lecteur
       const ry = b.ry || 0; tx = b.x + Math.sin(ry) * 0.35; tz = b.z + Math.cos(ry) * 0.35; ty = b.y + b.h * 0.62; yaw = ry + PI - 1.25; d = 1.95 - 0.3 * e; el = 0.85 + 0.1 * e; fov = 40; break; }
     default: return null;

@@ -36,7 +36,7 @@ export function playGesture(app, pm, it, o, legacy, x, y, z, opt) {
   const s = app.state, u = pm.userData, tm = it.idx !== undefined ? app.ctx.entityMeshes.get(getNpc(s, it.idx, N).entityId) : null;
   const g = flowOf(pm) ? actGesture(it.kind, o, it.sub, !!(tm && TALL.test(tm.userData.kind || ''))) : null;
   if (!g) { if (legacy) playAction(pm, legacy); return false; }
-  const far = (it.kind === 'pickup' || it.kind === 'search') && !(s.blocked && s.blocked(it.x, it.y, s.playerIdx)), touch = opt && opt.touch;
+  const far = (it.kind === 'pickup' || it.kind === 'search' || it.kind === 'board') && !(s.blocked && s.blocked(it.x, it.y, s.playerIdx)), touch = opt && opt.touch;
   const dx = x - pm.position.x, dz = z - pm.position.z, d = Math.hypot(dx, dz), sh = d < (far ? 5 : 3.4) && !s.combat ? Math.min(far ? 3 : 0.95, d - g[3]) : 0;
   if (sh > 0.15) u.spot = { x: pm.position.x + (dx / d) * sh, z: pm.position.z + (dz / d) * sh }; // le pas vers la chose (loco.js), tenu jusqu'au prochain déplacement
   for (let k = Q.length - 1; k >= 0; k--) if (Q[k].m === pm) { if (Q[k].touch) Q[k].touch(); Q.splice(k, 1); }

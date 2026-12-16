@@ -10,7 +10,7 @@ import { GLOBAL_UNIFORMS } from './gfx_materials.js';
 import { CINE, FIGHT_SHOTS, TALK_SHOTS, shotPose, poseCam, pickAngle, standH, fightCue, transOf, seenOf } from './cine_shots.js';
 
 const N = {}, P = {}, C = {}, T = {}, KEYS = ['tx', 'ty', 'tz', 'yaw', 'el', 'ld', 'fov'];
-const IMPACT = ['impact', ...FIGHT_SHOTS], ease = (k, dt) => 1 - Math.exp(-k * dt), wrap = (a) => Math.atan2(Math.sin(a), Math.cos(a));
+const READ = /^(read|board)$/, IMPACT = ['impact', ...FIGHT_SHOTS], ease = (k, dt) => 1 - Math.exp(-k * dt), wrap = (a) => Math.atan2(Math.sin(a), Math.cos(a));
 const CSS = `.cine-bar{position:fixed;left:0;right:0;height:calc(7vh * var(--cb,1));background:#050403;z-index:2;pointer-events:none;transition:transform var(--ct,.45s) cubic-bezier(.3,.7,.2,1),height .5s}
 .cine-bar.t{top:0;transform:translateY(-101%)}.cine-bar.b{bottom:0;transform:translateY(101%)}.cine-on .cine-bar{transform:none}
 .ia-tag,.hud-hint,.thr-layer,.q-layer{transition:opacity .3s}.cine-on .ia-tag,.cine-on .hud-hint,.cine-on .thr-layer,.cine-on .q-layer{opacity:0!important}`; // le plan respire : étiquettes et indices s'effacent, les boutons restent
@@ -75,7 +75,7 @@ function begin(S, mode, a, b) { // prend les deux êtres à l'écran ; faux si l
 export function feedShots(app, ev) {
   const ctx = app && app.ctx, s = app && app.state; if (!ctx || !ctx.camera || !ctx.cam || !s) return null;
   const S = ctx.cine || initShots(app); if (!ev || !ev.length) return null;
-  if (!free(S, s)) { for (const e of ev) if (e.t === 'cine_focus' && e.read) focusOn(app, e.idx, e.k, e.sec, e); return S.on ? S.kind : null; } // réglage Aucun : seule la lecture zoome
+  if (!free(S, s)) { for (const e of ev) if (e.t === 'cine_focus' && e.read) focusOn(app, e.idx >= 0 ? e.idx : { x: e.x, y: e.y }, e.k, e.sec, e); return S.on ? S.kind : null; } // réglage Aucun : seule la lecture zoome
   for (const e of ev) { // demandé par le cœur pur : focus explicite, nouvelle entendue « importante » (fil dialogues, lvl 2)
     if (e.t === 'cine_focus') focusOn(app, e.idx >= 0 ? e.idx : { x: e.x, y: e.y }, e.k, e.sec, e); else if (e.t === 'heard' && e.lvl >= 2 && e.by >= 0) focusOn(app, e.by, e.lvl, 1.6, { heard: 1 }); }
   const cue = fightCue(ev, cineMode(s), s.playerIdx);
@@ -91,15 +91,18 @@ export function feedShots(app, ev) {
 
 // Petit plan de focus, léger (autres modules) : idx = l'être à regarder ; k 1 = simple bulle (rien), 2 = un peu important, 3 = important.
 // Jamais en combat, ni par-dessus un plan de combat ou de dialogue ; réglage Aucun respecté. Renvoie vrai si le plan part.
-// who = index d'un être, ou { x, y } case d'un objet ; opt.read = plongée sur l'écrit tenu par who ; opt.hold = tenu jusqu'au focusOn(app, who, 1).
+// who = index d'un être, ou { x, y } case d'un objet ; opt.read = plongée sur l'écrit tenu par who (être) ou sur le panneau lu par le héros
+// ({ x, y }, opt.h = hauteur des planches) ; opt.hold = tenu jusqu'au focusOn(app, who, 1).
 export function focusOn(app, who, k = 2, sec = 1.7, opt = {}) {
   const ctx = app && app.ctx, s = app && app.state; if (!ctx || !ctx.cam || !s) return false;
   const S = ctx.cine || initShots(app), idx = typeof who === 'number' ? who : -1;
   if (!(k >= 2)) { if (S.on && S.mode === 'focus' && (idx < 0 || S.b === idx || S.b < 0)) S.on = false; return false; } // k 1 : simple bulle, ou fin du focus tenu
   if (s.combat || !free(S, s, opt.read) || (S.on && S.mode !== 'focus')) return false;
   if (idx >= 0) { if (!readBeing(S, idx, S.B, true)) return false; }
-  else if (who && who.x >= 0) { const B = S.B; B.x = who.x * 2; B.z = who.y * 2; B.y = hAt(ctx, B.x, B.z); B.h = 0.7; } else return false;
-  Object.assign(S, { mode: 'focus', kind: opt.read && idx >= 0 ? 'read' : 'focus', a: -1, b: idx, on: true, t: 0, life: opt.hold ? 120 : Math.max(0.8, sec || 1.7), w: k >= 3 ? 1 : 0, x0: Math.max(-0.8, Math.min(0.8, +opt.x0 || 0)), punchAt: -1, side: S.shots++ & 1 ? 1 : -1 });
+  else if (who && who.x >= 0) { const B = S.B; B.x = who.x * 2; B.z = who.y * 2; B.y = hAt(ctx, B.x, B.z); B.h = opt.h || 0.7; } else return false;
+  const kind = opt.read ? (idx >= 0 ? 'read' : 'board') : 'focus', a = kind === 'board' ? s.playerIdx : -1; // lire un panneau : le héros devant la chose lue
+  if (a >= 0 && !readBeing(S, a, S.A, true)) return false;
+  Object.assign(S, { mode: 'focus', kind, a, b: idx, on: true, t: 0, life: opt.hold ? 120 : Math.max(0.8, sec || 1.7), w: k >= 3 ? 1 : 0, x0: Math.max(-0.8, Math.min(0.8, +opt.x0 || 0)), punchAt: -1, side: S.shots++ & 1 ? 1 : -1 });
   if (opt.read) feel(S, 2); else feel(S, k >= 3 ? 2.2 : 1.4, S.B.x, S.B.z, opt.heard); // l'écrit qu'on ouvre se voit toujours ; une nouvelle entendue de dos : on tend l'oreille, puis on se tourne
   return true;
 }
@@ -128,7 +131,7 @@ export function stepShots(ctx, gyaw, gel, gd) {
   const S = ctx.cine, s = S && S.app.state; if (!s) return false;
   const dt = Math.min(0.1, Math.max(0, (ctx.time || 0) - S.tp)), G = S.G, X = S.X, V = S.V; S.tp = ctx.time || 0;
   G.tx = ctx.focus.x; G.ty = ctx.focus.y; G.tz = ctx.focus.z; G.yaw = gyaw; G.el = gel; G.ld = Math.log(Math.max(1, gd)); G.fov = CINE.FOV; S.gOk = true;
-  if (free(S, s)) watchTalk(S, s); else if (S.on && !free(S, s, S.kind === 'read')) { S.on = false; S.hush = S.mode === 'talk'; }
+  if (free(S, s)) watchTalk(S, s); else if (S.on && !free(S, s, READ.test(S.kind))) { S.on = false; S.hush = S.mode === 'talk'; }
   if (S.on) { S.t += dt; if (S.mode !== 'talk' && S.t > S.life) S.on = false; }
   if (S.on && S.a >= 0 && !readBeing(S, S.a, S.A, false, dt) && S.mode !== 'fight') S.on = false; // l'attaquant peut sortir du champ, pas l'interlocuteur
   if (S.on && S.b >= 0 && !readBeing(S, S.b, S.B, false, dt)) S.on = false;
@@ -138,7 +141,7 @@ export function stepShots(ctx, gyaw, gel, gd) {
   if (!S.live) { S.live = true; for (const k of KEYS) { X[k] = Y[k] = G[k]; V[k] = VY[k] = 0; } }
   if (S.on && S.kind === 'focus') { const u = Math.min(1, S.t / S.life), k = 0.55 + 0.15 * S.w; // regard léger : même côté, on s'approche du sujet sans tourner autour
     T.tx = G.tx + (S.B.x - G.tx) * k; T.tz = G.tz + (S.B.z - G.tz) * k; T.ty = G.ty + (S.B.y + S.B.h * 0.75 - G.ty) * k; T.yaw = G.yaw + 0.06 * u * S.side; T.el = Math.max(0.36, G.el - 0.1 * S.w); T.ld = G.ld + Math.log(0.62 - 0.1 * S.w); T.fov = CINE.FOV - 2 * S.w; }
-  else if (S.on) { const u = S.mode === 'talk' ? S.t / CINE.TALK_U : S.kind === 'read' ? S.t / 6 : S.t / Math.max(1.1, S.life); shotPose(S.kind, S.A, S.B, S.side, u > 1 ? 1 : u, P); T.tx = P.tx; T.ty = P.ty; T.tz = P.tz; T.yaw = P.yaw; T.el = P.el; T.ld = Math.log(P.d); T.fov = P.fov; }
+  else if (S.on) { const u = S.mode === 'talk' ? S.t / CINE.TALK_U : READ.test(S.kind) ? S.t / 6 : S.t / Math.max(1.1, S.life); shotPose(S.kind, S.A, S.B, S.side, u > 1 ? 1 : u, P); T.tx = P.tx; T.ty = P.ty; T.tz = P.tz; T.yaw = P.yaw; T.el = P.el; T.ld = Math.log(P.d); T.fov = P.fov; }
   if (S.on && S.x0) { const off = -S.x0 * Math.exp(T.ld) * Math.tan(T.fov * Math.PI / 360) * (ctx.camera.aspect || 1); T.tx += Math.cos(T.yaw) * off; T.tz -= Math.sin(T.yaw) * off; } // sujet placé à x0 (NDC) : la page de lecture occupe l'autre côté
   const tg = S.on ? T : G, w = S.on ? tr.w : tr.back, ws = S.on ? tr.soft : tr.bsoft, hold = S.on && S.t < tr.lag; // hors champ : la visée attend qu'on l'ait perçu
   let far = 0;
