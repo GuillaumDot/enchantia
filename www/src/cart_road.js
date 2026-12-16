@@ -10,14 +10,21 @@
 import { hash2D } from './state.js';
 import { getCell } from './grid.js';
 import { ROADS } from './settlement.js';
+import { townLanes } from './cart_town.js';
 import { worldOf, transientOf, airTemp, seasonPhase, CLIMATE } from './climate.js';
 
 export const ROAD = Object.freeze({ slow: 6, crawl: 12, give: 0.6, dry: 6, frost: 16, shut: 2, steep: 0.12 }); // boue qui ralentit / qui colle ; part de l'effort sous laquelle rien ne bouge ; ce que le sol rend par heure (sec, gel) ; jours où l'on évite un axe barré ; pente (m par m) qui compte
 export const LINK = { relief: null, heft: null, owner: null }; // posés par sim_core.js (fusion 85-100) : pente réelle, poids et force, propriétaire
 // Tracés continus des routes (les rares sauts de la liste de cases sont comblés), nœuds = bourgs et carrefours.
-export const PATHS = ROADS.map((r) => { const c = r.cells, p = [c[0], c[1]]; for (let k = 2; k < c.length; k += 2) { let x = p[p.length - 2], y = p[p.length - 1]; while (x !== c[k] || y !== c[k + 1]) { x += Math.sign(c[k] - x); y += Math.sign(c[k + 1] - y); p.push(x, y); } } return p; });
+const RAW = ROADS.map((r) => { const c = r.cells, p = [c[0], c[1]]; for (let k = 2; k < c.length; k += 2) { let x = p[p.length - 2], y = p[p.length - 1]; while (x !== c[k] || y !== c[k + 1]) { x += Math.sign(c[k] - x); y += Math.sign(c[k + 1] - y); p.push(x, y); } } return p; });
+// Chaque route entre dans ses bourgs jusqu'au relais (cart_town.js) : LANE[r] = [cases de voie au départ, à l'arrivée].
+const LN = townLanes(RAW);
+export const PATHS = RAW.map((p, i) => LN.pre[i].concat(p, LN.post[i]));
+const LANE = RAW.map((p, i) => [LN.pre[i].length / 2, LN.post[i].length / 2]);
 export const NODE = {}; ROADS.forEach((r, i) => { (NODE[r.a] || (NODE[r.a] = [])).push([i, 1, r.b]); (NODE[r.b] || (NODE[r.b] = [])).push([i, -1, r.a]); }); // [route, sens, nœud d'arrivée]
 export const roadLen = (r) => PATHS[r].length / 2;
+roadLen.lane = LANE; // [cases de voie dans le bourg de départ, dans celui d'arrivée] par route
+roadLen.inLane = (r, k) => k < LANE[r][0] || k >= PATHS[r].length / 2 - LANE[r][1]; // case k dans les rues d'un bourg
 export const roadName = (r) => (ROADS[r] ? [ROADS[r].a, ROADS[r].b] : ['', '']);
 export const CARGO = Object.freeze(['wheat', 'bread', 'meat', 'fish', 'ale', 'log', 'plank', 'ore_iron', 'ingot_iron', 'hatchet', 'wool', 'herb']); // clé d'objet de chaque marchandise (economy.GOODS)
 

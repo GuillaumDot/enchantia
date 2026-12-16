@@ -476,6 +476,12 @@ Object.assign(EXPORTS, {
   gfx_carry: 'GESTURE carryLook stepCarryGfx',
   carry_fx: 'UN_LINES uneaseLine stepCarryFx' });
 // <<< équipement porté
+// >>> charrettes (voies, relais, manœuvres) : listes ajoutées à part, pour ne pas heurter les lignes partagées (tools/addmod.mjs)
+CORE.push('cart_town', 'cart_turn'); ALL.push('cart_town', 'cart_turn');
+Object.assign(EXPORTS, {
+  cart_town: 'laneFree RELAY townLanes relayOf bayAt',
+  cart_turn: 'CPV migrate joinTo uturn aimAt turnBack nearEnd meet around giveWay' });
+// <<< charrettes (voies, relais, manœuvres)
 const assert = (c, m) => { if (!c) throw new Error(m || 'assertion'); };
 async function test(name, fn) { try { await fn(); results.push([true, name]); } catch (e) { results.push([false, name, e && (e.stack || e.message) || String(e)]); } }
 const src = (m) => (globalThis.__readSrc ? globalThis.__readSrc(m) : fetch(SRC + m + '.js').then((r) => r.text()));
@@ -4199,7 +4205,7 @@ await test('Rouliers : un meneur par attelage, boue et enlisement, relève à pi
   M.town_life.populateTowns(s); WT.installWorld(s); const L = CV.cartsOf(s), awake = (i) => setNpc(s, i, { bitFlags: getNpc(s, i).bitFlags & ~FL.ASLEEP });
   assert(L.every((c) => c.drv >= 0 && s.ext[c.drv].cart === c.id && s.ext[c.drv].job === 'carter' && LK.npcRole(getNpc(s, c.drv), s.ext[c.drv]) === 'carter' && getNpc(s, c.drv).gridX === c.cx && M.settlement.SETTLEMENTS[c.own].r > 0), 'un roulier, habitant d\'un bourg, sur chaque charrette');
   const run = (n, m0 = 600) => { for (let k = 0; k < n; k++) { s.minute = m0 + k; s.tick += 10; for (const c of L) if (c.drv >= 0) awake(c.drv); CV.stepCarts(s); CJ.stepCartJobs(s); } };
-  s.weather = 0; s.w.cl.wet = 99; run(40); const c = L.find((q) => q.st === 0 && q.k > 4 && q.k < CR.roadLen(q.r) - 12); assert(c, 'des attelages en route');
+  s.weather = 0; s.w.cl.wet = 99; run(40); const c = L.find((q) => q.st === 0 && !CR.roadLen.inLane(q.r, q.k) && q.k < CR.roadLen(q.r) - 12 && !L.some((o) => o !== q && Math.abs(o.cx - q.cx) + Math.abs(o.cy - q.cy) < 30)); assert(c, 'des attelages en route'); // seul sur sa portion : le roulier sera le seul témoin
   // le sol : chaussée, boue, gel ; l'allure et le risque
   assert(CR.wetOf(s) === 0 && CR.softOf(9) === 0 && CR.softOf(2 | (6 << 7)) === 3 && CR.softOf(2 | (6 << 7), 1) === 2 && CR.paceOf(s, CR.ROAD.crawl) === 3 && CR.paceOf(s, 0) === 1 && CR.bogRisk(2, 36) === 0 && CR.bogRisk(15, 36) > CR.bogRisk(15, 4), 'sol, allure, risque');
   s.weather = 2; assert(CR.wetOf(s) === 3, 'la pluie détrempe'); s.weather = 0;
@@ -4235,7 +4241,7 @@ await test('Rouliers : un meneur par attelage, boue et enlisement, relève à pi
   const dn = getNpc(s, w).copper; c3.c = 10; c3.pd = s.day - 1; s.minute = 18 * 60 + 5; CT.stepCarter(s, c3, 18); assert(getNpc(s, w).copper === dn + CT.CARTER.wage && c3.c === 10 - CT.CARTER.wage, 'gages du soir');
   c3.c = 0; c3.due = CT.CARTER.unpaid; c3.st = 1; c3.k = 0; CT.stepCarter(s, c3, 9); assert(c3.drv === -1 && s.ext[w].walk && s.ext[w].goal === 0, 'pas payé : il rentre chez lui');
   // affamé, il mange sur son chargement ; six aubes sans meneur, on dételle
-  const c4 = L.find((x) => x.st < 2 && x.drv >= 0 && ![c, c2, c3].includes(x)); c4.g = { 1: 3 }; setNpc(s, c4.drv, { hunger: 200 }); CT.stepCarter(s, c4, 12); assert(c4.g[1] === 2 && getNpc(s, c4.drv).hunger < 200, 'il mange son pain');
+  const c4 = L.find((x) => x.st < 2 && x.drv >= 0 && ![c, c2, c3].includes(x) && !(getNpc(s, x.drv).bitFlags & (FL.FLEE | FL.COMBAT))); c4.g = { 1: 3 }; setNpc(s, c4.drv, { hunger: 200 }); CT.stepCarter(s, c4, 12); assert(c4.g[1] === 2 && getNpc(s, c4.drv).hunger < 200, 'il mange son pain');
   c3.idle = CT.CARTER.idle; CV.stepCartsDay(s); s.minute = 700; CV.stepCarts(s); assert(c3.st === 2, 'personne pour le mener : dételé, la charrette est perdue');
   // contourner : la route a un bas-côté praticable quelque part
   assert(L.some((x) => { if (x.st >= 2) return false; const d = CR.detour(s, x, 2, () => true); return d && d.length === 4; }), 'un détour possible par le bas-côté');

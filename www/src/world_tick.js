@@ -9,7 +9,7 @@ import { SETTLEMENTS } from './settlement.js';
 import { worldOf, transientOf, airTemp, tempAt, windOf, seasonPhase, stepClimateHour, stepClimateDay, CLIMATE } from './climate.js';
 import { stepFooting, stepTrackers } from './tracks.js';
 import { townOf, stepEconomyDay, stepEconomyEvening, marketReport } from './economy.js';
-import { populateCarts, stepCarts, stepCartsDay, cartAt, cartsOf } from './caravan.js';
+import { populateCarts, stepCarts, stepCartsDay, cartsOf } from './caravan.js';
 import { stepFire, stepFireHour, crisisFire, blazeNear } from './fire.js';
 import { stepEntropyDay, addWear, lotKey, buildRule } from './entropy.js';
 import { jingles } from './money.js';
@@ -24,7 +24,6 @@ const nearestTown = (x, y, max = 1e9) => { let T = null, bd = max; for (const t 
 // attelages, réserves des bourgs. Sans danger si on l'appelle deux fois.
 export function installWorld(s) {
   const W = worldOf(s); transientOf(s);
-  if (!s.wHook && s.blocked) { const base = s.blocked; s.wHook = 1; s.blocked = (x, y, self) => base(x, y, self) || (self === s.playerIdx && self >= 0 && !!cartAt(s, x, y)); } // on ne traverse pas une charrette
   s.buildRule = (x, y, def) => (def && (def.block || def.roof) ? buildRule(s, x, y) : ''); // building.placeModule : murs et toits, ni sur la route, ni en ville hors de son bien
   if (TOWNS.length) townOf(s, TOWNS[0].id);
   if (!W.carts) populateCarts(s); else stepCarts.index(s);

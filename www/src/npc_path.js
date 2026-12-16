@@ -42,7 +42,8 @@ export function findPath(s, i, x0, y0, gx, gy) {
 // Un pas vers la cible de routine r.tx/r.ty. Retourne true si le PNJ a bougé.
 export function stepPath(s, i, n, r, p) {
   if (n.gridX === r.tx && n.gridY === r.ty) { r.stuck = 0; r.path = null; return false; }
-  const busy = (x, y) => (x === p.gridX && y === p.gridY) || occupied(s, x, y, i);
+  const C = s.wt && s.wt.cartAt, cart = (x, y) => { const c = C && C.size ? C.get(x * 4096 + y) : null; return !!c && c.h !== i && c.drv !== i; }; // on ne passe pas à travers une charrette
+  const busy = (x, y) => (x === p.gridX && y === p.gridY) || cart(x, y) || occupied(s, x, y, i);
   if (!r.path || r.pk !== r.tx * 4096 + r.ty) {
     const dx = Math.sign(r.tx - n.gridX), dy = Math.sign(r.ty - n.gridY), x = n.gridX + dx, y = n.gridY + dy;
     if (!wall(s, x, y, i) && !busy(x, y) && !(dx && dy && (wall(s, n.gridX + dx, n.gridY, i) || wall(s, n.gridX, n.gridY + dy, i)))) {

@@ -16,6 +16,7 @@ export function canYield(s, o, by) {
   if (o < 0 || o === by || o === s.playerIdx) return false;
   const f = flagsOf(s, o); if (!(f & FL.ALIVE) || f & (FL.DEAD | FL.COMBAT | FL.ASLEEP | FL.PRISON)) return false;
   if (by === s.playerIdx && f & FL.HOSTILE) return false; // on ne bouscule pas un bandit
+  const e = s.ext && s.ext[o]; if (e && (e.cart > 0 || e.rider >= 0 || e.ride)) return false; // cheval attelé ou monté, roulier sur son banc, cavalier : ils ne quittent pas leur attelage
   const cw = s.cw && s.cw[by]; // by vient de céder à o : o ne le repousse pas tout de suite
   return !(cw && cw.to === o && s.tick - cw.t < COOL);
 }
