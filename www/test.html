@@ -3610,7 +3610,8 @@ await test('Objets : les habitants savent s\'il faut le bouger et s\'ils le peuv
   // 4. trop lourd et personne pour aider : il attend près de l'objet et demande ; on pousse ensemble, il remercie
   s = mk(); p = s.playerIdx; q = pick(s, 'market_stall'); k = Ha.keeperOf(s, q.o); const said4 = [];
   for (let i = 0; i < s.npcCount; i++) if (i !== p && i !== k.who) { const n = St.getNpc(s, i); St.setNpc(s, i, { bitFlags: n.bitFlags | FL.PRISON, ...(Math.max(Math.abs(n.gridX - q.o.x), Math.abs(n.gridY - q.o.y)) <= 14 ? { gridX: q.o.x + 160 + (i % 12), gridY: q.o.y + 160 + ((i / 12) | 0) % 12 } : {}) }); } // au cachot, loin : personne pour aider, ni pour barrer le passage
-  St.setNpc(s, p, { gridX: q.o.x - q.dx, gridY: q.o.y - q.dy }); run(s, 150); shove(s, q); run(s, 900, (e) => { if (e.t === 'obj_react') said4.push(e.kind); }, () => said4.includes('heavy'));
+  s.mindOn = false; if (s.mind) { delete s.mind[k.who]; s.mindSet.delete(k.who); } // ni course ni service rendu ailleurs (mind.js) : il tient son étal ; sinon, parti aider un voisin à 16 cases, il ne voit rien
+  St.setNpc(s, p, { gridX: q.o.x - q.dx, gridY: q.o.y - q.dy }); run(s, 150); assert(shove(s, q), 'l\'étal est poussé'); run(s, 900, (e) => { if (e.t === 'obj_react') said4.push(e.kind); }, () => said4.includes('heavy'));
   assert(said4.includes('heavy') && Ha.haulOf(s, k.who) && Ha.haulOf(s, k.who).act === 'haul', 'il demande : ' + said4.join(', '));
   St.setNpc(s, p, { bodyFitness: 120, bodyFat: 80, gridX: q.o.x + q.dx, gridY: q.o.y + q.dy }); s.ext[p].hf = 0;
   const alone = Mv.tryPush(s, p, q.o, -q.dx, -q.dy), cr = Mv.crew(s, p, q.o); assert(!alone.ok && alone.why === 'heavy' && cr.length === 2 && cr[1] === k.who && Mv.tryPush(s, cr, q.o, -q.dx, -q.dy).ok, 'seul : trop lourd ; avec lui : ça vient');
@@ -7257,6 +7258,11 @@ await test('Compagnons autonomes : ils te soignent, se soignent, mangent, boiven
   w.idleIn = 60; minutes(w, 1, (q) => NW.stepWaiting(q, 1));
   assert(ev(w, 'camp_set', (e) => e.why === 'idle').length && w.structures.some((st) => st.kind === 'campfire' && !st.taken) && !w.ext[a].inv.plank && ev(w, 'crafted', (e) => e.out === 'campfire').length, 'camp monté, feu de planches et de pierres');
   setNpc(w, h = w.playerIdx, { gridX: X + 7 }); minutes(w, 1, (q) => NW.stepWaiting(q, 1)); assert(!w.wt.wait.camp && w.ext[a].inv.campfire === 1, 'on repart : le foyer est remballé');
+  // 8b. pas assez de bois au sac, pas de hache : il va ramasser le bois mort au pied d'un arbre (deadwood.js), à la main, puis monte le feu sans pierres
+  w = world(10 * 60); a = mate(w, 1, 0, { inv: { meat: 2 } }); b = mate(w, -1, 0, { inv: { twig: 1, branch: 1 } }); w.idleIn = 5; minutes(w, 50, (q) => NW.stepWaiting(q, 1)); w.idleIn = 60; minutes(w, 1, (q) => NW.stepWaiting(q, 1)); // un reste de bois au sac : il en manque
+  { const g = MG.goOf(w, a) || MG.goOf(w, b); assert(ev(w, 'camp_set').length && g && g.k === 'deadwood', 'pas de bois : il part ramasser du bois mort : ' + JSON.stringify(g)); }
+  minutes(w, 30, (q) => NW.stepWaiting(q, 1));
+  assert(ev(w, 'deadwood').length && w.structures.some((st) => st.kind === 'campfire' && !st.taken) && ev(w, 'crafted', (e) => e.out === 'campfire').length, 'brindilles et branches : le feu est monté');
   // 9. retour après un verrouillage : la nuit, le camp est déjà là, chacun à sa place ; les dormeurs dorment, le guetteur veille
   w = world(23 * 60); a = mate(w, 9, 0, { inv: { campfire: 1 }, gear: { weapon: 'sword_iron' } }, 5); b = mate(w, 0, 8); c === c;
   assert(!CS.campResume(w, 5) && CS.campResume(w, 600), 'trente secondes au moins');
@@ -7332,8 +7338,12 @@ await test('Quêtes nées des vrais besoins : la maison abîmée qu\'on répare 
   // 2. construire : un sans-toit du bourg remet debout une maison vide (planches) et s'y loge ; un voisin peut l'aider à la place du héros
   const lone = find((i, e) => e.town !== undefined && !e.house && ['peasant', 'merchant', 'beggar', 'home'].includes(LV.tradeOf(s, i)));
   assert(lone >= 0, 'un sans-toit en ville'); const tn = s.ext[lone].town; EC.townOf(s, tn).g[PL] = 0; s.wt.nd = null;
+  assert(!NS.vacantOf(s, tn).length, 'au départ, chaque logis a son foyer (town_use.js) : pas de maison vide');
+  { const hk = (e) => e.house[0] * 4096 + e.house[1], i0 = find((i, e) => e.town === tn && e.house && i !== lone && !M.settlement.SETTLEMENTS[tn].lots.some((l) => EN.lotKey(l) === hk(e) && (l.loc || l.shop))), k0 = hk(s.ext[i0]);
+    for (let i = 0; i < s.npcCount; i++) if (s.ext[i] && s.ext[i].house && hk(s.ext[i]) === k0) setNpc(s, i, { bitFlags: (getNpc(s, i).bitFlags & ~FL.ALIVE) | FL.DEAD }); } // ce foyer s'est éteint : sa maison est vide
   const nd2 = WQ.needsOf(s, tn).find((d) => d.giver === lone);
   assert(nd2 && nd2.k === 'settle' && nd2.key === 'plank' && nd2.n >= 4 && nd2.pay === 'town' && NS.vacantOf(s, tn).includes(nd2.tg) && /toit/.test(nd2.say), 'un toit à remettre : ' + JSON.stringify(nd2));
+  { const all = M.settlement.SETTLEMENTS.flatMap((t) => NS.vacantOf(s, t.id).map((k) => t.lots.find((l) => EN.lotKey(l) === k))); assert(all.length && all.every((l) => l && !l.use), 'une maison vide à reprendre n\'est jamais un atelier, un grenier, une grange (town_use.js) : ' + all.filter((l) => l && l.use).map((l) => l.use).join(', ')); }
   const helper = find((i, e) => e.town === tn && i !== lone && !s.mind[i]); s.ext[helper].inv.plank = nd2.n;
   const q2 = NQ.npcTake(s, helper, lone); assert(q2 && q2.w === nd2.id && NQ.npcTurnIn(s, helper, q2).ok && s.ext[lone].nu && s.ext[lone].nu[0] === 'settle', 'un voisin apporte les planches (même demande que pour le héros)');
   const g2 = MG.chooseGoal(s, lone, 'work'); assert(g2 && g2.k === 'use' && run(lone, g2.S), 'il va bâtir');

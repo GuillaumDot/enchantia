@@ -15,6 +15,8 @@ import { sendOn, nearKind, goOf } from './mate_go.js';
 import { stepCamp } from './npc_camp.js';
 import { lineOf } from './mate_lines.js';
 import { transientOf } from './climate.js';
+import { deadwoodAt } from './deadwood.js';
+import { RECIPES } from './data_gear.js';
 
 const FL = MATH_CAPS.FLAGS, N = {}, P = {};
 export const CAMPSET = Object.freeze({ idle: 45, resume: 30, ring: 2, room: 200, again: 5, warm: 5, eve: 17 * 60 }); // s (ou min de jeu) ; s ; cases ; structures ; min ; cases ; heure
@@ -38,7 +40,9 @@ function lay(s, w, i, quiet) { // le feu du sac posé à côté de lui ; celui q
   return true;
 }
 
-// Faire du feu au camp : 'fire' (sorti du sac), 'built' (monté sur place), 'chop' (parti couper du bois) ou ''.
+const deadNear = (s, x, y) => { for (let d = 1; d <= 9; d++) for (let dy = -d; dy <= d; dy++) for (let dx = -d; dx <= d; dx++) if (Math.max(Math.abs(dx), Math.abs(dy)) === d && deadwoodAt(s, x + dx, y + dy)) return [x + dx, y + dy]; return null; }; // arbre au bois mort le plus proche du camp (9 cases : on reste à portée de voix)
+// Faire du feu au camp : 'fire' (sorti du sac), 'built' (monté sur place : planches et pierres, ou bois mort), 'deadwood' (parti ramasser
+// le bois tombé), 'chop' (parti couper du bois, hache en main) ou ''.
 export function makeFire(s, w, who, by = -1) {
   if (w.fire || fireNear(s, w.x, w.y) || (s.structures || []).length >= CAMPSET.room) return '';
   for (const i of who) if (((s.ext[i].inv || {}).campfire | 0) > 0 && lay(s, w, i, i === by)) return 'fire';
@@ -49,6 +53,18 @@ export function makeFire(s, w, who, by = -1) {
     v[wood] -= 2; if (!v[wood]) delete v[wood]; if (own) { v.stone -= 2; if (!v.stone) delete v.stone; }
     v.campfire = (v.campfire | 0) + 1; s.events.push({ t: 'crafted', idx: i, out: 'campfire', cat: 'build', n: 1, tick: s.tick });
     if (lay(s, w, i, true)) { say(s, i, 'build'); return 'built'; }
+  }
+  const need = RECIPES.campfire.inp; // bois mort du sac (deadwood.js) : la recette de l'Atelier, sans pierres
+  for (const i of who) {
+    const v = s.ext[i].inv || {}; if (getNpc(s, i, N).bitFlags & FL.BEAST || !Object.keys(need).every((k) => (v[k] | 0) >= need[k])) continue;
+    for (const k in need) { v[k] -= need[k]; if (!v[k]) delete v[k]; }
+    v.campfire = (v.campfire | 0) + 1; s.events.push({ t: 'crafted', idx: i, out: 'campfire', cat: 'build', n: 1, tick: s.tick });
+    if (lay(s, w, i, true)) { say(s, i, 'build'); return 'built'; }
+  }
+  const t = deadNear(s, w.x, w.y); // ramasser le bois tombé au pied d'un arbre proche du camp, à la main, avant d'en abattre un
+  for (let k = who.length - 1; t && k >= 0; k--) { // le dernier du rang y va : le meilleur reste de garde
+    const i = who[k]; if (goOf(s, i) || getNpc(s, i, N).bitFlags & FL.BEAST || (w.role && w.role[i] === 'guard')) continue;
+    if (sendOn(s, i, 'deadwood', t[0], t[1], { line: lineOf(s, i, 'chop') })) return 'deadwood';
   }
   for (const i of who) {
     if (goOf(s, i) || useEnv.toolFor(s, i, 'chop') === null) continue;

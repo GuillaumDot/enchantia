@@ -33,7 +33,7 @@ function taken(s) {
 export function vacantOf(s, town, H = taken(s)) {
   const T = SETTLEMENTS[town]; if (!T || !(T.r > 0)) return [];
   const out = [];
-  for (const l of T.lots || []) { if ((l.kind !== 'house' && l.kind !== 'shack') || l.loc) continue; const k = lotKey(l); if (!H.has(k) && !ownsLot(s, k) && wearOf(s, k) < ENTROPY.ruin) out.push(k); }
+  for (const l of T.lots || []) { if ((l.kind !== 'house' && l.kind !== 'shack') || l.loc || l.use) continue; const k = lotKey(l); if (!H.has(k) && !ownsLot(s, k) && wearOf(s, k) < ENTROPY.ruin) out.push(k); } // l.use : atelier, grenier, grange (town_use.js), pas un logis
   return out.sort((a, b) => wearOf(s, a) - wearOf(s, b));
 }
 // Planches pour remettre en état un lot d'usure w (une planche rend ENTROPY.plank) ; une maison close en demande SELF.settle.
