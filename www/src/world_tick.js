@@ -15,6 +15,7 @@ import { stepEntropyDay, addWear, lotKey, buildRule } from './entropy.js';
 import { jingles } from './money.js';
 import { stepCartJobs } from './cart_jobs.js';
 import { stepHeist } from './cart_heist.js';
+import { clearRigs } from './cart_clear.js';
 import { stepRiders, stepRidersDay } from './riders.js';
 
 const N = {}, TOWNS = SETTLEMENTS.filter((t) => t.r > 0), LOC = Object.fromEntries(LOCATIONS.map((l) => [l.key, l]));
@@ -59,8 +60,8 @@ export function stepWorld(s, clk) {
   const W = worldOf(s), T = transientOf(s);
   if (s.tick % 3 === 0) stepFooting(s);
   if (s.tick % 20 === 0) stepTrackers(s);
-  if (!clk) return 0;
-  const now = s.day * 1440 + s.minute, hour = Math.floor(s.minute / 60);
+  if (!clk) { if (T.sweep) { T.sweep = 0; clearRigs(s); } return 0; } // au pas d'après la minute, quand tout le monde a bougé : nul ne reste dans un attelage (cart_clear.js)
+  T.sweep = 1; const now = s.day * 1440 + s.minute, hour = Math.floor(s.minute / 60);
   for (let n = Math.min(180, now - (T.m || now - 1)); n > 0; n--) { stepCarts(s); stepRiders(s); } // au plus trois heures de route rattrapées d'un coup (attelages, cavaliers)
   T.m = now; stepCartJobs(s); stepHeist(s); stepFire(s);
   if (s.minute % 10 === 0) T.jingle = jingles(s) ? 1 : 0;

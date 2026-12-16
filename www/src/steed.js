@@ -15,6 +15,7 @@ import { transientOf } from './climate.js';
 import { townOf } from './economy.js';
 import { cartsOf } from './caravan.js';
 import { horsePrice, horseLv, studOf, studs, MAKE, HORSE_FR } from './cart_make.js';
+import { rideOf } from './cart_load.js';
 import { commit, REP } from './repute.js';
 import { roomAt } from './interiors.js';
 
@@ -30,7 +31,7 @@ export function steedOf(s) {
   return T.steed;
 }
 steedOf.up = (s) => { const h = steedOf(s); return h >= 0 && s.ext[h] && s.ext[h].order === 'ride' ? h : -1; }; // monté : son index
-steedOf.pace = (s) => { const h = steedOf.up(s); return h < 0 ? 1 : STEED.pace - horseLv(s, h) * STEED.per; }; // facteur du pas du héros (input_move.js)
+steedOf.pace = (s) => { const h = steedOf.up(s); if (h < 0) return 1; const p = getNpc(s, s.playerIdx, P); return (STEED.pace - horseLv(s, h) * STEED.per) * rideOf(s, h, s.playerIdx, p.gridX, p.gridY).k; }; // facteur du pas du héros (input_move.js) : le niveau de la bête, puis ce qu'elle porte et le sol qui colle (cart_load.js)
 
 // À qui est le cheval h : { c (sa charrette), own (maître vivant ou -1), owned, town, sees (le maître est là, éveillé) }.
 function masterOf(s, h) {

@@ -15,6 +15,7 @@ import { roomAt } from './interiors.js';
 import { occupantAt } from './collide.js';
 import { cartAt } from './caravan.js';
 import { objInfo, invKg, gripOf, effort, strain } from './heft.js';
+import { slopeAt } from './relief.js';
 
 const N = {}, OCC = 1 << 20, INT = 1 << 21, COV = 3 << 10, SIDX = 0xff000000, PLACES = [...SETTLEMENTS, ...SITES];
 const K = (x, y) => (((x & 0xffff) << 16) | (y & 0xffff)) >>> 0;
@@ -126,7 +127,7 @@ export function crew(s, idx, o) {
 // need, have, ratio, ticks, short, kg, x, y, o }. Ne déplace rien.
 export function tryPush(s, who, o, dx, dy) {
   const list = typeof who === 'number' ? [who] : who, x = o.x + dx, y = o.y + dy, g = s.grid, f = objInfo(o.k), kg = kgOf(s, o);
-  const v1 = getCell(g, x, y), r = effort(s, list, kg, (v1 & 15) === 4 && /^boat/.test(o.k) ? 0.08 : gripOf(getCell(g, o.x, o.y), v1, f.roll)); // une barque à flot ne pèse rien
+  const v1 = getCell(g, x, y), r = effort(s, list, kg, (v1 & 15) === 4 && /^boat/.test(o.k) ? 0.08 : gripOf(getCell(g, o.x, o.y), v1, f.roll, slopeAt.rise(g, o.x, o.y, x, y))); // une barque à flot ne pèse rien ; la pente vraie du terrain (relief.js) : pousser en côte coûte, en descente ça aide
   Object.assign(r, { why: '', kg, x, y, o });
   if (dx && dy && s.blocked && (s.blocked(o.x + dx, o.y) || s.blocked(o.x, o.y + dy))) r.why = 'blocked'; // pas d'angle coupé
   else r.why = canRest(s, o, x, y, list) || (r.ok ? '' : 'heavy');
@@ -173,7 +174,8 @@ export function grabbed(s, idx) {
 // Allure de celui qui tire : multiplicateur du temps par case (1 = rien en main ; 1,4 une caisse ; 2,5 à la limite de ses forces).
 export function dragPace(s, idx) {
   const o = grabbed(s, idx); if (!o) return 1;
-  return 1.2 + 1.3 * Math.min(1, effort(s, crew(s, idx, o), kgOf(s, o), 0.55 * objInfo(o.k).roll).ratio) ** 2;
+  const p = getNpc(s, idx, N), g = s.grid; // le sol et la pente entre l'objet et celui qui le tire : boue, labour, côte
+  return 1.2 + 1.3 * Math.min(1, effort(s, crew(s, idx, o), kgOf(s, o), gripOf(getCell(g, o.x, o.y), getCell(g, p.gridX, p.gridY), objInfo(o.k).roll, slopeAt.rise(g, o.x, o.y, p.gridX, p.gridY))).ratio) ** 2;
 }
 // Le meneur vient de quitter (ox, oy) : l'objet qu'il tient prend la case laissée. Retourne le bilan (ok faux : l'objet lui a échappé).
 export function dragAfterStep(s, idx, ox, oy) {

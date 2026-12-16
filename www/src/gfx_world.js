@@ -7,7 +7,7 @@ import { getAssetSync } from './asset_manifest.js';
 import { SETTLEMENTS } from './settlement.js';
 import { roomAt } from './interiors.js';
 import { cutLot } from './gfx_town.js';
-import { cartsOf } from './caravan.js'; import { swapCart, stepCart } from './cart_rig.js'; import { seatDriver, seatRiders, releaseDrivers } from './cart_fx.js'; import { cargoTick, docksTick } from './gfx_cargo.js';
+import { cartsOf } from './caravan.js'; import { swapCart, stepCart } from './cart_rig.js'; import { seatDriver, seatRiders, releaseDrivers } from './cart_fx.js'; import { cargoTick, docksTick } from './gfx_cargo.js'; import { harnessTick } from './gfx_harness.js';
 import { eachTrack } from './tracks.js';
 import { eachBlaze, burningAt } from './fire.js';
 import { wearOf, lotKey, ENTROPY } from './entropy.js';
@@ -35,7 +35,7 @@ function carts(ctx, G, s, p, dt) { // chaque image : la charrette suit son cheva
     if (nu) { if (o) ctx.scene.remove(o); else { nu.position.set(c.cx * 2, groundY(ctx, c.cx, c.cy), c.cy * 2); nu.userData.yaw = Math.atan2(c.x - c.cx, c.y - c.cy); } o = nu; ctx.scene.add(o); G.carts.set(c.id, o); }
     if (!o) continue;
     G.seen.add(c.id);
-    stepCart(ctx, o, c, dt, groundY(ctx, c.cx, c.cy)); // attelée : timon à la croupe du cheval, roues qui tournent ; épave : penchée sur le bas-côté
+    o.userData.tied = stepCart(ctx, o, c, dt, groundY(ctx, c.cx, c.cy)); // attelée : brancards au flanc du cheval, roues qui tournent ; épave : penchée sur le bas-côté
     const dm = seatDriver(ctx, s, o, c, G); if (dm) G.held.add(dm); // le roulier sur son banc, à la roue, ou dans la bâche (cart_fx.js)
     cargoTick(o, c, dt); // ce qu'elle transporte, sur le plancher (gfx_cargo.js)
   }
@@ -43,6 +43,7 @@ function carts(ctx, G, s, p, dt) { // chaque image : la charrette suit son cheva
   releaseDrivers(G, G.held);
   for (const [id, o] of G.carts) if (!G.seen.has(id)) { ctx.scene.remove(o); G.carts.delete(id); }
   docksTick(ctx, s, p, G, FAR, groundY); // bornes de chargement des relais
+  harnessTick(ctx, s, G, dt); // colliers, traits, guides, rênes, longe (gfx_harness.js)
 }
 
 function prints(ctx, G, s, p) { // empreintes : une ellipse par pas, orientée, qui rétrécit en vieillissant ; ornières pour les attelages

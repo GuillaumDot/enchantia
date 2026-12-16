@@ -15,6 +15,7 @@ import { townOf } from './economy.js';
 import { generateUniqueNpcProfile } from './progression.js';
 import { outfitNpc } from './outfit.js';
 import { PATHS, NODE, roadLen, hopToward, dragOf, bogEase, LINK, ROAD } from './cart_road.js';
+import { rigKg } from './cart_load.js';
 
 const FL = MATH_CAPS.FLAGS, N = {}, K = {};
 export const CARTER = Object.freeze({ cls: 7, wage: 3, hire: 12, unpaid: 3, idle: 6, kg: 240, unit: 12, hungry: 150, aid: 40 }); // gages du soir, prime d'engagement, soirs sans gages avant de partir, aubes sans meneur avant de dételer, charrette à vide et poids d'une unité (kg), minutes qu'un passant donne
@@ -35,7 +36,7 @@ export function forceOf(s, i) {
   return Math.round((30 + n.bodyFitness * 0.25 + n.level * 2 + trade) * (n.hunger > 190 ? 0.6 : 1) * (n.fatigue > 200 ? 0.6 : 1));
 }
 // Poids de l'attelage à arracher (kg) : la charrette et son chargement.
-export const cartKg = (c) => (LINK.heft ? LINK.heft.massOf('prop_cart') : CARTER.kg) + load(c) * CARTER.unit;
+export const cartKg = (c) => rigKg(c); // chaque marchandise a son poids (cart_load.js)
 // Une minute d'effort sur la charrette c enlisée dans `mud` de boue : `who` = ceux qui tirent et poussent (le cheval d'abord ; les
 // aides comptent pour 85 %). Retourne les points d'ornière regagnés ; 0 = rien ne bouge (il faut du renfort, ou un sol plus sec).
 export function heave(s, c, who, mud, k = 1) {

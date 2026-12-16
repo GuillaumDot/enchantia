@@ -26,7 +26,7 @@ export const NODE = {}; ROADS.forEach((r, i) => { (NODE[r.a] || (NODE[r.a] = [])
 export const roadLen = (r) => PATHS[r].length / 2;
 roadLen.lane = LANE; // [cases de voie dans le bourg de départ, dans celui d'arrivée] par route
 roadLen.inLane = (r, k) => k < LANE[r][0] || k >= PATHS[r].length / 2 - LANE[r][1]; // case k dans les rues d'un bourg
-{ const W = new Set(); PATHS.forEach((P, r) => { for (let k = 0; k < P.length; k += 2) if (!roadLen.inLane(r, k / 2)) W.add(P[k] * 4096 + P[k + 1]); }); wildCell.lanes = W; } // les roues entretiennent la grand-route (wild.js) ; les rues d'un bourg vidé, elles, retournent à la friche
+{ const W = new Set(), S = new Set(); PATHS.forEach((P, r) => { for (let k = 0; k < P.length; k += 2) (roadLen.inLane(r, k / 2) ? S : W).add(P[k] * 4096 + P[k + 1]); }); wildCell.lanes = W; roadLen.inLane.at = (x, y) => S.has(x * 4096 + y); } // les roues entretiennent la grand-route (wild.js) ; les rues d'un bourg vidé, elles, retournent à la friche
 export const roadName = (r) => (ROADS[r] ? [ROADS[r].a, ROADS[r].b] : ['', '']);
 export const CARGO = Object.freeze(['wheat', 'bread', 'meat', 'fish', 'ale', 'log', 'plank', 'ore_iron', 'ingot_iron', 'hatchet', 'wool', 'herb']); // clé d'objet de chaque marchandise (economy.GOODS)
 
@@ -76,6 +76,12 @@ export function climbs(s, r, k, d) {
   if (LINK.relief) { const P = PATHS[r], a = (k - d) * 2, b = k * 2; return LINK.relief.slopeAt.rise(s.grid, P[a], P[a + 1], P[b], P[b + 1]) > ROAD.steep ? 1 : 0; }
   return (soil(s, r, k) & 3) > (soil(s, r, k - d) & 3) ? 1 : 0;
 }
+// Pente pour arriver sur la case k dans le sens d, en mètres par mètre (> 0 : ça monte) : le relief vrai, sinon les paliers de la grille.
+climbs.rise = (s, r, k, d) => {
+  if (!inRoad(r, k) || !inRoad(r, k - d)) return 0;
+  const P = PATHS[r], a = (k - d) * 2, b = k * 2; if (!LINK.relief) return ((soil(s, r, k) & 3) - (soil(s, r, k - d) & 3)) * 0.08;
+  return LINK.relief.slopeAt.rise(s.grid, P[a], P[a + 1], P[b], P[b + 1]) / (P[a] !== P[b] && P[a + 1] !== P[b + 1] ? 2.83 : 2);
+};
 // Part du poids de l'attelage qu'il faut vaincre pour l'arracher à la boue (0,35 sur sol ferme, plus de 1 dans un labour noyé).
 export const dragOf = (mud) => 0.35 + mud * 0.035;
 

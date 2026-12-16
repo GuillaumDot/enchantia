@@ -20,7 +20,7 @@ const meshOf = (ctx, s, i) => (i >= 0 && i < s.npcCount ? ctx.entityMeshes.get(s
 function bench(o) { // banc, plancher et flanc de la charrette dans son repère (une fois par modèle) : +z vers le cheval
   const U = o.userData; if (U.bench) return U.bench;
   o.updateMatrixWorld(true); _i.copy(o.matrixWorld).invert(); const B = new THREE.Box3();
-  o.traverse((m) => { if (!m.isMesh || !m.geometry.attributes.position) return; if (!m.geometry.boundingBox) m.geometry.computeBoundingBox(); B.union(_b.copy(m.geometry.boundingBox).applyMatrix4(_t.multiplyMatrices(_i, m.matrixWorld))); });
+  o.traverse((m) => { if (!m.isMesh || m.name === 'CartShaft' || !m.geometry.attributes.position) return; if (!m.geometry.boundingBox) m.geometry.computeBoundingBox(); B.union(_b.copy(m.geometry.boundingBox).applyMatrix4(_t.multiplyMatrices(_i, m.matrixWorld))); });
   if (B.isEmpty()) B.set(new THREE.Vector3(-0.7, 0, -1.2), new THREE.Vector3(0.7, 1.2, 2.2));
   const L = B.max.z - B.min.z; // les brancards dépassent loin devant : le banc est au bord avant de la caisse
   return (U.bench = { seat: B.max.y * 0.62, bed: B.max.y * 0.5, z: B.min.z + L * 0.52, back: B.min.z + L * 0.2, side: Math.max(0.5, B.max.x) + 0.35 });
@@ -67,12 +67,12 @@ export function seatRiders(ctx, s, G) {
 export function releaseDrivers(G, held) { for (const m of G.drv) if (!held.has(m)) { delete m.userData.seat; G.drv.delete(m); } }
 
 const LINE = { cart_bog: ['Hue ! Tire, mon gros, tire !', 'Allons bon, les moyeux…', 'Saleté de fondrière !'], cart_free: ['Ça y est, elle roule !', 'Merci, l\'ami !', 'Hue !'], cart_aid: ['Tiens bon, j\'attelle mon cheval au tien !', 'On va te sortir de là !'],
-  cart_rob: ['Pitié…', 'Prends, mais laisse-moi la vie !'], cart_flee: ['Au voleur ! Au voleur !', 'À l\'aide ! On me dépouille !', 'Hue ! Hue !'], cart_pull: ['Lâche-moi !', 'Bas les pattes !'], cart_drv: ['Me voilà, la belle. On repart.'], carter_eat: ['Faut bien manger…'],
+  cart_rob: ['Pitié…', 'Prends, mais laisse-moi la vie !'], cart_flee: ['Au voleur ! Au voleur !', 'À l\'aide ! On me dépouille !', 'Hue ! Hue !'], cart_pull: ['Lâche-moi !', 'Bas les pattes !'], cart_drv: ['Me voilà, la belle. On repart.'], carter_eat: ['Faut bien manger…'], cart_blow: ['Ho… souffle un peu, mon gros.', 'Là, là. On reprend haleine.', 'Doucement. T\'es en nage.'],
   cart_break: ['Crénom, la roue !', 'Elle a lâché…', 'Manquait plus que ça !'], cart_tip: ['Ho ! Ho ! Elle verse !', 'Ma charge !', 'Aïe… mes reins.'], cart_fix: ['Un bon bois fera l\'affaire.', 'Je vais te tailler ça.'],
   ride_out: ['En selle !', 'Hue ! On part au trot.'], cart_fixed: ['Ça tiendra jusqu\'au charron.', 'Hue ! Doucement…'], cart_right: ['Hop ! Sur ses roues !', 'Rechargeons.'], cart_collapse: ['C\'est fini, elle ne roulera plus.', 'L\'essieu… tout est perdu.'] };
 const SAY = { ride_out: (e) => `Un cavalier part au trot pour ${TOWN[e.to] || 'un autre bourg'}.`, cart_bog: (e) => 'Une charrette s\'enlise dans la boue.', cart_aid: () => 'Un attelage s\'arrête pour tirer l\'autre de l\'ornière.', cart_lone: () => 'Un attelage reste planté sur la route : plus personne pour le mener.',
   carter_hired: (e) => `${TOWN[e.town] || 'Le bourg'} engage un roulier pour l'attelage resté en route.`, cart_drv: () => 'Le nouveau roulier prend les guides.', cart_left: () => 'Faute de roulier, on a dételé la charrette restée en route.',
-  cart_turn: () => 'Route barrée : l\'attelage fait demi-tour et prendra un autre chemin.',
+  cart_turn: () => 'Route barrée : l\'attelage fait demi-tour et prendra un autre chemin.', cart_blow: () => 'Le cheval est hors d\'haleine : le roulier l\'arrête souffler.',
   cart_flee: (e) => (e.rider ? 'Le cavalier pique des deux et file au galop.' : 'Le roulier saute de son siège et détale.'), cart_horse: (e) => (e.how === 'auto' ? 'Tu mets pied à terre.' : ''),
   cart_break: (e) => (e.axe ? 'Une roue cède : le roulier cherche du bois pour en tailler une.' : 'Une roue cède : sans hache, le roulier traîne sa charrette sur le moyeu.'),
   cart_tip: (e) => (e.lost ? 'Une charrette verse : son chargement part au fil de l\'eau.' : e.n ? 'Une charrette verse dans le fossé, son chargement se répand.' : 'Une charrette verse dans le fossé.'),

@@ -14,7 +14,8 @@ import { dropAt, pileAt, movePile, removePile } from './ground.js';
 import { SETTLEMENTS, ROADS } from './settlement.js';
 import { worldOf, transientOf } from './climate.js';
 import { GOODS, townOf, goodPrice } from './economy.js';
-import { PATHS, NODE, CARGO, roadLen as len, wetOf, mudAt, mudCell, climbs, paceOf, bogRoll, detour, shutRoad, roadShut } from './cart_road.js';
+import { PATHS, NODE, CARGO, roadLen as len, wetOf, mudAt, mudCell, climbs, bogRoll, detour, shutRoad, roadShut } from './cart_road.js';
+import { LOAD, pullOf, rigKg, tire, breathe } from './cart_load.js';
 import { bornCarter, stepCarter, stepWalkers, stepCartersDay, relieve, strand, dig, lend, CARTER } from './carter.js';
 import { stuckOf, wearStep, cartHeld, mendAt } from './cart_wear.js';
 import { spawnHorse, firstLv, buildCart, smithOf, stepStudDay } from './cart_make.js';
@@ -37,7 +38,7 @@ function place(c) { // cases du cheval (x, y) et de la charrette (cx, cy), une c
 
 function index(s) { // cases prises par les charrettes (collisions) : s.wt.cartAt
   const m = transientOf(s).cartAt || (transientOf(s).cartAt = new Map()); m.clear();
-  for (const c of cartsOf(s)) if (c.rot < 99) { m.set(c.cx * 4096 + c.cy, c); if (c.st < 2 && (stuckOf(c) || c.drv < 0)) m.set(c.x * 4096 + c.y, c); } // une épave coulée ou démontée ne gêne plus ; en panne, l'attelage barre aussi la case du cheval
+  for (const c of cartsOf(s)) if (c.rot < 99) { m.set(c.cx * 4096 + c.cy, c); if (c.st < 2 && c.h >= 0) m.set(c.x * 4096 + c.y, c); } // une épave coulée ou démontée ne gêne plus ; un attelage tient deux cases, la caisse et le cheval (de face, c'est lui qu'on rencontre)
   return m;
 }
 // Charrette (roulante ou épave) sur la case, sinon null.
@@ -91,9 +92,10 @@ function depart(s, c, key) { // au bourg (ou au carrefour) : choisir la destinat
       for (const q of cartsOf(s)) if (q !== c && q.st === 0 && q.to === o[1].id) n++;
       if (m / n > bm) { bm = m / n; best = o; }
     }
-    trade(s, c, T, best[1]);
   }
-  const [r, d] = best[0]; if (aimAt(s, c, r, d) === 'jump') place(c); c.st = 0; c.stuck = 0; c.to = best[1].id; // on rejoint la voie de la route choisie par les rues, demi-tour en boucle s'il le faut
+  const [r, d] = best[0], how = aimAt(s, c, r, d); if (how === 'busy') { c.w = s.day * 24 + s.minute / 60 + 0.1; return true; } // la voie est prise : on patiente au relais, rien n'est troqué
+  if (T) trade(s, c, T, best[1]);
+  if (how === 'jump') place(c); c.st = 0; c.stuck = 0; c.to = best[1].id; // on rejoint la voie de la route choisie par les rues, demi-tour en boucle s'il le faut
 }
 
 function wreck(s, c, left = 0) { // cheval mort (left : dételé et emmené, steed.js) : la charrette reste où elle est, sa cargaison devient un tas fouillable ; le roulier rentre à pied
@@ -121,7 +123,7 @@ function shove(s, w, from) { // l'épave est poussée sur le bas-côté (premiè
 }
 
 function arrive(s, c, T, hour) { // au relais (ou garé dans la rue derrière lui) : réparé, déchargé vite, le troc se fait avant de repartir
-  mendAt(s, c, T); delete c.hv; c.st = 1; c.w = s.day * 24 + hour + (relayOf(T.key) ? 0.5 + (c.id % 2) * 0.5 : 1 + (c.id % 3)); // relais : collecte rapide
+  mendAt(s, c, T); delete c.hv; c.stuck = 0; c.st = 1; c.w = s.day * 24 + hour + (relayOf(T.key) ? 0.5 + (c.id % 2) * 0.5 : 1 + (c.id % 3)); // relais : collecte rapide
   if (s.playerIdx >= 0 && Math.abs(c.x - s.dv.getInt16(s.playerIdx * 64 + 4, true)) < 40 && Math.abs(c.y - s.dv.getInt16(s.playerIdx * 64 + 6, true)) < 40) s.events.push({ t: 'cart_in', id: c.id, town: T.id, x: c.x, y: c.y, tick: s.tick });
 }
 
@@ -129,7 +131,7 @@ function arrive(s, c, T, hour) { // au relais (ou garé dans la rue derrière lu
 // Retourne le nombre d'attelages qui ont roulé.
 export function stepCarts(s) {
   const L = cartsOf(s), hour = s.minute / 60, day = hour >= CARAVAN.dawn && hour < CARAVAN.dusk, wet = wetOf(s); let moving = 0;
-  const at = index(s); stepWalkers(s);
+  const at = index(s); s.wt.cartSeq = (s.wt.cartSeq | 0) + 1; stepWalkers(s); // cartSeq : l'horloge des manœuvres (la minute est rattrapée d'un bloc loin du héros)
   for (const c of L) {
     if (c.st >= 2) continue;
     const n = c.h >= 0 ? getNpc(s, c.h, N) : null;
@@ -138,20 +140,20 @@ export function stepCarts(s) {
     const dv = stepCarter(s, c, hour), end = c.k === 0 || c.k === len(c.r) - 1 || c.pk; // 2 : le roulier mène ; 1 : il dort, se bat ou fuit ; 0 : personne (pk : garé derrière le relais)
     if (n.bitFlags & (FL.COMBAT | FL.FLEE)) continue; // attaqué : l'attelage s'immobilise
     if (c.st === 1 || dv < 2) { // à l'arrêt, le cheval reste dans ses brancards ; on repart au jour, roulier éveillé
-      if (dv === 2 && day && s.day * 24 + hour >= c.w) { if (end && !c.by) depart(s, c, nodeOf(c)); else c.st = 0; }
-      else { if (n.gridX !== c.x || n.gridY !== c.y) setNpc(s, c.h, { gridX: c.x, gridY: c.y }); if (c.bog > 0) dig(s, c, 0, false); continue; }
+      if (dv === 2 && day && s.day * 24 + hour >= c.w) { if (end && !c.by) { if (depart(s, c, nodeOf(c))) continue; } else c.st = 0; }
+      else { if (n.gridX !== c.x || n.gridY !== c.y) setNpc(s, c.h, { gridX: c.x, gridY: c.y }); if (c.bog > 0) dig(s, c, 0, false); breathe(c); continue; }
     }
     const last = c.d > 0 ? len(c.r) - 1 : 0;
     if (c.k === last && !c.by) { // arrivée : au bourg on décharge et on attend ; au carrefour on enchaîne
       const key = dest(c), T = stockTown(key);
       if (T) { arrive(s, c, T, hour); continue; }
-      depart(s, c, key);
+      if (depart(s, c, key)) continue;
     }
     if (haltStep(s, c, hour) || (day && haltAt(s, c, hour))) continue; // lieu de regroupement : on y charge vite, ou on y dort (cart_halt.js)
     if (!day) { c.st = 1; c.w = 0; continue; } // la nuit tombe en chemin : halte sur place jusqu'à l'aube
-    const P = PATHS[c.r], by = c.by, side = by && by.length, nk = by ? c.kb : c.k + c.d, nx = side ? by[0] : P[nk * 2], ny = side ? by[1] : P[nk * 2 + 1];
+    const P = PATHS[c.r], by = c.by, side = by && by.length; let nk = by ? c.kb : c.k + c.d, nx = side ? by[0] : P[nk * 2], ny = side ? by[1] : P[nk * 2 + 1];
     if (c.bog > 0 && !dig(s, c, by ? mudCell(s, c.x, c.y, wet) : mudAt(s, c.r, c.k, wet), true)) continue; // dans l'ornière : on tire, on pousse
-    if (cartHeld(s, c)) continue; // renversée, roue en taille (cart_wear.js)
+    if (cartHeld(s, c)) continue; meet.live(s, c); // renversée, roue en taille (cart_wear.js) ; sinon il mène : les autres comptent sur lui pour manœuvrer
     const w = at.get(nx * 4096 + ny);
     if (w && w.st === 2 && !shove(s, w, c)) { if (++c.stuck > 30) { turnBack(s, c); c.stuck = 0; shutRoad(s, c.r); } continue; } // épave en travers : on pousse, sinon on attend, puis demi-tour
     if (w && w !== c && w.st < 2 && !by && (stuckOf(w) || w.drv < 0) && nk + 2 * c.d >= 0 && nk + 2 * c.d < len(c.r)) { // un attelage en panne barre la route
@@ -161,14 +163,16 @@ export function stepCarts(s) {
       else if (++c.stuck > 30) { turnBack(s, c); c.stuck = 0; c.aid = 0; shutRoad(s, c.r); s.events.push({ t: 'cart_turn', id: c.id, r: c.r, x: c.x, y: c.y, tick: s.tick }); } // ni place ni issue : demi-tour, et l'axe est évité
       continue;
     }
-    if (w && w !== c && w.st < 2 && !by) { const m = meet(s, c, w); if (m === 'park') { const T = stockTown(dest(c)); if (T) { c.pk = 1; arrive(s, c, T, hour); continue; } } if (m !== 'through') continue; } // un attelage devant : on le suit, on le croise par le côté, ou on se gare derrière au relais
-    else if (s.blocked && s.blocked(nx, ny, c.h) && !giveWay(s, c, nx, ny, CARAVAN.stall)) continue; // un passant s'écarte, sinon on patiente puis on le contourne : jamais à travers
-    const ld = load(c), up = side ? 0 : climbs(s, c.r, nk, c.d), mud = side ? mudCell(s, nx, ny, wet) : mudAt(s, c.r, nk, wet);
-    const hl = he.lv || 2; if ((c.t = (c.t | 0) + 1) < paceOf(s, mud, ld, up && hl < 4) + (c.wh === 2 ? 2 : 0) + (hl < 2 && ld > 24 ? 1 : 0)) continue; // la boue, la neige, la côte, la roue traînée se paient en minutes ; un fort trait monte au pas, une rosse peine en charge
+    const w1 = by ? null : w && w !== c && w.st < 2 ? w : w ? null : meet.ahead(s, c); // un attelage devant, ou de face une case plus loin quand c'est à nous de céder
+    if (w1) { const m = meet(s, c, w1, w1 !== w); if (m === 'park') { const T = stockTown(dest(c)); if (T) { c.pk = 1; arrive(s, c, T, hour); continue; } } if (m === 'back') { nk = c.k - c.d; nx = P[nk * 2]; ny = P[nk * 2 + 1]; } else if (m !== 'through') continue; } // on le suit, on le croise par le côté, on se gare derrière au relais ; dans une ruelle, l'un des deux recule
+    else if (s.blocked && s.blocked(nx, ny, c.h) && !giveWay(s, c, nx, ny, CARAVAN.stall, w && w !== c && w.st < 2 ? w : null)) continue; // un passant s'écarte, sinon on patiente puis on le contourne : jamais à travers
+    const up = side ? 0 : climbs(s, c.r, nk, c.d), mud = side ? mudCell(s, nx, ny, wet) : mudAt(s, c.r, nk, wet), pl = pullOf(s, c, mud, side ? 0 : climbs.rise(s, c.r, nk, c.d)), ld = Math.round((pl.kg - rigKg.empty(c)) / LOAD.unit); // ld : la charge en lots moyens (ornières, usure)
+    if ((c.t = (c.t | 0) + 1) < pl.pace) continue; // le poids tiré, la boue, la neige, la côte, la roue traînée se paient en minutes : un fort trait monte au pas, une rosse peine en charge (cart_load.js)
     const ox = c.x, oy = c.y, oc = c.cx * 4096 + c.cy; c.t = 0; c.stuck = 0; c.aid = 0; moving++;
+    if (tire(c, pl.e, pl.pace) && (c.by || c.k !== last)) { c.st = 1; c.w = s.day * 24 + hour + LOAD.halt; s.events.push({ t: 'cart_blow', id: c.id, x: c.x, y: c.y, drv: c.drv, tick: s.tick }); } // à bout de souffle : le roulier laisse souffler sa bête
     if (!by) { c.k = nk; place(c); } else { if (side) by.splice(0, 2); else { c.k = nk; delete c.by; delete c.kb; } c.x = nx; c.y = ny; c.cx = ox; c.cy = oy; }
     setNpc(s, c.h, { gridX: c.x, gridY: c.y }); const e = s.ext[c.h]; e.home[0] = c.x; e.home[1] = c.y; if (c.drv >= 0) setNpc(s, c.drv, { gridX: c.cx, gridY: c.cy });
-    if (at.get(oc) === c) at.delete(oc); at.set(c.cx * 4096 + c.cy, c); // la table suit la charrette dans la minute : les suivants la voient où elle est
+    if (at.get(oc) === c) at.delete(oc); if (at.get(ox * 4096 + oy) === c) at.delete(ox * 4096 + oy); at.set(c.cx * 4096 + c.cy, c); at.set(c.x * 4096 + c.y, c); // la table suit l'attelage dans la minute : les suivants le voient où il est
     const b = bogRoll(s, c, mud, ld, up); if (b) { c.bog = b; c.bt = 0; s.events.push({ t: 'cart_bog', id: c.id, x: c.cx, y: c.cy, mud, tick: s.tick }); } // les roues s'enfoncent
     if (wearStep(s, c, mud, ld, side) === 3) wreck(s, c); // usure, roue qui cède, charrette qui verse ; perdue : épave
   }

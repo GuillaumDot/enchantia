@@ -73,7 +73,7 @@ function step(R, rest, dt, mesh) {
   const wake = a === 'wake' ? bump(R.actT / 1.7) : 0, shakeOff = a === 'wake' ? bump((R.actT - 1.7) / 0.7) : 0; // s'étire puis s'ébroue
   const env = (n, d) => (a === n && R.actT < d ? bump(R.actT / d) : 0), pet = env('pet', 2.2), feed = env('feed', 1.8), startle = env('startle', 0.55); // gestes posés par le jeu
   const drink = a === 'drink' && R.actT < 2.4 ? sm(0, 0.5, R.actT) * (1 - sm(1.9, 2.4, R.actT)) : 0, thr = a === 'threat' && R.actT < 1.7 ? sm(0, 0.3, R.actT) * (1 - sm(1.3, 1.7, R.actT)) : 0;
-  R.pull += ((u.pull > 0 ? 1 : 0) - R.pull) * Math.min(1, dt * 3); if (u.pull > 0) u.pull--; const pull = R.pull * R.amp; // attelée : cart_rig.js le redit à chaque image
+  R.pull += ((u.pull > 0 ? u.pullK || 1 : 0) - R.pull) * Math.min(1, dt * 3); if (u.pull > 0) u.pull--; const pull = R.pull * R.amp; // attelée : cart_rig.js le redit à chaque image
   // humeur (u.mood, life_anim.js) : canaux lissés
   const M = (!isDead && !lie && MOODS[u.mood]) || NONE, m = R.m;
   for (let i = 0; i < 6; i++) m[i] += (M[i] - m[i]) * Math.min(1, dt * 4);

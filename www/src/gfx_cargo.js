@@ -1,7 +1,7 @@
 // www/src/gfx_cargo.js — Ce que la charrette transporte se voit (côté rendu). Chaque marchandise de c.g (economy.GOODS) a sa forme :
 // sacs de grain, corbeilles de pain et de poisson, ballots de viande salée, tonneaux de bière cerclés, rondins, planches, caisses
 // de minerai et d'outils, lingots, rouleaux d'étoffe, bottes d'herbes. Une pièce par lot de marchandise (UNIT), rangées sur le
-// plancher derrière le banc, deux étages au plus ; à vide, le plancher est nu. Le chargement change (vente, achat, braquage, sacs
+// plancher derrière le banc, deux étages au plus, arrimées par des cordes nouées aux ridelles ; à vide, le plancher est nu. Le chargement change (vente, achat, braquage, sacs
 // jetés dans la boue) : la pile est refaite. Couchée ou en épave : la charge est à terre (cart_wear), rien sur le plancher.
 // Relais (cart_town.RELAY) : chaque baie de chargement a sa borne d'attache, ses caisses et ses sacs, pour qu'on la reconnaisse.
 // Géométries fusionnées et partagées (gfx_carry_kit.bakeKit) : une clé par chargement arrondi.
@@ -49,12 +49,12 @@ function bedOf(o) { // plancher derrière le banc, dans le repère de la charret
   const U = o.userData; if (U.bed) return U.bed;
   o.updateMatrixWorld(true); _i.copy(o.matrixWorld).invert(); const B = new THREE.Box3();
   o.traverse((m) => { // sommets lus un à un (positions quantifiées : la boîte rangée dans la géométrie n'est pas fiable), roues exclues
-    if (!m.isMesh || m.userData.carry || m.name === 'CartWheel' || !m.geometry.attributes.position) return;
+    if (!m.isMesh || m.userData.carry || m.name === 'CartWheel' || m.name === 'CartShaft' || !m.geometry.attributes.position) return;
     B.union(_b.setFromBufferAttribute(m.geometry.attributes.position).applyMatrix4(_t.multiplyMatrices(_i, m.matrixWorld)));
   });
   if (B.isEmpty()) B.set(new THREE.Vector3(-0.75, 0, -1), new THREE.Vector3(0.75, 1.09, 2.23));
   const L = B.max.z - B.min.z; // kenney : plancher à 0,70 m, caisse de -0,98 à 0,96, le meneur assis vers +0,4 : trois rangs derrière lui
-  return (U.bed = { y: B.max.y * 0.64, x: B.max.x * 0.32, z0: B.min.z + 0.3, dz: L * 0.15 });
+  return (U.bed = { y: B.max.y * 0.64, x: B.max.x * 0.32, z0: B.min.z + 0.3, dz: L * 0.15, rail: B.max.x * 0.73, rh: B.max.y * 0.34, zb: B.min.z + 0.05 }); // rail, rh : dessus des ridelles ; zb : ridelle arrière
 }
 
 // Les pièces rangées en tas : deux colonnes, deux rangs derrière le banc, jusqu'à trois étages (une charrette pleine est chargée haut).
@@ -70,6 +70,26 @@ function stack(list, bed) {
   return L;
 }
 
+// L'arrimage : par rang chargé, une corde nouée d'une ridelle à l'autre par-dessus la pile ; une autre en long, de la ridelle arrière
+// au plancher devant la charge. Rien ne dépasse des ridelles, rien ne glisse : la pile fait corps avec la caisse.
+function lash(L, bed) {
+  const top = [0, 0], zr = [bed.z0, bed.z0 + bed.dz], R = [], w = bed.x + 0.14;
+  for (const p of L) { // dessus de chaque rang : boîte de chaque pièce, dans le repère du plancher
+    const g = p[0], e = p[2].elements, r = Math.abs(e[14] - zr[0]) <= Math.abs(e[14] - zr[1]) ? 0 : 1; if (!g.boundingBox) g.computeBoundingBox(); const b = g.boundingBox; let y = 0;
+    for (let i = 0; i < 8; i++) y = Math.max(y, e[1] * (i & 1 ? b.max.x : b.min.x) + e[5] * (i & 2 ? b.max.y : b.min.y) + e[9] * (i & 4 ? b.max.z : b.min.z) + e[13]);
+    top[r] = Math.max(top[r], y);
+  }
+  const line = (x0, y0, z0, x1, y1, z1) => { const dx = x1 - x0, dy = y1 - y0, dz = z1 - z0; put(R, CYL(5), ROPE, (x0 + x1) / 2, (y0 + y1) / 2, (z0 + z1) / 2, 0.013, Math.hypot(dx, dy, dz), 0.013, dz ? Math.atan2(dz, dy) : 0, 0, dz ? 0 : Math.atan2(-dx, dy)); };
+  for (let r = 0; r < 2; r++) if (top[r] > 0) {
+    const z = zr[r] + 0.05, t = top[r] + 0.012;
+    line(-bed.rail, bed.rh, z, -w, t, z); line(-w, t, z, w, t, z); line(w, t, z, bed.rail, bed.rh, z);
+    for (const sg of [-1, 1]) put(R, SPH(5, 4), ROPE, sg * bed.rail, bed.rh, z, 0.03, 0.03, 0.03); // le nœud sur la ridelle
+  }
+  if (top[0] > 0) { const last = top[1] > 0 ? 1 : 0, t0 = top[0] + 0.024, t1 = top[last] + 0.024; line(0.03, bed.rh, bed.zb, 0.03, t0, zr[0] - 0.12); line(0.03, t0, zr[0] - 0.12, 0.03, t1, zr[last] + 0.14); line(0.03, t1, zr[last] + 0.14, 0.03, 0.02, zr[last] + 0.42); }
+  for (const p of R) L.push(p);
+  return L;
+}
+
 // Une image (gfx_world, après stepCart) : la pile de la charrette c sur son modèle o, refaite quand le chargement change.
 export function cargoTick(o, c, dt) {
   const U = o.userData; if ((U.cgT = (U.cgT || 0) - dt) > 0 && U.cgK !== undefined) return;
@@ -78,7 +98,7 @@ export function cargoTick(o, c, dt) {
   if (key === U.cgK) return; U.cgK = key;
   if (U.cgM) { o.remove(U.cgM); U.cgM = null; }
   if (!list.length) return;
-  const bed = bedOf(o), m = kitMesh(bakeKit('cargo|' + key + '|' + bed.x.toFixed(2) + bed.dz.toFixed(2), stack(list, bed)), 'Cargo');
+  const bed = bedOf(o), m = kitMesh(bakeKit('cargo|' + key + '|' + bed.x.toFixed(2) + bed.dz.toFixed(2), lash(stack(list, bed), bed)), 'Cargo');
   m.position.y = bed.y; m.receiveShadow = true; o.add(m); U.cgM = m;
 }
 

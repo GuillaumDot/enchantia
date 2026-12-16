@@ -118,7 +118,7 @@ function goInside(s, i, n, r, e, inside) { // entrer chez soi (invisible, hors d
     if (rm && rm.in) { c = roomNook(rm); for (const q of roomSpots(rm, r.act === 'sleep' ? 'bed' : 'seat')) if (!occupied(s, q[0], q[1], i)) { c = q; break; } }
     setNpc(s, i, { gridX: c[0], gridY: c[1] }); r.in = 1; r.sa = r.act; return;
   }
-  if (occupied(s, r.hx, r.hy, i)) return; // le seuil est pris : on attend
+  if (occupied(s, r.hx, r.hy, i) || (s.wt && s.wt.cartAt && s.wt.cartAt.get(r.hx * 4096 + r.hy))) return; // le seuil est pris (quelqu'un, une charrette garée) : on attend
   setNpc(s, i, { gridX: r.hx, gridY: r.hy }); r.in = 0;
 }
 

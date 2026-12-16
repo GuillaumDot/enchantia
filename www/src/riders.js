@@ -12,9 +12,10 @@ import { worldOf } from './climate.js';
 import { townOf } from './economy.js';
 import { PATHS, NODE, roadLen, roadName, hopToward } from './cart_road.js';
 import { horseFor, buyHorse, spawnHorse } from './cart_make.js';
+import { occupantAt } from './collide.js';
 
 const FL = MATH_CAPS.FLAGS, N = {}, K = {}, STOCK = SETTLEMENTS.filter((t) => t.r > 0 && (NODE[t.key] || []).length);
-export const RIDE = Object.freeze({ max: 5, dawn: 6, dusk: 19, inn: 3, rich: 120 }); // cavaliers sur les routes au plus ; heures de selle ; prix de l'auberge ; aisé
+export const RIDE = Object.freeze({ max: 5, dawn: 6, dusk: 19, inn: 3, rich: 120, wait: 8 }); // cavaliers sur les routes au plus ; heures de selle ; prix de l'auberge ; aisé
 const list = (s) => worldOf(s).rid || (worldOf(s).rid = []);
 const T_ID = Object.fromEntries(SETTLEMENTS.map((t) => [t.id, t]));
 const mountOk = (s, i, e) => { const h = e.mount, he = h >= 0 && s.ext[h]; return he && he.rider === i && !he.follow && !he.tamed && getNpc(s, h, K).bitFlags & FL.ALIVE ? h : -1; };
@@ -24,7 +25,7 @@ function free(s, i, e) { // le cheval n'a plus de maître
   if (e) delete e.mount;
 }
 function home(s, i, e) { // rentré : il reprend sa vie au bourg, le cheval attaché devant chez lui
-  const n = getNpc(s, i, N); delete e.ride; delete e.rw; delete e.cart;
+  const n = getNpc(s, i, N); delete e.ride; delete e.rw; delete e.cart; delete e.rs;
   e.home = e.r0 || [n.gridX, n.gridY]; delete e.r0;
   const h = mountOk(s, i, e), d = e.house ? [e.house[0], e.house[1]] : e.home; if (h >= 0) { setNpc(s, h, { gridX: d[0] + 1, gridY: d[1] }); s.ext[h].home = [d[0] + 1, d[1]]; }
 }
@@ -59,24 +60,46 @@ export function stepRidersDay(s) {
     const hop = U && hopToward(T.key, [U.key]); if (!hop) continue;
     const [r, d] = hop, k = d > 0 ? 0 : roadLen(r) - 1;
     e.r0 = e.home ? [e.home[0], e.home[1]] : [n.gridX, n.gridY]; e.cart = 0; e.ride = [r, d, k, U.id, 0];
-    place(s, i, e); L.push(i); out++;
+    berth(s, i, e, mountOk(s, i, e)); L.push(i); out++;
     s.events.push({ t: 'ride_out', idx: i, to: U.id, x: PATHS[r][k * 2], y: PATHS[r][k * 2 + 1], tick: s.tick });
   }
   return out;
 }
 
-function place(s, i, e) { // cavalier et cheval sur la case de route où il en est
-  const [r, , k] = e.ride, x = PATHS[r][k * 2], y = PATHS[r][k * 2 + 1];
+const SIDE = [[1, 0], [-1, 0], [0, 1], [0, -1], [1, 1], [1, -1], [-1, 1], [-1, -1]], cheb = (a, b, x, y) => Math.max(Math.abs(a - x), Math.abs(b - y));
+function clear(s, x, y, i, h, side) { // case libre pour ce cavalier : ni attelage, ni être (sa monture mise à part) ; bas-côté : ni décor
+  if ((side && s.blocked && s.blocked(x, y)) || (s.wt && s.wt.cartAt && s.wt.cartAt.get(x * 4096 + y))) return false;
+  const o = occupantAt(s, x, y, i); return o < 0 || o === h;
+}
+function place(s, i, e) { // cavalier et cheval sur la case de route où il en est, ou sur le bas-côté où il double (e.rs)
+  const [r, , k] = e.ride, x = e.rs ? e.rs[0] : PATHS[r][k * 2], y = e.rs ? e.rs[1] : PATHS[r][k * 2 + 1];
   setNpc(s, i, { gridX: x, gridY: y }); e.home = [x, y];
   const h = mountOk(s, i, e); if (h >= 0) { setNpc(s, h, { gridX: x, gridY: y }); s.ext[h].home = [x, y]; }
 }
-function step(s, i, e) { // une case ; true s'il est arrivé (au bourg visé, ou rentré)
+function berth(s, i, e, h) { // au bout de la route, il attend à côté de la baie du relais, jamais dedans : les attelages y viennent
+  const R = e.ride, bx = PATHS[R[0]][R[2] * 2], by = PATHS[R[0]][R[2] * 2 + 1];
+  for (let pass = 0; pass < 2 && !e.rs; pass++) for (let r = 1; r <= 2 && !e.rs; r++) for (let dy = -r; dy <= r && !e.rs; dy++) for (let dx = -r; dx <= r; dx++) {
+    const x = bx + dx, y = by + dy; if (Math.max(Math.abs(dx), Math.abs(dy)) === r && clear(s, x, y, i, h, 1) && (pass || !roadLen.inLane.at(x, y))) { e.rs = [x, y]; break; } // hors des voies d'abord
+  }
+  place(s, i, e);
+}
+function step(s, i, e, h) { // une case ; true s'il est arrivé (au bourg visé, ou rentré) ; null : barré, il retient sa bête
   const R = e.ride; let [r, d, k] = R;
-  if (k !== (d > 0 ? roadLen(r) - 1 : 0)) { R[2] = k + d; return false; }
+  if (k !== (d > 0 ? roadLen(r) - 1 : 0)) { // un attelage, un passant devant : il double par le bas-côté, jamais à travers
+    const P = PATHS[r], q = (k + d) * 2, tx = P[q], ty = P[q + 1], cx = e.rs ? e.rs[0] : P[k * 2], cy = e.rs ? e.rs[1] : P[k * 2 + 1];
+    if (cheb(cx, cy, tx, ty) <= 1 && clear(s, tx, ty, i, h)) { R[2] = k + d; R.length = 5; delete e.rs; return false; }
+    if (e.rs && clear(s, P[k * 2], P[k * 2 + 1], i, h)) { delete e.rs; return false; } // rangé à l'écart : il revient d'abord sur la route
+    for (const [dx, dy] of SIDE) { const x = tx + dx, y = ty + dy; if (cheb(cx, cy, x, y) <= 1 && (x !== cx || y !== cy) && clear(s, x, y, i, h, 1)) { R[2] = k + d; R.length = 5; e.rs = [x, y]; return false; } }
+    if ((R[5] = (R[5] | 0) + 1) <= RIDE.wait) return null;
+    const end = d > 0 ? roadLen(r) - 1 : 0; // rien ne s'ouvre : il coupe par le pré et reprend la route plus loin, jamais à travers ; au bout, il met pied à terre où il est
+    for (let j = 2; j <= 4 && (k + j * d - end) * d <= 0; j++) { const q2 = (k + j * d) * 2; if (clear(s, P[q2], P[q2 + 1], i, h)) { R[2] = k + j * d; R.length = 5; delete e.rs; return false; } }
+    if ((k + 4 * d - end) * d >= 0) { R[2] = end; R.length = 5; e.rs = [cx, cy]; return false; }
+    return null;
+  }
   const T = T_ID[R[4] ? e.town : R[3]], key = roadName(r)[d > 0 ? 1 : 0];
   if (!T || key === T.key) return true;
   const hop = hopToward(key, [T.key]); if (!hop) return true; // plus de chemin : il s'arrête là
-  r = hop[0]; d = hop[1]; R[0] = r; R[1] = d; R[2] = d > 0 ? 0 : roadLen(r) - 1; return false;
+  delete e.rs; r = hop[0]; d = hop[1]; R[0] = r; R[1] = d; R[2] = d > 0 ? 0 : roadLen(r) - 1; return false;
 }
 
 // Une minute des cavaliers (rattrapée comme les attelages). Retourne le nombre en chemin.
@@ -85,17 +108,18 @@ export function stepRiders(s) {
   const hour = s.minute / 60, day = hour >= RIDE.dawn && hour < RIDE.dusk;
   for (let j = L.length - 1; j >= 0; j--) {
     const i = L[j], e = s.ext[i], n = getNpc(s, i, N), f = n.bitFlags;
-    if (!e || !e.ride || !(f & FL.ALIVE) || e.follow) { if (e) { free(s, i, e); delete e.ride; delete e.cart; delete e.rw; if (e.r0) { e.home = e.r0; delete e.r0; } } L.splice(j, 1); continue; }
+    if (!e || !e.ride || !(f & FL.ALIVE) || e.follow) { if (e) { free(s, i, e); delete e.ride; delete e.cart; delete e.rw; delete e.rs; if (e.r0) { e.home = e.r0; delete e.r0; } } L.splice(j, 1); continue; }
     const h = mountOk(s, i, e), sp = h < 0 ? 1 : s.ext[h].lv >= 4 ? 3 : 2; if (h < 0 && e.mount !== undefined) free(s, i, e); // cheval tué ou volé : à pied
     const hk = stepRiders.hold ? stepRiders.hold(s, i, e, n) : 0; // hélé ou braqué par le héros : il retient sa bête (> 0), ou file au galop (< 0, de jour comme de nuit) : cart_heist.js
     if (f & (FL.ASLEEP | FL.COMBAT | FL.FLEE | FL.PRISON) || hk > 0 || (!day && !hk) || e.rw > s.day) continue; // halte, combat, ou nuit à l'auberge là-bas
-    let done = false; for (let m = 0; m < sp - Math.min(0, hk) && !done; m++) done = step(s, i, e);
+    let done = false; for (let m = 0; m < sp - Math.min(0, hk) && !done; m++) { const g = step(s, i, e, h); if (g === null) break; done = g; }
     place(s, i, e);
     if (!done) continue;
     if (e.ride[4]) { home(s, i, e); L.splice(j, 1); s.events.push({ t: 'ride_home', idx: i, tick: s.tick }); continue; }
     const t = townOf(s, e.ride[3]), pay = Math.min(RIDE.inn, n.copper); if (t) t.c += pay; // l'auberge, le picotin
     setNpc(s, i, { copper: n.copper - pay, hunger: Math.max(0, n.hunger - 100) });
     e.ride[4] = 1; e.rw = s.day + 1; const R = e.ride; R[1] = -R[1]; // demain, il reprend la même route en sens inverse
+    berth(s, i, e, h);
     s.events.push({ t: 'ride_in', idx: i, town: R[3], tick: s.tick });
   }
   return L.length;

@@ -5,11 +5,13 @@
 // face, il se range sur le bas-côté pour le croiser ; au relais, une baie prise : il se gare dans la rue, juste derrière.
 // Les détours passent par c.by (cases du cheval) et c.kb (indice où il reprend la route), comme le doublement de caravan.js.
 import { PATHS, roadLen as len, detour } from './cart_road.js';
-import { nudge, solidAt } from './collide.js';
+import { MATH_CAPS } from './data_world.js';
+import { setNpc } from './state.js';
+import { nudge, solidAt, occupantAt } from './collide.js';
 import { haltStep } from './cart_halt.js';
 
 export const CPV = 1; // version des tracés : 1 = les routes entrent dans les bourgs jusqu'au relais (cart_town.js)
-const D8 = [[1, 0], [-1, 0], [0, 1], [0, -1], [1, 1], [-1, 1], [1, -1], [-1, -1]];
+const D8 = [[1, 0], [-1, 0], [0, 1], [0, -1], [1, 1], [-1, 1], [1, -1], [-1, -1]], FL = MATH_CAPS.FLAGS, ST = 64;
 const cheb = (ax, ay, bx, by) => Math.max(Math.abs(ax - bx), Math.abs(ay - by));
 const cartOn = (s, x, y) => { const m = s.wt && s.wt.cartAt; return (m && m.get(x * 4096 + y)) || null; };
 
@@ -25,13 +27,13 @@ export function migrate(s, w) {
 function open(s, c, x, y) { const o = cartOn(s, x, y); return !solidAt(s, x, y) && (!o || (o === c && (x !== c.cx || y !== c.cy))); } // jamais à travers sa propre caisse : on en fait le tour
 
 // Chemin du cheval vers (gx, gy), au plus r cases autour de lui, sans couper un coin de mur ; cases sans le but.
-export function joinTo(s, c, gx, gy, r = 8) {
+export function joinTo(s, c, gx, gy, r = 8, held = null) {
   const W = 2 * r + 1, key = (x, y) => (x - c.x + r) * W + (y - c.y + r), from = new Map([[key(c.x, c.y), -1]]), q = [c.x, c.y];
   for (let h = 0; h < q.length && q.length < 600; h += 2) {
     const x = q[h], y = q[h + 1];
     if (x === gx && y === gy) { const out = []; for (let k = from.get(key(x, y)); k !== -1 && k !== key(c.x, c.y); k = from.get(k)) out.unshift(Math.floor(k / W) - r + c.x, (k % W) - r + c.y); return out; }
     for (const [dx, dy] of D8) {
-      const nx = x + dx, ny = y + dy, k = key(nx, ny); if (cheb(nx, ny, c.x, c.y) > r || from.has(k) || !(open(s, c, nx, ny) || (nx === gx && ny === gy))) continue;
+      const nx = x + dx, ny = y + dy, k = key(nx, ny); if (cheb(nx, ny, c.x, c.y) > r || from.has(k) || !(open(s, c, nx, ny) || (nx === gx && ny === gy)) || (held && held.has(nx * 4096 + ny))) continue;
       if (dx && dy && (solidAt(s, x + dx, y) || solidAt(s, x, y + dy))) continue;
       from.set(k, key(x, y)); q.push(nx, ny);
     }
@@ -49,16 +51,19 @@ export function uturn(s, c) {
 }
 
 // Repartir sur la route r dans le sens d : on la rejoint au plus près (dans les rues du bourg), puis demi-tour s'il le faut.
+// 'busy' : rien n'est changé, la voie est prise par un autre attelage (on réessaie plus tard, deux heures au plus).
 export function aimAt(s, c, r, d) {
   const P = PATHS[r], n = len(r), lane = len.lane[r], from = d > 0 ? 0 : n - 1, span = Math.min(n, (d > 0 ? lane[0] : lane[1]) + 3);
-  let bk = from, bd = 1e9;
-  for (let j = 0; j < span; j++) { const k = from + j * d, dd = cheb(P[k * 2], P[k * 2 + 1], c.x, c.y); if (dd < bd) { bd = dd; bk = k; } }
+  const held = (k) => { const o = cartOn(s, P[k * 2], P[k * 2 + 1]); return !!o && o !== c; }, late = (c.stuck = (c.stuck | 0) + 1) > 20; let bk = -1, bd = 1e9;
+  for (let any = 0; any <= (late ? 1 : 0) && bk < 0; any++) for (let j = 0; j < span; j++) { const k = from + j * d, dd = cheb(P[k * 2], P[k * 2 + 1], c.x, c.y); if (dd < bd && (any || !(held(k) || held(Math.max(0, Math.min(n - 1, k - d)))))) { bd = dd; bk = k; } } // au plus près, hors des cases qu'un autre attelage tient (la baie prise : on entre sur la voie juste devant lui)
+  const way = bk >= 0 && bd > 1 ? joinTo(s, c, P[bk * 2], P[bk * 2 + 1]) : [];
+  if (bk < 0 || (bd > 0 && !late && !way && rigNear(s, c))) return 'busy'; // la voie visée est prise, ou un attelage barre les rues : on patiente plutôt que de s'y poser
   c.r = r; c.d = d; c.k = bk; delete c.by; delete c.kb; delete c.pk; delete c.hs; delete c.hb; delete c.hn;
   if (bd === 0) return uturn(s, c) ? 'turn' : 'on';
-  const way = bd === 1 ? [] : joinTo(s, c, P[bk * 2], P[bk * 2 + 1]);
   if (way) { c.by = way; c.kb = bk; return 'join'; }
   return 'jump'; // rien ne mène à la voie : l'attelage y est posé (caravan.place au prochain pas)
 }
+const rigNear = (s, c) => { for (const q of (s.wt && s.wt.cartAt ? s.wt.cartAt.values() : [])) if (q !== c && q.st < 2 && cheb(q.x, q.y, c.x, c.y) <= 8) return true; return false; };
 
 // Retourner l'attelage là où il est (cul-de-sac, route barrée) : la boucle si la place le permet.
 export function turnBack(s, c) { c.d = -c.d; delete c.by; delete c.kb; return uturn(s, c); }
@@ -66,31 +71,96 @@ export function turnBack(s, c) { c.d = -c.d; delete c.by; delete c.kb; return ut
 // Dans les rues de son bourg d'arrivée ? (la baie du relais est prise : on se gare là)
 export const nearEnd = (c) => (c.d > 0 ? c.k >= len(c.r) - 1 - len.lane[c.r][1] : c.k <= len.lane[c.r][0]);
 
-// Un attelage w sur la case suivante : 'park' (relais plein, on se gare), 'wait', 'by' (on le croise ou le double par le côté),
-// 'through' (de face dans une ruelle, après une longue attente : on se faufile, comme avant).
-export function meet(s, c, w) {
-  if (c.hs) return haltStep.dodge(s, c) ? 'by' : (c.stuck = (c.stuck | 0) + 1) > 20 ? 'through' : 'wait'; // sur le sentier d'un lieu : on refait le chemin autour de lui
-  if (nearEnd(c) && len.inLane(c.r, c.k) && !(w.st === 0 && w.r === c.r && w.d === c.d)) return 'park'; // au relais, la place est prise (ou on y manœuvre) : on se gare là
-  if (w.st === 0 && w.r === c.r && w.d === c.d) return 'wait'; // on le suit : il avance
-  const way = detour(s, c, 2, (x, y) => open(s, c, x, y) && !s.blocked(x, y, c.h));
-  if (way) { c.by = way; c.kb = c.k + 3 * c.d; return 'by'; }
-  if ((c.stuck = (c.stuck | 0) + 1) > 6 && around(s, c)) return 'by';
-  return c.stuck > 14 ? 'through' : 'wait';
+// Ruelle sans bas-côté, deux attelages de face : l'un recule (le cheval pousse la caisse en arrière, case par case) jusqu'à ce qu'on
+// puisse se croiser. Cède le moins chargé (à charge égale, le dernier venu) ; s'il ne peut pas reculer, c'est à l'autre. Mémoire
+// courte dans s.wt.cartNb, datée par s.wt.cartSeq : id -> « n'a pas pu reculer », -id -> « on lui demande de reculer » (un suiveur),
+// id + 0,5 -> « il mène » (meet.live, posé par caravan.js à chaque pas où l'attelage cherche à avancer), id + 0,25 -> qui il attend.
+const nb = (s) => s.wt.cartNb || (s.wt.cartNb = new Map()), seq = (s) => s.wt.cartSeq | 0, lots = (c) => { let n = 0; for (const k in c.g) n += c.g[k]; return n; };
+const cant = (s, c) => !!c.by || seq(s) - (nb(s).get(c.id) || -99) < 15, live = (s, c) => c.st === 0 && seq(s) - (nb(s).get(c.id + 0.5) || -99) <= 1; // live : il roule et son roulier mène (vu à ce pas ou au précédent)
+function yielder(s, c, w) { const a = lots(c), b = lots(w), y = a < b || (a === b && c.id > w.id) ? c : w, o = y === c ? w : c; return cant(s, y) ? (cant(s, o) ? null : o) : y; }
+const fresh = (s, c, id) => { const m = nb(s), k = c.id + 0.25; if ((m.get(k) || 0) !== id) { m.set(k, id); c.stuck = 0; } }; // l'attente se compte par obstacle : un autre barre la case, on repart de zéro
+const wants = (w, x, y) => { const Q = PATHS[w.r], b = w.by, k = b ? w.kb : w.k + w.d; return b && b.length ? b[0] === x && b[1] === y : k >= 0 && k < len(w.r) && Q[k * 2] === x && Q[k * 2 + 1] === y; }; // la case que w vise est (x, y)
+function canBack(s, c) {
+  const P = PATHS[c.r], n = len(c.r), nk = c.k - c.d, kc = Math.max(0, Math.min(n - 1, nk - c.d)); if (c.by || nk < 0 || nk >= n || P[nk * 2] !== c.cx || P[nk * 2 + 1] !== c.cy) return false;
+  if (kc === nk) return true; // au bout de la voie : il rentre dans sa baie
+  const x = P[kc * 2], y = P[kc * 2 + 1], o = cartOn(s, x, y);
+  if (o && o !== c) { if (o.st === 0 && o.r === c.r && o.d === c.d) nb(s).set(-o.id, seq(s)); return false; } // un suiveur derrière : qu'il recule d'abord
+  if (solidAt(s, x, y)) return false;
+  const j = occupantAt(s, x, y, c.h); return j < 0 || j === c.drv || (j !== s.playerIdx && (nudge(s, x, y, c.drv >= 0 ? c.drv : c.h) || stepAside(s, c, j)));
 }
 
-// Contourner ce qui barre la case suivante (passant endormi, caisse poussée, autre attelage) : rejoindre la route 2 à 5 cases plus loin.
+// Un attelage w sur la case suivante (far : de face, une case plus loin) : 'park' (relais plein, on se gare), 'wait', 'by' (on le
+// croise ou le double par le côté), 'back' (ruelle : on recule d'une case), 'through' (dernier recours après une très longue attente).
+export function meet(s, c, w, far) {
+  if (c.hs) return haltStep.dodge(s, c) ? 'by' : (c.stuck = (c.stuck | 0) + 1) > 20 ? 'through' : 'wait'; // sur le sentier d'un lieu : on refait le chemin autour de lui
+  if (!far && nearEnd(c) && len.inLane(c.r, c.k) && !live(s, w)) return 'park'; // au relais, la place est prise par un attelage à l'arrêt : on se gare là (s'il roule vers nous, on se croise ou l'un recule)
+  if (w.st === 0 && w.r === c.r && w.d === c.d) return seq(s) - (nb(s).get(-c.id) || -99) < 3 && canBack(s, c) ? 'back' : 'wait'; // on le suit : il avance ; s'il doit reculer, on recule devant lui
+  fresh(s, c, w.id); const wb = w.by && w.by.length ? w.by : null, way = detour(s, c, 2, (x, y) => open(s, c, x, y) && !s.blocked(x, y, c.h) && !(wb && cheb(x, y, wb[0], wb[1]) <= 1)); // jamais le bas-côté que l'autre vient de prendre
+  if (way) { c.by = way; c.kb = c.k + 3 * c.d; return 'by'; }
+  const n = (c.stuck = (c.stuck | 0) + 1), P = PATHS[c.r], k1 = c.k + c.d; if (far) return 'wait'; // on lui laisse la place de venir
+  if (n > 6 && around(s, c)) return 'by';
+  if (live(s, w) && ((w.x === P[k1 * 2] && w.y === P[k1 * 2 + 1]) || wants(w, c.x, c.y))) { // nez à nez (ou il lui faut notre case), sans place : le moins chargé recule ; si aucun ne le peut, après une demi-heure ils se faufilent
+    const y = yielder(s, c, w); if (y === c) { if (canBack(s, c)) return 'back'; nb(s).set(c.id, seq(s)); }
+    return y === null && n > 30 ? 'through' : 'wait';
+  }
+  return n > 180 ? 'through' : 'wait'; // arrêté (garé, à la halte, roulier endormi) ou en travers : il repartira
+}
+meet.live = (s, c) => { nb(s).set(c.id + 0.5, seq(s)); };
+// L'attelage de face dont le cheval est deux cases plus loin, si c'est à nous de céder : on s'arrête avant d'être nez à nez.
+meet.ahead = (s, c) => {
+  const P = PATHS[c.r], k = c.k + 2 * c.d; if (k < 0 || k >= len(c.r) || c.stuck > 8) return null;
+  const w = cartOn(s, P[k * 2], P[k * 2 + 1]); return w && w !== c && w.st === 0 && w.x === P[k * 2] && w.y === P[k * 2 + 1] && !(w.r === c.r && w.d === c.d) && yielder(s, c, w) === c ? w : null;
+};
+
+// Contourner ce qui barre la case suivante (dormeur, caisse poussée, autre attelage) : rejoindre la route 2 à 5 cases plus loin,
+// par des cases où il n'y a ni attelage ni personne (un chemin à travers un cheval attelé ne se libère jamais).
 export function around(s, c) {
-  const P = PATHS[c.r];
+  const P = PATHS[c.r], held = new Set(), dv = s.dv;
+  for (let j = 0, b = 0; j < s.npcCount; j++, b += ST) { // ceux qui ne s'écarteront pas : dormeur, bête attelée, combattant, le héros (un passant éveillé fera un pas de côté)
+    const x = dv.getInt16(b + 4, true), y = dv.getInt16(b + 6, true), f = dv.getUint32(b + 32, true); if (j === c.h || j === c.drv || cheb(x, y, c.x, c.y) > 7 || !(f & FL.ALIVE)) continue;
+    if (f & (FL.ASLEEP | FL.COMBAT | FL.HOSTILE | FL.PLAYER) || (s.ext[j] && s.ext[j].cart > 0)) held.add(x * 4096 + y);
+  }
   for (let j = 2; j <= 5; j++) {
-    const k = c.k + j * c.d; if (k < 0 || k >= len(c.r) || !open(s, c, P[k * 2], P[k * 2 + 1])) continue;
-    const way = joinTo(s, c, P[k * 2], P[k * 2 + 1], 6); if (way && way.length <= 2 * (j + 3)) { c.by = way; c.kb = k; c.stuck = 0; return true; }
+    const k = c.k + j * c.d; if (k < 0 || k >= len(c.r) || !open(s, c, P[k * 2], P[k * 2 + 1]) || held.has(P[k * 2] * 4096 + P[k * 2 + 1])) continue;
+    const way = joinTo(s, c, P[k * 2], P[k * 2 + 1], 6, held); if (way && way.length <= 2 * (j + 3)) { c.by = way; c.kb = k; return true; }
   }
   return false;
 }
 
-// Un être sur la case suivante : il s'écarte (comme devant le héros), sinon on patiente, puis on le contourne. Jamais à travers.
-export function giveWay(s, c, nx, ny, stall) {
-  if (nudge(s, nx, ny, c.h)) return true;
-  if ((c.stuck = (c.stuck | 0) + 1) >= stall && !c.hs && around(s, c)) return false; // hors de la route (lieu) : on attend qu'il s'écarte
+// L'être j barre la voie et n'a pas la place d'un pas de côté (ruelle entre deux murs, foule du marché) : il file jusqu'à la première
+// case libre hors de la voie, à quatre pas au plus, en se glissant entre les gens ; jamais à travers un mur ni un attelage.
+export function stepAside(s, c, j) {
+  const P = PATHS[c.r], lane = new Set(c.by ? c.by.map((v, i, a) => (i & 1 ? -1 : v * 4096 + a[i + 1])) : []), dv = s.dv, x0 = dv.getInt16(j * ST + 4, true), y0 = dv.getInt16(j * ST + 6, true);
+  for (let i = -4; i <= 4; i++) { const k = (c.by ? c.kb - c.d : c.k) + i * c.d; if (k >= 0 && k < len(c.r)) lane.add(P[k * 2] * 4096 + P[k * 2 + 1]); }
+  const e = s.ext[j] || {}, m = e.ride ? e.mount : e.rider, pair = m >= 0 && dv.getInt16(m * ST + 4, true) === x0 && dv.getInt16(m * ST + 6, true) === y0 ? m : -1; // cavalier et monture se rangent ensemble
+  const seen = new Set([x0 * 4096 + y0]), q = [x0, y0, 0];
+  for (let h = 0; h < q.length; h += 3) {
+    const x = q[h], y = q[h + 1], d = q[h + 2];
+    if (d && !lane.has(x * 4096 + y) && occupantAt(s, x, y, j) < 0) {
+      for (const i of pair >= 0 ? [j, pair] : [j]) { setNpc(s, i, { gridX: x, gridY: y }); if (s.rt && s.rt[i]) s.rt[i].path = null; const ei = s.ext[i]; if (ei && ei.ride) ei.rs = [x, y]; else if (ei && ei.rider >= 0) ei.home = [x, y]; } // riders.js : le cavalier repart de là
+      s.events.push({ t: 'nudge', idx: j, by: c.h, how: 'aside', tick: s.tick }); return true;
+    }
+    if (d < 4) for (const [dx, dy] of D8) {
+      const nx = x + dx, ny = y + dy, k = nx * 4096 + ny; if (seen.has(k) || cartOn(s, nx, ny) || solidAt(s, nx, ny) || (dx && dy && (solidAt(s, x + dx, y) || solidAt(s, x, y + dy)))) continue;
+      seen.add(k); q.push(nx, ny, d + 1);
+    }
+  }
   return false;
+}
+
+// Un être sur la case suivante : il s'écarte (comme devant le héros) ; coincé, il file se ranger plus loin ; un dormeur, on patiente
+// puis on le contourne, ou le roulier le tire sur le bas-côté ; en dernier recours, après une demi-heure, l'attelage se faufile.
+// Le héros, lui, on l'attend : jamais à travers. w : l'attelage qui tient la case (détour barré).
+export function giveWay(s, c, nx, ny, stall, w) {
+  if (w) { // un attelage sur notre détour : on cherche un autre passage, on attend qu'il reparte
+    fresh(s, c, w.id); const P = PATHS[c.r], k = c.by && !c.by.length ? c.kb - c.d : -1, n = (c.stuck = (c.stuck | 0) + 1);
+    if (k >= 0 && k < len(c.r) && P[k * 2] === c.x && P[k * 2 + 1] === c.y) { c.k = k; delete c.by; delete c.kb; return false; } // détour fini sur la chaussée : on y est, la rencontre se règle comme sur la route (meet : croiser, reculer)
+    if (n % stall === 0 && !c.hs) around(s, c); return n > (live(s, w) ? 30 : 180);
+  }
+  if (nudge(s, nx, ny, c.h)) return true;
+  fresh(s, c, 0); const n = (c.stuck = (c.stuck | 0) + 1), o = occupantAt(s, nx, ny, c.h), f = o >= 0 ? s.dv.getUint32(o * ST + 32, true) : 0, e = (o >= 0 && s.ext[o]) || {};
+  if (o >= 0 && o === s.playerIdx) return false;
+  if (o >= 0 && n >= (f & FL.ASLEEP ? 12 : 2) && !(f & (FL.COMBAT | FL.HOSTILE)) && !(e.cart > 0) && stepAside(s, c, o)) return true;
+  if (n >= stall && n % stall === 0 && !c.hs) around(s, c); // hors de la route (lieu) : on attend qu'il s'écarte
+  return n > 30;
 }
