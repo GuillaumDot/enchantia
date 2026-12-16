@@ -5187,10 +5187,11 @@ await test('Équipement porté : chaque arme a sa place (fourreau de cuir, dos f
   const kid = spawn(s, { gridX: 14, gridY: 10, faction: 1, ageLife: 1 }); X(kid, { gear: { weapon: 'sword_iron' } });
   assert(C.carryOf(s, mer, {}).bag === 3 && C.carryOf(s, mer, {}).at === 'small' && C.carryOf(s, far, {}).bag === 4 && C.carryOf(s, kid, {}).kid && !C.carryOf(s, kid, {}).wk, 'balle du marchand, hotte du paysan, l\'enfant ne porte pas d\'arme');
   // catalogue du fil Variété (LINK armOf) avant le repli
-  assert(!C.armInfo('warhammer_iron'), 'arme inconnue du repli');
+  await CL.loadCarryLinks(); const realArm = CL.CLINKS.armOf; assert(realArm && C.armInfo('warhammer_iron'), 'catalogue d\'arms.js branché (PR 109 fusionnée)');
+  CL.linkCarry('arms', null); assert(!C.armInfo('warhammer_iron'), 'arme inconnue du repli');
   CL.linkCarry('arms', { armOf: (k) => (/^warhammer/.test(k) ? { base: 'warhammer', two: true, len: 1.2, carry: 'back', sheath: 0 } : null) });
   assert(C.armInfo('warhammer_iron').at === 'back' && C.armInfo('sword_iron').at === 'hip', 'LINK armOf lu, repli pour le reste');
-  CL.linkCarry('arms', null); assert(!C.armInfo('warhammer_iron') && !CL.CLINKS.armOf, 'LINK débranché');
+  CL.linkCarry('arms', null); assert(!C.armInfo('warhammer_iron') && !CL.CLINKS.armOf, 'LINK débranché'); CL.linkCarry('arms', { armOf: realArm }); // rebranché pour la suite
 });
 await test('Équipement porté : dégainer et rengainer (héros = habitant) ; combat, recrue, garde de faction, brigand qui va frapper, lame tirée en réponse', async () => {
   const W = M.wield, s = createWorldState(7); s.minute = 720; s.tick = 100;

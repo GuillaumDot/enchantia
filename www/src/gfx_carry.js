@@ -23,7 +23,7 @@ export const GESTURE = Object.freeze({ hip: ['draw', 'sheathe'], small: ['draw_b
 const SWAP = [0.32, 0.45], BAGK = ['', 'satchel', 'pack', 'big', 'basket'], BAGD = [0, 0, 0.2, 0.34, 0.4], BAGW = [0, 0, 0.17, 0.24, 0.2], BAGY = [0, 0, -0.08, -0.02, -0.1];
 const SLOTS = [[-0.15, 0.05, -0.13], [0.15, 0.05, -0.13], [-0.21, 0.05, 0.02], [-0.1, 0.05, 0.15], [0.11, 0.05, 0.14]]; // passants de ceinture (repère des hanches)
 let ARMS = null, armsTried = false; // LINK gfx_arms.armMesh (fil Variété), chargé une fois s'il existe
-// Fil armes (rmtoxw), à la fusion : poser dress_fx.redressMesh.carry = carryLook (un look rhabillé repasse par ici).
+// dress_fx.redressMesh.carry = carryLook est posé par render3d.js (un look rhabillé repasse par ici).
 
 const metOf = (k) => { const w = WEAPON_MATRIX[k] || ARMOR_MATRIX[k], m = (w && w.mat) || String(k || '').split('_').pop(); return { met: METAL[m] || METAL.iron, wood: m === 'wood' }; };
 
