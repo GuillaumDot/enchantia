@@ -1,6 +1,7 @@
 // www/src/world_fx.js — Le monde vivant annoncé au joueur (côté interface) : une ligne quand la rivière gèle ou cède, quand l'hiver
 // approche, quand un bourg manque de pain, quand une maison brûle ou qu'un attelage reste en travers de la route ; les sons qui vont
 // avec (tocsin, cloche de l'aube, sabots, seau) ; et l'Almanach du Livre (saison, froid, vent, rivières, routes, bourse, marchés notés).
+import { causesOf } from './causes.js';
 import { getNpc } from './state.js';
 import { SETTLEMENTS } from './settlement.js';
 import { playAt, playUi } from './audio.js';
@@ -8,6 +9,8 @@ import { lifeToast } from './life_fx.js';
 import { worldBrief } from './world_tick.js';
 import { GOOD_FR, GOODS } from './economy.js';
 import { purseOf, coinText, COIN } from './money.js';
+import { feedGhostFx } from './ghost_fx.js';
+import { feedCartFx } from './cart_fx.js';
 
 const N = {}, TOWN = Object.fromEntries(SETTLEMENTS.map((t) => [t.id, t])), nm = (id) => (TOWN[id] ? TOWN[id].name : 'au bourg'), HEAR = 60;
 const CAUSE = { drought: 'La sécheresse a grillé', blight: 'La rouille a gâté', locusts: 'Les criquets ont rasé', hailstorm: 'La grêle a haché', frost: 'Le gel a tué' };
@@ -30,7 +33,7 @@ export function worldToast(e, near = true, mine = false) {
     case 'cart_wreck': return near ? 'Un cheval de trait gît sur la route : sa charrette barre le passage.' : '';
     case 'cart_push': return !near ? '' : e.sunk ? 'L\'épave bascule dans la rivière : le pont est libre.' : 'L\'épave est poussée sur le bas-côté : la route est libre.';
     case 'cart_rot': return near ? 'L\'épave n\'est plus qu\'un tas de bois pourri.' : '';
-    case 'cart_new': return near ? `Un nouvel attelage quitte ${nm(e.town)}.` : '';
+    case 'cart_new': return near ? `Un nouvel attelage quitte ${nm(e.town)}${e.rim ? ', roues cerclées de fer' : e.rim === 0 ? ', roues tout bois' : ''}.` : '';
     case 'blaze': return near ? `Au feu ! Une maison brûle à ${nm(e.town)} !` : '';
     case 'blaze_out': return !near ? '' : e.saved ? (e.chain ? `La chaîne de seaux a tenu : la maison est sauvée${e.helped ? ', et l\'on sait que tu en étais' : ''}.` : 'Le feu s\'éteint de lui-même. Il s\'en est fallu de peu.') : `La maison n'est plus que cendres${e.chain ? ' malgré les seaux' : ' : personne n\'a bougé'}.`;
     case 'wildfire': return 'De la fumée au vent : l\'herbe sèche a pris feu.';
@@ -46,7 +49,7 @@ const SND = { ice: ['syn_rumble', 0.5], ice_break: ['syn_splash', 1], ice_creak:
 // Événements du cœur drainés par main.onEvents. Retourne le nombre d'annonces faites.
 export function feedWorldFx(app, ev) {
   const s = app.state; let k = 0; if (s.playerIdx < 0) return 0;
-  const p = getNpc(s, s.playerIdx, N), F = app.worldFx || (app.worldFx = { creak: 0, jingle: 0 });
+  const p = getNpc(s, s.playerIdx, N), F = app.worldFx || (app.worldFx = { creak: 0, jingle: 0 }); k += feedGhostFx(app, ev); // les morts qui ne reposent pas (ghost_fx.js)
   for (const e of ev) {
     const T = e.town !== undefined ? TOWN[e.town] : null, x = e.x !== undefined ? e.x : T ? T.x : p.gridX, y = e.y !== undefined ? e.y : T ? T.y : p.gridY;
     const near = Math.abs(x - p.gridX) < HEAR && Math.abs(y - p.gridY) < HEAR, mine = e.idx === s.playerIdx;
@@ -54,6 +57,7 @@ export function feedWorldFx(app, ev) {
     if (e.t === 'ice_creak') { if (s.tick - F.creak < 80) continue; F.creak = s.tick; }
     const snd = SND[e.t]; if (snd && near && (e.t !== 'decay' || e.stage === 3)) { if (e.x === undefined && !T) playUi(snd[0], snd[1]); else playAt(snd[0], x * 2, 1, y * 2, snd[1]); }
     const txt = worldToast(e, near, mine); if (txt && lifeToast(app, txt)) k++;
+    k += feedCartFx(app, e, near); // rouliers : enlisement, entraide, relève, braquage, chargement ouvert
     if (e.t === 'blaze' || e.t === 'blaze_out' || e.t === 'decay' || e.t === 'cart_wreck' || e.t === 'cart_rot') app.ctx.needsResync = app.ctx.needsResync || false;
   }
   const j = s.wt && s.wt.jingle ? 1 : 0;
@@ -77,6 +81,8 @@ export function renderAlmanac(el, s) {
   const ids = Object.keys(mk).sort((a, c) => mk[c][0] - mk[a][0]);
   if (!ids.length) h('p', '', box2, 'Passe dans un bourg : tu noteras ses prix ici. Acheter où l\'on a trop, vendre où l\'on manque.');
   for (const id of ids) { const r = mk[id]; h('span', r[0] === s.day ? 'chip on' : 'chip', box2, `${nm(+id)} (j. ${r[0]}) : ` + r.slice(1).map((v, i) => `${GOOD_FR[GOODS.indexOf(MK[i])]} ${v} c`).join(', ')); }
+  const news = causesOf(s).filter((c) => c.harm > 0).slice(0, 4); // ce qui fait parler : meutes, monstres, bandes qui frappent pour de vrai (causes.js)
+  if (news.length) { const box3 = h('div', 'guide', el); h('h4', '', box3, 'Ce qu\'on raconte'); for (const c of news) h('p', '', box3, c.line); }
   return el;
 }
 const MK = ['bread', 'grain', 'meat', 'wood', 'iron']; // ordre des prix notés (world_tick.note)

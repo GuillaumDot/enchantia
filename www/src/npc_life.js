@@ -1,5 +1,6 @@
 // www/src/npc_life.js — PNJ vivants côté rendu : activité de routine -> clip (forge, champs, assis au feu, sommeil, lanterne de garde),
 // regard (tête + cou) et corps qui se tournent vers le joueur, rotation lissée, barks au passage, bavardages au coin du feu.
+// Regard et corps suivent body_lang.js : temps de réaction, regard vif qui se pose puis tient, buste qui suit, hochements, sursaut d'un témoin.
 import * as THREE from '../vendor/three.module.min.js';
 import { MATH_CAPS } from './data_world.js';
 import { getNpc, hash2D } from './state.js';
@@ -10,6 +11,9 @@ import { moodOf } from './needs.js';
 import { opinionOf, toneOf, bondOf, greetGift } from './npc_bonds.js'; import { toneFor } from './repute.js';
 import { applyLifeAnim, openFacing } from './life_anim.js';
 import { richClip } from './gesture.js'; import { stepAnimLive } from './anim_live.js';
+import { barkOf, chatOf } from './npc_news.js'; // ce qui se dit vient de l'état : blessures vues, deuils, menaces, disette
+import { hear, takeSaid, MEET } from './npc_meet.js'; // qui vient parler au héros, et ce que le héros entend
+import { GAZE, gazeStep, torsoOf, aversion } from './body_lang.js';
 
 const FL = MATH_CAPS.FLAGS, N = {}, CM = MATH_CAPS.CELL_M;
 const WORK = { smith: 'forge_hammer', farmer: 'work_homemaker', guard: 'guard', merchant: 'talk', beggar: 'sit_ground', priest: 'talk', hunter: 'crouch' };
@@ -31,40 +35,60 @@ export function activityClip(a, i, night) {
   }
 }
 
-function turnBone(L, key, name, ang) { // rotation Y ajoutée après le mixer, annulée si le mixer n'a pas réécrit l'os
+function turnBone(L, key, name, ang, pit) { // lacet (Y) puis tangage (X, + = tête qui s'incline) ajoutés après le mixer, annulés si le mixer n'a pas réécrit l'os
   const b = L[key + 'B'] || (L[key + 'B'] = L.root.getObjectByName(name)); if (!b) return;
-  const st = L[key] || (L[key] = { q: new THREE.Quaternion(), a: 0, ok: false });
-  if (st.ok && b.quaternion.equals(st.q)) b.rotateY(-st.a);
-  b.rotateY(ang); st.q.copy(b.quaternion); st.a = ang; st.ok = true;
+  const st = L[key] || (L[key] = { q: new THREE.Quaternion(), a: 0, p: 0, ok: false });
+  if (st.ok && b.quaternion.equals(st.q)) { b.rotateX(-st.p); b.rotateY(-st.a); }
+  b.rotateY(ang); b.rotateX(pit); st.q.copy(b.quaternion); st.a = ang; st.p = pit; st.ok = true;
 }
 
-function glance(u) { // cible de regard par paliers (2-5 s), propre à chacun, avec retours face
+function glance(u, o) { // cible de regard par paliers (2-5 s), propre à chacun, avec retours face ; o.k = numéro du palier
   const t = (u.t || 0) + (u.entityId | 0) * 3.7, k = Math.floor(t / 3.2), h = Math.imul(k * 2654435761 + (u.entityId | 0), 2246822519) >>> 0;
-  return (h % 5 < 2) ? 0 : ((h >>> 8) % 1000 / 1000 - 0.5) * 1.5;
+  o.k = k; return (h % 5 < 2) ? 0 : ((h >>> 8) % 1000 / 1000 - 0.5) * 1.5;
+}
+const GK = { k: 0 }, seedOf = (u) => ((u.entityId | 0) * 0.6180339887) % 1;
+
+function flinch(mesh, u, nt) { // sursaut d'un témoin, du côté d'où vient le bruit
+  const R = u.rig, d = wrap(Math.atan2(nt.x - mesh.position.x, nt.z - mesh.position.z) - mesh.rotation.y), a = Math.abs(d);
+  const c = a < 0.8 ? 'flinch_front' : a > 2.3 ? 'flinch_back' : 'flinch_side';
+  if (R && R.flow && R.has(c) && !(u.spd > 0.4)) R.play(mesh, c, d);
 }
 
-// Après l'animation (anim3d tickAnim) : corps lissé vers sa cible, tête + cou vers le joueur.
+// Après l'animation (anim3d tickAnim) : corps lissé vers sa cible, regard (body_lang.gazeStep), buste, hochement.
 function npcPost(dt, mesh) {
-  const u = mesh.userData;
-  if (u.mv && u.faction !== 0 && u.faceT !== undefined && u.spd < 0.25) u.mv.yaw = u.faceT; // à l'arrêt : se tourne (rotation lissée par loco.js)
+  const u = mesh.userData, nt = u.ntc;
+  if (nt) { nt.t += dt; if (nt.t >= nt.life) u.ntc = null; else if (nt.t >= 0 && nt.fl) { nt.fl = false; flinch(mesh, u, nt); } } // un témoin perçoit (body_fx.feedBodyFx)
+  const see = nt && nt.t >= 0 && u.ntc ? nt : null;
+  if (u.mv && u.faction !== 0 && u.spd < 0.25) { // à l'arrêt : se tourne (rotation lissée par loco.js) ; vers ce qui est grave, d'abord
+    if (see && see.face) u.mv.yaw = Math.atan2(see.x - mesh.position.x, see.z - mesh.position.z); else if (u.faceT !== undefined) u.mv.yaw = u.faceT;
+  }
   if (!u.look || u.beast) return;
-  let want = 0;
-  if (u.gaze) {
-    const a = wrap(Math.atan2(u.gaze.x - mesh.position.x, u.gaze.z - mesh.position.z) - mesh.rotation.y);
-    want = Math.abs(a) < 2 ? Math.max(-1.1, Math.min(1.1, a)) : 0;
-  } else if ((u.spd || 0) < 0.25) want = glance(u); // personne à regarder : coups d'œil autour de soi, jamais figé
-  else want = Math.max(-0.4, Math.min(0.4, (u.mv ? wrap(u.mv.yaw - mesh.rotation.y) : 0) * 0.8)); // en marche : la tête devance le virage
-  u.gz = (u.gz || 0) + (want - (u.gz || 0)) * Math.min(1, dt * (u.gaze ? 4 : 2.5));
-  if (u.rig) { const L = u.rig.lods[u.rig.cur]; if (L) { turnBone(L, 'gN', 'Neck', u.gz * 0.4); turnBone(L, 'gH', 'Head', u.gz * 0.6); } }
-  else { const h = u.headM || (u.headM = mesh.getObjectByName('Mesh_Head')); if (h) h.rotation.y = u.gz; }
+  const tg = see || u.gaze, sd = seedOf(u);
+  let want = 0, src = 0;
+  if (tg) {
+    const a = wrap(Math.atan2(tg.x - mesh.position.x, tg.z - mesh.position.z) - mesh.rotation.y);
+    want = Math.abs(a) < 2 || tg === see ? Math.max(-1.1, Math.min(1.1, a)) : 0; src = tg === see ? 2 : 1; // un bruit dans son dos : il tourne la tête autant qu'il peut
+    if (u.spk && !see) want += aversion(u.t || 0, sd); // il parle : ses yeux se détournent un instant pour chercher ses mots
+  } else if ((u.spd || 0) < 0.25) { want = glance(u, GK); src = 10 + GK.k; } // personne à regarder : coups d'œil autour de soi, jamais figé
+  else { want = Math.max(-0.4, Math.min(0.4, (u.mv ? wrap(u.mv.yaw - mesh.rotation.y) : 0) * 0.8)); src = 3; } // en marche : la tête devance le virage
+  const gz = u.gz = gazeStep(u.gst || (u.gst = {}), want, src, dt, sd), c = torsoOf(gz);
+  u.gzC = (u.gzC || 0) + (c - (u.gzC || 0)) * Math.min(1, dt * 4); // le buste suit, plus lentement (human_pose.js)
+  if (u.nodK) { u.ndV = (u.ndV || 0) + u.nodK * GAZE.NOD * 16; u.nodK = 0; } // hochement : une impulsion qui retombe (ressort critique)
+  if (u.nd || u.ndV) { const x0 = u.nd || 0, e = Math.exp(-11 * dt), c2 = (u.ndV || 0) + 11 * x0; u.nd = (x0 + c2 * dt) * e; u.ndV = (c2 - 11 * (x0 + c2 * dt)) * e; if (Math.abs(u.nd) + Math.abs(u.ndV) < 1e-4) u.nd = u.ndV = 0; }
+  const hy = gz - u.gzC, nd = u.nd || 0;
+  if (u.rig) { const L = u.rig.lods[u.rig.cur]; if (L) { turnBone(L, 'gN', 'Neck', hy * 0.4, nd * 0.35); turnBone(L, 'gH', 'Head', hy * 0.6, nd * 0.65); } }
+  else { const h = u.headM || (u.headM = mesh.getObjectByName('Mesh_Head')); if (h) { h.rotation.y = gz; h.rotation.x = nd; } }
 }
 ANIM_HOOKS.npcPost = npcPost;
 
 function bark(ctx, L, s, i, n, u, mesh, a, hostile) {
+  if (n.bitFlags & FL.GHOST) return; // un mort ne salue pas (ghost_fx dit ce qu'il y a à dire)
   const h = hash2D(i, (s.tick / 7) | 0, s.seed) >>> 0;
   const gift = !hostile && (!a || a.act !== 'sleep') ? greetGift(s, i) : null; // un habitant reconnaissant glisse de quoi manger (1 / jour)
   if (gift && ctx.onGift) ctx.onGift(gift);
-  const text = gift ? pickBark.alarm('gift', h) : pickBark({ role: u.role, act: a ? a.act : '', hour: s.minute / 60, weather: s.weather | 0, hostile, h, mood: moodOf(n), tone: toneFor(s, i, toneOf(opinionOf(s, i))) });
+  const c = { act: n.bitFlags & FL.ASLEEP ? 'sleep' : a ? a.act : '', hostile, h }, said = gift ? '' : barkOf(s, i, c); // un fait vrai d'abord ; les salutations d'usage sinon
+  if (c.fact) hear(s, i, c.fact, 'bark'); // une nouvelle dite au passage : le héros l'a entendue
+  const text = gift ? pickBark.alarm('gift', h) : said || pickBark({ role: u.role, act: c.act, hour: s.minute / 60, weather: s.weather | 0, hostile, h, mood: moodOf(n), tone: toneFor(s, i, toneOf(opinionOf(s, i))) });
   showBark(L.b, mesh, text, hostile);
   if (!a || a.act !== 'sleep') u.talkT = 2.4;
   L.gap = 2.5;
@@ -79,8 +103,9 @@ function chatter(ctx, L, s, px, pz) { // deux PNJ assis/debout au même feu éch
   for (let k = 0; k < c.length; k++) for (let j = k + 1; j < c.length; j++) {
     const A = c[k].mesh.position, B = c[j].mesh.position;
     if ((A.x - B.x) ** 2 + (A.z - B.z) ** 2 > 50) continue;
-    const pair = pickBark.chat(hash2D(c[k].i, s.day * 31 + (s.tick >> 6), s.seed), bondOf(s, c[k].i, c[j].i));
+    const hc = hash2D(c[k].i, s.day * 31 + (s.tick >> 6), s.seed), pair = ((hc >>> 5) & 1 && chatOf(s, c[k].i, c[j].i, hc)) || pickBark.chat(hc, bondOf(s, c[k].i, c[j].i)); // une fois sur deux ce qu'ils partagent vraiment
     showBark(L.b, c[k].mesh, pair[0]); c[k].mesh.userData.talkT = 2.4;
+    if (pair[2] && Math.min(c[k].d2, c[j].d2) < (MEET.ear * CM) ** 2) hear(s, c[k].i, pair[2], 'overheard'); // assez près pour entendre
     L.pend = { t: 2.6, mesh: c[j].mesh, text: pair[1] };
     return;
   }
@@ -123,6 +148,7 @@ export function updateNpcLife(ctx, s, p, dt) {
       u.faceT = u.fwT;
     } else if (u.spd > 0.4) u.fwK = -1;
     if (alive && s.th && s.th[i] && s.th[i].st) u.faceT = Math.atan2(dx, dz); // menace annoncée (threat.js) : elle fixe le joueur
+    if (u.tkT > 0) { u.tkT -= dt; u.faceT = Math.atan2(dx, dz); } // en dialogue avec le héros (body_fx.stepTalkBody) : il lui fait face, même au travail
     const near = d2 < BARK_M * BARK_M && alive && !fight && !u.beast;
     if (near && !u.near && L.gap <= 0 && !(u.barkAt > ctx.time - 25)) { u.barkAt = ctx.time; bark(ctx, L, s, i, n, u, mesh, a, !!(n.bitFlags & FL.HOSTILE)); }
     u.near = near;
@@ -130,5 +156,6 @@ export function updateNpcLife(ctx, s, p, dt) {
   const K = HUMANS[ctx.tier | 0] ?? 14; // iPhone : au-delà des K plus proches (place du bourg à la veillée), les humains ne sont pas dessinés
   if (L.hum.length > K) { L.hum.sort(byD2); for (let j = K; j < L.hum.length; j++) L.hum[j].hide = true; }
   if (!s.combat) chatter(ctx, L, s, px, pz);
+  for (const q of takeSaid(s)) { const m = ctx.entityMeshes.get(s.dv.getUint32(q.i * 64, true)); if (m && m.visible && q.text) { showBark(L.b, m, q.text); m.userData.talkT = 2.4; } } // celui qui est venu parler (npc_meet.js)
   stepBarks(L.b, dt); stepAnimLive(ctx, s, p, dt); // saluts, gestes d'attente, garde de combat, gestes du héros en attente
 }

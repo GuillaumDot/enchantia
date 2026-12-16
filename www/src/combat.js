@@ -1,8 +1,8 @@
 // www/src/combat.js — Combat tactique headless : bulle 15/22 m, 10 PA + banking, MATH_CAPS, gore borné.
 import { MATH_CAPS, CLASSES } from './data_world.js';
 import { WEAPON_MATRIX, ARMOR_MATRIX, PERKS, SYNERGIES, BEAST_TRAITS } from './data_gear.js';
-import { getNpc, setNpc } from './state.js'; import { masteryMods, duelMods } from './mastery.js';
-import { getCell, setCell } from './grid.js'; import { armOf, wound, fall, severLimb, splint, bodyTurn } from './combat_body.js'; import { leave, arrive, face, parry, turnStart } from './combat_react.js'; import { stain, coverHit } from './combat_chem.js'; import { evacuateChildrenToSafety } from './family.js'; import { guardHit } from './combat_guard.js'; import { foes, muster, noteAttack, stillFighting } from './relations.js'; import { isEnvAct, envPreview, envExec, envMods, reach, moveCost, turnEnv } from './combat_env.js';
+import { getNpc, setNpc } from './state.js'; import { ghostHit } from './ghosts.js'; import { masteryMods, duelMods } from './mastery.js';
+import { getCell, setCell } from './grid.js'; import { armOf, wound, fall, severLimb, splint, bodyTurn } from './combat_body.js'; import { leave, arrive, face, parry, turnStart } from './combat_react.js'; import { stain, coverHit } from './combat_chem.js'; import { evacuateChildrenToSafety } from './family.js'; import { guardHit } from './combat_guard.js'; import { foes, muster, noteAttack, stillFighting } from './relations.js'; import { isEnvAct, envPreview, envExec, envMods, reach, moveCost, turnEnv } from './combat_env.js'; import { preCombat, seize, turnSurprise } from './initiative.js';
 
 const C = MATH_CAPS, FL = C.FLAGS, A = {}, B = {};
 const clamp = (lo, hi, v) => (v < lo ? lo : v > hi ? hi : v);
@@ -30,9 +30,9 @@ export function enterCombat(s, centerIdx) {
     n: 0, turn: 0, round: 1, cx: c.gridX, cy: c.gridY, undo: null, log: [], over: false };
   s.uses.clear();
   const m = muster(s, c.gridX, c.gridY, R, C.BUBBLE_SLOTS); // qui se bat, qui fuit : relations.js (camps, tempérament des bêtes, garde)
-  for (const i of m.flee) setNpc(s, i, { bitFlags: flags(s, i) | FL.FLEE });
+  for (const i of m.flee) setNpc(s, i, { bitFlags: flags(s, i) | FL.FLEE }); const pre = preCombat(s, m.inn); // dormeurs et pris au dépourvu, lus avant que la bulle ne réveille tout le monde
   for (const i of m.inn) { cb.slots[cb.n] = i; cb.ap[cb.n] = C.AP_TURN; cb.n++; setNpc(s, i, { bitFlags: (flags(s, i) | FL.COMBAT) & ~(FL.ASLEEP | FL.FLEE) }); }
-  s.combat = cb; s.events.push({ t: 'combat_start', n: cb.n, tick: s.tick }); evacuateChildrenToSafety(s, cb.cx, cb.cy, Math.ceil(R)); // protection absolue : les enfants de la bulle sont mis à l'abri
+  seize(s, cb, pre); s.combat = cb; s.events.push({ t: 'combat_start', n: cb.n, tick: s.tick }); evacuateChildrenToSafety(s, cb.cx, cb.cy, Math.ceil(R)); // le plus vif d'abord (initiative.js) ; protection absolue : les enfants de la bulle sont mis à l'abri
   return cb;
 }
 
@@ -97,12 +97,12 @@ export function execAction(s, actorIdx, act) {
   setNpc(s, actorIdx, { actionAnim: 2, targetId: t + 1 }); if (cb) s.memory.set(t, s.tick + C.COMBAT_MEMORY_S); noteAttack(s, actorIdx, t); face(s, actorIdx, t);
   if (!hit) { s.events.push({ t: 'miss', a: actorIdx, d: t, react: act.react, tick: s.tick }); coverHit(s, actorIdx, t); return { ok: true, hit: false }; }
   const m = getMasteryModifiers(s, actorIdx, ext(s, actorIdx).gear.weapon), crit = s.rng() < 0.05 + m.crit;
-  const dmg = parry(s, actorIdx, t, guardHit(s, actorIdx, t, Math.max(1, Math.floor((pv.min + s.rng() * (pv.max - pv.min + 1)) * (crit ? 1.5 : 1))), act.part | 0, crit)); // bouclier / casque, puis parade en réaction
+  const dmg = ghostHit(s, actorIdx, t, parry(s, actorIdx, t, guardHit(s, actorIdx, t, Math.max(1, Math.floor((pv.min + s.rng() * (pv.max - pv.min + 1)) * (crit ? 1.5 : 1))), act.part | 0, crit))); // bouclier / casque, parade en réaction, puis fantôme : seuls l'argent et le feu mordent (ghosts.js)
   const d = getNpc(s, t, B), hp = Math.max(0, d.hp - dmg);
   setNpc(s, t, { hp, actionAnim: 3 }); juice(s, crit);
   s.events.push({ t: 'hit', a: actorIdx, d: t, dmg, crit, part: act.part | 0, react: act.react, tick: s.tick });
   const lethal = hp === 0;
-  wound(s, actorIdx, t, act.part | 0, dmg, crit, lethal); if (lethal) kill(s, t, actorIdx, dmg); // os brisé, membre tranché, entaille, tête ; puis à terre ou mort (combat_body.js)
+  if (!(flags(s, t) & FL.GHOST)) wound(s, actorIdx, t, act.part | 0, dmg, crit, lethal); if (lethal) kill(s, t, actorIdx, dmg); // os brisé, membre tranché, entaille, tête ; puis à terre ou mort (combat_body.js)
   return { ok: true, hit: true, dmg, crit, lethal };
 }
 
@@ -173,7 +173,7 @@ export function endTurn(s) {
   }
   let guard = 0;
   do { cb.turn = (cb.turn + 1) % cb.n; if (cb.turn === 0) cb.round++; } while (!(flags(s, cb.slots[cb.turn]) & FL.ALIVE) && ++guard < 32);
-  cb.ap[cb.turn] = Math.min(C.AP_TURN + C.AP_BANK_PERK, C.AP_TURN + cb.bank[cb.turn]); cb.bank[cb.turn] = 0; turnEnv(s, cb); turnStart(s, cb); // réaction rendue, hémorragie, sol en feu
+  cb.ap[cb.turn] = Math.min(C.AP_TURN + C.AP_BANK_PERK, C.AP_TURN + cb.bank[cb.turn]); cb.bank[cb.turn] = 0; turnEnv(s, cb); turnStart(s, cb); turnSurprise(s, cb); // réaction rendue, hémorragie, sol en feu, surpris à demi-PA
   return cb;
 }
 

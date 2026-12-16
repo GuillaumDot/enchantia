@@ -73,7 +73,7 @@ function hook(shader, extra) {
 export function patchDarkDioramaMaterial(material, opts = {}) {
   const { sway = false, rimLight = false, windows = false, dither = sway, build = false, grain = true, surf = null } = opts; // dither=false : herbes basses jamais tramées ; grain=false : habits (gfx_cloth) ; surf : matière d'un .glb (gfx_surface)
   material.onBeforeCompile = (shader) => {
-    hook(shader, surf ? { uSurf: { value: surf } } : null);
+    hook(shader, surf ? { uSurf: { value: surf }, ...SURFACE.mk } : null);
     let vs = (surf ? SURFACE.pars : '') + shader.vertexShader.replace('#include <project_vertex>', '#include <project_vertex>\n' + V_WORLD + (surf ? SURFACE.vert : ''));
     if (sway) vs = vs.replace('#include <begin_vertex>', '#include <begin_vertex>\n' + V_SWAY);
     shader.vertexShader = vs;
@@ -133,13 +133,12 @@ ${DETAIL.flank}
 diffuseColor.rgb *= _al;
 ${F_WEATHER}
 diffuseColor.rgb = mix(diffuseColor.rgb, vec3(.4, .37, .34) * mix(1., .75, _wet), _rm * _snow * .7); // neige tassée : la route reste lisible l'hiver
-if (vWN.y < .5) diffuseColor.rgb = mix(diffuseColor.rgb, vec3(.5, .54, .6), uWinterFactor * .85); // flancs enneigés
 if (uGrid.w > .01 && vWN.y > .5) { vec2 _g = abs(fract((_w + 1.) * .5) - .5) * 2.; float _ln = smoothstep(.93, .975, max(_g.x, _g.y));
   float _fd = 1. - smoothstep(uGrid.z * .55, uGrid.z, length(_w - uGrid.xy)); diffuseColor.rgb = mix(diffuseColor.rgb, vec3(1., .55, .18), _ln * _fd * uGrid.w * .35); }`)
-      .replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\nroughnessFactor = mix(atlasTex(uAtlasR, _k, _w).g, .3, max(_wet, _bank * .6)) * (1. - _snow * .3);')
+      .replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\nroughnessFactor = mix(max(atlasTex(uAtlasR, _k, _w).g, .62 - uMoisture * .3), .46 + (1. - vWN.y) * 1.4, max(max(uMoisture, _wet * .35), _bank * .5)) * (1. - _snow * .3);') // luisant sous la pluie et au bord de l'eau ; par temps sec la boue (rugosité 0,07 par endroits) ne fait plus miroir au soleil sur les pentes douces
       .replace('#include <normal_fragment_maps>', '#include <normal_fragment_maps>\n' + DETAIL.bump);
   };
-  m.customProgramCacheKey = () => 'ddTerrain2';
+  m.customProgramCacheKey = () => 'ddTerrain5';
   return m;
 }
 

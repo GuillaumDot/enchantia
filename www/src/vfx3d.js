@@ -2,6 +2,7 @@
 import * as THREE from '../vendor/three.module.min.js';
 import { GLOBAL_UNIFORMS } from './gfx_materials.js';
 import { buildImageAtlas } from './gfx_textures.js';
+import { groundMatrix } from './gfx_terrain.js';
 
 const DECALS = 96, BLOOD = 48, PARTS = 88, RAIN = [120, 180, 240];
 export const DECAL_KINDS = Object.freeze({ blood: 0, scorch: 1, crack: 2, footprint_snow: 3, rune_ward: 4, rune_curse: 5, rune_fire: 6, footprint_mud: 7, leaves: 8 });
@@ -80,7 +81,9 @@ export function spawnDecal(v, kind, x, z, size = 1, opts = {}) { // FIFO : 48 sa
   if (blood && (opts.gore === 0 || opts.ageLife < 2)) return -1; // enfants (AgeLifeStage < 2) : jamais de sang
   const i = blood ? v.bloodCur++ % BLOOD : BLOOD + (v.narrCur++ % (DECALS - BLOOD)), y = (opts.y ?? 0) + 0.02;
   const seed = ((x * 12.9898 + z * 78.233) % 1 + 1) % 1;
-  _q.setFromAxisAngle(_p.set(0, 1, 0), seed * 6.28); _m.compose(_p.set(x, y, z), _q, _s.set(size, 1, size)); v.decals.setMatrixAt(i, _m);
+  if (v.ctx && v.ctx.hmap) groundMatrix(v.ctx, _m, x, z, 0.03, seed * 6.28, size); // couché sur la pente, à la hauteur du sol (gfx_terrain)
+  else { _q.setFromAxisAngle(_p.set(0, 1, 0), seed * 6.28); _m.compose(_p.set(x, y, z), _q, _s.set(size, 1, size)); }
+  v.decals.setMatrixAt(i, _m);
   v.dAge[i] = 0; v.dLife[i] = opts.life ?? (kind === 3 || kind === 7 ? 40 : kind === 8 ? 600 : blood ? 240 : 120);
   v.dAttr.setXYZW(i, 0, kind, seed, 1); v.decals.instanceMatrix.needsUpdate = v.dAttr.needsUpdate = true;
   return i;
@@ -121,7 +124,7 @@ export function stepVfx(v, dt, tier, weather, winter) {
   v.parts.instanceMatrix.needsUpdate = v.pAttr.needsUpdate = true;
   const raining = weather === 2 || weather === 3, rm = v.rain.material.uniforms.uK;
   rm.value += ((raining ? 1 : 0) - rm.value) * Math.min(1, dt * 0.8);
-  v.rain.visible = rm.value > 0.01; v.rain.position.set(f.x, 0, f.z); v.rain.geometry.setDrawRange(0, RAIN[tier] * 2);
+  v.rain.visible = rm.value > 0.01; v.rain.position.set(f.x, f.y - 0.9, f.z); v.rain.geometry.setDrawRange(0, RAIN[tier] * 2);
   if (winter > 0.5 && (v.breathT += dt) > 1.6) { // buée hivernale : 24 bouffées max autour du joueur
     v.breathT = 0; let n = 0;
     v.ctx.entityMeshes.forEach((m) => { if (n < 24 && m.visible && !m.userData.beast && Math.abs(m.position.x - f.x) + Math.abs(m.position.z - f.z) < 16) { n++; spawnParticles(v, 'breath', m.position.x + Math.sin(m.rotation.y) * 0.3, m.position.y + 1.8, m.position.z + Math.cos(m.rotation.y) * 0.3, 1, 0.1, 0.3); } });

@@ -7,7 +7,7 @@ import { initRenderer, renderFrame, syncChunks, setQualityTier, bindContextRecov
 import { openTitle } from './ui_create.js'; import { introStart, stepIntro, introRestyle, introEnd } from './intro.js'; import { hintDue } from './hints.js'; import { populateWorld, installSim, simDay, simTick } from './sim_core.js'; import { createPerfMonitor } from './gfx_perf.js';
 import { buildEntityMesh, playAction, playWakeUp } from './anim3d.js';
 import { routeFxEvents } from './fx_router.js';
-import { stepMoveInput } from './input_move.js'; import { handleTap, stepTapAct, pickAt } from './tap_pick.js'; import { initAnatomyPress } from './ui_anatomy.js'; import { feedBodyFx, stepBodyFx } from './combat_fx.js';
+import { stepMoveInput } from './input_move.js'; import { handleTap, stepTapAct, pickAt } from './tap_pick.js'; import { initAnatomyPress } from './ui_anatomy.js'; import { feedBodyFx, stepBodyFx } from './combat_fx.js'; import { feedWoundFx, stepWoundFx } from './gfx_wounds.js';
 import { unlock, wireGameAudio } from './audio.js';
 import { initHud, updateHud, setTouchOffset } from './ui_hud.js';
 import { openWindow } from './ui_menus.js'; import { applySettings } from './ui_system.js';
@@ -15,7 +15,7 @@ import { execAction, endTurn, undoMove } from './combat.js'; import { stepCombat
 import { useEnv } from './interact_env.js';
 import { revealFog } from './explore.js'; import { stepNpcRoutines } from './npc_routine.js';
 import { beastKind } from './herd.js';
-import { feedLifeFx } from './life_fx.js'; import { feedDecorFx } from './gfx_decor.js'; import { feedWorldFx } from './world_fx.js';
+import { feedLifeFx } from './life_fx.js'; import { feedDecorFx } from './gfx_decor.js'; import { feedWorldFx } from './world_fx.js'; import { feedHeftFx } from './gfx_heft.js'; import { feedWardFx } from './ward_fx.js'; import { feedNightFx } from './night_fx.js';
 import { feedSocietyFx } from './ui_society.js'; import { openSquad, squadSelect, updateSquadHud } from './ui_squad.js';
 import { saveLocalTlv, loadLocalTlv, exportSaveFile, importSaveFile, resetCampaign } from './save.js';
 import { dozeOff, wakeUp } from './rest.js'; import { feedBody } from './ui_body.js'; import { openSuccession } from './ui_dynasty.js';
@@ -55,7 +55,7 @@ function buildMeshes(app) {
 function onEvents(app) {
   const s = app.state, ev = drainSimEvents(s);
   feedSocietyFx(app, ev); // bandeaux, interpellation, geôle (ui_society.js) ; les actes eux-mêmes sont jugés dans le cœur (sim_core.installSim)
-  routeFxEvents(app, ev); feedCombatEvents(app, ev); feedLifeFx(app, ev); feedDecorFx(app, ev); feedBody(app, ev); feedBodyFx(app, ev); feedProgressFx(app, ev); feedWorldFx(app, ev); // VFX, physique, textes flottants, anim, audio
+  routeFxEvents(app, ev); feedCombatEvents(app, ev); feedLifeFx(app, ev); feedDecorFx(app, ev); feedBody(app, ev); feedBodyFx(app, ev); feedWoundFx(app, ev); feedProgressFx(app, ev); feedWorldFx(app, ev); feedHeftFx(app, ev); feedWardFx(app, ev); feedNightFx(app, ev); // VFX, physique, textes flottants, anim, audio
   for (const e of ev) {
     if (e.t === 'hitstop') appState.hitstop = e.ms / 1000;
     else if (e.t === 'shake') appState.shake = e.k;
@@ -83,7 +83,7 @@ function frame(t) {
   if (!app.dead) { app.acc += dt; while (app.acc >= 0.1) { app.acc -= 0.1; simStep(app); } } // héros mort : le monde retient son souffle le temps de choisir qui continue
   onEvents(app);
   if (app.dead) app.move = null; else if (app.creating) stepIntro(app, dt); else { stepMoveInput(app, dt); stepCombatFlow(app, dt); stepTapAct(app, dt); } // joystick / manette / clavier + détection + action contextuelle
-  stepBodyFx(app, dt); // sol qui brûle, mots flottants du corps (combat_fx.js)
+  stepBodyFx(app, dt); stepWoundFx(app, dt); // sol qui brûle, mots flottants du corps (combat_fx.js) ; sang, bandages, cicatrices à l'écran (gfx_wounds.js)
   const p = getNpc(s, s.playerIdx, N), ctx = app.ctx;
   renderFrame.world(ctx, s, p, dt, s.settings.shake === false ? 0 : app.shake); app.shake *= 0.85; // caméra cinématique, lumière Z1-Z5, météo
   syncChunks(ctx, s.grid, p.gridX, p.gridY);

@@ -128,7 +128,7 @@ export function stepSquad(s) {
     if (o === 'attack') {
       if (!canAttack(s, e.tgt)) { e.order = 'follow'; e.tgt = -1; return; }
       const t = getNpc(s, e.tgt, A);
-      if (cheb(n, t) <= 1) { aggress(s, e.tgt); enterCombat(s, cheb(n, p) <= 7 ? s.playerIdx : i); return; }
+      if (cheb(n, t) <= 1) { aggress(s, e.tgt, i); enterCombat(s, cheb(n, p) <= 7 ? s.playerIdx : i); return; }
       if ((s.tick + i) % 2 === 0 && walk(s, i, t.gridX, t.gridY)) moved++;
       return;
     }

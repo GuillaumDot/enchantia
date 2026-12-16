@@ -10,7 +10,7 @@ import { patchSegWave } from './beast_still.js';
 import { SETTLEMENTS } from './settlement.js';
 import { spawnDecal } from './vfx3d.js';
 
-const FL = MATH_CAPS.FLAGS, FAR = 22, WATER_Y = -0.25, N = {};
+const FL = MATH_CAPS.FLAGS, FAR = 22, N = {};
 export const BUILT = Object.freeze({ wall_wood: 'wall_wood', wall_stone: 'wall_stone', forge_master: 'forge_master', mill: 'mill', bed: 'int_bed', table: 'int_table_wood',
   chair: 'int_chair_wood', rug: 'int_rug', candelabra: 'int_candelabra', bookshelf: 'int_bookshelf', cupboard: 'int_cupboard', alchemy_table: 'int_alchemy_table' }); // structure -> modèle (plus de cube)
 const LIT = { forge_master: [0, 1.0, 0, 0.7] }; // foyer de la grande forge : flammes + lumière (gfx_fire)
@@ -18,6 +18,7 @@ const TAU = Math.PI * 2;
 
 function state(ctx) { return ctx.build || (ctx.build = { objs: new Map(), seen: new Set(), t: 9, ore: 9, cx: 1e9, cy: 1e9, port: null, boat: null, time: 0, lf: 0, leaf: new Set() }); }
 const groundY = (ctx, x, y) => { const h = ctx.hmap[((y & 63) << 6) | (x & 63)]; return Number.isFinite(h) ? h : 0.1; };
+const waterY = (ctx, x, y, d) => { const w = ctx.wmap ? ctx.wmap[((Math.round(y) & 63) << 6) | (Math.round(x) & 63)] : NaN; return w === w ? w : d; }; // niveau de l'eau de la case (relief.js), d si elle est à sec
 
 function want(ctx, B, id, key, x, y, z, rot = 0, sc = 1) { // crée / garde l'objet `id` ; retourne l'objet (null si le modèle manque)
   B.seen.add(id);
@@ -105,17 +106,18 @@ function findPort(s) { // rive la plus proche de la taverne du port : ponton cô
 function syncPort(ctx, B, s, p) {
   if (!B.port) { const t = SETTLEMENTS.find((q) => q.lots.some((l) => l.loc === 'tavern_port')); if (!t || Math.hypot(t.x - p.gridX, t.y - p.gridY) > 40) return; B.port = findPort(s); }
   const P = B.port; if (P.none || Math.hypot(P.x - p.gridX, P.y - p.gridY) > 40) return;
-  want(ctx, B, 'dock', 'bldg_dock', P.x * 2, WATER_Y, P.y * 2, P.rot);
-  want(ctx, B, 'moor', 'boat_barque', (P.x + P.dx * 2.2 - P.dy * 1.1) * 2, WATER_Y, (P.y + P.dy * 2.2 + P.dx * 1.1) * 2, P.rot + 0.3);
+  const bx = P.x + P.dx * 2.2 - P.dy * 1.1, by = P.y + P.dy * 2.2 + P.dx * 1.1, wy = waterY(ctx, bx, by, waterY(ctx, P.x + P.dx * 2, P.y + P.dy * 2, groundY(ctx, P.x, P.y) - 0.45)); // le ponton et la barque au niveau de l'eau du bassin
+  want(ctx, B, 'dock', 'bldg_dock', P.x * 2, wy, P.y * 2, P.rot);
+  want(ctx, B, 'moor', 'boat_barque', bx * 2, wy, by * 2, P.rot + 0.3);
 }
 
 function syncWater(ctx, B, s, p) { // barque du joueur (explore.craftWatercraft) + anguilles dans l'eau proche
   const e = s.ext[s.playerIdx], onWater = (getCell(s.grid, p.gridX, p.gridY) & 15) === 4, m = ctx.entityMeshes.get(p.entityId);
-  B.boat = e && e.boat && onWater && m ? want(ctx, B, 'boat', 'boat_barque', m.position.x, WATER_Y, m.position.z, m.rotation.y) : null;
+  B.boat = e && e.boat && onWater && m ? want(ctx, B, 'boat', 'boat_barque', m.position.x, waterY(ctx, p.gridX, p.gridY, m.position.y), m.position.z, m.rotation.y) : null;
   let k = 0;
   for (let y = p.gridY - 9; y <= p.gridY + 9 && k < 3; y += 3) for (let x = p.gridX - 9; x <= p.gridX + 9 && k < 3; x += 3) {
     const h = hash2D(x, y, s.seed ^ 0xee1); if (h % 7 || (getCell(s.grid, x, y) & 15) !== 4) continue;
-    const o = want(ctx, B, 'e' + x + ',' + y, 'beast_eel', x * 2, WATER_Y - 0.12, y * 2, (h >>> 4) % 6); k++;
+    const o = want(ctx, B, 'e' + x + ',' + y, 'beast_eel', x * 2, waterY(ctx, x, y, 0) - 0.12, y * 2, (h >>> 4) % 6); k++;
     if (o && !o.userData.seg && !o.userData.procedural) { o.userData.seg = true; patchSegWave(o, 'eel'); o.userData.home = [x * 2, y * 2, (h >>> 4) % 6]; }
   }
 }
@@ -145,7 +147,7 @@ export function stepBuild(ctx, s, p, dt) { // par frame : pivots ; 2 fois par se
     if (k === 'mill') { const pv = pivot(o, 'Pivot_Stone'); if (pv && Math.abs(o.position.x - p.gridX * 2) + Math.abs(o.position.z - p.gridY * 2) < 5) pv.rotation.y += dt * 1.4; } // la meule tourne quand on y travaille
     else if (k === 'boat_barque') {
       const row = o === B.boat && m ? Math.min(1, (m.userData.spd || 0) / 1.5) : 0, ph = B.time * 2.6;
-      if (o === B.boat && m) { o.position.set(m.position.x, WATER_Y + Math.sin(B.time * 1.7) * 0.02, m.position.z); o.rotation.y = m.rotation.y; }
+      if (o === B.boat && m) { o.position.set(m.position.x, waterY(ctx, m.position.x / 2, m.position.z / 2, m.position.y) + Math.sin(B.time * 1.7) * 0.02, m.position.z); o.rotation.y = m.rotation.y; }
       else o.rotation.z = Math.sin(B.time * 0.9 + o.position.x) * 0.025; // amarrée : roulis léger
       for (const [nm, sd] of [['Pivot_OarL', 1], ['Pivot_OarR', -1]]) { const pv = o.getObjectByName(nm); if (pv) { pv.rotation.y = Math.sin(ph) * 0.5 * row * sd; pv.rotation.z = (Math.cos(ph) * 0.22 * row + 0.08) * sd; } }
     } else if (k === 'beast_eel' && o.userData.home) { const h = o.userData.home, a = B.time * 0.25 + h[2]; o.position.x = h[0] + Math.cos(a) * 1.4; o.position.z = h[1] + Math.sin(a) * 1.4; o.rotation.y = -a; }

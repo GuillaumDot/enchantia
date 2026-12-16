@@ -4,6 +4,7 @@ import * as THREE from '../vendor/three.module.min.js';
 import { GLTFLoader } from '../vendor/GLTFLoader.js';
 import { clone as cloneSkinned } from '../vendor/SkeletonUtils.js';
 import { createClothMaterial, clothRegions, clothStyle, REGIONS } from './gfx_cloth.js';
+import { markUniforms, zoneAttr } from './gfx_marks.js';
 import { childKey, childClips } from './rig_child.js';
 
 const cache = new Map(), REG10 = new Map(), SPHERE = new THREE.Sphere(new THREE.Vector3(0, 0.9, 0), 1.3); // sphère fixe : poses couchées comprises
@@ -47,7 +48,7 @@ export function humanMorphs(L) { // bodyFat / bodyFitness / âge -> influences (
   return { Fat: cl((fat - 110) / 120), Thin: cl((90 - fat) / 60), Athletic: cl((fit - 120) / 80), Old: L.old ? 1 : 0, Belly: cl((fat - 140) / 100) * 0.6 };
 }
 
-const tintMaterial = (metal, tint, style) => createClothMaterial(tint, style, metal); // matières par région (gfx_cloth.js) : un seul programme partagé
+const tintMaterial = (metal, tint, style, L) => createClothMaterial(tint, style, metal, L.mk || (L.mk = markUniforms())); // matières par région (gfx_cloth.js) : un seul programme partagé
 
 function namePath(o) { let p = '', n = o; while (n) { p += n.name + ' '; n = n.parent; } return p; }
 function dress(o, mats, morphs) { // matériau teinté + morphs + ombres (mesh déjà cloné)
@@ -58,7 +59,7 @@ function dress(o, mats, morphs) { // matériau teinté + morphs + ombres (mesh d
   const src = Array.isArray(o.material) ? o.material : [o.material], path = namePath(o);
   const pick = (m) => (!SOFT.test(path + (m && m.name)) && METAL.test((m && m.name) + ' ' + path) ? mats[1] : mats[0]);
   o.material = Array.isArray(o.material) ? src.map(pick) : pick(src[0]);
-  o.castShadow = o.receiveShadow = true;
+  o.castShadow = o.receiveShadow = true; zoneAttr(o); // zone du corps par os (gfx_marks.js) : où peindre sang, bandages, cicatrices
   if (o.morphTargetDictionary && o.morphTargetInfluences) for (const k in morphs) { const i = o.morphTargetDictionary[k]; if (i !== undefined) o.morphTargetInfluences[i] = morphs[k]; }
 }
 
@@ -107,7 +108,7 @@ export function buildRiggedHuman(L, lod) { // Promise<Object3D | null> : corps +
   if (kid && lod) return Promise.resolve(null); // pas de LOD1 enfant : le LOD0 (léger) sert à toute distance
   return Promise.all([loadHumanGlb(bodyKey), ...keys.map((k) => loadHumanGlb(k + sfx))]).then(([b, ...pieces]) => {
     if (!b) return null;
-    const tint = humanTints(L), style = clothStyle(L), mats = [tintMaterial(false, tint, style), tintMaterial(true, tint, style)], morphs = humanMorphs(L);
+    const tint = humanTints(L), style = clothStyle(L), mats = [tintMaterial(false, tint, style, L), tintMaterial(true, tint, style, L)], morphs = humanMorphs(L);
     const body = cloneSkinned(b.scene), hips = body.getObjectByName('Hips'), rig = hips ? hips.parent : body;
     body.traverse((o) => { if (o.isMesh) { dress(o, mats, morphs); if (o.isSkinnedMesh) o.boundingSphere = SPHERE; if (/^Mesh_(Stump|Prosthetic)_/.test(o.name)) o.visible = false; } });
     pieces.forEach((p, i) => {
@@ -130,7 +131,7 @@ export function humanClips(L) { // clips LOD0 (les clips du LOD0 jouent tels que
 
 buildRiggedHuman.infant = (L) => loadHumanGlb('human_infant').then((b) => { // nourrisson statique, teinté par _region comme un humain
   if (!b) return null;
-  const tint = humanTints(L), style = clothStyle(L), mats = [tintMaterial(false, tint, style), tintMaterial(true, tint, style)], m = b.scene.clone(true);
+  const tint = humanTints(L), style = clothStyle(L), mats = [tintMaterial(false, tint, style, L), tintMaterial(true, tint, style, L)], m = b.scene.clone(true);
   m.traverse((o) => { if (o.isMesh) dress(o, mats, {}); });
   return m;
 });

@@ -1,20 +1,24 @@
 // www/src/ui_dialog.js — Dialogue PNJ et menus d'action (Baldur's Gate / Gothic) : bandeau bas, titre, texte tapé, choix numérotés (1-9 / Échap).
 // Sujets et effets : interact_npc.js (pur). openDialog.sheet sert aux menus feu / eau / bête (choix -> callback, puis fermeture).
-import { getNpc, hash2D } from './state.js';
+import { getNpc } from './state.js';
 import { npcRole } from './npc_look.js';
 import { npcChoices, npcChoose, nameOf, LINES } from './interact_npc.js';
 import { factionIcon, repIcon, uiUrl } from './ui_status.js';
+import { personOf } from './npc_names.js';
 
 const N = {}, P = {};
 const ROLE_FR = { guard: 'Garde', scout: 'Éclaireur', scholar: 'Érudit', priest: 'Prêtre', smith: 'Forgeron', farmer: 'Paysan', hunter: 'Chasseur',
-  merchant: 'Marchand', beggar: 'Mendiant', child: 'Enfant', wanderer: 'Vagabond', bandit: 'Brigand', raider_bow: 'Pillard', cultist: 'Cultiste', warlord: 'Chef de guerre' };
+  merchant: 'Marchand', beggar: 'Mendiant', child: 'Enfant', wanderer: 'Vagabond', bandit: 'Brigand', raider_bow: 'Pillard', cultist: 'Cultiste', warlord: 'Chef de guerre', carter: 'Roulier' };
+const ROLE_F = { scout: 'Éclaireuse', scholar: 'Érudite', priest: 'Prêtresse', smith: 'Forgeronne', farmer: 'Paysanne', hunter: 'Chasseresse', merchant: 'Marchande',
+  beggar: 'Mendiante', wanderer: 'Vagabonde', bandit: 'Brigande', raider_bow: 'Pillarde', warlord: 'Cheffe de guerre', carter: 'Roulière' };
+const roleFr = (s, i, n) => { const r = roleOf(s, i, n); return (personOf(s, i).sex && ROLE_F[r]) || ROLE_FR[r] || ''; };
 const CSS = `.dlg{position:fixed;left:50%;bottom:max(14px,env(safe-area-inset-bottom));transform:translate(-50%,12px);opacity:0;width:min(600px,70vw);z-index:30;
 background:linear-gradient(#1a130cd0,#0c0906e6),url(./ui/ui_bg_dialog_parchment.webp) 0 0/128px repeat;background-clip:padding-box;border:16px solid transparent;border-image:url(./ui/ui_frame_dialog.webp) 32/16px stretch;border-radius:0;box-shadow:0 8px 28px #000d;color:#f3e2c0;
-font:15px Georgia,serif;padding:4px 8px 4px;transition:opacity .2s,transform .2s;pointer-events:auto;max-height:62vh;display:flex;flex-direction:column}.dlg.on{opacity:1;transform:translate(-50%,0)}.dlg:not(.on){pointer-events:none}.dlg[hidden]{display:none}
+font:15px Georgia,serif;padding:4px 8px 4px;transition:opacity .2s,transform .2s;pointer-events:auto;max-height:70vh;display:flex;flex-direction:column}.dlg.on{opacity:1;transform:translate(-50%,0)}.dlg:not(.on){pointer-events:none}.dlg[hidden]{display:none}
 .dlg h4{margin:0 0 4px;font-size:16px;color:#f0c060;letter-spacing:.5px}.dlg h4 img{width:22px;height:22px;vertical-align:-5px;margin-right:6px}.dlg h4 small{color:#a8926e;font-weight:normal;margin-left:8px;font-size:13px}
-.dlg h4 em{float:right;font-style:normal;font-size:13px;color:#d8a850}.dlg p{margin:0 0 8px;min-height:2.6em;line-height:1.35}
-.dlg .ch{display:flex;flex-wrap:wrap;gap:6px;overflow-y:auto}
-.dlg button{flex:1 1 40%;min-height:40px;border-radius:6px;border:1px solid #6a5236;background:#1e160f;color:#e8d4b0;font:14px Georgia,serif;text-align:left;padding:4px 10px}
+.dlg h4 em{float:right;font-style:normal;font-size:13px;color:#d8a850}.dlg p{margin:0 0 8px;min-height:2.6em;line-height:1.35;flex:0 0 auto;max-height:24vh;overflow-y:auto}
+.dlg .ch{display:flex;flex-wrap:wrap;gap:6px;overflow-y:auto;flex:0 1 auto;min-height:0}
+.dlg button{flex:1 1 30%;min-width:150px;min-height:40px;border-radius:6px;border:1px solid #6a5236;background:#1e160f;color:#e8d4b0;font:14px Georgia,serif;text-align:left;padding:4px 10px}
 .dlg button:active,.dlg button:hover{border-color:#f0c060;background:#3a2c1c}.dlg button[disabled]{opacity:.4}.dlg button b{color:#c9873a;margin-right:6px}`;
 
 const roleOf = (s, i, n) => npcRole(n, s.ext[i]);
@@ -49,7 +53,7 @@ function render(app, D) {
   const box = D.el.querySelector('.ch'); box.textContent = '';
   D.src.list(D.mode).forEach((c, i) => {
     const b = document.createElement('button'); b.innerHTML = i < 9 ? `<b>${i + 1}</b>` : ''; b.append(c.label);
-    b.disabled = !!c.off || (D.mode === 'root' && D.asked.has(c.k) && (c.k === 'news' || c.k === 'who'));
+    b.disabled = !!c.off || (D.mode === 'root' && D.asked.has(c.k) && /^(news|who|why|past)$/.test(c.k));
     b.onclick = (e) => { e.stopPropagation(); pick(app, D, c.k); }; box.appendChild(b);
   });
 }
@@ -72,12 +76,12 @@ function show(app, D, src, text) {
 }
 
 // Ouvre le dialogue avec le PNJ idx ; retourne la réplique d'accueil (affichée aussi sans DOM).
-export function openDialog(app, idx, greet) {
+export function openDialog(app, idx, greet, lead = '') { // lead : sa première réaction (sursaut, méfiance, joie : disposition.js)
   const D = ui(app), s = app.state, n = getNpc(s, idx, N);
   D.idx = idx; app.talkIdx = idx;
   const qs = npcChoose.questState(s, idx), ico = [factionIcon(n, roleOf(s, idx, n))[0]]; if (qs) ico.push(['', 'ui_quest_available', 'ui_quest_active', 'ui_quest_ready'][qs]);
-  return show(app, D, { title: nameOf(n, s.ext[idx]), sub: ROLE_FR[roleOf(s, idx, n)] || '', at: null, ico,
-    list: (m) => npcChoices(s, idx, m), pick: (k) => npcChoose(s, idx, k) }, npcChoose.greet(s, idx) || greet || LINES[hash2D(n.entityId, s.day, s.seed) % LINES.length]); // accueil selon la renommée locale, le foyer, la justice
+  return show(app, D, { title: nameOf(n, s.ext[idx]), sub: roleFr(s, idx, n), at: null, ico,
+    list: (m) => npcChoices(s, idx, m), pick: (k) => npcChoose(s, idx, k) }, (lead ? lead + ' ' : '') + (npcChoose.greet(s, idx) || greet || LINES[0])); // sa première réaction (disposition.js), puis l'accueil : renommée locale, foyer, justice, sinon ce qu'il voit sur le héros ou ce qu'il fait (npc_talk.js)
 }
 // Interpellation : le garde idx hèle le héros de loin (far cases) ; le dialogue ne propose que les choix de justice.arrestMenu.
 openDialog.hail = (app, idx, far = 14) => { const t = openDialog(app, idx); if (app.dlg.src) app.dlg.src.far = far; return t; };
@@ -104,7 +108,7 @@ export function stepDialog(app, dt) {
   const far = at ? !(at.bitFlags & 1) || Math.max(Math.abs(at.gridX - p.gridX), Math.abs(at.gridY - p.gridY)) > (D.src.far || 2)
     : D.src.at && Math.max(Math.abs(D.src.at.x - p.gridX), Math.abs(D.src.at.y - p.gridY)) > 2;
   if (s.combat || far) { closeDialog(app); return false; }
-  if (D.shown < D.full.length) { D.shown = Math.min(D.full.length, D.shown + dt * 45 + 0.5); if (D.el) D.el.querySelector('p').textContent = D.full.slice(0, D.shown | 0); }
+  if (D.shown < D.full.length) { D.shown = Math.min(D.full.length, D.shown + dt * 45 + 0.5); if (D.el) { const q = D.el.querySelector('p'); q.textContent = D.full.slice(0, D.shown | 0); q.scrollTop = q.scrollHeight; } } // le texte long défile avec la frappe
   return D.idx >= 0;
 }
-openDialog.nameOf = nameOf; openDialog.roleFr = (s, i) => ROLE_FR[roleOf(s, i, getNpc(s, i, N))] || '';
+openDialog.nameOf = nameOf; openDialog.roleFr = (s, i) => roleFr(s, i, getNpc(s, i, N));

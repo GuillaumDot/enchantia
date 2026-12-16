@@ -41,7 +41,7 @@ export function bumpDoor(s, idx, dx, dy) {
   for (const [cx, cy] of [[dx, dy], [dx, 0], [0, dy]]) {
     if ((!cx && !cy) || (cx && cy)) continue;
     const r = doorLink(x0, y0, x0 + cx, y0 + cy);
-    if (r && !isOpen(s, r.id) && mayEnter(s, idx)) { setDoor(s, r.id, true, r.in[0], r.in[1]); return r; }
+    if (r && !isOpen(s, r.id) && mayEnter(s, idx)) { if (bumpDoor.locked && bumpDoor.locked(s, r, idx, x0, y0)) return null; setDoor(s, r.id, true, r.in[0], r.in[1]); return r; } // fermée à clé la nuit (locks.js)
   }
   return null;
 }
@@ -74,7 +74,7 @@ export function stepDoors(s) {
     for (let j = 0, b = 0; j < s.npcCount && !near; j++, b += ST) {
       const f = dv.getUint32(b + 32, true); if (!(f & FL.ALIVE) || f & (FL.DEAD | FL.ASLEEP)) continue;
       const x = dv.getInt16(b + 4, true), y = dv.getInt16(b + 6, true), dx = x - g.x, dy = y - g.y, w = s.ext && s.ext[j] && s.ext[j].work;
-      near = dx * dx + dy * dy <= GATE_R * GATE_R && !(w && w[0] === x && w[1] === y); // le garde à son poste ne tient pas la herse levée
+      near = dx * dx + dy * dy <= GATE_R * GATE_R && !(w && w[0] === x && w[1] === y) && !(stepDoors.shut && stepDoors.shut(s, g, j)); // le garde à son poste ne tient pas la herse levée ; la nuit, seuls ceux qu'on laisse passer (ward_gate.js)
     }
     if (near) setDoor(s, gk(g), true, g.x, g.y); else if (d.o[gk(g)] && s.tick - d.o[gk(g)] >= HOLD) setDoor(s, gk(g), false, g.x, g.y);
   }

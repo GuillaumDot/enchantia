@@ -60,7 +60,7 @@ function voice(key, dest, x, y, z, vol = 1, fv = 0, pr = 1) { // variante 1..4 n
   const out = c.createGain(); out.gain.value = gain;
   if (x !== undefined) {
     const p = c.createPanner(); p.panningModel = 'equalpower'; p.distanceModel = 'linear'; p.refDistance = 3; p.maxDistance = 22; p.rolloffFactor = 1;
-    p.positionX.value = x; p.positionY.value = y; p.positionZ.value = z; out.connect(p); p.connect(dest);
+    p.positionX.value = x; p.positionY.value = Math.max(0, Math.min(8, y > A.gy + 0.05 ? y - A.gy : y)); p.positionZ.value = z; out.connect(p); p.connect(dest); // y : hauteur au-dessus du sol de l'auditeur (une altitude monde, relief.js, y est ramenée)
   } else out.connect(dest);
   A.voices++;
   const done = () => { A.voices--; };
@@ -139,7 +139,7 @@ function setZoneAmbience(z) { // amb_z1..z5 (noms Grok) : fondu enchaîné 2 s e
   if (!A.ctx || z === A.zone) return; A.zone = z;
   const c = A.ctx, t = c.currentTime, old = A.zoneAmb;
   if (old) { old.g.gain.cancelScheduledValues(t); old.g.gain.setValueAtTime(old.g.gain.value, t); old.g.gain.linearRampToValueAtTime(0, t + 2); old.s.stop(t + 2.1); A.zoneAmb = null; }
-  load(`./audio/${ZONE_AMB[z]}.mp3`).then((b) => {
+  Promise.resolve(load(`./audio/${ZONE_AMB[z]}.mp3`)).then((b) => { // load rend le tampon déjà décodé au 2e passage dans une zone (pas une promesse)
     if (!b || A.zone !== z) return;
     const s = c.createBufferSource(), g = c.createGain(), n = c.currentTime; s.buffer = b; s.loop = true; g.gain.setValueAtTime(0, n); g.gain.linearRampToValueAtTime(0.35, n + 2);
     s.connect(g); g.connect(A.amb); s.start(); A.zoneAmb = { s, g };
@@ -192,6 +192,6 @@ export function wireGameAudio(app) { // branche fx_router, anim (pas), toits (mu
   if (ctx.phys) ctx.phys.onImpact = (kind, x, y, z) => playAt(kind <= 1 ? 'arrow_impact' : 'wood_shatter', x, y, z);
   wireAudioFx(app, A, API); wireSoundEvents(app, A, API);
   A.macro = (key, x, z, o) => macroSource(app.state, key, x, z, o); // cloches, loups, grondements : vraies sources lointaines
-  ctx.onAudioFrame = (s, dt, gx, gz) => { updateListener(gx, 0, gz, s.weather, s.season, dt); face(ctx.rotA || 0); playerPulse(s, dt); };
+  ctx.onAudioFrame = (s, dt, gx, gz) => { A.gy = ctx.focus ? Math.max(0, ctx.focus.y - 0.9) : 0; updateListener(gx, 0, gz, s.weather, s.season, dt); face(ctx.rotA || 0); playerPulse(s, dt); };
   return A;
 }
