@@ -1,8 +1,8 @@
 #!/usr/bin/env node
 // tools/map.mjs — Voir le monde sans navigateur (cœur pur sous Node, même genCell que le jeu).
-//   node tools/map.mjs find [texte]                  bourgs et lieux (id, clé, nom, case, rayon) : où téléporter une capture
-//   node tools/map.mjs town brumeval [--pad 6]       plan ASCII d'un bourg (rues, maisons, portes des remparts, pièces, eau, arbres)
-//   node tools/map.mjs png out.png [--at 58,50] [--size 400] [--px 2] [--seed 7] [--biome]   carte en couleurs (PNG sans dépendance) ;
+//   node tools/map.mjs find [texte] [--seed 7]       bourgs et lieux (id, clé, nom, case, rayon) de CETTE graine : où téléporter une capture
+//   node tools/map.mjs town brumeval [--pad 6] [--seed 7]   plan ASCII d'un bourg (rues, maisons, portes des remparts, pièces, eau, arbres)
+//   node tools/map.mjs png out.png [--at 40,52] [--size 400] [--px 2] [--seed 7] [--biome]   carte en couleurs (PNG sans dépendance) ;
 //                                                    --biome : teinte du biome (biome.js) sous les arbres et l'eau
 // Légende ASCII : ~ eau  = route  + dalles  # bloqué (mur, maison, meuble)  G porte de rempart  r pièce visitable  T arbre
 //                 " broussaille  . herbe  , terre  f champ  ^ roche  o filon  * neige  @ centre du bourg
@@ -12,14 +12,15 @@ import { pathToFileURL } from 'url';
 import { srcDir } from './lib/repo.mjs';
 
 const imp = (m) => import(pathToFileURL(srcDir() + '/' + m + '.js').href);
-const [grid, town, sites, rooms, bio] = await Promise.all(['grid', 'settlement', 'settle_sites', 'interiors', 'biome'].map(imp));
 const argv = process.argv.slice(2), opt = (k, d) => { const i = argv.indexOf(k); return i >= 0 ? argv[i + 1] : d; };
-const seed = +opt('--seed', 7) >>> 0, c = grid.createChunkCache(seed, 64), cmd = argv[0];
+const seed = +opt('--seed', 7) >>> 0; globalThis.ENCHANTIA_SEED = seed; // la graine fixe les bourgs : posée avant de charger le jeu
+const [grid, town, sites, rooms, bio] = await Promise.all(['grid', 'settlement', 'settle_sites', 'interiors', 'biome'].map(imp));
+const c = grid.createChunkCache(seed, 64), cmd = argv[0];
 const places = [...town.SETTLEMENTS.map((t) => ({ ...t, what: 'bourg' })), ...sites.SITES.map((t) => ({ ...t, what: 'lieu' }))];
 const cell = (x, y) => { const v = grid.getCell(c, x, y); return { surf: v & 15, cover: (v >> 10) & 3, flags: (v >> 20) & 15 }; };
 
 if (cmd === 'find') {
-  const q = (argv[1] || '').toLowerCase();
+  const q = (argv[1] && !argv[1].startsWith('--') ? argv[1] : '').toLowerCase();
   for (const p of places) if (!q || (p.key + ' ' + p.name).toLowerCase().includes(q)) console.log(`${p.what.padEnd(5)} ${String(p.id).padStart(3)}  ${p.key.padEnd(12)} ${(p.name || '').padEnd(26)} case ${p.x},${p.y}  rayon ${p.r}${p.kind ? '  ' + p.kind : ''}`);
 } else if (cmd === 'town') {
   const q = (argv[1] || '0').toLowerCase(), t = places.find((p) => String(p.id) === q || p.key === q || (p.name || '').toLowerCase() === q) || places.find((p) => (p.key + ' ' + p.name).toLowerCase().includes(q));

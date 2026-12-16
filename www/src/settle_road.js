@@ -1,0 +1,59 @@
+// www/src/settle_road.js — Routes entre les bourgs (pur : settle_grid.js + settle_land.js). Sinueuses (déplacement du point
+// milieu, 4 niveaux), elles partent des portes et lisent le pays : entre plusieurs tracés possibles, la route prend celui qui
+// longe les lacs au lieu de les couper et franchit les rivières au plus court (là, gfx_bridge pose un pont). Chaussée sans trou
+// ni pincement en diagonale, accotements dégagés. Sortie : ROADS.push({ a, b, pts, cells, wide }).
+import { TC, hf, put, at, cellKey as K } from './settle_grid.js';
+import { wetAt } from './settle_land.js';
+
+const ang = (a, b) => Math.atan2(b.y - a.y, b.x - a.x);
+function trace(a, b, p0, p1, v) { // ligne brisée du tracé n° v
+  let pts = [p0, p1];
+  for (let lv = 0; lv < 4; lv++) {
+    const nx = [pts[0]];
+    for (let i = 1; i < pts.length; i++) {
+      const p = pts[i - 1], q = pts[i], dx = q[0] - p[0], dy = q[1] - p[1], l = Math.hypot(dx, dy) || 1, o = (hf(a.id * 7 + b.id, lv * 64 + i, 13 + v * 101) - 0.5) * l * (lv ? 0.32 : v < 5 ? 0.22 + (v ? 0.1 : 0) : 0.5 + (v - 5) * 0.07);
+      nx.push([(p[0] + q[0]) / 2 - dy / l * o, (p[1] + q[1]) / 2 + dx / l * o], q);
+    }
+    pts = nx;
+  }
+  return pts;
+}
+function wetCost(pts) { // cases d'eau sous le tracé (une rivière coûte peu, un lac beaucoup) + longueur
+  let w = 0, len = 0;
+  for (let i = 1; i < pts.length; i++) { const p = pts[i - 1], q = pts[i], l = Math.hypot(q[0] - p[0], q[1] - p[1]); len += l; for (let u = 0; u < l; u += 1.5) if (wetAt(p[0] + (q[0] - p[0]) * u / l, p[1] + (q[1] - p[1]) * u / l)) w++; }
+  wetCost.w = w; return w * 4 + len * 0.15;
+}
+const rd = (x, y) => at(x, y) >= TC.ROAD, free = (x, y) => at(x, y) < TC.TOWN || at(x, y) === TC.FARM;
+function mend(out) { // chaussée sans trou ni pincement en diagonale : un pont se traverse d'une rive à l'autre
+  for (let i = 0; i < out.length; i += 2) for (let dy = -2; dy <= 2; dy++) for (let dx = -2; dx <= 2; dx++) {
+    const x = out[i] + dx, y = out[i + 1] + dy;
+    if (!rd(x, y)) { if (free(x, y) && ((rd(x - 1, y) && rd(x + 1, y)) || (rd(x, y - 1) && rd(x, y + 1)))) put(x, y, TC.ROAD); continue; }
+    for (const sy of [-1, 1]) if (rd(x + 1, y + sy) && !rd(x + 1, y) && !rd(x, y + sy) && free(x + 1, y)) put(x + 1, y, TC.ROAD);
+  }
+}
+
+export function layRoad(ROADS, a, b, wide) { // départ / arrivée aux portes des deux bourgs
+  const gate = (t, o) => (t.kind === 'cross' ? null : t.gates.find((g) => (g.to ? g.to.includes(o.id) : Math.abs(g.a - ang(t, o)) < 1e-6))) || { x: t.x, y: t.y };
+  const ga = gate(a, b), gb = gate(b, a), p0 = [ga.x, ga.y], p1 = [gb.x, gb.y];
+  let pts = null, bc = 1e9;
+  for (let v = 0, bw = 99; v < (bw > 7 ? 12 : 5); v++) { const q = trace(a, b, p0, p1, v), c = wetCost(q); if (c < bc - 0.01) { bc = c; pts = q; bw = wetCost.w; } } // un lac en travers : des détours plus larges sont essayés
+  const out = [], seen = new Set();
+  for (let i = 1; i < pts.length; i++) {
+    const p = pts[i - 1], q = pts[i], l = Math.hypot(q[0] - p[0], q[1] - p[1]);
+    for (let u = 0; u < l; u += 0.4) {
+      const x = Math.round(p[0] + (q[0] - p[0]) * u / l), y = Math.round(p[1] + (q[1] - p[1]) * u / l), k = K(x, y);
+      if (at(x, y) >= TC.TOWN && at(x, y) !== TC.FARM) continue; // déjà dans le bourg
+      if (!seen.has(k)) { seen.add(k); out.push(x, y); }
+      const fx = p[0] + (q[0] - p[0]) * u / l, fy = p[1] + (q[1] - p[1]) * u / l, nx = -(q[1] - p[1]) / l, ny = (q[0] - p[0]) / l;
+      for (const o of wide ? [-1, 0, 1] : [-0.5, 0.5]) { // chaussée large et lisible : 3 cases vers une ville, 2 sinon
+        const rx = Math.round(fx + nx * o), ry = Math.round(fy + ny * o);
+        if (at(rx, ry) < TC.TOWN || at(rx, ry) === TC.FARM) put(rx, ry, TC.ROAD);
+      }
+    }
+  }
+  mend(out);
+  const m = wide ? 2 : 1; // accotements sans arbres (une case au-delà de la chaussée)
+  for (let i = 0; i < out.length; i += 2) for (let dy = -m - 1; dy <= m + 1; dy++) for (let dx = -m - 1; dx <= m + 1; dx++) if (dx * dx + dy * dy <= (m + 1) ** 2) put(out[i] + dx, out[i + 1] + dy, TC.CLEAR);
+  ROADS.push({ a: a.key, b: b.key, pts, cells: out, wide: wide ? 1 : 0 });
+}
+layRoad.mend = (ROADS) => { for (let k = 0; k < 2; k++) for (const r of ROADS) mend(r.cells); }; // après les sentiers des lieux : les jonctions sur l'eau n'ont pas de trou non plus

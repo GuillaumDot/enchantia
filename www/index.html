@@ -52,7 +52,7 @@ button { font: inherit; color: var(--ink); background: linear-gradient(180deg, r
   <div id="choices"><button id="create">Nouvelle partie</button><button id="resume" disabled>Continuer</button></div>
   <small id="ver" style="position:fixed;right:10px;bottom:6px;z-index:3;opacity:.45;font-size:11px">v21.23.0</small>
 </div>
-<script type="module" src="./src/main.js"></script>
+<script type="module" src="./src/boot.js"></script>
 <script>
 if ('serviceWorker' in navigator && location.protocol === 'https:') {
   navigator.serviceWorker.register('./sw.js', { updateViaCache: 'none' }).then(function (r) { r.update(); }).catch(function () {});

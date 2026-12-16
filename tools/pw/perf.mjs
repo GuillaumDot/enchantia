@@ -4,7 +4,7 @@
 // version : au moins 2 passes par version avant de parler de régression ; rien de tout cela ne remplace une mesure sur iPhone.
 //   node tools/pw/perf.mjs                         départ du héros, arbre courant seul
 //   node tools/pw/perf.mjs --base origin/main      + la même mesure sur origin/main (worktree créé dans /tmp, réutilisé)
-//   node tools/pw/perf.mjs --base origin/main --at 58,50 --passes 3 --secs 10 --size 320x148
+//   node tools/pw/perf.mjs --base origin/main --at 40,52 --passes 3 --secs 10 --size 320x148
 import { spawnSync } from 'child_process';
 import fs from 'fs';
 import os from 'os';

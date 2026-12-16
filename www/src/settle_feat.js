@@ -4,6 +4,7 @@
 // s'y relie par un sentier et laisse un repère t.spots[clé] = [x, y] (postes de travail pour la vie des PNJ et du bétail).
 // townWet(x, y) : 1 = eau, 2 = arbre de verger (lu par grid.genCell) — indépendant de la graine, comme les bourgs.
 import { TC, hf, put, at, disk, track, planted } from './settle_grid.js';
+import { bestSpot } from './settle_land.js';
 
 const WET = new Map(), K = (x, y) => (x + 4096) * 8192 + (y + 4096);
 export function townWet(x, y) { const v = WET.get(K(x, y)) | 0; return v === 3 || !v ? (planted(x, y) ? 2 : 0) : v; } // 2 : verger ou arbre de place (settle_grid.plant)
@@ -16,12 +17,15 @@ function free(x, y, R) { // disque entièrement libre : ni parcelle, ni champ, n
   }
   return true;
 }
-function spot(t, R, a0, d0) { // balaye les directions autour de a0, de plus en plus loin du bourg
+function spot(t, R, a0, d0, kind, tie = 0.03) { // meilleure place libre autour du bourg pour ce motif : le pays décide (settle_land.fit), a0 départage
+  const c = [];
   for (let i = 0; i < 32; i++) {
     const a = a0 + (i & 1 ? -1 : 1) * ((i + 1) >> 1) * 0.2;
-    for (let d = d0; d <= d0 + 6; d += 1.5) { const x = Math.round(t.x + Math.cos(a) * d), y = Math.round(t.y + Math.sin(a) * d); if (free(x, y, R + 1)) { for (let dy = -R - 1; dy <= R + 1; dy++) for (let dx = -R - 1; dx <= R + 1; dx++) WET.set(K(x + dx, y + dy), 3); return { x, y, a, dx: Math.cos(a), dy: Math.sin(a) }; } } // 3 = emprise réservée
+    for (let d = d0; d <= d0 + 7.5; d += 2.5) { const x = Math.round(t.x + Math.cos(a) * d), y = Math.round(t.y + Math.sin(a) * d); if (free(x, y, R + 1)) c.push({ x, y, a, pen: i * tie + (d - d0) * 0.12 }); }
   }
-  return null;
+  const b = bestSpot(kind, c, R, t.id); if (!b) return null;
+  for (let dy = -R - 1; dy <= R + 1; dy++) for (let dx = -R - 1; dx <= R + 1; dx++) WET.set(K(b.x + dx, b.y + dy), 3); // 3 = emprise réservée
+  return { x: b.x, y: b.y, a: b.a, dx: Math.cos(b.a), dy: Math.sin(b.a) };
 }
 function link(t, s, R, wall) { // sentier du bourg vers l'élément (depuis la porte la plus proche si le bourg est fortifié)
   let g = [t.x + s.dx * (t.r - 1), t.y + s.dy * (t.r - 1)];
@@ -29,20 +33,20 @@ function link(t, s, R, wall) { // sentier du bourg vers l'élément (depuis la p
   track(g[0], g[1], s.x - s.dx * (R + 0.5), s.y - s.dy * (R + 0.5), t.id * 13 + R);
 }
 function water(s, R, seed) { const n = Math.ceil(R) + 1; for (let dy = -n; dy <= n; dy++) for (let dx = -n; dx <= n; dx++) if (Math.hypot(dx, dy) <= R * (0.82 + hf(Math.round(Math.atan2(dy, dx) * 3), seed, 7) * 0.26)) WET.set(K(s.x + dx, s.y + dy), 1); }
-const fence = (t, s, w, d, gate) => { // clôture d'un rectangle (w x d cases, axe = direction du bourg), ouverte côté bourg
-  for (let u = -w / 2 + 1; u < w / 2; u += 2) for (const sd of [-1, 1]) { if (sd < 0 && gate && Math.abs(u) < 1.2) continue; P(t, 'fence_wood', s.x + s.dx * sd * (d / 2 + 0.4) - s.dy * u, s.y + s.dy * sd * (d / 2 + 0.4) + s.dx * u, Math.atan2(-s.dx, -s.dy), 1.9); }
-  for (let v = -d / 2 + 1; v < d / 2; v += 2) for (const sd of [-1, 1]) P(t, 'fence_wood', s.x + s.dx * v - s.dy * sd * (w / 2 + 0.4), s.y + s.dy * v + s.dx * sd * (w / 2 + 0.4), Math.atan2(-s.dx, -s.dy) + Math.PI / 2, 1.9);
+const fence = (t, s, w, d, gate, k = 'fence_wood', sx = 1.9) => { // clôture d'un rectangle (w x d cases, axe = direction du bourg), ouverte côté bourg ; k : bois ou vieux mur
+  for (let u = -w / 2 + 1; u < w / 2; u += 2) for (const sd of [-1, 1]) { if (sd < 0 && gate && Math.abs(u) < 1.2) continue; P(t, k, s.x + s.dx * sd * (d / 2 + 0.4) - s.dy * u, s.y + s.dy * sd * (d / 2 + 0.4) + s.dx * u, Math.atan2(-s.dx, -s.dy), sx); }
+  for (let v = -d / 2 + 1; v < d / 2; v += 2) for (const sd of [-1, 1]) P(t, k, s.x + s.dx * v - s.dy * sd * (w / 2 + 0.4), s.y + s.dy * v + s.dx * sd * (w / 2 + 0.4), Math.atan2(-s.dx, -s.dy) + Math.PI / 2, sx);
 };
 
 const BUILD = {
   pond(t, a0, wall) { // mare du village (bief si le moulin est là) : banc, tronc, linge au bord
-    const mill = t.lots.find((l) => l.loc === 'mill'), s = spot(t, 3, mill ? Math.atan2(mill.y - t.y, mill.x - t.x) : a0, t.r + (wall ? 9 : 4)); if (!s) return null;
+    const mill = t.lots.find((l) => l.loc === 'mill'), s = spot(t, 3, mill ? Math.atan2(mill.y - t.y, mill.x - t.x) : a0, t.r + (wall ? 9 : 4), 'water', mill ? 0.12 : 0.03); if (!s) return null;
     disk(s.x, s.y, 4.5, TC.TOWN); water(s, 3, t.id); link(t, s, 3.5, wall);
     P(t, 'int_bench', s.x - s.dx * 4.2, s.y - s.dy * 4.2, Math.atan2(s.dx, s.dy)); P(t, 'log_fallen_01', s.x - s.dy * 4, s.y + s.dx * 4, s.a);
     return s;
   },
   harbor(t, a0, wall) { // bassin : quai côté bourg, barque au mouillage, filets et tonneaux de salaison
-    const tav = t.lots.find((l) => l.loc === 'tavern_port'), s = spot(t, 5, tav ? Math.atan2(tav.y - t.y, tav.x - t.x) : a0, t.r + 6); if (!s) return null;
+    const tav = t.lots.find((l) => l.loc === 'tavern_port'), s = spot(t, 5, tav ? Math.atan2(tav.y - t.y, tav.x - t.x) : a0, t.r + 6, 'shore', tav ? 0.06 : 0.03); if (!s) return null;
     disk(s.x, s.y, 7, TC.TOWN); water(s, 5, t.id); link(t, s, 5.5, wall);
     const qx = s.x - s.dx * 5.6, qy = s.y - s.dy * 5.6; disk(qx, qy, 1.6, TC.PLAZA); // quai en terre battue
     P(t, 'boat_row', s.x + s.dy * 2, s.y - s.dx * 2, s.a + 0.6); P(t, 'boat_row', s.x - s.dx * 1.5 - s.dy * 2.6, s.y - s.dy * 1.5 + s.dx * 2.6, s.a - 1.1);
@@ -56,27 +60,27 @@ const BUILD = {
     return null;
   },
   stilts(t, a0, wall) { // étang noir bordé de cabanes sur pilotis, pontons, barques : le village vit de la tourbière
-    const s = spot(t, 4, a0, t.r + 5); if (!s) return null;
+    const s = spot(t, 4, a0, t.r + 5, 'water'); if (!s) return null;
     disk(s.x, s.y, 7.5, TC.TOWN); water(s, 4, t.id); link(t, s, 4.5, wall); s.R = 4;
     for (let i = 0; i < 4; i++) { const a = s.a + Math.PI + (i - 1.5) * 0.75, x = s.x + Math.cos(a) * 6.2, y = s.y + Math.sin(a) * 6.2; if (at(x, y) <= TC.TOWN) P(t, 'stilt_hut', x, y, Math.atan2(-Math.cos(a), -Math.sin(a)), 0.82); }
     P(t, 'boat_row', s.x - s.dy * 2.2, s.y + s.dx * 2.2, s.a + 1); P(t, 'dead_tree_swamp', s.x + s.dx * 5.4, s.y + s.dy * 5.4, s.a); P(t, 'prop_lantern', s.x - s.dx * 5 + s.dy * 1.5, s.y - s.dy * 5 - s.dx * 1.5);
     return s;
   },
   orchard(t, a0, wall) { // verger : arbres en rangs réguliers, clôture, charrette de récolte
-    const s = spot(t, 4, a0, t.r + (wall ? 9 : 5)); if (!s) return null;
+    const s = spot(t, 4, a0, t.r + (wall ? 9 : 5), 'orchard'); if (!s) return null;
     disk(s.x, s.y, 5, TC.TOWN); link(t, s, 4, wall);
     for (let v = -2; v <= 2; v += 2) for (let u = -3; u <= 3; u += 2) WET.set(K(Math.round(s.x + s.dx * v - s.dy * u), Math.round(s.y + s.dy * v + s.dx * u)), 2);
     fence(t, { ...s, x: s.x + s.dx * 3.4, y: s.y + s.dy * 3.4 }, 8, 0.2, 0); P(t, 'prop_cart', s.x - s.dx * 3.6 + s.dy, s.y - s.dy * 3.6 - s.dx, s.a + 0.4); P(t, 'prop_crate', s.x - s.dx * 3.4 - s.dy * 1.2, s.y - s.dy * 3.4 + s.dx * 1.2);
     return s;
   },
   pasture(t, a0, wall) { // pâture close : meule, abreuvoir, barrière côté bourg
-    const s = spot(t, 4, a0, t.r + (wall ? 9 : 5)); if (!s) return null;
+    const s = spot(t, 4, a0, t.r + (wall ? 9 : 5), 'pasture'); if (!s) return null;
     disk(s.x, s.y, 5, TC.TOWN); link(t, s, 3.6, wall); fence(t, s, 7, 6, 1);
     P(t, 'haystack', s.x + s.dx * 1.6 + s.dy * 1.8, s.y + s.dy * 1.6 - s.dx * 1.8, s.a); P(t, 'prop_barrel_02', s.x - s.dx * 1.4 - s.dy * 2, s.y - s.dy * 1.4 + s.dx * 2);
     return s;
   },
   lumber(t, a0, wall) { // chantier de coupe : piles de bois, grumes, souches, charrette
-    const s = spot(t, 3, a0, t.r + 4); if (!s) return null;
+    const s = spot(t, 3, a0, t.r + 4, 'wood'); if (!s) return null;
     disk(s.x, s.y, 3.4, TC.YARD); link(t, s, 3, wall);
     for (let i = 0; i < 3; i++) { const a = s.a + 1 + i * 1.5; P(t, 'woodpile', s.x + Math.cos(a) * 2.2, s.y + Math.sin(a) * 2.2, -a); }
     for (let i = 0; i < 5; i++) { const a = s.a + 0.3 + i * 1.26; P(t, i % 2 ? 'log_fallen_01' : 'stump_01', s.x + Math.cos(a) * 4.6, s.y + Math.sin(a) * 4.6, a * 3); }
@@ -84,7 +88,7 @@ const BUILD = {
     return s;
   },
   mine(t, a0, wall) { // carreau de mine : entrée de galerie face au bourg, filons, wagonnet, déblais, lanternes
-    const s = spot(t, 4, a0, t.r + (wall ? 9 : 5)); if (!s) return null;
+    const s = spot(t, 4, a0, t.r + (wall ? 9 : 5), 'rock'); if (!s) return null;
     disk(s.x, s.y, 4.6, TC.YARD); link(t, s, 4, wall);
     P(t, 'cave_entrance', s.x + s.dx * 2.6, s.y + s.dy * 2.6, Math.atan2(-s.dx, -s.dy));
     ['ore_iron', 'ore_coal', 'ore_copper', 'ore_iron'].forEach((k, i) => { const a = s.a + (i < 2 ? 1 : -1) * (1.5 + (i & 1) * 0.6); P(t, k, s.x + Math.cos(a) * 3.6, s.y + Math.sin(a) * 3.6, a); });
@@ -104,12 +108,18 @@ const BUILD = {
 
 export function pondAt(x, y, R, seed) { water({ x, y }, R, seed); } // étang d'un lieu de regroupement (settle_camps.js)
 
+// Outils des motifs voisins (settle_kits.js) : place libre choisie par le pays, sentier, clôture, eau, arbre, case sans eau ni arbre.
+layoutFeats.h = { spot, link, fence, water, tree: (x, y) => WET.set(K(Math.round(x), Math.round(y)), 2), dry: (x, y) => { const v = WET.get(K(Math.round(x), Math.round(y))) | 0; return v !== 1 && v !== 2; } };
+const LEVEL = { pond: 3, harbor: 5, stilts: 4 }; // une eau tient sur un sol de niveau : replat propre au motif (t.flats : biome.js, relief.js)
+const keep = (t, f, s) => { if (!s) return null; t.spots[f] = s; if (LEVEL[f]) t.flats.push([s.x, s.y, LEVEL[f] + 3, LEVEL[f] + 1]); return s; };
+layoutFeats.add = (t, f, a0, wall) => { const s = keep(t, f, BUILD[f](t, a0, wall)); if (s) t.feat = [...(t.feat || []), f]; return s; }; // motif ajouté par le pays : compté comme les autres (économie, métiers)
+
 export function layoutFeats(towns, KIND) {
   for (const t of towns) {
     t.spots = {};
     (t.feat || []).forEach((f, i) => {
       const a0 = (t.gates[0] ? t.gates[0].a : 0) + Math.PI * (0.55 + i * 0.62) + hf(t.id, i, 41) * 0.5; // à l'écart de la route principale
-      const s = BUILD[f](t, a0, !!KIND[t.key].wall); if (s) t.spots[f] = s;
+      keep(t, f, BUILD[f](t, a0, !!KIND[t.key].wall));
     });
   }
 }

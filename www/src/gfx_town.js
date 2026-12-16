@@ -86,6 +86,7 @@ function buildTown(ctx, t) {
       lotId = 0; put(spawn, ctx, 'haystack', f.hay[0], f.hay[1], f.a);
       for (const q of f.fence) put(spawn, ctx, 'fence_wood', q[0], q[1], Math.atan2(-dx, -dy) + (q[2] ? Math.PI / 2 : 0), 1.9, 1);
     }
+    for (const w of t.works || []) put(spawn, ctx, w.k, w.x, w.y, w.rot, w.sx, w.sx); // bâtiments de travail des motifs (settle_kits.js)
   } else for (const l of t.lots) { lotId = (roomAt(l.x, l.y) || cur).id | 0; put(spawn, ctx, l.key, l.x, l.y, l.rot, l.sx, l.sx); } // lieu de regroupement (settle_sites.js)
   lotId = 0;
   t.props.forEach((p, i) => put(spawn, ctx, p.k, p.x, p.y, p.rot, p.sx || 1, p.sx && !BATCH.test(p.k) ? p.sx : 1, i));

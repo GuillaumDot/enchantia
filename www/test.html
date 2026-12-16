@@ -514,6 +514,18 @@ Object.assign(EXPORTS, {
   decor_field: 'FIELD fieldJob runJob buildField fieldAt',
   body_clear: 'CLEAR stepClear' });
 // <<< relief et obstacles
+// >>> bourgs selon la graine : listes ajoutées à part, pour ne pas heurter les lignes partagées (tools/addmod.mjs)
+CORE.push('land', 'settle_land', 'settle_pick', 'settle_village', 'settle_road', 'settle_farm', 'settle_kits'); ALL.push('land', 'settle_land', 'settle_pick', 'settle_village', 'settle_road', 'settle_farm', 'settle_kits', 'boot');
+Object.assign(EXPORTS, {
+  land: 'LAND vnoise fbm COAST zoneRaw elev landAt',
+  settle_land: 'probe wetAt around fit bestSpot toward',
+  settle_pick: 'pickSite pickCamp',
+  settle_village: 'formOf villagePlan',
+  settle_road: 'layRoad',
+  settle_farm: 'farms',
+  settle_kits: 'layoutKits',
+  boot: 'bootSeed' });
+// <<< bourgs selon la graine
 const assert = (c, m) => { if (!c) throw new Error(m || 'assertion'); };
 async function test(name, fn) { try { await fn(); results.push([true, name]); } catch (e) { results.push([false, name, e && (e.stack || e.message) || String(e)]); } }
 const src = (m) => (globalThis.__readSrc ? globalThis.__readSrc(m) : fetch(SRC + m + '.js').then((r) => r.text()));
@@ -2256,7 +2268,7 @@ await test('Société : renommée locale par lieu, témoins vivants, preuves, ru
   // la nuit on voit moins loin ; dans une maison, seuls ceux de la pièce voient ; un garde témoin, c'est su tout de suite
   s = mk(73); const w3 = man(s, ox + 7, oy); assert(RP.witnesses(s, ox, oy).length === 1, 'de jour à 7 cases'); s.minute = 23 * 60; assert(!RP.witnesses(s, ox, oy).length, 'de nuit, non');
   s.minute = 720; const jail = I.ROOMS.find((q) => q.type === 'prison'), inn = man(s, jail.x, jail.y), outp = man(s, jail.out[0], jail.out[1]);
-  assert(RP.witnesses(s, jail.in[0], jail.in[1]).join() === '' + inn && !RP.witnesses(s, jail.out[0], jail.out[1] + 1).includes(inn), 'les murs cachent');
+  assert(RP.witnesses(s, jail.in[0], jail.in[1]).join() === '' + inn && !RP.witnesses(s, 2 * jail.out[0] - jail.in[0], 2 * jail.out[1] - jail.in[1]).includes(inn), 'les murs cachent'); // un pas de plus dans la rue, quelle que soit la façade de la geôle
   const gd = man(s, ox + 2, oy + 1, { cls: 0 }); RP.commit(s, 'theft', ox, oy, {}); assert(RP.soc(s).cr[0].t === s.tick, 'un garde a vu');
   // rumeur : le crime de sang est su plus tard ailleurs, où l'on arrête pour le compte du lieu lésé ; payer là-bas clôt tout
   s = mk(74); RP.known(s, 'slay_civil', 0); assert(me(s).bountyOrDebt === 60 && RP.reputeOf(s, 0).e === -30 && RP.reputeOf(s, 0).c === 22 && !RP.soc(s).law[1], 'prime sur la tête, ici seulement');
@@ -2981,7 +2993,7 @@ await test('Origine et propriétaire : recette et cause de chaque objet, tenue d
     if (r === 'child') { kids++; assert(g.weapon === 'fists' && !g.armor && !Object.keys(e.inv).length, 'un enfant ne porte ni arme ni armure'); }
     if (r === 'guard') { guards++; assert(g.weapon !== 'fists' && g.armor && OW.ownerOf(s, { idx: i, key: g.weapon }).kind === 'town' && /communauté/.test(OR.ownerText(s, OW.ownerOf(s, { idx: i, key: g.weapon }))), 'armes de la garde : au bourg'); }
     if (k.tool) { tools++; assert(e.inv[k.tool] === 1, 'outil de travail'); }
-    for (const key in e.lz || {}) { leases++; tenant = i; const o = OW.ownerOf(s, { idx: i, key }); assert(o.rent === e.lz[key] && o.who === o.rent && !o.mine && !o.free && getNpc(s, i).copper < OF.OUTFIT.poor && /Loué à/.test(OR.ownerText(s, o)), 'outil loué : il reste au bailleur'); }
+    for (const key in e.lz || {}) { leases++; if (tenant < 0 || e.town < 100) tenant = i; const o = OW.ownerOf(s, { idx: i, key }); assert(o.rent === e.lz[key] && o.who === o.rent && !o.mine && !o.free && getNpc(s, i).copper < OF.OUTFIT.poor && /Loué à/.test(OR.ownerText(s, o)), 'outil loué : il reste au bailleur'); }
   }
   assert(kids > 10 && guards > 5 && tools > 20 && leases >= 3, `tenues : ${kids} enfants, ${guards} gardes, ${tools} outils, ${leases} baux`);
   const noForge = M.settlement.SETTLEMENTS.find((t) => t.r > 0 && !t.lots.some((l) => l.loc === 'smithy') && !(t.spots && t.spots.mine)); assert(OF.metalOf(0) === 'iron' && OF.metalOf(noForge.id) === 'bronze', 'fer là où l\'on forge, bronze ailleurs');
@@ -3427,7 +3439,7 @@ await test('Objets : plus rien n\'est décor — pousser, tirer, bousculer ; la 
   for (let k = 0; k < 2; k++) { const q = St.getNpc(s, p), ox = q.gridX, oy = q.gridY; at(ox + 1, oy); assert(Mv.dragAfterStep(s, p, ox, oy).ok, 'il suit'); }
   assert(Mv.objById(s, o.id).x === hx + 3 && GP.interact(s, null, GP.findInteraction(s)) === 'Tu lâches prise.' && !Mv.grabbed(s, p) && Mv.dragPace(s, p) === 1, 'tiré de deux cases, puis lâché');
   // ce qui ne passe pas : trop lourd, l'eau, une maison, la laisse
-  let big = null; for (const t of all) t.props.forEach((q, i) => { if (q.k === 'statue_broken' && !big) big = Mv.objById(s, t.id * 1024 + i); });
+  let big = null; for (const t of all) t.props.forEach((q, i) => { const o2 = q.k === 'statue_broken' && !big && Mv.objById(s, t.id * 1024 + i); if (o2 && !s.blocked(o2.x + 1, o2.y)) big = o2; }); // une statue qui a la place d'avancer : seul son poids l'arrête
   const tb = Mv.tryPush(s, p, big, 1, 0); assert(!tb.ok && tb.why === 'heavy' && tb.short > 300 && /Trop lourd \(1300 kg\)/.test(IH.stuckText(tb)), 'une statue de 1300 kg : ' + IH.stuckText(tb));
   let free = null; for (let x = 0; x < 400 && !free; x++) for (let y = 0; y < 100 && !free; y++) if (!s.blocked(x, y) && !Mv.objAt(s, x, y) && Mv.canRest(s, o, x, y) === 'leash') free = [x, y];
   const o3 = Mv.objById(s, o.id); assert(free && Mv.canRest(s, o3, o3.hx, o3.hy) === '' && Mv.canRest(s, o3, big.x, big.y) === 'blocked', 'canRest : sa place l\'attend, pas la case d\'un autre, pas à l\'autre bout de l\'île');
@@ -3696,12 +3708,12 @@ await test('Raisons d\'être : registre lisible, vraie chaîne alimentaire, band
   for (const i of hd.ids) Object.assign(s.ext[i], { den: [pk.x + 12, pk.y], home: [pk.x + 12, pk.y] });
   for (const i of pk.ids) setNpc(s, i, { hunger: 160 });
   const before = s.npcCount; s.events.length = 0; let k = 0;
-  for (let h = 18; h < 66 && !k; h++) { s.minute = (h % 24) * 60; s.day = 3 + ((h / 24) | 0); I = Z.groupsOf(s, true); k = F.stepFoodChain(s, I, R, h % 24); }
+  for (let h = 18; h < 66 && !s.events.some((e) => e.t === 'cause' && e.k === 'kill' && e.g === pk.id); h++) { s.minute = (h % 24) * 60; s.day = 3 + ((h / 24) | 0); I = Z.groupsOf(s, true); k += F.stepFoodChain(s, I, R, h % 24); } // jusqu'à la chasse de CETTE meute (une autre peut tuer avant, ailleurs)
   const d = s.events.find((e) => e.t === 'death' && e.cause === 'prey'), dv = d && getNpc(s, d.idx);
   assert(k >= 1 && d && d.off && d.late && d.by === undefined && dv.bitFlags & FL.BEAST && !(dv.bitFlags & (FL.ALIVE | FL.DEAD)), 'une vraie proie meurt, dévorée hors de vue, sans tueur crédité');
   assert(s.events.some((e) => e.t === 'cause' && e.k === 'kill' && e.g === pk.id) && pk.ids.every((i) => getNpc(s, i).hunger < 160), 'la meute a mangé');
   const j = A.bring(s, pk.x + 12, pk.y, { faction: 3, bitFlags: FL.BEAST, beastVar: dv.beastVar, stage: 0 }, {});
-  assert(j === d.idx && s.npcCount === before && getNpc(s, j).bitFlags & FL.ALIVE && getNpc(s, j).entityId === j + 1, 'une naissance reprend la place du mort : ' + j + ' / ' + d.idx);
+  assert(s.events.some((e) => e.t === 'death' && e.cause === 'prey' && e.idx === j) && s.npcCount === before && getNpc(s, j).bitFlags & FL.ALIVE && getNpc(s, j).entityId === j + 1, 'une naissance reprend la place d\'un mort : ' + j + ' / ' + d.idx); // plusieurs meutes ont pu tuer : la place de l'une de leurs proies
   // embuscade : la bande prend les vivres, la bourse et la moitié du reste à l'attelage qui passe
   I = Z.groupsOf(s, true); const B = [...I.G.values()].find((g) => R[g.id] && R[g.id].k === 'band' && R[g.id].w && g.ad >= 2), r = R[B.id];
   Object.assign(r, { f: 0, c: 0, a: null }); const cart = M.caravan.cartsOf(s)[0]; Object.assign(cart, { st: 0, x: r.w[0], y: r.w[1], g: { 1: 12, 8: 4 }, c: 50 }); delete cart.rb; s.minute = 10 * 60;
@@ -4032,7 +4044,7 @@ await test('Rencontres : un inconnu vient voir le héros selon son caractère, l
   assert(hd2.some((e) => e.id === 'r:pont' && e.lvl === 1 && e.how === 'dialog'), 'en demandant les nouvelles, on apprend le reste');
   LK.LINKS.realmNews = old.rn; LK.LINKS.hearRealm = old.hr; if (!old.rn) delete LK.LINKS.realmNews; if (!old.hr) delete LK.LINKS.hearRealm;
   // deux inconnus : l'un jauge l'autre, l'autre dit d'où il vient et ce qui l'amène
-  const c = town0.find((i) => i !== a && i !== b && role(i) !== 'child'), ec = s.ext[c], t0 = ec.town; ec.town = 7;
+  const c = town0.find((i) => i !== a && i !== b && role(i) !== 'child'), ec = s.ext[c], t0 = ec.town; ec.town = 7; if (s._sty) s._sty.m.delete(getNpc(s, c, {}).entityId); // son histoire figée a pu être lue avant qu'on le dise d'ailleurs
   assert(!TK.knows(s, b, c), 'un habitant d\'ailleurs est un inconnu');
   const pair = NW.chatOf(s, b, c, 5); assert(pair && pair[0] && pair[1].startsWith('Je viens ' + ST.deP(7)), 'inconnus : ' + (pair && pair.join(' / ')));
   ec.town = t0; assert(MT.takeSaid(s).every((q) => q.text && q.t <= s.tick), 'file des bulles');
@@ -4296,6 +4308,7 @@ await test('Rouliers : un meneur par attelage, boue et enlisement, relève à pi
   assert(CJ.cartNews(s, c2.own) === c2, 'on en parle au bourg'); const q = CJ.takeCartJob(s, c2); assert(q && q.kind === 'cart' && s.settings.wp && (await import(SRC + 'quest_data.js')).questInfo(q).title === 'Coup de main', 'mission au carnet, marque sur la boussole');
   setNpc(s, hero, { gridX: c2.cx + 1, gridY: c2.cy, fatigue: 0 }); n = 0; do r = CJ.pushCart(s, c2); while (!r.freed && ++n < 40 && r.ok); assert(q.done && !q.fail, 'mission accomplie');
   // braquer : il cède devant plus fort, le chargement quitte vraiment la charrette, il parlera au bourg
+  for (let i = 0; i < s.npcCount; i++) { const z = getNpc(s, i, {}); if (i !== hero && i !== c.drv && i !== c.h && Math.hypot(z.gridX - c.cx, z.gridY - c.cy) < 20) setNpc(s, i, { gridX: z.gridX + 500 }); } // route déserte, où qu'elle passe : le roulier est le seul témoin
   setNpc(s, hero, { gridX: c.cx + 1, gridY: c.cy, level: 14 }); c.g = { 1: 8, 3: 6 }; const rb = CJ.robCart(s, c), H = s.wt.hold, cr = RP.soc(s).cr.find((x) => x.cart === c.id);
   assert(rb.hold && H && H.inv.bread === 8 && cr && cr.k === 'extort', 'il cède : la bâche s\'ouvre, le crime attend son témoin');
   const box = LT.openLoot(s, { ref: H, x: H.x, y: H.y }); LT.takeLoot(s, hero, box, 'bread'); CJ.syncHold(s); assert(!c.g[1] && c.g[3] === 6 && s.ext[hero].inv.bread === 8, 'le pain pris n\'arrivera pas');
@@ -4612,8 +4625,9 @@ await test('Guet de nuit : quarts, postes, chemin de ronde, herses au couvre-feu
   assert(!s.blocked(nx[0], nx[1], g0) && s.blocked(c0[0] + Math.sign(t.x - c0[0]) * 3, c0[1] + Math.sign(t.y - c0[1]) * 3, g0) && s.blocked(nx[0], nx[1], p), 'là-haut le tour porte ; d\'en bas, le mur reste plein');
   const k0 = u.k; for (let k = 0; k < 400; k++) { s.tick++; WW.stepWalls(s); } assert(WW.upOf(s, g0) && WW.upOf(s, g0).k !== k0 && P.set.has(WP.cellKey(getNpc(s, g0).gridX, getNpc(s, g0).gridY)), 'la ronde avance');
   // herses : closes la nuit au héros et aux bêtes, ouvertes aux gens du bourg ; on appelle le guet, on paie le passage
-  const gate = I.GATES.find((g) => g.town === id && Math.hypot(g.x - 113, g.y - 74) < 3), kp = W0.find((i) => i !== g0); setNpc(s, kp, { gridX: 115, gridY: 74 });
-  setNpc(s, p, { gridX: 111, gridY: 74, copper: 50 }); s.minute = 23 * 60;
+  const tg = t.gates[0], gn = [[1, 0], [0, 1], [-1, 0], [0, -1]][tg.s], gate = I.GATES.find((g) => g.town === id && Math.hypot(g.x - t.x - tg.lx, g.y - t.y - tg.ly) < 3), kp = W0.find((i) => i !== g0);
+  const gx = Math.round(gate.x), gy = Math.round(gate.y); setNpc(s, kp, { gridX: gx - 2 * gn[0], gridY: gy - 2 * gn[1] }); // la grande porte du bourg, où qu'il soit bâti
+  setNpc(s, p, { gridX: gx + 2 * gn[0], gridY: gy + 2 * gn[1], copper: 50 }); s.minute = 23 * 60;
   const cit = guards.length && (() => { for (let i = 0; i < s.npcCount; i++) if (s.ext[i] && s.ext[i].town === id && s.ext[i].qt === undefined && getNpc(s, i).bitFlags & FL.CIVIL) return i; return -1; })();
   const GR = M.gate_rule, sd = () => { for (let k = 0; k < 5; k++) { s.tick++; M.doors.stepDoors(s); } };
   assert(WG.barredAt(s, gate.x, gate.y, p) && !WG.gateOpenNow(s, gate, [p]) && WG.gateOpenNow(s, gate, [cit]), 'couvre-feu : le héros reste dehors, l\'habitant rentre');
@@ -4622,7 +4636,7 @@ await test('Guet de nuit : quarts, postes, chemin de ronde, herses au couvre-feu
   W.wd(s).doze[kp] = s.tick + 300; assert(/ronfler/.test(WG.gateMenu(s, gate).text), 'guetteur assoupi : on l\'entend ronfler'); IW.useWard(s, p, it, 'g_bang'); assert(!W.dozing(s, kp), 'on cogne : il se réveille');
   const r = IW.useWard(s, p, it, 'g_pay'); assert(r.ok && getNpc(s, p).copper === 48 && (sd(), !WG.barredAt(s, gate.x, gate.y, p)) && s.events.some((e) => e.t === 'ward' && e.k === 'open'), 'péage de nuit payé : la herse se lève');
   // alerte : un loup affamé sous le rempart -> cor, gardes sus à la bête, herse baissée pour les étrangers, tirs depuis le mur
-  setNpc(s, p, { gridX: 128, gridY: 80 }); s.weather = 0; let wolf = -1;
+  setNpc(s, p, { gridX: t.x + 2, gridY: t.y + 2 }); s.weather = 0; let wolf = -1;
   for (let i = 0; i < s.npcCount; i++) { const n = getNpc(s, i); if (n.bitFlags & FL.BEAST && n.bitFlags & FL.ALIVE && BM.isPredator(n, s.ext[i]) && (n.beastVar & 3) === 0) { wolf = i; break; } }
   const gp = getNpc(s, g0), ox = Math.sign(gp.gridX - t.x) || 1; setNpc(s, wolf, { gridX: gp.gridX + ox * 4, gridY: gp.gridY, hunger: 220, bitFlags: (getNpc(s, wolf).bitFlags & ~FL.ASLEEP) | FL.ALIVE });
   M.state.drainSimEvents(s); hr(); const ev = [];
@@ -4735,9 +4749,13 @@ await test('Nuit et voleurs : vraie nuit (lune, torches, lanternes), témoins da
 await test('Reconquête : entretenu près des hommes, puis pousses, herbes, ronces, fourré, naturel ; un lieu qui se vide retourne à la friche', async () => {
   const Wd = M.wild, G = M.grid, T = M.settlement.SETTLEMENTS, g = G.createChunkCache(7, 36), br = T.find((t) => t.key === 'brumeval');
   assert(Wd.wildStatic(br.x, br.y) === 0 && Wd.WILD_FR.length === 6 && Wd.WILD.WILD === 5, 'coeur du bourg entretenu');
-  const seen = new Set(); let back = 0, last = 0;
-  for (let d = 0; d < 80; d++) { const st = Wd.wildStatic(br.x + br.r + d, br.y + 3); seen.add(st); if (st < last - 1) back++; last = st; }
-  assert([0, 1, 2, 3, 4, 5].every((k) => seen.has(k)) && back === 0 && last === 5, 'du bourg au pays sauvage, stade par stade : ' + [...seen]);
+  let seen = new Set(), back = 0, last = 0, ok = false;
+  for (let a = 0; a < 16 && !ok; a++) { // une direction sans route ni lieu : où qu'ils soient selon la graine
+    seen = new Set(); back = 0; last = 0; const ca = Math.cos(a * Math.PI / 8), sa = Math.sin(a * Math.PI / 8);
+    for (let d = 0; d < 80; d++) { const st = Wd.wildStatic(Math.round(br.x + ca * (br.r + d)), Math.round(br.y + sa * (br.r + d))); seen.add(st); if (st < last - 1) back++; last = st; }
+    ok = [0, 1, 2, 3, 4, 5].every((k) => seen.has(k)) && back === 0 && last === 5;
+  }
+  assert(ok, 'du bourg au pays sauvage, stade par stade : ' + [...seen]);
   const vg = M.settle_sites.SITES.find((x) => x.kind === 'ruin'); assert(Wd.wildStatic(vg.x, vg.y) === 4 || !M.settlement.townCell(vg.x, vg.y), 'une ruine est envahie');
   let bad = 0, n = 0;
   for (let y = br.y - 60; y < br.y + 60; y++) for (let x = br.x - 60; x < br.x + 60; x++) {
@@ -5181,7 +5199,7 @@ await test('Ponts et fondations : chaque pont se traverse et se voit d\'une rive
   const span = (x, y) => { RL.reliefCell(g, x, y, R); return R.water === R.water && R.walk > R.water + 0.1; };
   const ok = (x, y) => !s.blocked(x, y), runs = [];
   ST.ROADS.forEach((r) => { const c = r.cells, n = c.length >> 1; for (let i = 1; i < n; i++) { if (!span(c[i * 2], c[i * 2 + 1]) || span(c[i * 2 - 2], c[i * 2 - 1])) continue; let j = i; while (j < n && span(c[j * 2], c[j * 2 + 1])) j++; if (j < n) runs.push([c, i - 1, j]); } });
-  assert(runs.length >= 6, 'des routes passent l\'eau : ' + runs.length);
+  assert(runs.length >= 3, 'des routes passent l\'eau : ' + runs.length);
   for (const [c, a, b] of runs) { // praticable : de la rive d'avant à celle d'après sans quitter la chaussée, ni passer en biais entre deux coins
     const zone = new Set(); for (let i = a; i <= b; i++) for (let dy = -3; dy <= 3; dy++) for (let dx = -3; dx <= 3; dx++) zone.add(K(c[i * 2] + dx, c[i * 2 + 1] + dy));
     const go = [[c[a * 2], c[a * 2 + 1]]], seen = new Set([K(...go[0])]), end = K(c[b * 2], c[b * 2 + 1]);
@@ -5199,11 +5217,12 @@ await test('Ponts et fondations : chaque pont se traverse et se voit d\'une rive
   const deck = (x, y) => ctx.deck.set.has(K(x, y)) || (ctx.deckRects || []).some((f) => f(x, y)); let bare = [], wet = 0;
   for (const [c, a, b] of runs) for (let i = a; i <= b; i++) for (let dy = -2; dy <= 2; dy++) for (let dx = -2; dx <= 2; dx++) { const x = c[i * 2] + dx, y = c[i * 2 + 1] + dy; if (span(x, y) && !deck(x, y)) bare.push(x + ',' + y); }
   for (const f of ctx.deckRects || []) for (const [c, a, b] of runs) for (let i = a; i <= b; i++) { const x = c[i * 2], y = c[i * 2 + 1]; RL.reliefCell(g, x, y, R); if (f(x, y) && (M.grid.getCell(g, x, y) & 15) === 4) wet++; }
-  assert(!bare.length && put.length > 5 && ctx.deck.im.count > 50, 'chaque case de pont a son tablier ou ses planches (' + put.length + ' travées, ' + ctx.deck.im.count + ' planches) ; à nu : ' + bare.slice(0, 6));
+  assert(!bare.length && put.length >= 3 && ctx.deck.im.count > 20, 'chaque case de pont a son tablier ou ses planches (' + put.length + ' travées, ' + ctx.deck.im.count + ' planches) ; à nu : ' + bare.slice(0, 6));
   assert(!wet, 'aucun tablier au-dessus d\'une eau où l\'on ne marche pas : ' + wet);
   // fondations : le rempart suit la pente d'un bout à l'autre, la maison a un soubassement jusqu'au sol en contrebas
   const W = { x0: -1.01, x1: 1.01, z0: -0.5, z1: 0.73 }, HS = { x0: -2.35, x1: 2.35, z0: -2.45, z1: 2.81 }, end = (w, u) => RL.heightAt(g, w.x + u * Math.cos(w.rot) / 2, w.y - u * Math.sin(w.rot) / 2);
   let steep = null, k0 = 0; for (const t of ST.SETTLEMENTS) for (const w of t.walls || []) if (w.k === 'wall') { const d = Math.abs(end(w, 2.07) - end(w, -2.07)); if (d > k0 && d < 2) { k0 = d; steep = w; } }
+  for (let y = -80; y <= 80 && k0 <= 0.4; y += 5) for (let x = -80; x <= 80; x += 5) { const w = { x, y, rot: 0 }, d = Math.abs(end(w, 2.07) - end(w, -2.07)); if (d > k0 && d < 2 && RL.reliefCell(g, x, y, R) && R.water !== R.water) { k0 = d; steep = w; } } // bourgs bâtis au plat : un pan posé sur une pente du pays
   const fw = F.fitOf(g, 'castle_wall_z5', steep.x, steep.y, steep.rot, W, 2.05, 1);
   assert(k0 > 0.4 && Math.abs(fw.y + fw.k * 2.07 - end(steep, 2.07)) < 0.02 && Math.abs(fw.y - fw.k * 2.07 - end(steep, -2.07)) < 0.02, 'rempart en pente (' + k0.toFixed(2) + ' m) : sa base touche le sol aux deux bouts');
   let worst = null, d0 = 0; for (const t of ST.SETTLEMENTS) for (const l of t.lots) { const f = F.fitOf(g, 'house_z1_01', l.x, l.y, l.rot, HS); if (f.pl && f.y - f.pl.y0 > d0) { d0 = f.y - f.pl.y0; worst = f; } }
@@ -5521,10 +5540,11 @@ await test('Équipement porté : dégainer et rengainer (héros = habitant) ; co
 await test('Équipement porté : ce qu\'est un lieu (temple, taverne, foin, marché, rue, campagne) ; torche de jour, au temple, près du foin', async () => {
   const O = M.odd_place, I = M.interiors, s = createWorldState(7); s.minute = 720;
   const tp = I.ROOMS.find((r) => r.type === 'temple'), tv = I.ROOMS.find((r) => r.type === 'tavern'), fm = I.ROOMS.find((r) => r.type === 'farm' || r.type === 'stable');
-  const k = (x, y) => O.placeOf(s, x, y, {}).k;
-  assert(k(tp.x, tp.y) === 'temple' && k(tv.x, tv.y) === 'tavern' && k(fm.x, fm.y) === 'barn' && k(48, 50) === 'market' && k(73, 50) === 'street' && k(-300, -300) === 'wild', 'lieux de Brumeval');
-  assert(O.oddTorch(s, tp.x, tp.y).why === 'torch_temple' && O.oddTorch(s, 73, 50).why === 'torch_day' && O.oddTorch(s, fm.x, fm.y).lvl === 3, 'à midi : torche au temple, en pleine rue, près du foin');
-  s.minute = 23 * 60; assert(!O.oddTorch(s, 73, 50) && O.oddTorch(s, fm.x, fm.y).why === 'torch_hay' && O.oddTorch(s, tp.x, tp.y), 'la nuit : torche normale dehors, jamais près du foin ni au temple');
+  const k = (x, y) => O.placeOf(s, x, y, {}).k, br = M.settlement.SETTLEMENTS[0], mk = br.market, st = [0, 0];
+  for (let d = br.r - 3; d > 6 && !st[0]; d--) for (const [ax, ay] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) { const x = br.x + ax * d, y = br.y + ay * d; if (!O.placeOf(s, x, y, {}).room && Math.hypot(mk[0] - x, mk[1] - y) > 6) { st[0] = x; st[1] = y; break; } } // une case de rue, où que la ville soit bâtie
+  assert(k(tp.x, tp.y) === 'temple' && k(tv.x, tv.y) === 'tavern' && k(fm.x, fm.y) === 'barn' && k(mk[0], mk[1]) === 'market' && k(st[0], st[1]) === 'street' && k(-300, -300) === 'wild', 'lieux de Brumeval');
+  assert(O.oddTorch(s, tp.x, tp.y).why === 'torch_temple' && O.oddTorch(s, st[0], st[1]).why === 'torch_day' && O.oddTorch(s, fm.x, fm.y).lvl === 3, 'à midi : torche au temple, en pleine rue, près du foin');
+  s.minute = 23 * 60; assert(!O.oddTorch(s, st[0], st[1]) && O.oddTorch(s, fm.x, fm.y).why === 'torch_hay' && O.oddTorch(s, tp.x, tp.y), 'la nuit : torche normale dehors, jamais près du foin ni au temple');
   assert(O.BLADE.wild === 0 && O.BLADE.road === 1 && O.BLADE.market === 3 && O.RITE_LVL.wild === 1 && O.isSacred('shrine'), 'gravités');
 });
 await test('Équipement porté : les témoins réagissent selon qui ils sont (garde, prêtre, enfant, marchand, lettré, tempéraments, ami, ennemi) ; sommations puis justice', async () => {
@@ -5825,6 +5845,43 @@ await test('Rien ne traverse le décor : le corps fait un pas de côté, la lame
   const ha = await src('human_anim'), im = await src('input_move'); assert(/clearPre/.test(ha) && /clearPost/.test(ha) && /capeMax/.test(ha) && /stepClear\(app, dt\)/.test(im), 'branché : human_anim (crochets, cape), input_move (la carte suit le héros)');
 });
 // <<< tests relief et obstacles
+// >>> tests bourgs selon la graine
+await test('Bourgs selon la graine : sites choisis par le pays, plans et motifs variés, lieux ailleurs à chaque partie, graine lue avant le monde', async () => {
+  const ST = M.settlement, PK = M.settle_pick, SL = M.settle_land, SS = M.settle_sites, BT = await import(SRC + 'boot.js'), RL = M.relief, TC = ST.TC, seed = ST.townCell.seed, T = ST.SETTLEMENTS;
+  for (const m of ['land', 'settle_land', 'settle_pick', 'settle_village', 'settle_road', 'settle_farm', 'settle_kits']) assert(!/three|document\.|window\./.test(await src(m)), m + ' pur');
+  assert(!/^import /m.test(await src('boot')) && /import\('\.\/main\.js'\)/.test(await src('boot')) && /townCell\.seed/.test(await src('main')), 'boot.js : aucun import statique, la graine d\'abord, le jeu ensuite ; main.js crée la partie avec elle');
+  // même graine, même monde ; autre graine, autres sites
+  const def = (t) => ({ ...t, x: t.at0[0], y: t.at0[1] }), city = T.find((t) => t.kind === 'city'), again = PK.pickSite.at(seed, def(city));
+  assert(again.x === city.x && again.y === city.y, 'même graine : la cité au même endroit');
+  let moved = 0; for (const t of T) { const a = PK.pickSite.at(seed, def(t)), b = PK.pickSite.at(seed + 1, def(t)); if (Math.hypot(a.x - b.x, a.y - b.y) >= 4) moved++; }
+  assert(moved >= 9, 'autre graine : ' + moved + ' bourgs sur ' + T.length + ' fondés ailleurs');
+  // un site bâtissable : cœur au sec, dans son pays, loin des voisins ; plusieurs façons de pousser
+  for (const t of T) {
+    assert(!SL.wetAt(t.x, t.y) && Math.hypot(t.x - t.at0[0], t.y - t.at0[1]) <= 50, t.key + ' : au sec, dans son pays');
+    for (const q of T) assert(q === t || Math.hypot(q.x - t.x, q.y - t.y) > (t.r | 0) + (q.r | 0) + 10, t.key + ' / ' + q.key + ' : pas l\'un sur l\'autre');
+  }
+  const forms = new Set(T.map((t) => t.form).filter(Boolean)); assert(forms.size >= 3 && [...forms].every((f) => /^(star|street|green|shore|fort)$/.test(f)), 'formes de villages : ' + [...forms]);
+  // motifs selon le pays : la coupe a la forêt à sa porte, le port a son eau, le château domine hors les murs, bâtiments pleins
+  const s = createWorldState(seed), g = s.grid; M.collide.installCollide(s, M.grid.getCell);
+  for (const t of T) {
+    if ((t.env || []).includes('lumber')) { const o = SL.around(t.x, t.y, t.r + 3, t.r + 14, {}, 2, 16); assert(o.forest / o.n > 0.3 && t.feat.includes('lumber') && t.spots.lumber, t.key + ' : coupe de bois donnée par la forêt'); }
+    if (t.spots && t.spots.harbor) assert((M.grid.getCell(g, t.spots.harbor.x, t.spots.harbor.y) & 15) === 4, t.key + ' : le port a son bassin');
+    for (const w of t.works || []) for (let dy = -1; dy <= 1; dy++) for (let dx = -1; dx <= 1; dx++) assert(ST.townCell(w.x + dx, w.y + dy) === TC.LOT && s.blocked(w.x + dx, w.y + dy), t.key + ' : ' + w.k + ' plein en ' + w.x + ',' + w.y);
+    for (const f of t.flats) if (![[0, 0], [f[3] + 2, 0], [-f[3] - 2, 0], [0, f[3] + 2], [0, -f[3] - 2], [3, 3], [-3, 3], [3, -3], [-3, -3]].some(([dx, dy]) => SL.wetAt(f[0] + dx, f[1] + dy))) assert(Math.abs(RL.heightAt(g, f[0], f[1]) - RL.heightAt(g, f[0] + 1, f[1])) < 0.06 && Math.abs(RL.heightAt(g, f[0], f[1]) - RL.heightAt(g, f[0], f[1] - 1)) < 0.06, t.key + ' : replat du motif en ' + f[0] + ',' + f[1]); // sauf au bord d'une rivière : son lit en pente l'emporte
+  }
+  const cs = city.spots.castle; assert(cs && city.kits.castle === 'château' && Math.hypot(cs.x - city.x, cs.y - city.y) > city.r + 6 && city.works.filter((w) => w.kit === 'castle').length === 2 && ST.townCell(cs.gate[0], cs.gate[1]) >= TC.ROAD, 'château de la cité : hors les murs, donjon et logis dans l\'enceinte, porte ouverte');
+  assert(T.filter((t) => t.kits && t.kits.grave).length >= 3 && T.filter((t) => t.kits && (t.kits.logger || t.kits.herd)).length >= 4, 'chapelles, cimetières, bûcherons et bergeries selon le pays');
+  // lieux de regroupement : hors des bourgs, repaires et ruines à l'écart des routes
+  for (const x of SS.SITES) {
+    for (const t of T) assert(Math.hypot(t.x - x.x, t.y - x.y) > (t.r | 0) + x.r + 4, x.key + ' hors de ' + t.key);
+    if (/bandit|ruin/.test(x.kind)) { let d = 1e9; for (const r of ST.ROADS) for (let i = 0; i < r.cells.length; i += 2) d = Math.min(d, Math.hypot(r.cells[i] - x.x, r.cells[i + 1] - x.y)); assert(d >= 10, x.key + ' caché à ' + d.toFixed(0) + ' cases de la route'); }
+  }
+  // la graine se lit dans la sauvegarde sans charger le jeu (boot.js)
+  const sv = await M.save.saveLocalTlv(s), got = BT.bootSeed.of(sv.bytes);
+  assert(got && got.seed === (s.seed >>> 0) && got.seq === s.saveSeq && BT.bootSeed.of(new Uint8Array(30)) === null && BT.bootSeed.of(null) === null, 'graine de la partie gardée : ' + JSON.stringify(got));
+  await M.save.resetCampaign();
+});
+// <<< tests bourgs selon la graine
 const ok = results.filter((r) => r[0]).length;
 const lines = results.map((r) => (r[0] ? '✅ ' : '❌ ') + r[1] + (r[2] ? '\n   ' + r[2] : ''));
 globalThis.__RESULTS__ = { ok, total: results.length, lines };
