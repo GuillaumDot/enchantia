@@ -493,6 +493,13 @@ Object.assign(EXPORTS, {
   clips_trade: 'TRADE_CLIPS',
   gest_trade: 'TRADE_WORK ROLE_WORK workOf' });
 // <<< gestes variés
+// >>> prises en main : listes ajoutées à part, pour ne pas heurter les lignes partagées (tools/addmod.mjs)
+CORE.push('grip'); ALL.push('grip', 'gfx_grip', 'gfx_grip_tools');
+Object.assign(EXPORTS, {
+  grip: 'GRIP RANKED WORK_TOOL kindOf shieldKind workTool rankFam gripOf wobble',
+  gfx_grip: 'stepGrip',
+  gfx_grip_tools: 'toolMesh' });
+// <<< prises en main
 const assert = (c, m) => { if (!c) throw new Error(m || 'assertion'); };
 async function test(name, fn) { try { await fn(); results.push([true, name]); } catch (e) { results.push([false, name, e && (e.stack || e.message) || String(e)]); } }
 const src = (m) => (globalThis.__readSrc ? globalThis.__readSrc(m) : fetch(SRC + m + '.js').then((r) => r.text()));
@@ -5045,6 +5052,39 @@ await test('Gestes de métier : meunier, maçon, pêcheur, bûcheron, mineur, pa
   assert(/bear\.trade/.test(lf) && /split\('@'\)/.test(ac) && /function varied/.test(lb), 'branchements');
 });
 // <<< tests gestes variés
+// >>> tests prises en main
+await test('Prises en main : chaque arme a sa prise (épée, espadon, lance, pique, hache, arc, arbalète, bâton, bouclier sanglé ou au poing) ; un bouclier change la prise', async () => {
+  const G = M.grip, A = M.arms, K = (k, sh) => G.kindOf(A.armOf(k), !!sh);
+  assert(K('sword_iron') === 'blade1' && K('dagger_iron') === 'blade1' && K('greatsword_iron') === 'blade2' && K('axe_iron') === 'haft1' && K('greataxe_iron') === 'haft2' && K('mace_iron') === 'haft1', 'lames et manches, à une ou deux mains');
+  assert(K('spear_iron') === 'pole2' && K('spear_iron', 1) === 'pole1' && K('halberd_iron') === 'pole2' && K('pike_iron') === 'pike' && K('staff_wood') === 'staff' && K('javelin_iron') === 'pole1', 'hampes : à deux mains, à une main derrière le bouclier');
+  assert(K('bow_wood') === 'bow' && K('crossbow_wood') === 'xbow' && K('sling') === 'cord' && K('greatsword_iron', 1) === 'blade1' && G.kindOf(null) === '', 'arc, arbalète, fronde ; rien en main');
+  assert(G.shieldKind('shield_iron') === 'strap' && G.shieldKind('kite_iron') === 'strap' && G.shieldKind('buckler_iron') === 'fist' && G.GRIP.bow.side === 'L' && G.GRIP.strap.side === 'L', 'bouclier sanglé à l\'avant-bras gauche, bocle au poing, arc dans la main gauche');
+  for (const k of Object.keys(G.GRIP)) { const g = G.GRIP[k]; assert((g.one ? 1 : 0) + (g.rigid ? 1 : 0) + (g.line ? 1 : 0) + (g.strap ? 1 : 0) === 1, 'une seule façon de tenir : ' + k); assert(!g.fam || M.knack.FAM[g.fam], 'famille de rang connue : ' + k); }
+  assert(G.rankFam('blade1', 'sword_iron') === 'sword_iron' && G.rankFam('strap') === 'shield' && G.rankFam('fist', 'buckler_iron') === 'shield' && G.rankFam('spade') === 'sickle' && G.rankFam('pick') === 'pickaxe', 'le rang lu : l\'arme, le bouclier, le métier de l\'outil');
+});
+await test('Prises en main : le rang se voit (novice : mains serrées près du fer, pointe qui tombe et tremble, bouclier bas et de travers ; maître : prise large, pointe haute et ferme)', async () => {
+  const G = M.grip, R = G.RANKED, g = (k, r) => G.gripOf(k, r), sp = (k, r) => Math.abs(g(k, r).f - g(k, r).a);
+  for (const k of ['pole2', 'staff', 'haft2', 'spade', 'pick', 'fork']) assert(sp(k, 0) < sp(k, 2) && sp(k, 2) <= sp(k, 4) && sp(k, 0) >= 0.12 - 1e-9, 'écart des mains selon le rang : ' + k);
+  assert(g('pole2', 0).a > g('pole2', 2).a && Math.abs(g('pole2', 2).a - G.GRIP.pole2.a) < 1e-9 && Math.abs(g('pole2', 2).f - G.GRIP.pole2.f) < 1e-9, 'le novice remonte vers le fer ; le confirmé tient où il faut');
+  for (const k of ['wob', 'droop', 'tilt', 'loose']) for (let r = 1; r < 5; r++) assert(R[k][r] <= R[k][r - 1], k + ' décroît avec le rang');
+  assert(g('blade1', 0).droop > 0.3 && g('blade1', 4).droop < 0 && g('strap', 0).tilt > 0.4 && g('strap', 4).tilt === 0 && g('strap', 4).loose === 0 && g('blade1', 0).wob > 10 * g('blade1', 4).wob, 'pointe qui tombe ou se relève, bouclier de travers ou droit');
+  assert(g('blade1', 9).r === 4 && g('blade1', -3).r === 0 && g('zzz', 2).kind === 'blade1' && g('blade2', 2).rigid && g('bow', 2).one && g('strap', 2).strap && g('spade', 2).lead === 'down' && g('spade', 2).len > 1 && g('pick', 2).lead === 'swing', 'bornes et sortes');
+  const a = G.wobble(0.1, 3.3, 7), b = G.wobble(0.1, 3.3, 7), c = G.wobble(0.1, 3.3, 8), z = G.wobble(0, 3.3, 7); let mx = 0;
+  for (let t = 0; t < 40; t += 0.13) { const w = G.wobble(0.1, t, 7); mx = Math.max(mx, Math.abs(w[0]), Math.abs(w[1])); }
+  assert(a[0] === b[0] && a[1] === b[1] && (a[0] !== c[0] || a[1] !== c[1]) && z[0] === 0 && z[1] === 0 && mx <= 0.1 + 1e-9 && mx > 0.05, 'tremblement : sans aléa, propre à chacun, borné');
+});
+await test('Prises en main : l\'outil du geste (bêche, pelle, houe, fourche, pioche, cognée, faux, balai…), le sien s\'il en tient un ; branchements, rien de fantôme', async () => {
+  const G = M.grip, AL = await import(SRC + 'anim_lib.js');
+  assert(G.workTool('dig') === 'spade' && G.workTool('muck_out') === 'shovel' && G.workTool('hoe') === 'hoe' && G.workTool('pitch_hay') === 'fork' && G.workTool('mine') === 'pick' && G.workTool('chop') === 'felling' && G.workTool('harvest') === 'scythe' && G.workTool('sweep') === 'broom', 'l\'outil de chaque geste');
+  assert(G.workTool('dig@l') === 'spade' && G.workTool('wave') === '' && G.workTool('') === '' && G.workTool('gather', 'scythe_iron') === 'scythe' && G.workTool('gather', 'sword_iron') === 'sickle' && G.workTool('mine', 'pickaxe_iron') === 'pick', 'variantes de geste, mains nues, l\'outil qu\'on tient s\'il est du métier');
+  const tools = await src('gfx_grip_tools'), kinds = new Set(Object.values(G.WORK_TOOL));
+  for (const k of kinds) assert(G.GRIP[k] && new RegExp('\\b' + k + ': \\(L\\) =>').test(tools), 'outil sans prise ou sans forme : ' + k);
+  for (const c of Object.keys(G.WORK_TOOL)) assert(AL.libInfo(c) || /^(forge_hammer|build|scoop|stir|saw|gather|butcher|fish_cast|fish_wait)$/.test(c), 'geste inconnu : ' + c);
+  const gg = await src('gfx_grip'), fr = await src('fx_router'), r3 = await src('render3d'), pf = await src('gfx_postfx'), ps = await src('gfx_passes'), gc = await src('gfx_carry');
+  assert(/import '\.\/anim_inert\.js'/.test(gg) && /ANIM_HOOKS\.rigLast = /.test(gg) && /ANIM_HOOKS\.rigFirst = /.test(gg) && /stepGrip\(ctx, s, dt\)/.test(gc), 'prises posées après le rattrapage des poses, défaites les premières ; branchées au rendu');
+  assert(!/startWeaponTrail/.test(fr) && /solidMat/.test(gg) && /stencil: true/.test(r3) && /stencilBuffer: true/.test(pf) && /NotEqualStencilFunc/.test(ps) && /drawPasses\.solid = /.test(ps), 'plus de traînée translucide, armes en main pleines, silhouettes jamais sur un corps');
+});
+// <<< tests prises en main
 // >>> tests portes et rondes
 await test('Portes et rondes : remparts sans brèche, portail qui s\'ouvre de l\'intérieur, filtrage selon la peur des brigands, « Halte ! » au village, rondes et fouilles, corps trouvé, guet qui s\'adapte', async () => {
   const SC = await import(SRC + 'sim_core.js'), GR = M.gate_rule, PT = M.patrol, AD = M.ward_adapt, W = M.ward, WG = M.ward_gate, WT = M.ward_watch, IW = M.interact_ward, I = M.interiors, ST = M.settlement, D = M.doors, K = M.locks;

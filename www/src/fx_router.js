@@ -1,7 +1,7 @@
 // www/src/fx_router.js — Routeur d'événements combat.js -> VFX, physique, textes flottants, animation, audio (lecture seule du cœur).
 import { getNpc } from './state.js';
 import { spawnDecal, spawnParticles } from './vfx3d.js';
-import { spawnProjectile, spawnSeveredLimb, applyKnockback, startWeaponTrail, spawnDebris } from './vfx_physics.js';
+import { spawnProjectile, spawnSeveredLimb, applyKnockback, spawnDebris } from './vfx_physics.js';
 import { spawnFloatingText } from './vfx_text.js';
 import { playAction, applyDismembermentVisual } from './anim3d.js';
 import { recenterOn } from './gfx_camera.js';
@@ -57,7 +57,7 @@ export function routeFxEvents(app, ev) {
   for (const e of ev) {
     if (e.t === 'hit') {
       const a = meshes.get(e.a + 1), m0 = meshes.get(e.d + 1);
-      if (a) { playAction(a, 'attack', m0); const sock = !e.limb && a.getObjectByName('Socket_HandR'); if (sock) startWeaponTrail(ctx.phys, sock, e.crit || e.fin ? 'fire' : 'steel'); if (e.a !== s.playerIdx) recenterOn(ctx, a.position.x, a.position.z); }
+      if (a) { playAction(a, 'attack', m0); if (e.a !== s.playerIdx) recenterOn(ctx, a.position.x, a.position.z); }
       if (!fightLate(app, e, () => landHit(app, e))) landHit(app, e); // l'impact tombe quand la lame arrive (fight_fx.js)
     } else if (e.t === 'miss') {
       const a = meshes.get(e.a + 1), m = meshes.get(e.d + 1);

@@ -7,6 +7,7 @@
 // Dégainer : le geste du fil Gestes selon l'emplacement (draw_back, draw_belt, draw_bow, sinon draw), et la lame passe du fourreau
 // à la main à l'instant où la main l'atteint. Armes en main : modèle du fil Variété (gfx_arms.armMesh, LINK), sinon .glb, sinon volumes.
 import { carryOf, carrySig } from './carry.js';
+import { stepGrip } from './gfx_grip.js';
 import { wieldOf, wieldWhy } from './wield.js';
 import { ask } from './carry_links.js';
 import { WEAPON_MATRIX, ARMOR_MATRIX } from './data_gear.js';
@@ -23,6 +24,7 @@ export const GESTURE = Object.freeze({ hip: ['draw', 'sheathe'], small: ['draw_b
 const SWAP = [0.32, 0.45], BAGK = ['', 'satchel', 'pack', 'big', 'basket'], BAGD = [0, 0, 0.2, 0.34, 0.4], BAGW = [0, 0, 0.17, 0.24, 0.2], BAGY = [0, 0, -0.08, -0.02, -0.1];
 const SLOTS = [[-0.15, 0.05, -0.13], [0.15, 0.05, -0.13], [-0.21, 0.05, 0.02], [-0.1, 0.05, 0.15], [0.11, 0.05, 0.14]]; // passants de ceinture (repère des hanches)
 let ARMS = null, armsTried = false; // LINK gfx_arms.armMesh (fil Variété), chargé une fois s'il existe
+const loadArms = () => { armsTried = true; return import('./gfx_arms.js').then((m) => { if (typeof m.armMesh === 'function') ARMS = m.armMesh; }, () => {}); };
 // dress_fx.redressMesh.carry = carryLook est posé par render3d.js (un look rhabillé repasse par ici).
 
 const metOf = (k) => { const w = WEAPON_MATRIX[k] || ARMOR_MATRIX[k], m = (w && w.mat) || String(k || '').split('_').pop(); return { met: METAL[m] || METAL.iron, wood: m === 'wood' }; };
@@ -102,7 +104,7 @@ function mount(mesh, S, c, drawn) {
   if (O.R) add(handMesh(O.R), L.sock.Socket_HandR); if (O.L) add(handMesh(O.L), L.sock.Socket_HandL);
   const tm = L.root.getObjectByName('ToolMount'); if (tm) tm.visible = !O.hideTool;
   u.weapon = c.w ? (ask('armOf', c.wk) || {}).anim || ANIMW[c.w] || 'sword' : null; // clip d'attaque (anim_graph)
-  S.lod = R.cur; S.sig = sg;
+  S.lod = R.cur; S.sig = sg; stepGrip.fresh(mesh); // prise en main posée dans l'image même (gfx_grip.js)
 }
 
 function gesture(mesh, c, on) {
@@ -115,8 +117,8 @@ function gesture(mesh, c, on) {
 // ce qui se voit change (empreinte), ou au changement de LOD.
 export function stepCarryGfx(ctx, s, p, dt) {
   if (!ctx || !ctx.entityMeshes || !s) return 0;
-  if (!armsTried) { armsTried = true; import('./gfx_arms.js').then((m) => { if (typeof m.armMesh === 'function') ARMS = m.armMesh; }, () => {}); }
-  stepCarryFx(ctx, s, dt); // répliques et regards des témoins, cercles qui attendent, bouton Dégainer (carry_fx.js)
+  if (!armsTried) loadArms();
+  stepCarryFx(ctx, s, dt); stepGrip(ctx, s, dt); // répliques et regards des témoins, cercles qui attendent, bouton Dégainer (carry_fx.js) ; prises en main (gfx_grip.js)
   const fx = ctx.cam ? ctx.cam.focusX : p.gridX * 2, fz = ctx.cam ? ctx.cam.focusZ : p.gridY * 2; let n = 0;
   C.t = (C.t || 0) + dt;
   for (const [id, mesh] of ctx.entityMeshes) {
@@ -136,3 +138,5 @@ export function stepCarryGfx(ctx, s, p, dt) {
   }
   return n;
 }
+// Planches et tests (tools/pw/grip.mjs) : monte ce que décrit c (forme de carry.carryOf) sur un humain riggé, arme en main si drawn.
+stepCarryGfx.show = (mesh, c, drawn) => loadArms().then(() => { const u = mesh.userData, S = u.carryS || (u.carryS = { objs: [], next: 0, want: drawn, shown: drawn, t: 0, sig: '', lod: -1 }); u.carryOn = 1; S.c = c; S.shown = drawn; mount(mesh, S, c, drawn); return S; });
