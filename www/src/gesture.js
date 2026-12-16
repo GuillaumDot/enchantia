@@ -2,11 +2,14 @@
 // npc_routine, humeur de life_anim, option choisie par le joueur, coup reçu en combat) ; ce fichier dit quel clip de la bibliothèque
 // (anim_lib.js) le montre : le métier par tranches de 20 min, le repas assis, la veillée, le salut selon le rôle et l'opinion, les
 // petits gestes d'attente selon l'heure, la force d'un coup et la zone touchée, le geste du héros pour chaque interaction.
+import { actMore } from './gest_more.js';
 
-// Gestes de métier qui alternent toutes les 20 min de jeu (deux voisins ne font pas le même au même moment)
+// Gestes de métier qui alternent toutes les 20 min de jeu (deux voisins ne font pas le même au même moment) ; des boucles seulement
 export const JOBS = { farmer: ['hoe', 'harvest', 'sow', 'dig'], smith: ['forge_hammer', 'sharpen', 'forge_hammer', 'tend_fire'], hunter: ['sharpen', 'crouch', 'hands_hips'],
   merchant: ['talk', 'arms_crossed', 'hands_hips', 'read'], priest: ['pray', 'read', 'talk'], guard: ['guard', 'arms_crossed', 'guard', 'hands_hips'], scout: ['hands_hips', 'guard', 'think'],
-  scholar: ['read', 'think', 'talk'], beggar: ['beg'], bandit: ['sharpen', 'arms_crossed'], cultist: ['pray', 'kneel'], warlord: ['arms_crossed', 'hands_hips'], wanderer: ['sit_warm', 'arms_crossed'] };
+  scholar: ['read', 'think', 'talk'], beggar: ['beg'], bandit: ['sharpen', 'arms_crossed'], cultist: ['pray', 'kneel'], warlord: ['arms_crossed', 'hands_hips'], wanderer: ['sit_warm', 'arms_crossed'],
+  homemaker: ['sweep', 'knead', 'wash', 'stir'], innkeeper: ['wipe_mug', 'talk', 'carry', 'sweep'], host: ['wipe_mug', 'talk', 'sweep'], servant: ['sweep', 'carry', 'wipe_mug'],
+  scribe: ['write_desk', 'read', 'write_desk'], clerk: ['write_desk', 'read', 'think'], copyist: ['write_desk', 'read'], chronicler: ['write_desk', 'think', 'read'] }; // les quatre derniers : fil Écrits
 const CALM = /^(idle|idle_breath)?$/, SEATED = ['sit_warm', 'sit_ground', 'sit_drink', 'sit_eat'], PLAY = ['clap', 'dance', 'cheer', 'laugh'];
 
 // Clip d'arrêt d'un PNJ : « base » est ce que donnaient la routine et l'humeur (npc_life.activityClip, life_anim), on l'enrichit.
@@ -47,7 +50,7 @@ export function fidgetFor(hour, mood, role, h, ill) {
   if (hour >= 21 || hour < 6) return k < 4 ? 'yawn' : k < 6 ? 'stretch' : 'look_around';
   if (hour < 8) return k < 3 ? 'stretch' : k < 5 ? 'yawn' : 'look_around';
   if (mood === 'cold') return 'look_around';
-  if (role === 'guard' || role === 'scout') return k < 4 ? 'look_around' : k < 6 ? 'stretch' : 'shrug';
+  if (role === 'guard' || role === 'scout') return k < 3 ? 'look_around' : k < 5 ? 'shade_eyes' : k < 6 ? 'stretch' : 'shrug';
   if (hour >= 11 && hour < 16 && k < 2) return 'wipe_brow';
   return ['look_around', 'scratch_head', 'shrug', 'stretch', 'look_around', 'scratch_head', 'yawn'][k];
 }
@@ -67,6 +70,7 @@ export function useGesture(key) {
 // Geste du héros pour une interaction : [clip, hauteur de la main sur la cible en m (-1 : le clip suffit), durée de la tenue en s
 // (0 : geste simple), distance d'arrêt devant la cible en m]. null : on garde le clip d'avant. tall : la cible est haute (cheval, cerf).
 export function actGesture(kind, o, sub, tall) {
+  const more = actMore(kind, o, sub, tall); if (more) return more; // serrures, guet, charges, charrettes, écrits (gest_more.js)
   if (kind === 'beast') {
     if (o === 'pet') return [tall ? 'pet_high' : 'pet', tall ? 1.25 : 0.7, 0, 0.95];
     if (o === 'feed') return ['feed_hand', tall ? 1.1 : 0.6, 0, 1];

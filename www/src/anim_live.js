@@ -14,6 +14,7 @@ import { joltBody, reachFor, TOUCH } from './anim_touch.js';
 import { libInfo } from './anim_lib.js';
 import { opinionOf, toneOf } from './npc_bonds.js'; import { toneFor } from './repute.js';
 import { greetFor, fidgetFor, hitForce, hitZone, useGesture, actGesture } from './gesture.js';
+import { feedSimAnim, stepSimAnim } from './anim_sim.js'; // gestes que réclame la simulation, contact du corps avec le décor
 
 const FL = MATH_CAPS.FLAGS, CM = MATH_CAPS.CELL_M, N = {}, Q = [], KEEP = [], CALM = /^(idle|idle_breath)?$/, TALL = /^(horse|stag|cow|bear)$/;
 const SND = { chop: 'syn_chop', mine: 'syn_mine', build: 'syn_chop', saw: 'syn_chop' }; // le son tombe avec le coup de hache, de pic, de marteau
@@ -67,7 +68,7 @@ function start(q) { // le héros est en place : le geste part, la main ira sur l
 export function feedAnimFx(app, ev, hooks) {
   const s = app.state, M = app.ctx.entityMeshes, get = (i) => (i >= 0 ? M.get(i + 1) : undefined);
   if (hooks && hooks.sound && !TOUCH.play) TOUCH.play = (k, m) => hooks.sound(k, m);
-  let put = -1;
+  let put = -1; feedSimAnim(app, ev);
   for (const e of ev) {
     const t = e.t;
     if (t === 'hit') {
@@ -134,7 +135,7 @@ export function stepAnimLive(ctx, s, p, dt) {
     idle(pm, pu, PR, dt, hr, s.playerIdx + 97, 'wanderer', '', (p.disease & 63) > 0);
     if ((A.st -= dt) <= 0 && !PR.flow.stance && PR.busy === 0) { A.st = 7; if (p.cold > 150) over(pm, 'shiver', { for: 3.5 }); else if (p.hp < p.maxHp * 0.3) over(pm, 'hold_wound', { for: 4 }); } // le corps du héros se lit comme celui des autres
   }
-  if (!L) return;
+  stepSimAnim(ctx, s, dt); if (!L) return;
   for (const it of L.near) {
     const m = it.mesh, u = m.userData, R = u.rig; if (!R) continue;
     const n = getNpc(s, it.i, N), f = n.bitFlags, alive = f & FL.ALIVE;
