@@ -4,6 +4,7 @@ import * as THREE from '../vendor/three.module.min.js';
 import { GLTFLoader } from '../vendor/GLTFLoader.js';
 import { clone as cloneSkinned } from '../vendor/SkeletonUtils.js';
 import { createClothMaterial, clothRegions, clothStyle, REGIONS } from './gfx_cloth.js';
+import { signUniforms, setSigns } from './gfx_signs.js';
 import { markUniforms, zoneAttr } from './gfx_marks.js';
 import { childKey, childClips } from './rig_child.js';
 
@@ -48,9 +49,9 @@ export function humanMorphs(L) { // bodyFat / bodyFitness / âge -> influences (
   return { Fat: cl((fat - 110) / 120), Thin: cl((90 - fat) / 60), Athletic: cl((fit - 120) / 80), Old: L.old ? 1 : 0, Belly: cl((fat - 140) / 100) * 0.6 }; // Stocky, Shoulders, Tall : cibles cassées sur les pièces hm_* (pointes), jamais utilisées
 }
 
-const tintMaterial = (metal, tint, style, L) => createClothMaterial(tint, style, metal, L.mk || (L.mk = markUniforms())); // matières par région (gfx_cloth.js) : un seul programme partagé
+const tintMaterial = (metal, tint, style, L, sg) => createClothMaterial(tint, style, metal, L.mk || (L.mk = markUniforms()), sg); // matières par région (gfx_cloth.js) : un seul programme partagé
 const setTuck = (m, L) => { const k = L.tk || [0, 0, 0, 0, 0]; m.userData.tk.value.set(k[0], k[1], k[2], k[3]); m.userData.tk2.value = k[4]; }; // corps rentré sous les habits (wear.js)
-const humanMats = (L, tint, style) => { const m = [tintMaterial(false, tint, style, L), tintMaterial(true, tint, style, L)]; setTuck(m[0], L); return m; }; // [étoffe et corps, métal]
+const humanMats = (L, tint, style) => { const sg = setSigns(signUniforms(), L), m = [tintMaterial(false, tint, style, L, sg), tintMaterial(true, tint, style, L, sg)]; setTuck(m[0], L); return m; }; // [étoffe et corps, métal] ; signes partagés (gfx_signs.js)
 const TK = [new WeakMap(), new WeakMap()];
 function tuckAttr(o, v) { // 1 : sommet du corps qui rentre sous l'étoffe ; 0 : pièce (gfx_cloth.js)
   const g = o.geometry; let a = TK[v].get(g);
@@ -142,7 +143,7 @@ export function buildRiggedHuman(L, lod) { // Promise<Object3D | null> : corps +
 buildRiggedHuman.redress = (body, L) => {
   const u = body.userData, sfx = u.lod ? '_lod1' : '', keys = humanPieces(L), pm = u.pm || (u.pm = {}), hips = body.getObjectByName('Hips'), rig = hips ? hips.parent : body;
   const tint = humanTints(L), morphs = humanMorphs(L);
-  u.mats[0].userData.tint.forEach((c, k) => c.copy(tint[k])); for (const m of u.mats) m.userData.style.copy(clothStyle(L)); setTuck(u.mats[0], L);
+  u.mats[0].userData.tint.forEach((c, k) => c.copy(tint[k])); for (const m of u.mats) m.userData.style.copy(clothStyle(L)); setTuck(u.mats[0], L); setSigns(u.mats[0].userData.sg, L);
   for (const k in pm) if (!keys.includes(k)) { for (const o of pm[k]) o.removeFromParent(); delete pm[k]; }
   const add = keys.filter((k) => !pm[k]);
   return Promise.all(add.map((k) => loadHumanGlb(k + sfx))).then((ps) => {
@@ -158,7 +159,7 @@ export function humanClips(L) { // clips LOD0 (les clips du LOD0 jouent tels que
 
 buildRiggedHuman.infant = (L) => loadHumanGlb('human_infant').then((b) => { // nourrisson statique, teinté par _region comme un humain
   if (!b) return null;
-  const tint = humanTints(L), style = clothStyle(L), mats = [tintMaterial(false, tint, style, L), tintMaterial(true, tint, style, L)], m = b.scene.clone(true);
+  const tint = humanTints(L), style = clothStyle(L), mats = humanMats(L, tint, style), m = b.scene.clone(true);
   m.traverse((o) => { if (o.isMesh) dress(o, mats, {}); });
   return m;
 });

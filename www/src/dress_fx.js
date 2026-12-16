@@ -10,7 +10,7 @@ import { attachGear } from './asset_manifest.js';
 const N = {}, SLICE = 40;
 let day = -1, at = -1;
 // Ce qui change le modèle : pièces, teintes, coupe, barbe, corps rentré, arme et bouclier en main.
-export const lookSig = (L) => JSON.stringify([humanPieces(L), L.skin, L.shirt, L.pants, L.boots, L.overCol, L.cloak, L.headCol, L.metal, L.trim, L.hair, L.beard, L.pat, L.pat1, L.dirt, L.tk, L.weapon, L.off]);
+export const lookSig = (L) => JSON.stringify([humanPieces(L), L.skin, L.shirt, L.pants, L.boots, L.overCol, L.cloak, L.headCol, L.metal, L.trim, L.hair, L.beard, L.pat, L.pat1, L.dirt, L.tk, L.weapon, L.off, L.sg, L.paint]);
 
 function clearSock(mesh, name) {
   const so = mesh.getObjectByName(name); if (!so) return;
@@ -26,7 +26,7 @@ function refreshParts(mesh) { // calques X-Ray (render3d) : liste des meshes à 
 // true si le look a changé (le modèle riggé suit dès que les pièces nouvelles sont chargées).
 export function redressMesh(s, i, mesh) {
   const u = mesh && mesh.userData; if (!u || u.beast || !u.look) return false;
-  const L = deriveNpcLook(getNpc(s, i, N), s.ext[i], s.day), sig = lookSig(L);
+  const L = deriveNpcLook(getNpc(s, i, N), s.ext[i], s.day, s), sig = lookSig(L);
   if (u.lookSig === undefined) u.lookSig = lookSig(u.look);
   if (sig === u.lookSig) return false;
   const old = u.look; L.age = old.age; L.mk = old.mk; u.look = L; u.lookSig = sig;

@@ -46,7 +46,7 @@ function buildMeshes(app) {
   for (let i = 0; i < s.npcCount; i++) {
     const n = getNpc(s, i, N);
     if (ctx.entityMeshes.has(n.entityId)) continue;
-    const m = buildEntityMesh(n, { beast: !!(n.bitFlags & FL.BEAST), kind: beastKind(n, s.ext[i]), ext: s.ext[i], day: s.day });
+    const m = buildEntityMesh(n, { beast: !!(n.bitFlags & FL.BEAST), kind: beastKind(n, s.ext[i]), ext: s.ext[i], day: s.day, s });
     m.position.set(n.gridX * 2, 0, n.gridY * 2);
     m.userData.age = n.ageLife & 7; // enfants : modèles à leur taille (human_child / human_infant), repli procédural réduit (rig_child.js)
     ctx.scene.add(m); ctx.entityMeshes.set(n.entityId, m);

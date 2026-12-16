@@ -37,7 +37,7 @@ function setHero(app) { // reconstruit le héros si l'équipement a changé (mê
   const s = app.state, idx = s.playerIdx, ext = s.ext[idx] || {}, sig = idx + JSON.stringify(ext.gear || {}) + JSON.stringify(ext.hg || 0);
   if (sig === P.sig && P.mesh) return;
   P.sig = sig; if (P.mesh) P.pivot.remove(P.mesh);
-  const m = buildEntityMesh(getNpc(s, idx), { beast: false, ext, day: s.day }); m.userData.auto = false; P.mesh = m; P.pivot.add(m);
+  const m = buildEntityMesh(getNpc(s, idx), { beast: false, ext, day: s.day, s }); m.userData.auto = false; P.mesh = m; P.pivot.add(m);
   upgradeHuman(m).then((ok) => { if (ok && m.userData.rig) m.userData.rig.play(m, 'idle'); }).catch(() => {});
 }
 

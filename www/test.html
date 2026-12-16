@@ -476,6 +476,12 @@ Object.assign(EXPORTS, {
   gfx_carry: 'GESTURE carryLook stepCarryGfx',
   carry_fx: 'UN_LINES uneaseLine stepCarryFx' });
 // <<< équipement porté
+// >>> signes des habits : listes ajoutées à part, pour ne pas heurter les lignes partagées (tools/addmod.mjs)
+CORE.push('signs'); ALL.push('signs', 'gfx_signs');
+Object.assign(EXPORTS, {
+  signs: 'CHARGE_FR ARMS_OF STAINS wealthOf signLook WEALTH_FR wealthWord signsText',
+  gfx_signs: 'SIGN_PARS SIGN_ALBEDO SIGN_POST SIGN_LIGHT signUniforms setSigns SIGN_ROUGH' });
+// <<< signes des habits
 const assert = (c, m) => { if (!c) throw new Error(m || 'assertion'); };
 async function test(name, fn) { try { await fn(); results.push([true, name]); } catch (e) { results.push([false, name, e && (e.stack || e.message) || String(e)]); } }
 const src = (m) => (globalThis.__readSrc ? globalThis.__readSrc(m) : fetch(SRC + m + '.js').then((r) => r.text()));
@@ -5166,6 +5172,42 @@ await test('Habits sans conflit, corps sous l\'étoffe, cheveux et barbe qui pou
   assert(E.fireMenu(sv, h, { sidx: 0 }).some((o) => o.k === 'groom_cut'), 'au feu de camp : se couper les cheveux');
 });
 // <<< tests armes, armures et tenues
+// >>> tests signes des habits
+await test('Signes des habits : armes du bourg sur la cotte du guet, couronne du roi, brassard des bandes, écharpe du grade, taches du métier, bourse et réputation lisibles', async () => {
+  const im = (m) => M[m] || import(SRC + m + '.js'), [SG, NL, GS] = await Promise.all(['signs', 'npc_look', 'gfx_signs'].map(im));
+  const P = (o, e) => NL.deriveNpcLook({ entityId: 41, bitFlags: 513, faction: 1, level: 3, ageLife: 3, copper: 40, esteem: 50, dread: 0, ...o }, e);
+  // bannières : guet du bourg à ses armes, soldats du roi à la couronne, capitaine à l'écharpe d'or
+  const w7 = P({}, { cls: 0, town: 7 }), w11 = P({ entityId: 42 }, { cls: 0, town: 11 }), w7b = P({ entityId: 43 }, { cls: 0, town: 7 });
+  assert(w7.trade === 'watch' && w7.sg.sh === SG.ARMS_OF[7][2] && w7.overCol === SG.ARMS_OF[7][0] && w7.trim === SG.ARMS_OF[7][1] && w7b.sg.sh === w7.sg.sh && w11.sg.sh !== w7.sg.sh, 'guet de Rochefer à ses armes, Croix-des-Vents aux siennes');
+  const so = P({}, { cls: 0, town: 7, unit: 2 }), cap = P({}, { cls: 0, town: 7, unit: 2, rank: 1 });
+  assert(so.sg.sh === 11 && so.overCol === 0x1c2a5a && !(so.sg.fl & 2) && cap.sg.fl & 2 && cap.sg.w > so.sg.w, 'soldat du roi couronné, capitaine à l\'écharpe et mieux mis');
+  // bandes : même repaire, même brassard ; prêtre au soleil ; culte à l'œil
+  const b1 = P({ entityId: 51, faction: 2, bitFlags: 4097 }, { site: 'ecorcheurs' }), b2 = P({ entityId: 52, faction: 2, bitFlags: 4097 }, { site: 'ecorcheurs' }), b3 = P({ entityId: 53, faction: 2, bitFlags: 4097 }, { site: 'loups' });
+  assert(b1.sg.fl & 1 && b1.sg.bd === b2.sg.bd && b1.sg.bd === 0x7a1010 && b3.sg.fl & 1 && b1.sg.w <= 0.13, 'brassard des Écorcheurs, d\'une autre bande, misère des brigands');
+  assert(P({}, { cls: 3 }).sg.sh === 13, 'prêtre au soleil du temple');
+  // métier : suie, farine ; tablier qui le dit ; richesse par la bourse
+  const sm = P({}, { cls: 4 }), smRich = P({ copper: 200 }, { cls: 4, town: 0 }), smPoor = P({ copper: 0 }, { cls: 4, town: 10 });
+  assert(sm.stain === 'smith' && sm.sg.pw === 1 && sm.sg.z[1] > 0.5 && sm.sg.st === SG.STAINS.smith.c, 'forgeron couvert de suie');
+  assert(smRich.sg.w > sm.sg.w && sm.sg.w > smPoor.sg.w && smRich.sg.fl & 8 && !(smPoor.sg.fl & 8), 'bourse et bourg : broderies du riche, rien chez le pauvre');
+  // réputation : l'estimé soigné à la fibule, le craint peint et taché de sang
+  const est = P({ esteem: 130 }, { cls: 0, town: 7 }), dr = P({ dread: 120 }, { cls: 0, town: 7 });
+  assert(est.sg.fl & 4 && est.dirt < w7.dirt && dr.paint && dr.stain === 'blood', 'estime -> fibule et mise soignée ; crainte -> peinture et sang');
+  // ce qu'un regard en dit (fiche du regard)
+  const tx = SG.signsText(w7).join(' · '), tc = SG.signsText(cap).join(' · ');
+  assert(/armes de Rochefer/.test(tx) && /couronne du roi/.test(tc) && /capitaine/.test(tc) && /suie/.test(SG.signsText(sm).join()), 'texte : ' + tx + ' / ' + tc);
+  // shader : uniformes posés, insérés dans le programme des habits
+  const u = GS.setSigns(GS.signUniforms(), cap); assert(u.uSg.value.x === 11 && (u.uSg.value.w & 2) && u.uSgC.value[1].getHex() > 0, 'uniformes du shader');
+  const cl = await src('gfx_cloth'), rg = await src('human_rig'), dx = await src('dress_fx');
+  assert(/SIGN_ALBEDO/.test(cl) && /SIGN_ROUGH/.test(cl) && /Object\.assign\(sh\.uniforms, sg\)/.test(cl) && /setSigns\(u\.mats\[0\]\.userData\.sg, L\)/.test(rg) && /L\.sg/.test(dx), 'branché : shader, rhabillage, empreinte');
+  // vrai monde : chacun a ses signes, déterministes ; guet et soldats armoriés, métiers tachés, bourses variées
+  const s = createWorldState(7); M.collide.installCollide(s, M.grid.getCell); const C = await import(SRC + 'sim_core.js'); C.populateWorld(s, { name: 'Veilleur' });
+  let n = 0, crest = 0, stained = new Set(), lo = 0, hi = 0;
+  for (let i = 0; i < s.npcCount; i++) { const g = getNpc(s, i, {}); if (!(g.bitFlags & 1) || g.bitFlags & 256) continue; const L = NL.deriveNpcLook(g, s.ext[i], 0, s); n++;
+    if (L.sg.sh > 0 && L.sg.sh < 12) crest++; if (L.stain) stained.add(L.stain); if (L.sg.w <= 0.2) lo++; if (L.sg.w >= 0.6) hi++;
+    if (i % 37 === 0) assert(JSON.stringify(NL.deriveNpcLook(getNpc(s, i, {}), s.ext[i], 0, s).sg) === JSON.stringify(L.sg), 'déterministe'); }
+  assert(n > 200 && crest >= 10 && stained.size >= 5 && lo >= 5 && hi >= 3, `monde : ${n} gens, ${crest} armoriés, taches ${[...stained]}, ${lo} pauvres, ${hi} riches`);
+});
+// <<< tests signes des habits
 // >>> tests équipement porté
 await test('Équipement porté : chaque arme a sa place (fourreau de cuir, dos façon Berserk, bandoulière), bouclier au dos, sac selon la charge, ce qu\'on transporte se voit', async () => {
   const C = M.carry, CL = M.carry_links, s = createWorldState(7); s.minute = 720;

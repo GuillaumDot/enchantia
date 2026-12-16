@@ -53,7 +53,7 @@ function buildBeast(variant, stage) {
 
 export function buildEntityMesh(npc, opts = {}) {
   const beast = !!opts.beast, asset = resolveVisualAsset(beast ? 'beast_' + (opts.kind || 'wolf') : 'human');
-  const look = beast ? null : opts.look || deriveNpcLook(npc, opts.ext, opts.day); // rôle, tenue, coiffe, arme : déterministes par entityId
+  const look = beast ? null : opts.look || deriveNpcLook(npc, opts.ext, opts.day, opts.s); // rôle, tenue, coiffe, arme : déterministes par entityId
   if (look && opts.tint !== undefined) look.shirt = opts.tint;
   const root = beast ? buildBeast(npc.beastVar | 0, npc.stage | 0) : buildHumanModel(look);
   root.userData = { entityId: npc.entityId, faction: npc.faction | 0, beast, kind: opts.kind || 'wolf', hostile: beast || !!((npc.bitFlags | 0) & 4096) || (npc.faction | 0) === 2, asset, anim: 'idle', t: 0, st: createAnimState(), morph: 0, effects: 0, injury: 0, tick: tickAnim,

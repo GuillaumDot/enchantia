@@ -7,6 +7,7 @@
 import * as THREE from '../vendor/three.module.min.js';
 import { patchDarkDioramaMaterial } from './gfx_materials.js';
 import { MARK_GLSL, markUniforms } from './gfx_marks.js';
+import { SIGN_PARS, SIGN_ALBEDO, SIGN_POST, SIGN_LIGHT, SIGN_ROUGH, signUniforms } from './gfx_signs.js';
 
 export const REGIONS = 14; // 0 peau 1 chemise 2 braies 3 cuir 4 cheveux 5 surcouche 6 plates 7 cape 8 coiffe 9 galon 10 naturel 11 mailles 12 matelassé 13 fourrure
 const REMAP = [[/mail/, 6, 11], [/gambeson/, 10, 12], [/^hm_fur|cloak_fur/, 10, 13]]; // pièce .glb : région d'origine -> matière
@@ -25,7 +26,7 @@ export function clothStyle(L) { // look (npc_look.js) -> motif de la surcouche, 
   return new THREE.Vector4(+L.pat || 0, L.pat1 | 0, Math.max(0, Math.min(1, L.dirt ?? 0.2)), ((L.seed | 0) % 997) / 997);
 }
 
-const PARS = /* glsl */`uniform vec3 uTint[${REGIONS}]; uniform vec4 uStyle; varying float vReg; varying vec3 vBP;\n`;
+const PARS = /* glsl */`uniform vec3 uTint[${REGIONS}]; uniform vec4 uStyle; varying float vReg; varying vec3 vBP;\n` + SIGN_PARS;
 
 // Après color_fragment : diffuseColor.rgb = gris cuit du modèle (occlusion) ou couleur propre (régions 10, 12, 13).
 const ALBEDO = /* glsl */`
@@ -46,6 +47,7 @@ if (c_p > .5) { vec3 c_c2 = mix(vec3(dot(uTint[9], vec3(.3333))), uTint[9], .78)
   else { c_m = step(.63, vn2(vec2(c_a * 2.6, vBP.y * 7.) + c_sd)) * .75 * c_k; c_c2 = c_col * .58 + .012; }                   // pièces rapportées
   c_col = mix(c_col, c_c2, c_m); }
 if (c_r == 9) c_col *= 1.15;
+` + SIGN_ALBEDO + `
 if (uDetail > .5) {
   float c_n = vn2(vec2(c_a * 3.1, vBP.y * 6.3) + c_sd), c_low = smoothstep(1.32, .5, vBP.y);
   if (c_cloth > .5) { // plis : longs et creusés sur capes, robes et pans ; froissé court sur manches et braies
@@ -53,8 +55,8 @@ if (uDetail > .5) {
     c_fa = c_mid * mix(.22, 1., c_low * float(c_r == 5 || c_r == 7)) * (1. - c_quilt * .7);
     c_col *= 1. - .26 * c_fa * (.5 - .5 * (sin(c_ph) * .6 + sin(c_ph * 2. + 1.7) * .4));
     c_col *= 1. - .16 * c_mid * float(c_r == 1 || c_r == 2 || c_r == 8) * smoothstep(.2, 1., sin(vBP.y * 44. + c_n * 7.)) * smoothstep(.3, .6, c_n);
-    float c_w = c_r == 2 || c_r == 7 ? sin((c_u + vBP.y) * 610.) : sin(c_u * 700.) * sin(vBP.y * 700.);                     // sergé de laine / toile de lin
-    c_col *= 1. + .11 * c_w * c_near;
+    float c_wf = mix(.6, 1.4, uSg.y), c_w = c_r == 2 || c_r == 7 ? sin((c_u + vBP.y) * 610. * c_wf) : sin(c_u * 700. * c_wf) * sin(vBP.y * 700. * c_wf);                     // sergé de laine / toile de lin
+    c_col *= 1. + mix(.2, .05, uSg.y) * c_w * c_near;                                                                          // toile grossière du pauvre, fine du riche (gfx_signs.js)
     if (c_quilt > .5) { vec2 c_d = fract(vec2(c_u + vBP.y, c_u - vBP.y) * 11.) - .5; c_col *= mix(1., .52 + .6 * smoothstep(0., .11, min(abs(c_d.x), abs(c_d.y))), c_mid); } // losanges piqués
     if (c_r == 9) c_col *= 1. + .3 * c_near * step(.5, fract(c_u * 55. + vBP.y * 55.));                                      // galon brodé
   } else if (c_lea > .5) { float c_g = vn2(vec2(c_u, vBP.y) * 170.); c_col *= 1. + (.2 * (c_g - .5) + .12 * (c_ao - .55)) * (.3 + .7 * c_near); c_gl = c_g * c_near; } // grain, arêtes patinées
@@ -66,12 +68,12 @@ if (uDetail > .5) {
   c_col = mix(c_col, vec3(.085, .068, .05) * (.7 + .3 * c_ao), min(c_mud, .78));
   c_col *= 1. - uStyle.z * .3 * (c_cloth + c_lea) * smoothstep(.5, .78, vn2(vec2(c_a * 2.1, vBP.y * 2.9) - c_sd));           // taches
 }
-` + MARK_GLSL.albedo + `diffuseColor.rgb = c_col;
+` + SIGN_POST + MARK_GLSL.albedo + `diffuseColor.rgb = c_col;
 `; // marques : sang, déchirures, bandages, cicatrices (gfx_marks.js)
 const ROUGH = /* glsl */`
-float c_ro = c_skin * .56 + c_lea * (.44 + .2 * c_gl) + c_hair * .4 + c_fur * .95 + c_cloth * (c_r == 9 ? .6 : .93) + c_met * (c_mail > .5 ? .52 : .27 + .2 * c_gl);
+float c_ro = c_skin * .56 + c_lea * (.44 + .2 * c_gl) + c_hair * .4 + c_fur * .95 + c_cloth * (c_r == 9 ? .6 : mix(.98, .82, uSg.y)) + c_met * (c_mail > .5 ? .52 : .27 + .2 * c_gl);
 roughnessFactor = mix(c_ro, roughnessFactor, c_nat);
-` + MARK_GLSL.rough;
+` + SIGN_ROUGH + MARK_GLSL.rough;
 const METAL = /* glsl */`metalnessFactor = mix(c_met * (c_mail > .5 ? .8 : .94), metalnessFactor, c_nat);\n`;
 const NORMAL = /* glsl */`if (c_fa > 0.) normal = normalize(normal - cross((viewMatrix * vec4(0., 1., 0., 0.)).xyz, normal) * c_fd * c_fa * .34);\n`;
 // Avant opaque_fragment : rebond du sol et du ciel (le côté à l'ombre n'est plus noir), duvet des étoffes, peau traversée par la lumière.
@@ -79,7 +81,8 @@ const LIGHT = /* glsl */`
 { float c_f = 1. - clamp(dot(normal, normalize(vViewPosition)), 0., 1.), c_f3 = c_f * c_f * c_f; vec3 c_al = diffuseColor.rgb * (1. - c_met * .85);
   outgoingLight += c_al * (uSunCol * (.2 - .15 * vWN.y) + vec3(.01, .014, .022) * (1. + uNightFactor));
   outgoingLight += c_al * (uSunCol * .7 + .02) * c_f3 * (c_cloth * .8 + c_fur * 1.2 + c_hair * .5);
-  outgoingLight += c_al * vec3(.5, .13, .08) * uSunCol * c_skin * c_f * .7; }
+  outgoingLight += c_al * vec3(.5, .13, .08) * uSunCol * c_skin * c_f * .7;
+` + SIGN_LIGHT + `}
 `;
 
 // Le corps rentre sous ce qui le couvre (wear.js L.tk, en mètres) : le long de sa normale de repos, avant morphs et squelette ; morceau
@@ -88,11 +91,11 @@ const LIGHT = /* glsl */`
 // qui alternent sur un même squelette étirent les pièces dans swiftshader).
 const TUCK = 'float tkA = _zone < .5 ? uTk.x : _zone < 1.5 ? 0. : _zone < 3.5 ? (position.y > 1.15 ? uTk.y : uTk.z) : (position.y > .55 ? uTk.w : uTk2);\ntransformed -= normal * (tkA * _tuck);\n';
 
-export function createClothMaterial(tint, style, metal = false, mk = markUniforms()) { // matériau par PNJ : uTint[14] + uStyle + marques, programme partagé par tous
+export function createClothMaterial(tint, style, metal = false, mk = markUniforms(), sg = signUniforms()) { // matériau par PNJ : uTint[14] + uStyle + marques, programme partagé par tous
   const m = patchDarkDioramaMaterial(new THREE.MeshStandardMaterial({ vertexColors: true, roughness: metal ? 0.42 : 0.88, metalness: metal ? 0.85 : 0.12 }), { rimLight: true, grain: false });
   const prev = m.onBeforeCompile, key = m.customProgramCacheKey(), tk = { value: new THREE.Vector4() }, tk2 = { value: 0 };
   m.onBeforeCompile = (sh, r) => {
-    prev(sh, r); sh.uniforms.uTint = { value: tint }; sh.uniforms.uStyle = { value: style }; sh.uniforms.uMk = mk.uMk; sh.uniforms.uMk0 = mk.uMk0; sh.uniforms.uTk = tk; sh.uniforms.uTk2 = tk2;
+    prev(sh, r); sh.uniforms.uTint = { value: tint }; sh.uniforms.uStyle = { value: style }; sh.uniforms.uMk = mk.uMk; sh.uniforms.uMk0 = mk.uMk0; sh.uniforms.uTk = tk; sh.uniforms.uTk2 = tk2; Object.assign(sh.uniforms, sg);
     sh.vertexShader = 'attribute float _region; attribute float _tuck;\nvarying float vReg; varying vec3 vBP;\nuniform vec4 uTk; uniform float uTk2;\n' + MARK_GLSL.vert + sh.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\nvReg = _region; vBP = position; ' + MARK_GLSL.vbody + TUCK)
       ;
     sh.fragmentShader = PARS + MARK_GLSL.pars + sh.fragmentShader.replace('#include <color_fragment>', '#include <color_fragment>\n' + ALBEDO)
@@ -100,6 +103,6 @@ export function createClothMaterial(tint, style, metal = false, mk = markUniform
       .replace('#include <normal_fragment_maps>', '#include <normal_fragment_maps>\n' + NORMAL).replace('#include <opaque_fragment>', LIGHT + '#include <opaque_fragment>');
   };
   m.customProgramCacheKey = () => 'cloth' + key;
-  m.userData.tint = tint; m.userData.style = style; m.userData.tk = tk; m.userData.tk2 = tk2; // uTk : de combien le corps rentre (seuls les sommets _tuck = 1 bougent)
+  m.userData.tint = tint; m.userData.style = style; m.userData.tk = tk; m.userData.tk2 = tk2; m.userData.sg = sg; // uTk : de combien le corps rentre (seuls les sommets _tuck = 1 bougent)
   return m;
 }

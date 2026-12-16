@@ -7,13 +7,16 @@
 //   node tools/pw/rig.mjs planche.png --hide '^Mesh_'              cache des meshes (regex sur le nom) : pièces seules, corps seul
 //   node tools/pw/rig.mjs planche.png --looks looks.json                [{ "t": "titre", "fat": 220, "armor": 2, "over": "robe", … }, …]
 // Chaque entrée surcharge un look de base (npc_look.deriveNpcLook d'un paysan), puis passe par wear.wearLook si --wear (règles de couches).
+//   node tools/pw/rig.mjs gens.png --world 'guard@rochefer,trade:miller,unit,rank,rich,poor' [--seed 7 --days 2] [--root /tmp/mainwt]
+// --world : tenues de vrais habitants d'un monde simulé sous Node avec le code de --root (tools/lib/world_looks.mjs) : avant/après.
 import fs from 'fs';
 import { launch, serve, shot } from './lib.mjs';
+import { worldLooks } from '../lib/world_looks.mjs';
 
 const argv = process.argv.slice(2), has = (k) => { const i = argv.indexOf(k); if (i < 0) return false; argv.splice(i, 1); return true; };
 const opt = (k, d) => { const i = argv.indexOf(k); if (i < 0) return d; const v = argv[i + 1]; argv.splice(i, 2); return v; };
 const CLIP = opt('--clip', 'walk'), T = +opt('--t', 0.35), DPR = +opt('--dpr', 1), COLS = +opt('--cols', 8), LOOKS = opt('--looks'), HIDE = opt('--hide', ''), ROOT = opt('--root'), BACK = has('--back'), SIDE = has('--side'), WEAR = has('--wear'), BUST = has('--bust');
-const out = argv[0] || 'rig.png';
+const WORLD = opt('--world'), SEED = +opt('--seed', 7), DAYS = +opt('--days', 2), out = argv[0] || 'rig.png';
 const DEF = [
   { t: 'maigre, tunique', fat: 50, fit: 80, over: 'tunic' }, { t: 'gros, tunique', fat: 240, over: 'tunic' }, { t: 'athlète, gilet', fit: 220, over: 'vest' },
   { t: 'vieux, robe', old: 1, over: 'robe' }, { t: 'gros, robe', fat: 240, over: 'robe' }, { t: 'gambison + gilet', armor: 1, over: 'vest' },
@@ -25,7 +28,7 @@ const DEF = [
   { t: 'haillons gros', fat: 230, over: 'rags' }, { t: 'femme grosse robe', sex: 1, fat: 230, over: 'robe' }, { t: 'femme mailles', sex: 1, armor: 2, over: 'tabard' },
   { t: 'lanterne + bouclier', tool: 'lantern', off: 'wpn_shield' }, { t: 'gants + plates', armor: 3, gloves: 1 },
 ];
-const looks = LOOKS ? JSON.parse(fs.readFileSync(LOOKS, 'utf8')) : DEF;
+const looks = WORLD ? await worldLooks({ root: ROOT, who: WORLD, seed: SEED, days: DAYS }) : LOOKS ? JSON.parse(fs.readFileSync(LOOKS, 'utf8')) : DEF;
 const g = await launch({ w: COLS * 160, h: Math.ceil(looks.length / COLS) * 300, dpr: DPR, touch: false });
 await serve(g.page, ROOT, (p) => (p === '/__rig.html' ? { body: '<!doctype html><meta charset="utf-8"><body style="margin:0;background:#1c1612"><canvas id="c"></canvas></body>' } : null));
 await g.page.goto('http://g/__rig.html');
