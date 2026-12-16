@@ -106,4 +106,7 @@ for (const [key, specs, o = {}] of PLAN) {
 console.log(`${nfile} fichiers, ${(total / 1048576).toFixed(2)} Mo`);
 if (Object.keys(LOOPS).length) console.log('Longueurs de boucle (audio_files.js LOOP_LEN) :', JSON.stringify(LOOPS));
 if (Object.keys(VO).length) console.log('Voix (audio_files.js VOICES) :', JSON.stringify(VO));
-if (process.argv.includes('--credits')) writeFileSync(new URL('../docs/CREDITS_AUDIO.md', import.meta.url), CREDIT(PLAN));
+if (process.argv.includes('--credits')) { // la table, puis la page Crédits du jeu qui en découle (tools/credits.mjs)
+  writeFileSync(new URL('../docs/CREDITS_AUDIO.md', import.meta.url), CREDIT(PLAN));
+  const { creditsHtml } = await import('./credits.mjs'); writeFileSync(new URL('../www/credits.html', import.meta.url), creditsHtml(CREDIT(PLAN)));
+}

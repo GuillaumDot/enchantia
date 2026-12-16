@@ -59,8 +59,8 @@ export function famOf(key) {
   if (/^shield/.test(key)) return 'shield';
   if (/^(bandage|tourniquet)$/.test(key)) return 'bandage';
   if (/^(stone|torch|oil)$/.test(key)) return 'throw';
-  const m = /^(hatchet|pickaxe|sickle|rod|knife|hammer)/.exec(key);
-  return m ? m[1] : '';
+  const m = /^(hatchet|pickaxe|sickle|scythe|rod|knife|hammer)/.exec(key);
+  return m ? (m[1] === 'scythe' ? 'sickle' : m[1]) : ''; // la faux se manie comme la serpe
 }
 
 // Rang tiré du métier, du rang et de ce qu'il porte (habitant sans mémoire, ou point de départ du héros).

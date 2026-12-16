@@ -18,6 +18,7 @@ import { guardOf } from './combat_guard.js';
 import { spawnSparks } from './vfx_weather.js';
 import { TOUCH } from './anim_touch.js';
 import { strikeOf, defendOf, guardOf as stanceOf, LEAD, metalOf } from './fight_style.js';
+import { guarding } from './combat_env.js'; import { guardUp } from './guard_up.js';
 
 const FL = MATH_CAPS.FLAGS, N = {}, Q = [], DL = new WeakMap(), DEF = new WeakSet(), LAST = new Map(); // LAST : délai du dernier coup reçu par chacun, ce lot-ci
 export const FIGHTFX = { on: 1, ev: 0.36, max: 0.7, min: 0.04, every: 0.4 }; // contact par défaut (clip sans « hit »), délai au plus, garde revue toutes les 0,4 s
@@ -47,7 +48,8 @@ function strike(app, s, e, blow) { // un coup (touché, paré ou manqué) d'un h
   const t = contact(au, au.strike || n), k = blow ? (blow.f >= 2.2 ? 2 : blow.f >= 1.2 ? 1 : 0) : 0;
   DL.set(e, { t, k, back: blow && blow.back }); LAST.set(e.d, t);
   if (!m || !human(m) || getNpc(s, e.d, N).bitFlags & FL.ASLEEP || (e.t === 'hit' && e.dmg)) return;
-  const d = defendOf(n, e.part, armOf(s, e.d).base, shieldOf(s, e.d), e.t === 'hit', hash2D(e.d, s.tick >>> 4) >>> 0);
+  const gk = guarding(s, e.d) ? guardUp(s, e.d).k : ''; // en Parade : le geste dit ce que dit le journal (guard_up.js) : la lame pare, le bouclier bloque
+  const d = defendOf(n, e.part, armOf(s, e.d).base, shieldOf(s, e.d) || gk === 'shield', e.t === 'hit' || gk === 'blade', hash2D(e.d, s.tick >>> 4) >>> 0);
   DEF.add(e); later(Math.max(0, t - (LEAD[d] || 0.14)), () => { if (m.parent !== null) defend(m, a, d, e.t === 'miss' && metalOf(n, d)); });
 }
 

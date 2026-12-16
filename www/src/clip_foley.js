@@ -35,7 +35,13 @@ export const FOLEY = Object.freeze({
   push_heavy: '.3:v_grunt .6:drag', pull_drag: '.2:v_grunt .5:drag', lift_heavy: '.65:v_grunt', carry_heavy: '.9:v_grunt', strain: '.3:v_grunt',
   crank: '.4:click .8:click 1.2:click 1.3:seat', torch_raise: '.4:whoosh_f',
   // passages (PR 106, clips_flow)
-  land_hard: '.1:v_grunt', land_roll: '.5:body .9:scuff', fall_air: '.05:v_gasp', run_stop: '.1:scuff .3:scuff', hit_down: '.05:v_ouch'
+  land_hard: '.1:v_grunt', land_roll: '.5:body .9:scuff', fall_air: '.05:v_gasp', run_stop: '.1:scuff .3:scuff', hit_down: '.05:v_ouch',
+  die_sit: '.6:body 1:sit', die_kneel: '.4:knee .9:lie', die_chair: '.7:seat',
+  // coups et défenses par style (PR 106, clips_def) : l'air fendu avant le contact, l'appui ; le fer contre fer sonne par fight_fx (parry)
+  slash_low: '.28:whoosh', thrust_low: '.28:whoosh_s', staff_swing: '.3:whoosh_f', staff_sweep: '.32:whoosh_f .6:scuff', hook_r: '.18:whoosh_s',
+  body_blow: '.17:whoosh_s', duck: '.06:whoosh_s .3:scuff', slip_l: '.06:whoosh_s .28:scuff', block_high: '.12:body', block_low: '.12:body',
+  parry_high: '.1:body', parry_low: '.1:body .35:scuff', hop_back: '.08:whoosh_s .42:land', adjust_belt: '.3:cloth .8:body', disarm: '.1:v_ouch',
+  salute: '.3:body', beckon: '.4:body', point: '.4:body', listen_door: '.4:body'
 });
 
 const CACHE = new Map();

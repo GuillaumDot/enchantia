@@ -139,9 +139,9 @@ function act(s, idx, it, o, tool, e, n) {
     return { ok: true, text: gain({ plank: q }) + ' — l\'arbre est abattu', clip: 'forge_hammer', loot: { plank: q } };
   }
   if (o === 'mow') { // l'andain sèche sur place : du foin au sac (plus dans le fourré), la case redevient pré entretenu
-    const q = wildCell(s.grid, it.x, it.y, getCell(s.grid, it.x, it.y)) >= 4 ? 2 : 1;
+    const q = Math.max(1, (wildCell(s.grid, it.x, it.y, getCell(s.grid, it.x, it.y)) >= 4 ? 2 : 1) + jobFx(s, idx, tool, 'more')); // la main du faucheur (knack_jobs.js)
     add(e, 'hay', q); fell(s, it.x, it.y, 'grass');
-    setNpc(s, idx, { fatigue: Math.min(255, n.fatigue + 6) });
+    setNpc(s, idx, { fatigue: Math.min(255, n.fatigue + 6) }); knackUse(s, idx, tool, KN.pts.tool);
     return { ok: true, text: gain({ hay: q }) + ' — l\'herbe est fauchée', clip: 'loot_chest', loot: { hay: q } };
   }
   if (o === 'gather') {

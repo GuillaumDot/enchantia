@@ -81,6 +81,11 @@ export function feedActSounds(app, ev, P, winter = false) {
       case 'cover_break': cell('wood_break', e.x, e.y, 0.6); break;
       case 'ritual': at(e.ok ? 'syn_season' : 'syn_rumble', m, 0.7); break;
       case 'manhunt': P.playUi('syn_horn', 0.6); k++; break;
+      case 'ko': if (e.k === 'blow') { at('syn_fall', m, 0.9, 0.9, 0.3); if (mine) { P.playUi('syn_ring', 0.8); k++; } } break; // assommé : il s'effondre (afflict.js)
+      case 'ko_wake': say(e.idx, 'gasp', 'murmur'); break;
+      case 'poisoned': say(e.idx, 'grunt', 'talk'); break;
+      case 'knack_up': if (mine) { P.playUi(e.r >= 4 ? 'syn_fanfare' : 'syn_chime', 0.7); k++; } break; // un rang de plus (knack.js)
+      case 'spotted': case 'recognized': say(e.by, 'gasp', 'talk'); break; // « C'est lui ! » (wanted.js, interact_news.js)
       case 'nudge': at('syn_mat_cloth', m, 0.7); break;
       default:
     }

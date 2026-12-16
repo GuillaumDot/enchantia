@@ -31,10 +31,11 @@ MODULES.push('tidings', 'tid_carry', 'gazette', 'wanted', 'manhunt', 'tid_born',
 MODULES.push('guard_up', 'squad_sense'); // parade
 MODULES.push('clips_sim', 'clips_task', 'clips_flow', 'gest_more', 'env_probe', 'gest_events', 'anim_links', 'anim_inert', 'env_touch', 'anim_sim', 'npc_wait', 'wait_anim', 'gait', 'gait_feed', 'npc_camp', 'wake_view'); // gestes de la simulation et contact du décor
 MODULES.push('afflict', 'combat_blow', 'clips_def', 'fight_style', 'fight_fx'); // combat ressenti : coups, poids, assommer, poisons
-const ASSETS = ['./', './index.html', './ui.css', './manifest.json', './icon-192.png', './icon-512.png', './privacy.html', './vendor/three.module.min.js', './vendor/GLTFLoader.js', './vendor/SkeletonUtils.js', './ui_inv.css', './ui_win.css', './ui_fight.css',
+MODULES.push('ui_credits'); // fusion 102-108
+const ASSETS = ['./', './index.html', './ui.css', './manifest.json', './icon-192.png', './icon-512.png', './privacy.html', './credits.html', './vendor/three.module.min.js', './vendor/GLTFLoader.js', './vendor/SkeletonUtils.js', './ui_inv.css', './ui_win.css', './ui_fight.css',
   ...MODULES.map((m) => `./src/${m}.js`)];
 ASSETS.push('./ui_prog.css', ...['disciplines', 'weapon_life', 'forge_parts', 'mastery', 'physique', 'feats', 'masters', 'taming', 'squad_bonds', 'practice', 'forge_work', 'alchemy', 'circle', 'ui_disc', 'ui_forge', 'ui_alchemy', 'progress_fx'].map((m) => `./src/${m}.js`)); // progression, forge, domptage, escouade
-ASSETS.push('./ui_book.css', './fonts/im_fell_english_sc.woff2'); // interface : Grimoire et police d'imprimeur
+ASSETS.push('./ui_book.css', './fonts/im_fell_english_sc.woff2', './fonts/OFL.txt'); // interface : Grimoire et police d'imprimeur
 ASSETS.push(...['relief', 'gfx_terrain'].map((m) => `./src/${m}.js`)); // relief continu : hauteur et pente d'un point, sol et eau en surfaces lisses
 ASSETS.push(...['heft', 'movables', 'haul', 'interact_heft', 'gfx_heft'].map((m) => `./src/${m}.js`)); // objets déplaçables, poids et force
 ASSETS.push(...['owner', 'origin', 'outfit'].map((m) => `./src/${m}.js`)); // origine et propriétaire des objets

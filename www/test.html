@@ -431,6 +431,11 @@ Object.assign(EXPORTS, {
   fight_style: 'STYLE LEAD famOf zoneOf guardOf strikeOf defendOf metalOf',
   fight_fx: 'FIGHTFX feedFight fightLate stepFight' });
 // <<< combat ressenti : coups, poids, assommer, poisons
+// >>> fusion 102-108 : listes ajoutées à part, pour ne pas heurter les lignes partagées (tools/addmod.mjs)
+ALL.push('ui_credits');
+Object.assign(EXPORTS, {
+  ui_credits: 'renderCredits' });
+// <<< fusion 102-108
 const assert = (c, m) => { if (!c) throw new Error(m || 'assertion'); };
 async function test(name, fn) { try { await fn(); results.push([true, name]); } catch (e) { results.push([false, name, e && (e.stack || e.message) || String(e)]); } }
 const src = (m) => (globalThis.__readSrc ? globalThis.__readSrc(m) : fetch(SRC + m + '.js').then((r) => r.text()));
@@ -4401,7 +4406,7 @@ await test('Parade et escouade : bloquer, parer ou esquiver selon la prise ; ord
   let { s, p, f } = mk(); assert(GU.guardUp(s, p).k === 'blade' && GU.guardUp(s, p).pen === GU.GUARD.blade && GU.guardUp(s, p).keep === 0.5, 'épée : on pare');
   s.ext[p].gear.off = 'shield_wood'; const sh = GU.guardUp(s, p); assert(sh.k === 'shield' && sh.pen > GU.GUARD.blade && sh.keep < 0.5 && sh.he === 'bloque', 'bouclier : on bloque, mieux');
   s.ext[p].gear = { weapon: 'fists', armor: null }; const bare = GU.guardUp(s, p); assert(bare.k === 'bare' && bare.he === 'esquive', 'mains nues : on esquive');
-  setNpc(s, p, { carryGrams: 30000 }); assert(GU.guardUp(s, p).pen < bare.pen, 'chargé : on esquive moins'); setNpc(s, p, { carryGrams: 0 });
+  setNpc(s, p, { carryGrams: 120000 }); assert(GU.guardUp(s, p).pen < bare.pen, 'surchargé pour sa force : on esquive moins'); setNpc(s, p, { carryGrams: 0 });
   // en jeu : le malus au toucher suit la prise, le bouclier levé bloque plus souvent, et le coup qui passe est amputé d'autant
   ({ s, p, f } = mk()); s.ext[p].gear.off = 'shield_wood'; C.enterCombat(s, p); const cb = s.combat; cb.turn = cb.slots.indexOf(p);
   const h0 = C.previewAction(s, f, { kind: 'attack', targetIdx: p, part: 0 }).hit, b0 = GD.blockChance(s, f, p);

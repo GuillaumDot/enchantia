@@ -5,6 +5,7 @@ import { renderSheet, classFr } from './ui_sheet.js';
 import { renderInventory } from './ui_inventory.js';
 import { renderQuestJournal } from './ui_quests.js'; import { renderDisciplines } from './ui_disc.js'; import { renderForge } from './ui_forge.js'; import { renderAlchemy, renderCircle } from './ui_alchemy.js';
 import { renderSystem, renderSaveTab, renderDiag, renderMates } from './ui_system.js';
+import { renderCredits } from './ui_credits.js';
 import { startNotes } from './hero_start.js';
 import { lineage } from './dynasty.js';
 import { renderRepute } from './ui_society.js'; import { renderAlmanac } from './world_fx.js'; import { renderRealm } from './ui_realm.js';
@@ -21,7 +22,7 @@ const TABS = {
   map: [['Carte au Fusain', (b, app) => renderCharcoalMap(b, app.state, app)], ['Quêtes', (b, app) => renderQuestJournal(b, app.state)], ['Royaume', (b, app) => renderRealm(b, app.state)], ['Registre du Fief', (b, app) => renderDomainRegistry(b, app.state)]],
   kin: [['Compagnons', (b, app) => renderMates(b, app)], ['Famille & Foyer', (b, app) => renderFamilyPanel(b, app.state, app.state.playerIdx)],
     ['Liens', [['Ennemis jurés', (b, app) => renderBonds(b, app, -1)], ['Alliés jurés', (b, app) => renderBonds(b, app, 1)], ['Visages connus', (b, app) => renderBonds(b, app, 0)]]]], // Némésis dans les deux sens (ui_bonds.js)
-  sys: [['Réglages', (b, app) => renderSystem(b, app)], ['Sauvegarde', (b, app) => renderSaveTab(b, app)], ['Diagnostic', (b, app) => renderDiag(b, app)]]
+  sys: [['Réglages', (b, app) => renderSystem(b, app)], ['Sauvegarde', (b, app) => renderSaveTab(b, app)], ['Diagnostic', (b, app) => renderDiag(b, app)], ['Crédits', (b) => renderCredits(b)]] // licences des sons, de la police (ui_credits.js)
 };
 const NAMES = { character: 'Personnage', map: 'Monde', kin: 'Compagnons', sys: 'Système' };
 const ALIAS = { sheet: ['character', 0, 0], inv: ['character', 1], craft: ['character', 2], book: ['character', 3], quests: ['map', 1], family: ['kin', 1], bonds: ['kin', 2], settings: ['sys', 0],

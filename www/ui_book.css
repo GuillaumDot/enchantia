@@ -142,3 +142,6 @@ body.talking .joy-ctx { opacity: 0; }
 .ken h5 { margin: 6px 0 1px; font: 11.5px/1.1 var(--fell); color: #c9a45c; letter-spacing: .3px; } .ken p { margin: 0; }
 .ken.fold .kb { display: none; } .ken.fold { padding-bottom: 8px; }
 .ken .km { margin: 5px 0 0; font: italic 12.5px/1.25 Georgia, serif; color: #e9dcc2; } .ken .km.down { color: #f0b49a; } .ken .km.up { color: #cfe3a6; }
+/* Système > Crédits (ui_credits.js) : licences des sons et de la police */
+.credits-tab { font-size: 13px; line-height: 1.5; } .credits-tab h2 { font-size: 15px; margin: 14px 0 4px; color: var(--gold-hi, #d08a3a); }
+.credits-tab h3 { font-size: 13px; margin: 10px 0 2px; } .credits-tab .f { font-size: 11.5px; opacity: .8; margin: 0; } .credits-tab a { color: var(--gold, #d08a3a); word-break: break-all; }

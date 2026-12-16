@@ -5,6 +5,7 @@
 import { getNpc } from './state.js';
 import { guardOf } from './combat_guard.js';
 import { armOf, bodyOf, limp } from './combat_body.js';
+import { loadOf } from './body.js';
 
 export const GUARD = Object.freeze({ shield: 25, blade: 20, bare: 12, agile: 8, load: 25000, heavy: 6, leg: 8, floor: 4, block: 20,
   keep: Object.freeze({ shield: 0.3, blade: 0.5, bare: 0.6 }) }); // malus au toucher par prise ; part du coup qui passe la parade
@@ -16,7 +17,7 @@ export function guardUp(s, i) {
   const n = getNpc(s, i, N), w = armOf(s, i, n), k = guardOf(s, i).shield && bodyOf(s, i, n, BO).shield ? 'shield' : w.base !== 'fists' && !w.ammo && !w.nat ? 'blade' : 'bare';
   let pen = GUARD[k];
   if (k === 'bare') pen += Math.max(0, Math.min(GUARD.agile, Math.round(((n.bodyFitness | 0) - 100) / 12))); // le corps entraîné se dérobe mieux
-  if ((n.carryGrams | 0) > GUARD.load) pen -= GUARD.heavy; // le sac trop lourd fige
+  if (loadOf(n).lvl >= 2) pen -= GUARD.heavy; // surchargé pour sa force (body.js, la même loi que la marche) : le sac fige
   if (limp(s, i)) pen -= GUARD.leg; // une jambe touchée : on ne recule plus
   const W = WORD[k];
   return { k, pen: Math.max(GUARD.floor, pen), keep: GUARD.keep[k], word: W[0], he: W[1], you: W[2], label: W[3] };
