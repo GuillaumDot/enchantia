@@ -11,7 +11,7 @@ import { startLife } from './hero_start.js';
 
 const FL = MATH_CAPS.FLAGS, N = {}, O = {};
 export const TIES = Object.freeze({ spouse: ['Conjoint', 'veuf'], child: ['Enfant', 'héritier'], apprentice: ['Apprenti', 'successeur'], companion: ['Compagnon', 'compagnon'], stranger: ['Inconnu', 'vagabond'] });
-const WHY = { hunger: 'de faim', thirst: 'de soif', cold: 'de froid', bleed: 'vidé de son sang', ill: 'de maladie', wild: 'sous les crocs d\'une bête', combat: 'les armes à la main', fall: 'd\'une chute' };
+const WHY = { hunger: 'de faim', thirst: 'de soif', cold: 'de froid', bleed: 'vidé de son sang', ill: 'de maladie', wild: 'sous les crocs d\'une bête', combat: 'les armes à la main', fall: 'd\'une chute', gallows: 'au bout d\'une corde' };
 const LOYAL = 110; // loyauté à partir de laquelle un compagnon reprend le flambeau
 const ext = (s, i) => s.ext[i] || (s.ext[i] = { perks: [], traits: [], inv: {}, gear: { weapon: 'fists', armor: null }, spells: {}, points: 0 });
 const alive = (s, i) => i != null && i >= 0 && i < s.npcCount && !!(getNpc(s, i, O).bitFlags & FL.ALIVE) && !(O.bitFlags & FL.BEAST);

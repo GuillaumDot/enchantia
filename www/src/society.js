@@ -49,7 +49,7 @@ export function feedSociety(s, ev) {
       const at = a !== undefined ? getNpc(s, a, P) : v; commit(s, kind, at.gridX, at.gridY, { victim: e.idx }); k++;
     } else if (e.t === 'loot' && e.idx === s.playerIdx) { // pris dans le coffre d'une maison qui n'est pas la sienne : vol (sacrilège au temple)
       const p0 = getNpc(s, s.playerIdx, P), r = roomAt(e.x, e.y) || roomAt(p0.gridX, p0.gridY);
-      if (!r || ownerOf(s, { rid: r.id }).free) continue; // chez soi, chez les siens ou dans une maison à personne, on se sert (owner.js)
+      if (!r || ownerOf(s, { rid: r.id }).free || (s.lk && s.lk.ix && s.lk.ix.gift === r.id)) continue; // ou le crédule t'a dit de te servir (intrude.js) // chez soi, chez les siens ou dans une maison à personne, on se sert (owner.js)
       let v = 0; for (const q in e.got) { v += (q === 'copper' ? 1 : barterTrade.valueOf(q)) * e.got[q]; if (q !== 'copper') { const h = S.hot[q] || (S.hot[q] = [0, r.town, s.day]); h[0] += e.got[q]; h[1] = r.town; h[2] = s.day; } }
       const p = getNpc(s, s.playerIdx, P); commit(s, r.type === 'temple' ? 'sacrilege' : 'theft', p.gridX, p.gridY, { value: v, town: r.town }); k++;
     } else if (e.t === 'rent_default' && e.idx === s.playerIdx) { // outil loué, jamais rendu ni payé : pour le bailleur et son bourg, c'est un vol
@@ -67,7 +67,7 @@ export function feedSociety(s, ev) {
 // L'inconnu (tie 'stranger'), lui, n'est connu de personne : ni estime, ni crainte, ni couronne de cendres ; l'île reste comme le mort l'a laissée.
 function inherit(s, from, to, tie) {
   const S = soc(s); for (const k in S.rep) { S.rep[k][0] = Math.round(S.rep[k][0] / 2); S.rep[k][1] = Math.round(S.rep[k][1] / 2); }
-  Object.assign(S, { law: {}, cr: [], hot: {}, jail: null, home: null }, tie === 'stranger' ? { rep: {}, k: 0, king: 0, ash: 0 } : null); s.arrest = null;
+  Object.assign(S, { law: {}, cr: [], hot: {}, jail: null, home: null, fl: null }, tie === 'stranger' ? { rep: {}, k: 0, king: 0, ash: 0 } : null); s.arrest = null;
   for (const d of s.domains) if (d.owner === from) d.owner = to;
 }
 

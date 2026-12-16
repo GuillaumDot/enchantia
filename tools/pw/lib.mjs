@@ -68,9 +68,12 @@ export async function openGame({ root = ROOT, seed = 7, wait = 60000, ...o } = {
     await page.evaluate(() => import('./src/wake_view.js').then((W) => { for (let i = 0; i < 900 && W.closeEyes.open(); i++) W.stepWake(window.__app, 0.05); }));
   }
   await page.evaluate(() => { const p = window.__app.ctx.perf; if (p) p.cool = 1e9; }); // pas de baisse de Tier pendant les captures
+  await openEyes(page); // paupières du réveil (wake_view.js, PR 106) : sous swiftshader elles mettent une minute à s'ouvrir, l'image reste noire
   return g;
 }
 
+// Ouvre tout de suite les yeux du héros (écran noir du réveil, wake_view.js) : après le départ, un sommeil, un évanouissement.
+export const openEyes = (page) => page.evaluate(() => import('./src/wake_view.js').then((m) => { for (let i = 0; i < 3; i++) m.stepWake(window.__app, 60); }).catch(() => null));
 // Téléporte le héros (cases) ; la scène se recale à la prochaine image.
 export const tp = (page, x, y) => page.evaluate(([x, y]) => import('./src/state.js').then((S) => { const a = window.__app, s = a.state; S.setNpc(s, s.playerIdx, { gridX: x, gridY: y }); a.ctx.needsResync = true; }), [x, y]);
 // Heure du jeu (0-24, minutes permises : 18.5) ; tenue tant que hold > 0 s.

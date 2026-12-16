@@ -33,6 +33,7 @@ const cap = (k) => k.charAt(0).toUpperCase() + k.slice(1).replace(/_/g, ' ');
 
 export function itemInfo(key) { // { key, kind, slot, label, icon, grams, stats }
   if (itemInfo.wr && (key.startsWith('wr_') || key === 'paper')) return itemInfo.wr(key); // écrits et papier : wr_store.js
+  if (itemInfo.key && key.startsWith('key_')) return itemInfo.key(key); // clés de maison et de poterne : homes.js
   const w = WEAPON_MATRIX[key], a = ARMOR_MATRIX[key];
   if (w) return { key, kind: 'weapon', slot: 'weapon', two: TWO_HANDS.test(w.base), label: key === 'fists' ? 'Poings' : armOf.label(key), icon: w.base, mat: w.mat, grams: w.grams,
     stats: { Dégâts: w.dmg, Précision: w.acc, Pénétration: Math.round(w.pen * 100) + ' %', Portée: w.range, PA: w.ap } };

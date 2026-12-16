@@ -28,7 +28,8 @@ const PLANS = {
   tavern: [['prop_barrel', -1.15, -1.15, 0, 'store'], ['prop_barrel_02', -0.72, -1.2, 0, ''], ['int_table_wood', 0, -0.95, 0, 'bar', 1.25], ['int_cupboard', 0, -1.36, 0, ''],
     ['int_hearth', 1.26, -1, -1, 'hearth'], TABLE, CHAIR, ['int_table_wood', -1.18, 0, 1, 'seat'], ['int_bench', -0.72, 0, 1, ''], CANDLE2],
   smithy: [['forge_master', 0, -0.98, 0, 'forge', 0.8], ['int_table_wood', -1.05, -1.2, 0, 'store'], ['prop_barrel', 1.1, -1.1, 0, 'store'], LCHEST, ['int_bench', 1.3, 0, -1, 'seat']],
-  temple: [['shrine_z1', 0, -1.1, 0, 'altar', 0.9], ['int_candelabra', -1, -1.2, 0, 'store'], ['int_candelabra', 1, -1.2, 0, 'store'], BENCH, ['int_bench', 1.3, 0, -1, 'seat'], RUG, CANDLE, CANDLE2],
+  temple: [['shrine_z1', 0, -1.1, 0, 'altar', 0.9], ['int_candelabra', -1, -1.2, 0, 'store'], ['int_candelabra', 1, -1.2, 0, 'store'], BENCH, ['int_bench', 1.3, 0, -1, 'seat'], RUG, CANDLE, CANDLE2,
+    ['int_chest', 1.24, -0.72, -1, 'chest', 0.8]], // le tronc des offrandes, au mur près de l'autel, scellé (lock_mech.js : sceau) ; il partage la case du candélabre : le sol libre ne change pas
   barracks: [BED, ['int_cupboard', 0, -1.34, 0, 'store'], BED2, TABLE, CHAIR, LCHEST, ['prop_barricade', -1.3, 1.25, 1, '', 0.5]],
   prison: [BED, ['prop_portcullis', 0, -0.52, 0, 'store', 0.95], BED2, ['int_table_wood', 1.18, 0, 1, 'seat'], CHAIR, LCHEST],
   bathhouse: [['prop_well', -1, -1, 0, 'store', 0.8], HEARTH, ['prop_well', 1, -1, 0, 'store', 0.8], ['int_bench', 1.3, 0, -1, 'seat'], BENCH, ['int_cupboard', 0, 1.36, 2, '', 0.01]],
@@ -119,3 +120,9 @@ export function doorLink(x0, y0, x, y) {
 // Places des habitants : cases de lit (sommeil) ou de siège, dans l'ordre du plan ; repli = l'âtre (case jamais praticable).
 export function roomSpots(r, use) { const out = []; for (const it of r.items) if (it.use === use) out.push([it.cx, it.cy]); return out; }
 export function roomNook(r) { const it = r.items.find((q) => q.use === 'hearth') || r.items.find((q) => q.use && q.use !== 'bed' && q.use !== 'seat') || r.items.find((q) => q.use); return it ? [it.cx, it.cy] : [r.x, r.y]; }
+// Repère de la pièce -> monde (cases), avec le même miroir que plan() : décor posé par decor.js. (nx, nz) = direction locale
+// (normale d'un mur vers la pièce) rendue en angle du rendu (rotation.y : +Z du modèle tourné vers elle).
+roomSpots.local = (r, lx0, lz, nx = 0, nz = 1) => {
+  const [dx, dy] = r.d, mir = hv(r.x, r.y, 9) < 0.5 ? -1 : 1, lx = lx0 * mir, wx = nx * mir * dy + nz * dx, wy = -nx * mir * dx + nz * dy;
+  return { x: r.x + lx * dy + lz * dx, y: r.y - lx * dx + lz * dy, rot: Math.atan2(wx, wy) };
+};

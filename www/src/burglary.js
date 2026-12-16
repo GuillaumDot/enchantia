@@ -13,8 +13,10 @@ import { ROOMS, roomById, roomAt } from './interiors.js';
 import { wd, wardOf, wardStrength, raiseWard, WARD } from './ward.js';
 import { ambient, lightAt } from './light.js';
 import { doorLock, pickLock, pickChance, mine } from './locks.js';
+import { npcPick } from './pick_halt.js';
 import { roomChest } from './room_use.js';
 import { noteMethod } from './ward_adapt.js';
+import { npcCaught } from './theft_law.js';
 
 const FL = MATH_CAPS.FLAGS, N = {}, P = {}, NEAR = MATH_CAPS.NEAR_M / MATH_CAPS.CELL_M;
 // base : % par heure de nuit sans lune (presque rien sous la pleine lune) ; rest : jours entre deux coups d'un même repaire ;
@@ -75,23 +77,25 @@ function lurk(s, i, r, p) {
 function far(s, i, r) {
   const W = wardOf(s, r.town), h = hash2D(i, r.id, s.seed ^ s.day) >>> 0, dark = 1 - Math.min(1, lightAt(s, r.out[0], r.out[1]) * 2);
   const catchP = Math.min(THIEF.catchMax, wardStrength(s, r.town) * THIEF.guard + W.v) * (0.5 + 0.5 * (1 - dark));
-  if (h % 100 < catchP) { news(s, r, true, i); return 'caught'; }
-  const lvl = doorLock(s, r); if (lvl && ((h >>> 8) % 100) >= pickChance(s, i, lvl, r.out[0], r.out[1])) return 'foiled';
+  if (h % 100 < catchP) { news(s, r, true, i); npcCaught(s, i, r.town); return 'caught'; } // pris : même échelle que le héros (theft_law.js)
+  const lvl = doorLock(s, r, false, i); if (lvl && ((h >>> 8) % 100) >= pickChance(s, i, lvl, r.out[0], r.out[1])) return 'foiled';
   rob(s, i, r); news(s, r, false, i); return 'robbed';
 }
 
 // Près du héros : le voleur va à la porte, crochète, entre, vide le coffre, repart. Fin du coup : retour au repaire.
 function live(s, a, raiseAlarm) {
   const W = wd(s), i = a.i, n = getNpc(s, i, N), r = roomById(a.rid), e = s.ext[i] || {};
-  const end = () => { delete W.rally[i]; const c = SITES[e.town - 100]; if (c && (n.bitFlags & FL.ALIVE) && !(n.bitFlags & FL.COMBAT) && cheb(getNpc(s, s.playerIdx, P), n.gridX, n.gridY) > 12) setNpc(s, i, { gridX: Math.round(c.x), gridY: Math.round(c.y) }); tf(s).a = null; };
+  const end = () => { npcPick.end(s, i); delete W.rally[i]; const c = SITES[e.town - 100]; if (c && (n.bitFlags & FL.ALIVE) && !(n.bitFlags & FL.COMBAT) && cheb(getNpc(s, s.playerIdx, P), n.gridX, n.gridY) > 12) setNpc(s, i, { gridX: Math.round(c.x), gridY: Math.round(c.y) }); tf(s).a = null; };
   if (!(n.bitFlags & FL.ALIVE) || n.bitFlags & (FL.DEAD | FL.COMBAT) || s.tick > a.t) return end();
   if (a.st !== 'flee' && W.al[r.town] > s.tick) { a.st = 'flee'; W.rally[i] = { x: a.sp[0], y: a.sp[1], t: s.tick + 900 }; } // l'alerte sonne : il détale
   if (a.st === 'go' && cheb(n, r.out[0], r.out[1]) <= 1) a.st = 'pick';
-  if (a.st === 'pick') {
-    const q = pickLock(s, i, 'door', r.id);
-    if (q.cry >= 0) raiseAlarm(s, r.town, q.cry, i, 'bandit');
-    if (q.picked) { a.st = 'in'; a.t2 = s.tick + THIEF.stay; W.rally[i] = { x: r.x, y: r.y, t: a.t2 + 20 }; setNpc(s, i, { gridX: r.x, gridY: r.y }); }
-    else if (!((e.inv || {}).lockpick > 0)) { a.st = 'flee'; W.rally[i] = { x: a.sp[0], y: a.sp[1], t: s.tick + 900 }; }
+  if (a.st === 'pick') { // il y passe le temps que demande la serrure (pick_halt.npcPick) : qui le voit peut l'interpeller
+    const j = npcPick(s, i, 'door', r.id), q = j.halt || s.tick < j.until ? null : pickLock(s, i, 'door', r.id);
+    if (j.halt === 'fight') return end(); // il fait face à qui l'a interpellé
+    if (q) j.until = s.tick + j.d;
+    if (q && q.cry >= 0) raiseAlarm(s, r.town, q.cry, i, 'bandit');
+    if (q && q.picked) { npcPick.end(s, i); a.st = 'in'; a.t2 = s.tick + THIEF.stay; W.rally[i] = { x: r.x, y: r.y, t: a.t2 + 20 }; setNpc(s, i, { gridX: r.x, gridY: r.y }); }
+    else if (j.halt || (q && !((e.inv || {}).lockpick > 0))) { npcPick.end(s, i); a.st = 'flee'; W.rally[i] = { x: a.sp[0], y: a.sp[1], t: s.tick + 900 }; } // interpellé, ou crochet cassé : il détale
   } else if (a.st === 'in' && s.tick >= a.t2) {
     rob(s, i, r); news(s, r, false, i); setNpc(s, i, { gridX: r.out[0], gridY: r.out[1] });
     a.st = 'flee'; W.rally[i] = { x: a.sp[0], y: a.sp[1], t: s.tick + 900 };

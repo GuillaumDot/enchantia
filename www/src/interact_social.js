@@ -12,6 +12,7 @@ import { duesOf, arrestMenu, arrestChoose } from './justice.js';
 import { proposeTo, homeOf, homeChoices, homeChoose, homeGreet, isHome, parishOf, HOME } from './household.js';
 import { bizOf, buyBusiness, myDomains, employ, dismiss, wageOf, fiefView } from './fief.js';
 import { embargo } from './ashes.js';
+import { intrudeChoices, intrudeChoose } from './intrude.js'; import { lendKey, KEYS } from './keys.js';
 
 const FL = MATH_CAPS.FLAGS, N = {}, P = {}, E0 = Object.freeze({});
 const PRICE = { honored: 1.1, liked: 1.2, '': 1.3, disliked: 1.45, hated: 1.7, feared: 1 }; // redouté : personne n'ose le voler sur le prix
@@ -34,6 +35,7 @@ export function socialChoices(s, i, mode = 'root') {
   const out = [];
   if (s.arrest && s.arrest.by === i) return { only: true, list: arrestMenu(s).map((c) => ({ k: 'a_' + c.k, label: c.label, off: c.off })) };
   if (mode === 'home') return { only: true, list: homeChoices(s) };
+  const xi = intrudeChoices(s, i); if (xi) return { only: true, list: xi }; // trouvé chez lui : il attend une explication (intrude.js)
   const n = getNpc(s, i, N), p = getNpc(s, s.playerIdx, P), e = s.ext[i] || E0;
   if (mode !== 'root' || (n.ageLife & 7) < 3) return { only: false, list: out };
   const H = homeOf(s), aff = (e.affection || E0)[s.playerIdx] | 0, single = !((n.bitFlags | p.bitFlags) & FL.MARRIED);
@@ -44,6 +46,7 @@ export function socialChoices(s, i, mode = 'root') {
     if (aff >= 10) out.push({ k: 's_court', label: `Rester un moment avec ${e.sex ? 'elle' : 'lui'}`, off: e.cd === s.day });
     if (aff >= HOME.love) out.push({ k: 'marry', label: 'Veux-tu m\'épouser ?' });
   }
+  if (Math.max(aff, e.op | 0) >= KEYS.trust && e.house && !(H && H.sp === i)) out.push({ k: 's_key', label: 'Me confierais-tu une clé de chez toi ?' }); // habilité à entrer (keys.js)
   const b = bizOf(s, i);
   if (b) out.push({ k: 's_buy', label: b.price ? `Racheter ${ART[b.kind]} (${b.price} c)` : `Racheter ${ART[b.kind]}`, off: b.price > 0 && p.copper < b.price });
   if (mine(s, n)) out.push({ k: 's_report', label: 'Où en est l\'ouvrage ?' }, { k: 's_fire', label: 'Je n\'ai plus besoin de toi.' });
@@ -57,6 +60,8 @@ export function socialChoose(s, i, k) {
   const n = getNpc(s, i, N), e = s.ext[i] || E0;
   if (k.startsWith('a_')) return arrestChoose(s, k.slice(2));
   if (k.startsWith('h_')) return homeChoose(s, k);
+  if (k.startsWith('x_')) return intrudeChoose(s, i, k);
+  if (k === 's_key') return { text: lendKey(s, i).text };
   if (k === 'trade' && townSt(s, e) === 'hated') return { text: 'Je ne vends rien à ceux de ton espèce. Dehors.' };
   if (k === 's_law') {
     const d = duesOf(s, e.town); if (!d) return { text: 'Tu ne dois rien ici. Circule.' };
@@ -86,6 +91,7 @@ export function socialChoose(s, i, k) {
 socialChoose.greet = (s, i) => {
   const n = getNpc(s, i, N), e = s.ext[i] || E0, H = homeOf(s);
   if (s.arrest && s.arrest.by === i) return arrestMenu.text(s);
+  const xg = intrudeChoices.greet(s, i); if (xg) return xg;
   if (H && H.sp === i) return homeGreet(s);
   if (e.fiance === s.playerIdx) return (e.wed | 0) > s.day ? 'Demain… J\'ai du mal à y croire.' : 'Tout est prêt. Allons à l\'autel.';
   if ((n.ageLife & 7) < 3) return '';

@@ -115,6 +115,7 @@ function plan(s, i, n, r, act) { // cible (tx, ty) + point regardé (fx, fy) sel
 function goInside(s, i, n, r, e, inside) { // entrer chez soi (invisible, hors des rues) / ressortir sur le seuil
   if (inside) { // chez soi : un lit pour dormir, un siège sinon ; au-delà des places, près de l'âtre (masqué, case jamais praticable)
     const rm = roomAt(e.house[0], e.house[1]); let c = e.house;
+    if (stepNpcRoutines.door && rm && !stepNpcRoutines.door(s, i, rm)) return; // sans clé ni personne pour ouvrir : il attend sur le seuil (keys.mayGoIn)
     if (rm && rm.in) { c = roomNook(rm); for (const q of roomSpots(rm, r.act === 'sleep' ? 'bed' : 'seat')) if (!occupied(s, q[0], q[1], i)) { c = q; break; } }
     setNpc(s, i, { gridX: c[0], gridY: c[1] }); r.in = 1; r.sa = r.act; return;
   }
