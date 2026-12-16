@@ -6454,6 +6454,78 @@ await test('Bourgs selon la graine : sites choisis par le pays, plans et motifs 
   await M.save.resetCampaign();
 });
 // <<< tests bourgs selon la graine
+// >>> tests démarrage observable
+{ // faux titre : #welcome, la ligne d'état #boot, rien d'autre ; faux stockage de session, faux service worker, faux caches
+  const fakeTitle = () => { const mk = (tag, id) => ({ tag, id, textContent: '', hidden: false, kids: [], cls: new Set(), style: {}, onclick: null, classList: null, appendChild(k) { this.kids.push(k); k.up = this; return k; }, remove() { if (this.up) this.up.kids = this.up.kids.filter((k) => k !== this); } });
+    const cl = (e) => { e.classList = { add: (c) => e.cls.add(c), remove: (c) => e.cls.delete(c), contains: (c) => e.cls.has(c) }; return e; };
+    const w = cl(mk('div', 'welcome')), b = cl(mk('p', 'boot')); w.cls.add('loading'); w.appendChild(b); b.textContent = 'Chargement…';
+    const doc = { getElementById: (id) => (id === 'welcome' ? w : id === 'boot' ? b : null), createElement: (tag) => cl(mk(tag, '')) }, mem = {};
+    const env = { doc, w, b, said: [], reloads: 0, slowFn: null, store: { getItem: (k) => (k in mem ? mem[k] : null), setItem: (k, v) => { mem[k] = String(v); }, removeItem: (k) => { delete mem[k]; } }, reload: () => { env.reloads++; }, later: (fn) => { env.slowFn = fn; },
+      gone: [], sw: { getRegistrations: async () => [{ unregister: async () => env.gone.push('sw') }] }, caches: { keys: async () => ['enchantia-v21.23.0', 'enchantia-v21.25.0'], delete: async (k) => env.gone.push(k) } };
+    const btns = () => w.kids.flatMap((k) => (k.tag === 'button' ? [k] : k.kids.filter((x) => x.tag === 'button')));
+    Object.defineProperty(b, 'textContent', { get() { return this._t || ''; }, set(v) { this._t = v; env.said.push(v); } }); return Object.assign(env, { btns }); };
+  await test('Démarrage : le titre dit l\'étape en cours (sauvegarde, jeu, titre), puis se tait une fois armé', async () => {
+    const B = (await import(SRC + 'boot.js')).bootSeed, e = fakeTitle(); let loaded = 0;
+    const r = await B.run({ ...e, load: async () => { loaded++; } });
+    assert(r === 'ok' && loaded === 1 && e.reloads === 0, 'le jeu est chargé une fois, sans rechargement : ' + r);
+    const i = (re) => e.said.findIndex((x) => re.test(x)); assert(i(/sauvegarde/i) >= 0 && i(/jeu/i) > i(/sauvegarde/i) && i(/titre/i) > i(/jeu/i), 'étapes dites dans l\'ordre : ' + JSON.stringify(e.said));
+    assert(e.w.cls.has('loading') && !e.b.hidden, 'tant que le titre n\'est pas armé, il se dit en chargement');
+    B.ready(); assert(!e.w.cls.has('loading') && e.b.hidden && e.btns().length === 0 && e.store.getItem('enchantia.bootfail') === null, 'titre armé : plus de ligne d\'état ni de bouton de secours');
+    e.slowFn(); assert(e.btns().length === 0, 'le chien de garde ne montre rien une fois le titre armé');
+    assert(/bootSeed\.ready\(\)/.test(await src('main')) && /boot\(\)\.catch\(/.test(await src('main')), 'main.js prévient boot.js quand le titre est armé, et lui confie une panne de son démarrage');
+  });
+  await test('Démarrage : un chargement du jeu raté se relance une fois, puis dit pourquoi et propose Réessayer et Réparer', async () => {
+    const B = (await import(SRC + 'boot.js')).bootSeed, e = fakeTitle(), boom = async () => { throw new SyntaxError("The requested module './wanted.js' does not provide an export named 'seenSig'"); };
+    const r1 = await B.run({ ...e, load: boom }); assert(r1 === 'reload' && e.reloads === 1 && e.btns().length === 0, '1re panne : un rechargement, sans rien demander (' + r1 + ', ' + e.reloads + ')');
+    const r2 = await B.run({ ...e, load: boom }); assert(r2 === 'shown' && e.reloads === 1, '2e panne de suite : plus de rechargement automatique (' + r2 + ', ' + e.reloads + ')');
+    assert(/seenSig/.test(e.b.textContent) && /pas pu démarrer/i.test(e.b.textContent), 'le titre dit pourquoi : ' + e.b.textContent);
+    const names = e.btns().map((b) => b.textContent); assert(names.length === 2 && /Réessayer/.test(names[0]) && /Réparer/.test(names[1]), 'deux boutons de secours : ' + names);
+    e.btns()[0].onclick(); assert(e.reloads === 2, 'Réessayer recharge la page');
+    const r3 = await B.run({ ...e, load: boom }); assert(r3 === 'shown' && e.btns().length === 2, 'les boutons ne se doublent pas à la panne suivante : ' + e.btns().length);
+    const e2 = fakeTitle(); e2.store.setItem = () => { throw new Error('stockage refusé'); }; assert((await B.run({ ...e2, load: boom })) === 'shown' && e2.reloads === 0, 'sans stockage de session, jamais de rechargement en boucle');
+    const e3 = fakeTitle(); assert(B.fail(new Error('titre cassé'), e3) === 'reload' && B.fail(new Error('titre cassé'), e3) === 'shown' && /titre cassé/.test(e3.b.textContent), 'une panne du démarrage de main.js suit la même règle');
+  });
+  await test('Démarrage : un titre qui tarde propose les secours sans rien couper ; Réparer oublie l\'ancien code gardé, pas les parties', async () => {
+    const B = (await import(SRC + 'boot.js')).bootSeed, e = fakeTitle(); let free; const hang = new Promise((r) => { free = r; });
+    const p = B.run({ ...e, load: () => hang }); await new Promise((r) => setTimeout(r, 0)); assert(typeof e.slowFn === 'function', 'chien de garde posé au démarrage');
+    e.slowFn(); assert(e.btns().length === 2 && e.reloads === 0 && /jeu/i.test(e.b.textContent), 'après le délai : deux boutons, l\'étape reste dite, rien n\'est rechargé : ' + e.b.textContent);
+    await e.btns()[1].onclick(); assert(e.gone.includes('sw') && e.gone.includes('enchantia-v21.23.0') && e.gone.includes('enchantia-v21.25.0') && e.reloads === 1, 'Réparer : service worker désinscrit, caches vidés, page rechargée : ' + e.gone);
+    assert(!/indexedDB|deleteDatabase|slots/.test(String(B.repair)), 'Réparer ne touche pas aux parties gardées');
+    free(); assert((await p) === 'ok', 'le chargement lent finit normalement');
+  });
+  await test('Hors ligne (sw.js) : une version entière ou rien, jamais un fichier d\'une autre version servi à la page', async () => {
+    const text = await src('../sw'), BASE = 'https://jeu.test/www/', pathOf = (r) => new URL(typeof r === 'string' ? r : r.url, BASE).pathname;
+    const net = { ver: '1', down: new Set(), calls: [] }, res = (body) => ({ ok: true, status: 200, body, clone() { return this; } });
+    const fetch = async (r, o) => { const u = new URL(typeof r === 'string' ? r : r.url, BASE); net.calls.push({ p: u.pathname, q: u.search, o }); if (net.down.has(u.pathname)) throw new TypeError('Load failed'); return res(net.ver + ':' + u.pathname); };
+    const stores = new Map(), open = async (n) => { if (!stores.has(n)) stores.set(n, new Map()); const m = stores.get(n); return { match: async (r) => m.get(pathOf(r)), put: async (r, v) => { m.set(pathOf(r), v); }, addAll: async (l) => { for (const u of l) m.set(pathOf(u), await fetch(u)); } }; };
+    const caches = { open, keys: async () => [...stores.keys()], delete: async (n) => stores.delete(n), match: async (r) => { for (const m of stores.values()) if (m.has(pathOf(r))) return m.get(pathOf(r)); } };
+    const worker = (ver) => { const on = {}, self = { on, addEventListener: (k, f) => { on[k] = f; }, location: { origin: 'https://jeu.test', href: BASE + 'sw.js' }, skipped: 0, skipWaiting: async () => { self.skipped++; }, clients: { claim: async () => {} } };
+      self.n = new Function('self', 'caches', 'fetch', 'URL', text.replace(/enchantia-v[\d.]+/, 'enchantia-v' + ver) + '\n;return ASSETS.length;')(self, caches, fetch, URL); return self; };
+    const fire = async (w, k) => { let p; w.on[k]({ waitUntil: (x) => { p = x; } }); await p; };
+    const ask = async (w, f, mode = 'cors', method = 'GET', origin = BASE) => { let p = null; w.on.fetch({ request: { url: origin + f, method, mode, headers: { has: () => false } }, respondWith: (x) => { p = x; } }); return p ? (await p).body : null; };
+    // 1. la version 1 s'installe entière, chaque fichier demandé pour CETTE version (le réseau ne peut pas rendre une vieille copie)
+    const w1 = worker('1'); await fire(w1, 'install'); await fire(w1, 'activate');
+    assert(stores.get('enchantia-v1').size === new Set(w1.on && net.calls.map((c) => c.p)).size && w1.n > 400 && net.calls.length === w1.n && w1.skipped === 1, `installation : ${net.calls.length} fichiers demandés pour ${w1.n} déclarés`);
+    assert(net.calls.every((c) => c.q === '?v=1' && c.o && c.o.cache === 'no-store'), 'chaque fichier est demandé pour sa version, hors du cache du navigateur : ' + JSON.stringify(net.calls[0]));
+    // 2. le site passe en version 2 ; la page tenue par le service worker 1 reçoit la version 1, entière, même si une requête échoue
+    net.ver = '2'; net.down.add('/www/src/wanted.js'); net.calls.length = 0;
+    const got = [await ask(w1, 'index.html', 'navigate'), await ask(w1, '', 'navigate'), await ask(w1, 'src/main.js'), await ask(w1, 'src/wanted.js'), await ask(w1, 'src/boot.js?x=1'), await ask(w1, 'ui.css')];
+    assert(got.every((b) => b && b.startsWith('1:')), 'page de la version installée : tout vient de la version 1, sans mélange : ' + got);
+    assert(net.calls.length === 0, 'le jeu installé ne dépend plus du réseau pour démarrer : ' + net.calls.length + ' requêtes');
+    // 3. la version 2 s'installe : une coupure fait échouer l'installation sans rien casser, la suivante reprend où elle s'était arrêtée
+    const w2 = worker('2'); let failed = false; await fire(w2, 'install').catch(() => { failed = true; });
+    await new Promise((r) => setTimeout(r, 5)); assert(failed && w2.skipped === 0 && (await ask(w1, 'src/main.js')) === '1:/www/src/main.js', 'installation coupée : la version 1 continue seule');
+    const part = stores.get('enchantia-v2').size; net.down.clear(); net.calls.length = 0; await fire(w2, 'install');
+    assert(part > 0 && net.calls.length === w2.n - part && stores.get('enchantia-v2').size === w2.n && w2.skipped === 1, `reprise : ${part} fichiers déjà là, ${net.calls.length} demandés, ${stores.get('enchantia-v2').size} sur ${w2.n}`);
+    await fire(w2, 'activate'); assert(!stores.has('enchantia-v1') && (await ask(w2, 'src/wanted.js')) === '2:/www/src/wanted.js' && (await ask(w2, 'index.html', 'navigate')) === '2:/www/index.html', 'version 2 active : l\'ancien cache disparaît, tout vient de la version 2');
+    // 4. le reste (modèles, sons) : réseau d'abord, copie gardée pour le hors-ligne ; ce qui n'est pas au jeu passe sans y toucher
+    assert((await ask(w2, 'models/hero.glb')) === '2:/www/models/hero.glb', 'modèle : réseau d\'abord'); net.down.add('/www/models/hero.glb'); net.ver = '3';
+    assert((await ask(w2, 'models/hero.glb')) === '2:/www/models/hero.glb', 'modèle : copie gardée quand le réseau manque');
+    assert((await ask(w2, 'src/main.js', 'cors', 'POST')) === null && (await ask(w2, 'x', 'cors', 'GET', 'https://ailleurs.test/')) === null, 'ni POST ni autre origine');
+    stores.get('enchantia-v2').delete('/www/src/main.js'); assert((await ask(w2, 'src/main.js')) === '3:/www/src/main.js' && !stores.get('enchantia-v2').has('/www/src/main.js'), 'fichier du jeu perdu par le navigateur : le réseau dépanne, sans polluer le cache de la version');
+  });
+}
+// <<< tests démarrage observable
 // >>> tests porter à bras
 await test('Porter à bras : soulever ce qu\'on peut, le porter (sa case libérée, le poids dans la démarche), le poser ; sauvegarde ; lâché au combat ou trop loin (tote.js)', async () => {
   const SC = await import(SRC + 'sim_core.js'), Mv = M.movables, Hf = M.heft, St = M.state, G = M.grid, TO = M.tote, CT = M.clips_tote, { SETTLEMENTS } = await import(SRC + 'settlement.js');

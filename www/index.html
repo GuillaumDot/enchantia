@@ -27,6 +27,7 @@ html, body { margin: 0; height: 100%; background: var(--bg); color: var(--ink); 
 #welcome p { color: var(--dim); margin: 0; animation: pulse 2s infinite; }
 #choices { display: flex; gap: 14px; }
 #choices[hidden], #tap[hidden] { display: none; }
+#welcome.loading #choices button { opacity: .4; } #boot { font-size: 13px; max-width: 84vw; text-align: center; min-height: 1.3em; } #welcome .bootfix { display: flex; gap: 10px; } .bootfix button { font-size: 14px; }
 @keyframes pulse { 50% { opacity: .35; } }
 button { font: inherit; color: var(--ink); background: linear-gradient(180deg, rgba(38,31,26,.92), rgba(16,13,12,.92)); border: 1px solid var(--enc-border); border-radius: 6px; padding: 10px 16px; min-height: 44px;
   border-image: var(--enc-frame) 24 fill / 12px stretch; box-shadow: inset 0 0 0 1px rgba(0,0,0,.6), 0 2px 6px rgba(0,0,0,.5); letter-spacing: .04em; font-variant: small-caps; }
@@ -47,13 +48,15 @@ button { font: inherit; color: var(--ink); background: linear-gradient(180deg, r
 <div id="hud"></div>
 <div id="toast"></div>
 <div id="portrait">Tournez votre téléphone en paysage.</div>
-<div id="welcome">
+<div id="welcome" class="loading">
   <h1>Enchantia</h1>
   <div id="choices"><button id="create">Nouvelle partie</button><button id="resume" disabled>Continuer</button></div>
-  <small id="ver" style="position:fixed;right:10px;bottom:6px;z-index:3;opacity:.45;font-size:11px">v21.25.0</small>
+  <p id="boot">Chargement…</p>
+  <small id="ver" style="position:fixed;right:10px;bottom:6px;z-index:3;opacity:.45;font-size:11px">v21.25.1</small>
 </div>
 <script type="module" src="./src/boot.js"></script>
 <script>
+setTimeout(function () { var b = document.getElementById('boot'); if (b && !window.ENCHANTIA_BOOT) { b.textContent = 'Le jeu ne s\u2019est pas chargé. Touche ici pour recharger.'; b.style.animation = 'none'; b.onclick = function () { location.reload(); }; } }, 12000); // boot.js n'est jamais arrivé (réseau) : le dire
 if ('serviceWorker' in navigator && location.protocol === 'https:') {
   navigator.serviceWorker.register('./sw.js', { updateViaCache: 'none' }).then(function (r) { r.update(); }).catch(function () {});
   var had = !!navigator.serviceWorker.controller; // nouvelle version installée : recharger tant qu'on est sur l'écran titre (jamais en pleine partie)
