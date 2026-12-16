@@ -6,6 +6,7 @@ import { updateFieldGuide } from './explore.js';
 import { stepSquad } from './squad.js';
 import { tameInfo, feedWild, feedPet, petBeast, doTrick, foodFr } from './taming.js';
 import { RATION, barnOf, deliverHay } from './fodder.js';
+import { steedMenu, steedUse } from './steed.js';
 
 const FL = MATH_CAPS.FLAGS, N = {};
 const KIND = ['wolf', 'boar', 'bear', 'stag'], FR = ['Loup', 'Sanglier', 'Ours', 'Cerf'];
@@ -29,8 +30,8 @@ export function findBeastAction(s, p) {
     const n = getNpc(s, i, N), f = n.bitFlags;
     if (!(f & FL.BEAST) || !(f & FL.ALIVE) || f & FL.CARCASS) continue;
     const d = cheb(n, p), v = n.beastVar & 3, e = s.ext[i] || {}, x = d <= 4 ? tameInfo(s, i) : null;
-    let it = null;
-    if (e.tamed && d <= 1) {
+    let it = e.kind === 'horse' ? steedMenu(s, i, d) : null; // cheval à prendre par la bride, à monter, à vendre (steed.js)
+    if (it) {} else if (e.tamed && d <= 1) {
       const menu = [{ k: 'pet', label: 'Caresser' }];
       if (x && x.food) menu.push({ k: 'feed', label: `Nourrir (${foodFr(x.food)})` });
       if (x && e.tamed >= 2) menu.push({ k: 'trick', label: x.T.order });
@@ -50,6 +51,7 @@ export function findBeastAction(s, p) {
 export function useBeast(s, idx, it, opt) {
   const i = it.idx, n = getNpc(s, i, N), v = n.beastVar & 3, e = ext(s, i), o = opt || it.menu[0].k;
   if (!(n.bitFlags & FL.ALIVE)) return { ok: false, text: 'Trop tard.' };
+  if (it.sub === 'steed') return steedUse(s, i, o);
   if ((o === 'observe' || o === 'lure' || o === 'tame') && !e.kind && !e.boss) updateFieldGuide(s, 'beast', KIND[v]);
   if (o === 'observe') return { ok: true, text: `${FR[v]} : ${LORE[v]} (Bestiaire)` };
   if (o === 'lure' || o === 'tame') return Object.assign(feedWild(s, idx, i), { clip: 'loot_chest' }); // goûts, métier requis, stades : taming.js

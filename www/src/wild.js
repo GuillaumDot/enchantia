@@ -70,8 +70,13 @@ export function wildStatic(x, y) {
 export function wildCell(grid, x, y, v) {
   if ((v & 15) === 4) return WILD.WILD;
   const st = (v >> 17) & 7, L = grid && grid.wild; if (!L || st >= 5) return st;
-  const p = placeOf(x, y); return p < 0 || L[p] < 1 ? st : Math.min(5, st + (L[p] | 0));
+  const p = placeOf(x, y); if (p < 0 || L[p] < 1) return st;
+  const e = Math.min(5, st + (L[p] | 0)), W = wildCell.lanes; if (!W) return e;
+  if (W.has(x * 4096 + y)) return st; // la voie des attelages (cart_road) : les roues la tiennent rase même autour d'un lieu vidé
+  for (let dy = -1; dy <= 1; dy++) for (let dx = -1; dx <= 1; dx++) if (W.has((x + dx) * 4096 + y + dy)) return Math.min(e, WILD.MID); // bas-côté : rien n'y prend racine
+  return e;
 }
+wildCell.lanes = null; // posé par cart_road.js : cases des voies des charrettes
 export const wildAt = (s, x, y) => wildCell(s.grid, x, y, s.cellAt ? s.cellAt(x, y) : wildStatic(x, y) << 17); // pour les autres systèmes
 
 // Recensement : habitants vivants (bêtes exceptées, brigands compris : ils tiennent leur camp) par lieu.

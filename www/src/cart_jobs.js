@@ -3,7 +3,7 @@
 // des points d'ornière selon sa force (carter.heave), le fatigue, et quand elle sort le roulier le paie sur sa bourse, son bourg le
 // sait (repute : « rendre service »), la marchandise arrive. On l'apprend sur la route en lui parlant, ou au bourg (« Quelles
 // nouvelles ? ») : la mission entre alors au carnet (quête de genre 'cart') avec sa marque sur la boussole.
-// BRAQUER : « Vide ta charrette ! » Le roulier cède (héros plus aguerri, redouté, en bande) ou se défend. S'il cède, le chargement
+// BRAQUER : « Vide ta charrette ! » Le roulier cède (héros plus aguerri, redouté, en bande), détale ou se défend (cart_heist.js). S'il cède, le chargement
 // s'ouvre comme un coffre : ce qui est pris quitte vraiment la charrette (le bourg qui l'attendait ne l'aura pas) ; le roulier est
 // témoin et parlera au prochain bourg (repute : « rançonner »), sauf s'il n'y arrive jamais. Attelage sans meneur, ou meneur
 // endormi : on peut jauger, pousser, fouiller (vol, si quelqu'un le voit). À qui est la cargaison : owner.js quand il est là (LINK.owner).
@@ -25,6 +25,8 @@ import { commit, soc } from './repute.js';
 import { mates } from './squad.js';
 import { provoke } from './relations.js';
 import { enterCombat } from './combat.js';
+import { reactOf, fleeCart, heistChoices, heistChoose } from './cart_heist.js';
+import { takeHorse } from './steed.js';
 import { questLog, turnInQuest, trackQuest, MAX_QUESTS } from './quests.js';
 
 const FL = MATH_CAPS.FLAGS, N = {}, P = {}, ITEM = stepCarts.items;
@@ -114,8 +116,9 @@ function claim(s, c) { // la cargaison est-elle à quelqu'un, et qui s'en soucie
 // « Vide ta charrette ! » Retourne { text, close, fight | hold }.
 export function robCart(s, c) {
   const i = c.drv, n = driverOf(s, c, N); if (!n) return { text: 'Il n\'y a personne à menacer.' };
-  const p = getNpc(s, s.playerIdx, P), gang = 1 + mates(s).filter((j) => near(s, j, c, 4)).length, e = s.ext[i];
-  if (!(p.level >= n.level + 2 || gang >= 3 || p.dread > 140 || n.moral < 60 || n.hp * 2 < n.maxHp)) { // il défend son bien, et ceux qui voient ça aussi
+  if (c.rob !== undefined) { holdOf(s, c, 'rob'); s.events.push({ t: 'cart_open', id: c.id, x: c.cx, y: c.cy, tick: s.tick }); return { text: '« Prends, prends… »', close: true, hold: true }; } // déjà les mains levées : la bâche se rouvre
+  const how = reactOf(s, i), e = s.ext[i]; if (how === 'flee') return fleeCart(s, c); // ni l'un ni l'autre : il saute de son siège et détale (cart_heist.js)
+  if (how === 'fight') { // il défend son bien, et ceux qui voient ça aussi
     e.follow = 0; provoke(s, i, true); enterCombat(s, s.playerIdx); s.events.push({ t: 'cart_rob', id: c.id, idx: i, fight: 1, x: c.cx, y: c.cy, tick: s.tick });
     return { text: '« Touche à ma charge et je t\'ouvre le crâne ! À moi ! »', close: true, combat: true, fight: true };
   }
@@ -146,6 +149,7 @@ export function cartChoices(s, i, mode) {
   if (mode === 'cartjob') return { only: true, list: [{ k: 'cart:go', label: 'J\'y vais.' }, { k: 'back', label: 'Pas maintenant.' }] };
   const c = mode === 'root' ? cartOfDriver(s, i) : null, list = [];
   if (c) { if (c.bog > 0 || c.tip > 0) list.push({ k: 'cart:push', label: c.tip > 0 ? 'Aider à la redresser' : 'Pousser à la roue' }); if (c.wh > 1) list.push({ k: 'cart:mend', label: c.fix > 0 ? 'Tenir la roue qu\'il taille' : 'Réparer la roue' }); list.push({ k: 'cart:load', label: 'Que transportes-tu ?' }); if (!s.ext[i].follow) list.push({ k: 'cart:rob', label: 'Vide ta charrette !' }); }
+  list.push(...heistChoices(s, i, mode, c)); // le jeter à bas, lui prendre son cheval ; cavalier : « Descends de cheval ! » (cart_heist.js)
   return { only: false, list };
 }
 export function cartChoose(s, i, k) {
@@ -155,6 +159,7 @@ export function cartChoose(s, i, k) {
     return { text: `« ${famOf(s, w.drv)} ${w.tip > 0 ? 'a versé dans le fossé' : 'est embourbé jusqu\'aux moyeux'} sur ${routeOf(w)}${cargo(w) ? `, avec ${cargo(w)}` : ''}${TOWN[w.to] ? ` pour ${TOWN[w.to].name}` : ''}. Si tu as des bras, il te paiera. »`, mode: 'cartjob' };
   }
   if (k === 'cart:go') { const w = cartsOf(s).find((q) => q.id === T.job), q = w && (w.bog > 0 || w.tip > 0) ? takeCartJob(s, w) : null; return { text: !q ? 'Trop tard : elle est repartie.' : q.full ? 'Ton carnet est plein : finis d\'abord ce que tu as promis.' : 'Suis la route, tu ne peux pas la manquer.', mode: 'root' }; }
+  if (k.startsWith('heist:')) return heistChoose(s, i, k, c);
   if (!c) return null;
   if (k === 'who') return { text: `${e.fam || 'Roulier'}, roulier${TOWN[c.own] ? ' de ' + TOWN[c.own].name : ''}. Je mène ce que les bourgs ont de trop là où ça manque. La route nourrit son homme, quand elle ne l'avale pas.` };
   if (k === 'turnin') return { text: 'Pousse donc à la roue, on causera après !' };
@@ -167,15 +172,16 @@ export function cartChoose(s, i, k) {
 
 // Geste du monde sur un attelage sans meneur attentif (interact_world.js) : { label, text, menu } ; {} si le roulier est là et veille.
 export function cartLook(s, c) {
-  const dn = driverOf(s, c, N), zz = dn && dn.bitFlags & FL.ASLEEP, w = wheelText(c); if (dn && !zz && !(c.bog > 0 || c.tip > 0 || c.wh > 1)) return {};
-  const menu = [{ k: 'look', label: 'Jauger le chargement' }]; if (c.bog > 0 || c.tip > 0) menu.push({ k: 'push', label: c.tip > 0 ? 'Aider à la redresser' : 'Pousser à la roue' }); if (c.wh > 1) menu.push({ k: 'mend', label: c.fix > 0 ? 'Tenir la roue qu\'il taille' : 'Réparer la roue' }); if (!dn || zz) menu.push({ k: 'search', label: 'Fouiller sous la bâche' });
+  const dn = driverOf(s, c, N), zz = dn && dn.bitFlags & FL.ASLEEP, off = c.fl !== undefined, w = wheelText(c); if (dn && !zz && !off && !(c.bog > 0 || c.tip > 0 || c.wh > 1)) return {}; // off : il a fui le héros, ou gît à côté (cart_heist.js)
+  const menu = [{ k: 'look', label: 'Jauger le chargement' }]; if (c.bog > 0 || c.tip > 0) menu.push({ k: 'push', label: c.tip > 0 ? 'Aider à la redresser' : 'Pousser à la roue' }); if (c.wh > 1) menu.push({ k: 'mend', label: c.fix > 0 ? 'Tenir la roue qu\'il taille' : 'Réparer la roue' }); if (!dn || zz || off) menu.push({ k: 'search', label: 'Fouiller sous la bâche' }, ...(c.h >= 0 ? [{ k: 'unhitch', label: 'Dételer le cheval' }] : []));
   return { label: c.tip > 0 ? 'Charrette renversée …' : c.bog > 0 ? 'Charrette enlisée …' : c.wh > 1 ? 'Roue cassée …' : 'Attelage …', menu: menu.concat({ k: 'leave', label: 'Laisser' }),
-    text: `${c.bog > 0 ? 'Les roues sont prises dans la boue jusqu\'aux moyeux. ' : w ? `La charrette est ${w}. ` : ''}${!dn ? 'Personne sur le siège : le cheval attend dans ses brancards.' : zz ? 'Le roulier dort, roulé dans sa bâche.' : c.fix > 0 ? 'Le roulier taille des rais à la hache.' : c.tip > 0 ? 'Le roulier s\'arc-boute sous la caisse.' : c.bog > 0 ? 'Le roulier s\'échine à la roue.' : 'Le roulier jure en regardant sa roue.'}` };
+    text: `${c.bog > 0 ? 'Les roues sont prises dans la boue jusqu\'aux moyeux. ' : w ? `La charrette est ${w}. ` : ''}${!dn ? 'Personne sur le siège : le cheval attend dans ses brancards.' : off ? (zz ? 'Le roulier gît au bord du chemin, sonné.' : 'Le roulier a détalé : il guette de loin.') : zz ? 'Le roulier dort, roulé dans sa bâche.' : c.fix > 0 ? 'Le roulier taille des rais à la hache.' : c.tip > 0 ? 'Le roulier s\'arc-boute sous la caisse.' : c.bog > 0 ? 'Le roulier s\'échine à la roue.' : 'Le roulier jure en regardant sa roue.'}` };
 }
 export function cartUse(s, idx, c, opt) { // -> { ok, text } ; null : laisser faire le geste d'origine (jauger)
   if (opt === 'leave') return { ok: true, text: '' };
   if (opt === 'push') { const r = pushCart(s, c); return { ok: r.ok, text: r.text }; }
   if (opt === 'mend') { const r = mendCart(s, c); return { ok: r.ok, text: r.text }; }
+  if (opt === 'unhitch') { const r = takeHorse(s, c.h); return { ok: r.ok, text: r.text }; } // le cheval suit le héros, la charrette reste là (steed.js)
   if (opt !== 'search') return null;
   holdOf(s, c, 'search'); s.events.push({ t: 'cart_open', id: c.id, x: c.cx, y: c.cy, tick: s.tick });
   return { ok: true, text: '' };

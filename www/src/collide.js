@@ -40,6 +40,7 @@ export function blockedAt(s, x, y, self) {
   const b = self * ST, x0 = s.dv.getInt16(b + 4, true), y0 = s.dv.getInt16(b + 6, true);
   if (hit(s, x0, y0, x, y, self)) return true;
   if (Math.abs(x - x0) === 1 && Math.abs(y - y0) === 1 && (hit(s, x0, y0, x0, y, self) || hit(s, x0, y0, x, y0, self))) return true;
+  const C = s.wt && s.wt.cartAt, c = C && C.size ? C.get(x * 4096 + y) : null; if (c && self !== c.h && self !== c.drv) return true; // une charrette (ou une épave) : seuls son cheval et son roulier y sont chez eux (caravan.js)
   const o = occupantAt(s, x, y, self); if (o < 0) return false;
   return !(self === s.playerIdx && mateOf(s, o)); // le héros passe : la recrue prend sa place (swapAfterStep)
 }
@@ -65,6 +66,7 @@ export function swapAfterStep(s, idx, ox, oy) {
 export function nudge(s, x, y, by) {
   const o = occupantAt(s, x, y, by); if (o < 0) return false;
   const f = s.dv.getUint32(o * ST + 32, true); if (f & (FL.COMBAT | FL.HOSTILE | FL.PLAYER | FL.ASLEEP)) return false;
+  const e = s.ext && s.ext[o]; if (e && (e.cart > 0 || e.rider >= 0 || e.ride)) return false; // on ne bouscule pas un attelage ni un cavalier
   const b = by * ST, dx = x - s.dv.getInt16(b + 4, true), dy = y - s.dv.getInt16(b + 6, true);
   const tries = [[-dy, dx], [dy, -dx], [dx - dy, dy + dx], [dx + dy, dy - dx], [dx, dy]];
   for (const [ax, ay] of tries) {

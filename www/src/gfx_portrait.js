@@ -6,7 +6,7 @@ import * as THREE from '../vendor/three.module.min.js';
 import { getNpc } from './state.js';
 
 const SZ = 160, OUT = 96, GAP = 400, N = {}, _h = new THREE.Vector3(), _b = new THREE.Box3(), WIDE = /^(straw|hat)/; // bord large : recul
-let R = null, lastShot = -1e9, _hb = null;
+let R = null, lastShot = -1e9, _hb = null, _far = 1, _yaw = null; const BEAST = [0.38, 0.3, 1.1]; // tête d'une bête : en avant, au-dessus de l'encolure (x sa hauteur), recul
 
 function rig() {
   if (R) return R;
@@ -21,10 +21,15 @@ function rig() {
 }
 
 function headOf(mesh) { // centre de la tête : l'os Head du LOD affiché s'il existe, sinon le haut de la silhouette
-  const R = mesh.userData.rig, L = R && R.lods[R.cur], hb = _hb = (L && L.root || mesh).getObjectByName('Head');
-  if (hb) { hb.getWorldPosition(_h); _h.y += 0.07; return _h; }
+  const R = mesh.userData.rig, L = R && R.lods && R.lods[R.cur], hb = _hb = (L && L.root || mesh).getObjectByName('Head');
+  _far = 1; _yaw = null; if (hb) { hb.getWorldPosition(_h); _h.y += 0.07; return _h; }
+  const nk = mesh.getObjectByName('Neck'), p = mesh.position;
+  if (nk) { // bête (cheval, loup) : pas d'os de tête, elle est au bout de l'encolure, devant ; on recule selon la taille
+    nk.getWorldPosition(_h); const dx = _h.x - p.x, dz = _h.z - p.z, d = Math.hypot(dx, dz) || 1, hn = Math.max(0.3, _h.y - p.y);
+    _far = Math.max(1, hn / 0.75) * BEAST[2]; _yaw = Math.atan2(dx, dz); return _h.set(_h.x + dx / d * hn * BEAST[0], _h.y + hn * BEAST[1], _h.z + dz / d * hn * BEAST[0]);
+  }
   _b.setFromObject(mesh); const top = _b.max.y, ht = Math.max(0.6, top - _b.min.y);
-  return _h.set(mesh.position.x, top - ht * 0.075, mesh.position.z);
+  return _h.set(p.x, top - ht * 0.075, p.z);
 }
 
 // Rend la tête du mesh ; retourne une URL d'image (PNG) ou null.
@@ -33,7 +38,7 @@ export function headShot(ctx, mesh) {
   const P = rig(), parent = mesh.parent, vis = mesh.visible, u = mesh.userData, wide = WIDE.test((u.look && u.look.head) || '');
   mesh.visible = true; mesh.updateWorldMatrix(true, true);
   const h = headOf(mesh), e = _hb && _hb.matrixWorld.elements; // l'axe Z de l'os Head = où regarde le visage (regard, geste, animation compris)
-  const yaw = (e && Math.hypot(e[8], e[10]) > 0.3 ? Math.atan2(e[8], e[10]) : mesh.rotation.y + (u.gz || 0)) + 0.38, fx = Math.sin(yaw), fz = Math.cos(yaw), dist = wide ? 1.3 : 0.95;
+  const yaw = (e && Math.hypot(e[8], e[10]) > 0.3 ? Math.atan2(e[8], e[10]) : _yaw !== null ? _yaw : mesh.rotation.y + (u.gz || 0)) + 0.38, fx = Math.sin(yaw), fz = Math.cos(yaw), dist = (wide ? 1.3 : 0.95) * _far;
   P.cam.position.set(h.x + fx * dist, h.y + (wide ? -0.06 : 0.01), h.z + fz * dist); P.cam.lookAt(h.x, h.y + (wide ? 0.01 : -0.02), h.z); P.cam.updateMatrixWorld(); // à hauteur d'yeux ; chapeau large : un peu dessous
   P.key.position.set(h.x + Math.sin(yaw + 0.8) * 2, h.y + 1.6, h.z + Math.cos(yaw + 0.8) * 2); P.key.target.position.copy(h);
   P.rim.position.set(h.x - fx * 2, h.y + 0.9, h.z - fz * 2); P.rim.target.position.copy(h);

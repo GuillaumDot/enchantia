@@ -35,6 +35,7 @@ MODULES.push('ui_credits', 'credits_text'); // fusion 102-108
 MODULES.push('gate_rule', 'patrol', 'ward_adapt', 'gfx_gate', 'gfx_bridge', 'found', 'gfx_found'); // portes et rondes
 MODULES.push('arms', 'arsenal', 'garb', 'ui_icons_arms', 'arms_shape', 'gfx_arms', 'wear', 'groom', 'dress_fx'); // armes, armures et tenues
 MODULES.push('carry_links', 'carry', 'wield', 'odd_place', 'rite_ready', 'unease', 'carry_sim', 'gfx_carry_kit', 'gfx_carry_gear', 'gfx_carry', 'carry_fx'); // équipement porté
+MODULES.push('cart_town', 'cart_turn', 'gfx_cargo', 'cart_halt', 'steed', 'cart_heist', 'cart_clear', 'gfx_harness', 'cart_load'); // charrettes (voies, relais, manœuvres)
 MODULES.push('body_focus'); // regard tenu
 MODULES.push('npc_patience'); // patience des PNJ
 MODULES.push('signs', 'gfx_signs', 'harmony', 'cloth_fit', 'layer_fit', 'gfx_layers', 'layer_cut', 'layer_job'); // signes des habits

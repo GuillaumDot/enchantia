@@ -87,7 +87,7 @@ function animProps(app, dt) {
 }
 
 function targetPos(app, it) { // position monde + hauteur de l'étiquette
-  if (it.idx !== undefined && it.kind !== 'search') { const n = getNpc(app.state, it.idx, N), m = app.ctx.entityMeshes.get(n.entityId); if (m) return [m.position.x, m.position.y, m.position.z, plateOf.headY(m) - m.position.y]; } // juste au-dessus de la tête
+  if (it.idx !== undefined && it.kind !== 'search') { const n = getNpc(app.state, it.idx, N), m = app.ctx.entityMeshes.get(n.entityId); if (m) return [m.position.x, m.position.y, m.position.z, plateOf.headY(m) - m.position.y + (it.top || 0)]; } // juste au-dessus de la tête (it.top : de celle du cavalier, steed.js)
   const o = it.sidx && app.ia.props.get((app.state.structures[it.sidx - 1] || {}).uid), g = !it.sidx && groundSpot(app, it.x, it.y); // objet au sol : là où il est posé
   if (g) return [g.x, g.y, g.z, it.kind === 'search' ? 1.1 : 0.9];
   return [it.x * 2, o ? o.position.y : groundY(app.ctx, it.x, it.y), it.y * 2, it.kind === 'door' || it.sub === 'door' ? 2.6 : it.kind === 'pickup' ? 1.2 : 1.4];

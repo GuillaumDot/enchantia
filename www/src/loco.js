@@ -71,7 +71,8 @@ export function stepLocomotion(mesh, tx, tz, dt, hmap) {
   if (hmap) p.y = groundSmooth(hmap, p.x, p.z) + mv.lift + mv.bl;
   const sp = Math.hypot(mv.vx, mv.vz);
   if (sp > 0.25 && !direct) mv.yaw = Math.atan2(mv.vx, mv.vz);
-  const dy = wrap(mv.yaw - mesh.rotation.y), turn = dy * Math.min(1, dt * G.body);
+  const sh = u.shaft, held = !!sh && sh[1]-- > 0; if (held) mv.yaw = sh[0]; // cheval entre ses brancards (cart_rig.js) : le corps garde le cap de l'attelage, quel que soit son pas
+  const dy = wrap(mv.yaw - mesh.rotation.y), turn = dy * Math.min(1, dt * (held ? 12 : G.body));
   mesh.rotation.y = wrap(mesh.rotation.y + turn);
   const yawRate = dt > 0 ? turn / dt : 0, accel = dt > 0 ? (sp - (u.spd || 0)) / dt : 0;
   mv.lean = leanStep(mv, Math.min(0.15, sp * G.lean + Math.max(-0.06, Math.min(0.07, accel * 0.012))), G.settle, dt); // buste en avant en course ; à l'arrêt il continue sur sa lancée puis revient

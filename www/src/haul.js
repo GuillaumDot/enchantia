@@ -44,7 +44,7 @@ export function keeperOf(s, o) {
   else {
     let best = -1, bd = HAUL.own + 1;
     for (let i = 0; i < s.npcCount; i++) {
-      const e = s.ext[i]; if (i === s.playerIdx || !e || !e.home || e.follow) continue;
+      const e = s.ext[i]; if (i === s.playerIdx || !e || !e.home || e.follow || e.cart !== undefined) continue; // ni roulier ni cavalier : son « chez lui » est l'attelage qui stationne
       let d = 99; for (const a of [e.work, e.home, e.house]) if (a) d = Math.min(d, cheb(a[0], a[1], o.hx, o.hy));
       if (o.k === 'market_stall' && e.job === 'merchant') d -= 2; // l'étal est au marchand qui s'y tient
       if (d >= bd) continue;
@@ -87,9 +87,9 @@ function route(s, o, side) { // chemin de l'objet, case par case, vers sa place 
   const out = []; for (let k = end; k >= 0 && from[k] >= 0; k = from[k]) out.unshift((k % W) - R + x0, ((k / W) | 0) - R + y0);
   return out;
 }
-function stand(s, j, o) { // où se mettre : derrière l'objet (à l'opposé de sa prochaine case), sinon sur un côté
-  const dx = j.path[j.pi] - o.x, dy = j.path[j.pi + 1] - o.y; let c = [o.x, o.y];
-  for (const [ax, ay] of [[-dx, -dy], [-dy, dx], [dy, -dx], [-dx - dy, dx - dy], [dy - dx, -dx - dy]]) if (!s.blocked(o.x + ax, o.y + ay)) { c = [o.x + ax, o.y + ay]; break; }
+function stand(s, j, o) { // où se mettre : derrière l'objet (à l'opposé de sa prochaine case), sinon sur un côté ; jamais sur la case d'un attelage garé (il attendrait à deux pas)
+  const dx = j.path[j.pi] - o.x, dy = j.path[j.pi + 1] - o.y, rig = s.wt && s.wt.cartAt; let c = [o.x, o.y];
+  for (const [ax, ay] of [[-dx, -dy], [-dy, dx], [dy, -dx], [-dx - dy, dx - dy], [dy - dx, -dx - dy]]) if (!s.blocked(o.x + ax, o.y + ay) && !(rig && rig.get((o.x + ax) * 4096 + o.y + ay))) { c = [o.x + ax, o.y + ay]; break; }
   Object.assign(j.ov, { x: c[0], y: c[1], cx: o.x, cy: o.y }); poke(s, j.who);
 }
 function drop(s, H, j) { H.jobs.delete(j.id); if (j.arms) armsDrop(s, j); for (const i of [j.who, j.help]) if (i >= 0) { H.who.delete(i); poke(s, i); } }
