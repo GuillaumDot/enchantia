@@ -447,6 +447,19 @@ Object.assign(EXPORTS, {
   found: 'FOUND fitOf',
   gfx_found: 'footOf' });
 // <<< portes et rondes
+// >>> armes, armures et tenues : listes ajoutées à part, pour ne pas heurter les lignes partagées (tools/addmod.mjs)
+CORE.push('arms', 'arsenal', 'garb', 'arms_shape', 'wear', 'groom'); ALL.push('arms', 'arsenal', 'garb', 'ui_icons_arms', 'arms_shape', 'gfx_arms', 'wear', 'groom', 'dress_fx');
+Object.assign(EXPORTS, {
+  arms: 'ARMS ARMOR_INFO HELMS armOf',
+  arsenal: 'gearKey forgeOf armsKit',
+  garb: 'GARB garbLook',
+  ui_icons_arms: 'ARMS_ART',
+  arms_shape: 'ARM_TINT armParts',
+  gfx_arms: 'armMesh',
+  wear: 'COVER wearLook',
+  groom: 'HABIT hairNow beardNow groomDays groomLook groomMenu groomAct',
+  dress_fx: 'lookSig redressMesh feedDress' });
+// <<< armes, armures et tenues
 const assert = (c, m) => { if (!c) throw new Error(m || 'assertion'); };
 async function test(name, fn) { try { await fn(); results.push([true, name]); } catch (e) { results.push([false, name, e && (e.stack || e.message) || String(e)]); } }
 const src = (m) => (globalThis.__readSrc ? globalThis.__readSrc(m) : fetch(SRC + m + '.js').then((r) => r.text()));
@@ -2505,7 +2518,7 @@ await test('Forge pièce par pièce, 480 préparations, six cercles : bas-fourne
   Object.assign(inv, { ore_iron: 4, ore_coal: 6, ore_copper: 2, leather: 2 });
   assert(FW.smelt(s, p, 'iron').reason === 'level' && FW.smelt(s, p, 'bronze').ok && inv.ingot_bronze === 1 && !inv.ore_copper, 'bronze à la portée d\'un apprenti, pas le fer (Forge 5)');
   s.ext[p].dx[D.FORGE] = Dc.xpFor(12); assert(FW.smelt(s, p, 'iron').ok && FW.smelt(s, p, 'iron').ok && inv.ingot_iron === 2 && !inv.ore_iron && FW.smelt(s, p, 'iron').reason === 'materials', '2 minerais + 1 charbon = 1 lingot');
-  assert(FW.ALLOYS.starsteel.lvl === 50 && FW.FORGE_BASES.length === 10 && FW.FORGE_BASES.includes('staff') && !FW.FORGE_BASES.includes('fists'), '6 alliages, 10 formes (bâton ferré compris)');
+  assert(FW.ALLOYS.starsteel.lvl === 50 && FW.FORGE_BASES.length >= 30 && FW.FORGE_BASES.includes('halberd') && FW.FORGE_BASES.includes('staff') && !FW.FORGE_BASES.includes('fists') && !FW.FORGE_BASES.includes('whip'), '6 alliages, toutes les formes forgées (ni fouet ni poings)');
   // forger pièce par pièce : niveau requis, coût des pièces, qualité tirée de la discipline, poinçon
   s.ext[p].kn = { hammer: 80 }; const code = FP.partCode(1, 1, 2), key = 'sword_iron'; let plan = FW.forgePlan(s, p, key, code); // kn : manieur au marteau (knack.js)
   assert(plan.ok && plan.cost.ingot_iron === 2 && plan.cost.leather === 1 && plan.cost.ore_coal === 1 && plan.lvl === 10 && plan.stats.dmg > FW.forgePlan(s, p, key, 0).stats.dmg && plan.q[0] === 36, 'plan : coût complet, Forge 10, lame large plus lourde, qualité 36 à 50');
@@ -2912,7 +2925,7 @@ await test('Origine et propriétaire : recette et cause de chaque objet, tenue d
     const r = role(i), g = e.gear, k = OF.kitOf(s, i); assert(OF.kitOf.same(g, OF.kitOf.gear(s, i)), 'tenue de métier : ' + r);
     for (const key of [g.weapon, g.armor, g.off, g.head, ...Object.keys(e.inv)]) if (key && key !== 'fists') assert(OR.originOf(s, { idx: i, key }).how !== 'unknown' && OR.originText(s, OR.originOf(s, { idx: i, key })).length > 8, 'porté sans origine : ' + key);
     if (r === 'child') { kids++; assert(g.weapon === 'fists' && !g.armor && !Object.keys(e.inv).length, 'un enfant ne porte ni arme ni armure'); }
-    if (r === 'guard') { guards++; assert(/^spear_/.test(g.weapon) && g.off === 'shield_wood' && OW.ownerOf(s, { idx: i, key: g.weapon }).kind === 'town' && /communauté/.test(OR.ownerText(s, OW.ownerOf(s, { idx: i, key: g.weapon }))), 'lance et écu : au bourg'); }
+    if (r === 'guard') { guards++; assert(g.weapon !== 'fists' && g.armor && OW.ownerOf(s, { idx: i, key: g.weapon }).kind === 'town' && /communauté/.test(OR.ownerText(s, OW.ownerOf(s, { idx: i, key: g.weapon }))), 'armes de la garde : au bourg'); }
     if (k.tool) { tools++; assert(e.inv[k.tool] === 1, 'outil de travail'); }
     for (const key in e.lz || {}) { leases++; tenant = i; const o = OW.ownerOf(s, { idx: i, key }); assert(o.rent === e.lz[key] && o.who === o.rent && !o.mine && !o.free && getNpc(s, i).copper < OF.OUTFIT.poor && /Loué à/.test(OR.ownerText(s, o)), 'outil loué : il reste au bailleur'); }
   }
@@ -4086,7 +4099,7 @@ await test('Harmonisation 85-100 : une balance, une force, un propriétaire, un 
   // une tenue de son état pour tous ceux qui naissent après le peuplement : roi, Garde royale, ermite, éclaireurs
   const { npcRole } = await import(SRC + 'npc_look.js'), role = (i) => npcRole(getNpc(s, i), s.ext[i]); let king = 0, royal = 0;
   for (let i = 0; i < s.npcCount; i++) { const e = s.ext[i], k = OF.kitOf.gear(s, i); if (!e || !k || !(getNpc(s, i).bitFlags & FL.ALIVE)) continue;
-    assert(OF.kitOf.same(e.gear, k), 'tenue de son état : ' + role(i) + ' ' + JSON.stringify(e.gear)); if (role(i) === 'king') king++; if (e.unit === 0) { royal++; assert(e.gear.weapon === 'spear_steel', 'acier du roi'); } }
+    assert(OF.kitOf.same(e.gear, k), 'tenue de son état : ' + role(i) + ' ' + JSON.stringify(e.gear)); if (role(i) === 'king') king++; if (e.unit === 0) { royal++; assert(/_steel$/.test(e.gear.weapon), 'acier du roi'); } }
   assert(king === 1 && royal >= 2 && s.ext[M.crown.kingOf(s)].gear.armor === 'plate_steel', 'le roi en plates, sa garde en acier');
   // un seul payeur par quête : besoin du monde = questPay ; étape de métier = payOut ; les vivres remis entrent une fois au stock
   const qs = await src('quests'), wq = await src('world_quests');
@@ -4110,7 +4123,7 @@ await test('Harmonisation 85-100 : une balance, une force, un propriétaire, un 
     assert(CR.LINK.relief && CR.LINK.heft === Hf && CR.LINK.owner && /ratio = ef\.have \/ ef\.need/.test(await src('carter')) && /owned: !o\.free/.test(cj), 'rouliers : LINK posés, effort lu dans le bon sens, propriétaire lu par free');
     let hz = -1; for (let i = 0; i < s.npcCount; i++) if (s.ext[i] && s.ext[i].kind === 'horse' && s.ext[i].lv) { hz = i; break; }
     assert(hz < 0 || (Hf.forceOf(s, hz) === 110 + s.ext[hz].lv * 15 && CT.forceOf(s, hz) === Hf.forceOf(s, hz)), 'cheval : la force de son niveau, la même partout');
-    assert(/role === 'carter'/.test(await src('outfit')) && /outfitNpc\(s, i\)/.test(await src('carter')), 'le roulier porte la tenue de son métier');
+    assert(/role === 'carter'/.test(await src('arsenal')) && /outfitNpc\(s, i\)/.test(await src('carter')), 'le roulier porte la tenue de son métier');
     assert(/rest\.cz = 1/.test(sv) && /e\.calm = 1e12; delete e\.cz/.test(sv), 'bétail à jamais paisible : 1 octet dans la sauvegarde'); }
   { // sauvegarde compressée (pack.js) : sans perte, dictionnaire plein et remis à zéro, KwKwK, flux abîmé refusé, monde relu à l'identique
     const PK = await import(SRC + 'pack.js'), same = (a, b) => a && b && a.length === b.length && a.every((v, i) => v === b[i]);
@@ -5047,6 +5060,96 @@ await test('Ponts et fondations : chaque pont se traverse et se voit d\'une rive
   assert(GF.footOf.plinths([{ x: 0, y: 0, rot: 0, k: 0, y0: -1, y1: 0, cx: 0, cz: 0, w: 4, d: 4 }]).count === 1 && GF.footOf.plinths([]) === null, 'soubassements : un seul InstancedMesh par bourg');
 });
 // <<< tests portes et rondes
+// >>> tests armes, armures et tenues
+await test('Armes, armures et tenues : 26 armes de plus, chacune décrite, forgée, dessinée et en 3D ; chacun porte ce que son métier, son rang et son pays lui donnent', async () => {
+  const im = (m) => M[m] || import(SRC + m + '.js'), [A, AS, AR, GB, G, V, I, OF, L, SV, ST] = await Promise.all(['arms', 'arms_shape', 'arsenal', 'garb', 'data_gear', 'inventory', 'ui_icons', 'outfit', 'npc_look', 'save', 'settlement'].map(im));
+  const SC = await import(SRC + 'sim_core.js'), CE = await import(SRC + 'combat_env.js');
+  const MS = await import(SRC + 'mastery.js'), CR = await import(SRC + 'crafting.js'), OR = M.origin, FW = await import(SRC + 'forge_work.js');
+  for (const m of ['arms', 'arsenal', 'garb', 'arms_shape']) assert(!/three|document\.|window\./.test(await src(m)), m + ' pur');
+  // le catalogue : chaque arme a sa fiche, sa forme 3D, son dessin, son nom ; les anciennes clés gardent leur rang dans la sauvegarde
+  const W = G.WEAPON_MATRIX, AM = G.ARMOR_MATRIX, bases = [...new Set(Object.values(W).map((w) => w.base))];
+  assert(bases.length >= 35 && Object.keys(W).filter((k) => !W[k].v).length === 61 && Object.keys(AM).filter((k) => !AM[k].v).length === 30, 'anciennes clés d\'abord : ' + bases.length);
+  for (const k of [...Object.keys(W), ...Object.keys(AM)]) {
+    const a = A.armOf(k), info = V.itemInfo(k); if (k === 'fists' || /^fists_/.test(k)) continue;
+    assert(a && a.fr && info.label && !/undefined/.test(info.label) && I.iconArt(info.icon), 'fiche, nom et dessin : ' + k);
+    if (a.kind === 'weapon') assert(/^(sword|axe|spear|bow)$/.test(a.anim) && /^(hip|belt|back|shoulder|bowback|small)$/.test(a.carry) && a.len > 0, 'geste et port : ' + k);
+    if (a.kind !== 'armor') assert(AS.armParts(k).length && AS.armParts(k).every((p) => p.slice(2).every((v) => Number.isFinite(v))), 'forme 3D : ' + k);
+    assert(OR.known(k) && OR.rawOf(k), 'faite de matières du monde : ' + k);
+  }
+  for (const h in A.HELMS) { const info = V.itemInfo('helm_' + h); assert(info.slot === 'head' && I.iconArt(info.icon) && OR.known('helm_' + h), 'coiffe : ' + h); }
+  assert(V.itemInfo('falchion_iron').label === 'Fauchon de fer' && V.itemInfo('club_wood').label === 'Gourdin' && V.itemInfo('hide_wood').label === 'Armure de peaux' && V.itemInfo('buckler_iron').label === 'Bocle de fer' && V.itemInfo('helm_coif').label === 'Camail', 'noms français');
+  assert(V.itemInfo('buckler_iron').slot === 'off' && V.itemInfo('kite_wood').icon === 'kite' && AM.pavise_wood.cover > AM.shield_wood.cover && AM.buckler_wood.cover < AM.shield_wood.cover, 'boucliers : main gauche, couverture selon la taille');
+  assert(A.armOf('halberd_iron').two && !A.armOf('falchion_iron').two && A.armOf('longsword_steel').carry === 'hip' && A.armOf('greataxe_iron').carry === 'back' && A.armOf('pike_iron').reach === 2, 'mains, port, allonge');
+  assert(CR.craftGear.cost('club_wood').log === 1 && CR.craftGear.cost('hide_wood').pelt === 2 && CR.craftGear.cost('whip_wood').leather === 2 && CR.craftGear.cost('halberd_iron').ingot_iron >= 3, 'bois, peaux, cuir, lingots');
+  assert(FW.FORGE_BASES.includes('falchion') && !FW.FORGE_BASES.includes('club') && FW.forgeChoices({ ext: [{ inv: {}, gear: {}, dx: [0, 0, 0, 0, 0, 0, 0] }] }, 0, 'warpick'), 'la forge sait les nouvelles formes');
+  // combat : allonge de la pique, javelot de jet, choc et taille
+  const s0 = createWorldState(3); M.collide.installCollide(s0, M.grid.getCell); const a = { gridX: 10, gridY: 10 }, d2 = { gridX: 12, gridY: 10 }, d1 = { gridX: 11, gridY: 10 };
+  assert(CE.reach(s0, a, d2, W.pike_iron) === '' && CE.reach(s0, a, d2, W.sword_iron) === 'range' && CE.reach(s0, a, d1, W.pike_iron) === '', 'la pique touche à deux cases, l\'épée non');
+  assert(!MS.isRanged(W.pike_iron) && MS.isRanged(W.javelin_iron) && MS.isRanged(W.longbow_wood), 'pique = mêlée, javelot et arc long = tir');
+  // la sauvegarde garde les objets forgés, anciens et nouveaux
+  const sv = createWorldState(7); M.collide.installCollide(sv, M.grid.getCell); SC.populateWorld(sv, { name: 'Armurier' }); SC.installSim(sv);
+  sv.items.push({ uid: 900, key: 'mail_iron', q: 50, stage: 0, owner: sv.playerIdx }, { uid: 901, key: 'halberd_steel', q: 60, stage: 0, owner: sv.playerIdx }, { uid: 902, key: 'kite_iron', q: 40, stage: 0, owner: sv.playerIdx });
+  const r = await SV.loadLocalTlv((await SV.saveLocalTlv(sv)).bytes), ks = r.items.map((it) => it.key);
+  assert(ks.includes('mail_iron') && ks.includes('halberd_steel') && ks.includes('kite_iron'), 'objets forgés relus : ' + ks.slice(-3));
+  // un monde : chacun porte la tenue de son état, variée et cohérente avec son pays
+  const role = (i) => L.npcRole(getNpc(sv, i), sv.ext[i]), towns = ST.SETTLEMENTS, W8 = new Set(), byTown = {};
+  for (let i = 0; i < sv.npcCount; i++) {
+    const e = sv.ext[i], n = getNpc(sv, i); if (!e || n.bitFlags & (FL.BEAST | FL.PLAYER) || !(n.bitFlags & FL.ALIVE) || !e.gear) continue;
+    const g = e.gear, r0 = role(i); W8.add(g.weapon);
+    for (const k of [g.weapon, g.armor, g.off, g.head]) if (k && k !== 'fists') assert(W[k] || AM[k] || (k.startsWith('helm_') && A.HELMS[k.slice(5)]), 'clé connue : ' + k);
+    assert(OF.kitOf.same(g, OF.kitOf.gear(sv, i)) && OF.kitOf.same(OF.kitOf.gear(sv, i), OF.kitOf.gear(sv, i)), 'tenue déduite, stable : ' + r0);
+    if (g.off && W[g.weapon]) assert(!A.armOf(g.weapon).two, 'pas de bouclier avec une arme à deux mains : ' + g.weapon);
+    const tk = r0 === 'guard' && towns.find((t) => t.id === e.town); if (tk) (byTown[tk.key] || (byTown[tk.key] = [])).push(g.weapon.split('_')[0]);
+    if (r0 === 'carter') assert(/^(whip|club)_/.test(g.weapon), 'roulier : fouet ou gourdin');
+    if (r0 === 'priest') assert(g.weapon === 'staff_wood', 'prêtre : bâton');
+  }
+  assert(W8.size >= 14, 'armes portées variées : ' + [...W8].join(' '));
+  const rf = byTown.rochefer || [], gb = byTown.gardebrume || [], bv = byTown.brumeval || [];
+  assert(rf.length && rf.every((b) => /^(axe|warhammer|warpick|greataxe)$/.test(b)) && bv.every((b) => b !== 'warpick'), 'Rochefer se bat au marteau et à la hache : ' + rf);
+  assert(!gb.length || gb.some((b) => b === 'crossbow' || b === 'bill' || b === 'halberd' || b === 'spear'), 'Fort Gardebrume : arbalètes et vouges : ' + gb);
+  assert(AR.forgeOf(7) === 2 && AR.forgeOf(0) >= 1 && AR.gearKey('halberd', 'bronze') === 'halberd_iron' && AR.gearKey('club', 'iron') === 'club_wood', 'acier là où l\'on forge et mine ; matière la plus proche');
+  // les habits : la paille des Ruchers, la fourrure de Rochefer, la teinture de la cité ; l'équipement porté se voit
+  const look = (id, town, cls, gear, lvl = 3) => L.deriveNpcLook({ entityId: id, bitFlags: FL.CIVIL, faction: 1, level: lvl, ageLife: 3 }, { cls, town, gear });
+  let straw = 0, fur = 0, dyedCity = 0, dyedHam = 0;
+  for (let id = 1; id <= 60; id++) { if (look(id, 10, 5).head === 'straw') straw++; if (look(id, 7, 5).cloak) fur++; if (GB.GARB[0].dye.includes(look(id, 0, 5).overCol)) dyedCity++; if (GB.GARB[3].dye.includes(look(id, 3, 5).overCol)) dyedHam++; }
+  assert(straw >= 15 && fur >= 15 && dyedCity > dyedHam, `paille ${straw}, fourrure ${fur}, teint ${dyedCity} contre ${dyedHam}`);
+  const lg = look(5, 0, 0, { weapon: 'halberd_iron', armor: 'brigandine_iron', head: 'helm_coif' }), ls = look(5, 0, 0, { weapon: 'sword_iron', armor: 'gambeson_wood', off: 'buckler_iron' });
+  assert(lg.armor === 2 && !lg.off && lg.head === 'hood' && lg.headCol === 0x6a6e74 && ls.armor === 1 && ls.off === 'wpn_shield', 'ce qu\'on porte se voit : brigandine, camail, bocle ; pas de bouclier fantôme');
+});
+await test('Habits sans conflit, corps sous l\'étoffe, cheveux et barbe qui poussent : chaque couche à sa place, la lame au feu de camp', async () => {
+  const im = (m) => M[m] || import(SRC + m + '.js'), [WR, GR, L, E, SC] = await Promise.all(['wear', 'groom', 'npc_look', 'interact_env', 'sim_core'].map(im));
+  for (const m of ['wear', 'groom']) assert(!/three|document\.|window\./.test(await src(m)), m + ' pur');
+  // couches : l'armure d'abord, une main = une chose, le corps rentre sous ce qui le couvre, plus chez le gros
+  const w = (o) => WR.wearLook({ role: 'farmer', fat: 100, fit: 100, over: 'none', armor: 0, ...o });
+  assert(w({ armor: 2, over: 'tunic' }).over === 'none' && w({ armor: 2, over: 'tunic', role: 'guard' }).over === 'tabard' && w({ armor: 3, over: 'robe' }).over === 'none' && w({ armor: 1, over: 'vest' }).over === 'vest', 'pas de tunique sur les mailles');
+  assert(!w({ off: 'wpn_shield', tool: 'lantern' }).tool && !w({ weapon: 'wpn_sword', tool: 'hoe' }).tool && w({ tool: 'hoe' }).tool === 'hoe' && w({ back: 'quiver', weapon: 'wpn_spear' }).back === 'pack', 'une main, une chose ; pas de carquois sans arc');
+  const thin = w({ over: 'tunic', fat: 60 }).tk, fat = w({ over: 'tunic', fat: 240 }).tk, bare = w({}).tk;
+  assert(bare.every((v) => v === 0) && fat[0] > thin[0] && thin[0] > 0 && !fat[4] && w({ over: 'robe' }).tk[4] > 0 && w({ armor: 3 }).tk[4] > 0, 'le corps rentre sous l\'étoffe : ' + fat);
+  assert(/_tuck/.test(await src('gfx_cloth')) && /tuckAttr\(o, body\)/.test(await src('human_rig')) && /redress/.test(await src('human_rig')) && /feedDress\(app, ev\)/.test(await src('main')), 'shader, rhabillage, branchement');
+  // pousse : une semaine, un mois ; la coupe courte devient hirsute puis longue
+  assert(GR.beardNow('none', 3) === 'none' && GR.beardNow('none', 10) === 'short' && GR.beardNow('none', 40) === 'full' && GR.beardNow('goatee', 10) === 'goatee' && GR.hairNow('short', 90) === 'wild' && GR.hairNow('short', 200) === 'long' && GR.hairNow('bald', 900) === 'bald', 'stades de la pousse');
+  // un monde : chacun s'entretient selon son état, aucune tenue en conflit, même jour = même tête
+  const sv = createWorldState(7); M.collide.installCollide(sv, M.grid.getCell); SC.populateWorld(sv, { name: 'Barbier' }); SC.installSim(sv);
+  let shaved = 0, men = 0, wildB = 0, banditM = 0;
+  for (let i = 0; i < sv.npcCount; i++) {
+    const n = getNpc(sv, i, {}), e = sv.ext[i]; if (!e || n.bitFlags & (FL.BEAST | FL.PLAYER) || !(n.bitFlags & FL.ALIVE)) continue;
+    const a = L.deriveNpcLook(n, e, 30), b = L.deriveNpcLook(n, e, 30);
+    assert(JSON.stringify(a) === JSON.stringify(b), 'même jour, même tête');
+    assert(!(a.armor >= 2 && !/^(none|tabard)$/.test(a.over)) && !(a.off && a.tool === 'lantern') && !(a.weapon && a.tool && a.tool !== 'lantern'), 'tenue sans conflit : ' + a.role + ' ' + a.over + ' ' + a.armor);
+    if (!a.sex && a.role === 'merchant') { men++; if (a.bd < 2 && a.hd < 21) shaved++; }
+    if (!a.sex && /^(bandit|beggar)$/.test(a.role)) { banditM++; if (a.beard === 'full') wildB++; }
+  }
+  assert(!men || shaved === men, `marchands soignés : ${shaved}/${men}`); assert(!banditM || wildB === banditM, `brigands hirsutes : ${wildB}/${banditM}`);
+  // le héros : sans lame, rien ; avec un couteau, rasé ce jour, la barbe revient en une semaine
+  const h = sv.playerIdx, he = sv.ext[h]; he.sex = 0; he.look = { ...(he.look || {}), hair: 'short', beard: 'none' }; sv.day = 40;
+  assert(L.deriveNpcLook(getNpc(sv, h, {}), he, 40).beard === 'full', 'jamais rasé depuis le départ : barbe fournie');
+  for (const k in he.inv) if (/^(knife|dagger|seax|razor)/.test(k)) delete he.inv[k]; he.gear.weapon = 'fists'; assert(!GR.groomAct(sv, h, 'groom_shave').ok && GR.groomMenu(sv, h).every((o) => o.off), 'il faut une lame');
+  he.inv.knife = 1; const ev0 = sv.events.length, r = GR.groomAct(sv, h, 'groom_shave');
+  assert(r.ok && he.hg.b === 40 && he.hg.bs === 'none' && sv.events.slice(ev0).some((x) => x.t === 'groom' && x.idx === h), 'rasé de près, événement');
+  assert(L.deriveNpcLook(getNpc(sv, h, {}), he, 40).beard === 'none' && L.deriveNpcLook(getNpc(sv, h, {}), he, 50).beard === 'short', 'la barbe revient');
+  assert(E.fireMenu(sv, h, { sidx: 0 }).some((o) => o.k === 'groom_cut'), 'au feu de camp : se couper les cheveux');
+});
+// <<< tests armes, armures et tenues
 const ok = results.filter((r) => r[0]).length;
 const lines = results.map((r) => (r[0] ? '✅ ' : '❌ ') + r[1] + (r[2] ? '\n   ' + r[2] : ''));
 globalThis.__RESULTS__ = { ok, total: results.length, lines };

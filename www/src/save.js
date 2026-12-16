@@ -9,7 +9,7 @@ import { groundSave, groundLoad } from './ground.js';
 import { lzwPack, lzwUnpack } from './pack.js';
 
 const FL = MATH_CAPS.FLAGS, VERSION = 21, MAGIC = 0x31434e45; // 'ENC1'
-const GEAR_KEYS = [...Object.keys(WEAPON_MATRIX), ...Object.keys(ARMOR_MATRIX)];
+const GK = (M, v) => Object.keys(M).filter((k) => (M[k].v | 0) === v), GEAR_KEYS = [...GK(WEAPON_MATRIX, 0), ...GK(ARMOR_MATRIX, 0), ...GK(WEAPON_MATRIX, 2), ...GK(ARMOR_MATRIX, 2)]; // v: 2 = ajoutés après coup, à la fin : les indices des anciennes sauvegardes restent justes
 const T = { META: 1, NPCS: 2, EDITS: 3, FORGED: 4, RAW: 5, DICT: 6, JSON: 7, FOG: 8, JSONZ: 9, ARMS: 21 }; // JSONZ : le JSON compressé (pack.js), JSON : anciennes sauvegardes // ARMS : pièces, nom et morts des objets forgés (4 octets chacun)
 let CRC_T = null;
 

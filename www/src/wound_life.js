@@ -7,13 +7,14 @@
 import { MATH_CAPS } from './data_world.js';
 import { getNpc } from './state.js';
 import { armOf } from './combat_body.js';
+import { armOf as armInfo } from './arms.js';
 import { townOf, GOODS } from './economy.js';
 import { marksOf, markZone, bandageWound, washMarks, healMarks, putMarks } from './wounds.js';
 import { stepNotice } from './wound_seen.js';
 
 const FL = MATH_CAPS.FLAGS, N = {}, A = {}, CLOTH = GOODS.indexOf('cloth');
 export const WOUND = Object.freeze({ spat: 2, near: 1, piece: 0.25, wrap: 0.1, notice: 5 }); // niveau qui éclabousse, portée du jet, toile par pièce / par bandage, minutes entre deux regards
-const SHARP = /^(sword|axe|greatsword|dagger|spear|bow|crossbow|bite|hook)$/, FAR = /^(bow|crossbow|sling)$/;
+const SHARP = { test: (b) => b === 'bite' || b === 'hook' || ((armInfo(b) || {}).cut || 'blunt') !== 'blunt' }, FAR = { test: (b) => /^(bow|xbow|sling|throw)$/.test((armInfo(b) || {}).fam) }; // arms.js
 const LV = (k) => (k < 0.08 ? 1 : k < 0.2 ? 2 : 3);
 const kid = (n) => (n.ageLife & 7) < 2;
 

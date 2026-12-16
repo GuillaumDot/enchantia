@@ -3,6 +3,7 @@
 // Tracé : chemin SVG, ou cX,Y,R[,RY] pour un disque/ellipse. Boîte 48x48 ; `r` = rotation autour du centre (armes dessinées debout).
 import { GEAR_ART } from './ui_icons_gear.js';
 import { GOODS_ART } from './ui_icons_goods.js';
+import { ARMS_ART } from './ui_icons_arms.js';
 
 export const MAT_COLOR = { wood: '#b08a5a', bronze: '#c98a4a', iron: '#a8acb2', steel: '#d6dce4', silver: '#e8e8f0', starsteel: '#8ab4ff', flesh: '#d8c8a4' };
 const METAL = { // [base, clair, ombre]
@@ -16,7 +17,7 @@ const ALIAS = { helm: 'helm_nasal', hood: 'helm_hood', care: 'bandage', food: 'b
   yarrow: 'herb', mandrake: 'herb', moss: 'herb', ember_root: 'herb', berries: 'grape', water: 'flask', spirit: 'flask', oil: 'flask', salt: 'wheat_seed', fat: 'meat', tusk: 'bones', antler: 'bones',
   scale: 'hide', heart: 'meat', reed: 'flax', resin: 'honey', mushroom: 'crop', copper: 'coin', relic: 'coin', torch: 'campfire', rope: 'm_leather',
   paper: 'scroll', snare: 'trap', bear_trap: 'trap', spike_pit: 'trap', tripwire_bell: 'trap', oil_slick: 'trap', deadfall: 'trap' };
-const ART = Object.assign({}, GEAR_ART, GOODS_ART), CACHE = new Map();
+const ART = Object.assign({}, GEAR_ART, GOODS_ART, ARMS_ART), CACHE = new Map(); // ARMS_ART : armes, armures, boucliers, coiffes ajoutés (arms.js)
 
 function shape(tok, d, pal) {
   const col = pal[tok[0]] || '#888', f = tok[1];

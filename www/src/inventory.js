@@ -10,20 +10,17 @@ import { PROS, fitProsthesis, splint } from './combat_body.js'; import { bandage
 import { coinGrams } from './money.js';
 import { dropAt } from './ground.js';
 import { lightTorch } from './light.js'; import { coatWith } from './afflict.js';
-
+import { armOf, HELMS as HM } from './arms.js';
 const BUILD_FR = { wall_wood: 'Mur en bois', wall_stone: 'Mur en pierre', door_wood: 'Porte', roof: 'Toit', bed: 'Lit', table: 'Table', chest: 'Coffre', forge_master: 'Grande forge', mill: 'Moulin à bras',
   chair: 'Chaise', bookshelf: 'Bibliothèque', cupboard: 'Armoire', rug: 'Tapis', candelabra: 'Candélabre', alchemy_table: 'Table d\'alchimie' };
 
 export const ITEM_SLOTS = ['weapon', 'off', 'head', 'armor'];
-const HELMS = { hood: [1, 0.02, 400], cap: [1, 0.03, 500], skullcap: [3, 0.05, 1200], nasal: [4, 0.08, 1800], kettle: [5, 0.1, 2200], horned: [6, 0.12, 2600] };
+const HELMS = Object.fromEntries(Object.entries(HM).map(([k, h]) => [k, [h.dt, h.dr, h.g]])); // coiffes : arms.js
 // Ce qu'on peut avaler tel quel quand on n'a rien d'autre : [faim, soif, risque de flux de ventre (1 chance sur n, 0 = aucun)]. Cuit, c'est plus sûr et plus nourrissant.
 export const RAW_FOOD = Object.freeze({ berries: [6, 4, 0], mushroom: [8, 0, 6], meat: [18, 0, 2], egg: [8, 2, 8], milk: [5, 20, 0], honey: [10, 0, 0], turnip: [8, 3, 0], cabbage: [8, 4, 0], rot: [10, 0, 1] });
 const COAT = /^(poison|sleep)$/; // potions qui s'étalent sur une lame au lieu de se boire
-const TWO_HANDS = /^(greatsword|bow|crossbow|spear|staff)$/, PROS_FR = { peg: 'Jambe de bois', hook: 'Crochet', articulated: 'Prothèse articulée' };
-const W_FR = { dagger: 'Dague', sword: 'Épée', axe: 'Hache', mace: 'Masse', spear: 'Lance', greatsword: 'Espadon', bow: 'Arc', crossbow: 'Arbalète', sling: 'Fronde', staff: 'Bâton', fists: 'Poings' };
-const A_FR = { gambeson: 'Gambison', leather: 'Armure de cuir', mail: 'Cotte de mailles', plate: 'Harnois', shield: 'Bouclier' };
-const H_FR = { hood: 'Capuche', cap: 'Bonnet de cuir', skullcap: 'Calotte de fer', nasal: 'Casque à nasal', kettle: 'Chapel de fer', horned: 'Casque à cornes' };
-const M_FR = { wood: 'bois', bronze: 'bronze', iron: 'fer', steel: 'acier', silver: 'argent', starsteel: 'astracier', flesh: '' };
+const TWO_HANDS = { test: (b) => !!(armOf(b) || {}).two }, PROS_FR = { peg: 'Jambe de bois', hook: 'Crochet', articulated: 'Prothèse articulée' };
+const H_FR = Object.fromEntries(Object.entries(HM).map(([k, h]) => [k, h.fr])); // noms : arms.js (armOf.label)
 const MISC_FR = { bread: 'Pain', stew: 'Ragoût', fish: 'Poisson', cheese: 'Fromage', porridge: 'Bouillie', pie: 'Tourte', roast: 'Rôti', jerky: 'Viande séchée',
   ale: 'Bière', wine: 'Vin', mead: 'Hydromel', bandage: 'Bandage', tourniquet: 'Garrot', arrow: 'Flèches', bolt: 'Carreaux', stone: 'Pierres', plank: 'Planches',
   log: 'Bûches', meat: 'Viande crue', pelt: 'Fourrure', hide: 'Peau', leather: 'Cuir', wheat: 'Blé', wheat_seed: 'Semences de blé', campfire: 'Feu de camp', wool: 'Laine', flax: 'Lin',
@@ -37,11 +34,11 @@ const cap = (k) => k.charAt(0).toUpperCase() + k.slice(1).replace(/_/g, ' ');
 export function itemInfo(key) { // { key, kind, slot, label, icon, grams, stats }
   if (itemInfo.wr && (key.startsWith('wr_') || key === 'paper')) return itemInfo.wr(key); // écrits et papier : wr_store.js
   const w = WEAPON_MATRIX[key], a = ARMOR_MATRIX[key];
-  if (w) return { key, kind: 'weapon', slot: 'weapon', two: TWO_HANDS.test(w.base), label: W_FR[w.base] + (M_FR[w.mat] ? ' de ' + M_FR[w.mat] : ''), icon: w.base, mat: w.mat, grams: w.grams,
+  if (w) return { key, kind: 'weapon', slot: 'weapon', two: TWO_HANDS.test(w.base), label: key === 'fists' ? 'Poings' : armOf.label(key), icon: w.base, mat: w.mat, grams: w.grams,
     stats: { Dégâts: w.dmg, Précision: w.acc, Pénétration: Math.round(w.pen * 100) + ' %', Portée: w.range, PA: w.ap } };
-  if (a) return { key, kind: 'armor', slot: a.base === 'shield' ? 'off' : 'armor', label: A_FR[a.base] + ' de ' + M_FR[a.mat], icon: a.base, mat: a.mat, grams: a.grams,
+  if (a) return { key, kind: 'armor', slot: a.base === 'shield' ? 'off' : 'armor', label: armOf.label(key), icon: a.form || a.base, mat: a.mat, grams: a.grams,
     stats: { Seuil: a.dt, Réduction: Math.round(a.dr * 100) + ' %', ...(a.cover ? { Couverture: a.cover + ' %' } : {}), Fatigue: Math.round(a.fat * 100) + ' %' } };
-  if (key.startsWith('helm_') && HELMS[key.slice(5)]) { const [dt, dr, g] = HELMS[key.slice(5)]; return { key, kind: 'armor', slot: 'head', label: H_FR[key.slice(5)], icon: key, mat: dt >= 3 ? 'iron' : 'wood', grams: g, stats: { Seuil: dt, Réduction: Math.round(dr * 100) + ' %' } }; }
+  if (key.startsWith('helm_') && HELMS[key.slice(5)]) { const [dt, dr, g] = HELMS[key.slice(5)]; return { key, kind: 'armor', slot: 'head', label: H_FR[key.slice(5)], icon: key, mat: HM[key.slice(5)].metal ? 'iron' : 'wood', grams: g, stats: { Seuil: dt, Réduction: Math.round(dr * 100) + ' %' } }; }
   const c = COOKING_MATRIX[key];
   if (c) return { key, kind: 'food', label: MISC_FR[key] || cap(key), icon: key, grams: 300, use: c.drink ? 'Boire' : 'Manger', stats: c.drink ? { Soif: -c.thirst, Ivresse: '+' + c.intox } : { Faim: -c.hunger, ...(c.thirst ? { Soif: -c.thirst } : {}) } };
   if (key === 'bandage' || key === 'tourniquet') return { key, kind: 'care', label: MISC_FR[key], icon: key, grams: 80, use: 'Soigner', stats: key === 'bandage' ? { PV: '+12', Saignement: 'stoppé' } : { Saignement: 'stoppé' } };

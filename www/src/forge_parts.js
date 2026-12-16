@@ -4,8 +4,9 @@
 // (it.p = profil | garde << 2 | enduit << 4) ; l'alliage et la forme restent la clé de l'objet (sword_iron), donc tout le reste du
 // jeu (icônes, combat, sauvegarde) continue de la lire comme avant.
 import { WEAPON_MATRIX } from './data_gear.js';
+import { armOf } from './arms.js';
 
-const PART_OF = { dagger: 'blade', sword: 'blade', axe: 'blade', spear: 'blade', greatsword: 'blade', mace: 'head', staff: 'head', bow: 'limb', crossbow: 'limb', sling: 'limb' };
+const PART_OF = { get: (b) => (armOf(b) || {}).part }; // pièce maîtresse : arms.js (lame, tête, branches)
 export const PART_FR = Object.freeze({ blade: ['Lame', 'Garde'], head: ['Tête', 'Manche'], limb: ['Branches', 'Poignée'] });
 // dmg = multiplicateur de dégâts ; acc = précision ; pen, crit, dr = pénétration, critique, parade ; lvl = niveau de Forge requis.
 const P = (k, fr, note, lvl, m) => Object.freeze({ k, fr, note, lvl, ...m });
@@ -33,7 +34,7 @@ export const COATS = Object.freeze([
   P('argent', 'Argentée', 'L\'argent traverse le cuir des bêtes', 30, { pen: 0.1, cost: { ingot_silver: 1 } }), P('venin', 'Envenimée', 'Belladone : chaque entaille empoisonne', 20, { dmg: 0.1, crit: 0.03, rem: 10, cost: { nightshade: 2 } })
 ]);
 
-export const partKind = (key) => { const w = WEAPON_MATRIX[key]; return (w && PART_OF[w.base]) || null; };
+export const partKind = (key) => { const w = WEAPON_MATRIX[key]; return (w && PART_OF.get(w.base)) || null; };
 export const partCode = (profile, guard, coat) => (profile & 3) | ((guard & 3) << 2) | ((coat % COATS.length) << 4);
 export const partsOf = (code) => ({ profile: code & 3, guard: (code >> 2) & 3, coat: Math.min(COATS.length - 1, (code >> 4) & 7) });
 

@@ -2,6 +2,7 @@
 // armures pliées, casques, outils, vivres, flacons, soins, torche, corde, coffre, prothèses… Ce qui n'a pas de forme à lui devient
 // un ballot ficelé. Mêmes pièces que gfx_ground_kit.js : [forme, couleur, sx, sy, sz, x, y, z, rx, ry, rz, métal].
 import { H, TINT, sack } from './gfx_ground_kit.js';
+import { armParts } from './arms_shape.js';
 
 const WOOD = 0x7a5a38, GRIP = 0x4a3020, ROPE = 0xd2bc8e, PI = Math.PI;
 const tint = (k) => TINT[k.slice(k.lastIndexOf('_') + 1)] || TINT.iron;
@@ -83,6 +84,8 @@ export function itemParts(key) {
   if (SHAPE[key]) return SHAPE[key]();
   if (WEAPON[base]) return WEAPON[base](tint(key));
   if (base === 'shield') return shield(tint(key));
+  const arm = armParts(key), up = /^(buckler|kite|pavise)_/.test(key); // armes et boucliers ajoutés (arms_shape.js) ; bouclier couché face au ciel (+Z -> +Y)
+  if (arm && arm.length) return arm.map((p) => { const q = p.slice(); if (up) { const y = q[6] || 0; q[6] = (q[7] || 0) + 0.02; q[7] = -y; q[8] = (q[8] || 0) - H; } else q[6] = (q[6] || 0) + 0.03; return q; });
   if (SUIT[base]) return suit(base);
   if (key.startsWith('helm_')) return helm(key.slice(5));
   if (/^(potion|prep)_/.test(key)) { let h = 0; for (let i = 0; i < key.length; i++) h = (h * 31 + key.charCodeAt(i)) >>> 0; return flask([0x8a3aa8, 0x3a8a6a, 0xa83a4a, 0x3a6aa8, 0xa88a3a][h % 5], 1); }

@@ -32,7 +32,8 @@ raw('old', 'relic'); raw('mint', 'copper'); raw('time', 'rot');
 const X = (inp, bench) => ({ inp, bench });
 const EXTRA = { torch: X({ plank: 1, resin: 1 }, 'hand'), rope: X({ flax: 2 }, 'hand'), leather: X({ hide: 1 }, 'hand'), oil: X({ fat: 1 }, 'fire'), charcoal: X({ log: 1 }, 'fire'), paper: X({ reed: 2 }, 'hand'),
   campfire: X({ plank: 2, stone: 2 }, 'hand'), spirit: X({ ale: 1 }, 'alembic'), helm_hood: X({ wool: 2 }, 'hand'), helm_cap: X({ leather: 1 }, 'hand'), helm_skullcap: X({ ingot_iron: 1 }, 'forge'), helm_nasal: X({ ingot_iron: 2 }, 'forge'),
-  helm_kettle: X({ ingot_iron: 2 }, 'forge'), helm_horned: X({ ingot_iron: 2, antler: 2 }, 'forge'), ingot_bronze: X(ALLOYS.bronze.inp, 'forge'), ingot_silver: X(ALLOYS.silver.inp, 'forge'), ingot_starsteel: X(ALLOYS.starsteel.inp, 'forge') };
+  helm_kettle: X({ ingot_iron: 2 }, 'forge'), helm_horned: X({ ingot_iron: 2, antler: 2 }, 'forge'),
+  helm_straw: X({ wheat: 2 }, 'hand'), helm_fur: X({ pelt: 1 }, 'hand'), helm_coif: X({ ingot_iron: 3, leather: 1 }, 'forge'), helm_bascinet: X({ ingot_iron: 2 }, 'forge'), helm_greathelm: X({ ingot_iron: 3 }, 'forge'), ingot_bronze: X(ALLOYS.bronze.inp, 'forge'), ingot_silver: X(ALLOYS.silver.inp, 'forge'), ingot_starsteel: X(ALLOYS.starsteel.inp, 'forge') };
 const VERB = { forge: 'Forgé', wood: 'Façonné à l\'établi', stone: 'Taillé', hand: 'Fait à la main', fire: 'Préparé au feu', alembic: 'Distillé' };
 const TRADE = { forge: 4, alembic: 3 }; // établi -> métier (classe) de l'artisan ; les autres ouvrages se font au foyer
 

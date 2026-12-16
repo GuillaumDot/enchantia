@@ -82,17 +82,24 @@ const LIGHT = /* glsl */`
   outgoingLight += c_al * vec3(.5, .13, .08) * uSunCol * c_skin * c_f * .7; }
 `;
 
+// Le corps rentre sous ce qui le couvre (wear.js L.tk, en mètres) : le long de sa normale de repos, avant morphs et squelette ; morceau
+// par la zone de l'os (0 torse, 1 tête, 2-3 bras, 4-5 jambes) et la hauteur de repos (coude 1,15 m, genou 0,55 m). Attribut _tuck : 1 sur
+// le corps, 0 sur les pièces (human_rig.js) ; un seul matériau par PNJ pour le corps et l'étoffe (deux matériaux du même programme
+// qui alternent sur un même squelette étirent les pièces dans swiftshader).
+const TUCK = 'float tkA = _zone < .5 ? uTk.x : _zone < 1.5 ? 0. : _zone < 3.5 ? (position.y > 1.15 ? uTk.y : uTk.z) : (position.y > .55 ? uTk.w : uTk2);\ntransformed -= normal * (tkA * _tuck);\n';
+
 export function createClothMaterial(tint, style, metal = false, mk = markUniforms()) { // matériau par PNJ : uTint[14] + uStyle + marques, programme partagé par tous
   const m = patchDarkDioramaMaterial(new THREE.MeshStandardMaterial({ vertexColors: true, roughness: metal ? 0.42 : 0.88, metalness: metal ? 0.85 : 0.12 }), { rimLight: true, grain: false });
-  const prev = m.onBeforeCompile, key = m.customProgramCacheKey();
+  const prev = m.onBeforeCompile, key = m.customProgramCacheKey(), tk = { value: new THREE.Vector4() }, tk2 = { value: 0 };
   m.onBeforeCompile = (sh, r) => {
-    prev(sh, r); sh.uniforms.uTint = { value: tint }; sh.uniforms.uStyle = { value: style }; sh.uniforms.uMk = mk.uMk; sh.uniforms.uMk0 = mk.uMk0;
-    sh.vertexShader = 'attribute float _region;\nvarying float vReg; varying vec3 vBP;\n' + MARK_GLSL.vert + sh.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\nvReg = _region; vBP = position; ' + MARK_GLSL.vbody);
+    prev(sh, r); sh.uniforms.uTint = { value: tint }; sh.uniforms.uStyle = { value: style }; sh.uniforms.uMk = mk.uMk; sh.uniforms.uMk0 = mk.uMk0; sh.uniforms.uTk = tk; sh.uniforms.uTk2 = tk2;
+    sh.vertexShader = 'attribute float _region; attribute float _tuck;\nvarying float vReg; varying vec3 vBP;\nuniform vec4 uTk; uniform float uTk2;\n' + MARK_GLSL.vert + sh.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\nvReg = _region; vBP = position; ' + MARK_GLSL.vbody + TUCK)
+      ;
     sh.fragmentShader = PARS + MARK_GLSL.pars + sh.fragmentShader.replace('#include <color_fragment>', '#include <color_fragment>\n' + ALBEDO)
       .replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\n' + ROUGH).replace('#include <metalnessmap_fragment>', '#include <metalnessmap_fragment>\n' + METAL)
       .replace('#include <normal_fragment_maps>', '#include <normal_fragment_maps>\n' + NORMAL).replace('#include <opaque_fragment>', LIGHT + '#include <opaque_fragment>');
   };
   m.customProgramCacheKey = () => 'cloth' + key;
-  m.userData.tint = tint; m.userData.style = style;
+  m.userData.tint = tint; m.userData.style = style; m.userData.tk = tk; m.userData.tk2 = tk2; // uTk : de combien le corps rentre (seuls les sommets _tuck = 1 bougent)
   return m;
 }
