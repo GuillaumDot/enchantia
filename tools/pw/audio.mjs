@@ -2,6 +2,7 @@
 // tools/pw/audio.mjs — Écouter sans oreille : rend hors ligne (OfflineAudioContext, Chromium) les sons synthétisés du jeu et donne
 // crête / RMS / durée, ou écrit un .wav à écouter ailleurs. Aucune dépendance au jeu lancé : la page importe les modules de www/src.
 //   node tools/pw/audio.mjs --synth [regex]                 chaque recette SYNTH (audio_synth.js) : crête, RMS ; signale silence et saturation
+//   node tools/pw/audio.mjs --nature [regex] [--wav x.wav] voix de la nature (audio_nature.NATURE_PLAY) : jour léger, nuit inquiétante
 //   node tools/pw/audio.mjs --music 0,2,4 [--bars 8] [--heat 0.6] [--wav /tmp/m.wav]   morceaux de combat (music_score + music_inst)
 //   node tools/pw/audio.mjs --voice [regex] [--wav x.wav]  mimiques des PNJ (voice_mimic + audio_voice), plusieurs timbres
 //   node tools/pw/audio.mjs --ir                            réponses impulsionnelles des lieux (audio_space.buildIR) : longueur, temps de calcul
@@ -10,7 +11,7 @@ import fs from 'fs';
 import { launch, serve } from './lib.mjs';
 
 const argv = process.argv.slice(2), opt = (k, d = null) => { const i = argv.indexOf(k); return i < 0 ? d : argv[i + 1] && !argv[i + 1].startsWith('--') ? argv[i + 1] : true; };
-const MODE = argv.find((a) => ['--synth', '--music', '--voice', '--ir'].includes(a)) || '--synth', ARG = opt(MODE), WAV = opt('--wav');
+const MODE = argv.find((a) => ['--synth', '--nature', '--music', '--voice', '--ir'].includes(a)) || '--synth', ARG = opt(MODE), WAV = opt('--wav');
 const PAGE = `<!doctype html><meta charset="utf-8"><script type="module">
 const S = '/src/', st = (d) => { let p = 0, q = 0; for (let c = 0; c < d.numberOfChannels; c++) { const x = d.getChannelData(c); for (let i = 0; i < x.length; i++) { const v = Math.abs(x[i]); if (v > p) p = v; q += x[i] * x[i]; } } return { peak: +p.toFixed(3), rms: +Math.sqrt(q / (d.length * d.numberOfChannels)).toFixed(4), dur: +d.duration.toFixed(2) }; };
 const noiseOf = (c) => { const b = c.createBuffer(1, c.sampleRate, c.sampleRate), d = b.getChannelData(0); for (let i = 0, h = 0x9e3779b9; i < d.length; i++) { h = Math.imul(h ^ (h >>> 15), 2246822519); d[i] = ((h >>> 0) / 4294967296) * 2 - 1; } return b; };
@@ -22,6 +23,8 @@ window.run = async (mode, arg) => {
   const out = [];
   if (mode === '--synth') { const { SYNTH, playSynth } = await import(S + 'audio_synth.js'); const re = new RegExp(arg === true || !arg ? '.' : arg);
     for (const k of Object.keys(SYNTH).filter((k) => re.test(k))) { const c = new OfflineAudioContext(2, 44100 * 7, 44100), A = { ctx: c, noise: noiseOf(c) }; const g = c.createGain(); g.connect(c.destination); playSynth(A, k, g, 1); out.push({ k, ...st(await c.startRendering()) }); } }
+  if (mode === '--nature') { const { NATURE_PLAY } = await import(S + 'audio_nature.js'), { synthKit } = await import(S + 'audio_synth.js'), re = new RegExp(arg === true || !arg ? '.' : arg); let h = 7; const r = () => ((h = Math.imul(h ^ (h >>> 15), 2246822519) + 0x6d2b79f5 | 0) >>> 0) / 4294967296;
+    for (const k of Object.keys(NATURE_PLAY).filter((k) => re.test(k))) { const c = new OfflineAudioContext(2, 44100 * 7, 44100), A = { ctx: c, noise: noiseOf(c) }, g = c.createGain(); g.connect(c.destination); const len = NATURE_PLAY[k](synthKit(A, g, 1), 0.05, r); const d = await c.startRendering(); out.push({ k, len: +len.toFixed(2), ...st(d), wav: window.WAV ? wav(d) : '' }); } }
   if (mode === '--music') { const { SCORES, stepNotes } = await import(S + 'music_score.js'), { INST } = await import(S + 'music_inst.js'), { buildIR } = await import(S + 'audio_space.js');
     for (const tier of String(arg === true ? '0,1,2,3,4' : arg).split(',').map(Number)) {
       const bars = +(window.BARS || 4), heat = +(window.HEAT || 0.6), sp = stepNotes.secPerStep(tier), c = new OfflineAudioContext(2, Math.ceil(44100 * (bars * 16 * sp + 3)), 44100), M = { ctx: c, noise: noiseOf(c) };

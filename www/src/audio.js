@@ -18,6 +18,7 @@ import { SP, spatialIn, installReverb, stepSpace } from './audio_space.js';
 import { startCombatMusic, stopCombatMusic, stepCombatMusic, MUS } from './music_combat.js';
 import { windOf } from './climate.js';
 import { say as sayVoice } from './audio_voice.js';
+import { stepNature } from './audio_nature.js';
 
 const A = { ctx: null, master: null, amb: null, ambLp: null, sfx: null, ui: null, music: null, noise: null, voices: 0, buf: new Map(), last: new Map(), ambSrc: null, ambGain: null, zone: 0, zoneAmb: null, hb: 0, tick: 0 };
 const P = {};
@@ -134,7 +135,7 @@ function playerPulse(s, dt) { // 4 Hz : zone courante (ambiance) + battement de 
   if (!s.dv || s.playerIdx === undefined) return;
   const p = getNpc(s, s.playerIdx, P), z = Math.min(5, Math.max(1, p.zone | 0)); setZoneAmbience(z);
   stepAmbience(A, A.lx, A.lz, z, s.minute / 60, s.weather, nearestFire(A.app, A.lx, A.lz), 0.25); // vie sonore synthétisée (audio_amb.js)
-  stepSpace(A, s.grid, A.lx, A.lz, windOf(s), 0.25); stepLocAmbience(A, p.gridX, p.gridY, 0.25); stepWeatherAudio(A, s.weather, z, 0.25); // ambiances de lieux + vent (Bloc 5)
+  stepSpace(A, s.grid, A.lx, A.lz, windOf(s), 0.25); stepNature(A, s, p.gridX, p.gridY, 0.25); stepLocAmbience(A, p.gridX, p.gridY, 0.25); stepWeatherAudio(A, s.weather, z, 0.25); // ambiances de lieux + vent (Bloc 5)
   if (A.game) { stepLifeAudio(A.game, A, API, 0.25); stepSoundPoll(A.game, API, p); } // bruits de la vie proche, ruisseau, quêtes, posture
   if (p.hp > 0 && p.hp < p.maxHp * 0.25 && A.hb <= 0) { playUi('ui_heartbeat_low'); A.hb = 0.9; }
 }

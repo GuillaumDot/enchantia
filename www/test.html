@@ -156,7 +156,7 @@ ALL.push('gfx_cloth', 'gfx_surface'); Object.assign(EXPORTS, { gfx_cloth: 'REGIO
     cart_rig: 'cartKey swapCart stepCart' }); }
 // <<< animations
 // >>> sons et musique : listes ajoutées à part, pour ne pas heurter les lignes partagées (tools/addmod.mjs)
-CORE.push('music_threat', 'music_score', 'audio_env', 'voice_mimic'); ALL.push('music_threat', 'music_score', 'audio_env', 'voice_mimic', 'music_inst', 'music_combat', 'audio_space', 'audio_voice');
+CORE.push('music_threat', 'music_score', 'audio_env', 'voice_mimic'); ALL.push('music_threat', 'music_score', 'audio_env', 'voice_mimic', 'music_inst', 'music_combat', 'audio_space', 'audio_voice', 'audio_nature');
 Object.assign(EXPORTS, {
   music_threat: 'TIERS powerOf encounterThreat tierOf nextTier heatOf',
   music_score: 'SCORES chordOf stepNotes',
@@ -165,7 +165,8 @@ Object.assign(EXPORTS, {
   music_inst: 'INST STINGS',
   music_combat: 'MUS startCombatMusic stopCombatMusic stepCombatMusic',
   audio_space: 'SP buildIR installReverb setSpaceEnv spatialIn moveSpatial stepSpace',
-  audio_voice: 'speak say' });
+  audio_voice: 'speak say',
+  audio_nature: 'NATURE NATURE_PLAY stepNature' });
 // <<< sons et musique
 const assert = (c, m) => { if (!c) throw new Error(m || 'assertion'); };
 async function test(name, fn) { try { await fn(); results.push([true, name]); } catch (e) { results.push([false, name, e && (e.stack || e.message) || String(e)]); } }
