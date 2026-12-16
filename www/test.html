@@ -302,6 +302,11 @@ Object.assign(EXPORTS, {
   burglary: 'THIEF stepBurglary',
   night_fx: 'feedNightFx stepNightFx' });
 // <<< nuit et voleurs
+// >>> sauvegarde compressée : listes ajoutées à part, pour ne pas heurter les lignes partagées (tools/addmod.mjs)
+CORE.push('pack'); ALL.push('pack');
+Object.assign(EXPORTS, {
+  pack: 'lzwPack lzwUnpack' });
+// <<< sauvegarde compressée
 const assert = (c, m) => { if (!c) throw new Error(m || 'assertion'); };
 async function test(name, fn) { try { await fn(); results.push([true, name]); } catch (e) { results.push([false, name, e && (e.stack || e.message) || String(e)]); } }
 const src = (m) => (globalThis.__readSrc ? globalThis.__readSrc(m) : fetch(SRC + m + '.js').then((r) => r.text()));
@@ -763,7 +768,7 @@ await test('Maisons visitables : porte, murs, meubles, gestes ; herses des porta
   const g = I.GATES[0]; setNpc(s, p, { gridX: Math.round(g.x) + 12, gridY: Math.round(g.y) }); for (let t = 0; t < 10; t++) { s.tick++; D.stepDoors(s); } assert(!D.isOpen(s, 'g' + g.id), 'herse baissée');
   setNpc(s, p, { gridX: Math.round(g.x) + 2, gridY: Math.round(g.y) }); for (let t = 0; t < 10; t++) { s.tick++; D.stepDoors(s); } assert(D.isOpen(s, 'g' + g.id), 'herse levée à l\'approche');
   setNpc(s, p, { gridX: Math.round(g.x) + 12, gridY: Math.round(g.y) }); for (let t = 0; t < 60; t++) { s.tick++; D.stepDoors(s); } assert(!D.isOpen(s, 'g' + g.id), 'elle retombe');
-  const sv = await M.save.saveLocalTlv(s); assert(!new TextDecoder().decode(sv.bytes).includes('"doors"'), 'état des portes hors sauvegarde');
+  const sv = await M.save.saveLocalTlv(s); assert(!M.save.saveLocalTlv.text(sv.bytes).includes('"doors"') && M.save.saveLocalTlv.text(sv.bytes).includes('"ext"'), 'état des portes hors sauvegarde');
 });
 await test('Foule : personne ne reste bloqué, on se fait de la place (couloir, porte, attroupement, héros)', async () => {
   const Cr = M.crowd, Pa = await import(SRC + 'npc_path.js'), s = createWorldState(7); s.tick = 100;
@@ -2526,7 +2531,7 @@ await test('Origine et propriétaire : recette et cause de chaque objet, tenue d
   assert(getNpc(s, head).copper === hc - Math.min(4, hc) && Ec.stockOf(s, 0, 'bread') === br - (box.bread ? 1 : 0) && !Ec.townTake(s, 0, 'bread', 1e9) && Ec.townFor(s, { work: [Math.round(T0.x), Math.round(T0.y)] }) === 0, 'pris au coffre : la bourse du foyer et le stock du bourg baissent');
   // la garde dépouillée est rééquipée sur les réserves du bourg ; sauvegarde : la tenue de métier ne s'écrit pas, ce qui s'en écarte oui
   let gd = -1; for (let i = 0; i < s.npcCount && gd < 0; i++) if (s.ext[i] && role(i) === 'guard' && s.ext[i].town === 0) gd = i;
-  const sv = await M.save.saveLocalTlv(s), txt = new TextDecoder().decode(sv.bytes); assert(sv.size < 80000 && /* fusion 85-100 : +24 gardes du guet, rouliers, chevaux (76,7 Ko) */ (txt.match(/"gw"/g) || []).length < 8, 'sauvegarde au départ ' + sv.size + ' octets');
+  const sv = await M.save.saveLocalTlv(s), txt = M.save.saveLocalTlv.text(sv.bytes); assert(sv.size < 80000 && /* fusion 85-100 : +24 gardes du guet, rouliers, chevaux (76,7 Ko) */ (txt.match(/"gw"/g) || []).length < 8, 'sauvegarde au départ ' + sv.size + ' octets');
   s.ext[gd].gear = { weapon: 'fists', armor: null }; const b = await M.save.loadLocalTlv((await M.save.saveLocalTlv(s)).bytes);
   for (let i = 0; i < s.npcCount; i++) { const a = s.ext[i], c = b.ext[i]; if (a && a.gear) assert(OF.kitOf.same(a.gear, c.gear) && JSON.stringify(a.lz || 0) === JSON.stringify(c.lz || 0) && JSON.stringify(a.src || 0) === JSON.stringify(c.src || 0), 'tenue relue ' + i); }
   assert(b.ext[gd].gear.weapon === 'fists' && b.ext[p].lz === undefined && b.ext[p].src.bread === 0, 'dépouillé reste dépouillé, mémoire du héros relue');
@@ -3571,6 +3576,13 @@ await test('Harmonisation 85-100 : une balance, une force, un propriétaire, un 
     assert(hz < 0 || (Hf.forceOf(s, hz) === 110 + s.ext[hz].lv * 15 && CT.forceOf(s, hz) === Hf.forceOf(s, hz)), 'cheval : la force de son niveau, la même partout');
     assert(/role === 'carter'/.test(await src('outfit')) && /outfitNpc\(s, i\)/.test(await src('carter')), 'le roulier porte la tenue de son métier');
     assert(/rest\.cz = 1/.test(sv) && /e\.calm = 1e12; delete e\.cz/.test(sv), 'bétail à jamais paisible : 1 octet dans la sauvegarde'); }
+  { // sauvegarde compressée (pack.js) : sans perte, dictionnaire plein et remis à zéro, KwKwK, flux abîmé refusé, monde relu à l'identique
+    const PK = await import(SRC + 'pack.js'), same = (a, b) => a && b && a.length === b.length && a.every((v, i) => v === b[i]);
+    let sd = 7; const big = new Uint8Array(300000); for (let i = 0; i < big.length; i++) { sd = (Math.imul(sd, 1103515245) + 12345) >>> 0; big[i] = (sd >>> 20) & 31; }
+    for (const u of [new Uint8Array(0), Uint8Array.from([7]), new TextEncoder().encode('abababababababab'), new TextEncoder().encode('TOBEORNOTTOBEORTOBEORNOT#'), new Uint8Array(70000), big]) assert(same(PK.lzwUnpack(PK.lzwPack(u)), u), 'aller-retour sans perte : ' + u.length + ' octets');
+    const z = PK.lzwPack(big); assert(PK.lzwUnpack(z.subarray(0, z.length >> 1)) === null, 'flux tronqué : refusé');
+    const sv = await M.save.saveLocalTlv(s), txt = M.save.saveLocalTlv.text(sv.bytes), back = await M.save.loadLocalTlv(sv.bytes);
+    assert(sv.size < 60000 && txt.length > 40000 && back && back.npcCount === s.npcCount && SC.worldHash(back) === SC.worldHash(s) && back.ext.filter(Boolean).length === s.ext.filter(Boolean).length, 'monde sauvé compressé (' + sv.size + ' o, JSON de ' + txt.length + ' caractères) puis relu à l\'identique'); }
   assert(SC.worldCheck(s) === '', SC.worldCheck(s));
 });
 // <<< tests harmonisation 85-96

@@ -6,10 +6,11 @@ import { createWorldState, getNpc, setNpc, createPrng, NPC_STRIDE_64 } from './s
 import { getCell, checkClearance } from './grid.js'; import { packItems, unpackItems } from './weapon_life.js';
 import { bury, heirs, succeed } from './dynasty.js';
 import { groundSave, groundLoad } from './ground.js';
+import { lzwPack, lzwUnpack } from './pack.js';
 
 const FL = MATH_CAPS.FLAGS, VERSION = 21, MAGIC = 0x31434e45; // 'ENC1'
 const GEAR_KEYS = [...Object.keys(WEAPON_MATRIX), ...Object.keys(ARMOR_MATRIX)];
-const T = { META: 1, NPCS: 2, EDITS: 3, FORGED: 4, RAW: 5, DICT: 6, JSON: 7, FOG: 8, ARMS: 21 }; // ARMS : pièces, nom et morts des objets forgés (4 octets chacun)
+const T = { META: 1, NPCS: 2, EDITS: 3, FORGED: 4, RAW: 5, DICT: 6, JSON: 7, FOG: 8, JSONZ: 9, ARMS: 21 }; // JSONZ : le JSON compressé (pack.js), JSON : anciennes sauvegardes // ARMS : pièces, nom et morts des objets forgés (4 octets chacun)
 let CRC_T = null;
 
 export function calcCrc32(bytes, len = bytes.length) {
@@ -67,7 +68,7 @@ function encode(s, seq) {
   push(T.RAW, new Uint8Array(rv.buffer));
   const json = { ext, structures: s.structures, fields: s.fields, pens: s.pens, domains: s.domains, pins: s.pins, settings: s.settings, cut: s.cut, quests: (s.quests || []).slice(-24), soc: s.soc,
     nodes: s.nodes && s.nodes.map((n) => [n.pop, Math.round(n.food), Math.round(n.unrest), n.ashTithe]), log: (s.eventLog || []).slice(-8), w: s.w, gnd: groundSave(s), kit: 1 }; // gnd : objets laissés au sol (ground.js) ; kit : tenues de métier déduites (outfit.js)
-  push(T.JSON, new TextEncoder().encode(JSON.stringify(json)));
+  push(T.JSONZ, lzwPack(new TextEncoder().encode(JSON.stringify(json)))); // 4 fois plus petit (fusion 85-100 : le monde complet dépassait 90 Ko)
   push(T.FOG, s.fog);
   const size = 10 + parts.reduce((a, [, u]) => a + 5 + u.length, 0) + 4, out = new Uint8Array(size), dv = new DataView(out.buffer);
   dv.setUint32(0, MAGIC, true); dv.setUint16(4, VERSION, true); dv.setUint32(6, seq, true);
@@ -95,7 +96,8 @@ function decode(bytes) {
   for (let b = 0; b < fd.byteLength; b += 12) s.items.push({ uid: s.items.length + 1, key: GEAR_KEYS[fd.getUint16(b, true)], q: fd.getUint8(b + 2), stage: fd.getUint8(b + 3),
     xp: fd.getUint8(b + 4), patina: fd.getUint8(b + 5), owner: fd.getInt16(b + 6, true), mark: fd.getUint32(b + 8, true) });
   unpackItems(s.items, tags[T.ARMS]);
-  const j = JSON.parse(new TextDecoder().decode(tags[T.JSON]));
+  const jb = tags[T.JSONZ] ? lzwUnpack(tags[T.JSONZ]) : tags[T.JSON]; if (!jb) return null;
+  const j = JSON.parse(new TextDecoder().decode(jb));
   const worn = j.kit ? j.ext.map((e) => !!e && !e.gear && !e.gw) : []; // sans tenue écrite : celle du métier (outfit.js) ; anciennes sauvegardes : tout est écrit
   s.ext = j.ext.map((e) => (e ? { perks: [], traits: [], spells: {}, points: 0, xp: 0, gear: { weapon: 'fists', armor: null }, ...e, inv: {} } : undefined));
   for (const e of s.ext) if (e) for (const k in ALIAS) if (ALIAS[k] in e) { e[k] = e[ALIAS[k]]; delete e[ALIAS[k]]; }
@@ -138,6 +140,10 @@ export async function saveLocalTlv(s) {
   await slotIO('put', slot, bytes);
   return { ok: true, size: bytes.length, slot, bytes };
 }
+// Le JSON d'une sauvegarde, en clair (tests, outils) : bloc JSONZ décompressé, ou JSON des anciennes sauvegardes.
+saveLocalTlv.text = (bytes) => { const dv = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
+  for (let p = 10; p < bytes.length - 4;) { const t = dv.getUint8(p), l = dv.getUint32(p + 1, true), b = bytes.subarray(p + 5, p + 5 + l); if (t === T.JSONZ || t === T.JSON) return new TextDecoder().decode(t === T.JSONZ ? lzwUnpack(b) : b); p += 5 + l; }
+  return ''; };
 
 export async function loadLocalTlv(bytes = null) {
   if (bytes) { const d = decode(bytes); return d ? d.state : null; }
