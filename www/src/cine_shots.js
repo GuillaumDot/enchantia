@@ -13,7 +13,7 @@ export const CINE = Object.freeze({
   FOG_MIN: 12 // brume existante utilisée comme profondeur : premier plan net, fond qui s'efface
 });
 export const SHOT_FR = Object.freeze({ epaule: 'par-dessus l\'épaule', contre: 'contre-plongée', plongee: 'plongée', profil: 'travelling latéral', impact: 'plan serré d\'impact',
-  champ: 'champ', deux: 'plan à deux', proche: 'gros plan', read: 'lecture' });
+  champ: 'champ', deux: 'plan à deux', proche: 'gros plan', read: 'lecture', pick: 'crochetage' });
 export const FIGHT_SHOTS = Object.freeze(['epaule', 'contre', 'plongee', 'profil']);
 export const TALK_SHOTS = Object.freeze(['champ', 'deux', 'proche']);
 
@@ -51,6 +51,8 @@ export function shotPose(k, a, b, side, u, out = {}) {
       ty = b.y + b.h; yaw = yAB + PI + sd * 0.75; d = 2.6 - 0.25 * e; el = -0.04 + 0.02 * e; fov = 36; break;
     case 'board': // par-dessus l'épaule du lecteur, un peu haut, on s'approche du panneau d'affichage (ui_board.js) ; b.h = milieu des planches
       ty = b.y + b.h; yaw = yAB + PI + sd * 0.36; d = gap + 2.3 - 0.6 * e; el = 0.36 - 0.1 * e; fov = 40; break;
+    case 'pick': // serré, par-dessus l'épaule de qui crochète (a), sur la serrure (b.h) ; b.up : part de l'écran dont elle remonte (panneau du mini-jeu en bas)
+      ty = b.y + b.h; yaw = yAB + PI + sd * 0.62; d = gap + 2.5 - 0.5 * e; el = 0.42 - 0.08 * e; fov = 36; ty -= (b.up || 0) * d * Math.tan(fov * PI / 360); break;
     case 'read': { // plongée serrée côté gauche (+x du modèle), un peu en arrière, sur l'écrit tenu à hauteur de poitrine ; b.ry = lacet du lecteur
       const ry = b.ry || 0; tx = b.x + Math.sin(ry) * 0.35; tz = b.z + Math.cos(ry) * 0.35; ty = b.y + b.h * 0.62; yaw = ry + PI - 1.25; d = 1.95 - 0.3 * e; el = 0.85 + 0.1 * e; fov = 40; break; }
     default: return null;

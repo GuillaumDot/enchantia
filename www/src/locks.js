@@ -15,6 +15,7 @@ import { lightAt, litOf } from './light.js';
 import { hearNoise } from './patrol.js';
 import { noteMethod, adaptOf, ADAPT } from './ward_adapt.js';
 import { hasKey, awayShut } from './keys.js';
+import { residents } from './owner.js';
 
 const FL = MATH_CAPS.FLAGS, N = {}, M = {};
 // Force des serrures (0 = pas de serrure) : porte et coffre, par type de pièce (interiors.js ROOM_FR).
@@ -23,6 +24,7 @@ export const DOOR_LOCK = Object.freeze({ cottage: 1, shack: 0, house: 2, manor: 
 export const CHEST_LOCK = Object.freeze({ cottage: 0, shack: 0, house: 1, manor: 3, farm: 0, cabin: 0, tavern: 1, tavern_port: 1, inn: 1, smithy: 2, temple: 3,
   barracks: 2, prison: 3, bathhouse: 1, mill: 1, herbalist: 1, stable: 0, black_market: 4 });
 export const GATE_LOCK = Object.freeze({ hamlet: 1, village: 2, town: 3, city: 4, fort: 4 });
+export const ROYAL_LOCK = 5; // le coffre de la demeure où loge le roi (crown.js) : le plus fort de l'île
 // base : chance (%) d'un apprenti sur une serrure 0 ; lvl : ce que retire chaque cran ; dark : à tâtons ; snap : casse du crochet ;
 // wake : chance qu'un dormeur à 3 cases s'éveille au grincement ; cd : pas entre deux essais ; xp : par cran crocheté.
 export const PICK = Object.freeze({ base: 62, lvl: 16, dark: 10, snap: 30, wake: 40, wakeR: 3, cd: 20, xp: 3, min: 6, max: 95, close: 21, open: 7 });
@@ -51,18 +53,19 @@ doorLock.stranger = (s, r) => !!r && !!(DOOR_LOCK[r.type] | 0) && (shut(s) || aw
 // Force de la serrure du coffre de r, 0 s'il s'ouvre (chez soi, clé en poche, déjà crocheté, ou vidé).
 export function chestLock(s, r, who = s.playerIdx) {
   if (!r) return 0;
-  const lvl = better(s, r.town, CHEST_LOCK[r.type] | 0);
+  const lvl = better(s, r.town, chestLock.royal(s, r) ? ROYAL_LOCK : CHEST_LOCK[r.type] | 0);
   if (!lvl || lk(s).c[r.id] > s.tick || (who === s.playerIdx && mine(s, r)) || hasKey(s, who, 'chest', r.id) || (s.settings.rooms || []).includes(r.id)) return 0;
   return lvl;
 }
+chestLock.royal = (s, r) => !!r && r.type === 'manor' && residents(s, r.id).some((j) => (s.ext[j] || {}).job === 'king');
 export function gateLock(s, g, who = s.playerIdx) {
   if (!g || g.cells.length > 2 || lk(s).g[g.id] > s.tick || hasKey(s, who, 'gate', g.id)) return 0; // une herse ne se crochète pas : seulement les poternes ; la clé du garde l'ouvre
   const t = SETTLEMENTS[g.town]; return better(s, g.town, GATE_LOCK[t && t.kind] || 2);
 }
 
-// Chance (%) que i crochète une serrure de force lvl en (x, y).
-export function pickChance(s, i, lvl, x, y) {
-  const sk = discLevel(s, i, D.TRAQUE), dark = lightAt(s, x, y) < 0.12 && !litOf(s, i);
+// Chance (%) que i crochète une serrure de force lvl en (x, y) ; sk : autre savoir que la Traque (le Cercle pour un sceau, lock_mech.js).
+export function pickChance(s, i, lvl, x, y, sk = discLevel(s, i, D.TRAQUE)) {
+  const dark = lightAt(s, x, y) < 0.12 && !litOf(s, i);
   return Math.max(PICK.min, Math.min(PICK.max, PICK.base + sk - lvl * PICK.lvl - (dark ? PICK.dark : 0)));
 }
 
@@ -91,18 +94,15 @@ function seen(s, i, x, y, town) {
 
 // Tente de crocheter : what 'door' | 'chest' (id = pièce) | 'gate' (id = porte des enceintes). -> { ok, text, picked, cry, clip }
 export function pickLock(s, i, what, id) {
-  const L = lk(s), r = what === 'gate' ? null : roomById(id), g = what === 'gate' ? GATES[id - 1] : null;
+  const L = lk(s), { r, g, x, y, town } = pickLock.at(what, id);
   const lvl = what === 'gate' ? gateLock(s, g, i) : what === 'chest' ? chestLock(s, r, i) : doorLock(s, r, false, i);
-  const x = g ? g.x : r ? (what === 'door' ? r.out[0] : r.x) : 0, y = g ? g.y : r ? (what === 'door' ? r.out[1] : r.y) : 0, town = g ? g.town : r ? r.town : -1;
   if (!lvl) return { ok: true, picked: true, text: 'Ce n\'est pas fermé.' };
   if (!hasPick(s, i)) return { ok: false, text: 'Fermé à clé. Il te faudrait un crochet (forgeron, arrière-boutique).' };
   if (L.cd[i] > s.tick) return { ok: false, text: 'Doucement… tes doigts tremblent encore.' };
   L.cd[i] = s.tick + PICK.cd; if (i === s.playerIdx) noteMethod(s, town, 'pick');
   const salt = id * 7 + (what === 'gate' ? 3 : what === 'chest' ? 1 : 0), h = hash2D(s.tick, salt, s.seed ^ 0x10c4) >>> 0, pct = pickChance(s, i, lvl, x, y);
   if (h % 100 < pct) {
-    const until = dawnTick(s); if (what === 'gate') L.g[id] = until; else if (what === 'chest') L.c[id] = until; else L.d[id] = until;
-    gainXp(s, i, D.TRAQUE, PICK.xp * lvl);
-    s.events.push({ t: 'lock', k: 'picked', what, id, idx: i, x, y, tick: s.tick });
+    pickLock.open(s, i, what, id, lvl, x, y);
     const w = seen(s, i, x, y, town);
     return { ok: true, picked: true, cry: w, clip: 'loot_chest', text: (what === 'chest' ? 'Clic. Le couvercle se soulève.' : what === 'gate' ? 'Le pêne cède : la poterne s\'entrouvre.' : 'Clic. La porte cède sans bruit.') + (w >= 0 ? ' « Au voleur ! »' : '') };
   }
@@ -113,6 +113,16 @@ export function pickLock(s, i, what, id) {
   const woke = creak(s, x, y, i, salt), w = woke.length ? seen(s, i, x, y, town) : -1;
   return { ok: false, cry: w, clip: 'loot_chest', text: (snap ? 'Le crochet casse dans la serrure.' : `La serrure résiste (${pct} %).`) + (w >= 0 ? ' Quelqu\'un s\'est réveillé : « Au voleur ! »' : woke.length ? ' On remue, à côté…' : '') };
 }
+
+// Où est la serrure (porte : le seuil ; coffre : la pièce ; poterne ou treuil : la porte des enceintes) ; ce qui se passe quand elle cède ;
+// le grincement et le témoin, pour le mini-jeu (pick_job.js) : mêmes suites que le coup de dé.
+pickLock.at = (what, id) => { const g = what === 'gate' || what === 'winch' ? GATES[id - 1] : null, r = g ? null : roomById(id); return { r, g, x: g ? g.x : r ? (what === 'door' ? r.out[0] : r.x) : 0, y: g ? g.y : r ? (what === 'door' ? r.out[1] : r.y) : 0, town: g ? g.town : r ? r.town : -1 }; };
+pickLock.open = (s, i, what, id, lvl, x, y, sk = D.TRAQUE) => {
+  const L = lk(s), until = dawnTick(s); if (what === 'gate') L.g[id] = until; else if (what === 'chest') L.c[id] = until; else if (what === 'door') L.d[id] = until;
+  gainXp(s, i, sk, PICK.xp * lvl);
+  s.events.push({ t: 'lock', k: 'picked', what, id, idx: i, x, y, tick: s.tick });
+};
+pickLock.creak = creak; pickLock.seen = seen; pickLock.has = hasPick;
 
 // Dans le doors.bumpDoor : la porte poussée est-elle fermée à clé pour i ? Annonce une fois par porte et par 3 s.
 export function bumpLocked(s, r, i, x0, y0) {

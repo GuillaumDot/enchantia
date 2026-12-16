@@ -351,7 +351,7 @@ Object.assign(EXPORTS, { cine_shots: 'CINE SHOT_FR FIGHT_SHOTS TALK_SHOTS standH
 CORE.push('light', 'locks', 'burglary'); ALL.push('light', 'locks', 'burglary', 'night_fx');
 Object.assign(EXPORTS, {
   light: 'LIGHT MOON_FR moonPhase moonOf moonName daylight moonLight ambient isDark litOf stepLight lightAt visOf seeRange lightTorch',
-  locks: 'DOOR_LOCK CHEST_LOCK GATE_LOCK PICK lk mine doorLock chestLock gateLock pickChance pickLock bumpLocked stepLocks',
+  locks: 'DOOR_LOCK CHEST_LOCK GATE_LOCK PICK lk mine doorLock chestLock gateLock pickChance pickLock bumpLocked stepLocks ROYAL_LOCK',
   burglary: 'THIEF stepBurglary',
   night_fx: 'feedNightFx stepNightFx' });
 // <<< nuit et voleurs
@@ -487,6 +487,17 @@ Object.assign(EXPORTS, {
   home_fx: 'feedHomeFx',
   decor: 'DECOR householdOf tasteOf decorOf' });
 // <<< maisons vivantes
+// >>> crochetage : listes ajoutées à part, pour ne pas heurter les lignes partagées (tools/addmod.mjs)
+CORE.push('lock_mech', 'lockgame', 'pick_job', 'pick_halt'); ALL.push('lock_mech', 'lockgame', 'pick_job', 'pick_halt', 'ui_pick_draw', 'ui_pick', 'pick_fx');
+Object.assign(EXPORTS, {
+  lock_mech: 'MECH TUNE mechOf tuneOf',
+  lockgame: 'newGame needle bindOf contactOf gameStep gameInput autoGame',
+  pick_job: 'PICKJ pickStart pickFeed pickStop jobOf',
+  pick_halt: 'HALT stepPickJobs haltChoices haltChoose npcPick haltNpc',
+  ui_pick_draw: 'pickLayout pickHit drawPick',
+  ui_pick: 'openPick closePick',
+  pick_fx: 'pickTry feedPickFx' });
+// <<< crochetage
 const assert = (c, m) => { if (!c) throw new Error(m || 'assertion'); };
 async function test(name, fn) { try { await fn(); results.push([true, name]); } catch (e) { results.push([false, name, e && (e.stack || e.message) || String(e)]); } }
 const src = (m) => (globalThis.__readSrc ? globalThis.__readSrc(m) : fetch(SRC + m + '.js').then((r) => r.text()));
@@ -4626,7 +4637,7 @@ await test('Nuit et voleurs : vraie nuit (lune, torches, lanternes), témoins da
   // coffre : fermé, crocheté, fouillé
   const rc = I.ROOMS.find((q) => q.type === 'manor' && q.in), ch = rc.items.find((q) => q.use === 'chest');
   setNpc(s, p, { gridX: ch.cx + rc.d[0], gridY: ch.cy + rc.d[1] }); let it = U.findRoomAction(s, getNpc(s, p));
-  assert(it && it.sub === 'pick' && it.what === 'chest' && it.label === 'Crocheter le coffre' && K.chestLock(s, rc) === 3, 'coffre de la demeure : serrure 3');
+  assert(it && it.sub === 'pick' && it.what === 'chest' && it.label === 'Crocheter le coffre' && K.chestLock(s, rc) === (K.chestLock.royal(s, rc) ? K.ROYAL_LOCK : 3), 'coffre de la demeure : serrure 3, ou 5 si le roi y loge (coffre du roi)');
   e.dx[DI.D.TRAQUE] = DI.xpFor(90); e.inv.lockpick = 3; got = null;
   for (let k = 0; k < 20 && !(got && got.picked); k++) { s.tick += K.PICK.cd; got = U.useRoom(s, p, it); }
   it = U.findRoomAction(s, getNpc(s, p)); assert(got.picked && it.sub === 'chest', 'crocheté, il se fouille');
@@ -5389,6 +5400,249 @@ await test('Maisons vivantes : le vol repris monte l\'échelle (délit, délit g
   assert(/decorOf\(s, r\)/.test(await src('gfx_interior')) && /installHomes\(s, raiseAlarm\)/.test(await src('sim_core')) && /feedHomeFx\(app, ev\)/.test(await src('main')), 'branchements : rendu, cœur, mise en scène');
 });
 // <<< tests maisons vivantes
+// >>> tests crochetage
+await test('Crochetage : goupilles pour les serrures simples, mécanismes complexes selon la chose (gorges, coffre à secret du roi, sceau du temple, porte lourde, treuil)', async () => {
+  const SC = await import(SRC + 'sim_core.js'), LM = await import(SRC + 'lock_mech.js'), K = M.locks, I = M.interiors, OW = await import(SRC + 'owner.js');
+  for (const m of ['lock_mech', 'lockgame', 'pick_job', 'pick_halt']) assert(!/three|document\.|window\./.test(await src(m)), m + ' pur');
+  const s = createWorldState(7); M.collide.installCollide(s, M.grid.getCell); SC.populateWorld(s, { name: 'Rossignol' }); SC.installSim(s);
+  const p = s.playerIdx, e = s.ext[p]; e.inv.lockpick = 3; s.minute = 23 * 60;
+  const room = (t, f = () => true) => I.ROOMS.find((q) => q.type === t && q.in && !K.mine(s, q) && f(q)), kingAt = (q) => OW.residents(s, q.id).some((j) => (s.ext[j] || {}).job === 'king');
+  const cot = room('cottage'), hou = room('house'), man = room('manor', (q) => !kingAt(q)), royal = I.ROOMS.find((q) => q.type === 'manor' && kingAt(q)), tem = room('temple'), bar = room('barracks');
+  assert(cot && hou && man && royal && tem && bar, 'les pièces du monde');
+  const mk = (what, r) => LM.mechOf(s, what, r.id);
+  assert(mk('door', cot).k === 'pins' && mk('door', hou).k === 'pins' && mk('chest', hou).k === 'pins' && !LM.MECH.pins.hard, 'bas niveau : goupilles, le jeu simple');
+  assert(mk('door', man).k === 'levers' && mk('door', bar).k === 'levers' && LM.MECH.levers.hard === 1, 'demeure, caserne : serrure à gorges, complexe');
+  const st = mk('chest', man), ry = mk('chest', royal), sl = mk('chest', tem);
+  assert(st.k === 'strong' && !st.royal && ry.k === 'strong' && ry.royal && ry.lvl === LM.TUNE.royal && ry.lvl > st.lvl && K.chestLock(s, royal) === ry.lvl, 'coffre à secret ; celui du roi est le plus dur : ' + ry.lvl);
+  assert(sl.k === 'seal' && /sceau/i.test(sl.fr), 'le tronc du temple est scellé : ' + sl.fr);
+  assert(LM.mechOf(s, 'door', tem.id) === null, 'pas de serrure : pas de mécanisme');
+  const pot = (kinds) => I.GATES.find((g) => g.cells.length <= 2 && kinds.includes((M.settlement.SETTLEMENTS[g.town] || {}).kind)), big = I.GATES.find((g) => g.cells.length > 2 && /town|city|fort/.test((M.settlement.SETTLEMENTS[g.town] || {}).kind));
+  const pc = pot(['town', 'city', 'fort']), pv = pot(['hamlet', 'village']);
+  if (pc) assert(LM.mechOf(s, 'gate', pc.id).k === 'heavy', 'poterne de cité : mécanisme lourd');
+  if (pv) assert(LM.mechOf(s, 'gate', pv.id).k === 'pins', 'poterne de village : goupilles');
+  assert(pc || pv, 'au moins une poterne'); assert(big && LM.mechOf(s, 'winch', big.id).k === 'heavy' && LM.mechOf(s, 'winch', big.id).what === 'winch', 'herse de château : le treuil, mécanisme lourd');
+  // l'adresse et la lumière règlent le jeu : zone plus étroite sur une serrure forte, dans le noir, pour une main novice
+  const t1 = LM.tuneOf(s, p, mk('door', cot)), t4 = LM.tuneOf(s, p, mk('door', man));
+  assert(t1.w > t4.w && t1.pct > t4.pct && t1.w <= 0.2 && t4.w >= 0.04, `zone ${t1.w.toFixed(3)} (chaumière) > ${t4.w.toFixed(3)} (demeure)`);
+  const dk = I.ROOMS.find((q) => q.in && K.CHEST_LOCK[q.type] > 0 && !K.mine(s, q) && M.light.lightAt(s, q.x, q.y) < 0.12) || hou;
+  s.minute = 12 * 60; const day = LM.tuneOf(s, p, mk('chest', dk)); s.minute = 23 * 60; const ngt = LM.tuneOf(s, p, mk('chest', dk)), blind = M.light.lightAt(s, dk.x, dk.y) < 0.12;
+  assert(day.dark === false && ngt.dark === blind && (blind ? day.w > ngt.w : day.w >= ngt.w), 'en plein jour on voit le mécanisme ; dans le noir, à tâtons, la zone se resserre');
+  M.disciplines.gainXp(s, p, M.disciplines.D.TRAQUE, 4000); const t1b = LM.tuneOf(s, p, mk('door', cot));
+  assert(t1b.w > t1.w && t1b.wear >= t1.wear, 'la Traque élargit la zone et ménage le crochet');
+});
+await test('Crochetage : chaque mini-jeu se gagne à la main, se rate, casse le crochet ; l\'ordre des gorges, la roue à secret, les runes', async () => {
+  const LG = await import(SRC + 'lockgame.js');
+  const tune = { pct: 62, w: 0.12, wear: 3, feel: true, dark: false, show: 500, tol: 1 }, mech = (k, n, lvl = 2, o = {}) => Object.assign({ k, n, lvl, what: 'door', id: 5 }, o);
+  const ks = [mech('pins', 3), mech('levers', 4, 4), mech('strong', 3, 3), mech('strong', 4, 5, { royal: true }), mech('seal', 6, 3), mech('heavy', 3, 4)];
+  // gagnable, toujours pareil pour une même serrure, différent d'une serrure à l'autre
+  for (const m of ks) {
+    const a = LG.autoGame(LG.newGame(m, tune, 77), 1, 1), b = LG.autoGame(LG.newGame(m, tune, 77), 1, 1);
+    assert(a.open && a.miss === 0 && a.ms > 300 && a.ms === b.ms, `${m.k}${m.royal ? ' royal' : ''} se gagne sans faute en ${(a.ms / 1000).toFixed(1)} s`);
+  }
+  const sig = (G) => JSON.stringify([G.el, G.order, G.seq, G.dial && G.dial.T]);
+  assert(sig(LG.newGame(ks[1], tune, 77)) === sig(LG.newGame(ks[1], tune, 77)) && sig(LG.newGame(ks[1], tune, 77)) !== sig(LG.newGame(Object.assign({}, ks[1], { id: 6 }), tune, 77)), 'une serrure garde son secret, chaque serrure a le sien');
+  const easy = LG.autoGame(LG.newGame(ks[0], tune, 77), 1, 1).ms, hard = LG.autoGame(LG.newGame(ks[3], tune, 77), 1, 1).ms; assert(hard > easy * 2, `le coffre du roi demande plus de temps (${hard} ms) qu'une serrure simple (${easy} ms)`);
+  // une main moins sûre rate plus, et finit par casser le crochet
+  let m9 = 0, m5 = 0, br = 0; for (let k = 0; k < 40; k++) { m9 += LG.autoGame(LG.newGame(ks[1], tune, 77), 0.9, k).miss; const r = LG.autoGame(LG.newGame(ks[1], tune, 77), 0.4, k); m5 += r.miss; br += r.open ? 0 : 1; }
+  assert(m5 > m9 && br > 0, `main sûre ${m9} fautes, main gauche ${m5} fautes et ${br} crochets cassés sur 40`);
+  // goupilles : toucher quand la goupille est dans la zone
+  { const G = LG.newGame(ks[0], tune, 77), el = G.el[0]; let guard = 0;
+    while (Math.abs(LG.needle(G) - el.c) <= G.w && guard++ < 999) LG.gameStep(G, 16); LG.gameInput(G, 'down');
+    assert(G.miss === 1 && G.cur === 0 && G.ev.some((q) => q.k === 'miss'), 'hors de la zone : raté, la goupille retombe');
+    while (Math.abs(LG.needle(G) - el.c) > G.w * 0.5 && guard++ < 9999) LG.gameStep(G, 8); LG.gameInput(G, 'down');
+    assert(G.cur === 1 && G.el[0].set && G.ev.some((q) => q.k === 'set'), 'dans la zone : clic, goupille suivante');
+    for (let k = 0; k < 9 && !G.done; k++) { while (Math.abs(LG.needle(G) - G.el[G.cur].c) <= G.w && guard++ < 99999) LG.gameStep(G, 16); LG.gameInput(G, 'down'); }
+    assert(G.done === 2 && G.miss === tune.wear + 1 && G.ev.some((q) => q.k === 'break'), 'trop de fautes : le crochet casse'); }
+  // gorges : seule celle qui accroche se pose ; une autre fait retomber la précédente ; forcer coince
+  { const G = LG.newGame(ks[1], tune, 77), lift = (j, stop) => { LG.gameInput(G, 'down', j); let g = 0; while (G.hold && (stop ? Math.abs(G.h - G.el[j].c) > G.w * 0.4 : true) && g++ < 9999) LG.gameStep(G, 4); if (G.hold) LG.gameInput(G, 'up'); };
+    assert(LG.bindOf(G) === G.order[0], 'on sent celle qui accroche'); lift(G.order[0], true); assert(G.el[G.order[0]].set === 1 && G.set === 1, 'la bonne gorge, à la bonne hauteur : posée');
+    lift(G.order[2], true); assert(G.set === 0 && !G.el[G.order[0]].set && G.ev.some((q) => q.k === 'drop'), 'dans le désordre : tout retombe d\'un cran');
+    const w0 = G.miss; lift(G.order[0], false); assert(G.miss === w0 + 1 && !G.hold && G.h === 0, 'levée jusqu\'en butée : coincé, une faute'); }
+  // coffre à secret : les gorges, puis la roue ; dépasser le cran remet la roue à zéro
+  { const G = LG.newGame(ks[2], tune, 77), lift = (j) => { LG.gameInput(G, 'down', j); let g = 0; while (G.hold && Math.abs(G.h - G.el[j].c) > G.w * 0.4 && g++ < 9999) LG.gameStep(G, 4); LG.gameInput(G, 'up'); };
+    for (const j of G.order) lift(j); assert(G.phase === 1 && !G.done && G.dial.T.length === 2, 'gorges posées : reste la roue à secret, 2 crans');
+    let g = 0; while (!LG.contactOf(G) && g++ < 99) LG.gameInput(G, 'turn', 1); assert(LG.contactOf(G), 'on sent le cran');
+    for (let k = 0; k < 6; k++) LG.gameInput(G, 'turn', 1); assert(G.dial.j === 0 && G.ev.some((q) => q.k === 'drop'), 'dépassé : la roue repart de zéro');
+    g = 0; while (!LG.contactOf(G) && g++ < 99) LG.gameInput(G, 'turn', 1); LG.gameInput(G, 'turn', -1); assert(G.dial.j === 1 && G.dial.dir === -1, 'arrêté sur le cran puis inversé : premier cran pris');
+    g = 0; while (!LG.contactOf(G) && g++ < 99) LG.gameInput(G, 'turn', -1); LG.gameInput(G, 'turn', 1); assert(G.done === 1, 'deuxième cran : le coffre s\'ouvre');
+    assert(LG.newGame(ks[3], tune, 77).dial.T.length === 3 && LG.newGame(ks[3], tune, 77).el.length === 4, 'le coffre du roi : 4 gorges et 3 crans'); }
+  // sceau : la suite de runes se montre, puis se rejoue ; une rune fausse décharge le sceau
+  { const G = LG.newGame(ks[4], tune, 77); assert(G.phase === 0 && G.seq.length === 4 && G.n === 6, 'le sceau montre 4 runes sur 6');
+    const seen = []; let g = 0; while (G.phase === 0 && g++ < 9999) { LG.gameStep(G, 20); if (G.lit >= 0 && seen[seen.length - 1] !== G.lit) seen.push(G.lit); }
+    assert(seen.join() === G.seq.join(), 'il les éclaire dans l\'ordre : ' + seen.join(' '));
+    LG.gameInput(G, 'rune', G.seq[0]); LG.gameInput(G, 'rune', (G.seq[1] + 1) % 6);
+    assert(G.set === 0 && G.miss === 1 && G.phase === 0 && G.ev.some((q) => q.k === 'miss' && q.loud), 'rune fausse : décharge, tout est à refaire, il remontre');
+    g = 0; while (G.phase === 0 && g++ < 9999) LG.gameStep(G, 20); for (const r of G.seq) LG.gameInput(G, 'rune', r); assert(G.done === 1, 'la suite juste ouvre le sceau'); }
+  // porte lourde : chaque verrou en deux crans, dans l'ordre qu'on veut ; lâcher à côté fait du bruit
+  { const G = LG.newGame(ks[5], tune, 77), lift = (j, ok) => { LG.gameInput(G, 'down', j); let g = 0; while (G.hold && (ok ? Math.abs(G.h - G.el[j].c[G.el[j].st]) > G.w * 0.4 : g < 1) && g++ < 9999) LG.gameStep(G, 4); LG.gameInput(G, 'up'); };
+    assert(LG.bindOf(G) === -1 && G.order === null, 'pas d\'ordre caché'); lift(2, true); assert(G.el[2].st === 1 && !G.el[2].set, 'premier cran'); lift(2, true); assert(G.el[2].set === 1, 'second cran : verrou tiré');
+    lift(0, false); assert(G.ev.some((q) => q.k === 'miss' && q.loud), 'la chaîne claque : du bruit'); }
+});
+await test('Crochetage : le mini-jeu ouvre vraiment la serrure, les fautes font du bruit et cassent le crochet ; coffre du roi, sceau qui brûle, treuil sans crochet', async () => {
+  const SC = await import(SRC + 'sim_core.js'), PJ = await import(SRC + 'pick_job.js'), LG = await import(SRC + 'lockgame.js'), K = M.locks, I = M.interiors, OW = await import(SRC + 'owner.js');
+  const s = createWorldState(7); M.collide.installCollide(s, M.grid.getCell); SC.populateWorld(s, { name: 'Rossignol' }); SC.installSim(s);
+  const p = s.playerIdx, e = s.ext[p], ev = (k) => s.events.filter((q) => q.t === 'lock' && q.k === k), room = (t, f = () => true) => I.ROOMS.find((q) => q.type === t && q.in && !K.mine(s, q) && f(q));
+  const far = (r) => { for (let j = 0; j < s.npcCount; j++) if (j !== p) { const n = getNpc(s, j); if (Math.max(Math.abs(n.gridX - r.x), Math.abs(n.gridY - r.y)) < 14) setNpc(s, j, { gridX: n.gridX + 60, gridY: n.gridY + 60 }); } };
+  s.minute = 23 * 60; delete e.inv.lockpick; const cot = room('cottage'); far(cot); setNpc(s, p, { gridX: cot.out[0], gridY: cot.out[1] });
+  const no = PJ.pickStart(s, p, 'door', cot.id); assert(!no.ok && !no.game && /crochet/.test(no.text) && !K.lk(s).job, 'sans crochet : pas de partie');
+  e.inv.lockpick = 2; const st = PJ.pickStart(s, p, 'door', cot.id);
+  assert(st.ok && st.game.k === 'pins' && st.mech.lvl === 1 && K.lk(s).job.G === st.game && ev('start').some((q) => q.idx === p && q.mech === 'pins'), 'la partie commence : goupilles');
+  assert(PJ.pickStart(s, p, 'door', cot.id).game === st.game, 'reprise de la même partie');
+  const xp0 = e.dx ? e.dx[M.disciplines.D.TRAQUE] : 0; LG.autoGame(st.game, 1, 1); const won = PJ.pickFeed(s);
+  assert(won.open && /Clic/.test(won.text) && K.doorLock(s, cot) === 0 && ev('picked').some((q) => q.what === 'door' && q.id === cot.id) && !K.lk(s).job && e.dx[M.disciplines.D.TRAQUE] > xp0, 'gagnée : la porte est ouverte jusqu\'à l\'aube, la Traque progresse');
+  assert(PJ.pickStart(s, p, 'door', cot.id).picked === true, 'déjà ouverte : rien à crocheter');
+  // fautes : du bruit à chaque fois, puis le crochet casse
+  const hou = room('house', (q) => q.id !== cot.id); far(hou); setNpc(s, p, { gridX: hou.out[0], gridY: hou.out[1] }); const g2 = PJ.pickStart(s, p, 'door', hou.id).game; let guard = 0;
+  const flub = () => { while (Math.abs(LG.needle(g2) - g2.el[g2.cur].c) <= g2.w && guard++ < 99999) LG.gameStep(g2, 16); LG.gameInput(g2, 'down'); return PJ.pickFeed(s); };
+  const f1 = flub(); assert(!f1.open && !f1.broke && ev('slip').length === 1 && e.inv.lockpick === 2, 'une faute : ça grince, le crochet tient');
+  let last = f1; for (let k = 0; k < 8 && K.lk(s).job; k++) last = flub();
+  assert(last.broke && /casse/.test(last.text) && e.inv.lockpick === 1 && !K.lk(s).job && ev('fail').some((q) => q.snap) && K.doorLock(s, hou) > 0 && K.lk(s).cd[p] > s.tick, 'trop de fautes : le crochet casse, la porte reste close');
+  s.tick += 40; const q1 = PJ.pickStart(s, p, 'door', hou.id); assert(q1.game && q1.game !== g2 && q1.game.set === 0, 'nouvel essai : tout est à refaire'); PJ.pickStop(s, 'quit');
+  assert(!K.lk(s).job && ev('stop').some((q) => q.why === 'quit'), 'renoncer referme la partie');
+  // le coffre du roi : gorges puis roue à secret
+  const royal = I.ROOMS.find((q) => q.type === 'manor' && OW.residents(s, q.id).some((j) => (s.ext[j] || {}).job === 'king')); far(royal); setNpc(s, p, { gridX: royal.x, gridY: royal.y });
+  const kg = PJ.pickStart(s, p, 'chest', royal.id); assert(kg.game.k === 'strong' && kg.game.royal && kg.game.dial.T.length === 3 && kg.tune.w < st.tune.w, 'coffre du roi : le plus dur');
+  LG.autoGame(kg.game, 1, 1); assert(PJ.pickFeed(s).open && K.chestLock(s, royal) === 0, 'la roue à secret cède : le coffre du roi s\'ouvre');
+  // le sceau du temple : une rune fausse brûle
+  const tem = room('temple'); far(tem); setNpc(s, p, { gridX: tem.x, gridY: tem.y, hp: 40, maxHp: 40 }); const sg = PJ.pickStart(s, p, 'chest', tem.id).game; assert(sg.k === 'seal', 'tronc du temple : un sceau');
+  while (sg.phase === 0 && guard++ < 999999) LG.gameStep(sg, 20); const sl0 = ev('slip').length; LG.gameInput(sg, 'down'); PJ.pickFeed(s);
+  assert(sg.phase === 0 && getNpc(s, p).hp === 40 && ev('slip').length === sl0 + 1 && ev('slip').at(-1).loud && !ev('slip').at(-1).burn, 'revoir la suite : le sceau luit, on le voit de loin, mais il ne brûle pas');
+  while (sg.phase === 0 && guard++ < 999999) LG.gameStep(sg, 20); LG.gameInput(sg, 'rune', (sg.seq[0] + 1) % sg.n); const burn = PJ.pickFeed(s);
+  assert(getNpc(s, p).hp < 40 && getNpc(s, p).hp >= 1 && ev('slip').at(-1).loud && ev('slip').at(-1).burn && !burn.open, 'rune fausse : le sceau décharge et brûle'); PJ.pickStop(s, 'quit');
+  // le treuil de la herse : à mains nues ; ouvert, la barre se lève (crochet posé par l'installateur)
+  const big = I.GATES.find((g) => g.cells.length > 2 && /town|city|fort/.test((M.settlement.SETTLEMENTS[g.town] || {}).kind)); delete e.inv.lockpick; let lifted = 0; const keep = PJ.pickFeed.lift; PJ.pickFeed.lift = (st2, id) => { lifted = id; };
+  const wg = PJ.pickStart(s, p, 'winch', big.id); assert(wg.ok && wg.game.k === 'heavy' && wg.tune.wear > 50 && typeof keep === 'function', 'treuil : pas besoin de crochet, rien à casser');
+  LG.autoGame(wg.game, 1, 1); const wo = PJ.pickFeed(s); PJ.pickFeed.lift = keep; assert(wo.open && lifted === big.id, 'verrous tirés : la barre se lève');
+  const WG = await import(SRC + 'ward_gate.js'), gd = Array.from({ length: s.npcCount }, (_, j) => j).find((j) => j !== p && (s.ext[j] || {}).town === big.town && s.ext[j].qt !== undefined && (getNpc(s, j).bitFlags & (FL.ALIVE | FL.HOSTILE | FL.ASLEEP)) === FL.ALIVE);
+  WG.gateChoose.ajar(s, big); delete s.wd.open[big.id]; s.wd.bar[big.town] = s.tick + 9999; setNpc(s, gd, { gridX: Math.round(big.x), gridY: Math.round(big.y) }); // un guetteur est revenu à la porte pendant la partie
+  assert(WG.keeperOf(s, big) === gd && !WG.gateMenu(s, big).menu.some((o) => o.k === 'g_lift'), 'guetteur à la porte : le menu ne propose plus de lever la barre');
+  keep(s, big.id); assert(s.wd.open[big.id] > s.tick && s.events.some((q) => q.t === 'ward' && q.k === 'lift' && q.g === big.id), 'la barre levée à la main est levée, guetteur ou pas');
+});
+await test('Crochetage : vu en train de crocheter, on est interpellé ; s\'arrêter, mentir, payer ou se battre ; le voleur PNJ s\'arrête ou se bat', async () => {
+  const SC = await import(SRC + 'sim_core.js'), PJ = await import(SRC + 'pick_job.js'), PH = await import(SRC + 'pick_halt.js'), KY = await import(SRC + 'keys.js'), HT = M.hero_traits, K = M.locks, I = M.interiors, OW = await import(SRC + 'owner.js'), R = M.repute, B = await import(SRC + 'npc_bonds.js');
+  const s = createWorldState(7); M.collide.installCollide(s, M.grid.getCell); SC.populateWorld(s, { name: 'Rossignol' }); SC.installSim(s);
+  const p = s.playerIdx, e = s.ext[p], adult = (i) => (getNpc(s, i).ageLife & 7) >= 3, ev = (k) => s.events.filter((q) => q.t === 'lock' && q.k === k), L = K.lk(s);
+  const tmp = (i, k) => { s.ext[i].tmp = HT.TEMPERS.findIndex((t) => t.k === k); s.ext[i].cls = 7; setNpc(s, i, { primaryDisc: 7 }); delete s.ext[i].qt; };
+  const al = [], ra = (...a) => al.push(a), sec = () => { s.tick += 10 - (s.tick % 10); return PH.stepPickJobs(s, ra); };
+  const r = I.ROOMS.find((q) => q.type === 'house' && q.in && OW.residents(s, q.id).some(adult) && !K.mine(s, q)), own = OW.residents(s, r.id).find(adult);
+  const folk = Array.from({ length: s.npcCount }, (_, i) => i).filter((i) => i !== p && adult(i) && s.ext[i] && s.ext[i].town === r.town && !OW.residents(s, r.id).includes(i) && getNpc(s, i).faction === 1 && !(getNpc(s, i).bitFlags & (FL.HOSTILE | FL.BEAST)));
+  const [a, b, c] = folk, away = (i) => { setNpc(s, i, { gridX: r.x + 50, gridY: r.y + 50 }); }, here = (i, dx = 1) => { setNpc(s, i, { gridX: r.out[0] + dx, gridY: r.out[1], bitFlags: getNpc(s, i).bitFlags & ~FL.ASLEEP }); if (s.rt && s.rt[i]) s.rt[i].in = 0; };
+  for (let j = 0; j < s.npcCount; j++) if (j !== p) { const n = getNpc(s, j); if (Math.max(Math.abs(n.gridX - r.x), Math.abs(n.gridY - r.y)) < 16) away(j); }
+  s.minute = 12 * 60; e.inv.lockpick = 5; setNpc(s, p, { gridX: r.out[0], gridY: r.out[1], copper: 50 }); assert(K.doorLock(s, r) > 0 && K.doorLock.why(s, r) === 'away', 'le foyer est sorti : fermé à clé');
+  const start = () => { s.tick += 40; const q = PJ.pickStart(s, p, 'door', r.id); assert(q.game, 'partie ouverte : ' + q.text + ' (pas ' + s.tick + ')'); return q; }, crimes = () => R.soc(s).cr.length;
+  // personne ne regarde : on travaille en paix
+  start(); assert(sec() === 0 && !L.halt && L.job.on === 1, 'sans témoin, rien');
+  // un téméraire passe : il interpelle ; s'arrêter n'est pas un crime, recommencer devant lui si
+  tmp(a, 'bold'); here(a); const c0 = crimes(), o0 = B.opinionOf(s, a); assert(sec() === 1 && L.halt && L.halt.by === a && L.job.on === 0 && ev('halt').some((q) => q.idx === a && q.tg === p), 'vu : « Hé, toi ! »');
+  const ch = PH.haltChoices(s); assert(ch.length === 4 && ['h_stop', 'h_lie', 'h_coin', 'h_fight'].every((k) => ch.some((o) => o.k === k)) && PH.haltChoices.text(s).length > 8 && PH.haltChoices.by(s) === a, 'quatre réponses');
+  const stop = PH.haltChoose(s, 'h_stop', ra); assert(stop.close && !L.job && !L.halt && crimes() === c0 && B.opinionOf(s, a) < o0 && !al.length, 's\'arrêter : il grogne, pas de crime, pas d\'alerte');
+  start(); assert(sec() === 1 && !L.halt && !L.job && crimes() === c0 + 1 && al.length === 1 && ev('cry').some((q) => q.idx === a), 'repris par le même témoin le même jour : « Au voleur ! », effraction, alerte');
+  away(a); al.length = 0;
+  // un craintif n'ose rien dire en face : il ira le raconter
+  tmp(b, 'wary'); here(b); start(); const c1 = crimes(); assert(sec() === 1 && !L.halt && L.job && L.job.on === 1 && crimes() === c1 + 1 && ev('told').some((q) => q.idx === b) && !al.length, 'le craintif passe son chemin et le dira');
+  assert(sec() === 0 && crimes() === c1 + 1, 'une seule fois'); away(b); PJ.pickStop(s, 'quit');
+  // le maître des lieux ne croit pas qu'on est chez soi ; le crédule qui nous aime, si
+  tmp(own, 'bold'); here(own, 2); start(); sec(); assert(L.halt && L.halt.by === own && ev('halt').at(-1).own === 1, 'le propriétaire revient'); const lie = PH.haltChoose(s, 'h_lie', ra);
+  assert(lie.cry && lie.close && !L.job && al.length === 1 && /MA maison/.test(lie.text), 'mentir au propriétaire : « C\'est MA maison ! »'); away(own); al.length = 0;
+  tmp(c, 'jovial'); s.ext[c].op = 90; here(c); const g0 = start().game; sec(); assert(L.halt && L.halt.by === c, 'un jovial demande'); const ok = PH.haltChoose(s, 'h_lie', ra);
+  assert(ok.resume && ok.close && !L.halt && L.job && L.job.G === g0 && L.job.ok[c] > s.tick && !al.length, 'il nous croit : on reprend où on en était'); PJ.pickStart(s, p, 'door', r.id); assert(sec() === 0, 'il ne redemande pas');
+  // payer : l'économe prend la pièce
+  away(c); const d = folk[3]; tmp(d, 'thrifty'); here(d); sec(); assert(L.halt && L.halt.by === d, 'un économe interpelle'); const cu = getNpc(s, p).copper, pay = PH.haltChoose(s, 'h_coin', ra);
+  assert(pay.resume && getNpc(s, p).copper === cu - PH.HALT.bribe && L.job.ok[d] > s.tick, 'il empoche et regarde ailleurs'); away(d);
+  // ne pas répondre : il crie ; dégainer : le combat
+  const f = folk[4]; tmp(f, 'proud'); here(f); PJ.pickStart(s, p, 'door', r.id); sec(); assert(L.halt && L.halt.by === f, 'un fier interpelle'); s.tick += PH.HALT.answer + 10; sec();
+  assert(!L.halt && !L.job && al.length === 1 && ev('cry').some((q) => q.idx === f), 'pas de réponse : il crie'); al.length = 0; away(f);
+  const h = folk[5]; tmp(h, 'grim'); here(h); start(); sec(); const fight = PH.haltChoose(s, 'h_fight', ra); assert(fight.combat && s.combat && !L.job && !L.halt, 'dégainer : le combat s\'engage');
+  s.combat = null; setNpc(s, h, { bitFlags: getNpc(s, h).bitFlags & ~(FL.COMBAT | FL.HOSTILE) }); setNpc(s, p, { bitFlags: getNpc(s, p).bitFlags & ~FL.COMBAT }); away(h);
+  // le voleur PNJ : le craintif s'arrête et file, le téméraire se bat ; le héros peut l'interpeller lui-même
+  const thief = spawn(s, { gridX: r.out[0], gridY: r.out[1], faction: 2, bitFlags: FL.ALIVE | FL.HOSTILE, ageLife: 3, level: 3, hp: 30, maxHp: 30 }); s.ext[thief] = { inv: { lockpick: 1 }, gear: {}, town: 100, tmp: HT.TEMPERS.findIndex((t) => t.k === 'wary') };
+  setNpc(s, p, { gridX: r.out[0] + 3, gridY: r.out[1] }); const j1 = PH.npcPick(s, thief, 'door', r.id);
+  assert(j1.until - s.tick >= PH.HALT.npcMin && j1.until - s.tick <= PH.HALT.npcMax && L.pj[thief] === j1 && PH.npcPick(s, thief, 'door', r.id) === j1 && ev('start').some((q) => q.idx === thief), `le voleur met ${(j1.until - s.tick) / 10} s à crocheter`);
+  sec(); assert(ev('spot').some((q) => q.idx === thief), 'le héros le remarque'); const n0 = ev('spot').length; sec(); assert(ev('spot').length === n0, 'une fois');
+  assert(PH.haltNpc(s, p, thief) === 'stop' && j1.halt === 'stop' && ev('reply').some((q) => q.idx === thief && q.how === 'stop' && q.by === p) && PH.haltNpc(s, p, thief) === '', 'interpellé par le héros, le craintif lâche la serrure');
+  PH.npcPick.end(s, thief); assert(!L.pj[thief], 'fin du travail');
+  s.ext[thief].tmp = HT.TEMPERS.findIndex((t) => t.k === 'bold'); setNpc(s, thief, { level: 40, hp: 200, maxHp: 200 }); tmp(a, 'bold'); here(a, 1); setNpc(s, p, { gridX: r.out[0] + 30, gridY: r.out[1] + 30 });
+  const j2 = PH.npcPick(s, thief, 'door', r.id); sec(); assert(j2.halt === 'fight' && j2.by === a && s.react[thief] && s.react[thief].act === 'engage' && s.react[thief].tg === a, 'interpellé par un passant, le téméraire plus fort se bat');
+  // le héros interpellé pendant qu'on dénonce un voleur PNJ à côté : le cri pour l'autre n'efface pas son interpellation
+  const [w1, w2] = folk.slice(6); PH.npcPick.end(s, thief); away(a); s.combat = null; setNpc(s, p, { gridX: r.out[0], gridY: r.out[1] }); setNpc(s, thief, { gridX: r.out[0] + 1, gridY: r.out[1] + 1 });
+  tmp(w1, 'bold'); here(w1); start(); sec(); assert(L.halt && L.halt.by === w1, 'le héros est interpellé'); away(w1);
+  tmp(w2, 'wary'); here(w2, 2); PH.npcPick(s, thief, 'door', r.id); const n3 = ev('cry').length; sec();
+  assert(ev('cry').length === n3 + 1 && ev('cry').at(-1).tg === thief && ev('cry').at(-1).idx === w2, 'le craintif crie au voleur pour le crocheteur d\'à côté');
+  assert(L.halt && L.halt.by === w1 && L.job && PH.haltChoices(s), 'le héros doit toujours répondre à celui qui l\'a interpellé'); PH.haltChoose(s, 'h_stop', ra); PH.npcPick.end(s, thief); away(w2);
+  // branchements
+  assert(/npcPick/.test(await src('burglary')) && /stepPickJobs/.test(await src('homes')) && /haltChoose\.alarm/.test(await src('homes')), 'cambrioleurs et boucle du monde branchés');
+});
+await test('Crochetage : l\'écran du mini-jeu (où tombe le doigt, dessin de chaque mécanisme), le zoom de caméra sur la serrure, « Interpeller » un voleur, le tronc du temple, branchements', async () => {
+  const SC = await import(SRC + 'sim_core.js'), LG = await import(SRC + 'lockgame.js'), PD = await import(SRC + 'ui_pick_draw.js'), PJ = await import(SRC + 'pick_job.js'), PH = await import(SRC + 'pick_halt.js'), CS = await import(SRC + 'cine_shots.js'), GP = await import(SRC + 'gameplay.js'), RU = await import(SRC + 'room_use.js'), HT = M.hero_traits, K = M.locks, I = M.interiors;
+  // où tombe le doigt : n'importe où pour une goupille, la colonne pour une gorge ou un verrou, la rune ou le centre du sceau, la roue
+  const tune = { pct: 62, w: 0.12, wear: 3, feel: true, dark: false, show: 500, tol: 1 }, mech = (k, n, lvl = 2, o = {}) => Object.assign({ k, n, lvl, what: 'door', id: 5 }, o), W = 340, H = 220;
+  const gp = LG.newGame(mech('pins', 3), tune, 7), gl = LG.newGame(mech('levers', 4, 4), tune, 7), gs = LG.newGame(mech('strong', 3, 3), tune, 7), gr = LG.newGame(mech('seal', 6, 3), tune, 7), gh = LG.newGame(mech('heavy', 3, 4), tune, 7);
+  assert(PD.pickHit(gp, W, H, 20, 30).k === 'down' && PD.pickHit(gp, W, H, 300, 200).k === 'down', 'goupilles : toucher n\'importe où');
+  for (const G of [gl, gh, gs]) { const L = PD.pickLayout(G, W, H); for (let j = 0; j < G.n; j++) { const a = PD.pickHit(G, W, H, L.colX(j), H / 2); assert(a && a.k === 'down' && a.v === j, `${G.k} : la colonne ${j} sous le doigt`); } assert(PD.pickHit(G, W, H, 1, H / 2) === null, 'dans la marge : rien'); }
+  const Lr = PD.pickLayout(gr, W, H); for (let j = 0; j < 6; j++) { const [x, y] = Lr.rune(j), a = PD.pickHit(gr, W, H, x, y); assert(a && a.k === 'rune' && a.v === j, 'la rune ' + j + ' sous le doigt'); }
+  assert(PD.pickHit(gr, W, H, Lr.cx, Lr.cy).k === 'down', 'le cœur du sceau : revoir la suite');
+  for (const j of gs.order) { LG.gameInput(gs, 'down', j); let g = 0; while (gs.hold && Math.abs(gs.h - gs.el[j].c) > gs.w * 0.4 && g++ < 9999) LG.gameStep(gs, 4); LG.gameInput(gs, 'up'); }
+  assert(gs.phase === 1 && PD.pickHit(gs, W, H, W / 2, H / 2).k === 'dial', 'gorges posées : le doigt prend la roue');
+  // une goupille posée au doigt : pickHit -> gameInput
+  { let g = 0; while (Math.abs(LG.needle(gp) - gp.el[0].c) > gp.w * 0.5 && g++ < 9999) LG.gameStep(gp, 8); const a = PD.pickHit(gp, W, H, 100, 100); LG.gameInput(gp, a.k, a.v); assert(gp.cur === 1, 'touché dans la zone : goupille posée'); }
+  // le dessin de chaque mécanisme, de jour et à tâtons (contexte 2D de l'appelant : ici un faux)
+  const calls = [], grad = () => ({ addColorStop() {} }), ctx = new Proxy({}, { get: (t, k) => (k in t ? t[k] : /Gradient$/.test(String(k)) ? grad : k === 'measureText' ? () => ({ width: 10 }) : (...a) => { calls.push(k); }), set: (t, k, v) => { t[k] = v; return true; } });
+  for (const G of [gp, gl, gs, gr, gh, LG.newGame(mech('levers', 4, 4), Object.assign({}, tune, { dark: true }), 7)]) { const n0 = calls.length; PD.drawPick(ctx, G, W, H, { now: 1000, ok: { 0: 900 }, bad: 950, badJ: 1 }); assert(calls.length - n0 > 20 && calls.includes('fillRect'), `${G.k}${G.dark ? ' dans le noir' : ''} dessiné (${calls.length - n0} tracés)`); }
+  assert(!/document\.|window\./.test(await src('ui_pick_draw')), 'le dessin ne touche pas la page');
+  // le plan de caméra : serré, par-dessus l'épaule du crocheteur, sur la serrure ; il se resserre ; la serrure remonte si le panneau est en bas
+  const a = { x: 0, y: 0, z: 0, h: 1.62 }, b = { x: 0, y: 0, z: 1, h: 1.05, up: 0 }, P0 = CS.shotPose('pick', a, b, 1, 0, {}), P1 = CS.shotPose('pick', a, b, 1, 1, {}), Bd = CS.shotPose('board', a, b, 1, 0, {}); const wide = (P) => P.d * Math.tan(P.fov * Math.PI / 360); // demi-largeur de ce que le plan montre, à la distance du sujet
+  assert(P0 && P0.k === 'pick' && CS.poseCam(P0, {}).z < a.z && wide(P0) < wide(Bd) && P1.d < P0.d && Math.hypot(P0.tx - b.x, P0.tz - b.z) < 0.6 && P0.fov <= 40 && CS.SHOT_FR.pick, 'plan serré derrière l\'épaule, sur la serrure, qui se resserre');
+  assert(CS.shotPose('pick', a, Object.assign({}, b, { up: 0.4 }), 1, 0, {}).ty < P0.ty && CS.shotPose('pick', a, b, -1, 0, {}).yaw !== P0.yaw, 'la serrure remonte dans le cadre ; deux côtés possibles');
+  const gsx = await src('gfx_shots'); assert(/read\|board\|pick/.test(gsx) && /opt\.pick/.test(gsx) && /opt\.by/.test(gsx), 'le réalisateur tient le plan « pick » sur qui crochète');
+  // le monde : le tronc du temple se crochète (sceau), le geste ouvre une partie, le réglage « coup de dé » la saute
+  const s = createWorldState(7); M.collide.installCollide(s, M.grid.getCell); SC.populateWorld(s, { name: 'Rossignol' }); SC.installSim(s);
+  const p = s.playerIdx, e = s.ext[p], L = K.lk(s), ev = (k) => s.events.filter((q) => q.t === 'lock' && q.k === k); e.inv.lockpick = 3; s.minute = 12 * 60;
+  const clear = (x, y, r = 14) => { for (let j = 0; j < s.npcCount; j++) if (j !== p) { const n = getNpc(s, j); if (Math.max(Math.abs(n.gridX - x), Math.abs(n.gridY - y)) < r) setNpc(s, j, { gridX: x + 60, gridY: y + 60 }); } };
+  const tem = I.ROOMS.find((q) => q.type === 'temple' && q.in), box = I.roomSpots(tem, 'chest')[0]; assert(box && I.roomSpots(tem, 'altar').length === 1 && I.furnAt(box[0], box[1]).use === 'chest', 'le temple a son tronc, près de l\'autel');
+  clear(tem.x, tem.y); setNpc(s, p, { gridX: tem.x, gridY: tem.y }); assert(Math.max(Math.abs(box[0] - tem.x), Math.abs(box[1] - tem.y)) === 1, 'à portée de main depuis le milieu du temple');
+  const it = RU.findRoomAction.at(s, getNpc(s, p), box[0], box[1]); assert(it && it.sub === 'pick' && it.what === 'chest' && /Crocheter/.test(it.label), 'tronc scellé : « Crocheter le coffre »');
+  const pl = PJ.pickStart.plan(s, it); assert(pl && pl.what === 'chest' && pl.id === tem.id && PJ.pickStart(s, p, pl.what, pl.id).game.k === 'seal', 'le geste ouvre le mini-jeu du sceau'); PJ.pickStop(s, 'quit');
+  s.settings.pickGame = 0; assert(PJ.pickStart.plan(s, it) === null, 'réglage « coup de dé » : pas de mini-jeu'); delete s.settings.pickGame;
+  const PF = await import(SRC + 'pick_fx.js'), bi = tem.items.find((q) => q.use === 'chest'), sp = PF.pickTry.spot(s, pl, it); // la main et la caméra visent le coffre lui-même, pas le milieu de sa case
+  assert(Math.abs(sp.x - bi.x) < 1e-9 && Math.abs(sp.y - bi.y) < 1e-9 && sp.h < 1 && (sp.x !== it.x || sp.y !== it.y), 'la main et la caméra vont au coffre, là où il est posé dans sa case');
+  assert(PJ.pickStart.plan(s, { kind: 'room', sub: 'chest', rid: tem.id }) === null && PJ.pickStart.plan(s, null) === null, 'un geste ordinaire n\'ouvre rien');
+  // portails : crocheter la poterne, le treuil des grandes portes ; les petites se lèvent d'un geste ; on reste au treuil à 2 cases d'un battant
+  const kind = (g) => (M.settlement.SETTLEMENTS[g.town] || {}).kind, big = I.GATES.find((g) => g.cells.length > 2 && /town|city|fort/.test(kind(g))), low = I.GATES.find((g) => !/town|city|fort/.test(kind(g)));
+  const gate = (g, o) => PJ.pickStart.plan(s, { kind: 'ward', sub: 'gate', g: g.id }, o);
+  assert(gate(big, 'g_lift').what === 'winch' && gate(big, 'g_lift').id === big.id && gate(big, 'g_pick').what === 'gate' && gate(big, 'g_bang') === null && (!low || gate(low, 'g_lift') === null), 'herse de château : le treuil ; petite porte : la barre se lève d\'un geste');
+  const ax = big.cells[0][0] === big.cells[1][0] ? [0, 1] : [1, 0], at = [big.x + ax[0] * 3 + ax[1] * 2, big.y + ax[1] * 3 + ax[0] * 2]; clear(big.x, big.y); setNpc(s, p, { gridX: at[0], gridY: at[1] });
+  assert(Math.max(Math.abs(at[0] - big.x), Math.abs(at[1] - big.y)) > 2 && big.cells.some((c) => Math.max(Math.abs(c[0] - at[0]), Math.abs(c[1] - at[1])) <= 2), 'à 2 cases d\'un battant, à 3 du milieu');
+  delete e.inv.lockpick; const wj = PJ.pickStart(s, p, 'winch', big.id); assert(wj.game && wj.game.k === 'heavy', 'au treuil, sans crochet'); s.tick += 10 - (s.tick % 10); PH.stepPickJobs(s, () => 0);
+  assert(L.job && !ev('stop').some((q) => q.why === 'moved'), 'il reste au treuil'); L.halt = { by: p, t: s.tick, n: 0 }; assert(/treuil/.test(PH.haltChoices.text(s)) && /treuil|sergent/.test(PH.haltChoices(s)[1].label), 'au treuil, on ne parle pas de serrure'); L.halt = null;
+  const c1 = big.cells[1], nrm = [ax[1], ax[0]]; setNpc(s, p, { gridX: c1[0] + nrm[0], gridY: c1[1] + nrm[1] }); const w1 = PF.pickTry.spot(s, { what: 'winch', id: big.id }, {}); setNpc(s, p, { gridX: at[0], gridY: at[1] });
+  assert(Math.abs(w1.x - (c1[0] + nrm[0] / 2)) < 1e-9 && Math.abs(w1.y - (c1[1] + nrm[1] / 2)) < 1e-9, 'face à un battant : la main va droit devant, pas en biais vers le battant voisin');
+  const ws = PF.pickTry.spot(s, { what: 'winch', id: big.id }, {}), hp = getNpc(s, p), far2 = (c) => Math.hypot(c[0] - hp.gridX, c[1] - hp.gridY), leaf = big.cells.reduce((q, c) => (far2(c) < far2(q) ? c : q)), dsp = Math.hypot(ws.x - hp.gridX, ws.y - hp.gridY);
+  assert(dsp > 0.3 && dsp <= 0.76 && Math.hypot(ws.x - leaf[0], ws.y - leaf[1]) < far2(leaf) && ws.h > 1, 'la manivelle est à portée de bras, du côté du battant : le plan garde le héros dans le cadre');
+  setNpc(s, p, { gridX: at[0] + ax[0] * 4, gridY: at[1] + ax[1] * 4 }); s.tick += 10; PH.stepPickJobs(s, () => 0); assert(!L.job && ev('stop').some((q) => q.why === 'moved'), 'il s\'éloigne : le treuil retombe'); e.inv.lockpick = 3;
+  // « Interpeller » : le héros voit un voleur à une serrure, à portée de voix
+  const r = I.ROOMS.find((q) => q.type === 'house' && q.in && !K.mine(s, q)); clear(r.x, r.y);
+  const thief = spawn(s, { gridX: r.out[0], gridY: r.out[1], faction: 2, bitFlags: FL.ALIVE | FL.HOSTILE, ageLife: 3, level: 3, hp: 30, maxHp: 30 }); s.ext[thief] = { inv: { lockpick: 1 }, gear: {}, town: 100, calm: 1, tmp: HT.TEMPERS.findIndex((t) => t.k === 'wary') };
+  const off = [r.out[0] - r.in[0], r.out[1] - r.in[1]]; setNpc(s, p, { gridX: r.out[0] + off[0] * 4, gridY: r.out[1] + off[1] * 4 }); assert(!(GP.findInteraction(s) || {}).idx, 'rien à interpeller tant qu\'il ne crochète pas');
+  const j = PH.npcPick(s, thief, 'door', r.id); s.tick += 10 - (s.tick % 10); PH.stepPickJobs(s, () => 0);
+  assert(s.events.some((q) => q.t === 'npc_act' && q.idx === thief && q.sub === 'pick' && q.x === r.in[0] && q.y === r.in[1]), 'le voleur fait le geste du crocheteur, tourné vers la porte');
+  const hi = GP.findInteraction(s); assert(hi && hi.kind === 'halt' && hi.idx === thief && /Interpeller/.test(hi.label), 'bouton d\'action : « Interpeller »');
+  setNpc(s, p, { gridX: r.out[0] + off[0] * (PH.HALT.near + 3), gridY: r.out[1] + off[1] * (PH.HALT.near + 3) }); assert((GP.findInteraction(s) || {}).kind !== 'halt', 'trop loin pour être entendu');
+  setNpc(s, p, { gridX: r.out[0] + off[0] * 4, gridY: r.out[1] + off[1] * 4 }); const say = GP.interact(s, null, hi);
+  assert(j.halt === 'stop' && /Hé, toi/.test(say) && (GP.findInteraction(s) || {}).kind !== 'halt', 'interpellé : il lâche la serrure ; on ne l\'interpelle pas deux fois');
+  // interpellé : la caméra se tourne vers le témoin et le remonte dans l'image, au-dessus de la feuille de réponses (focusOn, opt.up)
+  { const GS = await import(SRC + 'gfx_shots.js'), THREE = await import('./vendor/three.module.min.js'), w = createWorldState(5); w.blocked = () => false; const me = spawn(w, { gridX: 10, gridY: 10, bitFlags: FL.PLAYER, hp: 30, maxHp: 30 }), foe = spawn(w, { gridX: 11, gridY: 10, hp: 30, maxHp: 30 }); w.playerIdx = me;
+    const meshes = new Map(); for (const i of [me, foe]) { const m = new THREE.Object3D(), n = getNpc(w, i); m.position.set(n.gridX * 2, 0, n.gridY * 2); m.userData = { age: 4 }; m.visible = true; meshes.set(n.entityId, m); }
+    const cx = { camera: new THREE.PerspectiveCamera(30, 2, 0.5, 260), cam: { interior: -1, moved: false }, focus: new THREE.Vector3(20, 0.9, 20), entityMeshes: meshes, time: 0 }, ap = { ctx: cx, state: w, shake: 0 };
+    const frame = (sec) => { for (let k = 0; k < sec * 30; k++) { cx.time += 1 / 30; cx.camera.position.set(37, 16, 37); cx.camera.lookAt(cx.focus); cx.camera.fov = 30; cx.camDist = 24; GS.stepShots(cx, Math.PI / 4, 0.72, 24); } };
+    const seen = (o) => { assert(GS.focusOn(ap, foe, 3, 2.4, o), 'le plan part'); frame(2); cx.camera.updateProjectionMatrix(); cx.camera.updateMatrixWorld(); const v = new THREE.Vector3(22, 1.2, 20).project(cx.camera); frame(4); return v.y; };
+    const y0 = seen({}), y1 = seen({ up: 0.4 }); assert(y1 > y0 + 0.2 && y1 < 0.95, `le témoin remonte dans l'image (${y0.toFixed(2)} → ${y1.toFixed(2)})`); }
+  assert(/k === 'halt' && e\.tg === me[^\n]*focusOn\(app, e\.idx, 3, [\d.]+, \{ up:/.test(await src('pick_fx')), 'l\'interpellation du héros demande ce cadrage');
+  // branchements : le geste du héros ouvre l'écran, la boucle d'effets, le réglage, la mise en scène
+  const fx = await src('pick_fx'), up = await src('ui_pick');
+  assert(/pickTry\(/.test(await src('interact_fx')) && /feedPickFx\(/.test(await src('main')) && /pickGame/.test(await src('ui_system')) && /kind === 'halt'/.test(await src('gameplay')), 'héros, boucle, réglage et « Interpeller » branchés');
+  assert(/gameStep\(/.test(up) && /pickFeed\(/.test(up) && /pick: 1/.test(up) && /pickStop\(/.test(up) && /haltChoose\(/.test(fx) && /'spot'/.test(fx) && /'reply'/.test(fx) && /openDialog\.sheet/.test(fx) && /playGesture\(/.test(fx), 'écran, zoom tenu, interpellation et geste mis en scène');
+});
+// <<< tests crochetage
 const ok = results.filter((r) => r[0]).length;
 const lines = results.map((r) => (r[0] ? '✅ ' : '❌ ') + r[1] + (r[2] ? '\n   ' + r[2] : ''));
 globalThis.__RESULTS__ = { ok, total: results.length, lines };

@@ -10,7 +10,7 @@ import { GLOBAL_UNIFORMS } from './gfx_materials.js';
 import { CINE, FIGHT_SHOTS, TALK_SHOTS, shotPose, poseCam, pickAngle, standH, fightCue, transOf, seenOf } from './cine_shots.js';
 
 const N = {}, P = {}, C = {}, T = {}, KEYS = ['tx', 'ty', 'tz', 'yaw', 'el', 'ld', 'fov'];
-const READ = /^(read|board)$/, IMPACT = ['impact', ...FIGHT_SHOTS], ease = (k, dt) => 1 - Math.exp(-k * dt), wrap = (a) => Math.atan2(Math.sin(a), Math.cos(a));
+const READ = /^(read|board|pick)$/, IMPACT = ['impact', ...FIGHT_SHOTS], ease = (k, dt) => 1 - Math.exp(-k * dt), wrap = (a) => Math.atan2(Math.sin(a), Math.cos(a));
 const CSS = `.cine-bar{position:fixed;left:0;right:0;height:calc(7vh * var(--cb,1));background:#050403;z-index:2;pointer-events:none;transition:transform var(--ct,.45s) cubic-bezier(.3,.7,.2,1),height .5s}
 .cine-bar.t{top:0;transform:translateY(-101%)}.cine-bar.b{bottom:0;transform:translateY(101%)}.cine-on .cine-bar{transform:none}
 .ia-tag,.hud-hint,.thr-layer,.q-layer{transition:opacity .3s}.cine-on .ia-tag,.cine-on .hud-hint,.cine-on .thr-layer,.cine-on .q-layer{opacity:0!important}`; // le plan respire : étiquettes et indices s'effacent, les boutons restent
@@ -97,13 +97,14 @@ export function focusOn(app, who, k = 2, sec = 1.7, opt = {}) {
   const ctx = app && app.ctx, s = app && app.state; if (!ctx || !ctx.cam || !s) return false;
   const S = ctx.cine || initShots(app), idx = typeof who === 'number' ? who : -1;
   if (!(k >= 2)) { if (S.on && S.mode === 'focus' && (idx < 0 || S.b === idx || S.b < 0)) S.on = false; return false; } // k 1 : simple bulle, ou fin du focus tenu
-  if (s.combat || !free(S, s, opt.read) || (S.on && S.mode !== 'focus')) return false;
+  if (s.combat || !free(S, s, opt.read || opt.pick) || (S.on && S.mode !== 'focus')) return false;
   if (idx >= 0) { if (!readBeing(S, idx, S.B, true)) return false; }
-  else if (who && who.x >= 0) { const B = S.B; B.x = who.x * 2; B.z = who.y * 2; B.y = hAt(ctx, B.x, B.z); B.h = opt.h || 0.7; } else return false;
-  const kind = opt.read ? (idx >= 0 ? 'read' : 'board') : 'focus', a = kind === 'board' ? s.playerIdx : -1; // lire un panneau : le héros devant la chose lue
+  else if (who && who.x >= 0) { const B = S.B; B.x = who.x * 2; B.z = who.y * 2; B.y = hAt(ctx, B.x, B.z); B.h = opt.h || 0.7; B.up = +opt.up || 0; } else return false;
+  const kind = opt.pick ? 'pick' : opt.read ? (idx >= 0 ? 'read' : 'board') : 'focus', a = kind === 'pick' ? opt.by ?? s.playerIdx : kind === 'board' ? s.playerIdx : -1; // lire un panneau : le héros devant la chose lue ; crocheter (pick_fx.js) : opt.by devant la serrure
   if (a >= 0 && !readBeing(S, a, S.A, true)) return false;
-  Object.assign(S, { mode: 'focus', kind, a, b: idx, on: true, t: 0, life: opt.hold ? 120 : Math.max(0.8, sec || 1.7), w: k >= 3 ? 1 : 0, x0: Math.max(-0.8, Math.min(0.8, +opt.x0 || 0)), punchAt: -1, side: S.shots++ & 1 ? 1 : -1 });
-  if (opt.read) feel(S, 2); else feel(S, k >= 3 ? 2.2 : 1.4, S.B.x, S.B.z, opt.heard); // l'écrit qu'on ouvre se voit toujours ; une nouvelle entendue de dos : on tend l'oreille, puis on se tourne
+  Object.assign(S, { mode: 'focus', kind, a, b: idx, on: true, t: 0, life: opt.hold ? 120 : Math.max(0.8, sec || 1.7), w: k >= 3 ? 1 : 0, x0: Math.max(-0.8, Math.min(0.8, +opt.x0 || 0)), up: idx >= 0 ? +opt.up || 0 : 0, punchAt: -1, side: S.shots++ & 1 ? 1 : -1 });
+  if (kind === 'pick') { shotPose(kind, S.A, S.B, 1, 0, P); shotPose(kind, S.A, S.B, -1, 0, T); S.side = Math.abs(wrap(P.yaw - S.G.yaw)) <= Math.abs(wrap(T.yaw - S.G.yaw)) ? 1 : -1; } // l'épaule du côté de la vue de jeu
+  if (opt.read || opt.pick) feel(S, 2); else feel(S, k >= 3 ? 2.2 : 1.4, S.B.x, S.B.z, opt.heard); // l'écrit qu'on ouvre se voit toujours ; une nouvelle entendue de dos : on tend l'oreille, puis on se tourne
   return true;
 }
 
@@ -140,7 +141,7 @@ export function stepShots(ctx, gyaw, gel, gd) {
   const Y = S.Y, VY = S.VY, tr = S.tr;
   if (!S.live) { S.live = true; for (const k of KEYS) { X[k] = Y[k] = G[k]; V[k] = VY[k] = 0; } }
   if (S.on && S.kind === 'focus') { const u = Math.min(1, S.t / S.life), k = 0.55 + 0.15 * S.w; // regard léger : même côté, on s'approche du sujet sans tourner autour
-    T.tx = G.tx + (S.B.x - G.tx) * k; T.tz = G.tz + (S.B.z - G.tz) * k; T.ty = G.ty + (S.B.y + S.B.h * 0.75 - G.ty) * k; T.yaw = G.yaw + 0.06 * u * S.side; T.el = Math.max(0.36, G.el - 0.1 * S.w); T.ld = G.ld + Math.log(0.62 - 0.1 * S.w); T.fov = CINE.FOV - 2 * S.w; }
+    T.tx = G.tx + (S.B.x - G.tx) * k; T.tz = G.tz + (S.B.z - G.tz) * k; T.ty = G.ty + (S.B.y + S.B.h * 0.75 - G.ty) * k; T.yaw = G.yaw + 0.06 * u * S.side; T.el = Math.max(0.36, G.el - 0.1 * S.w); T.ld = G.ld + Math.log(0.62 - 0.1 * S.w); T.fov = CINE.FOV - 2 * S.w; T.ty -= S.up * Math.exp(T.ld) * Math.tan(T.fov * Math.PI / 360); } // S.up : le sujet remonte de cette part de l'écran (feuille de réponses en bas : pick_fx.js)
   else if (S.on) { const u = S.mode === 'talk' ? S.t / CINE.TALK_U : READ.test(S.kind) ? S.t / 6 : S.t / Math.max(1.1, S.life); shotPose(S.kind, S.A, S.B, S.side, u > 1 ? 1 : u, P); T.tx = P.tx; T.ty = P.ty; T.tz = P.tz; T.yaw = P.yaw; T.el = P.el; T.ld = Math.log(P.d); T.fov = P.fov; }
   if (S.on && S.x0) { const off = -S.x0 * Math.exp(T.ld) * Math.tan(T.fov * Math.PI / 360) * (ctx.camera.aspect || 1); T.tx += Math.cos(T.yaw) * off; T.tz -= Math.sin(T.yaw) * off; } // sujet placé à x0 (NDC) : la page de lecture occupe l'autre côté
   const tg = S.on ? T : G, w = S.on ? tr.w : tr.back, ws = S.on ? tr.soft : tr.bsoft, hold = S.on && S.t < tr.lag; // hors champ : la visée attend qu'on l'ait perçu
