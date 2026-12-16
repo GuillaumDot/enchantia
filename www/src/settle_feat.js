@@ -5,6 +5,7 @@
 // townWet(x, y) : 1 = eau, 2 = arbre de verger (lu par grid.genCell) — indépendant de la graine, comme les bourgs.
 import { TC, hf, put, at, disk, track, planted } from './settle_grid.js';
 import { bestSpot } from './settle_land.js';
+import { fenceRun } from './fence_line.js';
 
 const WET = new Map(), K = (x, y) => (x + 4096) * 8192 + (y + 4096);
 export function townWet(x, y) { const v = WET.get(K(x, y)) | 0; return v === 3 || !v ? (planted(x, y) ? 2 : 0) : v; } // 2 : verger ou arbre de place (settle_grid.plant)
@@ -33,10 +34,7 @@ function link(t, s, R, wall) { // sentier du bourg vers l'élément (depuis la p
   track(g[0], g[1], s.x - s.dx * (R + 0.5), s.y - s.dy * (R + 0.5), t.id * 13 + R);
 }
 function water(s, R, seed) { const n = Math.ceil(R) + 1; for (let dy = -n; dy <= n; dy++) for (let dx = -n; dx <= n; dx++) if (Math.hypot(dx, dy) <= R * (0.82 + hf(Math.round(Math.atan2(dy, dx) * 3), seed, 7) * 0.26)) WET.set(K(s.x + dx, s.y + dy), 1); }
-const fence = (t, s, w, d, gate, k = 'fence_wood', sx = 1.9) => { // clôture d'un rectangle (w x d cases, axe = direction du bourg), ouverte côté bourg ; k : bois ou vieux mur
-  for (let u = -w / 2 + 1; u < w / 2; u += 2) for (const sd of [-1, 1]) { if (sd < 0 && gate && Math.abs(u) < 1.2) continue; P(t, k, s.x + s.dx * sd * (d / 2 + 0.4) - s.dy * u, s.y + s.dy * sd * (d / 2 + 0.4) + s.dx * u, Math.atan2(-s.dx, -s.dy), sx); }
-  for (let v = -d / 2 + 1; v < d / 2; v += 2) for (const sd of [-1, 1]) P(t, k, s.x + s.dx * v - s.dy * sd * (w / 2 + 0.4), s.y + s.dy * v + s.dx * sd * (w / 2 + 0.4), Math.atan2(-s.dx, -s.dy) + Math.PI / 2, sx);
-};
+const fence = (t, s, w, d, gate, k = 'wood') => fenceRun.rect(t, s, w / 2 + 0.4, d / 2 + 0.4, gate, k); // enclos rectangulaire (w x d cases, axe = direction du bourg), entrée côté bourg ; k : bois ou vieux mur (fence_line.js)
 
 const BUILD = {
   pond(t, a0, wall) { // mare du village (bief si le moulin est là) : banc, tronc, linge au bord
@@ -66,11 +64,11 @@ const BUILD = {
     P(t, 'boat_row', s.x - s.dy * 2.2, s.y + s.dx * 2.2, s.a + 1); P(t, 'dead_tree_swamp', s.x + s.dx * 5.4, s.y + s.dy * 5.4, s.a); P(t, 'prop_lantern', s.x - s.dx * 5 + s.dy * 1.5, s.y - s.dy * 5 - s.dx * 1.5);
     return s;
   },
-  orchard(t, a0, wall) { // verger : arbres en rangs réguliers, clôture, charrette de récolte
+  orchard(t, a0, wall) { // verger : arbres en rangs réguliers dans leur enclos, charrette de récolte devant l'entrée
     const s = spot(t, 4, a0, t.r + (wall ? 9 : 5), 'orchard'); if (!s) return null;
     disk(s.x, s.y, 5, TC.TOWN); link(t, s, 4, wall);
     for (let v = -2; v <= 2; v += 2) for (let u = -3; u <= 3; u += 2) WET.set(K(Math.round(s.x + s.dx * v - s.dy * u), Math.round(s.y + s.dy * v + s.dx * u)), 2);
-    fence(t, { ...s, x: s.x + s.dx * 3.4, y: s.y + s.dy * 3.4 }, 8, 0.2, 0); P(t, 'prop_cart', s.x - s.dx * 3.6 + s.dy, s.y - s.dy * 3.6 - s.dx, s.a + 0.4); P(t, 'prop_crate', s.x - s.dx * 3.4 - s.dy * 1.2, s.y - s.dy * 3.4 + s.dx * 1.2);
+    fence(t, s, 8, 6, 1); P(t, 'prop_cart', s.x - s.dx * 4.6 + s.dy * 2.2, s.y - s.dy * 4.6 - s.dx * 2.2, s.a + 0.4); P(t, 'prop_crate', s.x - s.dx * 4.4 - s.dy * 2.2, s.y - s.dy * 4.4 + s.dx * 2.2); // charrette et caisse devant l'entrée
     return s;
   },
   pasture(t, a0, wall) { // pâture close : meule, abreuvoir, barrière côté bourg

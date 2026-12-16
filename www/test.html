@@ -601,6 +601,12 @@ Object.assign(EXPORTS, {
   clips_draw: 'DRAW_CLIPS drawOf',
   gfx_reach: 'STOW REACH reachKit slotOf reachW reachStep reachPose' });
 // <<< prises en main
+// >>> clôtures tracées : listes ajoutées à part, pour ne pas heurter les lignes partagées (tools/addmod.mjs)
+CORE.push('fence_line'); ALL.push('fence_line', 'gfx_fence');
+Object.assign(EXPORTS, {
+  fence_line: 'FENCE fenceRun fitFences fenceAt',
+  gfx_fence: 'fenceMesh' });
+// <<< clôtures tracées
 const assert = (c, m) => { if (!c) throw new Error(m || 'assertion'); };
 async function test(name, fn) { try { await fn(); results.push([true, name]); } catch (e) { results.push([false, name, e && (e.stack || e.message) || String(e)]); } }
 const src = (m) => (globalThis.__readSrc ? globalThis.__readSrc(m) : fetch(SRC + m + '.js').then((r) => r.text()));
@@ -6454,6 +6460,36 @@ await test('Bourgs selon la graine : sites choisis par le pays, plans et motifs 
   await M.save.resetCampaign();
 });
 // <<< tests bourgs selon la graine
+// >>> tests clôtures tracées
+await test('Clôtures tracées : poteaux réguliers, barrière où passe un chemin, jamais en travers d\'une route, d\'une maison ou de l\'eau, toujours bloquantes', async () => {
+  const ST = M.settlement, FL = M.fence_line, LD = M.land, TC = ST.TC, seed = ST.townCell.seed, g = M.grid.createChunkCache(seed, 64), wet = M.settle_feat.townWet;
+  assert(!/three|document\.|window\./.test(await src('fence_line')) && /fenceMesh/.test(await src('gfx_town')) && !/fence_wood/.test(await src('gfx_town')), 'tracé pur, dessiné par gfx_fence (plus de pièces fence_wood posées une à une)');
+  const runs = [...ST.SETTLEMENTS, ...M.settle_sites.SITES].flatMap((t) => (t.fences || []).map((r) => [t, r])); let posts = 0, spans = 0, gates = 0, leaves = 0, stone = 0;
+  for (const [t, r] of runs) {
+    const q = r.q || []; leaves += !!r.leaf; stone += r.k === 'stone';
+    for (let i = 0; i < q.length; i += 3) {
+      posts++; gates += (q[i + 2] & 2) >> 1; assert(!M.settle_land.wetAt(q[i], q[i + 1]) && wet(Math.round(q[i]), Math.round(q[i + 1])) !== 1, t.key + ' : poteau au sec en ' + q[i].toFixed(1) + ',' + q[i + 1].toFixed(1));
+      if (!(q[i + 2] & 1)) continue; spans++;
+      const j = i + 3 < q.length ? i + 3 : 0, ax = q[i], ay = q[i + 1], bx = q[j], by = q[j + 1], L = Math.hypot(bx - ax, by - ay), n = Math.ceil(L / 0.2);
+      assert(L < (r.k === 'stone' ? 2.6 : 1.6), t.key + ' : travée de ' + L.toFixed(2) + ' cases');
+      for (let k = 0; k <= n; k++) {
+        const x = Math.round(ax + (bx - ax) * k / n), y = Math.round(ay + (by - ay) * k / n), c = ST.townCell(x, y), v = M.grid.getCell(g, x, y);
+        assert(c < TC.ROAD && !((v >> 22) & 1), t.key + ' : clôture en travers d\'un chemin en ' + x + ',' + y);
+        assert(c !== TC.LOT && c !== TC.WALL && (v & 15) !== 4, t.key + ' : clôture dans une maison, un rempart ou l\'eau en ' + x + ',' + y);
+        assert((v >> 20) & 1 && FL.fenceAt(x, y), t.key + ' : clôture traversable en ' + x + ',' + y);
+      }
+    }
+  }
+  assert(runs.length >= 30 && posts > 400 && spans > 300 && stone >= 2, runs.length + ' tracés, ' + posts + ' poteaux, ' + spans + ' travées, ' + stone + ' murets');
+  assert(gates >= 6 && leaves >= 4, 'barrières où passent les chemins (' + gates + ' poteaux), battants ouverts aux entrées (' + leaves + ')');
+  const pa = ST.SETTLEMENTS.map((t) => t.spots && t.spots.pasture).find(Boolean); assert(pa && runs.some(([, r]) => r.leaf && Math.hypot(r.leaf[0] - pa.x, r.leaf[1] - pa.y) < 9), 'la pâture a sa barrière');
+  // bruit du terrain gardé : relu du cache ou recalculé, le même relief au bit près
+  const pts = []; for (let k = 0; k < 400; k++) pts.push([(k * 37) % 211 - 105 + (k % 7) * 0.25, ((k * 53) % 199) - 99]);
+  const one = (x, y) => { const o = LD.landAt(seed, x, y, {}); return [o.e, o.rv, o.b, o.s].join(); };
+  const warm = pts.map(([x, y]) => one(x, y)), fresh = pts.map(([x, y]) => (LD.elev.reset(), one(x, y)));
+  assert(warm.every((v, i) => v === fresh[i]) && pts.map(([x, y]) => one(x, y)).every((v, i) => v === warm[i]), 'relief identique avec ou sans le cache du bruit');
+});
+// <<< tests clôtures tracées
 // >>> tests porter à bras
 await test('Porter à bras : soulever ce qu\'on peut, le porter (sa case libérée, le poids dans la démarche), le poser ; sauvegarde ; lâché au combat ou trop loin (tote.js)', async () => {
   const SC = await import(SRC + 'sim_core.js'), Mv = M.movables, Hf = M.heft, St = M.state, G = M.grid, TO = M.tote, CT = M.clips_tote, { SETTLEMENTS } = await import(SRC + 'settlement.js');

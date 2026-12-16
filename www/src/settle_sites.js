@@ -7,6 +7,7 @@ import { TC, hf, put, at, disk, fillRect, track } from './settle_grid.js';
 import { CAMPS, CAMP_BUILD } from './settle_camps.js';
 import { pickCamp } from './settle_pick.js';
 import { fit } from './settle_land.js';
+import { fenceRun } from './fence_line.js';
 
 const DEFS = [ // road : le long de cette route ; by : entre ces bourgs (out : écart tiré par la graine)
   { key: 'relais', name: 'Relais de la Brume', kind: 'inn', road: ['brumeval', 'saules'], u: 0.42, r: 6 },
@@ -85,7 +86,7 @@ const BUILD = {
     P(t, 'prop_lantern', t.x + fx * 0.6 + sx * 2, t.y + fy * 0.6 + sy * 2, t.face); P(t, 'prop_lantern', t.x + fx * 0.6 - sx * 2, t.y + fy * 0.6 - sy * 2, t.face);
     const ex = t.x - sx * 4.5, ey = t.y - sy * 4.5; fillRect(Math.round(ex), Math.round(ey), 1, TC.YARD); // enclos de l'écurie
     P(t, 'haystack', ex, ey, t.face); P(t, 'prop_cart', ex + fx * 2.6, ey + fy * 2.6, t.face + 1.2);
-    for (let k = -1; k <= 1; k++) P(t, 'fence_wood', ex - sx * 1.8 + fx * k * 1.9, ey - sy * 1.8 + fy * k * 1.9, t.face + Math.PI / 2, 1.9);
+    fenceRun(t, [[ex - sx * 1.8 - fx * 2.9, ey - sy * 1.8 - fy * 2.9], [ex - sx * 1.8 + fx * 2.9, ey - sy * 1.8 + fy * 2.9]]); // clôture de l'enclos (fence_line.js)
     P(t, 'prop_barrel', t.x + sx * 2.4 - fx * 0.4, t.y + sy * 2.4 - fy * 0.4); P(t, 'prop_barrel_02', t.x + sx * 2.6 - fx * 1.2, t.y + sy * 2.6 - fy * 1.2);
     t.camp = [Math.round(cx), Math.round(cy)];
     A(t, cx + fx, cy + fy, 7); A(t, ex + fx * 1.4, ey + fy * 1.4, 5); A(t, cx + sx * 2, cy + sy * 2 - 1, 6); A(t, cx - sx * 1.4, cy - sy * 1.4 + 1, 0);

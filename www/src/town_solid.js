@@ -1,9 +1,10 @@
 // www/src/town_solid.js — Emprise au sol des bourgs (pur, sans Three) : maisons (parcelle 3x3), bâtiments de fonction,
-// mobilier de place (puits, étals, braseros, sanctuaire), tonneaux / caisses / bois des abords, tombes, clôtures de ferme.
+// mobilier de place (puits, étals, braseros, sanctuaire), tonneaux / caisses / bois des abords, tombes, clôtures et murets tracés.
 // grid.genCell pose le drapeau Occ (bit 20) sur ces cases : héros, PNJ et bêtes ne les traversent plus.
 // Jamais bloquant : rues, routes, portes de ville, case devant chaque porte (ancre des PNJ et des LOCATIONS).
 import { SETTLEMENTS, TC, townCell } from './settlement.js';
 import { SITES } from './settle_sites.js';
+import { fenceAt } from './fence_line.js';
 
 const K = (x, y) => (((x & 0xffff) << 16) | (y & 0xffff)) >>> 0;
 const SOLID = new Set(), KEEP = new Set(), CNT = new Map(); // CNT : combien de choses rendent la case solide (movables.js ne libère que celles d'un objet seul)
@@ -24,13 +25,14 @@ for (const t of SETTLEMENTS) {
   }
   for (const p of t.props) prop(p.k, p.x, p.y);
   for (const w of t.works || []) lot(w.x, w.y); // bergerie, cabane de bûcheron, chapelle, donjon (settle_kits.js)
-  for (const f of t.farms) { if (f.house) lot(f.house.x, f.house.y); for (const q of f.fence) prop('fence', q[0], q[1]); }
+  for (const f of t.farms) if (f.house) lot(f.house.x, f.house.y);
 }
 for (const t of SITES) { // auberge, cabane des bûcherons, feu, piles de bois, butin du repaire (settle_sites.js) ; postes des habitants libres
   for (const l of t.lots) lot(l.x, l.y);
   for (const p of t.props) prop(p.k, p.x, p.y);
   for (const a of t.anchors) KEEP.add(K(a.x, a.y));
 }
+for (const [x, y] of fenceAt.cells()) solid(K(x, y)); // clôtures et murets : toute case sous une lisse, pas seulement le milieu d'une pièce (fence_line.js)
 // Les rues, routes et portes restent praticables (un tonneau ne coupe jamais une ruelle d'une case).
 for (const k of [...SOLID]) { const x = (k >>> 16) << 16 >> 16, y = (k & 0xffff) << 16 >> 16, c = townCell(x, y); if (KEEP.has(k) || c === TC.STREET || c === TC.ROAD || c === TC.GATE) SOLID.delete(k); }
 
