@@ -6654,7 +6654,9 @@ await test('Utiliser un objet sans le déplacer (obj_use.js) : s\'asseoir passe 
   assert(li.ok && (await import(SRC + 'light.js')).litOf(s, p) && s.ext[p].lk && (await import(SRC + 'carry.js')).carryOf(s, p, {}).lit === 2, 'allumée : elle éclaire, il la tient pendue (carry.lit 2)');
   const sv = await M.save.saveLocalTlv(s), s2 = await M.save.loadLocalTlv(sv.bytes); M.collide.installCollide(s2, G.getCell);
   assert(!Mv.objAt(s2, ln.x, ln.y) && !Mv.objAt(s2, ln.hx, ln.hy), 'partie reprise : toujours dans le sac');
-  s.day += U.USE.back; U.stepUse(s, 2); assert(!s.w.mv.some((x) => x[0] === ln.id) && Mv.objAt(s, ln.hx, ln.hy).id === ln.id, 'une semaine après, le bourg en a remis une');
+  Mv.shift(s, Mv.objById(s, cr.id), rec[1], rec[2], -1);
+  s.day += U.USE.back; U.stepUse(s, 2); assert(!s.w.mv.some((x) => x[0] === ln.id) && Mv.objAt(s, ln.hx, ln.hy).id === ln.id && Mv.objAt(s, rec[1], rec[2]).id === cr.id, 'une semaine après, le bourg en a remis une (la caisse posée là où elle fut prise y reste)');
+  Mv.shift(s, Mv.objById(s, cr.id), cr.hx, cr.hy, -1);
   const b2 = all('int_bench').find((q) => free(q) && !U.usersOf(s, q.id).length), f2 = free(b2); let ni = -1;
   for (let i = 0; i < s.npcCount && ni < 0; i++) { const n = getNpc(s, i, {}); if (i !== p && n.bitFlags & FL.CIVIL && n.bitFlags & FL.ALIVE && !(n.bitFlags & (FL.BEAST | FL.ASLEEP)) && s.rt[i] && !s.ext[i].follow) ni = i; }
   setNpc(s, ni, { gridX: f2[0], gridY: f2[1] }); at(f2[0] + 3, f2[1]); Object.assign(s.rt[ni], { act: 'social', in: 0, tx: f2[0], ty: f2[1] }); U.stepUse(s, 1);
