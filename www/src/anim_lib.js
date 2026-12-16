@@ -20,8 +20,9 @@ import { DEF } from './clips_def.js'; // gardes, coups par zone, défenses (figh
 import { COMBO_CLIPS } from './clips_combo.js'; // enchaînements, coups du corps, jeu de jambes (combo.js)
 import { VARY_CLIPS } from './clips_vary.js'; // variantes des gestes du quotidien (gest_vary.js)
 import { TRADE_CLIPS } from './clips_trade.js'; // gestes de chaque métier (gest_trade.js)
+import { DRAW_CLIPS } from './clips_draw.js'; // sortir et ranger chaque objet : bouclier, grande arme, hampe, torche
 
-export const LIB = Object.assign({}, MOVE, LIFE, WORK, ACTS, FIGHT, HURT, SIM, TASK, FLOW, DEF, COMBO_CLIPS, VARY_CLIPS, TRADE_CLIPS);
+export const LIB = Object.assign({}, MOVE, LIFE, WORK, ACTS, FIGHT, HURT, SIM, TASK, FLOW, DEF, COMBO_CLIPS, VARY_CLIPS, TRADE_CLIPS, DRAW_CLIPS);
 export const PARTS = ['lo', 'to', 'al', 'ar'];
 const CODE = { hp: 'Hips', sp: 'Spine', ch: 'Chest', nk: 'Neck', hd: 'Head', ua: 'UpperArm', fa: 'LowerArm', ha: 'Hand', th: 'UpperLeg', sh: 'LowerLeg', ft: 'Foot' };
 const BONES = { lo: ['Hips', 'Spine', 'UpperLeg_L', 'LowerLeg_L', 'Foot_L', 'UpperLeg_R', 'LowerLeg_R', 'Foot_R'], to: ['Chest', 'Neck', 'Head'], al: ['UpperArm_L', 'LowerArm_L', 'Hand_L'], ar: ['UpperArm_R', 'LowerArm_R', 'Hand_R'] };

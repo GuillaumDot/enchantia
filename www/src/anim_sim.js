@@ -19,6 +19,7 @@ import { feedWaitFx, stepHeroWait } from './wait_anim.js';
 import { stepGait } from './gait_feed.js';
 import { feedFight, stepFight } from './fight_fx.js'; import { stepHitMarks } from './hit_mark.js';
 import './anim_inert.js';
+import { heftRate } from './gfx_grip_heft.js';
 
 const CM = MATH_CAPS.CELL_M, FL = MATH_CAPS.FLAGS, N = {}, LATE = [];
 const S = { app: null, t: 0, ld: 0 };
@@ -28,7 +29,7 @@ const meshOf = (app, i) => (ok(i) ? app.ctx.entityMeshes.get(i + 1) : null);
 const human = (m) => !!(m && m.parent !== null && m.userData.rig && m.userData.rig.flow && !m.userData.beast);
 
 // Cadence selon la maîtrise : gardée 2 s par être et par clé d'outil (rankOf n'est pas rappelé à chaque geste).
-flowPlay.rate = (u, n) => rankRate(u, n) * ((u && u.bear && u.bear.rate) || 1); // et selon le port : le vieux plus lent, l'enfant plus vif (bearing.js)
+flowPlay.rate = (u, n) => rankRate(u, n) * ((u && u.bear && u.bear.rate) || 1) * heftRate(u, n); // et selon le port : le vieux plus lent, l'enfant plus vif (bearing.js) ; et selon le poids de l'arme pour ce bras (arm_heft.js)
 function rankRate(u, n) {
   const s = S.app && S.app.state; if (!SIMANIM.rank || !s || !u || !u.entityId) return 1;
   const k = rankKey(n); if (k === null) return 1;

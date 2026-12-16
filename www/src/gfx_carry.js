@@ -7,7 +7,7 @@
 // Dégainer : le geste du fil Gestes selon l'emplacement (draw_back, draw_belt, draw_bow, sinon draw), et la lame passe du fourreau
 // à la main à l'instant où la main l'atteint. Armes en main : modèle du fil Variété (gfx_arms.armMesh, LINK), sinon .glb, sinon volumes.
 import { carryOf, carrySig } from './carry.js';
-import { stepGrip } from './gfx_grip.js';
+import { stepGrip } from './gfx_grip.js'; import { drawOf } from './clips_draw.js'; import { drawHold } from './gfx_grip_heft.js';
 import { wieldOf, wieldWhy } from './wield.js';
 import { ask } from './carry_links.js';
 import { WEAPON_MATRIX, ARMOR_MATRIX } from './data_gear.js';
@@ -48,7 +48,7 @@ function layout(c, drawn, toolHand) {
   if (c.top) P(chest, gearParts(c.top), 0, top, -0.15 - D / 2);
   c.long.forEach((k, j) => { const sd = j ? -1 : 1; if (c.bag >= 2) P(chest, gearParts(k), sd * (BAGW[c.bag] + 0.03), BAGY[c.bag] + 0.1, -0.15 - D / 2, 0, 0, -sd * 0.1); else P(chest, gearParts(k), 0, -0.05, zb - 0.03 - j * 0.03, 0, 0, sd * 0.55); });
   if (c.quiv) P(chest, armParts('quiver', { bolt: c.quiv === 2 }), -0.13, -0.16, zb - 0.02, 0, 0, 0.35);
-  if (c.sh && (!drawn || two)) {
+  if (c.sh && (!drawn || two || c.lit)) { // une torche allumée prend la main du bouclier : il reste au dos
     const m = metOf(c.sh);
     if (c.shAt === 'belt') P(hips, armParts('shield', m), 0.22, -0.08, -0.12, 0, PI / 2, 0, 0.62); else { P(chest, armParts('shield', m), 0, 0, zb - 0.03, 0, PI, 0); zb -= 0.06; }
   } else if (c.sh) O.L = { sh: c.sh };
@@ -68,8 +68,8 @@ function layout(c, drawn, toolHand) {
     const q = free[j], b = WEAPON_MATRIX[k] && WEAPON_MATRIX[k].base, W = b ? armParts(armParts.has(b) ? b : 'dagger', { ...metOf(k), sh: 1 }) : gearParts(k), down = b === 'dagger' || b === 'sword' || b === 'sling';
     if (q && W) P(hips, W, q[0], q[1] - (b && !down ? 0.45 : 0), q[2], down ? PI : 0, Math.atan2(q[0], q[2]), 0, b ? 0.8 : 1);
   });
-  if (c.lit) P(chest, gearParts('torch'), -0.32, 0.02, 0.22, 0, 0, 0.1);
-  if (toolHand && (O[toolHand])) O.hideTool = 1;
+  if (c.lit) { if (!O.R && !(drawn && c.w === 'bow')) O.T = 'R'; else if (!O.L) O.T = 'L'; else P(chest, gearParts('torch'), -0.32, 0.02, 0.22, 0, 0, 0.1); } // la torche se tient : main droite, la gauche si l'arme est tirée (arc bandé : elle reste au côté)
+  if (toolHand && (O[toolHand] || O.T === toolHand)) O.hideTool = 1;
   return O;
 }
 
@@ -102,15 +102,16 @@ function mount(mesh, S, c, drawn) {
   const add = (o, at) => { if (o && at) { at.add(o); S.objs.push(o); } };
   add(bake(O.chest, 'C|' + sg), A.chest); add(bake(O.hips, 'H|' + sg), A.hips);
   if (O.R) add(handMesh(O.R), L.sock.Socket_HandR); if (O.L) add(handMesh(O.L), L.sock.Socket_HandL);
+  if (O.T) { const t = kitMesh(bakeKit('hand|torch', place([], gearParts('torch'), 0, 0, 0)), 'CarryHand'); t.userData.grip = 'torch'; add(t, L.sock['Socket_Hand' + O.T]); } // tenue haute par gfx_grip_heft.holdTorch
   const tm = L.root.getObjectByName('ToolMount'); if (tm) tm.visible = !O.hideTool;
   u.weapon = c.w ? (ask('armOf', c.wk) || {}).anim || ANIMW[c.w] || 'sword' : null; // clip d'attaque (anim_graph)
   S.lod = R.cur; S.sig = sg; stepGrip.fresh(mesh); // prise en main posée dans l'image même (gfx_grip.js)
 }
 
 function gesture(mesh, c, on) {
-  const R = mesh.userData.rig, G = GESTURE[c.w ? c.at : c.sh ? 'shield' : ''] || GESTURE.hip;
-  for (const n of [G[on ? 0 : 1], on ? 'draw' : 'sheathe']) if (R && R.has && R.has(n)) { R.play(mesh, n); return true; }
-  return false;
+  const u = mesh.userData, R = u.rig, n = R && R.has ? drawOf(c, on, (k) => R.has(k)) : ''; // chaque objet a son geste (clips_draw.js) : bouclier, bocle, grande arme, hampe, arme + bouclier
+  if (!n || !R.has(n)) return false;
+  R.play(mesh, n); u.carryS.hold = drawHold(u, n); return true; // l'objet change de place quand la main y est
 }
 
 // Par image (render3d.renderFrame.world) : chaque humain riggé proche est relu ~3 fois par seconde ; le montage n'est refait que si
@@ -132,7 +133,7 @@ export function stepCarryGfx(ctx, s, p, dt) {
     const i = id - 1, c = carryOf(s, i, S.c || (S.c = {})), want = wieldOf(s, i);
     if (S.want < 0) { S.want = S.shown = want; } else if (want !== S.want) {
       S.want = want; const hero = i === s.playerIdx && wieldWhy(s, i) === 'fight'; // le geste de début de combat est joué par anim_live
-      S.t = hero || gesture(mesh, c, want) ? SWAP[want ? 0 : 1] : 0.05;
+      S.hold = 0; S.t = hero || gesture(mesh, c, want) ? S.hold || SWAP[want ? 0 : 1] : 0.05;
     }
     if (carrySig(c, S.shown) !== S.sig || S.lod !== u.rig.cur || stray(u.rig.lods[u.rig.cur], 0)) { mount(mesh, S, c, S.shown); n++; }
   }

@@ -40,7 +40,7 @@ function landHit(app, e) {
   if (!child) spawnDecal(ctx.vfx, 0, m.position.x + (e.dmg % 3 - 1) * 0.3, m.position.z, 0.6 + gore * 0.35 + (e.crit ? 0.4 : 0), { gore, ageLife: t.ageLife & 7, y: m.position.y });
   spawnParticles(ctx.vfx, 'impact', hx, hy, hz, e.crit ? 10 : 5, 0.6, 1.2); // là où le coup a porté : tête, bras, buste, jambes
   if ((e.part | 0) === 1 && guardOf(s, e.d).helm) spawnSparks(ctx, hx, hy + 0.1, hz); // le casque encaisse : le fer sonne
-  const how = !(t.hp > 0) ? 'kill' : e.fin ? 'fin' : e.crit ? 'crit' : 'hit'; markHit(app, e, m, a, hx, hy, hz, how); // éclair, anneau, gerbe, croix du héros (hit_mark.js)
+  const how = !(t.hp > 0) ? 'kill' : e.fin ? 'fin' : e.crit ? 'crit' : 'hit'; markHit(app, e, m, a, hx, hy, hz, how, fightLate.blow(e)); // éclair, anneau, gerbe, croix du héros ; selon la matière qui frappe (hit_mark.js)
   spawnFloatingText(ctx.floatText, e.crit || e.fin ? sty(ctx, 'damage_crit', 'crit') : sty(ctx, 'damage_normal', 'damage'), e.crit ? `${e.dmg}!` : `${e.dmg}`, m.position.x, m.position.y + 1.8, m.position.z, e.fin || how === 'kill' ? 2.1 : e.crit ? 1.8 : 1.25 + Math.min(0.4, e.dmg / 60)); // le chiffre claque
   if (a) { applyKnockback(ctx.phys, m, m.position.x - a.position.x, m.position.z - a.position.z, (e.crit ? 4 : 1.6) * (1 + (m.userData.hitK | 0) * 0.35)); shakeDir(app, a, m, e.crit || e.fin ? 0.45 : 0.22 + (m.userData.hitK | 0) * 0.07); }
   applyDismembermentVisual(m, bodyLook(s, e.d, t), child ? null : ctx.scene); // membre par membre, prothèses comprises (combat_fx.js)

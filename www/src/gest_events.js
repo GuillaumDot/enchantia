@@ -93,7 +93,7 @@ export function simGestures(e, s, P = s.playerIdx) {
     case 'carter_eat': return ok(i) ? [G(i, 'eat', { for: 2.2 }, -1, { act: 1, cd: 30 })] : [];
     // --- serrures, lumière (fil Nuit) ---
     case 'lock': return ok(i) && LOCK[e.k] ? [G(i, LOCK[e.k], null, e.k === 'cry' ? e.tg : -1, { cd: 4 })] : []; // cry : le témoin crie vers le voleur (tg)
-    case 'light': return ok(i) && e.k === 'on' ? [G(i, 'light_torch', null, -1, { cd: 6 })] : [];
+    case 'light': return ok(i) && e.k === 'on' ? [G(i, 'light_torch', null, -1, { cd: 6 })] : ok(i) && e.k === 'off' ? [G(i, 'stow_torch', null, -1, { cd: 3 })] : []; // on la souffle et on la range (clips_draw.js)
     // --- maladresse du novice (fil Rangs) ---
     case 'fumble': return ok(i) ? [G(i, 'stumble', null, -1, { cd: 3 }), { i, brace: 0.6, by: -1 }] : [];
     default: return [];

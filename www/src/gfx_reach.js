@@ -1,0 +1,96 @@
+// www/src/gfx_reach.js — Dégainer, rengainer : la main va à l'objet, et l'objet sort de là où il était rangé (rendu ; héros et habitants).
+// Les gestes (clips du fil Équipement, clips_draw.js) donnent l'allure : le buste qui se tourne, le bras qui monte, l'autre main qui
+// reçoit. Mais un geste seul brasse l'air à côté de la poignée : le fourreau n'est pas au même endroit sous un sac, la hampe passe
+// derrière la nuque, la poignée de l'espadon dépasse de l'épaule. Autour de l'instant où l'objet change de place (événement « draw » /
+// « sheathe » du clip) :
+//  - la main est amenée (IK deux os de gfx_grip) sur l'objet rangé : la poignée de l'épée à la hanche, le manche de la hache sous son
+//    fer, la hampe derrière la nuque, le bord du bouclier dans le dos — puis relâchée ;
+//  - l'objet, une fois dans la main, part de la place exacte qu'il avait au fourreau et s'en dégage (position et orientation fondues) :
+//    la lame sort du fourreau, la hache remonte de la ceinture en glissant dans la main, le bouclier quitte le dos ; l'inverse en rangeant.
+// Une arme à deux mains est tenue d'une main le temps de la saisie ; le passage à deux mains est adouci (EASE).
+// STOW reprend les places de gfx_carry.layout (os, position, angles ; un test compare les deux). Zéro allocation par image.
+import * as THREE from '../vendor/three.module.min.js';
+
+// emplacement -> [os, x, y, z, rx, ry, rz, main, ox, oy, site, cap] ; z des objets du dos : compté depuis le dos (sac, bouclier : voir aim) ;
+// (ox, oy) : où la main saisit, dans le repère de l'objet (m) — 0, 0 = sa prise. (site, cap) : port d'une longue arme hors de sa place,
+// pointe levée de `site` rad et tournée de `cap` rad vers la gauche du corps : la hampe bascule par l'avant par-dessus l'épaule, la
+// grande arme du dos se couche sur l'épaule, fer en arrière. Au poing replié derrière l'épaule, elles partaient pointe en arrière ou
+// fer pendant, à travers le buste (mesuré sur planche) ; d'ici elles vont à la ligne des deux mains sans quitter le poing.
+export const STOW = Object.freeze({
+  hip: ['hips', 0.19, 0.13, 0.13, -2.64, 0, -0.12, 'R', 0, 0], small: ['hips', -0.1, 0.12, 0.15, -2.89, 0, 0, 'R', 0, 0],
+  belt: ['hips', -0.21, -0.5, 0.03, 0.1, 0, 0.08, 'R', 0, 0.34], back: ['chest', -0.24, 0.36, -0.04, 0, 0, -2.56, 'R', 0, 0, 0.47, 2.8],
+  shoulder: ['chest', -0.1, -0.55, -0.02, 0, 0, -0.18, 'R', 0, 0.9, 0.5, 0.25], shield: ['chest', 0, 0, -0.03, 0, Math.PI, 0, 'L', -0.3, 0],
+  buckler: ['hips', 0.22, -0.08, -0.12, 0, Math.PI / 2, 0, 'L', 0, 0]
+});
+export const REACH = Object.freeze({ in: 0.3, out: 0.22, ease: 0.18, catch: 0.3, back: -0.15, bag: [0, 0, 0.2, 0.34, 0.4], over: 0.06 }); // s de clip ; dos, sacs, arme par-dessus le bouclier (gfx_carry)
+const vA = new THREE.Vector3(), vB = new THREE.Vector3(), vC = new THREE.Vector3(), qA = new THREE.Quaternion(), qB = new THREE.Quaternion(), eA = new THREE.Euler();
+const sm = (x) => x * x * (3 - 2 * x), EV = (x) => x[1] === 'draw' || x[1] === 'sheathe';
+let KIT = null; // { ik, placeWorld, wrap } de gfx_grip.js
+export const reachKit = (k) => { KIT = k; };
+const side = () => ({ w: 0, slot: null, P: new THREE.Vector3(), H: new THREE.Vector3(), Q: new THREE.Quaternion(), A: new THREE.Quaternion(), o: null, was: false, eT: 0, eA: 0, lA: 0, wa: 0, x: 0, eP: new THREE.Vector3(), eQ: new THREE.Quaternion(), lP: new THREE.Vector3(), lQ: new THREE.Quaternion() });
+
+// Ce que la main `hand` va chercher pour ce que porte c (carry.carryOf) : l'arme à sa place, le bouclier du dos ou la bocle ; null sinon.
+export function slotOf(c, hand) {
+  if (!c) return null;
+  if (hand === 'R') return c.wk && c.w !== 'crossbow' && c.w !== 'bow' ? STOW[c.at] || null : null;
+  return c.sh && !(c.two || c.w === 'bow' || c.w === 'crossbow') && !c.lit ? STOW[c.shAt === 'belt' ? 'buckler' : 'shield'] : null;
+}
+// Poids de la saisie à l'instant x (s de clip, 0 = l'objet change de place) : monte avant, retombe après.
+export const reachW = (x) => { const k = x < 0 ? 1 + x / REACH.in : 1 - x / REACH.out; return k <= 0 ? 0 : sm(Math.min(1, k)); };
+
+// Place monde de l'objet rangé (rs.P, rs.Q) et du point que la main saisit (rs.H).
+function aim(rs, c, L) {
+  const s = rs.slot, A = L.reachA || (L.reachA = { chest: L.root.getObjectByName('Chest'), hips: L.root.getObjectByName('Hips') }), b = A[s[0]]; if (!b) return false;
+  const z = s[0] === 'chest' ? s[3] + REACH.back - (REACH.bag[c.bag] || 0) - (s[7] === 'R' && c.sh && c.shAt !== 'belt' ? REACH.over : 0) : s[3];
+  qA.setFromEuler(eA.set(s[4], s[5], s[6])); b.updateWorldMatrix(true, false);
+  rs.P.set(s[1], s[2], z); rs.H.set(s[8], s[9], 0).applyQuaternion(qA).add(rs.P); b.localToWorld(rs.P); b.localToWorld(rs.H);
+  b.getWorldQuaternion(rs.Q).multiply(qA); if (s[10] !== undefined) L.root.getWorldQuaternion(rs.A).multiply(qA.setFromEuler(eA.set(Math.PI / 2 - s[10], s[11], 0, 'YXZ'))); return true;
+}
+
+// Par image, avant les prises (gfx_grip.rigLast) : amène les mains sur ce qu'elles vont saisir. Rend 1 (droite) | 2 (gauche) tant qu'une
+// main est à la saisie.
+export function reachStep(u, R, L, B, dt) {
+  const F = R.flow, e = F && F.act, S = u.carryS, c = S && S.c; let x = 1e9, rs = u.reachS, bits = 0;
+  if (e && c && KIT && e.dirn > 0) { const D = e.D, ev = D.rk !== undefined ? D.rk : (D.rk = /@|^stow_/.test(D.name) ? null : D.ev.find(EV) || null); if (ev) x = e.t - ev[0]; }
+  const live = x < 1e8; if (!live && !rs) return 0;
+  if (!rs) rs = u.reachS = { R: side(), L: side(), live: false }; rs.live = live;
+  for (let k = 0; k < 2; k++) {
+    const hd = k ? 'L' : 'R', r = rs[hd], w0 = live ? reachW(x) * Math.min(1, e.w * 2) : 0; r.x = x;
+    if (w0 > 0) r.slot = slotOf(c, hd);
+    r.w = r.slot ? (w0 >= r.w ? w0 : Math.max(w0, r.w - dt * 7)) : 0; if (!(r.w > 0.005)) { r.w = 0; continue; }
+    const sock = L.sock['Socket_Hand' + hd]; if (!sock || !c || !aim(r, c, L)) { r.w = 0; continue; }
+    KIT.ik(B, L, hd, vA.copy(r.H), sock, r.w); bits |= k + 1;
+  }
+  return bits;
+}
+
+// La saisie est finie mais le geste qui l'a faite dure encore (le bras redescend) : la tenue de repos peut déjà reprendre — `late` : une fois
+// l'autre main venue recevoir le manche (arme à deux mains), tant que les deux mains sont encore posées par le geste.
+reachStep.tail = (u, late) => { const S = u.reachS; return !!S && S.live && S.R.x > REACH.out + (late ? REACH.catch : 0); };
+
+// Après les prises : l'objet o tenu par la main `hd` part de sa place au fourreau (ou y retourne). two : faux, ou la prise à deux mains
+// (grip.gripOf : a = place de la main droite sur le manche). B, sock, G (gfx_grip) : os, douille et état de la prise — pour une hampe
+// portée (STOW site, cap) le poing se referme dans son axe et elle y glisse, de sa place à deux mains jusqu'à l'endroit saisi : jamais
+// hors de la main, d'un bout à l'autre du geste.
+export function reachPose(u, hd, o, two, dt, B, sock, G) {
+  const S = u.reachS, r = S && S[hd]; if (!r || !o || !KIT) return;
+  const on = r.w > 0, long = hd === 'R' && !!sock && !!r.slot && r.slot[10] !== undefined; // hampe portée
+  let hold = two ? (two.line && G && G.rear === false ? two.f : two.a) || 0 : 0; const E = long && !on ? REACH.catch : REACH.ease; // où la main droite tient le manche à deux mains ; temps du passage (plus long quand l'autre main doit le recevoir)
+  if (r.o !== o) { r.o = o; r.was = on; r.eT = 0; }
+  if (!on && !r.was && !(r.eT > 0) && !(two && S.live)) return;
+  o.updateWorldMatrix(true, false); o.getWorldPosition(vA); o.getWorldQuaternion(qB);
+  if (long && !two) hold = vC.subVectors(sock.getWorldPosition(vC), vA).dot(vB.set(0, 1, 0).applyQuaternion(qB)) / vB.setFromMatrixScale(o.matrixWorld).x; // d'une main : là où le poing la tient vraiment (poignet, port droit)
+  if (on && long) qB.copy(r.A).slerp(r.Q, r.w); // de la sangle (pointe au ciel) au port devant soi : par l'avant
+  else if (on && hd === 'L') { vA.lerp(r.P, r.w); qB.slerp(r.Q, r.w); } // le bouclier quitte le dos pour l'avant-bras
+  else if (on) { const s = r.slot, k = r.w * vB.setFromMatrixScale(o.matrixWorld).x; qB.slerp(r.Q, r.w); vA.sub(vB.set(s[8] * k, s[9] * k, 0).applyQuaternion(qB)); } // l'arme reste dans la main : elle y glisse de l'endroit saisi jusqu'à sa prise
+  if ((two || long) && on !== r.was) { r.eT = E; r.eP.copy(r.lP); r.eQ.copy(r.lQ); r.eA = on ? hold : r.lA; } // d'une main à deux mains (ou l'inverse) : sans saut
+  r.was = on; const ke = r.eT > 0 ? sm(Math.min(1, r.eT / E)) : 0;
+  if (ke > 0) { vA.lerp(r.eP, ke); qB.slerp(r.eQ, ke); r.eT -= dt; }
+  if (long && (on || ke > 0)) { // le poing d'abord (à l'instant de la saisie, l'objet est exactement à sa place), puis la hampe qui y passe
+    const s = r.slot, sc = vB.setFromMatrixScale(o.matrixWorld).x, a = on && two ? two.a || 0 : hold, t = on && S.live && r.x > 0 ? sm(Math.max(0, 1 - r.x / (REACH.out + REACH.catch))) : r.w;
+    r.wa = t >= r.wa ? t : Math.max(t, r.wa - dt * 7); const al = a + (s[9] - a) * r.wa; r.lA = al + (r.eA - al) * ke; // la hampe file dans le poing jusqu'à ce que l'autre main l'ait reçue
+    sock.getWorldPosition(vA); if (KIT.wrap) { KIT.wrap(B, hd, sock, vC.set(0, 1, 0).applyQuaternion(qB), G); vA.lerp(sock.getWorldPosition(vC), 1 - r.w); }
+    vA.sub(vB.set(s[8] * r.w * sc, r.lA * sc, 0).applyQuaternion(qB));
+  }
+  KIT.placeWorld(o, vA, qB); r.lP.copy(vA); r.lQ.copy(qB);
+}

@@ -494,11 +494,16 @@ Object.assign(EXPORTS, {
   gest_trade: 'TRADE_WORK ROLE_WORK workOf' });
 // <<< gestes variés
 // >>> prises en main : listes ajoutées à part, pour ne pas heurter les lignes partagées (tools/addmod.mjs)
-CORE.push('grip'); ALL.push('grip', 'gfx_grip', 'gfx_grip_tools');
+CORE.push('grip', 'arm_parts', 'arm_heft', 'clips_draw'); ALL.push('grip', 'gfx_grip', 'gfx_grip_tools', 'arm_parts', 'arm_heft', 'gfx_grip_heft', 'clips_draw', 'gfx_reach');
 Object.assign(EXPORTS, {
   grip: 'GRIP RANKED WORK_TOOL kindOf shieldKind workTool rankFam gripOf wobble',
   gfx_grip: 'stepGrip',
-  gfx_grip_tools: 'toolMesh' });
+  gfx_grip_tools: 'toolMesh',
+  arm_parts: 'ZONE_FR MATTER partsOf matterOf zoneOf strikeOf cuts',
+  arm_heft: 'HEFT HEFT_FR handleOf heftMods heftLine',
+  gfx_grip_heft: 'heftKit heftGrip lagOne lagAxis shieldDrop holdTorch hang heftRate zoneAt drawHold carryUp',
+  clips_draw: 'DRAW_CLIPS drawOf',
+  gfx_reach: 'STOW REACH reachKit slotOf reachW reachStep reachPose' });
 // <<< prises en main
 const assert = (c, m) => { if (!c) throw new Error(m || 'assertion'); };
 async function test(name, fn) { try { await fn(); results.push([true, name]); } catch (e) { results.push([false, name, e && (e.stack || e.message) || String(e)]); } }
@@ -5083,6 +5088,161 @@ await test('Prises en main : l\'outil du geste (bêche, pelle, houe, fourche, pi
   const gg = await src('gfx_grip'), fr = await src('fx_router'), r3 = await src('render3d'), pf = await src('gfx_postfx'), ps = await src('gfx_passes'), gc = await src('gfx_carry');
   assert(/import '\.\/anim_inert\.js'/.test(gg) && /ANIM_HOOKS\.rigLast = /.test(gg) && /ANIM_HOOKS\.rigFirst = /.test(gg) && /stepGrip\(ctx, s, dt\)/.test(gc), 'prises posées après le rattrapage des poses, défaites les premières ; branchées au rendu');
   assert(!/startWeaponTrail/.test(fr) && /solidMat/.test(gg) && /stencil: true/.test(r3) && /stencilBuffer: true/.test(pf) && /NotEqualStencilFunc/.test(ps) && /drawPasses\.solid = /.test(ps), 'plus de traînée translucide, armes en main pleines, silhouettes jamais sur un corps');
+});
+await test('Prise et zones : chaque arme, bouclier, outil, la torche et la lanterne ont un endroit où on les prend et des endroits qui blessent, chacun à sa façon ; le geste dit la zone qui touche', async () => {
+  const P = M.arm_parts, G = M.grip, A = M.arms, D = M.data_gear, keys = Object.keys(D.WEAPON_MATRIX).concat(Object.keys(D.ARMOR_MATRIX).filter((k) => (A.armOf(k) || {}).kind === 'shield'));
+  const bases = new Set(), HOLD = /^(haft|face|boss|fist|shot|body)$/, hands = (g) => (g.line || g.rigid ? [g.a, g.f] : [g.y || 0]);
+  for (const k of keys) { const a = A.armOf(k), p = P.partsOf(k); assert(p && p.z.length && p.g[0] <= p.g[1] && p.kg >= 0 && Object.isFrozen(p) && P.partsOf(k) === p, 'anatomie : ' + k); bases.add(a.base);
+    for (const h of hands(G.GRIP[a.kind === 'shield' ? G.shieldKind(k) : G.kindOf(a, false)])) assert(h >= p.g[0] - 1e-9 && h <= p.g[1] + 1e-9, 'main hors de la prise : ' + k + ' ' + h);
+    for (const z of p.z) assert(z[1] <= z[2] && z[4] > 0 && P.ZONE_FR[z[0]] && /^(cut|thrust|blunt|burn)$/.test(z[3]) && (HOLD.test(z[0]) || z[2] <= p.g[0] + 1e-9 || z[1] >= p.g[1] - 1e-9), 'zone de dégât dans la prise : ' + k + ' ' + z[0]); }
+  assert(bases.size >= 40 && P.partsOf('zzz') === null && P.partsOf('') === null, 'toutes les armes et tous les boucliers : ' + bases.size);
+  for (const k of [...new Set(Object.values(G.WORK_TOOL)), 'torch', 'lantern']) { const p = P.partsOf.tool(k); assert(p && p.kg > 0 && G.GRIP[k], 'outil sans anatomie : ' + k); for (const h of hands(G.GRIP[k])) assert(h >= p.g[0] - 1e-9 && h <= p.g[1] + 1e-9, 'main hors du manche : ' + k); }
+  const T = P.partsOf.tool('torch'), L = P.partsOf.tool('lantern'); assert(T.z[0][0] === 'flame' && T.z[0][3] === 'burn' && T.z[0][1] > T.g[1] && T.mat === 'wood' && L.hang && L.cg < 0 && !T.hang && G.GRIP.torch.raise && G.GRIP.lantern.hang, 'la torche brûle par sa tête, la lanterne pend sous l\'anse');
+  const zn = (k, c) => P.zoneOf(k, c)[0], mid = (k, c) => P.zoneOf.mid(P.zoneOf(k, c));
+  assert(zn('sword_iron') === 'edge' && zn('sword_iron', 'slash') === 'edge' && zn('sword_iron', 'thrust') === 'point' && zn('sword_iron', 'pommel_strike') === 'pommel' && zn('sword_iron', 'thrust@l') === 'point' && zn('sword_iron', 'spin_slash@a') === 'edge', 'épée : le fil taille, la pointe pique, le pommeau sonne');
+  assert(zn('dagger_iron') === 'point' && P.zoneOf('dagger_iron', 'slash')[4] < 1 && P.zoneOf('rapier_steel', 'slash')[4] < P.zoneOf('dagger_iron', 'slash')[4] && zn('spear_iron') === 'point' && zn('spear_iron', 'staff_butt') === 'butt' && zn('mace_iron', 'chop_down') === 'head' && zn('axe_iron') === 'edge', 'dague et rapière d\'estoc, lance, masse, hache');
+  assert(zn('halberd_iron') === 'edge' && zn('halberd_iron', 'thrust') === 'point' && zn('staff_wood', 'staff_butt') === 'butt' && zn('shield_wood', 'shield_bash') === 'boss' && zn('bow_wood') === 'shot' && zn('fists') === 'fist' && P.zoneOf('zzz', 'slash') === null, 'hallebarde, bâton, bouclier, arc, poings');
+  assert(P.zoneOf.motion('thrust') === 'point' && P.zoneOf.motion('slash_low') === 'swing' && P.zoneOf.motion('pommel_strike@l') === 'butt' && P.zoneOf.motion('wave') === '', 'le geste dit ce qui frappe');
+  assert(mid('sword_iron', 'thrust') > mid('sword_iron', 'slash') && mid('sword_iron', 'slash') > 0 && mid('sword_iron', 'pommel_strike') < 0 && mid('spear_iron') > mid('sword_iron') && mid('sword_iron') > mid('dagger_iron'), 'allonge : la zone qui touche, depuis la main');
+  const H = (k) => P.partsOf(k).H; assert(P.partsOf('axe_iron').cg > P.partsOf('sword_iron').cg && H('maul_iron') > H('greatsword_iron') && H('greatsword_iron') > H('sword_iron') && H('sword_iron') > H('dagger_iron') && H('sword_wood') < H('sword_iron') && H('sword_bronze') > H('sword_iron'), 'la hache pèse en tête ; coût à mouvoir = poids × bras de levier');
+  assert(P.partsOf.key({ base: 'sword', mat: 'iron' }) === 'sword_iron' && P.partsOf.key({ base: 'kick', limb: 1, mat: 'flesh' }) === '' && P.partsOf.key({ base: 'bite', nat: 1 }) === '' && P.partsOf.key('axe_steel') === 'axe_steel', 'clé de l\'arme de combat');
+});
+await test('Matière : le bois ne tranche pas, il meurtrit, frappe moins fort et l\'armure l\'arrête ; bronze, fer, acier, astracier : fil et choc de plus en plus nets ; étincelles du fer, éclats du bois', async () => {
+  const P = M.arm_parts, CB = M.combat_blow, C = await import(SRC + 'combat.js'), MT = P.MATTER, m = (k) => P.matterOf(k, {}), st = (k, c) => P.strikeOf(k, c, {});
+  assert(MT.wood.edge === 0 && MT.bronze.edge < MT.iron.edge && MT.iron.edge < MT.steel.edge && MT.steel.edge < MT.starsteel.edge && MT.wood.hard < MT.bronze.hard && MT.bronze.hard < MT.iron.hard && MT.iron.hard < MT.steel.hard && MT.steel.hard < MT.starsteel.hard, 'fil et dureté par matière');
+  assert(MT.iron.metal && MT.iron.spark > 0 && !MT.wood.metal && MT.wood.dust > 0 && MT.wood.quick && !MT.iron.quick && !MT.flesh.metal, 'le fer étincelle, le bois éclate et revient vite');
+  assert(m('sword_wood').edge === 0 && m('sword_wood').quick === 1 && m('sword_wood').hard < 1 && m('sword_steel').edge > 1 && m('sword_steel').hard > 1 && m('sword_bronze').edge < 1 && m('sword_iron').edge === 1 && m('sword_iron').hard === 1, 'par rapport au fer');
+  assert(m('staff_wood').edge === 1 && m('staff_wood').hard === 1 && m('staff_wood').quick === 0 && m('club_wood').hard === 1 && m('whip_wood').mat === 'leather' && m('fists').mat === 'flesh' && m({ base: 'kick', limb: 1 }).mat === 'flesh' && m('shield_iron').hard > m('shield_wood').hard, 'le bâton, le gourdin et le bouclier sont de bois d\'origine : rien à leur retirer');
+  assert(st('sword_wood', 'slash').kind === 'blunt' && st('sword_wood', 'slash').dull === 1 && st('sword_iron', 'slash').kind === 'cut' && st('sword_iron', 'slash').dull === 0 && st('sword_iron', 'thrust').kind === 'thrust' && st('sword_iron', 'pommel_strike').kind === 'blunt' && st('sword_iron', 'pommel_strike').k < 0.5 && st('sword_wood', 'thrust').kind === 'thrust' && st('sword_wood', 'thrust').dull === 1 && st('spear_wood').dull === 1 && st('spear_iron').dull === 0, 'le coup : genre et part des dégâts selon la zone ; la pointe de bois perce mal');
+  assert(st('bow_wood').kind === 'thrust' && st('bow_wood').dull === 0 && st('mace_wood').kind === 'blunt' && st('mace_wood').dull === 0 && st('whip_wood').kind === 'cut', 'la flèche perce (pas le bois de l\'arc), la masse de bois reste une masse, le fouet cingle');
+  assert(P.cuts('sword', { base: 'sword', mat: 'iron' }) && !P.cuts('sword', { base: 'sword', mat: 'wood' }) && !P.cuts('mace', { base: 'mace', mat: 'iron' }) && P.cuts('axe', { base: 'axe', mat: 'bronze' }) && !P.cuts('dagger', { base: 'dagger', mat: 'iron' }), 'trancher : une lame de métal seulement');
+  assert(CB.kindOf('falchion') === 'cut' && CB.kindOf('sabre') === 'cut' && CB.kindOf('pike') === 'thrust' && CB.kindOf('trident') === 'thrust' && CB.kindOf('mace') === 'blunt' && CB.kindOf('sword') === 'cut', 'les armes d\'arms.js ont leur genre (fauchon, pique)');
+  const E = (x) => Object.assign({ perks: [], traits: [], inv: {}, gear: { weapon: 'fists', armor: null }, spells: {}, points: 0 }, x);
+  const w = createWorldState(5); w.blocked = () => false; const a = spawn(w, { gridX: 5, gridY: 5, bitFlags: FL.PLAYER, level: 3 }); w.playerIdx = a;
+  const t = spawn(w, { gridX: 6, gridY: 5, faction: 2, bitFlags: FL.HOSTILE, level: 1 }); setNpc(w, t, { hp: 900, maxHp: 900 }); setNpc(w, a, { hp: 900, maxHp: 900 }); w.ext[a] = E({}); w.ext[t] = E({}); C.enterCombat(w, a);
+  const pv = (wk, ar, part = 0) => { w.ext[a].gear.weapon = wk; w.ext[t].gear.armor = ar; return C.previewAction(w, a, { kind: 'attack', targetIdx: t, part }); };
+  const spM = pv('spear_wood', 'mail_iron'), siM = pv('spear_iron', 'mail_iron'); assert(spM.kind === 'thrust' && spM.dull === 1 && spM.vs < siM.vs && /perce mal/.test(M.arm_heft.heftLine(spM)), 'l\'épieu de bois ne passe pas la maille');
+  const wd = pv('sword_wood', null), ir = pv('sword_iron', null), sl = pv('sword_steel', null), wdM = pv('sword_wood', 'mail_iron'), irM = pv('sword_iron', 'mail_iron'), mwM = pv('mace_wood', 'mail_iron'), mw = pv('mace_wood', null);
+  assert(wd.ok && wd.dull === 1 && wd.kind === 'blunt' && wd.mat === 'wood' && ir.kind === 'cut' && ir.dull === 0 && ir.mat === 'iron' && wd.max < ir.max && ir.max < sl.max, 'bois < fer < acier : ' + wd.max + ' / ' + ir.max + ' / ' + sl.max);
+  assert(wdM.vs < 1 && wdM.vs === irM.vs && mwM.vs > 1 && wdM.max / wd.max < mwM.max / mw.max && irM.max < ir.max, 'la maille arrête la lame de bois comme une lame, pas la masse : ' + wdM.max + '/' + wd.max + ' ' + mwM.max + '/' + mw.max);
+  // le coup au but : l'événement dit la zone, la matière, le fer rencontré ; le bois n'ouvre pas la chair, le fer oui
+  const hit = (wk, ar) => { w.ext[a].gear.weapon = wk; w.ext[t].gear.armor = ar; setNpc(w, t, { hp: 60, maxHp: 60, injuryFlags: 0, gridX: 6, gridY: 5 }); w.combat.ap[w.combat.slots.indexOf(a)] = 10; w.rng = () => 0.1; w.events.length = 0; C.execAction(w, a, { kind: 'attack', targetIdx: t, part: 0 }); return w.events.find((e) => e.t === 'blow'); };
+  const b1 = hit('sword_iron', 'mail_iron'); assert(b1 && b1.z === 'edge' && b1.mat === 'iron' && b1.ar === 1 && b1.kind === 'cut' && !b1.gash, 'fer sur maille : ' + JSON.stringify(b1));
+  const b2 = hit('sword_iron', null); assert(b2 && b2.gash === 1 && !b2.ar && getNpc(w, t).injuryFlags & 32, 'le fil du fer ouvre la chair nue');
+  const b3 = hit('sword_wood', null); assert(b3 && b3.mat === 'wood' && b3.kind === 'blunt' && !b3.gash && !(getNpc(w, t).injuryFlags & 32), 'l\'épée de bois meurtrit sans ouvrir : ' + JSON.stringify(b3));
+  w.ext[a].gear.weapon = 'mace_iron'; const ko = (hard) => CB.koChance(w, a, t, 0.25, undefined, 'blunt', hard); assert(ko(0.6) < ko(1) && ko(1) < ko(1.2) && ko(3) === ko(1.25), 'le métal dur assomme mieux');
+});
+await test('Poids en main : la force du bras contre le poids et le bras de levier ; trop lourd : moins juste, plus lent, essouffle, un PA de plus, deux mains si l\'autre est libre ; bois vif sur le coup enchaîné ; pommeau et bouclier frappent selon leur poids', async () => {
+  const H = M.arm_heft, HF = M.heft, C = await import(SRC + 'combat.js'), X = H.HEFT;
+  const E = (x) => Object.assign({ perks: [], traits: [], inv: {}, gear: { weapon: 'fists', armor: null }, spells: {}, points: 0 }, x);
+  const w = createWorldState(5); w.blocked = () => false; const a = spawn(w, { gridX: 5, gridY: 5, bitFlags: FL.PLAYER, level: 3 }); w.playerIdx = a;
+  const t = spawn(w, { gridX: 6, gridY: 5, faction: 2, bitFlags: FL.HOSTILE, level: 1 }); setNpc(w, t, { hp: 900, maxHp: 900 }); setNpc(w, a, { hp: 900, maxHp: 900 }); w.ext[a] = E({}); w.ext[t] = E({});
+  const arm = (fit, fat) => { setNpc(w, a, { bodyFitness: fit, bodyFat: fat }); return HF.forceOf(w, a); }, hd = (k) => H.handleOf(w, a, k, {}), ALL = ['dagger_iron', 'sword_wood', 'sword_iron', 'sword_bronze', 'axe_iron', 'mace_iron', 'greatsword_iron', 'maul_iron', 'staff_wood', 'spear_iron'];
+  const fS = arm(255, 160), hS = ALL.map((k) => hd(k).h), fM = arm(100, 100), hM = ALL.map((k) => hd(k).h), fW = arm(0, 100), hW = ALL.map((k) => hd(k).h);
+  assert(fW < 25 && fM > fW + 15 && fS > fM + 25 && fM < X.force && fS > X.force, 'bras frêle, ordinaire, fort : ' + fW + ' / ' + fM + ' / ' + fS);
+  for (let k = 0; k < ALL.length; k++) assert(hW[k] <= hM[k] && hM[k] <= hS[k] && hW[k] >= -2 && hS[k] <= 2, 'plus le bras est fort, plus l\'arme est maniable : ' + ALL[k]);
+  const d = hd('dagger_iron'), sw = hd('sword_iron'), ax = hd('axe_iron'), gs = hd('greatsword_iron'); // bras frêle
+  assert(ax.ap === 1 && ax.two === 1 && ax.tired === 2 && ax.acc < sw.acc && ax.acc >= -X.accMax && ax.rate < 0.9 && ax.rate >= 0.72 && ax.droop > 0.2 && ax.tau > sw.tau && sw.tau > d.tau && ax.word === H.HEFT_FR.slow, 'hache trop lourde pour un bras frêle : ' + JSON.stringify(ax));
+  assert(gs.ap === 1 && gs.two === 0 && sw.two === 1 && sw.ap === 0 && d.two === 0 && d.ap === 0 && Math.abs(d.h) < Math.abs(ax.h), 'l\'espadon est déjà à deux mains ; l\'épée se prend à deux mains ; une dague ne pèse presque à personne');
+  w.ext[a].gear.off = 'shield_wood'; const axS = hd('axe_iron'); w.ext[a].gear.off = null; assert(axS.two === 0 && axS.h < ax.h, 'bouclier au bras : pas de seconde main pour aider');
+  arm(100, 100); const swM = hd('sword_iron'), wdM = hd('sword_wood'), axM = hd('axe_iron'), stM = hd('staff_wood');
+  assert(swM.h === 0 && swM.acc === 0 && swM.ap === 0 && swM.rate === 1 && swM.word === '' && swM.droop === 0 && wdM.quick === 1 && wdM.rate > 1 && wdM.word === H.HEFT_FR.quick && stM.quick === 0 && stM.h === 0, 'bras ordinaire : l\'épée de fer ne change rien, le bois est vif, le bâton est ce qu\'il est');
+  assert(axM.h < 0 && axM.ap === 0 && axM.tired === 1 && axM.two === 0 && axM.word === H.HEFT_FR.heavy, 'la hache lui pèse sans le clouer');
+  arm(255, 160); const gsS = hd('greatsword_iron'), bw = hd('bow_wood');
+  assert(gsS.h > 0 && gsS.acc > 0 && gsS.rate > 1 && gsS.rate <= 1.25 && gsS.droop === 0 && gsS.word === H.HEFT_FR.light && bw.h === 0 && bw.rate === 1 && H.handleOf(w, -1, 'axe_iron', {}).h === 0 && H.handleOf(w, a, 'zzz', {}).h === 0, 'bras fort : l\'espadon devient léger ; un arc, personne : rien');
+  // en combat : PA, précision, ligne d'aperçu
+  C.enterCombat(w, a); const cb = w.combat, sa = cb.slots.indexOf(a), P0 = { kind: 'attack', targetIdx: t, part: 0 }, pv = (wk, o = P0) => { w.ext[a].gear.weapon = wk; return C.previewAction(w, a, o); };
+  const hit = () => { w.rng = () => 0.1; cb.ap[sa] = 10; return C.execAction(w, a, P0); }, reset = () => { w.rng = () => 0.99; cb.ap[sa] = 10; C.execAction(w, a, P0); };
+  arm(100, 100); const pM = pv('axe_iron'); arm(0, 100); const pW = pv('axe_iron');
+  assert(pW.ok && pW.apHeft === 1 && pM.apHeft === 0 && pW.ap === pM.ap + 1 && pW.hit < pM.hit && pW.zone === 'edge' && pW.zoneFr === 'Tranchant' && pW.mat === 'iron' && pW.heft < pM.heft, 'trop lourde : un PA de plus, moins juste (' + pM.ap + ' -> ' + pW.ap + ' PA, ' + pM.hit + ' -> ' + pW.hit + ' %)');
+  assert(/^Tranchant · fer · trop lourd/.test(H.heftLine(pW)) && H.heftLine({}) === '' && H.heftLine(null) === '', 'ligne d\'aperçu : ' + H.heftLine(pW));
+  arm(100, 100); const i1 = pv('sword_iron'), w1 = pv('sword_wood'); assert(w1.apHeft === 0 && w1.ap === i1.ap && w1.max < i1.max && /ne tranche pas\) · bois · vif en main$/.test(H.heftLine(w1)), 'premier coup : le bois ne coûte pas moins, il frappe moins fort : ' + H.heftLine(w1));
+  assert(hit().hit, 'coup au but'); const w2 = pv('sword_wood'), i2 = pv('sword_iron'); assert(w2.chain === 2 && w2.apHeft === -1 && w2.ap === w1.ap - 1 && i2.apHeft === 0 && i2.ap === i1.ap, 'le bois revient plus vite : le coup enchaîné coûte un PA de moins (' + w1.ap + ' -> ' + w2.ap + ')');
+  reset(); assert(pv('sword_wood').apHeft === 0, 'série cassée : plus de PA gagné');
+  // pommeau, talon, bouclier : le poids et la matière de ce qui cogne ; pied : la règle d'avant
+  const lim = (wk, l, off = null) => { w.ext[a].gear.off = off; const r = pv(wk, { kind: 'attack', targetIdx: t, part: 0, limb: l }); w.ext[a].gear.off = null; return r; };
+  const pS = lim('sword_iron', 'pommel'), pG = lim('greatsword_iron', 'pommel'), pD = lim('sword_wood', 'pommel'), bW = lim('sword_iron', 'bash', 'shield_wood'), bK = lim('sword_iron', 'bash', 'kite_iron'), kk = lim('sword_iron', 'kick');
+  assert(pS.ok && pS.zone === 'pommel' && pS.kind === 'blunt' && pG.max > pS.max && pD.max <= pS.max && pD.mat === 'wood' && pS.apHeft === 0, 'pommeau : ' + pD.max + ' / ' + pS.max + ' / ' + pG.max);
+  assert(bW.ok && bW.zone === 'boss' && bW.mat === 'wood' && bK.mat === 'iron' && bK.max > bW.max && kk.ok && kk.zone === '' && H.heftLine(kk) === '', 'bouclier : ' + bW.max + ' / ' + bK.max + ' ; le pied garde sa règle');
+});
+await test('Dégainer et rengainer : chaque objet a son geste (bouclier du dos, bocle, espadon hissé par-dessus l\'épaule, lance décrochée, arme et bouclier ensemble, torche soufflée) ; branchements du poids, de la torche et des marques', async () => {
+  const D = M.clips_draw, AL = await import(SRC + 'anim_lib.js'), has = (n) => !!AL.libInfo(n), names = Object.keys(D.DRAW_CLIPS);
+  for (const n of names) { const i = AL.libInfo(n), on = /^draw/.test(n); assert(i && !i.loop && i.ev.length === 1 && i.ev[0][1] === (on ? 'draw' : 'sheathe') && i.ev[0][0] >= 0.25 && i.ev[0][0] <= i.d - 0.2 && i.d <= 1.4, 'geste ' + n + ' : l\'instant où l\'objet change de place'); }
+  assert(names.length === 23 && ['draw', 'draw_belt', 'draw_back', 'sheathe', 'sheathe_belt', 'sheathe_back'].every((b) => has(b) && D.DRAW_CLIPS[b + '_sh'] && D.DRAW_CLIPS[b + '_bk'] && AL.libInfo(b + '_sh').ev[0][0] === AL.libInfo(b).ev[0][0]), 'arme + bouclier : composés des gestes de base, même instant');
+  assert(/uaL:/.test(D.DRAW_CLIPS.draw_sh.k) && /uaR:/.test(D.DRAW_CLIPS.draw_sh.k) && AL.libInfo('draw_sh').parts.al && AL.libInfo('draw_great').parts.al && AL.libInfo('draw_great').parts.ar && AL.libInfo('draw_shield').d > AL.libInfo('draw_buckler').d, 'les deux bras travaillent ; le bouclier du dos est plus long à venir que la bocle');
+  const dr = (c, on = 1) => D.drawOf(Object.assign({ w: '', at: '', two: false, sh: '', shAt: '', lit: 0 }, c), on, has);
+  assert(dr({ w: 'sword', at: 'hip' }) === 'draw' && dr({ w: 'sword', at: 'hip' }, 0) === 'sheathe' && dr({ w: 'dagger', at: 'small' }) === 'draw_belt' && dr({ w: 'axe', at: 'belt' }, 0) === 'sheathe_belt' && dr({ w: 'bow', at: 'bowback', two: true }) === 'draw_bow', 'hanche, ceinture, arc');
+  assert(dr({ w: 'greatsword', at: 'back', two: true }) === 'draw_great' && dr({ w: 'greatsword', at: 'back', two: true }, 0) === 'sheathe_great' && dr({ w: 'spear', at: 'shoulder', two: true }) === 'draw_pole' && dr({ w: 'staff', at: 'shoulder', two: true }, 0) === 'sheathe_pole', 'grande arme du dos, hampe sanglée');
+  assert(dr({ w: 'greataxe', wk: 'greataxe_iron', at: 'back', two: true }) === 'draw_haft' && dr({ w: 'maul', at: 'back', two: true }, 0) === 'sheathe_haft' && dr({ w: 'crossbow', at: 'back', two: true }) === 'draw_back', 'grande hache, maillet : un manche ne se reçoit pas comme une lame ; l\'arbalète garde son geste');
+  assert(dr({ w: 'sword', at: 'hip', sh: 'shield_wood', shAt: 'back' }) === 'draw_sh' && dr({ w: 'sword', at: 'hip', sh: 'buckler_iron', shAt: 'belt' }, 0) === 'sheathe_bk' && dr({ w: 'spear', at: 'shoulder', sh: 'kite_iron', shAt: 'back' }) === 'draw_back_sh' && dr({ w: 'axe', at: 'belt', sh: 'shield_iron', shAt: 'back' }) === 'draw_belt_sh', 'arme et bouclier ensemble');
+  assert(dr({ sh: 'shield_wood', shAt: 'back' }) === 'draw_shield' && dr({ sh: 'shield_wood', shAt: 'back' }, 0) === 'sheathe_shield' && dr({ sh: 'buckler_iron', shAt: 'belt' }) === 'draw_buckler' && dr({}) === '' && dr({ w: 'sword', at: 'hip', sh: 'shield_wood', shAt: 'back', lit: 1 }) === 'draw', 'bouclier seul ; torche allumée : le bouclier reste au dos');
+  assert(D.drawOf({ w: 'greatsword', at: 'back', two: true }, 1, () => false) === 'draw' && D.drawOf({ w: 'sword', at: 'hip', sh: 'x', shAt: 'back' }, 0, (n) => n === 'sheathe') === 'sheathe', 'rig sans le geste : celui de base');
+  assert(dr({ w: 'crossbow', at: 'back', two: true }) === 'draw_back', 'l\'arbalète en bandoulière garde son geste');
+  // la main va à l'objet rangé, l'objet part de sa place (gfx_reach) : mêmes places que gfx_carry.layout
+  const RC = await import(SRC + 'gfx_reach.js'), T3 = await import('./vendor/three.module.min.js'), gcs = await src('gfx_carry'), lit = (x) => (x === Math.PI ? 'PI' : x === Math.PI / 2 ? 'PI / 2' : String(x));
+  for (const k in RC.STOW) { const o = RC.STOW[k], z = o[0] === 'chest' ? 'zb - ' + String(-o[3]) : String(o[3]); assert(gcs.includes([o[1], o[2]].map(lit).join(', ') + ', ' + z + ', ' + [o[4], o[5], o[6]].map(lit).join(', ')), 'place de rangement changée dans gfx_carry.layout : ' + k); }
+  assert(gcs.includes('BAGD = [' + RC.REACH.bag.join(', ') + ']') && gcs.includes('let zb = ' + RC.REACH.back + ' - D') && gcs.includes('zb -= ' + RC.REACH.over), 'profondeur du dos, des sacs, du bouclier');
+  assert(RC.reachW(-1) === 0 && RC.reachW(0) === 1 && RC.reachW(RC.REACH.out) === 0 && RC.reachW(-0.2) < RC.reachW(-0.1) && RC.reachW(0.05) > RC.reachW(0.15) && RC.reachW(-0.1) > 0, 'la main arrive pour l\'instant de la saisie, puis repart');
+  const so = RC.slotOf, S = RC.STOW; assert(so({ wk: 'sword_iron', w: 'sword', at: 'hip' }, 'R') === S.hip && so({ wk: 'crossbow_wood', w: 'crossbow', at: 'back' }, 'R') === null && so({ wk: '', at: '' }, 'R') === null && so({ sh: 'shield_wood', shAt: 'back' }, 'L') === S.shield
+    && so({ sh: 'buckler_iron', shAt: 'belt', wk: 'sword_iron', w: 'sword' }, 'L') === S.buckler && so({ sh: 'shield_wood', shAt: 'back', two: true }, 'L') === null && so({ sh: 'shield_wood', shAt: 'back', lit: 1 }, 'L') === null && so(null, 'R') === null, 'ce que chaque main va chercher');
+  const root = new T3.Object3D(), chest = new T3.Object3D(), hips = new T3.Object3D(), sR = new T3.Object3D(), sL = new T3.Object3D(), V = (x, y, z) => new T3.Vector3(x, y, z); chest.name = 'Chest'; hips.name = 'Hips';
+  hips.position.set(0, 0.95, 0); chest.position.set(0, 0.4, 0); root.add(hips, sR, sL); hips.add(chest); sR.position.set(-0.4, 1, 0.2); root.rotation.y = 0.7; root.position.set(3, 0, -2); root.updateMatrixWorld(true);
+  const calls = [], wraps = []; RC.reachKit({ ik: (B, L, hd, p, sock, w) => calls.push([hd, p.clone(), w]), placeWorld: (o, p, q) => { o.userData.p = p.clone(); o.userData.q = q.clone(); }, wrap: (B, hd, sock, ax) => wraps.push([hd, ax.clone()]) });
+  const mk = (c, name, t) => ({ u: { carryS: { c: Object.assign({ wk: '', w: '', at: '', sh: '', shAt: '', bag: 0, two: false, lit: 0 }, c) } }, R: { flow: { act: { D: { name, ev: [[0.3, /^draw/.test(name) ? 'draw' : 'sheathe']] }, t, rate: 1, w: 1, dirn: 1 } } }, L: { root, sock: { Socket_HandR: sR, Socket_HandL: sL } } });
+  const go = (k) => { calls.length = 0; return RC.reachStep(k.u, k.R, k.L, {}, 1 / 60); }, wq = (b, o) => b.getWorldQuaternion(new T3.Quaternion()).multiply(new T3.Quaternion().setFromEuler(new T3.Euler(o[4], o[5], o[6])));
+  let k = mk({ wk: 'sword_iron', w: 'sword', at: 'hip' }, 'draw', 0.3);
+  assert(go(k) === 1 && calls.length === 1 && calls[0][0] === 'R' && calls[0][2] === 1 && calls[0][1].distanceTo(hips.localToWorld(V(0.19, 0.13, 0.13))) < 1e-6, 'la main droite va à la poignée de l\'épée, à la hanche gauche');
+  const o = new T3.Object3D(); sR.add(o); o.updateMatrixWorld(true); RC.reachPose(k.u, 'R', o, false, 1 / 60);
+  assert(o.userData.q && o.userData.q.angleTo(wq(hips, S.hip)) < 1e-5 && o.userData.p.distanceTo(sR.getWorldPosition(V(0, 0, 0))) < 1e-6, 'l\'épée saisie est encore dans l\'axe du fourreau, dans la main');
+  assert(go(mk({ wk: 'sword_iron', w: 'sword', at: 'hip' }, 'draw', 0)) === 0 && !calls.length, 'avant le geste : rien');
+  k.R.flow.act.t = 0.3; go(k); k.R.flow.act = null; let n = 0; while (go(k) && n < 60) n++; assert(n > 2 && n < 20 && go(k) === 0, 'geste coupé : la main est relâchée en douceur (' + n + ' images)');
+  k = mk({ wk: 'axe_iron', w: 'axe', at: 'belt' }, 'draw_belt', 0.3); go(k); const P0 = hips.localToWorld(V(-0.21, -0.5, 0.03));
+  assert(Math.abs(calls[0][1].distanceTo(P0) - 0.34) < 1e-6 && calls[0][1].y > P0.y + 0.3, 'la hache pend sous la ceinture : on la prend sous son fer');
+  delete o.userData.p; RC.reachPose(k.u, 'R', o, false, 1 / 60); assert(Math.abs(o.userData.p.distanceTo(sR.getWorldPosition(V(0, 0, 0))) - 0.34) < 1e-6, 'elle glisse dans la main jusqu\'à sa prise');
+  k = mk({ wk: 'greatsword_iron', w: 'greatsword', at: 'back', two: true, bag: 2 }, 'draw_great', 0.3); go(k); assert(calls[0][1].distanceTo(chest.localToWorld(V(-0.24, 0.36, -0.04 - 0.15 - 0.2))) < 1e-6, 'l\'espadon par-dessus le sac');
+  k = mk({ sh: 'shield_wood', shAt: 'back' }, 'draw_shield', 0.3); assert(go(k) === 2 && calls[0][0] === 'L' && calls[0][1].distanceTo(chest.localToWorld(V(0.3, 0, -0.18))) < 1e-6, 'la main gauche prend le bouclier du dos par son bord');
+  k = mk({ wk: 'sword_iron', w: 'sword', at: 'hip', sh: 'shield_wood', shAt: 'back' }, 'sheathe_sh', 0.25); assert(go(k) === 3 && calls.length === 2 && calls[0][2] > 0.5 && calls[0][2] < 1, 'arme et bouclier : les deux mains, déjà en route avant l\'instant');
+  // lance du dos : au poing replié derrière l'épaule elle partirait pointe en arrière, à travers le buste — elle bascule vers l'avant
+  const o2 = new T3.Object3D(); o2.quaternion.setFromEuler(new T3.Euler(-2.2, 0, 0)); sR.add(o2); o2.updateMatrixWorld(true);
+  const fwd = V(0, 0, 1).applyQuaternion(root.getWorldQuaternion(new T3.Quaternion())), tip = () => V(0, 1, 0).applyQuaternion(o2.userData.q);
+  for (const [nm, x] of [['draw_pole', RC.REACH.out * 0.5], ['draw_pole', RC.REACH.out * 0.9], ['sheathe_pole', -RC.REACH.in * 0.6], ['sheathe_pole', -RC.REACH.in * 0.95]]) {
+    k = mk({ wk: 'spear_iron', w: 'spear', at: 'shoulder', two: true }, nm, 0.3 + x); go(k); wraps.length = 0; RC.reachPose(k.u, 'R', o2, { a: -0.45 }, 1 / 60, {}, sR, {});
+    assert(tip().dot(fwd) > 0.15 && tip().y > 0.3, nm + ' : la pointe de la lance passe par l\'avant (' + tip().dot(fwd).toFixed(2) + ')');
+    assert(wraps.length === 1 && wraps[0][0] === 'R' && wraps[0][1].distanceTo(tip()) < 1e-6, 'le poing se referme dans l\'axe de la hampe');
+    const v = 1 - x / (RC.REACH.out + RC.REACH.catch), w = x > 0 ? v * v * (3 - 2 * v) : RC.reachW(x), at = o2.userData.p.clone().sub(sR.getWorldPosition(V(0, 0, 0))).dot(tip()); // où est la prise de la hampe, comptée du poing ; en sortant elle file jusqu'à ce que l'autre main l'ait reçue
+    assert(Math.abs(at - (0.45 - 1.35 * w)) < 1e-6 && (x < 0 || w > RC.reachW(x)) && Math.abs(o2.userData.p.distanceTo(sR.getWorldPosition(V(0, 0, 0))) - Math.abs(at)) < 1e-6, nm + ' : la hampe glisse dans le poing sans le quitter');
+  }
+  for (const nm of ['draw_pole', 'sheathe_pole']) { k = mk({ wk: 'spear_iron', w: 'spear', at: 'shoulder', two: true }, nm, 0.3); go(k); RC.reachPose(k.u, 'R', o2, { a: -0.45 }, 1 / 60, {}, sR, {});
+    assert(o2.userData.q.angleTo(wq(chest, S.shoulder)) < 1e-5 && Math.abs(o2.userData.p.distanceTo(sR.getWorldPosition(V(0, 0, 0))) - 0.9) < 1e-6, nm + ' : à l\'instant de la saisie, la lance est à sa place dans le dos, prise à 90 cm de son talon'); }
+  // grande arme du dos : hors de sa place elle se couche sur l'épaule, fer en arrière et levé (jamais pendante devant le buste)
+  k = mk({ wk: 'greataxe_iron', w: 'greataxe', at: 'back', two: true }, 'draw_haft', 0.3 + RC.REACH.out * 0.85); go(k); RC.reachPose(k.u, 'R', o2, { a: 0.3, f: -0.16, line: 1 }, 1 / 60, {}, sR, {});
+  assert(tip().dot(fwd) < -0.5 && tip().y > 0.2, 'la grande hache quitte le dos fer en arrière, par-dessus l\'épaule (' + tip().dot(fwd).toFixed(2) + ', ' + tip().y.toFixed(2) + ')');
+  assert(go(mk({ wk: 'sword_iron', w: 'sword', at: 'hip' }, 'draw@l', 0.3)) === 0 && go(mk({ wk: 'sword_iron', w: 'sword', at: 'hip' }, 'stow_torch', 0.3)) === 0 && go(mk({ wk: 'bow_wood', w: 'bow', at: 'bowback' }, 'draw_bow', 0.3)) === 0, 'geste en miroir, torche, arc : le geste seul');
+  const [gc, as, nf, hm, ge, gg, ff, uc, cm, cbd, gh, fr] = await Promise.all(['gfx_carry', 'anim_sim', 'night_fx', 'hit_mark', 'gest_events', 'gfx_grip', 'fight_fx', 'ui_combat', 'combat', 'combat_body', 'gfx_grip_heft', 'fx_router'].map(src));
+  assert(/drawOf\(c, on,/.test(gc) && /drawHold\(u, n\)/.test(gc) && /'hand\|torch'/.test(gc) && /heftRate\(u, n\)/.test(as) && /lampAt/.test(nf) && /u\.lampAt/.test(gh) && /stow_torch/.test(ge), 'chaque objet son geste, à la vitesse de son poids ; torche en main, lumière à sa tête');
+  assert(/lagOne\(/.test(gg) && /lagAxis\(/.test(gg) && /holdTorch\(/.test(gg) && /shieldDrop\(/.test(gg) && /kindOf\.both\(/.test(gg) && /reachStep\(u, R, L, B, dt\)/.test(gg) && /reachPose\(u, 'R', e1\.obj/.test(gg) && /reachPose\(u, 'L', e2\.obj/.test(gg) && /zoneAt/.test(ff) && /fightLate\.blow\(e\)/.test(fr) && /MATTER/.test(hm) && /spawnSparks/.test(hm), 'inertie, deux mains, torche, bouclier bas ; allonge par zone ; marque selon la matière');
+  assert(/heftLine\(pv\)/.test(uc) && /res\.apHeft/.test(cm) && /blowMods\(s, actorIdx, t, w, res, part\)/.test(cm) && /CUT\.test\(w\.base, w, a, t, s\.tick\)/.test(cbd), 'aperçu, PA, zone du coup, trancher selon le coup');
+});
+await test('Lance à une main hors de la garde : portée droite, talon près du sol, le poing fermé dans l\'axe ; en garde elle retourne au poignet', async () => {
+  const GH = await import(SRC + 'gfx_grip_heft.js'), T3 = await import('./vendor/three.module.min.js'), AP = M.arm_parts, V = (x, y, z) => new T3.Vector3(x, y, z);
+  assert(typeof GH.carryUp === 'function', 'gfx_grip_heft.carryUp');
+  const mesh = new T3.Object3D(), sock = new T3.Object3D(), o = new T3.Object3D(), placed = [], wraps = []; mesh.add(sock); sock.add(o); mesh.position.set(4, 0.3, -1); mesh.rotation.y = 1.1;
+  sock.position.set(-0.34, 0.85, 0.05); sock.rotation.set(0.4, 0.2, -1.3); o.rotation.set(Math.PI / 2 + 1.25, 0, 0); o.position.set(0.012, -0.1, 0); mesh.updateMatrixWorld(true); // bras ballant : au poignet, la pointe plonge
+  const tip0 = V(0, 1, 0).applyQuaternion(o.getWorldQuaternion(new T3.Quaternion()));
+  GH.heftKit({ ik: () => {}, wrap: (B, hd, sk, ax) => wraps.push([hd, ax.clone()]), placeWorld: (ob, p, q) => { placed.push([p.clone(), q.clone()]); },
+    basis: (ax, ref, q) => { const z = ref.clone().addScaledVector(ax, -ref.dot(ax)).normalize(), x = new T3.Vector3().crossVectors(ax, z); return q.setFromRotationMatrix(new T3.Matrix4().makeBasis(x, ax, z)); } });
+  const e = { obj: o, g: { kind: 'pole1', one: 1 }, key: 'spear_iron' }, G = {}; let ok = false; for (let i = 0; i < 90; i++) ok = GH.carryUp(e, G, {}, mesh, sock, 1 / 30, true);
+  const [p, q] = placed[placed.length - 1], tip = V(0, 1, 0).applyQuaternion(q), fist = sock.getWorldPosition(V(0, 0, 0)), butt = AP.partsOf.zone(AP.partsOf('spear_iron'), 'butt')[1];
+  assert(ok && tip.y > 0.98 && tip0.y < -0.3, 'au repos la lance est droite, pointe au ciel (au poignet elle plongeait : ' + tip0.y.toFixed(2) + ')');
+  assert(p.y + butt * tip.y >= mesh.position.y - 1e-6 && p.y + butt * tip.y < mesh.position.y + 0.12, 'le talon reste au-dessus du sol, tout près (' + (p.y + butt * tip.y - mesh.position.y).toFixed(2) + ' m)');
+  assert(fist.clone().sub(p).cross(tip).length() < 1e-6 && wraps.length && wraps[wraps.length - 1][0] === 'R' && wraps[wraps.length - 1][1].distanceTo(tip) < 1e-6, 'la hampe passe dans le poing, fermé dans son axe');
+  const n0 = placed.length; let k = 0; while (GH.carryUp(e, G, {}, mesh, sock, 1 / 30, false) && k < 90) k++;
+  assert(k > 3 && k < 60 && GH.carryUp(e, G, {}, mesh, sock, 1 / 30, false) === false && placed.length === n0 + k, 'en garde : elle revient au poignet en douceur (' + k + ' images), puis la prise de garde reprend seule');
+  assert(['pole1', 'pole2', 'pike', 'staff'].every((x) => GH.carryUp.how(x) === 'up') && GH.carryUp.how('haft2') === 'shoulder' && !['blade2', 'blade1', 'haft1', 'walk', 'spade', ''].some(GH.carryUp.how), 'au repos : toute arme d\'hast droite, grande hache et maillet sur l\'épaule ; ni les lames, ni les outils');
+  const G2 = {}, e2 = { obj: o, g: { kind: 'haft2' }, key: 'greataxe_iron' }, m0 = placed.length; o.rotation.set(1.2, 0.4, 0); o.position.set(0, 0, 0); for (let i = 0; i < 90; i++) GH.carryUp(e2, G2, {}, mesh, sock, 1 / 30, true);
+  const [p2, q2] = placed[placed.length - 1], t2 = V(0, 1, 0).applyQuaternion(q2), fwd = V(0, 0, 1).applyQuaternion(mesh.getWorldQuaternion(new T3.Quaternion())), bt2 = AP.partsOf.zone(AP.partsOf('greataxe_iron'), 'butt')[1];
+  assert(placed.length === m0 + 90 && t2.y > 0.7 && t2.dot(fwd) < -0.45 && Math.abs(V(0, 0, 1).applyQuaternion(q2).y) > 0.3 && Math.abs(V(0, 0, 1).applyQuaternion(q2).dot(V(0, 1, 0).cross(fwd))) < 0.05 && Math.abs(fist.clone().sub(p2).dot(t2) - (bt2 + 0.3)) < 1e-3 && fist.clone().sub(p2).cross(t2).length() < 1e-6, 'grande hache : couchée sur l\'épaule, fer en arrière et en haut, tranchant dans le plan du corps (jamais vers le cou), le poing sur le bas du manche');
+  const gg = await src('gfx_grip'); assert(/carryUp\(e1, G, B, mesh, L\.sock\.Socket_HandR, dt, /.test(gg) && /key: c\.wk/.test(gg) && /heftKit\(\{ ik, placeWorld, basis, wrap \}\)/.test(gg) && /twoHand\(e1, G, B, L, mesh, up \? 1 - /.test(gg), 'branchée dans gfx_grip ; à deux mains, l\'autre main lâche la hampe à mesure qu\'elle se redresse');
 });
 // <<< tests prises en main
 // >>> tests portes et rondes

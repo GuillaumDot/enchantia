@@ -65,8 +65,8 @@ function preview0(s, actorIdx, act) {
   const dr = clamp(0, C.DR_MAX, ar.dr), raw = w.dmg + m.dmg;
   res.min = Math.max(1, Math.floor((raw * 0.8 - effDT) * (1 - dr)));
   res.max = Math.max(1, Math.floor((raw * 1.2 - effDT) * (1 - dr)));
-  duelMods(s, actorIdx, t, res); blowMods(s, actorIdx, t, w, res); comboMods(s, actorIdx, t, res); // attaque combinée, parade de l'arme adverse (mastery.js) ; armure contre tranchant, pointe ou masse, poids porté (combat_blow.js)
-  res.ap = Math.max(C.AP_FLOOR_ACTION, w.ap - m.apRed);
+  duelMods(s, actorIdx, t, res); blowMods(s, actorIdx, t, w, res, part); comboMods(s, actorIdx, t, res); // attaque combinée, parade de l'arme adverse (mastery.js) ; armure contre tranchant, pointe ou masse, poids porté (combat_blow.js)
+  res.ap = Math.max(C.AP_FLOOR_ACTION, w.ap - m.apRed + (res.apHeft | 0)); // arme trop lourde pour ce bras : un PA de plus ; bois vif : un de moins (arm_heft.js)
   res.ok = slot < 0 || cb.ap[slot] >= res.ap; if (!res.ok) res.reason = 'ap';
   return res;
 }

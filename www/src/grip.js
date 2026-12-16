@@ -37,7 +37,11 @@ export const GRIP = Object.freeze({
   broom: { line: 1, a: 0, f: 0.45, lead: 'down', dip: 0.9, len: 1.42 },
   saw: { one: 1, fam: 'hatchet' }, hammer: { one: 1, fam: 'hammer' }, trowel: { one: 1 }, knife: { one: 1, fam: 'knife' }, tongs: { one: 1, fam: 'hammer' },
   pestle: { one: 1, fam: 'mortar' }, beater: { one: 1 }, rod: { one: 1, fam: 'rod' }, ladle: { one: 1, fam: 'pot' }, brush: { one: 1, fam: 'tame' },
-  sickle: { one: 1, fam: 'sickle' }, hatchet: { one: 1, fam: 'hatchet' }
+  sickle: { one: 1, fam: 'sickle' }, hatchet: { one: 1, fam: 'hatchet' },
+  // Arme d'une main trop lourde pour ce bras (arm_heft.handleOf : two) : l'autre main vient serrer sous la première.
+  blade1b: { rigid: 1, a: 0, f: -0.09 }, haft1b: { rigid: 1, a: 0, f: -0.11 },
+  // Torche : tenue haute devant l'épaule, flamme en l'air ; lanterne : pendue à son anse, elle reste d'aplomb et se balance.
+  torch: { one: 1, raise: 1 }, lantern: { one: 1, hang: 1 }
 });
 
 // Ce que le rang change (index = rang 0..4) : écart des mains (×), main qui étrangle le manche vers le fer (m), tremblement (rad),
@@ -75,6 +79,9 @@ export function kindOf(arm, shield) {
   return 'blade1';
 }
 
+// La même arme prise à deux mains parce qu'elle pèse à ce bras.
+kindOf.both = (k) => (k === 'blade1' ? 'blade1b' : k === 'haft1' ? 'haft1b' : k === 'pole1' ? 'pole2' : k);
+
 // Sorte de prise d'un bouclier (clé) : sanglé, ou tenu au poing pour la bocle.
 export const shieldKind = (key) => (/^(buckler|targe|bocle)/.test(key || '') ? 'fist' : 'strap');
 
@@ -88,11 +95,11 @@ export function workTool(clip, hand) {
 // Famille de maîtrise (knack.FAM) à lire pour une sorte de prise et une clé d'arme : l'arme elle-même, sinon le métier de l'outil.
 export const rankFam = (kind, key) => (GRIP[kind] && GRIP[kind].fam) || (kind === 'strap' || kind === 'fist' ? 'shield' : key || '');
 
-// Réglages d'une prise pour un rang : rend `out` { kind, r, one, rigid, line, strap, side, a, f, lead, dip, len, fist, wob, droop, tilt, loose }.
+// Réglages d'une prise pour un rang : rend `out` { kind, r, one, rigid, line, strap, raise, hang, side, a, f, lead, dip, len, fist, wob, droop, tilt, loose }.
 export function gripOf(kind, rank, out = {}) {
   const G = GRIP[kind] || GRIP.blade1, r = Math.max(0, Math.min(4, rank | 0)), sp = RANKED.spread[r], ch = RANKED.choke[r];
   out.kind = GRIP[kind] ? kind : 'blade1'; out.r = r; out.one = !!G.one; out.rigid = !!G.rigid; out.line = !!G.line; out.strap = !!G.strap; out.side = G.side || 'R';
-  out.lead = G.lead || ''; out.dip = G.dip || 0; out.len = G.len || 0; out.fist = G.fist || 0; out.y = G.y || 0;
+  out.lead = G.lead || ''; out.dip = G.dip || 0; out.len = G.len || 0; out.fist = G.fist || 0; out.y = G.y || 0; out.raise = !!G.raise; out.hang = !!G.hang;
   const a = G.a || 0, f = G.f || 0, mid = (a + f) / 2, half = ((f - a) / 2) * sp, dir = f >= a ? 1 : -1;
   out.a = mid - half + (G.line ? ch * dir : 0); out.f = mid + half; // le novice serre les mains l'une contre l'autre et remonte vers le fer
   if (G.line && dir * (out.f - out.a) < 0.12) out.a = out.f - dir * 0.12;

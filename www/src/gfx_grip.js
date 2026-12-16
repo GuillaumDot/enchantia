@@ -11,6 +11,8 @@ import { ANIM_HOOKS } from './anim_blend.js';
 import './anim_inert.js'; // ses crochets d'abord : on les enchaîne
 import { gripOf, kindOf, shieldKind, workTool, rankFam, wobble } from './grip.js';
 import { toolMesh } from './gfx_grip_tools.js';
+import { heftGrip, heftKit, lagOne, lagAxis, shieldDrop, holdTorch, hang, carryUp } from './gfx_grip_heft.js'; // le poids de l'objet : inertie, pointe qui tombe, torche, lanterne
+import { reachKit, reachStep, reachPose } from './gfx_reach.js'; // dégainer, rengainer : la main sur l'objet rangé
 import { ask } from './carry_links.js';
 import { rankOf } from './knack.js';
 import { drawPasses } from './gfx_passes.js';
@@ -62,10 +64,10 @@ function ik(B, L, s, p, sock, w = 1) {
   }
 }
 // Le poing de la main `s` tourné autour du manche d'axe ax (monde) : l'axe du pouce (Z du socket) sur ±ax, le plus proche.
-function wrap(B, s, sock, ax, G) { // le sens gardé d'une image à l'autre (pas de poignet qui se retourne en plein geste)
+function wrap(B, s, sock, ax, G, w = 1) { // le sens gardé d'une image à l'autre (pas de poignet qui se retourne en plein geste)
   const Hd = B.b['Hand_' + s]; if (!Hd) return;
   vA.copy(Z).applyQuaternion(sock.getWorldQuaternion(qB)); const d = vA.dot(ax), k = 'ws' + s, sg = G[k] && d * G[k] > -0.35 ? G[k] : d < 0 ? -1 : 1; G[k] = sg;
-  vD.copy(ax).multiplyScalar(sg); qB.setFromUnitVectors(vA, vD); turnWorld(B, Hd, qB);
+  vD.copy(ax).multiplyScalar(sg); if (w < 1) vD.lerp(vA, 1 - w).normalize(); qB.setFromUnitVectors(vA, vD); turnWorld(B, Hd, qB);
 }
 // Pose l'objet o (enfant d'un socket) à la position / orientation monde p, q.
 function placeWorld(o, p, q) {
@@ -77,14 +79,15 @@ function basis(ax, ref, q) {
   vD.copy(ref).addScaledVector(ax, -ref.dot(ax)); if (vD.lengthSq() < 1e-4) vD.set(1, 0, 0).addScaledVector(ax, -ax.x); vD.normalize();
   vE.crossVectors(ax, vD); mA.makeBasis(vE, ax, vD); return q.setFromRotationMatrix(mA);
 }
+heftKit({ ik, placeWorld, basis, wrap }); reachKit({ ik, placeWorld, wrap });
 
 function oneHand(e, G) { // l'objet suit le poing : pouce, angle de sa famille, pointe qui tombe et tremble selon le rang
-  const g = e.g, o = e.obj, th = H + (TH[g.kind] ?? 0.3) + (g.one && !/^(bow|fist|walk)$/.test(g.kind) ? g.droop : 0);
-  wobble(g.wob, G.t, G.id, WB); eA.set(th + WB[0], 0, WB[1]); o.quaternion.setFromEuler(eA);
+  const g = e.g, o = e.obj, th = H + (TH[g.kind] ?? 0.3) + (g.one && !/^(bow|fist|walk)$/.test(g.kind) ? g.droop : 0) + (e.hv ? e.hv.droop : 0);
+  wobble(g.wob, G.t, G.id, WB); eA.set(th + WB[0], 0, WB[1]); o.quaternion.setFromEuler(eA); lagOne(e.hv, o, G.dt); // le fer lourd traîne derrière la main
   o.position.set(0.012, g.fist ? -g.fist : 0, 0); const sh = (SHIFT[g.kind] || 0) + g.y; if (sh) o.position.add(vA.set(0, sh, 0).applyQuaternion(o.quaternion));
 }
 
-function twoHand(e, G, B, L, mesh) { // ligne des deux mains (manches) ou objet rigide (espadon, arbalète) ; l'autre main vient serrer
+function twoHand(e, G, B, L, mesh, wl = 1) { // ligne des deux mains (manches) ou objet rigide (espadon, arbalète) ; l'autre main vient serrer
   const g = e.g, o = e.obj, sa = L.sock.Socket_HandR, sf = L.sock.Socket_HandL;
   oneHand(e, G); if (!sa || !sf) return; const sc = sa.getWorldScale(vS).x;
   if (!g.line) { o.updateWorldMatrix(true, false); ik(B, L, 'L', o.localToWorld(vP.set(0, g.f, 0)), sf); o.getWorldQuaternion(qP); wrap(B, 'L', sf, vA.set(0, 1, 0).applyQuaternion(qP), G); return; }
@@ -100,7 +103,7 @@ function twoHand(e, G, B, L, mesh) { // ligne des deux mains (manches) ou objet 
     if (g.len) be += (-an - be) * Math.max(0, Math.min(1, (0.35 - el) / 0.7));
     ax.copy(fw).multiplyScalar(Math.cos(be)).addScaledVector(UP, Math.sin(be)).normalize();
   } else if (g.lead === 'fwd' && G.sw > 0.01) { const pt = AIM[g.r]; ax.lerp(vA.copy(fw).multiplyScalar(Math.cos(pt)).addScaledVector(UP, Math.sin(pt)), 0.7 * G.sw).normalize(); } // en garde : la pointe vers l'adversaire
-  wobble(g.wob, G.t, G.id, WB); ax.applyAxisAngle(UP, WB[0]); ax.applyAxisAngle(vE.crossVectors(UP, fw).normalize(), WB[1]);
+  wobble(g.wob, G.t, G.id, WB); ax.applyAxisAngle(UP, WB[0]); ax.applyAxisAngle(vE.crossVectors(UP, fw).normalize(), WB[1]); lagAxis(e.hv, o, ax, G.dt);
   const ta = (rearA ? g.a : g.f) * sc, tf = (rearA ? g.f : g.a) * sc;
   wrap(B, 'R', sa, ax, G); sa.getWorldPosition(pa);
   // Le fer du bon côté : la faux couchée vers la gauche, la bêche et la pelle face en avant, tout tranchant du côté où le coup tombe.
@@ -112,14 +115,14 @@ function twoHand(e, G, B, L, mesh) { // ligne des deux mains (manches) ou objet 
     const r = (vS.distanceTo(vE) + vE.distanceTo(vB)) * 0.97 + 0.05 * sc, b = vA.copy(pa).sub(vS).dot(ax) * dir, disc = b * b - vA.lengthSq() + r * r;
     sep = Math.max(0.16 * sc, Math.min(sep, disc > 0 ? Math.sqrt(disc) - b : -b));
   }
-  ik(B, L, 'L', vP.copy(pa).addScaledVector(ax, dir * sep), sf); wrap(B, 'L', sf, ax, G);
+  ik(B, L, 'L', vP.copy(pa).addScaledVector(ax, dir * sep), sf, wl); wrap(B, 'L', sf, ax, G, wl); // wl : la main qui lâche une hampe qu'on redresse (gfx_grip_heft.carryUp)
 }
 
 function strap(e, G, B, L, mesh) { // bouclier sanglé : au milieu de l'avant-bras, face au dehors (loin du buste), haut vers le ciel
   const g = e.g, F = B.b.LowerArm_L, Hd = B.b.Hand_L, ch = B.b.Chest; if (!F || !Hd || !ch) return;
   if (G.sw > 0.01 && L.sock.Socket_HandL) { // en garde : l'avant-bras en travers de la poitrine, le bouclier devant soi (bas et de côté chez le novice)
     const k = GUARD[g.r], fw = vN.set(0, 0, 1).applyQuaternion(mesh.getWorldQuaternion(qB)), sc = ch.getWorldScale(vS).x;
-    ch.getWorldPosition(vP).addScaledVector(fw, k[0] * sc).addScaledVector(vA.crossVectors(fw, UP), k[1] * sc).addScaledVector(UP, k[2] * sc); ik(B, L, 'L', vP, L.sock.Socket_HandL, G.sw);
+    ch.getWorldPosition(vP).addScaledVector(fw, k[0] * sc).addScaledVector(vA.crossVectors(fw, UP), k[1] * sc).addScaledVector(UP, (k[2] - shieldDrop(e.hv)) * sc); ik(B, L, 'L', vP, L.sock.Socket_HandL, G.sw);
   }
   const pe = F.getWorldPosition(pA), pw = Hd.getWorldPosition(pF), f = fW.copy(pw).sub(pe).normalize();
   const c = pe.lerp(pw, 0.55), n = aX.copy(c).sub(ch.getWorldPosition(vA)); n.addScaledVector(f, -n.dot(f)); if (n.lengthSq() < 1e-4) n.set(1, 0, 0); n.normalize();
@@ -130,13 +133,17 @@ function strap(e, G, B, L, mesh) { // bouclier sanglé : au milieu de l'avant-br
 
 function rigLast(R, L, u, dt, mesh) {
   const G = u.grip; if (!G || u.lodNear === false) return;
-  G.t += dt; work(G, u, R, L); if (u.carryS) for (const o of u.carryS.objs) solid(o); // l'arme au dos ou à la ceinture non plus n'est jamais tramée
-  const e1 = G.R && G.R.obj && G.R.obj.parent ? G.R : null, e2 = G.L && G.L.obj && G.L.obj.parent ? G.L : null; if (!e1 && !e2) return;
-  const B = bones(L), busyL = u.reach && u.reach.hand === 'L', F = R.flow, act = F && F.act && !F.act.out;
+  G.t += dt; G.dt = dt; work(G, u, R, L); if (u.carryS) for (const o of u.carryS.objs) solid(o); // l'arme au dos ou à la ceinture non plus n'est jamais tramée
+  const e1 = G.R && G.R.obj && G.R.obj.parent ? G.R : null, e2 = G.L && G.L.obj && G.L.obj.parent ? G.L : null, B = bones(L);
+  const rw = reachStep(u, R, L, B, dt); if (!e1 && !e2) { if (rw) for (let i = 0; i < B.n; i++) B.q1[i].copy(B.on[i].quaternion); return; } // dégainer : la main va d'abord à l'objet rangé (gfx_reach.js)
+  const busyL = u.reach && u.reach.hand === 'L', F = R.flow, act = F && F.act && !F.act.out;
   G.sw += ((F && F.lc && F.lc.fight > 0.5 && !act ? 1 : 0) - G.sw) * Math.min(1, dt * 6); // en garde, sans geste en cours
-  if ((e1 && !e1.g.one) || (e2 && e2.g.strap)) L.root.updateWorldMatrix(true, true);
-  if (e1) { if (e1.g.one || busyL) oneHand(e1, G); else twoHand(e1, G, B, L, mesh); } // main gauche prise ailleurs : l'objet reste au poing droit
-  if (e2 && !busyL) { if (e2.g.strap) strap(e2, G, B, L, mesh); else oneHand(e2, G); }
+  if ((e1 && (!e1.g.one || e1.torch)) || (e2 && (e2.g.strap || e2.torch))) L.root.updateWorldMatrix(true, true);
+  if (e1) { const up = !e1.torch && !!carryUp.how(e1.g.kind); // arme longue : au repos elle se porte d'une main, droite ou sur l'épaule
+    if (e1.torch) holdTorch(e1, G, B, L, mesh, u, dt, act && F.act.D.mask.ar) || oneHand(e1, G); else if (e1.g.one || busyL || rw & 1 || (up && G.up > 0.99)) oneHand(e1, G); else twoHand(e1, G, B, L, mesh, up ? 1 - (G.up || 0) : 1);
+    if (up) carryUp(e1, G, B, mesh, L.sock.Socket_HandR, dt, !(rw & 1 || u.fight || (act && F.act.D.mask.ar && !reachStep.tail(u, !e1.g.one))), L); // u.fight, pas le poids de la garde : on part de la garde encore entière
+    reachPose(u, 'R', e1.obj, e1.g.one ? false : e1.g, dt, B, L.sock.Socket_HandR, G); } // main gauche prise ailleurs : l'objet reste au poing droit
+  if (e2 && !busyL) { if (e2.g.strap) strap(e2, G, B, L, mesh); else if (e2.g.hang) hang(e2, G, mesh, dt, u); else if (!e2.torch || !holdTorch(e2, G, B, L, mesh, u, dt, act && F.act.D.mask.al)) oneHand(e2, G); reachPose(u, 'L', e2.obj, false, dt); }
   for (let i = 0; i < B.n; i++) B.q1[i].copy(B.on[i].quaternion);
 }
 function rigFirst(R, L) {
@@ -166,17 +173,18 @@ function work(G, u, R, L) {
 function scan(s, i, mesh, u, G) {
   const S = u.carryS, c = S && S.c, drawn = !!(S && S.shown && c), L = u.rig.lods[u.rig.cur], e = (s.ext && s.ext[i]) || {};
   G.hand = e.hand || ''; G.wa = null; G.armed = drawn && !!(c.wk || c.sh);
-  const inHand = (sock) => (S && sock ? S.objs.find((o) => o.parent === sock) : null) || null;
-  let rk = 2, R = null, Lh = null;
+  const inHand = (sock) => (S && sock ? S.objs.find((o) => o.parent === sock && o.userData.grip !== 'torch') : null) || null;
+  const T = (S && S.objs.find((o) => o.userData.grip === 'torch' && o.parent)) || null, tor = !T ? '' : T.parent === L.sock.Socket_HandL ? 'L' : 'R'; let rk = 2, R = null, Lh = null; const hv = c && c.wk ? heftGrip(s, i, c.wk, u) : null; if (!T) u.lampAt = null;
   if (drawn && c.wk) {
     const arm = ask('armOf', c.wk) || { fam: c.w === 'bow' ? 'bow' : c.w === 'crossbow' ? 'xbow' : 'blade', base: c.w, two: c.two }, shIn = !!c.sh && !(c.two || c.w === 'bow');
-    const k = kindOf(arm, shIn); rk = rankOf(s, i, rankFam(k, c.wk));
-    const sock = k === 'bow' ? L.sock.Socket_HandL : L.sock.Socket_HandR, ent = { obj: inHand(sock), g: gripOf(k, rk) };
+    const k0 = kindOf(arm, shIn || tor === 'L'), k = hv.two && !shIn && !tor ? kindOf.both(k0) : k0; rk = rankOf(s, i, rankFam(k, c.wk));
+    const sock = k === 'bow' ? L.sock.Socket_HandL : L.sock.Socket_HandR, ent = { obj: inHand(sock), g: gripOf(k, rk), hv, key: c.wk };
     if (k === 'bow') Lh = ent; else R = ent;
-    if (shIn) { const sk = shieldKind(c.sh); Lh = { obj: inHand(L.sock.Socket_HandL), g: gripOf(sk, rankOf(s, i, 'shield')) }; }
-  } else if (drawn && c.sh) Lh = { obj: inHand(L.sock.Socket_HandL), g: gripOf(shieldKind(c.sh), rk = rankOf(s, i, 'shield')) };
-  else if (u.look && /^(staff|stick)$/.test(u.look.tool || '')) { const tm = bones(L).tm; if (tm && tm.visible && tm.children[0]) R = { obj: tm.children[0], g: gripOf('walk', 2) }; }
-  solid(R && R.obj); solid(Lh && Lh.obj); G.rank = rk; if (!G.wk) { G.R = R; G.L = Lh; } else G.L = Lh;
+    if (shIn) { const sk = shieldKind(c.sh); Lh = { obj: inHand(L.sock.Socket_HandL), g: gripOf(sk, rankOf(s, i, 'shield')), hv: heftGrip(s, i, c.sh, u) }; }
+  } else if (drawn && c.sh) Lh = { obj: inHand(L.sock.Socket_HandL), g: gripOf(shieldKind(c.sh), rk = rankOf(s, i, 'shield')), hv: heftGrip(s, i, c.sh, u) };
+  else if (u.look && /^(staff|stick|lantern)$/.test(u.look.tool || '')) { const tm = bones(L).tm, e = tm && tm.visible && tm.children[0] ? { obj: tm.children[0], g: gripOf(u.look.tool === 'lantern' ? 'lantern' : 'walk', 2) } : null; if (e && e.g.hang) Lh = e; else R = e; }
+  if (T) { const e = { obj: T, g: gripOf('torch', 2), torch: tor }; if (tor === 'L') Lh = e; else R = e; } // torche allumée : tenue haute (gfx_grip_heft)
+  solid(R && R.obj); solid(Lh && Lh.obj); G.rank = rk; u.hvRate = hv ? hv.rate : 1; if (!G.wk) { G.R = R; G.L = Lh; } else G.L = Lh; // u.hvRate : vitesse des coups et du dégainer selon le poids pour ce bras (gfx_grip_heft.heftRate)
   if (G.wk && G.R) G.R.g = gripOf(G.wk, rankOf(s, i, rankFam(G.wk)));
   const np = u.parts ? u.parts.length : 0; if (G.np !== np) { G.np = np; drawPasses.solid(mesh); }
 }

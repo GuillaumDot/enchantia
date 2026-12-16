@@ -2,15 +2,19 @@
 // le coup est critique ou final, bleuté s'il est paré) dont la taille dit la force ; un anneau de choc pour un coup qui renverse, un
 // coup final ou un coup mortel ; une gerbe qui part dans le sens du coup. Pour le héros : la marque en croix à l'écran quand il touche
 // (rouge quand il tue), le bord de l'écran qui rougit quand il encaisse, et un ralenti bref sur le coup final ou mortel.
+// La matière qui frappe se voit (événement « blow » : mat, kind, ar) : le bois claque mat et sec, plus petit, avec ses éclats ; le fer
+// qui écrase ouvre un anneau plus large ; fer contre maille ou plate : étincelles. Rien de translucide qui traîne : des éclats brefs.
 // Enchaînements (combo.js, événement « combo ») : « ×3 », « Coup final », le membre (« Coup de pied ») au-dessus de l'attaquant.
 // Appelé par fx_router.landHit (au contact : fight_fx.fightLate) ; stepHitMarks par anim_sim.stepSimAnim ; feedHitMarks par fx_router.
 import * as THREE from '../vendor/three.module.min.js';
 import { spawnFloatingText } from './vfx_text.js';
 import { spawnParticles } from './vfx3d.js';
 import { LIMB_FR } from './combo.js';
+import { MATTER } from './arm_parts.js';
+import { spawnSparks } from './vfx_weather.js';
 
 export const HITMARK = { on: 1, n: 10, life: 0.2, ring: 0.34, slow: 0.32, dom: 0.42, vig: 0.45 };
-const COL = { hit: 0xfff0d8, crit: 0xffa040, fin: 0xff7a2a, kill: 0xff4a30, block: 0x9ac8ff };
+const COL = { hit: 0xfff0d8, crit: 0xffa040, fin: 0xff7a2a, kill: 0xff4a30, block: 0x9ac8ff, wood: 0xd8c49a };
 const M = { sp: null, cur: 0, app: null, dom: [], dc: 0, vig: null, vt: 0, vk: 0 };
 const _v = new THREE.Vector3();
 
@@ -50,12 +54,15 @@ function vignette(ctx, k) {
   M.vk = M.vt > 0 ? Math.max(M.vk, Math.min(1, k)) : Math.min(1, k); M.vt = HITMARK.vig;
 }
 
-// Le coup porte (fx_router.landHit) : x, y, z = point d'impact ; how = 'hit' | 'crit' | 'fin' | 'kill' | 'block'.
-export function markHit(app, e, m, a, x, y, z, how) {
+// Le coup porte (fx_router.landHit) : x, y, z = point d'impact ; how = 'hit' | 'crit' | 'fin' | 'kill' | 'block' ; b : son événement « blow ».
+export function markHit(app, e, m, a, x, y, z, how, b) {
   const ctx = app.ctx, s = app.state; M.app = app; if (!HITMARK.on || !ensure(ctx)) return;
-  const k = Math.min(1, (e.dmg | 0) / 40), col = COL[how] || COL.hit, heavy = (how !== 'hit' && how !== 'block') || !!(m && (m.userData.hitK | 0) >= 1);
-  flash(false, x, y, z, col, 0.55 + k * 0.9 + (how === 'fin' || how === 'kill' ? 0.4 : 0), HITMARK.life + k * 0.08);
-  if (heavy) flash(true, x, y, z, col, 1.2 + k, HITMARK.ring);
+  const k = Math.min(1, (e.dmg | 0) / 40), mt = b && MATTER[b.mat], wood = !!(mt && mt.dust), crush = !!(mt && mt.metal && b.kind === 'blunt'), mk = wood ? 0.72 : crush ? 1.25 : 1;
+  const col = wood && how === 'hit' ? COL.wood : COL[how] || COL.hit, heavy = (how !== 'hit' && how !== 'block') || !!(m && (m.userData.hitK | 0) >= 1) || (crush && b.f >= 1.2);
+  flash(false, x, y, z, col, (0.55 + k * 0.9 + (how === 'fin' || how === 'kill' ? 0.4 : 0)) * mk, HITMARK.life + k * 0.08);
+  if (heavy) flash(true, x, y, z, col, (1.2 + k) * mk, HITMARK.ring);
+  if (wood && how !== 'block') spawnParticles(ctx.vfx, 'dust', x, y, z, 4, 0.3, 0.7); // éclats de bois
+  if (mt && mt.spark && b.ar && how !== 'block') spawnSparks(ctx, x, y, z); // le fer mord la maille ou la plate
   if (a && how !== 'block') { const dx = m.position.x - a.position.x, dz = m.position.z - a.position.z, l = Math.hypot(dx, dz) || 1; spawnParticles(ctx.vfx, 'impact', x, y, z, heavy ? 9 : 4, 0.35, 0.9, { dir: [(dx / l) * 2.4, (dz / l) * 2.4] }); } // la gerbe suit le coup
   const me = s.playerIdx;
   if (e.a === me) domMark(ctx, x, y, z, how === 'kill' ? 0xff3a2a : how === 'block' ? 0x9ac8ff : how === 'hit' ? 0xffffff : 0xffa040, heavy ? 1.35 : 1);

@@ -4,10 +4,12 @@
 //   node tools/pw/grip.mjs planche.png                                cases par défaut (épée, lance, bouclier, arc, bêche, pelle…)
 //   node tools/pw/grip.mjs planche.png --rank 0 --dpr 2 --side        rang de maîtrise (0 novice … 4 génie), vue de profil (--yaw a : tourné de a rad)
 //   node tools/pw/grip.mjs planche.png --cells cells.json             [{ "t": "titre", "w": "spear_iron", "sh": "shield_wood", "clip": "guard_pole", "at": 0.5, "tool": "spade" }, …]
+//   cellule : « idle »: n images de repos avant le geste ; « rest »: n images après une garde (retour au port de repos)
 //   node tools/pw/grip.mjs planche.png --axes --dist 3 --info        (--info : positions monde des mains et des objets)                                       repères des mains (X rouge, Y vert, Z bleu)
 //   node tools/pw/grip.mjs avant.png --root /tmp/mainwt               même planche sur un autre arbre (avant/après)
 // « at » : instant du clip (0-1) ; « tool » : outil de travail forcé (sinon celui que gfx_grip tire du clip) ; « look » : champs du look ;
-// « rank » : rang de la case ; « yaw » : angle de la case ; « id » : même personne d'une planche à l'autre (tenue, cadence du geste).
+// « rank » : rang de la case ; « yaw » : angle de la case ; « id » : même personne d'une planche à l'autre (tenue, cadence du geste) ;
+// « min » : nombre d'images au moins (12 ; 1 pour l'instant exact d'un geste court) ; « lit » : torche allumée en main ; « heft » : poids imposé { tau, droop, two } (gfx_grip_heft) ; look { tool: 'lantern' } : lanterne pendue.
 import fs from 'fs';
 import { launch, serve, shot } from './lib.mjs';
 
@@ -45,12 +47,13 @@ const r = await g.page.evaluate(async ([cells, RANK, COLS, cw, ch, SIDE, AXES, B
     const mesh = GH.buildHumanModel(L), u = mesh.userData; u.look = L; u.entityId = o.id ?? 11 + k; u.lodNear = true; u.age = 3;
     const ok = await HA.upgradeHuman(mesh); if (!ok) { errs.push('pas de modèle : ' + o.t); continue; }
     const A = o.w ? CA.armInfo(o.w) : null, S = o.sh ? CA.shieldInfo(o.sh) : null;
-    const c = { kid: 0, wk: A ? o.w : '', w: A ? A.base : '', at: A ? A.at : '', two: A ? A.two : false, sheath: A ? A.sheath : 0, len: A ? A.len : 0, sh: S ? o.sh : '', shAt: S ? S.at : '', lit: 0, bag: 0, roll: 0, quiv: 0, belt: [], long: [], top: '', kg: 0 };
-    if (A || S) await GC.stepCarryGfx.show(mesh, c, 1);
-    u.gripRank = o.rank ?? RANK; if (o.tool) u.gripTool = o.tool;
-    const R = u.rig, clip = o.clip || 'fight_idle'; if (/^(guard_|fight_idle)/.test(clip)) { u.fight = 1; u.guard = clip === 'fight_idle' ? null : clip; } else R.play(mesh, clip);
+    const c = { kid: 0, wk: A ? o.w : '', w: A ? A.base : '', at: A ? A.at : '', two: A ? A.two : false, sheath: A ? A.sheath : 0, len: A ? A.len : 0, sh: S ? o.sh : '', shAt: S ? S.at : '', lit: o.lit ? 1 : 0, bag: 0, roll: 0, quiv: 0, belt: [], long: [], top: '', kg: 0 };
+    if (A || S || o.lit) await GC.stepCarryGfx.show(mesh, c, o.drawn ?? 1);
+    u.gripRank = o.rank ?? RANK; if (o.heft) u.gripHeft = { tau: 0, droop: 0, two: 0, rate: 1, h: 0, ...o.heft }; if (o.tool) u.gripTool = o.tool;
+    const R = u.rig, clip = o.clip || 'fight_idle'; for (let f = 0; f < (o.idle || 0); f++) { R.update(1 / 30, mesh); if (GG.stepGrip.one) GG.stepGrip.one(mesh, 1 / 30); } // « idle » : images de repos avant le geste (port de repos installé)
+    if (/^(guard_|fight_idle)/.test(clip)) { u.fight = 1; u.guard = clip === 'fight_idle' ? null : clip; } else R.play(mesh, clip);
     const info0 = AL.libInfo(clip), d = info0 ? info0.d : 1, loop = info0 ? info0.loop : 1, dt = 1 / 30; // « at » : part du clip ; un tour d'abord pour les boucles (fondu fini)
-    const n = Math.max(12, Math.round(((loop ? d : 0) + (o.at ?? 0.5) * d) / dt)); for (let f = 0; f < n; f++) { R.update(dt, mesh); if (GG.stepGrip.one) GG.stepGrip.one(mesh, dt); }
+    const n = Math.max(o.min ?? 12, Math.round(((loop ? d : 0) + (o.at ?? 0.5) * d) / dt)); for (let f = 0; f < n + (o.rest || 0); f++) { if (f === n) { u.fight = 0; u.guard = null; } R.update(dt, mesh); if (GG.stepGrip.one) GG.stepGrip.one(mesh, dt); } // « rest » : images après la garde, armes baissées
     mesh.rotation.y = SIDE ? Math.PI / 2 : BACK ? Math.PI + 0.4 : o.yaw ?? YAW; mesh.updateMatrixWorld(true);
     if (AXES) for (const nm of ['Socket_HandR', 'Socket_HandL']) { const so = R.lods[R.cur].sock[nm]; if (so) { const ax = new THREE.AxesHelper(0.25); ax.material.depthTest = false; ax.renderOrder = 9; so.add(ax); } }
     const cam = new THREE.PerspectiveCamera(30, cw / (ch - 30), 0.1, 50); cam.position.set(0, 1.25, DIST); cam.lookAt(0, 1.0, 0);
@@ -58,7 +61,9 @@ const r = await g.page.evaluate(async ([cells, RANK, COLS, cw, ch, SIDE, AXES, B
     rd.setViewport(x, Hh - y - ch + 30, cw, ch - 30); rd.setScissor(x, Hh - y - ch + 30, cw, ch - 30); rd.render(scene, cam); scene.remove(mesh);
     labels.push({ x, y: y + ch - 26, t: o.t + (u.gripKind ? ' · ' + u.gripKind : '') });
     if (INFO) { const P = (v) => v.toArray().map((a) => +a.toFixed(2)), Rl = R.lods[R.cur], row = { t: o.t };
-      for (const nm of ['Socket_HandR', 'Socket_HandL']) { const so = Rl.sock[nm]; if (!so) continue; row[nm.slice(-5)] = P(so.getWorldPosition(new THREE.Vector3())); for (const it of so.children) if (it.isObject3D && !it.isAxesHelper) row[nm.slice(-5) + ':' + (it.name || '?')] = [P(it.getWorldPosition(new THREE.Vector3())), P(it.localToWorld(new THREE.Vector3(0, 0.5, 0)))]; }
+      for (const nm of ['Socket_HandR', 'Socket_HandL']) { const so = Rl.sock[nm]; if (!so) continue; row[nm.slice(-5)] = P(so.getWorldPosition(new THREE.Vector3())); for (const it of so.children) if (it.isObject3D && !it.isAxesHelper) row[nm.slice(-5) + ':' + (it.name || '?')] = [P(it.getWorldPosition(new THREE.Vector3())), P(it.localToWorld(new THREE.Vector3(0, 0.5, 0))), P(mesh.worldToLocal(it.getWorldPosition(new THREE.Vector3()))), P(mesh.worldToLocal(it.localToWorld(new THREE.Vector3(0, 1, 0))).sub(mesh.worldToLocal(it.getWorldPosition(new THREE.Vector3()))).normalize())]; }
+      if (u.reachS) row.reach = [+u.reachS.R.w.toFixed(2), +u.reachS.L.w.toFixed(2)]; row.kind = u.gripKind || ''; if (u.grip && u.grip.up) row.up = +u.grip.up.toFixed(2); if (u.reachS) row.x = +Math.min(99, u.reachS.R.x).toFixed(2);
+      row.arm = ['Chest', 'UpperArm_R', 'LowerArm_R', 'Hand_R'].map((nm) => { const bo = Rl.root.getObjectByName(nm); return bo ? P(mesh.worldToLocal(bo.getWorldPosition(new THREE.Vector3()))) : null; }); // buste, épaule, coude, poignet (repère du corps)
       info.push(row); }
   }
   for (const l of labels) { const d = document.createElement('div'); d.textContent = l.t; d.style.cssText = `position:absolute;left:${l.x}px;top:${l.y}px;width:${cw}px;text-align:center;font:12px sans-serif;color:#e8dcc0`; document.body.appendChild(d); }
