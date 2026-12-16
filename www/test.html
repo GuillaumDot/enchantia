@@ -312,6 +312,13 @@ CORE.push('uprising'); ALL.push('uprising');
 Object.assign(EXPORTS, {
   uprising: 'RISING pretenderOf ralliedTowns stepUprisingDay' });
 // <<< révolte
+// >>> nature : listes ajoutées à part, pour ne pas heurter les lignes partagées (tools/addmod.mjs)
+CORE.push('wild', 'tool_hand'); ALL.push('wild', 'tool_hand', 'gfx_flora_wild');
+Object.assign(EXPORTS, {
+  wild: 'WILD WILD_FR placeOf wildStatic wildCell wildAt installWild stepWildDay',
+  tool_hand: 'TOOLS toolInHand toolOwned gripTool stowTool',
+  gfx_flora_wild: 'GRASS_H saplingOf wildFlora roadWeeds naturalFlora waterFlora' });
+// <<< nature
 const assert = (c, m) => { if (!c) throw new Error(m || 'assertion'); };
 async function test(name, fn) { try { await fn(); results.push([true, name]); } catch (e) { results.push([false, name, e && (e.stack || e.message) || String(e)]); } }
 const src = (m) => (globalThis.__readSrc ? globalThis.__readSrc(m) : fetch(SRC + m + '.js').then((r) => r.text()));
@@ -3708,7 +3715,7 @@ await test('Rouliers : usure, roue cassée traînée ou taillée à la hache, ch
   const cu = getNpc(s, hero).copper; let r, n = 0; do r = CJ.pushCart(s, c3); while (!r.freed && ++n < 40 && r.ok);
   assert(r.freed && !(c3.tip > 0) && c3.g[1] === (pile ? 8 : 5) && c3.g[6] === 6 - (pile ? 0 : 3) && getNpc(s, hero).copper >= cu && !(pile && M.ground.pileAt(s, pile.x, pile.y)), 'redressée : on recharge ce qui reste dans le fossé');
   // seule, elle se redresse au cheval et à la corde ; une vieille caisse peut s'y briser
-  at(c4, wood[0], wood[1] + 6); c4.g = { 0: 8 }; c4.wr = 10; delete c4.wh; W.tipCart(s, c4); assert(c4.tip > 0, 'couchée'); for (let m = 0; m < 200 && c4.tip > 0; m++) run(1, 600 + m); assert(!(c4.tip > 0) && c4.g[0] >= 4 && s.events.some((e) => e.t === 'cart_right' && e.id === c4.id && e.by === 'self'), 'redressée au cheval');
+  at(c4, wood[0], wood[1] + 6); c4.g = { 0: 8 }; c4.wr = 10; delete c4.wh; W.tipCart(s, c4); assert(c4.tip > 0, 'couchée'); for (let m = 0; m < 200 && c4.tip > 0; m++) run(1, 600 + m); assert(!(c4.tip > 0) && c4.g[0] >= 4 && s.events.some((e) => e.t === 'cart_right' && e.id === c4.id && (e.by === 'self' || e.by === 'cart')), 'redressée au cheval (le sien, ou celui d\'un attelage qui passe : selon la route tirée)');
   let res = 0; for (let m = 0; m < 60 && res !== 3; m++) { s.minute = 600 + m; c5.wr = 90; c5.g = { 1: 4 }; delete c5.tip; delete c5.wh; res = W.tipCart(s, c5); if (res === 2) W.rightCart(s, c5, 'self'); }
   assert(res === 3 && !(s.ext[c5.h] && s.ext[c5.h].cart > 0), 'vieille caisse : brisée en versant'); run(1, 700); assert(c5.st === 2, 'épave');
   // au bourg, le charron : roue neuve (planches du bourg), usure reprise, la bourse paie ; une hache pour qui n'en a pas
@@ -4055,6 +4062,59 @@ await test('Nuit et voleurs : vraie nuit (lune, torches, lanternes), témoins da
   }
 });
 // <<< tests nuit et voleurs
+// >>> tests nature
+await test('Reconquête : entretenu près des hommes, puis pousses, herbes, ronces, fourré, naturel ; un lieu qui se vide retourne à la friche', async () => {
+  const Wd = M.wild, G = M.grid, T = M.settlement.SETTLEMENTS, g = G.createChunkCache(7, 36), br = T.find((t) => t.key === 'brumeval');
+  assert(Wd.wildStatic(br.x, br.y) === 0 && Wd.WILD_FR.length === 6 && Wd.WILD.WILD === 5, 'coeur du bourg entretenu');
+  const seen = new Set(); let back = 0, last = 0;
+  for (let d = 0; d < 80; d++) { const st = Wd.wildStatic(br.x + br.r + d, br.y + 3); seen.add(st); if (st < last - 1) back++; last = st; }
+  assert([0, 1, 2, 3, 4, 5].every((k) => seen.has(k)) && back === 0 && last === 5, 'du bourg au pays sauvage, stade par stade : ' + [...seen]);
+  const vg = M.settle_sites.SITES.find((x) => x.kind === 'ruin'); assert(Wd.wildStatic(vg.x, vg.y) === 4 || !M.settlement.townCell(vg.x, vg.y), 'une ruine est envahie');
+  let bad = 0, n = 0;
+  for (let y = br.y - 60; y < br.y + 60; y++) for (let x = br.x - 60; x < br.x + 60; x++) {
+    const v = G.getCell(g, x, y); if ((v & 15) === 4) continue; n++;
+    const st = (v >> 17) & 7; if (st !== Wd.wildStatic(x, y)) bad++;
+    if (st <= 2 && !M.settlement.townCell(x, y) && ((v >> 10) & 3) === 2 && (v >> 20) & 1) bad++; // pas d'arbre adulte là où l'on entretient
+  }
+  assert(n > 9000 && bad === 0, 'stade écrit dans la grille, pas d\'arbre au bord des routes : ' + bad);
+  // un hameau qui se vide : un stade tous les WILD.DAYS jours jusqu'au naturel, puis défriché vite quand on y revient
+  const s = createWorldState(7); M.collide.installCollide(s, G.getCell); M.town_life.populateTowns(s); Wd.installWild(s);
+  const ce = T.find((t) => t.key === 'cendres'), mine = []; for (let i = 0; i < s.npcCount; i++) if (s.ext[i] && s.ext[i].town === ce.id && s.ext[i].site === undefined) mine.push(i);
+  assert(mine.length >= 3 && Wd.wildAt(s, ce.x, ce.y) === 0, 'hameau habité, tenu');
+  const flip = (on) => { for (const i of mine) { const b = i * 64, f = s.dv.getUint32(b + 32, true); s.dv.setUint32(b + 32, on ? f | FL.ALIVE : f & ~FL.ALIVE, true); } };
+  flip(false); const lv = []; for (let d = 1; d <= 24; d++) { s.day = d; Wd.stepWildDay(s); lv.push(Wd.stepWildDay.of(s, ce.id)); }
+  assert(lv[Wd.WILD.DAYS - 1] === 1 && lv[23] === 5 && lv.every((v, i) => !i || v >= lv[i - 1]), 'friche par stades : ' + lv.join(' '));
+  assert(Wd.wildAt(s, ce.x, ce.y) >= 4 && s.grid.wild && JSON.parse(JSON.stringify(s.w.wl)).l.length === s.w.wl.p.length, 'les rues envahies, état sauvegardable');
+  flip(true); for (let d = 25; d <= 27; d++) { s.day = d; Wd.stepWildDay(s); } assert(Wd.stepWildDay.of(s, ce.id) <= 2, 'revenus, les habitants défrichent vite');
+});
+await test('Outil en main : couper, faucher, casser, dépecer seulement l\'outil dans les mains (héros et PNJ) ; l\'herbe haute se fauche', async () => {
+  const E = await import(SRC + 'interact_env.js'), H = M.tool_hand, Wd = M.wild;
+  const s = createWorldState(7); s.minute = 720; s.tick = 400; s.blocked = () => false; M.collide.installCollide(s, M.grid.getCell); Wd.installWild(s);
+  const find = (f) => { for (let y = -150; y < 150; y++) for (let x = -150; x < 150; x++) if (f(x, y)) return [x, y]; return null; };
+  const p = spawn(s, { gridX: 0, gridY: 0, bitFlags: FL.PLAYER, level: 5 }); s.playerIdx = p;
+  const w = spawn(s, { gridX: 0, gridY: 0, faction: 1, bitFlags: FL.CIVIL, level: 2 }); s.ext[w] = { perks: [], traits: [], inv: { hatchet: 1 }, gear: { weapon: 'sword_iron', armor: null }, spells: {}, points: 0 };
+  assert(H.toolInHand(s, w, 'chop') === null && H.toolOwned(s, w, 'chop') === 'hatchet' && H.toolInHand(s, w, 'drink') === '', 'au sac, pas en main');
+  const [tx, ty] = find((x, y) => E.useEnv.kindAt(s, x, y) === 'tree'), tr = { kind: 'env', sub: 'tree', x: tx, y: ty, menu: [{ k: 'chop' }] };
+  s.events.length = 0; const r = E.useEnv(s, w, tr);
+  assert(r.ok && s.ext[w].hand === 'hatchet' && s.ext[w].gear.weapon === 'sword_iron' && s.events.some((e) => e.t === 'equip' && e.slot === 'hand' && e.idx === w && e.key === 'hatchet') && /en main/.test(r.text), 'le PNJ sort la hache du sac, puis abat : ' + r.text);
+  assert(H.toolInHand(s, w, 'chop') === 'hatchet', 'hache tenue');
+  s.ext[w].inv.hatchet = 0; assert(H.toolInHand(s, w, 'chop') === null && !s.ext[w].hand, 'hache vendue : mains vides');
+  const [t2x, t2y] = find((x, y) => E.useEnv.kindAt(s, x, y) === 'tree' && (x !== tx || y !== ty)), r2 = E.useEnv(s, w, { kind: 'env', sub: 'tree', x: t2x, y: t2y, menu: [{ k: 'chop' }] });
+  assert(!r2.ok && /hache/.test(r2.text) && E.useEnv.kindAt(s, t2x, t2y) === 'tree', 'sans hache, l\'arbre reste debout');
+  s.ext[w].gear.weapon = 'axe_iron'; assert(H.toolInHand(s, w, 'chop') === 'axe_iron' && E.useEnv(s, w, { kind: 'env', sub: 'tree', x: t2x, y: t2y, menu: [{ k: 'chop' }] }).ok, 'une hache d\'arme tenue sert aussi');
+  // faucher : stade ≥ 2, au foin ; la case redevient pré entretenu (bits 17-19), puis repousse
+  const [gx, gy] = find((x, y) => E.useEnv.tallAt(s, x, y) && Wd.wildCell(s.grid, x, y, M.grid.getCell(s.grid, x, y)) < 5 && Wd.wildCell(s.grid, x, y, M.grid.getCell(s.grid, x, y)) >= 2);
+  const v0 = M.grid.getCell(s.grid, gx, gy), st0 = (v0 >> 17) & 7; setNpc(s, p, { gridX: gx, gridY: gy });
+  const e0 = E.findEnvAction(s, getNpc(s, p)); assert(!e0 || e0.sub !== 'grass', 'sans serpe, l\'herbe n\'est pas une action');
+  s.ext[p] = s.ext[p] || { perks: [], traits: [], inv: {}, gear: { weapon: 'fists', armor: null }, spells: {}, points: 0 }; s.ext[p].inv.sickle = 1;
+  const fa = E.findEnvAction(s, getNpc(s, p)); assert(fa && fa.menu.some((o) => o.k === 'mow' || o.k === 'gather'), 'serpe au sac : Faucher proposé');
+  const mo = E.useEnv(s, p, { kind: 'env', sub: 'grass', x: gx, y: gy, menu: [{ k: 'mow' }] });
+  assert(mo.ok && s.ext[p].inv.hay >= 1 && s.ext[p].hand === 'sickle' && ((M.grid.getCell(s.grid, gx, gy) >> 17) & 7) === 0 && s.cut[gx + ',' + gy][0] === 'grass', 'fauché : foin, pré ras, ' + mo.text);
+  assert(!E.useEnv(s, p, { kind: 'env', sub: 'grass', x: gx, y: gy, menu: [{ k: 'mow' }] }).ok || s.grid.wild, 'plus rien à faucher');
+  s.day += 4; E.useEnv.regrow(s); assert(((M.grid.getCell(s.grid, gx, gy) >> 17) & 7) === st0 && !s.cut[gx + ',' + gy] && ((M.grid.getCell(s.grid, gx, gy) >> 10) & 3) === ((v0 >> 10) & 3), 'l\'herbe repousse au même stade');
+  const k = M.mind_will.capOf(s, w); assert(k.tools.chop && !k.tools.mine, 'capacités : la hache d\'arme compte, pas de pioche');
+});
+// <<< tests nature
 const ok = results.filter((r) => r[0]).length;
 const lines = results.map((r) => (r[0] ? '✅ ' : '❌ ') + r[1] + (r[2] ? '\n   ' + r[2] : ''));
 globalThis.__RESULTS__ = { ok, total: results.length, lines };

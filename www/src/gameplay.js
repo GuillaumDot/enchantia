@@ -97,7 +97,7 @@ export function interact(s, hud, it) {
   if (it.kind === 'world') return useWorld(s, s.playerIdx, it, it.opt).text; // seau, épave, attelage, traces, maison vide
   if (it.kind === 'beast' && it.opt === 'attack') return interact(s, hud, { kind: 'attack', idx: it.idx });
   if (it.kind === 'beast') return useBeast(s, s.playerIdx, it, it.opt).text;
-  if (it.kind === 'butcher' && useEnv.toolFor(s, s.playerIdx, 'skin') === null) return 'Il te faut un couteau pour dépecer.';
+  if (it.kind === 'butcher' && !useEnv.grip(s, s.playerIdx, 'skin')) return 'Il te faut un couteau en main pour dépecer.'; // pris au sac s'il y est (tool_hand.js)
   if (it.kind === 'butcher') { const r = butcherCarcass(s, s.playerIdx, it.idx); if (r.ok) butcherYield(s, s.playerIdx, it.idx, r.loot); return r.ok ? 'Butin : ' + lootText(r.loot) : 'Rien à prélever.'; }
   const h = hash2D(it.idx, s.day, s.seed), rum = (h & 1) ? safeRumor(s) : null;
   return '« ' + (rum || LINES[(h >>> 1) % LINES.length]) + ' »';

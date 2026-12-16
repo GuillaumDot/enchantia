@@ -79,7 +79,7 @@ function treeAt(s, x, y, town) {
   const h1 = hc(x, y, 11), h2 = hc(x, y, 12), h3 = hc(x, y, 13);
   if (town) { const o = mk('tree', 3.4 * (0.85 + h2 * 0.4), 0.8, 1, 90 * (0.85 + h2 * 0.4), false); o.top = Math.round(o.h * CLIMB.perch * 10) / 10; return o; } // fruitier de verger
   const b = sampleBiome(s.grid.seed, x, y, B), ft = featAt(s.grid.seed, x, y), grove = !!ft && ft.k === FEAT.GROVE, burnt = !!ft && ft.k === FEAT.BURN;
-  const sp = burnt ? 2 : grove ? 1 : treeSpecies(b, h1), k = (0.85 + h2 * 0.6) * (grove ? 1.55 : 1), T = TREE[sp];
+  const sp = burnt ? 2 : grove ? 1 : treeSpecies(b, h1), k = (0.85 + h2 * 0.6) * (grove ? 1.55 : treeSpecies.scale(b)), T = TREE[sp]; // même taille que gfx_flora
   const o = mk(sp === 2 ? 'dead' : 'tree', T[0] * k * (0.9 + h3 * 0.45), T[2], 1, T[1] * k * k, false);
   o.top = Math.round(o.h * CLIMB.perch * 10) / 10; // on s'installe à la fourche, pas à la cime
   if (s.up && s.up.snap[K(x, y)]) { o.top = Math.min(o.top, s.up.snap[K(x, y)]); o.cap = Math.round(o.cap * 0.6); } // branche déjà cassée : on monte moins haut

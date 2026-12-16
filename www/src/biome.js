@@ -103,6 +103,7 @@ export function sampleBiome(seed, x, y, out = {}) {
   f = cl(f) * (1 - c) * (1 - sm(0.45, 0.9, s) * 0.8) * (1 - sm(0.55, 0.95, g.bank) * 0.7); // pentes raides et berges : moins d'arbres
   out.e = e; out.m = m; out.t = t; out.s = s; out.w = w; out.rv = g.rv; out.z = Math.round(zf); out.sea = zr > COAST - 0.05 ? 1 : 0; out.c = c; out.f = f; out.b = b;
   out.r = vnoise(x, y, 5, seed ^ 0x2468) * 0.6 + vnoise(x, y, 2.5, seed ^ 0x1357) * 0.4;
+  out.st = cl((vnoise(x, y, 7, seed ^ 0x57a) - 0.5) * 1.6 + 0.5); // peuplement : les arbres d'un même bosquet se ressemblent (espèce, teinte)
   return out;
 }
 
@@ -128,6 +129,7 @@ export function treeChance(s) {
 // Espèce d'arbre (rendu) : 0 sapin, 1 arbre tordu (feuillu), 2 arbre mort. Tirage déterministe `h` ∈ [0,1). Le froid favorise le sapin.
 export function treeSpecies(s, h) {
   const cold = (s.t ?? 0.5) < 0.38;
+  if (s.st !== undefined) h = h < 0.72 ? s.st * 0.92 : (h - 0.72) / 0.28; // 7 arbres sur 10 suivent leur peuplement, les autres s'y mêlent (bois mort épars, jamais tout un bosquet sauf au marais)
   if (s.z >= 5 && h < 0.82) return 2; // Frontière Maudite : bois morts
   switch (s.b) {
     case BIOME.DEEPWOOD: return cold ? (h < 0.7 ? 0 : 1) : h < 0.6 ? 1 : h < 0.96 ? 0 : 2;
@@ -141,3 +143,10 @@ export function treeSpecies(s, h) {
     default: return h < 0.9 ? 0 : h < 0.97 ? 1 : 2;
   }
 }
+
+// Taille d'un arbre selon son milieu (rendu et grimpe) : futaie ancienne au coeur des massifs, arbres rabougris et couchés par le
+// vent en approchant de la limite des arbres, plus courts au bord de l'eau et dans les tourbières.
+treeSpecies.scale = function treeScale(s) {
+  const core = 0.9 + sm(0.45, 0.85, s.f) * 0.3, line = 1 - sm(0.66, 0.84, s.e) * 0.45;
+  return core * line * (s.b === BIOME.BOG || s.b === BIOME.SHORE ? 0.85 : 1);
+};

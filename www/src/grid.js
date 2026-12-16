@@ -1,6 +1,6 @@
 // www/src/grid.js — GridCell4B 32 bits, Chunk LRU 16/36, Seed-Delta, éléments, clairance.
 // Bits : 0-3 Surface | 4-6 Element | 7-9 MoistSnow | 10-11 Cover | 12-13 Height | 14-16 Light
-//        17-19 NoiseSmell (eau : 1 = gèle l'hiver) | 20-23 Flags (20 Occ, 21 Interact, 22 Route, 23 Interior) | 24-31 Duration/StructIdx
+//        17-19 eau : 1 = gèle l'hiver ; hors eau : stade de reconquête 0-5 (wild.js) | 20-23 Flags (20 Occ, 21 Interact, 22 Route, 23 Interior) | 24-31 Duration/StructIdx
 import { hash2D } from './state.js';
 import { sampleBiome, treeChance, BIOME } from './biome.js';
 import { townCell, TC } from './settlement.js';
@@ -8,6 +8,7 @@ import { paved } from './settle_grid.js';
 import { townSolid } from './town_solid.js';
 import { featAt, featCode, FC } from './biome_feat.js';
 import { townWet } from './settle_feat.js';
+import { wildStatic } from './wild.js';
 
 const CS = 32;
 const SURF = { GRASS: 0, DIRT: 1, ROAD: 2, ROCK: 3, WATER: 4, FARM: 5, ORE: 6, SNOW: 7, INTERIOR: 8, PAVE: 9 }; // PAVE : dalles des places et avenues (settle_grid.pave)
@@ -18,6 +19,7 @@ function pack(surf, el, moist, cover, h, light, noise, flags, dur) {
 }
 
 const S = {}; // échantillon biome réutilisé (zéro allocation)
+const TK = [0, 0, 0, 0.22, 0.6, 1], BR = [0, 0.02, 0.05, 0.14, 0.3, 0]; // par stade de reconquête : part des arbres du biome, ronces et fourrés en plus
 // Biomes naturels (biome.js) + villes/routes (settlement.js) : lacs, rivières (ponts sur les routes), relief en terrasses,
 // éboulis sur les pentes raides, forêts, marais, tourbières, névés, grèves, landes. Bourgs et clairières aplanis.
 // Curiosités (biome_feat.js) : étangs, cercles de pierres, chaos rocheux, bosquets, bois brûlés, ruines, tanières.
@@ -27,7 +29,7 @@ function genCell(seed, x, y) {
   const ef = e - b.c * Math.max(0, e - 0.46) * 0.9; // les lieux habités sont aplanis
   let surf = SURF.GRASS, cover = 0, h = ef < 0.5 ? 0 : ef < 0.61 ? 1 : ef < 0.72 ? 2 : 3, flags = 0;
   const tw = tc ? townWet(x, y) : 0; // mare, bief du moulin, bassin du port (settle_feat.js) : 1 eau, 2 verger
-  const ft = tc ? null : featAt(seed, x, y), fc = ft ? featCode(ft, x, y, featAt.d) : 0;
+  const ft = tc ? null : featAt(seed, x, y), fc = ft ? featCode(ft, x, y, featAt.d) : 0, st = wildStatic(x, y); // stade de reconquête (wild.js)
   const pool = (bi === BIOME.MARSH && b.r < 0.24) || (bi === BIOME.BOG && b.r < 0.36); // mares du marais, trous d'eau noire de la tourbière
   const wet = e < 0.2 || b.rv || (pool && b.c < 0.5 && !fc) || fc === FC.WATER; // une curiosité assèche les mares sous elle
   if (road) { surf = paved(x, y) ? SURF.PAVE : SURF.ROAD; flags |= 4; if (wet || tw === 1) { cover = 3; h = 0; } } // couvert 3 = pont (gfx_town pose bridge_wood + garde-corps)
@@ -49,14 +51,14 @@ function genCell(seed, x, y) {
     else if (bi === BIOME.HEATH && b.r > 0.55) surf = SURF.DIRT;
     if ((fc === FC.ASH && u < 0.7) || (b.z >= 5 && surf === SURF.GRASS && u < 0.6)) surf = SURF.DIRT; // bois brûlé ; Frontière Maudite : terre de cendre
     if (surf !== SURF.ROCK && surf !== SURF.ORE && surf !== SURF.SNOW && tc !== TC.CLEAR) { // accotements des routes dégagés
-      const t = fc === FC.TREE ? 1 : treeChance(b), k = (hash2D(x, y, seed ^ 0x7f1) & 0xffff) / 65536;
+      const t = fc === FC.TREE ? 1 : treeChance(b) * TK[st], k = (hash2D(x, y, seed ^ 0x7f1) & 0xffff) / 65536; // près des hommes : pas d'arbre adulte, jeunes arbres au fourré
       if (k < t) { cover = 2; flags |= 1; }
-      else if (cover === 0 && fc !== FC.ASH && k < t + (bi === BIOME.HEATH ? 0.14 : bi === BIOME.SHORE ? 0.2 : b.f * 0.12 + (b.w > 0.6 ? 0.1 : 0))) cover = 1; // broussailles, roseaux
+      else if (cover === 0 && fc !== FC.ASH && k < t + (bi === BIOME.HEATH ? 0.14 : bi === BIOME.SHORE ? 0.2 : b.f * 0.12 + (b.w > 0.6 ? 0.1 : 0)) + BR[st] * (0.4 + b.m)) cover = 1; // broussailles, roseaux ; ronces et fourrés là où l'on n'entretient plus
     }
   }
   if (tc && townSolid(x, y)) { flags |= 1; cover = 3; } // maison, puits, étal, tonneau… : bloque le passage (town_solid.js)
   const moist = surf === SURF.WATER ? 7 : Math.min(7, (b.m * 7 + (bi === BIOME.MARSH || bi === BIOME.BOG ? 2 : 0) + (b.w > 0.6 ? 1 : 0)) | 0);
-  return pack(surf, 0, moist, cover, h, (r >> 8) & 7, surf === SURF.WATER && e >= 0.2 ? 1 : 0, flags, 0); // bits 17-19 : 1 = eau vive peu profonde (gèle l'hiver, climate.js), 0 = lac ou mer
+  return pack(surf, 0, moist, cover, h, (r >> 8) & 7, surf === SURF.WATER ? (e >= 0.2 ? 1 : 0) : st, flags, 0); // bits 17-19 : eau = 1 si eau vive peu profonde (gèle l'hiver, climate.js), 0 lac ou mer ; sinon stade de reconquête
 }
 
 export function createChunkCache(seed, capacity = 16) {
