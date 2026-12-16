@@ -5,6 +5,7 @@ import { garbLook } from './garb.js';
 import { groomLook } from './groom.js';
 import { wearLook } from './wear.js';
 import { signLook } from './signs.js';
+import { harmonyLook } from './harmony.js';
 const FL = { PLAYER: 2, BEAST: 256, CIVIL: 512, HOSTILE: 4096 };
 const CLS = ['warrior', 'ranger', 'mage', 'priest', 'smith', 'farmer', 'hunter', 'rogue'];
 
@@ -99,7 +100,8 @@ export function deriveNpcLook(npc, ext, day = 0, s = null) { // day : jour du mo
   groomLook(L, npc, ext, day); // cheveux et barbe qui repoussent depuis le dernier passage de lame
   garbLook(L, npc, ext); // variété des étoffes et coiffes selon le pays, la richesse et le rang ; l'équipement porté se voit (garb.js)
   signLook(L, npc, ext, s); // ce que l'habit dit : métier, bannière, grade, richesse, réputation (signs.js -> gfx_signs.js)
-  return wearLook(L); // couches sans conflit : l'armure, puis ce qui peut aller dessus ; le corps rentre sous l'étoffe
+  wearLook(L); // couches sans conflit : l'armure, puis ce qui peut aller dessus ; le corps rentre sous l'étoffe
+  return harmonyLook(L, npc, ext); // accord des couleurs : une couleur forte, des neutres étagés, un seul cuir, l'ensemble du corps ou de la bande
 }
 
 // Sexe (1 = femme) : fixé par le foyer (ext.sex, town_life / family) sinon tiré de l'entityId. Utilisé aussi pour les prénoms.

@@ -10,7 +10,7 @@ import { attachGear } from './asset_manifest.js';
 const N = {}, SLICE = 40;
 let day = -1, at = -1;
 // Ce qui change le modèle : pièces, teintes, coupe, barbe, corps rentré, arme et bouclier en main.
-export const lookSig = (L) => JSON.stringify([humanPieces(L), L.skin, L.shirt, L.pants, L.boots, L.overCol, L.cloak, L.headCol, L.metal, L.trim, L.hair, L.beard, L.pat, L.pat1, L.dirt, L.tk, L.weapon, L.off, L.sg, L.paint]);
+export const lookSig = (L) => JSON.stringify([humanPieces(L), L.skin, L.shirt, L.pants, L.boots, L.overCol, L.cloak, L.headCol, L.metal, L.trim, L.hair, L.beard, L.pat, L.pat1, L.dirt, L.tk, L.weapon, L.off, L.sg, L.paint, L.apron]);
 
 function clearSock(mesh, name) {
   const so = mesh.getObjectByName(name); if (!so) return;

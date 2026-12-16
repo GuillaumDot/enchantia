@@ -3,7 +3,8 @@
 import * as THREE from '../vendor/three.module.min.js';
 import { GLTFLoader } from '../vendor/GLTFLoader.js';
 import { clone as cloneSkinned } from '../vendor/SkeletonUtils.js';
-import { createClothMaterial, clothRegions, clothStyle, REGIONS } from './gfx_cloth.js';
+import { createClothMaterial, clothRegions, clothStyle, clothApron, REGIONS } from './gfx_cloth.js';
+import { fitSkirt } from './cloth_fit.js';
 import { signUniforms, setSigns } from './gfx_signs.js';
 import { markUniforms, zoneAttr } from './gfx_marks.js';
 import { childKey, childClips } from './rig_child.js';
@@ -84,10 +85,11 @@ function boneFix(body, morphs) { // les morphs ne déplacent pas les os : recale
   }
 }
 
-function bindPiece(src, body, rig, mats, morphs, cape) { // pièce skinnée : squelette reconstruit par nom d'os, boneInverses propres
+function bindPiece(src, body, rig, mats, morphs, cape, key) { // pièce skinnée : squelette reconstruit par nom d'os, boneInverses propres
   const out = [];
   src.traverse((o) => {
     if (!o.isSkinnedMesh) return;
+    fitSkirt(key, o.geometry, o.skeleton.bones.map((b) => b.name)); // pans de tabard et de tablier qui suivent les cuisses (cloth_fit.js)
     const m = o.clone(), bones = o.skeleton.bones.map((b) => (b.name === 'Cape' ? cape : body.getObjectByName(b.name)));
     if (bones.some((b) => !b)) return;
     m.bind(new THREE.Skeleton(bones, o.skeleton.boneInverses.map((x) => x.clone())), new THREE.Matrix4());
@@ -108,7 +110,7 @@ function addPiece(p, body, rig, key, mats, morphs) { // une pièce montée : les
   if (!p) return [];
   let skinned = false; p.scene.traverse((o) => { skinned = skinned || !!o.isSkinnedMesh; });
   if (!skinned) { const t = mountTool(p.scene, body, key, mats, morphs); return t ? [t.parent] : []; }
-  const cape = /^hm_cloak/.test(key) ? capeBone(p.scene, body) : null, out = bindPiece(p.scene, body, rig, mats, morphs, cape);
+  const cape = /^hm_cloak/.test(key) ? capeBone(p.scene, body) : null, out = bindPiece(p.scene, body, rig, mats, morphs, cape, key);
   if (cape) out.push(cape);
   return out;
 }
@@ -131,6 +133,7 @@ export function buildRiggedHuman(L, lod) { // Promise<Object3D | null> : corps +
     const body = cloneSkinned(b.scene), hips = body.getObjectByName('Hips'), rig = hips ? hips.parent : body;
     body.traverse((o) => { if (o.isMesh) { dress(o, mats, morphs, 1); if (o.isSkinnedMesh) o.boundingSphere = SPHERE; if (/^Mesh_(Stump|Prosthetic)_/.test(o.name)) o.visible = false; } });
     pieces.forEach((p, i) => { pm[keys[i]] = addPiece(p, body, rig, keys[i], mats, morphs); });
+    clothApron(pm.hm_apron, L.apron); // tablier de toile ou de cuir (harmony.js)
     boneFix(body, morphs);
     body.name = 'Rig' + (lod ? 1 : 0);
     body.userData = { clips: b.clips, lod: lod ? 1 : 0, cape: body.getObjectByName('Cape'), mats, pieces: keys, pm };
@@ -148,6 +151,7 @@ buildRiggedHuman.redress = (body, L) => {
   const add = keys.filter((k) => !pm[k]);
   return Promise.all(add.map((k) => loadHumanGlb(k + sfx))).then((ps) => {
     ps.forEach((p, j) => { pm[add[j]] = addPiece(p, body, rig, add[j], u.mats, morphs); });
+    clothApron(pm.hm_apron, L.apron);
     u.pieces = keys; u.cape = body.getObjectByName('Cape');
     return body;
   });

@@ -22,6 +22,19 @@ export function clothRegions(key, scene) { // une fois par .glb chargé : les ma
   return scene;
 }
 
+const APRON_OF = new WeakMap(); // géométrie du tablier de cuir -> sa copie de toile (région 3 cuir -> 5 surcouche), une fois
+export function clothApron(meshes, cloth) { // tablier de toile (meunier, aubergiste, paysan) ou de cuir (forgeron, maçon) : L.apron, harmony.js
+  for (const m of meshes || []) {
+    if (!m.isMesh) continue;
+    const o = m.geometry.userData.leather || m.geometry; let c = APRON_OF.get(o);
+    if (!c && cloth) {
+      const a = o.getAttribute('_region'), out = new Float32Array(a.count); for (let i = 0; i < a.count; i++) { const v = Math.round(a.getX(i)); out[i] = v === 3 ? 5 : v; }
+      c = o.clone(); c.userData = { leather: o }; c.setAttribute('_region', new THREE.BufferAttribute(out, 1)); APRON_OF.set(o, c);
+    }
+    m.geometry = cloth ? c : o;
+  }
+}
+
 export function clothStyle(L) { // look (npc_look.js) -> motif de la surcouche, motif de la chemise, crasse 0..1, graine 0..1
   return new THREE.Vector4(+L.pat || 0, L.pat1 | 0, Math.max(0, Math.min(1, L.dirt ?? 0.2)), ((L.seed | 0) % 997) / 997);
 }
