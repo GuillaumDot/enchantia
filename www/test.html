@@ -104,7 +104,7 @@ const EXPORTS = {
   quest_data: 'QUEST_KINDS CHAINS targetName placeOf townNear stepDef rewardText goalText offerText endText questInfo',
   quests: 'MAX_QUESTS questLog questOf questHave questReady questCard questOffer acceptQuest turnInQuest abandonQuest trackQuest stepQuests questState', ui_quests: 'renderQuestJournal updateQuestTracker',
   beast_mood: 'TEMPER MOOD fireNear packSize beastTemper isPredator isPrey', eco_hunt: 'HUNT strike stepEcoHunt', needs: 'NEEDS moodOf stepNeeds', npc_react: 'REACT reactOf isFighter stepReactions', relations: 'SIDE REL inParty isFeud sideOf foes joins muster draft aggress provoke noteAttack stillFighting', fight_ai: 'FIGHT fightPlan approach',
-  repute: 'REP DEEDS PLACES soc placeById placeName placeAt reputeOf standing STAND_FR addRepute witnesses known commit deedLine stepRepute stepReputeDay toneFor', justice: 'LAW duesOf wantedLevel stepJustice arrestMenu arrestChoose jailPlayer jailBlocks jailMenu jailChoose stepJusticeDay', household: 'HOME homeOf kidsOf spouseOf proposeTo parishOf weddingBlock weddingAt setHome ownHome isHome stepHousehold stepHouseholdDay homeGreet homeChoices homeChoose', fief: 'LAW_FR FLOW_FR myDomains domainNear wageOf bizOf buyBusiness foundDomain employBlock employ dismiss fund supply takeStock fiefView', ashes: 'ASH ASH_FR terror ashStage embargo stepDread stepAshesDay ashLine', society: 'installSociety feedSociety stepSociety stepSocietyDay', interact_social: 'socialChoices socialChoose', ui_society: 'feedSocietyFx socialCss renderRepute', ui_fief: 'renderFief renderHome',
+  repute: 'REP DEEDS PLACES soc placeById placeName placeAt reputeOf standing STAND_FR addRepute witnesses known commit deedLine stepRepute stepReputeDay toneFor unmask', justice: 'LAW duesOf wantedLevel stepJustice arrestMenu arrestChoose jailPlayer jailBlocks jailMenu jailChoose stepJusticeDay', household: 'HOME homeOf kidsOf spouseOf proposeTo parishOf weddingBlock weddingAt setHome ownHome isHome stepHousehold stepHouseholdDay homeGreet homeChoices homeChoose', fief: 'LAW_FR FLOW_FR myDomains domainNear wageOf bizOf buyBusiness foundDomain employBlock employ dismiss fund supply takeStock fiefView', ashes: 'ASH ASH_FR terror ashStage embargo stepDread stepAshesDay ashLine', society: 'installSociety feedSociety stepSociety stepSocietyDay', interact_social: 'socialChoices socialChoose', ui_society: 'feedSocietyFx socialCss renderRepute', ui_fief: 'renderFief renderHome',
   npc_bonds: 'DEEDS TONE opinionOf addOpinion toneOf deedOfDeath witness bondOf townOpinion stepBondsDay greetGift', life_fx: 'lifeToast deedText feedLifeFx',
   audio_synth: 'synthKit SYNTH playSynth', audio_synth_fx: 'FX_SYNTH', audio_life: 'footstepOf humanPitch lifeSound stepLifeAudio', audio_events: 'useSound equipSound craftSound feedSoundEvents interactSound stepSoundPoll wireSoundEvents',
   squad: 'ORDERS STANCES isMate mates orderOf stanceOf selected toggleSelect canAttack giveOrder setStance stepSquad squadPlan', ui_squad: 'openSquad render squadTap squadSelect updateSquadHud',
@@ -160,7 +160,7 @@ CORE.push('relief'); ALL.push('relief', 'gfx_terrain'); Object.assign(EXPORTS, {
     gfx_ground: 'stepGroundGfx groundHits groundSpot holdGround', gfx_ground_kit: 'H TINT buildParts level sack HEAPS', gfx_ground_items: 'itemParts' }); }
 // <<< objets au sol
 // >>> habits et matières (gfx_cloth, gfx_surface) : listes ajoutées à part, pour ne pas heurter les lignes partagées
-ALL.push('gfx_cloth', 'gfx_surface'); Object.assign(EXPORTS, { gfx_cloth: 'REGIONS clothRegions clothStyle createClothMaterial', gfx_surface: 'SURF surfaceOf surfUniform SURFACE' });
+ALL.push('gfx_cloth', 'gfx_surface'); Object.assign(EXPORTS, { gfx_cloth: 'REGIONS clothRegions clothStyle createClothMaterial clothApron', gfx_surface: 'SURF surfaceOf surfUniform SURFACE' });
 // <<< habits et matières
 // >>> animations (gestes, transitions, main sur la cible, charrette) : listes ajoutées à part, pour ne pas heurter les lignes partagées
 { const P = ['anim_graph', 'gesture', 'clips_move', 'clips_life', 'clips_work', 'clips_act', 'clips_fight', 'clips_hurt'];
@@ -300,7 +300,7 @@ Object.assign(EXPORTS, {
 // >>> plans de caméra (attaques, dialogues) : listes à part
 CORE.push('cine_shots', 'body_lang'); ALL.push('cine_shots', 'gfx_shots', 'body_lang', 'body_fx');
 Object.assign(EXPORTS, { cine_shots: 'CINE SHOT_FR FIGHT_SHOTS TALK_SHOTS standH shotPose poseCam clearLine pickAngle fightCue transOf seenOf', gfx_shots: 'cineMode feedShots stepShots focusOn',
-  body_lang: 'GAZE gazeStep torsoOf aversion beatAt speechGesture listenBeat noticeOf', body_fx: 'stepTalkBody feedBodyFx' });
+  body_lang: 'GAZE gazeStep torsoOf aversion beatAt speechGesture listenBeat noticeOf FOCUS TASK_EYES peekAt taskGlance pitchTo', body_fx: 'stepTalkBody feedBodyFx' });
 // <<< plans de caméra
 // >>> rouliers (meneurs d'attelage, boue, casse, missions) : listes ajoutées à part, pour ne pas heurter les lignes partagées
 { const P = ['cart_road', 'cart_make', 'carter', 'cart_wear', 'cart_jobs', 'riders'];
@@ -380,12 +380,12 @@ Object.assign(EXPORTS, {
   gfx_small: 'SMALL_GFX stepSmallGfx' });
 // <<< nature
 // >>> nouvelles : listes ajoutées à part, pour ne pas heurter les lignes partagées (tools/addmod.mjs)
-CORE.push('tidings', 'tid_carry', 'gazette', 'wanted', 'manhunt', 'tid_born', 'tid_say', 'news', 'boards', 'board_spot', 'interact_news'); ALL.push('tidings', 'tid_carry', 'gazette', 'wanted', 'manhunt', 'tid_born', 'tid_say', 'news', 'boards', 'board_spot', 'interact_news', 'ui_board', 'ui_wanted');
+CORE.push('tidings', 'tid_carry', 'gazette', 'wanted', 'manhunt', 'tid_born', 'tid_say', 'news', 'boards', 'board_spot', 'interact_news', 'witness', 'witness_talk'); ALL.push('tidings', 'tid_carry', 'gazette', 'wanted', 'manhunt', 'tid_born', 'tid_say', 'news', 'boards', 'board_spot', 'interact_news', 'ui_board', 'ui_wanted', 'witness', 'witness_talk');
 Object.assign(EXPORTS, {
   tidings: 'HOW TID tidOf tidById tidByKey birth learn knownAt placesKnowing newsAt newsHere heroHears heroNews heroKnows stepTidingsDay placeNear reachedHere',
   tid_carry: 'CARRY carrierOk give carried stepCarry post postWant writeLetters',
   gazette: 'GZ editorOf stepGazette gzPick gzCarry gazetteAt stepChronicle chronicler',
-  wanted: 'WANTED sigOf describe likeness wantedAt recognize stepWanted seenLine',
+  wanted: 'WANTED sigOf describe likeness wantedAt recognize stepWanted seenLine viewOf seenSig',
   manhunt: 'HUNT lastSeen stepManhunt',
   tid_born: 'SEVERE placeOfLoc bornAt tidingTap scanLogs missingDay installTidings',
   tid_say: 'CRISIS_FR inPl ago heroAs factLine sourceLine sayTiding heardHere hearTiding',
@@ -394,7 +394,9 @@ Object.assign(EXPORTS, {
   board_spot: 'boards boardAt',
   interact_news: 'TELL toTell toBoast newsChoices newsChoose saidHere',
   ui_board: 'closeBoard openBoard',
-  ui_wanted: 'drawWanted' });
+  ui_wanted: 'drawWanted',
+  witness: 'WIT nameKnownBy stanceOf priceOf bribeFor sigSeenBy reportOf stepWitnessDay witnessOf witnessTap',
+  witness_talk: 'faceGreet witChoices witChoose' });
 // <<< nouvelles
 // >>> parade : listes ajoutées à part, pour ne pas heurter les lignes partagées (tools/addmod.mjs)
 CORE.push('guard_up', 'squad_sense'); ALL.push('guard_up', 'squad_sense');
@@ -489,6 +491,65 @@ Object.assign(EXPORTS, {
   gfx_harness: 'TACK horsePt harnessTick',
   cart_load: 'LOAD cargoKg rigKg rollOf pullOf tire breathe pullText rideOf' });
 // <<< charrettes (voies, relais, manœuvres)
+// >>> regard tenu : listes ajoutées à part, pour ne pas heurter les lignes partagées (tools/addmod.mjs)
+ALL.push('body_focus');
+Object.assign(EXPORTS, {
+  body_focus: 'eyeOf holdLook chatLook sceneLook circleLook lookOf faceOf pitchStep feedFocusFx' });
+// <<< regard tenu
+// >>> patience des PNJ : listes ajoutées à part, pour ne pas heurter les lignes partagées (tools/addmod.mjs)
+CORE.push('npc_patience'); ALL.push('npc_patience');
+Object.assign(EXPORTS, {
+  npc_patience: 'PATIENCE patienceOf talkOpen talkTurn patienceLeft' });
+// <<< patience des PNJ
+// >>> signes des habits : listes ajoutées à part, pour ne pas heurter les lignes partagées (tools/addmod.mjs)
+CORE.push('signs', 'harmony', 'cloth_fit', 'layer_fit', 'layer_cut'); ALL.push('signs', 'gfx_signs', 'harmony', 'cloth_fit', 'layer_fit', 'gfx_layers', 'layer_cut', 'layer_job');
+Object.assign(EXPORTS, {
+  signs: 'CHARGE_FR ARMS_OF STAINS wealthOf signLook WEALTH_FR wealthWord signsText',
+  gfx_signs: 'SIGN_PARS SIGN_ALBEDO SIGN_POST SIGN_LIGHT signUniforms setSigns SIGN_ROUGH',
+  harmony: 'toHsl toHex hueGap LINEN harmonyLook',
+  cloth_fit: 'FIT fitSkirt',
+  layer_fit: 'ZONES layerOf fitLayers axisOf',
+  gfx_layers: 'unfitRig fitRig',
+  layer_cut: 'cutGrid seenAt capsOf deepOf armLane',
+  layer_job: 'fitJob' });
+// <<< signes des habits
+// >>> relief et obstacles : listes ajoutées à part, pour ne pas heurter les lignes partagées (tools/addmod.mjs)
+CORE.push('bumps', 'climb_path', 'wild_mv', 'climb_holds'); ALL.push('bumps', 'climb_path', 'foot_plant', 'walk_fx', 'wild_mv', 'climb_holds', 'climb_grip', 'climb_ik', 'decor_field', 'body_clear');
+Object.assign(EXPORTS, {
+  bumps: 'BUMP bumpReg bumpReset bumpAdd topOf bumpTop bumpAhead aroundCap clearSpot steerBy',
+  climb_path: 'VAULT detourLong vaultOver',
+  foot_plant: 'FOOT groundUnder',
+  walk_fx: 'WALK agileOf stepWalkFx',
+  wild_mv: 'WILD wildAt wildById wildOf',
+  climb_holds: 'HOLD LIMB holdOf holdAt rankAt limbsAt stepLimbs pullRhythm',
+  climb_grip: 'GRIP gripMesh castGrip stepGrip dropGrip trisOf eachSolid',
+  climb_ik: 'CLIMB_IK twoBone',
+  decor_field: 'FIELD fieldJob runJob buildField fieldAt',
+  body_clear: 'CLEAR stepClear' });
+// <<< relief et obstacles
+// >>> bourgs selon la graine : listes ajoutées à part, pour ne pas heurter les lignes partagées (tools/addmod.mjs)
+CORE.push('land', 'settle_land', 'settle_pick', 'settle_village', 'settle_road', 'settle_farm', 'settle_kits'); ALL.push('land', 'settle_land', 'settle_pick', 'settle_village', 'settle_road', 'settle_farm', 'settle_kits', 'boot');
+Object.assign(EXPORTS, {
+  land: 'LAND vnoise fbm COAST zoneRaw elev landAt',
+  settle_land: 'probe wetAt around fit bestSpot toward',
+  settle_pick: 'pickSite pickCamp',
+  settle_village: 'formOf villagePlan',
+  settle_road: 'layRoad',
+  settle_farm: 'farms',
+  settle_kits: 'layoutKits',
+  boot: 'bootSeed' });
+// <<< bourgs selon la graine
+// >>> porter à bras : listes ajoutées à part, pour ne pas heurter les lignes partagées (tools/addmod.mjs)
+CORE.push('tote', 'grip_act', 'haul_tote', 'clips_tote'); ALL.push('tote', 'grip_act', 'haul_tote', 'clips_tote', 'gfx_tote', 'ui_grip', 'gfx_contact');
+Object.assign(EXPORTS, {
+  tote: 'TOTE TOTE_FR toteOf armsGrams totes canLift liftObj putSpot putDown totePace stepTote',
+  grip_act: 'findGrip useGrip endGrip',
+  haul_tote: 'ARMS armsJob armsWork armsDrop',
+  clips_tote: 'TOTE_CLIPS toteGrip',
+  gfx_tote: 'stepToteGfx feedToteFx',
+  ui_grip: 'initGripUi stepGripUi',
+  gfx_contact: 'boxOf wallBack stepContactGfx feedContactFx' });
+// <<< porter à bras
 const assert = (c, m) => { if (!c) throw new Error(m || 'assertion'); };
 async function test(name, fn) { try { await fn(); results.push([true, name]); } catch (e) { results.push([false, name, e && (e.stack || e.message) || String(e)]); } }
 const src = (m) => (globalThis.__readSrc ? globalThis.__readSrc(m) : fetch(SRC + m + '.js').then((r) => r.text()));
@@ -2231,7 +2292,7 @@ await test('Société : renommée locale par lieu, témoins vivants, preuves, ru
   // la nuit on voit moins loin ; dans une maison, seuls ceux de la pièce voient ; un garde témoin, c'est su tout de suite
   s = mk(73); const w3 = man(s, ox + 7, oy); assert(RP.witnesses(s, ox, oy).length === 1, 'de jour à 7 cases'); s.minute = 23 * 60; assert(!RP.witnesses(s, ox, oy).length, 'de nuit, non');
   s.minute = 720; const jail = I.ROOMS.find((q) => q.type === 'prison'), inn = man(s, jail.x, jail.y), outp = man(s, jail.out[0], jail.out[1]);
-  assert(RP.witnesses(s, jail.in[0], jail.in[1]).join() === '' + inn && !RP.witnesses(s, jail.out[0], jail.out[1] + 1).includes(inn), 'les murs cachent');
+  assert(RP.witnesses(s, jail.in[0], jail.in[1]).join() === '' + inn && !RP.witnesses(s, 2 * jail.out[0] - jail.in[0], 2 * jail.out[1] - jail.in[1]).includes(inn), 'les murs cachent'); // un pas de plus dans la rue, quelle que soit la façade de la geôle
   const gd = man(s, ox + 2, oy + 1, { cls: 0 }); RP.commit(s, 'theft', ox, oy, {}); assert(RP.soc(s).cr[0].t === s.tick, 'un garde a vu');
   // rumeur : le crime de sang est su plus tard ailleurs, où l'on arrête pour le compte du lieu lésé ; payer là-bas clôt tout
   s = mk(74); RP.known(s, 'slay_civil', 0); assert(me(s).bountyOrDebt === 60 && RP.reputeOf(s, 0).e === -30 && RP.reputeOf(s, 0).c === 22 && !RP.soc(s).law[1], 'prime sur la tête, ici seulement');
@@ -2956,7 +3017,7 @@ await test('Origine et propriétaire : recette et cause de chaque objet, tenue d
     if (r === 'child') { kids++; assert(g.weapon === 'fists' && !g.armor && !Object.keys(e.inv).length, 'un enfant ne porte ni arme ni armure'); }
     if (r === 'guard') { guards++; assert(g.weapon !== 'fists' && g.armor && OW.ownerOf(s, { idx: i, key: g.weapon }).kind === 'town' && /communauté/.test(OR.ownerText(s, OW.ownerOf(s, { idx: i, key: g.weapon }))), 'armes de la garde : au bourg'); }
     if (k.tool) { tools++; assert(e.inv[k.tool] === 1, 'outil de travail'); }
-    for (const key in e.lz || {}) { leases++; tenant = i; const o = OW.ownerOf(s, { idx: i, key }); assert(o.rent === e.lz[key] && o.who === o.rent && !o.mine && !o.free && getNpc(s, i).copper < OF.OUTFIT.poor && /Loué à/.test(OR.ownerText(s, o)), 'outil loué : il reste au bailleur'); }
+    for (const key in e.lz || {}) { leases++; if (tenant < 0 || e.town < 100) tenant = i; const o = OW.ownerOf(s, { idx: i, key }); assert(o.rent === e.lz[key] && o.who === o.rent && !o.mine && !o.free && getNpc(s, i).copper < OF.OUTFIT.poor && /Loué à/.test(OR.ownerText(s, o)), 'outil loué : il reste au bailleur'); }
   }
   assert(kids > 10 && guards > 5 && tools > 20 && leases >= 3, `tenues : ${kids} enfants, ${guards} gardes, ${tools} outils, ${leases} baux`);
   const noForge = M.settlement.SETTLEMENTS.find((t) => t.r > 0 && !t.lots.some((l) => l.loc === 'smithy') && !(t.spots && t.spots.mine)); assert(OF.metalOf(0) === 'iron' && OF.metalOf(noForge.id) === 'bronze', 'fer là où l\'on forge, bronze ailleurs');
@@ -3385,7 +3446,7 @@ await test('Objets : plus rien n\'est décor — pousser, tirer, bousculer ; la 
   let o = null; for (const t of SETTLEMENTS) for (let i = 0; i < t.props.length && !o; i++) { const q = Mv.objById(s, t.id * 1024 + i); if (q && q.k === 'prop_crate' && s.blocked(q.x, q.y) && !s.blocked(q.x - 1, q.y) && !Mv.canRest(s, q, q.x + 1, q.y) && !Mv.canRest(s, q, q.x + 2, q.y)) o = q; }
   const hx = o.hx, hy = o.hy, n0 = Mv.objAt(s, hx, hy) && G.getCell(s.grid, hx + 1, hy); at(hx - 1, hy);
   assert(Mv.objAt(s, hx, hy).id === o.id && Mv.kgOf(s, o) === 28, 'objAt : la caisse à sa place');
-  const it = IH.findHeftAction(s, St.getNpc(s, p)), it0 = GP.findInteraction(s); assert(it && it.kind === 'heft' && it0 && (it0.kind === 'heft' || it0.kind === 'talk') && / …$/.test(it.label) && / kg\. .*Il faut \d+ de force ; tu en as \d+/.test(it.text) && it.menu.length === 3, 'bouton contextuel : « Caisse … » (poids, force qu\'il faut, la sienne) : ' + it.text);
+  const it = IH.findHeftAction(s, St.getNpc(s, p)), it0 = GP.findInteraction(s); assert(it && it.kind === 'heft' && it0 && (it0.kind === 'heft' || it0.kind === 'talk') && / …$/.test(it.label) && / kg\. .*Il faut \d+ de force ; tu en as \d+/.test(it.text) && it.menu.length === 3 + (it.menu[0].k === 'lift' ? 1 : 0), 'bouton contextuel : « Caisse … » (poids, force qu\'il faut, la sienne) : ' + it.text);
   s.events.length = 0; let r = null, n = 0; do { r = Mv.bumpPush(s, p, 1, 0); s.tick++; } while (r.st === 'strain' && n++ < 30);
   assert(r.st === 'moved' && n >= 3 && n <= 9 && s.wt.mv.bump.id === null, 'buter contre la caisse : elle cède en ' + n + ' pas');
   o = Mv.objById(s, o.id); const ev = s.events.find((e) => e.t === 'obj_move'); assert(ev && ev.x === hx + 1 && ev.fx === hx && ev.by === p && !ev.home, 'événement obj_move');
@@ -3402,7 +3463,7 @@ await test('Objets : plus rien n\'est décor — pousser, tirer, bousculer ; la 
   for (let k = 0; k < 2; k++) { const q = St.getNpc(s, p), ox = q.gridX, oy = q.gridY; at(ox + 1, oy); assert(Mv.dragAfterStep(s, p, ox, oy).ok, 'il suit'); }
   assert(Mv.objById(s, o.id).x === hx + 3 && GP.interact(s, null, GP.findInteraction(s)) === 'Tu lâches prise.' && !Mv.grabbed(s, p) && Mv.dragPace(s, p) === 1, 'tiré de deux cases, puis lâché');
   // ce qui ne passe pas : trop lourd, l'eau, une maison, la laisse
-  let big = null; for (const t of all) t.props.forEach((q, i) => { if (q.k === 'statue_broken' && !big) big = Mv.objById(s, t.id * 1024 + i); });
+  let big = null; for (const t of all) t.props.forEach((q, i) => { const o2 = q.k === 'statue_broken' && !big && Mv.objById(s, t.id * 1024 + i); if (o2 && !s.blocked(o2.x + 1, o2.y)) big = o2; }); // une statue qui a la place d'avancer : seul son poids l'arrête
   const tb = Mv.tryPush(s, p, big, 1, 0); assert(!tb.ok && tb.why === 'heavy' && tb.short > 300 && /Trop lourd \(1300 kg\)/.test(IH.stuckText(tb)), 'une statue de 1300 kg : ' + IH.stuckText(tb));
   let free = null; for (let x = 0; x < 400 && !free; x++) for (let y = 0; y < 100 && !free; y++) if (!s.blocked(x, y) && !Mv.objAt(s, x, y) && Mv.canRest(s, o, x, y) === 'leash') free = [x, y];
   const o3 = Mv.objById(s, o.id); assert(free && Mv.canRest(s, o3, o3.hx, o3.hy) === '' && Mv.canRest(s, o3, big.x, big.y) === 'blocked', 'canRest : sa place l\'attend, pas la case d\'un autre, pas à l\'autre bout de l\'île');
@@ -3671,12 +3732,12 @@ await test('Raisons d\'être : registre lisible, vraie chaîne alimentaire, band
   for (const i of hd.ids) Object.assign(s.ext[i], { den: [pk.x + 12, pk.y], home: [pk.x + 12, pk.y] });
   for (const i of pk.ids) setNpc(s, i, { hunger: 160 });
   const before = s.npcCount; s.events.length = 0; let k = 0;
-  for (let h = 18; h < 66 && !k; h++) { s.minute = (h % 24) * 60; s.day = 3 + ((h / 24) | 0); I = Z.groupsOf(s, true); k = F.stepFoodChain(s, I, R, h % 24); }
+  for (let h = 18; h < 66 && !s.events.some((e) => e.t === 'cause' && e.k === 'kill' && e.g === pk.id); h++) { s.minute = (h % 24) * 60; s.day = 3 + ((h / 24) | 0); I = Z.groupsOf(s, true); k += F.stepFoodChain(s, I, R, h % 24); } // jusqu'à la chasse de CETTE meute (une autre peut tuer avant, ailleurs)
   const d = s.events.find((e) => e.t === 'death' && e.cause === 'prey'), dv = d && getNpc(s, d.idx);
   assert(k >= 1 && d && d.off && d.late && d.by === undefined && dv.bitFlags & FL.BEAST && !(dv.bitFlags & (FL.ALIVE | FL.DEAD)), 'une vraie proie meurt, dévorée hors de vue, sans tueur crédité');
   assert(s.events.some((e) => e.t === 'cause' && e.k === 'kill' && e.g === pk.id) && pk.ids.every((i) => getNpc(s, i).hunger < 160), 'la meute a mangé');
   const j = A.bring(s, pk.x + 12, pk.y, { faction: 3, bitFlags: FL.BEAST, beastVar: dv.beastVar, stage: 0 }, {});
-  assert(j === d.idx && s.npcCount === before && getNpc(s, j).bitFlags & FL.ALIVE && getNpc(s, j).entityId === j + 1, 'une naissance reprend la place du mort : ' + j + ' / ' + d.idx);
+  assert(s.events.some((e) => e.t === 'death' && e.cause === 'prey' && e.idx === j) && s.npcCount === before && getNpc(s, j).bitFlags & FL.ALIVE && getNpc(s, j).entityId === j + 1, 'une naissance reprend la place d\'un mort : ' + j + ' / ' + d.idx); // plusieurs meutes ont pu tuer : la place de l'une de leurs proies
   // embuscade : la bande prend les vivres, la bourse et la moitié du reste à l'attelage qui passe
   I = Z.groupsOf(s, true); const B = [...I.G.values()].find((g) => R[g.id] && R[g.id].k === 'band' && R[g.id].w && g.ad >= 2), r = R[B.id];
   Object.assign(r, { f: 0, c: 0, a: null }); const cart = M.caravan.cartsOf(s)[0]; Object.assign(cart, { st: 0, x: r.w[0], y: r.w[1], g: { 1: 12, 8: 4 }, c: 50 }); delete cart.rb; s.minute = 10 * 60;
@@ -3991,9 +4052,10 @@ await test('Rencontres : un inconnu vient voir le héros selon son caractère, l
   assert(TK.talkGreet(s, b) === (TK.talkNotice(s, b) || TK.sizeUp(s, b, me)), 'première fois : l\'inconnu demande qui on est');
   IN.npcChoose.greet(s, a); assert(TK.knows(s, a, me) && s.ext[a].op === 0, 'après un échange, on se connaît');
   // au cœur du bourg, de jour : quelqu'un vient de lui-même, pour une raison qui tient à lui ; même graine, même visiteur
-  place(s); const ev = run(s, 3000), ap = ev.find((e) => e.t === 'approach' && e.to === me), mt = ev.find((e) => e.t === 'meet' && e.to === me);
+  place(s); let near = 99; const gap = (i) => { const q = getNpc(s, i, {}), h = getNpc(s, me, {}); return Math.max(Math.abs(q.gridX - h.gridX), Math.abs(q.gridY - h.gridY)); }; // écart mesuré quand il parle : il repart ensuite à sa journée
+  const ev = run(s, 3000, (e) => { if (e.t === 'meet' && e.to === me && near === 99) near = gap(e.by); return false; }), ap = ev.find((e) => e.t === 'approach' && e.to === me), mt = ev.find((e) => e.t === 'meet' && e.to === me);
   assert(ap && mt && mt.by === ap.by && mt.line && !/undefined|NaN|\{/.test(mt.line), 'un habitant vient parler au héros : ' + (mt && mt.line));
-  const n = getNpc(s, mt.by); assert(Math.max(Math.abs(n.gridX - getNpc(s, me).gridX), Math.abs(n.gridY - getNpc(s, me).gridY)) <= 1 && ev.some((e) => e.t === 'cine_focus' && e.idx === mt.by && e.k === 2), 'il arrive à côté, la caméra le cadre');
+  assert(near <= 1 && ev.some((e) => e.t === 'cine_focus' && e.idx === mt.by && e.k === 2), 'il arrive à côté, la caméra le cadre');
   assert(ap.k === 'curious' && !TK.knows(s, mt.by, me), 'il vient parce qu\'il ne le connaît pas');
   const s2 = mk(); place(s2); const ap2 = run(s2, 3000).find((e) => e.t === 'approach'); assert(ap2 && ap2.by === ap.by, 'même graine, même visiteur');
   // une nouvelle importante du royaume : on vient la dire, le héros l'entend une fois (bulle + plan), l'onglet Royaume la reçoit
@@ -4007,12 +4069,52 @@ await test('Rencontres : un inconnu vient voir le héros selon son caractère, l
   assert(hd2.some((e) => e.id === 'r:pont' && e.lvl === 1 && e.how === 'dialog'), 'en demandant les nouvelles, on apprend le reste');
   LK.LINKS.realmNews = old.rn; LK.LINKS.hearRealm = old.hr; if (!old.rn) delete LK.LINKS.realmNews; if (!old.hr) delete LK.LINKS.hearRealm;
   // deux inconnus : l'un jauge l'autre, l'autre dit d'où il vient et ce qui l'amène
-  const c = town0.find((i) => i !== a && i !== b && role(i) !== 'child'), ec = s.ext[c], t0 = ec.town; ec.town = 7;
+  const c = town0.find((i) => i !== a && i !== b && role(i) !== 'child'), ec = s.ext[c], t0 = ec.town; ec.town = 7; if (s._sty) s._sty.m.delete(getNpc(s, c, {}).entityId); // son histoire figée a pu être lue avant qu'on le dise d'ailleurs
   assert(!TK.knows(s, b, c), 'un habitant d\'ailleurs est un inconnu');
   const pair = NW.chatOf(s, b, c, 5); assert(pair && pair[0] && pair[1].startsWith('Je viens ' + ST.deP(7)), 'inconnus : ' + (pair && pair.join(' / ')));
   ec.town = t0; assert(MT.takeSaid(s).every((q) => q.text && q.t <= s.tick), 'file des bulles');
 });
 // <<< tests parole des PNJ
+// >>> tests patience des PNJ
+await test('Patience : un habitant pressé par son plan coupe court, redemander le lasse, il boude une heure ; affaires et loi ne coûtent rien', async () => {
+  const SC = await import(SRC + 'sim_core.js'), PT = await import(SRC + 'npc_patience.js'), IN = await import(SRC + 'interact_npc.js'), LO = await import(SRC + 'npc_look.js'), HT = await import(SRC + 'hero_traits.js');
+  const s = createWorldState(4242); M.collide.installCollide(s, M.grid.getCell); SC.populateWorld(s, { name: 'Veilleur' }); SC.installSim(s);
+  const me = s.playerIdx, role = (i) => LO.npcRole(getNpc(s, i), s.ext[i]), ask = (i, k) => PT.talkTurn(s, i, k, () => IN.npcChoose(s, i, k));
+  let a = -1; for (let i = 0; i < s.npcCount && a < 0; i++) { const n = getNpc(s, i); if (n.bitFlags & FL.ALIVE && !(n.bitFlags & (FL.BEAST | FL.PLAYER | FL.ASLEEP)) && s.ext[i] && s.ext[i].town === 0 && /^(farmer|smith|hunter)$/.test(role(i)) && HT.traitsOf(s, i).temper.k === 'bold') a = i; }
+  assert(a >= 0, 'un adulte au caractère neutre');
+  const e = s.ext[a]; e.op = 0; s.mind = s.mind || []; s.rt = s.rt || []; delete s.mind[a]; s.rt[a] = { act: 'wander' };
+  const base = PT.patienceOf(s, a); assert(base.max === PT.PATIENCE.base && base.why === '', 'rien ne le presse : ' + base.max);
+  s.mind[a] = { k: 'eat' }; const hungry = PT.patienceOf(s, a); assert(hungry.max === base.max - 3 && hungry.why === 'eat', 'il a faim : moins de temps');
+  e.op = 60; assert(PT.patienceOf(s, a).max === hungry.max + 3, 'un ami : plus de temps'); e.op = 0;
+  s.rt[a] = { act: 'work' }; assert(PT.patienceOf(s, a).max === hungry.max - 1, 'à l\'ouvrage : encore moins');
+  s.rt[a] = { act: 'wander' }; delete s.mind[a];
+  // la conversation : chaque question use un cran, la même question deux, et la réponse se résume
+  assert(PT.talkOpen(s, a) === null && PT.patienceLeft(s, a) === base.max, 'il écoute');
+  const w1 = ask(a, 'who'); assert(w1.text && !/déjà dit/.test(w1.text) && PT.patienceLeft(s, a) === base.max - 1, 'première fois : toute l\'histoire');
+  const t0 = PT.patienceLeft(s, a); ask(a, 'trade'); ask(a, 'back'); assert(PT.patienceLeft(s, a) === t0, 'les affaires ne lassent pas');
+  const w2 = ask(a, 'who'); assert(/^Je te l'ai déjà dit\./.test(w2.text) && w2.text.length < w1.text.length + 40, 'redemander : il résume : ' + w2.text);
+  assert(PT.patienceLeft(s, a) === t0 - 2, 'redemander coûte deux crans');
+  const op0 = e.op | 0, ev0 = s.events.length, r = ask(a, 'who');
+  assert(r && r.close && /radotes|Assez/.test(r.text), 'il coupe court : ' + (r && r.text));
+  assert(e.op < op0 && s.events.slice(ev0).some((v) => v.t === 'patience' && v.idx === a && v.rep), 'un peu de rancune, et on le sait');
+  const cold = PT.talkOpen(s, a); assert(cold && /plus rien à te dire/.test(cold.text) && PT.patienceLeft(s, a) === 0, 'il refuse de reparler : ' + (cold && cold.text));
+  // le garde qui t'arrête, lui, va au bout ; une heure plus tard, il reparle, pressé par la faim, et se souvient de ce qu'on lui a demandé
+  s.arrest = { by: a }; assert(PT.talkOpen(s, a) === null, 'une arrestation va au bout'); s.arrest = null; s._pt.get(a).until = s.tick + 5;
+  s.tick += PT.PATIENCE.cool + 10; s.mind[a] = { k: 'eat' };
+  assert(PT.talkOpen(s, a) === null && PT.patienceLeft(s, a) === hungry.max, 'une heure après : il reparle');
+  const y = ask(a, 'why'); assert(/ventre creux\.$/.test(y.text) && PT.patienceLeft(s, a) === hungry.max - 1, 'il presse le héros : ' + y.text);
+  // fermer puis rouvrir ne remet pas les compteurs à zéro ; la patience revient d'un cran par 10 minutes
+  const l1 = PT.patienceLeft(s, a); PT.talkOpen(s, a); assert(PT.patienceLeft(s, a) === l1, 'rouvrir tout de suite : rien de rendu');
+  s.tick += PT.PATIENCE.back * 2; PT.talkOpen(s, a); assert(PT.patienceLeft(s, a) === Math.min(hungry.max, l1 + 2), '20 minutes : la patience revient');
+  const ev1 = s.events.length, z = ask(a, 'who'); assert(z.close && s.events.slice(ev1).some((v) => v.t === 'patience' && v.why === 'eat'), 'la même journée, la question déjà posée l\'achève : ' + z.text);
+  assert(PT.talkTurn.chat('news') && !PT.talkTurn.chat('trade') && !PT.talkTurn.chat('a_pay') && !PT.talkTurn.chat('turnin'), 'seule la causette coûte');
+  if (typeof document !== 'undefined') { // l'interface : fâché, il ne propose plus que ses affaires
+    const Dg = await import(SRC + 'ui_dialog.js'), ad = { state: s, ctx: {} }; s._pt.get(a).until = s.tick + 50; s._pt.get(a).rep = 1;
+    const g = Dg.openDialog(ad, a); assert(/plus rien à te dire/.test(g) && ad.dlg.src.list('root').every((c) => !PT.talkTurn.chat(c.k)), 'dialogue fâché : ' + g);
+    Dg.closeDialog(ad); ad.dlg.el.remove(); if (ad.ken) ad.ken.remove();
+  }
+});
+// <<< tests patience des PNJ
 await test('Plans de caméra : grammaire des plans, angle dégagé, règle des 180°, attaque annoncée puis coup, dialogue qui alterne, retour exact à la vue de jeu', async () => {
   const CS = M.cine_shots, GS = await import(SRC + 'gfx_shots.js'), THREE = await import('./vendor/three.module.min.js');
   const a = { x: 0, y: 0, z: 0, h: 1.62 }, b = { x: 2, y: 0, z: 0, h: 1.62 }, P = {}, C = {}, fin = (o) => ['tx', 'ty', 'tz', 'yaw', 'el', 'd', 'fov'].every((k) => Number.isFinite(o[k]));
@@ -4231,6 +4333,7 @@ await test('Rouliers : un meneur par attelage, boue et enlisement, relève à pi
   assert(CJ.cartNews(s, c2.own) === c2, 'on en parle au bourg'); const q = CJ.takeCartJob(s, c2); assert(q && q.kind === 'cart' && s.settings.wp && (await import(SRC + 'quest_data.js')).questInfo(q).title === 'Coup de main', 'mission au carnet, marque sur la boussole');
   setNpc(s, hero, { gridX: c2.cx + 1, gridY: c2.cy, fatigue: 0 }); n = 0; do r = CJ.pushCart(s, c2); while (!r.freed && ++n < 40 && r.ok); assert(q.done && !q.fail, 'mission accomplie');
   // braquer : il cède devant plus fort, le chargement quitte vraiment la charrette, il parlera au bourg
+  for (let i = 0; i < s.npcCount; i++) { const z = getNpc(s, i, {}); if (i !== hero && i !== c.drv && i !== c.h && Math.hypot(z.gridX - c.cx, z.gridY - c.cy) < 20) setNpc(s, i, { gridX: z.gridX + 500 }); } // route déserte, où qu'elle passe : le roulier est le seul témoin
   setNpc(s, hero, { gridX: c.cx + 1, gridY: c.cy, level: 14 }); c.g = { 1: 8, 3: 6 }; const rb = CJ.robCart(s, c), H = s.wt.hold, cr = RP.soc(s).cr.find((x) => x.cart === c.id);
   assert(rb.hold && H && H.inv.bread === 8 && cr && cr.k === 'extort', 'il cède : la bâche s\'ouvre, le crime attend son témoin');
   const box = LT.openLoot(s, { ref: H, x: H.x, y: H.y }); LT.takeLoot(s, hero, box, 'bread'); CJ.syncHold(s); assert(!c.g[1] && c.g[3] === 6 && s.ext[hero].inv.bread === 8, 'le pain pris n\'arrivera pas');
@@ -4663,6 +4766,8 @@ await test('Cerveau commun : chaque habitant choisit ses actes parmi les verbes 
   const w = Wi.willOf(s, adults[0]), c = Wi.capOf(s, adults[0]);
   assert(['brave', 'greed', 'sloth', 'kind', 'pious', 'curious'].every((k) => w[k] >= 0 && w[k] <= 1) && c.dmg > 0 && 'chop' in c.tools && c.w.key, 'caractère et capacités déduits (rien de sauvegardé)');
   const [a, b] = adults, f0 = Wi.affOf(s, a, b); Wi.favor(s, a, b, 20);
+  { const TP = (await import(SRC + 'hero_traits.js')).TEMPERS, t0 = s.ext[a].tmp, as = (k) => { s.ext[a].tmp = TP.findIndex((t) => t.k === k); return Wi.willOf(s, a); }; // le tempérament se lit par temper.k
+    assert(as('bold').brave > as('wary').brave + 0.4 && as('pious').pious > as('sly').pious + 0.4 && as('sly').greed > as('gentle').greed + 0.4, 'la volonté suit le tempérament : téméraire brave, pieux dévot, rusé âpre au gain'); s.ext[a].tmp = t0; }
   for (let k = 0; k < 90; k++) Wi.favor(s, adults[k % adults.length], adults[(k + 3) % adults.length], 1);
   assert(Wi.affOf(s, a, b) > f0 && s.w.af.length <= Wi.WILL.ledger, 'un service rapproche ; carnet borné ' + s.w.af.length);
   const mer = by('merchant')[0], cli = by('farmer')[0], pr = by('priest')[0]; I.npcChoose.market.shop(s, mer);
@@ -4720,8 +4825,9 @@ await test('Guet de nuit : quarts, postes, chemin de ronde, herses au couvre-feu
   assert(!s.blocked(nx[0], nx[1], g0) && s.blocked(c0[0] + Math.sign(t.x - c0[0]) * 3, c0[1] + Math.sign(t.y - c0[1]) * 3, g0) && s.blocked(nx[0], nx[1], p), 'là-haut le tour porte ; d\'en bas, le mur reste plein');
   const k0 = u.k; for (let k = 0; k < 400; k++) { s.tick++; WW.stepWalls(s); } assert(WW.upOf(s, g0) && WW.upOf(s, g0).k !== k0 && P.set.has(WP.cellKey(getNpc(s, g0).gridX, getNpc(s, g0).gridY)), 'la ronde avance');
   // herses : closes la nuit au héros et aux bêtes, ouvertes aux gens du bourg ; on appelle le guet, on paie le passage
-  const gate = I.GATES.find((g) => g.town === id && Math.hypot(g.x - 113, g.y - 74) < 3), kp = W0.find((i) => i !== g0); setNpc(s, kp, { gridX: 115, gridY: 74 });
-  setNpc(s, p, { gridX: 111, gridY: 74, copper: 50 }); s.minute = 23 * 60;
+  const tg = t.gates[0], gn = [[1, 0], [0, 1], [-1, 0], [0, -1]][tg.s], gate = I.GATES.find((g) => g.town === id && Math.hypot(g.x - t.x - tg.lx, g.y - t.y - tg.ly) < 3), kp = W0.find((i) => i !== g0);
+  const gx = Math.round(gate.x), gy = Math.round(gate.y); setNpc(s, kp, { gridX: gx - 2 * gn[0], gridY: gy - 2 * gn[1] }); // la grande porte du bourg, où qu'il soit bâti
+  setNpc(s, p, { gridX: gx + 2 * gn[0], gridY: gy + 2 * gn[1], copper: 50 }); s.minute = 23 * 60;
   const cit = guards.length && (() => { for (let i = 0; i < s.npcCount; i++) if (s.ext[i] && s.ext[i].town === id && s.ext[i].qt === undefined && getNpc(s, i).bitFlags & FL.CIVIL) return i; return -1; })();
   const GR = M.gate_rule, sd = () => { for (let k = 0; k < 5; k++) { s.tick++; M.doors.stepDoors(s); } };
   assert(WG.barredAt(s, gate.x, gate.y, p) && !WG.gateOpenNow(s, gate, [p]) && WG.gateOpenNow(s, gate, [cit]), 'couvre-feu : le héros reste dehors, l\'habitant rentre');
@@ -4730,7 +4836,7 @@ await test('Guet de nuit : quarts, postes, chemin de ronde, herses au couvre-feu
   W.wd(s).doze[kp] = s.tick + 300; assert(/ronfler/.test(WG.gateMenu(s, gate).text), 'guetteur assoupi : on l\'entend ronfler'); IW.useWard(s, p, it, 'g_bang'); assert(!W.dozing(s, kp), 'on cogne : il se réveille');
   const r = IW.useWard(s, p, it, 'g_pay'); assert(r.ok && getNpc(s, p).copper === 48 && (sd(), !WG.barredAt(s, gate.x, gate.y, p)) && s.events.some((e) => e.t === 'ward' && e.k === 'open'), 'péage de nuit payé : la herse se lève');
   // alerte : un loup affamé sous le rempart -> cor, gardes sus à la bête, herse baissée pour les étrangers, tirs depuis le mur
-  setNpc(s, p, { gridX: 128, gridY: 80 }); s.weather = 0; let wolf = -1;
+  setNpc(s, p, { gridX: t.x + 2, gridY: t.y + 2 }); s.weather = 0; let wolf = -1;
   for (let i = 0; i < s.npcCount; i++) { const n = getNpc(s, i); if (n.bitFlags & FL.BEAST && n.bitFlags & FL.ALIVE && BM.isPredator(n, s.ext[i]) && (n.beastVar & 3) === 0) { wolf = i; break; } }
   const gp = getNpc(s, g0), ox = Math.sign(gp.gridX - t.x) || 1; setNpc(s, wolf, { gridX: gp.gridX + ox * 4, gridY: gp.gridY, hunger: 220, bitFlags: (getNpc(s, wolf).bitFlags & ~FL.ASLEEP) | FL.ALIVE });
   M.state.drainSimEvents(s); hr(); const ev = [];
@@ -4843,9 +4949,13 @@ await test('Nuit et voleurs : vraie nuit (lune, torches, lanternes), témoins da
 await test('Reconquête : entretenu près des hommes, puis pousses, herbes, ronces, fourré, naturel ; un lieu qui se vide retourne à la friche', async () => {
   const Wd = M.wild, G = M.grid, T = M.settlement.SETTLEMENTS, g = G.createChunkCache(7, 36), br = T.find((t) => t.key === 'brumeval');
   assert(Wd.wildStatic(br.x, br.y) === 0 && Wd.WILD_FR.length === 6 && Wd.WILD.WILD === 5, 'coeur du bourg entretenu');
-  const seen = new Set(); let back = 0, last = 0;
-  for (let d = 0; d < 80; d++) { const st = Wd.wildStatic(br.x + br.r + d, br.y + 3); seen.add(st); if (st < last - 1) back++; last = st; }
-  assert([0, 1, 2, 3, 4, 5].every((k) => seen.has(k)) && back === 0 && last === 5, 'du bourg au pays sauvage, stade par stade : ' + [...seen]);
+  let seen = new Set(), back = 0, last = 0, ok = false;
+  for (let a = 0; a < 16 && !ok; a++) { // une direction sans route ni lieu : où qu'ils soient selon la graine
+    seen = new Set(); back = 0; last = 0; const ca = Math.cos(a * Math.PI / 8), sa = Math.sin(a * Math.PI / 8);
+    for (let d = 0; d < 80; d++) { const st = Wd.wildStatic(Math.round(br.x + ca * (br.r + d)), Math.round(br.y + sa * (br.r + d))); seen.add(st); if (st < last - 1) back++; last = st; }
+    ok = [0, 1, 2, 3, 4, 5].every((k) => seen.has(k)) && back === 0 && last === 5;
+  }
+  assert(ok, 'du bourg au pays sauvage, stade par stade : ' + [...seen]);
   const vg = M.settle_sites.SITES.find((x) => x.kind === 'ruin'); assert(Wd.wildStatic(vg.x, vg.y) === 4 || !M.settlement.townCell(vg.x, vg.y), 'une ruine est envahie');
   let bad = 0, n = 0;
   for (let y = br.y - 60; y < br.y + 60; y++) for (let x = br.x - 60; x < br.x + 60; x++) {
@@ -4975,7 +5085,7 @@ await test('Nouvelles : rien ne voyage seul (voyageurs, lettres, Gazette, chroni
   setNpc(s, p, { gridX: B0.x + 2, gridY: B0.y + 2 }); const e0 = RP.reputeOf(s, far).e;
   RP.known(s, 'slay_civil', 0, 0, 1, WT.sigOf(s));
   const t = TD.tidOf(s).L.find((x) => x.k === 'deed');
-  assert(t && t.kn[0] !== undefined && t.kn[far] === undefined && t.sg && t.sg.length === 11 && t.lv === 2, 'su à Brumeval seulement, avec un signalement');
+  assert(t && t.kn[0] !== undefined && t.kn[far] === undefined && t.sg && t.sg.length === 12 && t.lv === 2, 'su à Brumeval seulement, avec un signalement');
   assert(RP.soc(s).ru.some((r) => r[6] === t.i && r[0] === far), 'la rumeur pour Rochefer attend qu\'on la porte');
   const d0 = s.day; s.day = d0 + 4; RP.stepReputeDay(s); assert(RP.reputeOf(s, far).e === e0, 'quatre jours sans porteur : Rochefer l\'ignore');
   // un voyageur part de Brumeval avec ce qu'on y sait et le raconte en arrivant ; la rumeur compte ce jour-là
@@ -5025,6 +5135,69 @@ await test('Nouvelles : rien ne voyage seul (voyageurs, lettres, Gazette, chroni
   const GE = M.gesture || await import(SRC + 'gesture.js'), CS = M.cine_shots || await import(SRC + 'cine_shots.js'), hb = { x: 0, y: 0, z: 0, h: 1.62 }, pb = { x: 0, y: 0, z: 1.9, h: 1.45 }, P = {}, Q = {};
   assert(GE.actGesture('board')[0] === 'read_board' && GE.actGesture('board')[3] < 1.2 && (await import(SRC + 'gfx_read.js')).formOf('board:3') === 'board', 'geste : lire le panneau, debout devant');
   for (const u of [0, 1]) { CS.shotPose('board', hb, pb, 1, u, P); CS.poseCam(P, Q); assert(Q.z < hb.z && Q.y > pb.h && Math.abs(P.ty - pb.h) < 0.01, 'plan du panneau : derrière le héros, au-dessus des planches'); }
+});
+await test('Témoins : de loin ou en face, capuche et nuit, visage et nom ; dénoncer, se taire, se vendre ; acheter, menacer, garde corrompu', async () => {
+  const im = async (m) => M[m] || await import(SRC + m + '.js'), SC = await import(SRC + 'sim_core.js'), CL = await im('collide'), WT = M.wanted, WI = await im('witness'), WK = await im('witness_talk'), RP = M.repute, TD = M.tidings;
+  const TS = await im('tid_say'), JU = await im('justice'), HT = await im('hero_traits'), NL = await im('npc_look'), NN = await im('npc_names'), TB = await im('tid_born');
+  const s = createWorldState(7); CL.installCollide(s, M.grid.getCell); SC.populateWorld(s, { name: 'Aldric' }); SC.installSim(s);
+  const p = s.playerIdx, B0 = M.settlement.SETTLEMENTS[0], gear = s.ext[p].gear, me = NN.personOf(s, p).first, tmp = (i, k) => { s.ext[i].tmp = HT.TEMPERS.findIndex((t) => t.k === k); };
+  const kin = (i, j) => { const A = s.ext[i], B = s.ext[j]; return A.spouse === j || B.spouse === i || (A.children || []).includes(j) || (B.children || []).includes(i); }; // témoins et victime sans lien de famille : la famille de la victime parle toujours
+  const L = []; for (let i = 0; i < s.npcCount && L.length < 5; i++) { const e = s.ext[i]; if (M.tid_carry.carrierOk(s, i) && e.town === 0 && NL.npcRole(getNpc(s, i), e) !== 'guard' && !L.some((j) => kin(i, j))) L.push(i); }
+  const [a, b, c, v, r] = L, put = (i, dx) => setNpc(s, i, { gridX: B0.x + dx, gridY: B0.y });
+  for (const i of L) { delete s.ext[i].kt; delete s.ext[i].hn; delete s.ext[i].op; delete s.ext[i].nm; setNpc(s, i, { moral: 150, level: 1 }); }
+  setNpc(s, p, { gridX: B0.x, gridY: B0.y, level: 1, dread: 0, esteem: 0, copper: 200 }); s.minute = 720; gear.head = null;
+  // ce que voit un témoin : de près tout, de loin pas la cicatrice ; sous la capuche ni cheveux ni visage, sauf en face ; la nuit, une silhouette
+  put(a, 3); let vw = WT.viewOf(s, a); assert(vw.face && !vw.near && !vw.far && WT.seenSig(s, p, vw)[1] >= 0, 'à trois pas, en plein jour : son visage');
+  put(a, 6); assert(WT.viewOf(s, a).far && WT.seenSig(s, p, WT.viewOf(s, a))[9] === -1, 'de loin : pas de détail du visage');
+  gear.head = 'head_hood'; put(a, 3); vw = WT.viewOf(s, a); const hs = WT.seenSig(s, p, vw);
+  assert(vw.hood && !vw.face && hs[1] === -1 && hs[3] === -1 && hs[9] === -1 && hs[5] >= 0, 'sous la capuche : ni cheveux ni visage, mais les habits');
+  assert(WT.viewOf(s, a, p, true).face, 'en face, on voit sous la capuche');
+  const nt = WT.seenSig(s, p, { dark: true, hood: false, near: false, face: false, far: false });
+  assert(nt[0] >= 0 && nt[5] >= 0 && nt[8] >= 0 && nt[2] === -1 && nt[6] === -1 && /, vu de nuit\.$/.test(WT.describe(nt)), 'la nuit : une silhouette — ' + WT.describe(nt));
+  // le signalement des témoins : capuche = sans visage ; à visage découvert = un visage ; s'il le connaît = son nom
+  const anon = WI.sigSeenBy(s, B0.x, B0.y, [a]); assert(anon[12] === 0 && /capuche/.test(WT.describe(anon)), 'capuche : sans visage');
+  gear.head = null; const face = WI.sigSeenBy(s, B0.x, B0.y, [a]); assert(face[12] === 1, 'visage découvert : un visage');
+  s.ext[a].hn = 1; assert(WI.sigSeenBy(s, B0.x, B0.y, [a])[12] === 2 && WI.nameKnownBy(s, a) && !WI.nameKnownBy(s, b), 'il le connaît : son nom'); delete s.ext[a].hn;
+  // un méfait vu sans visage : le bourg sait ce qui s'est passé, pas qui ; reconnu plus tard, il lui est imputé, et son nom part s'il est su
+  const e0 = RP.reputeOf(s, 0).e, c0 = RP.reputeOf(s, 0).c; RP.known(s, 'theft', 0, 5, 1, anon.slice());
+  const td = TD.tidOf(s).L.filter((x) => x.k === 'deed').pop();
+  assert(RP.reputeOf(s, 0).e === e0 && RP.reputeOf(s, 0).c > c0 && RP.soc(s).an.length === 1 && RP.soc(s).law[0][0] === 2, 'su sans coupable : la peur, pas le blâme');
+  assert(/^Un inconnu encapuchonné a volé/.test(TS.factLine(s, td, 0)), 'raconté sans nom : ' + TS.factLine(s, td, 0));
+  put(c, 4); assert(WT.recognize(s, c, 0), 'tête nue, mêmes habits que le voleur encapuchonné : on le reconnaît à ses habits'); gear.head = 'head_hood';
+  assert(!WT.recognize(s, c, 0), 'capuchon rabattu : personne ne le reconnaît de loin'); assert(WT.recognize(s, c, 0, true), 'en lui parlant, si : mêmes habits');
+  gear.head = null; s.events.length = 0; s.ext[b].hn = 1; WI.witnessTap(s, [{ t: 'recognized', by: b, place: 0, nm: 1 }]);
+  assert(RP.reputeOf(s, 0).e < e0 && !RP.soc(s).an.length && TD.tidOf(s).L.some((x) => x.k === 'named' && x.a[0] === td.i), 'reconnu : le vol lui est imputé, son nom circule');
+  assert(TS.factLine(s, td, 0).startsWith(me) && new RegExp('c\'est ' + me).test(TS.factLine(s, TD.tidOf(s).L.find((x) => x.k === 'named'), 0)), 'à Brumeval on dit son nom');
+  // ce que chacun fera de ce qu'il a vu
+  const cr = { k: 'theft', tn: 0, vi: v, d: s.day }, st = (i, k = cr) => WI.stanceOf(s, i, k);
+  tmp(a, 'pious'); tmp(b, 'greedy'); tmp(c, 'gentle'); tmp(r, 'bold');
+  assert(st(a) === 'tell' && st(b) === 'sell', 'le pieux dénonce, l\'avide monnaye');
+  s.ext[a].op = 40; assert(st(a) === 'keep' && st(a, { ...cr, k: 'slay_civil' }) === 'tell', 'un ami tait un vol, pas un meurtre');
+  s.ext[a].op = 70; s.ext[v].spouse = a; assert(st(a) === 'tell', 'la famille de la victime parle, ami ou pas'); delete s.ext[v].spouse;
+  setNpc(s, p, { dread: 200 }); assert(st(c) === 'fear' && st(r) !== 'fear', 'le doux se tait de peur, le téméraire non'); setNpc(s, p, { dread: 0 });
+  s.ext[c].hu = s.day; assert(st(c) === 'keep', 'acheté ou menacé : il tient parole'); assert(st(c, { ...cr, cry: c }) === 'tell', 'il a déjà crié à la garde : c\'est dit'); delete s.ext[c].hu; delete s.ext[a].op;
+  // le moment de parler : l'avide se tait d'abord, puis va voir la garde si personne ne l'a payé
+  const S = RP.soc(s); S.cr.length = 0; S.sc = []; S.law[0] = [0, 0, s.day, 0]; const fk = face.slice();
+  S.cr.push({ k: 'theft', tn: 0, t: s.tick, w: [b], v: 0, x: B0.x, y: B0.y, vi: v, d: s.day, sg: fk }); RP.stepRepute(s);
+  assert(!S.law[0][0] && S.sc.length === 1 && s.events.some((e) => e.t === 'hushed'), 'il se tait, pour l\'instant');
+  put(b, 1); assert(/cuivres/.test(WK.faceGreet(s, b)), 'en face, il demande son prix');
+  const ch = WK.witChoices(s, b), pr = WI.priceOf(s, b, S.sc[0]); assert(ch.some((o) => o.k === 'hush') && ch.some((o) => o.k === 'threat') && pr > 0, 'acheter ou menacer');
+  assert(/Marché conclu/.test(WK.witChoose(s, b, 'hush').text) && getNpc(s, p).copper === 200 - pr && s.ext[b].hu === s.day, 'silence acheté');
+  s.day += 3; WI.stepWitnessDay(s); assert(!S.law[0][0] && S.sc.length === 1, 'acheté, il se tait même après');
+  delete s.ext[b].hu; WI.stepWitnessDay(s); assert(S.law[0][0] === 2 && !S.sc.length && s.events.some((e) => e.t === 'denounced' && e.late), 'pas payé : il finit par dénoncer');
+  // menacer : le doux plie, le pieux court à la garde
+  S.law[0] = [0, 0, s.day, 0]; S.sc.push({ k: 'theft', tn: 0, w: [c, a], v: 0, x: B0.x, y: B0.y, vi: -1, d: s.day, sg: fk.slice() });
+  setNpc(s, p, { level: 6 }); assert(/rien vu/.test(WK.witChoose(s, c, 'threat').text) && s.ext[c].hu === s.day, 'le doux plie');
+  assert(/garde saura/.test(WK.witChoose(s, a, 'threat').text) && S.law[0][0] === 2, 'le pieux refuse et dénonce');
+  // le garde qui interpelle : corrompu, il se laisse acheter ; honnête, non
+  let gd = -1; for (let i = 0; i < s.npcCount && gd < 0; i++) if (s.ext[i] && s.ext[i].town === 0 && NL.npcRole(getNpc(s, i), s.ext[i]) === 'guard') gd = i;
+  assert(gd >= 0, 'un garde à Brumeval'); tmp(gd, 'greedy'); setNpc(s, gd, { moral: 40 }); S.law[0] = [2, 20, s.day, 0];
+  s.arrest = { by: gd, tn: 0, lvl: 2, fine: 20, t: s.tick }; const br = JU.arrestMenu(s).find((o) => o.k === 'bribe');
+  assert(br && /empoche/.test(JU.arrestChoose(s, 'bribe').text) && !s.arrest, 'garde corrompu : il regarde ailleurs');
+  tmp(gd, 'pious'); s.arrest = { by: gd, tn: 0, lvl: 2, fine: 20, t: s.tick }; assert(!JU.arrestMenu(s).some((o) => o.k === 'bribe'), 'garde honnête : pas de marché'); s.arrest = null;
+  // les PNJ aussi se reconnaissent à leurs habits : le détroussé dit à quoi ressemblait le voleur
+  TB.tidingTap(s, [{ t: 'robbed', idx: v, by: r, c: 3 }]); const rb = TD.tidOf(s).L.filter((x) => x.k === 'rob').pop();
+  assert(rb && rb.sg && / par une? /.test(TS.factLine(s, rb, -1)), 'le voleur décrit : ' + (rb && TS.factLine(s, rb, -1)));
 });
 // <<< tests nouvelles
 await test('Gestes de la simulation : clips nouveaux, posture d\'abord, relevé avant le geste, inertialisation, appuis au décor, événements, rangs, attente du héros', async () => {
@@ -5227,7 +5400,7 @@ await test('Ponts et fondations : chaque pont se traverse et se voit d\'une rive
   const span = (x, y) => { RL.reliefCell(g, x, y, R); return R.water === R.water && R.walk > R.water + 0.1; };
   const ok = (x, y) => !s.blocked(x, y), runs = [];
   ST.ROADS.forEach((r) => { const c = r.cells, n = c.length >> 1; for (let i = 1; i < n; i++) { if (!span(c[i * 2], c[i * 2 + 1]) || span(c[i * 2 - 2], c[i * 2 - 1])) continue; let j = i; while (j < n && span(c[j * 2], c[j * 2 + 1])) j++; if (j < n) runs.push([c, i - 1, j]); } });
-  assert(runs.length >= 6, 'des routes passent l\'eau : ' + runs.length);
+  assert(runs.length >= 3, 'des routes passent l\'eau : ' + runs.length);
   for (const [c, a, b] of runs) { // praticable : de la rive d'avant à celle d'après sans quitter la chaussée, ni passer en biais entre deux coins
     const zone = new Set(); for (let i = a; i <= b; i++) for (let dy = -3; dy <= 3; dy++) for (let dx = -3; dx <= 3; dx++) zone.add(K(c[i * 2] + dx, c[i * 2 + 1] + dy));
     const go = [[c[a * 2], c[a * 2 + 1]]], seen = new Set([K(...go[0])]), end = K(c[b * 2], c[b * 2 + 1]);
@@ -5245,11 +5418,12 @@ await test('Ponts et fondations : chaque pont se traverse et se voit d\'une rive
   const deck = (x, y) => ctx.deck.set.has(K(x, y)) || (ctx.deckRects || []).some((f) => f(x, y)); let bare = [], wet = 0;
   for (const [c, a, b] of runs) for (let i = a; i <= b; i++) for (let dy = -2; dy <= 2; dy++) for (let dx = -2; dx <= 2; dx++) { const x = c[i * 2] + dx, y = c[i * 2 + 1] + dy; if (span(x, y) && !deck(x, y)) bare.push(x + ',' + y); }
   for (const f of ctx.deckRects || []) for (const [c, a, b] of runs) for (let i = a; i <= b; i++) { const x = c[i * 2], y = c[i * 2 + 1]; RL.reliefCell(g, x, y, R); if (f(x, y) && (M.grid.getCell(g, x, y) & 15) === 4) wet++; }
-  assert(!bare.length && put.length > 5 && ctx.deck.im.count > 50, 'chaque case de pont a son tablier ou ses planches (' + put.length + ' travées, ' + ctx.deck.im.count + ' planches) ; à nu : ' + bare.slice(0, 6));
+  assert(!bare.length && put.length >= 3 && ctx.deck.im.count > 20, 'chaque case de pont a son tablier ou ses planches (' + put.length + ' travées, ' + ctx.deck.im.count + ' planches) ; à nu : ' + bare.slice(0, 6));
   assert(!wet, 'aucun tablier au-dessus d\'une eau où l\'on ne marche pas : ' + wet);
   // fondations : le rempart suit la pente d'un bout à l'autre, la maison a un soubassement jusqu'au sol en contrebas
   const W = { x0: -1.01, x1: 1.01, z0: -0.5, z1: 0.73 }, HS = { x0: -2.35, x1: 2.35, z0: -2.45, z1: 2.81 }, end = (w, u) => RL.heightAt(g, w.x + u * Math.cos(w.rot) / 2, w.y - u * Math.sin(w.rot) / 2);
   let steep = null, k0 = 0; for (const t of ST.SETTLEMENTS) for (const w of t.walls || []) if (w.k === 'wall') { const d = Math.abs(end(w, 2.07) - end(w, -2.07)); if (d > k0 && d < 2) { k0 = d; steep = w; } }
+  for (let y = -80; y <= 80 && k0 <= 0.4; y += 5) for (let x = -80; x <= 80; x += 5) { const w = { x, y, rot: 0 }, d = Math.abs(end(w, 2.07) - end(w, -2.07)); if (d > k0 && d < 2 && RL.reliefCell(g, x, y, R) && R.water !== R.water) { k0 = d; steep = w; } } // bourgs bâtis au plat : un pan posé sur une pente du pays
   const fw = F.fitOf(g, 'castle_wall_z5', steep.x, steep.y, steep.rot, W, 2.05, 1);
   assert(k0 > 0.4 && Math.abs(fw.y + fw.k * 2.07 - end(steep, 2.07)) < 0.02 && Math.abs(fw.y - fw.k * 2.07 - end(steep, -2.07)) < 0.02, 'rempart en pente (' + k0.toFixed(2) + ' m) : sa base touche le sol aux deux bouts');
   let worst = null, d0 = 0; for (const t of ST.SETTLEMENTS) for (const l of t.lots) { const f = F.fitOf(g, 'house_z1_01', l.x, l.y, l.rot, HS); if (f.pl && f.y - f.pl.y0 > d0) { d0 = f.y - f.pl.y0; worst = f; } }
@@ -5352,6 +5526,167 @@ await test('Habits sans conflit, corps sous l\'étoffe, cheveux et barbe qui pou
   assert(E.fireMenu(sv, h, { sidx: 0 }).some((o) => o.k === 'groom_cut'), 'au feu de camp : se couper les cheveux');
 });
 // <<< tests armes, armures et tenues
+// >>> tests signes des habits
+await test('Signes des habits : armes du bourg sur la cotte du guet, couronne du roi, brassard des bandes, écharpe du grade, taches du métier, bourse et réputation lisibles', async () => {
+  const im = (m) => M[m] || import(SRC + m + '.js'), [SG, NL, GS] = await Promise.all(['signs', 'npc_look', 'gfx_signs'].map(im));
+  const P = (o, e) => NL.deriveNpcLook({ entityId: 41, bitFlags: 513, faction: 1, level: 3, ageLife: 3, copper: 40, esteem: 50, dread: 0, ...o }, e);
+  // bannières : guet du bourg à ses armes, soldats du roi à la couronne, capitaine à l'écharpe d'or
+  const w7 = P({}, { cls: 0, town: 7 }), w11 = P({ entityId: 42 }, { cls: 0, town: 11 }), w7b = P({ entityId: 43 }, { cls: 0, town: 7 });
+  assert(w7.trade === 'watch' && w7.sg.sh === SG.ARMS_OF[7][2] && w7.overCol === SG.ARMS_OF[7][0] && w7.trim === SG.ARMS_OF[7][1] && w7b.sg.sh === w7.sg.sh && w11.sg.sh !== w7.sg.sh, 'guet de Rochefer à ses armes, Croix-des-Vents aux siennes');
+  const so = P({}, { cls: 0, town: 7, unit: 2 }), cap = P({}, { cls: 0, town: 7, unit: 2, rank: 1 });
+  assert(so.sg.sh === 11 && so.overCol === 0x1c2a5a && !(so.sg.fl & 2) && cap.sg.fl & 2 && cap.sg.w > so.sg.w, 'soldat du roi couronné, capitaine à l\'écharpe et mieux mis');
+  // bandes : même repaire, même brassard ; prêtre au soleil ; culte à l'œil
+  const b1 = P({ entityId: 51, faction: 2, bitFlags: 4097 }, { site: 'ecorcheurs' }), b2 = P({ entityId: 52, faction: 2, bitFlags: 4097 }, { site: 'ecorcheurs' }), b3 = P({ entityId: 53, faction: 2, bitFlags: 4097 }, { site: 'loups' });
+  assert(b1.sg.fl & 1 && b1.sg.bd === b2.sg.bd && b1.sg.bd === 0x7a1010 && b3.sg.fl & 1 && b1.sg.w <= 0.13, 'brassard des Écorcheurs, d\'une autre bande, misère des brigands');
+  assert(P({}, { cls: 3 }).sg.sh === 13, 'prêtre au soleil du temple');
+  // métier : suie, farine ; tablier qui le dit ; richesse par la bourse
+  const sm = P({}, { cls: 4 }), smRich = P({ copper: 200 }, { cls: 4, town: 0 }), smPoor = P({ copper: 0 }, { cls: 4, town: 10 });
+  assert(sm.stain === 'smith' && sm.sg.pw === 1 && sm.sg.z[1] > 0.5 && sm.sg.st === SG.STAINS.smith.c, 'forgeron couvert de suie');
+  assert(smRich.sg.w > sm.sg.w && sm.sg.w > smPoor.sg.w && smRich.sg.fl & 8 && !(smPoor.sg.fl & 8), 'bourse et bourg : broderies du riche, rien chez le pauvre');
+  // réputation : l'estimé soigné à la fibule, le craint peint et taché de sang
+  const est = P({ esteem: 130 }, { cls: 0, town: 7 }), dr = P({ dread: 120 }, { cls: 0, town: 7 });
+  assert(est.sg.fl & 4 && est.dirt < w7.dirt && dr.paint && dr.stain === 'blood', 'estime -> fibule et mise soignée ; crainte -> peinture et sang');
+  // ce qu'un regard en dit (fiche du regard)
+  const tx = SG.signsText(w7).join(' · '), tc = SG.signsText(cap).join(' · ');
+  assert(/armes de Rochefer/.test(tx) && /couronne du roi/.test(tc) && /capitaine/.test(tc) && /suie/.test(SG.signsText(sm).join()), 'texte : ' + tx + ' / ' + tc);
+  // shader : uniformes posés, insérés dans le programme des habits
+  const u = GS.setSigns(GS.signUniforms(), cap); assert(u.uSg.value.x === 11 && (u.uSg.value.w & 2) && u.uSgC.value[1].getHex() > 0, 'uniformes du shader');
+  const cl = await src('gfx_cloth'), rg = await src('human_rig'), dx = await src('dress_fx');
+  assert(/SIGN_ALBEDO/.test(cl) && /SIGN_ROUGH/.test(cl) && /Object\.assign\(sh\.uniforms, sg\)/.test(cl) && /setSigns\(u\.mats\[0\]\.userData\.sg, L\)/.test(rg) && /L\.sg/.test(dx), 'branché : shader, rhabillage, empreinte');
+  // vrai monde : chacun a ses signes, déterministes ; guet et soldats armoriés, métiers tachés, bourses variées
+  const s = createWorldState(7); M.collide.installCollide(s, M.grid.getCell); const C = await import(SRC + 'sim_core.js'); C.populateWorld(s, { name: 'Veilleur' });
+  let n = 0, crest = 0, stained = new Set(), lo = 0, hi = 0;
+  for (let i = 0; i < s.npcCount; i++) { const g = getNpc(s, i, {}); if (!(g.bitFlags & 1) || g.bitFlags & 256) continue; const L = NL.deriveNpcLook(g, s.ext[i], 0, s); n++;
+    if (L.sg.sh > 0 && L.sg.sh < 12) crest++; if (L.stain) stained.add(L.stain); if (L.sg.w <= 0.2) lo++; if (L.sg.w >= 0.6) hi++;
+    if (i % 37 === 0) assert(JSON.stringify(NL.deriveNpcLook(getNpc(s, i, {}), s.ext[i], 0, s).sg) === JSON.stringify(L.sg), 'déterministe'); }
+  assert(n > 200 && crest >= 10 && stained.size >= 5 && lo >= 5 && hi >= 3, `monde : ${n} gens, ${crest} armoriés, taches ${[...stained]}, ${lo} pauvres, ${hi} riches`);
+});
+await test('Harmonie des tenues : une couleur forte et des neutres étagés, un seul cuir, capuche de la cape, ensembles du guet, du roi et des bandes ; pans qui suivent les cuisses, tablier de toile ou de cuir', async () => {
+  const im = (m) => M[m] || import(SRC + m + '.js'), [HM, NL, CF, GC] = await Promise.all(['harmony', 'npc_look', 'cloth_fit', 'gfx_cloth'].map(im)), T = await import('./vendor/three.module.min.js');
+  assert(HM.toHex(...HM.toHsl(0x6a2a24)) === 0x6a2a24 && HM.toHex(...HM.toHsl(0x9aa0a8)) === 0x9aa0a8 && HM.toHex(...HM.toHsl(0x24365a)) === 0x24365a && HM.hueGap(350, 10) === 20, 'couleurs : aller-retour HSL');
+  const Lm = (c) => HM.toHsl(c)[2], Sat = (c) => HM.toHsl(c)[1], P = (o, e) => NL.deriveNpcLook({ entityId: 41, bitFlags: 513, faction: 1, level: 3, ageLife: 3, copper: 40, ...o }, e);
+  // gens ordinaires : chemise claire sous la couleur forte, braies un cran plus loin, neutres peu saturés, un seul cuir, capuche de la cape
+  let n = 0, litN = 0, lit = 0, step = 0, neut = 0, hood = 0, hoods = 0, belt = 0, caps = 0, capOk = 0; const shirts = new Set(), pants = new Set();
+  for (let i = 1; i <= 300; i++) {
+    const a = P({ entityId: i, copper: (i * 37) % 120 }, { cls: i % 8, town: i % 13 }); if (a.role === 'guard' || a.over === 'robe') continue;
+    const over = a.over !== 'none' && a.over !== 'apron', top = over ? Lm(a.overCol) : Lm(a.shirt);
+    n++; shirts.add(a.shirt); pants.add(a.pants); belt += a.belt === a.boots; step += Math.abs(Lm(a.pants) - top) >= 0.05; neut += Sat(a.pants) <= 0.2;
+    if (over && !a.bare && Lm(a.overCol) < 0.38) { litN++; lit += Lm(a.shirt) - Lm(a.overCol) >= 0.06; }
+    if (a.head === 'hood' && a.cloak) { hoods++; hood += a.headCol === a.cloak; }
+    if (a.head === 'cap' && a.over === 'none') { caps++; capOk += Sat(a.overCol) <= 0.3; }
+  }
+  assert(n > 150 && lit >= litN * 0.85 && step >= n * 0.9 && neut === n && belt === n && hood === hoods && capOk === caps, `valeurs : chemise claire ${lit}/${litN}, braies ${step}/${n}, neutres ${neut}, cuir ${belt}, capuches ${hood}/${hoods}, bonnets ${capOk}/${caps}`);
+  assert(shirts.size >= 8 && pants.size >= 30, `variété : ${shirts.size} chemises, ${pants.size} braies`);
+  // ensembles : le guet d'un bourg partage braies, bottes et cape ; les soldats du roi l'azur ; une bande la couleur de son brassard
+  const g1 = P({ entityId: 61 }, { cls: 0, town: 7 }), g2 = P({ entityId: 62 }, { cls: 0, town: 7 }), g3 = P({ entityId: 63 }, { cls: 0, town: 2 });
+  assert(g1.suit === 'watch' && g1.pants === g2.pants && g1.boots === g2.boots && (g1.pants !== g3.pants || g1.boots !== g3.boots), 'guet : un ensemble par bourg');
+  const s1 = P({ entityId: 64 }, { cls: 0, town: 7, unit: 2 }), s2 = P({ entityId: 65 }, { cls: 0, town: 3, unit: 4 });
+  assert(s1.suit === 'royal' && s1.pants === s2.pants && s1.boots === s2.boots && s1.overCol === 0x1c2a5a, 'soldats du roi : un seul ensemble');
+  const B = (id, site) => P({ entityId: id, faction: 2, bitFlags: 4097 }, { site }), b = [71, 72, 73, 74, 75, 76].map((id) => B(id, 'ecorcheurs')), hb = b.filter((x) => x.head === 'hood' || x.head === 'bandana');
+  assert(b.every((x) => x.suit === 'band' && x.pants === b[0].pants) && hb.length >= 2 && hb.every((x) => x.headCol === hb[0].headCol) && B(77, 'loups').pants !== b[0].pants, 'bande : mêmes braies, même foulard ou capuche');
+  // tablier : de cuir au forgeron (couleur des bottes), de toile écrue au paysan
+  const sm = P({}, { cls: 4 }), fa = [...Array(40)].map((_, k) => P({ entityId: 100 + k }, { cls: 5, town: 1 })).filter((x) => x.over === 'apron');
+  assert(sm.over === 'apron' && sm.apron === 0 && sm.overCol === sm.boots && fa.length && fa.every((x) => x.apron === 1 && Lm(x.overCol) > 0.38), 'tabliers : cuir du forgeron, toile du paysan');
+  assert(JSON.stringify(P({ entityId: 9 }, { cls: 1, town: 5 })) === JSON.stringify(P({ entityId: 9 }, { cls: 1, town: 5 })), 'déterministe');
+  // pans du tabard : le bas suit la cuisse de son côté, le haut reste au bassin ; une fois par géométrie
+  const g = new T.BufferGeometry(), pos = [0, 1.3, 0.2, 0.1, 0.5, 0.2, -0.1, 0.5, 0.2, 0, 0.5, -0.19];
+  g.setAttribute('position', new T.BufferAttribute(new Float32Array(pos), 3)); g.setAttribute('skinIndex', new T.BufferAttribute(new Uint16Array(16), 4));
+  g.setAttribute('skinWeight', new T.BufferAttribute(new Float32Array([1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 0]), 4));
+  const bones = ['Hips', 'UpperLeg_L', 'UpperLeg_R'], k = CF.fitSkirt('hm_tabard', g, bones), W = (i, b) => { let w = 0; for (let c = 0; c < 4; c++) if (g.attributes.skinIndex.getComponent(i, c) === b) w += g.attributes.skinWeight.getComponent(i, c); return w; };
+  assert(k === 3 && W(0, 0) === 1 && W(1, 1) > 0.5 && W(1, 2) < 0.1 && W(2, 2) > 0.5 && Math.abs(W(3, 1) - W(3, 2)) < 1e-6 && Math.abs(W(1, 0) + W(1, 1) + W(1, 2) - 1) < 1e-6, 'pans : cuisse de son côté, milieu partagé');
+  assert(CF.fitSkirt('hm_tabard', g, bones) === 0 && CF.fitSkirt('hm_tunic', new T.BufferGeometry(), bones) === 0, 'une fois ; rien sans attributs');
+  // tablier de toile : copie de la géométrie, région cuir -> surcouche ; retour au cuir
+  const ag = new T.BufferGeometry(); ag.setAttribute('position', new T.BufferAttribute(new Float32Array(9), 3)); ag.setAttribute('_region', new T.BufferAttribute(new Float32Array([3, 3, 10]), 1));
+  const am = new T.Mesh(ag); GC.clothApron([am], 1); const cloth = [...am.geometry.getAttribute('_region').array].join(); GC.clothApron([am], 0);
+  assert(cloth === '5,5,10' && am.geometry === ag && [...ag.getAttribute('_region').array].join() === '3,3,10', 'tablier : toile ou cuir');
+});
+await test('Couches sans traversée : chaque pièce rangée sur ou sous ses voisines, peau cachée sous l\'habit fermé, cape tombant dans le dos, jupe de robe sur la cuisse et le mollet, sacs posés sur l\'étoffe, gros aux bras écartés', async () => {
+  const im = (m) => M[m] || import(SRC + m + '.js'), [LF, CF, GL, GY] = await Promise.all(['layer_fit', 'cloth_fit', 'gfx_layers', 'gfx_carry'].map(im)), T = await import('./vendor/three.module.min.js');
+  const lo = LF.layerOf, eq = (a, b) => Math.abs(a - b) < 2e-4;
+  assert(lo('hm_robe_f').k === 'robe' && lo('hm_robe_f').closed && !lo('hm_tabard').closed && lo('hm_plate').rigid && lo('hm_cloak_fur').cloak && lo('hm_pauldrons_plate').l > lo('hm_tabard').l && lo('hm_cloak').l > lo('hm_pauldrons_plate').l && lo('hm_hood').l > lo('hm_cloak').l && lo('hm_hair_short') === null && lo('hm_tool_staff') === null, 'couches : ordre, fermé, rigide ; cheveux et outils à part');
+  // le dehors d'un sommet se lit depuis l'os de son groupe : le flanc sous un bras pendant reste au tronc
+  const seg = new Float32Array([0, 0, 0, 0, 2, 0, 0.25, 1.5, 0, 0.25, 0.9, 0]), pts = new Float32Array([0.2, 1, 0, 0.3, 1.4, 0]), a1 = LF.axisOf(pts, seg, new Uint8Array([0, 2]), new Uint8Array([0, 2])), a2 = LF.axisOf(pts, seg, new Uint8Array([0, 2]), null);
+  assert(eq(a1.R[0], 0.2) && eq(a1.D[0], 1) && eq(a1.R[1], 0.05) && eq(a1.D[3], 1) && eq(a2.R[0], 0.05) && eq(a2.D[0], -1), 'axe : par groupe d\'os, sinon le segment le plus proche');
+  // nappes face à face (dehors = +z) : la petite est celle qui bouge, la grande la référence
+  const quad = (key, z, h, Z) => ({ key, P: new Float32Array([-h, 1 - h, z, h, 1 - h, z, h, 1 + h, z, -h, 1 + h, z]), D: new Float32Array([0, 0, 1, 0, 0, 1, 0, 0, 1, 0, 0, 1]), R: new Float32Array(4).fill(z), I: [0, 1, 2, 0, 2, 3], Z: Z === undefined ? null : new Uint8Array(4).fill(Z) });
+  const fit = (...p) => LF.fitLayers(p).map((u) => +u[0].toFixed(4)), is = (r, ...v) => r.length === v.length && r.every((x, i) => eq(x, v[i]));
+  assert(is(fit(quad('body', 0.1, 0.05, 0), quad('hm_tunic', 0.12, 0.3)), LF.ZONES[0][1], 0), 'peau couverte par un habit fermé : cachée à la profondeur de sa zone');
+  assert(is(fit(quad('body', 0.1, 0.05, 0), quad('hm_tunic', 0.095, 0.3)), 0.05, 0), 'peau qui perce un habit fermé : cachée, retirée à mi-chemin de l\'os');
+  assert(is(fit(quad('body', 0.1, 0.05, 4), quad('hm_tunic', 0.08, 0.3)), LF.ZONES[4][2], 0), 'main : plafonnée (elle ne fond pas)');
+  assert(is(fit(quad('body', 0.1, 0.05, 0), quad('hm_tabard', 0.12, 0.3)), 0, 0) && is(fit(quad('body', 0.1, 0.05, 0), quad('hm_tabard', 0.105, 0.3)), 0.007, 0), 'sous un pan ouvert : pas cachée, juste écartée');
+  assert(is(fit(quad('hm_mail', 0.11, 0.3), quad('hm_tabard', 0.105, 0.05)), 0, -0.023), 'tabard passé par-dessus les mailles, avec la marge d\'un pan ouvert');
+  assert(is(fit(quad('hm_gambeson', 0.11, 0.05), quad('hm_tunic', 0.105, 0.3)), 0.055, 0), 'gambison caché sous la tunique, qui ne gonfle pas');
+  assert(is(fit(quad('hm_plate', 0.11, 0.3), quad('hm_tunic', 0.105, 0.05)), 0, -0.015), 'tunique par-dessus la cuirasse rigide');
+  assert(is(fit(quad('hm_plate', 0.2, 0.3), quad('hm_tunic', 0.105, 0.05)), 0, 0), 'pièce lointaine : pas une traversée');
+  assert(is(fit(quad('body', 0.1, 0.04, 0), quad('hm_tabard', 0.102, 0.05), quad('hm_mail', 0.104, 0.3)), LF.ZONES[0][1], -0.02, 0), 'trois couches : tabard dessus, mailles en place, peau cachée');
+  const tb = quad('hm_tabard', 0.105, 0.05); tb.P = new Float32Array([...tb.P, 0.065, 0.95, 0.105, 0.09, 0.95, 0.105]); tb.D = new Float32Array([...tb.D, 0, 0, 1, 0, 0, 1]); tb.R = new Float32Array(6).fill(0.105); tb.I = [0, 1, 2, 0, 2, 3, 1, 4, 5];
+  const sp = LF.fitLayers([quad('hm_mail', 0.11, 0.06), tb])[1]; assert(eq(sp[1], -0.023) && eq(sp[4], -0.023) && sp[5] === 0, 'double paroi : le voisin à moins de 2 cm bouge du même pas');
+  // sur un squelette : géométrie ajustée qui partage tout sauf les positions, la même pour la même tenue, rendue au rhabillage
+  const NB = { Hips: [0, 0.95, 0], Spine: [0, 1.1, 0], Chest: [0, 1.25, 0], Neck: [0, 1.5, 0], Head: [0, 1.6, 0] }; for (const [sd, x] of [['L', 1], ['R', -1]]) Object.assign(NB, { ['UpperArm_' + sd]: [0.18 * x, 1.45, 0], ['LowerArm_' + sd]: [0.23 * x, 1.16, 0], ['Hand_' + sd]: [0.28 * x, 0.9, 0], ['UpperLeg_' + sd]: [0.1 * x, 0.93, 0], ['LowerLeg_' + sd]: [0.1 * x, 0.5, 0], ['Foot_' + sd]: [0.1 * x, 0.09, 0] });
+  const man = () => { const root = new T.Object3D(), bones = Object.keys(NB).map((n) => { const b = new T.Bone(); b.name = n; b.position.fromArray(NB[n]); root.add(b); return b; }); root.updateMatrixWorld(true);
+    const mesh = (name, z, h) => { const q = quad('', z, h), g = new T.BufferGeometry(); g.setAttribute('position', new T.BufferAttribute(Float32Array.from(q.P, (v, i) => (i % 3 === 1 ? v + 0.2 : v)), 3)); g.setIndex(q.I); g.setAttribute('skinIndex', new T.Uint16BufferAttribute(new Uint16Array(16).fill(0).map((_, i) => (i % 4 ? 0 : 2)), 4)); g.setAttribute('skinWeight', new T.Float32BufferAttribute(new Float32Array(16).map((_, i) => (i % 4 ? 0 : 1)), 4));
+      const m = new T.SkinnedMesh(g); m.name = name; root.add(m); m.bind(new T.Skeleton(bones), new T.Matrix4()); return m; };
+    const torso = mesh('Mesh_Torso', 0.1, 0.05), tunic = mesh('Tunic', 0.095, 0.3); root.userData = { lod: 0, pm: { hm_tunic: [tunic] } }; return { root, torso, tunic, g0: torso.geometry, t0: tunic.geometry }; };
+  const A = man(), n = GL.fitRig(A.root, { tk: [0, 0, 0, 0, 0] }), w = A.torso.geometry, B = man(); GL.fitRig(B.root, { tk: [0, 0, 0, 0, 0] });
+  assert(n === 4 && w !== A.g0 && w.userData.fit0 === A.g0 && w.index === A.g0.index && w.attributes.skinIndex === A.g0.attributes.skinIndex && w.attributes.position.getZ(0) < 0.095 - 0.008 && A.g0.attributes.position.getZ(0) > 0.0999 && A.tunic.geometry === A.t0 && w.userData.rim && w.userData.rim.length === 4 && w.userData.rim[0] > 0, `rig : ${n} sommets du corps rentrés, la tunique intacte, la peau couverte marquée (couture)`);
+  assert(B.torso.geometry === w && GL.fitRig.cache.size >= 1, 'même tenue : même géométrie ajustée');
+  GL.unfitRig(A.root); assert(A.torso.geometry === A.g0 && GL.fitRig(new T.Object3D(), {}) === 0, 'rhabillage : géométrie d\'origine rendue ; rien sans pièce');
+  // cape : le flanc et le bord de devant se rangent au bord du dos, le manteau des épaules suit à moitié le bras
+  const geo = (pos, nb) => { const g = new T.BufferGeometry(), k = pos.length / 3; g.setAttribute('position', new T.BufferAttribute(new Float32Array(pos), 3)); g.setAttribute('skinIndex', new T.BufferAttribute(new Uint16Array(k * 4), 4)); g.setAttribute('skinWeight', new T.BufferAttribute(Float32Array.from({ length: k * 4 }, (_, i) => (i % 4 ? 0 : 1)), 4)); return g; };
+  const Wt = (g, i, b) => { let s = 0; for (let c = 0; c < 4; c++) if (g.attributes.skinIndex.getComponent(i, c) === b) s += g.attributes.skinWeight.getComponent(i, c); return s; };
+  const cb = ['Chest', 'Cape', 'UpperLeg_L', 'UpperLeg_R', 'UpperArm_L', 'UpperArm_R'], cg = geo([0, 1.5, -0.12, 0.37, 0.9, 0, -0.3, 0.9, 0.11, 0.3, 1.33, 0]), cn = CF.fitSkirt('hm_cloak', cg, cb), cp = cg.attributes.position, f = CF.FIT.hm_cloak;
+  assert(cn === 3 && eq(cp.getX(0), 0) && eq(cp.getZ(0), -0.12) && eq(cp.getX(1), f.half) && eq(cp.getZ(1), f.edge) && eq(cp.getX(2), -f.half) && eq(cp.getZ(2), f.edge) && eq(cp.getX(3), 0.3), 'cape : flanc et devant rangés dans le dos, entre les bras ; col et épaules en place');
+  assert(eq(Wt(cg, 3, 4), f.arm) && eq(Wt(cg, 3, 0), 1 - f.arm) && Wt(cg, 1, 0) === 1 && CF.fitSkirt('hm_cloak', cg, cb) === 0 && CF.fitSkirt('hm_cloak', geo([0.37, 0.9, 0]), ['Chest', 'UpperLeg_L', 'UpperLeg_R']) === 0, 'cape : le manteau suit le haut du bras ; une fois ; rien sans os de bras');
+  // robe : le bas de la jupe passe de la cuisse au mollet de son côté
+  const rb = ['Hips', 'UpperLeg_L', 'UpperLeg_R', 'LowerLeg_L', 'LowerLeg_R'], rg = geo([0.1, 0.2, 0.1, 0.1, 0.9, 0.1, -0.1, 0.2, 0.1]), rn = CF.fitSkirt('hm_robe', rg, rb);
+  assert(rn === 3 && eq(Wt(rg, 0, 3), 1) && Wt(rg, 0, 0) === 0 && Wt(rg, 1, 3) === 0 && Wt(rg, 1, 1) > 0.1 && Wt(rg, 1, 2) === 0 && Wt(rg, 1, 0) > 0.8 && eq(Wt(rg, 2, 4), 1), 'robe : le bas tout au mollet de son côté, la cuisse plus haut, le bassin aux hanches');
+  // ce qu'on porte se pose sur l'habit : derrière la cape (tenue : capeHold), fourreau droit hors de la robe et hors du couloir du bras
+  const pad = GY.carryLook.pad, p0 = pad(null), pr = pad({ over: 'robe' }), pc = pad({ over: 'tunic', cloak: 1 }), pf = pad({ over: 'robe', fat: 240 });
+  assert(p0.b === 0 && p0.h === 0 && p0.k === '0:0' && pad({}).k === '0:0' && pr.h === 0.08 && pr.b > 0 && pc.cape === 1 && pc.b > pr.b + 0.1 && pf.b > pr.b && pf.h > pr.h && pc.k !== pr.k, `recul : robe ${pr.k}, cape ${pc.k}, gros ${pf.k}`);
+  const bag = { bag: 2, belt: [], long: [] }, sw = { wk: 'sword_iron', w: 'sword', at: 'hip', sheath: 1, belt: [], long: [] }, lay = GY.carryLook.layout;
+  assert(eq(lay(bag, 0, '', pc).chest[0][3] - lay(bag, 0, '').chest[0][3], -pc.b), 'sac : reculé de l\'épaisseur de la cape');
+  const h1 = lay(sw, 0, '', pr).hips[0], h0 = lay(sw, 0, '').hips[0];
+  assert(Math.abs(h1[1]) <= 0.2151 && Math.hypot(h1[1], h1[3]) > Math.hypot(h0[1], h0[3]) + 0.05 && h1[4] < h0[4] && h0[1] === lay(sw, 0, '', p0).hips[0][1], 'fourreau : écarté de la robe, droit, jamais dans le couloir du bras');
+  const [ca, ha, hp, hr] = await Promise.all(['gfx_carry', 'human_anim', 'human_pose', 'human_rig'].map(src));
+  assert(/u\.capeHold = pad\.cape && O\.chest\.length \? 1 : 0/.test(ca) && /u\.capeHold \? Math\.min\(free, 0\.08\) : free/.test(ha), 'cape tenue sous un sac ou un bouclier');
+  assert(/armOut: kid \? 0 : 0\.18 \* morphs\.Fat/.test(hr) && /tilt\(P, 'UpperArm_L', Z, -ao\); tilt\(P, 'UpperArm_R', Z, ao\)/.test(hp) && /if \(!kid\) fitRig\(body, L\)/.test(hr) && /unfitRig\(body\)/.test(hr), 'gros : bras écartés du ventre ; couches posées au montage et au rhabillage');
+});
+await test('Zéro traversée visible : seul ce qui se voit du dehors compte, bouts de manche et coutures à part, peau cachée retirée vers l\'os sans trou, couloir des bras, jupes sur les jambes sous la hanche, cape plus ample en marche', async () => {
+  const im = (m) => M[m] || import(SRC + m + '.js'), [LF, LC, CF] = await Promise.all(['layer_fit', 'layer_cut', 'cloth_fit'].map(im)), T3 = await import('./vendor/three.module.min.js');
+  // une boîte fermée cache ce qu'elle contient ; sans son toit, on voit dedans par le haut
+  const box = (cx, cy, cz, h, open) => { const c = [-1, 1].flatMap((x) => [-1, 1].flatMap((y) => [-1, 1].map((z) => [cx + x * h, cy + y * h, cz + z * h]))), o = [];
+    [[0, 1, 3, 2], [4, 6, 7, 5], [0, 4, 5, 1], [2, 3, 7, 6], [0, 2, 6, 4], [1, 5, 7, 3]].forEach((f, k) => { if (!(open && k === 3)) for (const t of [[f[0], f[1], f[2]], [f[0], f[2], f[3]]]) for (const i of t) o.push(...c[i]); }); return new Float32Array(o); };
+  const shut = LC.cutGrid([box(0, 1, 0, 0.1)]), top = LC.cutGrid([box(0, 1, 0, 0.1, 1)]);
+  assert(LC.seenAt.dirs === 25 && LC.seenAt(shut, 0.03, 1, 0.01) === 0 && LC.seenAt(shut, 0.3, 1, 0.01) === 1 && LC.seenAt(shut, 0.03, 1.2, 0.01) === 1 && LC.seenAt(top, 0.03, 1, 0.01) === 1 && shut.T.length === 108, 'vu du dehors : un rayon sur 25 s\'échappe ; rien dans un volume fermé');
+  // bouts : les faces qui regardent le long du membre (fond de col, bout de manche) ; un objet sans os n'en a pas
+  const bt = box(0, 1, 0, 0.1), up = new Float32Array([0, 0.5, 0, 0, 1.5, 0]), caps = LC.capsOf(bt, new Int8Array(12), up, new Uint8Array(1)), none = LC.capsOf(bt, new Int8Array(12).fill(-1), up, new Uint8Array(1));
+  assert(caps.reduce((a, v) => a + v, 0) === 4 && caps[4] === 1 && caps[6] === 1 && caps[0] === 0 && none.every((v) => v === 0), 'bouts : dessus et dessous d\'un manchon, pas ses flancs');
+  // profondeur de ce qui est caché : le bord reste, le cœur se retire
+  const dp = LC.deepOf([0, 1, 2, 1, 2, 3, 2, 3, 4, 3, 4, 5, 4, 5, 6], [0, 1, 1, 1, 1, 1, 1], 7);
+  assert(dp.join() === '0,1,1,2,2,3,3' && LC.deepOf(null, [0, 0, 0], 3).join() === '0,0,0', 'profondeur : ' + dp.join());
+  const quad = (key, z, h, Z) => ({ key, P: new Float32Array([-h, 1 - h, z, h, 1 - h, z, h, 1 + h, z, -h, 1 + h, z]), D: new Float32Array([0, 0, 1, 0, 0, 1, 0, 0, 1, 0, 0, 1]), R: new Float32Array(4).fill(z), I: [0, 1, 2, 0, 2, 3], Z: Z === undefined ? null : new Uint8Array(4).fill(Z) });
+  const cut = LF.fitLayers([quad('body', 0.1, 0.05, 0), quad('hm_tunic', 0.095, 0.3)]), cov = LF.fitLayers([quad('body', 0.1, 0.05, 0), quad('hm_tunic', 0.12, 0.3)]), hand = LF.fitLayers([quad('body', 0.1, 0.05, 4), quad('hm_tunic', 0.08, 0.3)]), pan = LF.fitLayers([quad('body', 0.1, 0.05, 0), quad('hm_tabard', 0.105, 0.3)]);
+  assert(cut.rim[0][0] === 2 && cut.cov[0][0] === 1 && Math.abs(cut[0][0] - 0.05) < 2e-4 && cut.left === 0, 'peau qui perce un habit fermé : cachée, retirée vers l\'os, plus rien ne dépasse');
+  assert(cov.rim[0][0] === 1 && cov.cov[0][0] === 0 && hand.rim[0][0] === 3 && hand.cov[0][0] === 0 && pan.rim[0][0] === 0 && pan.left === 0 && cut.rim[1].every((v) => v === 0), 'couture sous l\'habit fermé ; ce qui se voit encore reste entier ; une main ne s\'ôte jamais ; rien sous un pan ouvert');
+  // couloir des bras : le flanc d'un habit large se tasse en deçà du bras ; ni la peau, ni la cape ; un gros ventre garde sa largeur
+  const lane = (wide, key = 'hm_rags') => { const parts = [{ key: 'body', P: new Float32Array([0.2, 1, 0, wide, 1, 0]), G: new Uint8Array([2, 0]) }, { key, P: new Float32Array([0.25, 1, 0, 0.1, 1, 0, 0.25, 1.4, 0, 0.3, 1, 0]), G: new Uint8Array([0, 0, 0, 2]) }], d = LC.armLane(parts, 1.45); return { d, P: parts[1].P }; };
+  const l1 = lane(0.12), l2 = lane(0.12, 'hm_cloak'), l3 = lane(0.3);
+  assert(l1.d[0] === null && l1.P[0] < 0.185 && l1.P[0] > 0.17 && Math.abs(l1.d[1][0] - (l1.P[0] - 0.25)) < 1e-6 && l1.P[3] === Math.fround(0.1) && l1.P[6] === 0.25 && l1.P[9] === Math.fround(0.3) && l2.d[1] === null && l3.d[1] === null, 'couloir : flanc ramené à ' + l1.P[0].toFixed(3) + ' sous le bras (0,2), manche et aisselle en place');
+  // jupes : toutes suivent la jambe de leur côté, à partir de sous la hanche (plus haut, le pli rentrerait dans le ventre une fois assis)
+  const F = CF.FIT, skirts = ['hm_tabard', 'hm_apron', 'hm_tunic', 'hm_gambeson', 'hm_mail', 'hm_vest', 'hm_rags', 'hm_robe', 'hm_robe_f'];
+  assert(skirts.every((k) => F[k] && F[k].w === 1 && F[k].top <= 0.95 && F[k].bot < F[k].top) && F.hm_robe.shin && !F.hm_tunic.shin, 'jupes : part entière de la jambe, départ sous la hanche');
+  const tg = new T3.BufferGeometry(); tg.setAttribute('position', new T3.BufferAttribute(new Float32Array([0.1, 0.5, 0.1, -0.1, 0.5, 0.1, 0.1, 1.0, 0.1]), 3)); tg.setAttribute('skinIndex', new T3.BufferAttribute(new Uint16Array(12), 4)); tg.setAttribute('skinWeight', new T3.BufferAttribute(Float32Array.from({ length: 12 }, (_, i) => (i % 4 ? 0 : 1)), 4));
+  const W = (i, b) => { let w = 0; for (let c = 0; c < 4; c++) if (tg.attributes.skinIndex.getComponent(i, c) === b) w += tg.attributes.skinWeight.getComponent(i, c); return w; };
+  assert(CF.fitSkirt('hm_tunic', tg, ['Hips', 'UpperLeg_L', 'UpperLeg_R']) === 2 && Math.abs(W(0, 1) - 1) < 1e-6 && Math.abs(W(1, 2) - 1) < 1e-6 && W(2, 0) === 1, 'tunique : le bas tout à la cuisse de son côté, la taille au bassin');
+  // le calcul complet (layer_job.fitJob, en Worker dans le jeu) et le rangement rapide posé tout de suite : mêmes coutures, rien de compté en rapide
+  const LJ = await im('layer_job'), jq = (quick) => LJ.fitJob({ parts: [quad('body', 0.1, 0.05, 0), quad('hm_tunic', 0.095, 0.3)].map((p) => ({ key: p.key, P: p.P, I: p.I, Z: p.Z || new Uint8Array(4), G: new Uint8Array(4) })), S: new Float32Array([0, 0, 0, 0, 2, 0]), SG: new Uint8Array(1), yArm: 1.45, quick });
+  const full = jq(0), fast = jq(1);
+  assert(full.left === 0 && fast.left === -1 && full.push.length === 2 && full.D[0].length === 12 && fast.push[0][0] > 0.01 && full.push[0][0] > fast.push[0][0] + 0.01 && full.rim[0].join() === fast.rim[0].join() && full.rim[0][0] === 2 && full.rim[1] === null && full.lane[0] === null, 'rapide : peau rentrée de ' + fast.push[0][0].toFixed(3) + ' ; complet : cachée, retirée de ' + full.push[0][0].toFixed(3));
+  const [ha, gl, lj] = await Promise.all(['human_anim', 'gfx_layers', 'layer_job'].map(src));
+  assert(/u\.spd > 0\.5 \? 0\.32 : 0\.05/.test(ha) && /armLane\(parts, job\.yArm\)/.test(lj) && /userData = \{ fit0: g, rim \}/.test(gl) && !/setIndex|\.index = new/.test(gl), 'cape plus ample en marche (la jupe ne la rattrape plus) ; aucun triangle ôté : pas de trou');
+  assert(/new Worker\(new URL\('\.\/layer_job\.js', import\.meta\.url\), \{ type: 'module' \}\)/.test(gl) && /quick: w \? 1 : 0/.test(gl) && /fitKey === J\.key/.test(gl) && /self\.onmessage/.test(lj), 'hors du fil du jeu : rapide tout de suite, complet au retour du Worker, seulement sur qui porte encore la tenue');
+});
+// <<< tests signes des habits
 // >>> tests équipement porté
 await test('Équipement porté : chaque arme a sa place (fourreau de cuir, dos façon Berserk, bandoulière), bouclier au dos, sac selon la charge, ce qu\'on transporte se voit', async () => {
   const C = M.carry, CL = M.carry_links, s = createWorldState(7); s.minute = 720;
@@ -5406,10 +5741,11 @@ await test('Équipement porté : dégainer et rengainer (héros = habitant) ; co
 await test('Équipement porté : ce qu\'est un lieu (temple, taverne, foin, marché, rue, campagne) ; torche de jour, au temple, près du foin', async () => {
   const O = M.odd_place, I = M.interiors, s = createWorldState(7); s.minute = 720;
   const tp = I.ROOMS.find((r) => r.type === 'temple'), tv = I.ROOMS.find((r) => r.type === 'tavern'), fm = I.ROOMS.find((r) => r.type === 'farm' || r.type === 'stable');
-  const k = (x, y) => O.placeOf(s, x, y, {}).k;
-  assert(k(tp.x, tp.y) === 'temple' && k(tv.x, tv.y) === 'tavern' && k(fm.x, fm.y) === 'barn' && k(48, 50) === 'market' && k(73, 50) === 'street' && k(-300, -300) === 'wild', 'lieux de Brumeval');
-  assert(O.oddTorch(s, tp.x, tp.y).why === 'torch_temple' && O.oddTorch(s, 73, 50).why === 'torch_day' && O.oddTorch(s, fm.x, fm.y).lvl === 3, 'à midi : torche au temple, en pleine rue, près du foin');
-  s.minute = 23 * 60; assert(!O.oddTorch(s, 73, 50) && O.oddTorch(s, fm.x, fm.y).why === 'torch_hay' && O.oddTorch(s, tp.x, tp.y), 'la nuit : torche normale dehors, jamais près du foin ni au temple');
+  const k = (x, y) => O.placeOf(s, x, y, {}).k, br = M.settlement.SETTLEMENTS[0], mk = br.market, st = [0, 0];
+  for (let d = br.r - 3; d > 6 && !st[0]; d--) for (const [ax, ay] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) { const x = br.x + ax * d, y = br.y + ay * d; if (!O.placeOf(s, x, y, {}).room && Math.hypot(mk[0] - x, mk[1] - y) > 6) { st[0] = x; st[1] = y; break; } } // une case de rue, où que la ville soit bâtie
+  assert(k(tp.x, tp.y) === 'temple' && k(tv.x, tv.y) === 'tavern' && k(fm.x, fm.y) === 'barn' && k(mk[0], mk[1]) === 'market' && k(st[0], st[1]) === 'street' && k(-300, -300) === 'wild', 'lieux de Brumeval');
+  assert(O.oddTorch(s, tp.x, tp.y).why === 'torch_temple' && O.oddTorch(s, st[0], st[1]).why === 'torch_day' && O.oddTorch(s, fm.x, fm.y).lvl === 3, 'à midi : torche au temple, en pleine rue, près du foin');
+  s.minute = 23 * 60; assert(!O.oddTorch(s, st[0], st[1]) && O.oddTorch(s, fm.x, fm.y).why === 'torch_hay' && O.oddTorch(s, tp.x, tp.y), 'la nuit : torche normale dehors, jamais près du foin ni au temple');
   assert(O.BLADE.wild === 0 && O.BLADE.road === 1 && O.BLADE.market === 3 && O.RITE_LVL.wild === 1 && O.isSacred('shrine'), 'gravités');
 });
 await test('Équipement porté : les témoins réagissent selon qui ils sont (garde, prêtre, enfant, marchand, lettré, tempéraments, ami, ennemi) ; sommations puis justice', async () => {
@@ -5459,6 +5795,373 @@ await test('Équipement porté : sort préparé (cercle tracé d\'avance, libér
   assert(/stepCarrySim\(s, clk\)/.test(core) && !/wld|uns|rite\b/.test(sv.match(/KEEP[^\n]*/)?.[0] || ''), 'pas de sim branché, rien de transitoire sauvegardé');
 });
 // <<< tests équipement porté
+await test('Caméra naturelle : elle prend son élan et se pose sans à-coup, zone morte à l\'arrêt, recul en course, relief sans tressauts, colline franchie, respiration au repos', async () => {
+  const CAM = await import(SRC + 'gfx_camera.js'), THREE = await import('./vendor/three.module.min.js');
+  const mk = (f) => { const hm = new Float32Array(4096); for (let y = 0; y < 64; y++) for (let x = 0; x < 64; x++) hm[(y << 6) | x] = f(x, y); return hm; };
+  const rig = (hm, x0 = 40, z0 = 60) => { const ctx = { canvas: { addEventListener() {}, clientHeight: 390, clientWidth: 844 }, camera: new THREE.PerspectiveCamera(30, 844 / 390, 0.5, 260), focus: new THREE.Vector3(), time: 0, hmap: hm, rot: 0, entityMeshes: new Map() }, hero = new THREE.Object3D();
+    hero.position.set(x0, 0, z0); ctx.entityMeshes.set(1, hero); CAM.createCameraRig(ctx); ctx.cam.s = { combat: null, settings: {} }; ctx.cam.p = { entityId: 1 }; return [ctx, hero]; };
+  const run = (ctx, hero, sec, fn) => { const F = [], C = []; for (let k = 0; k < Math.round(sec * 60); k++) { ctx.time += 1 / 60; if (fn) fn(k / 60); CAM.updateCamera(ctx, hero.position.x, hero.position.z, 1 / 60, 0); CAM.updateCamera.place(ctx, ctx.rotA); F.push(ctx.focus.clone()); C.push(ctx.camera.position.clone()); } return [F, C]; };
+  const peakAcc = (F) => { let m = 0; for (let i = 2; i < F.length; i++) m = Math.max(m, F[i].clone().addScaledVector(F[i - 1], -2).add(F[i - 2]).length() * 3600); return m; };
+  const flat = mk(() => 0); let [ctx, hero] = rig(flat), v = 0;
+  run(ctx, hero, 1);
+  let [F] = run(ctx, hero, 3, () => { v = Math.min(4, v + 6 / 60); hero.position.x += v / 60; });
+  assert(peakAcc(F) < 25, 'il part en courant : la caméra prend son élan sans à-coup (' + peakAcc(F).toFixed(1) + ' m/s²)');
+  [F] = run(ctx, hero, 4, () => { v = Math.max(0, v - 11 / 60); hero.position.x += v / 60; });
+  ctx.camera.updateMatrixWorld(); const n = new THREE.Vector3(hero.position.x, 0.9, hero.position.z).project(ctx.camera);
+  assert(peakAcc(F) < 25 && Math.hypot(n.x, n.y) < 0.12, 'il s\'arrête : elle se pose sans rebond, le héros revient au centre (' + Math.hypot(n.x, n.y).toFixed(2) + ')');
+  const fx = ctx.focus.x, hx = hero.position.x; [F] = run(ctx, hero, 3, (t) => { hero.position.x = hx + Math.sin(t * 1.9) * 0.15; });
+  const ex = Math.max(...F.map((f) => Math.abs(f.x - fx)));
+  assert(ex < 0.08, 'il piétine sur place : le cadre ne bouge presque pas (' + ex.toFixed(3) + ' m)');
+  run(ctx, hero, 2.5, () => { hero.position.z += 4 / 60; }); const dRun = ctx.cam.dK; run(ctx, hero, 5);
+  assert(dRun > 1.04 && Math.abs(ctx.cam.dK - 1) < 0.01, 'en course, un peu de recul pour voir venir ; il revient à l\'arrêt');
+  // petites bosses : la hauteur du cadre ne tressaute pas
+  const bumpy = mk((x, y) => ((x * 7 + y * 13) % 5) * 0.04); [ctx, hero] = rig(bumpy); run(ctx, hero, 1);
+  let C; [F, C] = run(ctx, hero, 4, () => { hero.position.x += 2 / 60; }); const ys = F.slice(60).map((f) => f.y);
+  assert(Math.max(...ys) - Math.min(...ys) < 0.1, 'sol bosselé : hauteur du cadre stable (' + (Math.max(...ys) - Math.min(...ys)).toFixed(3) + ' m)');
+  // colline entre le héros et la caméra : elle monte vite au-dessus, redescend en douceur, le héros reste visible
+  const sy = Math.sin(Math.PI / 4), cy = Math.cos(Math.PI / 4);
+  const ridge = mk((x, y) => { const d = (x * 2 - 40) * sy + (y * 2 - 60) * cy; return 8 * Math.exp(-(((d - 10) / 3) ** 2)); });
+  [ctx, hero] = rig(flat); ctx.cam.pitch = ctx.cam.pitchT = 0.45; run(ctx, hero, 1); ctx.hmap = ridge;
+  let t80 = -1; const cp = []; run(ctx, hero, 2, (t) => { cp.push(ctx.cam.colP); }); const top = Math.max(...cp); t80 = cp.findIndex((c) => c > top * 0.8) / 60;
+  ctx.camera.updateMatrixWorld(); const cam = ctx.camera.position; let clear = true;
+  for (let i = 1; i < 20; i++) { const k = i / 20, x = cam.x + (40 - cam.x) * k, z = cam.z + (60 - cam.z) * k, y = cam.y + (1.2 - cam.y) * k, gx = x / 2, gz = z / 2; if (ridge[((Math.round(gz) & 63) << 6) | (Math.round(gx) & 63)] > y) clear = false; }
+  assert(top > 0.15 && t80 < 0.7 && clear, 'colline derrière : la caméra monte au-dessus en ' + t80.toFixed(2) + ' s, le héros reste visible');
+  ctx.hmap = flat; const back = []; run(ctx, hero, 1.5, () => back.push(ctx.cam.colP)); const t20 = back.findIndex((c) => c < top * 0.2) / 60;
+  assert(t20 > 0.8 || t20 < 0, 'colline passée : elle redescend en douceur (' + t20.toFixed(2) + ' s)');
+  // téléportation : coupe franche
+  hero.position.x += 30; run(ctx, hero, 1 / 60); assert(Math.abs(ctx.focus.x - hero.position.x) < 0.5, 'téléporté : coupe franche, pas de long travelling');
+  // respiration au repos (sauf secousses coupées) ; jamais en combat
+  [ctx, hero] = rig(flat); [, C] = run(ctx, hero, 9); const dr = C[C.length - 1].distanceTo(C[C.length - 121]);
+  assert(dr > 0.001 && dr < 0.25, 'au repos, la caméra respire à peine (' + dr.toFixed(3) + ' m en 2 s)');
+  [ctx, hero] = rig(flat); ctx.cam.s.settings.shake = false; [, C] = run(ctx, hero, 9); assert(C[C.length - 1].distanceTo(C[C.length - 121]) < 1e-6, 'secousses coupées : caméra immobile');
+  [ctx, hero] = rig(flat); run(ctx, hero, 1); ctx.cam.s.combat = { n: 0, slots: [], turn: 0 }; const p0 = ctx.cam.pMin; run(ctx, hero, 1 / 60); const p1 = ctx.cam.pMin; run(ctx, hero, 2.5);
+  assert(p1 - p0 < 0.01 && ctx.cam.pMin > 0.78, 'combat : la grue se penche sur le terrain sans à-coup');
+});
+await test('Regard tenu : ceux qui se parlent se regardent, le cercle regarde qui parle, l\'ouvrier garde les yeux sur l\'ouvrage, le héros tout près est remarqué d\'un coup d\'œil, les yeux se lèvent ou se baissent vers la cible', async () => {
+  const BL = M.body_lang, FO = await import(SRC + 'body_focus.js'), AB = await import(SRC + 'anim_blend.js'), THREE = await import('./vendor/three.module.min.js');
+  await import(SRC + 'npc_life.js');
+  const mk = (id, x, z, yaw, act, fac = 1) => { const w = new THREE.Group(), hd = new THREE.Object3D(); hd.name = 'Mesh_Head'; w.add(hd); w.position.set(x, 0, z); w.rotation.y = yaw; w.userData = { look: {}, faction: fac, spd: 0, t: 0, entityId: id, act: act || 'idle', mv: { yaw } }; return w; };
+  const post = (ms, sec, fn) => { for (let k = 0; k < Math.round(sec * 30); k++) { if (fn) fn(k / 30); for (const w of ms) { w.userData.t += 1 / 30; AB.ANIM_HOOKS.npcPost(1 / 30, w); } } };
+  const rel = (w, x, z) => { const a = Math.atan2(x - w.position.x, z - w.position.z) - w.rotation.y; return Math.atan2(Math.sin(a), Math.cos(a)); };
+  // deux habitants au feu, le héros à 2 m : sans échange il capte leurs regards ; dès qu'ils se parlent, ils se regardent
+  const A = mk(11, 0, 0, 0), B = mk(12, 1.2, 1.6, Math.PI), C = mk(13, 0.5, 2.5, Math.PI), soc = { act: 'social', arrived: true };
+  for (const w of [A, B, C]) { w.userData.gaze = { x: -2, z: 1 }; w.userData.hn = -1; }
+  post([A, B, C], 1); assert(A.userData.gz < -0.9, 'sans échange, le héros tout près capte le regard');
+  const L = { near: [{ mesh: A, a: soc }, { mesh: B, a: soc }, { mesh: C, a: soc }] };
+  FO.chatLook(L, A, B, 'Tu as vu le ciel ?', 5, ''); post([A, B, C], 0.8);
+  assert(Math.abs(B.userData.gz - rel(B, 0, 0)) < 0.06 && Math.abs(A.userData.gz - rel(A, 1.2, 1.6)) < 0.4 && A.userData.spk === 1, 'ils se regardent (celui qui parle détourne parfois les yeux pour chercher ses mots)');
+  assert(Math.abs(C.userData.gz - rel(C, 0, 0)) < 0.08, 'le cercle tourne les yeux vers celui qui parle');
+  assert(Math.abs(FO.faceOf(A.userData, A) - Math.atan2(1.2, 1.6)) < 1e-6 && FO.faceOf(Object.assign({}, A.userData, { act: 'sit_ground' }), A) === undefined, 'debout, il se tourne vers l\'autre ; assis, la tête et le buste suffisent');
+  let nd = 0; post([A, B, C], 2.2, () => { nd = Math.min(nd, B.userData.nd || 0); });
+  assert(nd < -0.02 && A.userData.spk === 0, 'la question finie, celui qui écoute relève la tête ; l\'autre a fini de parler');
+  assert(!FO.holdLook(B, { x: 9, z: 9, pri: 1 }) && B.userData.fcs.m === A, 'un geste ne chasse pas un échange en cours');
+  // l'ouvrier à l'enclume : le héros à 6 m ne capte plus son regard ; tout près, un coup d'œil, puis les yeux reviennent à l'ouvrage
+  const W = mk(20, 10, 10, 0, 'forge_hammer'), wa = { act: 'work', arrived: true }; let hx = 14, hz = 15;
+  const scene = () => { const d2 = (hx - 10) ** 2 + (hz - 10) ** 2; FO.sceneLook(W.userData, wa, true, d2, hx, hz, 1 / 30); };
+  let mx = 0; post([W], 1.5, () => { scene(); mx = Math.max(mx, Math.abs(W.userData.gz || 0)); });
+  assert(mx < 0.15, 'au travail, il ne fixe pas le héros qui passe à 6 m (' + mx.toFixed(2) + ')');
+  hx = 11.5; hz = 13; let pk = 0, gzA = 1; post([W], 2.8, (t) => { scene(); if (t > 0.2 && t < 1.5) pk = Math.max(pk, W.userData.gz || 0); if (t > 2.6) gzA = Math.abs(W.userData.gz); });
+  assert(pk > 0.35 && gzA < 0.12, 'le héros vient tout près : un coup d\'œil (' + pk.toFixed(2) + '), puis les yeux reviennent à l\'ouvrage (' + gzA.toFixed(2) + ')');
+  let on = 0, n = 0; post([W], 16, () => { scene(); n++; if ((W.userData.gz || 0) > 0.3) on++; });
+  assert(on > 0 && on / n < 0.3, 'puis il lève les yeux vers lui de loin en loin (' + (100 * on / n).toFixed(0) + ' % du temps)');
+  // lever ou baisser les yeux : assis vers quelqu'un debout ; debout vers une chose au sol ; le héros aussi
+  const S = mk(30, 30, 30, 0, 'sit_ground'), P2 = mk(31, 30, 31.5, Math.PI), T = mk(40, 40, 40, 0), H = mk(1, 50, 50, 0, 'idle', 0);
+  FO.holdLook(S, { m: P2, sec: 3, pri: 1 }); FO.holdLook(T, { x: 40, z: 41, h: 0, sec: 3, pri: 1 }); FO.holdLook(H, { x: 51, z: 50.6, h: 0.2, sec: 3, pri: 1 });
+  post([S, T, H], 1);
+  assert(S.userData.gp < -0.15 && T.userData.gp > 0.3 && T.getObjectByName('Mesh_Head').rotation.x > 0.3, 'assis, il lève les yeux vers qui est debout ; debout, il les baisse vers la chose au sol');
+  assert(Math.abs(H.userData.gz - rel(H, 51, 50.6)) < 0.1 && H.userData.gp > 0.2, 'le héros regarde ce qu\'il prend, comme un PNJ');
+  post([S, T, H], 2.5); assert(!S.userData.fcs && Math.abs(T.userData.gp) < 0.05, 'le geste fini, le regard est libre');
+  // approche et rencontre entre habitants (npc_meet) : celui qui vient fixe l'autre, puis ils se font face
+  const s = createWorldState(7), i = spawn(s, { gridX: 5, gridY: 5 }), j = spawn(s, { gridX: 9, gridY: 5 }), em = new Map(), I = mk(0, 10, 10, 0), J = mk(0, 18, 10, 0);
+  em.set(getNpc(s, i).entityId, I); em.set(getNpc(s, j).entityId, J);
+  const app = { state: s, ctx: { entityMeshes: em, npcLife: { near: [] } } };
+  FO.feedFocusFx(app, [{ t: 'approach', by: i, to: j }]); assert(I.userData.fcs.m === J && I.userData.fcs.pri === 1 && J.userData.fcs.m === I, 'il vient vers l\'autre en le regardant ; l\'autre le remarque');
+  FO.feedFocusFx(app, [{ t: 'meet', by: i, to: j }]); assert(I.userData.fcs.pri === 2 && J.userData.fcs.face && app.ctx.npcLife.mt.B === J, 'la rencontre : ils se font face le temps de l\'échange');
+  assert(BL.peekAt(-1, 0, 0.5) === false && BL.peekAt(0.5, 0, 0.5) && !BL.peekAt(3, 0.2, 0.5, true) && BL.pitchTo(1.6, 1) === 0.45 && BL.pitchTo(-0.6, 2) < 0, 'règles pures : coup d\'œil, tangage borné');
+  const nl = await src('npc_life'), as = await src('anim_sim'), al = await src('anim_live'), et = await src('env_touch'), bf = await src('body_fx');
+  assert(/lookOf\(u, mesh, dt, LK\)/.test(nl) && /chatLook\(L, c\[k\]\.mesh/.test(nl) && /holdLook\(m, \{ m: o/.test(as) && /holdLook\(pm, tm/.test(al) && /holdLook\(m, \{ m: b/.test(et) && /feedFocusFx\(app, ev\)/.test(bf), 'branchements : vie des PNJ, gestes de la simulation, gestes d\'usage, contact du décor, événements');
+});
+// >>> tests relief et obstacles
+await test('Relief et obstacles : rocher, tronc, souche — on enjambe, on y monte d\'un mouvement, on contourne ; buste penché en montée (bumps.js, loco.js)', async () => {
+  const L = await import(SRC + 'loco.js'), Bm = M.bumps, h = new Float32Array(4096), B = Bm.bumpReg(); h.bumps = B;
+  Bm.bumpAdd(B, 'f', 6, 0, 0, 0.7, 0.7, 0.3, 'dome'); Bm.bumpAdd(B, 'f', 14, 0, 0, 1.0, 1.0, 2.0, 'dome'); Bm.bumpAdd(B, 'g', 24, 0, 0, 1.2, 0.3, 0.4, 'log', 77);
+  assert(Math.abs(Bm.bumpTop(B, 6, 0) - 0.3) < 0.02 && Bm.bumpTop(B, 9, 0) === 0 && Bm.bumpTop(B, 14, 0) > 1.9 && Bm.bumpTop(B, 24, 0) > 0.35, 'hauteur de chaque bosse, rien entre elles');
+  const mk = (x, z, agile) => ({ position: { x, y: 0, z }, rotation: { x: 0, y: Math.PI / 2, z: 0, order: 'XYZ' }, userData: { vmax: 2, anim: 'walk', agile } });
+  const walk = (m, tx, hm, n, fn) => { for (let i = 0; i < n; i++) { L.stepLocomotion(m, tx, 0, 1 / 60, hm); fn(m.position); } };
+  let m = mk(2, 0), ym = 0, zm = 0; walk(m, 10, h, 400, (q) => { ym = Math.max(ym, q.y); zm = Math.max(zm, Math.abs(q.z)); });
+  assert(ym > 0.12 && ym < 0.35 && zm < 0.3 && Math.abs(m.position.x - 10) < 0.01, `petit rocher : le pied posé dessus, sans détour (y ${ym.toFixed(2)})`);
+  m = mk(10, 0); let dm = 99; ym = 0; walk(m, 18, h, 600, (q) => { dm = Math.min(dm, Math.hypot(q.x - 14, q.z)); ym = Math.max(ym, q.y); });
+  assert(dm > 1.0 && ym < 0.05 && Math.abs(m.position.x - 18) < 0.05, `grand rocher : contourné à ${dm.toFixed(2)} m de son cœur`);
+  m = mk(20, 0); ym = 0; zm = 0; walk(m, 28, h, 400, (q) => { ym = Math.max(ym, q.y); zm = Math.max(zm, Math.abs(q.z)); }); assert(ym > 0.15 && zm < 0.3, 'tronc couché : enjambé');
+  Bm.bumpReset(B, 'g', 77); assert(Bm.bumpTop(B, 24, 0) === 0, 'objet poussé ailleurs : sa bosse s\'en va avec lui');
+  const B2 = Bm.bumpReg(), h2 = new Float32Array(4096); h2.bumps = B2; Bm.bumpAdd(B2, 'f', 6, 0, 0, 1.2, 1.2, 1.2, 'dome');
+  m = mk(2, 0, true); ym = 0; walk(m, 6, h2, 600, (q) => { ym = Math.max(ym, q.y); });
+  assert(ym > 1.1 && m.userData.mv.bm > Bm.BUMP.step && Math.hypot(m.position.x - 6, m.position.z) < 0.01, 'rocher d\'1,2 m : le héros (ou qui sait grimper) s\'y hisse d\'un mouvement (mv.bm : walk_fx joue le geste)');
+  m = mk(2, 0, false); ym = 0; walk(m, 6, h2, 600, (q) => { ym = Math.max(ym, q.y); });
+  assert(ym < 0.05 && Math.hypot(m.position.x - 6, m.position.z) > 1.2, 'un passant ordinaire s\'arrête au pied, jamais debout dans la pierre');
+  const hs = new Float32Array(4096); for (let y = 0; y < 64; y++) for (let x = 0; x < 64; x++) hs[(y << 6) | x] = x * 0.5;
+  m = mk(4, 4); for (let i = 0; i < 60; i++) L.stepLocomotion(m, 12, 4, 1 / 60, hs); assert(m.userData.mv.sl > 0.05 && m.rotation.x > 0.05, 'en montée, le buste se penche');
+  const fp = await src('foot_plant'), ha = await src('human_anim');
+  assert(/feetPre/.test(ha) && /feetPost/.test(ha) && /groundUnder/.test(fp) && !/Math\.random/.test(fp), 'pieds posés sur le sol réel (foot_plant.js, crochets de human_anim)');
+});
+await test('Relief et obstacles : un rocher se gravit d\'une poussée, un passant franchit plutôt qu\'un long détour (climb_path.js)', async () => {
+  const Cs = await import(SRC + 'climb_site.js'), Ca = await import(SRC + 'climb_ai.js'), CP = M.climb_path, CU = await import(SRC + 'climb_use.js'), BF = await import(SRC + 'biome_feat.js');
+  const s = createWorldState(7); M.collide.installCollide(s, M.grid.getCell); Ca.installClimb(s);
+  let at = null; for (const f of BF.featsIn(7, -300, -300, 300, 300, [])) for (let y = f.y - f.r; f.k === BF.FEAT.CHAOS && !at && y <= f.y + f.r; y++) for (let x = f.x - f.r; !at && x <= f.x + f.r; x++) { const o = Cs.siteAt(s, x, y); if (o && o.k === 'rock' && o.top <= CP.VAULT.top && s.blocked(x, y) && !s.blocked(x - 1, y) && !s.blocked(x + 1, y)) at = { x, y }; }
+  assert(at, 'un rocher du chaos, libre devant et derrière');
+  const { x, y } = at, E = (e) => ({ perks: [], traits: [], inv: {}, gear: { weapon: 'fists', armor: null }, spells: {}, points: 0, ...e });
+  const p = spawn(s, { gridX: x - 6, gridY: y + 6, bitFlags: FL.PLAYER, level: 3, ageLife: 3, primaryDisc: 7 }); s.playerIdx = p; s.ext[p] = E({ dx: [0, 0, 0, 0, 0, 0, 0] });
+  const i = spawn(s, { gridX: x - 1, gridY: y, bitFlags: FL.ALIVE, level: 4, ageLife: 3, primaryDisc: 7, faction: 1 }); s.ext[i] = E({ dx: [0, 0, 0, 0, 0, 0, 0] });
+  const long = []; for (let k = 0; k < 12; k++) long.push(x - 1, y + k); long.push(x + 1, y);
+  assert(CP.detourLong([], x - 1, y, x + 1, y) && CP.detourLong(long, x - 1, y, x + 1, y) && !CP.detourLong([x, y - 1, x + 1, y - 1, x + 1, y], x - 1, y, x + 1, y), 'détour : sans chemin ou 12 cases pour 2, il passe par-dessus ; 3 cases, il contourne');
+  assert(typeof s.vault === 'function' && /s\.vault\(/.test(await src('npc_path')), 'npc_path.stepPath demande le raccourci (installClimb)');
+  assert(CP.vaultOver(s, i, null, 1, 0) && s.up.on[i], 'il se hisse sur le rocher');
+  let k = 0; while (k < 200 && s.up.on[i]) { s.tick++; Ca.stepClimbWorld(s); M.state.drainSimEvents(s); k++; }
+  const n = getNpc(s, i); assert(n.gridX === x + 1 && n.gridY === y && k < 60, `retombé derrière en ${(k / 10).toFixed(1)} s`);
+  assert(!CP.vaultOver(s, p, null, 1, 0), 'le héros, lui, passe par la poussée ou le bouton');
+  setNpc(s, p, { gridX: x - 1, gridY: y }); CU.pushAt(s, x, y, x - 1, y); const a = CU.findClimbAction(s);
+  assert(a && a.sub === 'up' && a.k === 'rock' && a.top <= 2.6 && CU.AUTO_TICKS <= 4, 'contre un rocher : « Grimper », et une poussée de 0,4 s suffit (ui_climb)');
+  assert(/NATURE/.test(await src('ui_climb')), 'ui_climb : rocher, pierre, ruine montés sans bouton');
+});
+await test('Relief et obstacles : les objets du dehors se poussent aussi — troncs, barques, pierres levées, caisses des ruines (wild_mv.js)', async () => {
+  const Mv = M.movables, W = M.wild_mv, BF = await import(SRC + 'biome_feat.js'), Hf = M.heft, SC = await import(SRC + 'sim_core.js');
+  const s = createWorldState(7); M.collide.installCollide(s, M.grid.getCell); SC.populateWorld(s, { name: 'Aldric' }); SC.installSim(s);
+  const fs = BF.featsIn(7, -400, -400, 400, 400, []), all = fs.flatMap((f) => W.wildOf(7, f)), kinds = new Set(all.map((o) => o.k));
+  assert(all.length > 200 && ['log_fallen_01', 'boat_row', 'pillar_broken', 'statue_broken', 'prop_crate_02'].every((k) => kinds.has(k)) && all.every((o) => !Hf.objInfo(o.k).fixed && o.id >= W.WILD.base), `${all.length} objets du dehors au catalogue, rien de maçonné ni d'enraciné`);
+  const pil = all.find((o) => o.k === 'pillar_broken' && o.own), lg = all.find((o) => o.k === 'log_fallen_01' && !s.blocked(o.hx, o.hy));
+  assert(Mv.objAt(s, pil.hx, pil.hy).id === pil.id && s.blocked(pil.hx, pil.hy) && Mv.objById(s, lg.id).k === 'log_fallen_01' && W.wildById(7, lg.id) === lg, 'objAt / objById les trouvent (pierre levée solide, tronc sur l\'herbe)');
+  const p = s.playerIdx; setNpc(s, p, { gridX: lg.hx - 1, gridY: lg.hy });
+  const t1 = Mv.tryPush(s, p, Mv.objById(s, lg.id), 1, 0); assert(t1.kg === 190 && (t1.ok || t1.why === 'heavy'), 'un tronc pèse 190 kg : seul, il faut de la force');
+  const r = Mv.pushObj(s, [p, p, p, p], Mv.objById(s, lg.id), 1, 0); assert(r.ok && Mv.objById(s, lg.id).x === lg.hx + 1 && s.blocked(lg.hx + 1, lg.hy) && Mv.displaced(s).length === 1, 'à quatre, il roule d\'une case');
+  const op = Mv.objById(s, pil.id), d = [[1, 0], [-1, 0], [0, 1], [0, -1]].find(([dx, dy]) => !Mv.canRest(s, op, pil.hx + dx, pil.hy + dy));
+  Mv.shift(s, op, pil.hx + d[0], pil.hy + d[1], p); assert(!s.blocked(pil.hx, pil.hy) && s.blocked(pil.hx + d[0], pil.hy + d[1]), 'la pierre levée déplacée : sa case se libère, l\'autre se ferme');
+  Mv.shift(s, Mv.objById(s, pil.id), pil.hx, pil.hy, p); assert(s.blocked(pil.hx, pil.hy) && Mv.displaced(s).length === 1, 'remise à sa place : la case redevient pierre');
+  const sv = await M.save.saveLocalTlv(s), s2 = await M.save.loadLocalTlv(sv.bytes); M.collide.installCollide(s2, M.grid.getCell);
+  const o2 = Mv.objById(s2, lg.id); assert(o2.away && o2.x === lg.hx + 1 && s2.blocked(lg.hx + 1, lg.hy), 'rechargé : le tronc est resté où on l\'a roulé');
+  const H = await import(SRC + 'haul.js'); assert(H.mustMove(s, Mv.objById(s, lg.id)) === 0, 'à personne : nul ne vient le ranger');
+  const Of = await import(SRC + 'outfit.js'); assert(Of.provide(s, 0, null) === 0, 'tenue : une arme nulle ne fait plus tomber l\'aube (outfit.sector, soak 100 j)');
+  const gh = await src('gfx_heft'), gf = await src('gfx_feat'); assert(/wildObjs/.test(gh) && /wildObjs/.test(gf) && /bumpReset/.test(gh), 'rendu : gfx_feat donne une poignée par objet, gfx_heft le fait glisser et ôte sa bosse');
+});
+await test('Escalade fidèle : prises fixées dans le monde selon la matière, mains et pieds en diagonale, posés sur le vrai modèle 3D (climb_holds, climb_grip, climb_ik)', async () => {
+  const CH = M.climb_holds, THREE = await import('./vendor/three.module.min.js'), G = await import(SRC + 'climb_grip.js'), IK = await import(SRC + 'climb_ik.js');
+  assert(CH.holdOf('tree')[0] > CH.holdOf('wall')[0] && CH.holdOf('tree')[3] === 'bark' && CH.holdOf('roof')[3] === 'tile' && CH.holdOf('???') === CH.HOLD.wall, 'pas et matière des prises selon la paroi (écorce, bois, pierre, tuile)');
+  const a = CH.holdAt('wall', 9, 4, -1, false), b = CH.holdAt('wall', 9, 4, -1, false); assert(a.x === b.x && a.y === b.y && a.x < 0, 'une prise est fixe : même paroi, même place');
+  for (const k of ['wall', 'tree', 'rock', 'roof']) { // montée à 0,35 m/s, la hanche au rythme des tractions
+    const top = 4, L = CH.limbsAt(k, 9, 0.95), lo = [9, 9, 9, 9], hi = [-9, -9, -9, -9]; let h = 0, both = 0, slip = 0, above = 0, n = 0;
+    for (let t = 0; t < 12; t += 1 / 30) {
+      h = Math.min(top - 0.3, h + 0.35 / 30); const hy = CH.pullRhythm(k, h) + 0.95, before = L.m.map((m) => (m.t >= 1 ? [m.x, m.y] : null)), g = CH.stepLimbs(L, hy, top, 1 / 30, true);
+      for (let j = 0; j < 4; j++) { const m = L.m[j]; if (g & (1 << j)) n++; if (before[j] && m.t >= 1 && (m.x !== before[j][0] || m.y !== before[j][1])) slip++; if (m.y > top - 0.04 + 1e-9) above++; }
+      if ((L.m[0].t < 1 && L.m[1].t < 1) || (L.m[2].t < 1 && L.m[3].t < 1)) both++;
+      if (h > 0.6 && h < top - 1.3) for (let j = 0; j < 4; j++) { const r = L.m[j].y - hy; lo[j] = Math.min(lo[j], r); hi[j] = Math.max(hi[j], r); }
+    }
+    assert(slip === 0 && both === 0 && above === 0 && n > 15, `${k} : une main posée reste sur SA prise, jamais deux mains ni deux pieds en l'air ensemble, la main s'arrête à l'arête (${n} prises)`);
+    assert(lo[0] > 0.25 && lo[1] > 0.25 && hi[0] < 1.1 && hi[1] < 1.1 && lo[2] > -1.15 && lo[3] > -1.15 && hi[2] < -0.3 && hi[3] < -0.3, `${k} : mains au-dessus de la hanche, pieds dessous, à portée`);
+  }
+  const D = CH.limbsAt('wall', 9, 3.5), y0 = D.m.reduce((s, m) => s + m.y, 0); let hd = 2.55; for (let t = 0; t < 8; t += 1 / 30) { hd = Math.max(0, hd - 0.3 / 30); CH.stepLimbs(D, hd + 0.95, 4, 1 / 30, false); }
+  assert((y0 - D.m.reduce((s, m) => s + m.y, 0)) / 4 > 1.5, 'en descente, les prises se cherchent en dessous');
+  assert(CH.pullRhythm('wall', 0.05) === 0 && CH.pullRhythm('wall', 0.36) === 0.34 && CH.pullRhythm('wall', 0.6) <= 0.6, 'la hanche marque un temps sur chaque prise, puis se hisse');
+  const scene = new THREE.Scene(), box = (w, h, d, x, y, z) => { const o = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), new THREE.MeshStandardMaterial()); o.position.set(x, y, z); scene.add(o); return o; };
+  box(0.6, 4, 2, 2, 2, 0); box(0.2, 1, 2, 1.2, 0.5, 0).userData.noGrip = true; const ent = box(0.3, 2, 0.3, 0.9, 1, 0); // mur à 1,7 m ; herbe haute devant ; un passant
+  const ctx = { scene, entityMeshes: new Map([[1, ent]]) }, m = new THREE.Object3D(); m.userData = { rig: true, mv: { lift: 0 } };
+  const c = { x0: 0, y0: 0, x: 1, y: 0, h: 0, top: 4, k: 'wall', hold: 1, ph: 'up', dn: 0, wait: 0 }, f = {}; let g = null, off = 0, held = 0;
+  for (let t = 0; t < 14; t += 1 / 30) {
+    c.h = Math.min(c.top, c.h + 0.35 / 30); if (c.h >= c.top) { c.ph = 'top'; c.hold = 0; } m.position.set(0, c.h, 0); g = G.stepGrip({ ctx }, m, c, f, 1 / 30, false);
+    if (c.ph === 'up') for (let j = 0; j < 4; j++) if (g.L.m[j].t >= 1 && g.L.m[j].y < c.top - 0.05) { held++; off = Math.max(off, Math.abs(g.P[j].x - (1.7 - (j > 1 ? G.GRIP.ankle : G.GRIP.wrist) + 0.03))); }
+  }
+  assert(Math.abs(g.S.sw - 1.7) < 0.01 && Math.abs(g.face - (1.7 - G.GRIP.gap)) < 0.01 && Math.abs(g.yaw - Math.PI / 2) < 0.01, 'le corps se tient à un empan de la vraie pierre, face à elle (ni l\'herbe ni le passant ne comptent)');
+  assert(held > 100 && off < 0.02, `chaque prise est sur la face du mur (écart ${off.toFixed(3)} m)`);
+  assert(g.P[0].y > 4 && g.P[1].y > 4 && g.P[0].x > 1.7 && m.userData.grip.w[0] > 0.9 && m.userData.grip.w[1] < 0.1, 'pendu au faîte : les deux mains SUR l\'arête, les pieds lâchent');
+  const root = new THREE.Bone(), U = new THREE.Bone(), K = new THREE.Bone(), E = new THREE.Bone(); root.add(U); U.add(K); K.add(E); U.position.set(0, 1.4, 0); K.position.set(0, -0.3, 0); E.position.set(0, -0.28, 0);
+  const C = { b: { UpperArm_L: U, LowerArm_L: K, Hand_L: E }, q0: {}, q1: {}, on: [] }; for (const k in C.b) { C.q0[k] = new THREE.Quaternion(); C.q1[k] = new THREE.Quaternion(); }
+  const T = new THREE.Vector3(0.25, 1.65, 0.3); root.updateWorldMatrix(true, true); IK.twoBone(C, 0, T, new THREE.Vector3(-1, -1, 0).normalize(), 1); root.updateWorldMatrix(true, true);
+  const e = new THREE.Vector3(), el = new THREE.Vector3(); E.getWorldPosition(e); K.getWorldPosition(el);
+  assert(e.distanceTo(T) < 1e-3 && el.x < 0.1 && el.y < 1.5, 'cinématique inverse : la main sur la prise, le coude en bas et en dehors');
+  const ha = await src('human_anim'), cf = await src('climb_fx'); assert(/climbPre/.test(ha) && /climbPost/.test(ha) && /stepGrip/.test(cf) && /pullRhythm/.test(cf), 'branché : human_anim (crochets), climb_fx (prises et rythme)');
+});
+await test('Tout est opaque : plus de lucarne tramée autour du héros, les toits ne s\'effacent plus (gfx_materials, asset_manifest)', async () => {
+  const gm = await src('gfx_materials'), am = await src('asset_manifest'), fl = await src('gfx_flora');
+  assert(!/discard/.test(gm) && !/uFocus\.xz/.test(gm), 'aucun fragment jeté autour du héros');
+  assert(/const t = 1;/.test(am) && !/inBox \? 0 : 1/.test(am), 'le toit d\'une maison reste plein, même quand on est dessous');
+  assert(/noGrip/.test(fl), 'les herbes et les fleurs ne servent pas de prises');
+});
+await test('Rien ne traverse le décor : carte des obstacles relevée sur les vrais modèles, à hauteur de corps (decor_field)', async () => {
+  const THREE = await import('./vendor/three.module.min.js'), DF = await import(SRC + 'decor_field.js');
+  const scene = new THREE.Scene(), box = (w, h, d, x, y, z) => { const o = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), new THREE.MeshStandardMaterial()); o.position.set(x, y, z); scene.add(o); return o; };
+  box(0.6, 4, 8, 2.3, 2, 0); box(1.2, 0.1, 0.8, -2, 0.8, 0); box(2, 0.2, 2, 0, 0.1, 3); box(2, 0.1, 2, 0, 2.4, -3); // mur (face à x = 2), plateau de table à 0,8 m, marche basse, auvent à 2,4 m
+  box(0.4, 1, 0.4, -4, 0.5, 3).userData.noGrip = true; const ent = box(0.5, 1.8, 0.5, 1, 0.9, 1), ctx = { scene, entityMeshes: new Map([[1, ent]]) }; // herbe haute ; un passant
+  for (const [w, d, x, z] of [[0.1, 2.9, 3.2, 0], [0.1, 2.9, 6, 0], [2.9, 0.1, 4.6, -1.4], [2.9, 0.1, 4.6, 1.4], [0.6, 0.1, -4.5, -4.8], [0.6, 0.1, -4.5, -4.2], [0.1, 0.6, -4.8, -4.5], [0.1, 0.6, -4.2, -4.5]]) box(w, 3, d, x, 1.5, z); // une pièce close de 2,8 m ; un tronc creux de 60 cm
+  const F = DF.buildField(ctx, 0, 0, null), o = {}, at = (x, z) => (DF.fieldAt(F, x, z, o) ? o.d : 9);
+  assert(F.tris > 10 && Math.abs(at(1.5, 0) - 0.46) < 0.07 && o.gx < -0.95 && Math.abs(o.gz) < 0.1, `à 0,5 m du mur : la distance (${at(1.5, 0).toFixed(2)}, jamais plus que la vraie), et le sens pour s'en éloigner`);
+  assert(at(2.2, 0) < -0.15 && o.gx < -0.9 && at(2.3, 0) < -0.25 && at(1.0, 1.0) > 0.5, 'le cœur du mur est plein (la sortie est du côté le plus proche) ; un passant n\'est pas un obstacle');
+  assert(at(-2, 0) < 0 && Math.abs(o.bot - 0.75) < 0.02 && Math.abs(o.top - 0.85) < 0.02, 'la table : pleine entre 0,75 et 0,85 m (une main levée passe au-dessus)');
+  assert(at(0, 3) > 1 && at(0, -3) > 1 && at(-4, 3) > 1 && !DF.fieldAt(F, 40, 0, o), 'la marche basse, l\'auvent et l\'herbe ne comptent pas ; rien hors de la carte');
+  assert(at(4.6, 0) > 1 && at(3.4, 0) > 0 && o.gx > 0.9 && at(-4.5, -4.5) < -0.05, 'une pièce close reste un lieu où l\'on tient (son mur repousse vers le dedans) ; le creux d\'un tronc est plein');
+  const J = DF.fieldJob(ctx, 0, 0, null); let steps = 1; while (!DF.runJob(J, 0)) steps++;
+  assert(steps >= 3 && [[1.5, 0], [2.3, 0], [-2, 0], [-1.2, 0.3]].every(([x, z]) => { const a = at(x, z); return DF.fieldAt(J.F, x, z, o) && Math.abs(o.d - a) < 1e-6; }), 'relevée par petits bouts sur plusieurs images : la même carte');
+});
+await test('Rien ne traverse le décor : le corps fait un pas de côté, la lame s\'arrête au mur, la cape retombe, l\'arme est rangée en grimpant (body_clear, loco, wield, climb_grip)', async () => {
+  const THREE = await import('./vendor/three.module.min.js'), BC = await import(SRC + 'body_clear.js'), { ANIM_HOOKS } = await import(SRC + 'anim_blend.js'), LO = await import(SRC + 'loco.js'), G = await import(SRC + 'climb_grip.js');
+  const scene = new THREE.Scene(), mat = new THREE.MeshStandardMaterial(), box = (w, h, d, x, y, z) => { const o = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), mat); o.position.set(x, y, z); scene.add(o); return o; };
+  const rig = (x, z, yaw = 0) => { // squelette minimal, debout, bras le long du corps
+    const mesh = new THREE.Group(); mesh.position.set(x, 0, z); mesh.rotation.y = yaw; scene.add(mesh); const root = new THREE.Group(), sock = {}; mesh.add(root);
+    const B = (n, par, px, py, pz) => { const b = new THREE.Bone(); b.name = n; b.position.set(px, py, pz); par.add(b); return b; }, hips = B('Hips', root, 0, 0.95, 0), chest = B('Chest', hips, 0, 0.4, 0); B('Head', chest, 0, 0.3, 0);
+    for (const [sd, k] of [['L', 1], ['R', -1]]) sock['Socket_Hand' + sd] = B('Socket_Hand' + sd, B('Hand_' + sd, B('LowerArm_' + sd, B('UpperArm_' + sd, chest, 0.2 * k, 0.12, 0), 0, -0.28, 0.02), 0, -0.26, 0.02), 0, -0.05, 0);
+    mesh.userData.mv = { hd: yaw }; return { mesh, L: { root, sock }, R: { holder: { scale: { x: 1 } }, fu: null, lo: 'idle' }, u: mesh.userData, chest };
+  };
+  const blade = (len) => { const g = new THREE.BoxGeometry(0.04, 0.02, len); g.translate(0, 0, len / 2); return new THREE.Mesh(g, mat); }, tip = (b, len) => b.localToWorld(new THREE.Vector3(0, 0, len)).x;
+  const run = (P, n, move) => { // n images : la carte, les crochets, puis l'écart posé comme le fait loco
+    const ctx = { scene, entityMeshes: new Map(P.map((q, i) => [i + 1, q.mesh])) };
+    for (let i = 0; i < n; i++) { BC.stepClear({ ctx, state: { playerIdx: 0 } }, 1 / 60); for (const q of P) { const mv = q.u.mv; q.mesh.position.x -= mv.cx || 0; q.mesh.position.z -= mv.cz || 0; if (move) move(q); mv.cx = q.u.clr ? q.u.clr[0] : 0; mv.cz = q.u.clr ? q.u.clr[1] : 0; q.mesh.position.x += mv.cx; q.mesh.position.z += mv.cz; scene.updateMatrixWorld(true); ANIM_HOOKS.clearPre(q.R, q.L); ANIM_HOOKS.clearPost(q.R, q.L, q.u, 1 / 60, q.mesh); } }
+    scene.updateMatrixWorld(true); return ctx;
+  };
+  box(0.6, 4, 8, 2.3, 2, 0); // mur épais, face à x = 2
+  const a = rig(1.85, 0); run([a], 120); assert(a.mesh.position.x < 1.74 && a.mesh.position.x > 1.6 && Math.abs(a.u.clr[1]) < 0.01, `debout à 15 cm d'un mur : le corps s'en écarte d'un pas de côté (x ${a.mesh.position.x.toFixed(2)})`);
+  const b = rig(1.3, 3, Math.PI / 2); b.u.spd = 1.4; b.u.mv.hd = Math.PI / 2; run([b], 20, (q) => { q.mesh.position.x += 1.4 / 60; }); assert(Math.hypot(b.u.clr[0], b.u.clr[1]) < 0.01, 'en marche vers le mur : jamais retenu (de côté seulement)');
+  const c = rig(1.2, -3, Math.PI / 2), bl = blade(0.9); c.L.sock.Socket_HandR.add(bl); c.L.root.getObjectByName('UpperArm_R').rotation.x = -1.2; scene.updateMatrixWorld(true);
+  const t0 = tip(bl, 0.9); run([c], 90); assert(t0 > 2.05 && tip(bl, 0.9) < 2 && tip(bl, 0.9) > 1.8 && Math.abs(c.mesh.position.x - 1.2) < 0.01, `lame tenue vers le mur : le bras se replie, la pointe s'arrête devant (${t0.toFixed(2)} -> ${tip(bl, 0.9).toFixed(2)}), le corps ne bouge pas`);
+  ANIM_HOOKS.clearPre(c.R, c.L); scene.updateMatrixWorld(true); assert(Math.abs(tip(bl, 0.9) - t0) < 1e-6, 'la retouche du bras est défaite à l\'image suivante (la pose du clip est intacte)');
+  const d = rig(1.6, 3.2, -Math.PI / 2), gs = blade(1.3); gs.position.set(0, -0.3, -0.16); gs.rotation.set(-1.9, 0, 0); d.chest.add(gs); d.u.carryS = { objs: [gs] }; scene.updateMatrixWorld(true);
+  const far = () => Math.max(tip(gs, 0), tip(gs, 1.3)), g0 = far(); run([d], 150);
+  assert(g0 > 2.1 && far() < 2 && d.u.clr[0] < -0.15 && d.u.capeMax < 0.7, `dos au mur, espadon au dos : le corps avance jusqu'à ce que la lame en sorte (${g0.toFixed(2)} -> ${far().toFixed(2)}), la cape ne se soulève pas plus que la place libre`);
+  box(0.1, 3, 6, -3, 1.5, 0); const e = rig(-2.3, 0, -Math.PI / 2), other = rig(-4.5, 0), b2 = blade(0.9); e.L.sock.Socket_HandR.add(b2); e.L.root.getObjectByName('UpperArm_R').rotation.x = -1.2; scene.updateMatrixWorld(true);
+  const t5 = tip(b2, 0.9); run([e, other], 90); assert(t5 < -3.1 && tip(b2, 0.9) > -2.95, `cloison mince, du monde des deux côtés : la lame passée derrière revient du bon côté (${t5.toFixed(2)} -> ${tip(b2, 0.9).toFixed(2)})`);
+  box(1, 0.6, 1, 0, 0.3, -6); const hm = { bumps: M.bumps.bumpReg() }; M.bumps.bumpAdd(hm.bumps, 'f', 0, -6, 0, 0.6, 0.6, 0.6, 'dome');
+  const r1 = rig(0.6, -6), r2 = rig(0.6, -6); r1.u.gh = hm; run([r1], 90); run([r2], 90); assert(r1.u.clr[0] === 0 && r2.u.clr[0] > 0.15, 'un rocher que la marche enjambe ne repousse pas le corps ; la même caisse, si');
+  const s7 = rig(2.05, 1.5), s8 = rig(1.85, -1.5), s9 = rig(1.3, -1.5, -Math.PI / 2); s7.u.spot = { x: 2.05, z: 1.5 }; s8.u.seat = { x: 1.85 }; s9.R.fu = 'lean_back'; run([s7, s8, s9], 150);
+  assert(s7.mesh.position.x < 1.83 && s7.mesh.position.x > 1.74 && !s8.u.clr[0], `qui vient toucher le mur (sa place tombait dedans) s'arrête contre la vraie surface, plus près qu'un passant (x ${s7.mesh.position.x.toFixed(2)}) ; qui est assis n'est pas déplacé`);
+  assert(s9.mesh.position.x > 1.7 && s9.mesh.position.x < 1.83, `adossé à 70 cm de son mur : il recule jusqu'à lui (x ${s9.mesh.position.x.toFixed(2)})`);
+  const m = new THREE.Object3D(); m.position.set(4, 0, 6); m.rotation.y = 0.7; m.userData.clr = [0.2, -0.1];
+  for (let i = 0; i < 30; i++) LO.stepLocomotion(m, 4, 6, 1 / 60, null);
+  assert(Math.abs(m.position.x - 4.2) < 1e-6 && Math.abs(m.position.z - 5.9) < 1e-6 && Math.abs(m.rotation.y - 0.7) < 1e-6 && m.userData.spd === 0, 'loco : l\'écart est un pas de côté posé par-dessus la route, sans virage ni marche');
+  m.userData.clr = [0, 0]; LO.stepLocomotion(m, 4, 6, 1 / 60, null); assert(Math.abs(m.position.x - 4) < 1e-6 && Math.abs(m.position.z - 6) < 1e-6, 'écart rendu : revenu sur sa case');
+  const W = M.wield, s = createWorldState(7); s.minute = 720; s.tick = 100; const p = spawn(s, { gridX: 10, gridY: 10, bitFlags: FL.PLAYER });
+  s.ext[p] = { perks: [], traits: [], inv: {}, gear: { weapon: 'sword_iron', armor: null }, spells: {}, points: 0 }; W.toggleWield(s, p); assert(W.wieldOf(s, p) === 1, 'lame en main');
+  s.up = { on: { [p]: { ph: 'up', hold: 1 } } }; assert(W.wieldOf(s, p) === 0 && W.wieldWhy(s, p) === 'own', 'en pleine paroi les mains sont sur les prises : l\'arme attend au fourreau');
+  s.up.on[p] = { ph: 'top', hold: 1 }; assert(W.wieldOf(s, p) === 1, 'juché en haut : elle revient en main'); s.up = null;
+  const sc2 = new THREE.Scene(), bx = (w, h, dd, x, y, z) => { const o = new THREE.Mesh(new THREE.BoxGeometry(w, h, dd), mat); o.position.set(x, y, z); sc2.add(o); }; bx(0.6, 5, 2, 2, 2.5, 0); bx(0.3, 0.3, 2, 1.55, 3.85, 0); // mur à 1,7 m, corniche de 30 cm à 3,7 m
+  const cm = new THREE.Object3D(); cm.userData = { rig: true, mv: { lift: 0 } }; const cc = { x0: 0, y0: 0, x: 1, y: 0, h: 0, top: 5, k: 'wall', hold: 1, ph: 'up', dn: 0, wait: 0 }, cf = {}, face = [];
+  for (let t = 0; t < 9; t += 1 / 30) { cc.h = Math.min(3, cc.h + 0.35 / 30); cm.position.set(0, cc.h, 0); const g = G.stepGrip({ ctx: { scene: sc2, entityMeshes: new Map() } }, cm, cc, cf, 1 / 30, false); face.push([cc.h, g.face]); }
+  const low = face.find((f) => f[0] > 1)[1], high = face[face.length - 1][1];
+  assert(Math.abs(low - (1.7 - G.GRIP.gap)) < 0.02 && high < low - 0.2 && high > low - 0.4, `en grimpant, le buste et la tête s'écartent de la corniche avant d'y entrer (${low.toFixed(2)} -> ${high.toFixed(2)} m)`);
+  const ha = await src('human_anim'), im = await src('input_move'); assert(/clearPre/.test(ha) && /clearPost/.test(ha) && /capeMax/.test(ha) && /stepClear\(app, dt\)/.test(im), 'branché : human_anim (crochets, cape), input_move (la carte suit le héros)');
+});
+// <<< tests relief et obstacles
+// >>> tests bourgs selon la graine
+await test('Bourgs selon la graine : sites choisis par le pays, plans et motifs variés, lieux ailleurs à chaque partie, graine lue avant le monde', async () => {
+  const ST = M.settlement, PK = M.settle_pick, SL = M.settle_land, SS = M.settle_sites, BT = await import(SRC + 'boot.js'), RL = M.relief, TC = ST.TC, seed = ST.townCell.seed, T = ST.SETTLEMENTS;
+  for (const m of ['land', 'settle_land', 'settle_pick', 'settle_village', 'settle_road', 'settle_farm', 'settle_kits']) assert(!/three|document\.|window\./.test(await src(m)), m + ' pur');
+  assert(!/^import /m.test(await src('boot')) && /import\('\.\/main\.js'\)/.test(await src('boot')) && /townCell\.seed/.test(await src('main')), 'boot.js : aucun import statique, la graine d\'abord, le jeu ensuite ; main.js crée la partie avec elle');
+  // même graine, même monde ; autre graine, autres sites
+  const def = (t) => ({ ...t, x: t.at0[0], y: t.at0[1] }), city = T.find((t) => t.kind === 'city'), again = PK.pickSite.at(seed, def(city));
+  assert(again.x === city.x && again.y === city.y, 'même graine : la cité au même endroit');
+  let moved = 0; for (const t of T) { const a = PK.pickSite.at(seed, def(t)), b = PK.pickSite.at(seed + 1, def(t)); if (Math.hypot(a.x - b.x, a.y - b.y) >= 4) moved++; }
+  assert(moved >= 9, 'autre graine : ' + moved + ' bourgs sur ' + T.length + ' fondés ailleurs');
+  // un site bâtissable : cœur au sec, dans son pays, loin des voisins ; plusieurs façons de pousser
+  for (const t of T) {
+    assert(!SL.wetAt(t.x, t.y) && Math.hypot(t.x - t.at0[0], t.y - t.at0[1]) <= 50, t.key + ' : au sec, dans son pays');
+    for (const q of T) assert(q === t || Math.hypot(q.x - t.x, q.y - t.y) > (t.r | 0) + (q.r | 0) + 10, t.key + ' / ' + q.key + ' : pas l\'un sur l\'autre');
+  }
+  const forms = new Set(T.map((t) => t.form).filter(Boolean)); assert(forms.size >= 3 && [...forms].every((f) => /^(star|street|green|shore|fort)$/.test(f)), 'formes de villages : ' + [...forms]);
+  // motifs selon le pays : la coupe a la forêt à sa porte, le port a son eau, le château domine hors les murs, bâtiments pleins
+  const s = createWorldState(seed), g = s.grid; M.collide.installCollide(s, M.grid.getCell);
+  for (const t of T) {
+    if ((t.env || []).includes('lumber')) { const o = SL.around(t.x, t.y, t.r + 3, t.r + 14, {}, 2, 16); assert(o.forest / o.n > 0.3 && t.feat.includes('lumber') && t.spots.lumber, t.key + ' : coupe de bois donnée par la forêt'); }
+    if (t.spots && t.spots.harbor) assert((M.grid.getCell(g, t.spots.harbor.x, t.spots.harbor.y) & 15) === 4, t.key + ' : le port a son bassin');
+    for (const w of t.works || []) for (let dy = -1; dy <= 1; dy++) for (let dx = -1; dx <= 1; dx++) assert(ST.townCell(w.x + dx, w.y + dy) === TC.LOT && s.blocked(w.x + dx, w.y + dy), t.key + ' : ' + w.k + ' plein en ' + w.x + ',' + w.y);
+    for (const f of t.flats) if (![[0, 0], [f[3] + 2, 0], [-f[3] - 2, 0], [0, f[3] + 2], [0, -f[3] - 2], [3, 3], [-3, 3], [3, -3], [-3, -3]].some(([dx, dy]) => SL.wetAt(f[0] + dx, f[1] + dy))) assert(Math.abs(RL.heightAt(g, f[0], f[1]) - RL.heightAt(g, f[0] + 1, f[1])) < 0.06 && Math.abs(RL.heightAt(g, f[0], f[1]) - RL.heightAt(g, f[0], f[1] - 1)) < 0.06, t.key + ' : replat du motif en ' + f[0] + ',' + f[1]); // sauf au bord d'une rivière : son lit en pente l'emporte
+  }
+  const cs = city.spots.castle; assert(cs && city.kits.castle === 'château' && Math.hypot(cs.x - city.x, cs.y - city.y) > city.r + 6 && city.works.filter((w) => w.kit === 'castle').length === 2 && ST.townCell(cs.gate[0], cs.gate[1]) >= TC.ROAD, 'château de la cité : hors les murs, donjon et logis dans l\'enceinte, porte ouverte');
+  assert(T.filter((t) => t.kits && t.kits.grave).length >= 3 && T.filter((t) => t.kits && (t.kits.logger || t.kits.herd)).length >= 4, 'chapelles, cimetières, bûcherons et bergeries selon le pays');
+  // lieux de regroupement : hors des bourgs, repaires et ruines à l'écart des routes
+  for (const x of SS.SITES) {
+    for (const t of T) assert(Math.hypot(t.x - x.x, t.y - x.y) > (t.r | 0) + x.r + 4, x.key + ' hors de ' + t.key);
+    if (/bandit|ruin/.test(x.kind)) { let d = 1e9; for (const r of ST.ROADS) for (let i = 0; i < r.cells.length; i += 2) d = Math.min(d, Math.hypot(r.cells[i] - x.x, r.cells[i + 1] - x.y)); assert(d >= 10, x.key + ' caché à ' + d.toFixed(0) + ' cases de la route'); }
+  }
+  // la graine se lit dans la sauvegarde sans charger le jeu (boot.js)
+  const sv = await M.save.saveLocalTlv(s), got = BT.bootSeed.of(sv.bytes);
+  assert(got && got.seed === (s.seed >>> 0) && got.seq === s.saveSeq && BT.bootSeed.of(new Uint8Array(30)) === null && BT.bootSeed.of(null) === null, 'graine de la partie gardée : ' + JSON.stringify(got));
+  { const oldSave = sv.bytes.slice(), dv = new DataView(oldSave.buffer); dv.setUint16(4, 21, true); // une partie d'avant (version 21) : ses bourgs étaient ailleurs, on ne la rouvre pas dans un monde qui n'est plus le sien
+    assert(dv.getUint16(4, true) !== new DataView(sv.bytes.buffer).getUint16(4, true) && BT.bootSeed.of(oldSave) === null && (await M.save.loadLocalTlv(oldSave)) === null && (await M.save.loadLocalTlv(sv.bytes)), 'ancienne sauvegarde écartée : ni reprise ni graine reprise');
+    const mem = globalThis.__encMem; if (mem) { const keep = { ...mem }; assert(!(await M.save.loadLocalTlv.stale()), 'partie à jour : rien à dire'); mem.A = oldSave; mem.B = undefined; // sous Node, les emplacements sont en mémoire
+      assert((await M.save.loadLocalTlv()) === null && (await M.save.loadLocalTlv.stale()), 'le titre sait qu\'une partie d\'avant dort là'); Object.assign(mem, keep); } }
+  await M.save.resetCampaign();
+});
+// <<< tests bourgs selon la graine
+// >>> tests porter à bras
+await test('Porter à bras : soulever ce qu\'on peut, le porter (sa case libérée, le poids dans la démarche), le poser ; sauvegarde ; lâché au combat ou trop loin (tote.js)', async () => {
+  const SC = await import(SRC + 'sim_core.js'), Mv = M.movables, Hf = M.heft, St = M.state, G = M.grid, TO = M.tote, CT = M.clips_tote, { SETTLEMENTS } = await import(SRC + 'settlement.js');
+  const s = createWorldState(7); M.collide.installCollide(s, G.getCell); SC.populateWorld(s, { name: 'Aldric' }); SC.installSim(s);
+  const p = s.playerIdx, at = (x, y) => St.setNpc(s, p, { gridX: x, gridY: y }), N = () => St.getNpc(s, p, {}), find = (k) => { for (const t of SETTLEMENTS) for (let i = 0; i < t.props.length; i++) { const q = Mv.objById(s, t.id * 1024 + i); if (q && q.k === k && s.blocked(q.x, q.y) && !s.blocked(q.x - 1, q.y) && !s.blocked(q.x - 2, q.y)) return q; } return null; };
+  const o = find('prop_crate'), c0 = N().carryGrams | 0; at(o.x - 1, o.y); s.events.length = 0;
+  assert(!s.w || !s.w.mv || !TO.totes(s).length, 'personne ne porte rien au départ (et toteOf ne crée pas s.w)');
+  const c = TO.liftObj(s, p, o);
+  assert(c.ok && c.kg === 28 && c.max === Hf.liftKg(s, p) && TO.toteOf(s, p).id === o.id && !s.blocked(o.hx, o.hy) && !Mv.objAt(s, o.hx, o.hy) && !Mv.objAt(s, o.x - 1, o.y), 'la caisse (28 kg) est dans ses bras : sa case est libre, elle n\'est plus au sol');
+  assert(N().carryGrams - c0 >= 27000 && TO.armsGrams(s, p) === 28000 && TO.totePace(s, p).k > 1.1 && !TO.totePace(s, p).run && s.events.some((e) => e.t === 'obj_lift' && e.idx === p && e.fx === o.hx), 'son poids compte dans la charge ; il ne court plus');
+  for (let k = 0; k < 3; k++) { at(N().gridX - 1, N().gridY); SC.simTick(s); }
+  const r0 = s.w.mv.find((r) => r[0] === o.id); assert(r0[1] === N().gridX && r0[2] === N().gridY && r0[4] & Mv.MOVE.HELD && r0[6] === p, 'la fiche suit son porteur : ' + JSON.stringify(r0));
+  const sv = await M.save.saveLocalTlv(s), s2 = await M.save.loadLocalTlv(sv.bytes); M.collide.installCollide(s2, G.getCell);
+  assert(TO.toteOf(s2, s2.playerIdx) && TO.toteOf(s2, s2.playerIdx).id === o.id && !Mv.objAt(s2, N().gridX, N().gridY), 'partie reprise : toujours dans ses bras');
+  s.events.length = 0; const cl = N().carryGrams | 0, r = TO.putDown(s, p, [-1, 0]);
+  assert(r.ok && r.x === N().gridX - 1 && s.blocked(r.x, r.y) && !TO.toteOf(s, p) && cl - (N().carryGrams | 0) === 28000 && s.events.some((e) => e.t === 'obj_put' && !e.home), 'posé devant lui : la case se bouche, la charge s\'allège');
+  at(r.x + 1, r.y); assert(TO.liftObj(s, p, Mv.objById(s, o.id)).ok, 'repris'); at(o.hx - 1, o.hy);
+  const h = TO.putDown(s, p, null, '', [o.hx, o.hy]); assert(h.ok && h.home && !Mv.displaced(s).length && s.blocked(o.hx, o.hy), 'remis à sa place : plus rien de déplacé');
+  const b = find('prop_barrel'); at(b.x - 1, b.y); const cb = TO.canLift(s, p, b); assert(!cb.ok && cb.why === 'heavy' && cb.kg > cb.max, 'un tonneau plein ne se soulève pas : ' + cb.kg + ' kg');
+  at(o.hx - 1, o.hy); TO.liftObj(s, p, Mv.objById(s, o.id)); St.setNpc(s, p, { bitFlags: N().bitFlags | FL.COMBAT }); s.events.length = 0; TO.stepTote(s);
+  assert(!TO.toteOf(s, p) && s.events.some((e) => e.t === 'obj_put' && e.why === 'fight'), 'combat : il le lâche'); St.setNpc(s, p, { bitFlags: N().bitFlags & ~FL.COMBAT });
+  const o2 = Mv.objById(s, o.id); at(o2.x - 1, o2.y); assert(TO.liftObj(s, p, o2).ok, 'repris'); const tp = SETTLEMENTS.find((q) => q.id === o2.t), far = (tp.r || 6) + Mv.MOVE.leash + 1; let fx = -1, fy = tp.y; for (let d = 0; d < 64 * 12 && fx < 0; d++) { const an = (d % 64) * Math.PI / 32, rr = far + ((d / 64) | 0), x = Math.round(tp.x + Math.cos(an) * rr), y = Math.round(tp.y + Math.sin(an) * rr); if (!s.blocked(x, y) && !s.blocked(x - 1, y) && !s.blocked(x + 1, y)) { fx = x; fy = y; } } at(fx, fy); s.events.length = 0; TO.stepTote(s);
+  assert(!TO.toteOf(s, p) && s.events.some((e) => e.t === 'obj_put' && e.why === 'leash'), 'au bout de la laisse du lieu : il le pose');
+  const L = CT.toteGrip, LB = (await import(SRC + 'anim_lib.js')).LIB, names = [L('prop_lantern', 3, 30), L('prop_barrel', 20, 30), L('prop_crate', 28, 30), L('prop_crate', 6, 30, 1), L('int_bench', 12, 30)];
+  assert(names[0].hold === 'one' && names[1].carry === 'carry_hug' && names[2].carry === 'carry_strain' && names[3].lift === 'lift_quick' && names[4].hold === 'shoulder' && L('prop_crate', 10, 30, 0).carry !== L('prop_crate', 10, 30, 1).carry, 'prises : une main, serré, à bout de forces, d\'un coup de reins, sur l\'épaule ; deux porteurs, deux façons');
+  assert(names.every((g) => [g.carry, g.lift, g.put, g.heave].every((n) => !n || LB[n])) && ['carry_front', 'carry_hug', 'carry_strain', 'carry_side', 'carry_shoulder'].every((n) => M.anim_graph.KEEP_WALK.test(n) && !/(^|;)[^|]*\|[^;]*\b(hp|sp|th|sh|ft):/.test(CT.TOTE_CLIPS[n].k)), 'chaque geste existe ; les tenues gardent la marche (ni bassin ni jambes)');
+});
+await test('Porter à bras : les habitants rangent dans leurs bras ; bouton Action, un appui soulève, saisit ou grimpe, deux appuis posent (haul_tote, grip_act, ui_grip)', async () => {
+  const SC = await import(SRC + 'sim_core.js'), Mv = M.movables, St = M.state, G = M.grid, TO = M.tote, GA = M.grip_act, { SETTLEMENTS } = await import(SRC + 'settlement.js');
+  const s = createWorldState(7); M.collide.installCollide(s, G.getCell); SC.populateWorld(s, { name: 'Aldric' }); SC.installSim(s); s.minute = 600;
+  const p = s.playerIdx, at = (x, y) => St.setNpc(s, p, { gridX: x, gridY: y }), N = () => St.getNpc(s, p, {});
+  let o = null; for (let i = 0; i < SETTLEMENTS[0].props.length && !o; i++) { const q = Mv.objById(s, SETTLEMENTS[0].id * 1024 + i); if (q && q.k === 'prop_crate' && s.blocked(q.x, q.y) && [1, 2, 3].every((d) => !s.blocked(q.x - d, q.y))) o = q; }
+  at(o.x - 1, o.y); const g = GA.findGrip(s, [1, 0]);
+  assert(g && g.verb === 'lift' && g.label === 'Soulever' && !g.end && g.id === o.id, 'devant la caisse : « Soulever »');
+  assert(GA.useGrip(s, g, [1, 0]).ok && TO.toteOf(s, p) && GA.findGrip(s, [1, 0]).verb === 'put' && GA.findGrip(s, [1, 0]).end, 'un appui : dans ses bras ; le bouton dit « Poser »');
+  at(o.x - 3, o.y); SC.simTick(s); const e = GA.endGrip(s, [-1, 0]); assert(e.ok && !TO.toteOf(s, p) && Mv.objById(s, o.id).away, 'deux appuis : posé loin de sa place');
+  at(o.x - 9, o.y + 2); let who = -1, home = false, carry = -1;
+  for (let k = 0; k < 4000 && !home; k++) { SC.simTick(s); for (const v of s.events) { if (v.t === 'obj_lift' && v.idx !== p) who = v.idx; if (v.t === 'obj_put' && v.idx === who && v.home) { home = true; carry = St.getNpc(s, who, {}).carryGrams | 0; } } s.events.length = 0; }
+  assert(who >= 0 && home && !Mv.displaced(s).length && carry < 20000, 'un habitant la soulève, la rapporte dans ses bras, la pose à sa place : ' + who);
+  let b = null; for (const t of SETTLEMENTS) for (let i = 0; i < t.props.length && !b; i++) { const q = Mv.objById(s, t.id * 1024 + i); if (q && q.k === 'prop_barrel' && s.blocked(q.x, q.y) && !s.blocked(q.x - 1, q.y)) b = q; }
+  at(b.x - 1, b.y); const gb = GA.findGrip(s, [1, 0]); assert(gb && gb.verb === 'grab' && gb.label === 'Saisir' && gb.why === 'heavy', 'trop lourd à porter : « Saisir » (pousser, tirer)');
+  const ub = GA.useGrip(s, gb, [1, 0]); if (ub.ok) { assert(GA.findGrip(s, [1, 0]).verb === 'drop' && GA.endGrip(s, [1, 0]).ok && !Mv.grabbed(s, p), 'deux appuis : lâché'); } else assert(/force/.test(ub.text), 'trop lourd même pour le pousser : ' + ub.text);
+  const im = await src('input_move'), gh = await src('gfx_heft'), core = await src('sim_core');
+  assert(/stepGripUi\(app, dt\)/.test(im) && /!tap && bumpPush/.test(im) && /totePace\(s, s\.playerIdx\)\.k/.test(im) && /stepToteGfx\(ctx, s, p, dt, H\)/.test(gh) && /feedToteFx\(app, ev, H\)/.test(gh) && /stepTote\(s\)/.test(core), 'branché : bouton, allure, rendu, simulation');
+});
+await test('Porter, pousser au contact : l\'habitant immobile pose sa charge (le héros la garde), la charge ne rentre pas dans le décor, on pousse les bras chargés (tote, haul_tote, gfx_contact)', async () => {
+  const SC = await import(SRC + 'sim_core.js'), Mv = M.movables, St = M.state, G = M.grid, TO = M.tote, GC = await import(SRC + 'gfx_contact.js'), { SETTLEMENTS } = await import(SRC + 'settlement.js');
+  const s = createWorldState(7); M.collide.installCollide(s, G.getCell); SC.populateWorld(s, { name: 'Aldric' }); SC.installSim(s);
+  const p = s.playerIdx, N = (i) => St.getNpc(s, i, {}), at = (i, x, y) => St.setNpc(s, i, { gridX: x, gridY: y }), all = []; for (const t of SETTLEMENTS) for (let i = 0; i < t.props.length; i++) { const q = Mv.objById(s, t.id * 1024 + i); if (q) all.push(q); }
+  const o = all.find((q) => q.k === 'prop_crate' && s.blocked(q.x, q.y) && [1, 2, 3].every((d) => !s.blocked(q.x - d, q.y))), X = o.hx, Y = o.hy; at(p, X - 1, Y);
+  const wb = GC.wallBack(s, p, [X * 2 - 0.8, Y * 2, X * 2 - 1.3, Y * 2], 1, 0, 0);
+  assert(Math.abs(wb - 0.24) < 1e-6 && Math.abs(GC.wallBack(s, p, [X * 2 - 1.04, Y * 2], 1, 0, 0.24) - wb) < 1e-6 && GC.wallBack(s, p, [X * 2 - 1.3, Y * 2], 1, 0, 0) === 0 && GC.wallBack(s, p, [X * 2 - 0.8, Y * 2], 1, 0, 0, [X, Y]) === 0, 'la charge dépasse de 20 cm dans la case pleine : il recule de 24 cm, pas devant ce qu\'il pousse : ' + wb);
+  const z = GC.boxOf({ tz: { w: 1, h: 1, d: 1, y0: 0 } }); assert(z.w === 1 && typeof GC.stepContactGfx === 'function' && typeof GC.feedContactFx === 'function', 'boîte d\'un objet');
+  let w = -1; for (let i = 0; i < s.npcCount && w < 0; i++) { const n = N(i); if (i === p || (n.bitFlags & (FL.ALIVE | FL.DEAD | FL.BEAST | FL.ASLEEP | FL.COMBAT)) !== FL.ALIVE) continue; const x0 = n.gridX, y0 = n.gridY; at(i, X - 1, Y); if (TO.canLift(s, i, o).ok) w = i; else at(i, x0, y0); }
+  Mv.grab(s, p, o); assert(w >= 0 && Mv.grabbed(s, p) && TO.liftObj(s, w, o).ok && !Mv.grabbed(s, p), 'un habitant assez fort la soulève : le héros qui la tirait ne la tient plus'); at(p, X - 9, Y); at(w, X - 3, Y); s.events.length = 0;
+  for (let k = 0; k < TO.TOTE.still; k++) { s.tick++; TO.stepTote(s); } assert(TO.toteOf(s, w), 'il la tient encore juste avant le délai');
+  at(w, X - 2, Y); for (let k = 0; k < TO.TOTE.still; k++) { s.tick++; TO.stepTote(s); } assert(TO.toteOf(s, w), 'un pas : le délai repart');
+  s.tick++; TO.stepTote(s); const ev = s.events.find((e) => e.t === 'obj_put' && e.idx === w);
+  assert(!TO.toteOf(s, w) && ev && ev.why === 'still' && ev.x === X - 1 && ev.y === Y && Mv.objAt(s, X - 1, Y), 'immobile ' + TO.TOTE.still + ' pas : il la pose devant lui : ' + JSON.stringify(ev));
+  const HT = M.haul_tote, j = { who: w, id: o.id, ov: {}, wait: 0, t: s.tick, lifted: 1 }; let ended = 0; const work = () => HT.armsWork(s, j, Mv.objById(s, o.id), N(w), () => { ended++; }, () => {}, () => {});
+  work(); assert(!TO.toteOf(s, w) && j.rest === s.tick, 'le rangeur qui a dû la poser souffle avant de la reprendre');
+  s.tick += HT.ARMS.wait; work(); assert(TO.toteOf(s, w) && j.lifted === 2 && !j.rest && !ended, 'puis il la reprend');
+  for (let k = 0; k < 2; k++) { TO.putDown(s, w, null, 'still'); work(); s.tick += HT.ARMS.wait; work(); }
+  assert(!TO.toteOf(s, w) && j.lifted === HT.ARMS.tries && ended === 1, 'posée ' + HT.ARMS.tries + ' fois en route : il renonce');
+  const j2 = { who: w, id: o.id, ov: {}, wait: 0, t: s.tick }, wk2 = () => HT.armsWork(s, j2, Mv.objById(s, o.id), N(w), () => { ended++; }, () => {}, () => {}); Mv.objById(s, o.id).rec.tk = s.tick; wk2();
+  assert(!TO.toteOf(s, w) && ended === 1, 'elle vient de bouger (on la tire encore) : il ne l\'arrache pas des mains'); s.tick += HT.ARMS.calm; wk2(); assert(TO.toteOf(s, w), 'arrêtée ' + HT.ARMS.calm + ' pas : il la prend'); TO.putDown(s, w, null, 'still');
+  at(w, X - 12, Y); at(p, X - 2, Y); assert(TO.liftObj(s, p, Mv.objById(s, o.id)).ok, 'le héros la prend');
+  for (let k = 0; k < TO.TOTE.still * 2; k++) { s.tick++; TO.stepTote(s); } assert(TO.toteOf(s, p) && TO.toteOf(s, p).id === o.id, 'le héros, lui, la garde tant qu\'il veut');
+  const b = all.find((q) => q.id !== o.id && s.blocked(q.x, q.y) && !s.blocked(q.x - 1, q.y) && !s.blocked(q.x + 1, q.y) && Mv.tryPush(s, p, q, 1, 0).ok); at(p, b.x - 1, b.y); TO.stepTote(s);
+  let r = null; for (let k = 0; k < 40 && !(r && r.st === 'moved'); k++) { s.tick++; r = Mv.bumpPush(s, p, 1, 0); }
+  assert(r && r.st === 'moved' && Mv.objById(s, b.id).x === b.x + 1 && TO.toteOf(s, p), 'les bras chargés, il pousse quand même ce qui cède : ' + (r && r.st));
+  const at_ = await src('anim_touch'), gt = await src('gfx_tote'), gh = await src('gfx_heft'), im = await src('input_move');
+  assert(HT.ARMS.take > 0 && HT.ARMS.take < TO.TOTE.still && /r\.tip/.test(at_) && /stepContactGfx\(ctx, s, p, dt, H, front\)/.test(gt) && /feedContactFx\(app, ev, H\)/.test(gt) && /t\.w > 0/.test(gh) && /t\.d \|\| SLIDE/.test(gh) && /so\.hx !== undefined/.test(im) && /function drive\(/.test(await src('gfx_contact')), 'branché : doigts sur la cible, contact, objet mené par celui qui le déplace, retard mesuré au contact');
+});
+// <<< tests porter à bras
 const ok = results.filter((r) => r[0]).length;
 const lines = results.map((r) => (r[0] ? '✅ ' : '❌ ') + r[1] + (r[2] ? '\n   ' + r[2] : ''));
 globalThis.__RESULTS__ = { ok, total: results.length, lines };

@@ -8,7 +8,7 @@
 //  - deux passants qui se croisent de trop près se frôlent : les épaules s'effacent (GTA).
 import { MATH_CAPS } from './data_world.js';
 import { getNpc, hash2D } from './state.js';
-import { reachFor, joltBody } from './anim_touch.js';
+import { reachFor, joltBody } from './anim_touch.js'; import { holdLook } from './body_focus.js';
 import { touchPoint, leanOf, leanSpot } from './env_probe.js';
 import { waitPose } from './wait_anim.js'; import { waitOf } from './npc_wait.js'; // attendre : s'asseoir, au feu ou par terre
 
@@ -82,9 +82,9 @@ function arrive(m, u, R, dt) { // arrivé à sa place : la posture d'appui (tenu
   const q = u.lnP, sp = u.spot; if (!q) return;
   if ((q.t -= dt) > 0 && ((sp && Math.hypot(sp.x - m.position.x, sp.z - m.position.z) > 0.1) || u.spd > 0.3)) return; // il y va, ou finit de freiner
   u.lnP = null; if (u.spd > 0.3) return;
-  if (q.fx !== undefined && m.userData.mv) m.userData.mv.yaw = Math.atan2(q.fx - m.position.x, q.fz - m.position.z); // tourné vers le feu
+  if (q.fx !== undefined && m.userData.mv) { m.userData.mv.yaw = Math.atan2(q.fx - m.position.x, q.fz - m.position.z); holdLook(m, { x: q.fx, z: q.fz, h: 0.3, sec: 5, pri: 0 }); } // tourné vers le feu, les yeux dessus
   if (q.beast) { const b = q.beast, fx = m.position.x - b.position.x, fz = m.position.z - b.position.z, l = Math.hypot(fx, fz) || 1;
-    m.userData.mv && (m.userData.mv.yaw = Math.atan2(-fx, -fz)); if (R.play(m, 'pet_high')) reachFor(m, b.position.x + (fx / l) * 0.3, b.position.y + 1.2 * (b.scale.y || 1), b.position.z + (fz / l) * 0.3, { in: 0.45, hold: 1.2, out: 0.5 }); return; }
+    m.userData.mv && (m.userData.mv.yaw = Math.atan2(-fx, -fz)); holdLook(m, { m: b, sec: 3, pri: 1 }); if (R.play(m, 'pet_high')) reachFor(m, b.position.x + (fx / l) * 0.3, b.position.y + 1.2 * (b.scale.y || 1), b.position.z + (fz / l) * 0.3, { in: 0.45, hold: 1.2, out: 0.5 }); return; }
   R.play(m, q.clip, undefined, { for: q.for });
 }
 

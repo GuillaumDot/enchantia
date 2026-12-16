@@ -19,6 +19,7 @@ import { feedWaitFx, stepHeroWait } from './wait_anim.js';
 import { stepGait } from './gait_feed.js';
 import { feedFight, stepFight } from './fight_fx.js';
 import './anim_inert.js';
+import { holdLook } from './body_focus.js'; // les yeux sur celui ou ce vers quoi le geste se tourne
 
 const CM = MATH_CAPS.CELL_M, FL = MATH_CAPS.FLAGS, N = {}, LATE = [];
 const S = { app: null, t: 0, ld: 0 };
@@ -46,7 +47,7 @@ function gest(app, s, q, m) {
   const u = m.userData, R = u.rig, names = q.c.split('|'), c = names.find((n) => R.has(n)) || names[names.length - 1];
   if (q.cd) { const cd = u.gcd || (u.gcd = {}); if ((cd[c] || 0) > S.t) return null; cd[c] = S.t + q.cd; }
   const o = q.f >= 0 ? meshOf(app, q.f) : null;
-  if (o && o !== m) faceToward(m, o.position.x, o.position.z); else if (q.fc) faceToward(m, q.fc[0] * CM, q.fc[1] * CM);
+  if (o && o !== m) { faceToward(m, o.position.x, o.position.z); holdLook(m, { m: o, sec: 1.8, pri: 1 }); } else if (q.fc) { faceToward(m, q.fc[0] * CM, q.fc[1] * CM); holdLook(m, { x: q.fc[0] * CM, z: q.fc[1] * CM, h: 0.9, sec: 1.8, pri: 1 }); }
   const e = R.play(m, c, undefined, q.o || undefined);
   if (e && q.act) { u.anim = c; u.t = 0; u.actOn = null; } // geste qui occupe : la marche automatique attend sa fin (anim3d.js)
   return e;

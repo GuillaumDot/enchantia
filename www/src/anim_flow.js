@@ -114,7 +114,8 @@ function locoStep(F, u, dt, mesh) { // poids des allures selon la posture et la 
   const sk = 1 + (strideK(spd) - 1) * (1 - r), mov = W.walk + W.limp + W.run + W.cwalk + W.crawl;
   const stride = (mov > 0.01 ? (W.walk * 1.5 * sk + W.limp * 1.2 + W.run * 2.9 + W.cwalk * 1.15 + W.crawl * 0.95) / mov : 1.5) * F.rest.k * ((u.look && u.look.height) || 1) * (u.gait ? 2 - u.gait.tempo : 1); // chacun sa foulée (gait.js)
   F.strideK = sk;
-  lc.ph = (lc.ph + (spd / stride + lc.shuf * (1 - m) * 1.5) * dt) % 1; lc.it += dt * (0.88 + F.ph0 * 0.24); // chacun son tempo au repos
+  const bk = u.faceLock && u.mv && u.mv.vx * Math.sin(mesh.rotation.y) + u.mv.vz * Math.cos(mesh.rotation.y) < -0.1 ? -1 : 1; // il recule face à ce qu'il tire (gfx_contact.js) : le pas se déroule à l'envers
+  lc.ph = (lc.ph + (bk * spd / stride + lc.shuf * (1 - m) * 1.5) * dt + 1) % 1; lc.it += dt * (0.88 + F.ph0 * 0.24); // chacun son tempo au repos
   const half = lc.ph < 0.5 ? 0 : 1;
   if (half !== lc.half) { lc.half = half; if (m > 0.4 && lc.p[2] < 0.5 && u.lodNear && ANIM_HOOKS.footstep) ANIM_HOOKS.footstep(mesh); }
 }

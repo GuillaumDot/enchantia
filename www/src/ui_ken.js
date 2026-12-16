@@ -15,6 +15,8 @@ import { renderBonds } from './ui_bonds.js';
 import { itemName } from './interact_env.js';
 import { KNOW_FR } from './kin_know.js';
 import { humorOf } from './npc_humor.js';
+import { deriveNpcLook } from './npc_look.js';
+import { signsText } from './signs.js';
 
 const FL = MATH_CAPS.FLAGS, N = {}, E0 = {};
 const h = (tag, cls, parent, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; if (parent) parent.appendChild(e); return e; };
@@ -25,6 +27,7 @@ export function seenOf(s, i) {
   out.push(age <= 2 ? (fem ? 'Une enfant' : 'Un enfant') : age >= 4 ? (fem ? 'Une vieille femme' : 'Un vieil homme') : (fem ? 'Une femme' : 'Un homme') + (age === 3 ? ' dans la force de l\'âge' : ''));
   const w = (e.gear || E0).weapon; out.push(w && w !== 'fists' ? `Arme : ${itemName(w).toLowerCase()}` : `${il} n'a pas d'arme en main`);
   const t = seenText(s, i, 3); if (t) out.push(t);
+  out.push(...signsText(deriveNpcLook(n, e, s.day, s))); // l'habit dit le rang, la bannière, le métier, la bourse (signs.js)
   if (n.bitFlags & FL.ASLEEP) out.push(`${il} dort`);
   else if (n.bitFlags & FL.HOSTILE) out.push(`${il} te toise, la main prête`);
   else if (s.playerIdx >= 0 && age >= 3) { const r = readOf(s, s.playerIdx, i); out.push(`${il} a l'air ${fem && r.word === 'dangereux' ? 'dangereuse' : r.word}`); } // carrure, arme, allure : ce qu'un regard en dit

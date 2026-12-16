@@ -53,7 +53,7 @@ function buildBeast(variant, stage) {
 
 export function buildEntityMesh(npc, opts = {}) {
   const beast = !!opts.beast, asset = resolveVisualAsset(beast ? 'beast_' + (opts.kind || 'wolf') : 'human');
-  const look = beast ? null : opts.look || deriveNpcLook(npc, opts.ext, opts.day); // rôle, tenue, coiffe, arme : déterministes par entityId
+  const look = beast ? null : opts.look || deriveNpcLook(npc, opts.ext, opts.day, opts.s); // rôle, tenue, coiffe, arme : déterministes par entityId
   if (look && opts.tint !== undefined) look.shirt = opts.tint;
   const root = beast ? buildBeast(npc.beastVar | 0, npc.stage | 0) : buildHumanModel(look);
   root.userData = { entityId: npc.entityId, faction: npc.faction | 0, beast, kind: opts.kind || 'wolf', hostile: beast || !!((npc.bitFlags | 0) & 4096) || (npc.faction | 0) === 2, asset, anim: 'idle', t: 0, st: createAnimState(), morph: 0, effects: 0, injury: 0, tick: tickAnim,
@@ -180,7 +180,7 @@ function autoLocomotion(dt, mesh, u) { // marche en mouvement (u.spd : loco.js) 
   if (!LOCO.test(u.anim) && u.anim !== u.actOn) { if (STAY.test(u.anim) || u.t < (u.spd > 0.35 ? (u.rig && u.rig.busy > 0.15 && HURT.test(u.anim) ? Math.min(1.1, u.t + u.rig.busy) : 0.4) : Math.max(2.5, u.rig && u.rig.busy ? u.t + u.rig.busy : 0))) return; u.actOn = null; } // coup reçu, réveil… : la marche reprend la main (héros compris)
   if (u.spd > 0.35) { if (!walking) { playAction(mesh, 'walk'); u.it = 0; u.actOn = null; } return; }
   if (u.spd > 0.12 || u.it < (walking ? 0.15 : 0.35)) return;
-  let want = ((npc || u.seat) && (u.act || (u.look && u.look.idle))) || 'idle'; // u.seat : le héros en selle (cart_fx.seatRiders)
+  let want = u.tote || ((npc || u.seat) && (u.act || (u.look && u.look.idle))) || 'idle'; // u.tote : la charge portée à bras (gfx_tote.js) ; u.seat : le héros en selle (cart_fx.seatRiders)
   if (want !== 'idle' && !has(want)) want = 'idle';
   if (u.anim === want) return;
   if (u.anim === 'sleep_curled' && has('wake')) { playAction(mesh, 'wake'); u.actOn = 'wake'; u.it = 0; return; }

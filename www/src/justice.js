@@ -94,6 +94,7 @@ export function arrestMenu(s) {
     if (d.lvl === 1) out.push({ k: 'leave', label: 'Quitter le bourg jusqu\'à demain' });
     out.push({ k: 'jail', label: `Suivre le garde (${days} jour${days > 1 ? 's' : ''} de geôle)` });
   }
+  const br = arrestMenu.bribe ? arrestMenu.bribe(s, a) : 0; if (br) out.push({ k: 'bribe', label: `Glisser ${br} c dans sa main`, off: p.copper < br }); // garde corrompu (witness.bribeFor)
   if (r.c >= 50 || reputeOf(s, 'g').c >= 40) out.push({ k: 'menace', label: 'Tu sais qui je suis.' });
   out.push({ k: 'resist', label: 'Résister' });
   return out;
@@ -120,6 +121,9 @@ export function arrestChoose(s, k) {
   if (k === 'leave') { L[0] = 0; L[1] = 0; L[3] = s.day + 1; const t = placeById(a.tn), ang = Math.atan2(p.gridY - t.y, p.gridX - t.x), c = freeNear(s, Math.round(t.x + Math.cos(ang) * (t.r + 12)), Math.round(t.y + Math.sin(ang) * (t.r + 12)));
     setNpc(s, s.playerIdx, { gridX: c[0], gridY: c[1] }); s.events.push({ t: 'expelled', town: a.tn, tick: s.tick }); return { text: `On te jette hors ${placeName.of(a.tn)}. Ne reviens pas avant demain.`, close: true }; }
   if (k === 'jail') return jailPlayer(s, a.tn, LAW.jail[Math.max(1, d.lvl)]);
+  const br = k === 'bribe' && arrestMenu.bribe ? arrestMenu.bribe(s, a) : 0;
+  if (br && p.copper >= br) { setNpc(s, s.playerIdx, { copper: p.copper - br }); setNpc(s, a.by, { copper: g.copper + br }); ext(s, a.by).hu = s.day; S.halt = s.tick + 3000; s.events.push({ t: 'bribed', by: a.by, c: br, tick: s.tick }); return { text: 'Il empoche les pièces et regarde ailleurs. « Circule. Je ne t\'ai pas vu. »', close: true }; }
+  if (k === 'bribe') { L[1] += 10; return { text: 'Il repousse ta main. « Tu crois m\'acheter ? Dix cuivres de plus à l\'amende. »', close: true }; }
   if (k === 'menace' && (reputeOf(s, a.tn).c >= 75 || p.level + 2 >= g.level)) { S.halt = s.tick + 3000; addRepute(s, a.tn, -1, 2); return { text: 'Il blêmit et recule. « Je… je n\'ai rien vu. »', close: true }; }
   L[0] = Math.max(L[0], 2); L[1] += 30; L[2] = s.day; provoke(s, a.by, true); enterCombat(s, s.playerIdx); // résister (ou menace ratée)
   return { text: k === 'menace' ? '« Tu ne me fais pas peur. Aux armes ! »' : '« Aux armes ! Il résiste ! »', close: true, combat: true };

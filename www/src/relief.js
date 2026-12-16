@@ -22,12 +22,13 @@ const sm = (a, b, t) => { const k = Math.max(0, Math.min(1, (t - a) / (b - a)));
 // raccorde au pays par un talus, ou par une rampe au replat voisin. Un lieu pris dans un bourg n'a pas de replat à lui.
 // Le niveau d'un replat dépend de la graine : calculé à la première lecture, par monde.
 const DISCS = [], IDX = new Map(), DK = (x, y) => (x + 64) * 256 + (y + 64);
-function disc(x, y, r, r0) {
-  for (let j = 0; j < DISCS.length; j += 4) if (DISCS[j + 2] >= r && Math.hypot(x - DISCS[j], y - DISCS[j + 1]) < DISCS[j + 2]) return; // déjà sur le replat d'un plus grand
+function disc(x, y, r, r0, own = 0) { // own : motif hors les murs, qui garde son replat s'il déborde de l'emprise plane du bourg (talus)
+  for (let j = 0; j < DISCS.length; j += 4) if (DISCS[j + 2] >= r && Math.hypot(x - DISCS[j], y - DISCS[j + 1]) < (own ? DISCS[j + 3] - r0 : DISCS[j + 2])) return; // déjà sur le replat d'un plus grand
   const i = DISCS.length, m = r + P.EDGE + 1; DISCS.push(x, y, r, r0);
   for (let ty = (y - m) >> 5; ty <= (y + m) >> 5; ty++) for (let tx = (x - m) >> 5; tx <= (x + m) >> 5; tx++) { const k = DK(tx, ty); (IDX.get(k) || IDX.set(k, []).get(k)).push(i); }
 }
 for (const t of [...SETTLEMENTS].sort((a, b) => (b.r | 0) - (a.r | 0))) disc(t.x, t.y, t.r ? t.r + (t.flat ?? 7) : 6, t.r || 3);
+for (const t of SETTLEMENTS) for (const f of t.flats || []) disc(f[0], f[1], f[2], f[3], 1); // motifs à l'écart qui veulent un sol de niveau (settle_feat.js, settle_kits.js)
 for (const t of SITES) disc(t.x, t.y, t.r + 4, t.r);
 for (const l of LOCATIONS) disc(l.x, l.y, 6, 3);
 

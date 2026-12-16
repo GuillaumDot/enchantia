@@ -2,7 +2,7 @@
 import { installCollide } from './collide.js'; import { feedProgressFx } from './progress_fx.js';
 import { MATH_CAPS, I18N } from './data_world.js';
 import { createWorldState, getNpc, setNpc, getRenderSnapshot, drainSimEvents } from './state.js';
-import { getCell } from './grid.js';
+import { getCell } from './grid.js'; import { townCell } from './settlement.js'; import { bootSeed } from './boot.js';
 import { initRenderer, renderFrame, syncChunks, setQualityTier, bindContextRecovery } from './render3d.js';
 import { openTitle } from './ui_create.js'; import { introStart, stepIntro, introRestyle, introEnd } from './intro.js'; import { hintDue } from './hints.js'; import { populateWorld, installSim, simDay, simTick } from './sim_core.js'; import { createPerfMonitor } from './gfx_perf.js';
 import { buildEntityMesh, playAction } from './anim3d.js';
@@ -46,7 +46,7 @@ function buildMeshes(app) {
   for (let i = 0; i < s.npcCount; i++) {
     const n = getNpc(s, i, N);
     if (ctx.entityMeshes.has(n.entityId)) continue;
-    const m = buildEntityMesh(n, { beast: !!(n.bitFlags & FL.BEAST), kind: beastKind(n, s.ext[i]), ext: s.ext[i], day: s.day });
+    const m = buildEntityMesh(n, { beast: !!(n.bitFlags & FL.BEAST), kind: beastKind(n, s.ext[i]), ext: s.ext[i], day: s.day, s });
     m.position.set(n.gridX * 2, 0, n.gridY * 2);
     m.userData.age = n.ageLife & 7; // enfants : modèles à leur taille (human_child / human_infant), repli procédural réduit (rig_child.js)
     ctx.scene.add(m); ctx.entityMeshes.set(n.entityId, m);
@@ -122,7 +122,7 @@ export async function startGame(mode = 'new', hero = null) {
   const app = appState;
   let s = mode === 'resume' ? await loadLocalTlv() : null;
   if (mode === 'resume' && !s) throw new Error('Sauvegarde illisible'); // jamais de monde neuf à la place d'une reprise (l'autosauvegarde écraserait la partie)
-  const fresh = !s; if (fresh) s = createWorldState((Date.now() ^ 0x5eed) >>> 0); // graine seule source d'aléa, puis Mulberry32
+  const fresh = !s; if (fresh) s = createWorldState(townCell.seed); // graine du monde : celle dont les bourgs sont nés (boot.js l'a tirée avant le chargement) ; seule source d'aléa, puis Mulberry32
   installCollide(s, getCell); // s.blocked : décor solide + êtres vivants + coins (collide.js)
   if (fresh) populateWorld(s, hero); // après s.blocked : personne ne naît dans un mur ni dans une maison
   installSim(s); // règles branchées sur l'état, monde neuf ou rechargé (sim_core.js)
@@ -171,8 +171,12 @@ async function boot() {
   if (!w) return;
   let n = 0, t0 = 0; const ds = [], tick = (t) => { if (t0) ds.push(t - t0); t0 = t; if (++n < 24) requestAnimationFrame(tick); else createPerfMonitor.hz = 1000 / ds.sort((a, b) => a - b)[ds.length >> 1]; };
   requestAnimationFrame(tick); // cadence réelle de l'écran, mesurée sur le titre : 30 = mode économie d'énergie (gfx_perf.js)
-  const has = await loadLocalTlv().catch(() => null);
-  appState.intro = openTitle(w, { resume: !!has, restyle: (hero) => introRestyle(appState, hero, buildMeshes), begin: (hero) => introEnd(appState, hero, buildMeshes), // titre -> monde vivant -> création dedans (ui_create.js, intro.js)
-    start: async (mode, hero) => { await unlock(); requestPersistentStorage(); lockLandscape(); hapticTap(); const s = await startGame(mode, hero); if (mode === 'new') introStart(appState); return s; } });
+  const has = await loadLocalTlv().catch(() => null), again = !!globalThis.ENCHANTIA_NEW; // again : monde neuf redemandé, la page vient d'être rechargée (boot.js)
+  appState.intro = openTitle(w, { resume: !!has, stale: !has && await loadLocalTlv.stale().catch(() => false), restyle: (hero) => introRestyle(appState, hero, buildMeshes), begin: (hero) => introEnd(appState, hero, buildMeshes), // titre -> monde vivant -> création dedans (ui_create.js, intro.js)
+    start: async (mode, hero) => {
+      if (mode === 'new' && has && has.seed === townCell.seed && bootSeed.again()) return new Promise(() => {}); // les bourgs chargés sont ceux de la partie gardée : un autre monde demande une autre graine
+      await (again ? Promise.race([unlock(), new Promise((r) => setTimeout(r, 300))]) : unlock()); // après rechargement, pas de geste : le son se débloque au premier toucher
+      requestPersistentStorage(); lockLandscape(); hapticTap(); const s = await startGame(mode, hero); if (mode === 'new') introStart(appState); return s; } });
+  if (again) { window.addEventListener('pointerdown', () => unlock(), { once: true }); $('create').click(); }
 }
 if (typeof document !== 'undefined' && !globalThis.__ENCHANTIA_TEST__) boot();

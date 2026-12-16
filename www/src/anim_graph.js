@@ -5,7 +5,7 @@
 // touchée, et combien de temps durent les fondus d'entrée et de sortie de chaque famille de gestes.
 export const LOOPS = /^(idle|idle_breath|walk|walk_cycle|swing|limp_injured|guard|prone|sleep_curled|flee_cower|hold_lantern|forge_hammer|sit_tavern|sit_ground|carry_wounded|work_homemaker|crouch|talk)$/; // boucles livrées avec le modèle
 export const HOLDS = /^(death_fall_\d|die_[a-z]+)$/; // morts : la dernière pose est tenue, le corps ne se relève plus de lui-même
-export const KEEP_WALK = /^(hold_lantern|carry|carry_wounded|guard|shiver|sow|hold_wound|surrender|arms_crossed|push_heavy|pull_drag|carry_heavy|cradle|bound|weep)$/; // gestes du haut du corps gardés en marchant
+export const KEEP_WALK = /^(hold_lantern|carry|carry_wounded|guard|shiver|sow|hold_wound|surrender|arms_crossed|push_heavy|pull_drag|carry_heavy|cradle|bound|weep|carry_front|carry_hug|carry_strain|carry_side|carry_shoulder)$/; // gestes du haut du corps gardés en marchant
 export const CLEAR = /^(wake|get_up)$/; // gestes qui finissent debout : la tenue d'avant (couché, à terre) s'efface dessous
 
 const POSE = { sit_ground: 'sit', sit_eat: 'sit', sit_drink: 'sit', beg: 'sit', sit_warm: 'sit', sit_rest: 'sit', sit_hug: 'sit', sit_tavern: 'chair', chair_eat: 'chair', chair_drink: 'chair', sleep_curled: 'lie', sleep_bed: 'bed',

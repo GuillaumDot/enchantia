@@ -42,6 +42,7 @@ export function findPath(s, i, x0, y0, gx, gy) {
 // Un pas vers la cible de routine r.tx/r.ty. Retourne true si le PNJ a bougé.
 export function stepPath(s, i, n, r, p) {
   if (n.gridX === r.tx && n.gridY === r.ty) { r.stuck = 0; r.path = null; return false; }
+  if (s.up && s.up.on[i]) return false; // sur une paroi (climb.js) : la grimpe le porte, pas la routine
   const C = s.wt && s.wt.cartAt, cart = (x, y) => { const c = C && C.size ? C.get(x * 4096 + y) : null; return !!c && c.h !== i && c.drv !== i; }; // on ne passe pas à travers une charrette
   const busy = (x, y) => (x === p.gridX && y === p.gridY) || cart(x, y) || occupied(s, x, y, i);
   if (!r.path || r.pk !== r.tx * 4096 + r.ty) {
@@ -50,6 +51,7 @@ export function stepPath(s, i, n, r, p) {
       setNpc(s, i, { gridX: x, gridY: y }); r.stuck = 0; return true;
     }
     r.path = findPath(s, i, n.gridX, n.gridY, r.tx, r.ty); r.pk = r.tx * 4096 + r.ty; r.pi = 0;
+    if (s.vault && s.vault(s, i, n, dx, dy, r.path, r.tx, r.ty)) { r.path = null; r.stuck = 0; return true; } // détour trop long : par-dessus (climb_path.js)
   }
   const P = r.path;
   if (r.pi >= P.length) { r.path = null; if (++r.stuck > 4) { r.tx = n.gridX; r.ty = n.gridY; r.stuck = 0; } return false; } // inaccessible : on s'arrête là

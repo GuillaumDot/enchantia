@@ -1,0 +1,119 @@
+// www/src/settle_village.js — Villages, hameaux et forts : plusieurs façons de pousser, tirées par la graine et par le pays (pur).
+//   star   en étoile autour du puits (rues vers les routes + ruelles dans les vides)
+//   street village-rue : une grand-rue traverse le bourg, les maisons s'y alignent des deux côtés
+//   green  village-rond : maisons en couronne autour d'un pré commun (arbres, puits), les chemins le traversent
+//   shore  village de berge : la rue suit la rive de l'eau toute proche (lac, rivière)
+// Le fort (o.wall) garde son enceinte, ovale et tournée selon la graine. Sortie : t.form, t.lots, t.walls, t.gates, t.green, rues.
+import { TC, hf, put, at, disk, freeRect, plant } from './settle_grid.js';
+import { toward } from './settle_land.js';
+
+const TAU = Math.PI * 2, off = (a, b) => Math.abs(((a - b) % TAU + TAU * 1.5) % TAU - Math.PI); // écart entre deux caps, 0..π
+const crowded = (t, x, y) => t.lots.some((l) => Math.hypot(l.x - x, l.y - y) < 3.8); // maisons en biais : jamais deux toits qui se chevauchent
+
+export function formOf(t, k) { // façon de pousser : l'eau proche attire la rue de berge ; sinon la graine choisit
+  if (t.kind === 'cross') return 'star';
+  if (k.wall) return 'fort';
+  const w = toward(t.x, t.y, t.r + 1, t.r + 11, 'wet'), h = hf(t.id, 0x6f, 71);
+  if (w !== null && h < 0.62) { t.shore = w; return 'shore'; }
+  return h < 0.34 ? 'star' : h < 0.7 ? 'street' : 'green';
+}
+
+function streetsOf(t, k, roads) { // rues des routes (cap exact vers le voisin) + ruelles selon la forme du bourg
+  const out = roads.map((r) => ({ a: r.a, road: 1 })), f = t.form, lane = (a, axis) => out.push({ a, road: 0, axis });
+  if (f === 'street' || f === 'shore') { // axe : la grand-rue (cap de la première route) ou la rive (perpendiculaire à l'eau)
+    const ax = f === 'shore' ? t.shore + Math.PI / 2 : out[0].a; t.axis = ax;
+    for (const a of [ax, ax + Math.PI]) { const s = out.find((q) => off(q.a, a) < 0.55); if (s) s.axis = 1; else lane(a + (hf(t.id, 3, a * 10) - 0.5) * 0.2, 1); }
+  } else if (f === 'green') { if (out.length < 2) lane(out[0].a + Math.PI + (hf(t.id, 4) - 0.5) * 0.8, 0); }
+  out.sort((p, q) => p.a - q.a);
+  const want = f === 'star' || f === 'fort' ? k.streets : 0;
+  while (out.length < want) { // ruelles dans les plus grands vides angulaires
+    let gi = 0, gap = -1;
+    for (let i = 0; i < out.length; i++) { const n = out[(i + 1) % out.length], g = ((n.a - out[i].a + TAU * 2) % TAU) || TAU; if (g > gap) { gap = g; gi = i; } }
+    out.splice(gi + 1, 0, { a: out[gi].a + gap * (0.42 + hf(t.id, out.length, 3) * 0.16), road: 0 });
+  }
+  const main = out.findIndex((s) => s.road);
+  return out.map((s, i) => ({ ...s, rank: s.axis ? 1 : s.road ? (i === main ? 1 : 2) : 3 }));
+}
+
+function curve(t, s, L) { // point de rue à l'abscisse u ∈ [0,1] : arc doux (ventre), extrémités fixes
+  const dx = Math.cos(s.a), dy = Math.sin(s.a);
+  return (u) => { const b = Math.sin(Math.PI * u) * s.bend; return [t.x + dx * L * u - dy * b, t.y + dy * L * u + dx * b]; };
+}
+
+function lotsAlong(t, k, pt, si, rank, from, to, len, step) { // maisons des deux côtés, face à la rue, 1 ou 2 rangées
+  const lim = k.wall ? t.r - 1.2 : t.r + 0.6;
+  for (let d = from; d <= to; d += step) {
+    const u = d / len, p = pt(u), q = pt(Math.min(1, u + 0.02)), tx = q[0] - p[0], ty = q[1] - p[1], tl = Math.hypot(tx, ty) || 1;
+    for (let side = -1; side <= 1; side += 2) for (let row = 0; row < k.rows; row++) {
+      if (hf(t.id * 31 + si, Math.round(d * 10), side + row * 3) < (row ? 0.35 : 0.08)) continue; // dents creuses : jardins, venelles
+      const nx = -ty / tl * side, ny = tx / tl * side, o = 2.5 + row * 3.3;
+      const lx = Math.round(p[0] + nx * o), ly = Math.round(p[1] + ny * o);
+      if (Math.hypot(lx - t.x, ly - t.y) > lim || !freeRect(lx, ly, 1) || crowded(t, lx, ly)) continue;
+      for (let dy = -1; dy <= 1; dy++) for (let dx = -1; dx <= 1; dx++) put(lx + dx, ly + dy, TC.LOT);
+      t.lots.push({ x: lx, y: ly, rot: Math.atan2(-nx, -ny), door: [Math.round(lx - nx * 2), Math.round(ly - ny * 2)], d: Math.hypot(lx - t.x, ly - t.y) / Math.max(1, t.r), rank, row, si, loc: null, kind: 'house' });
+    }
+  }
+}
+
+function infill(t, k, loose) { // toute parcelle libre qui touche une rue reçoit une maison tournée vers elle (près de l'axe pour un village-rue) ; loose : partout
+  const lim = k.wall ? t.r - 1.2 : t.r * (loose ? 0.96 : 0.8), ax = t.axis, band = ax !== undefined && !loose ? 5.2 : 1e9, cx = Math.cos(ax || 0), cy = Math.sin(ax || 0);
+  for (let y = Math.ceil(t.y - lim); y <= t.y + lim; y++) for (let x = Math.ceil(t.x - lim); x <= t.x + lim; x++) {
+    if (Math.hypot(x - t.x, y - t.y) > lim || Math.abs((x - t.x) * cy - (y - t.y) * cx) > band || !freeRect(x, y, 1) || (!k.wall && !loose && hf(x, y, 17) < 0.45) || crowded(t, x, y)) continue;
+    let fx = 0, fy = 0, bd = 9;
+    for (let dy = -3; dy <= 3; dy++) for (let dx = -3; dx <= 3; dx++) { const c = at(x + dx, y + dy), d = dx * dx + dy * dy; if ((c === TC.STREET || c === TC.PLAZA) && d < bd) { bd = d; fx = dx; fy = dy; } }
+    if (bd > 8) continue;
+    const l = Math.hypot(fx, fy);
+    for (let dy = -1; dy <= 1; dy++) for (let dx = -1; dx <= 1; dx++) put(x + dx, y + dy, TC.LOT);
+    t.lots.push({ x, y, rot: Math.atan2(fx, fy), door: [Math.round(x + fx / l * 2), Math.round(y + fy / l * 2)], d: Math.hypot(x - t.x, y - t.y) / t.r, rank: 3, row: 0, si: 8, loc: null, kind: 'house' });
+  }
+}
+
+function rampart(t, st) { // enceinte du fort : ovale, grand axe tourné par la graine ; portes = routes qui la traversent ; tours régulières
+  const n = Math.round(TAU * t.r / 2), ph = hf(t.id, 7) * 6.28, ecc = 0.04 + hf(t.id, 8) * 0.12, R = (a) => t.r * (1 + ecc * Math.cos(2 * (a - ph))) + Math.sin(a * 3 + ph) * 0.4;
+  for (let i = 0; i < n * 3; i++) { const a = (i / (n * 3)) * TAU; put(t.x + Math.cos(a) * R(a), t.y + Math.sin(a) * R(a), TC.WALL); }
+  const tw = Math.max(2, Math.round(n / (5 + Math.floor(hf(t.id, 9) * 3))));
+  for (let i = 0; i < n; i++) {
+    const a = (i / n) * TAU, gate = st.some((s) => s.road && off(a, s.a) < 1.6 / t.r);
+    t.walls.push({ x: t.x + Math.cos(a) * R(a), y: t.y + Math.sin(a) * R(a), rot: -a - Math.PI / 2, k: gate ? 'gate' : i % tw === (tw >> 1) ? 'tower' : 'wall', a });
+  }
+  t.walls = t.walls.filter((w, i, l) => w.k !== 'gate' || l[i - 1]?.k !== 'gate'); // une seule porte par route
+}
+
+function common(t, k) { // pré commun du village-rond : couronne de maisons tournées vers lui, chemin de ronde devant les portes
+  const g = Math.max(3.4, t.r * 0.36), R = g + 3, n = Math.floor(TAU * R / 4.3), a0 = hf(t.id, 12) * TAU;
+  for (let a = 0; a < TAU; a += 0.3 / g) put(t.x + Math.cos(a) * (g + 0.6), t.y + Math.sin(a) * (g + 0.6), TC.STREET);
+  for (let i = 0; i < n; i++) {
+    const a = a0 + i * TAU / n, lx = Math.round(t.x + Math.cos(a) * R), ly = Math.round(t.y + Math.sin(a) * R);
+    if (!freeRect(lx, ly, 1) || crowded(t, lx, ly)) continue;
+    for (let dy = -1; dy <= 1; dy++) for (let dx = -1; dx <= 1; dx++) put(lx + dx, ly + dy, TC.LOT);
+    t.lots.push({ x: lx, y: ly, rot: Math.atan2(-Math.cos(a), -Math.sin(a)), door: [Math.round(lx - Math.cos(a) * 2), Math.round(ly - Math.sin(a) * 2)], d: R / Math.max(1, t.r), rank: 2, row: 0, si: 9, loc: null, kind: 'house' });
+  }
+  return g;
+}
+
+// Trace le bourg t (gabarit k, routes [{ a, to }]) et rend ses rues [{ a, road, rank, bend, pt, L, end }] pour l'habillage.
+export function villagePlan(t, k, roads) {
+  t.form = formOf(t, k);
+  const st = streetsOf(t, k, roads), f = t.form, gr = t.kind === 'cross' ? 0 : f === 'green' ? 3 : t.kind === 'village' ? 2 : 1;
+  const pr = f === 'green' ? 1.7 : f === 'street' || f === 'shore' ? k.pr * 0.8 : k.pr; t.pr = pr;
+  if (t.kind === 'cross') disk(t.x, t.y, 2.5, TC.CLEAR);
+  t.green = []; // arbres du commun, plantés avant le pavé
+  for (let i = 0; i < gr; i++) { const a = hf(t.id, 5) * 6.28 + i * (f === 'green' ? 2.1 : 2.6), d = f === 'green' ? 2.6 + hf(t.id, 6, i) : pr - 1.1; if (plant(t.x + Math.cos(a) * d, t.y + Math.sin(a) * d)) t.green.push(a); }
+  disk(t.x, t.y, pr, TC.PLAZA);
+  if (k.wall) rampart(t, st);
+  st.forEach((s, si) => {
+    s.bend = (hf(t.id, si, 11) - 0.5) * t.r * (s.axis ? 0.22 : 0.35);
+    const L = s.road ? t.r + 2 : t.r * (k.wall ? 0.86 : s.axis ? 1.12 : 1.05), pt = curve(t, s, L);
+    for (let u = 0; u <= 1; u += 0.5 / L) { const p = pt(u); put(p[0], p[1], TC.STREET); if (s.road && k.wall) put(p[0] - Math.sin(s.a) * 0.8, p[1] + Math.cos(s.a) * 0.8, TC.STREET); }
+    s.end = pt(1); if (s.road) t.gates.push({ x: s.end[0], y: s.end[1], a: s.a });
+    s.pt = pt; s.L = L;
+  });
+  const g = f === 'green' ? common(t, k) : 0, axial = f === 'street' || f === 'shore';
+  st.forEach((s, si) => { // village-rue : maisons serrées sur l'axe, rares sur les chemins de traverse ; village-rond : au-delà de la couronne
+    const from = g ? g + 6.4 : pr + 2.2, to = axial && !s.axis ? Math.min(s.L - 1, pr + 6) : s.L - 1;
+    lotsAlong(t, k, s.pt, si, s.rank, from, to, s.L, axial && s.axis ? Math.min(k.step, 3.7) : k.step);
+  });
+  if (t.kind !== 'cross' && !g) infill(t, k);
+  if (t.kind !== 'cross' && t.lots.length < (t.kind === 'village' ? 7 : 5)) infill(t, k, 1); // bourg trop maigre : on bâtit partout où passe une rue
+  return st;
+}

@@ -3,13 +3,14 @@
 // arrière-cours et potagers derrière les maisons, fermes reliées au bourg par un chemin, mobilier de place, lanternes
 // sur la grand-rue, torches aux portes, campement de caravanes au carrefour (Kenshi/Gothic : chaque lieu dit qui y vit).
 import { TC, hf, put, at, freeRect, fillRect, track } from './settle_grid.js';
+import { farms } from './settle_farm.js';
 
 const NOTABLE = /temple|tavern|bathhouse|barracks/;
 export function dressTown(t, st, k) {
   if (t.kind === 'cross') return caravan(t, st);
   for (const l of t.lots) if (!k.plan) l.tier = l.loc && NOTABLE.test(l.loc) ? 2 : t.kind === 'city' ? (l.d < 0.42 ? 2 : l.d < 0.78 ? 1 : 0) : l.d < 0.55 ? 1 : 0;
   if (k.wall) faubourg(t, st, k);
-  yards(t);
+  yards(t, k);
   farms(t, st, k);
   if (!k.plan) props(t, st, k); // villes tracées : mobilier par quartier (settle_urban.js)
 }
@@ -31,40 +32,14 @@ function faubourg(t, st, k) { // cabanes adossées à la route juste hors les mu
   }
 }
 
-function yards(t) { // arrière-cour (bois, linge, tonneaux) ou potager derrière chaque maison, côté opposé à la rue
+function yards(t, k) { // arrière-cour (bois, linge, tonneaux) ou potager derrière chaque maison, côté opposé à la rue ; courette d'un rang dans les îlots serrés des villes
   for (const l of t.lots) {
     const fx = Math.sin(l.rot), fy = Math.cos(l.rot), veg = t.kind !== 'city' && hf(l.x, l.y, 31) < 0.45; let n = 0;
     for (let b = 2; b <= 3; b++) for (let s = -1; s <= 1; s++) {
       const x = Math.round(l.x - fx * b + fy * s), y = Math.round(l.y - fy * b - fx * s);
       if (at(x, y) <= TC.TOWN) { put(x, y, veg ? TC.FARM : TC.YARD); n++; }
     }
-    if (n >= 4) l.yard = { x: l.x - fx * 2.5, y: l.y - fy * 2.5, veg };
-  }
-}
-
-function farms(t, st, k) { // champs labourés entre les routes, ferme + meule côté bourg, clôture côté campagne, chemin vers la porte
-  for (let f = 0; f < k.farms; f++) {
-    const s0 = st[f % st.length], s1 = st[(f + 1) % st.length];
-    const gap = ((s1.a - s0.a + Math.PI * 4) % (Math.PI * 2)) || Math.PI * 2, a = s0.a + gap * (f >= st.length ? 0.72 : 0.38);
-    const w = 5 + Math.floor(hf(t.id, f, 21) * 4), dp = 4 + Math.floor(hf(t.id, f, 22) * 3), dist = t.r + 4 + dp / 2 + (f >= st.length ? dp + 2 : 0) + (k.wall ? 3 : 0);
-    const dx = Math.cos(a), dy = Math.sin(a), cx = t.x + dx * dist, cy = t.y + dy * dist;
-    let n = 0;
-    for (let v = -dp / 2; v <= dp / 2; v += 0.5) for (let u = -w / 2; u <= w / 2; u += 0.5) { const x = cx + dx * v - dy * u, y = cy + dy * v + dx * u; if (at(x, y) <= TC.CLEAR) { put(x, y, TC.FARM); n++; } }
-    if (n < w * dp) continue;
-    const fm = { x: cx, y: cy, a, w, dp, fence: [], house: null };
-    const hx = Math.round(cx - dx * (dp / 2 + 2.2) + dy * (w / 2 - 1)), hy = Math.round(cy - dy * (dp / 2 + 2.2) - dx * (w / 2 - 1));
-    if (freeRect(hx, hy, 1)) { fillRect(hx, hy, 1, TC.LOT); fm.house = { x: hx, y: hy, rot: Math.atan2(dx, dy) }; }
-    for (let u = -w / 2 + 1; u < w / 2; u += 2) fm.fence.push([cx + dx * (dp / 2 + 0.6) - dy * u, cy + dy * (dp / 2 + 0.6) + dx * u]);
-    for (let v = -dp / 2 + 1; v < dp / 2; v += 2) for (const sd of [-1, 1]) fm.fence.push([cx + dx * v - dy * sd * (w / 2 + 0.6), cy + dy * v + dx * sd * (w / 2 + 0.6), 1]);
-    fm.hay = [cx - dx * (dp / 2 + 1) - dy * (-w / 2 + 1), cy - dy * (dp / 2 + 1) + dx * (-w / 2 + 1)];
-    let g = null, gd = 1e9; // chemin de terre : ferme -> porte ou bout de rue le plus proche, en contournant l'enceinte
-    for (const s of st) { if (k.wall && !s.road) continue; const e = t.gates.find((q) => q.a === s.a) || { x: s.end[0], y: s.end[1] }, d = Math.hypot(e.x - fm.hay[0], e.y - fm.hay[1]); if (d < gd) { gd = d; g = e; } }
-    if (g) {
-      const mx = (g.x + fm.hay[0]) / 2 - t.x, my = (g.y + fm.hay[1]) / 2 - t.y, ml = Math.hypot(mx, my) || 1, R = Math.max(ml, t.r + 2.5);
-      const wx = t.x + mx / ml * R, wy = t.y + my / ml * R;
-      fm.path = [...track(fm.hay[0] - dx, fm.hay[1] - dy, wx, wy, t.id * 9 + f), ...track(wx, wy, g.x, g.y, t.id * 9 + f + 1)];
-    }
-    t.farms.push(fm);
+    if (n >= 4 || (n === 3 && k.plan)) { const b = n >= 4 ? 2.5 : 2; l.yard = { x: l.x - fx * b, y: l.y - fy * b, veg }; }
   }
 }
 

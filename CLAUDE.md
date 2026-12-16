@@ -10,19 +10,21 @@ français, courtes.
 | Besoin | Commande |
 |---|---|
 | Tout vérifier avant de rendre la main | `node tools/check.mjs` (`--fast` règles seules, `--browser`, `--soak 7 70`) |
-| Suite de tests sous Node, ou une partie | `node tools/test.mjs` · `--only 'Arbo|sol'` · `--list` |
+| Suite de tests sous Node, ou une partie | `node tools/test.mjs` · `--only 'Arbo|sol'` · `--list` · `--seed 4242` (autre monde) |
 | Ajouter / synchroniser / retirer un module | `node tools/addmod.mjs foo --block "domaine" [--core] [--new "rôle"]` · `--sync` · `--rm foo` |
 | Prévoir une fusion de PR | `node tools/merge.mjs plan 85 86 89 … [--test]` |
 | Fusionner un lot de PR | `node tools/merge.mjs run 85 86 … [--union]` puis `node tools/check.mjs` |
 | Points LINK entre fils | `node tools/links.mjs --open` · `--open --write` met à jour `docs/LINKS.md` |
-| Captures du jeu | `node tools/pw/shot.mjs out.png --at 58,50 --hour 18 --wait 20 [--dpr 2] [--win map]` |
-| Perf avant/après | `node tools/pw/perf.mjs --base origin/main --at 58,50 --passes 2` |
+| Captures du jeu | `node tools/pw/shot.mjs out.png --at 40,52 --hour 18 --wait 20 [--dpr 2] [--win map]` |
+| Perf avant/après | `node tools/pw/perf.mjs --base origin/main --at 40,52 --passes 2` |
 | Imports réels + tests + partie dans Chromium | `node tools/pw/browser.mjs` |
+| Habits, sacs, outils qui se traversent, là où ça se voit | `node tools/pw/clip.mjs --where [--pose 'idle\|walk\|sit'] [--only robe] [--seams --root /tmp/base]` (`--all` : cachées aussi) |
 | Monde complet N jours | `node scripts/soak.mjs 7 100` (CI : job `soak`) |
 | Poids de la sauvegarde | `node tools/savesize.mjs 7 10` |
-| Carte, plan ASCII d'un bourg, lieux | `node tools/map.mjs png carte.png --at 0,0` · `town brumeval` · `find port` |
+| Carte, plan ASCII d'un bourg, lieux | `node tools/map.mjs png carte.png --at 0,0` · `town brumeval` · `find port` (tous : `--seed N`) |
 
-Lieux graine 7 : Brumeval 58,50 ; Gué-du-Moulin 24,100 ; Port-aux-Saules 126,78 ; colline -52,14 ; pont 92,48.
+Lieux graine 7 : Brumeval 40,52 ; Gué-du-Moulin -3,103 ; Port-aux-Saules 144,96 ; colline -52,14 ; pont 99,48. Bourgs, routes et lieux
+changent avec la graine (les outils prennent `--seed N`, 7 par défaut) : `node tools/map.mjs find --seed N` avant de viser une case.
 
 ## Règles du code (vérifiées par `tools/check.mjs` et `test.html`)
 
@@ -43,6 +45,9 @@ Lieux graine 7 : Brumeval 58,50 ; Gué-du-Moulin 24,100 ; Port-aux-Saules 126,78
 - Un catalogue qui importe beaucoup se construit au premier usage, pas à l'import (cycle d'imports = TDZ).
 - Héros : tourner par `mv.yaw` (loco.js annule `rotation.y`). CSS : `[hidden]` doit gagner sur `display` (règle globale de ui.css) ;
   pas d'animation `scale` sur un élément placé par `transform`.
+- Graine du monde fixée AVANT le chargement des modules (`globalThis.ENCHANTIA_SEED` ; `boot.js` dans le jeu, `--seed` dans les
+  outils) : `SETTLEMENTS`, `ROADS`, `SITES` sont ceux de cette graine (`townCell.seed`). Jamais de case de bourg écrite en dur dans
+  un test ou un module : la tirer du tracé (`t.x`, `t.gates`, `t.spots`, `t.works`, `t.kits`).
 - Version (sw.js `CACHE` et index.html `#ver`, égales) : changée seulement à la fusion sur main.
 
 ## Pièges qui reviennent

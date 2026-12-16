@@ -39,7 +39,9 @@ export function wieldWhy(s, i) {
   if (onDuty(s, i, n)) return 'duty';
   return '';
 }
-export const wieldOf = (s, i) => (wieldWhy(s, i) ? 1 : 0);
+// L'arme est-elle en main ? En pleine paroi les mains sont sur les prises : elle attend au fourreau, et revient en haut ou au sol.
+const onWall = (s, i) => { const c = s.up && s.up.on && s.up.on[i]; return !!c && c.ph !== 'fly' && !(c.ph === 'top' && c.hold); };
+export const wieldOf = (s, i) => (wieldWhy(s, i) && !onWall(s, i) ? 1 : 0);
 
 // Une lame tirée qui se remarque : hors combat, hors service (le garde à son poste, la recrue derrière son chef n'inquiètent personne).
 export function brandishing(s, i) { const w = wieldWhy(s, i); return w === 'own' || w === 'answer' || w === 'threat'; }

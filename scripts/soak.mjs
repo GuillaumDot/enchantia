@@ -9,8 +9,9 @@ import path from 'path';
 
 const SRC = path.join(path.dirname(fileURLToPath(import.meta.url)), '..', 'www', 'src') + path.sep;
 const imp = (m) => import(pathToFileURL(SRC + m + '.js').href);
-const [core, state, grid, collide, combat, save, town, mv, realm] = await Promise.all(['sim_core', 'state', 'grid', 'collide', 'combat', 'save', 'settlement', 'movables', 'realm'].map(imp));
 const seed = +(process.argv[2] || 7) >>> 0, days = Math.max(1, +(process.argv[3] || 100) | 0), TWIN_DAYS = Math.min(days, 2);
+globalThis.ENCHANTIA_SEED = seed; // la graine fixe les bourgs : posée avant de charger le jeu
+const [core, state, grid, collide, combat, save, town, mv, realm] = await Promise.all(['sim_core', 'state', 'grid', 'collide', 'combat', 'save', 'settlement', 'movables', 'realm'].map(imp));
 const fail = (msg) => { console.error('ÉCHEC : ' + msg); process.exit(1); };
 
 function makeWorld() {
