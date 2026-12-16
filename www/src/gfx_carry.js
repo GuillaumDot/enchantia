@@ -21,7 +21,7 @@ const GLB = { sword: 'wpn_sword', greatsword: 'wpn_sword', axe: 'wpn_axe', spear
 const ANIMW = { sword: 'sword', greatsword: 'sword', axe: 'axe', mace: 'mace', spear: 'spear', bow: 'bow', crossbow: 'bow', dagger: 'dagger', sling: 'fists' };
 export const GESTURE = Object.freeze({ hip: ['draw', 'sheathe'], small: ['draw_belt', 'sheathe_belt'], belt: ['draw_belt', 'sheathe_belt'], back: ['draw_back', 'sheathe_back'],
   shoulder: ['draw_back', 'sheathe_back'], bowback: ['draw_bow', 'sheathe_bow'], shield: ['draw_bow', 'sheathe_bow'] });
-const SWAP = [0.75, 0.9], HANDK = { dagger: 1.8, sling: 1.4, mace: 1.4, axe: 1.4, sword: 1.45, greatsword: 1.15, spear: 1.1 }, ARMED = [0.6, 0.3], BAGK = ['', 'satchel', 'pack', 'big', 'basket'], BAGD = [0, 0, 0.2, 0.34, 0.4], BAGW = [0, 0, 0.17, 0.24, 0.2], BAGY = [0, 0, -0.08, -0.02, -0.1];
+const SWAP = [0.75, 0.9], ARMED = [0.6, 0.3], BAGK = ['', 'satchel', 'pack', 'big', 'basket'], BAGD = [0, 0, 0.2, 0.34, 0.4], BAGW = [0, 0, 0.17, 0.24, 0.2], BAGY = [0, 0, -0.08, -0.02, -0.1];
 const SLOTS = [[-0.15, 0.05, -0.13], [0.15, 0.05, -0.13], [-0.21, 0.05, 0.02], [-0.1, 0.05, 0.15], [0.11, 0.05, 0.14]]; // passants de ceinture (repère des hanches)
 let ARMS = null, armsTried = false; // LINK gfx_arms.armMesh (fil Variété), chargé une fois s'il existe
 // dress_fx.redressMesh.carry = carryLook est posé par render3d.js (un look rhabillé repasse par ici).
@@ -81,8 +81,8 @@ function layout(c, drawn, toolHand) {
 
 function handMesh(spec) {
   const key = spec.w || spec.sh, link = ARMS ? (() => { try { return ARMS(key); } catch (e) { return null; } })() : null;
+  if (link) return link; // à taille réelle : l'orientation dans la main et le rendu de près sont l'affaire de la prise (gfx_grip, fil combat)
   const W = WEAPON_MATRIX[key], base = W ? W.base : 'shield', g = spec.sh ? 'wpn_shield' : GLB[base];
-  if (link) { const k = spec.w ? HANDK[(ask('armOf', key) || {}).anim || base] : 0; if (k) link.scale.set(k * 1.6, k, k * 1.3); return link; } // à taille réelle, une lame vue d'en haut n'est qu'un trait : plus longue, plus épaisse
   const small = spec.sh && /^(buckler|bocle|targe)/.test(key);
   const a = g ? getAssetSync(g) : null;
   if (a) { a.rotation.set(0, 0, 0); if (base === 'greatsword') a.scale.setScalar(1.45); if (small) a.scale.setScalar(0.62); a.userData.carry = 1; return a; }

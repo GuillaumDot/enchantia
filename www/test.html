@@ -5281,7 +5281,7 @@ await test('Équipement porté : dégainer et rengainer se voient de la caméra 
   }
   const g = await src('gfx_carry'), f = await src('anim_flow');
   assert(/ANIM_HOOKS\.clipEvent = /.test(g) && /prevEv\(name, e, m\)/.test(g), 'l\'arme change de place à l\'événement du clip, sans couper le crochet d\'anim_touch');
-  assert(/u\.armed = /.test(g) && /u\.fight \? 1 : u\.armed/.test(f) && /HANDK = \{[^}]*sword: 1\.[3-9]/.test(g), 'lame tirée : garde basse et arme en main grossie');
+  assert(/u\.armed = /.test(g) && /u\.fight \? 1 : u\.armed/.test(f) && !/link\.scale/.test(g), 'lame tirée : garde basse ; arme en main à taille réelle (la prise l\'oriente)');
 });
 // <<< tests équipement porté
 const ok = results.filter((r) => r[0]).length;
