@@ -1,10 +1,20 @@
 // www/src/gfx_cam_follow.js — Suivi caméra : héros lissé (position du mesh, pas la case), anticipation dans le sens de marche,
 // hauteur du sol lissée, cadrage automatique du combat (tous les combattants à l'écran, acteur du tour mis en avant), anti-collision terrain.
+// Comme un cadreur : ressorts critiques (la caméra prend son élan et se pose, sans à-coup ni rebond), vitesse du héros filtrée (le
+// moindre pas ne la fait pas sursauter), zone morte à l'arrêt (piétiner, se tourner, ramasser : le cadre ne bouge pas), hauteur qui suit
+// le relief sans tressauter, léger recul quand il court, dégagement au-dessus d'une colline qui monte vite et redescend en douceur.
 import { getNpc } from './state.js';
 import { groundSmooth } from './loco.js';
 
-const LEAD_S = 0.35, LEAD_MAX = 2.6, FOLLOW_K = 7, SNAP_M = 18, EYE_Y = 0.9, CB_R = 22, CLEAR_M = 1.1;
-const _n = {}, ease = (k, dt) => 1 - Math.exp(-k * dt);
+const LEAD_S = 0.1, LEAD_MAX = 3.4, FOLLOW_W = 6.5, SNAP_M = 18, EYE_Y = 0.9, CB_R = 22, CLEAR_M = 1.1;
+const DEAD_M = 0.45, VEL_W = 7, LIFT_W = 2.6, LIFT_DEAD = 0.12, RUN_D = 0.07, COL_UP = 7, COL_DN = 2.2, FRAME_W = 3.4;
+const _n = {}, ease = (k, dt) => 1 - Math.exp(-k * dt), sm = (x) => (x <= 0 ? 0 : x >= 1 ? 1 : x * x * (3 - 2 * x));
+
+// Ressort critique exact sur o[k] (vitesse o[k + 'V']) vers « to », raideur w : x(t) = cible + (c1 + c2·t)·e^(−wt). Ni à-coup ni rebond.
+function spring(o, k, to, w, dt) {
+  const v = k + 'V', e = Math.exp(-w * dt), c1 = o[k] - to, c2 = (o[v] || 0) + w * c1;
+  o[k] = to + (c1 + c2 * dt) * e; o[v] = (c2 - w * (c1 + c2 * dt)) * e;
+}
 
 function hAt(ctx, wx, wz) { // sol lissé sous un point monde (fenêtre 64x64 cases de 2 m, même surface que les pieds : loco.groundSmooth)
   const h = ctx.hmap; if (!h) return 0;
@@ -24,18 +34,31 @@ export function stepFollow(ctx, px, pz, dt) {
   const pm = p && ctx.entityMeshes ? ctx.entityMeshes.get(p.entityId) : null;
   const tx = pm ? pm.position.x : px, tz = pm ? pm.position.z : pz;
   if (cam.tx === undefined || Math.hypot(tx - cam.tx, tz - cam.tz) > SNAP_M) { // 1re frame ou téléportation : coupe franche
-    cam.tx = cam.focusX = tx; cam.tz = cam.focusZ = tz; cam.leadX = cam.leadZ = 0; cam.fy = hAt(ctx, tx, tz) + EYE_Y + (ctx.camLift || 0);
-    cam.offX = cam.offZ = cam.fitD = cam.pMin = cam.cw = 0;
+    cam.tx = cam.focusX = cam.gx = tx; cam.tz = cam.focusZ = cam.gz = tz; cam.leadX = cam.leadZ = cam.hvx = cam.hvz = 0; cam.fy = cam.gy = hAt(ctx, tx, tz) + EYE_Y + (ctx.camLift || 0);
+    cam.offX = cam.offZ = cam.fitD = cam.pMin = cam.cw = cam.run = 0; cam.dK = 1; cam.kg = 3; cam.rest = false; cam.br = cam.br || 0;
+    for (const k of ['focusX', 'focusZ', 'fy', 'leadX', 'leadZ', 'offX', 'offZ', 'fitD', 'pMin', 'dK', 'br']) cam[k + 'V'] = 0;
   }
-  const vx = (tx - cam.tx) / Math.max(dt, 1e-3), vz = (tz - cam.tz) / Math.max(dt, 1e-3); cam.tx = tx; cam.tz = tz;
-  let lx = vx * LEAD_S, lz = vz * LEAD_S; const ll = Math.hypot(lx, lz);
+  if (!(dt > 0)) return;
+  const rvx = (tx - cam.tx) / dt, rvz = (tz - cam.tz) / dt, kv = ease(VEL_W, dt); cam.tx = tx; cam.tz = tz;
+  cam.hvx += (rvx - cam.hvx) * kv; cam.hvz += (rvz - cam.hvz) * kv; // vitesse filtrée : un pas de travers ne fait pas sursauter le cadre
+  const sp = Math.hypot(cam.hvx, cam.hvz), inCb = !!(s && s.combat), go = inCb ? 0 : sm((sp - 0.35) / 0.9); // pas d'anticipation en combat (tour par tour)
+  const zk = Math.min(1.2, 1.1 / (cam.zoomV || 1.1)), ls = (LEAD_S * zk + 0.7 * (2 / FOLLOW_W + 1 / 9)) * go; // de l'espace devant lui (en part d'écran) + le retard des ressorts compensé
+  let lx = cam.hvx * ls, lz = cam.hvz * ls; const ll = Math.hypot(lx, lz);
   if (ll > LEAD_MAX) { lx *= LEAD_MAX / ll; lz *= LEAD_MAX / ll; }
-  const inCb = !!(s && s.combat);
-  if (inCb) lx = lz = 0; // pas d'anticipation en combat (tour par tour)
-  const kl = ease(ll > 0.05 ? 2.5 : 1.2, dt); cam.leadX += (lx - cam.leadX) * kl; cam.leadZ += (lz - cam.leadZ) * kl;
-  const kf = ease(FOLLOW_K, dt);
-  cam.focusX += (tx + cam.leadX - cam.focusX) * kf; cam.focusZ += (tz + cam.leadZ - cam.focusZ) * kf;
-  cam.fy += (hAt(ctx, cam.focusX, cam.focusZ) + EYE_Y + (ctx.camLift || 0) - cam.fy) * ease(4, dt); // camLift : héros sur le rempart (ward_fx.js)
+  const lw = ll > Math.hypot(cam.leadX, cam.leadZ) ? 3 : 2.2; spring(cam, 'leadX', lx, lw, dt); spring(cam, 'leadZ', lz, lw, dt); // il part : on regarde devant ; il s'arrête : le regard revient sans hâte
+  const ax = tx + cam.leadX, az = tz + cam.leadZ;
+  const off = Math.hypot(ax - cam.gx, az - cam.gz); // zone morte : une fois posé, piétiner ou se tourner ne bouge pas le cadre ; il repart quand le héros s'en éloigne
+  if (cam.rest) { if (off > DEAD_M || sp > 0.8) cam.rest = false; } else if (sp < 0.3 && off < 0.05 && Math.hypot(cam.leadX, cam.leadZ) < 0.05) cam.rest = true;
+  cam.kg += ((cam.rest ? 0.3 : sp > 0.3 ? 9 : 3) - cam.kg) * ease(6, dt); // la raideur elle-même change en douceur : pas d'à-coup au départ
+  const kg = ease(cam.kg, dt); cam.gx += (ax - cam.gx) * kg; cam.gz += (az - cam.gz) * kg;
+  spring(cam, 'focusX', cam.gx, FOLLOW_W, dt); spring(cam, 'focusZ', cam.gz, FOLLOW_W, dt);
+  const gy = hAt(ctx, tx, tz) * 0.6 + hAt(ctx, ax, az) * 0.4 + EYE_Y + (ctx.camLift || 0); // sol sous lui et un peu devant ; camLift : sur le rempart (ward_fx.js)
+  const dy = gy - cam.gy; // petites bosses ignorées en marche : la cible ne bouge que de ce qui dépasse la bande (jeu mécanique, sans saut)
+  if (sp < 0.3) cam.gy += dy * ease(3, dt); else if (Math.abs(dy) > LIFT_DEAD) cam.gy += dy - Math.sign(dy) * LIFT_DEAD;
+  spring(cam, 'fy', cam.gy, LIFT_W, dt);
+  cam.run += (sm((sp - 2.4) / 1.4) - cam.run) * ease(1.6, dt); spring(cam, 'dK', 1 + RUN_D * cam.run, 2.5, dt); // il court : un peu de recul pour voir venir
+  const calm = cam.n === 0 && cam.idle > 4 && sp < 0.1 && !(s && (s.combat || (s.settings && s.settings.shake === false)));
+  spring(cam, 'br', calm ? 1 : 0, calm ? 1.2 : 4, dt); if (cam.br < 0) cam.br = cam.brV = 0; // au repos, la caméra respire (gfx_camera.place) ; elle s'arrête en douceur dès qu'il bouge ou qu'on touche
   frameCombat(ctx, cam, s, tx, tz, inCb, dt);
 }
 
@@ -54,9 +77,8 @@ function frameCombat(ctx, cam, s, tx, tz, inCb, dt) {
     const half = Math.tan((ctx.camera.fov || 30) * Math.PI / 360) * Math.min(1, ctx.camera.aspect || 1);
     fit = Math.min(52, r / Math.max(0.1, half)); pmin = 0.86; // plongée tactique ~50° : on lit qui est où
   }
-  const k = ease(inCb ? 3 : 2, dt);
-  cam.offX += (ox - cam.offX) * k; cam.offZ += (oz - cam.offZ) * k;
-  cam.fitD += (fit - cam.fitD) * k; cam.pMin += (pmin - cam.pMin) * k;
+  const w = inCb ? FRAME_W : FRAME_W * 0.7; // le cadre s'élargit et se penche sur le combat comme une grue, puis revient
+  spring(cam, 'offX', ox, w, dt); spring(cam, 'offZ', oz, w, dt); spring(cam, 'fitD', fit, w, dt); spring(cam, 'pMin', pmin, w, dt);
 }
 
 // Anti-collision : si une colline coupe le segment héros -> caméra, on relève l'inclinaison (montée rapide, retour lent).
@@ -68,5 +90,8 @@ export function clearTerrain(ctx, yaw, pitch, dist, colP, dt) {
     const h = hAt(ctx, x, z) + CLEAR_M - f.y, req = Math.atan2(h, Math.max(0.5, hz));
     if (req - pitch > need) need = req - pitch;
   }
-  return colP + (Math.min(0.6, need) - colP) * ease(need > colP ? 10 : 1.5, dt);
+  const cam = ctx.cam, to = Math.min(0.6, need);
+  if (!cam) return colP + (to - colP) * ease(to > colP ? 10 : 1.5, dt);
+  cam.colP = colP; spring(cam, 'colP', to, to > colP ? COL_UP * (to - colP > 0.06 ? 1.6 : 1) : COL_DN, dt); // monte vite au-dessus de la colline (plus vite s'il prend du retard), redescend en douceur
+  return cam.colP;
 }

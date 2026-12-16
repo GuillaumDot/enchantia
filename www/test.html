@@ -5273,6 +5273,48 @@ await test('Équipement porté : sort préparé (cercle tracé d\'avance, libér
   assert(/stepCarrySim\(s, clk\)/.test(core) && !/wld|uns|rite\b/.test(sv.match(/KEEP[^\n]*/)?.[0] || ''), 'pas de sim branché, rien de transitoire sauvegardé');
 });
 // <<< tests équipement porté
+await test('Caméra naturelle : elle prend son élan et se pose sans à-coup, zone morte à l\'arrêt, recul en course, relief sans tressauts, colline franchie, respiration au repos', async () => {
+  const CAM = await import(SRC + 'gfx_camera.js'), THREE = await import('./vendor/three.module.min.js');
+  const mk = (f) => { const hm = new Float32Array(4096); for (let y = 0; y < 64; y++) for (let x = 0; x < 64; x++) hm[(y << 6) | x] = f(x, y); return hm; };
+  const rig = (hm, x0 = 40, z0 = 60) => { const ctx = { canvas: { addEventListener() {}, clientHeight: 390, clientWidth: 844 }, camera: new THREE.PerspectiveCamera(30, 844 / 390, 0.5, 260), focus: new THREE.Vector3(), time: 0, hmap: hm, rot: 0, entityMeshes: new Map() }, hero = new THREE.Object3D();
+    hero.position.set(x0, 0, z0); ctx.entityMeshes.set(1, hero); CAM.createCameraRig(ctx); ctx.cam.s = { combat: null, settings: {} }; ctx.cam.p = { entityId: 1 }; return [ctx, hero]; };
+  const run = (ctx, hero, sec, fn) => { const F = [], C = []; for (let k = 0; k < Math.round(sec * 60); k++) { ctx.time += 1 / 60; if (fn) fn(k / 60); CAM.updateCamera(ctx, hero.position.x, hero.position.z, 1 / 60, 0); CAM.updateCamera.place(ctx, ctx.rotA); F.push(ctx.focus.clone()); C.push(ctx.camera.position.clone()); } return [F, C]; };
+  const peakAcc = (F) => { let m = 0; for (let i = 2; i < F.length; i++) m = Math.max(m, F[i].clone().addScaledVector(F[i - 1], -2).add(F[i - 2]).length() * 3600); return m; };
+  const flat = mk(() => 0); let [ctx, hero] = rig(flat), v = 0;
+  run(ctx, hero, 1);
+  let [F] = run(ctx, hero, 3, () => { v = Math.min(4, v + 6 / 60); hero.position.x += v / 60; });
+  assert(peakAcc(F) < 25, 'il part en courant : la caméra prend son élan sans à-coup (' + peakAcc(F).toFixed(1) + ' m/s²)');
+  [F] = run(ctx, hero, 4, () => { v = Math.max(0, v - 11 / 60); hero.position.x += v / 60; });
+  ctx.camera.updateMatrixWorld(); const n = new THREE.Vector3(hero.position.x, 0.9, hero.position.z).project(ctx.camera);
+  assert(peakAcc(F) < 25 && Math.hypot(n.x, n.y) < 0.12, 'il s\'arrête : elle se pose sans rebond, le héros revient au centre (' + Math.hypot(n.x, n.y).toFixed(2) + ')');
+  const fx = ctx.focus.x, hx = hero.position.x; [F] = run(ctx, hero, 3, (t) => { hero.position.x = hx + Math.sin(t * 1.9) * 0.15; });
+  const ex = Math.max(...F.map((f) => Math.abs(f.x - fx)));
+  assert(ex < 0.08, 'il piétine sur place : le cadre ne bouge presque pas (' + ex.toFixed(3) + ' m)');
+  run(ctx, hero, 2.5, () => { hero.position.z += 4 / 60; }); const dRun = ctx.cam.dK; run(ctx, hero, 5);
+  assert(dRun > 1.04 && Math.abs(ctx.cam.dK - 1) < 0.01, 'en course, un peu de recul pour voir venir ; il revient à l\'arrêt');
+  // petites bosses : la hauteur du cadre ne tressaute pas
+  const bumpy = mk((x, y) => ((x * 7 + y * 13) % 5) * 0.04); [ctx, hero] = rig(bumpy); run(ctx, hero, 1);
+  let C; [F, C] = run(ctx, hero, 4, () => { hero.position.x += 2 / 60; }); const ys = F.slice(60).map((f) => f.y);
+  assert(Math.max(...ys) - Math.min(...ys) < 0.1, 'sol bosselé : hauteur du cadre stable (' + (Math.max(...ys) - Math.min(...ys)).toFixed(3) + ' m)');
+  // colline entre le héros et la caméra : elle monte vite au-dessus, redescend en douceur, le héros reste visible
+  const sy = Math.sin(Math.PI / 4), cy = Math.cos(Math.PI / 4);
+  const ridge = mk((x, y) => { const d = (x * 2 - 40) * sy + (y * 2 - 60) * cy; return 8 * Math.exp(-(((d - 10) / 3) ** 2)); });
+  [ctx, hero] = rig(flat); ctx.cam.pitch = ctx.cam.pitchT = 0.45; run(ctx, hero, 1); ctx.hmap = ridge;
+  let t80 = -1; const cp = []; run(ctx, hero, 2, (t) => { cp.push(ctx.cam.colP); }); const top = Math.max(...cp); t80 = cp.findIndex((c) => c > top * 0.8) / 60;
+  ctx.camera.updateMatrixWorld(); const cam = ctx.camera.position; let clear = true;
+  for (let i = 1; i < 20; i++) { const k = i / 20, x = cam.x + (40 - cam.x) * k, z = cam.z + (60 - cam.z) * k, y = cam.y + (1.2 - cam.y) * k, gx = x / 2, gz = z / 2; if (ridge[((Math.round(gz) & 63) << 6) | (Math.round(gx) & 63)] > y) clear = false; }
+  assert(top > 0.15 && t80 < 0.7 && clear, 'colline derrière : la caméra monte au-dessus en ' + t80.toFixed(2) + ' s, le héros reste visible');
+  ctx.hmap = flat; const back = []; run(ctx, hero, 1.5, () => back.push(ctx.cam.colP)); const t20 = back.findIndex((c) => c < top * 0.2) / 60;
+  assert(t20 > 0.8 || t20 < 0, 'colline passée : elle redescend en douceur (' + t20.toFixed(2) + ' s)');
+  // téléportation : coupe franche
+  hero.position.x += 30; run(ctx, hero, 1 / 60); assert(Math.abs(ctx.focus.x - hero.position.x) < 0.5, 'téléporté : coupe franche, pas de long travelling');
+  // respiration au repos (sauf secousses coupées) ; jamais en combat
+  [ctx, hero] = rig(flat); [, C] = run(ctx, hero, 9); const dr = C[C.length - 1].distanceTo(C[C.length - 121]);
+  assert(dr > 0.001 && dr < 0.25, 'au repos, la caméra respire à peine (' + dr.toFixed(3) + ' m en 2 s)');
+  [ctx, hero] = rig(flat); ctx.cam.s.settings.shake = false; [, C] = run(ctx, hero, 9); assert(C[C.length - 1].distanceTo(C[C.length - 121]) < 1e-6, 'secousses coupées : caméra immobile');
+  [ctx, hero] = rig(flat); run(ctx, hero, 1); ctx.cam.s.combat = { n: 0, slots: [], turn: 0 }; const p0 = ctx.cam.pMin; run(ctx, hero, 1 / 60); const p1 = ctx.cam.pMin; run(ctx, hero, 2.5);
+  assert(p1 - p0 < 0.01 && ctx.cam.pMin > 0.78, 'combat : la grue se penche sur le terrain sans à-coup');
+});
 const ok = results.filter((r) => r[0]).length;
 const lines = results.map((r) => (r[0] ? '✅ ' : '❌ ') + r[1] + (r[2] ? '\n   ' + r[2] : ''));
 globalThis.__RESULTS__ = { ok, total: results.length, lines };

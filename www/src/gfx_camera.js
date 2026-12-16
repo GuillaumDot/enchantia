@@ -1,5 +1,6 @@
 // www/src/gfx_camera.js — Caméra RPG mobile : orbite libre au doigt (rotation + inclinaison), pincer/tourner à 2 doigts, zoom continu,
-// suivi lissé avec anticipation, anti-collision terrain, cadrage auto en combat (gfx_cam_follow) ; fondus 350 ms.
+// suivi lissé avec anticipation, anti-collision terrain, cadrage auto en combat (gfx_cam_follow) ; fondus 350 ms. Au repos, sans
+// toucher l'écran, la caméra « respire » à peine (dérive lente de quelques dixièmes de degré, coupée avec les secousses).
 import * as THREE from '../vendor/three.module.min.js';
 import { stepFollow, clearTerrain } from './gfx_cam_follow.js';
 
@@ -64,18 +65,20 @@ function dragBy(ctx, dx, dy, dt) { // le monde suit le doigt (projection écran 
   cam.panX += mx; cam.panZ += mz; cam.velX = mx / dt; cam.velZ = mz / dt;
 }
 
-const camDist = (ctx) => BASE_DIST / (ctx.cam ? ctx.cam.zoomV : ZOOM_TIERS[1]);
+const camDist = (ctx) => (BASE_DIST / (ctx.cam ? ctx.cam.zoomV : ZOOM_TIERS[1])) * ((ctx.cam && ctx.cam.dK) || 1); // dK : léger recul en course (gfx_cam_follow)
 // Position caméra perspective (FOV 30°) : orbite yaw/pitch, recul de combat, anti-collision. Hors liste d'exports figée.
 updateCamera.place = (ctx, rotA) => {
   const cam = ctx.cam, yaw = cam ? cam.yaw : rotA;
   let d = camDist(ctx), el = cam ? cam.pitch : P0;
+  let by = 0;
   if (cam) {
     d = Math.max(d, cam.fitD || 0); if (cam.interior > 0) d = Math.min(d, 15); // intérieur : rapproché, plongée (murs coupés)
     el = clamp(Math.max(el, cam.pMin || 0) + cam.colP, P_MIN, 1.35);
+    if (cam.br > 0.001) { const t = ctx.time || 0; by = cam.br * (Math.sin(t * 0.31) * 0.6 + Math.sin(t * 0.17 + 1.3) * 0.4) * 0.0045; el += cam.br * Math.sin(t * 0.23 + 0.7) * 0.003; } // respiration
   }
   ctx.camDist = d;
   const hz = Math.cos(el) * d;
-  ctx.camera.position.set(ctx.focus.x + Math.sin(yaw) * hz, ctx.focus.y + Math.sin(el) * d, ctx.focus.z + Math.cos(yaw) * hz);
+  ctx.camera.position.set(ctx.focus.x + Math.sin(yaw + by) * hz, ctx.focus.y + Math.sin(el) * d, ctx.focus.z + Math.cos(yaw + by) * hz);
   ctx.camera.lookAt(ctx.focus);
   if (cam && cam.cine) cam.cine(ctx, yaw, el, d); // plans de caméra (gfx_shots.js) : prennent la main puis la rendent en douceur
 };
@@ -109,7 +112,7 @@ export function updateCamera(ctx, px, pz, dt, shake = 0) {
     const d = Math.exp(-5 * dt); cam.panX += cam.velX * dt; cam.panZ += cam.velZ * dt; cam.velX *= d; cam.velZ *= d;
   }
   if (cam.recT > 0) { cam.recT -= dt; const k = ease(3, dt); cam.panX += (cam.recX * 0.6 - cam.panX) * k; cam.panZ += (cam.recZ * 0.6 - cam.panZ) * k; }
-  else if (cam.idle > IDLE_RECENTER_S && cam.n === 0) { const k = ease(1.2, dt); cam.panX -= cam.panX * k; cam.panZ -= cam.panZ * k; }
+  else if (cam.idle > IDLE_RECENTER_S && cam.n === 0) { const k = ease(1.2 * Math.min(1, (cam.idle - IDLE_RECENTER_S) / 1.2), dt); cam.panX -= cam.panX * k; cam.panZ -= cam.panZ * k; } // le recentrage s'amorce en douceur
   const len = Math.hypot(cam.panX, cam.panZ); // bornes : ressort doux au-delà de MAX_PAN (fenêtre de chunks chargés)
   if (len > MAX_PAN) { const k = (MAX_PAN + (len - MAX_PAN) * Math.exp(-10 * dt)) / len; cam.panX *= k; cam.panZ *= k; cam.velX *= 0.5; cam.velZ *= 0.5; }
   const sh = Math.sin(ctx.time * 47) * shake; // secousse directionnelle (axe attaquant -> cible)
