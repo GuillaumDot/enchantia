@@ -5,7 +5,7 @@
 // jeu (icônes, combat, sauvegarde) continue de la lire comme avant.
 import { WEAPON_MATRIX } from './data_gear.js';
 
-const PART_OF = { dagger: 'blade', sword: 'blade', axe: 'blade', spear: 'blade', greatsword: 'blade', mace: 'head', bow: 'limb', crossbow: 'limb', sling: 'limb' };
+const PART_OF = { dagger: 'blade', sword: 'blade', axe: 'blade', spear: 'blade', greatsword: 'blade', mace: 'head', staff: 'head', bow: 'limb', crossbow: 'limb', sling: 'limb' };
 export const PART_FR = Object.freeze({ blade: ['Lame', 'Garde'], head: ['Tête', 'Manche'], limb: ['Branches', 'Poignée'] });
 // dmg = multiplicateur de dégâts ; acc = précision ; pen, crit, dr = pénétration, critique, parade ; lvl = niveau de Forge requis.
 const P = (k, fr, note, lvl, m) => Object.freeze({ k, fr, note, lvl, ...m });

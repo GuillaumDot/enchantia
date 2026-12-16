@@ -39,6 +39,7 @@ function part(F, D, p) { return D.mask[p] ? D.clip[p] || (D.clip[p] = libPart(D.
 
 function leave(e, T) { if (!e.out) { e.out = true; e.w0 = e.w; e.ft = 0; e.T = Math.max(0.01, T); } }
 function enter(F, D, tier, dirn, rate, T) { // nouvelle entrée : les autres du même étage lui cèdent la place sur la même durée
+  if (F.inert && T < 0.12) { F.pop = Math.max(F.pop || 0, 0.12 + T * 1.6); T = 0.02; } // coup, esquive, chute : le geste part tout de suite, l'écart de pose s'efface en douceur (anim_inert.js)
   const e = { D, tier, t: dirn < 0 ? D.d : D.loop ? F.ph0 * D.d : 0, dirn, rate: D.loop ? rate * (0.9 + F.ph0 * 0.2) : rate, w: 0, w0: 0, ft: 0, T: Math.max(0.01, T), out: false, then: null, lock: false };
   for (const o of F.ents) if (o.tier === tier) { leave(o, T); if (o.then) { if (o.then.post || o.then.stance === null) finish(F, o); else o.then = null; } } // un passage interrompu : on garde ce qui doit l'être (posture, tenue quittée)
   F.ents.push(e); if (tier === 1) F.stance = e; else F.act = e;
@@ -47,7 +48,7 @@ function enter(F, D, tier, dirn, rate, T) { // nouvelle entrée : les autres du 
 const on = (e, p) => e.D.mask[p] && !(e.nolo && p === 'lo'); // un geste pris assis ou à genoux laisse les jambes à la tenue
 function finish(F, e) { // ce qu'un geste de passage laisse derrière lui : la nouvelle tenue (ou plus de tenue), la nouvelle posture
   const th = e.then; e.then = null; if (!th) return;
-  if (th.post) { const lc = F.lc; for (let i = 0; i < 3; i++) lc.p[i] = lc.post === i ? 1 : 0; lc.frz = null; return; }
+  if (th.post) { const lc = F.lc; for (let i = 0; i < 3; i++) lc.p[i] = lc.post === i ? 1 : 0; lc.frz = null; F.pop = Math.max(F.pop || 0, 0.15); return; }
   const cur = F.stance; if (cur) leave(cur, 0.2); F.stance = null;
   if (th.stance) enter(F, th.stance, 1, 1, th.stance.rate, 0.2).life = th.life || 0;
 }
@@ -68,13 +69,14 @@ function stand(F, walking) { // « idle » ou « walk » : on quitte la tenue en
 // après quoi le corps se relève de lui-même. Retourne l'entrée lancée, ou null.
 export function flowPlay(F, u, name, dir, opt) {
   if (F.dead && name !== 'idle' && name !== 'wake' && name !== 'get_up') return null; // mort : seul un allié le relève
-  const cur = stanceOf(F), pose = cur && cur.D.mask.lo ? cur.D.pose : POSTURE[F.lc.post];
-  if (name === 'still') { if (cur) cur.rate = 0; F.dead = true; return cur; } // mort là où il gisait : plus un souffle
-  const n = resolve(name, dir, u, F.has, pose); if (!n) return null;
+  const cur = stanceOf(F), pose = cur && cur.D.mask.lo ? cur.D.pose : POSTURE[F.lc.post]; F.u = u;
+  const n = name === 'still' ? name : resolve(name, dir, u, F.has, pose); if (!n) return null;
+  if (n === 'still') { if (cur) cur.rate = 0; F.dead = true; return cur; } // mort là où il gisait : plus un souffle
   if (n === 'idle' || n === 'walk') { if (F.dead) { F.dead = false; return flowPlay(F, u, F.has('get_up') ? 'get_up' : 'wake'); } return stand(F, n === 'walk'); }
-  const D = def(F, n), life = (opt && opt.for) || 0;
+  const D = def(F, n), life = (opt && opt.for) || 0, rk = flowPlay.rate ? flowPlay.rate(u, n, D) : 1; // vitesse selon la maîtrise (anim_sim.js)
   if (D.tier === 2) {
-    const e = enter(F, D, 2, 1, (opt && opt.rate) || D.rate, D.in);
+    if (pose !== 'stand' && pose !== 'crouch' && poseOf.rise.test(n) && !F.dead) { const a = stand(F, false); if (a && a.then) { a.re = [name, dir, opt]; return a; } } // assis, à genoux : il se relève, puis frappe
+    const e = enter(F, D, 2, 1, ((opt && opt.rate) || D.rate) * rk, D.in);
     if (CLEAR.test(n) && cur) e.then = { stance: null };
     else if (D.src.next) { e.then = { stance: def(F, D.src.next), life }; e.lock = !!D.mask.lo; } // geste qui débouche sur une tenue (jeté à terre, ligne lancée)
     else e.nolo = pose !== 'stand' && D.pose === 'stand' && !D.src.tr;
@@ -83,8 +85,9 @@ export function flowPlay(F, u, name, dir, opt) {
   if (cur && cur.D === D) { if (life) cur.life = life; return cur; }
   if (F.act && !F.act.out && F.act.then && F.act.then.stance === D) return F.act;
   F.dead = HOLDS.test(n);
-  const tr = F.dead ? null : transition(cur ? cur.D.pose : POSTURE[F.lc.post], D.pose, F.has);
+  const from = cur ? cur.D.pose : POSTURE[F.lc.post], tr = F.dead ? null : transition(from, D.pose, F.has);
   if (tr) { const T = def(F, tr[0]), a = enter(F, T, 2, tr[1], tr[2], T.in); a.then = { stance: D, life }; return a; }
+  if (!F.dead && from !== 'stand' && D.pose !== from && transition(from, 'stand', F.has)) { const a = stand(F, false); if (a && a.then) { a.re = [name, dir, opt]; return a; } } // pas de passage direct (à genoux -> attablé) : on se relève, puis on y va
   for (const o of F.ents) if (o.tier === 2 && o.then && !o.then.post) { o.then = null; leave(o, 0.12); }
   const e = enter(F, D, 1, 1, D.rate, D.in); e.life = life; return e;
 }
@@ -108,7 +111,7 @@ function locoStep(F, u, dt, mesh) { // poids des allures selon la posture et la 
   W.idle = st * (1 - m) * (1 - sh) * (1 - lc.fight); W.fight = st * (1 - m) * (1 - sh) * lc.fight; W.shuf = st * (1 - m) * sh; W.walk = st * m * (1 - r) * (1 - lc.limp); W.limp = st * m * lc.limp; W.run = st * m * r;
   W.crouch = lc.p[1] * (1 - m); W.cwalk = lc.p[1] * m; W.prone = lc.p[2] * (1 - m); W.crawl = lc.p[2] * m;
   const sk = 1 + (strideK(spd) - 1) * (1 - r), mov = W.walk + W.limp + W.run + W.cwalk + W.crawl;
-  const stride = (mov > 0.01 ? (W.walk * 1.5 * sk + W.limp * 1.2 + W.run * 2.9 + W.cwalk * 1.15 + W.crawl * 0.95) / mov : 1.5) * F.rest.k * ((u.look && u.look.height) || 1);
+  const stride = (mov > 0.01 ? (W.walk * 1.5 * sk + W.limp * 1.2 + W.run * 2.9 + W.cwalk * 1.15 + W.crawl * 0.95) / mov : 1.5) * F.rest.k * ((u.look && u.look.height) || 1) * (u.gait ? 2 - u.gait.tempo : 1); // chacun sa foulée (gait.js)
   F.strideK = sk;
   lc.ph = (lc.ph + (spd / stride + lc.shuf * (1 - m) * 1.5) * dt) % 1; lc.it += dt * (0.88 + F.ph0 * 0.24); // chacun son tempo au repos
   const half = lc.ph < 0.5 ? 0 : 1;
@@ -133,10 +136,11 @@ export function flowStep(F, L, u, dt, mesh) {
     else { e.w = e.w0 + (1 - e.w0) * sm(Math.min(1, e.ft / e.T)); if (e.then && e.ft >= e.T) finish(F, e); }
     e.t += dt * e.rate * e.dirn; e.t = D.loop ? ((e.t % D.d) + D.d) % D.d : Math.max(0, Math.min(D.d, e.t));
     if (D.ev.length && F.onEvent && e.dirn > 0) for (const ev of D.ev) if (t0 < ev[0] && e.t >= ev[0]) F.onEvent(ev[1], e, mesh);
-    if (e.tier === 2 && !e.out && (e.dirn > 0 ? D.d - e.t : e.t) / e.rate <= D.out * 0.85) { if (e.then) finish(F, e); leave(e, D.out); } // s'efface avant sa dernière pose ; un passage plus court que son fondu d'entrée laisse quand même sa tenue (ou son absence)
+    if (e.tier === 2 && !e.out && (e.dirn > 0 ? D.d - e.t : e.t) / e.rate <= D.out * 0.85) { if (e.then) finish(F, e); leave(e, D.out); if (e.re) { F.pend = e.re; e.re = null; } } // s'efface avant sa dernière pose ; un passage plus court que son fondu d'entrée laisse quand même sa tenue (ou son absence)
     if (e.life > 0 && !e.out && (e.life -= dt) <= 0) stand(F, false); // tenue à durée comptée : on se relève
     for (const p of PARTS) if (on(e, p)) (e.tier === 2 ? A : S)[p] += e.w;
   }
+  if (F.pend) { const r = F.pend; F.pend = null; flowPlay(F, F.u || u, r[0], r[1], r[2]); } // debout : le geste attendu part (relevé puis frappe, détour par la pose debout)
   for (const e of F.ents) for (const p of PARTS) {
     const c = on(e, p) && part(F, e.D, p); if (!c) continue;
     use(L, c, e.tier === 2 ? e.w / Math.max(1, A[p]) : (e.w / Math.max(1, S[p])) * (1 - Math.min(1, A[p])), e.t, fr);
@@ -145,7 +149,7 @@ export function flowStep(F, L, u, dt, mesh) {
     const base = (1 - Math.min(1, S[p])) * (1 - Math.min(1, A[p])); if (base < 1e-3) continue;
     for (const k of KEYS) {
       const w = lc.w[k]; if (w < 1e-3) continue;
-      const N = NODES[k], D = def(F, p === 'lo' ? N[0] : N[1]), c = D && part(F, D, p);
+      const N = NODES[k], D = (k === 'fight' && u.guard && def(F, u.guard)) || def(F, p === 'lo' ? N[0] : N[1]), c = D && part(F, D, p); // la garde de son arme (fight_fx.js)
       if (c) use(L, c, w * base, N[2] ? lc.ph * D.d : lc.it % D.d, fr);
     }
   }

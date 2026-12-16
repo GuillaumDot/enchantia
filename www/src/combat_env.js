@@ -12,6 +12,7 @@ import { bodyOf, limp, harm, revivePreview, reviveExec } from './combat_body.js'
 import { weatherMods, lobPreview, lobExec, bashPreview, bashExec } from './combat_chem.js';
 import { talkPreview, talkExec } from './combat_talk.js';
 import { guardUp } from './guard_up.js';
+import { loadOf } from './body.js'; import { afflictTurn } from './afflict.js';
 
 const C = MATH_CAPS, FL = C.FLAGS, O = {}, T = {}, BO = {};
 export const ENV = { shoveAp: 3, guardAp: 2, throwAp: 2, throwR: 6, guard: 20, guardCover: 35, pinned: 25, tree: 15, night: 15, stun: 3, hard: 2 };
@@ -89,7 +90,7 @@ export function envMods(s, ai, a, ti, d, w, res) {
 // Coût d'un pas en PA : 2 en montée ou dans la neige, 1 sinon ; un boiteux (idx) paie 1 ou 2 de plus.
 export function moveCost(s, x0, y0, x, y, idx = -1) {
   const v = cell(s, x, y);
-  return ((v & 15) === 7 || ((v >> 12) & 3) > ((cell(s, x0, y0) >> 12) & 3) ? ENV.hard : C.AP_FLOOR_STEP) + (idx >= 0 ? limp(s, idx) : 0);
+  return ((v & 15) === 7 || ((v >> 12) & 3) > ((cell(s, x0, y0) >> 12) & 3) ? ENV.hard : C.AP_FLOOR_STEP) + (idx >= 0 ? limp(s, idx) + (loadOf(getNpc(s, idx, {})).lvl >= 2 ? 1 : 0) : 0); // surchargé : un PA de plus par pas
 }
 
 // Y a-t-il une pierre à lancer ? Dans le sac, sinon sous les pieds (roche, minerai, terre battue, route).
@@ -167,7 +168,7 @@ export function envExec(s, cb, slot, idx, act, pv) {
 
 // Début du tour d'un combattant (combat.endTurn) : la parade tombe, le déséquilibre coûte des PA.
 export function turnEnv(s, cb) {
-  if (!cb.env) return 0;
+  afflictTurn(s, cb, cb.slots[cb.turn]); if (!cb.env) return 0; // le poison mord à chaque tour (afflict.js)
   const k = cb.turn, st = cb.env.stun[k]; cb.env.guard[k] = 0; cb.env.stun[k] = 0;
   if (st) { cb.ap[k] = Math.max(0, cb.ap[k] - st); s.events.push({ t: 'stagger', idx: cb.slots[k], ap: st, tick: s.tick }); }
   return st;

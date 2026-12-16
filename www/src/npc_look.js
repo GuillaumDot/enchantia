@@ -52,7 +52,7 @@ const ROLES = {
   king: { head: ['circlet'], over: 'tabard', armor: 3, cloak: 1, fur: 1, back: 'none', weapon: 'wpn_sword', idle: 'guard' }, // le roi (crown.js) : cercle d'or, manteau fourré, plates d'acier
   warlord: { head: ['horned', 'nasal'], over: 'tabard', armor: 3, cloak: 1, fur: 1, back: 'none', weapon: 'wpn_axe', off: 'wpn_shield', idle: 'guard', paint: 0.5 }
 };
-const GEAR_KEY = { sword: 'wpn_sword', greatsword: 'wpn_sword', axe: 'wpn_axe', spear: 'wpn_spear', bow: 'wpn_bow', crossbow: 'wpn_bow', dagger: 'dagger', mace: 'mace' };
+const GEAR_KEY = { sword: 'wpn_sword', greatsword: 'wpn_sword', axe: 'wpn_axe', spear: 'wpn_spear', bow: 'wpn_bow', crossbow: 'wpn_bow', dagger: 'dagger', mace: 'mace', staff: 'staff' };
 const ARMOR_TIER = { tunic: 0, robe: 0, gambeson: 1, leather: 1, padded: 1, mail: 2, chain: 2, scale: 2, plate: 3 };
 
 export function deriveNpcLook(npc, ext) {
@@ -82,7 +82,7 @@ export function deriveNpcLook(npc, ext) {
   if (k) { L.skin = k.skin; L.hair = { style: k.hair, color: k.hc }; L.beard = k.beard; L.old = 0; if (me && !g.armor) { L.over = 'rags'; L.overCol = 0x5a4c3a; L.back = 'bedroll'; L.cloak = 0; L.poor = 1; } }
   if (L.head === 'bandana' || L.head === 'cowl' || L.head === 'hood') L.headCol = L.head === 'cowl' ? L.overCol : L.cloak || pick(DYE, h(19));
   if (g && g.weapon && role !== 'child' && !R.tool) { const b = String(g.weapon).split('_')[0]; if (GEAR_KEY[b]) { L.weapon = GEAR_KEY[b]; if (/bow/.test(b)) L.back = 'quiver'; } }
-  if (L.weapon === 'dagger' || L.weapon === 'mace') { L.tool = L.weapon; L.weapon = null; }
+  if (L.weapon === 'dagger' || L.weapon === 'mace' || L.weapon === 'staff') { L.tool = L.weapon; L.weapon = null; }
   if (L.weapon === 'wpn_bow' || L.weapon === 'wpn_spear') L.off = null;
   if (g && g.armor && (me || role === 'wanderer' || role === 'guard' || role === 'bandit')) { const [b, m] = String(g.armor).split('_'), t = ARMOR_TIER[b]; if (t !== undefined) { L.armor = Math.max(L.armor, t); L.gloves = L.gloves || +(t >= 2); if (t >= 2 && GEAR_TINT[m]) L.metal = GEAR_TINT[m]; } }
   if (role === 'child') { L.build.sh *= 0.9; L.weapon = L.off = L.tool = null; L.beard = 'none'; }

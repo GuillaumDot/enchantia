@@ -383,6 +383,35 @@ Object.assign(EXPORTS, {
   guard_up: 'GUARD guardUp',
   squad_sense: 'SENSE standsFor stepSquadSense takeSquadSay orderWhy' });
 // <<< parade
+// >>> gestes de la simulation et contact du décor : listes ajoutées à part, pour ne pas heurter les lignes partagées (tools/addmod.mjs)
+CORE.push('clips_sim', 'clips_task', 'clips_flow', 'gest_more', 'env_probe', 'gest_events', 'anim_links', 'npc_wait', 'gait', 'npc_camp'); ALL.push('clips_sim', 'clips_task', 'clips_flow', 'gest_more', 'env_probe', 'gest_events', 'anim_links', 'anim_inert', 'env_touch', 'anim_sim', 'npc_wait', 'wait_anim', 'gait', 'gait_feed', 'npc_camp', 'wake_view');
+Object.assign(EXPORTS, {
+  clips_sim: 'SIM',
+  clips_task: 'TASK',
+  clips_flow: 'FLOW',
+  gest_more: 'actMore rankKey rankStyle',
+  env_probe: 'PROBE touchPoint leanOf leanSpot',
+  gest_events: 'simGestures',
+  anim_links: 'ALINKS linkAnim loadAnimLinks askAnim',
+  anim_inert: 'INERT inertSpan inertFade',
+  env_touch: 'ENV braceFor doorTouch stepEnvTouch',
+  anim_sim: 'SIMANIM feedSimAnim stepSimAnim',
+  npc_wait: 'WAIT WAIT_LINES isNight fireNear waitOf stepWaiting',
+  wait_anim: 'WAITA waitPose stepHeroWait feedWaitFx',
+  gait: 'GAIT gaitOf GAIT0 turnRate cornerK leanStep stepLoad',
+  gait_feed: 'stepGait',
+  npc_camp: 'CAMP CAMP_LINES campRoles stepCamp',
+  wake_view: 'WAKEV lidsAt closeEyes stepWake' });
+// <<< gestes de la simulation et contact du décor
+// >>> combat ressenti : coups, poids, assommer, poisons : listes ajoutées à part, pour ne pas heurter les lignes partagées (tools/addmod.mjs)
+CORE.push('afflict', 'combat_blow', 'clips_def', 'fight_style'); ALL.push('afflict', 'combat_blow', 'clips_def', 'fight_style', 'fight_fx');
+Object.assign(EXPORTS, {
+  afflict: 'AFF koNow knockOut koSkip dose coatWith armUp coatOf coatHit afflictTurn stepAfflict',
+  combat_blow: 'BLOW kindOf armorOf armorVs heavyOf blowForce blowMods koChance afterBlow',
+  clips_def: 'DEF',
+  fight_style: 'STYLE LEAD famOf zoneOf guardOf strikeOf defendOf metalOf',
+  fight_fx: 'FIGHTFX feedFight fightLate stepFight' });
+// <<< combat ressenti : coups, poids, assommer, poisons
 const assert = (c, m) => { if (!c) throw new Error(m || 'assertion'); };
 async function test(name, fn) { try { await fn(); results.push([true, name]); } catch (e) { results.push([false, name, e && (e.stack || e.message) || String(e)]); } }
 const src = (m) => (globalThis.__readSrc ? globalThis.__readSrc(m) : fetch(SRC + m + '.js').then((r) => r.text()));
@@ -2310,7 +2339,7 @@ await test('Forge pièce par pièce, 480 préparations, six cercles : bas-fourne
   Object.assign(inv, { ore_iron: 4, ore_coal: 6, ore_copper: 2, leather: 2 });
   assert(FW.smelt(s, p, 'iron').reason === 'level' && FW.smelt(s, p, 'bronze').ok && inv.ingot_bronze === 1 && !inv.ore_copper, 'bronze à la portée d\'un apprenti, pas le fer (Forge 5)');
   s.ext[p].dx[D.FORGE] = Dc.xpFor(12); assert(FW.smelt(s, p, 'iron').ok && FW.smelt(s, p, 'iron').ok && inv.ingot_iron === 2 && !inv.ore_iron && FW.smelt(s, p, 'iron').reason === 'materials', '2 minerais + 1 charbon = 1 lingot');
-  assert(FW.ALLOYS.starsteel.lvl === 50 && FW.FORGE_BASES.length === 9 && !FW.FORGE_BASES.includes('fists'), '6 alliages, 9 formes');
+  assert(FW.ALLOYS.starsteel.lvl === 50 && FW.FORGE_BASES.length === 10 && FW.FORGE_BASES.includes('staff') && !FW.FORGE_BASES.includes('fists'), '6 alliages, 10 formes (bâton ferré compris)');
   // forger pièce par pièce : niveau requis, coût des pièces, qualité tirée de la discipline, poinçon
   s.ext[p].kn = { hammer: 80 }; const code = FP.partCode(1, 1, 2), key = 'sword_iron'; let plan = FW.forgePlan(s, p, key, code); // kn : manieur au marteau (knack.js)
   assert(plan.ok && plan.cost.ingot_iron === 2 && plan.cost.leather === 1 && plan.cost.ore_coal === 1 && plan.lvl === 10 && plan.stats.dmg > FW.forgePlan(s, p, key, 0).stats.dmg && plan.q[0] === 36, 'plan : coût complet, Forge 10, lame large plus lourde, qualité 36 à 50');
@@ -4616,6 +4645,109 @@ await test('Nouvelles : rien ne voyage seul (voyageurs, lettres, Gazette, chroni
   for (const u of [0, 1]) { CS.shotPose('board', hb, pb, 1, u, P); CS.poseCam(P, Q); assert(Q.z < hb.z && Q.y > pb.h && Math.abs(P.ty - pb.h) < 0.01, 'plan du panneau : derrière le héros, au-dessus des planches'); }
 });
 // <<< tests nouvelles
+await test('Gestes de la simulation : clips nouveaux, posture d\'abord, relevé avant le geste, inertialisation, appuis au décor, événements, rangs, attente du héros', async () => {
+  const THREE = await import('./vendor/three.module.min.js'), AL = await import(SRC + 'anim_lib.js'), AG = M.anim_graph, AF = await import(SRC + 'anim_flow.js'), IN = await import(SRC + 'anim_inert.js');
+  const GM = M.gest_more, EP = M.env_probe, GV = M.gest_events, LK = M.anim_links, W = M.npc_wait, has = (n) => !!AL.LIB[n];
+  // ~65 gestes de plus : vie, tâches, chutes, appuis, assis ; chacun connu de la bibliothèque (cuisson, boucles, tenues : tests voisins)
+  for (const k of Object.keys(M.clips_sim.SIM).concat(Object.keys(M.clips_task.TASK), Object.keys(M.clips_flow.FLOW))) assert(AL.libInfo(k), k + ' absent de LIB');
+  assert(Object.keys(AL.LIB).length >= 180, 'bibliothèque : ' + Object.keys(AL.LIB).length);
+  // la posture choisit le geste : on meurt, on tombe, on encaisse autrement assis, à genoux ou couché
+  const R = (n, pose) => AG.resolve(n, 0, {}, has, pose);
+  assert(R('die', 'sit') === 'die_sit' && R('die', 'chair') === 'die_chair' && R('die', 'kneel') === 'die_kneel' && R('die', 'lie') === 'still', 'mourir selon la posture');
+  assert(R('down', 'kneel') === 'topple_kneel' && R('fall', 'sit') === 'topple_sit' && R('hit', 'lie') === 'hit_down' && R('down', 'stand') === 'knock_down', 'tomber selon la posture');
+  assert(AG.poseOf.rise.test('attack_slash') && AG.poseOf.rise.test('hug') && !AG.poseOf.rise.test('nod') && AG.poseOf('sit_rest') === 'sit' && AG.poseOf('lean_back') === 'stand', 'gestes qui demandent d\'être debout');
+  const mk = () => {
+    const root = new THREE.Object3D(); for (const n of ['Hips', 'Spine', 'Chest', 'Neck', 'Head', 'UpperArm_L', 'LowerArm_L', 'Hand_L', 'UpperArm_R', 'LowerArm_R', 'Hand_R', 'UpperLeg_L', 'LowerLeg_L', 'Foot_L', 'UpperLeg_R', 'LowerLeg_R', 'Foot_R']) { const b = new THREE.Bone(); b.name = n; root.add(b); }
+    const F = AF.createFlow(root, [], 0.3), L = { root, mixer: new THREE.AnimationMixer(root), rec: new Map(), recs: [] }, u = { spd: 0, post: 0, lodNear: true }, mesh = { rotation: { y: 0 }, userData: u };
+    return { F, u, run: (t, dt) => { for (let k = 0; k < t / dt; k++) { AF.flowStep(F, L, u, dt, mesh); L.mixer.update(dt); } } };
+  };
+  { // assis, on lui tend la main : il se lève d'abord, puis serre la main ; jamais de geste debout plaqué sur un corps assis
+    const { F, u, run } = mk(); run(0.3, 1 / 60); AF.flowPlay(F, u, 'sit_rest', undefined, { for: 30 }); run(2, 1 / 60); assert(F.stance && F.stance.D.pose === 'sit', 'assis');
+    AF.flowPlay(F, u, 'handshake'); let shook = false; for (let k = 0; k < 240; k++) { run(1 / 60, 1 / 60); if (F.act && F.act.D.name === 'handshake') { shook = true; assert(!F.stance || F.stance.D.pose !== 'sit', 'serre la main assis'); } }
+    assert(shook, 'relevé puis poignée de main'); }
+  { // à genoux puis à la table d'écriture : pas de passage direct, il se relève et va s'asseoir
+    const { F, u, run } = mk(); run(0.3, 1 / 60); AF.flowPlay(F, u, 'pick_lock', undefined, { for: 30 }); run(2, 1 / 60); AF.flowPlay(F, u, 'write_sit', undefined, { for: 30 }); run(5, 1 / 60);
+    assert(F.stance && F.stance.D.name === 'write_sit', 'crocheter -> écrire assis : ' + (F.stance && F.stance.D.name)); }
+  // inertialisation : l'écart s'efface en douceur (1 -> 0, pentes nulles), durée selon l'écart
+  assert(IN.inertFade(0) === 1 && IN.inertFade(1) === 0 && Math.abs(IN.inertFade(0.5) - 0.5) < 1e-9 && IN.inertFade(0.02) > 0.999 && IN.inertSpan(3) <= IN.INERT.max && IN.inertSpan(0.1) >= 0.12, 'rattrapage quintique');
+  // appuis : le mur le plus proche, son côté ; adossé, l'épaule, accoudé
+  const wall = (x, y) => x === 3 && y >= 0 && y <= 4, post = (x, y) => x === 3 && y === 2;
+  const pw = Object.assign({}, EP.touchPoint(wall, 4, 4, 2, 1.7)), pp = Object.assign({}, EP.touchPoint(post, 4.6, 4, 2, 1.7)); // point rendu réutilisé : copier
+  assert(pw.wall && Math.abs(pw.x - 5) < 1e-6 && pw.nx === -1 && pw.d === 1 && !pp.wall && Math.abs(pp.x - 5.6) < 1e-6 && pp.d < 1.7, 'mur et poteau trouvés');
+  assert(EP.leanOf(pw, -Math.PI / 2) === 'lean_back' && EP.leanOf(pw, 0) === 'lean_side' && EP.leanOf(pw, Math.PI) === 'lean_side_r' && EP.leanOf(pp, Math.PI / 2) === 'lean_rail' && EP.leanOf(pw, Math.PI / 2) === null, 'appui selon le côté (+x = gauche du corps)');
+  assert(Math.abs(EP.leanSpot(pw, 'lean_back').x - 4.7) < 1e-6, 'adossé à 30 cm du mur');
+  assert(!EP.touchPoint(wall, 20, 20, 2, 1.7) && !EP.touchPoint(wall, 4, 4, 2, 1.7, -1, 0) && EP.touchPoint(wall, 4, 4, 2, 1.7, 1, 0), 'rien à portée, ou dans le mauvais sens');
+  // les gestes que réclament les interactions et la maîtrise
+  assert(GM.actMore('heft', 'push')[0] === 'push_heavy' && GM.actMore('room', 'x', 'pick')[0] === 'pick_lock' && GM.actMore('npc', 'marry')[0] === 'propose', 'interactions');
+  assert(GM.rankKey('chop') === 'hatchet' && GM.rankKey('punch_l') === 'fists' && GM.rankKey('attack_slash') === '' && GM.rankKey('nod') === null, 'clé de maîtrise');
+  assert(GM.rankStyle(0).rate < 1 && GM.rankStyle(4).rate > 1 && GM.rankStyle(null) === GM.rankStyle(2) && GM.rankStyle(4).flair && GM.rankStyle(0).fumble, 'novice lent, génie vif');
+  // événements -> gestes : tous les clips nommés existent ; chacun se tourne vers qui il faut
+  const s = createWorldState(9); s.blocked = () => false; const a = spawn(s, { gridX: 5, gridY: 5, bitFlags: FL.PLAYER }); s.playerIdx = a; const b = spawn(s, { gridX: 6, gridY: 5, faction: 1 });
+  setNpc(s, b, { hp: 20, maxHp: 20 });
+  for (const t of GV.simGestures.reads) {
+    const e = { t, idx: b, a, d: b, by: a, of: a, b, from: a, k: t === 'lock' ? 'woken' : t === 'ward' ? 'alarm' : t === 'light' ? 'on' : 'follow', x: 5, y: 5, ok: true, open: true, dmg: 19, who: [b], tier: 'maître', major: true, h: 1, r: 4, slot: 'weapon', key: 'sword_iron' };
+    for (const q of GV.simGestures(e, s)) { if (q.c) assert(q.c.split('|').some(has), t + ' : ' + q.c + ' inconnu'); assert(q.c || q.brace || q.door, t + ' : ordre vide'); } }
+  assert(GV.simGestures({ t: 'hit', d: b, a, dmg: 19 }, s)[0].brace > 1 && !GV.simGestures({ t: 'hit', d: b, a, dmg: 1 }, s).length, 'un coup fort fait chercher un appui');
+  const bt = GV.simGestures({ t: 'betrothal', a, b }, s); assert(bt[0].c === 'propose' && bt[0].f === b && bt[1].c === 'gasp' && bt[1].f === a, 'fiançailles : face à face');
+  assert(GV.simGestures({ t: 'squad_order', k: 'hold', who: [b] }, s)[1].late > 0 && !GV.simGestures({ t: 'nope' }, s).length, 'la recrue hoche la tête après l\'ordre');
+  // rangs (fil Rangs) : lus seulement s'ils existent
+  assert(LK.askAnim('rankOf', s, b) === null, 'sans le fil Rangs : rien');
+  LK.linkAnim('knack', { rankOf: () => 4, famOf: () => 'sword' }); assert(LK.askAnim('rankOf', s, b) === 4, 'branché'); LK.linkAnim('knack', null); assert(LK.askAnim('rankOf', s, b) === null, 'débranché');
+  // attendre le héros : assis, feu la nuit (le vrai, sorti du sac, rangé au départ), plaintes
+  const w = createWorldState(77); w.blocked = () => false; w.minute = 21 * 60;
+  let x = 0, y = 0; for (let t = 0; t < 400 && !x; t++) { const ca = 10 + (t % 20), cb = 10 + ((t / 20) | 0); let ok = true; for (let dx = -2; dx <= 2; dx++) for (let dy = -2; dy <= 2; dy++) { const v = M.grid.getCell(w.grid, ca + dx, cb + dy); if (v & (3 << 20) || (v & 15) === 4 || (v & 15) === 3 || v >>> 24 || ((v >> 10) & 3) >= 2) ok = false; } if (ok) { x = ca; y = cb; } }
+  assert(x, 'clairière');
+  const h = spawn(w, { gridX: x, gridY: y, bitFlags: FL.PLAYER }); w.playerIdx = h; const m = spawn(w, { gridX: x + 1, gridY: y, faction: 0, bitFlags: FL.CIVIL }); w.ext[m] = { inv: { campfire: 1 }, follow: 1 };
+  const go = (n) => { for (let k = 0; k < n; k++) { w.tick += 10; W.stepWaiting(w, 1); } };
+  go(1); assert(W.waitOf(w, m) === '' && w.wt.holes && w.wt.wait, 'le héros vient d\'arriver ; état rangé dans s.wt.wait (s.wt est partagé)'); go(8); assert(W.waitOf(w, m) === 'sit' && W.waitOf.idle(w) >= 8, 'il s\'assoit');
+  go(14); const fire = w.structures.find((st) => st.kind === 'campfire' && st.owner === m);
+  assert(fire && !w.ext[m].inv.campfire && w.events.some((e) => e.t === 'wait_fire' && e.idx === m) && W.waitOf(w, m) === 'fire', 'la nuit, il pose son feu');
+  go(20); assert(w.events.some((e) => e.t === 'wait_moan' && e.idx === m && W.WAIT_LINES[e.k]), 'il se plaint');
+  setNpc(w, h, { gridX: x + 6, gridY: y }); go(1); assert(fire.taken && w.ext[m].inv.campfire === 1 && W.waitOf.idle(w) === 0, 'on repart : il range son feu');
+  const d = createWorldState(77); d.blocked = () => false; d.minute = 12 * 60; const h2 = spawn(d, { gridX: x, gridY: y, bitFlags: FL.PLAYER }); d.playerIdx = h2; const m2 = spawn(d, { gridX: x + 1, gridY: y, faction: 0, bitFlags: FL.CIVIL }); d.ext[m2] = { inv: { campfire: 1 }, follow: 1 };
+  for (let k = 0; k < 60; k++) { d.tick += 10; W.stepWaiting(d, 1); } assert(d.ext[m2].inv.campfire === 1 && !d.events.some((e) => e.t === 'wait_moan'), 'le jour : il attend sans feu ni plainte');
+  // branchements : dans le cœur (sim_core), dans les gestes (anim_live), dans le squelette (human_anim)
+  const sc = await src('sim_core'), al = await src('anim_live'), ha = await src('human_anim');
+  assert(/stepWaiting\(s, clk\)/.test(sc) && /feedSimAnim\(app, ev\)/.test(al) && /stepSimAnim\(ctx, s, dt\)/.test(al) && /rigFirst/.test(ha) && /rigLast/.test(ha), 'branchements');
+});
+await test('Combat ressenti : style et zone, défense selon le coup, armure et casque, bâton qui assomme, poisons, démarche, camp libre', async () => {
+  const GA = await import(SRC + 'gait.js'), FS = await import(SRC + 'fight_style.js'), CB = await import(SRC + 'combat_blow.js'), AF = await import(SRC + 'afflict.js'), NC = await import(SRC + 'npc_camp.js'), NW = await import(SRC + 'npc_wait.js'), AL = await import(SRC + 'anim_lib.js');
+  // démarche : lourd et chargé, lent à partir et à tourner ; la main du joueur répond plus vite ; virage serré = on ralentit
+  const lt = GA.gaitOf(60, 0, 0, 0, 0, 1, false), hv = GA.gaitOf(95, 30, 3, 0, 0, 1, false), hr = GA.gaitOf(60, 0, 0, 0, 0, 1, true);
+  assert(hv.acc < lt.acc * 0.6 && hv.turn < lt.turn && hr.acc > lt.acc && GA.cornerK(0.2) === 1 && GA.cornerK(Math.PI / 2) < 0.5, 'démarche');
+  // styles : chaque arme sa garde, chaque zone son coup ; tous les gestes existent
+  const has = (n) => !!AL.libInfo(n) || /^attack_(sword|axe|spear|bow)$/.test(n);
+  for (const f in FS.STYLE) { if (FS.STYLE[f].guard) assert(AL.libInfo(FS.STYLE[f].guard), 'garde ' + f); for (const z of ['head', 'torso', 'legs']) for (const c of FS.STYLE[f][z]) assert(has(c), f + ' ' + z + ' : ' + c); }
+  for (const d of Object.keys(FS.LEAD)) assert(has(d), 'défense ' + d);
+  assert(new Set(['fists', 'sword', 'axe', 'spear'].map(FS.guardOf)).size === 4 && FS.strikeOf('sword', 4, 0) === 'slash_low' && FS.strikeOf('staff', 4, 3) === 'staff_sweep' && FS.strikeOf('fists', 1, 0) === 'hook_r', 'gardes et coups par zone');
+  assert(FS.defendOf('punch_r', 1, 'fists', false, false, 1) === 'block_high' && FS.defendOf('slash_back', 1, 'fists', false, false, 1) === 'duck' && FS.defendOf('slash_low', 4, 'fists', false, false, 1) === 'hop_back'
+    && /^dodge_[lr]$/.test(FS.defendOf('chop_down', 1, 'fists', false, false, 1)) && FS.defendOf('attack_sword', 0, 'sword', true, false, 1) === 'block' && FS.defendOf('slash_back', 0, 'sword', false, true, 1) === 'parry_high' && FS.metalOf('slash_back', 'parry_high'), 'défense selon le coup');
+  // armure contre le genre du coup ; le bâton assomme, le casque protège ; l'épée n'assomme pas
+  const w = createWorldState(5); w.blocked = () => false; const a = spawn(w, { gridX: 5, gridY: 5, bitFlags: FL.PLAYER }); w.playerIdx = a; const t = spawn(w, { gridX: 6, gridY: 5, faction: 1 }); setNpc(w, t, { hp: 60, maxHp: 60 });
+  w.ext[a] = { gear: { weapon: 'staff_iron' }, inv: {} }; w.ext[t] = { gear: { weapon: 'fists', armor: 'plate_iron' }, inv: {} };
+  assert(CB.kindOf('sword') === 'cut' && CB.armorVs(w, t, 'cut') < 0.5 && CB.armorVs(w, t, 'blunt') > 1, 'la plate arrête le tranchant, pas la masse');
+  w.ext[t].gear.head = 'helm_hood'; const bare = CB.koChance(w, a, t, 0.25); w.ext[t].gear.head = 'helm_kettle'; const helm = CB.koChance(w, a, t, 0.25); w.ext[a].gear.weapon = 'sword_iron';
+  assert(bare > 0.4 && helm < bare * 0.5 && CB.koChance(w, a, t, 0.25) === 0, 'bâton qui assomme, casque qui protège : ' + bare.toFixed(2) + ' / ' + helm.toFixed(2));
+  // assommé : hors de combat, il se réveille ; somnifère : il s'endort ; poison : il perd des PV
+  assert(AF.knockOut(w, t, a, 0) && AF.koNow(w, t) && getNpc(w, t).bitFlags & FL.ASLEEP && w.events.some((e) => e.t === 'ko' && e.k === 'blow'), 'assommé');
+  for (let k = 0; k < 30; k++) { w.tick += 10; AF.stepAfflict(w, 1); } assert(!AF.koNow(w, t) && !(getNpc(w, t).bitFlags & FL.ASLEEP), 'il revient à lui');
+  AF.dose(w, t, 'sleep', 30, a); AF.dose(w, t, 'sleep', 30, a); assert(AF.koNow(w, t) && w.ext[t].kk, 'endormi par la mandragore');
+  const hp0 = getNpc(w, t).hp; AF.dose(w, t, 'poison', 12, a); for (let k = 0; k < 30; k++) { w.tick += 10; AF.stepAfflict(w, 1); } assert(getNpc(w, t).hp < hp0 && w.events.some((e) => e.t === 'poisoned'), 'empoisonné');
+  w.ext[a].inv.potion_nightshade_water = 1; assert(AF.coatWith(w, a, 'potion_nightshade_water') && AF.coatOf(w, a).k === 'poison', 'lame enduite');
+  // camp : guetteur, cuisinier, soigneur, dormeurs ; le guetteur voit venir et réveille
+  const c = createWorldState(77); c.blocked = () => false; c.minute = 21 * 60; const h = spawn(c, { gridX: 20, gridY: 20, bitFlags: FL.PLAYER }); c.playerIdx = h; setNpc(c, h, { hp: 30, maxHp: 80 });
+  const mk = (dx, dy, x, lvl) => { const i = spawn(c, { gridX: 20 + dx, gridY: 20 + dy, faction: 0, bitFlags: FL.CIVIL, level: lvl || 1 }); c.ext[i] = Object.assign({ inv: {}, follow: 1 }, x); return i; };
+  const g = mk(1, 0, { gear: { weapon: 'sword_iron' } }, 4), ck = mk(-1, 0, { inv: { meat: 2, campfire: 1 } }), md = mk(0, 1, { inv: { bandage: 2 } }), r = mk(0, -1, {}); setNpc(c, r, { hunger: 200 });
+  for (let k = 0; k < 45; k++) { c.tick += 10; NW.stepWaiting(c, 1); }
+  const R = c.wt.wait.role, ev = c.events;
+  assert(R[g] === 'guard' && NW.waitOf(c, g) === 'guard' && ev.some((e) => e.t === 'camp_cook' && e.idx === ck && e.to === r) && ev.some((e) => e.t === 'care' && e.a === md && e.d === h) && getNpc(c, h).hp > 30, 'chacun sa part : ' + JSON.stringify(R));
+  assert(getNpc(c, r).bitFlags & FL.ASLEEP && !(getNpc(c, g).bitFlags & FL.ASLEEP), 'les autres dorment, le guetteur veille');
+  spawn(c, { gridX: 26, gridY: 22, faction: 3, bitFlags: FL.HOSTILE }); c.tick += 10; NW.stepWaiting(c, 1);
+  assert(c.events.some((e) => e.t === 'wait_alert' && e.idx === g) && !(getNpc(c, r).bitFlags & FL.ASLEEP), 'alerte : tout le camp se lève');
+  // branchements : impact au contact (fx_router), garde dans le moteur de fondu, rôles du camp dans l'attente, yeux au départ
+  const fx = await src('fx_router'), af = await src('anim_flow'), mn = await src('main'), cm = await src('combat');
+  assert(/fightLate\(app, e/.test(fx) && /u\.guard/.test(af) && /closeEyes/.test(mn) && /stepWake/.test(mn) && /t: 'miss', a: actorIdx, d: t, part/.test(cm), 'branchements');
+});
 const ok = results.filter((r) => r[0]).length;
 const lines = results.map((r) => (r[0] ? '✅ ' : '❌ ') + r[1] + (r[2] ? '\n   ' + r[2] : ''));
 globalThis.__RESULTS__ = { ok, total: results.length, lines };

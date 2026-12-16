@@ -9,7 +9,7 @@ import { squadPlan } from './squad.js';
 import { occupied } from './npc_path.js';
 import { isPrey } from './beast_mood.js';
 import { foes, inParty, sideOf, REL, SIDE } from './relations.js';
-import { RESTRAIN, restraintOf } from './restraint.js';
+import { RESTRAIN, restraintOf } from './restraint.js'; import { armUp } from './afflict.js';
 
 const C = MATH_CAPS, FL = C.FLAGS, A = {}, B = {}, P = {}, OUT = C.BUBBLE_OUT_M / C.CELL_M;
 export const FIGHT = Object.freeze({ run: 6, limp: 4, alone: 0.7, heal: 0.4 }); // cases par tour en fuite (valide / blessé), seuils de PV
@@ -19,7 +19,7 @@ const alive = (s, i) => i >= 0 && (getNpc(s, i, B).bitFlags & FL.ALIVE) !== 0;
 
 function nearestFoe(s, idx, me) { // on ne frappe pas qui s'est rendu (cb.out)
   const cb = s.combat; let best = -1, bd = 1e9;
-  for (let k = 0; k < cb.n; k++) { const t = cb.slots[k]; if (t === idx || !alive(s, t) || !foes(s, idx, t) || (cb.out && cb.out.has(t))) continue; const d = cheb(getNpc(s, t, B), me); if (d < bd) { bd = d; best = t; } }
+  for (let k = 0; k < cb.n; k++) { const t = cb.slots[k]; if (t === idx || !alive(s, t) || !foes(s, idx, t) || (cb.out && cb.out.has(t)) || (cb.ko && cb.ko[t] > cb.round)) continue; const d = cheb(getNpc(s, t, B), me); if (d < bd) { bd = d; best = t; } }
   return best;
 }
 
@@ -35,7 +35,7 @@ export function fightPlan(s, idx) {
   if (sp) return aid(s, idx, sp);
   if (idx === s.playerIdx) return null;
   if (cb.out && cb.out.has(idx)) return { target: -1, run: FIGHT.limp, n: 0 }; // il a renoncé : il s'éloigne
-  const n = getNpc(s, idx, A), e = s.ext[idx] || (s.ext[idx] = { perks: [], traits: [], inv: {}, gear: { weapon: 'fists', armor: null }, spells: {}, points: 0 });
+  const n = getNpc(s, idx, A), e = s.ext[idx] || (s.ext[idx] = { perks: [], traits: [], inv: {}, gear: { weapon: 'fists', armor: null }, spells: {}, points: 0 }); armUp(s, idx); // fiole sortie, lame enduite (afflict.js)
   const low = n.hp / Math.max(1, n.maxHp), t0 = low >= RESTRAIN.serious ? nearestFoe(s, idx, n) : -1, R = t0 >= 0 ? restraintOf(s, idx, t0) : null; // le plus fort retient ses coups (restraint.js)
   if (R) return R.k === 'leave' ? { target: -1, run: FIGHT.limp, n: 0 } : { target: t0, stance: R.k, n: 0 };
   if (n.bitFlags & FL.BEAST) {
