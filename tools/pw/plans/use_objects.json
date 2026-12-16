@@ -1,0 +1,59 @@
+[
+ {
+  "at": [
+   40,
+   50
+  ],
+  "hour": 17.6,
+  "wait": 22
+ },
+ {
+  "eval": "Promise.all([import('./src/movables.js'), import('./src/state.js')]).then(([Mv, S]) => { const o = Mv.objById(s, 8);\n  for (const [ax, ay] of [[0, 1], [1, 0], [-1, 0], [0, -1]]) { const x = o.x + ax, y = o.y + ay; if (s.blocked(x, y, s.playerIdx)) continue;\n    S.setNpc(s, s.playerIdx, { gridX: x, gridY: y }); ctx.needsResync = true; window.__use = { id: o.id, k: o.k, x: o.x, y: o.y, face: [-ax, -ay] }; return window.__use; } return null; })"
+ },
+ {
+  "wait": 6,
+  "eval": "import('./src/state.js').then((S) => { const u = window.__use, n = S.getNpc(s, s.playerIdx, {}), m = ctx.entityMeshes.get(n.entityId), yaw = Math.atan2(u.face[0], u.face[1]);\n  if (m) { m.userData.mv.yaw = yaw; m.rotation.y = yaw; } const b = document.querySelector('.grip-b'); const lab = b && b.textContent;\n  b.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true })); return [lab, (s.ext[s.playerIdx] || {}).on || null, document.querySelector('.toast') && document.querySelector('.toast').textContent]; })"
+ },
+ {
+  "hour": 19.0,
+  "zoom": -3,
+  "wait": 25,
+  "eval": "import('./src/ui_hud.js').then((H) => { H.togglePhotoMode(app.hud, true); return 1; })"
+ },
+ {
+  "wait": 2,
+  "eval": "import('./src/state.js').then((S) => { const n = S.getNpc(s, s.playerIdx, {}), m = ctx.entityMeshes.get(n.entityId), st = m.userData.seat; if (st) ctx.cam.yawT = st.yaw + Math.PI + 0.5; ctx.cam.pitchT = 0.45; return st ? +st.yaw.toFixed(2) : null; })"
+ },
+ {
+  "wait": 5,
+  "shot": "/mnt/project-files/rendu/usage_assis_banc.png"
+ },
+ {
+  "eval": "import('./src/ui_hud.js').then((H) => { H.togglePhotoMode(app.hud, false); return 0; })"
+ },
+ {
+  "at": [
+   40,
+   50
+  ],
+  "hour": 21.5,
+  "wait": 14,
+  "eval": "import('./src/inventory.js').then((I) => { const e = s.ext[s.playerIdx]; e.inv.lantern = 1; delete e.on; return I.useItem(s, s.playerIdx, 'lantern'); })"
+ },
+ {
+  "wait": 10,
+  "shot": "/mnt/project-files/rendu/usage_lanterne_main.png"
+ },
+ {
+  "eval": "Promise.all([import('./src/movables.js'), import('./src/state.js'), import('./src/obj_use.js')]).then(([Mv, S, U]) => {\n  const p = S.getNpc(s, s.playerIdx, {}), K = new RegExp('^(prop_crate|prop_crate_02|prop_barrel|prop_barrel_02)$'), D = [[-1, 0], [1, 0], [0, -1], [0, 1]];\n  for (let r = 1; r < 14; r++) for (let dy = -r; dy <= r; dy++) for (let dx = -r; dx <= r; dx++) {\n    if (Math.max(Math.abs(dx), Math.abs(dy)) !== r) continue; const o = Mv.objAt(s, p.gridX + dx, p.gridY + dy);\n    if (!o || !K.test(o.k) || U.usersOf(s, o.id).length) continue;\n    for (const [ax, ay] of D) { const x = o.x + ax, y = o.y + ay; if (s.blocked(x, y, s.playerIdx)) continue;\n      S.setNpc(s, s.playerIdx, { gridX: x, gridY: y }); ctx.needsResync = true; window.__use = { id: o.id, k: o.k, x: o.x, y: o.y, face: [-ax, -ay] }; return window.__use; }\n  }\n  return null; })"
+ },
+ {
+  "hour": 12,
+  "wait": 10,
+  "eval": "import('./src/state.js').then((S) => { const u = window.__use, n = S.getNpc(s, s.playerIdx, {}), m = ctx.entityMeshes.get(n.entityId), yaw = Math.atan2(u.face[0], u.face[1]);\n  if (m) { m.userData.mv.yaw = yaw; m.rotation.y = yaw; } const b = document.querySelector('.grip-b'); const lab = b && b.textContent;\n  b.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true })); return [lab, (s.ext[s.playerIdx] || {}).on || null, document.querySelector('.toast') && document.querySelector('.toast').textContent]; })"
+ },
+ {
+  "wait": 4,
+  "shot": "/mnt/project-files/rendu/usage_caisse_fouille.png"
+ }
+]

@@ -104,6 +104,8 @@ function decode(bytes) {
   for (const e of s.ext) if (e && e.gw) { const [w, ar] = e.gw.split('|'); e.gear = { weapon: w, armor: ar || null }; delete e.gw; }
   for (const e of s.ext) if (e && e.den && !e.home) e.home = [e.den[0], e.den[1]];
   for (const e of s.ext) if (e && e.cz) { e.calm = 1e12; delete e.cz; }
+  for (const e of s.ext) if (e) for (const [a, b] of [['kn', 'kw'], ['rs', 'rq']]) if (typeof e[a] === 'number') { if (e[b] === undefined) e[b] = e[a]; delete e[a]; } // anciennes sauvegardes : deux modules sous un même nom
+  // (ext.kn : ce qu'on sait d'un habitant, kin_know.js, contre ses points de maîtrise, knack.js ; ext.rs : rituels d'affilée, circle.js, contre le bas-côté d'un cavalier, riders.js)
   const dict = new TextDecoder().decode(tags[T.DICT]).split('\n'), rv = new DataView(tags[T.RAW].slice().buffer);
   for (let o = 0; o < rv.byteLength; o += 5) { const e = s.ext[rv.getUint16(o, true)]; if (e) e.inv[dict[rv.getUint8(o + 2)]] = rv.getUint16(o + 3, true); }
   Object.assign(s, { structures: j.structures, fields: j.fields, pens: j.pens, domains: j.domains, pins: j.pins, settings: j.settings, eventLog: j.log, cut: j.cut || {}, quests: j.quests || [], soc: j.soc || undefined, w: j.w || undefined }); // quêtes, société, monde vivant : absents des anciennes sauvegardes v21

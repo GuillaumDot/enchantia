@@ -2,30 +2,37 @@
 // l'herbe, une souche, un tronc couché, un fût de colonne : la case reste libre pour la simulation, mais le corps qui la traverse
 // doit l'enjamber, monter dessus ou le contourner. Le rendu (gfx_flora, gfx_feat) inscrit ici chaque bosse qu'il pose, avec sa
 // vraie taille ; loco.js (le corps) et foot_plant.js (les pieds) les lisent. Une bosse = une ellipse couchée (centre, cap, demi-axes)
-// et un profil : dôme (rocher), rondin (tronc, couché en travers), plateau (souche). Deux registres : f (végétation, refait à chaque
-// recentrage de la fenêtre) et g (curiosités, gardées tant que la partie dure).
+// et un profil : dôme (rocher), rondin (tronc, couché en travers), plateau (souche), ou boîte dure (banc, caisse, étal, charrette d'un
+// bourg : gfx_foot.js, au rectangle près de son modèle, foot.js) qu'on ne foule jamais en marchant : on la contourne. Deux registres :
+// f (végétation, refait à chaque recentrage de la fenêtre) et g (curiosités et objets des bourgs, gardés tant qu'ils sont là).
 
 export const BUMP = Object.freeze({
   pebble: 0.12, // en dessous : rien que les pieds
   step: 0.55, // jusque-là, on enjambe ou on pose le pied dessus sans s'arrêter
   mantle: 1.35, // jusque-là, le héros (et qui sait grimper) se hisse dessus d'un mouvement ; au-delà on contourne
   clear: 0.34, // m laissés entre le corps et la bosse qu'on contourne
-  look: 3.2 // m regardés devant soi
+  look: 3.2, // m regardés devant soi
+  hard: 50 // hauteur prêtée à une boîte dure : seul qui vise exprès son contact (lim >= hard : u.spot, gfx_contact) s'en approche
 });
-const SHAPE = { dome: 0, log: 1, flat: 2 };
+const SHAPE = { dome: 0, log: 1, flat: 2, box: 3 };
+const hi = (e) => (e.sh === 3 ? BUMP.hard : e.h); // une boîte dure ne s'enjambe pas
+// Demi-largeur de l'emprise de e vue le long de la direction (nx, nz) : la boîte selon son cap, le rondin par son travers, le reste en disque.
+const ext = (e, nx, nz) => (e.sh === 3 ? e.ax * Math.abs(nx * e.s + nz * e.c) + e.az * Math.abs(nx * e.c - nz * e.s) : e.sh === 1 ? e.az : e.r);
 const key = (cx, cz) => ((cx & 0xffff) << 16) | (cz & 0xffff);
 
 export function bumpReg() { return { f: new Map(), g: new Map(), n: 0 }; }
-// Oublie la végétation (gfx_flora.beginFlora : la fenêtre est refaite) ; src 'g' : une curiosité (id) retirée.
+// Oublie la végétation (gfx_flora.beginFlora : la fenêtre est refaite) ; src 'g' : une curiosité ou un objet (id) retiré.
 export function bumpReset(B, src = 'f', id) {
   if (!B) return;
   if (src === 'f') { B.f.clear(); return; }
   for (const [k, l] of B.g) { const r = l.filter((e) => e.id !== id); if (r.length) B.g.set(k, r); else B.g.delete(k); }
 }
-// Inscrit une bosse : centre (wx, wz) en m, cap yaw, demi-axes ax (long) et az (large), hauteur h, forme dome | log | flat.
+// Un bourg quitte la scène (gfx_town.dropTown) : ses boîtes (e.tw) partent d'un coup.
+bumpReset.town = (B, tw) => { if (B) for (const [k, l] of B.g) { const r = l.filter((e) => e.tw !== tw); if (r.length !== l.length) { if (r.length) B.g.set(k, r); else B.g.delete(k); } } };
+// Inscrit une bosse : centre (wx, wz) en m, cap yaw, demi-axes ax (le long du cap) et az (en travers), hauteur h, forme dome | log | flat | box.
 export function bumpAdd(B, src, wx, wz, yaw, ax, az, h, shape = 'dome', id = 0) {
   if (!B || !(h > BUMP.pebble * 0.5) || !(ax > 0.05)) return null;
-  const e = { x: wx, z: wz, c: Math.cos(yaw), s: Math.sin(yaw), ax, az: Math.max(0.05, az), h, sh: SHAPE[shape] | 0, r: Math.max(ax, az), id };
+  const sh = SHAPE[shape] | 0, e = { x: wx, z: wz, c: Math.cos(yaw), s: Math.sin(yaw), ax, az: Math.max(0.05, az), h, sh, r: sh === 3 ? Math.hypot(ax, az) : Math.max(ax, az), id };
   const M = src === 'g' ? B.g : B.f, m = e.r + BUMP.clear, x0 = Math.round((wx - m) / 2), x1 = Math.round((wx + m) / 2), z0 = Math.round((wz - m) / 2), z1 = Math.round((wz + m) / 2); // marge du corps qui frôle
   for (let cz = z0; cz <= z1; cz++) for (let cx = x0; cx <= x1; cx++) { const k = key(cx, cz), l = M.get(k); if (l) l.push(e); else M.set(k, [e]); }
   B.n++; return e;
@@ -38,13 +45,14 @@ function each(B, wx, wz, fn) {
 // Hauteur de la bosse e au point (wx, wz), 0 hors de son emprise.
 export function topOf(e, wx, wz) {
   const dx = wx - e.x, dz = wz - e.z, lx = dx * e.s + dz * e.c, lz = dx * e.c - dz * e.s; // axe long le long du cap
+  if (e.sh === 3) return Math.abs(lx) <= e.ax && Math.abs(lz) <= e.az ? e.h : 0;
   if (e.sh === 1) { if (Math.abs(lx) > e.ax) return 0; const q = (lz / e.az) ** 2; return q < 1 ? e.h * Math.sqrt(1 - q) : 0; }
   const q = (lx / e.ax) ** 2 + (lz / e.az) ** 2; if (q >= 1) return 0;
   return e.sh === 2 ? e.h : e.h * Math.min(1, 1.7 * Math.sqrt(1 - q)); // le rocher a des flancs arrondis et un dessus large
 }
-// Le dessus le plus haut au point (wx, wz) : ce sur quoi un pied se pose (0 : le sol nu).
-export function bumpTop(B, wx, wz) { let t = 0; each(B, wx, wz, (e) => { const h = topOf(e, wx, wz); if (h > t) t = h; }); return t; }
-bumpTop.at = (B, wx, wz) => { let t = 0, w = null; each(B, wx, wz, (e) => { const h = topOf(e, wx, wz); if (h > t) { t = h; w = e; } }); return w; };
+// Le dessus le plus haut au point (wx, wz) : ce sur quoi un pied se pose en marchant (0 : le sol nu ; une boîte dure ne compte pas).
+export function bumpTop(B, wx, wz) { let t = 0; each(B, wx, wz, (e) => { const h = e.sh === 3 ? 0 : topOf(e, wx, wz); if (h > t) t = h; }); return t; }
+bumpTop.at = (B, wx, wz) => { let t = 0, w = null; each(B, wx, wz, (e) => { const h = e.sh === 3 ? 0 : topOf(e, wx, wz); if (h > t) { t = h; w = e; } }); return w; };
 
 // Première bosse plus haute que lim que croise le chemin de (x0, z0) vers (x1, z1), corps de rayon rad (vue comme un disque
 // de rayon r : un rondin bas ne se contourne pas, il s'enjambe). Retourne { e, d (distance à son centre), t (0..1 sur le trajet) } ou null.
@@ -53,10 +61,10 @@ export function bumpAhead(B, x0, z0, x1, z1, lim, rad = BUMP.clear, out = {}) {
   const L = Math.hypot(x1 - x0, z1 - z0); if (L < 0.05) return null;
   const ux = (x1 - x0) / L, uz = (z1 - z0) / L, n = Math.min(L, BUMP.look); let best = null, bt = 9;
   for (let t = 0; t <= n + 1; t += 1.6) each(B, x0 + ux * Math.min(t, n), z0 + uz * Math.min(t, n), (e) => {
-    if (e.h <= lim || e === best) return;
-    const cx = e.x - x0, cz = e.z - z0, along = cx * ux + cz * uz, R = (e.sh === 1 ? e.az : e.r) + rad;
-    if (along < -R || along > n + R) return;
-    const lat = Math.abs(cx * uz - cz * ux); if (lat >= R) return;
+    if (hi(e) <= lim || e === best) return;
+    const cx = e.x - x0, cz = e.z - z0, along = cx * ux + cz * uz, Ra = ext(e, ux, uz) + rad;
+    if (along < -Ra || along > n + Ra) return;
+    const lat = Math.abs(cx * uz - cz * ux); if (lat >= ext(e, uz, -ux) + rad) return;
     const tt = Math.max(0, along) / L; if (tt < bt) { bt = tt; best = e; }
   });
   if (!best) return null;
@@ -65,7 +73,7 @@ export function bumpAhead(B, x0, z0, x1, z1, lim, rad = BUMP.clear, out = {}) {
 
 // Cap (rad, convention atan2(dx, dz) de loco.js) qui frôle la bosse e par le côté le plus court vers la cible ; side tenu (+1/-1).
 export function aroundCap(e, x0, z0, tx, tz, rad, side) {
-  const cx = e.x - x0, cz = e.z - z0, d = Math.hypot(cx, cz), R = (e.sh === 1 ? e.az : e.r) + rad;
+  const cx = e.x - x0, cz = e.z - z0, d = Math.hypot(cx, cz), R = (d > 1e-3 ? ext(e, -cz / d, cx / d) : e.r) + rad; // la largeur qu'elle oppose, vue d'ici
   const ac = Math.atan2(cx, cz), at = Math.atan2(tx - x0, tz - z0);
   if (!side) { let da = at - ac; da = Math.atan2(Math.sin(da), Math.cos(da)); side = da >= 0 ? 1 : -1; }
   const half = d > R ? Math.asin(Math.min(1, R / d)) : Math.PI / 2 + Math.min(0.6, (R - d) / R); // trop près : on s'en écarte
@@ -75,12 +83,25 @@ export function aroundCap(e, x0, z0, tx, tz, rad, side) {
 // Où se tenir si la case visée (tx, tz) tombe sur une bosse trop haute pour monter dessus : au bord, du côté d'où l'on vient.
 export function clearSpot(B, tx, tz, fx, fz, lim, rad = BUMP.clear, out = [0, 0]) {
   out[0] = tx; out[1] = tz;
-  each(B, tx, tz, (e) => {
-    if (e.h <= lim || topOf(e, out[0], out[1]) <= 0.01) return;
+  for (let k = 0; k < 2; k++) each(B, out[0], out[1], (e) => { // deux tours : sorti d'une boîte, on peut tomber dans sa voisine
+    if (hi(e) <= lim) return;
+    if (e.sh === 3) { box(e, fx, fz, rad, out); return; }
+    if (topOf(e, out[0], out[1]) <= 0.01) return;
     let dx = fx - e.x, dz = fz - e.z, d = Math.hypot(dx, dz); if (d < 0.01) { dx = 1; dz = 0; d = 1; }
     const R = (e.sh === 1 ? e.az : e.r) + rad; out[0] = e.x + (dx / d) * R; out[1] = e.z + (dz / d) * R;
   });
   return out;
+}
+
+function box(e, fx, fz, rad, out) { // sortir de la boîte gonflée du corps : par le bord le plus proche, plutôt du côté d'où l'on vient
+  const dx = out[0] - e.x, dz = out[1] - e.z, lx = dx * e.s + dz * e.c, lz = dx * e.c - dz * e.s, A = e.ax + rad, Z = e.az + rad;
+  if (Math.abs(lx) >= A || Math.abs(lz) >= Z) return;
+  let bx = 0, bz = 0, bc = 1e9;
+  for (let i = 0; i < 4; i++) {
+    const nx = i < 2 ? (i ? -A : A) : lx, nz = i < 2 ? lz : (i === 2 ? Z : -Z), wx = e.x + nx * e.s + nz * e.c, wz = e.z + nx * e.c - nz * e.s;
+    const c = Math.hypot(nx - lx, nz - lz) + 0.3 * Math.hypot(wx - fx, wz - fz); if (c < bc) { bc = c; bx = wx; bz = wz; }
+  }
+  out[0] = bx; out[1] = bz;
 }
 
 // Cap tenu pour passer à côté de la première bosse trop haute (lim) entre (x, z) et la cible : côté choisi une fois par bosse (mem).

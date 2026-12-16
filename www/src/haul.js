@@ -59,7 +59,7 @@ keeperOf.hook = (s, o) => { const w = ownerOf(s, { x: o.hx, y: o.hy }); return w
 // Faut-il le bouger ? 0 non (à sa place, à toi, à personne, ou rangé là faute de mieux) ; 1 il n'est pas à sa place et quelqu'un y
 // tient ; 2 il gêne le passage (rue, route, porte de ville, seuil d'une maison) : le premier habitant valide s'en charge.
 export function mustMove(s, o) {
-  if (!o.away || !o.rec) return 0;
+  if (!o.away || !o.rec || o.rec[4] & MOVE.GONE) return 0;
   if (lane(o.x, o.y)) return 2;
   const k = keeperOf(s, o); return k.kind === 'self' || k.kind === 'none' || o.rec[4] & MOVE.KEPT ? 0 : 1;
 }
@@ -123,7 +123,7 @@ function helper(s, H, j, o, ef) { // le voisin libre le plus fort, s'il suffit �
 function assign(s, H, p) { // une fois par minute de jeu : qui, près du héros, va ranger quoi
   for (const r of displaced(s)) {
     if (H.jobs.size >= HAUL.jobs) return;
-    if (H.jobs.has(r[0]) || r[4] & MOVE.HELD || s.tick - (r.tk | 0) < 30 || r.no === s.day || cheb(r[1], r[2], p.gridX, p.gridY) > NEAR) continue;
+    if (H.jobs.has(r[0]) || r[4] & (MOVE.HELD | MOVE.GONE) || s.tick - (r.tk | 0) < 30 || r.no === s.day || cheb(r[1], r[2], p.gridX, p.gridY) > NEAR) continue;
     const o = objById(s, r[0]), need = mustMove(s, o); if (!need) continue;
     const w = worker(s, H, o, keeperOf(s, o), need); if (w < 0) continue; const arms = armsJob(s, w, o); // ce qu'il soulève, il le porte (haul_tote.js)
     let path = arms ? [] : route(s, o, 0), side = 0; if (!arms && !path.length && need === 2) { path = route(s, o, 1); side = 1; }
@@ -169,7 +169,7 @@ function work(s, H, j) { // un pas du rangement : venir au contact, s'arc-bouter
 function tidyFar(s, H, p) { // une fois par heure, loin du héros : le bourg range ce qu'il peut porter ; au-delà du plafond, le plus ancien rentre
   const L = displaced(s);
   for (let q = L.length - 1; q >= 0; q--) {
-    const r = L[q]; if (cheb(r[1], r[2], p.gridX, p.gridY) <= NEAR || H.jobs.has(r[0]) || r[4] & MOVE.HELD) continue;
+    const r = L[q]; if (cheb(r[1], r[2], p.gridX, p.gridY) <= NEAR || H.jobs.has(r[0]) || r[4] & (MOVE.HELD | MOVE.GONE)) continue; // porté, ou dans un sac (obj_use.js)
     const o = objById(s, r[0]), over = L.length > MOVE.cap && q === 0, k = keeperOf(s, o); let who = k.who;
     if (!over && (!mustMove(s, o) || s.tick - (r.tk | 0) < HAUL.far * 10)) continue;
     if (!over) { // les deux plus forts du lieu (celui qui y tient d'abord) y suffisent-ils ?

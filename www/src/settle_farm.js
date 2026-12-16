@@ -4,12 +4,18 @@
 //   strip  la pièce de labour classique, maison et meule côté bourg, clôture côté campagne
 //   long   lanières étroites et profondes (deux pièces jumelles séparées par un chemin d'exploitation)
 //   court  ferme à cour : maison, meule et cour de terre battue, la pièce derrière
-// Même contrat qu'avant pour les voisins : t.farms[] = { x, y, a, w, dp, fence, house, hay, path, form }.
+// Contrat pour les voisins : t.farms[] = { x, y, a, w, dp, house, hay, path, form, twin } ; la clôture (trois côtés, ouverte vers la
+// maison et la meule) est un tracé de t.fences (fence_line.js), ajusté aux chemins une fois tout posé.
 import { TC, hf, put, at, freeRect, fillRect, track } from './settle_grid.js';
 import { bestSpot } from './settle_land.js';
+import { fenceRun } from './fence_line.js';
 
 const TAU = Math.PI * 2, off = (a, b) => Math.abs(((a - b) % TAU + TAU * 1.5) % TAU - Math.PI);
 const FORMS = ['strip', 'long', 'court'];
+function hedge(t, cx, cy, dx, dy, w, dp) { // clôture en U autour de la pièce : fond et flancs, le côté de la ferme reste ouvert
+  const P = (v, u) => [cx + dx * v - dy * u, cy + dy * v + dx * u], W = w / 2 + 0.6, D = dp / 2 + 0.6;
+  return fenceRun(t, [P(-dp / 2, -W), P(D, -W), P(D, W), P(-dp / 2, W)]);
+}
 
 function room(cx, cy, dx, dy, w, dp) { // la pièce tient-elle entière sur un sol libre (ni rue, ni parcelle, ni autre champ) ?
   for (let v = -dp / 2; v <= dp / 2; v += 0.5) for (let u = -w / 2; u <= w / 2; u += 0.5) if (at(cx + dx * v - dy * u, cy + dy * v + dx * u) > TC.CLEAR) return false;
@@ -32,15 +38,14 @@ export function farms(t, st, k) { // champs labourés entre les routes, ferme + 
     const b = bestSpot('field', c, Math.max(w, dp) / 2, t.id * 8 + f); if (!b) continue;
     const a = b.a, dx = Math.cos(a), dy = Math.sin(a), cx = b.x, cy = b.y; used.push(a);
     for (let v = -dp / 2; v <= dp / 2; v += 0.5) for (let u = -w / 2; u <= w / 2; u += 0.5) put(cx + dx * v - dy * u, cy + dy * v + dx * u, TC.FARM);
-    const fm = { x: cx, y: cy, a, w, dp, fence: [], house: null, form };
+    const fm = { x: cx, y: cy, a, w, dp, house: null, form };
     const hx = Math.round(cx - dx * (dp / 2 + 2.2) + dy * (w / 2 - 1)), hy = Math.round(cy - dy * (dp / 2 + 2.2) - dx * (w / 2 - 1));
     if (freeRect(hx, hy, 1)) { fillRect(hx, hy, 1, TC.LOT); fm.house = { x: hx, y: hy, rot: Math.atan2(dx, dy) }; }
-    for (let u = -w / 2 + 1; u < w / 2; u += 2) fm.fence.push([cx + dx * (dp / 2 + 0.6) - dy * u, cy + dy * (dp / 2 + 0.6) + dx * u]);
-    for (let v = -dp / 2 + 1; v < dp / 2; v += 2) for (const sd of [-1, 1]) fm.fence.push([cx + dx * v - dy * sd * (w / 2 + 0.6), cy + dy * v + dx * sd * (w / 2 + 0.6), 1]);
+    hedge(t, cx, cy, dx, dy, w, dp);
     fm.hay = [cx - dx * (dp / 2 + 1) - dy * (-w / 2 + 1), cy - dy * (dp / 2 + 1) + dx * (-w / 2 + 1)];
     if (long) { // pièce jumelle : seconde lanière de l'autre côté d'un chemin d'exploitation
       const sd = hf(t.id, f, 24) < 0.5 ? 1 : -1, ox = -dy * sd * (w + 1.5), oy = dx * sd * (w + 1.5);
-      if (room(cx + ox, cy + oy, dx, dy, w, dp)) { for (let v = -dp / 2; v <= dp / 2; v += 0.5) for (let u = -w / 2; u <= w / 2; u += 0.5) put(cx + ox + dx * v - dy * u, cy + oy + dy * v + dx * u, TC.FARM); fm.twin = [cx + ox, cy + oy]; }
+      if (room(cx + ox, cy + oy, dx, dy, w, dp)) { for (let v = -dp / 2; v <= dp / 2; v += 0.5) for (let u = -w / 2; u <= w / 2; u += 0.5) put(cx + ox + dx * v - dy * u, cy + oy + dy * v + dx * u, TC.FARM); fm.twin = [cx + ox, cy + oy]; hedge(t, cx + ox, cy + oy, dx, dy, w, dp); }
     } else if (form === 'court' && fm.house) { // cour de ferme devant la maison
       const yx = fm.house.x - dx * 2.4, yy = fm.house.y - dy * 2.4;
       for (let v = -1; v <= 1; v++) for (let u = -1; u <= 1; u++) if (at(yx + u, yy + v) <= TC.TOWN) put(yx + u, yy + v, TC.YARD);

@@ -6,7 +6,7 @@
 // gfx_town garde pour chaque objet son rang (rec.mv : pièce seule ou instances d'un lot) : aucun maillage en plus, aucun draw call.
 import * as THREE from '../vendor/three.module.min.js';
 import { getNpc, hash2D } from './state.js';
-import { displaced, objById } from './movables.js';
+import { displaced, objById, MOVE } from './movables.js';
 import { stepToteGfx, feedToteFx } from './gfx_tote.js'; // porté à bras : l'objet dans les bras, les mains dessus
 import { forceWord } from './heft.js';
 import { heightAt } from './relief.js';
@@ -16,17 +16,24 @@ import { showBark } from './npc_barks.js';
 import { lifeToast } from './life_fx.js';
 import { WILD } from './wild_mv.js';
 import { bumpReset, bumpAdd } from './bumps.js';
+import { footBumps } from './foot_bumps.js';
 
-const C = 2, Y0 = 0.1, SLIDE = 0.34, N = {}, _o = new THREE.Object3D(), _m = new THREE.Matrix4();
+const C = 2, Y0 = 0.1, SLIDE = 0.34, N = {}, _o = new THREE.Object3D(), _m = new THREE.Matrix4(), ZERO = new THREE.Matrix4().makeScale(0, 0, 0);
 const st = (ctx) => ctx.heft || (ctx.heft = { on: new Map(), tw: [], lean: [], t: 0 }); // on : objets affichés hors place ; tw : glissements ; lean : habitants arc-boutés
 const handle = (ctx, o) => { const rec = o.id >= WILD.base ? ctx.wildObjs && ctx.wildObjs.get(Math.floor((o.id - WILD.base) / WILD.per)) : ctx.townObjs && ctx.townObjs.get(o.t); return (rec && !rec.dead && rec.mv.get(o.pi)) || null; }; // bourg (gfx_town) ou dehors (gfx_feat)
-const bump = (h, id, home) => { if (!h.ba) return; bumpReset(h.ba[0], 'g', id); if (home) bumpAdd(...h.ba); }; // la bosse (bumps.js) suit l'objet : rien sous les pieds à la place qu'il a quittée
+function bump(ctx, h, o, x, y) { // ses bosses (bumps.js) le suivent : rien sous les pieds là où il était ; dans des bras, nulle part
+  if (h.ba) { bumpReset(h.ba[0], 'g', o.id); if (x === o.hx && y === o.hy) bumpAdd(...h.ba); return; } // dehors (gfx_feat) : seulement chez lui
+  const f = h.fb || (h.p && h.p.fb), B = ctx.bumps; if (!f || !B) return; bumpReset(B, 'g', o.id); // objet d'un bourg : ses boîtes dures (foot_bumps.js)
+  const r = o.rec; if (r && r[4] & (MOVE.HELD | MOVE.GONE)) return;
+  const w = spot(ctx, o, h, x, y); footBumps(B, f[0], w[0], w[2], f[1], f[2], f[3], o.id, f[4]);
+}
 
 function place(h, wx, wy, wz, done) { // pose la pièce, ou chaque instance du lot, au point monde donné
-  if (h.a) { h.a.position.set(wx, wy, wz); return; }
+  h.gone = 0; if (h.a) { h.a.position.set(wx, wy, wz); return; }
   const p = h.p; _o.position.set(wx, wy, wz); _o.rotation.set(0, p.rot, 0); _o.scale.set(p.sx, p.sy ?? (h.key.startsWith('pillar') ? p.sx : 1), p.sz); _o.updateMatrix();
   for (const q of h.parts) { q.im.setMatrixAt(q.i, _m.multiplyMatrices(_o.matrix, q.w)); q.im.instanceMatrix.needsUpdate = true; if (done) q.im.computeBoundingSphere(); }
 }
+function hide(h) { h.gone = 1; if (h.a) { h.a.position.y = -80; return; } for (const q of h.parts) { q.im.setMatrixAt(q.i, ZERO); q.im.instanceMatrix.needsUpdate = true; } } // dans un sac (obj_use : MOVE.GONE) : nulle part
 // Point monde d'un objet posé sur la case (x, y) : il garde le décalage qu'il avait dans sa case d'origine (rien n'est au cordeau).
 function spot(ctx, o, h, x, y) { const gx = x + h.p.x - o.hx, gy = y + h.p.y - o.hy; return [gx * C, ctx.grid ? heightAt(ctx.grid, gx, gy) : Y0, gy * C]; } // posé sur le relief (relief.js), comme gfx_town
 
@@ -35,7 +42,7 @@ function slide(ctx, s, e) {
   const S = st(ctx), a = spot(ctx, o, h, e.fx, e.fy), b = spot(ctx, o, h, e.x, e.y);
   S.tw = S.tw.filter((t) => t.h !== h); h.cx = e.x; h.cy = e.y;
   if (e.home) S.on.delete(o.id); else S.on.set(o.id, h);
-  bump(h, o.id, e.home);
+  bump(ctx, h, o, e.x, e.y); if (o.rec && o.rec[4] & MOVE.GONE) { hide(h); return; }
   if (e.far) { place(h, b[0], b[1], b[2], true); return; }
   S.tw.push({ h, a, b, k: 0 });
   if (ctx.vfx) spawnParticles(ctx.vfx, 'dust', a[0], a[1] + 0.15, a[2], 4, 0.5, 0.5);
@@ -46,17 +53,18 @@ function sync(ctx, s) { // deux fois par seconde : ce qui est hors place l'est a
   for (const r of displaced(s)) {
     const o = objById(s, r[0]), h = o && handle(ctx, o); live.add(r[0]);
     if (!h) { S.on.delete(r[0]); continue; }
-    if (h.cx === r[1] && h.cy === r[2]) continue;
-    const b = spot(ctx, o, h, r[1], r[2]); place(h, b[0], b[1], b[2], true); h.cx = r[1]; h.cy = r[2]; S.on.set(r[0], h); bump(h, r[0], false);
+    if (r[4] & MOVE.GONE) { if (!h.gone) { hide(h); bump(ctx, h, o, r[1], r[2]); } S.on.set(r[0], h); h.cx = r[1]; h.cy = r[2]; continue; }
+    if (h.cx === r[1] && h.cy === r[2] && !h.gone) continue;
+    const b = spot(ctx, o, h, r[1], r[2]); place(h, b[0], b[1], b[2], true); h.cx = r[1]; h.cy = r[2]; S.on.set(r[0], h); bump(ctx, h, o, r[1], r[2]);
   }
   for (const [id, h] of S.on) {
     if (live.has(id)) continue;
     const o = objById(s, id); S.on.delete(id);
-    if (o && handle(ctx, o) === h && !S.tw.some((t) => t.h === h)) { const b = spot(ctx, o, h, o.hx, o.hy); place(h, b[0], b[1], b[2], true); h.cx = h.cy = undefined; bump(h, id, true); }
+    if (o && handle(ctx, o) === h && !S.tw.some((t) => t.h === h)) { const b = spot(ctx, o, h, o.hx, o.hy); place(h, b[0], b[1], b[2], true); h.cx = h.cy = undefined; bump(ctx, h, o, o.hx, o.hy); }
   }
 }
 
-const H = { handle, place, spot, st }; // aides prêtées à gfx_tote.js (porter à bras)
+const H = { handle, place, spot, st }; // aides prêtées à gfx_tote.js (porter à bras) et gfx_use.js (assis : stepHeftGfx.H)
 
 // Par image (render3d.renderFrame.world). p : le héros.
 export function stepHeftGfx(ctx, s, p, dt) {
@@ -72,6 +80,7 @@ export function stepHeftGfx(ctx, s, p, dt) {
   stepToteGfx(ctx, s, p, dt, H); // ce qu'on porte à bras suit son porteur (gfx_tote.js) ; qui pousse ou tire vient au contact (gfx_contact.js)
   return S.tw.length;
 }
+stepHeftGfx.H = H;
 
 // Événements du cœur (main.onEvents). Retourne le nombre d'événements traités.
 export function feedHeftFx(app, ev) {

@@ -10,7 +10,8 @@ import { townSolid } from './town_solid.js';
 const K = (x, y) => (((x & 0xffff) << 16) | (y & 0xffff)) >>> 0;
 const hv = (x, y, k) => { let h = Math.imul(x | 0, 73856093) ^ Math.imul(y | 0, 19349663) ^ Math.imul(k, 83492791); h = Math.imul(h ^ (h >>> 13), 0x5bd1e995); return ((h ^ (h >>> 15)) >>> 0) / 4294967296; };
 export const ROOM_FR = { house: 'Maison', cottage: 'Chaumière', shack: 'Masure', manor: 'Demeure', farm: 'Ferme', cabin: 'Cabane', tavern: 'Taverne', tavern_port: 'Taverne du port', inn: 'Auberge-relais',
-  smithy: 'Forge', temple: 'Temple', barracks: 'Caserne', prison: 'Geôle', bathhouse: 'Étuves', mill: 'Moulin', herbalist: 'Herboristerie', stable: 'Écurie', black_market: 'Arrière-boutique' };
+  smithy: 'Forge', temple: 'Temple', barracks: 'Caserne', prison: 'Geôle', bathhouse: 'Étuves', mill: 'Moulin', herbalist: 'Herboristerie', stable: 'Écurie', black_market: 'Arrière-boutique',
+  workshop: 'Atelier', granary: 'Grenier', store: 'Entrepôt', barn: 'Grange', shed: 'Remise' };
 
 // Meuble : [modèle, lx, lz, quart de tour, usage, échelle] en cases dans le repère de la pièce (lz = +1 côté porte, murs à ±1,5).
 // Usage non vide = la case est prise : bed lit, seat siège (place d'un habitant), chest coffre, hearth âtre, bar comptoir,
@@ -40,6 +41,13 @@ const PLANS = {
   black_market: [['prop_crate_02', -1.1, -1.1, 0, 'store'], ['int_table_wood', 0, -1.1, 0, 'bar'], CHEST, TABLE, CHAIR, ['prop_crate', -1.15, 0, 0.4, 'store'], RUG, ['int_candelabra', 0.6, -1.3, 0, '']]
 };
 PLANS.tavern_port = PLANS.inn = PLANS.tavern;
+Object.assign(PLANS, { // bâtiments sans foyer (town_use.js) : établi de l'artisan, grain du bourg, marchandises, foin, bois
+  workshop: [['int_table_wood', 0, -1.1, 0, 'store', 1.1], ['prop_crate', -1.15, -1.15, 0, 'store'], ['prop_barrel', 1.15, -1.15, 0, 'store'], BENCH, ['woodpile', 1.2, 0.05, 1, 'store', 0.6], CANDLE],
+  granary: [['haystack', -1.05, -1.05, 0, 'store', 0.5], ['prop_crate', 0, -1.15, 0, 'store'], ['prop_barrel', 1.1, -1.1, 0, 'store'], ['prop_crate_02', -1.15, 0.05, 0.3, 'store'], ['int_bench', 1.3, 0, -1, 'seat']],
+  store: [['prop_crate_02', -1.1, -1.1, 0, 'store'], ['prop_crate', 0, -1.15, 0.2, 'store'], ['prop_barrel_02', 1.1, -1.1, 0, 'store'], LCHEST, ['int_bench', 1.3, 0, -1, 'seat'], CANDLE2],
+  barn: [['haystack', -1.02, -1.02, 0, 'store', 0.55], ['haystack', 1.05, -1.0, 0, 'store', 0.5], ['prop_crate', 1.15, 0.05, 0, 'store'], BENCH],
+  shed: [['woodpile', -1.0, -1.1, 0, 'store', 0.7], ['prop_crate', 1.1, -1.1, 0, 'store'], ['int_bench', 1.3, 0, -1, 'seat']]
+});
 
 export const ROOMS = [];
 export const GATES = [];
@@ -77,7 +85,7 @@ function door(r) { // façade (4 directions) et colonne de la porte : au plus pr
 
 for (const t of SETTLEMENTS) {
   for (const l of t.lots) {
-    const fn = l.loc || l.shop;
+    const fn = l.loc || l.shop || l.use; // usage d'un bâtiment sans foyer : atelier, grenier, entrepôt… (town_use.js)
     if (fn === 'cemetery') continue; // pas de bâtiment
     add(l.x, l.y, l.rot, fn || (l.kind === 'shack' ? 'shack' : l.tier === 2 ? 'manor' : l.tier === 0 ? 'cottage' : 'house'), t.id, l.tier);
   }

@@ -12,6 +12,7 @@ import { placeCampfire, takeCampfire } from './camp.js';
 import { lightTorch } from './light.js';
 import { transientOf } from './climate.js';
 import { stepCamp } from './npc_camp.js'; // guetteur, cuisinier, soigneur, dormeurs
+import { campSet, CAMPSET } from './camp_set.js'; // le joueur a lâché l'écran : on monte le camp
 
 const FL = MATH_CAPS.FLAGS, N = {}, H = {};
 export const WAIT = { sit: 8, fire: 20, moan: 35, again: 45, near: 10, warm: 5, leave: 4, room: 200 }; // minutes ; cases
@@ -34,10 +35,10 @@ export function fireNear(s, x, y, r = WAIT.warm) {
 }
 
 // Ce que fait i en attendant le héros : '' (rien, il vit sa vie), 'sit', 'fire' (assis au feu), 'moan' (il râle), et son rôle au camp
-// (npc_camp.js) : 'guard', 'cook', 'mend', 'whet', 'rest' (endormi). Lu par wait_anim.js.
+// (npc_camp.js) : 'guard', 'cook', 'mend', 'brew', 'ward', 'whet', 'rest' (endormi). Lu par wait_anim.js.
 export function waitOf(s, i) {
-  const w = s.wt && s.wt.wait; if (!w || w.m < WAIT.sit || !s.ext[i] || !s.ext[i].follow) return '';
-  const r = w.role && w.role[i]; if (r === 'guard' || r === 'mend' || (r === 'rest' && w.slept && w.slept[i])) return r; // le guetteur ne râle pas, le soigneur soigne, le dormeur dort
+  const w = s.wt && s.wt.wait; if (!w || w.m < WAIT.sit || !s.ext[i] || !s.ext[i].follow || (s.wt.mate && s.wt.mate.go[i])) return ''; // en course (mate_go.js) : il marche
+  const r = w.role && w.role[i]; if (r === 'guard' || r === 'mend' || r === 'brew' || r === 'ward' || (r === 'rest' && w.slept && w.slept[i])) return r; // le guetteur ne râle pas, le soigneur soigne, le dormeur dort
   return w.said[i] && w.said[i] > s.tick - 30 ? 'moan' : r === 'cook' ? 'cook' : w.fire || fireNear(s, w.x, w.y) ? 'fire' : r === 'whet' ? 'whet' : 'sit';
 }
 // Minutes depuis que le héros n'a plus bougé (0 s'il bouge, se bat ou dort).
@@ -78,12 +79,13 @@ export function stepWaiting(s, clk) {
     if (w.slept && (s.combat || !(p.bitFlags & FL.ASLEEP))) stepCamp.wake(s, w, s.combat ? 'fight' : 'go'); w.role = null; // le camp se lève (pas si le héros s'endort avec eux)
     if (w.fire && Math.max(Math.abs(p.gridX - w.fire.x), Math.abs(p.gridY - w.fire.y)) >= WAIT.leave) packUp(s, w);
     if (!w.fire) w.lit = {};
-    w.x = p.gridX; w.y = p.gridY; w.m = 0; return;
+    w.x = p.gridX; w.y = p.gridY; w.m = 0; w.camp = null; delete w.ward; return;
   }
   if (++w.m < WAIT.sit) return;
   const who = mates(s).filter((i) => { const n = getNpc(s, i, N); return (!(n.bitFlags & (FL.ASLEEP | FL.COMBAT)) || (w.slept && w.slept[i])) && cheb(n, p) <= WAIT.near; });
   if (w.slept && !isNight(s)) stepCamp.wake(s, w, 'day');
-  stepCamp(s, w, who, isNight(s), !!(w.fire || fireNear(s, w.x, w.y))); // chacun sa part : garde, cuisine, soins, repos
+  if (w.m >= CAMPSET.idle && !w.camp && !(s.idleIn < CAMPSET.idle)) campSet(s, w, who, 'idle'); else campSet.tick(s, w, who); // s.idleIn : secondes sans toucher l'écran (main.js)
+  stepCamp(s, w, who, isNight(s), !!(w.fire || fireNear(s, w.x, w.y))); // chacun sa part : garde, cuisine, soins, métiers, repos
   if (!who.length || !isNight(s)) return;
   if (w.m >= WAIT.fire) lightUp(s, w, who);
   if (w.m < WAIT.moan) return;
@@ -91,7 +93,7 @@ export function stepWaiting(s, clk) {
     if (w.role && (w.role[i] === 'guard' || (w.slept && w.slept[i]))) continue;
     const last = w.said[i] || 0, gap = WAIT.again * 10 * (1 + ((hash2D(i, s.day | 0, s.seed | 0) >>> 0) % 3) * 0.5);
     if (last && s.tick - last < gap) continue;
-    const n = getNpc(s, i, N), k = moanKind(n, s, w); w.said[i] = s.tick;
+    const n = getNpc(s, i, N), k = moanKind(n, s, w); if (w.camp && k === 'night') continue; w.said[i] = s.tick; // le camp est monté : la nuit ne fait plus peur
     s.events.push({ t: 'wait_moan', idx: i, k, line: (hash2D(i, s.tick, s.seed | 0) >>> 0) % WAIT_LINES[k].length, tick: s.tick }); break;
   }
 }

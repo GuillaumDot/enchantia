@@ -125,7 +125,7 @@ export function mentorOf(s, i, f) {
 // Un geste accompli par i avec key : amt points (top = plafond de points, ex. mannequin). Retourne le rang après le geste.
 export function knackUse(s, i, key, amt, top = KN.max) {
   const f = famOf(key); if (!FAM[f] || !(amt > 0) || !(i >= 0 && i < s.npcCount) || !grows(s, i)) return -1;
-  const e = s.ext[i], k = e.kn || (e.kn = {}), M = s.knr || (s.knr = {}), id = i + ':' + f; // s.knr : dernier rang annoncé (jamais sauvegardé)
+  const e = s.ext[i], k = (typeof e.kn === 'object' && e.kn) || (e.kn = {}), M = s.knr || (s.knr = {}), id = i + ':' + f; // s.knr : dernier rang annoncé (jamais sauvegardé)
   if (M[id] === undefined) M[id] = trainedOf(s, i, f);
   if (k[f] === undefined) k[f] = KN.need[base(s, i, f)];
   if (mentorOf(s, i, f) >= 0) amt *= KN.mentor; // sous l'œil d'un génie, la main apprend plus vite

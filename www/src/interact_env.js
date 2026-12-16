@@ -12,7 +12,7 @@ import { itemInfo } from './inventory.js';
 import { campMenu, campAct, CAMP_OPTS } from './camp.js';
 import { groomMenu, groomAct } from './groom.js';
 import { marksOf, washMarks } from './wounds.js';
-import { practice, XP, yieldBonus } from './practice.js'; import { knackUse, KN } from './knack.js'; import { jobFx } from './knack_jobs.js'; import { TOOLS, toolInHand, toolOwned, gripTool } from './tool_hand.js'; import { wildCell } from './wild.js'; import { floraSeason } from './pasture.js'; import { smallAt } from './small_life.js'; import { D } from './disciplines.js'; import { featMeal } from './feats.js'; import { knackFeat } from './knack_trial.js';
+import { practice, XP, yieldBonus } from './practice.js'; import { knackUse, KN } from './knack.js'; import { jobFx } from './knack_jobs.js'; import { TOOLS, toolInHand, toolOwned, gripTool } from './tool_hand.js'; import { wildCell } from './wild.js'; import { floraSeason } from './pasture.js'; import { smallAt } from './small_life.js'; import { D } from './disciplines.js'; import { featMeal } from './feats.js'; import { knackFeat } from './knack_trial.js'; import { deadwoodAt, pickDeadwood } from './deadwood.js';
 
 const N = {}, OCC = 1 << 20;
 const FR = { berries: 'baies', herb: 'herbes médicinales', mushroom: 'champignons', reed: 'roseaux', honey: 'miel', resin: 'résine', plank: 'planches',
@@ -70,9 +70,10 @@ function kindAt(s, x, y) {
 // Herbe haute (stade ≥ 2 : herbes moyennes, friche, fourré, pré naturel) : se fauche. Pas sur les routes ni les champs.
 const tallAt = (s, x, y) => { const v = getCell(s.grid, x, y); return (v & 15) === 0 && !((v >> 10) & 3) && !(v >>> 24) && !(v & (1 << 22)) && wildCell(s.grid, x, y, v) >= 2; };
 
-function menuFor(s, idx, k) {
+function menuFor(s, idx, k, x, y) {
   const p = getNpc(s, idx, N), need = (o) => toolOwned(s, idx, o.k) === null ? { ...o, label: o.label + ' (outil requis)', need: TOOLS[o.k][1] } : o;
   const m = menuRaw(p, k).map(need);
+  if (k === 'tree' && deadwoodAt(s, x, y)) m.splice(toolInHand(s, idx, 'chop') ? 1 : 0, 0, { k: 'deadwood', label: 'Ramasser du bois mort' }); // à la main ; hache en main : couper d'abord (deadwood.js)
   if (k === 'water' && marksOf(s.ext[idx]).blood.some((v) => v)) m.splice(1, 0, { k: 'wash', label: 'Laver ses habits' }); // le sang s'en va à l'eau froide (wounds.js)
   return m;
 }
@@ -97,7 +98,7 @@ export function findEnvAction(s, p) {
     if (sc < bs) { bs = sc; best = { k, x, y }; }
   }
   if (!best) return null;
-  const menu = menuFor(s, s.playerIdx, best.k);
+  const menu = menuFor(s, s.playerIdx, best.k, best.x, best.y);
   return { kind: 'env', sub: best.k, name: { tree: 'Arbre', bush: 'Buisson', water: 'Eau', ore: 'Filon', rock: 'Rocher', grass: 'Herbe haute' }[best.k], x: best.x, y: best.y, dist: Math.max(Math.abs(best.x - p.gridX), Math.abs(best.y - p.gridY)),
     label: menu[0].label + (menu.length > 1 ? ' …' : ''), menu };
 }
@@ -120,6 +121,7 @@ export function useEnv(s, idx, it, opt) {
   if (CAMP_OPTS.includes(o)) return campAct(s, idx, it, o);
   if (o.startsWith('groom_')) return groomAct(s, idx, o);
   if (o === 'cook') return { ok: false, text: 'Rien à cuire : 2 viandes, 1 poisson ou 2 blés.' };
+  if (o === 'deadwood') return pickDeadwood(s, idx, it.x, it.y); // brindilles et branches tombées : sans outil
   if (o.startsWith('cook_')) {
     const r = cookMeal(s, idx, o.slice(5));
     if (r.ok || r.reason === 'burnt') { practice(s, idx, D.TERRE, XP.cook); knackUse(s, idx, 'pot', KN.pts.tool); } if (r.ok) featMeal(s, idx, r.out); // la main du cuisinier (knack.js)

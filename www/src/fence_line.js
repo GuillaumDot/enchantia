@@ -1,0 +1,83 @@
+// www/src/fence_line.js — Clôtures, murets et enclos tracés, à la Tiny Glade (pur : settle_grid + settle_land). Une clôture n'est
+// plus une suite de pièces de 4 m posées au jugé : c'est un tracé (t.fences) que chaque motif dessine (champ, pâture, verger,
+// cimetière, basse-cour, jardin, enclos d'auberge), puis que fitFences ajuste au pays une fois routes et sentiers posés :
+//   - poteaux à pas égal sur chaque côté, un poteau à chaque coin (les pans se rejoignent, aucun trou dans les angles) ;
+//   - là où passe une route, une rue, une place, une porte ou un sentier, la clôture s'arrête sur deux poteaux de barrière (on ne
+//     dessine jamais une clôture en travers d'un chemin) ; elle ne mord ni une maison, ni un rempart, ni l'eau (elle s'arrête à la rive) ;
+//   - l'entrée voulue par le motif (gate) garde ses deux poteaux et son battant ouvert.
+// Sortie : run.q = [x, y, f, …] poteaux (f : 1 lisse vers le poteau suivant, 2 poteau de barrière), run.leaf = [hx, hy, ax, ay] battant
+// (charnière, autre poteau). Les cases sous les lisses sont pleines (town_solid.js), lues par fenceAt (grimpe : climb_site.js).
+// Rendu : gfx_fence.js (bois : poteaux et lisses posés sur le relief ; pierre : pans de muret ruin_wall_01 ajustés à chaque travée).
+import { TC, cellAt } from './settle_grid.js';
+import { probe } from './settle_land.js';
+
+export const FENCE = Object.freeze({ STEP: { wood: 1.05, stone: 1.75 }, LEN: { fence_wood: 2.07, ruin_wall_01: 2.13 }, GAP: 2.4 }); // pas entre poteaux (cases) ; longueur des modèles (m) ; ouverture max d'une barrière
+const KEY = (x, y) => (x + 4096) * 8192 + (y + 4096), CELLS = new Map();
+const path = (c) => c >= TC.ROAD; // route, rue, place, porte de rempart : on passe
+const bad = (c) => c === TC.LOT || c === TC.WALL || path(c);
+
+// Tracé d'une clôture : pts = [[x, y], …] (cases, fractions permises) ; k 'wood' | 'stone' ; gate : entrée entre le dernier et le
+// premier poteau (battant ouvert) ; loop : tracé fermé.
+export function fenceRun(t, pts, k = 'wood', gate = 0, loop = 0) {
+  const run = { k, p: pts.flatMap((q) => [q[0], q[1]]), gate: gate ? 1 : 0, loop: loop ? 1 : 0, q: null, leaf: null };
+  (t.fences || (t.fences = [])).push(run); return run;
+}
+// Ancienne pièce posée (centre, rot de rendu, échelle) -> tracé droit de même emprise (le modèle s'étend le long de son x local).
+fenceRun.piece = (t, x, y, rot, sx, k = 'wood') => {
+  const L = (k === 'stone' ? FENCE.LEN.ruin_wall_01 : FENCE.LEN.fence_wood) * sx / 4, ux = Math.cos(rot) * L, uy = -Math.sin(rot) * L;
+  return fenceRun(t, [[x - ux, y - uy], [x + ux, y + uy]], k);
+};
+// Rectangle (demi-côtés W en travers, D le long de l'axe (dx, dy)) ; gate : entrée de 2 cases au milieu du côté -D (vers le bourg).
+fenceRun.rect = (t, s, W, D, gate, k = 'wood') => {
+  const P = (v, u) => [s.x + s.dx * v - s.dy * u, s.y + s.dy * v + s.dx * u];
+  return gate ? fenceRun(t, [P(-D, 1), P(-D, W), P(D, W), P(D, -W), P(-D, -W), P(-D, -1)], k, 1) : fenceRun(t, [P(-D, W), P(D, W), P(D, -W), P(-D, -W)], k, 0, 1);
+};
+
+function posts(run) { // poteaux à pas égal sur chaque côté, coins compris
+  const p = run.p, n = p.length >> 1, out = [], step = FENCE.STEP[run.k] || 1, m = run.loop ? n : n - 1;
+  for (let i = 0; i < m; i++) {
+    const x0 = p[i * 2], y0 = p[i * 2 + 1], j = (i + 1) % n, x1 = p[j * 2], y1 = p[j * 2 + 1], k = Math.max(1, Math.round(Math.hypot(x1 - x0, y1 - y0) / step));
+    for (let s = 0; s < k; s++) out.push(x0 + (x1 - x0) * s / k, y0 + (y1 - y0) * s / k);
+  }
+  if (!run.loop) out.push(p[(n - 1) * 2], p[(n - 1) * 2 + 1]);
+  return out;
+}
+
+// Ce qui coupe le pan de a à b : 0 rien, 1 un chemin (barrière), 2 maison, rempart ou eau (la clôture s'arrête).
+function cut(ax, ay, bx, by, wet) {
+  const l = Math.hypot(bx - ax, by - ay), n = Math.max(2, Math.ceil(l / 0.2)); let r = 0;
+  for (let i = 0; i <= n; i++) {
+    const x = Math.round(ax + (bx - ax) * i / n), y = Math.round(ay + (by - ay) * i / n), c = cellAt(x, y);
+    if (path(c)) r = 1; else if (bad(c) || wet(x, y)) return 2;
+  }
+  return r;
+}
+
+// Ajuste chaque tracé au pays, une fois routes, sentiers et motifs posés (settlement.js). townWet(x, y) : eau posée par les motifs
+// (settle_feat.townWet) ; l'eau naturelle est lue ici (settle_land.probe : lac, mer, rivière, mares du marais et de la tourbière).
+export function fitFences(places, townWet) {
+  const wet = (x, y) => townWet(x, y) === 1 || probe(x, y).wet > 0;
+  CELLS.clear();
+  for (const t of places) for (const run of t.fences || []) {
+    const P = posts(run), n = P.length >> 1, st = new Uint8Array(n), f = new Uint8Array(n), m = run.loop ? n : n - 1, ok = (i) => !st[i];
+    for (let i = 0; i < n; i++) { const x = Math.round(P[i * 2]), y = Math.round(P[i * 2 + 1]), c = cellAt(x, y); st[i] = path(c) ? 1 : bad(c) || wet(x, y) ? 2 : 0; } // 1 : poteau sur un chemin
+    for (let i = 0; i < m; i++) {
+      const j = (i + 1) % n, c = ok(i) && ok(j) ? cut(P[i * 2], P[i * 2 + 1], P[j * 2], P[j * 2 + 1], wet) : st[i] === 1 || st[j] === 1 ? 1 : 2;
+      if (!c) f[i] |= 1; else if (c === 1) { f[i] |= 2; f[j] |= 2; } // un chemin passe : la clôture s'arrête sur deux poteaux de barrière
+    }
+    if (run.gate && ok(0) && ok(n - 1) && Math.hypot(P[0] - P[n * 2 - 2], P[1] - P[n * 2 - 1]) <= FENCE.GAP) { f[0] |= 2; f[n - 1] |= 2; run.leaf = [P[0], P[1], P[n * 2 - 2], P[n * 2 - 1]]; }
+    const q = [];
+    for (let i = 0; i < n; i++) { const prev = run.loop ? f[(i + n - 1) % n] & 1 : i && f[i - 1] & 1; if (ok(i) && (f[i] & 3 || prev)) q.push(P[i * 2], P[i * 2 + 1], f[i] & 3); }
+    for (let i = 0; i < q.length; i += 3) if (q[i + 2] & 1) { const j = i + 3 < q.length ? i + 3 : 0; mark(q[i], q[i + 1], q[j], q[j + 1], run); } // cases sous les lisses
+    run.q = q;
+  }
+}
+
+function mark(ax, ay, bx, by, run) {
+  const n = Math.max(2, Math.ceil(Math.hypot(bx - ax, by - ay) / 0.2));
+  for (let i = 0; i <= n; i++) { const x = Math.round(ax + (bx - ax) * i / n), y = Math.round(ay + (by - ay) * i / n); if (!path(cellAt(x, y))) CELLS.set(KEY(x, y), run); }
+}
+
+// Tracé ajusté qui passe sur la case (x, y), ou null.
+export function fenceAt(x, y) { return CELLS.get(KEY(x, y)) || null; }
+fenceAt.cells = () => [...CELLS.keys()].map((k) => [Math.floor(k / 8192) - 4096, (k % 8192) - 4096]); // pour town_solid.js et les outils

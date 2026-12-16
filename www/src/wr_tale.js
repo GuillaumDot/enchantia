@@ -26,7 +26,7 @@ const CRISIS = { drought: 'la sécheresse grille les champs', flood: 'la crue no
 export const BEAST_FR = [['loup', 'loups', 'Une meute'], ['sanglier', 'sangliers', 'Une compagnie'], ['ours', 'ours', 'Un'], ['cerf', 'cerfs', 'Une harde']];
 const DIRS = ['à l\'est', 'au sud-est', 'au sud', 'au sud-ouest', 'à l\'ouest', 'au nord-ouest', 'au nord', 'au nord-est'];
 const ROMAN = ['', 'I', 'II', 'III', 'IV', 'V', 'VI', 'VII', 'VIII', 'IX', 'X'];
-export const MAP_IDS = Object.freeze([...SETTLEMENTS.map((t) => t.id), ...SITES.map((t) => t.id)]); // bit b d'une carte = lieu MAP_IDS[b]
+export const MAP_IDS = Object.freeze([...SETTLEMENTS.map((t) => t.id), ...SITES.filter((t) => t.kind !== 'hut').map((t) => t.id)].slice(0, 32)); // bit b d'une carte = lieu MAP_IDS[b] ; masque de 32 bits : bourgs, lieux, points remarquables (les cabanes des bois ne sont sur aucune carte : on les trouve à leur fumée)
 export const place = (id) => (id == null || id < 0 ? 'la campagne' : placeName(id));
 export const deP = (id) => (id == null || id < 0 ? 'de la campagne' : placeName.of(id));
 export const aP = (id) => { const n = place(id); return n.startsWith('Les ') ? 'aux ' + n.slice(4) : n.startsWith('Le ') ? 'au ' + n.slice(3) : 'à ' + n; };

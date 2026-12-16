@@ -16,6 +16,7 @@ import { climbStick, climbBump, stepClimbUi } from './ui_climb.js';
 import { steedOf } from './steed.js';
 import { stepWalkFx } from './walk_fx.js';
 import { stepClear } from './body_clear.js';
+import { markView } from './mark_view.js';
 
 const N = {}, DEAD = 0.18, RUN = 0.86, R_PX = 52; // zone morte, seuil de course, rayon du stick (px)
 const STEP_S = [1.0, 1.6, 2.4], RUN_S = 0.5, CELL = 2; // s par case (2 m) : debout 2 m/s (cycle walk 1,0 s), accroupi, couché ; course 4 m/s
@@ -167,6 +168,7 @@ export function stepMoveInput(app, dt) {
   J.fail = 0; dragAfterStep(s, s.playerIdx, p.gridX, p.gridY); swapAfterStep(s, s.playerIdx, p.gridX, p.gridY); // une recrue sous les pas du héros prend sa place
   J.dir = d;
   revealFog(s, r.x, r.y, post ? 6 : 8); // bruits de pas : calés sur le cycle de marche (ANIM_HOOKS.footstep)
+  const mk = markView(s, r.x, r.y); if (mk && app.hud && app.hud.toast) { const t = app.hud.toast; t.textContent = mk.text; t.classList.add('on'); clearTimeout(J.tt); J.tt = setTimeout(() => t.classList.remove('on'), 4200); } // point remarquable : la carte se dévoile (Zelda : les tours)
   if (J.sprint && (++J.steps & 3) === 0) setNpc(s, s.playerIdx, { fatigue: Math.min(255, p.fatigue + 1) }); // la course use (Kenshi)
 }
 

@@ -68,10 +68,11 @@ export function useBeast(s, idx, it, opt) {
 
 // Par pas de simulation : les compagnons (ext.follow) appliquent leur ordre d'escouade (squad.js : suivre, tenir, aller à…).
 export function stepCompanions(s) {
+  const nap = s.wt && s.wt.wait && s.wt.wait.slept; // dormeurs du camp (npc_camp.js) : le vrai sommeil, jusqu'au départ ou à l'alerte
   for (const k in s.ext) {
     const e = s.ext[k]; if (!e || !e.follow) continue;
     const f = getNpc(s, +k, N).bitFlags;
-    if (!(f & FL.ALIVE)) e.follow = 0; else if (f & (FL.ASLEEP | FL.FLEE) && !s.combat) setNpc(s, +k, { bitFlags: f & ~(FL.ASLEEP | FL.FLEE) }); // un compagnon ne dort pas debout
+    if (!(f & FL.ALIVE)) e.follow = 0; else if (f & (FL.ASLEEP | FL.FLEE) && !s.combat && !(nap && nap[k] && !(f & FL.FLEE))) setNpc(s, +k, { bitFlags: f & ~(FL.ASLEEP | FL.FLEE) }); // un compagnon ne dort pas debout
   }
   return stepSquad(s);
 }

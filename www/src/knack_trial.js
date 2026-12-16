@@ -79,7 +79,7 @@ export function showMe(s, m) {
   const me = getNpc(s, p, P), n = getNpc(s, m, N), e = s.ext[m] || (s.ext[m] = { perks: [], traits: [], inv: {}, gear: { weapon: 'fists', armor: null }, spells: {}, points: 0 });
   if (o.fee) { setNpc(s, p, { copper: me.copper - o.fee }); setNpc(s, m, { copper: n.copper + o.fee }); }
   e.kl = s.day;
-  const h = s.ext[p], k = h.kn || (h.kn = {}); if (k[o.f] === undefined) k[o.f] = KN.need[o.hr];
+  const h = s.ext[p], k = (typeof h.kn === 'object' && h.kn) || (h.kn = {}); if (k[o.f] === undefined) k[o.f] = KN.need[o.hr];
   k[o.f] = Math.max(k[o.f], Math.min(KN.need[o.mr], k[o.f] + SHOW.pts * Math.max(1, o.mr - o.hr)));
   (h.kml || (h.kml = {}))[o.f] = m; (h.knd || (h.knd = {}))[o.f] = s.day;
   s.events.push({ t: 'knack_lesson', idx: p, by: m, f: o.f, tick: s.tick });
