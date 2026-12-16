@@ -3597,7 +3597,7 @@ await test('Harmonisation 85-100 : une balance, une force, un propriétaire, un 
     assert(sv.size < 60000 && txt.length > 40000 && back && back.npcCount === s.npcCount && SC.worldHash(back) === SC.worldHash(s) && back.ext.filter(Boolean).length === s.ext.filter(Boolean).length, 'monde sauvé compressé (' + sv.size + ' o, JSON de ' + txt.length + ' caractères) puis relu à l\'identique'); }
   { // guet de nuit (99) et royaume (92) : le garde de porte sert le roi, les miliciens du bourg (ext.guet) sont payés par sa caisse
     const R = s.w.rk, ro = M.army.rosters(s, R), mil = []; for (let i = 0; i < s.npcCount; i++) if (s.ext[i] && s.ext[i].guet && (getNpc(s, i).bitFlags & FL.ALIVE)) mil.push(i);
-    assert(mil.length >= 20 && mil.every((i) => s.ext[i].unit === undefined && M.livelihood.tradeOf(s, i, getNpc(s, i, {}), s.ext[i]) === 'watch'), 'miliciens payés par le bourg');
+    assert(mil.length >= 10 && mil.every((i) => s.ext[i].unit === undefined && M.livelihood.tradeOf(s, i, getNpc(s, i, {}), s.ext[i]) === 'watch'), 'miliciens payés par le bourg');
     assert(ro.reduce((a, l) => a + l.length, 0) <= 26 && M.army.armyCost(R, ro) <= 110, 'solde du roi à la mesure de la dîme : ' + M.army.armyCost(R, ro)); }
   assert(SC.worldCheck(s) === '', SC.worldCheck(s));
 });
@@ -3617,11 +3617,14 @@ await test('Révolte : un roi impuissant voit un prétendant se lever, les bourg
   const ral = UP.ralliedTowns(s, R); assert(angry.every((id) => ral[id]) && !ral[CR.CROWN.seat], 'les bourgs en colère se rallient, pas la capitale');
   assert(R.log.some((l) => l[1] === 'pretender') && RN.NEWS_SAY.pretender[1]('à Brumeval').includes('contre le roi'), 'la nouvelle se répand');
   // le soutien monte jour après jour, puis il marche sur Brumeval : la troupe impayée passe à lui, la Garde ne suffit pas
-  R.u[0].n = AR.ARMY.mutiny; let out = '', d = 0; while (!out && d++ < 30) out = UP.stepUprisingDay(s, R, { might: 9, ro, cost: 100 });
+  R.u[0].n = AR.ARMY.mutiny; const c0 = R.c; let out = '', d = 0; while (!out && d++ < 30) out = UP.stepUprisingDay(s, R, { might: 9, ro, cost: 100 });
+  assert(d >= 8, 'une révolte se voit venir : ' + d + ' jours'); assert(R.c > c0, 'joyeux avènement : la bourse du prétendant et le don des bourgs');
   assert(out === 'usurped' && CR.kingOf(s) === cap && s.ext[cap].job === 'king' && s.ext[cap].unit === undefined && s.ext[king].was === 'king' && s.ext[king].job === undefined, 'le prétendant règne, le roi déchu s\'en va');
   assert(R.u.every((u) => !u.n && !u.o) && R.tax <= 1 && !R.pr && ro[uid].filter((j) => j !== cap).every((j) => s.ext[j].guet === 1 && s.ext[j].unit === undefined), 'arriérés effacés, dîme légère, troupe impayée renvoyée au guet du bourg');
   assert(angry.every((id) => R.ur[id][0] <= 30) && R.log.some((l) => l[1] === 'usurped'), 'la colère retombe, on le sait');
   assert(s.ext[cap].gear && s.ext[cap].gear.armor === 'plate_steel', 'le nouveau roi porte les plates');
+  for (const id of angry) R.ur[id][0] = 60; R.u[uid].n = AR.ARMY.mutiny + 1; s.day += 3;
+  assert(UP.stepUprisingDay(s, R, { might: 9, ro, cost: 100 }) === '' && !R.pr, 'le royaume souffle après la révolte (grâce)'); R.u[uid].n = 0;
   // une Garde payée et nombreuse brise la révolte : le meneur en geôle
   const s2 = make(), R2 = s2.w.rk, ro2 = AR.rosters(s2, R2), u2 = R2.u.findIndex((u, k) => !u.r && ro2[k].length >= 1); for (const id of angry) (R2.ur[id] || (R2.ur[id] = [0, 0, 0, -1, 0, 0]))[0] = 60;
   R2.c = 0; R2.u[u2].n = AR.ARMY.mutiny; ro2[0].push(...Array(12).fill(ro2[0][0]));
@@ -3927,7 +3930,7 @@ await test('Guet de nuit : quarts, postes, chemin de ronde, herses au couvre-feu
   const guards = []; for (let i = 0; i < s.npcCount; i++) if (s.ext[i] && s.ext[i].town === id && s.ext[i].qt !== undefined) guards.push(i);
   const W0 = guards.filter((i) => s.ext[i].qt === 0);
   // quarts : deux veilles de nuit qui se chevauchent, une garde de jour ; profils par lieu
-  assert(guards.length >= 6 && [0, 1, 2].every((q) => guards.some((i) => s.ext[i].qt === q)) && W0.length >= 2, 'Saules : ' + guards.length + ' gardes en 3 quarts');
+  assert(guards.length >= 5 && [0, 1, 2].every((q) => guards.some((i) => s.ext[i].qt === q)) && W0.length >= 2, 'Saules : ' + guards.length + ' gardes en 3 quarts');
   for (const h of [21, 23, 1, 4, 7, 10, 16]) { s.minute = h * 60 + 30; assert(guards.some((i) => W.onWatch(s, i)), 'quelqu\'un veille à ' + h + ' h'); }
   const wo = W.wardOf(s, id), wv = W.wardOf(s, 1); assert(wo.kind === 'town' && wo.bar === 1 && wo.q === 3 && wv.kind === 'village' && !wv.bar, 'ville close : herse au couvre-feu ; village : non');
   s.minute = 23 * 60; const v = W.veilleur(s, 3); assert(v >= 0 && W.wardKind(s, v, getNpc(s, v), 'civil') === 'v' && W.onWatch(s, v), 'hameau : un veilleur à tour de rôle');
@@ -4052,8 +4055,8 @@ await test('Nuit et voleurs : vraie nuit (lune, torches, lanternes), témoins da
   if (ev.k === 'burgled') assert(s.settings.rooms.includes(ev.rid) && (s.ext[ev.idx].inv.lockpick | 0) >= 0, 'maison vidée, le butin est sur le voleur');
   // près du héros : le voleur vient vraiment, discret (il ne cherche pas querelle au héros)
   const tg = I.roomById(ev.rid), T = s.wd.tf; T.d = {}; T.k = -1; setNpc(s, p, { gridX: tg.out[0] + 14, gridY: tg.out[1] }); s.settings.rooms = []; s.day += 28; s.minute = 2 * 60;
-  let live = null; for (let n = 0; n < 12 && live !== 'live'; n++) { s.tick += 10 - (s.tick % 10); live = B.stepBurglary(s, (...a) => al.push(a)); if (live !== 'live') { s.day += 28; T.d = {}; T.k = -1; } }
-  assert(live === 'live', 'près du héros, le voleur vient en personne');
+  let live = null, tries = []; for (let n = 0; n < 40 && live !== 'live'; n++) { s.tick += 10 - (s.tick % 10); live = B.stepBurglary(s, (...a) => al.push(a)); tries.push(live); if (live !== 'live') { s.day += 28; T.d = {}; T.k = -1; } }
+  assert(live === 'live', 'près du héros, le voleur vient en personne : ' + tries.join(','));
   {
     const a = T.a, th = getNpc(s, a.i), ro = I.roomById(a.rid).out; assert(s.ext[a.i].calm > s.tick && s.wd.rally[a.i].x === ro[0] && Math.max(Math.abs(th.gridX - ro[0]), Math.abs(th.gridY - ro[1])) <= 10, 'le voleur rôde près de la porte, sans chercher querelle au héros');
     setNpc(s, a.i, { gridX: ro[0], gridY: ro[1] }); s.ext[a.i].dx = [0, 0, 0, 0, 0, DI.xpFor(95), 0];

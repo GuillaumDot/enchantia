@@ -3,17 +3,20 @@
 // le plus riche marchand du bourg le plus en colère). Les bourgs en colère se rallient à lui et refusent la dîme ; quand sa cause
 // l'emporte sur la Garde royale, il marche sur Brumeval et prend le trône. Le roi déchu part, le nouveau roi efface les arriérés,
 // renvoie au guet de leur bourg les soldats qu'il ne peut solder et allège la dîme. Si le roi se reprend, le prétendant renonce ;
-// si la Garde tient, la révolte est brisée et son meneur en geôle. État : R.pr = [index, entityId, soutien 0..100, jour de la levée].
+// si la Garde tient, la révolte est brisée et son meneur en geôle. Après quoi le royaume souffle (grâce) avant une autre levée.
+// État : R.pr = [index, entityId, soutien 0..100, jour de la levée], R.pz = jour où la dernière révolte a pris fin.
 import { getNpc, setNpc } from './state.js';
 import { SETTLEMENTS } from './settlement.js';
 import { CROWN, alive, chronicle, manor, kingOf } from './crown.js';
 import { ARMY } from './army.js';
 import { tradeOf } from './livelihood.js';
 import { outfitNpc } from './outfit.js';
+import { townOf } from './economy.js';
 
 // angry : colère qui rallie un bourg ; rise : bourgs en colère pour qu'on se lève ; march : soutien qui fait marcher sur la capitale ;
-// give : jours sans cause avant de renoncer ; jail : jours de geôle du meneur vaincu.
-export const RISING = Object.freeze({ angry: 35, rise: 2, march: 100, give: 4, jail: 6 });
+// pace : soutien gagné au plus par jour (une révolte se voit venir) ; give : jours sans cause avant de renoncer ; jail : jours de geôle
+// du meneur vaincu ; grace : jours de répit après une révolte ; gift : part des caisses ralliées offerte au nouveau roi (joyeux avènement).
+export const RISING = Object.freeze({ angry: 35, rise: 2, march: 100, pace: 8, give: 4, jail: 6, grace: 20, gift: 0.15 });
 const N = {}, TOWNS = SETTLEMENTS.filter((t) => t.r > 0);
 const angryTowns = (R) => TOWNS.filter((T) => T.id !== CROWN.seat && R.ur[T.id] && R.ur[T.id][0] >= RISING.angry).map((T) => T.id);
 const unpaidUnits = (R) => R.u.filter((u) => !u.r && u.n >= ARMY.mutiny);
@@ -42,6 +45,7 @@ export function stepUprisingDay(s, R, ctx) {
   if (R.pr && !sameBeing(s, R.pr)) { chronicle(s, R, 'pretender_end', CROWN.seat); R.pr = null; return 'pretender_end'; } // le prétendant est mort
   if (k < 0) { R.pr = null; return ''; } // trône vide : la succession (crown.js) passe d'abord
   if (!R.pr) {
+    if (R.pz && s.day - R.pz < RISING.grace) return ''; // le royaume souffle après une révolte
     const broke = R.c < ctx.cost, weak = (broke ? 1 : 0) + (mut.length ? 1 : 0) + (angry.length >= RISING.rise + 1 ? 1 : 0);
     if (weak < 2 || angry.length < RISING.rise) return '';
     const i = pickPretender(s, R); if (i < 0) return '';
@@ -50,7 +54,8 @@ export function stepUprisingDay(s, R, ctx) {
     return 'pretender';
   }
   const P = R.pr, royal = ctx.ro[0] ? ctx.ro[0].length : 0, guardPaid = !(R.u[0] && R.u[0].n);
-  P[2] = Math.max(0, Math.min(RISING.march, P[2] + angry.length * 6 + mut.length * 4 + Math.max(0, 14 - ctx.might) - (guardPaid && royal >= 2 ? 6 : 0) - (!mut.length && angry.length < RISING.rise ? 15 : 0)));
+  const gain = !mut.length && angry.length < RISING.rise ? -15 : angry.length * 2 + mut.length * 3 + Math.max(0, 14 - ctx.might) - (guardPaid && royal >= 2 ? 6 : 0);
+  P[2] = Math.max(0, Math.min(RISING.march, P[2] + Math.min(RISING.pace, gain)));
   if (!P[2] && s.day - P[3] >= RISING.give) return giveUp(s, R, P);
   if (P[2] < RISING.march) return '';
   let rebels = angry.length * 2; for (const u of mut) rebels += ctx.ro[R.u.indexOf(u)].length; // la troupe impayée passe au prétendant
@@ -58,11 +63,11 @@ export function stepUprisingDay(s, R, ctx) {
   return rebels > loyal ? usurp(s, R, P, ctx, mut) : crushed(s, R, P);
 }
 
-function giveUp(s, R, P) { const e = s.ext[P[0]]; if (e && e.plot === 'pr') delete e.plot; chronicle(s, R, 'pretender_end', e && e.town !== undefined ? e.town : CROWN.seat); R.pr = null; return 'pretender_end'; }
+function giveUp(s, R, P) { const e = s.ext[P[0]]; if (e && e.plot === 'pr') delete e.plot; chronicle(s, R, 'pretender_end', e && e.town !== undefined ? e.town : CROWN.seat); R.pr = null; R.pz = s.day; return 'pretender_end'; }
 function crushed(s, R, P) {
   const e = s.ext[P[0]], at = e.town ?? CROWN.seat; delete e.plot; e.jl = s.day + RISING.jail;
   const n = getNpc(s, P[0], N); setNpc(s, P[0], { moral: Math.max(0, n.moral - 60) }); if (R.ur[at]) { R.ur[at][0] = Math.min(100, R.ur[at][0] + 10); R.ur[at][5] = 12; }
-  chronicle(s, R, 'rising_crushed', at); R.pr = null; return 'rising_crushed';
+  chronicle(s, R, 'rising_crushed', at); R.pr = null; R.pz = s.day; return 'rising_crushed';
 }
 // Le prétendant entre au manoir : le roi déchu s'en va vivre en simple sujet, les dettes du règne passé sont effacées, la troupe
 // qu'on ne peut payer rentre au guet de son bourg (ext.guet, payée par la caisse), la dîme s'allège, la colère retombe.
@@ -72,7 +77,9 @@ function usurp(s, R, P, ctx, mut) {
   R.u.forEach((u) => { if (u.c === i) u.c = -1; });
   delete e.unit; delete e.rank; delete e.plot; delete e.guet; e.job = 'king'; e.cls = 1; e.town = T.id; e.house = [Math.round(l.x), Math.round(l.y)]; e.work = l.door; e.home = l.door; e.wf = plaza; e.hearth = plaza;
   if (s.rt) s.rt[i] = null; outfitNpc(s, i);
-  R.k = i; R.ke = P[1]; R.pr = null; chronicle(s, R, 'usurped', CROWN.seat);
+  const ral = ralliedTowns(s, R), pn = getNpc(s, i, N), half = pn.copper >> 1; setNpc(s, i, { copper: pn.copper - half }); R.c += half; // sa bourse et le don des bourgs ralliés
+  for (const id in ral) { const t = townOf(s, +id); if (t) { const g = Math.max(0, Math.floor((t.c - CROWN.floor * t.pop) * RISING.gift)); t.c -= g; R.c += g; } }
+  R.k = i; R.ke = P[1]; R.pr = null; R.pz = s.day; chronicle(s, R, 'usurped', CROWN.seat);
   for (const u of mut) { const uid = R.u.indexOf(u); for (const j of ctx.ro[uid] || []) if (j !== u.c && j !== i && s.ext[j]) { delete s.ext[j].unit; delete s.ext[j].rank; s.ext[j].guet = 1; } }
   for (const u of R.u) { u.o = 0; u.n = 0; }
   R.tax = Math.min(R.tax, 1); R.cn = s.day;
