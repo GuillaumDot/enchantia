@@ -1,11 +1,13 @@
 // www/src/gfx_heft.js — Les objets déplacés à l'écran. Un objet poussé, tiré ou rangé (movables.js : événement obj_move) glisse d'une
 // case à l'autre au lieu de sauter, soulève un peu de poussière, et reste où on l'a mis : à chaque retour d'un bourg dans la scène
 // (streaming de gfx_town) ou à la reprise d'une partie, il est reposé à sa case. Celui qui pousse se penche (u.strain, loco.js), le
-// héros dès qu'il s'arc-boute, l'habitant quand il range. Les bulles et le bandeau viennent des phrases d'interact_heft.js.
+// héros dès qu'il s'arc-boute, l'habitant quand il range. Les bulles et le bandeau viennent des phrases d'interact_heft.js. Ce qu'on
+// porte à bras : gfx_tote.js.
 // gfx_town garde pour chaque objet son rang (rec.mv : pièce seule ou instances d'un lot) : aucun maillage en plus, aucun draw call.
 import * as THREE from '../vendor/three.module.min.js';
 import { getNpc, hash2D } from './state.js';
 import { displaced, objById } from './movables.js';
+import { stepToteGfx, feedToteFx } from './gfx_tote.js'; // porté à bras : l'objet dans les bras, les mains dessus
 import { forceWord } from './heft.js';
 import { heightAt } from './relief.js';
 import { stuckText, reactText } from './interact_heft.js';
@@ -52,6 +54,8 @@ function sync(ctx, s) { // deux fois par seconde : ce qui est hors place l'est a
   }
 }
 
+const H = { handle, place, spot, st }; // aides prêtées à gfx_tote.js (porter à bras)
+
 // Par image (render3d.renderFrame.world). p : le héros.
 export function stepHeftGfx(ctx, s, p, dt) {
   const S = st(ctx);
@@ -72,6 +76,7 @@ export function stepHeftGfx(ctx, s, p, dt) {
     const q = S.lean[i]; q.t -= dt; q.m.userData.strain = q.t > 0 ? 0.24 * Math.min(1, q.t / 0.3) : 0;
     if (q.t <= 0) S.lean.splice(i, 1);
   }
+  stepToteGfx(ctx, s, p, dt, H); // ce qu'on porte à bras suit son porteur (gfx_tote.js)
   return S.tw.length;
 }
 
@@ -89,5 +94,5 @@ export function feedHeftFx(app, ev) {
       if (m && m.visible && ctx.barks) { showBark(ctx.barks, m, reactText(e.kind, e.k, hash2D(e.idx, e.tick, s.seed | 0)), e.kind === 'mine' || e.kind === 'mess'); m.userData.talkT = 2.4; }
     } else if (e.t === 'force_up' && e.idx === s.playerIdx) { k++; lifeToast(app, `Tes bras forcissent : force ${e.f} (${forceWord(e.f).toLowerCase()}).`); }
   }
-  return k;
+  return k + feedToteFx(app, ev, H); // soulevé, posé, lâché (gfx_tote.js)
 }
