@@ -116,7 +116,10 @@ body .ia-tag.np.foe, .bark .bk-n.foe, .bd-card.foe .bd-name { color: #f2876a; } 
   background: radial-gradient(closest-side, rgba(14,10,7,.68), rgba(14,10,7,.44) 58%, rgba(14,10,7,0)); }
 .bark.hot .bk-t { color: #ffd9c8; background: radial-gradient(closest-side, rgba(64,14,8,.66), rgba(44,10,6,.42) 58%, rgba(44,10,6,0)); }
 .bark .bk-n { display: block; margin-top: -3px; font: 15px/1.1 var(--fell); color: #f1dfb6; text-shadow: 0 1px 2px #000, 0 0 8px #000; } .bark .bk-n:empty { display: none; }
-.dlg-face { display: inline-block; width: 44px; height: 44px; margin: -8px 8px -4px -2px; vertical-align: middle; border-radius: 50%; background: #2a1f15 center / cover; border: 2px solid var(--gold, #c9a45c); box-shadow: 0 2px 8px #000; }
+.dlg-face { display: inline-block; width: 30px; height: 30px; flex: none; border-radius: 50%; background: #2a1f15 center / cover; border: 1.5px solid var(--gold, #c9a45c); box-shadow: 0 1px 6px #000; }
+/* Pendant un dialogue : l'interface s'efface, la scène et la parole restent. Rien n'est caché : un toucher la rend nette. */
+body.talking #hud > :not(.hud-toast) { opacity: .15; transition: opacity .35s; } body.talking #hud > :active { opacity: 1; }
+body.talking .joy-ctx { opacity: 0; }
 .hud-portrait.live .pp-face { background-size: cover; }
 .bd-list { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 330px), 1fr)); gap: 10px; align-content: start; }
 .bd-card { display: grid; grid-template-columns: 64px 1fr; gap: 10px; padding: 9px 11px; border: 1px solid rgba(201,164,92,.28); border-radius: 6px; background: var(--tx-cuir, none) 0 0 / 128px, linear-gradient(#211810, #150f0a); background-blend-mode: soft-light, normal; }
