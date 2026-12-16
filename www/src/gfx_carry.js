@@ -14,18 +14,26 @@ import { getAssetSync } from './asset_manifest.js';
 import { place, bakeKit, kitMesh, armParts, METAL } from './gfx_carry_kit.js';
 import { gearParts } from './gfx_carry_gear.js';
 import { stepCarryFx } from './carry_fx.js';
+import { ANIM_HOOKS } from './anim_blend.js';
 
 const PI = Math.PI, C = {}, SCAN = 0.35, FAR2 = 1600;
 const GLB = { sword: 'wpn_sword', greatsword: 'wpn_sword', axe: 'wpn_axe', spear: 'wpn_spear', bow: 'wpn_bow' };
 const ANIMW = { sword: 'sword', greatsword: 'sword', axe: 'axe', mace: 'mace', spear: 'spear', bow: 'bow', crossbow: 'bow', dagger: 'dagger', sling: 'fists' };
 export const GESTURE = Object.freeze({ hip: ['draw', 'sheathe'], small: ['draw_belt', 'sheathe_belt'], belt: ['draw_belt', 'sheathe_belt'], back: ['draw_back', 'sheathe_back'],
   shoulder: ['draw_back', 'sheathe_back'], bowback: ['draw_bow', 'sheathe_bow'], shield: ['draw_bow', 'sheathe_bow'] });
-const SWAP = [0.32, 0.45], BAGK = ['', 'satchel', 'pack', 'big', 'basket'], BAGD = [0, 0, 0.2, 0.34, 0.4], BAGW = [0, 0, 0.17, 0.24, 0.2], BAGY = [0, 0, -0.08, -0.02, -0.1];
+const SWAP = [0.75, 0.9], ARMED = [0.6, 0.3], BAGK = ['', 'satchel', 'pack', 'big', 'basket'], BAGD = [0, 0, 0.2, 0.34, 0.4], BAGW = [0, 0, 0.17, 0.24, 0.2], BAGY = [0, 0, -0.08, -0.02, -0.1];
 const SLOTS = [[-0.15, 0.05, -0.13], [0.15, 0.05, -0.13], [-0.21, 0.05, 0.02], [-0.1, 0.05, 0.15], [0.11, 0.05, 0.14]]; // passants de ceinture (repère des hanches)
 let ARMS = null, armsTried = false; // LINK gfx_arms.armMesh (fil Variété), chargé une fois s'il existe
 // dress_fx.redressMesh.carry = carryLook est posé par render3d.js (un look rhabillé repasse par ici).
 
 const metOf = (k) => { const w = WEAPON_MATRIX[k] || ARMOR_MATRIX[k], m = (w && w.mat) || String(k || '').split('_').pop(); return { met: METAL[m] || METAL.iron, wood: m === 'wood' }; };
+
+// L'arme change de place à l'instant où la main atteint le fourreau (événement « draw » / « sheathe » du clip) ; minuterie en secours.
+const prevEv = ANIM_HOOKS.clipEvent;
+ANIM_HOOKS.clipEvent = (name, e, m) => {
+  if (prevEv) prevEv(name, e, m);
+  const S = m && m.userData.carryS; if (S && S.t > 0 && (name === 'draw' || name === 'sheathe')) S.t = 1e-4;
+};
 
 // Avant le modèle riggé (render3d.prepEntity) : ce que gfx_carry dessine sort du look (sac, arme, bouclier, dague/masse en outil).
 export function carryLook(u) {
@@ -92,7 +100,7 @@ carryLook.pad = carryPad;
 
 function handMesh(spec) {
   const key = spec.w || spec.sh, link = ARMS ? (() => { try { return ARMS(key); } catch (e) { return null; } })() : null;
-  if (link) return link;
+  if (link) return link; // à taille réelle : l'orientation dans la main et le rendu de près sont l'affaire de la prise (gfx_grip, fil combat)
   const W = WEAPON_MATRIX[key], base = W ? W.base : 'shield', g = spec.sh ? 'wpn_shield' : GLB[base];
   const small = spec.sh && /^(buckler|bocle|targe)/.test(key);
   const a = g ? getAssetSync(g) : null;
@@ -144,7 +152,7 @@ export function stepCarryGfx(ctx, s, p, dt) {
     const S = u.carryS || (u.carryS = { objs: [], next: (id % 7) * 0.05, want: -1, shown: 0, t: 0, sig: '', lod: -1 });
     if (!u.look.carried || (S.objs.length && S.objs.some((o) => !o.parent))) { carryLook(u); S.sig = '-'; S.next = 0; } // rhabillé ou mains vidées par un autre module
     if (S.t > 0 && (S.t -= dt) <= 0) { S.shown = S.want; S.next = 0; }
-    if (C.t < S.next && S.lod === u.rig.cur) continue;
+    if (C.t < S.next && S.lod === u.rig.cur && id - 1 !== s.playerIdx) continue; // le héros est relu à chaque image : le geste part au toucher
     const dx = mesh.position.x - fx, dz = mesh.position.z - fz; if (dx * dx + dz * dz > FAR2 && S.sig) { S.next = C.t + 1; continue; }
     S.next = C.t + SCAN;
     const i = id - 1, c = carryOf(s, i, S.c || (S.c = {})), want = wieldOf(s, i);
@@ -153,6 +161,7 @@ export function stepCarryGfx(ctx, s, p, dt) {
       S.t = hero || gesture(mesh, c, want) ? SWAP[want ? 0 : 1] : 0.05;
     }
     if (carrySig(c, S.shown) + '|' + carryPad(u.look).k !== S.sig || S.lod !== u.rig.cur || stray(u.rig.lods[u.rig.cur], 0)) { mount(mesh, S, c, S.shown); n++; }
+    u.armed = S.shown && c.w && c.w !== 'bow' && c.w !== 'crossbow' ? ARMED[wieldWhy(s, i) === 'duty' ? 1 : 0] : 0; // lame tirée hors combat : en garde basse (anim_flow, fight_idle)
   }
   return n;
 }
