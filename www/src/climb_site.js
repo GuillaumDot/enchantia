@@ -18,7 +18,7 @@ const FL = MATH_CAPS.FLAGS, N = {}, B = {};
 export const CLIMB = Object.freeze({
   sheer: 7, low: 1.4, perch: 0.6, ledge: 2.2, cliffMax: 14, // m : pierre lisse infranchissable ; on enjambe ; fourche d'un arbre (part de sa hauteur) ; falaise
   base: 2, perEnd: 30, perLvl: 0.22, // souffle (mètres de paroi facile) : socle + endurance du corps / 30 + 0,22 par niveau de Grimpe
-  speed: 0.7, speedLvl: 0.005, down: 1.8, downCost: 0.4, // m/s en montée (+ par niveau) ; descente plus vive et moins chère
+  speed: 0.7, speedLvl: 0.005, down: 1.8, downCost: 0.4, hoist: 1.8, // m/s en montée (+ par niveau) ; descente plus vive et moins chère
   rest: 250, restTop: 500, hang: 0.3, // pas de simu pour refaire son souffle au sol / perché ; coût par seconde accroché sans appui
   rain: 1.35, ice: 1.5, tired: 96, xp: 4, fatigue: 2, effort: 4, // pluie, gel ; fatigue qui entame le souffle ; XP par mètre ; m par point de fatigue / d'effort
   fall: 4.2, safe: 1.2, pow: 1.35, jump: 1.5, leg: 3.5, arm: 5, // dégâts de chute = fall x (h - safe)^pow ; saut : on se suspend d'abord ; fractures

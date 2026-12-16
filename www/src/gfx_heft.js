@@ -14,14 +14,17 @@ import { playAction } from './anim3d.js';
 import { spawnParticles } from './vfx3d.js';
 import { showBark } from './npc_barks.js';
 import { lifeToast } from './life_fx.js';
+import { WILD } from './wild_mv.js';
+import { bumpReset, bumpAdd } from './bumps.js';
 
 const C = 2, Y0 = 0.1, SLIDE = 0.34, N = {}, _o = new THREE.Object3D(), _m = new THREE.Matrix4();
 const st = (ctx) => ctx.heft || (ctx.heft = { on: new Map(), tw: [], lean: [], t: 0 }); // on : objets affichés hors place ; tw : glissements ; lean : habitants arc-boutés
-const handle = (ctx, o) => { const rec = ctx.townObjs && ctx.townObjs.get(o.t); return (rec && !rec.dead && rec.mv.get(o.pi)) || null; };
+const handle = (ctx, o) => { const rec = o.id >= WILD.base ? ctx.wildObjs && ctx.wildObjs.get(Math.floor((o.id - WILD.base) / WILD.per)) : ctx.townObjs && ctx.townObjs.get(o.t); return (rec && !rec.dead && rec.mv.get(o.pi)) || null; }; // bourg (gfx_town) ou dehors (gfx_feat)
+const bump = (h, id, home) => { if (!h.ba) return; bumpReset(h.ba[0], 'g', id); if (home) bumpAdd(...h.ba); }; // la bosse (bumps.js) suit l'objet : rien sous les pieds à la place qu'il a quittée
 
 function place(h, wx, wy, wz, done) { // pose la pièce, ou chaque instance du lot, au point monde donné
   if (h.a) { h.a.position.set(wx, wy, wz); return; }
-  const p = h.p; _o.position.set(wx, wy, wz); _o.rotation.set(0, p.rot, 0); _o.scale.set(p.sx, h.key.startsWith('pillar') ? p.sx : 1, p.sz); _o.updateMatrix();
+  const p = h.p; _o.position.set(wx, wy, wz); _o.rotation.set(0, p.rot, 0); _o.scale.set(p.sx, p.sy ?? (h.key.startsWith('pillar') ? p.sx : 1), p.sz); _o.updateMatrix();
   for (const q of h.parts) { q.im.setMatrixAt(q.i, _m.multiplyMatrices(_o.matrix, q.w)); q.im.instanceMatrix.needsUpdate = true; if (done) q.im.computeBoundingSphere(); }
 }
 // Point monde d'un objet posé sur la case (x, y) : il garde le décalage qu'il avait dans sa case d'origine (rien n'est au cordeau).
@@ -32,6 +35,7 @@ function slide(ctx, s, e) {
   const S = st(ctx), a = spot(ctx, o, h, e.fx, e.fy), b = spot(ctx, o, h, e.x, e.y);
   S.tw = S.tw.filter((t) => t.h !== h); h.cx = e.x; h.cy = e.y;
   if (e.home) S.on.delete(o.id); else S.on.set(o.id, h);
+  bump(h, o.id, e.home);
   if (e.far) { place(h, b[0], b[1], b[2], true); return; }
   S.tw.push({ h, a, b, k: 0 });
   if (ctx.vfx) spawnParticles(ctx.vfx, 'dust', a[0], a[1] + 0.15, a[2], 4, 0.5, 0.5);
@@ -43,12 +47,12 @@ function sync(ctx, s) { // deux fois par seconde : ce qui est hors place l'est a
     const o = objById(s, r[0]), h = o && handle(ctx, o); live.add(r[0]);
     if (!h) { S.on.delete(r[0]); continue; }
     if (h.cx === r[1] && h.cy === r[2]) continue;
-    const b = spot(ctx, o, h, r[1], r[2]); place(h, b[0], b[1], b[2], true); h.cx = r[1]; h.cy = r[2]; S.on.set(r[0], h);
+    const b = spot(ctx, o, h, r[1], r[2]); place(h, b[0], b[1], b[2], true); h.cx = r[1]; h.cy = r[2]; S.on.set(r[0], h); bump(h, r[0], false);
   }
   for (const [id, h] of S.on) {
     if (live.has(id)) continue;
     const o = objById(s, id); S.on.delete(id);
-    if (o && handle(ctx, o) === h && !S.tw.some((t) => t.h === h)) { const b = spot(ctx, o, h, o.hx, o.hy); place(h, b[0], b[1], b[2], true); h.cx = h.cy = undefined; }
+    if (o && handle(ctx, o) === h && !S.tw.some((t) => t.h === h)) { const b = spot(ctx, o, h, o.hx, o.hy); place(h, b[0], b[1], b[2], true); h.cx = h.cy = undefined; bump(h, id, true); }
   }
 }
 

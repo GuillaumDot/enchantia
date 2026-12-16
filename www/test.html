@@ -476,6 +476,15 @@ Object.assign(EXPORTS, {
   gfx_carry: 'GESTURE carryLook stepCarryGfx',
   carry_fx: 'UN_LINES uneaseLine stepCarryFx' });
 // <<< équipement porté
+// >>> relief et obstacles : listes ajoutées à part, pour ne pas heurter les lignes partagées (tools/addmod.mjs)
+CORE.push('bumps', 'climb_path', 'wild_mv'); ALL.push('bumps', 'climb_path', 'foot_plant', 'walk_fx', 'wild_mv');
+Object.assign(EXPORTS, {
+  bumps: 'BUMP bumpReg bumpReset bumpAdd topOf bumpTop bumpAhead aroundCap clearSpot steerBy',
+  climb_path: 'VAULT detourLong vaultOver',
+  foot_plant: 'FOOT groundUnder',
+  walk_fx: 'WALK agileOf stepWalkFx',
+  wild_mv: 'WILD wildAt wildById wildOf' });
+// <<< relief et obstacles
 const assert = (c, m) => { if (!c) throw new Error(m || 'assertion'); };
 async function test(name, fn) { try { await fn(); results.push([true, name]); } catch (e) { results.push([false, name, e && (e.stack || e.message) || String(e)]); } }
 const src = (m) => (globalThis.__readSrc ? globalThis.__readSrc(m) : fetch(SRC + m + '.js').then((r) => r.text()));
@@ -5273,6 +5282,67 @@ await test('Équipement porté : sort préparé (cercle tracé d\'avance, libér
   assert(/stepCarrySim\(s, clk\)/.test(core) && !/wld|uns|rite\b/.test(sv.match(/KEEP[^\n]*/)?.[0] || ''), 'pas de sim branché, rien de transitoire sauvegardé');
 });
 // <<< tests équipement porté
+// >>> tests relief et obstacles
+await test('Relief et obstacles : rocher, tronc, souche — on enjambe, on y monte d\'un mouvement, on contourne ; buste penché en montée (bumps.js, loco.js)', async () => {
+  const L = await import(SRC + 'loco.js'), Bm = M.bumps, h = new Float32Array(4096), B = Bm.bumpReg(); h.bumps = B;
+  Bm.bumpAdd(B, 'f', 6, 0, 0, 0.7, 0.7, 0.3, 'dome'); Bm.bumpAdd(B, 'f', 14, 0, 0, 1.0, 1.0, 2.0, 'dome'); Bm.bumpAdd(B, 'g', 24, 0, 0, 1.2, 0.3, 0.4, 'log', 77);
+  assert(Math.abs(Bm.bumpTop(B, 6, 0) - 0.3) < 0.02 && Bm.bumpTop(B, 9, 0) === 0 && Bm.bumpTop(B, 14, 0) > 1.9 && Bm.bumpTop(B, 24, 0) > 0.35, 'hauteur de chaque bosse, rien entre elles');
+  const mk = (x, z, agile) => ({ position: { x, y: 0, z }, rotation: { x: 0, y: Math.PI / 2, z: 0, order: 'XYZ' }, userData: { vmax: 2, anim: 'walk', agile } });
+  const walk = (m, tx, hm, n, fn) => { for (let i = 0; i < n; i++) { L.stepLocomotion(m, tx, 0, 1 / 60, hm); fn(m.position); } };
+  let m = mk(2, 0), ym = 0, zm = 0; walk(m, 10, h, 400, (q) => { ym = Math.max(ym, q.y); zm = Math.max(zm, Math.abs(q.z)); });
+  assert(ym > 0.12 && ym < 0.35 && zm < 0.3 && Math.abs(m.position.x - 10) < 0.01, `petit rocher : le pied posé dessus, sans détour (y ${ym.toFixed(2)})`);
+  m = mk(10, 0); let dm = 99; ym = 0; walk(m, 18, h, 600, (q) => { dm = Math.min(dm, Math.hypot(q.x - 14, q.z)); ym = Math.max(ym, q.y); });
+  assert(dm > 1.0 && ym < 0.05 && Math.abs(m.position.x - 18) < 0.05, `grand rocher : contourné à ${dm.toFixed(2)} m de son cœur`);
+  m = mk(20, 0); ym = 0; zm = 0; walk(m, 28, h, 400, (q) => { ym = Math.max(ym, q.y); zm = Math.max(zm, Math.abs(q.z)); }); assert(ym > 0.15 && zm < 0.3, 'tronc couché : enjambé');
+  Bm.bumpReset(B, 'g', 77); assert(Bm.bumpTop(B, 24, 0) === 0, 'objet poussé ailleurs : sa bosse s\'en va avec lui');
+  const B2 = Bm.bumpReg(), h2 = new Float32Array(4096); h2.bumps = B2; Bm.bumpAdd(B2, 'f', 6, 0, 0, 1.2, 1.2, 1.2, 'dome');
+  m = mk(2, 0, true); ym = 0; walk(m, 6, h2, 600, (q) => { ym = Math.max(ym, q.y); });
+  assert(ym > 1.1 && m.userData.mv.bm > Bm.BUMP.step && Math.hypot(m.position.x - 6, m.position.z) < 0.01, 'rocher d\'1,2 m : le héros (ou qui sait grimper) s\'y hisse d\'un mouvement (mv.bm : walk_fx joue le geste)');
+  m = mk(2, 0, false); ym = 0; walk(m, 6, h2, 600, (q) => { ym = Math.max(ym, q.y); });
+  assert(ym < 0.05 && Math.hypot(m.position.x - 6, m.position.z) > 1.2, 'un passant ordinaire s\'arrête au pied, jamais debout dans la pierre');
+  const hs = new Float32Array(4096); for (let y = 0; y < 64; y++) for (let x = 0; x < 64; x++) hs[(y << 6) | x] = x * 0.5;
+  m = mk(4, 4); for (let i = 0; i < 60; i++) L.stepLocomotion(m, 12, 4, 1 / 60, hs); assert(m.userData.mv.sl > 0.05 && m.rotation.x > 0.05, 'en montée, le buste se penche');
+  const fp = await src('foot_plant'), ha = await src('human_anim');
+  assert(/feetPre/.test(ha) && /feetPost/.test(ha) && /groundUnder/.test(fp) && !/Math\.random/.test(fp), 'pieds posés sur le sol réel (foot_plant.js, crochets de human_anim)');
+});
+await test('Relief et obstacles : un rocher se gravit d\'une poussée, un passant franchit plutôt qu\'un long détour (climb_path.js)', async () => {
+  const Cs = await import(SRC + 'climb_site.js'), Ca = await import(SRC + 'climb_ai.js'), CP = M.climb_path, CU = await import(SRC + 'climb_use.js'), BF = await import(SRC + 'biome_feat.js');
+  const s = createWorldState(7); M.collide.installCollide(s, M.grid.getCell); Ca.installClimb(s);
+  let at = null; for (const f of BF.featsIn(7, -300, -300, 300, 300, [])) for (let y = f.y - f.r; f.k === BF.FEAT.CHAOS && !at && y <= f.y + f.r; y++) for (let x = f.x - f.r; !at && x <= f.x + f.r; x++) { const o = Cs.siteAt(s, x, y); if (o && o.k === 'rock' && o.top <= CP.VAULT.top && s.blocked(x, y) && !s.blocked(x - 1, y) && !s.blocked(x + 1, y)) at = { x, y }; }
+  assert(at, 'un rocher du chaos, libre devant et derrière');
+  const { x, y } = at, E = (e) => ({ perks: [], traits: [], inv: {}, gear: { weapon: 'fists', armor: null }, spells: {}, points: 0, ...e });
+  const p = spawn(s, { gridX: x - 6, gridY: y + 6, bitFlags: FL.PLAYER, level: 3, ageLife: 3, primaryDisc: 7 }); s.playerIdx = p; s.ext[p] = E({ dx: [0, 0, 0, 0, 0, 0, 0] });
+  const i = spawn(s, { gridX: x - 1, gridY: y, bitFlags: FL.ALIVE, level: 4, ageLife: 3, primaryDisc: 7, faction: 1 }); s.ext[i] = E({ dx: [0, 0, 0, 0, 0, 0, 0] });
+  const long = []; for (let k = 0; k < 12; k++) long.push(x - 1, y + k); long.push(x + 1, y);
+  assert(CP.detourLong([], x - 1, y, x + 1, y) && CP.detourLong(long, x - 1, y, x + 1, y) && !CP.detourLong([x, y - 1, x + 1, y - 1, x + 1, y], x - 1, y, x + 1, y), 'détour : sans chemin ou 12 cases pour 2, il passe par-dessus ; 3 cases, il contourne');
+  assert(typeof s.vault === 'function' && /s\.vault\(/.test(await src('npc_path')), 'npc_path.stepPath demande le raccourci (installClimb)');
+  assert(CP.vaultOver(s, i, null, 1, 0) && s.up.on[i], 'il se hisse sur le rocher');
+  let k = 0; while (k < 200 && s.up.on[i]) { s.tick++; Ca.stepClimbWorld(s); M.state.drainSimEvents(s); k++; }
+  const n = getNpc(s, i); assert(n.gridX === x + 1 && n.gridY === y && k < 60, `retombé derrière en ${(k / 10).toFixed(1)} s`);
+  assert(!CP.vaultOver(s, p, null, 1, 0), 'le héros, lui, passe par la poussée ou le bouton');
+  setNpc(s, p, { gridX: x - 1, gridY: y }); CU.pushAt(s, x, y, x - 1, y); const a = CU.findClimbAction(s);
+  assert(a && a.sub === 'up' && a.k === 'rock' && a.top <= 2.6 && CU.AUTO_TICKS <= 4, 'contre un rocher : « Grimper », et une poussée de 0,4 s suffit (ui_climb)');
+  assert(/NATURE/.test(await src('ui_climb')), 'ui_climb : rocher, pierre, ruine montés sans bouton');
+});
+await test('Relief et obstacles : les objets du dehors se poussent aussi — troncs, barques, pierres levées, caisses des ruines (wild_mv.js)', async () => {
+  const Mv = M.movables, W = M.wild_mv, BF = await import(SRC + 'biome_feat.js'), Hf = M.heft, SC = await import(SRC + 'sim_core.js');
+  const s = createWorldState(7); M.collide.installCollide(s, M.grid.getCell); SC.populateWorld(s, { name: 'Aldric' }); SC.installSim(s);
+  const fs = BF.featsIn(7, -400, -400, 400, 400, []), all = fs.flatMap((f) => W.wildOf(7, f)), kinds = new Set(all.map((o) => o.k));
+  assert(all.length > 200 && ['log_fallen_01', 'boat_row', 'pillar_broken', 'statue_broken', 'prop_crate_02'].every((k) => kinds.has(k)) && all.every((o) => !Hf.objInfo(o.k).fixed && o.id >= W.WILD.base), `${all.length} objets du dehors au catalogue, rien de maçonné ni d'enraciné`);
+  const pil = all.find((o) => o.k === 'pillar_broken' && o.own), lg = all.find((o) => o.k === 'log_fallen_01' && !s.blocked(o.hx, o.hy));
+  assert(Mv.objAt(s, pil.hx, pil.hy).id === pil.id && s.blocked(pil.hx, pil.hy) && Mv.objById(s, lg.id).k === 'log_fallen_01' && W.wildById(7, lg.id) === lg, 'objAt / objById les trouvent (pierre levée solide, tronc sur l\'herbe)');
+  const p = s.playerIdx; setNpc(s, p, { gridX: lg.hx - 1, gridY: lg.hy });
+  const t1 = Mv.tryPush(s, p, Mv.objById(s, lg.id), 1, 0); assert(t1.kg === 190 && (t1.ok || t1.why === 'heavy'), 'un tronc pèse 190 kg : seul, il faut de la force');
+  const r = Mv.pushObj(s, [p, p, p, p], Mv.objById(s, lg.id), 1, 0); assert(r.ok && Mv.objById(s, lg.id).x === lg.hx + 1 && s.blocked(lg.hx + 1, lg.hy) && Mv.displaced(s).length === 1, 'à quatre, il roule d\'une case');
+  const op = Mv.objById(s, pil.id), d = [[1, 0], [-1, 0], [0, 1], [0, -1]].find(([dx, dy]) => !Mv.canRest(s, op, pil.hx + dx, pil.hy + dy));
+  Mv.shift(s, op, pil.hx + d[0], pil.hy + d[1], p); assert(!s.blocked(pil.hx, pil.hy) && s.blocked(pil.hx + d[0], pil.hy + d[1]), 'la pierre levée déplacée : sa case se libère, l\'autre se ferme');
+  Mv.shift(s, Mv.objById(s, pil.id), pil.hx, pil.hy, p); assert(s.blocked(pil.hx, pil.hy) && Mv.displaced(s).length === 1, 'remise à sa place : la case redevient pierre');
+  const sv = await M.save.saveLocalTlv(s), s2 = await M.save.loadLocalTlv(sv.bytes); M.collide.installCollide(s2, M.grid.getCell);
+  const o2 = Mv.objById(s2, lg.id); assert(o2.away && o2.x === lg.hx + 1 && s2.blocked(lg.hx + 1, lg.hy), 'rechargé : le tronc est resté où on l\'a roulé');
+  const H = await import(SRC + 'haul.js'); assert(H.mustMove(s, Mv.objById(s, lg.id)) === 0, 'à personne : nul ne vient le ranger');
+  const gh = await src('gfx_heft'), gf = await src('gfx_feat'); assert(/wildObjs/.test(gh) && /wildObjs/.test(gf) && /bumpReset/.test(gh), 'rendu : gfx_feat donne une poignée par objet, gfx_heft le fait glisser et ôte sa bosse');
+});
+// <<< tests relief et obstacles
 const ok = results.filter((r) => r[0]).length;
 const lines = results.map((r) => (r[0] ? '✅ ' : '❌ ') + r[1] + (r[2] ? '\n   ' + r[2] : ''));
 globalThis.__RESULTS__ = { ok, total: results.length, lines };

@@ -3,6 +3,7 @@
 // pieds collés au sol (surface lissée du relief), cadence du cycle de marche synchronisée à la vitesse.
 import { cubic } from './relief.js';
 import { GAIT0, turnRate, cornerK, leanStep } from './gait.js';
+import { BUMP, bumpTop, clearSpot, steerBy } from './bumps.js';
 
 const SNAP = 8; // m (au-delà : téléportation) ; élan, freinage, virage et buste : la démarche de chacun (gait.js, u.gait)
 const WALK_V = { rig: 1.5, proc: 2.6 }; // m/s couverts par le cycle walk à vitesse 1 (rig : 1,0 s, vitesse moyenne du pied d’appui mesurée ; procédural : 0,63 s)
@@ -36,6 +37,8 @@ export function stepLocomotion(mesh, tx, tz, dt, hmap) {
   const so = u.spot; // pas fait vers la chose qu'on touche (anim_live.js) : tenu tant que la case simulée ne change pas
   if (so) { if (so.tx === undefined) { so.tx = tx; so.tz = tz; } if (so.tx !== tx || so.tz !== tz) u.spot = null; else { tx = so.x; tz = so.z; } }
   if (u.off) { tx += u.off[0]; tz += u.off[1]; } // contre la paroi qu'il grimpe, ou sur le faîte (climb_fx.js)
+  const B = hmap && hmap.bumps, blim = !B || u.off || u.lift ? 99 : u.agile ? BUMP.mantle : BUMP.step; u.gh = hmap; // bosses franchies sans détour (bumps.js) ; u.gh : le sol pour les pieds (foot_plant.js)
+  if (blim < 99) { const c = mv.cs || (mv.cs = [0, 0, NaN, NaN]); if (c[2] !== tx || c[3] !== tz) { clearSpot(B, tx, tz, p.x, p.z, blim, BUMP.clear, c); c[2] = tx; c[3] = tz; } tx = c[0]; tz = c[1]; } // pas debout dans un rocher
   let dx = tx - p.x, dz = tz - p.z, dist = Math.hypot(dx, dz);
   if (!(dist <= SNAP)) { p.x = tx; p.z = tz; mv.vx = mv.vz = 0; dist = 0; dx = dz = 0; } // apparition / téléportation (ou position NaN)
   if (!(dt > 0) || !(dt < 1)) { if (hmap) p.y = groundSmooth(hmap, p.x, p.z); return u.spd || 0; } // 1re frame / onglet réveillé : dt invalide
@@ -49,9 +52,9 @@ export function stepLocomotion(mesh, tx, tz, dt, hmap) {
   const G = u.gait || GAIT0, vmax = (u.push > 0 ? 6 : u.vmax || mv.cv || LOCO.vNpc) + Math.max(0, dist - 3.2) * 1.5; // rattrapage seulement si la simulation a pris > 1,5 case d’avance
   const want0 = dist > 1e-3 && !u.lock ? Math.min(vmax, Math.sqrt(2 * G.dec * dist)) : 0; // freinage pour s'arrêter pile sur la case ; u.lock : il se relève d'abord (anim_flow.js)
   const sp0 = Math.hypot(mv.vx, mv.vz); if (!Number.isFinite(mv.hd)) mv.hd = sp0 > 0.05 ? Math.atan2(mv.vx, mv.vz) : mesh.rotation.y;
-  const ht = dist > 1e-3 ? Math.atan2(dx, dz) : mv.hd, da = wrap(ht - mv.hd), tr = (direct ? 99 : turnRate(G, sp0) * (u.fight ? 2 : 1)) * dt; mv.ah = ht; // cap voulu (la tête le devance : npc_life.npcPost)
+  const ht = dist > 1e-3 ? (blim < 99 && dist > 0.3 ? steerBy(B, p.x, p.z, tx, tz, Math.atan2(dx, dz), blim, mv) : Math.atan2(dx, dz)) : mv.hd, da = wrap(ht - mv.hd), tr = (direct ? 99 : turnRate(G, sp0) * (u.fight ? 2 : 1)) * dt; mv.ah = ht; // cap voulu (la tête le devance : npc_life.npcPost)
   mv.hd = wrap(mv.hd + (da > tr ? tr : da < -tr ? -tr : da)); // le cap tourne à sa vitesse : un arc en marche, un pivot à l'arrêt
-  const ck = direct ? 1 : cornerK(wrap(ht - mv.hd)), want = want0 * (sp0 < 0.6 ? ck * ck * ck : ck), lim = (u.push > 0 ? 40 : want > sp0 ? G.acc : G.dec) * dt; // il ralentit avant un virage serré ; à l'arrêt il pivote d'abord, puis part
+  const ck = direct ? 1 : cornerK(wrap(ht - mv.hd)), want = want0 * (sp0 < 0.6 ? ck * ck * ck : ck) * (mv.bu ? 0.4 : 1), lim = (u.push > 0 ? 40 : want > sp0 ? G.acc : G.dec) * dt; // il ralentit avant un virage serré ; à l'arrêt il pivote d'abord, puis part
   const sp1 = want > sp0 ? Math.min(want, sp0 + lim) : Math.max(want, sp0 - lim);
   mv.vx = Math.sin(mv.hd) * sp1; mv.vz = Math.cos(mv.hd) * sp1;
   let nx = p.x + mv.vx * dt, nz = p.z + mv.vz * dt;
@@ -59,7 +62,10 @@ export function stepLocomotion(mesh, tx, tz, dt, hmap) {
   else if (want0 > 0) { const ex = tx - nx, ez = tz - nz, el = Math.hypot(ex, ez), lat = (ex * mv.vz - ez * mv.vx) / Math.max(0.2, sp1); if (el < 1.2 && Math.abs(lat) > 0.02) { nx += (ex / el) * Math.min(el, 0.6 * dt); nz += (ez / el) * Math.min(el, 0.6 * dt); } } // près du but, l'arc se resserre : jamais d'orbite autour de la case
   p.x = nx; p.z = nz;
   mv.lift = (mv.lift || 0) + ((u.lift || 0) - (mv.lift || 0)) * Math.min(1, dt * 4); // lift : couché sur un lit (gfx_interior), assis sur un siège : on y monte, on n'y saute pas
-  if (hmap) p.y = groundSmooth(hmap, p.x, p.z) + mv.lift;
+  const top = blim < 99 ? bumpTop(B, p.x, p.z) : 0, bt = top > blim ? 0 : top < BUMP.step ? top * 0.7 : top, bl = mv.bl || 0; // sur la bosse : un pas posé dessus, ou il se hisse
+  mv.bu = bt - bl > 0.3; if (mv.bu && !mv.bm && bt > BUMP.step) mv.bm = bt; // mv.bm : il se hisse (walk_fx.js joue le geste)
+  mv.bl = bl + (bt - bl) * Math.min(1, dt * (mv.bu ? 3.2 : 9));
+  if (hmap) p.y = groundSmooth(hmap, p.x, p.z) + mv.lift + mv.bl;
   const sp = Math.hypot(mv.vx, mv.vz);
   if (sp > 0.25 && !direct) mv.yaw = Math.atan2(mv.vx, mv.vz);
   const dy = wrap(mv.yaw - mesh.rotation.y), turn = dy * Math.min(1, dt * G.body);
@@ -67,7 +73,8 @@ export function stepLocomotion(mesh, tx, tz, dt, hmap) {
   const yawRate = dt > 0 ? turn / dt : 0, accel = dt > 0 ? (sp - (u.spd || 0)) / dt : 0;
   mv.lean = leanStep(mv, Math.min(0.15, sp * G.lean + Math.max(-0.06, Math.min(0.07, accel * 0.012))), G.settle, dt); // buste en avant en course ; à l'arrêt il continue sur sa lancée puis revient
   mv.bank += (Math.max(-0.1, Math.min(0.1, -yawRate * sp * 0.012)) - mv.bank) * Math.min(1, dt * 8); // penche dans le virage
-  mesh.rotation.x = (/^(walk|limp|idle)/.test(u.anim) ? mv.lean : 0) + (u.strain || 0); mesh.rotation.z = mv.bank; // u.strain : arc-bouté contre un objet (gfx_heft.js)
+  if (hmap && !u.beast) { const ax = Math.sin(mesh.rotation.y) * 0.6, az = Math.cos(mesh.rotation.y) * 0.6, g = (groundSmooth(hmap, p.x + ax, p.z + az) - groundSmooth(hmap, p.x - ax, p.z - az)) / 1.2; mv.sl = (mv.sl || 0) + ((sp > 0.3 && !u.lift ? Math.max(-0.07, Math.min(0.13, g * 0.32)) : 0) - (mv.sl || 0)) * Math.min(1, dt * 4); } // penché dans la montée, retenu dans la descente
+  mesh.rotation.x = (/^(walk|limp|idle)/.test(u.anim) ? mv.lean + (mv.sl || 0) : 0) + (u.strain || 0); mesh.rotation.z = mv.bank; // u.strain : arc-bouté contre un objet (gfx_heft.js)
   if (hmap && u.beast) { // quadrupède : l'échine suit la pente (avant-main plus haute en montée)
     const ax = Math.sin(mesh.rotation.y) * 0.7, az = Math.cos(mesh.rotation.y) * 0.7, pit = Math.atan((groundSmooth(hmap, p.x + ax, p.z + az) - groundSmooth(hmap, p.x - ax, p.z - az)) / 1.4);
     mv.pit = (mv.pit || 0) + (Math.max(-0.5, Math.min(0.5, pit)) - (mv.pit || 0)) * Math.min(1, dt * 6); mesh.rotation.x -= mv.pit;

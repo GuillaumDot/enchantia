@@ -11,7 +11,7 @@ const P = {};
 export const CLIMB_FR = Object.freeze({ sheer: 'La pierre de taille n\'offre aucune prise. Il faudrait voler.', load: 'Trop chargé pour grimper : pose du poids.', body: 'Il te faut tes deux bras pour grimper.',
   busy: 'Pas maintenant.', beast: '', weight: 'Ça pliera sous ton poids.', short: 'C\'est plus haut que ton souffle.', over: 'Rien où redescendre par là.', feather: 'Il te faut une plume pour t\'envoler.' });
 export const PUSH_TICKS = 25; // la poussée contre la paroi compte encore 2,5 s
-export const AUTO_TICKS = 7; // poussée tenue 0,7 s contre ce qui arrive à la taille : on enjambe sans bouton
+export const AUTO_TICKS = 4; // poussée tenue 0,4 s contre ce qui arrive à la taille, ou contre un rocher : on y monte sans bouton
 
 // Le héros, en (fx, fy), pousse contre la case (x, y). Retourne depuis combien de pas il pousse sans relâche.
 export function pushAt(s, x, y, fx, fy) {
@@ -33,7 +33,7 @@ export function findClimbAction(s, p = getNpc(s, s.playerIdx, P)) {
     return pl ? Object.assign(base, { sub: 'no', label: 'Grimper', why: pl.site.sheer ? 'sheer' : pl.why }) : null;
   }
   const o = pl.site, low = o.top <= CLIMB.low, risk = pl.brk ? 'weight' : pl.short ? 'short' : '';
-  return Object.assign(base, { sub: 'up', label: low ? 'Enjamber' : risk ? 'Grimper (risqué)' : 'Grimper', risk, low, hold: o.hold, fr: o.fr });
+  return Object.assign(base, { sub: 'up', label: low ? 'Enjamber' : risk ? 'Grimper (risqué)' : 'Grimper', risk, low, hold: o.hold, fr: o.fr, k: o.k, top: o.top });
 }
 
 // Exécute l'action : { ok, text } (text = phrase à afficher, '' si le geste parle de lui-même).
