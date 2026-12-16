@@ -432,9 +432,10 @@ Object.assign(EXPORTS, {
   fight_fx: 'FIGHTFX feedFight fightLate stepFight' });
 // <<< combat ressenti : coups, poids, assommer, poisons
 // >>> fusion 102-108 : listes ajoutées à part, pour ne pas heurter les lignes partagées (tools/addmod.mjs)
-ALL.push('ui_credits');
+ALL.push('ui_credits', 'credits_text');
 Object.assign(EXPORTS, {
-  ui_credits: 'renderCredits' });
+  ui_credits: 'renderCredits',
+  credits_text: 'CREDITS_HTML' });
 // <<< fusion 102-108
 // >>> portes et rondes : listes ajoutées à part, pour ne pas heurter les lignes partagées (tools/addmod.mjs)
 CORE.push('gate_rule', 'patrol', 'ward_adapt', 'found'); ALL.push('gate_rule', 'patrol', 'ward_adapt', 'gfx_gate', 'gfx_bridge', 'found', 'gfx_found');

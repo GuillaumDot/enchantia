@@ -9,7 +9,7 @@ import path from 'path';
 import { fileURLToPath } from 'url';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
-const MD = path.join(ROOT, 'docs/CREDITS_AUDIO.md'), OUT = path.join(ROOT, 'www/credits.html');
+const MD = path.join(ROOT, 'docs/CREDITS_AUDIO.md'), OUT = path.join(ROOT, 'www/credits.html'), MOD = path.join(ROOT, 'www/src/credits_text.js');
 const esc = (t) => String(t).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
 const link = (t) => esc(t).replace(/(https?:\/\/[^\s,)]+)/g, '<a href="$1" rel="noopener">$1</a>');
 
@@ -49,8 +49,16 @@ ${voices ? `<p>Voix des habitants : ${link(voices)}</p>\n` : ''}${sec}
 `;
 }
 
+// Le même contenu pour l'onglet du jeu, sans réseau (un module : rien à aller chercher, hors ligne comme dans Capacitor).
+export function creditsModule(html) {
+  const inner = html.slice(html.indexOf('<main class="credits">') + 22, html.indexOf('</main>')).replace(/<h1>[^<]*<\/h1>\n?/, '').trim();
+  return '// www/src/credits_text.js — Écrit par tools/credits.mjs depuis docs/CREDITS_AUDIO.md : ne pas modifier à la main.\n' +
+    '// Contenu de www/credits.html (sans titre), posé par ui_credits.js dans l\'onglet Système > Crédits.\n' +
+    `export const CREDITS_HTML = ${JSON.stringify(inner)};\n`;
+}
+
 if (process.argv[1] && fileURLToPath(import.meta.url) === path.resolve(process.argv[1])) {
-  const html = creditsHtml(fs.readFileSync(MD, 'utf8'));
-  if (process.argv.includes('--check')) { const old = fs.existsSync(OUT) ? fs.readFileSync(OUT, 'utf8') : ''; if (old !== html) { console.error('www/credits.html pas à jour : node tools/credits.mjs'); process.exit(1); } console.log('www/credits.html à jour'); }
-  else { fs.writeFileSync(OUT, html); console.log(`www/credits.html écrit (${(html.length / 1024).toFixed(1)} Ko)`); }
+  const html = creditsHtml(fs.readFileSync(MD, 'utf8')), mod = creditsModule(html), rd = (f) => (fs.existsSync(f) ? fs.readFileSync(f, 'utf8') : '');
+  if (process.argv.includes('--check')) { if (rd(OUT) !== html || rd(MOD) !== mod) { console.error('crédits pas à jour : node tools/credits.mjs'); process.exit(1); } console.log('crédits à jour'); }
+  else { fs.writeFileSync(OUT, html); fs.writeFileSync(MOD, mod); console.log(`www/credits.html et www/src/credits_text.js écrits (${(html.length / 1024).toFixed(1)} Ko)`); }
 }

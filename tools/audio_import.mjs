@@ -108,5 +108,6 @@ if (Object.keys(LOOPS).length) console.log('Longueurs de boucle (audio_files.js 
 if (Object.keys(VO).length) console.log('Voix (audio_files.js VOICES) :', JSON.stringify(VO));
 if (process.argv.includes('--credits')) { // la table, puis la page Crédits du jeu qui en découle (tools/credits.mjs)
   writeFileSync(new URL('../docs/CREDITS_AUDIO.md', import.meta.url), CREDIT(PLAN));
-  const { creditsHtml } = await import('./credits.mjs'); writeFileSync(new URL('../www/credits.html', import.meta.url), creditsHtml(CREDIT(PLAN)));
+  const { creditsHtml, creditsModule } = await import('./credits.mjs'), html = creditsHtml(CREDIT(PLAN));
+  writeFileSync(new URL('../www/credits.html', import.meta.url), html); writeFileSync(new URL('../www/src/credits_text.js', import.meta.url), creditsModule(html));
 }
