@@ -153,7 +153,7 @@ export function stepUse(s, clk) {
     if (!(n.bitFlags & FL.ALIVE) || n.bitFlags & (FL.DEAD | FL.COMBAT | FL.FLEE) || n.gridX !== on[2] || n.gridY !== on[3] || !o || (o.rec && o.rec[4] & (MOVE.HELD | MOVE.GONE)) || cheb(n.gridX, n.gridY, o.x, o.y) > 1) standUp(s, i);
     else if (clk && n.fatigue > 0) setNpc(s, i, { fatigue: Math.max(0, n.fatigue - USE.rest) });
   }
-  if (clk === 2 && s.w && s.w.mv) for (const r of [...s.w.mv]) if (r[4] & MOVE.GONE && s.day - r[3] >= USE.back) { const o = objById(s, r[0]); if (o) { r[4] &= ~MOVE.GONE; shift(s, o, o.hx, o.hy, -1, 1); } }
+  if (clk === 2 && s.w && s.w.mv) for (const r of [...s.w.mv]) if (r[4] & MOVE.GONE && s.day - r[3] >= USE.back) { const o = objById(s, r[0]); if (o) { r[4] &= ~MOVE.GONE; const X = shift.raw, I = X.index(s), k = X.key(o.x, o.y), a = I.at.get(k); shift(s, o, o.hx, o.hy, -1, 1); if (a && a !== r) I.at.set(k, a); } } // la case du sac garde l'objet posé depuis
   if (clk && !s.combat && s.playerIdx >= 0) settle(s, U);
   return U.on.size;
 }
