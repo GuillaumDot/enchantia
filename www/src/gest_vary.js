@@ -4,7 +4,15 @@
 // sans l'agiter et couvre son bâillement, le dévot s'incline jusqu'à la taille, le soldat pose la main sur la garde, l'artisan
 // s'essuie les mains, le rustre fait craquer ses doigts, l'enfant trépigne. Les petits gestes d'attente de fidgetFor (gesture.js)
 // cèdent une fois sur deux à ceux du profil (jamais une tenue en boucle : le petit geste finit) ; le tempérament ajoute les siens (le méfiant regarde derrière lui, le rêveur le ciel,
-// le sanguin tape du pied). Une variante absente du modèle : le geste d'origine.
+// le sanguin tape du pied). Une variante absente du modèle : le geste d'origine. Puis chaque geste du quotidien, du métier ou d'une
+// tâche se joue à la main de l'être (le gaucher en miroir, quand le geste n'a pas d'objet dans la main droite) et à son ampleur (le
+// sanguin, le jeune y met tout le buste, le vieux, le timide le retient) : « nom@f », cuit par anim_lib.js.
+import { WORK } from './clips_work.js';
+import { LIFE } from './clips_life.js';
+import { SIM } from './clips_sim.js';
+import { TASK } from './clips_task.js';
+import { VARY_CLIPS } from './clips_vary.js';
+import { TRADE_CLIPS } from './clips_trade.js';
 const BY = {
   wave: (b) => (b.prof === 'old' || b.prof === 'poor' || b.tmp === 'shy' ? 'wave_low' : b.prof === 'rich' || b.tmp === 'proud' ? 'raise_hand' : b.prof === 'child' || b.tmp === 'jolly' || b.tmp === 'hot' ? 'wave_big' : b.sd < 0.35 ? 'wave_low' : null),
   nod: (b) => (b.prof === 'rich' || b.prof === 'soldier' || b.tmp === 'proud' ? 'nod_curt' : b.prof === 'old' || b.tmp === 'shy' ? 'nod_slow' : b.sd > 0.7 ? 'nod_slow' : null),
@@ -30,5 +38,21 @@ export function varyOf(name, u, has) {
     const pick = ((k + ((b.sd * 97) | 0)) >>> 0) % 4; // une fois sur deux le sien, une fois sur quatre son tempérament
     v = pick < 2 && L ? L[(k + ((b.sd * 13) | 0)) % L.length] : pick === 2 && t ? t : null;
   }
-  return v && has(v) ? v : name;
+  return handed(v && has(v) ? v : name, b, has);
 }
+
+// Main et ampleur : catalogue bâti au premier usage (tous les gestes hors combat, chutes, allures et passages)
+const NOMIR = /^(eat|sit_eat|sit_drink|chair_|drink|read|write|seal|hold_|torch|light_|hand_on_hilt|salute|handshake|sheathe|draw|don_|filch|raise_blade|invoke|ward_off|check_purse)/;
+let MIR = null, AMPL = null;
+function cat() {
+  MIR = new Set(); AMPL = new Set();
+  for (const F of [LIFE, SIM, VARY_CLIPS]) for (const k in F) if (!NOMIR.test(k) && /(ua|fa|ha)[LR]:/.test((F[F[k].mir] || F[k]).k || '')) MIR.add(k); // un geste d'un seul bras
+  for (const F of [WORK, LIFE, SIM, TASK, VARY_CLIPS, TRADE_CLIPS]) for (const k in F) AMPL.add(k);
+}
+function handed(name, b, has) {
+  if (!b || !name || name.includes('@')) return name;
+  if (!MIR) cat();
+  const f = (b.hand === 'l' && MIR.has(name) ? 'l' : '') + (b.amp && AMPL.has(name) ? b.amp : '');
+  return f && has(name + '@' + f) ? name + '@' + f : name;
+}
+varyOf.handed = handed; // aide des tests : la main et l'ampleur seules

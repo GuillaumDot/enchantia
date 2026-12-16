@@ -60,7 +60,7 @@ function stand(F, walking) { // « idle » ou « walk » : on quitte la tenue en
   if (pend && pend.stance === null) return F.act;
   if (pend && pend.stance) { F.act.then = { stance: null }; return F.act; }
   if (walking && F.act && !F.act.out && !F.act.then && !F.act.lock && on(F.act, 'lo')) leave(F.act, 0.22); // il repart : le geste en cours lui rend ses jambes
-  if (!cur || (walking && !cur.D.mask.lo && KEEP_WALK.test(cur.D.name))) return cur;
+  if (!cur || (walking && !cur.D.mask.lo && KEEP_WALK.test(cur.D.name.split('@')[0]))) return cur;
   const tr = transition(cur.D.pose, POSTURE[F.lc.post], F.has);
   if (tr) { const T = def(F, tr[0]), a = enter(F, T, 2, tr[1], tr[2] * (walking ? 1.25 : 1), T.in); a.then = { stance: null }; a.lock = true; return a; }
   leave(cur, cur.D.out); F.stance = null; return null;

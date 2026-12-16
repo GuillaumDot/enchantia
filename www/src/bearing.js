@@ -4,9 +4,11 @@
 // réputation (estime : on se tient droit quand on est considéré), le tempérament (hero_traits : le fier bombe le torse, le sanguin
 // gesticule vite, le rêveur regarde ailleurs), la fatigue et le moral du jour, la corpulence. La graine de chacun ajoute sa nuance :
 // deux habitants ne se tiennent jamais tout à fait pareil. Lu par human_pose.js (posture), anim_sim.js (cadence des gestes) et
-// gest_vary.js (quelle variante d'un geste). Rien n'est sauvegardé : recalculé quand le corps est à l'écran (anim_live.js).
+// gest_vary.js (quelle variante d'un geste, de quelle main, avec quelle ampleur), gesture.js (les gestes de son métier). Rien n'est
+// sauvegardé : recalculé quand le corps est à l'écran (anim_live.js).
 import { getNpc, hash2D } from './state.js';
 import { traitsOf } from './hero_traits.js';
+import { tradeOf } from './livelihood.js';
 
 export const BEAR = Object.freeze({ poor: 25, rich: 600, esteem: 150, tired: 170, low: 70 });
 const SOLDIER = /^(guard|scout|warlord|soldier|knight|sergeant|militia)$/, WORKER = /^(smith|farmer|miner|woodcutter|butcher|fisher|hunter|mason|carter|tanner|baker|miller)$/;
@@ -31,5 +33,8 @@ export function bearingOf(s, i, role, out = {}) {
   out.lean = j(23) * 0.08; out.rate = Math.max(0.7, Math.min(1.25, rate * (1 + j(27) * 0.08))); out.tmp = T[3];
   out.prof = age < 2 ? 'child' : age >= 4 ? 'old' : sol ? 'soldier' : sch ? 'scholar' : rough ? 'rough' : rich > 0 ? 'rich' : wk ? 'worker' : rich < 0 ? 'poor' : '';
   out.armed = sol || rough; out.rich = rich;
+  out.hand = (h >>> 12) % 9 === 0 ? 'l' : ''; // un sur neuf est gaucher : ses gestes d'un seul bras en miroir (gest_vary.js)
+  const tm = out.tmp; out.amp = age >= 4 || tm === 'shy' || tm === 'dreamy' || (rich > 0 && tm === 'proud') ? 'r' : age < 3 || tm === 'hot' || tm === 'jolly' ? 'a' : sd < 0.18 ? 'a' : sd > 0.84 ? 'r' : ''; // ampleur stable : ni la fatigue ni l'humeur du jour
+  out.trade = s.ext ? tradeOf(s, i, n) : ''; // son métier réel (livelihood.js) : quels gestes au travail (gest_trade.js)
   return out;
 }

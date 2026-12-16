@@ -485,11 +485,13 @@ Object.assign(EXPORTS, {
   hit_mark: 'HITMARK markHit feedHitMarks stepHitMarks' });
 // <<< combat enchaîné
 // >>> gestes variés : listes ajoutées à part, pour ne pas heurter les lignes partagées (tools/addmod.mjs)
-CORE.push('bearing', 'gest_vary', 'clips_vary'); ALL.push('bearing', 'gest_vary', 'clips_vary');
+CORE.push('bearing', 'gest_vary', 'clips_vary', 'clips_trade', 'gest_trade'); ALL.push('bearing', 'gest_vary', 'clips_vary', 'clips_trade', 'gest_trade');
 Object.assign(EXPORTS, {
   bearing: 'BEAR bearingOf',
   gest_vary: 'varyOf',
-  clips_vary: 'VARY_CLIPS' });
+  clips_vary: 'VARY_CLIPS',
+  clips_trade: 'TRADE_CLIPS',
+  gest_trade: 'TRADE_WORK ROLE_WORK workOf' });
 // <<< gestes variés
 const assert = (c, m) => { if (!c) throw new Error(m || 'assertion'); };
 async function test(name, fn) { try { await fn(); results.push([true, name]); } catch (e) { results.push([false, name, e && (e.stack || e.message) || String(e)]); } }
@@ -3188,7 +3190,7 @@ await test('Gestes et transitions : clips de la bibliothèque, passages de postu
   c.st = 2; const a0 = C.ang; CR.stepCart(cctx, cart, c, 1 / 60, 0); assert(horse.userData.pull === 0 && cart.rotation.z > 0.3 && axle.rotation.x === a0, 'épave : penchée, roues arrêtées, le cheval ne tire plus');
   // branchements : les gestes passent par le moteur, pas par un clip posé d'un bloc
   const fxr = await src('fx_router'), ifx = await src('interact_fx'), nl = await src('npc_life');
-  assert(/feedAnimFx\(app, ev, hooks\)/.test(fxr) && /playGesture\(app, pm, it, o, clip/.test(ifx) && /richClip\(base, a, i, s\.minute, u\.mood\)/.test(nl) && /stepAnimLive\(ctx, s, p, dt\)/.test(nl), 'combat, interactions, routine des PNJ');
+  assert(/feedAnimFx\(app, ev, hooks\)/.test(fxr) && /playGesture\(app, pm, it, o, clip/.test(ifx) && /richClip\(base, a, i, s\.minute, u\.mood/.test(nl) && /stepAnimLive\(ctx, s, p, dt\)/.test(nl), 'combat, interactions, routine des PNJ');
 });
 await test('Harmonisation 81-83 : marcher jusqu\'à l\'objet, la main le saisit, fouiller à genoux, toute tenue finit, poser, noms du butin', async () => {
   const THREE = await import('./vendor/three.module.min.js'), AL = await import(SRC + 'anim_lib.js'), AG = M.anim_graph, GE = M.gesture, AF = await import(SRC + 'anim_flow.js'), Gd = M.ground, GG = await import(SRC + 'gfx_ground.js'), I = await import(SRC + 'interact.js');
@@ -5002,13 +5004,45 @@ await test('Gestes variés : le port selon l\'âge, le métier, la richesse, le 
   assert(old.stoop > ad.stoop + 0.1 && old.rate < ad.rate && kid.rate > ad.rate && old.prof === 'old' && kid.prof === 'child', 'le vieux se voûte et ralentit, l\'enfant va vite');
   assert(rich.chin < poor.chin && rich.prof === 'rich' && poor.prof === 'poor' && sol.chest < smith.chest && sol.prof === 'soldier' && smith.prof === 'worker', 'le riche lève le menton, le soldat bombe le torse');
   const twins = [mk({}), mk({})].map((i) => BR.bearingOf(w, i, 'farmer')); assert(twins[0].lean !== twins[1].lean && twins[0].sd !== twins[1].sd, 'deux voisins ne se tiennent pas pareil');
-  const all = () => true, U = (b) => ({ bear: b });
+  const all = (n) => !n.includes('@'), U = (b) => ({ bear: b }); // la main et l'ampleur : test suivant
   assert(GV.varyOf('wave', U(old), all) === 'wave_low' && GV.varyOf('yawn', U(rich), all) === 'yawn_cover' && GV.varyOf('bow', U(poor), all) === 'bow_deep' && GV.varyOf('bow', U(rich), all) === 'bow_curt', 'saluer, bâiller, s\'incliner : chacun sa façon');
   assert(GV.varyOf('wave', U(old), (n) => n === 'wave') === 'wave' && GV.varyOf('wave', {}, all) === 'wave' && GV.varyOf('walk', U(old), all) === 'walk', 'variante absente : le geste d\'origine');
   const u = U(old), got = new Set(); for (let k = 0; k < 16; k++) got.add(GV.varyOf('look_around', u, all));
   assert(got.has('look_around') && ['rub_back', 'stretch_back', 'scratch_neck'].some((n) => got.has(n)) && ![...got].some((n) => AL.libInfo(n) && AL.libInfo(n).loop), 'petits gestes d\'attente : les siens et les communs, jamais une tenue sans fin : ' + [...got].join(' '));
   const hp = await src('human_pose'), lv = await src('anim_live'), gr = await src('anim_graph'), sm = await src('anim_sim');
   assert(/u\.bear/.test(hp) && /bearingOf\(/.test(lv) && /varyOf\(/.test(gr) && /bear\.rate/.test(sm), 'branchements');
+});
+await test('Gestes de métier : meunier, maçon, pêcheur, bûcheron, mineur, palefrenier, herboriste, mage, soldat, roulier ; chacun dans son ordre, de sa main, avec son ampleur', async () => {
+  const GT = M.gest_trade, CT = M.clips_trade, GV = M.gest_vary, GE = M.gesture, AL = await import(SRC + 'anim_lib.js'), AG = await import(SRC + 'anim_graph.js'), LV = M.livelihood;
+  const has = (n) => !!AL.libInfo(n) || /^(guard|talk|forge_hammer|crouch)$/.test(n), all = () => true;
+  for (const n of Object.keys(CT.TRADE_CLIPS)) { const I = AL.libInfo(n); assert(I && I.loop && I.d > 0.5, 'geste de métier ' + n); }
+  for (const T of [GT.TRADE_WORK, GT.ROLE_WORK]) for (const k in T) for (const c of T[k]) assert(has(c) && (AL.libInfo(c) ? AL.libInfo(c).loop : true), k + ' : boucle inconnue ' + c);
+  for (const k in LV.TRADES) assert(k === 'site' || GT.TRADE_WORK[k], 'métier sans gestes : ' + k);
+  assert(AG.poseOf('mend_net') === 'sit' && AG.poseOf('pick_low') === 'kneel' && AG.poseOf('check_wheel') === 'crouch' && AG.poseOf('mend_net@la') === 'sit' && AG.KEEP_WALK.test('carry_sack'), 'postures des gestes de métier');
+  // chacun son ordre ; le rôle sans métier précis garde ses gestes (JOBS) ; un roulier a les siens
+  const seq = (i) => [0, 1, 2, 3].map((k) => GT.workOf('farmer', 'miller', i, k)).join(), orders = new Set(); for (let i = 0; i < 12; i++) orders.add(seq(i));
+  assert(orders.size >= 4 && GT.TRADE_WORK.miller.every((c) => seq(5).includes(c)), 'deux meuniers, deux ordres : ' + orders.size);
+  const work = (r, t, i = 3) => GE.richClip('work_homemaker', { act: 'work', arrived: true, role: r }, i, 600, '', t);
+  assert(GT.TRADE_WORK.miller.includes(work('farmer', 'miller')) && GT.TRADE_WORK.fisher.includes(work('farmer', 'fisher')) && GT.TRADE_WORK.soldier.includes(work('guard', 'soldier')), 'le métier réel choisit');
+  assert(GT.ROLE_WORK.carter.includes(work('carter', 'peasant')) && GE.JOBS.scribe.includes(work('scribe', 'peasant')) && GE.JOBS.farmer.includes(work('farmer', undefined)), 'roulier, écrivain, sans métier connu');
+  // la main et l'ampleur : le gaucher salue en miroir mais garde l'outil à droite ; jamais un coup ni une chute
+  const H = GV.varyOf.handed;
+  assert(H('wave', { hand: 'l', amp: 'a' }, all) === 'wave@la' && H('hoe', { hand: 'l', amp: '' }, all) === 'hoe' && H('hoe', { hand: '', amp: 'r' }, all) === 'hoe@r' && H('chisel', { hand: 'l', amp: 'a' }, all) === 'chisel@a', 'gaucher, ample, retenu');
+  assert(H('attack_sword', { hand: 'l', amp: 'a' }, all) === 'attack_sword' && H('walk', { hand: 'l', amp: 'a' }, all) === 'walk' && H('salute', { hand: 'l', amp: '' }, all) === 'salute' && H('eat', { hand: 'l', amp: '' }, all) === 'eat' && H('wave', { hand: 'l' }, (n) => n === 'wave') === 'wave', 'combat, allures, salut, objet en main : tels quels');
+  for (const n of ['wave@l', 'hoe@a', 'sit_warm@r', 'circle_r@la', 'mend_net@l']) { const I = AL.libInfo(n), B = AL.libInfo(n.split('@')[0]); assert(I && I.d === B.d && I.loop === B.loop && I.ev.length === B.ev.length && I.src.mir, 'variante cuite ' + n); }
+  assert(GV.varyOf('wave', { bear: { prof: '', tmp: '', sd: 0.5, hand: 'l', amp: '' } }, all) === 'wave@l', 'varyOf passe par la main');
+  // dans un monde peuplé : presque chaque habitant d'un bourg a des gestes de travail, et ils sont variés
+  const SC = await import(SRC + 'sim_core.js'), NL = await import(SRC + 'npc_look.js'), s = createWorldState(7), N = {}, BR = M.bearing; M.collide.installCollide(s, M.grid.getCell); SC.populateWorld(s, { name: 'Passant' });
+  let n = 0, ok = 0, lh = 0; const got = new Set(), trades = new Set();
+  for (let i = 0; i < s.npcCount; i++) {
+    const p = getNpc(s, i, N); if (i === s.playerIdx || !(p.bitFlags & FL.ALIVE) || p.bitFlags & (FL.BEAST | FL.HOSTILE)) continue;
+    const t = LV.tradeOf(s, i), r = NL.npcRole(p, s.ext[i]); if (!t || t === 'site') continue;
+    n++; trades.add(t); const c = GE.richClip('idle', { act: 'work', arrived: true, role: r }, i, 600, '', t); if (c !== 'idle') { ok++; got.add(c); }
+    const b = BR.bearingOf(s, i, r); if (b.hand === 'l') lh++; assert(b.trade === t && /^[ar]?$/.test(b.amp), 'port : métier, ampleur');
+  }
+  assert(n > 40 && ok >= n * 0.95 && got.size >= 15 && trades.size >= 8 && lh > 0 && lh < n / 4, n + ' habitants, ' + ok + ' au travail, ' + got.size + ' gestes, ' + trades.size + ' métiers, ' + lh + ' gauchers');
+  const lf = await src('npc_life'), ac = await src('audio_clips'), lb = await src('anim_lib');
+  assert(/bear\.trade/.test(lf) && /split\('@'\)/.test(ac) && /function varied/.test(lb), 'branchements');
 });
 // <<< tests gestes variés
 // >>> tests portes et rondes
