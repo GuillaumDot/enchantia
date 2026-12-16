@@ -54,7 +54,7 @@ export const SIM = {
   // Chuchoter : on se penche vers l'autre, une main devant la bouche (complot, secret, rumeur)
   whisper: { d: 2.2, k: '.4|sp:.12,0,.1 ch:.1,0,.1 hd:.1,-.3,.1 uaR:-.85,-.6,.1 faR:-2.35 haR:.3;1.6|sp:.13,0,.11 ch:.12,0,.1 hd:.12,-.28,.12;2.2|sp:0 ch:0 hd:0 uaR:0 faR:0 haR:0' },
   // Rengainer : la main droite ramène la lame au fourreau, à la hanche gauche, et l'y pousse
-  sheathe: { d: 0.9, ev: '.55:sheathe', k: '.3|uaR:-.9,-.35,.25 faR:-.7 ch:0,-.15 hd:.15,-.15;.55|uaR:-.35,-1.1,.05 faR:-1.45 ch:.05,.15 hd:.25,.2;.9|uaR:0 faR:0 ch:0 hd:0' },
+  sheathe: { d: 1, ev: '.6:sheathe', k: '.3|uaR:-1.3,-.3,.3 faR:-.6 ch:0,-.15 hd:.1,-.1;.6|uaR:-.35,-1.1,.05 faR:-1.45 ch:.05,.25 hd:.25,.2;.75|uaR:-.38,-1.08,.05 faR:-1.4 ch:.05,.22 hd:.22,.18;1|uaR:0 faR:0 ch:0 hd:0' },
   // Ajuster ce qu'on vient d'enfiler : les mains tirent sur le col, les épaules roulent
   don_armor: { d: 1.8, ev: '.5:cloth', k: K(`.35|ua:-.95,-.9,.15 fa:-2.2 ha:.3 hd:.15;.6|ua:-1,-.85,.2 fa:-2.1 ch:-.05;.9|ua:-.2,0,.35 fa:-.5 ch:.05,0,.06;
     1.2|ua:-.2,0,.35 fa:-.5 ch:.05,0,-.06;1.8|ua:0 fa:0 ha:0 hd:0 ch:0`) },

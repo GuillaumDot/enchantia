@@ -5272,6 +5272,17 @@ await test('Équipement porté : sort préparé (cercle tracé d\'avance, libér
   const core = await src('sim_core'), sv = await src('save');
   assert(/stepCarrySim\(s, clk\)/.test(core) && !/wld|uns|rite\b/.test(sv.match(/KEEP[^\n]*/)?.[0] || ''), 'pas de sim branché, rien de transitoire sauvegardé');
 });
+await test('Équipement porté : dégainer et rengainer se voient de la caméra du jeu (geste ample, lame qui change de main à l\'événement du clip, garde basse)', async () => {
+  const lib = { draw: M.clips_act.ACTS.draw, sheathe: M.clips_sim.SIM.sheathe, ...M.clips_def.DEF };
+  for (const n of ['draw', 'sheathe', 'draw_belt', 'sheathe_belt', 'draw_back', 'sheathe_back', 'draw_bow', 'sheathe_bow']) {
+    const c = lib[n], ev = c && /^([.\d]+):(draw|sheathe)$/.exec(c.ev || ''), K = String(c && c.k);
+    assert(ev && +ev[1] > 0.2 && +ev[1] <= c.d - 0.3 && ev[2] === n.split('_')[0], n + ' : la main atteint le fourreau avant la fin (' + (c && c.ev) + ', ' + (c && c.d) + ' s)');
+    if (n.startsWith('draw')) assert(/ua[RL]:-(1\.[5-9]|2\.\d)/.test(K) && c.d >= 0.9, n + ' : la lame monte assez haut, assez longtemps, pour se voir de loin');
+  }
+  const g = await src('gfx_carry'), f = await src('anim_flow');
+  assert(/ANIM_HOOKS\.clipEvent = /.test(g) && /prevEv\(name, e, m\)/.test(g), 'l\'arme change de place à l\'événement du clip, sans couper le crochet d\'anim_touch');
+  assert(/u\.armed = /.test(g) && /u\.fight \? 1 : u\.armed/.test(f) && /HANDK = \{[^}]*sword: 1\.[3-9]/.test(g), 'lame tirée : garde basse et arme en main grossie');
+});
 // <<< tests équipement porté
 const ok = results.filter((r) => r[0]).length;
 const lines = results.map((r) => (r[0] ? '✅ ' : '❌ ') + r[1] + (r[2] ? '\n   ' + r[2] : ''));

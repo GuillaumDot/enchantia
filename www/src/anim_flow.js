@@ -107,7 +107,7 @@ function locoStep(F, u, dt, mesh) { // poids des allures selon la posture et la 
   lc.limp += ((u.hurt || (u.injury | 0) & 12 ? 1 : 0) - lc.limp) * Math.min(1, dt * 4);
   const yr = Number.isFinite(lc.yaw) && dt > 0 ? Math.abs(wrap(mesh.rotation.y - lc.yaw)) / dt : 0; lc.yaw = mesh.rotation.y;
   lc.shuf += ((spd < 0.3 ? s01(0.8, 3, yr) : 0) - lc.shuf) * Math.min(1, dt * 8); // pivot sur place : petits pas, pas de glissade
-  lc.fight += ((u.fight ? 1 : 0) - lc.fight) * Math.min(1, dt * 5); // en combat : la garde remplace le repos
+  lc.fight += ((u.fight ? 1 : u.armed || 0) - lc.fight) * Math.min(1, dt * 5); // en combat : la garde remplace le repos ; lame tirée hors combat (gfx_carry u.armed) : à demi en garde
   const m = lc.m, r = lc.run * (1 - lc.limp), sh = lc.shuf * 0.55, st = lc.p[0];
   W.idle = st * (1 - m) * (1 - sh) * (1 - lc.fight); W.fight = st * (1 - m) * (1 - sh) * lc.fight; W.shuf = st * (1 - m) * sh; W.walk = st * m * (1 - r) * (1 - lc.limp); W.limp = st * m * lc.limp; W.run = st * m * r;
   W.crouch = lc.p[1] * (1 - m); W.cwalk = lc.p[1] * m; W.prone = lc.p[2] * (1 - m); W.crawl = lc.p[2] * m;

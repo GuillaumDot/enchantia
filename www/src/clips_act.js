@@ -57,6 +57,6 @@ export const ACTS = {
   bite: { d: 1.5, ev: '.4:bite', k: `.35|${MOUTH} hd:.05;.7|${MOUTH} hd:.05;.95|uaR:-.3,-.45,.05 faR:-1.45 haR:0 hd:.1;1.15|hd:.04;1.5|uaR:0 faR:0 hd:0` },
   // À cheval : à califourchon, cuisses ouvertes autour du flanc, genoux pliés, les mains basses aux rênes ; le bassin suit le trot
   ride: { d: 0.6, loop: 1, k: '0|hp:0,0,0,0,-.42 sp:.12 ch:.05 hd:-.05 th:-1.2,0,.55 sh:1.3 ft:.3 ua:-.5,0,.12 fa:-1.15;.3|hp:0,0,0,0,-.37 sp:.17 ch:.08 hd:-.08 th:-1.2,0,.55 sh:1.3 ft:.3 ua:-.46,0,.12 fa:-1.22;.6|hp:0,0,0,0,-.42 sp:.12 ch:.05 hd:-.05 th:-1.2,0,.55 sh:1.3 ft:.3 ua:-.5,0,.12 fa:-1.15' },
-  // Dégainer : la main va à la hanche opposée, la lame sort et monte en garde
-  draw: { d: 0.7, ev: '.3:draw', k: '.22|uaR:-.35,-1.1,.05 faR:-1.5 ch:.05,.2;.45|uaR:-1.2,-.2,.3 faR:-.6 ch:0,-.1;.7|uaR:0 faR:0 ch:0' }
+  // Dégainer : les yeux et la main vont à la hanche opposée, la lame sort haut (qu'on la voie de loin), puis redescend en garde basse
+  draw: { d: 1, ev: '.32:draw', k: '.22|uaR:-.35,-1.1,.05 faR:-1.5 ch:.05,.25 hd:.18,.15;.32|uaR:-.4,-1.05,.05 faR:-1.45 ch:.05,.27 hd:.2,.15;.58|uaR:-2.3,-.25,.45 faR:-.35 ch:0,-.15 hd:-.05 sp:-.05;.75|uaR:-2.2,-.25,.45 faR:-.45 ch:0,-.12 hd:0 sp:-.03;1|uaR:0 faR:0 ch:0 hd:0 sp:0' }
 };

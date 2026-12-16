@@ -48,7 +48,7 @@ export const DEF = {
   // grande arme en travers du dos (main droite par-dessus l'épaule), arme à la hanche droite, arc dans le dos (main gauche).
   draw_back: { d: 0.9, ev: '.4:draw', k: K(`.2|uaR:-2.7,.3,.35 faR:-2 ch:0,.25 hd:0,.2 sp:-.05;.4|uaR:-2.75,.3,.35 faR:-2.05 ch:0,.28;.62|uaR:-2.2,-.3,.4 faR:-.9 ch:0,-.15 sp:.08;.9|${Z}`) },
   sheathe_back: { d: 1, ev: '.6:sheathe', k: K(`.3|uaR:-2.4,-.2,.4 faR:-1 ch:0,-.1;.6|uaR:-2.75,.3,.35 faR:-2.05 ch:0,.28 hd:0,.2 sp:-.05;.75|uaR:-2.6,.3,.35 faR:-1.9;1|${Z}`) },
-  draw_belt: { d: 0.8, ev: '.32:draw', k: K(`.2|uaR:.15,.1,.25 faR:-.9 ch:0,-.1 hd:.2;.32|uaR:.18,.1,.25 faR:-.95 hd:.22;.55|uaR:-1.1,-.2,.2 faR:-.5 ch:0,.05;.8|${Z}`) },
+  draw_belt: { d: 0.95, ev: '.32:draw', k: K(`.2|uaR:.15,.1,.25 faR:-.9 ch:0,-.1 hd:.25;.32|uaR:.18,.1,.25 faR:-.95 hd:.25;.6|uaR:-1.6,-.2,.3 faR:-.9 ch:0,.08 hd:0;.72|uaR:-1.55,-.2,.3 faR:-.85 ch:0,.06;.95|${Z}`) },
   sheathe_belt: { d: 0.85, ev: '.55:sheathe', k: K(`.3|uaR:-.8,-.1,.2 faR:-.6;.55|uaR:.15,.1,.25 faR:-.9 hd:.25 ch:0,-.1;.85|${Z}`) },
   draw_bow: { d: 0.95, ev: '.4:draw', k: K(`.2|uaL:-2.7,.3,.35 faL:-2 ch:0,-.25 hd:0,-.2;.4|uaL:-2.75,.3,.35 faL:-2.05 ch:0,-.28;.65|uaL:-1.3,-.1,.2 faL:-.3 ch:0,.05;.95|${Z}`) },
   sheathe_bow: { d: 1, ev: '.6:sheathe', k: K(`.3|uaL:-1.3,-.1,.2 faL:-.3;.6|uaL:-2.75,.3,.35 faL:-2.05 ch:0,-.28 hd:0,-.2;.75|uaL:-2.6,.3,.35 faL:-1.9;1|${Z}`) },
