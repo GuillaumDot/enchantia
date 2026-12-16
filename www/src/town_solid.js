@@ -14,7 +14,10 @@ const SOFT = /laundry|mushroom|banner|boat|haystack/;
 const ACC = { tavern: 'prop_barrel', tavern_port: 0, smithy: 'forge_anvil', temple: 'shrine_z1', barracks: 0, prison: 'prop_barricade', bathhouse: 'prop_well', mill: 'prop_cart', herbalist: 0, stable: 0, black_market: 'prop_crate_02', cemetery: 'tombstone_01' };
 
 function lot(x, y) { for (let dy = -1; dy <= 1; dy++) for (let dx = -1; dx <= 1; dx++) solid(K(x + dx, y + dy)); }
-function prop(k, x, y) { if (!SOFT.test(k)) solid(K(Math.round(x), Math.round(y))); }
+function prop(k, x, y, sx = 1, rot = 0) {
+  if (SOFT.test(k)) return;
+  if (sx >= 2 && /archway/.test(k)) { for (const d of [-0.8, 0.8]) solid(K(Math.round(x + Math.cos(rot) * d * sx), Math.round(y - Math.sin(rot) * d * sx))); return; } // arche géante : ses deux piles, on passe dessous
+  const r = sx >= 2 ? 1 : 0; for (let dy = -r; dy <= r; dy++) for (let dx = -r; dx <= r; dx++) solid(K(Math.round(x) + dx, Math.round(y) + dy)); } // grand décor (points remarquables) : 3x3 cases
 
 for (const t of SETTLEMENTS) {
   for (const l of t.lots) {
@@ -29,7 +32,7 @@ for (const t of SETTLEMENTS) {
 }
 for (const t of SITES) { // auberge, cabane des bûcherons, feu, piles de bois, butin du repaire (settle_sites.js) ; postes des habitants libres
   for (const l of t.lots) lot(l.x, l.y);
-  for (const p of t.props) prop(p.k, p.x, p.y);
+  for (const p of t.props) prop(p.k, p.x, p.y, p.sx, p.rot);
   for (const a of t.anchors) KEEP.add(K(a.x, a.y));
 }
 for (const [x, y] of fenceAt.cells()) solid(K(x, y)); // clôtures et murets : toute case sous une lisse, pas seulement le milieu d'une pièce (fence_line.js)

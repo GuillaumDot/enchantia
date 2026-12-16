@@ -4,6 +4,7 @@
 // (ancres -> town_life) et son ambiance (amb -> audio_loc). Construits par settle_sites.layoutSites avec ses outils (h).
 import { TC, hf, put, at, disk, fillRect, track } from './settle_grid.js';
 import { pondAt } from './settle_feat.js';
+import { toward } from './settle_land.js';
 import { fenceRun } from './fence_line.js';
 
 export const CAMPS = [ // road + u : le long de cette route, en retrait de `off` cases (côté side) ; by : entre ces bourgs, à l'écart (repaires cachés) ; la graine et le pays fixent la place (settle_sites.place)
@@ -32,7 +33,8 @@ export const CAMP_BUILD = {
     h.A(t, t.x - cx * 2.4, t.y - cy * 2.4, 4); h.A(t, t.x + 1.6, t.y + 1.4, 5); h.A(t, t.x + cx * 2.6 + cy, t.y + cy * 2.6 - cx, 0, 0, 7);
   },
   fisher(t, roads, h) { // étang poissonneux, deux cabanes sur pilotis, ponton, barques, filets, tonneaux de salaison
-    const a = way(t, roads, h, 3), cx = Math.cos(a), cy = Math.sin(a), wx = Math.round(t.x - cx * 4), wy = Math.round(t.y - cy * 4);
+    const ar = way(t, roads, h, 3), wa = toward(t.x, t.y, 4, t.r + 10, 'wet'), a = wa === null ? ar : wa + Math.PI; // ponton et bassin du côté du lac
+    const cx = Math.cos(a), cy = Math.sin(a), wx = Math.round(t.x - cx * 4), wy = Math.round(t.y - cy * 4);
     pondAt(wx, wy, 3.4, t.id); disk(t.x + cx * 2, t.y + cy * 2, 1.4, TC.PLAZA); h.P(t, 'campfire_01', t.x + cx * 2, t.y + cy * 2); t.camp = [Math.round(t.x + cx * 2), Math.round(t.y + cy * 2)];
     for (const sd of [-1, 1]) { h.lot(t, t.x + cy * sd * 5 - cx * 0.5, t.y - cx * sd * 5 - cy * 0.5, Math.atan2(-cy * sd, cx * sd), 'stilt_hut', 0.86); h.P(t, 'laundry_line', t.x + cy * sd * 2.6 - cx * 0.6, t.y - cx * sd * 2.6 - cy * 0.6, a); }
     h.P(t, 'bldg_dock', t.x - cx * 0.9, t.y - cy * 0.9, Math.atan2(-cx, -cy)); h.P(t, 'boat_row', wx + cy * 1.6, wy - cx * 1.6, a + 0.7); h.P(t, 'boat_barque', wx - cy * 1.4 - cx, wy + cx * 1.4 - cy, a - 0.4);

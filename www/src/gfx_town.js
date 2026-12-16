@@ -48,6 +48,16 @@ function put(spawn, ctx, key, x, y, rot, sx = 1, sz = sx, pi = -1) { // pi : ran
   return a;
 }
 
+function big(spawn, ctx, p, i) { // pièce d'un point remarquable (settle_marks.js) : seule, à l'échelle entière, vue de plus loin qu'un décor
+  const t = curT, rec = cur; curT = null; const a = put(spawn, ctx, p.k, p.x, p.y, p.rot, p.sx, p.sx, i); curT = t;
+  if (a) { a.scale.y = p.sx; a.userData.vr = 120; return a; }
+  ctx.townLoad(p.k).then(() => { // arbre de la flore (sans repli) : posé quand son modèle arrive
+    const b = !rec.dead && spawn(ctx, p.k, p.x * C, p.y * C, p.rot); if (!b) return;
+    b.position.y = heightAt(ctx.grid, p.x, p.y); b.scale.setScalar(p.sx); Object.assign(b.userData, { town: 1, vr: 120 }); rec.pieces.push(b);
+  });
+  return null;
+}
+
 export function placeTowns(ctx, spawn, load) { // à l'init : rien n'est instancié ; townTick construit les bourgs proches (streaming)
   ctx.townTick = townTick; ctx.townLoad = load; ctx.townSpawn = spawn; ctx.townObjs = new Map(); ctx.setPieces = ctx.setPieces || []; // liste vide : updateSetPieces appelle quand même townTick
   ctx.bridgeScan = ROADS.map((r) => new Uint8Array(r.cells.length >> 1)); ctx.bridgeSpawn = spawn;
@@ -88,7 +98,7 @@ function buildTown(ctx, t) {
     for (const w of t.works || []) put(spawn, ctx, w.k, w.x, w.y, w.rot, w.sx, w.sx); // bâtiments de travail des motifs (settle_kits.js)
   } else for (const l of t.lots) { lotId = (roomAt(l.x, l.y) || cur).id | 0; put(spawn, ctx, l.key, l.x, l.y, l.rot, l.sx, l.sx); } // lieu de regroupement (settle_sites.js)
   lotId = 0;
-  t.props.forEach((p, i) => put(spawn, ctx, p.k, p.x, p.y, p.rot, p.sx || 1, p.sx && !BATCH.test(p.k) ? p.sx : 1, i));
+  t.props.forEach((p, i) => (t.kind === 'mark' && p.sx > 1.3 ? big(spawn, ctx, p, i) : put(spawn, ctx, p.k, p.x, p.y, p.rot, p.sx || 1, p.sx && !BATCH.test(p.k) ? p.sx : 1, i)));
   const fz = fenceMesh(ctx, t); for (const w of fz.stones) put(spawn, ctx, 'ruin_wall_01', w.x, w.y, w.rot, w.sx, 1); // clôtures et murets tracés (fence_line.js, gfx_fence.js)
   if (fz.g) { ctx.scene.add(fz.g); rec.groups.push(fz.g); }
   const bd = boardAt(t.id); if (bd) put(spawn, ctx, 'notice_board', bd.x, bd.y, bd.rot); // panneau d'affichage de la place (boards.js), hors t.props : les rangs des objets déplaçables ne bougent pas
