@@ -96,13 +96,13 @@ function depart(s, c, key) { // au bourg (ou au carrefour) : choisir la destinat
   const [r, d] = best[0]; if (aimAt(s, c, r, d) === 'jump') place(c); c.st = 0; c.stuck = 0; c.to = best[1].id; // on rejoint la voie de la route choisie par les rues, demi-tour en boucle s'il le faut
 }
 
-function wreck(s, c) { // cheval mort : la charrette reste où elle est, sa cargaison devient un tas fouillable ; le roulier rentre à pied
+function wreck(s, c, left = 0) { // cheval mort (left : dételé et emmené, steed.js) : la charrette reste où elle est, sa cargaison devient un tas fouillable ; le roulier rentre à pied
   strand(s, c, 'wreck'); delete c.bog; delete c.by;
   c.st = 2; c.h = -1; c.rot = 0;
   const inv = {}; for (const k in c.g) if (c.g[k] >= 1) inv[ITEM_OF[k]] = Math.floor(c.g[k]); if (c.c >= 1) inv.copper = Math.floor(c.c);
   c.g = {}; c.c = 0;
   dropAt(s, c.cx, c.cy, inv); // la cargaison se répand au sol (ground.js)
-  s.events.push({ t: 'cart_wreck', id: c.id, x: c.cx, y: c.cy, tick: s.tick });
+  s.events.push({ t: 'cart_wreck', id: c.id, x: c.cx, y: c.cy, left, tick: s.tick });
 }
 
 function shove(s, w, from) { // l'épave est poussée sur le bas-côté (première case libre hors chaussée, jusqu'à trois cases) ; sur un pont, elle bascule à l'eau
@@ -134,7 +134,7 @@ export function stepCarts(s) {
     if (c.st >= 2) continue;
     const n = c.h >= 0 ? getNpc(s, c.h, N) : null;
     const he = (c.h >= 0 && s.ext[c.h]) || {};
-    if (!n || !(n.bitFlags & FL.ALIVE) || he.cart !== c.id || he.follow || he.tamed) { delete he.cart; wreck(s, c); continue; } // cheval mort, ou dételé et emmené : la charrette reste là
+    if (!n || !(n.bitFlags & FL.ALIVE) || he.cart !== c.id || he.follow || he.tamed) { delete he.cart; wreck(s, c, n && n.bitFlags & FL.ALIVE ? 1 : 0); continue; } // cheval mort, ou dételé et emmené : la charrette reste là
     const dv = stepCarter(s, c, hour), end = c.k === 0 || c.k === len(c.r) - 1 || c.pk; // 2 : le roulier mène ; 1 : il dort, se bat ou fuit ; 0 : personne (pk : garé derrière le relais)
     if (n.bitFlags & (FL.COMBAT | FL.FLEE)) continue; // attaqué : l'attelage s'immobilise
     if (c.st === 1 || dv < 2) { // à l'arrêt, le cheval reste dans ses brancards ; on repart au jour, roulier éveillé

@@ -12,6 +12,7 @@ import { bumpDoor } from './doors.js'; import { stepInteriorFx } from './gfx_int
 import { paceOf, stagger } from './body.js';
 import { bumpPush, dragPace, dragAfterStep } from './movables.js';
 import { climbStick, climbBump, stepClimbUi } from './ui_climb.js';
+import { steedOf } from './steed.js';
 
 const N = {}, DEAD = 0.18, RUN = 0.86, R_PX = 52; // zone morte, seuil de course, rayon du stick (px)
 const STEP_S = [1.0, 1.6, 2.4], RUN_S = 0.5, CELL = 2; // s par case (2 m) : debout 2 m/s (cycle walk 1,0 s), accroupi, couché ; course 4 m/s
@@ -134,7 +135,7 @@ export function stepMoveInput(app, dt) {
   J.sprint = !tap && v.run && !tired && post === 0 && pace.run && drag === 1;
   if (J.zone) J.zone.classList.toggle('run', J.sprint);
   const amp = tap ? 1 : Math.min(1, 0.6 + (v.m - DEAD) / (RUN - DEAD) * 0.4); // stick à mi-course : marche lente
-  const stepS = (J.sprint ? RUN_S : STEP_S[post] * (tired ? 1.25 : 1) * pace.k * drag) / amp;
+  const stepS = (J.sprint ? RUN_S : STEP_S[post] * (tired ? 1.25 : 1) * pace.k * drag) / amp * steedOf.pace(s); // en selle : au trot, au galop si l'on pousse (steed.js)
   u.vmax = CELL / stepS; // loco.js : vitesse de croisière du mesh = vitesse de la simulation
   const c3 = app.ctx || {}, rotA = c3.rotA !== undefined ? c3.rotA : (c3.rot | 0) * Math.PI / 2 + Math.PI / 4; // caméra libre (ctx.rotA) ou quarts de tour
   let d = tap ? tapDir(J, s, p, tap) : stickToGrid(v.x, v.y, rotA);

@@ -27,7 +27,7 @@ export const idxOfMesh = (m) => (m && m.userData && m.userData.entityId ? (m.use
 // Hauteur monde juste au-dessus des cheveux (ou du chapeau) du mesh : l'os Head du LOD affiché (matrice de l'image d'avant), sinon la
 // taille du modèle. Le prénom s'y pose, la parole juste au-dessus.
 plateOf.headY = (m) => {
-  const u = m.userData || {}, R = u.rig, L = R && R.lods[R.cur], k = u.look ? u.look.height || 1 : 1;
+  const u = m.userData || {}, R = u.rig, L = R && R.lods && R.lods[R.cur], k = u.look ? u.look.height || 1 : 1;
   const b = L && (L.hdB || (L.hdB = L.root.getObjectByName('Head')));
   return b ? b.matrixWorld.elements[13] + 0.26 * k : m.position.y + 1.9 * k;
 };

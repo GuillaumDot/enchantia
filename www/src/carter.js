@@ -98,7 +98,7 @@ export function stepCarter(s, c, hour) {
     return 0;
   }
   const f = n.bitFlags, e = s.ext[i];
-  if (f & (FL.COMBAT | FL.FLEE | FL.PRISON)) return 1; // il a quitté son siège : l'attelage attend
+  if (f & (FL.COMBAT | FL.FLEE | FL.PRISON) || c.fl !== undefined) return 1; // il a quitté son siège (c.fl : il a fui le héros, ou gît à côté, cart_heist.js) : l'attelage attend
   if (n.gridX !== c.cx || n.gridY !== c.cy) setNpc(s, i, { gridX: c.cx, gridY: c.cy });
   e.home[0] = c.cx; e.home[1] = c.cy;
   if (hour >= 18 && c.pd !== s.day) { // les gages du soir, sur la bourse de la charrette

@@ -477,12 +477,14 @@ Object.assign(EXPORTS, {
   carry_fx: 'UN_LINES uneaseLine stepCarryFx' });
 // <<< équipement porté
 // >>> charrettes (voies, relais, manœuvres) : listes ajoutées à part, pour ne pas heurter les lignes partagées (tools/addmod.mjs)
-CORE.push('cart_town', 'cart_turn', 'cart_halt'); ALL.push('cart_town', 'cart_turn', 'gfx_cargo', 'cart_halt');
+CORE.push('cart_town', 'cart_turn', 'cart_halt', 'steed', 'cart_heist'); ALL.push('cart_town', 'cart_turn', 'gfx_cargo', 'cart_halt', 'steed', 'cart_heist');
 Object.assign(EXPORTS, {
   cart_town: 'laneFree RELAY townLanes relayOf bayAt',
   cart_turn: 'CPV migrate joinTo uturn aimAt turnBack nearEnd meet around giveWay',
   gfx_cargo: 'cargoOf cargoTick docksTick',
-  cart_halt: 'HALT haltsOf haltAt haltStep' });
+  cart_halt: 'HALT haltsOf haltAt haltStep',
+  steed: 'STEED steedOf takeHorse steedMenu steedUse stepSteed',
+  cart_heist: 'HEIST reactOf fleeCart holdUp unseat heistChoices heistChoose stepHeist' });
 // <<< charrettes (voies, relais, manœuvres)
 const assert = (c, m) => { if (!c) throw new Error(m || 'assertion'); };
 async function test(name, fn) { try { await fn(); results.push([true, name]); } catch (e) { results.push([false, name, e && (e.stack || e.message) || String(e)]); } }
@@ -4366,6 +4368,61 @@ await test('Charrettes : voies jusqu\'au relais des bourgs, personne ne traverse
   const GC = await import(SRC + 'gfx_cargo.js'); assert(JSON.stringify(GC.cargoOf({ 0: 10, 4: 8, 9: 1 })) === '[[0,2],[4,2],[9,1]]' && GC.cargoOf({}).length === 0, 'sacs, tonneaux, caisses');
 });
 // <<< tests charrettes voies
+// >>> tests braquage
+await test('Braquage : le roulier cède, détale ou se bat, on le jette à bas, son cheval se vole, se monte et se revend ; cavalier hélé, désarçonné, dépouillé', async () => {
+  const CV = M.caravan, CR = M.cart_road, CJ = M.cart_jobs, HE = M.cart_heist, SD = M.steed, RD = M.riders, CM = M.cart_make, RP = M.repute, SQ = await import(SRC + 'squad.js'), EC = M.economy, ST = M.settlement, NI = await import(SRC + 'interact_npc.js');
+  const s = createWorldState(7); M.collide.installCollide(s, M.grid.getCell); const hero = spawn(s, { gridX: 30, gridY: 96, bitFlags: FL.PLAYER, copper: 50, level: 5, bodyFitness: 120 }); s.playerIdx = hero; s.ext[hero] = { perks: [], traits: [], inv: {}, gear: { weapon: 'fists', armor: null }, spells: {}, points: 0 };
+  M.town_life.populateTowns(s); M.world_tick.installWorld(s); const L = CV.cartsOf(s), awake = (i) => setNpc(s, i, { bitFlags: getNpc(s, i).bitFlags & ~FL.ASLEEP });
+  const run = (n, m0 = 600) => { for (let k = 0; k < n; k++) { s.minute = m0 + k; s.tick += 10; s.w.cl.wet = 0; s.weather = 0; CV.stepCarts(s); RD.stepRiders(s); CJ.stepCartJobs(s); HE.stepHeist(s); } };
+  const put = (c, r, k) => { const P = CR.PATHS[r]; c.r = r; c.d = 1; c.k = k; c.st = 0; c.x = P[k * 2]; c.y = P[k * 2 + 1]; c.cx = P[(k - 1) * 2]; c.cy = P[(k - 1) * 2 + 1]; for (const f of ['by', 'kb', 'hs', 'hv', 'bog', 'tip', 'pk']) delete c[f]; setNpc(s, c.h, { gridX: c.x, gridY: c.y }); setNpc(s, c.drv, { gridX: c.cx, gridY: c.cy }); CV.stepCarts.index(s); };
+  const dist = (a, x, y) => Math.max(Math.abs(getNpc(s, a).gridX - x), Math.abs(getNpc(s, a).gridY - y)), beside = (c) => { for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1], [1, 1], [-1, -1], [1, -1], [-1, 1]]) if (!s.blocked(c.cx + dx, c.cy + dy) && !s.wt.cartAt.get((c.cx + dx) * 4096 + c.cy + dy)) return setNpc(s, hero, { gridX: c.cx + dx, gridY: c.cy + dy }); };
+  const crimes = (k) => RP.soc(s).cr.filter((q) => q.k === k).length, r0 = CR.PATHS.findIndex((P, r) => CR.roadLen(r) > 80), cs = L.filter((q) => q.st < 2 && q.drv >= 0 && q.h >= 0); assert(cs.length >= 3, 'des attelages');
+  cs.forEach((q, n) => put(q, r0, 20 + n * 14)); // trois attelages bien séparés sur la même grand-route
+  // qui cède, qui fuit, qui se bat : selon ce qu'il est et ce qu'est le héros
+  const [c, c2, c3] = cs, d = c.drv; setNpc(s, d, { level: 5, moral: 100, hp: 100, maxHp: 100 });
+  setNpc(s, hero, { level: 14 }); assert(HE.reactOf(s, d) === 'yield', 'bien plus fort : il cède');
+  setNpc(s, hero, { level: 5 }); setNpc(s, d, { level: 9, moral: 200 }); assert(HE.reactOf(s, d) === 'fight', 'plus aguerri : il se bat');
+  const timid = cs.find((q) => { setNpc(s, q.drv, { level: 5, moral: 100, hp: 100, maxHp: 100 }); return HE.reactOf(s, q.drv) === 'flee'; }); assert(timid, 'ni l\'un ni l\'autre : il fuit'); setNpc(s, d, { level: 5, moral: 100 });
+  // « Vide ta charrette ! » : il saute de son siège et détale ; la charrette reste, on peut fouiller et dételer ; il donnera l'alarme
+  const f = timid, fd = f.drv; beside(f); s.minute = 599; const e0 = crimes('extort'), ev0 = s.events.length, rf = CJ.robCart(s, f);
+  assert(rf.flee && f.fl !== undefined && dist(fd, f.cx, f.cy) >= 1 && crimes('extort') === e0 + 1 && RP.soc(s).cr.at(-1).w.includes(fd) && s.events.slice(ev0).some((e) => e.t === 'cart_flee'), 'il détale et sera témoin');
+  const mk = CJ.cartLook(s, f).menu.map((o) => o.k); assert(mk.includes('search') && mk.includes('unhitch'), 'charrette laissée : fouiller, dételer (' + mk + ')');
+  const kf = f.k; run(12); assert(f.k === kf && f.fl !== undefined && dist(fd, getNpc(s, hero).gridX, getNpc(s, hero).gridY) >= 4, 'il se tient loin tant que le héros est là, rien ne roule');
+  setNpc(s, hero, { gridX: f.cx + 40, gridY: f.cy }); run(40, 620); assert(f.fl === undefined && dist(fd, f.cx, f.cy) === 0, 'le héros parti, il revient à son siège'); run(6, 670); assert(f.k !== kf, 'et repart');
+  // le jeter à bas : force contre force ; raté contre plus fort, il réagit ; réussi, il tombe sonné à côté de sa charrette
+  const g = cs.find((q) => q !== f), gd = g.drv; beside(g); setNpc(s, hero, { level: 1, bodyFitness: 0, fatigue: 0 }); setNpc(s, gd, { level: 9, moral: 200, bodyFitness: 255, hp: 100, maxHp: 100 });
+  assert(NI.npcChoices(s, gd).some((o) => o.k === 'heist:pull'), 'sujet du roulier : le jeter à bas'); const a0 = crimes('assault'), rm = HE.unseat(s, gd);
+  assert(rm.fight && s.combat && crimes('assault') === a0 + 1 && g.fl === undefined, 'raté contre plus fort : il se défend'); s.combat = null; setNpc(s, gd, { bitFlags: getNpc(s, gd).bitFlags & ~FL.COMBAT }); delete s.ext[gd].feud;
+  setNpc(s, hero, { level: 14, bodyFitness: 255, fatigue: 0, posture: 1 }); setNpc(s, gd, { level: 3, moral: 100, bodyFitness: 0 }); const hp0 = getNpc(s, gd).hp, rd = HE.unseat(s, gd);
+  assert(rd.down && g.fl !== undefined && getNpc(s, gd).bitFlags & FL.ASLEEP && s.ext[gd].ko > s.tick && getNpc(s, gd).hp < hp0 && dist(gd, g.cx, g.cy) === 1 && s.events.some((e) => e.t === 'cart_pull' && e.ok), 'jeté à bas : sonné au bord du chemin');
+  setNpc(s, hero, { posture: 0 }); const kg = g.k; run(3, 700); assert(g.k === kg, 'sans meneur sur le siège, l\'attelage attend');
+  // dételer : le cheval suit le héros, c'est un vol ; la charrette reste là, le roulier rentrera à pied
+  const h = g.h, lv = CM.horseLv(s, h), t0 = crimes('theft') + RP.soc(s).ev.length, ru = CJ.cartUse(s, hero, g, 'unhitch');
+  assert(ru.ok && s.ext[h].follow === 1 && s.ext[h].hot === 1 && s.ext[h].cart === undefined && SD.steedOf(s) === h && crimes('theft') + RP.soc(s).ev.length === t0 + 1 && SQ.mates(s).includes(h), 'cheval dételé et emmené : un vol');
+  assert(!SD.takeHorse(s, c3.h).ok, 'un seul cheval à la fois'); run(2, 705); assert(g.st === 2 && g.h === -1 && g.fl === undefined && s.ext[gd].cart !== g.id, 'la charrette reste, brancards à terre');
+  // en selle : le pas du cheval, la bête sous le héros ; accroupi ou au combat, pied à terre
+  const up = SD.steedMenu(s, h, 1); assert(up && up.sub === 'steed' && up.menu.some((o) => o.k === 'up') && SD.steedOf.pace(s) === 1, 'à la bride : on peut monter');
+  assert(SD.steedUse(s, h, 'up').ok && SD.steedOf.up(s) === h && Math.abs(SD.steedOf.pace(s) - (SD.STEED.pace - lv * SD.STEED.per)) < 1e-9 && SD.steedOf.pace(s) < 0.7, 'en selle : plus vite qu\'à pied');
+  const hx = getNpc(s, hero).gridX + 3, hy = getNpc(s, hero).gridY; setNpc(s, hero, { gridX: hx, gridY: hy }); SQ.stepSquad(s); assert(dist(h, hx, hy) === 0 && SD.steedMenu(s, h, 0).menu[0].k === 'down', 'la bête reste sous lui');
+  setNpc(s, hero, { posture: 1 }); HE.stepHeist(s); assert(SD.steedOf.up(s) === -1 && SD.steedOf.pace(s) === 1 && s.ext[h].order === 'follow', 'accroupi : pied à terre'); setNpc(s, hero, { posture: 0 });
+  // l'éleveur le rachète : l'argent sort de la caisse du bourg, le cheval retourne à l'écurie
+  const T = ST.SETTLEMENTS.find((q) => CM.studOf(q)), S = CM.studs(s), tw = EC.townOf(s, T.id); S[T.id] = [2]; tw.c = 500; setNpc(s, hero, { gridX: Math.round(T.x), gridY: Math.round(T.y) }); setNpc(s, h, { gridX: Math.round(T.x) + 1, gridY: Math.round(T.y) });
+  const sell = SD.steedMenu(s, h, 1).menu.find((o) => o.k === 'sell'), cu = getNpc(s, hero).copper, pay = Math.round(CM.horsePrice(lv) * SD.STEED.hot); assert(sell && sell.label.includes(pay + ' c'), 'l\'éleveur fait son prix (volé : moins)');
+  assert(SD.steedUse(s, h, 'sell').ok && getNpc(s, hero).copper === cu + pay && tw.c === 500 - pay && S[T.id].length === 2 && S[T.id][1] === lv && !(getNpc(s, h).bitFlags & FL.ALIVE) && SD.steedOf(s) === -1, 'vendu : rien ne sort de nulle part');
+  // cavaliers : hélé il retient sa bête ; jeté bas il tombe, se relève et reprend son cheval au galop ; menacé par bien plus fort il le cède
+  for (const id in S) S[id] = [2, 3, 4]; s.minute = 365; RD.stepRidersDay(s); const R = s.w.rid || []; assert(R.length > 0, 'des cavaliers');
+  const i = R[0], e = s.ext[i], hm = e.mount, at = () => [getNpc(s, i).gridX, getNpc(s, i).gridY], hail = () => setNpc(s, hero, { gridX: at()[0] + 1, gridY: at()[1] }); awake(i); setNpc(s, i, { level: 3, moral: 100, bodyFitness: 0, hp: 100, maxHp: 100 });
+  hail(); let q = at(); s.minute = 600; RD.stepRiders(s); assert(dist(i, q[0], q[1]) === 0, 'hélé : il retient sa bête'); assert(NI.npcChoices(s, i).some((o) => o.k === 'heist:down') && NI.npcChoices(s, i).some((o) => o.k === 'heist:pull'), 'sujets du cavalier');
+  setNpc(s, hero, { posture: 1, fatigue: 0 }); const rr = HE.unseat(s, i); setNpc(s, hero, { posture: 0 });
+  assert(rr.down && e.mount === undefined && s.ext[hm].of === i && getNpc(s, i).bitFlags & FL.ASLEEP && RD.mountOf(s, i) === -1, 'désarçonné : à terre, sonné, sa bête à côté');
+  const tk = SD.steedMenu(s, hm, 1); assert(tk && tk.menu[0].k === 'take', 'son cheval est à prendre');
+  awake(i); delete s.ext[i].ko; s.minute = 610; HE.stepHeist(s); assert(e.mount === hm && s.ext[hm].rider === i && RD.mountOf(s, i) === hm, 'relevé, il saute en selle'); q = at(); RD.stepRiders(s); assert(dist(i, q[0], q[1]) >= 4, 'et file au galop');
+  s.wt.heist.clear(); delete s.wt.hail; hail(); const e1 = crimes('extort'), ry = HE.holdUp(s, i);
+  assert(ry.horse === hm && e.mount === undefined && s.ext[hm].follow === 1 && SD.steedOf(s) === hm && crimes('extort') === e1 + 1 && RP.soc(s).cr.at(-1).v === CM.horsePrice(CM.horseLv(s, hm)), 'menacé par bien plus fort : il met pied à terre et cède sa bête');
+  q = at(); s.minute = 620; RD.stepRiders(s); assert(dist(i, q[0], q[1]) === 0, 'les mains levées tant que le héros est là');
+  assert(/stepHeist\(s\)/.test(await src('world_tick')) && /steedOf\.pace\(s\)/.test(await src('input_move')) && /o === 'ride'/.test(await src('squad')) && /steedOf\.up\(s\)/.test(await src('cart_fx')), 'branché : minute du monde, pas du héros, escouade, rendu');
+});
+// <<< tests braquage
 await test('Avant-combat : sens propres à chacun, discrétion, vitesse, jugement avant d\'engager, le plus vif d\'abord, pris sur le vif', async () => {
   const I = M.initiative, J = M.judge, P = M.perceive, T = await import(SRC + 'threat.js'), C = await import(SRC + 'combat.js'), Rl = await import(SRC + 'relations.js');
   const mk = (seed) => { const s = createWorldState(seed); s.minute = 720; s.tick = 400; s.playerIdx = spawn(s, { gridX: 10, gridY: 10, bitFlags: FL.PLAYER }); return s; };
