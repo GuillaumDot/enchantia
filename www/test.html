@@ -621,6 +621,16 @@ Object.assign(EXPORTS, {
   need_self: 'SELF vacantOf selfNeeds',
   need_use: 'USE PERSONAL useNeed useTarget doUse useLine stepNeedUseDay' });
 // <<< besoins réels
+// >>> emprise des objets : listes ajoutées à part, pour ne pas heurter les lignes partagées (tools/addmod.mjs)
+CORE.push('foot', 'foot_data', 'foot_bumps', 'obj_use'); ALL.push('foot', 'foot_data', 'foot_bumps', 'obj_use', 'gfx_use', 'use_fx');
+Object.assign(EXPORTS, {
+  foot: 'FOOTR footOf footDiscs footRects cellShut',
+  foot_data: 'FOOT_MASK FOOT_DATA',
+  foot_bumps: 'footBumps',
+  obj_use: 'USE USE_FR kindOf usersOf seatOf standUp usesOf useObj feedUse stepUse seatedStill installUse findUseAction useAct',
+  gfx_use: 'seatUsers',
+  use_fx: 'showUse' });
+// <<< emprise des objets
 const assert = (c, m) => { if (!c) throw new Error(m || 'assertion'); };
 async function test(name, fn) { try { await fn(); results.push([true, name]); } catch (e) { results.push([false, name, e && (e.stack || e.message) || String(e)]); } }
 const src = (m) => (globalThis.__readSrc ? globalThis.__readSrc(m) : fetch(SRC + m + '.js').then((r) => r.text()));
@@ -3516,10 +3526,10 @@ await test('Objets : plus rien n\'est décor — pousser, tirer, bousculer ; la 
   assert(Mv.objCount() > 250 && Mv.objCount() < total, `catalogue : ${Mv.objCount()} objets déplaçables sur ${total} décors (le maçonné, le planté, les tas restent)`);
   let fixed = 0; for (const t of all) t.props.forEach((q, i) => { const o = Mv.objById(s, t.id * 1024 + i); if (Hf.objInfo(q.k).fixed) { if (o) fixed++; } else if (!o || o.k !== q.k || o.away) fixed++; }); assert(fixed === 0, 'chaque décor mobile a sa fiche, aucun décor fixe');
   // une caisse solide, une case libre de chaque côté
-  let o = null; for (const t of SETTLEMENTS) for (let i = 0; i < t.props.length && !o; i++) { const q = Mv.objById(s, t.id * 1024 + i); if (q && q.k === 'prop_crate' && s.blocked(q.x, q.y) && !s.blocked(q.x - 1, q.y) && !Mv.canRest(s, q, q.x + 1, q.y) && !Mv.canRest(s, q, q.x + 2, q.y)) o = q; }
+  let o = null; for (const t of SETTLEMENTS) for (let i = 0; i < t.props.length && !o; i++) { const q = Mv.objById(s, t.id * 1024 + i); if (q && q.k === 'prop_crate' && s.blocked(q.x, q.y) && Mv.objAt(s, q.x, q.y).id === q.id && !s.blocked(q.x - 1, q.y) && !Mv.canRest(s, q, q.x + 1, q.y) && !Mv.canRest(s, q, q.x + 2, q.y)) o = q; }
   const hx = o.hx, hy = o.hy, n0 = Mv.objAt(s, hx, hy) && G.getCell(s.grid, hx + 1, hy); at(hx - 1, hy);
   assert(Mv.objAt(s, hx, hy).id === o.id && Mv.kgOf(s, o) === 28, 'objAt : la caisse à sa place');
-  const it = IH.findHeftAction(s, St.getNpc(s, p)), it0 = GP.findInteraction(s); assert(it && it.kind === 'heft' && it0 && (it0.kind === 'heft' || it0.kind === 'talk') && / …$/.test(it.label) && / kg\. .*Il faut \d+ de force ; tu en as \d+/.test(it.text) && it.menu.length === 3 + (it.menu[0].k === 'lift' ? 1 : 0), 'bouton contextuel : « Caisse … » (poids, force qu\'il faut, la sienne) : ' + it.text);
+  const it = IH.findHeftAction(s, St.getNpc(s, p)), it0 = GP.findInteraction(s); assert(it && it.kind === 'heft' && it0 && (it0.kind === 'use' ? it0.menu[0].k === 'look' && it0.menu.some((m) => m.k === 'push') : it0.kind === 'heft' || it0.kind === 'talk') && / …$/.test(it.label) && / kg\. .*Il faut \d+ de force ; tu en as \d+/.test(it.text) && it.menu.length === 3 + (it.menu[0].k === 'lift' ? 1 : 0), 'bouton contextuel : « Caisse … » (poids, force qu\'il faut, la sienne) : ' + it.text);
   s.events.length = 0; let r = null, n = 0; do { r = Mv.bumpPush(s, p, 1, 0); s.tick++; } while (r.st === 'strain' && n++ < 30);
   assert(r.st === 'moved' && n >= 3 && n <= 9 && s.wt.mv.bump.id === null, 'buter contre la caisse : elle cède en ' + n + ' pas');
   o = Mv.objById(s, o.id); const ev = s.events.find((e) => e.t === 'obj_move'); assert(ev && ev.x === hx + 1 && ev.fx === hx && ev.by === p && !ev.home, 'événement obj_move');
@@ -3555,7 +3565,7 @@ await test('Objets : les habitants savent s\'il faut le bouger et s\'ils le peuv
   const St = M.state, Mv = M.movables, Ha = M.haul, Hf = M.heft, IH = M.interact_heft, RP = M.repute, B = await import(SRC + 'npc_bonds.js'), SC = await import(SRC + 'sim_core.js'), { SETTLEMENTS } = await import(SRC + 'settlement.js'), T0 = SETTLEMENTS[0];
   const mk = () => { const s = createWorldState(7); M.collide.installCollide(s, M.grid.getCell); SC.populateWorld(s, { name: 'Aldric' }); SC.installSim(s); s.minute = 9 * 60; const p = s.playerIdx; s.ext[p].hf = 9999; St.setNpc(s, p, { bodyFitness: 230, bodyFat: 120 }); return s; };
   const run = (s, n, f, stop) => { for (let i = 0; i < n; i++) { SC.simTick(s); for (const e of St.drainSimEvents(s)) if (f) f(e); if (stop && stop()) return i; } return n; };
-  const pick = (s, key, skip = [], self) => { for (let i = 0; i < T0.props.length; i++) { const o = Mv.objById(s, T0.id * 1024 + i); if (!o || o.k !== key || skip.includes(o.id) || !s.blocked(o.x, o.y)) continue; for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) if (!s.blocked(o.x - dx, o.y - dy) && !Mv.canRest(s, o, o.x + dx, o.y + dy) && (self === undefined || !s.blocked(o.x + dx, o.y + dy, self))) return { o, dx, dy }; } return null; }; // self : personne derrière (un rondier s'arrête parfois là)
+  const pick = (s, key, skip = [], self) => { for (let i = 0; i < T0.props.length; i++) { const o = Mv.objById(s, T0.id * 1024 + i); if (!o || o.k !== key || skip.includes(o.id) || (Mv.objAt(s, o.x, o.y) || {}).id !== o.id) continue; for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) if (!s.blocked(o.x - dx, o.y - dy) && !Mv.canRest(s, o, o.x + dx, o.y + dy) && (self === undefined || !s.blocked(o.x + dx, o.y + dy, self))) return { o, dx, dy }; } return null; }; // self : personne derrière (un rondier s'arrête parfois là)
   const shove = (s, q) => { St.setNpc(s, s.playerIdx, { gridX: q.o.x - q.dx, gridY: q.o.y - q.dy }); return Mv.pushObj(s, s.playerIdx, q.o, q.dx, q.dy).ok; };
   // 1. l'étal du marchand : il le voit, se fâche, appelle un voisin (trop lourd pour lui seul) et le remet en place
   let s = mk(), p = s.playerIdx, q = pick(s, 'market_stall'), k = Ha.keeperOf(s, q.o); const said = [];
@@ -5642,7 +5652,7 @@ await test('Dégainer et rengainer : chaque objet a son geste (bouclier du dos, 
   assert(go(mk({ wk: 'sword_iron', w: 'sword', at: 'hip' }, 'draw@l', 0.3)) === 0 && go(mk({ wk: 'sword_iron', w: 'sword', at: 'hip' }, 'stow_torch', 0.3)) === 0 && go(mk({ wk: 'bow_wood', w: 'bow', at: 'bowback' }, 'draw_bow', 0.3)) === 0, 'geste en miroir, torche, arc : le geste seul');
   assert(go(mk({ wk: 'sword_iron', w: 'sword', at: 'hip' }, 'sheathe@r', 0.3)) === 1 && go(mk({ wk: 'sword_iron', w: 'sword', at: 'hip' }, 'draw@a', 0.3)) === 1 && go(mk({ wk: 'sword_iron', w: 'sword', at: 'hip' }, 'draw@la', 0.3)) === 0, 'geste ample ou retenu (seul le buste change, anim_lib.varied) : la main va quand même à la poignée ; en miroir, non (vu en vraie partie : le héros rengainait sans toucher son fourreau)');
   const [gc, as, nf, hm, ge, gg, ff, uc, cm, cbd, gh, fr] = await Promise.all(['gfx_carry', 'anim_sim', 'night_fx', 'hit_mark', 'gest_events', 'gfx_grip', 'fight_fx', 'ui_combat', 'combat', 'combat_body', 'gfx_grip_heft', 'fx_router'].map(src));
-  assert(/drawOf\(c, on,/.test(gc) && /drawHold\(u, n\)/.test(gc) && /S\.pad = pad/.test(gc) && /aim\(r, c, L, S\.pad\)/.test(await src('gfx_reach')) && /'hand\|torch'/.test(gc) && /heftRate\(u, n\)/.test(as) && /lampAt/.test(nf) && /u\.lampAt/.test(gh) && /stow_torch/.test(ge), 'chaque objet son geste, à la vitesse de son poids ; torche en main, lumière à sa tête');
+  assert(/drawOf\(c, on,/.test(gc) && /drawHold\(u, n\)/.test(gc) && /S\.pad = pad/.test(gc) && /aim\(r, c, L, S\.pad\)/.test(await src('gfx_reach')) && /'hand\|' \+ k/.test(gc) && /'lantern' : 'torch'/.test(gc) && /heftRate\(u, n\)/.test(as) && /lampAt/.test(nf) && /u\.lampAt/.test(gh) && /stow_torch/.test(ge), 'chaque objet son geste, à la vitesse de son poids ; torche en main, lumière à sa tête');
   assert(/lagOne\(/.test(gg) && /lagAxis\(/.test(gg) && /holdTorch\(/.test(gg) && /shieldDrop\(/.test(gg) && /kindOf\.both\(/.test(gg) && /reachStep\(u, R, L, B, dt\)/.test(gg) && /reachPose\(u, 'R', e1\.obj/.test(gg) && /reachPose\(u, 'L', e2\.obj/.test(gg) && /zoneAt/.test(ff) && /fightLate\.blow\(e\)/.test(fr) && /MATTER/.test(hm) && /spawnSparks/.test(hm), 'inertie, deux mains, torche, bouclier bas ; allonge par zone ; marque selon la matière');
   assert(/heftLine\(pv\)/.test(uc) && /res\.apHeft/.test(cm) && /blowMods\(s, actorIdx, t, w, res, part\)/.test(cm) && /CUT\.test\(w\.base, w, a, t, s\.tick\)/.test(cbd), 'aperçu, PA, zone du coup, trancher selon le coup');
 });
@@ -6552,7 +6562,7 @@ await test('Bourgs selon la graine : sites choisis par le pays, plans et motifs 
 await test('Porter à bras : soulever ce qu\'on peut, le porter (sa case libérée, le poids dans la démarche), le poser ; sauvegarde ; lâché au combat ou trop loin (tote.js)', async () => {
   const SC = await import(SRC + 'sim_core.js'), Mv = M.movables, Hf = M.heft, St = M.state, G = M.grid, TO = M.tote, CT = M.clips_tote, { SETTLEMENTS } = await import(SRC + 'settlement.js');
   const s = createWorldState(7); M.collide.installCollide(s, G.getCell); SC.populateWorld(s, { name: 'Aldric' }); SC.installSim(s);
-  const p = s.playerIdx, at = (x, y) => St.setNpc(s, p, { gridX: x, gridY: y }), N = () => St.getNpc(s, p, {}), find = (k) => { for (const t of SETTLEMENTS) for (let i = 0; i < t.props.length; i++) { const q = Mv.objById(s, t.id * 1024 + i); if (q && q.k === k && s.blocked(q.x, q.y) && !s.blocked(q.x - 1, q.y) && !s.blocked(q.x - 2, q.y)) return q; } return null; };
+  const p = s.playerIdx, at = (x, y) => St.setNpc(s, p, { gridX: x, gridY: y }), N = () => St.getNpc(s, p, {}), find = (k) => { for (const t of SETTLEMENTS) for (let i = 0; i < t.props.length; i++) { const q = Mv.objById(s, t.id * 1024 + i); if (q && q.k === k && s.blocked(q.x, q.y) && Mv.objAt(s, q.x, q.y).id === q.id && !s.blocked(q.x - 1, q.y) && !s.blocked(q.x - 2, q.y)) return q; } return null; };
   const o = find('prop_crate'), c0 = N().carryGrams | 0; at(o.x - 1, o.y); s.events.length = 0;
   assert(!s.w || !s.w.mv || !TO.totes(s).length, 'personne ne porte rien au départ (et toteOf ne crée pas s.w)');
   const c = TO.liftObj(s, p, o);
@@ -6579,17 +6589,17 @@ await test('Porter à bras : les habitants rangent dans leurs bras ; bouton Acti
   const SC = await import(SRC + 'sim_core.js'), Mv = M.movables, St = M.state, G = M.grid, TO = M.tote, GA = M.grip_act, { SETTLEMENTS } = await import(SRC + 'settlement.js');
   const s = createWorldState(7); M.collide.installCollide(s, G.getCell); SC.populateWorld(s, { name: 'Aldric' }); SC.installSim(s); s.minute = 600;
   const p = s.playerIdx, at = (x, y) => St.setNpc(s, p, { gridX: x, gridY: y }), N = () => St.getNpc(s, p, {});
-  let o = null; for (let i = 0; i < SETTLEMENTS[0].props.length && !o; i++) { const q = Mv.objById(s, SETTLEMENTS[0].id * 1024 + i); if (q && q.k === 'prop_crate' && s.blocked(q.x, q.y) && [1, 2, 3].every((d) => !s.blocked(q.x - d, q.y))) o = q; }
-  at(o.x - 1, o.y); const g = GA.findGrip(s, [1, 0]);
-  assert(g && g.verb === 'lift' && g.label === 'Soulever' && !g.end && g.id === o.id, 'devant la caisse : « Soulever »');
-  assert(GA.useGrip(s, g, [1, 0]).ok && TO.toteOf(s, p) && GA.findGrip(s, [1, 0]).verb === 'put' && GA.findGrip(s, [1, 0]).end, 'un appui : dans ses bras ; le bouton dit « Poser »');
+  let o = null; for (let i = 0; i < SETTLEMENTS[0].props.length && !o; i++) { const q = Mv.objById(s, SETTLEMENTS[0].id * 1024 + i); if (q && q.k === 'prop_crate' && Mv.objAt(s, q.x, q.y).id === q.id && [1, 2, 3].every((d) => !s.blocked(q.x - d, q.y))) o = q; } // sa case peut rester ouverte : le modèle n'en couvre qu'une part (foot.js)
+  at(o.x - 1, o.y); const g = GA.findGrip(s, [1, 0]), ua = { id: o.id };
+  assert(g && g.verb === 'use' && g.use === 'look' && g.label === 'Regarder dedans' && !g.end && g.id === o.id && TO.canLift(s, p, o).ok, 'devant la caisse : « Regarder dedans » d\'abord (obj_use.js) ; « Soulever » au menu du contexte');
+  assert(M.obj_use.useAct(s, p, ua, 'lift').ok && TO.toteOf(s, p) && GA.findGrip(s, [1, 0]).verb === 'put' && GA.findGrip(s, [1, 0]).end, 'soulevée : dans ses bras ; le bouton Action dit « Poser »');
   at(o.x - 3, o.y); SC.simTick(s); const e = GA.endGrip(s, [-1, 0]); assert(e.ok && !TO.toteOf(s, p) && Mv.objById(s, o.id).away, 'deux appuis : posé loin de sa place');
   at(o.x - 9, o.y + 2); let who = -1, home = false, carry = -1;
   for (let k = 0; k < 4000 && !home; k++) { SC.simTick(s); for (const v of s.events) { if (v.t === 'obj_lift' && v.idx !== p) who = v.idx; if (v.t === 'obj_put' && v.idx === who && v.home) { home = true; carry = St.getNpc(s, who, {}).carryGrams | 0; } } s.events.length = 0; }
   assert(who >= 0 && home && !Mv.displaced(s).length && carry < 20000, 'un habitant la soulève, la rapporte dans ses bras, la pose à sa place : ' + who);
   let b = null; for (const t of SETTLEMENTS) for (let i = 0; i < t.props.length && !b; i++) { const q = Mv.objById(s, t.id * 1024 + i); if (q && q.k === 'prop_barrel' && s.blocked(q.x, q.y) && !s.blocked(q.x - 1, q.y)) b = q; }
-  at(b.x - 1, b.y); const gb = GA.findGrip(s, [1, 0]); assert(gb && gb.verb === 'grab' && gb.label === 'Saisir' && gb.why === 'heavy', 'trop lourd à porter : « Saisir » (pousser, tirer)');
-  const ub = GA.useGrip(s, gb, [1, 0]); if (ub.ok) { assert(GA.findGrip(s, [1, 0]).verb === 'drop' && GA.endGrip(s, [1, 0]).ok && !Mv.grabbed(s, p), 'deux appuis : lâché'); } else assert(/force/.test(ub.text), 'trop lourd même pour le pousser : ' + ub.text);
+  at(b.x - 1, b.y); const gb = GA.findGrip(s, [1, 0]); assert(gb && gb.verb === 'use' && gb.use === 'look' && TO.canLift(s, p, b).why === 'heavy', 'un tonneau plein : « Regarder dedans » d\'abord ; trop lourd à porter : le tirer est au menu du contexte');
+  const ub = M.obj_use.useAct(s, p, { id: b.id }, 'pull'); if (ub.ok) { assert(GA.findGrip(s, [1, 0]).verb === 'drop' && GA.endGrip(s, [1, 0]).ok && !Mv.grabbed(s, p), 'deux appuis : lâché'); } else assert(/force/.test(ub.text), 'trop lourd même pour le pousser : ' + ub.text);
   const im = await src('input_move'), gh = await src('gfx_heft'), core = await src('sim_core');
   assert(/stepGripUi\(app, dt\)/.test(im) && /!tap && bumpPush/.test(im) && /totePace\(s, s\.playerIdx\)\.k/.test(im) && /stepToteGfx\(ctx, s, p, dt, H\)/.test(gh) && /feedToteFx\(app, ev, H\)/.test(gh) && /stepTote\(s\)/.test(core), 'branché : bouton, allure, rendu, simulation');
 });
@@ -6623,6 +6633,58 @@ await test('Porter, pousser au contact : l\'habitant immobile pose sa charge (le
   assert(HT.ARMS.take > 0 && HT.ARMS.take < TO.TOTE.still && /r\.tip/.test(at_) && /stepContactGfx\(ctx, s, p, dt, H, front\)/.test(gt) && /feedContactFx\(app, ev, H\)/.test(gt) && /t\.w > 0/.test(gh) && /t\.d \|\| SLIDE/.test(gh) && /so\.hx !== undefined/.test(im) && /function drive\(/.test(await src('gfx_contact')), 'branché : doigts sur la cible, contact, objet mené par celui qui le déplace, retard mesuré au contact');
 });
 // <<< tests porter à bras
+// >>> tests emprise et usage des objets
+await test('Emprise au modèle près (foot.js) : une lanterne laisse sa case ouverte, un étal la ferme ; boîtes dures contournées sauf contact voulu (bumps.js)', async () => {
+  const F = M.foot, Bm = M.bumps, Mv = M.movables, St = M.state, G = M.grid, SC = await import(SRC + 'sim_core.js'), { SETTLEMENTS } = M.settlement;
+  const s = createWorldState(7); M.collide.installCollide(s, G.getCell); SC.populateWorld(s, { name: 'Aldric' }); SC.installSim(s);
+  const all = (k) => { const o = []; for (const t of SETTLEMENTS) for (let i = 0; i < t.props.length; i++) { const q = Mv.objById(s, t.id * 1024 + i); if (q && q.k === k) o.push(q); } return o; };
+  const ln = F.footOf('prop_lantern'), st = F.footOf('market_stall');
+  assert(ln && ln.x1 - ln.x0 < 0.5 && ln.z1 - ln.z0 < 0.5 && st.x1 - st.x0 > 3 && F.cellShut(F.footDiscs('prop_lantern', 5, 5), 5, 5) === 0, 'mesurées sur le modèle : lanterne 0,24 m, étal 3,3 m ; la lanterne ne ferme pas sa case');
+  const L = all('prop_lantern'), S = all('market_stall');
+  assert(L.length > 20 && L.every((q) => !s.blocked(q.x, q.y) && Mv.objAt(s, q.x, q.y).id === q.id) && S.length && S.every((q) => s.blocked(q.x, q.y)), 'en jeu : on passe à côté des lanternes (toujours là, à prendre), pas à travers un étal');
+  const B = Bm.bumpReg(), n = M.foot_bumps.footBumps(B, 'prop_crate', 0, 0, 0.3, 1, 1, 77), o = [0, 0];
+  Bm.clearSpot(B, 0, 0, 2, 0, Bm.BUMP.step, Bm.BUMP.clear, o); const out = Math.hypot(o[0], o[1]);
+  Bm.clearSpot(B, 0.2, 0, 2, 0, Bm.BUMP.hard, Bm.BUMP.clear, o);
+  assert(n >= 1 && out > 0.45 && o[0] === 0.2 && Bm.bumpTop(B, 0, 0) < 0.3 && Bm.bumpAhead(B, -2, 0, 2, 0, Bm.BUMP.step), 'la caisse : on en sort par le côté le plus proche, on ne marche pas dessus, elle barre la route ; qui vient au contact exprès (pousser) l\'approche : ' + out.toFixed(2));
+  const cr = all('prop_crate').find((q) => s.blocked(q.x, q.y) && Mv.objAt(s, q.x, q.y).id === q.id), fl = L.find((q) => !s.blocked(q.x + 2, q.y) && !Mv.objAt(s, q.x + 2, q.y));
+  Mv.shift(s, Mv.objById(s, fl.id), fl.x + 2, fl.y, -1); const lx = fl.x + 2;
+  assert(!s.blocked(lx, fl.y) && Mv.objAt(s, lx, fl.y).id === fl.id, 'une lanterne posée ailleurs n\'y ferme pas la case');
+  let dx = 2; while (s.blocked(cr.x + dx, cr.y) || Mv.objAt(s, cr.x + dx, cr.y)) dx++; Mv.shift(s, Mv.objById(s, cr.id), cr.x + dx, cr.y, -1);
+  assert(s.blocked(cr.x + dx, cr.y), 'une caisse posée ailleurs ferme la sienne');
+});
+await test('Utiliser un objet sans le déplacer (obj_use.js) : s\'asseoir passe avant soulever, un pas fait lever ; regarder dans la caisse (stock du bourg) ; prendre la lanterne et l\'allumer ; les habitants s\'assoient aux repas', async () => {
+  const U = M.obj_use, Mv = M.movables, St = M.state, G = M.grid, GA = M.grip_act, SC = await import(SRC + 'sim_core.js'), GP = await import(SRC + 'gameplay.js'), { SETTLEMENTS } = M.settlement;
+  const s = createWorldState(7); M.collide.installCollide(s, G.getCell); SC.populateWorld(s, { name: 'Aldric' }); SC.installSim(s);
+  const p = s.playerIdx, at = (x, y) => St.setNpc(s, p, { gridX: x, gridY: y }), N = () => getNpc(s, p, {});
+  const all = (k) => { const o = []; for (const t of SETTLEMENTS) for (let i = 0; i < t.props.length; i++) { const q = Mv.objById(s, t.id * 1024 + i); if (q && q.k === k && Mv.objAt(s, q.x, q.y).id === q.id) o.push(q); } return o; };
+  const free = (q) => { for (const [dx, dy] of [[-1, 0], [1, 0], [0, -1], [0, 1]]) if (!s.blocked(q.x + dx, q.y + dy)) return [q.x + dx, q.y + dy]; return null; };
+  const b = all('int_bench').find(free), f = free(b), face = [b.x - f[0], b.y - f[1]]; at(f[0], f[1]);
+  const g = GA.findGrip(s, face), ia = GP.findInteraction(s);
+  assert(g.verb === 'use' && g.use === 'sit' && g.label === 'S\'asseoir' && ia.kind === 'use' && ia.menu.some((m) => m.k === 'push') && U.usesOf(s, p, b).map((u) => u.k).join() === 'sit,sleep', 'devant un banc, le bouton Action propose de s\'asseoir (soulever, pousser : au menu du contexte)');
+  const r = GA.useGrip(s, g, face);
+  assert(r.ok && U.seatOf(s, p)[0] === b.id && GA.findGrip(s, face).verb === 'up' && GP.findInteraction(s).sub === 'up' && s.events.some((e) => e.t === 'obj_sit' && e.idx === p), 'assis ; les deux boutons proposent de se lever');
+  SC.simTick(s); assert(U.seatOf(s, p), 'il reste assis'); at(f[0] - face[0], f[1] - face[1]); SC.simTick(s); assert(!U.seatOf(s, p), 'un pas : il se lève');
+  const cr = all('prop_crate').find(free), fc = free(cr); at(fc[0], fc[1]); const lk = U.useObj(s, p, cr, 'look');
+  assert(lk.ok && lk.box && Object.keys(lk.box.inv).length && lk.box.k === 'prop_crate' && lk.clip === 'loot_chest', 'la caisse : ce que son gardien y range ' + JSON.stringify(lk.box && lk.box.inv));
+  const Lo = await import(SRC + 'loot.js'), T = (await import(SRC + 'economy.js')).townOf(s, lk.box.tid), g0 = T.g.slice(), bx = Lo.openLoot(s, { ref: lk.box, x: lk.box.x, y: lk.box.y }); s.events.length = 0; const tk = Lo.takeLoot(s, p, bx); U.feedUse(s, s.events);
+  assert(tk.ok && T.g.some((v, k) => v < g0[k]) && !U.useObj(s, p, cr, 'look').ok && !Object.keys(lk.box.inv).length, 'pris : ça quitte le stock du bourg, la caisse reste vide le jour même');
+  const ln = all('prop_lantern').find(free), fl = free(ln); at(fl[0], fl[1]); s.ext[p].inv.lantern = 0;
+  assert(GA.findGrip(s, [ln.x - fl[0], ln.y - fl[1]]).label === 'Prendre', 'une lanterne : la prendre');
+  const tl = U.useObj(s, p, ln, 'take'), rec = s.w.mv.find((x) => x[0] === ln.id);
+  assert(tl.ok && s.ext[p].inv.lantern === 1 && !Mv.objAt(s, ln.x, ln.y) && rec[4] & Mv.MOVE.GONE && rec[6] === p, 'dans le sac : plus au sol (fiche MOVE.GONE)');
+  const li = (await import(SRC + 'inventory.js')).useItem(s, p, 'lantern');
+  assert(li.ok && (await import(SRC + 'light.js')).litOf(s, p) && s.ext[p].lk && (await import(SRC + 'carry.js')).carryOf(s, p, {}).lit === 2, 'allumée : elle éclaire, il la tient pendue (carry.lit 2)');
+  const sv = await M.save.saveLocalTlv(s), s2 = await M.save.loadLocalTlv(sv.bytes); M.collide.installCollide(s2, G.getCell);
+  assert(!Mv.objAt(s2, ln.x, ln.y) && !Mv.objAt(s2, ln.hx, ln.hy), 'partie reprise : toujours dans le sac');
+  s.day += U.USE.back; U.stepUse(s, 2); assert(!s.w.mv.some((x) => x[0] === ln.id) && Mv.objAt(s, ln.hx, ln.hy).id === ln.id, 'une semaine après, le bourg en a remis une');
+  const b2 = all('int_bench').find((q) => free(q) && !U.usersOf(s, q.id).length), f2 = free(b2); let ni = -1;
+  for (let i = 0; i < s.npcCount && ni < 0; i++) { const n = getNpc(s, i, {}); if (i !== p && n.bitFlags & FL.CIVIL && n.bitFlags & FL.ALIVE && !(n.bitFlags & (FL.BEAST | FL.ASLEEP)) && s.rt[i] && !s.ext[i].follow) ni = i; }
+  setNpc(s, ni, { gridX: f2[0], gridY: f2[1] }); at(f2[0] + 3, f2[1]); Object.assign(s.rt[ni], { act: 'social', in: 0, tx: f2[0], ty: f2[1] }); U.stepUse(s, 1);
+  assert(U.seatOf(s, ni) && U.seatOf(s, ni)[0] === b2.id, 'à la veillée, l\'habitant s\'assoit sur le banc à côté de lui');
+  const sv2 = await M.save.saveLocalTlv(s), s3 = await M.save.loadLocalTlv(sv2.bytes); assert(U.seatOf(s3, ni) && U.usersOf(s3, b2.id).length === 1, 'partie reprise : toujours assis');
+  assert(!U.seatedStill(s, ni, 'work') && !U.seatOf(s, ni), 'l\'heure du travail : il se lève');
+});
+// <<< tests emprise et usage des objets
 // >>> tests maisons vivantes
 await test('Maisons vivantes : une clé par membre du foyer (porte, coffre, poterne), maison fermée quand tous sont sortis, enfant sur le seuil, double confié, clés sur le mort', async () => {
   const SC = await import(SRC + 'sim_core.js'), KY = await import(SRC + 'keys.js'), K = M.locks, I = M.interiors, OW = await import(SRC + 'owner.js'), IV = await import(SRC + 'inventory.js'), G = await import(SRC + 'ground.js');

@@ -92,7 +92,8 @@ function layout(c, drawn, toolHand, pad = PAD0) {
     const q = free[j], b = WEAPON_MATRIX[k] && WEAPON_MATRIX[k].base, W = b ? armParts(armParts.has(b) ? b : 'dagger', { ...metOf(k), sh: 1 }) : gearParts(k), down = b === 'dagger' || b === 'sword' || b === 'sling';
     if (q && W) P(hips, W, q[0], q[1] - (b && !down ? 0.45 : 0), q[2], down ? PI : 0, Math.atan2(q[0], q[2]), 0, b ? 0.8 : 1);
   });
-  if (c.lit) { if (!O.R && !(drawn && c.w === 'bow')) O.T = 'R'; else if (!O.L) O.T = 'L'; else P(chest, gearParts('torch'), -0.32, 0.02, 0.22, 0, 0, 0.1); } // la torche se tient : main droite, la gauche si l'arme est tirée (arc bandé : elle reste au côté)
+  if (c.lit === 2) { if (!O.L && !(drawn && c.w === 'bow')) O.T = 'L'; else if (!O.R) O.T = 'R'; else P(hips, gearParts('lantern'), -0.2, 0, 0.12, 0, 0, 0); } // la lanterne pend à la main gauche, sinon à la droite, sinon à la ceinture
+  else if (c.lit) { if (!O.R && !(drawn && c.w === 'bow')) O.T = 'R'; else if (!O.L) O.T = 'L'; else P(chest, gearParts('torch'), -0.32, 0.02, 0.22, 0, 0, 0.1); } // la torche se tient : main droite, la gauche si l'arme est tirée (arc bandé : elle reste au côté)
   if (toolHand && (O[toolHand] || O.T === toolHand)) O.hideTool = 1;
   return O;
 }
@@ -130,7 +131,7 @@ function mount(mesh, S, c, drawn) {
   const add = (o, at) => { if (o && at) { at.add(o); S.objs.push(o); } };
   add(bake(O.chest, 'C|' + sg), A.chest); add(bake(O.hips, 'H|' + sg), A.hips);
   if (O.R) add(handMesh(O.R), L.sock.Socket_HandR); if (O.L) add(handMesh(O.L), L.sock.Socket_HandL);
-  if (O.T) { const t = kitMesh(bakeKit('hand|torch', place([], gearParts('torch'), 0, 0, 0)), 'CarryHand'); t.userData.grip = 'torch'; add(t, L.sock['Socket_Hand' + O.T]); } // tenue haute par gfx_grip_heft.holdTorch
+  if (O.T) { const k = c.lit === 2 ? 'lantern' : 'torch', t = kitMesh(bakeKit('hand|' + k, place([], gearParts(k), 0, 0, 0)), 'CarryHand'); t.userData.grip = k; add(t, L.sock['Socket_Hand' + O.T]); } // torche tenue haute (holdTorch), lanterne pendue (hang)
   const tm = L.root.getObjectByName('ToolMount'); if (tm) tm.visible = !O.hideTool;
   u.weapon = c.w ? (ask('armOf', c.wk) || {}).anim || ANIMW[c.w] || 'sword' : null; // clip d'attaque (anim_graph)
   S.lod = R.cur; S.sig = sg; stepGrip.fresh(mesh); // prise en main posée dans l'image même (gfx_grip.js)

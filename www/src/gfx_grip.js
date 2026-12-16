@@ -141,7 +141,7 @@ function rigLast(R, L, u, dt, mesh) {
   G.sw += ((F && F.lc && F.lc.fight > 0.5 && !act ? 1 : 0) - G.sw) * Math.min(1, dt * 6); // en garde, sans geste en cours
   if ((e1 && (!e1.g.one || e1.torch)) || (e2 && (e2.g.strap || e2.torch))) L.root.updateWorldMatrix(true, true);
   if (e1) { const up = !e1.torch && !!carryUp.how(e1.g.kind); // arme longue : au repos elle se porte d'une main, droite ou sur l'épaule
-    if (e1.torch) holdTorch(e1, G, B, L, mesh, u, dt, act && F.act.D.mask.ar) || oneHand(e1, G); else if (e1.g.one || busyL || rw & 1 || (up && G.up > 0.99)) oneHand(e1, G); else twoHand(e1, G, B, L, mesh, up ? 1 - (G.up || 0) : 1);
+    if (e1.torch) holdTorch(e1, G, B, L, mesh, u, dt, act && F.act.D.mask.ar) || oneHand(e1, G); else if (e1.g.hang) hang(e1, G, mesh, dt, u); else if (e1.g.one || busyL || rw & 1 || (up && G.up > 0.99)) oneHand(e1, G); else twoHand(e1, G, B, L, mesh, up ? 1 - (G.up || 0) : 1);
     if (up) carryUp(e1, G, B, mesh, L.sock.Socket_HandR, dt, !(rw & 1 || u.fight || (act && F.act.D.mask.ar && !reachStep.tail(u, !e1.g.one))), L); // u.fight, pas le poids de la garde : on part de la garde encore entière
     reachPose(u, 'R', e1.obj, e1.g.one ? false : e1.g, dt, B, L.sock.Socket_HandR, G); } // main gauche prise ailleurs : l'objet reste au poing droit
   if (e2 && !busyL) { if (e2.g.strap) strap(e2, G, B, L, mesh); else if (e2.g.hang) hang(e2, G, mesh, dt, u); else if (!e2.torch || !holdTorch(e2, G, B, L, mesh, u, dt, act && F.act.D.mask.al)) oneHand(e2, G); reachPose(u, 'L', e2.obj, false, dt); }
@@ -174,7 +174,7 @@ function work(G, u, R, L) {
 function scan(s, i, mesh, u, G) {
   const S = u.carryS, c = S && S.c, drawn = !!(S && S.shown && c), L = u.rig.lods[u.rig.cur], e = (s.ext && s.ext[i]) || {};
   G.hand = e.hand || ''; G.wa = null; G.armed = drawn && !!(c.wk || c.sh);
-  const inHand = (sock) => (S && sock ? S.objs.find((o) => o.parent === sock && o.userData.grip !== 'torch') : null) || null;
+  const inHand = (sock) => (S && sock ? S.objs.find((o) => o.parent === sock && o.userData.grip !== 'torch' && o.userData.grip !== 'lantern') : null) || null;
   const T = (S && S.objs.find((o) => o.userData.grip === 'torch' && o.parent)) || null, tor = !T ? '' : T.parent === L.sock.Socket_HandL ? 'L' : 'R'; let rk = 2, R = null, Lh = null; const hv = c && c.wk ? heftGrip(s, i, c.wk, u) : null; if (!T) u.lampAt = null;
   if (drawn && c.wk) {
     const arm = ask('armOf', c.wk) || { fam: c.w === 'bow' ? 'bow' : c.w === 'crossbow' ? 'xbow' : 'blade', base: c.w, two: c.two }, shIn = !!c.sh && !(c.two || c.w === 'bow');
@@ -185,6 +185,7 @@ function scan(s, i, mesh, u, G) {
   } else if (drawn && c.sh) Lh = { obj: inHand(L.sock.Socket_HandL), g: gripOf(shieldKind(c.sh), rk = rankOf(s, i, 'shield')), hv: heftGrip(s, i, c.sh, u) };
   else if (u.look && /^(staff|stick|lantern)$/.test(u.look.tool || '')) { const tm = bones(L).tm, e = tm && tm.visible && tm.children[0] ? { obj: tm.children[0], g: gripOf(u.look.tool === 'lantern' ? 'lantern' : 'walk', 2) } : null; if (e && e.g.hang) Lh = e; else R = e; }
   if (T) { const e = { obj: T, g: gripOf('torch', 2), torch: tor }; if (tor === 'L') Lh = e; else R = e; } // torche allumée : tenue haute (gfx_grip_heft)
+  const Ln = S && S.objs.find((o) => o.userData.grip === 'lantern' && o.parent); if (Ln) { const e = { obj: Ln, g: gripOf('lantern', 2) }; if (Ln.parent === L.sock.Socket_HandL) Lh = e; else R = e; } // lanterne allumée : pendue (hang)
   solid(R && R.obj); solid(Lh && Lh.obj); G.rank = rk; u.hvRate = hv ? hv.rate : 1; if (!G.wk) { G.R = R; G.L = Lh; } else G.L = Lh; // u.hvRate : vitesse des coups et du dégainer selon le poids pour ce bras (gfx_grip_heft.heftRate)
   if (G.wk && G.R) G.R.g = gripOf(G.wk, rankOf(s, i, rankFam(G.wk)));
   const np = u.parts ? u.parts.length : 0; if (G.np !== np) { G.np = np; drawPasses.solid(mesh); }

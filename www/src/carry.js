@@ -55,7 +55,7 @@ export function carryOf(s, i, out = {}) {
   const A = out.kid || n.bitFlags & FL.BEAST ? null : armInfo(g.weapon);
   out.wk = A ? g.weapon : ''; out.w = A ? A.base : ''; out.at = A ? A.at : ''; out.two = A ? A.two : false; out.sheath = A ? A.sheath : 0; out.len = A ? A.len : 0;
   const S = out.kid ? null : shieldInfo(g.off); out.sh = S ? g.off : ''; out.shAt = S ? S.at : '';
-  out.lit = litOf(s, i) ? 1 : 0;
+  out.lit = litOf(s, i) ? (e.lk ? 2 : 1) : 0; // 2 : la lanterne (obj_use, light.lightTorch.lantern)
   if (out.kid || n.bitFlags & FL.BEAST) return out;
   const role = npcRole(n, e), worn = {}; for (const k of [g.weapon, g.off, g.armor, g.head]) if (k && k !== 'fists') worn[k] = (worn[k] | 0) + 1;
   let gr = 0; for (const k in worn) if (inv[k]) gr += (itemInfo(k).grams | 0) * Math.min(inv[k], worn[k]);
@@ -68,6 +68,7 @@ export function carryOf(s, i, out = {}) {
     if (LONG.test(k)) { if (out.long.length < MAXL) out.long.push(k); continue; }
     if (k === 'arrow') { out.quiv = out.quiv || 1; continue; } if (k === 'bolt') { out.quiv = 2; continue; }
     if (k === 'torch' && !out.belt.includes('torch') && out.belt.length < MAXB) { out.belt.push('torch'); continue; }
+    if (k === 'lantern' && !e.lk && out.belt.length < MAXB) { out.belt.push('lantern'); continue; } // éteinte : pendue à la ceinture
     if (DRINK.test(k) && !out.belt.includes('flask') && out.belt.length < MAXB) { out.belt.push('flask'); continue; }
     if (k === 'campfire') { out.roll = 1; continue; }
     if (!out.top) for (const [re, t] of TOP) if (re.test(k) && c >= 2) { out.top = t; break; }
@@ -92,6 +93,6 @@ export function carryText(s, i, drawn = 0) {
   if (c.wk) t.push(itemInfo(c.wk).label + ' ' + (drawn ? SLOT_FR.hand : SLOT_FR[c.at] || ''));
   if (c.sh) t.push((drawn ? 'bouclier au bras' : c.shAt === 'belt' ? 'bocle à la ceinture' : 'bouclier au dos'));
   if (c.bag) t.push(BAG_FR[c.bag]);
-  if (c.lit) t.push('une torche allumée');
+  if (c.lit) t.push(c.lit === 2 ? 'une lanterne allumée' : 'une torche allumée');
   const s0 = t.join(' ; ').trim(); return s0 ? s0[0].toUpperCase() + s0.slice(1) : '';
 }
