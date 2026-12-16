@@ -22,7 +22,7 @@ import { findCorpse, stripCorpse } from './ground.js';
 import { findClimbAction, useClimb } from './climb_use.js';
 import { findGhostAction, useGhost } from './ghost_talk.js';
 import { findWardAction, useWard } from './interact_ward.js';
-import { haltNpc, npcPick } from './pick_halt.js';
+import { haltNpc, npcPick } from './pick_halt.js'; import { findShadow, useShadow } from './takedown.js'; import { heroSees } from './stealth.js';
 
 const FL = MATH_CAPS.FLAGS, N = {}, P = {};
 const LINES = ['Halte, étranger. On ne traîne pas ici après la brune.', 'Tu cherches du travail ? Le bailli paie mal, mais il paie.',
@@ -50,12 +50,13 @@ export function findInteraction(s) {
   for (let i = 0; i < s.npcCount; i++) {
     if (i === s.playerIdx) continue;
     const n = getNpc(s, i, N), d = Math.max(Math.abs(n.gridX - p.gridX), Math.abs(n.gridY - p.gridY));
-    if (d > 1) continue;
+    if (d > 1 || !heroSees(s, i)) continue; // celui qu'on ne voit pas (caché, pas repéré) : rien à lui faire (stealth.js)
     const f = n.bitFlags;
     const r = f & FL.CARCASS ? 1 : !(f & FL.ALIVE) ? 9 : isThreat(n, s, i) ? 0 : f & FL.CIVIL || (s.ext[i] && s.ext[i].follow && !(f & FL.BEAST)) ? 2 : 9;
     if (r === 9) continue; // mort, bête paisible : pas une cible (une dépouille se fouille : ground.findCorpse)
     if (r < rank || (r === rank && d < pd)) { rank = r; pd = d; pick = { kind: ['attack', 'butcher', 'talk'][r], idx: i, label: ['Attaquer', 'Dépecer', f & FL.ASLEEP ? 'Réveiller' : 'Parler'][r], dist: d }; }
   }
+  const sh = pick && pick.kind !== 'butcher' ? findShadow(s, pick.idx) : null; if (sh) return sh; // tout contre quelqu'un qui ne t'a pas vu, caché : assommer, égorger (takedown.js)
   const wa = findWorldAction(s, p); if (wa && wa.urgent) return wa; // maison en feu : le seau d'abord (interact_world.js)
   const th = rank > 0 || npcPick.of(s, pick.idx) ? haltNpc.find(s, p) : null; if (th) return th; // un voleur à une serrure, à portée de voix : l'interpeller (pick_halt.js)
   const hd = rank > 0 ? findHeftAction(s, p, true) : null; if (hd) return hd; // un objet en main : le lâcher (interact_heft.js)
@@ -90,6 +91,7 @@ export function interact(s, hud, it) {
       (part) => (!s.combat || s.combat.slots[s.combat.turn] === s.playerIdx) && execAction(s, s.playerIdx, { kind: 'attack', targetIdx: t, part }));
     return '';
   }
+  if (it.kind === 'shadow') return useShadow(s, it, it.opt || 'ko').text; // coup silencieux (takedown.js)
   if (it.kind === 'halt') return haltNpc.say(haltNpc(s, s.playerIdx, it.idx)); // « Hé, toi ! » : il lâche la serrure et file, ou se bat (pick_halt.js)
   if (it.kind === 'climb') return useClimb(s, it).text; // grimper, descendre, lâcher prise, s'envoler, se poser (climb_use.js)
   if (it.kind === 'nap') return sleepAt(s, s.playerIdx, null, it.opt === 'doze' ? 60 : undefined).text; // à la belle étoile (rest.js)

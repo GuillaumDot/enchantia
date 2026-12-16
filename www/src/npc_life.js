@@ -1,6 +1,7 @@
 // www/src/npc_life.js — PNJ vivants côté rendu : activité de routine -> clip (forge, champs, assis au feu, sommeil, lanterne de garde),
 // regard (tête + cou) et corps qui se tournent vers le joueur, rotation lissée, barks au passage, bavardages au coin du feu.
 // Regard et corps suivent body_lang.js : temps de réaction, regard vif qui se pose puis tient, buste qui suit, hochements, sursaut d'un témoin.
+import { heroSees } from './stealth.js';
 import * as THREE from '../vendor/three.module.min.js';
 import { MATH_CAPS } from './data_world.js';
 import { getNpc, hash2D } from './state.js';
@@ -130,7 +131,7 @@ export function updateNpcLife(ctx, s, p, dt) {
     if (d2 > FAR2 && !mesh.visible) { const far = !!(s.rt && s.rt[i] && s.rt[i].in && !(s.dv.getUint32(i * 64 + 32, true) & FL.COMBAT)); u.hide = far; u.inT = far ? 1 : 0; if (!far) u.out = true; u.near = false; continue; } // loin et hors champ : rien à animer
     const n = getNpc(s, i, N);
     const ins = !!(s.rt && s.rt[i] && s.rt[i].in && !(n.bitFlags & FL.COMBAT)); // rentré chez lui : il franchit le seuil (0,7 s) puis disparaît (render3d)
-    u.inT = ins ? (u.inT || 0) + dt : 0; u.hide = ins && (!u.out || u.inT > 0.7) && !(ctx.roomShow && ctx.roomShow(n.gridX, n.gridY, u)); // sauf dans la maison ouverte (gfx_interior)
+    u.inT = ins ? (u.inT || 0) + dt : 0; u.hide = (ins && (!u.out || u.inT > 0.7) && !(ctx.roomShow && ctx.roomShow(n.gridX, n.gridY, u))) || !heroSees(s, i); // sauf dans la maison ouverte (gfx_interior) ; caché et pas repéré : le héros ne le voit pas (stealth.js)
     if (!ins) u.out = true;
     if (!u.hide && !u.beast && u.faction && n.bitFlags & FL.ALIVE) { u.d2 = d2; L.hum.push(u); } // budget d'humains dessinés
     if (!mesh.visible || u.hide || !u.faction) continue;

@@ -12,6 +12,7 @@ import { addOpinion } from './npc_bonds.js';
 import { roomAt } from './interiors.js';
 import { inParty } from './relations.js';
 import { visOf, lightAt, seeRange } from './light.js';
+import { hiding, noticed } from './perceive.js';
 
 const FL = MATH_CAPS.FLAGS, N = {}, P = {};
 export const REP = Object.freeze({ see: 9, night: 5, report: 300, cart: 120, near: 0.5, far: 0.25, liked: 25, honored: 60, disliked: -20, hated: -50, feared: 50 });
@@ -64,9 +65,10 @@ export function addRepute(s, key, dE, dC) {
 
 // Témoins vivants de ce qui se passe en (x, y) : habitants éveillés (jamais les brigands ni les siens) à portée de vue. La nuit on voit
 // selon la lumière (lune, lanternes, torche du héros), accroupi encore moins ; les murs cachent : dans une maison, seuls ceux de la pièce voient, et de dedans on ne voit pas la rue.
-export function witnesses(s, x, y, skip = -1, r = 0) {
-  const out = [], room = roomAt(x, y), h = s.playerIdx >= 0 ? getNpc(s, s.playerIdx, P) : null, crouch = h ? h.posture % 3 : 0;
-  const vis = h && Math.max(Math.abs(h.gridX - x), Math.abs(h.gridY - y)) <= 1 ? visOf(s, s.playerIdx) : lightAt(s, x, y); // la nuit, on ne voit que ce qui est éclairé (light.js)
+// by : l'auteur (le héros s'il est sur place) ; s'il se cache, seul le voit qui l'emporte sur lui en détection (perceive.noticed).
+export function witnesses(s, x, y, skip = -1, r = 0, by = -1) {
+  const out = [], room = roomAt(x, y), h = s.playerIdx >= 0 ? getNpc(s, s.playerIdx, P) : null, crouch = h ? h.posture % 3 : 0, near = h && Math.max(Math.abs(h.gridX - x), Math.abs(h.gridY - y)) <= 1;
+  const vis = near ? visOf(s, s.playerIdx) : lightAt(s, x, y), cul = by >= 0 ? by : near ? s.playerIdx : -1, hid = cul >= 0 && hiding(s, cul); // la nuit, on ne voit que ce qui est éclairé (light.js)
   const R = r || Math.max(2, seeRange(REP.see, vis) - crouch * 2);
   for (let i = 0; i < s.npcCount; i++) {
     if (i === s.playerIdx || i === skip) continue;
@@ -76,6 +78,7 @@ export function witnesses(s, x, y, skip = -1, r = 0) {
     if (Math.max(Math.abs(n.gridX - x), Math.abs(n.gridY - y)) > (fight ? 12 : R)) continue;
     const rt = s.rt && s.rt[i], rm = roomAt(n.gridX, n.gridY), inside = (rt && rt.in) || (rm && rm.in);
     if (!fight && (room && room.in ? rm !== room : inside)) continue;
+    if (!fight && hid && !noticed(s, i, cul)) continue; // il s'est glissé sans être vu
     out.push(i);
   }
   return out;

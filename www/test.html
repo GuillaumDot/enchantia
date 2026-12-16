@@ -321,7 +321,7 @@ Object.assign(EXPORTS, { cine_shots: 'CINE SHOT_FR FIGHT_SHOTS TALK_SHOTS standH
     initiative: 'INIT initOf initWord quicker awareOf opener preCombat seize turnSurprise',
     judge: 'JUDGE READ mightOf seemOf bandOf nerveOf wantOf judge readOf distOf',
     judge_links: 'JLINKS linkJudge loadJudgeLinks ask',
-    perceive: 'SENSE PACE EYES isNight inCover sensesOf sneaking sneak noiseOf stealthOf noticeR sightOf speedOf spot canHide moved',
+    perceive: 'SENSE PACE EYES isNight inCover sensesOf sneaking sneak noiseOf stealthOf noticeR sightOf speedOf spot canHide moved attnOf noticed hiding',
     disposition: 'DISPO GESTURE dispositionOf wakeUp', ui_greet: 'greetTalk' });
   CORE.push('disposition'); ALL.push('disposition', 'ui_greet');
   Object.assign(EXPORTS, { restraint: 'RESTRAIN stanceOf nerveLeft wear yieldTo restraintOf shaken inVoice', combat_talk: 'TALK WORDS isTalkAct sayOf trickOf talkPreview talkExec',
@@ -654,6 +654,18 @@ Object.assign(EXPORTS, {
   settle_marks: 'MARKS MARK_FR MARK_BUILD',
   mark_view: 'MARK_VIEW markView' });
 // <<< cabanes des bois et points remarquables
+// >>> discrétion : listes ajoutées à part, pour ne pas heurter les lignes partagées (tools/addmod.mjs)
+CORE.push('stealth', 'habits', 'stakeout', 'takedown', 'assassins', 'assassin_hunt', 'sneak_tick'); ALL.push('stealth', 'habits', 'stakeout', 'takedown', 'assassins', 'assassin_hunt', 'sneak_tick', 'stealth_fx');
+Object.assign(EXPORTS, {
+  stealth: 'STEALTH heroSees almost eyesOn wary isWary stepStealth',
+  habits: 'HABIT habitOf drinksAt habitAct tavernStep habitLine',
+  stakeout: 'STAKE ACT_FR bookOf actCode aloneOf apartOf tally entryOf stepStakeout knows bookLines',
+  takedown: 'TAKE blade canTakedown takedown findShadow useShadow',
+  assassins: 'ASN asnOf isAssassin seedAssassins predictCode chance bestHour stepAssassinsDay priceOf asnKnows',
+  assassin_hunt: 'AH stepAssassins stepHunt resolve',
+  sneak_tick: 'installShadows stepShadows stepShadowsDay',
+  stealth_fx: 'feedStealthFx' });
+// <<< discrétion
 const assert = (c, m) => { if (!c) throw new Error(m || 'assertion'); };
 async function test(name, fn) { try { await fn(); results.push([true, name]); } catch (e) { results.push([false, name, e && (e.stack || e.message) || String(e)]); } }
 const src = (m) => (globalThis.__readSrc ? globalThis.__readSrc(m) : fetch(SRC + m + '.js').then((r) => r.text()));
@@ -7393,6 +7405,107 @@ await test('Quêtes de métier : chaque étape a sa cause dans le monde et sert 
   assert(q3.done && dest.g[k] > d0 && T0.g[k] < s0, 'le bien est arrivé : ' + EC.GOODS[k] + ' ' + d0 + ' -> ' + dest.g[k]);
 });
 // <<< tests besoins réels
+// >>> tests discrétion
+await test('Discrétion : la même comparaison des forces pour tous (nuit, dos tourné, ouvrage, méfiance, rang d\'assassin) ; ce que le héros ne voit pas reste caché', async () => {
+  const P = await import(SRC + 'perceive.js'), Sl = await import(SRC + 'stealth.js'), I = await import(SRC + 'initiative.js');
+  const s = createWorldState(5); s.minute = 720; s.tick = 400; s.day = 3; const p = s.playerIdx = spawn(s, { gridX: 10, gridY: 10, bitFlags: FL.PLAYER });
+  const c = spawn(s, { gridX: 11, gridY: 10, faction: 1, bitFlags: FL.CIVIL, level: 2, ageLife: 3 });
+  assert(P.noticed(s, c, p) && !P.hiding(s, p), 'debout, tout contre lui : il le remarque');
+  setNpc(s, p, { posture: 1 }); P.sneak(s, p, 600); const day = P.noticeR(s, c, p);
+  assert(P.hiding(s, p) && P.noticed(s, c, p), 'de jour, même baissé, à un pas il l\'entend');
+  s.rt = { [c]: { act: 'work', tx: 12, ty: 10, seen: s.tick } }; assert(!P.noticed(s, c, p) && P.attnOf(s, c) < 0, 'dans son dos, la tête à l\'ouvrage : il ne le remarque pas');
+  s.rt = {}; s.minute = 60; assert(!P.noticed(s, c, p) && P.noticeR(s, c, p) < day, 'la nuit, en face : rien');
+  s.ext[c] = { wy: s.day }; assert(Sl.isWary(s, c) && P.noticed(s, c, p), 'sur ses gardes (méfiance du jour) : il le remarque');
+  delete s.ext[c].wy; s.minute = 720; const e0 = P.sensesOf(s, c).eye; s.rt = { [c]: { act: 'watch', tx: 11, ty: 10, seen: s.tick } }; const e1 = P.sensesOf(s, c).eye; s.rt = {}; s.minute = 60; assert(e1 > e0, 'au guet, l\'œil est plus vif ' + [e0, e1]);
+  // entre habitants : la même règle ; un assassin de rang 3 plus discret qu'un simple rôdeur
+  const a = spawn(s, { gridX: 13, gridY: 10, faction: 1, bitFlags: FL.CIVIL, level: 4, ageLife: 3 }); s.ext[a] = { perks: [], traits: [], inv: {}, gear: { weapon: 'fists' }, spells: {}, points: 0 }; P.sneak(s, a, 600);
+  const plain = P.stealthOf(s, a); s.ext[a].asn = 3; assert(P.stealthOf(s, a) > plain + 2, 'le rang dans l\'ombre compte : ' + [plain, P.stealthOf(s, a)]);
+  assert(!P.noticed(s, c, a) && !I.awareOf(s, c, a), 'la nuit, l\'assassin à deux pas : l\'habitant ne sait pas qu\'il est là');
+  // il te voit sans que tu le voies : le héros ne voit pas l'assassin caché, le rendu le cache ; qu'il se relève et il apparaît
+  setNpc(s, p, { posture: 0 }); delete s.ext[p].sneak; assert(!Sl.heroSees(s, a) && Sl.heroSees(s, c), 'l\'assassin caché reste invisible au héros, pas l\'habitant');
+  delete s.ext[a].sneak; s.wt = {}; assert(Sl.heroSees(s, a), 'debout, à découvert : on le voit');
+  const nl = await src('npc_life'); assert(/!heroSees\(s, i\)/.test(nl), 'le rendu cache ce que le héros ne voit pas (npc_life)');
+});
+await test('Discrétion : un verre à ses soirs à la vraie taverne ; le carnet du héros caché (heures, seul, loin du conjoint) ; coup silencieux et témoins', async () => {
+  const SC = await import(SRC + 'sim_core.js'), Hb = await import(SRC + 'habits.js'), Sk = await import(SRC + 'stakeout.js'), P = await import(SRC + 'perceive.js'), EC = await import(SRC + 'economy.js'), TD = await import(SRC + 'takedown.js'), Sl = await import(SRC + 'stealth.js');
+  const s = createWorldState(7); M.collide.installCollide(s, M.grid.getCell); SC.populateWorld(s, { name: 'Veilleur' }); SC.installSim(s);
+  let i = -1, o = null; for (let j = 0; j < s.npcCount && i < 0; j++) { const h = Hb.habitOf(s, j); if (h && h.nights && getNpc(s, j).copper >= 12 && ((s.ext[j].cls ?? 1) & 7) !== 0) { i = j; o = h; } }
+  assert(i >= 0 && o.h0 >= 19 && o.h1 > o.h0 && Hb.habitLine(s, i).startsWith('boit à la taverne'), 'un habitué, sa taverne, ses soirs : ' + Hb.habitLine(s, i));
+  let d = s.day; while (!((o.nights >> (d % 7)) & 1)) d++; s.day = d; s.minute = Math.ceil(o.h0 * 60) + 1;
+  assert(Hb.drinksAt(s, i) && !Hb.drinksAt(s, i, 15 * 60), 'il boit ce soir, pas l\'après-midi');
+  const p = s.playerIdx; setNpc(s, p, { gridX: o.tv.out[0] + 3, gridY: o.tv.out[1] + 3 }); setNpc(s, i, { gridX: o.tv.out[0], gridY: o.tv.out[1], bitFlags: getNpc(s, i).bitFlags & ~FL.ASLEEP });
+  const c0 = getNpc(s, i).copper, T = EC.townOf(s, s.ext[i].town), till = T.c, ale = T.g[EC.GOODS.indexOf('ale')]; let inside = false, cups = 0;
+  for (let k = 0; k < 10 * 75; k++) { SC.simTick(s); if (s.rt[i] && s.rt[i].in === 2) inside = true; for (const e of s.events) if (e.t === 'tavern' && e.idx === i && e.k === 'cup') cups++; s.events.length = 0; }
+  assert(inside && cups >= 1, 'il entre s\'asseoir à la taverne et boit : ' + cups);
+  assert(c0 - getNpc(s, i).copper === cups * Hb.HABIT.cup && getNpc(s, i).intox > 0 && T.c >= till + cups * Hb.HABIT.cup - 1 && T.g[EC.GOODS.indexOf('ale')] < ale, 'payé de sa bourse, au bourg ; la bière vient du stock');
+  // le carnet : caché à 4 pas, de jour, le héros apprend ce qu'il fait à cette heure ; il s'en approche mieux ensuite
+  s.minute = 14 * 60 - 1; const n = getNpc(s, i); setNpc(s, i, { bitFlags: n.bitFlags & ~FL.ASLEEP }); setNpc(s, p, { posture: 1 }); P.sneak(s, p, 3000);
+  const sp = s.ext[i].spouse; let got = 0;
+  for (let k = 0; k < 10 * 16; k++) { // il le suit à quatre pas, baissé, et le regarde vivre
+    if (k % 10 === 0) { const q = getNpc(s, i); setNpc(s, p, { gridX: q.gridX + 4, gridY: q.gridY }); if (sp >= 0) setNpc(s, sp, { gridX: q.gridX + 30, gridY: q.gridY + 30 }); }
+    SC.simTick(s); got += s.events.filter((e) => e.t === 'learned' && e.idx === i).length; s.events.length = 0;
+  }
+  const lines = Sk.bookLines(s, i);
+  assert(got === 1 && lines.some((l) => /14 h/.test(l)) && (sp >= 0 ? lines.some((l) => /^loin (de sa femme|de son mari)/.test(l)) : true), 'appris : ' + lines.join(' · '));
+  const kn = P.noticeR.know; P.noticeR.know = null; const R0 = P.noticeR(s, i, p); P.noticeR.know = kn;
+  assert(kn === Sk.knows && Sk.knows(s, i, p) === 1 && P.noticeR(s, i, p) <= R0, 'il connaît son heure : +1 de discrétion face à lui');
+  const ken = await src('ui_ken'); assert(/Ses habitudes/.test(ken) && /bookLines\(s, idx\)/.test(ken), 'la fiche du regard montre ses habitudes');
+  // coup silencieux : endormi, pas de lame -> l'étouffer ; un témoin éveillé en face le voit ; la nuit, à trois pas, personne
+  const w = createWorldState(8); w.minute = 60; w.tick = 50; w.day = 2; const h = w.playerIdx = spawn(w, { gridX: 10, gridY: 10, bitFlags: FL.PLAYER }); w.ext[h] = { perks: [], traits: [], inv: {}, gear: { weapon: 'fists', armor: null }, spells: {}, points: 0 };
+  const v = spawn(w, { gridX: 11, gridY: 10, faction: 1, bitFlags: FL.CIVIL | FL.ASLEEP, ageLife: 3, hp: 40, maxHp: 40 }), x = spawn(w, { gridX: 13, gridY: 10, faction: 1, bitFlags: FL.CIVIL, ageLife: 3 });
+  assert(TD.canTakedown(w, h, v, 'ko') === 'seen', 'debout : pas de surprise');
+  setNpc(w, h, { posture: 1 }); const sh = TD.findShadow(w, v); assert(sh && sh.menu.map((m) => m.k).join() === 'ko,kill' && sh.menu[1].label === 'Étouffer', 'il dort : assommer ou étouffer');
+  assert(Sl.eyesOn(w, h, v).length === 0, 'la nuit, le voisin éveillé à trois pas ne voit rien');
+  w.minute = 720; assert(Sl.eyesOn(w, h, v).includes(x), 'en plein jour, il le voit faire');
+  w.minute = 60; const r = TD.useShadow(w, sh, 'kill'); assert(r.ok && !(getNpc(w, v).bitFlags & FL.ALIVE) && w.events.some((e) => e.t === 'death' && e.idx === v && e.by === h && e.cause === 'murder') && /Personne/.test(r.text), r.text);
+  const awake = spawn(w, { gridX: 9, gridY: 10, faction: 1, bitFlags: FL.CIVIL, ageLife: 3 }); w.ext[awake] = {}; w.rt = { [awake]: { act: 'watch', tx: 9, ty: 10, seen: w.tick } }; w.ext[awake].wy = w.day;
+  assert(TD.canTakedown(w, h, awake, 'kill') === 'seen', 'éveillé, sur ses gardes : il t\'a remarqué');
+});
+await test('Discrétion : de vrais assassins (qui, pourquoi, contrat payé), étude de la cible, coup à l\'heure apprise loin ou près du héros, et contre le héros la nuit', async () => {
+  const SC = await import(SRC + 'sim_core.js'), As = await import(SRC + 'assassins.js'), AH = await import(SRC + 'assassin_hunt.js'), Wi = await import(SRC + 'mind_will.js'), Sl = await import(SRC + 'stealth.js'), TR = await import(SRC + 'hero_traits.js'), ST = await import(SRC + 'settlement.js');
+  const s = createWorldState(7); M.collide.installCollide(s, M.grid.getCell); SC.populateWorld(s, { name: 'Veilleur' }); SC.installSim(s);
+  const A = As.asnOf(s), who = []; for (let i = 0; i < s.npcCount; i++) if (As.isAssassin(s, i)) who.push(i);
+  assert(A.on === 1 && who.length >= 1, 'des assassins sur l\'île : ' + who.length);
+  for (const i of who) { const t = ST.SETTLEMENTS.find((q) => q.id === s.ext[i].town), T = TR.traitsOf(s, i);
+    assert(t && (t.kind === 'town' || t.kind === 'city') && /^(orphan|deserter|poacher|sailor|miner)$/.test(T.origin.k) && !/^(gentle|pious|loyal)$/.test(T.temper.k), 'personne n\'est assassin par hasard : ' + [t && t.kind, T.origin.k, T.temper.k]); }
+  // un contrat naît d'une vraie rancune, et se paie de main à main
+  const a0 = who[0], tw = s.ext[a0].town, folk = []; for (let i = 0; i < s.npcCount; i++) { const e = s.ext[i], n = getNpc(s, i); if (e && e.town === tw && i !== a0 && !As.isAssassin(s, i) && (n.ageLife & 7) === 3 && n.bitFlags & FL.CIVIL && ((e.cls ?? n.primaryDisc) & 7) !== 0 && !e.follow) folk.push(i); }
+  const cl = folk[0], tg = folk[1]; setNpc(s, cl, { copper: 60 }); Wi.favor(s, cl, tg, -90); A.d = -99; const m0 = getNpc(s, cl).copper, k0 = getNpc(s, a0).copper;
+  As.stepAssassinsDay(s); const c = A.c.find((q) => q[1] === tg);
+  assert(c && c[2] === cl && c[7] === 'grudge' && As.isAssassin(s, c[0]) && s.events.some((e) => e.t === 'contract' && e.tg === tg), 'contrat pour une rancune');
+  const half = c[6] >> 1; assert(m0 - getNpc(s, cl).copper === half && (c[0] !== a0 || getNpc(s, a0).copper - k0 === half), 'la moitié d\'avance, de la bourse du client à celle de l\'assassin');
+  for (let k = 0; k < 6 && c[8] < 0; k++) { s.day++; As.stepAssassinsDay(s); }
+  assert(c[4] === 1 && c[8] >= 0 && As.chance(c[5], c[8]) >= 2 && c[5][3][c[8]] === As.predictCode(s, tg, c[8]), 'il l\'a étudiée de loin : son heure, ' + c[8] + ' h (' + c[5][3][c[8]] + ')');
+  // loin du héros : tout se joue en un calcul (tuée « on ne sait par qui », ou elle se méfie)
+  const H = s.playerIdx, far = getNpc(s, tg); setNpc(s, H, { gridX: far.gridX + 80, gridY: far.gridY + 80 }); s.minute = c[8] * 60 + 5; s.events.length = 0;
+  AH.stepAssassins(s); const dead = !(getNpc(s, tg).bitFlags & FL.ALIVE);
+  assert(dead ? A.k === 1 && s.events.some((e) => e.t === 'death' && e.idx === tg && e.by === c[0] && e.cause === 'murder') && !A.c.includes(c) && s.ext[c[0]].asl > s.day : Sl.isWary(s, tg) && A.f === 1 && c[12] === 1 && c[4] === 0, 'loin du héros : ' + (dead ? 'tuée' : 'ratée, elle se méfie'));
+  // près du héros, pour de vrai : il approche à pas de loup et frappe le dormeur sans témoin
+  const X = getNpc(s, H).gridX, Y = getNpc(s, H).gridY, w = createWorldState(9); M.collide.installCollide(w, M.grid.getCell); let ox = 0, oy = 0;
+  for (let y = -80; y < 200 && !ox; y += 4) for (let x = -80; x < 200 && !ox; x += 4) { let ok = true; for (let dx = -12; dx <= 12 && ok; dx++) for (let dy = -12; dy <= 12; dy++) if (w.blocked(x + dx, y + dy)) { ok = false; break; } if (ok) { ox = x; oy = y; } }
+  assert(ox || oy, 'une clairière ' + [X, Y]);
+  const mk = (minute) => { const q = createWorldState(9); M.collide.installCollide(q, M.grid.getCell); q.minute = minute; q.tick = 1000; q.day = 6; const g = { perks: [], traits: [], inv: {}, gear: { weapon: 'fists', armor: null }, spells: {}, points: 0 };
+    const h = q.playerIdx = spawn(q, { gridX: ox, gridY: oy, bitFlags: FL.PLAYER, hp: 80, maxHp: 80 }); q.ext[h] = { ...g, gear: { ...g.gear } };
+    const a = spawn(q, { gridX: ox + 40, gridY: oy, faction: 1, bitFlags: FL.CIVIL, level: 4, ageLife: 3, copper: 5, hp: 60, maxHp: 60 }); q.ext[a] = { ...g, gear: { weapon: 'dagger_iron', armor: null }, asn: 2, town: 0 };
+    const l = spawn(q, { gridX: ox + 60, gridY: oy, faction: 1, bitFlags: FL.CIVIL, ageLife: 3, copper: 40 }); q.ext[l] = { ...g, town: 0 }; As.asnOf(q).on = 1; return { q, h, a, l }; };
+  const run = (q, stop = () => false) => { const ev = []; for (let k = 0; k < 3000 && q.wt && q.wt.ah && !stop(); k++) { q.tick++; AH.stepHunt(q); for (const e of q.events) ev.push(e); q.events.length = 0; } return ev; };
+  const K = () => [0, 0, 0, '........................', 0, 0];
+  let { q, h, a, l } = mk(2 * 60 + 10); const v = spawn(q, { gridX: ox + 3, gridY: oy + 2, faction: 1, bitFlags: FL.CIVIL | FL.ASLEEP, ageLife: 3, hp: 40, maxHp: 40 }); q.ext[v] = { perks: [], traits: [], inv: {}, gear: { weapon: 'fists' }, spells: {}, points: 0, town: 0 };
+  As.asnOf(q).c.push([a, v, l, 3, 1, K(), 6, 'grudge', 2, getNpc(q, a).entityId, getNpc(q, v).entityId]);
+  assert(AH.stepAssassins(q) === 1 && q.wt.ah && Math.max(Math.abs(getNpc(q, a).gridX - getNpc(q, v).gridX), Math.abs(getNpc(q, a).gridY - getNpc(q, v).gridY)) >= AH.AH.ring - 1, 'il arrive par l\'ombre, à distance');
+  let ev = run(q); assert(!(getNpc(q, v).bitFlags & FL.ALIVE) && ev.some((e) => e.t === 'takedown' && e.a === a && e.d === v) && ev.some((e) => e.t === 'asn_done' && e.live === 1) && !q.wt.ah && getNpc(q, l).copper === 37, 'à pas de loup, un geste, payé du reste');
+  // contre le héros, la nuit : endormi seul, il est pris au dépourvu ; un compagnon éveillé le voit venir, crie, et le camp se réveille
+  ({ q, h, a, l } = mk(23 * 60 + 5)); setNpc(q, h, { bitFlags: getNpc(q, h).bitFlags | FL.ASLEEP }); As.asnOf(q).c.push([a, h, l, 2, 1, K(), 48, 'feud', -1, getNpc(q, a).entityId, getNpc(q, h).entityId]);
+  AH.stepAssassins(q); ev = run(q, () => !!q.combat);
+  assert(q.combat && q.combat.pre.by === a && q.combat.pre.sur.includes(h) && getNpc(q, a).bitFlags & FL.HOSTILE && ev.some((e) => e.t === 'asn_strike' && e.sur === 1), 'endormi : une lame dans la nuit');
+  const NL = await import(SRC + 'npc_look.js'); assert(q.ext[a].asnOut && !/bandit|warlord|raider|cultist/.test(NL.npcRole(getNpc(q, a), q.ext[a])), 'démasqué, hors-la-loi, il garde pourtant la tenue de son métier');
+  ({ q, h, a, l } = mk(23 * 60 + 5)); const mt = spawn(q, { gridX: ox + 1, gridY: oy, faction: 0, level: 4, ageLife: 3, hp: 60, maxHp: 60 }); q.ext[mt] = { perks: [], traits: [], inv: {}, gear: { weapon: 'fists' }, spells: {}, points: 0, follow: 1 };
+  setNpc(q, h, { bitFlags: getNpc(q, h).bitFlags | FL.ASLEEP }); As.asnOf(q).c.push([a, h, l, 2, 1, K(), 48, 'feud', -1, getNpc(q, a).entityId, getNpc(q, h).entityId]);
+  AH.stepAssassins(q); ev = run(q, () => !!q.combat);
+  assert(q.combat && !q.combat.pre.sur.includes(h) && ev.some((e) => e.t === 'alarm' && e.kind === 'asn' && e.idx === mt), 'la sentinelle crie : le héros n\'est pas surpris');
+  assert(/stepShadows\(s, clk\)/.test(await src('sim_core')) && /feedStealthFx\(app, ev\)/.test(await src('main')), 'branché dans le cœur et la mise en scène');
+});
+// <<< tests discrétion
 const ok = results.filter((r) => r[0]).length;
 const lines = results.map((r) => (r[0] ? '✅ ' : '❌ ') + r[1] + (r[2] ? '\n   ' + r[2] : ''));
 globalThis.__RESULTS__ = { ok, total: results.length, lines };
