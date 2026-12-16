@@ -11,7 +11,7 @@ MODULES.push('causes', 'habitat', 'cause_acts', 'food_chain', 'wild_fate', 'outl
 MODULES.push('initiative', 'judge', 'judge_links', 'perceive', 'disposition', 'ui_greet', 'restraint', 'combat_talk', 'restraint_fx', 'ui_talk'); // avant-combat : sens, jugement, initiative, accueil, retenue
 MODULES.push('mind_links', 'mind_will', 'npc_quests', 'mind_trade', 'mind_go', 'mind_verbs', 'mind_goals', 'mind'); // cerveau commun des habitants
 MODULES.push('anim_lib', 'anim_graph', 'anim_flow', 'anim_touch', 'anim_live', 'gesture', 'cart_rig', 'clips_move', 'clips_life', 'clips_work', 'clips_act', 'clips_fight', 'clips_hurt'); // gestes et transitions
-MODULES.push('music_threat', 'music_score', 'audio_env', 'voice_mimic', 'music_inst', 'music_combat', 'audio_space', 'audio_voice', 'audio_nature', 'audio_mat', 'audio_mat_fx', 'audio_acts', 'audio_files'); // sons et musique
+MODULES.push('music_threat', 'music_score', 'audio_env', 'voice_mimic', 'music_inst', 'music_combat', 'audio_space', 'audio_voice', 'audio_nature', 'audio_mat', 'audio_mat_fx', 'audio_acts', 'audio_files', 'clip_foley', 'audio_clips'); // sons et musique
 MODULES.push('climb_site', 'climb', 'flight', 'climb_ai', 'climb_use', 'clips_climb', 'climb_fx', 'ui_climb'); // grimpe, souffle, chute, vol
 MODULES.push('wounds', 'wound_life', 'wound_seen', 'gfx_marks', 'gfx_wounds', 'ui_wounds'); // blessures visibles
 MODULES.push('ghost_mind', 'ruin_plan', 'ruin_past', 'ghosts', 'ghost_hunt', 'ghost_talk', 'gfx_ghost', 'ghost_fx'); // ruines et fantômes

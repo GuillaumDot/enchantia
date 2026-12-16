@@ -67,6 +67,22 @@ export const PLAN = [
   ['syn_ignite', Z('attack/fire/c_', 2, (i) => 10 + i).map((s) => s + '#0-1.6'), { db: -22, tail: 0.4 }],
   ['syn_sizzle', Z('attack/fire/sz', 2, (i) => 10 + i).map((s) => s + '#0-1.8'), { db: -24, tail: 0.5 }],
   ['syn_splash', ['M:big_splash'], { db: -19 }],
+  // Bruitage des gestes (clip_foley.js -> audio_clips.js) : Flare (étoffe), Kenney (craquements, marmite, bois, cloche, claque),
+  // Luanti Minetest Game (briquet, eau, terre), 0 A.D. (air fendu, cor, cheval), Flare (sort de garde)
+  ['fol_cloth', ['F:soundfx/steps/step_cloth1', 'F:soundfx/steps/step_cloth2', 'F:soundfx/steps/step_cloth3', 'F:soundfx/steps/step_cloth4'], { db: -27 }],
+  ['fol_creak', ['K:creak_1', 'K:creak_2', 'K:creak_3', 'K:creak_1@1.15'], { db: -25 }],
+  ['fol_pot', ['K:metal_pot_1', 'K:metal_pot_2', 'K:metal_pot_3'], { db: -25 }],
+  ['fol_knock', ['I:impactWood_medium_000', 'I:impactWood_medium_001', 'I:impactWood_medium_002', 'I:impactWood_medium_003'], { db: -20 }],
+  ['fol_bell', ['I:impactBell_heavy_000', 'I:impactBell_heavy_001', 'I:impactBell_heavy_002', 'I:impactBell_heavy_003'], { db: -18, tail: 0.8 }],
+  ['fol_clap', ['K:book_close@1.3', 'K:book_close@1.45', 'K:book_close@1.18'], { db: -22 }],
+  ['fol_whoosh', ['Z:attack/weapon/jav_attack_01', 'Z:attack/weapon/jav_attack_02', 'Z:attack/weapon/jav_attack_03', 'Z:attack/weapon/jav_attack_04'], { db: -25 }],
+  ['fol_flint', ['G:fire/sounds/fire_flint_and_steel', 'G:fire/sounds/fire_flint_and_steel@0.9', 'G:fire/sounds/fire_flint_and_steel@1.12'], { db: -22 }],
+  ['fol_water', ['G:default/sounds/default_water_footstep.1#0.5-1.1', 'G:default/sounds/default_water_footstep.2#0.4-1.0', 'G:default/sounds/default_water_footstep.3#0.6-1.2'], { db: -24, tail: 0.15 }],
+  ['fol_dig', ['G:default/sounds/default_dig_crumbly', 'G:default/sounds/default_gravel_dig.1', 'G:default/sounds/default_gravel_dig.2', 'G:default/sounds/default_dug_node.1'], { db: -22 }],
+  ['fol_horn', ['Z:interface/alarm/alarmalert0', 'Z:interface/alarm/alarmalert2#0-2.8'], { db: -18, tail: 0.6 }],
+  ['fol_snort', ['Z:actor/fauna/animal/horse_11', 'Z:actor/fauna/animal/horse_11@0.88', 'Z:actor/fauna/animal/horse_11@1.15'], { db: -22 }],
+  ['fol_whinny', ['Z:actor/fauna/animal/horse_attack1', 'Z:actor/fauna/animal/horse_attack3'], { db: -19 }],
+  ['fol_magic', ['F:soundfx/powers/heal#0-1.4', 'F:soundfx/powers/heal@1.12#0-1.3'], { db: -22, tail: 0.4 }],
   // Bêtes : 0 A.D. (bétail, chevaux, chien), Flare (wyverne), Luanti (corbeau)
   ['syn_cow', ['Z:actor/fauna/animal/cattle_01', 'Z:actor/fauna/animal/cattle_02', 'Z:actor/fauna/animal/cattle_04', 'Z:actor/fauna/animal/cattle_06'], { db: -19 }],
   ['syn_sheep', ['Z:actor/fauna/animal/sheep_10', 'Z:actor/fauna/animal/sheep_11'], { db: -20 }],
@@ -112,6 +128,9 @@ export const PLAN = [
 const V = { greet: ['hello', 'my_lord'], ask: ['what_is_it'], yes: ['yes', 'Asyouwish', 'by_your_order', 'ready', 'I_will_go'], alarm: ['attack', 'to_war', 'go_out_against'],
   halt: ['garrison', 'orders'], call: ['gather_together', 'forward', 'march', 'gather'], fear: ['retreat'], chat: ['walk', 'build', 'repair', 'work_land', 'herd', 'fish', 'heal', 'hunt', 'wood', 'mine', 'Imcoming'] };
 export const VOICE_BANK = V;
+// Cris sans paroles enregistrés (Flare, remaxim) : douleur et effort, [homme, femme] ; la hauteur suit ensuite la voix de l'être.
+export const VOICE_EXTRA = { ouch: [['F:soundfx/male_hit', 'F:soundfx/male_hit@0.93'], ['F:soundfx/female_hit', 'F:soundfx/female_hit@1.06']],
+  grunt: [['F:soundfx/male_hit@0.82'], ['F:soundfx/female_hit@0.86']] };
 
 const LIC = {
   K: 'Kenney, RPG Audio — CC0 1.0 (https://kenney.nl)', I: 'Kenney, Impact Sounds — CC0 1.0 (https://kenney.nl)',
@@ -120,19 +139,21 @@ const LIC = {
 const FC = [[/music\/(battle|boss)_theme/, 'remaxim (OpenGameArt) — CC-BY-SA 3.0'], [/music\/unrest_theme/, 'Brandon Morris (Augmentality) — CC-BY-SA 3.0'],
   [/inventory_(metal|coins|leather|cloth|page)/, 'artisticdude (OpenGameArt) — CC-BY 3.0'], [/inventory_(object|maille|heavy)/, 'Michel Baradari (OpenGameArt) — CC-BY 3.0'],
   [/inventory_potion|wood_open/, 'Stephan (pdsounds.org) — domaine public'], [/enemies\/wyvern/, 'Brandon Morris (Augmentality) — CC-BY 3.0'],
-  [/enemies\/skeleton/, 'Ljudbank — CC0'], [/steps\/step_/, 'Brandon Morris (Augmentality) — CC-BY 3.0']];
+  [/enemies\/skeleton/, 'Ljudbank — CC0'], [/male_hit|female_hit/, 'remaxim (OpenGameArt, « 7 male pain voices ») — CC-BY-SA 3.0'],
+  [/powers\/(shield|block|warcry)/, 'Brandon Morris (Augmentality) — CC-BY 3.0'], [/powers\/heal/, 'remaxim (OpenGameArt) — CC-BY-SA 3.0'], [/steps\/step_/, 'Brandon Morris (Augmentality) — CC-BY 3.0']];
 const MC = { cricket: 'Mike Koenig (soundbible.com) — CC-BY 3.0', hornedowl: 'Mike Koenig (soundbible.com) — CC-BY 3.0', wolves: 'U.S. Fish and Wildlife Service — domaine public',
   coyote: 'rogerforeman (freesound.org) — CC-BY 3.0', bird1: 'HerbertBoland (freesound.org) — CC-BY 3.0', robin: 'reinsamba (freesound.org) — CC-BY 3.0',
   cardinal: 'PsychoBird (soundbible.com) — CC-BY 3.0', bluejay: 'UncleSigmund (freesound.org) — CC0', craw: 'inchadney (freesound.org) — CC-BY 3.0', big_splash: 'qubodup (freesound.org) — CC0' };
 const who = (spec) => { const [k, rest] = [spec[0], spec.slice(2).split(/[@#]/)[0]];
   if (k === 'F') { for (const [re, c] of FC) if (re.test(rest)) return `Flare (flareteam/flare-game), ${c}`; return 'Flare (flareteam/flare-game) — CC-BY-SA 3.0'; }
+  if (k === 'G') { const mod = rest.split('/')[0]; return `Minetest Game (luanti-org/minetest_game), mod ${mod} — CC-BY-SA 3.0, CC-BY 3.0 ou CC0 selon le fichier : auteurs dans mods/${mod}/license.txt`; }
   if (k === 'M') return `${MC[rest] || '?'}, via le mod Luanti « ambience » (TenPlus1)`;
   return LIC[k]; };
 
 export function CREDIT(plan) {
   const L = ['# Crédits des sons et musiques', '', 'Vrais enregistrements libres, coupés, remis à niveau et convertis en MP3 par `tools/audio_import.mjs` (table `tools/audio_plan.mjs`).',
     'Les fichiers tirés d\'œuvres CC-BY-SA 3.0 (0 A.D., Flare) restent sous CC-BY-SA 3.0, modifiés compris. Les autres sons de `www/audio` (Grok, Blocs 1-5) et la synthèse Web Audio sont à nous.', '',
-    'Sources (clones publics, `git clone --depth 1` ; 0 A.D. et Flare en `--filter=blob:none` + sparse-checkout des dossiers audio) : github.com/Boyquotes/kenney-rpg-audio-for-godot (Kenney RPG Audio), github.com/mge372585-png/kenney-audio-packs (Kenney Impact Sounds), github.com/0ad/0ad, github.com/flareteam/flare-game (crédits par fichier : wiki Credits), github.com/minetest-mirrors/ambience (sounds/license.txt).', '',
+    'Sources (clones publics, `git clone --depth 1` ; 0 A.D. et Flare en `--filter=blob:none` + sparse-checkout des dossiers audio) : github.com/Boyquotes/kenney-rpg-audio-for-godot (Kenney RPG Audio), github.com/mge372585-png/kenney-audio-packs (Kenney Impact Sounds), github.com/0ad/0ad, github.com/flareteam/flare-game (crédits par fichier : wiki Credits), github.com/minetest-mirrors/ambience (sounds/license.txt), github.com/luanti-org/minetest_game (mods/*/sounds, licences par mod).', '',
     '| Fichiers | Source | Auteur et licence |', '|---|---|---|'];
   for (const [key, specs, o = {}] of plan) specs.forEach((s, i) => L.push(`| ${o.loop ? key : `${key}_${i + 1}`}.mp3 | ${s.slice(2)} | ${who(s)} |`));
   L.push('', '## Voix des habitants (`www/audio/vo_*.mp3`)', '', `0 A.D., © Wildfire Games — CC-BY-SA 3.0 : répliques civiles grecques, latines, perses et méroïtiques (voice/*/civ), rangées par mimique : ${Object.entries(V).map(([k, v]) => `${k} ← ${v.join(', ')}`).join(' ; ')}.`, '');

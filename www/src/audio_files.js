@@ -8,13 +8,15 @@ export const REAL = Object.freeze({
   syn_surf_soft: 4, syn_surf_hard: 4, syn_surf_wood: 4, syn_surf_snow: 4, syn_pickup: 4, syn_drop: 4, syn_equip_metal: 4, syn_equip_cloth: 4,
   syn_door_wood: 4, syn_gate: 4, syn_lock: 2, syn_chop: 4, syn_mine: 4, syn_hoe: 4, syn_scythe: 4, syn_rustle: 4, syn_hammer: 4, syn_build: 4,
   syn_butcher: 4, syn_ignite: 2, syn_sizzle: 2, syn_splash: 1, syn_cow: 4, syn_sheep: 2, syn_goat: 3, syn_pig: 3, syn_chicken: 4,
-  nat_blackbird: 3, nat_chaffinch: 2, nat_tit: 3, nat_sparrow: 3, nat_screech: 2, nat_fox: 2, nat_rustle: 4, nat_moan: 3, nat_trunk: 3, mus_win: 1, mus_lose: 1
+  nat_blackbird: 3, nat_chaffinch: 2, nat_tit: 3, nat_sparrow: 3, nat_screech: 2, nat_fox: 2, nat_rustle: 4, nat_moan: 3, nat_trunk: 3, mus_win: 1, mus_lose: 1,
+  fol_cloth: 4, fol_creak: 4, fol_pot: 3, fol_knock: 4, fol_bell: 4, fol_clap: 3, fol_whoosh: 4, fol_flint: 3, fol_water: 3, fol_dig: 4, fol_horn: 2,
+  fol_snort: 3, fol_whinny: 2, fol_magic: 2
 });
 // Boucles : longueur utile (s) entre deux pads de 0,3 s (copie de la fin avant, du début après) ; voir loopIt.
 export const LOOP_LEN = Object.freeze({ amb_birds_day: 24.483, amb_crickets_night: 5.1014, amb_rain: 30.5, amb_wind_loop: 30.5, amb_river: 22.1644,
   mus_t0a: 72.96, mus_t1a: 66.96, mus_t1b: 68.08, mus_t2a: 64.8, mus_t3a: 42.16, mus_t3b: 68.44, mus_t4a: 78.4 });
 // Voix : répliques courtes (0 A.D.) par mimique et par sexe, dans des langues anciennes qu'on ne comprend pas.
-export const VOICES = Object.freeze({ greet: [3, 7], ask: [2, 8], yes: [6, 4], alarm: [8, 8], halt: [6, 8], call: [8, 8], fear: [1, 4], chat: [8, 8] });
+export const VOICES = Object.freeze({ greet: [3, 7], ask: [2, 8], yes: [6, 4], alarm: [8, 8], halt: [6, 8], call: [8, 8], fear: [1, 4], chat: [8, 8], ouch: [2, 2], grunt: [1, 1] });
 const PAD = 0.3, PRE = 1105 / 44100; // retard de l'encodeur MP3 quand le décodeur ne l'ôte pas
 
 const ok = (A, url) => { const b = A.buf && A.buf.get(url); return b && b.duration ? b : null; };

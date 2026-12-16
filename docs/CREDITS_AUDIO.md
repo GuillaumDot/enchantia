@@ -3,7 +3,7 @@
 Vrais enregistrements libres, coupés, remis à niveau et convertis en MP3 par `tools/audio_import.mjs` (table `tools/audio_plan.mjs`).
 Les fichiers tirés d'œuvres CC-BY-SA 3.0 (0 A.D., Flare) restent sous CC-BY-SA 3.0, modifiés compris. Les autres sons de `www/audio` (Grok, Blocs 1-5) et la synthèse Web Audio sont à nous.
 
-Sources (clones publics, `git clone --depth 1` ; 0 A.D. et Flare en `--filter=blob:none` + sparse-checkout des dossiers audio) : github.com/Boyquotes/kenney-rpg-audio-for-godot (Kenney RPG Audio), github.com/mge372585-png/kenney-audio-packs (Kenney Impact Sounds), github.com/0ad/0ad, github.com/flareteam/flare-game (crédits par fichier : wiki Credits), github.com/minetest-mirrors/ambience (sounds/license.txt).
+Sources (clones publics, `git clone --depth 1` ; 0 A.D. et Flare en `--filter=blob:none` + sparse-checkout des dossiers audio) : github.com/Boyquotes/kenney-rpg-audio-for-godot (Kenney RPG Audio), github.com/mge372585-png/kenney-audio-packs (Kenney Impact Sounds), github.com/0ad/0ad, github.com/flareteam/flare-game (crédits par fichier : wiki Credits), github.com/minetest-mirrors/ambience (sounds/license.txt), github.com/luanti-org/minetest_game (mods/*/sounds, licences par mod).
 
 | Fichiers | Source | Auteur et licence |
 |---|---|---|
@@ -225,6 +225,51 @@ Sources (clones publics, `git clone --depth 1` ; 0 A.D. et Flare en `--filter=bl
 | syn_sizzle_1.mp3 | attack/fire/sz11#0-1.8 | 0 A.D., © Wildfire Games — CC-BY-SA 3.0 (http://creativecommons.org/licenses/by-sa/3.0/, http://www.wildfiregames.com/) |
 | syn_sizzle_2.mp3 | attack/fire/sz12#0-1.8 | 0 A.D., © Wildfire Games — CC-BY-SA 3.0 (http://creativecommons.org/licenses/by-sa/3.0/, http://www.wildfiregames.com/) |
 | syn_splash_1.mp3 | big_splash | qubodup (freesound.org) — CC0, via le mod Luanti « ambience » (TenPlus1) |
+| fol_cloth_1.mp3 | soundfx/steps/step_cloth1 | Flare (flareteam/flare-game), Brandon Morris (Augmentality) — CC-BY 3.0 |
+| fol_cloth_2.mp3 | soundfx/steps/step_cloth2 | Flare (flareteam/flare-game), Brandon Morris (Augmentality) — CC-BY 3.0 |
+| fol_cloth_3.mp3 | soundfx/steps/step_cloth3 | Flare (flareteam/flare-game), Brandon Morris (Augmentality) — CC-BY 3.0 |
+| fol_cloth_4.mp3 | soundfx/steps/step_cloth4 | Flare (flareteam/flare-game), Brandon Morris (Augmentality) — CC-BY 3.0 |
+| fol_creak_1.mp3 | creak_1 | Kenney, RPG Audio — CC0 1.0 (https://kenney.nl) |
+| fol_creak_2.mp3 | creak_2 | Kenney, RPG Audio — CC0 1.0 (https://kenney.nl) |
+| fol_creak_3.mp3 | creak_3 | Kenney, RPG Audio — CC0 1.0 (https://kenney.nl) |
+| fol_creak_4.mp3 | creak_1@1.15 | Kenney, RPG Audio — CC0 1.0 (https://kenney.nl) |
+| fol_pot_1.mp3 | metal_pot_1 | Kenney, RPG Audio — CC0 1.0 (https://kenney.nl) |
+| fol_pot_2.mp3 | metal_pot_2 | Kenney, RPG Audio — CC0 1.0 (https://kenney.nl) |
+| fol_pot_3.mp3 | metal_pot_3 | Kenney, RPG Audio — CC0 1.0 (https://kenney.nl) |
+| fol_knock_1.mp3 | impactWood_medium_000 | Kenney, Impact Sounds — CC0 1.0 (https://kenney.nl) |
+| fol_knock_2.mp3 | impactWood_medium_001 | Kenney, Impact Sounds — CC0 1.0 (https://kenney.nl) |
+| fol_knock_3.mp3 | impactWood_medium_002 | Kenney, Impact Sounds — CC0 1.0 (https://kenney.nl) |
+| fol_knock_4.mp3 | impactWood_medium_003 | Kenney, Impact Sounds — CC0 1.0 (https://kenney.nl) |
+| fol_bell_1.mp3 | impactBell_heavy_000 | Kenney, Impact Sounds — CC0 1.0 (https://kenney.nl) |
+| fol_bell_2.mp3 | impactBell_heavy_001 | Kenney, Impact Sounds — CC0 1.0 (https://kenney.nl) |
+| fol_bell_3.mp3 | impactBell_heavy_002 | Kenney, Impact Sounds — CC0 1.0 (https://kenney.nl) |
+| fol_bell_4.mp3 | impactBell_heavy_003 | Kenney, Impact Sounds — CC0 1.0 (https://kenney.nl) |
+| fol_clap_1.mp3 | book_close@1.3 | Kenney, RPG Audio — CC0 1.0 (https://kenney.nl) |
+| fol_clap_2.mp3 | book_close@1.45 | Kenney, RPG Audio — CC0 1.0 (https://kenney.nl) |
+| fol_clap_3.mp3 | book_close@1.18 | Kenney, RPG Audio — CC0 1.0 (https://kenney.nl) |
+| fol_whoosh_1.mp3 | attack/weapon/jav_attack_01 | 0 A.D., © Wildfire Games — CC-BY-SA 3.0 (http://creativecommons.org/licenses/by-sa/3.0/, http://www.wildfiregames.com/) |
+| fol_whoosh_2.mp3 | attack/weapon/jav_attack_02 | 0 A.D., © Wildfire Games — CC-BY-SA 3.0 (http://creativecommons.org/licenses/by-sa/3.0/, http://www.wildfiregames.com/) |
+| fol_whoosh_3.mp3 | attack/weapon/jav_attack_03 | 0 A.D., © Wildfire Games — CC-BY-SA 3.0 (http://creativecommons.org/licenses/by-sa/3.0/, http://www.wildfiregames.com/) |
+| fol_whoosh_4.mp3 | attack/weapon/jav_attack_04 | 0 A.D., © Wildfire Games — CC-BY-SA 3.0 (http://creativecommons.org/licenses/by-sa/3.0/, http://www.wildfiregames.com/) |
+| fol_flint_1.mp3 | fire/sounds/fire_flint_and_steel | Minetest Game (luanti-org/minetest_game), mod fire — CC-BY-SA 3.0, CC-BY 3.0 ou CC0 selon le fichier : auteurs dans mods/fire/license.txt |
+| fol_flint_2.mp3 | fire/sounds/fire_flint_and_steel@0.9 | Minetest Game (luanti-org/minetest_game), mod fire — CC-BY-SA 3.0, CC-BY 3.0 ou CC0 selon le fichier : auteurs dans mods/fire/license.txt |
+| fol_flint_3.mp3 | fire/sounds/fire_flint_and_steel@1.12 | Minetest Game (luanti-org/minetest_game), mod fire — CC-BY-SA 3.0, CC-BY 3.0 ou CC0 selon le fichier : auteurs dans mods/fire/license.txt |
+| fol_water_1.mp3 | default/sounds/default_water_footstep.1#0.5-1.1 | Minetest Game (luanti-org/minetest_game), mod default — CC-BY-SA 3.0, CC-BY 3.0 ou CC0 selon le fichier : auteurs dans mods/default/license.txt |
+| fol_water_2.mp3 | default/sounds/default_water_footstep.2#0.4-1.0 | Minetest Game (luanti-org/minetest_game), mod default — CC-BY-SA 3.0, CC-BY 3.0 ou CC0 selon le fichier : auteurs dans mods/default/license.txt |
+| fol_water_3.mp3 | default/sounds/default_water_footstep.3#0.6-1.2 | Minetest Game (luanti-org/minetest_game), mod default — CC-BY-SA 3.0, CC-BY 3.0 ou CC0 selon le fichier : auteurs dans mods/default/license.txt |
+| fol_dig_1.mp3 | default/sounds/default_dig_crumbly | Minetest Game (luanti-org/minetest_game), mod default — CC-BY-SA 3.0, CC-BY 3.0 ou CC0 selon le fichier : auteurs dans mods/default/license.txt |
+| fol_dig_2.mp3 | default/sounds/default_gravel_dig.1 | Minetest Game (luanti-org/minetest_game), mod default — CC-BY-SA 3.0, CC-BY 3.0 ou CC0 selon le fichier : auteurs dans mods/default/license.txt |
+| fol_dig_3.mp3 | default/sounds/default_gravel_dig.2 | Minetest Game (luanti-org/minetest_game), mod default — CC-BY-SA 3.0, CC-BY 3.0 ou CC0 selon le fichier : auteurs dans mods/default/license.txt |
+| fol_dig_4.mp3 | default/sounds/default_dug_node.1 | Minetest Game (luanti-org/minetest_game), mod default — CC-BY-SA 3.0, CC-BY 3.0 ou CC0 selon le fichier : auteurs dans mods/default/license.txt |
+| fol_horn_1.mp3 | interface/alarm/alarmalert0 | 0 A.D., © Wildfire Games — CC-BY-SA 3.0 (http://creativecommons.org/licenses/by-sa/3.0/, http://www.wildfiregames.com/) |
+| fol_horn_2.mp3 | interface/alarm/alarmalert2#0-2.8 | 0 A.D., © Wildfire Games — CC-BY-SA 3.0 (http://creativecommons.org/licenses/by-sa/3.0/, http://www.wildfiregames.com/) |
+| fol_snort_1.mp3 | actor/fauna/animal/horse_11 | 0 A.D., © Wildfire Games — CC-BY-SA 3.0 (http://creativecommons.org/licenses/by-sa/3.0/, http://www.wildfiregames.com/) |
+| fol_snort_2.mp3 | actor/fauna/animal/horse_11@0.88 | 0 A.D., © Wildfire Games — CC-BY-SA 3.0 (http://creativecommons.org/licenses/by-sa/3.0/, http://www.wildfiregames.com/) |
+| fol_snort_3.mp3 | actor/fauna/animal/horse_11@1.15 | 0 A.D., © Wildfire Games — CC-BY-SA 3.0 (http://creativecommons.org/licenses/by-sa/3.0/, http://www.wildfiregames.com/) |
+| fol_whinny_1.mp3 | actor/fauna/animal/horse_attack1 | 0 A.D., © Wildfire Games — CC-BY-SA 3.0 (http://creativecommons.org/licenses/by-sa/3.0/, http://www.wildfiregames.com/) |
+| fol_whinny_2.mp3 | actor/fauna/animal/horse_attack3 | 0 A.D., © Wildfire Games — CC-BY-SA 3.0 (http://creativecommons.org/licenses/by-sa/3.0/, http://www.wildfiregames.com/) |
+| fol_magic_1.mp3 | soundfx/powers/heal#0-1.4 | Flare (flareteam/flare-game), remaxim (OpenGameArt) — CC-BY-SA 3.0 |
+| fol_magic_2.mp3 | soundfx/powers/heal@1.12#0-1.3 | Flare (flareteam/flare-game), remaxim (OpenGameArt) — CC-BY-SA 3.0 |
 | syn_cow_1.mp3 | actor/fauna/animal/cattle_01 | 0 A.D., © Wildfire Games — CC-BY-SA 3.0 (http://creativecommons.org/licenses/by-sa/3.0/, http://www.wildfiregames.com/) |
 | syn_cow_2.mp3 | actor/fauna/animal/cattle_02 | 0 A.D., © Wildfire Games — CC-BY-SA 3.0 (http://creativecommons.org/licenses/by-sa/3.0/, http://www.wildfiregames.com/) |
 | syn_cow_3.mp3 | actor/fauna/animal/cattle_04 | 0 A.D., © Wildfire Games — CC-BY-SA 3.0 (http://creativecommons.org/licenses/by-sa/3.0/, http://www.wildfiregames.com/) |
@@ -405,6 +450,12 @@ Sources (clones publics, `git clone --depth 1` ; 0 A.D. et Flare en `--filter=bl
 | vo_chat_f_6.mp3 | voice/latin/civ/civ_female_herd_1 | 0 A.D., © Wildfire Games — CC-BY-SA 3.0 (http://creativecommons.org/licenses/by-sa/3.0/, http://www.wildfiregames.com/) |
 | vo_chat_f_7.mp3 | voice/latin/civ/civ_female_fish_1 | 0 A.D., © Wildfire Games — CC-BY-SA 3.0 (http://creativecommons.org/licenses/by-sa/3.0/, http://www.wildfiregames.com/) |
 | vo_chat_f_8.mp3 | voice/napatan/civ/civ_female_fish_02 | 0 A.D., © Wildfire Games — CC-BY-SA 3.0 (http://creativecommons.org/licenses/by-sa/3.0/, http://www.wildfiregames.com/) |
+| vo_ouch_m_1.mp3 | soundfx/male_hit | Flare (flareteam/flare-game), remaxim (OpenGameArt, « 7 male pain voices ») — CC-BY-SA 3.0 |
+| vo_ouch_m_2.mp3 | soundfx/male_hit@0.93 | Flare (flareteam/flare-game), remaxim (OpenGameArt, « 7 male pain voices ») — CC-BY-SA 3.0 |
+| vo_ouch_f_1.mp3 | soundfx/female_hit | Flare (flareteam/flare-game), remaxim (OpenGameArt, « 7 male pain voices ») — CC-BY-SA 3.0 |
+| vo_ouch_f_2.mp3 | soundfx/female_hit@1.06 | Flare (flareteam/flare-game), remaxim (OpenGameArt, « 7 male pain voices ») — CC-BY-SA 3.0 |
+| vo_grunt_m_1.mp3 | soundfx/male_hit@0.82 | Flare (flareteam/flare-game), remaxim (OpenGameArt, « 7 male pain voices ») — CC-BY-SA 3.0 |
+| vo_grunt_f_1.mp3 | soundfx/female_hit@0.86 | Flare (flareteam/flare-game), remaxim (OpenGameArt, « 7 male pain voices ») — CC-BY-SA 3.0 |
 
 ## Voix des habitants (`www/audio/vo_*.mp3`)
 

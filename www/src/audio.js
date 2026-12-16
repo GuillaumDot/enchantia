@@ -13,6 +13,7 @@ import { stepWeatherAudio } from './audio_weather.js';
 import { wireAudioFx, feedAudioFx } from './audio_fx.js';
 import { SYNTH, playSynth } from './audio_synth.js';
 import { stepLifeAudio, footstepOf } from './audio_life.js';
+import { wireClipSounds } from './audio_clips.js';
 import { feedSoundEvents, wireSoundEvents, stepSoundPoll } from './audio_events.js';
 import { SP, spatialIn, installReverb, stepSpace } from './audio_space.js';
 import { startCombatMusic, stopCombatMusic, stepCombatMusic, MUS } from './music_combat.js';
@@ -175,6 +176,7 @@ export function wireGameAudio(app) { // branche fx_router, anim (pas), toits (mu
   ctx.onIndoor = setIndoorMuffle;
   if (ctx.phys) ctx.phys.onImpact = (kind, x, y, z) => playAt(kind <= 1 ? 'arrow_impact' : 'wood_shatter', x, y, z);
   wireAudioFx(app, A, API); wireSoundEvents(app, A, API);
+  wireClipSounds(app, A, API, (m, v, pr) => playSurfaceFootstep(m, app.state.grid, v, pr)); // bruitage des gestes et des bêtes (audio_clips.js)
   A.macro = (key, x, z, o) => macroSource(app.state, key, x, z, o); // cloches, loups, grondements : vraies sources lointaines
   ctx.onAudioFrame = (s, dt, gx, gz) => { A.gy = ctx.focus ? Math.max(0, ctx.focus.y - 0.9) : 0; updateListener(gx, 0, gz, s.weather, s.season, dt); face(ctx.rotA || 0); playerPulse(s, dt); stepCombatMusic(A, s, dt); };
   return A;

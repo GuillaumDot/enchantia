@@ -6,23 +6,24 @@
 //   Z: 0 A.D., Wildfire Games (CC-BY-SA 3.0)   zad/binaries/data/mods/public/audio/<chemin>.ogg
 //   F: Flare (CC-BY-SA 3.0, CC-BY 3.0, CC0 selon le fichier)   flare/mods/fantasycore/<chemin>.ogg
 //   M: Luanti « ambience » (CC-BY 3.0, CC0, domaine public)    amb/ambience/sounds/<nom>.ogg
+//   G: Luanti Minetest Game (CC-BY-SA 3.0, CC-BY 3.0, CC0 selon le mod)   mtg/g/mods/<mod>/sounds/<nom>.ogg
 // Source = 'Z:actor/singlesteps/fs_grass1' [@hauteur] [#début-fin en s]. Une clé à n sources -> <clé>_1..n.mp3 ; une boucle -> <clé>.mp3
 // (pad 0,3 s de chaque côté pour les décodeurs qui gardent le silence du MP3 : voir audio_files.js loopIt).
 //   node tools/audio_import.mjs [--src /tmp/dl] [--only regex] [--dry] [--credits]
 import { spawnSync } from 'child_process';
 import { readdirSync, statSync, writeFileSync, existsSync } from 'fs';
 import { join } from 'path';
-import { PLAN, CREDIT, VOICE_BANK } from './audio_plan.mjs';
+import { PLAN, CREDIT, VOICE_BANK, VOICE_EXTRA } from './audio_plan.mjs';
 
 const arg = (k, d) => { const i = process.argv.indexOf(k); return i > 0 ? process.argv[i + 1] : d; };
 const SRC = arg('--src', '/tmp/dl'), ONLY = new RegExp(arg('--only', '.')), DRY = process.argv.includes('--dry'), OUT = new URL('../www/audio/', import.meta.url).pathname;
 const SR = 44100, PAD = 0.3;
-const ROOT = { K: join(SRC, 'k_rpg'), I: join(SRC, 'kap/imp/Audio'), Z: join(SRC, 'zad/binaries/data/mods/public/audio'), F: join(SRC, 'flare/mods/fantasycore'), M: join(SRC, 'amb/ambience/sounds') };
+const ROOT = { K: join(SRC, 'k_rpg'), I: join(SRC, 'kap/imp/Audio'), Z: join(SRC, 'zad/binaries/data/mods/public/audio'), F: join(SRC, 'flare/mods/fantasycore'), M: join(SRC, 'amb/ambience/sounds'), G: join(SRC, 'mtg/g/mods') };
 const KMAP = new Map();
 (function walk(d) { if (!existsSync(d)) return; for (const f of readdirSync(d)) { const p = join(d, f); if (statSync(p).isDirectory()) walk(p); else if (f.endsWith('.ogg')) KMAP.set(f.slice(0, -4), p); } })(ROOT.K);
 
 function parse(spec) { // 'Z:attack/weapon/swordhit_10@0.95#0.1-0.6'
-  const m = /^([KIZFM]):([^@#]+)(?:@([\d.]+))?(?:#([\d.]+)-([\d.]+))?$/.exec(spec); if (!m) throw new Error('source illisible : ' + spec);
+  const m = /^([KIZFMG]):([^@#]+)(?:@([\d.]+))?(?:#([\d.]+)-([\d.]+))?$/.exec(spec); if (!m) throw new Error('source illisible : ' + spec);
   const [, k, p, r, a, b] = m, path = k === 'K' ? KMAP.get(p) : join(ROOT[k], p + '.ogg');
   if (!path || !existsSync(path)) throw new Error('source absente : ' + spec + ' (' + path + ')');
   return { k, p, path, rate: +r || 1, a: a === undefined ? null : +a, b: b === undefined ? null : +b };
@@ -87,6 +88,7 @@ for (const [cat, names] of Object.entries(VOICE_BANK)) for (const sex of ['male'
   const uniq = [...new Set(pick)].slice(0, 8); if (!uniq.length) continue;
   const key = `vo_${cat}_${sex[0]}`; VO[key] = uniq.length; PLAN.push([key, uniq, { db: -19, tail: 0.04 }]);
 }
+for (const [cat, mf] of Object.entries(VOICE_EXTRA)) mf.forEach((specs, j) => { const key = `vo_${cat}_${'mf'[j]}`; VO[key] = specs.length; PLAN.push([key, specs, { db: -19, tail: 0.04 }]); });
 for (const [key, specs, o = {}] of PLAN) {
   if (!ONLY.test(key)) continue;
   const ch = o.stereo ? 2 : 1, kbps = o.kbps || (o.loop ? 80 : 64);

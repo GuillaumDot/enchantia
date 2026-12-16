@@ -36,7 +36,8 @@ export const MIMICS = Object.freeze({
   yawn: [['h', 'a', 700, 1.05, 0.7, 0.6], ['', 'o', 260, 0.75, 0.7, 0.4]],
   gasp: [['h', '-', 280, 1.2, 1.3, 0.9]],
   hum: [['', 'm', 260, 1, 1, 0.5], ['', 'm', 260, 1.12, 1.12, 0.5], ['', 'm', 380, 1.26, 1.19, 0.5], ['', 'm', 300, 1.12, 1, 0.45]],
-  grunt: [['', 'eu', 130, 0.9, 0.82, 0.9]]
+  grunt: [['', 'eu', 130, 0.9, 0.82, 0.9]],
+  cough: [['k', 'eu', 90, 1, 0.8, 0.9], ['h', '-', 110, 0.95, 0.7, 0.6]]
 });
 const CONS = ['b', 'd', 'm', 'n', 'l', 'p', 't', 'k', 'g', 's', 'h', '', '', 'r'], VOW = ['a', 'e', 'è', 'i', 'o', 'u', 'eu', 'on', 'an', 'a', 'o', 'è'];
 const RE = [[/^(au (loup|voleur|feu|secours)|à l'aide|alerte|aux armes|sauve qui peut)/i, 'alarm'], [/^(halte|stop|arrête|on ne passe)/i, 'halt'],

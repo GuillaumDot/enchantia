@@ -6,13 +6,14 @@
 //   node tools/pw/audio.mjs --music 0,2,4 [--bars 8] [--heat 0.6] [--wav /tmp/m.wav]   morceaux de combat (music_score + music_inst)
 //   node tools/pw/audio.mjs --voice [regex] [--emo anger] [--level shout] [--wav x.wav]  mimiques des PNJ, 4 timbres, émotion, niveau
 //   node tools/pw/audio.mjs --game [--secs 40] [--at -10,92]            partie réelle : nuit, jour, combat ; voix de nature entendues, morceau, nœuds audio
+//   node tools/pw/audio.mjs --foley [--secs 30]            partie réelle : instants de clip qui sonnent (bourg, gestes du héros), bêtes en forêt
 //   node tools/pw/audio.mjs --ir                            réponses impulsionnelles des lieux (audio_space.buildIR) : longueur, temps de calcul
 // Repères : crête 0,1-0,9 (au-delà de 1 : saturation, sous 0,02 : inaudible) ; RMS d'un morceau de musique 0,05-0,25.
 import fs from 'fs';
 import { launch, serve, openGame, hour, sleep, run, tp } from './lib.mjs';
 
 const argv = process.argv.slice(2), opt = (k, d = null) => { const i = argv.indexOf(k); return i < 0 ? d : argv[i + 1] && !argv[i + 1].startsWith('--') ? argv[i + 1] : true; };
-const MODE = argv.find((a) => ['--synth', '--nature', '--music', '--voice', '--ir', '--game'].includes(a)) || '--synth', ARG = opt(MODE), WAV = opt('--wav');
+const MODE = argv.find((a) => ['--synth', '--nature', '--music', '--voice', '--ir', '--game', '--foley'].includes(a)) || '--synth', ARG = opt(MODE), WAV = opt('--wav');
 const PAGE = `<!doctype html><meta charset="utf-8"><script type="module">
 const S = '/src/', st = (d) => { let p = 0, q = 0; for (let c = 0; c < d.numberOfChannels; c++) { const x = d.getChannelData(c); for (let i = 0; i < x.length; i++) { const v = Math.abs(x[i]); if (v > p) p = v; q += x[i] * x[i]; } } return { peak: +p.toFixed(3), rms: +Math.sqrt(q / (d.length * d.numberOfChannels)).toFixed(4), dur: +d.duration.toFixed(2) }; };
 const noiseOf = (c) => { const b = c.createBuffer(1, c.sampleRate, c.sampleRate), d = b.getChannelData(0); for (let i = 0, h = 0x9e3779b9; i < d.length; i++) { h = Math.imul(h ^ (h >>> 15), 2246822519); d[i] = ((h >>> 0) / 4294967296) * 2 - 1; } return b; };
@@ -44,6 +45,27 @@ window.run = async (mode, arg) => {
 window.ready = true;
 </script>`;
 
+if (MODE === '--foley') { // bruitage des gestes (audio_clips.js) : ce que le jeu fait vraiment entendre, clip par clip
+  const { page, close, errors } = await openGame({ w: 844, h: 390 }), secs = +opt('--secs', 30) || 30, log = {};
+  await page.mouse.click(420, 200); await page.evaluate(() => import('./src/audio.js').then((a) => a.unlock()));
+  await page.evaluate(() => Promise.all([import('./src/anim_touch.js'), import('./src/anim_blend.js')]).then(([T, B]) => { const L = (window.__fol = []), s0 = T.TOUCH.sound, b0 = B.ANIM_HOOKS.beastFx;
+    T.TOUCH.sound = (n, m, c) => { const t = m.userData.folT; s0(n, m, c); L.push((m.userData.folT !== t ? '♪ ' : '· ') + c + '.' + n); };
+    B.ANIM_HOOKS.beastFx = (m, R, a, sh, th) => { const t = m.userData.folT; b0(m, R, a, sh, th); if (m.userData.folT !== t) L.push('♪ ' + m.userData.kind + '.' + a); }; }));
+  const take = async (label) => { const L = await page.evaluate(() => window.__fol.splice(0)); const c = {}; for (const k of L) c[k] = (c[k] || 0) + 1; log[label] = c; };
+  await tp(page, 58, 50); await hour(page, 10, secs); await sleep(2000); await page.evaluate(() => window.__fol.splice(0));
+  for (const g of ['clap', 'sit_down', 'get_up', 'cough', 'dodge_l', 'stagger_back', 'kneel_down', 'read', 'stretch']) { // le héros joue ses gestes
+    await run(page, `import('./src/anim3d.js').then((A) => A.playAction(ctx.entityMeshes.get(s.playerIdx + 1) || [...ctx.entityMeshes.values()][0], '${g}'))`); await sleep(1800); }
+  await sleep(secs * 500); await take('bourg');
+  for (const kind of ['cow', 'horse', 'stag', 'wolf', 'sheep']) { // à 3 cases d'une bête de chaque sorte : elle broute, boit, s'ébroue, flaire (LOD < 15 m)
+    const at = await run(page, `import('./src/state.js').then((S) => { for (const m of ctx.entityMeshes.values()) if (m.userData.beast && m.userData.kind === '${kind}') { const n = S.getNpc(s, m.userData.entityId - 1, {}); if (n.bitFlags & 1) return [n.gridX, n.gridY]; } return null; })`);
+    if (at) { await tp(page, at[0] + 3, at[1]); await sleep(secs * 250); } }
+  await take('bêtes');
+  for (const [l, c] of Object.entries(log)) console.log(`${l} : ` + (Object.entries(c).sort((a, b) => b[1] - a[1]).map(([k, n]) => `${k}×${n}`).join('  ') || '—'));
+  const heard = Object.values(log).reduce((n, c) => n + Object.keys(c).filter((k) => k[0] === '♪').length, 0);
+  if (!heard) console.log('ÉCHEC : aucun geste n\'a sonné');
+  if (errors.length) console.error(errors.join('\n'));
+  await close(); process.exit(!heard || errors.length ? 1 : 0);
+}
 if (MODE === '--game') { // partie réelle : l'oreille du jeu, sans haut-parleur
   const { page, close, errors } = await openGame({ w: 844, h: 390 }), secs = +opt('--secs', 40) || 40;
   await page.evaluate(() => { const f = window.fetch, L = (window.__aud = []); window.fetch = (u, o) => f(u, o).then((r) => { if (/\/audio\//.test(String(u))) L.push([String(u).replace(/^.*\/audio\//, ''), r.ok]); return r; }); }); // fichiers son demandés

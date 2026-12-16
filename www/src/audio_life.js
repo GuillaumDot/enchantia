@@ -112,6 +112,7 @@ export function stepLifeAudio(app, A, play, dt) {
     if (!talking) L.talk.set(i, false);
     if (made || talking) continue;
     const snd = lifeSound(s, i, n, u, u.beast ? null : npcActivity(s, i)); if (!snd) { L.next.delete(i); continue; }
+    if (snd[0][0] !== '@' && u.folT > A.ctx.currentTime - 4) continue; // son geste sonne déjà, au bon instant (audio_clips.js)
     const due = L.next.get(i);
     if (due === undefined) { L.next.set(i, L.t + rnd() * snd[4]); continue; } // premier passage : désynchronise le troupeau
     if (L.t < due) continue;

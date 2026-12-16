@@ -176,7 +176,7 @@ ALL.push('gfx_cloth', 'gfx_surface'); Object.assign(EXPORTS, { gfx_cloth: 'REGIO
     cart_rig: 'cartKey swapCart stepCart' }); }
 // <<< animations
 // >>> sons et musique : listes ajoutées à part, pour ne pas heurter les lignes partagées (tools/addmod.mjs)
-CORE.push('music_threat', 'music_score', 'audio_env', 'voice_mimic', 'audio_mat'); ALL.push('music_threat', 'music_score', 'audio_env', 'voice_mimic', 'music_inst', 'music_combat', 'audio_space', 'audio_voice', 'audio_nature', 'audio_mat', 'audio_mat_fx', 'audio_acts', 'audio_files');
+CORE.push('music_threat', 'music_score', 'audio_env', 'voice_mimic', 'audio_mat', 'clip_foley'); ALL.push('music_threat', 'music_score', 'audio_env', 'voice_mimic', 'music_inst', 'music_combat', 'audio_space', 'audio_voice', 'audio_nature', 'audio_mat', 'audio_mat_fx', 'audio_acts', 'audio_files', 'clip_foley', 'audio_clips');
 Object.assign(EXPORTS, {
   music_threat: 'TIERS powerOf encounterThreat tierOf nextTier heatOf',
   music_score: 'SCORES chordOf stepNotes',
@@ -190,7 +190,9 @@ Object.assign(EXPORTS, {
   audio_mat: 'MATS matOf surfaceOf objectSound gearRattle',
   audio_mat_fx: 'MAT_SYNTH',
   audio_acts: 'feedActSounds stepRattle',
-  audio_files: 'REAL LOOP_LEN VOICES loadAll loopIt playReal sayReal' });
+  audio_files: 'REAL LOOP_LEN VOICES loadAll loopIt playReal sayReal',
+  clip_foley: 'FOLEY foleyEv',
+  audio_clips: 'MARKS VOCAL clipSound clipVoice beastCue wireClipSounds' });
 // <<< sons et musique
 // >>> objets (poids, force, objets déplaçables, rangement) : listes ajoutées à part
 { const P = ['heft', 'movables', 'haul', 'interact_heft'];
@@ -1592,7 +1594,7 @@ await test('Sons v2 : musique de combat selon le danger, son 3D, mimiques et ém
 });
 await test('Sons réels : vrais enregistrements libres préférés à la synthèse, boucles sans couture, voix enregistrées des habitants', async () => {
   const AF = await import(SRC + 'audio_files.js'), SY = await import(SRC + 'audio_synth.js'), AN = await import(SRC + 'audio_nature.js'), VM = await import(SRC + 'voice_mimic.js');
-  for (const k in AF.REAL) assert(SY.SYNTH[k] || /^(nat_|mus_)/.test(k), 'repli de synthèse : ' + k);
+  for (const k in AF.REAL) assert(SY.SYNTH[k] || /^(nat_|mus_|fol_)/.test(k), 'repli de synthèse : ' + k); // fol_ : chargés d'avance (audio_clips.js)
   for (const k in AF.REAL) if (k.startsWith('nat_')) assert(AN.NATURE_PLAY[k.slice(4)], 'nature rattachée : ' + k);
   for (const k in AF.VOICES) assert(k === 'chat' || VM.MIMICS[k], 'mimique : ' + k);
   const loads = [], buf = new Map(), prm = () => ({ value: 0 }), node = () => ({ connect() {}, start() {}, stop() {}, gain: prm(), playbackRate: prm(), frequency: prm(), buffer: null, loop: false });
@@ -1615,6 +1617,45 @@ await test('Sons réels : vrais enregistrements libres préférés à la synthè
   for (const k in AF.LOOP_LEN) all.push(k); for (const [k, [m, f]] of Object.entries(AF.VOICES)) { for (let i = 1; i <= m; i++) all.push(`vo_${k}_m_${i}`); for (let i = 1; i <= f; i++) all.push(`vo_${k}_f_${i}`); }
   const miss = []; await Promise.all(all.map((k) => fetch(`./audio/${k}.mp3`, { method: 'HEAD' }).then((r) => { if (!r.ok) miss.push(k); }, () => miss.push(k))));
   assert(!miss.length, all.length + ' fichiers, absents : ' + miss.slice(0, 5).join(' '));
+});
+await test('Bruitage des gestes : chaque instant du clip sonne (étoffe, genou, page, air fendu, douleur, effort), bêtes qui broutent, lapent, s\'ébrouent', async () => {
+  const CF = await import(SRC + 'clip_foley.js'), AC = await import(SRC + 'audio_clips.js'), LB = await import(SRC + 'anim_lib.js'), AF = await import(SRC + 'audio_files.js');
+  const SY = await import(SRC + 'audio_synth.js'), VM = await import(SRC + 'voice_mimic.js');
+  assert(!/three|document\.|window\.|fetch\(|Math\.random/.test(await src('clip_foley')), 'clip_foley pur');
+  const has = (k) => k === '@step' || AF.REAL[k] || SY.SYNTH[k] || /^(loot_search)$/.test(k);
+  let n = 0;
+  for (const [clip, t] of Object.entries(CF.FOLEY)) {
+    const I = LB.libInfo(clip), ev = CF.foleyEv(I ? I.ev : [], clip);
+    for (const [at, mk] of ev) { if (I) assert(at >= 0 && at < I.d, `${clip} : ${mk} à ${at} s dans ${I.d} s`);
+      const v = AC.clipVoice(mk, clip), d = AC.clipSound(mk, clip, false);
+      if (v) assert(!v[0] || VM.MIMICS[v[0]], 'mimique : ' + v[0]); else if (!/^(hit|grab|use|look)$/.test(mk)) { assert(d && has(d[0]), `${clip}.${mk} : son ${d && d[0]}`); n++; } }
+  }
+  assert(n > 90, 'instants bruités : ' + n);
+  // tous les instants déjà posés par la bibliothèque sonnent, sauf ceux que le combat ou l'objet font déjà entendre
+  const quiet = [];
+  for (const c of Object.keys(LB.LIB)) { const I = LB.libInfo(c); for (const [, mk] of I.ev) if (!AC.clipVoice(mk, c) && !AC.clipSound(mk, c, false)) quiet.push(c + '.' + mk); }
+  assert(quiet.every((q) => /\.(hit|grab|use|look)$/.test(q)), 'muets : ' + quiet.filter((q) => !/\.(hit|grab|use|look)$/.test(q)).join(' '));
+  // l'instant de contact (anim_live : la main sur la cible) ne bouge pas, le bruitage s'ajoute ; un miroir hérite ; outil et matière
+  const fc = CF.foleyEv(LB.libInfo('fish_cast').ev, 'fish_cast');
+  assert(LB.libInfo('fish_cast').ev[0][0] === 0.62 && fc.map((e) => e[1]).join() === 'whoosh,cast,plop', 'canne : ' + fc.map((e) => e.join(':')).join(' '));
+  assert(CF.foleyEv([], 'dodge_r', 'dodge_l').length === 2 && CF.foleyEv([], 'nothing_here').length === 0, 'miroir et clip sans bruitage');
+  assert(AC.clipSound('impact', 'hoe')[0] === 'syn_hoe' && AC.clipSound('impact', 'dig')[0] === 'fol_dig' && AC.clipSound('knock', 'build')[0] === 'syn_hammer', 'l\'outil fait le son');
+  assert(AC.clipSound('draw', 'draw', true) === null && AC.clipSound('draw', 'draw', false)[0] === 'syn_equip_metal', 'le héros entend déjà s\'armer par l\'interface');
+  assert(AC.clipVoice('cry', 'war_cry')[0] === 'alarm' && AC.clipVoice('v_ouch', 'hit_head')[0] === 'ouch' && AF.VOICES.ouch && AF.VOICES.grunt, 'cris : guerre, douleur, effort enregistrés');
+  // bêtes : bouchées régulières en broutant, lapements, s'ébrouer et se cabrer sur un front montant seulement
+  const st = { a: 'idle' }, R = { graze: 1, sniff: 0, actT: 0 }; let bites = 0;
+  for (let t = 0; t < 12; t += 0.1) bites += AC.beastCue(st, R, 'graze', 0, 0, t, 'cow').filter((c) => c[0] === 'syn_scythe').length;
+  assert(bites >= 6 && bites <= 11, 'bouchées en 12 s : ' + bites);
+  const s2 = { a: 'idle' }, R2 = { graze: 0, sniff: 0, actT: 0 }, keys = [];
+  for (let t = 0; t < 2.4; t += 0.05) { R2.actT = t; for (const c of AC.beastCue(s2, R2, 'drink', 0, 0, t, 'horse')) keys.push(c[0]); }
+  assert(keys.filter((k) => k === 'fol_water').length >= 3, 'lape : ' + keys.join(' '));
+  const s3 = { a: 'idle' }, o = [];
+  for (const sh of [0, 0.7, 0.9, 0.2, 0.8]) o.push(...AC.beastCue(s3, R2, 'idle', sh, 0, 9, 'horse').map((c) => c[0]));
+  assert(o.join() === 'fol_snort,fol_snort', 's\'ébroue deux fois : ' + o.join());
+  assert(AC.beastCue({ a: 'idle' }, R2, 'attack', 0, 0, 1, 'horse').some((c) => c[0] === 'fol_whinny') && !AC.beastCue({ a: 'idle' }, R2, 'attack', 0, 0, 1, 'wolf').length, 'le cheval hennit en se cabrant, pas le loup');
+  // branchements : anim_flow joint le bruitage, beast_gait appelle le crochet, audio_life se tait quand le geste sonne
+  assert(/foleyEv\(I\.ev, name/.test(await src('anim_flow')) && /ANIM_HOOKS\.beastFx\(mesh, R, a, shake, thr\)/.test(await src('beast_gait')), 'crochets posés');
+  assert(/u\.folT > A\.ctx\.currentTime - 4/.test(await src('audio_life')) && /wireClipSounds\(app, A, API/.test(await src('audio')), 'minuteur muet quand le geste sonne');
 });
 await test('Animations vivantes : cadence calée sur la simulation, humeurs, allures des bêtes, décors qui réagissent, abord des murs', async () => {
   const L = await import(SRC + 'loco.js'), LA = await import(SRC + 'life_anim.js'), BG = await import(SRC + 'beast_gait.js'), GD = await import(SRC + 'gfx_decor.js'), EH = await import(SRC + 'eco_hunt.js');
