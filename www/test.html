@@ -770,6 +770,18 @@ Object.assign(EXPORTS, {
   gfx_caps: 'capsFrame',
   arm_clear: 'CLEAR' });
 // <<< capsules des habits
+// >>> fidélité : listes ajoutées à part, pour ne pas heurter les lignes partagées (tools/addmod.mjs)
+CORE.push('fealty', 'fealty_links', 'fealty_feed', 'fealty_lines', 'fealty_acts', 'fealty_talk', 'fealty_tick'); ALL.push('fealty', 'fealty_links', 'fealty_feed', 'fealty_lines', 'fealty_acts', 'fealty_talk', 'fealty_tick', 'fealty_fx');
+Object.assign(EXPORTS, {
+  fealty: 'FEAL STANDS STAND_FR standOf standWord alive WHY tasteOf liegeOf bondsOf fealtyOf standTo fyOf noteWhy whyOf sway bindTo seenLiege lordWord',
+  fealty_links: 'FYL linkFealty loadFealtyLinks fy hasFy',
+  fealty_feed: 'FEED REST feedMemo feedEvents stepFealtyDay',
+  fealty_lines: 'WHY_FR stepLine askLine lordLine lordAsk actLine actToast kenLine squadLine',
+  fealty_acts: 'ACT say bentOf stepFealtyHour decide joinsHook rally orphan',
+  fealty_talk: 'TALK fealtyChoices fealtyChoose',
+  fealty_tick: 'fealtyTap installFealty stepFealty stepFealtyDay',
+  fealty_fx: 'FYFX stepToast feedFealtyFx' });
+// <<< fidélité
 const assert = (c, m) => { if (!c) throw new Error(m || 'assertion'); };
 async function test(name, fn) { try { await fn(); results.push([true, name]); } catch (e) { results.push([false, name, e && (e.stack || e.message) || String(e)]); } }
 const src = (m) => (globalThis.__readSrc ? globalThis.__readSrc(m) : fetch(SRC + m + '.js').then((r) => r.text()));
@@ -8360,6 +8372,104 @@ await test('Sommations sur les routes : le roulier s\'arrête et donne sa charge
   const o3 = HN.stepHails.of(s3, b3); assert(o3 && o3.v === kid, 'l\'enfant aussi est hélé');
 });
 // <<< tests sommations
+// >>> tests fidélité
+const fyX = (s, i, o) => { s.ext[i] = Object.assign(s.ext[i] || { perks: [], traits: [], inv: {}, gear: { weapon: 'fists', armor: null }, spells: {}, points: 0 }, o); return s.ext[i]; };
+const fyWorld = (seed, cash = 200) => { const s = createWorldState(seed); s.minute = 720; s.tick = 400; s.day = 2; s.playerIdx = spawn(s, { gridX: 10, gridY: 10, bitFlags: FL.PLAYER, copper: cash, level: 3 }); fyX(s, s.playerIdx, {}); M.fealty_tick.installFealty(s); return s; };
+const fyTk = async (k) => (await import(SRC + 'hero_traits.js')).TEMPERS.findIndex((t) => t.k === k);
+await test('Fidélité : chacun son suzerain, elle bouge pour une raison (actes, combats, coups, soins), se dit et se lit', async () => {
+  const F = M.fealty, FF = M.fealty_feed, FLN = M.fealty_lines, FX = M.fealty_fx, MEM = await import(SRC + 'memo.js'); // fealty_fx : rendu, absent sous Node
+  const s = fyWorld(951), p = s.playerIdx, L = (i) => { s._fyc = null; const x = F.liegeOf(s, i); return x ? x.k + ':' + x.j : '-'; };
+  const r = spawn(s, { gridX: 11, gridY: 10, faction: 0, loyalty: 150, level: 2 }); fyX(s, r, { follow: 1, tmp: await fyTk('bold') });
+  const sp = spawn(s, { gridX: 12, gridY: 10, faction: 1, bitFlags: FL.CIVIL | FL.MARRIED }); fyX(s, sp, { spouse: p }); s.ext[p].spouse = sp;
+  const c = spawn(s, { gridX: 30, gridY: 30, faction: 2, bitFlags: FL.HOSTILE, level: 4 }); fyX(s, c, { grp: 5, lead: -1 });
+  const b = spawn(s, { gridX: 31, gridY: 30, faction: 2, bitFlags: FL.HOSTILE, level: 2 }); fyX(s, b, { grp: 5, lead: c });
+  const w0 = spawn(s, { gridX: 50, gridY: 50, faction: 3, bitFlags: FL.BEAST | FL.HOSTILE, beastVar: 0 }); fyX(s, w0, { grp: 9, lead: -1 });
+  const w1 = spawn(s, { gridX: 51, gridY: 50, faction: 3, bitFlags: FL.BEAST | FL.HOSTILE, beastVar: 0 }); fyX(s, w1, { grp: 9, lead: w0 });
+  const a = spawn(s, { gridX: 60, gridY: 60, faction: 1, bitFlags: FL.CIVIL }), kid = spawn(s, { gridX: 61, gridY: 60, faction: 1, bitFlags: FL.CIVIL, ageLife: 1 }); fyX(s, kid, { parents: [a] }); fyX(s, a, { children: [kid] });
+  assert(L(r) === 'hero:' + p && L(sp) === 'spouse:' + p && L(b) === 'chief:' + c && L(c) === '-' && L(w1) === 'pack:' + w0 && L(kid) === 'parent:' + a && L(a) === '-', 'suzerains ' + [r, sp, b, c, w1, kid, a].map(L));
+  assert(F.fealtyOf(s, r) === 150 && F.fealtyOf(s, r, p) === 150 && F.fealtyOf(s, a) === -1 && F.fealtyOf(s, kid, a) === F.fealtyOf(s, kid) && F.fealtyOf(s, a, kid) >= 165, 'la fidélité se lit : octet envers le suzerain, lien de cœur envers les autres');
+  // un palier franchi : l'événement, la raison retenue, la phrase dite, le mot en bas de l'écran
+  setNpc(s, r, { loyalty: 120 }); s.events.length = 0; const d = F.sway(s, r, -10, 'beaten'), ev = s.events.find((e) => e.t === 'fealty' && e.idx === r);
+  assert(d < 0 && ev && ev.k === 'wavering' && ev.was === 'faithful' && ev.bond === 'hero' && ev.why === 'beaten' && F.whyOf(s, r, -1) === 'beaten', 'palier ' + JSON.stringify(ev));
+  assert(FLN.stepLine(s, ev).length > 8 && (!FX || /doute de toi/.test(FX.stepToast(s, ev))), 'il le dit, le héros l\'apprend : ' + FLN.stepLine(s, ev) + ' / ' + (FX && FX.stepToast(s, ev)));
+  assert((!FX || !FX.stepToast(s, { ...ev, to: c })) && /doute de toi/.test(FLN.actToast(s, r, 'wavering', { why: 'beaten' })) && FLN.kenLine(s, r).length > 6 && /^Fidélité : /.test(FLN.squadLine(s, [r])), 'le reste se lit sur la fiche et dans l\'escouade');
+  // le goût du tempérament : le hardi compte double les victoires ; le retour au naturel ne pèse rien
+  setNpc(s, r, { loyalty: 120 }); assert(F.sway(s, r, 10, 'won') === 18 && F.sway(s, r, 1, '') === 1, 'hardi : la victoire 1,8×');
+  // ce que le suzerain fait aux siens (memo.remember.after) : coup, meurtre sous les yeux, cadeau
+  s.w = s.w || {}; setNpc(s, r, { loyalty: 150 }); MEM.remember(s, 'beat', p, r, { noWit: 1 }); const v1 = getNpc(s, r).loyalty; // la mémoire ne retient rien sans monde (s.w)
+  assert(v1 < 150 && v1 >= 135 && F.whyOf(s, r, -1) === 'beaten', 'battu par son chef : ' + v1);
+  const foe = spawn(s, { gridX: 12, gridY: 11, faction: 1, bitFlags: FL.CIVIL }); fyX(s, foe, {}); MEM.remember(s, 'kill', p, foe);
+  assert(getNpc(s, r).loyalty === v1 - 15 && F.fyOf(s).w.get(r).some((x) => x[0] === 'cruel'), 'témoin d\'un meurtre de sang-froid : ' + getNpc(s, r).loyalty + ' ' + F.whyOf(s, r, -1));
+  // le combat : vaincre ensemble attache, les coups du chef éloignent, ses soins rapprochent
+  setNpc(s, r, { loyalty: 150 }); const f2 = spawn(s, { gridX: 14, gridY: 10, faction: 2, bitFlags: FL.HOSTILE }); fyX(s, f2, {});
+  FF.feedEvents(s, [{ t: 'combat_start' }, { t: 'death', idx: f2, by: p }, { t: 'combat_end' }]);
+  assert(getNpc(s, r).loyalty === 159, 'victoire commune : +5 × 1,8 ' + getNpc(s, r).loyalty);
+  FF.feedEvents(s, [{ t: 'hit', a: p, d: r }]); assert(getNpc(s, r).loyalty === 151, 'frappé par toi ' + getNpc(s, r).loyalty);
+  FF.feedEvents(s, [{ t: 'care', a: p, d: r }]); assert(getNpc(s, r).loyalty === 159, 'soigné par toi ' + getNpc(s, r).loyalty);
+  // chaque jour : la bande affamée doute, la bête nourrie s'attache, le conjoint est laissé au foyer (household.js)
+  setNpc(s, b, { hunger: 200, loyalty: 120 }); setNpc(s, w1, { hunger: 20, loyalty: 130 }); setNpc(s, sp, { loyalty: 90 }); s._fyc = null; FF.stepFealtyDay(s);
+  assert(getNpc(s, b).loyalty < 120 && F.whyOf(s, b, -1) === 'hungry' && getNpc(s, w1).loyalty === 131 && getNpc(s, sp).loyalty === 90, 'jour : ' + [getNpc(s, b).loyalty, getNpc(s, w1).loyalty, getNpc(s, sp).loyalty]);
+});
+await test('Fidélité : à bout, chacun agit selon son lien et son caractère (part, trahit, se retourne, mord, renverse le chef)', async () => {
+  const F = M.fealty, FA = M.fealty_acts, RL = await import(SRC + 'relations.js');
+  const s = fyWorld(952, 200), p = s.playerIdx, act = (i) => { s._fyc = null; return FA.decide(s, i, F.liegeOf(s, i)); };
+  const mate = async (x, tmp, o = {}) => { const i = spawn(s, { gridX: x, gridY: 10, faction: 0, loyalty: 30, level: 2, copper: 5 }); fyX(s, i, { follow: 1, tmp: await fyTk(tmp), ...o }); return i; };
+  // le doux s'en va, il le dit
+  const g = await mate(11, 'gentle'); s.events.length = 0;
+  assert(act(g) === 'left' && !s.ext[g].follow && s.events.some((e) => e.t === 'fealty_act' && e.k === 'left' && e.idx === g) && s.events.some((e) => e.t === 'mate_say' && e.idx === g && e.text.length > 6), 'le doux part');
+  // le rusé qui a une rancune file la nuit avec une part de la bourse
+  const y = await mate(12, 'sly'); F.noteWhy(s, y, 'robbed', -20); setNpc(s, p, { bitFlags: getNpc(s, p).bitFlags | FL.ASLEEP }); s.events.length = 0;
+  assert(act(y) === 'betray' && getNpc(s, p).copper === 150 && getNpc(s, y).copper === 55 && s.events.some((e) => e.t === 'fealty_act' && e.k === 'betray' && e.what), 'le rusé trahit ' + getNpc(s, p).copper);
+  setNpc(s, p, { bitFlags: getNpc(s, p).bitFlags & ~FL.ASLEEP });
+  // le sang des siens : le colérique se retourne contre toi (ennemi juré)
+  const h = await mate(13, 'hot'); F.noteWhy(s, h, 'kin_killed', -40);
+  assert(act(h) === 'turn' && s.ext[h].nm && (s.ext[h].feud | 0) >= s.day, 'il se retourne contre toi');
+  // la bête : sans rancune, elle retourne à la vie sauvage ; battue, elle montre les crocs
+  const beast = (x) => { const i = spawn(s, { gridX: x, gridY: 12, faction: 0, bitFlags: FL.BEAST, beastVar: 0, loyalty: 30 }); fyX(s, i, { follow: 1, tamed: 1 }); return i; };
+  const b1 = beast(14), b2 = beast(15); F.noteWhy(s, b2, 'beaten', -30);
+  assert(act(b1) === 'wild' && getNpc(s, b1).faction === 3 && !(getNpc(s, b1).bitFlags & FL.HOSTILE) && act(b2) === 'bite' && getNpc(s, b2).bitFlags & FL.HOSTILE, 'bêtes : sauvage, crocs');
+  // la bande : le fort et rusé renverse le chef ; le faible et doux rentre chez lui
+  const c = spawn(s, { gridX: 40, gridY: 40, faction: 2, bitFlags: FL.HOSTILE, level: 4 }); fyX(s, c, { grp: 7, lead: -1 });
+  const m1 = spawn(s, { gridX: 41, gridY: 40, faction: 2, bitFlags: FL.HOSTILE, level: 6, loyalty: 30 }); fyX(s, m1, { grp: 7, lead: c, tmp: await fyTk('sly') }); F.noteWhy(s, m1, 'beaten', -20);
+  const m2 = spawn(s, { gridX: 42, gridY: 40, faction: 2, bitFlags: FL.HOSTILE, level: 1, loyalty: 30 }); fyX(s, m2, { grp: 7, lead: c, tmp: await fyTk('gentle') });
+  assert(act(m1) === 'coup' && s.ext[m1].lead === -1 && s.ext[c].lead === m1 && s.ext[m2].lead === m1, 'coup d\'État dans la bande');
+  assert(act(m2) === 'left' && s.ext[m2].grp === undefined && !(getNpc(s, m2).bitFlags & FL.HOSTILE), 'il quitte la bande');
+  // au combat : la recrue qui doute se dérobe (une fois) ; le conjoint dévoué se bat pour toi
+  const sh = await mate(16, 'jovial'); setNpc(s, sh, { loyalty: 60 }); s.events.length = 0;
+  assert(RL.joins(s, sh) === 0 && RL.joins(s, sh) === 0 && s.events.filter((e) => e.t === 'fealty_act' && e.k === 'shirk').length === 1, 'il se dérobe');
+  const sp = spawn(s, { gridX: 17, gridY: 10, faction: 1, bitFlags: FL.CIVIL | FL.MARRIED, loyalty: 200 }); fyX(s, sp, { spouse: p }); s.ext[p].spouse = sp; s._fyc = null;
+  assert(RL.joins(s, sp) === 2, 'le conjoint dévoué se bat à tes côtés');
+  // celui qu'on frappe : son fils hardi le défend ; le dévoué d'un chef tué jure vengeance
+  const dad = spawn(s, { gridX: 70, gridY: 70, faction: 1, bitFlags: FL.CIVIL }), son = spawn(s, { gridX: 71, gridY: 70, faction: 1, bitFlags: FL.CIVIL }); fyX(s, dad, { children: [son] }); fyX(s, son, { parents: [dad], tmp: await fyTk('bold') });
+  assert(FA.rally(s, dad) === 1 && (s.ext[son].feud | 0) >= s.day, 'le fils défend son père');
+  const c2 = spawn(s, { gridX: 80, gridY: 80, faction: 2, bitFlags: FL.HOSTILE }); fyX(s, c2, { grp: 8, lead: -1 });
+  const dv = spawn(s, { gridX: 81, gridY: 80, faction: 2, bitFlags: FL.HOSTILE, loyalty: 220 }); fyX(s, dv, { grp: 8, lead: c2 });
+  assert(FA.orphan(s, c2, p) === 1 && s.ext[dv].nm, 'chef tué : le dévoué jure vengeance');
+});
+await test('Fidélité : parler aux siens (part, confiance) et détourner l\'homme d\'un autre ; le monde entier sert quelqu\'un', async () => {
+  const F = M.fealty, FT = M.fealty_talk, FF = M.fealty_feed, FA = M.fealty_acts;
+  const s = fyWorld(953, 200), p = s.playerIdx, ks = (i) => FT.fealtyChoices(s, i).map((c) => c.k);
+  const r = spawn(s, { gridX: 11, gridY: 10, faction: 0, loyalty: 120 }); fyX(s, r, { follow: 1, tmp: await fyTk('jovial') });
+  assert(['fy:ask', 'fy:share', 'fy:trust'].every((k) => ks(r).includes(k)) && FT.fealtyChoose(s, r, 'fy:ask').text.length > 6, 'les choix de la recrue ' + ks(r));
+  const sh = FT.fealtyChoose(s, r, 'fy:share'); assert(getNpc(s, p).copper === 180 && getNpc(s, r).loyalty > 120 && !ks(r).includes('fy:share') && sh.text, 'sa part : 20 c, une fois le jour');
+  const v = getNpc(s, r).loyalty; FT.fealtyChoose(s, r, 'fy:trust'); assert(getNpc(s, r).loyalty > v && !ks(r).includes('fy:trust'), 'confiance');
+  // le brigand qui doute de son chef, et qui te connaît : il dit ce qu'il en pense, et il te suit
+  const c = spawn(s, { gridX: 20, gridY: 10, faction: 2, bitFlags: FL.HOSTILE, level: 4 }); fyX(s, c, { grp: 4, lead: -1 });
+  const m = spawn(s, { gridX: 21, gridY: 10, faction: 2, bitFlags: FL.HOSTILE, loyalty: 80 }); fyX(s, m, { grp: 4, lead: c, kw: 2, tmp: await fyTk('greedy') });
+  const ld = spawn(s, { gridX: 22, gridY: 10, faction: 2, bitFlags: FL.HOSTILE, loyalty: 200 }); fyX(s, ld, { grp: 4, lead: c, kw: 2, tmp: await fyTk('greedy') }); s._fyc = null;
+  assert(ks(m).includes('fy:lord') && ks(m).includes('fy:lure') && FT.fealtyChoose(s, m, 'fy:lord').text.length > 6 && !ks(ld).includes('fy:lure'), 'que penses-tu de ton chef ' + ks(m));
+  s.events.length = 0; const lu = FT.fealtyChoose(s, m, 'fy:lure'); s._fyc = null;
+  assert(lu.close && s.ext[m].follow && getNpc(s, m).faction === 0 && F.liegeOf(s, m).k === 'hero' && s.events.some((e) => e.t === 'fealty_act' && e.k === 'lured' && /chef/.test(e.lord)), 'il quitte son chef pour toi');
+  // le vrai monde : maires, roi, officiers, bandes, meutes ; la solde qui manque fait douter le soldat, et à bout il déserte
+  const W = await memoWorld(), kinds = {}; for (let i = 0; i < W.npcCount; i++) { const x = F.liegeOf(W, i); if (x) kinds[x.k] = (kinds[x.k] | 0) + 1; }
+  assert(['mayor', 'king', 'officer', 'chief', 'pack', 'parent'].every((k) => kinds[k] > 0), 'tout le monde sert quelqu\'un ' + JSON.stringify(kinds));
+  const R = W.w.rk; let so = -1; for (let i = 0; i < W.npcCount && so < 0; i++) { const e = W.ext[i], x = F.liegeOf(W, i); if (x && /officer|king/.test(x.k) && e && e.unit !== undefined && R.u[e.unit]) so = i; }
+  assert(so >= 0, 'un soldat');
+  FF.stepFealtyDay(W); setNpc(W, so, { loyalty: 120 }); R.u[W.ext[so].unit].n = 2; W._fyc = null; FF.stepFealtyDay(W);
+  assert(getNpc(W, so).loyalty < 120 && F.whyOf(W, so, -1) === 'unpaid', 'sans solde ' + getNpc(W, so).loyalty);
+  setNpc(W, so, { loyalty: 20 }); W._fyc = null; assert(FA.decide(W, so, F.liegeOf(W, so)) === 'desert' && getNpc(W, so).bitFlags & FL.HOSTILE && W.ext[so].was === 'soldier', 'il déserte');
+});
+// <<< tests fidélité
 const ok = results.filter((r) => r[0]).length;
 const lines = results.map((r) => (r[0] ? '✅ ' : '❌ ') + r[1] + (r[2] ? '\n   ' + r[2] : ''));
 globalThis.__RESULTS__ = { ok, total: results.length, lines };

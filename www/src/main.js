@@ -17,6 +17,7 @@ import { useEnv } from './interact_env.js';
 import { revealFog } from './explore.js'; import { stepNpcRoutines } from './npc_routine.js';
 import { beastKind } from './herd.js';
 import { feedLifeFx } from './life_fx.js'; import { feedNemesisFx } from './nemesis_fx.js'; import { feedDecorFx } from './gfx_decor.js'; import { feedWorldFx } from './world_fx.js'; import { feedHeftFx } from './gfx_heft.js'; import { feedWardFx } from './ward_fx.js'; import { feedNightFx } from './night_fx.js'; import { feedStealthFx } from './stealth_fx.js'; import { feedHomeFx } from './home_fx.js'; import { feedPickFx } from './pick_fx.js'; import { feedHailFx } from './hail_fx.js'; import { feedDress } from './dress_fx.js';
+import { feedFealtyFx } from './fealty_fx.js'; // la fidélité des tiens : mots, bulles, fiche, escouade
 import { feedSocietyFx } from './ui_society.js'; import { openSquad, squadSelect, updateSquadHud } from './ui_squad.js';
 import { saveLocalTlv, loadLocalTlv, exportSaveFile, importSaveFile, resetCampaign } from './save.js';
 import { dozeOff, wakeUp } from './rest.js'; import { campResume } from './camp_set.js'; import { feedBody } from './ui_body.js'; import { openSuccession } from './ui_dynasty.js';
@@ -57,6 +58,7 @@ function onEvents(app) {
   const s = app.state, ev = drainSimEvents(s);
   feedSocietyFx(app, ev); // bandeaux, interpellation, geôle (ui_society.js) ; les actes eux-mêmes sont jugés dans le cœur (sim_core.installSim)
   routeFxEvents(app, ev); feedCombatEvents(app, ev); feedLifeFx(app, ev); feedNemesisFx(app, ev); feedDecorFx(app, ev); feedBody(app, ev); feedBodyFx(app, ev); feedWoundFx(app, ev); feedProgressFx(app, ev); feedWorldFx(app, ev); feedHeftFx(app, ev); feedWardFx(app, ev); feedNightFx(app, ev); feedStealthFx(app, ev); feedHomeFx(app, ev); feedPickFx(app, ev); feedHailFx(app, ev); feedDress(app, ev); // VFX, physique, textes flottants, anim, audio
+  feedFealtyFx(app, ev); // paliers et actes de fidélité (fealty_fx.js)
   for (const e of ev) {
     if (e.t === 'hitstop') appState.hitstop = e.ms / 1000;
     else if (e.t === 'shake') appState.shake = e.k;

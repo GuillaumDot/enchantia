@@ -41,8 +41,10 @@ export function knownOf(s, i) {
   const n = getNpc(s, i, N), r = recOf(s, i), out = renderBonds.facts(s, i, n, pl.fem, true).map((f) => f.split(' : ')[0]), op = opinionOf(s, i), il = pl.fem ? 'Elle' : 'Il';
   if (pl.lv >= 2) out.push(op >= 30 ? `${il} t'apprécie` : op <= -60 ? `${il} te hait` : op <= -30 ? `${il} se méfie de toi` : `${il} n'a rien contre toi`);
   if (r) out.push(memoOf(r));
+  for (const f of knownOf.more) { const t = f(s, i, pl); if (t) out.push(t); } // ce que d'autres modules savent dire de lui (fealty_fx : sa fidélité)
   return out;
 }
+knownOf.more = [];
 
 // Montre (idx ≥ 0) ou cache (idx < 0) la fiche. Appelée par ui_dialog à chaque réplique : ce qu'on apprend s'y ajoute aussitôt.
 export function kenCard(app, idx) {
