@@ -7,7 +7,8 @@ import { npcRole } from './npc_look.js';
 import { stepPath, occupied } from './npc_path.js';
 import { reactOf } from './npc_react.js';
 import { haulOf } from './haul.js';
-import { roomAt, roomSpots, roomNook } from './interiors.js';
+import { roomAt } from './interiors.js';
+import { roomEnter, roomStay, roomLeave, roomWalkUse, pickSpot } from './room_walk.js';
 import { WATCH_SCHED, wardKind, isGuardKind, isSentryKind, dozing } from './ward.js';
 import { postOf } from './ward_posts.js';
 import { goUp } from './ward_wall.js';
@@ -114,16 +115,15 @@ function plan(s, i, n, r, act) { // cible (tx, ty) + point regardé (fx, fy) sel
   r.tx = c[0] + (w % (2 * R + 1)) - R; r.ty = c[1] + ((w >> 8) % (2 * R + 1)) - R;
 }
 
-function goInside(s, i, n, r, e, inside) { // entrer chez soi (invisible, hors des rues) / ressortir sur le seuil
-  if (inside) { // chez soi : un lit pour dormir, un siège sinon ; au-delà des places, près de l'âtre (masqué, case jamais praticable)
-    const rm = roomAt(e.house[0], e.house[1]); let c = e.house;
+function goInside(s, i, n, r, e, inside) { // entrer chez soi par la porte, marcher jusqu'au lit ou au siège (room_walk.js) / revenir à la porte, ressortir sur le seuil
+  if (inside) {
+    const rm = roomAt(e.house[0], e.house[1]);
     if (stepNpcRoutines.door && rm && !stepNpcRoutines.door(s, i, rm)) return; // sans clé ni personne pour ouvrir : il attend sur le seuil (keys.mayGoIn)
-    const own = rm && rm.in && r.act === 'sleep' && stepNpcRoutines.bed ? stepNpcRoutines.bed(s, i, rm) : null; // son lit au dortoir (barracks.bunkFor)
-    if (rm && rm.in) { c = roomNook(rm); for (const q of own && !occupied(s, own[0], own[1], i) ? [own] : roomSpots(rm, r.act === 'sleep' ? 'bed' : 'seat')) if (!occupied(s, q[0], q[1], i)) { c = q; break; } }
-    setNpc(s, i, { gridX: c[0], gridY: c[1] }); r.in = 1; r.sa = r.act; return;
+    if (rm && rm.in) { roomEnter(s, i, n, r, rm, r.act, stepNpcRoutines.knock && stepNpcRoutines.knock(s, i, rm)); return; } // sans clé : il toque (knock.js)
+    setNpc(s, i, { gridX: e.house[0], gridY: e.house[1] }); r.in = 1; r.sa = r.act; return;
   }
   if (occupied(s, r.hx, r.hy, i) || (s.wt && s.wt.cartAt && s.wt.cartAt.get(r.hx * 4096 + r.hy))) return; // le seuil est pris (quelqu'un, une charrette garée) : on attend
-  setNpc(s, i, { gridX: r.hx, gridY: r.hy }); r.in = 0;
+  if (roomLeave(s, i, n, r, r.hx, r.hy) === null) { setNpc(s, i, { gridX: r.hx, gridY: r.hy }); r.in = 0; }
 }
 
 // À appeler à chaque pas de simulation (100 ms ; 1 minute de jeu = 10 pas). Retourne le nombre de PNJ qui ont marché.
@@ -158,9 +158,10 @@ export function stepNpcRoutines(s) {
     const home = near1(n, r.hx, r.hy) || (r.in && e && e.house), indoor = (INDOOR.test(act) || (act === 'social' && r.soc === 2)) && e && e.house;
     if (indoor && home && (!r.in || r.sa !== act)) goInside(s, i, n, r, e, true);
     else if (r.in && !indoor) goInside(s, i, n, r, e, false);
-    const sleep = (act === 'sleep' && !(r.wk > s.tick) && (r.in || (n.gridX === r.hx && n.gridY === r.hy) || (n.bitFlags & FL.BEAST && home))) || dozing(s, i); // ASLEEP une fois rentré (la garde de nuit reste éveillée, sauf s'il pique du nez)
+    const sleep = (act === 'sleep' && !(r.wk > s.tick) && ((r.in && !roomWalkUse.moving(r)) || (n.gridX === r.hx && n.gridY === r.hy) || (n.bitFlags & FL.BEAST && home))) || dozing(s, i); // ASLEEP une fois rentré (la garde de nuit reste éveillée, sauf s'il pique du nez)
     const f = getNpc(s, i, N).bitFlags;
     if (!!(f & FL.ASLEEP) !== sleep) setNpc(s, i, { bitFlags: sleep ? f | FL.ASLEEP : f & ~FL.ASLEEP });
+    if (r.in === 1 && indoor && !sleep) roomStay(s, i, getNpc(s, i, N), r, act); // dans la pièce : il marche, se sert des meubles (room_walk.js)
     if (r.in) continue;
     const talking = n.bitFlags & FL.CIVIL && Math.max(Math.abs(n.gridX - p.gridX), Math.abs(n.gridY - p.gridY)) <= 1 && act !== 'sleep' && act !== 'haul';
     if (talking) continue; // le joueur est à côté : on s'arrête pour lui parler (Gothic)
@@ -177,10 +178,13 @@ export function npcActivity(s, idx) {
   const r = s.rt && s.rt[idx];
   if (!r) return null;
   const n = getNpc(s, idx, N), home = n.gridX === r.tx && n.gridY === r.ty;
-  return { act: r.act, role: r.role, kind: r.kind, arrived: home || !!r.in, inside: !!r.in, fx: r.face ? r.fx : null, fy: r.face ? r.fy : null, dr: r.act === 'drill' ? r.drl | 0 : 0 }; // dr : rôle à l'exercice (drill.js)
+  const u = r.in === 1 ? roomWalkUse(s, idx) : null; // le meuble dont il se sert (room_walk.js) : geste et regard
+  return { act: r.act, role: r.role, kind: r.kind, arrived: home || (!!r.in && !roomWalkUse.moving(r)), inside: !!r.in, use: u ? u.use : '', fx: u ? u.x : r.face ? r.fx : null, fy: u ? u.y : r.face ? r.fy : null, dr: r.act === 'drill' ? r.drl | 0 : 0 }; // dr : rôle à l'exercice (drill.js)
 }
 
 // Le PNJ i dort-il à cette heure ? (stepAmbientLife : hors de la bulle, mêmes horaires que la routine, loups nocturnes compris)
+pickSpot.own = (s, i, rm) => (stepNpcRoutines.bed ? stepNpcRoutines.bed(s, i, rm) : null); // son lit au dortoir (barracks.bunkFor, posé par kingdom.js)
+
 stepNpcRoutines.sleeps = (s, i, n) => {
   const e = s.ext && s.ext[i]; if (e && (e.follow || e.tamed || e.go)) return false; // éclaireur en route, compagnon : il vit au rythme du héros, pas à celui de son espèce
   if (e && e.cart > 0 && stepNpcRoutines.cart) { const z = stepNpcRoutines.cart(s, i, n); if (z !== undefined) return z; } // roulier au bivouac (cart_camp.cartSleeps, posé par sim_core)

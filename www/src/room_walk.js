@@ -1,0 +1,129 @@
+// www/src/room_walk.js — Les habitants vivent dans leur pièce (pur) : ils passent la porte (elle s'ouvre devant eux et se referme seule
+// derrière, doors.stepDoors), vont de case libre en case libre jusqu'au meuble voulu (lit pour dormir, siège pour manger, âtre, coffre,
+// rangement…), s'en servent un moment, puis passent à un autre ; pour sortir, ils reviennent à la porte. Avant ce module, ils
+// apparaissaient sur leur lit. Chez autrui, ou sans clé, on toque d'abord et l'on attend qu'on ouvre (knock.js).
+// État transitoire s.rt[i].rw = { rid, to: [x, y], use, go (en marche), t (arrivée), k (toqué, en attente) } : rien dans la sauvegarde.
+import { MATH_CAPS } from './data_world.js';
+import { getNpc, setNpc } from './state.js';
+import { roomAt, roomById, furnAt } from './interiors.js';
+import { setDoor } from './doors.js';
+import { occupied } from './npc_path.js';
+
+const FL = MATH_CAPS.FLAGS, N = {};
+// pace : pas de simulation par case (0,7 s) ; stay : pas à un meuble avant d'en changer (90 s) ; wait : pas devant la porte après avoir toqué.
+export const WALK = Object.freeze({ pace: 7, stay: 900, wait: 24 });
+const WANTS = { sleep: ['bed'], eat: ['seat', 'hearth', 'bar'], shelter: ['hearth', 'seat', 'store', 'chest'], social: ['seat', 'hearth', 'bar'], drink: ['seat', 'bar'] };
+const BUSY = ['hearth', 'store', 'chest', 'seat', 'alch', 'forge', 'altar', 'bar']; // entre deux repas, on s'affaire
+const STILL = /^(sleep|eat)$/; // couché ou attablé : on ne change pas de meuble
+// Geste de celui qui se sert du meuble (npc_life.activityClip) : couché, assis, à la marmite, au rangement, au coffre, à l'enclume…
+export const USE_CLIP = Object.freeze({ bed: 'sleep_curled', seat: 'sit_tavern', hearth: 'stir', store: 'work_homemaker', chest: 'loot_chest', forge: 'forge_hammer', alch: 'write_desk', altar: 'pray', bar: 'wipe_mug' });
+const NB = [[0, 1], [1, 0], [0, -1], [-1, 0], [1, 1], [-1, 1], [1, -1], [-1, -1]];
+const K = (x, y) => (x & 0xffff) * 65536 + (y & 0xffff);
+
+function taken(s, rm, x, y, i) { // quelqu'un s'y tient, ou y va
+  if (occupied(s, x, y, i)) return true;
+  const rt = s.rt || [];
+  for (let j = 0; j < rt.length; j++) { const w = j !== i && rt[j] && rt[j].rw; if (w && w.rid === rm.id && w.to[0] === x && w.to[1] === y) return true; }
+  return false;
+}
+const floor = (rm, x, y) => roomAt(x, y) === rm && !furnAt(x, y) && !(x === rm.in[0] && y === rm.in[1]); // sol libre (pas sur le pas de la porte)
+
+// Case d'où l'on se sert du meuble : dessus (lit, siège), sinon la case libre devant lui, puis à côté.
+function spotOf(s, i, rm, it) {
+  if (it.use === 'bed' || it.use === 'seat') return taken(s, rm, it.cx, it.cy, i) ? null : [it.cx, it.cy];
+  const fx = Math.round(Math.sin(it.rot)), fy = Math.round(Math.cos(it.rot));
+  for (const [dx, dy] of [[fx, fy], ...NB.slice(0, 4)]) { const x = it.cx + dx, y = it.cy + dy; if ((dx || dy) && floor(rm, x, y) && !taken(s, rm, x, y, i)) return [x, y]; }
+  return null;
+}
+
+// Meuble et case visés pour l'activité act (ordre de WANTS, chacun commence par un meuble à lui) ; sinon une case libre.
+export function pickSpot(s, i, rm, act, not = '') {
+  const own = act === 'sleep' && pickSpot.own ? pickSpot.own(s, i, rm) : null; // son lit à lui (dortoir : barracks.bunkFor, branché par npc_routine)
+  if (own && !taken(s, rm, own[0], own[1], i)) return { to: [own[0], own[1]], use: 'bed', x: own[0], y: own[1] };
+  const want = WANTS[act] || BUSY, items = rm.items.filter((q) => q.use && q.use !== 'table'), o = i % Math.max(1, items.length);
+  for (const use of want) for (let k = 0; k < items.length; k++) {
+    const it = items[(k + o) % items.length]; if (it.use !== use || (not && it.use === not && want.length > 1)) continue;
+    const to = spotOf(s, i, rm, it); if (to) return { to, use, x: it.cx, y: it.cy };
+  }
+  for (const c of rm.free || []) if (floor(rm, c[0], c[1]) && !taken(s, rm, c[0], c[1], i)) return { to: [c[0], c[1]], use: '', x: c[0], y: c[1] };
+  return { to: [rm.in[0], rm.in[1]], use: '', x: rm.in[0], y: rm.in[1] };
+}
+pickSpot.own = null; // (s, i, rm) -> [x, y] : le lit attitré, s'il en a un
+
+// Prochaine case de (x, y) vers (tx, ty) dans la pièce : parcours en largeur depuis le but, sur le sol libre (8-voisinage, sans couper un coin de meuble, sauf le dernier pas).
+export function nextStep(rm, x, y, tx, ty) {
+  if (x === tx && y === ty) return null;
+  const pass = (a, b) => (a === tx && b === ty) || (a === rm.in[0] && b === rm.in[1] && roomAt(a, b) === rm) || floor(rm, a, b);
+  const seen = new Set([K(tx, ty)]), q = [[tx, ty]];
+  for (let h = 0; h < q.length; h++) {
+    const [a, b] = q[h];
+    for (const [dx, dy] of NB) {
+      const u = a + dx, v = b + dy, k = K(u, v), at = u === x && v === y; if (seen.has(k) || (!at && !pass(u, v))) continue;
+      if (dx && dy && !(a === tx && b === ty) && (!pass(a + dx, b) || !pass(a, b + dy))) continue; // en biais vers le meuble visé : on s'y glisse (room_plan garantit un accès en 8-voisinage)
+      if (at) return [a, b];
+      seen.add(k); q.push([u, v]);
+    }
+  }
+  return null;
+}
+
+function aim(s, i, r, rm, act, not) { const p = pickSpot(s, i, rm, act, not); r.rw = { rid: rm.id, to: p.to, use: p.use, ix: p.x, iy: p.y, go: 1, t: 0, act }; return r.rw; }
+
+// Crochet npc_routine.goInside (rentrer) : franchir la porte, puis viser un meuble. false : il attend dehors (on n'a pas encore ouvert).
+// guest : chez autrui ou sans clé (knock.js décide) ; le premier appel toque, les suivants attendent la réponse.
+export function roomEnter(s, i, n, r, rm, act, guest) {
+  if (!rm || !rm.in) return false;
+  if (roomAt(n.gridX, n.gridY) === rm) { if (!r.rw || r.rw.act !== act) aim(s, i, r, rm, act); r.in = 1; r.sa = act; return true; } // déjà dedans : autre activité, autre meuble
+  if (Math.max(Math.abs(n.gridX - rm.out[0]), Math.abs(n.gridY - rm.out[1])) > 1) return false;
+  if (guest) {
+    const w = r.kw; if (!w || w.rid !== rm.id || s.tick - w.t > 600) { r.kw = { rid: rm.id, t: s.tick, ans: guest(s, i, rm) }; return false; } // il toque
+    if (r.kw.ans !== 'in' || s.tick - w.t < WALK.wait) return false; // on vient ouvrir (ou personne : il patiente, puis repart)
+  }
+  if (occupied(s, rm.in[0], rm.in[1], i)) return false;
+  setDoor(s, rm.id, true, rm.in[0], rm.in[1]); setNpc(s, i, { gridX: rm.in[0], gridY: rm.in[1] }); r.in = 1; r.sa = act; r.kw = null;
+  aim(s, i, r, rm, act);
+  return true;
+}
+
+// Chaque pas, PNJ rentré (r.in === 1) : une case toutes les WALK.pace, puis il se sert du meuble ; il en change s'il s'attarde.
+export function roomStay(s, i, n, r, act) {
+  const rm = roomAt(n.gridX, n.gridY); if (!rm || !rm.in) return false;
+  const w = r.rw && r.rw.rid === rm.id ? r.rw : aim(s, i, r, rm, act);
+  if (w.out) return true;
+  if ((s.tick + i * 3) % WALK.pace) return true;
+  if (!w.go && !STILL.test(act) && s.tick - w.t > WALK.stay + (i % 7) * 60) { aim(s, i, r, rm, act === 'social' || act === 'shelter' ? '' : act, w.use); return true; } // on s'affaire ailleurs
+  if (!w.go) return true;
+  const nx = nextStep(rm, n.gridX, n.gridY, w.to[0], w.to[1]);
+  if (!nx) { if (n.gridX === w.to[0] && n.gridY === w.to[1]) { w.go = 0; w.t = s.tick; } else aim(s, i, r, rm, act, w.use); return true; } // arrivé, ou plus de chemin : autre meuble
+  if (occupied(s, nx[0], nx[1], i)) return true; // quelqu'un passe : on le laisse
+  setNpc(s, i, { gridX: nx[0], gridY: nx[1] });
+  if (nx[0] === w.to[0] && nx[1] === w.to[1]) { w.go = 0; w.t = s.tick; }
+  return true;
+}
+
+// Crochet npc_routine.goInside (ressortir) : revenir à la porte, l'ouvrir, sortir sur le seuil (hx, hy). true : il est dehors.
+export function roomLeave(s, i, n, r, hx, hy) {
+  const rm = roomAt(n.gridX, n.gridY);
+  if (!rm || !rm.in) return null; // plus dans une pièce (vieille partie) : npc_routine le pose sur le seuil
+  const w = r.rw && r.rw.rid === rm.id ? r.rw : aim(s, i, r, rm, r.act);
+  if (!w.out) { w.out = 1; w.go = 1; w.to = [rm.in[0], rm.in[1]]; w.use = ''; }
+  if ((s.tick + i * 3) % WALK.pace) return false;
+  if (n.gridX === rm.in[0] && n.gridY === rm.in[1]) {
+    const ox = hx === undefined ? rm.out[0] : hx, oy = hy === undefined ? rm.out[1] : hy;
+    if (occupied(s, ox, oy, i)) return false;
+    setDoor(s, rm.id, true, rm.in[0], rm.in[1]); setNpc(s, i, { gridX: ox, gridY: oy }); r.in = 0; r.rw = null; return true;
+  }
+  const nx = nextStep(rm, n.gridX, n.gridY, rm.in[0], rm.in[1]);
+  if (nx && !occupied(s, nx[0], nx[1], i)) setNpc(s, i, { gridX: nx[0], gridY: nx[1] });
+  else if (!nx) setNpc(s, i, { gridX: rm.in[0], gridY: rm.in[1] }); // muré par un meuble déplacé : on le pose sur le pas de la porte
+  return false;
+}
+
+// Lecture côté rendu : meuble dont le PNJ i se sert (arrivé), { use, x, y, clip }, sinon null (il marche, ou n'est pas dans une pièce).
+export function roomWalkUse(s, i) {
+  const r = s.rt && s.rt[i], w = r && r.in === 1 && r.rw; if (!w || w.go || w.out) return null;
+  const n = getNpc(s, i, N); if (!(n.bitFlags & FL.ALIVE) || n.gridX !== w.to[0] || n.gridY !== w.to[1]) return null;
+  return { use: w.use, x: w.ix, y: w.iy, clip: USE_CLIP[w.use] || null };
+}
+roomWalkUse.moving = (r) => !!(r && r.in === 1 && r.rw && (r.rw.go || r.rw.out)); // encore en marche dans la pièce (le sommeil attend le lit)
+roomWalkUse.room = (r) => (r && r.rw ? roomById(r.rw.rid) : null);

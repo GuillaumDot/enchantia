@@ -82,6 +82,7 @@ export function stepIntrusion(s, raiseAlarm) {
   else {
     if (!L.ix || L.ix.rid !== r.id) L.ix = { rid: r.id, t0: s.tick, guest: !doorLock.stranger(s, r), seen: {}, ok: {} };
     const X = L.ix; if (doorLock.why(s, r) === 'night') X.guest = false; // la nuit tombée, plus personne n'est invité
+    if (stepIntrusion.guest) X.guest = stepIntrusion.guest(s, r, X.guest); // invité après avoir toqué, ou entré malgré un refus (knock.js)
     if (s.intr && s.tick - s.intr.t > INTRUDE.ask) { const j = s.intr.by; s.intr = null; X.seen[j] = react(s, j, 'guard', s.playerIdx, r, raiseAlarm); n++; } // il n'a pas eu de réponse
     for (const j of X.guest ? [] : residents(s, r.id)) {
       if (j === s.playerIdx || !awakeIn(s, j, r)) continue;

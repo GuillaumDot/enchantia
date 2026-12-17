@@ -2,7 +2,8 @@
 // tient le héros, ou celle dont il vient d'ouvrir la porte depuis le seuil. Le modèle extérieur (et ses voisins côté caméra) est
 // masqué, remplacé par un sol, quatre murs tournés vers l'intérieur (ceux qui font face à la caméra ne se dessinent pas : on voit
 // toujours dedans, quel que soit l'angle), la porte qui pivote et les meubles du plan (interiors.js). ~15 draw calls, 0 lumière ajoutée :
-// l'âtre passe par les feux existants (gfx_fire). Les habitants couchés ou assis redeviennent visibles (ctx.roomShow, lu par npc_life).
+// l'âtre passe par les feux existants (gfx_fire). Les habitants de la pièce ouverte redeviennent visibles (ctx.roomShow, lu par npc_life) :
+// ils y marchent et se servent des meubles (room_walk.js). Pièce de 3x3 à 5x4 cases (room_fit.js).
 import * as THREE from '../vendor/three.module.min.js';
 import { getNpc } from './state.js';
 import { roomAt, furnAt, roomByOut } from './interiors.js';
@@ -13,6 +14,7 @@ import { cutLot } from './gfx_town.js';
 import { resolveSoundAsset } from './native_bridge.js';
 import { decorOf } from './decor.js';
 import { groundSmooth } from './loco.js'; // hauteur d'une case, exacte même hors de la fenêtre du relief
+import { roomWalkUse } from './room_walk.js';
 
 const P = {}, H = 2.7, R = 2.98, DW = 0.62, DH = 2.15; // hauteur des murs, demi-côté intérieur, demi-largeur et hauteur de la porte (m)
 const STONE = /temple|barracks|prison|bathhouse|smithy/, DIRT = /stable|shack|mill/;
@@ -31,15 +33,15 @@ function mat(kind, rx, ry) {
   return (MATS[k] = new THREE.MeshStandardMaterial({ map: t, roughness: 0.92, metalness: 0, emissive: 0x2a1c10, emissiveIntensity: 0.28 }));
 }
 
-function shell(r) { // sol + murs intérieurs (normales vers le centre) + linteau ; repère local : +z = façade de la porte
-  const pos = [], uv = [], idx = [], dc = (r.col | 0) * 2;
+function shell(r) { // sol + murs intérieurs (normales vers le centre) + linteau ; repère local : +z = façade de la porte, pièce de r.w x r.dp cases
+  const pos = [], uv = [], idx = [], dc = (r.col | 0) * 2, X = (((r.w || 3) - 1) >> 1) * 2 + 1 - 0.02, Z0 = (1.5 - (r.dp || 3)) * 2 + 0.02; // murs latéraux, mur du fond (m)
   const quad = (a, b, c, d) => { const i = pos.length / 3; pos.push(...a, ...b, ...c, ...d); const w = Math.hypot(b[0] - a[0], b[2] - a[2]) / 6, h = (d[1] - a[1]) / H; uv.push(0, 0, w, 0, w, h, 0, h); idx.push(i, i + 1, i + 2, i, i + 2, i + 3); };
   const wall = (x0, z0, x1, z1, y0 = 0, y1 = H) => quad([x0, y0, z0], [x1, y0, z1], [x1, y1, z1], [x0, y1, z0]);
-  wall(-R, -R, R, -R); wall(R, -R, R, R); wall(-R, R, -R, -R); // fond, droite, gauche
-  wall(R, R, dc + DW, R); wall(dc - DW, R, -R, R); wall(dc + DW, R, dc - DW, R, DH, H); // façade percée de la porte
+  wall(-X, Z0, X, Z0); wall(X, Z0, X, R); wall(-X, R, -X, Z0); // fond, droite, gauche
+  wall(X, R, dc + DW, R); wall(dc - DW, R, -X, R); wall(dc + DW, R, dc - DW, R, DH, H); // façade percée de la porte
   const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2)); g.setIndex(idx); g.computeVertexNormals();
   const walls = new THREE.Mesh(g, mat(STONE.test(r.type) ? 'rock' : /cabin|shack|stable/.test(r.type) ? 'logs' : 'plaster', 3, 1)); walls.receiveShadow = true;
-  const floor = new THREE.Mesh(new THREE.PlaneGeometry(R * 2 + 0.5, R * 2 + 0.5).rotateX(-Math.PI / 2), mat(STONE.test(r.type) ? 'slab' : DIRT.test(r.type) ? 'dirt' : 'wood', 3, 3)); floor.position.y = 0.04; floor.receiveShadow = true;
+  const floor = new THREE.Mesh(new THREE.PlaneGeometry(X * 2 + 0.5, R - Z0 + 0.5).rotateX(-Math.PI / 2), mat(STONE.test(r.type) ? 'slab' : DIRT.test(r.type) ? 'dirt' : 'wood', (r.w || 3), (r.dp || 3))); floor.position.set(0, 0.04, (R + Z0) / 2); floor.receiveShadow = true;
   const o = new THREE.Group(); o.add(floor, walls); o.rotation.y = Math.atan2(r.d[0], r.d[1]); return o;
 }
 
@@ -92,9 +94,9 @@ export function stepInteriorFx(app, dt) {
   let A = I.A;
   if (A && A.r !== r) { A.dead = true; close(ctx, A); A = I.A = null; }
   if (r && !A) { A = I.A = open(ctx, r, s); resolveSoundAsset('door_creak')(); }
-  if (!ctx.roomShow) ctx.roomShow = (x, y, u) => { // habitant rentré : visible s'il occupe un lit ou un siège de la pièce ouverte
-    const a = app.rooms.A, f = a && furnAt(x, y), ok = !!f && f.room === a.r.id && (f.use === 'bed' || f.use === 'seat');
-    u.lift = ok && f.use === 'bed' ? 0.5 : 0; if (ok && u.mv) u.mv.yaw = f.rot + Math.PI;
+  if (!ctx.roomShow) ctx.roomShow = (x, y, u, i) => { // habitant rentré : visible dans la pièce ouverte ; couché, assis ou tourné vers le meuble dont il se sert (room_walk.js)
+    const a = app.rooms.A, ok = !!a && roomAt(x, y) === a.r, f = ok && furnAt(x, y), w = ok && i >= 0 && roomWalkUse(app.state, i);
+    u.lift = f && f.use === 'bed' ? 0.5 : 0; if (u.mv && f && (f.use === 'bed' || f.use === 'seat')) u.mv.yaw = (f.face === undefined ? f.rot : f.face) + Math.PI; else if (u.mv && w) u.mv.yaw = Math.atan2(w.x - x, w.y - y) + Math.PI;
     return ok;
   };
   stepGates(ctx, s, dt, p.gridX, p.gridY); // battants et herses (gfx_gate.js) ; portes et portails vivent dans la simulation (ward_watch.stepWard -> doors.stepDoors)
