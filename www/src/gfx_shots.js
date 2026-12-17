@@ -118,6 +118,7 @@ function watchTalk(S, s) { // dialogue PNJ ouvert : un plan par réplique (ui_di
   const app = S.app, D = app.dlg, idx = app.talkIdx === undefined ? -1 : app.talkIdx, open = idx >= 0 && D && D.src && !s.combat;
   if (!open) { if (S.mode === 'talk') { S.on = false; S.mode = ''; } S.hush = false; return; }
   if (S.hush) { if (D.full === S.txt) return; S.hush = false; S.mode = ''; } // reprise à la réplique suivante
+  if (S.mode === 'talk') S.x0 = +D.x0 || 0; // sujet au centre de la bande libre entre la fiche du regard et la colonne des réponses (ui_dialog)
   if (S.mode === 'talk' && S.b === idx) {
     if (D.full === S.txt) return;
     S.txt = D.full; if (!S.on && !begin(S, 'talk', s.playerIdx, idx)) return;
