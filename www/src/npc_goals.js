@@ -84,7 +84,7 @@ function roleGoal(s, i, n, e, role, st) {
   if (role === 'merchant' && T) {
     const r = rare(s, tn), road = worst && worst.kind === 'band' ? worst : null;
     if (road) return goal('road', `Les charrettes n'arrivent plus : ${road.line.charAt(0).toLowerCase() + road.line.slice(1)}`, tn);
-    if (r) { const d = TOWNS.filter((t) => t.id !== tn).map((t) => ({ id: t.id, p: goodPrice(s, t.id, r.g) })).sort((a, b) => a.p - b.p)[0]; return goal('buy', `On manque de ${r.fr}. ${d ? 'J\'en fais venir ' + deP(d.id) + ', où ça ne vaut presque rien.' : 'Je paie bien qui m\'en apporte.'}`, tn); }
+    if (r) { const d = TOWNS.filter((t) => t.id !== tn).map((t) => ({ id: t.id, p: goodPrice(s, t.id, r.g) })).sort((a, b) => a.p - b.p)[0]; return goal('buy', `On manque ${/^[aeéèêiîoôuh]/i.test(r.fr) ? 'd\'' : 'de '}${r.fr}. ${d ? 'J\'en fais venir ' + deP(d.id) + ', où ça ne vaut presque rien.' : 'Je paie bien qui m\'en apporte.'}`, tn); }
     return goal('sell', 'Les étals sont pleins : je vends, j\'économise, et j\'attends la belle occasion.', tn);
   }
   if (role === 'farmer' && T) {
