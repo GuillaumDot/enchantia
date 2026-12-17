@@ -211,7 +211,7 @@ export function stepBody(s) {
     const n = getNpc(s, i, N), f = n.bitFlags;
     if (!(f & FL.ALIVE) || f & FL.COMBAT) continue;
     const e = s.ext[i] || NONE, mine = i === s.playerIdx || !!(e.follow || e.tamed);
-    if (f & FL.BEAST) { if (e.tamed) { pet(s, i, n, e); k++; } continue; }
+    if (f & FL.BEAST) { if (e.tamed) { (stepBody.pet || pet)(s, i, n, e); k++; } continue; }
     if (mine) gearStats(s, i); // poids réel porté, en grammes (carryGrams), cuivre compris
     human(s, i, mine ? getNpc(s, i, N) : n, e, mine, expo, hour); k++;
   }

@@ -11,6 +11,7 @@ import { ITEM_SLOTS, itemInfo, itemRarity, gearStats } from './inventory.js';
 import { renderStatusRow, uiUrl } from './ui_status.js';
 import { BODY, illOf, loadOf } from './body.js';
 import { prosOf } from './combat_body.js'; import { renderWounds } from './ui_wounds.js';
+import { presenceOf } from './presence.js'; import { presenceLines } from './impress_say.js'; import { mettleOf, mettleLine } from './mettle.js'; import { grimeAt, grimeWord } from './grime.js'; // ce que tu dégages
 
 const h = (tag, cls, parent, txt) => { const e = document.createElement(tag); if (cls) e.className = cls; if (txt != null) e.textContent = txt; if (parent) parent.appendChild(e); return e; };
 const img = (parent, key, cls = '') => { const i = h('img', cls, parent); i.src = uiUrl(key); i.alt = ''; return i; };
@@ -58,8 +59,11 @@ function attributes(col, s, idx, n) {
     const t = h('div', 'sh-tile', grid); h('span', 'inv-ico', t).innerHTML = iconSvg(ico); h('b', '', t, String(v)); h('small', '', t, label);
   }
   for (const [label, v, cls] of [['Moral', n.moral, 'good'], ['Estime', n.esteem, 'good'], ['Effroi', n.dread, 'bad'], ['Ivresse', n.intox, 'bad']]) {
+    if (cls === 'bad' && !(v | 0)) continue; // ni effroi ni ivresse : la jauge vide se tait
     const row = h('div', 'sh-meter', box); h('span', '', row, label); bar(row, cls, (v | 0) / 255); h('em', '', row, String(v | 0));
   }
+  const P = presenceOf(s, idx), g0 = grimeAt(s, idx); // ce que les autres voient de toi (presence.js, mettle.js, grime.js)
+  for (const t of [...presenceLines(P, true), mettleLine(mettleOf(s, idx), P && P.fem, true), g0 >= 0 ? `Tu es ${grimeWord(g0, P && P.fem)}${g0 >= 0.55 ? ' : on te regarde de travers. Lave-toi à la rivière.' : ''}` : '']) if (t) h('p', 'sh-look', box, t);
   if (n.bountyOrDebt > 0) h('p', 'sh-warn', box, `Prime sur votre tête : ${n.bountyOrDebt} cuivres`);
   else if (n.bountyOrDebt < 0) h('p', 'sh-warn', box, `Dette : ${-n.bountyOrDebt} cuivres`);
 }
@@ -95,10 +99,10 @@ function talents(col, el, app, idx, e, open) {
   const list = h('div', 'sh-plist', box);
   for (const k of own) { const p = PERK_FR[k] || [pretty(k), '']; const c = h('div', 'sh-perk on', list); h('b', '', c, p[0]); h('small', '', c, p[1]); }
   for (const syn of getActiveSynergies(own)) { const c = h('div', 'sh-perk syn', list); h('b', '', c, '✦ ' + (SYN_FR[syn.key] || pretty(syn.key))); h('small', '', c, 'Synergie active'); }
-  if (!own.length && !pts) h('p', 'muted', box, 'Aucun talent pour l\'instant.');
   if (pts > 0 && open) { const go = h('button', 'sh-perk buy', list); h('b', '', go, 'Apprendre un talent'); h('small', '', go, 'Onglet Disciplines'); go.onclick = () => open('disc'); }
   const tr = e.traits || [];
   if (tr.length) { h('h4', '', box, 'Traits vécus'); const row = h('div', 'sh-traits', box); for (const t of tr) h('span', 'chip', row, pretty(t)); }
+  if (!own.length && !pts && !tr.length) box.remove(); // rien encore : pas de cadre vide
 }
 
 export function renderSheet(el, app, open, idx = app.state.playerIdx) { // open(nom de fenêtre) : navigation fournie par ui_menus (pas d'import croisé)

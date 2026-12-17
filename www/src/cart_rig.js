@@ -43,7 +43,7 @@ function split(geo, vid, tag) { // trois géométries sur les mêmes sommets : l
 const part = (m, geo, name) => { const w = new THREE.Mesh(geo, m.material); w.name = name; w.castShadow = m.castShadow; w.receiveShadow = m.receiveShadow; w.layers.mask = m.layers.mask; w.matrixAutoUpdate = false; return w; };
 
 function rig(o) { // repère les roues et les brancards, les monte sur un essieu et sur une charnière ; rien trouvé (modèle de repli) : elle suit quand même
-  const C = (o.userData.cart = { axle: null, shaft: null, r: 0.47, D: 2.2, ang: 0, dist: 0, x: o.position.x, z: o.position.z });
+  const C = (o.userData.cart = { axle: null, shaft: null, r: 0.47, D: 2.2, tx: 0.7, az: 0, yc: 0, ty: 0, tz: 2.2, ang: 0, dist: 0, x: o.position.x, z: o.position.z }); // repère du modèle : tx demi-voie, az essieu, yc bas des roues, ty/tz bout des brancards posés
   if (o.userData.procedural) return C;
   o.updateMatrixWorld(true); _i.copy(o.matrixWorld).invert();
   const prims = []; let best = null, zmax = 0;
@@ -53,14 +53,14 @@ function rig(o) { // repère les roues et les brancards, les monte sur un essieu
     for (const c of P.list) { zmax = Math.max(zmax, c.max[2]); if (c.s[1] > 0.4 && c.s[0] < c.s[1] * 0.35 && Math.abs(c.s[1] - c.s[2]) < c.s[1] * 0.12 && Math.abs(c.c[0]) > 0.25 && (!best || c.s[1] > best.s[1])) best = c; }
   });
   if (!best) return C;
-  C.r = best.s[1] / 2; C.D = Math.max(1.6, zmax);
+  C.r = best.s[1] / 2; C.D = Math.max(1.6, zmax); C.tx = Math.abs(best.c[0]); C.az = best.c[2]; C.yc = best.min[1]; C.ty = C.yc; C.tz = C.D;
   const piv = new THREE.Object3D(); piv.name = 'CartAxle'; piv.position.set(0, best.c[1], best.c[2]); piv.updateMatrix(); o.add(piv); C.axle = piv;
   const bar = (c) => c.s[2] > 0.9 && c.s[0] < 0.22 && c.s[1] > 0.2 && c.max[2] > zmax - 0.08 && Math.abs(c.c[0]) > 0.12, B = prims.flatMap((q) => q.P.list.filter(bar)); // les deux brancards : longs, minces, jusqu'au bout
   let hinge = null, mid = null;
   if (B.length === 2) { // charnière au ras de la caisse : relevés jusqu'au flanc du cheval, allongés jusqu'à son épaule (stepCart)
     const hy = (B[0].max[1] + B[1].max[1]) / 2 - 0.03, hz = Math.min(B[0].min[2], B[1].min[2]), dy = (B[0].s[1] + B[1].s[1]) / 2 - 0.06, dz = (B[0].s[2] + B[1].s[2]) / 2;
     hinge = new THREE.Object3D(); hinge.name = 'CartShafts'; hinge.position.set(0, hy, hz); o.add(hinge); mid = new THREE.Object3D(); hinge.add(mid);
-    C.shaft = { hinge, mid, a0: Math.atan2(dy, dz), L: Math.hypot(dy, dz), y: hy, z: hz, x: (Math.abs(B[0].c[0]) + Math.abs(B[1].c[0])) / 2, th: NaN, k: 1 };
+    C.shaft = { hinge, mid, a0: Math.atan2(dy, dz), L: Math.hypot(dy, dz), y: hy, z: hz, x: (Math.abs(B[0].c[0]) + Math.abs(B[1].c[0])) / 2, th: NaN, k: 1 }; C.ty = Math.min(B[0].min[1], B[1].min[1]);
   }
   for (const { m, rel, P } of prims) {
     const tag = P.list.map((c) => (hinge && bar(c) ? 2 : Math.abs(c.c[1] - best.c[1]) < 0.08 && Math.abs(c.c[2] - best.c[2]) < 0.08 && Math.abs(c.c[0]) > 0.3 && c.s[1] <= best.s[1] + 0.12 && c.s[0] < 0.4 ? 1 : 0));
@@ -115,11 +115,14 @@ export function stepCart(ctx, o, c, dt, gy) {
   const fwd = (p.x - C.x) * Math.sin(U.yaw) + (p.z - C.z) * Math.cos(U.yaw), v = dt > 0 ? Math.min(1, Math.abs(fwd) / dt) : 0; C.x = p.x; C.z = p.z;
   if (Math.abs(fwd) < 3) { C.ang += fwd / C.r; C.dist += Math.abs(fwd); } // au-delà : apparition, pas un trajet
   if (C.axle && !wreck) C.axle.rotation.x = C.ang; // la roue tourne de ce qu'elle a roulé
-  const g = tied && ctx.hmap ? groundSmooth(ctx.hmap, p.x, p.z) : gy;
-  p.y += (g - (wreck ? Math.min(0.5, (c.rot | 0) * 0.06) : c.bog > 0 ? 0.24 : tip ? -0.6 : c.wh === 2 ? 0.12 : 0) + Math.abs(Math.sin(C.dist * 5.3)) * 0.012 * v - p.y) * Math.min(1, dt * (tied ? 9 : 2.2));
-  const pitch = tied ? Math.max(-0.22, Math.min(0.22, Math.atan2(p.y - hm.position.y, C.D))) : 0; // les brancards montent ou descendent vers la bête
+  const sy = Math.sin(U.yaw), cy = Math.cos(U.yaw), ax = p.x + sy * C.az, az = p.z + cy * C.az, gr = (x, z) => (ctx.hmap ? groundSmooth(ctx.hmap, x, z) : gy); // chaque roue sur son propre sol, pas la caisse sur celui de sa case
+  const gP = gr(ax + cy * C.tx, az - sy * C.tx), gM = gr(ax - cy * C.tx, az + sy * C.tx), g = (gP + gM) / 2, roll = tip ? 0 : Math.max(-0.35, Math.min(0.35, Math.atan2(gP - gM, 2 * C.tx))); // en travers d'une pente : la caisse penche, aucune roue dans le sol
+  const tA = C.ty - C.yc, tB = Math.max(0.5, C.tz - C.az), tR = Math.hypot(tA, tB), gF = gr(ax + sy * tB, az + cy * tB); // dételée : roues ET bout des brancards sur le sol (A cos a - B sin a = gF - g)
+  const slope = tied || tip ? 0 : Math.max(-0.35, Math.min(0.35, Math.acos(Math.max(-1, Math.min(1, (gF - g) / tR))) - Math.atan2(tB, tA)));
+  const pitch = tied ? Math.max(-0.22, Math.min(0.22, Math.atan2(p.y - hm.position.y, C.D))) : slope; // attelée : les brancards montent ou descendent vers la bête
+  p.y += (g - (tip ? 0 : C.yc * Math.cos(pitch) - C.az * Math.sin(pitch)) - (wreck ? Math.min(0.5, (c.rot | 0) * 0.06) : c.bog > 0 ? 0.24 : tip ? -0.6 : c.wh === 2 ? 0.12 : 0) + Math.abs(Math.sin(C.dist * 5.3)) * 0.012 * v - p.y) * Math.min(1, dt * (tied ? 9 : 2.2));
   const lean = wreck ? 0.34 : tip ? 1.38 : c.bog > 0 ? 0.06 : c.wh === 2 ? 0.2 + Math.sin(C.dist * 3.7) * 0.03 * v : Math.sin(C.dist * (c.wh === 1 ? 2.1 : 6.3)) * (c.wh === 1 ? 0.035 : 0.012) * v; // enlisée : enfoncée de guingois ; roue cassée : sur le moyeu ; roue de fortune : elle boite
-  o.rotation.set(wreck ? 0.1 : tip ? 0 : pitch + Math.sin(C.dist * 4.1 + 1) * 0.007 * v + (c.bog > 0 ? 0.05 : 0), U.yaw, lean);
+  o.rotation.set(wreck ? 0.1 + slope : tip ? 0 : pitch + Math.sin(C.dist * 4.1 + 1) * 0.007 * v + (c.bog > 0 ? 0.05 : 0), U.yaw, lean + roll);
   if (C.shaft) { // les brancards montent jusqu'à la sangle du cheval, dans le repère de la caisse (gfx_harness.TACK)
     let ty = 0, tz = 0;
     if (tied) { horsePt(hm, 0, TACK.girth[1], TACK.girth[2], _v); const mv = hm.userData.mv, a = o.rotation.x, wy = _v.y - p.y, wz = (_v.x + (mv ? mv.vx * dt : 0) - p.x) * Math.sin(U.yaw) + (_v.z + (mv ? mv.vz * dt : 0) - p.z) * Math.cos(U.yaw); ty = wy * Math.cos(a) + wz * Math.sin(a); tz = wz * Math.cos(a) - wy * Math.sin(a); }

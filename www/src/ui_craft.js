@@ -8,9 +8,9 @@ const h = (tag, cls, parent, txt) => { const e = document.createElement(tag); if
 const view = { cat: 'all', sel: null, vi: {}, only: false, msg: '', ok: true };
 const ico = (p, cls, id, mat) => { const e = h('span', 'inv-ico' + cls, p); e.innerHTML = iconSvg(id, mat); return e; };
 
-function card(grid, el, app, x) { // tuile recette : icône, nom, état (prêt ×n / manque k)
+function card(grid, el, app, x, on) { // tuile recette : icône, nom, état (prêt ×n / manque k) ; on = la recette montrée à droite
   const { r, st } = x, va = r.vars[view.vi[r.id] ?? x.best];
-  const c = h('button', 'inv-cell cr-cell' + (st.ok ? ' ok' : '') + (view.sel === r.id ? ' sel' : ''), grid);
+  const c = h('button', 'inv-cell cr-cell' + (st.ok ? ' ok' : '') + (on ? ' sel' : ''), grid);
   ico(c, '', r.icon, va.mat); h('span', 'inv-nm', c, r.label);
   h('em', 'cr-st ' + (st.ok ? 'ok' : 'no'), c, st.ok ? `✓ ×${st.times}` : `manque ${st.missing}`);
   c.onclick = () => { view.sel = r.id; if (view.vi[r.id] == null) view.vi[r.id] = x.best; view.msg = ''; renderCraft(el, app); };
@@ -20,7 +20,7 @@ function detail(box, el, app, s, idx, x) {
   const d = h('div', 'inv-detail cr-detail', box);
   if (!x) {
     h('b', 'cr-how', d, 'Comment fabriquer');
-    for (const t of ['1. Choisissez une catégorie en haut.', '2. Touchez une recette : ✓ vert = vous avez tout.', '3. Les ingrédients manquants sont en rouge, avec où les trouver.', '4. Touchez « Fabriquer » : l\'objet va dans votre Sac.']) h('p', 'muted', d, t);
+    h('p', 'muted', d, 'Choisissez une autre catégorie en haut.');
     return;
   }
   const { r } = x, vi = view.vi[r.id] ?? x.best, va = r.vars[vi], inv = s.ext[idx].inv, st = variantStatus(inv, va);
@@ -56,10 +56,11 @@ export function renderCraft(el, app) {
   for (const [k, label] of CRAFT_CATS) { const b = h('button', 'chip' + (view.cat === k ? ' on' : ''), bar, label); b.onclick = () => { view.cat = k; view.msg = ''; renderCraft(el, app); }; }
   const only = h('button', 'chip cr-only' + (view.only ? ' on' : ''), bar, '✓ Fabricables'); only.onclick = () => { view.only = !view.only; renderCraft(el, app); };
   if (view.msg) h('p', 'inv-msg' + (view.ok ? '' : ' bad'), mid, view.msg);
-  const grid = h('div', 'inv-grid', mid);
-  for (const x of all) if (!view.only || x.st.ok) card(grid, el, app, x);
+  const grid = h('div', 'inv-grid', mid), list = all.filter((x) => !view.only || x.st.ok).sort((a, b) => (b.st.ok - a.st.ok) || (a.st.missing - b.st.missing)); // ce qu'on peut faire d'abord, puis le plus près d'être faisable
+  const cur = list.find((x) => x.r.id === view.sel) || list[0] || null; // rien de choisi : la première recette est déjà ouverte, son bouton Fabriquer prêt
+  for (const x of list) card(grid, el, app, x, x === cur);
   if (!grid.children.length) h('p', 'muted', grid, view.only ? 'Rien de fabricable ici pour l\'instant : décochez « ✓ Fabricables » pour voir ce qu\'il manque.' : 'Aucune recette.');
-  detail(h('div', 'cr-right', wrap), el, app, s, idx, all.find((x) => x.r.id === view.sel) || null);
+  detail(h('div', 'cr-right', wrap), el, app, s, idx, cur);
   return el;
 }
 renderCraft.view = view;

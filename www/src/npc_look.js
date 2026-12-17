@@ -6,6 +6,7 @@ import { groomLook } from './groom.js';
 import { wearLook } from './wear.js';
 import { signLook } from './signs.js';
 import { harmonyLook } from './harmony.js';
+import { grimeOf } from './grime.js';
 const FL = { PLAYER: 2, BEAST: 256, CIVIL: 512, HOSTILE: 4096 };
 const CLS = ['warrior', 'ranger', 'mage', 'priest', 'smith', 'farmer', 'hunter', 'rogue'];
 
@@ -102,6 +103,7 @@ export function deriveNpcLook(npc, ext, day = 0, s = null) { // day : jour du mo
   L.pat = role === 'guard' ? (v < 5 ? 3 : hem) : L.poor ? (v < 7 ? 5 : 0) : robed ? hem : role === 'merchant' ? [1, 2, hem][v % 3] : role === 'farmer' || role === 'child' ? (v < 2 ? 2 : 0) : v < 3 ? hem : v < 4 ? 1 : 0;
   L.pat1 = (role === 'farmer' || role === 'merchant' || role === 'wanderer' || role === 'smith') && h(24) % 5 === 0 ? 1 + ((h(24) >> 4) & 1) : 0;
   L.dirt = L.poor ? Math.max(0.6, DIRT[role] ?? 0) : DIRT[role] ?? 0.12; L.seed = h(25) % 997;
+  const gm = grimeOf(npc, ext, day); if (gm >= 0) L.dirt = Math.round(gm * 10) / 10; // le héros (et qui s'est lavé avec lui) : la crasse des jours sans eau (grime.js)
   groomLook(L, npc, ext, day); // cheveux et barbe qui repoussent depuis le dernier passage de lame
   garbLook(L, npc, ext); // variété des étoffes et coiffes selon le pays, la richesse et le rang ; l'équipement porté se voit (garb.js)
   signLook(L, npc, ext, s); // ce que l'habit dit : métier, bannière, grade, richesse, réputation (signs.js -> gfx_signs.js)

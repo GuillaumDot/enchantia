@@ -16,7 +16,8 @@ import { execAction, endTurn, undoMove } from './combat.js'; import { stepCombat
 import { useEnv } from './interact_env.js';
 import { revealFog } from './explore.js'; import { stepNpcRoutines } from './npc_routine.js';
 import { beastKind } from './herd.js';
-import { feedLifeFx } from './life_fx.js'; import { feedNemesisFx } from './nemesis_fx.js'; import { feedDecorFx } from './gfx_decor.js'; import { feedWorldFx } from './world_fx.js'; import { feedHeftFx } from './gfx_heft.js'; import { feedWardFx } from './ward_fx.js'; import { feedNightFx } from './night_fx.js'; import { feedStealthFx } from './stealth_fx.js'; import { feedHomeFx } from './home_fx.js'; import { feedPickFx } from './pick_fx.js'; import { feedHailFx } from './hail_fx.js'; import { feedDress } from './dress_fx.js';
+import { feedLifeFx } from './life_fx.js'; import { feedNemesisFx } from './nemesis_fx.js'; import { feedDecorFx } from './gfx_decor.js'; import { feedWorldFx } from './world_fx.js'; import { feedHeftFx } from './gfx_heft.js'; import { feedWardFx } from './ward_fx.js'; import { feedNightFx } from './night_fx.js'; import { feedStealthFx } from './stealth_fx.js'; import { feedHomeFx } from './home_fx.js'; import { feedPickFx } from './pick_fx.js'; import { feedHailFx } from './hail_fx.js'; import { feedSpatFx } from './spat_fx.js'; import { feedDress } from './dress_fx.js';
+import { feedFealtyFx } from './fealty_fx.js'; // la fidélité des tiens : mots, bulles, fiche, escouade
 import { feedSocietyFx } from './ui_society.js'; import { openSquad, squadSelect, updateSquadHud } from './ui_squad.js';
 import { saveLocalTlv, loadLocalTlv, exportSaveFile, importSaveFile, resetCampaign } from './save.js';
 import { dozeOff, wakeUp } from './rest.js'; import { campResume } from './camp_set.js'; import { feedBody } from './ui_body.js'; import { openSuccession } from './ui_dynasty.js';
@@ -56,13 +57,14 @@ function buildMeshes(app) {
 function onEvents(app) {
   const s = app.state, ev = drainSimEvents(s);
   feedSocietyFx(app, ev); // bandeaux, interpellation, geôle (ui_society.js) ; les actes eux-mêmes sont jugés dans le cœur (sim_core.installSim)
-  routeFxEvents(app, ev); feedCombatEvents(app, ev); feedLifeFx(app, ev); feedNemesisFx(app, ev); feedDecorFx(app, ev); feedBody(app, ev); feedBodyFx(app, ev); feedWoundFx(app, ev); feedProgressFx(app, ev); feedWorldFx(app, ev); feedHeftFx(app, ev); feedWardFx(app, ev); feedNightFx(app, ev); feedStealthFx(app, ev); feedHomeFx(app, ev); feedPickFx(app, ev); feedHailFx(app, ev); feedDress(app, ev); // VFX, physique, textes flottants, anim, audio
+  routeFxEvents(app, ev); feedCombatEvents(app, ev); feedLifeFx(app, ev); feedNemesisFx(app, ev); feedDecorFx(app, ev); feedBody(app, ev); feedBodyFx(app, ev); feedWoundFx(app, ev); feedProgressFx(app, ev); feedWorldFx(app, ev); feedHeftFx(app, ev); feedWardFx(app, ev); feedNightFx(app, ev); feedStealthFx(app, ev); feedHomeFx(app, ev); feedPickFx(app, ev); feedHailFx(app, ev); feedSpatFx(app, ev); feedDress(app, ev); // VFX, physique, textes flottants, anim, audio
+  feedFealtyFx(app, ev); // paliers et actes de fidélité (fealty_fx.js)
   for (const e of ev) {
     if (e.t === 'hitstop') appState.hitstop = e.ms / 1000;
     else if (e.t === 'shake') appState.shake = e.k;
     else if (e.t === 'haptic') hapticTap(e.style);
     else if (e.t === 'death' && e.idx === s.playerIdx) openSuccession(app, e); // mort définitive : la partie continue avec un des siens, ou un inconnu (ui_dynasty.js)
-    else if (e.t === 'spawn') buildMeshes(app);
+    else if (e.t === 'spawn') { const id = s.dv.getUint32(e.idx * 64, true), m = e.again && app.ctx.entityMeshes.get(id); if (m) { app.ctx.scene.remove(m); app.ctx.entityMeshes.delete(id); } buildMeshes(app); } // place de bête reprise (cause_acts.bring) : peut-être une autre espèce, modèle refait
     else if (e.t === 'placed' || e.t === 'collapse' || e.t === 'camp_take' || e.t === 'bash') app.ctx.needsResync = true;
     else if (e.t === 'day') newDay(s); // nuit dormie au feu (camp.js)
     else if (e.t === 'milestone' || e.t === 'crisis') { app.hud.toast.textContent = e.key || e.crisis.replace(/_/g, ' '); app.hud.toast.classList.add('on'); setTimeout(() => app.hud.toast.classList.remove('on'), 2500); }
@@ -101,7 +103,7 @@ function hudView(app, p) { // par image, sans allocation : VIEW et PARTY sont r�
   me.name = openWindow.heroName(p, s); me.hp = p.hp; me.maxHp = p.maxHp; me.selected = true;
   V.s = s; V.day = s.day; V.minute = s.minute; V.weather = WEATHER[s.weather]; V.bearing = -((app.ctx && app.ctx.rotA) || 0); V.noise = (p.fatigue >> 6) + (cb ? 2 : 0); V.inCombat = !!cb;
   V.ap = cb ? cb.ap[cb.slots.indexOf(s.playerIdx)] : 10; V.hint = s.tick < app.hintT ? app.hint : '';
-  V.actions = cb ? combatActions(app) : IDLE; // arc contextuel : pousser, parade, pierre, soins, porte (ui_tactics.js)
+  V.actions = cb ? combatActions(app) : IDLE; V.undo = !!(cb && cb.undo && cb.undo.idx === s.playerIdx); // tous les gestes du tour (ui_tactics.js) ; ui_thumb n'en montre que quatre
   if ((app.hudN = (app.hudN + 1) % 12) === 1) { // 5 fois par seconde : recrues dans l'équipe + badge d'ordre, micro-indice dû (hints.js)
     updateSquadHud(app, PARTY);
     if (s.tick >= app.hintT + 30) { FLAGS.talk = app.talkIdx >= 0; FLAGS.win = app.gpuPaused; const k = hintDue(s, p, FLAGS); if (k) { app.hint = k; app.hintT = s.tick + 80; } }
@@ -136,7 +138,7 @@ export async function startGame(mode = 'new', hero = null) {
   bindContextRecovery(app.ctx); wireGameAudio(app); // Web Audio spatialisé + stems
   app.hud = initHud($('hud'), {
     onMenu: () => openWindow(app, 'sheet'), onUndo: () => undoMove(s), onEndTurn: () => s.combat && myTurn(app) && endTurn(s),
-    onAction: (k) => (/^(inv|map|craft|book|quests|sheet|kin|sys)$/.test(k) ? openWindow(app, k) : k === 'attack' ? doAttack(app) : k === 'use' ? doUse(app) : k === 'wait' ? s.combat && myTurn(app) && endTurn(s) : doTactic(app, k)),
+    onAction: (k) => (/^(inv|map|craft|book|quests|sheet|kin|sys)$/.test(k) ? openWindow(app, k) : k === 'attack' ? doAttack(app) : k === 'aim' ? doAttack(app, true) : k === 'use' ? doUse(app) : k === 'wait' ? s.combat && myTurn(app) && endTurn(s) : doTactic(app, k)),
     onPosture: (p) => setNpc(s, s.playerIdx, { posture: p }), onOrders: () => openSquad(app), onDrawer: () => openSquad(app, false),
     onSelectMember: (i) => (i ? squadSelect(app, i) : openWindow(app, 'sheet'))
   });

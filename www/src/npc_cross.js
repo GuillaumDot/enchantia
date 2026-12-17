@@ -15,6 +15,7 @@ import { tidById, knownAt, placeNear } from './tidings.js';
 import { factLine, sayTiding } from './tid_say.js';
 import { MK, MEMO, tell } from './memo.js';
 import { memLine, replyTo, toTell } from './memo_say.js';
+import { voiced } from './voice.js';
 import { LORE, loreFor, learnLore } from './lore.js';
 import { MEET, hear } from './npc_meet.js';
 
@@ -68,7 +69,7 @@ function mate(s, B, bx, by, a, ax, ay, busy, C, now) {
 export function cross(s, a, b) {
   const h = hash2D(a + 31 * b, minute(s), s.seed | 0) >>> 0, [p, q] = (h >>> 9) & 1 ? [b, a] : [a, b]; let k = 0;
   for (const [t, l] of [[p, q], [q, p]]) {
-    const x = pass(s, t, l, h); if (!x) continue;
+    const x = pass(s, t, l, h); if (!x) continue; x.line = voiced(s, t, x.line, h); x.reply = voiced(s, l, x.reply, h >>> 7); // chacun de sa voix (voice.js)
     s.events.push({ t: 'cross', a: t, b: l, k: x.k, line: x.line, reply: x.reply, day: s.day, tick: s.tick });
     overheard(s, t, l, x); k++;
   }

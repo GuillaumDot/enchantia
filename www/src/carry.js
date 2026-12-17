@@ -70,9 +70,11 @@ export function carryOf(s, i, out = {}) {
     if (k === 'torch' && !out.belt.includes('torch') && out.belt.length < MAXB) { out.belt.push('torch'); continue; }
     if (k === 'lantern' && !e.lk && out.belt.length < MAXB) { out.belt.push('lantern'); continue; } // éteinte : pendue à la ceinture
     if (DRINK.test(k) && !out.belt.includes('flask') && out.belt.length < MAXB) { out.belt.push('flask'); continue; }
+    if (/^waterskin/.test(k) && !out.belt.includes('skin') && out.belt.length < MAXB) { out.belt.push('skin'); continue; } // la gourde en peau, à la hanche
     if (k === 'campfire') { out.roll = 1; continue; }
     if (!out.top) for (const [re, t] of TOP) if (re.test(k) && c >= 2) { out.top = t; break; }
   }
+  if (carryOf.more && !out.belt.includes('skin') && out.belt.length < MAXB && carryOf.more(s, i, n, e)) out.belt.push('skin'); // gourde de route d'un voyageur (thirst_road.js)
   if (out.w === 'bow') out.quiv = out.quiv || 1; else if (out.w === 'crossbow') out.quiv = 2;
   if ((n.copper | 0) >= BAG.purse && out.belt.length < MAXB) out.belt.push((n.copper | 0) >= BAG.heavy ? 'purse_big' : 'purse');
   const kg = out.kg, by = kg >= BAG.big ? 3 : kg >= BAG.pack ? 2 : kg >= BAG.satchel ? 1 : 0, rb = n.bitFlags & FL.PLAYER ? 0 : ROLE_BAG[role] | 0;

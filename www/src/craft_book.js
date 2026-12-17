@@ -4,6 +4,7 @@ import { WEAPON_MATRIX, ARMOR_MATRIX, ALCHEMY_MATRIX, RECIPES } from './data_gea
 import { craftGear, brewAlchemy, cookMeal, brewDrink } from './crafting.js';
 import { craftAtBench } from './building.js';
 import { itemInfo } from './inventory.js';
+import { SEW_BOOK, SEW_WHERE } from './surv_items.js';
 
 export const CRAFT_CATS = [['all', 'Tout'], ['weapon', 'Armes'], ['armor', 'Armures'], ['ammo', 'Munitions'], ['care', 'Soins'],
   ['food', 'Cuisine'], ['potion', 'Alchimie'], ['tool', 'Outils'], ['build', 'Construction'], ['trap', 'Pièges'], ['material', 'Matériaux']];
@@ -25,7 +26,7 @@ const WHERE = [[/^log$/, 'Abattre un arbre (hache)'], [/^(twig|branch)$/, 'Bois 
   [/^(sage|nightshade|yarrow|mandrake|moss|ember_root)$/, 'Cueillir dans la nature'], [/^(water|spirit|oil|salt)$/, 'Marchand ou taverne']];
 
 export const labelOf = (k) => FR[k] || itemInfo(k).label;
-export const whereOf = (k) => { for (const [re, t] of WHERE) if (re.test(k)) return t; return 'Marchand ou butin'; };
+export const whereOf = (k) => { for (const [re, t] of SEW_WHERE) if (re.test(k)) return t; for (const [re, t] of WHERE) if (re.test(k)) return t; return 'Marchand ou butin'; };
 const iconOf = (k, cat) => cat === 'tool' ? itemInfo(k).icon : cat === 'trap' ? 'trap' : cat === 'potion' ? 'potion' : itemInfo(k).icon;
 const v = (out, inp, make, extra = {}) => ({ out, inp, make, n: 1, ...extra });
 
@@ -49,6 +50,7 @@ function build() { // catalogue figé, construit une fois (les matrices sont con
     const make = n === 1 && (r.bench === 'wood' || r.bench === 'stone') ? (s, i) => craftAtBench(s, i, r.bench, k) : (s, i) => craftGear(s, i, k);
     add({ id: k, cat, label: labelOf(k), bench: r.bench, icon: iconOf(k, cat), vars: [v(r.out, r.inp, make, { n })] });
   }
+  for (const r of SEW_BOOK) add(r); // fil, corde, aiguille en os, gourde en peau (surv_items.js)
   for (const m in cookMeal.need) add({ id: m, cat: 'food', label: m === 'fish' ? 'Poisson grillé' : labelOf(m), bench: 'fire', icon: 'food', vars: [v(m, cookMeal.need[m], (s, i) => cookMeal(s, i, m))] });
   for (const d in brewDrink.need) add({ id: d, cat: 'food', label: labelOf(d), bench: 'fire', icon: 'drink', vars: [v(d, brewDrink.need[d], (s, i) => brewDrink(s, i, d))] });
   const herbs = {};

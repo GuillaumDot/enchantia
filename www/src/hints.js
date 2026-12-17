@@ -7,7 +7,7 @@ export const HINTS = Object.freeze({
   wound: [2, 'Vous saignez. Un bandage arrête le sang : il est dans votre sac.'],
   window: [3, 'Un livre à quatre signets. Glissez le doigt pour tourner la page.'],
   talk: [4, 'Les gens se souviennent de ce que vous leur faites.'],
-  thirst: [5, 'La gorge brûle. Un puits, une rivière : buvez.'],
+  thirst: [5, 'La gorge brûle. Un puits, une rivière, la gourde : buvez, et remplissez-la.'],
   hunger: [6, 'Le ventre crie. Mangez avant que les forces vous quittent.'],
   cold: [7, 'Vous grelottez. Rapprochez-vous d\'une flamme.'],
   tired: [8, 'Les jambes lourdes. Dormir répare ce que le pain ne répare pas.'],

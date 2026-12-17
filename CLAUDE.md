@@ -23,11 +23,18 @@ français, courtes.
 | Monde complet N jours | `node scripts/soak.mjs 7 100` (CI : job `soak`) |
 | Poids de la sauvegarde | `node tools/savesize.mjs 7 10` |
 | Faune : qui tient les places d'êtres (espèce, nouvelles places), fiches du registre des causes | `node tools/fauna.mjs 7 30 --every 10 [--only 'fox\|lynx' --lines]` |
-| Modèles des bêtes de fauna.js (renard, lynx, chamois, goule), squelette posé par beast_quad | `node scripts/make_fauna_glb.mjs [fox …]` |
+| Fidélité : qui sert qui (héros, chef, maire, roi…), paliers franchis, départs, trahisons, phrases entendues | `node tools/fealty.mjs 7 20 --every 5 [--recruits 3 --hungry --lines --who 'chief\|hero']` |
+| Modèles des bêtes de fauna.js (renard, lynx, chamois, chevreuil, goule), squelette posé par beast_quad | `node scripts/make_fauna_glb.mjs [fox …]` |
+| Balade en forêt : part du temps où une bête sauvage est en vue, petite faune des bois à l'écran (Node, sans navigateur) | `node tools/balade.mjs [graine] --days 3 --walks 6 --hours 1` |
 | Carte, plan ASCII d'un bourg, lieux | `node tools/map.mjs png carte.png --at 0,0` · `town brumeval` · `find port` (tous : `--seed N`) |
 | Relire les dialogues d'un bourg (réserve, cohérence) et ce que les passants se disent | `node tools/talk.mjs brumeval [--hours 9] [--q who,why,r_life] [--only guard] [--pairs 20]` |
+| Premier regard : ce que chacun dégage, sa peur, sa fierté, son cran, ce qu'il pense du héros, réactions de la rue et des passants | `node tools/regard.mjs brumeval [--hero rags\|rich\|plates\|bloody] [--days-dirty N] [--pairs 20] [--only guard]` |
 | Clôtures et murets tracés (en travers d'une route, dans l'eau, traversables) | `node tools/fences.mjs [--seed N] [--town brumeval]` |
+| Corps physique (pas posés, bassin porté, gestes sans clip) : pellicule clips/physique, trace des pieds, coût | `node tools/pw/body.mjs out.png --scene plat\|pente\|arret\|pivot\|ramasser\|donner\|frapper\|caresser [--dpr 2] [--trace] [--mesure]` ; postures au sol sur pente et rocher, enfoncement par morceau : `--sol [--clips]` |
+| Ce qui rentre dans le sol, sommet par sommet, dans une vraie partie (êtres vivants ou morts, objets posés, charrettes) | `node tools/pw/sink.mjs [--at x,y] [--tol 0.05] [--raw]` |
 | Objets en l'air ou enterrés dans une vraie partie (bornes, charrettes, ruines, pièces des bourgs, êtres) | `node tools/pw/afloat.mjs [--at x,y] [--sites] [--root /tmp/base]` |
+| Touches du pouce droit avant/après (exploration, combat, voix, viser, Tout) | `node tools/pw/hud.mjs /tmp/cap/x [--root /tmp/base] [--only combat] [--dpr 2]` |
+| Cinéma du combat dans une vraie partie : zoom puis dézoom d'entrée, réplique, riposte (boutons pressés) | `node tools/pw/cine.mjs /tmp/cine [--dpr 2] [--only dezoom] [--trace]` |
 
 Lieux graine 7 : Brumeval 40,52 ; Gué-du-Moulin -3,103 ; Port-aux-Saules 144,96 ; colline -52,14 ; pont 99,48. Bourgs, routes et lieux
 changent avec la graine (les outils prennent `--seed N`, 7 par défaut) : `node tools/map.mjs find --seed N` avant de viser une case.

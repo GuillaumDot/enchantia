@@ -12,7 +12,7 @@ import { moodOf } from './needs.js';
 import { opinionOf, toneOf, bondOf, greetGift } from './npc_bonds.js'; import { toneFor } from './repute.js';
 import { applyLifeAnim, openFacing } from './life_anim.js';
 import { richClip } from './gesture.js'; import { stepAnimLive } from './anim_live.js';
-import { barkOf, chatOf } from './npc_news.js'; // ce qui se dit vient de l'état : blessures vues, deuils, menaces, disette
+import { voiced, voicePair, hello } from './voice.js'; import { barkOf, chatOf } from './npc_news.js'; // ce qui se dit vient de l'état : blessures vues, deuils, menaces, disette
 import { hear, takeSaid, MEET } from './npc_meet.js'; // qui vient parler au héros, et ce que le héros entend
 import { GAZE, gazeStep, torsoOf, aversion } from './body_lang.js';
 import { lookOf, sceneLook, circleLook, chatLook, faceOf, pitchStep } from './body_focus.js'; // regard tenu sur l'ouvrage, l'autre, la chose
@@ -98,7 +98,7 @@ function bark(ctx, L, s, i, n, u, mesh, a, hostile) {
   if (gift && ctx.onGift) ctx.onGift(gift);
   const c = { act: n.bitFlags & FL.ASLEEP ? 'sleep' : a ? a.act : '', hostile, h }, said = gift ? '' : barkOf(s, i, c); // un fait vrai d'abord ; les salutations d'usage sinon
   if (c.fact) hear(s, i, c.fact, 'bark'); // une nouvelle dite au passage : le héros l'a entendue
-  const text = gift ? pickBark.alarm('gift', h) : said || pickBark({ role: u.role, act: c.act, hour: s.minute / 60, weather: s.weather | 0, hostile, h, mood: moodOf(n), tone: toneFor(s, i, toneOf(opinionOf(s, i))) });
+  const text = gift ? pickBark.alarm('gift', h) : voiced(s, i, said || ((h >>> 9) & 1 && !hostile && c.act !== 'sleep' && c.act !== 'flee' ? hello(s, i) : '') || pickBark({ role: u.role, act: c.act, hour: s.minute / 60, weather: s.weather | 0, hostile, h, mood: moodOf(n), tone: toneFor(s, i, toneOf(opinionOf(s, i))) }), h, { bark: 1 }); // de sa voix, son salut à lui une fois sur deux (voice.js)
   showBark(L.b, mesh, text, hostile);
   if (!a || a.act !== 'sleep') u.talkT = 2.4;
   L.gap = 2.5;
@@ -113,7 +113,7 @@ function chatter(ctx, L, s, px, pz) { // deux PNJ assis/debout au même feu éch
   for (let k = 0; k < c.length; k++) for (let j = k + 1; j < c.length; j++) {
     const A = c[k].mesh.position, B = c[j].mesh.position;
     if ((A.x - B.x) ** 2 + (A.z - B.z) ** 2 > 50) continue;
-    const hc = hash2D(c[k].i, s.day * 31 + (s.tick >> 6), s.seed), bd = bondOf(s, c[k].i, c[j].i), pair = ((hc >>> 5) & 1 && chatOf(s, c[k].i, c[j].i, hc)) || pickBark.chat(hc, bd); // une fois sur deux ce qu'ils partagent vraiment
+    const hc = hash2D(c[k].i, s.day * 31 + (s.tick >> 6), s.seed), bd = bondOf(s, c[k].i, c[j].i), pair = voicePair(s, c[k].i, c[j].i, ((hc >>> 5) & 1 && chatOf(s, c[k].i, c[j].i, hc)) || pickBark.chat(hc, bd), hc); // une fois sur deux ce qu'ils partagent vraiment
     showBark(L.b, c[k].mesh, pair[0]); c[k].mesh.userData.talkT = 2.4; chatLook(L, c[k].mesh, c[j].mesh, pair[0], hc, bd === 'rival' ? 'cold' : bd === 'kin' || bd === 'friend' ? 'warm' : ''); // ils se regardent, le cercle aussi
     if (pair[2] && Math.min(c[k].d2, c[j].d2) < (MEET.ear * CM) ** 2) hear(s, c[k].i, pair[2], 'overheard'); // assez près pour entendre
     L.pend = { t: 2.6, mesh: c[j].mesh, text: pair[1], to: c[k].mesh, h: hc >>> 7 };
@@ -143,7 +143,7 @@ export function updateNpcLife(ctx, s, p, dt) {
     if (u.talkT > 0) u.talkT -= dt;
     const base = applyLifeAnim(s, i, n, u, a, u.beast ? null : activityClip(a, i, night)); // humeur u.mood + clip de réaction (life_anim.js)
     const clip = u.rig && u.rig.flow ? richClip(base, a, i, s.minute, u.mood, u.bear ? u.bear.trade : undefined) : base; // squelette : le geste précis du métier, du repas, de la veillée (gesture.js)
-    if (u.beast) u.act = !alive || fight || u.mood === 'eat' ? null : asleep || (a && a.arrived && a.act === 'sleep') ? 'sleep_curled' : a && a.arrived && a.act === 'rest' ? 'rest' : a && a.act === 'graze' && u.mood !== 'alert' ? 'graze' : null; // beast_gait.js
+    if (u.beast) u.act = !alive || fight || u.mood === 'eat' ? null : asleep || (a && a.arrived && a.act === 'sleep') ? 'sleep_curled' : a && a.arrived && a.wat && u.mood !== 'alert' ? ((u.drT = (u.drT ?? ((u.entityId | 0) % 5) * 0.8) + dt) % 4 < 2.8 ? 'drink' : null) : a && a.arrived && a.act === 'rest' ? 'rest' : a && a.act === 'graze' && u.mood !== 'alert' ? 'graze' : null; // beast_gait.js
     else u.act = !alive || fight ? null : u.talkT > 0 && !/^(fear|mourn|engage)$/.test(u.mood) && !/^(sit_|sleep|beg|pray|mourn|kneel)/.test(clip || '') ? 'talk' : clip;
     L.near.push({ i, mesh, a, d2 });
     const aware = alive && !asleep && !fight && !u.beast;

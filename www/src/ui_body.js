@@ -32,7 +32,7 @@ export function bodyText(e, mine, who) {
   if (k === 'mate_hunger') return `${who} a faim : plus rien à manger dans les sacs.`;
   if (k === 'mate_thirst') return `${who} a soif : il faut trouver de l'eau.`;
   if (k === 'mate_left') return `${who} te quitte : on ne suit pas un chef qui affame les siens.`;
-  if (k === 'pet_fed') return `${who} dévore un morceau de viande de ton sac.`;
+  if (k === 'pet_fed') return `${who} se sert dans ton sac : ${e.fr || 'viande'} en moins.`; // ce que mange son espèce (pet_life.js)
   if (k === 'pet_hungry') return `${who} a faim et lorgne ton sac.`;
   if (k === 'pet_left') return `${who} repart chasser. Il ne reviendra pas.`;
   if (!mine) return k === 'ill' && who ? `${who} est malade.` : '';

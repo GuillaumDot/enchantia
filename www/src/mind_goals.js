@@ -22,7 +22,7 @@ const SRC = { plank: 'chop', stone: 'mine', ore_: 'mine', berries: 'gather', her
 const YIELD = { chop: 3, mine: 1, gather: 2, fish: 1, deadwood: 2 };
 const PREY = { meat: 'stag', hide: 'stag', antler: 'stag', pelt: 'wolf', tusk: 'boar', fat: 'bear' };
 const TOOL = { chop: 'hatchet', mine: 'pickaxe', gather: 'sickle', fish: 'rod' };
-const SELL = ['pelt', 'hide', 'antler', 'tusk', 'fat', 'meat', 'ore_iron', 'ore_copper', 'stone', 'plank', 'mushroom', 'berries', 'herb', 'fish', 'reed', 'resin'];
+const SELL = ['pelt', 'hide', 'sinew', 'antler', 'tusk', 'fat', 'meat', 'ore_iron', 'ore_copper', 'stone', 'plank', 'mushroom', 'berries', 'herb', 'fish', 'reed', 'resin'];
 const SAYS = { buy: 'arms', learn: 'learn', sell: 'sell', heal: 'heal', food: 'eat', nurse: 'nurse', beg: 'beg', pray: 'pray' }; // goalOf (fil parole) -> nos buts
 const cheb = (a, x, y) => Math.max(Math.abs(a.gridX - x), Math.abs(a.gridY - y));
 const value = (k) => (barterTrade.valueOf ? barterTrade.valueOf(k) : 3);

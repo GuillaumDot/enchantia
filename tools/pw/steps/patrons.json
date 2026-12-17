@@ -1,0 +1,92 @@
+[
+ {
+  "at": [
+   40,
+   52
+  ],
+  "hour": 9,
+  "wait": 20,
+  "eval": "Promise.all(['state','boss','boss_day','ui_dialog','mind_go'].map((m) => import('./src/' + m + '.js'))).then(([ST, BO, BD, UD, MG]) => { const me = s.playerIdx, p = ST.getNpc(s, me, {}); let best = -1, bd = 1e9; for (let i = 0; i < s.npcCount; i++) { if (!BO.roomAt(s, i).ok) continue; const n = ST.getNpc(s, i, {}), d = Math.abs(n.gridX - p.gridX) + Math.abs(n.gridY - p.gridY) - (BO.bossTrade(s, i) === 'smith' ? 60 : 0); if (d < bd) { bd = d; best = i; } } window.__bb = best; const W = BO.workSpot(s, best), f = W.f || [W.x, W.y], a = MG.freeNear(s, f[0], f[1] + 1, 2, f[0], f[1]) || [W.x, W.y], b = MG.freeNear(s, a[0] + 1, a[1], 2, a[0], a[1]) || [a[0] + 1, a[1]]; ST.setNpc(s, best, { gridX: b[0], gridY: b[1] }); ST.setNpc(s, me, { gridX: a[0], gridY: a[1] }); app.ctx.needsResync = true; return [best, BO.bossTrade(s, best), W, a, b]; })"
+ },
+ {
+  "wait": 6,
+  "eval": "Promise.all(['state','boss','boss_day','ui_dialog','mind_will','quest_data'].map((m) => import('./src/' + m + '.js'))).then(([ST, BO, BD, UD]) => UD.openDialog(app, window.__bb))"
+ },
+ {
+  "wait": 2,
+  "eval": "(() => { const b = [...document.querySelectorAll('button')].find((x) => /place pour travailler/.test(x.textContent)); if (b) b.click(); return b ? b.textContent : null; })()"
+ },
+ {
+  "wait": 7,
+  "shot": "/mnt/project-files/rendu/patron_conditions.png"
+ },
+ {
+  "wait": 1,
+  "eval": "(() => { const b = [...document.querySelectorAll('button')].find((x) => /Marché conclu/.test(x.textContent)); if (b) b.click(); return b ? b.textContent : null; })()"
+ },
+ {
+  "wait": 4,
+  "shot": "/mnt/project-files/rendu/patron_embauche.png"
+ },
+ {
+  "wait": 1,
+  "eval": "(() => { const b = [...document.querySelectorAll('button')].find((x) => /mets au travail/.test(x.textContent)); if (b) b.click(); return b ? b.textContent : null; })()"
+ },
+ {
+  "zoom": -3,
+  "wait": 9,
+  "eval": "import('./src/boss.js').then((BO) => BO.heroJob(s))"
+ },
+ {
+  "wait": 0.5,
+  "shot": "/mnt/project-files/rendu/patron_au_travail.png"
+ },
+ {
+  "wait": 1,
+  "eval": "Promise.all(['boss','boss_day'].map((m) => import('./src/' + m + '.js'))).then(([BO, BD]) => { const h = BO.heroJob(s); return h && BD.strike(s, h, 'late'); })"
+ },
+ {
+  "wait": 1.5,
+  "shot": "/mnt/project-files/rendu/patron_reproche.png"
+ },
+ {
+  "wait": 1,
+  "eval": "import('./src/ui_menus.js').then((m) => { m.openWindow(app, 'map', 1); return 1; })"
+ },
+ {
+  "wait": 3,
+  "shot": "/mnt/project-files/rendu/patron_journal.png"
+ },
+ {
+  "wait": 1,
+  "eval": "import('./src/ui_menus.js').then((m) => { m.openWindow(app, null); return 0; })"
+ },
+ {
+  "zoom": 3,
+  "wait": 2
+ },
+ {
+  "wait": 1,
+  "eval": "Promise.all(['state','boss','boss_day','ui_dialog','mind_will','quest_data'].map((m) => import('./src/' + m + '.js'))).then(([ST, BO, BD, UD, MW, QD]) => { const me = s.playerIdx, p = ST.getNpc(s, me, {}); let best = -1, bd = 1e9; for (let i = 0; i < s.npcCount; i++) { const n = ST.getNpc(s, i, {}); if (i === me || i === window.__bb || !(n.bitFlags & 1) || n.bitFlags & 6402 || (n.ageLife & 7) < 3 || n.faction !== 1 || (s.ext[i] || {}).follow || (s.ext[i] || {}).jt) continue; const d = Math.abs(n.gridX - p.gridX) + Math.abs(n.gridY - p.gridY); if (d < bd) { bd = d; best = i; } } const pl = QD.placeOf('moulin') || { x: p.gridX - 40, y: p.gridY + 50 }, now = s.day * 1440 + s.minute; s.mind[best] = { k: 'sell', S: [{ k: 'go', x: pl.x, y: pl.y, r: 2 }], si: 0, born: now, life: 1080, tx: pl.x, ty: pl.y }; s.mindSet.add(best); MW.favor(s, best, me, 20); ST.setNpc(s, best, { gridX: p.gridX + 1, gridY: p.gridY - 1 }); window.__rd = best; return [best, pl, UD.openDialog(app, best)]; })"
+ },
+ {
+  "wait": 2,
+  "eval": "(() => { const b = [...document.querySelectorAll('button')].find((x) => /Où vas-tu/.test(x.textContent)); if (b) b.click(); return b ? b.textContent : null; })()"
+ },
+ {
+  "wait": 6,
+  "shot": "/mnt/project-files/rendu/route_ou_vas_tu.png"
+ },
+ {
+  "wait": 1,
+  "eval": "(() => { const b = [...document.querySelectorAll('button')].find((x) => /faisons route/.test(x.textContent)); if (b) b.click(); return b ? b.textContent : null; })()"
+ },
+ {
+  "wait": 8,
+  "eval": "import('./src/state.js').then((ST) => { const me = s.playerIdx, n = ST.getNpc(s, window.__rd, {}); ST.setNpc(s, me, { gridX: n.gridX + 7, gridY: n.gridY + 3 }); app.ctx.needsResync = true; return [n.gridX, n.gridY, s.wt && s.wt.road]; })"
+ },
+ {
+  "wait": 6,
+  "shot": "/mnt/project-files/rendu/route_attente.png"
+ }
+]
