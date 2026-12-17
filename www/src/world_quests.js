@@ -18,8 +18,9 @@ import { CROWN, alive, crownPay, chronicle } from './crown.js';
 import { tradeOf } from './livelihood.js';
 import { expose } from './unrest.js';
 import { selfNeeds } from './need_self.js';
+import { faunaNeeds } from './fauna_need.js'; // renard du poulailler, lynx des chèvres, goules des tombes
 
-const FL = MATH_CAPS.FLAGS, N = {}, K = {}, TOWNS = SETTLEMENTS.filter((t) => t.r > 0), SRC = [];
+const FL = MATH_CAPS.FLAGS, N = {}, K = {}, TOWNS = SETTLEMENTS.filter((t) => t.r > 0), SRC = [faunaNeeds];
 export const NEED = Object.freeze({ band: 45, pack: 32, bounty: 22, wolf: 14, food: 4, wood: 4, ore: 3, plank: 4, spy: 40, agent: 60 });
 export const registerNeedSource = (fn) => { if (!SRC.includes(fn)) SRC.push(fn); return SRC.length; };
 const DIR = ['à l\'est', 'au sud-est', 'au sud', 'au sud-ouest', 'à l\'ouest', 'au nord-ouest', 'au nord', 'au nord-est'];
@@ -86,7 +87,7 @@ export function needLive(s, q) {
   if (!q.w || q.kind === 'fetch') return true;
   const [k, id] = q.w.split(':'), T = SETTLEMENTS[+id]; if (!T) return true;
   if (k === 'band' || k === 'pack') { const sc = scan(s); return !!near(k === 'band' ? sc.host : sc.wolf, T, k === 'band' ? NEED.band : NEED.pack); }
-  return detect(s, T, scan(s), s.w && s.w.rk).some((d) => d.id === q.w);
+  return detect(s, T, scan(s), s.w && s.w.rk).some((d) => d.id === q.w) || SRC.some((fn) => (fn(s) || []).some((d) => d && d.id === q.w)); // besoins des sources branchées (registerNeedSource)
 }
 
 // Demande que l'habitant i peut faire au héros ce jour, née d'un besoin réel (quests.questOffer la préfère à tout). null sinon.

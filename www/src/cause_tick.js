@@ -16,6 +16,10 @@ import { stepFoodChain } from './food_chain.js';
 import { stepWildFate } from './wild_fate.js';
 import { seedOutlaws, stepOutlawsMinute, stepOutlawsHour, stepOutlawsDay } from './outlaws.js';
 import { seedRetreats, stepRetreatsHour, stepRetreatsDay } from './retreats.js';
+import { seedFauna } from './fauna_seed.js';
+import { stepFaunaHour } from './fauna_life.js';
+import { stepFaunaDay } from './fauna_fate.js';
+import { ghoulTap } from './fauna_ghoul.js';
 
 const MEAT = 2; // index de la viande dans les stocks d'un bourg (economy.GOODS)
 const ORIGINS = ['ruin', 'hunger', 'banned'];
@@ -44,6 +48,7 @@ function seed(s, I, g, k, e) { // la fiche d'un groupe déjà là au moment où 
 
 // Ouvre le registre (une fois par partie, après le peuplement et installWorld). Sans effet s'il est déjà ouvert.
 export function installCauses(s) {
+  if (!(s.taps || (s.taps = [])).includes(ghoulTap)) s.taps.push(ghoulTap); // chaque mort compte pour les goules (fauna_ghoul.js), aussi dans un monde repris
   const W = worldOf(s); if (W.cz) return W.cz;
   const C = registry(s);
   for (let i = 0; i < s.npcCount; i++) { // gens des lieux-dits (repaires, ermitage) : un groupe par lieu
@@ -58,7 +63,7 @@ export function installCauses(s) {
     const c = bestRange(s, I, C.g, g.sp, g.x, g.y, 60, 3, g.id) || stepWildFate.farms(s, I, C.g, g); if (c && relocate(s, g.ids, c.x, c.y)) { for (const i of g.ids) Object.assign(s.ext[i], { den: [c.x, c.y], home: [c.x, c.y] }); g.x = c.x; g.y = c.y; r.p = [c.x, c.y]; }
   }
   C.s0 = {}; for (const id in I.stock) C.s0[id] = I.stock[id]; // bétail de chaque bourg au départ (ce qu'il perd lui coûte)
-  seedOutlaws(s, I); seedRetreats(s, I);
+  seedOutlaws(s, I); seedRetreats(s, I); seedFauna(s, I); // renards, lynx, chamois, goules : chacun dans sa niche (fauna_seed.js)
   s.czi = null;
   return C;
 }
@@ -88,9 +93,9 @@ export function stepCauses(s, clk) {
   stepOutlawsMinute(s);
   if (C.h >= h) return 0;
   const I = groupsOf(s, true); let done = 0;
-  for (let n = Math.min(36, h - C.h); n > 0; n--, done++) { stepFoodChain(s, I, C.g, hour); stepOutlawsHour(s, I, C.g, hour); stepRetreatsHour(s, I, C.g, hour); }
+  for (let n = Math.min(36, h - C.h); n > 0; n--, done++) { stepFoodChain(s, I, C.g, hour); stepFaunaHour(s, I, C.g, hour); stepOutlawsHour(s, I, C.g, hour); stepRetreatsHour(s, I, C.g, hour); }
   C.h = h;
-  if (C.d !== s.day) { stepWildFate(s, I, C.g); stepOutlawsDay(s, I, C.g); stepRetreatsDay(s, I, C.g); pasture(s, I, C); C.d = s.day; s.czi = null; }
+  if (C.d !== s.day) { stepWildFate(s, I, C.g); stepFaunaDay(s, I, C.g); stepOutlawsDay(s, I, C.g); stepRetreatsDay(s, I, C.g); pasture(s, I, C); C.d = s.day; s.czi = null; }
   crisisLog(s, C);
   return done;
 }

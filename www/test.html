@@ -700,6 +700,16 @@ Object.assign(EXPORTS, {
   cart_camp: 'BIV pitchCamp stepBivouac cartSleeps',
   gfx_bivouac: 'campDrivers' });
 // <<< mine et corons
+// >>> faune : listes ajoutées à part, pour ne pas heurter les lignes partagées (tools/addmod.mjs)
+CORE.push('fauna', 'fauna_seed', 'fauna_ghoul', 'fauna_life', 'fauna_fate', 'fauna_need'); ALL.push('fauna', 'fauna_seed', 'fauna_ghoul', 'fauna_life', 'fauna_fate', 'fauna_need');
+Object.assign(EXPORTS, {
+  fauna: 'FAUNA FAUNA_KINDS FAUNA_MEAT faunaOf tameKind faunaName faunaTraits eats nightOut GROW adultHp faunaNpc',
+  fauna_seed: 'NICHE faunaGroups niches settle seedFauna faunaArrivals',
+  fauna_ghoul: 'GHOUL ghoulTap ghoulCall corpseNear devour',
+  fauna_life: 'FHUNGER stepFaunaHour',
+  fauna_fate: 'FFATE growFauna stepFaunaDay',
+  fauna_need: 'FNEED faunaNeeds' });
+// <<< faune
 const assert = (c, m) => { if (!c) throw new Error(m || 'assertion'); };
 async function test(name, fn) { try { await fn(); results.push([true, name]); } catch (e) { results.push([false, name, e && (e.stack || e.message) || String(e)]); } }
 const src = (m) => (globalThis.__readSrc ? globalThis.__readSrc(m) : fetch(SRC + m + '.js').then((r) => r.text()));
@@ -7756,6 +7766,68 @@ await test('Lot 132-134 : un tort grave que l\'île retient (vol, meurtre d\'un 
   assert(/cause: 'murder', wit: seen/.test(await src('takedown')) && /cause: 'murder', wit: \[\]/.test(await src('assassin_hunt')), 'le geste dit qui l\'a vu (takedown, assassin_hunt)');
 });
 // <<< tests lot 132-134
+// >>> tests faune
+await test('Faune : renard des lisières, lynx des hardes, chamois des hauteurs, goules des morts ; chacun sa raison, sa proie, sa saison, sa quête', async () => {
+  const C = await import(SRC + 'sim_core.js'), Z = M.causes, A = M.cause_acts, FA = M.fauna, FS = M.fauna_seed, FH = M.fauna_life, FF = M.fauna_fate, FG = M.fauna_ghoul, FN = M.fauna_need, BM = await import(SRC + 'beast_mood.js');
+  const s = createWorldState(7); M.collide.installCollide(s, M.grid.getCell); C.populateWorld(s, { name: 'Veilleur' }); C.installSim(s);
+  const R = s.w.cz.g; let I = Z.groupsOf(s, true);
+  const G = (sp) => [...Z.groupsOf(s, true).G.values()].filter((g) => g.sp === sp && g.n && R[g.id]), O = {}, T = M.settlement.SETTLEMENTS;
+  const fox = G('fox'), lynx = G('lynx'), cham = G('chamois'), gh = G('ghoul');
+  assert(fox.length >= 2 && fox.every((g) => R[g.id].k === 'fox' && T[R[g.id].t[1]] && [...I.G.values()].some((q) => q.sp === 'chicken' && q.farm === R[g.id].t[1])), 'renards à la lisière d\'une ferme qui a des poules : ' + fox.length);
+  assert(cham.length >= 1 && cham.every((g) => R[g.id].k === 'herd' && g.ids.every((i) => s.ext[i].kind === 'chamois') && FA.FAUNA.chamois.bio.includes(M.biome.sampleBiome(s.seed, R[g.id].p[0], R[g.id].p[1], O).b)), 'chamois en harde, sur les hauteurs');
+  assert(lynx.length >= 1 && lynx.every((g) => M.habitat.gameNear(I, R[g.id].p[0], R[g.id].p[1], FS.NICHE.game[0]).n >= FS.NICHE.game[1]), 'le lynx s\'installe où le gibier abonde');
+  assert(gh.length >= 1 && gh.every((g) => R[g.id].gv >= FS.NICHE.graves && M.habitat.quiet(R[g.id].p[0], R[g.id].p[1]) >= 18), 'goules au calme, avec des tombes à fouiller');
+  const lines = Z.causesOf(s).filter((c) => ['fox', 'lynx', 'ghoul'].includes(c.kind)); assert(lines.length >= 4 && lines.every((c) => c.line.length > 20 && !/undefined|NaN/.test(c.line)), 'fiches : ' + lines.map((c) => c.line).join(' | '));
+  assert(FA.eats({ kind: 'lynx' }, { beastVar: 3, stage: 1 }, { kind: 'chamois' }) && !FA.eats({ kind: 'fox' }, { beastVar: 3 }, { kind: 'cow' }) && !FA.eats({}, { beastVar: 0 }, { kind: 'fox' }) && FA.eats({}, { beastVar: 3 }, { kind: 'chamois' }), 'qui mange qui');
+  assert(FA.faunaTraits({ kind: 'ghoul' }).loot.includes('bones') && FA.tameKind({ kind: 'cow' }) && !FA.tameKind({ kind: 'fox' }), 'traits de combat, bétail à part');
+  setNpc(s, s.playerIdx, { gridX: 900, gridY: 900 }); s.season = 0; // le héros au loin : tout se passe hors de sa vue
+  const hourly = (sp, gid, h0, until) => { for (let h = h0; h < h0 + 72; h++) { s.minute = (h % 24) * 60; s.day = 3 + ((h / 24) | 0); FH.stepFaunaHour(s, Z.groupsOf(s, true), R, h % 24); if (until()) return true; } return false; };
+  // le renard descend au poulailler la nuit, quand il a faim ; le fermier finit par défendre son bien
+  const f = fox[0]; for (const i of f.ids) setNpc(s, i, { hunger: 170 }); s.events.length = 0;
+  assert(hourly('fox', f.id, 20, () => s.events.some((e) => e.t === 'cause' && e.k === 'raid' && e.g === f.id)), 'le renard a pris une poule');
+  const dr = s.events.find((e) => e.t === 'death' && e.cause === 'raid' && e.g === f.id); assert(dr && s.ext[dr.idx].kind === 'chicken' && R[f.id].st === 'raid' && f.ids.some((i) => getNpc(s, i).hunger < 170), 'une vraie poule, un renard repu');
+  Z.tally(s, f.id, 1); const nd = FN.faunaNeeds(s).find((d) => d.id === 'fox:' + R[f.id].t[1]);
+  assert(nd && nd.kind === 'hunt' && nd.key === 'fox' && nd.giver >= 0 && /poules/.test(nd.say) && M.world_quests.needsOf(s).some((d) => d.id === nd.id), 'la ferme demande qu\'on abatte le renard : ' + JSON.stringify(nd && nd.say));
+  // le lynx prend un chamois à l'aube ou au crépuscule
+  const L = lynx[0], ch = cham[0], lp = R[L.id].p; I = Z.groupsOf(s, true);
+  assert(A.relocate(s, ch.ids, lp[0] + 14, lp[1]) === ch.ids.length, 'la harde passe près du lynx'); for (const i of ch.ids) Object.assign(s.ext[i], { den: [lp[0] + 14, lp[1]], home: [lp[0] + 14, lp[1]] });
+  for (const i of L.ids) setNpc(s, i, { hunger: 150 }); s.events.length = 0;
+  assert(hourly('lynx', L.id, 17, () => s.events.some((e) => e.t === 'cause' && e.k === 'kill' && e.g === L.id)), 'le lynx a chassé');
+  const dk = s.events.find((e) => e.t === 'death' && e.cause === 'prey' && e.g === L.id); assert(dk && s.ext[dk.idx].kind === 'chamois' && !(s.minute >= 9 * 60 && s.minute < 17 * 60), 'un chamois, hors du plein jour');
+  // la goule vit des morts : un corps sans sépulture, puis les tombes, puis la faim
+  const H = gh[0], hp = R[H.id].p, body = spawn(s, { faction: 1, gridX: hp[0] + 6, gridY: hp[1] }); setNpc(s, body, { bitFlags: FL.DEAD, hp: 0 });
+  for (const i of H.ids) setNpc(s, i, { hunger: 120 }); s.events.length = 0; s.minute = 23 * 60;
+  assert(FH.stepFaunaHour(s, Z.groupsOf(s, true), R, 23) >= 1 && s.events.some((e) => e.t === 'devoured' && e.idx === body && e.g === H.id), 'le nid dévore le corps');
+  assert(!(getNpc(s, body).bitFlags & FL.DEAD) && getNpc(s, body).gridX === 0 && R[H.id].st === 'feed' && H.ids.every((i) => getNpc(s, i).hunger < 120), 'il n\'en reste rien, les goules sont repues');
+  const gv = R[H.id].gv; for (const i of H.ids) setNpc(s, i, { hunger: 120 }); FH.stepFaunaHour(s, Z.groupsOf(s, true), R, 1);
+  assert(R[H.id].gv === gv - 1 && R[H.id].st === 'dig', 'sans corps, elles fouillent une tombe');
+  R[H.id].gv = 0; for (const i of H.ids) setNpc(s, i, { hunger: 160 }); FH.stepFaunaHour(s, Z.groupsOf(s, true), R, 2);
+  assert(R[H.id].st === 'starve', 'plus de morts ni de tombes : le nid dépérit');
+  const died = spawn(s, { faction: 1, gridX: hp[0] + 3, gridY: hp[1] }); setNpc(s, died, { bitFlags: FL.DEAD, hp: 0 }); delete s.w.gd;
+  for (let k = 0; k < 3; k++) FG.ghoulTap(s, [{ t: 'death', idx: died }]);
+  assert(FG.ghoulCall(s) && s.taps.includes(FG.ghoulTap), 'les morts appellent les goules'); FG.ghoulTap.day(s); assert(!FG.ghoulCall(s), 'les morts s\'oublient');
+  // tempérament : le renard file, le lynx défend sa distance, la goule chasse la nuit
+  const near = (g, d) => { const n = getNpc(s, g.ids[0]); setNpc(s, s.playerIdx, { gridX: n.gridX + d, gridY: n.gridY }); return BM.beastTemper(s, g.ids[0], getNpc(s, g.ids[0])); };
+  const f2 = fox.find((g) => g.ids.some((i) => getNpc(s, i).bitFlags & FL.ALIVE)); f2.ids = f2.ids.filter((i) => getNpc(s, i).bitFlags & FL.ALIVE);
+  s.minute = 23 * 60; for (const i of H.ids) setNpc(s, i, { hunger: 60 });
+  assert(near(f2, 4) === 0 && near(L, 2) === 2 && near(L, 12) === 0 && near(H, 4) === 2, 'tempérament de nuit'); s.minute = 12 * 60; assert(near(H, 4) === 1, 'la goule, de jour, se terre');
+  setNpc(s, s.playerIdx, { gridX: 900, gridY: 900 });
+  // portée au printemps, petits qui grandissent, jeune qui part chercher sa lisière
+  const pair = G('fox').find((g) => g.ad >= 2 && g.n === 2); assert(pair, 'un couple de renards');
+  for (const i of pair.ids) setNpc(s, i, { hunger: 20 }); s.events.length = 0;
+  for (s.day = 2; s.day <= 5 && !s.events.some((e) => e.t === 'cause' && e.k === 'born' && e.g === pair.id); s.day++) FF.stepFaunaDay(s, Z.groupsOf(s, true), R);
+  const kits = []; for (let i = 0; i < s.npcCount; i++) if (s.ext[i] && s.ext[i].grp === pair.id && s.ext[i].cub != null && getNpc(s, i).bitFlags & FL.ALIVE) kits.push(i);
+  assert(kits.length >= 1 && kits.every((i) => s.ext[i].kind === 'fox' && !(getNpc(s, i).stage | 0)), 'des renardeaux au printemps : ' + kits.length);
+  s.day = s.ext[kits[0]].cub + FA.GROW; FF.growFauna(s); assert(kits.every((i) => getNpc(s, i).stage === 1 && s.ext[i].cub === undefined), 'ils ont grandi');
+  s.events.length = 0; for (const i of pair.ids) setNpc(s, i, { hunger: 20 }); FF.stepFaunaDay(s, Z.groupsOf(s, true), R);
+  assert(s.events.some((e) => e.t === 'cause' && (e.k === 'split' || e.k === 'quit') && e.g === pair.id), 'un jeune part chercher sa lisière');
+  const other = G('fox').filter((g) => g.ad >= 2 && g.id !== pair.id), n0 = other.map((g) => g.n); s.day = 12; s.events.length = 0;
+  for (let d = 0; d < 6; d++, s.day++) FF.stepFaunaDay(s, Z.groupsOf(s, true), R);
+  assert(!s.events.some((e) => e.t === 'cause' && e.k === 'born' && FA.FAUNA[e.sp] && e.sp !== 'ghoul'), 'pas de portée hors du printemps');
+  assert(C.worldCheck(s) === '', C.worldCheck(s));
+  const sv = await M.save.saveLocalTlv(s); assert(sv.size < C.SIM.SAVE_MAX, 'sauvegarde ' + sv.size);
+});
+// <<< tests faune
 const ok = results.filter((r) => r[0]).length;
 const lines = results.map((r) => (r[0] ? '✅ ' : '❌ ') + r[1] + (r[2] ? '\n   ' + r[2] : ''));
 globalThis.__RESULTS__ = { ok, total: results.length, lines };
