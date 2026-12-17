@@ -101,6 +101,7 @@ export function stepCarter(s, c, hour) {
   }
   const f = n.bitFlags, e = s.ext[i];
   if (f & (FL.COMBAT | FL.FLEE | FL.PRISON) || c.fl !== undefined) return 1; // il a quitté son siège (c.fl : il a fui le héros, ou gît à côté, cart_heist.js) : l'attelage attend
+  if (stepCarter.inn && stepCarter.inn(s, c, i, n, hour)) return 1; // la nuit à l'auberge du relais : soupe, lit, retour à l'aube (inn_stay.js)
   if (!c.cp && (n.gridX !== c.cx || n.gridY !== c.cy)) setNpc(s, i, { gridX: c.cx, gridY: c.cy }); // au bivouac (cart_camp.js), il est à sa place, au bois ou au feu
   e.home[0] = c.cp ? c.cp.x : c.cx; e.home[1] = c.cp ? c.cp.y : c.cy;
   if (hour >= 18 && c.pd !== s.day) { // les gages du soir, sur la bourse de la charrette

@@ -700,6 +700,17 @@ Object.assign(EXPORTS, {
   cart_camp: 'BIV pitchCamp stepBivouac cartSleeps',
   gfx_bivouac: 'campDrivers' });
 // <<< mine et corons
+// >>> puits et marchés : listes ajoutées à part, pour ne pas heurter les lignes partagées (tools/addmod.mjs)
+CORE.push('wells', 'water_home', 'water_goals', 'market_trip', 'tavern_meal', 'inn_stay', 'chores'); ALL.push('wells', 'water_home', 'water_goals', 'market_trip', 'tavern_meal', 'inn_stay', 'chores');
+Object.assign(EXPORTS, {
+  wells: 'WELL wellsAll wellAt levelOf fouled drawWater stepWellsHour wellNear waterNear sourceFor foulWell feedWells wellLine',
+  water_home: 'HOME houseKey hhOf homeOf jarOf fillJar takeJar atHome quench cook jarLine',
+  water_goals: 'WGO troughOf herd installWaterGoals',
+  market_trip: 'MARKET pantryOf table fedToday buyFood installMarket',
+  tavern_meal: 'DINE dinerOf dinesAt installDine',
+  inn_stay: 'INN innOf innStay innSleeps',
+  chores: 'installChores stepChores' });
+// <<< puits et marchés
 const assert = (c, m) => { if (!c) throw new Error(m || 'assertion'); };
 async function test(name, fn) { try { await fn(); results.push([true, name]); } catch (e) { results.push([false, name, e && (e.stack || e.message) || String(e)]); } }
 const src = (m) => (globalThis.__readSrc ? globalThis.__readSrc(m) : fetch(SRC + m + '.js').then((r) => r.text()));
@@ -7756,6 +7767,65 @@ await test('Lot 132-134 : un tort grave que l\'île retient (vol, meurtre d\'un 
   assert(/cause: 'murder', wit: seen/.test(await src('takedown')) && /cause: 'murder', wit: \[\]/.test(await src('assassin_hunt')), 'le geste dit qui l\'a vu (takedown, assassin_hunt)');
 });
 // <<< tests lot 132-134
+// >>> tests puits et marchés
+await test('Puits : de vraies sources qui se vident et se remplissent ; la cruche du foyer, la corvée d\'eau, la soif, l\'abreuvoir, le puits empoisonné', async () => {
+  const SC = await import(SRC + 'sim_core.js'), W = M.wells, H = M.water_home, WG = M.water_goals, MG = await import(SRC + 'mind_goals.js'), G = M.gesture;
+  const A = W.wellsAll(); assert(A.length >= 8 && A.some((w) => w.town >= 0) && A.some((w) => /^coron/.test(w.site)) && A.every((w) => W.wellAt(w.x, w.y) === w), 'puits des bourgs, des corons, du relais : ' + A.length);
+  const s = createWorldState(7); M.collide.installCollide(s, M.grid.getCell); SC.populateWorld(s, { name: 'Veilleur' }); SC.installSim(s);
+  const w = A.find((q) => q.town >= 0); assert(W.levelOf(s, w) === w.cap, 'plein au départ');
+  assert(W.drawWater(s, w, w.cap + 5) === w.cap && W.levelOf(s, w) === 0 && s.events.some((e) => e.t === 'well_dry' && e.well === w.id), 'on le tire à sec');
+  s.weather = 0; s.w.cl.dry = 0; const k0 = W.stepWellsHour(s); s.w.cl.dry = 12; const k1 = W.stepWellsHour(s); s.w.cl.dry = 0; s.weather = 2; const k2 = W.stepWellsHour(s); s.weather = 0;
+  assert(k0 > 0 && k1 < k0 * 0.2 && k2 > k0, 'la nappe rend l\'eau : moins en sécheresse, plus sous la pluie : ' + [k0, k1, k2].map((v) => v.toFixed(2)));
+  const HH = [...H.hhOf(s).values()], h = HH.find((q) => q.who >= 0 && q.L.length >= 2 && !M.tavern_meal.dinerOf(s, q.who)); assert(HH.length >= 60 && h, 'des foyers au puits : ' + HH.length);
+  const j = h.L.find((q) => q !== h.who) ?? h.who, nj = getNpc(s, j), e = s.ext[j]; setNpc(s, j, { gridX: e.home[0], gridY: e.home[1] });
+  const v0 = H.jarOf(s, h.k), t = H.quench(s, j, getNpc(s, j), e, 60); assert(t === 0 && H.jarOf(s, h.k) === v0 - H.HOME.sip, 'chez lui, il boit à la cruche');
+  H.takeJar(s, h.k, H.jarOf(s, h.k)); assert(H.quench(s, j, getNpc(s, j), e, 60) === 60 && H.quench(s, j, getNpc(s, j), e, 999) === H.HOME.cap, 'cruche vide : la soif reste (bornée hors-champ)');
+  assert(H.cook(s, j, e, 7) === H.HOME.dry && s.events.some((q) => q.t === 'water_none'), 'pas d\'eau : pain sec');
+  s.minute = 8 * 60; s.events.length = 0; setNpc(s, h.who, { hunger: 20, thirst: 20 });
+  const g = MG.chooseGoal(s, h.who, 'work'); assert(g && g.k === 'water' && g.S[0].k === 'well' && g.S[1].k === 'pour', 'la corvée d\'eau : ' + JSON.stringify(g && g.S));
+  s.mind[h.who] = { k: g.k, S: g.S, si: 0, born: s.day * 1440 + s.minute, life: 1080 }; s.mindSet.add(h.who);
+  const ev = []; for (let k = 0; k < 4 * 60 * 10 && H.jarOf(s, h.k) < 1; k++) { SC.simTick(s); ev.push(...s.events.filter((q) => /^water_/.test(q.t))); }
+  assert(H.jarOf(s, h.k) >= 1 && ev.some((q) => q.t === 'water_draw' && q.idx === h.who) && ev.some((q) => q.t === 'water_pour' && q.idx === h.who), 'il est allé au puits et a rempli la cruche : ' + H.jarOf(s, h.k));
+  const wf = W.foulWell(s, w.x, w.y); assert(wf && W.fouled(s, wf) && /empoisonné/.test(W.wellLine(s, w.x, w.y)), 'puits condamné');
+  W.feedWells(s, [{ t: 'outbreak', crisis: 'poisoned_well', loc: M.data_world.LOCATIONS[0].key }]); assert(s.events.some((q) => q.t === 'well_fouled'), 'la crise « puits empoisonné » le condamne');
+  assert(G.actGesture('env', 'crank', 'well')[0] === 'crank' && G.actGesture('env', 'pour', 'jar')[0] === 'pour_grain', 'manivelle du treuil, seaux vidés');
+  const b = s.ext.findIndex((q, i) => q && getNpc(s, i).bitFlags & FL.BEAST && M.fodder.barnOf(s, q) >= 0 && WG.troughOf(s, M.fodder.barnOf(s, q)));
+  if (b >= 0) { const tw = M.fodder.barnOf(s, s.ext[b]), tr = WG.troughOf(s, tw); assert(tr.cap >= 2 && WG.herd(s, b, s.ext[b]) === 1, 'la bête boit à l\'auge'); for (let k = 0; k < 400 && WG.herd(s, b, s.ext[b]) === 1; k++); assert(WG.herd(s, b, s.ext[b]) === WG.WGO.thin, 'auge vide : elle broute mal'); }
+  assert(/installChores\(s\)/.test(await src('sim_core')) && /stepChores\(s, clk\)/.test(await src('sim_core')) && /stepBody\.quench/.test(await src('body')) && /stepNeeds\.herd/.test(await src('needs')), 'branché sur le cœur');
+});
+await test('Marché, taverne, auberge : le foyer va acheter ses vivres à l\'étal, les gens seuls mangent à la taverne, les rouliers dorment au relais', async () => {
+  const SC = await import(SRC + 'sim_core.js'), MT = M.market_trip, H = M.water_home, TM = M.tavern_meal, IN = M.inn_stay, EC = M.economy, MG = await import(SRC + 'mind_goals.js'), CV = await import(SRC + 'caravan.js');
+  const s = createWorldState(7); M.collide.installCollide(s, M.grid.getCell); SC.populateWorld(s, { name: 'Veilleur' }); SC.installSim(s);
+  const h = [...H.hhOf(s).values()].find((q) => q.who >= 0 && q.L.length >= 2 && EC.townOf(s, s.ext[q.who].town)); assert(h, 'un foyer de bourg');
+  const tw = s.ext[h.who].town, T = EC.townOf(s, tw), c0 = T.c, f0 = T.g[0] + T.g[1] + T.g[2] + T.g[3], cp = () => h.L.reduce((a, i) => a + (getNpc(s, i).copper | 0), 0), p0 = cp();
+  const b = MT.buyFood(s, h, tw, 1); assert(b.parts >= 3 && b.paid > 0 && T.c === c0 + b.paid && cp() === p0 - b.paid && Math.abs(f0 - (T.g[0] + T.g[1] + T.g[2] + T.g[3]) - b.parts / 3) < 1e-6, 'acheté au bourg : payé à la caisse, sorti du stock : ' + JSON.stringify(b));
+  s.minute = 8 * 60; H.fillJar(s, h.k, 9); setNpc(s, h.who, { hunger: 20, thirst: 20 });
+  const g = MG.chooseGoal(s, h.who, 'work'); assert(g && g.k === 'market' && g.S[0].k === 'shop' && g.S[1].k === 'stow', 'garde-manger vide : au marché le matin : ' + (g && g.k));
+  s.mind[h.who] = { k: g.k, S: g.S, si: 0, born: s.day * 1440 + s.minute, life: 1080 }; s.mindSet.add(h.who);
+  const ev = []; for (let k = 0; k < 5 * 60 * 10 && !MT.pantryOf(s, h.k); k++) { SC.simTick(s); ev.push(...s.events.filter((q) => /^market_/.test(q.t))); }
+  const buy = ev.find((q) => q.t === 'market_buy' && q.idx === h.who); assert(MT.pantryOf(s, h.k) >= 3 && buy && buy.seller >= 0 && ev.some((q) => q.t === 'market_stow'), 'à l\'étal puis rangé à la maison : ' + MT.pantryOf(s, h.k));
+  const v = MT.pantryOf(s, h.k), j = h.L[0]; MT.fedToday(s, tw); assert(MT.table(s, j, getNpc(s, j), s.ext[j], 12) === 1 && MT.pantryOf(s, h.k) === v - 1 && Math.abs(MT.fedToday(s, tw) - 1 / 3) < 1e-6, 'au repas, sa part du garde-manger (déjà sortie du stock)');
+  assert(/stepEconomyDay\.fed/.test(await src('economy')) && /stepNeeds\.table/.test(await src('needs')), 'la ration du bourg retire ce que les garde-manger ont servi');
+  const d = s.ext.findIndex((e, i) => TM.dinerOf(s, i)); assert(d >= 0, 'des gens seuls près d\'une taverne');
+  let day = s.day; for (let k = 0; k < 14 && !TM.dinesAt(s, d, 18.5 * 60, day); k++) day++; assert(TM.dinesAt(s, d, 18.5 * 60, day) === 'supper' && !TM.dinesAt(s, d, 15 * 60, day), 'souper à la taverne certains soirs');
+  const R = (await import(SRC + 'npc_routine.js')).stepNpcRoutines; s.day = day; s.minute = 18.5 * 60; setNpc(s, d, { hunger: 60, copper: 9 });
+  assert(R.habit(s, d, getNpc(s, d), 'social') === 'drink', 'le chemin de la taverne');
+  const tv = TM.dinerOf(s, d), r = { in: 0 }, cc = EC.townOf(s, s.ext[d].town).c; setNpc(s, d, { gridX: tv.out[0], gridY: tv.out[1] });
+  assert(R.tavern(s, d, getNpc(s, d), r, 'drink') && r.in === 2 && r.dine, 'il entre s\'attabler');
+  R.tavern(s, d, getNpc(s, d), r, 'drink'); R.tavern(s, d, getNpc(s, d), r, 'drink');
+  assert(getNpc(s, d).hunger < 20 && getNpc(s, d).copper === 9 - TM.DINE.cost && EC.townOf(s, s.ext[d].town).c === cc + TM.DINE.cost, 'le plat du jour, payé une fois');
+  s.minute = 20 * 60; R.tavern(s, d, getNpc(s, d), r, 'social'); assert(r.in === 0 && getNpc(s, d).gridX === tv.out[0], 'il ressort');
+  const relais = M.settle_sites.SITES.findIndex((t) => t.kind === 'inn'), cart = CV.cartsOf(s).find((c) => c.drv >= 0 && M.cart_halt.haltsOf(c.r).some((q) => q.i === relais));
+  if (cart) {
+    Object.assign(cart, { hs: relais + 1, hb: 1, hn: 1, c: 40 }); s.minute = 20 * 60; cart.w = (s.day + 1) * 24 + 6; setNpc(s, cart.drv, { hunger: 70 });
+    assert(IN.innOf(cart) && IN.innStay(s, cart, cart.drv, getNpc(s, cart.drv), 20) && cart.inn && cart.c === 40 - IN.INN.bed - IN.INN.meal && getNpc(s, cart.drv).hunger < 20, 'au relais : lit et soupe payés sur la bourse de la charrette');
+    const at = IN.innOf(cart).at; assert(getNpc(s, cart.drv).gridX === at[0] && getNpc(s, cart.drv).gridY === at[1], 'il dort dans les murs de l\'auberge');
+    s.minute = 22 * 60; assert(IN.innSleeps(s, cart.drv, getNpc(s, cart.drv)) === true, 'couché à l\'auberge');
+    s.day++; s.minute = 6 * 60; assert(!IN.innStay(s, cart, cart.drv, getNpc(s, cart.drv), 6) && !cart.inn, 'à l\'aube, il ressort atteler');
+  }
+  assert(/stepCarter\.inn/.test(await src('carter')), 'branché sur le meneur');
+});
+// <<< tests puits et marchés
 const ok = results.filter((r) => r[0]).length;
 const lines = results.map((r) => (r[0] ? '✅ ' : '❌ ') + r[1] + (r[2] ? '\n   ' + r[2] : ''));
 globalThis.__RESULTS__ = { ok, total: results.length, lines };

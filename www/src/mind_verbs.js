@@ -132,8 +132,9 @@ export function runStep(s, i, m, st, now) {
     }
     case 'wait': return busy(m, now, st.min || DUR.wait) ? 0 : 1;
   }
-  return -1;
+  const X = runStep.more && runStep.more[st.k]; return X ? X(s, i, m, st, now, n, e, near) : -1; // verbes posés par d'autres modules (water_goals : puits, cruche ; market_trip : étal)
 }
+runStep.more = {}; Object.assign(runStep, { reach, busy, beat, gesture, spot }); // pour ces verbes : aller, durer, le geste, où trouver quelqu'un
 
 // Passant charitable à moins de 12 cases (adulte, éveillé, avec quelques pièces) ; -1 sinon.
 function passerby(s, i, n) {
