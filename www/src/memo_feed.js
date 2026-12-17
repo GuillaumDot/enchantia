@@ -25,7 +25,8 @@ export function feedMemo(s, ev) {
       case 'death': {
         const v = e.idx, by = e.by ?? -1; if (!(v >= 0) || v >= s.npcCount) break;
         if (isHuman(s, v)) {
-          if (by >= 0 && by !== v && isHuman(s, by)) { const k5 = sp(s, v) === 5; remember(s, k5 ? 'slay' : 'kill', by, v, { ...where(s, v), x0: k5 ? 5 : 0, w: k5 ? 4 : 9 }); k++; } // un brigand abattu est un exploit ; un habitant tué, un meurtre
+          if (by >= 0 && e.wit && isHuman(s, by)) { if (e.wit.length) remember(s, 'kill', by, v, { ...where(s, v), wit: e.wit, noWit: 1 }); else remember(s, 'kill', -1, v, { ...where(s, v), noWit: 1 }); k++; } // coup silencieux, assassin : seuls ceux qui l'ont vu savent qui ; sinon « quelqu'un l'a tué »
+          else if (by >= 0 && by !== v && isHuman(s, by)) { const k5 = sp(s, v) === 5; remember(s, k5 ? 'slay' : 'kill', by, v, { ...where(s, v), x0: k5 ? 5 : 0, w: k5 ? 4 : 9 }); k++; } // un brigand abattu est un exploit ; un habitant tué, un meurtre
           else if (by >= 0 && !isHuman(s, by)) { const q = sp(s, by); if (q >= 0) { remember(s, 'maul', -10 - q, v, { ...where(s, v), x0: q, w: 8 }); k++; } } // la bête a tué : les siens s'en souviennent
         } else if (by >= 0 && isHuman(s, by) && wild(s, v)) { const q = sp(s, v); if (q >= 0 && q !== 3) { remember(s, 'slay', by, -1, { ...where(s, v), x0: q, w: [3, 3, 7, 1, 9][q] }); k++; } } // le cerf ne compte pas pour un exploit
         break;
@@ -37,7 +38,7 @@ export function feedMemo(s, ev) {
       case 'knack_lesson': case 'lesson': case 'npc_lesson': if (e.by >= 0 && e.idx >= 0 && e.by !== e.idx) { remember(s, 'teach', e.by, e.idx, { noWit: 1 }); k++; } break;
       case 'robbed': if (e.by >= 0 && e.idx >= 0) { remember(s, 'rob', e.by, e.idx, { w: 6 }); k++; } break;
       case 'cart_rob': if (e.idx >= 0 && s.playerIdx >= 0) { remember(s, 'rob', s.playerIdx, e.idx, { x: e.x, y: e.y, w: 6 }); k++; } break;
-      case 'ko': if (e.by >= 0 && e.idx >= 0 && isHuman(s, e.by) && isHuman(s, e.idx)) { remember(s, 'beat', e.by, e.idx); k++; } break;
+      case 'ko': if (e.by >= 0 && e.idx >= 0 && isHuman(s, e.by) && isHuman(s, e.idx) && !(e.wit && !e.wit.length)) { remember(s, 'beat', e.by, e.idx, e.wit ? { wit: e.wit, noWit: 1 } : {}); k++; } break; // assommé par derrière sans témoin : personne ne sait qui (takedown.js)
       case 'yield': if (e.to >= 0 && e.idx >= 0 && isHuman(s, e.idx)) { remember(s, 'spare', e.to, e.idx, { w: 4 }); k++; } break;
       case 'wedding': if (e.a >= 0 && e.b >= 0) { remember(s, 'wed', e.a, e.b, { noWit: 1 }); k++; } break;
       default: break;

@@ -36,8 +36,8 @@ export function takedown(s, a, d, how = 'ko') {
   if (how === 'kill') {
     setNpc(s, d, { hp: 0, bitFlags: (n.bitFlags & ~(FL.ALIVE | FL.COMBAT | FL.FLEE | FL.ASLEEP)) | FL.DEAD, actionAnim: 4, stateTimer: 0 });
     if (s.react) delete s.react[d];
-    s.events.push({ t: 'takedown', a, d, how, seen: seen.length, tick: s.tick }, { t: 'death', idx: d, by: a, cause: 'murder', tick: s.tick });
-  } else { knockOut(s, d, a, 0); s.events.push({ t: 'takedown', a, d, how, seen: seen.length, tick: s.tick }); }
+    s.events.push({ t: 'takedown', a, d, how, seen: seen.length, tick: s.tick }, { t: 'death', idx: d, by: a, cause: 'murder', wit: seen, tick: s.tick }); // wit : seuls ceux-là savent qui (memo_feed)
+  } else { knockOut(s, d, a, 0); const ko = s.events[s.events.length - 1]; if (ko && ko.t === 'ko' && ko.idx === d) ko.wit = seen; s.events.push({ t: 'takedown', a, d, how, seen: seen.length, tick: s.tick }); } // assommé par derrière : il ne sait pas par qui (memo_feed)
   gainXp(s, a, D.TRAQUE, TAKE.xp);
   if (!hero && seen.length) { // un PNJ vu en plein geste : on crie, la garde accourt (npc_react, ward_watch lisent l'alarme)
     for (const w of seen) wary(s, w, a);

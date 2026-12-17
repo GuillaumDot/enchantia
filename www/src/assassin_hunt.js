@@ -110,7 +110,7 @@ export function resolve(s, c, h) {
   if ((hash2D(c[9] | 0, (s.day | 0) * 24 + h, 0xA77) >>> 0) % 1000 >= p) { wary(s, t, a); return fail(s, { c }, 'seen', true); }
   setNpc(s, t, { hp: 0, bitFlags: (tg.bitFlags & ~(FL.ALIVE | FL.COMBAT | FL.FLEE | FL.ASLEEP)) | FL.DEAD, actionAnim: 4, stateTimer: 0 });
   if (s.react) delete s.react[t];
-  s.events.push({ t: 'death', idx: t, by: a, cause: 'murder', tick: s.tick }); // « on ne sait par qui » (tid_born) ; peut revenir hanter (ghosts.js)
+  s.events.push({ t: 'death', idx: t, by: a, cause: 'murder', wit: [], tick: s.tick }); // « on ne sait par qui » (tid_born) ; peut revenir hanter (ghosts.js)
   return done(s, c, 0);
 }
 

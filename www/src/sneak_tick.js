@@ -9,10 +9,12 @@ import { stepStealth } from './stealth.js';
 import { stepStakeout, knows } from './stakeout.js';
 import { seedAssassins, stepAssassinsDay, asnKnows } from './assassins.js';
 import { stepAssassins, stepHunt } from './assassin_hunt.js';
+import { remember } from './memo.js';
 
 export function installShadows(s) {
   stepNpcRoutines.habit = habitAct; stepNpcRoutines.tavern = tavernStep; // boire un verre à ses soirs, à la vraie taverne (habits.js)
   noticeR.know = knows; knows.npc = asnKnows; // qui connaît la routine de l'autre s'en approche mieux (stakeout.js, assassins.js)
+  stepAssassinsDay.wrongs = remember.wrongs; // torts graves entre habitants : le meurtre d'un proche, l'incendie, le vol, la parole trahie (memo.js)
   return seedAssassins(s);
 }
 export function stepShadows(s, clk) {
