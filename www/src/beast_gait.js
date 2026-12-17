@@ -52,6 +52,7 @@ function setR(o, x, y, z) { if (o) o.rotation.set(x, y, z); }
 function step(R, rest, dt, mesh) {
   const u = mesh.userData, P = R.P, sc = mesh.scale.x || 1, H = R.info.hipH, L = H * sc, spd = u.spd || 0, a = R.act, S = SPECIES[u.kind] || DEF;
   R.t += dt; R.actT += dt;
+  if (R.sd === undefined) { R.sd = u.entityId | 0; R.ph = (Math.imul(R.sd + 0x9e37, 0x85ebca6b) >>> 0) % 1000 / 1000; } // phase de pas propre à chaque bête : un troupeau ne marche jamais au pas
   const seed = (u.entityId | 0) % 97, t = R.t + seed, k = Math.min(1, dt * 5);
   // allure : poids pas/trot/galop selon la vitesse relative à la hauteur de hanche (seuils doux)
   const rel = spd / Math.max(0.2, L), want = R.want; want[0] = 1 - sm(2.0, 3.2, rel); want[1] = sm(2.0, 3.2, rel) * (1 - sm(5.2, 6.6, rel)); want[2] = sm(5.2, 6.6, rel);

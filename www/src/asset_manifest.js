@@ -157,7 +157,7 @@ export function upgradeBeast(mesh, kind) { // .glb Grok à la place du mesh proc
     for (const c of body.children) if (c.isMesh) c.visible = false; else if (/^Pivot_/.test(c.name)) { c.name = 'Proc' + c.name; c.visible = false; }
     const g = q ? q.group : a; g.name = 'GlbBeast'; body.add(g); mesh.userData.piv = null; mesh.userData.parts = null;
     if (still) mesh.userData.rig = stillDriver(patchSegWave(g, kind), kind);
-    if (q) { const old = mesh.userData.rig; mesh.userData.rig = q.driver; if (old) for (const k of ['act', 'actT', 'lie', 'sleep', 'graze', 'dead', 'side', 'ph']) q.driver[k] = old[k]; } // reprend la pose du repli
+    if (q) { const old = mesh.userData.rig; mesh.userData.rig = q.driver; if (old) for (const k of ['act', 'actT', 'lie', 'sleep', 'graze', 'dead', 'side', 'ph', 'sd']) q.driver[k] = old[k]; } // reprend la pose du repli
     return true;
   });
 }

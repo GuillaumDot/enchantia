@@ -23,7 +23,9 @@ export function holdLook(m, tg) {
   const u = m.userData, f = u.fcs, pri = tg.pri | 0;
   if (live(f) && (f.pri | 0) > pri) return false; // il regarde déjà quelque chose de plus fort
   if (f && f.spk && !(tg.spk > 0)) u.spk = 0;
-  u.fcs = { m: tg.m && tg.m !== m ? tg.m : null, x: tg.x, z: tg.z, h: tg.h ?? 0.9, sec: tg.sec || 1.6, t: 0, pri, face: !!tg.face, spk: tg.spk || 0, nod: tg.nod || 0, nodAt: tg.nodAt ?? -1 };
+  const F = u.fcsB || (u.fcsB = {}); // un seul objet de regard par corps, réécrit (pas d'allocation à chaque appel)
+  F.m = tg.m && tg.m !== m ? tg.m : null; F.x = tg.x; F.z = tg.z; F.h = tg.h ?? 0.9; F.sec = tg.sec || 1.6; F.t = 0; F.pri = pri; F.face = !!tg.face; F.spk = tg.spk || 0; F.nod = tg.nod || 0; F.nodAt = tg.nodAt ?? -1;
+  u.fcs = F;
   return true;
 }
 

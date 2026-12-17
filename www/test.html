@@ -2070,6 +2070,8 @@ await test('Animations vivantes : cadence calée sur la simulation, humeurs, all
   mesh.userData.spd = 0; run(1); D.play(mesh, 'attack'); run(0.25); assert(parts.spine.rotation.x < -0.4, 'l\'ours se cabre pour frapper');
   D.play(mesh, 'die', -1); run(0.15); assert(D.dead < 0.1 && parts.legs[0].knee.rotation.x > 0.2, 'les pattes cèdent d\'abord'); run(1); assert(D.dead === 1 && D.side === -1, 'puis le flanc');
   assert(Object.keys(BG.SPECIES).length >= 10 && D.has('graze') && D.has('wake'), 'espèces et clips');
+  const herd = [11, 12, 13].map((id) => { const d = BG.makeDriver(parts, { hipH: 0.6, halfW: 0.3 }), m = { scale: { x: 1 }, rotation: { y: 0 }, userData: { entityId: id, kind: 'sheep', spd: 1, mood: '' } }; for (let k = 0; k < 30; k++) d.update(1 / 60, m); return d.ph; });
+  assert(herd[0] !== herd[1] && herd[1] !== herd[2] && herd[0] !== herd[2], 'troupeau : chaque bête a sa phase de pas (jamais au pas ensemble)');
   // décors : chute de l'arbre continue, de 0 à l'horizontale ; herbe foulée par les êtres visibles les plus proches
   let prev = 0; for (let t = GD.FELL.shake; t < GD.FELL.shake + GD.FELL.fall; t += 0.05) { const a = GD.fellAngle(t); assert(a >= prev - 1e-9, 'la chute ne revient pas en arrière'); prev = a; }
   assert(Math.abs(GD.fellAngle(0.1)) < 0.03 && Math.abs(GD.fellAngle(9) - 1.5) < 1e-9, 'frémit puis se couche');
@@ -6316,6 +6318,8 @@ await test('Regard tenu : ceux qui se parlent se regardent, le cercle regarde qu
   let nd = 0; post([A, B, C], 2.2, () => { nd = Math.min(nd, B.userData.nd || 0); });
   assert(nd < -0.02 && A.userData.spk === 0, 'la question finie, celui qui écoute relève la tête ; l\'autre a fini de parler');
   assert(!FO.holdLook(B, { x: 9, z: 9, pri: 1 }) && B.userData.fcs.m === A, 'un geste ne chasse pas un échange en cours');
+  const Z0 = { userData: {} }; FO.holdLook(Z0, { x: 1, z: 1, pri: 1 }); const f1 = Z0.userData.fcs; FO.holdLook(Z0, { x: 2, z: 2, pri: 1 });
+  assert(Z0.userData.fcs === f1 && f1.x === 2 && f1.t === 0, 'un seul objet de regard par corps, réécrit (aucune allocation par appel)');
   // l'ouvrier à l'enclume : le héros à 6 m ne capte plus son regard ; tout près, un coup d'œil, puis les yeux reviennent à l'ouvrage
   const W = mk(20, 10, 10, 0, 'forge_hammer'), wa = { act: 'work', arrived: true }; let hx = 14, hz = 15;
   const scene = () => { const d2 = (hx - 10) ** 2 + (hz - 10) ** 2; FO.sceneLook(W.userData, wa, true, d2, hx, hz, 1 / 30); };

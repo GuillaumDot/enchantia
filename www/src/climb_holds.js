@@ -27,6 +27,7 @@ export function holdAt(k, seed, i, side, foot, out = {}) {
 // Le rang de la prise la plus proche de la hauteur y.
 export const rankAt = (k, y) => Math.max(0, Math.round(y / holdOf(k)[0] - 0.5));
 
+const _H = {};
 // État des quatre membres d'un grimpeur, posé sur les prises autour de la hanche hy (m au-dessus du pied de la paroi).
 export function limbsAt(k, seed, hy) {
   const L = { k, seed, m: [], last: 1 };
@@ -54,7 +55,7 @@ export function stepLimbs(L, hy, top, dt, up = true) {
     const a = L.m[pick], foot = pick > 1;
     let i = rankAt(L.k, Math.min(hy + LIMB.win[pick][0], top - (foot ? 0.3 : 0.04)));
     if (up ? i <= a.i : i >= a.i) i = a.i + (up ? 1 : -1);
-    const p = holdAt(L.k, L.seed, Math.max(0, i), LIMB.side[pick], foot, {});
+    const p = holdAt(L.k, L.seed, Math.max(0, i), LIMB.side[pick], foot, _H); // objet de travail réutilisé : lu aussitôt
     if (up && (foot ? p.y > top - 0.25 : a.y >= top - 0.05)) continue; // au faîte : la main reste sur l'arête, le pied ne monte pas plus haut que la paroi
     if (!foot && p.y > top - 0.04) p.y = top - 0.04; // la main sur l'arête du faîte
     a.fx = a.x; a.fy = a.y; a.tx = p.x; a.ty = p.y; a.ti = p.i; a.t = 0; a.d = LIMB.move[pick] / (1 + 2 * Math.max(0, worst - 0.2)); // en retard : plus vif

@@ -147,8 +147,8 @@ export function renderFrame(ctx, snap, dt) {
       mesh.visible = u.keepVisible === true || (((snap.meta[i * 2 + 1] >>> 24) & 1) === 1 && !u.hide && d2 < cull2);
       const post = (snap.meta[i * 2 + 1] >> 8) & 3, near = mesh.visible && d2 < BUBBLE2; // posture : couché -> prone, accroupi -> crouch (clips du prompt)
       if (u.post !== post) { if (u.post !== undefined && u.anim !== 'die' && !(u.rig && u.rig.flow)) playAction(mesh, post === 2 ? 'prone' : post === 1 ? 'crouch' : 'idle'); u.post = post; } // humain riggé : anim_flow lit u.post (marche accroupie, reptation)
-      u.lodNear = d2 < 225; // LOD anim : < 15 m 60 Hz + pas, 15-22 m 1 frame/2, > 22 m statique (translation seule)
-      if (u.tick && (u.lodNear || (d2 < 484 && ((ctx.frame + i) & 1) === 0))) u.tick(u.lodNear ? dt : dt * 2, mesh);
+      u.lodNear = mesh.visible && d2 < 225; // LOD anim : < 15 m 60 Hz + pas, 15-22 m 1 frame/2, > 22 m statique (translation seule) ; caché (chez soi, hors vue) : ni IK ni raycast
+      if (u.tick && mesh.visible && (u.lodNear || (d2 < 484 && ((ctx.frame + i) & 1) === 0))) u.tick(u.lodNear ? dt : dt * 2, mesh); // un corps caché ne s'anime pas : sa pose reprend où elle était
       const mask = near && xr < XRAY_MAX ? 1 | u.xrayBit : 1;
       if (mask !== 1) { xr++; xb |= u.xrayBit; }
       if (u.mask !== mask) { u.mask = mask; for (let j = 0; j < parts.length; j++) parts[j].layers.mask = mask; }

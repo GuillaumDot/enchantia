@@ -35,7 +35,7 @@ export function stillDriver(group, kind) { // pilote procédural d'un modèle ri
   R.play = (mesh, name) => { R.act = name; R.actT = 0; };
   R.update = (dt, mesh) => {
     const u = mesh.userData, spd = u.spd || 0, seed = (u.entityId | 0) % 53, t = (R.t += dt) + seed;
-    R.actT += dt;
+    R.actT += dt; if (R.sd === undefined) { R.sd = u.entityId | 0; R.ph = (Math.imul(R.sd + 0x9e37, 0x85ebca6b) >>> 0) % 1000 / 1000; } // poules jamais au pas
     R.dead += ((/^(die|death)/.test(R.act) ? 1 : 0) - R.dead) * Math.min(1, dt * 3);
     const live = 1 - R.dead, sleep = /^(sleep|rest)/.test(R.act) ? 1 : 0, hit = /^(hit|flinch)/.test(R.act) && R.actT < 0.4 ? Math.sin(R.actT / 0.4 * Math.PI) : 0;
     if (kind === 'chicken') { // petits pas, tête qui pompe à chaque pas, picore, gratte le sol, se tasse pour dormir, s'égaille en battant des ailes
