@@ -17,6 +17,7 @@ import { steedOf } from './steed.js';
 import { stepWalkFx } from './walk_fx.js';
 import { stepClear } from './body_clear.js';
 import { markView } from './mark_view.js';
+import { lookFrom, keyOf } from './act_rank.js';
 
 const N = {}, DEAD = 0.18, RUN = 0.86, R_PX = 52; // zone morte, seuil de course, rayon du stick (px)
 const STEP_S = [1.0, 1.6, 2.4], RUN_S = 0.5, CELL = 2; // s par case (2 m) : debout 2 m/s (cycle walk 1,0 s), accroupi, couché ; course 4 m/s
@@ -81,6 +82,11 @@ export function initMoveInput(app) {
   return J;
 }
 
+function lookOf(app, s, p, prev) { // { id, x, y, fx, fy, prev } : corps du héros à l'écran (en cases), cap de son corps (loco.js mv.yaw)
+  const m = app.ctx && app.ctx.entityMeshes && app.ctx.entityMeshes.get(p.entityId); if (!m) return { prev: keyOf(prev) };
+  const L = lookFrom(p.entityId, m.position.x, m.position.z, m.userData.mv ? m.userData.mv.yaw : m.rotation.y, CELL); L.prev = keyOf(prev); return L;
+}
+
 function place(J, ox, oy, dx, dy) {
   J.base.style.left = ox + 'px'; J.base.style.top = oy + 'px'; J.knob.style.transform = `translate(${dx}px,${dy}px)`;
 }
@@ -118,7 +124,7 @@ export function stepMoveInput(app, dt) {
   if ((J.scan -= dt) <= 0) { // perception 4 Hz : œil + bouton contextuel
     J.scan = 0.25;
     const a = stepAwareness(s, J.aw, 0.25, J.sprint && J.walking);
-    J.it = findInteraction(s);
+    J.it = findInteraction(s, lookOf(app, s, p, J.it)); // visée : le corps tel qu'on le voit et son regard ; la cible montrée tient (act_rank.js)
     if (J.act) { J.act.hidden = !J.it; if (J.it && J.act.textContent !== J.it.label) J.act.textContent = J.it.label; J.eye.style.opacity = a.alert > 0.05 ? 0.4 + a.alert * 0.6 : 0; }
     feedThreatFx(app, a); // « ? » / « ! », cri, bandeau : l'ennemi s'annonce avant d'engager
   }

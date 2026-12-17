@@ -17,7 +17,7 @@ import { barterTrade } from './locations.js';
 import { sleepAt } from './camp.js';
 import { warmUp } from './rest.js';
 import { canLift } from './tote.js';
-import { useHeft } from './interact_heft.js';
+import { useHeft } from './interact_heft.js'; import { aimAt } from './act_rank.js';
 
 const FL = MATH_CAPS.FLAGS, N = {}, P = {};
 // back : jours avant qu'une lanterne prise soit remplacée ; rest : fatigue rendue par minute assis ; near : cases autour du héros où
@@ -70,7 +70,7 @@ export function findUseAction(s, p) {
   if (on) { const o = objById(s, on[0]); return { kind: 'use', sub: 'up', label: USE_FR.up, name: o ? objInfo(o.k).fr : '', x: o ? o.x : p.gridX, y: o ? o.y : p.gridY, id: on[0], dist: 0 }; }
   let o = null, L = null, bd = 9;
   for (let dy = -1; dy <= 1; dy++) for (let dx = -1; dx <= 1; dx++) {
-    const q = objAt(s, p.gridX + dx, p.gridY + dy), d = Math.abs(dx) + Math.abs(dy); if (!q || d >= bd) continue; // sa case, puis les côtés, puis les coins
+    const q = objAt(s, p.gridX + dx, p.gridY + dy), d = aimAt(p, p.gridX + dx, p.gridY + dy); if (!q || d >= bd) continue; // sa case, puis celui qu'il regarde, puis les côtés, puis les coins (act_rank.js)
     const u = usesOf(s, i, q); if (u.length) { o = q; L = u; bd = d; }
   }
   if (!o) return null; bd = Math.max(Math.abs(o.x - p.gridX), Math.abs(o.y - p.gridY));
