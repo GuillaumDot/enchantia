@@ -7,6 +7,7 @@ import { SETTLEMENTS, ROADS, townCell } from './settlement.js';
 import { SITES } from './settle_sites.js';
 import { gatherSpots } from './biome_feat.js';
 import { checkClearance, getCell } from './grid.js';
+import { FAUNA } from './fauna.js';
 
 export const TOWNS = SETTLEMENTS.filter((t) => t.r > 0);
 // Par biome (prairie, pinède, forêt profonde, marais, hautes terres, lande, boulaie, tourbière, névés, grève) :
@@ -14,7 +15,8 @@ const GRASS = [1, 0.45, 0.5, 0.55, 0.35, 0.8, 0.65, 0.3, 0.12, 0.25]; // pâture
 const FORAGE = [0.5, 0.7, 0.9, 0.6, 0.55, 0.4, 0.7, 0.45, 0.15, 0.35]; // baies, racines, glands, poisson : sangliers et ours
 const WILDNESS = [0, 0.3, 0.6, 0.7, 0.8, 0.2, 0.3, 0.9, 1, 0.4]; // ce qui rend un coin difficile d'accès : la retraite de l'ermite
 // Curiosités (biome_feat.js) où chaque espèce s'installe : étang 1, clairière 2, pierres 3, chaos 4, bosquet 5, ruine 7, tanière 8.
-export const SPOT = Object.freeze({ stag: [1, 2], boar: [1, 5], wolf: [8, 4], bear: [8, 4], wyrm: [4, 8, 7], eel: [1], mage: [3, 7, 5, 4] });
+export const SPOT = Object.freeze({ stag: [1, 2], boar: [1, 5], wolf: [8, 4], bear: [8, 4], wyrm: [4, 8, 7], eel: [1], mage: [3, 7, 5, 4],
+  ...Object.fromEntries(Object.keys(FAUNA).map((k) => [k, FAUNA[k].spot])) }); // renard, lynx, chamois, goule (fauna.js)
 export const HABITAT = Object.freeze({ apart: 16, pack: 46, town: 12, span: 150 }); // écart entre deux tanières, entre deux meutes, aux lieux habités ; portée d'une recherche
 
 const O = {};
@@ -61,12 +63,13 @@ export function settled(x, y, pad = HABITAT.town) {
 }
 
 // Emplacements libres pour une tanière de l'espèce sp autour de (cx, cy), du plus proche au plus lointain : curiosité du pays qui
-// convient à l'espèce, hors des lieux habités, à l'écart des tanières déjà prises (taken : [[x, y], …]), sol dégagé.
-export function openDens(s, sp, cx, cy, R = HABITAT.span, taken = [], apart = HABITAT.apart) {
+// convient à l'espèce, hors des lieux habités, à l'écart des tanières déjà prises (taken : [[x, y], …]), sol dégagé. rim : le gîte
+// au pied d'un chaos ou d'un cercle de pierres (leur cœur est bloqué), pour le chamois et le lynx.
+export function openDens(s, sp, cx, cy, R = HABITAT.span, taken = [], apart = HABITAT.apart, rim = false) {
   const out = [], was = s.grid.sparse;
   if (!was) getCell.sparse(s.grid, true); // lecture clairsemée : on ne génère pas de chunk pour lire trois cases au loin
   for (const f of gatherSpots(s.seed, cx, cy, R, SPOT[sp] || SPOT.wolf)) {
-    const e = f.k === 1 ? f.r : 0; // étang : sur la berge
+    const e = f.k === 1 ? f.r : rim && (f.k === 3 || f.k === 4) ? Math.ceil(f.r) + 2 : 0; // étang : sur la berge ; rim : au pied des pierres, du chaos
     for (const [ox, oy] of [[e, 0], [-e, 0], [0, e], [0, -e]]) {
       const x = f.x + ox, y = f.y + oy;
       if (settled(x, y) || taken.some((q) => Math.hypot(q[0] - x, q[1] - y) < apart) || !checkClearance(s.grid, x, y, 2)) continue;
@@ -77,7 +80,7 @@ export function openDens(s, sp, cx, cy, R = HABITAT.span, taken = [], apart = HA
   return out;
 }
 
-const WILD_PREY = { stag: 1, boar: 1 }, BIG = { cow: 1, pig: 1, sheep: 1, goat: 1, horse: 1 };
+const WILD_PREY = { stag: 1, boar: 1, chamois: 1 }, BIG = { cow: 1, pig: 1, sheep: 1, goat: 1, horse: 1 };
 // Gibier (hardes et compagnies sauvages) à moins de R cases : { n têtes, list: [groupes, du plus proche au plus lointain] }.
 export function gameNear(I, x, y, R, skip = -1) {
   const list = []; let n = 0;

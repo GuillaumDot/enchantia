@@ -46,11 +46,15 @@ function faceFoe(app, t) { // le héros se tourne vers l'ennemi visé (même s'i
   if (pm && em) faceToward(pm, em.position.x, em.position.z);
 }
 
-// Frappe (part 0 = torse) ou roue anatomique (wheel). Hors combat : engage avec l'initiative.
-export function doAttack(app, wheel = false) {
+// La cible entourée par le bouton du contexte, si c'est un ennemi ou une bête à attaquer (gameplay.findInteraction, act_rank.js) : -1 sinon.
+const ringFoe = (app) => { const it = app.joy && app.joy.it; return it && it.idx !== undefined && (it.kind === 'attack' || (it.kind === 'beast' && it.menu && it.menu[0].k === 'attack')) ? it.idx : -1; };
+
+// Frappe (part 0 = torse) ou roue anatomique (wheel). Hors combat : engage avec l'initiative ; at = la cible voulue (sinon celle qu'on
+// entoure, sinon la plus pressante à 7 cases).
+export function doAttack(app, wheel = false, at = -1) {
   const s = app.state; if (!s || s.playerIdx < 0) return false;
   if (!s.combat) {
-    const t = pickAttackTarget(s, 7);
+    const r = at >= 0 ? at : ringFoe(app), t = r >= 0 && alive(s, r) ? r : pickAttackTarget(s, 7);
     if (t < 0) { toast(app, 'Aucun ennemi à portée'); return false; }
     aggress(s, t); enterCombat(s, s.playerIdx); const first = firstStrike(s); s.th = {}; if (app.joy) app.joy.aw.wasCombat = true;
     if (app.cflow) app.cflow.aim = t;

@@ -13,6 +13,12 @@ import { unrestOf, expose, GRIEF_FR } from './unrest.js';
 import { tradeOf, tradeLine } from './livelihood.js';
 import { whyHere } from './errand.js';
 import { realmNews, hearRealm, hearAll } from './realm_news.js';
+import { gradeOf, barracksLine } from './barracks.js';
+import { royalLine, isRoyal } from './royals.js';
+import { mayorLine } from './mayor.js';
+import { ruleLine } from './crown_rule.js';
+import { chainUp } from './kingdom.js';
+import { personOf } from './npc_names.js';
 
 const FL = MATH_CAPS.FLAGS, N = {}, P = {};
 export const REALM_TALK = Object.freeze({ alms: 2, tell: 3, bounty: 30, lend: 1.2 });
@@ -25,6 +31,7 @@ export function realmChoices(s, i) {
   const p = getNpc(s, s.playerIdx, P), king = kingOf(s) === i, u = unitOf(s, i), k = tradeOf(s, i, n, e);
   if (king) return [{ k: 'r_audience', label: 'Sire, comment va le royaume ?' }];
   if (e.town !== undefined) out.push({ k: 'r_life', label: 'De quoi vis-tu ?' }, { k: 'r_king', label: 'Que dit-on du roi ?' });
+  if (gradeOf(s, i) >= 0 || e.job === 'mayor' || isRoyal(s, i)) out.push({ k: 'r_rank', label: e.job === 'mayor' ? 'Quelle est ta charge ?' : isRoyal(s, i) ? 'Qui êtes-vous ?' : 'Qui commande ici ?' }); // caserne, mairie, cour (kingdom.js)
   if (k === 'beggar') out.push({ k: 'r_alms', label: `Tiens, pour toi (${REALM_TALK.alms} c)`, off: p.copper < REALM_TALK.alms });
   if (u && known(s, R).length) out.push({ k: 'r_denounce', label: 'J\'ai repéré un homme des Écorcheurs.' });
   if (u && u.captain && u.unpaid && u.owed) out.push({ k: 'r_lend', label: `Avancer la solde de la troupe (${u.owed} c)`, off: p.copper < u.owed });
@@ -38,6 +45,11 @@ export function realmChoose(s, i, k) {
   if (k === 'r_life') {
     const w = whyHere(s, i), t = tradeLine(s, i), g = e.unit !== undefined ? realmNews(s, n.gridX, n.gridY).find((x) => x.kind === 'g') : null; if (g) hearRealm(s, g.id, i);
     return { text: [t, w.line, g && g.line].filter(Boolean).join(' ') || 'Je fais ce que je peux, comme tout le monde.' };
+  }
+  if (k === 'r_rank') { // sa place dans l'ordre du royaume : soldat, sergent, capitaine, maire, cour ; et à qui il répond
+    const nm = (j) => personOf(s, j).full, up = chainUp(s, i).filter((c) => c.what !== 'roi' || e.job !== 'mayor');
+    const own = e.job === 'mayor' ? mayorLine(s, i, nm) : isRoyal(s, i) ? royalLine(s, i, nm) : barracksLine(s, i, nm);
+    return { text: own + (gradeOf(s, i) >= 0 && up.length ? ` Au-dessus : ${up.map((c) => `${c.what} ${nm(c.idx)}`).join(', ')}.` : '') };
   }
   if (k === 'r_king') { // ce qui est arrivé jusqu'à lui : le roi, ce qui fâche ici, la dernière grosse nouvelle
     const L = realmNews(s, n.gridX, n.gridY), say = [L.find((x) => x.kind === 'k'), L.find((x) => x.kind === 'm'), L.find((x) => x.kind === 'c' && x.lvl === 2) || L.find((x) => x.kind === 't')].filter(Boolean);
@@ -76,7 +88,7 @@ export function realmChoose(s, i, k) {
     const ec = R.ec[0] | 0, worst = SETTLEMENTS.filter((T) => T.r > 0).map((T) => [T, unrestOf(s, T.id)]).sort((a, b) => b[1].a - a[1].a)[0];
     if (worst) { const m = realmNews(s, worst[0].x, worst[0].y).find((x) => x.kind === 'm'); if (m) hearRealm(s, m.id, i); }
     return { text: `Mon trésor compte ${Math.floor(R.c)} cuivres, et chaque matin la solde en emporte une part.` + (worst && worst[1].a >= 30 ? ` ${worst[0].name} gronde : ${worst[1].why.slice(0, 2).map((g) => GRIEF_FR[g]).join(', ') || 'je ne sais quoi'}.` : '')
-      + (ec >= 30 ? ' Les Écorcheurs ont des yeux dans ma ville. Trouve-les : mes capitaines paieront.' : '') + ((R.dt | 0) ? ` La couronne te doit ${R.dt} cuivres ; tu les auras.` : '') };
+      + (ec >= 30 ? ' Les Écorcheurs ont des yeux dans ma ville. Trouve-les : mes capitaines paieront.' : '') + ((R.dt | 0) ? ` La couronne te doit ${R.dt} cuivres ; tu les auras.` : '') + ' ' + ruleLine(s, R) }; // son humeur, ses requêtes (crown_rule.js)
   }
   return null;
 }

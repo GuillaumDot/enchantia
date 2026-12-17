@@ -9,7 +9,7 @@ import { getHeraldRumors } from './life.js';
 import { showAnatomyWheel } from './ui_hud.js';
 import { findWorldObject, useWorldObject } from './interact.js';
 import { findWorldAction, useWorld } from './interact_world.js';
-import { findHeftAction, useHeft } from './interact_heft.js'; import { findUseAction, useAct } from './obj_use.js';
+import { findHeftAction, useHeft } from './interact_heft.js'; import { findUseAction, useAct } from './obj_use.js'; import { PRIO, tierOf, aimAt, pickTop } from './act_rank.js';
 import { findEnvAction, useEnv, fireMenu } from './interact_env.js';
 import { findBeastAction, useBeast } from './interact_beast.js'; import { butcherYield } from './practice.js';
 import { findSignpost, useSignpost } from './signpost.js';
@@ -41,12 +41,19 @@ export function stepAwareness(s, st, dt, sprint = false) {
   return stepThreats(s, st, dt, sprint);
 }
 
-// Cible d'interaction la plus pertinente à portée (case du joueur + 8 voisines).
-export function findInteraction(s) {
+// Cible du bouton du contexte : toutes les actions à portée, rangées par act_rank (PRIO : menace, porte, PNJ, fouille, se servir, bêtes,
+// pousser/soulever, monde ; à rang égal, la visée aimAt). look facultatif = { id, x, y, fx, fy, prev } : corps du héros en cases (là où
+// on le voit), son regard, la cible déjà montrée (input_move) ; sans lui, la plus proche de sa case.
+export function findInteraction(s, look) {
   if (s.combat || s.playerIdx < 0) return null;
-  const p = getNpc(s, s.playerIdx, P), ca = findClimbAction(s, p), aloft = ca && /^(land|down|drop)$/.test(ca.sub), ua = aloft ? null : findUseAction(s, p); // en l'air : la grimpe d'abord (climb_use.js) ; contre une paroi : un objet à servir passe avant
-  if (ua && ua.sub === 'up') return ua; if (ca && !ua) return ca;
-  let pick = null, rank = 9, pd = 9;
+  const p = getNpc(s, s.playerIdx, P); aimAt.look = look || null;
+  try { return pickAct(s, p, look && look.prev); } finally { aimAt.look = null; }
+}
+
+function pickAct(s, p, prev) {
+  const ca = findClimbAction(s, p), ua = findUseAction(s, p);
+  if (ua && ua.sub === 'up') return ua; if (ca && tierOf(ca) === PRIO.body) return ca; // assis : se lever ; en l'air : descendre, lâcher prise (climb_use.js)
+  const L = [ca, ua];
   for (let i = 0; i < s.npcCount; i++) {
     if (i === s.playerIdx) continue;
     const n = getNpc(s, i, N), d = Math.max(Math.abs(n.gridX - p.gridX), Math.abs(n.gridY - p.gridY));
@@ -54,27 +61,18 @@ export function findInteraction(s) {
     const f = n.bitFlags;
     const r = f & FL.CARCASS ? 1 : !(f & FL.ALIVE) ? 9 : isThreat(n, s, i) ? 0 : f & FL.CIVIL || (s.ext[i] && s.ext[i].follow && !(f & FL.BEAST)) ? 2 : 9;
     if (r === 9) continue; // mort, bête paisible : pas une cible (une dépouille se fouille : ground.findCorpse)
-    if (r < rank || (r === rank && d < pd)) { rank = r; pd = d; pick = { kind: ['attack', 'butcher', 'talk'][r], idx: i, label: ['Attaquer', 'Dépecer', f & FL.ASLEEP ? 'Réveiller' : 'Parler'][r], dist: d }; }
+    L.push({ kind: ['attack', 'butcher', 'talk'][r], idx: i, label: ['Attaquer', 'Dépecer', f & FL.ASLEEP ? 'Réveiller' : 'Parler'][r], dist: d, aim: aimAt(p, n.gridX, n.gridY) });
   }
-  const sh = pick && pick.kind !== 'butcher' ? findShadow(s, pick.idx) : null; if (sh) return sh; // tout contre quelqu'un qui ne t'a pas vu, caché : assommer, égorger (takedown.js)
-  const wa = findWorldAction(s, p); if (wa && wa.urgent) return wa; // maison en feu : le seau d'abord (interact_world.js)
-  const th = rank > 0 || npcPick.of(s, pick.idx) ? haltNpc.find(s, p) : null; if (th) return th; // un voleur à une serrure, à portée de voix : l'interpeller (pick_halt.js)
-  const hd = rank > 0 ? findHeftAction(s, p, true) : null; if (hd) return hd; // un objet en main : le lâcher (interact_heft.js)
-  const gw = rank > 0 ? findWardAction(s, p) : null; if (gw && gw.sub !== 'up') return gw; // sur le rempart, herse close : le guet d'abord (interact_ward.js)
-  const b = findBeastAction(s, p); // viande pour une bête menaçante : apprivoiser/amadouer passe avant l'attaque
-  if (b && b.sub === 'feed' && (rank !== 0 || pick.idx === b.idx)) return b;
-  const w = rank > 0 ? findWorldObject(s, p) : null; // menace > objet (coffre, porte, butin, feu) le plus proche > PNJ à parler
-  if (w && w.kind === 'rest') { w.menu = fireMenu(s, s.playerIdx, w); if (w.menu.length > 1) w.label += ' …'; }
-  if (ua && (!pick || ua.dist < pd) && !(w && w.dist < ua.dist)) return ua; // s'asseoir, regarder dedans, prendre : avant de bouger l'objet ou de grimper (obj_use.js)
-  if (w && (!pick || w.dist < pd || (pick.kind === 'talk' && w.dist === pd && w.kind === 'pickup'))) return w;
-  const ra = rank > 0 ? findRoomAction(s, p) : null; // porte sur le seuil ; meuble utile, sauf si un habitant éveillé est à portée de voix
-  if (ra && (ra.sub === 'door' || !pick || getNpc(s, pick.idx, N).bitFlags & FL.ASLEEP)) return ra;
-  const gh = rank > 0 ? findGhostAction(s, p) : null; if (gh && (!pick || gh.dist <= pd)) return gh; // un mort apparu, des restes à enterrer, une dalle à desceller (ghost_talk.js)
-  const bd = rank > 0 ? findBoard(s, p) : null; if (bd && (!pick || bd.dist < pd)) return bd; // panneau d'affichage de la place (boards.js)
-  if (pick) return pick;
-  if (ua) return ua; if (ca) return ca;
-  if (gw) return gw; // pied d'une tour : monter au chemin de ronde
-  return b || findCorpse(s, p) || restSpot(s, p) || findSignpost(s, p) || findHeftAction(s, p) || wa || findEnvAction(s, p) || findGhostAction.ruin(s, p); // compagnon / cerf à observer > dépouille à fouiller (ground.js) > couché : dormir là (rest.js) > panneau à lire > objet à pousser ou tirer (interact_heft.js) > attelage, glace, feu, maison (interact_world.js) > ressource (arbre, buisson, eau, roche) > ruine (ghost_talk.js)
+  const b = findBeastAction(s, p); // bête sauvage : Attaquer d'abord, Amadouer ensuite (interact_beast.js) ; menaçante, elle passe au rang de l'attaque
+  if (b) { if (isThreat(getNpc(s, b.idx, N), s, b.idx)) { b.tier = PRIO.attack; for (let k = L.length - 1; k >= 2; k--) if (L[k].idx === b.idx) L.splice(k, 1); } L.push(b); }
+  L.push(findWorldAction(s, p), haltNpc.find(s, p), findHeftAction(s, p), findWardAction(s, p), findRoomAction(s, p), findGhostAction(s, p), findBoard(s, p), findCorpse(s, p),
+    restSpot(s, p), findSignpost(s, p), findEnvAction(s, p), findGhostAction.ruin(s, p), ...findWorldObject.all(s, p)); // maison en feu, voleur, objet empoigné ou à bouger, rempart, porte et meubles, spectre, panneaux, dépouille, sommeil, ressource, ruine, coffre / porte / feu / tombe / tas au sol
+  for (const it of L) if (it && !Number.isFinite(it.aim)) it.aim = Number.isFinite(it.x) ? aimAt(p, it.x, it.y) : it.dist;
+  let top = pickTop(L, prev); if (!top) return null;
+  if (top.kind === 'attack' || top.kind === 'talk') { const sh = findShadow(s, top.idx); if (sh) return sh; } // tout contre quelqu'un qui ne t'a pas vu, caché : assommer, égorger (takedown.js)
+  if (top.kind === 'attack' && npcPick.of(s, top.idx)) top = haltNpc.find(s, p) || top; // le voleur à sa serrure : l'interpeller (pick_halt.js)
+  if (top.kind === 'rest' && !top.menu) { top.menu = fireMenu(s, s.playerIdx, top); if (top.menu.length > 1) top.label += ' …'; } // feu : dormir, se réchauffer, cuisiner, ramasser
+  return top;
 }
 
 const lootText = (o) => useWorldObject.lootText(o);
@@ -107,7 +105,7 @@ export function interact(s, hud, it) {
   if (it.kind === 'heft') return useHeft(s, s.playerIdx, it, it.opt).text; // pousser, tirer, lâcher un objet (interact_heft.js)
   if (it.kind === 'ghost') return useGhost(s, s.playerIdx, it, it.opt).text; // écouter, prier, enterrer, prix du sang, ruines (ghost_talk.js)
   if (it.kind === 'world') return useWorld(s, s.playerIdx, it, it.opt).text; // seau, épave, attelage, traces, maison vide
-  if (it.kind === 'beast' && it.opt === 'attack') return interact(s, hud, { kind: 'attack', idx: it.idx });
+  if (it.kind === 'beast' && (it.opt || (it.menu && it.menu[0].k)) === 'attack') return interact(s, hud, { kind: 'attack', idx: it.idx }); // Attaquer, premier geste face à une bête sauvage
   if (it.kind === 'beast') return useBeast(s, s.playerIdx, it, it.opt).text;
   if (it.kind === 'butcher' && !useEnv.grip(s, s.playerIdx, 'skin')) return 'Il te faut un couteau en main pour dépecer.'; // pris au sac s'il y est (tool_hand.js)
   if (it.kind === 'butcher') { const r = butcherCarcass(s, s.playerIdx, it.idx); if (r.ok) butcherYield(s, s.playerIdx, it.idx, r.loot); return r.ok ? 'Butin : ' + lootText(r.loot) : 'Rien à prélever.'; }

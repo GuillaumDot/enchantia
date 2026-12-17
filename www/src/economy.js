@@ -122,7 +122,7 @@ function produce(s, T, t, c, winter, dy) { // ce que les habitants vivants tiren
 
 function consume(s, T, t, c, winter) { // repas, feu, usure ; retourne ce qui a manqué
   const g = t.g, h = Math.max(1, c.homes.size);
-  let eat = c.pop;
+  let eat = Math.max(0, c.pop - (stepEconomyDay.fed ? stepEconomyDay.fed(s, T.id) : 0)); // ce que les garde-manger des foyers ont déjà servi, sorti du stock à l'achat (market_trip.js)
   for (const k of [G.fish, G.meat, G.bread, G.grain]) { const n = Math.min(eat, g[k]); g[k] -= n; eat -= n; } // le plus périssable d'abord ; le grain, en bouillie, en dernier
   const fire = h * (winter ? (airTemp(s, 3) < -6 ? 2.6 : 1.8) : 0.3), wood = Math.min(fire, g[G.wood]), coal = Math.min(g[G.coal], (fire - wood) / 2), burnt = wood + coal * 2; g[G.wood] -= wood; g[G.coal] = r1(g[G.coal] - coal); // le bois manque : le poêle prend du charbon (deux fois la chaleur)
   g[G.ale] = Math.max(0, g[G.ale] - c.pop / 8);

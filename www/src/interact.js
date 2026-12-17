@@ -5,7 +5,7 @@ import { getNpc, setNpc, hash2D, nextItemUid, dispatchIntent } from './state.js'
 import { getCell } from './grid.js';
 import { placeModule } from './building.js';
 import { resolveDoorAction } from './combat.js';
-import { dropAt, pileAt, findPile, lookOf } from './ground.js';
+import { dropAt, pileAt, findPile, lookOf } from './ground.js'; import { aimAt } from './act_rank.js';
 import { openLoot, takeLoot } from './loot.js';
 import { itemInfo } from './inventory.js';
 
@@ -80,7 +80,13 @@ function lootChest(s, idx, st) {
 
 // Objet du monde le plus proche à portée (case du joueur + 8 voisines). dist = 0/1, pour arbitrer avec les PNJ.
 export function findWorldObject(s, p) {
-  let best = null, bd = 99;
+  let best = null, bd = 1e9;
+  for (const it of findWorldObject.all(s, p)) { const sc = aimAt(p, it.x, it.y) * 10 + PRI[it.kind]; if (sc < bd) { best = it; bd = sc; } } // à visée égale : butin > coffre > porte > feu
+  return best;
+}
+// Toutes les cibles à portée (coffre plein, porte, feu, tombe, tas au sol le mieux visé) : gameplay.findInteraction les range (act_rank.js).
+findWorldObject.all = (s, p) => {
+  const L = [];
   for (let i = 0; i < s.structures.length; i++) {
     const st = s.structures[i];
     if (st.broken || st.taken) continue;
@@ -91,14 +97,12 @@ export function findWorldObject(s, p) {
     else if (st.kind === 'door_wood' && d === 1) it = { kind: 'door', label: st.open ? 'Fermer' : st.locked ? 'Verrouillée' : 'Ouvrir', name: 'Porte' };
     else if (st.kind === 'campfire') it = { kind: 'rest', label: 'Se reposer', name: 'Feu de camp' };
     else if (st.kind === 'grave') it = { kind: 'grave', label: 'Lire', name: 'Tombe' }; // un héros d'avant repose ici (dynasty.js)
-    if (!it) continue;
-    const sc = d * 10 + PRI[it.kind]; // à distance égale : butin > coffre > porte > feu
-    if (sc < bd) { best = Object.assign(it, { sidx: i + 1, x: st.x, y: st.y, dist: d }); bd = sc; }
+    if (it) L.push(Object.assign(it, { sidx: i + 1, x: st.x, y: st.y, dist: d }));
   }
   const g = findPile(s, p); // objets au sol : un objet seul se ramasse, un tas s'ouvre (fenêtre de fouille)
-  if (g && g.dist * 10 < bd) best = Object.assign(g, { label: g.units === 1 ? 'Ramasser' : 'Fouiller', name: pileName(pileAt(s, g.x, g.y)) });
-  return best;
-}
+  if (g) L.push(Object.assign(g, { label: g.units === 1 ? 'Ramasser' : 'Fouiller', name: pileName(pileAt(s, g.x, g.y)) }));
+  return L;
+};
 
 // Exécute l'action sur l'objet ; { ok, text, clip?, loot? }. Le clip du joueur est joué par fx_router (door/chest) ou par l'appelant.
 export function useWorldObject(s, idx, it) {

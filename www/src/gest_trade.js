@@ -11,12 +11,14 @@ export const TRADE_WORK = Object.freeze({ ...MJ_WORK,
   groom: ['curry_horse', 'muck_out', 'pitch_hay', 'carry'], merchant: ['count_coins', 'weigh_goods', 'talk', 'arms_crossed'], innkeeper: ['wipe_mug', 'pour_ale', 'carry', 'sweep'],
   priest: ['pray', 'bless', 'read', 'talk'], herbalist: ['grind_mortar', 'gather', 'hang_herbs', 'stir'], mage: ['trace_rune', 'read', 'meditate', 'think'],
   watch: ['guard', 'hands_behind', 'hand_on_hilt', 'arms_crossed'], scout: ['hands_hips', 'guard', 'read_map', 'hand_on_hilt'], soldier: ['drill', 'guard', 'hand_on_hilt', 'sharpen'],
-  home: ['sweep', 'knead', 'wash', 'stir', 'beat_rug', 'spin_wool'], beggar: ['beg', 'rattle_cup'], child: ['gather', 'carry', 'sweep', 'sow']
+  home: ['sweep', 'knead', 'wash', 'stir', 'beat_rug', 'spin_wool'], beggar: ['beg', 'rattle_cup'], child: ['gather', 'carry', 'sweep', 'sow'],
+  mayor: ['read_scroll', 'talk', 'hands_behind', 'arms_crossed'], court: ['hands_behind', 'read_scroll', 'think', 'arms_crossed'] // le maire au panneau (mayor.js) ; la cour (royals.js : chacun ses gestes, ROLE_WORK)
 });
 // Rôles que tradeOf ne distingue pas (roulier, roi, archer des pillards…) -> boucles de travail
 export const ROLE_WORK = Object.freeze({ carter: ['check_wheel', 'tie_load', 'carry_heavy', 'hands_hips'], king: ['hands_behind', 'read_scroll', 'think', 'arms_crossed'],
+  consort: ['bless', 'talk', 'pray', 'hands_behind'], prince: ['drill', 'guard', 'hand_on_hilt', 'hands_behind'], dowager: ['pray', 'read', 'think', 'talk'],
   raider_bow: ['fletch', 'sharpen', 'crouch', 'arms_crossed'], child: TRADE_WORK.child, beggar: TRADE_WORK.beggar });
-const REFINE = /^(farmer|smith|hunter|merchant|priest|guard|scout|scholar)$/; // rôles que le métier réel précise
+const REFINE = /^(farmer|smith|hunter|merchant|priest|guard|scout|scholar|mayor)$/; // rôles que le métier réel précise
 
 // Boucle de travail de i (role : npcRole ; trade : tradeOf ; slot : tranche de 20 min), ou null si ni le métier ni le rôle n'en ont.
 export function workOf(role, trade, i, slot) {

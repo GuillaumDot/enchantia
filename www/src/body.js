@@ -100,9 +100,9 @@ export function bodyState(n, e) {
 function human(s, i, n, e, mine, expo, hour) {
   const f = n.bitFlags, asleep = !!(f & FL.ASLEEP), ill = illOf(n), p = {}, rt = s.rt && s.rt[i];
   const home = !mine && (asleep || (rt && rt.in)), sh = home ? 1 : shelterOf(s, n.gridX, n.gridY);
-  // soif : l'eau ne coûte rien, l'habitant boit dès qu'il a soif ; le héros et les siens doivent trouver à boire
+  // soif : l'habitant boit à la cruche de sa maison, au puits, à la rivière (stepBody.quench, water_home.js) ; le héros et les siens doivent trouver à boire
   let thirst = n.thirst + BODY.thirst + (n.intox > BODY.drunk ? 3 : 0) + (ill.kind === 2 ? ill.sev * 2 : ill.kind === 1 ? ill.sev : 0);
-  if (!mine && thirst >= 96) thirst = 0;
+  if (!mine) thirst = stepBody.quench ? stepBody.quench(s, i, n, e, thirst) : thirst >= 96 ? 0 : thirst; // sans foyer au puits : il boit à ses réserves
   p.thirst = clamp(thirst);
   if (mine) p.hunger = clamp(n.hunger + BODY.hunger + (ill.kind === 2 ? ill.sev : 0)); // les habitants : needs.js, au même pas
   if (mine && i !== s.playerIdx) mess(s, i, n, e, p, hour);

@@ -54,6 +54,8 @@ export function armsKit(s, i, n, e, role, lvl) {
     if (/^crossbow/.test(k.weapon)) k.inv.bolt = 10;
     if (/bow/.test(k.weapon) && !/cross/.test(k.weapon)) k.inv.arrow = 10;
   } else if (role === 'king') { k.weapon = 'longsword_steel'; k.armor = 'plate_steel'; } // le roi (crown.js)
+  else if (role === 'prince') { k.weapon = K('sword', 'steel'); k.armor = K('mail', 'steel'); } // l'héritier s'exerce avec la Garde (royals.js)
+  else if (role === 'consort' || role === 'dowager' || role === 'mayor') k.weapon = K('dagger', role === 'mayor' ? m : 'steel'); // la dague de qui a rang (royals.js, mayor.js)
   else if (role === 'scout' || role === 'hunter') { // l'arc du pays ; au froid, des peaux ; le couteau à dépecer du chasseur
     const b = pick(C.hunt, h2); k.weapon = K(b, b === 'longbow' || b === 'bow' ? 'wood' : m); k.armor = C.cold && role === 'hunter' ? 'hide_wood' : 'leather_wood';
     if (b === 'crossbow') k.inv.bolt = 8; else if (b !== 'javelin') k.inv.arrow = 8;

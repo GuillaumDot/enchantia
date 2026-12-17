@@ -17,6 +17,7 @@ import { boardAt } from './board_spot.js';
 import { footBumps } from './foot_bumps.js';
 import { bumpReg, bumpReset } from './bumps.js';
 import { fenceMesh } from './gfx_fence.js';
+import { modelFor } from './room_fit.js';
 
 const C = 2;
 const HOUSES = ['house_z1_01', 'house_z1_02', 'house_z1_03'];
@@ -36,19 +37,25 @@ const hv = (x, y, k) => { let h = Math.imul(x | 0, 73856093) ^ Math.imul(y | 0, 
 const BATCH = /castle_wall|wall_wood|watchtower|fence|market_stall|prop_well|tomb|haystack|woodpile|prop_barrel|prop_crate|laundry|signpost|prop_lantern|stump|log_fallen|pillar_broken|palisade|int_bench|prop_cart|ore_|boat_row|ruin_wall|rubble/;
 const HOUSE = /^house_z1|^stilt_hut/, ZERO = new THREE.Matrix4().makeScale(0, 0, 0);
 const NEAR = 58, FAR = 100; // streaming : un bourg est instancié à moins de r + NEAR cases du joueur, libéré au-delà de r + FAR (RAM iPhone)
-const STYLE = { // architecture par région : [modèles de maison, échelle de base] — pilotis des marais, bois des forêts, pierre des marches
-  stilt: [['stilt_hut', 'stilt_hut', 'stilt_hut'], 0.86], wood: [['house_z1_03', 'house_z1_01', 'house_z1_03'], 0.88], stone: [['house_z1_02', 'house_z1_01', 'house_z1_02'], 1]
+const STYLE = { // architecture par région : [modèles de maison, échelle de base] — bois des marais (plus de pilotis : room_fit.js) et des forêts, pierre des marches
+  stilt: [['house_z1_03', 'house_z1_01', 'house_z1_03'], 0.86], wood: [['house_z1_03', 'house_z1_01', 'house_z1_03'], 0.88], stone: [['house_z1_02', 'house_z1_01', 'house_z1_02'], 1]
 };
 let curT = null, cur = null, lotId = 0; // lotId : pièce visitable du bâtiment en cours de pose (interiors.js) -> masqué quand on y entre
-function put(spawn, ctx, key, x, y, rot, sx = 1, sz = sx, pi = -1) { // pi : rang de l'objet déplaçable (movables.js), suivi par gfx_heft
+function put(spawn, ctx, key, x, y, rot, sx = 1, sz = sx, pi = -1, sy = 1) { // pi : rang de l'objet déplaçable (movables.js), suivi par gfx_heft
   const fb = curT && footBumps(ctx.bumps || (ctx.bumps = ctx.hmap.bumps = bumpReg()), key, x * C, y * C, rot, sx, sz, pi >= 0 ? curT.id * 1024 + pi : -1, curT.id) && pi >= 0 ? [key, rot, sx, sz, curT.id] : null; // ses pleins, boîtes dures que les corps contournent (foot_bumps.js) ; fb : elles le suivent quand on le déplace (gfx_heft)
-  if (curT && (BATCH.test(key) || (lotId && HOUSE.test(key)))) { (cur.batch[key] || (cur.batch[key] = [])).push({ x, y, rot, sx, sz, lot: lotId, pi, h: heightAt(ctx.grid, x, y), fb }); return null; } // maisons : 2 draw calls par modèle et par bourg, plus 2 par maison
+  if (curT && (BATCH.test(key) || (lotId && HOUSE.test(key)))) { (cur.batch[key] || (cur.batch[key] = [])).push({ x, y, rot, sx, sy, sz, lot: lotId, pi, h: heightAt(ctx.grid, x, y), fb }); return null; } // maisons : 2 draw calls par modèle et par bourg, plus 2 par maison
   const a = spawn(ctx, key, x * C, y * C, rot); if (!a) return null;
-  a.position.y = heightAt(ctx.grid, x, y); if (sx !== 1 || sz !== 1) a.scale.set(sx, 1, sz); // chaque pièce à l'altitude de son replat (relief.js)
+  a.position.y = heightAt(ctx.grid, x, y); if (sx !== 1 || sz !== 1 || sy !== 1) a.scale.set(sx, sy, sz); // chaque pièce à l'altitude de son replat (relief.js)
   if (cur) cur.solo.push({ key, a, x, y, rot, sx, sz }); // fondations posées au chargement du modèle (found.js)
   a.userData.town = 1; if (pi >= 0 && cur) cur.mv.set(pi, { a, parts: null, p: { x, y }, fb }); if (SMALL.test(key)) a.userData.vr = 22; else if (lotId) a.userData.lot = lotId; // petits décors : visibles de plus près (draw calls)
   if (cur) { cur.pieces.push(a); const an = FIRE_ANCHORS[key]; if (an && ctx.fireFx) ctx.fireFx.sp.push({ a, an }); } // torches, braseros, feux : flammes (gfx_fire)
   return a;
+}
+
+function room(spawn, ctx, x, y, k0, rot, sx, style) { // bâtiment visitable : le modèle a la taille, l'orientation et la façade de sa pièce (room_fit.js)
+  const r = roomAt(Math.round(x), Math.round(y));
+  if (!r || !r.in || r.x !== Math.round(x) || r.y !== Math.round(y)) return put(spawn, ctx, k0 === 'stilt_hut' ? 'house_z1_03' : k0, x, y, rot, sx); // pas de pilotis : ce qu'on voit dehors se visite
+  const m = modelFor(r, style); return put(spawn, ctx, m.k, m.x, m.y, m.rot, m.sx, m.sz, -1, m.sy);
 }
 
 function big(spawn, ctx, p, i) { // pièce d'un point remarquable (settle_marks.js) : seule, à l'échelle entière, vue de plus loin qu'un décor
@@ -76,14 +83,14 @@ function buildTown(ctx, t) {
       lotId = (roomAt(l.x, l.y) || cur).id | 0;
       if (fn && LOC[fn]) {
         const [b, acc] = LOC[fn];
-        put(spawn, ctx, b, l.x, l.y, l.rot + j); lotId = 0;
+        room(spawn, ctx, l.x, l.y, b, l.rot + j, 1, t.style); lotId = 0;
         put(spawn, ctx, acc, l.x + fx * 1.9 + fy * 0.9, l.y + fy * 1.9 - fx * 0.9, l.rot + 0.4, 1, 1, t.props.length + t.lots.indexOf(l));
         if (fn === 'cemetery') for (let i = 0; i < 6; i++) put(spawn, ctx, 'tombstone_01', l.x - fx * (2.4 + (i >> 1) * 1.1) + fy * ((i & 1) * 1.6 - 0.8), l.y - fy * (2.4 + (i >> 1) * 1.1) - fx * ((i & 1) * 1.6 - 0.8), l.rot + (hv(i, l.x, 3) - 0.5) * 0.5);
-      } else if (l.kind === 'shack') put(spawn, ctx, 'stilt_hut', l.x, l.y, l.rot + j * 2, 0.8 + hv(l.x, l.y, 4) * 0.1); // faubourg
-      else if (base) put(spawn, ctx, HS[(hv(l.x, l.y, 2) * 3) | 0], l.x, l.y, l.rot + j, base + (l.tier | 0) * 0.07 + hv(l.x, l.y, 4) * 0.08);
+      } else if (l.kind === 'shack') room(spawn, ctx, l.x, l.y, 'house_z1_03', l.rot + j * 2, 0.8 + hv(l.x, l.y, 4) * 0.1, 'wood'); // faubourg
+      else if (base) room(spawn, ctx, l.x, l.y, HS[(hv(l.x, l.y, 2) * 3) | 0], l.rot + j, base + (l.tier | 0) * 0.07 + hv(l.x, l.y, 4) * 0.08, t.style);
       else {
         const [v, sc] = TIER[l.tier | 0], k = l.tier === 2 ? 'house_z1_02' : HOUSES[(hv(l.x, l.y, 2) * 3 + v) % 3 | 0];
-        put(spawn, ctx, k, l.x, l.y, l.rot + j, sc + hv(l.x, l.y, 4) * 0.08);
+        room(spawn, ctx, l.x, l.y, k, l.rot + j, sc + hv(l.x, l.y, 4) * 0.08, l.tier === 2 ? 'stone' : '');
       }
     }
     lotId = 0;
@@ -95,11 +102,11 @@ function buildTown(ctx, t) {
     }
     for (const f of t.farms) {
       lotId = f.house ? (roomAt(f.house.x, f.house.y) || cur).id | 0 : 0;
-      if (f.house) put(spawn, ctx, HS[(hv(f.house.x, f.house.y, 5) * 3) | 0], f.house.x, f.house.y, f.house.rot, base || 1);
+      if (f.house) room(spawn, ctx, f.house.x, f.house.y, HS[(hv(f.house.x, f.house.y, 5) * 3) | 0], f.house.rot, base || 1, t.style);
       lotId = 0; put(spawn, ctx, 'haystack', f.hay[0], f.hay[1], f.a);
     }
     for (const w of t.works || []) put(spawn, ctx, w.k, w.x, w.y, w.rot, w.sx, w.sx); // bâtiments de travail des motifs (settle_kits.js)
-  } else for (const l of t.lots) { lotId = (roomAt(l.x, l.y) || cur).id | 0; put(spawn, ctx, l.key, l.x, l.y, l.rot, l.sx, l.sx); } // lieu de regroupement (settle_sites.js)
+  } else for (const l of t.lots) { lotId = (roomAt(l.x, l.y) || cur).id | 0; if (lotId && /^(house|tavern|stilt)/.test(l.key)) room(spawn, ctx, l.x, l.y, l.key, l.rot, l.sx, 'wood'); else put(spawn, ctx, l.key, l.x, l.y, l.rot, l.sx, l.sx); } // lieu de regroupement (settle_sites.js)
   lotId = 0;
   t.props.forEach((p, i) => (t.kind === 'mark' && p.sx > 1.3 ? big(spawn, ctx, p, i) : put(spawn, ctx, p.k, p.x, p.y, p.rot, p.sx || 1, p.sx && !BATCH.test(p.k) ? p.sx : 1, i)));
   const fz = fenceMesh(ctx, t); for (const w of fz.stones) put(spawn, ctx, 'ruin_wall_01', w.x, w.y, w.rot, w.sx, 1); // clôtures et murets tracés (fence_line.js, gfx_fence.js)
@@ -132,7 +139,7 @@ function batch(ctx, rec, key, root) {
     if (!o.isMesh) return;
     const im = new THREE.InstancedMesh(o.geometry, o.material, list.length); im.castShadow = im.receiveShadow = true;
     list.forEach((p, i) => {
-      im.setMatrixAt(i, footOf.mat(_m, p, p.sx, key.startsWith('pillar') ? p.sx : 1, p.sz, o.matrixWorld)); // cisaillé : le rempart suit la pente
+      im.setMatrixAt(i, footOf.mat(_m, p, p.sx, key.startsWith('pillar') ? p.sx : p.sy || 1, p.sz, o.matrixWorld)); // cisaillé : le rempart suit la pente
       if (p.pi >= 0) { let e = rec.mv.get(p.pi); if (!e) rec.mv.set(p.pi, e = { a: null, parts: [], p, key }); e.parts.push({ im, i, w: o.matrixWorld }); }
       if (p.lot) { const L = ctx.lotInst || (ctx.lotInst = new Map()); let e = L.get(p.lot); if (!e) { L.set(p.lot, e = { x: p.x * C, z: p.y * C, parts: [], cut: false }); rec.lots.push(p.lot); } e.parts.push({ im, i, m: _m.clone() }); } // instance masquable (maison ouverte en coupe)
     });
