@@ -17,13 +17,23 @@ import * as THREE from '../vendor/three.module.min.js';
 // pointe levée de `site` rad et tournée de `cap` rad vers la gauche du corps : la hampe bascule par l'avant par-dessus l'épaule, la
 // grande arme du dos se couche sur l'épaule, fer en arrière. Au poing replié derrière l'épaule, elles partaient pointe en arrière ou
 // fer pendant, à travers le buste (mesuré sur planche) ; d'ici elles vont à la ligne des deux mains sans quitter le poing.
+// Épée à la ceinture (hanche gauche, +X) : la chape du fourreau pendue au ceinturon (BELT y), la garde juste au-dessus, la poignée en avant,
+// le fourreau couché vers l'arrière (back rad), plat contre la hanche et la garde dans l'axe du corps ; sur un habit épais (pad.h) il
+// s'écarte (hx) et son bas sort de l'étoffe qui s'évase (out + ho·h rad). Rend [x, y, z, rx, ry, rz] de la prise (repère des hanches).
+const BELT = { x: 0.205, y: 0.085, z: 0.03, back: 0.75, out: 0.05, hx: 0.9, ho: 0.6, guard: 0.13 };
+const qI = new THREE.Quaternion().setFromEuler(new THREE.Euler(Math.PI, Math.PI / 2, 0)), qH = new THREE.Quaternion(), eH = new THREE.Euler(), vH = new THREE.Vector3();
+function beltSlot(h, o) {
+  qH.setFromEuler(eH.set(BELT.back, 0, BELT.out + BELT.ho * h)).multiply(qI); eH.setFromQuaternion(qH); vH.set(0, BELT.guard, 0).applyQuaternion(qH);
+  o[0] = BELT.x + BELT.hx * h - vH.x; o[1] = BELT.y - vH.y; o[2] = BELT.z - vH.z; o[3] = eH.x; o[4] = eH.y; o[5] = eH.z; return o;
+}
+const HIP0 = beltSlot(0, []);
 export const STOW = Object.freeze({
-  hip: ['hips', 0.19, 0.13, 0.13, -2.64, 0, -0.12, 'R', 0, 0], small: ['hips', -0.1, 0.12, 0.15, -2.89, 0, 0, 'R', 0, 0],
+  hip: ['hips', ...HIP0, 'R', 0, 0], small: ['hips', -0.1, 0.12, 0.15, -2.89, 0, 0, 'R', 0, 0],
   belt: ['hips', -0.21, -0.5, 0.03, 0.1, 0, 0.08, 'R', 0, 0.34], back: ['chest', -0.24, 0.36, -0.04, 0, 0, -2.56, 'R', 0, 0, 0.47, 2.8],
   shoulder: ['chest', -0.1, -0.55, -0.02, 0, 0, -0.18, 'R', 0, 0.9, 0.5, 0.25], shield: ['chest', 0, 0, -0.03, 0, Math.PI, 0, 'L', -0.3, 0],
   buckler: ['hips', 0.22, -0.08, -0.12, 0, Math.PI / 2, 0, 'L', 0, 0]
 });
-export const REACH = Object.freeze({ in: 0.3, out: 0.22, ease: 0.18, catch: 0.3, back: -0.15, bag: [0, 0, 0.2, 0.34, 0.4], over: 0.06, lane: 0.215, robe: [0.07, -3.28] }); // s de clip ; dos, sacs, arme par-dessus le bouclier, couloir du bras, fourreau droit sur une robe (gfx_carry)
+export const REACH = Object.freeze({ in: 0.3, out: 0.22, ease: 0.18, catch: 0.3, back: -0.15, bag: [0, 0, 0.2, 0.34, 0.4], over: 0.06, lane: 0.215, roll: 0.14 }); // s de clip ; dos, sacs, arme par-dessus le bouclier, couloir du bras, couverture roulée sans sac (gfx_carry)
 const vA = new THREE.Vector3(), vB = new THREE.Vector3(), vC = new THREE.Vector3(), qA = new THREE.Quaternion(), qB = new THREE.Quaternion(), eA = new THREE.Euler();
 const sm = (x) => x * x * (3 - 2 * x), EV = (x) => x[1] === 'draw' || x[1] === 'sheathe';
 let KIT = null; // { ik, placeWorld, wrap } de gfx_grip.js
@@ -36,19 +46,22 @@ export function slotOf(c, hand) {
   if (hand === 'R') return c.wk && c.w !== 'crossbow' && c.w !== 'bow' ? STOW[c.at] || null : null;
   return c.sh && !(c.two || c.w === 'bow' || c.w === 'crossbow') && !c.lit ? STOW[c.shAt === 'belt' ? 'buckler' : 'shield'] : null;
 }
+slotOf.hip = beltSlot; // la même place pour gfx_carry.layout (l'épée rangée) et pour la main qui va la chercher
+const HS = [];
 // Poids de la saisie à l'instant x (s de clip, 0 = l'objet change de place) : monte avant, retombe après.
 export const reachW = (x) => { const k = x < 0 ? 1 + x / REACH.in : 1 - x / REACH.out; return k <= 0 ? 0 : sm(Math.min(1, k)); };
 
 // Place monde de l'objet rangé (rs.P, rs.Q) et du point que la main saisit (rs.H). pad : ce que l'habit ajoute (gfx_carry.carryPad, gardé
 // dans carryS par mount) — même règle que gfx_carry.layout (un test compare les deux sur chaque habit) : le dos recule de pad.b ; aux
-// hanches l'objet s'écarte de pad.h sans entrer dans le couloir du bras, et le fourreau de la hanche se redresse sur une robe.
+// hanches l'objet s'écarte de pad.h sans entrer dans le couloir du bras ; l'épée de la ceinture suit beltSlot.
 function aim(rs, c, L, pad) {
   const s = rs.slot, A = L.reachA || (L.reachA = { chest: L.root.getObjectByName('Chest'), hips: L.root.getObjectByName('Hips') }), b = A[s[0]]; if (!b) return false;
-  let x = s[1], z = s[3], rx = s[4]; const h = (pad && pad.h) || 0;
-  if (s[0] === 'chest') z += REACH.back - ((pad && pad.b) || 0) - (REACH.bag[c.bag] || 0) - (s[7] === 'R' && c.sh && c.shAt !== 'belt' ? REACH.over : 0);
-  else if (h) { const r = Math.hypot(x, z) || 1; x += (x / r) * h; z += (z / r) * h; const e = Math.abs(x) - REACH.lane; if (e > 0) { x = Math.sign(x) * REACH.lane; z += (z < 0 ? -1.5 : 1.5) * e; } if (s === STOW.hip && h >= REACH.robe[0]) rx = REACH.robe[1]; }
-  qA.setFromEuler(eA.set(rx, s[5], s[6])); b.updateWorldMatrix(true, false);
-  rs.P.set(x, s[2], z); rs.H.set(s[8], s[9], 0).applyQuaternion(qA).add(rs.P); b.localToWorld(rs.P); b.localToWorld(rs.H);
+  let x = s[1], y = s[2], z = s[3], rx = s[4], ry = s[5], rz = s[6]; const h = (pad && pad.h) || 0;
+  if (s === STOW.hip) { beltSlot(h, HS); x = HS[0]; y = HS[1]; z = HS[2]; rx = HS[3]; ry = HS[4]; rz = HS[5]; }
+  else if (s[0] === 'chest') z += REACH.back - ((pad && pad.b) || 0) - (REACH.bag[c.bag] || 0) - (c.roll && c.bag < 2 ? REACH.roll : 0) - (s[7] === 'R' && c.sh && c.shAt !== 'belt' ? REACH.over : 0);
+  else if (h) { const r = Math.hypot(x, z) || 1; x += (x / r) * h; z += (z / r) * h; const e = Math.abs(x) - REACH.lane; if (e > 0) { x = Math.sign(x) * REACH.lane; z += (z < 0 ? -1.5 : 1.5) * e; } }
+  qA.setFromEuler(eA.set(rx, ry, rz, 'XYZ')); b.updateWorldMatrix(true, false);
+  rs.P.set(x, y, z); rs.H.set(s[8], s[9], 0).applyQuaternion(qA).add(rs.P); b.localToWorld(rs.P); b.localToWorld(rs.H);
   b.getWorldQuaternion(rs.Q).multiply(qA); if (s[10] !== undefined) L.root.getWorldQuaternion(rs.A).multiply(qA.setFromEuler(eA.set(Math.PI / 2 - s[10], s[11], 0, 'YXZ'))); return true;
 }
 
