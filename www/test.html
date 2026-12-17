@@ -771,10 +771,11 @@ Object.assign(EXPORTS, {
   arm_clear: 'CLEAR' });
 // <<< capsules des habits
 // >>> ondes sonores : listes ajoutées à part, pour ne pas heurter les lignes partagées (tools/addmod.mjs)
-CORE.push('heard'); ALL.push('heard', 'vfx_heard');
+CORE.push('heard'); ALL.push('heard', 'vfx_heard', 'audio_ear');
 Object.assign(EXPORTS, {
-  heard: 'HEARD heardKind heardRange heardStrength',
-  vfx_heard: 'createHeardVfx onSoundHeard stepHeardVfx' });
+  heard: 'HEARD heardKind heardRange heardStrength heardOut heardMix heardShown',
+  vfx_heard: 'createHeardVfx onSoundHeard stepHeardVfx',
+  audio_ear: 'createEar stepEar' });
 // <<< ondes sonores
 const assert = (c, m) => { if (!c) throw new Error(m || 'assertion'); };
 async function test(name, fn) { try { await fn(); results.push([true, name]); } catch (e) { results.push([false, name, e && (e.stack || e.message) || String(e)]); } }
@@ -8367,18 +8368,30 @@ await test('Sommations sur les routes : le roulier s\'arrête et donne sa charge
 });
 // <<< tests sommations
 // >>> tests ondes sonores
-await test('Ondes sonores : ce que le héros entend se voit (famille, portée de son oreille, onde, arc, murs, réglage)', async () => {
-  const H = M.heard, THREE = await import('./vendor/three.module.min.js'), V = await import(SRC + 'vfx_heard.js'), AS = await import(SRC + 'audio_space.js');
+await test('Ondes sonores : le son est ce qu\'entend le héros (bulle d\'écoute, sommeil, ivresse), ondes à l\'affût (famille, portée, arc, murs, réglage)', async () => {
+  const H = M.heard, THREE = await import('./vendor/three.module.min.js'), V = await import(SRC + 'vfx_heard.js'), AS = await import(SRC + 'audio_space.js'), AE = await import(SRC + 'audio_ear.js'), TH = M.threat || await import(SRC + 'threat.js');
   // familles : pas et gestes, danger, voix ; ambiances et interface jamais
   const K = { step_grass: 0, syn_chop: 0, beast_horse: 0, door_creak: 0, hit: 1, clash: 1, arrow_impact: 1, beast_wolf: 1, 'npc_m_pain@1.4': 1, vo_alarm_f: 1, vo_chat_m: 2, syn_babble: 2, amb_owl: -1, amb_wolf_howl: -1, nat_blackbird: -1, ui_tap: -1, quest_done: -1, '': -1 };
   for (const k in K) assert(H.heardKind(k) === K[k], 'famille de ' + k + ' : ' + H.heardKind(k));
   // portée : l'oreille du héros, même règle que pour tous (perceive.sensesOf) ; la pluie couvre, le sommeil ferme
   const s = createWorldState(4242); s.minute = 720; s.weather = 0; s.playerIdx = spawn(s, { gridX: 10, gridY: 10, bitFlags: FL.PLAYER, level: 2 });
   s.ext[s.playerIdx] = { perks: [], traits: [], inv: {}, gear: { weapon: 'fists', armor: null }, spells: {}, points: 0 };
-  const r0 = H.heardRange(s); assert(r0 > 20 && r0 <= H.HEARD.far * H.HEARD.ears[1], 'portée ordinaire ' + r0);
+  const r0 = H.heardRange(s); assert(r0 > 10 && r0 <= H.HEARD.far * H.HEARD.ears[1], 'portée ordinaire ' + r0);
   s.weather = 3; const rs = H.heardRange(s); s.weather = 0; assert(rs < r0, 'l\'orage couvre ' + rs + ' < ' + r0);
   setNpc(s, s.playerIdx, { bitFlags: FL.PLAYER | FL.ASLEEP }); const rz = H.heardRange(s); setNpc(s, s.playerIdx, { bitFlags: FL.PLAYER }); assert(rz < r0, 'endormi, il entend moins ' + rz);
   assert(H.heardRange({}) === 0, 'sans héros : rien');
+  // bulle d'écoute : dedans tel quel, dehors très atténué ; même sourd, ce qui sonne tout près passe
+  assert(H.heardOut(10, 20) === 0 && H.heardOut(30, 20) === 1 && H.heardOut(20, 20) > 0 && H.heardOut(20, 20) < 1 && H.heardOut(5, 0) === 0 && H.heardOut(9, 0) === 1, 'bulle : dedans, bord, dehors');
+  // timbre : éveillé tel quel, endormi sourd, ivre émoussé
+  assert(H.heardMix(s)[0] === 20000 && H.heardMix(s)[1] === 1, 'éveillé : tel quel');
+  setNpc(s, s.playerIdx, { bitFlags: FL.PLAYER | FL.ASLEEP }); const mz = H.heardMix(s).slice(); setNpc(s, s.playerIdx, { bitFlags: FL.PLAYER, intox: 150 }); const mi = H.heardMix(s).slice(); setNpc(s, s.playerIdx, { intox: 0 });
+  assert(mz[0] < mi[0] && mi[0] < 20000 && mz[1] < mi[1] && mi[1] < 1, 'endormi plus sourd qu\'ivre ' + mz + ' / ' + mi);
+  // à l'affût seulement : accroupi, couché, à pas de loup, traqué ; debout, rien
+  assert(!H.heardShown(s) && !H.heardShown({}), 'debout : pas d\'onde');
+  setNpc(s, s.playerIdx, { posture: 1 }); const c1 = H.heardShown(s); setNpc(s, s.playerIdx, { posture: 2 }); const c2 = H.heardShown(s); setNpc(s, s.playerIdx, { posture: 0 });
+  M.perceive.sneak(s, s.playerIdx, 50); const c3 = H.heardShown(s); s.ext[s.playerIdx].sneak = 0;
+  s.th = { 7: { st: TH.ST.CHASE, m: '' } }; const c4 = H.heardShown(s); s.th = { 7: { st: TH.ST.DOUBT } }; const c5 = H.heardShown(s); delete s.th;
+  assert(c1 && c2 && c3 && c4 && !c5 && H.HEARD.chase === TH.ST.CHASE, 'accroupi, couché, pas de loup, traqué : ondes ; un doute : non');
   // force : rien collé au héros ni hors de portée, plus fort de près, plus faible derrière un mur
   assert(!H.heardStrength(1, 0.3, 40) && !H.heardStrength(1, 50, 40) && !H.heardStrength(0.02, 5, 40), 'collé, trop loin, trop faible : rien');
   assert(H.heardStrength(1, 4, 40) > H.heardStrength(1, 20, 40) && H.heardStrength(1, 10, 40) > H.heardStrength(0.55, 10, 40), 'distance et murs');
@@ -8391,20 +8404,30 @@ await test('Ondes sonores : ce que le héros entend se voit (famille, portée de
     assert(V.onSoundHeard(e, 0, 6, 0, 0, 0.6, 0.6, 1) === 2 && e.sets[1].live === 1 && e.sets[1].mesh.visible, 'derrière un mur : onde vue au travers, et arc');
     const m = new THREE.Matrix4(), tip = new THREE.Vector3(); e.mesh.getMatrixAt(1, m); tip.set(0, 0, 0.5).applyMatrix4(m);
     assert(tip.z > 0.9 && Math.abs(tip.x) < 0.05 && e.pA.getY(1) === 1, 'l\'arc pointe vers la source ' + tip.x.toFixed(2) + ',' + tip.z.toFixed(2));
-    assert(V.onSoundHeard(e, -25, 0, 0, 0, 1, 0, 2) === 2 && e.cA.getX(3) > 0.9, 'voix lointaine : arc, or pâle');
+    assert(V.onSoundHeard(e, -18, 0, 0, 0, 1, 0, 2) === 2 && e.cA.getX(3) > 0.9, 'voix lointaine : arc, or pâle');
     assert(V.onSoundHeard(e, 300, 0, 0, 0, 1, 0, 1) === 0 && V.onSoundHeard(e, 0, -8, 0, 0, 1, 0, -1) === 0, 'hors de portée, ambiance : rien');
     let n = 0; for (let i = 0; i < 30; i++) n += V.onSoundHeard(e, 3 + i, 9 + (i & 1) * 5, 0, 0, 0.9, 0, 0) > 0 ? 1 : 0; assert(n > 0 && n <= H.HEARD.rate, 'pas plus de ' + H.HEARD.rate + ' ondes d\'un coup ' + n);
     assert(V.onSoundHeard(e, -9, -9, 0, 0, 0.9, 0, 1) >= 1, 'le danger passe toujours');
     const s2 = { playerIdx: -1, settings: {} }; V.stepHeardVfx(e, 0.5, s2); assert(e.live > 0 && e.pA.getX(0) > 0.3, 'les ondes s\'étendent');
     V.stepHeardVfx(e, 1, s2); assert(e.live === 0 && !e.mesh.visible && !e.sets[1].mesh.visible, 'puis s\'éteignent ; meshes masqués');
     s2.settings.waves = false; V.stepHeardVfx(e, 0.1, s2); assert(V.onSoundHeard(e, 0, 7, 0, 0, 1, 0, 1) === 0, 'réglage Ondes sonores coupé : rien');
+    e.t = 0; V.stepHeardVfx(e, 0.3, s); assert(e.range > 10 && V.onSoundHeard(e, 7, 7, 0, 0, 1, 0, 1) === 0, 'debout : pas d\'onde');
+    setNpc(s, s.playerIdx, { posture: 1 }); V.stepHeardVfx(e, 0.3, s); assert(V.onSoundHeard(e, -7, 7, 0, 0, 1, 0, 1) >= 1, 'accroupi : l\'onde se montre'); setNpc(s, s.playerIdx, { posture: 0 });
     // audio_space : un son joué appelle l'onde avec son volume effectif et sa famille ; l'ambiance (famille -1) non
     const got = []; AS.spatialIn.heard = (...a) => got.push(a);
     const node = () => ({ gain: { value: 1 }, frequency: { value: 0 }, positionX: { value: 0 }, positionY: { value: 0 }, positionZ: { value: 0 }, connect() {} });
     const A = { ctx: { createGain: node, createBiquadFilter: node, createPanner: node }, lx: 0, lz: 0 };
     AS.spatialIn(A, node(), 8, 1, 0); AS.spatialIn(A, node(), 8, 1, 0, 1, false, 1, 0.7);
     assert(got.length === 1 && got[0][0] === 8 && got[0][6] === 1 && Math.abs(got[0][4] - 0.7) < 1e-6, 'spatialIn -> onde ' + JSON.stringify(got));
-  } finally { AS.spatialIn.heard = prev; }
+    // bulle d'écoute : dans la bulle tel quel, dehors très atténué et sourd, toujours en surround (panoramique 3D)
+    AS.SP.range = 20; AS.SP.lx = AS.SP.lz = 0; const cin = AS.spatialIn(A, node(), 8, 1, 0, 1, true), cout = AS.spatialIn(A, node(), 0, 1, 40, 1, true);
+    assert(cin.in.gain.value === 1 && Math.abs(cout.in.gain.value - H.HEARD.out[0]) < 1e-6 && cout.lp.frequency.value <= H.HEARD.out[1] && cin.lp.frequency.value > 5000 && cout.p.positionZ.value === 40, 'bulle : dedans ' + cin.in.gain.value + ', dehors ' + cout.in.gain.value + ' ' + cout.lp.frequency.value + ' Hz');
+    // l'oreille du héros : la bulle suit son oreille, endormi le monde s'étouffe
+    const tn = () => ({ value: 0, setTargetAtTime(v) { this.value = v; }, connect() {} }), au = () => ({ gain: tn(), frequency: tn(), Q: tn(), connect() {} });
+    const B = { ctx: { createGain: au, createBiquadFilter: au, currentTime: 0 } }; AE.createEar(B, au());
+    assert(B.ear.lp.frequency.value === 20000 && !AE.stepEar(B, s) && AS.SP.range === H.heardRange(s), 'éveillé : rien ne change, la bulle suit l\'oreille');
+    setNpc(s, s.playerIdx, { bitFlags: FL.PLAYER | FL.ASLEEP }); assert(AE.stepEar(B, s) && B.ear.lp.frequency.value === H.HEARD.mix.sleep[0] && AS.SP.range < r0, 'endormi : sourd, bulle resserrée'); setNpc(s, s.playerIdx, { bitFlags: FL.PLAYER });
+  } finally { AS.spatialIn.heard = prev; AS.SP.range = -1; }
   const fs = (await src('vfx_heard')).split('const FS = `')[1].split('`;')[0];
   assert(!/\/\//.test(fs) && !/smoothstep\(\.\d+, 0\./.test(fs), 'shader sans commentaire ni smoothstep à bornes inversées');
 });

@@ -2,11 +2,12 @@
 // en pointillés quand le son traverse un mur, et un arc aux pieds du héros, tourné vers la source, quand elle est cachée (derrière un mur,
 // hors de l'écran). Teinte selon la famille (heard.js) : ivoire pour les pas et les gestes, rouge sombre pour le danger, or pâle pour les
 // voix. Branché sur audio_space.spatialIn (spatialIn.heard) : distance, murs et vent sont ceux du son réellement joué. Zéro allocation par
-// image : 24 ondes en deux InstancedMesh (le second voit à travers les murs), masqués quand rien ne sonne. Réglage « Ondes sonores » (s.settings.waves, activé par défaut).
+// image : 24 ondes en deux InstancedMesh (le second voit à travers les murs), masqués quand rien ne sonne. Seulement à l'affût (heardShown :
+// accroupi, couché, à pas de loup, traqué) ; debout, rien ne se montre, le son seul dit le monde. Réglage « Ondes sonores » (s.settings.waves).
 import * as THREE from '../vendor/three.module.min.js';
 import { groundMatrix } from './gfx_terrain.js';
 import { spatialIn } from './audio_space.js';
-import { HEARD, heardRange, heardStrength } from './heard.js';
+import { HEARD, heardRange, heardStrength, heardShown } from './heard.js';
 import { getNpc } from './state.js';
 
 const POOL = 24, WALL = 8, NA = POOL - WALL, KEYS = 32, ARC = 4, N = {}; // ARC : diamètre de l'arc (m), au-delà de l'anneau du héros
@@ -50,7 +51,7 @@ const setOf = (e, i) => e.sets[i < NA ? 0 : 1], li = (i) => (i < NA ? i : i - NA
 
 export function createHeardVfx(ctx) {
   const A = mkSet(ctx, NA, false), B = mkSet(ctx, WALL, true);
-  const e = ctx.heardVfx = { ctx, sets: [A, B], mesh: A.mesh, pA: A.pA, cA: A.cA, on: true, cur: 0, curW: 0, live: 0, now: 0, t: 0, range: HEARD.far, budget: HEARD.rate, hero: false, hx: 0, hy: 0, hz: 0,
+  const e = ctx.heardVfx = { ctx, sets: [A, B], mesh: A.mesh, pA: A.pA, cA: A.cA, on: true, set: true, ts: 0, cur: 0, curW: 0, live: 0, now: 0, t: 0, range: HEARD.far, budget: HEARD.rate, hero: false, hx: 0, hy: 0, hz: 0,
     age: new Float32Array(POOL).fill(-1), dur: new Float32Array(POOL), mode: new Uint8Array(POOL), kind: new Uint8Array(POOL), occ: new Float32Array(POOL), str: new Float32Array(POOL),
     sx: new Float32Array(POOL), sz: new Float32Array(POOL), size: new Float32Array(POOL), key: new Int32Array(KEYS).fill(-1), at: new Float64Array(KEYS), kc: 0 };
   spatialIn.heard = (x, z, lx, lz, vol, occ, kind) => onSoundHeard(e, x, z, lx, lz, vol, occ, kind);
@@ -104,13 +105,16 @@ export function onSoundHeard(e, x, z, lx, lz, vol, occ = 0, kind = 0) {
   return 2;
 }
 
-// Chaque image : âge des ondes, arcs qui suivent le héros, portée de son oreille (1 fois par seconde), réglage « Ondes sonores ».
+// Chaque image : âge des ondes, arcs qui suivent le héros, portée de son oreille (1 fois par seconde), affût (4 fois), réglage « Ondes sonores »
+// (coupé : tout s'efface ; le héros se relève : plus d'onde nouvelle, les dernières finissent de s'étendre).
 export function stepHeardVfx(e, dt, s) {
   if (!e) return;
   e.now += dt; e.budget = Math.min(HEARD.rate, e.budget + dt * HEARD.rate);
   if (s) {
-    e.on = !s.settings || s.settings.waves !== false;
+    e.set = !s.settings || s.settings.waves !== false;
     if ((e.t -= dt) <= 0) { e.t = 1; e.range = heardRange(s); }
+    if ((e.ts -= dt) <= 0) { e.ts = 0.25; e.shown = heardShown(s); }
+    e.on = e.set && e.shown;
     const m = s.playerIdx >= 0 && e.ctx.entityMeshes ? e.ctx.entityMeshes.get(getNpc(s, s.playerIdx, N).entityId) : null;
     e.hero = !!m; if (m) { e.hx = m.position.x; e.hy = m.position.y; e.hz = m.position.z; }
   }
@@ -118,7 +122,7 @@ export function stepHeardVfx(e, dt, s) {
   for (let i = 0; i < POOL; i++) {
     if (e.age[i] < 0) continue;
     const t = (e.age[i] += dt) / e.dur[i], S = setOf(e, i), j = li(i);
-    if (t >= 1 || !e.on) { e.age[i] = -1; e.live--; S.live--; S.pA.setXYZW(j, 0, 0, 0, 0); _m.makeScale(0, 0, 0); S.mesh.setMatrixAt(j, _m); S.mesh.instanceMatrix.needsUpdate = true; }
+    if (t >= 1 || !e.set) { e.age[i] = -1; e.live--; S.live--; S.pA.setXYZW(j, 0, 0, 0, 0); _m.makeScale(0, 0, 0); S.mesh.setMatrixAt(j, _m); S.mesh.instanceMatrix.needsUpdate = true; }
     else { S.pA.setX(j, t); if (e.mode[i] === 1 && e.hero) { place(e, i); S.mesh.instanceMatrix.needsUpdate = true; } }
     S.pA.needsUpdate = true;
   }
