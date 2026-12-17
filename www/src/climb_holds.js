@@ -39,15 +39,19 @@ export function limbsAt(k, seed, hy) {
 // diagonale) : le membre quitte sa prise et suit un arc (z : écart de la paroi) jusqu'à la suivante, d'autant plus vite qu'il est en retard.
 // Avant de partir, il reste prep secondes sur sa prise (t < 0) : le corps porte son poids sur les trois autres (climb_cog.js). a.go : un
 // départ neuf (climb_grip.js le lit puis l'efface). Retourne le masque des membres qui viennent de saisir leur prise (bit j) : le son.
-export function stepLimbs(L, hy, top, dt, up = true, prep = LIMB.prep) {
-  let grabbed = 0; const v = L.hy === undefined || dt <= 0 ? 0 : (hy - L.hy) / dt; L.hy = hy; L.hv = (L.hv || 0) + (v - (L.hv || 0)) * Math.min(1, dt * 6);
-  const lead = Math.max(0, up ? L.hv : -L.hv) * prep * 1.5; // le temps de préparation se prend d'avance : le membre part plus tôt, pas plus loin
+function fly(L, dt) { // les membres en route avancent sur leur arc ; rend le masque de ceux qui saisissent leur prise
+  let grabbed = 0;
   for (let j = 0; j < 4; j++) {
     const a = L.m[j]; if (a.t >= 1) continue;
     a.t = Math.min(1, a.t + dt / a.d); const e = Math.max(0, a.t), k = e * e * (3 - 2 * e);
     a.x = a.fx + (a.tx - a.fx) * k; a.y = a.fy + (a.ty - a.fy) * k; a.z = Math.sin(Math.PI * e) * LIMB.arc[j];
     if (a.t >= 1) { a.x = a.tx; a.y = a.ty; a.i = a.ti; a.z = 0; L.last = j; grabbed |= 1 << j; }
   }
+  return grabbed;
+}
+export function stepLimbs(L, hy, top, dt, up = true, prep = LIMB.prep) {
+  const v = L.hy === undefined || dt <= 0 ? 0 : (hy - L.hy) / dt; L.hy = hy; L.hv = (L.hv || 0) + (v - (L.hv || 0)) * Math.min(1, dt * 6);
+  const lead = Math.max(0, up ? L.hv : -L.hv) * prep * 1.5, grabbed = fly(L, dt); // le temps de préparation se prend d'avance : le membre part plus tôt, pas plus loin
   for (let g = 0; g < 4; g += 2) { // mains (0, 1) puis pieds (2, 3)
     if (L.m[g].t < 1 || L.m[g + 1].t < 1) continue;
     let pick = -1, worst = 0;
@@ -60,9 +64,26 @@ export function stepLimbs(L, hy, top, dt, up = true, prep = LIMB.prep) {
     const p = holdAt(L.k, L.seed, Math.max(0, i), LIMB.side[pick], foot, _H); // objet de travail réutilisé : lu aussitôt
     if (up && (foot ? p.y > top - 0.25 : a.y >= top - 0.05)) continue; // au faîte : la main reste sur l'arête, le pied ne monte pas plus haut que la paroi
     if (!foot && p.y > top - 0.04) p.y = top - 0.04; // la main sur l'arête du faîte
+    p.x += L.hx || 0; // décalé le long de la face après une traversée : les prises de cette colonne
     a.fx = a.x; a.fy = a.y; a.tx = p.x; a.ty = p.y; a.ti = p.i; a.d = LIMB.move[pick] / (1 + 2 * Math.max(0, worst - 0.2)); a.t = worst > 0.3 ? 0 : -prep / a.d; a.go = 1; // en retard : plus vif, sans temps de préparation
   }
   return grabbed;
 }
 // Le rythme des tractions : la hanche marque un temps sur chaque prise puis se hisse (même vitesse moyenne que la simulation).
 export function pullRhythm(k, h) { const st = holdOf(k)[0], f = h / st - Math.floor(h / st), e = Math.max(0, (f - 0.35) / 0.65); return (Math.floor(h / st) + e * e * (3 - 2 * e)) * st; }
+
+// Traverser : la hanche glisse le long de la face (hx, m, + à droite), dans le sens dir. Un membre à la fois, dans l'ordre main menante, pied
+// suiveur, main suiveuse, pied menant (jamais deux du même côté ensemble) ; chacun part quand il traîne de SWAY.go derrière sa place et se
+// pose un demi-pas devant, sur la prise de sa rangée la plus proche (colonnes de SWAY.col m, fixées dans le monde par la graine).
+export const SWAY = Object.freeze({ go: 0.24, lead: 0.3, col: 0.3, x: [0.26, 0.26, 0.2, 0.2] });
+const ORDER = { 1: [1, 2, 0, 3], '-1': [0, 3, 1, 2] };
+export function sideLimbs(L, hx, hy, dt, dir, prep = LIMB.prep) {
+  L.hy = hy; L.hv = 0; L.hx = hx; const grabbed = fly(L, dt);
+  for (let j = 0; j < 4; j++) if (L.m[j].t < 1) return grabbed; // un seul membre en l'air
+  const q = ORDER[dir > 0 ? 1 : -1], j = q[(L.sq = (L.sq | 0) % 4)], a = L.m[j], home = hx + LIMB.side[j] * SWAY.x[j];
+  if (dir * (home - a.x) < SWAY.go) return grabbed;
+  const c = Math.round((home + dir * SWAY.lead) / SWAY.col), h = hash2D(a.i * 97 + c, j > 1 ? 13 : 5, L.seed) >>> 0, step = holdOf(L.k)[0];
+  a.fx = a.x; a.fy = a.y; a.tx = (c + ((h & 255) / 256 - 0.5) * 0.3) * SWAY.col; a.ty = (a.i + 0.5 + (((h >>> 8) & 255) / 256 - 0.5) * 0.4) * step; a.ti = a.i;
+  a.d = LIMB.move[j]; a.t = -prep / a.d; a.go = 1; L.sq++;
+  return grabbed;
+}

@@ -39,7 +39,7 @@ function before(R, L, u, dt, G, T, S) {
   if (S.ln > 1e-3) { addTurn(T, 'Spine', vO, 0.4 * S.ln); addTurn(T, 'Chest', vO, 0.6 * S.ln); H.updateWorldMatrix(false, true); } // cambré : le haut du corps s'écarte, l'épaule a sa marge
   S.t += dt; const feet = G.w[1] > 0.9 && M[2].t >= 1 && M[3].t >= 1, idle = M[0].t >= 1 && M[1].t >= 1; // secouer une main : pieds posés, mains tenues
   if (S.sk < 0 && r < COG.shk && feet && idle && S.t >= S.sn) { S.sj ^= 1; S.sk = 0; S.sn = S.t + COG.every; }
-  G.wl[0] = G.wl[1] = 1;
+  G.wl[0] = G.hw ? G.hw[0] : 1; G.wl[1] = G.hw ? G.hw[1] : 1; // main lâchée d'une glissade (climb_grip.js)
   if (S.sk >= 0) { const p = (S.sk += dt), a = COG.shake; G.wl[S.sj] = p < a[0] ? 1 - p / a[0] : p < a[0] + a[1] ? 0 : Math.min(1, (p - a[0] - a[1]) / a[2]); if (p >= a[0] + a[1] + a[2]) S.sk = -1; }
 }
 

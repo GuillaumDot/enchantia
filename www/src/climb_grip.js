@@ -8,7 +8,7 @@ import * as THREE from '../vendor/three.module.min.js';
 import { MATH_CAPS } from './data_world.js';
 import { groundSmooth } from './loco.js';
 import { hash2D } from './state.js';
-import { holdOf, limbsAt, stepLimbs, LIMB } from './climb_holds.js';
+import { holdOf, limbsAt, stepLimbs, sideLimbs, LIMB } from './climb_holds.js';
 import { playAt } from './audio.js';
 
 const CM = MATH_CAPS.CELL_M;
@@ -76,7 +76,8 @@ export function castGrip(mesh, o, dir, far) {
 function site(ctx, m, c, u) { // la paroi : pied (F, au sol), sens (d), droite du grimpeur (r), maillage, graine des prises
   const d = new THREE.Vector3(c.x - c.x0, 0, c.y - c.y0); if (d.lengthSq() < 1e-6) return null; d.normalize();
   const F = new THREE.Vector3(c.x0 * CM, 0, c.y0 * CM); F.y = u.gh ? groundSmooth(u.gh, F.x, F.z) : m.position.y - ((u.mv && u.mv.lift) || 0);
-  const box = new THREE.Box3(new THREE.Vector3(Math.min(F.x, c.x * CM) - 1.3, F.y - 0.3, Math.min(F.z, c.y * CM) - 1.3), new THREE.Vector3(Math.max(F.x, c.x * CM) + 1.3, F.y + c.top + 1.2, Math.max(F.z, c.y * CM) + 1.3));
+  const ex = Math.abs(d.z) > 0.5 ? 2.1 : 1.3, ez = Math.abs(d.x) > 0.5 ? 2.1 : 1.3; // le long de la face, de quoi traverser jusqu'au bord de la case
+  const box = new THREE.Box3(new THREE.Vector3(Math.min(F.x, c.x * CM) - ex, F.y - 0.3, Math.min(F.z, c.y * CM) - ez), new THREE.Vector3(Math.max(F.x, c.x * CM) + ex, F.y + c.top + 1.2, Math.max(F.z, c.y * CM) + ez));
   return { key: c.x0 + ',' + c.y0 + ',' + c.x + ',' + c.y + ',' + c.k, F, d, r: new THREE.Vector3().crossVectors(d, UP), n: d.clone().negate(), sw: -1, mesh: gripMesh(ctx, box), seed: hash2D(c.x, c.y, 0x6c1b) >>> 0, top: c.top };
 }
 
@@ -103,8 +104,9 @@ function snap(S, k, x, y, foot, top, out) {
   return out.copy(S.F).addScaledVector(S.d, wall).addScaledVector(S.n, foot ? GRIP.ankle : GRIP.wrist).addScaledVector(S.r, x).addScaledVector(UP, y); // rien touché : la paroi supposée
 }
 
-function phase(c) { // poids voulu des mains et des pieds : en pleine paroi 1, au faîte les mains seules, perché ou en vol 0
-  if (c.ph === 'fly' || c.dn || c.wait > 0) return [0, 0];
+function phase(c) { // poids voulu des mains et des pieds : en pleine paroi 1, au faîte les mains seules, perché, en vol ou en plein jeté 0
+  if (c.ph === 'fly' || c.dn || c.wait > 0 || c.dyn > 0) return [0, 0];
+  if (c.slip > 0) return [1, c.slip > 7 ? 0 : 1]; // rattrapé d'une main : les pieds pédalent, puis retrouvent la paroi
   if (c.ph === 'top') return c.hold ? [0, 0] : [1, 0];
   const near = c.hold && c.ph === 'up' ? Math.max(0, Math.min(1, (c.h - (c.top - 1)) / 1)) : 0;
   return [1 - Math.max(0, near - 0.7) / 0.3, 1 - near];
@@ -117,15 +119,19 @@ export function stepGrip(app, m, c, f, dt, hero) {
   const key = c.x0 + ',' + c.y0 + ',' + c.x + ',' + c.y + ',' + c.k;
   if (!g || g.S.key !== key) {
     const S = site(app.ctx, m, c, u); if (!S) return null;
-    g = f.g = { S, L: null, P: [0, 1, 2, 3].map(() => new THREE.Vector3()), A: [0, 1, 2, 3].map(() => new THREE.Vector3()), B: [0, 1, 2, 3].map(() => new THREE.Vector3()), w: g ? g.w : [0, 0], t: 0, face: 0, yaw: null };
+    const lx = g && g.L && S.d.dot(g.S.d) > 0.99 ? _a.copy(S.F).sub(g.S.F).dot(S.r) : 0; // traversée : la case voisine, mêmes membres sur les mêmes prises
+    if (Math.abs(Math.abs(lx) - CM) < 0.3) { for (const a of g.L.m) { a.x -= lx; a.fx -= lx; a.tx -= lx; } g.L.hx = (g.L.hx || 0) - lx; g.L.seed = S.seed; S.sw = g.S.sw; S.bw = g.S.bw; S.n.copy(g.S.n); g.S = S; }
+    else g = f.g = { S, L: null, P: [0, 1, 2, 3].map(() => new THREE.Vector3()), A: [0, 1, 2, 3].map(() => new THREE.Vector3()), B: [0, 1, 2, 3].map(() => new THREE.Vector3()), w: g ? g.w : [0, 0], t: 0, face: 0, yaw: null };
     probe(S, (c.ph === 'top' ? c.top : c.h) + GRIP.hip);
   }
   const S = g.S, hip = (u.grip && u.grip.hh) || GRIP.hip, hy = m.position.y - S.F.y + hip, up = c.ph !== 'down';
   g.t -= dt; if (g.t <= 0) { g.t = GRIP.probe; probe(S, Math.min(hy, c.top - 0.1)); }
-  if (!g.L) { g.L = limbsAt(c.k, S.seed, hy); for (let j = 0; j < 4; j++) { const a = g.L.m[j]; snap(S, c.k, a.x, a.y, j > 1, c.top, g.B[j]); g.A[j].copy(g.B[j]); g.P[j].copy(g.B[j]); } }
-  const want = phase(c), k = Math.min(1, dt * GRIP.fade); g.w[0] += (want[0] - g.w[0]) * k; g.w[1] += (want[1] - g.w[1]) * k;
+  if (c.dyn > 0) g.dy = 1; else if (g.dy) { g.dy = 0; g.L = null; } // après le jeté : les mains reprennent les prises de la nouvelle hauteur
+  const hx = c.sx || 0;
+  if (!g.L) { g.L = limbsAt(c.k, S.seed, hy); g.L.hx = hx; for (let j = 0; j < 4; j++) { const a = g.L.m[j]; a.x += hx; a.fx = a.tx = a.x; snap(S, c.k, a.x, a.y, j > 1, c.top, g.B[j]); g.A[j].copy(g.B[j]); g.P[j].copy(g.B[j]); } }
+  const want = phase(c), k = Math.min(1, dt * GRIP.fade); if (f.gi > 0) want[0] = want[1] = 0; g.w[0] += (want[0] - g.w[0]) * k; g.w[1] += (want[1] - g.w[1]) * k; // prise de paroi : la main ne va à la prise qu'à l'impact du geste (climb_fx.js)
   const r = u.cbR ?? 1, prep = LIMB.prep * (r < 0.5 ? 1.6 : 1) * (r < 0.15 ? 2 : 1); // fatigué : plus long à porter son poids avant de lâcher
-  const got = c.ph === 'top' || c.ph === 'fly' ? 0 : stepLimbs(g.L, hy, c.top, dt, up, prep);
+  g.L.hx = hx; const got = c.ph === 'top' || c.ph === 'fly' || c.dyn > 0 ? 0 : c.tr ? sideLimbs(g.L, hx, hy, dt, c.tr, prep) : stepLimbs(g.L, hy, c.top, dt, up, prep);
   if (c.ph === 'top' && !c.hold && !g.hang) { g.hang = 1; for (let j = 0; j < 2; j++) { const a = g.L.m[j]; a.fx = a.x; a.fy = a.y; a.tx = (j ? 1 : -1) * 0.22; a.ty = c.top; a.t = 0; a.go = 1; a.d = 0.3; g.A[j].copy(g.P[j]); snap(S, c.k, a.tx, a.ty, false, c.top, g.B[j]); } } // pendu au faîte : les deux mains sur l'arête
   if (c.ph !== 'top') g.hang = 0; else if (g.hang) stepLimbs(g.L, c.top - 0.95, c.top, dt, true); // pendu : les mains finissent leur geste, aucune ne repart
   for (let j = 0; j < 4; j++) {
@@ -135,7 +141,9 @@ export function stepGrip(app, m, c, f, dt, hero) {
   }
   if (got && hero) { const s = SND[holdOf(c.k)[3]] || SND.stone; for (let j = 0; j < 4; j++) if (got & (1 << j)) playAt(s[0], g.P[j].x, g.P[j].y, g.P[j].z, s[1] * (j > 1 ? 0.7 : 1), 0.9 + j * 0.07); }
   g.face = S.sw > 0 ? Math.min(S.sw, S.bw ?? S.sw) - GRIP.gap : 0; g.yaw = S.sw > 0 ? Math.atan2(-S.n.x, -S.n.z) : null;
-  const G = u.grip || (u.grip = { P: g.P, w: [0, 0], n: S.n, hh: 0, wl: [1, 1, 1, 1], L: null }); G.P = g.P; G.w[0] = g.w[0]; G.w[1] = g.w[1]; G.n = S.n; G.L = g.L; // G.L : qui tient, qui cherche (climb_cog.js)
+  const G = u.grip || (u.grip = { P: g.P, w: [0, 0], n: S.n, hh: 0, wl: [1, 1, 1, 1], hw: [1, 1], L: null }); G.P = g.P; G.w[0] = g.w[0]; G.w[1] = g.w[1]; G.n = S.n; G.L = g.L; // G.L : qui tient, qui cherche (climb_cog.js)
+  const hw = G.hw || (G.hw = [1, 1]), off = c.slip > 0 ? c.sh ^ 1 : -1; // rattrapé d'une main : l'autre fouette l'air, puis revient (climb_cog.js lit hw)
+  for (let j = 0; j < 2; j++) hw[j] += ((j === off && c.slip > 4 ? 0 : 1) - hw[j]) * Math.min(1, dt * (j === off ? 12 : 4));
   return g;
 }
 

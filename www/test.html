@@ -521,7 +521,7 @@ Object.assign(EXPORTS, {
   foot_plant: 'FOOT groundUnder',
   walk_fx: 'WALK agileOf stepWalkFx',
   wild_mv: 'WILD wildAt wildById wildOf',
-  climb_holds: 'HOLD LIMB holdOf holdAt rankAt limbsAt stepLimbs pullRhythm',
+  climb_holds: 'HOLD LIMB holdOf holdAt rankAt limbsAt stepLimbs pullRhythm SWAY sideLimbs',
   climb_grip: 'GRIP gripMesh castGrip stepGrip dropGrip trisOf eachSolid',
   climb_ik: 'CLIMB_IK twoBone',
   decor_field: 'FIELD fieldJob runJob buildField fieldAt',
@@ -701,7 +701,7 @@ Object.assign(EXPORTS, {
   gfx_bivouac: 'campDrivers' });
 // <<< mine et corons
 // >>> anim : listes ajoutées à part, pour ne pas heurter les lignes partagées (tools/addmod.mjs)
-CORE.push('fight_read', 'clips_guard', 'hit_read', 'clips_fall', 'climb_land'); ALL.push('fight_read', 'strike_fx', 'clips_guard', 'hit_read', 'clips_fall', 'rig_add', 'stagger_fx', 'hit_body', 'fight_tire', 'climb_land', 'climb_cog', 'climb_drop');
+CORE.push('fight_read', 'clips_guard', 'hit_read', 'clips_fall', 'climb_land', 'climb_side', 'clips_climb2'); ALL.push('fight_read', 'strike_fx', 'clips_guard', 'hit_read', 'clips_fall', 'rig_add', 'stagger_fx', 'hit_body', 'fight_tire', 'climb_land', 'climb_cog', 'climb_drop', 'climb_side', 'clips_climb2');
 Object.assign(EXPORTS, {
   fight_read: 'READ HEAVY warpOf warpT warpK lockLeft stopOf guardDir guardClip cutOf',
   strike_fx: 'strikeAt halt',
@@ -714,7 +714,9 @@ Object.assign(EXPORTS, {
   fight_tire: 'tireAdd stepTire',
   climb_land: 'LAND landOf dropT dropAt',
   climb_cog: 'COG',
-  climb_drop: 'dropBody stepDrop' });
+  climb_drop: 'dropBody stepDrop',
+  climb_side: 'SIDE SIDE_FALL sideOf sideTo startSide slipOn stepSide SIDE_DROP',
+  clips_climb2: 'CLIMBS2' });
 // <<< anim
 // >>> faune : listes ajoutées à part, pour ne pas heurter les lignes partagées (tools/addmod.mjs)
 CORE.push('fauna', 'fauna_seed', 'fauna_ghoul', 'fauna_life', 'fauna_fate', 'fauna_need'); ALL.push('fauna', 'fauna_seed', 'fauna_ghoul', 'fauna_life', 'fauna_fate', 'fauna_need');
@@ -8053,6 +8055,66 @@ await test('Grimper, le corps : bassin sur les trois appuis avant chaque prise, 
   assert(/c\.lit && c\.up/.test(await src('gfx_carry')) && /stepDrop/.test(await src('climb_fx')), 'lanterne au dos en grimpant ; chute branchée');
   const fe = /x\.t === 'climb_fall' && x\.idx === e\.idx/; assert(fe.test(await src('fight_fx')) && fe.test(await src('combat_fx')), 'jambe brisée en tombant d\'une paroi : à terre au contact du sol, pas en l\'air');
   assert(/onHold = u\.grip && u\.grip\.w\[0\]/.test(await src('arm_clear')), 'bras dégagé des objets de hanche : pas pour la main posée sur sa prise');
+});
+await test('Grimper, les mouvements : traverser le long de la face (souffle x 1,2), glisser et se rattraper d\'une main, jeté vers la prise haute ou bande passée en crochetant, descente sautée fatigué, prise de paroi en courant', async () => {
+  const Cs = await import(SRC + 'climb_site.js'), Cl = await import(SRC + 'climb.js'), Ca = await import(SRC + 'climb_ai.js'), SD = M.climb_side, CH = M.climb_holds, AL = await import(SRC + 'anim_lib.js'), FX = await import(SRC + 'climb_fx.js'), Dc = await import(SRC + 'disciplines.js');
+  const T = M.settlement, E = (e) => ({ perks: [], traits: [], inv: {}, gear: { weapon: 'fists', armor: null }, spells: {}, points: 0, ...e }), D4 = [[1, 0], [-1, 0], [0, 1], [0, -1]];
+  const s = createWorldState(41); M.collide.installCollide(s, M.grid.getCell); Ca.installClimb(s);
+  const tick = (n, stop = () => false) => { let k = 0; while (k < n && !stop()) { s.tick++; Ca.stepClimbWorld(s); k++; } return k; }, evs = (t) => s.events.filter((e) => e.t === t);
+  // une palissade dont la case voisine se traverse : pied libre à côté, même matière, assez haute
+  let site = null; for (const t of T.SETTLEMENTS) for (const w of t.walls) { const x = Math.round(w.x), y = Math.round(w.y), o = Cs.siteAt(s, x, y); if (site || !o || o.k !== 'pal') continue;
+    for (const [dx, dy] of D4) { const c = { x0: x - dx, y0: y - dy, x, y, h: 1, k: 'pal', ph: 'up' }; if (!s.blocked(c.x0, c.y0) && SD.sideTo(s, -1, c, 1)) { site = c; break; } } }
+  assert(site, 'une palissade à traverser');
+  const p = spawn(s, { gridX: site.x0, gridY: site.y0, bitFlags: FL.PLAYER, level: 3, ageLife: 3, primaryDisc: 7 }); s.playerIdx = p; s.ext[p] = E({ clm: Dc.xpFor(20) });
+  const go = () => { const c = Cl.startClimb(s, p, site.x, site.y); c.st = c.max = 40; c.wet = 0; tick(30, () => c.h >= 1); return c; };
+  let c = go(); const r = SD.sideOf(c); assert(r && Math.abs(r[0]) + Math.abs(r[1]) === 1 && SD.sideOf({ x0: 0, y0: 0, x: 1, y: 1 }) === null, 'droite du grimpeur ; pas de traversée d\'un coin');
+  // traverser : la montée attend, le souffle paie x 1,2, la case du pied suit la face, puis l'on s'arrête sur la case voisine
+  const h0 = c.h, st0 = c.st; s.events.length = 0; assert(SD.startSide(s, p, c, 1, SD.SIDE.pnj), 'il part à droite');
+  tick(SD.SIDE.pnj); const q = getNpc(s, p);
+  assert(q.gridX === site.x0 + r[0] && q.gridY === site.y0 + r[1] && c.x === site.x + r[0] && c.y === site.y + r[1] && !c.tr && Math.abs(c.sx) < 0.2, `une case à droite : (${q.gridX},${q.gridY}) sx ${c.sx}`);
+  assert(Math.abs(c.h - h0) < 1e-9 && st0 - c.st > 2 * c.grip * 1.1 && evs('climb_side').length === 1 && evs('climb_step').length === 1 && evs('climb_side_end').length === 1, `montée en pause ${c.h} ${h0}, souffle ${(st0 - c.st).toFixed(2)}, événements ${s.events.map((e) => e.t).join(' ')}`);
+  assert(!SD.startSide(s, p, { ...c, slip: 3 }, 1) && SD.startSide(s, p, c, -1) && c.tr === -1, 'pas pendant un rattrapage ; on repart dans l\'autre sens');
+  const hh = c.h; tick(3); assert(c.h === hh && !c.tr, 'tant que le stick pousse de côté, il ne monte pas ; lâché, il s\'arrête');
+  Cl.letGo(s, p); tick(20);
+  // glisser : paroi mouillée et souffle bas, il se rattrape d'une main (0,3 m perdus, le souffle paie) ; un bras blessé ne rattrape rien
+  setNpc(s, p, { gridX: site.x0, gridY: site.y0, hp: getNpc(s, p).maxHp }); c = go(); c.wet = 1; c.st = 0.25 * c.max; c.v = 0.01; s.events.length = 0;
+  const hs = c.h; tick(200, () => c.slip > 0); const sl = evs('climb_slip')[0];
+  assert(sl && sl.why === 'wet' && Math.abs(c.h - Math.max(0, hs - 0.3)) < 0.2 && c.slip > 0 && Cl.aloft(s, p) === c, 'glissade rattrapée : ' + JSON.stringify(sl));
+  const hl = c.h; tick(SD.SIDE.catch - 2); assert(c.h === hl, 'pendu à une main : il ne monte pas'); tick(4); assert(c.slip === 0, 'puis il repart');
+  Cl.letGo(s, p); tick(20); setNpc(s, p, { gridX: site.x0, gridY: site.y0, injuryFlags: 1 });
+  c = go(); s.events.length = 0; assert(SD.slipOn(s, p, c, 'hit') === SD.SIDE_FALL, 'bras blessé : pas de rattrapage'); setNpc(s, p, { injuryFlags: 0 });
+  c.slip = 0; s.events.length = 0; Ca.feedClimb(s, [{ t: 'hit', d: p, dmg: 0.01, why: 'cut' }]); assert(evs('climb_slip').some((e) => e.why === 'hit') && Cl.aloft(s, p), 'un coup qui ne fait pas lâcher : il glisse et se rattrape');
+  Cl.letGo(s, p); tick(20);
+  // la descente : fatigué, il saute le bas (suspendu d'abord : 1,5 m de moins) ; frais, il descend jusqu'au sol
+  setNpc(s, p, { gridX: site.x0, gridY: site.y0 }); c = go(); tick(40, () => c.h >= 2.4); Cl.climbDown(s, p); c.st = 0.2 * c.max; s.events.length = 0; tick(40, () => !Cl.aloft(s, p));
+  const fj = evs('climb_fall')[0]; assert(fj && fj.why === 'jump' && fj.h > 0.5 && fj.h <= 1.2 && fj.dmg === 0, 'fatigué, le bas sauté : ' + JSON.stringify(fj));
+  setNpc(s, p, { gridX: site.x0, gridY: site.y0 }); c = go(); tick(40, () => c.h >= 2.4); Cl.climbDown(s, p); s.events.length = 0; tick(80, () => !Cl.aloft(s, p)); assert(!evs('climb_fall').length && evs('climb_end').length, 'frais : désescalade jusqu\'au sol');
+  // un PNJ dont l'appui du haut est pris s'écarte de côté
+  setNpc(s, p, { gridX: site.x0, gridY: site.y0 }); c = go(); s.up.on[9999] = { x: c.x, y: c.y, ph: 'top' }; s.playerIdx = -1; s.tick += (p - s.tick % 10 + 10) % 10; SD.stepSide(s, p, c);
+  assert(c.tr, 'appui pris : le PNJ traverse'); delete s.up.on[9999]; s.playerIdx = p; Cl.letGo(s, p); tick(20);
+  // une bande sans prise : jeté si l'on en a l'adresse et le souffle, sinon crocheté lentement (règle pure, sur une paroi de roche)
+  const band = (lvl, st) => { for (let x = 0; x < 400; x++) { const k = { ph: 'up', k: 'rock', x, y: 7, x0: x - 1, y0: 7, h: 1.05, top: 6, st, max: 10, v: 0.7, grip: 1, lvl, m: 0 }; const r0 = SD.stepSide(s, p, k); if (k.dyn > 0 || k.cr >= 0) return [k, r0]; } return [null]; };
+  const [jk] = band(40, 9); assert(jk && jk.dyn === SD.SIDE.jetT - 1 && Math.abs(jk.h - 1.15) < 1e-6, 'jeté : ' + JSON.stringify(jk));
+  for (let k = 0; k < 10; k++) SD.stepSide(s, p, jk); assert(Math.abs(jk.h - 1.65) < 1e-6 && !jk.dyn && evs('climb_dyno').length, `le corps monte de ${SD.SIDE.jet} m d'un coup`);
+  const [ck] = band(10, 9), [tk] = band(40, 2); assert(ck && !ck.dyn && ck.cr === 1 && Math.abs(ck.h - (1.05 + 0.7 * SD.SIDE.crimp * 0.1)) < 1e-6 && tk && !tk.dyn, 'novice ou essoufflé : la bande se passe en crochetant');
+  // les gestes : tous les clips neufs, épaule au plus 135°, miroirs, prise de paroi qui s'efface dans la montée
+  for (const n of Object.keys(M.clips_climb2.CLIMBS2)) { assert(AL.libInfo(n), n); const ua = [...String(AL.LIB[n].k).matchAll(/\bua[LR]?:(-?[\d.]+)/g)].map((x) => +x[1]); assert(ua.length && ua.every((v) => v >= -2.36 - 1e-9), `${n} : épaule au plus 135° (${Math.min(...ua)})`); }
+  assert(AL.libInfo('climb_traverse@l').loop && AL.libInfo('climb_catch@l') && AL.libInfo('climb_grab_run').src.next === 'climb_up' && AL.libInfo('climb_drop').hold, 'miroirs, enchaînements');
+  // la pose : décalée le long de la face, le geste du moment
+  const base = { x0: 0, y0: 0, x: 0, y: 1, h: 2, top: 5, k: 'wall', hold: 1, ph: 'up', dn: 0, cliff: 0, st: 80, max: 100, v: 0.7, wait: 0 }, P = (o) => FX.climbPose({ ...base, ...o }, {});
+  const pt = P({ tr: 1, sx: 0.5 }), p0 = P({});
+  assert(Math.abs(pt.ox - p0.ox + 0.5) < 1e-9 && pt.oz === p0.oz && pt.clip === 'climb_traverse' && P({ tr: -1 }).clip === 'climb_traverse@l', 'traversée : ' + JSON.stringify(pt));
+  assert(P({ slip: 5, sh: 1 }).clip === 'climb_catch' && P({ slip: 5, sh: 0 }).clip === 'climb_catch@l' && P({ dyn: 3 }).clip === 'climb_dyno' && P({ dyn: 3 }).lift === 2 && P({ ph: 'down' }).clip === 'climb_down', 'rattrapage, jeté, descente');
+  // les membres en traversée : un seul en l'air, dans l'ordre main menante, pied suiveur, main suiveuse, pied menant
+  const L = CH.limbsAt('wall', 9, 1); let hx = 0, air = 0; const order = [];
+  for (let k = 0; k < 150; k++) { hx += 0.43 / 30; CH.sideLimbs(L, hx, 1, 1 / 30, 1, 0.12); let n = 0; L.m.forEach((m, j) => { if (m.t < 1) n++; if (m.go) { order.push(j); m.go = 0; } }); air = Math.max(air, n); }
+  assert(air === 1 && order.slice(0, 4).join('') === '1203' && L.m.every((m) => m.x > 1.2), `un membre à la fois (${order.join('')}) ; tous ont suivi (${L.m.map((m) => m.x.toFixed(2))})`);
+  // suspendu bras tendus avant de lâcher le bas d'une paroi, puis la chute et la réception
+  const THREE = await import('./vendor/three.module.min.js'), CD = await import(SRC + 'climb_drop.js'), log = [], o = new THREE.Object3D(); new THREE.Object3D().add(o);
+  setNpc(s, p, { gridX: site.x0, gridY: site.y0 }); o.userData = { mv: { lift: 2.4 }, lift: 2.4, rig: { play: (mm, n) => log.push(n), has: () => true } };
+  CD.dropBody({ ctx: {} }, s, o, { idx: p, h: 0.9, dmg: 0, why: 'jump' }); let t = 0, l4 = 0; while (o.userData.lift > 0 && t < 3) { CD.stepDrop(s, 1 / 60); t += 1 / 60; if (t > 0.38 && t < 0.4) l4 = o.userData.lift; } CD.stepDrop(s, 1 / 60);
+  assert(log.join(' ') === 'climb_drop fall_air idle land_soft' && Math.abs(l4 - 1.8) < 0.05, 'lâcher le bas : ' + log.join(' ') + ', corps à ' + l4.toFixed(2) + ' m après 0,4 s');
+  assert(/sideOf\(c\)[\s\S]*startSide/.test(await src('climb_use')) && /slipOn\(s, i, c, 'hit'\)/.test(await src('climb_ai')) && /stepSide\(s, i, c\)/.test(await src('climb')) && /CLIMB_CLIP\.run : CLIMB_CLIP\.grab/.test(await src('climb_fx')), 'branchements : stick de côté, coup reçu, pas de la grimpe, prise de paroi');
 });
 // <<< tests anim réaliste
 // >>> tests sol sous les objets

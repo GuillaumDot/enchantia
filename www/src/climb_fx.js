@@ -10,18 +10,20 @@ import { spawnParticles } from './vfx3d.js';
 import { playAt } from './audio.js';
 import { heroName } from './dynasty.js';
 import { CLIMBS } from './clips_climb.js';
+import { CLIMBS2 } from './clips_climb2.js';
 import { pullRhythm } from './climb_holds.js';
 import { stepGrip, dropGrip } from './climb_grip.js';
 import './climb_cog.js'; // mains et pieds sur les prises (climb_ik.js), le poids du corps et le souffle qui se voit (ANIM_HOOKS.climbPre / climbPost)
 import { dropBody, stepDrop } from './climb_drop.js';
 
-Object.assign(LIB, CLIMBS); // gestes de grimpe et de vol : ajoutés à la bibliothèque avant leur premier emploi
+Object.assign(LIB, CLIMBS, CLIMBS2); // gestes de grimpe et de vol : ajoutés à la bibliothèque avant leur premier emploi
 const CM = MATH_CAPS.CELL_M;
 const FACE = { tree: 1.5, dead: 1.55, pal: 1.5, wall: 1.1, tower: 1.1, roof: 0.75, built: 1.2, cliff: 0.9, prop: 1.0, rock: 1.0, stone: 1.2, ruin: 1.4 }; // m entre le centre de la case du pied et le corps contre la paroi
-const FALL_FR = { spent: 'À bout de souffle, tu lâches prise.', grab: 'Il t\'arrache à ta prise !', hit: 'Le coup te fait lâcher prise.', snap: '', jump: '', shot: 'Touché en plein vol !' };
+const FALL_FR = { spent: 'À bout de souffle, tu lâches prise.', slip: 'Ta prise t\'échappe !', grab: 'Il t\'arrache à ta prise !', hit: 'Le coup te fait lâcher prise.', snap: '', jump: '', shot: 'Touché en plein vol !' };
 const SNAP_FR = { tree: 'La branche cède !', dead: 'Le bois mort cède !', roof: 'Le toit cède sous le poids !', ruin: 'Le vieux mur s\'éboule !' };
-export const CLIMB_CLIP = Object.freeze({ up: 'climb_up', hang: 'climb_hang', perch: 'climb_perch', fly: 'fly_glide', knee: 'mantle_knee', elbow: 'mantle_elbow' });
-const MANTLE = /^mantle_/, FRESH = 0.5; // rétablissement : genou si le souffle dépasse la moitié, sinon les coudes
+export const CLIMB_CLIP = Object.freeze({ up: 'climb_up', hang: 'climb_hang', perch: 'climb_perch', fly: 'fly_glide', knee: 'mantle_knee', elbow: 'mantle_elbow',
+  side: 'climb_traverse', catch: 'climb_catch', dyno: 'climb_dyno', down: 'climb_down', run: 'climb_grab_run', grab: 'climb_grab' });
+const ONCE = /^(mantle_|climb_(catch|dyno|grab))/, FRESH = 0.5, RUN = 2.5; // joués une fois ; rétablissement : genou si le souffle dépasse la moitié ; prise de paroi en courant au-delà de 2,5 m/s
 
 export function climbToast(app, msg) {
   const t = app.hud && app.hud.toast; if (!t || !msg) return;
@@ -39,21 +41,33 @@ export function climbPose(c, out = {}, face0 = 0) {
   out.ox = wx * d; out.oz = wy * d; out.lift = hang ? Math.max(0, c.top - 0.95) : c.dn ? c.h - c.top : c.ph === 'up' ? pullRhythm(c.k, c.h) : c.h;
   out.clip = top && c.hold ? CLIMB_CLIP.perch : hang ? CLIMB_CLIP.hang : CLIMB_CLIP.up; out.yaw = Math.atan2(wx, wy); out.rate = 1;
   if (c.ph === 'up' && c.hold && !c.dn && !c.cliff && near > 0) { const r = c.max > 0 ? Math.max(0, c.st) / c.max : 1, d0 = r >= FRESH ? 1 : 1.8; out.clip = r >= FRESH ? CLIMB_CLIP.knee : CLIMB_CLIP.elbow; out.rate = d0 / Math.max(0.4, (c.top - c.h) / Math.max(0.1, c.v)); } // dernier mètre vers un appui : on se rétablit au rythme de la montée
+  const sx = c.sx || 0; if (sx) { out.ox -= wy * sx; out.oz += wx * sx; } // décalé le long de la face (traversée, climb_side.js)
+  if (c.ph !== 'up' && c.ph !== 'down') return out;
+  if (c.dyn > 0) { out.clip = CLIMB_CLIP.dyno; out.lift = c.h; out.rate = 1; } // le jeté : le corps monte d'un coup, sans le temps des tractions
+  else if (c.slip > 0) { out.clip = c.sh ? CLIMB_CLIP.catch : CLIMB_CLIP.catch + '@l'; out.rate = 1; } // rattrapé de la main droite, ou de la gauche (miroir)
+  else if (c.tr) out.clip = c.tr > 0 ? CLIMB_CLIP.side : CLIMB_CLIP.side + '@l';
+  else if (c.ph === 'down' && !c.dn && !(c.wait > 0)) out.clip = CLIMB_CLIP.down;
   return out;
 }
 
+const keep = (f, n) => { f.keep = n; f.kt = CLIMBS2[n].d; }; // un geste tenu jusqu'au bout, quoi que dise la pose
 function hold(m, c, f, app, dt, hero) { // une image pour un corps en l'air
+  const u0 = m.userData; if (!f.clip && !f.keep && c.ph === 'up' && !c.dn && c.h < 0.4) { keep(f, (u0.spd || 0) > RUN ? CLIMB_CLIP.run : CLIMB_CLIP.grab); f.gi = f.keep === CLIMB_CLIP.run ? 0.45 : 0.25; } // la prise de paroi, en courant ou en marchant : les mains ne vont aux prises qu'à l'impact (f.gi, climb_grip.js)
+  if (f.gi > 0) f.gi -= dt;
   const u = m.userData, g = u.rig && u.lodNear !== false && c.ph !== 'fly' ? stepGrip(app, m, c, f, dt, hero) : null, wall = !!g && (c.ph === 'up' || c.ph === 'down') && !c.dn;
   if (!g && u.grip) dropGrip(m, f, dt);
   const P = climbPose(c, f.P || (f.P = {}), wall && g.face > 0 ? g.face / Math.hypot(c.x - c.x0, c.y - c.y0) : 0); if (wall && g.yaw !== null) P.yaw = g.yaw; // contre la vraie paroi, face à elle
   if (!u.off) u.off = [0, 0];
   if (u.off[0] !== P.ox || u.off[1] !== P.oz) { u.off[0] = P.ox; u.off[1] = P.oz; }
-  u.lift = P.lift; u.faceLock = P.yaw !== null; if (P.yaw !== null && u.mv) u.mv.yaw = P.yaw;
-  if (c.ph !== 'fly') u.vmax = 2.6;
+  u.faceLock = P.yaw !== null; if (P.yaw !== null && u.mv) u.mv.yaw = P.yaw;
+  if (f.lf !== undefined) { if (c.slip > 0) P.lift = Math.max(P.lift, f.lf - 1.2 * dt); else if (c.dyn > 0) P.lift = Math.min(P.lift, f.lf + 2.5 * dt); } // la glissade se voit (0,3 m en 0,25 s) ; le jeté part sans saut d'image
+  f.lf = u.lift = P.lift; if (c.ph !== 'fly') u.vmax = 2.6;
+  if (P.clip === CLIMB_CLIP.dyno && f.keep !== P.clip) keep(f, P.clip); // le jeté va jusqu'au bout de son amorti
+  if (f.kt > 0) { f.kt -= dt; if (!ONCE.test(P.clip)) P.clip = f.keep; else if (P.clip !== f.keep) f.kt = 0; } else f.keep = '';
   const R = u.rig && u.rig.flow ? u.rig : null;
   u.cbR = c.max > 0 ? Math.max(0, c.st) / c.max : 1; // le souffle qui se voit (climb_cog.js)
   if (R && R.has(P.clip)) {
-    const once = MANTLE.test(P.clip); // joué une fois, puis la tenue accroupie (next) ; jamais relancé à chaque image
+    const once = ONCE.test(P.clip); // joué une fois, puis la tenue (next) ; jamais relancé à chaque image
     if (once ? f.clip !== P.clip : f.clip !== P.clip || !(R.flow.stance && R.flow.stance.D.name === P.clip)) { R.play(m, P.clip, undefined, once ? { rate: P.rate } : undefined); f.clip = P.clip; u.anim = P.clip; u.actOn = P.clip; }
   }
   f.pitch = u.beast && c.ph !== 'fly' ? -1.15 : 0;

@@ -6,10 +6,11 @@ import { getNpc } from './state.js';
 import { CLIMB } from './climb_site.js';
 import { aloft, climbPlan, startClimb, climbDown, climbUp, climbOver, letGo } from './climb.js';
 import { flightPlan, takeOff, land } from './flight.js';
+import { sideOf, startSide } from './climb_side.js';
 
 const P = {};
 export const CLIMB_FR = Object.freeze({ sheer: 'La pierre de taille n\'offre aucune prise. Il faudrait voler.', load: 'Trop chargé pour grimper : pose du poids.', body: 'Il te faut tes deux bras pour grimper.',
-  busy: 'Pas maintenant.', beast: '', weight: 'Ça pliera sous ton poids.', short: 'C\'est plus haut que ton souffle.', over: 'Rien où redescendre par là.', feather: 'Il te faut une plume pour t\'envoler.' });
+  busy: 'Pas maintenant.', beast: '', weight: 'Ça pliera sous ton poids.', short: 'C\'est plus haut que ton souffle.', over: 'Rien où redescendre par là.', edge: 'Plus de prise de ce côté.', feather: 'Il te faut une plume pour t\'envoler.' });
 export const PUSH_TICKS = 25; // la poussée contre la paroi compte encore 2,5 s
 export const AUTO_TICKS = 4; // poussée tenue 0,4 s contre ce qui arrive à la taille, ou contre un rocher : on y monte sans bouton
 
@@ -47,10 +48,11 @@ export function useClimb(s, it) {
   return { ok: false, text: CLIMB_FR[it.why] || CLIMB_FR.busy };
 }
 
-// Le stick en l'air (dx, dy : pas de grille). Retourne ce qui s'est passé : 'up', 'down', 'over', 'no' (rien par là) ou ''.
+// Le stick en l'air (dx, dy : pas de grille). Retourne ce qui s'est passé : 'up', 'down', 'over', 'side', 'no' (rien où franchir), 'edge' (plus de prise de ce côté) ou ''.
 export function steerClimb(s, dx, dy) {
   const hero = s.playerIdx, c = aloft(s, hero); if (!c || c.ph === 'fly' || (!dx && !dy)) return '';
-  const dot = dx * (c.x - c.x0) + dy * (c.y - c.y0);
+  const dot = dx * (c.x - c.x0) + dy * (c.y - c.y0), r = sideOf(c), lat = r ? dx * r[0] + dy * r[1] : 0;
+  if (lat && c.ph !== 'top' && Math.abs(lat) > Math.abs(dot)) return startSide(s, hero, c, Math.sign(lat)) ? 'side' : 'edge'; // le stick de côté : on traverse (climb_side.js)
   if (c.ph === 'up') return dot < 0 && climbDown(s, hero) ? 'down' : '';
   if (c.ph === 'down') return dot > 0 && climbUp(s, hero) ? 'up' : '';
   if (dot < 0) return climbDown(s, hero) ? 'down' : '';

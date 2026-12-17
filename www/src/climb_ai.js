@@ -17,6 +17,7 @@ import { CLIMB, siteAt } from './climb_site.js';
 import { up, aloft, climbPlan, startClimb, stepClimb, climbDown, fallFrom } from './climb.js';
 import { canFly, takeOff, land, stepFlight, shotDown, installAloft } from './flight.js';
 import { detourLong, vaultOver } from './climb_path.js';
+import { slipOn, SIDE_FALL } from './climb_side.js';
 
 const FL = MATH_CAPS.FLAGS, N = {}, P = {}, CHASE = 3;
 export const CLIMB_AI = Object.freeze({ every: 5, stuck: 2, siege: 40, calm: 900, trail: 900, near: 6, flee: 20 }); // pas entre deux décisions ; décisions bloqué avant de grimper ; siège (x 0,5 s) ; trêve et piste (pas)
@@ -141,6 +142,7 @@ export function feedClimb(s, ev) {
       const i = e.t === 'hit' ? e.d : e.idx, c = aloft(s, i); if (!c || e.why === 'fall') continue;
       const part = e.dmg / Math.max(1, getNpc(s, i, N).maxHp);
       if (c.ph === 'fly') { if (part >= 0.1) { shotDown(s, i); k++; } } else if (part >= (c.ph === 'top' ? (c.hold ? 0.15 : 0) : 0.04)) { fallFrom(s, i, c.h, 'hit'); k++; }
+      else if (part > 0 && slipOn(s, i, c, 'hit') === SIDE_FALL) { fallFrom(s, i, c.h, 'hit'); k++; } // le coup ne fait pas lâcher : il glisse et se rattrape (climb_side.js)
     } else if (e.t === 'combat_start' && s.combat) { for (let j = 0; j < s.combat.n; j++) bringDown(s, s.combat.slots[j]); }
     else if (e.idx !== hero) continue;
     else if (e.t === 'climb_top' || e.t === 'fly_over') {
