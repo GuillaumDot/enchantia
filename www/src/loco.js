@@ -38,6 +38,7 @@ export function stepLocomotion(mesh, tx, tz, dt, hmap) {
   const so = u.spot; // pas fait vers la chose qu'on touche (anim_live.js) : tenu tant que la case simulée ne change pas
   if (so) { if (so.tx === undefined) { so.tx = tx; so.tz = tz; } if (so.tx !== tx || so.tz !== tz) u.spot = null; else { tx = so.x; tz = so.z; } }
   if (u.off) { tx += u.off[0]; tz += u.off[1]; } // contre la paroi qu'il grimpe, ou sur le faîte (climb_fx.js)
+  const sg = u.stg; if (sg) { tx += sg[0]; tz += sg[1]; } // titubation (stagger_fx.js) : de vrais pas loin du coup, face à lui, puis retour
   const B = hmap && hmap.bumps, blim = !B || u.off || u.lift ? 99 : u.agile ? BUMP.mantle : BUMP.step; u.gh = hmap; // bosses franchies sans détour (bumps.js) ; u.gh : le sol pour les pieds (foot_plant.js)
   const hlim = u.spot ? BUMP.hard : blim; // qui vient au contact d'un objet exprès (u.spot : pousser, s'adosser) s'en approche ; les autres contournent ses boîtes dures
   if (blim < 99) { const c = mv.cs || (mv.cs = [0, 0, NaN, NaN]); if (c[2] !== tx || c[3] !== tz) { clearSpot(B, tx, tz, p.x, p.z, hlim, BUMP.clear, c); c[2] = tx; c[3] = tz; } tx = c[0]; tz = c[1]; } // pas debout dans un rocher ni dans une caisse
@@ -51,8 +52,8 @@ export function stepLocomotion(mesh, tx, tz, dt, hmap) {
     if (mv.tx !== undefined && mv.lt > 0.12) mv.iv = mv.lt > 2.6 ? u.pace || mv.iv || 1 : mv.iv ? mv.iv + (mv.lt - mv.iv) * 0.6 : mv.lt;
     mv.tx = tx; mv.tz = tz; mv.lt = 0; mv.sx = p.x; mv.sz = p.z; mv.cv = Math.max(0.8, Math.min(7.5, (dist / Math.max(0.25, mv.iv || u.pace || 1)) * 0.97)); // 3 % de retard : jamais d'arrêt entre deux cases ; sx, sz : d'où part ce pas (il finit d'aplomb dans ce sens)
   }
-  if (u.push > 0) u.push -= dt; const direct = u.faceLock || u.push > 0; // porté contre une paroi, projeté par un coup (anim_blow.js) : il glisse droit, sans virage
-  const G = u.gait || GAIT0, vmax = (u.push > 0 ? 6 : u.vmax || mv.cv || LOCO.vNpc) + Math.max(0, dist - 3.2) * 1.5; // rattrapage seulement si la simulation a pris > 1,5 case d’avance
+  if (u.push > 0) u.push -= dt; const direct = u.faceLock || u.push > 0 || !!sg; // porté contre une paroi, projeté par un coup (anim_blow.js) : il glisse droit, sans virage
+  const G = u.gait || GAIT0, vmax = (u.push > 0 ? 6 : sg ? sg[2] : u.vmax || mv.cv || LOCO.vNpc) + Math.max(0, dist - 3.2) * 1.5; // rattrapage seulement si la simulation a pris > 1,5 case d’avance
   const want0 = dist > 1e-3 && !u.lock ? Math.min(vmax, Math.sqrt(2 * G.dec * dist)) : 0; // freinage pour s'arrêter pile sur la case ; u.lock : il se relève d'abord (anim_flow.js)
   const sp0 = Math.hypot(mv.vx, mv.vz); if (!Number.isFinite(mv.hd)) mv.hd = sp0 > 0.05 ? Math.atan2(mv.vx, mv.vz) : mesh.rotation.y;
   const ht = dist > 1e-3 ? (blim < 99 && dist > 0.3 ? steerBy(B, p.x, p.z, tx, tz, Math.atan2(dx, dz), hlim, mv) : Math.atan2(dx, dz)) : mv.hd, da = wrap(ht - mv.hd), tr = (direct ? 99 : turnRate(G, sp0) * (u.fight ? 2 : 1)) * dt; mv.ah = ht; // cap voulu (la tête le devance : npc_life.npcPost)

@@ -701,11 +701,17 @@ Object.assign(EXPORTS, {
   gfx_bivouac: 'campDrivers' });
 // <<< mine et corons
 // >>> anim : listes ajoutées à part, pour ne pas heurter les lignes partagées (tools/addmod.mjs)
-CORE.push('fight_read', 'clips_guard'); ALL.push('fight_read', 'strike_fx', 'clips_guard');
+CORE.push('fight_read', 'clips_guard', 'hit_read', 'clips_fall'); ALL.push('fight_read', 'strike_fx', 'clips_guard', 'hit_read', 'clips_fall', 'rig_add', 'stagger_fx', 'hit_body', 'fight_tire');
 Object.assign(EXPORTS, {
   fight_read: 'READ HEAVY warpOf warpT warpK lockLeft stopOf guardDir guardClip cutOf',
   strike_fx: 'strikeAt halt',
-  clips_guard: 'GUARD_CLIPS' });
+  clips_guard: 'GUARD_CLIPS',
+  hit_read: 'HIT TIRE spring kick hitAmp hitW zoneOf sideOf stepsOf stepLen stepAt upOf tireCost tireMul tireBase breathOf',
+  clips_fall: 'FALL_CLIPS',
+  rig_add: 'addOf addAxes addTurn addLift addDrop addUndo',
+  stagger_fx: 'STAGGER stagger stepStagger',
+  hit_body: 'HB hitBody takeHit deflect stepHitBody',
+  fight_tire: 'tireAdd stepTire' });
 // <<< anim
 const assert = (c, m) => { if (!c) throw new Error(m || 'assertion'); };
 async function test(name, fn) { try { await fn(); results.push([true, name]); } catch (e) { results.push([false, name, e && (e.stack || e.message) || String(e)]); } }
@@ -7801,6 +7807,45 @@ await test('Coups lisibles : anticipation ralentie, frappe accélérée, durée 
     { const { F, u, run } = mk(); u.fight = 1; u.guard = 'guard_blade'; run(1); u.guard = 'guard_blade_hi'; u.guardT = 0.36; run(0.1); const f1 = F.lc.gf; run(0.4);
       assert(F.lc.g0 === 'guard_blade' && F.lc.g1 === 'guard_blade_hi' && f1 > 0.2 && f1 < 0.4 && F.lc.gf === 1, 'garde : passage en fondu d\'une direction à l\'autre'); }
   } finally { AF.flowPlay.rate = RT; }
+});
+await test('Encaisser : un ressort par zone (tête, bras, jambe) selon force, armure, casque ; titubation à vrais pas face au coup ; se relever lent, blessé ou vite ; assommé sans réflexe ; fatigue de l\'échange', async () => {
+  const HR = M.hit_read, AL = await import(SRC + 'anim_lib.js'), AF = await import(SRC + 'anim_flow.js'), AG = await import(SRC + 'anim_graph.js'), LO = await import(SRC + 'loco.js'), THREE = await import('./vendor/three.module.min.js');
+  const SF = await import(SRC + 'stagger_fx.js');
+  // ressort amorti : premier pic voulu, calme en 0,45 s ; dosage
+  const sp = [0, HR.kick(18, 0.6)]; let mx = 0, at = 0; for (let k = 0; k < 120; k++) { HR.spring(sp, 18, 0.6, 1 / 240); if (sp[0] > mx) { mx = sp[0]; at = (k + 1) / 240; } }
+  for (let k = 0; k < 90; k++) HR.spring(sp, 18, 0.6, 1 / 240);
+  assert(Math.abs(mx - 1) < 0.03 && at > 0.04 && at < 0.1 && Math.abs(sp[0]) < 0.02, 'pic ' + mx.toFixed(3) + ' à ' + at.toFixed(3) + ' s, reste ' + sp[0].toFixed(3));
+  const A = (z, o, f = 1.5, k = 'cut') => HR.hitAmp(z, f, k, o || {});
+  assert(A('head', { helm: 1 }) < A('head') * 0.55 && A('arm', { ar: 1 }) < A('arm') * 0.65 && A('leg', { rep: 1 }, 1) > A('leg', null, 1) * 1.2 && A('leg', { rep: 1 }) <= HR.HIT.max && A('head', { kg: 110 }) < A('head') && A('arm', null, 1.5, 'blunt') > A('arm') && A('arm', null, 0.2) < A('arm', null, 2.5), 'casque, armure, même zone, masse, arme qui écrase, force');
+  assert(A('body') === 0 && HR.zoneOf(1) === 'head' && HR.zoneOf(3) === 'arm' && HR.sideOf(3) === -1 && HR.sideOf(4) === 1 && HR.zoneOf(0) === null && HR.hitW('blunt')[1] > 0 && HR.hitW('cut')[0] > HR.hitW('blunt')[0], 'torse = sursaut d\'anim_touch ; zones et côtés ; masse lente et en retard');
+  // titubation
+  assert(HR.stepsOf(0) === 1 && HR.stepsOf(1) === 2 && HR.stepsOf(2) === 3 && HR.stepsOf(1, 0.8) === 3 && Math.abs(HR.stepLen(1) / HR.stepLen(0) - 0.6) < 1e-9, '1 à 3 pas, un de plus fatigué, chacun 0,6 fois le précédent');
+  let prev = 0, mono = true; for (let t = 0; t <= 1.2; t += 0.02) { const d = HR.stepAt(t, 3, 1); if (d < prev - 1e-9) mono = false; prev = d; }
+  assert(mono && Math.abs(HR.stepAt(9, 3, 1) - (HR.stepLen(0) + HR.stepLen(1) + HR.stepLen(2))) < 1e-9, 'distance qui croît puis s\'arrête au dernier pas');
+  // se relever ; fatigue
+  assert(HR.upOf(20, 100, 0, 0, true) === 'hurt' && HR.upOf(80, 100, 4, 0, true) === 'hurt' && HR.upOf(80, 100, 0, 0, true) === 'fast' && HR.upOf(80, 100, 0, 200, true) === '' && HR.upOf(45, 100, 0, 0, true) === '' && HR.upOf(80, 100, 0, 0, false) === '', 'blessé, urgent, lent (fatigué, mi-vie, rien ne presse)');
+  assert(HR.tireCost('blow', 1) > HR.tireCost('blow') && HR.tireCost('heavy') > HR.tireCost('blow') && HR.tireMul(1, 0, 0) === 1.3 && HR.tireMul(0, 150, 0) === 0.7 && HR.tireBase(255) === 0.3 && HR.breathOf(1)[0] === 0.9 && HR.breathOf(0)[1] === 0.02, 'coûts, armure, endurance, plancher, souffle');
+  // clips et choix du geste
+  const I = (n) => AL.libInfo(n), has = (n) => !!I(n);
+  assert(I('get_up_fast').src.rate === 1.4 && I('get_up_hurt').d === 2.6 && I('knock_out').ev.some((v) => v[1] === 'thud') && I('lie_ko').loop && has('hands_knees'), 'clips : relevé vif, relevé blessé, assommé (choc au sol), à terre sans connaissance, hors d\'haleine');
+  assert(AG.resolve('wake', 0, { upK: 'hurt' }, has, 'down') === 'get_up_hurt' && AG.resolve('wake', 0, { upK: 'fast' }, has, 'down') === 'get_up_fast' && AG.resolve('wake', 0, {}, has, 'down') === 'get_up' && AG.resolve('get_up', 0, { upK: 'fast' }, has, 'stand') === 'get_up_fast', 'relevé selon l\'état');
+  assert(AG.transition('down', 'stand', has, { upK: 'hurt' })[0] === 'get_up_hurt' && AG.transition('down', 'stand', has)[0] === 'get_up' && AG.resolve('down', 0, { koV: 1 }, has, 'stand') === 'knock_out' && AG.resolve('down', 0, {}, has, 'stand') === 'knock_down' && AG.poseOf('lie_ko') === 'down' && AG.CLEAR.test('get_up_hurt'), 'passage à terre -> debout, assommé sans réflexe');
+  // titubation dans le moteur : la réaction garde le haut du corps, les jambes vont à l'allure ; loco recule face au coup
+  const root = new THREE.Object3D(); for (const n of ['Hips', 'Spine', 'Chest', 'Neck', 'Head', 'UpperArm_L', 'LowerArm_L', 'Hand_L', 'UpperArm_R', 'LowerArm_R', 'Hand_R', 'UpperLeg_L', 'LowerLeg_L', 'Foot_L', 'UpperLeg_R', 'LowerLeg_R', 'Foot_R']) { const b = new THREE.Bone(); b.name = n; root.add(b); }
+  const F = AF.createFlow(root, [], 0.3), L = { root, mixer: new THREE.AnimationMixer(root), rec: new Map(), recs: [] }, scene = new THREE.Object3D(), m = new THREE.Object3D(), foe = new THREE.Object3D();
+  scene.add(m); scene.add(foe); foe.position.set(0, 0, 2); const u = m.userData; Object.assign(u, { spd: 0, post: 0, lodNear: true, rig: { flow: F } });
+  const run = (t, dt = 1 / 60) => { for (let k = 0; k < t / dt; k++) { LO.stepLocomotion(m, 0, 0, dt, null); AF.flowStep(F, L, u, dt, m); SF.stepStagger(dt); } };
+  run(0.3); const e = AF.flowPlay(F, u, 'stagger_back'), g = SF.stagger.from(m, foe, 1);
+  assert(e && g && g.n === 2 && u.stg && e.nolo, 'titubation : 2 pas, la réaction laisse les jambes');
+  let back = 0, yaw = 0; for (let k = 0; k < 40; k++) { run(1 / 60); back = Math.min(back, m.position.z); yaw = Math.max(yaw, Math.abs(m.rotation.y)); }
+  assert(back < -0.45 && yaw < 1e-6 && F.lc.m > 0.3, 'il recule de ' + (-back).toFixed(2) + ' m en marchant (allure ' + F.lc.m.toFixed(2) + '), toujours face au coup');
+  run(2.5); assert(!u.stg && Math.hypot(m.position.x, m.position.z) < 0.05, 'puis il revient sur sa case');
+  // ressort de zone dans le moteur : un coup reçu après un long moment loin de la caméra se voit quand même
+  const HBm = await import(SRC + 'hit_body.js'), AB = await import(SRC + 'anim_blend.js'), H = AB.ANIM_HOOKS, R = { flow: F }, head = root.getObjectByName('Head');
+  const post = (n) => { let mx = 0; for (let k = 0; k < n; k++) { if (H.rigPre) H.rigPre(R, L); AF.flowStep(F, L, u, 1 / 60, m); const q0 = head.quaternion.clone(); H.rigPost(R, L, u, 1 / 60, m); mx = Math.max(mx, q0.angleTo(head.quaternion)); } return mx; };
+  HBm.hitBody(m, 1, 1.5, 'cut', {}); const a1 = post(10); for (let k = 0; k < 120; k++) AF.flowStep(F, L, u, 1 / 60, m);
+  HBm.hitBody(m, 1, 1.5, 'cut', {}); const a2 = post(10);
+  assert(a1 > 0.15 && a2 > 0.15, 'tête rejetée : ' + a1.toFixed(2) + ' puis ' + a2.toFixed(2) + ' rad après 2 s sans retouche');
 });
 // <<< tests anim réaliste
 const ok = results.filter((r) => r[0]).length;

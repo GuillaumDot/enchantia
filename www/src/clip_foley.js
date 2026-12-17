@@ -7,7 +7,7 @@
 export const FOLEY = Object.freeze({
   // postures (clips_move)
   sit_down: '.25:body .7:sit', chair_sit: '.2:body .6:seat', lie_down: '.3:body .9:lie 1.2:body', sit_lie: '.3:body .6:lie',
-  bed_in: '.4:seat .8:body 1.2:lie', kneel_down: '.15:body .5:knee', get_up: '.25:body .9:scuff', go_prone: '.3:body .7:lie',
+  bed_in: '.4:seat .8:body 1.2:lie', kneel_down: '.15:body .5:knee', get_up: '.25:body .9:scuff', get_up_fast: '.25:body .9:scuff', get_up_hurt: '.35:body 1.4:knee 2.1:scuff', knock_out: '.2:body', hands_knees: '.5:v_sigh 1.5:v_sigh', go_prone: '.3:body .7:lie',
   crawl: '.35:scuff 1.1:scuff',
   // vie de tous les jours (clips_life)
   wave: '.4:body', bow: '.5:body', shrug: '.3:body', clap: '.15:clap', cheer: '.15:v_cheer', laugh: '.1:v_laugh', yawn: '.3:v_yawn',

@@ -62,7 +62,7 @@ function stand(F, walking) { // « idle » ou « walk » : on quitte la tenue en
   if (pend && pend.stance) { F.act.then = { stance: null }; return F.act; }
   if (walking && F.act && !F.act.out && !F.act.then && !F.act.lock && on(F.act, 'lo')) leave(F.act, 0.22); // il repart : le geste en cours lui rend ses jambes
   if (!cur || (walking && !cur.D.mask.lo && KEEP_WALK.test(cur.D.name.split('@')[0]))) return cur;
-  const tr = transition(cur.D.pose, POSTURE[F.lc.post], F.has);
+  const tr = transition(cur.D.pose, POSTURE[F.lc.post], F.has, F.u);
   if (tr) { const T = def(F, tr[0]), a = enter(F, T, 2, tr[1], tr[2] * (walking ? 1.25 : 1), T.in); a.then = { stance: null }; a.lock = true; return a; }
   leave(cur, cur.D.out); F.stance = null; return null;
 }
@@ -83,13 +83,13 @@ export function flowPlay(F, u, name, dir, opt) {
     if (D.hit > 0 && flowPlay.warp) e.W = flowPlay.warp(u, n, D); // anticipation | frappe | récupération (strike_fx.js)
     if (CLEAR.test(n) && cur) e.then = { stance: null };
     else if (D.src.next) { e.then = { stance: def(F, D.src.next), life }; e.lock = !!D.mask.lo; } // geste qui débouche sur une tenue (jeté à terre, ligne lancée)
-    else e.nolo = pose !== 'stand' && D.pose === 'stand' && !D.src.tr;
+    else e.nolo = (pose !== 'stand' && D.pose === 'stand' && !D.src.tr) || !!(opt && opt.nolo); // opt.nolo : les jambes à l'allure (titubation à vrais pas, stagger_fx.js)
     F.dead = false; return e;
   }
   if (cur && cur.D === D) { if (life) cur.life = life; return cur; }
   if (F.act && !F.act.out && F.act.then && F.act.then.stance === D) return F.act;
   F.dead = HOLDS.test(n);
-  const from = cur ? cur.D.pose : POSTURE[F.lc.post], tr = F.dead ? null : transition(from, D.pose, F.has);
+  const from = cur ? cur.D.pose : POSTURE[F.lc.post], tr = F.dead ? null : transition(from, D.pose, F.has, u);
   if (tr) { const T = def(F, tr[0]), a = enter(F, T, 2, tr[1], tr[2], T.in); a.then = { stance: D, life }; return a; }
   if (!F.dead && from !== 'stand' && D.pose !== from && transition(from, 'stand', F.has)) { const a = stand(F, false); if (a && a.then) { a.re = [name, dir, opt]; return a; } } // pas de passage direct (à genoux -> attablé) : on se relève, puis on y va
   for (const o of F.ents) if (o.tier === 2 && o.then && !o.then.post) { o.then = null; leave(o, 0.12); }
@@ -99,7 +99,7 @@ export function flowPlay(F, u, name, dir, opt) {
 function locoStep(F, u, dt, mesh) { // poids des allures selon la posture et la vitesse, phase de pas commune
   const lc = F.lc, W = lc.w, spd = u.spd || 0, post = Math.min(2, u.post | 0);
   if (post !== lc.post) {
-    const tr = !F.dead && !(stanceOf(F) && F.stance.D.mask.lo) && transition(POSTURE[lc.post], POSTURE[post], F.has);
+    const tr = !F.dead && !(stanceOf(F) && F.stance.D.mask.lo) && transition(POSTURE[lc.post], POSTURE[post], F.has, u);
     lc.post = post;
     if (tr) { const T = def(F, tr[0]), a = enter(F, T, 2, tr[1], tr[2], T.in); a.then = { post: 1 }; lc.frz = a; } // la posture change sous le geste de passage
   }
@@ -117,7 +117,7 @@ function locoStep(F, u, dt, mesh) { // poids des allures selon la posture et la 
   const sk = 1 + (strideK(spd) - 1) * (1 - r), mov = W.walk + W.limp + W.run + W.cwalk + W.crawl;
   const stride = (mov > 0.01 ? (W.walk * 1.5 * sk + W.limp * 1.2 + W.run * 2.9 + W.cwalk * 1.15 + W.crawl * 0.95) / mov : 1.5) * F.rest.k * ((u.look && u.look.height) || 1) * (u.gait ? 2 - u.gait.tempo : 1); // chacun sa foulée (gait.js)
   F.strideK = sk;
-  const bk = u.faceLock && u.mv && u.mv.vx * Math.sin(mesh.rotation.y) + u.mv.vz * Math.cos(mesh.rotation.y) < -0.1 ? -1 : 1; // il recule face à ce qu'il tire (gfx_contact.js) : le pas se déroule à l'envers
+  const bk = (u.faceLock || u.stg) && u.mv && u.mv.vx * Math.sin(mesh.rotation.y) + u.mv.vz * Math.cos(mesh.rotation.y) < -0.1 ? -1 : 1; // il recule face à ce qu'il tire (gfx_contact.js) : le pas se déroule à l'envers
   lc.ph = (lc.ph + (bk * spd / stride + lc.shuf * (1 - m) * 1.5) * dt + 1) % 1; lc.it += dt * (0.88 + F.ph0 * 0.24); // chacun son tempo au repos
   const half = lc.ph < 0.5 ? 0 : 1;
   if (half !== lc.half) { lc.half = half; if (m > 0.4 && lc.p[2] < 0.5 && u.lodNear && ANIM_HOOKS.footstep) ANIM_HOOKS.footstep(mesh); }

@@ -39,12 +39,25 @@ function collapse(L) { // après le mixer (qui n'anime que les rotations) : memb
   for (const n of FOLD) { const b = L.root.getObjectByName(n); if (!b) continue; if (b.userData.lost) b.scale.setScalar(1e-4); else if (b.userData.rs) b.scale.copy(b.userData.rs); }
 }
 
-function capeSway(R, L, u, dt) {
+// Cape : collée au dos (balancement ≤ 0,2 rad) en chute, relevé et grimpe ; buste plié en avant, elle se raccourcit au lieu de
+// pointer derrière comme une planche (le tissu retombe sur les reins).
+const CAPE_FIX = /^(knock_|topple_|lie_|get_up|hands_knees|stagger_|climb|mantle|hang|ledge|wall_|fall|down)/, CAPE = { fix: 0.2, bend: 0.3, k: 0.75, min: 0.55 };
+const vC = new THREE.Vector3(), vN = new THREE.Vector3(), vF = new THREE.Vector3(), qR = new THREE.Quaternion();
+function capeBend(L, mesh) { // inclinaison avant du buste (rad, monde)
+  const c = L.cape.parent, n = L.neckB || (L.neckB = L.root.getObjectByName('Neck')); if (!c || !n || !mesh) return 0;
+  n.updateWorldMatrix(true, false); c.getWorldPosition(vC); n.getWorldPosition(vN); vN.sub(vC); if (vN.lengthSq() < 1e-6) return 0;
+  mesh.getWorldQuaternion(qR); vF.set(0, 0, 1).applyQuaternion(qR); return Math.asin(Math.max(-1, Math.min(1, vN.normalize().dot(vF))));
+}
+function capeSway(R, L, u, dt, mesh) {
   if (!L.cape) return;
-  const room = u.capeMax ?? 9, free = /^sit_/.test(R.fu || '') ? 0.35 : u.spd > 3.2 ? 0.55 : u.spd > 0.5 ? 0.32 : 0.05, target = Math.min(room, u.capeHold ? Math.min(free, 0.08) : free); // sous un sac ou un bouclier, la cape ne balance pas ; room : la place derrière le dos (body_clear.js)
-  R.capeA += (target - R.capeA) * Math.min(1, dt * (R.capeA > room ? 12 : 4)); R.capeT += dt;
-  L.cape.rotation.x = L.cape.userData.rest + R.capeA + Math.sin(R.capeT * 2.1) * 0.02;
+  const room = u.capeMax ?? 9, fix = CAPE_FIX.test(R.fu || '') || CAPE_FIX.test(R.lo || '');
+  let free = /^sit_/.test(R.fu || '') ? 0.35 : u.spd > 3.2 ? 0.55 : u.spd > 0.5 ? 0.32 : 0.05; if (fix) free = Math.min(free, CAPE.fix);
+  const target = Math.min(room, u.capeHold ? Math.min(free, 0.08) : free); // sous un sac ou un bouclier, la cape ne balance pas ; room : la place derrière le dos (body_clear.js)
+  R.capeA += (target - R.capeA) * Math.min(1, dt * (R.capeA > room || fix ? 12 : 4)); R.capeT += dt;
+  L.cape.rotation.x = L.cape.userData.rest + R.capeA + Math.sin(R.capeT * 2.1) * 0.02 * (fix ? 0.3 : 1);
   L.cape.rotation.z = Math.sin(R.capeT * 1.3) * 0.03 * (0.5 + R.capeA);
+  const b = u.lodNear !== false ? capeBend(L, mesh) : 0, sy = b > CAPE.bend ? Math.max(CAPE.min, 1 - CAPE.k * (b - CAPE.bend)) : 1;
+  R.capeY = (R.capeY || 1) + (sy - (R.capeY || 1)) * Math.min(1, dt * 10); L.cape.scale.y = (L.cape.userData.sy || (L.cape.userData.sy = L.cape.scale.y)) * R.capeY;
 }
 
 function moveSockets(from, to) { // armes / boucliers suivent le LOD affiché
@@ -68,7 +81,7 @@ function update(dt, mesh) {
   const L = R.lods[R.cur];
   flowStep(F, L, u, dt, mesh); R.fu = F.fu; R.lo = F.lo; R.strideK = F.strideK; R.busy = F.busy;
   injure(L, u.injury | 0); L.mixer.update(dt); if (ANIM_HOOKS.lookPre) ANIM_HOOKS.lookPre(R, L); if (ANIM_HOOKS.rigFirst) ANIM_HOOKS.rigFirst(R, L); collapse(L); if (ANIM_HOOKS.clearPre) ANIM_HOOKS.clearPre(R, L); if (ANIM_HOOKS.climbPre) ANIM_HOOKS.climbPre(R, L); if (ANIM_HOOKS.feetPre) ANIM_HOOKS.feetPre(R, L); if (ANIM_HOOKS.rigPre) ANIM_HOOKS.rigPre(R, L); // retouches de l'image d'avant défaites, dans l'ordre inverse : regard (npc_life.js, posé le dernier), puis anim_inert.js, anim_touch.js
-  if (u.lodNear !== false) { postPose(R, L, u, dt); if (ANIM_HOOKS.rigPost) ANIM_HOOKS.rigPost(R, L, u, dt, mesh); if (ANIM_HOOKS.feetPost) ANIM_HOOKS.feetPost(R, L, u, dt, mesh); if (ANIM_HOOKS.climbPost) ANIM_HOOKS.climbPost(R, L, u, dt, mesh); if (ANIM_HOOKS.clearPost) ANIM_HOOKS.clearPost(R, L, u, dt, mesh); } capeSway(R, L, u, dt); // pieds sur le sol réel : foot_plant.js ; mains et pieds sur les prises : climb_ik.js ; rien ne traverse le décor : body_clear.js
+  if (u.lodNear !== false) { postPose(R, L, u, dt); if (ANIM_HOOKS.rigPost) ANIM_HOOKS.rigPost(R, L, u, dt, mesh); if (ANIM_HOOKS.feetPost) ANIM_HOOKS.feetPost(R, L, u, dt, mesh); if (ANIM_HOOKS.climbPost) ANIM_HOOKS.climbPost(R, L, u, dt, mesh); if (ANIM_HOOKS.clearPost) ANIM_HOOKS.clearPost(R, L, u, dt, mesh); } capeSway(R, L, u, dt, mesh); // pieds sur le sol réel : foot_plant.js ; mains et pieds sur les prises : climb_ik.js ; rien ne traverse le décor : body_clear.js
   if (ANIM_HOOKS.rigLast) ANIM_HOOKS.rigLast(R, L, u, dt, mesh); // rattrapage des sauts de pose et élan, en dernier
 }
 

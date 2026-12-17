@@ -7,10 +7,10 @@ import { varyOf } from './gest_vary.js';
 export const LOOPS = /^(idle|idle_breath|walk|walk_cycle|swing|limp_injured|guard|prone|sleep_curled|flee_cower|hold_lantern|forge_hammer|sit_tavern|sit_ground|carry_wounded|work_homemaker|crouch|talk)$/; // boucles livrées avec le modèle
 export const HOLDS = /^(death_fall_\d|die_[a-z]+)$/; // morts : la dernière pose est tenue, le corps ne se relève plus de lui-même
 export const KEEP_WALK = /^(hold_lantern|carry|carry_wounded|guard|shiver|sow|hold_wound|surrender|arms_crossed|push_heavy|pull_drag|carry_heavy|cradle|bound|weep|carry_front|carry_hug|carry_strain|carry_side|carry_shoulder|carry_sack)$/; // gestes du haut du corps gardés en marchant
-export const CLEAR = /^(wake|get_up)$/; // gestes qui finissent debout : la tenue d'avant (couché, à terre) s'efface dessous
+export const CLEAR = /^(wake|get_up|get_up_fast|get_up_hurt)$/; // gestes qui finissent debout : la tenue d'avant (couché, à terre) s'efface dessous
 
 const POSE = { sit_ground: 'sit', sit_eat: 'sit', sit_drink: 'sit', beg: 'sit', sit_warm: 'sit', sit_rest: 'sit', sit_hug: 'sit', sit_tavern: 'chair', chair_eat: 'chair', chair_drink: 'chair', sleep_curled: 'lie', sleep_bed: 'bed',
-  prone: 'prone', kneel: 'kneel', pray: 'kneel', mourn: 'kneel', wash: 'kneel', butcher: 'kneel', rummage: 'kneel', tend_fire: 'kneel', pain_kneel: 'kneel', knock_down: 'down', lie_hurt: 'down', milk: 'crouch',
+  prone: 'prone', kneel: 'kneel', pray: 'kneel', mourn: 'kneel', wash: 'kneel', butcher: 'kneel', rummage: 'kneel', tend_fire: 'kneel', pain_kneel: 'kneel', knock_down: 'down', lie_hurt: 'down', knock_out: 'down', lie_ko: 'down', milk: 'crouch',
   beg_mercy: 'kneel', propose: 'kneel', cover_head: 'crouch', pick_lock: 'crouch', drive_reins: 'chair', write_sit: 'chair', die_chair: 'chair',
   mend_net: 'sit', fletch: 'sit', meditate: 'sit', rattle_cup: 'sit', gut_fish: 'kneel', pick_low: 'kneel', check_wheel: 'crouch' }; // gestes de métier (clips_trade)
 export const poseOf = (name) => (name ? POSE[name.split('@')[0]] || (HOLDS.test(name) ? 'down' : 'stand') : 'stand'); // « nom@variante » (anim_lib) : la posture du geste d'origine
@@ -20,10 +20,16 @@ const TRANS = { 'stand>sit': ['sit_down', 1, 1], 'sit>stand': ['sit_down', -1, 1
   'stand>lie': ['lie_down', 1, 1], 'lie>stand': ['lie_down', -1, 0.9], 'stand>bed': ['bed_in', 1, 1], 'bed>stand': ['bed_in', -1, 0.95], 'stand>kneel': ['kneel_down', 1, 1], 'kneel>stand': ['kneel_down', -1, 1.2],
   'stand>prone': ['go_prone', 1, 1], 'prone>stand': ['go_prone', -1, 1.1], 'crouch>prone': ['go_prone', 1, 1.4], 'prone>crouch': ['go_prone', -1, 1.4], 'down>stand': ['get_up', 1, 1], 'sit>lie': ['sit_lie', 1, 1], 'lie>sit': ['sit_lie', -1, 1],
   'crouch>sit': ['sit_down', 1, 1.5], 'sit>crouch': ['sit_down', -1, 1.5], 'crouch>kneel': ['kneel_down', 1, 1.6], 'kneel>crouch': ['kneel_down', -1, 1.6] };
-export function transition(from, to, has) { const t = from === to ? null : TRANS[from + '>' + to]; return t && has(t[0]) ? t : null; }
+// u.upK (fight_fx, hit_read.upOf) : se relever blessé ('hurt') ou vite ('fast') ; sinon le relevé lent.
+const UP = { hurt: ['get_up_hurt', 1, 1], fast: ['get_up_fast', 1, 1] };
+export function transition(from, to, has, u) {
+  const t = from === to ? null : TRANS[from + '>' + to], v = t && t[0] === 'get_up' && u && UP[u.upK];
+  return v && has(v[0]) ? v : t && has(t[0]) ? t : null;
+}
+const upName = (u) => (UP[u.upK] ? UP[u.upK][0] : null);
 
 // Fondus [entrée, sortie] en secondes : un coup reçu claque, une attaque part vite et retombe souplement, une posture se prend sans hâte.
-const FADES = [[/^(flinch|hit_|stagger|parry|block|dodge|disarm|knock_down|topple_|startle|stumble|run_stop|land_)/, 0.07, 0.24], [/^(attack|slash|thrust|punch|kick|chop_down|shield_bash|throw|stab|bow_|jab|cross|uppercut|knee_|elbow_|pommel|lunge|spin_|overhead|sweep_|staff_|hook_|body_blow)/, 0.09, 0.26],
+const FADES = [[/^(flinch|hit_|stagger|parry|block|dodge|disarm|knock_down|knock_out|topple_|startle|stumble|run_stop|land_)/, 0.07, 0.24], [/^(attack|slash|thrust|punch|kick|chop_down|shield_bash|throw|stab|bow_|jab|cross|uppercut|knee_|elbow_|pommel|lunge|spin_|overhead|sweep_|staff_|hook_|body_blow)/, 0.09, 0.26],
   [/^(wake|get_up|go_prone|lie_down|bed_in|kneel_down|chair_sit|die_|vault)/, 0.2, 0.34], [/^(sit_|sleep|prone|crouch|kneel|pray|mourn|beg|chair_|flee_cower|wash|butcher|rummage|tend_fire|lie_|death|milk|beg_mercy|propose|cover_head|pick_lock|drive_reins|write_sit|lean_)/, 0.4, 0.4]]; // les passages d'abord : « kneel_down » commence comme la tenue « kneel »
 export function fadeOf(name, src) {
   let a = 0.2, b = 0.3;
@@ -60,9 +66,10 @@ export function resolve(name, dir, u, has, pose) {
   }
   if (name === 'dodge') return pick(dir === undefined || Math.abs(dir) < 0.6 || Math.abs(dir) > 2.5 ? 'dodge_back' : dir > 0 ? 'dodge_r' : 'dodge_l', 'parry'); // on s'efface à l'opposé du coup
   if (name === 'parry') return pick(u.shield ? 'block' : null, 'parry', 'block');
-  if (name === 'down' || name === 'fall') return LYING.test(pose || '') ? pick('hit_down') : pick(pose === 'kneel' || pose === 'crouch' ? 'topple_kneel' : pose === 'sit' || pose === 'chair' ? 'topple_sit' : null, 'knock_down', 'death_fall_1');
+  if (name === 'down' || name === 'fall') return LYING.test(pose || '') ? pick(u.koV ? 'lie_ko' : null, 'hit_down') : pick(pose === 'kneel' || pose === 'crouch' ? 'topple_kneel' : pose === 'sit' || pose === 'chair' ? 'topple_sit' : null, u.koV ? 'knock_out' : null, 'knock_down', 'death_fall_1'); // assommé (u.koV) : sans réflexe
   if (name === 'slip') return pick('stagger_back', 'flinch_front');
-  if (name === 'wake') return pose === 'down' ? pick('get_up', 'wake') : low && pose !== 'lie' && pose !== 'prone' ? 'idle' : pick('wake'); // assis, à genoux, au lit : le geste de passage à l'envers
+  if (name === 'get_up') return pick(upName(u), 'get_up');
+  if (name === 'wake') return pose === 'down' ? pick(upName(u), 'get_up', 'wake') : low && pose !== 'lie' && pose !== 'prone' ? 'idle' : pick('wake'); // assis, à genoux, au lit : le geste de passage à l'envers
   if (name === 'eat') return pick(pose === 'sit' ? 'sit_eat' : pose === 'chair' ? 'chair_eat' : low ? 'bite' : 'eat', 'bite', 'drink_potion');
   if (name === 'drink') return pick(pose === 'sit' ? 'sit_drink' : pose === 'chair' ? 'chair_drink' : null, 'drink_potion');
   if (name === 'pickup' || name === 'place') return pick(low ? 'pickup_low' : 'pickup', 'loot_chest');

@@ -6,15 +6,14 @@
 //    buste qui suit, bassin qui descend sous un coup lourd (−0,06), dos qui se creuse puis plonge sur un coup de haut en bas ;
 //    coup manqué : l'arme passe dans le vide et le buste la suit au-delà de sa pose (ressort amorti ζ = 0,4) avant de revenir.
 // Retouches défaites à l'image suivante là où le mixer n'a pas réécrit l'os ; seulement près de la caméra (u.lodNear).
-import * as THREE from '../vendor/three.module.min.js';
 import './anim_touch.js'; // ses crochets d'abord : on s'y enchaîne
 import { ANIM_HOOKS } from './anim_blend.js';
 import { flowPlay } from './anim_flow.js';
 import { libInfo } from './anim_lib.js';
 import { warpOf, warpT, lockLeft, stopOf, cutOf, HEAVY, READ } from './fight_read.js';
+import { addOf, addAxes, addTurn, addDrop, addUndo } from './rig_add.js';
 
-const O = { heavy: false, heft: 0, tire: 0, miss: false }, NAMES = ['Hips', 'Spine', 'Chest'], UP = new THREE.Vector3(0, 1, 0), X = new THREE.Vector3(1, 0, 0);
-const qP = new THREE.Quaternion(), qM = new THREE.Quaternion(), qD = new THREE.Quaternion(), q0 = new THREE.Quaternion(), vA = new THREE.Vector3();
+const O = { heavy: false, heft: 0, tire: 0, miss: false }, NAMES = ['Hips', 'Spine', 'Chest'], UP = addAxes.UP;
 const sm = (x) => (x <= 0 ? 0 : x >= 1 ? 1 : x * x * (3 - 2 * x)), clamp = (x, a, b) => (x < a ? a : x > b ? b : x);
 const hitOf = (I) => { if (!I || !I.ev) return -1; for (const v of I.ev) if (v[1] === 'hit') return v[0]; return -1; };
 
@@ -39,21 +38,9 @@ export function halt(m, k) {
   F.hs = Math.max(F.hs || 0, stopOf(k)); F.hsK = READ.rate;
 }
 
-function init(L) { const T = { b: {}, q0: {}, q1: {}, on: [], y0: 0, y1: 0, yOn: false, x: 0, v: 0, t2: -1 }; for (const n of NAMES) { T.b[n] = L.root.getObjectByName(n); T.q0[n] = new THREE.Quaternion(); T.q1[n] = new THREE.Quaternion(); } L.stk = T; return T; }
-function turn(T, n, axis, a) { // rotation de a autour d'un axe du monde, appliquée à l'os n
-  const b = T.b[n]; if (!b || Math.abs(a) < 1e-4) return;
-  if (!T.on.includes(n)) { T.q0[n].copy(b.quaternion); T.on.push(n); }
-  qD.setFromAxisAngle(axis, a); b.parent.getWorldQuaternion(qP); q0.copy(qP).invert().multiply(qD).multiply(qP); b.quaternion.premultiply(q0); T.q1[n].copy(b.quaternion);
-}
-function undo(L) {
-  const T = L.stk; if (!T) return;
-  for (const n of T.on) { const b = T.b[n]; if (b.quaternion.equals(T.q1[n])) b.quaternion.copy(T.q0[n]); }
-  T.on.length = 0; if (T.yOn && T.b.Hips && T.b.Hips.position.y === T.y1) T.b.Hips.position.y = T.y0; T.yOn = false;
-}
-
 function post(R, L, u, dt, mesh) {
   const F = R.flow, a = F && F.act, W = a && a.W, T = L.stk; if (!W && !(T && (T.x || T.v))) return;
-  const S = T || init(L); if (!S.b.Hips) return;
+  const S = T || Object.assign(addOf(L, 'stk', NAMES), { x: 0, v: 0, t2: -1 }); if (!S.b.Hips) return;
   let tw = 0, lean = 0, dip = 0;
   if (W) {
     const t = a.t, d = a.D.d, w = a.w, h = W.h ? 1.5 : 1, k = W.s * W.p * h * w;
@@ -63,11 +50,11 @@ function post(R, L, u, dt, mesh) {
     if (W.m && S.t2 !== W && t >= W[2]) { S.t2 = W; S.v += 2.4 * W.s * h; } // manqué : rien n'arrête l'arme, le buste file au-delà
   }
   if (S.x || S.v) { const om = 14, z = 0.4; S.v += (-om * om * S.x - 2 * z * om * S.v) * dt; S.x = clamp(S.x + S.v * dt, -0.25, 0.25); if (Math.abs(S.x) < 1e-3 && Math.abs(S.v) < 0.02) S.x = S.v = 0; }
-  mesh.getWorldQuaternion(qM); vA.copy(X).applyQuaternion(qM);
-  turn(S, 'Spine', UP, clamp(tw * 0.6, -0.28, 0.28)); turn(S, 'Spine', vA, clamp(lean, -0.28, 0.28)); turn(S, 'Chest', UP, clamp(tw * 0.5 + S.x, -0.42, 0.42)); // le dos tourne, pas le bassin : les pieds restent plantés
-  if (dip) { const H = S.b.Hips; S.y0 = H.position.y; H.position.y += dip * (F.rest ? F.rest.k : 1); S.y1 = H.position.y; S.yOn = true; }
+  addAxes(S, mesh);
+  addTurn(S, 'Spine', UP, clamp(tw * 0.6, -0.28, 0.28)); addTurn(S, 'Spine', S.ax, clamp(lean, -0.28, 0.28)); addTurn(S, 'Chest', UP, clamp(tw * 0.5 + S.x, -0.42, 0.42)); // le dos tourne, pas le bassin : les pieds restent plantés
+  if (dip) addDrop(S, 'Hips', dip * (F.rest ? F.rest.k : 1));
 }
 
 const pre = ANIM_HOOKS.rigPre, last = ANIM_HOOKS.rigPost;
-ANIM_HOOKS.rigPre = (R, L) => { undo(L); if (pre) pre(R, L); };
+ANIM_HOOKS.rigPre = (R, L) => { addUndo(L.stk); if (pre) pre(R, L); };
 ANIM_HOOKS.rigPost = (R, L, u, dt, mesh) => { if (last) last(R, L, u, dt, mesh); post(R, L, u, dt, mesh); };
