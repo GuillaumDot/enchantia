@@ -59,7 +59,7 @@ export function coronFolk(s, taken, settle, hh = 1) {
           const se = s.ext[sp]; Object.assign(se, { sex: 1, fam, spouse: head, mine: m.key, age: Math.max(18, he.age + ((h >>> 20) % 9) - 4) }); if (sj) se.mj = sj; if (site) se.site = t.key;
           he.spouse = sp; mem.push(sp);
           setNpc(s, head, { bitFlags: FL.CIVIL | FL.ALIVE | FL.MARRIED }); setNpc(s, sp, { bitFlags: FL.CIVIL | FL.ALIVE | FL.MARRIED, householdId: hh });
-          for (let c = 0; c < (h >>> 22) % 3 + 1; c++) { // les enfants ; l'aîné passé onze ans descend avec son père
+          for (let c = 0; c < (h >>> 22) % 3; c++) { // les enfants ; l'aîné passé onze ans descend avec son père (0 à 2)
             const age = 4 + ((h >>> (24 + c * 2)) % 10), gj = age >= 11 ? hire('galibot') : null;
             const ci = settle(s, l.door[0], l.door[1], 5, taken, { ...base, ...(gj ? { work: gj.w, wf: gj.f } : { work: l.door }) }); if (ci < 0) break;
             const ce = s.ext[ci]; Object.assign(ce, { fam, kin: c & 1 ? sp : head, sex: (h >>> (9 + c)) & 1, age, parents: [head, sp], mine: m.key }); if (gj) ce.mj = 'galibot'; if (site) ce.site = t.key;
