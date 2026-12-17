@@ -1,12 +1,13 @@
 // www/src/home_fx.js — Mise en scène des maisons vivantes (intrude.js, theft_law.js, keys.js) : ce que crie l'habitant surpris chez lui
 // selon sa réaction (il se défend, a peur, croit l'intrus, appelle la garde), le bandeau du héros pris à voler (pas de l'échelle),
-// le voleur des repaires condamné, la pendaison sur la place, la clé confiée. Aucun état de jeu.
+// le voleur des repaires condamné, la pendaison sur la place, la clé confiée, les coups à la porte (knock.js). Aucun état de jeu.
 import { getNpc } from './state.js';
 import { showBark } from './npc_barks.js';
 import { playAt } from './audio.js';
 import { placeName } from './repute.js';
 import { LADDER_FR } from './theft_law.js';
 import { personOf } from './npc_names.js';
+import { playAction } from './anim3d.js';
 
 const N = {}, CELL = 2;
 const SAY = {
@@ -42,6 +43,10 @@ export function feedHomeFx(app, ev) {
       else { const n = getNpc(s, e.idx, N); if (near(s, n.gridX, n.gridY, 40)) toast(app, `${nameOf(s, e.idx)}, voleur pris par le guet de ${placeName(e.town)} : ${what}.`); }
     } else if (e.t === 'hanged' && e.idx !== s.playerIdx) {
       const n = getNpc(s, e.idx, N); if (near(s, n.gridX, n.gridY, 60)) toast(app, `On a pendu ${nameOf(s, e.idx)} à ${placeName(e.town)}, à l'aube.`);
+    } else if (e.t === 'knock') { // on toque (knock.js) : le visiteur frappe trois coups, celui de dedans répond s'il est en vue
+      const v = e.idx !== s.playerIdx && meshOf(app, s, e.idx); if (v && v.visible) playAction(v, 'post_notice');
+      if (e.who >= 0 && e.line) say(app, s, e.who, [e.line], e.ans === 'no' || e.ans === 'rude');
+      if (e.ans === 'rude' && e.idx === s.playerIdx) toast(app, `« ${e.line} »`);
     } else if (e.t === 'key' && e.to === s.playerIdx) {
       toast(app, '🔑 On te confie une clé : tu entres chez eux comme chez toi.');
     }

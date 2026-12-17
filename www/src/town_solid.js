@@ -1,4 +1,4 @@
-// www/src/town_solid.js — Emprise au sol des bourgs (pur, sans Three) : maisons (parcelle 3x3), bâtiments de fonction,
+// www/src/town_solid.js — Emprise au sol des bourgs (pur, sans Three) : maisons (parcelle 3x3, ou plus grande : room_fit.js), bâtiments de fonction,
 // mobilier de place (puits, étals, braseros, sanctuaire), tonneaux / caisses / bois des abords, tombes, clôtures et murets tracés.
 // grid.genCell pose le drapeau Occ (bit 20) sur les cases de townSolid.walk : héros, PNJ et bêtes ne les traversent plus.
 // Jamais bloquant : rues, routes, portes de ville, case devant chaque porte (ancre des PNJ et des LOCATIONS).
@@ -8,6 +8,7 @@ import { SETTLEMENTS, TC, townCell } from './settlement.js';
 import { SITES } from './settle_sites.js';
 import { footOf, footDiscs, cellShut } from './foot.js';
 import { fenceAt } from './fence_line.js';
+import { lotCells } from './room_fit.js';
 
 const K = (x, y) => (((x & 0xffff) << 16) | (y & 0xffff)) >>> 0;
 const SOLID = new Set(), KEEP = new Set(), CNT = new Map(); // CNT : combien de choses rendent la case solide
@@ -18,7 +19,7 @@ const walk = (k, id = -1) => { const l = WALK.get(k); if (!l) WALK.set(k, [id]);
 const SOFT = /laundry|mushroom|banner|boat|haystack/;
 const ACC = { tavern: 'prop_barrel', tavern_port: 0, smithy: 'forge_anvil', temple: 'shrine_z1', barracks: 0, prison: 'prop_barricade', bathhouse: 'prop_well', mill: 'prop_cart', herbalist: 0, stable: 0, black_market: 'prop_crate_02', cemetery: 'tombstone_01' };
 
-function lot(x, y) { for (let dy = -1; dy <= 1; dy++) for (let dx = -1; dx <= 1; dx++) { solid(K(x + dx, y + dy)); walk(K(x + dx, y + dy)); } }
+function lot(x, y) { for (const c of lotCells(x, y)) { solid(K(c[0], c[1])); walk(K(c[0], c[1])); } } // parcelle 3x3, ou la pièce agrandie (room_fit.js)
 function prop(k, x, y, rot = 0, sx = 1, id = -1) { // id : celui de movables.js (lieu * 1024 + rang), pour libérer ce qu'il fermait quand il part
   if (SOFT.test(k)) return;
   const c = K(Math.round(x), Math.round(y)); solid(c);

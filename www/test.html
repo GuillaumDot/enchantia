@@ -700,6 +700,14 @@ Object.assign(EXPORTS, {
   cart_camp: 'BIV pitchCamp stepBivouac cartSleeps',
   gfx_bivouac: 'campDrivers' });
 // <<< mine et corons
+// >>> intérieurs repensés : listes ajoutées à part, pour ne pas heurter les lignes partagées (tools/addmod.mjs)
+CORE.push('room_fit', 'room_plan', 'room_walk', 'knock'); ALL.push('room_fit', 'room_plan', 'room_walk', 'knock');
+Object.assign(EXPORTS, {
+  room_fit: 'BLDG WANT HOUSE_KEYS FIT LOTS free facadeOf cellsOf shapeOf lotCells scaleOf modelFor',
+  room_plan: 'PLANS USES planRoom',
+  room_walk: 'WALK USE_CLIP pickSpot nextStep roomEnter roomStay roomLeave roomWalkUse',
+  knock: 'KNOCK KNOCK_SAY knockWanted answerOf knockAt knockAnswer rudeOpen knockGuest npcKnock' });
+// <<< intérieurs repensés
 const assert = (c, m) => { if (!c) throw new Error(m || 'assertion'); };
 async function test(name, fn) { try { await fn(); results.push([true, name]); } catch (e) { results.push([false, name, e && (e.stack || e.message) || String(e)]); } }
 const src = (m) => (globalThis.__readSrc ? globalThis.__readSrc(m) : fetch(SRC + m + '.js').then((r) => r.text()));
@@ -1130,9 +1138,9 @@ await test('Maisons visitables : porte, murs, meubles, gestes ; herses des porta
   assert(I.ROOMS.length > 100 && I.GATES.length >= 6, 'pièces et portails');
   for (const r of I.ROOMS) {
     assert(r.in && r.out && !M.town_solid.townSolid(r.out[0], r.out[1]) && !I.roomAt(r.out[0], r.out[1]) && I.roomAt(r.in[0], r.in[1]) === r, 'porte ' + r.id);
-    const free = [], seen = new Set([r.in + '']), q = [r.in]; for (let j = -1; j <= 1; j++) for (let i = -1; i <= 1; i++) if (!I.furnAt(r.x + i, r.y + j)) free.push([r.x + i, r.y + j]);
+    const free = [], seen = new Set([r.in + '']), q = [r.in]; for (const c of r.cells) if (!I.furnAt(c[0], c[1])) free.push(c); // pièce de 3x3 à 5x4 (room_fit.js)
     while (q.length) { const [x, y] = q.pop(); for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) { const k = [x + dx, y + dy] + ''; if (!seen.has(k) && I.roomAt(x + dx, y + dy) === r && !I.furnAt(x + dx, y + dy)) { seen.add(k); q.push([x + dx, y + dy]); } } }
-    assert(free.length >= 4 && seen.size === free.length && !I.furnAt(r.x, r.y), 'pièce praticable ' + r.type);
+    assert(free.length >= 4 && seen.size === free.length && !I.furnAt(r.in[0] - r.d[0], r.in[1] - r.d[1]), 'pièce praticable ' + r.type);
     assert(I.roomSpots(r, 'bed').length + I.roomSpots(r, 'seat').length > 0 && !/bed|seat/.test(I.furnAt(...I.roomNook(r)).use), 'places des habitants ' + r.type);
   }
   const r = I.ROOMS.find((q) => q.type === 'house' && !q.col), [ox, oy] = r.out, [ix, iy] = r.in, p = spawn(s, { gridX: ox, gridY: oy, faction: 0, bitFlags: FL.PLAYER }); s.playerIdx = p;
@@ -1157,12 +1165,34 @@ await test('Maisons visitables : porte, murs, meubles, gestes ; herses des porta
   s.doors.ch = {}; assert(!Object.keys(U.roomChest(s, r.id).inv).length, 'vide après rechargement');
   setNpc(s, w, { gridX: bed[0], gridY: bed[1] }); setNpc(s, p, { gridX: r.x, gridY: r.y }); it = { kind: 'room', sub: 'bed', rid: r.id, x: bed[0], y: bed[1] };
   assert(U.useRoom(s, p, it).text === 'Le lit est occupé.', 'lit occupé');
-  setNpc(s, p, { gridX: ox, gridY: oy }); s.minute = 23 * 60; it = U.findRoomAction(s, getNpc(s, p)); assert(it.sub === 'pick' && it.what === 'door' && /Ferm/.test(U.useRoom(s, p, it).text), 'la nuit, la maison est fermée à clé (locks.js)');
+  setNpc(s, p, { gridX: ox, gridY: oy }); s.minute = 23 * 60; it = U.findRoomAction(s, getNpc(s, p)); assert(it.sub === 'pick' && it.what === 'door' && it.door && it.knock && it.label === 'Toquer' && it.menu[1].k === 'pick' && /Ferm/.test(U.useRoom(s, p, it, 'pick').text), 'la nuit, la maison est fermée à clé (locks.js) ; on toque d\'abord (knock.js)');
+  const kq = U.useRoom(s, p, it); assert(kq.ok && /^Tu toques/.test(kq.text) && s.events.some((e) => e.t === 'knock' && e.idx === p), 'toquer : le geste par défaut chez autrui');
   s.minute = 12 * 60; it = U.findRoomAction(s, getNpc(s, p)); assert(it.sub === 'door' && it.label === 'Ouvrir' && it.name === 'Maison' && U.useRoom(s, p, it).ok && D.isOpen(s, r.id), 'bouton Ouvrir sur le seuil');
   const g = I.GATES[0]; setNpc(s, p, { gridX: Math.round(g.x) + 12, gridY: Math.round(g.y) }); for (let t = 0; t < 10; t++) { s.tick++; D.stepDoors(s); } assert(!D.isOpen(s, 'g' + g.id), 'herse baissée');
   setNpc(s, p, { gridX: Math.round(g.x) + 2, gridY: Math.round(g.y) }); for (let t = 0; t < 10; t++) { s.tick++; D.stepDoors(s); } assert(D.isOpen(s, 'g' + g.id), 'herse levée à l\'approche');
   setNpc(s, p, { gridX: Math.round(g.x) + 12, gridY: Math.round(g.y) }); for (let t = 0; t < 60; t++) { s.tick++; D.stepDoors(s); } assert(!D.isOpen(s, 'g' + g.id), 'elle retombe');
   const sv = await M.save.saveLocalTlv(s); assert(!M.save.saveLocalTlv.text(sv.bytes).includes('"doors"') && M.save.saveLocalTlv.text(sv.bytes).includes('"ext"'), 'état des portes hors sauvegarde');
+});
+await test('Intérieurs repensés : modèle à la taille de la pièce, PNJ qui passent la porte et marchent jusqu\'au meuble, toquer avant d\'entrer', async () => {
+  const I = M.interiors, F = M.room_fit, RW = M.room_walk, KN = M.knock, D = M.doors, s = createWorldState(34); s.settings = s.settings || {}; s.events = s.events || [];
+  assert(I.ROOMS.some((r) => r.w * r.dp > 9) && I.ROOMS.every((r) => r.cells.length === r.w * r.dp && r.cells.every((c) => I.roomAt(c[0], c[1]) === r)), 'pièces agrandies là où la place le permet (room_fit.js)');
+  for (const r of I.ROOMS) { const m = F.modelFor(r); assert(m && F.BLDG[m.k] && !/stilt/.test(m.k) && m.sx > 0.6 && m.sz > 0.6 && m.sy >= F.FIT.syMin && Math.abs(Math.sin(m.rot) - r.d[0]) < 1e-6, 'modèle tourné et mis à la taille de la pièce ' + r.type); }
+  const r = I.ROOMS.find((q) => q.type === 'house' && I.roomSpots(q, 'bed').length && q.items.some((it) => it.use === 'hearth')), bed = I.roomSpots(r, 'bed')[0];
+  const p = spawn(s, { gridX: r.out[0] + r.d[0] * 6, gridY: r.out[1] + r.d[1] * 6, faction: 0, bitFlags: FL.PLAYER }); s.playerIdx = p; s.ext[p] = { inv: {} };
+  const i = spawn(s, { gridX: r.out[0], gridY: r.out[1], faction: 1, bitFlags: FL.CIVIL }); s.ext[i] = { inv: {}, house: [r.x, r.y], home: r.out, town: r.town }; s.rt = []; s.rt[i] = { in: 0, act: 'sleep' };
+  const rt = s.rt[i]; assert(RW.roomEnter(s, i, getNpc(s, i), rt, r, 'sleep', null) && rt.in === 1 && D.isOpen(s, r.id) && getNpc(s, i).gridX === r.in[0] && getNpc(s, i).gridY === r.in[1], 'il passe la porte (elle s\'ouvre)');
+  for (let t = 0; t < 200 && rt.rw.go; t++) { s.tick++; RW.roomStay(s, i, getNpc(s, i), rt, 'sleep'); }
+  const u = RW.roomWalkUse(s, i); assert(getNpc(s, i).gridX === bed[0] && getNpc(s, i).gridY === bed[1] && u && u.use === 'bed' && u.clip === 'sleep_curled', 'il marche jusqu\'à son lit, case par case');
+  rt.rw = null; for (let t = 0; t < 30; t++) { s.tick++; RW.roomStay(s, i, getNpc(s, i), rt, 'shelter'); } assert(rt.rw && rt.rw.use && rt.rw.use !== 'bed', 'à l\'abri : il s\'affaire à un meuble (' + (rt.rw && rt.rw.use) + ')');
+  let out = false; for (let t = 0; t < 300 && !out; t++) { s.tick++; out = RW.roomLeave(s, i, getNpc(s, i), rt, r.out[0], r.out[1]) === true; } assert(out && rt.in === 0 && getNpc(s, i).gridX === r.out[0] && getNpc(s, i).gridY === r.out[1], 'il revient à la porte et ressort sur le seuil');
+  for (const k in s.doors.o) delete s.doors.o[k]; s.minute = 12 * 60;
+  setNpc(s, p, { gridX: r.out[0], gridY: r.out[1] }); assert(KN.knockWanted(s, p, r) && KN.answerOf(s, r, p).ans === 'none', 'maison vide : personne ne répond');
+  setNpc(s, i, { gridX: bed[0], gridY: bed[1] }); s.ext[i].op = 50; const a = KN.knockAt(s, p, r); assert(a.ans === 'in' && a.who === i && D.isOpen(s, r.id) && KN.knockGuest(s, r, false), 'on l\'estime : « Entrez ! », il ouvre, le héros est invité');
+  for (const k in s.doors.o) delete s.doors.o[k]; s.kn = {}; s.ext[i].op = -50; assert(KN.knockAt(s, p, r).ans === 'no' && !D.isOpen(s, r.id) && KN.knockGuest(s, r, true) === false, 'on le déteste : refus ; entrer quand même = intrus');
+  s.kn = {}; s.ext[i].op = 0; const op0 = s.ext[i].op, line = KN.rudeOpen(s, p, r); assert(line && s.ext[i].op < op0, 'ouvrir sans frapper chez des gens éveillés les froisse');
+  const v = spawn(s, { gridX: r.out[0], gridY: r.out[1] + 0, faction: 1, bitFlags: FL.CIVIL }); setNpc(s, p, { gridX: r.out[0] + r.d[0] * 6, gridY: r.out[1] + r.d[1] * 6 }); s.ext[v] = { inv: {}, town: r.town }; s.rt[v] = { in: 0 };
+  const ask = KN.npcKnock(s, v, r); assert(typeof ask === 'function' && !RW.roomEnter(s, v, getNpc(s, v), s.rt[v], r, 'social', ask) && s.rt[v].kw && s.events.some((e) => e.t === 'knock' && e.idx === v), 'un PNJ chez autrui toque et attend');
+  const ans = s.rt[v].kw.ans; s.tick += RW.WALK.wait; const inn = RW.roomEnter(s, v, getNpc(s, v), s.rt[v], r, 'social', ask); assert(ans === 'in' ? inn && s.rt[v].in === 1 : !inn, 'entre si on lui ouvre, sinon reste dehors (' + ans + ')');
 });
 await test('Foule : personne ne reste bloqué, on se fait de la place (couloir, porte, attroupement, héros)', async () => {
   const Cr = M.crowd, Pa = await import(SRC + 'npc_path.js'), s = createWorldState(7); s.tick = 100;
