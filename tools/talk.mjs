@@ -5,7 +5,8 @@
 // Sert à repérer une réponse qui ne colle pas à la question, une contradiction, un secret qui fuit.
 //   node tools/talk.mjs [bourg=brumeval] [--seed 7] [--n 12] [--hours 9] [--q who,why,past,news,doing,r_life,w_ask] [--op 0] [--days 0]
 //   --hours : heures de jeu simulées avant (routines en place) ; --days : jours entiers ; --op : opinion de chacun sur le héros ;
-//   --only bandit|guard|… : un métier ; --pairs N : N échanges entre habitants (npc_cross) à afficher.
+//   --only bandit|guard|… : un métier ; --pairs N : N échanges entre habitants (npc_cross) à afficher ;
+//   --spats N : prises de bec d'un jour sur toute l'île (npc_spat.js), décompte par issue et N scènes.
 import { pathToFileURL } from 'url';
 import { srcDir } from './lib/repo.mjs';
 
@@ -41,4 +42,11 @@ if (pairs) {
   console.log(`\nÉchanges entre habitants (npc_cross) : ${out.length}`);
   for (const ev of out) console.log(`  j${ev.day} ${ev.k.padEnd(6)} ${NN.personOf(s, ev.a).first} -> ${NN.personOf(s, ev.b).first} : ${ev.line}${ev.reply ? '  /  ' + ev.reply : ''}`);
   void CX;
+}
+const spats = +opt('--spats', 0);
+if (spats) { // prises de bec (npc_spat.js) sur toute l'île pendant un jour : combien, de quelle issue, entre qui
+  const C = {}, out = []; let k = 0;
+  for (const until2 = s.day * 1440 + s.minute + 1440; s.day * 1440 + s.minute < until2; k++) { core.simTick(s); for (const ev of state.drainSimEvents(s) || []) if (ev.t === 'spat') { C[ev.k] = (C[ev.k] || 0) + 1; if (out.length < spats * 4) out.push(ev); } if (s.combat) s.combat = null; }
+  console.log(`\nPrises de bec en un jour : ${Object.entries(C).map(([a, b]) => a + ' ' + b).join(', ') || 'aucune'}`);
+  for (const ev of out) console.log(`  ${String((ev.tick / 600 | 0) % 24).padStart(2, '0')} h ${ev.k.padEnd(6)} ${role(ev.a)} ${NN.personOf(s, ev.a).first} -> ${ev.b === me ? 'le héros' : role(ev.b) + ' ' + NN.personOf(s, ev.b).first} : ${ev.line}`);
 }

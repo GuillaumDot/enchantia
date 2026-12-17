@@ -7,7 +7,7 @@ import { npcChoices, npcChoose, nameOf, LINES } from './interact_npc.js';
 import { factionIcon, repIcon, uiUrl } from './ui_status.js';
 import { kenCard } from './ui_ken.js'; import { meet, noteTalk } from './kin_know.js'; import { noteDialog } from './nemesis.js'; import { plateOf } from './ui_plate.js'; import { portraitOf } from './gfx_portrait.js';
 import { personOf } from './npc_names.js';
-import { talkOpen, talkTurn } from './npc_patience.js';
+import { talkOpen, talkTurn } from './npc_patience.js'; import { talkStart, talkClock, talkStop } from './talk_clock.js';
 
 const N = {}, P = {};
 const ROLE_FR = { guard: 'Garde', scout: 'Éclaireur', scholar: 'Érudit', priest: 'Prêtre', smith: 'Forgeron', farmer: 'Paysan', hunter: 'Chasseur',
@@ -46,6 +46,7 @@ function ui(app) {
   return D;
 }
 
+function toast(app, text) { if (!text || !app.hud || !app.hud.toast) return; const t = app.hud.toast; t.textContent = text; t.classList.add('on'); setTimeout(() => t.classList.remove('on'), 3200); }
 function say(D, text) { D.full = text || ''; D.shown = 0; if (D.el) D.el.querySelector('p').textContent = ''; }
 
 function head(app, D) {
@@ -76,7 +77,7 @@ function pick(app, D, k) {
   if (D.idx >= 0) { const s = app.state; noteDialog(s, D.idx, k, r); noteTalk(s, D.idx, k); D.src.title = titleFor(s, D.idx); } // « Qui es-tu ? » : on sait son nom ; présent, vol : il s'en souviendra
   if (r.mode) { D.more = D.more && r.mode === D.mode; D.mode = r.mode; }
   if (r.text !== undefined && r.text !== '') say(D, r.text);
-  if (r.close) { if (r.text && app.hud && app.hud.toast) { const t = app.hud.toast; t.textContent = r.text; t.classList.add('on'); setTimeout(() => t.classList.remove('on'), 3200); } closeDialog(app); return r; }
+  if (r.close) { toast(app, r.text); closeDialog(app); return r; }
   render(app, D);
   return r;
 }
@@ -89,7 +90,8 @@ function show(app, D, src, text) {
 
 // Ouvre le dialogue avec le PNJ idx ; retourne la réplique d'accueil (affichée aussi sans DOM).
 export function openDialog(app, idx, greet, lead = '') { // lead : sa première réaction (sursaut, méfiance, joie : disposition.js)
-  const D = ui(app), s = app.state, n = getNpc(s, idx, N);
+  const D = ui(app), s = app.state, n = getNpc(s, idx, N), busy = openDialog.hailing ? null : talkStart(s, idx); // il vient de te planter là : il passe son chemin (talk_clock.js)
+  if (busy) { toast(app, busy.text); return busy.text; }
   D.idx = idx; app.talkIdx = idx;
   const qs = npcChoose.questState(s, idx), ico = [factionIcon(n, roleOf(s, idx, n))[0]]; if (qs) ico.push(['', 'ui_quest_available', 'ui_quest_active', 'ui_quest_ready'][qs]);
   const met = meet(s, idx), cold = talkOpen(s, idx); // il se présente s'il t'apprécie ou s'il est bavard (kin_know.js) ; cold : il t'a déjà coupé court (npc_patience.js)
@@ -99,7 +101,7 @@ export function openDialog(app, idx, greet, lead = '') { // lead : sa première 
     cold ? cold.text : (met === 'intro' ? `Moi, c'est ${nameOf(n, s.ext[idx])}. ` : '') + (lead ? lead + ' ' : '') + (npcChoose.greet(s, idx) || greet || LINES[0])); // sa première réaction (disposition.js), puis l'accueil : renommée locale, foyer, justice, sinon ce qu'il voit sur le héros ou ce qu'il fait (npc_talk.js)
 }
 // Interpellation : le garde idx hèle le héros de loin (far cases) ; le dialogue ne propose que les choix de justice.arrestMenu.
-openDialog.hail = (app, idx, far = 14) => { const t = openDialog(app, idx); if (app.dlg.src) app.dlg.src.far = far; return t; };
+openDialog.hail = (app, idx, far = 14) => { openDialog.hailing = true; const t = openDialog(app, idx); openDialog.hailing = false; if (app.dlg.src) app.dlg.src.far = far; return t; }; // c'est lui qui veut parler : ni refus ni horloge
 
 // Menu d'action générique : { title, sub, text, x, y, menu:[{k,label}], onPick(k) -> texte, bye? }. Un choix exécute puis ferme ; bye = libellé du refus ('' : aucun).
 openDialog.sheet = (app, o) => {
@@ -111,6 +113,7 @@ openDialog.pick = (app, k) => app.dlg && app.dlg.src ? pick(app, app.dlg, k) : n
 
 export function closeDialog(app) {
   const D = app.dlg; if (!D || !D.src) return '';
+  if (D.idx >= 0 && app.state) talkStop(app.state, D.idx); // il reprend sa journée
   D.idx = -1; D.src = null; app.talkIdx = -1;
   kenCard(app, -1); if (D.el) { D.el.classList.remove('on'); document.body.classList.remove('talking'); setTimeout(() => { if (!D.src) D.el.hidden = true; }, 220); }
   return '';
@@ -123,6 +126,9 @@ export function stepDialog(app, dt) {
   const far = at ? !(at.bitFlags & 1) || Math.max(Math.abs(at.gridX - p.gridX), Math.abs(at.gridY - p.gridY)) > (D.src.far || 2)
     : D.src.at && Math.max(Math.abs(D.src.at.x - p.gridX), Math.abs(D.src.at.y - p.gridY)) > 2;
   if (s.combat || far) { closeDialog(app); return false; }
+  const tc = D.idx >= 0 && !D.src.far ? talkClock(s, D.idx) : null; // le temps file : il presse le héros, puis s'en va (talk_clock.js)
+  if (tc && tc.close) { say(D, tc.text); toast(app, tc.text); closeDialog(app); return false; }
+  if (tc) { D.full += (D.full ? ' ' : '') + tc.text; }
   if (D.shown < D.full.length) { D.shown = Math.min(D.full.length, D.shown + dt * 45 + 0.5); if (D.el) { const q = D.el.querySelector('p'); q.textContent = D.full.slice(0, D.shown | 0); q.scrollTop = q.scrollHeight; } } // le texte long défile avec la frappe
   return D.idx >= 0;
 }

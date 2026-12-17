@@ -166,7 +166,7 @@ export function stepNpcRoutines(s) {
     if (r.in === 1 && indoor && !sleep) roomStay(s, i, getNpc(s, i, N), r, act); // dans la pièce : il marche, se sert des meubles (room_walk.js)
     if (r.in) continue;
     const talking = n.bitFlags & FL.CIVIL && Math.max(Math.abs(n.gridX - p.gridX), Math.abs(n.gridY - p.gridY)) <= 1 && act !== 'sleep' && act !== 'haul';
-    if (talking) continue; // le joueur est à côté : on s'arrête pour lui parler (Gothic)
+    if (talking && !(stepNpcRoutines.pass && stepNpcRoutines.pass(s, i))) continue; // le joueur est à côté : on s'arrête pour lui parler (Gothic), sauf pressé ou qui vient de le planter là (talk_clock.js)
     if (sleep) continue;
     if (e && e.on && stepNpcRoutines.seated && stepNpcRoutines.seated(s, i, act)) continue; // assis au repas ou à la veillée (obj_use.js)
     if (act === 'watch' && r.post && r.post.top && n.gridX === r.tx && n.gridY === r.ty && e && goUp(s, i, e.town, r.post)) continue; // au pied de la tour : on monte
