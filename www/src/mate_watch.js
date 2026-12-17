@@ -17,7 +17,7 @@ const sinceDusk = (m) => (((m - WATCH.start) % 1440) + 1440) % 1440;
 // Ceux qui peuvent veiller (humains, debout), du plus sûr au moins sûr : rang, arme.
 export function watchers(s, who) {
   const L = who.filter((i) => { const n = getNpc(s, i, N); return n.bitFlags & FL.ALIVE && !(n.bitFlags & FL.BEAST) && !koNow(s, i); });
-  const v = (i) => getNpc(s, i, N).level * 4 + (armed(s, i) ? 8 : 0) - i * 1e-3;
+  const f = s.wt && s.wt.wait && s.wt.wait.first, v = (i) => (i === f ? 1e4 : 0) + getNpc(s, i, N).level * 4 + (armed(s, i) ? 8 : 0) - i * 1e-3; // « je prends le premier tour » (mate_serve.js)
   return L.sort((a, b) => v(b) - v(a));
 }
 

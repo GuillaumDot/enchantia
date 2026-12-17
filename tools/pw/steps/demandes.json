@@ -1,0 +1,75 @@
+[
+ {
+  "at": [
+   40,
+   52
+  ],
+  "hour": 15,
+  "wait": 18,
+  "eval": "Promise.all(['state','data_world','hero_traits','livelihood'].map((m) => import('./src/' + m + '.js'))).then(([S, D, HT, LV]) => {\n const FL = D.MATH_CAPS.FLAGS, me = s.playerIdx, p = S.getNpc(s, me, {}), L = [], TK = Object.keys(LV.TRADES), T = (k) => HT.TEMPERS.findIndex((t) => t.k === k);\n for (let i = 0; i < s.npcCount; i++) { if (i === me) continue; const n = S.getNpc(s, i, {}); if (!(n.bitFlags & FL.ALIVE) || n.bitFlags & FL.BEAST || n.faction === 2 || (n.ageLife & 7) < 3) continue; L.push([Math.abs(n.gridX - p.gridX) + Math.abs(n.gridY - p.gridY), i]); }\n L.sort((a, b) => a[0] - b[0]); const pick = L.slice(0, 3).map((x) => x[1]);\n pick.forEach((i, k) => { const n = S.getNpc(s, i, {}); S.setNpc(s, i, { faction: 0, bitFlags: n.bitFlags & ~FL.CIVIL, loyalty: 150, hunger: k ? 30 : 165, fatigue: 20, gridX: p.gridX + [1, -2, 0][k], gridY: p.gridY + [1, 1, 2][k] }); const e = s.ext[i] || (s.ext[i] = {}); e.inv = {}; e.follow = 1; e.order = 'follow'; e.hired = s.day; e.tmp = [T('greedy'), T('bold'), T('pious')][k]; e.pf = [TK.indexOf(['farmer', 'hunter', 'priest'][k]), s.day, 20, s.day, 0]; });\n const v = s.ext[me].inv; v.bread = 2; v.meat = 1; v.barley = 2;\n let wolf = -1; for (let i = 0; i < s.npcCount && wolf < 0; i++) { const n = S.getNpc(s, i, {}), e = s.ext[i] || {}; if (n.bitFlags & FL.BEAST && n.bitFlags & FL.ALIVE && !(n.bitFlags & FL.CARCASS) && (n.beastVar & 3) === 0 && !e.kind && !e.boss) wolf = i; }\n if (wolf >= 0) { const n = S.getNpc(s, wolf, {}); S.setNpc(s, wolf, { gridX: p.gridX + 2, gridY: p.gridY - 1, faction: 0, bitFlags: n.bitFlags & ~(FL.HOSTILE | FL.FLEE | FL.ASLEEP), hunger: 30, loyalty: 200 }); const e = s.ext[wolf] || (s.ext[wolf] = {}); e.tamed = 1; e.follow = 1; e.bond = 10; e.inv = e.inv || {}; }\n window.__mates = pick; window.__wolf = wolf; s.settings.hint = ''; app.hint = ''; app.ctx.needsResync = true; s.minute = 15 * 60 + 2; s.wt && s.wt.mate && (s.wt.mate.askT = -1e9);\n return [pick, wolf]; })"
+ },
+ {
+  "wait": 4,
+  "eval": "JSON.stringify(s.wt.mate && s.wt.mate.ask) + ' | ' + (s.events || []).filter((e) => e.t === 'mate_ask').map((e) => e.text).join(' / ')",
+  "shot": "/mnt/project-files/rendu/demandes_faim_bulle.png"
+ },
+ {
+  "eval": "import('./src/ui_dialog.js').then((UD) => { app.acc = -1e6; return UD.openDialog(app, window.__mates[0]); })"
+ },
+ {
+  "wait": 2,
+  "shot": "/mnt/project-files/rendu/demandes_reponses.png",
+  "eval": "[...document.querySelectorAll('button')].map((b) => b.textContent).join(' | ')"
+ },
+ {
+  "eval": "(() => { const b = [...document.querySelectorAll('button')].find((x) => /Tiens, mange/.test(x.textContent)); if (b) b.click(); return b ? b.textContent : null; })()"
+ },
+ {
+  "wait": 3,
+  "shot": "/mnt/project-files/rendu/demandes_merci.png"
+ },
+ {
+  "eval": "(() => { const b = [...document.querySelectorAll('button')].find((x) => /Au revoir/.test(x.textContent)); if (b) b.click(); return b ? b.textContent : null; })()"
+ },
+ {
+  "wait": 1,
+  "eval": "import('./src/ui_dialog.js').then((UD) => { s.minute = 18 * 60 + 5; app.acc = -1e6; return UD.openDialog(app, window.__mates[2]); })"
+ },
+ {
+  "wait": 2,
+  "shot": "/mnt/project-files/rendu/demandes_services_pretre.png",
+  "eval": "[...document.querySelectorAll('button')].map((b) => b.textContent).join(' | ')"
+ },
+ {
+  "eval": "(() => { const b = [...document.querySelectorAll('button')].find((x) => /prière pour nous/.test(x.textContent)); if (b) b.click(); return b ? b.textContent : null; })()"
+ },
+ {
+  "wait": 3,
+  "shot": "/mnt/project-files/rendu/demandes_priere.png"
+ },
+ {
+  "eval": "(() => { const b = [...document.querySelectorAll('button')].find((x) => /Au revoir/.test(x.textContent)); if (b) b.click(); return b ? b.textContent : null; })()"
+ },
+ {
+  "wait": 1,
+  "eval": "Promise.all(['state','pet_life'].map((m) => import('./src/' + m + '.js'))).then(([S, PL]) => { S.setNpc(s, window.__wolf, { gridX: S.getNpc(s, s.playerIdx, {}).gridX + 1, gridY: S.getNpc(s, s.playerIdx, {}).gridY + 1 }); S.setNpc(s, window.__wolf, { hunger: 170 }); return PL.petRaise(s, window.__wolf, 'hunger'); })"
+ },
+ {
+  "wait": 1,
+  "shot": "/mnt/project-files/rendu/betes_loup_faim.png"
+ },
+ {
+  "eval": "Promise.all(['state','interact_beast','interact_fx'].map((m) => import('./src/' + m + '.js'))).then(([S, IB, IF]) => { S.setNpc(s, window.__wolf, { gridX: S.getNpc(s, s.playerIdx, {}).gridX + 1, gridY: S.getNpc(s, s.playerIdx, {}).gridY + 1 }); const it = IB.findBeastAction(s, S.getNpc(s, s.playerIdx, {})); IF.actInteract(app, it); return it && it.menu.map((m) => m.label).join(' | '); })"
+ },
+ {
+  "wait": 2,
+  "shot": "/mnt/project-files/rendu/betes_menu_loup.png"
+ },
+ {
+  "eval": "(() => { const b = [...document.querySelectorAll('button')].find((x) => /Lancer le bâton/.test(x.textContent)); if (b) b.click(); return b ? b.textContent : null; })()"
+ },
+ {
+  "wait": 2,
+  "eval": "JSON.stringify(s.wt.pet && s.wt.pet.played) + ' bond ' + s.ext[window.__wolf].bond"
+ }
+]

@@ -34,7 +34,9 @@ export function feedMateFx(app, e) {
     else if (hero) look(m, hero.position.x, hero.position.z, 2, 1);
     return;
   }
+  if (e.t === 'mate_ask') { say(app, m, e.text, e.ph === 1 || e.ph === 2); if (hero && e.ph < 3 && R && R.flow && !R.flow.stance) faceToward(m, hero.position.x, hero.position.z); return; } // une recrue te demande (mate_ask.js)
+  if (e.t === 'pet_ask' || e.t === 'pet_act') { if (m.visible) say(app, m, e.text, e.k === 'alert'); else toast(app, e.text); if (e.x !== undefined) look(m, e.x * CM, e.y * CM, 2.4, 2); else if (hero) look(m, hero.position.x, hero.position.z, 2, 1); return; } // la bête domptée (pet_life.js) : son geste, raconté
   if (e.t === 'camp_set') { say(app, m, e.text); if (hero && R && R.flow && !R.flow.stance) faceToward(m, hero.position.x, hero.position.z); if (e.why === 'resume') toast(app, 'Pendant ton absence, les tiens ont monté le camp.'); return; }
   if (e.t === 'camp_shift') { say(app, m, e.text); const o = meshOf(app, e.to); if (o) { look(m, o.position.x, o.position.z, 2, 2); const r = o.userData.rig; if (r && r.has && r.has('nod')) setTimeout(() => r.play(o, 'nod'), 900); } }
 }
-feedMateFx.reads = /^(mate_(say|go|eye)|camp_(set|shift))$/;
+feedMateFx.reads = /^(mate_(say|go|eye|ask)|pet_(ask|act)|camp_(set|shift))$/;
