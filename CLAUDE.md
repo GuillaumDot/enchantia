@@ -28,6 +28,7 @@ français, courtes.
 | Relire les dialogues d'un bourg (réserve, cohérence) et ce que les passants se disent | `node tools/talk.mjs brumeval [--hours 9] [--q who,why,r_life] [--only guard] [--pairs 20]` |
 | Clôtures et murets tracés (en travers d'une route, dans l'eau, traversables) | `node tools/fences.mjs [--seed N] [--town brumeval]` |
 | Objets en l'air ou enterrés dans une vraie partie (bornes, charrettes, ruines, pièces des bourgs, êtres) | `node tools/pw/afloat.mjs [--at x,y] [--sites] [--root /tmp/base]` |
+| Touches du pouce droit avant/après (exploration, combat, voix, viser, Tout) | `node tools/pw/hud.mjs /tmp/cap/x [--root /tmp/base] [--only combat] [--dpr 2]` |
 
 Lieux graine 7 : Brumeval 40,52 ; Gué-du-Moulin -3,103 ; Port-aux-Saules 144,96 ; colline -52,14 ; pont 99,48. Bourgs, routes et lieux
 changent avec la graine (les outils prennent `--seed N`, 7 par défaut) : `node tools/map.mjs find --seed N` avant de viser une case.

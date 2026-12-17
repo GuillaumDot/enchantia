@@ -325,7 +325,7 @@ Object.assign(EXPORTS, { cine_shots: 'CINE SHOT_FR FIGHT_SHOTS TALK_SHOTS standH
     disposition: 'DISPO GESTURE dispositionOf wakeUp', ui_greet: 'greetTalk' });
   CORE.push('disposition'); ALL.push('disposition', 'ui_greet');
   Object.assign(EXPORTS, { restraint: 'RESTRAIN stanceOf nerveLeft wear yieldTo restraintOf shaken inVoice', combat_talk: 'TALK WORDS isTalkAct sayOf trickOf talkPreview talkExec',
-    restraint_fx: 'talkLine talkGesture talkBark', ui_talk: 'TALK_ICO talkOptions talkButton doTalk' });
+    restraint_fx: 'talkLine talkGesture talkBark', ui_talk: 'TALK_ICO talkOptions talkButton doTalk talkEntries' });
   CORE.push('restraint', 'combat_talk'); ALL.push('restraint', 'combat_talk', 'restraint_fx', 'ui_talk'); }
 // <<< avant-combat
 // >>> cerveau commun (chaque PNJ agit comme le héros) : listes ajoutées à part, pour ne pas heurter les lignes partagées
@@ -770,6 +770,12 @@ Object.assign(EXPORTS, {
   gfx_caps: 'capsFrame',
   arm_clear: 'CLEAR' });
 // <<< capsules des habits
+// >>> touches épurées : listes ajoutées à part, pour ne pas heurter les lignes partagées (tools/addmod.mjs)
+CORE.push('act_pick'); ALL.push('act_pick', 'ui_thumb');
+Object.assign(EXPORTS, {
+  act_pick: 'PICK WAIT canDo oddsOf bestVoice pickCombat sameVerb pickExplore',
+  ui_thumb: 'placeOn initThumb drawThumb openAll closeAll placeExplore' });
+// <<< touches épurées
 const assert = (c, m) => { if (!c) throw new Error(m || 'assertion'); };
 async function test(name, fn) { try { await fn(); results.push([true, name]); } catch (e) { results.push([false, name, e && (e.stack || e.message) || String(e)]); } }
 const src = (m) => (globalThis.__readSrc ? globalThis.__readSrc(m) : fetch(SRC + m + '.js').then((r) => r.text()));
@@ -2375,24 +2381,32 @@ await test('Ouverture diégétique : création dans le monde vivant, besoins fig
   s3.settings.hints = false; s3.minute = 1200; assert(Hn.hintDue(s3, hero) === '', 'micro-indices coupés'); s3.settings.hints = true; assert(Hn.hintDue(s3, hero) === Hn.HINTS.night[1], 'la nuit tombe');
   s3.settings.seen = 0; assert(Hn.hintSeen(s3, 'begin') === false && Hn.hintOnce(s3, 'begin').length > 10 && Hn.hintOnce(s3, 'zzz') === '', 'revoir les indices');
 });
-await test('Lecture du monde : Diorama par défaut, Guidé réversible, 4 fenêtres et raccourcis, 5 boutons au plus, aperçu puis confirmation', async () => {
+await test('Lecture du monde : Diorama par défaut, Guidé réversible, 4 fenêtres et raccourcis, pouce droit épuré (un gros bouton, trois gestes, Tout)', async () => {
   const U = await import(SRC + 'ui_system.js'), menus = await src('ui_menus'), hudS = await src('ui_hud'), sys = await src('ui_system'), tac = await src('ui_tactics');
   const s = createWorldState(5), app = { state: s, hud: null };
   assert(U.applySettings(app) === true, 'Diorama par défaut'); s.settings.aids = 1; assert(U.applySettings(app) === false, 'Guidé'); s.settings.aids = 0;
   const tabs = menus.slice(menus.indexOf('const TABS'), menus.indexOf('const NAMES')); assert((tabs.match(/^  \w+: \[/gm) || []).length === 4 && /character:[\s\S]*Fiche[\s\S]*Sac[\s\S]*Atelier[\s\S]*Livre Ancien/.test(tabs) && /map:[\s\S]*Carte au Fusain[\s\S]*Quêtes[\s\S]*Registre du Fief/.test(tabs) && /kin:[\s\S]*Compagnons[\s\S]*Famille & Foyer/.test(tabs) && /sys:[\s\S]*Réglages[\s\S]*Sauvegarde[\s\S]*Diagnostic/.test(tabs), '4 fenêtres symétriques');
   assert(/inv: \['character', 1\]/.test(menus) && /book: \['character', 3\]/.test(menus) && /quests: \['map', 1\]/.test(menus) && /startNotes\(s\)/.test(menus), 'anciens noms = raccourcis, notes de survie calculées');
   assert(/navigator\.canShare/.test(sys) && /navigator\.share\(\{ files/.test(sys) && !/accept/.test(sys.replace(/\/\/.*$/gm, '')) && /\.enc\$/.test(sys) && !/document\.|navigator\./.test(await src('save')), 'export par la feuille de partage, import sans filtre iOS, save.js pur');
-  assert(/on\.slice\(0, 4\)\.concat\(MORE\)/.test(hudS) && /hud\.compact && !a\.off && hud\.armed !== a\.key/.test(hudS) && /'calm'/.test(hudS) && /tip: tip\(a, 1\)/.test(tac) && /% de toucher/.test(tac), '5 boutons au plus, 1er toucher = aperçu (PA, chance), 2e = exécution');
+  assert(/drawThumb/.test(hudS) && /pickCombat/.test(await src('ui_thumb')) && /'calm'/.test(hudS) && /tip: tip\(a, 1\)/.test(tac) && /% de toucher/.test(tac), 'pouce droit : act_pick choisit, ui_thumb dessine');
   if (!HAS_DOM) return;
   const css = await (await fetch('./ui.css')).text(); for (const k of ['.q-layer', '.thr-layer', '.q-track', '.cmp-wp', '.hud-minimap']) assert(css.includes('body.diorama ' + k), 'Diorama masque ' + k);
   const UH = await import(SRC + 'ui_hud.js'), root = document.createElement('div'); document.body.appendChild(root); const got = [], hud = UH.initHud(root, { onAction: (k) => got.push(k) });
   const A = { state: s, hud }; U.applySettings(A); assert(document.body.classList.contains('diorama') && hud.compact && hud.postureBtn.parentNode === hud.left && hud.orderBtn.parentNode === hud.left, 'posture et ordres sous le pouce gauche');
-  const acts = ['attack', 'shove', 'guard', 'throw', 'care', 'use', 'door'].map((k, i) => ({ key: k, label: k, ap: 2, off: i === 3, tip: k === 'attack' ? '72 % de toucher' : '' }));
+  const acts = [{ key: 'attack', grp: 'strike', label: 'Frapper', ap: 2, hit: 72 }, { key: 'guard', grp: 'guard', label: 'Parade', ap: 2 }, { key: 'talk:bluff', grp: 'voice', label: 'Intimider', ap: 2, hit: 55, best: true, near: true },
+    { key: 'talk:mock', grp: 'voice', label: 'Narguer', ap: 2, hit: 40, near: true }, { key: 'lob:stone', grp: 'lob', label: 'Pierre', ap: 2, off: true, why: 'Pas de pierre ici' }, { key: 'care', grp: 'help', label: 'Soigner', ap: 2 },
+    { key: 'shove', grp: 'shove', label: 'Pousser', ap: 3 }, { key: 'use', grp: 'use', label: 'Utiliser', ap: 2 }];
   const view = { day: 1, minute: 600, party: [{ name: 'A', hp: 5, maxHp: 9 }], actions: acts, inCombat: true, ap: 6 }; UH.updateHud(hud, view);
-  const shown = () => hud.actionBtns.filter((b) => b.style.display !== 'none'); assert(shown().length === 5 && hud.actionList[4].key === 'more' && !hud.actionList.some((a) => a.off), 'combat : 4 gestes possibles + Plus');
-  shown()[0].click(); assert(got.length === 0 && hud.armed === 'attack' && /72 % de toucher/.test(hud.toast.textContent) && /2 PA/.test(hud.toast.textContent), '1er toucher : aperçu'); shown()[0].click(); assert(got[0] === 'attack' && !hud.armed, '2e toucher : exécution');
-  shown()[4].click(); UH.updateHud(hud, view); assert(shown().length === 7, '« Plus » déplie tout');
-  s.settings.aids = 1; U.applySettings(A); UH.updateHud(hud, view); assert(!document.body.classList.contains('diorama') && hud.postureBtn.parentNode !== hud.left && shown().length === 7, 'Guidé : l\'ancien HUD revient'); shown()[1].click(); assert(got[1] === 'shove', 'Guidé : un toucher suffit');
+  const T = hud.th, shown = () => T.side.filter((b) => !b.hidden);
+  assert(shown().length === 3 && /Frapper/.test(T.main.textContent) && /72\s%/.test(T.main.textContent) && /6\sPA/.test(T.main.textContent) && T.main.dataset.odds === 'sure', 'combat : Frapper au coin (chances en couleur, PA restants), trois gestes');
+  assert(/Parade/.test(shown()[0].textContent) && /Intimider/.test(shown()[1].textContent) && /55\s%/.test(shown()[1].textContent) && /Soigner/.test(shown()[2].textContent), 'places fixes : la garde, la voix (son meilleur mot), le geste du moment');
+  T.main.click(); assert(got[0] === 'attack', 'un toucher frappe'); shown()[1].click(); assert(got[1] === 'talk:bluff', 'un toucher intimide');
+  assert(!T.all.hidden && !T.fin.hidden && hud.undoBtn.hidden, 'Tout et Finir ; Annuler seulement après un pas'); T.all.click();
+  const rows = [...hud.root.querySelectorAll('.vx-r')]; assert(rows.length === 8 && rows.some((r) => /Narguer/.test(r.textContent)) && rows.find((r) => /Pierre/.test(r.textContent)).classList.contains('off') && /Pas de pierre/.test(rows.find((r) => /Pierre/.test(r.textContent)).textContent), 'volet : tous les gestes, un refus dit pourquoi ' + rows.length);
+  rows.find((r) => /Narguer/.test(r.textContent)).click(); assert(got[2] === 'talk:mock' && !hud.vx, 'volet : un mot choisi, le volet se ferme');
+  UH.updateHud(hud, Object.assign({}, view, { ap: 1, undo: true })); assert(/Finir le tour/.test(T.main.textContent) && T.main.classList.contains('wait') && T.fin.hidden && !hud.undoBtn.hidden, 'plus rien à jouer : le gros bouton finit le tour');
+  T.main.click(); assert(got[3] === 'wait', 'un toucher finit le tour');
+  s.settings.aids = 1; U.applySettings(A); assert(!document.body.classList.contains('diorama') && hud.postureBtn.parentNode === hud.left, 'Guidé : mêmes touches, les aides en plus');
   s.settings.aids = 0; U.applySettings(A); root.remove(); if (hud.left) hud.left.remove(); document.body.classList.remove('diorama');
   const box = document.createElement('div'); U.renderSystem(box, { state: s }); assert(box.querySelector('[data-k=aids]') && box.querySelectorAll('input[type=checkbox]').length >= 4, 'réglages : lecture du monde, son, vibrations, indices');
   U.renderSaveTab(box, { state: s }); assert(/Exporter \.enc/.test(box.textContent) && !box.querySelector('input[type=file]').accept, 'sauvegarde : export, import');
@@ -5003,7 +5017,7 @@ await test('Retenue : le plus fort raisonne, nargue, se joue (Cercle) ou gronde 
   [s, e] = scene(36, { faction: 3, bitFlags: FL.BEAST | FL.HOSTILE, beastVar: 0, stage: 1, hp: 40, maxHp: 40, level: 2, hunger: 240 }, null, -1);
   assert(C.previewAction(s, 0, { kind: 'yield' }).reason === 'deaf', 'une bête affamée n\'accepte pas qu\'on cède');
   [s, e] = scene(37, BR, SW, 4); s.combat.out = new Set([e]); Rl.noteAttack(s, 0, e); assert(!s.combat.out.has(e), 'frapper qui s\'est rendu : il se défend de nouveau');
-  assert(/talkButton/.test(await src('ui_tactics')) && /stanceStep/.test(await src('fight_ai')) && /talkLine/.test(await src('ui_combat')) && /talkGesture/.test(await src('anim_live')), 'branché : bouton Parler, IA, journal, gestes');
+  assert(/talkEntries/.test(await src('ui_tactics')) && /stanceStep/.test(await src('fight_ai')) && /talkLine/.test(await src('ui_combat')) && /talkGesture/.test(await src('anim_live')), 'branché : bouton Parler, IA, journal, gestes');
   if (HAS_DOM) { const FX = await import(SRC + 'restraint_fx.js'), UT = await import(SRC + 'ui_talk.js'); [s, e] = scene(38, { faction: 2, bitFlags: FL.HOSTILE, level: 1 }, {}, 1); setNpc(s, 0, { level: 20 });
     const ks = UT.talkOptions(s, 0, e).map((o) => o.key).join(); assert(/reason/.test(ks) && /mock/.test(ks) && /yield/.test(ks), 'options : ' + ks);
     const l = FX.talkLine(s, { t: 'talk', k: 'reason', a: e, d: 0, ok: true, line: 'Rentre chez toi, va.', fx: '' }, (i) => 'Bandit ' + i, (i) => i === 0); assert(/Bandit [0-9]* vous raisonne/.test(l[1]) && /«/.test(l[1]), l[1]); }
@@ -8360,6 +8374,32 @@ await test('Sommations sur les routes : le roulier s\'arrête et donne sa charge
   const o3 = HN.stepHails.of(s3, b3); assert(o3 && o3.v === kid, 'l\'enfant aussi est hélé');
 });
 // <<< tests sommations
+// >>> tests touches épurées
+await test('Touches épurées : un gros bouton, trois gestes à places fixes, la voix nommée par son meilleur mot, rien de grisé hors combat', async () => {
+  const AP = await import(SRC + 'act_pick.js'), C = M.combat;
+  const L = [{ key: 'attack', grp: 'strike', ap: 2 }, { key: 'guard', grp: 'guard', ap: 2, off: true }, { key: 'talk:mock', grp: 'voice', ap: 2, near: true }, { key: 'talk:bluff', grp: 'voice', ap: 2, best: true, near: true },
+    { key: 'shove', grp: 'shove', ap: 3 }, { key: 'lob:oil', grp: 'lob', ap: 2 }, { key: 'door', grp: 'door', ap: 1 }, { key: 'use', grp: 'use', ap: 2 }];
+  let P = AP.pickCombat(L, 6); assert(P.main.key === 'attack' && P.side.map((a) => a.key).join() === 'guard,talk:bluff,door' && P.more && P.rest.length === 4, 'Frapper ; garde (même levée), meilleur mot, porte avant de lancer ' + P.side.map((a) => a.key));
+  P = AP.pickCombat(L, 1); assert(P.main === AP.WAIT && P.side.map((a) => a.key).join() === 'guard,talk:bluff,door' && P.rest.some((a) => a.key === 'attack'), 'un PA : le gros bouton finit le tour, la porte s\'ouvre encore');
+  P = AP.pickCombat(L.filter((a) => a.grp !== 'voice' && a.key !== 'door'), 6); assert(P.side.map((a) => a.key).join() === 'guard,lob:oil,shove', 'sans voix : deux gestes du moment');
+  assert(AP.pickCombat(L.slice(0, 2), 6).more === false, 'rien de plus : pas de bouton Tout');
+  const o = (key, hit, ok = true) => ({ key, pv: { ok, hit, reason: ok ? '' : 'beast' } });
+  assert(AP.bestVoice([o('reason', 40), o('mock', 52), o('bluff', 52), o('yield', 100)]).key === 'bluff' && AP.bestVoice([o('reason', 70), o('bluff', 30)]).key === 'reason', 'meilleur mot : la plus forte chance, intimider à égalité, jamais céder');
+  assert(AP.bestVoice([o('reason', 0, false), o('yield', 100)]).key === 'yield' && AP.bestVoice([]) === null, 'céder seulement s\'il ne reste que ça');
+  assert(AP.oddsOf(72) === 'sure' && AP.oddsOf(40) === 'fair' && AP.oddsOf(12) === 'poor' && AP.oddsOf(null) === '', 'chances en trois tons');
+  let X = AP.pickExplore({ ctx: 'Prendre …', grip: 'Prendre', use: true, wield: true, foe: false });
+  assert(X.main === 'ctx' && X.side.join() === 'wield,use', 'hors combat : le contexte au coin, Action qui dit la même chose disparaît');
+  X = AP.pickExplore({ ctx: '', grip: 'Soulever', foe: true, use: false, wield: true }); assert(X.main === 'attack' && X.side.join() === 'grip,wield', 'rien devant soi, un ennemi : Attaquer au coin');
+  X = AP.pickExplore({ ctx: 'Attaquer', ctxAttack: true, grip: 'Poser', gripEnd: true, foe: true, use: true, wield: true }); assert(X.main === 'ctx' && X.side.join() === 'grip,wield,use', 'Attaquer pas en double ; poser ce qu\'on tient reste');
+  assert(AP.pickExplore({ ctx: '', grip: '', foe: false }).main === '' && AP.sameVerb('Parler à Mélusine', 'parler') && !AP.sameVerb('Prendre', 'Pousser'), 'rien à faire : coin vide');
+  const UT = await import(SRC + 'ui_talk.js'), s = createWorldState(77); M.collide.installCollide(s, M.grid.getCell); for (let y = 0; y < 20; y++) for (let x = 0; x < 20; x++) M.grid.setCell(s.grid, x, y, 0);
+  s.playerIdx = spawn(s, { gridX: 10, gridY: 10, bitFlags: FL.PLAYER, level: 12, hp: 120, maxHp: 120 }); const b = spawn(s, { gridX: 11, gridY: 10, faction: 2, bitFlags: FL.HOSTILE, level: 2, ageLife: 3 });
+  C.enterCombat(s, s.playerIdx); const k = s.combat.slots.indexOf(s.playerIdx), E = UT.talkEntries(s, s.playerIdx, b, true, s.combat.ap[k]), best = E.filter((e) => e.best);
+  assert(best.length === 1 && best[0].grp === 'voice' && /^talk:/.test(best[0].key) && best[0].hit > 0 && E.some((e) => e.key === 'talk:yield' && e.hit === null), 'voix : un seul meilleur mot, céder sans chance ' + E.map((e) => e.key + e.hit));
+  const wolf = spawn(s, { gridX: 9, gridY: 10, faction: 3, bitFlags: FL.BEAST | FL.HOSTILE, beastVar: 0, stage: 1, hp: 30, maxHp: 30 }), W = UT.talkEntries(s, s.playerIdx, wolf, true, 10);
+  assert(W.find((e) => e.best).key === 'talk:bluff', 'devant une bête : intimider');
+});
+// <<< tests touches épurées
 const ok = results.filter((r) => r[0]).length;
 const lines = results.map((r) => (r[0] ? '✅ ' : '❌ ') + r[1] + (r[2] ? '\n   ' + r[2] : ''));
 globalThis.__RESULTS__ = { ok, total: results.length, lines };

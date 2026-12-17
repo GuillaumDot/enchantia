@@ -17,7 +17,7 @@ import { steedOf } from './steed.js';
 import { stepWalkFx } from './walk_fx.js';
 import { stepClear } from './body_clear.js';
 import { markView } from './mark_view.js';
-import { lookFrom, keyOf } from './act_rank.js';
+import { placeExplore } from './ui_thumb.js'; import { lookFrom, keyOf } from './act_rank.js';
 
 const N = {}, DEAD = 0.18, RUN = 0.86, R_PX = 52; // zone morte, seuil de course, rayon du stick (px)
 const STEP_S = [1.0, 1.6, 2.4], RUN_S = 0.5, CELL = 2; // s par case (2 m) : debout 2 m/s (cycle walk 1,0 s), accroupi, couché ; course 4 m/s
@@ -78,7 +78,8 @@ export function initMoveInput(app) {
   const ctx = document.createElement('div'); ctx.className = 'joy-ctx';
   J.eye = document.createElement('div'); J.eye.className = 'joy-eye'; J.eye.appendChild(document.createElement('i'));
   J.act = document.createElement('button'); J.act.className = 'joy-act'; J.act.hidden = true; J.act.onclick = () => doAct(app);
-  ctx.append(J.act, J.eye); document.body.insertBefore(ctx, hud || null);
+  J.actL = document.createElement('span'); J.actL.className = 'act-l'; J.act.appendChild(J.actL); // le bouton du contexte : au coin du pouce droit (ui_thumb)
+  const cl = hud && hud.querySelector('.hud-cluster'); (cl || ctx).appendChild(J.act); ctx.append(J.eye); document.body.insertBefore(ctx, hud || null);
   return J;
 }
 
@@ -125,7 +126,8 @@ export function stepMoveInput(app, dt) {
     J.scan = 0.25;
     const a = stepAwareness(s, J.aw, 0.25, J.sprint && J.walking);
     J.it = findInteraction(s, lookOf(app, s, p, J.it)); // visée : le corps tel qu'on le voit et son regard ; la cible montrée tient (act_rank.js)
-    if (J.act) { J.act.hidden = !J.it; if (J.it && J.act.textContent !== J.it.label) J.act.textContent = J.it.label; J.eye.style.opacity = a.alert > 0.05 ? 0.4 + a.alert * 0.6 : 0; }
+    if (J.act) { J.act.hidden = !J.it || !!s.combat; if (J.it && J.actL.textContent !== J.it.label) { J.actL.textContent = J.it.label; J.act.setAttribute('aria-label', J.it.label); } J.eye.style.opacity = a.alert > 0.05 ? 0.4 + a.alert * 0.6 : 0; }
+    placeExplore(app); // qui va au coin du pouce, qui sur l'arc, qui disparaît (ui_thumb.js)
     feedThreatFx(app, a); // « ? » / « ! », cri, bandeau : l'ennemi s'annonce avant d'engager
   }
   stepThreatFx(app, dt); stepAttackUi(app, dt); stepGripUi(app, dt); // marqueurs de menace, boutons Attaquer / Utiliser / Action (ui_grip.js)

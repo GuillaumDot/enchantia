@@ -18,10 +18,10 @@ export function applySettings(app) {
   unlock.sound(st.sound !== false); unlock.surround(st.surround !== false); unlock.music(st.music !== false); hapticTap.enable(st.haptic !== false);
   if (typeof document === 'undefined') return diorama;
   document.body.classList.toggle('diorama', diorama);
-  if (hud && hud.postureBtn) { // pouce gauche : posture et ordres quittent la grappe de droite (Diorama), y reviennent (Guidé)
-    hud.compact = diorama; hud.last.actions = null;
-    const left = hud.left || (hud.left = h('div', 'hud-left', hud.root)), home = hud.endBtn.parentNode;
-    for (const b of [hud.orderBtn, hud.postureBtn]) (diorama ? left : home).appendChild(b);
+  if (hud && hud.postureBtn) { // pouce gauche : posture et ordres, dans les deux lectures (le pouce droit ne garde que les gestes, ui_thumb)
+    hud.compact = diorama;
+    const left = hud.left || (hud.left = h('div', 'hud-left', hud.root));
+    for (const b of [hud.orderBtn, hud.postureBtn]) left.appendChild(b);
   }
   return diorama;
 }
