@@ -782,7 +782,7 @@ Object.assign(EXPORTS, {
   npc_tame: 'NTAME petOwner freePet stepNpcTame',
   talk_clock: 'CLOCK LEAVE WARN talkBudget talkStart talkClock talkStop passesBy',
   spat_lines: 'MOOD moodOf threatLine jabLine backLine endLine',
-  npc_spat: 'SPAT braveOf stepSpats factOf scene',
+  npc_spat: 'SPAT braveOf stepSpats factOf scene shove',
   spat_hero: 'spatOpen spatChoices spatChoose',
   spat_fx: 'feedSpatFx' });
 // <<< êtres autonomes
@@ -8505,16 +8505,16 @@ await test('Prises de bec : celui qu\'on suit trop longtemps s\'énerve selon so
   const E = s.events.filter((e) => e.t === 'spat'), jab = E.find((e) => e.k === 'jab');
   assert(E[0] && E[0].a === c && jab && jab.a === d && /sous|bourse/.test(jab.line), 'le garde riposte sur la bourse vide : ' + JSON.stringify(E));
   const end = E[E.length - 1]; assert(end.a === c && /^(shove|last|yield)$/.test(end.k), 'le dernier mot : ' + JSON.stringify(end));
-  if (end.k === 'shove') assert(s._sp.fd.get(Math.min(c, d) * 4096 + Math.max(c, d)) >= s.day + 2 && getNpc(s, d, {}).moral < 120, 'bousculade : querelle de trois jours');
+  if (end.k === 'shove') assert(s._sp.fd.get(Math.min(c, d) * 4096 + Math.max(c, d)) >= s.day + 2 && getNpc(s, d, {}).moral < 120 && s.events.some((e) => e.t === 'shove' && e.a === c && e.d === d && e.ok), 'bousculade : une vraie bourrade, querelle de trois jours');
   assert(s._mt.q.length === E.length && s._mt.q.every((q, k) => k === 0 || q.t > s._mt.q[k - 1].t), 'le héros à portée d\'oreille entend tout, réplique après réplique');
   // le héros suit un emporté : il se fait prendre à partie et répond ; un habitant qui suit le héros ne s'en prend pas à lui
-  s = createWorldState(85); s.day = 3; s.minute = 600; s.events = []; hero(s, 79, 80);
+  s = createWorldState(85); s.day = 3; s.minute = 600; s.events = []; s._mt = { q: [] }; hero(s, 79, 80);
   const g = civ(s, 80, 80, 3, { tmp: 1 }), h = civ(s, 79, 120, 2, { tmp: 1 }), me = s.playerIdx;
   SP.stepSpats(s, 1); round(s, [g, me]); round(s, [g, me]);
   assert(SH.spatOpen(s) && SH.spatOpen(s).a === g && s.events.some((e) => e.t === 'spat' && e.hero && e.a === g), 'il prend le héros à partie');
   const C = SH.spatChoices(s); assert(C.length === 3 && C.map((o) => o.k).join() === 'sp:back,sp:jab,sp:stare' && /^« .+ »$/.test(C[1].label), 'reculer, riposter, toiser : ' + JSON.stringify(C));
   const r1 = SH.spatChoose(s, 'sp:back'); assert(r1.k === 'back' && r1.close && !SH.spatOpen(s) && !((s.ext[g].op | 0) < 0), 'le héros recule : ' + JSON.stringify(r1));
-  SP.scene.hero(s, g); const r2 = SH.spatChoose(s, 'sp:jab'); assert(/^(shove|last|yield)$/.test(r2.k) && r2.text && (s.ext[g].op | 0) < 0, 'le héros riposte : ' + JSON.stringify(r2) + ' op ' + s.ext[g].op);
+  SP.scene.hero(s, g); const r2 = SH.spatChoose(s, 'sp:jab'); assert(/^(shove|last|yield)$/.test(r2.k) && r2.text && (s.ext[g].op | 0) < 0 && s._mt.q.some((q) => q.i === me && /« /.test('« ' + q.text)) && s._mt.q.some((q) => q.i === g && q.text === r2.text), 'le héros riposte, les deux répliques en bulles : ' + JSON.stringify(r2) + ' op ' + s.ext[g].op);
   setNpc(s, h, { gridX: getNpc(s, me, {}).gridX - 1, gridY: getNpc(s, me, {}).gridY }); const n0 = s.events.length; round(s, [h, me]); round(s, [h, me]); round(s, [h, me]);
   assert(!s.events.slice(n0).some((e) => e.t === 'spat' && e.a === h), 'celui qui suit le héros ne le prend pas à partie');
   // celui qui vient de planter le héros (talk_clock) s'agace dès la première tournée où le héros le suit encore

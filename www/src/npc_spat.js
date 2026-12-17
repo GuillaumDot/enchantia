@@ -124,6 +124,13 @@ function speak(s, a, b, k, line, extra) {
   Q.push({ i: a, text: line, t: Q.length ? Math.max(s.tick, Q[Q.length - 1].t + MEET.reply) : s.tick });
 }
 
+// Une vraie bourrade (anim_live, sons, main nue qui s'exerce : knack, practice) ; l'habitant bousculé recule d'une case si elle est libre.
+export function shove(s, a, b) {
+  s.events.push({ t: 'shove', a, d: b, ok: 1, spat: 1, tick: s.tick }); if (b === s.playerIdx) return;
+  const na = getNpc(s, a, M), nb = getNpc(s, b, P), x = nb.gridX + Math.sign(nb.gridX - na.gridX), y = nb.gridY + Math.sign(nb.gridY - na.gridY);
+  if ((x !== nb.gridX || y !== nb.gridY) && s.blocked && !s.blocked(x, y, b)) setNpc(s, b, { gridX: x, gridY: y });
+}
+
 // a s'énerve contre b (deux habitants) : menace, recul ou pique, puis le dernier mot.
 export function scene(s, a, b) {
   const d = s.day, ma = moodOf(temperOf(s, a)), mb = moodOf(temperOf(s, b)), kid = (getNpc(s, b, P).ageLife & 7) < 3;
@@ -133,7 +140,7 @@ export function scene(s, a, b) {
   const [f, job] = factOf(s, a); speak(s, b, a, 'jab', jabLine(f || mb, mb, a, b, d, job));
   const va = braveOf(s, a, b), k = ma === 'hot' && mb === 'hot' && va >= 1 ? 'shove' : va < vb - 1 ? 'yield' : 'last';
   speak(s, a, b, k, endLine(k, a, b, d));
-  if (k === 'shove') { mood(s, a, -12); mood(s, b, -12); sp(s).fd.set(pk(a, b), s.day + SPAT.feud); } else if (k === 'yield') { mood(s, a, -10); mood(s, b, 6); } else mood(s, b, -4);
+  if (k === 'shove') { mood(s, a, -12); mood(s, b, -12); sp(s).fd.set(pk(a, b), s.day + SPAT.feud); shove(s, a, b); } else if (k === 'yield') { mood(s, a, -10); mood(s, b, 6); } else mood(s, b, -4);
   return k;
 }
 

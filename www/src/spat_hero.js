@@ -6,7 +6,8 @@ import { getNpc, setNpc } from './state.js';
 import { traitsOf } from './hero_traits.js';
 import { addOpinion } from './npc_bonds.js';
 import { moodOf, jabLine, endLine } from './spat_lines.js';
-import { braveOf, factOf } from './npc_spat.js';
+import { braveOf, factOf, shove } from './npc_spat.js';
+import { MEET } from './npc_meet.js';
 
 const M = {};
 const OP = Object.freeze({ shove: -8, yield: -4, last: -5, back: 0 });
@@ -31,6 +32,9 @@ export function spatChoose(s, k) {
   else if (k === 'sp:stare') r = vh >= va + 1 ? 'yield' : ma === 'hot' ? 'shove' : 'last';
   else r = ma === 'hot' && va >= 1 ? 'shove' : va < vh - 1 ? 'yield' : 'last';
   const text = r === 'back' ? endLine('won', a, me, s.day) : r === 'yield' && k === 'sp:stare' ? STARE[s.day % 2] : endLine(r, a, me, s.day);
+  const Q = s._mt && s._mt.q, [f, job] = factOf(s, a), hm = moodOf(traitsOf(s, me).temper.k); // les deux répliques en bulles : la pique du héros, puis la sienne
+  if (Q) { if (k === 'sp:jab') Q.push({ i: me, text: jabLine(f || hm, hm, a, me, s.day, job), t: s.tick }); Q.push({ i: a, text, t: s.tick + (k === 'sp:jab' ? MEET.reply : 0) }); }
+  if (r === 'shove') shove(s, a, me);
   addOpinion(s, a, OP[r]);
   if (r === 'yield') { const n = getNpc(s, a, M); setNpc(s, a, { moral: Math.max(0, (n.moral | 0) - 10) }); }
   if (s.events) s.events.push({ t: 'spat', a, b: me, k: r, line: text, hero: 1, by: k, tick: s.tick });
