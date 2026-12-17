@@ -10,7 +10,7 @@ import { bake, proc, floraMaterial, loadCards } from './gfx_flora_bake.js';
 import { sampleBiome, treeSpecies, BIOME } from './biome.js';
 import { wildCell } from './wild.js'; import { natureCut, grassLife, seasonLeaf, seasonGrass, springGrass, FLOWER_K } from './gfx_flora_life.js';
 import { wildFlora, roadWeeds, naturalFlora, waterFlora, saplingOf, GRASS_H, GRASS_N } from './gfx_flora_wild.js';
-import { featAt, featCode, FEAT, FC } from './biome_feat.js';
+import { featAt, featCode, FEAT, FC } from './biome_feat.js'; import { getCell } from './grid.js';
 import { groundSmooth } from './loco.js';
 import { bumpReg, bumpReset, bumpAdd } from './bumps.js';
 
@@ -108,7 +108,7 @@ export function addFloraCell(ctx, seed, x, y, v, top) {
   if (surf === 0) ctx.floraKind = fc === FC.ASH ? 4 : fk === FEAT.GROVE || fk === FEAT.STONES ? 3 : (bi === BIOME.DEEPWOOD && b.r > 0.55) || ((bi === BIOME.MARSH || bi === BIOME.BOG) && b.r > 0.6) ? 3 : bi === BIOME.HEATH ? (b.r < 0.35 ? 1 : 9) // cendre / mousse / boue / herbe sèche
     : bi === BIOME.DEEPWOOD || (bi === BIOME.PINEWOOD && b.f > 0.45) || (bi === BIOME.BIRCH && b.f > 0.5) || (st === 4 && b.m > 0.4 && bi !== BIOME.HEATH) ? 10 : bi === BIOME.SHORE ? 9 : -1; // litière de feuilles sous couvert et sous le fourré
   else if (surf === 1) ctx.floraKind = fc === FC.ASH ? 4 : fc === FC.FLOOR && fk === FEAT.RUIN ? 7 : bi === BIOME.HIGHLAND || (bi === BIOME.SHORE && b.r > 0.4) ? 7 : -1; // cendre, dallage, galets
-  if ((v >>> 24 && (v >> 20) & 3) || (v >> 4) & 7) return rel; // structure ou élément actif : sol nu
+  const el = (v >> 4) & 7; if ((getCell.sidx(v) && (v >> 20) & 3) || (el && el !== 7)) return rel; // structure ou élément actif : sol nu ; le grisou (7) ne se voit pas, le rocher reste
   const h1 = hc(x, y, 11), h2 = hc(x, y, 12), h3 = hc(x, y, 13), jx = (h2 - 0.5) * 1.1, jz = (h3 - 0.5) * 1.1;
   const cut = ctx.grid && ctx.grid.cut, rc = cut && cut[x + ',' + y]; // ressource récoltée (interact_env) : souche, branches cassées, gravats
   if (rc) {

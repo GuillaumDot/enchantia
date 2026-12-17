@@ -7957,6 +7957,32 @@ await test('Sol sous les objets : devant un objet à utiliser, l\'étiquette au-
 });
 // <<< tests sol sous les objets
 // >>> tests faune
+await test('Grisou : fouiller ou casser un rocher de tanière ne fait plus surgir de bloc — l\'octet haut d\'une case à élément est sa durée, pas une structure', async () => {
+  const E = await import(SRC + 'interact_env.js'), B = await import(SRC + 'building.js'), G = M.grid, h2 = M.state.hash2D;
+  const s = createWorldState(7); s.minute = 720; s.tick = 400; s.blocked = () => false;
+  let rk = null; // rocher qui ferme le passage (tanière, chaos rocheux) où la fouille trouve une poche de grisou (explore.inspectSecretSite)
+  for (let y = -200; y < 200 && !rk; y++) for (let x = -200; x < 200; x++) { const v = G.getCell(s.grid, x, y); if ((v & 15) === 3 && (v >> 20) & 1 && h2(x, y, s.seed ^ 0x5ec2e7) % 11 === 0) { rk = [x, y]; break; } }
+  assert(rk, 'rocher à grisou trouvé');
+  const p = spawn(s, { gridX: rk[0] + 1, gridY: rk[1], bitFlags: FL.PLAYER, level: 5 }); s.playerIdx = p;
+  for (let i = 0; i < 40; i++) s.structures.push({ uid: 900 + i, kind: 'trap', x: 0, y: 0, hp: 1, max: 1, broken: false }); // 40 structures : l'indice 30 existe
+  const r = E.useEnv(s, p, { kind: 'env', sub: 'rock', x: rk[0], y: rk[1] }, 'search'), v = G.getCell(s.grid, rk[0], rk[1]);
+  assert(r.ok && ((v >> 4) & 7) === 7 && (v >>> 24) > 0, 'la fouille laisse le grisou (durée dans l\'octet haut) : ' + r.text);
+  assert(typeof G.getCell.sidx === 'function' && G.getCell.sidx(v) === 0, 'case à élément : aucune structure lue (avant : la structure ' + (v >>> 24) + ', un bloc brun de 3 m à la place du rocher)');
+  assert(E.useEnv.kindAt(s, rk[0], rk[1]) === 'rock', 'le rocher reste un rocher');
+  let mk = null; for (let y = -200; y < 200 && !mk; y++) for (let x = -200; x < 200; x++) { const v = G.getCell(s.grid, x, y); if ((v & 15) === 3 && (v >> 20) & 1 && h2(x, y, s.seed ^ 0x0e) % 23 === 0) { mk = [x, y]; break; } }
+  const Ec = await import(SRC + 'ecology.js'), mr = Ec.mineAction(s, p, mk[0], mk[1], true), mv = G.getCell(s.grid, mk[0], mk[1]); // casser la roche : poche de grisou (ecology.js)
+  assert(mr.reason === 'firedamp' && ((mv >> 4) & 7) === 7 && G.getCell.sidx(mv) === 0, 'casser la roche : grisou, aucune structure lue');
+  // une structure posée sur une case tachée de sang prend l'octet : l'élément part, l'indice ne s'use plus à chaque minute (grid.stepElements)
+  let gx = null; for (let y = -60; y < 60 && !gx; y++) for (let x = -60; x < 60; x++) { const w = G.getCell(s.grid, x, y); if ((w & 15) === 0 && !((w >> 20) & 15) && !(w >>> 24) && !((w >> 10) & 3)) { gx = [x, y]; break; } }
+  const w0 = G.getCell(s.grid, gx[0], gx[1]); G.setCell(s.grid, gx[0], gx[1], ((w0 & ~0xff000070) | (5 << 4) | (40 << 24)) >>> 0);
+  const pl = B.placeModule(s, p, 'campfire', gx[0], gx[1], { free: true }), w1 = G.getCell(s.grid, gx[0], gx[1]);
+  assert(pl.ok && G.getCell.sidx(w1) === pl.sidx && !((w1 >> 4) & 7), 'feu posé sur le sang : la case porte la structure ' + pl.sidx + ', plus le sang');
+  G.stepElements(s.grid, () => 1); assert(G.getCell.sidx(G.getCell(s.grid, gx[0], gx[1])) === pl.sidx, 'l\'indice ne bouge plus');
+  // une seule lecture de l'indice de structure : getCell.sidx (grid.js) ; jamais « v >>> 24 » à côté de s.structures
+  const raw = [];
+  for (const m of ALL) if (m !== 'grid') for (const l of (await src(m)).split('\n')) if (/>>> 24/.test(l) && /structures|structSkip/.test(l)) raw.push(m);
+  assert(!raw.length, 'indice de structure lu sans getCell.sidx : ' + [...new Set(raw)].join(', '));
+});
 await test('Faune : renard des lisières, lynx des hardes, chamois des hauteurs, goules des morts ; chacun sa raison, sa proie, sa saison, sa quête', async () => {
   const C = await import(SRC + 'sim_core.js'), Z = M.causes, A = M.cause_acts, FA = M.fauna, FS = M.fauna_seed, FH = M.fauna_life, FF = M.fauna_fate, FG = M.fauna_ghoul, FN = M.fauna_need, BM = await import(SRC + 'beast_mood.js');
   const s = createWorldState(7); M.collide.installCollide(s, M.grid.getCell); C.populateWorld(s, { name: 'Veilleur' }); C.installSim(s);

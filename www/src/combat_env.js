@@ -28,7 +28,7 @@ export const isEnvAct = (act) => KIND[act.kind] > 0;
 export function guarding(s, idx) { const cb = s.combat, k = cb && cb.env ? slotOf(cb, idx) : -1; return k >= 0 && cb.env.guard[k] === 1; }
 export function staggered(s, idx) { const cb = s.combat, k = cb && cb.env ? slotOf(cb, idx) : -1; return k >= 0 ? cb.env.stun[k] : 0; }
 
-function structAt(s, x, y) { const v = cell(s, x, y), i = v >>> 24; return i && !((v >> 4) & 7) && (v >> 20) & 3 && s.structures ? s.structures[i - 1] || null : null; }
+function structAt(s, x, y) { const v = cell(s, x, y), i = getCell.sidx(v); return i && (v >> 20) & 3 && s.structures ? s.structures[i - 1] || null : null; }
 // Feu allumé sur la case (feu de camp posé) : on s'y brûle si on y est poussé.
 export function fireAt(s, x, y) { const st = structAt(s, x, y); return !!st && st.kind === 'campfire' && !st.broken && !st.taken; }
 function fireNear(s, x, y, r) { for (const m of s.structures || []) if (m.kind === 'campfire' && !m.broken && !m.taken && Math.abs(m.x - x) <= r && Math.abs(m.y - y) <= r) return true; return false; }

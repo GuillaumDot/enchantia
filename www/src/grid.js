@@ -97,6 +97,9 @@ export function getCell(c, x, y) {
 // Lecture clairsemée : tant qu'elle est ouverte, une case hors des chunks en cache est calculée seule (même valeur, genCell est pure).
 // Le peuplement du monde lit ~800 cases dans ~70 chunks : 105 chunks générés (400 ms) deviennent 800 cases (3 ms).
 getCell.sparse = (c, on) => { c.sparse = on ? new Map() : null; };
+// Indice de structure d'une case (1..255, 0 = aucune). Les bits 24-31 sont la durée de l'élément quand il y en a un (grisou, feu, sang…) :
+// les lire comme une structure faisait surgir un bloc brun de 3 m sur le rocher fouillé (render3d) et trompait collisions, prises, portes.
+getCell.sidx = (v) => ((v >> 4) & 7 ? 0 : v >>> 24);
 
 export function setCell(c, x, y, v) {
   v >>>= 0;
