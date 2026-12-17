@@ -22,7 +22,7 @@ import { feedFight, stepFight } from './fight_fx.js'; import { stepHitMarks } fr
 import './anim_inert.js';
 import { holdLook } from './body_focus.js'; // les yeux sur celui ou ce vers quoi le geste se tourne
 import { heftRate } from './gfx_grip_heft.js';
-import { workRate } from './work_fx.js'; // l'effort du métier, le sursaut, le contrapposto, la marche qui montre le corps (chaîne des retouches)
+import { workRate } from './work_fx.js'; import { feedP2 } from './talk_more.js'; // l'effort du métier, le sursaut, le contrapposto, la marche qui montre le corps (chaîne des retouches)
 
 const CM = MATH_CAPS.CELL_M, FL = MATH_CAPS.FLAGS, N = {}, LATE = [];
 const S = { app: null, t: 0, ld: 0 };
@@ -92,7 +92,7 @@ function flair(app, s, e) { // le génie qui vient de tuer fait tournoyer sa lam
 export function feedSimAnim(app, ev) {
   S.app = app; if (!SIMANIM.on) return;
   if (!S.ld) { S.ld = 1; loadAnimLinks(); }
-  const s = app.state; feedFight(app, ev); // coups selon le style et la zone, défense selon le coup, instant du contact (fight_fx.js)
+  const s = app.state; feedFight(app, ev); feedP2(app, ev); // coups selon le style et la zone, défense selon le coup, instant du contact (fight_fx.js) ; sidéré, puits, taverne, dispute (talk_more.js)
   for (const e of ev) {
     if (e.t === 'death') { flair(app, s, e); continue; }
     if (feedWaitFx.reads.test(e.t)) { feedWaitFx(app, e); continue; } // ceux qui attendent le héros se plaignent, font du feu

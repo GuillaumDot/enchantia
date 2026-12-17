@@ -701,7 +701,7 @@ Object.assign(EXPORTS, {
   gfx_bivouac: 'campDrivers' });
 // <<< mine et corons
 // >>> anim : listes ajoutées à part, pour ne pas heurter les lignes partagées (tools/addmod.mjs)
-CORE.push('fight_read', 'clips_guard', 'hit_read', 'clips_fall', 'climb_land', 'climb_side', 'clips_climb2', 'body_k', 'clips_pnj', 'beast_phase', 'herd_run', 'mob_pose', 'mob_pack'); ALL.push('fight_read', 'strike_fx', 'clips_guard', 'hit_read', 'clips_fall', 'rig_add', 'stagger_fx', 'hit_body', 'fight_tire', 'climb_land', 'climb_cog', 'climb_drop', 'climb_side', 'clips_climb2', 'body_k', 'gait_mods', 'clips_pnj', 'idle_vary', 'react_fx', 'talk_body', 'work_fx', 'beast_phase', 'herd_run', 'herd_fx', 'beast_acts', 'beast_pounce', 'mob_pose', 'mob_pack', 'mob_fx');
+CORE.push('fight_read', 'clips_guard', 'hit_read', 'clips_fall', 'climb_land', 'climb_side', 'clips_climb2', 'body_k', 'clips_pnj', 'beast_phase', 'herd_run', 'mob_pose', 'mob_pack', 'clips_p2'); ALL.push('fight_read', 'strike_fx', 'clips_guard', 'hit_read', 'clips_fall', 'rig_add', 'stagger_fx', 'hit_body', 'fight_tire', 'climb_land', 'climb_cog', 'climb_drop', 'climb_side', 'clips_climb2', 'body_k', 'gait_mods', 'clips_pnj', 'idle_vary', 'react_fx', 'talk_body', 'work_fx', 'beast_phase', 'herd_run', 'herd_fx', 'beast_acts', 'beast_pounce', 'mob_pose', 'mob_pack', 'mob_fx', 'clips_p2', 'gait_env', 'idle_mood', 'work_more', 'talk_more');
 Object.assign(EXPORTS, {
   fight_read: 'READ HEAVY warpOf warpT warpK lockLeft stopOf guardDir guardClip cutOf',
   strike_fx: 'strikeAt halt',
@@ -731,7 +731,12 @@ Object.assign(EXPORTS, {
   beast_pounce: 'POUNCE pounceAt',
   mob_pose: 'BSTRIKE MOBP strikeLen contactOf reachZ strikePose bluffAt limpLeg',
   mob_pack: 'PACK packRank packCell circleStep',
-  mob_fx: 'bluff packCue packCall feedMob' });
+  mob_fx: 'bluff packCue packCall feedMob',
+  clips_p2: 'P2_CLIPS',
+  gait_env: 'GENV',
+  idle_mood: 'IMOOD feedFear',
+  work_more: 'WMORE feedWork',
+  talk_more: 'TMORE feedP2' });
 // <<< anim
 // >>> faune : listes ajoutées à part, pour ne pas heurter les lignes partagées (tools/addmod.mjs)
 CORE.push('fauna', 'fauna_seed', 'fauna_ghoul', 'fauna_life', 'fauna_fate', 'fauna_need'); ALL.push('fauna', 'fauna_seed', 'fauna_ghoul', 'fauna_life', 'fauna_fate', 'fauna_need');
@@ -8289,6 +8294,94 @@ await test('Mobs, le corps : attaques en trois temps propres à l\'anatomie, our
   const a0 = lim(-1), a1 = lim(0), a3 = lim(3); assert(a1[0] < a0[0] - 0.005 && a1[1] > a0[1] + 0.01 && a3[1] < a0[1] - 0.01, `boiterie : tronc plus bas (${(a1[0] - a0[0]).toFixed(3)}), roule du côté sain ${a1[1].toFixed(3)} / ${a3[1].toFixed(3)}`);
   // branchements
   assert(/beastBlow\(app, s, e, a, m, blow\)/.test(await src('fight_fx')) && /feedMob\(app, ev\)/.test(await src('fight_fx')) && /packCell\(s, idx, best, PC\)/.test(await src('combat_ai')) && /circleStep\(s, i, n, p, t, dt\)/.test(await src('threat')) && /strikePose\('wyrm'/.test(await src('beast_still')) && /limpLeg\(/.test(await src('life_anim')), 'crochets posés');
+});
+await test('PNJ P2, le corps : pente, ivresse, froid, charge qui ballotte, mains au froid, assise qui tombe, sommeil vivant, sidéré, pas au champ, toux du piqueur, manivelle du puits, service à la taverne, dispute qui monte, consoler', async () => {
+  const AL = await import(SRC + 'anim_lib.js'), AG = await import(SRC + 'anim_graph.js'), THREE = await import('./vendor/three.module.min.js'), AB = await import(SRC + 'anim_blend.js');
+  const GE = await import(SRC + 'gait_env.js'), IM = await import(SRC + 'idle_mood.js'), WM = await import(SRC + 'work_more.js'), TM = await import(SRC + 'talk_more.js'), NB = await import(SRC + 'npc_bonds.js'), HK = AB.ANIM_HOOKS;
+  assert(!/three|document\.|window\.|fetch\(|Math\.random/.test(await src('clips_p2')), 'clips_p2 pur');
+  // les gestes écrits : morceaux du corps, boucles, posture du lit, gardé en marchant
+  const parts = (n) => Object.keys(AL.libInfo(n).parts).sort().join();
+  assert(parts('blow_hands') === 'al,ar,to' && AL.libInfo('freeze').loop && parts('hand_shoulder') === 'ar,to' && AG.poseOf('sleep_turn') === 'bed' && AG.KEEP_WALK.test('hands_knees') && parts('hands_knees') === 'al,ar,to', 'gestes ' + parts('blow_hands') + ' / ' + parts('hand_shoulder'));
+  const K0 = M.body_k.bodyKOf({ moral: 40, disease: 5 }, {}); assert(K0.low === 1 && K0.ill === 5 && M.body_k.bodyKOf({ moral: 128 }, {}).low === 0, 'moral bas, maladie');
+  // un squelette jouet par corps
+  const bone = (nm, par, x, y, z) => { const o = new THREE.Bone(); o.name = nm; o.position.set(x, y, z); par.add(o); return o; };
+  const toy = (id, x = 10, z = 20) => {
+    const mesh = new THREE.Object3D(), root = new THREE.Object3D(); mesh.add(root); mesh.position.set(x, 0, z); const H = bone('Hips', root, 0, 0.9, 0), Ch = bone('Chest', bone('Spine', H, 0, 0.1, 0), 0, 0.2, 0); bone('Head', bone('Neck', Ch, 0, 0.25, 0), 0, 0.1, 0);
+    for (const [sd, bx] of [['L', 0.09], ['R', -0.09]]) { bone('Foot_' + sd, bone('LowerLeg_' + sd, bone('UpperLeg_' + sd, H, bx, -0.05, 0), 0, -0.43, 0), 0, -0.41, 0); bone('Hand_' + sd, bone('LowerArm_' + sd, bone('UpperArm_' + sd, Ch, bx * 2, 0.2, 0), 0, -0.3, 0), 0, -0.27, 0); }
+    const played = [], R = { flow: { act: null, stance: null, lc: { m: 0, p: [1, 0, 0], ph: 0 } }, fu: null, lo: 'idle', has: () => true, play(m, n, d, o) { played.push([n, o]); } };
+    const u = { entityId: id, spd: 0, lodNear: true, rig: R, bodyK: { load: 0, tire: 0, drunk: 0, cold: 0, side: 0, limp: 0, peg: 0, armL: 0, armR: 0, legL: 0, legR: 0, low: 0, ill: 0 } };
+    mesh.userData = u; mesh.updateMatrixWorld(true); const L = { root }, wp = (nm) => root.getObjectByName(nm).getWorldPosition(new THREE.Vector3()), wq = (nm) => root.getObjectByName(nm).getWorldQuaternion(new THREE.Quaternion());
+    const step = (n, dt = 1 / 30, f) => { for (let i = 0; i < n; i++) { if (f) f(i); HK.rigPre(R, L); mesh.updateMatrixWorld(true); HK.rigPost(R, L, u, dt, mesh); mesh.updateMatrixWorld(true); } };
+    return { mesh, root, R, u, L, played, wp, wq, step, has: (n) => played.some((p) => p[0] === n) };
+  };
+  const roll = (q) => Math.asin(new THREE.Vector3(0, 1, 0).applyQuaternion(q).x), tilt = (q) => Math.asin(new THREE.Vector3(0, 1, 0).applyQuaternion(q).z);
+  // pente : en montée le buste se penche (0,25 × pente) et la foulée raccourcit ; en descente le bassin descend
+  const A = toy(41), hm = new Float32Array(4096); for (let iz = 0; iz < 64; iz++) for (let ix = 0; ix < 64; ix++) hm[(iz << 6) | ix] = iz * 2 * 0.4;
+  A.u.gh = hm; A.u.spd = 1; A.R.flow.lc.m = 1; A.R.lo = 'walk'; const t0 = tilt(A.wq('Chest')), y0 = A.wp('Hips').y; A.step(60);
+  const up = tilt(A.wq('Chest')) - t0; assert(up > 0.06 && up < 0.14 && Math.abs(A.u.slMul - 0.88) < 0.02, `montée : buste ${up.toFixed(3)} rad, foulée × ${A.u.slMul.toFixed(2)}`);
+  A.mesh.rotation.y = Math.PI; A.step(60); const dn = y0 - A.wp('Hips').y; assert(dn > 0.03 && A.u.geS.sl < -0.3, `descente : bassin -${(dn * 100).toFixed(1)} cm`);
+  A.u.gh = null; A.step(60); HK.rigPre(A.R, A.L); A.mesh.updateMatrixWorld(true); assert(Math.abs(A.wp('Hips').y - y0) < 1e-6 && Math.abs(A.u.slMul - 1) < 0.01, 'plat : tout se défait');
+  A.u.bodyK.tire = 1; A.u.gh = hm; A.mesh.rotation.y = 0; A.step(90); assert(A.has('hands_knees'), 'épuisé dans la côte : mains sur les genoux'); A.R.flow.stance = { D: { name: 'hands_knees', mask: {} } }; A.u.gh = null; A.step(60); assert(A.played.at(-1)[0] === 'walk', 'la côte finie, il repart');
+  // ivresse : le bassin roule, la tête reste droite, les bras s'écartent, le pas dérive de côté ; il trébuche
+  const B = toy(42); B.u.bodyK.drunk = 1; B.u.spd = 1; B.R.flow.lc.m = 1; B.R.lo = 'walk'; const hL0 = B.wp('Hand_L').x - B.wp('Hips').x; let hr = 0, he = 0, lat = 0;
+  B.step(30 * 16, 1 / 30, () => { hr = Math.max(hr, Math.abs(roll(B.wq('Hips')))); he = Math.max(he, Math.abs(roll(B.wq('Head')))); if (B.u.lng) lat = Math.max(lat, Math.hypot(B.u.lng[0], B.u.lng[1])); });
+  assert(hr > 0.05 && he < hr * 0.35 && lat > 0.1 && lat <= 0.26 && B.wp('Hand_L').x - B.wp('Hips').x > hL0 && B.has('stumble'), `ivre : bassin ${hr.toFixed(3)}, tête ${he.toFixed(3)}, dérive ${lat.toFixed(2)} m, trébuche ${B.has('stumble')}`);
+  B.u.bodyK.drunk = 0; B.step(30 * 6); assert(!B.u.lng, 'dessoûlé : plus de dérive');
+  // froid : bras serrés, frissons ; un geste des bras suspend tout en 0,15 s
+  const C = toy(43); C.u.bodyK.cold = 1; const cL0 = C.wp('Hand_L').x; let sv = 0, prev = null; C.step(90, 1 / 30, () => { const q = C.wq('Chest'); if (prev) sv = Math.max(sv, q.angleTo(prev)); prev = q; });
+  assert(C.wp('Hand_L').x < cL0 - 0.02 && sv > 1e-3 && C.u.geS.co > 0.9, `gelé : main ${((cL0 - C.wp('Hand_L').x) * 100).toFixed(1)} cm vers le corps, frisson ${sv.toFixed(4)}`);
+  C.R.flow.act = { D: { name: 'wave', mask: { ar: 1 } }, out: false }; C.step(6); assert(C.u.geS.co < 0.4, 'un geste des bras suspend le froid : ' + C.u.geS.co.toFixed(2)); C.R.flow.act = null;
+  // charge à bras : le pas secoue la charge, les bras la retiennent ; un à-coup se rattrape d'un coup de reins
+  const D = toy(44); D.u.spd = 1.4; D.u.bodyK.load = 0.8; D.R.flow.stance = { D: { name: 'carry_front', mask: { al: 1, ar: 1 } } }; let aw = 0;
+  D.step(60, 1 / 30, (i) => { D.mesh.position.y = 0.02 * Math.sin(i / 30 * Math.PI * 2 * 3.6); D.mesh.position.x = 10 + 0.02 * Math.sin(i / 30 * Math.PI * 2 * 1.8); aw = Math.max(aw, D.root.getObjectByName('UpperArm_L').quaternion.angleTo(new THREE.Quaternion())); });
+  D.step(2, 1 / 30, (i) => { D.mesh.position.y = i ? -0.35 : 0; }); D.step(10); assert(aw > 0.005 && D.has('heave_up'), `charge qui ballotte : bras ${aw.toFixed(3)} ; coup de reins ${D.has('heave_up')}`);
+  // mains au froid à l'arrêt (après 5 s), moral bas : épaules basses
+  const E = toy(45); E.u.bodyK.cold = 0.6; E.step(30 * 12); const wh = E.played.find((p) => /^(warm_hands|blow_hands)$/.test(p[0])); assert(wh && wh[1].for >= 3 && wh[1].for <= 8, 'mains au froid : ' + JSON.stringify(wh));
+  const E2 = toy(46), c2 = tilt(E2.wq('Head')); E2.u.bodyK.low = 1; E2.step(30 * 9); assert(tilt(E2.wq('Head')) - c2 > 0.15, 'moral bas : la tête vers le sol');
+  // l'assise qui tombe, le buste qui s'affaisse
+  const F = toy(47), fy = F.wp('Hips').y; let fmin = 9; F.R.flow.stance = { D: { name: 'sit_ground', mask: { lo: 1 } } }; F.step(30, 1 / 30, () => { fmin = Math.min(fmin, F.wp('Hips').y); });
+  assert(fy - fmin > 0.012 && fy - fmin < 0.04 && Math.abs(F.u.imS.ss[0]) < 0.004 && F.u.imS.sl > 0.04, `assis : rebond ${((fy - fmin) * 100).toFixed(1)} cm, affaissement ${F.u.imS.sl.toFixed(3)}`);
+  // le dormeur respire, malade plus vite, et se tourne sur son lit
+  const G = toy(48); G.R.flow.stance = { D: { name: 'sleep_bed', mask: { lo: 1 } } }; const zc = (T, n) => { let z = 0, p = 0; T.step(n, 1 / 30, () => { const a = T.u.imS ? Math.sin(T.u.imS.br * Math.PI * 2) : 0; if (p < 0 && a >= 0) z++; p = a; }); return z; };
+  const slow = zc(G, 30 * 10); G.u.bodyK.ill = 5; const fast = zc(G, 30 * 10); assert(slow >= 1 && slow <= 3 && fast >= 5 && fast <= 7, `souffle ${slow} puis ${fast} cycles en 10 s`);
+  G.step(950, 0.1); assert(G.has('sleep_turn'), 'il se tourne dans son lit');
+  // sidéré : intimidé, ou la tête d'un des siens tombe ; il tremble, puis se relâche
+  const s = createWorldState(43), v = spawn(s, { gridX: 5, gridY: 5 }), al = spawn(s, { gridX: 6, gridY: 5 }), far = spawn(s, { gridX: 30, gridY: 5 }), kl = spawn(s, { gridX: 4, gridY: 5 });
+  const H1 = toy(al + 1), H2 = toy(far + 1), H3 = toy(kl + 1), Mp = new Map([[al + 1, H1.mesh], [far + 1, H2.mesh], [kl + 1, H3.mesh]]), app = { state: s, ctx: { entityMeshes: Mp } };
+  s.combat = { n: 3, slots: [kl, al, far], env: { stun: Uint8Array.from([0, 2, 2]), guard: new Uint8Array(3) } }; IM.feedFear(app, [{ t: 'terror', by: kl, of: v }]); s.combat = null;
+  assert(H1.u.frzT >= 1.5 && H1.u.frzT <= 4 && !H2.u.frzT && !H3.u.frzT, `sidéré ${H1.u.frzT && H1.u.frzT.toFixed(2)} s ; loin ou tueur : non`);
+  let tr = 0, p0 = null; H1.step(15, 1 / 30, () => { const q = H1.root.getObjectByName('LowerArm_L').quaternion.clone(); if (p0) tr = Math.max(tr, q.angleTo(p0)); p0 = q; }); assert(H1.has('freeze') && tr > 1e-3, 'tenue raide, mains qui tremblent');
+  H1.R.flow.stance = { D: { name: 'freeze', mask: {} } }; H1.step(30 * 4.2); assert(H1.played.at(-1)[0] === 'idle' && !(H1.u.frzT > 0), 'le temps passé, il se relâche');
+  IM.feedFear(app, [{ t: 'shaken', idx: far, by: kl }]); assert(Math.abs(H2.u.frzT - 2.2) < 1e-9 && H2.u.fcs && H2.u.fcs.m === H3.mesh, 'intimidé : sidéré, les yeux sur celui qui l\'a brisé');
+  // au champ : un pas toutes les 2-3 frappes, en arrière à la houe, jamais plus de 0,9 m ; le piqueur tousse
+  const P = toy(49); P.R.flow.stance = { D: { name: 'hoe', mask: { lo: 1 } } }; const hoe = { D: { name: 'hoe' } }; let mo = 0, sx = 0;
+  for (let k = 0; k < 3; k++) { HK.clipEvent('impact', hoe, P.mesh); P.step(15, 1 / 30, () => { sx = Math.max(sx, P.u.spdX || 0); }); }
+  const back = P.u.lng ? P.u.lng[1] : 0; assert(back < -0.45 && back > -0.55 && sx > 0.5 && !P.u.spdX, `un pas en arrière : ${back.toFixed(2)} m, allure ${sx.toFixed(2)}`);
+  for (let k = 0; k < 30; k++) { HK.clipEvent('impact', hoe, P.mesh); P.step(25, 1 / 30, () => { mo = Math.max(mo, P.u.lng ? Math.hypot(P.u.lng[0], P.u.lng[1]) : 0); }); } assert(mo <= 0.91, 'jamais au-delà de 0,9 m : ' + mo.toFixed(2));
+  P.R.flow.stance = null; P.step(30 * 4); assert(!P.u.lng, 'il quitte le champ : retour sur sa case');
+  P.R.flow.stance = { D: { name: 'mine', mask: { lo: 1 } } }; P.step(620, 0.1); assert(P.has('cough'), 'le piqueur tousse');
+  // au puits : la main sur la manivelle tourne sur un cercle de 0,22 m, trois tours, puis le seau
+  const W = toy(50); WM.feedWork({ ctx: { entityMeshes: new Map([[50, W.mesh]]) } }, [{ t: 'npc_act', idx: 49, o: 'crank', sub: 'well', x: 5, y: 11 }]); const ctr = [], rad = [];
+  let wg = 0; W.step(Math.round(30 * 3.05), 1 / 30, (i) => { if (W.u.lng) wg = Math.max(wg, W.u.lng[1]); if (i > 15 && W.u.reach && W.u.reach.hand === 'R') { const p = W.u.reach.p; rad.push(p.clone()); } });
+  const cx = rad.reduce((a, p) => a + p.z, 0) / rad.length, cy = rad.reduce((a, p) => a + p.y, 0) / rad.length, rr = rad.map((p) => Math.hypot(p.z - cx, p.y - cy));
+  assert(rad.length > 60 && Math.min(...rr) > 0.18 && Math.max(...rr) < 0.26 && Math.abs(cx - 21.1) < 0.05 && Math.abs(wg - 0.65) < 0.02, `manivelle : pas ${wg.toFixed(2)} m, centre ${cx.toFixed(2)}, rayon ${Math.min(...rr).toFixed(2)}-${Math.max(...rr).toFixed(2)} m`);
+  W.step(30); assert(W.u.reach && W.u.reach.hand === 'L' && Math.abs(W.u.reach.p.x - 10) < 1e-6 && Math.abs(W.u.reach.p.z - 22) < 1e-6, 'la main gauche va au seau'); W.step(40); assert(W.has('set_down') && !W.u.wlS && !W.u.lng, 'le seau posé, il recule');
+  // à la taverne : le tavernier se tourne, verse, tend ; le client hoche la tête
+  const I = toy(51, 12, 20), Cl = toy(52, 10, 21); I.u.role = 'innkeeper'; new THREE.Object3D().add(I.mesh, Cl.mesh); WM.feedWork({ ctx: { entityMeshes: new Map([[51, I.mesh], [52, Cl.mesh]]) } }, [{ t: 'tavern', k: 'meal', idx: 51 }]);
+  I.step(30 * 2.5); assert(I.played.map((p) => p[0]).join() === 'pour_ale,give' && Cl.u.fcs && Cl.u.fcs.nod && I.u.reach && I.u.reach.hand === 'R', 'servir : ' + I.played.map((p) => p[0]).join());
+  // la dispute qui monte entre rivaux ; l'autre répond en miroir ; un combat coupe tout
+  const s2 = createWorldState(43); let ra = -1, rb = -1; for (let a = 1; a < 60 && ra < 0; a++) for (let b = a + 1; b < 60; b++) { s2.ext[a] = { town: 1 }; s2.ext[b] = { town: 1 }; if (NB.bondOf(s2, a, b) === 'rival') { ra = a; rb = b; break; } }
+  for (const i of [ra, rb]) spawn(s2, { gridX: 3, gridY: 3 }); const X = toy(ra + 1, 10, 20), Y = toy(rb + 1, 11.2, 20); new THREE.Object3D().add(X.mesh, Y.mesh); const app2 = { state: s2, ctx: { entityMeshes: new Map([[ra + 1, X.mesh], [rb + 1, Y.mesh]]) } };
+  TM.feedP2(app2, [{ t: 'cross', a: ra, b: rb }]); assert(X.u.agS && Y.u.agS && Y.u.agS.t < 0, 'rivaux : la dispute commence'); let near = 0, ty = -1;
+  for (let i = 0; i < 30 * 22; i++) { X.step(1); Y.step(1); if (X.u.lng) near = Math.max(near, Math.hypot(X.u.lng[0], X.u.lng[1])); if (ty < 0 && Y.played.length) ty = i; }
+  const seq = X.played.map((p) => p[0]); assert(seq.length === 4 && /^(hands_hips|arms_crossed)$/.test(seq[0]) && seq[1] === 'point' && /^(fist_shake|spit)$/.test(seq[2]) && seq[3] === 'back_off' && !X.u.agS && !X.u.lng && near > 0.09 && near < 0.21 && ty >= 8 && ty <= 10, `dispute : ${seq.join(' > ')}, pas ${near.toFixed(2)} m, miroir ${ty} images`);
+  TM.feedP2(app2, [{ t: 'cross', a: ra, b: rb }]); TM.feedP2(app2, [{ t: 'combat_start' }]); assert(!X.u.agS && !Y.u.agS, 'un combat coupe la dispute');
+  // consoler : celui qui veille pose la main sur l'épaule du proche accroupi ; l'autre hoche la tête
+  const s3 = createWorldState(43), ka = spawn(s3, { gridX: 3, gridY: 3 }), kb = spawn(s3, { gridX: 3, gridY: 4 }); s3.ext[ka] = { spouse: kb }; s3.ext[kb] = { spouse: ka };
+  const Q1 = toy(ka + 1, 10, 20), Q2 = toy(kb + 1, 10, 21.2); Q1.u.mood = Q2.u.mood = 'mourn'; Q2.R.flow.stance = { D: { name: 'crouch', mask: { lo: 1 } } }; TM.feedP2({ state: s3, ctx: { entityMeshes: new Map([[ka + 1, Q1.mesh], [kb + 1, Q2.mesh]]) } }, []);
+  Q1.step(3); const rp = Q1.u.reach && Q1.u.reach.p; assert(Q1.has('hand_shoulder') && rp && Math.abs(rp.y - 0.95) < 0.01 && Math.hypot(rp.x - 10, rp.z - 21.2) < 0.25 && Q2.u.fcs && Q2.u.fcs.nod, 'consoler : main sur l\'épaule ' + (rp && rp.toArray().map((v) => v.toFixed(2))));
+  // branchements
+  assert(/u\.slMul \|\| 1/.test(await src('anim_flow')) && /u\.spdX \|\| 0/.test(await src('loco')) && /feedP2\(app, ev\)/.test(await src('anim_sim')) && /P2_CLIPS/.test(await src('anim_lib')), 'branchements');
 });
 // <<< tests anim réaliste
 // >>> tests sol sous les objets

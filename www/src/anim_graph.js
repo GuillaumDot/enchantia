@@ -6,10 +6,10 @@
 import { varyOf } from './gest_vary.js';
 export const LOOPS = /^(idle|idle_breath|walk|walk_cycle|swing|limp_injured|guard|prone|sleep_curled|flee_cower|hold_lantern|forge_hammer|sit_tavern|sit_ground|carry_wounded|work_homemaker|crouch|talk)$/; // boucles livrées avec le modèle
 export const HOLDS = /^(death_fall_\d|die_[a-z]+)$/; // morts : la dernière pose est tenue, le corps ne se relève plus de lui-même
-export const KEEP_WALK = /^(hold_lantern|carry|carry_wounded|guard|shiver|sow|hold_wound|surrender|arms_crossed|push_heavy|pull_drag|carry_heavy|cradle|bound|weep|carry_front|carry_hug|carry_strain|carry_side|carry_shoulder|carry_sack)$/; // gestes du haut du corps gardés en marchant
+export const KEEP_WALK = /^(hold_lantern|carry|carry_wounded|guard|shiver|sow|hold_wound|surrender|arms_crossed|push_heavy|pull_drag|carry_heavy|cradle|bound|weep|carry_front|carry_hug|carry_strain|carry_side|carry_shoulder|carry_sack|hands_knees)$/; // gestes du haut du corps gardés en marchant
 export const CLEAR = /^(wake|get_up|get_up_fast|get_up_hurt)$/; // gestes qui finissent debout : la tenue d'avant (couché, à terre) s'efface dessous
 
-const POSE = { sit_ground: 'sit', sit_eat: 'sit', sit_drink: 'sit', beg: 'sit', sit_warm: 'sit', sit_rest: 'sit', sit_hug: 'sit', sit_tavern: 'chair', chair_eat: 'chair', chair_drink: 'chair', sleep_curled: 'lie', sleep_bed: 'bed',
+const POSE = { sleep_turn: 'bed', sit_ground: 'sit', sit_eat: 'sit', sit_drink: 'sit', beg: 'sit', sit_warm: 'sit', sit_rest: 'sit', sit_hug: 'sit', sit_tavern: 'chair', chair_eat: 'chair', chair_drink: 'chair', sleep_curled: 'lie', sleep_bed: 'bed',
   prone: 'prone', kneel: 'kneel', pray: 'kneel', mourn: 'kneel', wash: 'kneel', butcher: 'kneel', rummage: 'kneel', tend_fire: 'kneel', pain_kneel: 'kneel', knock_down: 'down', lie_hurt: 'down', knock_out: 'down', lie_ko: 'down', milk: 'crouch',
   beg_mercy: 'kneel', propose: 'kneel', cover_head: 'crouch', pick_lock: 'crouch', drive_reins: 'chair', write_sit: 'chair', die_chair: 'chair',
   mend_net: 'sit', fletch: 'sit', meditate: 'sit', rattle_cup: 'sit', gut_fish: 'kneel', pick_low: 'kneel', check_wheel: 'crouch' }; // gestes de métier (clips_trade)

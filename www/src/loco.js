@@ -94,7 +94,7 @@ export function stepLocomotion(mesh, tx, tz, dt, hmap) {
     const ax = Math.sin(mesh.rotation.y) * 0.7, az = Math.cos(mesh.rotation.y) * 0.7, pit = Math.atan((groundSmooth(hmap, p.x + ax, p.z + az) - groundSmooth(hmap, p.x - ax, p.z - az)) / 1.4);
     mv.pit = (mv.pit || 0) + (Math.max(-0.5, Math.min(0.5, pit)) - (mv.pit || 0)) * Math.min(1, dt * 6); mesh.rotation.x -= mv.pit;
   }
-  u.spd = sp;
+  u.spd = sp + (u.spdX || 0); // u.spdX : un pas posé hors de la case (work_more.js : le paysan avance le long du sillon)
   u.rate = Math.max(LOCO.rateMin, Math.min(LOCO.rateMax, sp / (u.rig ? WALK_V.rig * strideK(sp) : WALK_V.proc)));
   return sp;
 }

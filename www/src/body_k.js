@@ -1,7 +1,8 @@
 // www/src/body_k.js — Le « profil du corps » que l'animation montre (pur : ni rendu, ni aléa). Calculé pour un être de temps en temps
 // (gait_feed.js, toutes les 1,5 s pour les corps proches), jamais à chaque image : sa charge, sa fatigue, son ivresse, son froid, et
 // l'état de chaque membre (0 sain, 0,5 éclissé, pilon ou plaie profonde, 1 cassé ou perdu sans prothèse). side : la jambe qui boite
-// (-1 gauche, 1 droite, 0 aucune ou les deux). Lu par gait_mods.js (marche chargée, boiterie, fatigue), idle_vary.js et react_fx.js.
+// (-1 gauche, 1 droite, 0 aucune ou les deux). Lu par gait_mods.js (marche chargée, boiterie, fatigue), idle_vary.js, react_fx.js, gait_env.js
+// (ivresse, froid) et idle_mood.js (moral bas, maladie).
 import { BODY, loadOf } from './body.js';
 import { prosOf } from './combat_body.js';
 
@@ -25,6 +26,7 @@ export function bodyKOf(n, e, out = {}) {
   out.tire = clamp(((n.fatigue | 0) - 96) / 159);
   out.drunk = clamp(((n.intox | 0) - BODY.drunk) / 80);
   out.cold = clamp(((n.cold | 0) - BODY.bad) / 100);
+  out.low = (n.moral | 0) < 70 ? 1 : 0; out.ill = n.disease & 63; // moral bas (needs.moodOf), gravité d'une maladie (body.illOf)
   out.armL = limbOf(f, e, 0); out.armR = limbOf(f, e, 1); out.legL = limbOf(f, e, 2); out.legR = limbOf(f, e, 3);
   out.side = out.legL > out.legR ? -1 : out.legR > out.legL ? 1 : 0;
   out.limp = Math.max(out.legL, out.legR) * (out.side ? 1 : 0.6);
