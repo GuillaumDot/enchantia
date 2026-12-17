@@ -701,14 +701,14 @@ Object.assign(EXPORTS, {
   gfx_bivouac: 'campDrivers' });
 // <<< mine et corons
 // >>> anim : listes ajoutées à part, pour ne pas heurter les lignes partagées (tools/addmod.mjs)
-CORE.push('fight_read', 'clips_guard', 'hit_read', 'clips_fall', 'climb_land', 'climb_side', 'clips_climb2'); ALL.push('fight_read', 'strike_fx', 'clips_guard', 'hit_read', 'clips_fall', 'rig_add', 'stagger_fx', 'hit_body', 'fight_tire', 'climb_land', 'climb_cog', 'climb_drop', 'climb_side', 'clips_climb2');
+CORE.push('fight_read', 'clips_guard', 'hit_read', 'clips_fall', 'climb_land', 'climb_side', 'clips_climb2', 'body_k', 'clips_pnj'); ALL.push('fight_read', 'strike_fx', 'clips_guard', 'hit_read', 'clips_fall', 'rig_add', 'stagger_fx', 'hit_body', 'fight_tire', 'climb_land', 'climb_cog', 'climb_drop', 'climb_side', 'clips_climb2', 'body_k', 'gait_mods', 'clips_pnj', 'idle_vary', 'react_fx', 'talk_body', 'work_fx');
 Object.assign(EXPORTS, {
   fight_read: 'READ HEAVY warpOf warpT warpK lockLeft stopOf guardDir guardClip cutOf',
   strike_fx: 'strikeAt halt',
   clips_guard: 'GUARD_CLIPS',
   hit_read: 'HIT TIRE spring kick hitAmp hitW zoneOf sideOf stepsOf stepLen stepAt upOf tireCost tireMul tireBase breathOf',
   clips_fall: 'FALL_CLIPS',
-  rig_add: 'addOf addAxes addTurn addLift addDrop addUndo',
+  rig_add: 'addOf addAxes addTurn addLift addDrop addUndo addBlend addMove',
   stagger_fx: 'STAGGER stagger stepStagger',
   hit_body: 'HB hitBody takeHit deflect stepHitBody',
   fight_tire: 'tireAdd stepTire',
@@ -716,7 +716,14 @@ Object.assign(EXPORTS, {
   climb_cog: 'COG',
   climb_drop: 'dropBody stepDrop',
   climb_side: 'SIDE SIDE_FALL sideOf sideTo startSide slipOn stepSide SIDE_DROP',
-  clips_climb2: 'CLIMBS2' });
+  clips_climb2: 'CLIMBS2',
+  body_k: 'limbOf bodyKOf',
+  gait_mods: 'GAITM',
+  clips_pnj: 'PNJ_CLIPS',
+  idle_vary: 'IDLEV',
+  react_fx: 'STARTLE startle',
+  talk_body: 'TALKB standOff',
+  work_fx: 'WORKS WORKFX workRate' });
 // <<< anim
 // >>> faune : listes ajoutées à part, pour ne pas heurter les lignes partagées (tools/addmod.mjs)
 CORE.push('fauna', 'fauna_seed', 'fauna_ghoul', 'fauna_life', 'fauna_fate', 'fauna_need'); ALL.push('fauna', 'fauna_seed', 'fauna_ghoul', 'fauna_life', 'fauna_fate', 'fauna_need');
@@ -8115,6 +8122,56 @@ await test('Grimper, les mouvements : traverser le long de la face (souffle x 1,
   CD.dropBody({ ctx: {} }, s, o, { idx: p, h: 0.9, dmg: 0, why: 'jump' }); let t = 0, l4 = 0; while (o.userData.lift > 0 && t < 3) { CD.stepDrop(s, 1 / 60); t += 1 / 60; if (t > 0.38 && t < 0.4) l4 = o.userData.lift; } CD.stepDrop(s, 1 / 60);
   assert(log.join(' ') === 'climb_drop fall_air idle land_soft' && Math.abs(l4 - 1.8) < 0.05, 'lâcher le bas : ' + log.join(' ') + ', corps à ' + l4.toFixed(2) + ' m après 0,4 s');
   assert(/sideOf\(c\)[\s\S]*startSide/.test(await src('climb_use')) && /slipOn\(s, i, c, 'hit'\)/.test(await src('climb_ai')) && /stepSide\(s, i, c\)/.test(await src('climb')) && /CLIMB_CLIP\.run : CLIMB_CLIP\.grab/.test(await src('climb_fx')), 'branchements : stick de côté, coup reçu, pas de la grimpe, prise de paroi');
+});
+await test('PNJ, le corps : profil du corps (charge, fatigue, membres, pilon), sursaut gradué au bruit et à la distance, bonne distance de parole et corps en V, frappe du forgeron, outil qui vibre, poids qui passe d\'une jambe sur l\'autre sans pieds qui glissent', async () => {
+  const BK = M.body_k, BL = M.body_lang, BY = await import(SRC + 'body.js'), AL = await import(SRC + 'anim_lib.js'), THREE = await import('./vendor/three.module.min.js'), AB = await import(SRC + 'anim_blend.js');
+  const RX = await import(SRC + 'react_fx.js'), TB = await import(SRC + 'talk_body.js'), WF = await import(SRC + 'work_fx.js'), RA = await import(SRC + 'rig_add.js'), IV = await import(SRC + 'idle_vary.js');
+  // le profil : charge lue sur la force de l'être, fatigue, ivresse, membres (perdu sans prothèse 1, articulée 0,25, pilon 0,5, cassé éclissé 0,5, plaie profonde 0,5)
+  const s = createWorldState(43), p = spawn(s, { gridX: 5, gridY: 5, level: 3, ageLife: 3 }), n = getNpc(s, p, {}); n.carryGrams = Math.round(BY.loadOf(n).max * 0.6);
+  const K = BK.bodyKOf(n, {}); assert(Math.abs(K.load - 0.6) < 0.01 && K.tire === 0 && K.side === 0 && K.limp === 0 && K.peg === 0, 'chargé à 60 % : ' + JSON.stringify(K));
+  const k2 = BK.bodyKOf({ fatigue: 255, intox: BY.BODY.drunk + 80, injuryFlags: 8 }, { pros: 3 << 6 });
+  assert(k2.tire === 1 && k2.drunk === 1 && k2.load === 0 && k2.legR === 0.25 && k2.side === 1 && k2.peg === 0, 'épuisé, ivre, jambe droite articulée : ' + JSON.stringify(k2));
+  assert(BK.bodyKOf({ injuryFlags: 4 }, { pros: 1 << 4 }).peg === -1 && BK.bodyKOf({ injuryFlags: 4 }, { pros: 0 }).legL === 1, 'pilon à gauche ; jambe perdue sans rien : 1');
+  assert(BK.limbOf(0, { bone: 4, splint: 4 }, 2) === 0.5 && BK.limbOf(0, { bone: 4 }, 2) === 1 && BK.limbOf(0, { mk: [2 << 10] }, 3) === 0.5 && BK.limbOf(0, {}, 1) === 0, 'cassée éclissée, cassée, plaie profonde, saine');
+  // le sursaut : selon le bruit, la distance, la peur ; plus faible pour un garde ; latence du réflexe, plus longue ivre ; l'enfant sursaute plus
+  const st = BL.noticeOf.startle; assert(st('crit', 3, 0) > st('crit', 9, 0) && st('crit', 13, 0) === 0 && st('crit', 6, 255) > st('crit', 6, 0) && st('crit', 6, 0, true) < st('crit', 6, 0) && st('fall', 4, 0) > 0, 'sursaut : distance, peur, garde, chute');
+  const mk = (o = {}) => { const m = new THREE.Object3D(); m.userData = Object.assign({ rig: { has: () => true, play() {} }, entityId: 3 }, o); return m; };
+  const a = mk(); assert(RX.startle(a, 0.8) && Math.abs(a.userData.rxS.q - RX.STARTLE.lag) < 1e-9 && !RX.startle(a, 0.3) && !RX.startle(a, 0.01), 'sursaut après 0,1 s ; un plus faible ne le remplace pas');
+  const b = mk({ bodyK: { drunk: 1 }, look: { age: 1 } }); RX.startle(b, 0.5); assert(b.userData.rxS.q > 0.3 && Math.abs(b.userData.rxS.k - 0.75) < 1e-9 && !RX.startle(mk({ beast: 1 }), 1), 'ivre : en retard ; enfant : plus fort ; bête : non');
+  // la parole : chacun fait la moitié du chemin, 1,1-1,4 m (1 m entre proches, 1,7 m entre rivaux), le corps ouvert de 25 à 35°, assis on ne bouge pas
+  const pair = (d, oa = {}) => { const A = mk(oa), B = mk(); B.position.x = d; return [A, B]; }, gap = (A, B) => (B.position.x + (B.userData.off ? B.userData.off[0] : 0)) - (A.position.x + (A.userData.off ? A.userData.off[0] : 0));
+  for (const [tone, h, w] of [['', 0, 1.1], ['', 99 << 9, 1.39], ['warm', 0, 1], ['cold', 0, 1.7]]) { const [A, B] = pair(2), op = TB.standOff(A, B, tone, h); assert(Math.abs(gap(A, B) - w) < 0.011 && Math.abs(Math.abs(op) - 0.26) <= 0.04 + 1e-9 && A.userData.off.talk, `parole ${tone || 'ordinaire'} : ${gap(A, B).toFixed(2)} m, ouverture ${op.toFixed(2)}`); }
+  { const [A, B] = pair(2, { act: 'sit_bench' }); TB.standOff(A, B, '', 0); assert(!A.userData.off && !B.userData.off, 'assis : personne ne bouge'); const [C, D] = pair(1.15); TB.standOff(C, D, '', 0); assert(!C.userData.off, 'déjà à bonne distance'); }
+  assert(TB.standOff(...pair(2), '', 1) > 0 && TB.standOff(...pair(2), '', 0) < 0, 'le V s\'ouvre d\'un côté ou de l\'autre');
+  // les gestes : pied replacé (jambes seules), frappe de forge (4 impacts, épaule au plus 135°), le forgeron la joue, fatigue qui ralentit l'ouvrage
+  const fr = AL.libInfo('foot_reset'), fs = AL.libInfo('forge_strike'), ua = [...String(AL.LIB.forge_strike.k).matchAll(/\bua[LR]?:(-?[\d.]+)/g)].map((x) => +x[1]);
+  assert(fr && Object.keys(fr.parts).join() === 'lo' && AL.libInfo('foot_reset@l') && fs && fs.loop && (String(fs.ev).match(/impact/g) || []).length === 4 && ua.every((v) => v >= -2.36), 'foot_reset ' + JSON.stringify(fr && fr.parts) + ' ; forge_strike ' + fs.ev);
+  assert(M.gesture.JOBS.smith[0] === 'forge_strike' && WF.workRate({ bodyK: { tire: 1 } }, 'chop@l') === 0.75 && WF.workRate({ bodyK: { tire: 1 } }, 'walk') === 1 && WF.workRate({}, 'chop') === 1, 'forgeron ; ouvrage ralenti fatigué');
+  // un squelette jouet : le poids passe d'une jambe sur l'autre, le bassin de 3,5 cm, les pieds restent posés ; le coup d'outil secoue le buste ; tout se défait
+  const bone = (nm, par, x, y, z) => { const o = new THREE.Bone(); o.name = nm; o.position.set(x, y, z); par.add(o); return o; }, mesh = new THREE.Object3D(), root = new THREE.Object3D(); mesh.add(root);
+  const H = bone('Hips', root, 0, 0.9, 0), Ch = bone('Chest', bone('Spine', H, 0, 0.1, 0), 0, 0.2, 0); bone('Head', bone('Neck', Ch, 0, 0.25, 0), 0, 0.1, 0);
+  for (const [sd, x] of [['L', 0.09], ['R', -0.09]]) { bone('Foot_' + sd, bone('LowerLeg_' + sd, bone('UpperLeg_' + sd, H, x, -0.05, 0), 0, -0.43, 0), 0, -0.41, 0); bone('Hand_' + sd, bone('LowerArm_' + sd, bone('UpperArm_' + sd, Ch, x * 2, 0.2, 0), 0, -0.3, 0), 0, -0.27, 0); }
+  mesh.updateMatrixWorld(true); const HK = AB.ANIM_HOOKS, L = { root }, u = { entityId: 5, spd: 0, lodNear: true, rig: {} }, R = { flow: { act: null, stance: null, lc: { m: 0, p: [1, 0, 0], ph: 0 } }, fu: null, lo: 'idle', has: () => false, play() {} };
+  const wp = (nm) => root.getObjectByName(nm).getWorldPosition(new THREE.Vector3()), f0 = [wp('Foot_L'), wp('Foot_R')], h0 = wp('Hips'), c0 = Ch.quaternion.clone();
+  let sh = 0, ft = 0; for (let i = 0; i < 30 * 40; i++) { HK.rigPre(R, L); mesh.updateMatrixWorld(true); HK.rigPost(R, L, u, 1 / 30, mesh); mesh.updateMatrixWorld(true); sh = Math.max(sh, Math.abs(wp('Hips').x - h0.x)); ft = Math.max(ft, wp('Foot_L').distanceTo(f0[0]), wp('Foot_R').distanceTo(f0[1])); }
+  assert(Math.abs(sh - IV.IDLEV.hip) < 0.003 && ft < 0.01 && u.ivS.n >= 2, `debout : bassin ${(sh * 100).toFixed(1)} cm, pieds ${(ft * 100).toFixed(2)} cm, ${u.ivS.n} bascules`);
+  u.spd = 1; for (let i = 0; i < 30 * 6; i++) { HK.rigPre(R, L); HK.rigPost(R, L, u, 1 / 30, mesh); } HK.rigPre(R, L); mesh.updateMatrixWorld(true);
+  assert(wp('Hips').distanceTo(h0) < 1e-6 && Ch.quaternion.angleTo(c0) < 1e-6, 'il repart : la retouche s\'efface, tout se défait');
+  u.spd = 0; HK.clipEvent('impact', { D: { name: 'forge_strike' } }, Object.assign(mesh, { userData: u })); HK.rigPost(R, L, u, 1 / 30, mesh); mesh.updateMatrixWorld(true);
+  assert(u.wkS && Ch.quaternion.angleTo(c0) > 0.005 && root.getObjectByName('LowerArm_R').quaternion.angleTo(new THREE.Quaternion()) > 1e-3, 'le marteau frappe : le buste recule, l\'avant-bras vibre');
+  // marche chargée : le buste penche sous le sac, le bassin s'affaisse ; boiterie : le buste esquive vers la jambe saine
+  const Sp = root.getObjectByName('Spine'), s0 = Sp.quaternion.clone(), run = (k) => { for (let i = 0; i < 60; i++) { HK.rigPre(R, L); HK.rigPost(R, L, u, 1 / 30, mesh); } mesh.updateMatrixWorld(true); return k; };
+  u.wkS = null; u.spd = 1; R.flow.lc.m = 1; u.bodyK = { load: 1, tire: 0, drunk: 0, cold: 0, side: 0, limp: 0, peg: 0, armL: 0, armR: 0, legL: 0, legR: 0 }; run();
+  const lean = Ch.quaternion.angleTo(c0), sag = h0.y - wp('Hips').y; assert(lean > 0.12 && sag > 0.015, `chargé : buste ${lean.toFixed(2)} rad, bassin -${(sag * 100).toFixed(1)} cm`);
+  Object.assign(u.bodyK, { load: 0, side: 1, limp: 1, legR: 1 }); run(); assert(Sp.quaternion.angleTo(s0) > 0.03, 'boiteux : buste ' + Sp.quaternion.angleTo(s0).toFixed(3));
+  u.bodyK = null; u.spd = 0; R.flow.lc.m = 0; HK.rigPre(R, L);
+  // les retouches additives : déplacer et rapprocher se défont exactement
+  const T = RA.addOf(L, 'tst', ['Hips', 'LowerLeg_L']); HK.rigPre(R, L); const hp = H.position.clone(), q = root.getObjectByName('LowerLeg_L').quaternion.clone();
+  RA.addAxes(T, mesh); RA.addMove(T, 'Hips', 0.1, -0.05, 0); RA.addBlend(T, 'LowerLeg_L', new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(1, 0, 0), 1), 0.5); mesh.updateMatrixWorld(true);
+  assert(Math.abs(wp('Hips').y - (hp.y - 0.05)) < 1e-6 && Math.abs(root.getObjectByName('LowerLeg_L').quaternion.angleTo(q) - 0.5) < 1e-3, 'addMove, addBlend'); RA.addUndo(T);
+  assert(H.position.equals(hp) && root.getObjectByName('LowerLeg_L').quaternion.equals(q), 'addUndo les défait');
+  // branchements
+  assert(/u\.strideMul \|\| 1/.test(await src('anim_flow')) && /bodyKOf\(n, e, u\.bodyK/.test(await src('gait_feed')) && /startle\(w, noticeOf\.startle/.test(await src('body_fx')) && /workRate\(u, /.test(await src('anim_sim')) && /f\.open \|\| 0/.test(await src('body_focus')) && /chatLook\.stand/.test(await src('body_focus')) && /P\.k = Math\.min\(1, effort\(/.test(await src('gfx_contact')) && /impact:forge_strike/.test(await src('audio_clips')), 'branchements : foulée, profil, témoins, ouvrage, corps en V, penché selon l\'effort, marteau qui sonne');
 });
 // <<< tests anim réaliste
 // >>> tests sol sous les objets

@@ -10,6 +10,7 @@ import { getNpc, hash2D } from './state.js';
 import { opinionOf, toneOf } from './npc_bonds.js'; import { toneFor } from './repute.js';
 import { speechGesture, beatAt, listenBeat, noticeOf } from './body_lang.js';
 import { feedFocusFx } from './body_focus.js';
+import { startle } from './react_fx.js';
 
 const FL = MATH_CAPS.FLAGS, N = {}, P = {}, TOUGH = /^(guard|scout|hunter|bandit|warlord|raider|soldier|knight)/;
 
@@ -43,13 +44,13 @@ export function stepTalkBody(app, dt, talking) {
   B.spk = spk;
 }
 
-// Lot d'événements (fx_router) : les témoins se tournent vers ce qu'ils perçoivent.
+// Lot d'événements (fx_router) : les témoins sursautent (react_fx.js) et se tournent vers ce qu'ils perçoivent.
 export function feedBodyFx(app, ev) {
   const ctx = app && app.ctx, s = app && app.state, L = ctx && ctx.npcLife; if (!s || !ev || !ev.length) return 0;
   feedFocusFx(app, ev); // approche et rencontre entre gens : ils se regardent (body_focus.js)
   let n = 0;
   for (const e of ev) {
-    const kind = e.t === 'hit' ? (e.crit ? 'crit' : e.dmg > 0 ? 'hit' : '') : e.t === 'miss' ? 'miss' : e.t === 'death' && !e.late ? 'death' : /^(behead|sever|down)$/.test(e.t) ? e.t : '';
+    const kind = e.t === 'hit' ? (e.crit ? 'crit' : e.dmg > 0 ? 'hit' : '') : e.t === 'miss' ? 'miss' : e.t === 'death' && !e.late ? 'death' : /^(behead|sever|down)$/.test(e.t) ? e.t : e.t === 'climb_fall' || e.t === 'fall' ? 'fall' : '';
     if (!kind) continue;
     const who = e.t === 'hit' || e.t === 'miss' ? e.d : e.idx, by = e.t === 'hit' || e.t === 'miss' ? e.a : e.by, m = meshOf(app, who); if (!m) continue;
     const x = m.position.x, z = m.position.z, near = L ? L.near : [];
@@ -57,7 +58,8 @@ export function feedBodyFx(app, ev) {
       const i = j < 0 ? s.playerIdx : near[j].i, w = j < 0 ? meshOf(app, i) : near[j].mesh; if (!w || i === who || i === by) continue;
       const f = getNpc(s, i, P).bitFlags, u = w.userData;
       if (u.beast || !(f & FL.ALIVE) || f & (FL.ASLEEP | FL.COMBAT) || (j < 0 && s.combat)) continue; // ceux qui se battent ont autre chose à regarder
-      const r = noticeOf(kind, Math.hypot(x - w.position.x, z - w.position.z), TOUGH.test(u.role || ''));
+      const d = Math.hypot(x - w.position.x, z - w.position.z), tough = TOUGH.test(u.role || ''), r = noticeOf(kind, d, tough);
+      startle(w, noticeOf.startle(kind, d, getNpc(s, i, P).dread, tough), tough); // le sursaut, avant même de tourner les yeux (react_fx.js)
       if (!r || (u.ntc && u.ntc.t < u.ntc.life && u.ntc.look >= r.look && u.ntc.t < 0.5)) continue; // il regarde déjà quelque chose d'aussi grave
       u.ntc = { x, z, t: -r.delay, life: r.look, look: r.look, fl: r.flinch && j >= 0, face: r.face && j >= 0 }; n++;
     }

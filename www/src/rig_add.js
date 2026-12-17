@@ -1,6 +1,7 @@
 // www/src/rig_add.js — Retouche additive d'os après le mixer, défaite à l'image suivante (rendu). Un module qui pose sa couche
 // (strike_fx, hit_body, fight_tire) garde son propre jeu T sur le squelette : addTurn tourne un os autour d'un axe du monde (repère
-// du corps : axeX, axeY, axeZ), addLift le relève vers le ciel, addDrop baisse le bassin ; addUndo, appelé en tête d'image (rigPre),
+// du corps : axeX, axeY, axeZ), addLift le relève vers le ciel, addDrop baisse le bassin, addMove le déplace, addBlend rapproche un os d'une
+// rotation donnée ; addUndo, appelé en tête d'image (rigPre),
 // rend aux os la pose d'avant là où le mixer ne les a pas réécrits (il ne réécrit que ce qui change).
 import * as THREE from '../vendor/three.module.min.js';
 
@@ -37,10 +38,24 @@ export function addDrop(T, n, dy) {
   if (!T.yOn) { T.y0 = b.position.y; T.yOn = true; }
   b.position.y += dy; T.y1 = b.position.y; T.yn = n;
 }
+// Rapproche l'os n de la rotation locale q (repos, pose voulue) de la part k (0-1) : bras qui balancent moins, genou raide.
+export function addBlend(T, n, q, k) {
+  const b = T.b[n]; if (!b || !q || !(k > 1e-4)) return;
+  if (!T.on.includes(n)) { T.q0[n].copy(b.quaternion); T.on.push(n); }
+  b.quaternion.slerp(q, Math.min(1, k)); T.q1[n].copy(b.quaternion);
+}
+// Déplace l'os n (le bassin) de (x, y, z) m dans le monde : le corps qui passe d'une jambe sur l'autre.
+export function addMove(T, n, x, y, z) {
+  const b = T.b[n]; if (!b || !(Math.abs(x) + Math.abs(y) + Math.abs(z) > 1e-5)) return;
+  if (!T.mOn) { (T.m0 || (T.m0 = new THREE.Vector3())).copy(b.position); T.mOn = true; T.mn = n; }
+  b.getWorldPosition(vA).add(vB.set(x, y, z)); b.parent.worldToLocal(vA); b.position.copy(vA); (T.m1 || (T.m1 = new THREE.Vector3())).copy(b.position);
+  T.my = (T.my || 0) + y; b.dyA = (b.dyA || 0) + y; // ce que le bassin a perdu en hauteur : foot_plant replie les jambes d'autant (les pieds restent au sol)
+}
 // Défait les retouches de l'image d'avant (avant le mixer suivant).
 export function addUndo(T) {
   if (!T) return;
   for (const n of T.on) { const b = T.b[n]; if (b.quaternion.equals(T.q1[n])) b.quaternion.copy(T.q0[n]); }
   T.on.length = 0;
   if (T.yOn) { const b = T.b[T.yn]; if (b && b.position.y === T.y1) b.position.y = T.y0; T.yOn = false; }
+  if (T.mOn) { const b = T.b[T.mn]; if (b && b.position.equals(T.m1)) b.position.copy(T.m0); T.mOn = false; if (b && T.my) { b.dyA -= T.my; T.my = 0; } }
 }

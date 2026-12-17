@@ -57,7 +57,7 @@ MODULES.push('settle_huts', 'settle_marks', 'mark_view'); // cabanes des bois et
 MODULES.push('memo', 'memo_feed', 'memo_say', 'memo_talk', 'asks', 'asks_do', 'lore', 'mate_past', 'renown', 'prodigy', 'interact_memo', 'memo_tick', 'scars', 'life_tick', 'expedition', 'toponym', 'tales', 'apprentice', 'apprentice_hero', 'ui_legends'); // mémoire du monde
 MODULES.push('stealth', 'habits', 'stakeout', 'takedown', 'assassins', 'assassin_hunt', 'sneak_tick', 'stealth_fx'); // discrétion
 MODULES.push('settle_coron', 'mine_jobs', 'mine', 'mine_trade', 'cart_camp', 'gfx_bivouac'); // mine et corons
-MODULES.push('fight_read', 'strike_fx', 'clips_guard', 'hit_read', 'clips_fall', 'rig_add', 'stagger_fx', 'hit_body', 'fight_tire', 'climb_land', 'climb_cog', 'climb_drop', 'climb_side', 'clips_climb2'); // anim
+MODULES.push('fight_read', 'strike_fx', 'clips_guard', 'hit_read', 'clips_fall', 'rig_add', 'stagger_fx', 'hit_body', 'fight_tire', 'climb_land', 'climb_cog', 'climb_drop', 'climb_side', 'clips_climb2', 'body_k', 'gait_mods', 'clips_pnj', 'idle_vary', 'react_fx', 'talk_body', 'work_fx'); // anim
 MODULES.push('fauna', 'fauna_seed', 'fauna_ghoul', 'fauna_life', 'fauna_fate', 'fauna_need'); // faune
 MODULES.push('wells', 'water_home', 'water_goals', 'market_trip', 'tavern_meal', 'inn_stay', 'chores'); // puits et marchés
 MODULES.push('barracks', 'drill', 'royals', 'crown_rule', 'mayor', 'kingdom'); // casernes et royaume

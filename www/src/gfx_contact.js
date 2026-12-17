@@ -7,7 +7,7 @@
 // recul de ce qu'on porte devant un mur (wallBack) : la charge ne rentre pas dans le décor, le porteur s'arrête avant.
 import * as THREE from '../vendor/three.module.min.js';
 import { getNpc } from './state.js';
-import { MOVE, objById } from './movables.js';
+import { MOVE, objById, crew, kgOf } from './movables.js'; import { effort } from './heft.js';
 import { playAction } from './anim3d.js';
 
 const C = 2, N = {}, GAP = 0.5, PULL = 0.38, FAR = 3.2, TIP = 0.6, SP = 0.2, STANCE = 'push_heavy';
@@ -81,7 +81,7 @@ function hands(P, m, u, pos, z, h, sc, ux, uz) {
     else { ox = clamp(ox, -hw, hw); oz = clamp(oz, -hh, hh); } // l'objet est plus étroit que ses épaules : au plus près
     (sd > 0 ? hd.l : hd.r).set(pos[0] + ox * c + oz * s, hy, pos[2] - ox * s + oz * c);
   }
-  hd.w = 1; P.lean = pull ? (low ? clamp(0.1 + (chest - hy) * 0.45, 0.1, 0.45) : -0.06) : clamp(0.2 + (chest - hy) * 0.45, 0.2, 0.62); // il se penche d'autant plus que la prise est basse
+  const ek = 0.55 + 0.6 * (P.k || 0); hd.w = 1; P.lean = pull ? (low ? clamp((0.1 + (chest - hy) * 0.45) * ek, 0.06, 0.45) : -0.06 * ek) : clamp((0.2 + (chest - hy) * 0.45) * ek, 0.12, 0.62); // il se penche d'autant plus que la prise est basse et l'objet lourd pour lui (P.k)
 }
 
 // L'objet avance avec celui qui le déplace : le long de son trajet (a -> b) son centre reste à R du corps (mx, mz), ni dedans ni lâché.
@@ -111,6 +111,7 @@ export function stepContactGfx(ctx, s, p, dt, H, front) {
     if (P.out) { if (P.t <= 0.15 && P.hold && S.by.get(idx) === P) P.hold.w = 0; if (P.t <= 0) { if (u) u.strain = 0; S.by.delete(idx); } continue; }
     const far = o ? Math.max(Math.abs(o.x - n.gridX), Math.abs(o.y - n.gridY)) : 9;
     if (!m || !m.visible || !h || P.t <= 0 || far > 2 || (o.rec && o.rec[4] & MOVE.HELD) || !(n.bitFlags & 1) || (idx === s.playerIdx && s.combat)) { leave(P); continue; } // HELD : quelqu'un vient de le prendre dans ses bras
+    if (P.k == null) P.k = Math.min(1, effort(s, crew(s, idx, o), kgOf(s, o)).ratio); // l'effort (heft) : masse face à la force de ceux qui poussent
     const sc = m.scale.y || 1, z = boxOf(h), cx = n.gridX * C, cz = n.gridY * C; let pos = (P.pos = posOf(ctx, H, o, h));
     if (P.kind === 'pull') { const dx = pos[0] - cx, dz = pos[2] - cz, l = Math.hypot(dx, dz); if (l > 0.3) { P.ux = dx / l; P.uz = dz / l; } else if (!P.ux && !P.uz) { leave(P); continue; } }
     const ux = P.ux, uz = P.uz, e = half(h, z, ux, uz), load = front ? front(idx) : 0, gap = load > 0 ? load + 0.04 : (P.kind === 'pull' ? PULL : GAP) * sc;

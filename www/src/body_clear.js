@@ -98,7 +98,7 @@ function reach(F, ax, ay, az, q, r, feet, A) {
 
 function clearPost(R, L, u, dt, mesh) {
   const F = FLD, c = u.clr || (u.clr = [0, 0]), C = L.clr || init(L), p = mesh.position, mv = u.mv || {};
-  const feet = p.y - (mv.lift || 0), quiet = !F || !C.ok || u.beast || u.seat || u.lift || u.off || LOW.test(R.fu || R.lo || '');
+  const feet = p.y - (mv.lift || 0), quiet = !F || !C.ok || u.beast || u.seat || u.lift || (u.off && !u.off.talk) || LOW.test(R.fu || R.lo || '');
   if (quiet || !fieldAt(F, p.x, p.z, o) || o.d > CLEAR.reach) { // posé ailleurs (vite rendu à sa place), ou rien à portée
     if (c[0] || c[1]) { const k = Math.exp(-dt * (quiet ? 6 : 1.2)); c[0] *= k; c[1] *= k; if (Math.abs(c[0]) + Math.abs(c[1]) < 0.004) c[0] = c[1] = 0; }
     u.capeMax = 9; C.h[0][0] = C.h[0][1] = C.h[1][0] = C.h[1][1] = 0; return;

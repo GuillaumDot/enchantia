@@ -35,7 +35,7 @@ const BY_CLIP = { 'impact:chop': ['syn_chop', 0.8], 'impact:mine': ['syn_mine', 
   'knock:knock': ['fol_knock', 0.6], 'knock:build': ['syn_hammer', 0.6], 'knock:post_notice': ['fol_knock', 0.5, 1.15], 'thud:knock_down': ['syn_fall', 0.7], 'thud:knock_out': ['syn_fall', 0.75],
   'thud:land_hard': ['syn_fall', 0.6], 'thud:land_soft': ['syn_surf_soft', 0.35], 'thud:land_crouch': ['syn_surf_soft', 0.45], 'thud:land_roll': ['syn_surf_soft', 0.5], 'thud:topple_kneel': ['syn_surf_soft', 0.5], 'thud:topple_sit': ['syn_surf_soft', 0.5],
   'grab:handshake': ['syn_surf_soft', 0.25, 1.4], 'grab:filch': ['fol_cloth', 0.2, 1.3], 'grab:vault': ['syn_surf_hard', 0.35, 1.2],
-  'poke:chisel': ['syn_hammer', 0.45, 1.35], 'poke:lay_stone': ['fol_knock', 0.4, 0.9], 'impact:pick_low': ['syn_mine', 0.7, 1.05], 'cut:gut_fish': ['syn_butcher', 0.4, 1.2],
+  'poke:chisel': ['syn_hammer', 0.45, 1.35], 'poke:lay_stone': ['fol_knock', 0.4, 0.9], 'impact:pick_low': ['syn_mine', 0.7, 1.05], 'impact:forge_strike': ['syn_hammer', 0.75], 'cut:gut_fish': ['syn_butcher', 0.4, 1.2],
   'scrape:skin_hide': ['syn_butcher', 0.35, 0.85], 'thud:stack_logs': ['syn_fall', 0.45, 1.25], 'swish:pump_bellows': ['fol_whoosh', 0.35, 0.6], 'squirt:quench': ['syn_sizzle', 0.6],
   'click:count_coins': ['syn_mat_coin', 0.3], 'click:rattle_cup': ['syn_mat_coin', 0.35, 0.9], 'click:weigh_goods': ['syn_mat_coin', 0.25, 0.8] }; // gestes de métier (clips_trade)
 // Cris : marque -> [mimique, force] ; '' = babil (une prière, un secret). cry/halt : l'appel qui accompagne le geste.
