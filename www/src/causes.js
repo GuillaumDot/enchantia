@@ -104,10 +104,11 @@ const PREY = { stag: 'les cerfs', boar: 'les sangliers', wolf: 'les loups', cham
 const ORIGIN = { ruin: (t) => `des paysans ${placeOf(t)} ruinés par la disette`, desert: (t) => `des déserteurs de la garde ${placeOf(t)}`, banned: (t) => `des bannis ${placeOf(t)}`, hunger: (t) => `des affamés ${placeOf(t)}` };
 const many = (n, one, more) => `${n} ${n > 1 ? more : one}`, v = (c, one, more) => (c.n > 1 ? more : one);
 const DOING = {
-  herd: { graze: (c) => (c.sp === 'roe' ? 'broute ronces, pousses et glands sous le couvert des bois' : 'pâture là où l\'herbe et l\'eau la retiennent'), roam: () => 'a fui ses prédateurs et cherche une autre pâture', starve: () => 'maigrit sous la neige' },
+  herd: { graze: (c) => (c.sp === 'roe' ? 'broute ronces, pousses et glands sous le couvert des bois' : 'pâture là où l\'herbe et l\'eau la retiennent'), roam: () => 'a fui ses prédateurs et cherche une autre pâture', starve: () => 'maigrit sous la neige',
+    water: () => 'a quitté un pays sans eau pour une pâture mieux arrosée', fresh: () => 'a laissé un pré rongé jusqu\'à la terre pour une herbe neuve', low: () => 'est descendue des hauteurs enneigées à l\'abri des bois', up: () => 'est remontée à son pâturage d\'été' },
   pack: { hunt: (c) => `chasse ${PREY[c.preySp] || 'le gibier'} de son territoire`, raid: (c) => `affamée, s'en prend au bétail ${placeOf(townName(c.town))}${c.toll ? ` : ${many(c.toll, 'bête prise', 'bêtes prises')} en ${CAUSE.window} jours` : ''}`,
-    starve: () => 'meurt de faim : plus de gibier à sa portée', roam: () => 'a changé de territoire pour suivre le gibier', '': () => 'tient son territoire' },
-  bear: { roam: () => 'a quitté son territoire pour trouver à manger', forage: () => 'vit de baies, de racines et de poisson', den: () => 'hiberne dans son antre', raid: (c) => `affamé, descend sur les ruchers et le bétail ${placeOf(townName(c.town))}`, hunt: () => 'chasse les jeunes sangliers', starve: () => 'ne trouve plus de quoi vivre' },
+    starve: () => 'meurt de faim : plus de gibier à sa portée', roam: () => 'a changé de territoire pour suivre le gibier', water: () => 'a changé de territoire pour trouver de l\'eau', '': () => 'tient son territoire' },
+  bear: { roam: () => 'a quitté son territoire pour trouver à manger', water: () => 'a quitté son territoire pour trouver de l\'eau', forage: () => 'vit de baies, de racines et de poisson', den: () => 'hiberne dans son antre', raid: (c) => `affamé, descend sur les ruchers et le bétail ${placeOf(townName(c.town))}`, hunt: () => 'chasse les jeunes sangliers', starve: () => 'ne trouve plus de quoi vivre' },
   apex: { den: () => 'digère dans son antre', raid: (c) => `se nourrit du bétail ${placeOf(townName(c.town))}${c.toll ? ` : ${many(c.toll, 'bête enlevée', 'bêtes enlevées')} en ${CAUSE.window} jours` : ''}`, hunt: () => 'se nourrit du gros gibier', starve: () => 'ne trouve plus de proie : il changera de terrain de chasse', roam: () => 'a changé de terrain de chasse' },
   band: { ambush: (c) => `rançonne ${roadName(c.road)}${c.toll ? ` : ${many(c.toll, 'attelage dépouillé', 'attelages dépouillés')} en ${CAUSE.window} jours` : ''}`, racket: (c) => `vit sur le dos ${placeOf(townName(c.town))}${c.toll ? ` : ${many(c.toll, 'rapine', 'rapines')} en ${CAUSE.window} jours` : ''}`,
     hide: () => 'se terre, le ventre vide : plus rien à prendre à sa portée', roam: () => 'a levé le camp pour une route plus passante' },
@@ -115,8 +116,8 @@ const DOING = {
   gang: { theft: (c) => `vole la nuit le grenier et les bourses ${placeOf(townName(c.town))}${c.toll ? ` : ${many(c.toll, 'vol', 'vols')} en ${CAUSE.window} jours` : ''}`, idle: () => 'se tient tranquille : la ville mange à sa faim' },
   camp: { hunt: (c) => `${v(c, 'campe', 'campent')} là où passe le gibier`, starve: (c) => `${v(c, "n'a plus de gibier : il lèvera", "n'ont plus de gibier : ils lèveront")} le camp`, roam: (c) => `${v(c, 'a', 'ont')} suivi le gibier` },
   fox: { hunt: () => 'chasse les lièvres et les mulots de la lisière', raid: (c) => `affamé, vient la nuit prendre les poules ${placeOf(townName(c.town))}${c.toll ? ` : ${many(c.toll, 'poule prise', 'poules prises')} en ${CAUSE.window} jours` : ''}`,
-    starve: () => 'maigrit : plus un lièvre à prendre', roam: () => 'a changé de lisière' },
-  lynx: { hunt: (c) => `chasse sans bruit ${PREY[c.preySp] || 'les chamois et les lièvres'} de son territoire`, raid: (c) => `affamé, prend les chèvres ${placeOf(townName(c.town))}`, starve: () => 'ne trouve plus de gibier', roam: () => 'a cherché un territoire plus giboyeux' },
+    starve: () => 'maigrit : plus un lièvre à prendre', roam: () => 'a changé de lisière', water: () => 'a gagné une lisière près de l\'eau' },
+  lynx: { hunt: (c) => `chasse sans bruit ${PREY[c.preySp] || 'les chamois et les lièvres'} de son territoire`, raid: (c) => `affamé, prend les chèvres ${placeOf(townName(c.town))}`, starve: () => 'ne trouve plus de gibier', roam: () => 'a cherché un territoire plus giboyeux', water: () => 'a gagné un territoire où boire' },
   ghoul: { den: (c) => `${v(c, 'dort', 'dorment')} le jour sous les pierres et ${v(c, 'sort', 'sortent')} la nuit`, feed: (c) => `${v(c, 'dévore', 'dévorent')} les morts laissés sans sépulture`, dig: (c) => `${v(c, 'fouille', 'fouillent')} les tombes la nuit`,
     raid: (c) => `affamées, s'en prennent la nuit au bétail ${placeOf(townName(c.town))}`, starve: (c) => `${v(c, 'dépérit', 'dépérissent')} : plus un mort à ronger` },
   hermit: { vexed: (c) => `${v(c, 'est trop souvent dérangé', 'sont trop souvent dérangés')} pour trouver la paix`, train: (c) => `${v(c, 'vit', 'vivent')} à l'écart de tout pour s'exercer en paix${c.quiet ? ` : ${many(c.quiet, 'jour', 'jours')} de calme` : ''}`, roam: () => 'a été dérangé : il a cherché un coin plus tranquille', trade: (c) => `${v(c, 'est descendu troquer ses', 'sont descendus troquer leurs')} simples contre du pain` }
@@ -147,9 +148,13 @@ function sheet(s, g, r, I) {
 // why, doing, town / road / prey (cible, -1 sinon), toll (méfaits en 7 jours), harm 0..3, origin, food, purse, famine, quiet, line }].
 export function causesOf(s, kind) {
   if (!causesOn(s)) return [];
-  const I = groupsOf(s), R = s.w.cz.g, out = [];
-  for (const g of I.G.values()) { const r = R[g.id]; if (r && (!kind || r.k === kind)) out.push(sheet(s, g, r, I)); }
-  return out.sort((a, b) => b.harm - a.harm || a.id - b.id);
+  const I = groupsOf(s), R = s.w.cz.g, M = s.czm; let out;
+  if (M && M.I === I && M.t === s.tick && M.e === s.events.length && M.R === R) out = M.out; // même pas, rien de noté depuis : les fiches déjà écrites (la parole les demande à chaque passant)
+  else {
+    out = []; for (const g of I.G.values()) { const r = R[g.id]; if (r) out.push(sheet(s, g, r, I)); }
+    out.sort((a, b) => b.harm - a.harm || a.id - b.id); s.czm = { I, t: s.tick, e: s.events.length, R, out };
+  }
+  return kind ? out.filter((c) => c.kind === kind) : out.slice();
 }
 // La raison d'être de l'être idx (sa meute, sa bande…), ou null (habitant d'un bourg, bétail, bête apprivoisée).
 export function causeOf(s, idx) {

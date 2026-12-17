@@ -869,6 +869,24 @@ Object.assign(EXPORTS, {
   water_hero: 'WATER waterMenu waterAct',
   survival: 'SHOP installSurvival stepSurvival' });
 // <<< survie
+// >>> êtres autonomes : listes ajoutées à part, pour ne pas heurter les lignes partagées (tools/addmod.mjs)
+CORE.push('wild_return', 'band_rank', 'band_view', 'ambition_king', 'ambition_mayor', 'npc_tame', 'talk_clock', 'spat_lines', 'npc_spat', 'spat_hero', 'wild_water', 'wild_home'); ALL.push('wild_return', 'band_rank', 'band_view', 'band_talk', 'ambition_king', 'ambition_mayor', 'npc_tame', 'talk_clock', 'spat_lines', 'npc_spat', 'spat_hero', 'spat_fx', 'wild_water', 'wild_home');
+Object.assign(EXPORTS, {
+  wild_return: 'RETURN wildReturn',
+  band_rank: 'BAND rankOf rankName bandOf stepBandRanks',
+  band_view: 'VIEW viewOf stanceOf stanceLine stepBandViews',
+  band_talk: 'TALK heroBand bandMate bandChoices bandChoose',
+  ambition_king: 'KING_AIM KING_AIM_FR AIM kingAim kingAimDay',
+  ambition_mayor: 'MAYOR_AIM MAYOR_AIM_FR MAIM mayorAim defiantTowns mayorAimsDay',
+  npc_tame: 'NTAME petOwner freePet stepNpcTame',
+  talk_clock: 'CLOCK LEAVE WARN talkBudget talkStart talkClock talkStop passesBy',
+  spat_lines: 'MOOD moodOf threatLine jabLine backLine endLine',
+  npc_spat: 'SPAT braveOf stepSpats factOf scene shove',
+  spat_hero: 'spatOpen spatChoices spatChoose',
+  spat_fx: 'feedSpatFx',
+  wild_water: 'WATER DRINKS spOf reachOf drinker waterOf waterDist wetFor livable atWater bankOf thirstHour waterGoal thirstOf',
+  wild_home: 'HOME urgeOf stepHomesDay' });
+// <<< êtres autonomes
 const assert = (c, m) => { if (!c) throw new Error(m || 'assertion'); };
 async function test(name, fn) { try { await fn(); results.push([true, name]); } catch (e) { results.push([false, name, e && (e.stack || e.message) || String(e)]); } }
 const src = (m) => (globalThis.__readSrc ? globalThis.__readSrc(m) : fetch(SRC + m + '.js').then((r) => r.text()));
@@ -1850,7 +1868,7 @@ await test('Grand monde : 10 biomes, curiosités naturelles, bourgs des 4 régio
   const s = createWorldState(4242); M.collide.installCollide(s, G.getCell); const p = spawn(s, { gridX: 8, gridY: 8, bitFlags: FL.PLAYER }); s.playerIdx = p;
   const W = await import(SRC + 'wild_life.js'), H = await import(SRC + 'herd.js'); M.town_life.populateTowns(s); const t0 = s.npcCount; W.populateWild(s, 8, 8); H.populateHerds(s, 8, 8);
   const wf = F.featsIn(4242, -250, -250, 250, 250); let atSpot = 0; for (let i = t0; i < s.npcCount; i++) { const e = s.ext[i]; if (e.den && e.lead === -1 && wf.some((f) => Math.hypot(f.x - e.den[0], f.y - e.den[1]) <= f.r + 1)) atSpot++; }
-  assert(atSpot >= 3 && s.npcCount <= 500, 'hardes et meutes aux points de rassemblement : ' + atSpot + ' / ' + s.npcCount + ' êtres'); // 500 : chaque logis a son foyer, les cabanes des bois et les corons des mines leurs gens (town_use.js, settle_huts.js, mine_jobs.js)
+  assert(atSpot >= 3 && s.npcCount <= 640, 'hardes et meutes aux points de rassemblement : ' + atSpot + ' / ' + s.npcCount + ' êtres'); // 640 : chaque logis a son foyer, les cabanes des bois et les corons des mines leurs gens (town_use.js, settle_huts.js, mine_jobs.js) ; hardes et meutes plus nombreuses (wild_life.populateWild.more, plafond 2048)
   const sv = await M.save.saveLocalTlv(s), b = await M.save.loadLocalTlv(sv.bytes); assert(sv.size < 82000, 'sauvegarde du monde entier ' + sv.size + ' octets');
   const rt = (e) => JSON.stringify(['gear', 'home', 'hearth', 'house', 'work', 'town', 'kind', 'lead', 'fam', 'den', 'cls', 'sex', 'traits'].map((k) => (e && e[k] !== undefined ? e[k] : null))); let same = 0; for (let i = 0; i < s.npcCount; i++) if (rt(s.ext[i]) === rt(b.ext[i])) same++; assert(same === s.npcCount && !('gw' in b.ext[1]) && !('H' in b.ext[1]), 'champs compactés (arme|armure, alias) relus à l\'identique : ' + same + '/' + s.npcCount);
   for (let i = 0; i < s.npcCount; i++) { const a = s.ext[i], c = b.ext[i]; if (!a) continue; assert(c.gear.weapon === a.gear.weapon && Array.isArray(c.perks) && c.points === a.points && (!a.home || (c.home[0] === a.home[0] && c.home[1] === a.home[1])), 'ext restauré ' + i); }
@@ -3872,6 +3890,7 @@ await test('Objets : les habitants savent s\'il faut le bouger et s\'ils le peuv
   const shove = (s, q) => { for (let k = 0; k < 12; k++) { St.setNpc(s, s.playerIdx, { gridX: q.o.x - q.dx, gridY: q.o.y - q.dy }); const r = Mv.pushObj(s, s.playerIdx, q.o, q.dx, q.dy); if (r.ok || r.why !== 'being') return r.ok; run(s, 10); } return false; }; // un passant sur la case : on attend qu'il passe
   // 1. l'étal du marchand : il le voit, se fâche, appelle un voisin (trop lourd pour lui seul) et le remet en place
   let s = mk(), p = s.playerIdx, q = pick(s, 'market_stall'), k = Ha.keeperOf(s, q.o); const said = [];
+  (await import(SRC + 'mind_goals.js')).chooseGoal.mem(s, k.who).qt = 1e9; // ce jour-là, le marchand tient son étal : il ne part pas chasser le loup pour une prime
   assert(k.kind === 'person' && s.ext[k.who].job === 'merchant' && Ha.mustMove(s, q.o) === 0 && !Ha.canHaul(s, k.who, q.o).ok && Ha.canHaul(s, [k.who, k.who], q.o).have > Hf.forceOf(s, k.who), 'l\'étal est au marchand, à sa place rien à faire, trop lourd pour lui seul');
   St.setNpc(s, p, { gridX: q.o.x - q.dx, gridY: q.o.y - q.dy }); run(s, 150); assert(shove(s, q) && Ha.mustMove(s, q.o) >= 1, 'déplacé : il faut le ranger');
   const t1 = run(s, 900, (e) => { if (e.t === 'obj_react') said.push(e.kind); }, () => !Mv.objById(s, q.o.id).away);
@@ -7989,6 +8008,7 @@ await test('Discrétion : un verre à ses soirs à la vraie taverne ; le carnet 
   // le carnet : caché à 4 pas, de jour, le héros apprend ce qu'il fait à cette heure ; il s'en approche mieux ensuite
   s.minute = 14 * 60 - 1; const n = getNpc(s, i); setNpc(s, i, { bitFlags: n.bitFlags & ~FL.ASLEEP }); setNpc(s, p, { posture: 1 }); P.sneak(s, p, 3000);
   const sp = s.ext[i].spouse; let got = 0;
+  Sk.entryOf(s, i, true); // c'est lui qu'on épie, même si d'autres passent plus près (le carnet passe en premier)
   for (let k = 0; k < 10 * 16; k++) { // il le suit à quatre pas, baissé, et le regarde vivre
     if (k % 10 === 0) { const q = getNpc(s, i); setNpc(s, p, { gridX: q.gridX + 4, gridY: q.gridY }); if (sp >= 0) setNpc(s, sp, { gridX: q.gridX + 30, gridY: q.gridY + 30 }); }
     SC.simTick(s); got += s.events.filter((e) => e.t === 'learned' && e.idx === i).length; s.events.length = 0;
@@ -8234,7 +8254,9 @@ await test('Faune : renard des lisières, lynx des hardes, chamois des hauteurs,
   assert(near(f2, 4) === 0 && near(L, 2) === 2 && near(L, 12) === 0 && near(H, 4) === 2, 'tempérament de nuit'); s.minute = 12 * 60; assert(near(H, 4) === 1, 'la goule, de jour, se terre');
   setNpc(s, s.playerIdx, { gridX: 900, gridY: 900 });
   // portée au printemps, petits qui grandissent, jeune qui part chercher sa lisière
-  const pair = G('fox').find((g) => g.ad >= 2 && g.n === 2); assert(pair, 'un couple de renards');
+  let pair = G('fox').find((g) => g.ad >= 2 && g.n === 2);
+  if (!pair) { const q = G('fox')[0], r0 = R[q.id], c = FS.settle(s, 'fox', { x: r0.p[0] + 4, y: r0.p[1] + 4, farm: r0.t[1] }, 2); pair = c && G('fox').find((g) => g.id === c.id); } // la taille d'un couple suit le hachage de sa lisière : sinon on en installe un
+  assert(pair && pair.ad >= 2, 'un couple de renards : ' + G('fox').map((g) => g.ad + '/' + g.n));
   for (const i of pair.ids) setNpc(s, i, { hunger: 20 }); s.events.length = 0;
   for (s.day = 2; s.day <= 5 && !s.events.some((e) => e.t === 'cause' && e.k === 'born' && e.g === pair.id); s.day++) FF.stepFaunaDay(s, Z.groupsOf(s, true), R);
   const kits = []; for (let i = 0; i < s.npcCount; i++) if (s.ext[i] && s.ext[i].grp === pair.id && s.ext[i].cub != null && getNpc(s, i).bitFlags & FL.ALIVE) kits.push(i);
@@ -8308,7 +8330,7 @@ await test('Marché, taverne, auberge : le foyer va acheter ses vivres à l\'ét
   const h = [...H.hhOf(s).values()].find((q) => q.who >= 0 && q.L.length >= 2 && EC.townOf(s, s.ext[q.who].town)); assert(h, 'un foyer de bourg');
   const tw = s.ext[h.who].town, T = EC.townOf(s, tw), c0 = T.c, f0 = T.g[0] + T.g[1] + T.g[2] + T.g[3], cp = () => h.L.reduce((a, i) => a + (getNpc(s, i).copper | 0), 0), p0 = cp();
   const b = MT.buyFood(s, h, tw, 1); assert(b.parts >= 3 && b.paid > 0 && T.c === c0 + b.paid && cp() === p0 - b.paid && Math.abs(f0 - (T.g[0] + T.g[1] + T.g[2] + T.g[3]) - b.parts / 3) < 1e-6, 'acheté au bourg : payé à la caisse, sorti du stock : ' + JSON.stringify(b));
-  s.minute = 8 * 60; H.fillJar(s, h.k, 9); setNpc(s, h.who, { hunger: 20, thirst: 20 });
+  s.minute = 8 * 60; H.fillJar(s, h.k, 9); setNpc(s, h.who, { hunger: 20, thirst: 20 }); MG.chooseGoal.mem(s, h.who).qt = 1e9; // pas de quête entre PNJ ce matin-là : on regarde le garde-manger
   const g = MG.chooseGoal(s, h.who, 'work'); assert(g && g.k === 'market' && g.S[0].k === 'shop' && g.S[1].k === 'stow', 'garde-manger vide : au marché le matin : ' + (g && g.k));
   s.mind[h.who] = { k: g.k, S: g.S, si: 0, born: s.day * 1440 + s.minute, life: 1080 }; s.mindSet.add(h.who);
   const ev = []; for (let k = 0; k < 5 * 60 * 10 && !MT.pantryOf(s, h.k); k++) { SC.simTick(s); ev.push(...s.events.filter((q) => /^market_/.test(q.t))); }
@@ -9196,6 +9218,198 @@ await test('Survie pour tous : la gourde de route des gens du dehors, le détour
   assert(/installSurvival\(s\)/.test(await src('sim_core')) && /stepSurvival\(s, clk\)/.test(await src('sim_core')) && /butcherCarcass\.more/.test(await src('combat')), 'branché sur le cœur et le dépeçage');
 });
 // <<< tests survie
+// >>> tests êtres autonomes
+await test('Êtres autonomes : plafond 2048 tenu par la sauvegarde, places de bêtes reprises entre espèces, bandes de brigands (chef, lieutenant, succession), avis sur les brigands, parler et entrer dans une bande', async () => {
+  const BR = M.band_rank, BV = M.band_view, CA = M.causes, CX = M.cause_acts, HT = M.hero_traits, BT = await import(SRC + 'band_talk.js'), IB = await import(SRC + 'interact_beast.js'), IN = await import(SRC + 'interact_npc.js');
+  const xt = (s, i, o) => { s.ext[i] = Object.assign(s.ext[i] || { perks: [], traits: [], inv: {}, gear: { weapon: 'fists', armor: null }, spells: {}, points: 0 }, o); return s.ext[i]; };
+  const tmp = (k) => HT.TEMPERS.findIndex((t) => t.k === k);
+  // plafond : 2048 êtres, et une partie de plus de 768 êtres se recharge entière
+  assert((await import(SRC + 'sim_core.js')).SIM.NPC_MAX === 2048 && createWorldState(3).cap >= 2048, 'plafond 2048');
+  let s = createWorldState(77); s.playerIdx = spawn(s, { gridX: 0, gridY: 0, bitFlags: FL.PLAYER }); xt(s, s.playerIdx, {});
+  for (let k = 0; k < 900; k++) spawn(s, { gridX: 100 + (k % 30), gridY: 100 + ((k / 30) | 0), bitFlags: FL.BEAST, beastVar: k & 3 });
+  const s2 = await M.save.importSaveFile(M.save.exportSaveFile(s)); assert(s2 && s2.npcCount === s.npcCount && s2.cap >= 2048 && (getNpc(s2, 850).beastVar & 3) === (849 & 3), 'recharge ' + (s2 && s2.npcCount));
+  // une bête enterrée d'une autre espèce cède sa place (moins de places, boucles plus courtes)
+  s = createWorldState(78); s.playerIdx = spawn(s, { gridX: 0, gridY: 0, bitFlags: FL.PLAYER }); xt(s, s.playerIdx, {});
+  const dead = spawn(s, { gridX: 300, gridY: 300, bitFlags: FL.BEAST, beastVar: 3 }); xt(s, dead, {}); setNpc(s, dead, { bitFlags: FL.BEAST }); const cnt = s.npcCount; // cerf mort, dépouille effacée : sa place est libre
+  const wolf = CX.bring(s, 300, 302, { bitFlags: FL.BEAST, beastVar: 0, stage: 1 }, {}); assert(wolf === dead && s.npcCount === cnt && (getNpc(s, wolf).beastVar & 3) === 0, 'louveteau à la place du cerf ' + wolf);
+  // une bande : chef, lieutenant, hommes, recrue ; le chef tombe, le lieutenant lui succède
+  s = createWorldState(79); s.day = 20; s.minute = 600; s.playerIdx = spawn(s, { gridX: 0, gridY: 0, bitFlags: FL.PLAYER, level: 4, copper: 5 }); xt(s, s.playerIdx, {});
+  const C = CA.registry(s), gid = C.n++; C.g[gid] = { k: 'band', st: 'ambush', d: 1, f: 60, c: 80, p: [200, 200], w: [205, 200] };
+  const B = []; for (let k = 0; k < 5; k++) { const b = spawn(s, { gridX: 200 + k, gridY: 200, faction: 2, bitFlags: FL.HOSTILE, level: k ? 2 + k : 9, hp: 80, maxHp: 80, ageLife: 3 }); xt(s, b, { grp: gid, lead: k ? -2 : -1, tmp: tmp(k === 4 ? 'greedy' : 'loyal') }); B.push(b); }
+  for (const b of B.slice(1)) s.ext[b].lead = B[0]; s.ext[B[4]].bj = 18;
+  BR.stepBandRanks(s, CA.groupsOf(s, true), C.g);
+  const lt = C.g[gid].lt; assert(BR.rankOf(s, B[0]) === 0 && lt >= 0 && BR.rankOf(s, lt) === 1 && BR.rankOf(s, B[4]) === 3 && BR.rankName(s, B[0]).length > 2, 'rangs ' + B.map((b) => BR.rankOf(s, b)));
+  CX.slay(s, B[0], 'test', gid, false); s.day++; BR.stepBandRanks(s, CA.groupsOf(s, true), C.g);
+  assert(BR.bandOf(s, gid).chief === lt && BR.rankOf(s, lt) === 0 && C.g[gid].ch === lt && B.filter((b) => b !== lt && b !== B[0]).every((b) => s.ext[b].lead === lt), 'le lieutenant prend la tête');
+  // avis : le pauvre cupide les envie, le garde les hait ; le brigand pense du bien des siens
+  const poor = spawn(s, { gridX: 10, gridY: 10, faction: 1, bitFlags: FL.CIVIL, copper: 0, ageLife: 3 }); xt(s, poor, { tmp: tmp('greedy') });
+  const pious = spawn(s, { gridX: 11, gridY: 10, faction: 1, bitFlags: FL.CIVIL, copper: 90, ageLife: 3 }); xt(s, pious, { tmp: tmp('pious') });
+  assert(BV.viewOf(s, poor) > BV.viewOf(s, pious) && BV.viewOf(s, B[1]) > 50 && ['join', 'friend', 'none', 'foe', 'hate'].includes(BV.stanceOf(BV.viewOf(s, pious))), 'avis ' + BV.viewOf(s, poor) + ' ' + BV.viewOf(s, pious));
+  // parler à un brigand calmé ; demander à en être ; la bande ne menace plus le héros ; sa part ; détourner une recrue fatiguée
+  const man = B[1] === lt ? B[2] : B[1], chief = BR.bandOf(s, gid).chief;
+  const keys = IN.npcChoices(s, man).map((c) => c.k); assert(keys.includes('bd:who') && keys.includes('bd:join') && keys.includes('bd:come'), 'sujets ' + keys);
+  assert(/commande/.test(IN.npcChoose(s, man, 'bd:who').text) && IN.npcChoose(s, man, 'bd:why').text.length > 10, 'qui commande, pourquoi');
+  assert(/décide/.test(IN.npcChoose(s, man, 'bd:join').text) && BT.heroBand(s) < 0, 'un homme ne décide pas');
+  assert(!IB.isCalm(s, man), 'pas encore des leurs'); IN.npcChoose(s, chief, 'bd:join');
+  assert(BT.heroBand(s) === gid && IB.isCalm(s, man) && IB.isCalm(s, chief), 'entré dans la bande : plus de menace');
+  const c0 = getNpc(s, s.playerIdx).copper; s.day++; IN.npcChoose(s, chief, 'bd:share'); assert(getNpc(s, s.playerIdx).copper > c0, 'sa part du butin');
+  const rec = B[4] === chief ? B[3] : B[4]; s.ext[rec].bj = s.day - 1; s.ext[rec].tmp = tmp('greedy');
+  IN.npcChoose(s, rec, 'bd:come'); assert(s.ext[rec].follow && s.ext[rec].grp === undefined && !(getNpc(s, rec).bitFlags & FL.HOSTILE), 'la recrue quitte la route et suit le héros');
+  IN.npcChoose(s, chief, 'bd:leave'); assert(BT.heroBand(s) < 0, 'quitter la bande');
+});
+await test('Desseins du roi et des maires : chaque roi a le sien (humeur, tempérament, bandes et meutes aux portes), le maire paie tribut aux brigands, tient tête au roi, chasse un indésirable ; les faits entrent dans la chronique', async () => {
+  const C = await import(SRC + 'sim_core.js'), AK = M.ambition_king, AM = M.ambition_mayor, HT = M.hero_traits, Z = M.causes, MY = await import(SRC + 'mayor.js'), RN = await import(SRC + 'realm_news.js'), RL = await import(SRC + 'realm.js');
+  const s = createWorldState(7); M.collide.installCollide(s, M.grid.getCell); C.populateWorld(s, { name: 'Veilleur' }); C.installSim(s); setNpc(s, s.playerIdx, { gridX: 900, gridY: 900 });
+  const R = s.w.rk, tmp = (k) => HT.TEMPERS.findIndex((x) => x.k === k);
+  const a = AK.kingAim(s, R); assert(AK.KING_AIM.includes(a) && AK.KING_AIM_FR[a].length > 5, 'le dessein du roi : ' + a);
+  for (const k of AK.KING_AIM) assert(RN.NEWS_SAY['aim_' + k] && RL.CHRON_FR['aim_' + k], 'nouvelle et chronique : ' + k);
+  // le maire d'un bourg menacé, sans garnison, et de nature douce : il paie tribut à la bande ; elle va rôder ailleurs
+  const I = Z.groupsOf(s, true), G = s.w.cz.g, bands = [...I.G.values()].filter((g) => G[g.id] && G[g.id].k === 'band' && g.n);
+  const T = M.settlement.SETTLEMENTS.filter((x) => x.r > 0 && x.kind !== 'cross' && x.id !== 0 && MY.mayorOf(s, x.id) >= 0).map((x) => [x, Math.min(...bands.map((g) => Math.hypot(g.x - x.x, g.y - x.y) - x.r))]).sort((p, q) => p[1] - q[1])[0][0];
+  const m = MY.mayorOf(s, T.id); s.ext[m].tmp = tmp('gentle'); const ctx = { threats: { [T.id]: 1 }, held: {}, cost: 40 };
+  assert(AM.mayorAim(s, R, T.id, ctx) === 'yield', 'menacé sans garnison, le maire doux achète la paix');
+  const t = M.economy.townOf(s, T.id); t.c = Math.max(t.c, 999); const c0 = bands.reduce((x, g) => x + (G[g.id].c | 0), 0), log0 = R.log.length;
+  const did = AM.mayorAimsDay(s, R, ctx); assert(did[T.id] === 'yield' && bands.reduce((x, g) => x + (G[g.id].c | 0), 0) === c0 + AM.MAIM.tribute && R.log.some((l) => l[1] === 'tribute' && l[2] === T.id), 'tribut payé, noté : ' + JSON.stringify(did));
+  // en colère et fier : il tient tête, le bourg ne verse plus la dîme
+  s.ext[m].tmp = tmp('proud'); R.ur[T.id] = [60, 0, 0, -1, 0, 0]; s.day += 6;
+  assert(AM.mayorAim(s, R, T.id, { threats: {}, held: {} }) === 'rebel', 'le maire fier tient tête'); AM.mayorAimsDay(s, R, { threats: {}, held: {}, cost: 40 });
+  assert(AM.defiantTowns(s, R)[T.id] && R.log.some((l) => l[1] === 'defy'), 'plus de dîme de ce bourg');
+  assert(s.w.rk.am && AK.KING_AIM[s.w.rk.am[0]] || (AK.kingAimDay(s, R, { cost: 40, held: {} }), s.w.rk.am), 'le roi garde son dessein');
+});
+await test('Les PNJ domptent aussi : le chef de bande prend un louveteau d\'une portée, le nourrit du garde-manger, la bête le suit et ne chasse plus ; maître mort ou ventre vide, elle retourne à sa meute', async () => {
+  const NT = M.npc_tame, CA = M.causes, BM = await import(SRC + 'beast_mood.js'), TM = await import(SRC + 'taming.js');
+  const xt = (s, i, o) => { s.ext[i] = Object.assign(s.ext[i] || { perks: [], traits: [], inv: {}, gear: { weapon: 'fists', armor: null }, spells: {}, points: 0 }, o); return s.ext[i]; };
+  const s = createWorldState(80); s.day = 10; s.minute = 600; s.playerIdx = spawn(s, { gridX: 0, gridY: 0, bitFlags: FL.PLAYER }); xt(s, s.playerIdx, {});
+  const C = CA.registry(s), pack = C.n++, band = C.n++; C.g[pack] = { k: 'pack', st: 'roam', d: 1, p: [300, 300] }; C.g[band] = { k: 'band', st: 'ambush', d: 1, f: 30, c: 0, p: [330, 300], w: [335, 300] };
+  const W = []; for (let k = 0; k < 4; k++) { const w = spawn(s, { gridX: 300 + k, gridY: 300, bitFlags: FL.BEAST, beastVar: 0, stage: k < 2 ? 1 : 0, hp: 60, maxHp: 60 }); xt(s, w, { grp: pack, den: [300, 300], home: [300, 300], lead: k ? -2 : -1 }); W.push(w); if (k >= 2) s.ext[w].cub = 9; }
+  for (const w of W.slice(1)) s.ext[w].lead = W[0];
+  const chief = spawn(s, { gridX: 330, gridY: 300, faction: 2, bitFlags: FL.HOSTILE, level: 6, hp: 80, maxHp: 80, ageLife: 3, copper: 0 }); xt(s, chief, { grp: band, lead: -1, hearth: [330, 300] });
+  let pet = -1; for (let d = 0; d < 60 && pet < 0; d++) { s.day++; NT.stepNpcTame(s, CA.groupsOf(s, true), C.g); pet = W.find((w) => NT.petOwner(s, w) === chief) ?? -1; }
+  const e = s.ext[pet]; assert(pet >= 0 && W.indexOf(pet) >= 2 && s.ext[chief].bst === pet, 'un louveteau pris : ' + pet);
+  assert(e.grp === undefined && e.lead === chief && e.den[0] === 330 && !BM.isPredator(getNpc(s, pet), e) && !BM.isPrey(getNpc(s, pet), e) && TM.tameInfo(s, pet) === null, 'hors de la meute, il suit le chef, ne chasse plus, n\'a qu\'un maître');
+  assert(W.filter((w) => s.ext[w].mst !== undefined).length === 1 && s.ext[W[2] === pet ? W[3] : W[2]].grp === pack, 'un seul petit par portée');
+  const f0 = C.g[band].f; s.day++; NT.stepNpcTame(s, CA.groupsOf(s, true), C.g); assert(C.g[band].f < f0 && s.ext[pet].mf === 0, 'nourri du garde-manger ' + f0 + ' > ' + C.g[band].f);
+  M.cause_acts.slay(s, chief, 'test', band, false); s.day++; NT.stepNpcTame(s, CA.groupsOf(s, true), C.g);
+  assert(NT.petOwner(s, pet) < 0 && s.ext[pet].mst === undefined && s.ext[pet].grp === pack && s.ext[pet].lead === W[0], 'maître mort : retour à la meute');
+  // ventre vide : un brigand sans garde-manger ni sou ; quatre jours, et la bête s'en va
+  const b2 = spawn(s, { gridX: 331, gridY: 300, faction: 2, bitFlags: FL.HOSTILE, level: 6, hp: 80, maxHp: 80, ageLife: 3, copper: 0 }); xt(s, b2, { grp: band, lead: -1, hearth: [330, 300] }); C.g[band].f = 0;
+  let p2 = -1; for (let d = 0; d < 60 && p2 < 0; d++) { s.day++; NT.stepNpcTame(s, CA.groupsOf(s, true), C.g); p2 = W.find((w) => NT.petOwner(s, w) === b2) ?? -1; }
+  assert(p2 >= 0, 'le nouveau chef prend un petit');
+  for (let d = 0; d < NT.NTAME.quit; d++) { s.day++; NT.stepNpcTame(s, CA.groupsOf(s, true), C.g); }
+  assert(NT.petOwner(s, p2) < 0 && s.ext[p2].grp === pack && s.ext[b2].bst === undefined, 'sans pâtée, elle retourne au sauvage');
+});
+await test('Le temps compte en parlant : chacun a le temps que lui laisse sa journée (ouvrage qui approche, ventre creux, soirée libre), presse le héros, puis coupe et passe son chemin', async () => {
+  const TC = M.talk_clock, RT = await import(SRC + 'npc_routine.js');
+  const s = createWorldState(81); s.day = 3; s.minute = 600; s.playerIdx = spawn(s, { gridX: 50, gridY: 50, bitFlags: FL.PLAYER }); s.ext[s.playerIdx] = { perks: [], traits: [], inv: {}, gear: { weapon: 'fists', armor: null }, spells: {}, points: 0 };
+  const a = spawn(s, { gridX: 51, gridY: 50, faction: 1, bitFlags: FL.CIVIL, ageLife: 3 }), b = spawn(s, { gridX: 52, gridY: 50, faction: 1, bitFlags: FL.CIVIL, ageLife: 3 }); s.ext[a] = {}; s.ext[b] = {};
+  assert(RT.stepNpcRoutines.pass === TC.passesBy, 'la routine sait qui passe son chemin');
+  // l'ouvrage approche : il ne restera pas au-delà
+  let m = 300; while (m < 600 && !(RT.scheduleAct('civil', m, a, s.seed | 0, 0) === 'wake' && RT.scheduleAct('civil', m + 8, a, s.seed | 0, 0) === 'work')) m++;
+  s.minute = m; s.weather = 0; s.rt = []; s.rt[a] = { act: 'wake', kind: 'civil' };
+  const B = TC.talkBudget(s, a); assert(B.why === 'late_work' && B.min <= 12, 'en retard à l\'ouvrage : ' + JSON.stringify(B));
+  assert(TC.talkStart(s, a) === null && TC.talkClock(s, a) === null, 'il s\'arrête pour parler');
+  s.tick += Math.ceil(B.min * TC.CLOCK.tpm * TC.CLOCK.warn); const w = TC.talkClock(s, a); assert(w && !w.close && /vite/.test(w.text), 'il presse le héros : ' + (w && w.text));
+  s.tick += B.min * TC.CLOCK.tpm; const l = TC.talkClock(s, a); assert(l && l.close && /retard/.test(l.text) && s.events.some((e) => e.t === 'talk_left' && e.idx === a), 'il coupe et s\'en va : ' + (l && l.text));
+  assert(TC.passesBy(s, a) && /retard/.test(TC.talkStart(s, a).text), 'il passe son chemin, sans s\'arrêter');
+  s.tick += TC.CLOCK.gone + 1; assert(!TC.passesBy(s, a) && TC.talkStart(s, a) === null, 'plus tard, il reprend le temps de parler');
+  // le ventre creux : il ne s'arrête pas pour un héros planté devant lui, et parle peu ; la soirée libre : tout son temps
+  s.mind = []; s.mind[b] = { k: 'eat' }; s.rt[b] = { act: 'work', kind: 'civil' };
+  assert(TC.passesBy(s, b) && TC.talkBudget(s, b).why === 'eat' && TC.talkBudget(s, b).min <= 20, 'affamé : ' + JSON.stringify(TC.talkBudget(s, b)));
+  s.mind[b] = null; s.minute = 19 * 60 + 30; s.rt[b] = { act: 'social', kind: 'civil' };
+  assert(TC.talkBudget(s, b).min >= 100 && !TC.passesBy(s, b), 'le soir, il a le temps : ' + JSON.stringify(TC.talkBudget(s, b)));
+  s.ext[b].follow = s.playerIdx; TC.talkStart(s, b); s.tick += 1e5; assert(TC.talkClock(s, b) === null, 'un compagnon ne plante pas le héros');
+});
+await test('Prises de bec : celui qu\'on suit trop longtemps s\'énerve selon son caractère et menace ; l\'autre recule ou riposte d\'une pique vraie ; dernier mot, recul ou bousculade ; le héros collant répond', async () => {
+  const SP = M.npc_spat, SH = M.spat_hero;
+  const hero = (s, x, y) => { s.playerIdx = spawn(s, { gridX: x, gridY: y, bitFlags: FL.PLAYER, level: 3 }); s.ext[s.playerIdx] = { perks: [], traits: [], inv: {}, gear: { weapon: 'fists', armor: null }, spells: {}, points: 0 }; };
+  const civ = (s, x, y, lvl, e) => { const i = spawn(s, { gridX: x, gridY: y, faction: 1, bitFlags: FL.CIVIL, ageLife: 3, level: lvl, copper: 30, moral: 120 }); s.ext[i] = e; return i; };
+  const walk = (s, L, k) => { for (const i of L) setNpc(s, i, { gridX: getNpc(s, i, {}).gridX + k }); };
+  const round = (s, L, k = 3) => { walk(s, L, k); s.minute += SP.SPAT.every; s.tick += SP.SPAT.every * 10; return SP.stepSpats(s, 1); };
+  // un emporté suivi pas à pas par un mendiant doux : il menace, le mendiant recule ; on ne l'y reprend pas de la journée
+  let s = createWorldState(83); s.day = 3; s.minute = 600; s.events = []; s._mt = { q: [] }; hero(s, 10, 10);
+  const a = civ(s, 50, 50, 3, { tmp: 1 }), b = civ(s, 49, 50, 1, { tmp: 4, job: 'beggar' }), still = [civ(s, 60, 60, 2, { tmp: 1 }), civ(s, 61, 60, 2, { tmp: 8 })];
+  const e1 = civ(s, 50, 80, 2, { tmp: 1, house: [5, 5] }), f1 = civ(s, 49, 80, 2, { tmp: 8, house: [5, 5] });
+  assert(SP.stepSpats(s, 1) === 0 && round(s, [a, b, e1, f1]) === 0, 'pas encore : il faut le temps d\'agacer');
+  const m0 = getNpc(s, b, {}).moral; assert(round(s, [a, b, e1, f1]) === 1, 'l\'emporté éclate à la 2e tournée');
+  const ev = s.events.filter((e) => e.t === 'spat'); assert(ev[0].a === a && ev[0].b === b && ev[0].k === 'threat' && /mendier|main tendue/.test(ev[0].line), 'il menace le mendiant : ' + JSON.stringify(ev[0]));
+  assert(ev[1].a === b && ev[1].k === 'back' && getNpc(s, b, {}).moral < m0, 'le mendiant recule, penaud : ' + JSON.stringify(ev[1]));
+  assert(!ev.some((e) => e.a === e1 || e.a === f1 || still.includes(e.a)), 'ni sous le même toit, ni entre gens qui ne bougent pas');
+  round(s, [a, b]); round(s, [a, b]); assert(s.events.filter((e) => e.t === 'spat').length === 2, 'il a reculé : pas de nouvelle scène de la journée');
+  assert(s._mt.q.length === 0, 'le héros loin n\'entend rien');
+  // deux emportés : le garde riposte d'une pique vraie (la bourse vide de l'autre), et ça finit en bousculade ; querelle pour trois jours
+  s = createWorldState(84); s.day = 3; s.minute = 600; s.events = []; s._mt = { q: [] }; hero(s, 70, 54);
+  const c = civ(s, 70, 50, 2, { tmp: 1 }), d = civ(s, 69, 50, 6, { tmp: 3, job: 'guard' }); setNpc(s, c, { copper: 2 });
+  SP.stepSpats(s, 1); round(s, [c, d]); setNpc(s, s.playerIdx, { gridX: getNpc(s, c, {}).gridX + 3, gridY: 54 }); round(s, [c, d]);
+  const E = s.events.filter((e) => e.t === 'spat'), jab = E.find((e) => e.k === 'jab');
+  assert(E[0] && E[0].a === c && jab && jab.a === d && /sous|bourse/.test(jab.line), 'le garde riposte sur la bourse vide : ' + JSON.stringify(E));
+  const end = E[E.length - 1]; assert(end.a === c && /^(shove|last|yield)$/.test(end.k), 'le dernier mot : ' + JSON.stringify(end));
+  if (end.k === 'shove') assert(s._sp.fd.get(Math.min(c, d) * 4096 + Math.max(c, d)) >= s.day + 2 && getNpc(s, d, {}).moral < 120 && s.events.some((e) => e.t === 'shove' && e.a === c && e.d === d && e.ok), 'bousculade : une vraie bourrade, querelle de trois jours');
+  assert(s._mt.q.length === E.length && s._mt.q.every((q, k) => k === 0 || q.t > s._mt.q[k - 1].t), 'le héros à portée d\'oreille entend tout, réplique après réplique');
+  // le héros suit un emporté : il se fait prendre à partie et répond ; un habitant qui suit le héros ne s'en prend pas à lui
+  s = createWorldState(85); s.day = 3; s.minute = 600; s.events = []; s._mt = { q: [] }; hero(s, 79, 80);
+  const g = civ(s, 80, 80, 3, { tmp: 1 }), h = civ(s, 79, 120, 2, { tmp: 1 }), me = s.playerIdx;
+  SP.stepSpats(s, 1); round(s, [g, me]); round(s, [g, me]);
+  assert(SH.spatOpen(s) && SH.spatOpen(s).a === g && s.events.some((e) => e.t === 'spat' && e.hero && e.a === g), 'il prend le héros à partie');
+  const C = SH.spatChoices(s); assert(C.length === 3 && C.map((o) => o.k).join() === 'sp:back,sp:jab,sp:stare' && /^« .+ »$/.test(C[1].label), 'reculer, riposter, toiser : ' + JSON.stringify(C));
+  const r1 = SH.spatChoose(s, 'sp:back'); assert(r1.k === 'back' && r1.close && !SH.spatOpen(s) && !((s.ext[g].op | 0) < 0), 'le héros recule : ' + JSON.stringify(r1));
+  SP.scene.hero(s, g); const r2 = SH.spatChoose(s, 'sp:jab'); assert(/^(shove|last|yield)$/.test(r2.k) && r2.text && (s.ext[g].op | 0) < 0 && s._mt.q.some((q) => q.i === me && /« /.test('« ' + q.text)) && s._mt.q.some((q) => q.i === g && q.text === r2.text), 'le héros riposte, les deux répliques en bulles : ' + JSON.stringify(r2) + ' op ' + s.ext[g].op);
+  setNpc(s, h, { gridX: getNpc(s, me, {}).gridX - 1, gridY: getNpc(s, me, {}).gridY }); const n0 = s.events.length; round(s, [h, me]); round(s, [h, me]); round(s, [h, me]);
+  assert(!s.events.slice(n0).some((e) => e.t === 'spat' && e.a === h), 'celui qui suit le héros ne le prend pas à partie');
+  // celui qui vient de planter le héros (talk_clock) s'agace dès la première tournée où le héros le suit encore
+  s._tc = new Map([[h, { open: 0, go: s.tick + 3000 }]]); setNpc(s, h, { gridX: getNpc(s, me, {}).gridX + 1, gridY: getNpc(s, me, {}).gridY }); SP.stepSpats(s, 1);
+  round(s, [h, me]); assert(SH.spatOpen(s) && SH.spatOpen(s).a === h, 'il vient de te planter là, et tu le suis : il s\'agace aussitôt');
+});
+await test('Bêtes et eau : la soif des bêtes sauvages monte, elles boivent à la berge (près du héros elles y marchent), au loin à l\'aube ; sans eau elles dépérissent ; elles naissent et s\'établissent là où elles boivent ; pré ras, pays sec, hiver des hauteurs les font partir', async () => {
+  const WW = M.wild_water, WH = M.wild_home, HB = M.habitat, CA = M.causes, PA = M.pasture;
+  const blank = () => ({ perks: [], traits: [], inv: {}, gear: { weapon: 'fists', armor: null }, spells: {}, points: 0 });
+  const s = createWorldState(7); M.collide.installCollide(s, M.grid.getCell); s.day = 5; s.minute = 12 * 60; s.weather = 0; s.season = 0; s.rt = [];
+  s.playerIdx = spawn(s, { gridX: 2000, gridY: 2000, bitFlags: FL.PLAYER }); s.ext[s.playerIdx] = blank();
+  const water = (x, y) => (M.grid.getCell(s.grid, x, y) & 15) === 4, pts = []; for (let k = 0; k < 144; k++) pts.push([(k % 12) * 24 - 140, ((k / 12) | 0) * 24 - 140]);
+  const W = pts.map(([x, y]) => WW.waterOf(s, x, y)).find(Boolean); assert(W && water(W[0], W[1]), 'de l\'eau sur l\'île');
+  const bk = WW.bankOf(s, W[0], W[1], 0); assert(bk && WW.atWater(s, bk[0], bk[1]) && !water(bk[0], bk[1]) && water(bk[2], bk[3]), 'une berge au bord de l\'eau : ' + bk);
+  const dry = pts.find(([x, y]) => WW.waterDist(s, x, y) > WW.WATER.far); assert(dry, 'un pays sans eau à portée');
+  const beast = (x, y, o = {}, e = {}) => { const i = spawn(s, { gridX: x, gridY: y, faction: 3, bitFlags: FL.BEAST, beastVar: 3, stage: 1, ...o }); s.ext[i] = Object.assign(blank(), { den: [x, y], home: [x, y] }, e); return i; };
+  const hour = (i, h, w = false) => WW.thirstHour(s, i, getNpc(s, i), s.ext[i], h, w);
+  // la soif monte ; au bord de l'eau, la bête boit ; hors de vue, l'aller-retour à l'eau de son gîte se fait à l'aube
+  const a = beast(bk[0], bk[1], { thirst: 50 }); assert(hour(a, 12) && getNpc(s, a).thirst === 0, 'à la berge, elle boit');
+  const b = beast(dry[0], dry[1], { thirst: 50 }); hour(b, 12); assert(getNpc(s, b).thirst === 50 + WW.WATER.gain, 'la soif monte : ' + getNpc(s, b).thirst);
+  setNpc(s, b, { thirst: 150 }); hour(b, 6); assert(getNpc(s, b).thirst > 150, 'pas d\'eau à portée de son gîte : elle reste assoiffée');
+  setNpc(s, b, { thirst: 50 }); s.weather = 2; hour(b, 12); s.weather = 0; hour(b, 13, true); assert(getNpc(s, b).thirst === 50 + 2 * WW.WATER.gain - WW.WATER.rain - WW.WATER.snow, 'la pluie et la neige désaltèrent un peu');
+  const c = beast(dry[0], dry[1], { thirst: 120 }, { den: [bk[0], bk[1]] }); hour(c, 13); assert(getNpc(s, c).thirst === 120 + WW.WATER.gain, 'pas à cette heure');
+  s.rt[c] = { seen: s.tick }; hour(c, 6); assert(getNpc(s, c).thirst > 120, 'sous les yeux du héros, elle doit vraiment marcher jusqu\'à l\'eau'); s.rt[c] = undefined;
+  hour(c, 6); assert(getNpc(s, c).thirst === 0, 'au loin, à l\'aube, elle est allée boire');
+  const cow = beast(bk[0], bk[1], { beastVar: 1, thirst: 90 }, { kind: 'cow', farm: 0 }), pet = beast(bk[0], bk[1], { thirst: 90 }, { tamed: 1 });
+  assert(!hour(cow, 6) && !hour(pet, 6) && getNpc(s, cow).thirst === 90, 'le bétail boit à l\'auge, la bête du héros à ses soins');
+  setNpc(s, b, { thirst: 250, hp: 50 }); M.life.stepAmbientLife(s, 10); assert(getNpc(s, b).thirst === 250 && getNpc(s, b).hp < 50, 'sans eau, elle meurt de soif à petit feu');
+  // près du héros : la routine la mène à la berge, face à l'eau ; on la voit boire
+  const r = { hx: dry[0], hy: dry[1], tx: 0, ty: 0 }; setNpc(s, c, { thirst: 130 });
+  assert(WW.waterGoal(s, c, getNpc(s, c), r, 'graze') && r.wat === 1 && WW.atWater(s, r.tx, r.ty) && water(r.fx, r.fy), 'assoiffée : elle marche à la berge');
+  assert(!WW.waterGoal(s, c, getNpc(s, c), r, 'sleep') && r.wat === 0, 'endormie, elle ne bouge pas');
+  assert(/stepNpcRoutines\.water = waterGoal/.test(await src('sim_core')) && /stepNpcRoutines\.water\(s, i, n, r, act\)/.test(await src('npc_routine')) && /thirstHour\(s, i, n, e, hour, winter\)/.test(await src('needs')) && /a\.wat/.test(await src('npc_life')), 'branché : besoins, routine, geste');
+  // naître et s'établir là où l'on boit
+  assert(WW.livable(s, 'stag', bk[0], bk[1]) > WW.livable(s, 'stag', dry[0], dry[1]) + 1, 'la berge vaut mieux que le pays sec');
+  const dens = HB.openDens(s, 'stag', bk[0], bk[1], 150, []); assert(dens.length && dens.every((d) => WW.wetFor(s, 'stag', d.x, d.y)), 'les gîtes offerts ont de l\'eau : ' + dens.length);
+  const s2 = createWorldState(7); M.collide.installCollide(s2, M.grid.getCell); (await import(SRC + 'wild_life.js')).populateWild(s2, 0, 0); let wet = 0, all = 0;
+  for (let i = 0; i < s2.npcCount; i++) { const e = s2.ext[i]; if (e && e.den && getNpc(s2, i).bitFlags & FL.BEAST && e.lead === -1) { all++; if (WW.wetFor(s2, WW.spOf(getNpc(s2, i), e), e.den[0], e.den[1])) wet++; } }
+  assert(all >= 8 && wet === all, 'chaque harde, meute, ours naît là où il boit : ' + wet + '/' + all);
+  // un pré ras, un pays sec, l'hiver des hauteurs : le groupe part
+  const C = CA.registry(s), group = (x, y, k, e = {}) => { const id = C.n++; C.g[id] = { k, st: k === 'herd' ? 'graze' : 'hunt', d: 0, p: [x, y] }; const ids = [0, 1, 2].map((m) => beast(x + m, y + 1, { beastVar: k === 'pack' ? 0 : 3 }, { den: [x, y], home: [x, y], grp: id, ...e })); ids.forEach((i, m) => { s.ext[i].lead = m ? ids[0] : -1; }); return id; };
+  const moved = (id, why) => { const i = [...CA.groupsOf(s, true).G.get(id).ids][0]; return s.events.some((q) => q.t === 'cause' && q.k === 'move' && q.g === id && q.why === why) && C.g[id].st === why && WW.wetFor(s, WW.spOf(getNpc(s, i), s.ext[i]), s.ext[i].den[0], s.ext[i].den[1]); };
+  const g1 = group(bk[0], bk[1], 'herd'), W0 = M.climate.worldOf(s); (W0.pa || (W0.pa = {}))[PA.pastureAt.key(bk[0], bk[1])] = [95, 0, 0];
+  const g2 = group(dry[0], dry[1], 'pack'), I = CA.groupsOf(s, true);
+  assert(WH.urgeOf(s, I.G.get(g1), C.g[g1], false) === 'fresh' && WH.urgeOf(s, I.G.get(g2), C.g[g2], false) === 'water', 'pré ras, pays sec : il faut partir');
+  s.events.length = 0; WH.stepHomesDay(s, I, C.g);
+  assert(moved(g1, 'fresh') && moved(g2, 'water'), 'la harde gagne une herbe neuve, la meute un pays où boire');
+  assert(/herbe neuve/.test(CA.causeOf(s, CA.groupsOf(s, true).G.get(g1).ids[0]).line) && /eau/.test(CA.causeOf(s, CA.groupsOf(s, true).G.get(g2).ids[0]).line), 'les gens le savent');
+  const hi = pts.find(([x, y]) => [M.biome.BIOME.ALPINE, M.biome.BIOME.HIGHLAND].includes(M.biome.sampleBiome(7, x, y, {}).b) && WW.wetFor(s, 'chamois', x, y) && !M.habitat.settled(x, y));
+  if (hi) { // l'hiver, les chamois descendent à l'abri des bois ; aux beaux jours ils remontent
+    const g3 = group(hi[0], hi[1], 'herd', { kind: 'chamois' }); s.season = 1; s.events.length = 0; WH.stepHomesDay(s, CA.groupsOf(s, true), C.g);
+    assert(s.events.some((q) => q.k === 'move' && q.g === g3 && q.why === 'low') && C.g[g3].up && C.g[g3].up[0] === hi[0], 'l\'hiver : à l\'abri des bois');
+    s.season = 0; s.day += WH.HOME.rest; s.events.length = 0; WH.stepHomesDay(s, CA.groupsOf(s, true), C.g);
+    assert(s.events.some((q) => q.k === 'move' && q.g === g3 && q.why === 'up') && !C.g[g3].up, 'les beaux jours : retour aux hauteurs');
+  }
+});
+// <<< tests êtres autonomes
 const ok = results.filter((r) => r[0]).length;
 const lines = results.map((r) => (r[0] ? '✅ ' : '❌ ') + r[1] + (r[2] ? '\n   ' + r[2] : ''));
 globalThis.__RESULTS__ = { ok, total: results.length, lines };

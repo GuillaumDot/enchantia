@@ -75,6 +75,7 @@ MODULES.push('fealty', 'fealty_links', 'fealty_feed', 'fealty_lines', 'fealty_ac
 MODULES.push('phys_gait', 'phys_body', 'phys_ik', 'phys_act', 'phys_rig', 'ground_guard', 'ground_pts'); // corps physique
 MODULES.push('well_use'); // puits du héros
 MODULES.push('surv_items', 'sewing', 'thirst_road', 'water_hero', 'survival'); // survie
+MODULES.push('wild_return', 'band_rank', 'band_view', 'band_talk', 'ambition_king', 'ambition_mayor', 'npc_tame', 'talk_clock', 'spat_lines', 'npc_spat', 'spat_hero', 'spat_fx', 'wild_water', 'wild_home'); // êtres autonomes
 const ASSETS = ['./', './index.html', './ui.css', './manifest.json', './icon-192.png', './icon-512.png', './privacy.html', './credits.html', './vendor/three.module.min.js', './vendor/GLTFLoader.js', './vendor/SkeletonUtils.js', './ui_inv.css', './ui_win.css', './ui_fight.css',
   ...MODULES.map((m) => `./src/${m}.js`)];
 ASSETS.push('./ui_prog.css', ...['disciplines', 'weapon_life', 'forge_parts', 'mastery', 'physique', 'feats', 'masters', 'taming', 'squad_bonds', 'practice', 'forge_work', 'alchemy', 'circle', 'ui_disc', 'ui_forge', 'ui_alchemy', 'progress_fx'].map((m) => `./src/${m}.js`)); // progression, forge, domptage, escouade

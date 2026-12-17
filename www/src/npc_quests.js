@@ -15,7 +15,7 @@ import { favor, rollOf } from './mind_will.js';
 import { useNeed, PERSONAL } from './need_use.js';
 
 const FL = MATH_CAPS.FLAGS, N = {}, G = {}, T = {};
-export const NQ = Object.freeze({ reach: 70, prey: 55, floor: Object.freeze({ wolf: 12, boar: 6, bear: 2, stag: 10, bandit: 10 }), max: 24 });
+export const NQ = Object.freeze({ reach: 70, prey: 55, floor: Object.freeze({ wolf: 18, boar: 10, bear: 2, stag: 18, bandit: 10 }), max: 24 });
 const match = (k, key) => k === key || (key.endsWith('_') && k.startsWith(key));
 const bagOf = (s, i) => { const e = s.ext[i] || (s.ext[i] = { perks: [], traits: [], inv: {}, gear: { weapon: 'fists', armor: null }, spells: {}, points: 0 }); return e.inv || (e.inv = {}); };
 const map = (s) => s.nq || (s.nq = new Map()); // id du commanditaire -> quête prise (q.by = index du preneur)

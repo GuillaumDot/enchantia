@@ -60,7 +60,7 @@ import { stepAfflict } from './afflict.js'; import { stepWaiting } from './npc_w
 import { stepErrands } from './mate_go.js'; import { stepMateCare } from './mate_care.js'; import { stepMateEye } from './mate_eye.js'; import { installWatch } from './mate_watch.js'; // compagnons : courses, soins, repas, regards, veille
 import { stepCarrySim } from './carry_sim.js'; import { installImpress } from './impress_links.js'; import { stepRegards } from './regards.js'; // premier regard, peur/fierté/courage, actes et progrès
 import { installHomes, stepHomes, stepHomesDay } from './homes.js'; // clés, effraction, échelle du vol, décor des foyers (homes.js)
-import { stepCross } from './npc_cross.js'; // ce que les habitants se disent en se croisant (npc_cross.js)
+import { stepCross } from './npc_cross.js'; import { stepSpats } from './npc_spat.js'; import { waterGoal } from './wild_water.js'; // ce que les habitants se disent en se croisant (npc_cross.js)
 import { stepMateAsk } from './mate_ask.js'; import { installMateAsk } from './mate_answer.js'; import { stepPetLife } from './pet_life.js'; import { installPetMenu } from './pet_menu.js'; // demandes des recrues et des bêtes domptées
 import { installMemory, stepMemory, stepMemoryDay } from './memo_tick.js'; // souvenirs, questions, savoir, héros et prodiges, recrues (memo_tick.js)
 import { installShadows, stepShadows, stepShadowsDay } from './sneak_tick.js'; // discrétion : habitudes, carnet, assassins (sneak_tick.js)
@@ -72,7 +72,7 @@ import { smells } from './reserve.js'; import { reactTo } from './hail.js';
 import { installViews } from './views_talk.js'; import { stepViewsDay } from './views_feed.js'; // avis que chacun se forge, et qu'on se dit (views.js)
 
 const FL = MATH_CAPS.FLAGS, N = {};
-export const SIM = Object.freeze({ TICK_S: 0.1, TICKS_PER_MIN: 10, TICKS_PER_DAY: 14400, NPC_MAX: 768, SAVE_MAX: 90000 }); // NPC_MAX = tampon de state.createWorldState (un mort garde sa place : 100 jours approchent 600)
+export const SIM = Object.freeze({ TICK_S: 0.1, TICKS_PER_MIN: 10, TICKS_PER_DAY: 14400, NPC_MAX: 2048, SAVE_MAX: 90000 }); // NPC_MAX = tampon de state.createWorldState (createWorldState.CAP ; un humain mort garde sa place, une place de bête se reprend)
 
 // Monde neuf : le héros d'abord (son départ décide de l'écart des meutes), puis bourgs, nature, bétail. À appeler après installCollide.
 export function populateWorld(s, hero) {
@@ -98,7 +98,7 @@ export function installSim(s) {
   if (!s.taps.includes(ghostTap)) s.taps.push(ghostTap); // morts sans repos : qui reviendra hanter (ghosts.js)
   installWorld(s); // monde vivant : climat, stocks des bourgs, attelages (world_tick.js)
   installHaul(s); // les habitants rangent et réagissent quand on déplace leurs objets (haul.js)
-  installUse(s); stepNpcRoutines.seated = seatedStill; stepNpcRoutines.cart = cartSleeps; // bancs, caisses, charrettes, lanternes : on s'en sert sans les déplacer (obj_use.js)
+  installUse(s); stepNpcRoutines.seated = seatedStill; stepNpcRoutines.cart = cartSleeps; stepNpcRoutines.water = waterGoal; // bêtes assoiffées à la berge (wild_water.js) ; bancs, caisses, charrettes, lanternes : on s'en sert sans les déplacer (obj_use.js)
   installClimb(s); // grimpe et vol : qui grimpe ne marche pas, qui vole passe partout (climb_ai.js)
   installOrigin(s); // le héros retient d'où lui vient chaque ouvrage (origin.js)
   installWounds(s); // chaque coup laisse sa marque, là où il porte (wound_life.js)
@@ -159,7 +159,7 @@ export function simTick(s) {
   stepGhosts(s, clk); stepProwl(s, clk); // les morts sans sépulture apparaissent la nuit près du héros ; les meurtriers tuent loin de lui (ghosts.js, ghost_hunt.js)
   stepErrands(s); stepMateCare(s, clk); stepMateEye(s, clk); stepMateAsk(s, clk); stepPetLife(s, clk); // les compagnons vivent leur vie : petites courses, soins, repas, ce qu'ils voient (mate_*.js)
   stepBoss(s, clk); // la journée chez le patron, les commis, la route à deux (boss_tick.js)
-  stepNemesis(s, clk); stepSquadSense(s); stepMemory(s, clk); stepCross(s, clk); // l'ennemi juré revient te chercher, l'allié juré te salue (nemesis_hunt.js) ; l'escouade imite le chef qui se baisse (squad_sense.js) ; les passants se passent nouvelles, souvenirs, avis et savoir (npc_cross.js)
+  stepNemesis(s, clk); stepSquadSense(s); stepMemory(s, clk); stepCross(s, clk); stepSpats(s, clk); // l'ennemi juré revient te chercher, l'allié juré te salue (nemesis_hunt.js) ; l'escouade imite le chef qui se baisse (squad_sense.js) ; les passants se passent nouvelles, souvenirs, avis et savoir (npc_cross.js)
   stepFealty(s, clk); // à bout, on part ou on trahit (fealty_acts.js)
   if (clk && !s.combat) chemStep(s); // huile, feu, vapeur, sang : le sol vit et s'efface (combat_chem.js ; en combat, un pas par tour de table)
   return clk;

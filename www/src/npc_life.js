@@ -143,7 +143,7 @@ export function updateNpcLife(ctx, s, p, dt) {
     if (u.talkT > 0) u.talkT -= dt;
     const base = applyLifeAnim(s, i, n, u, a, u.beast ? null : activityClip(a, i, night)); // humeur u.mood + clip de réaction (life_anim.js)
     const clip = u.rig && u.rig.flow ? richClip(base, a, i, s.minute, u.mood, u.bear ? u.bear.trade : undefined) : base; // squelette : le geste précis du métier, du repas, de la veillée (gesture.js)
-    if (u.beast) u.act = !alive || fight || u.mood === 'eat' ? null : asleep || (a && a.arrived && a.act === 'sleep') ? 'sleep_curled' : a && a.arrived && a.act === 'rest' ? 'rest' : a && a.act === 'graze' && u.mood !== 'alert' ? 'graze' : null; // beast_gait.js
+    if (u.beast) u.act = !alive || fight || u.mood === 'eat' ? null : asleep || (a && a.arrived && a.act === 'sleep') ? 'sleep_curled' : a && a.arrived && a.wat && u.mood !== 'alert' ? ((u.drT = (u.drT ?? ((u.entityId | 0) % 5) * 0.8) + dt) % 4 < 2.8 ? 'drink' : null) : a && a.arrived && a.act === 'rest' ? 'rest' : a && a.act === 'graze' && u.mood !== 'alert' ? 'graze' : null; // beast_gait.js
     else u.act = !alive || fight ? null : u.talkT > 0 && !/^(fear|mourn|engage)$/.test(u.mood) && !/^(sit_|sleep|beg|pray|mourn|kneel)/.test(clip || '') ? 'talk' : clip;
     L.near.push({ i, mesh, a, d2 });
     const aware = alive && !asleep && !fight && !u.beast;

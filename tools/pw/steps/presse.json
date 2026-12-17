@@ -1,0 +1,38 @@
+[
+ {
+  "at": [
+   40,
+   52
+  ],
+  "hour": 6,
+  "wait": 20,
+  "eval": "Promise.all(['state','ui_dialog','talk_clock'].map((m) => import('./src/' + m + '.js'))).then(([ST, UD, TC]) => { s.minute = 6 * 60 + 30; const me = s.playerIdx, p = ST.getNpc(s, me, {}); let best = -1, bd = 1e9, bb = null; for (let i = 0; i < s.npcCount; i++) { const n = ST.getNpc(s, i, {}); if (i === me || !(n.bitFlags & 1) || n.bitFlags & 6402 || !(n.bitFlags & 512) || (n.ageLife & 7) < 3 || !s.rt || !s.rt[i] || (s.ext[i] || {}).follow) continue; const B = TC.talkBudget(s, i); if (B.why !== 'late_work') continue; const d = Math.abs(n.gridX - p.gridX) + Math.abs(n.gridY - p.gridY); if (d < bd) { bd = d; best = i; bb = B; } } const e = s.ext[best]; e.op = 10; ST.setNpc(s, best, { gridX: p.gridX + 1, gridY: p.gridY }); window.__tk = best; const t = UD.openDialog(app, best); app.acc = -1e6; return [best, bd, bb, t]; })"
+ },
+ {
+  "wait": 2,
+  "eval": "(() => { app.dlg.shown = app.dlg.full.length; const w = document.getElementById('wake'); if (w) w.hidden = true; return app.dlg.full; })()",
+  "shot": "/mnt/project-files/rendu/presse_1_accueil.png"
+ },
+ {
+  "wait": 1,
+  "eval": "new Promise((ok) => { app.acc = 0; const P = s._tc.get(window.__tk); P.t0 = s.tick - Math.ceil(P.tl * 0.62); const t0 = Date.now(); const f = () => { if ((app.dlg && app.dlg.src && /vite/.test(app.dlg.full)) || Date.now() - t0 > 60000) { app.acc = -1e6; ok([s.minute, app.dlg && app.dlg.src ? app.dlg.full : 'fermé', app.hud && app.hud.toast ? app.hud.toast.textContent : '']); } else setTimeout(f, 50); }; f(); })"
+ },
+ {
+  "wait": 1,
+  "eval": "(() => { app.dlg.shown = app.dlg.full.length; app.dlg.el.querySelector('p').textContent = app.dlg.full; return app.dlg.full; })()",
+  "shot": "/mnt/project-files/rendu/presse_2_fais_vite.png"
+ },
+ {
+  "wait": 1,
+  "eval": "new Promise((ok) => { app.acc = 0; const P = s._tc.get(window.__tk); P.t0 = s.tick - P.tl - 1; const t0 = Date.now(); const f = () => { if ((!(app.dlg && app.dlg.src)) || Date.now() - t0 > 60000) { app.acc = -1e6; ok([s.minute, app.dlg && app.dlg.src ? app.dlg.full : 'fermé', app.hud && app.hud.toast ? app.hud.toast.textContent : '']); } else setTimeout(f, 50); }; f(); })"
+ },
+ {
+  "wait": 1,
+  "eval": "(() => { app.acc = 0; app.hud.toast.classList.add('on'); return [s.minute, app.hud.toast.textContent]; })()"
+ },
+ {
+  "wait": 3,
+  "eval": "(() => { app.acc = -1e6; app.hud.toast.classList.add('on'); return import('./src/state.js').then((ST) => { const p = ST.getNpc(s, s.playerIdx, {}), n = ST.getNpc(s, window.__tk, {}); return [n.gridX - p.gridX, n.gridY - p.gridY, s.rt[window.__tk].act]; }); })()",
+  "shot": "/mnt/project-files/rendu/presse_3_il_part.png"
+ }
+]

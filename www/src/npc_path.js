@@ -1,20 +1,18 @@
 // www/src/npc_path.js — Chemins des PNJ et des bêtes (pur, 0 DOM/Three/aléa) : pas direct si la voie est libre, sinon
 // parcours en largeur borné sur les cases statiques (murs, maisons, eau) mis en cache dans l'état de routine r.path.
 // Les autres PNJ ne bloquent qu'au moment du pas (on attend ou on contourne), jamais le calcul du chemin.
-import { getNpc, setNpc } from './state.js';
+import { setNpc } from './state.js';
 import { politeStep } from './crowd.js';
 
-const O = {}, D8 = [[1, 0], [-1, 0], [0, 1], [0, -1], [1, 1], [-1, 1], [1, -1], [-1, -1]];
+const D8 = [[1, 0], [-1, 0], [0, 1], [0, -1], [1, 1], [-1, 1], [1, -1], [-1, -1]];
 const R = 18, W = 2 * R + 1, MAX_NODES = 900;
 
 const wall = (s, x, y) => !!(s.blocked && s.blocked(x, y)); // décor seul (collide.js sans self) : les êtres sont gérés par busy()
 
 // Case occupée par un vivant (hors soi) ou par le joueur.
-export function occupied(s, x, y, self) {
-  for (let j = 0; j < s.npcCount; j++) {
-    if (j === self) continue;
-    const o = getNpc(s, j, O); if (o.gridX === x && o.gridY === y && o.bitFlags & 1) return true;
-  }
+export function occupied(s, x, y, self) { // lecture brute des trois champs (state.js : gridX +4, gridY +6, bitFlags +32) : appelée à chaque pas de chacun
+  const d = s.dv;
+  for (let j = 0, b = 0; j < s.npcCount; j++, b += 64) if (j !== self && d.getInt16(b + 4, true) === x && d.getInt16(b + 6, true) === y && d.getUint8(b + 32) & 1) return true;
   return false;
 }
 

@@ -11,6 +11,7 @@ import { SITES } from './settle_sites.js';
 import { generateUniqueNpcProfile } from './progression.js';
 import { placeModule } from './building.js';
 import { gatherSpots } from './biome_feat.js';
+import { livable } from './wild_water.js';
 const SPOT = { stag: [1, 2], boar: [1, 5], wolf: [8, 4], bear: [8, 4] }; // curiosités où l'espèce se rassemble : étang / clairière / bosquet, tanière / chaos rocheux
 
 const FL = MATH_CAPS.FLAGS, B = BIOME;
@@ -32,18 +33,21 @@ function roadDist(x, y) { // distance (cases) à la route la plus proche + la ca
   return [bd, bx, by];
 }
 
-// Emplacement de tanière / camp : biome voulu (assoupli après 50 essais), loin des bourgs et des autres groupes.
+// Emplacement de tanière / camp : biome voulu (assoupli après 80 essais), loin des bourgs et des autres groupes. Une bête choisit,
+// parmi les lieux possibles, celui qui la fait le mieux vivre : de quoi manger, de l'eau à portée, un couvert (wild_water.livable).
+const SITE = { spots: 4, all: 8, feat: 0.3 }; // curiosités puis lieux tirés que la bête compare ; ce que vaut un point de rassemblement naturel
 function site(s, g, gi, sx, sy, dens) {
-  const o = {}, sp = SPOT[g.k] ? gatherSpots(s.seed, sx, sy, 190, SPOT[g.k]) : [];
-  for (let q = 0; q < sp.length; q++) { // d'abord un point de rassemblement naturel (biome_feat.js) : point d'eau des hardes, tanière des meutes
+  const o = {}, sp = SPOT[g.k] ? gatherSpots(s.seed, sx, sy, 190, SPOT[g.k]) : [], beast = g.v !== undefined, cand = [];
+  for (let q = 0; q < sp.length && cand.length < SITE.spots; q++) { // d'abord un point de rassemblement naturel (biome_feat.js) : point d'eau des hardes, tanière des meutes
     const f = sp[(q + gi * 3) % sp.length], e = f.k === 1 ? f.r : 0;
     for (const [ox, oy] of [[e, 0], [-e, 0], [0, e], [0, -e]]) {
       const x = f.x + ox, y = f.y + oy, d = Math.hypot(x - sx, y - sy);
       if (d < g.d[0] || d > g.d[1] || dens.some((w) => Math.hypot(w[0] - x, w[1] - y) < 16) || !checkClearance(s.grid, x, y, 2)) continue;
-      return { x, y, road: null, feat: f.k };
+      if (!beast) return { x, y, road: null, feat: f.k };
+      cand.push({ x, y, road: null, feat: f.k }); break;
     }
   }
-  for (let t = 0; t < 240; t++) {
+  for (let t = 0; t < 240 && cand.length < SITE.all; t++) {
     const h = hash2D(gi * 131 + t, g.k.length * 7 + gi, s.seed) >>> 0, x = -40 + (h % 200), y = -40 + ((h >>> 8) % 180), d = Math.hypot(x - sx, y - sy);
     if (d < g.d[0] || d > g.d[1] || townCell(x, y)) continue;
     if ([...SETTLEMENTS, ...SITES].some((T) => Math.hypot(T.x - x, T.y - y) < T.r + (g.k === 'bandit' ? 20 : 12))) continue; // ni dans un bourg ni sur un lieu (repaire, camp…)
@@ -52,9 +56,12 @@ function site(s, g, gi, sx, sy, dens) {
     let road = null;
     if (g.road) { const [rd, rx, ry] = roadDist(x, y); if (rd < g.road[0] || rd > g.road[1]) continue; road = [rx, ry]; }
     if (!checkClearance(s.grid, x, y, 2)) continue;
-    return { x, y, road };
+    if (!beast) return { x, y, road };
+    cand.push({ x, y, road });
   }
-  return null;
+  let best = null, bv = -1e9;
+  for (const c of cand) { const v = livable(s, g.k, c.x, c.y) + (c.feat ? SITE.feat : 0); if (v > bv) { bv = v; best = c; } }
+  return best;
 }
 
 function spawnAt(s, x, y, taken, npc) {
@@ -106,7 +113,7 @@ export function populateWild(s, sx, sy) {
   const taken = new Set([sx * 4096 + sy]), dens = [[sx, sy]];
   let n = 0, gid = 1;
   WILD.forEach((g, gi) => {
-    for (let k = 0; k < g.n; k++) {
+    for (let k = 0, m = Math.round(g.n * (populateWild.more[g.k] || 1)); k < m; k++) { // plus de groupes : la faune compte vraiment dans le biome (fil « êtres autonomes »)
       const at = site(s, g, gi * 10 + k, sx, sy, dens);
       if (!at) continue;
       dens.push([at.x, at.y]); n += group(s, g, gid++, at, taken);
@@ -114,3 +121,4 @@ export function populateWild(s, sx, sy) {
   });
   return n;
 }
+populateWild.more = { stag: 2, boar: 1.5, wolf: 1.5, bear: 1.5, bandit: 1.5, hunter: 1.5 }; // groupes de départ par espèce, en plus de WILD.n (mesuré par tools/crowd.mjs et tools/fauna.mjs)

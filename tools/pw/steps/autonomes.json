@@ -1,0 +1,39 @@
+[
+ {
+  "at": [
+   114,
+   -5
+  ],
+  "hour": 11,
+  "wait": 20,
+  "eval": "Promise.all(['state','ui_dialog','band_rank'].map((m) => import('./src/' + m + '.js'))).then(([ST, UD, BR]) => { const me = s.playerIdx, C = s.w.cz.g; let b = -1, bd = 1e9; for (let i = 0; i < s.npcCount; i++) { const n = ST.getNpc(s, i, {}), e = s.ext[i]; if ((n.bitFlags & (4096 | 256 | 1)) !== 4097 || !e || e.grp === undefined || !C[e.grp] || !/^(band|hold)$/.test(C[e.grp].k)) continue; const d = Math.abs(n.gridX - 114) + Math.abs(n.gridY + 8); if (d < bd) { bd = d; b = i; } } const gid = s.ext[b].grp, ch = BR.bandOf(s, gid).chief; for (let i = 0; i < s.npcCount; i++) if (s.ext[i] && s.ext[i].grp === gid) s.ext[i].calm = s.tick + 1e7; let w = -1, wd = 1e9; const c = ST.getNpc(s, ch, {}); for (let i = 0; i < s.npcCount; i++) { const n = ST.getNpc(s, i, {}), e = s.ext[i]; if ((n.bitFlags & (256 | 1)) !== 257 || (n.beastVar & 3) || !e || e.kind || e.tamed || e.follow) continue; const d = Math.abs(n.gridX - c.gridX) + Math.abs(n.gridY - c.gridY); if (d < wd) { wd = d; w = i; } } const we = s.ext[w]; delete we.grp; we.mst = ch; we.lead = ch; we.calm = 2e9; we.den = [c.gridX, c.gridY]; we.home = we.den; s.ext[ch].bst = w; ST.setNpc(s, w, { gridX: c.gridX - 1, gridY: c.gridY + 1 }); ST.setNpc(s, me, { gridX: c.gridX + 2, gridY: c.gridY + 1 }); app.ctx.needsResync = true; window.__ch = ch; return [b, ch, w, bd, wd, BR.rankName(s, ch)]; })"
+ },
+ {
+  "wait": 10,
+  "eval": "import('./src/state.js').then((ST) => { const p = ST.getNpc(s, s.playerIdx, {}), ch = window.__ch, w = s.ext[ch].bst; ST.setNpc(s, ch, { gridX: p.gridX + 1, gridY: p.gridY }); ST.setNpc(s, w, { gridX: p.gridX + 1, gridY: p.gridY + 1 }); return [ch, w]; })"
+ },
+ {
+  "wait": 3,
+  "shot": "/mnt/project-files/rendu/autonomes_chef_loup.png"
+ },
+ {
+  "wait": 1,
+  "eval": "Promise.all(['state','ui_dialog'].map((m) => import('./src/' + m + '.js'))).then(([ST, UD]) => { const p = ST.getNpc(s, s.playerIdx, {}), ch = window.__ch, w = s.ext[ch].bst; ST.setNpc(s, ch, { gridX: p.gridX + 1, gridY: p.gridY }); ST.setNpc(s, w, { gridX: p.gridX + 1, gridY: p.gridY + 1 }); app.acc = -1e6; return UD.openDialog(app, ch); })"
+ },
+ {
+  "wait": 2,
+  "eval": "(() => { const b = [...document.querySelectorAll('button')].find((x) => /Qui commande/.test(x.textContent)); if (b) b.click(); return b ? b.textContent : null; })()"
+ },
+ {
+  "wait": 3,
+  "shot": "/mnt/project-files/rendu/autonomes_qui_commande.png"
+ },
+ {
+  "wait": 1,
+  "eval": "(() => { const b = [...document.querySelectorAll('button')].find((x) => /des vôtres/.test(x.textContent)); if (b) b.click(); return b ? b.textContent : null; })()"
+ },
+ {
+  "wait": 3,
+  "shot": "/mnt/project-files/rendu/autonomes_entrer_bande.png"
+ }
+]

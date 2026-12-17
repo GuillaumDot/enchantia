@@ -11,7 +11,7 @@ import { findWorldObject, useWorldObject } from './interact.js';
 import { findWorldAction, useWorld } from './interact_world.js';
 import { findHeftAction, useHeft } from './interact_heft.js'; import { findUseAction, useAct } from './obj_use.js'; import { PRIO, tierOf, aimAt, pickTop } from './act_rank.js';
 import { findEnvAction, useEnv, fireMenu } from './interact_env.js';
-import { findBeastAction, useBeast } from './interact_beast.js'; import { butcherYield } from './practice.js';
+import { findBeastAction, useBeast, isCalm } from './interact_beast.js'; import { butcherYield } from './practice.js';
 import { findSignpost, useSignpost } from './signpost.js';
 import { findBoard, useBoard } from './boards.js';
 import { findRoomAction, useRoom } from './room_use.js';
@@ -60,7 +60,7 @@ function pickAct(s, p, prev) {
     const n = getNpc(s, i, N), d = Math.max(Math.abs(n.gridX - p.gridX), Math.abs(n.gridY - p.gridY));
     if (d > 1 || !heroSees(s, i)) continue; // celui qu'on ne voit pas (caché, pas repéré) : rien à lui faire (stealth.js)
     const f = n.bitFlags;
-    const r = f & FL.CARCASS ? 1 : !(f & FL.ALIVE) ? 9 : isThreat(n, s, i) ? 0 : f & FL.CIVIL || (s.ext[i] && s.ext[i].follow && !(f & FL.BEAST)) ? 2 : 9;
+    const r = f & FL.CARCASS ? 1 : !(f & FL.ALIVE) ? 9 : isThreat(n, s, i) ? 0 : f & FL.CIVIL || (s.ext[i] && s.ext[i].follow && !(f & FL.BEAST)) || ((f & (FL.HOSTILE | FL.BEAST | FL.ASLEEP)) === FL.HOSTILE && isCalm(s, i)) ? 2 : 9; // un brigand calmé (péage payé, frère de bande) se laisse aborder (band_talk.js)
     if (r === 9) continue; // mort, bête paisible : pas une cible (une dépouille se fouille : ground.findCorpse)
     L.push({ kind: ['attack', 'butcher', 'talk'][r], idx: i, label: ['Attaquer', 'Dépecer', f & FL.ASLEEP ? 'Réveiller' : 'Parler'][r], dist: d, aim: aimAt(p, n.gridX, n.gridY) });
   }
