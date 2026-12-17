@@ -3675,7 +3675,11 @@ await test('Liens : on découvre les PNJ en leur parlant, Némésis dans les deu
     const Dg = await import(SRC + 'ui_dialog.js'), ad = { state: s, ctx: {} }, many = Array.from({ length: 12 }, (_, j) => ({ k: 'c' + j, label: 'Choix ' + j })).concat({ k: 'bye', label: 'Au revoir.' });
     Dg.openDialog.sheet(ad, { title: 'Test', menu: many, bye: '', text: 'Bonjour.', onPick: () => '' }); const bt = () => [...ad.dlg.el.querySelectorAll('.ch button')];
     assert(bt().length === 8 && bt()[6].textContent.endsWith('Autres…') && bt()[7].textContent.endsWith('Au revoir.'), 'plus de 8 choix : 6, « Autres… », l\'adieu');
-    bt()[6].click(); assert(bt().length === 13, 'Autres… : tous les choix'); Dg.closeDialog(ad); ad.dlg.el.remove(); if (ad.ken) ad.ken.remove();
+    bt()[6].click(); assert(bt().length === 13, 'Autres… : tous les choix'); Dg.closeDialog(ad);
+    Dg.openDialog.sheet(ad, { title: 'Test', menu: [{ k: 'rob', label: 'Ta bourse !' }, { k: 'a', label: 'A', off: true }, { k: 'b', label: 'B' }], bye: 'Rien.', text: 'Hm.', onPick: () => '' }); // colonne : hors de portée en fin, menace en braise, adieu hors de la liste qui défile
+    const cl = bt().map((b) => b.textContent.slice(1) + (b.disabled ? '-' : '') + (b.className ? ':' + b.className : '')), last = bt()[3];
+    assert(cl.join(',') === 'Ta bourse !:hot,B,A-,Rien.:bye' && last.parentNode === ad.dlg.el.querySelector('.ch') && ad.dlg.el.querySelector('.chl').children.length === 3, 'colonne des réponses : ' + cl);
+    Dg.closeDialog(ad); ad.dlg.el.remove(); if (ad.ken) ad.ken.remove();
   }
 });
 
@@ -4425,6 +4429,7 @@ await test('Plans de caméra : grammaire des plans, angle dégagé, règle des 1
   s.settings.cine = 0; assert(!GS.feedShots(app, [{ t: 'hit', a: me, d: foe, dmg: 3, crit: true }]) && !S.on, 'réglage Aucun : jamais de plan'); s.settings.cine = 1;
   app.talkIdx = foe; app.dlg = { src: {}, full: 'Bien le bonjour.' }; frame(0.5); assert(S.on && S.mode === 'talk' && CS.TALK_SHOTS.includes(S.kind), 'dialogue : plan de conversation (même en mode sobre)');
   const t0 = S.kind; app.dlg.full = 'Le loup rôde au nord.'; frame(0.2); assert(S.on && S.kind !== t0, 'nouvelle réplique : autre cadrage');
+  app.dlg.x0 = -0.12; frame(0.1); assert(S.x0 === -0.12, 'dialogue : le sujet se pose entre la fiche et la colonne des réponses (x0 de ui_dialog)'); app.dlg.x0 = 0;
   ctx.cam.moved = true; S.on = false; S.hush = true; frame(0.3); assert(!S.on, 'orbite au doigt pendant le dialogue : vue de jeu'); ctx.cam.moved = false;
   app.dlg.full = 'Autre chose ?'; frame(0.2); assert(S.on, 'réplique suivante : le plan reprend');
   app.talkIdx = -1; app.dlg.src = null; frame(3); assert(!S.on && !S.live && ctx.camera.fov === 30, 'dialogue fermé : retour au jeu');
