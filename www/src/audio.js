@@ -15,7 +15,7 @@ import { SYNTH, playSynth } from './audio_synth.js';
 import { stepLifeAudio, footstepOf } from './audio_life.js';
 import { wireClipSounds } from './audio_clips.js';
 import { feedSoundEvents, wireSoundEvents, stepSoundPoll } from './audio_events.js';
-import { SP, spatialIn, installReverb, stepSpace } from './audio_space.js';
+import { SP, spatialIn, installReverb, stepSpace } from './audio_space.js'; import { heardKind } from './heard.js';
 import { startCombatMusic, stopCombatMusic, stepCombatMusic, MUS } from './music_combat.js';
 import { windOf } from './climate.js';
 import { say as sayVoice } from './audio_voice.js';
@@ -70,7 +70,7 @@ function voice(key, dest, x, y, z, vol = 1, fv = 0, pr = 1) { // variante 1..4 n
   if (!syn && !SYN[key] && !A.buf.get(`./audio/${key}_${v}.mp3`)?.duration) { if (!nf) for (let k = 1; k <= 4; k++) load(`./audio/${key}_${k}.mp3`); return; } // famille Bloc 5 pas encore décodée : on charge, sans bip de repli
   const rate = (1 + (((v * 37 + (c.currentTime * 131 | 0)) % 17) / 8 - 1) * 0.08) * pr, gain = vol * (1 + (((v * 53) % 21) / 10 - 1) * 0.1);
   const out = c.createGain(); out.gain.value = gain;
-  if (x !== undefined) out.connect(spatialIn(A, dest, x, y, z)); // HRTF, distance, air, murs, vent, réverbération du lieu (audio_space.js)
+  if (x !== undefined) out.connect(spatialIn(A, dest, x, y, z, 1, false, dest === A.sfx ? heardKind(key) : -1, gain)); // HRTF, distance, air, murs, vent, réverbération ; onde de ce qu'on entend (heard.js), pas pour l'ambiance
   else out.connect(dest);
   A.voices++;
   const done = () => { A.voices--; };

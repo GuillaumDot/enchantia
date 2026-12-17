@@ -50,13 +50,15 @@ export function setSpaceEnv(A, key) {
 }
 
 // Chaîne d'un son posé en (x, y, z) mètres : entrée -> passe-bas (air, mur, vent) -> panoramique 3D -> dest, + envoi réverbération.
-// keep : rend { in, p, lp, w } pour déplacer une source qui dure (moveSpatial) ; sinon l'entrée seule.
-export function spatialIn(A, dest, x, y, z, vol = 1, keep = false) {
+// keep : rend { in, p, lp, w } pour déplacer une source qui dure (moveSpatial) ; sinon l'entrée seule. kind : famille du son à montrer
+// (heard.js : 0 pas/geste, 1 danger, 2 voix ; -1 ambiance, rien) et loud son niveau propre : spatialIn.heard (vfx_heard.js) en dessine l'onde.
+export function spatialIn(A, dest, x, y, z, vol = 1, keep = false, kind = -1, loud = 1) {
   const c = A.ctx, g = c.createGain(), lp = c.createBiquadFilter(), p = c.createPanner(), ch = { in: g, p, lp, w: null };
   p.panningModel = SP.hrtf ? 'HRTF' : 'equalpower'; p.distanceModel = 'inverse'; p.refDistance = 2.5; p.rolloffFactor = 1; p.maxDistance = 90;
   lp.type = 'lowpass'; g.gain.value = vol; g.connect(lp); lp.connect(p); p.connect(dest);
   if (SP.verb) { ch.w = c.createGain(); g.connect(ch.w); ch.w.connect(SP.verb.in); }
-  moveSpatial(ch, x, y, z, vol, true);
+  const occ = moveSpatial(ch, x, y, z, vol, true);
+  if (kind >= 0 && spatialIn.heard) spatialIn.heard(x, z, A.lx ?? SP.lx, A.lz ?? SP.lz, loud * g.gain.value / (vol || 1), occ, kind); // ce que le héros entend se voit
   return keep ? ch : g;
 }
 
