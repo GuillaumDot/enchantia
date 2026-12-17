@@ -34,6 +34,7 @@ function cubNear(s, g, p) { // un petit du groupe g à portée du joueur : la m�
 export function beastTemper(s, i, n) {
   const e = s.ext[i] || {}, v = n.beastVar & 3;
   if (e.boss) return 2;
+  if (beastTemper.heart) { const h = beastTemper.heart(s, i, n, e); if (h >= 0) return h; } // terrifiée : elle fuit ; attachée au héros : elle ne l'attaque pas (beast_heart.js)
   if (v === 3) return 0; // cerfs et bétail : jamais une menace
   if (e.grp === undefined || s.playerIdx < 0) return 2;
   const p = getNpc(s, s.playerIdx, Q), d = cheb(n, p);

@@ -16,6 +16,7 @@ export function courtNpc(s, a, b, gift = null) {
   if (B.bitFlags & FL.MARRIED && B.householdId !== A.householdId) return { ok: false, reason: 'married' };
   const e = ext(s, a), eb = ext(s, b), st = eb.town !== undefined ? standing(s, eb.town) : ''; // ce que les siens pensent du prétendant (repute.js), pas une jauge universelle
   let gain = 3 + ({ honored: 3, liked: 2, disliked: -2, hated: -5, feared: -4 }[st] | 0);
+  if (courtNpc.look && ((eb.affection || {})[a] | 0) < 10) gain += courtNpc.look(s, b, a); // le premier regard de b (impress.js) : belle mise, cran, propreté, ou crasse et haillons
   if (gift && (e.inv[gift] | 0) > 0) { e.inv[gift]--; gain += 6; }
   if (eb.cd === s.day) gain = Math.min(gain, gift ? 2 : 0); else eb.cd = s.day; // on ne conquiert pas un cœur en un après-midi : un vrai pas par jour
   eb.affection = eb.affection || {};

@@ -26,7 +26,8 @@ export const SPECIES = {
 };
 // Humeur -> [ventre à terre, tête basse, queue raide, tremblement, remue la queue, sautille]
 const MOODS = { stalk: [0.4, 0.3, 1, 0, 0, 0], growl: [0.16, 0.28, 1, 1, 0, 0], chase: [0.05, 0.14, 0.8, 0, 0, 0], flee: [0, -0.2, 0.6, 0, 0, 0], eat: [0.1, 0.95, 0, 0, 0.3, 0],
-  alert: [0, -0.32, 1, 0, 0, 0], happy: [0, -0.08, 0, 0, 1, 0.35], play: [0, 0, 0, 0, 0.7, 1], hurt: [0.08, 0.3, 0, 0, 0, 0] };
+  alert: [0, -0.32, 1, 0, 0, 0], happy: [0, -0.08, 0, 0, 1, 0.35], play: [0, 0, 0, 0, 0.7, 1], hurt: [0.08, 0.3, 0, 0, 0, 0],
+  cower: [0.32, 0.5, 0, 1, 0, 0], proud: [0, -0.4, 1, 0, 0.12, 0] }; // tapie et tremblante, tête haute (beast_heart.js)
 const NONE = [0, 0, 0, 0, 0, 0];
 
 const sm = (a, b, x) => { const t = Math.max(0, Math.min(1, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
