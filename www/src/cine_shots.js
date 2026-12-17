@@ -13,7 +13,7 @@ export const CINE = Object.freeze({
   FOG_MIN: 12 // brume existante utilisée comme profondeur : premier plan net, fond qui s'efface
 });
 export const SHOT_FR = Object.freeze({ epaule: 'par-dessus l\'épaule', contre: 'contre-plongée', plongee: 'plongée', profil: 'travelling latéral', impact: 'plan serré d\'impact',
-  champ: 'champ', deux: 'plan à deux', proche: 'gros plan', read: 'lecture', pick: 'crochetage' });
+  champ: 'champ', deux: 'plan à deux', proche: 'gros plan', read: 'lecture', pick: 'crochetage', large: 'dézoom sur la mêlée' });
 export const FIGHT_SHOTS = Object.freeze(['epaule', 'contre', 'plongee', 'profil']);
 export const TALK_SHOTS = Object.freeze(['champ', 'deux', 'proche']);
 
@@ -41,6 +41,8 @@ export function shotPose(k, a, b, side, u, out = {}) {
       tx = mx; tz = mz; ty = my + 0.9; yaw = yAB + sd * (HALF - 0.5 + 0.45 * e); d = 5.4 + gap * 0.7 - 0.8 * e; el = 0.94 + 0.16 * e; fov = 38; break;
     case 'profil': // travelling latéral, les deux de profil
       tx = mx; tz = mz; ty = my + (a.h + b.h) * 0.4; yaw = yAB + sd * (HALF - 0.2 + 0.38 * e); d = gap * 1.15 + 4.6; el = 0.13 + 0.03 * e; fov = 34; break;
+    case 'large': // dézoom d'entrée en combat : grue qui recule et monte au-dessus de toute la mêlée (a, b = les deux combattants les plus éloignés)
+      tx = mx; tz = mz; ty = my + 0.6; yaw = yAB + sd * HALF; d = gap * 1.2 + 6 + 3.5 * e; el = 0.6 + 0.16 * e; fov = 40; break;
     case 'impact': // plan serré sur celui qui tombe, poussée vers lui
       ty = b.y + b.h * 0.55; yaw = yAB + PI + sd * 0.95; d = 4.3 - 0.9 * e; el = 0.4 + 0.1 * e; fov = 40; break;
     case 'champ': // par-dessus l'épaule du héros : le visage du PNJ au-dessus du bandeau de dialogue

@@ -771,10 +771,11 @@ Object.assign(EXPORTS, {
   arm_clear: 'CLEAR' });
 // <<< capsules des habits
 // >>> touches épurées : listes ajoutées à part, pour ne pas heurter les lignes partagées (tools/addmod.mjs)
-CORE.push('act_pick'); ALL.push('act_pick', 'ui_thumb');
+CORE.push('act_pick', 'cine_beats'); ALL.push('act_pick', 'ui_thumb', 'cine_beats');
 Object.assign(EXPORTS, {
   act_pick: 'PICK WAIT canDo oddsOf bestVoice pickCombat sameVerb pickExplore',
-  ui_thumb: 'placeOn initThumb drawThumb openAll closeAll placeExplore' });
+  ui_thumb: 'placeOn initThumb drawThumb openAll closeAll placeExplore',
+  cine_beats: 'BEAT retortOf talkCue beatOf' });
 // <<< touches épurées
 const assert = (c, m) => { if (!c) throw new Error(m || 'assertion'); };
 async function test(name, fn) { try { await fn(); results.push([true, name]); } catch (e) { results.push([false, name, e && (e.stack || e.message) || String(e)]); } }
@@ -8398,6 +8399,44 @@ await test('Touches épurées : un gros bouton, trois gestes à places fixes, la
   assert(best.length === 1 && best[0].grp === 'voice' && /^talk:/.test(best[0].key) && best[0].hit > 0 && E.some((e) => e.key === 'talk:yield' && e.hit === null), 'voix : un seul meilleur mot, céder sans chance ' + E.map((e) => e.key + e.hit));
   const wolf = spawn(s, { gridX: 9, gridY: 10, faction: 3, bitFlags: FL.BEAST | FL.HOSTILE, beastVar: 0, stage: 1, hp: 30, maxHp: 30 }), W = UT.talkEntries(s, s.playerIdx, wolf, true, 10);
   assert(W.find((e) => e.best).key === 'talk:bluff', 'devant une bête : intimider');
+});
+await test('Cinéma du combat : zoom puis dézoom à l\'entrée, réplique en gros plan puis réaction, riposte, l\'action d\'abord', async () => {
+  const B = M.cine_beats, CS = M.cine_shots, CT = M.combat_talk, GS = await import(SRC + 'gfx_shots.js'), THREE = await import('./vendor/three.module.min.js');
+  const s = createWorldState(5); s.blocked = () => false; const me = spawn(s, { gridX: 10, gridY: 10, bitFlags: FL.PLAYER, hp: 30, maxHp: 30 }), foe = spawn(s, { gridX: 11, gridY: 10, hp: 30, maxHp: 30 }), far = spawn(s, { gridX: 15, gridY: 12, hp: 30, maxHp: 30 }), pal = spawn(s, { gridX: 10, gridY: 11, hp: 30, maxHp: 30 }), wolf = spawn(s, { gridX: 12, gridY: 9, bitFlags: FL.BEAST, hp: 20, maxHp: 20 }); s.playerIdx = me;
+  const P = {}; for (const u of [0, 1]) assert(CS.shotPose('large', { x: 0, y: 0, z: 0, h: 1.6 }, { x: 8, y: 0, z: 2, h: 1.6 }, 1, u, P) && P.d > 12 && P.el > 0.5, 'dézoom : grue haute et loin');
+  assert(CS.shotPose('large', { x: 0, y: 0, z: 0, h: 1.6 }, { x: 8, y: 0, z: 2, h: 1.6 }, 1, 1, P).d > CS.shotPose('large', { x: 0, y: 0, z: 0, h: 1.6 }, { x: 8, y: 0, z: 2, h: 1.6 }, 1, 0, {}).d, 'dézoom : la grue recule');
+  setNpc(s, foe, { bitFlags: getNpc(s, foe, {}).bitFlags | FL.HOSTILE, faction: 3 }); s.combat = { n: 4, slots: Int32Array.from([me, pal, foe, far]) };
+  assert(B.beatOf([{ t: 'combat_start', n: 4 }], s, 2)[0].b === foe, 'zoom sur l\'adversaire, pas sur l\'allié plus proche');
+  let q = B.beatOf([{ t: 'combat_start', n: 3 }], s, 2); assert(q && q[0].k === 'champ' && q[0].a === me && q[0].b === foe && q[1].k === 'large' && [q[1].a, q[1].b].includes(far), 'entrée en combat : zoom sur l\'adversaire le plus proche, puis dézoom sur toute la mêlée');
+  assert(!B.beatOf([{ t: 'combat_start', n: 3 }], s, 1) && !B.beatOf([{ t: 'combat_start', n: 3 }, { t: 'intent_ai', a: foe, d: me, kind: 'attack' }], s, 2), 'sobre : pas d\'ouverture ; une attaque dans le lot passe avant');
+  const tk = { t: 'talk', k: 'bluff', a: foe, d: me, ok: true, line: 'Recule, ou je t\'ouvre en deux !', tick: 3 };
+  q = B.beatOf([tk], s, 1); assert(q && q.length === 2 && q[0].k === 'proche' && q[0].b === foe && q[0].punch > 0 && q[1].k === 'epaule' && q[1].a === foe && q[1].b === me, 'intimider : gros plan sur qui parle (focale qui tressaille), puis par-dessus son épaule sur sa cible');
+  assert(q[0].life > q[1].life - 1 && q[0].life <= B.BEAT.SAY_MAX, 'le gros plan dure le temps de la réplique');
+  assert(!B.beatOf([tk, { t: 'hit', a: foe, d: me, dmg: 2 }], s, 1), 'l\'action d\'abord : un coup dans le lot, pas de temps fort parlé');
+  const miss = { t: 'talk', k: 'mock', a: me, d: foe, ok: false, line: 'Ma grand-mère frappe plus fort.', tick: 9 };
+  assert(B.retortOf(s, miss) && CT.WORDS.retort.includes(B.retortOf(s, miss)) && !B.retortOf(s, Object.assign({}, miss, { ok: true })) && !B.retortOf(s, Object.assign({}, miss, { a: foe, d: me })) && !B.retortOf(s, Object.assign({}, miss, { d: wolf })), 'riposte : la cible ratée répond ; pas après un succès, ni le héros, ni une bête');
+  q = B.beatOf([miss], s, 2); assert(q[1].b === foe && q[1].punch > 0 && q[1].life > B.BEAT.REACT, 'la riposte a son plan, plus long');
+  assert(CT.WORDS.bluff.length >= 3, 'intimider a ses mots');
+  assert(B.beatOf([{ t: 'yield', idx: foe, to: me }], s, 1)[0].b === foe && B.beatOf([{ t: 'enrage', idx: foe, d: me }], s, 1)[0].punch > 0, 'se rendre, s\'emporter : la même grammaire');
+  // réalisateur : la file joue les plans l'un après l'autre, une attaque la coupe
+  const meshes = new Map(); for (const i of [me, foe, far]) { const m = new THREE.Object3D(); const n = getNpc(s, i); m.position.set(n.gridX * 2, 0, n.gridY * 2); m.userData = { age: 4 }; meshes.set(n.entityId, m); }
+  const ctx = { camera: new THREE.PerspectiveCamera(30, 2, 0.5, 260), cam: { interior: -1, moved: false }, focus: new THREE.Vector3(20, 0.9, 20), entityMeshes: meshes, time: 0 }, app = { ctx, state: s, shake: 0 };
+  const frame = (sec, fps = 30) => { let live = false; for (let k = 0; k < sec * fps; k++) { ctx.time += 1 / fps; ctx.camera.position.set(37, 16, 37); ctx.camera.lookAt(ctx.focus); ctx.camera.fov = 30; ctx.camDist = 24; live = GS.stepShots(ctx, Math.PI / 4, 0.72, 24); } return live; };
+  GS.feedShots(app, []); const S = ctx.cine;
+  GS.feedShots(app, [{ t: 'combat_start', n: 3 }]); assert(S.on && S.beat === 'champ' && S.b === foe && S.q.length === 1, 'entrée en combat : le zoom part, le dézoom attend');
+  GS.feedShots(app, [{ t: 'intent_ai', a: foe, d: me, kind: 'attack' }]); assert(S.beat === 'champ' && S.q.length === 1, 'une simple annonce ne coupe pas l\'ouverture');
+  frame(1.4); assert(S.on && S.beat === 'large', 'puis le dézoom sur la mêlée');
+  frame(5); assert(!S.on && !S.live && ctx.camera.fov === 30, 'retour exact à la vue de jeu');
+  GS.feedShots(app, [tk]); assert(S.on && S.beat === 'proche' && S.b === foe, 'réplique : gros plan sur qui parle');
+  GS.feedShots(app, [{ t: 'intent_ai', a: far, d: me, kind: 'attack' }]); assert(S.on && !S.beat && !S.q.length && S.a === far, 'une attaque annoncée coupe la parole');
+  frame(1); GS.feedShots(app, [Object.assign({}, tk, { tick: 4 })]); assert(S.beat === '' && S.a === far, 'une parole ne coupe pas un plan d\'action');
+  frame(6); assert(!S.on, 'fin du plan d\'action');
+  if (typeof document !== 'undefined') {
+    const Bk = await import(SRC + 'npc_barks.js'), bk = Bk.createBarks({}); bk.s = s; const mk = (i) => ({ userData: { entityId: i + 1 }, visible: true, position: new THREE.Vector3() });
+    Bk.showBark(bk, mk(foe), 'Même pas peur.', true, 1.2); assert(bk.later.length === 1 && !bk.slots.some((x) => x.life > 0), 'la riposte attend son plan');
+    bk.layer.remove();
+  }
+  const rf = await src('restraint_fx'); assert(/i >= 0 \? mesh\(i\)/.test(rf) && /retortOf/.test(rf), 'la réplique du héros s\'affiche aussi ; la riposte est montrée');
 });
 // <<< tests touches épurées
 const ok = results.filter((r) => r[0]).length;
