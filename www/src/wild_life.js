@@ -17,7 +17,7 @@ const FL = MATH_CAPS.FLAGS, B = BIOME;
 // k : espèce / camp, v : beastVar (0 loup, 1 sanglier, 2 ours, 3 cerf), n : nb de groupes, d : distance au départ, sz : taille
 export const WILD = [
   { k: 'stag', v: 3, n: 4, bio: [B.MEADOW, B.HEATH], d: [12, 150], sz: [2, 4] },
-  { k: 'boar', v: 1, n: 3, bio: [B.DEEPWOOD, B.MEADOW, B.MARSH], d: [18, 150], sz: [3, 4] },
+  { k: 'boar', v: 1, n: 4, bio: [B.DEEPWOOD, B.MEADOW, B.MARSH], d: [18, 150], sz: [3, 4] },
   { k: 'wolf', v: 0, n: 4, bio: [B.PINEWOOD, B.DEEPWOOD], d: [30, 170], sz: [3, 5] },
   { k: 'bear', v: 2, n: 2, bio: [B.HIGHLAND, B.PINEWOOD, B.DEEPWOOD], d: [40, 180], sz: [1, 1] },
   { k: 'bandit', n: 2, bio: [B.MEADOW, B.HEATH, B.PINEWOOD, B.DEEPWOOD], d: [28, 170], sz: [3, 5], road: [3, 18] },

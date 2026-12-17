@@ -24,7 +24,7 @@ import { stepWorldGfx } from './gfx_world.js'; import { createTerrain, fillRelie
 import { stepHeftGfx } from './gfx_heft.js'; import { capsFrame } from './gfx_caps.js'; import './arm_clear.js';
 import { carryLook, stepCarryGfx } from './gfx_carry.js'; import { redressMesh } from './dress_fx.js';
 redressMesh.carry = carryLook; // un habitant rhabillé (dress_fx) rend mains et dos à gfx_carry : fourreaux, arc, bouclier, sacs
-const SHADOWS = 64, XRAY_MAX = 16, BUBBLE2 = 15 * 15;
+const SHADOWS = 64, XRAY_MAX = 16, BUBBLE2 = 15 * 15, SHY = { stag: 1, roe: 1, chamois: 1 }; // gibier qui fuit : caché par les arbres, jamais en silhouette « ennemi »
 const ZOOMS = [0.6, 0.85, 1.1, 1.4, 1.8];
 const _m = new THREE.Matrix4(), _p = new THREE.Vector3(), _q = new THREE.Quaternion(), _s = new THREE.Vector3(), _c = new THREE.Color();
 function inst(geo, mat, n, cast, recv) {
@@ -124,7 +124,7 @@ function prepEntity(mesh) { // une seule fois par entité : ombres portées + li
   if (!u.glbTried) { u.glbTried = true; if (u.beast) upgradeBeast(mesh, u.kind || 'wolf'); else if (u.look) { carryLook(u); upgradeHuman(mesh); } } // .glb riggés, procédural en repli ; armes, sacs et objets portés : gfx_carry.js
   mesh.traverse((o) => { if (o.isMesh) { o.castShadow = true; parts.push(o); } });
   u.parts = parts;
-  u.xrayBit = u.faction === 0 ? 2 : u.hostile ? 4 : 16;
+  u.xrayBit = u.faction === 0 ? 2 : u.beast && SHY[u.kind] ? 0 : u.hostile ? 4 : 16; // 0 : pas de silhouette X-Ray
   sleepWhenHidden(mesh); // hors champ : matrices et os au repos (gfx_passes.js)
   return parts;
 }

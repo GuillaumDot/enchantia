@@ -29,7 +29,10 @@ export const grass = (seed, x, y) => mean(GRASS, seed, x, y);
 export const forage = (seed, x, y) => mean(FORAGE, seed, x, y);
 export const wildness = (seed, x, y) => mean(WILDNESS, seed, x, y);
 // Têtes qu'une pâture nourrit (3 à 7) : la harde ne grossit pas au-delà, la meute non plus sans gibier.
-export const herdRoom = (seed, sp, x, y) => 3 + Math.round((sp === 'boar' ? forage(seed, x, y) : grass(seed, x, y)) * 4);
+// herdRoom.pasture : ce qui nourrit l'espèce sp en (x, y) : le sous-bois (glands, ronces, pousses) pour le sanglier et le chevreuil, l'herbe pour les autres.
+const pasture = (seed, sp, x, y) => (sp === 'boar' || sp === 'roe' ? forage(seed, x, y) : grass(seed, x, y));
+export const herdRoom = (seed, sp, x, y) => 3 + Math.round(pasture(seed, sp, x, y) * 4);
+herdRoom.pasture = pasture;
 
 // Bourg le plus proche (distance au bord) qui satisfait ok(T) : { T, d } ou null.
 export function townNear(x, y, ok, max = 1e9) {
@@ -80,7 +83,7 @@ export function openDens(s, sp, cx, cy, R = HABITAT.span, taken = [], apart = HA
   return out;
 }
 
-const WILD_PREY = { stag: 1, boar: 1, chamois: 1 }, BIG = { cow: 1, pig: 1, sheep: 1, goat: 1, horse: 1 };
+const WILD_PREY = { stag: 1, boar: 1, chamois: 1, roe: 1 }, BIG = { cow: 1, pig: 1, sheep: 1, goat: 1, horse: 1 };
 // Gibier (hardes et compagnies sauvages) à moins de R cases : { n têtes, list: [groupes, du plus proche au plus lointain] }.
 export function gameNear(I, x, y, R, skip = -1) {
   const list = []; let n = 0;

@@ -23,7 +23,8 @@ français, courtes.
 | Monde complet N jours | `node scripts/soak.mjs 7 100` (CI : job `soak`) |
 | Poids de la sauvegarde | `node tools/savesize.mjs 7 10` |
 | Faune : qui tient les places d'êtres (espèce, nouvelles places), fiches du registre des causes | `node tools/fauna.mjs 7 30 --every 10 [--only 'fox\|lynx' --lines]` |
-| Modèles des bêtes de fauna.js (renard, lynx, chamois, goule), squelette posé par beast_quad | `node scripts/make_fauna_glb.mjs [fox …]` |
+| Modèles des bêtes de fauna.js (renard, lynx, chamois, chevreuil, goule), squelette posé par beast_quad | `node scripts/make_fauna_glb.mjs [fox …]` |
+| Balade en forêt : part du temps où une bête sauvage est en vue, petite faune des bois à l'écran (Node, sans navigateur) | `node tools/balade.mjs [graine] --days 3 --walks 6 --hours 1` |
 | Carte, plan ASCII d'un bourg, lieux | `node tools/map.mjs png carte.png --at 0,0` · `town brumeval` · `find port` (tous : `--seed N`) |
 | Relire les dialogues d'un bourg (réserve, cohérence) et ce que les passants se disent | `node tools/talk.mjs brumeval [--hours 9] [--q who,why,r_life] [--only guard] [--pairs 20]` |
 | Clôtures et murets tracés (en travers d'une route, dans l'eau, traversables) | `node tools/fences.mjs [--seed N] [--town brumeval]` |
