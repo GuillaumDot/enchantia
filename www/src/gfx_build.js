@@ -9,6 +9,7 @@ import { getAssetSync } from './asset_manifest.js';
 import { patchSegWave } from './beast_still.js';
 import { SETTLEMENTS } from './settlement.js';
 import { spawnDecal } from './vfx3d.js';
+import { groundSmooth } from './loco.js'; // hauteur d'une case, exacte même hors de la fenêtre du relief
 
 const FL = MATH_CAPS.FLAGS, FAR = 22, N = {};
 export const BUILT = Object.freeze({ wall_wood: 'wall_wood', wall_stone: 'wall_stone', forge_master: 'forge_master', mill: 'mill', bed: 'int_bed', table: 'int_table_wood',
@@ -17,8 +18,8 @@ const LIT = { forge_master: [0, 1.0, 0, 0.7] }; // foyer de la grande forge : fl
 const TAU = Math.PI * 2;
 
 function state(ctx) { return ctx.build || (ctx.build = { objs: new Map(), seen: new Set(), t: 9, ore: 9, cx: 1e9, cy: 1e9, port: null, boat: null, time: 0, lf: 0, leaf: new Set() }); }
-const groundY = (ctx, x, y) => { const h = ctx.hmap[((y & 63) << 6) | (x & 63)]; return Number.isFinite(h) ? h : 0.1; };
-const waterY = (ctx, x, y, d) => { const w = ctx.wmap ? ctx.wmap[((Math.round(y) & 63) << 6) | (Math.round(x) & 63)] : NaN; return w === w ? w : d; }; // niveau de l'eau de la case (relief.js), d si elle est à sec
+const groundY = (ctx, x, y) => { const h = groundSmooth.cell(ctx.hmap, x, y); return Number.isFinite(h) ? h : 0.1; };
+const waterY = (ctx, x, y, d) => { const w = ctx.wmap ? groundSmooth.cell(ctx.wmap, Math.round(x), Math.round(y)) : NaN; return w === w ? w : d; }; // niveau de l'eau de la case (relief.js), d si elle est à sec
 
 function want(ctx, B, id, key, x, y, z, rot = 0, sc = 1) { // crée / garde l'objet `id` ; retourne l'objet (null si le modèle manque)
   B.seen.add(id);

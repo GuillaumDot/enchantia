@@ -26,6 +26,7 @@ import { talkNews } from './npc_news.js';
 import { hear } from './npc_meet.js';
 import { cartChoices, cartChoose } from './cart_jobs.js';
 import { newsChoices, newsChoose } from './interact_news.js'; import { faceGreet } from './witness_talk.js';
+import { rsvChoices, rsvChoose } from './reserve_talk.js'; // ce qu'il tait, élude ou travestit ; délier sa langue (reserve.js)
 import { memoChoices, memoChoose } from './interact_memo.js'; import { askGreet, memoPrice } from './asks_do.js'; // souvenirs, questions, savoir, héros, recrue (interact_memo.js)
 
 const FL = MATH_CAPS.FLAGS, N = {}, P = {};
@@ -75,7 +76,7 @@ export function npcChoices(s, i, mode = 'root') {
   if (mode === 'quest') return [{ k: 'accept', label: 'J\'accepte.' }, { k: 'back', label: 'Pas maintenant.' }];
   if (mode === 'rent') return TOOLS.map((t) => (leaseOf(s, s.playerIdx, t) === i ? { k: 'unrent:' + t, label: `Rendre : ${itemName(t)}` } // location d'outils (owner.js)
     : { k: 'rent:' + t, label: `Louer : ${itemName(t)} (${RENT.fee} c par jour)`, off: leaseOf(s, s.playerIdx, t) >= 0 })).concat({ k: 'back', label: 'Rien de plus.' });
-  out.push(...mo.top, { k: 'news', label: 'Quelles nouvelles ?' }, ...nw.list, { k: 'who', label: 'Qui es-tu ?' }, { k: 'why', label: 'Qu\'est-ce qui t\'occupe ?' }, ...cj.list);
+  out.push(...mo.top, ...rsvChoices(s, i, mode), { k: 'news', label: 'Quelles nouvelles ?' }, ...nw.list, { k: 'who', label: 'Qui es-tu ?' }, { k: 'why', label: 'Qu\'est-ce qui t\'occupe ?' }, ...cj.list); // après un refus : insister, payer, menacer, « Tu mens »
   if (npcChoose.doing && npcChoose.doing(s, i)) out.push({ k: 'doing', label: 'Que fais-tu en ce moment ?' }); // son geste du moment (mind.js)
   if (r === 'child') return out.concat({ k: 'bye', label: 'Au revoir.' });
   out.push({ k: 'past', label: 'Parle-moi du pays.' });
@@ -125,6 +126,7 @@ function nearestPlace(s, n) {
 // Exécute le choix k. Le texte est la réplique du PNJ (ou de la narration).
 export function npcChoose(s, i, k) {
   const n = getNpc(s, i, N), r = roleOf(s, i), p = getNpc(s, s.playerIdx, P), e = ext(s, i);
+  const rv = rsvChoose(s, i, k); if (rv) return rv; // il tait, élude ou ment selon ce qu'il t'accorde (reserve_talk.js)
   const so = socialChoose(s, i, k) || cartChoose(s, i, k); if (so) return so;
   const rl = realmChoose(s, i, k); if (rl) return rl;
   const wr = writeChoose(s, i, k); if (wr) return wr;
@@ -194,6 +196,6 @@ export function npcChoose(s, i, k) {
   return { text: '' };
 }
 npcChoose.roleOf = roleOf; npcChoose.greet = (s, i) => { const e = s.ext[i] || (s.ext[i] = {}); const t = faceGreet(s, i) || askGreet(s, i) || socialChoose.greet(s, i) || talkGreet(s, i); if (e.op === undefined) e.op = 0; return t; }; // le témoin ou le lecteur de l'avis qui le reconnaît (witness_talk.js), puis renommée, foyer, justice ; sinon ce qu'il voit ou fait. On se parle : on se connaît désormais
-npcChoose.questLog = questLog;
+npcChoose.questLog = questLog; rsvChoose.run = npcChoose; rsvChoose.more = (s, i) => knackSay(s, i) + masterLine(s, i) + (npcChoose.whoMore ? npcChoose.whoMore(s, i) : ''); // la question reposée quand sa langue se délie
 npcChoose.questState = questState; // 0 rien, 1 à prendre, 2 en cours, 3 à rendre (marqueurs, dialogue)
 npcChoose.market = { shop, STOCK, sellPrice }; // les mêmes étals et les mêmes prix pour les habitants entre eux (mind_trade.js)

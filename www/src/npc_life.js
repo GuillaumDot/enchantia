@@ -16,6 +16,7 @@ import { barkOf, chatOf } from './npc_news.js'; // ce qui se dit vient de l'éta
 import { hear, takeSaid, MEET } from './npc_meet.js'; // qui vient parler au héros, et ce que le héros entend
 import { GAZE, gazeStep, torsoOf, aversion } from './body_lang.js';
 import { lookOf, sceneLook, circleLook, chatLook, faceOf, pitchStep } from './body_focus.js'; // regard tenu sur l'ouvrage, l'autre, la chose
+import { USE_CLIP } from './room_walk.js';
 
 const FL = MATH_CAPS.FLAGS, N = {}, CM = MATH_CAPS.CELL_M;
 const WORK = { smith: 'forge_hammer', farmer: 'work_homemaker', guard: 'guard', merchant: 'talk', beggar: 'sit_ground', priest: 'talk', hunter: 'crouch' };
@@ -25,6 +26,7 @@ const wrap = (a) => Math.atan2(Math.sin(a), Math.cos(a));
 // Clip voulu à l'arrêt pour une activité de routine (null : idle de rôle par défaut).
 export function activityClip(a, i, night) {
   if (!a) return null;
+  if (a.use && a.arrived) return USE_CLIP[a.use] || 'idle_breath'; // chez lui, au meuble dont il se sert (room_walk.js)
   switch (a.act) {
     case 'sleep': return a.arrived ? 'sleep_curled' : 'idle';
     case 'wake': case 'shelter': return 'idle_breath';
@@ -33,6 +35,7 @@ export function activityClip(a, i, night) {
     case 'social': return !a.arrived ? 'idle' : i % 3 === 0 ? (night ? 'hold_lantern' : 'talk') : 'sit_ground';
     case 'watch': return night ? 'hold_lantern' : 'guard';
     case 'patrol': return 'guard';
+    case 'drill': return a.arrived ? 'drill' : 'idle'; // l'exercice (drill.js ; gesture.richClip précise le geste)
     default: return 'idle';
   }
 }
@@ -102,11 +105,11 @@ function bark(ctx, L, s, i, n, u, mesh, a, hostile) {
 }
 
 function chatter(ctx, L, s, px, pz) { // deux PNJ assis/debout au même feu échangent deux répliques
-  if (L.pend) { if ((L.pend.t -= L.dt) <= 0) { const m = L.pend; L.pend = null; if (m.mesh.visible) { showBark(L.b, m.mesh, m.text); m.mesh.userData.talkT = 2.4; chatLook(L, m.mesh, m.to, m.text, m.h); } } return; } // la réponse : les rôles s'inversent
+  if (L.pend) { if ((L.pend.t -= L.dt) <= 0) { const m = L.pend; L.pend = null; if (m.mesh.visible && !(m.mesh.userData.talkT > 0)) { showBark(L.b, m.mesh, m.text); m.mesh.userData.talkT = 2.4; chatLook(L, m.mesh, m.to, m.text, m.h); } } return; } // la réponse : les rôles s'inversent
   if ((L.chat -= L.dt) > 0) return;
   L.chat = 7 + (s.tick % 5);
   const c = [];
-  for (const it of L.near) if (it.a && (it.a.act === 'social' || it.a.act === 'eat') && it.a.arrived && it.d2 < 400) c.push(it);
+  for (const it of L.near) if (it.a && (it.a.act === 'social' || it.a.act === 'eat') && it.a.arrived && it.d2 < 400 && !(it.mesh.userData.talkT > 0)) c.push(it); // qui parle déjà (croisement, npc_cross) n'est pas coupé
   for (let k = 0; k < c.length; k++) for (let j = k + 1; j < c.length; j++) {
     const A = c[k].mesh.position, B = c[j].mesh.position;
     if ((A.x - B.x) ** 2 + (A.z - B.z) ** 2 > 50) continue;
@@ -131,7 +134,7 @@ export function updateNpcLife(ctx, s, p, dt) {
     if (d2 > FAR2 && !mesh.visible) { const far = !!(s.rt && s.rt[i] && s.rt[i].in && !(s.dv.getUint32(i * 64 + 32, true) & FL.COMBAT)); u.hide = far; u.inT = far ? 1 : 0; if (!far) u.out = true; u.near = false; continue; } // loin et hors champ : rien à animer
     const n = getNpc(s, i, N);
     const ins = !!(s.rt && s.rt[i] && s.rt[i].in && !(n.bitFlags & FL.COMBAT)); // rentré chez lui : il franchit le seuil (0,7 s) puis disparaît (render3d)
-    u.inT = ins ? (u.inT || 0) + dt : 0; u.hide = (ins && (!u.out || u.inT > 0.7) && !(ctx.roomShow && ctx.roomShow(n.gridX, n.gridY, u))) || !heroSees(s, i); // sauf dans la maison ouverte (gfx_interior) ; caché et pas repéré : le héros ne le voit pas (stealth.js)
+    u.inT = ins ? (u.inT || 0) + dt : 0; u.hide = (ins && (!u.out || u.inT > 0.7) && !(ctx.roomShow && ctx.roomShow(n.gridX, n.gridY, u, i))) || !heroSees(s, i); // sauf dans la maison ouverte (gfx_interior) ; caché et pas repéré : le héros ne le voit pas (stealth.js)
     if (!ins) u.out = true;
     if (!u.hide && !u.beast && u.faction && n.bitFlags & FL.ALIVE) { u.d2 = d2; L.hum.push(u); } // budget d'humains dessinés
     if (!mesh.visible || u.hide || !u.faction) continue;
@@ -157,7 +160,7 @@ export function updateNpcLife(ctx, s, p, dt) {
     if (alive && s.th && s.th[i] && s.th[i].st) u.faceT = Math.atan2(dx, dz); // menace annoncée (threat.js) : elle fixe le joueur
     if (u.tkT > 0) { u.tkT -= dt; u.faceT = Math.atan2(dx, dz); } // en dialogue avec le héros (body_fx.stepTalkBody) : il lui fait face, même au travail
     const near = d2 < BARK_M * BARK_M && alive && !fight && !u.beast;
-    if (near && !u.near && L.gap <= 0 && !(u.barkAt > ctx.time - 25)) { u.barkAt = ctx.time; bark(ctx, L, s, i, n, u, mesh, a, !!(n.bitFlags & FL.HOSTILE)); }
+    if (near && !u.near && L.gap <= 0 && !(u.talkT > 0) && !(u.barkAt > ctx.time - 25)) { u.barkAt = ctx.time; bark(ctx, L, s, i, n, u, mesh, a, !!(n.bitFlags & FL.HOSTILE)); }
     u.near = near;
   }
   const K = HUMANS[ctx.tier | 0] ?? 14; // iPhone : au-delà des K plus proches (place du bourg à la veillée), les humains ne sont pas dessinés

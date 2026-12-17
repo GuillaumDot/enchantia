@@ -7,6 +7,7 @@ import { dispatchIntent, getNpc, setNpc, hash2D } from './state.js';
 import { checkClearance } from './grid.js';
 import { SETTLEMENTS, townCell } from './settlement.js';
 import { SITES } from './settle_sites.js';
+import { faunaOf, faunaName } from './fauna.js';
 
 const FL = MATH_CAPS.FLAGS, WILD = ['wolf', 'boar', 'bear', 'stag'];
 export const HERD_KINDS = Object.freeze(LIVESTOCK.slice(0, 5).map((l) => l.key)); // chicken, goat, sheep, pig, cow (horse existe déjà, bee non produite)
@@ -16,7 +17,7 @@ const FR = { wolf: 'Loup', boar: 'Sanglier', bear: 'Ours', stag: 'Cerf', chicken
 const ext = (s, i) => s.ext[i] || (s.ext[i] = { perks: [], traits: [], inv: {}, gear: { weapon: 'fists', armor: null }, spells: {}, points: 0 });
 
 export const beastKind = (n, e) => (e && e.kind) || WILD[n.beastVar & 3]; // clé du modèle beast_<kind>
-export const beastName = (n, e) => FR[beastKind(n, e)] || 'Bête';
+export const beastName = (n, e) => FR[beastKind(n, e)] || faunaName(beastKind(n, e)) || 'Bête';
 export const isBoss = (s, i) => !!(s.ext[i] && s.ext[i].boss);
 
 function spawn(s, x, y, taken, npc) {
@@ -57,7 +58,7 @@ populateHerds.breed = (s) => {
   if (s.season === 1) return 0;
   const G = {}, N = {}; let born = 0;
   for (let i = 0; i < s.npcCount; i++) {
-    const e = s.ext[i]; if (!e || e.grp === undefined || e.boss || e.tamed) continue;
+    const e = s.ext[i]; if (!e || e.grp === undefined || e.boss || e.tamed || faunaOf(e)) continue; // renards, lynx, chamois, goules : fauna_fate.js
     const n = getNpc(s, i, N); if (!(n.bitFlags & FL.BEAST) || !(n.bitFlags & FL.ALIVE)) continue;
     if (e.cub != null && !e.kind && s.day - e.cub >= 8) { setNpc(s, i, { stage: 1, hp: 80, maxHp: 80 }); delete e.cub; n.stage = 1; } // le petit a grandi
     const g = G[e.grp] || (G[e.grp] = { n: 0, ad: 0, i, v: n.beastVar }); g.n++; if (n.stage | 0 || e.kind) g.ad++;

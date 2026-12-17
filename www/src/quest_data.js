@@ -41,12 +41,14 @@ export const CHAINS = Object.freeze({
     S('visit', ['ecorcheurs'], 1, 50, null, 'Les Écorcheurs ont un repaire palissadé. Approche-toi sans te faire prendre et reviens me dire ce que tu as vu.', 'Une seule porte, des guetteurs… Bien observé.'),
     S('hunt', 'bandit', 4, 120, { helm_cap: 1 }, 'Il est temps de frapper. Abats 4 de ces chiens et la garde te devra beaucoup.', 'Ils ne s\'en relèveront pas. Ce casque est à toi, soldat.')] }
 });
-const TARGET = { wolf: ['loup', 'loups'], boar: ['sanglier', 'sangliers'], bear: ['ours', 'ours'], stag: ['cerf', 'cerfs'], bandit: ['brigand', 'brigands'] };
+const TARGET = { wolf: ['loup', 'loups'], boar: ['sanglier', 'sangliers'], bear: ['ours', 'ours'], stag: ['cerf', 'cerfs'], bandit: ['brigand', 'brigands'],
+  fox: ['renard', 'renards'], lynx: ['lynx', 'lynx'], chamois: ['chamois', 'chamois'], ghoul: ['goule', 'goules'] }; // fauna.js
 const HINT = { pelt: 'Sur les loups, à dépecer au couteau.', hide: 'Sur les cerfs et les sangliers, à dépecer au couteau.', meat: 'Sur le gibier abattu.', antler: 'Sur les cerfs des prairies.', branch: 'Au pied des arbres, à la main.', twig: 'Au pied des arbres, à la main.',
   ore_: 'Dans les roches des hauteurs, à la pioche.', stone: 'Sur les rochers, à la pioche.', plank: 'Sur les arbres, à la hache.', herb: 'Dans les buissons et les prés.',
   mushroom: 'Au pied des arbres des sous-bois.', honey: 'Chez les fermiers, ou dans les fourrés.', berries: 'Dans les buissons.',
   wolf: 'Les meutes rôdent dans les pinèdes.', boar: 'Dans les bois profonds et les marais.', bear: 'Sur les hauteurs et dans les pinèdes.', stag: 'Dans les prairies.',
-  bandit: 'Camps au bord des routes, et le Repaire des Écorcheurs.' };
+  bandit: 'Camps au bord des routes, et le Repaire des Écorcheurs.', fox: 'À la lisière des fermes, la nuit.', lynx: 'Dans les pinèdes et sur les hauteurs, à l\'aube et au crépuscule.',
+  chamois: 'Sur les hautes terres et les névés.', ghoul: 'Près des ruines et des tombes, la nuit : une torche les tient à distance.' };
 const JOB_TEXT = { fetch: (q) => `J'ai besoin de ${q.n} × ${itemName(itemKey(q.key))}. Tu peux m'en trouver ?`, hunt: (q) => `Il y a trop de ${TARGET[q.key][1]} par ici. Abats-en ${q.n}.`,
   visit: (q) => `Va voir comment vont les choses du côté de ${q.place}, et reviens me le dire.`,
   spectre: (q) => `Le spectre ${de(q.foe)} tue la nuit, ${q.place}. ${q.vic > 1 ? q.vic + ' des nôtres n\'en sont pas revenus' : 'Un des nôtres n\'en est pas revenu'}. Le bourg paie qui l'en délivre.`, deliver: (q) => `Ce colis doit arriver à ${q.place}. On te paiera sur place.` };

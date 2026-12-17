@@ -7,7 +7,7 @@
 // tas du monde effacés en 5 jours, 96 tas au plus (les plus vieux partent d'abord ; ceux du héros en dernier, ses dépouilles jamais).
 import { MATH_CAPS } from './data_world.js';
 import { COOKING_MATRIX } from './data_gear.js';
-import { getNpc, setNpc, nextItemUid } from './state.js';
+import { getNpc, setNpc, nextItemUid } from './state.js'; import { aimAt } from './act_rank.js';
 
 export const GROUND = Object.freeze({ CAP: 96, LIFE: 5, FRESH: 2, BULK: Object.freeze({ wood: 1, stone: 1, ore: 1 }) });
 const FL = MATH_CAPS.FLAGS, N = {}, SLOTS = ['weapon', 'off', 'head', 'armor'];
@@ -89,22 +89,22 @@ export function lookOf(p) {
 
 // Tas le plus proche à portée de main (case du héros + 8 voisines) : intention 'pickup' ({ x, y, dist, units }), ou null.
 export function findPile(s, p) {
-  const G = groundOf(s); let best = null, bd = 9; if (!G.size) return null;
+  const G = groundOf(s); let best = null, bd = 9, ba = 9; if (!G.size) return null;
   for (let dy = -1; dy <= 1; dy++) for (let dx = -1; dx <= 1; dx++) {
     const q = G.get(key(p.gridX + dx, p.gridY + dy)); if (!q || empty(q)) continue;
-    const d = Math.max(Math.abs(dx), Math.abs(dy)); if (d < bd) { bd = d; best = q; }
+    const a = aimAt(p, q.x, q.y); if (a < ba) { ba = a; bd = Math.max(Math.abs(dx), Math.abs(dy)); best = q; } // le tas visé : sous les pieds, puis devant (act_rank.js)
   }
   return best ? { kind: 'pickup', x: best.x, y: best.y, dist: bd, units: lookOf(best).units } : null;
 }
 
 // Dépouille d'un humain à portée, pas encore fouillée et qui porte quelque chose : intention 'search' ({ idx, x, y, dist }), ou null.
 export function findCorpse(s, p) {
-  let best = null, bd = 9;
+  let best = null, ba = 9;
   for (let i = 0; i < s.npcCount; i++) {
     const f = s.dv.getUint32(i * 64 + 32, true); if (!(f & FL.DEAD) || f & (FL.ALIVE | FL.BEAST) || i === s.playerIdx) continue;
-    const n = getNpc(s, i, N), d = Math.max(Math.abs(n.gridX - p.gridX), Math.abs(n.gridY - p.gridY));
-    if (d > 1 || d >= bd || (n.ageLife & 7) < 2 || !carries(s, i, n)) continue;
-    bd = d; best = { kind: 'search', idx: i, label: 'Fouiller', x: n.gridX, y: n.gridY, dist: d };
+    const n = getNpc(s, i, N), d = Math.max(Math.abs(n.gridX - p.gridX), Math.abs(n.gridY - p.gridY)), a = d > 1 ? 9 : aimAt(p, n.gridX, n.gridY);
+    if (a >= ba || (n.ageLife & 7) < 2 || !carries(s, i, n)) continue;
+    ba = a; best = { kind: 'search', idx: i, label: 'Fouiller', x: n.gridX, y: n.gridY, dist: d };
   }
   return best;
 }

@@ -59,7 +59,7 @@ function scan(s, R, p) { // 1 fois par seconde
       if (!fighter) R[i] = { act: 'shelter', t: s.tick + REACT.shelterT };
       continue;
     }
-    if (!awake(n) || (r && r.in)) continue; // endormi ou déjà enfermé chez lui
+    if (!awake(n) || (r && r.in) || (R[i] && R[i].act === 'hail')) continue; // endormi, déjà enfermé chez lui, ou hélé par un brigand : il répond (hail_npc.js)
     let by = -1, bd = REACT.see + 1;
     for (const j of dang) { const q = getNpc(s, j, O), d0 = cheb(q, n), d = d0 - (stepReactions.shy ? stepReactions.shy(s, i, j) : 0); if (d < bd && (!sneaking(s, j) || noticed(s, i, j))) { bd = d; by = j; } } // celui qui se glisse sans bruit (assassin, guetteur) passe sous ses yeux s'il ne le voit pas (perceive.noticed) ; stepReactions.shy : ce qu'il craint, il le fuit de plus loin (scars.js)
     if (by < 0) continue;

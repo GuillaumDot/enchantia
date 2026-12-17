@@ -35,6 +35,8 @@ export function fillRelief(ctx, cache, cx, cy, half) {
     const i = ((y & 63) << 6) | (x & 63); reliefCell(cache, x, y, R);
     h[i] = R.walk; g[i] = R.ground; w[i] = R.water;
   }
+  const W = h.win || new Int32Array(4); W[0] = cx - half - MARGIN; W[1] = cy - half - MARGIN; W[2] = cx + half + MARGIN; W[3] = cy + half + MARGIN; // ce que la fenêtre tient vraiment (loco.groundSmooth.cell)
+  for (const [a, k] of [[h, 'walk'], [g, 'ground'], [w, 'water']]) { a.win = W; a.grid = cache; a.pick = k; }
 }
 
 // Hauteur lissée du sol nu en un point monde (m) : herbes, cailloux et décors décalés du centre de leur case s'y posent.

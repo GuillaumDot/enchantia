@@ -7,7 +7,7 @@ import { getNpc } from './state.js';
 import { objInfo, forceOf, forceWord } from './heft.js';
 import { objAt, objById, kgOf, crew, tryPush, pushObj, grab, grabbed } from './movables.js';
 import { keeperOf, canHaul } from './haul.js';
-import { TOTE_FR, toteOf, canLift, liftObj, putDown } from './tote.js';
+import { TOTE_FR, toteOf, canLift, liftObj, putDown } from './tote.js'; import { aimAt } from './act_rank.js';
 
 const N = {};
 const WHY = { blocked: 'Ça bute : pas la place.', being: 'Quelqu\'un est dans le passage.', room: 'Ça ne passe pas la porte.', gate: 'Pas sous la porte de la ville.',
@@ -44,7 +44,7 @@ export function findHeftAction(s, p, held = false) {
   if (held) return null;
   let o = null, bd = 9; const B = s.wt && s.wt.mv && s.wt.mv.bump, last = B && s.tick - B.tk < 30 ? B.id : null;
   for (let dy = -1; dy <= 1; dy++) for (let dx = -1; dx <= 1; dx++) {
-    const q = objAt(s, p.gridX + dx, p.gridY + dy), d = Math.abs(dx) + Math.abs(dy) - (q && q.id === last ? 0.5 : 0); if (q && d < bd) { o = q; bd = d; }
+    const q = objAt(s, p.gridX + dx, p.gridY + dy), d = aimAt(p, p.gridX + dx, p.gridY + dy) - (q && q.id === last ? 0.5 : 0); if (q && d < bd) { o = q; bd = d; } // celui qu'il regarde (act_rank.js), celui qu'il vient de heurter
   }
   if (!o) return null;
   const f = objInfo(o.k), kg = kgOf(s, o), who = crew(s, s.playerIdx, o), e = canHaul(s, who, o), k = keeperOf(s, o);

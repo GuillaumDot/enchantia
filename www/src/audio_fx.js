@@ -10,11 +10,13 @@ import { craftSound } from './audio_events.js';
 const N = {}, CRY = /^(wolf|boar|bear|stag|hound|horse|rat|crow|wyrm)$/, LAST = new Map(), LIVE = [];
 export const TRAP_VARIANT = Object.freeze({ snare: 1, bear_trap: 2, spike_pit: 3, deadfall: 3, tripwire_bell: 4, oil_slick: 1 });
 const SYN_CRY = { cow: 'syn_cow', sheep: 'syn_sheep', goat: 'syn_goat', chicken: 'syn_chicken', pig: 'syn_pig', eel: 'syn_eel' }; // pas de fichier : audio_synth.js
+const KIN = { fox: ['beast_wolf', 1.7], lynx: ['beast_bear', 1.55], chamois: ['syn_goat', 1.25], ghoul: ['beast_wyrm', 1.45] }; // faune : la voix d'une espèce voisine, plus haut (jappement, feulement, sifflet, râle)
 let P = null, AU = null;
 
 export function voiceKey(s, idx, kind) { // 'npc_f_pain', 'beast_wolf', 'syn_cow' (bétail : synthèse)… '@1.4' = voix plus aiguë (enfant, petit) ; null : espèce muette
   const n = getNpc(s, idx, N), e = s.ext[idx], age = n.ageLife & 7;
-  if (n.bitFlags & 256) { const k = beastKind(n, e), f = CRY.test(k) ? 'beast_' + k : SYN_CRY[k] || null; return f && e && e.cub != null && s.day - e.cub < 8 ? (f === 'syn_chicken' ? 'syn_chick' : f + '@1.4') : f; }
+  if (n.bitFlags & 256) { const k = beastKind(n, e), K = KIN[k], cub = e && e.cub != null && s.day - e.cub < 8; if (K) return K[0] + '@' + (K[1] * (cub ? 1.4 : 1)).toFixed(2);
+    const f = CRY.test(k) ? 'beast_' + k : SYN_CRY[k] || null; return f && cub ? (f === 'syn_chicken' ? 'syn_chick' : f + '@1.4') : f; }
   if (age < 1) return 'syn_baby'; // nourrisson : il pleure
   return age < 2 ? `npc_f_${kind}@1.4` : `npc_${deriveNpcLook.sexOf(n, e) ? 'f' : 'm'}_${kind}`; // enfant : voix de femme montée d'une quinte
 }

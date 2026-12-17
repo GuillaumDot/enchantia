@@ -9,9 +9,10 @@ import { SETTLEMENTS } from './settlement.js';
 import { SITES } from './settle_sites.js';
 import { CROWN, alive, chronicle, crownPay, spawnSubject, manor, freeAt } from './crown.js';
 import { outfitNpc } from './outfit.js';
+import { wageOf } from './barracks.js';
 
 const FL = MATH_CAPS.FLAGS, N = {}, K = {};
-// pay / cap : solde du soldat et du capitaine (cuivres par jour) ; mutiny / desert : jours sans solde avant la colère et les départs.
+// pay / cap : solde du soldat et du capitaine (cuivres par jour ; la solde suit le grade : barracks.js BARRACKS.pay) ; mutiny / desert : jours sans solde avant la colère et les départs.
 export const ARMY = Object.freeze({ pay: 3, cap: 6, mutiny: 4, desert: 6, post: 3, reach: 70 });
 const place = (id) => (id >= 100 ? SITES[id - 100] : SETTLEMENTS[id]) || null;
 const of = (id) => { const n = (place(id) || {}).name || 'la campagne'; return n.startsWith('Les ') ? 'des ' + n.slice(4) : n.startsWith('Le ') ? 'du ' + n.slice(3) : 'de ' + n; };
@@ -52,7 +53,7 @@ export function heldTowns(R, ro) {
   R.u.forEach((u, k) => { const G = place(u.t); if (!ro[k].length || !G) return; for (const T of SETTLEMENTS) if (T.r > 0 && Math.hypot(T.x - G.x, T.y - G.y) <= (T.id === u.t ? 1 : ARMY.reach)) h[T.id] = (h[T.id] | 0) + ro[k].length; });
   return h;
 }
-export const armyCost = (R, ro) => ro.reduce((a, l, k) => a + l.length * ARMY.pay + (l.length && alive0(R, k, l) ? ARMY.cap - ARMY.pay : 0), 0);
+export const armyCost = (R, ro, s = null) => ro.reduce((a, l, k) => a + (s ? l.reduce((b, i) => b + wageOf(s, i), 0) : l.length * ARMY.pay + (l.length && alive0(R, k, l) ? ARMY.cap - ARMY.pay : 0)), 0); // s : solde selon le grade
 const alive0 = (R, k, l) => l.includes(R.u[k].c);
 
 // Solde du matin, unité par unité (la Garde royale d'abord) : une unité est payée entière ou pas du tout ; l'arriéré se paie dès que
@@ -61,10 +62,10 @@ export function payArmy(s, R, ro) {
   let paid = 0, owed = 0;
   R.u.forEach((u, k) => {
     const l = ro[k]; if (!l.length) { u.o = 0; u.n = 0; return; }
-    const due = l.length * ARMY.pay + (l.includes(u.c) ? ARMY.cap - ARMY.pay : 0);
+    const due = l.reduce((a, i) => a + wageOf(s, i), 0); // recrue, soldat, sergent, capitaine (barracks.js)
     if (R.c >= due) {
       crownPay(s, R, due); paid += due;
-      for (const i of l) setNpc(s, i, { copper: getNpc(s, i, N).copper + (i === u.c ? ARMY.cap : ARMY.pay) });
+      for (const i of l) setNpc(s, i, { copper: getNpc(s, i, N).copper + wageOf(s, i) });
       if (u.o && R.c >= u.o + due * CROWN.reserve) { const each = Math.floor(u.o / l.length); for (const i of l) setNpc(s, i, { copper: getNpc(s, i, N).copper + each }); crownPay(s, R, u.o); paid += u.o; u.o = 0; u.n = 0; chronicle(s, R, 'arrears', u.t); }
       else if (!u.o) u.n = 0;
     } else { u.o += due; u.n++; for (const i of l) { const n = getNpc(s, i, N); setNpc(s, i, { moral: Math.max(0, n.moral - 12) }); } }
@@ -78,7 +79,7 @@ export function desert(s, R, i) {
   const e = s.ext[i], u = R.u[e.unit], T = place(u ? u.t : e.town) || SETTLEMENTS[0], a = (hash2D(i, s.day, 41) % 628) / 100, d = (T.r || 6) + 16;
   const den = freeAt(s, Math.round(T.x + Math.cos(a) * d), Math.round(T.y + Math.sin(a) * d)), n = getNpc(s, i, N);
   if (u && u.c === i) u.c = -1;
-  delete e.unit; delete e.rank; delete e.house; delete e.m0;
+  delete e.unit; delete e.rank; delete e.house; delete e.m0; delete e.sgt; delete e.enl; delete e.drl;
   Object.assign(e, { was: 'soldier', den, work: den, home: den, hearth: den, wf: den });
   setNpc(s, i, { faction: 2, bitFlags: (n.bitFlags & ~FL.CIVIL) | FL.HOSTILE });
   if (s.rt) s.rt[i] = null;
@@ -91,7 +92,7 @@ export function recruit(s, R, uid, i) {
   const e = s.ext[i], u = R.u[uid], T = place(u.t), n = getNpc(s, i, N), cap = alive(s, u.c) ? s.ext[u.c] : null;
   const bar = T && T.lots ? T.lots.find((q) => q.loc === 'barracks') : null, post = cap && cap.work ? [cap.work[0] + 1, cap.work[1]] : e.work;
   delete e.job; delete e.poor; delete e.w0; delete e.j0;
-  Object.assign(e, { cls: 0, unit: uid, work: post, wf: cap ? cap.wf : e.wf });
+  Object.assign(e, { cls: 0, unit: uid, work: post, wf: cap ? cap.wf : e.wf, enl: s.day }); // recrue jusqu'à ce qu'il ait fait ses classes (barracks.js)
   if (bar) { e.house = [Math.round(bar.x), Math.round(bar.y)]; e.home = bar.door; }
   setNpc(s, i, { primaryDisc: 0, level: Math.max(n.level, 4), moral: Math.min(255, n.moral + 40) });
   outfitNpc(s, i); // lance, écu, gambison et casque de la garde (outfit.js)
@@ -119,7 +120,7 @@ export function stepArmyDay(s, R, ro, flush, recruits = {}) {
   let deserted = 0, recruited = 0;
   R.u.forEach((u, k) => {
     const l = ro[k];
-    if (l.length && !l.includes(u.c)) { let c = l[0]; for (const i of l) if (getNpc(s, i, N).level > getNpc(s, c, K).level) c = i; u.c = c; s.ext[c].rank = 1; }
+    if (l.length && !l.includes(u.c)) { let c = l[0]; for (const i of l) if (getNpc(s, i, N).level > getNpc(s, c, K).level || (s.ext[i].sgt && !s.ext[c].sgt && getNpc(s, i, N).level >= getNpc(s, c, K).level)) c = i; u.c = c; s.ext[c].rank = 1; delete s.ext[c].sgt; s.events.push({ t: 'promote', idx: c, grade: 3, unit: k, town: u.t, tick: s.tick }); } // un sergent prend la tête à niveau égal
     if (u.m && s.day >= u.m[2]) { for (const i of l) { const e = s.ext[i]; if (e.m0) { e.work = e.m0; delete e.m0; if (s.rt) s.rt[i] = null; } } u.m = 0; }
     if (u.n >= ARMY.desert && l.length > 1) { let w = -1; for (const i of l) if (i !== u.c && (w < 0 || getNpc(s, i, N).level < getNpc(s, w, K).level)) w = i; if (w >= 0) { desert(s, R, w); deserted++; } }
     if (flush && l.length < u.b && recruits[k] && recruits[k].length) { recruit(s, R, k, recruits[k].shift()); recruited++; }

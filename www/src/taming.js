@@ -18,7 +18,10 @@ export const TAME = Object.freeze({
   boar: { fr: 'Sanglier', food: ['mushroom', 'berries', 'turnip'], need: [3, 4, 6], lvl: [5, 20, 45], calm: 400, trick: 'dig', order: 'Fouille !' },
   bear: { fr: 'Ours', food: ['honey', 'fish', 'meat'], need: [4, 6, 8], lvl: [25, 40, 60], calm: 300, trick: 'roar', order: 'Gronde !' },
   stag: { fr: 'Cerf', food: ['berries', 'wheat', 'herb', 'hay'], need: [3, 4, 6], lvl: [10, 25, 45], calm: 500, trick: 'watch', order: 'Guette !', crouch: true },
-  wyrm: { fr: 'Wyrm', food: ['heart', 'meat'], need: [9, 9, 9], lvl: [75, 75, 75], calm: 200, trick: 'roar', order: 'Rugis !' }
+  wyrm: { fr: 'Wyrm', food: ['heart', 'meat'], need: [9, 9, 9], lvl: [75, 75, 75], calm: 200, trick: 'roar', order: 'Rugis !' },
+  fox: { fr: 'Renard', food: ['meat', 'berries'], need: [2, 3, 5], lvl: [3, 12, 35], calm: 500, trick: 'track', order: 'Cherche !' }, // fauna.js : la goule ne se dompte pas
+  lynx: { fr: 'Lynx', food: ['meat', 'fish'], need: [3, 5, 7], lvl: [15, 30, 55], calm: 300, trick: 'watch', order: 'Guette !' },
+  chamois: { fr: 'Chamois', food: ['herb', 'hay', 'berries'], need: [3, 4, 6], lvl: [8, 20, 40], calm: 500, trick: 'watch', order: 'Guette !', crouch: true }
 });
 export const STAGE_FR = Object.freeze(['Sauvage', 'Apprivoisée', 'Dressée', 'Apex']);
 export const BOND = Object.freeze({ feed: 8, snack: 2, pet: 3, kill: 6, hunt: 3, drill: 35, apex: 100, grow: 1.4 });

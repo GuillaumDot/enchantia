@@ -8,6 +8,7 @@
 import { getNpc } from './state.js';
 import { GLOBAL_UNIFORMS } from './gfx_materials.js';
 import { CINE, FIGHT_SHOTS, TALK_SHOTS, shotPose, poseCam, pickAngle, standH, fightCue, transOf, seenOf } from './cine_shots.js';
+import { groundSmooth } from './loco.js'; // hauteur d'une case, exacte même hors de la fenêtre du relief
 
 const N = {}, P = {}, C = {}, T = {}, KEYS = ['tx', 'ty', 'tz', 'yaw', 'el', 'ld', 'fov'];
 const READ = /^(read|board|pick)$/, IMPACT = ['impact', ...FIGHT_SHOTS], ease = (k, dt) => 1 - Math.exp(-k * dt), wrap = (a) => Math.atan2(Math.sin(a), Math.cos(a));
@@ -19,7 +20,7 @@ export const cineMode = (s) => (s && s.settings && s.settings.cine !== undefined
 
 function hAt(ctx, wx, wz) { // même échantillonnage que gfx_cam_follow (fenêtre 64x64 cases de 2 m)
   const h = ctx.hmap; if (!h) return 0;
-  const v = h[((Math.round(wz / 2) & 63) << 6) | (Math.round(wx / 2) & 63)];
+  const v = groundSmooth.cell(h, Math.round(wx / 2), Math.round(wz / 2));
   return v === v ? v : 0;
 }
 

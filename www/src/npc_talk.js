@@ -14,14 +14,15 @@ import { storyOf, chronicle, deP, aP } from './npc_story.js';
 import { goalOf } from './npc_goals.js';
 import { ask } from './talk_links.js';
 import { traitsOf } from './hero_traits.js';
+import { jobSay, agree, sleepGreet } from './talk_sense.js';
 
 const FL = MATH_CAPS.FLAGS, N = {}, M = {}, P = {};
 const g = (f, m, w) => (f ? w : m); // accord : homme, femme
 const BEFORE_FR = { serf: 'J\'ai fui la glèbe d\'un seigneur', shepherd: 'J\'ai gardé les moutons sur la lande', fisher: 'J\'ai grandi sur la barque d\'un pêcheur',
-  lumber: 'J\'ai manié la cognée en forêt', miner: 'J\'ai creusé au fond de la mine', smith: 'J\'ai été apprenti à la forge', novice: 'J\'ai porté la robe de novice',
+  lumber: 'J\'ai manié la cognée en forêt', miner: 'J\'ai creusé au fond de la mine', smith: 'J\'ai été apprenti{e} à la forge', novice: 'J\'ai porté la robe de novice',
   peddler: 'J\'ai colporté du fil et des aiguilles de foire en foire', deserter: 'J\'ai porté la lance d\'un seigneur', poacher: 'J\'ai braconné le gibier du seigneur',
-  sailor: 'J\'ai navigué, jusqu\'à ce que la mer me recrache ici', jester: 'J\'ai fait rire les foires', orphan: 'J\'ai grandi seul, dans les ruelles',
-  herbalist: 'Ma mère cueillait les simples', bastard: 'Je porte le sang d\'un seigneur qui ne m\'a jamais reconnu', pilgrim: 'J\'ai marché de sanctuaire en sanctuaire' };
+  sailor: 'J\'ai navigué, jusqu\'à ce que la mer me recrache ici', jester: 'J\'ai fait rire les foires', orphan: 'J\'ai grandi seul{e}, dans les ruelles',
+  herbalist: 'Ma mère cueillait les simples', bastard: 'Je porte le sang d\'un seigneur qui ne m\'a jamais reconnu{e}', pilgrim: 'J\'ai marché de sanctuaire en sanctuaire' };
 const CAME_FR = { master: ' pour apprendre la forge', ore: ' : il y avait du fer et de l\'ouvrage', land: ' : il y avait une terre à reprendre', wed: ' pour me marier',
   trade: ' : les affaires y sont meilleures', enlist: ' quand le bailli recrutait', game: ' : le gibier est plus gras par ici', sent: ' : le temple m\'y a envoyé',
   ruins: ' pour les ruines du coin', ruined: ' quand je n\'avais plus rien', road: ', et je ne suis jamais reparti', outlaw: ' : là-bas, on m\'aurait pendu' };
@@ -59,37 +60,41 @@ export function kinNow(s, i) {
 }
 
 // « Qui es-tu ? » : nom, d'où l'on vient, ce qu'on faisait avant, depuis quand on fait son métier et chez qui on l'a appris, le foyer, un souvenir.
-export function talkWho(s, i) {
-  const st = storyOf(s, i); if (!st) return '';
-  const p = personOf(s, i), f = p.sex, e = s.ext[i] || {}, out = [`On m'appelle ${p.full}.`];
-  if (st.role === 'child') { out.push(kinNow(s, i) || 'Je vis ici.'); return out.join(' '); }
-  out.push(st.came ? `Je suis ${g(f, 'venu', 'venue')} ${deP(st.born)} il y a ${yrs(st.came)}${CAME_FR[st.why] || ''}.` : st.home >= 0 ? `Je suis ${g(f, 'né', 'née')} ici, ${aP(st.home)}.` : 'Je n\'ai pas de bourg à moi.');
-  if (st.before && BEFORE_FR[st.before] && st.before !== (st.role === 'smith' ? 'smith' : '')) out.push(BEFORE_FR[st.before] + '.');
-  const tr = TRADE_FR[st.role] || (st.fam === 'outlaw' ? TRADE_FR.bandit : TRADE_FR[st.fam]) || TRADE_FR.wanderer;
-  out.push(`Voilà ${yrs(st.years)} que ${tr}${st.mentor ? `, depuis qu${/^[AEIOUÉ]/.test(st.mentor.name) ? '\'' : 'e '}${st.mentor.name}, ${deP(st.mentor.of)}, m'a ${g(f, 'pris', 'prise')} sous son aile${st.mentor.dead ? ' (que la terre lui soit légère)' : ''}` : ''}.`);
-  const w = ask('writingsBy', s, i), wt = w && w[0] && (w[0].title || (typeof w[0] === 'string' && w[0])); if (wt) out.push(`J'ai écrit « ${wt} ».`); // fil livres et écrits
-  const k = kinNow(s, i); if (k) out.push(k);
-  else if (st.marks.length) out.push(markLine(st.marks[hash2D(i, s.day, s.seed | 0) % st.marks.length], f)); // seul au monde : c'est le passé qui parle
-  return out.join(' ');
-}
+export function talkWho(s, i) { return talkWho.parts(s, i).map((p) => p[1]).join(' '); }
+// Les morceaux de la réponse, chacun avec son sujet ([[sujet, texte]]) : la réserve de l'habitant (reserve_talk.js) en tait, en élude ou en travestit.
+talkWho.parts = (s, i) => {
+  const st = storyOf(s, i); if (!st) return [];
+  const p = personOf(s, i), f = p.sex, out = [['name', `On m'appelle ${p.full}.`]];
+  if (st.role === 'child') { out.push(['kin', kinNow(s, i) || 'Je vis ici.']); return out; }
+  out.push(['home', st.came ? `Je suis ${g(f, 'venu', 'venue')} ${deP(st.born)} il y a ${yrs(st.came)}${CAME_FR[st.why] || ''}.` : st.home >= 0 ? `Je suis ${g(f, 'né', 'née')} ici, ${aP(st.home)}.` : 'Je n\'ai pas de bourg à moi.']);
+  if (st.before && BEFORE_FR[st.before] && st.before !== (st.role === 'smith' ? 'smith' : '')) out.push(['before', agree(BEFORE_FR[st.before], f) + '.']);
+  const tr = jobSay(s, i) || TRADE_FR[st.role] || (st.fam === 'outlaw' ? TRADE_FR.bandit : TRADE_FR[st.fam]) || TRADE_FR.wanderer;
+  out.push(['trade', `Voilà ${yrs(st.years)} que ${tr}${st.mentor ? `, depuis qu${/^[AEIOUÉ]/.test(st.mentor.name) ? '\'' : 'e '}${st.mentor.name}, ${deP(st.mentor.of)}, m'a ${g(f, 'pris', 'prise')} sous son aile${st.mentor.dead ? ' (que la terre lui soit légère)' : ''}` : ''}.`]);
+  const w = ask('writingsBy', s, i), wt = w && w[0] && (w[0].title || (typeof w[0] === 'string' && w[0])); if (wt) out.push(['trade', `J'ai écrit « ${wt} ».`]); // fil livres et écrits
+  const k = kinNow(s, i); if (k) out.push(['kin', k]);
+  else if (st.marks.length) out.push(['past', markLine(st.marks[hash2D(i, s.day, s.seed | 0) % st.marks.length], f)]); // seul au monde : c'est le passé qui parle
+  return out;
+};
 
 // « Qu'est-ce qui t'amène ? » : le but du moment, et ce qu'on espère de la vie quand rien ne presse.
-export function talkWhy(s, i) {
-  const go = goalOf(s, i), st = storyOf(s, i); if (!go || !st) return '';
+export function talkWhy(s, i) { return talkWhy.parts(s, i).map((p) => p[1]).join(' '); }
+talkWhy.parts = (s, i) => {
+  const go = goalOf(s, i), st = storyOf(s, i); if (!go || !st) return [];
   const calm = /^(post|guard|live|sell|pray|site|winter|harvest|loot|best|study)$/.test(go.k);
-  return go.line + (calm ? ` Un jour, j'aimerais ${st.amb.text}.` : '');
-}
+  return calm ? [['goal', go.line], ['kin', `Un jour, j'aimerais ${st.amb.text}.`]] : [['goal', go.line]];
+};
 
 // « Parle-moi du pays » : ce que l'île a vécu, dit par quelqu'un qui l'a vécu (les jeunes répètent ce qu'on leur a raconté).
-export function talkPast(s, i) {
-  const st = storyOf(s, i); if (!st) return '';
+export function talkPast(s, i) { return talkPast.parts(s, i).map((p) => p[1]).join(' ') || 'Je ne sais pas grand-chose du pays. Demande aux anciens.'; }
+talkPast.parts = (s, i) => { // ce que tout le monde sait n'a pas de sujet ; ce qu'il y a vécu, lui, c'est son passé
+  const st = storyOf(s, i); if (!st) return [];
   const C = chronicle(s), seen = C.filter((ev) => st.age - ev.ago >= 6), told = C.filter((ev) => st.age - ev.ago < 6);
   const f = personOf(s, i).sex, h = hash2D(i, 31, s.seed | 0) >>> 0, out = [];
-  if (seen.length) { const ev = seen[h % seen.length]; out.push(`J'ai vu ${ev.fr}, il y a ${yrs(ev.ago)}.`); const m = st.marks.find((x) => x.k === ev.k); if (m) out.push(markLine(m, f, 1)); }
-  if (told.length) { const ev = told[(h >>> 4) % told.length]; out.push(`${seen.length ? 'Et avant moi, ' : 'Les anciens parlent de '}${ev.fr}${seen.length ? ', à ce qu\'on dit.' : '.'}`); }
-  const ru = ask('ruinLine', s, st.home); if (ru) out.push(ru);
-  return out.join(' ') || 'Je ne sais pas grand-chose du pays. Demande aux anciens.';
-}
+  if (seen.length) { const ev = seen[h % seen.length]; out.push(['', `J'ai vu ${ev.fr}, il y a ${yrs(ev.ago)}.`]); const m = st.marks.find((x) => x.k === ev.k); if (m) out.push(['past', markLine(m, f, 1)]); }
+  if (told.length) { const ev = told[(h >>> 4) % told.length]; out.push(['', `${seen.length ? 'Et avant moi, ' : 'Les anciens parlent de '}${ev.fr}${seen.length ? ', à ce qu\'on dit.' : '.'}`]); }
+  const ru = ask('ruinLine', s, st.home); if (ru) out.push(['', ru]);
+  return out;
+};
 
 // Ce qui saute aux yeux sur le héros : sang, membre perdu, attelle, fièvre, épuisement, ivresse, charge, arme qui a un nom, mise à prix.
 export function talkNotice(s, i) {
@@ -148,16 +153,19 @@ export function sizeUp(s, i, j) {
   if (j === s.playerIdx && r !== 'child') { let k = 0; for (let q = 0; q < s.npcCount && k < 2; q++) if (q !== j && s.ext[q] && (s.ext[q].follow || s.ext[q].tamed) && getNpc(s, q, N).bitFlags & FL.ALIVE) k++; if (k >= 2) return 'C\'est ta bande, derrière toi ? On ne veut pas d\'histoires ici.'; }
   return (/^(guard|child|beggar|merchant)$/.test(r) && ASK[r]) || MOOD[tm] || ASK[r] || 'Qu\'est-ce qu\'il y a ? On se connaît ?';
 }
-// La réponse de l'inconnu j à celui qui l'aborde : d'où il vient, ce qui l'amène (ce qu'il fait vraiment). Les hors-la-loi se taisent.
-export function strangerReply(s, j) {
+// La réponse de l'inconnu j à celui qui l'aborde (by, -1 : un inconnu) : d'où il vient, ce qui l'amène. Sa réserve en décide
+// (strangerReply.veil, reserve_talk.js : le brigand se tait, l'assassin ment) ; sans elle, les hors-la-loi se taisent.
+export function strangerReply(s, j, by = -1) {
   const st = storyOf(s, j), go = goalOf(s, j); if (!st) return '';
+  const parts = [['home', st.home >= 0 ? `Je viens ${deP(st.home)}.` : 'Je suis de passage.'], ['goal', go && go.line ? go.line.split(/(?<=[.!?])\s/)[0] : '']];
+  if (strangerReply.veil) return strangerReply.veil(s, j, parts, by);
   if (st.fam === 'outlaw') return 'Ça ne te regarde pas.';
-  return (st.home >= 0 ? `Je viens ${deP(st.home)}.` : 'Je suis de passage.') + (go && go.line ? ' ' + go.line.split(/(?<=[.!?])\s/)[0] : '');
+  return parts.map((p) => p[1]).filter(Boolean).join(' ');
 }
 
 // L'accueil quand on aborde quelqu'un : ce qu'il voit d'abord, sinon ce qu'il est en train de faire.
 export function talkGreet(s, i) {
-  const n = getNpc(s, i, N); if (n.bitFlags & FL.ASLEEP) return 'Mmh… quoi ? Il fait nuit…';
+  const n = getNpc(s, i, N); if (n.bitFlags & FL.ASLEEP) return sleepGreet(s, npcRole(n, s.ext[i]));
   const seen = talkNotice(s, i); if (seen) return seen;
   if (!knows(s, i, s.playerIdx)) return sizeUp(s, i, s.playerIdx); // la première fois : qui es-tu, toi ?
   const rt = s.rt && s.rt[i], act = rt ? rt.act : '', go = goalOf(s, i), first = go ? go.line.split(/(?<=[.!?])\s/)[0] : '';

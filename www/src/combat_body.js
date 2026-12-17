@@ -9,7 +9,7 @@ import { WEAPON_MATRIX, BEAST_TRAITS } from './data_gear.js';
 import { armOf as armInfo } from './arms.js'; import { cuts } from './arm_parts.js';
 import { getNpc, setNpc } from './state.js';
 import { foes } from './relations.js';
-import { dropAt } from './ground.js';
+import { dropAt } from './ground.js'; import { faunaTraits } from './fauna.js'; // crocs du renard, du lynx, de la goule
 
 const C = MATH_CAPS, FL = C.FLAGS, N = {}, D = {}, O = {}, B0 = {};
 export const BODY = Object.freeze({ cut: 0.24, bone: 0.15, blunt: 0.1, daze: 0.16, dazeAp: 3, fallAp: 3, bleed: 0.05, boneDays: 6, splintDays: 3,
@@ -23,9 +23,9 @@ const slotOf = (cb, idx) => { for (let i = 0; i < cb.n; i++) if (cb.slots[i] ===
 // Prothèse du membre i (0 aucune, 1 pilon, 2 crochet, 3 articulée) : ext.pros, sinon le code unique des anciennes sauvegardes.
 export const prosOf = (e, f, i) => (!((f >> i) & 1) ? 0 : e && e.pros != null ? (e.pros >> (i * 2)) & 3 : fits((f >> 6) & 3, i));
 
-function natural(n) { // crocs, défenses, griffes : la table BEAST_TRAITS (jamais lue avant : un ours frappait comme un poing nu)
-  const v = n.beastVar % 5, st = Math.min(2, n.stage | 0), k = v * 3 + st;
-  return NAT[k] || (NAT[k] = Object.freeze({ base: 'bite', mat: 'flesh', dmg: Object.values(BEAST_TRAITS)[v].dmg[st], acc: 5, ap: 4, range: 1, pen: 0, sever: 0, grams: 0, ammo: null, nat: true }));
+function natural(n, e) { // crocs, défenses, griffes : la table BEAST_TRAITS (jamais lue avant : un ours frappait comme un poing nu)
+  const v = n.beastVar % 5, st = Math.min(2, n.stage | 0), T = faunaTraits(e), k = (T ? e.kind : v) + ':' + st;
+  return NAT[k] || (NAT[k] = Object.freeze({ base: 'bite', mat: 'flesh', dmg: (T || Object.values(BEAST_TRAITS)[v]).dmg[st], acc: 5, ap: 4, range: 1, pen: 0, sever: 0, grams: 0, ammo: null, nat: true }));
 }
 
 // Ce que le corps permet : { acc: malus de précision, step: PA en plus par pas (0-2), two: arme à deux mains, shield, hook }.
@@ -46,7 +46,7 @@ export function bodyOf(s, idx, n = getNpc(s, idx, N), out = {}) {
 
 // Arme réellement utilisée : crocs de la bête, arme tenue, sinon crochet ou poings quand le corps ne permet plus de la tenir.
 export function armOf(s, idx, n = getNpc(s, idx, N)) { const U = armOf.use; if (U && U.i === idx) return U.w; // coup de pied, genou, coude, pommeau, bouclier (combo.withLimb)
-  if (n.bitFlags & FL.BEAST) return natural(n);
+  if (n.bitFlags & FL.BEAST) return natural(n, s.ext[idx]);
   const e = s.ext[idx], w = WEAPON_MATRIX[e && e.gear && e.gear.weapon] || WEAPON_MATRIX.fists;
   if (!(n.injuryFlags & 3) && !(e && e.bone & 3)) return w;
   const b = bodyOf(s, idx, n, B0);

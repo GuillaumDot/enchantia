@@ -7,8 +7,8 @@
 import { MATH_CAPS } from './data_world.js';
 import { getNpc, setNpc, hash2D } from './state.js';
 import { traitsOf } from './hero_traits.js';
-import { ROOMS, roomSpots, roomNook } from './interiors.js';
-import { occupied } from './npc_path.js';
+import { ROOMS } from './interiors.js';
+import { roomEnter, roomStay, roomLeave } from './room_walk.js';
 import { townPay, townTake } from './economy.js';
 import { tradeOf } from './livelihood.js';
 
@@ -48,14 +48,13 @@ export function habitAct(s, i, n, act) { return OVER.test(act) && drinksAt(s, i)
 export function tavernStep(s, i, n, r, act) {
   const o = habitOf(s, i), tv = o && o.tv;
   if (r.in === 2) {
-    if (act === 'drink' && tv) { drink(s, i, r, o); return true; }
-    const q = r.tvo || (tv && tv.out); if (q && !occupied(s, q[0], q[1], i)) { setNpc(s, i, { gridX: q[0], gridY: q[1] }); r.in = 0; r.tvo = null; r.cups = 0; }
+    if (act === 'drink' && tv) { roomStay(s, i, n, r, act); drink(s, i, r, o); return true; } // il va du banc au comptoir (room_walk.js)
+    const q = r.tvo || (tv && tv.out); if (q && roomLeave.out(s, i, n, r, q)) { r.tvo = null; r.cups = 0; } // il regagne la porte, puis le seuil
     return r.in === 2;
   }
   if (act !== 'drink' || !tv) return false;
-  if (Math.max(Math.abs(n.gridX - tv.out[0]), Math.abs(n.gridY - tv.out[1])) > 1) return false; // en chemin
-  let c = roomNook(tv); for (const q of roomSpots(tv, 'seat')) if (!occupied(s, q[0], q[1], i)) { c = q; break; }
-  setNpc(s, i, { gridX: c[0], gridY: c[1] }); r.in = 2; r.tvo = tv.out; r.cups = 0; r.cupT = s.tick - HABIT.every * 10; s.events.push({ t: 'tavern', idx: i, k: 'in', tick: s.tick });
+  if (!roomEnter.visit(s, i, n, r, tv, act)) return false; // en chemin, ou la porte est prise ; sinon il entre et marche jusqu'à une place
+  r.in = 2; r.tvo = tv.out; r.cups = 0; r.cupT = s.tick - HABIT.every * 10; s.events.push({ t: 'tavern', idx: i, k: 'in', tick: s.tick });
   return true;
 }
 tavernStep.plan = (s, i, r) => { const o = habitOf(s, i); if (!o || !o.tv) return false; r.tx = o.tv.out[0]; r.ty = o.tv.out[1]; r.fx = o.tv.in[0]; r.fy = o.tv.in[1]; r.face = 1; return true; };

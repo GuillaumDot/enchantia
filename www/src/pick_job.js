@@ -64,7 +64,7 @@ export function pickFeed(s) {
 // (s.settings.pickGame === 0 : locks.pickLock tranche d'un jet, comme pour les PNJ). Les petites portes se lèvent d'un geste.
 pickStart.plan = (s, it, o) => {
   if (!it || (s.settings && s.settings.pickGame === 0)) return null;
-  if (it.kind === 'room' && it.sub === 'pick') return { what: it.what, id: it.rid };
+  if (it.kind === 'room' && it.sub === 'pick') return o === 'knock' ? null : { what: it.what, id: it.rid }; // toquer n'est pas crocheter (knock.js)
   if (it.kind !== 'ward' || it.sub !== 'gate') return null;
   return o === 'g_pick' ? { what: 'gate', id: it.g } : o === 'g_lift' && mechOf(s, 'winch', it.g) ? { what: 'winch', id: it.g } : null;
 };
