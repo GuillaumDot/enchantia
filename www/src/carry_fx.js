@@ -6,6 +6,7 @@ import * as THREE from '../vendor/three.module.min.js';
 import { hash2D } from './state.js';
 import { showBark } from './npc_barks.js';
 import { toggleWield, wieldOf, bladeOf } from './wield.js';
+import { groundSmooth } from './loco.js'; // hauteur d'une case, exacte même hors de la fenêtre du relief
 
 const CELL = 2, F = { seen: new WeakSet(), barkT: 0, rings: new Map(), btn: null, key: false, hint: 0 };
 const COL = { fire: 0xff7a2a, frost: 0x9ad8ff, storm: 0xc8b0ff, poison: 0x7ad84a, blood: 0xc02020, light: 0xffe8a0 };
@@ -67,7 +68,7 @@ function stepRings(ctx, s, dt) {
   for (const k in R) {
     const r = R[k]; if (r[1] <= s.tick) continue;
     let g = M.get(k); if (!g) { g = ringOf(ctx, r[0]); M.set(k, g); }
-    const y = ctx.hmap ? ctx.hmap[((r[3] & 63) << 6) | (r[2] & 63)] : 0.5;
+    const y = ctx.hmap ? groundSmooth.cell(ctx.hmap, r[2], r[3]) : 0.5;
     g.position.set(r[2] * CELL, y + 0.06, r[3] * CELL); g.rotation.y += dt * 0.4; g.userData.mat.opacity = 0.4 + 0.2 * Math.sin(ctx.time * 3);
   }
 }

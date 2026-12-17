@@ -1,0 +1,38 @@
+[
+ {
+  "at": [
+   70,
+   52
+  ],
+  "wait": 10
+ },
+ {
+  "at": [
+   40,
+   52
+  ],
+  "wait": 20
+ },
+ {
+  "at": [
+   27,
+   103
+  ],
+  "wait": 10
+ },
+ {
+  "at": [
+   -3,
+   103
+  ],
+  "hour": 13,
+  "wait": 20
+ },
+ {
+  "eval": "import('./src/state.js').then((S) => { S.setNpc(s, s.playerIdx, { gridX: -6, gridY: 104 }); app.ctx.cam.yawT = Math.atan2(-6 + 2.487, 104 - 104.487); app.hint = ''; return [...app.ctx.world.docks.values()].map((m) => [m.position.x / 2, m.position.z / 2, m.position.y]); })"
+ },
+ {
+  "wait": 10,
+  "shot": "/tmp/probe/sol_bornes.png"
+ }
+]

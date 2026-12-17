@@ -13,6 +13,7 @@ import { spawnProjectile } from './vfx_physics.js';
 import { prosOf, limp, LIMB_FR } from './combat_body.js';
 import { windOf } from './combat_chem.js';
 import { groundMatrix } from './gfx_terrain.js';
+import { groundSmooth } from './loco.js'; // hauteur d'une case, exacte même hors de la fenêtre du relief
 
 const N = {}, W = {}, MAXC = 72, _m = new THREE.Matrix4(), _c = new THREE.Color(), _p = new THREE.Vector3(), _q = new THREE.Quaternion(), _s = new THREE.Vector3(), UP = new THREE.Vector3(0, 1, 0);
 const COL = [0, 0x2a5a8a, 0xe2540f, 0x120d08, 0x5a8a2a, 0x4e0a07, 0xe4e4dc, 0xa8b44a];
@@ -67,7 +68,7 @@ function sync(app, idx) { // membres, prothèses, tête, boiterie
 export function feedBodyFx(app, ev) {
   const s = app.state, ctx = app.ctx, M = ctx.entityMeshes, ft = ctx.floatText, gore = s.settings.gore | 0; let k = 0;
   const say = (i, kind, text) => { const m = M.get(i + 1); if (m && m.visible) spawnFloatingText(ft, kind, text, m.position.x, m.position.y + 2.2, m.position.z); k++; return m; };
-  const hy = (x, y) => { const h = ctx.hmap ? ctx.hmap[((y & 63) << 6) | (x & 63)] : 0; return Number.isFinite(h) ? h : 0; };
+  const hy = (x, y) => { const h = ctx.hmap ? groundSmooth.cell(ctx.hmap, x, y) : 0; return Number.isFinite(h) ? h : 0; };
   for (const e of ev) {
     switch (e.t) {
       case 'fracture': say(e.idx, 'sever', 'Os brisé'); sync(app, e.idx); break;
@@ -114,7 +115,7 @@ function paint(app, B) { // cases touchées par la chimie (s.chem) : sol teinté
   const s = app.state, ctx = app.ctx, M = s.chem; let c = 0, f = 0;
   if (M && M.size) for (const r of M.values()) {
     if (c >= MAXC) break; const v = getCell(s.grid, r.x, r.y), el = (v >> 4) & 7; if (!el) continue;
-    const h = ctx.hmap ? ctx.hmap[((r.y & 63) << 6) | (r.x & 63)] : 0, y = (Number.isFinite(h) ? h : 0) + 0.07;
+    const h = ctx.hmap ? groundSmooth.cell(ctx.hmap, r.x, r.y) : 0, y = (Number.isFinite(h) ? h : 0) + 0.07;
     if (ctx.hmap) groundMatrix(ctx, _m, r.x * 2, r.y * 2, 0.07); else _m.makeTranslation(r.x * 2, y, r.y * 2);
     B.ground.setMatrixAt(c, _m); B.ground.setColorAt(c++, _c.setHex(COL[el]));
     if (el !== 2) continue;

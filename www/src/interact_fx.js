@@ -10,7 +10,7 @@ import { interact } from './gameplay.js';
 import { seedStarterLoot, useWorldObject } from './interact.js';
 import { openDialog, closeDialog, stepDialog } from './ui_dialog.js'; import { greetTalk } from './ui_greet.js';
 import { hapticTap, resolveSoundAsset } from './native_bridge.js';
-import { faceToward } from './loco.js'; import { playGesture } from './anim_live.js';
+import { faceToward, groundSmooth } from './loco.js'; import { playGesture } from './anim_live.js';
 import { fireMenu } from './interact_env.js';
 import { fadeTransition } from './gfx_camera.js'; import { useAct } from './obj_use.js'; import { showUse } from './use_fx.js';
 import { gainLoot } from './loot.js';
@@ -50,7 +50,7 @@ function setup(app) {
 
 function toast(app, msg) { const t = app.hud.toast; t.textContent = msg; t.classList.add('on'); clearTimeout(app.ia.tt); app.ia.tt = setTimeout(() => t.classList.remove('on'), 3200); }
 
-function groundY(ctx, x, y) { const h = ctx.hmap && ctx.hmap[((y & 63) << 6) | (x & 63)]; return Number.isFinite(h) ? h : 0.1; }
+function groundY(ctx, x, y) { const h = ctx.hmap && groundSmooth.cell(ctx.hmap, x, y); return Number.isFinite(h) ? h : 0.1; }
 
 function syncProps(app, p) {
   const ctx = app.ctx, s = app.state, I = app.ia, seen = new Set();

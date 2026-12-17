@@ -5,6 +5,7 @@ import * as THREE from '../vendor/three.module.min.js';
 import { GLOBAL_UNIFORMS } from './gfx_materials.js';
 import { spawnParticles, spawnDecal, DECAL_KINDS } from './vfx3d.js';
 import { spawnDebris } from './vfx_physics.js';
+import { groundSmooth } from './loco.js'; // hauteur d'une case, exacte même hors de la fenêtre du relief
 
 export const FELL = Object.freeze({ shake: 0.28, fall: 1.25, sink: 0.9 }); // durées (s) : frémit, tombe, s'enfonce
 const _m = new THREE.Matrix4(), _p = new THREE.Vector3(), _q = new THREE.Quaternion(), _s = new THREE.Vector3(), _f = new THREE.Quaternion(), _ax = new THREE.Vector3();
@@ -72,7 +73,7 @@ export function feedDecorFx(app, ev) {
   const ctx = app.ctx; let k = 0; if (!ctx || !ctx.scene) return 0;
   for (const e of ev) {
     if (e.t !== 'placed' || e.kind !== 'harvest') continue;
-    const wx = e.x * 2, wz = e.y * 2, pm = ctx.entityMeshes.get(app.state.playerIdx + 1), y = ctx.hmap ? ctx.hmap[((e.y & 63) << 6) | (e.x & 63)] || 0 : 0; 
+    const wx = e.x * 2, wz = e.y * 2, pm = ctx.entityMeshes.get(app.state.playerIdx + 1), y = ctx.hmap ? groundSmooth.cell(ctx.hmap, e.x, e.y) || 0 : 0; 
     if (e.sub === 'tree') k += fellTree(ctx, wx, wz, pm ? pm.position.x : wx - 1, pm ? pm.position.z : wz);
     else if (e.sub === 'bush') { k++; spawnDebris(ctx.phys, wx, y + 0.2, wz, 8, 2.2, 0x3f5a2a); spawnParticles(ctx.vfx, 'dust', wx, y + 0.5, wz, 5, 0.6, 0.8); spawnDecal(ctx.vfx, DECAL_KINDS.leaves, wx, wz, 1.2); }
     else { k++; spawnDebris(ctx.phys, wx, y + 0.3, wz, 14, 4.2, 0x77726a); spawnParticles(ctx.vfx, 'dust', wx, y + 0.6, wz, 10, 0.9, 1.4, { size: 0.9 }); spawnParticles(ctx.vfx, 'sparks', wx, y + 0.7, wz, 4, 0.5, 1.6); spawnDecal(ctx.vfx, DECAL_KINDS.crack, wx, wz, 1.4); }

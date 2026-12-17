@@ -8,9 +8,10 @@ import { MATH_CAPS } from './data_world.js';
 import { getAssetSync } from './asset_manifest.js';
 import { playAction } from './anim3d.js';
 import { ghostsOf, liveGhosts, G, ST } from './ghosts.js';
+import { groundSmooth } from './loco.js'; // hauteur d'une case, exacte même hors de la fenêtre du relief
 
 const FL = MATH_CAPS.FLAGS, N = {}, FAR = 34;
-const groundY = (ctx, x, y) => { const h = ctx.hmap ? ctx.hmap[((y & 63) << 6) | (x & 63)] : 0; return Number.isFinite(h) ? h : 0.1; };
+const groundY = (ctx, x, y) => { const h = ctx.hmap ? groundSmooth.cell(ctx.hmap, x, y) : 0; return Number.isFinite(h) ? h : 0.1; };
 
 function mats(ctx) {
   if (ctx.ghostMats) return ctx.ghostMats;
