@@ -5,11 +5,14 @@
 //   node tools/pw/body.mjs out.png --scene pente            marche en montée, pied sur un rocher, rondin enjambé (plat : sur le plat)
 //   node tools/pw/body.mjs out.png --scene arret|pivot|ramasser|donner|frapper|caresser [--dpr 2] [--cols 8] [--only after|before]
 //   --root /tmp/base : le code d'un autre arbre (worktree de main) ; --mesure : temps des crochets par image (ms), sans image ;
+//   --sol [--poses 'sit_ground,kneel'] : chaque posture (assis, à genoux, couché, mort, gestes au sol) sur le plat, face à la pente, dos à
+//   la pente, en travers, et sur le rocher ; enfoncement le plus profond du corps dans le sol (sommets du modèle déformé), en cm, et l'os
+//   le plus proche ; pied le plus en l'air ; --clips : corps physique coupé.
 //   --trace : toutes les 0,1 s, vitesse, cycle, phase, pieds (devant la hanche, en vol) et hauteur du bassin du corps physique.
 import { launch, serve, shot } from './lib.mjs';
 
 const argv = process.argv.slice(2), opt = (k, d) => { const i = argv.indexOf(k); if (i < 0) return d; const v = argv[i + 1]; argv.splice(i, 2); return v; }, has = (k) => { const i = argv.indexOf(k); if (i < 0) return false; argv.splice(i, 1); return true; };
-const SCENE = opt('--scene', 'pente'), DPR = +opt('--dpr', 1), COLS = +opt('--cols', 8), ONLY = opt('--only', ''), ROOT = opt('--root'), MES = has('--mesure'), TR = has('--trace'), out = argv[0] || 'body.png';
+const SCENE = opt('--scene', 'pente'), DPR = +opt('--dpr', 1); let COLS = +opt('--cols', 8); const ONLY = opt('--only', ''), ROOT = opt('--root'), MES = has('--mesure'), TR = has('--trace'), SOL = has('--sol'), POSES = opt('--poses', 'idle,crouch,sit_ground,sit_rest,sit_eat,kneel,pray,pain_kneel,harvest,dig,wash,gut_fish,sleep_curled,lie_hurt,prone,death_fall_1,death_fall_2,die_kneel'), out = argv[0] || 'body.png';
 // Scènes : vmax (m/s), étapes [t, ordre] ; ordres : to [x, z] (marcher jusque-là), face [x, z], play [clip, x, y, z] ; images de t0 à t1 tous les dt.
 const S = {
   pente: { vmax: 1.4, cam: 'side', tr: 2, steps: [[0.3, 'to', 9, 0]], t0: 1.2, t1: 6.2, n: 16 },
@@ -21,15 +24,16 @@ const S = {
   frapper: { vmax: 1.4, cam: 'side3', steps: [[0.5, 'play', 'knock', 0.5, 1.5, 0]], t0: 0.5, t1: 1.8, n: 8 },
   caresser: { vmax: 1.4, cam: 'side3', steps: [[0.5, 'play', 'pet', 0.6, 0.75, 0.05]], t0: 0.5, t1: 2.9, n: 8 }
 }[SCENE];
+if (SOL) { const P = POSES.split(','); Object.assign(S, { sol: P, n: P.length * 5, clips: has('--clips') }); COLS = 5; }
 if (!S) { console.log('scène inconnue : ' + SCENE); process.exit(1); }
-const passes = ONLY === 'after' ? [true] : ONLY === 'before' ? [false] : [false, true], CW = 150, CH = 250, rows = passes.length * Math.ceil(S.n / COLS);
+const passes = SOL || ONLY === 'after' ? [true] : ONLY === 'before' ? [false] : [false, true], CW = SOL ? 210 : 150, CH = SOL ? 200 : 250, rows = passes.length * Math.ceil(S.n / COLS);
 const g = await launch({ w: COLS * CW, h: rows * CH, dpr: DPR, touch: false });
 await serve(g.page, ROOT, (p) => (p === '/__body.html' ? { body: '<!doctype html><meta charset="utf-8"><body style="margin:0;background:#1c1612"><canvas id="c"></canvas></body>' } : null));
 await g.page.goto('http://g/__body.html');
-const r = await g.page.evaluate(async ([S, passes, COLS, CW, CH, MES, TR]) => {
+const r = await g.page.evaluate(async ([S, passes, COLS, CW, CH, MES, TR, SOL]) => {
   const THREE = await import('./vendor/three.module.min.js'), HA = await import('./src/human_anim.js'), NL = await import('./src/npc_look.js'), LO = await import('./src/loco.js'), BU = await import('./src/bumps.js');
   await import('./src/anim_inert.js'); const AT = await import('./src/anim_touch.js'), AB = await import('./src/anim_blend.js'); await import('./src/foot_plant.js');
-  const PB = await import('./src/phys_body.js').catch(() => null); await import('./src/phys_rig.js').catch(() => null);
+  const PB = await import('./src/phys_body.js').catch(() => null); await import('./src/phys_rig.js').catch(() => null); await import('./src/ground_guard.js').catch(() => null);
   const hm = new Float32Array(4096); hm.bumps = BU.bumpReg();
   for (let z = 0; z < 64; z++) for (let x = 0; x < 64; x++) { const cx = x > 31 ? x - 64 : x; hm[(z << 6) | x] = cx < 1 ? 0 : cx < 4 ? (cx - 1) * 0.42 : 1.26; } // montée de 21 % entre x = 2 et 8 m
   BU.bumpAdd(hm.bumps, 'g', 0.6, 0.12, 0, 0.32, 0.3, 0.22, 'dome'); BU.bumpAdd(hm.bumps, 'g', 9.2, 0, Math.PI / 2, 0.9, 0.16, 0.3, 'log');
@@ -41,7 +45,30 @@ const r = await g.page.evaluate(async ([S, passes, COLS, CW, CH, MES, TR]) => {
   gg.computeVertexNormals(); const gm = new THREE.Mesh(gg, new THREE.MeshStandardMaterial({ color: 0x5f6b3c, roughness: 1, flatShading: true })); gm.position.x = 6; scene.add(gm);
   const grid = new THREE.GridHelper(30, 60, 0x2a2a20, 0x3a3a2a); grid.position.set(6, 0.003, 0); scene.add(grid);
   const labels = [], errs = [], ms = [], dbg = [];
-  for (let pi = 0; pi < passes.length; pi++) {
+  if (SOL && S.clips && PB) PB.PHYS.on = false; // --sol --clips : corps du jeu avec les clips seuls
+  if (SOL) { // chaque posture sur le plat, en pente (trois sens) et sur le rocher : le sommet du corps le plus enfoncé
+    const v = new THREE.Vector3(), gr = (x, z) => LO.groundSmooth(hm, x, z) + BU.bumpTop(hm.bumps, x, z), res = [];
+    const bw = new THREE.Vector3(), near = (m, p) => { let bn = '', bd = 9; m.traverse((o) => { if (!o.isBone) return; const d = o.getWorldPosition(bw).distanceTo(p); if (d < bd) { bd = d; bn = o.name; } }); return bn + '+' + Math.round(bd * 100); };
+    const sink = (m) => { let w = -1, at = '', pw = new THREE.Vector3(); const leg = {}; m.updateMatrixWorld(true); m.traverseVisible((c) => { const pos = c.isMesh && c.geometry.attributes.position; if (!pos) return; const st = Math.max(1, (pos.count / 900) | 0), lg = /Leg[LR]$/.test(c.name) ? c.name : null; for (let i = 0; i < pos.count; i += st) { if (c.isSkinnedMesh) c.getVertexPosition(i, v); else v.fromBufferAttribute(pos, i); v.applyMatrix4(c.matrixWorld); const d = gr(v.x, v.z) - v.y; if (d > w) { w = d; at = c.name || c.parent.name; pw.copy(v); } if (lg && !(leg[lg] <= -d)) leg[lg] = -d; } });
+      return [w, at + '@' + near(m, pw), Math.max(0, ...Object.values(leg))]; }; // le plus enfoncé (où, os le plus proche) ; le pied le plus en l'air
+    const SP = [['plat', -6, 0, Math.PI / 2], ['montée', 5, 0, Math.PI / 2], ['descente', 5, 0, -Math.PI / 2], ['travers', 5, 0, 0], ['rocher', 0.45, 0.12, Math.PI / 2]];
+    let k = 0;
+    for (const pose of S.sol) for (const [nm, x, z, yaw] of SP) {
+      const look = NL.deriveNpcLook({ entityId: 11, bitFlags: 512, faction: 1, level: 3, ageLife: 3 }, { cls: 5, town: 0, sex: 0 }); look.back = 'none'; look.tool = null; look.cloak = 0;
+      const mesh = new THREE.Group(), body = new THREE.Group(); body.name = 'Body'; mesh.add(body); mesh.userData = { look, entityId: 11, age: 3, lodNear: true, anim: 'idle', parts: [], vmax: 1.4 };
+      mesh.position.set(x, 0, z); mesh.rotation.y = yaw; scene.add(mesh); if (!(await HA.upgradeHuman(mesh))) { errs.push('pas de modèle'); break; }
+      const u = mesh.userData, dt = 1 / 30; LO.stepLocomotion(mesh, x, z, dt, hm); LO.faceToward(mesh, x + Math.sin(yaw), z + Math.cos(yaw));
+      for (let t = 0; t < 3.2; t += dt) { if (t > 0.3 && u.anim !== pose) { u.rig.play(mesh, pose); u.anim = pose; } LO.stepLocomotion(mesh, x, z, dt, hm); mesh.updateMatrixWorld(true); u.rig.update(dt, mesh); }
+      const [w, at, fl] = sink(mesh), p = mesh.position; res.push([pose, nm, Math.round(w * 100), at, fl > 0.02 ? 'pied en l\'air ' + Math.round(fl * 100) + ' cm' : '']);
+      const row = Math.floor(k / COLS), cx = (k % COLS) * CW, cy = row * CH, cam = new THREE.PerspectiveCamera(30, CW / (CH - 22), 0.1, 60);
+      cam.position.set(p.x, p.y + 1.1, p.z + 3.8); cam.lookAt(p.x, p.y + 0.45, p.z); scene.updateMatrixWorld(true);
+      rd.setViewport(cx, Hh - cy - CH + 22, CW, CH - 22); rd.setScissor(cx, Hh - cy - CH + 22, CW, CH - 22); rd.render(scene, cam);
+      labels.push({ x: cx, y: cy + CH - 20, t: pose + ' · ' + nm + ' : ' + (w > 0.015 ? Math.round(w * 100) + ' cm' : 'ok') }); k++; scene.remove(mesh);
+    }
+    dbg.push(...res.map((r) => r.join(' ')), 'enfoncés de plus de 2 cm : ' + res.filter((r) => r[2] > 2).length + '/' + res.length + ', pire ' + Math.max(...res.map((r) => r[2])) + ' cm ; pied en l\'air : ' + res.filter((r) => r[4]).length);
+    passes.length = 0;
+  }
+  for (let pi = 0; pi < passes.length; pi++) { // (vide après --sol)
     if (PB) PB.PHYS.on = passes[pi];
     const look = NL.deriveNpcLook({ entityId: 11, bitFlags: 512, faction: 1, level: 3, ageLife: 3 }, { cls: 5, town: 0, sex: 0 });
     look.back = 'none'; look.tool = null; look.cloak = 0;
@@ -75,7 +102,7 @@ const r = await g.page.evaluate(async ([S, passes, COLS, CW, CH, MES, TR]) => {
   for (const l of labels) { const d = document.createElement('div'); d.textContent = l.t; d.style.cssText = `position:absolute;left:${l.x}px;top:${l.y}px;width:${CW}px;text-align:center;font:11px sans-serif;color:#e8dcc0`; document.body.appendChild(d); }
   ms.sort((a, b) => a - b);
   return { dbg, W, Hh, errs, ms: ms.length ? [ms[ms.length >> 1], ms[Math.floor(ms.length * 0.95)]].map((v) => +v.toFixed(3)) : null, n: labels.length };
-}, [S, passes, COLS, CW, CH, MES, TR]);
+}, [S, passes, COLS, CW, CH, MES, TR, SOL]);
 console.log(r.dbg.join('\n'));
 if (MES) console.log('crochets + mixer par image (médiane, 95 %) :', r.ms, 'ms');
 else { await g.page.setViewportSize({ width: r.W, height: r.Hh }); console.log(await shot(g.page, out), r.n, 'images', r.errs.length ? r.errs : ''); }

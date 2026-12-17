@@ -771,13 +771,15 @@ Object.assign(EXPORTS, {
   arm_clear: 'CLEAR' });
 // <<< capsules des habits
 // >>> corps physique : listes ajoutées à part, pour ne pas heurter les lignes partagées (tools/addmod.mjs)
-CORE.push('phys_gait', 'phys_body'); ALL.push('phys_gait', 'phys_body', 'phys_ik', 'phys_act', 'phys_rig');
+CORE.push('phys_gait', 'phys_body'); ALL.push('phys_gait', 'phys_body', 'phys_ik', 'phys_act', 'phys_rig', 'ground_guard', 'ground_pts');
 Object.assign(EXPORTS, {
   phys_gait: 'PGAIT gaitNew neutralOf gaitSeat gaitStep hipHeight ankleOf heelFor riseOf',
   phys_body: 'PHYS PB bodyParams spring SLOT torsoStep armStep elbowOf reachPose INTENTS',
   phys_ik: 'boneSet mark markHips undo seal blend toRest turnWorld turnAxis setWorld placeHips twoBone',
   phys_act: 'physPlay wrapPlay intentDrop intentStep',
-  phys_rig: 'PRIG' });
+  phys_rig: 'PRIG',
+  ground_guard: 'GGUARD groundGuard',
+  ground_pts: 'GPTS contactPts' });
 // <<< corps physique
 const assert = (c, m) => { if (!c) throw new Error(m || 'assertion'); };
 async function test(name, fn) { try { await fn(); results.push([true, name]); } catch (e) { results.push([false, name, e && (e.stack || e.message) || String(e)]); } }
@@ -6009,7 +6011,8 @@ await test('Ponts et fondations : chaque pont se traverse et se voit d\'une rive
   let worst = null, d0 = 0; for (const t of ST.SETTLEMENTS) for (const l of t.lots) { const f = F.fitOf(g, 'house_z1_01', l.x, l.y, l.rot, HS); if (f.pl && f.y - f.pl.y0 > d0) { d0 = f.y - f.pl.y0; worst = f; } }
   assert(worst && worst.pl.y1 < worst.y && worst.pl.y1 > worst.y - 0.1 && d0 > 0.6, 'maison sur le talus : soubassement de ' + d0.toFixed(2) + ' m sous le plancher');
   const fb = F.fitOf(g, 'prop_barrel', steep.x, steep.y, 0, { x0: -0.4, x1: 0.4, z0: -0.4, z1: 0.4 }), fg = F.fitOf(g, 'castle_gate_z5', steep.x, steep.y, 0, W, 2, 1);
-  assert(fb.y <= RL.heightAt(g, steep.x, steep.y) && !fb.pl && fg.y === RL.heightAt(g, steep.x, steep.y) && !fg.k && !fg.pl, 'le tonneau s\'enfonce côté haut, le portail reste au niveau de la rue');
+  let lo = 9; for (const u of [-0.4, 0, 0.4]) for (const v of [-0.4, 0, 0.4]) lo = Math.min(lo, fb.y + u * Math.sin(fb.tz) * Math.cos(fb.tx) - v * Math.sin(fb.tx) - RL.heightAt(g, steep.x + u / 2, steep.y + v / 2)); // base du tonneau couché (rotation YXZ) au-dessus du sol
+  assert(lo > -0.005 && lo < 0.06 && Math.hypot(fb.tx, fb.tz) > 0.02 && !fb.pl && fg.y === RL.heightAt(g, steep.x, steep.y) && !fg.k && !fg.pl, 'le tonneau se couche comme la pente sans rien dans le sol (' + lo.toFixed(3) + ' m, ' + fb.tx.toFixed(2) + '/' + fb.tz.toFixed(2) + ' rad), le portail reste au niveau de la rue');
   const root = new THREE.Group(), body = new THREE.Mesh(new THREE.BoxGeometry(4, 3, 4).translate(0, 1.5, 0)), roof = new THREE.Mesh(new THREE.BoxGeometry(6, 1, 6).translate(0, 3.5, 0)); root.add(body, roof);
   const fp = GF.footOf('t_house', root), m = GF.footOf.mat(new THREE.Matrix4(), { x: 0, y: 0, rot: 0, h: 1, k: 0.5 }, 2, 1, 1, null), v = new THREE.Vector3(1, 0, 0).applyMatrix4(m);
   assert(Math.abs(fp.x1 - 2) < 0.01 && Math.abs(fp.z0 + 2) < 0.01 && Math.abs(v.y - 2) < 1e-6, 'emprise lue au pied des murs (pas l\'avant-toit) ' + JSON.stringify(fp) + ', mur cisaillé : ' + v.y);
@@ -6270,7 +6273,7 @@ await test('Capsules des habits : un pli ne rentre plus dans le membre, rien ne 
   const bent = (k, c) => d(C.capPush(U, ...at(0.03, 0.8, 2), k, c, o));
   assert(Math.abs(bent(1, 0.15) - (0.03 + C.CAP_MAX)) < 1e-6 && Math.abs(bent(1, 0.05) - 0.05) < 1e-6 && Math.abs(bent(0.8, 0.15) - (0.03 + 0.8 * C.CAP_MAX)) < 1e-6 && Math.abs(bent(0, 0.15) - 0.03) < 1e-9 && Math.abs(bent(1, 0) - 0.03) < 1e-9,
     'pli : ressorti au plus de CAP_MAX, jamais au-delà de son écart de repos ; mailles à 0,8 ; plaques et pièces sans écart (cheveux, outils) jamais');
-  assert(C.CAPS_GLSL.pars.includes('uCap[' + C.CAP_N * 2 + ']') && C.CAPS_GLSL.vert.includes('bindMatrixInverse') && !/\/\//.test(C.CAPS_GLSL.vert), 'shader : mêmes capsules, retour au repère du maillage, sans commentaire');
+  assert(C.CAPS_GLSL.pars.includes('uCap[' + (C.CAP_N * 2 + 2) + ']') && C.CAPS_GLSL.vert.includes('bindMatrixInverse') && !/\/\//.test(C.CAPS_GLSL.vert), 'shader : mêmes capsules, retour au repère du maillage, sans commentaire');
 });
 await test('Zéro traversée visible : seul ce qui se voit du dehors compte, bouts de manche et coutures à part, peau cachée retirée vers l\'os sans trou, couloir des bras, jupes sur les jambes sous la hanche, cape plus ample en marche', async () => {
   const im = (m) => M[m] || import(SRC + m + '.js'), [LF, LC, CF] = await Promise.all(['layer_fit', 'layer_cut', 'cloth_fit'].map(im)), T3 = await import('./vendor/three.module.min.js');
@@ -8426,6 +8429,43 @@ await test('Corps physique : pas posés sur le vrai sol sans glisser, talon qui 
   H.clipEvent = ev0;
   assert(ev.includes('grab') && !u.pint && best < 0.2 && best < d0 * 0.3, 'la main va au sol (poignet à ' + d0.toFixed(2) + ' puis ' + best.toFixed(2) + ' m du point : la paume le touche), l\'objet est pris au même instant que le clip : ' + ev.join(','));
   const wf = await src('walk_fx'), ui = await src('ui_system'); assert(/import '\.\/phys_rig\.js'/.test(wf) && /PHYS\.on = st\.body !== 0/.test(ui), 'branchements : corps physique chargé avec les pieds, réglage « Corps des personnages »');
+});
+await test('Rien dans le sol : corps mort couché sur une pente, points d\'appui lus sur le vrai modèle, plan du sol des habits, charrette en travers d\'une pente, anneau d\'action', async () => {
+  const THREE = await import('./vendor/three.module.min.js'), AF = await import(SRC + 'anim_flow.js'), AB = await import(SRC + 'anim_blend.js'), LO = await import(SRC + 'loco.js'), GG = await import(SRC + 'ground_guard.js'), GP = await import(SRC + 'ground_pts.js'), H = AB.ANIM_HOOKS;
+  const slopeZ = new Float32Array(4096), slopeX = new Float32Array(4096); for (let y = 0; y < 64; y++) for (let x = 0; x < 64; x++) { slopeZ[(y << 6) | x] = 0.4 * (y < 32 ? y : y - 64); slopeX[(y << 6) | x] = 0.3 * (x < 32 ? x : x - 64); } // 20 % vers +z ; 15 % vers +x
+  const root = new THREE.Group(), bn = (n, pa, y) => { const b = new THREE.Bone(); b.name = n; b.position.set(0, y, 0); pa.add(b); return b; };
+  const hips = bn('Hips', root, 0.95), chest = bn('Chest', bn('Spine', hips, 0.12), 0.2); bn('Head', bn('Neck', chest, 0.2), 0.1);
+  for (const sd of ['_L', '_R']) { const ua = bn('UpperArm' + sd, chest, 0.15); ua.position.x = sd === '_L' ? 0.18 : -0.18; ua.rotation.z = sd === '_L' ? 3 : -3; bn('Hand' + sd, bn('LowerArm' + sd, ua, 0.29), 0.27);
+    const ul = bn('UpperLeg' + sd, hips, 0); ul.position.x = sd === '_L' ? 0.1 : -0.1; ul.rotation.x = Math.PI; bn('Foot' + sd, bn('LowerLeg' + sd, ul, 0.44), 0.42); }
+  const mesh = new THREE.Group(), body = new THREE.Group(); body.add(root); mesh.add(body); mesh.updateMatrixWorld(true);
+  // une main gantée : une boîte qui suit l'os de la main seul ; ses coins deviennent les points d'appui (repère de l'os)
+  const bones = []; root.traverse((b) => { if (b.isBone) bones.push(b); }); const hr = bones.findIndex((b) => b.name === 'Hand_R'), hw = new THREE.Vector3(); bones[hr].getWorldPosition(hw);
+  const bx = new THREE.BoxGeometry(0.06, 0.2, 0.1).translate(hw.x, hw.y - 0.1, hw.z), n = bx.attributes.position.count; bx.setAttribute('skinIndex', new THREE.Uint16BufferAttribute(new Array(n * 4).fill(0).map((_, i) => (i % 4 ? 0 : hr)), 4)); bx.setAttribute('skinWeight', new THREE.Float32BufferAttribute(new Array(n * 4).fill(0).map((_, i) => (i % 4 ? 0 : 1)), 4));
+  const glove = new THREE.SkinnedMesh(bx, new THREE.MeshBasicMaterial()); root.add(glove); root.updateMatrixWorld(true); glove.bind(new THREE.Skeleton(bones));
+  const cp = GP.contactPts(root), pr = cp.Hand_R; let far = 0; for (let k = 0; pr && k < pr.length; k += 3) far = Math.max(far, Math.hypot(pr[k], pr[k + 1], pr[k + 2]));
+  assert(pr && pr.length >= 18 && pr.length % 3 === 0 && !cp.Hand_L && far > 0.1 && far < 0.25, 'points d\'appui : les coins du gant, dans le repère de la main (' + (pr ? pr.length / 3 : 0) + ' points, jusqu\'à ' + far.toFixed(2) + ' m)');
+  // mort, couché sur le dos, la tête vers le bas de la pente : un clip dessiné à plat ; les pieds plongeaient dans la pente
+  mesh.position.set(1, LO.groundSmooth(slopeZ, 1, 6), 6); hips.position.y = 0.12; hips.rotation.x = -Math.PI / 2; mesh.updateMatrixWorld(true);
+  const F = AF.createFlow(root, []), R = { flow: F, play: () => null }, L = { root }, u = mesh.userData = { gh: slopeZ, mv: { vx: 0, vz: 0 }, rig: R }; F.dead = true;
+  const lo0 = GG.groundGuard.lowest(L, slopeZ);
+  const step = () => { F.frame++; H.feetPre(R, L); H.feetPost(R, L, u, 1 / 60, mesh); mesh.updateMatrixWorld(true); };
+  for (let k = 0; k < 120; k++) step();
+  const lo1 = GG.groundGuard.lowest(L, slopeZ), P = root.userData.gnd;
+  assert(lo0 < -0.1 && lo1 > -(GG.GGUARD.soft + 0.006) && lo1 < 0.03, 'couché sur 20 % : ' + (lo0 * 100).toFixed(0) + ' cm sous le sol avant, ' + (lo1 * 100).toFixed(1) + ' cm après (posé, enfoncé d\'un doigt au plus)');
+  assert(P && Math.abs(P[3] - GG.GGUARD.skin) < 1e-6 && Math.abs(P[1] - 0.2) < 0.02 && Math.abs(P[0]) < 0.02 && Math.abs(P[2] + P[0] * 1 + P[1] * 6 - LO.groundSmooth(slopeZ, 1, 6)) < 0.01, 'plan du sol pour le shader des habits : pente ' + P[0].toFixed(2) + ', ' + P[1].toFixed(2) + ', hauteur ' + (P[2] + P[0] + P[1] * 6).toFixed(3) + ' pour ' + LO.groundSmooth(slopeZ, 1, 6).toFixed(3));
+  H.feetPre(R, L); assert(hips.position.y === 0.12 && Math.abs(hips.rotation.x + Math.PI / 2) < 1e-9, 'retouche défaite avant le mixer');
+  u.ride = 1; step(); assert(P[3] === 0, 'en selle : plus de plan du sol'); u.ride = 0;
+  // charrette dételée en travers d'une pente : les deux roues touchent, aucune dans le sol
+  const CR = await import(SRC + 'cart_rig.js'), pos = [], idx = [], addGeo = (g) => { const p = g.attributes.position, b0 = pos.length / 3; for (let i = 0; i < p.count; i++) pos.push(p.getX(i), p.getY(i), p.getZ(i)); for (const i of g.index.array) idx.push(b0 + i); };
+  addGeo(new THREE.BoxGeometry(1.1, 0.4, 2).translate(0, 0.8, 0)); addGeo(new THREE.BoxGeometry(0.07, 0.07, 1.3).translate(0.35, 0.5, 1.6));
+  for (const sx of [-1, 1]) addGeo(new THREE.CylinderGeometry(0.45, 0.45, 0.08, 12).rotateZ(Math.PI / 2).translate(sx * 0.65, 0.45, -0.2));
+  const cg = new THREE.BufferGeometry(); cg.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); cg.setIndex(idx);
+  const cart = new THREE.Group(); cart.add(new THREE.Mesh(cg, new THREE.MeshBasicMaterial())); cart.userData = { key: 'prop_cart', yaw: 0 };
+  const c = { id: 1, h: -1, st: 0, x: 0, y: 1, cx: 0, cy: 1 }, cctx = { entityMeshes: new Map(), hmap: slopeX }; for (let k = 0; k < 400; k++) CR.stepCart(cctx, cart, c, 1 / 60, 0);
+  cart.updateMatrixWorld(true); const wv = new THREE.Vector3(), side = [9, 9], wh = cart.getObjectByName('CartAxle').children[0], wp = wh.geometry.attributes.position, wi = wh.geometry.index;
+  for (let j = 0; j < wi.count; j++) { wv.fromBufferAttribute(wp, wi.getX(j)).applyMatrix4(wh.matrixWorld); const d = wv.y - LO.groundSmooth(slopeX, wv.x, wv.z), q = wv.x > cart.position.x ? 1 : 0; side[q] = Math.min(side[q], d); }
+  assert(Math.abs(cart.rotation.z - Math.atan(0.15)) < 0.03 && side.every((d) => d > -0.02 && d < 0.05), 'en travers de 15 % : la caisse penche de ' + cart.rotation.z.toFixed(2) + ' rad, roues à ' + side.map((d) => (d * 100).toFixed(1)).join(' et ') + ' cm du sol');
+  const ifx = await src('interact_fx'), cc = await src('cloth_caps'); assert(/tilt\(ctx\.hmap, I\.ring, y\)/.test(ifx) && /uCap\[\$\{CAP_N \* 2\}\]/.test(cc), 'branchements : l\'anneau d\'action épouse la pente, le shader lit le plan du sol');
 });
 // <<< tests corps physique
 const ok = results.filter((r) => r[0]).length;
