@@ -1,6 +1,6 @@
 // www/src/boss_npc.js — Les habitants entre eux : chercher une place, être pris, arriver en retard, se faire chasser, apprendre, partir
 // (pur, 0 DOM/Three/aléa). Même règle que pour le héros (boss.askRoom, hireAt, leaveJob, tolOf). Chaque jour (simDay) : un habitant
-// sans ouvrage (mendiant, ou au foyer et sans le sou) par bourg se met en tête d'aller demander une place à un patron du bourg qui en a
+// sans ouvrage (mendiant, journalier ou au foyer sans le sou) par bourg se met en tête d'aller demander une place à un patron du bourg qui en a
 // (ext.sk) ; il y va (but du cerveau commun 'seek', geste 'ask') et le patron le prend ou non. Le commis vit aux heures de son patron
 // et à son ouvrage (ext.work, ext.wf), touche 6 sur 10 du gage (livelihood.wageDue), apprend le métier (knack, tours de main TECH au 2e,
 // 5e, 9e jour). Selon sa paresse (mind_will), il traîne au lit certains matins (crochet de la routine : stepNpcRoutines.habit) ; le
@@ -17,16 +17,16 @@ import { willOf } from './mind_will.js';
 import { inBubble } from './mind_go.js';
 
 const FL = MATH_CAPS.FLAGS, A = {}, C = {}, NOHIRE = { mayor: 1, foreman: 1 }; // le maire et le porion ne prennent que le héros
-export const SEEKER = Object.freeze({ odds: 3, poor: 20, sc: 75, ask: 6, fault: 0.03, lazy: 0.22, learn: 8, days: [2, 5, 9] });
+export const SEEKER = Object.freeze({ odds: 2, poor: 40, sc: 75, ask: 6, fault: 0.03, lazy: 0.22, learn: 8, days: [2, 5, 9] });
 const ok = (s, i, eid) => i >= 0 && i < s.npcCount && getNpc(s, i, A).entityId === eid && !!(getNpc(s, i, A).bitFlags & FL.ALIVE);
 const late = (s) => (s.wt && s.wt.jl && s.wt.jl.d === s.day ? s.wt.jl.m : null);
 const say2 = (s, a, b, ta, tb) => { if (inBubble(s, getNpc(s, a, C))) { jobSay(s, a, b, ta); if (tb) jobSay(s, b, a, tb); } };
 
-// Cherche-t-il de l'ouvrage ? Adulte civil d'un bourg, ni compagnon ni commis, mendiant ou au foyer sans le sou.
+// Cherche-t-il de l'ouvrage ? Adulte civil d'un bourg, ni compagnon ni commis, mendiant, ou journalier ou au foyer sans le sou.
 function seeker(s, i) {
   const n = getNpc(s, i, A), e = s.ext[i]; if (!e || i === s.playerIdx || e.follow || e.jt || e.town === undefined) return false;
   if (!(n.bitFlags & FL.ALIVE) || !(n.bitFlags & FL.CIVIL) || n.bitFlags & (FL.EMPLOYEE | FL.PRISON | FL.HOSTILE) || (n.ageLife & 7) < 3) return false;
-  const t = tradeOf(s, i, n, e); return t === 'beggar' || (t === 'home' && (n.copper | 0) < SEEKER.poor);
+  const t = tradeOf(s, i, n, e); return t === 'beggar' || ((t === 'home' || t === 'peasant' || t === 'site') && (n.copper | 0) < SEEKER.poor); // journalier, au foyer : sans le sou, il cherche mieux
 }
 
 // Le jour : contrats vérifiés, retards du matin décidés, savoir, renvois, départs ; puis les nouveaux qui cherchent.
