@@ -76,6 +76,7 @@ function menuFor(s, idx, k, x, y) {
   if (k === 'tree' && deadwoodAt(s, x, y)) m.splice(toolInHand(s, idx, 'chop') ? 1 : 0, 0, { k: 'deadwood', label: 'Ramasser du bois mort' }); // à la main ; hache en main : couper d'abord (deadwood.js)
   if (k === 'water' && (marksOf(s.ext[idx]).blood.some((v) => v) || grimeAt(s, idx) >= GRIME.wash)) m.splice(1, 0, { k: 'wash', label: 'Se laver' }); // le sang s'en va à l'eau froide (wounds.js), la crasse aussi (grime.js)
   if (k === 'water' && ((ext(s, idx).inv || {}).water | 0) < WUSE.skin) m.push({ k: 'fill', label: 'Remplir une outre' }); // à boire en route (inventory RAW_FOOD water), comme au puits (well_use.js)
+  if (useEnv.menu) useEnv.menu(s, idx, k, m); // remplir la gourde (water_hero.js)
   return m;
 }
 function menuRaw(p, k) {
@@ -120,6 +121,7 @@ export function useEnv(s, idx, it, opt) {
   const e = ext(s, idx), n = getNpc(s, idx, N), o = opt || (it.menu && it.menu[0] && it.menu[0].k) || '';
   if (s.combat) return { ok: false, text: 'Pas le moment !' };
   if (CAMP_OPTS.includes(o)) return campAct(s, idx, it, o);
+  if (useEnv.more) { const r = useEnv.more(s, idx, it, o); if (r) return r; } // boire et remplir la gourde (water_hero.js)
   if (o.startsWith('groom_')) return groomAct(s, idx, o);
   if (o === 'cook') return { ok: false, text: 'Rien à cuire : 2 viandes, 1 poisson ou 2 blés.' };
   if (o === 'deadwood') return pickDeadwood(s, idx, it.x, it.y); // brindilles et branches tombées : sans outil

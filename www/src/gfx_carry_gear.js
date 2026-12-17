@@ -18,6 +18,7 @@ const B = {
   purse: (L, o) => { const k = o.big ? 1.4 : 1; put(L, SPH(7, 5), KC.leather, 0, -0.06 * k, 0, 0.045 * k, 0.055 * k, 0.035 * k); put(L, CYL(5, 0.012, 0.012), KC.rope, 0, -0.005, 0, 1, 0.03, 1); },
   purse_big: (L) => B.purse(L, { big: 1 }),
   flask: (L) => { put(L, SPH(7, 6), 0x7a6444, 0, -0.1, 0, 0.05, 0.055, 0.045); put(L, SPH(6, 5), 0x7a6444, 0, -0.035, 0, 0.03, 0.032, 0.03); put(L, CYL(5, 0.01, 0.012), KC.dark, 0, -0.005, 0, 1, 0.03, 1); },
+  skin: (L) => { put(L, SPH(8, 6), KC.leather, 0, -0.11, 0, 0.065, 0.085, 0.04); put(L, CYL(6, 0.014, 0.02), KC.leather2, 0, -0.02, 0, 1, 0.04, 1); put(L, CYL(5, 0.012, 0.012), KC.wood, 0, 0.005, 0, 1, 0.025, 1); }, // gourde en peau : outre plate, col lié, bouchon de bois
   torch: (L) => { put(L, CYL(6, 0.015, 0.018), KC.wood, 0, 0.05, 0, 1, 0.42, 1); put(L, CYL(7, 0.032, 0.026), 0x2a2018, 0, 0.29, 0, 1, 0.1, 1); },
   lantern: (L) => { put(L, BOX(), 0x2a2420, 0, -0.06, 0, 0.12, 0.012, 0.12); put(L, BOX(), 0xf2c060, 0, -0.14, 0, 0.09, 0.15, 0.09); put(L, CYL(6, 0.07, 0.05), 0x2a2420, 0, -0.23, 0, 1, 0.04, 1);
     for (const d of [-1, 1]) for (const e of [-1, 1]) put(L, BOX(), 0x2a2420, d * 0.05, -0.14, e * 0.05, 0.012, 0.16, 0.012); put(L, TOR(0.15, 10, PI), IRON, 0, -0.04, 0, 0.05, 0.05, 0.05); }, // anse à la main, corps pendu dessous

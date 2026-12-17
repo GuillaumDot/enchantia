@@ -36,7 +36,7 @@ export function findWorldAction(s, p) {
   }
   const v = s.cellAt ? s.cellAt(p.gridX, p.gridY) : 0;
   if (groundHolds(s, p.gridX, p.gridY, v) && readTracks(s, p.gridX, p.gridY, 3).length) return { kind: 'world', sub: 'tracks', label: 'Lire les traces', x: p.gridX, y: p.gridY };
-  return null;
+  return findWorldAction.more ? findWorldAction.more(s, p) : null; // le puits : boire, remplir la gourde (water_hero.js)
 }
 
 const lotText = (L) => `Maison ${L.fr}${L.owned ? ', à toi' : L.people ? '' : ', vide'} (${L.name}).${L.stage === 3 ? ' Il n\'en reste que des murs.' : L.stage === 2 ? ' Le toit prend l\'eau.' : ''}`;
@@ -49,6 +49,7 @@ export function useWorld(s, idx, it, opt) {
     const r = douse(s, idx, b);
     return r.ok ? { ok: true, text: r.heat <= 0 ? 'Le dernier foyer s\'éteint dans un sifflement.' : `Tu jettes ton seau. ${b.chain ? 'La chaîne tient bon.' : 'Personne ne t\'aide.'}` } : { ok: false, text: r.reason === 'water' ? 'Pas de puits ni de mare ici : rien pour remplir un seau.' : 'Tes bras ne suivent plus.' };
   }
+  if (useWorld.more) { const r = useWorld.more(s, idx, it, opt); if (r) return r; } // le puits (water_hero.js)
   if (it.sub === 'tracks') return { ok: true, text: trackText(readTracks(s, p.gridX, p.gridY, 4)) };
   if (it.sub === 'cart' || it.sub === 'wreck') {
     const c = cartsOf(s).find((q) => q.id === it.id); if (!c) return { ok: false, text: 'Il n\'y a plus rien.' };
