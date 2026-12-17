@@ -55,6 +55,7 @@ MODULES.push('settle_ford'); // ponts droits
 MODULES.push('town_use'); // bâtiments habités
 MODULES.push('settle_huts', 'settle_marks', 'mark_view'); // cabanes des bois et points remarquables
 MODULES.push('memo', 'memo_feed', 'memo_say', 'memo_talk', 'asks', 'asks_do', 'lore', 'mate_past', 'renown', 'prodigy', 'interact_memo', 'memo_tick', 'scars', 'life_tick', 'expedition', 'toponym', 'tales', 'apprentice', 'apprentice_hero', 'ui_legends'); // mémoire du monde
+MODULES.push('stealth', 'habits', 'stakeout', 'takedown', 'assassins', 'assassin_hunt', 'sneak_tick', 'stealth_fx'); // discrétion
 const ASSETS = ['./', './index.html', './ui.css', './manifest.json', './icon-192.png', './icon-512.png', './privacy.html', './credits.html', './vendor/three.module.min.js', './vendor/GLTFLoader.js', './vendor/SkeletonUtils.js', './ui_inv.css', './ui_win.css', './ui_fight.css',
   ...MODULES.map((m) => `./src/${m}.js`)];
 ASSETS.push('./ui_prog.css', ...['disciplines', 'weapon_life', 'forge_parts', 'mastery', 'physique', 'feats', 'masters', 'taming', 'squad_bonds', 'practice', 'forge_work', 'alchemy', 'circle', 'ui_disc', 'ui_forge', 'ui_alchemy', 'progress_fx'].map((m) => `./src/${m}.js`)); // progression, forge, domptage, escouade

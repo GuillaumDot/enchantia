@@ -32,7 +32,7 @@ export function npcRole(npc, ext) {
   if (f & FL.BEAST) return 'beast';
   if (fac === 0 || f & FL.PLAYER) return 'wanderer';
   if (((npc.ageLife ?? 3) & 7) < 3) return 'child';
-  if (fac >= 2 || f & FL.HOSTILE) return lvl >= 9 ? 'warlord' : cls === 'ranger' || cls === 'hunter' ? 'raider_bow' : cls === 'mage' || cls === 'priest' ? 'cultist' : 'bandit';
+  if (fac >= 2 || (f & FL.HOSTILE && !(ext && ext.asnOut))) return lvl >= 9 ? 'warlord' : cls === 'ranger' || cls === 'hunter' ? 'raider_bow' : cls === 'mage' || cls === 'priest' ? 'cultist' : 'bandit';
   if (ext && ext.job && ROLES[ext.job]) return ext.job; // métier fixé par le foyer (town_life : marchand d'étal, aubergiste)
   const h = hs(npc.entityId | 0, 77);
   return { warrior: 'guard', ranger: 'scout', mage: 'scholar', priest: 'priest', smith: 'smith', farmer: 'farmer', hunter: 'hunter', rogue: h & 1 ? 'merchant' : 'beggar' }[cls];

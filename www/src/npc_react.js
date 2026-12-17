@@ -12,7 +12,7 @@ import { isPredator, packSize, fireNear } from './beast_mood.js';
 import { strike } from './eco_hunt.js';
 import { enterCombat } from './combat.js';
 import { inParty, isFeud, aggress } from './relations.js';
-import { judge } from './judge.js'; import { quicker, opener } from './initiative.js'; import { sneaking, noticeR } from './perceive.js';
+import { judge } from './judge.js'; import { quicker, opener } from './initiative.js'; import { sneaking, noticed } from './perceive.js';
 
 const FL = MATH_CAPS.FLAGS, N = {}, T = {}, O = {}, P = {}, NEAR = MATH_CAPS.NEAR_M / MATH_CAPS.CELL_M;
 export const REACT = Object.freeze({ see: 7, leash: 16, shelterT: 300, engageT: 450, mournT: 600, alarmGap: 60, routT: 3000, quit: 0.3, meet: 8, reach: 3, tether: 10, bubble: 7, maraud: 125 });
@@ -61,7 +61,7 @@ function scan(s, R, p) { // 1 fois par seconde
     }
     if (!awake(n) || (r && r.in)) continue; // endormi ou déjà enfermé chez lui
     let by = -1, bd = REACT.see + 1;
-    for (const j of dang) { const q = getNpc(s, j, O), d0 = cheb(q, n), d = d0 - (stepReactions.shy ? stepReactions.shy(s, i, j) : 0); if (d < bd && (d0 <= 2 || !sneaking(s, j) || d0 <= noticeR(s, i, j))) { bd = d; by = j; } } // celui qui se glisse sans bruit (assassin, guetteur) passe sous ses yeux s'il ne le voit pas (perceive.js) ; stepReactions.shy : ce qu'il craint, il le fuit de plus loin (scars.js)
+    for (const j of dang) { const q = getNpc(s, j, O), d0 = cheb(q, n), d = d0 - (stepReactions.shy ? stepReactions.shy(s, i, j) : 0); if (d < bd && (!sneaking(s, j) || noticed(s, i, j))) { bd = d; by = j; } } // celui qui se glisse sans bruit (assassin, guetteur) passe sous ses yeux s'il ne le voit pas (perceive.noticed) ; stepReactions.shy : ce qu'il craint, il le fuit de plus loin (scars.js)
     if (by < 0) continue;
     const q = getNpc(s, by, O), kind = q.bitFlags & FL.BEAST ? 'beast' : 'bandit', post = e.work || e.home;
     if (fighter && n.hp > n.maxHp * REACT.quit && !(stepReactions.shy && stepReactions.shy(s, i, by) >= 3) && (!post || Math.max(Math.abs(post[0] - q.gridX), Math.abs(post[1] - q.gridY)) <= REACT.leash) && (R[i] && R[i].act === 'engage' || judge(s, i, by).k !== 'shun')) { // seul contre plus fort que lui (ours, bande) : il donne l'alarme au lieu d'y aller (judge.js)

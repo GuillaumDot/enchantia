@@ -5,7 +5,9 @@
 // sens du Cercle (on « sent » une présence à travers bois et nuit). En face, chacun fait plus ou moins de bruit (course, armure, charge,
 // bourse qui tinte ; neige et pluie étouffent) et se cache plus ou moins (posture, couvert, Traque, pas de loup). Un être qui veut passer
 // inaperçu (assassin, voleur, comploteur : sneak) avance plus lentement mais se voit et s'entend à peine. Rien n'est sauvegardé ;
-// ext.sneak (jusqu'à quel tick) peut être posé par n'importe quel fil (royaume, causes, quêtes).
+// ext.sneak (jusqu'à quel tick) peut être posé par n'importe quel fil (royaume, causes, quêtes). Détection = comparaison des forces :
+// l'œil de l'un (espèce, passé, Traque, attention du moment, lumière sur l'autre, de face ou de dos) contre la discrétion de l'autre ;
+// celui qui se cache n'est remarqué, même tout contre, que par plus fort que lui (noticed). L'assassin (ext.asn) s'y entend mieux que personne.
 import { MATH_CAPS } from './data_world.js';
 import { ARMOR_MATRIX } from './data_gear.js';
 import { getNpc, hash2D } from './state.js';
@@ -13,13 +15,15 @@ import { getCell } from './grid.js';
 import { discLevel, D } from './disciplines.js';
 import { traitsOf } from './hero_traits.js';
 import { ask } from './judge_links.js';
+import { ambient, visOf, seeRange } from './light.js';
 
-const FL = MATH_CAPS.FLAGS, Q = {}, V = {}, OUT = { eye: 0, ear: 0, magic: 0 };
+const FL = MATH_CAPS.FLAGS, Q = {}, V = {}, A = {}, B = {}, A2 = {}, B2 = {}, OUT = { eye: 0, ear: 0, magic: 0, day: 0, nv: 0 };
 // [yeux de jour, yeux de nuit, oreilles] en cases ; bêtes : loup, sanglier, ours, cerf ; bétail
 export const SENSE = Object.freeze({ human: [5, 4, 3], beast: [[6, 6, 6], [3, 3, 5], [4, 3, 5], [7, 5, 8]], kind: [4, 2, 4] });
 // vitesses (cases/s) : marche, course ; bêtes dans le même ordre ; pas de loup = marche x sneak
 export const PACE = Object.freeze({ human: [1, 2], beast: [[1.2, 2.6], [1, 2.4], [1, 2], [1.2, 3.2]], kind: [0.8, 1.4], sneak: 0.6 });
-export const EYES = Object.freeze({ rate: 1.5, still: 0.6, moving: 1.3, traque: 25, fade: 0.2, gift: 16 });
+export const EYES = Object.freeze({ rate: 1.5, still: 0.6, moving: 1.3, traque: 25, fade: 0.2, gift: 16, back: 3, asn: 0.8 });
+const NV = [0.9, 0.5, 0.4, 0.6]; // vue dans le noir (0 l'homme, 1 en plein jour) : loup, sanglier, ours, cerf ; le bétail 0,2
 const ORI = { poacher: [1, 0, 0, 0.5], shepherd: [0, 1, 0, 0], sailor: [1, 0, 0, 0], miner: [0, 1, 0, 0], deserter: [0, 0, 1, 0], orphan: [0, 0, 0, 0.5] }; // œil, œil de nuit, oreille, discrétion
 const TMP = { wary: [0, 0, 1], dreamy: [-1, -1, -1], curious: [0.5, 0, 0] };
 export const isNight = (s) => s.minute < 360 || s.minute >= 1260;
@@ -37,10 +41,10 @@ export function inCover(s, x, y) {
 export function sensesOf(s, i) {
   const n = getNpc(s, i, Q), e = s.ext[i] || {}, f = n.bitFlags, night = isNight(s), o = OUT;
   const b = f & FL.BEAST ? (e.kind ? SENSE.kind : SENSE.beast[n.beastVar & 3]) : SENSE.human;
-  o.eye = night ? b[1] : b[0]; o.ear = b[2]; o.magic = 0;
+  o.eye = b[0]; o.ear = b[2]; o.magic = 0; o.nv = f & FL.BEAST ? (e.kind ? 0.2 : NV[n.beastVar & 3]) : 0;
   if (!(f & FL.BEAST)) {
     const tr = traitsOf(s, i), a = ORI[tr.origin.k], t = TMP[tr.temper.k], h = (hash2D(n.entityId | 0, 0x5E5E, 0) >>> 0) % EYES.gift;
-    if (a) { o.eye += a[0] + (night ? a[1] : 0); o.ear += a[2]; }
+    if (a) { o.eye += a[0]; o.nv += a[1] * 0.3; o.ear += a[2]; } // le berger, le mineur : l'œil fait au noir
     if (t) { o.eye += t[0]; o.ear += t[2]; }
     if (h === 0) o.eye += 2; else if (h === 1) o.ear += 2; // œil de faucon, oreille fine : un sur seize
     if ((((e.cls ?? n.primaryDisc) | 0) & 7) === 1) o.eye += 1; // éclaireur
@@ -52,8 +56,20 @@ export function sensesOf(s, i) {
   if ((n.intox | 0) > 100) { o.eye -= 2; o.ear -= 1; }
   if (n.fatigue > 190) o.eye -= 1;
   if (s.weather === 2 || s.weather === 3) { o.ear -= s.weather - 1; o.eye -= s.weather === 3 ? 1 : 0; } // la pluie couvre les pas, l'orage la vue
+  const at = attnOf(s, i, e); o.eye += at; o.ear += at >> 1; // aux aguets (de garde, sur ses gardes) ou absorbé (au travail, à table, à boire)
   if (f & FL.ASLEEP) { o.eye = 0; o.ear = Math.max(0, o.ear - (traitsOf(s, i).temper.k === 'wary' ? 1 : 3)); } // endormi : seul un bruit fort le réveille
-  o.eye = Math.max(1, o.eye); o.ear = Math.max(0, o.ear); return o;
+  o.day = Math.max(1, o.eye); o.eye = night || ambient(s) < 1 ? Math.max(1, seeRange(o.day, Math.max(ambient(s), o.nv))) : o.day; // la nuit, ce que la lune laisse voir
+  o.ear = Math.max(0, o.ear); return o;
+}
+
+// Attention du moment de l'être i : +1 de garde ou en ronde, +2 sur ses gardes (ext.wy : il s'est senti suivi, il a entendu quelque chose,
+// jusqu'au jour noté), +1 s'il cherche déjà quelqu'un ; -1 absorbé (au travail, à table, à la veillée, à boire). Les bêtes : leur espèce.
+export function attnOf(s, i, e = s.ext[i] || {}) {
+  const r = s.rt && s.rt[i], a = r && s.tick - (r.seen | 0) < 30 ? r.act : '';
+  let v = a === 'watch' || a === 'patrol' ? 1 : a === 'work' || a === 'eat' || a === 'drink' || a === 'social' ? -1 : 0;
+  if ((e.wy | 0) >= (s.day | 0) && e.wy) v += 2;
+  if (s.th && s.th[i] && (s.th[i].st >= 1 || s.th[i].m)) v += 1;
+  return v;
 }
 
 // Veut-il passer inaperçu ? Pas de loup posé par un fil (ext.sneak : assassin, voleur, comploteur) ou embuscade en cours (threat.js).
@@ -73,15 +89,32 @@ export function noiseOf(s, i, sprint = false) {
 export function stealthOf(s, i, n = getNpc(s, i, V), stalk = false) {
   let v = (inCover(s, n.gridX, n.gridY) ? 1 : 0) + [0, 2, 3][(n.posture | 0) % 3];
   if (n.bitFlags & FL.BEAST) v += (n.beastVar & 3) === 2 ? -0.5 : (n.beastVar & 3) === 0 ? 0.5 : 0; // l'ours se voit de loin, le loup se fond dans le sous-bois
-  else { const a = ORI[traitsOf(s, i).origin.k]; v += discLevel(s, i, D.TRAQUE) / 40 + (a ? a[3] : 0); }
+  else { const a = ORI[traitsOf(s, i).origin.k]; v += discLevel(s, i, D.TRAQUE) / 40 + (a ? a[3] : 0) + (((s.ext[i] || {}).asn | 0) * EYES.asn); } // l'assassin : métier de l'ombre
   return v + (stalk || sneaking(s, i) ? 1 : 0);
 }
 
 // À quelle distance l'observateur o remarque-t-il i ? Ce qu'il voit, ce qu'il entend, ce qu'il sent (Cercle, sang pour une bête).
+// La vue porte selon la lumière où se tient i (light.visOf : lune, torches, lanternes ; l'œil du loup voit dans le noir) ; dans le dos de o
+// (qui regarde ailleurs : sa place, son chemin), l'œil perd EYES.back cases. noticeR.know(s, o, i) : i connaît les habitudes de o (stakeout).
 export function noticeR(s, o, i, sprint = false) {
-  const S = sensesOf(s, o), eye = S.eye, ear = S.ear, mag = S.magic, nose = getNpc(s, o, V).bitFlags & FL.BEAST ? 2 * (ask('bloodScent', s, i) | 0) : 0;
-  return Math.max(0, Math.round(Math.max(eye - stealthOf(s, i), ear + nose + noiseOf(s, i, sprint), mag)));
+  const S = sensesOf(s, o), ear = S.ear, mag = S.magic, a = getNpc(s, o, A), nose = a.bitFlags & FL.BEAST ? 2 * (ask('bloodScent', s, i) | 0) : 0;
+  const b = getNpc(s, i, B), eye = (S.day ? seeRange(S.day, Math.max(visOf(s, i), S.nv)) : S.eye) - (behind(s, o, a, b) ? EYES.back : 0), k = noticeR.know ? noticeR.know(s, o, i) : 0;
+  return Math.max(0, Math.round(Math.max(eye - stealthOf(s, i) - k, ear + nose + noiseOf(s, i, sprint) - k, mag)));
 }
+// i est-il dans le dos de o ? o regarde le point qu'il fixe (s.rt fx/fy) ou là où il va ; le héros et ceux qui ne vont nulle part voient tout autour.
+function behind(s, o, a, b) {
+  const r = o !== s.playerIdx && s.rt && s.rt[o]; if (!r || s.tick - (r.seen | 0) > 30) return false;
+  const fx = r.face ? r.fx - a.gridX : r.tx - a.gridX, fy = r.face ? r.fy - a.gridY : r.ty - a.gridY;
+  return (fx || fy) && (b.gridX - a.gridX) * fx + (b.gridY - a.gridY) * fy < 0;
+}
+// o remarque-t-il i, là où ils sont ? Tout contre, on sent celui qui ne se cache pas ; celui qui se cache (pas de loup, accroupi, couché),
+// seul le remarque plus fort que lui en détection, même à un pas.
+export function noticed(s, o, i, sprint = false) {
+  const a = getNpc(s, o, A2), b = getNpc(s, i, B2), d = cheb(a, b);
+  if (d <= 1 && !hiding(s, i, b)) return true;
+  return d <= noticeR(s, o, i, sprint);
+}
+export const hiding = (s, i, n = getNpc(s, i, B2)) => sneaking(s, i) || (n.posture | 0) % 3 > 0;
 // Portée des yeux de l'être i (le héros en général), en cases, sans tenir compte de celui qu'il regarde.
 export function sightOf(s, i) { return Math.max(sensesOf(s, i).eye, OUT.magic); }
 
@@ -98,9 +131,10 @@ export function speedOf(s, i, k = 'run') {
 export function spot(s, o, i, n, t, d, dt, moving) {
   if (t.see >= 1) return false;
   const shown = t.st >= 2 && t.m !== 'stalk', r = shown ? sightOf(s, o) + 2 : noticeR(s, o, i, false); // celui qui se montre se voit de loin
-  if (d > Math.max(1, r)) { t.see = Math.max(0, t.see - dt * EYES.fade); return false; }
+  const close = d <= 1 && (shown || !hiding(s, i, n)); // tout contre : on sent qui ne se cache pas ; qui se cache, seul l'œil plus fort le trouve
+  if (!close && d > (hiding(s, i, n) ? r : Math.max(1, r))) { t.see = Math.max(0, t.see - dt * EYES.fade); return false; }
   const k = (1 + discLevel(s, o, D.TRAQUE) / 50) * (moving ? EYES.moving : EYES.still) * (shown ? 3 : 1);
-  t.see = d <= 1 ? 1 : Math.min(1, t.see + dt * EYES.rate * k / d);
+  t.see = close || d <= 1 ? 1 : Math.min(1, t.see + dt * EYES.rate * k / d);
   return t.see >= 1;
 }
 
