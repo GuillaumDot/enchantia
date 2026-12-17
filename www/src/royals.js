@@ -15,7 +15,7 @@ import { tradeOf } from './livelihood.js';
 import { outfitNpc } from './outfit.js';
 
 const FL = MATH_CAPS.FLAGS, N = {}, K = {};
-// purse : cuivres par jour et par tête, pris au trésor ; alms : aumône par pauvre ; almsMax : pauvres secourus par jour ;
+// purse : cuivres par jour et par tête au plus, pris sur le train de la cour ; alms : aumône par pauvre ; almsMax : pauvres secourus par jour ;
 // adult / teen : stades de vie (ageLife) pour régner ; heirCap : niveau que l'exercice donne à l'héritier.
 export const ROYAL = Object.freeze({ purse: 3, alms: 2, almsMax: 6, adult: 3, teen: 2, heirCap: 13 });
 export const ROYAL_JOBS = Object.freeze(['consort', 'prince', 'dowager']);
@@ -105,7 +105,7 @@ export function syncRoyals(s, R) {
 export function royalsDay(s, R, cost) {
   const k = kingOf(s), out = { purse: 0, alms: 0, up: 0 }; if (k < 0) return out;
   const F = familyOf(s, k), all = [k, ...F.keys()];
-  for (const i of all) { const p = crownPay(s, R, ROYAL.purse); if (p) { setNpc(s, i, { copper: getNpc(s, i, N).copper + p }); out.purse += p; } }
+  out.purse = (s.wt && s.wt.rp) | 0; if (s.wt) s.wt.rp = 0; // les bourses du jour, prises sur le train de la cour (royalsDay.purse)
   for (const [i, w] of F) if (w === 'prince' && stage(s, i) >= ROYAL.adult && drillDay(s, i, ROYAL.heirCap)) out.up++;
   const giver = [...F].find(([i, w]) => (w === 'consort' || w === 'dowager') && stage(s, i) >= ROYAL.adult);
   if (!giver || R.c < cost * CROWN.reserve) return out; // le trésor d'abord : pas d'aumône sous la réserve du conseil
@@ -120,6 +120,15 @@ export function royalsDay(s, R, cost) {
   if (n) s.events.push({ t: 'alms', idx: giver[0], n, c: out.alms, town: CROWN.seat, tick: s.tick });
   return out;
 }
+
+// Le train de la cour (crown.js, chaque jour) fait les bourses de la famille : part égale, ROYAL.purse au plus par tête ; le reste fait
+// vivre Brumeval. Rien de plus ne sort du trésor (le conseil ne compte que la cour). -> ce qui revient au bourg.
+royalsDay.purse = (s, R, paid) => {
+  const k = kingOf(s); if (k < 0 || !(paid > 0)) return paid;
+  const all = [k, ...familyOf(s, k).keys()], each = Math.min(ROYAL.purse, Math.floor(paid / all.length));
+  for (const i of all) setNpc(s, i, { copper: getNpc(s, i, N).copper + each });
+  (s.wt || (s.wt = {})).rp = each * all.length; return paid - each * all.length;
+};
 
 // Ce que dit un membre de la famille royale de lui-même (dialogues).
 export function royalLine(s, i, nameOf) {

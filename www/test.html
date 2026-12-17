@@ -7802,7 +7802,8 @@ await test('Casernes, famille royale, gouvernement du roi, maires : lits du dort
   const k = CR.kingOf(s), F = RY.familyOf(s, k), q = [...F].find((x) => x[1] === 'consort'), kids = [...F].filter((x) => x[1] === 'prince').map((x) => x[0]);
   assert(q && s.ext[k].spouse === q[0] && s.ext[q[0]].spouse === k && kids.length === 2 && kids.every((c) => s.ext[c].parents.includes(k)) && kids.some((c) => (getNpc(s, c).ageLife & 7) === 3) && kids.some((c) => (getNpc(s, c).ageLife & 7) === 2), 'une reine, un aîné, un cadet');
   assert(/^(Reine|Prince) /.test(nm(q[0])) && /^Roi /.test(nm(k)) && LV.tradeOf(s, k) === 'court' && NL.npcRole(getNpc(s, q[0]), s.ext[q[0]]) === 'consort', 'titres et rang : ' + nm(q[0]));
-  const c0 = R.c, fam = RY.royalsDay(s, R, 100); assert(fam.purse === RY.ROYAL.purse * 4 && R.c === c0 - fam.purse - fam.alms, 'bourses et aumônes sortent du trésor');
+  const kc = getNpc(s, k).copper, rest = RY.royalsDay.purse(s, R, 6); assert(rest === 2 && getNpc(s, k).copper === kc + 1 && RY.royalsDay.purse(s, R, 40) === 40 - RY.ROYAL.purse * 4, 'les bourses sortent du train de la cour, le reste va au bourg');
+  const c0 = R.c, fam = RY.royalsDay(s, R, 100); assert(fam.purse === RY.ROYAL.purse * 4 && R.c === c0 - fam.alms, 'aumônes du trésor ; bourses du jour déjà payées par la cour');
   RY.installRoyals(s, R); assert(RY.familyOf(s).size === 3, 'pas de seconde famille');
   // les maires : un par bourg qui a un panneau, lettré, près du panneau
   const towns = M.settlement.SETTLEMENTS.filter((t) => t.r > 0 && t.kind !== 'cross' && BS.boardAt(t.id));

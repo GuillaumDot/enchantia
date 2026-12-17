@@ -14,15 +14,15 @@ import { installMayors, mayorsDay, mayorOf, postStep } from './mayor.js';
 // Après le roi et l'armée (realm.installRealm) ; sans danger une seconde fois (vieille sauvegarde : la famille et les maires arrivent).
 export function installKingdom(s, R) {
   stepNpcRoutines.drill = drillPlan; stepNpcRoutines.bed = bunkFor; // l'exercice dans la cour, un lit à soi au dortoir (npc_routine.js)
-  stepCrownDay.heir = heirOf; installRule(); // la couronne va au sang ; l'humeur du roi règle son conseil et sa cour (crown.js)
+  stepCrownDay.heir = heirOf; stepCrownDay.purse = royalsDay.purse; installRule(); // la couronne va au sang ; l'humeur du roi règle son conseil et sa cour (crown.js)
   installRoyals(s, R); installMayors(s);
   return R;
 }
 
 // Un jour de royaume (realm.realmDay, après l'armée). ctx = { ro, cost, threats, held }. -> bilan du jour (tests, soak).
 export function kingdomDay(s, R, ctx) {
-  ledger(s, R, 1, R.tt | 0); ledger(s, R, 2, R.pd | 0); if (kingOf(s) >= 0) ledger(s, R, 3, stepCrownDay.court(s, R));
   const bar = stepBarracksDay(s, R, ctx.ro), sync = syncRoyals(s, R), fam = royalsDay(s, R, ctx.cost);
+  ledger(s, R, 1, R.tt | 0); ledger(s, R, 2, R.pd | 0); if (kingOf(s) >= 0) ledger(s, R, 3, stepCrownDay.court(s, R) - fam.purse);
   ledger(s, R, 5, fam.alms); ledger(s, R, 7, fam.purse);
   const heard = hearPetitions(s, R, ctx.cost, ctx.ro), feast = feastDay(s, R, ctx.cost), my = mayorsDay(s, R, ctx);
   return { bar, sync, fam, heard, feast, my };

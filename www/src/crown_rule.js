@@ -15,8 +15,9 @@ import { ARMY, guardFrom } from './army.js';
 const N = {};
 // pets : requêtes en attente au plus ; keep : jours avant qu'une requête oubliée ne se perde ; hear : requêtes tranchées par audience ;
 // days : jours de besoin envoyés ; levy : hommes de plus accordés à une garnison ; feast : prix d'une fête ; ledger : jours d'une page de comptes ;
-// refuse : colère d'un refus ; cap : garnison la plus forte qu'un bourg peut demander ; units : garnisons du royaume au plus.
-export const RULE = Object.freeze({ pets: 8, keep: 12, hear: 2, days: 3, levy: 1, feast: 40, ledger: 10, refuse: 6, cap: 8, units: 16 });
+// refuse : colère d'un refus (le tiers si le trésor est vide) ; cap : garnison la plus forte qu'un bourg peut demander ; units : garnisons du
+// royaume au plus ; keepIn : jours de royaume gardés en caisse en plus de la réserve du conseil ; most : jours de royaume donnés par requête.
+export const RULE = Object.freeze({ pets: 8, keep: 12, hear: 2, days: 3, levy: 1, feast: 40, ledger: 10, refuse: 6, cap: 8, units: 16, keepIn: 3, most: 1 });
 export const TEMPER_FR = Object.freeze(['juste', 'avare', 'guerrier', 'fastueux']);
 export const PET_FR = Object.freeze(['du grain', 'du bois de chauffe', 'des planches pour les toits', 'des soldats']);
 export const LEDGER_FR = Object.freeze(['dîme', 'solde', 'cour', 'secours', 'aumônes', 'fêtes', 'bourses']);
@@ -57,8 +58,8 @@ function ship(s, R, id, k, spare) {
   let src = -1, best = 0;
   for (const T of SETTLEMENTS) { if (T.id === id || !(T.r > 0)) continue; const o = townOf(s, T.id); if (!o) continue; const extra = o.g[k] - Math.max(4, o.pop * (k === GOOD[2] ? 0.3 : 2) * (o.want || o.cold ? 3 : 1)); if (extra > best) { best = extra; src = T.id; } } // le vendeur garde de quoi tenir deux jours (six s'il a déjà faim ou froid)
   if (src < 0 || best < 2) return 0;
-  const u = Math.floor(Math.min(want, best)), price = Math.ceil(u * goodPrice(s, src, k));
-  if (price > spare) return 0;
+  const each = goodPrice(s, src, k), u = Math.floor(Math.min(want, best, spare / Math.max(0.01, each))), price = Math.ceil(u * each); // ce que la caisse permet
+  if (u < 2 || price > spare) return 0;
   const paid = crownPay(s, R, price); townPay(s, src, paid);
   townOf(s, src).g[k] -= u; t.g[k] += u;
   return paid;
@@ -68,10 +69,10 @@ function ship(s, R, id, k, spare) {
 // -> [[bourg, sorte, accordée]].
 export function hearPetitions(s, R, cost, ro) {
   const P = R.pt || (R.pt = []), out = []; if (R.k < 0 || !P.length) return out;
-  const t = tm(s, R), floor = cost * (CROWN.reserve + t.lo);
+  const t = tm(s, R), floor = cost * (CROWN.reserve + RULE.keepIn + t.lo); // le roi garde de quoi payer ses hommes avant de donner
   for (let n = 0; n < RULE.hear && P.length; n++) {
     const [id, kind, d] = P.shift(); let ok = false;
-    const spare = Math.max(0, R.c - floor) * t.give;
+    const spare = Math.min(cost * RULE.most, Math.max(0, R.c - floor) * t.give); // au plus un jour de royaume par requête
     if (kind < 3) { const c = ship(s, R, id, GOOD[kind], spare); if (c) { ok = true; ledger(s, R, 4, c); } }
     else {
       const uid = R.u.findIndex((u) => u && !u.r && u.t === id), size = uid >= 0 ? (ro[uid] || []).length : 0;
@@ -81,7 +82,7 @@ export function hearPetitions(s, R, cost, ro) {
     if (!ok && s.day - d < RULE.keep && kind < 3 && R.c >= floor) { P.push([id, kind, d]); continue; } // rien à acheter nulle part : elle attend son tour
     out.push([id, kind, ok]);
     if (ok) chronicle(s, R, kind === 3 ? 'levy' : kind === 2 ? 'works' : 'relief', id);
-    else { const u = R.ur[id]; if (u) u[0] = Math.min(100, u[0] + RULE.refuse); chronicle(s, R, 'refused', id); (R.nf || (R.nf = [])).push([id, kind, s.day]); if (R.nf.length > RULE.pets) R.nf.shift(); }
+    else { const u = R.ur[id]; if (u) u[0] = Math.min(100, u[0] + (R.c >= floor ? RULE.refuse : RULE.refuse / 3)); chronicle(s, R, 'refused', id); (R.nf || (R.nf = [])).push([id, kind, s.day]); if (R.nf.length > RULE.pets) R.nf.shift(); }
     s.events.push({ t: 'audience', town: id, kind, ok, tick: s.tick });
   }
   return out;

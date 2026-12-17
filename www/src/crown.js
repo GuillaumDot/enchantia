@@ -93,7 +93,8 @@ export function crownPay(s, R, c) { const p = Math.max(0, Math.min(c, Math.floor
 export function stepCrownDay(s, R, cost, men, heldN) {
   if (!alive(s, R.k) || getNpc(s, R.k, N).entityId !== R.ke) succession(s, R);
   if (R.k >= 0) {
-    townPay(s, CROWN.seat, crownPay(s, R, stepCrownDay.court ? stepCrownDay.court(s, R) : CROWN.court)); // la cour vit à Brumeval : l'argent retourne au bourg (train selon l'humeur du roi : crown_rule.js)
+    const paid = crownPay(s, R, stepCrownDay.court ? stepCrownDay.court(s, R) : CROWN.court); // train selon l'humeur du roi (crown_rule.js)
+    townPay(s, CROWN.seat, stepCrownDay.purse ? stepCrownDay.purse(s, R, paid) : paid); // bourses de la famille royale (royals.js), le reste fait vivre Brumeval
     const n = getNpc(s, R.k, N), lv = kingMight(s, R, men, heldN);
     if (n.level !== lv) setNpc(s, R.k, { level: lv, maxHp: 140 + lv * 8, hp: Math.min(n.hp + 20, 140 + lv * 8) });
   }
