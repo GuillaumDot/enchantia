@@ -1,0 +1,58 @@
+[
+ {
+  "at": [
+   40,
+   55
+  ],
+  "hour": 10,
+  "wait": 18
+ },
+ {
+  "eval": "Promise.all([import('./src/state.js'), import('./src/wells.js')]).then(([S, W]) => { const w = W.wellsAll()[0], h = s.playerIdx; let P = null; for (const [dx, dy] of [[1, 0], [0, 1], [-1, 0], [0, -1]]) if (!P && !s.blocked(w.x + dx, w.y + dy, h) && !s.blocked(w.x + 2 * dx, w.y + 2 * dy, h)) P = [dx, dy]; S.setNpc(s, h, { gridX: w.x + 2 * P[0], gridY: w.y + 2 * P[1], thirst: 120 }); s.ext[h].inv.water = 0; ctx.needsResync = true; window.__w = { id: w.id, x: w.x, y: w.y, side: [w.x + P[0], w.y + P[1]], lv: W.levelOf(s, w) }; setTimeout(() => { app.move = { x: w.x + P[0], y: w.y + P[1] }; }, 1500); app.hint = ''; return window.__w; })"
+ },
+ {
+  "wait": 20,
+  "eval": "import('./src/state.js').then((S) => { const n = S.getNpc(s, s.playerIdx, {}), a = document.querySelector('.joy-act'), g = document.querySelector('.grip-b'); return { at: [n.gridX, n.gridY], ctx: a && !a.hidden && a.textContent, action: g && g.textContent, thirst: n.thirst }; })",
+  "shot": "/mnt/project-files/rendu/puits_heros_action.png"
+ },
+ {
+  "eval": "(document.querySelector('.grip-b').dispatchEvent(new PointerEvent('pointerdown', { bubbles: true })), 1)"
+ },
+ {
+  "wait": 1.3,
+  "eval": "Promise.all([import('./src/state.js'), import('./src/wells.js')]).then(([S, W]) => ({ toast: (app.hud.toast || {}).textContent, thirst: S.getNpc(s, s.playerIdx, {}).thirst, level: [window.__w.lv, W.levelOf(s, W.wellsAll()[window.__w.id])] }))",
+  "shot": "/mnt/project-files/rendu/puits_heros_boire.png"
+ },
+ {
+  "wait": 3,
+  "eval": "import('./src/state.js').then((S) => { const p = S.getNpc(s, s.playerIdx, {}), out = []; for (let i = 0; i < s.npcCount; i++) { if (i === s.playerIdx) continue; const n = S.getNpc(s, i, {}); if (Math.max(Math.abs(n.gridX - p.gridX), Math.abs(n.gridY - p.gridY)) <= 2) { S.setNpc(s, i, { gridX: n.gridX + 6, gridY: n.gridY - 6 }); out.push(i); } } ctx.needsResync = true; return out; })"
+ },
+ {
+  "wait": 1.5,
+  "eval": "(() => { const a = document.querySelector('.joy-act'), lab = a.textContent; a.click(); return lab; })()"
+ },
+ {
+  "wait": 1.5,
+  "eval": "[...document.querySelectorAll('button')].filter((b) => b.offsetParent && /Boire|outre|Laver|Abreuver/.test(b.textContent)).map((b) => b.textContent)",
+  "shot": "/mnt/project-files/rendu/puits_heros_menu.png"
+ },
+ {
+  "eval": "(() => { const b = [...document.querySelectorAll('button')].find((q) => q.offsetParent && /outre/.test(q.textContent)); if (b) b.click(); return b && b.textContent; })()"
+ },
+ {
+  "wait": 2.5,
+  "eval": "({ water: s.ext[s.playerIdx].inv.water | 0, toast: (app.hud.toast || {}).textContent })"
+ },
+ {
+  "eval": "import('./src/state.js').then((S) => { const w = window.__w, h = s.playerIdx, d = [w.side[0] - w.x, w.side[1] - w.y]; S.setNpc(s, h, { gridX: w.x + 5 * d[0], gridY: w.y + 5 * d[1], thirst: 120 }); ctx.needsResync = true; return [w.x + 5 * d[0], w.y + 5 * d[1]]; })"
+ },
+ {
+  "wait": 4,
+  "eval": "import('./src/loco.js').then((L) => { const w = window.__w, c = ctx.canvas, r = c.getBoundingClientRect(), p = ctx.camera.position.clone(); p.set(w.x * 2, L.groundSmooth(ctx.hmap, w.x * 2, w.y * 2) + 1.4, w.y * 2); p.project(ctx.camera); const x = r.left + (p.x + 1) / 2 * r.width, y = r.top + (1 - p.y) / 2 * r.height; c.dispatchEvent(new PointerEvent('pointerup', { clientX: x, clientY: y, bubbles: true })); return { x: Math.round(x), y: Math.round(y), tap: app.tapAct && app.tapAct.it.kind }; })"
+ },
+ {
+  "wait": 40,
+  "eval": "import('./src/state.js').then((S) => { const n = S.getNpc(s, s.playerIdx, {}), w = window.__w; return { at: [n.gridX, n.gridY], near: Math.max(Math.abs(n.gridX - w.x), Math.abs(n.gridY - w.y)), menu: [...document.querySelectorAll('button')].filter((b) => b.offsetParent && /Boire|outre/.test(b.textContent)).map((b) => b.textContent) }; })",
+  "shot": "/mnt/project-files/rendu/puits_heros_doigt.png"
+ }
+]

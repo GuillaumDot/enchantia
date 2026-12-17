@@ -73,6 +73,7 @@ MODULES.push('boss', 'boss_lines', 'boss_day', 'boss_talk', 'boss_npc', 'travel_
 MODULES.push('grime', 'presence', 'impress', 'impress_deeds', 'impress_say', 'mettle', 'interact_look', 'regards', 'acclaim', 'impress_links', 'regards_fx', 'beast_heart'); // regards
 MODULES.push('fealty', 'fealty_links', 'fealty_feed', 'fealty_lines', 'fealty_acts', 'fealty_talk', 'fealty_tick', 'fealty_fx'); // fidélité
 MODULES.push('phys_gait', 'phys_body', 'phys_ik', 'phys_act', 'phys_rig', 'ground_guard', 'ground_pts'); // corps physique
+MODULES.push('well_use'); // puits du héros
 const ASSETS = ['./', './index.html', './ui.css', './manifest.json', './icon-192.png', './icon-512.png', './privacy.html', './credits.html', './vendor/three.module.min.js', './vendor/GLTFLoader.js', './vendor/SkeletonUtils.js', './ui_inv.css', './ui_win.css', './ui_fight.css',
   ...MODULES.map((m) => `./src/${m}.js`)];
 ASSETS.push('./ui_prog.css', ...['disciplines', 'weapon_life', 'forge_parts', 'mastery', 'physique', 'feats', 'masters', 'taming', 'squad_bonds', 'practice', 'forge_work', 'alchemy', 'circle', 'ui_disc', 'ui_forge', 'ui_alchemy', 'progress_fx'].map((m) => `./src/${m}.js`)); // progression, forge, domptage, escouade
