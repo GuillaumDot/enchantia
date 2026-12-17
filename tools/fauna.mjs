@@ -3,7 +3,9 @@
 // que pour une bête de même espèce, cause_acts.bring). Monde complet sous Node (sim_core), voyageur nourri qui change de bourg comme
 // dans scripts/soak.mjs. Par espèce : vivants, places tenues (vivants + morts pas encore effacés), places créées depuis le relevé
 // précédent ; puis les fiches du registre des causes par nature (s.w.cz) et ce que font les groupes des espèces suivies.
-//   node tools/fauna.mjs [graine=7] [jours=30] [--every 10] [--only 'fox|lynx'] [--lines]
+//   node tools/fauna.mjs [graine=7] [jours=30] [--every 10] [--only 'fox|lynx'] [--lines] [--water]
+// --water : par espèce sauvage, gîtes avec de l'eau à portée, distance à l'eau, soif et faim moyennes, morts de soif / de faim,
+// et les départs du jour (wild_home : water, fresh, low, up).
 // --only : espèces dont on liste les groupes (phrase de causes.causeLine avec --lines). Lancer avant/après sur une base :
 //   git worktree add /tmp/base origin/main && cp tools/fauna.mjs /tmp/base/tools/ && node /tmp/base/tools/fauna.mjs 7 100
 import { pathToFileURL } from 'url';
@@ -12,7 +14,7 @@ import { srcDir } from './lib/repo.mjs';
 const imp = (m) => import(pathToFileURL(srcDir() + '/' + m + '.js').href);
 const pos = process.argv.slice(2).filter((a, i, A) => !a.startsWith('--') && !(A[i - 1] || '').match(/^--(every|only)$/));
 const opt = (k, d) => { const i = process.argv.indexOf(k); return i > 0 ? process.argv[i + 1] : d; };
-const seed = +(pos[0] || 7) >>> 0, days = +(pos[1] || 30), every = +opt('--every', 10), only = new RegExp(opt('--only', '^$')), lines = process.argv.includes('--lines');
+const seed = +(pos[0] || 7) >>> 0, days = +(pos[1] || 30), every = +opt('--every', 10), only = new RegExp(opt('--only', '^$')), lines = process.argv.includes('--lines'), water = process.argv.includes('--water');
 globalThis.ENCHANTIA_SEED = seed; // la graine fixe les bourgs : posée avant de charger le jeu
 const [core, state, grid, collide, town, causes] = await Promise.all(['sim_core', 'state', 'grid', 'collide', 'settlement', 'causes'].map(imp));
 const s = state.createWorldState(seed); collide.installCollide(s, grid.getCell); core.populateWorld(s, { name: 'Veilleur' }); core.installSim(s);
@@ -36,6 +38,24 @@ function kindOf(i) {
 }
 
 let seen = 0;
+const ww = water ? await imp('wild_water') : null, DEAD = {}, MOVE = {};
+function watch(ev) { // morts de soif / de faim des bêtes sauvages, départs des groupes (wild_home)
+  for (const e of ev) {
+    if (e.t === 'death' && e.why && (flags(e.idx) & FL.BEAST)) { const k = kindOf(e.idx) + ':' + e.why; DEAD[k] = (DEAD[k] | 0) + 1; }
+    if (e.t === 'cause' && e.k === 'move') { const k = (e.kind || '?') + ':' + (e.why || 'faim/loups'); MOVE[k] = (MOVE[k] | 0) + 1; }
+  }
+}
+function waterReport() {
+  const I = causes.groupsOf(s, true), K = {};
+  for (const g of I.G.values()) {
+    if (g.hum || g.farm !== undefined || !ww.DRINKS[g.sp]) continue;
+    const c = K[g.sp] || (K[g.sp] = { g: 0, wet: 0, d: 0, th: 0, hu: 0, n: 0 }), d = ww.waterDist(s, g.x, g.y);
+    c.g++; if (d <= ww.reachOf(g.sp)) c.wet++; c.d += Math.min(d, 99); c.th += ww.thirstOf(s, g.ids) * g.n; c.hu += g.hun * g.n; c.n += g.n;
+  }
+  console.log('  eau : ' + Object.entries(K).map(([k, c]) => `${k} ${c.wet}/${c.g} gîtes à l'eau (${Math.round(c.d / c.g)} c.), soif ${Math.round(c.th / c.n)}, faim ${Math.round(c.hu / c.n)}`).join(' · '));
+  if (Object.keys(DEAD).length) console.log('  morts : ' + Object.entries(DEAD).map(([k, n]) => `${k} ${n}`).join(' · '));
+  if (Object.keys(MOVE).length) console.log('  départs : ' + Object.entries(MOVE).map(([k, n]) => `${k} ${n}`).join(' · '));
+}
 function report() {
   const K = {};
   for (let i = 0; i < s.npcCount; i++) {
@@ -50,13 +70,14 @@ function report() {
   if (!causes.causesOn(s)) return;
   const R = {}; for (const id in s.w.cz.g) { const k = s.w.cz.g[id].k; R[k] = (R[k] | 0) + 1; }
   console.log('  fiches : ' + Object.entries(R).map(([k, n]) => `${k} ${n}`).join(' · '));
+  if (water) waterReport();
   for (const c of causes.causesOf(s)) if (only.test(c.sp)) console.log(`    ${c.sp} #${c.id} ${c.kind}/${c.doing} n=${c.n} faim=${Math.round(c.famine)} méfaits=${c.toll}${lines ? ' — ' + c.line : ''}`);
 }
 
 const d0 = s.day; report();
 const combat = await imp('combat');
 while (s.day < d0 + days) {
-  const clk = core.simTick(s); state.drainSimEvents(s);
+  const clk = core.simTick(s), ev = state.drainSimEvents(s); if (water) watch(ev);
   if (s.combat) { let g = 0; while (s.combat && g++ < 5000) combat.runAiTurn(s, s.combat.slots[s.combat.turn]); }
   if (clk && s.minute % 60 === 0) tend(s.minute / 60);
   if (clk === 2 && (s.day - d0) % every === 0) report();

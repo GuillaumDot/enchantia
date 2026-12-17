@@ -771,7 +771,7 @@ Object.assign(EXPORTS, {
   arm_clear: 'CLEAR' });
 // <<< capsules des habits
 // >>> êtres autonomes : listes ajoutées à part, pour ne pas heurter les lignes partagées (tools/addmod.mjs)
-CORE.push('wild_return', 'band_rank', 'band_view', 'ambition_king', 'ambition_mayor', 'npc_tame', 'talk_clock', 'spat_lines', 'npc_spat', 'spat_hero'); ALL.push('wild_return', 'band_rank', 'band_view', 'band_talk', 'ambition_king', 'ambition_mayor', 'npc_tame', 'talk_clock', 'spat_lines', 'npc_spat', 'spat_hero', 'spat_fx');
+CORE.push('wild_return', 'band_rank', 'band_view', 'ambition_king', 'ambition_mayor', 'npc_tame', 'talk_clock', 'spat_lines', 'npc_spat', 'spat_hero', 'wild_water', 'wild_home'); ALL.push('wild_return', 'band_rank', 'band_view', 'band_talk', 'ambition_king', 'ambition_mayor', 'npc_tame', 'talk_clock', 'spat_lines', 'npc_spat', 'spat_hero', 'spat_fx', 'wild_water', 'wild_home');
 Object.assign(EXPORTS, {
   wild_return: 'RETURN wildReturn',
   band_rank: 'BAND rankOf rankName bandOf stepBandRanks',
@@ -784,7 +784,9 @@ Object.assign(EXPORTS, {
   spat_lines: 'MOOD moodOf threatLine jabLine backLine endLine',
   npc_spat: 'SPAT braveOf stepSpats factOf scene shove',
   spat_hero: 'spatOpen spatChoices spatChoose',
-  spat_fx: 'feedSpatFx' });
+  spat_fx: 'feedSpatFx',
+  wild_water: 'WATER DRINKS spOf reachOf drinker waterOf waterDist wetFor livable atWater bankOf thirstHour waterGoal thirstOf',
+  wild_home: 'HOME urgeOf stepHomesDay' });
 // <<< êtres autonomes
 const assert = (c, m) => { if (!c) throw new Error(m || 'assertion'); };
 async function test(name, fn) { try { await fn(); results.push([true, name]); } catch (e) { results.push([false, name, e && (e.stack || e.message) || String(e)]); } }
@@ -8070,7 +8072,7 @@ await test('Marché, taverne, auberge : le foyer va acheter ses vivres à l\'ét
   const h = [...H.hhOf(s).values()].find((q) => q.who >= 0 && q.L.length >= 2 && EC.townOf(s, s.ext[q.who].town)); assert(h, 'un foyer de bourg');
   const tw = s.ext[h.who].town, T = EC.townOf(s, tw), c0 = T.c, f0 = T.g[0] + T.g[1] + T.g[2] + T.g[3], cp = () => h.L.reduce((a, i) => a + (getNpc(s, i).copper | 0), 0), p0 = cp();
   const b = MT.buyFood(s, h, tw, 1); assert(b.parts >= 3 && b.paid > 0 && T.c === c0 + b.paid && cp() === p0 - b.paid && Math.abs(f0 - (T.g[0] + T.g[1] + T.g[2] + T.g[3]) - b.parts / 3) < 1e-6, 'acheté au bourg : payé à la caisse, sorti du stock : ' + JSON.stringify(b));
-  s.minute = 8 * 60; H.fillJar(s, h.k, 9); setNpc(s, h.who, { hunger: 20, thirst: 20 });
+  s.minute = 8 * 60; H.fillJar(s, h.k, 9); setNpc(s, h.who, { hunger: 20, thirst: 20 }); MG.chooseGoal.mem(s, h.who).qt = 1e9; // pas de quête entre PNJ ce matin-là : on regarde le garde-manger
   const g = MG.chooseGoal(s, h.who, 'work'); assert(g && g.k === 'market' && g.S[0].k === 'shop' && g.S[1].k === 'stow', 'garde-manger vide : au marché le matin : ' + (g && g.k));
   s.mind[h.who] = { k: g.k, S: g.S, si: 0, born: s.day * 1440 + s.minute, life: 1080 }; s.mindSet.add(h.who);
   const ev = []; for (let k = 0; k < 5 * 60 * 10 && !MT.pantryOf(s, h.k); k++) { SC.simTick(s); ev.push(...s.events.filter((q) => /^market_/.test(q.t))); }
@@ -8520,6 +8522,56 @@ await test('Prises de bec : celui qu\'on suit trop longtemps s\'énerve selon so
   // celui qui vient de planter le héros (talk_clock) s'agace dès la première tournée où le héros le suit encore
   s._tc = new Map([[h, { open: 0, go: s.tick + 3000 }]]); setNpc(s, h, { gridX: getNpc(s, me, {}).gridX + 1, gridY: getNpc(s, me, {}).gridY }); SP.stepSpats(s, 1);
   round(s, [h, me]); assert(SH.spatOpen(s) && SH.spatOpen(s).a === h, 'il vient de te planter là, et tu le suis : il s\'agace aussitôt');
+});
+await test('Bêtes et eau : la soif des bêtes sauvages monte, elles boivent à la berge (près du héros elles y marchent), au loin à l\'aube ; sans eau elles dépérissent ; elles naissent et s\'établissent là où elles boivent ; pré ras, pays sec, hiver des hauteurs les font partir', async () => {
+  const WW = M.wild_water, WH = M.wild_home, HB = M.habitat, CA = M.causes, PA = M.pasture;
+  const blank = () => ({ perks: [], traits: [], inv: {}, gear: { weapon: 'fists', armor: null }, spells: {}, points: 0 });
+  const s = createWorldState(7); M.collide.installCollide(s, M.grid.getCell); s.day = 5; s.minute = 12 * 60; s.weather = 0; s.season = 0; s.rt = [];
+  s.playerIdx = spawn(s, { gridX: 2000, gridY: 2000, bitFlags: FL.PLAYER }); s.ext[s.playerIdx] = blank();
+  const water = (x, y) => (M.grid.getCell(s.grid, x, y) & 15) === 4, pts = []; for (let k = 0; k < 144; k++) pts.push([(k % 12) * 24 - 140, ((k / 12) | 0) * 24 - 140]);
+  const W = pts.map(([x, y]) => WW.waterOf(s, x, y)).find(Boolean); assert(W && water(W[0], W[1]), 'de l\'eau sur l\'île');
+  const bk = WW.bankOf(s, W[0], W[1], 0); assert(bk && WW.atWater(s, bk[0], bk[1]) && !water(bk[0], bk[1]) && water(bk[2], bk[3]), 'une berge au bord de l\'eau : ' + bk);
+  const dry = pts.find(([x, y]) => WW.waterDist(s, x, y) > WW.WATER.far); assert(dry, 'un pays sans eau à portée');
+  const beast = (x, y, o = {}, e = {}) => { const i = spawn(s, { gridX: x, gridY: y, faction: 3, bitFlags: FL.BEAST, beastVar: 3, stage: 1, ...o }); s.ext[i] = Object.assign(blank(), { den: [x, y], home: [x, y] }, e); return i; };
+  const hour = (i, h, w = false) => WW.thirstHour(s, i, getNpc(s, i), s.ext[i], h, w);
+  // la soif monte ; au bord de l'eau, la bête boit ; hors de vue, l'aller-retour à l'eau de son gîte se fait à l'aube
+  const a = beast(bk[0], bk[1], { thirst: 50 }); assert(hour(a, 12) && getNpc(s, a).thirst === 0, 'à la berge, elle boit');
+  const b = beast(dry[0], dry[1], { thirst: 50 }); hour(b, 12); assert(getNpc(s, b).thirst === 50 + WW.WATER.gain, 'la soif monte : ' + getNpc(s, b).thirst);
+  setNpc(s, b, { thirst: 150 }); hour(b, 6); assert(getNpc(s, b).thirst > 150, 'pas d\'eau à portée de son gîte : elle reste assoiffée');
+  setNpc(s, b, { thirst: 50 }); s.weather = 2; hour(b, 12); s.weather = 0; hour(b, 13, true); assert(getNpc(s, b).thirst === 50 + 2 * WW.WATER.gain - WW.WATER.rain - WW.WATER.snow, 'la pluie et la neige désaltèrent un peu');
+  const c = beast(dry[0], dry[1], { thirst: 120 }, { den: [bk[0], bk[1]] }); hour(c, 13); assert(getNpc(s, c).thirst === 120 + WW.WATER.gain, 'pas à cette heure');
+  s.rt[c] = { seen: s.tick }; hour(c, 6); assert(getNpc(s, c).thirst > 120, 'sous les yeux du héros, elle doit vraiment marcher jusqu\'à l\'eau'); s.rt[c] = undefined;
+  hour(c, 6); assert(getNpc(s, c).thirst === 0, 'au loin, à l\'aube, elle est allée boire');
+  const cow = beast(bk[0], bk[1], { beastVar: 1, thirst: 90 }, { kind: 'cow', farm: 0 }), pet = beast(bk[0], bk[1], { thirst: 90 }, { tamed: 1 });
+  assert(!hour(cow, 6) && !hour(pet, 6) && getNpc(s, cow).thirst === 90, 'le bétail boit à l\'auge, la bête du héros à ses soins');
+  setNpc(s, b, { thirst: 250, hp: 50 }); M.life.stepAmbientLife(s, 10); assert(getNpc(s, b).thirst === 250 && getNpc(s, b).hp < 50, 'sans eau, elle meurt de soif à petit feu');
+  // près du héros : la routine la mène à la berge, face à l'eau ; on la voit boire
+  const r = { hx: dry[0], hy: dry[1], tx: 0, ty: 0 }; setNpc(s, c, { thirst: 130 });
+  assert(WW.waterGoal(s, c, getNpc(s, c), r, 'graze') && r.wat === 1 && WW.atWater(s, r.tx, r.ty) && water(r.fx, r.fy), 'assoiffée : elle marche à la berge');
+  assert(!WW.waterGoal(s, c, getNpc(s, c), r, 'sleep') && r.wat === 0, 'endormie, elle ne bouge pas');
+  assert(/stepNpcRoutines\.water = waterGoal/.test(await src('sim_core')) && /stepNpcRoutines\.water\(s, i, n, r, act\)/.test(await src('npc_routine')) && /thirstHour\(s, i, n, e, hour, winter\)/.test(await src('needs')) && /a\.wat/.test(await src('npc_life')), 'branché : besoins, routine, geste');
+  // naître et s'établir là où l'on boit
+  assert(WW.livable(s, 'stag', bk[0], bk[1]) > WW.livable(s, 'stag', dry[0], dry[1]) + 1, 'la berge vaut mieux que le pays sec');
+  const dens = HB.openDens(s, 'stag', bk[0], bk[1], 150, []); assert(dens.length && dens.every((d) => WW.wetFor(s, 'stag', d.x, d.y)), 'les gîtes offerts ont de l\'eau : ' + dens.length);
+  const s2 = createWorldState(7); M.collide.installCollide(s2, M.grid.getCell); (await import(SRC + 'wild_life.js')).populateWild(s2, 0, 0); let wet = 0, all = 0;
+  for (let i = 0; i < s2.npcCount; i++) { const e = s2.ext[i]; if (e && e.den && getNpc(s2, i).bitFlags & FL.BEAST && e.lead === -1) { all++; if (WW.wetFor(s2, WW.spOf(getNpc(s2, i), e), e.den[0], e.den[1])) wet++; } }
+  assert(all >= 8 && wet === all, 'chaque harde, meute, ours naît là où il boit : ' + wet + '/' + all);
+  // un pré ras, un pays sec, l'hiver des hauteurs : le groupe part
+  const C = CA.registry(s), group = (x, y, k, e = {}) => { const id = C.n++; C.g[id] = { k, st: k === 'herd' ? 'graze' : 'hunt', d: 0, p: [x, y] }; const ids = [0, 1, 2].map((m) => beast(x + m, y + 1, { beastVar: k === 'pack' ? 0 : 3 }, { den: [x, y], home: [x, y], grp: id, ...e })); ids.forEach((i, m) => { s.ext[i].lead = m ? ids[0] : -1; }); return id; };
+  const moved = (id, why) => { const i = [...CA.groupsOf(s, true).G.get(id).ids][0]; return s.events.some((q) => q.t === 'cause' && q.k === 'move' && q.g === id && q.why === why) && C.g[id].st === why && WW.wetFor(s, WW.spOf(getNpc(s, i), s.ext[i]), s.ext[i].den[0], s.ext[i].den[1]); };
+  const g1 = group(bk[0], bk[1], 'herd'), W0 = M.climate.worldOf(s); (W0.pa || (W0.pa = {}))[PA.pastureAt.key(bk[0], bk[1])] = [95, 0, 0];
+  const g2 = group(dry[0], dry[1], 'pack'), I = CA.groupsOf(s, true);
+  assert(WH.urgeOf(s, I.G.get(g1), C.g[g1], false) === 'fresh' && WH.urgeOf(s, I.G.get(g2), C.g[g2], false) === 'water', 'pré ras, pays sec : il faut partir');
+  s.events.length = 0; WH.stepHomesDay(s, I, C.g);
+  assert(moved(g1, 'fresh') && moved(g2, 'water'), 'la harde gagne une herbe neuve, la meute un pays où boire');
+  assert(/herbe neuve/.test(CA.causeOf(s, CA.groupsOf(s, true).G.get(g1).ids[0]).line) && /eau/.test(CA.causeOf(s, CA.groupsOf(s, true).G.get(g2).ids[0]).line), 'les gens le savent');
+  const hi = pts.find(([x, y]) => [M.biome.BIOME.ALPINE, M.biome.BIOME.HIGHLAND].includes(M.biome.sampleBiome(7, x, y, {}).b) && WW.wetFor(s, 'chamois', x, y) && !M.habitat.settled(x, y));
+  if (hi) { // l'hiver, les chamois descendent à l'abri des bois ; aux beaux jours ils remontent
+    const g3 = group(hi[0], hi[1], 'herd', { kind: 'chamois' }); s.season = 1; s.events.length = 0; WH.stepHomesDay(s, CA.groupsOf(s, true), C.g);
+    assert(s.events.some((q) => q.k === 'move' && q.g === g3 && q.why === 'low') && C.g[g3].up && C.g[g3].up[0] === hi[0], 'l\'hiver : à l\'abri des bois');
+    s.season = 0; s.day += WH.HOME.rest; s.events.length = 0; WH.stepHomesDay(s, CA.groupsOf(s, true), C.g);
+    assert(s.events.some((q) => q.k === 'move' && q.g === g3 && q.why === 'up') && !C.g[g3].up, 'les beaux jours : retour aux hauteurs');
+  }
 });
 // <<< tests êtres autonomes
 const ok = results.filter((r) => r[0]).length;

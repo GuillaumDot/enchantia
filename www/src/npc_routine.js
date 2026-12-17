@@ -84,6 +84,7 @@ function plan(s, i, n, r, act) { // cible (tx, ty) + point regardé (fx, fy) sel
   const seed = s.seed | 0, slot = h(i, 17, seed), bucket = Math.floor(s.minute / 45), e = s.ext[i] || {};
   r.face = 0; r.path = null;
   if (act === 'drink' && stepNpcRoutines.tavern && stepNpcRoutines.tavern.plan(s, i, r)) return; // le seuil de la taverne (habits.js)
+  if (n.bitFlags & FL.BEAST && stepNpcRoutines.water && stepNpcRoutines.water(s, i, n, r, act)) return; // assoiffée : la berge la plus proche de son gîte (wild_water.js)
   if (act === 'mourn' || act === 'haul') { const o = reactOf(s, i) || haulOf(s, i) || { x: r.hx, y: r.hy, cx: r.hx, cy: r.hy }; r.tx = o.x; r.ty = o.y; r.fx = o.cx; r.fy = o.cy; r.face = 1; return; } // veillée d'un proche ; objet à remettre en place (haul.js)
   if (act === 'sleep' || act === 'wake' || act === 'shelter' || act === 'rest' || (act === 'eat' && e.house)) { r.tx = r.hx; r.ty = r.hy; return; }
   if (act === 'social' && e.house && r.soc) { r.tx = r.hx; r.ty = r.hy; return; } // veillée : un sur trois va sur la place, les autres restent au seuil ou chez eux
@@ -181,7 +182,7 @@ export function npcActivity(s, idx) {
   if (!r) return null;
   const n = getNpc(s, idx, N), home = n.gridX === r.tx && n.gridY === r.ty;
   const u = r.in ? roomWalkUse(s, idx) : null; // le meuble dont il se sert (room_walk.js) : geste et regard
-  return { act: r.act, role: r.role, kind: r.kind, arrived: home || (!!r.in && !roomWalkUse.moving(r)), inside: !!r.in, use: u ? u.use : '', fx: u ? u.x : r.face ? r.fx : null, fy: u ? u.y : r.face ? r.fy : null, dr: r.act === 'drill' ? r.drl | 0 : 0 }; // dr : rôle à l'exercice (drill.js)
+  return { act: r.act, role: r.role, kind: r.kind, arrived: home || (!!r.in && !roomWalkUse.moving(r)), inside: !!r.in, use: u ? u.use : '', fx: u ? u.x : r.face ? r.fx : null, fy: u ? u.y : r.face ? r.fy : null, dr: r.act === 'drill' ? r.drl | 0 : 0, wat: r.wat | 0 }; // dr : rôle à l'exercice (drill.js) ; wat : la bête boit à la berge (wild_water.js)
 }
 
 // Le PNJ i dort-il à cette heure ? (stepAmbientLife : hors de la bulle, mêmes horaires que la routine, loups nocturnes compris)

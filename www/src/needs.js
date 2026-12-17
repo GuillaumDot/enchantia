@@ -11,7 +11,7 @@ import { townMeal, townPay } from './economy.js';
 import { recOf } from './causes.js';
 import { wagePay, potOf } from './livelihood.js';
 import { mineMeal, minePay } from './mine.js';
-import { barnOf, hayShort } from './fodder.js'; import { graze } from './pasture.js';
+import { barnOf, hayShort } from './fodder.js'; import { graze } from './pasture.js'; import { thirstHour } from './wild_water.js';
 
 const FL = MATH_CAPS.FLAGS, N = {}, K = {};
 export const NEEDS = Object.freeze({ human: 5, grazer: 5, hunter: 4, meal: 70, graze: 9, wage: 2, hungry: 150, starving: 215, cap: 230 }); // cap : on maigrit, on ne meurt pas de faim hors-champ
@@ -53,6 +53,7 @@ function human(s, i, n, e, hour, winter) {
 
 function beast(s, i, n, e, hour, winter) {
   const asleep = n.bitFlags & FL.ASLEEP;
+  thirstHour(s, i, n, e, hour, winter); // la soif des bêtes sauvages : elles vont boire à la rivière, à l'étang (wild_water.js)
   if (isPredator(n, e) || e.boss) {
     if (e.grp !== undefined && recOf(s, e.grp)) return; // faim et chasse réelles hors de vue : food_chain.js
     let h = n.hunger + NEEDS.hunter + (winter ? 2 : 0);
