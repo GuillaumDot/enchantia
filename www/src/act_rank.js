@@ -4,15 +4,16 @@
 // bouton ne saute pas d'une cible à l'autre à chaque pas de côté.
 // Ordre voulu par Guigui (2026-12-17) : les PNJ, puis la fouille et la récupération, puis se servir de l'objet, puis pousser, soulever,
 // grimper ; face à une bête sauvage, Attaquer d'abord, Amadouer ensuite (interact_beast.findBeastAction). LINK fil « intérieurs et
-// portes » : une porte (it.door, kind 'door', room sub 'door') passe juste après une menace ; changer PRIO.door suffit à la placer.
+// portes » : une porte (it.door, kind 'door', room sub 'door') passe juste après les PNJ (Guigui, 2026-12-17 9h41 : « Pnj avant la
+// porte »), avant la fouille ; changer PRIO.door suffit à la placer.
 export const PRIO = Object.freeze({
   body: 0, // assis : se lever ; en l'air : descendre, lâcher prise, se poser
   attack: 1, // menace au contact, bête sauvage qui charge : Attaquer (Amadouer au menu)
   urgent: 2, // maison en feu à 3 cases : le seau
-  door: 3, // porte : toquer, ouvrir, fermer, crocheter
-  held: 4, // objet empoigné : le lâcher
-  halt: 5, // voleur à une serrure, à portée de voix : l'interpeller
-  talk: 6, // PNJ : parler, réveiller, coup silencieux ; spectre apparu
+  held: 3, // objet empoigné : le lâcher
+  halt: 4, // voleur à une serrure, à portée de voix : l'interpeller
+  talk: 5, // PNJ : parler, réveiller, coup silencieux ; spectre apparu
+  door: 6, // porte : toquer, ouvrir, fermer, crocheter
   loot: 7, // fouille, récupération : dépouille, dépecer, tas au sol, coffre, regarder dedans, prendre, cache des ruines
   use: 8, // se servir : s'asseoir, dormir, feu, lit, établi, panneau, tombe, rempart, enterrer
   beast: 9, // bête : Attaquer / Amadouer, caresser, monter, nourrir, observer

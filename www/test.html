@@ -1029,9 +1029,9 @@ await test('Interactions : coffre, porte, butin au sol, feu de camp', async () =
   setNpc(s, p, { gridX: x + 3, gridY: 1, fatigue: 120 }); const f = G.findInteraction(s);
   assert(f.kind === 'rest', 'feu'); const m0 = s.day * 1440 + s.minute; G.interact(s, null, f); assert(getNpc(s, p).fatigue === 100 && s.day * 1440 + s.minute === m0 + 60, 'repos : une heure près du feu, la fatigue ne s\'efface pas d\'un geste');
 });
-await test('Ciblage : menace, porte, PNJ, fouille, se servir, pousser ; bête sauvage : Attaquer puis Amadouer ; la visée suit le regard (act_rank.js)', async () => {
+await test('Ciblage : menace, PNJ, porte, fouille, se servir, pousser ; bête sauvage : Attaquer puis Amadouer ; la visée suit le regard (act_rank.js)', async () => {
   const R = await import(SRC + 'act_rank.js'), G = await import(SRC + 'gameplay.js'), Gd = await import(SRC + 'ground.js'), P = R.PRIO, t = R.tierOf;
-  assert(P.attack < P.door && P.door < P.talk && P.talk < P.loot && P.loot < P.use && P.use < P.beast && P.beast < P.move, 'ordre : menace, porte, PNJ, fouille, se servir, bêtes, pousser');
+  assert(P.attack < P.talk && P.talk < P.door && P.door < P.loot && P.loot < P.use && P.use < P.beast && P.beast < P.move, 'ordre : menace, PNJ, porte, fouille, se servir, bêtes, pousser');
   assert(t({ kind: 'room', sub: 'door' }) === P.door && t({ kind: 'room', sub: 'knock', door: 1 }) === P.door && t({ kind: 'door' }) === P.door, 'porte (fil des portes : it.door)');
   assert([{ kind: 'search' }, { kind: 'pickup' }, { kind: 'butcher' }, { kind: 'use', sub: 'look' }, { kind: 'use', sub: 'take' }, { kind: 'room', sub: 'chest' }].every((it) => t(it) === P.loot), 'fouille et récupération');
   assert(t({ kind: 'use', sub: 'sit' }) === P.use && t({ kind: 'heft', sub: 'obj' }) === P.move && t({ kind: 'climb', sub: 'up' }) === P.move && t({ kind: 'heft', sub: 'drop' }) === P.held && t({ kind: 'use', sub: 'up' }) === P.body, 'se servir, bouger, lâcher, se lever');
@@ -1049,7 +1049,8 @@ await test('Ciblage : menace, porte, PNJ, fouille, se servir, pousser ; bête sa
   assert(G.findInteraction(s, look(Math.PI / 2)).idx === a && G.findInteraction(s, look(-Math.PI / 2)).idx === b, 'deux passants : on parle à celui qu\'on regarde (tas sous les pieds : après)');
   assert(G.findInteraction(s, Object.assign(look(0), { prev: R.keyOf({ kind: 'talk', idx: b }) })).idx === b, 'regard de biais : la cible montrée reste');
   setNpc(s, a, { gridX: x + 30 }); setNpc(s, b, { gridX: x - 30 }); const pk = G.findInteraction(s, look(0)); assert(pk && pk.kind === 'pickup', 'sans PNJ : la fouille');
-  const dm = M.building.placeModule(s, p, 'door_wood', x, Y + 1, { free: true }); setNpc(s, b, { gridX: x - 1 }); const d = G.findInteraction(s); assert(dm.ok && d && d.kind === 'door', 'une porte à côté passe avant le passant et le tas : ' + (d && d.kind));
+  const dm = M.building.placeModule(s, p, 'door_wood', x, Y + 1, { free: true }); setNpc(s, b, { gridX: x - 1 }); const d = G.findInteraction(s); assert(dm.ok && d && d.kind === 'talk' && d.idx === b, 'le passant passe avant la porte : ' + (d && d.kind));
+  setNpc(s, b, { gridX: x - 30 }); const d2 = G.findInteraction(s); assert(d2 && d2.kind === 'door', 'la porte passe avant le tas : ' + (d2 && d2.kind));
   setNpc(s, p, { gridX: x, gridY: Y + 4 }); const w = spawn(s, { gridX: x + 2, gridY: Y + 6, faction: 3, bitFlags: FL.BEAST, beastVar: 0, stage: 0 }), bw = G.findInteraction(s);
   assert(bw && bw.idx === w && bw.menu[0].k === 'attack' && /^(lure|tame)$/.test(bw.menu[1].k) && bw.label === 'Attaquer …', 'bête sauvage : Attaquer, puis Amadouer');
   assert(G.interact(s, null, Object.assign({}, bw, { opt: bw.menu[1].k })) && !s.combat && (s.ext[w] || {}).calm > s.tick, 'Amadouer reste au menu');
