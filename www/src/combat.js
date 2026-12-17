@@ -141,7 +141,7 @@ export function butcherCarcass(s, actorIdx, carcassIdx) {
 }
 
 export function resolveDoorAction(s, actorIdx, x, y, mode = 'open') {
-  const v = getCell(s.grid, x, y), sidx = v >>> 24, st = s.structures[sidx - 1];
+  const v = getCell(s.grid, x, y), sidx = getCell.sidx(v), st = s.structures[sidx - 1];
   if (!st || st.kind !== 'door_wood') return { ok: false, reason: 'no_door' };
   const cb = s.combat, slot = cb ? slotOf(cb, actorIdx) : -1, ap = mode === 'bash' ? 4 : mode === 'lockpick' ? 3 : 1;
   if (slot >= 0) { if (cb.ap[slot] < ap) return { ok: false, reason: 'ap' }; cb.ap[slot] -= ap; }

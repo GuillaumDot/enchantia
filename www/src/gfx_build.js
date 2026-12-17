@@ -40,7 +40,7 @@ function drop(ctx, B, id, o) {
   if (ctx.fireFx) { const i = ctx.fireFx.sp.findIndex((q) => q.a === o); if (i >= 0) ctx.fireFx.sp.splice(i, 1); }
 }
 
-const isWall = (s, x, y) => { const v = getCell(s.grid, x, y), st = v >>> 24 ? s.structures[(v >>> 24) - 1] : null; return !!st && !st.broken && /^wall|^door/.test(st.kind); };
+const isWall = (s, x, y) => { const v = getCell(s.grid, x, y), st = getCell.sidx(v) ? s.structures[getCell.sidx(v) - 1] : null; return !!st && !st.broken && /^wall|^door/.test(st.kind); };
 
 function syncStructures(ctx, B, s, p) {
   for (const st of s.structures) {

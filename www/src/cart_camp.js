@@ -56,7 +56,7 @@ function douse(s, c) { // le feu éteint, ses cendres dispersées : la place du 
   const st = c.cp.f ? s.structures[c.cp.f - 1] : null; c.cp.f = 0;
   if (!st || st.kind !== 'campfire' || st.taken || st.owner !== c.drv) return;
   st.taken = true; st.broken = true;
-  const v = getCell(s.grid, st.x, st.y); if ((v >>> 24) && s.structures[(v >>> 24) - 1] === st) { setCell(s.grid, st.x, st.y, (v & 0x00ffffff & ~INT) >>> 0); setCell.tidy(s.grid, st.x, st.y); }
+  const v = getCell(s.grid, st.x, st.y); if (getCell.sidx(v) && s.structures[getCell.sidx(v) - 1] === st) { setCell(s.grid, st.x, st.y, (v & 0x00ffffff & ~INT) >>> 0); setCell.tidy(s.grid, st.x, st.y); }
 }
 
 // Le roulier de c s'arrête pour la nuit (nap = 0) ou pour une sieste (1). false : pas de place hors de la route (il dort dans la bâche).

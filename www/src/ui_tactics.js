@@ -66,7 +66,7 @@ function downNear(s, me, p) { // allié à terre le plus proche (combat_body) : 
 
 function doorNear(s, p) { // porte sur une case voisine : { x, y, mode, label, ap }
   for (let dy = -1; dy <= 1; dy++) for (let dx = -1; dx <= 1; dx++) {
-    const v = getCell(s.grid, p.gridX + dx, p.gridY + dy), st = (v >>> 24) && (v >> 20) & 3 ? s.structures[(v >>> 24) - 1] : null;
+    const v = getCell(s.grid, p.gridX + dx, p.gridY + dy), st = getCell.sidx(v) && (v >> 20) & 3 ? s.structures[getCell.sidx(v) - 1] : null;
     if (st && st.kind === 'door_wood' && !st.broken) return st.locked ? { x: p.gridX + dx, y: p.gridY + dy, mode: 'bash', label: 'Enfoncer', ap: 4 } : { x: p.gridX + dx, y: p.gridY + dy, mode: 'open', label: st.open ? 'Fermer' : 'Ouvrir', ap: 1 };
   }
   return null;

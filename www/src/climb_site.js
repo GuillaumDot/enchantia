@@ -93,7 +93,7 @@ function treeAt(s, x, y, town) {
 export function siteAt(s, x, y) {
   const v = cell(s, x, y), surf = v & 15, cover = (v >> 10) & 3, occ = (v >> 20) & 1, tc = townCell(x, y);
   if (surf === 4) return null;
-  const sidx = v >>> 24, st = sidx && (v >> 20) & 3 && s.structures ? s.structures[sidx - 1] : null;
+  const sidx = getCell.sidx(v), st = sidx && (v >> 20) & 3 && s.structures ? s.structures[sidx - 1] : null;
   if (st) {
     if (st.broken || /^(door|campfire|drop|trap|marker|roof|field)/.test(st.kind)) return null;
     return /^(wall|palisade|tower|gate)/.test(st.kind) ? mk('built', 3, st.kind === 'wall_stone' ? 1.5 : 1.2, 1, 0, false) : mk('prop', /fence/.test(st.kind) ? 1.1 : 1, 0.7, 1, 0, false);
