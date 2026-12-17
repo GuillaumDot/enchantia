@@ -14,6 +14,7 @@ import { remember, feelOf } from './memo.js';
 import { memoPrice } from './asks_do.js';
 import { personOf } from './npc_names.js';
 import { CRAFT, APP, craftOf } from './apprentice.js';
+import { homeLine } from './quest_home.js';
 
 const FL = MATH_CAPS.FLAGS, N = {}, P = {};
 const NONE = Object.freeze({}), ext = (s) => s.ext[s.playerIdx] || NONE; // jamais créé ici : interact_npc lui donne sa forme (sac, équipement)
@@ -52,7 +53,7 @@ export function apChoose(s, i, k) {
   if (questLog(s).length >= MAX_QUESTS) return { text: 'Tu as déjà trop à faire. Reviens les mains libres.' };
   const q = questFor(s, i, c, 0); e.ap = [i, c, 0, s.day, getNpc(s, i, N).entityId];
   s.events.push({ t: 'apprentice', k: 'start', idx: me, by: i, c, tick: s.tick });
-  return { text: `Bon. On verra ce que tu vaux. ${q.say}`, close: false };
+  return { text: `Bon. On verra ce que tu vaux. ${q.say} ${homeLine.back(s, i)}`.trim(), close: false }; // où revenir le voir, entre deux épreuves (quest_home.js)
 }
 // Écoute (s.taps) : une épreuve remise appelle la suivante ; la dernière, la leçon.
 export function feedApprentice(s, ev) {

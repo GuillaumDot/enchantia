@@ -13,7 +13,7 @@ import { addOpinion } from './npc_bonds.js';
 
 export const PATIENCE = Object.freeze({ base: 6, child: 4, max: 12, cool: 600, back: 100 }); // questions, bornes ; cool = pas de 100 ms (1 h de jeu), back = 1 cran rendu
 const FL = MATH_CAPS.FLAGS, N = {};
-const CHAT = /^(news|who|why|past|doing|way|said|r_life|r_king|r_audience|w_ask|w_trip|w_docs|s_report|h_state|rs_give|rs_press|rs_ask)$/; // la causette : le reste (commerce, quête, loi) est son intérêt
+const CHAT = /^(news|who|why|past|doing|way|said|r_life|r_king|r_audience|w_ask|w_trip|w_docs|s_report|h_state|rs_give|rs_press|rs_ask|vw|home|vw:\d+|vp:\d+)$/; // la causette : le reste (commerce, quête, loi) est son intérêt
 const INFO = /^(news|who|why|past|doing|way|said|r_life|r_king)$/; // ce qu'il a déjà raconté, il le résume
 const URGENT = { eat: 3, heal: 3, nurse: 3, quest: 2 }; // ce qui presse dans son plan du moment (mind.js) ; tout autre plan : 1
 const TEMPER = { gentle: 2, jovial: 2, curious: 2, loyal: 1, pious: 1, dreamy: 1, stoic: 1, hot: -2, grim: -2, proud: -1, wary: -1, thrifty: -1 };

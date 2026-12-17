@@ -66,6 +66,7 @@ import { installShadows, stepShadows, stepShadowsDay } from './sneak_tick.js'; /
 import { installChores, stepChores } from './chores.js'; // puits, cruche, marché, taverne, auberge (chores.js)
 import { installReserve } from './reserve_talk.js'; // réserve des habitants : noms tus, mensonges, langues déliées (reserve.js)
 import { smells } from './reserve.js'; import { reactTo } from './hail.js';
+import { installViews } from './views_talk.js'; import { stepViewsDay } from './views_feed.js'; // avis que chacun se forge, et qu'on se dit (views.js)
 
 const FL = MATH_CAPS.FLAGS, N = {};
 export const SIM = Object.freeze({ TICK_S: 0.1, TICKS_PER_MIN: 10, TICKS_PER_DAY: 14400, NPC_MAX: 768, SAVE_MAX: 90000 }); // NPC_MAX = tampon de state.createWorldState (un mort garde sa place : 100 jours approchent 600)
@@ -112,6 +113,7 @@ export function installSim(s) {
   installShadows(s); // verres à la taverne, routines apprises, vrais assassins (sneak_tick.js)
   installChores(s); // eau des puits, cruches, abreuvoirs, garde-manger rempli au marché, repas à la taverne, nuit à l'auberge (après installShadows)
   installReserve(s); // ce que chacun consent à dire, et à qui (reserve_talk.js)
+  installViews(s); // avis de chacun dans les causeries, voix, logis des commanditaires sur la carte (views_talk.js)
   reactTo.smells = smells; // le brigand qui hèle flaire le « je n'ai rien » comme le héros flaire un mensonge (reserve.js -> hail.js)
   s.simOn = true;
   return s;
@@ -128,6 +130,7 @@ export function simDay(s) {
   stepPastureDay(s); stepForestDay(s); stepFishDay(s); stepSmallDay(s); // prés broutés et fumés, chablis et semis, poissons et petit gibier qui se refont
   stepShadowsDay(s); // contrats, cibles étudiées de loin, méfiance qui retombe (assassins.js, stealth.js)
   stepDeadwoodDay(s); stepNeedUseDay(s); // le bois mort retombe au pied des arbres ; ce qu'on a rapporté sert vraiment (deadwood.js, need_use.js)
+  stepViewsDay(s); // ce qu'il a vu, vécu, entendu hier change son avis (views_feed.js)
   stepMemoryDay(s); // oubli, gloire qui s'use, dons révélés, regret des recrues (memo_tick.js)
   return s.day;
 }

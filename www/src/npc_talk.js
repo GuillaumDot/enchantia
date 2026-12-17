@@ -15,6 +15,7 @@ import { goalOf } from './npc_goals.js';
 import { ask } from './talk_links.js';
 import { traitsOf } from './hero_traits.js';
 import { jobSay, agree, sleepGreet } from './talk_sense.js';
+import { hello } from './voice.js';
 
 const FL = MATH_CAPS.FLAGS, N = {}, M = {}, P = {};
 const g = (f, m, w) => (f ? w : m); // accord : homme, femme
@@ -102,7 +103,7 @@ export function talkNotice(s, i) {
   const p = getNpc(s, me, P), e = s.ext[me] || {}, n = getNpc(s, i, N), r = npcRole(n, s.ext[i]), f = personOf(s, me).sex;
   const V = ask('seenOn', s, me) || [], ws = (k) => V.find((x) => x.k === k); // ce qui se voit sur les habits et le corps (wound_seen.js, fil Blessures)
   if (ws('other')) return woundLine(r, ws('other'), f);
-  const lost = p.injuryFlags & 15, h = hash2D(i, s.day, s.seed | 0) >>> 0, cure = CURE[r] || '';
+  const lost = p.injuryFlags & 15, h = hash2D(i, s.day, s.seed | 0) >>> 0, sp = (s.ext[i] || {}).spouse, cure = r === 'farmer' ? (sp >= 0 && sp < s.npcCount && personOf(s, sp).sex === 1 && !personOf(s, i).sex ? CURE.farmer : sp >= 0 && sp < s.npcCount && !personOf(s, sp).sex && personOf(s, i).sex ? ' Mon mari sait poser un cataplasme.' : ' Je sais poser un cataplasme.') : CURE[r] || ''; // qui, chez lui, sait soigner
   if (p.injuryFlags & 32) return (BLOOD[r] || BLOOD[''])[h % 2].replace('{a}', g(f, 'l\'ami', 'l\'amie')) + cure;
   if (p.hp < p.maxHp * 0.35) return (WEAK[r] || WEAK[''])[h % 2] + cure;
   if (lost) { const k = [0, 1, 2, 3].find((b) => (lost >> b) & 1); return r === 'child' ? `Il est où, ton ${LIMB_FR[k].split(' ')[0]} ?` : `Ton ${LIMB_FR[k]}… La guerre, ou une bête ?`; }
@@ -171,6 +172,6 @@ export function talkGreet(s, i) {
   const rt = s.rt && s.rt[i], act = rt ? rt.act : '', go = goalOf(s, i), first = go ? go.line.split(/(?<=[.!?])\s/)[0] : '';
   if (act === 'work' && first) return `Fais vite, j'ai de l'ouvrage. ${first}`;
   if (act === 'eat') return 'Je mange un morceau. Assieds-toi, si tu veux.';
-  if (act === 'social') return 'La journée est finie. Qu\'est-ce qu\'il y a ?';
-  return first || 'Oui ?';
+  if (act === 'social') return `La journée est finie. ${hello(s, i)}`;
+  return first || hello(s, i); // son salut à lui (voice.js)
 }

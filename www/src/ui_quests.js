@@ -3,7 +3,8 @@
 import { getNpc } from './state.js';
 import { uiUrl } from './ui_status.js';
 import { questLog, questCard, trackQuest, abandonQuest, MAX_QUESTS } from './quests.js';
-import { getWaypoint, fmtDist } from './map_data.js';
+import { getWaypoint, setWaypoint, fmtDist } from './map_data.js';
+import { questHome, masterHome } from './quest_home.js'; // où habite le commanditaire, le maître
 
 const N = {};
 const CSS = `.qj{max-width:640px}.qj-head{display:flex;align-items:center;gap:8px;margin:0 0 6px}.qj-head img{width:26px;height:26px}.qj-head small{margin-left:auto;color:var(--enc-dim);font-weight:normal}
@@ -13,6 +14,7 @@ const CSS = `.qj{max-width:640px}.qj-head{display:flex;align-items:center;gap:8p
 .qj-bar{grid-column:2;height:5px;margin:3px 0;background:#1a1410;border:1px solid #3a2f24}.qj-bar i{display:block;height:100%;background:linear-gradient(90deg,var(--gold),var(--gold-hi))}
 .qj-btns{grid-column:3;grid-row:1 / 3;display:flex;flex-direction:column;gap:5px}.qj-btns button{min-width:92px;min-height:30px;padding:4px 8px;font:12px Georgia,serif;color:var(--enc-text);background:rgba(8,6,5,.9);border:1px solid #3a2f24}
 .qj-btns button.on{border-color:var(--gold);color:var(--gold-hi)}.qj-btns button.warn{border-color:var(--blood-hi);color:#ffb4a4}
+.qj-card .qj-home{grid-column:2 / 4;font-size:12px;color:var(--enc-text)}.qj-home button{margin-left:6px;min-height:26px;padding:2px 8px;font:12px Georgia,serif;color:var(--enc-text);background:rgba(8,6,5,.9);border:1px solid #3a2f24}.qj-home button.on{border-color:var(--gold);color:var(--gold-hi)}
 .qj-old{display:flex;gap:8px;align-items:center;padding:3px 8px;opacity:.62;font-size:13px}.qj-old img{width:20px;height:20px}.qj-old.fail{text-decoration:line-through}
 .q-track{position:fixed;z-index:4;left:var(--pad-l,10px);top:calc(var(--pad-t,8px) + 150px);max-width:210px;padding:5px 10px 6px;display:none;font:12px/1.3 Georgia,serif;color:var(--enc-text,#e8dcc4);
 background:linear-gradient(90deg,rgba(8,6,5,.78),rgba(8,6,5,.25));border-left:2px solid var(--gold,#c9a45c);text-shadow:0 1px 2px #000;pointer-events:auto;touch-action:manipulation}
@@ -38,7 +40,9 @@ export function renderQuestJournal(el, s) {
     h('span', 'qj-goal', card, c.goal + (c.count && !c.ready ? `  (${c.count})` : ''));
     if (c.n > 1 && !c.ready) h('i', '', h('div', 'qj-bar', card)).style.width = Math.round(c.have / c.n * 100) + '%';
     const sub = h('span', 'qj-sub', card, `Pour ${c.giver} · jour ${q.day}${c.hint ? ' · ' + c.hint : ''}`); h('br', '', sub); h('span', 'qj-rw', sub, 'Récompense : ' + c.reward);
+    home(el, s, card, questHome(s, q), 'Logis de ');
   }
+  const m = masterHome(s); if (m) home(el, s, h('div', 'qj-card', box), m, 'Maître '); // l'apprentissage : où revenir voir son maître
   const old = (s.quests || []).filter((q) => q.done).slice(-8).reverse();
   if (old.length) h('h4', 'qj-head', box, 'Terminées');
   for (const q of old) {
@@ -46,6 +50,12 @@ export function renderQuestJournal(el, s) {
     h('span', '', row, `${c.title}${c.step ? ' ' + c.step : ''} — ${q.fail === 2 ? 'abandonnée' : q.fail ? 'perdue' : c.reward}`);
   }
   return el;
+}
+
+// « ⌂ Logis : Brumeval, au nord de la place » et « Y aller » : la boussole mène à sa porte (la quête n'est plus suivie).
+function home(el, s, card, w, pre) {
+  if (!w) return; const wp = getWaypoint(s), on = !!wp && wp.x === w.x && wp.y === w.y, row = h('span', 'qj-home', card, `⌂ ${pre === 'Maître ' ? 'Ton maître, ' + w.who + ' : ' : 'Logis : '}${w.line}`);
+  h('button', on ? 'on' : '', row, on ? '◆ Suivi' : 'Y aller').onclick = () => { trackQuest(s, null); setWaypoint(s, on ? null : w.x, w.y, pre + w.who); renderQuestJournal(el, s); };
 }
 
 // Suivi à l'écran : quête suivie (sinon la première en cours), avancement et distance. Rafraîchi 2 fois par seconde par quest_fx.
