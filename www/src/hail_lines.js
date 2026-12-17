@@ -4,6 +4,7 @@
 export const CALL = Object.freeze({
   purse: ['Halte ! Ta bourse ou ta vie.', 'Pas si vite. Ta bourse, et on reste amis.', 'Hé, toi ! Vide tes poches.', 'On ne bouge plus. La bourse.'],
   toll: ['Halte ! On paie le passage, ici : {c} cuivres.', 'Péage de la route : {c} cuivres, et tu passes.', 'Ici, on paie pour passer. {c} cuivres.'],
+  load: ['Halte ! Arrête ta carriole : la charge est à nous.', 'Tire sur les rênes, roulier. Ta cargaison, ou ta peau.', 'On ne bouge plus. Ce qu\'il y a sous la bâche : à nous.'],
   food: ['Halte ! Pose ton sac. On a faim.', 'Ce que tu portes à manger : donne.', 'Ton pain. Tout de suite.'],
   sur: ['Pas un geste. Ta bourse, doucement.', 'Chut. Ta bourse, sans faire d\'histoires.', 'Ne te retourne pas. La bourse.']
 });
@@ -37,11 +38,11 @@ const FOOD_FR = { bread: 'ton pain', meat: 'ta viande', fish: 'ton poisson', che
 export const foodFr = (k) => FOOD_FR[k] || 'tes vivres';
 export const pickLine = (pool, h) => (pool && pool.length ? pool[(h >>> 0) % pool.length] : '');
 // La sommation : ce qu'il demande, et comment (surgi de sa cachette, il parle bas).
-export const callLine = (dem, h, sur) => pickLine(sur && dem.k !== 'food' ? CALL.sur : CALL[dem.k] || CALL.purse, h).replace('{c}', dem.c | 0);
+export const callLine = (dem, h, sur) => pickLine(sur && dem.k !== 'food' && dem.k !== 'load' ? CALL.sur : CALL[dem.k] || CALL.purse, h).replace('{c}', dem.c | 0);
 // Les réponses du héros (même liste que celle d'un habitant) : libellés selon ce qu'on lui demande et ce qu'il a.
 export function answerLabels(dem, cash, food, round = 0) {
   const pay = dem.k === 'food' ? { k: 'pay', label: food ? `Tiens, prends ${foodFr(food)}.` : 'Prends ma bourse, je n\'ai rien à manger.', off: !food && cash <= 0 }
-    : dem.k === 'toll' ? { k: 'pay', label: `Voilà ton péage. (${Math.min(cash, dem.c | 0)} c)`, off: cash <= 0 } : { k: 'pay', label: `Prends ma bourse. (${cash} c)`, off: cash <= 0 };
+    : dem.k === 'load' ? { k: 'pay', label: `Prends la charge. (${dem.c | 0} sacs)` } : dem.k === 'toll' ? { k: 'pay', label: `Voilà ton péage. (${Math.min(cash, dem.c | 0)} c)`, off: cash <= 0 } : { k: 'pay', label: `Prends ma bourse. (${cash} c)`, off: cash <= 0 };
   const out = [pay];
   if (round === 0 && dem.k !== 'food') out.push({ k: 'haggle', label: `Je n'ai que ça… (${Math.floor(Math.min(cash, dem.k === 'toll' ? dem.c | 0 : cash) / 2)} c)`, off: cash < 2 });
   out.push({ k: 'poor', label: 'Je n\'ai rien sur moi.' }, { k: 'plead', label: 'Pitié, laisse-moi passer.' });

@@ -5,7 +5,7 @@
 // il vient à deux pas, la victime répond (hail.npcAnswer) après un temps, il réagit (hail.reactTo, settle) ; s'il insiste, elle répond
 // une seconde fois. Pendant l'échange, tous deux restent sur place : s.react[i] = { act: 'hail' } suspend la journée (npc_routine) et
 // npc_react ne fait pas fuir la victime. Après : il s'en va ; elle rentre se remettre (shelter), ou se bat, ou fuit, et il la poursuit.
-// Rouliers et cavaliers en route (e.cart, e.go) ne sont pas hélés ici. Transitoire : s.hl (hail.js) ; rien n'est sauvegardé.
+// Rouliers, cavaliers, voyageurs s'arrêtent le temps de l'échange (hail_road.js). Transitoire : s.hl (hail.js) ; rien n'est sauvegardé.
 import { MATH_CAPS } from './data_world.js';
 import { getNpc, setNpc } from './state.js';
 import { judge } from './judge.js';
@@ -14,17 +14,18 @@ import { strike } from './eco_hunt.js';
 import { isFighter, REACT } from './npc_react.js';
 import { HAIL, hl, robber, demandOf, npcAnswer, reactTo, settle, answerLine, roll, guardsNear } from './hail.js';
 import { callLine } from './hail_lines.js';
+import { mounted, gallop } from './hail_road.js';
 
 const FL = MATH_CAPS.FLAGS, N = {}, Q = {}, P = {}, NEAR = MATH_CAPS.NEAR_M / MATH_CAPS.CELL_M;
 const WANT = { attack: 1, ambush: 1, stand: 1 };
 const cheb = (a, b) => Math.max(Math.abs(a.gridX - b.gridX), Math.abs(a.gridY - b.gridY));
 const free = (n) => (n.bitFlags & (FL.ALIVE | FL.ASLEEP | FL.COMBAT)) === FL.ALIVE;
 
-// Peut-on héler v ? Un humain éveillé, d'un âge à porter une bourse, ni brigand, ni chez lui, ni déjà hélé aujourd'hui, ni occupé ailleurs.
+// Peut-on héler v ? Tout humain éveillé qui marche (enfant, voyageur, roulier, cavalier), ni brigand, ni chez lui, ni déjà hélé aujourd'hui.
 function prey(s, H, R, v) {
   if (v === s.playerIdx) return false;
   const q = getNpc(s, v, Q), e = s.ext[v] || {}, o = R[v], r = s.rt && s.rt[v];
-  if (!free(q) || q.bitFlags & (FL.HOSTILE | FL.BEAST) || (q.ageLife & 7) < 3 || H.dn[v] === s.day || e.cart !== undefined || e.go || e.tamed) return false;
+  if (!free(q) || q.bitFlags & (FL.HOSTILE | FL.BEAST) || (q.ageLife & 7) < 1 || H.dn[v] === s.day || e.go) return false; // tout le monde, roulier, cavalier, enfant ; pas l'assassin qui se glisse
   if ((o && o.t > s.tick && o.act !== 'shelter') || (r && r.in) || (s.wd && s.wd.up && s.wd.up[v] !== undefined)) return false; // au combat, déjà hélé, chez lui, sur le rempart
   return true;
 }
@@ -74,14 +75,14 @@ function end(s, H, R, b) { const o = H.b[b]; delete H.b[b]; if (o) { if (R[b] &&
 
 function step(s, H, R, b) {
   const o = H.b[b], n = getNpc(s, b, N), q = getNpc(s, o.v, Q), d = cheb(n, q);
-  if (!free(n) || !(q.bitFlags & FL.ALIVE) || q.bitFlags & FL.COMBAT || n.hp < o.hp || d > HAIL.voice + 4 || s.tick - o.t > HAIL.hold) { end(s, H, R, b); return; } // frappé, la proie lui échappe, ou trop long
+  if (!free(n) || !(q.bitFlags & FL.ALIVE) || q.bitFlags & FL.COMBAT || n.hp < o.hp || (d > HAIL.voice + 4 && o.ans !== 'flee') || s.tick - o.t > HAIL.hold) { end(s, H, R, b); return; } // frappé, la proie lui échappe, ou trop long
   if (R[b]) R[b].t = Math.max(R[b].t, s.tick + 50); if (R[o.v] && R[o.v].act === 'hail') R[o.v].t = R[b] ? R[b].t : s.tick + 50;
   if (o.ph === 0) { // il s'approche pendant qu'elle réfléchit
     if (d > HAIL.close && (s.tick + b) % 6 === 0) strike.toward(s, b, n, q.gridX, q.gridY);
     if (s.tick - o.t < HAIL.think) return;
     o.ans = npcAnswer(s, o.v, b, o.dem, o.n); o.ph = 1; o.t = s.tick;
     s.events.push({ t: 'hail', k: 'answer', a: o.v, d: b, ans: o.ans, n: o.n, line: answerLine(s, o.v, o.ans), tick: s.tick });
-    if (o.ans === 'flee') { R[o.v] = { act: 'shelter', t: s.tick + REACT.shelterT }; setNpc(s, o.v, { bitFlags: q.bitFlags | FL.FLEE }); } // elle détale tout de suite
+    if (o.ans === 'flee') { R[o.v] = { act: 'shelter', t: s.tick + REACT.shelterT }; if (mounted(s, o.v)) gallop(s, o.v); else if ((s.ext[o.v] || {}).cart === undefined) setNpc(s, o.v, { bitFlags: q.bitFlags | FL.FLEE }); } // elle détale ; le cavalier pique des deux, le voyageur file sur sa route
     return;
   }
   if (s.tick - o.t < HAIL.reply) return;

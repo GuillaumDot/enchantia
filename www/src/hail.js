@@ -1,7 +1,7 @@
 // www/src/hail.js — Les brigands interpellent avant d'attaquer (pur, 0 DOM/Three/aléa). Même règle pour tous : le héros ou un habitant
 // qu'un brigand a repéré (judge.js : il veut sa bourse et se sent de taille) n'est pas chargé d'emblée, il est hélé. La demande vient de
-// ce que le brigand veut : l'affamé veut le pain du sac, la bande qui vit sur le dos d'un bourg (ou le brigand qui doute) un péage, les
-// autres la bourse entière. La victime répond : payer, marchander, dire qu'elle n'a rien, supplier, crier que la garde arrive, le
+// ce que le brigand veut : au roulier sa charge (hail_road.js), à l'affamé le pain du sac ; la bande qui vit sur le dos d'un bourg (ou
+// le brigand qui doute) veut un péage, les autres la bourse entière. La victime répond : payer, marchander, dire qu'elle n'a rien, supplier, crier que la garde arrive, le
 // défier, fuir, dégainer ; un habitant choisit selon son caractère, sa bourse, ses forces et les gardes autour (npcAnswer). Le brigand
 // réagit selon la réponse ET ses envies (reactTo) : il prend et s'en va ; prend tout et cogne pour la leçon (sanguin ou taciturne très
 // sûr de lui) ; vide aussi le sac (rusé ou gourmand) ; fouille le menteur (rusé, méfiant, bourse qui tinte) ; épargne le miséreux ou
@@ -21,6 +21,7 @@ import { inParty, isFeud } from './relations.js';
 import { jingles } from './money.js';
 import { causeOf, causesOn, recOf, note } from './causes.js';
 import { REPLY, ANSWER, pickLine } from './hail_lines.js';
+import { ROAD, cartOfV, loadOf, mounted, loot } from './hail_road.js';
 
 const FL = MATH_CAPS.FLAGS, N = {}, O = {}, G = {};
 // voice : portée de la sommation (cases) ; close : il vient à deux pas ; toll : péage ; poor : en dessous, on est vraiment sans le sou ;
@@ -66,6 +67,7 @@ export function robber(s, i, v) {
 // Ce que b demande à v. mood : verdict de judge (attack, ambush, stand) : celui qui doute se contente d'un péage.
 export function demandOf(s, b, v, mood = 'attack') {
   const n = getNpc(s, b, N), q = getNpc(s, v, O), c = causeOf(s, b), cash = q.copper | 0, f = foodOf(s, v);
+  const ld = loadOf(s, v); if (ld > 0) return { k: 'load', c: Math.min(ld, ROAD.load + (roll(s, b, v, 2) & 1)), f: '' }; // le roulier : sa charge
   if (f && ((n.hunger | 0) >= HAIL.hungry || (c && c.famine))) return { k: 'food', c: 0, f };
   if (mood === 'stand' || (c && c.doing === 'racket')) return { k: 'toll', c: HAIL.toll, f: '' };
   return { k: 'purse', c: cash, f: '' };
@@ -74,15 +76,16 @@ export function demandOf(s, b, v, mood = 'attack') {
 // La réponse d'un habitant v hélé par b (round 1 : il a déjà répondu une fois, le brigand insiste).
 export function npcAnswer(s, v, b, dem, round = 0) {
   const q = getNpc(s, v, O), e = s.ext[v] || {}, tk = traitsOf(s, v).temper.k, J = judge(s, v, b), h = roll(s, v, b, round + 5), cash = q.copper | 0;
-  const has = dem.k === 'food' ? !!dem.f || cash > 0 : cash > 0, near = guardsNear(s, v, b);
+  const has = dem.k === 'food' ? !!dem.f || cash > 0 : dem.k === 'load' ? loadOf(s, v) > 0 || cash > 0 : cash > 0, near = guardsNear(s, v, b), ride = mounted(s, v);
   if ((q.ageLife & 7) < 3) return h < 50 ? 'plead' : 'flee';
   if (isFighter(q, e) || inParty(s, v)) return J.k === 'attack' || J.k === 'ambush' ? 'strike' : J.k === 'shun' ? (near && round === 0 ? 'warn' : 'pay') : 'defy'; // garde, chasseur, recrue
   if (near && round === 0 && h < 70) return 'warn';
+  if (ride && h < 55) return 'flee'; // en selle : il pique des deux
   if (!has) return h < 60 ? 'poor' : 'plead';
-  if (round === 0 && LIAR[tk] && h < 55) return dem.k === 'toll' ? 'haggle' : 'poor'; // le rusé ment, l'économe marchande
+  if (round === 0 && LIAR[tk] && h < 55) return dem.k === 'toll' || dem.k === 'load' ? 'haggle' : 'poor'; // le rusé ment, l'économe marchande
   if (round === 0 && (tk === 'thrifty' || tk === 'greedy') && h < 60) return 'haggle';
   if (PROUD[tk] && J.grit >= 0.8) return 'defy';
-  if (tk === 'wary' && speedOf(s, v) >= speedOf(s, b)) return 'flee';
+  if (tk === 'wary' && !cartOfV(s, v) && speedOf(s, v) >= speedOf(s, b)) return 'flee'; // le roulier ne laisse pas sa charrette
   if (SOFT[tk] && round === 0 && h < 60) return 'plead';
   return 'pay';
 }
@@ -92,23 +95,24 @@ export function npcAnswer(s, v, b, dem, round = 0) {
 export function reactTo(s, b, v, ans, dem, round = 0) {
   const J = judge(s, b, v), tk = traitsOf(s, b).temper.k, q = getNpc(s, v, O), cash = q.copper | 0, h = roll(s, b, v, round), age = q.ageLife & 7;
   const cruel = !!CRUEL[tk] && J.grit >= 2, soft = !!SOFT[tk], keen = !!KEEN[tk] || jingles(s, v), want = J.want, grit = J.grit, food = dem.f && foodOf(s, v) === dem.f ? dem.f : '';
-  const owed = dem.k === 'toll' ? Math.min(cash, dem.c | 0) : dem.k === 'food' ? (food ? 0 : cash) : cash; let r = 'take';
+  const owed = dem.k === 'toll' ? Math.min(cash, dem.c | 0) : dem.k === 'food' ? (food ? 0 : cash) : dem.k === 'load' ? 0 : cash, gd = dem.k === 'load' ? Math.min(dem.c | 0, loadOf(s, v)) : 0; let r = 'take';
   switch (ans) {
     case 'pay': r = cruel && h < 30 ? 'beat' : GRAB[tk] && grit >= 1.6 && h < 40 && foodOf(s, v) ? 'strip' : 'take'; break;
     case 'haggle': r = round > 0 ? 'take' : soft || want < 1 || h < 35 ? 'accept' : 'insist'; break;
-    case 'poor': r = cash < HAIL.poor ? (food ? 'take' : soft || h < 50 ? 'spare' : 'mock') : keen || h < 25 ? 'search' : soft ? 'spare' : 'mock'; break; // il ment ? le rusé le fouille
+    case 'poor': r = gd > 0 ? 'search' : cash < HAIL.poor ? (food ? 'take' : soft || h < 50 ? 'spare' : 'mock') : keen || h < 25 ? 'search' : soft ? 'spare' : 'mock'; break; // il ment ? le rusé le fouille
     case 'plead': r = soft || cash < HAIL.poor || age < 3 || age >= 4 ? (soft || h < 60 ? 'spare' : 'take') : cruel ? 'beat' : 'take'; break;
     case 'warn': r = guardsNear(s, v, b) || (GULL[tk] && h < 50) || h < 12 ? 'flee' : round > 0 ? (grit >= 1 ? 'attack' : 'back') : 'insist'; break;
     case 'defy': r = grit < 0.9 ? 'back' : PROUD[tk] || grit >= JUDGE.ambush || want >= JUDGE.hot || h < 50 ? 'attack' : 'back'; break;
     case 'mute': r = grit >= 1 ? 'attack' : 'back'; break;
-    case 'flee': r = want >= JUDGE.hot || (want >= 0.8 && speedOf(s, b) > speedOf(s, v)) ? 'chase' : 'mock'; break;
+    case 'flee': r = mounted(s, v) ? 'mock' : want >= JUDGE.hot || (want >= 0.8 && speedOf(s, b) > speedOf(s, v)) ? 'chase' : 'mock'; break;
     case 'strike': r = grit < 0.6 ? 'back' : 'attack'; break;
   }
-  if ((r === 'take' || r === 'beat') && !owed && !food) r = soft ? 'spare' : 'mock'; // rien à prendre
+  if ((r === 'take' || r === 'beat') && !owed && !food && !gd) r = soft ? 'spare' : 'mock'; // rien à prendre
   const c = r === 'accept' ? Math.floor(owed / 2) : r === 'take' || r === 'beat' ? owed : r === 'strip' || r === 'search' ? cash : 0;
+  const g = !gd ? 0 : r === 'accept' ? Math.max(1, gd >> 1) : r === 'take' || r === 'beat' ? gd : r === 'strip' || r === 'search' ? gd + ROAD.more : 0; // sacs de la charrette
   const f = r === 'strip' ? foodOf(s, v) : (r === 'take' || r === 'beat' || r === 'search') && dem.k === 'food' ? food : '';
   const pool = r === 'insist' && ans === 'warn' ? REPLY.bluff : r === 'take' && ans !== 'pay' ? REPLY.grab : REPLY[r]; // il prend malgré les larmes
-  return { r, c, f, ans, line: pickLine(pool, h + 7), beat: r === 'beat' || (r === 'search' && cruel) };
+  return { r, c, f, g, ans, line: pickLine(pool, h + 7), beat: r === 'beat' || (r === 'search' && cruel) };
 }
 
 // Applique la réaction R de b envers v : transferts, coup, calme, événements. Retourne R.
@@ -116,14 +120,14 @@ export function settle(s, b, v, R) {
   const n = getNpc(s, b, N), q = getNpc(s, v, O), c = Math.min(R.c | 0, q.copper | 0);
   if (c > 0) { setNpc(s, v, { copper: (q.copper | 0) - c }); setNpc(s, b, { copper: (getNpc(s, b, N).copper | 0) + c }); }
   if (R.f) { const a = xt(s, v).inv, z = xt(s, b).inv; if ((a[R.f] | 0) > 0) { a[R.f]--; if (!a[R.f]) delete a[R.f]; z[R.f] = (z[R.f] | 0) + 1; } else R.f = ''; }
-  R.c = c;
+  R.c = c; R.g = R.g > 0 ? (R.gk = loot(s, b, v, R.g)).length : 0; // la charge passe de la charrette à son sac
   if (R.beat) { const hp = getNpc(s, v, O).hp | 0, d = Math.min(HAIL.beat + ((n.level | 0) >> 1), hp - 1); if (d > 0) strike(s, b, v, d); } // la leçon, jamais le coup de grâce
-  if (v !== s.playerIdx && R.r !== 'insist') setNpc(s, v, { moral: Math.max(0, (getNpc(s, v, O).moral | 0) - (c > 0 || R.f ? 20 : 8)) });
+  if (v !== s.playerIdx && R.r !== 'insist') setNpc(s, v, { moral: Math.max(0, (getNpc(s, v, O).moral | 0) - (c > 0 || R.f || R.g ? 20 : 8)) });
   if (LEAVE[R.r]) xt(s, b).calm = s.tick + HAIL.calm; // il a ce qu'il voulait, ou il renonce : il ne revient pas à la charge
-  s.events.push({ t: 'hail', k: 'react', a: b, d: v, r: R.r, ans: R.ans, c, f: R.f, line: R.line, tick: s.tick });
-  if (c > 0 || R.f) {
-    s.events.push({ t: 'robbed', idx: v, by: b, c, f: R.f, how: 'hail', tick: s.tick }); // souvenir, nouvelle, route évitée (memo_feed, tid_born, news)
-    const g = s.ext[b] && s.ext[b].grp; if (g !== undefined && causesOn(s) && recOf(s, g)) note(s, 'rob', g, { x: q.gridX, y: q.gridY, coins: c, food: R.f ? 1 : 0, prey: v }, 1);
+  s.events.push({ t: 'hail', k: 'react', a: b, d: v, r: R.r, ans: R.ans, c, f: R.f, g: R.g, line: R.line, tick: s.tick });
+  if (c > 0 || R.f || R.g) {
+    s.events.push({ t: 'robbed', idx: v, by: b, c, f: R.f, g: R.g, how: 'hail', tick: s.tick }); // souvenir, nouvelle, route évitée (memo_feed, tid_born, news)
+    const g = s.ext[b] && s.ext[b].grp; if (g !== undefined && causesOn(s) && recOf(s, g)) note(s, 'rob', g, { x: q.gridX, y: q.gridY, coins: c, food: R.f ? 1 : 0, goods: R.g, prey: v }, 1);
   }
   return R;
 }

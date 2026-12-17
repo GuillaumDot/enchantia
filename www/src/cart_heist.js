@@ -125,6 +125,7 @@ export function heistChoose(s, i, k, c) {
 // Un cavalier retient-il sa bête cette minute ? 1 : oui (mains levées, à terre, ou le héros le hèle) ; < 0 : cases de plus (il fuit).
 stepRiders.hold = (s, i, e, n) => {
   const H = s.wt && s.wt.heist, st = H && H.get(i); if (st) return st.k === 'run' ? (mountOf(s, i) >= 0 ? -2 : -1) : 1;
+  if (s.hl && s.hl.gal && s.hl.gal[i] > s.tick) return -2; const ov = s.react && s.react[i]; if (ov && ov.act === 'hail') return 1; // un brigand le hèle : il s'arrête, ou file au galop (hail_road.js)
   if (s.playerIdx < 0 || s.combat) return 0;
   const T = transientOf(s), d = cheb(n, getNpc(s, s.playerIdx, P)), now = clock(s);
   if (d > 1) { if (T.hail && T.hail[0] === i && d > 3) delete T.hail; return 0; }

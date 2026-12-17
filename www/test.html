@@ -701,13 +701,14 @@ Object.assign(EXPORTS, {
   gfx_bivouac: 'campDrivers' });
 // <<< mine et corons
 // >>> sommations des brigands : listes ajoutées à part, pour ne pas heurter les lignes partagées (tools/addmod.mjs)
-CORE.push('hail_lines', 'hail', 'hail_npc', 'hail_hero'); ALL.push('hail_lines', 'hail', 'hail_npc', 'hail_hero', 'hail_fx');
+CORE.push('hail_lines', 'hail', 'hail_npc', 'hail_hero', 'hail_road'); ALL.push('hail_lines', 'hail', 'hail_npc', 'hail_hero', 'hail_fx', 'hail_road');
 Object.assign(EXPORTS, {
   hail_lines: 'CALL ANSWER REPLY foodFr pickLine callLine answerLabels',
   hail: 'HAIL ANSWERS LEAVE roll hl foodOf guardsNear robber demandOf npcAnswer reactTo settle answerLine',
   hail_npc: 'stepHails',
   hail_hero: 'hailOn hailBegin hailAnswer hailStep hailChoices hailChoose',
-  hail_fx: 'feedHailFx' });
+  hail_fx: 'feedHailFx',
+  hail_road: 'ROAD cartOfV loadOf mounted loot gallop' });
 // <<< sommations des brigands
 const assert = (c, m) => { if (!c) throw new Error(m || 'assertion'); };
 async function test(name, fn) { try { await fn(); results.push([true, name]); } catch (e) { results.push([false, name, e && (e.stack || e.message) || String(e)]); } }
@@ -7847,6 +7848,44 @@ await test('Sommations : le brigand hèle avant d\'attaquer (héros et habitants
   // branchements
   const sc = await src('sim_core'), nr = await src('npc_routine'), na = await src('npc_react'), th = await src('threat'), mn = await src('main');
   assert(/stepHails\(s\); stepReactions\(s\)/.test(sc) && /ov\.act === 'hail'/.test(nr) && /act === 'hail'\)\) continue/.test(na) && /hailStep\(s, i, n, t, d, p, dt, out\)/.test(th) && /feedHailFx\(app, ev\)/.test(mn), 'branchements');
+});
+await test('Sommations sur les routes : le roulier s\'arrête et donne sa charge, le cavalier retient sa bête ou file au galop, l\'enfant aussi est hélé', async () => {
+  const H = M.hail, HN = M.hail_npc, HR = M.hail_road, CV = M.caravan, RD = M.riders, CM = M.cart_make, GOODS = M.economy.GOODS;
+  const s = createWorldState(7); M.collide.installCollide(s, M.grid.getCell); const hero = spawn(s, { gridX: 30, gridY: 96, bitFlags: FL.PLAYER, copper: 50, level: 3 }); s.playerIdx = hero; s.ext[hero] = { perks: [], traits: [], inv: {}, gear: { weapon: 'fists', armor: null }, spells: {}, points: 0 };
+  M.town_life.populateTowns(s); M.world_tick.installWorld(s); s.minute = 700; s.tick = 2000; s.day = 3;
+  const L = CV.cartsOf(s), awake = (i) => setNpc(s, i, { bitFlags: getNpc(s, i).bitFlags & ~FL.ASLEEP }), c = L.find((q) => q.st < 2 && q.drv >= 0), d = c.drv; awake(d); c.g = { 1: 6, 3: 2 };
+  for (let i = 0; i < s.npcCount; i++) { const z = getNpc(s, i, {}); if (i !== hero && i !== d && i !== c.h && Math.hypot(z.gridX - c.cx, z.gridY - c.cy) < 20) setNpc(s, i, { gridX: z.gridX + 500 }); } // route déserte
+  const b = spawn(s, { gridX: c.cx + 3, gridY: c.cy, faction: 2, bitFlags: FL.HOSTILE, level: 9, hp: 120, maxHp: 120 }); s.ext[b] = { perks: [], traits: [], inv: {}, gear: { weapon: 'sword', armor: null }, spells: {}, points: 0 };
+  setNpc(s, hero, { gridX: c.cx + 6, gridY: c.cy + 8 });
+  // ce qu'il demande au roulier : sa charge ; le roulier ne laisse pas sa charrette ; « rien » devant une bâche pleine : il fouille
+  const dem = H.demandOf(s, b, d, 'attack'); assert(HR.cartOfV(s, d) === c && HR.loadOf(s, d) === 8 && dem.k === 'load' && dem.c >= 2, 'au roulier : la charge ' + JSON.stringify(dem));
+  for (let r = 0; r < 2; r++) assert(H.npcAnswer(s, d, b, dem, r) !== 'flee', 'le roulier ne fuit pas sa charrette');
+  assert(H.reactTo(s, b, d, 'poor', dem).r === 'search', 'rien ? la bâche est pleine : il fouille');
+  // il paie : les sacs passent vraiment de la charrette au sac du brigand
+  const R = H.settle(s, b, d, H.reactTo(s, b, d, 'pay', dem)), inv = s.ext[b].inv, got = Object.keys(inv).reduce((a, k) => a + inv[k], 0);
+  assert(R.g >= 2 && got === R.g && HR.loadOf(s, d) === 8 - R.g && Object.keys(inv).every((k) => GOODS.includes(k)) && s.events.some((e) => e.t === 'robbed' && e.idx === d && e.g === R.g), 'la charge change de mains ' + JSON.stringify(R));
+  // hélé, l'attelage attend ; relâché, il repart
+  const run = (n) => { for (let k = 0; k < n; k++) { s.minute++; s.tick += 10; awake(d); CV.stepCarts(s); } }, k0 = c.k + ':' + c.r;
+  s.react = { [d]: { act: 'hail', tg: b, t: s.tick + 9999 } }; run(12); assert(c.k + ':' + c.r === k0 && c.fl === undefined, 'hélé : l\'attelage attend');
+  s.react = {}; run(15); assert(c.k + ':' + c.r !== k0, 'relâché : il repart');
+  // de bout en bout : sommation, réponse, réplique, sur la route
+  s.minute = 700; s.hl = null; const c2 = L.find((q) => q !== c && q.st < 2 && q.drv >= 0), d2 = c2.drv; awake(d2); c2.g = { 0: 5 };
+  for (let i = 0; i < s.npcCount; i++) { const z = getNpc(s, i, {}); if (i !== hero && i !== d2 && i !== c2.h && i !== b && Math.hypot(z.gridX - c2.cx, z.gridY - c2.cy) < 20) setNpc(s, i, { gridX: z.gridX + 500 }); }
+  delete s.ext[b].calm; setNpc(s, b, { gridX: c2.cx + 3, gridY: c2.cy }); setNpc(s, hero, { gridX: c2.cx + 6, gridY: c2.cy + 8 }); const ev0 = s.events.length; let held = 0;
+  for (let k = 0; k < 300; k++) { HN.stepHails(s); if (HN.stepHails.of(s, b) && s.react[d2] && s.react[d2].act === 'hail') held = 1; s.tick++; if (held && !HN.stepHails.of(s, b)) break; }
+  const hv = s.events.slice(ev0).filter((e) => e.t === 'hail' && (e.a === b || e.d === b));
+  assert(held && hv[0] && hv[0].k === 'call' && hv[0].d === d2 && hv[0].dem === 'load' && hv.some((e) => e.k === 'react'), 'le roulier hélé, de bout en bout ' + hv.map((e) => e.k + ':' + (e.dem || e.ans || e.r || '')));
+  // cavaliers : hélé il retient sa bête ; en fuite il pique des deux, et un homme à pied ne le rattrape pas
+  const S = CM.studs(s); for (const id in S) S[id] = [2, 3, 4]; s.minute = 365; RD.stepRidersDay(s); const RL = s.w.rid || []; assert(RL.length > 0, 'des cavaliers');
+  const i = RL[0], e = s.ext[i], n = getNpc(s, i, {}); awake(i); assert(HR.mounted(s, i), 'en selle');
+  s.react = { [i]: { act: 'hail', tg: b, t: s.tick + 999 } }; assert(RD.stepRiders.hold(s, i, e, n) === 1, 'hélé : il retient sa bête');
+  HR.gallop(s, i); assert(RD.stepRiders.hold(s, i, e, n) === -2 && H.reactTo(s, b, i, 'flee', { k: 'purse', c: 10, f: '' }).r === 'mock', 'au galop : on ne le rattrape pas');
+  // tout le monde : l'enfant aussi est hélé
+  const s3 = createWorldState(915); s3.minute = 720; s3.tick = 400; s3.day = 2; s3.playerIdx = spawn(s3, { gridX: 30, gridY: 30, bitFlags: FL.PLAYER, copper: 5, level: 2 }); s3.ext[s3.playerIdx] = { perks: [], traits: [], inv: {}, gear: { weapon: 'fists', armor: null }, spells: {}, points: 0 };
+  const b3 = spawn(s3, { gridX: 14, gridY: 10, faction: 2, bitFlags: FL.HOSTILE, level: 3 }); s3.ext[b3] = { perks: [], traits: [], inv: {}, gear: { weapon: 'fists', armor: null }, spells: {}, points: 0 };
+  const kid = spawn(s3, { gridX: 10, gridY: 10, faction: 1, bitFlags: FL.CIVIL, level: 0, ageLife: 1, copper: 4 }); s3.ext[kid] = { perks: [], traits: [], inv: {}, gear: { weapon: 'fists', armor: null }, spells: {}, points: 0 };
+  for (let k = 0; k < 40 && !HN.stepHails.of(s3, b3); k++) { HN.stepHails(s3); s3.tick++; }
+  const o3 = HN.stepHails.of(s3, b3); assert(o3 && o3.v === kid, 'l\'enfant aussi est hélé');
 });
 // <<< tests sommations
 const ok = results.filter((r) => r[0]).length;
