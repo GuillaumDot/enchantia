@@ -73,7 +73,7 @@ export function newsFacts(s, i) {
   const add = (line, lvl = 1, id = '') => { if (line && !F.some((f) => f.line === line)) F.push({ line, lvl, id }); };
   if (OUT.has(role)) { const c = ask('causeOf', s, i); add(c && c.line ? 'Tu veux des nouvelles ? ' + c.line : ''); add(seasonLine(s, role), 0); return F; }
   add(mourning(s, i));
-  const R = ask('realmNews', s, x, y) || [], H = ask('heardHere', s, x, y) || []; for (const r of R.concat(H)) if (r && r.lvl >= 2) add(r.line, 2, r.id); // ce que des gens ont apporté jusqu'ici (tidings.js)
+  const R = ask('realmNews', s, x, y) || [], H = (ask('heardHere', s, x, y) || []).concat(newsFacts.more ? newsFacts.more(s, i) : []); for (const r of R.concat(H)) if (r && r.lvl >= 2) add(r.line, 2, r.id); // ce que des gens ont apporté jusqu'ici (tidings.js)
   const pl = plightOf(s, tn, role); if (pl && pl.line) add(pl.line, pl.harm >= 2 ? 2 : 1); else if (/^(hunter|guard|farmer|scout)$/.test(role)) add(wildNear(s, tn, role)); // sans registre des causes : ce qui vit autour
   const T = tn !== undefined && tn < 100 ? townOf(s, tn) : null;
   if (role === 'merchant' && T) add(marketReport.say(s, tn));
@@ -81,7 +81,7 @@ export function newsFacts(s, i) {
   if (T && T.want >= 2) add('Le grenier est vide. On saute des repas depuis des jours.');
   if (T && T.cold >= 2) add('Plus une bûche au bourg. Les vieux ont froid la nuit.');
   if (role === 'farmer' || role === 'hunter') add(seasonLine(s, role), 0);
-  for (const r of R) if (r && r.lvl < 2) add(r.line, r.lvl | 0, r.id);
+  for (const r of R.concat(newsFacts.more ? newsFacts.more(s, i) : [])) if (r && r.lvl < 2) add(r.line, r.lvl | 0, r.id); // newsFacts.more : ce qu'il a appris en route (npc_cross.js)
   if (tn !== undefined) { const st = standing(s, tn); if (ST_FR[st]) add(ST_FR[st], 0); }
   const un = ask('unrestOf', s, tn); if (un && un.line) add(un.line, un.lvl || 2); // complot, grogne (royaume vivant)
   const k = ask('kingOf', s); if (k && k.line && role === 'guard') add(k.line);

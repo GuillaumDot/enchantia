@@ -5,6 +5,7 @@
 import { MATH_CAPS } from './data_world.js';
 import { getNpc, setNpc } from './state.js';
 import { DISC, GATES, discLevel, nextGate, openGate, gainXp, learn, tierOf } from './disciplines.js';
+import { personOf } from './npc_names.js';
 
 const FL = MATH_CAPS.FLAGS, N = {}, P = {};
 export const LESSON = Object.freeze({ teach: 40, lead: 10, near: 5, fee: [25, 0, 90, 0], daily: 8, xp: 45, trust: 20 });
@@ -62,8 +63,13 @@ export function takeLesson(s, m) {
 export function masterLine(s, m) {
   let best = -1, bl = LESSON.teach - 1;
   for (let d = 0; d < DISC.length; d++) { const l = discLevel(s, m, d); if (l > bl) { bl = l; best = d; } }
-  return best < 0 ? '' : ` ${bl >= GATES[2].need ? 'Peu me valent' : 'Je connais mon affaire'} : ${DISC[best].fr.toLowerCase()}, ${tierOf(bl).toLowerCase()}.`;
+  if (best < 0) return '';
+  const at = AT[DISC[best].k] || `En ${DISC[best].fr.toLowerCase()}`, T = tierOf(bl), f = personOf(s, m).sex;
+  if (T === 'Légende') return ` ${at}, on me tient pour une légende.`;
+  return ` ${at}, ${bl >= GATES[2].need ? 'peu me valent : ' : ''}je suis ${(f ? TIER_F[T] : T).toLowerCase()}.`;
 }
+const AT = { melee: 'Au corps à corps', tir: 'Au tir', forge: 'À la forge', remedes: 'Pour les remèdes', terre: 'Aux travaux de la terre', traque: 'À la traque', cercle: 'Pour les cercles' };
+const TIER_F = { 'Maître': 'Maîtresse', Expert: 'Experte', Compagnon: 'Compagne', Apprenti: 'Apprentie' };
 
 // Le maître vivant le plus proche du héros pour la discipline d (niveau >= need) : { idx, dist, lvl } ou null. Sert de rumeur à la fiche.
 export function nearestMaster(s, d, need) {
