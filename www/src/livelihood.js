@@ -39,6 +39,7 @@ export function tradeOf(s, i, n = getNpc(s, i, N), e = s.ext[i] || E0) {
   if ((n.ageLife & 7) < 3) return 'child';
   if (e.unit !== undefined) return 'soldier';
   const role = npcRole(n, e); if (role === 'beggar') return 'beggar';
+  if (e.jt && TRADES[e.jt]) return e.jt; // commis chez un patron (boss.js) : le métier de son patron
   if (role === 'mayor') return 'mayor';
   if (COURT.test(role)) return 'court';
   const tn = townIdx(e); if (tn < 0) return 'site';
@@ -85,7 +86,7 @@ export function wageDue(s, i, n, e, tn, winter) {
   if (n.bitFlags & FL.EMPLOYEE) return 0; // payé par son maître (domain.js)
   const key = tradeOf(s, i, n, e), T = TRADES[key]; if (!T || !T[1]) return 0;
   const base = T[winter ? 2 : 1] * tradeRuns(s, key, tn);
-  return Math.max(0, Math.round(key === 'smith' && n.level < 5 ? base / 2 : base)); // l'apprenti touche demi-gage
+  return Math.max(0, Math.round(e.jt ? base * 0.6 : key === 'smith' && n.level < 5 ? base / 2 : base)); // l'apprenti touche demi-gage ; le commis d'un patron, 6 sur 10 (boss.JOB.hand)
 }
 // Le soir (needs.js) : verse le gage depuis la caisse du bourg ; ce que la caisse n'a pas pu payer reste dû et se sait.
 export function wagePay(s, i, n, e, tn, winter) {

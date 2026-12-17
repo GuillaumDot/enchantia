@@ -24,8 +24,8 @@ function toast(app, text) {
 export function feedMateFx(app, e) {
   const s = app.state, m = meshOf(app, e.idx), R = m && m.userData.rig, hero = meshOf(app, s.playerIdx);
   if (!m) return;
-  if (e.t === 'mate_say' || e.t === 'mate_go') {
-    const to = e.to !== undefined && e.to >= 0 ? meshOf(app, e.to) : e.t === 'mate_say' ? hero : null, go = () => { say(app, m, e.text); if (to && R && R.flow && !R.flow.stance) faceToward(m, to.position.x, to.position.z); };
+  if (e.t === 'mate_say' || e.t === 'mate_go' || e.t === 'job_say') { // job_say : patron, commis, compagnon de route (boss_day.jobSay)
+    const to = e.to !== undefined && e.to >= 0 ? meshOf(app, e.to) : e.t !== 'mate_go' ? hero : null, go = () => { say(app, m, e.text); if (to && R && R.flow && !R.flow.stance) faceToward(m, to.position.x, to.position.z); };
     if (e.late > 0) setTimeout(go, e.late * 1000); else go(); return;
   }
   if (e.t === 'mate_eye') {
@@ -39,4 +39,4 @@ export function feedMateFx(app, e) {
   if (e.t === 'camp_set') { say(app, m, e.text); if (hero && R && R.flow && !R.flow.stance) faceToward(m, hero.position.x, hero.position.z); if (e.why === 'resume') toast(app, 'Pendant ton absence, les tiens ont monté le camp.'); return; }
   if (e.t === 'camp_shift') { say(app, m, e.text); const o = meshOf(app, e.to); if (o) { look(m, o.position.x, o.position.z, 2, 2); const r = o.userData.rig; if (r && r.has && r.has('nod')) setTimeout(() => r.play(o, 'nod'), 900); } }
 }
-feedMateFx.reads = /^(mate_(say|go|eye|ask)|pet_(ask|act)|camp_(set|shift))$/;
+feedMateFx.reads = /^(mate_(say|go|eye|ask)|pet_(ask|act)|camp_(set|shift)|job_say)$/;

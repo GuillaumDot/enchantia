@@ -805,6 +805,17 @@ ALL.push('gfx_small_wood');
 Object.assign(EXPORTS, {
   gfx_small_wood: 'WOOD_GFX stepWoodGfx' });
 // <<< faune des bois
+// >>> patrons et route : listes ajoutées à part, pour ne pas heurter les lignes partagées (tools/addmod.mjs)
+CORE.push('boss', 'boss_lines', 'boss_day', 'boss_talk', 'boss_npc', 'travel_with', 'boss_tick'); ALL.push('boss', 'boss_lines', 'boss_day', 'boss_talk', 'boss_npc', 'travel_with', 'boss_tick');
+Object.assign(EXPORTS, {
+  boss: 'POST TKEYS JOB jobsOf heroJob handOf tradeOfPost tradeFr bossTrade workSpot shiftOf onShift hhmm handsOf wageOf tolOf roomAt askRoom hireAt leaveJob',
+  boss_lines: 'TECH MIS YES NO IDLE busyLine terms STRIKE EARLY LAST FIRE PAY GREET QUIT SEEK ROAD WHERE',
+  boss_day: 'bossName jobSay atWork jobClip payOwed giveMission teach endJob strike stepBossDay jobAct useJob jobCard',
+  boss_talk: 'bossChoices bossChoose',
+  boss_npc: 'SEEKER bossNpcDay seekGoal askVerb lateAct stepBossNpc seekLine',
+  travel_with: 'RD wayOf roadOf roadJoin roadPart roadHold hiringNear stepRoad stepRoadPairs roadChoices roadChoose',
+  boss_tick: 'installBoss stepBoss' });
+// <<< patrons et route
 const assert = (c, m) => { if (!c) throw new Error(m || 'assertion'); };
 async function test(name, fn) { try { await fn(); results.push([true, name]); } catch (e) { results.push([false, name, e && (e.stack || e.message) || String(e)]); } }
 const src = (m) => (globalThis.__readSrc ? globalThis.__readSrc(m) : fetch(SRC + m + '.js').then((r) => r.text()));
@@ -8691,6 +8702,95 @@ await test('Dialogue : « Que penses-tu de… ? » (le roi, le guet, son bourg, 
   assert(/questHome\(s, q\)/.test(ui) && /masterHome\(s\)/.test(ui) && /setWaypoint/.test(ui) && /homeLine\.back/.test(ap) && /\|vw\|home\|/.test(pt) && /installViews\(s\)/.test(sc) && /stepViewsDay\(s\)/.test(sc), 'journal, apprentissage, patience, cœur : branchés');
 });
 // <<< tests avis et parole
+// >>> tests patrons et route
+await test('Patron : demander une place, vivre à ses heures, travailler (bouton Action), tâche du jour, paie au soir, tours de main, avertissements, renvoi et rancune', async () => {
+  const X = async (m) => M[m] || await import(SRC + m + '.js'), SC = await X('sim_core'), BO = M.boss, BD = M.boss_day, IN = await X('interact_npc'), Q = await X('quests'), G = await X('gameplay'), EC = await X('economy'), KN = await X('knack');
+  const s = createWorldState(7); M.collide.installCollide(s, M.grid.getCell); SC.populateWorld(s, { name: 'Aldric' }); SC.installSim(s);
+  const hero = s.playerIdx, bs = s.ext.map((e, i) => i).filter((i) => BO.roomAt(s, i).ok && !/^(mayor|foreman)$/.test(BO.bossTrade(s, i)));
+  assert(bs.length >= 3, 'des patrons qui ont de la place : ' + bs.length);
+  const b = bs.find((i) => BO.bossTrade(s, i) === 'smith') ?? bs[0], t = BO.bossTrade(s, b), sh = BO.shiftOf(s, b), tn = s.ext[b].town, T = EC.townOf(s, tn);
+  assert(sh.a >= 6 * 60 && sh.a <= 8 * 60 && sh.z >= 17 * 60 && sh.z <= 20 * 60 && sh.l0 > sh.a && sh.l1 > sh.l0, 'ses heures à lui (emploi du temps décalé) : ' + JSON.stringify(sh));
+  s.minute = sh.z + 30; const W = BO.workSpot(s, b);
+  assert(IN.npcChoices(s, b, 'root').some((c) => c.k === 'jb:ask'), 'on peut lui demander une place');
+  const ask = IN.npcChoose(s, b, 'jb:ask'); assert(ask.mode === 'job' && /De .* à .*, repas de .* le soir, selon l'ouvrage/.test(ask.text) && IN.npcChoices(s, b, 'job')[0].k === 'jb:yes', 'il dit ses conditions : ' + ask.text);
+  const yes = IN.npcChoose(s, b, 'jb:yes'), h = BO.heroJob(s); assert(h && h.b === b && h.ph === 2 && /demain/.test(yes.text) && BO.handsOf(s, b) === 1, 'pris le soir : on commence demain');
+  assert(BO.askRoom(s, hero, bs.find((i) => i !== b)).why === 'busy' && IN.npcChoices(s, b, 'root').some((c) => c.k === 'jb:quit'), 'un seul patron à la fois ; on peut partir');
+  // jour 1 : à l'heure, au travail, tâche faite, payé, premier tour de main
+  s.day++; s.minute = sh.a - 50; BD.stepBossDay(s); assert(h.d === s.day && h.ph === 0, 'nouveau jour');
+  s.minute = sh.a - 40; BD.stepBossDay(s); assert(h.rm && (s.qnews || []).some((x) => /Ouvrage chez/.test(x)), 'rappel avant l\'heure');
+  setNpc(s, hero, { gridX: W.x, gridY: W.y }); s.minute = sh.a - 20;
+  const e0 = BD.useJob(s); assert(!e0.ok && /Pas avant/.test(e0.text) && h.st === 0, 'avant l\'heure : il refuse (on réveille la maison)');
+  s.minute = sh.a; s.events = []; BD.stepBossDay(s); const q = (s.quests || []).find((x) => x.jb && !x.done);
+  assert(h.ph === 1 && h.in === sh.a && h.st === 0 && q && q.giver === h.be && /^Ouvrage/.test(q.ti), 'accueilli, tâche du jour confiée : ' + (q && q.say));
+  const it = BD.jobAct(s, getNpc(s, hero)); assert(it && it.kind === 'job' && it.label === 'Travailler' && it.tier === M.act_rank.PRIO.use, 'bouton Action : Travailler');
+  assert(G.interact(s, null, it) === 'Au travail.' && s.wt.jw, 'il se met à l\'ouvrage');
+  const c0 = getNpc(s, hero).copper, k0 = (s.ext[hero].kn || {})[BO.POST[t][1]] | 0; let acts = 0;
+  for (let m = sh.a + 1; m < sh.z; m++) { s.minute = m; s.events = []; if (!s.wt.jw && BO.onShift(sh, m)) BD.useJob(s); BD.stepBossDay(s); acts += s.events.filter((x) => x.t === 'npc_act' && x.idx === hero && x.kind === 'job').length; }
+  assert(acts > 50 && h.wk > sh.len * 0.6 && h.lp >= sh.z - 1, 'les gestes du métier à l\'ouvrage : ' + acts + ' gestes, ' + h.wk + ' min');
+  if (q.kind === 'fetch') { s.ext[hero].inv[q.key.endsWith('_') ? q.key + 'iron' : q.key] = q.n; } else q.have = 1;
+  if (!q.done) Q.turnInQuest(s, b); assert(q.done && !q.fail, 'tâche du jour rendue');
+  const tw0 = T ? T.c : 0, bc0 = getNpc(s, b).copper; s.minute = sh.z; s.events = []; BD.stepBossDay(s);
+  const got = getNpc(s, hero).copper - c0, day = s.events.find((x) => x.t === 'job_day');
+  assert(h.ph === 2 && got > 0 && day && day.pay === got && !day.why && h.ow === 0, 'payé au soir : ' + got + ' c');
+  assert(got === (T ? tw0 - T.c : 0) + (bc0 - getNpc(s, b).copper), 'la paie sort de la caisse du bourg et de sa bourse, rien n\'est créé');
+  assert(h.dw === 1 && s.ext[hero].tq[t] === 1 && ((s.ext[hero].kn || {})[BO.POST[t][1]] | 0) > k0 && s.events.some((x) => x.t === 'job_tech'), 'un tour de main appris, la main progresse');
+  // jour 2 : absent ; jour 3 : en retard ; puis la porte
+  s.day++; s.minute = sh.a; BD.stepBossDay(s); setNpc(s, hero, { gridX: W.x + 60, gridY: W.y }); s.minute = sh.z; BD.stepBossDay(s);
+  assert(h.st === 1 && h.ow === 0, 'absent : un avertissement, rien à payer');
+  s.day++; s.minute = sh.a; BD.stepBossDay(s); s.minute = sh.a + 70; setNpc(s, hero, { gridX: W.x, gridY: W.y }); s.qnews = []; BD.stepBossDay(s);
+  const tol = BO.tolOf(s, b); assert(h.st === 2 && (tol > 3 || s.qnews.some((x) => /Encore une fois/.test(x)) || !BO.heroJob(s)), 'en retard : un avertissement de plus (' + tol + ' de patience)');
+  for (let d = 0; d < 6 && BO.heroJob(s); d++) { s.day++; s.minute = sh.a; BD.stepBossDay(s); setNpc(s, hero, { gridX: W.x + 60, gridY: W.y }); s.minute = sh.z; BD.stepBossDay(s); }
+  assert(!BO.heroJob(s) && BO.askRoom(s, hero, b).why === 'ban' && BO.handsOf(s, b) === 0 && /porte/.test(IN.npcChoose(s, b, 'jb:ask').text), 'mis à la porte : il ne le reprend pas de sitôt');
+  assert(/stepBoss\(s, clk\)/.test(await src('sim_core')) && /installBoss\(s\)/.test(await src('sim_core')) && /jobAct\(s, p\)/.test(await src('gameplay')), 'branché sur la simulation et le bouton Action');
+});
+await test('Patrons entre habitants : chercher une place, être pris (son métier, son ouvrage, 6/10 du gage), traîner au lit, être rabroué, apprendre, être chassé ; le commis retrouve son ancien rôle', async () => {
+  const X = async (m) => M[m] || await import(SRC + m + '.js'), SC = await X('sim_core'), BO = M.boss, BN = M.boss_npc, LV = await X('livelihood'), MG = await X('mind_goals'), NR = await X('npc_routine');
+  const s = createWorldState(7); M.collide.installCollide(s, M.grid.getCell); SC.populateWorld(s, { name: 'Aldric' }); SC.installSim(s);
+  assert(MG.chooseGoal.more.includes(BN.seekGoal) && NR.stepNpcRoutines.habit.late && NR.stepNpcRoutines.drive.road, 'crochets posés (cerveau, routine)');
+  const k = BN.bossNpcDay(s), sk = s.ext.map((e, i) => i).filter((i) => s.ext[i] && s.ext[i].sk);
+  assert(k >= 1 && sk.length === k, 'des habitants sans ouvrage vont demander une place : ' + k);
+  const w = sk[0], b = s.ext[w].sk[0], t = BO.bossTrade(s, b), job0 = s.ext[w].job, g = BN.seekGoal(s, w, 'work');
+  assert(g && g.k === 'seek' && g.S[0].k === 'ask' && g.S[0].to === b, 'but du cerveau : aller voir le patron');
+  const n = getNpc(s, b); setNpc(s, w, { gridX: n.gridX + 1, gridY: n.gridY }); setNpc(s, s.playerIdx, { gridX: n.gridX + 3, gridY: n.gridY });
+  s.mind[w] = { k: g.k, S: g.S, si: 0, born: s.day * 1440 + s.minute, life: 1080 }; s.mindSet.add(w); s.minute = 9 * 60;
+  const ev = []; for (let q = 0; q < 40 * 10 && !BO.handOf(s, w); q++) { SC.simTick(s); ev.push(...s.events.filter((x) => /^job_/.test(x.t))); }
+  const c = BO.handOf(s, w), e = s.ext[w];
+  assert(c && c[2] === b && e.jt === t && LV.tradeOf(s, w) === t && !e.sk && ev.some((x) => x.t === 'job_hire' && x.idx === w), 'pris : il tient le métier de son patron');
+  const wd = LV.wageDue(s, w, getNpc(s, w), e, s.ext[b].town, false), bd = LV.wageDue(s, b, getNpc(s, b), s.ext[b], s.ext[b].town, false); assert(wd > 0 && wd < bd, 'commis : 6 sur 10 du gage : ' + wd + ' / ' + bd);
+  let late = 0, tech = 0, fired = false; const tl = BO.tolOf(s, b);
+  for (let d = 0; d < 60 && !fired; d++) {
+    s.day++; s.events = []; BN.bossNpcDay(s); const L = s.wt.jl.m;
+    if (L.has(w)) { late++; const v = L.get(w); s.minute = v[0] - 5; assert(BN.lateAct(s, w, 'work') === 'sleep', 'il traîne au lit'); s.minute = v[0] + 1; assert(BN.lateAct(s, w, 'work') === 'work', 'puis il arrive'); }
+    if (s.events.some((x) => x.t === 'job_tech' && x.idx === w)) tech++;
+    fired = !BO.handOf(s, w);
+  }
+  assert(tech >= 2 && ((e.tq || {})[t] | 0) >= 2, 'il apprend les tours de main du métier : ' + tech);
+  assert(late >= 1, 'certains matins, en retard : ' + late);
+  if (!fired) { BO.leaveJob(s, w, 'quit'); }
+  assert(!e.jt && e.job === job0 && !BO.handOf(s, w), 'parti ou chassé : il retrouve son ancien rôle (' + job0 + ')' + (fired ? ', chassé après ' + tl + ' avertissements' : ''));
+  assert(BO.jobsOf(s).L.length <= BO.JOB.max, 'pas plus de ' + BO.JOB.max + ' contrats entre habitants');
+});
+await test('Faire route ensemble : « Où vas-tu ? », il attend le héros qui traîne, cause, remercie à l\'arrivée et dit qui embauche ; deux voyageurs qui vont au même endroit font route ensemble', async () => {
+  const X = async (m) => M[m] || await import(SRC + m + '.js'), SC = await X('sim_core'), TW = M.travel_with, IN = await X('interact_npc'), MW = await X('mind_will'), NR = await X('npc_routine');
+  const s = createWorldState(7); M.collide.installCollide(s, M.grid.getCell); SC.populateWorld(s, { name: 'Aldric' }); SC.installSim(s);
+  const hero = s.playerIdx, ps = s.ext.map((e, i) => i).filter((i) => s.ext[i] && i !== hero && getNpc(s, i).bitFlags & M.data_world.MATH_CAPS.FLAGS.CIVIL && (getNpc(s, i).ageLife & 7) >= 3 && !s.ext[i].follow);
+  const i = ps[0], j = ps[1], n = getNpc(s, i), tx = n.gridX + 30, ty = n.gridY, now = s.day * 1440 + s.minute;
+  const plan = (a) => { s.mind[a] = { k: 'sell', S: [{ k: 'go', x: tx, y: ty, r: 1 }], si: 0, born: now, life: 1080, tx, ty }; s.mindSet.add(a); };
+  plan(i); setNpc(s, hero, { gridX: n.gridX + 1, gridY: n.gridY }); MW.favor(s, i, hero, 20);
+  assert(TW.wayOf(s, i) && IN.npcChoices(s, i, 'root').some((c) => c.k === 'rd:where'), 'il va loin : « Où vas-tu ? »');
+  const wh = IN.npcChoose(s, i, 'rd:where'); assert(wh.mode === 'road' && /Je vais/.test(wh.text) && IN.npcChoices(s, i, 'road')[0].k === 'rd:join', 'il dit où il va : ' + wh.text);
+  const jn = IN.npcChoose(s, i, 'rd:join'); assert(TW.roadOf(s) && TW.roadOf(s).i === i && s.events.some((x) => x.t === 'road_join'), 'faisons route ensemble : ' + jn.text);
+  setNpc(s, hero, { gridX: n.gridX + 9, gridY: n.gridY }); assert(NR.stepNpcRoutines.drive(s, i, getNpc(s, i), {}, 'work').act === 'rest', 'le héros traîne : il l\'attend');
+  setNpc(s, hero, { gridX: n.gridX + 2, gridY: n.gridY }); assert(TW.roadHold(s, i, getNpc(s, i)) === null, 'le héros le rejoint : il repart');
+  s.qnews = []; TW.roadOf(s).t = -99; TW.stepRoad(s); assert(s.qnews.length === 1, 'il cause en marchant : ' + s.qnews[0]);
+  const a0 = MW.affOf(s, i, hero); setNpc(s, i, { gridX: tx, gridY: ty }); setNpc(s, hero, { gridX: tx + 2, gridY: ty }); s.qnews = []; s.events = []; TW.stepRoad(s);
+  assert(!TW.roadOf(s) && MW.affOf(s, i, hero) > a0 && s.events.some((x) => x.t === 'road_end' && x.ok) && s.qnews.length >= 1, 'arrivés : il remercie (' + s.qnews[0] + ')');
+  const m = getNpc(s, j); plan(i); plan(j); setNpc(s, i, { gridX: m.gridX + 1, gridY: m.gridY }); s.mind[i].tx = tx; s.mind[j].tx = tx;
+  setNpc(s, j, { gridX: m.gridX, gridY: m.gridY }); s.mind[i].tx = m.gridX + 30; s.mind[i].ty = m.gridY; s.mind[j].tx = m.gridX + 31; s.mind[j].ty = m.gridY;
+  const f0 = MW.affOf(s, i, j); s.minute = 600; s.events = []; const np = TW.stepRoadPairs(s); assert(np >= 1 && (f0 >= 100 || MW.affOf(s, i, j) > f0) && s.events.some((x) => x.t === 'road_pair'), 'deux voyageurs font route ensemble : ' + np + ' ' + f0 + '->' + MW.affOf(s, i, j) + ' ' + JSON.stringify([TW.wayOf(s, i), TW.wayOf(s, j), getNpc(s, i).gridX, getNpc(s, j).gridX]));
+  assert(TW.stepRoadPairs(s) === 0, 'une fois par jour la même paire');
+});
+// <<< tests patrons et route
 const ok = results.filter((r) => r[0]).length;
 const lines = results.map((r) => (r[0] ? '✅ ' : '❌ ') + r[1] + (r[2] ? '\n   ' + r[2] : ''));
 globalThis.__RESULTS__ = { ok, total: results.length, lines };
