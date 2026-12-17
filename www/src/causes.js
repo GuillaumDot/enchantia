@@ -99,12 +99,12 @@ const WHO = { // [un seul, plusieurs (n)]
   bear: ['Un ours', (n) => `${n} ours`], wyrm: ['Le wyrm', () => 'Le wyrm'], eel: ['Le serpent géant', () => 'Le serpent géant'], bandit: ['Un brigand isolé', (n) => `Une bande de ${n} brigands`],
   folk: ['Un chasseur', (n) => `${n} chasseurs`], mage: ['Un mage ermite', (n) => `${n} ermites`], thief: ['Un voleur', (n) => `Une pègre de ${n} voleurs`],
   outlaw: ['Un banni retranché', (n) => `${n} hors-la-loi retranchés`],
-  fox: ['Un renard', (n) => (n === 2 ? 'Un couple de renards' : `Une famille de ${n} renards`)], lynx: ['Un lynx', (n) => `Une mère lynx et ${n === 2 ? 'son petit' : `ses ${n - 1} petits`}`], chamois: ['Un chamois isolé', (n) => `Une harde de ${n} chamois`], ghoul: ['Une goule', (n) => `Un nid de ${n} goules`] };
-const PREY = { stag: 'les cerfs', boar: 'les sangliers', wolf: 'les loups', chamois: 'les chamois', fox: 'les renards' };
+  fox: ['Un renard', (n) => (n === 2 ? 'Un couple de renards' : `Une famille de ${n} renards`)], lynx: ['Un lynx', (n) => `Une mère lynx et ${n === 2 ? 'son petit' : `ses ${n - 1} petits`}`], chamois: ['Un chamois isolé', (n) => `Une harde de ${n} chamois`], roe: ['Un chevreuil seul', (n) => `Une harde de ${n} chevreuils`], ghoul: ['Une goule', (n) => `Un nid de ${n} goules`] };
+const PREY = { stag: 'les cerfs', boar: 'les sangliers', wolf: 'les loups', chamois: 'les chamois', roe: 'les chevreuils', fox: 'les renards' };
 const ORIGIN = { ruin: (t) => `des paysans ${placeOf(t)} ruinés par la disette`, desert: (t) => `des déserteurs de la garde ${placeOf(t)}`, banned: (t) => `des bannis ${placeOf(t)}`, hunger: (t) => `des affamés ${placeOf(t)}` };
 const many = (n, one, more) => `${n} ${n > 1 ? more : one}`, v = (c, one, more) => (c.n > 1 ? more : one);
 const DOING = {
-  herd: { graze: () => 'pâture là où l\'herbe et l\'eau la retiennent', roam: () => 'a fui ses prédateurs et cherche une autre pâture', starve: () => 'maigrit sous la neige' },
+  herd: { graze: (c) => (c.sp === 'roe' ? 'broute ronces, pousses et glands sous le couvert des bois' : 'pâture là où l\'herbe et l\'eau la retiennent'), roam: () => 'a fui ses prédateurs et cherche une autre pâture', starve: () => 'maigrit sous la neige' },
   pack: { hunt: (c) => `chasse ${PREY[c.preySp] || 'le gibier'} de son territoire`, raid: (c) => `affamée, s'en prend au bétail ${placeOf(townName(c.town))}${c.toll ? ` : ${many(c.toll, 'bête prise', 'bêtes prises')} en ${CAUSE.window} jours` : ''}`,
     starve: () => 'meurt de faim : plus de gibier à sa portée', roam: () => 'a changé de territoire pour suivre le gibier', '': () => 'tient son territoire' },
   bear: { roam: () => 'a quitté son territoire pour trouver à manger', forage: () => 'vit de baies, de racines et de poisson', den: () => 'hiberne dans son antre', raid: (c) => `affamé, descend sur les ruchers et le bétail ${placeOf(townName(c.town))}`, hunt: () => 'chasse les jeunes sangliers', starve: () => 'ne trouve plus de quoi vivre' },

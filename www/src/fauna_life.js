@@ -47,9 +47,9 @@ function raid(s, g, r, H, I, h, ok) { // le bétail d'une ferme (ok : espèces q
   return 1;
 }
 
-function lynxHunt(s, g, r, H, I, R, h) { // chamois, faon d'une harde de cerfs, renard : le plus proche hors de vue
+function lynxHunt(s, g, r, H, I, R, h) { // chevreuil, chamois, faon d'une harde de cerfs, renard : le plus proche hors de vue
   let best = null, bd = H.reach;
-  for (const q of gameNear(I, g.x, g.y, H.reach, -1).list) if (q.dd < bd && !inView(s, q.x, q.y) && (q.sp === 'chamois' || (q.sp === 'stag' && pick(s, q, true) >= 0))) { best = q; bd = q.dd; }
+  for (const q of gameNear(I, g.x, g.y, H.reach, -1).list) if (q.dd < bd && !inView(s, q.x, q.y) && (q.sp === 'chamois' || q.sp === 'roe' || (q.sp === 'stag' && pick(s, q, true) >= 0))) { best = q; bd = q.dd; }
   for (const q of I.G.values()) { if (q.sp !== 'fox' || !q.n || !R[q.id] || inView(s, q.x, q.y)) continue; const d = Math.hypot(q.x - g.x, q.y - g.y); if (d < bd) { best = q; bd = d; } }
   if (!best) return g.hun >= H.desperate ? raid(s, g, r, H, I, h, (sp) => sp === 'goat' || sp === 'sheep') : 0;
   if ((hash2D(g.id, h, s.seed ^ 0x1e7c) >>> 0) % 100 >= H.odds + (g.hun >= H.desperate ? 15 : 0)) return 0;

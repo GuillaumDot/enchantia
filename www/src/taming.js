@@ -21,7 +21,8 @@ export const TAME = Object.freeze({
   wyrm: { fr: 'Wyrm', food: ['heart', 'meat'], need: [9, 9, 9], lvl: [75, 75, 75], calm: 200, trick: 'roar', order: 'Rugis !' },
   fox: { fr: 'Renard', food: ['meat', 'berries'], need: [2, 3, 5], lvl: [3, 12, 35], calm: 500, trick: 'track', order: 'Cherche !' }, // fauna.js : la goule ne se dompte pas
   lynx: { fr: 'Lynx', food: ['meat', 'fish'], need: [3, 5, 7], lvl: [15, 30, 55], calm: 300, trick: 'watch', order: 'Guette !' },
-  chamois: { fr: 'Chamois', food: ['herb', 'hay', 'berries'], need: [3, 4, 6], lvl: [8, 20, 40], calm: 500, trick: 'watch', order: 'Guette !', crouch: true }
+  chamois: { fr: 'Chamois', food: ['herb', 'hay', 'berries'], need: [3, 4, 6], lvl: [8, 20, 40], calm: 500, trick: 'watch', order: 'Guette !', crouch: true },
+  roe: { fr: 'Chevreuil', food: ['berries', 'herb', 'hay'], need: [3, 4, 6], lvl: [8, 20, 40], calm: 600, trick: 'watch', order: 'Guette !', crouch: true }
 });
 export const STAGE_FR = Object.freeze(['Sauvage', 'Apprivoisée', 'Dressée', 'Apex']);
 export const BOND = Object.freeze({ feed: 8, snack: 2, pet: 3, kill: 6, hunt: 3, drill: 35, apex: 100, grow: 1.4 });

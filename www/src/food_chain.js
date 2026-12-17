@@ -13,7 +13,7 @@ import { huntSmall } from './small_life.js';
 
 const FL = MATH_CAPS.FLAGS, N = {}, SUMMER = MATH_CAPS.DAYS_SUMMER, YEAR = SUMMER + MATH_CAPS.DAYS_WINTER;
 // Ce que vaut une proie, en points de faim pour qui la dévore (partagés entre les mangeurs). Un petit compte pour moitié.
-export const MEAT = Object.freeze({ stag: 480, boar: 400, cow: 800, pig: 400, sheep: 320, goat: 300, chicken: 50, horse: 800, chamois: 260, fox: 60, lynx: 150 });
+export const MEAT = Object.freeze({ stag: 480, boar: 400, cow: 800, pig: 400, sheep: 320, goat: 300, chicken: 50, horse: 800, chamois: 260, roe: 200, fox: 60, lynx: 150 });
 // rate : faim par heure (+1 l'hiver) ; at : faim qui fait chasser ; reach / stock : portée (cases) du gibier / du bétail ;
 // odds + per x adultes : chances (%) ; desperate : faim qui fait descendre sur les fermes même quand il reste du gibier.
 export const HUNGER = Object.freeze({

@@ -800,6 +800,11 @@ Object.assign(EXPORTS, {
   views_talk: 'VTALK crossView chatViews barkView viewChoices viewChoose installViews',
   quest_home: 'homeAt whereSay homeLine questHome masterHome homePlaces installQuestHome' });
 // <<< avis et parole
+// >>> faune des bois : listes ajoutées à part, pour ne pas heurter les lignes partagées (tools/addmod.mjs)
+ALL.push('gfx_small_wood');
+Object.assign(EXPORTS, {
+  gfx_small_wood: 'WOOD_GFX stepWoodGfx' });
+// <<< faune des bois
 const assert = (c, m) => { if (!c) throw new Error(m || 'assertion'); };
 async function test(name, fn) { try { await fn(); results.push([true, name]); } catch (e) { results.push([false, name, e && (e.stack || e.message) || String(e)]); } }
 const src = (m) => (globalThis.__readSrc ? globalThis.__readSrc(m) : fetch(SRC + m + '.js').then((r) => r.text()));
@@ -8140,7 +8145,7 @@ await test('Faune : renard des lisières, lynx des hardes, chamois des hauteurs,
   assert(A.relocate(s, ch.ids, lp[0] + 14, lp[1]) === ch.ids.length, 'la harde passe près du lynx'); for (const i of ch.ids) Object.assign(s.ext[i], { den: [lp[0] + 14, lp[1]], home: [lp[0] + 14, lp[1]] });
   for (const i of L.ids) setNpc(s, i, { hunger: 150 }); s.events.length = 0;
   assert(hourly('lynx', L.id, 17, () => s.events.some((e) => e.t === 'cause' && e.k === 'kill' && e.g === L.id)), 'le lynx a chassé');
-  const dk = s.events.find((e) => e.t === 'death' && e.cause === 'prey' && e.g === L.id); assert(dk && s.ext[dk.idx].kind === 'chamois' && !(s.minute >= 9 * 60 && s.minute < 17 * 60), 'un chamois, hors du plein jour');
+  const dk = s.events.find((e) => e.t === 'death' && e.cause === 'prey' && e.g === L.id); assert(dk && ['chamois', 'roe'].includes(s.ext[dk.idx].kind) && !(s.minute >= 9 * 60 && s.minute < 17 * 60), 'un chamois (ou un chevreuil des bois voisins), hors du plein jour');
   // la goule vit des morts : un corps sans sépulture, puis les tombes, puis la faim
   const H = gh[0], hp = R[H.id].p, body = spawn(s, { faction: 1, gridX: hp[0] + 6, gridY: hp[1] }); setNpc(s, body, { bitFlags: FL.DEAD, hp: 0 });
   for (const i of H.ids) setNpc(s, i, { hunger: 120 }); s.events.length = 0; s.minute = 23 * 60;
@@ -8173,6 +8178,33 @@ await test('Faune : renard des lisières, lynx des hardes, chamois des hauteurs,
   assert(!s.events.some((e) => e.t === 'cause' && e.k === 'born' && FA.FAUNA[e.sp] && e.sp !== 'ghoul'), 'pas de portée hors du printemps');
   assert(C.worldCheck(s) === '', C.worldCheck(s));
   const sv = await M.save.saveLocalTlv(s); assert(sv.size < C.SIM.SAVE_MAX, 'sauvegarde ' + sv.size);
+});
+
+await test('Faune des bois : une harde de chevreuils par canton de forêt, gibier du lynx et des loups ; écureuils, passereaux, papillons, lucioles, chauves-souris autour du héros', async () => {
+  const C = await import(SRC + 'sim_core.js'), Z = M.causes, FA = M.fauna, FS = M.fauna_seed, H = M.habitat, Sm = M.small_life, WF = await import(SRC + 'wild_fate.js');
+  const THREE = await import('./vendor/three.module.min.js'), GW = await import(SRC + 'gfx_small_wood.js');
+  const s = createWorldState(7); M.collide.installCollide(s, M.grid.getCell); C.populateWorld(s, { name: 'Veilleur' }); C.installSim(s);
+  const R = s.w.cz.g, O = {}, roe = () => [...Z.groupsOf(s, true).G.values()].filter((g) => g.sp === 'roe' && g.n && R[g.id]), r0 = roe();
+  assert(r0.length >= 10 && r0.length <= FS.NICHE.roe, 'des hardes de chevreuils, une par canton de bois : ' + r0.length);
+  assert(r0.every((g) => R[g.id].k === 'herd' && g.ids.every((i) => s.ext[i].kind === 'roe') && FA.FAUNA.roe.bio.includes(M.biome.sampleBiome(s.seed, R[g.id].p[0], R[g.id].p[1], O).b) && H.quiet(R[g.id].p[0], R[g.id].p[1]) >= FS.NICHE.roeQuiet), 'dans les bois, au calme');
+  assert(r0.every((g) => r0.every((q) => q === g || Math.hypot(R[q.id].p[0] - R[g.id].p[0], R[q.id].p[1] - R[g.id].p[1]) >= FS.NICHE.roeApart)), 'chacune son canton');
+  assert(FA.eats({}, { beastVar: 0, stage: 1 }, { kind: 'roe' }) && FA.eats({ kind: 'lynx' }, { beastVar: 3, stage: 1 }, { kind: 'roe' }) && !FA.eats({ kind: 'fox' }, { beastVar: 3, stage: 1 }, { kind: 'roe' }), 'loups et lynx le chassent, pas le renard');
+  const g0 = r0[0]; assert(H.gameNear(Z.groupsOf(s, true), g0.x, g0.y, 3).n >= g0.n && H.herdRoom.pasture(s.seed, 'roe', g0.x, g0.y) === H.forage(s.seed, g0.x, g0.y), 'c\'est du gibier, qui vit du sous-bois');
+  assert(/chevreuils/.test(Z.causesOf(s).find((c) => c.id === g0.id).line), 'sa fiche parle de chevreuils');
+  s.season = 0; for (let d = 0; d < 24; d++) { s.day++; WF.stepWildFate(s, Z.groupsOf(s, true), R); }
+  assert(roe().every((g) => g.n <= FA.FAUNA.roe.room + 1) && roe().reduce((n, g) => n + g.n, 0) <= FS.NICHE.roe * (FA.FAUNA.roe.room + 1), 'de petites hardes, même après les naissances : ' + roe().map((g) => g.n).join(','));
+  // la petite faune des bois : lue dans le pays et la saison
+  const [dx, dy] = R[g0.id].p; s.day = 8; const w = Sm.smallAt.wood(s, dx, dy); s.day = 28; const wi = Sm.smallAt.wood(s, dx, dy);
+  assert(w.squirrel > 0.4 && w.song > 0.5 && wi.squirrel < w.squirrel && wi.moth === 0 && wi.glow === 0 && wi.bat === 0, 'été / hiver : ' + JSON.stringify([w, wi]));
+  const ctx = { scene: new THREE.Scene(), tier: 1 }, p = { gridX: dx, gridY: dy }, run = (n) => { const mx = {}; let r; for (let i = 0; i < n; i++) { r = GW.stepWoodGfx(ctx, s, p, 0.1); for (const k in r) mx[k] = Math.max(mx[k] | 0, r[k]); } mx.last = r; return mx; };
+  s.day = 8; s.weather = 0; s.minute = 10 * 60; const md = run(600); assert(md.squirrels >= 1 && md.songbirds >= 1 && md.glows === 0 && md.bats === 0, 'le jour : ' + JSON.stringify(md));
+  const q = ctx.wood.s, i = [0, 1, 2, 3, 4, 5].find((k) => q[k * 10 + 3] === 1 || q[k * 10 + 3] === 4); assert(i >= 0, 'un écureuil au pied d\'un tronc ou accroché');
+  p.gridX = Math.round(q[i * 10 + 6] / 2); p.gridY = Math.round(q[i * 10 + 7] / 2); for (let k = 0; k < 8; k++) GW.stepWoodGfx(ctx, s, p, 0.1);
+  assert(q[i * 10 + 3] === 2 || q[i * 10 + 3] === 3 || q[i * 10 + 3] === 0, 'le héros approche : il file vers la cime');
+  p.gridX = dx; p.gridY = dy; s.minute = 23 * 60; const mn = run(600), L = mn.last; assert(L.squirrels === 0 && L.songbirds === 0 && L.moths === 0 && mn.glows >= 1, 'la nuit d\'été, ceux du jour sont rentrés : ' + JSON.stringify(mn));
+  s.minute = 20 * 60; assert(run(900).bats >= 1, 'les chauves-souris au crépuscule');
+  assert(ctx.scene.children.filter((o) => o.name === 'small_wood').length === 4, 'quatre appels de dessin');
+  assert(C.worldCheck(s) === '', C.worldCheck(s)); const sv = await M.save.saveLocalTlv(s); assert(sv.size < C.SIM.SAVE_MAX, 'sauvegarde ' + sv.size);
 });
 // <<< tests faune
 // >>> tests puits et marchés

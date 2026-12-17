@@ -7,12 +7,12 @@
 import { MATH_CAPS } from './data_world.js';
 import { getNpc, hash2D } from './state.js';
 import { registry, setState, note, tally } from './causes.js';
-import { herdRoom, grass, openDens, gameNear, stockNear, densOf, bestRange, beside, HABITAT } from './habitat.js';
+import { herdRoom, openDens, gameNear, stockNear, densOf, bestRange, beside, HABITAT } from './habitat.js';
 import { bring, relocate, relead, inView } from './cause_acts.js';
 import { MEAT } from './food_chain.js';
 import { FAUNA } from './fauna.js';
 
-const FL = MATH_CAPS.FLAGS, N = {}, VAR = { wolf: 0, boar: 1, bear: 2, stag: 3, chamois: 3 };
+const FL = MATH_CAPS.FLAGS, N = {}, VAR = { wolf: 0, boar: 1, bear: 2, stag: 3, chamois: 3, roe: 3 };
 export const FATE = Object.freeze({ pack: 6, birth: Object.freeze({ stag: 4, boar: 4, wolf: 8, bear: 30 }), famine: 2, lone: 80, reach: 60, harried: 3 });
 const roll = (s, a, b, k) => (hash2D(a, s.day * 7 + b, s.seed ^ 0xfa7e) >>> 0) % k;
 
@@ -34,11 +34,11 @@ function cub(s, g, v, n = 1) { // n petits naissent au gîte
 const young = (s, g, k) => g.ids.filter((i) => i !== g.lead && (getNpc(s, i, N).stage | 0) >= 1).slice(-k); // ceux qui partent : de jeunes adultes
 
 function herdDay(s, I, R, g, r, winter) {
-  const room = herdRoom(s.seed, g.sp, g.x, g.y);
+  const room = Math.min(herdRoom(s.seed, g.sp, g.x, g.y), FAUNA[g.sp] ? FAUNA[g.sp].room : 9); // le chevreuil vit en petites hardes (fauna.js)
   if (winter) { setState(s, g.id, g.hun > 150 ? 'starve' : 'graze'); return; }
   if (r.a && s.day - r.a[0] <= 2 && tally.of(s, r) >= FATE.harried && !g.near) { // décimée par les loups : la harde cherche une pâture loin d'eux
     const packs = densOf(I, R, ['pack', 'apex']), far = (c) => Math.min(...packs.map((q) => Math.hypot(q[0] - c.x, q[1] - c.y)), 999);
-    const c = openDens(s, g.sp, g.x, g.y, HABITAT.span, densOf(I, R, ['herd'], g.id)).filter((o) => grass(s.seed, o.x, o.y) >= 0.4 && far(o) > HABITAT.pack).sort((a, b) => far(b) - far(a))[0];
+    const c = openDens(s, g.sp, g.x, g.y, HABITAT.span, densOf(I, R, ['herd'], g.id)).filter((o) => herdRoom.pasture(s.seed, g.sp, o.x, o.y) >= 0.4 && far(o) > HABITAT.pack).sort((a, b) => far(b) - far(a))[0];
     if (c && relocate(s, g.ids, c.x, c.y)) { for (const i of g.ids) Object.assign(s.ext[i], { den: [c.x, c.y], home: [c.x, c.y] }); setState(s, g.id, 'roam'); r.a = null; note(s, 'move', g.id, { x: c.x, y: c.y }); return; }
   }
   if (r.st === 'roam' && s.day - r.d >= 3) setState(s, g.id, 'graze');
@@ -48,7 +48,7 @@ function herdDay(s, I, R, g, r, winter) {
     if (o && relocate(s, g.ids, o.x, o.y)) { Object.assign(s.ext[g.ids[0]], { grp: o.id, den: [o.x, o.y], home: [o.x, o.y], lead: o.lead }); note(s, 'merge', g.id, { to: o.id }); return; }
   }
   if (g.n > room + 1 && !g.near) { // trop nombreux pour la pâture : de jeunes adultes vont fonder une harde ailleurs
-    const c = openDens(s, g.sp, g.x, g.y, HABITAT.span, densOf(I, R, ['herd', 'pack'])).find((o) => grass(s.seed, o.x, o.y) >= 0.4);
+    const c = openDens(s, g.sp, g.x, g.y, HABITAT.span, densOf(I, R, ['herd', 'pack'])).find((o) => herdRoom.pasture(s.seed, g.sp, o.x, o.y) >= 0.4);
     const go = young(s, g, Math.floor(g.n / 2));
     if (c && go.length >= 2) { const id = newGroup(s, 'herd', 'graze'); regroup(s, go, id, c.x, c.y); note(s, 'split', g.id, { to: id, n: go.length, x: c.x, y: c.y }); return; }
   }
