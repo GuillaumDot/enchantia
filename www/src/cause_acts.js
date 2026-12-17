@@ -1,8 +1,8 @@
 // www/src/cause_acts.js — Les gestes du monde hors de la vue du héros (pur, 0 DOM/Three/aléa) : une bête dévorée, un petit qui naît,
 // une meute qui change de territoire, un paysan ruiné qui rejoint une bande, un brigand qui déserte. Rien ne se fait sous les yeux du
 // joueur (la bulle de 24 cases reste à eco_hunt / npc_routine) : on ne téléporte jamais un être qu'il voit, ni vers un lieu qu'il voit.
-// Une naissance reprend d'abord la place d'une bête de même espèce morte et enterrée (même modèle, même numéro) : la sauvegarde ne
-// grossit pas à chaque portée, et le monde peut vivre des centaines de jours sous le plafond de 600 êtres.
+// Une naissance reprend d'abord la place d'une bête morte et enterrée (de même espèce si possible) : la sauvegarde ne grossit pas à
+// chaque portée, et le monde peut vivre des centaines de jours sous le plafond (SIM.NPC_MAX).
 import { MATH_CAPS } from './data_world.js';
 import { dispatchIntent, getNpc, setNpc } from './state.js';
 import { checkClearance, getCell } from './grid.js';
@@ -54,12 +54,13 @@ function freeCell(s, x, y) { // case dégagée près de (x, y), lue sans génér
 export function bring(s, x, y, npc, extra = {}) {
   if (inView(s, x, y)) return -1;
   const at = freeCell(s, x, y); if (!at) return -1;
-  let i = -1;
-  if (npc.bitFlags & FL.BEAST) for (let j = 0; j < s.npcCount && i < 0; j++) {
+  let i = -1, any = -1;
+  if (npc.bitFlags & FL.BEAST) for (let j = 0; j < s.npcCount && i < 0; j++) { // même espèce d'abord (même modèle), sinon toute place de bête libre
     const f = s.dv.getUint32(j * 64 + 32, true), e = s.ext[j];
-    if (!(f & FL.BEAST) || f & GONE || s.dv.getUint8(j * 64 + 27) !== (npc.beastVar | 0) || (e && e.kind) !== extra.kind || (e && (e.tamed || e.follow || e.cart))) continue;
-    i = j;
+    if (!(f & FL.BEAST) || f & GONE || (e && (e.tamed || e.follow || e.cart))) continue;
+    if (s.dv.getUint8(j * 64 + 27) === (npc.beastVar | 0) && (e && e.kind) === extra.kind) i = j; else if (any < 0) any = j;
   }
+  if (i < 0) i = any; // sinon la place d'un cerf enterré accueille un louveteau (main.js refait le modèle) : moins de places, boucles plus courtes
   if (i >= 0) {
     new Uint8Array(s.npcBuf, i * 64, 64).fill(0); forget(s, i);
     setNpc(s, i, { entityId: i + 1, hp: 80, maxHp: 80, moral: 128, loyalty: 128, ageLife: 3, level: 1, bodyFat: 100, bodyFitness: 100, zone: 1, ...npc, gridX: at[0], gridY: at[1] });
@@ -90,7 +91,7 @@ export function toOutlaw(s, i, gid, den, work) {
   const n = getNpc(s, i, N), e = s.ext[i]; if (!e || !(n.bitFlags & FL.ALIVE)) return false;
   if (e.town !== undefined || e.house) e.was = [e.town ?? -1, e.house || null, e.work || null, e.cls | 0, e.job || ''];
   for (const k of ['town', 'house', 'wf', 'job', 'site']) delete e[k];
-  Object.assign(e, { grp: gid, den, hearth: den, home: [den[0] + (i % 3) - 1, den[1] + ((i >> 2) % 3) - 1], work: work || den, lead: -1 });
+  Object.assign(e, { grp: gid, den, hearth: den, home: [den[0] + (i % 3) - 1, den[1] + ((i >> 2) % 3) - 1], work: work || den, lead: -1, bj: s.day }); // bj : jour d'entrée (recrue sept jours, band_rank.js)
   setNpc(s, i, { faction: 2, bitFlags: (n.bitFlags & ~(FL.CIVIL | FL.EMPLOYEE)) | FL.HOSTILE });
   forget(s, i);
   if (!inView(s, n.gridX, n.gridY)) relocate(s, [i], den[0], den[1], true);

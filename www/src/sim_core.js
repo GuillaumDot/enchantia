@@ -67,7 +67,7 @@ import { installReserve } from './reserve_talk.js'; // réserve des habitants : 
 import { smells } from './reserve.js'; import { reactTo } from './hail.js';
 
 const FL = MATH_CAPS.FLAGS, N = {};
-export const SIM = Object.freeze({ TICK_S: 0.1, TICKS_PER_MIN: 10, TICKS_PER_DAY: 14400, NPC_MAX: 768, SAVE_MAX: 90000 }); // NPC_MAX = tampon de state.createWorldState (un mort garde sa place : 100 jours approchent 600)
+export const SIM = Object.freeze({ TICK_S: 0.1, TICKS_PER_MIN: 10, TICKS_PER_DAY: 14400, NPC_MAX: 2048, SAVE_MAX: 90000 }); // NPC_MAX = tampon de state.createWorldState (createWorldState.CAP ; un humain mort garde sa place, une place de bête se reprend)
 
 // Monde neuf : le héros d'abord (son départ décide de l'écart des meutes), puis bourgs, nature, bétail. À appeler après installCollide.
 export function populateWorld(s, hero) {

@@ -770,6 +770,14 @@ Object.assign(EXPORTS, {
   gfx_caps: 'capsFrame',
   arm_clear: 'CLEAR' });
 // <<< capsules des habits
+// >>> êtres autonomes : listes ajoutées à part, pour ne pas heurter les lignes partagées (tools/addmod.mjs)
+CORE.push('wild_return', 'band_rank', 'band_view'); ALL.push('wild_return', 'band_rank', 'band_view', 'band_talk');
+Object.assign(EXPORTS, {
+  wild_return: 'RETURN wildReturn',
+  band_rank: 'BAND rankOf rankName bandOf stepBandRanks',
+  band_view: 'VIEW viewOf stanceOf stanceLine stepBandViews',
+  band_talk: 'TALK heroBand bandMate bandChoices bandChoose' });
+// <<< êtres autonomes
 const assert = (c, m) => { if (!c) throw new Error(m || 'assertion'); };
 async function test(name, fn) { try { await fn(); results.push([true, name]); } catch (e) { results.push([false, name, e && (e.stack || e.message) || String(e)]); } }
 const src = (m) => (globalThis.__readSrc ? globalThis.__readSrc(m) : fetch(SRC + m + '.js').then((r) => r.text()));
@@ -8360,6 +8368,46 @@ await test('Sommations sur les routes : le roulier s\'arrête et donne sa charge
   const o3 = HN.stepHails.of(s3, b3); assert(o3 && o3.v === kid, 'l\'enfant aussi est hélé');
 });
 // <<< tests sommations
+// >>> tests êtres autonomes
+await test('Êtres autonomes : plafond 2048 tenu par la sauvegarde, places de bêtes reprises entre espèces, bandes de brigands (chef, lieutenant, succession), avis sur les brigands, parler et entrer dans une bande', async () => {
+  const BR = M.band_rank, BV = M.band_view, CA = M.causes, CX = M.cause_acts, HT = M.hero_traits, BT = await import(SRC + 'band_talk.js'), IB = await import(SRC + 'interact_beast.js'), IN = await import(SRC + 'interact_npc.js');
+  const xt = (s, i, o) => { s.ext[i] = Object.assign(s.ext[i] || { perks: [], traits: [], inv: {}, gear: { weapon: 'fists', armor: null }, spells: {}, points: 0 }, o); return s.ext[i]; };
+  const tmp = (k) => HT.TEMPERS.findIndex((t) => t.k === k);
+  // plafond : 2048 êtres, et une partie de plus de 768 êtres se recharge entière
+  assert((await import(SRC + 'sim_core.js')).SIM.NPC_MAX === 2048 && createWorldState(3).cap >= 2048, 'plafond 2048');
+  let s = createWorldState(77); s.playerIdx = spawn(s, { gridX: 0, gridY: 0, bitFlags: FL.PLAYER }); xt(s, s.playerIdx, {});
+  for (let k = 0; k < 900; k++) spawn(s, { gridX: 100 + (k % 30), gridY: 100 + ((k / 30) | 0), bitFlags: FL.BEAST, beastVar: k & 3 });
+  const s2 = await M.save.importSaveFile(M.save.exportSaveFile(s)); assert(s2 && s2.npcCount === s.npcCount && s2.cap >= 2048 && (getNpc(s2, 850).beastVar & 3) === (849 & 3), 'recharge ' + (s2 && s2.npcCount));
+  // une bête enterrée d'une autre espèce cède sa place (moins de places, boucles plus courtes)
+  s = createWorldState(78); s.playerIdx = spawn(s, { gridX: 0, gridY: 0, bitFlags: FL.PLAYER }); xt(s, s.playerIdx, {});
+  const dead = spawn(s, { gridX: 300, gridY: 300, bitFlags: FL.BEAST, beastVar: 3 }); xt(s, dead, {}); setNpc(s, dead, { bitFlags: FL.BEAST }); const cnt = s.npcCount; // cerf mort, dépouille effacée : sa place est libre
+  const wolf = CX.bring(s, 300, 302, { bitFlags: FL.BEAST, beastVar: 0, stage: 1 }, {}); assert(wolf === dead && s.npcCount === cnt && (getNpc(s, wolf).beastVar & 3) === 0, 'louveteau à la place du cerf ' + wolf);
+  // une bande : chef, lieutenant, hommes, recrue ; le chef tombe, le lieutenant lui succède
+  s = createWorldState(79); s.day = 20; s.minute = 600; s.playerIdx = spawn(s, { gridX: 0, gridY: 0, bitFlags: FL.PLAYER, level: 4, copper: 5 }); xt(s, s.playerIdx, {});
+  const C = CA.registry(s), gid = C.n++; C.g[gid] = { k: 'band', st: 'ambush', d: 1, f: 60, c: 80, p: [200, 200], w: [205, 200] };
+  const B = []; for (let k = 0; k < 5; k++) { const b = spawn(s, { gridX: 200 + k, gridY: 200, faction: 2, bitFlags: FL.HOSTILE, level: k ? 2 + k : 9, hp: 80, maxHp: 80, ageLife: 3 }); xt(s, b, { grp: gid, lead: k ? -2 : -1, tmp: tmp(k === 4 ? 'greedy' : 'loyal') }); B.push(b); }
+  for (const b of B.slice(1)) s.ext[b].lead = B[0]; s.ext[B[4]].bj = 18;
+  BR.stepBandRanks(s, CA.groupsOf(s, true), C.g);
+  const lt = C.g[gid].lt; assert(BR.rankOf(s, B[0]) === 0 && lt >= 0 && BR.rankOf(s, lt) === 1 && BR.rankOf(s, B[4]) === 3 && BR.rankName(s, B[0]).length > 2, 'rangs ' + B.map((b) => BR.rankOf(s, b)));
+  CX.slay(s, B[0], 'test', gid, false); s.day++; BR.stepBandRanks(s, CA.groupsOf(s, true), C.g);
+  assert(BR.bandOf(s, gid).chief === lt && BR.rankOf(s, lt) === 0 && C.g[gid].ch === lt && B.filter((b) => b !== lt && b !== B[0]).every((b) => s.ext[b].lead === lt), 'le lieutenant prend la tête');
+  // avis : le pauvre cupide les envie, le garde les hait ; le brigand pense du bien des siens
+  const poor = spawn(s, { gridX: 10, gridY: 10, faction: 1, bitFlags: FL.CIVIL, copper: 0, ageLife: 3 }); xt(s, poor, { tmp: tmp('greedy') });
+  const pious = spawn(s, { gridX: 11, gridY: 10, faction: 1, bitFlags: FL.CIVIL, copper: 90, ageLife: 3 }); xt(s, pious, { tmp: tmp('pious') });
+  assert(BV.viewOf(s, poor) > BV.viewOf(s, pious) && BV.viewOf(s, B[1]) > 50 && ['join', 'friend', 'none', 'foe', 'hate'].includes(BV.stanceOf(BV.viewOf(s, pious))), 'avis ' + BV.viewOf(s, poor) + ' ' + BV.viewOf(s, pious));
+  // parler à un brigand calmé ; demander à en être ; la bande ne menace plus le héros ; sa part ; détourner une recrue fatiguée
+  const man = B[1] === lt ? B[2] : B[1], chief = BR.bandOf(s, gid).chief;
+  const keys = IN.npcChoices(s, man).map((c) => c.k); assert(keys.includes('bd:who') && keys.includes('bd:join') && keys.includes('bd:come'), 'sujets ' + keys);
+  assert(/commande/.test(IN.npcChoose(s, man, 'bd:who').text) && IN.npcChoose(s, man, 'bd:why').text.length > 10, 'qui commande, pourquoi');
+  assert(/décide/.test(IN.npcChoose(s, man, 'bd:join').text) && BT.heroBand(s) < 0, 'un homme ne décide pas');
+  assert(!IB.isCalm(s, man), 'pas encore des leurs'); IN.npcChoose(s, chief, 'bd:join');
+  assert(BT.heroBand(s) === gid && IB.isCalm(s, man) && IB.isCalm(s, chief), 'entré dans la bande : plus de menace');
+  const c0 = getNpc(s, s.playerIdx).copper; s.day++; IN.npcChoose(s, chief, 'bd:share'); assert(getNpc(s, s.playerIdx).copper > c0, 'sa part du butin');
+  const rec = B[4] === chief ? B[3] : B[4]; s.ext[rec].bj = s.day - 1; s.ext[rec].tmp = tmp('greedy');
+  IN.npcChoose(s, rec, 'bd:come'); assert(s.ext[rec].follow && s.ext[rec].grp === undefined && !(getNpc(s, rec).bitFlags & FL.HOSTILE), 'la recrue quitte la route et suit le héros');
+  IN.npcChoose(s, chief, 'bd:leave'); assert(BT.heroBand(s) < 0, 'quitter la bande');
+});
+// <<< tests êtres autonomes
 const ok = results.filter((r) => r[0]).length;
 const lines = results.map((r) => (r[0] ? '✅ ' : '❌ ') + r[1] + (r[2] ? '\n   ' + r[2] : ''));
 globalThis.__RESULTS__ = { ok, total: results.length, lines };

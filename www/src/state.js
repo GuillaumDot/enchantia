@@ -44,7 +44,7 @@ export function hash2D(x, y, seed) {
   return (h ^ (h >>> 16)) >>> 0;
 }
 
-export function createWorldState(seed = 1, cap = 768) {
+export function createWorldState(seed = 1, cap = createWorldState.CAP) {
   const buf = new ArrayBuffer(cap * NPC_STRIDE_64);
   return {
     version: 21, seed: seed >>> 0, cap, npcBuf: buf, dv: new DataView(buf), npcCount: 0, playerIdx: -1,
@@ -58,6 +58,8 @@ export function createWorldState(seed = 1, cap = 768) {
 }
 
 // Lecture déroulée champ par champ (même ordre que FIELDS) : appelée des centaines de milliers de fois par minute de jeu.
+createWorldState.CAP = 2048; // places d'êtres (64 o chacune) : un mort garde la sienne ; mesuré par tools/crowd.mjs (1 600 vivants tenus sous Node)
+
 export function getNpc(s, idx, out = {}) {
   const b = idx * NPC_STRIDE_64, d = s.dv;
   out.entityId = d.getUint32(b, true); out.gridX = d.getInt16(b + 4, true); out.gridY = d.getInt16(b + 6, true); out.zone = d.getUint8(b + 8); out.subZone = d.getUint8(b + 9);

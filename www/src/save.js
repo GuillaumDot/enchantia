@@ -87,7 +87,7 @@ function decode(bytes) {
   const tags = {};
   for (let p = 10; p < end;) { const t = dv.getUint8(p), l = dv.getUint32(p + 1, true); tags[t] = bytes.subarray(p + 5, p + 5 + l); p += 5 + l; }
   const m = new DataView(tags[T.META].slice().buffer);
-  const s = createWorldState(m.getUint32(0, true), m.getUint32(16, true));
+  const s = createWorldState(m.getUint32(0, true), Math.max(m.getUint32(16, true), createWorldState.CAP)); // une partie d'avant (768 places) gagne les places d'aujourd'hui
   Object.assign(s, { tick: m.getUint32(4, true), day: m.getUint32(8, true), itemUid: m.getUint32(12, true), minute: m.getUint16(20, true),
     season: m.getUint8(22), weather: m.getUint8(23), year: m.getUint16(24, true), milestones: m.getUint16(26, true), playerIdx: m.getInt16(28, true),
     npcCount: m.getUint16(30, true), guide: { herb: m.getUint8(32), beast: m.getUint8(33) } });

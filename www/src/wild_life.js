@@ -106,7 +106,7 @@ export function populateWild(s, sx, sy) {
   const taken = new Set([sx * 4096 + sy]), dens = [[sx, sy]];
   let n = 0, gid = 1;
   WILD.forEach((g, gi) => {
-    for (let k = 0; k < g.n; k++) {
+    for (let k = 0, m = Math.round(g.n * (populateWild.more[g.k] || 1)); k < m; k++) { // plus de groupes : la faune compte vraiment dans le biome (fil « êtres autonomes »)
       const at = site(s, g, gi * 10 + k, sx, sy, dens);
       if (!at) continue;
       dens.push([at.x, at.y]); n += group(s, g, gid++, at, taken);
@@ -114,3 +114,4 @@ export function populateWild(s, sx, sy) {
   });
   return n;
 }
+populateWild.more = { stag: 2, boar: 1.5, wolf: 1.5, bear: 1.5, bandit: 1.5, hunter: 1.5 }; // groupes de départ par espèce, en plus de WILD.n (mesuré par tools/crowd.mjs et tools/fauna.mjs)

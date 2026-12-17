@@ -17,7 +17,7 @@ const cheb = (a, b) => Math.max(Math.abs(a.gridX - b.gridX), Math.abs(a.gridY - 
 const ext = (s, i) => s.ext[i] || (s.ext[i] = { perks: [], traits: [], inv: {}, gear: { weapon: 'fists', armor: null }, spells: {}, points: 0 });
 
 // Bête ou recrue qui ne doit pas déclencher d'embuscade : compagnon, apprivoisée, ou repue depuis peu.
-export function isCalm(s, i) { const e = s.ext[i]; return !!e && !!(e.follow || e.tamed || e.calm > s.tick); }
+export function isCalm(s, i) { const e = s.ext[i]; return !!e && !!(e.follow || e.tamed || e.calm > s.tick || (isCalm.band && isCalm.band(s, i))); } // isCalm.band : un frère de la bande du héros (band_talk.js)
 
 export const petName = (n) => PET[(n.entityId | 0) % PET.length];
 
