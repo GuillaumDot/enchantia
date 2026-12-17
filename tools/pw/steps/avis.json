@@ -10,7 +10,7 @@
  },
  {
   "wait": 2,
-  "eval": "(() => { const f = (re) => [...document.querySelectorAll('button')].find((x) => re.test(x.textContent.trim())); let b = f(/Que penses-tu de…/); if (!b) { const m = f(/^Autres/); if (m) m.click(); b = f(/Que penses-tu de…/); } if (b) b.click(); return b ? b.textContent : null; })()"
+  "eval": "(() => { const f = (re) => [...document.querySelectorAll('button')].find((x) => re.test(x.textContent.trim())); let b = f(/Que penses-tu de…/); if (!b) { const m = f(/Autres…/); if (m) m.click(); b = f(/Que penses-tu de…/); } if (b) b.click(); return b ? b.textContent : null; })()"
  },
  {
   "wait": 3,
@@ -18,35 +18,35 @@
  },
  {
   "wait": 1,
-  "eval": "(() => { const f = (re) => [...document.querySelectorAll('button')].find((x) => re.test(x.textContent.trim())); let b = f(/^(Le roi|La reine|La couronne) \\?/); if (!b) { const m = f(/^Autres/); if (m) m.click(); b = f(/^(Le roi|La reine|La couronne) \\?/); } if (b) b.click(); return b ? b.textContent : null; })()"
+  "eval": "(() => { const f = (re) => [...document.querySelectorAll('button')].find((x) => re.test(x.textContent.trim())); let b = f(/(Le roi|La reine|La couronne) \\?/); if (!b) { const m = f(/Autres…/); if (m) m.click(); b = f(/(Le roi|La reine|La couronne) \\?/); } if (b) b.click(); return b ? b.textContent : null; })()"
  },
  {
-  "wait": 3,
+  "wait": 6,
   "shot": "/mnt/project-files/rendu/avis_couronne.png"
  },
  {
   "wait": 1,
-  "eval": "(() => { const f = (re) => [...document.querySelectorAll('button')].find((x) => re.test(x.textContent.trim())); let b = f(/^(Ta |Ton |[A-ZÉÈ][a-zéèëï]+ \\?$)/); if (!b) { const m = f(/^Autres/); if (m) m.click(); b = f(/^(Ta |Ton |[A-ZÉÈ][a-zéèëï]+ \\?$)/); } if (b) b.click(); return b ? b.textContent : null; })()"
+  "eval": "(() => { const B = [...document.querySelectorAll('button')], k = B.findIndex((x) => /Parlons d'autre chose/.test(x.textContent)), b = k > 0 ? B[k - 1] : null; if (b) b.click(); return b ? b.textContent : null; })()"
  },
  {
-  "wait": 3,
+  "wait": 6,
   "shot": "/mnt/project-files/rendu/avis_les_siens.png"
  },
  {
   "wait": 1,
-  "eval": "(() => { const f = (re) => [...document.querySelectorAll('button')].find((x) => re.test(x.textContent.trim())); let b = f(/Parlons d'autre chose/); if (!b) { const m = f(/^Autres/); if (m) m.click(); b = f(/Parlons d'autre chose/); } if (b) b.click(); return b ? b.textContent : null; })()"
+  "eval": "(() => { const f = (re) => [...document.querySelectorAll('button')].find((x) => re.test(x.textContent.trim())); let b = f(/Parlons d'autre chose/); if (!b) { const m = f(/Autres…/); if (m) m.click(); b = f(/Parlons d'autre chose/); } if (b) b.click(); return b ? b.textContent : null; })()"
  },
  {
   "wait": 2,
-  "eval": "(() => { const f = (re) => [...document.querySelectorAll('button')].find((x) => re.test(x.textContent.trim())); let b = f(/Où habites-tu/); if (!b) { const m = f(/^Autres/); if (m) m.click(); b = f(/Où habites-tu/); } if (b) b.click(); return b ? b.textContent : null; })()"
+  "eval": "(() => { const f = (re) => [...document.querySelectorAll('button')].find((x) => re.test(x.textContent.trim())); let b = f(/Où habites-tu/); if (!b) { const m = f(/Autres…/); if (m) m.click(); b = f(/Où habites-tu/); } if (b) b.click(); return b ? b.textContent : null; })()"
  },
  {
-  "wait": 3,
+  "wait": 6,
   "shot": "/mnt/project-files/rendu/avis_logis.png"
  },
  {
   "wait": 1,
-  "eval": "(() => { const f = (re) => [...document.querySelectorAll('button')].find((x) => re.test(x.textContent.trim())); let b = f(/Au revoir/); if (!b) { const m = f(/^Autres/); if (m) m.click(); b = f(/Au revoir/); } if (b) b.click(); return b ? b.textContent : null; })()"
+  "eval": "(() => { const f = (re) => [...document.querySelectorAll('button')].find((x) => re.test(x.textContent.trim())); let b = f(/Au revoir/); if (!b) { const m = f(/Autres…/); if (m) m.click(); b = f(/Au revoir/); } if (b) b.click(); return b ? b.textContent : null; })()"
  },
  {
   "wait": 2,
@@ -54,19 +54,19 @@
  },
  {
   "wait": 2,
-  "eval": "(() => { const f = (re) => [...document.querySelectorAll('button')].find((x) => re.test(x.textContent.trim())); let b = f(/du travail|besoin de moi/); if (!b) { const m = f(/^Autres/); if (m) m.click(); b = f(/du travail|besoin de moi/); } if (b) b.click(); return b ? b.textContent : null; })()"
+  "eval": "(() => { const f = (re) => [...document.querySelectorAll('button')].find((x) => re.test(x.textContent.trim())); let b = f(/du travail|besoin de moi/); if (!b) { const m = f(/Autres…/); if (m) m.click(); b = f(/du travail|besoin de moi/); } if (b) b.click(); return b ? b.textContent : null; })()"
  },
  {
   "wait": 2,
-  "eval": "(() => { const f = (re) => [...document.querySelectorAll('button')].find((x) => re.test(x.textContent.trim())); let b = f(/J'accepte/); if (!b) { const m = f(/^Autres/); if (m) m.click(); b = f(/J'accepte/); } if (b) b.click(); return b ? b.textContent : null; })()"
+  "eval": "(() => { const f = (re) => [...document.querySelectorAll('button')].find((x) => re.test(x.textContent.trim())); let b = f(/J'accepte/); if (!b) { const m = f(/Autres…/); if (m) m.click(); b = f(/J'accepte/); } if (b) b.click(); return b ? b.textContent : null; })()"
  },
  {
-  "wait": 3,
+  "wait": 9,
   "shot": "/mnt/project-files/rendu/quete_ou_revenir.png"
  },
  {
   "wait": 1,
-  "eval": "(() => { const f = (re) => [...document.querySelectorAll('button')].find((x) => re.test(x.textContent.trim())); let b = f(/Au revoir/); if (!b) { const m = f(/^Autres/); if (m) m.click(); b = f(/Au revoir/); } if (b) b.click(); return b ? b.textContent : null; })()"
+  "eval": "(() => { const f = (re) => [...document.querySelectorAll('button')].find((x) => re.test(x.textContent.trim())); let b = f(/Au revoir/); if (!b) { const m = f(/Autres…/); if (m) m.click(); b = f(/Au revoir/); } if (b) b.click(); return b ? b.textContent : null; })()"
  },
  {
   "wait": 2,

@@ -46,7 +46,7 @@ export function homeLine(s, i) {
   return `J'habite ${tn}${w.line}.` + (wk ? ` Le jour, je suis à l'ouvrage, ${wk} ; le soir, chez moi.` : ' Le soir, tu me trouveras chez moi.');
 }
 // En confiant l'ouvrage : où revenir le voir.
-homeLine.back = (s, i) => { const t = homeLine(s, i); return t ? `Quand ce sera fait, viens me voir. ${t}` : ''; };
+homeLine.back = (s, i) => { const h = homeAt(s, i), w = h && whereSay(h[0], h[1]); return w ? `Quand ce sera fait, viens me voir : j'habite ${w.town ? `à ${w.town}, ` : ''}${w.line}.` : ''; }; // court : le détail est au journal
 
 // Le logis du commanditaire de la quête q (toujours en vie) : { x, y, line, who } ou null.
 export function questHome(s, q) {
@@ -63,7 +63,7 @@ export function masterHome(s) {
 
 // Les logis à marquer sur la carte et la boussole (knownPlaces.more) : commanditaires des quêtes en cours, maître d'apprentissage.
 export function homePlaces(s, out) {
-  const seen = new Set(), put = (x, y, name) => { const k = x * 4096 + y; if (seen.has(k)) return; seen.add(k); out.push({ x, y, kind: 'home', name: name.slice(0, 24), icon: '⌂' }); };
+  const wp = s.settings && s.settings.wp, seen = new Set(), put = (x, y, name) => { const k = x * 4096 + y; if (seen.has(k) || (wp && wp.x === x && wp.y === y)) return; seen.add(k); out.push({ x, y, kind: 'home', name: name.slice(0, 24), icon: '⌂' }); };
   const m = masterHome(s); if (m) put(m.x, m.y, 'Maître ' + m.who);
   for (const q of questLog(s)) { const h = questHome(s, q); if (h) put(h.x, h.y, 'Logis de ' + h.who); }
   return out;

@@ -8439,7 +8439,7 @@ await test('Dialogue : « Que penses-tu de… ? » (le roi, le guet, son bourg, 
   // la quête : en la confiant, il dit où revenir ; le journal et la carte gardent son logis
   const gv = folk.find((j) => QH.homeAt(s, j) && Q.questOffer(s, j)); assert(gv !== undefined, 'un commanditaire');
   IN.npcChoose(s, gv, 'work'); const ac = IN.npcChoose(s, gv, 'accept').text, q = Q.questOf(s, getNpc(s, gv).entityId);
-  assert(q && /viens me voir/.test(ac) && /J'habite/.test(ac), 'il dit où revenir : ' + ac);
+  assert(q && /viens me voir : j'habite/.test(ac), 'il dit où revenir : ' + ac);
   const qh = QH.questHome(s, q), pl = MD.knownPlaces(s); assert(qh && qh.line && pl.some((p) => p.kind === 'home' && p.x === qh.x && p.y === qh.y && /^Logis de /.test(p.name)), 'son logis sur la carte : ' + (qh && qh.line));
   // le maître d'apprentissage
   const m = folk.find((j) => j !== gv && QH.homeAt(s, j)); s.ext[me].ap = [m, 0, 0, s.day, getNpc(s, m).entityId];
