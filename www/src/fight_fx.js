@@ -20,9 +20,10 @@ import { TOUCH } from './anim_touch.js';
 import { strikeOf, defendOf, guardOf as stanceOf, LEAD, metalOf, famOf } from './fight_style.js';
 import { guarding } from './combat_env.js'; import { guardUp } from './guard_up.js';
 import { partsOf, zoneOf } from './arm_parts.js'; import { zoneAt } from './gfx_grip_heft.js';
+import { strikeAt, halt } from './strike_fx.js'; import { guardDir, guardClip, cutOf, HEAVY } from './fight_read.js';
 
 const FL = MATH_CAPS.FLAGS, N = {}, Q = [], DL = new WeakMap(), DEF = new WeakSet(), LAST = new Map(); // LAST : délai du dernier coup reçu par chacun, ce lot-ci
-export const FIGHTFX = { on: 1, ev: 0.36, max: 0.7, min: 0.04, every: 0.4, lunge: 1.5, foot: 1 }; // contact par défaut (clip sans « hit »), délai au plus, garde revue toutes les 0,4 s
+export const FIGHTFX = { on: 1, ev: 0.36, max: 1.4, min: 0.04, every: 0.4, lunge: 1.5, foot: 1 }; // contact par défaut (clip sans « hit »), délai au plus, garde revue toutes les 0,4 s
 const S = { app: null, t: 0, g: 0 };
 const human = (m) => !!(m && m.parent !== null && m.userData.rig && m.userData.rig.flow && !m.userData.beast);
 const meshOf = (app, i) => (i >= 0 ? app.ctx.entityMeshes.get(i + 1) : null);
@@ -30,10 +31,11 @@ const rel = (m, o) => { const a = Math.atan2(o.position.x - m.position.x, o.posi
 const shieldOf = (s, i) => !!guardOf(s, i).shield; // bouclier porté, ou vu sur lui (combat_guard)
 const later = (t, fn) => { Q.push({ t, fn }); };
 
-function contact(u, n) { // temps jusqu'à l'instant où le coup porte : marque « hit » du clip, vitesse selon la maîtrise (flowPlay.rate)
+function contact(u, n) { // temps jusqu'à l'instant où le coup porte : marque « hit » du clip lue à travers anticipation et frappe (strike_fx), vitesse selon la maîtrise (flowPlay.rate)
   const I = libInfo(n), ev = I && I.ev.length ? I.ev[0][0] : FIGHTFX.ev, r = (flowPlay.rate ? flowPlay.rate(u, n) : 1) * ((I && I.src && I.src.rate) || 1);
-  return Math.min(FIGHTFX.max, ev / Math.max(0.5, r));
+  return Math.min(FIGHTFX.max, strikeAt(u, n, ev) / Math.max(0.5, r) + strikeAt.wait(u)); // un coup lourd qui finit sa course retarde le suivant
 }
+const gin = (m) => m.userData.gin || (m.userData.gin = { t: -9, part: 0, cut: 0, rel: 0 }); // dernière menace vue (garde tournée vers elle, fight_read.guardDir)
 
 function defend(m, a, d, metal) { // la défense part ; au contact : étincelles et bruit du fer si c'est fer contre fer
   const R = m.userData.rig; faceToward(m, a.position.x, a.position.z);
@@ -51,9 +53,11 @@ function pick(au, base, key, part) {
 function strike(app, s, e, blow) { // un coup (touché, paré ou manqué) d'un humain sur un autre
   const a = meshOf(app, e.a), m = meshOf(app, e.d); if (!human(a) || e.env) return;
   const au = a.userData, w = armOf(s, e.a), base = w.base, key = partsOf.key(w), n = e.clip && au.rig.has(e.clip) ? e.clip : pick(au, base, key, e.part); // le geste de la série (combo.js)
-  if (au.rig.has(n)) au.strike = n;
-  const t = contact(au, au.strike || n), k = blow ? (blow.f >= 2.2 ? 2 : blow.f >= 1.2 ? 1 : 0) : 0;
+  if (au.rig.has(n)) au.strike = n; au.stkM = (e.fin ? 1 : 0) | (e.t === 'miss' ? 2 : 0); // coup final, coup dans le vide (strike_fx)
+  const c = au.strike || n, t = contact(au, c), k = blow ? (blow.f >= 2.2 ? 2 : blow.f >= 1.2 ? 1 : 0) : 0, hk = Math.max(k, e.fin || HEAVY.test(c) ? 1 : 0);
   DL.set(e, { t, k: Math.max(k, e.fin ? 1 : 0), back: blow && blow.back, fin: e.fin, limb: e.limb, blow }); LAST.set(e.d, t); if (m) lunge(a, m, famOf(base), n, t, zoneAt.reach(key, n));
+  if (e.t === 'hit' && m) { const go = () => { halt(a, hk); halt(m, hk); }; if (t > FIGHTFX.min) later(t, go); else go(); } // hit-stop des deux corps au contact (fight_read.stopOf)
+  if (m && human(m)) { const g = gin(m); g.t = S.t; g.part = e.part | 0; g.cut = cutOf(c) | 16; g.rel = rel(m, a); }
   if (!m || !human(m) || getNpc(s, e.d, N).bitFlags & FL.ASLEEP || (e.t === 'hit' && e.dmg)) return;
   const gk = guarding(s, e.d) ? guardUp(s, e.d).k : ''; // en Parade : le geste dit ce que dit le journal (guard_up.js) : la lame pare, le bouclier bloque
   const d = defendOf(n, e.part, armOf(s, e.d).base, shieldOf(s, e.d) || gk === 'shield', e.t === 'hit' || gk === 'blade', hash2D(e.d, s.tick >>> 4) >>> 0);
@@ -73,6 +77,7 @@ export function feedFight(app, ev) {
       m.userData.lateFall = 1; if (!fightLate.at(e.idx, go, 0.05)) go(); }
     else if (t === 'ko_wake') { const m = meshOf(app, e.idx); if (human(m)) later(0.4, () => playAction(m, 'wake')); }
     else if (t === 'poisoned') { const m = meshOf(app, e.idx); if (human(m)) later(0.6, () => m.userData.rig.play(m, 'retch')); }
+    else if (t === 'intent_ai' && e.kind === 'attack') { const m = meshOf(app, e.d), a = meshOf(app, e.a); if (human(m) && a) { const g = gin(m); g.t = S.t; g.part = 0; g.cut = 0; g.rel = rel(m, a); } } // annoncé : la garde se tourne vers lui
     else if (t === 'coat') { const m = meshOf(app, e.idx); if (human(m)) m.userData.rig.play(m, 'sharpen', undefined, { for: 1.6 }); } // il enduit la lame
   }
 }
@@ -115,6 +120,7 @@ export function stepFight(ctx, s, dt) {
   for (let k = Q.length - 1; k >= 0; k--) if ((Q[k].t -= dt) <= 0) { const q = Q[k]; Q.splice(k, 1); q.fn(); }
   if (LG.size) stepLunge(dt);
   if (!s.combat) return; const fw = (S.g -= dt) <= 0; if (fw) S.g = FIGHTFX.every;
-  for (const i of s.combat.slots || []) { const m = i >= 0 ? ctx.entityMeshes.get(i + 1) : null; if (!human(m)) continue; const b = armOf(s, i).base;
-    if (fw) m.userData.guard = stanceOf(b); if (FIGHTFX.foot) footwork(s, m, i, famOf(b)); } // chacun sa garde, son jeu de jambes
+  for (const i of s.combat.slots || []) { const m = i >= 0 ? ctx.entityMeshes.get(i + 1) : null; if (!human(m)) continue; const b = armOf(s, i).base, u = m.userData;
+    if (fw) { const f = famOf(b), sh = shieldOf(s, i), g = guardClip(f, sh, guardDir(u.gin, S.t)); u.guard = g && u.rig.has(g) ? g : stanceOf(b); u.guardT = guardClip.T(f, sh); } // garde de son arme, tournée vers ce qui menace (haut, gauche, droite)
+    if (FIGHTFX.foot) footwork(s, m, i, famOf(b)); } // chacun son jeu de jambes
 }

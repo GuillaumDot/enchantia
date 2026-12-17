@@ -700,6 +700,13 @@ Object.assign(EXPORTS, {
   cart_camp: 'BIV pitchCamp stepBivouac cartSleeps',
   gfx_bivouac: 'campDrivers' });
 // <<< mine et corons
+// >>> anim : listes ajoutées à part, pour ne pas heurter les lignes partagées (tools/addmod.mjs)
+CORE.push('fight_read', 'clips_guard'); ALL.push('fight_read', 'strike_fx', 'clips_guard');
+Object.assign(EXPORTS, {
+  fight_read: 'READ HEAVY warpOf warpT warpK lockLeft stopOf guardDir guardClip cutOf',
+  strike_fx: 'strikeAt halt',
+  clips_guard: 'GUARD_CLIPS' });
+// <<< anim
 const assert = (c, m) => { if (!c) throw new Error(m || 'assertion'); };
 async function test(name, fn) { try { await fn(); results.push([true, name]); } catch (e) { results.push([false, name, e && (e.stack || e.message) || String(e)]); } }
 const src = (m) => (globalThis.__readSrc ? globalThis.__readSrc(m) : fetch(SRC + m + '.js').then((r) => r.text()));
@@ -7760,6 +7767,42 @@ await test('Lot 132-134 : un tort grave que l\'île retient (vol, meurtre d\'un 
   assert(/cause: 'murder', wit: seen/.test(await src('takedown')) && /cause: 'murder', wit: \[\]/.test(await src('assassin_hunt')), 'le geste dit qui l\'a vu (takedown, assassin_hunt)');
 });
 // <<< tests lot 132-134
+// >>> tests anim réaliste
+await test('Coups lisibles : anticipation ralentie, frappe accélérée, durée rendue ; coup lourd armé long et fin entière ; hit-stop gradué des corps ; garde tournée vers la menace (haut, gauche, droite) pour chaque arme', async () => {
+  const FR = M.fight_read, AL = await import(SRC + 'anim_lib.js'), AF = await import(SRC + 'anim_flow.js'), THREE = await import('./vendor/three.module.min.js');
+  await import(SRC + 'strike_fx.js');
+  const W = FR.warpOf(0.78, 0.36);
+  assert(W && Math.abs(FR.warpT(0.78, W) - 0.78) < 0.01 && FR.warpT(0.36, W) > 0.36 && FR.warpK(0.1, W) < 1 && FR.warpK(0.35, W) > 1, 'coup ordinaire : armé plus lent, frappe plus vive, même durée');
+  const H = FR.warpOf(1.05, 0.5, { heavy: true }), pre = FR.warpT(0.46, H), rec = FR.warpT(1.05, H) - FR.warpT(0.56, H);
+  assert(H.h && pre >= 0.45 - 1e-6 && pre <= 0.6 + 1e-6 && rec >= 0.5 - 1e-6 && rec <= 0.7 + 1e-6, 'overhead : armé ' + pre.toFixed(2) + ' s, fin ' + rec.toFixed(2) + ' s');
+  const Hh = FR.warpOf(1.05, 0.5, { heavy: true, heft: 1 }), Ht = FR.warpOf(1.05, 0.5, { heavy: true, tire: 1 }), Hm = FR.warpOf(1.05, 0.5, { heavy: true, miss: true });
+  assert(FR.warpT(0.46, Hh) > pre * 1.25 && FR.warpT(1.05, Ht) - FR.warpT(0.56, Ht) > rec * 1.5 && Math.abs(FR.warpT(1.05, Hm) - FR.warpT(1.05, H) - FR.READ.miss) < 1e-6, 'arme lourde pour ce bras, fatigue, coup dans le vide');
+  assert(FR.stopOf(0) === 0.04 && FR.stopOf(1) === 0.07 && FR.stopOf(2) === 0.1 && FR.stopOf(9) === 0.1 && FR.HEAVY.test('overhead@l') && !FR.HEAVY.test('stab'), 'hit-stop gradué ; coups lourds');
+  const g = (o) => FR.guardDir(Object.assign({ t: 10, part: 0, cut: 0, rel: 0 }, o), 11), cut = (n) => FR.cutOf(n) | 16;
+  assert(g({ part: 1, cut: 16 }) === 'hi' && g({ cut: cut('chop_down') }) === 'hi' && g({ cut: cut('attack_sword') }) === 'l' && g({ cut: cut('slash_back') }) === 'r' && g({ cut: cut('attack_sword@l') }) === 'r', 'garde : tête ou coup de haut -> haut ; taille d\'un droitier -> gauche, revers ou gaucher -> droite');
+  assert(g({ cut: cut('stab') }) === '' && g({ rel: 1 }) === 'l' && g({ rel: -1 }) === 'r' && FR.guardDir({ t: 0, part: 1, cut: 16, rel: 0 }, 5) === '', 'pointe : neutre ; menace de côté ; oubliée après 3 s');
+  for (const f of ['fists', 'dagger', 'sword', 'axe', 'spear']) for (const sh of [false, true]) for (const d of ['hi', 'l', 'r']) { const n = FR.guardClip(M.fight_style.famOf(f), sh, d), I = n && AL.libInfo(n); assert(I && I.loop && I.parts.al && I.parts.lo, 'garde ' + f + (sh ? ' + bouclier ' : ' ') + d + ' : ' + n); }
+  assert(FR.guardClip('ranged', false, 'hi') === '' && FR.guardClip.T('heavy') > FR.guardClip.T('blade'), 'tireur sans garde ; arme lourde plus lente à tourner');
+  // moteur : le contact tombe à warpT(ev), le hit-stop fige le corps, la fin d'un coup lourd ne se coupe pas pour un autre coup (une réaction, si)
+  const RT = AF.flowPlay.rate; AF.flowPlay.rate = null;
+  try {
+    const mk = () => {
+      const root = new THREE.Object3D(); for (const n of ['Hips', 'Spine', 'Chest', 'Neck', 'Head', 'UpperArm_L', 'LowerArm_L', 'Hand_L', 'UpperArm_R', 'LowerArm_R', 'Hand_R', 'UpperLeg_L', 'LowerLeg_L', 'Foot_L', 'UpperLeg_R', 'LowerLeg_R', 'Foot_R']) { const b = new THREE.Bone(); b.name = n; root.add(b); }
+      const F = AF.createFlow(root, [], 0.3), L = { root, mixer: new THREE.AnimationMixer(root), rec: new Map(), recs: [] }, u = { spd: 0, post: 0, lodNear: true }, mesh = { rotation: { y: 0 }, userData: u }, T = { t: 0, hit: -1 };
+      F.onEvent = (n) => { if (n === 'hit' && T.hit < 0) T.hit = T.t; };
+      return { F, u, T, run: (t, dt = 1 / 120) => { for (let k = 0; k < t / dt; k++) { AF.flowStep(F, L, u, dt, mesh); L.mixer.update(dt); T.t += dt; } } };
+    };
+    { const { F, u, T, run } = mk(); run(0.2); T.t = 0; const e = AF.flowPlay(F, u, 'overhead'); assert(e && e.W && e.W.h, 'overhead joué avec sa découpe');
+      run(1.2); const want = FR.warpT(e.D.hit, e.W) / e.rate; assert(Math.abs(T.hit - want) < 0.02 && T.hit > 0.55, 'contact à ' + T.hit.toFixed(3) + ' s (attendu ' + want.toFixed(3) + ')'); }
+    { const { F, u, run } = mk(); run(0.2); AF.flowPlay(F, u, 'slash_back'); run(0.2); F.hs = 0.1; F.hsK = FR.READ.rate; const t0 = F.act.t; run(0.08); assert(F.act.t - t0 < 0.01, 'hit-stop : le geste presque figé'); run(0.1); assert(F.act.t - t0 > 0.05, 'puis il reprend'); }
+    { const { F, u, run } = mk(); run(0.2); AF.flowPlay(F, u, 'overhead'); run(0.75); const a = F.act; const r = AF.flowPlay(F, u, 'jab'); assert(r === a && a.D.name === 'overhead' && a.re, 'fin d\'un coup lourd : le coup suivant attend');
+      let jab = false; for (let k = 0; k < 120 && !jab; k++) { run(1 / 60); jab = !!(F.act && F.act.D.name === 'jab'); } assert(jab, 'puis il part');
+      AF.flowPlay(F, u, 'overhead'); run(0.75); assert(AF.flowPlay(F, u, 'stagger_back').D.name === 'stagger_back', 'une réaction coupe la fin du coup lourd'); }
+    { const { F, u, run } = mk(); u.fight = 1; u.guard = 'guard_blade'; run(1); u.guard = 'guard_blade_hi'; u.guardT = 0.36; run(0.1); const f1 = F.lc.gf; run(0.4);
+      assert(F.lc.g0 === 'guard_blade' && F.lc.g1 === 'guard_blade_hi' && f1 > 0.2 && f1 < 0.4 && F.lc.gf === 1, 'garde : passage en fondu d\'une direction à l\'autre'); }
+  } finally { AF.flowPlay.rate = RT; }
+});
+// <<< tests anim réaliste
 const ok = results.filter((r) => r[0]).length;
 const lines = results.map((r) => (r[0] ? '✅ ' : '❌ ') + r[1] + (r[2] ? '\n   ' + r[2] : ''));
 globalThis.__RESULTS__ = { ok, total: results.length, lines };

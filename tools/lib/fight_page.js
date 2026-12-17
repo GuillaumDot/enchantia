@@ -40,7 +40,7 @@
       const arms = ['sword_iron', 'spear_iron', 'axe_iron', 'dagger_iron', 'fists'];
       for (let k = 0; k < (o.allies ?? 2); k++) {
         const a = sp({ gridX: p.gridX - 1, gridY: p.gridY - 1 + 2 * k, faction: 0, level: 5, ageLife: 3 }), e = s.ext[a] || (s.ext[a] = { perks: [], traits: [], inv: {}, gear: { weapon: 'fists', armor: null }, spells: {}, points: 0 });
-        e.follow = 1; if (o.known) (await mod('kin_know')).noteTalk(s, a, 'who'); e.gear = e.gear || {}; // known : le héros sait leur nom (recrutés en parlant) e.gear.weapon = arms[(W.n + k) % arms.length]; e.inv = e.inv || {}; e.inv.bandage = 1;
+        e.follow = 1; if (o.known) (await mod('kin_know')).noteTalk(s, a, 'who'); e.gear = e.gear || {}; e.gear.weapon = arms[(W.n + k) % arms.length]; e.inv = e.inv || {}; e.inv.bandage = 1; // known : le héros sait leur nom (recrutés en parlant)
       }
       S.setNpc(s, s.playerIdx, { hp: S.getNpc(s, s.playerIdx, {}).maxHp }); C.enterCombat(s, s.playerIdx); W.n++; note('combat ' + W.n);
       return W.n;

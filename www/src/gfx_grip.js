@@ -24,6 +24,7 @@ const H = Math.PI / 2, SCAN = 0.4, C = { t: 0 };
 const TH = { blade1: 0.45, haft1: 0.2, pole1: 1.25, bow: 0, cord: 1.1, fist: 0, walk: 0.05, blade2: 0.35, xbow: 1.45, hammer: 0.2, trowel: 0.6, knife: 0.5, tongs: 0.45, pestle: 0,
   beater: 0.3, rod: 0.7, ladle: 0.45, brush: 0.9, sickle: 0.3, hatchet: 0.2, saw: 0.55 };
 const SHIFT = { walk: -0.55, pole1: -0.1 };
+const SHD = { hi: [0.04, -0.02, 0.34], l: [0, -0.16, 0.04], r: [0.04, 0.24, 0.02] }, SHD0 = [0, 0, 0]; // bouclier en garde dirigée : devant, en travers, hauteur (m)
 const AIM = [0.38, 0.26, 0.14, 0.1, 0.08], GUARD = [[0.24, -0.16, -0.26], [0.28, -0.09, -0.18], [0.32, -0.03, -0.12], [0.34, 0, -0.08], [0.35, 0.02, -0.06]]; // pointe en garde (rad) ; main du bouclier : devant, en travers, hauteur (m)
 const NB = ['UpperArm_L', 'LowerArm_L', 'Hand_L', 'UpperArm_R', 'LowerArm_R', 'Hand_R', 'Chest'];
 const vP = new THREE.Vector3(), vA = new THREE.Vector3(), vB = new THREE.Vector3(), vC = new THREE.Vector3(), vD = new THREE.Vector3(), vE = new THREE.Vector3(), vS = new THREE.Vector3(), vT = new THREE.Vector3(), vN = new THREE.Vector3();
@@ -122,8 +123,8 @@ function twoHand(e, G, B, L, mesh, wl = 1) { // ligne des deux mains (manches) o
 function strap(e, G, B, L, mesh) { // bouclier sanglé : au milieu de l'avant-bras, face au dehors (loin du buste), haut vers le ciel
   const g = e.g, F = B.b.LowerArm_L, Hd = B.b.Hand_L, ch = B.b.Chest; if (!F || !Hd || !ch) return;
   if (G.sw > 0.01 && L.sock.Socket_HandL) { // en garde : l'avant-bras en travers de la poitrine, le bouclier devant soi (bas et de côté chez le novice)
-    const k = GUARD[g.r], fw = vN.set(0, 0, 1).applyQuaternion(mesh.getWorldQuaternion(qB)), sc = ch.getWorldScale(vS).x;
-    ch.getWorldPosition(vP).addScaledVector(fw, k[0] * sc).addScaledVector(vA.crossVectors(fw, UP), k[1] * sc).addScaledVector(UP, (k[2] - shieldDrop(e.hv)) * sc); ik(B, L, 'L', vP, L.sock.Socket_HandL, G.sw);
+    const k = GUARD[g.r], o = G.gd || SHD0, fw = vN.set(0, 0, 1).applyQuaternion(mesh.getWorldQuaternion(qB)), sc = ch.getWorldScale(vS).x; // o : le bouclier va vers la menace (clips_guard, fight_read.guardDir)
+    ch.getWorldPosition(vP).addScaledVector(fw, (k[0] + o[0]) * sc).addScaledVector(vA.crossVectors(fw, UP), (k[1] + o[1]) * sc).addScaledVector(UP, (k[2] + o[2] - shieldDrop(e.hv)) * sc); ik(B, L, 'L', vP, L.sock.Socket_HandL, G.sw);
   }
   const pe = F.getWorldPosition(pA), pw = Hd.getWorldPosition(pF), f = fW.copy(pw).sub(pe).normalize();
   const c = pe.lerp(pw, 0.55), n = aX.copy(c).sub(ch.getWorldPosition(vA)); n.addScaledVector(f, -n.dot(f)); if (n.lengthSq() < 1e-4) n.set(1, 0, 0); n.normalize();
@@ -138,7 +139,7 @@ function rigLast(R, L, u, dt, mesh) {
   const e1 = G.R && G.R.obj && G.R.obj.parent ? G.R : null, e2 = G.L && G.L.obj && G.L.obj.parent ? G.L : null, B = bones(L);
   const rw = reachStep(u, R, L, B, dt); if (!e1 && !e2) { if (rw) for (let i = 0; i < B.n; i++) B.q1[i].copy(B.on[i].quaternion); return; } // dégainer : la main va d'abord à l'objet rangé (gfx_reach.js)
   const busyL = u.reach && u.reach.hand === 'L', F = R.flow, act = F && F.act && !F.act.out;
-  G.sw += ((F && F.lc && F.lc.fight > 0.5 && !act ? 1 : 0) - G.sw) * Math.min(1, dt * 6); // en garde, sans geste en cours
+  G.sw += ((F && F.lc && F.lc.fight > 0.5 && !act ? 1 : 0) - G.sw) * Math.min(1, dt * 6); if (u.guard !== G.gn) { G.gn = u.guard; const d = /_(hi|l|r)$/.exec(u.guard || ''); G.gd = d ? SHD[d[1]] : null; } // en garde, sans geste en cours ; tournée vers la menace
   if ((e1 && (!e1.g.one || e1.torch)) || (e2 && (e2.g.strap || e2.torch))) L.root.updateWorldMatrix(true, true);
   if (e1) { const up = !e1.torch && !!carryUp.how(e1.g.kind); // arme longue : au repos elle se porte d'une main, droite ou sur l'épaule
     if (e1.torch) holdTorch(e1, G, B, L, mesh, u, dt, act && F.act.D.mask.ar) || oneHand(e1, G); else if (e1.g.hang) hang(e1, G, mesh, dt, u); else if (e1.g.one || busyL || rw & 1 || (up && G.up > 0.99)) oneHand(e1, G); else twoHand(e1, G, B, L, mesh, up ? 1 - (G.up || 0) : 1);

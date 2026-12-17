@@ -126,16 +126,17 @@ const HS = { hit: 0.07, crit: 0.13, kill: 0.17 }; // hit-stop gradué (s)
 
 // Appelé avec chaque lot d'événements (main.onEvents) : journal, bannières, orientation des combattants, hit-stop.
 export function feedCombatEvents(app, ev) {
-  const s = app.state, meshes = app.ctx && app.ctx.entityMeshes; let stop = 0;
+  const s = app.state, meshes = app.ctx && app.ctx.entityMeshes; let stop = 0, late = 0;
   for (const e of ev) {
     if (e.t === 'hit' || e.t === 'miss') {
       const a = meshes && meshes.get(e.a + 1), m = meshes && meshes.get(e.d + 1);
       if (a && m) { a.rotation.y = Math.atan2(m.position.x - a.position.x, m.position.z - a.position.z); faceToward(a, m.position.x, m.position.z); } // mv.yaw sinon loco.js le retourne ; la cible garde son regard (flanc et dos comptent)
-      const k = e.crit || e.fin ? HS.crit : HS.hit; if (e.t === 'hit' && !fightLate(app, e, () => { app.hitstop = Math.max(app.hitstop || 0, k); })) stop = Math.max(stop, k); // le temps s'arrête quand le coup porte (fight_fx.js)
+      const k = e.crit || e.fin ? HS.crit : HS.hit; // au contact : les deux corps se figent (fight_fx.js) ; le monde entier seulement sur un coup critique ou final
+      if (e.t === 'hit') { if (fightLate(app, e, () => { if (k === HS.crit) app.hitstop = Math.max(app.hitstop || 0, k); })) late = 1; else stop = Math.max(stop, k); }
     } else if (((e.t === 'death' && !e.late) || e.t === 'down' || e.t === 'behead') && !fightLate.at(e.idx, () => { app.hitstop = Math.max(app.hitstop || 0, HS.kill); })) stop = Math.max(stop, HS.kill);
     if (e.t === 'turn' || e.t === 'combat_start' || e.t === 'combat_end') combatBanner(app, e);
     combatLog(app, e);
   }
-  if (stop) for (const e of ev) if (e.t === 'hitstop') e.ms = Math.max(e.ms, stop * 1000); // main applique ensuite le hit-stop
+  if (stop || late) for (const e of ev) if (e.t === 'hitstop') e.ms = stop ? Math.max(e.ms, stop * 1000) : 0; // main applique ensuite le hit-stop ; contact attendu : rien ne gèle au départ du coup
   return stop;
 }
