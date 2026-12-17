@@ -3,8 +3,9 @@
 // murs qui étouffent (occlusion, audio_env.js), vent qui porte ou retient, et envoi vers la réverbération du lieu où l'on se tient
 // (deux convolueurs en fondu enchaîné, réponses impulsionnelles générées, sans fichier). Réglage « Son 3D » : HRTF ou panoramique simple.
 import { occlusion, windCarry, envAt, SPACES } from './audio_env.js';
+import { heardOut, HEARD } from './heard.js';
 
-export const SP = { hrtf: true, grid: null, lx: 0, lz: 0, gy: 0, wind: null, wet: 0.08, env: '', verb: null, info: {}, t: 0 };
+export const SP = { hrtf: true, grid: null, lx: 0, lz: 0, gy: 0, wind: null, wet: 0.08, env: '', verb: null, info: {}, t: 0, range: -1 }; // range : rayon de la bulle d'écoute du héros (m, audio_ear.js) ; -1 : pas de bulle
 const IR = new Map(); // lieu -> AudioBuffer (3 au plus)
 
 // Réponse impulsionnelle stéréo : bruit décorrélé qui chute de 60 dB en rt secondes, aigus amortis avec le temps, réflexions premières.
@@ -50,24 +51,28 @@ export function setSpaceEnv(A, key) {
 }
 
 // Chaîne d'un son posé en (x, y, z) mètres : entrée -> passe-bas (air, mur, vent) -> panoramique 3D -> dest, + envoi réverbération.
-// keep : rend { in, p, lp, w } pour déplacer une source qui dure (moveSpatial) ; sinon l'entrée seule.
-export function spatialIn(A, dest, x, y, z, vol = 1, keep = false) {
+// keep : rend { in, p, lp, w } pour déplacer une source qui dure (moveSpatial) ; sinon l'entrée seule. kind : famille du son à montrer
+// (heard.js : 0 pas/geste, 1 danger, 2 voix ; -1 ambiance) et loud son niveau propre : hors de la bulle d'écoute du héros, toujours en
+// surround mais très atténué et sourd (heardOut) ; spatialIn.heard (vfx_heard.js) en dessine l'onde.
+export function spatialIn(A, dest, x, y, z, vol = 1, keep = false, kind = -1, loud = 1) {
   const c = A.ctx, g = c.createGain(), lp = c.createBiquadFilter(), p = c.createPanner(), ch = { in: g, p, lp, w: null };
   p.panningModel = SP.hrtf ? 'HRTF' : 'equalpower'; p.distanceModel = 'inverse'; p.refDistance = 2.5; p.rolloffFactor = 1; p.maxDistance = 90;
   lp.type = 'lowpass'; g.gain.value = vol; g.connect(lp); lp.connect(p); p.connect(dest);
   if (SP.verb) { ch.w = c.createGain(); g.connect(ch.w); ch.w.connect(SP.verb.in); }
-  moveSpatial(ch, x, y, z, vol, true);
+  const occ = moveSpatial(ch, x, y, z, vol, true);
+  if (kind >= 0 && spatialIn.heard) spatialIn.heard(x, z, A.lx ?? SP.lx, A.lz ?? SP.lz, loud * g.gain.value / (vol || 1), occ, kind); // ce que le héros entend se voit
   return keep ? ch : g;
 }
 
-// Replace une source : distance, occlusion et vent recalculés (une source qui dure les met à jour 4 fois par seconde au plus).
+// Replace une source : distance, occlusion, vent et bulle d'écoute recalculés (une source qui dure : 4 fois par seconde au plus).
 export function moveSpatial(ch, x, y, z, vol = 1, now = false) {
   const p = ch.p, d = Math.hypot(x - SP.lx, z - SP.lz), occ = SP.grid && d > 3 ? occlusion(SP.grid, SP.lx / 2, SP.lz / 2, x / 2, z / 2) : 0;
-  const wc = d > 8 ? windCarry(SP.wind, x, z, SP.lx, SP.lz) : 0, f = Math.min(18000 / (1 + d * 0.05) * (1 + 0.3 * wc), 9000 * (1 - occ) + 650);
+  const wc = d > 8 ? windCarry(SP.wind, x, z, SP.lx, SP.lz) : 0, o = SP.range < 0 ? 0 : heardOut(d, SP.range); // hors de la bulle d'écoute
+  const f0 = Math.min(18000 / (1 + d * 0.05) * (1 + 0.3 * wc), 9000 * (1 - occ) + 650), f = o ? f0 + (Math.min(f0, HEARD.out[1]) - f0) * o : f0;
   const yy = Math.max(0, Math.min(8, y > SP.gy + 0.05 ? y - SP.gy : y)); // hauteur au-dessus du sol de l'auditeur (relief : SP.gy)
   if (now || !p.positionX.setTargetAtTime) { p.positionX.value = x; p.positionY.value = yy; p.positionZ.value = z; ch.lp.frequency.value = f; }
   else { const t = p.context.currentTime; p.positionX.setTargetAtTime(x, t, 0.08); p.positionY.value = yy; p.positionZ.setTargetAtTime(z, t, 0.08); ch.lp.frequency.setTargetAtTime(f, t, 0.15); }
-  ch.in.gain.value = vol * (1 - 0.45 * occ) * Math.max(0.55, 1 + 0.35 * wc);
+  ch.in.gain.value = vol * (1 - 0.45 * occ) * Math.max(0.55, 1 + 0.35 * wc) * (1 - (1 - HEARD.out[0]) * o);
   if (ch.w) ch.w.gain.value = SP.wet * (0.45 + Math.min(1, d / 24) * 0.8) * (1 + occ * 0.6); // plus loin, plus de salle que de son direct
   return occ;
 }

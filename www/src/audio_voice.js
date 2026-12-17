@@ -59,7 +59,7 @@ export function say(A, app, idx, what, level = 'talk', o = {}) {
   voiceOf(s, idx, VO); const emo = o.emo !== undefined ? o.emo : VO.emo;
   const key = MIMICS[what] ? what : mimicFor(what, emo), syl = key ? MIMICS[key] : babbleOf(what, (s.seed | 0) + idx);
   const lvl = level === 'auto' ? (key === 'alarm' || key === 'halt' || key === 'fear' ? 'shout' : key === 'greet' || key === 'call' ? 'call' : 'talk') : level;
-  const dest = spatialIn(A, A.sfx, m.position.x, 1.6, m.position.z), rk = key || 'chat';
+  const dest = spatialIn(A, A.sfx, m.position.x, 1.6, m.position.z, 1, false, lvl === 'shout' ? 1 : 2, o.whisper ? 0.25 : lvl === 'shout' ? 1 : lvl === 'call' ? 0.9 : 0.6), rk = key || 'chat'; // un cri d'alarme se montre en danger
   const d = (VOICES[rk] && sayReal(A, dest, VO.v, rk, emo, o.whisper ? 'whisper' : lvl, (n.entityId || idx + 1) * 31 + rk.length)) || speak(A, dest, VO.v, syl, { emo, level: lvl, whisper: o.whisper });
   LAST.set(idx, now); LIVE.push(now + d); LIVE.sort((a, b) => a - b);
   return d;
