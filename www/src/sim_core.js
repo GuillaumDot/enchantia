@@ -61,8 +61,8 @@ import { stepCarrySim } from './carry_sim.js';
 import { installHomes, stepHomes, stepHomesDay } from './homes.js'; // clés, effraction, échelle du vol, décor des foyers (homes.js)
 import { stepCross } from './npc_cross.js'; // ce que les habitants se disent en se croisant (npc_cross.js)
 import { installMemory, stepMemory, stepMemoryDay } from './memo_tick.js'; // souvenirs, questions, savoir, héros et prodiges, recrues (memo_tick.js)
-import { installShadows, stepShadows, stepShadowsDay } from './sneak_tick.js';
-import { installChores, stepChores } from './chores.js'; // puits, cruche, marché, taverne, auberge (chores.js) // discrétion : habitudes, carnet, assassins (sneak_tick.js)
+import { installShadows, stepShadows, stepShadowsDay } from './sneak_tick.js'; // discrétion : habitudes, carnet, assassins (sneak_tick.js)
+import { installChores, stepChores } from './chores.js'; // puits, cruche, marché, taverne, auberge (chores.js)
 import { installReserve } from './reserve_talk.js'; // réserve des habitants : noms tus, mensonges, langues déliées (reserve.js)
 
 const FL = MATH_CAPS.FLAGS, N = {};
