@@ -700,6 +700,15 @@ Object.assign(EXPORTS, {
   cart_camp: 'BIV pitchCamp stepBivouac cartSleeps',
   gfx_bivouac: 'campDrivers' });
 // <<< mine et corons
+// >>> sommations des brigands : listes ajoutées à part, pour ne pas heurter les lignes partagées (tools/addmod.mjs)
+CORE.push('hail_lines', 'hail', 'hail_npc', 'hail_hero'); ALL.push('hail_lines', 'hail', 'hail_npc', 'hail_hero', 'hail_fx');
+Object.assign(EXPORTS, {
+  hail_lines: 'CALL ANSWER REPLY foodFr pickLine callLine answerLabels',
+  hail: 'HAIL ANSWERS LEAVE roll hl foodOf guardsNear robber demandOf npcAnswer reactTo settle answerLine',
+  hail_npc: 'stepHails',
+  hail_hero: 'hailOn hailBegin hailAnswer hailStep hailChoices hailChoose',
+  hail_fx: 'feedHailFx' });
+// <<< sommations des brigands
 const assert = (c, m) => { if (!c) throw new Error(m || 'assertion'); };
 async function test(name, fn) { try { await fn(); results.push([true, name]); } catch (e) { results.push([false, name, e && (e.stack || e.message) || String(e)]); } }
 const src = (m) => (globalThis.__readSrc ? globalThis.__readSrc(m) : fetch(SRC + m + '.js').then((r) => r.text()));
@@ -970,13 +979,14 @@ await test('Menaces : doute, alerte, traque visible, pas d\'embuscade invisible,
   const T = await import(SRC + 'threat.js');
   const s = createWorldState(777); s.minute = 720; s.tick = 400;
   const p = spawn(s, { gridX: 10, gridY: 10, bitFlags: FL.PLAYER }), e = spawn(s, { gridX: 14, gridY: 10, faction: 2, bitFlags: FL.HOSTILE }), st = {}, seen = [];
+  const sworn = (q, i) => { q.ext[i] = Object.assign(q.ext[i] || {}, { nm: [-60, 2, 0, 0, -1, 0, 0, 0, 0, 0, 0] }); }; sworn(s, e); // ennemi juré : il ne hèle pas, il vient se battre (hail.js)
   let r = null, at = -1, alertAt = -1;
   for (let k = 0; k < 80 && !s.combat; k++) { r = T.stepThreats(s, st, 0.25); for (const v of r.ev) { seen.push(v.k); if (v.k === 'alert') { alertAt = k; at = getNpc(s, e).gridX; } } }
   assert(seen.indexOf('notice') >= 0 && seen.indexOf('notice') < seen.indexOf('alert') && seen.indexOf('alert') < seen.indexOf('chase'), 'ordre doute -> alerte -> traque ' + seen);
   assert(s.combat && r.by === e && seen.includes('engage'), 'engagement par l\'ennemi annoncé');
   assert(getNpc(s, e).gridX < at && Math.abs(getNpc(s, e).gridX - 10) <= 1, 'il est venu au contact');
   const s2 = createWorldState(778); s2.minute = 720; s2.tick = 400; const st2 = {};
-  spawn(s2, { gridX: 10, gridY: 10, bitFlags: FL.PLAYER }); const e2 = spawn(s2, { gridX: 14, gridY: 10, faction: 2, bitFlags: FL.HOSTILE });
+  spawn(s2, { gridX: 10, gridY: 10, bitFlags: FL.PLAYER }); const e2 = spawn(s2, { gridX: 14, gridY: 10, faction: 2, bitFlags: FL.HOSTILE }); sworn(s2, e2);
   let k2 = 0; for (; k2 < 80 && !(s2.th && s2.th[e2] && s2.th[e2].st === T.ST.ALERT); k2++) T.stepThreats(s2, st2, 0.25);
   T.stepThreats(s2, st2, 0.25); assert(!s2.combat && s2.th[e2].st === T.ST.ALERT, 'alerte : délai avant l\'attaque');
   setNpc(s2, 0, { gridX: 40, gridY: 40 }); let lost = false;
@@ -993,6 +1003,7 @@ await test('Gameplay : joystick 8 directions, furtivité, embuscade, action cont
   assert(up.dx === -dn.dx && up.dy === -dn.dy && (up.dx || up.dy) && !z.dx && !z.dy, 'stick -> grille');
   const s = createWorldState(4242); s.minute = 720; s.tick = 400;
   const p = spawn(s, { gridX: 10, gridY: 10, bitFlags: FL.PLAYER }), e = spawn(s, { gridX: 14, gridY: 10, faction: 2, bitFlags: FL.HOSTILE });
+  s.ext[e] = Object.assign(s.ext[e] || {}, { nm: [-60, 2, 0, 0, -1, 0, 0, 0, 0, 0, 0] }); // ennemi juré : il ne hèle pas (hail.js)
   assert(G.detectionRadius(s, 0) === 5 && G.detectionRadius(s, 2) === 2 && G.detectionRadius(s, 1, true) === 5, 'rayons');
   setNpc(s, p, { posture: 2 }); const st = {};
   for (let i = 0; i < 40; i++) G.stepAwareness(s, st, 0.25); assert(!s.combat, 'couché : invisible à 4 cases');
@@ -4810,10 +4821,11 @@ await test('Avant-combat : sens propres à chacun, discrétion, vitesse, jugemen
   assert(ev.indexOf('watch') >= 0 && ev.indexOf('watch') < ev.indexOf('pass') && !s.combat && s.thm[e].m === 'pass', 'loup repu : il observe puis laisse passer ' + ev);
   s = mk(14); e = spawn(s, { gridX: 15, gridY: 10, faction: 3, bitFlags: FL.BEAST | FL.HOSTILE, beastVar: 0, stage: 1, hp: 40, maxHp: 40, level: 2, hunger: 240 }); ev = loop(s, e);
   assert(s.combat && s.combat.pre.by === e && s.combat.slots[0] === e && ev.indexOf('watch') < ev.indexOf('alert'), 'loup affamé : il s\'annonce et frappe le premier ' + ev);
-  s = mk(16); e = spawn(s, { gridX: 15, gridY: 10, faction: 2, bitFlags: FL.HOSTILE, level: 1 }); gear(s, e, {}); let back = false;
+  const sworn = (i) => { s.ext[i].nm = [-60, 2, 0, 0, -1, 0, 0, 0, 0, 0, 0]; }; // ennemi juré : bataille d'ego, pas de sommation (hail.js)
+  s = mk(16); e = spawn(s, { gridX: 15, gridY: 10, faction: 2, bitFlags: FL.HOSTILE, level: 1 }); gear(s, e, {}); sworn(e); let back = false;
   ev = loop(s, e, 200, (v) => { if (!back && v.includes('alert:stand')) { back = true; setNpc(s, s.playerIdx, { gridX: 7, gridY: 10 }); } });
   assert(back && ev.includes('pass') && !s.combat, 'il tient tête ; le héros recule, il le laisse ' + ev);
-  s = mk(16); e = spawn(s, { gridX: 15, gridY: 10, faction: 2, bitFlags: FL.HOSTILE, level: 1 }); gear(s, e, {}); ev = loop(s, e);
+  s = mk(16); e = spawn(s, { gridX: 15, gridY: 10, faction: 2, bitFlags: FL.HOSTILE, level: 1 }); gear(s, e, {}); sworn(e); ev = loop(s, e);
   assert(ev.includes('alert:stand') && s.combat && s.combat.pre.by === e, 'le héros reste planté : il charge ' + ev);
   // pris sur le vif : le dormeur joue le dernier, sans parade, avec la moitié de ses PA ; le plus vif passe devant l'agresseur
   s = mk(20); e = spawn(s, { gridX: 11, gridY: 10, faction: 2, bitFlags: FL.HOSTILE | FL.ASLEEP, level: 5 }); gear(s, e, {}); Rl.aggress(s, e); C.enterCombat(s, s.playerIdx);
@@ -7756,6 +7768,87 @@ await test('Lot 132-134 : un tort grave que l\'île retient (vol, meurtre d\'un 
   assert(/cause: 'murder', wit: seen/.test(await src('takedown')) && /cause: 'murder', wit: \[\]/.test(await src('assassin_hunt')), 'le geste dit qui l\'a vu (takedown, assassin_hunt)');
 });
 // <<< tests lot 132-134
+// >>> tests sommations
+await test('Sommations : le brigand hèle avant d\'attaquer (héros et habitants), demande selon ses envies, réagit selon la réponse', async () => {
+  const H = M.hail, HN = M.hail_npc, HH = M.hail_hero, T = await import(SRC + 'threat.js'), Ge = await import(SRC + 'gest_events.js');
+  const xt = (s, i, o) => { s.ext[i] = Object.assign(s.ext[i] || { perks: [], traits: [], inv: {}, gear: { weapon: 'fists', armor: null }, spells: {}, points: 0 }, o); return s.ext[i]; };
+  const mk = (seed, cash = 40) => { const s = createWorldState(seed); s.minute = 720; s.tick = 400; s.day = 2; s.playerIdx = spawn(s, { gridX: 10, gridY: 10, bitFlags: FL.PLAYER, copper: cash, level: 2 }); xt(s, s.playerIdx, {}); return s; };
+  const brig = (s, x, y, o = {}) => { const b = spawn(s, Object.assign({ gridX: x, gridY: y, faction: 2, bitFlags: FL.HOSTILE, level: 3 }, o)); xt(s, b, {}); return b; };
+  const run = (s, b, n = 120, stop) => { const st = {}, ev = []; for (let k = 0; k < n && !s.combat; k++) { for (const v of T.stepThreats(s, st, 0.25).ev) if (v.idx === b) ev.push(v.k + (v.m ? ':' + v.m : '')); s.tick += 2; if (stop && stop(ev)) break; } return ev; };
+  const called = (ev) => ev.includes('hail:call'), dist = (s, a, b) => Math.max(Math.abs(getNpc(s, a).gridX - getNpc(s, b).gridX), Math.abs(getNpc(s, a).gridY - getNpc(s, b).gridY));
+  // qui hèle : le brigand qui veut ta bourse ; pas une bête, ni celui qu'on vient de frapper, ni un ennemi juré
+  let s = mk(901); const p = s.playerIdx; let b = brig(s, 14, 10);
+  assert(H.robber(s, b, p), 'brigand : il hèle'); xt(s, b, { prov: s.tick + 50 }); assert(!H.robber(s, b, p), 'frappé : il ne parle plus'); s.ext[b].prov = 0;
+  xt(s, b, { nm: [-60, 2, 0, 0, -1, 0, 0, 0, 0, 0, 0] }); assert(!H.robber(s, b, p), 'ennemi juré : il vient se battre'); delete s.ext[b].nm;
+  const w = spawn(s, { gridX: 40, gridY: 40, faction: 3, bitFlags: FL.BEAST | FL.HOSTILE, beastVar: 0, stage: 1, hp: 40, maxHp: 40 }); assert(!H.robber(s, w, p), 'une bête ne hèle pas');
+  // le héros hélé : la sommation, pas de combat, il vient à deux pas ; les réponses offertes
+  let ev = run(s, b, 120, called);
+  assert(called(ev) && !s.combat && s.th[b].m === 'hail' && HH.hailChoices.by(s) === b, 'il hèle au lieu de charger ' + ev);
+  const call = s.events.find((e) => e.t === 'hail' && e.k === 'call' && e.a === b); assert(call && call.d === p && call.line.length > 6, 'la sommation');
+  const menu = HH.hailChoices(s).map((c) => c.k); assert(['pay', 'haggle', 'poor', 'plead', 'warn', 'defy', 'strike'].every((k) => menu.includes(k)), 'réponses ' + menu);
+  run(s, b, 20); assert(dist(s, b, p) <= 2 && !s.combat, 'il vient à deux pas sans frapper ' + dist(s, b, p));
+  assert(Ge.simGestures(call, s).some((g) => g.i === b && g.c === 'halt' && g.f === p), 'geste : la main levée vers lui');
+  // payer : la bourse passe vraiment au brigand ; il s'en va et ne revient pas ce jour-là
+  const c0 = getNpc(s, b).copper | 0; let r = HH.hailChoose(s, 'pay'), lost = 40 - getNpc(s, p).copper;
+  assert(H.LEAVE[r.r] && r.close && lost > 0 && (getNpc(s, b).copper | 0) === c0 + lost && r.text.length > 4, 'payé : ' + r.r + ' ' + lost);
+  assert(s.events.some((e) => e.t === 'robbed' && e.idx === p && e.by === b && e.c === lost), 'détroussé : souvenir, nouvelle (robbed)');
+  ev = run(s, b, 4); assert(!s.th[b] && !s.combat && ev.some((k) => k === 'pass' || k === 'shun'), 'il s\'en va ' + ev);
+  assert(HH.hailOn(s, b, 'attack') === 2 && s.ext[b].calm > s.tick, 'il a eu affaire au héros aujourd\'hui');
+  // le défier : le fort attaque (il a l'avance), le faible recule ; s'éloigner, c'est fuir
+  s = mk(903, 30); b = brig(s, 14, 10, { level: 12 }); xt(s, b, { gear: { weapon: 'sword_iron', armor: 'plate_iron' }, tmp: 5 });
+  ev = run(s, b, 120, called); assert(called(ev), 'le fort hèle aussi ' + ev);
+  r = HH.hailChoose(s, 'defy'); assert(r.r === 'attack', 'défié par plus faible : il attaque ' + r.r);
+  run(s, b, 80); assert(s.combat && s.combat.pre && s.combat.pre.by === b, 'combat, il a l\'avance');
+  s = mk(904); b = brig(s, 12, 10, { level: 1 }); xt(s, s.playerIdx, { gear: { weapon: 'sword_iron', armor: 'plate_iron' } }); setNpc(s, s.playerIdx, { level: 12 });
+  const J = M.judge.judge(s, b, s.playerIdx); assert(J.grit < 0.6, 'il se sait plus faible ' + J.grit);
+  assert(H.reactTo(s, b, s.playerIdx, 'defy', H.demandOf(s, b, s.playerIdx, 'stand')).r === 'back' && H.reactTo(s, b, s.playerIdx, 'strike', { k: 'purse', c: 40, f: '' }).r === 'back', 'défié par plus fort : il recule');
+  s = mk(905); b = brig(s, 14, 10); ev = run(s, b, 120, called); assert(called(ev), 'hélé ' + ev);
+  setNpc(s, s.playerIdx, { gridX: 4, gridY: 10 }); ev = run(s, b, 3);
+  assert(s.events.some((e) => e.t === 'hail' && e.k === 'answer' && e.ans === 'flee') && /chase|pass/.test(ev.join()), 'il s\'éloigne : fuite, et le brigand le poursuit ou le laisse ' + ev);
+  s = mk(906); b = brig(s, 14, 10); ev = run(s, b, 120, called); s.tick += H.HAIL.answer + 10; ev = run(s, b, 2);
+  assert(s.events.some((e) => e.t === 'hail' && e.k === 'answer' && e.ans === 'mute'), 'sans réponse : un refus');
+  // mentir : le rusé fouille et trouve ; vraiment sans le sou : il épargne ou se moque
+  s = mk(907, 50); b = brig(s, 13, 10); xt(s, b, { tmp: 6 }); let dm = H.demandOf(s, b, s.playerIdx, 'attack');
+  assert(dm.k === 'purse' && dm.c === 50, 'la bourse entière');
+  r = H.settle(s, b, s.playerIdx, H.reactTo(s, b, s.playerIdx, 'poor', dm)); assert(r.r === 'search' && r.c === 50 && getNpc(s, s.playerIdx).copper === 0, 'menteur fouillé ' + r.r);
+  s = mk(908, 0); b = brig(s, 13, 10); r = H.reactTo(s, b, s.playerIdx, 'poor', H.demandOf(s, b, s.playerIdx)); assert((r.r === 'spare' || r.r === 'mock') && r.c === 0, 'rien à prendre ' + r.r);
+  // la faim : il demande le pain du sac et le prend vraiment ; la bande qui vit sur un bourg, ou qui doute, demande un péage
+  s = mk(909); b = brig(s, 13, 10, { hunger: 220 }); s.ext[s.playerIdx].inv.bread = 2; dm = H.demandOf(s, b, s.playerIdx);
+  assert(dm.k === 'food' && dm.f === 'bread' && /pain/.test(M.hail_lines.answerLabels(dm, 40, 'bread')[0].label), 'il a faim : ton pain');
+  r = H.settle(s, b, s.playerIdx, H.reactTo(s, b, s.playerIdx, 'pay', dm)); assert(r.f === 'bread' && s.ext[b].inv.bread === 1 && s.ext[s.playerIdx].inv.bread === 1, 'le pain change de sac ' + r.r);
+  dm = H.demandOf(s, b, s.playerIdx, 'stand'); assert(dm.k === 'food', 'la faim d\'abord'); setNpc(s, b, { hunger: 0 }); dm = H.demandOf(s, b, s.playerIdx, 'stand');
+  assert(dm.k === 'toll' && dm.c === H.HAIL.toll && /12/.test(M.hail_lines.callLine(dm, 1, false) + M.hail_lines.callLine(dm, 2, false)), 'péage');
+  // la garde tout près : il détale ; le doux accepte la moitié ; l'autre insiste, puis la réponse suivante ne marchande plus
+  s = mk(910); b = brig(s, 13, 10); const g = spawn(s, { gridX: 15, gridY: 12, faction: 1, bitFlags: FL.CIVIL, level: 4, primaryDisc: 0 });
+  assert(H.guardsNear(s, s.playerIdx, b) && H.reactTo(s, b, s.playerIdx, 'warn', { k: 'purse', c: 40, f: '' }).r === 'flee', 'la garde ! il détale');
+  setNpc(s, g, { gridX: 70, gridY: 70 }); xt(s, b, { tmp: 4 }); r = H.reactTo(s, b, s.playerIdx, 'haggle', { k: 'purse', c: 40, f: '' });
+  assert(r.r === 'accept' && r.c === 20, 'le doux accepte la moitié ' + r.r);
+  assert(!M.hail_lines.answerLabels({ k: 'purse', c: 40 }, 40, '', 1).some((c) => c.k === 'haggle' || c.k === 'warn'), 'il insiste : plus de marchandage');
+  // une bande : un seul hèle, l'autre se range derrière lui et suit l'issue
+  s = mk(911); b = brig(s, 14, 10); const b2 = brig(s, 14, 12); xt(s, b, { grp: 1001 }); xt(s, b2, { grp: 1001 });
+  run(s, b, 160, () => s.th[b] && s.th[b2] && s.th[b].m === 'hail' && s.th[b2].m === 'hail');
+  const L = s.hlh, F = L === b ? b2 : b; assert((L === b || L === b2) && s.th[F] && s.th[F].h.lead === L, 'le second se range derrière le premier');
+  HH.hailChoose(s, 'pay'); run(s, b, 6); assert(!s.th[b] && !s.th[b2] && !s.combat, 'payé : toute la bande s\'en va');
+  // un habitant hélé près du héros : sommation, réponse, réplique ; tous deux restent sur place le temps de l'échange
+  s = mk(912); setNpc(s, s.playerIdx, { gridX: 22, gridY: 22 }); b = brig(s, 16, 10); const v = spawn(s, { gridX: 12, gridY: 10, faction: 1, bitFlags: FL.CIVIL, level: 1, copper: 30, primaryDisc: 5 }); xt(s, v, {});
+  const seen = [], ev0 = s.events.length; let held = false;
+  for (let k = 0; k < 200; k++) { HN.stepHails(s); if (s.react && s.react[v] && s.react[v].act === 'hail' && s.react[b].act === 'hail') held = true; s.tick++; if (seen.length === 0 && HN.stepHails.of(s, b)) seen.push(1); if (seen.length && !HN.stepHails.of(s, b)) break; }
+  const hv = s.events.slice(ev0).filter((e) => e.t === 'hail'), last = hv[hv.length - 1];
+  assert(held && hv[0].k === 'call' && hv[0].d === v && hv.some((e) => e.k === 'answer' && e.a === v) && last.k === 'react', 'sommation, réponse, réplique ' + hv.map((e) => e.k + ':' + (e.ans || e.r || '')));
+  if (H.LEAVE[last.r] && last.c > 0) assert(getNpc(s, v).copper === 30 - last.c && s.events.some((e) => e.t === 'robbed' && e.idx === v && e.by === b), 'elle a payé ' + last.r);
+  if (last.r === 'attack' || last.r === 'chase') assert(s.react[b].act === 'engage' && s.react[b].tg === v, 'il l\'attaque');
+  assert(!HN.stepHails.of(s, b) && s.hl.dn[v] === s.day, 'une fois par jour');
+  // les habitants répondent selon ce qu'ils sont : le garde le défie, le miséreux n'a rien, l'enfant supplie ou fuit
+  s = mk(913); b = brig(s, 13, 10); const gd = spawn(s, { gridX: 11, gridY: 10, faction: 1, bitFlags: FL.CIVIL, level: 4, primaryDisc: 0 }); const dmd = { k: 'purse', c: 20, f: '' };
+  assert(/defy|strike|pay|warn/.test(H.npcAnswer(s, gd, b, dmd)), 'le garde ne paie pas sans se défendre');
+  s = mk(914); b = brig(s, 13, 10); // loin du garde : sinon le miséreux crie que la garde arrive
+  const poor = spawn(s, { gridX: 11, gridY: 12, faction: 1, bitFlags: FL.CIVIL, level: 1, copper: 0, primaryDisc: 5 }); assert(/poor|plead/.test(H.npcAnswer(s, poor, b, dmd)), 'le miséreux n\'a rien');
+  const kid = spawn(s, { gridX: 11, gridY: 13, faction: 1, bitFlags: FL.CIVIL, level: 0, ageLife: 1, primaryDisc: 5 }); assert(/plead|flee/.test(H.npcAnswer(s, kid, b, dmd)), 'l\'enfant supplie ou fuit');
+  // branchements
+  const sc = await src('sim_core'), nr = await src('npc_routine'), na = await src('npc_react'), th = await src('threat'), mn = await src('main');
+  assert(/stepHails\(s\); stepReactions\(s\)/.test(sc) && /ov\.act === 'hail'/.test(nr) && /act === 'hail'\)\) continue/.test(na) && /hailStep\(s, i, n, t, d, p, dt, out\)/.test(th) && /feedHailFx\(app, ev\)/.test(mn), 'branchements');
+});
+// <<< tests sommations
 const ok = results.filter((r) => r[0]).length;
 const lines = results.map((r) => (r[0] ? '✅ ' : '❌ ') + r[1] + (r[2] ? '\n   ' + r[2] : ''));
 globalThis.__RESULTS__ = { ok, total: results.length, lines };
