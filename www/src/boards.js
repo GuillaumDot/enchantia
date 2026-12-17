@@ -23,9 +23,12 @@ export const BOARD = Object.freeze({ near: 1.8, bounties: 4, wanted: 2, decrees:
 const TALE = /^(crisis|death|missing|rob|body|ghost)$/, SECRET = /^(plot|spy)$/;
 
 // Ce qui est cloué au panneau du lieu `place` : { place, name, bounties, wanted, decrees, tales, gazette } (texte en clair).
-export function boardOf(s, place) {
+// Le maire y cloue les avis à son passage (mayor.js, boardOf.posted : clés déjà clouées) ; all = tout ce qui pourrait l'être.
+export function boardOf(s, place, all = false) {
   const T = SETTLEMENTS[place], out = { place, name: placeName(place), bounties: [], wanted: [], decrees: [], tales: [], gazette: null };
   if (!T || !(T.r > 0)) return out;
+  const P = !all && boardOf.posted ? boardOf.posted(s, place) : null;
+  if (P) { const B = boardOf(s, place, true), on = (k) => P.has(k); B.bounties = B.bounties.filter((x) => on('b:' + x.id)); B.wanted = B.wanted.filter((x) => on('w:' + x.id)); B.decrees = B.decrees.filter((x) => on('d:' + x.id)); B.tales = B.tales.filter((x) => on('t:' + x.id)); if (B.gazette && !on('g:' + B.gazette.no)) B.gazette = null; return B; }
   const mine = new Set((s.quests || []).filter((q) => !q.done && q.w).map((q) => q.w));
   for (const d of needsOf(s, place)) {
     if (SECRET.test(d.id.split(':')[0]) || out.bounties.length >= BOARD.bounties) continue;

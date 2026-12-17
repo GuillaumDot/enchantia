@@ -33,6 +33,7 @@ export function activityClip(a, i, night) {
     case 'social': return !a.arrived ? 'idle' : i % 3 === 0 ? (night ? 'hold_lantern' : 'talk') : 'sit_ground';
     case 'watch': return night ? 'hold_lantern' : 'guard';
     case 'patrol': return 'guard';
+    case 'drill': return a.arrived ? 'drill' : 'idle'; // l'exercice (drill.js ; gesture.richClip précise le geste)
     default: return 'idle';
   }
 }

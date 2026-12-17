@@ -24,7 +24,11 @@ export const NEWS_SAY = Object.freeze({
   debt_paid: [1, () => 'La couronne a remboursé ce qu\'elle devait.'],
   pretender: [2, (at) => `Quelqu'un s'est levé ${at} contre le roi : il se dit plus digne du trône, et les bourgs en colère le suivent.`],
   usurped: [2, () => 'Le roi est tombé ! Le prétendant a pris le manoir de Brumeval et se fait couronner.'],
-  rising_crushed: [2, (at) => `La révolte ${at} est brisée, et son meneur croupit en geôle.`], pretender_end: [1, (at) => `Le prétendant ${at} a renoncé : le roi s'est repris.`] });
+  rising_crushed: [2, (at) => `La révolte ${at} est brisée, et son meneur croupit en geôle.`], pretender_end: [1, (at) => `Le prétendant ${at} a renoncé : le roi s'est repris.`],
+  heir_crowned: [2, () => 'Le roi est mort ! Son héritier a ceint la couronne à Brumeval.'], relief: [1, (at) => `Le roi a fait venir du ravitaillement ${at}, à la demande du maire.`],
+  works: [1, (at) => `Le roi paie les planches pour refaire les toits ${at}.`], levy: [1, (at) => `Le roi renforce la garnison ${at}.`],
+  refused: [1, (at) => `Le roi a rejeté la requête du maire ${at}. Ça grogne.`], feast: [1, () => 'Grande fête à la cour de Brumeval : le roi régale la ville.'],
+  mayor_new: [1, (at) => `Un nouveau maire tient la mairie ${at}.`] }); // codes de la famille royale, de l'audience et des maires (royals.js, crown_rule.js, mayor.js)
 
 const TAX_SAY = ['Cette année, le roi ne lève aucune dîme.', 'La dîme est légère cette année.', 'La dîme est ordinaire cette année, ni plus ni moins.', 'La dîme est lourde cette année.',
   'La dîme est écrasante cette année : on ne s\'en relèvera pas.'];

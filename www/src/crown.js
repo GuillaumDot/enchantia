@@ -56,18 +56,19 @@ export function crownKing(s, R = realmOf(s)) {
 export function kingMight(s, R, men, held) { return Math.max(8, Math.min(20, Math.round(4 + men / 4 + held / 2 + Math.min(4, R.c / 300)))); }
 export const kingOf = (s) => { const R = s.w && s.w.rk; return R && alive(s, R.k) && getNpc(s, R.k, N).entityId === R.ke ? R.k : -1; };
 
-// Le roi est mort : son héritier est le capitaine de la garde royale (unité 0), sinon le soldat le plus aguerri de la capitale.
+// Le roi est mort : son héritier est de son sang (royals.js : l'aîné, la reine, un cadet), sinon le capitaine de la garde royale (unité 0),
+// sinon le soldat le plus aguerri de la capitale.
 function succession(s, R) {
-  let heir = -1, bl = -1;
-  const u0 = R.u[0];
-  if (u0 && alive(s, u0.c)) heir = u0.c;
-  else for (let i = 0; i < s.npcCount; i++) { const e = s.ext[i]; if (!e || e.unit === undefined || e.town !== CROWN.seat || !alive(s, i)) continue; const lv = getNpc(s, i, K).level; if (lv > bl) { bl = lv; heir = i; } }
+  let heir = stepCrownDay.heir ? stepCrownDay.heir(s, R) : -1, bl = -1; // l'aîné de la famille royale d'abord (royals.js)
+  const u0 = R.u[0], blood = heir >= 0;
+  if (!blood && u0 && alive(s, u0.c)) heir = u0.c;
+  else if (!blood) for (let i = 0; i < s.npcCount; i++) { const e = s.ext[i]; if (!e || e.unit === undefined || e.town !== CROWN.seat || !alive(s, i)) continue; const lv = getNpc(s, i, K).level; if (lv > bl) { bl = lv; heir = i; } }
   if (heir < 0) { if (R.k !== -1) chronicle(s, R, 'vacant', CROWN.seat); R.k = -1; R.ke = 0; return -1; }
   const e = s.ext[heir], l = manor();
   delete e.unit; delete e.rank; e.job = 'king'; e.cls = 1; e.house = [Math.round(l.x), Math.round(l.y)]; e.work = l.door; e.home = l.door;
   if (u0 && u0.c === heir) u0.c = -1;
   if (s.rt) s.rt[heir] = null;
-  R.k = heir; R.ke = getNpc(s, heir, K).entityId; chronicle(s, R, 'crowned', CROWN.seat);
+  R.k = heir; R.ke = getNpc(s, heir, K).entityId; chronicle(s, R, blood ? 'heir_crowned' : 'crowned', CROWN.seat);
   return heir;
 }
 
@@ -92,15 +93,15 @@ export function crownPay(s, R, c) { const p = Math.max(0, Math.min(c, Math.floor
 export function stepCrownDay(s, R, cost, men, heldN) {
   if (!alive(s, R.k) || getNpc(s, R.k, N).entityId !== R.ke) succession(s, R);
   if (R.k >= 0) {
-    townPay(s, CROWN.seat, crownPay(s, R, CROWN.court)); // la cour vit à Brumeval : l'argent retourne au bourg
+    townPay(s, CROWN.seat, crownPay(s, R, stepCrownDay.court ? stepCrownDay.court(s, R) : CROWN.court)); // la cour vit à Brumeval : l'argent retourne au bourg (train selon l'humeur du roi : crown_rule.js)
     const n = getNpc(s, R.k, N), lv = kingMight(s, R, men, heldN);
     if (n.level !== lv) setNpc(s, R.k, { level: lv, maxHp: 140 + lv * 8, hp: Math.min(n.hp + 20, 140 + lv * 8) });
   }
   if (s.day - R.cn < CROWN.council) return '';
   R.cn = s.day;
-  const days = R.c / Math.max(1, cost);
-  if (days < CROWN.reserve && R.tax < CROWN.tax.length - 1) { R.tax++; chronicle(s, R, 'tax_up', CROWN.seat); return 'tax_up'; }
-  if (days > CROWN.flush && R.tax > 1) { R.tax--; chronicle(s, R, 'tax_down', CROWN.seat); return 'tax_down'; }
+  const days = R.c / Math.max(1, cost), [lo, hi] = stepCrownDay.bounds ? stepCrownDay.bounds(s, R) : [CROWN.reserve, CROWN.flush]; // l'avare garde plus, le fastueux moins (crown_rule.js)
+  if (days < lo && R.tax < CROWN.tax.length - 1) { R.tax++; chronicle(s, R, 'tax_up', CROWN.seat); return 'tax_up'; }
+  if (days > hi && R.tax > 1) { R.tax--; chronicle(s, R, 'tax_down', CROWN.seat); return 'tax_down'; }
   return '';
 }
 

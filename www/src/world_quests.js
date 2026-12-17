@@ -41,20 +41,20 @@ function scan(s) { // un passage : brigands et loups vivants, habitants par bour
 const near = (list, T, r) => { let c = 0, x = 0, y = 0; for (const p of list) if (Math.hypot(p[0] - T.x, p[1] - T.y) <= r + (T.r || 0)) { c++; x += p[0]; y += p[1]; } return c ? { c, x: Math.round(x / c), y: Math.round(y / c) } : null; };
 const first = (b, ...keys) => { for (const k of keys) if (b[k] && b[k].length) return b[k][0]; return -1; };
 
-// Besoins d'un bourg (detect) : tout ce qu'on peut lire de son état ce jour.
+// Besoins d'un bourg (detect) : tout ce qu'on peut lire de son état ce jour. Ce que paie la caisse du bourg, c'est le maire qui le donne (mayor.js).
 function detect(s, T, sc, R) {
   const id = T.id, t = townOf(s, id), b = sc.by[id] || {}, out = []; if (!t) return out;
   const add = (k, giver, d) => { if (giver >= 0) out.push({ id: k + ':' + id + (d.tg !== undefined ? ':' + d.tg : ''), k, town: id, giver, ...d }); };
   const band = near(sc.host, T, NEED.band), pl = townPlight(s, id), why = (...k) => { const c = pl.find((x) => k.includes(x.kind)); return c ? ' ' + c.line : ''; }; // la cause réelle (causes.js) : ce que le bourg sait d'eux
   if (band) { const n = Math.min(3, band.c), arm = first(b, 'captain', 'soldier', 'watch'), crown = arm >= 0 && !!R; // sans soldat au bourg, c'est la caisse du bourg qui paie
-    add('band', crown ? arm : first(b, 'innkeeper', 'merchant', 'farmer', 'peasant'), { kind: 'hunt', key: 'bandit', n, x: band.x, y: band.y, rw: NEED.bounty * n, pay: crown ? 'crown' : 'town', ti: crown ? 'Prime du roi' : 'Les brigands du chemin',
+    add('band', crown ? arm : first(b, 'mayor', 'innkeeper', 'merchant', 'farmer', 'peasant'), { kind: 'hunt', key: 'bandit', n, x: band.x, y: band.y, rw: NEED.bounty * n, pay: crown ? 'crown' : 'town', ti: crown ? 'Prime du roi' : 'Les brigands du chemin',
       say: `Des brigands rôdent ${dirOf(T, band.x, band.y)} ${of(T)}, ${band.c > 1 ? band.c + ' au moins' : 'un seul, mais armé'}. ${crown ? 'Le roi' : 'Le bourg'} paie ${NEED.bounty} cuivres par tête : abats-en ${n}.${why('band', 'gang', 'hold', 'camp')}` }); }
   const pack = T.farms && T.farms.length ? near(sc.wolf, T, NEED.pack) : null;
-  if (pack) { const n = Math.min(2, pack.c); add('pack', first(b, 'farmer', 'peasant', 'hunter'), { kind: 'hunt', key: 'wolf', n, x: pack.x, y: pack.y, rw: NEED.wolf * n, pay: 'town', ti: 'Les loups aux portes',
+  if (pack) { const n = Math.min(2, pack.c); add('pack', first(b, 'mayor', 'farmer', 'peasant', 'hunter'), { kind: 'hunt', key: 'wolf', n, x: pack.x, y: pack.y, rw: NEED.wolf * n, pay: 'town', ti: 'Les loups aux portes',
     say: `Une meute rôde ${dirOf(T, pack.x, pack.y)} du bourg et vient jusqu'aux bêtes. Abats-en ${n}, la caisse du bourg te paiera.${why('pack')}` }); }
-  if (t.want >= 1) add('food', first(b, 'innkeeper', 'merchant', 'miller'), { kind: 'fetch', key: 'meat', n: NEED.food, rw: Math.round(NEED.food * 5 * (1 + t.want * 0.2)), pay: 'town', ti: 'Disette',
+  if (t.want >= 1) add('food', first(b, 'mayor', 'innkeeper', 'merchant', 'miller'), { kind: 'fetch', key: 'meat', n: NEED.food, rw: Math.round(NEED.food * 5 * (1 + t.want * 0.2)), pay: 'town', ti: 'Disette',
     say: `Les greniers ${of(T)} sont presque vides et le marché n'a plus rien à vendre. Rapporte ${NEED.food} viandes : la caisse du bourg te les paiera.` });
-  if (frozen(s) && t.g[5] < t.pop / 2) add('wood', first(b, 'home', 'peasant', 'priest'), { kind: 'fetch', key: 'branch', n: NEED.wood, rw: NEED.wood * 3, pay: 'town', ti: 'Du bois pour l\'hiver',
+  if (frozen(s) && t.g[5] < t.pop / 2) add('wood', first(b, 'mayor', 'home', 'peasant', 'priest'), { kind: 'fetch', key: 'branch', n: NEED.wood, rw: NEED.wood * 3, pay: 'town', ti: 'Du bois pour l\'hiver',
     say: `Le gel mord et les foyers ${of(T)} n'ont plus de bois. Ramasse ${NEED.wood} branches mortes au pied des arbres, le bourg te les paiera.` });
   if (b.smith && t.g[7] < 2 && t.g[8] < 1) add('ore', b.smith[0], { kind: 'fetch', key: 'ore_', n: NEED.ore, rw: NEED.ore * 9, pay: 'giver', ti: 'La forge froide',
     say: `Ma forge est froide : plus un gramme de minerai au bourg. Ramène-m'en ${NEED.ore}, je te paie de ma bourse.` });
