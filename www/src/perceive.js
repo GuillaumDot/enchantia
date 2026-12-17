@@ -82,6 +82,7 @@ export function noiseOf(s, i, sprint = false) {
   let v = (sprint ? 4 : 0) - ((n.posture | 0) % 3) - (sneaking(s, i) ? 2 : 0) + (a ? (a.base === 'plate' ? 2 : a.base === 'mail' ? 1 : 0) : 0) + ((n.carryGrams | 0) > 25000 ? 1 : 0);
   if (me ? s.wt && s.wt.jingle : (n.copper | 0) > 200) v += 1; // une bourse lourde tinte
   if (me && s.wt && s.wt.hush && !sprint) v -= 1; // la neige étouffe les pas (tracks.js)
+  if (e.cart > 0 || e.ride) v += 3; // roues et sabots : une charrette, un cavalier s'entendent de loin (le brigand qui guette la route)
   return v;
 }
 

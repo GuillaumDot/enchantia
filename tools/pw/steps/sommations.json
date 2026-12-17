@@ -1,0 +1,26 @@
+[
+ {
+  "at": [
+   114,
+   -5
+  ],
+  "hour": 11,
+  "wait": 20
+ },
+ {
+  "wait": 1,
+  "eval": "Promise.all(['state','hail_hero'].map((m) => import('./src/' + m + '.js'))).then(([ST, HH]) => new Promise((ok) => { const me = s.playerIdx; let b = -1; for (let i = 0; i < s.npcCount; i++) { const n = ST.getNpc(s, i, {}); if ((n.bitFlags & (4096 | 2048 | 256 | 1)) === 4097 && Math.abs(n.gridX - 114) < 12 && Math.abs(n.gridY + 10) < 12) { b = i; break; } } const near = () => { const m = ST.getNpc(s, b, {}); ST.setNpc(s, me, { gridX: m.gridX + 2, gridY: m.gridY + 1, copper: 120 }); app.ctx.needsResync = true; return m; }; let t1 = 0, how = 'seul'; const f = () => { if ((app.dlg && app.dlg.src) || Date.now() - t1 > 90000) ok([b, s.hlh, how, s.tick, app.dlg && app.dlg.src ? app.dlg.full : '']); else setTimeout(f, 300); }; const g = () => { if (!(s.hlh >= 0) && Date.now() - t1 < 60000) return setTimeout(g, 500); if (!(s.hlh >= 0)) { how = 'force'; const m = near(); const th = s.th || (s.th = {}); const t = th[b] = { st: 2, sus: 1, t: 0, see: 1, m: '', w: 1, d0: 2, x: m.gridX, y: m.gridY }; HH.hailBegin(s, b, t, 'attack', 2, []); } f(); }; const w0 = () => { if (s.tick < 170) return setTimeout(w0, 500); near(); t1 = Date.now(); g(); }; w0(); }))"
+ },
+ {
+  "wait": 5,
+  "shot": "/mnt/project-files/rendu/sommation_heros.png"
+ },
+ {
+  "eval": "(() => { const b = [...document.querySelectorAll('button')].find((x) => /Viens la chercher/.test(x.textContent)); if (b) b.click(); return b ? b.textContent : null; })()"
+ },
+ {
+  "wait": 3,
+  "eval": "[s.hlr, !!s.combat, app.dlg && app.dlg.src ? app.dlg.full : '']",
+  "shot": "/mnt/project-files/rendu/sommation_defi.png"
+ }
+]

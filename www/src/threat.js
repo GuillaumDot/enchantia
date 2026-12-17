@@ -13,6 +13,7 @@ import { bloodScent } from './wounds.js';
 import { isFeud, inParty } from './relations.js';
 import { judge, JUDGE } from './judge.js'; import { initOf, opener, awareOf, INIT } from './initiative.js';
 import { sightOf, spot, moved, canHide, noticeR, speedOf } from './perceive.js'; import { strike } from './eco_hunt.js';
+import { hailOn, hailBegin, hailStep } from './hail_hero.js'; // le brigand qui veut ta bourse te hèle avant d'attaquer
 
 const FL = MATH_CAPS.FLAGS, N = {}, P = {}, O = {};
 export const SIGHT = [5, 3, 2]; // rayon de détection (cases) : debout / accroupi / couché
@@ -55,7 +56,7 @@ function stepTo(s, i, n, p) { // un pas vers le joueur, contournement sur un axe
 }
 
 function calmAll(s, out) {
-  if (!s.th) return;
+  if (!s.th) return; s.hlh = -1; // plus personne ne hèle le héros (hail_hero.js)
   for (const k in s.th) { if (s.th[k].st >= ST.ALERT && s.th[k].m !== 'stalk') out.push({ k: 'lost', idx: +k }); delete s.th[k]; }
 }
 
@@ -71,9 +72,12 @@ function backOff(s, i, n, p) { // il recule : la bête détale vers son coin, l'
 function decide(s, i, n, t, d, p, out) {
   const r = judge(s, i, s.playerIdx, { w: t.w, hidden: canHide(s, s.playerIdx, i, n, t) }), k = r.k;
   t.want = r.want; t.grit = r.grit; t.d0 = d; t.w = 1;
+  const hk = hailOn(s, i, k); // 1 : le voleur hèle (« Halte ! Ta bourse ou ta vie », hail_hero.js) ; 2 : il a déjà eu affaire au héros aujourd'hui
+  if (hk === 2) { remember(s, i, 'pass'); out.push({ k: 'pass', idx: i, seen: t.see >= 1 }); return -1; }
+  if (hk && k !== 'ambush') { hailBegin(s, i, t, k, d, out); return 0; }
   if (k === 'attack') { t.st = ST.ALERT; t.m = ''; t.t = THREAT.warnS * pace(s, i); out.push({ k: 'alert', idx: i }); }
   else if (k === 'stand') { t.st = ST.ALERT; t.m = 'stand'; t.t = THREAT.standS * pace(s, i); out.push({ k: 'alert', idx: i, m: 'stand' }); s.events.push({ t: 'standoff', idx: i, k: 'stand' }); }
-  else if (k === 'ambush') { t.st = ST.CHASE; t.m = 'stalk'; t.t = 0; out.push({ k: 'stalk', idx: i }); }
+  else if (k === 'ambush') { t.st = ST.CHASE; t.m = 'stalk'; t.t = 0; t.hl = hk; out.push({ k: 'stalk', idx: i }); } // hl : il surgira tout près pour le héler
   else { remember(s, i, k); out.push({ k, idx: i, seen: t.see >= 1 }); if (k === 'shun') backOff(s, i, n, p); if (k === 'pass') s.events.push({ t: 'standoff', idx: i, k }); return -1; }
   return 0;
 }
@@ -115,7 +119,7 @@ export function stepThreats(s, st, dt, sprint = false) {
   for (let i = 0; i < s.npcCount; i++) {
     if (i === s.playerIdx) continue;
     const n = getNpc(s, i, N);
-    if (!isThreat(n, s, i)) { if (th[i]) delete th[i]; continue; }
+    if (!isThreat(n, s, i)) { const t0 = th[i]; if (t0 && t0.m === 'hail' && t0.h.r) hailStep(s, i, n, t0, cheb(n, p), p, dt, out); if (t0) delete th[i]; continue; } // payé, il se calme : l'issue du hèlement se dit encore
     let d = cheb(n, p), t = th[i], go = 0;
     if (d > THREAT.far) { if (t) { if (t.st >= ST.ALERT && t.m !== 'stalk') out.push({ k: 'lost', idx: i }); delete th[i]; } continue; }
     const R = noticeR(s, i, s.playerIdx, sprint); // vue, ouïe, flair, sens du Cercle de i ; bruit et discrétion du héros
@@ -123,16 +127,17 @@ export function stepThreats(s, st, dt, sprint = false) {
     if (!t) { if (d > Math.max(R, H)) continue; t = th[i] = { st: ST.IDLE, sus: 0, t: 0, see: 0, m: '', w: 0, d0: d, x: n.gridX, y: n.gridY }; }
     if (spot(s, s.playerIdx, i, n, t, d, dt, moved(t, n))) { // le héros vient de le repérer
       out.push({ k: 'spot', idx: i, m: t.m || (t.st ? 'doubt' : 'unaware') });
-      if (t.m === 'stalk') { t.m = ''; out.push({ k: 'chase', idx: i, m: 'out' }); } // débusqué : il charge à découvert
+      if (t.m === 'stalk') { if (t.hl) hailBegin(s, i, t, 'attack', d, out); else { t.m = ''; out.push({ k: 'chase', idx: i, m: 'out' }); } } // débusqué : il charge à découvert (le voleur le hèle)
     }
     if (t.m === 'watch') { // il l'a vu, il l'observe sans se montrer : allure d'abord, savoir-faire ensuite
       t.w = Math.min(1, t.w + dt / THREAT.watchS); t.t -= dt;
-      if (d <= 1) go = 1; else if ((t.t <= 0 || d <= 2) && decide(s, i, n, t, d, p, out) < 0) { delete th[i]; continue; }
+      if (d <= 1 && !hailOn.who(s, i)) go = 1; else if ((t.t <= 0 || d <= 2) && decide(s, i, n, t, d, p, out) < 0) { delete th[i]; continue; }
     } else if (t.m === 'stand') {
       t.t -= dt; if (d > R + THREAT.leash) { t.st = ST.DOUBT; t.sus = 0.6; t.m = ''; out.push({ k: 'lost', idx: i }); continue; }
       const k = d <= 1 ? 2 : standoff(s, i, n, t, d, p, sprint, out);
       if (k < 0) { delete th[i]; continue; }
       if (k === 2) go = 1; else if (k === 1) { t.st = ST.CHASE; t.m = ''; t.t = 0; out.push({ k: 'chase', idx: i }); }
+    } else if (t.m === 'hail') { if (hailStep(s, i, n, t, d, p, dt, out) < 0) { delete th[i]; continue; } // il attend la réponse (hail_hero.js)
     } else if (t.st <= ST.DOUBT) {
       if (d <= R) t.sus = Math.min(1, t.sus + dt * (d <= 1 ? 3 : 1.6 / d)); // plus il est près, plus vite il repère
       else t.sus = Math.max(0, t.sus - dt * 0.35);
@@ -144,9 +149,10 @@ export function stepThreats(s, st, dt, sprint = false) {
       if ((t.t -= dt) <= 0) { t.st = ST.CHASE; t.t = 0; out.push({ k: 'chase', idx: i }); }
     } else {
       if (d > R + THREAT.leash) { t.st = ST.DOUBT; t.sus = 0.6; t.m = ''; out.push({ k: 'lost', idx: i }); continue; } // semé
+      if (t.hl && t.m === 'stalk' && d <= Math.max(2, threatReach(s, i))) { hailBegin(s, i, t, 'ambush', d, out, t.see < 1); continue; } // surgi tout près (l'archer, à portée de tir) : « Pas un geste »
       if ((t.t -= dt) <= 0 && d > threatReach(s, i)) d = chaseStep(s, i, n, t, p, t.m === 'stalk');
     }
-    if (!go && ((t.st === ST.CHASE && d <= threatReach(s, i)) || (t.st === ST.ALERT && d <= 1)) && !(s.outOfReach && s.outOfReach(i))) go = 1; // perché ou en vol : hors de portée de main (climb_ai.js)
+    if (!go && ((t.st === ST.CHASE && d <= threatReach(s, i)) || (t.st === ST.ALERT && d <= 1 && t.m !== 'hail')) && !(s.outOfReach && s.outOfReach(i))) go = 1; // perché ou en vol : hors de portée de main (climb_ai.js)
     if (go && engage < 0) { engage = i; sur = t.m === 'stalk' && t.see < 1; }
     if (t.see >= 1 || (t.st >= ST.ALERT && t.m !== 'stalk')) alert = Math.max(alert, t.st >= ST.ALERT ? 1 : t.m === 'watch' ? 0.8 : t.sus); // l'œil ne trahit que ce qu'il a vu
   }

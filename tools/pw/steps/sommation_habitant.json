@@ -1,0 +1,27 @@
+[
+ {
+  "at": [
+   40,
+   52
+  ],
+  "hour": 11,
+  "wait": 10,
+  "eval": "Promise.all(['state','hail','npc_react','judge'].map((m) => import('./src/' + m + '.js'))).then(([ST, H, NR, J]) => { const ok = (i) => { const n = ST.getNpc(s, i, {}); return i !== s.playerIdx && (n.bitFlags & (1 | 2048 | 256 | 4096 | 4)) === 1 && (n.ageLife & 7) >= 3 && !NR.isFighter(n, s.ext[i]) && !(s.ext[i] && (s.ext[i].follow || s.ext[i].cart !== undefined || s.ext[i].go || s.ext[i].tamed)) && !(s.rt && s.rt[i] && s.rt[i].in); }; let b = -1; for (let i = 0; i < s.npcCount; i++) { const n = ST.getNpc(s, i, {}); if ((n.bitFlags & (4096 | 2048 | 256 | 1 | 4)) === 4097 && (n.ageLife & 7) >= 3 && H.robber(s, i, -1)) { b = i; break; } } const b0 = ST.getNpc(s, b, {}), bx = b0.gridX, by = b0.gridY, tried = []; for (let v = 0; v < s.npcCount; v++) { if (!ok(v) || H.guardsNear(s, v, -1)) continue; const q = ST.getNpc(s, v, {}); let arm = 0; for (let j = 0; j < s.npcCount && !arm; j++) { const g = ST.getNpc(s, j, {}); if (j !== v && g.faction === 1 && g.bitFlags & 1 && Math.max(Math.abs(g.gridX - q.gridX), Math.abs(g.gridY - q.gridY)) <= 25 && NR.isFighter(g, s.ext[j])) arm = 1; } if (arm) continue; ST.setNpc(s, b, { gridX: q.gridX + 4, gridY: q.gridY }); const R = J.judge(s, b, v); tried.push([v, R.k, +R.grit.toFixed(2)]); if (R.k === 'attack' || R.k === 'stand' || R.k === 'ambush') { window.__hv = [v, b]; ST.setNpc(s, b, { gridX: bx, gridY: by }); ST.setNpc(s, v, { copper: 60 }); let hx = q.gridX, hy = q.gridY + 4; for (const [dx, dy] of [[0, 4], [1, 4], [-1, 4], [0, 5], [2, 4], [-2, 4], [0, 3], [3, 3]]) if (!s.blocked(q.gridX + dx, q.gridY + dy)) { hx = q.gridX + dx; hy = q.gridY + dy; break; } ST.setNpc(s, s.playerIdx, { gridX: hx, gridY: hy }); app.ctx.needsResync = true; return [v, b, q.gridX, q.gridY, R.k, R.grit]; } } ST.setNpc(s, b, { gridX: bx, gridY: by }); return ['aucun', tried.slice(0, 30)]; })"
+ },
+ {
+  "wait": 15,
+  "eval": "Promise.all(['state','hail_npc','judge'].map((m) => import('./src/' + m + '.js'))).then(([ST, HN, J]) => new Promise((ok) => { const [v, b] = window.__hv, q = ST.getNpc(s, v, {}); ST.setNpc(s, b, { gridX: q.gridX + 4, gridY: q.gridY }); app.ctx.needsResync = true; (s.thm || (s.thm = {}))[b] = { u: s.tick + 99999 }; const t0 = Date.now(); const f = () => { const o = HN.stepHails.of(s, b); if (o || Date.now() - t0 > 90000) { if (o) { const w = ST.getNpc(s, o.v, {}), m = ST.getNpc(s, b, {}), cx = (w.gridX + m.gridX) >> 1, cy = Math.max(w.gridY, m.gridY) + 3; for (const [dx, dy] of [[0, 0], [1, 0], [-1, 0], [0, 1], [2, 0], [-2, 0], [0, 2]]) if (!s.blocked(cx + dx, cy + dy)) { ST.setNpc(s, s.playerIdx, { gridX: cx + dx, gridY: cy + dy }); app.ctx.needsResync = true; break; } } ok([b, v, o && JSON.stringify(o), s.tick]); } else setTimeout(f, 100); }; f(); }))"
+ },
+ {
+  "wait": 2,
+  "shot": "/mnt/project-files/rendu/sommation_habitant.png"
+ },
+ {
+  "eval": "import('./src/hail_npc.js').then((HN) => new Promise((ok) => { const b = window.__hv[1], o = HN.stepHails.of(s, b); const t0 = Date.now(); const f = () => { if (!o || o.ph === 1 || Date.now() - t0 > 60000) ok([b, o && o.ans, s.tick]); else setTimeout(f, 100); }; f(); }))",
+  "shot": "/mnt/project-files/rendu/sommation_habitant_reponse.png"
+ },
+ {
+  "eval": "new Promise((ok) => { const b = window.__hv[1]; const t0 = Date.now(); const f = () => { if (!(s.hl && s.hl.b[b]) || Date.now() - t0 > 60000) ok([JSON.stringify(s.react && s.react[b]), JSON.stringify(s.react && s.react[window.__hv[0]]), s.tick]); else setTimeout(f, 100); }; f(); })",
+  "shot": "/mnt/project-files/rendu/sommation_habitant_reaction.png"
+ }
+]
