@@ -94,8 +94,9 @@ export function createBarks(ctx) {
 }
 
 // Bulle au-dessus de la tête du mesh (remplace la bulle précédente du même PNJ). hostile : liseré rouge.
-export function showBark(b, mesh, text, hostile = false) {
+export function showBark(b, mesh, text, hostile = false, wait = 0) { // wait (s) : la parole vient plus tard (riposte au combat, cine_beats)
   if (!b || !mesh || !text) return;
+  if (wait > 0) { (b.later || (b.later = [])).push({ mesh, text, hostile, wait }); return; }
   let s = b.slots.find((x) => x.mesh === mesh && x.life > 0);
   if (!s) s = b.slots[b.cur++ % SLOTS];
   const idx = idxOfMesh(mesh), pl = plateOf(b.s, idx); // le prénom ne s'affiche que si le héros le connaît (kin_know.js)
@@ -107,6 +108,7 @@ export function showBark(b, mesh, text, hostile = false) {
 
 export function stepBarks(b, dt) {
   if (!b) return;
+  if (b.later && b.later.length) for (let i = b.later.length - 1; i >= 0; i--) { const L = b.later[i]; if ((L.wait -= dt) <= 0) { b.later.splice(i, 1); showBark(b, L.mesh, L.text, L.hostile); } }
   const hud = document.getElementById('hud'), photo = hud && hud.classList.contains('photo');
   b.layer.style.display = photo ? 'none' : 'block';
   const cam = b.ctx.camera, w = b.ctx.canvas.clientWidth, h = b.ctx.canvas.clientHeight, on = PLACED; on.length = 0;
@@ -121,6 +123,7 @@ export function stepBarks(b, dt) {
     const tg = s.idx >= 0 && s.idx === b.tg; if (s.tg !== tg) { s.tg = tg; s.n.hidden = tg; } // la cible porte déjà son prénom (interact_fx) : la parole monte au-dessus
     if (!s.bw) { const r = s.d.getBoundingClientRect(); s.bw = r.width || 1; s.bh = r.height; }
     s.x = x; s.y = s.y0 = y - (tg ? 24 : 2); on.push(s);
+    if (s.y - s.bh < 44) { const r = x + s.bw + 40 < w; s.x = x + (r ? 1 : -1) * (s.bw / 2 + 30); s.y = s.y0 = Math.min(h - 90, y + s.bh + 56); } // gros plan, tête en haut de l'écran : la parole se met sur le côté, à hauteur de la bouche, sous la barre des tours
     s.d.style.opacity = (k < 0.08 ? k / 0.08 : k > 0.85 ? (1 - k) / 0.15 : 1).toFixed(2);
   }
   on.sort((a, c) => c.y - a.y); // du plus bas à l'écran (le plus proche) au plus haut : une parole qui en chevauche une autre monte au-dessus

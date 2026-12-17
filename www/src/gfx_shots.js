@@ -8,6 +8,7 @@
 import { getNpc } from './state.js';
 import { GLOBAL_UNIFORMS } from './gfx_materials.js';
 import { CINE, FIGHT_SHOTS, TALK_SHOTS, shotPose, poseCam, pickAngle, standH, fightCue, transOf, seenOf } from './cine_shots.js';
+import { beatOf } from './cine_beats.js'; // temps forts en plusieurs plans : entrée en combat (zoom puis dézoom), répliques et réactions
 import { groundSmooth } from './loco.js'; // hauteur d'une case, exacte même hors de la fenêtre du relief
 
 const N = {}, P = {}, C = {}, T = {}, KEYS = ['tx', 'ty', 'tz', 'yaw', 'el', 'ld', 'fov'];
@@ -27,7 +28,7 @@ function hAt(ctx, wx, wz) { // même échantillonnage que gfx_cam_follow (fenêt
 function initShots(app) {
   const ctx = app.ctx, z = () => ({ tx: 0, ty: 0, tz: 0, yaw: 0, el: 0, ld: 0, fov: CINE.FOV });
   const S = ctx.cine = { app, ctx, on: false, live: false, mode: '', kind: '', a: -1, b: -1, side: 1, t: 0, life: 0, wait: false, punchAt: -1, pk: 0, ord: 0, tord: 0,
-    txt: '', hush: false, tp: ctx.time || 0, A: { x: 0, y: 0, z: 0, h: 1.6 }, B: { x: 0, y: 0, z: 0, h: 1.6 }, X: z(), V: z(), Y: z(), VY: z(), G: z(), body: null, shots: 0, tr: transOf(1, 1) };
+    txt: '', hush: false, q: [], beat: '', tp: ctx.time || 0, A: { x: 0, y: 0, z: 0, h: 1.6 }, B: { x: 0, y: 0, z: 0, h: 1.6 }, X: z(), V: z(), Y: z(), VY: z(), G: z(), body: null, shots: 0, tr: transOf(1, 1) };
   for (const k of KEYS) S.V[k] = S.VY[k] = 0;
   ctx.cam.cine = stepShots;
   if (typeof document !== 'undefined' && ctx.canvas && ctx.canvas.addEventListener) {
@@ -68,8 +69,16 @@ function begin(S, mode, a, b) { // prend les deux êtres à l'écran ; faux si l
   if (!okB) return false;
   if (!readBeing(S, a, S.A, true)) { if (mode !== 'impact') return false; S.A.x = S.B.x + Math.sin(S.G.yaw) * 2; S.A.z = S.B.z + Math.cos(S.G.yaw) * 2; S.A.y = S.B.y; S.A.h = S.B.h; }
   if (Math.hypot(S.A.x - S.B.x, S.A.z - S.B.z) > (mode === 'talk' ? 30 : 18)) return false;
-  S.a = a; S.b = b; S.on = true; S.wait = false; S.punchAt = -1; S.x0 = 0;
+  S.a = a; S.b = b; S.on = true; S.wait = false; S.punchAt = -1; S.x0 = 0; S.beat = ''; S.hold = 0;
   return true;
+}
+
+function nextBeat(S) { // plan suivant de la file (cine_beats) : la grue glisse d'un plan à l'autre ; faux s'il n'y en a plus
+  while (S.q.length) {
+    const p = S.q.shift(); if (!begin(S, 'fight', p.a, p.b)) continue;
+    choose(S, [p.k, ...(p.alt || [])], 0); S.beat = p.k; S.hold = p.hold | 0; feel(S, p.imp, S.B.x, S.B.z); S.life = p.life; S.punchAt = p.punch; return true;
+  }
+  return false;
 }
 
 // Lot d'événements (fx_router) : annonce d'attaque, coup, coup décisif -> plan ; fin de combat sans coup décisif -> retour au jeu.
@@ -80,8 +89,15 @@ export function feedShots(app, ev) {
   for (const e of ev) { // demandé par le cœur pur : focus explicite, nouvelle entendue « importante » (fil dialogues, lvl 2)
     if (e.t === 'cine_focus') focusOn(app, e.idx >= 0 ? e.idx : { x: e.x, y: e.y }, e.k, e.sec, e); else if (e.t === 'heard' && e.lvl >= 2 && e.by >= 0) focusOn(app, e.by, e.lvl, 1.6, { heard: 1 }); }
   const cue = fightCue(ev, cineMode(s), s.playerIdx);
-  if (!cue) { if (S.on && S.mode === 'fight' && ev.some((e) => e.t === 'combat_end')) S.life = Math.min(S.life, S.t + 0.6); return null; }
-  const same = S.on && S.mode === 'fight' && S.a === cue.a && S.b === cue.b;
+  if (!cue) {
+    if (S.on && S.mode === 'fight' && ev.some((e) => e.t === 'combat_end')) { S.life = Math.min(S.life, S.t + 0.6); S.q.length = 0; }
+    const q = !(S.on && S.mode === 'fight' && !S.beat) && beatOf(ev, s, cineMode(s)); // un plan d'action en cours n'est pas coupé par une parole
+    if (q) { S.q = q; nextBeat(S); }
+    return S.on ? S.kind : null;
+  }
+  if (S.on && S.hold && cue.kind === 'intent') return S.kind; // l'ouverture du combat va au bout de son dézoom, sauf si un coup tombe
+  S.q.length = 0; // l'action passe avant les temps forts parlés
+  const same = S.on && S.mode === 'fight' && !S.beat && S.a === cue.a && S.b === cue.b;
   const me = s.playerIdx;
   if (cue.kind === 'intent') { if (!same && begin(S, 'fight', cue.a, cue.b)) { choose(S, FIGHT_SHOTS, S.ord++); feel(S, cue.imp, S.A.x, S.A.z); S.life = CINE.WAIT; S.wait = true; } } // qui attaque : vu ou pris à revers
   else if (same && cue.kind === 'hit') { S.life = S.t + CINE.HOLD; S.punchAt = S.t + 0.06; S.wait = false; if (S.tr.imp < cue.imp) transOf(cue.imp, S.tr.seen, S.tr); } // le coup annoncé tombe : on reste, la focale tressaille
@@ -135,7 +151,7 @@ export function stepShots(ctx, gyaw, gel, gd) {
   const dt = Math.min(0.1, Math.max(0, (ctx.time || 0) - S.tp)), G = S.G, X = S.X, V = S.V; S.tp = ctx.time || 0;
   G.tx = ctx.focus.x; G.ty = ctx.focus.y; G.tz = ctx.focus.z; G.yaw = gyaw; G.el = gel; G.ld = Math.log(Math.max(1, gd)); G.fov = CINE.FOV; S.gOk = true;
   if (free(S, s)) watchTalk(S, s); else if (S.on && !free(S, s, READ.test(S.kind))) { S.on = false; S.hush = S.mode === 'talk'; }
-  if (S.on) { S.t += dt; if (S.mode !== 'talk' && S.t > S.life) S.on = false; }
+  if (S.on) { S.t += dt; if (S.mode !== 'talk' && S.t > S.life && !nextBeat(S)) S.on = false; }
   if (S.on && S.a >= 0 && !readBeing(S, S.a, S.A, false, dt) && S.mode !== 'fight') S.on = false; // l'attaquant peut sortir du champ, pas l'interlocuteur
   if (S.on && S.b >= 0 && !readBeing(S, S.b, S.B, false, dt)) S.on = false;
   if (S.body) { const k = S.on && S.mode !== 'focus'; if (k !== S.bar) { S.bar = k; S.body.classList.toggle('cine-on', k); } }

@@ -3,6 +3,7 @@
 import { getNpc } from './state.js';
 import { showBark } from './npc_barks.js';
 import { sayOf } from './combat_talk.js';
+import { retortOf, beatOf } from './cine_beats.js';
 
 const N = {}, BEAST = 256;
 // [le héros agit, on agit sur le héros, entre autres] ; # = celui qui subit
@@ -39,10 +40,13 @@ export function talkGesture(s, e) {
   return GEST[e.t === 'talk' ? (e.fx === 'backfire' ? 'shaken' : e.k) : e.t] || '';
 }
 
-// Réplique au-dessus de la tête (ui_combat.combatLog) ; mesh(i) = maillage de l'être i.
+// Réplique au-dessus de la tête, celle du héros comme celle des autres (ui_combat.combatLog) ; mesh(i) = maillage de l'être i. Qui a voulu
+// intimider, narguer ou raisonner sans effet reçoit une riposte, quand le plan passe sur elle (cine_beats.retortOf).
 export function talkBark(app, e, mesh) {
   const s = app.state, b = app.ctx && app.ctx.barks; if (!b) return false;
-  const i = e.t === 'talk' ? e.a : e.idx, m = i >= 0 && i !== s.playerIdx ? mesh(i) : null; if (!m || getNpc(s, i, N).bitFlags & BEAST) return false;
+  const i = e.t === 'talk' ? e.a : e.idx, m = i >= 0 ? mesh(i) : null; if (!m || getNpc(s, i, N).bitFlags & BEAST) return false;
   const l = e.t === 'talk' ? e.line : e.t === 'yield' ? sayOf('yield', i + e.tick) : e.t === 'enrage' || e.t === 'spurn' ? sayOf(e.t, i + e.tick) : '';
-  if (!l) return false; showBark(b, m, l, e.t === 'enrage' || (e.t === 'talk' && e.k === 'mock')); return true;
+  if (!l) return false; showBark(b, m, l, e.t === 'enrage' || (e.t === 'talk' && (e.k === 'mock' || e.k === 'bluff')));
+  const r = retortOf(s, e), md = r && mesh(e.d); if (md) showBark(b, md, r, true, beatOf.late(s, e));
+  return true;
 }

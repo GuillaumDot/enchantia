@@ -65,10 +65,12 @@ MODULES.push('act_rank'); // ciblage
 MODULES.push('room_fit', 'room_plan', 'room_walk', 'knock'); // intérieurs repensés
 MODULES.push('hail_lines', 'hail', 'hail_npc', 'hail_hero', 'hail_fx', 'hail_road'); // sommations des brigands
 MODULES.push('cloth_caps', 'gfx_caps', 'arm_clear'); // capsules des habits
+MODULES.push('act_pick', 'ui_thumb', 'cine_beats'); // touches épurées
 const ASSETS = ['./', './index.html', './ui.css', './manifest.json', './icon-192.png', './icon-512.png', './privacy.html', './credits.html', './vendor/three.module.min.js', './vendor/GLTFLoader.js', './vendor/SkeletonUtils.js', './ui_inv.css', './ui_win.css', './ui_fight.css',
   ...MODULES.map((m) => `./src/${m}.js`)];
 ASSETS.push('./ui_prog.css', ...['disciplines', 'weapon_life', 'forge_parts', 'mastery', 'physique', 'feats', 'masters', 'taming', 'squad_bonds', 'practice', 'forge_work', 'alchemy', 'circle', 'ui_disc', 'ui_forge', 'ui_alchemy', 'progress_fx'].map((m) => `./src/${m}.js`)); // progression, forge, domptage, escouade
 ASSETS.push('./ui_book.css', './fonts/im_fell_english_sc.woff2', './fonts/OFL.txt'); // interface : Grimoire et police d'imprimeur
+ASSETS.push('./ui_thumb.css'); // interface : pouce droit épuré (un gros bouton, trois gestes, volet Tout)
 ASSETS.push(...['relief', 'gfx_terrain'].map((m) => `./src/${m}.js`)); // relief continu : hauteur et pente d'un point, sol et eau en surfaces lisses
 ASSETS.push(...['heft', 'movables', 'haul', 'interact_heft', 'gfx_heft'].map((m) => `./src/${m}.js`)); // objets déplaçables, poids et force
 ASSETS.push(...['owner', 'origin', 'outfit'].map((m) => `./src/${m}.js`)); // origine et propriétaire des objets

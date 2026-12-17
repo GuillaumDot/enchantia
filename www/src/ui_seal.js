@@ -23,9 +23,9 @@ export function petalInfo(s, key) {
   switch (key) {
     case 'sheet': return `${n.hp | 0} / ${n.maxHp | 0} PV`;
     case 'inv': { const cap = getPhysique(n).carryKg | 0, kg = Math.round((n.carryGrams | 0) / 1000); return cap ? `${kg} / ${cap} kg` : ''; }
-    case 'quests': { const q = (s.quests || []).filter((x) => x && !x.done && !x.failed).length; return q ? q + ' en cours' : 'aucune'; }
+    case 'quests': { const q = (s.quests || []).filter((x) => x && !x.done && !x.failed).length; return q ? q + ' en cours' : ''; } // rien en cours : le pétale se tait
     case 'map': { const t = nearestTown(n.gridX, n.gridY); return !t ? '' : t.d < 16 ? t.name : `${t.name}, ${t.d * 2} m ${t.dir}`; }
-    case 'kin': { let k = 0; for (const i in s.ext) if (s.ext[i] && s.ext[i].follow) k++; return k ? k + (k > 1 ? ' compagnons' : ' compagnon') : 'seul'; }
+    case 'kin': { let k = 0; for (const i in s.ext) if (s.ext[i] && s.ext[i].follow) k++; return k ? k + (k > 1 ? ' compagnons' : ' compagnon') : ''; }
     case 'book': return 'Jour ' + (s.day | 0);
     default: return '';
   }
