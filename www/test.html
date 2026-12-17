@@ -7733,6 +7733,28 @@ await test('Rouliers au bivouac : la nuit ou le sommeil venu, ils campent hors d
   assert(/pitchCamp\(s, c, 0\)/.test(await src('caravan')) && /stepBivouac\(/.test(await src('carter')) && /stepNpcRoutines\.cart = cartSleeps/.test(await src('sim_core')) && /campDrivers\(ctx, s, G, p\)/.test(await src('gfx_world')), 'branché : arrêt, minute du roulier, sommeil, rendu');
 });
 // <<< tests mine et corons
+// >>> tests lot 132-134
+await test('Lot 132-134 : un tort grave que l\'île retient (vol, meurtre d\'un proche) peut devenir un contrat d\'assassin ; un meurtre ou un coup silencieux sans témoin n\'a pas d\'auteur connu', async () => {
+  const SC = await import(SRC + 'sim_core.js'), As = await import(SRC + 'assassins.js'), MM = await import(SRC + 'memo.js'), MF = await import(SRC + 'memo_feed.js'), MS = await import(SRC + 'memo_say.js');
+  const s = createWorldState(7); M.collide.installCollide(s, M.grid.getCell); SC.populateWorld(s, { name: 'Veilleur' }); SC.installSim(s);
+  assert(As.stepAssassinsDay.wrongs === MM.remember.wrongs, 'les torts de la mémoire nourrissent les contrats (sneak_tick)');
+  const A = As.asnOf(s), a0 = s.ext.findIndex((e, i) => e && As.isAssassin(s, i)), tw = s.ext[a0].town, folk = [];
+  for (let i = 0; i < s.npcCount; i++) { const e = s.ext[i], n = getNpc(s, i); if (e && e.town === tw && !As.isAssassin(s, i) && (n.ageLife & 7) === 3 && n.bitFlags & FL.CIVIL && ((e.cls ?? n.primaryDisc) & 7) !== 0 && !e.follow) folk.push(i); }
+  const [cl, tg, v, w0, v2] = folk; assert(v2 >= 0, 'des gens au bourg de l\'assassin : ' + folk.length);
+  setNpc(s, cl, { copper: 400 }); MM.remember(s, 'rob', tg, cl, { noWit: 1, w: 9 }); A.c.length = 0;
+  for (let k = 0; k < 3 && !A.c.some((c) => c[1] === tg); k++) { A.d = -99; As.stepAssassinsDay(s); }
+  const c = A.c.find((q) => q[1] === tg); assert(c && c[2] === cl && c[7] === 'rob', 'le volé paie pour qu\'on règle son compte au voleur : ' + JSON.stringify(A.c.map((q) => [q[1], q[2], q[7]])));
+  const K = MM.MKEY.kill, find = (x) => s.w.mo.L.find((m) => m[1] === K && m[3] === x);
+  MF.feedMemo(s, [{ t: 'death', idx: v, by: a0, cause: 'murder', wit: [], tick: s.tick }]); const m1 = find(v);
+  assert(m1 && m1[2] === -1 && m1.length === 7 && /^quelqu'un a tué/i.test(MS.memLine(s, w0, m1)), 'sans témoin : « quelqu\'un l\'a tué » ' + (m1 && MS.memLine(s, w0, m1)));
+  assert(!MM.remember.wrongs(s, 99).some((r) => r[1] === a0), 'un auteur inconnu ne se paie pas d\'assassin');
+  MF.feedMemo(s, [{ t: 'death', idx: v2, by: a0, cause: 'murder', wit: [w0], tick: s.tick }]); const m2 = find(v2);
+  assert(m2 && m2[2] === a0 && m2.includes(w0, 7), 'vu en plein geste : le témoin sait qui');
+  const n0 = s.w.mo.L.length; MF.feedMemo(s, [{ t: 'ko', idx: w0, by: a0, k: 'blow', wit: [], tick: s.tick }]);
+  assert(s.w.mo.L.length === n0, 'assommé par derrière sans témoin : on ne sait pas par qui');
+  assert(/cause: 'murder', wit: seen/.test(await src('takedown')) && /cause: 'murder', wit: \[\]/.test(await src('assassin_hunt')), 'le geste dit qui l\'a vu (takedown, assassin_hunt)');
+});
+// <<< tests lot 132-134
 const ok = results.filter((r) => r[0]).length;
 const lines = results.map((r) => (r[0] ? '✅ ' : '❌ ') + r[1] + (r[2] ? '\n   ' + r[2] : ''));
 globalThis.__RESULTS__ = { ok, total: results.length, lines };

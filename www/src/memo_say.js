@@ -38,6 +38,7 @@ export function nameFor(s, i, j, to = -1) {
 
 // Le souvenir m dit par i à to (to = s.playerIdx : il tutoie le héros). '' si rien à en dire.
 export function memLine(s, i, m, to = -1) {
+  if (!(to >= 0)) to = -99; // sans auditeur : « quelqu'un » (auteur -1, meurtre sans témoin) ne devient pas « tu »
   const k = MK[m[1]][0], a = m[2], b = m[3], when = agoFr(s, m[0]), where = (memLine.place && memLine.place(s, m, to)) || atFr(m[4]); // le lieu qu'il a baptisé (toponym.js)
   let core = '';
   if (k === 'slay') { const X = BEAST_FR[m[6]] ? BEAST_FR[m[6]][0] : 'une bête', A = a === i ? 'j\'ai' : a === to ? 'tu as' : `${nameFor(s, i, a, to)} a`; core = `${A} abattu ${b >= 0 && m[6] === 5 ? nameFor(s, i, b, to) : X}`; }
