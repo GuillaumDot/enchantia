@@ -147,9 +147,13 @@ function sheet(s, g, r, I) {
 // why, doing, town / road / prey (cible, -1 sinon), toll (méfaits en 7 jours), harm 0..3, origin, food, purse, famine, quiet, line }].
 export function causesOf(s, kind) {
   if (!causesOn(s)) return [];
-  const I = groupsOf(s), R = s.w.cz.g, out = [];
-  for (const g of I.G.values()) { const r = R[g.id]; if (r && (!kind || r.k === kind)) out.push(sheet(s, g, r, I)); }
-  return out.sort((a, b) => b.harm - a.harm || a.id - b.id);
+  const I = groupsOf(s), R = s.w.cz.g, M = s.czm; let out;
+  if (M && M.I === I && M.t === s.tick && M.e === s.events.length && M.R === R) out = M.out; // même pas, rien de noté depuis : les fiches déjà écrites (la parole les demande à chaque passant)
+  else {
+    out = []; for (const g of I.G.values()) { const r = R[g.id]; if (r) out.push(sheet(s, g, r, I)); }
+    out.sort((a, b) => b.harm - a.harm || a.id - b.id); s.czm = { I, t: s.tick, e: s.events.length, R, out };
+  }
+  return kind ? out.filter((c) => c.kind === kind) : out.slice();
 }
 // La raison d'être de l'être idx (sa meute, sa bande…), ou null (habitant d'un bourg, bétail, bête apprivoisée).
 export function causeOf(s, idx) {

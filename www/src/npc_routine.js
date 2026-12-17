@@ -133,6 +133,8 @@ export function stepNpcRoutines(s) {
   let moved = 0;
   for (let i = 0; i < s.npcCount; i++) {
     if (i === s.playerIdx) continue;
+    const d = s.dv, b = i * 64; // loin du héros : trois champs lus bruts suffisent (seul l'état « busy » de la routine y change)
+    if ((Math.abs(d.getInt16(b + 4, true) - p.gridX) > NEAR || Math.abs(d.getInt16(b + 6, true) - p.gridY) > NEAR) && !(s.wd && s.wd.up[i] !== undefined)) { const f = d.getUint32(b + 32, true); if (s.rt && s.rt[i] && (!(f & FL.ALIVE) || f & BUSY || (s.th && s.th[i] && s.th[i].st >= 2) || (s.eco && s.eco[i]))) s.rt[i].act = 'busy'; continue; }
     const n = getNpc(s, i, N), e = s.ext[i];
     // traqueur annoncé (s.th, threat.js) : c'est lui qui le déplace
     if (!(n.bitFlags & FL.ALIVE) || n.bitFlags & BUSY || (s.th && s.th[i] && s.th[i].st >= 2) || (s.eco && s.eco[i])) { if (s.rt && s.rt[i]) s.rt[i].act = 'busy'; continue; }
