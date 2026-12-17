@@ -178,7 +178,7 @@ export function npcActivity(s, idx) {
   const r = s.rt && s.rt[idx];
   if (!r) return null;
   const n = getNpc(s, idx, N), home = n.gridX === r.tx && n.gridY === r.ty;
-  const u = r.in === 1 ? roomWalkUse(s, idx) : null; // le meuble dont il se sert (room_walk.js) : geste et regard
+  const u = r.in ? roomWalkUse(s, idx) : null; // le meuble dont il se sert (room_walk.js) : geste et regard
   return { act: r.act, role: r.role, kind: r.kind, arrived: home || (!!r.in && !roomWalkUse.moving(r)), inside: !!r.in, use: u ? u.use : '', fx: u ? u.x : r.face ? r.fx : null, fy: u ? u.y : r.face ? r.fy : null, dr: r.act === 'drill' ? r.drl | 0 : 0 }; // dr : rôle à l'exercice (drill.js)
 }
 

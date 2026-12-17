@@ -64,6 +64,7 @@ import { installMemory, stepMemory, stepMemoryDay } from './memo_tick.js'; // so
 import { installShadows, stepShadows, stepShadowsDay } from './sneak_tick.js'; // discrétion : habitudes, carnet, assassins (sneak_tick.js)
 import { installChores, stepChores } from './chores.js'; // puits, cruche, marché, taverne, auberge (chores.js)
 import { installReserve } from './reserve_talk.js'; // réserve des habitants : noms tus, mensonges, langues déliées (reserve.js)
+import { smells } from './reserve.js'; import { reactTo } from './hail.js';
 
 const FL = MATH_CAPS.FLAGS, N = {};
 export const SIM = Object.freeze({ TICK_S: 0.1, TICKS_PER_MIN: 10, TICKS_PER_DAY: 14400, NPC_MAX: 768, SAVE_MAX: 90000 }); // NPC_MAX = tampon de state.createWorldState (un mort garde sa place : 100 jours approchent 600)
@@ -110,6 +111,7 @@ export function installSim(s) {
   installShadows(s); // verres à la taverne, routines apprises, vrais assassins (sneak_tick.js)
   installChores(s); // eau des puits, cruches, abreuvoirs, garde-manger rempli au marché, repas à la taverne, nuit à l'auberge (après installShadows)
   installReserve(s); // ce que chacun consent à dire, et à qui (reserve_talk.js)
+  reactTo.smells = smells; // le brigand qui hèle flaire le « je n'ai rien » comme le héros flaire un mensonge (reserve.js -> hail.js)
   s.simOn = true;
   return s;
 }

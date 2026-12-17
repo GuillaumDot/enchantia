@@ -85,6 +85,10 @@ export function roomEnter(s, i, n, r, rm, act, guest) {
   return true;
 }
 
+// Lieu public (taverne) : on entre sans toquer et l'on marche jusqu'à une place ; r.in = 2 : habits.js et tavern_meal.js le mènent
+// (roomStay pour aller du siège au comptoir, roomLeave.out pour ressortir par la porte), la routine ne s'en mêle pas.
+roomEnter.visit = (s, i, n, r, rm, act) => { if (!roomEnter(s, i, n, r, rm, act)) return false; r.in = 2; return true; };
+
 // Chaque pas, PNJ rentré (r.in === 1) : une case toutes les WALK.pace, puis il se sert du meuble ; il en change s'il s'attarde.
 export function roomStay(s, i, n, r, act) {
   const rm = roomAt(n.gridX, n.gridY); if (!rm || !rm.in) return false;
@@ -118,12 +122,16 @@ export function roomLeave(s, i, n, r, hx, hy) {
   else if (!nx) setNpc(s, i, { gridX: rm.in[0], gridY: rm.in[1] }); // muré par un meuble déplacé : on le pose sur le pas de la porte
   return false;
 }
+roomLeave.out = (s, i, n, r, q) => { // ressortir d'un lieu public sur la case q ; true : il est dehors
+  if (roomLeave(s, i, n, r, q[0], q[1]) === null && !occupied(s, q[0], q[1], i)) { setNpc(s, i, { gridX: q[0], gridY: q[1] }); r.in = 0; r.rw = null; }
+  return !r.in;
+};
 
 // Lecture côté rendu : meuble dont le PNJ i se sert (arrivé), { use, x, y, clip }, sinon null (il marche, ou n'est pas dans une pièce).
 export function roomWalkUse(s, i) {
-  const r = s.rt && s.rt[i], w = r && r.in === 1 && r.rw; if (!w || w.go || w.out) return null;
+  const r = s.rt && s.rt[i], w = r && r.in && r.rw; if (!w || w.go || w.out) return null;
   const n = getNpc(s, i, N); if (!(n.bitFlags & FL.ALIVE) || n.gridX !== w.to[0] || n.gridY !== w.to[1]) return null;
   return { use: w.use, x: w.ix, y: w.iy, clip: USE_CLIP[w.use] || null };
 }
-roomWalkUse.moving = (r) => !!(r && r.in === 1 && r.rw && (r.rw.go || r.rw.out)); // encore en marche dans la pièce (le sommeil attend le lit)
+roomWalkUse.moving = (r) => !!(r && r.in && r.rw && (r.rw.go || r.rw.out)); // encore en marche dans la pièce (le sommeil attend le lit)
 roomWalkUse.room = (r) => (r && r.rw ? roomById(r.rw.rid) : null);

@@ -5,8 +5,8 @@
 // avant (needs.js) : le prix et les vivres sont les mêmes. État : r.dine (attablé pour manger), r.ate (repas déjà servi).
 import { MATH_CAPS } from './data_world.js';
 import { getNpc, setNpc, hash2D } from './state.js';
-import { ROOMS, roomSpots, roomNook } from './interiors.js';
-import { occupied } from './npc_path.js';
+import { ROOMS } from './interiors.js';
+import { roomEnter, roomStay, roomLeave } from './room_walk.js';
 import { townMeal, townPay } from './economy.js';
 import { tradeOf } from './livelihood.js';
 import { NEEDS } from './needs.js';
@@ -45,17 +45,16 @@ function dineAct(s, i, n, act) {
 function dineStep(s, i, n, r, act) {
   const P = dineStep.prev;
   if (r.in === 2 && r.dine) {
-    if (act === 'drink' && dinesAt(s, i)) { eat(s, i, r); return true; }
+    if (act === 'drink' && dinesAt(s, i)) { roomStay(s, i, n, r, act); eat(s, i, r); return true; }
     r.dine = 0; // le repas fini : les chopes (si c'est son soir), sinon la porte
     if (P && P(s, i, n, r, act)) return true;
-    const q = r.tvo; if (q && !occupied(s, q[0], q[1], i)) { setNpc(s, i, { gridX: q[0], gridY: q[1] }); r.in = 0; r.tvo = null; }
+    const q = r.tvo; if (q && roomLeave.out(s, i, n, r, q)) r.tvo = null;
     return r.in === 2;
   }
   if (r.in !== 2 && act === 'drink' && dinesAt(s, i)) {
     const tv = dinerOf(s, i); if (!tv) return false;
-    if (Math.max(Math.abs(n.gridX - tv.out[0]), Math.abs(n.gridY - tv.out[1])) > 1) return false; // en chemin
-    let c = roomNook(tv); for (const q of roomSpots(tv, 'seat')) if (!occupied(s, q[0], q[1], i)) { c = q; break; }
-    setNpc(s, i, { gridX: c[0], gridY: c[1] }); r.in = 2; r.tvo = tv.out; r.dine = 1; r.cups = 0; r.cupT = s.tick;
+    if (!roomEnter.visit(s, i, n, r, tv, act)) return false; // en chemin, ou la porte est prise ; sinon il entre et marche jusqu'à une table
+    r.in = 2; r.tvo = tv.out; r.dine = 1; r.cups = 0; r.cupT = s.tick;
     s.events.push({ t: 'tavern', idx: i, k: 'dine', tick: s.tick });
     return true;
   }

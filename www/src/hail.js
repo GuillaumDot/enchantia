@@ -94,7 +94,7 @@ export function npcAnswer(s, v, b, dem, round = 0) {
 // faim, tempérament ; ce qu'il voit (bourse qui tinte, âge, gardes). round : 0 à la première réponse, 1 s'il a déjà insisté.
 export function reactTo(s, b, v, ans, dem, round = 0) {
   const J = judge(s, b, v), tk = traitsOf(s, b).temper.k, q = getNpc(s, v, O), cash = q.copper | 0, h = roll(s, b, v, round), age = q.ageLife & 7;
-  const cruel = !!CRUEL[tk] && J.grit >= 2, soft = !!SOFT[tk], keen = !!KEEN[tk] || jingles(s, v), want = J.want, grit = J.grit, food = dem.f && foodOf(s, v) === dem.f ? dem.f : '';
+  const cruel = !!CRUEL[tk] && J.grit >= 2, soft = !!SOFT[tk], keen = !!KEEN[tk] || jingles(s, v) || !!(reactTo.smells && reactTo.smells(s, v, b)), want = J.want, grit = J.grit, food = dem.f && foodOf(s, v) === dem.f ? dem.f : '';
   const owed = dem.k === 'toll' ? Math.min(cash, dem.c | 0) : dem.k === 'food' ? (food ? 0 : cash) : dem.k === 'load' ? 0 : cash, gd = dem.k === 'load' ? Math.min(dem.c | 0, loadOf(s, v)) : 0; let r = 'take';
   switch (ans) {
     case 'pay': r = cruel && h < 30 ? 'beat' : GRAB[tk] && grit >= 1.6 && h < 40 && foodOf(s, v) ? 'strip' : 'take'; break;
@@ -114,6 +114,8 @@ export function reactTo(s, b, v, ans, dem, round = 0) {
   const pool = r === 'insist' && ans === 'warn' ? REPLY.bluff : r === 'take' && ans !== 'pay' ? REPLY.grab : REPLY[r]; // il prend malgré les larmes
   return { r, c, f, g, ans, line: pickLine(pool, h + 7), beat: r === 'beat' || (r === 'search' && cruel) };
 }
+
+reactTo.smells = null; // (s, menteur, celui qui écoute) -> il flaire le mensonge : reserve.smells, branché par sim_core (même flair que le héros)
 
 // Applique la réaction R de b envers v : transferts, coup, calme, événements. Retourne R.
 export function settle(s, b, v, R) {

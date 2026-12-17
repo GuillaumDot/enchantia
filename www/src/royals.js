@@ -13,6 +13,7 @@ import { yardOf } from './drill.js';
 import { drillDay } from './barracks.js';
 import { tradeOf } from './livelihood.js';
 import { outfitNpc } from './outfit.js';
+import { deriveNpcLook } from './npc_look.js';
 
 const FL = MATH_CAPS.FLAGS, N = {}, K = {};
 // purse : cuivres par jour et par tête au plus, pris sur le train de la cour ; alms : aumône par pauvre ; almsMax : pauvres secourus par jour ;
@@ -25,7 +26,8 @@ const free = (s, i) => alive(s, i) && !(getNpc(s, i, K).bitFlags & BUSY) && i !=
 const stage = (s, i) => getNpc(s, i, K).ageLife & 7;
 const years = (e) => (e.age | 0) + Math.floor((e.ageDays | 0) / 30);
 export const isRoyal = (s, i) => { const e = s.ext[i]; return !!e && (e.job === 'king' || ROYAL_JOBS.includes(e.job)); };
-export const royalName = (s, i) => { const e = s.ext[i], t = e && ROYAL_FR[e.job]; return t ? t[(e.sex | 0) & 1] : ''; };
+const sexOf = (s, i) => deriveNpcLook.sexOf(getNpc(s, i, {}), s.ext[i]) & 1; // le roi n'a pas d'ext.sex : son sexe se lit au visage (npc_look), comme son nom
+export const royalName = (s, i) => { const e = s.ext[i], t = e && ROYAL_FR[e.job]; return t ? t[sexOf(s, i)] : ''; };
 
 const seatOf = () => { const T = SETTLEMENTS[CROWN.seat], l = manor(); return { T, l, house: [Math.round(l.x), Math.round(l.y)], plaza: [Math.round(T.x), Math.round(T.y) + 1] }; };
 const temple = (T) => T.lots.find((q) => q.loc === 'temple') || T.lots.find((q) => q.loc === 'cemetery') || null;
@@ -50,7 +52,7 @@ export function installRoyals(s, R) {
   const ke = s.ext[k], { T, l, house, plaza } = seatOf(), age = ke.age || 44, fam = ke.fam || 'de Brumeval', hh = getNpc(s, k, N).householdId;
   const base = { town: T.id, house, home: l.door, hearth: plaza, fam };
   let made = 0;
-  const q = ke.spouse != null && alive(s, ke.spouse) ? -1 : spawnSubject(s, l.door[0], l.door[1], { cls: 2, level: 6, copper: 40, ext: { ...base, job: 'consort', sex: 1 - ((ke.sex | 0) & 1), age: age - 3, spouse: k } });
+  const q = ke.spouse != null && alive(s, ke.spouse) ? -1 : spawnSubject(s, l.door[0], l.door[1], { cls: 2, level: 6, copper: 40, ext: { ...base, job: 'consort', sex: 1 - sexOf(s, k), age: age - 3, spouse: k } });
   if (q >= 0) { made++; ke.spouse = q; setNpc(s, k, { bitFlags: getNpc(s, k, N).bitFlags | FL.MARRIED }); setNpc(s, q, { bitFlags: getNpc(s, q, N).bitFlags | FL.MARRIED, householdId: hh }); placeOf(s, q, 'consort'); }
   const mom = ke.spouse != null && alive(s, ke.spouse) ? ke.spouse : -1;
   if (!(ke.children || []).some((c) => alive(s, c))) [[19, 9, 3], [12, 3, 2]].forEach(([a, lv, st], j) => {

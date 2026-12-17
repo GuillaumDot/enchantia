@@ -8017,7 +8017,9 @@ await test('Marché, taverne, auberge : le foyer va acheter ses vivres à l\'ét
   assert(R.tavern(s, d, getNpc(s, d), r, 'drink') && r.in === 2 && r.dine, 'il entre s\'attabler');
   R.tavern(s, d, getNpc(s, d), r, 'drink'); R.tavern(s, d, getNpc(s, d), r, 'drink');
   assert(getNpc(s, d).hunger < 20 && getNpc(s, d).copper === 9 - TM.DINE.cost && EC.townOf(s, s.ext[d].town).c === cc + TM.DINE.cost, 'le plat du jour, payé une fois');
-  s.minute = 20 * 60; R.tavern(s, d, getNpc(s, d), r, 'social'); assert(r.in === 0 && getNpc(s, d).gridX === tv.out[0], 'il ressort');
+  const IR = await import(SRC + 'interiors.js'); for (let k = 0; k < 600 && !(IR.furnAt(getNpc(s, d).gridX, getNpc(s, d).gridY) || {}).use; k++) { s.tick++; R.tavern(s, d, getNpc(s, d), r, 'drink'); }
+  assert(IR.roomAt(getNpc(s, d).gridX, getNpc(s, d).gridY) === tv && /seat|bar/.test(IR.furnAt(getNpc(s, d).gridX, getNpc(s, d).gridY).use), 'il passe la porte et marche jusqu\'à une place (room_walk.js)');
+  s.minute = 20 * 60; for (let k = 0; k < 600 && r.in; k++) { s.tick++; R.tavern(s, d, getNpc(s, d), r, 'social'); } assert(r.in === 0 && getNpc(s, d).gridX === tv.out[0], 'il regagne la porte et ressort');
   const relais = M.settle_sites.SITES.findIndex((t) => t.kind === 'inn'), cart = CV.cartsOf(s).find((c) => c.drv >= 0 && M.cart_halt.haltsOf(c.r).some((q) => q.i === relais));
   if (cart) {
     Object.assign(cart, { hs: relais + 1, hb: 1, hn: 1, c: 40 }); s.minute = 20 * 60; cart.w = (s.day + 1) * 24 + 6; setNpc(s, cart.drv, { hunger: 70 });
@@ -8064,7 +8066,7 @@ await test('Casernes, famille royale, gouvernement du roi, maires : lits du dort
   // la famille royale : reine, héritier adulte, cadet ; leur bourse sort du trésor
   const k = CR.kingOf(s), F = RY.familyOf(s, k), q = [...F].find((x) => x[1] === 'consort'), kids = [...F].filter((x) => x[1] === 'prince').map((x) => x[0]);
   assert(q && s.ext[k].spouse === q[0] && s.ext[q[0]].spouse === k && kids.length === 2 && kids.every((c) => s.ext[c].parents.includes(k)) && kids.some((c) => (getNpc(s, c).ageLife & 7) === 3) && kids.some((c) => (getNpc(s, c).ageLife & 7) === 2), 'une reine, un aîné, un cadet');
-  assert(/^(Reine|Prince) /.test(nm(q[0])) && /^Roi /.test(nm(k)) && LV.tradeOf(s, k) === 'court' && NL.npcRole(getNpc(s, q[0]), s.ext[q[0]]) === 'consort', 'titres et rang : ' + nm(q[0]));
+  assert(/^(Reine|Prince) /.test(nm(q[0])) && /^(Roi|Reine) /.test(nm(k)) && /^Reine /.test(nm(q[0])) !== /^Reine /.test(nm(k)) && LV.tradeOf(s, k) === 'court' && NL.npcRole(getNpc(s, q[0]), s.ext[q[0]]) === 'consort', 'titres et rang : ' + nm(q[0]));
   const kc = getNpc(s, k).copper, rest = RY.royalsDay.purse(s, R, 6); assert(rest === 2 && getNpc(s, k).copper === kc + 1 && RY.royalsDay.purse(s, R, 40) === 40 - RY.ROYAL.purse * 4, 'les bourses sortent du train de la cour, le reste va au bourg');
   const c0 = R.c, fam = RY.royalsDay(s, R, 100); assert(fam.purse === RY.ROYAL.purse * 4 && R.c === c0 - fam.alms, 'aumônes du trésor ; bourses du jour déjà payées par la cour');
   RY.installRoyals(s, R); assert(RY.familyOf(s).size === 3, 'pas de seconde famille');
