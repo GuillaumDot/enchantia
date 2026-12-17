@@ -12,7 +12,7 @@ import { remember, MKEY, MEMO, holds } from './memo.js';
 import { coinText } from './money.js';
 import { desert } from './army.js';
 import { toCivil } from './cause_acts.js';
-import { tally } from './causes.js';
+import { note } from './causes.js';
 import { note as nemesisNote } from './nemesis.js';
 import { FEAL, liegeOf, fealtyOf, whyOf, fyOf, alive } from './fealty.js';
 import { actLine } from './fealty_lines.js';
@@ -88,9 +88,10 @@ function bandAct(s, i, n, e, chief, bent, why) {
   const gid = e.grp, c = getNpc(s, chief, P);
   if (bent >= ACT.traitor && n.level > c.level && /^(proud|hot|bold|greedy|sly)$/.test(traitsOf(s, i).temper.k)) {
     for (let j = 0; j < s.npcCount; j++) { const x = s.ext[j]; if (x && x.grp === gid && alive(s, j)) x.lead = j === i ? -1 : i; }
+    const r = s.w && s.w.cz && s.w.cz.g[gid]; if (r) { r.ch = i; r.lt = -1; note(s, 'coup', gid, { by: i, on: chief, won: 1 }); } // la fiche de la bande le sait, comme un coup du lieutenant (band_rank.js)
     setNpc(s, i, { loyalty: FEAL.start.chief }); remember(s, 'broke', i, chief, { noWit: 1 }); say(s, i, actLine(s, i, 'coup'), chief); return 'coup';
   }
-  if (bent >= ACT.traitor) { tally(s, gid, 2); remember(s, 'broke', i, chief, { noWit: 1 }); toCivil(s, i, n.gridX, n.gridY); return 'sold'; } // il a vendu le camp : battues et expéditions (causes, expedition.js)
+  if (bent >= ACT.traitor) { const T = toCivil(s, i, n.gridX, n.gridY); note(s, 'betray', gid, { by: i, how: 'sold', town: T }, 2); if (s.ext[i]) s.ext[i].ob = gid; remember(s, 'broke', i, chief, { noWit: 1 }); return 'sold'; } // il a vendu le camp, comme le traître de band_view : battues et expéditions (causes, expedition.js)
   remember(s, 'quit', i, chief, { noWit: 1 }); say(s, i, actLine(s, i, 'left', { j: chief })); toCivil(s, i, n.gridX, n.gridY); return 'left';
 }
 

@@ -86,7 +86,7 @@ function realmDay(s, R) {
 export function civicOf(s, i) {
   const n = getNpc(s, i, N), e = s.ext[i] || {}, trade = tradeOf(s, i, n, e), u = unitOf(s, i);
   return { trade, tradeName: u ? (u.captain ? 'capitaine' : 'soldat') : e.job === 'king' ? 'roi' : tradeName(s, i), unit: u, king: kingOf(s) === i, poor: e.poor | 0, homeless: trade === 'beggar' && !e.house,
-    provider: (n.ageLife & 7) >= 3 || e.parents ? providerOf(s, i, n, e) : -1, plot: plotRole(s, i), was: e.was || '', line: tradeLine(s, i) };
+    provider: (n.ageLife & 7) >= 3 || e.parents ? providerOf(s, i, n, e) : -1, plot: plotRole(s, i), was: e.deposed !== undefined ? 'king' : '', line: tradeLine(s, i) };
 }
 
 // L'état du royaume pour la page Royaume et l'almanach.

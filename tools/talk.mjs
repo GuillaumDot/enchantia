@@ -6,8 +6,8 @@
 //   node tools/talk.mjs [bourg=brumeval] [--seed 7] [--n 12] [--hours 9] [--q who,why,past,news,doing,r_life,w_ask] [--op 0] [--days 0]
 //   --hours : heures de jeu simulées avant (routines en place) ; --days : jours entiers ; --op : opinion de chacun sur le héros ;
 //   --only bandit|guard|… : un métier ; --pairs N : N échanges entre habitants (npc_cross) à afficher ;
-//   --views : les avis de chacun (sujet:valeur/raison, views ;
-//   --spats N : prises de bec d'un jour sur toute l'île (npc_spat.js) et ce qu'il répond à « Que penses-tu de… ? » ; --kinds : décompte des échanges par genre.js), décompte par issue et N scènes.
+//   --views : les avis de chacun (sujet:valeur/raison, views.js) et ce qu'il répond à « Que penses-tu de… ? » ; --kinds : décompte des échanges par genre.
+//   --spats N : prises de bec d'un jour sur toute l'île (npc_spat.js), décompte par issue et N scènes.
 import { pathToFileURL } from 'url';
 import { srcDir } from './lib/repo.mjs';
 

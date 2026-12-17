@@ -73,7 +73,7 @@ function crushed(s, R, P) {
 // qu'on ne peut payer rentre au guet de son bourg (ext.guet, payée par la caisse), la dîme s'allège, la colère retombe.
 function usurp(s, R, P, ctx, mut) {
   const old = R.k, i = P[0], e = s.ext[i], l = manor(), T = SETTLEMENTS[CROWN.seat], plaza = [Math.round(T.x), Math.round(T.y) + 1];
-  const oe = s.ext[old]; if (oe) { delete oe.job; delete oe.house; oe.was = 'king'; oe.home = plaza; oe.work = plaza; if (s.rt) s.rt[old] = null; outfitNpc(s, old); }
+  const oe = s.ext[old]; if (oe) { delete oe.job; delete oe.house; oe.deposed = s.day; oe.home = plaza; oe.work = plaza; if (s.rt) s.rt[old] = null; outfitNpc(s, old); } // le roi déchu : ext.deposed (ext.was = la vie d'avant d'un brigand, cause_acts.js)
   R.u.forEach((u) => { if (u.c === i) u.c = -1; });
   delete e.unit; delete e.rank; delete e.plot; delete e.guet; e.job = 'king'; e.cls = 1; e.town = T.id; e.house = [Math.round(l.x), Math.round(l.y)]; e.work = l.door; e.home = l.door; e.wf = plaza; e.hearth = plaza;
   if (s.rt) s.rt[i] = null; outfitNpc(s, i);

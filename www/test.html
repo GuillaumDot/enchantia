@@ -4697,7 +4697,7 @@ await test('Révolte : un roi impuissant voit un prétendant se lever, les bourg
   // le soutien monte jour après jour, puis il marche sur Brumeval : la troupe impayée passe à lui, la Garde ne suffit pas
   R.u[0].n = AR.ARMY.mutiny; const c0 = R.c; let out = '', d = 0; while (!out && d++ < 30) out = UP.stepUprisingDay(s, R, { might: 9, ro, cost: 100 });
   assert(d >= 8, 'une révolte se voit venir : ' + d + ' jours'); assert(R.c > c0, 'joyeux avènement : la bourse du prétendant et le don des bourgs');
-  assert(out === 'usurped' && CR.kingOf(s) === cap && s.ext[cap].job === 'king' && s.ext[cap].unit === undefined && s.ext[king].was === 'king' && s.ext[king].job === undefined, 'le prétendant règne, le roi déchu s\'en va');
+  assert(out === 'usurped' && CR.kingOf(s) === cap && s.ext[cap].job === 'king' && s.ext[cap].unit === undefined && s.ext[king].deposed === s.day && s.ext[king].job === undefined, 'le prétendant règne, le roi déchu s\'en va');
   assert(R.u.every((u) => !u.n && !u.o) && R.tax <= 1 && !R.pr && ro[uid].filter((j) => j !== cap).every((j) => s.ext[j].guet === 1 && s.ext[j].unit === undefined), 'arriérés effacés, dîme légère, troupe impayée renvoyée au guet du bourg');
   assert(angry.every((id) => R.ur[id][0] <= 30) && R.log.some((l) => l[1] === 'usurped'), 'la colère retombe, on le sait');
   assert(s.ext[cap].gear && s.ext[cap].gear.armor === 'plate_steel', 'le nouveau roi porte les plates');
