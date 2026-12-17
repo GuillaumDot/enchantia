@@ -771,12 +771,14 @@ Object.assign(EXPORTS, {
   arm_clear: 'CLEAR' });
 // <<< capsules des habits
 // >>> êtres autonomes : listes ajoutées à part, pour ne pas heurter les lignes partagées (tools/addmod.mjs)
-CORE.push('wild_return', 'band_rank', 'band_view'); ALL.push('wild_return', 'band_rank', 'band_view', 'band_talk');
+CORE.push('wild_return', 'band_rank', 'band_view', 'ambition_king', 'ambition_mayor'); ALL.push('wild_return', 'band_rank', 'band_view', 'band_talk', 'ambition_king', 'ambition_mayor');
 Object.assign(EXPORTS, {
   wild_return: 'RETURN wildReturn',
   band_rank: 'BAND rankOf rankName bandOf stepBandRanks',
   band_view: 'VIEW viewOf stanceOf stanceLine stepBandViews',
-  band_talk: 'TALK heroBand bandMate bandChoices bandChoose' });
+  band_talk: 'TALK heroBand bandMate bandChoices bandChoose',
+  ambition_king: 'KING_AIM KING_AIM_FR AIM kingAim kingAimDay',
+  ambition_mayor: 'MAYOR_AIM MAYOR_AIM_FR MAIM mayorAim defiantTowns mayorAimsDay' });
 // <<< êtres autonomes
 const assert = (c, m) => { if (!c) throw new Error(m || 'assertion'); };
 async function test(name, fn) { try { await fn(); results.push([true, name]); } catch (e) { results.push([false, name, e && (e.stack || e.message) || String(e)]); } }
@@ -1759,7 +1761,7 @@ await test('Grand monde : 10 biomes, curiosités naturelles, bourgs des 4 régio
   const s = createWorldState(4242); M.collide.installCollide(s, G.getCell); const p = spawn(s, { gridX: 8, gridY: 8, bitFlags: FL.PLAYER }); s.playerIdx = p;
   const W = await import(SRC + 'wild_life.js'), H = await import(SRC + 'herd.js'); M.town_life.populateTowns(s); const t0 = s.npcCount; W.populateWild(s, 8, 8); H.populateHerds(s, 8, 8);
   const wf = F.featsIn(4242, -250, -250, 250, 250); let atSpot = 0; for (let i = t0; i < s.npcCount; i++) { const e = s.ext[i]; if (e.den && e.lead === -1 && wf.some((f) => Math.hypot(f.x - e.den[0], f.y - e.den[1]) <= f.r + 1)) atSpot++; }
-  assert(atSpot >= 3 && s.npcCount <= 500, 'hardes et meutes aux points de rassemblement : ' + atSpot + ' / ' + s.npcCount + ' êtres'); // 500 : chaque logis a son foyer, les cabanes des bois et les corons des mines leurs gens (town_use.js, settle_huts.js, mine_jobs.js)
+  assert(atSpot >= 3 && s.npcCount <= 640, 'hardes et meutes aux points de rassemblement : ' + atSpot + ' / ' + s.npcCount + ' êtres'); // 640 : chaque logis a son foyer, les cabanes des bois et les corons des mines leurs gens (town_use.js, settle_huts.js, mine_jobs.js) ; hardes et meutes plus nombreuses (wild_life.populateWild.more, plafond 2048)
   const sv = await M.save.saveLocalTlv(s), b = await M.save.loadLocalTlv(sv.bytes); assert(sv.size < 82000, 'sauvegarde du monde entier ' + sv.size + ' octets');
   const rt = (e) => JSON.stringify(['gear', 'home', 'hearth', 'house', 'work', 'town', 'kind', 'lead', 'fam', 'den', 'cls', 'sex', 'traits'].map((k) => (e && e[k] !== undefined ? e[k] : null))); let same = 0; for (let i = 0; i < s.npcCount; i++) if (rt(s.ext[i]) === rt(b.ext[i])) same++; assert(same === s.npcCount && !('gw' in b.ext[1]) && !('H' in b.ext[1]), 'champs compactés (arme|armure, alias) relus à l\'identique : ' + same + '/' + s.npcCount);
   for (let i = 0; i < s.npcCount; i++) { const a = s.ext[i], c = b.ext[i]; if (!a) continue; assert(c.gear.weapon === a.gear.weapon && Array.isArray(c.perks) && c.points === a.points && (!a.home || (c.home[0] === a.home[0] && c.home[1] === a.home[1])), 'ext restauré ' + i); }
@@ -3768,6 +3770,7 @@ await test('Objets : les habitants savent s\'il faut le bouger et s\'ils le peuv
   const shove = (s, q) => { for (let k = 0; k < 12; k++) { St.setNpc(s, s.playerIdx, { gridX: q.o.x - q.dx, gridY: q.o.y - q.dy }); const r = Mv.pushObj(s, s.playerIdx, q.o, q.dx, q.dy); if (r.ok || r.why !== 'being') return r.ok; run(s, 10); } return false; }; // un passant sur la case : on attend qu'il passe
   // 1. l'étal du marchand : il le voit, se fâche, appelle un voisin (trop lourd pour lui seul) et le remet en place
   let s = mk(), p = s.playerIdx, q = pick(s, 'market_stall'), k = Ha.keeperOf(s, q.o); const said = [];
+  (await import(SRC + 'mind_goals.js')).chooseGoal.mem(s, k.who).qt = 1e9; // ce jour-là, le marchand tient son étal : il ne part pas chasser le loup pour une prime
   assert(k.kind === 'person' && s.ext[k.who].job === 'merchant' && Ha.mustMove(s, q.o) === 0 && !Ha.canHaul(s, k.who, q.o).ok && Ha.canHaul(s, [k.who, k.who], q.o).have > Hf.forceOf(s, k.who), 'l\'étal est au marchand, à sa place rien à faire, trop lourd pour lui seul');
   St.setNpc(s, p, { gridX: q.o.x - q.dx, gridY: q.o.y - q.dy }); run(s, 150); assert(shove(s, q) && Ha.mustMove(s, q.o) >= 1, 'déplacé : il faut le ranger');
   const t1 = run(s, 900, (e) => { if (e.t === 'obj_react') said.push(e.kind); }, () => !Mv.objById(s, q.o.id).away);
@@ -7792,6 +7795,7 @@ await test('Discrétion : un verre à ses soirs à la vraie taverne ; le carnet 
   // le carnet : caché à 4 pas, de jour, le héros apprend ce qu'il fait à cette heure ; il s'en approche mieux ensuite
   s.minute = 14 * 60 - 1; const n = getNpc(s, i); setNpc(s, i, { bitFlags: n.bitFlags & ~FL.ASLEEP }); setNpc(s, p, { posture: 1 }); P.sneak(s, p, 3000);
   const sp = s.ext[i].spouse; let got = 0;
+  Sk.entryOf(s, i, true); // c'est lui qu'on épie, même si d'autres passent plus près (le carnet passe en premier)
   for (let k = 0; k < 10 * 16; k++) { // il le suit à quatre pas, baissé, et le regarde vivre
     if (k % 10 === 0) { const q = getNpc(s, i); setNpc(s, p, { gridX: q.gridX + 4, gridY: q.gridY }); if (sp >= 0) setNpc(s, sp, { gridX: q.gridX + 30, gridY: q.gridY + 30 }); }
     SC.simTick(s); got += s.events.filter((e) => e.t === 'learned' && e.idx === i).length; s.events.length = 0;
@@ -8011,7 +8015,9 @@ await test('Faune : renard des lisières, lynx des hardes, chamois des hauteurs,
   assert(near(f2, 4) === 0 && near(L, 2) === 2 && near(L, 12) === 0 && near(H, 4) === 2, 'tempérament de nuit'); s.minute = 12 * 60; assert(near(H, 4) === 1, 'la goule, de jour, se terre');
   setNpc(s, s.playerIdx, { gridX: 900, gridY: 900 });
   // portée au printemps, petits qui grandissent, jeune qui part chercher sa lisière
-  const pair = G('fox').find((g) => g.ad >= 2 && g.n === 2); assert(pair, 'un couple de renards');
+  let pair = G('fox').find((g) => g.ad >= 2 && g.n === 2);
+  if (!pair) { const q = G('fox')[0], r0 = R[q.id], c = FS.settle(s, 'fox', { x: r0.p[0] + 4, y: r0.p[1] + 4, farm: r0.t[1] }, 2); pair = c && G('fox').find((g) => g.id === c.id); } // la taille d'un couple suit le hachage de sa lisière : sinon on en installe un
+  assert(pair && pair.ad >= 2, 'un couple de renards : ' + G('fox').map((g) => g.ad + '/' + g.n));
   for (const i of pair.ids) setNpc(s, i, { hunger: 20 }); s.events.length = 0;
   for (s.day = 2; s.day <= 5 && !s.events.some((e) => e.t === 'cause' && e.k === 'born' && e.g === pair.id); s.day++) FF.stepFaunaDay(s, Z.groupsOf(s, true), R);
   const kits = []; for (let i = 0; i < s.npcCount; i++) if (s.ext[i] && s.ext[i].grp === pair.id && s.ext[i].cub != null && getNpc(s, i).bitFlags & FL.ALIVE) kits.push(i);
@@ -8406,6 +8412,25 @@ await test('Êtres autonomes : plafond 2048 tenu par la sauvegarde, places de b�
   const rec = B[4] === chief ? B[3] : B[4]; s.ext[rec].bj = s.day - 1; s.ext[rec].tmp = tmp('greedy');
   IN.npcChoose(s, rec, 'bd:come'); assert(s.ext[rec].follow && s.ext[rec].grp === undefined && !(getNpc(s, rec).bitFlags & FL.HOSTILE), 'la recrue quitte la route et suit le héros');
   IN.npcChoose(s, chief, 'bd:leave'); assert(BT.heroBand(s) < 0, 'quitter la bande');
+});
+await test('Desseins du roi et des maires : chaque roi a le sien (humeur, tempérament, bandes et meutes aux portes), le maire paie tribut aux brigands, tient tête au roi, chasse un indésirable ; les faits entrent dans la chronique', async () => {
+  const C = await import(SRC + 'sim_core.js'), AK = M.ambition_king, AM = M.ambition_mayor, HT = M.hero_traits, Z = M.causes, MY = await import(SRC + 'mayor.js'), RN = await import(SRC + 'realm_news.js'), RL = await import(SRC + 'realm.js');
+  const s = createWorldState(7); M.collide.installCollide(s, M.grid.getCell); C.populateWorld(s, { name: 'Veilleur' }); C.installSim(s); setNpc(s, s.playerIdx, { gridX: 900, gridY: 900 });
+  const R = s.w.rk, tmp = (k) => HT.TEMPERS.findIndex((x) => x.k === k);
+  const a = AK.kingAim(s, R); assert(AK.KING_AIM.includes(a) && AK.KING_AIM_FR[a].length > 5, 'le dessein du roi : ' + a);
+  for (const k of AK.KING_AIM) assert(RN.NEWS_SAY['aim_' + k] && RL.CHRON_FR['aim_' + k], 'nouvelle et chronique : ' + k);
+  // le maire d'un bourg menacé, sans garnison, et de nature douce : il paie tribut à la bande ; elle va rôder ailleurs
+  const I = Z.groupsOf(s, true), G = s.w.cz.g, bands = [...I.G.values()].filter((g) => G[g.id] && G[g.id].k === 'band' && g.n);
+  const T = M.settlement.SETTLEMENTS.filter((x) => x.r > 0 && x.kind !== 'cross' && x.id !== 0 && MY.mayorOf(s, x.id) >= 0).map((x) => [x, Math.min(...bands.map((g) => Math.hypot(g.x - x.x, g.y - x.y) - x.r))]).sort((p, q) => p[1] - q[1])[0][0];
+  const m = MY.mayorOf(s, T.id); s.ext[m].tmp = tmp('gentle'); const ctx = { threats: { [T.id]: 1 }, held: {}, cost: 40 };
+  assert(AM.mayorAim(s, R, T.id, ctx) === 'yield', 'menacé sans garnison, le maire doux achète la paix');
+  const t = M.economy.townOf(s, T.id); t.c = Math.max(t.c, 999); const c0 = bands.reduce((x, g) => x + (G[g.id].c | 0), 0), log0 = R.log.length;
+  const did = AM.mayorAimsDay(s, R, ctx); assert(did[T.id] === 'yield' && bands.reduce((x, g) => x + (G[g.id].c | 0), 0) === c0 + AM.MAIM.tribute && R.log.some((l) => l[1] === 'tribute' && l[2] === T.id), 'tribut payé, noté : ' + JSON.stringify(did));
+  // en colère et fier : il tient tête, le bourg ne verse plus la dîme
+  s.ext[m].tmp = tmp('proud'); R.ur[T.id] = [60, 0, 0, -1, 0, 0]; s.day += 6;
+  assert(AM.mayorAim(s, R, T.id, { threats: {}, held: {} }) === 'rebel', 'le maire fier tient tête'); AM.mayorAimsDay(s, R, { threats: {}, held: {}, cost: 40 });
+  assert(AM.defiantTowns(s, R)[T.id] && R.log.some((l) => l[1] === 'defy'), 'plus de dîme de ce bourg');
+  assert(s.w.rk.am && AK.KING_AIM[s.w.rk.am[0]] || (AK.kingAimDay(s, R, { cost: 40, held: {} }), s.w.rk.am), 'le roi garde son dessein');
 });
 // <<< tests êtres autonomes
 const ok = results.filter((r) => r[0]).length;

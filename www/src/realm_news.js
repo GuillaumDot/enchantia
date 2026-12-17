@@ -29,12 +29,23 @@ export const NEWS_SAY = Object.freeze({
   works: [1, (at) => `Le roi paie les planches pour refaire les toits ${at}.`], levy: [1, (at) => `Le roi renforce la garnison ${at}.`],
   refused: [1, (at) => `Le roi a rejeté la requête du maire ${at}. Ça grogne.`], feast: [1, () => 'Grande fête à la cour de Brumeval : le roi régale la ville.'],
   aid: [1, () => 'Le roi a demandé une aide aux bourgs les plus riches : son trésor est à sec.'],
-  mayor_new: [1, (at) => `Un nouveau maire tient la mairie ${at}.`] }); // codes de la famille royale, de l'audience et des maires (royals.js, crown_rule.js, mayor.js)
+  mayor_new: [1, (at) => `Un nouveau maire tient la mairie ${at}.`], // codes de la famille royale, de l'audience et des maires (royals.js, crown_rule.js, mayor.js)
+  aim_grow: [1, () => 'On dit que le roi veut agrandir son royaume. Il paie pour qu\'on bâtisse.'], aim_closed: [1, () => 'Le roi ne veut plus d\'étrangers dans sa capitale.'],
+  aim_purge: [2, () => 'Le roi a juré d\'en finir avec les brigands. Sa troupe bat la campagne.'], aim_battue: [1, () => 'Le roi ordonne des battues contre les loups.'],
+  aim_selfish: [1, () => 'Le roi ne pense plus qu\'à lui et aux siens, pendant que les bourgs se serrent la ceinture.'], aim_tyrant: [2, () => 'Le roi gouverne par la peur. On baisse la voix quand on parle de lui.'],
+  aim_beloved: [1, () => 'Le roi se fait proche de son peuple : on dit qu\'il écoute les petites gens.'], purge: [2, (at) => `La troupe du roi est tombée sur un camp de brigands près ${ofAt(at)}.`],
+  cull: [1, (at) => `Battue royale contre les loups près ${ofAt(at)}.`], grow: [1, (at) => `Le roi paie planches et maçons ${at}.`],
+  gates: [1, () => 'On a reconduit des mendiants hors de la capitale : le roi n\'en veut plus.'], selfish: [1, () => 'La famille royale a encore puisé dans le trésor.'],
+  tyrant: [2, () => 'On a pendu un pauvre hère à Brumeval, pour l\'exemple.'], largesse: [1, () => 'Le roi a fait l\'aumône aux pauvres de Brumeval.'],
+  tribute: [2, (at) => `Le maire ${ofAt(at)} paie tribut aux brigands pour qu'ils laissent le bourg en paix.`], expel: [1, (at) => `Le maire a chassé un habitant ${at}.`],
+  town_grow: [1, (at) => `Le maire fait bâtir ${at}.`], loyal_gift: [1, (at) => `Le maire ${ofAt(at)} envoie de l'or au trésor du roi.`],
+  defy: [2, (at) => `Le maire ${ofAt(at)} tient tête au roi : le bourg ne versera plus la dîme.`] });
 
 const TAX_SAY = ['Cette année, le roi ne lève aucune dîme.', 'La dîme est légère cette année.', 'La dîme est ordinaire cette année, ni plus ni moins.', 'La dîme est lourde cette année.',
   'La dîme est écrasante cette année : on ne s\'en relèvera pas.'];
 const N = {}, TOWNS = SETTLEMENTS.filter((t) => t.r > 0), CAP = SETTLEMENTS[CROWN.seat];
 const placeAt = (at) => SETTLEMENTS[at] || CAP;
+const ofAt = (at) => at.replace(/^à /, 'de ').replace(/^aux /, 'des '); // « à Rochefer » -> « de Rochefer »
 const inWord = (T) => (T.name.startsWith('Les ') ? 'aux ' + T.name.slice(4) : 'à ' + T.name);
 const ofWord = (T) => (T.name.startsWith('Les ') ? 'des ' + T.name.slice(4) : 'de ' + T.name);
 const townAt = (x, y) => { let b = null, bd = 1e9; for (const T of TOWNS) { const d = Math.hypot(T.x - x, T.y - y) - T.r; if (d < bd) { bd = d; b = T; } } return bd <= NEWS.local ? b : null; };
