@@ -11,7 +11,7 @@ import { aloft } from './climb.js';
 import { findClimbAction, useClimb } from './climb_use.js';
 import { wieldOf, setWield } from './wield.js';
 import { stuckText, useHeft } from './interact_heft.js';
-import { usesOf, useObj, seatOf, standUp } from './obj_use.js';
+import { usesOf, useObj, seatOf, standUp } from './obj_use.js'; import { findWellAction, useWell } from './well_use.js';
 
 const N = {}, P = {};
 const near8 = (p, face) => { // cases voisines, celle qu'il regarde d'abord
@@ -27,7 +27,7 @@ function wall(s, p, face) { // la paroi devant lui, vue par climb_use comme s'il
 }
 
 // L'action qui est à faire : { verb, label, end, id?, x, y, it? } ou null. end vrai : une action dure (deux appuis la finissent).
-// verb : put (poser) | drop (lâcher) | down (descendre, lâcher prise, se poser) | up (se lever) | use (it.use : obj_use) | lift | grab | climb | no (why).
+// verb : put (poser) | drop (lâcher) | down (descendre, lâcher prise, se poser) | up (se lever) | use (it.use : obj_use) | well (it.it : well_use) | lift | grab | climb | no (why).
 export function findGrip(s, face) {
   const hero = s.playerIdx; if (hero < 0) return null;
   const p = getNpc(s, hero, P), a = toteOf(s, hero);
@@ -37,6 +37,7 @@ export function findGrip(s, face) {
   const on = seatOf(s, hero); if (on) return { verb: 'up', label: 'Se lever', end: false, id: on[0], x: p.gridX, y: p.gridY };
   if (s.combat) return null;
   let first = null, use = null; const fx = face ? p.gridX + Math.sign(face[0]) : NaN, fy = face ? p.gridY + Math.sign(face[1]) : NaN;
+  const wa = findWellAction(s, p), well = wa && { verb: 'well', label: wa.menu[0].label, end: false, x: wa.x, y: wa.y, it: wa }; if (well && wa.x === fx && wa.y === fy) return well; // le puits qu'il regarde : boire d'abord (well_use.js)
   for (const [x, y] of near8(p, face)) {
     const o = objAt(s, x, y); if (!o || objInfo(o.k).fixed) continue;
     const U = usesOf(s, hero, o); if (U.length) { const u = { verb: 'use', use: U[0].k, label: U[0].label, end: false, id: o.id, x, y, k: o.k }; if (x === fx && y === fy) return u; if (!use) use = u; continue; } // se servir avant de bouger
@@ -45,6 +46,7 @@ export function findGrip(s, face) {
     if (!first) first = it;
   }
   if (use) return use;
+  if (well) return well; // à côté, sans rien d'autre à servir : le puits
   const w = wall(s, p, face) || (s.bump && findClimbAction(s, p));
   if (w && w.kind === 'climb' && w.sub !== 'no') return { verb: 'climb', label: w.label, end: false, x: w.x, y: w.y, it: w };
   return first || (w && w.kind === 'climb' ? { verb: 'no', label: w.label, end: false, x: w.x, y: w.y, why: w.why, it: w } : null);
@@ -55,6 +57,7 @@ export function useGrip(s, it, face) {
   const hero = s.playerIdx; if (!it || it.end) return { ok: false, text: '' };
   if (it.verb === 'climb' || it.verb === 'no') return useClimb(s, it.it);
   if (it.verb === 'up') return { ok: standUp(s, hero), text: '' };
+  if (it.verb === 'well') return useWell(s, hero, it.it, it.it.menu[0].k);
   const o = objById(s, it.id), p = getNpc(s, hero, N); if (!o) return { ok: false, text: TOTE_FR.none };
   if (it.verb === 'use') return useObj(s, hero, o, it.use); // { ok, text, box?, win?, clip?, sleep? } : ui_grip les montre (use_fx.js)
   if (it.verb === 'lift') {

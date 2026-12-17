@@ -770,6 +770,11 @@ Object.assign(EXPORTS, {
   gfx_caps: 'capsFrame',
   arm_clear: 'CLEAR' });
 // <<< capsules des habits
+// >>> puits du héros : listes ajoutées à part, pour ne pas heurter les lignes partagées (tools/addmod.mjs)
+CORE.push('well_use'); ALL.push('well_use');
+Object.assign(EXPORTS, {
+  well_use: 'WUSE findWellAction useWell' });
+// <<< puits du héros
 const assert = (c, m) => { if (!c) throw new Error(m || 'assertion'); };
 async function test(name, fn) { try { await fn(); results.push([true, name]); } catch (e) { results.push([false, name, e && (e.stack || e.message) || String(e)]); } }
 const src = (m) => (globalThis.__readSrc ? globalThis.__readSrc(m) : fetch(SRC + m + '.js').then((r) => r.text()));
@@ -1143,7 +1148,7 @@ await test('Monde vivant : récolte, eau, feu, commerce, quête, recrue, cour, a
     for (let i = 0; i < 6 && E.useEnv.kindAt(s, rk[0], rk[1]) === 'rock'; i++) E.useEnv(s, p, ro, 'mine'); assert(E.useEnv.kindAt(s, rk[0], rk[1]) !== 'rock' || s.cut[rk.join(',')], 'roche cassée'); }
   let wx = 0, wy = 0; for (let y = 1; y < 300 && !wx; y++) for (let x = 1; x < 300; x++) if (E.useEnv.kindAt(s, x, y) === 'water') { setNpc(s, p, { gridX: x, gridY: y + 1 }); const e = E.findEnvAction(s, getNpc(s, p)); if (e && e.sub === 'water') { wx = x; wy = y; break; } }
   setNpc(s, p, { gridX: wx, gridY: wy + 1, thirst: 200 });
-  const wa = E.findEnvAction(s, getNpc(s, p)); assert(wa && wa.sub === 'water' && wa.menu[0].k === 'drink' && wa.menu.length === 2, 'eau : boire/pêcher');
+  const wa = E.findEnvAction(s, getNpc(s, p)); assert(wa && wa.sub === 'water' && wa.menu[0].k === 'drink' && wa.menu.length === 3 && wa.menu[2].k === 'fill', 'eau : boire/pêcher/remplir une outre');
   G.interact(s, null, Object.assign(wa, { opt: 'drink' })); assert(getNpc(s, p).thirst === 80, 'soif');
   inv().meat = 2; assert(E.fireMenu(s, p).some((o) => o.k === 'cook_roast'), 'cuisiner au feu');
   assert(E.useEnv(s, p, { kind: 'rest' }, 'cook_roast').ok && inv().roast === 1 && !inv().meat, 'rôti');
@@ -8360,6 +8365,31 @@ await test('Sommations sur les routes : le roulier s\'arrête et donne sa charge
   const o3 = HN.stepHails.of(s3, b3); assert(o3 && o3.v === kid, 'l\'enfant aussi est hélé');
 });
 // <<< tests sommations
+// >>> tests puits du héros
+await test('Puits du héros : boire, remplir une outre, laver, abreuver, au bouton du contexte, au bouton Action et au doigt ; même eau que les habitants', async () => {
+  const SC = await import(SRC + 'sim_core.js'), G = await import(SRC + 'gameplay.js'), GA = M.grip_act, WU = M.well_use, W = M.wells, AR = M.act_rank, I = await import(SRC + 'inventory.js'), GM = M.gest_more, IE = await import(SRC + 'interact_env.js'), BO = await import(SRC + 'body.js');
+  const s = createWorldState(7); M.collide.installCollide(s, M.grid.getCell); SC.populateWorld(s, { name: 'Veilleur' }); SC.installSim(s);
+  const h = s.playerIdx, w = W.wellsAll().find((q) => q.town >= 0), far = W.wellsAll().reduce((a, q) => Math.max(a, Math.abs(q.x) + Math.abs(q.y)), 0) + 200;
+  const side = [[1, 0], [0, 1], [-1, 0], [0, -1]].map(([dx, dy]) => [w.x + dx, w.y + dy]).find(([x, y]) => !s.blocked(x, y)); assert(side, 'une case libre contre la margelle');
+  for (let i = 0; i < s.npcCount; i++) { const n = getNpc(s, i); if (i !== h && Math.max(Math.abs(n.gridX - w.x), Math.abs(n.gridY - w.y)) <= 3) setNpc(s, i, { gridX: far + i, gridY: far }); } // la place vidée : personne à qui parler
+  setNpc(s, h, { gridX: side[0], gridY: side[1], thirst: 90 }); s.ext[h].inv = {};
+  const it = G.findInteraction(s); assert(it && it.kind === 'well' && it.id === w.id && AR.tierOf(it) === AR.PRIO.use && it.menu[0].k === 'drink' && it.menu.some((m) => m.k === 'fill'), 'bouton du contexte : ' + JSON.stringify(it && [it.kind, it.label]));
+  assert(/^Puits d/.test(it.name) && it.text && GM.actMore('well', 'drink', 'drink', false)[0] === 'crank', 'son nom, ce qu\'on voit, la manivelle');
+  const g = GA.findGrip(s, null); assert(g && g.verb === 'well' && g.label === 'Boire', 'bouton Action : ' + JSON.stringify(g && [g.verb, g.label]));
+  const l0 = W.levelOf(s, w); assert(/soif/.test(G.interact(s, null, it)) && getNpc(s, h).thirst === 0 && Math.abs(W.levelOf(s, w) - (l0 - M.water_home.HOME.sip)) < 1e-6 && s.events.some((e) => e.t === 'water_draw' && e.idx === h && e.well === w.id), 'il boit : la soif tombe, le puits baisse');
+  assert(WU.useWell(s, h, it, 'fill').ok && GA.useGrip(s, { verb: 'well', end: false, it: Object.assign({}, it, { menu: [{ k: 'fill' }] }) }).ok && !WU.useWell(s, h, it, 'fill').ok && s.ext[h].inv.water === WU.WUSE.skin, 'deux outres au plus');
+  setNpc(s, h, { thirst: 150 }); assert(I.itemInfo('water').use === 'Boire' && I.useItem(s, h, 'water').ok && getNpc(s, h).thirst === 50 && s.ext[h].inv.water === 1, 'l\'outre se boit en route');
+  assert(!WU.findWellAction(s, getNpc(s, h)).menu.some((m) => m.k === 'pet'), 'pas de bête : rien à abreuver');
+  const b = s.ext.findIndex((e, i) => i !== h && e && getNpc(s, i).bitFlags & FL.BEAST && getNpc(s, i).bitFlags & FL.ALIVE); assert(b >= 0, 'une bête');
+  Object.assign(s.ext[b], { tamed: 1 }); setNpc(s, b, { gridX: side[0] + (side[0] - w.x), gridY: side[1] + (side[1] - w.y), thirst: 120 });
+  const ib = WU.findWellAction(s, getNpc(s, h)); assert(ib.menu.some((m) => m.k === 'pet') && WU.useWell(s, h, ib, 'pet').ok && getNpc(s, b).thirst === 0, 'sa bête domptée boit au seau');
+  W.foulWell(s, w.x, w.y); const iF = WU.findWellAction(s, getNpc(s, h)); assert(iF.menu[0].label === 'Boire quand même' && !iF.menu.some((m) => m.k === 'fill') && /condamné/.test(iF.text), 'condamné : on le voit');
+  setNpc(s, h, { disease: 0 }); WU.useWell(s, h, iF, 'drink'); assert(BO.illOf(getNpc(s, h)).kind === 2, 'y boire quand même : le flux de ventre, comme l\'habitant');
+  W.drawWater(s, w, 999); const dr = WU.useWell(s, h, iF, 'drink'); assert(!dr.ok && /sec/.test(dr.text), 'à sec : le seau remonte vide');
+  setNpc(s, h, { gridX: side[0] + 4 * (side[0] - w.x), gridY: side[1] + 4 * (side[1] - w.y) }); assert(!WU.findWellAction(s, getNpc(s, h)) && !WU.useWell(s, h, it, 'drink').ok && WU.findWellAction.of(s, h, w.id).id === w.id, 'de loin : rien, sauf au doigt (le menu à l\'arrivée)');
+  assert(IE.useEnv.kindAt && /wellsAll\(\)/.test(await src('tap_pick')) && /findWellAction\.of/.test(await src('interact_fx')) && /verb === 'well'/.test(await src('ui_grip')), 'tap sur la margelle, menu à l\'arrivée, bouton Action avec le geste');
+});
+// <<< tests puits du héros
 const ok = results.filter((r) => r[0]).length;
 const lines = results.map((r) => (r[0] ? '✅ ' : '❌ ') + r[1] + (r[2] ? '\n   ' + r[2] : ''));
 globalThis.__RESULTS__ = { ok, total: results.length, lines };

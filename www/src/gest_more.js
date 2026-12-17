@@ -13,6 +13,7 @@ const BY_OPT = { listen: ['listen_door', -1, 0, 0.6], write: ['write_desk', -1, 
   marry: ['propose', -1, 3, 1.1], bury: ['dig', -1, 3, 1.1], spit: ['spit', -1, 0, 9], beg: ['beg_mercy', -1, 3, 1.2], bell: ['ring_bell', -1, 4.2, 0.8], crank: ['crank', -1, 4.8, 0.9], winch: ['crank', -1, 4.8, 0.9] };
 
 export function actMore(kind, o, sub, tall) {
+  if (kind === 'well') return ['crank', -1, 4.8, 0.9]; // le puits (well_use.js) : on tourne la manivelle du treuil, comme l'habitant (water_goals.js)
   if (kind === 'heft') return o === 'push' ? ['push_heavy', -1, 2.5, 1] : o === 'pull' ? ['pull_drag', -1, 2.5, 1] : null; // l'objet bouge pendant la tenue ; soulever, porter, poser : gfx_tote.js
   if (sub === 'cart' && o === 'push') return ['push_heavy', -1, 3, 1.1]; // épaule à la ridelle, on pousse la charrette embourbée
   if (kind === 'doc' && o === 'write') return ['write_desk', -1, 3.5, 9];

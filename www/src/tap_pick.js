@@ -16,10 +16,11 @@ import { faceToward, groundSmooth } from './loco.js';
 import { squadTap } from './ui_squad.js';
 import { aggress } from './relations.js';
 import { findRoomAction } from './room_use.js';
+import { wellsAll } from './wells.js';
 
 const FL = MATH_CAPS.FLAGS, N = {}, P = {};
 export const TAP_TOL = 34; // rayon du doigt (px CSS) autour de la silhouette projetée
-const COL = { move: 0xf3e2c0, talk: 0x8ec8ff, attack: 0xff5a3a, butcher: 0xd08a5a, pickup: 0x9be07a, chest: 0xf0c060, door: 0xf0c060, rest: 0xffa040, no: 0x9a8a78 };
+const COL = { move: 0xf3e2c0, talk: 0x8ec8ff, well: 0x8ec8ff, attack: 0xff5a3a, butcher: 0xd08a5a, pickup: 0x9be07a, chest: 0xf0c060, door: 0xf0c060, rest: 0xffa040, no: 0x9a8a78 };
 const OBJ = { drop: ['pickup', 1.0], chest: ['chest', 1.1], door_wood: ['door', 2.6], campfire: ['rest', 0.9], grave: ['grave', 1.0] };
 const _v = new THREE.Vector3(), _a = new THREE.Vector3(), _b = new THREE.Vector3();
 const cheb = (ax, ay, bx, by) => Math.max(Math.abs(ax - bx), Math.abs(ay - by));
@@ -79,6 +80,11 @@ export function pickAt(app, sx, sy) {
     const sc = score(ctx, r, sx, sy, st.x * 2, wy, st.y * 2, o[1]) + 0.12; // un PNJ devant un coffre reste prioritaire
     if (sc < bs) { bs = sc; best = { kind: 'obj', sidx: i + 1, x: st.x, y: st.y, w: [st.x * 2, wy, st.y * 2], it: { kind: o[0], sidx: i + 1, x: st.x, y: st.y, label: '', name: '' } }; }
   }
+  for (const w of wellsAll()) { // les puits : on tape sur la margelle, le héros y va et s'en sert (well_use.js)
+    if (cheb(w.x, w.y, p.gridX, p.gridY) > 30) continue;
+    const wy = groundAt(ctx, w.x * 2, w.y * 2), sc = score(ctx, r, sx, sy, w.x * 2, wy, w.y * 2, 2.6) + 0.12;
+    if (sc < bs) { bs = sc; best = { kind: 'obj', sidx: 'w' + w.id, x: w.x, y: w.y, w: [w.x * 2, wy, w.y * 2], it: { kind: 'well', id: w.id, x: w.x, y: w.y, label: '', name: '' } }; }
+  }
   for (const g of groundHits(app)) { // objets au sol, dépouilles à fouiller (gfx_ground.js)
     if (cheb(g.x, g.y, p.gridX, p.gridY) > 30) continue;
     const sc = score(ctx, r, sx, sy, g.w.x, g.w.y, g.w.z, g.top) + 0.1;
@@ -113,6 +119,11 @@ function mark(app, pk, kind) { // anneau qui s'ouvre et s'efface (suit le PNJ vi
   R.m.position.set(pk.w[0], pk.w[1] + 0.06, pk.w[2]);
 }
 
+function wellSide(s, pk) { // case libre contre la margelle (personne dessus), la plus proche du héros
+  const p = getNpc(s, s.playerIdx, P); let best = null, bd = 1e9;
+  for (let dy = -1; dy <= 1; dy++) for (let dx = -1; dx <= 1; dx++) { const x = pk.x + dx, y = pk.y + dy, d = Math.hypot(x - p.gridX, y - p.gridY); if ((dx || dy) && d < bd && (d < 0.5 || !s.blocked(x, y, s.playerIdx))) { bd = d; best = [x, y]; } }
+  return best;
+}
 function queue(app, it, x, y) { app.tapAct = { it, x, y, t: 12 }; app.move = { x, y }; }
 
 // Point d'entrée du tap sur le canvas (main).
@@ -130,7 +141,7 @@ export function handleTap(app, ev) {
     hud.pending = null; if (hud.reticle) hud.reticle.style.display = 'none';
     resolveSoundAsset('ui_tap')(); mark(app, pk, it.kind);
     if (it.kind === 'move') { app.tapAct = null; app.move = { x: pk.x, y: pk.y }; return; }
-    queue(app, it, pk.x, pk.y); return;
+    queue(app, it, pk.x, pk.y); if (it.kind === 'well') { const a = wellSide(s, pk); if (a) app.move = { x: a[0], y: a[1] }; } return; // le puits : on va à la margelle libre la plus proche
   }
   const target = pk.kind === 'npc' ? pk.idx : -1;
   mark(app, pk, target >= 0 ? 'attack' : 'move');
