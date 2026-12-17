@@ -770,6 +770,18 @@ Object.assign(EXPORTS, {
   gfx_caps: 'capsFrame',
   arm_clear: 'CLEAR' });
 // <<< capsules des habits
+// >>> demandes des compagnons : listes ajoutées à part, pour ne pas heurter les lignes partagées (tools/addmod.mjs)
+CORE.push('mate_ask_lines', 'mate_ask', 'mate_scout', 'mate_serve', 'mate_answer', 'pet_lines', 'pet_life', 'pet_menu'); ALL.push('mate_ask_lines', 'mate_ask', 'mate_scout', 'mate_serve', 'mate_answer', 'pet_lines', 'pet_life', 'pet_menu');
+Object.assign(EXPORTS, {
+  mate_ask_lines: 'moodOf ASK_SAY HELP REMIND GIVE_UP REPLY TALES STARS sexed askSay remindSay replySay taleSay starSay',
+  mate_ask: 'MASK limOf jobOf askOf bagOf canDo fetchOf bump emit raise close stepMateAsk',
+  mate_scout: 'SCOUT dirFr threatNear aheadOf reportOf scoutAhead waterAhead',
+  mate_serve: 'dishOf fireWay lightFire goHunt SERVICES mateServices doService',
+  mate_answer: 'askAnswers answerMate mateGreet installMateAsk',
+  pet_lines: 'PET_ASK PET_ACT PET_DO petAsk petAct petDo',
+  pet_life: 'DIET HUNT PETL petState petAskOf dietOf petFood tamedOf petRaise petClose petEat stepPetLife',
+  pet_menu: 'petMenu petUse installPetMenu' });
+// <<< demandes des compagnons
 const assert = (c, m) => { if (!c) throw new Error(m || 'assertion'); };
 async function test(name, fn) { try { await fn(); results.push([true, name]); } catch (e) { results.push([false, name, e && (e.stack || e.message) || String(e)]); } }
 const src = (m) => (globalThis.__readSrc ? globalThis.__readSrc(m) : fetch(SRC + m + '.js').then((r) => r.text()));
@@ -2460,8 +2472,9 @@ await test('Loi du corps : le héros a faim, soif, sommeil et froid comme tout l
   setNpc(s, r, { hunger: 200, loyalty: 50 }); s.events.length = 0; s.minute = 16 * 60; B.stepBody(s);
   assert(s.events.some((e) => e.t === 'body' && e.k === 'mate_hunger' && e.idx === r) && getNpc(s, r).loyalty === 44 && s.ext[r].follow, 'affamée : elle le dit, sa loyauté s\'effrite');
   s.minute += 60; B.stepBody(s); assert(getNpc(s, r).loyalty === 38 && !s.ext[r].follow && s.events.some((e) => e.k === 'mate_left'), 'elle quitte un chef qui l\'affame');
-  const w = spawn(s, { gridX: 2, gridY: 0, faction: 0, bitFlags: FL.BEAST, beastVar: 0, hunger: 160 }); s.ext[w] = E({ tamed: 1, follow: 1 }); s.ext[p].inv.meat = 1; s.minute += 60; B.stepBody(s);
-  assert(!s.ext[p].inv.meat && getNpc(s, w).hunger < 100, 'le loup apprivoisé mange la viande du sac');
+  const w = spawn(s, { gridX: 2, gridY: 0, faction: 0, bitFlags: FL.BEAST, beastVar: 0, hunger: 160 }); s.ext[w] = E({ tamed: 1, follow: 1 }); s.ext[p].inv.meat = 1; (await import(SRC + 'pet_menu.js')).installPetMenu(); s.minute += 60; B.stepBody(s);
+  assert(s.ext[p].inv.meat === 1 && s.events.some((e) => e.t === 'pet_ask' && e.idx === w && e.k === 'hunger'), 'le loup apprivoisé a faim : il te le montre d\'abord (pet_life.js)');
+  s.minute += 60; B.stepBody(s); assert(!s.ext[p].inv.meat && getNpc(s, w).hunger < 100, 'sans réponse dans l\'heure, il se sert : la viande du sac');
 });
 await test('Sommeil et reprise : dormir à la belle étoile, le temps passe pour tous, quitter endort le groupe, 3 s de grâce, évanouissement', async () => {
   const B = await import(SRC + 'body.js'), R = await import(SRC + 'rest.js'), G = await import(SRC + 'gameplay.js'), Th = await import(SRC + 'threat.js'), K = await import(SRC + 'camp.js');
@@ -7486,6 +7499,93 @@ await test('Compagnons autonomes : ils te soignent, se soignent, mangent, boiven
   assert(/stepErrands\(s\); stepMateCare\(s, clk\); stepMateEye\(s, clk\)/.test(sc) && /installWatch\(s\)/.test(sc) && /campResume\(/.test(mn) && /s\.idleIn = /.test(mn) && /napAt = Date\.now\(\)/.test(mn) && /feedMateFx\(app, e\)/.test(as) && /W\.who\(s, who\)/.test(rs), 'branchements');
 });
 // <<< tests compagnons
+// >>> tests demandes des compagnons (recrues et bêtes domptées qui demandent, réponses, services, vie des bêtes)
+await test('Demandes des recrues et des bêtes : faim, feu, sommeil, chacun à sa façon ; tes réponses comptent ; ce que son métier sait faire ; chaque bête vit selon son espèce', async () => {
+  const MA = await import(SRC + 'mate_ask.js'), AN = await import(SRC + 'mate_answer.js'), SV = await import(SRC + 'mate_serve.js'), SC = await import(SRC + 'mate_scout.js'), MG = await import(SRC + 'mate_go.js');
+  const NW = await import(SRC + 'npc_wait.js'), IB = await import(SRC + 'interact_beast.js'), IN = await import(SRC + 'interact_npc.js'), PL = await import(SRC + 'pet_life.js'), PM = await import(SRC + 'pet_menu.js');
+  const IE = await import(SRC + 'interact_env.js'), HT = await import(SRC + 'hero_traits.js'), LV = await import(SRC + 'livelihood.js'), B = await import(SRC + 'body.js'), MW = await import(SRC + 'mate_watch.js');
+  AN.installMateAsk(); PM.installPetMenu();
+  const near = (w, x, y, k, r) => MG.nearKind(w, x, y, k, r), base = createWorldState(77); let X = 0, Y = 0;
+  for (let y = -60; y < 160 && !X; y += 3) for (let x = -60; x < 160 && !X; x += 3) {
+    let ok = true; for (let dx = -2; dx <= 2 && ok; dx++) for (let dy = -2; dy <= 2; dy++) { const v = M.grid.getCell(base.grid, x + dx, y + dy); if (v & (3 << 20) || (v & 15) === 4 || (v & 15) === 3 || v >>> 24 || ((v >> 10) & 3) >= 2 || IE.useEnv.kindAt(base, x + dx, y + dy)) { ok = false; break; } }
+    if (ok && near(base, x, y, 'bush', 7) && near(base, x, y, 'water', 7) && near(base, x, y, 'tree', 7)) { X = x; Y = y; }
+  }
+  assert(X || Y, 'clairière');
+  const T = (k) => HT.TEMPERS.findIndex((t) => t.k === k), O = (k) => HT.ORIGINS.findIndex((t) => t.k === k), job = (k, reg = 20) => [Object.keys(LV.TRADES).indexOf(k), 0, reg, 0, 0];
+  const world = (minute = 15 * 60) => { const w = createWorldState(77); w.blocked = () => false; w.minute = minute; w.day = 9; const h = spawn(w, { gridX: X, gridY: Y, bitFlags: FL.PLAYER }); w.playerIdx = h; setNpc(w, h, { hp: 80, maxHp: 80 }); w.ext[h] = { inv: {}, gear: { weapon: 'fists' } }; w.w = w.w || {}; return w; };
+  const mate = (w, dx, dy, x) => { const i = spawn(w, { gridX: X + dx, gridY: Y + dy, faction: 0, level: 2 }); setNpc(w, i, { hp: 80, maxHp: 80, loyalty: 150, hunger: 20, thirst: 20, fatigue: 20, cold: 0 }); w.ext[i] = Object.assign({ inv: {}, gear: { weapon: 'fists' }, follow: 1, tmp: T('gentle'), ori: O('bastard') }, x); return i; };
+  const beast = (w, dx, dy, v, x) => { const i = spawn(w, { gridX: X + dx, gridY: Y + dy, faction: 0, bitFlags: FL.BEAST, beastVar: v }); setNpc(w, i, { hp: 60, maxHp: 60, hunger: 20 }); w.ext[i] = Object.assign({ inv: {}, tamed: 1, follow: 1, bond: 0 }, x); return i; };
+  const step = (w) => { for (let t = 0; t < 10; t++) { w.tick++; MG.stepErrands(w); } w.minute++; if (w.minute >= 1440) { w.minute -= 1440; w.day++; } NW.stepWaiting(w, 1); MA.stepMateAsk(w, 1); PL.stepPetLife(w, 1); };
+  const minutes = (w, n) => { for (let k = 0; k < n; k++) step(w); };
+  const ev = (w, t, f = () => true) => w.events.filter((e) => e.t === t && f(e));
+  // 1. chacun son seuil : le gourmand réclame tôt, le stoïque tard ; l'orphelin connaît la faim
+  let w = world(), h = w.playerIdx, a = mate(w, 1, 0, { tmp: T('greedy') }), b = mate(w, 0, 1, { tmp: T('stoic') });
+  assert(MA.limOf(w, a, 'food') < MA.MASK.food && MA.limOf(w, b, 'food') > MA.MASK.food && MA.limOf(w, b, 'sleep') > MA.limOf(w, a, 'sleep'), 'seuils selon le caractère');
+  // 2. sac vide, il a faim : il te le demande (sa phrase, sa demande en tête du dialogue) ; tu lui donnes ton pain : il le mange, il t'en sait gré
+  w = world(); h = w.playerIdx; w.ext[h].inv = { bread: 2 }; a = mate(w, 1, 0, { tmp: T('greedy') }); setNpc(w, a, { hunger: 140 }); step(w);
+  const q = MA.askOf(w, a); assert(q && q.k === 'food' && ev(w, 'mate_ask', (e) => e.idx === a && e.k === 'food' && e.ph === 0 && /ventre|faim|quignon/i.test(e.text)).length === 1, 'il demande à manger : ' + JSON.stringify(q));
+  assert(IN.npcChoose.greet(w, a) === q.text && IN.npcChoices(w, a)[0].k === 'mq:food:give' && /pain/.test(IN.npcChoices(w, a)[0].label), 'sa demande ouvre le dialogue, tes réponses en tête : ' + JSON.stringify(IN.npcChoices(w, a).slice(0, 4)));
+  let r = IN.npcChoose(w, a, 'mq:food:give');
+  assert(r && r.text && getNpc(w, a).hunger < 140 && w.ext[h].inv.bread === 1 && !MA.askOf(w, a) && (w.ext[a].op | 0) > 0 && ev(w, 'mate_answer', (e) => e.idx === a && e.a === 'give').length, 'il mange ton pain, merci : ' + JSON.stringify(r));
+  minutes(w, 20); assert(!ev(w, 'mate_ask', (e) => e.idx === a && e.ph === 0 && e.tick > 20).length, 'repu : il ne redemande pas');
+  // 3. un refus sec : le fier s'en souvient, il regrette son ancien métier
+  w = world(); a = mate(w, 1, 0, { tmp: T('proud'), pf: job('smith') }); setNpc(w, a, { hunger: 200 }); step(w); r = AN.answerMate(w, a, 'food:no');
+  assert(r && (w.ext[a].op | 0) < 0 && w.ext[a].pf[2] === 25 && getNpc(w, a).loyalty < 150 && ev(w, 'mate_refused').length, 'refus : avis, loyauté, regret');
+  // 4. personne ne répond : il insiste une fois, puis le rusé se sert dans ton sac, le loyal endure
+  w = world(); h = w.playerIdx; w.ext[h].inv = { bread: 3 }; a = mate(w, 1, 0, { tmp: T('sly') }); b = mate(w, -1, 0, { tmp: T('loyal') }); setNpc(w, a, { hunger: 200 }); setNpc(w, b, { hunger: 200 }); minutes(w, 130);
+  assert(ev(w, 'mate_ask', (e) => e.idx === a && e.ph === 1).length === 1 && ev(w, 'mate_took', (e) => e.idx === a).length === 1 && w.ext[h].inv.bread === 2 && getNpc(w, a).hunger < 200, 'le rusé insiste, puis se sert : ' + JSON.stringify(ev(w, 'mate_ask', (e) => e.idx === a).concat(ev(w, 'mate_took'))) + JSON.stringify(w.ext[h].inv) + getNpc(w, a).hunger);
+  assert(ev(w, 'mate_ask', (e) => e.idx === b && e.ph === 2 && /tiendrai/.test(e.text)).length === 1 && !ev(w, 'mate_took', (e) => e.idx === b).length, 'le loyal endure');
+  // 5. son métier propose d'y remédier : le paysan avec sa serpe va cueillir ; le chasseur part au gibier et en revient
+  w = world(); a = mate(w, 1, 0, { pf: job('farmer'), inv: { knife: 1 } }); setNpc(w, a, { hunger: 200 }); step(w);
+  assert(AN.askAnswers(w, a).some((c) => c.k === 'mq:food:go' && /cueillir/.test(c.label)) && /cueillir/.test(MA.askOf(w, a).text), 'le paysan propose de cueillir');
+  r = AN.answerMate(w, a, 'food:go'); assert(r && MG.goOf(w, a) && MG.goOf(w, a).k === 'gather', 'il part cueillir : ' + JSON.stringify(r));
+  w = world(); a = mate(w, 1, 0, { pf: job('hunter') }); assert(SV.goHunt(w, a) && MG.goOf(w, a).k === 'hunt', 'le chasseur part'); minutes(w, 25);
+  assert(ev(w, 'mate_ask', (e) => e.idx === a && e.k === 'hunt' && e.ph === 3).length === 1 && !MG.goOf(w, a), 'il revient de la chasse et le dit');
+  // 6. la nuit, à l'arrêt, sans feu : il demande un feu ; « fais-le » : planches et pierres de son sac, le foyer est posé
+  w = world(21 * 60); h = w.playerIdx; a = mate(w, 1, 0, { inv: { plank: 2, stone: 2 } }); setNpc(w, a, { cold: 60 }); NW.stepWaiting(w, 1); w.wt.wait.m = 10; MA.stepMateAsk(w, 1);
+  assert(MA.askOf(w, a) && MA.askOf(w, a).k === 'fire' && AN.askAnswers(w, a).some((c) => c.k === 'mq:fire:make'), 'il demande un feu');
+  r = AN.answerMate(w, a, 'fire:make'); assert(r && w.structures.some((st) => st.kind === 'campfire' && !st.taken) && !MA.askOf(w, a), 'le feu est fait : ' + JSON.stringify(r));
+  // 7. il tombe de sommeil : « dors un peu, je veille » ; il dort (l'escouade ne le relève pas) ; tu repars : il se réveille
+  w = world(22 * 60); h = w.playerIdx; a = mate(w, 1, 0); setNpc(w, a, { fatigue: 235 }); step(w);
+  assert(MA.askOf(w, a) && MA.askOf(w, a).k === 'sleep', 'il demande à dormir : ' + JSON.stringify(MA.askOf(w, a)));
+  AN.answerMate(w, a, 'sleep:nap'); IB.stepCompanions(w); assert(getNpc(w, a).bitFlags & FL.ASLEEP && !MA.askOf(w, a), 'il dort');
+  setNpc(w, h, { gridX: X + 4 }); step(w); assert(!(getNpc(w, a).bitFlags & FL.ASLEEP), 'tu repars : il se réveille');
+  // 8. ce que son métier sait faire pour le groupe : le prêtre prie (le moral monte), le marchand estime ton sac, le milicien prend le premier tour
+  w = world(19 * 60); h = w.playerIdx; w.ext[h].inv = { meat: 2, bread: 1 }; a = mate(w, 1, 0, { pf: job('priest') }); b = mate(w, 0, 1, { pf: job('merchant') }); const c = mate(w, -1, 0, { pf: job('watch') }); NW.stepWaiting(w, 1); w.wt.wait.m = 5;
+  const m0 = getNpc(w, h).moral; assert(SV.mateServices(w, a).some((x) => x.k === 'ms:pray') && IN.npcChoices(w, a).some((x) => x.k === 'ms:pray'), 'on peut demander au prêtre de prier');
+  r = IN.npcChoose(w, a, 'ms:pray'); assert(getNpc(w, h).moral > m0 && /lumière|gardez/i.test(r.text) && !SV.mateServices(w, a).some((x) => x.k === 'ms:pray'), 'il prie, une fois le jour : ' + JSON.stringify(r));
+  r = SV.doService(w, b, 'value'); assert(/cuivres/.test(r.text), 'le marchand estime : ' + r.text);
+  SV.doService(w, c, 'guard'); assert(MW.watchers(w, [a, b, c])[0] === c, 'le premier tour de garde, promis');
+  // 9. l'éclaireur va voir devant et revient le dire ; la boussole marque le danger
+  w = world(); h = w.playerIdx; a = mate(w, 1, 0, { pf: job('scout') }); spawn(w, { gridX: X + 22, gridY: Y, faction: 2, bitFlags: FL.HOSTILE }); spawn(w, { gridX: X + 23, gridY: Y + 1, faction: 2, bitFlags: FL.HOSTILE });
+  assert(SC.aheadOf(w, h).kind === 'band' && SC.aheadOf(w, h).n === 2 && /est/.test(SC.reportOf(w, a, SC.aheadOf(w, h))), 'deux hommes armés à l\'est');
+  r = SV.doService(w, a, 'scout'); minutes(w, 15);
+  assert(ev(w, 'mate_ask', (e) => e.idx === a && e.k === 'scout' && e.ph === 3 && /compté 2/.test(e.text)).length === 1 && w.settings.wp && w.settings.wp.name === 'Danger', 'il revient le dire, la boussole marque : ' + JSON.stringify(w.settings.wp));
+  // 10. les bêtes : le cerf broute en chemin et ne touche pas à ta viande ; quand il a faim, il te le fait savoir ; sans réponse, il prend son foin
+  assert(B.stepBody.pet === PL.petEat, 'chaque heure, la bête mange selon son espèce');
+  w = world(); h = w.playerIdx; w.ext[h].inv = { meat: 3, hay: 1 }; let d = beast(w, 1, 0, 3); setNpc(w, d, { hunger: 210 }); PL.petEat(w, d, getNpc(w, d), w.ext[d]);
+  assert(PL.petAskOf(w, d) && PL.petAskOf(w, d).k === 'hunger' && ev(w, 'pet_ask', (e) => e.idx === d && /naseaux/.test(e.text)).length, 'le cerf a faim, il te le montre');
+  w.minute += 61; PL.petEat(w, d, getNpc(w, d), w.ext[d]);
+  assert(!w.ext[h].inv.hay && w.ext[h].inv.meat === 3 && ev(w, 'body', (e) => e.k === 'pet_fed' && e.fr === 'foin').length && getNpc(w, d).hunger < 200, 'le cerf prend le foin, jamais la viande');
+  // 11. le loup : son menu (bâton, chasse) ; il réclame une caresse à l'arrêt ; la nuit froide, il se couche contre toi
+  w = world(11 * 60); h = w.playerIdx; d = beast(w, 1, 0, 0); NW.stepWaiting(w, 1); w.wt.wait.m = 6; w.minute = 20 * 60 + 30;
+  let it = IB.findBeastAction(w, getNpc(w, h)); assert(it && it.idx === d && it.menu.some((x) => x.k === 'pplay' && /bâton/.test(x.label)), 'le loup : lancer le bâton : ' + JSON.stringify(it && it.menu));
+  r = IB.useBeast(w, h, it, 'pplay'); assert(r.ok && PL.petState(w).played[d] === w.day && w.ext[d].bond > 0, 'on joue : le lien grandit');
+  PL.stepPetLife(w, 1); assert(PL.petAskOf(w, d) && PL.petAskOf(w, d).k === 'pet' && /tête/.test(ev(w, 'pet_ask').pop().text), 'il vient chercher une caresse');
+  IB.useBeast(w, h, it, 'pet'); w.minute += 1; PL.stepPetLife(w, 1); assert(!PL.petAskOf(w, d), 'caressé : la demande tombe');
+  w.minute = 23 * 60 + 30; w.wt.wait.m = 40; setNpc(w, h, { cold: 90 }); PL.petState(w).t = -1e9; PL.stepPetLife(w, 1);
+  assert(getNpc(w, h).cold === 60 && ev(w, 'pet_act', (e) => e.k === 'warm' && e.idx === d).length === 1, 'la nuit, il te tient chaud');
+  // 12. le sanglier se nourrit de ce que mange son espèce (orge, navets) ; le cerf tremble quand un loup rôde, on le rassure
+  w = world(); h = w.playerIdx; w.ext[h].inv = { barley: 2 }; d = beast(w, 1, 0, 1); setNpc(w, d, { hunger: 160 }); it = IB.findBeastAction(w, getNpc(w, h));
+  assert(it.menu.some((x) => x.k === 'pfeed') && IB.useBeast(w, h, it, 'pfeed').ok && getNpc(w, d).hunger === 0 && w.ext[h].inv.barley === 1, 'le sanglier mange l\'orge');
+  w = world(); h = w.playerIdx; d = beast(w, 1, 0, 3); spawn(w, { gridX: X + 9, gridY: Y, faction: 3, bitFlags: FL.HOSTILE | FL.BEAST, beastVar: 0 }); PL.stepPetLife(w, 1);
+  assert(PL.petAskOf(w, d) && PL.petAskOf(w, d).k === 'fear' && ev(w, 'pet_act', (e) => e.k === 'alert' && /est/.test(e.text)).length, 'le cerf se fige vers le loup, puis tremble');
+  it = IB.findBeastAction(w, getNpc(w, h)); r = IB.useBeast(w, h, it, 'pcalm'); assert(r.ok && !PL.petAskOf(w, d), 'rassuré');
+  // branchements : le cœur, les bulles, la veille, le corps
+  const sc = await src('sim_core'), fx = await src('mate_fx');
+  assert(/stepMateAsk\(s, clk\); stepPetLife\(s, clk\)/.test(sc) && /installMateAsk\(\); installPetMenu\(\)/.test(sc) && /mate_\(say\|go\|eye\|ask\)\|pet_\(ask\|act\)/.test(fx), 'branchements');
+});
+// <<< tests demandes des compagnons
 // >>> tests besoins réels (bois mort, quêtes nées des vrais besoins)
 await test('Bois mort : brindilles et branches au pied des arbres, à la main ; un feu de camp ou une torche ; les habitants font le même geste', async () => {
   const DW = await import(SRC + 'deadwood.js'), IE = await import(SRC + 'interact_env.js'), INV = await import(SRC + 'inventory.js'), OR = await import(SRC + 'origin.js'), EC = M.economy, MV = await import(SRC + 'mind_verbs.js');
