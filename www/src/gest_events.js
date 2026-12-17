@@ -16,6 +16,8 @@ const G = (i, c, o, f, more) => Object.assign({ i, c, o: o || null, f: f === und
 const ok = (i) => typeof i === 'number' && i >= 0;
 const SQUAD = { follow: 'beckon', hold: 'halt', goto: 'point', attack: 'point', defend: 'beckon', retreat: 'call_out' };
 const LOCK = { cry: 'call_out', fail: 'shake_head', picked: 'nod', woken: 'startle', locked: 'shrug' };
+const HAIL_ANS = { pay: 'give', haggle: 'shrug', poor: 'shake_head', plead: 'beg_mercy', warn: 'call_out', defy: 'fist_shake' }; // sommation d'un brigand (hail.js)
+const HAIL_RE = { take: 'take', accept: 'take', strip: 'take', search: 'take', spare: 'shrug', mock: 'laugh', back: 'back_off', insist: 'point', attack: 'war_cry', chase: 'point' };
 const WARD = { alarm: 'call_out', challenge: 'halt', doubt: 'size_up', woken: 'startle' }; // ward.js, ward_watch.js : les autres sortes (tir, chute, fonds) n'ont pas de geste ici
 
 // Les deux êtres d'un échange se font face et font chacun leur geste.
@@ -74,6 +76,7 @@ export function simGestures(e, s, P = s.playerIdx) {
     case 'plot': return ok(i) ? [G(i, 'whisper', null, -1, { cd: 15 })] : [];
     case 'recruit': return ok(i) ? [G(i, 'salute', null, P, { cd: 10 })] : [];
     case 'robbed': return ok(i) ? [G(i, 'fist_shake', null, e.by, { cd: 8 })] : [];
+    case 'hail': { const c = e.k === 'call' ? (e.sur ? 'hand_on_hilt' : 'halt') : e.k === 'answer' ? HAIL_ANS[e.ans] : HAIL_RE[e.r]; return c && ok(e.a) ? [G(e.a, c, null, e.d, { cd: 2 })] : []; } // il hèle, elle répond, il réagit
     case 'equip': // l'arme équipée va au fourreau : dégainer, c'est l'événement « wield » (fil Équipement)
       return ok(i) && !(s.combat && e.slot !== 'weapon') ? [G(i, e.slot !== 'weapon' ? 'don_armor' : 'adjust_belt', null, -1, { cd: 1 })] : [];
     // --- le décor bouge : glace, toit, fantôme ---
@@ -108,7 +111,7 @@ simGestures.reads = ['hit', 'shove', 'nudge', 'slip', 'door', 'alarm', 'halt', '
   'tamed', 'force_up', 'knack_up', 'quest_done', 'betrothal', 'lesson', 'npc_lesson', 'lesson_letters', 'npc_trade', 'crafted_for', 'coin',
   'title_deed', 'doc_written', 'study', 'plot', 'recruit', 'robbed', 'equip', 'roof_fall', 'ice_creak', 'ice_break', 'ghost_rise',
   'ghost_banish', 'climb_over', 'climb_fall', 'fly_end', 'climb_giveup', 'obj_stuck', 'cart_heave', 'cart_drv', 'cart_bog', 'carter_eat',
-  'lock', 'light', 'fumble', 'knack_lesson'];
+  'lock', 'light', 'fumble', 'knack_lesson', 'hail'];
 
 // Vivant et réveillé : un mort ou un dormeur ne fait pas de geste (sauf se rattraper, qui ne vient que d'un coup reçu éveillé).
 simGestures.able = (s, i) => { if (!ok(i)) return false; const f = getNpc(s, i, N).bitFlags; return !!(f & FL.ALIVE) && !(f & FL.ASLEEP); };

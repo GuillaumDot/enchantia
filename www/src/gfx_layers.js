@@ -5,6 +5,7 @@
 import * as THREE from '../vendor/three.module.min.js';
 import { layerOf } from './layer_fit.js';
 import { fitJob } from './layer_job.js';
+import { capRadii, capClear } from './cloth_caps.js';
 
 const CACHE = new Map(), JOBS = new Map(); let WK = null, SEQ = 0; // JOBS : calculs complets en cours (layer_job.js en Worker), par numéro
 const BODY = /^Mesh_(ArmL|ArmR|LegL|LegR|Torso|Head)$/;
@@ -55,7 +56,7 @@ function skeletonAxis(m) { // segments de repos du squelette (layer_fit.axisOf) 
     const ua = p['UpperArm_' + s], la = p['LowerArm_' + s], h = p['Hand_' + s], ul = p['UpperLeg_' + s], ll = p['LowerLeg_' + s], f = p['Foot_' + s];
     seg(0, [0, ua[1], 0], ua); seg(2 + j, ua, la); seg(2 + j, la, h); seg(2 + j, h, ext(la, h, 0.35)); seg(4 + j, p.Hips, ul); seg(4 + j, ul, ll); seg(4 + j, ll, f); seg(4 + j, f, f && [f[0], f[1] - 0.04, f[2] + 0.13]);
   });
-  return { S: new Float32Array(S), SG: new Uint8Array(SG), yArm: p.UpperArm_L[1] };
+  return { S: new Float32Array(S), SG: new Uint8Array(SG), yArm: p.UpperArm_L[1], p };
 }
 
 function meshesOf(body, pm) { // [{ m, key }] : maillages du corps puis pièces d'habit (os) ; cheveux, barbe et outils à part
@@ -70,12 +71,14 @@ export function unfitRig(body) { // rend à chaque maillage sa géométrie d'ori
   body.traverse((o) => { if (o.isMesh && o.geometry && o.geometry.userData && o.geometry.userData.fit0) o.geometry = o.geometry.userData.fit0; });
 }
 
-function geosOf(list, r) { // géométries ajustées d'un résultat de layer_job.fitJob : poussée posée sur la position sans morphs
-  const geos = []; let n = 0;
+function geosOf(list, r, C) { // géométries ajustées d'un résultat de layer_job.fitJob : poussée posée sur la position sans morphs
+  const geos = []; let n = 0; // C : { parts, p (os au repos), R (rayons) } -> écart de repos de chaque sommet d'habit aux capsules (_clr, cloth_caps.js)
   list.forEach((e, j) => {
-    const g = e.m.geometry.userData.fit0 || e.m.geometry, U = r.push[j], P = flat(g.attributes.position), N = r.D[j], X = r.lane[j]; let any = false;
-    for (let i = 0; i < U.length; i++) if (U[i] || (X && X[i])) { any = true; n++; P[i * 3] -= N[i * 3] * U[i] - (X ? X[i] : 0); P[i * 3 + 1] -= N[i * 3 + 1] * U[i]; P[i * 3 + 2] -= N[i * 3 + 2] * U[i]; }
-    geos.push(any || r.rim[j] ? wrap(g, any ? P : null, r.rim[j]) : null);
+    const g = e.m.geometry.userData.fit0 || e.m.geometry, U = r.push[j], P = flat(g.attributes.position), N = r.D[j], X = r.lane[j], F = C && e.key !== 'body' ? Float32Array.from(C.parts[j].P) : null; let any = false;
+    for (let i = 0; i < U.length; i++) if (U[i] || (X && X[i])) { any = true; n++; for (const Q of F ? [P, F] : [P]) { Q[i * 3] -= N[i * 3] * U[i] - (X ? X[i] : 0); Q[i * 3 + 1] -= N[i * 3 + 1] * U[i]; Q[i * 3 + 2] -= N[i * 3 + 2] * U[i]; } }
+    const w = any || r.rim[j] || F ? wrap(g, any ? P : null, r.rim[j]) : null;
+    if (F) w.setAttribute('_clr', new THREE.BufferAttribute(capClear(F, C.p, C.R), 1));
+    geos.push(w);
   });
   geos.n = n; geos.left = r.left; return geos;
 }
@@ -87,7 +90,7 @@ function worker() { // faux sans Worker de module (tests sous Node, vieux naviga
     WK = new Worker(new URL('./layer_job.js', import.meta.url), { type: 'module' });
     WK.onmessage = (e) => { // le rangement complet remplace le rapide, sur tous ceux qui portent encore cette tenue
       const J = JOBS.get(e.data.id); JOBS.delete(e.data.id); if (!J || e.data.error) return;
-      const geos = geosOf(J.who[0].list, e.data); CACHE.set(J.key, geos); fitRig.left = geos.left;
+      const geos = geosOf(J.who[0].list, e.data, J.C); geos.capR = J.C.R; CACHE.set(J.key, geos); fitRig.left = geos.left;
       for (const w of J.who) if (w.body.userData.fitKey === J.key) put(w.list, geos);
     };
     WK.onerror = () => { WK = false; JOBS.clear(); };
@@ -105,12 +108,12 @@ export function fitRig(body, L) {
   if (!geos) {
     const A = skeletonAxis(list[0].m); if (!A) return 0;
     const parts = list.map((e) => { const g = e.m.geometry, P0 = morphed(e.m, g), P = e.key === 'body' ? tucked(P0, g, L.tk) : P0, zg = zones(e.m, g); return { key: e.key, P, I: g.index ? g.index.array : null, Z: zg.Z, G: zg.G }; });
-    const job = { parts, S: A.S, SG: A.SG, yArm: A.yArm, id: ++SEQ }, w = worker();
-    if (w) { JOBS.set(job.id, { key, who: [] }); w.postMessage(job); } // copie envoyée avant que le rangement rapide ne touche aux positions
-    geos = geosOf(list, fitJob({ ...job, quick: w ? 1 : 0 })); geos.job = w ? job.id : 0; CACHE.set(key, geos);
+    const job = { parts, S: A.S, SG: A.SG, yArm: A.yArm, id: ++SEQ }, w = worker(), C = { parts, p: A.p, R: capRadii(parts.filter((e) => e.key === 'body'), A.p) }; // capsules des os (gfx_caps.js)
+    if (w) { JOBS.set(job.id, { key, who: [], C }); w.postMessage(job); } // copie envoyée avant que le rangement rapide ne touche aux positions
+    geos = geosOf(list, fitJob({ ...job, quick: w ? 1 : 0 }), C); geos.job = w ? job.id : 0; geos.capR = C.R; CACHE.set(key, geos);
   }
   const J = geos.job && JOBS.get(geos.job); if (J) J.who.push({ body, list }); // même tenue encore en calcul : ce corps recevra le résultat
-  u.fitKey = key; put(list, geos);
+  u.fitKey = key; u.capR = geos.capR; put(list, geos);
   fitRig.left = geos.left; return geos.n;
 }
 fitRig.cache = CACHE;

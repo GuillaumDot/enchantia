@@ -12,7 +12,7 @@ import { itemInfo } from './inventory.js';
 import { campMenu, campAct, CAMP_OPTS } from './camp.js';
 import { groomMenu, groomAct } from './groom.js';
 import { marksOf, washMarks } from './wounds.js';
-import { practice, XP, yieldBonus } from './practice.js'; import { knackUse, KN } from './knack.js'; import { jobFx } from './knack_jobs.js'; import { TOOLS, toolInHand, toolOwned, gripTool } from './tool_hand.js'; import { wildCell } from './wild.js'; import { floraSeason } from './pasture.js'; import { smallAt } from './small_life.js'; import { D } from './disciplines.js'; import { featMeal } from './feats.js'; import { knackFeat } from './knack_trial.js'; import { deadwoodAt, pickDeadwood } from './deadwood.js';
+import { practice, XP, yieldBonus } from './practice.js'; import { knackUse, KN } from './knack.js'; import { jobFx } from './knack_jobs.js'; import { TOOLS, toolInHand, toolOwned, gripTool } from './tool_hand.js'; import { wildCell } from './wild.js'; import { floraSeason } from './pasture.js'; import { smallAt } from './small_life.js'; import { D } from './disciplines.js'; import { featMeal } from './feats.js'; import { knackFeat } from './knack_trial.js'; import { deadwoodAt, pickDeadwood } from './deadwood.js'; import { aimAt } from './act_rank.js';
 
 const N = {}, OCC = 1 << 20;
 const FR = { berries: 'baies', herb: 'herbes médicinales', mushroom: 'champignons', reed: 'roseaux', honey: 'miel', resin: 'résine', plank: 'planches',
@@ -94,7 +94,7 @@ export function findEnvAction(s, p) {
   for (let dy = -1; dy <= 1; dy++) for (let dx = -1; dx <= 1; dx++) {
     const x = p.gridX + dx, y = p.gridY + dy, k = kindAt(s, x, y) || (mower && tallAt(s, x, y) ? 'grass' : null);
     if (!k) continue;
-    const sc = PRI[k] * 2 + (dx || dy ? 1 : 0);
+    const sc = PRI[k] * 2 + (dx || dy ? 1 : 0) + aimAt(p, x, y) / 10; // à genre égal : sous les pieds, puis celui qu'il regarde (act_rank.js)
     if (sc < bs) { bs = sc; best = { k, x, y }; }
   }
   if (!best) return null;

@@ -14,6 +14,7 @@ import { SETTLEMENTS } from './settlement.js';
 import { personOf } from './npc_names.js';
 import { storyOf, deP, aP, placeById } from './npc_story.js';
 import { ask } from './talk_links.js';
+import { jobGoal } from './talk_sense.js';
 
 const FL = MATH_CAPS.FLAGS, N = {}, M = {}, P = {};
 const G = Object.fromEntries(GOODS.map((k, i) => [k, i]));
@@ -74,6 +75,7 @@ function roleGoal(s, i, n, e, role, st) {
     return goal('loot', st.marks.some((m) => m.how === 'ruined') ? `Depuis ${st.marks.find((m) => m.how === 'ruined').fr}, la route est tout ce qui nous reste.` : 'La route nourrit ceux qui savent attendre.');
   }
   if (e.town >= 100) { const S = SITE_JOB[(placeById(e.town) || {}).kind]; if (S) return goal('site', S, e.town); }
+  const jg = T && !(worst && /^(pack|apex|bear|band)$/.test(worst.kind)) ? jobGoal(s, i) : null; if (jg) return goal(jg.k, jg.line, tn); // le vrai métier (talk_sense.js) : bûcheron, pêcheur, aubergiste…
   if (role === 'smith' && T) {
     if (T.g[G.tool] < 2 + T.pop / 8) return goal('tools', T.g[G.iron] >= 1 ? 'Le bourg manque d\'outils : je bats des faucilles et des socs avant les labours.' : `Le bourg manque d'outils et je n'ai plus de fer. J'attends le minerai ${deP(7)}.`, tn);
     if (bestOf(s).smith === i) return goal('best', 'Les chasseurs viennent de loin pour mes lames. Je n\'en livre qu\'une par semaine, et pas à n\'importe qui.', tn);

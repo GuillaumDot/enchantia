@@ -8,6 +8,7 @@ import * as THREE from '../vendor/three.module.min.js';
 import { patchDarkDioramaMaterial } from './gfx_materials.js';
 import { MARK_GLSL, markUniforms } from './gfx_marks.js';
 import { SIGN_PARS, SIGN_ALBEDO, SIGN_POST, SIGN_LIGHT, SIGN_ROUGH, signUniforms } from './gfx_signs.js';
+import { CAP_N, CAPS_GLSL } from './cloth_caps.js';
 
 export const REGIONS = 14; // 0 peau 1 chemise 2 braies 3 cuir 4 cheveux 5 surcouche 6 plates 7 cape 8 coiffe 9 galon 10 naturel 11 mailles 12 matelassé 13 fourrure
 const REMAP = [[/mail/, 6, 11], [/gambeson/, 10, 12], [/^hm_fur|cloak_fur/, 10, 13]]; // pièce .glb : région d'origine -> matière
@@ -106,16 +107,16 @@ const TUCK = 'float tkA = _zone < .5 ? uTk.x : _zone < 1.5 ? 0. : _zone < 3.5 ? 
 
 export function createClothMaterial(tint, style, metal = false, mk = markUniforms(), sg = signUniforms()) { // matériau par PNJ : uTint[14] + uStyle + marques, programme partagé par tous
   const m = patchDarkDioramaMaterial(new THREE.MeshStandardMaterial({ vertexColors: true, roughness: metal ? 0.42 : 0.88, metalness: metal ? 0.85 : 0.12 }), { rimLight: true, grain: false });
-  const prev = m.onBeforeCompile, key = m.customProgramCacheKey(), tk = { value: new THREE.Vector4() }, tk2 = { value: 0 };
+  const prev = m.onBeforeCompile, key = m.customProgramCacheKey(), tk = { value: new THREE.Vector4() }, tk2 = { value: 0 }, cap = { value: new Float32Array(CAP_N * 8) }, capK = { value: metal ? 0 : 1 }, capS = { value: 1 }; // capsules (gfx_caps.js) : rayons à 0 tant que le corps n'est pas proche ; plaques rigides
   m.onBeforeCompile = (sh, r) => {
-    prev(sh, r); sh.uniforms.uTint = { value: tint }; sh.uniforms.uStyle = { value: style }; sh.uniforms.uMk = mk.uMk; sh.uniforms.uMk0 = mk.uMk0; sh.uniforms.uTk = tk; sh.uniforms.uTk2 = tk2; Object.assign(sh.uniforms, sg);
-    sh.vertexShader = 'attribute float _region; attribute float _tuck;\nvarying float vReg; varying vec3 vBP;\nuniform vec4 uTk; uniform float uTk2;\n' + MARK_GLSL.vert + sh.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\nvReg = _region; vBP = position; ' + MARK_GLSL.vbody + TUCK)
-      ;
+    prev(sh, r); sh.uniforms.uTint = { value: tint }; sh.uniforms.uStyle = { value: style }; sh.uniforms.uMk = mk.uMk; sh.uniforms.uMk0 = mk.uMk0; sh.uniforms.uTk = tk; sh.uniforms.uTk2 = tk2; sh.uniforms.uCap = cap; sh.uniforms.uCapK = capK; sh.uniforms.uCapS = capS; Object.assign(sh.uniforms, sg);
+    sh.vertexShader = 'attribute float _region; attribute float _tuck;\nvarying float vReg; varying vec3 vBP;\nuniform vec4 uTk; uniform float uTk2;\n' + CAPS_GLSL.pars + MARK_GLSL.vert + sh.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\nvReg = _region; vBP = position; ' + MARK_GLSL.vbody + TUCK)
+      .replace('#include <skinning_vertex>', '#include <skinning_vertex>\n' + CAPS_GLSL.vert);
     sh.fragmentShader = PARS + MARK_GLSL.pars + sh.fragmentShader.replace('#include <color_fragment>', '#include <color_fragment>\n' + ALBEDO)
       .replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\n' + ROUGH).replace('#include <metalnessmap_fragment>', '#include <metalnessmap_fragment>\n' + METAL)
       .replace('#include <normal_fragment_maps>', '#include <normal_fragment_maps>\n' + NORMAL).replace('#include <opaque_fragment>', LIGHT + '#include <opaque_fragment>');
   };
   m.customProgramCacheKey = () => 'cloth' + key;
-  m.userData.tint = tint; m.userData.style = style; m.userData.tk = tk; m.userData.tk2 = tk2; m.userData.sg = sg; // uTk : de combien le corps rentre (seuls les sommets _tuck = 1 bougent)
+  m.userData.tint = tint; m.userData.style = style; m.userData.tk = tk; m.userData.tk2 = tk2; m.userData.sg = sg; m.userData.cap = cap; m.userData.capK = capK; m.userData.capS = capS; // uTk : de combien le corps rentre (seuls les sommets _tuck = 1 bougent)
   return m;
 }

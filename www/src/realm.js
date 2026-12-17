@@ -14,6 +14,7 @@ import { needsOf } from './world_quests.js';
 import { stepErrandsDay } from './errand.js';
 import { witnessRealm } from './realm_news.js';
 import { stepUprisingDay, ralliedTowns } from './uprising.js';
+import { installKingdom, kingdomDay, kingdomStep } from './kingdom.js';
 
 const FL = MATH_CAPS.FLAGS, N = {}, TOWNS = SETTLEMENTS.filter((t) => t.r > 0);
 const MINE = /^(riot|debt|desertion|tax_revolt|mutiny|strike)$/;
@@ -22,14 +23,17 @@ export const CHRON_FR = Object.freeze({ reign: 'Le roi règne', crowned: 'Un nou
   guild: 'Les marchands murmurent contre la dîme', guild_end: 'Les murmures de la guilde retombent', strike: 'Grève de la dîme', crushed: 'Le roi brise la grève, le meneur en geôle',
   conceded: 'Le roi cède et allège la dîme', ec_end: 'Les Écorcheurs n\'ont plus de chef', coup_foiled: 'Coup de main des Écorcheurs repoussé', treasury_robbed: 'Le trésor royal pillé',
   plot_bared: 'Un complot démasqué', debt_paid: 'La couronne rembourse le héros', pretender: 'Un prétendant se lève contre le roi',
-  usurped: 'Le prétendant prend le trône', rising_crushed: 'La révolte est brisée, son meneur en geôle', pretender_end: 'Le prétendant renonce' });
+  usurped: 'Le prétendant prend le trône', rising_crushed: 'La révolte est brisée, son meneur en geôle', pretender_end: 'Le prétendant renonce',
+  heir_crowned: 'L\'héritier ceint la couronne', relief: 'Le roi envoie du ravitaillement', works: 'Le roi paie la réfection des toits', levy: 'Le roi renforce une garnison',
+  refused: 'Le roi rejette une requête', feast: 'Fête à la cour', mayor_new: 'Un nouveau maire', aid: 'Aide extraordinaire des bourgs' });
 
 // Monde neuf ou rechargé : roi, garde royale et garnisons (une seule fois), registre des gages. Après le peuplement.
-export function installRealm(s) { const R = realmOf(s); crownKing(s, R); installArmy(s, R); lvOf(s); return R; }
+export function installRealm(s) { const R = realmOf(s); crownKing(s, R); installArmy(s, R); lvOf(s); installKingdom(s, R); return R; } // casernes, famille royale, maires (kingdom.js)
 
 // Un pas de simulation (clk = 0, 1 nouvelle minute, 2 nouveau jour). Retourne le nombre de jours de royaume traités.
 export function stepRealm(s, clk) {
   const R = s.w && s.w.rk; if (!R || !clk) return 0;
+  kingdomStep(s, clk); // les maires clouent les avis à leur panneau (mayor.js)
   if (clk === 2) { // la crise tirée au hasard ce jour, si elle relève du royaume, n'a pas de cause : elle n'a pas lieu
     const fake = (e) => e.t === 'crisis' && !e.real && MINE.test(e.crisis) && e.tick === s.tick;
     s.events = s.events.filter((e) => !fake(e)); if (s.eventLog) s.eventLog = s.eventLog.filter((e) => !fake(e));
@@ -57,7 +61,7 @@ function realmDay(s, R) {
   R.tt = levyTithe(s, R, held, strike).got;
   R.pd = payArmy(s, R, ro).paid;
   R.u.forEach((u) => { if (u.n && u.t < 100) unpaid[u.t] = Math.max(unpaid[u.t] | 0, u.n); });
-  const cost = armyCost(R, ro) + CROWN.court, men = ro.reduce((a, l) => a + l.length, 0);
+  const cost = armyCost(R, ro, s) + CROWN.court, men = ro.reduce((a, l) => a + l.length, 0);
   stepCrownDay(s, R, cost, men, Object.keys(held).length);
   const k = kingOf(s), might = k >= 0 ? getNpc(s, k, N).level : 0;
   stepUnrestDay(s, R, { held, threats, beg, merch, unpaid }, might, ro);
@@ -68,6 +72,7 @@ function realmDay(s, R) {
   stepArmyDay(s, R, ro, flush, recruits);
   if (R.dt && R.c > cost * CROWN.reserve * 2) { const back = crownPay(s, R, Math.min(R.dt, Math.floor(R.c - cost * CROWN.reserve * 2))), p = s.playerIdx; if (p >= 0 && back) { setNpc(s, p, { copper: getNpc(s, p, N).copper + back }); R.dt -= back; chronicle(s, R, 'debt_paid', CROWN.seat); } } // la couronne rend ce que le héros a avancé
   ro = rosters(s, R);
+  kingdomDay(s, R, { ro, cost, threats, held }); // caserne, famille royale, audience du roi, fête, maires (kingdom.js)
   for (const d of needs) if ((d.k === 'band' || d.k === 'pack') && held[d.town] && d.x !== undefined) { const uid = R.u.findIndex((u) => u.t === d.town && !u.r); if (uid >= 0) guardFrom(s, R, uid, d.x, d.y, ARMY.post, ro); }
 }
 

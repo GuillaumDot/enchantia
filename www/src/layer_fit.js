@@ -18,8 +18,8 @@ const LAYER = { body: 0, mail: 1, gambeson: 1, plate: 1, greaves: 1.5, gloves: 1
 export const ZONES = Object.freeze([[0.006, 0.03, 0.05, 0.12], [0.004, 0, 0.03, 0], [0.012, 0.02, 0.03, 0.12], [0.02, 0.04, 0.06, 0.3], [0.003, 0, 0.012, 0.05]]);
 const PIECE = [0.004, 0, 0.04, 0.05], OUTCAP = 0.06, STEP = 0.006, LEAP = 0.012, ITER = 6, PANEL = 0.012, SHRINK = 0.5; // PANEL : marge d'un pan ouvert ou d'une plaque posés sur une pièce (leurs grandes facettes coupent la courbe du dessous)
 
-export function layerOf(key) { // 'hm_robe_f' -> { l, rigid, closed, cloak } | null (cheveux, barbe, outils : hors des couches)
-  const k = String(key || '').replace(/^hm_/, '').replace(/_f$/, ''), l = LAYER[k];
+export function layerOf(key) { // 'hm_robe_f' -> { l, rigid, closed, cloak } | null (barbe, outils : hors des couches)
+  const k = String(key || '').replace(/^hm_/, '').replace(/_f$/, ''), l = /^hair_/.test(k) ? 3.4 : LAYER[k]; // cheveux : sur les habits et la cape, sous la coiffe
   return l === undefined ? null : { k, l, rigid: RIGID.test(k), closed: SOFT_CLOSED.test(k) || k === 'plate', cloak: l === 3 };
 }
 

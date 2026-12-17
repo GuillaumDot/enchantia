@@ -20,11 +20,12 @@ const FL = MATH_CAPS.FLAGS, N = {}, K = {}, E0 = Object.freeze({});
 export const TRADES = Object.freeze({ peasant: ['paysan', 4, 2], farmer: ['fermier', 5, 3], miller: ['meunier', 5, 4], smith: ['forgeron', 6, 6], mason: ['maçon', 5, 3],
   fisher: ['pêcheur', 4, 3], logger: ['bûcheron', 4, 5], miner: ['mineur', 5, 5], hunter: ['chasseur', 4, 4], groom: ['palefrenier', 4, 4], merchant: ['marchand', 5, 4],
   innkeeper: ['aubergiste', 5, 5], priest: ['prêtre', 4, 4], herbalist: ['herboriste', 4, 3], mage: ['mage', 4, 4], watch: ['milicien', 4, 4], scout: ['éclaireur', 4, 3],
-  home: ['au foyer', 0, 0], beggar: ['mendiant', 0, 0], soldier: ['soldat', 0, 0], child: ['enfant', 0, 0], site: ['', 3, 2], ...MJ }); // MJ : piqueur, boiseur, herscheur, trieuse, porion, galibot (mine_jobs.js) // site : hors des bourgs, on vit comme avant de ce que le lieu rapporte
+  home: ['au foyer', 0, 0], beggar: ['mendiant', 0, 0], soldier: ['soldat', 0, 0], child: ['enfant', 0, 0], site: ['', 3, 2], ...MJ,
+  mayor: ['maire', 6, 6], court: ['de la cour', 0, 0] }); // maire : gage de la caisse du bourg (mayor.js) ; la cour vit de sa bourse royale (royals.js) ; // MJ : piqueur, boiseur, herscheur, trieuse, porion, galibot (mine_jobs.js) // site : hors des bourgs, on vit comme avant de ce que le lieu rapporte
 export const POOR = Object.freeze({ beg: 3, evict: 12, comfort: 26, alms: 2, study: 20 });
 const LOT = new Map(), FARM = new Set(); // maison -> { T, l } ; maisons de ferme
 for (const T of SETTLEMENTS) { for (const l of T.lots || []) LOT.set(lotKey(l), { T, l }); for (const f of T.farms || []) if (f.house) FARM.add(f.house.x * 4096 + f.house.y); }
-const INN = /^tavern/, alive = (s, i) => i != null && i >= 0 && i < s.npcCount && !!(s.dv.getUint32(i * 64 + 32, true) & FL.ALIVE);
+const INN = /^tavern/, COURT = /^(king|consort|prince|dowager)$/, alive = (s, i) => i != null && i >= 0 && i < s.npcCount && !!(s.dv.getUint32(i * 64 + 32, true) & FL.ALIVE);
 const plaza = (T) => [Math.round(T.x), Math.round(T.y) + 1];
 export const lvOf = (s) => { const W = worldOf(s); return W.lv || (W.lv = { o: {} }); }; // o : gages restés dus par bourg (la colère vient de là, unrest.js)
 const MARKETS = SETTLEMENTS.filter((t) => t.r > 0 && t.kind !== 'hamlet'), MK = new Map();
@@ -38,6 +39,8 @@ export function tradeOf(s, i, n = getNpc(s, i, N), e = s.ext[i] || E0) {
   if ((n.ageLife & 7) < 3) return 'child';
   if (e.unit !== undefined) return 'soldier';
   const role = npcRole(n, e); if (role === 'beggar') return 'beggar';
+  if (role === 'mayor') return 'mayor';
+  if (COURT.test(role)) return 'court';
   const tn = townIdx(e); if (tn < 0) return 'site';
   const T = SETTLEMENTS[tn], o = e.house ? LOT.get(e.house[0] * 4096 + e.house[1]) : null, shop = o ? o.l.loc || o.l.shop || '' : '', sp = T.spots || E0;
   if (role === 'smith') return 'smith';

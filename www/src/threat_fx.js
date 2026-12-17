@@ -59,6 +59,7 @@ export function feedThreatFx(app, res) {
       if (mesh && app.ctx.barks) showBark(app.ctx.barks, mesh, pool[(e.idx + s.tick) % pool.length], true);
       banner(F, `⚠ ${name} ${SAY.alert}  —  Fuyez ou attaquez !`, 2.6);
       s.events.push({ t: 'haptic', style: 'medium' });
+    } else if (e.k === 'hail' && e.m === 'call') { banner(F, `${name} vous interpelle : répondez, ou éloignez-vous pour fuir.`, 3); s.events.push({ t: 'haptic', style: 'medium' }); // hail_fx.js ouvre les réponses
     } else if (e.k === 'spot') {
       if (e.m === 'unaware' || e.m === 'doubt') banner(F, `◌ ${name} ${SAY.unaware}`, 2.6);
       else if (e.m === 'watch') banner(F, `◉ ${name} ${SAY.watch} — il a l'air ${readOf(s, s.playerIdx, e.idx).word}.`, 2.6);
@@ -89,7 +90,7 @@ export function stepThreatFx(app, dt) {
       if (behind) { x = w - x; y = h - EDGE; } // derrière la caméra : flèche en bas, côté miroir
       const off = behind || x < EDGE || x > w - EDGE || y < EDGE || y > h - EDGE;
       if (off) { x = Math.min(w - EDGE, Math.max(EDGE, x)); y = Math.min(h - EDGE, Math.max(EDGE, y)); }
-      const kind = t.m === 'stand' ? 'stand' : t.m === 'watch' ? 'watch' : ['calm', 'doubt', 'alert', 'chase'][t.st]; // ◌ il ne vous a pas vu, ? il doute, ◉ il vous observe, ! il tient tête (ambre) ou attaque (rouge)
+      const kind = t.m === 'stand' || t.m === 'hail' ? 'stand' : t.m === 'watch' ? 'watch' : ['calm', 'doubt', 'alert', 'chase'][t.st]; // ◌ il ne vous a pas vu, ? il doute, ◉ il vous observe, ! il tient tête (ambre) ou attaque (rouge)
       const M = F.marks[k++], cls = 'thr-m ' + kind + (off ? ' edge' : ''), txt = kind === 'calm' ? '◌' : kind === 'watch' ? '◉' : kind === 'doubt' ? '?' : '!';
       if (M.cls !== cls) { M.cls = cls; M.d.className = cls; }
       if (M.txt !== txt) { M.txt = txt; M.d.textContent = txt; }

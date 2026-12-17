@@ -9,10 +9,11 @@ import { getNpc, hash2D } from './state.js';
 import { groundOf, lookOf, heldWeapon } from './ground.js';
 import { buildParts, HEAPS, sack, level } from './gfx_ground_kit.js';
 import { itemParts } from './gfx_ground_items.js';
+import { groundSmooth } from './loco.js'; // hauteur d'une case, exacte même hors de la fenêtre du relief
 
 const FAR = 24, MAX = 48, SCALE = 1.45, HOLD = 5, LIFT = 0.14, FL = MATH_CAPS.FLAGS, P = {}, N = {}, TAU = Math.PI * 2;
 const _m = new THREE.Matrix4(), _q = new THREE.Quaternion(), _p = new THREE.Vector3(), _s = new THREE.Vector3(), _e = new THREE.Euler();
-const groundY = (ctx, x, y) => { const h = ctx.hmap ? ctx.hmap[((y & 63) << 6) | (x & 63)] : 0; return Number.isFinite(h) ? h : 0.1; };
+const groundY = (ctx, x, y) => { const h = ctx.hmap ? groundSmooth.cell(ctx.hmap, x, y) : 0; return Number.isFinite(h) ? h : 0.1; };
 const sigOf = (g) => g.shape + ':' + (g.shape === 'item' ? g.key : g.shape === 'sack' ? (g.n <= 3 ? 1 : g.n <= 8 ? 2 : 3) : Object.keys(g.mix).sort().map((k) => k + Math.min(g.mix[k], 8)).join(',') + ':' + level(g.n));
 const partObj = (g) => buildParts(sigOf(g), () => (g.shape === 'item' ? itemParts(g.key) : g.shape === 'sack' ? sack(g.n) : HEAPS[g.shape](g)), SCALE);
 

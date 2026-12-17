@@ -1,0 +1,80 @@
+[
+ {
+  "at": [
+   40,
+   52
+  ],
+  "hour": 12,
+  "wait": 20
+ },
+ {
+  "eval": "Promise.all([import('./src/state.js'), import('./src/ground.js'), import('./src/data_world.js'), import('./src/movables.js'), import('./src/settlement.js')]).then(([S, Gd, D, Mv, ST]) => { const FL = D.MATH_CAPS.FLAGS, P = S.getNpc(s, s.playerIdx, {}), busy = new Set();\n  for (const t of ST.SETTLEMENTS) for (const q of t.props || []) busy.add(q.x + ',' + q.y);\n  const free = (x, y) => !s.blocked(x, y, s.playerIdx) && !Mv.objAt(s, x, y) && !busy.has(x + ',' + y); let hx = 0, hy = 0;\n  for (let r = 2; r < 40 && !hx; r++) for (let dy = -r; dy <= r && !hx; dy++) for (let dx = -r; dx <= r && !hx; dx++) { const x = P.gridX + dx, y = P.gridY + dy; let ok = true; for (let a = -2; a <= 2 && ok; a++) for (let b = -1; b <= 1 && ok; b++) ok = free(x + a, y + b); if (ok) { hx = x; hy = y; } }\n  S.setNpc(s, s.playerIdx, { gridX: hx - 1, gridY: hy }); const near = [];\n  for (let i = 0; i < s.npcCount; i++) { if (i === s.playerIdx) continue; const n = S.getNpc(s, i, {}); if (n.bitFlags & FL.CIVIL && n.bitFlags & FL.ALIVE && !(n.bitFlags & FL.ASLEEP) && (n.ageLife & 7) >= 2 && !(s.ext[i] || {}).follow) near.push([Math.hypot(n.gridX - hx, n.gridY - hy), i]); }\n  near.sort((u, v) => u[0] - v[0]); const a = near[0][1], b = near[1][1]; window.__pin = [[a, hx + 2, hy + 3], [b, hx - 2, hy + 3]];\n  clearInterval(window.__pinT); window.__pinT = setInterval(() => { for (const [i, x, y] of window.__pin) S.setNpc(s, i, { gridX: x, gridY: y }); }, 40);\n  Gd.dropAt(s, hx, hy, { bread: 2, log: 1 }); ctx.needsResync = true; window.__aim = { hx, hy, a, b }; return window.__aim; })"
+ },
+ {
+  "wait": 6,
+  "zoom": -2
+ },
+ {
+  "eval": "import('./src/state.js').then((S) => { const A = window.__aim; S.setNpc(s, s.playerIdx, { gridX: A.hx, gridY: A.hy }); return 1; })"
+ },
+ {
+  "wait": 3,
+  "eval": "(window.__pin = [[window.__aim.a, window.__aim.hx + 1, window.__aim.hy], [window.__aim.b, window.__aim.hx - 1, window.__aim.hy]], 1)"
+ },
+ {
+  "wait": 4,
+  "eval": "import('./src/state.js').then((S) => { const n = S.getNpc(s, s.playerIdx, {}), m = ctx.entityMeshes.get(n.entityId); return [document.querySelector('.joy-act').textContent, app.joy.it && app.joy.it.idx, window.__aim.a, window.__aim.b, +m.userData.mv.yaw.toFixed(2)]; })"
+ },
+ {
+  "shot": "/mnt/project-files/rendu/ciblage_regard_droite.png"
+ },
+ {
+  "eval": "import('./src/state.js').then((S) => { const A = window.__aim; window.__pin = [[A.a, A.hx + 2, A.hy + 3], [A.b, A.hx - 2, A.hy + 3]]; S.setNpc(s, s.playerIdx, { gridX: A.hx + (1), gridY: A.hy }); return 1; })"
+ },
+ {
+  "wait": 4,
+  "eval": "import('./src/state.js').then((S) => { const A = window.__aim; S.setNpc(s, s.playerIdx, { gridX: A.hx, gridY: A.hy }); return -1; })"
+ },
+ {
+  "wait": 3,
+  "eval": "(window.__pin = [[window.__aim.a, window.__aim.hx + 1, window.__aim.hy], [window.__aim.b, window.__aim.hx - 1, window.__aim.hy]], 1)"
+ },
+ {
+  "wait": 4,
+  "eval": "import('./src/state.js').then((S) => { const n = S.getNpc(s, s.playerIdx, {}), m = ctx.entityMeshes.get(n.entityId); return [document.querySelector('.joy-act').textContent, app.joy.it && app.joy.it.idx, window.__aim.a, window.__aim.b, +m.userData.mv.yaw.toFixed(2)]; })"
+ },
+ {
+  "shot": "/mnt/project-files/rendu/ciblage_regard_gauche.png"
+ },
+ {
+  "eval": "(clearInterval(window.__pinT), 1)"
+ },
+ {
+  "at": [
+   -52,
+   14
+  ],
+  "hour": 12,
+  "wait": 20
+ },
+ {
+  "eval": "Promise.all([import('./src/state.js'), import('./src/data_world.js'), import('./src/movables.js')]).then(([S, D, Mv]) => { const FL = D.MATH_CAPS.FLAGS, P = S.getNpc(s, s.playerIdx, {}), free = (x, y) => !s.blocked(x, y, s.playerIdx) && !Mv.objAt(s, x, y);\n  let w = -1, wd = 1e9; for (let i = 0; i < s.npcCount; i++) { const n = S.getNpc(s, i, {}), e = s.ext[i] || {}; if (!(n.bitFlags & FL.BEAST) || !(n.bitFlags & FL.ALIVE) || n.bitFlags & FL.CARCASS || (n.beastVar & 3) > 2 || e.kind || e.tamed || (n.ageLife & 7) < 2) continue; const d = Math.hypot(n.gridX - P.gridX, n.gridY - P.gridY); if (d < wd) { wd = d; w = i; } }\n  const W = S.getNpc(s, w, {}); let hx = 0, hy = 0; for (let r = 2; r < 9 && !hx; r++) for (let dy = -r; dy <= r && !hx; dy++) for (let dx = -r; dx <= r && !hx; dx++) { const x = W.gridX + dx, y = W.gridY + dy; if (Math.max(Math.abs(dx), Math.abs(dy)) === 2 && free(x, y)) { hx = x; hy = y; } }\n  const wx = W.gridX, wy = W.gridY; S.setNpc(s, s.playerIdx, { gridX: hx, gridY: hy }); s.ext[s.playerIdx].inv.meat = 2; const e = s.ext[w] || (s.ext[w] = { perks: [], traits: [], inv: {}, gear: {}, spells: {}, points: 0 }); e.calm = s.tick + 99999;\n  clearInterval(window.__pinT); window.__pinT = setInterval(() => S.setNpc(s, w, { gridX: wx, gridY: wy }), 40); ctx.needsResync = true; window.__wolf = w; return { hx, hy, w, wd: +wd.toFixed(1), v: W.beastVar & 3 }; })"
+ },
+ {
+  "wait": 14,
+  "zoom": -1
+ },
+ {
+  "eval": "[document.querySelector('.joy-act').textContent, app.joy.it && app.joy.it.idx, window.__wolf, app.joy.it && app.joy.it.menu && app.joy.it.menu.map((m) => m.label)]"
+ },
+ {
+  "shot": "/mnt/project-files/rendu/ciblage_bete_bouton.png"
+ },
+ {
+  "eval": "(document.querySelector('.joy-act').click(), 1)"
+ },
+ {
+  "wait": 2,
+  "shot": "/mnt/project-files/rendu/ciblage_bete_attaquer_amadouer.png"
+ }
+]

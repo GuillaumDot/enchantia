@@ -10,6 +10,7 @@ import { litOf, ambient, moonName } from './light.js';
 import { placeName } from './repute.js';
 import { roomById } from './interiors.js';
 import { SETTLEMENTS } from './settlement.js';
+import { groundSmooth } from './loco.js'; // hauteur d'une case, exacte même hors de la fenêtre du relief
 
 const N = {}, CELL = 2, MAXL = 12;
 const SAY = { cry: ['Au voleur !', 'Au voleur ! À la garde !', 'Qui est là ?! Au voleur !', 'Ma maison ! Au voleur !'],
@@ -58,7 +59,7 @@ export function stepNightFx(app) {
   for (const l of L) {
     if (l[4] === s.playerIdx || l[2] === 5) continue; // le héros déjà fait ; les feux de camp ont leur modèle (render3d)
     if (l[4] >= 0) { if (!carry(l[4], litOf(s, l[4]) ? 1.55 : 1.05, -0.34, litOf(s, l[4]) ? 0.26 : 0.16)) continue; } // torche levée ou lanterne au poing
-    else put(l[0] * CELL, (ctx.hmap ? ctx.hmap[((l[1] & 63) << 6) | (l[0] & 63)] : 0.5) + 1.1, l[1] * CELL, 0.55); // brasero du poste
+    else put(l[0] * CELL, (ctx.hmap ? groundSmooth.cell(ctx.hmap, l[0], l[1]) : 0.5) + 1.1, l[1] * CELL, 0.55); // brasero du poste
   }
   ctx.lampCount = n;
   const dark = ambient(s) < 0.12, F = app.ntfx || (app.ntfx = { d: -1 }), nk = s.day - (s.minute < 720 ? 1 : 0); // conseil : une fois par nuit noire, torche au sac

@@ -1,7 +1,7 @@
 // www/src/loco.js — Locomotion visuelle : la position simulée (case de 2 m) est suivie à vitesse réelle, pas par lissage exponentiel.
 // Accélération / freinage (inertie), arrivée sans dépassement, rotation lissée, inclinaison en course et en virage,
 // pieds collés au sol (surface lissée du relief), cadence du cycle de marche synchronisée à la vitesse.
-import { cubic } from './relief.js';
+import { cubic, reliefCell } from './relief.js';
 import { GAIT0, turnRate, cornerK, leanStep } from './gait.js';
 import { BUMP, bumpTop, clearSpot, steerBy } from './bumps.js';
 
@@ -14,9 +14,18 @@ const row = (h, r, x, t) => cubic(h[r | ((x - 1) & 63)], h[r | (x & 63)], h[r | 
 // Hauteur du sol en un point monde (m) : surface lissée entre les centres de cases (fenêtre 64 x 64 repliée de render3d),
 // la même que le maillage du sol (gfx_terrain.js) : les pieds suivent la pente, jamais de marche.
 export function groundSmooth(h, wx, wz) {
-  const fx = wx / 2, fz = wz / 2, ix = Math.floor(fx), iz = Math.floor(fz), tx = fx - ix, tz = fz - iz;
+  const fx = wx / 2, fz = wz / 2, ix = Math.floor(fx), iz = Math.floor(fz), tx = fx - ix, tz = fz - iz, w = h.win;
+  if (w && h.grid && (ix - 1 < w[0] || ix + 2 > w[2] || iz - 1 < w[1] || iz + 2 > w[3])) return cubic(far(h, iz - 1, ix, tx), far(h, iz, ix, tx), far(h, iz + 1, ix, tx), far(h, iz + 2, ix, tx), tz); // hors de la fenêtre remplie : le relief lui-même
   return cubic(row(h, ((iz - 1) & 63) << 6, ix, tx), row(h, (iz & 63) << 6, ix, tx), row(h, ((iz + 1) & 63) << 6, ix, tx), row(h, ((iz + 2) & 63) << 6, ix, tx), tz);
 }
+// Hauteur d'une case (x, y entiers) dans une fenêtre du rendu (hmap marche, gmap sol nu, wmap eau) : la fenêtre repliée ne vaut que
+// pour les cases que gfx_terrain.fillRelief vient d'y écrire (h.win) ; au-delà (bornes et charrettes à 36 cases, ruines à 60, port,
+// image qui suit un saut avant syncChunks) l'indice replié tombe sur une autre case : on lit alors le relief (relief.js).
+const _R = {}, far = (h, y, x, t) => cubic(groundSmooth.cell(h, x - 1, y), groundSmooth.cell(h, x, y), groundSmooth.cell(h, x + 1, y), groundSmooth.cell(h, x + 2, y), t);
+groundSmooth.cell = (h, x, y) => {
+  const w = h.win; if (!w || !h.grid || (x >= w[0] && x <= w[2] && y >= w[1] && y <= w[3])) return h[((y & 63) << 6) | (x & 63)];
+  reliefCell(h.grid, x, y, _R); return _R[h.pick];
+};
 
 function wrap(a) { return Math.atan2(Math.sin(a), Math.cos(a)); }
 

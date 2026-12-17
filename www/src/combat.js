@@ -6,6 +6,7 @@ import { getCell, setCell } from './grid.js'; import { armOf, wound, fall, sever
 
 import { blowMods, afterBlow } from './combat_blow.js'; import { koSkip } from './afflict.js'; // genre du coup, poids, assommer, enduits
 import { withLimb, comboMods, comboAfter } from './combo.js'; // enchaînements ; pied, genou, coude, pommeau, bouclier
+import { faunaTraits } from './fauna.js'; // renard, lynx, chamois, goule : leur cuir et leur dépouille
 const C = MATH_CAPS, FL = C.FLAGS, A = {}, B = {};
 const clamp = (lo, hi, v) => (v < lo ? lo : v > hi ? hi : v);
 const ext = (s, i) => s.ext[i] || (s.ext[i] = { perks: [], traits: [], inv: {}, gear: { weapon: 'fists', armor: null }, spells: {}, points: 0 });
@@ -53,7 +54,7 @@ function preview0(s, actorIdx, act) {
   const why = reach(s, a, d, w); // corps à corps : cases voisines seulement ; tir : portée + ligne de vue
   if (why) { res.reason = why; return res; }
   const de = ext(s, t), ar = ARMOR_MATRIX[de.gear.armor] || { dt: 0, dr: 0 };
-  const beast = flags(s, t) & FL.BEAST ? Object.values(BEAST_TRAITS)[d.beastVar % 5] : null;
+  const beast = flags(s, t) & FL.BEAST ? faunaTraits(s.ext[t]) || Object.values(BEAST_TRAITS)[d.beastVar % 5] : null;
   const dt = ar.dt + (beast ? beast.dt[Math.min(2, d.stage)] : 0);
   const cls = CLASSES[a.primaryDisc % CLASSES.length];
   const cover = envMods(s, actorIdx, a, t, d, w, res); // couvert, arbres, nuit, garde, tireur gêné, flanc et dos, blessures, vent
@@ -133,7 +134,7 @@ export function applyTourniquet(s, actorIdx, targetIdx) {
 export function butcherCarcass(s, actorIdx, carcassIdx) {
   const f = flags(s, carcassIdx), d = getNpc(s, carcassIdx, B);
   if (!(f & FL.CARCASS)) return { ok: false, reason: 'not_carcass' };
-  const bt = Object.values(BEAST_TRAITS)[d.beastVar % 5], e = ext(s, actorIdx), bonus = e.perks.includes('butcher') ? 1.25 : 1;
+  const bt = faunaTraits(s.ext[carcassIdx]) || Object.values(BEAST_TRAITS)[d.beastVar % 5], e = ext(s, actorIdx), bonus = e.perks.includes('butcher') ? 1.25 : 1;
   const out = {}; for (const k of bt.loot) { const n = Math.max(1, Math.floor((1 + d.stage) * bonus)); out[k] = n; e.inv[k] = (e.inv[k] | 0) + n; }
   setNpc(s, carcassIdx, { bitFlags: f & ~FL.CARCASS });
   return { ok: true, loot: out };

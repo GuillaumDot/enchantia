@@ -25,11 +25,11 @@ export const PROFILE = Object.freeze({ hamlet: [1, 1, 0], village: [2, 2, 0], fo
 export const LEVEL_FR = Object.freeze(['aucun guet', 'un veilleur', 'un guet léger', 'un guet sérieux', 'un guet serré', 'un guet de place forte']);
 export const UPGRADE_FR = Object.freeze(['', 'des torches et des braseros', 'des chiens au guet', 'un cor d\'alarme et des arbalètes']); // vue la nuit ; plus personne ne pique du nez ; portée et justesse du tir
 // Emplois du temps du guet (heure de début, activité), lus par npc_routine : w0 première veille (20 h -> 1 h 30), w1 seconde veille
-// (0 h 30 -> 8 h), w2 garde de jour ; s0 / s1 sentinelles des brigands ; v veilleur du hameau (le reste du temps, sa vie de paysan).
+// (0 h 30 -> 8 h), w2 garde de jour ; s0 / s1 sentinelles des brigands ; v veilleur du hameau (le reste du temps, sa vie de paysan) ; 'drill' : exercice dans la cour (drill.js).
 export const WATCH_SCHED = Object.freeze({
-  w0: [[0, 'watch'], [1.5, 'sleep'], [9.5, 'wake'], [10, 'patrol'], [12.5, 'eat'], [13.5, 'patrol'], [18, 'social'], [20, 'watch']],
-  w1: [[0, 'sleep'], [0.5, 'watch'], [8, 'eat'], [9, 'sleep'], [16, 'wake'], [16.5, 'patrol'], [19.5, 'social'], [21, 'sleep']],
-  w2: [[0, 'sleep'], [6, 'wake'], [6.5, 'watch'], [12, 'eat'], [12.5, 'watch'], [20.5, 'social'], [22.5, 'sleep']],
+  w0: [[0, 'watch'], [1.5, 'sleep'], [9.5, 'wake'], [10, 'drill'], [11.5, 'patrol'], [12.5, 'eat'], [13.5, 'patrol'], [18, 'social'], [20, 'watch']],
+  w1: [[0, 'sleep'], [0.5, 'watch'], [8, 'eat'], [9, 'sleep'], [16, 'wake'], [16.5, 'drill'], [18, 'patrol'], [19.5, 'social'], [21, 'sleep']],
+  w2: [[0, 'sleep'], [5.5, 'wake'], [6, 'drill'], [7.5, 'watch'], [12, 'eat'], [12.5, 'watch'], [20.5, 'social'], [22.5, 'sleep']],
   s0: [[0, 'watch'], [2, 'sleep'], [10, 'wake'], [10.5, 'wander'], [12, 'social'], [14, 'patrol'], [19, 'social'], [21, 'watch']],
   s1: [[0, 'sleep'], [1.5, 'watch'], [8, 'social'], [9, 'sleep'], [15, 'wake'], [15.5, 'patrol'], [19, 'social'], [23, 'sleep']],
   v: [[0, 'watch'], [1.5, 'sleep'], [7, 'wake'], [8, 'work'], [12, 'eat'], [13.5, 'work'], [18.5, 'social'], [21, 'watch']]

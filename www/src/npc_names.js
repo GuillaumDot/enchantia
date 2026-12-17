@@ -30,7 +30,7 @@ const NICK = { bandit: [['le Borgne', 'la Borgne'], ['Trois-Doigts', 'Trois-Doig
   ['Mâchefer', 'Mâchefer'], ['Corbeau', 'la Corneille'], ['Tord-Cou', 'Tord-Cou'], ['le Balafré', 'la Balafrée'], ['Coupe-Bourse', 'Coupe-Bourse']],
   hunter: [['l\'Affût', 'l\'Affût'], ['Pied-de-Loup', 'Pied-de-Loup'], ['l\'Archer', 'l\'Archère'], ['Œil-de-Pie', 'Œil-de-Pie']],
   beggar: [['le Chétif', 'la Chétive'], ['Va-nu-pieds', 'Va-nu-pieds'], ['le Muet', 'la Muette']], scout: [['la Fouine', 'la Fouine'], ['Pas-de-Velours', 'Pas-de-Velours']] };
-const TITLE = { priest: ['Frère', 'Sœur'], scholar: ['Maître', 'Dame'] };
+const TITLE = { priest: ['Frère', 'Sœur'], scholar: ['Maître', 'Dame'], king: ['Roi', 'Reine'], consort: ['Prince', 'Reine'], prince: ['Prince', 'Princesse'], dowager: ['Prince', 'Reine mère'], mayor: ['Messire', 'Dame'] }; // rang de la cour (royals.js), maire (mayor.js)
 const OUT = new Set(['bandit', 'raider_bow', 'cultist', 'warlord']);
 
 const REG = { cnt: -1, seed: 0, day: 0, s: null, by: new Map() };

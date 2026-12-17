@@ -48,15 +48,17 @@ export function learn(s, i, lv = KNOW.name) {
 export function meet(s, i) {
   if (i < 0 || i === s.playerIdx) return '';
   const e = ext(s, i), before = knowOf(s, i);
-  if (e.kt !== s.day) { e.kt = s.day; if (stored(e)) e.kw = ((Math.min(15, talks(e) + 1)) << 2) | stored(e); }
+  if (e.kt !== s.day) { e.kt = s.day; e.kw = ((Math.min(15, talks(e) + 1)) << 2) | stored(e); } // les jours de causerie comptent même sans le nom : la confiance vient avec (reserve.js)
   const op = opinionOf(s, i), chatty = CHATTY.has(traitsOf(s, i).temper.k);
-  if (!stored(e) && (op >= KNOW.intro || (chatty && op >= 0))) { e.kw = (1 << 2) | KNOW.name; return 'intro'; }
+  if (!stored(e) && (op >= KNOW.intro || (chatty && op >= 0)) && !(noteTalk.keep && noteTalk.keep(s, i))) { e.kw = (Math.max(1, talks(e)) << 2) | KNOW.name; return 'intro'; } // qui cache son nom ne se présente pas (reserve_talk.js)
   return knowOf(s, i) > before ? 'more' : '';
 }
 
-// Ce qu'une réplique du dialogue apprend : « Qui es-tu ? » donne le nom (et compte comme une causerie).
+// Ce qu'une réplique du dialogue apprend : « Qui es-tu ? » donne le nom (et compte comme une causerie), sauf à qui le tait ou ment
+// (noteTalk.keep) ; un nom lâché après coup (insistance, pièce, menace : noteTalk.told) le donne aussi. Crochets : reserve_talk.js.
 export function noteTalk(s, i, k) {
-  if (k === 'who') { const e = ext(s, i), had = stored(e); if (!had) e.kw = (1 << 2) | KNOW.name; return !had; }
+  const told = k === 'who' ? !(noteTalk.keep && noteTalk.keep(s, i)) : !!(noteTalk.told && noteTalk.told(s, i, k));
+  if (told) { const e = ext(s, i), had = stored(e); if (!had) e.kw = (Math.max(1, talks(e)) << 2) | KNOW.name; return !had; }
   return false;
 }
 

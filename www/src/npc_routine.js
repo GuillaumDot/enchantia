@@ -7,7 +7,8 @@ import { npcRole } from './npc_look.js';
 import { stepPath, occupied } from './npc_path.js';
 import { reactOf } from './npc_react.js';
 import { haulOf } from './haul.js';
-import { roomAt, roomSpots, roomNook } from './interiors.js';
+import { roomAt } from './interiors.js';
+import { roomEnter, roomStay, roomLeave, roomWalkUse, pickSpot } from './room_walk.js';
 import { WATCH_SCHED, wardKind, isGuardKind, isSentryKind, dozing } from './ward.js';
 import { postOf } from './ward_posts.js';
 import { goUp } from './ward_wall.js';
@@ -19,7 +20,7 @@ const BUSY = FL.PLAYER | FL.COMBAT | FL.PRISON | FL.FLEE | FL.DEAD | FL.CARCASS 
 // Emplois du temps : [heure de début, activité] (le décalage par PNJ évite les départs synchronisés).
 const SCHED = {
   civil: [[0, 'sleep'], [6, 'wake'], [7, 'work'], [12, 'eat'], [13.5, 'work'], [18.5, 'social'], [22, 'sleep']],
-  guard: [[0, 'watch'], [2, 'sleep'], [8, 'wake'], [8.5, 'patrol'], [12, 'eat'], [13, 'patrol'], [19, 'social'], [21, 'watch']],
+  guard: [[0, 'watch'], [2, 'sleep'], [8, 'wake'], [8.5, 'drill'], [10, 'patrol'], [12, 'eat'], [13, 'patrol'], [19, 'social'], [21, 'watch']], // drill : l'exercice dans la cour (drill.js)
   roamer: [[0, 'sleep'], [6, 'wake'], [6.5, 'wander'], [12, 'eat'], [13, 'wander'], [19, 'social'], [22.5, 'sleep']],
   hostile: [[0, 'sleep'], [7, 'wake'], [7.5, 'wander'], [12, 'social'], [14, 'patrol'], [19, 'social'], [23, 'sleep']],
   child: [[0, 'sleep'], [7, 'wake'], [7.5, 'play'], [12, 'eat'], [13, 'play'], [19, 'social'], [21, 'sleep']],
@@ -97,6 +98,7 @@ function plan(s, i, n, r, act) { // cible (tx, ty) + point regardé (fx, fy) sel
     if (r.role === 'merchant' || r.role === 'beggar' || r.role === 'priest') { plan(s, i, n, r, 'social'); return; } // la place du hameau
     r.tx = r.hx + (slot % 7) - 3; r.ty = r.hy + ((slot >> 3) % 7) - 3; r.fx = r.tx + ((slot >> 6) & 1 ? 1 : -1); r.fy = r.ty; r.face = 1; return;
   }
+  if (act === 'drill') { const d = stepNpcRoutines.drill && stepNpcRoutines.drill(s, i, n, r); r.drl = d ? d.role : 0; if (d) { r.tx = d.x; r.ty = d.y; r.fx = d.fx; r.fy = d.fy; r.face = 1; return; } act = 'patrol'; } // l'exercice dans la cour de la caserne (drill.js) ; sans cour, la ronde
   if (act === 'rally') { const o = s.wd && s.wd.rally[i]; if (o) { r.tx = o.x; r.ty = o.y; return; } }
   if (act === 'patrol') { // ronde : garde entre sa porte et la place, brigand entre le camp et son guet sur la route ; demi-tour toutes les 40 min
     const far = Math.floor(s.minute / 40) & 1, w = e.work, c = e.hearth;
@@ -113,15 +115,15 @@ function plan(s, i, n, r, act) { // cible (tx, ty) + point regardé (fx, fy) sel
   r.tx = c[0] + (w % (2 * R + 1)) - R; r.ty = c[1] + ((w >> 8) % (2 * R + 1)) - R;
 }
 
-function goInside(s, i, n, r, e, inside) { // entrer chez soi (invisible, hors des rues) / ressortir sur le seuil
-  if (inside) { // chez soi : un lit pour dormir, un siège sinon ; au-delà des places, près de l'âtre (masqué, case jamais praticable)
-    const rm = roomAt(e.house[0], e.house[1]); let c = e.house;
+function goInside(s, i, n, r, e, inside) { // entrer chez soi par la porte, marcher jusqu'au lit ou au siège (room_walk.js) / revenir à la porte, ressortir sur le seuil
+  if (inside) {
+    const rm = roomAt(e.house[0], e.house[1]);
     if (stepNpcRoutines.door && rm && !stepNpcRoutines.door(s, i, rm)) return; // sans clé ni personne pour ouvrir : il attend sur le seuil (keys.mayGoIn)
-    if (rm && rm.in) { c = roomNook(rm); for (const q of roomSpots(rm, r.act === 'sleep' ? 'bed' : 'seat')) if (!occupied(s, q[0], q[1], i)) { c = q; break; } }
-    setNpc(s, i, { gridX: c[0], gridY: c[1] }); r.in = 1; r.sa = r.act; return;
+    if (rm && rm.in) { roomEnter(s, i, n, r, rm, r.act, stepNpcRoutines.knock && stepNpcRoutines.knock(s, i, rm)); return; } // sans clé : il toque (knock.js)
+    setNpc(s, i, { gridX: e.house[0], gridY: e.house[1] }); r.in = 1; r.sa = r.act; return;
   }
   if (occupied(s, r.hx, r.hy, i) || (s.wt && s.wt.cartAt && s.wt.cartAt.get(r.hx * 4096 + r.hy))) return; // le seuil est pris (quelqu'un, une charrette garée) : on attend
-  setNpc(s, i, { gridX: r.hx, gridY: r.hy }); r.in = 0;
+  if (roomLeave(s, i, n, r, r.hx, r.hy) === null) { setNpc(s, i, { gridX: r.hx, gridY: r.hy }); r.in = 0; }
 }
 
 // À appeler à chaque pas de simulation (100 ms ; 1 minute de jeu = 10 pas). Retourne le nombre de PNJ qui ont marché.
@@ -138,7 +140,7 @@ export function stepNpcRoutines(s) {
     if (e && (e.follow || e.tamed || e.cart !== undefined || e.go)) continue; // compagnon : interact_beast.stepCompanions ; cheval attelé : caravan.js ; éclaireur en route : explorers.js
     if (Math.abs(n.gridX - p.gridX) > NEAR || Math.abs(n.gridY - p.gridY) > NEAR) continue;
     const ov = reactOf(s, i) || haulOf(s, i); // réaction en cours (npc_react.js) : à l'abri / veillée remplacent l'emploi du temps, le combat le suspend
-    if (ov && ov.act === 'engage') { if (s.rt && s.rt[i]) s.rt[i].act = 'busy'; continue; }
+    if (ov && (ov.act === 'engage' || ov.act === 'hail')) { if (s.rt && s.rt[i]) s.rt[i].act = 'busy'; continue; } // hélé par un brigand, ou qui hèle : on reste sur place (hail_npc.js)
     const r = rtOf(s, i, n); r.kind = wardKind(s, i, n, r.base); // quart du guet, sentinelle, veilleur de la nuit (ward.js)
     const ral = s.wd && s.wd.rally[i] && s.wd.rally[i].t > s.tick, a0 = ov ? ov.act : ral ? 'rally' : scheduleAct(r.kind, s.minute, i, s.seed | 0, s.weather | 0);
     const a1 = !ov && s.minute >= 1020 && (a0 === 'social' || a0 === 'play' || a0 === 'work') && (r.kind === 'civil' || r.kind === 'child') && stepNpcRoutines.dread && e && stepNpcRoutines.dread(s, e.town) ? 'shelter' : a0; // une bête a tué l'un des leurs : on rentre dès 17 h (news.dreadOf)
@@ -156,9 +158,10 @@ export function stepNpcRoutines(s) {
     const home = near1(n, r.hx, r.hy) || (r.in && e && e.house), indoor = (INDOOR.test(act) || (act === 'social' && r.soc === 2)) && e && e.house;
     if (indoor && home && (!r.in || r.sa !== act)) goInside(s, i, n, r, e, true);
     else if (r.in && !indoor) goInside(s, i, n, r, e, false);
-    const sleep = (act === 'sleep' && !(r.wk > s.tick) && (r.in || (n.gridX === r.hx && n.gridY === r.hy) || (n.bitFlags & FL.BEAST && home))) || dozing(s, i); // ASLEEP une fois rentré (la garde de nuit reste éveillée, sauf s'il pique du nez)
+    const sleep = (act === 'sleep' && !(r.wk > s.tick) && ((r.in && !roomWalkUse.moving(r)) || (n.gridX === r.hx && n.gridY === r.hy) || (n.bitFlags & FL.BEAST && home))) || dozing(s, i); // ASLEEP une fois rentré (la garde de nuit reste éveillée, sauf s'il pique du nez)
     const f = getNpc(s, i, N).bitFlags;
     if (!!(f & FL.ASLEEP) !== sleep) setNpc(s, i, { bitFlags: sleep ? f | FL.ASLEEP : f & ~FL.ASLEEP });
+    if (r.in === 1 && indoor && !sleep) roomStay(s, i, getNpc(s, i, N), r, act); // dans la pièce : il marche, se sert des meubles (room_walk.js)
     if (r.in) continue;
     const talking = n.bitFlags & FL.CIVIL && Math.max(Math.abs(n.gridX - p.gridX), Math.abs(n.gridY - p.gridY)) <= 1 && act !== 'sleep' && act !== 'haul';
     if (talking) continue; // le joueur est à côté : on s'arrête pour lui parler (Gothic)
@@ -175,10 +178,13 @@ export function npcActivity(s, idx) {
   const r = s.rt && s.rt[idx];
   if (!r) return null;
   const n = getNpc(s, idx, N), home = n.gridX === r.tx && n.gridY === r.ty;
-  return { act: r.act, role: r.role, kind: r.kind, arrived: home || !!r.in, inside: !!r.in, fx: r.face ? r.fx : null, fy: r.face ? r.fy : null };
+  const u = r.in ? roomWalkUse(s, idx) : null; // le meuble dont il se sert (room_walk.js) : geste et regard
+  return { act: r.act, role: r.role, kind: r.kind, arrived: home || (!!r.in && !roomWalkUse.moving(r)), inside: !!r.in, use: u ? u.use : '', fx: u ? u.x : r.face ? r.fx : null, fy: u ? u.y : r.face ? r.fy : null, dr: r.act === 'drill' ? r.drl | 0 : 0 }; // dr : rôle à l'exercice (drill.js)
 }
 
 // Le PNJ i dort-il à cette heure ? (stepAmbientLife : hors de la bulle, mêmes horaires que la routine, loups nocturnes compris)
+pickSpot.own = (s, i, rm) => (stepNpcRoutines.bed ? stepNpcRoutines.bed(s, i, rm) : null); // son lit au dortoir (barracks.bunkFor, posé par kingdom.js)
+
 stepNpcRoutines.sleeps = (s, i, n) => {
   const e = s.ext && s.ext[i]; if (e && (e.follow || e.tamed || e.go)) return false; // éclaireur en route, compagnon : il vit au rythme du héros, pas à celui de son espèce
   if (e && e.cart > 0 && stepNpcRoutines.cart) { const z = stepNpcRoutines.cart(s, i, n); if (z !== undefined) return z; } // roulier au bivouac (cart_camp.cartSleeps, posé par sim_core)

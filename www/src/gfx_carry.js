@@ -7,7 +7,7 @@
 // Dégainer : le geste du fil Gestes selon l'emplacement (draw_back, draw_belt, draw_bow, sinon draw), et la lame passe du fourreau
 // à la main à l'instant où la main l'atteint. Armes en main : modèle du fil Variété (gfx_arms.armMesh, LINK), sinon .glb, sinon volumes.
 import { carryOf, carrySig } from './carry.js';
-import { stepGrip } from './gfx_grip.js'; import { drawOf } from './clips_draw.js'; import { drawHold } from './gfx_grip_heft.js';
+import { stepGrip } from './gfx_grip.js'; import { slotOf } from './gfx_reach.js'; import { drawOf } from './clips_draw.js'; import { drawHold } from './gfx_grip_heft.js';
 import { wieldOf, wieldWhy } from './wield.js';
 import { ask } from './carry_links.js';
 import { WEAPON_MATRIX, ARMOR_MATRIX } from './data_gear.js';
@@ -46,7 +46,9 @@ export function carryLook(u) {
 
 // Ce qu'on porte se pose sur l'habit, pas dans l'habit : profondeur du dos (m derrière l'axe du corps, mesurée sur les pièces) et
 // tour de hanches en plus selon la tenue ; sac, bouclier, arc et espadon passent par-dessus la cape (qui ne balance plus : capeHold).
-const BACK = { robe: 0.17, tunic: 0.14, vest: 0.16, tabard: 0.2, rags: 0.17, apron: 0.145 }, BACKA = [0, 0.14, 0.135, 0.17], HIP = { robe: 0.08, vest: 0.03, rags: 0.01 }, HIPA = [0, 0.05, 0, 0.02];
+// L'épée pend au ceinturon (gfx_reach.beltSlot) : sur une jupe évasée (robe, tunique, gambison), elle s'écarte de h et le bas du
+// fourreau sort de l'étoffe ; le bras qui pend s'en écarte (arm_clear.js).
+const BACK = { robe: 0.17, tunic: 0.14, vest: 0.16, tabard: 0.2, rags: 0.17, apron: 0.145 }, BACKA = [0, 0.14, 0.135, 0.17], HIP = { robe: 0.08, tunic: 0.07, vest: 0.03, rags: 0.01 }, HIPA = [0, 0.07, 0, 0.02];
 function carryPad(L) { // look -> { b: recul du dos, h: écart aux hanches, k: clé } (cm entiers : peu de géométries cuites)
   if (!L) return PAD0;
   const fat = Math.max(0, Math.min(1, ((L.fat ?? 100) - 110) / 120)), a = Math.min(3, L.armor | 0), wide = L.over === 'tabard' || L.over === 'vest' ? 0.02 : 0;
@@ -68,7 +70,7 @@ function layout(c, drawn, toolHand, pad = PAD0) {
   if (c.bag === 1) P(hips, gearParts('satchel'), -0.2, -0.04, -0.13, 0, 1, 0);
   else if (c.bag) P(chest, gearParts(BAGK[c.bag]), 0, BAGY[c.bag], zf - D / 2);
   let top = c.bag >= 2 ? BAGY[c.bag] + (c.bag === 3 ? 0.46 : c.bag === 4 ? 0.2 : 0.26) : 0;
-  if (c.roll && c.bag !== 3) { if (c.bag >= 2) { P(chest, gearParts('roll'), 0, top, zf - D / 2); top += 0.16; } else P(chest, gearParts('roll', { long: 1 }), 0, 0.02, zf - 0.05, 0, 0, 0.85); }
+  if (c.roll && c.bag !== 3) { if (c.bag >= 2) { P(chest, gearParts('roll'), 0, top, zf - D / 2); top += 0.16; } else { P(chest, gearParts('roll', { long: 1 }), 0, 0.02, zf - 0.07, 0, 0, 0.85); zb = zf - 0.14; } } // sans sac, la couverture roulée touche le dos : bouclier, espadon, arc passent derrière elle
   if (c.top) P(chest, gearParts(c.top), 0, top, zf - D / 2);
   c.long.forEach((k, j) => { const sd = j ? -1 : 1; if (c.bag >= 2) P(chest, gearParts(k), sd * (BAGW[c.bag] + 0.03), BAGY[c.bag] + 0.1, zf - D / 2, 0, 0, -sd * 0.1); else P(chest, gearParts(k), 0, -0.05, zb - 0.03 - j * 0.03, 0, 0, sd * 0.55); });
   if (c.quiv) P(chest, armParts('quiver', { bolt: c.quiv === 2 }), -0.13, -0.16, zb - 0.02, 0, 0, 0.35);
@@ -79,7 +81,7 @@ function layout(c, drawn, toolHand, pad = PAD0) {
   if (c.wk) {
     const m = metOf(c.wk), w = c.w, at = c.at, o = { ...m, sh: c.sheath };
     if (drawn) { if (w === 'bow') O.L = { w: c.wk }; else O.R = { w: c.wk }; }
-    if (at === 'hip') P(hips, armParts(armParts.has(w) ? w : 'sword', drawn ? { ...o, empty: 1 } : o), 0.19, 0.13, 0.13, pad.h >= 0.07 ? -3.28 : -2.64, 0, -0.12); // sur une robe : fourreau droit, pointe devant la jupe
+    if (at === 'hip') { const s = slotOf.hip(pad.h, []); hips.push([armParts(armParts.has(w) ? w : 'sword', drawn ? { ...o, empty: 1 } : o), s[0], s[1], s[2], s[3], s[4], s[5], 1]); } // pendue au ceinturon, couchée vers l'arrière (gfx_reach.beltSlot)
     else if (at === 'small' && (!drawn || c.sheath)) P(hips, armParts(armParts.has(w) ? w : 'dagger', drawn ? { ...o, empty: 1 } : o), -0.1, 0.12, 0.15, -2.89, 0, 0);
     else if (!drawn && at === 'belt') P(hips, armParts(armParts.has(w) ? w : 'mace', o), -0.21, -0.5, 0.03, 0.1, 0, 0.08);
     else if (!drawn && at === 'shoulder') P(chest, armParts(armParts.has(w) ? w : 'spear', o), -0.1, -0.55, zb - 0.02, 0, 0, -0.18);
@@ -173,3 +175,11 @@ export function stepCarryGfx(ctx, s, p, dt) {
 }
 // Planches et tests (tools/pw/grip.mjs) : monte ce que décrit c (forme de carry.carryOf) sur un humain riggé, arme en main si drawn.
 stepCarryGfx.show = (mesh, c, drawn) => loadArms().then(() => { const u = mesh.userData, S = u.carryS || (u.carryS = { objs: [], next: 0, want: drawn, shown: drawn, t: 0, sig: '', lod: -1 }); u.carryOn = 1; S.c = c; S.shown = drawn; mount(mesh, S, c, drawn); return S; });
+// Outils (tools/pw/clip.mjs --game) : un corps monté par show dégaine ou rengaine par son geste (swap), puis chaque image (tick) l'objet
+// change de main à l'événement du clip et se remonte au changement de LOD, comme dans stepCarryGfx.
+stepCarryGfx.swap = (mesh, on) => { const S = mesh.userData.carryS; if (!S || S.want === on) return 0; S.want = on; S.hold = 0; return (S.t = gesture(mesh, S.c, on) ? S.hold || SWAP[on ? 0 : 1] : 0.05); };
+stepCarryGfx.tick = (mesh, dt) => {
+  const u = mesh.userData, S = u.carryS; if (!S) return 0; if (S.t > 0 && (S.t -= dt) <= 0) S.shown = S.want;
+  u.armed = S.shown && S.c.w && S.c.w !== 'bow' && S.c.w !== 'crossbow' ? ARMED[0] : 0;
+  if (carrySig(S.c, S.shown) + '|' + carryPad(u.look).k === S.sig && S.lod === u.rig.cur) return 0; mount(mesh, S, S.c, S.shown); return 1;
+};

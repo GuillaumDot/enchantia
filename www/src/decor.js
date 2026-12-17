@@ -103,6 +103,9 @@ const FLOOR = [[-1.2, -1.2], [1.2, -1.2], [-1.25, 1.2], [1.25, 1.2], [-1.25, -0.
 const SIDE = [[-1.3, -0.25, 1, 0], [1.3, -0.25, -1, 0], [-1.3, 0.55, 1, 0], [1.3, 0.55, -1, 0]];
 const TALL = /bookshelf|cupboard|hearth|candelabra|shrine|forge|mill|haystack|portcullis|well/;
 const d2 = (a, b) => Math.hypot(a.x - b.x, a.y - b.y);
+// Places des listes ci-dessus (pièce de 3x3) rendues dans une pièce de r.w x r.dp (room_fit.js) : ce qui touche un mur suit le mur repoussé, le reste s'étire.
+const span = (v, n) => (Math.abs(v) >= 1.25 ? v + Math.sign(v) * n : v * (1 + n / 1.5));
+const loc = (r, lx, lz, nx, nz) => { const hw = ((r.w || 3) - 1) >> 1, dz = (r.dp || 3) - 3; return roomSpots.local(r, span(lx, hw - 1), lz >= 1.25 ? lz : lz <= -1.25 ? lz - dz : lz - (dz * (1.25 - lz)) / 2.5, nx, nz); };
 const HOMES = /^(house|cottage|manor|farm|cabin|shack|smithy|mill|herbalist)$/; // on décore chez soi, pas la geôle, le temple ni la caserne
 
 // Le décor de la pièce r, choisi par son foyer (vide pour une pièce sans habitant ni maître : bâtiment public, maison abandonnée).
@@ -113,12 +116,12 @@ export function decorOf(s, r) {
   for (const w of W) w[4] = w[1] + ((hash2D(r.id, w[0].length * 31 + w[0].charCodeAt(4), seed) >>> 0) % 5) * 0.3; // goût de chacun : à envie égale, pas le même choix
   W.sort((a, b) => b[4] - a[4]);
   const cap = P.poor ? 3 : P.rich ? DECOR.maxRich : DECOR.max, rot0 = (hash2D(r.id, 3, seed) >>> 0) % 4;
-  const inside = (p) => Math.abs((p.x - r.x) * r.d[0] + (p.y - r.y) * r.d[1]) <= 1.35 && Math.abs((p.x - r.x) * r.d[1] - (p.y - r.y) * r.d[0]) <= 1.35;
+  const hw = ((r.w || 3) - 1) >> 1, z0 = 2 - (r.dp || 3), inside = (p) => { const lz = (p.x - r.x) * r.d[0] + (p.y - r.y) * r.d[1]; return lz <= 1.35 && lz >= z0 - 1.35 && Math.abs((p.x - r.x) * r.d[1] - (p.y - r.y) * r.d[0]) <= hw + 0.35; };
   const free = (p, rad, tall) => inside(p) && d2(p, door) > (tall ? 1.1 : 0.85) && !used.some((q) => !q.wall && !q.top && d2(q, p) < rad) && !r.items.some((it) => it.k !== 'int_rug' && d2(it, p) < (TALL.test(it.k) || tall ? 0.8 : 0.65));
   const wallFree = (p) => d2(p, door) > 0.8 && !used.some((q) => q.wall && d2(q, p) < 0.5) && !r.items.some((it) => TALL.test(it.k) && d2(it, p) < 0.7);
   const table = r.items.find((it) => it.k === 'int_table_wood' && (it.use === 'seat' || it.use === 'bar')), tops = table ? [[0, 0], [0.22, 0.12], [-0.22, -0.1]] : [];
   const hearth = r.items.find((it) => it.use === 'hearth');
-  const seen = (L, k0) => L.map(([lx, lz, nx, nz], j) => ({ ...roomSpots.local(r, lx, lz, nx, nz), j: (j + L.length - k0 % L.length) % L.length })).sort((a, b) => (Math.sin(b.rot) + Math.cos(b.rot) > 0) - (Math.sin(a.rot) + Math.cos(a.rot) > 0) || a.j - b.j);
+  const seen = (L, k0) => L.map(([lx, lz, nx, nz], j) => ({ ...loc(r, lx, lz, nx, nz), j: (j + L.length - k0 % L.length) % L.length })).sort((a, b) => (Math.sin(b.rot) + Math.cos(b.rot) > 0) - (Math.sin(a.rot) + Math.cos(a.rot) > 0) || a.j - b.j);
   const walls = seen(WALLS, rot0), sides = seen(SIDE, 0); // d'abord les murs qu'on voit en entrant (la vue regarde le nord-ouest), puis les autres
   for (const [k, , why, tint] of W) {
     if (out.length >= cap || out.some((d) => d.k === k)) continue;
@@ -128,8 +131,8 @@ export function decorOf(s, r) {
     else if (where === 'table') { const t = tops[out.filter((d) => d.top).length]; if (t && table) at = { x: table.x + t[0], y: table.y + t[1], rot: table.rot, top: (table.sc || 1) * 0.95 }; }
     else if (where === 'hearth') { if (hearth) for (const sd of [0.95, -0.95]) { const p = { x: hearth.x + Math.cos(hearth.rot) * sd, y: hearth.y - Math.sin(hearth.rot) * sd, rot: hearth.rot }; if (!at && free(p, 0.6, false)) at = p; } }
     else if (where === 'door') { for (const sd of [1, -1]) { const p = { x: r.in[0] + r.d[1] * sd * 0.8 - r.d[0] * 0.35, y: r.in[1] - r.d[0] * sd * 0.8 - r.d[1] * 0.35, rot: Math.atan2(r.d[0], r.d[1]) }; if (!at && inside(p) && !used.some((q) => !q.wall && d2(q, p) < 0.5) && !r.items.some((it) => it.k !== 'int_rug' && d2(it, p) < 0.6)) at = p; } }
-    else if (where === 'rug') at = { ...roomSpots.local(r, 0, 0.1), rot: roomSpots.local(r, 0, 0).rot + (P.rich ? 0 : 1.5708) };
-    else for (let j = 0; j < FLOOR.length && !at; j++) { const [lx, lz] = FLOOR[(j + rot0) % FLOOR.length], p = roomSpots.local(r, lx, lz, -lx, -lz); if (free(p, 0.7, TALL.test(k) || k === 'banner_z5' || k === 'throne_z5')) at = p; }
+    else if (where === 'rug') at = { ...loc(r, 0, 0.1), rot: loc(r, 0, 0).rot + (P.rich ? 0 : 1.5708) };
+    else for (let j = 0; j < FLOOR.length && !at; j++) { const [lx, lz] = FLOOR[(j + rot0) % FLOOR.length], p = loc(r, lx, lz, -lx, -lz); if (free(p, 0.7, TALL.test(k) || k === 'banner_z5' || k === 'throne_z5')) at = p; }
     if (!at) continue;
     const d = { k, x: at.x, y: at.y, h: (at.top || 0) + h, rot: at.rot, sc, tilt: wall ? tilt : where === 'floor' && k === 'hm_tool_hoe' ? tilt : 0, tint: tint ?? null, why };
     if (at.top) d.top = 1; if (wall) d.wall = 1;

@@ -1,0 +1,41 @@
+[
+ {
+  "at": [
+   40,
+   52
+  ],
+  "wait": 14
+ },
+ {
+  "eval": "Promise.all([import('./src/state.js'), import('./src/causes.js')]).then(([S, Z]) => { const R = s.w.cz.g, id = Object.keys(R).find((k) => R[k].k === 'fox'), p = R[id].p; S.setNpc(s, s.playerIdx, { gridX: p[0] + 2, gridY: p[1] + 7 }); app.ctx.needsResync = true; s.minute = 9 * 60 + 30; app.hint = ''; return [id, p]; })"
+ },
+ {
+  "wait": 16
+ },
+ {
+  "eval": "import('./src/state.js').then((S) => { const P = S.getNpc(s, s.playerIdx, {}), got = {}, cam = ctx.camera, d = { x: -Math.sin(cam.rotation.y), z: -Math.cos(cam.rotation.y) }, fwd = new cam.position.constructor(); cam.getWorldDirection(fwd); const L = Math.hypot(fwd.x, fwd.z) || 1, fx = fwd.x / L, fz = fwd.z / L, rx = -fz, rz = fx, order = ['fox', 'lynx', 'chamois', 'ghoul']; for (let i = 0; i < s.npcCount; i++) { const e = s.ext[i], n = S.getNpc(s, i, {}), j = order.indexOf(e && e.kind); if (j < 0 || got[e.kind] !== undefined || !(n.bitFlags & 1) || e.cub != null) continue; got[e.kind] = i; const wx = fx * 3 + rx * (j - 1.5) * 3.2, wz = fz * 3 + rz * (j - 1.5) * 3.2; S.setNpc(s, i, { gridX: Math.round(P.gridX + wx / 2), gridY: Math.round(P.gridY + wz / 2), bitFlags: n.bitFlags & ~2048 }); e.tamed = 1; } app.ctx.needsResync = true; window.__fauna = got; return got; })",
+  "zoom": -1
+ },
+ {
+  "wait": 3,
+  "shot": "/mnt/project-files/rendu/faune_planche.png"
+ },
+ {
+  "eval": "import('./src/state.js').then((S) => { const out = {}; for (const k in window.__fauna) { const i = window.__fauna[k], m = app.ctx.entityMeshes && app.ctx.entityMeshes.get(i + 1); out[k] = m ? [m.userData.kind, !!m.getObjectByName('GlbBeast'), m.visible] : 'pas de mesh'; } return out; })"
+ },
+ {
+  "eval": "Promise.all([import('./src/state.js')]).then(([S]) => { const R = s.w.cz.g, id = Object.keys(R).find((k) => R[k].k === 'ghoul'), p = R[id].p; S.setNpc(s, s.playerIdx, { gridX: p[0] + 3, gridY: p[1] + 6 }); for (const k in window.__fauna) s.ext[window.__fauna[k]].tamed = undefined; app.ctx.needsResync = true; s.minute = 23 * 60; return [id, p]; })"
+ },
+ {
+  "wait": 18,
+  "shot": "/mnt/project-files/rendu/faune_goules_yeux_nuit.png"
+ },
+ {
+  "eval": "import('./src/state.js').then((S) => { const P = S.getNpc(s, s.playerIdx, {}), cam = ctx.camera, fwd = new cam.position.constructor(); cam.getWorldDirection(fwd); const L = Math.hypot(fwd.x, fwd.z) || 1, fx = fwd.x / L, fz = fwd.z / L, rx = -fz, rz = fx, ids = []; for (let i = 0; i < s.npcCount && ids.length < 3; i++) { const e = s.ext[i], n = S.getNpc(s, i, {}); if (!e || e.kind !== 'ghoul' || !(n.bitFlags & 1)) continue; const j = ids.length, wx = fx * (3 + j) + rx * (j - 1) * 3, wz = fz * (3 + j) + rz * (j - 1) * 3; S.setNpc(s, i, { gridX: Math.round(P.gridX + wx / 2), gridY: Math.round(P.gridY + wz / 2), bitFlags: n.bitFlags & ~2048 }); e.tamed = 1; ids.push(i); } s.minute = 20 * 60 + 50; app.ctx.needsResync = true; return ids; })",
+  "zoom": -1
+ },
+ {
+  "wait": 3,
+  "shot": "/mnt/project-files/rendu/faune_goules_crepuscule.png"
+ }
+]

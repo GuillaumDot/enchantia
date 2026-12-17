@@ -9,6 +9,7 @@ import { knowOf } from './kin_know.js';
 import { recOf, sideOfRec } from './nemesis.js';
 import { titleOf } from './nemesis_lines.js';
 import { fameAt } from './renown.js';
+import { heardAlias } from './reserve_say.js';
 
 const FL = MATH_CAPS.FLAGS, N = {}, P = {};
 
@@ -18,7 +19,8 @@ export function plateOf(s, i) {
   const n = getNpc(s, i, N); if (n.bitFlags & (FL.BEAST | 32768)) return null;
   const e = s.ext[i], lv = knowOf(s, i), r = recOf(s, i), side = sideOfRec(r), fem = deriveNpcLook.sexOf(n, e) === 1;
   const me = s.playerIdx >= 0 ? getNpc(s, s.playerIdx, P) : null, fame = lv && me && s.w && s.w.rn ? fameAt(s, i, me.gridX, me.gridY) : null; // un surnom connu là où se tient le héros (renown.js)
-  return { known: lv > 0, lv, name: lv ? nameOf(n, e) : '', side, title: r && r[2] ? titleOf(r[2], fem) : fame ? fame.ep : '', fem };
+  const al = lv ? '' : heardAlias(s, i); // le nom d'emprunt qu'il t'a donné, tant que tu ne sais pas le vrai (reserve_say.js)
+  return { known: lv > 0 || !!al, lv, name: lv ? nameOf(n, e) : al, side, title: r && r[2] ? titleOf(r[2], fem) : fame ? fame.ep : '', fem };
 }
 
 export const sideClass = (side) => (side < 0 ? 'foe' : side > 0 ? 'ally' : '');

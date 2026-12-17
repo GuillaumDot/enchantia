@@ -14,6 +14,7 @@ import { fenceAt } from './fence_line.js';
 import { SITES } from './settle_sites.js';
 import { townSolid } from './town_solid.js';
 import { roomAt } from './interiors.js';
+import { lotCells } from './room_fit.js';
 
 const FL = MATH_CAPS.FLAGS, N = {}, B = {};
 export const CLIMB = Object.freeze({
@@ -38,7 +39,7 @@ export const cellKey = (x, y) => (((x & 0xffff) << 16) | (y & 0xffff)) >>> 0;
 const K = cellKey;
 const hc = (x, y, k) => { let h = (x * 374761393 + y * 668265263 + k * 2246822519) | 0; h = Math.imul(h ^ (h >>> 13), 1274126177); return ((h ^ (h >>> 16)) >>> 0) / 4294967296; }; // même tirage que gfx_flora : la hauteur lue est celle de l'arbre dessiné
 const ALL = [...SETTLEMENTS, ...SITES], LOT = new Set();
-for (const t of ALL) { for (const l of t.lots) for (let j = -1; j <= 1; j++) for (let i = -1; i <= 1; i++) LOT.add(K(l.x + i, l.y + j)); for (const f of t.farms || []) if (f.house) for (let j = -1; j <= 1; j++) for (let i = -1; i <= 1; i++) LOT.add(K(f.house.x + i, f.house.y + j)); }
+for (const t of ALL) { for (const l of t.lots) for (const c of lotCells(l.x, l.y)) LOT.add(K(c[0], c[1])); for (const f of t.farms || []) if (f.house) for (const c of lotCells(f.house.x, f.house.y)) LOT.add(K(c[0], c[1])); } // parcelle 3x3 ou pièce agrandie (room_fit.js)
 
 const cell = (s, x, y) => (s.cellAt ? s.cellAt(x, y) : getCell(s.grid, x, y));
 const mk = (k, h, grip, hold, cap, sheer) => ({ k, fr: SITE_FR[k], h: Math.round(h * 10) / 10, top: Math.round(h * 10) / 10, grip, hold, cap: cap | 0, sheer: !!sheer, town: -1 });
@@ -102,7 +103,7 @@ export function siteAt(s, x, y) {
   const r = roomAt(x, y);
   if (r || (tc && LOT.has(K(x, y)))) {
     const R = ROOF[r ? r.type : 'house'] || ROOF.house, t = r ? SETTLEMENTS[r.town] : null, stone = !!t && t.style === 'stone';
-    const h = R[0] * (r && R[0] < 5 ? TIER[r.tier] || 1 : 1), o = mk('roof', h, R[1] + (stone ? 0.15 : 0), 1, R[2], h >= CLIMB.sheer);
+    const h = R[0] * (r && R[0] < 5 ? (r.hy || TIER[r.tier] || 1) : 1), o = mk('roof', h, R[1] + (stone ? 0.15 : 0), 1, R[2], h >= CLIMB.sheer);
     o.town = r ? r.town : -1; o.room = r ? r.id : 0; return o;
   }
   if (cover === 2) return treeAt(s, x, y, !!tc);
