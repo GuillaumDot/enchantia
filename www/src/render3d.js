@@ -21,7 +21,7 @@ import { stepLocomotion } from './loco.js';
 import { stepBuild } from './gfx_build.js'; import { stepWeatherFx } from './vfx_weather.js';
 
 import { stepWorldGfx } from './gfx_world.js'; import { createTerrain, fillRelief, buildTerrain, groundMatrix } from './gfx_terrain.js';
-import { stepHeftGfx } from './gfx_heft.js'; import { capsFrame } from './gfx_caps.js';
+import { stepHeftGfx } from './gfx_heft.js'; import { capsFrame } from './gfx_caps.js'; import './arm_clear.js';
 import { carryLook, stepCarryGfx } from './gfx_carry.js'; import { redressMesh } from './dress_fx.js';
 redressMesh.carry = carryLook; // un habitant rhabillé (dress_fx) rend mains et dos à gfx_carry : fourreaux, arc, bouclier, sacs
 const SHADOWS = 64, XRAY_MAX = 16, BUBBLE2 = 15 * 15;

@@ -102,3 +102,22 @@ export function makeCore(THREE, CUT, { ALL = 0, SEAMS = 0, HAIR = 0, push = null
   };
   return { axis, triOf, measure, gapTo, stretch, world };
 }
+
+// Poussée des capsules telle que le shader la fait (gfx_cloth : raideur du matériau, métal 0, étoffe 1, mailles (région 11) 0,8 ;
+// _clr à l'échelle du corps) : push(m, i, v) pour makeCore. push.rest = 1 : les écarts s'additionnent (push.lift, push.n : gonflement).
+export function makePush(CK) {
+  const KS = new WeakMap(), o3 = [0, 0, 0], mat = (m) => (Array.isArray(m.material) ? m.material[0] : m.material);
+  const kOf = (m) => {
+    let k = KS.get(m); if (k) return k; const gg = m.geometry, n = gg.attributes.position.count, mats = Array.isArray(m.material) ? m.material : [m.material], rg = gg.attributes._region; k = new Float32Array(n);
+    const kk = (mi) => { const mt = mats[mi] || mats[0]; return mt && mt.userData.capK ? mt.userData.capK.value : 0; };
+    if (gg.groups.length && gg.index) for (const gr of gg.groups) for (let j = gr.start; j < gr.start + gr.count; j++) k[gg.index.getX(j)] = kk(gr.materialIndex); else k.fill(kk(0));
+    if (rg) for (let i = 0; i < n; i++) if (Math.abs(rg.getX(i) - 11) < 0.5) k[i] = 0.8;
+    KS.set(m, k); return k;
+  };
+  const push = (m, i, v) => {
+    const tu = m.geometry.attributes._tuck, cl = m.geometry.attributes._clr, mt = mat(m), U = mt && mt.userData.cap && mt.userData.cap.value; if (!U || !cl || (tu && tu.getX(i) > 0.5)) return;
+    const k = kOf(m)[i]; if (!k) return; CK.capPush(U, v.x, v.y, v.z, k, cl.getX(i) * mt.userData.capS.value, o3);
+    const d = Math.hypot(o3[0] - v.x, o3[1] - v.y, o3[2] - v.z); if (d > 1e-5 && push.rest) { push.lift += d; push.n++; } v.set(o3[0], o3[1], o3[2]);
+  };
+  push.rest = 0; push.lift = 0; push.n = 0; return push;
+}

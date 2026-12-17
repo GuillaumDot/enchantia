@@ -701,10 +701,11 @@ Object.assign(EXPORTS, {
   gfx_bivouac: 'campDrivers' });
 // <<< mine et corons
 // >>> capsules des habits : listes ajoutées à part, pour ne pas heurter les lignes partagées (tools/addmod.mjs)
-CORE.push('cloth_caps'); ALL.push('cloth_caps', 'gfx_caps');
+CORE.push('cloth_caps'); ALL.push('cloth_caps', 'gfx_caps', 'arm_clear');
 Object.assign(EXPORTS, {
   cloth_caps: 'CAPS CAP_N capRadii capPut capPush CAPS_GLSL capClear',
-  gfx_caps: 'capsFrame' });
+  gfx_caps: 'capsFrame',
+  arm_clear: 'CLEAR' });
 // <<< capsules des habits
 const assert = (c, m) => { if (!c) throw new Error(m || 'assertion'); };
 async function test(name, fn) { try { await fn(); results.push([true, name]); } catch (e) { results.push([false, name, e && (e.stack || e.message) || String(e)]); } }
@@ -5693,7 +5694,7 @@ await test('Dégainer et rengainer : chaque objet a son geste (bouclier du dos, 
   const mk = (c, name, t, pad) => ({ u: { carryS: { pad, c: Object.assign({ wk: '', w: '', at: '', sh: '', shAt: '', bag: 0, two: false, lit: 0 }, c) } }, R: { flow: { act: { D: { name, ev: [[0.3, /^draw/.test(name) ? 'draw' : 'sheathe']] }, t, rate: 1, w: 1, dirn: 1 } } }, L: { root, sock: { Socket_HandR: sR, Socket_HandL: sL } } });
   const go = (k) => { calls.length = 0; return RC.reachStep(k.u, k.R, k.L, {}, 1 / 60); }, wq = (b, o) => b.getWorldQuaternion(new T3.Quaternion()).multiply(new T3.Quaternion().setFromEuler(new T3.Euler(o[4], o[5], o[6])));
   let k = mk({ wk: 'sword_iron', w: 'sword', at: 'hip' }, 'draw', 0.3);
-  assert(go(k) === 1 && calls.length === 1 && calls[0][0] === 'R' && calls[0][2] === 1 && calls[0][1].distanceTo(hips.localToWorld(V(0.19, 0.13, 0.13))) < 1e-6, 'la main droite va à la poignée de l\'épée, à la hanche gauche');
+  assert(go(k) === 1 && calls.length === 1 && calls[0][0] === 'R' && calls[0][2] === 1 && calls[0][1].distanceTo(hips.localToWorld(V(S.hip[1], S.hip[2], S.hip[3]))) < 1e-6 && S.hip[1] > 0.15 && S.hip[2] > 0.1, 'la main droite va à la poignée de l\'épée, pendue au ceinturon à la hanche gauche');
   const o = new T3.Object3D(); sR.add(o); o.updateMatrixWorld(true); RC.reachPose(k.u, 'R', o, false, 1 / 60);
   assert(o.userData.q && o.userData.q.angleTo(wq(hips, S.hip)) < 1e-5 && o.userData.p.distanceTo(sR.getWorldPosition(V(0, 0, 0))) < 1e-6, 'l\'épée saisie est encore dans l\'axe du fourreau, dans la main');
   assert(go(mk({ wk: 'sword_iron', w: 'sword', at: 'hip' }, 'draw', 0)) === 0 && !calls.length, 'avant le geste : rien');
@@ -5708,13 +5709,13 @@ await test('Dégainer et rengainer : chaque objet a son geste (bouclier du dos, 
   const KIT = { hip: { wk: 'sword_iron', w: 'sword', at: 'hip', sheath: 1 }, small: { wk: 'dagger_iron', w: 'dagger', at: 'small', sheath: 1 }, belt: { wk: 'axe_iron', w: 'axe', at: 'belt' }, back: { wk: 'greatsword_iron', w: 'greatsword', at: 'back', two: true },
     shoulder: { wk: 'spear_iron', w: 'spear', at: 'shoulder', two: true }, shield: { sh: 'shield_wood', shAt: 'back' }, buckler: { sh: 'buckler_iron', shAt: 'belt' } };
   assert(Object.keys(KIT).join() === Object.keys(S).join(), 'un objet d\'essai par place de rangement');
-  let seen = 0; for (const [pn, look] of [['sans habit épais', null], ['robe', { over: 'robe' }], ['cape', { over: 'tunic', cloak: 1 }], ['robe et ventre', { over: 'robe', fat: 240 }], ['cuirasse', { armor: 3 }]]) for (const kk in S) for (const more of [{}, { bag: 1 }, { bag: 2 }, { bag: 3 }, { bag: 4 }, { sh: 'shield_wood', shAt: 'back' }]) {
+  let seen = 0; for (const [pn, look] of [['sans habit épais', null], ['robe', { over: 'robe' }], ['cape', { over: 'tunic', cloak: 1 }], ['robe et ventre', { over: 'robe', fat: 240 }], ['cuirasse', { armor: 3 }]]) for (const kk in S) for (const more of [{}, { bag: 1 }, { bag: 2 }, { bag: 3 }, { bag: 4 }, { roll: 1 }, { sh: 'shield_wood', shAt: 'back' }]) {
     const st = S[kk], hd = st[7]; if (hd === 'L' && more.sh) continue;
     const pd = GC.carryLook.pad(look), c = Object.assign({ wk: '', w: '', at: '', sh: '', shAt: '', bag: 0, two: false, lit: 0, belt: [], long: [] }, more, KIT[kk]), it = GC.carryLook.layout(c, 0, '', pd)[st[0]].pop(), b = st[0] === 'chest' ? chest : hips;
     const kx = mk(c, 'draw', 0.3, pd); go(kx); const call = calls.find((q) => q[0] === hd), r = kx.u.reachS[hd], at = b.localToWorld(V(it[1], it[2], it[3])), H = b.localToWorld(V(st[8], st[9], 0).applyEuler(new T3.Euler(it[4], it[5], it[6])).add(V(it[1], it[2], it[3])));
-    assert(call && r.P.distanceTo(at) < 1e-6 && r.Q.angleTo(wq(b, it)) < 1e-5 && call[1].distanceTo(H) < 1e-6, `${kk} (${pn}${more.bag ? ', sac ' + more.bag : more.sh ? ', bouclier au dos' : ''}) : la main va là où l'objet est rangé (écart ${call ? (r.P.distanceTo(at) * 100).toFixed(1) : '?'} cm, ${call ? (r.Q.angleTo(wq(b, it)) * 57.3).toFixed(0) : '?'}°)`); seen++;
+    assert(call && r.P.distanceTo(at) < 1e-6 && r.Q.angleTo(wq(b, it)) < 1e-5 && call[1].distanceTo(H) < 1e-6, `${kk} (${pn}${more.bag ? ', sac ' + more.bag : more.roll ? ', couverture roulée' : more.sh ? ', bouclier au dos' : ''}) : la main va là où l'objet est rangé (écart ${call ? (r.P.distanceTo(at) * 100).toFixed(1) : '?'} cm, ${call ? (r.Q.angleTo(wq(b, it)) * 57.3).toFixed(0) : '?'}°)`); seen++;
   }
-  assert(seen === 5 * (5 * 6 + 2 * 5), 'toutes les places, tous les habits (' + seen + ')');
+  assert(seen === 5 * (5 * 7 + 2 * 6), 'toutes les places, tous les habits, couverture roulée comprise (' + seen + ')');
   // lance du dos : au poing replié derrière l'épaule elle partirait pointe en arrière, à travers le buste — elle bascule vers l'avant
   const o2 = new T3.Object3D(); o2.quaternion.setFromEuler(new T3.Euler(-2.2, 0, 0)); sR.add(o2); o2.updateMatrixWorld(true);
   const fwd = V(0, 0, 1).applyQuaternion(root.getWorldQuaternion(new T3.Quaternion())), tip = () => V(0, 1, 0).applyQuaternion(o2.userData.q);
@@ -6102,18 +6103,34 @@ await test('Couches sans traversée : chaque pièce rangée sur ou sous ses vois
   // robe : le bas de la jupe passe de la cuisse au mollet de son côté
   const rb = ['Hips', 'UpperLeg_L', 'UpperLeg_R', 'LowerLeg_L', 'LowerLeg_R'], rg = geo([0.1, 0.2, 0.1, 0.1, 0.9, 0.1, -0.1, 0.2, 0.1]), rn = CF.fitSkirt('hm_robe', rg, rb);
   assert(rn === 3 && eq(Wt(rg, 0, 3), 1) && Wt(rg, 0, 0) === 0 && Wt(rg, 1, 3) === 0 && Wt(rg, 1, 1) > 0.1 && Wt(rg, 1, 2) === 0 && Wt(rg, 1, 0) > 0.8 && eq(Wt(rg, 2, 4), 1), 'robe : le bas tout au mollet de son côté, la cuisse plus haut, le bassin aux hanches');
-  // ce qu'on porte se pose sur l'habit : derrière la cape (tenue : capeHold), fourreau droit hors de la robe et hors du couloir du bras
+  // ce qu'on porte se pose sur l'habit : derrière la cape (tenue : capeHold) ; l'épée pend au ceinturon, couchée vers l'arrière, écartée de la robe
   const pad = GY.carryLook.pad, p0 = pad(null), pr = pad({ over: 'robe' }), pc = pad({ over: 'tunic', cloak: 1 }), pf = pad({ over: 'robe', fat: 240 });
   assert(p0.b === 0 && p0.h === 0 && p0.k === '0:0' && pad({}).k === '0:0' && pr.h === 0.08 && pr.b > 0 && pc.cape === 1 && pc.b > pr.b + 0.1 && pf.b > pr.b && pf.h > pr.h && pc.k !== pr.k, `recul : robe ${pr.k}, cape ${pc.k}, gros ${pf.k}`);
   const bag = { bag: 2, belt: [], long: [] }, sw = { wk: 'sword_iron', w: 'sword', at: 'hip', sheath: 1, belt: [], long: [] }, lay = GY.carryLook.layout;
   assert(eq(lay(bag, 0, '', pc).chest[0][3] - lay(bag, 0, '').chest[0][3], -pc.b), 'sac : reculé de l\'épaisseur de la cape');
-  const h1 = lay(sw, 0, '', pr).hips[0], h0 = lay(sw, 0, '').hips[0];
-  assert(Math.abs(h1[1]) <= 0.2151 && Math.hypot(h1[1], h1[3]) > Math.hypot(h0[1], h0[3]) + 0.05 && h1[4] < h0[4] && h0[1] === lay(sw, 0, '', p0).hips[0][1], 'fourreau : écarté de la robe, droit, jamais dans le couloir du bras');
-  const ht = lay(sw, 0, '', pad({ over: 'tunic' })).hips[0], hg = lay(sw, 0, '', pad({ armor: 1, sex: 1 })).hips[0], hm = lay(sw, 0, '', pad({ armor: 2 })).hips[0];
-  assert(ht[4] === h1[4] && hg[4] === h1[4] && hm[4] === h0[4] && Math.abs(ht[1]) <= 0.2151, 'jupe évasée (tunique, gambison) : fourreau droit devant, comme sur la robe ; mailles : en biais');
+  const swd = (it) => { const q = new T.Quaternion().setFromEuler(new T.Euler(it[4], it[5], it[6])), g = new T.Vector3(0, 0.13, 0).applyQuaternion(q).add(new T.Vector3(it[1], it[2], it[3]));
+    return { g, d: new T.Vector3(0, 1, 0).applyQuaternion(q), n: new T.Vector3(0, 0, 1).applyQuaternion(q), x: new T.Vector3(1, 0, 0).applyQuaternion(q) }; }; // garde, fourreau, plat, garde en travers
+  const h0 = swd(lay(sw, 0, '').hips[0]), h1 = swd(lay(sw, 0, '', pr).hips[0]), ht = swd(lay(sw, 0, '', pad({ over: 'tunic' })).hips[0]);
+  assert(h0.g.x > 0.18 && Math.abs(h0.g.y - 0.085) < 0.01 && Math.abs(h0.g.z) < 0.06 && h0.d.y < -0.6 && h0.d.z < -0.5 && Math.abs(h0.n.x) > 0.95 && Math.abs(h0.x.x) < 0.1 && lay(sw, 0, '', p0).hips[0][1] === lay(sw, 0, '').hips[0][1],
+    `épée : la garde à la ceinture, hanche gauche (${h0.g.toArray().map((v) => v.toFixed(2))}), le fourreau couché vers l'arrière, plat contre la hanche, la garde dans l'axe du corps`);
+  assert(h1.g.x > ht.g.x && ht.g.x > h0.g.x + 0.04 && h1.d.x > h0.d.x && Math.abs(h1.g.y - h0.g.y) < 1e-9 && lay({ ...sw }, 1, '', pr).hips[0][1] === lay(sw, 0, '', pr).hips[0][1], 'robe, tunique : écartée de l\'étoffe, le bas du fourreau dehors, toujours à la ceinture ; fourreau vide au même endroit');
   const [ca, ha, hp, hr] = await Promise.all(['gfx_carry', 'human_anim', 'human_pose', 'human_rig'].map(src));
   assert(/u\.capeHold = pad\.cape && O\.chest\.length \? 1 : 0/.test(ca) && /u\.capeHold \? Math\.min\(free, 0\.08\) : free/.test(ha), 'cape tenue sous un sac ou un bouclier');
   assert(/armOut: kid \? 0 : 0\.18 \* morphs\.Fat/.test(hr) && /tilt\(P, 'UpperArm_L', Z, -ao\); tilt\(P, 'UpperArm_R', Z, ao\)/.test(hp) && /if \(!kid\) fitRig\(body, L\)/.test(hr) && /unfitRig\(body\)/.test(hr), 'gros : bras écartés du ventre ; couches posées au montage et au rhabillage');
+});
+await test('Bras écarté de l\'épée au fourreau : l\'avant-bras qui balance n\'entre plus dans ce qui pend à la hanche (arm_clear), rien pour la main qui va à l\'objet ou la main pleine', async () => {
+  const T = await import('./vendor/three.module.min.js'), AC = await import(SRC + 'arm_clear.js'), { ANIM_HOOKS } = await import(SRC + 'anim_blend.js');
+  const rig = (objX) => { const root = new T.Object3D(), B = (n, p, par) => { const b = new T.Bone(); b.name = n; b.position.set(...p); (par || root).add(b); return b; };
+    const hips = B('Hips', [0, 1, 0]), ua = B('UpperArm_L', [0.2, 1.45, 0]), la = B('LowerArm_L', [0, -0.28, 0], ua); B('Hand_L', [0, -0.25, 0], la);
+    const ur = B('UpperArm_R', [-0.2, 1.45, 0]), lr = B('LowerArm_R', [0, -0.28, 0], ur); B('Hand_R', [0, -0.25, 0], lr);
+    const box = new T.Mesh(new T.BoxGeometry(0.04, 0.4, 0.04)); box.position.set(objX, 0.02, 0); hips.add(box); root.updateMatrixWorld(true);
+    const L = { root, cAnch: { hips }, sock: { Socket_HandL: new T.Object3D(), Socket_HandR: new T.Object3D() } }, u = { lodNear: true, carryS: { objs: [box], t: 0 } };
+    return { L, u, ua, go: (n = 1) => { for (let k = 0; k < n; k++) { ua.quaternion.identity(); ANIM_HOOKS.rigLast({}, L, u, 0.5, null); } return u.armClr.L; } }; };
+  const near = rig(0.2), a = near.go(3), far = rig(0.6).go(3);
+  assert(a > 0.02 && a <= AC.CLEAR.max + 1e-9 && far === 0, `avant-bras contre le fourreau : écarté de ${a.toFixed(3)} rad (loin : ${far})`);
+  near.u.reachS = { live: true, L: { w: 1 }, R: { w: 0 } }; const busy = near.go(4); near.u.reachS = null; near.L.sock.Socket_HandL.add(new T.Object3D()); const held = near.go(4);
+  assert(busy < a * 0.05 && held < a * 0.05, 'la main qui va à l\'objet (dégainer, rengainer) et la main pleine : ce bras n\'est pas écarté');
+  near.u.lodNear = false; near.L.sock.Socket_HandL.clear(); const lod1 = near.go(AC.CLEAR.far * 2); assert(lod1 > a * 0.9, `loin (LOD1) : mesuré une image sur ${AC.CLEAR.far}, même écart (${lod1.toFixed(3)})`);
 });
 await test('Capsules des habits : un pli ne rentre plus dans le membre, rien ne bouge au repos, poussée bornée, mailles moins, plaques jamais', async () => {
   const C = await import(SRC + 'cloth_caps.js'), bones = { UpperLeg_L: [0.1, 1, 0], LowerLeg_L: [0.1, 0.5, 0] }, P = [], G = [], at = (r, y, a) => [0.1 + r * Math.cos(a), y, r * Math.sin(a)];

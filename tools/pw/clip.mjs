@@ -7,6 +7,8 @@
 // la couture de ce que gfx_layers ne dessine plus (peau sous l'habit fermé) ne comptent pas. Rien n'est rendu : tout est mesuré
 // (tools/pw/clip_core.js). Les DEUX LOD, l'ajustement fini rendu par le Worker (layer_job.js) comme en jeu.
 //   node tools/pw/clip.mjs                          tenues par défaut, LOD0 et LOD1, une ligne par paire qui se traverse
+//   node tools/pw/clip.mjs --game [--only épée]      la vraie chaîne du jeu, scénarios (dégainer, rengainer, LOD1, Worker) : clip_game.js ; --noarm
+//                                                   sans arm_clear (avant/après)
 //   node tools/pw/clip.mjs --json out.json          résultats bruts (avant/après : --root /tmp/base)
 //   node tools/pw/clip.mjs --looks looks.json       [{ "t": "titre", "over": "robe", "cloak": 1, "tool": "staff", "carry": { "bag": 2 }, … }]
 //   node tools/pw/clip.mjs --only 'robe' --min 3     filtre sur le titre ; n'affiche que les paires d'au moins 3 arêtes
@@ -24,7 +26,7 @@ import { fileURLToPath } from 'url';
 import { launch, serve } from './lib.mjs';
 
 const argv = process.argv.slice(2), opt = (k, d) => { const i = argv.indexOf(k); if (i < 0) return d; const v = argv[i + 1]; argv.splice(i, 2); return v; }, flag = (k) => (argv.includes(k) ? (argv.splice(argv.indexOf(k), 1), 1) : 0);
-const HAIR = flag('--hair'), ALL = flag('--all'), SEAMS = flag('--seams'), WHERE = flag('--where'), SYNC = flag('--sync'), QUICK = flag('--quick'), NOCAPS = flag('--nocaps'), MORPHS = flag('--morphs');
+const HAIR = flag('--hair'), ALL = flag('--all'), SEAMS = flag('--seams'), WHERE = flag('--where'), SYNC = flag('--sync'), QUICK = flag('--quick'), NOCAPS = flag('--nocaps'), MORPHS = flag('--morphs'), GAME = flag('--game'), NOARM = flag('--noarm');
 const ROOT = opt('--root'), LOOKS = opt('--looks'), JSONOUT = opt('--json'), ONLY = opt('--only', ''), MIN = +opt('--min', 1), POSE = opt('--pose', ''), LOD = opt('--lod', '01'), SET = opt('--set', 'base');
 const HERE = path.dirname(fileURLToPath(import.meta.url)), SW = { wk: 'sword_iron', w: 'sword', at: 'hip', sheath: 1 }, BOW = { wk: 'bow_wood', w: 'bow', at: 'bowback', quiv: 1 }, GS = { wk: 'greatsword_iron', w: 'greatsword', at: 'back', two: 1 };
 export const DEF = [
@@ -53,25 +55,16 @@ if (MORPHS) looks = looks.flatMap((o) => [o, ...MORPH.map(([n, m]) => ({ ...o, .
 const g = await launch({ w: 200, h: 200, touch: false });
 const file = (f) => fs.readFileSync(path.join(HERE, f), 'utf8'), CUT = fs.readFileSync(path.join(HERE, '../../www/src/layer_cut.js'), 'utf8'); // la mesure de CE dépôt, même avec --root
 await serve(g.page, ROOT, (p) => (p === '/__clip.html' ? { body: '<!doctype html><meta charset="utf-8"><body></body>' } : p === '/__cut.js' ? { type: 'text/javascript', body: CUT }
-  : p === '/__clipcore.js' ? { type: 'text/javascript', body: file('clip_core.js') } : null));
+  : p === '/__clipcore.js' ? { type: 'text/javascript', body: file('clip_core.js') } : p === '/__clipgame.js' ? { type: 'text/javascript', body: file('clip_game.js') } : null));
 await g.page.goto('http://g/__clip.html');
-const O = { looks, POSES: POSED, WHERE, ALL, SEAMS, HAIR, SYNC, QUICK, NOCAPS, LODS: [...LOD].map(Number) };
-const res = await g.page.evaluate(async ({ looks, POSES, WHERE, ALL, SEAMS, HAIR, SYNC, QUICK, NOCAPS, LODS }) => {
+const O = { looks, POSES: POSED, WHERE, ALL, SEAMS, HAIR, NOARM, SYNC, QUICK, NOCAPS, LODS: [...LOD].map(Number) };
+const res = GAME ? await g.page.evaluate(async (O) => (await import('/__clipgame.js')).run(O), { ...O, ONLY }) : await g.page.evaluate(async ({ looks, POSES, WHERE, ALL, SEAMS, HAIR, SYNC, QUICK, NOCAPS, LODS }) => {
   const THREE = await import('./vendor/three.module.min.js'), H = await import('./src/human_rig.js'), NL = await import('./src/npc_look.js'), W8 = await import('./src/wear.js'), CC = await import('/__clipcore.js');
   const GLs = await import('./src/gfx_layers.js').catch(() => null), CP = NOCAPS ? null : await import('./src/gfx_caps.js').catch(() => null), CK = CP && await import('./src/cloth_caps.js');
   if (GLs) GLs.fitRig.sync = !!SYNC; // défaut : le Worker, comme en jeu ; on attend son retour (fitRig.idle)
   const GC = await import('./src/gfx_carry.js'), K = await import('./src/gfx_carry_kit.js'), CUT = await import('/__cut.js');
   const base = (sex) => NL.deriveNpcLook({ entityId: 11 + sex, bitFlags: 512, faction: 1, level: 3, ageLife: 3 }, { cls: 5, town: 0, sex });
-  const KS = new WeakMap(), o3 = [0, 0, 0];
-  const kOf = (m) => { // raideur par sommet, comme le shader : matériau métal 0, étoffe 1, mailles (région 11) 0,8
-    let k = KS.get(m); if (k) return k; const gg = m.geometry, n = gg.attributes.position.count, mats = Array.isArray(m.material) ? m.material : [m.material], rg = gg.attributes._region; k = new Float32Array(n);
-    const kk = (mi) => { const mt = mats[mi] || mats[0]; return mt && mt.userData.capK ? mt.userData.capK.value : 0; };
-    if (gg.groups.length && gg.index) for (const gr of gg.groups) for (let j = gr.start; j < gr.start + gr.count; j++) k[gg.index.getX(j)] = kk(gr.materialIndex); else k.fill(kk(0));
-    if (rg) for (let i = 0; i < n; i++) if (Math.abs(rg.getX(i) - 11) < 0.5) k[i] = 0.8;
-    KS.set(m, k); return k;
-  };
-  let lift = 0, liftN = 0;
-  const push = CK ? (m, i, v) => { const tu = m.geometry.attributes._tuck, cl = m.geometry.attributes._clr, mt = Array.isArray(m.material) ? m.material[0] : m.material, U = mt && mt.userData.cap && mt.userData.cap.value; if (!U || !cl || (tu && tu.getX(i) > 0.5)) return; const k = kOf(m)[i]; if (!k) return; CK.capPush(U, v.x, v.y, v.z, k, cl.getX(i) * mt.userData.capS.value, o3); const d = Math.hypot(o3[0] - v.x, o3[1] - v.y, o3[2] - v.z); if (d > 1e-5 && push.rest) { lift += d; liftN++; } v.set(o3[0], o3[1], o3[2]); } : null;
+  const push = CK ? CC.makePush(CK) : null;
   const core = CC.makeCore(THREE, CUT, { ALL, SEAMS, HAIR, push }), out = [];
   let clipNames = null;
   for (const o of looks) {
@@ -102,7 +95,7 @@ const res = await g.page.evaluate(async ({ looks, POSES, WHERE, ALL, SEAMS, HAIR
         const ao = root.userData.armOut; if (ao && lod === 0) for (const [n, sg] of [['UpperArm_L', -1], ['UpperArm_R', 1]]) root.getObjectByName(n).quaternion.multiply(new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 0, 1), sg * ao)); // gros : bras écartés (human_pose.postPose, proches)
         if (cape) { cape.rotation.x = cape.userData.rest + (hold ? Math.min(capeA, 0.08) : capeA); cape.rotation.z = 0; }
         root.updateMatrixWorld(true); if (CP && lod === 0) CP.capsFrame.one(root); // capsules : proches seulement (LOD0), comme en jeu
-        if (push && cn === 'idle') { push.rest = 1; lift = liftN = 0; core.world && Object.values(groups).flat().forEach((m) => m.isSkinnedMesh && core.world(m, null)); push.rest = 0; row.lift = Math.max(row.lift, liftN ? lift / liftN : 0); } // gonflement au repos
+        if (push && cn === 'idle') { push.rest = 1; push.lift = push.n = 0; Object.values(groups).flat().forEach((m) => m.isSkinnedMesh && core.world(m, null)); push.rest = 0; row.lift = Math.max(row.lift, push.n ? push.lift / push.n : 0); } // gonflement au repos
         const P = core.measure(groups, L.tk, root, WHERE);
         for (const k in P) { const n = P[k].n, p = R.pairs[k] || (R.pairs[k] = { max: 0, at: '', by: {} }); p.by[cn.slice(0, 4) + ft + (capeA > 0.5 ? 'r' : '')] = n; if (n > p.max) { p.max = n; p.at = cn + '@' + ft; p.h = P[k].h; } }
       }
@@ -119,6 +112,18 @@ const res = await g.page.evaluate(async ({ looks, POSES, WHERE, ALL, SEAMS, HAIR
   if (GLs && QUICK) await GLs.fitRig.idle();
   return { out, clipNames };
 }, O);
+if (res.game) { // --game : une ligne par étape (traversées au pire instant, main-objet, objet porté qui flotte, étoffe étirée)
+  let T = 0;
+  for (const r of res.out) {
+    if (r.err) { console.log(`${r.t} : ${r.err}`); continue; } console.log(r.t);
+    for (const st of r.steps) {
+      const ps = Object.entries(st.pairs).filter(([, p]) => p.n >= MIN).sort((a, b) => b[1].n - a[1].n), n = ps.reduce((a, [, p]) => a + p.n, 0); T += n;
+      console.log(`  ${st.s} [LOD${st.lod}] : ${n}${st.err ? ' (' + st.err + ')' : ''}` + (st.grip ? ` · main-objet ${(st.grip * 100).toFixed(1)} cm` : '') + (st.float ? ` · porté-corps ${st.float > 8 ? '> 4' : (st.float * 100).toFixed(1)} cm` : '') + (st.near < 9 ? ` · avant-bras–hanche ${(st.near * 100).toFixed(1)} cm` + (st.arm ? ` (écarté ${st.arm.toFixed(2)} rad)` : '') : '') + (st.stretch > 1.25 ? ` · étirée ×${st.stretch.toFixed(2)} (${st.sk})` : '')
+        + (ps.length ? ' · ' + ps.slice(0, 4).map(([k, p]) => `${k} ${p.n}` + (p.h ? ' (' + Object.entries(p.h).sort((a, b) => b[1] - a[1]).slice(0, 2).map(([w, c]) => w + ' ' + c).join(', ') + ')' : '')).join(' · ') : ''));
+    }
+  }
+  console.log(`total ${T} arêtes qui traversent (somme des étapes, pire instant de chacune)`);
+} else {
 const tot = {}, mss = res.out.slice(1).map((r) => r.ms).sort((a, b) => a - b); let lift = 0, gap = 0; // la 1re tenue charge les modèles : hors mesure
 for (const r of res.out) {
   for (const lod of Object.keys(r.lod)) {
@@ -130,5 +135,6 @@ for (const r of res.out) {
   lift = Math.max(lift, r.lift || 0); gap = Math.max(gap, r.gap || 0);
 }
 console.log(`total ${Object.entries(tot).map(([l, n]) => `LOD${l} ${n}`).join(' · ')} arêtes qui traversent · gonflement au repos ${(lift * 1000).toFixed(1)} mm (moyenne des sommets poussés) · écart LOD0/LOD1 ${(gap * 100).toFixed(1)} cm · construction ${mss.length ? mss[mss.length >> 1].toFixed(0) + ' ms (médiane, ' + LOD.length + ' LOD' + (SYNC ? ', rangement complet' : ', rangement rapide') + ')' : '?'}` + ` · clips : ${(res.clipNames || []).join(' ')}` + (g.errors.length ? '\nerreurs : ' + g.errors.join(' | ') : ''));
+}
 if (JSONOUT) fs.writeFileSync(JSONOUT, JSON.stringify(res.out, null, 1));
 await g.close();
