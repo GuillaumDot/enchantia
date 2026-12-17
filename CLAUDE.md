@@ -24,6 +24,7 @@ français, courtes.
 | Poids de la sauvegarde | `node tools/savesize.mjs 7 10` |
 | Carte, plan ASCII d'un bourg, lieux | `node tools/map.mjs png carte.png --at 0,0` · `town brumeval` · `find port` (tous : `--seed N`) |
 | Clôtures et murets tracés (en travers d'une route, dans l'eau, traversables) | `node tools/fences.mjs [--seed N] [--town brumeval]` |
+| Objets en l'air ou enterrés dans une vraie partie (bornes, charrettes, ruines, pièces des bourgs, êtres) | `node tools/pw/afloat.mjs [--at x,y] [--sites] [--root /tmp/base]` |
 
 Lieux graine 7 : Brumeval 40,52 ; Gué-du-Moulin -3,103 ; Port-aux-Saules 144,96 ; colline -52,14 ; pont 99,48. Bourgs, routes et lieux
 changent avec la graine (les outils prennent `--seed N`, 7 par défaut) : `node tools/map.mjs find --seed N` avant de viser une case.
@@ -54,6 +55,8 @@ changent avec la graine (les outils prennent `--seed N`, 7 par défaut) : `node 
 
 ## Pièges qui reviennent
 
+- **Hauteur du sol : jamais `ctx.hmap[((y & 63) << 6) | (x & 63)]`** : fenêtre repliée de 64 cases, juste à ~20 cases du héros seulement
+  (bornes posées en l'air ou enterrées de 6 m). `loco.groundSmooth(h, wx, wz)`, `groundSmooth.cell(h, x, y)` ou `relief.heightAt` ; un test l'impose.
 - **Un `//` collé en milieu de ligne avale le code qui suit** : arrivé 5 fois (loco, unrest, audio, gfx_atmos…). `node --check` ne
   le voit pas ; `tools/check.mjs` avertit sur les lignes modifiées. Commentaire = fin de ligne, après le dernier `;`.
 - Pas de commentaire dans une chaîne de shader (casse le module dans le navigateur seulement) : `tools/pw/browser.mjs`.

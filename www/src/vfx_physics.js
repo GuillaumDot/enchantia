@@ -2,6 +2,7 @@
 import * as THREE from '../vendor/three.module.min.js';
 import { spawnParticles, spawnDecal } from './vfx3d.js';
 import { buildImageAtlas } from './gfx_textures.js';
+import { groundSmooth } from './loco.js'; // hauteur d'une case, exacte même hors de la fenêtre du relief
 
 const PROJ = 24, SHARDS = 32, LIMBS = 16, KNOCK = 8, TRAILS = 4, TSEG = 12, G = 9.81;
 export const PROJECTILE_KINDS = Object.freeze({ arrow: 0, bolt: 1, vial: 2, fireball: 3 });
@@ -38,7 +39,7 @@ export function createPhysicsFx(ctx) {
   return ph;
 }
 
-const ground = (ctx, x, z) => (ctx.hmap ? ctx.hmap[((Math.round(z / 2) & 63) << 6) | (Math.round(x / 2) & 63)] : 0);
+const ground = (ctx, x, z) => (ctx.hmap ? groundSmooth.cell(ctx.hmap, Math.round(x / 2), Math.round(z / 2)) : 0);
 
 export function spawnProjectile(ph, kind, fx, fy, fz, tx, ty, tz, speed = 18) { // trajectoire gravitaire réelle
   if (!ph) return -1;

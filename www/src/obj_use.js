@@ -63,10 +63,11 @@ export function usesOf(s, i, o) {
 }
 
 // Le bouton du contexte (gameplay.findInteraction) : assis, se lever ; sinon l'objet à servir le plus proche (sa case d'abord) :
-// { kind: 'use', sub, label, x, y, id, k, dist, menu } ; le menu : ses usages d'abord, puis le bouger (soulever, pousser, tirer).
+// { kind: 'use', sub, label, name, x, y, id, k, dist, menu } ; le menu : ses usages d'abord, puis le bouger (soulever, pousser, tirer).
+// name : ce qu'est l'objet (« Banc »), pour l'étiquette au-dessus de lui ; le verbe (label) est sur les boutons, pas une troisième fois.
 export function findUseAction(s, p) {
   const i = s.playerIdx, on = seatOf(s, i);
-  if (on) { const o = objById(s, on[0]); return { kind: 'use', sub: 'up', label: USE_FR.up, x: o ? o.x : p.gridX, y: o ? o.y : p.gridY, id: on[0], dist: 0 }; }
+  if (on) { const o = objById(s, on[0]); return { kind: 'use', sub: 'up', label: USE_FR.up, name: o ? objInfo(o.k).fr : '', x: o ? o.x : p.gridX, y: o ? o.y : p.gridY, id: on[0], dist: 0 }; }
   let o = null, L = null, bd = 9;
   for (let dy = -1; dy <= 1; dy++) for (let dx = -1; dx <= 1; dx++) {
     const q = objAt(s, p.gridX + dx, p.gridY + dy), d = Math.abs(dx) + Math.abs(dy); if (!q || d >= bd) continue; // sa case, puis les côtés, puis les coins
@@ -76,7 +77,7 @@ export function findUseAction(s, p) {
   const menu = L.map((u) => ({ k: u.k, label: u.label })); if (canLift(s, i, o).ok) menu.push({ k: 'lift', label: 'Soulever' });
   menu.push({ k: 'push', label: 'Pousser' }, { k: 'pull', label: 'Tirer derrière moi' });
   const kp = keeperOf(s, o), whose = kp.kind === 'self' ? ' À toi.' : kp.kind === 'person' ? ' Quelqu\'un y tient.' : kp.kind === 'town' ? ' Au bourg.' : '';
-  return { kind: 'use', sub: L[0].k, label: L[0].label + ' …', x: o.x, y: o.y, id: o.id, k: o.k, dist: bd, menu, text: `${objInfo(o.k).fr} : ${Math.round(kgOf(s, o))} kg.${whose}` };
+  return { kind: 'use', sub: L[0].k, label: L[0].label + ' …', name: objInfo(o.k).fr, x: o.x, y: o.y, id: o.id, k: o.k, dist: bd, menu, text: `${objInfo(o.k).fr} : ${Math.round(kgOf(s, o))} kg.${whose}` };
 }
 // Exécute un choix du menu (opt, sinon sub) : se lever, un usage (useObj), ou bouger l'objet (interact_heft.useHeft).
 export function useAct(s, i, it, opt) {

@@ -15,10 +15,11 @@ import { wearOf, lotKey, ENTROPY } from './entropy.js';
 import { groundMatrix } from './gfx_terrain.js';
 import { stepGhostGfx } from './gfx_ghost.js';
 import { stepSmallGfx } from './gfx_small.js';
+import { groundSmooth } from './loco.js'; // hauteur d'une case, exacte même hors de la fenêtre du relief
 
 const FAR = 36, PRINTS = 160, FLAMES = 10, _m = new THREE.Matrix4(), _q = new THREE.Quaternion(), _p = new THREE.Vector3(), _s = new THREE.Vector3(), _c = new THREE.Color(), UP = new THREE.Vector3(0, 1, 0);
 const SIZE = { human: [0.44, 0.8], hero: [0.44, 0.8], horse: [1.2, 1.8], bear: [0.6, 0.7], boar: [0.36, 0.5], stag: [0.36, 0.55], wolf: [0.32, 0.5] };
-const groundY = (ctx, x, y) => { const h = ctx.hmap ? ctx.hmap[((y & 63) << 6) | (x & 63)] : 0; return Number.isFinite(h) ? h : 0.1; };
+const groundY = (ctx, x, y) => { const h = ctx.hmap ? groundSmooth.cell(ctx.hmap, x, y) : 0; return Number.isFinite(h) ? h : 0.1; };
 
 function state(ctx) {
   if (ctx.world) return ctx.world;
