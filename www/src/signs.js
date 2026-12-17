@@ -33,7 +33,7 @@ export const STAINS = Object.freeze({
 // Richesse de base par métier (0 misère … 4 noblesse), avant la bourse, le bourg et le rang.
 const BASE = { king: 4, merchant: 2.5, innkeeper: 2.2, smith: 2.2, miller: 2.2, priest: 2, mage: 2, herbalist: 1.6, soldier: 1.6, watch: 1.5, warlord: 2.2, cultist: 1,
   beggar: 0, bandit: 0.5, raider_bow: 0.5, child: 1.2, wanderer: 1, peasant: 1.2, farmer: 1.4, fisher: 1.2, logger: 1.1, miner: 1.1, mason: 1.4, groom: 1.2, home: 1.2,
-  hunter: 1.3, scout: 1.4, site: 1.2 };
+  hunter: 1.3, scout: 1.4, site: 1.2, court: 4, mayor: 2.6 }; // court : roi et famille royale (livelihood 'court')
 const APRON = { miller: 0xb8ad98, innkeeper: 0xb0a48c, mason: 0x4a3020, herbalist: 0x6a6248 }; // tablier de toile ou de cuir qui dit le métier
 const HEM = { tunic: 0.65, robe: 0.03, tabard: 0.49, rags: 0.67, vest: 0.92 }; // bas de la surcouche (npc_look.js) : place du galon
 const BANDS = [0x7a1010, 0x141414, 0x8a6a1a, 0xb0a890, 0x3a1a3a]; // brassards des bandes (par repaire)
@@ -62,13 +62,13 @@ export function signLook(L, npc, ext, s) {
   const sg = { w: +(wl / 4).toFixed(2), sh: 0, f: 0, c: 0, st: 0, z: [0, 0, 0, 0], pw: 0, sc: 0, bd: 0, fl: 0 };
   // Bannière : soldats du roi (azur et couronne d'or), guet du bourg (cotte à ses armes), temple, culte, bandes.
   const unit = ext && ext.unit !== undefined, R = s && s.w && s.w.rk, royalGuard = unit && R && R.u && R.u[ext.unit] && R.u[ext.unit].r;
-  if ((role === 'king' || unit) && (!me || L.over === 'tabard')) { L.overCol = ROYAL; L.trim = GOLD; L.pat = 4.245; sg.sh = 11; sg.f = ROYAL; sg.c = GOLD; if (role === 'king' || royalGuard) sg.fl |= 32; } // 32 : bordure d'or
+  if ((role === 'king' || role === 'prince' || unit) && (!me || L.over === 'tabard')) { L.overCol = ROYAL; L.trim = GOLD; L.pat = 4.245; sg.sh = 11; sg.f = ROYAL; sg.c = GOLD; if (role === 'king' || role === 'prince' || royalGuard) sg.fl |= 32; } // 32 : bordure d'or
   else if (role === 'guard' && !me && ext && ext.town != null && ARMS_OF[ext.town | 0]) { const a = ARMS_OF[ext.town | 0]; L.overCol = a[0]; L.trim = a[1]; L.pat = 4.245; sg.sh = a[2]; sg.f = a[0]; sg.c = a[1]; }
   else if (role === 'priest' && L.over === 'robe') { sg.sh = 13; sg.f = L.overCol; sg.c = GOLD; }
   else if (role === 'cultist') { sg.sh = 12; sg.f = L.overCol; sg.c = 0x7a1010; }
   if (role === 'bandit' || role === 'raider_bow' || role === 'warlord') { const k = ext && ext.site; sg.bd = k === 'ecorcheurs' ? 0x7a1010 : BANDS[hs(k ? strHash(k) : id, 5) % BANDS.length]; sg.fl |= 1; } // brassard : même bande, même couleur
-  // Grade : écharpe d'or du capitaine, rouge du chef de bande ; le roi la porte aussi.
-  if ((ext && ext.rank) || role === 'king') { sg.fl |= 2; sg.sc = GOLD; } else if (role === 'warlord') { sg.fl |= 2; sg.sc = 0x5a0e0e; }
+  // Grade : écharpe d'or du capitaine, rouge du chef de bande, d'argent du sergent ; le roi et l'héritier la portent aussi.
+  if ((ext && ext.rank) || role === 'king' || role === 'prince') { sg.fl |= 2; sg.sc = GOLD; } else if (role === 'warlord') { sg.fl |= 2; sg.sc = 0x5a0e0e; } else if (ext && ext.sgt) { sg.fl |= 2; sg.sc = SILVER; } else if (role === 'mayor') { sg.fl |= 2; sg.sc = ROYAL; } // sergent : écharpe d'argent (barracks.js) ; maire : écharpe aux couleurs du roi (mayor.js)
   // Métier : taches du travail, tablier qui le dit.
   const sk = STAINS[trade] ? trade : dr >= 80 ? 'blood' : '', T = STAINS[sk];
   if (T) { sg.st = T.c; sg.z = T.z.map((v) => +Math.min(1, v * (0.45 + T.k)).toFixed(2)); sg.pw = T.pw; }

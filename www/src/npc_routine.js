@@ -19,7 +19,7 @@ const BUSY = FL.PLAYER | FL.COMBAT | FL.PRISON | FL.FLEE | FL.DEAD | FL.CARCASS 
 // Emplois du temps : [heure de début, activité] (le décalage par PNJ évite les départs synchronisés).
 const SCHED = {
   civil: [[0, 'sleep'], [6, 'wake'], [7, 'work'], [12, 'eat'], [13.5, 'work'], [18.5, 'social'], [22, 'sleep']],
-  guard: [[0, 'watch'], [2, 'sleep'], [8, 'wake'], [8.5, 'patrol'], [12, 'eat'], [13, 'patrol'], [19, 'social'], [21, 'watch']],
+  guard: [[0, 'watch'], [2, 'sleep'], [8, 'wake'], [8.5, 'drill'], [10, 'patrol'], [12, 'eat'], [13, 'patrol'], [19, 'social'], [21, 'watch']], // drill : l'exercice dans la cour (drill.js)
   roamer: [[0, 'sleep'], [6, 'wake'], [6.5, 'wander'], [12, 'eat'], [13, 'wander'], [19, 'social'], [22.5, 'sleep']],
   hostile: [[0, 'sleep'], [7, 'wake'], [7.5, 'wander'], [12, 'social'], [14, 'patrol'], [19, 'social'], [23, 'sleep']],
   child: [[0, 'sleep'], [7, 'wake'], [7.5, 'play'], [12, 'eat'], [13, 'play'], [19, 'social'], [21, 'sleep']],
@@ -97,6 +97,7 @@ function plan(s, i, n, r, act) { // cible (tx, ty) + point regardé (fx, fy) sel
     if (r.role === 'merchant' || r.role === 'beggar' || r.role === 'priest') { plan(s, i, n, r, 'social'); return; } // la place du hameau
     r.tx = r.hx + (slot % 7) - 3; r.ty = r.hy + ((slot >> 3) % 7) - 3; r.fx = r.tx + ((slot >> 6) & 1 ? 1 : -1); r.fy = r.ty; r.face = 1; return;
   }
+  if (act === 'drill') { const d = stepNpcRoutines.drill && stepNpcRoutines.drill(s, i, n, r); r.drl = d ? d.role : 0; if (d) { r.tx = d.x; r.ty = d.y; r.fx = d.fx; r.fy = d.fy; r.face = 1; return; } act = 'patrol'; } // l'exercice dans la cour de la caserne (drill.js) ; sans cour, la ronde
   if (act === 'rally') { const o = s.wd && s.wd.rally[i]; if (o) { r.tx = o.x; r.ty = o.y; return; } }
   if (act === 'patrol') { // ronde : garde entre sa porte et la place, brigand entre le camp et son guet sur la route ; demi-tour toutes les 40 min
     const far = Math.floor(s.minute / 40) & 1, w = e.work, c = e.hearth;
@@ -117,7 +118,8 @@ function goInside(s, i, n, r, e, inside) { // entrer chez soi (invisible, hors d
   if (inside) { // chez soi : un lit pour dormir, un siège sinon ; au-delà des places, près de l'âtre (masqué, case jamais praticable)
     const rm = roomAt(e.house[0], e.house[1]); let c = e.house;
     if (stepNpcRoutines.door && rm && !stepNpcRoutines.door(s, i, rm)) return; // sans clé ni personne pour ouvrir : il attend sur le seuil (keys.mayGoIn)
-    if (rm && rm.in) { c = roomNook(rm); for (const q of roomSpots(rm, r.act === 'sleep' ? 'bed' : 'seat')) if (!occupied(s, q[0], q[1], i)) { c = q; break; } }
+    const own = rm && rm.in && r.act === 'sleep' && stepNpcRoutines.bed ? stepNpcRoutines.bed(s, i, rm) : null; // son lit au dortoir (barracks.bunkFor)
+    if (rm && rm.in) { c = roomNook(rm); for (const q of own && !occupied(s, own[0], own[1], i) ? [own] : roomSpots(rm, r.act === 'sleep' ? 'bed' : 'seat')) if (!occupied(s, q[0], q[1], i)) { c = q; break; } }
     setNpc(s, i, { gridX: c[0], gridY: c[1] }); r.in = 1; r.sa = r.act; return;
   }
   if (occupied(s, r.hx, r.hy, i) || (s.wt && s.wt.cartAt && s.wt.cartAt.get(r.hx * 4096 + r.hy))) return; // le seuil est pris (quelqu'un, une charrette garée) : on attend
@@ -175,7 +177,7 @@ export function npcActivity(s, idx) {
   const r = s.rt && s.rt[idx];
   if (!r) return null;
   const n = getNpc(s, idx, N), home = n.gridX === r.tx && n.gridY === r.ty;
-  return { act: r.act, role: r.role, kind: r.kind, arrived: home || !!r.in, inside: !!r.in, fx: r.face ? r.fx : null, fy: r.face ? r.fy : null };
+  return { act: r.act, role: r.role, kind: r.kind, arrived: home || !!r.in, inside: !!r.in, fx: r.face ? r.fx : null, fy: r.face ? r.fy : null, dr: r.act === 'drill' ? r.drl | 0 : 0 }; // dr : rôle à l'exercice (drill.js)
 }
 
 // Le PNJ i dort-il à cette heure ? (stepAmbientLife : hors de la bulle, mêmes horaires que la routine, loups nocturnes compris)

@@ -13,6 +13,16 @@ export const JOBS = { farmer: ['hoe', 'harvest', 'sow', 'dig'], smith: ['forge_h
   scribe: ['write_desk', 'read', 'write_desk'], clerk: ['write_desk', 'read', 'think'], copyist: ['write_desk', 'read'], chronicler: ['write_desk', 'think', 'read'] }; // les quatre derniers : fil Écrits
 const CALM = /^(idle|idle_breath)?$/, SEATED = ['sit_warm', 'sit_ground', 'sit_drink', 'sit_eat'], PLAY = ['clap', 'dance', 'cheer', 'laugh'];
 
+// L'exercice (drill.js, rôle dr : 1 meneur, 2 et 3 assaut et parade, 4 seul) selon la minute de jeu : salut toutes les demi-heures, l'un
+// attaque pendant que l'autre pare (puis on change), le sergent crie les ordres, le solitaire fend l'air.
+function drillClip(dr, minute) {
+  const m = minute | 0; if (dr !== 1 && m % 30 === 0) return 'salute';
+  if (dr === 1) return m % 6 === 0 ? 'call_out' : m % 6 === 3 ? 'point' : 'hands_behind';
+  if (dr !== 2 && dr !== 3) return 'drill';
+  const k = m & 3, atk = (((m >> 3) & 1) === 0) === (dr === 2); if (k & 1) return 'guard_blade';
+  return atk ? (k ? 'slash_rise' : 'lunge_thrust') : (k ? 'block_high' : 'parry_high');
+}
+
 // Clip d'arrêt d'un PNJ : « base » est ce que donnaient la routine et l'humeur (npc_life.activityClip, life_anim), on l'enrichit.
 // a : activité (npc_routine) ; i : index ; minute : minute du jour ; mood : humeur (life_anim) ; trade : métier réel (livelihood.tradeOf).
 export function richClip(base, a, i, minute, mood, trade) {
@@ -23,6 +33,7 @@ export function richClip(base, a, i, minute, mood, trade) {
   if (mood === 'hurt') return CALM.test(base || '') ? 'hold_wound' : base;
   if (mood) return base; // peur, garde, alerte : life_anim a déjà choisi
   if (act === 'work') { const w = trade !== undefined ? workOf(a.role, trade, i, slot) : null; if (w) return w; const j = JOBS[a.role]; return j ? j[slot % j.length] : base; }
+  if (act === 'drill') return drillClip(a.dr, minute);
   if (act === 'eat') return slot % 3 === 2 ? 'sit_drink' : 'sit_eat';
   if (act === 'social' && base === 'sit_ground') return SEATED[slot % SEATED.length];
   if (act === 'social' && base === 'talk') return slot % 4 === 3 ? 'arms_crossed' : 'talk';

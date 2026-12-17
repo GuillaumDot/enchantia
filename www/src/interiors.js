@@ -31,7 +31,7 @@ const PLANS = {
   smithy: [['forge_master', 0, -0.98, 0, 'forge', 0.8], ['int_table_wood', -1.05, -1.2, 0, 'store'], ['prop_barrel', 1.1, -1.1, 0, 'store'], LCHEST, ['int_bench', 1.3, 0, -1, 'seat']],
   temple: [['shrine_z1', 0, -1.1, 0, 'altar', 0.9], ['int_candelabra', -1, -1.2, 0, 'store'], ['int_candelabra', 1, -1.2, 0, 'store'], BENCH, ['int_bench', 1.3, 0, -1, 'seat'], RUG, CANDLE, CANDLE2,
     ['int_chest', 1.24, -0.72, -1, 'chest', 0.8]], // le tronc des offrandes, au mur près de l'autel, scellé (lock_mech.js : sceau) ; il partage la case du candélabre : le sol libre ne change pas
-  barracks: [BED, ['int_cupboard', 0, -1.34, 0, 'store'], BED2, TABLE, CHAIR, LCHEST, ['prop_barricade', -1.3, 1.25, 1, '', 0.5]],
+  barracks: [BED, ['haystack', 0, -1.05, 0, 'bed', 0.42], BED2, ['int_bed', -1.1, 0.05, 0, 'bed'], ['int_chest', 1.25, 0.05, 3, 'chest', 0.8]], // dortoir : trois lits, une paillasse, le coffre de la chambrée (barracks.bunkFor)
   prison: [BED, ['prop_portcullis', 0, -0.52, 0, 'store', 0.95], BED2, ['int_table_wood', 1.18, 0, 1, 'seat'], CHAIR, LCHEST],
   bathhouse: [['prop_well', -1, -1, 0, 'store', 0.8], HEARTH, ['prop_well', 1, -1, 0, 'store', 0.8], ['int_bench', 1.3, 0, -1, 'seat'], BENCH, ['int_cupboard', 0, 1.36, 2, '', 0.01]],
   mill: [['prop_crate', -1.1, -1.1, 0, 'store'], ['mill', 0, -0.95, 0, 'store', 0.75], ['prop_barrel', 1.1, -1.1, 0, 'store'], ['int_bed', -1.1, 0.05, 0, 'bed'], TABLE, CHAIR],

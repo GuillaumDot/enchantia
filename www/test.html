@@ -721,6 +721,16 @@ Object.assign(EXPORTS, {
   inn_stay: 'INN innOf innStay innSleeps',
   chores: 'installChores stepChores' });
 // <<< puits et marchés
+// >>> casernes et royaume : listes ajoutées à part, pour ne pas heurter les lignes partagées (tools/addmod.mjs)
+CORE.push('barracks', 'drill', 'royals', 'crown_rule', 'mayor', 'kingdom'); ALL.push('barracks', 'drill', 'royals', 'crown_rule', 'mayor', 'kingdom');
+Object.assign(EXPORTS, {
+  barracks: 'BARRACKS GRADE_FR gradeOf gradeName wageOf lodgersOf chainOf drillDay stepBarracksDay bunkFor barracksLine',
+  drill: 'DRILL DRILL_ROLE yardOf drillPlan',
+  royals: 'ROYAL ROYAL_JOBS ROYAL_FR isRoyal royalName installRoyals heirOf familyOf syncRoyals royalsDay royalLine',
+  crown_rule: 'RULE TEMPER_FR PET_FR LEDGER_FR temperOf installRule ledger petition petitionsOf hearPetitions feastDay accountsOf ruleLine aidDay',
+  mayor: 'MAYOR mayorOf installMayors mayorsDay postStep boardKeys mayorLine',
+  kingdom: 'installKingdom kingdomDay kingdomStep kingdomBrief chainUp' });
+// <<< casernes et royaume
 const assert = (c, m) => { if (!c) throw new Error(m || 'assertion'); };
 async function test(name, fn) { try { await fn(); results.push([true, name]); } catch (e) { results.push([false, name, e && (e.stack || e.message) || String(e)]); } }
 const src = (m) => (globalThis.__readSrc ? globalThis.__readSrc(m) : fetch(SRC + m + '.js').then((r) => r.text()));
@@ -7936,6 +7946,91 @@ await test('Marché, taverne, auberge : le foyer va acheter ses vivres à l\'ét
   assert(/stepCarter\.inn/.test(await src('carter')), 'branché sur le meneur');
 });
 // <<< tests puits et marchés
+// >>> tests casernes et royaume
+await test('Casernes, famille royale, gouvernement du roi, maires : lits du dortoir, exercice dans la cour, grades et solde ; reine, héritiers, couronne au sang ; requêtes, fêtes, comptes ; un maire par bourg qui cloue les avis', async () => {
+  const X = async (m) => M[m] || await import(SRC + m + '.js'), SC = await X('sim_core'), B = M.barracks, D = M.drill, RY = M.royals, CRL = M.crown_rule, MY = M.mayor, KG = M.kingdom, CR = await X('crown'), AR = await X('army'), I = await X('interiors'), EC = await X('economy');
+  const LV = await X('livelihood'), NR = await X('npc_routine'), BD = await X('boards'), BS = await X('board_spot'), IR = await X('interact_realm'), NM = await X('npc_names'), GE = await X('gesture'), WQ = await X('world_quests'), NL = await X('npc_look'), RN = await X('realm_news'), RE = await X('realm');
+  const s = createWorldState(7); M.collide.installCollide(s, M.grid.getCell); SC.populateWorld(s, { name: 'Aldric' }); SC.installSim(s);
+  const R = s.w.rk, T0 = M.settlement.SETTLEMENTS[0], nm = (i) => NM.personOf(s, i).full; let ro = AR.rosters(s, R);
+  assert(NR.stepNpcRoutines.drill === D.drillPlan && NR.stepNpcRoutines.bed === B.bunkFor && CR.stepCrownDay.heir === RY.heirOf && CR.stepCrownDay.bounds && CR.stepCrownDay.court, 'branchements (npc_routine, crown)');
+  // grades et solde : recrue, soldat, sergent, capitaine
+  const u1 = R.u.findIndex((u) => u && !u.r && (ro[R.u.indexOf(u)] || []).length >= 2), cap = R.u[u1].c, man = ro[u1].find((i) => i !== cap);
+  assert(B.gradeOf(s, cap) === 3 && B.gradeOf(s, man) >= 1 && B.BARRACKS.pay.every((p, k) => !k || p > B.BARRACKS.pay[k - 1]), 'capitaine, soldat, et la solde suit le grade');
+  s.ext[man].enl = s.day; assert(B.gradeOf(s, man) === 0 && B.gradeName(s, man) === 'recrue' && B.wageOf(s, man) === B.BARRACKS.pay[0], 'la recrue de ses douze premiers jours');
+  // galons : un sergent pour quatre hommes, dès trois
+  const done = B.stepBarracksDay(s, R, ro);
+  R.u.forEach((u, k) => { const men = ro[k].filter((i) => i !== u.c), sg = men.filter((i) => s.ext[i].sgt).length; assert(sg === (men.length >= 3 ? Math.max(1, Math.floor(men.length / 4)) : 0), 'sergents de l\'unité ' + k + ' : ' + sg + '/' + men.length); });
+  assert(done && done.up >= 0 && !s.ext[cap].sgt, 'le capitaine n\'est pas sergent');
+  // l'exercice fait monter : la main se fait à l'arme, un niveau tous les quelques jours, jusqu'au plafond du grade
+  setNpc(s, man, { level: 3 }); delete s.ext[man].enl; let up = 0; for (let d = 0; d < 6; d++) if (B.drillDay(s, man, B.BARRACKS.cap[1])) up++;
+  assert(up >= 2 && getNpc(s, man).level === 3 + up && s.ext[man].kn && Object.keys(s.ext[man].kn).length, 'six jours d\'exercice : +' + up + ' niveaux, et la main à l\'arme');
+  setNpc(s, man, { level: B.BARRACKS.cap[1] }); assert(!B.drillDay(s, man, B.BARRACKS.cap[1]), 'au plafond de son grade, l\'exercice entretient sans faire monter');
+  // dortoir : un lit à chacun, ceux des deux veilles de nuit partagent le leur
+  const bar = T0.lots.find((l) => l.loc === 'barracks'), rm = I.roomAt(bar.x, bar.y) || I.ROOMS.find((r) => r.type === 'barracks' && r.town === T0.id), L = B.lodgersOf(s, bar.door);
+  assert(rm && L.length >= 4, 'la caserne de Brumeval loge sa troupe : ' + L.length);
+  const bed = (i) => B.bunkFor(s, i, rm), beds = I.roomSpots(rm, 'bed').map((c) => c + ''), q0 = L.filter((i) => s.ext[i].qt === 0), q1 = L.filter((i) => s.ext[i].qt === 1);
+  assert(L.every((i) => bed(i) && beds.includes(bed(i) + '')) && beds.length >= 4, 'chacun son lit ou sa paillasse au dortoir');
+  if (q0.length && q1.length) assert(bed(q0[0]) + '' === bed(q1[0]) + '', 'lits chauds : la première veille se couche dans le lit de la seconde');
+  // l'exercice dans la cour : un meneur, des paires face à face, hors des maisons
+  const kind = 'w' + s.ext[L[0]].qt; s.minute = 600; const P = L.filter((i) => 'w' + s.ext[i].qt === kind).map((i) => [i, D.drillPlan(s, i, getNpc(s, i), { kind })]).filter((x) => x[1]);
+  const lead = P.filter((x) => x[1].role === D.DRILL_ROLE.lead), pairs = P.filter((x) => x[1].role === D.DRILL_ROLE.atk);
+  assert(P.length >= 2 && lead.length === 1 && new Set(P.map((x) => x[1].x + ',' + x[1].y)).size === P.length && P.every((x) => !I.roomAt(x[1].x, x[1].y) && !s.blocked(x[1].x, x[1].y)), 'la cour : un meneur, chacun sa case : ' + P.map((x) => x[1].role).join(''));
+  for (const [, a] of pairs) { const b = P.find((x) => x[1].role === D.DRILL_ROLE.def && x[1].x === a.fx && x[1].y === a.fy); assert(b && b[1].fx === a.x && b[1].fy === a.y, 'assaut et parade face à face'); }
+  const clips = new Set(); for (let m = 600; m < 640; m++) { clips.add(GE.richClip('idle', { act: 'drill', arrived: true, dr: 2 }, 3, m, '', 'soldier')); clips.add(GE.richClip('idle', { act: 'drill', arrived: true, dr: 1 }, 3, m, '', 'soldier')); }
+  assert(['lunge_thrust', 'parry_high', 'guard_blade', 'salute', 'call_out'].every((c) => clips.has(c)), 'gestes de l\'exercice : ' + [...clips].join(' '));
+  // la famille royale : reine, héritier adulte, cadet ; leur bourse sort du trésor
+  const k = CR.kingOf(s), F = RY.familyOf(s, k), q = [...F].find((x) => x[1] === 'consort'), kids = [...F].filter((x) => x[1] === 'prince').map((x) => x[0]);
+  assert(q && s.ext[k].spouse === q[0] && s.ext[q[0]].spouse === k && kids.length === 2 && kids.every((c) => s.ext[c].parents.includes(k)) && kids.some((c) => (getNpc(s, c).ageLife & 7) === 3) && kids.some((c) => (getNpc(s, c).ageLife & 7) === 2), 'une reine, un aîné, un cadet');
+  assert(/^(Reine|Prince) /.test(nm(q[0])) && /^Roi /.test(nm(k)) && LV.tradeOf(s, k) === 'court' && NL.npcRole(getNpc(s, q[0]), s.ext[q[0]]) === 'consort', 'titres et rang : ' + nm(q[0]));
+  const kc = getNpc(s, k).copper, rest = RY.royalsDay.purse(s, R, 6); assert(rest === 2 && getNpc(s, k).copper === kc + 1 && RY.royalsDay.purse(s, R, 40) === 40 - RY.ROYAL.purse * 4, 'les bourses sortent du train de la cour, le reste va au bourg');
+  const c0 = R.c, fam = RY.royalsDay(s, R, 100); assert(fam.purse === RY.ROYAL.purse * 4 && R.c === c0 - fam.alms, 'aumônes du trésor ; bourses du jour déjà payées par la cour');
+  RY.installRoyals(s, R); assert(RY.familyOf(s).size === 3, 'pas de seconde famille');
+  // les maires : un par bourg qui a un panneau, lettré, près du panneau
+  const towns = M.settlement.SETTLEMENTS.filter((t) => t.r > 0 && t.kind !== 'cross' && BS.boardAt(t.id));
+  for (const t of towns) { const m = MY.mayorOf(s, t.id), b = BS.boardAt(t.id); assert(m >= 0 && s.ext[m].job === 'mayor' && s.ext[m].town === t.id && LV.tradeOf(s, m) === 'mayor' && s.ext[m].unit === undefined && Math.max(Math.abs(s.ext[m].work[0] - b.x), Math.abs(s.ext[m].work[1] - b.y)) <= 1, 'le maire de ' + t.name); }
+  // la disette : la prime vient du maire, il la cloue à son passage, et il écrit au roi
+  const V = towns.find((t) => t.id !== 0 && t.kind !== 'hamlet'), tv = EC.townOf(s, V.id), mv = MY.mayorOf(s, V.id); tv.want = 3; tv.g[0] = 0; tv.g[1] = 0; s.wt.nd = null;
+  const food = WQ.needsOf(s, V.id).find((d) => d.k === 'food'); assert(food && food.giver === mv, 'la prime de la disette est celle du maire');
+  s.myb = { [V.id]: new Set() }; assert(!BD.boardOf(s, V.id).bounties.length && BD.boardOf(s, V.id, true).bounties.some((b) => b.id === food.id), 'pas encore clouée');
+  s.minute = 15 * 60; MY.postStep(s); assert(BD.boardOf(s, V.id).bounties.some((b) => b.id === food.id) && s.events.some((e) => e.t === 'posted' && e.town === V.id && e.idx === mv), 'le maire l\'a clouée à son passage');
+  R.pt = []; R.nf = []; const out = MY.mayorsDay(s, R, { threats: {}, held: {} }); assert(out.asked >= 1 && R.pt.some((p) => p[0] === V.id && p[1] === 0), 'requête de grain au roi');
+  assert(!CRL.petition(s, R, V.id, 0), 'une seule requête à la fois');
+  // l'audience : le roi achète le grain au bourg qui en a de trop ; le trésor paie la caisse du vendeur
+  const sum = () => R.c + Object.values(s.w.eco.t).reduce((a, t) => a + t.c, 0), g0 = tv.g[0], m0 = sum(); R.c = Math.max(R.c, 3000);
+  const m1 = sum(), heard = CRL.hearPetitions(s, R, 100, ro); assert(heard.length && heard[0][2] && tv.g[0] > g0 && Math.abs(sum() - m1) < 1e-6 && R.log.some((l) => l[1] === 'relief' && l[2] === V.id), 'grain accordé, l\'argent ne se perd pas : ' + JSON.stringify(heard));
+  assert(m0 <= m1, 'trésor');
+  // refus : trésor vide, le bourg s'en souvient et ne redemande pas tout de suite
+  R.c = 0; tv.cold = 3; const a0 = (R.ur[V.id] || [0])[0]; CRL.petition(s, R, V.id, 1); CRL.hearPetitions(s, R, 100, ro);
+  assert(R.log.some((l) => l[1] === 'refused') && (!R.ur[V.id] || R.ur[V.id][0] > a0) && !CRL.petition(s, R, V.id, 1), 'refusée : colère, et pas de nouvelle requête avant douze jours');
+  // une bande menace un bourg sans troupe : le maire engage des miliciens parmi les pauvres et demande des soldats
+  const H = towns.find((t) => t.id !== 0 && !R.u.some((u) => u && u.t === t.id)) || V, th = EC.townOf(s, H.id); th.c = 2000; let poor = 0;
+  for (let i = 0; i < s.npcCount && poor < 2; i++) { const e = s.ext[i]; if (e && e.town === H.id && LV.tradeOf(s, i) === 'peasant' && (getNpc(s, i).ageLife & 7) === 3 && e.job !== 'mayor') { e.job = 'beggar'; poor++; } }
+  const hm = MY.mayorsDay(s, R, { threats: { [H.id]: 1 }, held: {} }); assert(hm.hired >= 1 && s.events.some((e) => e.t === 'hired' && e.town === H.id) && R.pt.some((p) => p[0] === H.id && p[1] === 3), 'milicien engagé, soldats demandés : ' + JSON.stringify(hm));
+  const mil = s.events.filter((e) => e.t === 'hired').pop().idx; assert(s.ext[mil].guet && NL.npcRole(getNpc(s, mil), s.ext[mil]) === 'guard' && B.gradeOf(s, mil) === 1, 'le pauvre devient milicien');
+  // à qui répond chacun : soldat -> sergent / capitaine -> maire -> roi ; le maire, au roi
+  const up1 = KG.chainUp(s, man); assert(up1.length && up1[up1.length - 1].idx === CR.kingOf(s) && (T0.id !== s.ext[man].town ? true : true), 'le roi au sommet');
+  const ch = IR.realmChoices(s, mv).find((c) => c.k === 'r_rank'); assert(ch && /mairie/.test(IR.realmChoose(s, mv, 'r_rank').text) && /roi/.test(IR.realmChoose(s, mv, 'r_rank').text), 'le maire dit sa charge');
+  assert(/sergent|exercice/i.test(IR.realmChoose(s, man, 'r_rank').text), 'le soldat parle de sa caserne');
+  // fête : le trésor déborde au conseil, la capitale en profite
+  R.c = 50000; R.cn = s.day; const cc = EC.townOf(s, 0).c, fe = CRL.feastDay(s, R, 100); assert(CRL.temperOf(s, R) === 1 ? fe === 0 : fe > 0 && EC.townOf(s, 0).c === cc + fe, 'fête à la cour : ' + fe);
+  const acc = CRL.accountsOf(R); assert(acc.cur.length === 7 && acc.cur[0][0] === 'dîme', 'comptes du royaume');
+  // trésor à sec : aide extraordinaire des bourgs gardés dont la caisse déborde, l'argent passe de la caisse au trésor
+  const AT = EC.townOf(s, H.id); AT.c = CR.CROWN.floor * AT.pop * 10; R.c = 0; const tot = AT.c, ag = CRL.aidDay(s, R, 100, { [H.id]: 1 });
+  assert(ag > 0 && R.c === ag && AT.c === tot - ag && R.log.some((l) => l[1] === 'aid') && CRL.aidDay(s, R, 100, {}) === 0, 'aide extraordinaire : ' + ag);
+  R.c = 50000; assert(CRL.aidDay(s, R, 100, { [H.id]: 1 }) === 0, 'trésor plein : pas d\'aide');
+  // le roi meurt : son aîné est couronné, la reine devient reine mère, le cadet reste prince
+  const heir = RY.heirOf(s, R), old = CR.kingOf(s); assert(heir >= 0 && s.ext[heir].job === 'prince' && (getNpc(s, heir).ageLife & 7) === 3, 'l\'héritier est l\'aîné');
+  setNpc(s, old, { bitFlags: (getNpc(s, old).bitFlags & ~FL.ALIVE) | FL.DEAD }); CR.stepCrownDay(s, R, 100, 10, 3);
+  assert(CR.kingOf(s) === heir && s.ext[heir].job === 'king' && R.log.some((l) => l[1] === 'heir_crowned'), 'la couronne au sang');
+  RY.syncRoyals(s, R); assert(s.ext[q[0]].job === 'dowager' && kids.filter((c) => c !== heir).every((c) => s.ext[c].job === 'prince'), 'reine mère et cadet');
+  // le maire meurt : un autre le remplace le lendemain, la nouvelle court
+  setNpc(s, mv, { bitFlags: (getNpc(s, mv).bitFlags & ~FL.ALIVE) | FL.DEAD }); MY.mayorsDay(s, R, { threats: {}, held: {} });
+  assert(MY.mayorOf(s, V.id) >= 0 && MY.mayorOf(s, V.id) !== mv && R.log.some((l) => l[1] === 'mayor_new' && l[2] === V.id) && RN.NEWS_SAY.mayor_new, 'un nouveau maire');
+  assert(RE.realmCheck(s) === '', RE.realmCheck(s));
+  const sv = await M.save.saveLocalTlv(s), s2 = await M.save.loadLocalTlv(sv.bytes);
+  assert(JSON.stringify(s2.w.my) === JSON.stringify(s.w.my) && JSON.stringify(s2.w.rk) === JSON.stringify(R) && s2.ext[mil].guet && sv.size < 90000, 'sauvegardé : ' + sv.size + ' octets');
+});
+// <<< tests casernes et royaume
 const ok = results.filter((r) => r[0]).length;
 const lines = results.map((r) => (r[0] ? '✅ ' : '❌ ') + r[1] + (r[2] ? '\n   ' + r[2] : ''));
 globalThis.__RESULTS__ = { ok, total: results.length, lines };
