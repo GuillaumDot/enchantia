@@ -8,11 +8,11 @@ import { occupied } from './npc_path.js';
 import { beastTemper, isPredator, isPrey, fireNear } from './beast_mood.js';
 import { eats, faunaOf } from './fauna.js';
 import { quicker } from './initiative.js';
+import { fleeLag, fleeStep, stalkHold } from './herd_run.js'; // la harde part en décalé et garde son cap ; le loup se fige quand la proie guette
 
 const FL = MATH_CAPS.FLAGS, N = {}, T = {}, P = {}, O = {}, NEAR = MATH_CAPS.NEAR_M / MATH_CAPS.CELL_M;
 export const HUNT = { hunger: 90, roam: 125, scav: 60, see: 9, give: 15, chaseT: 320, eatT: 420, panic: 6, herd: 7, calmT: 60, growl: 5 };
 const SEE_PLAYER = [6, 3, 2]; // distance de fuite du cerf selon la posture du joueur (debout / accroupi / couché)
-const D8 = [[1, 0], [-1, 0], [0, 1], [0, -1], [1, 1], [-1, 1], [1, -1], [-1, -1]];
 const cheb = (a, b) => Math.max(Math.abs(a.gridX - b.gridX), Math.abs(a.gridY - b.gridY));
 const free = (s, x, y, i) => !(s.blocked && s.blocked(x, y, i)) && !occupied(s, x, y, i);
 const awake = (n) => (n.bitFlags & (FL.ALIVE | FL.ASLEEP | FL.COMBAT)) === FL.ALIVE;
@@ -44,20 +44,10 @@ function stepToward(s, i, n, x, y) { // un pas vers (x, y), en glissant le long 
 }
 strike.toward = stepToward;
 
-function stepAway(s, i, n, x, y) { // la case libre voisine la plus éloignée de la menace (x, y)
-  let bx = 0, by = 0, bd = Math.hypot(n.gridX - x, n.gridY - y) + 0.2;
-  for (const [ax, ay] of D8) {
-    const xx = n.gridX + ax, yy = n.gridY + ay, d = Math.hypot(xx - x, yy - y);
-    if (d > bd && free(s, xx, yy, i)) { bd = d; bx = ax; by = ay; }
-  }
-  if (!bx && !by) return false;
-  setNpc(s, i, { gridX: n.gridX + bx, gridY: n.gridY + by }); return true;
-}
-
-function flee(s, eco, i, n, x, y) {
+function flee(s, eco, i, n, x, y, lag = 0) { // lag : elle part quelques pas de simulation après sa voisine (w)
   const o = eco[i];
   if (o && o.st === 'flee') { o.x = x; o.y = y; o.t = s.tick + HUNT.calmT; return; }
-  eco[i] = { st: 'flee', x, y, t: s.tick + HUNT.calmT };
+  eco[i] = { st: 'flee', x, y, t: s.tick + HUNT.calmT, w: s.tick + lag };
   setNpc(s, i, { bitFlags: (n.bitFlags | FL.FLEE) & ~FL.ASLEEP });
 }
 // Met la bête i en fuite (npc_react : bête blessée par la garde qui regagne sa tanière).
@@ -84,7 +74,7 @@ function scan(s, eco, p) { // 1 fois par seconde : qui chasse quoi, qui prend pe
       }
       const dp = cheb(n, p), wild = !e.kind || !!faunaOf(e), chicken = e.kind === 'chicken'; // le chamois fuit l'homme comme le cerf
       if (bd === 99 && ((wild && dp <= sight) || (chicken && dp <= 1))) { bd = dp; tx = p.gridX; ty = p.gridY; }
-      if (bd < 99) { flee(s, eco, i, n, tx, ty); if (!chicken || bd !== dp) for (const j of near) { const g = s.ext[j]; if (j !== i && g && g.grp === e.grp && e.grp !== undefined) { const q = getNpc(s, j, O); if (q.bitFlags & FL.ALIVE && cheb(q, n) <= HUNT.herd) flee(s, eco, j, q, tx, ty); } } }
+      if (bd < 99) { flee(s, eco, i, n, tx, ty); if (!chicken || bd !== dp) for (const j of near) { const g = s.ext[j]; if (j !== i && g && g.grp === e.grp && e.grp !== undefined) { const q = getNpc(s, j, O); if (q.bitFlags & FL.ALIVE && cheb(q, n) <= HUNT.herd) flee(s, eco, j, q, tx, ty, fleeLag(s, i, j, cheb(q, n))); } } }
       continue;
     }
     if (!isPredator(n, e) || eco[i]) continue;
@@ -133,14 +123,15 @@ export function stepEcoHunt(s) {
     live++;
     if (o.st === 'flee') {
       if (s.tick > o.t) { end(s, eco, i, n); continue; }
-      if ((s.tick + i) % (young || (s.ext[i] && s.ext[i].kind) ? 6 : 5) === 0) stepAway(s, i, n, o.x, o.y);
+      if (o.w > s.tick) continue; // elle lève la tête avant de détaler (life_anim : alerte)
+      if ((s.tick + i) % (young || (s.ext[i] && s.ext[i].kind) ? 6 : 5) === 0) fleeStep(s, eco, i, n, o, free);
       continue;
     }
     const q = getNpc(s, o.tg, T), d = cheb(n, q), wolf = (n.beastVar & 3) === 0;
     if (o.st === 'stalk') { // approche au pas ; à portée de vue, la course commence
       if (!(q.bitFlags & FL.ALIVE) || s.tick > o.t) { end(s, eco, i, n, 200); continue; }
       if (d <= HUNT.see - 2) { o.st = 'chase'; o.t = s.tick + HUNT.chaseT; if (quicker(s, o.tg, i)) flee(s, eco, o.tg, q, n.gridX, n.gridY); else o.frz = s.tick + 15; if (wolf && !(s.ext[i].lead >= 0)) s.events.push({ t: 'howl', idx: i, tick: s.tick }); }
-      else if ((s.tick + i) % 8 === 0) stepToward(s, i, n, q.gridX, q.gridY);
+      else if (!stalkHold(s, o, d) && (s.tick + i) % stalkHold.period(d) === 0) stepToward(s, i, n, q.gridX, q.gridY);
       continue;
     }
     if (o.st === 'chase') {
