@@ -6,6 +6,7 @@ import { MATH_CAPS } from './data_world.js';
 import { getNpc, setNpc, hash2D } from './state.js';
 import { occupied } from './npc_path.js';
 import { beastTemper, isPredator, isPrey, fireNear } from './beast_mood.js';
+import { eats, faunaOf } from './fauna.js';
 import { quicker } from './initiative.js';
 
 const FL = MATH_CAPS.FLAGS, N = {}, T = {}, P = {}, O = {}, NEAR = MATH_CAPS.NEAR_M / MATH_CAPS.CELL_M;
@@ -81,7 +82,7 @@ function scan(s, eco, p) { // 1 fois par seconde : qui chasse quoi, qui prend pe
         const o = eco[j]; if (!o || o.st !== 'chase' || j === i || (o.tg === i && o.frz > s.tick)) continue; // prise sur le vif : elle reste figée un instant
         const q = getNpc(s, j, O), d = cheb(q, n); if (d < bd && d <= HUNT.panic) { bd = d; tx = q.gridX; ty = q.gridY; }
       }
-      const dp = cheb(n, p), wild = !e.kind, chicken = e.kind === 'chicken';
+      const dp = cheb(n, p), wild = !e.kind || !!faunaOf(e), chicken = e.kind === 'chicken'; // le chamois fuit l'homme comme le cerf
       if (bd === 99 && ((wild && dp <= sight) || (chicken && dp <= 1))) { bd = dp; tx = p.gridX; ty = p.gridY; }
       if (bd < 99) { flee(s, eco, i, n, tx, ty); if (!chicken || bd !== dp) for (const j of near) { const g = s.ext[j]; if (j !== i && g && g.grp === e.grp && e.grp !== undefined) { const q = getNpc(s, j, O); if (q.bitFlags & FL.ALIVE && cheb(q, n) <= HUNT.herd) flee(s, eco, j, q, tx, ty); } } }
       continue;
@@ -93,11 +94,11 @@ function scan(s, eco, p) { // 1 fois par seconde : qui chasse quoi, qui prend pe
       if (j === i) continue;
       const q = getNpc(s, j, O), d = cheb(q, n);
       if (q.bitFlags & FL.CARCASS && d <= HUNT.see && d < bd + 4) { tg = j; bd = d - 4; eat = true; } // une carcasse vaut mieux qu'une course
-      else if (!eat && n.hunger >= HUNT.hunger && q.bitFlags & FL.ALIVE && isPrey(q, s.ext[j]) && d <= HUNT.see && d < bd && !fireNear(s, q.gridX, q.gridY)) { tg = j; bd = d; }
+      else if (!eat && n.hunger >= HUNT.hunger && q.bitFlags & FL.ALIVE && isPrey(q, s.ext[j]) && eats(e, q, s.ext[j]) && d <= HUNT.see && d < bd && !fireNear(s, q.gridX, q.gridY)) { tg = j; bd = d; }
     }
     let st = eat ? 'eat' : 'chase';
     if (tg < 0 && n.hunger >= HUNT.roam) { // rien en vue et le ventre vide : maraude vers la proie la plus proche de la région
-      for (const j of near) { const q = getNpc(s, j, O), d = cheb(q, n); if (j !== i && q.bitFlags & FL.ALIVE && isPrey(q, s.ext[j]) && d < bd) { tg = j; bd = d; } }
+      for (const j of near) { const q = getNpc(s, j, O), d = cheb(q, n); if (j !== i && q.bitFlags & FL.ALIVE && isPrey(q, s.ext[j]) && eats(e, q, s.ext[j]) && d < bd) { tg = j; bd = d; } } // le renard ne court pas la vache
       st = 'stalk';
     }
     if (tg < 0) continue;

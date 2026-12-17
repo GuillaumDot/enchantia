@@ -7,7 +7,7 @@ import { getNpc } from './state.js';
 import { execAction } from './combat.js';
 import { squadPlan } from './squad.js';
 import { occupied } from './npc_path.js';
-import { isPrey } from './beast_mood.js';
+import { isPrey } from './beast_mood.js'; import { tameKind, faunaOf } from './fauna.js';
 import { foes, inParty, sideOf, REL, SIDE } from './relations.js';
 import { RESTRAIN, restraintOf } from './restraint.js'; import { armUp } from './afflict.js'; import { comboAct } from './combo_ai.js';
 
@@ -40,7 +40,7 @@ export function fightPlan(s, idx) {
   if (R) return R.k === 'leave' ? { target: -1, run: FIGHT.limp, n: 0 } : { target: t0, stance: R.k, n: 0 };
   if (n.bitFlags & FL.BEAST) {
     if (e.boss || e.tamed) return null;
-    if (e.kind || isPrey(n, e)) return { target: -1, run: low < 0.6 ? FIGHT.limp : FIGHT.run, n: 0 }; // gibier, bétail : la fuite
+    if (tameKind(e) || isPrey(n, e) || (faunaOf(e) && faunaOf(e).flee)) return { target: -1, run: low < 0.6 ? FIGHT.limp : FIGHT.run, n: 0 }; // gibier, bétail, renard : la fuite (le lynx et la goule se battent)
     if (e.grp === undefined || (n.beastVar & 3) === 2) return null; // bête « à l'ancienne », ours : jusqu'au bout
     if (low < REL.hurt) return rout(s, idx, e, FIGHT.limp);
     if ((n.beastVar & 3) === 0 && low < FIGHT.alone) { // loup entamé dont la meute est tombée : il ne reste pas seul

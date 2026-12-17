@@ -11,10 +11,11 @@ import { getNpc } from './state.js';
 import { SETTLEMENTS, ROADS } from './settlement.js';
 import { SITES } from './settle_sites.js';
 import { worldOf } from './climate.js';
+import { tameKind } from './fauna.js';
 
 const FL = MATH_CAPS.FLAGS, N = {}, P = {}, NEAR = MATH_CAPS.NEAR_M / MATH_CAPS.CELL_M + 6, WILD = ['wolf', 'boar', 'bear', 'stag'];
 export const CAUSE = Object.freeze({ window: 7, serious: 3, grave: 5, base: 1000, site: 900 }); // fenêtre des méfaits (jours), seuils de gravité, premiers numéros de groupe
-export const CAUSE_KINDS = Object.freeze(['herd', 'pack', 'bear', 'apex', 'band', 'hold', 'gang', 'camp', 'hermit']);
+export const CAUSE_KINDS = Object.freeze(['herd', 'pack', 'bear', 'apex', 'band', 'hold', 'gang', 'camp', 'hermit', 'fox', 'lynx', 'ghoul']);
 const TOWNS = SETTLEMENTS.filter((t) => t.r > 0), BY_KEY = Object.fromEntries(SETTLEMENTS.map((t) => [t.key, t]));
 const PLACES = [...TOWNS, ...SITES];
 
@@ -37,7 +38,7 @@ export function groupsOf(s, fresh = false) {
     let g = I.G.get(e.grp);
     if (!g) I.G.set(e.grp, g = { id: e.grp, ids: [], n: 0, ad: 0, lead: -1, x: 0, y: 0, hun: 0, sp: '', near: false, farm: e.farm, host: false, hum: !(f & FL.BEAST) });
     g.ids.push(i); g.n++; g.hun += n.hunger;
-    if (f & FL.BEAST ? (n.stage | 0) >= 1 || !!e.kind : (n.ageLife & 7) >= 3) g.ad++;
+    if (f & FL.BEAST ? (n.stage | 0) >= 1 || tameKind(e) : (n.ageLife & 7) >= 3) g.ad++; // bétail et monstres : adultes ; renardeau, chamois d'un an : petits
     if (g.lead < 0 || (!(e.lead >= 0) && s.ext[g.lead].lead >= 0)) g.lead = i; // le chef : celui qui ne suit personne
     if (f & FL.HOSTILE) g.host = true;
     if (p && Math.abs(n.gridX - p.gridX) <= NEAR && Math.abs(n.gridY - p.gridY) <= NEAR) g.near = true;
@@ -97,8 +98,9 @@ const WHO = { // [un seul, plusieurs (n)]
   stag: ['Un cerf isolé', (n) => `Une harde de ${n} cerfs`], boar: ['Un sanglier solitaire', (n) => `Une compagnie de ${n} sangliers`], wolf: ['Un loup solitaire', (n) => `Une meute de ${n} loups`],
   bear: ['Un ours', (n) => `${n} ours`], wyrm: ['Le wyrm', () => 'Le wyrm'], eel: ['Le serpent géant', () => 'Le serpent géant'], bandit: ['Un brigand isolé', (n) => `Une bande de ${n} brigands`],
   folk: ['Un chasseur', (n) => `${n} chasseurs`], mage: ['Un mage ermite', (n) => `${n} ermites`], thief: ['Un voleur', (n) => `Une pègre de ${n} voleurs`],
-  outlaw: ['Un banni retranché', (n) => `${n} hors-la-loi retranchés`] };
-const PREY = { stag: 'les cerfs', boar: 'les sangliers', wolf: 'les loups' };
+  outlaw: ['Un banni retranché', (n) => `${n} hors-la-loi retranchés`],
+  fox: ['Un renard', (n) => (n === 2 ? 'Un couple de renards' : `Une famille de ${n} renards`)], lynx: ['Un lynx', (n) => `Une mère lynx et ${n === 2 ? 'son petit' : `ses ${n - 1} petits`}`], chamois: ['Un chamois isolé', (n) => `Une harde de ${n} chamois`], ghoul: ['Une goule', (n) => `Un nid de ${n} goules`] };
+const PREY = { stag: 'les cerfs', boar: 'les sangliers', wolf: 'les loups', chamois: 'les chamois', fox: 'les renards' };
 const ORIGIN = { ruin: (t) => `des paysans ${placeOf(t)} ruinés par la disette`, desert: (t) => `des déserteurs de la garde ${placeOf(t)}`, banned: (t) => `des bannis ${placeOf(t)}`, hunger: (t) => `des affamés ${placeOf(t)}` };
 const many = (n, one, more) => `${n} ${n > 1 ? more : one}`, v = (c, one, more) => (c.n > 1 ? more : one);
 const DOING = {
@@ -112,6 +114,11 @@ const DOING = {
   hold: { plot: (c) => `${v(c, 'tient son', 'tiennent leur')} repaire au fond des bois et ${v(c, 'complote', 'complotent')} contre le roi${c.purse ? ` : un trésor de ${c.purse} pièces` : ''}` },
   gang: { theft: (c) => `vole la nuit le grenier et les bourses ${placeOf(townName(c.town))}${c.toll ? ` : ${many(c.toll, 'vol', 'vols')} en ${CAUSE.window} jours` : ''}`, idle: () => 'se tient tranquille : la ville mange à sa faim' },
   camp: { hunt: (c) => `${v(c, 'campe', 'campent')} là où passe le gibier`, starve: (c) => `${v(c, "n'a plus de gibier : il lèvera", "n'ont plus de gibier : ils lèveront")} le camp`, roam: (c) => `${v(c, 'a', 'ont')} suivi le gibier` },
+  fox: { hunt: () => 'chasse les lièvres et les mulots de la lisière', raid: (c) => `affamé, vient la nuit prendre les poules ${placeOf(townName(c.town))}${c.toll ? ` : ${many(c.toll, 'poule prise', 'poules prises')} en ${CAUSE.window} jours` : ''}`,
+    starve: () => 'maigrit : plus un lièvre à prendre', roam: () => 'a changé de lisière' },
+  lynx: { hunt: (c) => `chasse sans bruit ${PREY[c.preySp] || 'les chamois et les lièvres'} de son territoire`, raid: (c) => `affamé, prend les chèvres ${placeOf(townName(c.town))}`, starve: () => 'ne trouve plus de gibier', roam: () => 'a cherché un territoire plus giboyeux' },
+  ghoul: { den: (c) => `${v(c, 'dort', 'dorment')} le jour sous les pierres et ${v(c, 'sort', 'sortent')} la nuit`, feed: (c) => `${v(c, 'dévore', 'dévorent')} les morts laissés sans sépulture`, dig: (c) => `${v(c, 'fouille', 'fouillent')} les tombes la nuit`,
+    raid: (c) => `affamées, s'en prennent la nuit au bétail ${placeOf(townName(c.town))}`, starve: (c) => `${v(c, 'dépérit', 'dépérissent')} : plus un mort à ronger` },
   hermit: { vexed: (c) => `${v(c, 'est trop souvent dérangé', 'sont trop souvent dérangés')} pour trouver la paix`, train: (c) => `${v(c, 'vit', 'vivent')} à l'écart de tout pour s'exercer en paix${c.quiet ? ` : ${many(c.quiet, 'jour', 'jours')} de calme` : ''}`, roam: () => 'a été dérangé : il a cherché un coin plus tranquille', trade: (c) => `${v(c, 'est descendu troquer ses', 'sont descendus troquer leurs')} simples contre du pain` }
 };
 
@@ -122,7 +129,7 @@ export function causeLine(c) {
   return `${who}, ${c.where}${what ? ', ' + what : ''}.${from}`;
 }
 
-const WHY = { herd: 'graze', pack: 'prey', bear: 'forage', apex: 'feed', band: 'loot', hold: 'plot', gang: 'need', camp: 'game', hermit: 'quiet' };
+const WHY = { herd: 'graze', pack: 'prey', bear: 'forage', apex: 'feed', band: 'loot', hold: 'plot', gang: 'need', camp: 'game', hermit: 'quiet', fox: 'prey', lynx: 'prey', ghoul: 'dead' };
 const SP = { hold: 'outlaw', gang: 'thief', hermit: 'mage' }, FED = { band: 1, hold: 1, camp: 1, hermit: 1 };
 function sheet(s, g, r, I) {
   const w = whereIs(g.x, g.y), t = r.t, toll = Math.round(tally.of(s, r));

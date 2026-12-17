@@ -4,6 +4,7 @@
 import { MATH_CAPS } from './data_world.js';
 import { getNpc } from './state.js';
 import { bloodScent } from './wounds.js';
+import { faunaOf, tameKind, nightOut } from './fauna.js';
 
 const FL = MATH_CAPS.FLAGS, O = {}, Q = {};
 export const TEMPER = Object.freeze({ FEAR: 0, WARY: 1, ANGRY: 2 });
@@ -39,6 +40,7 @@ export function beastTemper(s, i, n) {
   if (d > MOOD.far) return 2;
   if ((e.prov | 0) > s.tick) return 2; // provoquée (blessée par le joueur ou les siens)
   const hurt = n.hp < n.maxHp * 0.35, starving = n.hunger > 200 || (v === 0 && d <= 8 && bloodScent(s, s.playerIdx) > 0); // l'odeur du sang rend la meute hardie (wounds.js)
+  if (faunaOf(e)) return faunaTemper(s, e, n, p, d, hurt, starving);
   if (hurt) return v === 2 ? 2 : 0; // l'ours blessé devient fou, les autres décrochent
   if (!starving && (fireNear(s, p.gridX, p.gridY) || fireNear(s, n.gridX, n.gridY))) return 1; // le feu les tient à distance
   if (v === 0) { // loup : hardi en meute ou affamé, prudent à deux, fuyant seul
@@ -53,6 +55,16 @@ export function beastTemper(s, i, n) {
   return 1;
 }
 
-// Espèce chasseuse (loup, ours hors bétail / wyrm) ; proie (cerf, bétail, marcassin).
-export const isPredator = (n, e) => !!(n.bitFlags & FL.BEAST) && !(e && (e.kind || e.tamed || e.follow)) && ((n.beastVar & 3) === 0 || (n.beastVar & 3) === 2);
+// Renard : fuit, sauf acculé. Lynx : se tient à l'écart, gronde si l'on approche, frappe à deux pas ou blessé, ou près de ses petits.
+// Goule : la nuit elle attaque, le jour elle se terre ; le feu et la blessure la font fuir (fauna.js).
+function faunaTemper(s, e, n, p, d, hurt, starving) {
+  const k = e.kind, fire = fireNear(s, p.gridX, p.gridY) || fireNear(s, n.gridX, n.gridY);
+  if (k === 'fox') return d <= 1 && !hurt ? 1 : 0;
+  if (k === 'ghoul') return fire || hurt ? 0 : nightOut(s.minute) || starving ? 2 : 1;
+  if (hurt || d <= 2 || cubNear(s, e.grp, p)) return 2;
+  return fire ? 1 : d <= 6 || starving ? 1 : 0;
+}
+
+// Espèce chasseuse (loup, ours, renard, lynx, goule ; hors bétail / wyrm) ; proie (cerf, chamois, bétail, marcassin).
+export const isPredator = (n, e) => !!(n.bitFlags & FL.BEAST) && !(e && (tameKind(e) || e.tamed || e.follow || (e.kind && !faunaOf(e).pred))) && ((n.beastVar & 3) === 0 || (n.beastVar & 3) === 2);
 export const isPrey = (n, e) => !!(n.bitFlags & FL.BEAST) && !(e && (e.boss || e.tamed || e.follow)) && ((n.beastVar & 3) === 3 || ((n.beastVar & 3) === 1 && !(n.stage | 0)));
