@@ -19,7 +19,7 @@ import { lessonOffer, takeLesson, masterLine } from './masters.js'; import { kna
 import { stockShop, marketValue, marketReport, townPay } from './economy.js';
 import { purseOf, changeCoins, coinText, COIN } from './money.js';
 import { provide } from './outfit.js'; import { RENT, leaseOf, rentOut, giveBack } from './owner.js';
-import { priceMood } from './wound_seen.js'; import { bandageWound } from './wounds.js';
+import { priceMood } from './wound_seen.js'; import { bandageWound } from './wounds.js'; import { lookChoices, lookChoose, lookPrice } from './interact_look.js'; // le premier regard (impress.js)
 import { FIRST, shortName } from './npc_names.js';
 import { talkWho, talkWhy, talkPast, talkGreet } from './npc_talk.js';
 import { talkNews } from './npc_news.js';
@@ -46,7 +46,7 @@ const ext = (s, i) => s.ext[i] || (s.ext[i] = { perks: [], traits: [], inv: {}, 
 export const nameOf = (n, e) => shortName(n, e); // prénom unique dans son bourg, titre compris (Frère, Maître) : npc_names.js
 const roleOf = (s, i) => npcRole(getNpc(s, i, N), s.ext[i]);
 const value = (k) => barterTrade.valueOf ? barterTrade.valueOf(k) : 3;
-const buyPrice = (s, i, k) => Math.max(1, Math.ceil(marketValue(s, i, k, value(k)) * socialChoose.price(s, i) * priceMood(s, i) * haggle(s, s.playerIdx, i) * Math.min(1.35, memoPrice(s, i)))); // prix du lieu (economy.js) x accueil du bourg (repute.js) x client couvert de sang (wound_seen.js) x marchandage (knack_jobs.js)
+const buyPrice = (s, i, k) => Math.max(1, Math.ceil(marketValue(s, i, k, value(k)) * socialChoose.price(s, i) * priceMood(s, i) * lookPrice(s, i) * haggle(s, s.playerIdx, i) * Math.min(1.35, memoPrice(s, i)))); // prix du lieu (economy.js) x accueil du bourg (repute.js) x client couvert de sang (wound_seen.js) x marchandage (knack_jobs.js)
 const sellPrice = (s, i, k) => Math.max(1, Math.floor(marketValue(s, i, k, value(k)) * 0.6 / haggle(s, i, s.playerIdx))); // prix du lieu : la rareté paie (economy.js) ; le meilleur marchandeur tire le prix (knack_jobs.js)
 export const followers = (s) => Object.keys(s.ext).filter((i) => s.ext[i] && s.ext[i].follow && (getNpc(s, +i, N).bitFlags & FL.ALIVE)).length;
 
@@ -76,7 +76,7 @@ export function npcChoices(s, i, mode = 'root') {
   if (mode === 'quest') return [{ k: 'accept', label: 'J\'accepte.' }, { k: 'back', label: 'Pas maintenant.' }];
   if (mode === 'rent') return TOOLS.map((t) => (leaseOf(s, s.playerIdx, t) === i ? { k: 'unrent:' + t, label: `Rendre : ${itemName(t)}` } // location d'outils (owner.js)
     : { k: 'rent:' + t, label: `Louer : ${itemName(t)} (${RENT.fee} c par jour)`, off: leaseOf(s, s.playerIdx, t) >= 0 })).concat({ k: 'back', label: 'Rien de plus.' });
-  out.push(...mo.top, ...rsvChoices(s, i, mode), { k: 'news', label: 'Quelles nouvelles ?' }, ...nw.list, { k: 'who', label: 'Qui es-tu ?' }, { k: 'why', label: 'Qu\'est-ce qui t\'occupe ?' }, ...cj.list); // après un refus : insister, payer, menacer, « Tu mens »
+  out.push(...mo.top, ...rsvChoices(s, i, mode), { k: 'news', label: 'Quelles nouvelles ?' }, ...nw.list, { k: 'who', label: 'Qui es-tu ?' }, { k: 'why', label: 'Qu\'est-ce qui t\'occupe ?' }, ...lookChoices(s, i, mode), ...cj.list); // après un refus : insister, payer, menacer, « Tu mens »
   if (npcChoose.doing && npcChoose.doing(s, i)) out.push({ k: 'doing', label: 'Que fais-tu en ce moment ?' }); // son geste du moment (mind.js)
   if (r === 'child') return out.concat({ k: 'bye', label: 'Au revoir.' });
   out.push({ k: 'past', label: 'Parle-moi du pays.' });
@@ -132,7 +132,7 @@ export function npcChoose(s, i, k) {
   const wr = writeChoose(s, i, k); if (wr) return wr;
   const wa = wardChoose(s, i, k); if (wa) return wa;
   const nw = newsChoose(s, i, k); if (nw) return nw;
-  const mc = memoChoose(s, i, k); if (mc) return mc;
+  const mc = memoChoose(s, i, k) || lookChoose(s, i, k); if (mc) return mc; // « Comment me trouves-tu ? », recrue qui te méprise ou te craint (interact_look.js)
   if (k === 'bye') return { text: '', close: true };
   if (k === 'back') return { text: 'Autre chose ?', mode: 'root' };
   if (k === 'trade') { shop(s, i); return { text: r === 'smith' ? 'Regarde, c\'est du bon fer.' : 'Voilà ce que j\'ai. Les prix sont honnêtes.', mode: 'trade' }; }

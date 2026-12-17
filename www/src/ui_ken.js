@@ -1,7 +1,8 @@
 // www/src/ui_ken.js — La fiche du regard : pendant un dialogue, dans le coin haut-gauche, ce que ton perso sait de celui à qui il parle
 // (kin_know : rien, son nom, sa vie, son âme ; nemesis : ce qui s'est passé entre vous), son humeur du moment (npc_humor) et ce qu'il voit
 // de lui (âge, blessures et habits :
-// wound_seen ; ce qu'il porte ; la carrure lue : judge.readOf). Sur un fondu, sans cadre ; un toucher la replie sur la tête.
+// wound_seen ; ce qu'il porte ; la carrure lue : judge.readOf ; l'étoffe, la provenance de l'arme, ce qu'il dégage, sa peur ou sa fierté :
+// presence, mettle) et son regard sur toi (impress). Sur un fondu, sans cadre ; un toucher la replie sur la tête.
 import { MATH_CAPS } from './data_world.js';
 import { getNpc } from './state.js';
 import { plateOf } from './ui_plate.js';
@@ -18,6 +19,7 @@ import { humorOf } from './npc_humor.js';
 import { deriveNpcLook } from './npc_look.js';
 import { signsText } from './signs.js';
 import { bookLines } from './stakeout.js';
+import { presenceOf } from './presence.js'; import { mettleOf, mettleLine } from './mettle.js'; import { impressOf } from './impress.js'; import { presenceLines, regardText } from './impress_say.js';
 
 const FL = MATH_CAPS.FLAGS, N = {}, E0 = {};
 const h = (tag, cls, parent, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; if (parent) parent.appendChild(e); return e; };
@@ -29,6 +31,7 @@ export function seenOf(s, i) {
   const w = (e.gear || E0).weapon; out.push(w && w !== 'fists' ? `Arme : ${itemName(w).toLowerCase()}` : `${il} n'a pas d'arme en main`);
   const t = seenText(s, i, 3); if (t) out.push(t);
   out.push(...signsText(deriveNpcLook(n, e, s.day, s))); // l'habit dit le rang, la bannière, le métier, la bourse (signs.js)
+  const P = presenceOf(s, i); if (P) { out.push(...presenceLines(P)); const ml = mettleLine(mettleOf(s, i, P.role), fem); if (ml) out.push(ml); } // étoffe, arme, ce qu'il dégage ; peur, fierté, courage
   if (n.bitFlags & FL.ASLEEP) out.push(`${il} dort`);
   else if (n.bitFlags & FL.HOSTILE) out.push(`${il} te toise, la main prête`);
   else if (s.playerIdx >= 0 && age >= 3) { const r = readOf(s, s.playerIdx, i); out.push(`${il} a l'air ${fem && r.word === 'dangereux' ? 'dangereuse' : r.word}`); } // carrure, arme, allure : ce qu'un regard en dit
@@ -58,6 +61,7 @@ export function kenCard(app, idx) {
   const m = humorOf(s, idx), hm = h('p', 'km ' + (m.tone > 0 ? 'up' : m.tone < 0 ? 'down' : ''), el); // l'humeur du moment, lue dans son état (npc_humor.js)
   hm.textContent = m.word[0].toUpperCase() + m.word.slice(1) + (m.hint ? ', ' + m.hint : '') + (m.also ? ' · ' + m.also : '');
   const body = h('div', 'kb', el);
+  if (s.playerIdx >= 0 && !(getNpc(s, idx, N).bitFlags & FL.ASLEEP)) { h('h5', '', body, 'Son regard sur toi'); h('p', '', body, regardText(impressOf(s, idx, s.playerIdx), pl.fem) + '.'); } // impress.js : d'abord, ce qu'il pense de toi
   h('h5', '', body, 'Tu vois'); h('p', '', body, seenOf(s, idx).join('. ') + '.');
   const hb = bookLines(s, idx); if (hb.length) { h('h5', '', body, 'Ses habitudes'); h('p', '', body, hb.join(' · ')); } // ce que le carnet en a appris en l'épiant (stakeout.js)
   const k = knownOf(s, idx); h('h5', '', body, 'Tu sais'); h('p', '', body, k.length ? k.join(' · ') : 'Rien encore. Demande-lui qui ' + (pl.fem ? 'elle' : 'il') + ' est, ou gagne sa confiance.');

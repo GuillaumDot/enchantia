@@ -57,7 +57,7 @@ import { stepWardDay } from './ward.js';
 import { installNews, stepNews, stepNewsDay } from './news.js'; // nouvelles portées par de vrais gens, lettres, Gazette, signalements (news.js)
 import { stepAfflict } from './afflict.js'; import { stepWaiting } from './npc_wait.js'; // ceux qui attendent le héros : s'asseoir, feu, torche, plaintes la nuit
 import { stepErrands } from './mate_go.js'; import { stepMateCare } from './mate_care.js'; import { stepMateEye } from './mate_eye.js'; import { installWatch } from './mate_watch.js'; // compagnons : courses, soins, repas, regards, veille
-import { stepCarrySim } from './carry_sim.js';
+import { stepCarrySim } from './carry_sim.js'; import { installImpress } from './impress_links.js'; import { stepRegards } from './regards.js'; // premier regard, peur/fierté/courage, actes et progrès
 import { installHomes, stepHomes, stepHomesDay } from './homes.js'; // clés, effraction, échelle du vol, décor des foyers (homes.js)
 import { stepCross } from './npc_cross.js'; // ce que les habitants se disent en se croisant (npc_cross.js)
 import { installMemory, stepMemory, stepMemoryDay } from './memo_tick.js'; // souvenirs, questions, savoir, héros et prodiges, recrues (memo_tick.js)
@@ -108,6 +108,7 @@ export function installSim(s) {
   installWatch(s); // un compagnon veille quand le héros dort (mate_watch.js, lu par rest.sleepFor)
   installHomes(s, raiseAlarm); // maisons fermées en absence, clés du foyer, réactions à l'effraction, échelle du vol (homes.js)
   installMemory(s); // l'île se souvient : souvenirs, questions, savoir, héros (memo_tick.js)
+  installImpress(s); // l'apparence, la peur, la fierté, les actes pèsent sur la vie de chacun (impress_links.js)
   installShadows(s); // verres à la taverne, routines apprises, vrais assassins (sneak_tick.js)
   installChores(s); // eau des puits, cruches, abreuvoirs, garde-manger rempli au marché, repas à la taverne, nuit à l'auberge (après installShadows)
   installReserve(s); // ce que chacun consent à dire, et à qui (reserve_talk.js)
@@ -143,7 +144,7 @@ export function simTick(s) {
   stepClimbWorld(s); // ceux qui grimpent, ceux qui volent, et les PNJ qui décident de le faire (climb_ai.js)
   stepWounds(s, clk); // sang qui coule, regards sur le héros (wound_life.js, wound_seen.js)
   stepShadows(s, clk); stepChores(s, clk); // ce que le héros ne voit pas, le carnet, l'assassin en chasse (sneak_tick.js)
-  stepCarrySim(s, clk); // lames tirées ou rangées, cercles tracés d'avance, ce que les témoins en pensent (carry_sim.js)
+  stepCarrySim(s, clk); stepRegards(s, clk); // regards.js : on s'incline, on toise, on recule devant qui passe ; lames tirées ou rangées, cercles tracés d'avance, ce que les témoins en pensent (carry_sim.js)
   stepGhosts(s, clk); stepProwl(s, clk); // les morts sans sépulture apparaissent la nuit près du héros ; les meurtriers tuent loin de lui (ghosts.js, ghost_hunt.js)
   stepErrands(s); stepMateCare(s, clk); stepMateEye(s, clk); // les compagnons vivent leur vie : petites courses, soins, repas, ce qu'ils voient (mate_*.js)
   stepNemesis(s, clk); stepSquadSense(s); stepMemory(s, clk); stepCross(s, clk); // l'ennemi juré revient te chercher, l'allié juré te salue (nemesis_hunt.js) ; l'escouade imite le chef qui se baisse (squad_sense.js) ; les passants se passent nouvelles, souvenirs, avis et savoir (npc_cross.js)

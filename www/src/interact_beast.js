@@ -49,18 +49,19 @@ export function findBeastAction(s, p) {
   return best;
 }
 
+const heart = (s, i, r) => (useBeast.heart && r && r.ok ? useBeast.heart(s, i, r) : r); // ce qu'on lit sur la bête : peur, affection, fierté (beast_heart.js)
 export function useBeast(s, idx, it, opt) {
   const i = it.idx, n = getNpc(s, i, N), v = n.beastVar & 3, e = ext(s, i), o = opt || it.menu[0].k;
   if (!(n.bitFlags & FL.ALIVE)) return { ok: false, text: 'Trop tard.' };
   if (it.sub === 'steed') return steedUse(s, i, o);
   if ((o === 'observe' || o === 'lure' || o === 'tame') && !e.kind && !e.boss) updateFieldGuide(s, 'beast', KIND[v]);
-  if (o === 'observe') return { ok: true, text: `${FR[v]} : ${LORE[v]} (Bestiaire)` };
-  if (o === 'lure' || o === 'tame') return Object.assign(feedWild(s, idx, i), { clip: 'loot_chest' }); // goûts, métier requis, stades : taming.js
-  if (o === 'feed') return Object.assign(feedPet(s, idx, i), { clip: 'loot_chest' });
+  if (o === 'observe') return heart(s, i, { ok: true, text: `${FR[v]} : ${LORE[v]} (Bestiaire)` });
+  if (o === 'lure' || o === 'tame') return heart(s, i, Object.assign(feedWild(s, idx, i), { clip: 'loot_chest' })); // goûts, métier requis, stades : taming.js
+  if (o === 'feed') return heart(s, i, Object.assign(feedPet(s, idx, i), { clip: 'loot_chest' }));
   if (o === 'hay' || o === 'barn') { const me = ext(s, idx); if (!(me.inv.hay > 0)) return { ok: false, text: 'Plus de foin.' };
     if (o === 'barn') { const q = deliverHay(s, idx, barnOf(s, e)); return { ok: true, text: `${q} botte${q > 1 ? 's' : ''} de foin à la grange : l'hiver sera moins dur.`, clip: 'loot_chest' }; }
     me.inv.hay--; setNpc(s, i, { hunger: 0 }); return { ok: true, text: 'La bête mâche le foin, tranquille.', clip: 'loot_chest' }; }
-  if (o === 'pet') return Object.assign(petBeast(s, idx, i), { clip: 'loot_chest' });
+  if (o === 'pet') return heart(s, i, Object.assign(petBeast(s, idx, i), { clip: 'loot_chest' }));
   if (o === 'trick') { const r = doTrick(s, idx, i); const w = s.settings.wp; if (r.x !== undefined && (!w || w.name === 'Piste')) s.settings.wp = { x: r.x, y: r.y, name: 'Piste' }; return r; } // la piste s'affiche à la boussole
   if (o === 'stay') { e.follow = 1; e.order = 'hold'; e.ax = n.gridX; e.ay = n.gridY; return { ok: true, text: `${petName(n)} se couche et t'attend.` }; }
   if (o === 'come') { e.follow = 1; e.order = 'follow'; return { ok: true, text: `${petName(n)} accourt.` }; }

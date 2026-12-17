@@ -97,7 +97,7 @@ export function signsText(L) {
   const out = [wealthWord(L) + (g.fl & 8 ? ", brodé d'or" : '')], tn = (SETTLEMENTS[L.town] || {}).name;
   if (g.sh === 11) out.push('La couronne du roi sur la poitrine'); else if (g.sh === 12) out.push('Un œil cousu sur la robe'); else if (g.sh === 13) out.push('Le soleil du temple sur la robe');
   else if (g.sh > 0) out.push('Une cotte aux armes ' + (tn ? of(tn) : 'de son bourg'));
-  if (g.fl & 2) out.push(g.sc === GOLD ? "L'écharpe d'or d'un capitaine" : "L'écharpe rouge d'un chef de bande");
+  if (g.fl & 2) out.push(g.sc === GOLD ? (L.role === 'king' || L.role === 'prince' ? "L'écharpe d'or de la couronne" : "L'écharpe d'or d'un capitaine") : g.sc === SILVER ? "L'écharpe d'argent d'un sergent" : g.sc === ROYAL ? "L'écharpe de maire" : "L'écharpe rouge d'un chef de bande");
   if (g.fl & 1) out.push("Un brassard de bande au bras");
   if (g.fl & 4) out.push("La fibule d'honneur des gens estimés");
   if (STAIN_FR[L.stain]) out.push('Sur ses habits, ' + STAIN_FR[L.stain]);

@@ -88,6 +88,7 @@ export function affOf(s, a, b) {
   v += ((ea.affection || {})[b] | 0) >> 1;
   if (s.w && s.w.af && s.w.af.length) { const A = idOf(s, a), Bi = idOf(s, b); for (const r of s.w.af) if (r[0] === A && r[1] === Bi) v += r[2] * Math.pow(WILL.fade, Math.max(0, s.day - r[3])); }
   if (affOf.mem) v += affOf.mem(s, a, b) * 0.6; // ce que a retient des actes de b : meurtre, vol, vie sauvée (memo.feelOf)
+  if (affOf.look) v += affOf.look(s, a, b); // ce que a voit de b : sa mise, sa crasse, son arme, son rang, son cran (impress.js)
   return Math.max(-100, Math.min(100, Math.round(v)));
 }
 

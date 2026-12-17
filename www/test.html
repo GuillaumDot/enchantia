@@ -770,6 +770,22 @@ Object.assign(EXPORTS, {
   gfx_caps: 'capsFrame',
   arm_clear: 'CLEAR' });
 // <<< capsules des habits
+// >>> regards : listes ajoutées à part, pour ne pas heurter les lignes partagées (tools/addmod.mjs)
+CORE.push('grime', 'presence', 'impress', 'impress_deeds', 'impress_say', 'mettle', 'interact_look', 'regards', 'acclaim', 'impress_links', 'beast_heart'); ALL.push('grime', 'presence', 'impress', 'impress_deeds', 'impress_say', 'mettle', 'interact_look', 'regards', 'acclaim', 'impress_links', 'regards_fx', 'beast_heart');
+Object.assign(EXPORTS, {
+  grime: 'GRIME GRIME_FR grimeOf grimeAt grimeWord washBody',
+  presence: 'STATUS presenceOf marksOfP',
+  impress: 'IMP AXES tasteOf impressOf lookAff lookCourt',
+  impress_deeds: 'deedsLook DEED_TO DEED_ABOUT DEED_WHY',
+  impress_say: 'remarkOf aboutOf regardText presenceLines lookAnswer',
+  mettle: 'METTLE mettleOf METTLE_FR mettleLine',
+  interact_look: 'LOOK lookChoices lookChoose lookPrice',
+  regards: 'REGARD reactKind stepRegards',
+  acclaim: 'ACCLAIM acclaimSeen feedAcclaim',
+  impress_links: 'lookCross mettleGrit lookWant installImpress beastHeartTemper',
+  regards_fx: 'RG_GEST stepRegardsFx',
+  beast_heart: 'HEART beastPride beastLove heartMood heartLine' });
+// <<< regards
 const assert = (c, m) => { if (!c) throw new Error(m || 'assertion'); };
 async function test(name, fn) { try { await fn(); results.push([true, name]); } catch (e) { results.push([false, name, e && (e.stack || e.message) || String(e)]); } }
 const src = (m) => (globalThis.__readSrc ? globalThis.__readSrc(m) : fetch(SRC + m + '.js').then((r) => r.text()));
@@ -8360,6 +8376,64 @@ await test('Sommations sur les routes : le roulier s\'arrête et donne sa charge
   const o3 = HN.stepHails.of(s3, b3); assert(o3 && o3.v === kid, 'l\'enfant aussi est hélé');
 });
 // <<< tests sommations
+// >>> tests regards
+await test('Premier regard : mise, crasse, armes, corps et rang jugés par chacun ; peur, fierté, courage lisibles et qui pèsent ; exploits, bonté, progrès salués ; bêtes qui ont peur, aiment, sont fières', async () => {
+  const SC = await import(SRC + 'sim_core.js'), PR = M.presence, IM = M.impress, SAY = M.impress_say, MT = M.mettle, G = M.grime, IL = M.interact_look, RG = M.regards, AC = M.acclaim, BH = M.beast_heart, LK = M.impress_links, HT = M.hero_traits;
+  const s = createWorldState(7); M.collide.installCollide(s, M.grid.getCell); SC.populateWorld(s, { name: 'Aldric' }); SC.installSim(s); s.minute = 600; s.day = 7;
+  const me = s.playerIdx, he = s.ext[me], fresh = () => { s._pz = null; s._im = null; s._mtl = null; }, P = (i) => PR.presenceOf(s, i);
+  const far = (x, y, keep) => { for (let i = 0; i < s.npcCount; i++) { const z = getNpc(s, i, {}); if (!keep.includes(i) && Math.max(Math.abs(z.gridX - x), Math.abs(z.gridY - y)) < 14) setNpc(s, i, { gridX: z.gridX + 400 }); } };
+  // la crasse du héros monte chaque jour, l'eau froide la lave
+  he.wd = 1; const dirty = G.grimeAt(s, me); G.washBody(s, me);
+  assert(dirty >= 0.45 && G.grimeAt(s, me) === 0 && G.grimeWord(dirty) !== G.grimeWord(0), 'crasse ' + dirty);
+  // ce que chacun dégage : le notable en belle étoffe, le plus pauvre en mauvaise mise
+  const A = []; for (let i = 0; i < s.npcCount; i++) { const n = getNpc(s, i, {}); if (i !== me && n.bitFlags & FL.ALIVE && !(n.bitFlags & (FL.BEAST | FL.HOSTILE)) && n.faction === 1 && (n.ageLife & 7) >= 3) A.push(i); }
+  const top = A.reduce((b, i) => (P(i).status > P(b).status ? i : b), A[0]), low = A.reduce((b, i) => (P(i).w < P(b).w ? i : b), A[0]);
+  assert(P(top).status >= 0.7 && P(top).w > P(low).w && SAY.presenceLines(P(top)).length > 0, 'notable et va-nu-pieds ' + [P(top).role, P(top).w, P(low).role, P(low).w]);
+  // le héros sale et mal mis : le fier le méprise, le doux le plaint ; propre et richement vêtu, le fier change d'avis
+  const proud = A.find((i) => IM.tasteOf(s, i).proud && P(i).w >= 0.4), soft = A.find((i) => HT.traitsOf(s, i).temper.k === 'gentle');
+  const at = (i) => { const n = getNpc(s, i, {}); setNpc(s, me, { gridX: n.gridX + 1, gridY: n.gridY }); fresh(); return IM.impressOf(s, i, me); };
+  he.wd = s.day - 12; const rough = at(proud), pity = at(soft);
+  assert(rough.scorn > rough.like && rough.k === 'scorn' && rough.why.length > 0, 'le fier méprise le crasseux ' + JSON.stringify(rough));
+  assert(pity.like >= pity.scorn, 'le doux le plaint ' + JSON.stringify(pity));
+  assert(IL.lookChoose(s, proud, 'hire') && IL.lookChoose(s, proud, 'hire').text, 'le fier refuse de suivre un va-nu-pieds');
+  const pr0 = IL.lookPrice(s, proud); assert(pr0 >= IL.LOOK.min && pr0 <= IL.LOOK.max && pr0 > 1, 'le crasseux paie plus ' + pr0);
+  s.ext[proud].op = 40; fresh(); assert(IL.lookChoose(s, proud, 'hire') === null, 'qui t\'apprécie te suit'); delete s.ext[proud].op;
+  const t = IL.lookChoices(s, proud, 'root'); assert(t[0] && t[0].k === 'look' && IL.lookChoose(s, proud, 'look').text.length > 8, 'Comment me trouves-tu ?');
+  he.wd = s.day; setNpc(s, me, { copper: 2000, esteem: 160 }); he.gear = Object.assign({}, he.gear, { armor: 'robe_velvet' }); const fine = at(proud);
+  assert(fine.scorn < rough.scorn && P(me).w > 0.6 && P(me).dirt < 0.3, 'propre et bien mis ' + JSON.stringify(fine) + ' ' + [P(me).w, P(me).dirt]);
+  // entre voisins, l'habitude l'emporte sur la mine ; avec l'inconnu, la mine compte
+  assert(M.mind_will.affOf.look === IM.lookAff && M.family.courtNpc.look === IM.lookCourt, 'branché sur affinités et cour');
+  // peur, fierté, courage : un brigand redoutable à côté d'un habitant
+  const civ = soft, cn = getNpc(s, civ, {}); far(cn.gridX, cn.gridY, [civ]); setNpc(s, me, { gridX: cn.gridX + 3, gridY: cn.gridY + 3 });
+  const brute = spawn(s, { gridX: cn.gridX + 1, gridY: cn.gridY, faction: 2, bitFlags: FL.HOSTILE, level: 15, hp: 200, maxHp: 200 }); s.ext[brute] = { perks: [], traits: [], inv: {}, gear: { weapon: 'sword_steel', armor: null }, spells: {}, points: 0 };
+  setNpc(s, civ, { dread: 180 }); fresh(); const m = MT.mettleOf(s, civ);
+  assert(m.k === 'afraid' && m.fear >= MT.METTLE.fear && m.danger === brute && /peur/.test(MT.mettleLine(m, P(civ).fem)), 'la peur se lit ' + JSON.stringify(m));
+  assert(LK.mettleGrit(s, civ) < 1 && MT.mettleOf(s, brute).k !== 'afraid', 'elle fait voir l\'autre plus fort');
+  s.minute = 603; const n0 = s.rgs ? s.rgs.log.length : 0; RG.stepRegards(s, true);
+  assert(s.rgs.log.slice(n0).some((r) => r[1] === civ && r[3] === 'cower') && s.react[civ].act === 'shelter', 'qui tremble cherche un abri ' + JSON.stringify(s.rgs.log.slice(n0)));
+  // l'exploit et la bonté : celui qu'on sauve remercie, les témoins acclament
+  const wit = A.find((i) => i !== civ && i !== proud && getNpc(s, i, {}).gridX < 99999); setNpc(s, wit, { gridX: cn.gridX - 2, gridY: cn.gridY, bitFlags: getNpc(s, wit).bitFlags & ~FL.ASLEEP }); setNpc(s, civ, { bitFlags: getNpc(s, civ).bitFlags & ~FL.ASLEEP });
+  const n1 = s.rgs.log.length; M.memo.remember(s, 'save', me, civ, { wit: [wit] });
+  const got = s.rgs.log.slice(n1);
+  assert(got.some((r) => r[1] === civ && r[3] === 'thank') && got.some((r) => r[1] === wit && (r[3] === 'cheer' || r[3] === 'envy')), 'merci et bravo ' + JSON.stringify(got));
+  // le progrès : ceux qui le connaissent le saluent
+  s.ext[wit].op = 10; const n2 = s.rgs.log.length; AC.feedAcclaim(s, [{ t: 'knack_up', idx: me, r: 3 }]);
+  assert(s.rgs.log.slice(n2).some((r) => r[1] === wit && (r[3] === 'praise' || r[3] === 'envy')), 'te voilà doué ' + JSON.stringify(s.rgs.log.slice(n2)));
+  // les bêtes : le chef de meute est fier, le compagnon aime le héros, le chevreuil tremble devant le loup et fuit
+  const bx = cn.gridX + 300, by = cn.gridY; far(bx, by, []);
+  const wolf = (lv, dx) => { const k = spawn(s, { gridX: bx + dx, gridY: by, faction: 3, bitFlags: FL.BEAST | FL.HOSTILE, beastVar: 0, stage: 1, hp: 40, maxHp: 40, level: lv }); s.ext[k] = { grp: 9 }; return k; };
+  const lead = wolf(6, 0); wolf(2, 1); wolf(2, -1); fresh();
+  const ml = MT.mettleOf(s, lead); assert(ml.pride >= BH.HEART.proud && BH.heartMood(s, lead, getNpc(s, lead, {}), s.ext[lead], ml) === 'proud', 'le chef de meute ' + JSON.stringify(ml));
+  const deer = spawn(s, { gridX: bx + 2, gridY: by + 2, faction: 3, bitFlags: FL.BEAST, beastVar: 3, stage: 1, hp: 30, maxHp: 30 }); s.ext[deer] = {}; fresh();
+  const md = MT.mettleOf(s, deer); assert(md.k === 'afraid' && md.danger >= 0 && BH.heartMood(s, deer, getNpc(s, deer, {}), s.ext[deer], md) === 'cower', 'le chevreuil tremble devant la meute ' + JSON.stringify(md));
+  setNpc(s, deer, { dread: 140 }); fresh(); const mf = MT.mettleOf(s, deer); assert(mf.fear >= BH.HEART.flee && LK.beastHeartTemper(s, deer, getNpc(s, deer, {}), s.ext[deer]) === 0 && /tremble/.test(BH.heartLine(s, 'Le chevreuil', mf, false)), 'terrifié, il fuit ' + JSON.stringify(mf));
+  setNpc(s, me, { gridX: bx - 20, gridY: by }); const dog = spawn(s, { gridX: bx - 19, gridY: by, faction: 1, bitFlags: FL.BEAST, beastVar: 0, stage: 1, hp: 30, maxHp: 30, level: 2 }); s.ext[dog] = { tamed: 1, bond: 120 }; fresh();
+  const mg = MT.mettleOf(s, dog); assert(mg.love >= BH.HEART.love && mg.of === me && BH.heartMood(s, dog, getNpc(s, dog, {}), s.ext[dog], mg) === 'happy' && /toi/.test(BH.heartLine(s, 'Rex', mg, false)), 'le compagnon l\'aime ' + JSON.stringify(mg));
+  // branchements : le cœur de la sim, le rendu, le dialogue, le jugement
+  const [sc, gc, inpc, jd] = await Promise.all(['sim_core', 'gfx_carry', 'interact_npc', 'judge'].map(src));
+  assert(/installImpress\(s\)/.test(sc) && /stepRegards\(s, clk\)/.test(sc) && /stepRegardsFx\(ctx, s, dt\)/.test(gc) && /lookChoices\(s, i, mode\)/.test(inpc) && /judge\.mettle/.test(jd), 'branchements');
+});
+// <<< tests regards
 const ok = results.filter((r) => r[0]).length;
 const lines = results.map((r) => (r[0] ? '✅ ' : '❌ ') + r[1] + (r[2] ? '\n   ' + r[2] : ''));
 globalThis.__RESULTS__ = { ok, total: results.length, lines };

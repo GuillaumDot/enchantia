@@ -11,6 +11,7 @@ import { ITEM_SLOTS, itemInfo, itemRarity, gearStats } from './inventory.js';
 import { renderStatusRow, uiUrl } from './ui_status.js';
 import { BODY, illOf, loadOf } from './body.js';
 import { prosOf } from './combat_body.js'; import { renderWounds } from './ui_wounds.js';
+import { presenceOf } from './presence.js'; import { presenceLines } from './impress_say.js'; import { mettleOf, mettleLine } from './mettle.js'; import { grimeAt, grimeWord } from './grime.js'; // ce que tu dégages
 
 const h = (tag, cls, parent, txt) => { const e = document.createElement(tag); if (cls) e.className = cls; if (txt != null) e.textContent = txt; if (parent) parent.appendChild(e); return e; };
 const img = (parent, key, cls = '') => { const i = h('img', cls, parent); i.src = uiUrl(key); i.alt = ''; return i; };
@@ -60,6 +61,8 @@ function attributes(col, s, idx, n) {
   for (const [label, v, cls] of [['Moral', n.moral, 'good'], ['Estime', n.esteem, 'good'], ['Effroi', n.dread, 'bad'], ['Ivresse', n.intox, 'bad']]) {
     const row = h('div', 'sh-meter', box); h('span', '', row, label); bar(row, cls, (v | 0) / 255); h('em', '', row, String(v | 0));
   }
+  const P = presenceOf(s, idx), g0 = grimeAt(s, idx); // ce que les autres voient de toi (presence.js, mettle.js, grime.js)
+  for (const t of [...presenceLines(P, true), mettleLine(mettleOf(s, idx), P && P.fem, true), g0 >= 0 ? `Tu es ${grimeWord(g0, P && P.fem)}${g0 >= 0.55 ? ' : on te regarde de travers. Lave-toi à la rivière.' : ''}` : '']) if (t) h('p', 'sh-look', box, t);
   if (n.bountyOrDebt > 0) h('p', 'sh-warn', box, `Prime sur votre tête : ${n.bountyOrDebt} cuivres`);
   else if (n.bountyOrDebt < 0) h('p', 'sh-warn', box, `Dette : ${-n.bountyOrDebt} cuivres`);
 }
