@@ -17,7 +17,7 @@ import { gainLoot } from './loot.js';
 import { liveGhosts } from './ghosts.js'; import { ghostName } from './ghost_talk.js';
 import { pileAt, stripCorpse, lookOf } from './ground.js'; import { stepGroundGfx, groundSpot, holdGround } from './gfx_ground.js';
 import { plateOf, sideClass } from './ui_plate.js';
-import { openLootWindow, stepLootWindow } from './ui_loot.js'; import { beastName } from './herd.js'; import { BUILT } from './gfx_build.js'; import { useRoom } from './room_use.js'; import { openWindow } from './ui_menus.js'; import { openBoard } from './ui_board.js';
+import { openLootWindow, stepLootWindow } from './ui_loot.js'; import { beastName } from './herd.js'; import { petOwner } from './npc_tame.js'; import { BUILT } from './gfx_build.js'; import { useRoom } from './room_use.js'; import { openWindow } from './ui_menus.js'; import { openBoard } from './ui_board.js';
 import { stepTalkBody } from './body_fx.js'; import { pickTry } from './pick_fx.js'; import { doAttack } from './ui_attack.js';
 
 const N = {}, P = {}, PROP = { chest: 'int_chest', door_wood: 'prop_door_wood', grave: 'tombstone_01' }, FAR = 22;
@@ -98,7 +98,7 @@ function itName(app, it) {
   if (it.idx === undefined) return '';
   const s = app.state, n = getNpc(s, it.idx, N);
   if (n.bitFlags & 65536) { const r = liveGhosts(s).get(it.idx); return r ? 'Spectre · ' + ghostName(s, r) : 'Spectre'; } // FLAGS.GHOST : un mort, pas un brigand
-  if (n.bitFlags & 256 || n.bitFlags & 32768) return beastName(n, s.ext[it.idx]);
+  if (n.bitFlags & 256 || n.bitFlags & 32768) { const b = beastName(n, s.ext[it.idx]), m = n.bitFlags & 256 ? petOwner(s, it.idx) : -1, pm = m >= 0 && plateOf(s, m); return m < 0 ? b : pm && pm.known ? b + ' de ' + pm.name : b + ' apprivoisé'; } // la bête d'un PNJ (npc_tame.js)
   const pl = plateOf(s, it.idx), who = pl && pl.known ? pl.name : ''; // un inconnu n'a pas de nom : on le découvre en lui parlant (kin_know.js)
   if (it.kind === 'search') return who ? 'Dépouille de ' + who : 'Dépouille';
   return it.kind === 'talk' ? who || openDialog.roleFr(s, it.idx) : openDialog.roleFr(s, it.idx);

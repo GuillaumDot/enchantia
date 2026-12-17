@@ -38,7 +38,7 @@ export const foodFr = (k) => FOOD_FR[k] || k;
 // { kind, T, food (met possédé ou null), need, have, lvl, skilled, stage, bond }.
 export function tameInfo(s, i, hero = s.playerIdx) {
   const n = getNpc(s, i, N), e = s.ext[i] || {}, kind = speciesOf(n, e), T = TAME[kind];
-  if (!T || !(n.bitFlags & FL.BEAST)) return null;
+  if (!T || !(n.bitFlags & FL.BEAST) || e.mst !== undefined) return null; // la bête d'un PNJ (npc_tame.js) n'a qu'un maître
   const inv = ext(s, hero).inv, age = Math.min(2, n.stage | 0), food = T.food.find((k) => (inv[k] | 0) > 0) || null;
   return { kind, T, food, need: T.need[age], have: e.tame | 0, lvl: T.lvl[age], skilled: discLevel(s, hero, D.TRAQUE) >= T.lvl[age], stage: e.tamed | 0, bond: e.bond | 0 };
 }

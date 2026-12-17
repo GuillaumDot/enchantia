@@ -771,14 +771,15 @@ Object.assign(EXPORTS, {
   arm_clear: 'CLEAR' });
 // <<< capsules des habits
 // >>> êtres autonomes : listes ajoutées à part, pour ne pas heurter les lignes partagées (tools/addmod.mjs)
-CORE.push('wild_return', 'band_rank', 'band_view', 'ambition_king', 'ambition_mayor'); ALL.push('wild_return', 'band_rank', 'band_view', 'band_talk', 'ambition_king', 'ambition_mayor');
+CORE.push('wild_return', 'band_rank', 'band_view', 'ambition_king', 'ambition_mayor', 'npc_tame'); ALL.push('wild_return', 'band_rank', 'band_view', 'band_talk', 'ambition_king', 'ambition_mayor', 'npc_tame');
 Object.assign(EXPORTS, {
   wild_return: 'RETURN wildReturn',
   band_rank: 'BAND rankOf rankName bandOf stepBandRanks',
   band_view: 'VIEW viewOf stanceOf stanceLine stepBandViews',
   band_talk: 'TALK heroBand bandMate bandChoices bandChoose',
   ambition_king: 'KING_AIM KING_AIM_FR AIM kingAim kingAimDay',
-  ambition_mayor: 'MAYOR_AIM MAYOR_AIM_FR MAIM mayorAim defiantTowns mayorAimsDay' });
+  ambition_mayor: 'MAYOR_AIM MAYOR_AIM_FR MAIM mayorAim defiantTowns mayorAimsDay',
+  npc_tame: 'NTAME petOwner freePet stepNpcTame' });
 // <<< êtres autonomes
 const assert = (c, m) => { if (!c) throw new Error(m || 'assertion'); };
 async function test(name, fn) { try { await fn(); results.push([true, name]); } catch (e) { results.push([false, name, e && (e.stack || e.message) || String(e)]); } }
@@ -8431,6 +8432,28 @@ await test('Desseins du roi et des maires : chaque roi a le sien (humeur, tempé
   assert(AM.mayorAim(s, R, T.id, { threats: {}, held: {} }) === 'rebel', 'le maire fier tient tête'); AM.mayorAimsDay(s, R, { threats: {}, held: {}, cost: 40 });
   assert(AM.defiantTowns(s, R)[T.id] && R.log.some((l) => l[1] === 'defy'), 'plus de dîme de ce bourg');
   assert(s.w.rk.am && AK.KING_AIM[s.w.rk.am[0]] || (AK.kingAimDay(s, R, { cost: 40, held: {} }), s.w.rk.am), 'le roi garde son dessein');
+});
+await test('Les PNJ domptent aussi : le chef de bande prend un louveteau d\'une portée, le nourrit du garde-manger, la bête le suit et ne chasse plus ; maître mort ou ventre vide, elle retourne à sa meute', async () => {
+  const NT = M.npc_tame, CA = M.causes, BM = await import(SRC + 'beast_mood.js'), TM = await import(SRC + 'taming.js');
+  const xt = (s, i, o) => { s.ext[i] = Object.assign(s.ext[i] || { perks: [], traits: [], inv: {}, gear: { weapon: 'fists', armor: null }, spells: {}, points: 0 }, o); return s.ext[i]; };
+  const s = createWorldState(80); s.day = 10; s.minute = 600; s.playerIdx = spawn(s, { gridX: 0, gridY: 0, bitFlags: FL.PLAYER }); xt(s, s.playerIdx, {});
+  const C = CA.registry(s), pack = C.n++, band = C.n++; C.g[pack] = { k: 'pack', st: 'roam', d: 1, p: [300, 300] }; C.g[band] = { k: 'band', st: 'ambush', d: 1, f: 30, c: 0, p: [330, 300], w: [335, 300] };
+  const W = []; for (let k = 0; k < 4; k++) { const w = spawn(s, { gridX: 300 + k, gridY: 300, bitFlags: FL.BEAST, beastVar: 0, stage: k < 2 ? 1 : 0, hp: 60, maxHp: 60 }); xt(s, w, { grp: pack, den: [300, 300], home: [300, 300], lead: k ? -2 : -1 }); W.push(w); if (k >= 2) s.ext[w].cub = 9; }
+  for (const w of W.slice(1)) s.ext[w].lead = W[0];
+  const chief = spawn(s, { gridX: 330, gridY: 300, faction: 2, bitFlags: FL.HOSTILE, level: 6, hp: 80, maxHp: 80, ageLife: 3, copper: 0 }); xt(s, chief, { grp: band, lead: -1, hearth: [330, 300] });
+  let pet = -1; for (let d = 0; d < 60 && pet < 0; d++) { s.day++; NT.stepNpcTame(s, CA.groupsOf(s, true), C.g); pet = W.find((w) => NT.petOwner(s, w) === chief) ?? -1; }
+  const e = s.ext[pet]; assert(pet >= 0 && W.indexOf(pet) >= 2 && s.ext[chief].bst === pet, 'un louveteau pris : ' + pet);
+  assert(e.grp === undefined && e.lead === chief && e.den[0] === 330 && !BM.isPredator(getNpc(s, pet), e) && !BM.isPrey(getNpc(s, pet), e) && TM.tameInfo(s, pet) === null, 'hors de la meute, il suit le chef, ne chasse plus, n\'a qu\'un maître');
+  assert(W.filter((w) => s.ext[w].mst !== undefined).length === 1 && s.ext[W[2] === pet ? W[3] : W[2]].grp === pack, 'un seul petit par portée');
+  const f0 = C.g[band].f; s.day++; NT.stepNpcTame(s, CA.groupsOf(s, true), C.g); assert(C.g[band].f < f0 && s.ext[pet].mf === 0, 'nourri du garde-manger ' + f0 + ' > ' + C.g[band].f);
+  M.cause_acts.slay(s, chief, 'test', band, false); s.day++; NT.stepNpcTame(s, CA.groupsOf(s, true), C.g);
+  assert(NT.petOwner(s, pet) < 0 && s.ext[pet].mst === undefined && s.ext[pet].grp === pack && s.ext[pet].lead === W[0], 'maître mort : retour à la meute');
+  // ventre vide : un brigand sans garde-manger ni sou ; quatre jours, et la bête s'en va
+  const b2 = spawn(s, { gridX: 331, gridY: 300, faction: 2, bitFlags: FL.HOSTILE, level: 6, hp: 80, maxHp: 80, ageLife: 3, copper: 0 }); xt(s, b2, { grp: band, lead: -1, hearth: [330, 300] }); C.g[band].f = 0;
+  let p2 = -1; for (let d = 0; d < 60 && p2 < 0; d++) { s.day++; NT.stepNpcTame(s, CA.groupsOf(s, true), C.g); p2 = W.find((w) => NT.petOwner(s, w) === b2) ?? -1; }
+  assert(p2 >= 0, 'le nouveau chef prend un petit');
+  for (let d = 0; d < NT.NTAME.quit; d++) { s.day++; NT.stepNpcTame(s, CA.groupsOf(s, true), C.g); }
+  assert(NT.petOwner(s, p2) < 0 && s.ext[p2].grp === pack && s.ext[b2].bst === undefined, 'sans pâtée, elle retourne au sauvage');
 });
 // <<< tests êtres autonomes
 const ok = results.filter((r) => r[0]).length;

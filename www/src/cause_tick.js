@@ -23,6 +23,7 @@ import { ghoulTap } from './fauna_ghoul.js';
 import { wildReturn } from './wild_return.js';
 import { stepBandRanks } from './band_rank.js';
 import { stepBandViews } from './band_view.js';
+import { stepNpcTame } from './npc_tame.js';
 
 const MEAT = 2; // index de la viande dans les stocks d'un bourg (economy.GOODS)
 const ORIGINS = ['ruin', 'hunger', 'banned'];
@@ -98,7 +99,7 @@ export function stepCauses(s, clk) {
   const I = groupsOf(s, true); let done = 0;
   for (let n = Math.min(36, h - C.h); n > 0; n--, done++) { stepFoodChain(s, I, C.g, hour); stepFaunaHour(s, I, C.g, hour); stepOutlawsHour(s, I, C.g, hour); stepRetreatsHour(s, I, C.g, hour); }
   C.h = h;
-  if (C.d !== s.day) { stepWildFate(s, I, C.g); stepFaunaDay(s, I, C.g); stepOutlawsDay(s, I, C.g); stepBandRanks(s, I, C.g); stepBandViews(s, I, C.g); stepRetreatsDay(s, I, C.g); wildReturn(s, I, C.g); pasture(s, I, C); C.d = s.day; s.czi = null; } // une espèce éteinte revient de loin (wild_return.js) ; chef, lieutenant, essaimage des bandes (band_rank.js) ; qui les rejoint, les ravitaille, les dénonce, les trahit (band_view.js)
+  if (C.d !== s.day) { stepWildFate(s, I, C.g); stepFaunaDay(s, I, C.g); stepOutlawsDay(s, I, C.g); stepBandRanks(s, I, C.g); stepBandViews(s, I, C.g); stepNpcTame(s, I, C.g); stepRetreatsDay(s, I, C.g); wildReturn(s, I, C.g); pasture(s, I, C); C.d = s.day; s.czi = null; } // une espèce éteinte revient de loin (wild_return.js) ; chef, lieutenant, essaimage des bandes (band_rank.js) ; qui les rejoint, les ravitaille, les dénonce, les trahit (band_view.js) ; chasseurs, éclaireurs, chefs de bande, enfants prennent un petit (npc_tame.js)
   crisisLog(s, C);
   return done;
 }

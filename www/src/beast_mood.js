@@ -66,5 +66,5 @@ function faunaTemper(s, e, n, p, d, hurt, starving) {
 }
 
 // Espèce chasseuse (loup, ours, renard, lynx, goule ; hors bétail / wyrm) ; proie (cerf, chamois, bétail, marcassin).
-export const isPredator = (n, e) => !!(n.bitFlags & FL.BEAST) && !(e && (tameKind(e) || e.tamed || e.follow || (e.kind && !faunaOf(e).pred))) && ((n.beastVar & 3) === 0 || (n.beastVar & 3) === 2);
-export const isPrey = (n, e) => !!(n.bitFlags & FL.BEAST) && !(e && (e.boss || e.tamed || e.follow)) && ((n.beastVar & 3) === 3 || ((n.beastVar & 3) === 1 && !(n.stage | 0)));
+export const isPredator = (n, e) => !!(n.bitFlags & FL.BEAST) && !(e && (tameKind(e) || e.tamed || e.follow || e.mst !== undefined || (e.kind && !faunaOf(e).pred))) && ((n.beastVar & 3) === 0 || (n.beastVar & 3) === 2);
+export const isPrey = (n, e) => !!(n.bitFlags & FL.BEAST) && !(e && (e.boss || e.tamed || e.follow || e.mst !== undefined)) && ((n.beastVar & 3) === 3 || ((n.beastVar & 3) === 1 && !(n.stage | 0)));

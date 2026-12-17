@@ -74,7 +74,7 @@ export function stepNeeds(s) {
     const n = getNpc(s, i, N);
     if (!(n.bitFlags & FL.ALIVE) || n.bitFlags & (FL.PLAYER | FL.COMBAT)) continue;
     const e = s.ext[i] || {};
-    if (e.follow || e.tamed) continue; // compagnons : nourris par le joueur
+    if (e.follow || e.tamed || e.mst !== undefined) continue; // compagnons : nourris par le joueur ; bêtes des PNJ : par leur maître (npc_tame.js)
     if (n.bitFlags & FL.BEAST) beast(s, i, n, e, hour, winter); else human(s, i, n, e, hour, winter);
     k++;
   }

@@ -110,7 +110,7 @@ function plan(s, i, n, r, act) { // cible (tx, ty) + point regardé (fx, fy) sel
   let lead = e.lead >= 0 ? e.lead : -1;
   if (act === 'play' && e.town !== undefined) for (let j = 0; j < i && lead < 0; j++) if (s.rt[j] && s.rt[j].kind === 'child' && s.rt[j].act === 'play' && s.ext[j] && s.ext[j].town === e.town) lead = j; // jeux d'enfants : la bande suit l'aîné
   const L = lead >= 0 && s.rt && s.rt[lead]; // meute / harde : on suit le chef, chacun à sa place autour de lui
-  if (L && L.act === act) { const [dx, dy] = RING[1 + (slot % 8)]; r.tx = L.tx + dx; r.ty = L.ty + dy; return; }
+  if (L && (L.act === act || (e.mst === lead && !L.in))) { const [dx, dy] = RING[1 + (slot % 8)]; r.tx = L.tx + dx; r.ty = L.ty + dy; return; } // la bête d'un PNJ suit son maître (npc_tame.js)
   const R = RADIUS[act] || 4, w = h(i, bucket, seed), c = e.den || [r.hx, r.hy]; // territoire autour de la tanière / du foyer
   r.tx = c[0] + (w % (2 * R + 1)) - R; r.ty = c[1] + ((w >> 8) % (2 * R + 1)) - R;
 }
