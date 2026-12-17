@@ -10,7 +10,7 @@ import { mates } from './squad.js';
 import { mateState } from './mate_go.js';
 import { kitOf, tend } from './mate_care.js';
 import { traitsOf } from './hero_traits.js';
-import { useItem } from './inventory.js';
+import { useItem } from './inventory.js'; import { isSkin, sipFrom, SKIN } from './surv_items.js';
 import { itemName } from './interact_env.js';
 import { cohAdd } from './squad_bonds.js';
 import { remember } from './memo.js';
@@ -38,6 +38,12 @@ function hand(s, a, b, k, eat = true) {
   s.events.push({ t: 'mate_given', idx: b, from: a, key: k, tick: s.tick });
   return true;
 }
+// a fait boire b à sa gourde : deux gorgées au plus (surv_items.sipFrom), la gourde reste à a (comme thirst_road.stepRoadWater).
+function lend(s, a, b) {
+  const n = getNpc(s, b, P); let g = 0; while (g < 2 && n.thirst > g * SKIN.gulp && sipFrom(s.ext[a].inv)) g++;
+  if (g) { setNpc(s, b, { thirst: Math.max(0, n.thirst - g * SKIN.gulp) }); s.events.push({ t: 'skin_share', idx: b, from: a, tick: s.tick }); }
+  return g > 0;
+}
 // Il s'endort ici : au camp de nuit (npc_camp le réveille au départ, à l'alerte, au jour), ou pour un somme (mate_ask le réveille).
 function doze(s, i, nap) {
   const n = getNpc(s, i, N), w = waitState(s); setNpc(s, i, { bitFlags: n.bitFlags | FL.ASLEEP });
@@ -59,7 +65,7 @@ export function askAnswers(s, i) {
     const w = fireWay(s, i), h = fireWay(s, me); if (w) A('make', 'Fais-le, toi.'); if (h) A('hero', 'Je m\'en occupe.');
     A('no', threatNear(s, me, 25) ? 'Pas de feu : on nous verrait.' : 'Pas de feu ce soir.');
   } else if (q.k === 'sleep') { A('camp', 'On s\'arrête ici pour la nuit.'); A('nap', 'Dors un peu, je veille.'); A('push', 'Encore un effort.'); }
-  else if (q.k === 'drink') { A('give', dr ? `Tiens, bois (${itemName(dr)}).` : 'Tiens, bois.', !dr); A('water', 'Cherchons de l\'eau.'); A('later', 'Tiens bon.'); }
+  else if (q.k === 'drink') { A('give', dr ? (isSkin(dr) ? 'Tiens, bois à ma gourde.' : `Tiens, bois (${itemName(dr)}).`) : 'Tiens, bois.', !dr); A('water', 'Cherchons de l\'eau.'); A('later', 'Tiens bon.'); }
   else if (q.k === 'heal') {
     const p = getNpc(s, me, P), n = getNpc(s, i, N); if (cheb(p, n) <= 1) A('hero', 'Laisse-moi te panser.', !kit);
     A('give', 'Tiens, panse-toi.', !kit); A('later', 'Plus tard.');
@@ -75,11 +81,11 @@ export function answerMate(s, i, key) {
   const me = s.playerIdx, n = getNpc(s, i, N), T = traitsOf(s, i), tk = T.temper.k, hard = moodOf(s, i) === 1;
   let text = replySay(s, i, key), again = MASK.again, mem = false;
   if (k === 'food') {
-    if (a === 'give') { const f = bagOf(s, me); if (!f || !hand(s, me, i, f)) return { text: 'Tu n\'as rien, toi non plus.' }; bump(s, i, { op: 3, loy: 3 }); mem = n.hunger >= 200; }
-    else if (a === 'share') { const f = bagOf(s, me); if (!f || !hand(s, me, i, f)) return { text: 'Il n\'y a plus rien à partager.' }; useItem(s, me, f); bump(s, i, { op: 5, loy: 4 }); cohAdd(s, 1); mem = n.hunger >= 200; }
+    if (a === 'give') { const f = bagOf(s, me); if (!f || !hand(s, me, i, f)) return { text: 'Tu n\'as rien, toi non plus.' }; bump(s, i, { op: 3, loy: 3, why: 'fed' }); mem = n.hunger >= 200; }
+    else if (a === 'share') { const f = bagOf(s, me); if (!f || !hand(s, me, i, f)) return { text: 'Il n\'y a plus rien à partager.' }; useItem(s, me, f); bump(s, i, { op: 5, loy: 4, why: 'fed' }); cohAdd(s, 1); mem = n.hunger >= 200; }
     else if (a === 'go') { const r = doService(s, i, fetchOf(s, i)); if (r.text.startsWith('Pas') || r.text.startsWith('Je ne')) return r; text = r.text; bump(s, i, { op: 1, reg: -3 }); again = MASK.soon; }
     else if (a === 'later') { bump(s, i, hard ? { op: -1 } : {}); again = MASK.soon; }
-    else { bump(s, i, { op: -5, loy: -5, reg: 5 }); s.events.push({ t: 'mate_refused', idx: i, k, tick: s.tick }); }
+    else { bump(s, i, { op: -5, loy: -5, reg: 5, why: 'denied' }); s.events.push({ t: 'mate_refused', idx: i, k, tick: s.tick }); }
   } else if (k === 'meal') {
     if (a === 'yes') {
       let fed = 0; for (const j of humans(s)) { const f = bagOf(s, j) || bagOf(s, me); if (!f) continue; if (j === me || bagOf(s, j) === f ? useItem(s, j, f).ok : hand(s, me, j, f)) fed++; }
@@ -96,15 +102,15 @@ export function answerMate(s, i, key) {
   } else if (k === 'sleep') {
     if (a === 'camp') { const w = waitState(s), p = getNpc(s, me, P); if (!w.m) { w.x = p.gridX; w.y = p.gridY; w.m = 1; } campSet(s, w, mates(s), 'idle'); doze(s, i, false); bump(s, i, { op: 2 }); }
     else if (a === 'nap') { doze(s, i, true); bump(s, i, { op: 2, loy: 1 }); }
-    else { bump(s, i, hard ? { op: -2, loy: -1 } : { op: -1 }); setNpc(s, i, { moral: Math.max(0, n.moral - 6) }); again = MASK.soon; }
+    else { bump(s, i, hard ? { op: -2, loy: -1, why: 'denied' } : { op: -1 }); setNpc(s, i, { moral: Math.max(0, n.moral - 6) }); again = MASK.soon; }
   } else if (k === 'drink') {
-    if (a === 'give') { const d = bagOf(s, me, true); if (!d || !hand(s, me, i, d)) return { text: 'Tu n\'as rien à boire, toi non plus.' }; bump(s, i, { op: 3, loy: 2 }); mem = n.thirst >= 220; }
+    if (a === 'give') { const d = bagOf(s, me, true); if (!d || !(isSkin(d) ? lend(s, me, i) : hand(s, me, i, d))) return { text: 'Tu n\'as rien à boire, toi non plus.' }; bump(s, i, { op: 3, loy: 2, why: 'fed' }); mem = n.thirst >= 220; }
     else if (a === 'water') { text = waterAhead(s, i); again = MASK.soon; }
     else { bump(s, i, hard ? { op: -1 } : {}); again = MASK.soon; }
   } else if (k === 'heal') {
     const kit = kitOf(s, me);
-    if (a === 'hero') { if (!kit || !tend(s, me, i, kit)) return { text: 'Approche, je n\'y arrive pas d\'ici.' }; bump(s, i, { op: 4, loy: 3 }); mem = n.hp < n.maxHp * 0.5; }
-    else if (a === 'give') { if (!kit || !hand(s, me, i, kit, false) || !tend(s, i, i, kit)) return { text: 'Tu n\'as rien pour panser.' }; bump(s, i, { op: 3, loy: 2 }); }
+    if (a === 'hero') { if (!kit || !tend(s, me, i, kit)) return { text: 'Approche, je n\'y arrive pas d\'ici.' }; bump(s, i, { op: 4, loy: 3, why: 'cared' }); mem = n.hp < n.maxHp * 0.5; }
+    else if (a === 'give') { if (!kit || !hand(s, me, i, kit, false) || !tend(s, i, i, kit)) return { text: 'Tu n\'as rien pour panser.' }; bump(s, i, { op: 3, loy: 2, why: 'cared' }); }
     else { bump(s, i, hard ? { op: -2 } : { op: -1 }); again = 60; }
   } else if (k === 'pray') {
     if (a === 'yes') { lift(s, [me, i], 8); bump(s, i, { op: 3 }); cohAdd(s, 1); }

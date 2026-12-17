@@ -14,7 +14,7 @@ export const WHY_FR = Object.freeze({ won: 'les combats gagnés ensemble', fell:
   robbed: 'ce qu\'on lui a pris', hungry: 'la faim', fed: 'la gamelle pleine', beaten: 'les coups', weak: 'un chef plus faible que soi', strong: 'un chef qui en impose',
   trust: 'la confiance qu\'on lui fait', broke: 'une parole trahie', kept: 'la parole tenue', lied: 'les mensonges', kin_killed: 'le sang des siens', cruel: 'ce qu\'il a vu faire',
   angry: 'la colère du bourg', content: 'un bourg qui va bien', served: 'le chemin fait ensemble', regret: 'le métier qui lui manque', bond: 'l\'escouade', spared: 'la grâce accordée',
-  brave: 'le courage qu\'il a vu', mourn: 'le deuil' });
+  brave: 'le courage qu\'il a vu', mourn: 'le deuil', denied: 'ses demandes rejetées' });
 const g = (t, fem) => t.replace(/%F/g, fem ? 'fière' : 'fier').replace(/%e/g, fem ? 'e' : '');
 const pick = (s, i, L) => L[(hash2D(i, s.day, (s.seed | 0) ^ 0xfa17) >>> 0) % L.length];
 const first = (s, j) => (j === s.playerIdx ? 'toi' : personOf(s, j).first);
@@ -26,7 +26,7 @@ const UP = { won: 'On a gagné ensemble. Ça compte.', saved: 'Tu m\'as sauvé l
   trust: 'Tu peux compter sur moi.', bond: 'On est soudés, maintenant.', helped: 'Tu m\'as tiré%e d\'affaire.', taught: 'Tu m\'as appris quelque chose. Merci.' };
 const DOWN = { hungry: 'On crève de faim, à te suivre.', beaten: 'Lève encore la main sur moi, et tu verras.', cruel: 'Ce que tu as fait là… je ne t\'ai pas suivi%e pour ça.',
   kin_killed: 'Tu as tué les miens. Je ne l\'oublierai pas.', robbed: 'Tu m\'as volé%e. Moi !', broke: 'Ta parole ne vaut plus rien.', lied: 'Tu m\'as menti.', fell: 'On enterre trop des nôtres.',
-  regret: 'Mon ancien métier me manque, et toi, tu ne vois rien.', weak: 'Je suis plus fort%e que toi. Pourquoi c\'est toi qui commandes ?', bond: 'Cette escouade se déchire.' };
+  regret: 'Mon ancien métier me manque, et toi, tu ne vois rien.', denied: 'Je te demande si peu, et tu me le refuses.', weak: 'Je suis plus fort%e que toi. Pourquoi c\'est toi qui commandes ?', bond: 'Cette escouade se déchire.' };
 const STEP = { devoted: ['Je te suivrai jusqu\'au bout. Tu as ma parole.', 'Où tu iras, j\'irai.'], faithful: ['Bon. Je reste avec toi.', 'Tu as regagné ma confiance.'],
   wavering: ['Je ne sais plus si j\'ai bien fait de te suivre.', 'Je te suis… pour l\'instant.'], leaving: ['Encore une fois et je m\'en vais.', 'Je ne tiendrai plus longtemps.'] };
 // Entre habitants : ce que le brigand, le soldat, l'habitant disent de celui qu'ils servent (à la cantonade, ou à un camarade).

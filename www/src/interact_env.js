@@ -11,7 +11,7 @@ import { inspectSecretSite, updateFieldGuide } from './explore.js';
 import { itemInfo } from './inventory.js';
 import { campMenu, campAct, CAMP_OPTS } from './camp.js';
 import { groomMenu, groomAct } from './groom.js';
-import { marksOf, washMarks } from './wounds.js'; import { grimeAt, washBody, GRIME } from './grime.js'; import { WUSE } from './well_use.js';
+import { marksOf, washMarks } from './wounds.js'; import { grimeAt, washBody, GRIME } from './grime.js';
 import { practice, XP, yieldBonus } from './practice.js'; import { knackUse, KN } from './knack.js'; import { jobFx } from './knack_jobs.js'; import { TOOLS, toolInHand, toolOwned, gripTool } from './tool_hand.js'; import { wildCell } from './wild.js'; import { floraSeason } from './pasture.js'; import { smallAt } from './small_life.js'; import { D } from './disciplines.js'; import { featMeal } from './feats.js'; import { knackFeat } from './knack_trial.js'; import { deadwoodAt, pickDeadwood } from './deadwood.js'; import { aimAt } from './act_rank.js';
 
 const N = {}, OCC = 1 << 20;
@@ -75,7 +75,6 @@ function menuFor(s, idx, k, x, y) {
   const m = menuRaw(p, k).map(need);
   if (k === 'tree' && deadwoodAt(s, x, y)) m.splice(toolInHand(s, idx, 'chop') ? 1 : 0, 0, { k: 'deadwood', label: 'Ramasser du bois mort' }); // à la main ; hache en main : couper d'abord (deadwood.js)
   if (k === 'water' && (marksOf(s.ext[idx]).blood.some((v) => v) || grimeAt(s, idx) >= GRIME.wash)) m.splice(1, 0, { k: 'wash', label: 'Se laver' }); // le sang s'en va à l'eau froide (wounds.js), la crasse aussi (grime.js)
-  if (k === 'water' && ((ext(s, idx).inv || {}).water | 0) < WUSE.skin) m.push({ k: 'fill', label: 'Remplir une outre' }); // à boire en route (inventory RAW_FOOD water), comme au puits (well_use.js)
   if (useEnv.menu) useEnv.menu(s, idx, k, m); // remplir la gourde (water_hero.js)
   return m;
 }
@@ -163,7 +162,6 @@ function act(s, idx, it, o, tool, e, n) {
     washBody(s, idx); setNpc(s, idx, { cold: Math.min(255, n.cold + 25) });
     return { ok: true, text: marksOf(e).blood.some((v) => v) ? 'Le sang séché résiste : il en reste.' : k ? 'Tes habits sont propres, et trempés.' : 'La crasse s\'en va à l\'eau froide. Te voilà propre comme un sou neuf.', clip: 'loot_chest' };
   }
-  if (o === 'fill') { if ((e.inv.water | 0) >= WUSE.skin) return { ok: false, text: 'Tes outres sont déjà pleines.' }; add(e, 'water', 1); return { ok: true, text: `Tu remplis une outre (${e.inv.water}/${WUSE.skin}).`, clip: 'loot_chest', loot: { water: 1 } }; }
   if (o === 'drink') {
     setNpc(s, idx, { thirst: Math.max(0, n.thirst - 120) });
     return { ok: true, text: n.thirst > 30 ? 'L\'eau est froide. Ta soif s\'apaise.' : 'Tu bois une gorgée.', clip: 'loot_chest' };

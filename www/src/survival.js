@@ -1,11 +1,10 @@
 // www/src/survival.js — La survie, branchée sur le cœur (pur, 0 DOM/Three/aléa). Un seul point d'entrée pour sim_core : la gourde de
-// route des habitants (thirst_road.js), l'eau sous la main à la rivière et au puits (water_hero.js), les tendons du dépeçage
+// route des habitants (thirst_road.js), l'eau vive sous la main (water_hero.js ; le puits du héros : well_use.js), les tendons du dépeçage
 // (sewing.js), et les étals qui vendent fil, aiguilles, gourdes, tendons. Chaque morceau vit dans son module ; ici on pose les
 // crochets, une fois par monde (les modules qui posent les leurs avant nous peuvent les reposer : on se rebranche par-dessus).
 import { stepBody } from './body.js';
 import { butcherCarcass } from './combat.js';
 import { useEnv } from './interact_env.js';
-import { findWorldAction, useWorld } from './interact_world.js';
 import { carryOf } from './carry.js';
 import { stripCorpse } from './ground.js';
 import { chooseGoal } from './mind_goals.js';
@@ -13,7 +12,7 @@ import { runStep } from './mind_verbs.js';
 import { mindLine } from './mind.js';
 import { npcChoose } from './interact_npc.js';
 import { quenchRoad, trekGoal, wellFill, trekLine, stepRoadWater, corpseSkin, beltSkin } from './thirst_road.js';
-import { waterMenu, waterAct, findWell, useWell } from './water_hero.js';
+import { waterMenu, waterAct } from './water_hero.js';
 import { sinewYield, stepStitch } from './sewing.js';
 
 // Ce que les étals tiennent en plus (pris au stock d'étoffes et d'outils du bourg, economy.stockShop).
@@ -28,7 +27,7 @@ export function installSurvival(s) {
   if (!chooseGoal.more.includes(trekGoal)) chooseGoal.more.push(trekGoal);
   if (mindLine.more !== line) { line.prev = mindLine.more; mindLine.more = line; }
   if (stripCorpse.keys !== keys) { keys.prev = stripCorpse.keys; stripCorpse.keys = keys; } // ses clés (homes.js), sa gourde
-  butcherCarcass.more = sinewYield; useEnv.menu = waterMenu; useEnv.more = waterAct; findWorldAction.more = findWell; useWorld.more = useWell; carryOf.more = beltSkin;
+  butcherCarcass.more = sinewYield; useEnv.menu = waterMenu; useEnv.more = waterAct; carryOf.more = beltSkin;
   const M = npcChoose.market && npcChoose.market.STOCK;
   if (M) for (const r in SHOP) if (M[r]) for (const k in SHOP[r]) if (M[r][k] === undefined) M[r][k] = SHOP[r][k];
   return s;

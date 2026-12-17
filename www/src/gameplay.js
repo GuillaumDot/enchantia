@@ -103,7 +103,7 @@ export function interact(s, hud, it) {
   if (it.kind === 'sign') return useSignpost(s, it, it.opt).text; // panneau : destination -> objectif (signpost.js)
   if (it.kind === 'board') return useBoard(s, it, it.opt).text; // panneau d'affichage : primes, avis de recherche, nouvelles (boards.js)
   if (it.kind === 'env') return useEnv(s, s.playerIdx, it, it.opt).text;
-  if (it.kind === 'well') return useWell(s, s.playerIdx, it, it.opt).text; // boire, remplir une outre, laver, abreuver (well_use.js)
+  if (it.kind === 'well') return useWell(s, s.playerIdx, it, it.opt).text; // boire, remplir la gourde, se laver, abreuver (well_use.js)
   if (it.kind === 'use') return useAct(s, s.playerIdx, it, it.opt).text; // s'asseoir, dormir, regarder dedans, prendre (obj_use.js)
   if (it.kind === 'heft') return useHeft(s, s.playerIdx, it, it.opt).text; // pousser, tirer, lâcher un objet (interact_heft.js)
   if (it.kind === 'ghost') return useGhost(s, s.playerIdx, it, it.opt).text; // écouter, prier, enterrer, prix du sang, ruines (ghost_talk.js)

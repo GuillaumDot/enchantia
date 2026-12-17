@@ -40,7 +40,7 @@ const TASTE = Object.freeze({
 export const WHY = Object.freeze({ won: 'brave', brave: 'brave', saved: 'care', cared: 'care', kin_saved: 'care', helped: 'care', gift: 'gift', taught: 'care',
   paid: 'pay', unpaid: 'pay', share: 'pay', robbed: 'pay', hungry: 'body', fed: 'body', beaten: 'pride', weak: 'pride', strong: 'pride', trust: 'pride',
   broke: 'word', kept: 'word', lied: 'word', kin_killed: 'blood', fell: 'blood', cruel: 'cruel', angry: 'town', content: 'town', served: 'time', regret: 'time',
-  bond: 'time', spared: 'care', shirk: 'pride', mourn: 'blood' });
+  bond: 'time', spared: 'care', shirk: 'pride', mourn: 'blood', denied: 'pride' });
 export function tasteOf(s, i, why, d) {
   if (!why || getNpc(s, i, J).bitFlags & FL.BEAST) return 1;
   const T = TASTE[traitsOf(s, i).temper.k] || {}, c = WHY[why] || '';

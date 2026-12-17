@@ -33,11 +33,11 @@
  },
  {
   "wait": 1.5,
-  "eval": "[...document.querySelectorAll('button')].filter((b) => b.offsetParent && /Boire|outre|Laver|Abreuver/.test(b.textContent)).map((b) => b.textContent)",
+  "eval": "[...document.querySelectorAll('button')].filter((b) => b.offsetParent && /Boire|gourde|laver|Abreuver/.test(b.textContent)).map((b) => b.textContent)",
   "shot": "/mnt/project-files/rendu/puits_heros_menu.png"
  },
  {
-  "eval": "(() => { const b = [...document.querySelectorAll('button')].find((q) => q.offsetParent && /outre/.test(q.textContent)); if (b) b.click(); return b && b.textContent; })()"
+  "eval": "(() => { const b = [...document.querySelectorAll('button')].find((q) => q.offsetParent && /gourde/.test(q.textContent)); if (b) b.click(); return b && b.textContent; })()"
  },
  {
   "wait": 2.5,
@@ -52,7 +52,7 @@
  },
  {
   "wait": 40,
-  "eval": "import('./src/state.js').then((S) => { const n = S.getNpc(s, s.playerIdx, {}), w = window.__w; return { at: [n.gridX, n.gridY], near: Math.max(Math.abs(n.gridX - w.x), Math.abs(n.gridY - w.y)), menu: [...document.querySelectorAll('button')].filter((b) => b.offsetParent && /Boire|outre/.test(b.textContent)).map((b) => b.textContent) }; })",
+  "eval": "import('./src/state.js').then((S) => { const n = S.getNpc(s, s.playerIdx, {}), w = window.__w; return { at: [n.gridX, n.gridY], near: Math.max(Math.abs(n.gridX - w.x), Math.abs(n.gridY - w.y)), menu: [...document.querySelectorAll('button')].filter((b) => b.offsetParent && /Boire|gourde/.test(b.textContent)).map((b) => b.textContent) }; })",
   "shot": "/mnt/project-files/rendu/puits_heros_doigt.png"
  }
 ]

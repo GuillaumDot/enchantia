@@ -12,12 +12,12 @@ import { mateState, goOf, nearKind } from './mate_go.js';
 import { kitOf, foodOf, needsCare } from './mate_care.js';
 import { koNow } from './afflict.js';
 import { traitsOf } from './hero_traits.js';
-import { addOpinion } from './npc_bonds.js';
+import { addOpinion } from './npc_bonds.js'; import { sway, liegeOf } from './fealty.js';
 import { fireNear } from './npc_wait.js';
 import { tradeOf } from './livelihood.js';
 import { pastOf } from './mate_past.js';
 import { useEnv } from './interact_env.js';
-import { useItem, RAW_FOOD } from './inventory.js';
+import { useItem, RAW_FOOD } from './inventory.js'; import { skinsIn, skinKey, SKIN } from './surv_items.js';
 import { smallAt } from './small_life.js';
 import { discLevel, D } from './disciplines.js';
 import { COOKING_MATRIX } from './data_gear.js';
@@ -39,7 +39,7 @@ export const jobOf = (s, i) => { const P0 = pastOf(s, i); return (P0 && P0.trade
 // La demande en cours de i : { k, t0, r, text } ou null.
 export const askOf = (s, i) => { const M = s.wt && s.wt.mate; return (M && M.ask && M.ask[i]) || null; };
 
-// Ce que j porte à manger (drink : à boire) : un plat (le plus léger), sinon une cueillette sans risque ; '' si rien.
+// Ce que j porte à manger (drink : à boire) : un plat (le plus léger), sinon une cueillette sans risque ; à boire, sinon sa gourde ; '' si rien.
 export function bagOf(s, j, drink = false) {
   const v = (s.ext[j] && s.ext[j].inv) || {}; let best = '', bk = 1e9;
   for (const k in v) {
@@ -48,7 +48,7 @@ export function bagOf(s, j, drink = false) {
     if (c && !!c.drink === drink && (c.kcal | 0) < bk) { best = k; bk = c.kcal | 0; }
     else if (r && !r[2] && k !== 'rot' && (drink ? r[1] > r[0] : r[0] >= r[1]) && bk >= 1e8) { best = k; bk = 1e8; }
   }
-  return best;
+  return best || (drink && skinsIn(v).water ? skinKey(SKIN.cap) : ''); // sinon l'eau de sa gourde (surv_items.js : une gorgée prêtée, la gourde reste à lui)
 }
 
 // Ce que son métier sait faire ici pour nourrir le groupe : 'hunt' (le chasseur, l'éclaireur, le braconnier, là où court le lièvre),
@@ -63,10 +63,11 @@ export function canDo(s, i, k) {
 }
 export const fetchOf = (s, i) => ['hunt', 'fish', 'gather'].find((k) => canDo(s, i, k)) || '';
 
-// Ce que la réponse change : avis (ext.op), loyauté, regret du métier (ext.pf[2], mate_past.js).
+// Ce que la réponse change : avis (ext.op), fidélité (fealty.sway : goût du tempérament, raison retenue, palier franchi), regret du
+// métier (ext.pf[2], mate_past.js). Sans suzerain, l'octet loyalty bouge tel quel.
 export function bump(s, i, o) {
   if (o.op) addOpinion(s, i, o.op);
-  if (o.loy) setNpc(s, i, { loyalty: clamp(getNpc(s, i, N).loyalty + o.loy) });
+  if (o.loy && !sway(s, i, o.loy, o.why || (o.loy > 0 ? 'helped' : 'denied')) && !liegeOf(s, i)) setNpc(s, i, { loyalty: clamp(getNpc(s, i, N).loyalty + o.loy) });
   const e = s.ext[i]; if (o.reg && e && e.pf) e.pf[2] = clamp(e.pf[2] + o.reg, 0, 100);
 }
 export const emit = (s, i, k, text, ph = 0) => { if (text) s.events.push({ t: 'mate_ask', idx: i, k, ph, text, tick: s.tick }); };

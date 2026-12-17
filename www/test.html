@@ -866,7 +866,7 @@ Object.assign(EXPORTS, {
   surv_items: 'SKIN isSkin skinLevel skinKey skinsIn sipFrom fillIn survInfo makeSew SEW_BOOK SEW_WHERE',
   sewing: 'SEW sinewYield stitchNeed stitchWound stepStitch',
   thirst_road: 'ROAD kitSkin skinOf sipSkin refillSkins sourceNear quenchRoad trekGoal wellFill trekLine stepRoadWater corpseSkin beltSkin',
-  water_hero: 'WATER waterMenu waterAct findWell useWell',
+  water_hero: 'WATER waterMenu waterAct',
   survival: 'SHOP installSurvival stepSurvival' });
 // <<< survie
 const assert = (c, m) => { if (!c) throw new Error(m || 'assertion'); };
@@ -1242,7 +1242,7 @@ await test('Monde vivant : récolte, eau, feu, commerce, quête, recrue, cour, a
     for (let i = 0; i < 6 && E.useEnv.kindAt(s, rk[0], rk[1]) === 'rock'; i++) E.useEnv(s, p, ro, 'mine'); assert(E.useEnv.kindAt(s, rk[0], rk[1]) !== 'rock' || s.cut[rk.join(',')], 'roche cassée'); }
   let wx = 0, wy = 0; for (let y = 1; y < 300 && !wx; y++) for (let x = 1; x < 300; x++) if (E.useEnv.kindAt(s, x, y) === 'water') { setNpc(s, p, { gridX: x, gridY: y + 1 }); const e = E.findEnvAction(s, getNpc(s, p)); if (e && e.sub === 'water') { wx = x; wy = y; break; } }
   setNpc(s, p, { gridX: wx, gridY: wy + 1, thirst: 200 });
-  const wa = E.findEnvAction(s, getNpc(s, p)); assert(wa && wa.sub === 'water' && wa.menu[0].k === 'drink' && wa.menu.length === 3 && wa.menu[2].k === 'fill', 'eau : boire/pêcher/remplir une outre');
+  const wa = E.findEnvAction(s, getNpc(s, p)); assert(wa && wa.sub === 'water' && wa.menu[0].k === 'drink' && wa.menu.length === 2, 'eau : boire/pêcher (la gourde se remplit en buvant : water_hero.js)');
   G.interact(s, null, Object.assign(wa, { opt: 'drink' })); assert(getNpc(s, p).thirst === 80, 'soif');
   inv().meat = 2; assert(E.fireMenu(s, p).some((o) => o.k === 'cook_roast'), 'cuisiner au feu');
   assert(E.useEnv(s, p, { kind: 'rest' }, 'cook_roast').ok && inv().roast === 1 && !inv().meat, 'rôti');
@@ -7632,6 +7632,10 @@ await test('Demandes des recrues et des bêtes : faim, feu, sommeil, chacun à s
   // 3. un refus sec : le fier s'en souvient, il regrette son ancien métier
   w = world(); a = mate(w, 1, 0, { tmp: T('proud'), pf: job('smith') }); setNpc(w, a, { hunger: 200 }); step(w); r = AN.answerMate(w, a, 'food:no');
   assert(r && (w.ext[a].op | 0) < 0 && w.ext[a].pf[2] === 25 && getNpc(w, a).loyalty < 150 && ev(w, 'mate_refused').length, 'refus : avis, loyauté, regret');
+  // 3b. il a soif, tu n'as que ta gourde (surv_items) : il y boit deux gorgées, elle reste à toi ; sa fidélité bouge par fealty.sway (raison retenue)
+  w = world(); h = w.playerIdx; w.ext[h].inv = { waterskin_4: 1 }; a = mate(w, 1, 0); setNpc(w, a, { thirst: 230 }); MA.raise(w, a, 'drink');
+  assert(AN.askAnswers(w, a).some((c) => c.k === 'mq:drink:give' && !c.off && /gourde/.test(c.label)), 'tu peux lui tendre ta gourde : ' + JSON.stringify(AN.askAnswers(w, a)));
+  r = AN.answerMate(w, a, 'drink:give'); assert(r && getNpc(w, a).thirst === 130 && w.ext[h].inv.waterskin_2 === 1 && !w.ext[a].inv.waterskin_2 && getNpc(w, a).loyalty > 150 && /^(fed|helped)$/.test(M.fealty.whyOf(w, a, 1)), 'il boit à ta gourde, elle reste à toi : ' + JSON.stringify([r, getNpc(w, a).thirst, w.ext[h].inv, M.fealty.whyOf(w, a, 1)]));
   // 4. personne ne répond : il insiste une fois, puis le rusé se sert dans ton sac, le loyal endure
   w = world(); h = w.playerIdx; w.ext[h].inv = { bread: 3 }; a = mate(w, 1, 0, { tmp: T('sly') }); b = mate(w, -1, 0, { tmp: T('loyal') }); setNpc(w, a, { hunger: 200 }); setNpc(w, b, { hunger: 200 }); minutes(w, 130);
   assert(ev(w, 'mate_ask', (e) => e.idx === a && e.ph === 1).length === 1 && ev(w, 'mate_took', (e) => e.idx === a).length === 1 && w.ext[h].inv.bread === 2 && getNpc(w, a).hunger < 200, 'le rusé insiste, puis se sert : ' + JSON.stringify(ev(w, 'mate_ask', (e) => e.idx === a).concat(ev(w, 'mate_took'))) + JSON.stringify(w.ext[h].inv) + getNpc(w, a).hunger);
@@ -9098,19 +9102,22 @@ await test('Rien dans le sol : corps mort couché sur une pente, points d\'appui
 });
 // <<< tests corps physique
 // >>> tests puits du héros
-await test('Puits du héros : boire, remplir une outre, laver, abreuver, au bouton du contexte, au bouton Action et au doigt ; même eau que les habitants', async () => {
+await test('Puits du héros : boire, remplir la gourde, se laver, abreuver, au bouton du contexte, au bouton Action et au doigt ; même eau que les habitants', async () => {
   const SC = await import(SRC + 'sim_core.js'), G = await import(SRC + 'gameplay.js'), GA = M.grip_act, WU = M.well_use, W = M.wells, AR = M.act_rank, I = await import(SRC + 'inventory.js'), GM = M.gest_more, IE = await import(SRC + 'interact_env.js'), BO = await import(SRC + 'body.js');
   const s = createWorldState(7); M.collide.installCollide(s, M.grid.getCell); SC.populateWorld(s, { name: 'Veilleur' }); SC.installSim(s);
   const h = s.playerIdx, w = W.wellsAll().find((q) => q.town >= 0), far = W.wellsAll().reduce((a, q) => Math.max(a, Math.abs(q.x) + Math.abs(q.y)), 0) + 200;
   const side = [[1, 0], [0, 1], [-1, 0], [0, -1]].map(([dx, dy]) => [w.x + dx, w.y + dy]).find(([x, y]) => !s.blocked(x, y)); assert(side, 'une case libre contre la margelle');
   for (let i = 0; i < s.npcCount; i++) { const n = getNpc(s, i); if (i !== h && Math.max(Math.abs(n.gridX - w.x), Math.abs(n.gridY - w.y)) <= 3) setNpc(s, i, { gridX: far + i, gridY: far }); } // la place vidée : personne à qui parler
-  setNpc(s, h, { gridX: side[0], gridY: side[1], thirst: 90 }); s.ext[h].inv = {};
-  const it = G.findInteraction(s); assert(it && it.kind === 'well' && it.id === w.id && AR.tierOf(it) === AR.PRIO.use && it.menu[0].k === 'drink' && it.menu.some((m) => m.k === 'fill'), 'bouton du contexte : ' + JSON.stringify(it && [it.kind, it.label]));
+  setNpc(s, h, { gridX: side[0], gridY: side[1], thirst: 90 }); const inv = s.ext[h].inv = { waterskin: 1 }, SI = M.surv_items, TR = M.thirst_road;
+  const it = G.findInteraction(s); assert(it && it.kind === 'well' && it.id === w.id && AR.tierOf(it) === AR.PRIO.use && it.menu[0].k === 'drink' && /gourde/.test(it.menu[0].label) && !it.menu.some((m) => m.k === 'fill'), 'bouton du contexte : ' + JSON.stringify(it && [it.kind, it.label]));
   assert(/^Puits d/.test(it.name) && it.text && GM.actMore('well', 'drink', 'drink', false)[0] === 'crank', 'son nom, ce qu\'on voit, la manivelle');
-  const g = GA.findGrip(s, null); assert(g && g.verb === 'well' && g.label === 'Boire', 'bouton Action : ' + JSON.stringify(g && [g.verb, g.label]));
-  const l0 = W.levelOf(s, w); assert(/soif/.test(G.interact(s, null, it)) && getNpc(s, h).thirst === 0 && Math.abs(W.levelOf(s, w) - (l0 - M.water_home.HOME.sip)) < 1e-6 && s.events.some((e) => e.t === 'water_draw' && e.idx === h && e.well === w.id), 'il boit : la soif tombe, le puits baisse');
-  assert(WU.useWell(s, h, it, 'fill').ok && GA.useGrip(s, { verb: 'well', end: false, it: Object.assign({}, it, { menu: [{ k: 'fill' }] }) }).ok && !WU.useWell(s, h, it, 'fill').ok && s.ext[h].inv.water === WU.WUSE.skin, 'deux outres au plus');
-  setNpc(s, h, { thirst: 150 }); assert(I.itemInfo('water').use === 'Boire' && I.useItem(s, h, 'water').ok && getNpc(s, h).thirst === 50 && s.ext[h].inv.water === 1, 'l\'outre se boit en route');
+  const g = GA.findGrip(s, null); assert(g && g.verb === 'well' && g.label === it.menu[0].label, 'bouton Action : ' + JSON.stringify(g && [g.verb, g.label]));
+  const l0 = W.levelOf(s, w), said = G.interact(s, null, it); assert(/soif/.test(said) && getNpc(s, h).thirst === 0 && inv.waterskin_4 === 1, 'il boit et remplit sa gourde : ' + said + ' ' + JSON.stringify(inv)); assert(Math.abs(W.levelOf(s, w) - (l0 - M.water_home.HOME.sip - SI.SKIN.cap * TR.ROAD.well)) < 1e-4 && s.events.some((e) => e.t === 'water_draw' && e.idx === h && e.well === w.id), 'le puits baisse d\'un seau et des gorgées : ' + [l0, W.levelOf(s, w)] + ' ; il boit : la soif tombe, le puits baisse');
+  assert(!WU.useWell(s, h, it, 'fill').ok && /pleine/.test(WU.useWell(s, h, it, 'fill').text), 'boire a rempli la gourde : elle est pleine');
+  setNpc(s, h, { thirst: 150 }); assert(I.useItem(s, h, 'waterskin_4').ok && getNpc(s, h).thirst === 150 - SI.SKIN.gulp && inv.waterskin_3 === 1, 'la gourde se boit en route');
+  setNpc(s, h, { thirst: 0 }); const iw = WU.findWellAction(s, getNpc(s, h)); assert(iw.menu[0].k === 'fill' && iw.menu[1].label === 'Boire', 'sans soif : « Remplir la gourde » d\'abord : ' + JSON.stringify(iw.menu));
+  assert(GA.useGrip(s, { verb: 'well', end: false, it: iw }).ok && inv.waterskin_4 === 1, 'le bouton Action remplit la gourde');
+  s.ext[h].wd = s.day - 20; const iG = WU.findWellAction(s, getNpc(s, h)); assert(iG.menu.some((m) => m.k === 'wash' && m.label === 'Se laver') && WU.useWell(s, h, iG, 'wash').ok && M.grime.grimeAt(s, h) < M.grime.GRIME.wash, 'la crasse part au seau du puits (grime.js)');
   assert(!WU.findWellAction(s, getNpc(s, h)).menu.some((m) => m.k === 'pet'), 'pas de bête : rien à abreuver');
   const b = s.ext.findIndex((e, i) => i !== h && e && getNpc(s, i).bitFlags & FL.BEAST && getNpc(s, i).bitFlags & FL.ALIVE); assert(b >= 0, 'une bête');
   Object.assign(s.ext[b], { tamed: 1 }); setNpc(s, b, { gridX: side[0] + (side[0] - w.x), gridY: side[1] + (side[1] - w.y), thirst: 120 });
@@ -9135,24 +9142,24 @@ await test('Survie : gourde en peau cousue à l\'aiguille, fil de lin, laine ou 
   assert(/vide/.test(V.itemInfo('waterskin').label) && /pleine/.test(V.itemInfo('waterskin_4').label) && V.itemInfo('waterskin_4').use && V.itemInfo('waterskin_2').grams > V.itemInfo('waterskin').grams, 'la fiche dit l\'eau qu\'elle tient, et son poids');
   assert(O.known('waterskin') && O.known('waterskin_3') && O.known('thread') && O.known('needle') && O.known('sinew'), 'rien ne sort de nulle part (origin.js)');
   // rivière : boire remplit aussi la gourde ; sans soif, « Remplir la gourde » en tête
-  setNpc(s, P, { thirst: 0 }); const IE = await import(SRC + 'interact_env.js'), IW = await import(SRC + 'interact_world.js'), m = [{ k: 'fish' }, { k: 'drink' }]; IE.useEnv.menu(s, P, 'water', m);
+  setNpc(s, P, { thirst: 0 }); const IE = await import(SRC + 'interact_env.js'), WU = M.well_use, m = [{ k: 'fish' }, { k: 'drink' }]; IE.useEnv.menu(s, P, 'water', m);
   assert(m[0].k === 'fill', 'au bord de l\'eau, la gourde vide se remplit : ' + JSON.stringify(m));
   let r = WH.waterAct(s, P, {}, 'fill'); assert(r.ok && inv.waterskin_4 === 1 && !inv.waterskin && /pleine/.test(r.text), 'gourde pleine : ' + r.text);
   setNpc(s, P, { thirst: 200 }); assert(V.useItem(s, P, 'waterskin_4').ok && getNpc(s, P).thirst === 200 - SI.SKIN.gulp && inv.waterskin_3 === 1, 'une gorgée en route');
   assert(SI.sipFrom(inv) && SI.sipFrom(inv) && SI.sipFrom(inv) && !SI.sipFrom(inv) && inv.waterskin === 1, 'quatre gorgées, puis vide');
   // puits : tirer un seau pour boire et remplir, pris sur le niveau du puits
   const w = W.wellsAll().find((q) => q.town >= 0); setNpc(s, P, { gridX: w.x, gridY: w.y + 1, thirst: 10 });
-  const it = IW.findWorldAction(s, getNpc(s, P)); assert(it && it.sub === 'well' && it.menu[0].k === 'fill', 'au puits : « Remplir la gourde » : ' + JSON.stringify(it && it.menu));
-  const l0 = W.levelOf(s, w); r = IW.useWorld(s, P, it, 'fill'); assert(r.ok && inv.waterskin_4 === 1 && W.levelOf(s, w) < l0, 'le seau remonte, la gourde se remplit, le puits baisse');
-  W.drawWater(s, w, 99); setNpc(s, P, { thirst: 150 }); r = IW.useWorld(s, P, IW.findWorldAction(s, getNpc(s, P)), 'drink'); assert(!r.ok && /sec/.test(r.text) && getNpc(s, P).thirst === 150, 'puits à sec : rien');
+  const it = WU.findWellAction(s, getNpc(s, P)); assert(it && it.kind === 'well' && it.menu[0].k === 'fill', 'au puits : « Remplir la gourde » : ' + JSON.stringify(it && it.menu));
+  const l0 = W.levelOf(s, w); r = WU.useWell(s, P, it, 'fill'); assert(r.ok && inv.waterskin_4 === 1 && W.levelOf(s, w) < l0, 'le seau remonte, la gourde se remplit, le puits baisse');
+  W.drawWater(s, w, 99); setNpc(s, P, { thirst: 150 }); r = WU.useWell(s, P, WU.findWellAction(s, getNpc(s, P)), 'drink'); assert(!r.ok && /sec/.test(r.text) && getNpc(s, P).thirst === 150, 'puits à sec : rien');
   W.stepWellsHour(s); s.w.cl && (s.w.cl.dry = 0); for (let k = 0; k < 400 && W.levelOf(s, w) < 1; k++) W.stepWellsHour(s); W.foulWell(s, w.x, w.y); SI.sipFrom(inv);
-  r = IW.useWorld(s, P, IW.findWorldAction(s, getNpc(s, P)), 'fill'); assert(!r.ok && /charogne/.test(r.text) && inv.waterskin_3 === 1, 'puits condamné : pas dans la gourde');
+  r = WU.useWell(s, P, WU.findWellAction(s, getNpc(s, P)), 'fill'); assert(!r.ok && /condamné/.test(r.text) && inv.waterskin_3 === 1, 'puits condamné : pas dans la gourde');
   // suture : aiguille et fil, la plaie se ferme d'un cran et ne saigne plus
   const e = s.ext[P], mk = M.wounds.marksOf(e, {}); mk.cut[3] = 3; M.wounds.putMarks(e, mk); setNpc(s, P, { injuryFlags: getNpc(s, P).injuryFlags | 32 });
   r = SW.stitchWound(s, P); const mk2 = M.wounds.marksOf(e, {});
   assert(r.ok && mk2.cut[3] === 2 && mk2.band[3] === 1 && inv.thread === 1 && !(getNpc(s, P).injuryFlags & 32) && /bras droit/.test(r.text), 'plaie recousue : ' + r.text);
   delete inv.thread; assert(!SW.stitchWound(s, P).ok && SW.stitchWound(s, P).reason === 'thread', 'sans fil, pas de suture');
-  assert(/stitchWound/.test(await src('ui_wounds')) && /useEnv\.more/.test(await src('interact_env')) && /useWorld\.more/.test(await src('interact_world')), 'branché sur la fiche, la rivière et le puits');
+  assert(/stitchWound/.test(await src('ui_wounds')) && /useEnv\.more/.test(await src('interact_env')) && /refillSkins/.test(await src('well_use')), 'branché sur la fiche, la rivière et le puits (well_use.js)');
 });
 await test('Survie pour tous : la gourde de route des gens du dehors, le détour du roulier, la marche à l\'eau, les compagnons qui boivent et recousent, les tendons du dépeçage, la gourde sur la dépouille', async () => {
   const SC = await import(SRC + 'sim_core.js'), SI = M.surv_items, TR = M.thirst_road, SW = M.sewing, H = M.water_home, MG = await import(SRC + 'mind_goals.js');
