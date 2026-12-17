@@ -654,6 +654,30 @@ Object.assign(EXPORTS, {
   settle_marks: 'MARKS MARK_FR MARK_BUILD',
   mark_view: 'MARK_VIEW markView' });
 // <<< cabanes des bois et points remarquables
+// >>> mémoire du monde : listes ajoutées à part, pour ne pas heurter les lignes partagées (tools/addmod.mjs)
+CORE.push('memo', 'memo_feed', 'memo_say', 'memo_talk', 'asks', 'asks_do', 'lore', 'mate_past', 'renown', 'prodigy', 'interact_memo', 'memo_tick', 'scars', 'life_tick', 'expedition', 'toponym', 'tales', 'apprentice', 'apprentice_hero'); ALL.push('memo', 'memo_feed', 'memo_say', 'memo_talk', 'asks', 'asks_do', 'lore', 'mate_past', 'renown', 'prodigy', 'interact_memo', 'memo_tick', 'scars', 'life_tick', 'expedition', 'toponym', 'tales', 'apprentice', 'apprentice_hero', 'ui_legends');
+Object.assign(EXPORTS, {
+  memo: 'MK MKEY SPECIES MEMO memOf kindOf strength kinOf witnessesAt remember holds heldBy aboutOf feelOf tell forgetDay',
+  memo_feed: 'feedMemo installMemo stepMemoDay',
+  memo_say: 'BEAST_FR agoFr atFr kinWord nameFor memLine replyTo toTell',
+  memo_talk: 'GOSSIP gossip chatMem talkMemory memOfHero',
+  asks: 'ASK PROM ASK_SRC qid asked openPromises questionFor',
+  asks_do: 'answerAsk memoPrice askChoices askChoose askGreet npcAsk keepVows',
+  lore: 'LORE LKEY LORE_FX loreOf knows kindBit learnLore loreFor denFor tellDen loreDuel loreHunt loreFromMemo loreAsk',
+  mate_past: 'PAST pastOf workOf stepMateHour stepMateDay say mateAsk',
+  renown: 'RENOWN EPI RANK_FR renOf feedRenown stepRenownDay epithetOf fameAt heroesAt renownLine',
+  prodigy: 'GIFT giftOf giftRank revealed giftSay stepProdigyDay reveal prodigyLine giftLine',
+  interact_memo: 'MEMO_TALK memoChoices memoChoose',
+  memo_tick: 'MEMTICK installMemory stepMemory stepMemoryDay',
+  scars: 'SCAR speciesOf scarsOf fearOf daresMem shyOf lockMem debtJoin vendettaGoal preyOfStep avengeAfter',
+  life_tick: 'installLife stepLife stepLifeDay LIFE',
+  expedition: 'EXP expOf groupLeft expWith stepExpeditionDay stepExpedition expeditionGoal expeditionPrey inRaid expChoices expChoose expLine stepExpeditionCall countKill raidShare',
+  toponym: 'TOPO topoList groundOf nameOf topoAfter hearTopo stepTopo atTopo topoPlace topoPlaces topoKnown topoMark topoNoun',
+  tales: 'TALE taleOf taleLine taleFix taleCount',
+  apprentice: 'APP CRAFT CKEY craftOf pupilsOf masterOf stepApprenticeDay apprentGoal apChat apLine',
+  apprentice_hero: 'apChoices apChoose feedApprentice heroCrafts',
+  ui_legends: 'LEG deedsOf giftsKnown renderLegends' });
+// <<< mémoire du monde
 const assert = (c, m) => { if (!c) throw new Error(m || 'assertion'); };
 async function test(name, fn) { try { await fn(); results.push([true, name]); } catch (e) { results.push([false, name, e && (e.stack || e.message) || String(e)]); } }
 const src = (m) => (globalThis.__readSrc ? globalThis.__readSrc(m) : fetch(SRC + m + '.js').then((r) => r.text()));
@@ -3052,7 +3076,7 @@ await test('Harmonisation 74-79 : un seul cœur, un seul feu au sol, acte de pro
   const menus = await src('ui_menus'); for (const a of ['disc', 'repute', 'forge', 'alchemy', 'circle', 'almanac']) assert(new RegExp('\\b' + a + ": \\['character', \\d, \\d\\]").test(menus), 'raccourci ' + a);
   if (HAS_DOM) {
     const U = await import(SRC + 'ui_menus.js'), app = { state: s, pauseGpuForMenu() {} };
-    for (const [a, n, on] of [['disc', 3, 'Disciplines'], ['repute', 3, 'Renommée'], ['forge', 4, 'Forge'], ['alchemy', 4, 'Alchimie'], ['circle', 4, 'Cercle'], ['almanac', 2, 'Almanach']]) {
+    for (const [a, n, on] of [['disc', 3, 'Disciplines'], ['repute', 3, 'Renommée'], ['forge', 4, 'Forge'], ['alchemy', 4, 'Alchimie'], ['circle', 4, 'Cercle'], ['almanac', 3, 'Almanach'], ['legends', 3, 'Légendes']]) {
       const win = U.openWindow(app, a), bar = win.body.querySelector('.win-pages');
       assert(bar && bar.children.length === n && bar.querySelector('.on').textContent === on && win.tabs.children.length <= 5 && win.body.querySelector('.win-page').children.length > 0, 'page ' + a);
     }
@@ -7393,6 +7417,151 @@ await test('Quêtes de métier : chaque étape a sa cause dans le monde et sert 
   assert(q3.done && dest.g[k] > d0 && T0.g[k] < s0, 'le bien est arrivé : ' + EC.GOODS[k] + ' ' + d0 + ' -> ' + dest.g[k]);
 });
 // <<< tests besoins réels
+// >>> tests mémoire du monde
+const memoWorld = async () => { const SC = await import(SRC + 'sim_core.js'), s = createWorldState(4242); M.collide.installCollide(s, M.grid.getCell); SC.populateWorld(s, { name: 'Veilleur' }); SC.installSim(s); return s; };
+const memoAdults = (s, town, n = 3) => { const out = []; for (let i = 0; i < s.npcCount && out.length < n; i++) { const g = getNpc(s, i); if (i !== s.playerIdx && g.bitFlags & FL.ALIVE && !(g.bitFlags & (FL.BEAST | FL.HOSTILE | FL.ASLEEP | FL.PLAYER)) && (g.ageLife & 7) >= 3 && s.ext[i] && s.ext[i].town === town && !s.ext[i].spouse && !(s.ext[i].children || []).length) out.push(i); } return out; };
+await test('Mémoire du monde : un acte devient un souvenir (auteur, victime, famille, témoins), le petit s\'efface, le grand dure, il se raconte à la veillée et change ce qu\'on pense', async () => {
+  const MM = M.memo, MS = M.memo_say, MT = M.memo_talk, MF = M.memo_feed, s = await memoWorld(), me = s.playerIdx;
+  const [a, b, c] = memoAdults(s, 0); assert(c >= 0, 'trois adultes de Brumeval');
+  s.ext[c].spouse = b; const nb = getNpc(s, b); setNpc(s, me, { gridX: nb.gridX + 1, gridY: nb.gridY }); setNpc(s, a, { gridX: nb.gridX + 2, gridY: nb.gridY });
+  const aff0 = M.mind_will.affOf(s, c, me);
+  MF.feedMemo(s, [{ t: 'death', idx: b, by: me }]); const m = MM.heldBy(s, me)[0];
+  assert(m && MM.kindOf(m) === 'kill' && MM.holds(s, me, m) === 'a' && MM.holds(s, b, m) === 'b' && MM.holds(s, c, m) === 'kin' && MM.holds(s, a, m) === 'see', 'auteur, victime, veuf, témoin : ' + JSON.stringify(m));
+  assert(MM.feelOf(s, c, me) <= -50 && MM.feelOf(s, a, me) < 0 && M.mind_will.affOf(s, c, me) < aff0 - 20, 'le veuf le hait, le témoin s\'en méfie, et ses actes s\'en ressentent');
+  const line = MS.memLine(s, c, m, me); assert(/^Tu as tué (ma femme|mon mari) /.test(line) && /Brumeval|hier|aujourd'hui/.test(line), 'il le dit avec ses mots : ' + line);
+  const g = MM.remember(s, 'gift', me, a, { noWit: 1 }), d0 = s.day; for (let k = 0; k < 12; k++) { s.day++; MM.forgetDay(s); }
+  assert(!s.w.mo.L.includes(g) && s.w.mo.L.includes(m), 'un présent s\'oublie en quelques jours, un meurtre jamais'); s.day = d0;
+  // ce qui ne se raconte pas, se raconte quand même s'il est grave : un témoin le dit à un voisin qui ne savait rien
+  const [x] = memoAdults(s, 0, 6).filter((j) => !MM.holds(s, j, m) && j !== c); assert(x >= 0 && MS.toTell(s, a, x, s.w.mo.L) === m && MM.tell(s, a, x, m) && MM.holds(s, x, m) === 'see', 'le témoin le raconte, l\'autre le sait désormais');
+  const cm = MT.chatMem(s, a, x, 3); assert(cm && /Tu te souviens \?/.test(cm[0]) && cm[1], 'en bulles : un souvenir commun');
+  // une veillée : à 19 h, des voisins proches se racontent ce qu'ils savent, sans le héros
+  s.minute = 19 * 60; const before = s.w.mo.L.reduce((n, q) => n + q.length, 0); let told = 0; for (let h = 0; h < 3; h++) { told += MT.gossip(s); s.day++; } s.day = d0;
+  assert(told >= 0 && s.w.mo.L.reduce((n, q) => n + q.length, 0) >= before, 'la veillée ne perd rien');
+  // l'acte du héros vu par la loi (repute.commit) devient aussi le souvenir de sa victime
+  M.repute.commit(s, 'theft', nb.gridX, nb.gridY, { victim: x, value: 6 }); assert(MM.heldBy(s, x, (q) => MM.kindOf(q) === 'theft' && q[2] === me).length === 1, 'le volé s\'en souvient');
+  // héros = PNJ : un habitant qui en tue un autre, une bête qui mord, un soin, tout passe par la même écoute
+  MF.feedMemo(s, [{ t: 'care', a, d: x, k: 'bandage' }]); assert(MM.feelOf(s, x, a) > 0, 'soigné : il lui en sait gré');
+  MM.remember(s, 'rob', a, x, { noWit: 1 }); const wr = MM.remember.wrongs(s); assert(wr.some((w) => w[0] === x && w[1] === a && w[2] === 'rob') && !wr.some((w) => w[0] === me || w[1] === me), 'torts graves entre habitants pour les assassins (le héros à part) : ' + JSON.stringify(wr));
+  const r = await M.save.saveLocalTlv(s), s2 = await M.save.loadLocalTlv(r.bytes); assert(s2.w.mo.L.length === s.w.mo.L.length && JSON.stringify(s2.w.mo.L[0]) === JSON.stringify(s.w.mo.L[0]), 'sauvegardé tel quel');
+  assert(/stepMemory\(s, clk\)/.test(await src('sim_core')) && /installMemory\(s\)/.test(await src('sim_core')) && /stepMemoryDay\(s\)/.test(await src('sim_core')) && /commit\.mem/.test(await src('repute')), 'branché au cœur');
+});
+await test('Mémoire du monde : questions nées des situations (proche tué, vol, vie sauvée, promesse), réponses qui pèsent (prix, rancune, faveur), habitants qui se demandent des comptes', async () => {
+  const MM = M.memo, AS = M.asks, AD = M.asks_do, IN = await import(SRC + 'interact_npc.js'), s = await memoWorld(), me = s.playerIdx;
+  const [a, b, c, d] = memoAdults(s, 0, 4); s.ext[c].spouse = b; setNpc(s, me, { copper: 200 });
+  MM.remember(s, 'kill', me, b, { noWit: 1 }); const q = AS.questionFor(s, c);
+  assert(q && q.t === 'kin_killed' && /tué/.test(q.line) && IN.npcChoose.greet(s, c) === q.line, 'le veuf demande des comptes dès l\'accueil : ' + (q && q.line));
+  const top = IN.npcChoices(s, c).slice(0, q.ans.length).map((o) => o.k); assert(top.includes('ans:blood') && top.includes('ans:sorry'), 'les réponses en tête du dialogue : ' + top);
+  assert(AD.memoPrice(s, c) === Infinity && /Je ne fais pas affaire/.test(IN.npcChoose(s, c, 'trade').text), 'trop de haine : il ne vend plus rien');
+  const op0 = s.ext[c].op | 0, cu = getNpc(s, c).copper; const t1 = IN.npcChoose(s, c, 'ans:blood');
+  assert(t1.text && getNpc(s, c).copper === cu + AS.ASK.blood && (s.ext[c].op | 0) > op0 && AS.asked(s, c, q.id) && (AS.questionFor(s, c) || {}).id !== q.id, 'le prix du sang payé : la question ne revient pas');
+  // une vie sauvée : merci, et une faveur due
+  MM.remember(s, 'save', me, d, { noWit: 1 }); const q2 = AS.questionFor(s, d); assert(q2 && q2.t === 'saved', 'il veut remercier');
+  IN.npcChoose(s, d, 'ans:favor'); assert(AS.openPromises(s, d, d, me).length === 1 && IN.npcChoices(s, d).some((o) => o.k === 'favor'), 'il te doit une faveur');
+  const r = IN.npcChoose(s, d, 'favor'); assert(r.text && !/rien pour l'instant/.test(r.text) ? AS.openPromises(s, d, d, me).length === 0 : true, 'faveur rendue, dette éteinte : ' + r.text);
+  assert(AD.memoPrice(s, d) < 1, 'il te fait un prix');
+  // une promesse de vengeance, tenue quand le héros abat l'espèce
+  MM.remember(s, 'maul', -10, a, { x0: 0, w: 8 }); setNpc(s, a, { hp: 0, bitFlags: (getNpc(s, a).bitFlags & ~FL.ALIVE) | FL.DEAD }); s.ext[d].spouse = a;
+  const q3 = AS.questionFor(s, d); assert(q3 && q3.t === 'avenge' && /loup/.test(q3.line), 'un loup a tué son mari : venge-le ? ' + (q3 && q3.line));
+  IN.npcChoose(s, d, 'ans:yes'); assert(AS.openPromises(s, d).length === 1, 'promis');
+  const op1 = s.ext[d].op | 0; MM.remember(s, 'slay', me, -1, { x0: 0, w: 3 }); assert(AS.openPromises(s, d).length === 0 && (s.ext[d].op | 0) >= op1 + 25 && MM.heldBy(s, d, (m) => MM.kindOf(m) === 'avenge').length === 1, 'promesse tenue : vengé');
+  // entre habitants : le volé interpelle le voleur, qui avoue, nie ou paie selon son caractère ; pas deux fois
+  MM.remember(s, 'rob', b === -1 ? d : c, d, { noWit: 1 }); const R = AD.npcAsk(s, d, c);
+  assert(R && R[0] && R[1] && AD.npcAsk(s, d, c) === null, 'reproche et réponse, une seule fois : ' + JSON.stringify(R));
+  // il vient de lui-même poser une question qui presse (npc_meet)
+  assert(typeof M.npc_meet.stepMeet.ask === 'function' && typeof M.mind_will.odds.know === 'function' && typeof M.mastery.duelMods.lore === 'function', 'crochets posés');
+});
+await test('Mémoire du monde : savoir vrai (bêtes, tours de main, tanières) appris en parlant ou enseigné par le héros ; héros, noirs et prodiges qui naissent, connus là où la nouvelle arrive ; recrue qui repense à son métier', async () => {
+  const MM = M.memo, LO = M.lore, RN = M.renown, PD = M.prodigy, MP = M.mate_past, IN = await import(SRC + 'interact_npc.js'), TS = await import(SRC + 'tid_say.js'), s = await memoWorld(), me = s.playerIdx;
+  setNpc(s, me, { copper: 300 });
+  let h = -1; for (let i = 0; i < s.npcCount && h < 0; i++) if (i !== me && LO.knows(s, i, 'wolf') && LO.loreFor(s, i, me, 3).length && getNpc(s, i).bitFlags & FL.ALIVE && !(getNpc(s, i).bitFlags & (FL.BEAST | FL.HOSTILE))) h = i;
+  assert(h >= 0 && LO.loreOf(s, me) === 0, 'un habitant qui sait le loup ; le héros ne sait rien');
+  let learned = 0; for (let k = 0; k < 6 && !learned; k++) { const r = IN.npcChoose(s, h, 'lore:ask'); if (r.mode === 'lore') IN.npcChoose(s, h, 'lore:pay'); learned = LO.loreOf(s, me); }
+  assert(learned, 'en parlant, le héros apprend quelque chose de vrai');
+  const e = s.ext[me]; e.lr = 1 << LO.LKEY.wolf; let w = -1; for (let j = 0; j < s.npcCount && w < 0; j++) if (LO.kindBit(s, j) === LO.LKEY.wolf && getNpc(s, j).bitFlags & FL.ALIVE) w = j;
+  assert(w >= 0, 'un loup sur l\'île'); const res = LO.loreDuel(s, me, w, { hit: 50, notes: [] }); assert(res.hit === 50 + LO.LORE_FX.hit && /loup/.test(res.notes.join()), 'contre le loup qu\'on connaît, le coup porte mieux');
+  const tg = memoAdults(s, 0, 8).find((j) => !LO.knows(s, j, 'wolf')); assert(tg >= 0, 'un habitant qui ne sait pas le loup');
+  assert(IN.npcChoices(s, tg).some((o) => o.k === 'lore:give'), 'le héros peut enseigner'); IN.npcChoose(s, tg, 'lore:give'); assert(LO.knows(s, tg, 'wolf'), 'il le sait désormais');
+  const pins = s.pins.length; let den = null; for (let i = 0; i < s.npcCount && !den; i++) if (i !== me && getNpc(s, i).bitFlags & FL.ALIVE) { const c = LO.denFor(s, i); den = c && (c.harm > 0 || !LO.loreFor(s, i, me, 1).length) ? i : null; } // ce qui menace d'abord, sinon après le savoir
+  if (den !== null) { IN.npcChoose(s, den, 'lore:ask'); assert(s.pins.length === pins + 1, 'la tanière marquée sur la carte'); }
+  // un héros naît : cinq loups abattus, un surnom, un rang, une nouvelle là où c'est arrivé ; ailleurs, personne ne le connaît
+  const [a, b] = memoAdults(s, 0, 2), lv = getNpc(s, a).level; for (let k = 0; k < 5; k++) MM.remember(s, 'slay', a, -1, { x0: 0, w: 3 });
+  const E = RN.epithetOf(s, a); assert(E && /Louveti/.test(E.ep) && E.rank === 1 && getNpc(s, a).level === lv + 1, 'Louvetier, un rang, un niveau : ' + JSON.stringify(E));
+  const t = M.tidings.tidByKey(s, `rn:${a}:1`), na = getNpc(s, a); assert(t && /Louveti/.test(TS.factLine(s, t)), 'la nouvelle se dit : ' + (t && TS.factLine(s, t)));
+  const far = M.settlement.SETTLEMENTS.find((T) => T.r > 0 && Math.abs(T.x - na.gridX) + Math.abs(T.y - na.gridY) > 80);
+  assert(RN.fameAt(s, a, na.gridX, na.gridY) && (!far || !RN.fameAt(s, a, far.x, far.y)), 'connu chez lui, inconnu au loin');
+  for (let k = 0; k < 3; k++) MM.remember(s, 'kill', b, a === b ? -1 : memoAdults(s, 0, 6)[3 + k], { noWit: 1 }); assert(/Bouch/.test((RN.epithetOf(s, b) || {}).ep || ''), 'trois meurtres : le Boucher');
+  // prodige : un don, un rang de plus dans sa main ; révélé, le bourg en parle
+  let p = -1; for (let i = 0; i < s.npcCount && p < 0; i++) if (PD.giftOf(s, i) && getNpc(s, i).bitFlags & FL.ALIVE) p = i;
+  assert(p >= 0, 'un prodige dans ce monde'); const f = PD.giftOf(s, p), KN = M.knack, r1 = KN.trainedOf(s, p, f), hook = KN.trainedOf.gift; KN.trainedOf.gift = null; const r0 = KN.trainedOf(s, p, f); KN.trainedOf.gift = hook;
+  assert(r1 === Math.min(4, r0 + 1), `un rang de plus (${r0} → ${r1})`);
+  assert(PD.reveal(s, p, f, -1) && PD.revealed(s, p) && /don pour/.test(TS.factLine(s, M.tidings.tidByKey(s, `pd:${p}`))), 'révélé : on en parle');
+  // la recrue et son métier : notée à l'embauche, elle regrette, demande, rentre avec ta gratitude ; trop de regret et peu d'estime, elle part
+  const [r] = memoAdults(s, 1, 1).length ? memoAdults(s, 1, 1) : memoAdults(s, 0, 9).slice(5); const er = s.ext[r]; er.follow = 1; er.hired = s.day; setNpc(s, r, { faction: 0 });
+  s.minute = 600; MP.stepMateHour(s); assert(MP.pastOf(s, r) && MP.pastOf(s, r).regret === 0, 'son métier est noté : ' + JSON.stringify(MP.pastOf(s, r)));
+  for (let k = 0; k < 12; k++) MP.stepMateDay(s); assert(MP.pastOf(s, r).regret >= MP.PAST.ask || MP.pastOf(s, r).trade === 'beggar', 'le regret monte : ' + JSON.stringify(MP.pastOf(s, r)));
+  er.pf[2] = 60; const q = M.asks.questionFor(s, r); assert(q && q.t === 'mate_past' && /je t'ai suivi/.test(q.line), 'il pose la question : ' + (q && q.line));
+  IN.npcChoose(s, r, 'ans:home'); assert(!er.follow && !er.pf && (er.op | 0) >= 25, 'il rentre, reconnaissant');
+  er.follow = 1; er.hired = s.day; MP.stepMateHour(s); er.pf[2] = 95; er.op = -30; MP.stepMateDay(s); assert(!er.follow && MM.heldBy(s, me, (m) => MM.kindOf(m) === 'quit' && m[2] === r).length === 1, 'trop de regret, peu d\'estime : il s\'en va de lui-même');
+  const sv = await M.save.saveLocalTlv(s), s2 = await M.save.loadLocalTlv(sv.bytes); assert(s2.w.rn && s2.w.rn.L.length === s.w.rn.L.length && s2.ext[me].lr === s.ext[me].lr, 'gloire et savoir sauvegardés');
+});
+await test('Mémoire du monde : le vécu change les gens (peur, courage, méfiance, dette, vendetta) ; expéditions des héros du pays ; lieux baptisés ; histoires qui grossissent', async () => {
+  const MM = M.memo, SC = M.scars, EX = M.expedition, TP = M.toponym, TL = M.tales, MS = M.memo_say, MW = M.mind_will, IN = await import(SRC + 'interact_npc.js'), s = await memoWorld(), me = s.playerIdx;
+  const [a, b, c, d, e] = memoAdults(s, 0, 5);
+  let w = -1; for (let j = 0; j < s.npcCount && w < 0; j++) { const g = getNpc(s, j); if (g.bitFlags & FL.BEAST && g.bitFlags & FL.ALIVE && SC.speciesOf(s, j) === 0 && s.ext[j] && s.ext[j].grp !== undefined) w = j; }
+  assert(e >= 0 && w >= 0, 'cinq adultes, un loup de meute');
+  const k0 = SC.daresMem(s, a, w); MM.remember(s, 'maul', -10, a, { x0: 0, w: 8 });
+  assert(SC.fearOf(s, a, w) > 0 && SC.daresMem(s, a, w) < k0 && SC.shyOf(s, a, w) >= 1, 'mordu : il craint le loup, ose moins, fuit plus tôt');
+  for (let k = 0; k < 4; k++) MM.remember(s, 'slay', b, -1, { x0: 0, w: 3 }); assert(SC.fearOf(s, b, w) < 0 && SC.daresMem(s, b, w) > 1, 'qui en a abattu ose davantage');
+  MM.remember(s, 'rob', d, c, { noWit: 1, w: 5 }); assert(SC.scarsOf(s, c).wary >= SC.SCAR.wary && SC.lockMem(s, [c]) === 1, 'volé : il ferme sa porte à clé');
+  MM.remember(s, 'save', me, c, { noWit: 1, w: 6 }); assert(SC.scarsOf(s, c).debt.includes(me), 'sauvé : il te doit la vie (il accourra)');
+  s.ext[c].spouse = e; MM.remember(s, 'kill', d, e, { noWit: 1, w: 8 }); assert(SC.scarsOf(s, c).feud.some((f) => f[0] === d), 'son conjoint assassiné : il en veut au meurtrier');
+  let G = null; const d0 = s.day; for (let k = 0; k < 30 && !G; k++, s.day++) G = SC.vendettaGoal(s, c, { brave: 0.9 }); s.day = d0;
+  assert(G && G.k === 'avenge' && G.S[0].j === d && SC.preyOfStep(s, c, G.S[0])[0] === d, 'vendetta : il part le chercher');
+  MM.remember(s, 'kill', c, d, { noWit: 1, w: 8 }); assert(MM.heldBy(s, c, (m) => MM.kindOf(m) === 'avenge' && m[3] === e).length === 1, 'tué : c\'est une vengeance');
+  // une expédition : le chef, deux compagnons, la meute ; le héros se joint ; les bêtes tombent ; le lieu est baptisé
+  const gid = s.ext[w].grp, pack = []; for (let j = 0; j < s.npcCount; j++) if (s.ext[j] && s.ext[j].grp === gid && getNpc(s, j).bitFlags & FL.ALIVE) pack.push(j);
+  const nw = getNpc(s, w), L = memoAdults(s, 0, 9).slice(5, 8); for (const i of L) setNpc(s, i, { gridX: nw.gridX + 2, gridY: nw.gridY + 1 });
+  const X0 = [L[0], gid, nw.gridX, nw.gridY, s.day, 1, 0, pack.length, 0, 0, L[1], L[2]]; EX.expOf(s).L.push(X0);
+  assert(EX.expWith(s, L[1]) === X0 && EX.inRaid(s, L[2]) && EX.raidShare(s, L[0]) === 3, 'en troupe');
+  const Gx = EX.expeditionGoal(s, L[1], {}); assert(Gx && Gx.k === 'raid' && Gx.S.some((st) => st.k === 'hunt' && st.gid === gid) && pack.includes(EX.expeditionPrey(s, L[0], { gid })[0]), 'ils marchent aux bêtes et les traquent');
+  const sh = MW.odds.share; MW.odds.share = null; const c1 = MW.odds(s, L[0], w).cost; MW.odds.share = sh; assert(MW.odds(s, L[0], w).cost < c1, 'en troupe, les coups se partagent');
+  assert(IN.npcChoices(s, L[0]).some((o) => o.k === 'exp:join') && /marqué/.test(IN.npcChoose(s, L[0], 'exp:join').text) && X0[8] & 1, 'le héros se joint à eux');
+  for (const j of pack) { setNpc(s, j, { hp: 0, bitFlags: (getNpc(s, j).bitFlags & ~FL.ALIVE) | FL.DEAD }); EX.countKill(s, { t: 'death', idx: j, by: L[1] }); }
+  assert(X0[9] === pack.length, 'les bêtes abattues comptées'); s.events.length = 0; EX.stepExpedition(s);
+  const ev = s.events.find((x) => x.t === 'expedition'); assert(ev && ev.k === 'won' && !EX.expOf(s).L.length && MM.feelOf(s, L[1], L[0]) > 0 && MM.feelOf(s, L[0], me) > 0, 'vainqueurs : frères d\'armes, et le héros avec eux');
+  let T = TP.topoList(s).find((t) => /aux-Loups/.test(t[2])); if (!T) { TP.topoMark(s, nw.gridX + 40, nw.gridY, (x, y) => TP.topoNoun(s, x, y, 'aux-Loups'), MM.MKEY.slay, L[0]); T = TP.topoList(s).find((t) => /aux-Loups/.test(t[2])); }
+  assert(T && !T[5] && !TP.topoKnown(s).length, 'un lieu baptisé, pas encore entendu : ' + (T && T[2]));
+  setNpc(s, me, { gridX: T[0], gridY: T[1] }); TP.stepTopo(s); assert(TP.topoKnown(s).length === 1 && TP.topoPlaces(s, []).length === 1, 'le héros l\'entend nommer : sur sa carte');
+  const mt = MM.remember(s, T[3], T[6], T[7], { x0: 0, w: 5, x: T[0], y: T[1], wit: [b], noWit: 1 }); assert(MS.memLine(s, b, mt, me).includes(TP.atTopo(T[2])), 'le fait se dit du nom qu\'il a donné au lieu : ' + MS.memLine(s, b, mt, me));
+  // l'histoire grossit de bouche en bouche ; qui y était rectifie
+  let tl = null; for (let x0 = 0; x0 < 5 && !tl; x0++) { const m = MM.remember(s, 'slay', a, -1, { x0, w: 6, wit: [b, c, d], noWit: 1 }); for (const j of memoAdults(s, 0, 12).slice(9)) MM.tell(s, b, j, m); const t = m.slice(9).find((j) => TL.taleOf(s, j, m)); if (t !== undefined) tl = [m, t]; }
+  assert(tl, 'un conteur qui n\'y était pas en rajoute'); const [tm, tj] = tl, other = tm.slice(9).find((j) => j !== tj);
+  assert(/^On raconte/.test(MS.memLine(s, tj, tm, me)) && TL.taleFix(s, tj, b, tm) && (other === undefined || !TL.taleFix(s, tj, other, tm)), 'gonflée par qui ne l\'a pas vu (' + MS.memLine(s, tj, tm, me) + '), rectifiée par un témoin, pas par un autre conteur ');
+  const r = await M.save.saveLocalTlv(s), s2 = await M.save.loadLocalTlv(r.bytes); assert(JSON.stringify(s2.w.tp) === JSON.stringify(s.w.tp) && JSON.stringify(s2.w.ex) === JSON.stringify(s.w.ex), 'lieux et expéditions sauvegardés');
+});
+await test('Mémoire du monde : apprentissage — les habitants se forment entre eux (maître, ouvrage, conseils, savoir, reçu) ; le héros demande à apprendre : trois épreuves au journal, puis la leçon', async () => {
+  const AP = M.apprentice, AH = M.apprentice_hero, LO = M.lore, MM = M.memo, IN = await import(SRC + 'interact_npc.js'), s = await memoWorld(), me = s.playerIdx;
+  let n = 0; for (let k = 0; k < 12 && !n; k++) { s.day++; AP.stepApprenticeDay(s); for (let i = 0; i < s.npcCount; i++) if (i !== me && s.ext[i] && s.ext[i].ap) n++; }
+  assert(n > 0, 'des jeunes entrent en apprentissage');
+  let p = -1; for (let i = 0; i < s.npcCount && p < 0; i++) if (i !== me && s.ext[i] && s.ext[i].ap && AP.masterOf(s, i) >= 0) p = i;
+  const m = AP.masterOf(s, p), c = s.ext[p].ap[1], lv = getNpc(s, p).level;
+  assert(AP.pupilsOf(s, m).includes(p) && AP.craftOf(s, m) === c && AP.pupilsOf(s, m).length <= AP.APP.max, 'un maître de ce métier, deux apprentis au plus');
+  const g = AP.apprentGoal(s, p, 'work'); assert(g && g.k === 'apprent' && !AP.apprentGoal(s, p, 'eat'), 'aux heures d\'ouvrage, il va chez son maître');
+  assert(AP.apChat(s, m, p).length === 1 && /maître|maîtresse/.test(AP.apChat(s, m, p)[0][1]) && /m'apprend/.test(AP.apLine(s, p)), 'un conseil, une réponse ; il dit où il va');
+  s.ext[p].ap[2] = AP.APP.days - 1; s.day++; AP.stepApprenticeDay(s);
+  assert(!s.ext[p].ap && (s.ext[p].apd >> c) & 1 && getNpc(s, p).level === lv + 1 && MM.heldBy(s, p, (q) => MM.kindOf(q) === 'teach' && q[2] === m).length === 1, 'reçu : un niveau, et le souvenir de son maître');
+  let h = -1; for (let i = 0; i < s.npcCount && h < 0; i++) if (AP.craftOf(s, i) >= 0 && i !== me && getNpc(s, i).bitFlags & FL.ALIVE) h = i;
+  assert(h >= 0 && IN.npcChoices(s, h).some((o) => o.k === 'ap:ask'), 'on peut demander à un maître de nous prendre');
+  const hc = AP.craftOf(s, h), r0 = IN.npcChoose(s, h, 'ap:ask'), q0 = s.quests.find((x) => x.role === 'apprentice');
+  assert(q0 && /Apprentissage/.test(q0.ti) && s.ext[me].ap && r0.text && !IN.npcChoices(s, h).some((o) => o.k === 'ap:ask'), 'première épreuve au journal : ' + r0.text);
+  for (let k = 0; k < 3; k++) { const q = s.quests.find((x) => x.role === 'apprentice' && !x.done); assert(q && q.ap[1] === k, 'épreuve ' + (k + 1)); q.done = true; AH.feedApprentice(s, [{ t: 'quest_done', idx: h }]); }
+  const C = AP.CRAFT[hc]; assert(!s.ext[me].ap && (s.ext[me].apd >> hc) & 1 && LO.knows(s, me, C[3]) && s.ext[me].kml[C[4]] === h && AH.heroCrafts(s).done[0] === C[2], 'la leçon : le savoir du métier, la main, le maître retenu');
+  assert(MM.feelOf(s, h, me) > 0 && !AH.apChoices(s, h).length, 'il est fier de son élève ; on ne réapprend pas ce qu\'on sait');
+  MM.remember(s, 'kill', me, m, { noWit: 1, w: 9 }); const m2 = memoAdults(s, 0, 20).find((j) => AP.craftOf(s, j) >= 0 && AP.craftOf(s, j) !== hc && MM.holds(s, j, MM.heldBy(s, me).find((x) => MM.kindOf(x) === 'kill')) === 'kin');
+  if (m2 !== undefined) assert(/Non\./.test(AH.apChoose(s, m2, 'ap:ask').text), 'qui a tué un des siens n\'entre pas chez lui');
+  if (typeof document !== 'undefined') { const Lg = await import(SRC + 'ui_legends.js'), el = document.createElement('div'); Lg.renderLegends(el, s); assert(/Savoirs/.test(el.textContent) && el.textContent.includes(C[2]), 'page Légendes du Livre Ancien'); }
+});
+// <<< tests mémoire du monde
 const ok = results.filter((r) => r[0]).length;
 const lines = results.map((r) => (r[0] ? '✅ ' : '❌ ') + r[1] + (r[2] ? '\n   ' + r[2] : ''));
 globalThis.__RESULTS__ = { ok, total: results.length, lines };

@@ -44,7 +44,7 @@ export function mine(s, r) {
 // quand tout le foyer est sorti (keys.awayShut) ; qui a la clé (foyer, commis, double au sac) ouvre.
 export function doorLock(s, r, inside = false, who = s.playerIdx) {
   if (!r) return 0;
-  const lvl = better(s, r.town, DOOR_LOCK[r.type] | 0);
+  const lvl = better(s, r.town, DOOR_LOCK[r.type] | 0) + (doorLock.mem && DOOR_LOCK[r.type] ? doorLock.mem(s, residents(s, r.id)) : 0); // volé, il a changé sa serrure (scars.js)
   if (!lvl || (inside && r.type !== 'prison') || lk(s).d[r.id] > s.tick || (who === s.playerIdx && mine(s, r)) || (r.type !== 'prison' && hasKey(s, who, 'door', r.id))) return 0;
   return r.type === 'prison' || shut(s) || awayShut(s, r) ? lvl : 0;
 }
@@ -53,7 +53,7 @@ doorLock.stranger = (s, r) => !!r && !!(DOOR_LOCK[r.type] | 0) && (shut(s) || aw
 // Force de la serrure du coffre de r, 0 s'il s'ouvre (chez soi, clé en poche, déjà crocheté, ou vidé).
 export function chestLock(s, r, who = s.playerIdx) {
   if (!r) return 0;
-  const lvl = better(s, r.town, chestLock.royal(s, r) ? ROYAL_LOCK : CHEST_LOCK[r.type] | 0);
+  const lvl = better(s, r.town, chestLock.royal(s, r) ? ROYAL_LOCK : CHEST_LOCK[r.type] | 0) + (doorLock.mem && CHEST_LOCK[r.type] ? doorLock.mem(s, residents(s, r.id)) : 0);
   if (!lvl || lk(s).c[r.id] > s.tick || (who === s.playerIdx && mine(s, r)) || hasKey(s, who, 'chest', r.id) || (s.settings.rooms || []).includes(r.id)) return 0;
   return lvl;
 }

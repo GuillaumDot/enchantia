@@ -8,15 +8,17 @@ import { deriveNpcLook } from './npc_look.js';
 import { knowOf } from './kin_know.js';
 import { recOf, sideOfRec } from './nemesis.js';
 import { titleOf } from './nemesis_lines.js';
+import { fameAt } from './renown.js';
 
-const FL = MATH_CAPS.FLAGS, N = {};
+const FL = MATH_CAPS.FLAGS, N = {}, P = {};
 
 // { known, lv, name, side, title, fem } pour un habitant (null pour une bête ou un index hors monde).
 export function plateOf(s, i) {
   if (!s || i == null || i < 0 || i >= s.npcCount) return null;
   const n = getNpc(s, i, N); if (n.bitFlags & (FL.BEAST | 32768)) return null;
   const e = s.ext[i], lv = knowOf(s, i), r = recOf(s, i), side = sideOfRec(r), fem = deriveNpcLook.sexOf(n, e) === 1;
-  return { known: lv > 0, lv, name: lv ? nameOf(n, e) : '', side, title: r && r[2] ? titleOf(r[2], fem) : '', fem };
+  const me = s.playerIdx >= 0 ? getNpc(s, s.playerIdx, P) : null, fame = lv && me && s.w && s.w.rn ? fameAt(s, i, me.gridX, me.gridY) : null; // un surnom connu là où se tient le héros (renown.js)
+  return { known: lv > 0, lv, name: lv ? nameOf(n, e) : '', side, title: r && r[2] ? titleOf(r[2], fem) : fame ? fame.ep : '', fem };
 }
 
 export const sideClass = (side) => (side < 0 ? 'foe' : side > 0 ? 'ally' : '');

@@ -59,15 +59,15 @@ export function preyOf(s, j) {
 
 // Issue prévue d'une traque de i contre j (sans rien écrire) : { win, cost } — coups à donner, PV qu'il en coûtera.
 export function odds(s, i, j) {
-  const c = capOf(s, i), p = preyOf(s, j), acc = 0.55 + Math.min(0.3, c.lvl * 0.02) + (c.w.acc / 100), hits = Math.ceil(p.hp / Math.max(1, c.dmg * acc));
-  const free = c.w.range > 1 ? 2 : 0, back = p.flee ? 0.25 : 0.6, cost = Math.max(0, hits - free) * p.dmg * back * (SPECIES[p.k] || 1);
+  const c = capOf(s, i), p = preyOf(s, j), acc = 0.55 + Math.min(0.3, c.lvl * 0.02) + (c.w.acc / 100) + (odds.know ? odds.know(s, i, p.k) : 0), hits = Math.ceil(p.hp / Math.max(1, c.dmg * acc));
+  const free = c.w.range > 1 ? 2 : 0, back = p.flee ? 0.25 : 0.6, cost = Math.max(0, hits - free) * p.dmg * back * (SPECIES[p.k] || 1) / (odds.share ? odds.share(s, i) : 1); // odds.share : en troupe (expedition.js)
   return { win: cost < c.hp - 10, cost: Math.round(cost), hits };
 }
 
 // Le risque est-il acceptable pour lui ? (le téméraire risque la moitié de ses PV, le craintif un cinquième)
 export function dares(s, i, j, w = willOf(s, i)) {
   const o = odds(s, i, j), c = capOf(s, i);
-  return o.win && o.cost <= c.hp * (0.18 + w.brave * 0.45);
+  return o.win && o.cost <= c.hp * (0.18 + w.brave * 0.45) * (dares.mem ? dares.mem(s, i, j) : 1); // dares.mem : le vécu (scars.js)
 }
 
 const pair = (a, b) => (a < b ? a * 4096 + b : b * 4096 + a);
@@ -87,6 +87,7 @@ export function affOf(s, a, b) {
   v += ((hash2D(pair(a, b), 0x6af, s.seed | 0) >>> 0) % 31) - 15; // caractères qui s'accordent, ou pas
   v += ((ea.affection || {})[b] | 0) >> 1;
   if (s.w && s.w.af && s.w.af.length) { const A = idOf(s, a), Bi = idOf(s, b); for (const r of s.w.af) if (r[0] === A && r[1] === Bi) v += r[2] * Math.pow(WILL.fade, Math.max(0, s.day - r[3])); }
+  if (affOf.mem) v += affOf.mem(s, a, b) * 0.6; // ce que a retient des actes de b : meurtre, vol, vie sauvée (memo.feelOf)
   return Math.max(-100, Math.min(100, Math.round(v)));
 }
 
