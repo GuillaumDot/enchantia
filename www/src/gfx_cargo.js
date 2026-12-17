@@ -12,7 +12,7 @@ import { RELAY } from './cart_town.js';
 import { PATHS } from './cart_road.js';
 
 const _i = new THREE.Matrix4(), _t = new THREE.Matrix4(), _b = new THREE.Box3();
-const UNIT = [5, 6, 5, 6, 4, 6, 6, 5, 4, 4, 5, 6]; // unités de marchandise par pièce visible (même ordre que GOODS)
+const UNIT = [5, 6, 5, 6, 4, 6, 6, 5, 4, 4, 5, 6, 5]; // unités de marchandise par pièce visible (même ordre que GOODS)
 const SACK = 0x9a8a68, BARK = 0x5a4632, CRATE = 0x7a5a3a, PLANK = 0xa07a4e, ROPE = KC.rope;
 const DYE = [0x7a3a2a, 0x3a4a6a, 0x968c74, 0x5a6a3a];
 
@@ -32,6 +32,7 @@ const SHAPE = {
   iron(L, x, z) { for (let k = 0; k < 6; k++) put(L, BOX(), METAL.iron, x + ((k % 3) - 1) * 0.11, 0.03 + (k >= 3 ? 0.055 : 0), z, 0.09, 0.05, 0.3, 0, (k >= 3 ? 0.08 : 0), 0, 1); },
   tool(L, x, z, v) { crate(L, x, z); for (let k = 0; k < 3; k++) put(L, CYL(5), KC.wood, x + (k - 1) * 0.1, 0.36, z + (k % 2) * 0.06, 0.018, 0.26, 0.018, 0.2 * (k - 1), 0, 0.15 * ((k + v) % 3 - 1)); },
   cloth(L, x, z, v) { for (const [a, b, k] of [[-0.09, 0.08, 0], [0.09, 0.08, 1], [0, 0.22, 2]]) put(L, CYL(8, 1, 1), DYE[(k + v) % 4], x + a, b, z, 0.08, 0.4, 0.08, Math.PI / 2, 0, 0); },
+  coal(L, x, z, v) { put(L, SPH(8, 6), SACK - 0x303028, x, 0.15, z, 0.2, 0.16, 0.24, 0, v * 0.5, 0); for (let k = 0; k < 2; k++) put(L, SPH(5, 4), 0x1c1a1a, x + (k - 0.5) * 0.12, 0.3, z + ((k + v) % 2) * 0.06, 0.07, 0.05, 0.07); }, // sac de charbon, des gaillettes au-dessus
   herb(L, x, z, v) { basket(L, x, z); for (let k = 0; k < 3; k++) put(L, CYL(6, 0.6, 1), 0x5a7040 + k * 0x040604, x + (k - 1) * 0.09, 0.28, z, 0.05, 0.2, 0.05, 0.25 * (k - 1), 0, 0.1 * v); }
 };
 function basket(L, x, z) { put(L, CYL(10, 1, 0.85), KC.straw, x, 0.09, z, 0.19, 0.18, 0.19); }

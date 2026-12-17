@@ -10,6 +10,7 @@ import { fit, around, probe, wetAt } from './settle_land.js';
 import { fenceRun } from './fence_line.js';
 import { HUTS, HUT_BUILD } from './settle_huts.js';
 import { MARKS, MARK_BUILD } from './settle_marks.js';
+import { PITS } from './settle_coron.js';
 
 const DEFS = [ // road : le long de cette route ; by : entre ces bourgs (out : écart tiré par la graine)
   { key: 'relais', name: 'Relais de la Brume', kind: 'inn', road: ['brumeval', 'saules'], u: 0.42, r: 6 },
@@ -68,7 +69,7 @@ function place(t, d, i, towns, roads) { // où poser le lieu dans CETTE partie
 }
 
 export function layoutSites(towns, roads) {
-  [...DEFS, ...CAMPS, ...HUTS, ...MARKS].forEach((d, i) => { // + lieux du grand monde (settle_camps.js), cabanes des bois, points remarquables
+  [...DEFS, ...CAMPS, ...HUTS, ...MARKS, ...PITS].forEach((d, i) => { // + lieux du grand monde (settle_camps.js), cabanes des bois, points remarquables, puits de mine (settle_coron.js)
     const t = { ...d, id: 100 + i, zone: 1, lots: [], props: [], anchors: [] };
     place(t, d, i, towns, roads);
     t.zone = d.zone || (Math.hypot(t.x, t.y) > 150 ? 2 : 1);

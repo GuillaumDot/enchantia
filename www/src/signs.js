@@ -6,6 +6,7 @@
 // Appelé par npc_look.deriveNpcLook après garbLook ; L.sg part au shader des habits (gfx_signs.js). Même état -> même tenue.
 import { GARB } from './garb.js';
 import { tradeOf } from './livelihood.js';
+import { MJ } from './mine_jobs.js';
 import { SETTLEMENTS } from './settlement.js';
 
 const hs = (a, b) => { let h = (a * 374761393 + b * 668265263) | 0; h = Math.imul(h ^ (h >>> 13), 1274126177); return (h ^ (h >>> 16)) >>> 0; };
@@ -39,7 +40,7 @@ const BANDS = [0x7a1010, 0x141414, 0x8a6a1a, 0xb0a890, 0x3a1a3a]; // brassards d
 
 // Métier lisible : celui que le monde donne (tradeOf) quand on connaît l'état, sinon le rôle visible.
 function tradeKey(L, npc, ext, s) {
-  if (s && npc.idx != null && s.ext) { try { const t = tradeOf(s, npc.idx, npc, ext || {}); if (t) return t; } catch (e) { /* PNJ hors du monde (planche) */ } }
+  if (s && npc.idx != null && s.ext) { try { const t = tradeOf(s, npc.idx, npc, ext || {}); if (t) return MJ[t] ? 'miner' : t; } catch (e) { /* PNJ hors du monde (planche) */ } } // les métiers de la mine : la poussière du mineur
   return ext && ext.unit !== undefined ? 'soldier' : L.role === 'guard' ? 'watch' : L.role;
 }
 

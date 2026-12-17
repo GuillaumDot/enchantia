@@ -20,7 +20,7 @@ import { bornCarter, stepCarter, stepWalkers, stepCartersDay, relieve, strand, d
 import { stuckOf, wearStep, cartHeld, mendAt } from './cart_wear.js';
 import { spawnHorse, firstLv, buildCart, smithOf, stepStudDay } from './cart_make.js';
 import { CPV, migrate, aimAt, turnBack, meet, giveWay } from './cart_turn.js';
-import { relayOf } from './cart_town.js'; import { haltAt, haltStep } from './cart_halt.js';
+import { relayOf } from './cart_town.js'; import { haltAt, haltStep } from './cart_halt.js'; import { pitchCamp } from './cart_camp.js';
 
 const FL = MATH_CAPS.FLAGS, N = {};
 export const CARAVAN = Object.freeze({ max: 28, start: 14, load: 36, dawn: 6, dusk: 19, rot: 8, horse: 140, stall: 5, float: 90 });
@@ -150,7 +150,7 @@ export function stepCarts(s) {
       if (depart(s, c, key)) continue;
     }
     if (haltStep(s, c, hour) || (day && haltAt(s, c, hour))) continue; // lieu de regroupement : on y charge vite, ou on y dort (cart_halt.js)
-    if (!day) { c.st = 1; c.w = 0; continue; } // la nuit tombe en chemin : halte sur place jusqu'à l'aube
+    if (!day || (pitchCamp.tired(s, c) && pitchCamp(s, c, 1))) { c.st = 1; c.w = 0; if (!day) pitchCamp(s, c, 0); continue; } // la nuit tombe en chemin, ou le sommeil le gagne : il campe au bord de la route (cart_camp.js), sinon il dort dans la bâche
     const P = PATHS[c.r], by = c.by, side = by && by.length; let nk = by ? c.kb : c.k + c.d, nx = side ? by[0] : P[nk * 2], ny = side ? by[1] : P[nk * 2 + 1];
     if (c.bog > 0 && !dig(s, c, by ? mudCell(s, c.x, c.y, wet) : mudAt(s, c.r, c.k, wet), true)) continue; // dans l'ornière : on tire, on pousse
     if (cartHeld(s, c)) continue; meet.live(s, c); // renversée, roue en taille (cart_wear.js) ; sinon il mène : les autres comptent sur lui pour manœuvrer

@@ -12,13 +12,15 @@ import { npcRole } from './npc_look.js';
 import { worldOf, frozen } from './climate.js';
 import { townOf, townWage, townPay } from './economy.js';
 import { wearOf, addWear, lotKey, ENTROPY } from './entropy.js';
+import { MJ } from './mine_jobs.js';
+import { mineRuns, mineLine } from './mine.js';
 
 const FL = MATH_CAPS.FLAGS, N = {}, K = {}, E0 = Object.freeze({});
 // Métier : [nom, gage d'été, gage d'hiver] en cuivres par jour (un repas coûte 1 cuivre, trois par jour).
 export const TRADES = Object.freeze({ peasant: ['paysan', 4, 2], farmer: ['fermier', 5, 3], miller: ['meunier', 5, 4], smith: ['forgeron', 6, 6], mason: ['maçon', 5, 3],
   fisher: ['pêcheur', 4, 3], logger: ['bûcheron', 4, 5], miner: ['mineur', 5, 5], hunter: ['chasseur', 4, 4], groom: ['palefrenier', 4, 4], merchant: ['marchand', 5, 4],
   innkeeper: ['aubergiste', 5, 5], priest: ['prêtre', 4, 4], herbalist: ['herboriste', 4, 3], mage: ['mage', 4, 4], watch: ['milicien', 4, 4], scout: ['éclaireur', 4, 3],
-  home: ['au foyer', 0, 0], beggar: ['mendiant', 0, 0], soldier: ['soldat', 0, 0], child: ['enfant', 0, 0], site: ['', 3, 2] }); // site : hors des bourgs, on vit comme avant de ce que le lieu rapporte
+  home: ['au foyer', 0, 0], beggar: ['mendiant', 0, 0], soldier: ['soldat', 0, 0], child: ['enfant', 0, 0], site: ['', 3, 2], ...MJ }); // MJ : piqueur, boiseur, herscheur, trieuse, porion, galibot (mine_jobs.js) // site : hors des bourgs, on vit comme avant de ce que le lieu rapporte
 export const POOR = Object.freeze({ beg: 3, evict: 12, comfort: 26, alms: 2, study: 20 });
 const LOT = new Map(), FARM = new Set(); // maison -> { T, l } ; maisons de ferme
 for (const T of SETTLEMENTS) { for (const l of T.lots || []) LOT.set(lotKey(l), { T, l }); for (const f of T.farms || []) if (f.house) FARM.add(f.house.x * 4096 + f.house.y); }
@@ -32,6 +34,7 @@ const townIdx = (e) => (e.town !== undefined && e.site === undefined && SETTLEME
 // Métier de l'habitant i, d'après son rôle, sa maison et ce que son bourg exploite. Stable d'un jour à l'autre tant que sa vie ne change pas.
 export function tradeOf(s, i, n = getNpc(s, i, N), e = s.ext[i] || E0) {
   if (n.bitFlags & (FL.BEAST | FL.HOSTILE | FL.PLAYER)) return '';
+  if (e.mj && MJ[e.mj] && (n.ageLife & 7) >= 2) return e.mj; // le coron : son poste à la mine (galibot dès onze ans)
   if ((n.ageLife & 7) < 3) return 'child';
   if (e.unit !== undefined) return 'soldier';
   const role = npcRole(n, e); if (role === 'beggar') return 'beggar';
@@ -64,6 +67,7 @@ export function tradeRuns(s, key, tn) {
   if (key === 'innkeeper') return g[4] >= 1 || g[1] >= 2 ? 1 : 0.4;
   if (key === 'merchant') return g[4] + g[6] + g[9] + g[10] >= 6 && t.want < 2 ? 1 : 0.4;
   if (key === 'fisher') return frozen(s) ? 0 : 1;
+  if (MJ[key]) return mineRuns(s, tn);
   if (key === 'mason') return g[6] >= 0.5 && wornLot(s, tn) ? 1 : 0.4;
   return 1;
 }
@@ -172,6 +176,7 @@ export function tradeLine(s, i) {
   const n = getNpc(s, i, N), e = s.ext[i] || E0, key = tradeOf(s, i, n, e), T = TRADES[key], tn = townIdx(e); if (!T || !T[0]) return '';
   if (key === 'beggar') return e.house ? 'Je n\'ai plus un sou. Je tends la main en attendant mieux.' : 'Je n\'ai plus ni sou ni toit. Je dors près du feu de la place.';
   if (key === 'home') return 'Je tiens la maison : on vit sur ce que rapporte mon conjoint.';
+  if (MJ[key]) return mineLine(s, i); // le poste à la mine, et ce qui ne va pas au carreau (mine.js)
   if (key === 'soldier' || key === 'child' || tn < 0) return '';
   const due = wageDue(s, i, n, e, tn, s.season === 1), runs = tradeRuns(s, key, tn);
   const why = { smith: 'la forge n\'a plus de minerai ni de charbon', miller: 'le grenier est vide', innkeeper: 'plus rien à servir', merchant: 'les étals sont vides', fisher: 'le port est pris par la glace', mason: 'pas de planches, pas de chantier' }[key];

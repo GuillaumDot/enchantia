@@ -15,6 +15,7 @@ import { PATHS, roadLen as len } from './cart_road.js';
 import { solidAt } from './collide.js';
 import { goodPrice, townPay } from './economy.js';
 import { placeOf } from './wild.js';
+import { mineOffer, mineWants, mineDeal } from './mine_trade.js';
 
 export const HALT = Object.freeze({ load: 36, take: 8, dwell: 0.4, eve: 16, dawn: 6, cheap: 0.7, gain: 1.2, room: 4 });
 const SELL = { lumber: [5, 6], mine: [7], fisher: [3], hunt: [2], nomad: [10, 11], inn: [4, 1] }; // ce que chaque lieu fournit (economy.GOODS)
@@ -69,6 +70,7 @@ const open = (s, t) => { const L = s.grid && s.grid.wild, p = placeOf(t.x, t.y);
 // Ce que le lieu vend à c avec profit : [[bien, unités, prix]] (vide : rien d'intéressant).
 function offer(s, c, st) {
   const t = SITES[st.i], U = destOf(c), out = []; if (!SELL[t.kind] || !U || !open(s, t)) return out;
+  if (t.kind === 'mine') return mineOffer(s, c, t, U, HALT.gain); // le tas réel du carreau, payé à la caisse de la mine (mine_trade.js)
   let room = HALT.load - loadOf(c);
   for (const k of SELL[t.kind]) { const p = goodPrice(s, st.town, k) * HALT.cheap; if (room >= HALT.room && goodPrice(s, U.id, k) > p * HALT.gain && c.c >= p * 2) { const n = Math.min(HALT.take, room); out.push([k, n, p]); room -= n; } }
   return out;
@@ -80,7 +82,7 @@ export function haltAt(s, c, hour) {
   for (const st of haltsOf(c.r)) {
     if (st.k !== c.k || c.hv === st.i + 1 || busy(s, c, st.i)) continue;
     const t = SITES[st.i], night = NIGHT.has(t.kind) && hour >= HALT.eve && open(s, t);
-    if (!night && !offer(s, c, st).length) continue;
+    if (!night && !offer(s, c, st).length && !mineWants(s, c, t).length) continue; // une mine qui manque de vivres ou de bois : on monte aussi lui vendre
     const y = yardOf(s, st), way = y && wayTo(s, c, y[0], y[1]); if (!way || !way.length) continue;
     c.by = way; c.kb = c.k; c.hs = st.i + 1; c.hn = night ? 1 : 0; c.stuck = 0;
     s.events.push({ t: 'cart_halt', id: c.id, site: t.key, night: c.hn, x: c.x, y: c.y, tick: s.tick });
@@ -100,7 +102,8 @@ export function haltStep(s, c, hour) {
   const st = haltsOf(c.r).find((q) => q.i === c.hs - 1);
   if (!c.hb) { // arrivé dans la cour : on charge, ou on dételle pour la nuit
     c.hb = 1; c.st = 1; const now = s.day * 24 + hour;
-    if (st) for (const [k, n0, p] of offer(s, c, st)) { const n = Math.min(n0, Math.floor(c.c / Math.max(0.1, p))); if (n <= 0) continue; c.g[k] = (c.g[k] | 0) + n; c.c -= n * p; townPay(s, st.town, n * p); }
+    if (st && SITES[st.i].kind === 'mine') mineDeal(s, c, SITES[st.i], offer(s, c, st)); // vendre ce qui manque au coron, charger le minerai
+    else if (st) for (const [k, n0, p] of offer(s, c, st)) { const n = Math.min(n0, Math.floor(c.c / Math.max(0.1, p))); if (n <= 0) continue; c.g[k] = (c.g[k] | 0) + n; c.c -= n * p; townPay(s, st.town, n * p); }
     c.w = c.hn ? (hour >= 12 ? (s.day + 1) * 24 : s.day * 24) + HALT.dawn : now + HALT.dwell;
     s.events.push({ t: 'cart_stop', id: c.id, site: st ? SITES[st.i].key : '', night: c.hn | 0, x: c.x, y: c.y, tick: s.tick });
     return true;

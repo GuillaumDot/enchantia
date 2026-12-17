@@ -95,7 +95,7 @@ function boxOf(s, i, o) {
   for (const [k, max] of L) { const g = marketReport.item(k), u = marketReport.units(k), n = t && g ? Math.min(max, Math.floor(Math.max(0, stockOf(t, g) - 2) / u)) : 0; if (n > 0) inv[k] = n; }
   return (U.box[o.id] = { inv, x: o.x, y: o.y, id: o.id, k: o.k, tid, own: kp.kind === 'self' || kp.who === i });
 }
-const GI = { grain: 0, bread: 1, meat: 2, fish: 3, ale: 4, wood: 5, plank: 6, ore: 7, iron: 8, tool: 9, cloth: 10, herb: 11 }; // economy.GOODS
+const GI = { grain: 0, bread: 1, meat: 2, fish: 3, ale: 4, wood: 5, plank: 6, ore: 7, iron: 8, tool: 9, cloth: 10, herb: 11, coal: 12 }; // economy.GOODS
 const stockOf = (t, g) => t.g[GI[g]] | 0;
 
 // i se sert de o : k = sit | sleep | look | take | warm | forge | alch. { ok, text, box?, win?, clip?, sleep? }.
