@@ -10,6 +10,8 @@ import { displaced, objById, MOVE } from './movables.js';
 import { stepToteGfx, feedToteFx } from './gfx_tote.js'; // porté à bras : l'objet dans les bras, les mains dessus
 import { forceWord } from './heft.js';
 import { heightAt } from './relief.js';
+import { footOf } from './gfx_found.js';
+import { fitOf } from './found.js';
 import { stuckText, reactText } from './interact_heft.js';
 import { spawnParticles } from './vfx3d.js';
 import { showBark } from './npc_barks.js';
@@ -18,7 +20,7 @@ import { WILD } from './wild_mv.js';
 import { bumpReset, bumpAdd } from './bumps.js';
 import { footBumps } from './foot_bumps.js';
 
-const C = 2, Y0 = 0.1, SLIDE = 0.34, N = {}, _o = new THREE.Object3D(), _m = new THREE.Matrix4(), ZERO = new THREE.Matrix4().makeScale(0, 0, 0);
+const C = 2, Y0 = 0.1, SLIDE = 0.34, N = {}, FT = {}, _o = new THREE.Object3D(), _m = new THREE.Matrix4(), ZERO = new THREE.Matrix4().makeScale(0, 0, 0);
 const st = (ctx) => ctx.heft || (ctx.heft = { on: new Map(), tw: [], lean: [], t: 0 }); // on : objets affichés hors place ; tw : glissements ; lean : habitants arc-boutés
 const handle = (ctx, o) => { const rec = o.id >= WILD.base ? ctx.wildObjs && ctx.wildObjs.get(Math.floor((o.id - WILD.base) / WILD.per)) : ctx.townObjs && ctx.townObjs.get(o.t); return (rec && !rec.dead && rec.mv.get(o.pi)) || null; }; // bourg (gfx_town) ou dehors (gfx_feat)
 function bump(ctx, h, o, x, y) { // ses bosses (bumps.js) le suivent : rien sous les pieds là où il était ; dans des bras, nulle part
@@ -28,14 +30,18 @@ function bump(ctx, h, o, x, y) { // ses bosses (bumps.js) le suivent : rien sous
   const w = spot(ctx, o, h, x, y); footBumps(B, f[0], w[0], w[2], f[1], f[2], f[3], o.id, f[4]);
 }
 
-function place(h, wx, wy, wz, done) { // pose la pièce, ou chaque instance du lot, au point monde donné
-  h.gone = 0; if (h.a) { h.a.position.set(wx, wy, wz); return; }
-  const p = h.p; _o.position.set(wx, wy, wz); _o.rotation.set(0, p.rot, 0); _o.scale.set(p.sx, p.sy ?? (h.key.startsWith('pillar') ? p.sx : 1), p.sz); _o.updateMatrix();
+function place(h, wx, wy, wz, done, tx = 0, tz = 0) { // pose la pièce, ou chaque instance du lot, au point monde donné (tx, tz : couché comme la pente)
+  h.gone = 0; if (h.a) { h.a.position.set(wx, wy, wz); h.a.rotation.set(tx, h.a.rotation.y, tz, 'YXZ'); return; }
+  const p = h.p; _o.position.set(wx, wy, wz); _o.rotation.set(tx, p.rot, tz, 'YXZ'); _o.scale.set(p.sx, p.sy ?? (h.key.startsWith('pillar') ? p.sx : 1), p.sz); _o.updateMatrix();
   for (const q of h.parts) { q.im.setMatrixAt(q.i, _m.multiplyMatrices(_o.matrix, q.w)); q.im.instanceMatrix.needsUpdate = true; if (done) q.im.computeBoundingSphere(); }
 }
 function hide(h) { h.gone = 1; if (h.a) { h.a.position.y = -80; return; } for (const q of h.parts) { q.im.setMatrixAt(q.i, ZERO); q.im.instanceMatrix.needsUpdate = true; } } // dans un sac (obj_use : MOVE.GONE) : nulle part
 // Point monde d'un objet posé sur la case (x, y) : il garde le décalage qu'il avait dans sa case d'origine (rien n'est au cordeau).
-function spot(ctx, o, h, x, y) { const gx = x + h.p.x - o.hx, gy = y + h.p.y - o.hy; return [gx * C, ctx.grid ? heightAt(ctx.grid, gx, gy) : Y0, gy * C]; } // posé sur le relief (relief.js), comme gfx_town
+function spot(ctx, o, h, x, y) { // posé sur le relief comme gfx_town (found.js) : couché comme la pente, rien dans le sol (w.tx, w.tz : inclinaison)
+  const gx = x + h.p.x - o.hx, gy = y + h.p.y - o.hy, key = h.key || (h.a && h.a.userData.key), fp = key && ctx.grid ? footOf.known(key) : null;
+  if (!fp) { const w = [gx * C, ctx.grid ? heightAt(ctx.grid, gx, gy) : Y0, gy * C]; w.tx = w.tz = 0; return w; }
+  const f = fitOf(ctx.grid, key, gx, gy, h.p.rot ?? (h.a ? h.a.rotation.y : 0), fp, h.p.sx || 1, h.p.sz || h.p.sx || 1, FT), w = [gx * C, f.y, gy * C]; w.tx = f.tx; w.tz = f.tz; return w;
+}
 
 function slide(ctx, s, e) {
   const o = objById(s, e.id), h = o && !o.st ? handle(ctx, o) : null; if (!h) return;
@@ -43,7 +49,7 @@ function slide(ctx, s, e) {
   S.tw = S.tw.filter((t) => t.h !== h); h.cx = e.x; h.cy = e.y;
   if (e.home) S.on.delete(o.id); else S.on.set(o.id, h);
   bump(ctx, h, o, e.x, e.y); if (o.rec && o.rec[4] & MOVE.GONE) { hide(h); return; }
-  if (e.far) { place(h, b[0], b[1], b[2], true); return; }
+  if (e.far) { place(h, b[0], b[1], b[2], true, b.tx, b.tz); return; }
   S.tw.push({ h, a, b, k: 0 });
   if (ctx.vfx) spawnParticles(ctx.vfx, 'dust', a[0], a[1] + 0.15, a[2], 4, 0.5, 0.5);
 }
@@ -55,12 +61,12 @@ function sync(ctx, s) { // deux fois par seconde : ce qui est hors place l'est a
     if (!h) { S.on.delete(r[0]); continue; }
     if (r[4] & MOVE.GONE) { if (!h.gone) { hide(h); bump(ctx, h, o, r[1], r[2]); } S.on.set(r[0], h); h.cx = r[1]; h.cy = r[2]; continue; }
     if (h.cx === r[1] && h.cy === r[2] && !h.gone) continue;
-    const b = spot(ctx, o, h, r[1], r[2]); place(h, b[0], b[1], b[2], true); h.cx = r[1]; h.cy = r[2]; S.on.set(r[0], h); bump(ctx, h, o, r[1], r[2]);
+    const b = spot(ctx, o, h, r[1], r[2]); place(h, b[0], b[1], b[2], true, b.tx, b.tz); h.cx = r[1]; h.cy = r[2]; S.on.set(r[0], h); bump(ctx, h, o, r[1], r[2]);
   }
   for (const [id, h] of S.on) {
     if (live.has(id)) continue;
     const o = objById(s, id); S.on.delete(id);
-    if (o && handle(ctx, o) === h && !S.tw.some((t) => t.h === h)) { const b = spot(ctx, o, h, o.hx, o.hy); place(h, b[0], b[1], b[2], true); h.cx = h.cy = undefined; bump(ctx, h, o, o.hx, o.hy); }
+    if (o && handle(ctx, o) === h && !S.tw.some((t) => t.h === h)) { const b = spot(ctx, o, h, o.hx, o.hy); place(h, b[0], b[1], b[2], true, b.tx, b.tz); h.cx = h.cy = undefined; bump(ctx, h, o, o.hx, o.hy); }
   }
 }
 
@@ -74,7 +80,7 @@ export function stepHeftGfx(ctx, s, p, dt) {
     const t = S.tw[i]; if (t.w > 0) { t.w -= dt; continue; } // il attend que celui qui pousse ait les mains dessus (gfx_contact.js)
     t.k = Math.min(1, t.k + dt / (t.d || SLIDE)); // t.d : au pas de celui qui le déplace
     const k = t.k * t.k * (3 - 2 * t.k), a = t.a, b = t.b;
-    place(t.h, a[0] + (b[0] - a[0]) * k, a[1] + (b[1] - a[1]) * k, a[2] + (b[2] - a[2]) * k, t.k >= 1);
+    place(t.h, a[0] + (b[0] - a[0]) * k, a[1] + (b[1] - a[1]) * k, a[2] + (b[2] - a[2]) * k, t.k >= 1, (a.tx || 0) + ((b.tx || 0) - (a.tx || 0)) * k, (a.tz || 0) + ((b.tz || 0) - (a.tz || 0)) * k);
     if (t.k >= 1) S.tw.splice(i, 1);
   }
   stepToteGfx(ctx, s, p, dt, H); // ce qu'on porte à bras suit son porteur (gfx_tote.js) ; qui pousse ou tire vient au contact (gfx_contact.js)

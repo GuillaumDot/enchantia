@@ -1,13 +1,13 @@
 // www/src/fauna_fate.js — Le sort des renards, lynx et goules, une fois par jour (pur, 0 DOM/Three ; aléa : tirages par hachage). Pas de
 // quota : une portée naît au printemps d'un couple de renards repu, d'une lynx repue, d'un nid de goules qui a des tombes à ronger ;
-// le petit grandit en huit jours, puis le jeune adulte part chercher son territoire — une niche libre (fauna_seed.niches), sinon il quitte
-// le pays (sa place se libère pour une naissance). Deux jours de famine font changer de gîte ; le renard seul rejoint le plus proche, ou
+// le petit grandit en huit jours, puis le jeune adulte part chercher son territoire — une niche libre (fauna_seed.niches), sinon il
+// reste avec les siens : aucune bête ne quitte le pays ni ne s'efface. Deux jours de famine font changer de gîte ; le renard seul rejoint le plus proche, ou
 // une compagne vient le trouver au printemps. Les chamois vivent en harde : wild_fate.herdDay les mène comme les cerfs. Enfin, une niche
 // vide reçoit un arrivant (fauna_seed.faunaArrivals).
 import { MATH_CAPS } from './data_world.js';
 import { getNpc, setNpc, hash2D } from './state.js';
 import { registry, setState, note } from './causes.js';
-import { bring, relocate, slay } from './cause_acts.js';
+import { bring, relocate } from './cause_acts.js';
 import { FAUNA, faunaOf, faunaNpc, GROW } from './fauna.js';
 import { niches, faunaArrivals } from './fauna_seed.js';
 import { ghoulTap } from './fauna_ghoul.js';
@@ -46,8 +46,7 @@ function leave(s, I, R, g, sp) { // un jeune adulte part : vers une niche libre,
     for (const i of go) Object.assign(s.ext[i], { grp: id, den: [c.x, c.y], home: [c.x, c.y], lead: -1 });
     relocate(s, go, c.x, c.y); note(s, 'split', g.id, { to: id, n: 1, x: c.x, y: c.y }); return 1;
   }
-  slay(s, go[0], 'leave', -1, true); note(s, 'quit', g.id, { n: 1 }); // parti au loin : sa place se libère
-  return 1;
+  return 0; // plus un coin libre où s'établir : il reste avec les siens (la famille grossit, la faim et les prédateurs feront le compte)
 }
 
 function famine(s, I, R, g, r, sp) { // deux jours de faim : un autre gîte, s'il y en a un

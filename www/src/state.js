@@ -18,9 +18,6 @@ const FIELDS = [
 const BY_NAME = Object.create(null);
 for (const f of FIELDS) BY_NAME[f[0]] = f;
 
-function rd(dv, o, t) {
-  return t === 8 ? dv.getUint8(o) : t === 16 ? dv.getUint16(o, true) : t === -16 ? dv.getInt16(o, true) : dv.getUint32(o, true);
-}
 function wr(dv, o, t, v) {
   v = Number.isFinite(v) ? Math.trunc(v) : 0;
   if (t === 8) dv.setUint8(o, v < 0 ? 0 : v > 255 ? 255 : v);
@@ -47,7 +44,7 @@ export function hash2D(x, y, seed) {
   return (h ^ (h >>> 16)) >>> 0;
 }
 
-export function createWorldState(seed = 1, cap = 768) {
+export function createWorldState(seed = 1, cap = createWorldState.CAP) {
   const buf = new ArrayBuffer(cap * NPC_STRIDE_64);
   return {
     version: 21, seed: seed >>> 0, cap, npcBuf: buf, dv: new DataView(buf), npcCount: 0, playerIdx: -1,
@@ -60,9 +57,19 @@ export function createWorldState(seed = 1, cap = 768) {
   };
 }
 
+// Lecture déroulée champ par champ (même ordre que FIELDS) : appelée des centaines de milliers de fois par minute de jeu.
+createWorldState.CAP = 2048; // places d'êtres (64 o chacune) : un mort garde la sienne ; mesuré par tools/crowd.mjs (1 600 vivants tenus sous Node)
+
 export function getNpc(s, idx, out = {}) {
-  const base = idx * NPC_STRIDE_64, dv = s.dv;
-  for (let i = 0; i < FIELDS.length; i++) { const f = FIELDS[i]; out[f[0]] = rd(dv, base + f[1], f[2]); }
+  const b = idx * NPC_STRIDE_64, d = s.dv;
+  out.entityId = d.getUint32(b, true); out.gridX = d.getInt16(b + 4, true); out.gridY = d.getInt16(b + 6, true); out.zone = d.getUint8(b + 8); out.subZone = d.getUint8(b + 9);
+  out.faction = d.getUint8(b + 10); out.role = d.getUint8(b + 11); out.aiState = d.getUint8(b + 12); out.posture = d.getUint8(b + 13); out.rig = d.getUint8(b + 14); out.footprint = d.getUint8(b + 15);
+  out.hp = d.getUint16(b + 16, true); out.maxHp = d.getUint16(b + 18, true); out.hunger = d.getUint8(b + 20); out.thirst = d.getUint8(b + 21); out.cold = d.getUint8(b + 22); out.fatigue = d.getUint8(b + 23);
+  out.moral = d.getUint8(b + 24); out.loyalty = d.getUint8(b + 25); out.stage = d.getUint8(b + 26); out.beastVar = d.getUint8(b + 27); out.actionAnim = d.getUint8(b + 28); out.animVar = d.getUint8(b + 29);
+  out.disease = d.getUint8(b + 30); out.injuryFlags = d.getUint8(b + 31); out.bitFlags = d.getUint32(b + 32, true); out.copper = d.getUint32(b + 36, true); out.carryGrams = d.getUint32(b + 40, true);
+  out.targetId = d.getUint32(b + 44, true); out.stateTimer = d.getUint16(b + 48, true); out.bountyOrDebt = d.getUint16(b + 50, true); out.level = d.getUint8(b + 52); out.primaryDisc = d.getUint8(b + 53);
+  out.secondaryDisc = d.getUint8(b + 54); out.domainId = d.getUint8(b + 55); out.dread = d.getUint8(b + 56); out.esteem = d.getUint8(b + 57); out.bodyFat = d.getUint8(b + 58); out.bodyFitness = d.getUint8(b + 59);
+  out.intox = d.getUint8(b + 60); out.lanOwner = d.getUint8(b + 61); out.householdId = d.getUint8(b + 62); out.ageLife = d.getUint8(b + 63);
   out.idx = idx;
   return out;
 }

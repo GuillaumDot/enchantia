@@ -153,7 +153,7 @@ function tap(m, cx, cy, c) { // le lieu le plus proche du doigt (rayon 26 px), s
 // --- Panneau d'information + actions sur la sélection
 function panel(m) {
   const box = m.info, s = m.s, p = getNpc(s, s.playerIdx), sel = m.sel, wp = getWaypoint(s);
-  box.replaceChildren();
+  box.replaceChildren(); box.classList.toggle('idle', !sel); // rien de choisi : une ligne discrète, la carte prend la place
   if (!sel) { h('p', 'muted', box, 'Touchez un lieu ou un point de la carte.'); return; }
   h('b', '', box, `${sel.icon ? sel.icon + ' ' : ''}${sel.name}`);
   h('span', 'muted', box, ` · ${fmtDist(Math.hypot(sel.x - p.gridX, sel.y - p.gridY))}`);

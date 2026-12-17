@@ -1,5 +1,5 @@
 // www/sw.js — Offline-first : cache relatif (GitHub Pages /enchantia/www/ et Capacitor).
-const CACHE = 'enchantia-v21.29.0';
+const CACHE = 'enchantia-v21.30.0';
 const MODULES = ['combat_body', 'combat_react', 'combat_chem', 'combat_fx', 'ui_anatomy', 'combat_env', 'combat_ai', 'ui_tactics', 'main', 'sim_worker', 'state', 'biome', 'biome_feat', 'gfx_feat', 'settle_feat', 'settle_camps', 'settlement', 'settle_plan', 'settle_urban', 'settle_grid', 'settle_dress', 'settle_sites', 'town_life', 'town_solid', 'interiors', 'doors', 'room_use', 'gfx_interior', 'collide', 'crowd', 'road_marks', 'gfx_town', 'gfx_road_marks', 'grid', 'data_world', 'data_gear', 'progression', 'combat', 'crafting', 'building',
   'ecology', 'domain', 'explore', 'family', 'locations', 'life', 'lan', 'save', 'native_bridge', 'render3d', 'anim3d', 'ui_hud',
   'ui_menus', 'ui_views', 'bridge_pvp', 'gfx_textures', 'gfx_materials', 'gfx_lighting', 'gfx_postfx', 'gfx_camera', 'gfx_cam_follow', 'hero_start', 'ui_create', 'gfx_title', 'gfx_props', 'asset_manifest', 'vfx3d', 'vfx_physics', 'vfx_text', 'fx_router', 'anim_blend', 'beast_gait', 'life_anim', 'gfx_decor', 'audio', 'gfx_perf', 'input_move', 'gameplay', 'npc_look', 'gfx_human', 'gfx_flora', 'gfx_flora_bake', 'gfx_atmos', 'audio_amb', 'human_rig', 'human_anim', 'gfx_fire', 'combat_flow', 'ui_combat', 'combat_guard', 'interact', 'interact_fx', 'ui_dialog', 'loco', 'inventory', 'ui_inventory', 'ui_icons', 'craft_book', 'ui_craft', 'npc_routine', 'npc_barks', 'npc_life', 'map_data', 'ui_map', 'ui_compass', 'ui_inv_doll', 'ui_inv_drag', 'interact_env', 'camp', 'loot', 'ui_loot', 'interact_npc', 'interact_beast', 'tap_pick', 'human_pose', 'beast_quad', 'threat', 'threat_fx', 'ui_attack', 'squad', 'ui_squad', 'npc_path', 'wild_life', 'signpost', 'herd', 'beast_still', 'rig_child', 'gfx_build', 'vfx_weather', 'ui_status', 'quest_fx', 'audio_loc', 'audio_weather', 'audio_fx', 'quest_data', 'quests', 'ui_quests', 'ui_icons_gear', 'ui_icons_goods', 'ui_sheet', 'beast_mood', 'eco_hunt', 'needs', 'npc_bonds', 'npc_react', 'relations', 'fight_ai', 'life_fx', 'audio_synth', 'audio_synth_fx', 'audio_life', 'audio_events', 'gfx_grade', 'sim_core', 'gfx_passes', 'hero_traits', 'hints', 'intro', 'audio_macro', 'ui_system', 'body', 'rest', 'dynasty', 'ui_body', 'ui_dynasty', 'justice', 'repute', 'household', 'fief', 'ashes', 'society', 'interact_social', 'ui_society', 'ui_fief'];
@@ -65,10 +65,22 @@ MODULES.push('act_rank'); // ciblage
 MODULES.push('room_fit', 'room_plan', 'room_walk', 'knock'); // intérieurs repensés
 MODULES.push('hail_lines', 'hail', 'hail_npc', 'hail_hero', 'hail_fx', 'hail_road'); // sommations des brigands
 MODULES.push('cloth_caps', 'gfx_caps', 'arm_clear'); // capsules des habits
+MODULES.push('act_pick', 'ui_thumb', 'cine_beats'); // touches épurées
+MODULES.push('mate_ask_lines', 'mate_ask', 'mate_scout', 'mate_serve', 'mate_answer', 'pet_lines', 'pet_life', 'pet_menu'); // demandes des compagnons
+MODULES.push('voice', 'views', 'views_say', 'views_people', 'views_feed', 'views_talk', 'quest_home'); // avis et parole
+MODULES.push('gfx_small_wood'); // faune des bois
+MODULES.push('boss', 'boss_lines', 'boss_day', 'boss_talk', 'boss_npc', 'travel_with', 'boss_tick'); // patrons et route
+MODULES.push('grime', 'presence', 'impress', 'impress_deeds', 'impress_say', 'mettle', 'interact_look', 'regards', 'acclaim', 'impress_links', 'regards_fx', 'beast_heart'); // regards
+MODULES.push('fealty', 'fealty_links', 'fealty_feed', 'fealty_lines', 'fealty_acts', 'fealty_talk', 'fealty_tick', 'fealty_fx'); // fidélité
+MODULES.push('phys_gait', 'phys_body', 'phys_ik', 'phys_act', 'phys_rig', 'ground_guard', 'ground_pts'); // corps physique
+MODULES.push('well_use'); // puits du héros
+MODULES.push('surv_items', 'sewing', 'thirst_road', 'water_hero', 'survival'); // survie
+MODULES.push('wild_return', 'band_rank', 'band_view', 'band_talk', 'ambition_king', 'ambition_mayor', 'npc_tame', 'talk_clock', 'spat_lines', 'npc_spat', 'spat_hero', 'spat_fx', 'wild_water', 'wild_home'); // êtres autonomes
 const ASSETS = ['./', './index.html', './ui.css', './manifest.json', './icon-192.png', './icon-512.png', './privacy.html', './credits.html', './vendor/three.module.min.js', './vendor/GLTFLoader.js', './vendor/SkeletonUtils.js', './ui_inv.css', './ui_win.css', './ui_fight.css',
   ...MODULES.map((m) => `./src/${m}.js`)];
 ASSETS.push('./ui_prog.css', ...['disciplines', 'weapon_life', 'forge_parts', 'mastery', 'physique', 'feats', 'masters', 'taming', 'squad_bonds', 'practice', 'forge_work', 'alchemy', 'circle', 'ui_disc', 'ui_forge', 'ui_alchemy', 'progress_fx'].map((m) => `./src/${m}.js`)); // progression, forge, domptage, escouade
 ASSETS.push('./ui_book.css', './fonts/im_fell_english_sc.woff2', './fonts/OFL.txt'); // interface : Grimoire et police d'imprimeur
+ASSETS.push('./ui_thumb.css'); // interface : pouce droit épuré (un gros bouton, trois gestes, volet Tout)
 ASSETS.push(...['relief', 'gfx_terrain'].map((m) => `./src/${m}.js`)); // relief continu : hauteur et pente d'un point, sol et eau en surfaces lisses
 ASSETS.push(...['heft', 'movables', 'haul', 'interact_heft', 'gfx_heft'].map((m) => `./src/${m}.js`)); // objets déplaçables, poids et force
 ASSETS.push(...['owner', 'origin', 'outfit'].map((m) => `./src/${m}.js`)); // origine et propriétaire des objets

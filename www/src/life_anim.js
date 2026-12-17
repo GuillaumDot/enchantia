@@ -37,6 +37,7 @@ export function lifeMood(s, i, n, e, a) {
     else if (th === 1) o.mood = 'alert';
     else if (f & FL.ASLEEP) o.mood = '';
     else if (hurt) o.mood = 'hurt';
+    else if (lifeMood.heart && (o.mood = lifeMood.heart(s, i, n, e))) {} // peur, affection, fierté (beast_heart.js, branché par impress_links.js)
     else if ((e.tamed || e.follow) && dp <= 2) o.mood = 'happy';
     else if (!(n.stage | 0) && !e.kind && (Math.floor(s.minute / 7) + i) % 3 === 0) o.mood = 'play'; // les petits chahutent par moments
     else if (v !== 3 && !e.kind && !e.tamed && dp <= 5 && beastTemper(s, i, n) === 1) o.mood = 'growl';

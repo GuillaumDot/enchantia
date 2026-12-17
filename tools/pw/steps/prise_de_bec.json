@@ -1,0 +1,51 @@
+[
+ {
+  "at": [
+   40,
+   52
+  ],
+  "hour": 10,
+  "wait": 20,
+  "eval": "Promise.all(['state','npc_spat','npc_bonds'].map((m) => import('./src/' + m + '.js'))).then(([ST, SP, NB]) => { const P = ST.getNpc(s, s.playerIdx, {}), cam = ctx.camera, fwd = new cam.position.constructor(); cam.getWorldDirection(fwd); const L = Math.hypot(fwd.x, fwd.z) || 1, fx = fwd.x / L, fz = fwd.z / L, rx = -fz, rz = fx; const put = (i, f, r) => ST.setNpc(s, i, { gridX: P.gridX + Math.round(fx * f + rx * r), gridY: P.gridY + Math.round(fz * f + rz * r) }); const me = s.playerIdx, L2 = []; for (let i = 0; i < s.npcCount && L2.length < 2; i++) { const n = ST.getNpc(s, i, {}); if (i === me || (n.bitFlags & 6913) !== 513 || (n.ageLife & 7) < 3 || !s.ext[i] || s.ext[i].follow !== undefined) continue; if (L2.length && NB.bondOf(s, L2[0], i) !== 'stranger' && NB.bondOf(s, L2[0], i) !== 'neighbour') continue; L2.push(i); } const [a, b] = L2; s.ext[a].tmp = 1; s.ext[b].tmp = 3; s.ext[b].job = 'guard'; ST.setNpc(s, a, { copper: 2, level: 3 }); ST.setNpc(s, b, { level: 6 }); put(a, 1, -2); put(b, 0, -3); window.__a = a; window.__b = b; window.__put = put; s._mt.q.length = 0; const k = SP.scene(s, a, b); window.__L = s._mt.q.splice(0); return [a, b, k, window.__L.map((q) => q.text)]; })"
+ },
+ {
+  "wait": 1,
+  "eval": "(() => { const L = window.__L; s._mt.q.push(Object.assign({}, L[0], { t: s.tick })); return L[0].text; })()"
+ },
+ {
+  "wait": 2,
+  "eval": "(() => { const L = window.__L; s._mt.q.push(Object.assign({}, L[1], { t: s.tick })); return L[1].text; })()"
+ },
+ {
+  "wait": 2,
+  "eval": "(() => { app.acc = -1e6; return 1; })()",
+  "shot": "/mnt/project-files/rendu/prise_de_bec_1_menace_pique.png"
+ },
+ {
+  "wait": 1,
+  "eval": "(() => { app.acc = 0; const L = window.__L; if (L[2]) s._mt.q.push(Object.assign({}, L[2], { t: s.tick })); return L[2] ? L[2].text : null; })()"
+ },
+ {
+  "wait": 2,
+  "eval": "(() => { app.acc = -1e6; return 1; })()",
+  "shot": "/mnt/project-files/rendu/prise_de_bec_2_dernier_mot.png"
+ },
+ {
+  "wait": 1,
+  "eval": "Promise.all(['state','npc_spat'].map((m) => import('./src/' + m + '.js'))).then(([ST, SP]) => { app.acc = 0; const P = ST.getNpc(s, s.playerIdx, {}), cam = ctx.camera, fwd = new cam.position.constructor(); cam.getWorldDirection(fwd); const L = Math.hypot(fwd.x, fwd.z) || 1, fx = fwd.x / L, fz = fwd.z / L, rx = -fz, rz = fx; const put = (i, f, r) => ST.setNpc(s, i, { gridX: P.gridX + Math.round(fx * f + rx * r), gridY: P.gridY + Math.round(fz * f + rz * r) }); const a = window.__a; ST.setNpc(s, window.__b, { gridX: P.gridX + 30, gridY: P.gridY + 30 }); put(a, 1, 2); SP.scene.hero(s, a); return [a, s._sp.h && s._sp.h.line]; })"
+ },
+ {
+  "wait": 5,
+  "eval": "import('./src/gfx_shots.js').then((G) => { G.focusOn(app, window.__a, 1); app.acc = -1e6; return [...document.querySelectorAll('button')].map((x) => x.textContent).filter((t) => /laisse|toiser|«/.test(t)); })",
+  "shot": "/mnt/project-files/rendu/prise_de_bec_3_heros_pris_a_partie.png"
+ },
+ {
+  "wait": 1,
+  "eval": "(() => { app.acc = 0; const b = [...document.querySelectorAll('button')].find((x) => /«/.test(x.textContent)); if (b) b.click(); if (s._mt) s._mt.q.forEach((q, k) => { q.t = s.tick + k; }); return [b ? b.textContent : null, s._mt ? s._mt.q.map((q) => q.text) : null]; })()"
+ },
+ {
+  "wait": 3,
+  "eval": "(() => { app.acc = -1e6; return s.events ? 1 : 0; })()",
+  "shot": "/mnt/project-files/rendu/prise_de_bec_4_heros_riposte.png"
+ }
+]

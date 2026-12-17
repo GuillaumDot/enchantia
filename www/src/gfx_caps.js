@@ -11,13 +11,14 @@ import { CAPS, CAP_N, capPut } from './cloth_caps.js';
 const ON = []; // corps inscrits (racines des LOD0 proches)
 
 function off(b) { // rayons à 0 : plus aucune poussée
-  const u = b.userData, U = u.capU; u.capOn = 0; if (U) for (let j = 0; j < CAP_N; j++) U[j * 8 + 3] = 0;
+  const u = b.userData, U = u.capU; u.capOn = 0; if (U) { for (let j = 0; j < CAP_N; j++) U[j * 8 + 3] = 0; U[CAP_N * 8 + 3] = 0; }
 }
 
 function put(b) { // bouts des capsules en monde (rognés), rayons à l'échelle du corps
   const u = b.userData, R = u.capR, e = b.matrixWorld.elements, s = Math.hypot(e[0], e[1], e[2]);
   let U = u.capU;
-  if (!U) { U = u.capU = new Float32Array(CAP_N * 8); for (const m of u.mats || []) if (m.userData.cap) m.userData.cap.value = U; } // le même tableau pour l'étoffe et le métal
+  if (!U) { U = u.capU = new Float32Array(CAP_N * 8 + 8); for (const m of u.mats || []) if (m.userData.cap) m.userData.cap.value = U; } // le même tableau pour l'étoffe et le métal ; au bout, le plan du sol (ground_guard.js)
+  const G = u.gnd, o = CAP_N * 8; if (G && G[3] > 0) { U[o] = G[0]; U[o + 1] = G[1]; U[o + 2] = G[2]; U[o + 3] = G[3]; } else U[o + 3] = 0;
   for (const m of u.mats || []) if (m.userData.capS) m.userData.capS.value = s; // l'écart de repos (_clr) à l'échelle du corps
   const B = u.capB || (u.capB = CAPS.map((c) => [b.getObjectByName(c[0]), b.getObjectByName(c[1])]));
   for (let j = 0; j < CAP_N; j++) {

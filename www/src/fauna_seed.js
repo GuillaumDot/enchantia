@@ -1,14 +1,16 @@
 // www/src/fauna_seed.js — Où vit la faune de fauna.js, et d'où elle revient (pur, 0 DOM/Three ; aléa = graine). Chaque gîte répond à
 // une raison lue dans le pays (habitat.js) : le chamois prend les hautes terres libres, le lynx un grand territoire où le gibier abonde
-// et où aucun autre lynx ne chasse, le renard la lisière d'une ferme qui a des poules, la goule une ruine au calme près de tombes.
+// et où aucun autre lynx ne chasse, le renard la lisière d'une ferme qui a des poules, la goule une ruine au calme près de tombes,
+// le chevreuil un canton de bois calme et assez vaste (un par canton : leur nombre suit l'étendue des forêts).
 // seedFauna place les groupes une fois, avec le registre des causes (installCauses : monde neuf) ; faunaArrivals, chaque jour, fait
 // venir de loin un arrivant quand une niche est vide (monde d'avant cette version, espèce éteinte) : il reprend la place d'une bête morte
 // de son espèce (cause_acts.bring), jamais sous les yeux du héros. La population reste bornée par les niches, pas par un quota.
 import { hash2D } from './state.js';
+import { checkClearance, getCell } from './grid.js';
 import { sampleBiome } from './biome.js';
 import { SITES } from './settle_sites.js';
 import { registry, note } from './causes.js';
-import { openDens, beside, gameNear, quiet, densOf } from './habitat.js';
+import { openDens, beside, gameNear, quiet, densOf, settled, forage } from './habitat.js';
 import { bring, inView } from './cause_acts.js';
 import { FAUNA, faunaNpc } from './fauna.js';
 import { ghoulCall } from './fauna_ghoul.js';
@@ -16,15 +18,35 @@ import { ghoulCall } from './fauna_ghoul.js';
 const O = {};
 // Niches au plus par espèce ; R : portée de la recherche autour du départ ; écarts entre gîtes ; d : distance au départ du héros ;
 // game : gibier (têtes) à 60 cases d'un gîte de lynx ; come : un jour sur `come`, une niche vide reçoit un arrivant ; graves : tombes à fouiller d'un charnier au départ (+ près d'un champ de stèles).
-export const NICHE = Object.freeze({ chamois: 3, lynx: 2, fox: 4, ghoul: 2, R: 240, herd: 40, lynxApart: 60, game: Object.freeze([60, 4]), d: Object.freeze({ chamois: 30, lynx: 45, fox: 15, ghoul: 90 }), come: 4, graves: 12, stele: 18 });
-const ORDER = ['chamois', 'lynx', 'fox', 'ghoul'], ST0 = { chamois: 'graze', lynx: 'hunt', fox: 'hunt', ghoul: 'den' };
+// roe : cantons de bois ; roeApart : écart entre deux cantons ; roeR : portée de la recherche ; roeQuiet : calme d'un canton (cases).
+export const NICHE = Object.freeze({ chamois: 3, lynx: 3, fox: 4, ghoul: 2, roe: 20, R: 240, herd: 40, lynxApart: 60, roeApart: 28, roeR: 200, roeQuiet: 9, game: Object.freeze([60, 4]),
+  d: Object.freeze({ chamois: 30, lynx: 45, fox: 15, ghoul: 90, roe: 12 }), come: 4, graves: 12, stele: 18 });
+const ORDER = ['chamois', 'lynx', 'fox', 'ghoul', 'roe'], ST0 = { chamois: 'graze', roe: 'graze', lynx: 'hunt', fox: 'hunt', ghoul: 'den' }; // le chevreuil en dernier : un lynx de plus viendra (faunaArrivals) s'il fait son gibier
 const bioOk = (s, k, x, y) => FAUNA[k].bio.includes(sampleBiome(s.seed, x, y, O).b);
 const far = (s, k, c) => Math.hypot(c.x - (s.start ? s.start.x : 0), c.y - (s.start ? s.start.y : 0)) >= NICHE.d[k];
 export const faunaGroups = (I, R, k) => [...I.G.values()].filter((g) => g.sp === k && g.n > 0 && R[g.id]);
 
+// Cantons de bois du chevreuil autour de (sx, sy) : une case dégagée par maille de 12 cases, en plein bois (4 bois sur 5 à 7 cases
+// alentour), au calme ; fixe pour une graine (tout dérive du pays), gardé en cache. { x, y, d, v } du plus giboyeux au moins giboyeux.
+function roeSites(s, sx, sy) {
+  const c = roeSites.c; if (c && c.seed === s.seed && c.sx === sx && c.sy === sy) return c.list;
+  const list = [], R = NICHE.roeR, was = s.grid.sparse, wood = (x, y) => bioOk(s, 'roe', x, y); if (!was) getCell.sparse(s.grid, true);
+  for (let gy = -R; gy <= R; gy += 12) for (let gx = -R; gx <= R; gx += 12) {
+    const h = hash2D(gx, gy, s.seed ^ 0x40e5) >>> 0, x = sx + gx + (h % 9) - 4, y = sy + gy + ((h >>> 5) % 9) - 4, d = Math.hypot(x - sx, y - sy);
+    if (d > R || d < NICHE.d.roe || !wood(x, y)) continue;
+    if ([[7, 0], [-7, 0], [0, 7], [0, -7]].filter(([a, b]) => wood(x + a, y + b)).length < 3 || settled(x, y) || !checkClearance(s.grid, x, y, 1)) continue;
+    const q = quiet(x, y); if (q >= NICHE.roeQuiet) list.push({ x, y, k: 0, d, v: forage(s.seed, x, y) + Math.min(q, 40) / 80 });
+  }
+  if (!was) getCell.sparse(s.grid, false);
+  roeSites.c = { seed: s.seed, sx, sy, list: list.sort((a, b) => b.v - a.v) };
+  return list;
+}
+
 // Gîtes possibles de l'espèce k, du meilleur au moins bon. taken : gîtes déjà pris ([[x, y], …]).
 export function niches(s, I, R, k, taken) {
   const sx = s.start ? s.start.x : 0, sy = s.start ? s.start.y : 0, by = (a, b) => b.v - a.v;
+  if (k === 'roe') { const rx = faunaGroups(I, R, 'roe').map((g) => [g.x, g.y]);
+    return roeSites(s, sx, sy).filter((c) => !rx.some((q) => Math.hypot(q[0] - c.x, q[1] - c.y) < NICHE.roeApart) && !taken.some((q) => Math.hypot(q[0] - c.x, q[1] - c.y) < 16)).map((c) => ({ ...c })); }
   if (k === 'chamois') return openDens(s, k, sx, sy, NICHE.R, taken, NICHE.herd, true).filter((c) => far(s, k, c) && bioOk(s, k, c.x, c.y) && quiet(c.x, c.y) >= 12)
     .map((c) => Object.assign(c, { v: (sampleBiome(s.seed, c.x, c.y, O).b === FAUNA.chamois.bio[2] ? 0 : 2) + quiet(c.x, c.y) / 50 })).sort(by);
   if (k === 'lynx') { const lx = densOf(I, R, ['lynx']);
@@ -68,7 +90,7 @@ export function seedFauna(s, I) {
     const F0 = FAUNA[sp], want = NICHE[sp] - faunaGroups(I, C.g, sp).length;
     for (let m = 0; m < want; m++) {
       const c = niches(s, I, C.g, sp, taken)[0]; if (!c) break;
-      const h = hash2D(c.x, c.y, s.seed ^ 0xfa0a) >>> 0, n = F0.sz[0] + (h % (F0.sz[1] - F0.sz[0] + 1)), g = settle(s, sp, c, n, sp === 'chamois' ? Math.floor(n / 3) : 0);
+      const h = hash2D(c.x, c.y, s.seed ^ 0xfa0a) >>> 0, n = F0.sz[0] + (h % (F0.sz[1] - F0.sz[0] + 1)), g = settle(s, sp, c, n, sp === 'chamois' || sp === 'roe' ? Math.floor(n / 3) : 0);
       taken.push([c.x, c.y]); if (!g) continue;
       k += g.ids.length;
       I.G.set(g.id, { id: g.id, ids: g.ids, n: g.ids.length, ad: g.ids.length, lead: g.ids[0], x: c.x, y: c.y, hun: 60, sp, near: false, host: false, hum: false }); // visible des suivants
@@ -84,7 +106,7 @@ export function faunaArrivals(s, I, R) {
     if (faunaGroups(I, R, sp).length >= NICHE[sp] || (hash2D(sp.length * 31, s.day, s.seed ^ 0xa771) >>> 0) % NICHE.come || (sp === 'ghoul' && !ghoulCall(s))) continue; // la goule ne vient qu'après des morts
     const taken = [...I.G.values()].map((g) => [g.x, g.y]), c = niches(s, I, R, sp, taken).find((o) => !inView(s, o.x, o.y, 8));
     if (!c) continue;
-    const g = settle(s, sp, c, sp === 'chamois' ? 2 : 1, 0, true); if (g) k += g.ids.length;
+    const g = settle(s, sp, c, FAUNA[sp].cause === 'herd' ? 2 : 1, 0, true); if (g) k += g.ids.length; // une harde revient par couple
   }
   return k;
 }

@@ -24,7 +24,7 @@ import { stepWorldGfx } from './gfx_world.js'; import { createTerrain, fillRelie
 import { stepHeftGfx } from './gfx_heft.js'; import { capsFrame } from './gfx_caps.js'; import './arm_clear.js';
 import { carryLook, stepCarryGfx } from './gfx_carry.js'; import { redressMesh } from './dress_fx.js';
 redressMesh.carry = carryLook; // un habitant rhabillé (dress_fx) rend mains et dos à gfx_carry : fourreaux, arc, bouclier, sacs
-const SHADOWS = 64, XRAY_MAX = 16, BUBBLE2 = 15 * 15;
+const SHADOWS = 64, XRAY_MAX = 16, BUBBLE2 = 15 * 15, SHY = { stag: 1, roe: 1, chamois: 1 }; // gibier qui fuit : caché par les arbres, jamais en silhouette « ennemi »
 const ZOOMS = [0.6, 0.85, 1.1, 1.4, 1.8];
 const _m = new THREE.Matrix4(), _p = new THREE.Vector3(), _q = new THREE.Quaternion(), _s = new THREE.Vector3(), _c = new THREE.Color();
 function inst(geo, mat, n, cast, recv) {
@@ -103,7 +103,7 @@ export function syncChunks(ctx, cache, cx, cy, force = false) {
     const el = (v >> 4) & 7, moist = (v >> 7) & 7;
     addFloraCell(ctx, cache.seed, x, y, v, ctx.gmap[i]); // décor du biome posé sur la surface lissée
     writeSurfCell(x, y, wet && surf !== 4 ? 1 : ctx.floraKind >= 0 ? ctx.floraKind : SURF_KIND[surf] ?? 2, moist / 7, wet, el === 5 ? 255 : el === 2 ? 160 : 0); // sous un pont : lit de rivière
-    if (surf !== 4 && v >>> 24 && ((v >> 20) & 3) && st < 256 && !(ctx.structSkip && ctx.structSkip(v >>> 24))) { // structures (murs, portes, feu de camp, meubles)
+    if (surf !== 4 && getCell.sidx(v) && ((v >> 20) & 3) && st < 256 && !(ctx.structSkip && ctx.structSkip(getCell.sidx(v)))) { // structures (murs, portes, feu de camp, meubles)
       const fire = ((v >> 21) & 1) && !((v >> 20) & 1), tall = (v >> 20) & 1;
       if (fire) { if (fc < 32) { ctx.fires[fc * 3] = x * C; ctx.fires[fc * 3 + 1] = hy + 0.5; ctx.fires[fc * 3 + 2] = y * C; fc++; } continue; } // feu : modèle + flammes (gfx_fire), plus de cube
       _p.set(x * C, hy + (tall ? 1.5 : 0.25), y * C); _s.set(1, tall ? 3 : 0.5, 1);
@@ -124,7 +124,7 @@ function prepEntity(mesh) { // une seule fois par entité : ombres portées + li
   if (!u.glbTried) { u.glbTried = true; if (u.beast) upgradeBeast(mesh, u.kind || 'wolf'); else if (u.look) { carryLook(u); upgradeHuman(mesh); } } // .glb riggés, procédural en repli ; armes, sacs et objets portés : gfx_carry.js
   mesh.traverse((o) => { if (o.isMesh) { o.castShadow = true; parts.push(o); } });
   u.parts = parts;
-  u.xrayBit = u.faction === 0 ? 2 : u.hostile ? 4 : 16;
+  u.xrayBit = u.faction === 0 ? 2 : u.beast && SHY[u.kind] ? 0 : u.hostile ? 4 : 16; // 0 : pas de silhouette X-Ray
   sleepWhenHidden(mesh); // hors champ : matrices et os au repos (gfx_passes.js)
   return parts;
 }

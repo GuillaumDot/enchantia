@@ -1,11 +1,11 @@
 #!/usr/bin/env node
-// scripts/make_fauna_glb.mjs — Fabrique les modèles de la faune de fauna.js : www/models/beast_{fox,lynx,chamois,ghoul}.glb.
+// scripts/make_fauna_glb.mjs — Fabrique les modèles de la faune de fauna.js : www/models/beast_{fox,lynx,chamois,roe,ghoul}.glb.
 // Même format que les bêtes Grok (beast_wolf.glb) : maillage statique, une primitive par matériau nommé (fur, claw_dark, eye_amber… :
 // gfx_surface lit la matière dans le nom), couleurs par sommet (COLOR_0), 1 u = 1 m, pieds à Y = 0, museau vers +Z. Chaque pièce est
 // une composante à part (cuisse, canon, patte, tête, oreille, queue) pour que beast_quad.rigBeastGlb les reconnaisse et pose le
 // squelette : 4 pièces touchent le sol (une par patte), la tête est en avant des pattes avant, la queue en arrière des pattes arrière.
 // Échelle : le jeu multiplie l'adulte par 1,3 (anim3d.buildBeast) ; le loup Grok fait 1,04 m de haut.
-//   node scripts/make_fauna_glb.mjs [fox lynx chamois ghoul]
+//   node scripts/make_fauna_glb.mjs [fox lynx chamois roe ghoul]
 import fs from 'fs';
 import path from 'path';
 import { fileURLToPath } from 'url';
@@ -78,6 +78,20 @@ const BEASTS = {
       put(cyl(0.012, 0.018, 0.14, 5), 'horn_bone', K, [0.035 * s, 1.15, 0.52], [1, 1, 1], [-0.15, 0, 0]); put(cyl(0.006, 0.012, 0.07, 5), 'horn_bone', K, [0.035 * s, 1.21, 0.48], [1, 1, 1], [-1.7, 0, 0]); });
     put(ball(0.022, 6, 4), 'nose_dark', K, [0, 0.95, 0.7]);
     put(cone(0.035, 0.1, 6), 'fur', D, [0, 0.74, -0.47], [1, 1, 1], [-1.9, 0, 0]);
+  },
+  roe() { // chevreuil : brun-roux, miroir blanc à la croupe, museau noir et menton blanc, grandes oreilles, pattes fines ; 0,98 m aux oreilles
+    const B = 0x8c5532, D = 0x4a2e1c, W = 0xeae2d4, K = 0x16110d;
+    put(ball(1, 10, 8), 'fur', B, [0, 0.56, 0], [0.15, 0.17, 0.36]);
+    put(ball(1, 8, 6), 'fur', W, [0, 0.57, -0.32], [0.11, 0.12, 0.07]);
+    put(box(0.035, 0.025, 0.6), 'fur_dark', D, [0, 0.72, -0.02]);
+    put(cyl(0.06, 0.085, 0.32), 'fur', B, [0, 0.76, 0.33], [1, 1, 1], [0.45, 0, 0]);
+    for (const [z, t] of [[0.25, [0.08, 0.2, 0.1]], [-0.25, [0.1, 0.24, 0.15]]]) both((s) => leg(0.08 * s, z, 0.38, 0.04, t, B, D, () => box(0.05, 0.04, 0.07), 'hoof_dark'));
+    put(ball(1, 9, 7), 'fur', B, [0, 0.93, 0.5], [0.075, 0.08, 0.11]);
+    put(box(0.07, 0.07, 0.13), 'fur', D, [0, 0.89, 0.6], [1, 1, 1], [0.3, 0, 0]);
+    put(box(0.05, 0.02, 0.06), 'fur', W, [0, 0.85, 0.62]);
+    put(ball(0.025, 6, 4), 'nose_dark', K, [0, 0.9, 0.67]);
+    both((s) => { put(cone(0.045, 0.14, 5), 'fur', B, [0.07 * s, 1.03, 0.46], [1, 1, 0.45], [-0.2, 0, -0.5 * s]); put(ball(0.017, 6, 4), 'eye_amber', 0x2a1a10, [0.058 * s, 0.96, 0.56]); });
+    put(cone(0.025, 0.06, 5), 'fur', W, [0, 0.6, -0.38], [1, 1, 1], [-1.9, 0, 0]);
   },
   ghoul() { // charognard gris-vert à quatre pattes : longs bras griffus devant, jambes repliées derrière, échine en saillie, yeux qui luisent
     const F = 0x7a8270, D = 0x4e5446, K = 0x201c18, I = 0xc8bc98;

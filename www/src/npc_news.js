@@ -116,6 +116,7 @@ export function barkOf(s, i, c = {}) {
   if (T && T.want >= 2 && n.hunger > 120) pool.push('J\'ai le ventre vide depuis hier. Le grenier aussi.');
   if (c.act === 'work' || c.act === 'patrol') { const go = goalOf(s, i); if (go) pool.push(first(go.line)); }
   const st = e.town !== undefined ? standing(s, e.town) : ''; if (st === 'honored' || st === 'hated' || st === 'feared') pool.push(first(ST_FR[st]));
+  const vw = barkOf.more ? barkOf.more(s, i, c) : ''; if (vw) pool.push(vw); // ce qu'il pense le plus fort (views_talk.js)
   const f = pool.length ? pool[h % pool.length] : ''; if (f && f.line) c.fact = f; // un fait du pays : le héros l'entend (npc_meet.hear)
   return f && f.line ? f.line : f;
 }

@@ -84,7 +84,7 @@ export function objAt(s, x, y) {
   const I = index(s), k = K(x, y), r = I.at.get(k); if (r) return view(BY.get(r[0]), r);
   const l = HOME.get(k); if (l) for (const o of l) if (!I.by.has(o.id)) return view(o, null);
   if (s.grid) for (const o of wildAt(sd(s), x, y)) if (!I.by.has(o.id)) return view(o, null); // tronc, barque, pierre levée du dehors
-  const v = s.grid ? getCell(s.grid, x, y) : 0, sidx = v >>> 24, st = sidx && (v >> 20) & 3 && s.structures ? s.structures[sidx - 1] : null;
+  const v = s.grid ? getCell(s.grid, x, y) : 0, sidx = getCell.sidx(v), st = sidx && (v >> 20) & 3 && s.structures ? s.structures[sidx - 1] : null;
   return st && !st.broken && !st.taken && st.x === x && st.y === y && !objInfo(st.kind).fixed ? sview(st, sidx) : null;
 }
 export function objById(s, id) { cat(); if (id < 0) { const st = s.structures[-id - 1]; return st ? sview(st, -id) : null; } const o = look(s, id); return o ? view(o, index(s).by.get(id) || null) : null; }

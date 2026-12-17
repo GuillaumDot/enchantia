@@ -1,0 +1,25 @@
+[
+ {
+  "at": [
+   40,
+   52
+  ],
+  "wait": 12
+ },
+ {
+  "eval": "Promise.all([import('./src/state.js'), import('./src/wild_water.js'), import('./src/causes.js')]).then(([S, W, Z]) => { const I = Z.groupsOf(s, true); const plan = (g) => { const out = []; let mx = 0, my = 0, wx = 0, wy = 0; for (const i of g.ids) { const n = S.getNpc(s, i, {}), r = { hx: n.gridX, hy: n.gridY }; if (W.waterGoal(s, i, Object.assign({}, n, { thirst: 170 }), r, 'graze')) { out.push([i, r.tx, r.ty]); mx += r.tx; my += r.ty; wx += r.fx - r.tx; wy += r.fy - r.ty; } } const L = Math.hypot(wx, wy) || 1; return { g, out, mx: mx / out.length, my: my / out.length, wx: wx / L, wy: wy / L }; }; const views = (o) => [1, -1].map((sg) => { const vx = (o.wx - o.wy * sg) / Math.SQRT2, vy = (o.wy + o.wx * sg) / Math.SQRT2; let k = 0; for (let t = 0; t <= 8; t++) for (let l = -2; l <= 2; l++) if (s.blocked(Math.round(o.mx - vx * t - vy * l), Math.round(o.my - vy * t + vx * l))) k++; return Object.assign({}, o, { vx, vy, oc: k }); }); const C = [...I.G.values()].filter((q) => (q.sp === 'stag' || q.sp === 'roe') && q.n >= 3 && W.wetFor(s, q.sp, q.x, q.y)).map(plan).filter((o) => o.out.length >= 3).flatMap(views).sort((a, b) => a.oc - b.oc), o = C[0], g = o.g; s.minute = 9 * 60 + 20; for (const [i, x, y] of o.out) { const n = S.getNpc(s, i, {}); S.setNpc(s, i, { thirst: 170, bitFlags: n.bitFlags & ~2048, gridX: x, gridY: y }); } let hx = 0, hy = 0, d = 5; for (; d < 20; d++) { hx = Math.round(o.mx - o.vx * d); hy = Math.round(o.my - o.vy * d); if (!W.atWater(s, hx, hy) && !s.blocked(hx, hy) && o.out.every((q) => Math.max(Math.abs(q[1] - hx), Math.abs(q[2] - hy)) >= 5)) break; } S.setNpc(s, s.playerIdx, { gridX: hx, gridY: hy, posture: 1 }); const c = app.ctx.cam, y = Math.atan2(-o.vx, -o.vy); if (c) { c.yaw = c.yawT = y; c.yawV = 0; } app.ctx.needsResync = true; app.hint = ''; window.__g = { ids: g.ids, eids: o.out.map((q) => S.getNpc(s, q[0], {}).entityId), vx: o.vx, vy: o.vy, d }; return { cands: C.slice(0, 6).map((c) => [c.g.sp, c.g.id, c.oc]), g: [g.sp, g.id, g.x, g.y], hero: [hx, hy], out: o.out, v: [o.vx, o.vy], yaw: y }; })",
+  "zoom": -1
+ },
+ {
+  "wait": 24,
+  "eval": "new Promise((ok) => { const c = app.ctx.cam, G = window.__g, t0 = performance.now(); c.zoomT = 1.2; const pin = () => { c.idle = 0; c.panX = G.vx * G.d * 1.6; c.panZ = G.vy * G.d * 1.6; const now = performance.now() - t0; if (now > 1500) for (const e of G.eids) { const m = app.ctx.entityMeshes.get(e), R = m && m.userData.rig; if (R && m.userData.act === 'drink') { R.act = 'drink'; R.actT = 1.2; } } if (now < 9000) setTimeout(pin, 30); }; pin(); setTimeout(() => ok({ zoom: c.zoomT }), 2600); })",
+  "shot": "/mnt/project-files/rendu/boire_1_cerfs_a_la_mare.png"
+ },
+ {
+  "eval": "import('./src/state.js').then((S) => window.__g.ids.map((i) => { const r = s.rt && s.rt[i], n = S.getNpc(s, i, {}), m = app.ctx.entityMeshes && app.ctx.entityMeshes.get(n.entityId); return [i, n.gridX, n.gridY, r && r.act, r && r.wat, n.thirst, m ? [m.userData.act, m.userData.mood, m.userData.anim, m.userData.rig && +m.userData.rig.actT.toFixed(2)] : '-']; }))"
+ },
+ {
+  "eval": "new Promise((ok) => { const c = app.ctx.cam, G = window.__g, t0 = performance.now(); c.zoomT = 1.9; const pin = () => { c.idle = 0; c.panX = G.vx * G.d * 2; c.panZ = G.vy * G.d * 2; const now = performance.now() - t0; if (now > 1500) for (const e of G.eids) { const m = app.ctx.entityMeshes.get(e), R = m && m.userData.rig; if (R && m.userData.act === 'drink') { R.act = 'drink'; R.actT = 1.2; } } if (now < 9000) setTimeout(pin, 30); }; pin(); setTimeout(() => ok({ zoom: c.zoomT }), 2600); })",
+  "shot": "/mnt/project-files/rendu/boire_2_museau_a_l_eau.png"
+ }
+]

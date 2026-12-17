@@ -14,7 +14,7 @@ import { WEAPON_MATRIX, ARMOR_MATRIX } from './data_gear.js';
 import { getAssetSync } from './asset_manifest.js';
 import { place, bakeKit, kitMesh, armParts, METAL } from './gfx_carry_kit.js';
 import { gearParts } from './gfx_carry_gear.js';
-import { stepCarryFx } from './carry_fx.js';
+import { stepCarryFx } from './carry_fx.js'; import { stepRegardsFx } from './regards_fx.js';
 import { ANIM_HOOKS } from './anim_blend.js';
 
 const PI = Math.PI, C = {}, SCAN = 0.35, FAR2 = 1600;
@@ -150,7 +150,7 @@ function gesture(mesh, c, on) {
 export function stepCarryGfx(ctx, s, p, dt) {
   if (!ctx || !ctx.entityMeshes || !s) return 0;
   if (!armsTried) loadArms();
-  stepCarryFx(ctx, s, dt); stepGrip(ctx, s, dt); // répliques et regards des témoins, cercles qui attendent, bouton Dégainer (carry_fx.js) ; prises en main (gfx_grip.js)
+  stepCarryFx(ctx, s, dt); stepRegardsFx(ctx, s, dt); stepGrip(ctx, s, dt); // répliques et regards des témoins, cercles qui attendent, bouton Dégainer (carry_fx.js) ; prises en main (gfx_grip.js)
   const fx = ctx.cam ? ctx.cam.focusX : p.gridX * 2, fz = ctx.cam ? ctx.cam.focusZ : p.gridY * 2; let n = 0;
   C.t = (C.t || 0) + dt;
   for (const [id, mesh] of ctx.entityMeshes) {

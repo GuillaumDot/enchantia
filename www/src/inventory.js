@@ -12,6 +12,7 @@ import { dropAt } from './ground.js';
 import { lightTorch } from './light.js'; import { coatWith } from './afflict.js';
 import { armOf, HELMS as HM } from './arms.js';
 import { kindle, makeTorch } from './deadwood.js';
+import { survInfo, isSkin, skinsIn, sipFrom, skinKey, SKIN } from './surv_items.js';
 const BUILD_FR = { wall_wood: 'Mur en bois', wall_stone: 'Mur en pierre', door_wood: 'Porte', roof: 'Toit', bed: 'Lit', table: 'Table', chest: 'Coffre', forge_master: 'Grande forge', mill: 'Moulin à bras',
   chair: 'Chaise', bookshelf: 'Bibliothèque', cupboard: 'Armoire', rug: 'Tapis', candelabra: 'Candélabre', alchemy_table: 'Table d\'alchimie' };
 
@@ -35,6 +36,7 @@ const cap = (k) => k.charAt(0).toUpperCase() + k.slice(1).replace(/_/g, ' ');
 export function itemInfo(key) { // { key, kind, slot, label, icon, grams, stats }
   if (itemInfo.wr && (key.startsWith('wr_') || key === 'paper')) return itemInfo.wr(key); // écrits et papier : wr_store.js
   if (itemInfo.key && key.startsWith('key_')) return itemInfo.key(key); // clés de maison et de poterne : homes.js
+  const sv = survInfo(key); if (sv) return sv; // gourde en peau, fil, tendons, aiguille, corde (surv_items.js)
   const w = WEAPON_MATRIX[key], a = ARMOR_MATRIX[key];
   if (w) return { key, kind: 'weapon', slot: 'weapon', two: TWO_HANDS.test(w.base), label: key === 'fists' ? 'Poings' : armOf.label(key), icon: w.base, mat: w.mat, grams: w.grams,
     stats: { Dégâts: w.dmg, Précision: w.acc, Pénétration: Math.round(w.pen * 100) + ' %', Portée: w.range, PA: w.ap } };
@@ -45,7 +47,7 @@ export function itemInfo(key) { // { key, kind, slot, label, icon, grams, stats 
   if (c) return { key, kind: 'food', label: MISC_FR[key] || cap(key), icon: key, grams: 300, use: c.drink ? 'Boire' : 'Manger', stats: c.drink ? { Soif: -c.thirst, Ivresse: '+' + c.intox } : { Faim: -c.hunger, ...(c.thirst ? { Soif: -c.thirst } : {}) } };
   if (key === 'bandage' || key === 'tourniquet') return { key, kind: 'care', label: MISC_FR[key], icon: key, grams: 80, use: 'Soigner', stats: key === 'bandage' ? { PV: '+12', Saignement: 'stoppé' } : { Saignement: 'stoppé' } };
   if (key.startsWith('potion_') && ALCHEMY_MATRIX[key.slice(7)]) { const p = ALCHEMY_MATRIX[key.slice(7)]; return { key, kind: 'care', label: 'Potion (' + p.effect.replace('_', ' ') + ')', icon: 'potion', grams: 250, use: COAT.test(p.effect) ? 'Enduire' : 'Boire', stats: { Puissance: p.power, ...(COAT.test(p.effect) ? { Lame: '3 coups qui saignent ' + (p.effect === 'poison' ? 'empoisonnent' : 'endorment') } : {}) } }; }
-  if (RAW_FOOD[key]) { const r = RAW_FOOD[key]; return { key, kind: key === 'rot' ? 'material' : 'food', label: MISC_FR[key] || cap(key), icon: matIcon(key), grams: key === 'meat' ? 500 : 200, use: r[0] < r[1] ? 'Boire' : key === 'meat' ? 'Manger cru' : 'Manger', stats: { Faim: -r[0] * 2, ...(r[1] ? { Soif: -r[1] * 2 } : {}), ...(r[2] ? { Risque: r[2] <= 2 ? 'ventre malade' : 'parfois malade' } : {}) } }; }
+  if (RAW_FOOD[key]) { const r = RAW_FOOD[key]; return { key, kind: key === 'rot' ? 'material' : 'food', label: MISC_FR[key] || cap(key), icon: matIcon(key), grams: key === 'meat' ? 500 : 200, use: r[0] < r[1] ? 'Boire' : key === 'meat' ? 'Manger cru' : 'Manger', stats: { ...(r[0] ? { Faim: -r[0] * 2 } : {}), ...(r[1] ? { Soif: -r[1] * 2 } : {}), ...(r[2] ? { Risque: r[2] <= 2 ? 'ventre malade' : 'parfois malade' } : {}) } }; }
   if (key === 'herb') return { key, kind: 'care', label: MISC_FR[key], icon: 'herb', grams: 60, use: 'Mâcher', stats: { Fièvre: 'apaisée', Ventre: 'apaisé' } };
   if (TOOL_FR[key]) return { key, kind: 'tool', label: TOOL_FR[key][0], icon: TOOL_FR[key][1], grams: 900, stats: { Usage: TOOL_FR[key][2] } };
   if (key === 'campfire') return { key, kind: 'material', label: 'Feu de camp', icon: 'campfire', grams: 2500, use: 'Poser', stats: { Usage: 'dormir, cuisiner, sauvegarder' } };
@@ -126,6 +128,7 @@ export function useItem(s, idx, key) { // vivres, boissons, soins, potions
   if (key === 'twig' || key === 'branch') { const r = key === 'twig' ? kindle(s, idx) : makeTorch(s, idx); if (r.ok) carried(s, idx); return Object.assign(r, { key }); } // feu de camp ou torche avec le bois mort du sac
   if (key === 'torch') return lightTorch(s, idx); // la nuit noire (light.js) : la torche ne s'use qu'en brûlant
   if (key === 'lantern') return lightTorch.lantern(s, idx);
+  if (isSkin(key)) { const n0 = getNpc(s, idx); if (!sipFrom(ext(s, idx).inv)) return { ok: false, reason: 'empty' }; setNpc(s, idx, { thirst: Math.max(0, n0.thirst - SKIN.gulp) }); carried(s, idx); s.events.push({ t: 'skin_sip', idx, tick: s.tick }); return { ok: true, key }; } // une gorgée à la gourde entamée (surv_items.js)
   const n = getNpc(s, idx); if (!take(s, idx, key)) return { ok: false, reason: 'missing' };
   const c = COOKING_MATRIX[key], fx = key.startsWith('potion_') ? ALCHEMY_MATRIX[key.slice(7)].effect : null, patch = {};
   if (c) Object.assign(patch, { hunger: n.hunger - (c.hunger | 0) * 2, thirst: n.thirst - (c.thirst | 0) * 2, intox: n.intox + (c.intox | 0) });
@@ -172,16 +175,17 @@ export function compareItem(s, idx, key) { // { cur, rows: [{ k, a, b, d, up }] 
 
 export function setBelt(s, idx, i, key) { // ceinture : 2 consommables à portée de main (bouton « Utiliser » en combat)
   const e = ext(s, idx), b = e.belt || (e.belt = [null, null]);
+  if (key && isSkin(key)) key = skinKey(SKIN.cap); // la gourde : une case pour toutes, pleines ou entamées
   if (key && !itemInfo(key).use) return { ok: false, reason: 'not_usable' };
   for (let j = 0; j < b.length; j++) if (key && b[j] === key) b[j] = null;
   b[i] = key || null; return { ok: true };
 }
 export function useBelt(s, idx, i) { // utilise l'objet de la ceinture ; la case reste réservée (grisée) quand la pile est vide
   const b = ext(s, idx).belt, key = b && b[i];
-  if (!key || owned(s, idx, key) < 1) return { ok: false, reason: 'empty' };
+  if (!key || (isSkin(key) ? !skinsIn(ext(s, idx).inv).water : owned(s, idx, key) < 1)) return { ok: false, reason: 'empty' };
   return useItem(s, idx, key);
 }
-export const beltState = (s, idx) => (ext(s, idx).belt || [null, null]).map((key) => key && { ...itemInfo(key), n: owned(s, idx, key) });
+export const beltState = (s, idx) => (ext(s, idx).belt || [null, null]).map((key) => key && { ...itemInfo(key), n: isSkin(key) ? skinsIn(ext(s, idx).inv).water : owned(s, idx, key) }); // gourde : les gorgées qui restent
 
 export function grantStarterKit(s, idx) { // une fois par personnage (anciennes sauvegardes comprises)
   const e = ext(s, idx); if (e.kit) { if (e.kit < 2) { e.kit = 2; for (const k of ['hatchet', 'pickaxe']) e.inv[k] = (e.inv[k] | 0) || 1; } return false; } // outils de récolte (anciennes sauvegardes)

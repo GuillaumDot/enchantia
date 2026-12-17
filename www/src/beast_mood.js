@@ -34,6 +34,7 @@ function cubNear(s, g, p) { // un petit du groupe g à portée du joueur : la m�
 export function beastTemper(s, i, n) {
   const e = s.ext[i] || {}, v = n.beastVar & 3;
   if (e.boss) return 2;
+  if (beastTemper.heart) { const h = beastTemper.heart(s, i, n, e); if (h >= 0) return h; } // terrifiée : elle fuit ; attachée au héros : elle ne l'attaque pas (beast_heart.js)
   if (v === 3) return 0; // cerfs et bétail : jamais une menace
   if (e.grp === undefined || s.playerIdx < 0) return 2;
   const p = getNpc(s, s.playerIdx, Q), d = cheb(n, p);
@@ -66,5 +67,5 @@ function faunaTemper(s, e, n, p, d, hurt, starving) {
 }
 
 // Espèce chasseuse (loup, ours, renard, lynx, goule ; hors bétail / wyrm) ; proie (cerf, chamois, bétail, marcassin).
-export const isPredator = (n, e) => !!(n.bitFlags & FL.BEAST) && !(e && (tameKind(e) || e.tamed || e.follow || (e.kind && !faunaOf(e).pred))) && ((n.beastVar & 3) === 0 || (n.beastVar & 3) === 2);
-export const isPrey = (n, e) => !!(n.bitFlags & FL.BEAST) && !(e && (e.boss || e.tamed || e.follow)) && ((n.beastVar & 3) === 3 || ((n.beastVar & 3) === 1 && !(n.stage | 0)));
+export const isPredator = (n, e) => !!(n.bitFlags & FL.BEAST) && !(e && (tameKind(e) || e.tamed || e.follow || e.mst !== undefined || (e.kind && !faunaOf(e).pred))) && ((n.beastVar & 3) === 0 || (n.beastVar & 3) === 2);
+export const isPrey = (n, e) => !!(n.bitFlags & FL.BEAST) && !(e && (e.boss || e.tamed || e.follow || e.mst !== undefined)) && ((n.beastVar & 3) === 3 || ((n.beastVar & 3) === 1 && !(n.stage | 0)));

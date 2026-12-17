@@ -19,6 +19,8 @@ export const WORDS = Object.freeze({
   rob: ['Pose ta bourse, et chacun rentre entier.', 'Sois malin : ta bourse, pas ta vie.'],
   duty: ['Bas les armes, au nom du bourg !', 'Ne m\'oblige pas à te blesser.'],
   hero: ['Baisse ton arme. Ça n\'en vaut pas la peine.', 'Tu ne gagneras rien ici. Va-t\'en.', 'Je ne veux pas te tuer.'],
+  bluff: ['Recule, ou je t\'ouvre en deux !', 'Un pas de plus et c\'est ta tombe.', 'Regarde-moi bien. Tu trembles.', 'Tu veux vraiment mourir ici ?'],
+  retort: ['Même pas peur.', 'C\'est censé m\'effrayer ?', 'Parle toujours.', 'Tes mots ne coupent pas.', 'Garde ton souffle, tu vas en avoir besoin.'],
   mock: ['C\'est tout ce que tu as ?', 'Ma grand-mère frappe plus fort.', 'Tu danses bien, au moins.', 'Allez, encore une fois, pour rire.', 'Tu tiens ton arme à l\'envers.'],
   dazzle: ['Regarde la jolie lumière.'], disarm: ['Oups. Tu as perdu quelque chose ?'], frost: ['Attention, ça glisse.'], flames: ['Ça chauffe, hein ?'],
   yield: ['Assez ! Je me rends.', 'Pitié, j\'arrête !', 'C\'est bon, c\'est bon…'],
@@ -64,7 +66,7 @@ export function talkPreview(s, idx, act, apLeft, res) {
 function lineOf(s, idx, t, k) {
   const cb = s.combat, c = cb ? (cb.tc = (cb.tc | 0) + 1) : 0, h = hash2D(idx + c * 31, s.tick, s.seed), n = getNpc(s, idx, N); // la réplique varie d'une fois à l'autre
   if (k === 'reason') return sayOf(idx === s.playerIdx ? 'hero' : n.bitFlags & FL.HOSTILE ? 'rob' : sideOf(s, idx, n) === SIDE.TOWN ? 'duty' : 'reason', h);
-  return k === 'trick' ? sayOf(trickOf(s, idx), h) : k === 'bluff' ? '' : sayOf(k, h);
+  return k === 'trick' ? sayOf(trickOf(s, idx), h) : k === 'bluff' && n.bitFlags & FL.BEAST ? '' : sayOf(k, h); // une bête gronde sans mots
 }
 
 // Exécute ; les PA sont déjà débités par combat.execAction.

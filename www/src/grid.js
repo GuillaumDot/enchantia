@@ -87,16 +87,31 @@ export function getCell(c, x, y) {
   const k = ekey(x, y), e = c.edits.get(k);
   if (e !== undefined) return e;
   const cx = Math.floor(x / CS), cy = Math.floor(y / CS);
-  if (c.sparse && !c.map.has(((cx & 0xffff) << 16 | (cy & 0xffff)) >>> 0)) { // peuplement : une case isolée ne coûte plus un chunk entier
+  const ck = ((cx & 0xffff) << 16 | (cy & 0xffff)) >>> 0;
+  if (c.sparse && !c.map.has(ck)) { // peuplement : une case isolée ne coûte plus un chunk entier
     let v = c.sparse.get(k);
     if (v === undefined) c.sparse.set(k, v = genCell(c.seed, x, y));
     return v;
   }
+  if (!c.map.has(ck)) { // loin des chunks en cache (charrette sur une route lointaine, bête hors de vue) : case seule, tant que le chunk n'est pas
+    const M = c.one || (c.one = { v: new Map(), n: new Map() }), m = (M.n.get(ck) | 0) + 1; // lu assez souvent pour valoir d'être généré
+    if (m < ONE.hits) {
+      if (M.v.size > ONE.cells) { M.v.clear(); M.n.clear(); }
+      M.n.set(ck, m); let v = M.v.get(k);
+      if (v === undefined) M.v.set(k, v = genCell(c.seed, x, y));
+      return v;
+    }
+    M.n.delete(ck);
+  }
   return chunk(c, cx, cy)[(y - cy * CS) * CS + (x - cx * CS)];
 }
+const ONE = { hits: 160, cells: 40000 }; // un chunk = 1024 cases : on le génère quand on y a déjà lu 160 cases, jamais pour trois pas d'une charrette
 // Lecture clairsemée : tant qu'elle est ouverte, une case hors des chunks en cache est calculée seule (même valeur, genCell est pure).
 // Le peuplement du monde lit ~800 cases dans ~70 chunks : 105 chunks générés (400 ms) deviennent 800 cases (3 ms).
 getCell.sparse = (c, on) => { c.sparse = on ? new Map() : null; };
+// Indice de structure d'une case (1..255, 0 = aucune). Les bits 24-31 sont la durée de l'élément quand il y en a un (grisou, feu, sang…) :
+// les lire comme une structure faisait surgir un bloc brun de 3 m sur le rocher fouillé (render3d) et trompait collisions, prises, portes.
+getCell.sidx = (v) => ((v >> 4) & 7 ? 0 : v >>> 24);
 
 export function setCell(c, x, y, v) {
   v >>>= 0;

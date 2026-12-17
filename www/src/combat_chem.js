@@ -146,7 +146,7 @@ export function weatherMods(s, a, d, w, notes) {
   return pen;
 }
 
-const structAt = (s, x, y) => { const v = getCell(s.grid, x, y), i = v >>> 24; return i && !((v >> 4) & 7) && (v >> 20) & 3 ? s.structures[i - 1] || null : null; };
+const structAt = (s, x, y) => { const v = getCell(s.grid, x, y), i = getCell.sidx(v); return i && (v >> 20) & 3 ? s.structures[i - 1] || null : null; };
 // Tir manqué de a sur t : le couvert entre eux encaisse. 1 = broussailles hachées, 2 = meuble ou mur entamé, 0 = rien.
 export function coverHit(s, a, t) {
   if (!armOf(s, a).ammo) return 0;

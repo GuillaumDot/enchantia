@@ -42,7 +42,7 @@ export function placeModule(s, idx, kind, x, y, opts = {}) {
   const v = getCell(s.grid, x, y);
   if ((v & FLAG_OCC) && !def.roof) return { ok: false, reason: 'occupied' };
   if ((v & 15) === 4) return { ok: false, reason: 'water' };
-  const j = kind === 'campfire' ? s.structures.findIndex((o, k) => o.kind === 'campfire' && o.taken && (getCell(s.grid, o.x, o.y) >>> 24) !== k + 1) : -1; // un feu ramassé cède sa place
+  const j = kind === 'campfire' ? s.structures.findIndex((o, k) => o.kind === 'campfire' && o.taken && getCell.sidx(getCell(s.grid, o.x, o.y)) !== k + 1) : -1; // un feu ramassé cède sa place
   if (j < 0 && s.structures.length >= 255) return { ok: false, reason: 'cap' };
   const rule = !free && s.buildRule ? s.buildRule(x, y, def) : ''; if (rule) return { ok: false, reason: rule }; // ni sur la route, ni en ville hors de son bien (entropy.js)
   if (!free) e.inv[kind]--;
@@ -53,7 +53,7 @@ export function placeModule(s, idx, kind, x, y, opts = {}) {
   if (def.block) nv = (nv | FLAG_OCC) >>> 0;
   if (def.cover) nv = ((nv & ~(3 << 10)) | (def.cover << 10)) >>> 0;
   if (def.door || def.furniture || def.light) nv = (nv | FLAG_INT) >>> 0;
-  if (!def.roof) nv = ((nv & 0x00ffffff) | (sidx << 24)) >>> 0;
+  if (!def.roof) nv = ((nv & 0x00ffff8f) | (sidx << 24)) >>> 0; // l'élément (sang, huile…) cède l'octet haut à la structure
   setCell(s.grid, x, y, nv);
   if (def.roof) checkRoof(s, x, y);
   s.events.push({ t: 'placed', kind, x, y, tick: s.tick });

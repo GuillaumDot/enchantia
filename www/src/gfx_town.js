@@ -117,7 +117,7 @@ function buildTown(ctx, t) {
   Promise.all([...keys].map((k) => ctx.townLoad(k).then((root) => {
     if (!root || rec.dead) return; const fp = footOf(k, root);
     if (rec.batch[k]) { footOf.fit(ctx.grid, k, fp, rec.batch[k], pl); batch(ctx, rec, k, root); }
-    for (const q of rec.solo) if (q.key === k) { footOf.fit(ctx.grid, k, fp, [q], pl); if (!q.k) q.a.position.y = q.h; }
+    for (const q of rec.solo) if (q.key === k) { footOf.fit(ctx.grid, k, fp, [q], pl); if (!q.k) { q.a.position.y = q.h; if (q.tx || q.tz) q.a.rotation.set(q.tx, q.a.rotation.y, q.tz, 'YXZ'); } }
   }, () => null))).then(() => { rec.solo = null; const im = !rec.dead && footOf.plinths(pl); if (!im) return; const g = new THREE.Group(); g.add(im); g.userData = { town: rec.t.id, t: rec.t, key: 'found' }; ctx.scene.add(g); rec.groups.push(g); });
 }
 

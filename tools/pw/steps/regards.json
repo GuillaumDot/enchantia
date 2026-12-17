@@ -1,0 +1,49 @@
+[
+ {
+  "at": [
+   40,
+   52
+  ],
+  "hour": 11,
+  "wait": 20,
+  "eval": "Promise.all(['state','ui_dialog','impress','presence'].map((m) => import('./src/' + m + '.js'))).then(([ST, UD, IM, PR]) => { const me = s.playerIdx, p = ST.getNpc(s, me, {}); s.ext[me].wd = s.day - 12; s._pz = null; s._im = null; s._mtl = null; let best = -1, bd = 1e9; for (let i = 0; i < s.npcCount; i++) { const n = ST.getNpc(s, i, {}); if (i === me || !(n.bitFlags & 1) || n.bitFlags & 6402 || (n.ageLife & 7) < 3 || n.faction !== 1 || (s.ext[i] || {}).follow) continue; if (!IM.tasteOf(s, i).proud || PR.presenceOf(s, i).w < 0.45) continue; const d = Math.abs(n.gridX - p.gridX) + Math.abs(n.gridY - p.gridY); if (d < bd) { bd = d; best = i; } } window.__ri = best; const e = s.ext[best]; delete e.op; e.kw = 0; ST.setNpc(s, best, { gridX: p.gridX + 1, gridY: p.gridY }); app.acc = -1e6; const I = IM.impressOf(s, best, me); return [best, bd, PR.presenceOf(s, best).role, I.k, I.scorn, UD.openDialog(app, best)]; })"
+ },
+ {
+  "wait": 4,
+  "shot": "/mnt/project-files/rendu/regards_fiche.png"
+ },
+ {
+  "wait": 1,
+  "eval": "(() => { const b = [...document.querySelectorAll('button')].find((x) => /Comment me trouves/.test(x.textContent)); if (b) b.click(); return b ? b.textContent : null; })()"
+ },
+ {
+  "wait": 8,
+  "shot": "/mnt/project-files/rendu/regards_reponse.png"
+ },
+ {
+  "wait": 1,
+  "eval": "(() => { const b = [...document.querySelectorAll('button')].find((x) => /Au revoir/.test(x.textContent)); if (b) b.click(); return b ? b.textContent : null; })()"
+ },
+ {
+  "at": [
+   44,
+   56
+  ],
+  "wait": 8,
+  "eval": "Promise.all(['state','impress','presence'].map((m) => import('./src/' + m + '.js'))).then(([ST, IM, PR]) => { const me = s.playerIdx, p = ST.getNpc(s, me, {}); s._pz = null; s._im = null; if (s.rgs) s.rgs.cd.clear(); const L = []; for (let i = 0; i < s.npcCount; i++) { const n = ST.getNpc(s, i, {}); if (i === me || !(n.bitFlags & 1) || n.bitFlags & 6402 || (n.ageLife & 7) < 3 || n.faction !== 1 || (s.ext[i] || {}).follow) continue; const I = IM.impressOf(s, i, me); if (I && I.k && I[I.k] >= 40) L.push([Math.abs(n.gridX - p.gridX) + Math.abs(n.gridY - p.gridY), i, I.k]); } L.sort((a, b) => a[0] - b[0]); const pick = L.slice(0, 3); pick.forEach(([d, i], z) => { ST.setNpc(s, i, { gridX: p.gridX + 2 + z, gridY: p.gridY + (z % 2 ? 2 : -2) }); }); return pick.map((x) => x[2]).join(','); })"
+ },
+ {
+  "zoom": -2,
+  "wait": 4,
+  "eval": "import('./src/regards.js').then((RG) => new Promise((res) => { const go = () => { if ((s.minute | 0) % 3) return setTimeout(go, 100); if (s.rgs) s.rgs.cd.clear(); const n0 = s.rgs ? s.rgs.log.length : 0; RG.stepRegards(s, true); res(s.rgs.log.slice(n0).map((r) => r.slice(1).join('|'))); }; go(); }))"
+ },
+ {
+  "wait": 1.2,
+  "shot": "/mnt/project-files/rendu/regards_rue.png"
+ },
+ {
+  "wait": 1,
+  "win": "character",
+  "shot": "/mnt/project-files/rendu/regards_fiche_heros.png"
+ }
+]
