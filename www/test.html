@@ -770,6 +770,15 @@ Object.assign(EXPORTS, {
   gfx_caps: 'capsFrame',
   arm_clear: 'CLEAR' });
 // <<< capsules des habits
+// >>> survie : listes ajoutées à part, pour ne pas heurter les lignes partagées (tools/addmod.mjs)
+CORE.push('surv_items', 'sewing', 'thirst_road', 'water_hero', 'survival'); ALL.push('surv_items', 'sewing', 'thirst_road', 'water_hero', 'survival');
+Object.assign(EXPORTS, {
+  surv_items: 'SKIN isSkin skinLevel skinKey skinsIn sipFrom fillIn survInfo makeSew SEW_BOOK SEW_WHERE',
+  sewing: 'SEW sinewYield stitchNeed stitchWound stepStitch',
+  thirst_road: 'ROAD kitSkin skinOf sipSkin refillSkins sourceNear quenchRoad trekGoal wellFill trekLine stepRoadWater corpseSkin beltSkin',
+  water_hero: 'WATER waterMenu waterAct findWell useWell',
+  survival: 'SHOP installSurvival stepSurvival' });
+// <<< survie
 const assert = (c, m) => { if (!c) throw new Error(m || 'assertion'); };
 async function test(name, fn) { try { await fn(); results.push([true, name]); } catch (e) { results.push([false, name, e && (e.stack || e.message) || String(e)]); } }
 const src = (m) => (globalThis.__readSrc ? globalThis.__readSrc(m) : fetch(SRC + m + '.js').then((r) => r.text()));
@@ -8360,6 +8369,73 @@ await test('Sommations sur les routes : le roulier s\'arrête et donne sa charge
   const o3 = HN.stepHails.of(s3, b3); assert(o3 && o3.v === kid, 'l\'enfant aussi est hélé');
 });
 // <<< tests sommations
+// >>> tests survie
+await test('Survie : gourde en peau cousue à l\'aiguille, fil de lin, laine ou tendons, corde ; boire et remplir à la rivière et au puits, puits à sec ou condamné ; recoudre une plaie', async () => {
+  const SC = await import(SRC + 'sim_core.js'), SI = M.surv_items, WH = M.water_hero, SW = M.sewing, B = await import(SRC + 'craft_book.js'), V = await import(SRC + 'inventory.js'), W = M.wells, O = await import(SRC + 'origin.js');
+  const s = createWorldState(7); M.collide.installCollide(s, M.grid.getCell); SC.populateWorld(s, { name: 'Veilleur' }); SC.installSim(s);
+  const P = s.playerIdx, inv = s.ext[P].inv = { hide: 1, flax: 1, sinew: 1, bones: 1 };
+  assert(['thread', 'rope', 'needle', 'waterskin'].every((id) => B.recipeBook().some((r) => r.id === id)) && /lin|laine|tendons/i.test(B.whereOf('thread')), 'l\'Atelier : fil, corde, aiguille, gourde');
+  assert(B.craftRecipe(s, P, 'thread', 0).ok && B.craftRecipe(s, P, 'thread', 2).ok && inv.thread === 4 && !inv.flax && !inv.sinew, 'fil filé du lin et des tendons : ' + JSON.stringify(inv));
+  assert(B.craftRecipe(s, P, 'needle', 0).ok && inv.needle === 2 && !inv.bones, 'deux aiguilles taillées dans un os');
+  assert(B.craftRecipe(s, P, 'waterskin', 0).ok && inv.waterskin === 1 && inv.needle === 2 && inv.thread === 2 && !inv.hide, 'la gourde cousue : la peau et deux brins partent, l\'aiguille reste');
+  assert(!B.craftRecipe(s, P, 'waterskin', 0).ok, 'plus de peau : plus de gourde');
+  assert(/vide/.test(V.itemInfo('waterskin').label) && /pleine/.test(V.itemInfo('waterskin_4').label) && V.itemInfo('waterskin_4').use && V.itemInfo('waterskin_2').grams > V.itemInfo('waterskin').grams, 'la fiche dit l\'eau qu\'elle tient, et son poids');
+  assert(O.known('waterskin') && O.known('waterskin_3') && O.known('thread') && O.known('needle') && O.known('sinew'), 'rien ne sort de nulle part (origin.js)');
+  // rivière : boire remplit aussi la gourde ; sans soif, « Remplir la gourde » en tête
+  setNpc(s, P, { thirst: 0 }); const IE = await import(SRC + 'interact_env.js'), IW = await import(SRC + 'interact_world.js'), m = [{ k: 'fish' }, { k: 'drink' }]; IE.useEnv.menu(s, P, 'water', m);
+  assert(m[0].k === 'fill', 'au bord de l\'eau, la gourde vide se remplit : ' + JSON.stringify(m));
+  let r = WH.waterAct(s, P, {}, 'fill'); assert(r.ok && inv.waterskin_4 === 1 && !inv.waterskin && /pleine/.test(r.text), 'gourde pleine : ' + r.text);
+  setNpc(s, P, { thirst: 200 }); assert(V.useItem(s, P, 'waterskin_4').ok && getNpc(s, P).thirst === 200 - SI.SKIN.gulp && inv.waterskin_3 === 1, 'une gorgée en route');
+  assert(SI.sipFrom(inv) && SI.sipFrom(inv) && SI.sipFrom(inv) && !SI.sipFrom(inv) && inv.waterskin === 1, 'quatre gorgées, puis vide');
+  // puits : tirer un seau pour boire et remplir, pris sur le niveau du puits
+  const w = W.wellsAll().find((q) => q.town >= 0); setNpc(s, P, { gridX: w.x, gridY: w.y + 1, thirst: 10 });
+  const it = IW.findWorldAction(s, getNpc(s, P)); assert(it && it.sub === 'well' && it.menu[0].k === 'fill', 'au puits : « Remplir la gourde » : ' + JSON.stringify(it && it.menu));
+  const l0 = W.levelOf(s, w); r = IW.useWorld(s, P, it, 'fill'); assert(r.ok && inv.waterskin_4 === 1 && W.levelOf(s, w) < l0, 'le seau remonte, la gourde se remplit, le puits baisse');
+  W.drawWater(s, w, 99); setNpc(s, P, { thirst: 150 }); r = IW.useWorld(s, P, IW.findWorldAction(s, getNpc(s, P)), 'drink'); assert(!r.ok && /sec/.test(r.text) && getNpc(s, P).thirst === 150, 'puits à sec : rien');
+  W.stepWellsHour(s); s.w.cl && (s.w.cl.dry = 0); for (let k = 0; k < 400 && W.levelOf(s, w) < 1; k++) W.stepWellsHour(s); W.foulWell(s, w.x, w.y); SI.sipFrom(inv);
+  r = IW.useWorld(s, P, IW.findWorldAction(s, getNpc(s, P)), 'fill'); assert(!r.ok && /charogne/.test(r.text) && inv.waterskin_3 === 1, 'puits condamné : pas dans la gourde');
+  // suture : aiguille et fil, la plaie se ferme d'un cran et ne saigne plus
+  const e = s.ext[P], mk = M.wounds.marksOf(e, {}); mk.cut[3] = 3; M.wounds.putMarks(e, mk); setNpc(s, P, { injuryFlags: getNpc(s, P).injuryFlags | 32 });
+  r = SW.stitchWound(s, P); const mk2 = M.wounds.marksOf(e, {});
+  assert(r.ok && mk2.cut[3] === 2 && mk2.band[3] === 1 && inv.thread === 1 && !(getNpc(s, P).injuryFlags & 32) && /bras droit/.test(r.text), 'plaie recousue : ' + r.text);
+  delete inv.thread; assert(!SW.stitchWound(s, P).ok && SW.stitchWound(s, P).reason === 'thread', 'sans fil, pas de suture');
+  assert(/stitchWound/.test(await src('ui_wounds')) && /useEnv\.more/.test(await src('interact_env')) && /useWorld\.more/.test(await src('interact_world')), 'branché sur la fiche, la rivière et le puits');
+});
+await test('Survie pour tous : la gourde de route des gens du dehors, le détour du roulier, la marche à l\'eau, les compagnons qui boivent et recousent, les tendons du dépeçage, la gourde sur la dépouille', async () => {
+  const SC = await import(SRC + 'sim_core.js'), SI = M.surv_items, TR = M.thirst_road, SW = M.sewing, H = M.water_home, MG = await import(SRC + 'mind_goals.js');
+  const s = createWorldState(7); M.collide.installCollide(s, M.grid.getCell); SC.populateWorld(s, { name: 'Veilleur' }); SC.installSim(s);
+  const P = s.playerIdx, alive = (i) => getNpc(s, i).bitFlags & FL.ALIVE;
+  const out = s.ext.map((e, i) => i).filter((i) => i !== P && alive(i) && TR.kitSkin(s, i)), home = s.ext.map((e, i) => i).filter((i) => i !== P && alive(i) && !(getNpc(s, i).bitFlags & FL.BEAST) && H.homeOf(s, i) && !TR.kitSkin(s, i));
+  assert(out.length > 20 && home.length > 50, 'les gens du dehors ont leur gourde, les gens du puits non : ' + out.length + ' / ' + home.length);
+  // un dry : loin de toute eau, la gourde fait passer l'heure
+  let dry = null; const p = getNpc(s, P);
+  for (let d = 0; d < 60 && !dry; d++) for (let a = 0; a < 8 && !dry; a++) { const x = p.gridX + Math.round(Math.cos(a * 0.8) * d), y = p.gridY + Math.round(Math.sin(a * 0.8) * d); if (!TR.sourceNear(s, x, y, TR.ROAD.detour)) dry = [x, y]; }
+  const i = out.find((q) => !H.homeOf(s, q) && s.ext[q].cart === undefined && !s.ext[q].follow); assert(dry && i >= 0, 'une case sèche, un homme du dehors');
+  const e = s.ext[i]; delete e.home; delete e.den; delete e.site; setNpc(s, i, { gridX: dry[0], gridY: dry[1] });
+  assert(TR.kitSkin(s, i) && TR.skinOf(s, i).water === SI.SKIN.cap, 'gourde de route pleine au départ');
+  assert(TR.quenchRoad(s, i, getNpc(s, i), e, 80) === 80 - SI.SKIN.gulp && TR.skinOf(s, i).water === 3 && s.events.some((q) => q.t === 'skin_sip' && q.idx === i), 'une gorgée quand la gorge se serre');
+  TR.sipSkin(s, i); TR.sipSkin(s, i); TR.sipSkin(s, i); assert(TR.skinOf(s, i).water === 0 && !TR.sipSkin(s, i), 'gourde à sec');
+  assert(TR.quenchRoad(s, i, getNpc(s, i), e, 999) === H.HOME.cap, 'gourde vide : la soif reste bornée comme au foyer');
+  setNpc(s, i, { thirst: 160 }); const g = TR.trekGoal(s, i); assert(g && g.k === 'trek' && g.S[0].k === 'well' && MG.chooseGoal.more.includes(TR.trekGoal) && /gourde/.test(TR.trekLine(g)), 'il part à l\'eau : ' + JSON.stringify(g));
+  const w = M.wells.wellsAll()[0]; setNpc(s, i, { gridX: w.x, gridY: w.y + 1 }); assert(TR.quenchRoad(s, i, getNpc(s, i), e, 100) === 0 && TR.skinOf(s, i).water === SI.SKIN.cap, 'à deux pas d\'un puits : il boit et remplit');
+  // le roulier fait le détour par la source proche
+  const c = out.find((q) => s.ext[q].cart !== undefined);
+  if (c >= 0) { const ec = s.ext[c]; let at = null; for (let d = 4; d < 13 && !at; d++) if (TR.sourceNear(s, w.x + d, w.y, 3) === null && TR.sourceNear(s, w.x + d, w.y, 12)) at = [w.x + d, w.y]; if (at && !H.homeOf(s, c)) { setNpc(s, c, { gridX: at[0], gridY: at[1] }); delete ec.home; delete ec.den; delete ec.site; for (let k = 0; k < 4; k++) TR.sipSkin(s, c); assert(TR.quenchRoad(s, c, getNpc(s, c), ec, 150) === 0 && TR.skinOf(s, c).water === SI.SKIN.cap, 'le roulier fait le détour'); } }
+  // compagnon : sa gourde, puis celle du chef ; il recoud le chef
+  const j = home[0], ej = s.ext[j]; ej.follow = 1; setNpc(s, P, { gridX: dry[0], gridY: dry[1] }); setNpc(s, j, { gridX: dry[0] + 1, gridY: dry[1], thirst: 100 });
+  assert(TR.stepRoadWater(s) >= 1 && getNpc(s, j).thirst === 100 - SI.SKIN.gulp && TR.skinOf(s, j).water === 3, 'le compagnon boit à sa gourde');
+  for (let k = 0; k < 3; k++) TR.sipSkin(s, j); s.ext[P].inv = { waterskin_4: 1 }; setNpc(s, j, { thirst: 100 });
+  assert(TR.stepRoadWater(s) >= 1 && s.ext[P].inv.waterskin_3 === 1 && s.events.some((q) => q.t === 'skin_share' && q.idx === j), 'gourde vide : il boit à celle du chef');
+  const eP = s.ext[P], mk = M.wounds.marksOf(eP, {}); mk.cut[0] = 2; M.wounds.putMarks(eP, mk); ej.inv = { needle: 1, thread: 2 }; s.combat = null;
+  assert(SW.stepStitch(s) === 1 && M.wounds.marksOf(eP, {}).cut[0] === 1 && ej.inv.thread === 1, 'le compagnon recoud la plaie du chef');
+  // tendons du dépeçage, étals, dépouille
+  const loot = { hide: 1, meat: 2 }, eb = { inv: {} }; assert(SW.sinewYield(s, P, { stage: 2 }, loot, eb) === 2 && loot.sinew === 2 && eb.inv.sinew === 2 && SW.sinewYield(s, P, {}, { meat: 1 }, eb) === 0, 'une bête à peau donne ses tendons');
+  const ST = (await import(SRC + 'interact_npc.js')).npcChoose.market.STOCK; assert(ST.merchant.thread > 0 && ST.merchant.needle > 0 && ST.merchant.waterskin > 0 && ST.hunter.sinew > 0, 'les étals vendent fil, aiguilles, gourdes, tendons');
+  const k = out.find((q) => q !== i && q !== c && !s.ext[q].follow); setNpc(s, k, { bitFlags: getNpc(s, k).bitFlags & ~FL.ALIVE });
+  assert(TR.corpseSkin(s, k).waterskin_4 === 1 && M.ground.stripCorpse.keys(s, k).waterskin_4 === 1, 'sa gourde reste sur sa dépouille');
+  assert(/installSurvival\(s\)/.test(await src('sim_core')) && /stepSurvival\(s, clk\)/.test(await src('sim_core')) && /butcherCarcass\.more/.test(await src('combat')), 'branché sur le cœur et le dépeçage');
+});
+// <<< tests survie
 const ok = results.filter((r) => r[0]).length;
 const lines = results.map((r) => (r[0] ? '✅ ' : '❌ ') + r[1] + (r[2] ? '\n   ' + r[2] : ''));
 globalThis.__RESULTS__ = { ok, total: results.length, lines };

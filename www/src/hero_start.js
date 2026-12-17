@@ -22,7 +22,7 @@ export const HERO_OPTS = Object.freeze({
   beard: [['none', 'Rasé'], ['short', 'Courte'], ['full', 'Fournie'], ['mustache', 'Moustache'], ['goatee', 'Bouc']]
 });
 export const STATUS_FR = Object.freeze({ vagabond: 'Vagabond' });
-export const VAGRANT_KIT = Object.freeze({ dagger_bronze: 1, bread: 2, bandage: 1 }); // un couteau, deux quignons, un linge : rien d'autre
+export const VAGRANT_KIT = Object.freeze({ dagger_bronze: 1, bread: 2, bandage: 1, waterskin_2: 1 }); // un couteau, deux quignons, un linge, une gourde à moitié vide : rien d'autre
 const NAMES = [['Aldric', 'Bertil', 'Corwin', 'Doran', 'Edric', 'Garin', 'Hakon', 'Josse', 'Lothar', 'Renaud', 'Tibald', 'Ysgar'],
   ['Aelis', 'Brunhild', 'Clervie', 'Dalia', 'Edda', 'Gisla', 'Hermine', 'Isaure', 'Maëlle', 'Odile', 'Sibille', 'Ysolde']];
 const DIRS = ['au nord', 'au nord-est', 'à l\'est', 'au sud-est', 'au sud', 'au sud-ouest', 'à l\'ouest', 'au nord-ouest'];

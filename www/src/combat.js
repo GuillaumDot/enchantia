@@ -136,6 +136,7 @@ export function butcherCarcass(s, actorIdx, carcassIdx) {
   if (!(f & FL.CARCASS)) return { ok: false, reason: 'not_carcass' };
   const bt = faunaTraits(s.ext[carcassIdx]) || Object.values(BEAST_TRAITS)[d.beastVar % 5], e = ext(s, actorIdx), bonus = e.perks.includes('butcher') ? 1.25 : 1;
   const out = {}; for (const k of bt.loot) { const n = Math.max(1, Math.floor((1 + d.stage) * bonus)); out[k] = n; e.inv[k] = (e.inv[k] | 0) + n; }
+  if (butcherCarcass.more) butcherCarcass.more(s, actorIdx, d, out, e); // les tendons d'une bête à peau (sewing.js)
   setNpc(s, carcassIdx, { bitFlags: f & ~FL.CARCASS });
   return { ok: true, loot: out };
 }

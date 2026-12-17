@@ -15,7 +15,7 @@ export const MARK = Object.freeze({
   fresh: 6, wet: 3, // heures : sang « frais » (rouge, qui se remarque) ; sang encore humide (luisant)
   heal: 2, healBand: 1, // jours par cran de plaie qui se referme : à l'air / sous un bandage propre
   scar: 2, pale: 0.45, // plaie qui laisse une cicatrice ; pâleur sous ce ratio de PV
-  thread: ['flax', 'wool'], hide: ['leather', 'hide'] // fil pour les étoffes, cuir pour le cuir
+  thread: ['thread', 'flax', 'wool'], hide: ['leather', 'hide'] // fil (filé, ou lin, laine) pour les étoffes, cuir pour le cuir
 });
 const blank = () => ({ cut: [0, 0, 0, 0, 0, 0], bruise: [0, 0, 0, 0, 0, 0], scar: [0, 0, 0, 0, 0, 0], blood: [0, 0, 0, 0, 0, 0], tear: [0, 0, 0, 0, 0, 0],
   patch: [0, 0, 0, 0, 0, 0], band: [0, 0, 0, 0, 0, 0], spat: [0, 0, 0, 0, 0, 0], t: 0 });

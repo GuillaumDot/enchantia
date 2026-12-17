@@ -26,11 +26,12 @@ export const SOURCE_FR = Object.freeze({ wood: 'coupé en forêt', rock: 'tiré 
 const RAW = {}, raw = (src, keys) => { for (const k of keys.split(' ')) RAW[k] = src; };
 raw('wood', 'log resin'); raw('rock', 'stone'); raw('vein', 'ore_iron ore_coal ore_copper ore_silver ore_gold ore_starsteel');
 raw('field', CROPS.map((c) => c.key).join(' ') + ' grape fodder'); raw('pick', 'herb berries mushroom reed honey sage nightshade yarrow mandrake moss ember_root saffron wolfsbane');
-raw('hunt', 'meat pelt hide tusk fat antler scale heart bones fang gall feather'); raw('herd', 'wool milk egg'); raw('fish', 'fish'); raw('water', 'water'); raw('shore', 'salt');
+raw('hunt', 'meat pelt hide tusk fat antler scale heart bones fang gall feather sinew'); raw('herd', 'wool milk egg'); raw('fish', 'fish'); raw('water', 'water'); raw('shore', 'salt');
 raw('old', 'relic'); raw('mint', 'copper'); raw('time', 'rot'); raw('dead', 'twig branch'); // bois mort (deadwood.js)
 // Ouvrages que ni l'Atelier ni la forge ne listaient : la recette dit enfin de quoi ils sont faits.
 const X = (inp, bench) => ({ inp, bench });
-const EXTRA = { rope: X({ flax: 2 }, 'hand'), leather: X({ hide: 1 }, 'hand'), oil: X({ fat: 1 }, 'fire'), charcoal: X({ log: 1 }, 'fire'), paper: X({ reed: 2 }, 'hand'),
+const EXTRA = { rope: X({ thread: 4 }, 'hand'), thread: X({ flax: 1 }, 'hand'), needle: X({ bones: 1 }, 'hand'), waterskin: X({ hide: 1, thread: 2 }, 'hand'), // fil, gourde : surv_items.js
+  leather: X({ hide: 1 }, 'hand'), oil: X({ fat: 1 }, 'fire'), charcoal: X({ log: 1 }, 'fire'), paper: X({ reed: 2 }, 'hand'),
   spirit: X({ ale: 1 }, 'alembic'), helm_hood: X({ wool: 2 }, 'hand'), helm_cap: X({ leather: 1 }, 'hand'), helm_skullcap: X({ ingot_iron: 1 }, 'forge'), helm_nasal: X({ ingot_iron: 2 }, 'forge'),
   helm_kettle: X({ ingot_iron: 2 }, 'forge'), helm_horned: X({ ingot_iron: 2, antler: 2 }, 'forge'),
   helm_straw: X({ wheat: 2 }, 'hand'), helm_fur: X({ pelt: 1 }, 'hand'), helm_coif: X({ ingot_iron: 3, leather: 1 }, 'forge'), helm_bascinet: X({ ingot_iron: 2 }, 'forge'), helm_greathelm: X({ ingot_iron: 3 }, 'forge'), ingot_bronze: X(ALLOYS.bronze.inp, 'forge'), ingot_silver: X(ALLOYS.silver.inp, 'forge'), ingot_starsteel: X(ALLOYS.starsteel.inp, 'forge') };
@@ -42,6 +43,7 @@ export const sourceOf = (key) => RAW[key] || '';
 export function madeOf(key) {
   if (RAW[key]) return null;
   if (EXTRA[key]) return EXTRA[key];
+  if (/^waterskin_[1-4]$/.test(key)) return X({ waterskin: 1, water: +key.slice(10) }, 'hand'); // la gourde et l'eau puisée dedans
   if (key.endsWith('_seed') && RAW[key.slice(0, -5)]) return X({ [key.slice(0, -5)]: 1 }, 'hand');
   if (RECIPES[key]) return X(RECIPES[key].inp, RECIPES[key].bench);
   const g = WEAPON_MATRIX[key] || ARMOR_MATRIX[key];
