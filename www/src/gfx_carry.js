@@ -46,7 +46,9 @@ export function carryLook(u) {
 
 // Ce qu'on porte se pose sur l'habit, pas dans l'habit : profondeur du dos (m derrière l'axe du corps, mesurée sur les pièces) et
 // tour de hanches en plus selon la tenue ; sac, bouclier, arc et espadon passent par-dessus la cape (qui ne balance plus : capeHold).
-const BACK = { robe: 0.17, tunic: 0.14, vest: 0.16, tabard: 0.2, rags: 0.17, apron: 0.145 }, BACKA = [0, 0.14, 0.135, 0.17], HIP = { robe: 0.08, vest: 0.03, rags: 0.01 }, HIPA = [0, 0.05, 0, 0.02];
+// Jupe évasée (robe, tunique, gambison) : écart >= 7 cm, donc fourreau droit devant elle ; en biais, il entrait sous la jupe et dans
+// la main pendante (tools/pw/clip.mjs : 174 -> 60 traversées en tunique, 201 -> 125 en gambison femme, hors assis).
+const BACK = { robe: 0.17, tunic: 0.14, vest: 0.16, tabard: 0.2, rags: 0.17, apron: 0.145 }, BACKA = [0, 0.14, 0.135, 0.17], HIP = { robe: 0.08, tunic: 0.07, vest: 0.03, rags: 0.01 }, HIPA = [0, 0.07, 0, 0.02];
 function carryPad(L) { // look -> { b: recul du dos, h: écart aux hanches, k: clé } (cm entiers : peu de géométries cuites)
   if (!L) return PAD0;
   const fat = Math.max(0, Math.min(1, ((L.fat ?? 100) - 110) / 120)), a = Math.min(3, L.armor | 0), wide = L.over === 'tabard' || L.over === 'vest' ? 0.02 : 0;

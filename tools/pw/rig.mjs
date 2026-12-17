@@ -5,6 +5,7 @@
 //   node tools/pw/rig.mjs planche.png --clip walk --t 0.4 --dpr 2 --back   (--back : vue de dos ; --side : de profil ; --bust : tête et épaules)
 //   node tools/pw/rig.mjs avant.png --root /tmp/base               même planche sur un autre arbre (worktree de main : avant/après)
 //   node tools/pw/rig.mjs planche.png --hide '^Mesh_'              cache des meshes (regex sur le nom) : pièces seules, corps seul
+//   --nocaps : sans les capsules de l'étoffe (gfx_caps.js), pour l'avant/après
 //   node tools/pw/rig.mjs planche.png --looks looks.json                [{ "t": "titre", "fat": 220, "armor": 2, "over": "robe", … }, …]
 // Chaque entrée surcharge un look de base (npc_look.deriveNpcLook d'un paysan), puis passe par wear.wearLook si --wear (règles de couches).
 //   node tools/pw/rig.mjs gens.png --world 'guard@rochefer,trade:miller,unit,rank,rich,poor' [--seed 7 --days 2] [--root /tmp/mainwt]
@@ -15,7 +16,7 @@ import { worldLooks } from '../lib/world_looks.mjs';
 
 const argv = process.argv.slice(2), has = (k) => { const i = argv.indexOf(k); if (i < 0) return false; argv.splice(i, 1); return true; };
 const opt = (k, d) => { const i = argv.indexOf(k); if (i < 0) return d; const v = argv[i + 1]; argv.splice(i, 2); return v; };
-const CLIP = opt('--clip', 'walk'), T = +opt('--t', 0.35), DPR = +opt('--dpr', 1), COLS = +opt('--cols', 8), LOOKS = opt('--looks'), HIDE = opt('--hide', ''), ROOT = opt('--root'), BACK = has('--back'), SIDE = has('--side'), WEAR = has('--wear'), BUST = has('--bust');
+const NOCAPS = has('--nocaps'), CLIP = opt('--clip', 'walk'), T = +opt('--t', 0.35), DPR = +opt('--dpr', 1), COLS = +opt('--cols', 8), LOOKS = opt('--looks'), HIDE = opt('--hide', ''), ROOT = opt('--root'), BACK = has('--back'), SIDE = has('--side'), WEAR = has('--wear'), BUST = has('--bust');
 const WORLD = opt('--world'), SEED = +opt('--seed', 7), DAYS = +opt('--days', 2), out = argv[0] || 'rig.png';
 const DEF = [
   { t: 'maigre, tunique', fat: 50, fit: 80, over: 'tunic' }, { t: 'gros, tunique', fat: 240, over: 'tunic' }, { t: 'athlète, gilet', fit: 220, over: 'vest' },
@@ -32,10 +33,10 @@ const looks = WORLD ? await worldLooks({ root: ROOT, who: WORLD, seed: SEED, day
 const g = await launch({ w: COLS * 160, h: Math.ceil(looks.length / COLS) * 300, dpr: DPR, touch: false });
 await serve(g.page, ROOT, (p) => (p === '/__rig.html' ? { body: '<!doctype html><meta charset="utf-8"><body style="margin:0;background:#1c1612"><canvas id="c"></canvas></body>' } : null));
 await g.page.goto('http://g/__rig.html');
-const r = await g.page.evaluate(async ([looks, CLIP, T, COLS, BACK, SIDE, WEAR, HIDE, BUST]) => {
+const r = await g.page.evaluate(async ([looks, CLIP, T, COLS, BACK, SIDE, WEAR, HIDE, BUST, NOCAPS]) => {
   const THREE = await import('./vendor/three.module.min.js'), H = await import('./src/human_rig.js'), NL = await import('./src/npc_look.js');
   const GLs = await import('./src/gfx_layers.js').catch(() => null); if (GLs) GLs.fitRig.sync = true; // rangement complet sur place, sans Worker : ce qu'on mesure est l'état final
-  const W8 = WEAR ? await import('./src/wear.js').catch(() => null) : null;
+  const W8 = WEAR ? await import('./src/wear.js').catch(() => null) : null, CP = NOCAPS ? null : await import('./src/gfx_caps.js').catch(() => null);
   const cw = 160, ch = 300, rows = Math.ceil(looks.length / COLS), W = COLS * cw, Hh = rows * ch, cv = document.getElementById('c');
   const rd = new THREE.WebGLRenderer({ canvas: cv, antialias: true, preserveDrawingBuffer: true }); rd.setSize(W, Hh); rd.setPixelRatio(window.devicePixelRatio); rd.setClearColor(0x1c1612); rd.setScissorTest(true);
   rd.outputColorSpace = THREE.SRGBColorSpace;
@@ -52,13 +53,13 @@ const r = await g.page.evaluate(async ([looks, CLIP, T, COLS, BACK, SIDE, WEAR, 
     const ao = root.userData.armOut; if (ao && c) for (const [n, sg] of [['UpperArm_L', -1], ['UpperArm_R', 1]]) root.getObjectByName(n).quaternion.multiply(new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 0, 1), sg * ao)); // gros : bras écartés, comme en jeu (human_pose.postPose)
     root.updateMatrixWorld(true); root.rotation.y = SIDE ? Math.PI / 2 : BACK ? Math.PI + 0.35 : -0.35;
     const cam = new THREE.PerspectiveCamera(26, cw / (ch - 40), 0.1, 50); if (BUST) { cam.position.set(0, 1.62, 2.5); cam.lookAt(0, 1.5, 0); } else { cam.position.set(0, 1.2, 5.4); cam.lookAt(0, 0.95, 0); }
-    const x = (k % COLS) * cw, y = Math.floor(k / COLS) * ch; scene.add(root);
+    const x = (k % COLS) * cw, y = Math.floor(k / COLS) * ch; scene.add(root); scene.updateMatrixWorld(true); if (CP) CP.capsFrame.one(root); // capsules de l'étoffe (gfx_caps.js), comme en jeu près de la caméra
     rd.setViewport(x, Hh - y - ch + 40, cw, ch - 40); rd.setScissor(x, Hh - y - ch + 40, cw, ch - 40); rd.render(scene, cam); scene.remove(root);
     labels.push({ x, y: y + ch - 36, t: o.t + (W8 ? ' → ' + [L.over, L.armor, L.head, L.hair && L.hair.style, L.back, L.cloak ? 'cape' : ''].filter((v) => v && v !== 'none').join(' ') : '') });
   }
   for (const l of labels) { const d = document.createElement('div'); d.textContent = l.t; d.style.cssText = `position:absolute;left:${l.x}px;top:${l.y}px;width:${cw}px;text-align:center;font:11px sans-serif;color:#e8dcc0`; document.body.appendChild(d); }
   return { W, Hh, n: labels.length, errs };
-}, [looks, CLIP, T, COLS, BACK, SIDE, WEAR, HIDE, BUST]);
+}, [looks, CLIP, T, COLS, BACK, SIDE, WEAR, HIDE, BUST, NOCAPS]);
 await g.page.setViewportSize({ width: r.W, height: r.Hh });
 console.log(await shot(g.page, out), r.n, 'humains', r.errs.length ? r.errs : '', g.errors.length ? g.errors : '');
 await g.close();

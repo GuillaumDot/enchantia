@@ -700,6 +700,12 @@ Object.assign(EXPORTS, {
   cart_camp: 'BIV pitchCamp stepBivouac cartSleeps',
   gfx_bivouac: 'campDrivers' });
 // <<< mine et corons
+// >>> capsules des habits : listes ajoutées à part, pour ne pas heurter les lignes partagées (tools/addmod.mjs)
+CORE.push('cloth_caps'); ALL.push('cloth_caps', 'gfx_caps');
+Object.assign(EXPORTS, {
+  cloth_caps: 'CAPS CAP_N capRadii capPut capPush CAPS_GLSL capClear',
+  gfx_caps: 'capsFrame' });
+// <<< capsules des habits
 const assert = (c, m) => { if (!c) throw new Error(m || 'assertion'); };
 async function test(name, fn) { try { await fn(); results.push([true, name]); } catch (e) { results.push([false, name, e && (e.stack || e.message) || String(e)]); } }
 const src = (m) => (globalThis.__readSrc ? globalThis.__readSrc(m) : fetch(SRC + m + '.js').then((r) => r.text()));
@@ -6059,7 +6065,7 @@ await test('Harmonie des tenues : une couleur forte et des neutres étagés, un 
 await test('Couches sans traversée : chaque pièce rangée sur ou sous ses voisines, peau cachée sous l\'habit fermé, cape tombant dans le dos, jupe de robe sur la cuisse et le mollet, sacs posés sur l\'étoffe, gros aux bras écartés', async () => {
   const im = (m) => M[m] || import(SRC + m + '.js'), [LF, CF, GL, GY] = await Promise.all(['layer_fit', 'cloth_fit', 'gfx_layers', 'gfx_carry'].map(im)), T = await import('./vendor/three.module.min.js');
   const lo = LF.layerOf, eq = (a, b) => Math.abs(a - b) < 2e-4;
-  assert(lo('hm_robe_f').k === 'robe' && lo('hm_robe_f').closed && !lo('hm_tabard').closed && lo('hm_plate').rigid && lo('hm_cloak_fur').cloak && lo('hm_pauldrons_plate').l > lo('hm_tabard').l && lo('hm_cloak').l > lo('hm_pauldrons_plate').l && lo('hm_hood').l > lo('hm_cloak').l && lo('hm_hair_short') === null && lo('hm_tool_staff') === null, 'couches : ordre, fermé, rigide ; cheveux et outils à part');
+  assert(lo('hm_robe_f').k === 'robe' && lo('hm_robe_f').closed && !lo('hm_tabard').closed && lo('hm_plate').rigid && lo('hm_cloak_fur').cloak && lo('hm_pauldrons_plate').l > lo('hm_tabard').l && lo('hm_cloak').l > lo('hm_pauldrons_plate').l && lo('hm_hood').l > lo('hm_cloak').l && lo('hm_hair_long_f').l > lo('hm_cloak').l && lo('hm_hair_long').l < lo('hm_hood').l && !lo('hm_hair_pony').closed && lo('hm_beard_full') === null && lo('hm_tool_staff') === null, 'couches : ordre, fermé, rigide ; cheveux sur la cape et sous la coiffe ; barbe et outils à part');
   // le dehors d'un sommet se lit depuis l'os de son groupe : le flanc sous un bras pendant reste au tronc
   const seg = new Float32Array([0, 0, 0, 0, 2, 0, 0.25, 1.5, 0, 0.25, 0.9, 0]), pts = new Float32Array([0.2, 1, 0, 0.3, 1.4, 0]), a1 = LF.axisOf(pts, seg, new Uint8Array([0, 2]), new Uint8Array([0, 2])), a2 = LF.axisOf(pts, seg, new Uint8Array([0, 2]), null);
   assert(eq(a1.R[0], 0.2) && eq(a1.D[0], 1) && eq(a1.R[1], 0.05) && eq(a1.D[3], 1) && eq(a2.R[0], 0.05) && eq(a2.D[0], -1), 'axe : par groupe d\'os, sinon le segment le plus proche');
@@ -6084,7 +6090,7 @@ await test('Couches sans traversée : chaque pièce rangée sur ou sous ses vois
       const m = new T.SkinnedMesh(g); m.name = name; root.add(m); m.bind(new T.Skeleton(bones), new T.Matrix4()); return m; };
     const torso = mesh('Mesh_Torso', 0.1, 0.05), tunic = mesh('Tunic', 0.095, 0.3); root.userData = { lod: 0, pm: { hm_tunic: [tunic] } }; return { root, torso, tunic, g0: torso.geometry, t0: tunic.geometry }; };
   const A = man(), n = GL.fitRig(A.root, { tk: [0, 0, 0, 0, 0] }), w = A.torso.geometry, B = man(); GL.fitRig(B.root, { tk: [0, 0, 0, 0, 0] });
-  assert(n === 4 && w !== A.g0 && w.userData.fit0 === A.g0 && w.index === A.g0.index && w.attributes.skinIndex === A.g0.attributes.skinIndex && w.attributes.position.getZ(0) < 0.095 - 0.008 && A.g0.attributes.position.getZ(0) > 0.0999 && A.tunic.geometry === A.t0 && w.userData.rim && w.userData.rim.length === 4 && w.userData.rim[0] > 0, `rig : ${n} sommets du corps rentrés, la tunique intacte, la peau couverte marquée (couture)`);
+  assert(n === 4 && w !== A.g0 && w.userData.fit0 === A.g0 && w.index === A.g0.index && w.attributes.skinIndex === A.g0.attributes.skinIndex && w.attributes.position.getZ(0) < 0.095 - 0.008 && A.g0.attributes.position.getZ(0) > 0.0999 && A.tunic.geometry.attributes.position === A.t0.attributes.position && A.tunic.geometry.userData.fit0 === A.t0 && A.tunic.geometry.attributes._clr.count === 4 && !w.attributes._clr && w.userData.rim && w.userData.rim.length === 4 && w.userData.rim[0] > 0, `rig : ${n} sommets du corps rentrés, la tunique intacte (mêmes positions, écart aux capsules en plus), la peau couverte marquée (couture)`);
   assert(B.torso.geometry === w && GL.fitRig.cache.size >= 1, 'même tenue : même géométrie ajustée');
   GL.unfitRig(A.root); assert(A.torso.geometry === A.g0 && GL.fitRig(new T.Object3D(), {}) === 0, 'rhabillage : géométrie d\'origine rendue ; rien sans pièce');
   // cape : le flanc et le bord de devant se rangent au bord du dos, le manteau des épaules suit à moitié le bras
@@ -6103,9 +6109,28 @@ await test('Couches sans traversée : chaque pièce rangée sur ou sous ses vois
   assert(eq(lay(bag, 0, '', pc).chest[0][3] - lay(bag, 0, '').chest[0][3], -pc.b), 'sac : reculé de l\'épaisseur de la cape');
   const h1 = lay(sw, 0, '', pr).hips[0], h0 = lay(sw, 0, '').hips[0];
   assert(Math.abs(h1[1]) <= 0.2151 && Math.hypot(h1[1], h1[3]) > Math.hypot(h0[1], h0[3]) + 0.05 && h1[4] < h0[4] && h0[1] === lay(sw, 0, '', p0).hips[0][1], 'fourreau : écarté de la robe, droit, jamais dans le couloir du bras');
+  const ht = lay(sw, 0, '', pad({ over: 'tunic' })).hips[0], hg = lay(sw, 0, '', pad({ armor: 1, sex: 1 })).hips[0], hm = lay(sw, 0, '', pad({ armor: 2 })).hips[0];
+  assert(ht[4] === h1[4] && hg[4] === h1[4] && hm[4] === h0[4] && Math.abs(ht[1]) <= 0.2151, 'jupe évasée (tunique, gambison) : fourreau droit devant, comme sur la robe ; mailles : en biais');
   const [ca, ha, hp, hr] = await Promise.all(['gfx_carry', 'human_anim', 'human_pose', 'human_rig'].map(src));
   assert(/u\.capeHold = pad\.cape && O\.chest\.length \? 1 : 0/.test(ca) && /u\.capeHold \? Math\.min\(free, 0\.08\) : free/.test(ha), 'cape tenue sous un sac ou un bouclier');
   assert(/armOut: kid \? 0 : 0\.18 \* morphs\.Fat/.test(hr) && /tilt\(P, 'UpperArm_L', Z, -ao\); tilt\(P, 'UpperArm_R', Z, ao\)/.test(hp) && /if \(!kid\) fitRig\(body, L\)/.test(hr) && /unfitRig\(body\)/.test(hr), 'gros : bras écartés du ventre ; couches posées au montage et au rhabillage');
+});
+await test('Capsules des habits : un pli ne rentre plus dans le membre, rien ne bouge au repos, poussée bornée, mailles moins, plaques jamais', async () => {
+  const C = await import(SRC + 'cloth_caps.js'), bones = { UpperLeg_L: [0.1, 1, 0], LowerLeg_L: [0.1, 0.5, 0] }, P = [], G = [], at = (r, y, a) => [0.1 + r * Math.cos(a), y, r * Math.sin(a)];
+  for (let y = 0.94; y > 0.5; y -= 0.02) for (let k = 0; k < 16; k++) { P.push(...at(0.1, y, k * Math.PI / 8)); G.push(4); }
+  for (let k = 0; k < 6; k++) { P.push(...at(0.01, 0.6, k)); G.push(4); } // anneau de moignon contre l'os : écarté de la mesure
+  for (let k = 0; k < 16; k++) { P.push(...at(0.1, 0.8, k)); G.push(2); } // sommets d'un autre groupe (bras) : pas cette capsule
+  const R = C.capRadii([{ P: new Float32Array(P), G: new Uint8Array(G) }], bones), want = 0.1 * C.CAP_IN;
+  assert(Math.abs(R[0] - want) < 1e-3 && Math.abs(R[1] - want) < 1e-3 && R.slice(2).every((r) => r === 0), `rayon de la cuisse ${R[0].toFixed(3)} (os absents : capsules éteintes)`);
+  const clr = C.capClear(new Float32Array([...at(0.15, 0.8, 0), ...at(0.08, 0.8, 1)]), bones, R);
+  assert(Math.abs(clr[0] - 0.15) < 1e-6 && Math.abs(clr[1] - 0.08) < 1e-6, 'écart de repos à l\'os');
+  const U = new Float32Array(C.CAP_N * 8), o = [0, 0, 0], d = (q) => Math.hypot(q[0] - 0.1, q[2]); C.capPut(U, 0, 0.1, 0.92, 0, 0.1, 0.5, 0, R[0], R[1]);
+  const rest = [[0.15, 0.15], [0.08, 0.08]].every(([r, c]) => Math.abs(d(C.capPush(U, ...at(r, 0.8, 2), 1, c, o)) - r) < 1e-6);
+  assert(rest, 'au repos, rien ne bouge (ni l\'étoffe lâche, ni celle déjà serrée contre le membre : pas de personnage gonflé)');
+  const bent = (k, c) => d(C.capPush(U, ...at(0.03, 0.8, 2), k, c, o));
+  assert(Math.abs(bent(1, 0.15) - (0.03 + C.CAP_MAX)) < 1e-6 && Math.abs(bent(1, 0.05) - 0.05) < 1e-6 && Math.abs(bent(0.8, 0.15) - (0.03 + 0.8 * C.CAP_MAX)) < 1e-6 && Math.abs(bent(0, 0.15) - 0.03) < 1e-9 && Math.abs(bent(1, 0) - 0.03) < 1e-9,
+    'pli : ressorti au plus de CAP_MAX, jamais au-delà de son écart de repos ; mailles à 0,8 ; plaques et pièces sans écart (cheveux, outils) jamais');
+  assert(C.CAPS_GLSL.pars.includes('uCap[' + C.CAP_N * 2 + ']') && C.CAPS_GLSL.vert.includes('bindMatrixInverse') && !/\/\//.test(C.CAPS_GLSL.vert), 'shader : mêmes capsules, retour au repère du maillage, sans commentaire');
 });
 await test('Zéro traversée visible : seul ce qui se voit du dehors compte, bouts de manche et coutures à part, peau cachée retirée vers l\'os sans trou, couloir des bras, jupes sur les jambes sous la hanche, cape plus ample en marche', async () => {
   const im = (m) => M[m] || import(SRC + m + '.js'), [LF, LC, CF] = await Promise.all(['layer_fit', 'layer_cut', 'cloth_fit'].map(im)), T3 = await import('./vendor/three.module.min.js');

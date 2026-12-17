@@ -21,7 +21,7 @@ import { stepLocomotion } from './loco.js';
 import { stepBuild } from './gfx_build.js'; import { stepWeatherFx } from './vfx_weather.js';
 
 import { stepWorldGfx } from './gfx_world.js'; import { createTerrain, fillRelief, buildTerrain, groundMatrix } from './gfx_terrain.js';
-import { stepHeftGfx } from './gfx_heft.js';
+import { stepHeftGfx } from './gfx_heft.js'; import { capsFrame } from './gfx_caps.js';
 import { carryLook, stepCarryGfx } from './gfx_carry.js'; import { redressMesh } from './dress_fx.js';
 redressMesh.carry = carryLook; // un habitant rhabillé (dress_fx) rend mains et dos à gfx_carry : fourreaux, arc, bouclier, sacs
 const SHADOWS = 64, XRAY_MAX = 16, BUBBLE2 = 15 * 15;
@@ -36,7 +36,7 @@ function inst(geo, mat, n, cast, recv) {
 export function initRenderer(canvas, opts = {}) {
   const renderer = new THREE.WebGLRenderer({ canvas, antialias: false, powerPreference: 'high-performance', alpha: false, stencil: true }); // pochoir : silhouettes X-Ray jamais sur les corps (gfx_passes)
   renderer.outputColorSpace = THREE.SRGBColorSpace; renderer.autoClear = false; renderer.info.autoReset = false;
-  const scene = new THREE.Scene();
+  const scene = new THREE.Scene(); scene.onBeforeRender = capsFrame; // os du monde à jour : capsules de l'étoffe des corps proches (gfx_caps.js)
   const camera = new THREE.PerspectiveCamera(30, 1, 0.5, 260);
   const structs = inst(new THREE.BoxGeometry(1.8, 1, 1.8), patchDarkDioramaMaterial(new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.85, metalness: 0.05 }), { windows: true, dither: 'hole' }), 256, true, true);
   const contact = inst(new THREE.PlaneGeometry(1.5, 1.5).rotateX(-Math.PI / 2), createContactShadowMaterial(), SHADOWS, false, false);
