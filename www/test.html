@@ -706,7 +706,7 @@ Object.assign(EXPORTS, {
   barracks: 'BARRACKS GRADE_FR gradeOf gradeName wageOf lodgersOf chainOf drillDay stepBarracksDay bunkFor barracksLine',
   drill: 'DRILL DRILL_ROLE yardOf drillPlan',
   royals: 'ROYAL ROYAL_JOBS ROYAL_FR isRoyal royalName installRoyals heirOf familyOf syncRoyals royalsDay royalLine',
-  crown_rule: 'RULE TEMPER_FR PET_FR LEDGER_FR temperOf installRule ledger petition petitionsOf hearPetitions feastDay accountsOf ruleLine',
+  crown_rule: 'RULE TEMPER_FR PET_FR LEDGER_FR temperOf installRule ledger petition petitionsOf hearPetitions feastDay accountsOf ruleLine aidDay',
   mayor: 'MAYOR mayorOf installMayors mayorsDay postStep boardKeys mayorLine',
   kingdom: 'installKingdom kingdomDay kingdomStep kingdomBrief chainUp' });
 // <<< casernes et royaume
@@ -7834,6 +7834,10 @@ await test('Casernes, famille royale, gouvernement du roi, maires : lits du dort
   // fête : le trésor déborde au conseil, la capitale en profite
   R.c = 50000; R.cn = s.day; const cc = EC.townOf(s, 0).c, fe = CRL.feastDay(s, R, 100); assert(CRL.temperOf(s, R) === 1 ? fe === 0 : fe > 0 && EC.townOf(s, 0).c === cc + fe, 'fête à la cour : ' + fe);
   const acc = CRL.accountsOf(R); assert(acc.cur.length === 7 && acc.cur[0][0] === 'dîme', 'comptes du royaume');
+  // trésor à sec : aide extraordinaire des bourgs gardés dont la caisse déborde, l'argent passe de la caisse au trésor
+  const AT = EC.townOf(s, H.id); AT.c = CR.CROWN.floor * AT.pop * 10; R.c = 0; const tot = AT.c, ag = CRL.aidDay(s, R, 100, { [H.id]: 1 });
+  assert(ag > 0 && R.c === ag && AT.c === tot - ag && R.log.some((l) => l[1] === 'aid') && CRL.aidDay(s, R, 100, {}) === 0, 'aide extraordinaire : ' + ag);
+  R.c = 50000; assert(CRL.aidDay(s, R, 100, { [H.id]: 1 }) === 0, 'trésor plein : pas d\'aide');
   // le roi meurt : son aîné est couronné, la reine devient reine mère, le cadet reste prince
   const heir = RY.heirOf(s, R), old = CR.kingOf(s); assert(heir >= 0 && s.ext[heir].job === 'prince' && (getNpc(s, heir).ageLife & 7) === 3, 'l\'héritier est l\'aîné');
   setNpc(s, old, { bitFlags: (getNpc(s, old).bitFlags & ~FL.ALIVE) | FL.DEAD }); CR.stepCrownDay(s, R, 100, 10, 3);

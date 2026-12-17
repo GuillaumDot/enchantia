@@ -17,7 +17,9 @@ const N = {};
 // days : jours de besoin envoyés ; levy : hommes de plus accordés à une garnison ; feast : prix d'une fête ; ledger : jours d'une page de comptes ;
 // refuse : colère d'un refus (le tiers si le trésor est vide) ; cap : garnison la plus forte qu'un bourg peut demander ; units : garnisons du
 // royaume au plus ; keepIn : jours de royaume gardés en caisse en plus de la réserve du conseil ; most : jours de royaume donnés par requête.
-export const RULE = Object.freeze({ pets: 8, keep: 12, hear: 2, days: 3, levy: 1, feast: 40, ledger: 10, refuse: 6, cap: 8, units: 16, keepIn: 3, most: 1 });
+// aid : part du trop-plein d'une caisse prise en aide extraordinaire ; rich : planchers de dîme au-dessus desquels une caisse déborde ;
+// aidMad : colère du bourg qui paie l'aide.
+export const RULE = Object.freeze({ pets: 8, keep: 12, hear: 2, days: 3, levy: 1, feast: 40, ledger: 10, refuse: 6, cap: 8, units: 16, keepIn: 3, most: 1, aid: 0.15, rich: 3, aidMad: 2 });
 export const TEMPER_FR = Object.freeze(['juste', 'avare', 'guerrier', 'fastueux']);
 export const PET_FR = Object.freeze(['du grain', 'du bois de chauffe', 'des planches pour les toits', 'des soldats']);
 export const LEDGER_FR = Object.freeze(['dîme', 'solde', 'cour', 'secours', 'aumônes', 'fêtes', 'bourses']);
@@ -91,6 +93,20 @@ function nearestUnit(R, ro, T) {
   let b = -1, bd = ARMY.reach;
   R.u.forEach((u, k) => { if (!u || u.r || u.m || (ro[k] || []).length < 2) return; const G = SETTLEMENTS[u.t], d = G ? Math.hypot(G.x - T.x, G.y - T.y) : 1e9; if (d < bd) { bd = d; b = k; } });
   return b;
+}
+
+// Trésor sous la réserve du conseil : le roi demande une aide extraordinaire aux bourgs gardés dont la caisse déborde (plus de rich fois
+// le plancher de la dîme). Une part du trop-plein passe au trésor, le bourg grogne un peu ; un bourg en grève ne donne rien. -> cuivres reçus.
+export function aidDay(s, R, cost, held = {}) {
+  if (R.k < 0 || R.c >= cost * (CROWN.reserve + tm(s, R).lo)) return 0;
+  let got = 0;
+  for (const id in held) {
+    const o = townOf(s, +id), u = R.ur[id]; if (!o || (u && u[1] === 2)) continue;
+    const take = Math.floor(Math.max(0, o.c - CROWN.floor * o.pop * RULE.rich) * RULE.aid); if (take < 1) continue;
+    o.c -= take; R.c += take; got += take; if (u) u[0] = Math.min(100, u[0] + RULE.aidMad);
+  }
+  if (got) { ledger(s, R, 1, got); chronicle(s, R, 'aid', CROWN.seat); }
+  return got;
 }
 
 // Jour de conseil (R.cn === s.day) : le trésor déborde, le roi donne une fête à Brumeval. -> cuivres dépensés.

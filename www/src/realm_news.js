@@ -28,6 +28,7 @@ export const NEWS_SAY = Object.freeze({
   heir_crowned: [2, () => 'Le roi est mort ! Son héritier a ceint la couronne à Brumeval.'], relief: [1, (at) => `Le roi a fait venir du ravitaillement ${at}, à la demande du maire.`],
   works: [1, (at) => `Le roi paie les planches pour refaire les toits ${at}.`], levy: [1, (at) => `Le roi renforce la garnison ${at}.`],
   refused: [1, (at) => `Le roi a rejeté la requête du maire ${at}. Ça grogne.`], feast: [1, () => 'Grande fête à la cour de Brumeval : le roi régale la ville.'],
+  aid: [1, () => 'Le roi a demandé une aide aux bourgs les plus riches : son trésor est à sec.'],
   mayor_new: [1, (at) => `Un nouveau maire tient la mairie ${at}.`] }); // codes de la famille royale, de l'audience et des maires (royals.js, crown_rule.js, mayor.js)
 
 const TAX_SAY = ['Cette année, le roi ne lève aucune dîme.', 'La dîme est légère cette année.', 'La dîme est ordinaire cette année, ni plus ni moins.', 'La dîme est lourde cette année.',

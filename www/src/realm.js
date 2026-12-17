@@ -25,7 +25,7 @@ export const CHRON_FR = Object.freeze({ reign: 'Le roi règne', crowned: 'Un nou
   plot_bared: 'Un complot démasqué', debt_paid: 'La couronne rembourse le héros', pretender: 'Un prétendant se lève contre le roi',
   usurped: 'Le prétendant prend le trône', rising_crushed: 'La révolte est brisée, son meneur en geôle', pretender_end: 'Le prétendant renonce',
   heir_crowned: 'L\'héritier ceint la couronne', relief: 'Le roi envoie du ravitaillement', works: 'Le roi paie la réfection des toits', levy: 'Le roi renforce une garnison',
-  refused: 'Le roi rejette une requête', feast: 'Fête à la cour', mayor_new: 'Un nouveau maire' });
+  refused: 'Le roi rejette une requête', feast: 'Fête à la cour', mayor_new: 'Un nouveau maire', aid: 'Aide extraordinaire des bourgs' });
 
 // Monde neuf ou rechargé : roi, garde royale et garnisons (une seule fois), registre des gages. Après le peuplement.
 export function installRealm(s) { const R = realmOf(s); crownKing(s, R); installArmy(s, R); lvOf(s); installKingdom(s, R); return R; } // casernes, famille royale, maires (kingdom.js)
