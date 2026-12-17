@@ -18,7 +18,7 @@ import { liveGhosts } from './ghosts.js'; import { ghostName } from './ghost_tal
 import { pileAt, stripCorpse, lookOf } from './ground.js'; import { stepGroundGfx, groundSpot, holdGround } from './gfx_ground.js';
 import { plateOf, sideClass } from './ui_plate.js';
 import { openLootWindow, stepLootWindow } from './ui_loot.js'; import { beastName } from './herd.js'; import { BUILT } from './gfx_build.js'; import { useRoom } from './room_use.js'; import { openWindow } from './ui_menus.js'; import { openBoard } from './ui_board.js';
-import { stepTalkBody } from './body_fx.js'; import { pickTry } from './pick_fx.js';
+import { stepTalkBody } from './body_fx.js'; import { pickTry } from './pick_fx.js'; import { doAttack } from './ui_attack.js';
 
 const N = {}, P = {}, PROP = { chest: 'int_chest', door_wood: 'prop_door_wood', grave: 'tombstone_01' }, FAR = 22;
 const COL = { use: 0xf0c060, board: 0xe8c890, attack: 0xff5a3a, butcher: 0xd08a5a, talk: 0x8ec8ff, pickup: 0x9be07a, chest: 0xf0c060, door: 0xf0c060, rest: 0xffa040, nap: 0x8ea8d8, grave: 0xb8b0a0, search: 0xf0c060, room: 0xf0c060, env: 0x9be07a, beast: 0xc8a0ff, sign: 0xe8d8a8, halt: 0xff8a3a };
@@ -131,6 +131,7 @@ const subOf = (m) => (m || '').replace(/^(Butin|Coffre) : .*$/, '').replace(/\+ 
 function run(app, it, pm, x, z) {
   const s = app.state, t0 = s.day * 1440 + s.minute, o = it.opt || (it.menu && it.menu[0] && it.menu[0].k) || it.kind, dom = typeof document !== 'undefined', ty = targetPos(app, it)[1];
   const clip = CLIP[o] ?? (it.kind === 'pickup' || it.kind === 'search' || it.kind === 'env' || it.kind === 'beast' || o.startsWith('cook') ? 'loot_chest' : '');
+  if (o === 'attack' && it.kind === 'beast' && it.dist > 1) { doAttack(app, false, it.idx); return ''; } // bête à quelques pas : on court au contact, le coup part (ui_attack.js)
   const float = (got) => app.ctx.floatText && spawnFloatingText(app.ctx.floatText, 'xp', '+ ' + Object.keys(got).map((k) => got[k] + ' ' + useWorldObject.lootText({ [k]: 0 }).slice(2)).join(', '), x, 1.2, z);
   app.ia.sync = 0; app.ia.key = ''; if (app.onInteract) app.onInteract(o, it); // son du geste (audio_events.js)
   const st = it.kind === 'chest' && s.structures[(it.sidx | 0) - 1];

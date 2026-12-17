@@ -700,6 +700,11 @@ Object.assign(EXPORTS, {
   cart_camp: 'BIV pitchCamp stepBivouac cartSleeps',
   gfx_bivouac: 'campDrivers' });
 // <<< mine et corons
+// >>> ciblage : listes ajoutées à part, pour ne pas heurter les lignes partagées (tools/addmod.mjs)
+CORE.push('act_rank'); ALL.push('act_rank');
+Object.assign(EXPORTS, {
+  act_rank: 'PRIO AIM tierOf aimAt keyOf pickTop lookFrom' });
+// <<< ciblage
 const assert = (c, m) => { if (!c) throw new Error(m || 'assertion'); };
 async function test(name, fn) { try { await fn(); results.push([true, name]); } catch (e) { results.push([false, name, e && (e.stack || e.message) || String(e)]); } }
 const src = (m) => (globalThis.__readSrc ? globalThis.__readSrc(m) : fetch(SRC + m + '.js').then((r) => r.text()));
@@ -1024,6 +1029,31 @@ await test('Interactions : coffre, porte, butin au sol, feu de camp', async () =
   setNpc(s, p, { gridX: x + 3, gridY: 1, fatigue: 120 }); const f = G.findInteraction(s);
   assert(f.kind === 'rest', 'feu'); const m0 = s.day * 1440 + s.minute; G.interact(s, null, f); assert(getNpc(s, p).fatigue === 100 && s.day * 1440 + s.minute === m0 + 60, 'repos : une heure près du feu, la fatigue ne s\'efface pas d\'un geste');
 });
+await test('Ciblage : menace, porte, PNJ, fouille, se servir, pousser ; bête sauvage : Attaquer puis Amadouer ; la visée suit le regard (act_rank.js)', async () => {
+  const R = await import(SRC + 'act_rank.js'), G = await import(SRC + 'gameplay.js'), Gd = await import(SRC + 'ground.js'), P = R.PRIO, t = R.tierOf;
+  assert(P.attack < P.door && P.door < P.talk && P.talk < P.loot && P.loot < P.use && P.use < P.beast && P.beast < P.move, 'ordre : menace, porte, PNJ, fouille, se servir, bêtes, pousser');
+  assert(t({ kind: 'room', sub: 'door' }) === P.door && t({ kind: 'room', sub: 'knock', door: 1 }) === P.door && t({ kind: 'door' }) === P.door, 'porte (fil des portes : it.door)');
+  assert([{ kind: 'search' }, { kind: 'pickup' }, { kind: 'butcher' }, { kind: 'use', sub: 'look' }, { kind: 'use', sub: 'take' }, { kind: 'room', sub: 'chest' }].every((it) => t(it) === P.loot), 'fouille et récupération');
+  assert(t({ kind: 'use', sub: 'sit' }) === P.use && t({ kind: 'heft', sub: 'obj' }) === P.move && t({ kind: 'climb', sub: 'up' }) === P.move && t({ kind: 'heft', sub: 'drop' }) === P.held && t({ kind: 'use', sub: 'up' }) === P.body, 'se servir, bouger, lâcher, se lever');
+  const L = [{ kind: 'heft', sub: 'obj', dist: 0 }, { kind: 'use', sub: 'sit', dist: 0 }, { kind: 'pickup', dist: 1 }, { kind: 'talk', idx: 3, dist: 1 }];
+  assert(R.pickTop(L).kind === 'talk' && R.pickTop(L.slice(0, 3)).kind === 'pickup' && R.pickTop(L.slice(0, 2)).kind === 'use', 'PNJ > fouille > se servir > pousser');
+  const me = { gridX: 10, gridY: 10, entityId: 5 }, east = R.lookFrom(5, 20, 20, Math.PI / 2); // regard vers +x
+  assert(R.aimAt(me, 11, 10, east) < R.aimAt(me, 9, 10, east) && R.aimAt(me, 11, 11, east) < R.aimAt(me, 9, 10, east), 'devant, même en biais, avant derrière');
+  assert(Math.abs(R.aimAt(me, 11, 10) - 1) < 1e-9 && R.aimAt(me, 11, 11) > R.aimAt(me, 10, 11), 'sans regard : la vraie distance (côté avant coin)');
+  const two = [{ kind: 'talk', idx: 1, aim: 1.1 }, { kind: 'talk', idx: 2, aim: 1.0 }]; assert(R.pickTop(two).idx === 2 && R.pickTop(two, R.keyOf(two[0])).idx === 1, 'la cible montrée tient (pas de saut pour 0,1 case)');
+  const s = createWorldState(777); s.minute = 720; s.tick = 400; s.blocked = () => false;
+  let x = -1, Y = 0; for (let k = 0; k < 40000 && x < 0; k++) { const a = 10 + (k % 200), c = 10 + ((k / 200) | 0); if (M.grid.checkClearance(s.grid, a, c, 6)) { x = a; Y = c; } } assert(x >= 0, 'clairière');
+  const p = spawn(s, { gridX: x, gridY: Y, bitFlags: FL.PLAYER }); s.playerIdx = p; s.ext[p] = { perks: [], traits: [], inv: { meat: 2 }, gear: { weapon: 'fists' }, spells: {}, points: 0 };
+  const id = getNpc(s, p).entityId, look = (yaw) => R.lookFrom(id, x * 2, Y * 2, yaw), a = spawn(s, { gridX: x + 1, gridY: Y, faction: 1, bitFlags: FL.CIVIL }), b = spawn(s, { gridX: x - 1, gridY: Y, faction: 1, bitFlags: FL.CIVIL });
+  Gd.dropAt(s, x, Y, { bread: 1, log: 1 });
+  assert(G.findInteraction(s, look(Math.PI / 2)).idx === a && G.findInteraction(s, look(-Math.PI / 2)).idx === b, 'deux passants : on parle à celui qu\'on regarde (tas sous les pieds : après)');
+  assert(G.findInteraction(s, Object.assign(look(0), { prev: R.keyOf({ kind: 'talk', idx: b }) })).idx === b, 'regard de biais : la cible montrée reste');
+  setNpc(s, a, { gridX: x + 30 }); setNpc(s, b, { gridX: x - 30 }); const pk = G.findInteraction(s, look(0)); assert(pk && pk.kind === 'pickup', 'sans PNJ : la fouille');
+  const dm = M.building.placeModule(s, p, 'door_wood', x, Y + 1, { free: true }); setNpc(s, b, { gridX: x - 1 }); const d = G.findInteraction(s); assert(dm.ok && d && d.kind === 'door', 'une porte à côté passe avant le passant et le tas : ' + (d && d.kind));
+  setNpc(s, p, { gridX: x, gridY: Y + 4 }); const w = spawn(s, { gridX: x + 2, gridY: Y + 6, faction: 3, bitFlags: FL.BEAST, beastVar: 0, stage: 0 }), bw = G.findInteraction(s);
+  assert(bw && bw.idx === w && bw.menu[0].k === 'attack' && /^(lure|tame)$/.test(bw.menu[1].k) && bw.label === 'Attaquer …', 'bête sauvage : Attaquer, puis Amadouer');
+  assert(G.interact(s, null, Object.assign({}, bw, { opt: bw.menu[1].k })) && !s.combat && (s.ext[w] || {}).calm > s.tick, 'Amadouer reste au menu');
+});
 await test('Monde vivant : récolte, eau, feu, commerce, quête, recrue, cour, apprivoiser', async () => {
   const G = await import(SRC + 'gameplay.js'), E = await import(SRC + 'interact_env.js'), Q = await import(SRC + 'interact_npc.js'), Bt = await import(SRC + 'interact_beast.js');
   for (const m of ['interact_env', 'camp', 'interact_npc', 'interact_beast']) assert(!/three|document\.|window\./.test(await src(m)), m + ' pur');
@@ -1069,8 +1099,8 @@ await test('Monde vivant : récolte, eau, feu, commerce, quête, recrue, cour, a
   for (let i = 0; i < 30; i++) { s.tick++; Bt.stepCompanions(s); } const gg = getNpc(s, g), pp = getNpc(s, p);
   assert(Math.max(Math.abs(gg.gridX - pp.gridX), Math.abs(gg.gridY - pp.gridY)) <= 2, 'la recrue suit');
   const w = spawn(s, { gridX: pp.gridX + 2, gridY: pp.gridY - 2, faction: 3, bitFlags: FL.BEAST, beastVar: 0, stage: 0 }); inv().meat = 2;
-  let b = G.findInteraction(s); assert(b && b.kind === 'beast' && b.idx === w && b.menu[0].k === 'tame', 'apprivoiser proposé');
-  G.interact(s, null, b); assert(Bt.isCalm(s, w), 'loup repu'); G.interact(s, null, G.findInteraction(s));
+  let b = G.findInteraction(s); assert(b && b.kind === 'beast' && b.idx === w && b.menu[0].k === 'attack' && b.menu[1].k === 'tame', 'bête sauvage : Attaquer, puis apprivoiser');
+  G.interact(s, null, Object.assign({}, b, { opt: 'tame' })); assert(Bt.isCalm(s, w), 'loup repu'); b = Bt.findBeastAction(s, getNpc(s, p)); G.interact(s, null, Object.assign({}, b, { opt: b.menu.find((m) => m.k !== 'attack').k })); // la recrue à côté passe avant au bouton : PNJ d'abord
   assert(s.ext[w].tamed && s.ext[w].follow && getNpc(s, w).faction === 0, 'loup apprivoisé');
   const st = {}; for (let i = 0; i < 20; i++) G.stepAwareness(s, st, 0.25); assert(!s.combat, 'compagnon : pas d\'embuscade');
   setNpc(s, w, { gridX: pp.gridX + 1, gridY: pp.gridY }); b = G.findInteraction(s); assert(b && (b.sub === 'pet' || b.kind === 'talk'), 'caresser');
@@ -2405,8 +2435,8 @@ await test('Mort définitive et succession : dépouille, tombe, lignée, hériti
   assert(r.ok && r.gen === 2 && s.playerIdx === mate && (h.bitFlags & FL.PLAYER) && !(getNpc(s, p).bitFlags & FL.PLAYER) && h.level === lv && !s.ext[mate].follow && s.ext[mate].generation === 1, 'le compagnon devient le héros, tel qu\'il est');
   assert(s.domains[0].owner === mate && !s.ext[foe].feud && s.ext[foe].op === -30 && s.ext[fan].op === 40 && s.ext[fickle].follow && getNpc(s, fickle).loyalty === 40 && !s.settings.dead && !(s.milestones & 128), 'fief hérité, rancunes éteintes, opinions à moitié, escouade ébranlée');
   assert(s.graceT === s.tick + 30 && s.events.some((e) => e.t === 'succession' && e.to === mate && e.tie === 'companion'), 'grâce + événement');
-  setNpc(s, mate, { gridX: pile.x, gridY: pile.y }); const it = G.findInteraction(s);
-  assert(it && it.kind === 'pickup' && it.name === 'Dépouille de Aldric' && G.interact(s, null, it) && s.ext[mate].inv.bread === 2 && getNpc(s, mate).copper >= 40, 'on peut aller reprendre ce que le mort portait');
+  setNpc(s, mate, { gridX: pile.x, gridY: pile.y }); const it0 = G.findInteraction(s), it = IA.findWorldObject(s, getNpc(s, mate)); // un proche éveillé à côté : le bouton lui parle d'abord (PNJ, puis fouille : act_rank.js)
+  assert((it0.kind === 'pickup' || it0.kind === 'talk') && it && it.kind === 'pickup' && it.name === 'Dépouille de Aldric' && G.interact(s, null, it) && s.ext[mate].inv.bread === 2 && getNpc(s, mate).copper >= 40, 'on peut aller reprendre ce que le mort portait');
   const gi = IA.findWorldObject(s, getNpc(s, mate)); assert(gi && gi.kind === 'grave' && /Aldric/.test(G.interact(s, null, gi)), 'la tombe se lit');
   // deuxième mort : personne -> un inconnu, dans le même monde
   kill(s, mate); kill(s, wife); kill(s, teen); kill(s, prentice); kill(s, fickle);
@@ -2714,10 +2744,10 @@ await test('Armes vivantes, corps, domptage, escouade : rodage et nom, 6 morphol
   s = mk(22); const q = s.playerIdx, inv = s.ext[q].inv;
   const boar = spawn(s, { gridX: 2, gridY: 0, faction: 3, bitFlags: FL.BEAST, beastVar: 1, stage: 0, hp: 80, maxHp: 80 }); s.ext[boar] = E({});
   const bear = spawn(s, { gridX: 30, gridY: 0, faction: 3, bitFlags: FL.BEAST, beastVar: 2, stage: 1, hp: 200, maxHp: 200 }); s.ext[bear] = E({});
-  inv.meat = 1; let b = Bt.findBeastAction(s, getNpc(s, q)); assert(b && b.idx === boar && b.menu[0].k === 'lure', 'sanglier + viande : on le détourne, sans plus');
-  inv.meat = 0; inv.mushroom = 5; b = Bt.findBeastAction(s, getNpc(s, q)); assert(b.menu[0].k === 'lure' && /Amadouer/.test(b.label), 'champignons sans le métier : amadouer');
-  assert(/métier/.test(Bt.useBeast(s, q, b).text) && !s.ext[boar].tame && Bt.isCalm(s, boar), 'il mange et se calme, mais ne s\'attache pas (Traque 5 requise)');
-  s.ext[q].dx[D.TRAQUE] = Dc.xpFor(30); s.ext[q].dg = 1 << (D.TRAQUE * 4); b = Bt.findBeastAction(s, getNpc(s, q)); assert(b.menu[0].k === 'tame', 'avec le métier : apprivoiser');
+  inv.meat = 1; let b = Bt.findBeastAction(s, getNpc(s, q)); assert(b && b.idx === boar && b.menu[0].k === 'attack' && b.menu[1].k === 'lure', 'sanglier + viande : Attaquer, ou le détourner, sans plus');
+  inv.meat = 0; inv.mushroom = 5; b = Bt.findBeastAction(s, getNpc(s, q)); assert(b.menu[1].k === 'lure' && /Amadouer/.test(b.menu[1].label) && b.label === 'Attaquer …', 'champignons sans le métier : Attaquer, puis amadouer');
+  assert(/métier/.test(Bt.useBeast(s, q, b, 'lure').text) && !s.ext[boar].tame && Bt.isCalm(s, boar), 'il mange et se calme, mais ne s\'attache pas (Traque 5 requise)');
+  s.ext[q].dx[D.TRAQUE] = Dc.xpFor(30); s.ext[q].dg = 1 << (D.TRAQUE * 4); b = Bt.findBeastAction(s, getNpc(s, q)); assert(b.menu[1].k === 'tame', 'avec le métier : apprivoiser');
   for (let k = 0; k < 3; k++) Bt.useBeast(s, q, Bt.findBeastAction(s, getNpc(s, q)), 'tame');
   assert(s.ext[boar].tamed === 1 && s.ext[boar].follow && getNpc(s, boar).faction === 0 && s.events.some((e) => e.t === 'tamed' && e.kind === 'boar'), 'sanglier apprivoisé au 3e repas');
   assert(Tm.tameInfo(s, bear).lvl === 40 && !Tm.tameInfo(s, bear).skilled && Tm.TAME.bear.food[0] === 'honey' && Tm.TAME.wyrm.lvl[0] === 75, 'l\'ours adulte demande Traque 40 et du miel ; le wyrm, un maître');
