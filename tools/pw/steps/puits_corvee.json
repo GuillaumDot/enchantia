@@ -1,0 +1,18 @@
+[
+ {
+  "at": [
+   -1,
+   105
+  ],
+  "wait": 16,
+  "eval": "(s.minute = 15 * 60, app.hint = '', s.minute)"
+ },
+ {
+  "eval": "Promise.all([import('./src/state.js'), import('./src/water_home.js'), import('./src/wells.js'), import('./src/interiors.js')]).then(([S, H, W, I]) => { const w = W.wellsAll().find((q) => Math.hypot(q.x + 3, q.y - 103) < 8), now = s.day * 1440 + s.minute, L = []; for (const h of H.hhOf(s).values()) { if (h.who < 0 || Math.hypot(h.x - w.x, h.y - w.y) > 30) continue; H.takeJar(s, h.k, H.jarOf(s, h.k)); const i = h.who; s.mind[i] = { k: 'water', S: [{ k: 'well', n: 2 }, { k: 'pour', to: 'jar' }], si: 0, born: now, life: 1080 }; s.mindSet.add(i); L.push(i); } let P = null; for (const [dx, dy] of [[2, 2], [1, 3], [2, 3]]) if (!P && !s.blocked(w.x + dx, w.y + dy) && !I.roomAt(w.x + dx, w.y + dy)) P = [w.x + dx, w.y + dy]; P = P || [w.x + 3, w.y + 3]; S.setNpc(s, s.playerIdx, { gridX: P[0], gridY: P[1] }); app.ctx.needsResync = true; window.__L = L; app.hint = ''; return [w.x, w.y, L.length, P]; })"
+ },
+ {
+  "wait": 42,
+  "eval": "window.__L.map((i) => s.mind[i] ? s.mind[i].si : -1).join(',')",
+  "shot": "/mnt/project-files/rendu/puits_village_corvee.png"
+ }
+]
