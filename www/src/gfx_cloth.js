@@ -107,7 +107,7 @@ const TUCK = 'float tkA = _zone < .5 ? uTk.x : _zone < 1.5 ? 0. : _zone < 3.5 ? 
 
 export function createClothMaterial(tint, style, metal = false, mk = markUniforms(), sg = signUniforms()) { // matériau par PNJ : uTint[14] + uStyle + marques, programme partagé par tous
   const m = patchDarkDioramaMaterial(new THREE.MeshStandardMaterial({ vertexColors: true, roughness: metal ? 0.42 : 0.88, metalness: metal ? 0.85 : 0.12 }), { rimLight: true, grain: false });
-  const prev = m.onBeforeCompile, key = m.customProgramCacheKey(), tk = { value: new THREE.Vector4() }, tk2 = { value: 0 }, cap = { value: new Float32Array(CAP_N * 8) }, capK = { value: metal ? 0 : 1 }, capS = { value: 1 }; // capsules (gfx_caps.js) : rayons à 0 tant que le corps n'est pas proche ; plaques rigides
+  const prev = m.onBeforeCompile, key = m.customProgramCacheKey(), tk = { value: new THREE.Vector4() }, tk2 = { value: 0 }, cap = { value: new Float32Array(CAP_N * 8 + 8) }, capK = { value: metal ? 0 : 1 }, capS = { value: 1 }; // capsules (gfx_caps.js) : rayons à 0 tant que le corps n'est pas proche ; plaques rigides
   m.onBeforeCompile = (sh, r) => {
     prev(sh, r); sh.uniforms.uTint = { value: tint }; sh.uniforms.uStyle = { value: style }; sh.uniforms.uMk = mk.uMk; sh.uniforms.uMk0 = mk.uMk0; sh.uniforms.uTk = tk; sh.uniforms.uTk2 = tk2; sh.uniforms.uCap = cap; sh.uniforms.uCapK = capK; sh.uniforms.uCapS = capS; Object.assign(sh.uniforms, sg);
     sh.vertexShader = 'attribute float _region; attribute float _tuck;\nvarying float vReg; varying vec3 vBP;\nuniform vec4 uTk; uniform float uTk2;\n' + CAPS_GLSL.pars + MARK_GLSL.vert + sh.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\nvReg = _region; vBP = position; ' + MARK_GLSL.vbody + TUCK)

@@ -844,6 +844,17 @@ Object.assign(EXPORTS, {
   fealty_tick: 'fealtyTap installFealty stepFealty stepFealtyDay',
   fealty_fx: 'FYFX stepToast feedFealtyFx' });
 // <<< fidélité
+// >>> corps physique : listes ajoutées à part, pour ne pas heurter les lignes partagées (tools/addmod.mjs)
+CORE.push('phys_gait', 'phys_body'); ALL.push('phys_gait', 'phys_body', 'phys_ik', 'phys_act', 'phys_rig', 'ground_guard', 'ground_pts');
+Object.assign(EXPORTS, {
+  phys_gait: 'PGAIT gaitNew neutralOf gaitSeat gaitStep hipHeight ankleOf heelFor riseOf',
+  phys_body: 'PHYS PB bodyParams spring SLOT torsoStep armStep elbowOf reachPose INTENTS',
+  phys_ik: 'boneSet mark markHips undo seal blend toRest turnWorld turnAxis setWorld placeHips twoBone',
+  phys_act: 'physPlay wrapPlay intentDrop intentStep',
+  phys_rig: 'PRIG',
+  ground_guard: 'GGUARD groundGuard',
+  ground_pts: 'GPTS contactPts' });
+// <<< corps physique
 const assert = (c, m) => { if (!c) throw new Error(m || 'assertion'); };
 async function test(name, fn) { try { await fn(); results.push([true, name]); } catch (e) { results.push([false, name, e && (e.stack || e.message) || String(e)]); } }
 const src = (m) => (globalThis.__readSrc ? globalThis.__readSrc(m) : fetch(SRC + m + '.js').then((r) => r.text()));
@@ -6088,7 +6099,8 @@ await test('Ponts et fondations : chaque pont se traverse et se voit d\'une rive
   let worst = null, d0 = 0; for (const t of ST.SETTLEMENTS) for (const l of t.lots) { const f = F.fitOf(g, 'house_z1_01', l.x, l.y, l.rot, HS); if (f.pl && f.y - f.pl.y0 > d0) { d0 = f.y - f.pl.y0; worst = f; } }
   assert(worst && worst.pl.y1 < worst.y && worst.pl.y1 > worst.y - 0.1 && d0 > 0.6, 'maison sur le talus : soubassement de ' + d0.toFixed(2) + ' m sous le plancher');
   const fb = F.fitOf(g, 'prop_barrel', steep.x, steep.y, 0, { x0: -0.4, x1: 0.4, z0: -0.4, z1: 0.4 }), fg = F.fitOf(g, 'castle_gate_z5', steep.x, steep.y, 0, W, 2, 1);
-  assert(fb.y <= RL.heightAt(g, steep.x, steep.y) && !fb.pl && fg.y === RL.heightAt(g, steep.x, steep.y) && !fg.k && !fg.pl, 'le tonneau s\'enfonce côté haut, le portail reste au niveau de la rue');
+  let lo = 9; for (const u of [-0.4, 0, 0.4]) for (const v of [-0.4, 0, 0.4]) lo = Math.min(lo, fb.y + u * Math.sin(fb.tz) * Math.cos(fb.tx) - v * Math.sin(fb.tx) - RL.heightAt(g, steep.x + u / 2, steep.y + v / 2)); // base du tonneau couché (rotation YXZ) au-dessus du sol
+  assert(lo > -0.005 && lo < 0.06 && Math.hypot(fb.tx, fb.tz) > 0.02 && !fb.pl && fg.y === RL.heightAt(g, steep.x, steep.y) && !fg.k && !fg.pl, 'le tonneau se couche comme la pente sans rien dans le sol (' + lo.toFixed(3) + ' m, ' + fb.tx.toFixed(2) + '/' + fb.tz.toFixed(2) + ' rad), le portail reste au niveau de la rue');
   const root = new THREE.Group(), body = new THREE.Mesh(new THREE.BoxGeometry(4, 3, 4).translate(0, 1.5, 0)), roof = new THREE.Mesh(new THREE.BoxGeometry(6, 1, 6).translate(0, 3.5, 0)); root.add(body, roof);
   const fp = GF.footOf('t_house', root), m = GF.footOf.mat(new THREE.Matrix4(), { x: 0, y: 0, rot: 0, h: 1, k: 0.5 }, 2, 1, 1, null), v = new THREE.Vector3(1, 0, 0).applyMatrix4(m);
   assert(Math.abs(fp.x1 - 2) < 0.01 && Math.abs(fp.z0 + 2) < 0.01 && Math.abs(v.y - 2) < 1e-6, 'emprise lue au pied des murs (pas l\'avant-toit) ' + JSON.stringify(fp) + ', mur cisaillé : ' + v.y);
@@ -6349,7 +6361,7 @@ await test('Capsules des habits : un pli ne rentre plus dans le membre, rien ne 
   const bent = (k, c) => d(C.capPush(U, ...at(0.03, 0.8, 2), k, c, o));
   assert(Math.abs(bent(1, 0.15) - (0.03 + C.CAP_MAX)) < 1e-6 && Math.abs(bent(1, 0.05) - 0.05) < 1e-6 && Math.abs(bent(0.8, 0.15) - (0.03 + 0.8 * C.CAP_MAX)) < 1e-6 && Math.abs(bent(0, 0.15) - 0.03) < 1e-9 && Math.abs(bent(1, 0) - 0.03) < 1e-9,
     'pli : ressorti au plus de CAP_MAX, jamais au-delà de son écart de repos ; mailles à 0,8 ; plaques et pièces sans écart (cheveux, outils) jamais');
-  assert(C.CAPS_GLSL.pars.includes('uCap[' + C.CAP_N * 2 + ']') && C.CAPS_GLSL.vert.includes('bindMatrixInverse') && !/\/\//.test(C.CAPS_GLSL.vert), 'shader : mêmes capsules, retour au repère du maillage, sans commentaire');
+  assert(C.CAPS_GLSL.pars.includes('uCap[' + (C.CAP_N * 2 + 2) + ']') && C.CAPS_GLSL.vert.includes('bindMatrixInverse') && !/\/\//.test(C.CAPS_GLSL.vert), 'shader : mêmes capsules, retour au repère du maillage, sans commentaire');
 });
 await test('Zéro traversée visible : seul ce qui se voit du dehors compte, bouts de manche et coutures à part, peau cachée retirée vers l\'os sans trou, couloir des bras, jupes sur les jambes sous la hanche, cape plus ample en marche', async () => {
   const im = (m) => M[m] || import(SRC + m + '.js'), [LF, LC, CF] = await Promise.all(['layer_fit', 'layer_cut', 'cloth_fit'].map(im)), T3 = await import('./vendor/three.module.min.js');
@@ -8975,6 +8987,102 @@ await test('Fidélité : parler aux siens (part, confiance) et détourner l\'hom
   setNpc(W, so, { loyalty: 20 }); W._fyc = null; assert(FA.decide(W, so, F.liegeOf(W, so)) === 'desert' && getNpc(W, so).bitFlags & FL.HOSTILE && W.ext[so].was === 'soldier', 'il déserte');
 });
 // <<< tests fidélité
+// >>> tests corps physique
+await test('Corps physique : pas posés sur le vrai sol sans glisser, talon qui roule, bassin porté, buste à ressorts, gestes sans clip qui gardent leurs événements', async () => {
+  const PG = M.phys_gait, PBo = M.phys_body, THREE = await import('./vendor/three.module.min.js');
+  const B0 = () => ({ x: 0, z: 0, vx: 0, vz: 0, yaw: 0, ph: 0, cyc: 1.1, mov: 0, run: 0, hw: 0.1, leg: 0.84, lift: 1, err: 0.17, idleT: 0.32 });
+  const walk = (ground, sec, v = 1.4, cb) => { // marche droit devant (+z) : la phase avance d'un cycle par 1,1 s
+    const G = PG.gaitNew(), B = B0(), dt = 1 / 60, log = { lifts: [], slide: 0, under: 0, lands: 0, hy: [] }, prev = [null, null];
+    for (let t = 0; t < sec; t += dt) {
+      B.mov = Math.min(1, t * 2); B.vz = v * B.mov; B.z += B.vz * dt; B.ph = (B.ph + (dt / 1.1) * B.mov) % 1; const was = G.f.map((f) => f.sw);
+      PG.gaitStep(G, B, dt, ground);
+      G.f.forEach((f, i) => { if (f.sw && !was[i]) log.lifts.push(i); if (!f.sw && !was[i] && prev[i]) log.slide = Math.max(log.slide, Math.hypot(f.x - prev[i][0], f.z - prev[i][1])); if (f.sw) log.under = Math.min(log.under, f.y - ground(f.x, f.z)); prev[i] = [f.x, f.z]; });
+      if (G.land >= 0) { log.lands++; const f = G.f[G.land]; log.landErr = Math.max(log.landErr || 0, Math.abs(f.y - ground(f.x, f.z))); }
+      if (t > 1.5) log.hy.push(Math.min(0.08 + 0.84 * PG.PGAIT.reach, PG.hipHeight(G, B, B.x, B.z, 0.08))); // debout au plus (phys_rig borne là) if (cb) cb(G, B, t);
+    }
+    return log;
+  };
+  const flat = walk(() => 0, 5);
+  assert(flat.slide < 1e-9, 'pied posé : il ne glisse pas (' + flat.slide + ')');
+  assert(flat.lifts.length >= 8 && flat.lifts.slice(2).every((k, i, a) => i === 0 || k !== a[i - 1]), 'les pieds partent l\'un après l\'autre : ' + flat.lifts.join(''));
+  const lo = Math.min(...flat.hy), hi = Math.max(...flat.hy); assert(hi - lo > 0.02 && hi - lo < 0.12 && Number.isFinite(lo), 'le bassin monte et descend à chaque pas : ' + (hi - lo).toFixed(3) + ' m');
+  const slope = walk((x, z) => z * 0.21, 5); assert(slope.landErr < 1e-6 && slope.lands >= 6 && slope.slide < 1e-9, 'en pente : chaque pied se pose sur le vrai sol');
+  const rock = (x, z) => (Math.hypot(x - 0.1, z - 2.2) < 0.3 ? 0.2 : 0), rk = walk(rock, 4); assert(rk.under >= -1e-6, 'pied en vol : au-dessus du rocher, jamais dedans (' + rk.under.toFixed(3) + ')');
+  // à l'arrêt : le corps tourne sur place, les pieds suivent par petits pas ; puis ils ne bougent plus
+  const G = PG.gaitNew(), B = B0(); let lands = 0; for (let t = 0; t < 3; t += 1 / 60) { B.yaw = Math.min(1.4, t * 1.4); PG.gaitStep(G, B, 1 / 60, () => 0); if (G.land >= 0) lands++; }
+  const yawErr = Math.max(...G.f.map((f) => Math.abs(f.yaw - B.yaw - f.side * PG.PGAIT.toe))); assert(lands >= 2 && lands <= 8 && yawErr < PG.PGAIT.yaw && G.f.every((f) => !f.sw), 'pivot sur place : ' + lands + ' petits pas, pieds tournés');
+  // le pied resté derrière lève le talon pour que la jambe atteigne encore la hanche ; celui de devant non
+  const f = { x: 0.1, y: 0, z: -0.5, yaw: 0, pit: 0, sw: 0 }, Bb = B0(), j = [0.1, 0.83, 0], p = PG.heelFor(f, Bb, 0.08, j, 0.84, 1), a = PG.ankleOf(f, Bb, 0.08, [0, 0, 0], p);
+  assert(p > 0.2 && p <= 1 && Math.hypot(a[0] - j[0], a[1] - j[1], a[2] - j[2]) <= 0.841 && a[1] > 0.1 && a[2] > -0.5, 'talon levé, cheville portée en avant et en haut : ' + p.toFixed(2));
+  assert(PG.heelFor({ ...f, z: 0.5 }, Bb, 0.08, j, 0.84, 1) === 0, 'pied de devant : talon au sol');
+  // le buste : retard à l'élan, penché en montée ; bras à l'opposé des jambes ; le port de chacun
+  const P = PBo.bodyParams({ prof: 'old' }, null, {}), Pc = PBo.bodyParams({ prof: 'child' }, null, {}), I = { spd: 0, acc: -4, lat: 0, slope: 0, ph: 0, mov: 0, run: 0 }, S = new Float32Array(PBo.SLOT.n), o = {};
+  let pk = 0; for (let k = 0; k < 20; k++) pk = Math.max(pk, PBo.torsoStep(S, P, I, k / 60, 1 / 60, o).pitch); assert(pk > 0.03, 'le corps freine : le buste file devant');
+  const S2 = new Float32Array(PBo.SLOT.n); I.acc = 0; I.slope = 0.25; for (let k = 0; k < 120; k++) PBo.torsoStep(S2, P, I, k / 60, 1 / 60, o); assert(o.pitch > 0.1, 'en montée : penché en avant');
+  assert(P.swing < Pc.swing && P.lift < Pc.lift && Pc.bend < 1, 'le vieux balance peu les bras et traîne les pieds, l\'enfant s\'accroupit');
+  const low = PBo.reachPose(0.05, 0.42, 0.95, 0.5, 0.6, null, [0, 0, 0]), mid = PBo.reachPose(1.1, 0.55, 0.95, 0.5, 0.6, null, [0, 0, 0]);
+  assert(low[0] > 0.3 && low[1] > 0.8 && mid[0] < 0.08 && mid[1] < 0.3 && low[2] < 0.06, 'ramasser : bassin baissé et buste penché ; donner : debout');
+  // sur un squelette : pieds posés, retouche défaite, geste sans clip qui garde ses événements
+  const AF = await import(SRC + 'anim_flow.js'), AB = await import(SRC + 'anim_blend.js'); await import(SRC + 'phys_rig.js');
+  const root = new THREE.Group(), bn = (n, pa, y) => { const b = new THREE.Bone(); b.name = n; b.position.set(0, y, 0); pa.add(b); return b; };
+  const hips = bn('Hips', root, 0.95), chest = bn('Chest', bn('Spine', hips, 0.12), 0.2); bn('Head', bn('Neck', chest, 0.2), 0.1);
+  for (const s of ['_L', '_R']) { const ua = bn('UpperArm' + s, chest, 0.15); ua.position.x = s === '_L' ? 0.18 : -0.18; ua.rotation.z = s === '_L' ? 3 : -3; bn('Hand' + s, bn('LowerArm' + s, ua, 0.29), 0.27);
+    const ul = bn('UpperLeg' + s, hips, 0); ul.position.x = s === '_L' ? 0.1 : -0.1; ul.rotation.x = Math.PI; bn('Foot' + s, bn('LowerLeg' + s, ul, 0.44), 0.42); }
+  const mesh = new THREE.Group(), body = new THREE.Group(); body.add(root); mesh.add(body); mesh.updateMatrixWorld(true);
+  const F = AF.createFlow(root, []), R = { flow: F, play: () => null }, L = { root }, u = mesh.userData = { gh: new Float32Array(4096), mv: { vx: 0, vz: 0 }, rig: R };
+  const H = AB.ANIM_HOOKS, ev = [], ev0 = H.clipEvent; H.clipEvent = (n, e, m) => { ev.push(n); if (ev0) ev0(n, e, m); };
+  const step = (dt, v) => { F.frame++; F.lc.w.idle = v ? 0 : 1; F.lc.w.walk = v ? 1 : 0; F.lc.m = v ? 1 : 0; if (v) F.lc.ph = (F.lc.ph + dt / 1.1) % 1; mesh.position.z += v * dt; mesh.updateMatrixWorld(true); H.feetPre(R, L); H.feetPost(R, L, u, dt, mesh); mesh.updateMatrixWorld(true); };
+  const wp = new THREE.Vector3(), ft = root.getObjectByName('Foot_L'), hd = root.getObjectByName('Hand_R'); let slide = 0, nan = false, prv = null;
+  for (let k = 0; k < 60; k++) step(1 / 60, 0);
+  assert(R.phys && R.phys.ok && R.phys.w.lo > 0.98 && R.phys.w.ar > 0.98, 'debout, hors combat : le corps passe à la physique');
+  for (let k = 0; k < 240; k++) { step(1 / 60, 1.4); const g = R.phys.G.f[0]; ft.getWorldPosition(wp); if (!g.sw && g.pit === 0 && prv) slide = Math.max(slide, wp.distanceTo(prv)); prv = !g.sw && g.pit === 0 ? wp.clone() : null; root.traverse((b) => { if (b.isBone && !Number.isFinite(b.quaternion.x + b.quaternion.w)) nan = true; }); }
+  assert(!nan && slide < 0.01, 'en marche : la cheville du pied posé ne glisse pas (' + slide.toFixed(4) + ' m)');
+  for (let k = 0; k < 90; k++) step(1 / 60, 0);
+  H.feetPre(R, L); assert(hips.quaternion.equals(R.phys && L.phys.q0.Hips) && hips.position.y === 0.95, 'retouche défaite avant le mixer');
+  step(1 / 60, 0); const e = R.play(mesh, 'pickup'); assert(e && e.phys && u.pint && u.pint.n === 'pickup', 'ramasser : un geste du corps, pas un clip');
+  let best = 9, d0 = 0; for (let k = 0; k < 150 && u.pint; k++) { step(1 / 60, 0); if (u.pint && u.pint.p) { const d = hd.getWorldPosition(wp).distanceTo(u.pint.p); d0 = d0 || d; best = Math.min(best, d); } }
+  H.clipEvent = ev0;
+  assert(ev.includes('grab') && !u.pint && best < 0.2 && best < d0 * 0.3, 'la main va au sol (poignet à ' + d0.toFixed(2) + ' puis ' + best.toFixed(2) + ' m du point : la paume le touche), l\'objet est pris au même instant que le clip : ' + ev.join(','));
+  const wf = await src('walk_fx'), ui = await src('ui_system'); assert(/import '\.\/phys_rig\.js'/.test(wf) && /PHYS\.on = st\.body !== 0/.test(ui), 'branchements : corps physique chargé avec les pieds, réglage « Corps des personnages »');
+});
+await test('Rien dans le sol : corps mort couché sur une pente, points d\'appui lus sur le vrai modèle, plan du sol des habits, charrette en travers d\'une pente, anneau d\'action', async () => {
+  const THREE = await import('./vendor/three.module.min.js'), AF = await import(SRC + 'anim_flow.js'), AB = await import(SRC + 'anim_blend.js'), LO = await import(SRC + 'loco.js'), GG = await import(SRC + 'ground_guard.js'), GP = await import(SRC + 'ground_pts.js'), H = AB.ANIM_HOOKS;
+  const slopeZ = new Float32Array(4096), slopeX = new Float32Array(4096); for (let y = 0; y < 64; y++) for (let x = 0; x < 64; x++) { slopeZ[(y << 6) | x] = 0.4 * (y < 32 ? y : y - 64); slopeX[(y << 6) | x] = 0.3 * (x < 32 ? x : x - 64); } // 20 % vers +z ; 15 % vers +x
+  const root = new THREE.Group(), bn = (n, pa, y) => { const b = new THREE.Bone(); b.name = n; b.position.set(0, y, 0); pa.add(b); return b; };
+  const hips = bn('Hips', root, 0.95), chest = bn('Chest', bn('Spine', hips, 0.12), 0.2); bn('Head', bn('Neck', chest, 0.2), 0.1);
+  for (const sd of ['_L', '_R']) { const ua = bn('UpperArm' + sd, chest, 0.15); ua.position.x = sd === '_L' ? 0.18 : -0.18; ua.rotation.z = sd === '_L' ? 3 : -3; bn('Hand' + sd, bn('LowerArm' + sd, ua, 0.29), 0.27);
+    const ul = bn('UpperLeg' + sd, hips, 0); ul.position.x = sd === '_L' ? 0.1 : -0.1; ul.rotation.x = Math.PI; bn('Foot' + sd, bn('LowerLeg' + sd, ul, 0.44), 0.42); }
+  const mesh = new THREE.Group(), body = new THREE.Group(); body.add(root); mesh.add(body); mesh.updateMatrixWorld(true);
+  // une main gantée : une boîte qui suit l'os de la main seul ; ses coins deviennent les points d'appui (repère de l'os)
+  const bones = []; root.traverse((b) => { if (b.isBone) bones.push(b); }); const hr = bones.findIndex((b) => b.name === 'Hand_R'), hw = new THREE.Vector3(); bones[hr].getWorldPosition(hw);
+  const bx = new THREE.BoxGeometry(0.06, 0.2, 0.1).translate(hw.x, hw.y - 0.1, hw.z), n = bx.attributes.position.count; bx.setAttribute('skinIndex', new THREE.Uint16BufferAttribute(new Array(n * 4).fill(0).map((_, i) => (i % 4 ? 0 : hr)), 4)); bx.setAttribute('skinWeight', new THREE.Float32BufferAttribute(new Array(n * 4).fill(0).map((_, i) => (i % 4 ? 0 : 1)), 4));
+  const glove = new THREE.SkinnedMesh(bx, new THREE.MeshBasicMaterial()); root.add(glove); root.updateMatrixWorld(true); glove.bind(new THREE.Skeleton(bones));
+  const cp = GP.contactPts(root), pr = cp.Hand_R; let far = 0; for (let k = 0; pr && k < pr.length; k += 3) far = Math.max(far, Math.hypot(pr[k], pr[k + 1], pr[k + 2]));
+  assert(pr && pr.length >= 18 && pr.length % 3 === 0 && !cp.Hand_L && far > 0.1 && far < 0.25, 'points d\'appui : les coins du gant, dans le repère de la main (' + (pr ? pr.length / 3 : 0) + ' points, jusqu\'à ' + far.toFixed(2) + ' m)');
+  // mort, couché sur le dos, la tête vers le bas de la pente : un clip dessiné à plat ; les pieds plongeaient dans la pente
+  mesh.position.set(1, LO.groundSmooth(slopeZ, 1, 6), 6); hips.position.y = 0.12; hips.rotation.x = -Math.PI / 2; mesh.updateMatrixWorld(true);
+  const F = AF.createFlow(root, []), R = { flow: F, play: () => null }, L = { root }, u = mesh.userData = { gh: slopeZ, mv: { vx: 0, vz: 0 }, rig: R }; F.dead = true;
+  const lo0 = GG.groundGuard.lowest(L, slopeZ);
+  const step = () => { F.frame++; H.feetPre(R, L); H.feetPost(R, L, u, 1 / 60, mesh); mesh.updateMatrixWorld(true); };
+  for (let k = 0; k < 120; k++) step();
+  const lo1 = GG.groundGuard.lowest(L, slopeZ), P = root.userData.gnd;
+  assert(lo0 < -0.1 && lo1 > -(GG.GGUARD.soft + 0.006) && lo1 < 0.03, 'couché sur 20 % : ' + (lo0 * 100).toFixed(0) + ' cm sous le sol avant, ' + (lo1 * 100).toFixed(1) + ' cm après (posé, enfoncé d\'un doigt au plus)');
+  assert(P && Math.abs(P[3] - GG.GGUARD.skin) < 1e-6 && Math.abs(P[1] - 0.2) < 0.02 && Math.abs(P[0]) < 0.02 && Math.abs(P[2] + P[0] * 1 + P[1] * 6 - LO.groundSmooth(slopeZ, 1, 6)) < 0.01, 'plan du sol pour le shader des habits : pente ' + P[0].toFixed(2) + ', ' + P[1].toFixed(2) + ', hauteur ' + (P[2] + P[0] + P[1] * 6).toFixed(3) + ' pour ' + LO.groundSmooth(slopeZ, 1, 6).toFixed(3));
+  H.feetPre(R, L); assert(hips.position.y === 0.12 && Math.abs(hips.rotation.x + Math.PI / 2) < 1e-9, 'retouche défaite avant le mixer');
+  u.ride = 1; step(); assert(P[3] === 0, 'en selle : plus de plan du sol'); u.ride = 0;
+  // charrette dételée en travers d'une pente : les deux roues touchent, aucune dans le sol
+  const CR = await import(SRC + 'cart_rig.js'), pos = [], idx = [], addGeo = (g) => { const p = g.attributes.position, b0 = pos.length / 3; for (let i = 0; i < p.count; i++) pos.push(p.getX(i), p.getY(i), p.getZ(i)); for (const i of g.index.array) idx.push(b0 + i); };
+  addGeo(new THREE.BoxGeometry(1.1, 0.4, 2).translate(0, 0.8, 0)); addGeo(new THREE.BoxGeometry(0.07, 0.07, 1.3).translate(0.35, 0.5, 1.6));
+  for (const sx of [-1, 1]) addGeo(new THREE.CylinderGeometry(0.45, 0.45, 0.08, 12).rotateZ(Math.PI / 2).translate(sx * 0.65, 0.45, -0.2));
+  const cg = new THREE.BufferGeometry(); cg.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); cg.setIndex(idx);
+  const cart = new THREE.Group(); cart.add(new THREE.Mesh(cg, new THREE.MeshBasicMaterial())); cart.userData = { key: 'prop_cart', yaw: 0 };
+  const c = { id: 1, h: -1, st: 0, x: 0, y: 1, cx: 0, cy: 1 }, cctx = { entityMeshes: new Map(), hmap: slopeX }; for (let k = 0; k < 400; k++) CR.stepCart(cctx, cart, c, 1 / 60, 0);
+  cart.updateMatrixWorld(true); const wv = new THREE.Vector3(), side = [9, 9], wh = cart.getObjectByName('CartAxle').children[0], wp = wh.geometry.attributes.position, wi = wh.geometry.index;
+  for (let j = 0; j < wi.count; j++) { wv.fromBufferAttribute(wp, wi.getX(j)).applyMatrix4(wh.matrixWorld); const d = wv.y - LO.groundSmooth(slopeX, wv.x, wv.z), q = wv.x > cart.position.x ? 1 : 0; side[q] = Math.min(side[q], d); }
+  assert(Math.abs(cart.rotation.z - Math.atan(0.15)) < 0.03 && side.every((d) => d > -0.02 && d < 0.05), 'en travers de 15 % : la caisse penche de ' + cart.rotation.z.toFixed(2) + ' rad, roues à ' + side.map((d) => (d * 100).toFixed(1)).join(' et ') + ' cm du sol');
+  const ifx = await src('interact_fx'), cc = await src('cloth_caps'); assert(/tilt\(ctx\.hmap, I\.ring, y\)/.test(ifx) && /uCap\[\$\{CAP_N \* 2\}\]/.test(cc), 'branchements : l\'anneau d\'action épouse la pente, le shader lit le plan du sol');
+});
+// <<< tests corps physique
 const ok = results.filter((r) => r[0]).length;
 const lines = results.map((r) => (r[0] ? '✅ ' : '❌ ') + r[1] + (r[2] ? '\n   ' + r[2] : ''));
 globalThis.__RESULTS__ = { ok, total: results.length, lines };

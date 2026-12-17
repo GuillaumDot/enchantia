@@ -50,6 +50,8 @@ function setup(app) {
 
 function toast(app, msg) { const t = app.hud.toast; t.textContent = msg; t.classList.add('on'); clearTimeout(app.ia.tt); app.ia.tt = setTimeout(() => t.classList.remove('on'), 3200); }
 
+const UP = new THREE.Vector3(0, 1, 0), vN = new THREE.Vector3();
+function tilt(hm, r, y) { const x = r.position.x, z = r.position.z, g = hm && groundSmooth(hm, x, z), e = 0.5; if (!Number.isFinite(g) || Math.abs(g - y) > 0.15) { r.quaternion.identity(); return; } vN.set(groundSmooth(hm, x - e, z) - groundSmooth(hm, x + e, z), 2 * e, groundSmooth(hm, x, z - e) - groundSmooth(hm, x, z + e)).normalize(); r.quaternion.setFromUnitVectors(UP, vN); } // posé sur le relief seulement (pas sur un plancher)
 function groundY(ctx, x, y) { const h = ctx.hmap && groundSmooth.cell(ctx.hmap, x, y); return Number.isFinite(h) ? h : 0.1; }
 
 function syncProps(app, p) {
@@ -194,6 +196,7 @@ export function stepInteractFx(app, dt, it) {
   if (!on) return;
   const [x, y, z, h] = targetPos(app, I.it), pulse = 1 + Math.sin(I.t * 5) * 0.06, col = COL[I.it.kind] || 0xf0c060;
   for (const r of [I.ring, I.halo]) { r.position.x += (x - r.position.x) * Math.min(1, dt * 14); r.position.z += (z - r.position.z) * Math.min(1, dt * 14); r.position.y = y + 0.06; r.material.color.setHex(col); }
+  tilt(ctx.hmap, I.ring, y); I.halo.quaternion.copy(I.ring.quaternion); // l'anneau épouse la pente : rien sous le sol (sinon 15 cm enfouis sur une pente de 20 %)
   I.ring.scale.setScalar(pulse); I.halo.material.opacity = 0.14 + Math.sin(I.t * 5) * 0.06;
   const pl = (I.it.kind === 'talk' || I.it.kind === 'attack') && I.it.idx !== undefined ? plateOf(s, I.it.idx) : null, ic = ICON[I.it.sub] || ICON[I.it.kind] || '';
   const key = I.it.kind + (I.it.idx ?? I.it.sidx ?? I.it.x + ',' + I.it.y) + I.it.label + (I.it.sidx ? '' : I.it.name) + (pl ? pl.lv + ':' + pl.side : '');
