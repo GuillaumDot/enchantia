@@ -42,6 +42,7 @@ export function foes(s, a, b) {
 export function joins(s, i) {
   const n = getNpc(s, i, A), f = n.bitFlags, e = s.ext[i] || E0;
   if (!(f & FL.ALIVE) || (n.ageLife & 7) < 2) return 0;
+  const fh = joins.hook ? joins.hook(s, i, n, e) : -1; if (fh >= 0) return fh; // la fidélité : la recrue qui doute se dérobe, l'époux dévoué se bat (fealty_acts.joinsHook)
   if (inParty(s, i)) return 1;
   if (f & FL.BEAST) {
     if (e.boss || (e.prov | 0) > s.tick) return 1; // le wyrm, ou la bête qu'on vient d'attaquer
@@ -52,6 +53,7 @@ export function joins(s, i) {
   if (isFeud(s, i)) return 1;
   return armed(n, e) && !(f & FL.ASLEEP) && n.hp > n.maxHp * REL.quit ? 2 : 0;
 }
+joins.hook = null; // f(s, i, n, e) -> 0 ou 2 pour trancher, -1 sans avis (fealty_tick l'installe)
 
 // Qui entre dans la bulle de combat centrée sur (cx, cy), rayon R, cap places : { inn: combattants (ordre d'index), flee: civils qui fuient }.
 export function muster(s, cx, cy, R, cap) {
@@ -112,12 +114,14 @@ export function provoke(s, d, force = false) {
     setNpc(s, i, { bitFlags: f & ~(FL.FLEE | FL.ASLEEP) });
     draft(s, i);
   }
+  if (provoke.more) k += provoke.more(s, d) | 0; // ceux qui lui sont dévoués le défendent, même désarmés (fealty_acts.rally)
   if (k && s.playerIdx >= 0) {
     setNpc(s, s.playerIdx, { bountyOrDebt: getNpc(s, s.playerIdx, O).bountyOrDebt + REL.bounty });
     s.events.push({ t: 'feud', idx: d, n: k, tick: s.tick });
   }
   return k;
 }
+provoke.more = null; // f(s, d) -> nombre de défenseurs en plus (fealty_tick l'installe)
 
 // Appelé par combat.execAction à chaque attaque (touchée ou non) de a sur d : bête provoquée, habitant agressé.
 export function noteAttack(s, a, d) {

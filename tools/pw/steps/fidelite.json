@@ -1,0 +1,49 @@
+[
+ {
+  "at": [
+   40,
+   52
+  ],
+  "hour": 16,
+  "wait": 18,
+  "eval": "Promise.all(['state', 'data_world', 'fealty'].map((m) => import('./src/' + m + '.js'))).then(([S, D, F]) => { const FL = D.MATH_CAPS.FLAGS, p = S.getNpc(s, s.playerIdx, {}), L = []; for (let i = 0; i < s.npcCount; i++) { if (i === s.playerIdx) continue; const n = S.getNpc(s, i, {}); if (!(n.bitFlags & FL.ALIVE) || n.bitFlags & (FL.BEAST | FL.ASLEEP) || n.faction === 2 || (n.ageLife & 7) < 3) continue; L.push([Math.abs(n.gridX - p.gridX) + Math.abs(n.gridY - p.gridY), i]); } L.sort((a, b) => a[0] - b[0]); const pick = L.slice(0, 3).map((x) => x[1]); const lv = [172, 92, 196]; pick.forEach((i, k) => { const n = S.getNpc(s, i, {}); S.setNpc(s, i, { faction: 0, bitFlags: n.bitFlags & ~FL.CIVIL, loyalty: lv[k], gridX: p.gridX + [2, -2, 0][k], gridY: p.gridY + [1, 1, 2][k] }); const e = s.ext[i] || (s.ext[i] = {}); e.inv = e.inv || {}; e.follow = 1; e.order = 'follow'; e.hired = s.day; e.kw = 3; }); F.noteWhy(s, pick[0], 'won', 30); F.noteWhy(s, pick[1], 'beaten', -20); s._fyc = null; window.__mates = pick; s.settings.hint = ''; app.hint = ''; app.ctx.needsResync = true; return pick.map((i) => [i, F.fealtyOf(s, i)]); })"
+ },
+ {
+  "wait": 3,
+  "eval": "import('./src/ui_squad.js').then((U) => { U.openSquad(app, true); return document.querySelector('.sq-ties:last-of-type') ? [...document.querySelectorAll('.sq-ties')].map((x) => x.textContent) : 'panneau'; })",
+  "shot": "/mnt/project-files/rendu/fidelite_escouade.png"
+ },
+ {
+  "wait": 1,
+  "eval": "Promise.all(['ui_squad', 'ui_dialog'].map((m) => import('./src/' + m + '.js'))).then(([U, UD]) => { U.openSquad(app, false); app.acc = -1e6; return UD.openDialog(app, window.__mates[1]); })"
+ },
+ {
+  "wait": 2,
+  "eval": "(() => { const m = [...document.querySelectorAll('button')].find((x) => /Autres/.test(x.textContent)); if (m) m.click(); return m ? 'autres' : 'direct'; })()"
+ },
+ {
+  "wait": 1,
+  "eval": "(() => { const b = [...document.querySelectorAll('button')].find((x) => /toujours avec moi/.test(x.textContent)); if (b) b.click(); return b ? b.textContent : [...document.querySelectorAll('button')].map((x) => x.textContent).join(' | '); })()"
+ },
+ {
+  "wait": 9,
+  "eval": "(() => [document.querySelector('.ken') && document.querySelector('.ken').textContent.slice(0, 400)])()",
+  "shot": "/mnt/project-files/rendu/fidelite_dialogue.png"
+ },
+ {
+  "wait": 1,
+  "eval": "(() => { const b = [...document.querySelectorAll('button')].find((x) => /Au revoir/.test(x.textContent)); if (b) b.click(); return b ? b.textContent : null; })()"
+ },
+ {
+  "wait": 12,
+  "eval": "import('./src/fealty.js').then((F) => { s._fyc = null; return F.sway(s, window.__mates[0], 12, 'saved'); })"
+ },
+ {
+  "wait": 1,
+  "eval": "(() => { const t = app.hud.toast, was = t.classList.contains('on'); t.classList.add('on'); return [t.textContent, was ? 'visible' : 'remis : le mot dure 3 s, la capture sous swiftshader arrive après']; })()"
+ },
+ {
+  "wait": 0.5,
+  "shot": "/mnt/project-files/rendu/fidelite_serment.png"
+ }
+]
