@@ -770,6 +770,17 @@ Object.assign(EXPORTS, {
   gfx_caps: 'capsFrame',
   arm_clear: 'CLEAR' });
 // <<< capsules des habits
+// >>> avis et parole : listes ajoutées à part, pour ne pas heurter les lignes partagées (tools/addmod.mjs)
+CORE.push('voice', 'views', 'views_say', 'views_people', 'views_feed', 'views_talk', 'quest_home'); ALL.push('voice', 'views', 'views_say', 'views_people', 'views_feed', 'views_talk', 'quest_home');
+Object.assign(EXPORTS, {
+  voice: 'SAYINGS voiceOf callOf hello voiced voicePair oathOf',
+  views: 'VIEW VT VWHY VW VIEWS baseOf viewOf viewsOf heroView learnView personView',
+  views_say: 'wordsOf reasonOf stanceOf sayView replyView askLabel',
+  views_people: 'kinWord personLine heroLine',
+  views_feed: 'stepViewsDay',
+  views_talk: 'VTALK crossView chatViews barkView viewChoices viewChoose installViews',
+  quest_home: 'homeAt whereSay homeLine questHome masterHome homePlaces installQuestHome' });
+// <<< avis et parole
 const assert = (c, m) => { if (!c) throw new Error(m || 'assertion'); };
 async function test(name, fn) { try { await fn(); results.push([true, name]); } catch (e) { results.push([false, name, e && (e.stack || e.message) || String(e)]); } }
 const src = (m) => (globalThis.__readSrc ? globalThis.__readSrc(m) : fetch(SRC + m + '.js').then((r) => r.text()));
@@ -5076,7 +5087,7 @@ await test('Cerveau commun : chaque habitant choisit ses actes parmi les verbes 
   const nb = adults.find((i) => !s.ext[i].house && Math.max(Math.abs(getNpc(s, i).gridX - p.gridX), Math.abs(getNpc(s, i).gridY - p.gridY)) <= 8) ?? adults[1];
   setNpc(s, nb, { gridX: p.gridX + 4, gridY: p.gridY + 2 }); s.mind[nb] = { k: 'sell', S: [{ k: 'wait', min: 600 }], si: 0, born: s.day * 1440 + s.minute, tx: p.gridX + 9, ty: p.gridY + 2 }; s.mindSet.add(nb);
   const dv = Mi.driveNpc(s, nb, getNpc(s, nb), { hx: 0, hy: 0 }, 'work'); assert(dv && dv.act === 'work' && Math.abs(dv.tx - p.gridX - 9) <= 2, 'près du héros : la routine marche vers le but ' + JSON.stringify(dv));
-  assert(I.npcChoices(s, nb).some((o) => o.k === 'doing') && I.npcChoose(s, nb, 'doing').text === Mi.mindLine(s, nb) && /vendre/.test(Mi.mindLine(s, nb)), 'on peut lui demander ce qu\'il fait');
+  assert(I.npcChoices(s, nb).some((o) => o.k === 'doing') && I.npcChoose(s, nb, 'doing').text.includes(Mi.mindLine(s, nb).replace(/[.!?…]$/, '')) && /vendre/.test(Mi.mindLine(s, nb)), 'on peut lui demander ce qu\'il fait');
   delete s.mind[nb]; s.mindSet.delete(nb);
   const pra = await src('practice'), rt = await src('npc_routine'), sc = await src('sim_core'), qs = await src('quests');
   assert(/e\.by == null \|\| e\.by === p/.test(pra) && /stepNpcRoutines\.drive/.test(rt) && /stepNpcRoutines\.hold/.test(rt) && /stepMind\(s, clk\)/.test(sc) && /questOffer\.taken/.test(qs), 'branchements : récolte d\'un habitant sans XP pour le héros, routine, cœur, quêtes');
@@ -8360,6 +8371,84 @@ await test('Sommations sur les routes : le roulier s\'arrête et donne sa charge
   const o3 = HN.stepHails.of(s3, b3); assert(o3 && o3.v === kid, 'l\'enfant aussi est hélé');
 });
 // <<< tests sommations
+// >>> tests avis et parole
+await test('Avis : chacun se forge les siens selon ce qu\'il est, a, voit et vit ; ils s\'apprennent, se bornent, s\'effacent ; chacun parle de sa voix', async () => {
+  const R = await import(SRC + 'reserve.js'), NL = await import(SRC + 'npc_look.js'), VW = await import(SRC + 'views.js'), VF = await import(SRC + 'views_feed.js'), VS = await import(SRC + 'views_say.js'), VO = await import(SRC + 'voice.js'), MM = await import(SRC + 'memo.js');
+  const s = await rsvWorld(), folk = rsvFolk(s, R, NL), T = VW.VT, role = (i) => NL.npcRole(getNpc(s, i), s.ext[i]);
+  const sig = new Set(folk.slice(0, 30).map((i) => VW.viewsOf(s, i).map((v) => v.t + ':' + v.v).join(' '))); assert(sig.size >= 20, 'des avis propres à chacun : ' + sig.size + ' / 30');
+  const g = folk.find((i) => role(i) === 'guard'); assert(g !== undefined && VW.viewOf(s, g, T.guard).v >= 3 && VW.viewOf(s, g, T.guard).why === 'role', 'le garde croit au guet : il en est');
+  const pr = folk.find((i) => role(i) === 'priest'); if (pr !== undefined) assert(VW.viewOf(s, pr, T.gods).v >= 4, 'le prêtre croit aux dieux');
+  // ce qu'il voit : un garde qui frappe deux pauvres bougres devant lui
+  const w = folk.find((i) => s.ext[i].town === s.ext[g].town && role(i) !== 'guard' && VW.viewOf(s, i, T.guard).v <= 2), [v1, v2] = folk.filter((i) => i !== g && i !== w);
+  const before = VW.viewOf(s, w, T.guard).v; MM.memOf(s).L.length = 0;
+  MM.remember(s, 'beat', g, v1, { d: s.day - 1, wit: [w], noWit: 1, w: 6 }); MM.remember(s, 'beat', g, v2, { d: s.day - 1, wit: [w], noWit: 1, w: 6 });
+  const r = VF.stepViewsDay(s), after = VW.viewOf(s, w, T.guard), said = VS.sayView(s, w, T.guard).line;
+  assert(r.learnt >= 2 && after.v <= before - 5 && after.why === 'abuse' && /garde s'en prendre/.test(said), `il a vu un garde frapper : ${before} -> ${after.v} (${after.why}) « ${said} »`);
+  // ce qu'il vit : les verres d'hier ; la semaine efface d'un cran
+  s.day = 2; setNpc(s, w, { intox: 90 }); VF.stepViewsDay(s); assert(VW.viewOf(s, w, T.inn).parts.some((p) => p[1] === VW.VW.drink), 'il a bu hier : la taverne lui plaît un peu plus');
+  setNpc(s, w, { intox: 0, hunger: 0, fatigue: 0 }); const L0 = s.ext[w].vw.slice(); s.day = 7; VF.stepViewsDay(s); const L1 = s.ext[w].vw || [];
+  const val = (L, t) => { for (let k = 0; k < L.length; k += 3) if (L[k] === t) return L[k + 1]; return 0; };
+  assert(L0.every((x, k) => k % 3 || Math.abs(val(L1, x)) === Math.abs(L0[k + 1]) - 1), 'une semaine : chaque avis appris perd un cran ' + JSON.stringify(L0) + ' -> ' + JSON.stringify(L1));
+  // bornes : 4 sujets au plus, ±6 pour le vécu, ±3 pour l'ouï-dire, qui ne prend pas la raison du vécu
+  const x = folk[3]; delete s.ext[x].vw; for (let t = 0; t < 6; t++) VW.learnView(s, x, t, t < 4 ? 2 : 1, 'heard');
+  assert(s.ext[x].vw.length === 12, '4 sujets au plus, le plus tiède cède'); VW.learnView(s, x, T.king, 9, 'heard'); assert(s.ext[x].vw[1] === 3, 'l\'ouï-dire plafonne à 3');
+  VW.learnView(s, x, T.king, -9, 'tax'); VW.learnView(s, x, T.king, 1, 'heard'); assert(s.ext[x].vw[1] === -5 && s.ext[x].vw[2] === VW.VW.tax, 'le vécu borne à 6 et garde sa raison : ' + s.ext[x].vw.slice(0, 3));
+  // la voix : chacun son salut, ses tics ; le sens ne change jamais
+  const F = folk.slice(0, 30), hi = new Set(F.map((i) => VO.hello(s, i))), tics = new Set(F.map((i) => VO.voiceOf(s, i).tic)), says = new Set(F.map((i) => VO.voiceOf(s, i).saying));
+  assert(hi.size >= 14 && tics.size >= 8 && says.size >= 10, `saluts ${hi.size}, tics ${tics.size}, dictons ${says.size} pour 30 habitants : ` + [...hi].slice(0, 4).join(' | '));
+  let dressed = 0; for (const i of F) for (let h = 0; h < 6; h++) { const o = VO.voiced(s, i, 'Le blé est mûr. Je suis paysanne.', h * 7919); assert(o.includes('Le blé est mûr. Je suis paysanne'), 'jamais le sens : ' + o); if (o !== 'Le blé est mûr. Je suis paysanne.') dressed++; }
+  assert(dressed >= 30 && dressed <= 150, 'une réplique sur deux à peu près habillée de sa voix : ' + dressed + ' / 180');
+  assert(VO.voiced(s, s.playerIdx, 'Bonjour.', 3) === 'Bonjour.', 'le héros parle comme il veut');
+  assert(/Mon mari sait poser un cataplasme/.test(await src('npc_talk')), 'la paysanne mariée ne dit pas « ma femme sait soigner »');
+});
+await test('Entre passants : chacun dit ce qu\'il pense, l\'autre est d\'accord, proteste ou se laisse gagner ; on partage son pain, on se lance des piques ; les bulles et le coin du feu aussi', async () => {
+  const R = await import(SRC + 'reserve.js'), NL = await import(SRC + 'npc_look.js'), VW = await import(SRC + 'views.js'), VT = await import(SRC + 'views_talk.js'), MW = await import(SRC + 'mind_will.js'), X = await import(SRC + 'npc_cross.js'), NN = await import(SRC + 'npc_news.js'), MM = await import(SRC + 'memo.js');
+  const s = await rsvWorld(), folk = rsvFolk(s, R, NL), tw = s.ext[folk[0]].town, [a, b, c] = folk.filter((i) => s.ext[i].town === tw); MM.memOf(s).L.length = 0;
+  for (const i of [a, b, c]) { s.ext[i].tmp = 10; setNpc(s, i, { hunger: 20, copper: 30 }); }
+  assert(X.cross.more.includes(VT.crossView) && NN.barkOf.more === VT.barkView && NN.chatOf.more && NN.chatOf.more.vw, 'branché dans les causeries, les bulles, le coin du feu');
+  const run = (pred, n = 3000) => { for (let h = 1; h < n; h++) { s._vx = null; const x = VT.crossView(s, a, b, Math.imul(h, 2654435761) >>> 0); if (x && pred(x)) return x; } return null; };
+  delete s.ext[a].vw; delete s.ext[b].vw; VW.learnView(s, a, VW.VT.guard, -6, 'abuse');
+  const v = run((x) => x.k === 'view'); assert(v && v.line.length > 12 && v.reply.length > 2, 'un avis et sa réponse : ' + (v && v.line + ' / ' + v.reply));
+  const sw = run((x) => x.k === 'view' && x.agree === 'sway' && (s.ext[b].vw || []).some((y, j) => j % 3 === 2 && y === VW.VW.heard), 6000);
+  assert(sw, 'l\'indécis se laisse gagner et retient l\'avis de l\'autre : ' + JSON.stringify(s.ext[b].vw));
+  // amitié : le pain partagé à qui a faim
+  MW.favor(s, a, b, 80); setNpc(s, b, { hunger: 200 }); (s.ext[a].inv || (s.ext[a].inv = {})).bread = 2; const ib = (s.ext[b].inv || (s.ext[b].inv = {})).bread | 0, e0 = s.events.length;
+  const sh = run((x) => x.k === 'share', 5); assert(sh && s.ext[a].inv.bread === 1 && s.ext[b].inv.bread === ib + 1 && s.events.slice(e0).some((e) => e.t === 'share' && e.a === a && e.b === b), 'il partage son pain : ' + (sh && sh.line));
+  setNpc(s, b, { hunger: 20 }); MW.favor(s, a, b, -400); const jb = run((x) => x.k === 'jab', 5); assert(jb && jb.line && jb.reply, 'il ne peut pas le voir : une pique, une réponse : ' + (jb && jb.line + ' / ' + jb.reply));
+  MW.favor(s, a, b, 320);
+  // un avis par rencontre : l'autre répond sans renchérir
+  s._vx = null; const h0 = 0x9e3779b1; const one = VT.crossView(s, a, b, h0), two = one && one.k === 'view' ? VT.crossView(s, b, a, h0) : null; assert(!two || two.k !== 'view', 'pas deux avis à la suite entre les mêmes');
+  // au coin du feu et en bulle, sans rien changer
+  const vw0 = JSON.stringify(s.ext[b].vw), cv = VT.chatViews(s, a, b, 77); assert(JSON.stringify(s.ext[b].vw) === vw0 && (!cv.length || cv[0][0] && cv[0][1]), 'le coin du feu ne change rien');
+  VW.learnView(s, a, VW.VT.inn, 6, 'drink'); VW.learnView(s, a, VW.VT.work, 6, 'skill'); let bk = 0; for (let h = 0; h < 60; h++) if (VT.barkView(s, a, { h: h << 6 })) bk++; assert(bk > 0 && bk < 60, 'en bulle, une fois sur trois au plus : ' + bk);
+});
+await test('Dialogue : « Que penses-tu de… ? » (le roi, le guet, son bourg, les siens, toi), « Où habites-tu ? » ; le logis du commanditaire et du maître au journal et sur la carte', async () => {
+  const R = await import(SRC + 'reserve.js'), NL = await import(SRC + 'npc_look.js'), IN = await import(SRC + 'interact_npc.js'), QH = await import(SRC + 'quest_home.js'), MD = await import(SRC + 'map_data.js'), Q = await import(SRC + 'quests.js'), Mn = await import(SRC + 'npc_names.js');
+  const s = await rsvWorld(), me = s.playerIdx, folk = rsvFolk(s, R, NL), ks = (i, m) => IN.npcChoices(s, i, m).map((c) => c.k);
+  const i = folk.find((j) => QH.homeAt(s, j) && R.tellOf(s, j, 'home').v === 'tell' && (s.ext[j].spouse >= 0 || (s.ext[j].children || []).length)); assert(i !== undefined, 'un habitant qui dit où il loge');
+  setNpc(s, me, { gridX: getNpc(s, i).gridX + 1, gridY: getNpc(s, i).gridY }); s.ext[i].op = 40;
+  assert(ks(i, 'root').includes('vw') && ks(i, 'root').includes('home'), 'les deux questions sont offertes');
+  const o = IN.npcChoose(s, i, 'vw'); assert(o.mode === 'views' && ks(i, 'views').includes('vw:0') && ks(i, 'views').includes('vw:8') && ks(i, 'views').includes('back') && ks(i, 'views').some((k) => /^vp:/.test(k)), 'les sujets : ' + ks(i, 'views'));
+  for (const k of ks(i, 'views')) if (k !== 'back') { const t = IN.npcChoose(s, i, k).text; assert(t && t.length > 8, k + ' : ' + t); }
+  const kin = ks(i, 'views').find((k) => /^vp:/.test(k)); assert(/C'est (mon|ma) /.test(IN.npcChoose(s, i, kin).text), 'il parle des siens : ' + IN.npcChoose(s, i, kin).text);
+  const ans = new Set(folk.slice(0, 16).map((j) => IN.npcChoose(s, j, 'vw:7').text)); assert(ans.size >= 8, 'chacun sa réponse à « De ton bourg ? » : ' + ans.size + ' / 16');
+  const p0 = (s.pins || []).length, h = IN.npcChoose(s, i, 'home').text, T = QH.whereSay(...QH.homeAt(s, i)).town;
+  assert(/J'habite/.test(h) && h.includes(T) && /carte/.test(h) && s.pins.length === p0 + 1 && s.pins[p0].label === 'Chez ' + Mn.personOf(s, i).first, 'il dit où il loge, et c\'est marqué : ' + h);
+  IN.npcChoose(s, i, 'home'); assert(s.pins.length === p0 + 1, 'une seule marque par logis');
+  const z = folk.find((j) => QH.homeAt(s, j) && R.tellOf(s, j, 'home').v !== 'tell'); if (z !== undefined) assert(!/J'habite/.test(IN.npcChoose(s, z, 'home').text), 'le méfiant ne dit pas où il loge');
+  // la quête : en la confiant, il dit où revenir ; le journal et la carte gardent son logis
+  const gv = folk.find((j) => QH.homeAt(s, j) && Q.questOffer(s, j)); assert(gv !== undefined, 'un commanditaire');
+  IN.npcChoose(s, gv, 'work'); const ac = IN.npcChoose(s, gv, 'accept').text, q = Q.questOf(s, getNpc(s, gv).entityId);
+  assert(q && /viens me voir/.test(ac) && /J'habite/.test(ac), 'il dit où revenir : ' + ac);
+  const qh = QH.questHome(s, q), pl = MD.knownPlaces(s); assert(qh && qh.line && pl.some((p) => p.kind === 'home' && p.x === qh.x && p.y === qh.y && /^Logis de /.test(p.name)), 'son logis sur la carte : ' + (qh && qh.line));
+  // le maître d'apprentissage
+  const m = folk.find((j) => j !== gv && QH.homeAt(s, j)); s.ext[me].ap = [m, 0, 0, s.day, getNpc(s, m).entityId];
+  assert(QH.masterHome(s) && MD.knownPlaces(s).some((p) => p.kind === 'home' && p.name === 'Maître ' + Mn.personOf(s, m).first), 'le logis du maître, pour revenir vers lui');
+  delete s.ext[me].ap; assert(!MD.knownPlaces(s).some((p) => /^Maître /.test(p.name)), 'apprentissage fini : plus de marque');
+  const ui = await src('ui_quests'), ap = await src('apprentice_hero'), pt = await src('npc_patience'), sc = await src('sim_core');
+  assert(/questHome\(s, q\)/.test(ui) && /masterHome\(s\)/.test(ui) && /setWaypoint/.test(ui) && /homeLine\.back/.test(ap) && /\|vw\|home\|/.test(pt) && /installViews\(s\)/.test(sc) && /stepViewsDay\(s\)/.test(sc), 'journal, apprentissage, patience, cœur : branchés');
+});
+// <<< tests avis et parole
 const ok = results.filter((r) => r[0]).length;
 const lines = results.map((r) => (r[0] ? '✅ ' : '❌ ') + r[1] + (r[2] ? '\n   ' + r[2] : ''));
 globalThis.__RESULTS__ = { ok, total: results.length, lines };

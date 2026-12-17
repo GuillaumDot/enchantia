@@ -1,7 +1,7 @@
 // www/src/interact_npc.js — Conversations PNJ (pur, headless) : nouvelles, commerce, quêtes, recrutement, cour, soins, chemin, menaces.
 // Baldur's Gate / Gothic : chaque métier a ses sujets. Choix = [{ k, label, off? }] ; npcChoose(k) -> { text, mode?, close?, combat? }.
 import { MATH_CAPS, LOCATIONS } from './data_world.js';
-import { getNpc, setNpc } from './state.js';
+import { getNpc, setNpc, hash2D } from './state.js';
 import { npcRole } from './npc_look.js';
 import { barterTrade } from './locations.js';
 import { courtNpc } from './family.js';
@@ -28,6 +28,7 @@ import { cartChoices, cartChoose } from './cart_jobs.js';
 import { newsChoices, newsChoose } from './interact_news.js'; import { faceGreet } from './witness_talk.js';
 import { rsvChoices, rsvChoose } from './reserve_talk.js'; // ce qu'il tait, élude ou travestit ; délier sa langue (reserve.js)
 import { memoChoices, memoChoose } from './interact_memo.js'; import { askGreet, memoPrice } from './asks_do.js'; // souvenirs, questions, savoir, héros, recrue (interact_memo.js)
+import { viewChoices, viewChoose } from './views_talk.js'; import { voiced } from './voice.js'; import { homeLine } from './quest_home.js'; // ses avis, sa voix, son logis
 
 const FL = MATH_CAPS.FLAGS, N = {}, P = {};
 export const NAMES = FIRST[0].flatMap((m, k) => [m, FIRST[1][k]]); // homme, femme en alternance (npc_names.js : 64 prénoms chacun)
@@ -63,6 +64,7 @@ export function npcChoices(s, i, mode = 'root') {
   const cj = cartChoices(s, i, mode); if (cj.only) return cj.list; // roulier : pousser, chargement, braquer ; nouvelle d'un attelage en peine (cart_jobs.js)
   const nw = newsChoices(s, i, mode); if (nw.only) return nw.list; // nouvelles : en apporter, raconter ses hauts faits, ce qu'on dit de soi (interact_news.js)
   const mo = memoChoices(s, i, mode); if (mo.only) return mo.list; // réponses à sa question en tête ; souvenirs, savoir, héros du pays (interact_memo.js)
+  const vw = viewChoices(s, i, mode); if (vw.only) return vw.list; // « Que penses-tu de… ? », « Où habites-tu ? » (views_talk.js)
   const n = getNpc(s, i, N), r = roleOf(s, i), p = getNpc(s, s.playerIdx, P), e = ext(s, i), out = [], me = ext(s, s.playerIdx);
   if (mode === 'trade') {
     const inv = shop(s, i);
@@ -76,7 +78,7 @@ export function npcChoices(s, i, mode = 'root') {
   if (mode === 'quest') return [{ k: 'accept', label: 'J\'accepte.' }, { k: 'back', label: 'Pas maintenant.' }];
   if (mode === 'rent') return TOOLS.map((t) => (leaseOf(s, s.playerIdx, t) === i ? { k: 'unrent:' + t, label: `Rendre : ${itemName(t)}` } // location d'outils (owner.js)
     : { k: 'rent:' + t, label: `Louer : ${itemName(t)} (${RENT.fee} c par jour)`, off: leaseOf(s, s.playerIdx, t) >= 0 })).concat({ k: 'back', label: 'Rien de plus.' });
-  out.push(...mo.top, ...rsvChoices(s, i, mode), { k: 'news', label: 'Quelles nouvelles ?' }, ...nw.list, { k: 'who', label: 'Qui es-tu ?' }, { k: 'why', label: 'Qu\'est-ce qui t\'occupe ?' }, ...cj.list); // après un refus : insister, payer, menacer, « Tu mens »
+  out.push(...mo.top, ...rsvChoices(s, i, mode), { k: 'news', label: 'Quelles nouvelles ?' }, ...nw.list, { k: 'who', label: 'Qui es-tu ?' }, { k: 'why', label: 'Qu\'est-ce qui t\'occupe ?' }, ...vw.list, ...cj.list); // après un refus : insister, payer, menacer, « Tu mens »
   if (npcChoose.doing && npcChoose.doing(s, i)) out.push({ k: 'doing', label: 'Que fais-tu en ce moment ?' }); // son geste du moment (mind.js)
   if (r === 'child') return out.concat({ k: 'bye', label: 'Au revoir.' });
   out.push({ k: 'past', label: 'Parle-moi du pays.' });
@@ -123,10 +125,16 @@ function nearestPlace(s, n) {
   return `Pour ${LOC_FR[best.key]}, marche ${dir}, à environ ${Math.round(bd * 2 / 10) * 10} mètres. Je te l'ai marqué sur ta carte.`;
 }
 
-// Exécute le choix k. Le texte est la réplique du PNJ (ou de la narration).
+// Exécute le choix k. Le texte est la réplique du PNJ (ou de la narration), dite de sa voix à lui (voice.js) quand il cause.
+const SAID = /^(news|who|why|past|doing|market|way|work|accept|turnin)$/;
 export function npcChoose(s, i, k) {
+  const r = answer(s, i, k); if (r && r.text && SAID.test(k)) r.text = voiced(s, i, r.text, hash2D(i, s.day, k.length * 13));
+  return r;
+}
+function answer(s, i, k) {
   const n = getNpc(s, i, N), r = roleOf(s, i), p = getNpc(s, s.playerIdx, P), e = ext(s, i);
   const rv = rsvChoose(s, i, k); if (rv) return rv; // il tait, élude ou ment selon ce qu'il t'accorde (reserve_talk.js)
+  const vc = viewChoose(s, i, k); if (vc) return vc; // ses avis, d'où il les tient ; où il habite (views_talk.js)
   const so = socialChoose(s, i, k) || cartChoose(s, i, k); if (so) return so;
   const rl = realmChoose(s, i, k); if (rl) return rl;
   const wr = writeChoose(s, i, k); if (wr) return wr;
@@ -153,7 +161,7 @@ export function npcChoose(s, i, k) {
   if (k === 'work') { const o = questOffer(s, i); return o ? { text: offerText(o), mode: 'quest' } : { text: 'Rien pour l\'instant. Repasse demain.' }; }
   if (k === 'accept') {
     const q = acceptQuest(s, i, nameOf(n, e));
-    return { text: !q ? 'Trop tard, c\'est réglé.' : q.full ? 'Tu as déjà trop d\'engagements. Finis-en d\'abord.' : 'Marché conclu. Je compte sur toi.', mode: 'root' };
+    return { text: !q ? 'Trop tard, c\'est réglé.' : q.full ? 'Tu as déjà trop d\'engagements. Finis-en d\'abord.' : 'Marché conclu. Je compte sur toi. ' + homeLine.back(s, i), mode: 'root' }; // où le retrouver pour rendre la quête (quest_home.js)
   }
   if (k === 'turnin') return { text: turnInQuest(s, i) };
   if (k === 'heal') {
@@ -195,7 +203,7 @@ export function npcChoose(s, i, k) {
   }
   return { text: '' };
 }
-npcChoose.roleOf = roleOf; npcChoose.greet = (s, i) => { const e = s.ext[i] || (s.ext[i] = {}); const t = faceGreet(s, i) || askGreet(s, i) || socialChoose.greet(s, i) || talkGreet(s, i); if (e.op === undefined) e.op = 0; return t; }; // le témoin ou le lecteur de l'avis qui le reconnaît (witness_talk.js), puis renommée, foyer, justice ; sinon ce qu'il voit ou fait. On se parle : on se connaît désormais
+npcChoose.roleOf = roleOf; npcChoose.greet = (s, i) => { const e = s.ext[i] || (s.ext[i] = {}); const t = faceGreet(s, i) || askGreet(s, i) || socialChoose.greet(s, i) || voiced(s, i, talkGreet(s, i), hash2D(i, s.day, 5)); if (e.op === undefined) e.op = 0; return t; }; // le témoin ou le lecteur de l'avis qui le reconnaît (witness_talk.js), puis renommée, foyer, justice ; sinon ce qu'il voit ou fait. On se parle : on se connaît désormais
 npcChoose.questLog = questLog; rsvChoose.run = npcChoose; rsvChoose.more = (s, i) => knackSay(s, i) + masterLine(s, i) + (npcChoose.whoMore ? npcChoose.whoMore(s, i) : ''); // la question reposée quand sa langue se délie
 npcChoose.questState = questState; // 0 rien, 1 à prendre, 2 en cours, 3 à rendre (marqueurs, dialogue)
 npcChoose.market = { shop, STOCK, sellPrice }; // les mêmes étals et les mêmes prix pour les habitants entre eux (mind_trade.js)

@@ -5,7 +5,8 @@
 // Sert à repérer une réponse qui ne colle pas à la question, une contradiction, un secret qui fuit.
 //   node tools/talk.mjs [bourg=brumeval] [--seed 7] [--n 12] [--hours 9] [--q who,why,past,news,doing,r_life,w_ask] [--op 0] [--days 0]
 //   --hours : heures de jeu simulées avant (routines en place) ; --days : jours entiers ; --op : opinion de chacun sur le héros ;
-//   --only bandit|guard|… : un métier ; --pairs N : N échanges entre habitants (npc_cross) à afficher.
+//   --only bandit|guard|… : un métier ; --pairs N : N échanges entre habitants (npc_cross) à afficher ;
+//   --views : les avis de chacun (sujet:valeur/raison, views.js) et ce qu'il répond à « Que penses-tu de… ? » ; --kinds : décompte des échanges par genre.
 import { pathToFileURL } from 'url';
 import { srcDir } from './lib/repo.mjs';
 
@@ -32,6 +33,12 @@ for (const i of L.slice(0, n)) {
   console.log(`  accueil : ${g}`);
   const keys = new Set(IN.npcChoices(s, i, 'root').map((c) => c.k));
   for (const k of Qs) if (keys.has(k)) { const r = IN.npcChoose(s, i, k) || {}; console.log(`  ${k.padEnd(6)}: ${r.text || '(rien)'}`); }
+  if (argv.includes('--views')) {
+    const VW = await imp('views'), vs = VW.viewsOf(s, i).map((v) => `${VW.VIEW[v.t]}:${v.v}/${v.why}`).join(' '), hv = VW.heroView(s, i);
+    console.log(`  avis    : ${vs} | héros:${hv.v}/${hv.why}${e.vw ? '  appris ' + JSON.stringify(e.vw) : ''}`);
+    for (const c of IN.npcChoices(s, i, 'views').filter((c) => c.k !== 'back')) console.log(`  ${c.k.padEnd(6)}: ${(IN.npcChoose(s, i, c.k) || {}).text || '(rien)'}`);
+    const h = IN.npcChoose(s, i, 'home'); if (h && h.text) console.log(`  home  : ${h.text}`);
+  }
   const extra = IN.npcChoices(s, i, 'root').filter((c) => /^rs_/.test(c.k)).map((c) => c.label); if (extra.length) console.log(`  choix   : ${extra.join(' | ')}`);
 }
 const pairs = +opt('--pairs', 0);
@@ -39,6 +46,7 @@ if (pairs) {
   const CX = await imp('npc_cross'), out = [];
   for (let k = 0; k < 2880 && out.length < pairs; k++) { core.simTick(s); for (const ev of state.drainSimEvents(s) || []) if (ev.t === 'cross' && out.length < pairs) out.push(ev); }
   console.log(`\nÉchanges entre habitants (npc_cross) : ${out.length}`);
+  if (argv.includes('--kinds')) { const K = {}; for (const ev of out) K[ev.k] = (K[ev.k] | 0) + 1; console.log('  genres : ' + JSON.stringify(K)); }
   for (const ev of out) console.log(`  j${ev.day} ${ev.k.padEnd(6)} ${NN.personOf(s, ev.a).first} -> ${NN.personOf(s, ev.b).first} : ${ev.line}${ev.reply ? '  /  ' + ev.reply : ''}`);
   void CX;
 }
