@@ -84,6 +84,7 @@ export function feedFight(app, ev) {
   for (const e of ev) if ((e.t === 'hit' || e.t === 'miss') && e.a >= 0) strike(app, s, e, B && B.get(e.a * 4096 + e.d)); // les coups d'abord : leur instant de contact
   for (const e of ev) {
     const t = e.t;
+    if (t === 'fall' && ev.some((x) => x.t === 'climb_fall' && x.idx === e.idx)) continue; // tombé d'une paroi, jambe brisée : à terre au contact du sol, pas en l'air (climb_drop.js)
     if (t === 'fall' || t === 'ko') { const m = meshOf(app, e.idx); if (!human(m)) continue; // il tombe quand le coup arrive, pas avant
       if (t === 'ko') m.userData.koV = 1; // assommé : il tombe sans un réflexe (clips_fall.knock_out)
       const go = () => { m.userData.lateFall = 0; if (m.parent !== null) playAction(m, 'down'); };

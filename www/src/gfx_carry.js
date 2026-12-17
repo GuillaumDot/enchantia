@@ -92,9 +92,10 @@ function layout(c, drawn, toolHand, pad = PAD0) {
     const q = free[j], b = WEAPON_MATRIX[k] && WEAPON_MATRIX[k].base, W = b ? armParts(armParts.has(b) ? b : 'dagger', { ...metOf(k), sh: 1 }) : gearParts(k), down = b === 'dagger' || b === 'sword' || b === 'sling';
     if (q && W) P(hips, W, q[0], q[1] - (b && !down ? 0.45 : 0), q[2], down ? PI : 0, Math.atan2(q[0], q[2]), 0, b ? 0.8 : 1);
   });
-  if (c.lit === 2) { if (!O.L && !(drawn && c.w === 'bow')) O.T = 'L'; else if (!O.R) O.T = 'R'; else P(hips, gearParts('lantern'), -0.2, 0, 0.12, 0, 0, 0); } // la lanterne pend à la main gauche, sinon à la droite, sinon à la ceinture
+  if (c.lit && c.up) P(chest, gearParts(c.lit === 2 ? 'lantern' : 'torch'), 0.13, -0.08, zb - 0.07, 0, 0, c.lit === 2 ? 0 : 0.5); // en grimpe : les mains aux prises, la lumière pend au dos
+  else if (c.lit === 2) { if (!O.L && !(drawn && c.w === 'bow')) O.T = 'L'; else if (!O.R) O.T = 'R'; else P(hips, gearParts('lantern'), -0.2, 0, 0.12, 0, 0, 0); } // la lanterne pend à la main gauche, sinon à la droite, sinon à la ceinture
   else if (c.lit) { if (!O.R && !(drawn && c.w === 'bow')) O.T = 'R'; else if (!O.L) O.T = 'L'; else P(chest, gearParts('torch'), -0.32, 0.02, 0.22, 0, 0, 0.1); } // la torche se tient : main droite, la gauche si l'arme est tirée (arc bandé : elle reste au côté)
-  if (toolHand && (O[toolHand] || O.T === toolHand)) O.hideTool = 1;
+  if (toolHand && (c.up || O[toolHand] || O.T === toolHand)) O.hideTool = 1;
   return O;
 }
 
@@ -126,7 +127,7 @@ function mount(mesh, S, c, drawn) {
   for (const o of S.objs) if (o.parent) o.parent.remove(o);
   S.objs.length = 0;
   stray(L, 1); // armes d'avant (attachGear), passées aux mains du modèle riggé
-  const th = u.look && u.look.tool ? (u.look.tool === 'lantern' ? 'L' : 'R') : '', pad = carryPad(u.look), O = layout(c, drawn, th, pad), sg = carrySig(c, drawn) + '|' + pad.k;
+  const th = u.look && u.look.tool ? (u.look.tool === 'lantern' ? 'L' : 'R') : '', pad = carryPad(u.look), O = layout(c, drawn, th, pad), sg = carrySig(c, drawn) + (c.up ? '^' : '') + '|' + pad.k;
   u.capeHold = pad.cape && O.chest.length ? 1 : 0; S.pad = pad; // la cape reste sous ce qui est sanglé au dos (human_anim.capeSway) ; la main qui dégaine vise la place sur l'habit (gfx_reach.aim)
   const add = (o, at) => { if (o && at) { at.add(o); S.objs.push(o); } };
   add(bake(O.chest, 'C|' + sg), A.chest); add(bake(O.hips, 'H|' + sg), A.hips);
@@ -164,7 +165,8 @@ export function stepCarryGfx(ctx, s, p, dt) {
       S.want = want; const hero = i === s.playerIdx && wieldWhy(s, i) === 'fight'; // le geste de début de combat est joué par anim_live
       S.hold = 0; S.t = hero || gesture(mesh, c, want) ? S.hold || SWAP[want ? 0 : 1] : 0.05;
     }
-    if (carrySig(c, S.shown) + '|' + carryPad(u.look).k !== S.sig || S.lod !== u.rig.cur || stray(u.rig.lods[u.rig.cur], 0)) { mount(mesh, S, c, S.shown); n++; }
+    c.up = u.cbR !== undefined ? 1 : 0; // en grimpe (climb_fx.js) : lumière au dos, outil rangé
+    if (carrySig(c, S.shown) + (c.up ? '^' : '') + '|' + carryPad(u.look).k !== S.sig || S.lod !== u.rig.cur || stray(u.rig.lods[u.rig.cur], 0)) { mount(mesh, S, c, S.shown); n++; }
     u.armed = S.shown && c.w && c.w !== 'bow' && c.w !== 'crossbow' ? ARMED[wieldWhy(s, i) === 'duty' ? 1 : 0] : 0; // lame tirée hors combat : en garde basse (anim_flow, fight_idle)
   }
   return n;

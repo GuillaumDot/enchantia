@@ -701,7 +701,7 @@ Object.assign(EXPORTS, {
   gfx_bivouac: 'campDrivers' });
 // <<< mine et corons
 // >>> anim : listes ajoutées à part, pour ne pas heurter les lignes partagées (tools/addmod.mjs)
-CORE.push('fight_read', 'clips_guard', 'hit_read', 'clips_fall'); ALL.push('fight_read', 'strike_fx', 'clips_guard', 'hit_read', 'clips_fall', 'rig_add', 'stagger_fx', 'hit_body', 'fight_tire');
+CORE.push('fight_read', 'clips_guard', 'hit_read', 'clips_fall', 'climb_land'); ALL.push('fight_read', 'strike_fx', 'clips_guard', 'hit_read', 'clips_fall', 'rig_add', 'stagger_fx', 'hit_body', 'fight_tire', 'climb_land', 'climb_cog', 'climb_drop');
 Object.assign(EXPORTS, {
   fight_read: 'READ HEAVY warpOf warpT warpK lockLeft stopOf guardDir guardClip cutOf',
   strike_fx: 'strikeAt halt',
@@ -711,7 +711,10 @@ Object.assign(EXPORTS, {
   rig_add: 'addOf addAxes addTurn addLift addDrop addUndo',
   stagger_fx: 'STAGGER stagger stepStagger',
   hit_body: 'HB hitBody takeHit deflect stepHitBody',
-  fight_tire: 'tireAdd stepTire' });
+  fight_tire: 'tireAdd stepTire',
+  climb_land: 'LAND landOf dropT dropAt',
+  climb_cog: 'COG',
+  climb_drop: 'dropBody stepDrop' });
 // <<< anim
 const assert = (c, m) => { if (!c) throw new Error(m || 'assertion'); };
 async function test(name, fn) { try { await fn(); results.push([true, name]); } catch (e) { results.push([false, name, e && (e.stack || e.message) || String(e)]); } }
@@ -7846,6 +7849,47 @@ await test('Encaisser : un ressort par zone (tête, bras, jambe) selon force, ar
   HBm.hitBody(m, 1, 1.5, 'cut', {}); const a1 = post(10); for (let k = 0; k < 120; k++) AF.flowStep(F, L, u, 1 / 60, m);
   HBm.hitBody(m, 1, 1.5, 'cut', {}); const a2 = post(10);
   assert(a1 > 0.15 && a2 > 0.15, 'tête rejetée : ' + a1.toFixed(2) + ' puis ' + a2.toFixed(2) + ' rad après 2 s sans retouche');
+});
+await test('Grimper, le corps : bassin sur les trois appuis avant chaque prise, épaule jamais au-delà de 135°, allonge 0,97, fatigue d\'accroche (tremble, se secoue), rétablissement genou ou coudes, réception graduée 1 / 2 / 3 / 5 m', async () => {
+  const LD = M.climb_land, CH = M.climb_holds, AL = await import(SRC + 'anim_lib.js'), FX = await import(SRC + 'climb_fx.js'), GE = await import(SRC + 'gest_events.js'), THREE = await import('./vendor/three.module.min.js');
+  // réception : la hauteur, puis l'adresse, la charge, les jambes, le souffle, l'os brisé
+  const ag = { lvl: 25, load: 0.1, wind: 0.8 };
+  assert(LD.landOf(1) === 'land_soft' && LD.landOf(2) === 'land_crouch' && LD.landOf(3, ag) === 'land_roll' && LD.landOf(3) === 'down' && LD.landOf(5, ag) === 'down', '1 m amortie, 2 m main au sol, 3 m roulée si adroit, 5 m à terre');
+  assert(LD.landOf(3, { ...ag, load: 0.6 }) === 'down' && LD.landOf(3, { ...ag, legs: 4 }) === 'down' && LD.landOf(3, { ...ag, wind: 0.1 }) === 'down' && LD.landOf(1.4, { bone: 1 }) === 'land_hard' && LD.landOf(2, { bone: 1 }) === 'down', 'chargé, jambe blessée, à bout de souffle, os brisé : réception lourde ou à terre');
+  assert(Math.abs(LD.dropT(4.905) - 1) < 1e-9 && LD.dropAt(4.905, 1) === 0 && Math.abs(LD.dropAt(2, 0.3) - (2 - 0.5 * 9.81 * 0.09)) < 1e-9, 'chute libre');
+  assert(GE.simGestures({ t: 'climb_fall', idx: 0, h: 1 }, { playerIdx: 0 }).length === 0, 'la réception se joue au sol, pas au départ de la chute');
+  const I = (n) => AL.libInfo(n);
+  assert(I('land_soft').d === 0.35 && I('land_crouch').ev.some((e) => e[1] === 'thud') && I('mantle_knee').src.next === 'climb_perch' && I('mantle_elbow').src.next === 'climb_perch' && I('mantle_elbow').d > I('mantle_knee').d, 'clips : réceptions, rétablissements qui finissent accroupis sur l\'appui');
+  for (const n of ['climb_up', 'climb_hang', 'climb_perch', 'mantle_knee', 'mantle_elbow', 'fall_air']) { const ua = [...String(AL.LIB[n].k).matchAll(/\bua[LR]?:(-?[\d.]+)/g)].map((x) => +x[1]); assert(ua.length && ua.every((v) => v >= -2.36 - 1e-9), `${n} : épaule au plus 135° (${Math.min(...ua)})`); }
+  // rétablissement : genou si le souffle est là, coudes sinon, au rythme de la montée
+  const cl = (h, st) => FX.climbPose({ x0: 0, y0: 0, x: 1, y: 0, h, top: 5, k: 'wall', hold: 1, ph: 'up', dn: 0, cliff: 0, st, max: 100, v: 0.7, wait: 0 }, {});
+  const a = cl(4.5, 80), b = cl(4.5, 30); assert(a.clip === 'mantle_knee' && b.clip === 'mantle_elbow' && Math.abs(a.rate - 1.4) < 1e-9 && cl(3, 80).clip === 'climb_up', 'dernier mètre : ' + a.clip + ' / ' + b.clip + ' (vitesse ' + a.rate.toFixed(2) + ')');
+  // le membre attend sur sa prise avant de partir (le poids passe sur les trois autres), puis part
+  const L = CH.limbsAt('wall', 9, 0.95); let hy = 0.95, wait = 0, gone = 0;
+  for (let k = 0; k < 90 && !gone; k++) { hy += 0.5 / 30; CH.stepLimbs(L, hy, 5, 1 / 30, true, 0.12); for (const m of L.m) { if (m.go && m.t < 0) wait++; if (m.t > 0 && m.t < 1) gone = 1; } }
+  assert(wait > 0 && gone, 'préparation sur la prise, puis départ');
+  // dans le moteur : bassin vers les appuis, épaule bornée, allonge, main secouée
+  const AB = await import(SRC + 'anim_blend.js'); await import(SRC + 'climb_cog.js'); const H = AB.ANIM_HOOKS, COG = M.climb_cog ? M.climb_cog.COG : (await import(SRC + 'climb_cog.js')).COG;
+  const mesh = new THREE.Object3D(), root = new THREE.Object3D(), mk = (n, par, x, y) => { const o = new THREE.Bone(); o.name = n; o.position.set(x, y, 0); par.add(o); return o; };
+  mesh.add(root); const hips = mk('Hips', root, 0, 0.95), ch = mk('Chest', mk('Spine', hips, 0, 0.12), 0, 0.18); mk('Head', mk('Neck', ch, 0, 0.2), 0, 0.1);
+  for (const [sd, x] of [['_L', 0.18], ['_R', -0.18]]) { mk('Hand' + sd, mk('LowerArm' + sd, mk('UpperArm' + sd, ch, x, 0.15), 0, -0.28), 0, -0.26); mk('Foot' + sd, mk('LowerLeg' + sd, mk('UpperLeg' + sd, hips, x / 1.8, -0.05), 0, -0.42), 0, -0.42); }
+  mesh.updateMatrixWorld(true);
+  const V = (x, y, z) => new THREE.Vector3(x, y, z), G = { P: [V(0.25, 2.05, 0.25), V(-0.25, 1.75, 0.3), V(0.15, 0.3, 0.3), V(-0.15, 0.5, 0.3)], w: [1, 1], n: V(0, 0, -1), wl: [1, 1, 1, 1], hh: 0, L: { m: [{ t: 0.5 }, { t: 1 }, { t: 1 }, { t: 1 }] } };
+  const Lr = { root }, R = { flow: { rest: { k: 1 } } }, u = { grip: G, cbR: 1, entityId: 3 }, B = (n) => root.getObjectByName(n), w = (n) => B(n).getWorldPosition(new THREE.Vector3());
+  const elev = (sd) => { const s = w('UpperArm' + sd), e = w('LowerArm' + sd), c = w('Neck').sub(w('Chest')).normalize(); return Math.acos(-e.sub(s).normalize().dot(c)); };
+  let hx = 0, hz = 0, el = 0, reach = 0; const frame = () => { H.climbPre(R, Lr); mesh.updateMatrixWorld(true); H.climbPost(R, Lr, u, 1 / 60, mesh); mesh.updateMatrixWorld(true); };
+  for (let k = 0; k < 40; k++) { frame(); const p = w('Hips'); hx = p.x; hz = p.z; el = Math.max(el, elev('_L'), elev('_R')); reach = Math.max(reach, w('Hand_L').distanceTo(w('UpperArm_L')) / (0.28 + 0.26)); }
+  assert(hx < -0.05 && hz > 0.02 && el < COG.sh + 0.03 && reach < 0.97 + 1e-3, `main gauche en route : bassin ${(-hx * 100).toFixed(0)} cm vers la droite, ${(hz * 100).toFixed(0)} cm vers la paroi ; épaule ${(el * 180 / Math.PI).toFixed(0)}° ; allonge ${reach.toFixed(3)}`);
+  G.L.m[0].t = 1; for (let k = 0; k < 60; k++) frame(); assert(Math.abs(w('Hips').x) < 0.01, 'les quatre appuis tenus : le bassin revient au milieu');
+  u.cbR = 0.3; let lo = 1, back = 0; for (let k = 0; k < 60 * 4; k++) { frame(); lo = Math.min(lo, G.wl[0], G.wl[1]); if (lo === 0 && G.wl[0] === 1 && G.wl[1] === 1) back = 1; }
+  assert(lo === 0 && back, 'sous 35 % de souffle, pieds posés : une main lâche, se secoue, puis reprend sa prise');
+  // la chute jouée : bras qui battent, chute libre, puis debout et la réception (vu en vraie partie : la tenue de chute restait après)
+  const CD = await import(SRC + 'climb_drop.js'), w0 = createWorldState(7), hero = spawn(w0, { gridX: 0, gridY: 0, level: 5, bitFlags: FL.PLAYER }), fall = (h, dmg) => { const log = [], o = new THREE.Object3D(); new THREE.Object3D().add(o); o.userData = { mv: { lift: h }, lift: h, rig: { play: (mm, n) => log.push(n), has: () => true } };
+    CD.dropBody({ ctx: {} }, w0, o, { idx: hero, h, dmg }); let t = 0; while (o.userData.lift > 0 && t < 3) { CD.stepDrop(w0, 1 / 60); t += 1 / 60; } CD.stepDrop(w0, 1 / 60); return [log.join(' '), t]; };
+  const [l2, t2] = fall(2, 0), [l5] = fall(5, 30);
+  assert(l2 === 'fall_air idle land_crouch' && Math.abs(t2 - LD.dropT(2)) < 0.03 && /^fall_air fall$/.test(l5), 'chute de 2 m : ' + l2 + ' en ' + t2.toFixed(2) + ' s ; 5 m : ' + l5);
+  assert(/c\.lit && c\.up/.test(await src('gfx_carry')) && /stepDrop/.test(await src('climb_fx')), 'lanterne au dos en grimpant ; chute branchée');
+  const fe = /x\.t === 'climb_fall' && x\.idx === e\.idx/; assert(fe.test(await src('fight_fx')) && fe.test(await src('combat_fx')), 'jambe brisée en tombant d\'une paroi : à terre au contact du sol, pas en l\'air');
 });
 // <<< tests anim réaliste
 const ok = results.filter((r) => r[0]).length;

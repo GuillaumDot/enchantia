@@ -84,7 +84,7 @@ export function simGestures(e, s, P = s.playerIdx) {
     case 'ghost_banish': return ok(e.by) ? [G(e.by, 'ward_off', null, i)] : [];
     // --- grimpe, vol (fil Grimpe) ---
     case 'climb_over': return ok(i) ? [G(i, 'vault', null, -1, { cd: 1 })] : [];
-    case 'climb_fall': return ok(i) && (e.h || 0) < 1.5 ? [G(i, 'land_hard', null, -1, { cd: 1 })] : [];
+    case 'climb_fall': return []; // la chute et la réception se jouent au contact du sol (climb_drop.js)
     case 'fly_end': return ok(i) ? [G(i, 'land_roll', null, -1, { cd: 1 })] : [];
     case 'climb_giveup': return ok(i) ? [G(i, 'shrug', null, -1, { cd: 5 })] : [];
     // --- objets lourds, charrettes (fils Objets, Rouliers) ---

@@ -15,7 +15,7 @@ export const HOLD = Object.freeze({
 const DEF = HOLD.wall;
 // Membres : 0 main gauche, 1 main droite, 2 pied gauche, 3 pied droit. Côté (x) et fenêtre de confort autour de la hanche (m) :
 // [idéal, plus bas toléré, plus haut toléré]. Une main sous « plus bas » lâche et remonte ; un pied au-dessus de « plus haut » descend.
-export const LIMB = Object.freeze({ side: [-1, 1, -1, 1], win: [[0.95, 0.55, 1.4], [0.95, 0.55, 1.4], [-0.5, -0.86, -0.15], [-0.5, -0.86, -0.15]], move: [0.24, 0.24, 0.26, 0.26], arc: [0.12, 0.12, 0.08, 0.08] });
+export const LIMB = Object.freeze({ side: [-1, 1, -1, 1], win: [[0.95, 0.55, 1.4], [0.95, 0.55, 1.4], [-0.5, -0.86, -0.15], [-0.5, -0.86, -0.15]], move: [0.24, 0.24, 0.26, 0.26], arc: [0.12, 0.12, 0.08, 0.08], prep: 0.12 }); // prep : le temps de porter le poids sur les trois autres avant de lâcher (s)
 const NEXT = [3, 2, 1, 0]; // main gauche puis pied droit, main droite puis pied gauche : la diagonale qui tient le corps
 
 export const holdOf = (k) => HOLD[k] || DEF;
@@ -37,19 +37,21 @@ export function limbsAt(k, seed, hy) {
 
 // Une image : la hanche est à hy (montée si up, descente sinon), top = hauteur du faîte. Une main et un pied au plus bougent ensemble (la
 // diagonale) : le membre quitte sa prise et suit un arc (z : écart de la paroi) jusqu'à la suivante, d'autant plus vite qu'il est en retard.
-// Retourne le masque des membres qui viennent de saisir leur prise (bit j) : le son, la poussière.
-export function stepLimbs(L, hy, top, dt, up = true) {
-  let grabbed = 0;
+// Avant de partir, il reste prep secondes sur sa prise (t < 0) : le corps porte son poids sur les trois autres (climb_cog.js). a.go : un
+// départ neuf (climb_grip.js le lit puis l'efface). Retourne le masque des membres qui viennent de saisir leur prise (bit j) : le son.
+export function stepLimbs(L, hy, top, dt, up = true, prep = LIMB.prep) {
+  let grabbed = 0; const v = L.hy === undefined || dt <= 0 ? 0 : (hy - L.hy) / dt; L.hy = hy; L.hv = (L.hv || 0) + (v - (L.hv || 0)) * Math.min(1, dt * 6);
+  const lead = Math.max(0, up ? L.hv : -L.hv) * prep * 1.5; // le temps de préparation se prend d'avance : le membre part plus tôt, pas plus loin
   for (let j = 0; j < 4; j++) {
     const a = L.m[j]; if (a.t >= 1) continue;
-    a.t = Math.min(1, a.t + dt / a.d); const k = a.t * a.t * (3 - 2 * a.t);
-    a.x = a.fx + (a.tx - a.fx) * k; a.y = a.fy + (a.ty - a.fy) * k; a.z = Math.sin(Math.PI * a.t) * LIMB.arc[j];
+    a.t = Math.min(1, a.t + dt / a.d); const e = Math.max(0, a.t), k = e * e * (3 - 2 * e);
+    a.x = a.fx + (a.tx - a.fx) * k; a.y = a.fy + (a.ty - a.fy) * k; a.z = Math.sin(Math.PI * e) * LIMB.arc[j];
     if (a.t >= 1) { a.x = a.tx; a.y = a.ty; a.i = a.ti; a.z = 0; L.last = j; grabbed |= 1 << j; }
   }
   for (let g = 0; g < 4; g += 2) { // mains (0, 1) puis pieds (2, 3)
     if (L.m[g].t < 1 || L.m[g + 1].t < 1) continue;
     let pick = -1, worst = 0;
-    for (let j = g; j < g + 2; j++) { const r = L.m[j].y - hy, w = LIMB.win[j], miss = up ? w[1] - r : r - w[2]; if (miss > worst) { worst = miss; pick = j; } }
+    for (let j = g; j < g + 2; j++) { const r = L.m[j].y - hy, w = LIMB.win[j], miss = (up ? w[1] - r : r - w[2]) + lead; if (miss > worst) { worst = miss; pick = j; } }
     const n = NEXT[L.last]; if (n >= g && n < g + 2 && pick >= 0 && worst < 0.25) { const rn = L.m[n].y - hy, wn = LIMB.win[n]; if (up ? rn < wn[1] + 0.15 : rn > wn[2] - 0.15) pick = n; } // la diagonale d'abord
     if (pick < 0) continue;
     const a = L.m[pick], foot = pick > 1;
@@ -58,7 +60,7 @@ export function stepLimbs(L, hy, top, dt, up = true) {
     const p = holdAt(L.k, L.seed, Math.max(0, i), LIMB.side[pick], foot, _H); // objet de travail réutilisé : lu aussitôt
     if (up && (foot ? p.y > top - 0.25 : a.y >= top - 0.05)) continue; // au faîte : la main reste sur l'arête, le pied ne monte pas plus haut que la paroi
     if (!foot && p.y > top - 0.04) p.y = top - 0.04; // la main sur l'arête du faîte
-    a.fx = a.x; a.fy = a.y; a.tx = p.x; a.ty = p.y; a.ti = p.i; a.t = 0; a.d = LIMB.move[pick] / (1 + 2 * Math.max(0, worst - 0.2)); // en retard : plus vif
+    a.fx = a.x; a.fy = a.y; a.tx = p.x; a.ty = p.y; a.ti = p.i; a.d = LIMB.move[pick] / (1 + 2 * Math.max(0, worst - 0.2)); a.t = worst > 0.3 ? 0 : -prep / a.d; a.go = 1; // en retard : plus vif, sans temps de préparation
   }
   return grabbed;
 }

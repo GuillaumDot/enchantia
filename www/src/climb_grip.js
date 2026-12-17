@@ -8,7 +8,7 @@ import * as THREE from '../vendor/three.module.min.js';
 import { MATH_CAPS } from './data_world.js';
 import { groundSmooth } from './loco.js';
 import { hash2D } from './state.js';
-import { holdOf, limbsAt, stepLimbs } from './climb_holds.js';
+import { holdOf, limbsAt, stepLimbs, LIMB } from './climb_holds.js';
 import { playAt } from './audio.js';
 
 const CM = MATH_CAPS.CELL_M;
@@ -124,17 +124,18 @@ export function stepGrip(app, m, c, f, dt, hero) {
   g.t -= dt; if (g.t <= 0) { g.t = GRIP.probe; probe(S, Math.min(hy, c.top - 0.1)); }
   if (!g.L) { g.L = limbsAt(c.k, S.seed, hy); for (let j = 0; j < 4; j++) { const a = g.L.m[j]; snap(S, c.k, a.x, a.y, j > 1, c.top, g.B[j]); g.A[j].copy(g.B[j]); g.P[j].copy(g.B[j]); } }
   const want = phase(c), k = Math.min(1, dt * GRIP.fade); g.w[0] += (want[0] - g.w[0]) * k; g.w[1] += (want[1] - g.w[1]) * k;
-  const got = c.ph === 'top' || c.ph === 'fly' ? 0 : stepLimbs(g.L, hy, c.top, dt, up);
-  if (c.ph === 'top' && !c.hold && !g.hang) { g.hang = 1; for (let j = 0; j < 2; j++) { const a = g.L.m[j]; a.fx = a.x; a.fy = a.y; a.tx = (j ? 1 : -1) * 0.22; a.ty = c.top; a.t = 0; a.d = 0.3; g.A[j].copy(g.P[j]); snap(S, c.k, a.tx, a.ty, false, c.top, g.B[j]); } } // pendu au faîte : les deux mains sur l'arête
+  const r = u.cbR ?? 1, prep = LIMB.prep * (r < 0.5 ? 1.6 : 1) * (r < 0.15 ? 2 : 1); // fatigué : plus long à porter son poids avant de lâcher
+  const got = c.ph === 'top' || c.ph === 'fly' ? 0 : stepLimbs(g.L, hy, c.top, dt, up, prep);
+  if (c.ph === 'top' && !c.hold && !g.hang) { g.hang = 1; for (let j = 0; j < 2; j++) { const a = g.L.m[j]; a.fx = a.x; a.fy = a.y; a.tx = (j ? 1 : -1) * 0.22; a.ty = c.top; a.t = 0; a.go = 1; a.d = 0.3; g.A[j].copy(g.P[j]); snap(S, c.k, a.tx, a.ty, false, c.top, g.B[j]); } } // pendu au faîte : les deux mains sur l'arête
   if (c.ph !== 'top') g.hang = 0; else if (g.hang) stepLimbs(g.L, c.top - 0.95, c.top, dt, true); // pendu : les mains finissent leur geste, aucune ne repart
   for (let j = 0; j < 4; j++) {
     const a = g.L.m[j];
-    if (a.t === 0) { g.A[j].copy(g.P[j]); snap(S, c.k, a.tx, a.ty, j > 1, c.top, g.B[j]); }
-    const e = a.t >= 1 ? 1 : sm(a.t); g.P[j].lerpVectors(g.A[j], g.B[j], e).addScaledVector(S.n, a.z);
+    if (a.go) { a.go = 0; g.A[j].copy(g.P[j]); snap(S, c.k, a.tx, a.ty, j > 1, c.top, g.B[j]); }
+    const e = a.t >= 1 ? 1 : sm(Math.max(0, a.t)); g.P[j].lerpVectors(g.A[j], g.B[j], e).addScaledVector(S.n, a.z);
   }
   if (got && hero) { const s = SND[holdOf(c.k)[3]] || SND.stone; for (let j = 0; j < 4; j++) if (got & (1 << j)) playAt(s[0], g.P[j].x, g.P[j].y, g.P[j].z, s[1] * (j > 1 ? 0.7 : 1), 0.9 + j * 0.07); }
   g.face = S.sw > 0 ? Math.min(S.sw, S.bw ?? S.sw) - GRIP.gap : 0; g.yaw = S.sw > 0 ? Math.atan2(-S.n.x, -S.n.z) : null;
-  const G = u.grip || (u.grip = { P: g.P, w: [0, 0], n: S.n, hh: 0 }); G.P = g.P; G.w[0] = g.w[0]; G.w[1] = g.w[1]; G.n = S.n;
+  const G = u.grip || (u.grip = { P: g.P, w: [0, 0], n: S.n, hh: 0, wl: [1, 1, 1, 1], L: null }); G.P = g.P; G.w[0] = g.w[0]; G.w[1] = g.w[1]; G.n = S.n; G.L = g.L; // G.L : qui tient, qui cherche (climb_cog.js)
   return g;
 }
 
