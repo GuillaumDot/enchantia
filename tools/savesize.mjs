@@ -31,7 +31,7 @@ async function report() {
   let json = null; try { json = JSON.parse(save.saveLocalTlv.text(b)); } catch (e) { /* ancien format */ }
   for (let p = 10; p < b.length - 4;) { const t = dv.getUint8(p), l = dv.getUint32(p + 1, true), u = b.subarray(p + 5, p + 5 + l); blocks.push([t, l]); if (!json && u[0] === 123) try { json = JSON.parse(new TextDecoder().decode(u)); } catch (e) { /* pas le JSON */ } p += 5 + l; }
   console.log(`\njour ${s.day} : ${kb(r.size)} sur ${kb(core.SIM.SAVE_MAX)} (${s.npcCount} êtres, ${s.grid.edits.size} cases retouchées)`);
-  const NAMES = { 1: 'META', 2: 'NPCS (64 o/être)', 3: 'EDITS (8 o/case)', 4: 'FORGED', 5: 'RAW (inventaires, 5 o/objet)', 6: 'DICT', 7: 'JSON', 8: 'FOG', 9: 'JSON compressé', 21: 'ARMS' }; // save.js T
+  const NAMES = { 1: 'META', 2: 'NPCS (64 o/être)', 3: 'EDITS (8 o/case)', 4: 'FORGED', 5: 'RAW (inventaires, 5 o/objet)', 6: 'DICT', 7: 'JSON', 8: 'FOG', 9: 'JSON compressé', 10: 'ÊTRES compressés (colonnes)', 21: 'ARMS' }; // save.js T
   console.log('  blocs : ' + blocks.sort((a, c) => c[1] - a[1]).filter(([, l]) => l >= 512).map(([t, l]) => `${NAMES[t] || 'bloc ' + t} ${kb(l).trim()}`).join(' · '));
   if (!json) return;
   const keys = Object.keys(json).map((k) => [k, len(json[k])]).sort((a, c) => c[1] - a[1]);
