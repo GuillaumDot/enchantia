@@ -47,6 +47,7 @@ import { installWild, stepWildDay } from './wild.js'; import { stepFodderDay } f
 import { installPasture, stepPastureDay } from './pasture.js'; import { stepForestDay } from './forest_life.js'; import { stepFishDay } from './fish_stock.js'; import { stepSmallDay } from './small_life.js'; // faune et flore liées
 import { stepDeadwoodDay } from './deadwood.js'; import { stepNeedUseDay } from './need_use.js'; // bois mort, promesses tenues
 import { installMind, stepMind } from './mind.js'; // cerveau commun : chaque PNJ choisit ses actes parmi les verbes du héros
+import { installBoss, stepBoss } from './boss_tick.js'; // travailler pour un patron, faire route ensemble (boss_*.js, travel_with.js)
 import { LINK as CART_LINK } from './cart_road.js'; import * as relief from './relief.js'; import * as heft from './heft.js'; import * as owner from './owner.js';
 Object.assign(CART_LINK, { relief, heft, owner }); // rouliers : pente réelle, poids et force, propriétaire de la cargaison (une ligne, après tous les imports : pas de cycle)
 import { installWard, stepWard, raiseAlarm } from './ward_watch.js';
@@ -111,6 +112,7 @@ export function installSim(s) {
   installShadows(s); // verres à la taverne, routines apprises, vrais assassins (sneak_tick.js)
   installChores(s); // eau des puits, cruches, abreuvoirs, garde-manger rempli au marché, repas à la taverne, nuit à l'auberge (après installShadows)
   installReserve(s); // ce que chacun consent à dire, et à qui (reserve_talk.js)
+  installBoss(s); // places, commis, route à deux : crochets du cerveau et de la routine (après installMind et installShadows)
   reactTo.smells = smells; // le brigand qui hèle flaire le « je n'ai rien » comme le héros flaire un mensonge (reserve.js -> hail.js)
   s.simOn = true;
   return s;
@@ -146,6 +148,7 @@ export function simTick(s) {
   stepCarrySim(s, clk); // lames tirées ou rangées, cercles tracés d'avance, ce que les témoins en pensent (carry_sim.js)
   stepGhosts(s, clk); stepProwl(s, clk); // les morts sans sépulture apparaissent la nuit près du héros ; les meurtriers tuent loin de lui (ghosts.js, ghost_hunt.js)
   stepErrands(s); stepMateCare(s, clk); stepMateEye(s, clk); // les compagnons vivent leur vie : petites courses, soins, repas, ce qu'ils voient (mate_*.js)
+  stepBoss(s, clk); // la journée chez le patron, les commis, la route à deux (boss_tick.js)
   stepNemesis(s, clk); stepSquadSense(s); stepMemory(s, clk); stepCross(s, clk); // l'ennemi juré revient te chercher, l'allié juré te salue (nemesis_hunt.js) ; l'escouade imite le chef qui se baisse (squad_sense.js) ; les passants se passent nouvelles, souvenirs, avis et savoir (npc_cross.js)
   if (clk && !s.combat) chemStep(s); // huile, feu, vapeur, sang : le sol vit et s'efface (combat_chem.js ; en combat, un pas par tour de table)
   return clk;

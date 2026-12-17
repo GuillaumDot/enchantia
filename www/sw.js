@@ -65,6 +65,7 @@ MODULES.push('act_rank'); // ciblage
 MODULES.push('room_fit', 'room_plan', 'room_walk', 'knock'); // intérieurs repensés
 MODULES.push('hail_lines', 'hail', 'hail_npc', 'hail_hero', 'hail_fx', 'hail_road'); // sommations des brigands
 MODULES.push('cloth_caps', 'gfx_caps', 'arm_clear'); // capsules des habits
+MODULES.push('boss', 'boss_lines', 'boss_day', 'boss_talk', 'boss_npc', 'travel_with', 'boss_tick'); // patrons et route
 const ASSETS = ['./', './index.html', './ui.css', './manifest.json', './icon-192.png', './icon-512.png', './privacy.html', './credits.html', './vendor/three.module.min.js', './vendor/GLTFLoader.js', './vendor/SkeletonUtils.js', './ui_inv.css', './ui_win.css', './ui_fight.css',
   ...MODULES.map((m) => `./src/${m}.js`)];
 ASSETS.push('./ui_prog.css', ...['disciplines', 'weapon_life', 'forge_parts', 'mastery', 'physique', 'feats', 'masters', 'taming', 'squad_bonds', 'practice', 'forge_work', 'alchemy', 'circle', 'ui_disc', 'ui_forge', 'ui_alchemy', 'progress_fx'].map((m) => `./src/${m}.js`)); // progression, forge, domptage, escouade

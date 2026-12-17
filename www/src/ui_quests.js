@@ -4,6 +4,7 @@ import { getNpc } from './state.js';
 import { uiUrl } from './ui_status.js';
 import { questLog, questCard, trackQuest, abandonQuest, MAX_QUESTS } from './quests.js';
 import { getWaypoint, fmtDist } from './map_data.js';
+import { jobCard } from './boss_day.js'; import { WHERE } from './boss_lines.js';
 
 const N = {};
 const CSS = `.qj{max-width:640px}.qj-head{display:flex;align-items:center;gap:8px;margin:0 0 6px}.qj-head img{width:26px;height:26px}.qj-head small{margin-left:auto;color:var(--enc-dim);font-weight:normal}
@@ -28,6 +29,10 @@ export function renderQuestJournal(el, s) {
   style(); el.replaceChildren();
   const box = h('div', 'qj', el), head = h('h4', 'qj-head', box, 'Quêtes'), open = questLog(s).map((q) => [q, questCard(s, q)]).sort((a, b) => b[1].ready - a[1].ready);
   head.prepend(img(null, 'ui_quest_journal')); h('small', '', head, `${open.length} / ${MAX_QUESTS} en cours`);
+  const jc = jobCard(s); // l'ouvrage chez un patron (boss_day.js) : en tête du journal
+  if (jc) { const card = h('div', 'qj-card tr', box), t = h('span', '', card); img(card, 'ui_quest_active'); card.prepend(card.lastChild); h('b', '', t, `Ouvrage chez ${jc.who}`); h('small', '', t, '  ' + (WHERE[jc.t] || ''));
+    h('span', 'qj-goal', card, jc.hours + (jc.working ? ' · au travail' : '')); const sub = h('span', 'qj-sub', card, `Avertissements ${jc.st} / ${jc.tol} · journées faites : ${jc.dw}${jc.ow ? ' · il te doit ' + jc.ow + ' c' : ''}`);
+    if (jc.tech.length) { h('br', '', sub); h('span', 'qj-rw', sub, 'Tours de main : ' + jc.tech.join(', ')); } }
   if (!open.length) h('p', 'muted', box, 'Aucune quête en cours. Cherchez les habitants marqués d\'un « ! » et demandez-leur : « Tu as du travail ? »');
   for (const [q, c] of open) {
     const card = h('div', 'qj-card' + (c.ready ? ' ready' : '') + (q.tr ? ' tr' : ''), box); img(card, c.ready ? 'ui_quest_ready' : 'ui_quest_active');
