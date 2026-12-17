@@ -3,6 +3,7 @@
 // les pierres. Ici : qui sait se hisser (le héros, et ceux que la grimpe a rendus agiles : climb.climbLevel) et le geste « mantle »
 // (clips_climb.js) quand loco signale qu'un corps monte sur une bosse (mv.bm). Une seconde sur deux on refait la liste des proches.
 import './foot_plant.js';
+import './phys_rig.js'; // le corps physique, enchaîné sur foot_plant (pas posés, bassin porté, buste à ressorts)
 import { MATH_CAPS } from './data_world.js';
 import { getNpc } from './state.js';
 import { playAction } from './anim3d.js';
