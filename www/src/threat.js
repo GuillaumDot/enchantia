@@ -13,7 +13,7 @@ import { bloodScent } from './wounds.js';
 import { isFeud, inParty } from './relations.js';
 import { judge, JUDGE } from './judge.js'; import { initOf, opener, awareOf, INIT } from './initiative.js';
 import { sightOf, spot, moved, canHide, noticeR, speedOf } from './perceive.js'; import { strike } from './eco_hunt.js';
-import { hailOn, hailBegin, hailStep } from './hail_hero.js'; // le brigand qui veut ta bourse te hèle avant d'attaquer
+import { hailOn, hailBegin, hailStep } from './hail_hero.js'; import { circleStep } from './mob_pack.js'; // le brigand qui veut ta bourse te hèle avant d'attaquer
 
 const FL = MATH_CAPS.FLAGS, N = {}, P = {}, O = {};
 export const SIGHT = [5, 3, 2]; // rayon de détection (cases) : debout / accroupi / couché
@@ -136,7 +136,7 @@ export function stepThreats(s, st, dt, sprint = false) {
       t.t -= dt; if (d > R + THREAT.leash) { t.st = ST.DOUBT; t.sus = 0.6; t.m = ''; out.push({ k: 'lost', idx: i }); continue; }
       const k = d <= 1 ? 2 : standoff(s, i, n, t, d, p, sprint, out);
       if (k < 0) { delete th[i]; continue; }
-      if (k === 2) go = 1; else if (k === 1) { t.st = ST.CHASE; t.m = ''; t.t = 0; out.push({ k: 'chase', idx: i }); }
+      if (k === 2) go = 1; else if (k === 1) { t.st = ST.CHASE; t.m = ''; t.t = 0; out.push({ k: 'chase', idx: i }); } else circleStep(s, i, n, p, t, dt); // la bête tourne autour de lui (mob_pack.js)
     } else if (t.m === 'hail') { if (hailStep(s, i, n, t, d, p, dt, out) < 0) { delete th[i]; continue; } // il attend la réponse (hail_hero.js)
     } else if (t.st <= ST.DOUBT) {
       if (d <= R) t.sus = Math.min(1, t.sus + dt * (d <= 1 ? 3 : 1.6 / d)); // plus il est près, plus vite il repère

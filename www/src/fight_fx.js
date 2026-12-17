@@ -21,6 +21,7 @@ import { strikeOf, defendOf, guardOf as stanceOf, LEAD, metalOf, famOf } from '.
 import { guarding } from './combat_env.js'; import { guardUp } from './guard_up.js';
 import { partsOf, zoneOf } from './arm_parts.js'; import { zoneAt } from './gfx_grip_heft.js';
 import { strikeAt, halt } from './strike_fx.js'; import { guardDir, guardClip, cutOf, HEAVY } from './fight_read.js';
+import { SPECIES } from './beast_gait.js'; import { contactOf, reachZ, BSTRIKE, MOBP } from './mob_pose.js'; import { packCue, feedMob } from './mob_fx.js';
 import { deflect, stepHitBody } from './hit_body.js'; import { stagger, stepStagger } from './stagger_fx.js'; import { tireAdd, stepTire } from './fight_tire.js'; import { upOf } from './hit_read.js';
 
 const FL = MATH_CAPS.FLAGS, N = {}, N2 = {}, Q = [], DL = new WeakMap(), DEF = new WeakSet(), LAST = new Map(); // LAST : délai du dernier coup reçu par chacun, ce lot-ci
@@ -59,8 +60,22 @@ function pick(au, base, key, part) {
   for (let k = 0; k < 4; k++) { n = strikeOf(base, part, (au.combo = (au.combo | 0) + 1)); if (!P || zoneOf(P, n) === P.z[0]) break; }
   return n;
 }
+// Une bête frappe : le contact tombe au milieu du temps actif de son geste (mob_pose), elle bondit jusqu'à portée de crocs ou de patte,
+// arrêt sur l'impact pour les deux corps (de près seulement) ; l'homme visé esquive juste avant ; le loup suivant de la meute s'apprête.
+function beastBlow(app, s, e, a, m, blow) {
+  const u = a.userData, R = u.rig, S = SPECIES[u.kind], st = S ? S.atk : /^(wyrm|eel)$/.test(u.kind) ? 'wyrm' : 'bite', t = contactOf(st); if (!m || !R) return;
+  DL.set(e, { t, k: blow ? (blow.f >= 1.2 ? 1 : 0) : 0, back: blow && blow.back, fin: e.fin, limb: e.limb, blow }); LAST.set(e.d, t);
+  const hd = R.P && R.P.head && R.rest ? R.rest.get(R.P.head) : null, fz = hd ? (hd.z + (R.info.muz ? R.info.muz[1] : 0.2)) * (a.scale.x || 1) : 0.8; // le bout du museau
+  lunge(a, m, 'beast', '', t, fz + reachZ(st) - 0.6);
+  if (e.t === 'hit') later(t, () => { halt(m, 0); if (u.lodNear && a.parent !== null) R.hs = MOBP.stop; const v = m.userData; if (v.beast && v.lodNear && v.rig) v.rig.hs = MOBP.stop; });
+  else if (human(m) && !(getNpc(s, e.d, N).bitFlags & FL.ASLEEP)) { DEF.add(e); later(Math.max(0, t - 0.14), () => { if (m.parent !== null) defend(m, a, 'dodge', false, null); }); }
+  packCue(app, s, e.a, e.d, t + BSTRIKE[st][1] * 0.5); // le suivant s'apprête quand le premier récupère
+}
+
 function strike(app, s, e, blow) { // un coup (touché, paré ou manqué) d'un humain sur un autre
-  const a = meshOf(app, e.a), m = meshOf(app, e.d); if (!human(a) || e.env) return;
+  const a = meshOf(app, e.a), m = meshOf(app, e.d); if (e.env) return;
+  if (a && a.userData.beast && a.parent !== null) { beastBlow(app, s, e, a, m, blow); return; }
+  if (!human(a)) return;
   const au = a.userData, w = armOf(s, e.a), base = w.base, key = partsOf.key(w), n = e.clip && au.rig.has(e.clip) ? e.clip : pick(au, base, key, e.part); // le geste de la série (combo.js)
   if (au.rig.has(n)) au.strike = n; au.stkM = (e.fin ? 1 : 0) | (e.t === 'miss' ? 2 : 0); // coup final, coup dans le vide (strike_fx)
   const c = au.strike || n, t = contact(au, c), k = blow ? (blow.f >= 2.2 ? 2 : blow.f >= 1.2 ? 1 : 0) : 0, hk = Math.max(k, e.fin || HEAVY.test(c) ? 1 : 0);
@@ -79,7 +94,7 @@ function strike(app, s, e, blow) { // un coup (touché, paré ou manqué) d'un h
 // Événements du cœur (anim_sim.feedSimAnim, avant anim_live et fx_router).
 export function feedFight(app, ev) {
   S.app = app; if (!FIGHTFX.on) return;
-  const s = app.state; let B = null; LAST.clear();
+  const s = app.state; let B = null; LAST.clear(); feedMob(app, ev); // fausse charge d'une bête, appel de la meute (mob_fx)
   for (const e of ev) if (e.t === 'blow') (B || (B = new Map())).set(e.a * 4096 + e.d, e);
   for (const e of ev) if ((e.t === 'hit' || e.t === 'miss') && e.a >= 0) strike(app, s, e, B && B.get(e.a * 4096 + e.d)); // les coups d'abord : leur instant de contact
   for (const e of ev) {

@@ -3,6 +3,9 @@
 // Même interface de pilote que beast_quad / human_anim : { has, play, update }.
 import { GLOBAL_UNIFORMS } from './gfx_materials.js';
 import { ANIM_HOOKS } from './anim_blend.js';
+import { strikeLen, strikePose } from './mob_pose.js'; // frappe du wyrm : recul en S 0,5 s, détente 0,15 s, retour 0,6 s
+
+const PW = {};
 
 const WAVE = { wyrm: [0.18, 7, 0.04], eel: [0.12, 9, 0] }; // [amplitude X, phase le long du corps, amplitude Y]
 
@@ -53,10 +56,9 @@ export function stillDriver(group, kind) { // pilote procédural d'un modèle ri
       if (spd > 0.4 && R.ph < 0.08 && u.lodNear && ANIM_HOOKS.footstep && !R.st) ANIM_HOOKS.footstep(mesh);
       R.st = R.ph < 0.08;
     } else { // wyrm / anguille : le corps ondule côté GPU ; ici la respiration, le balancement de guet, le cabré puis la frappe, le recul, la mort
-      const a = /^attack/.test(R.act) && R.actT < 0.9 ? R.actT / 0.9 : -1, rear = a >= 0 ? Math.sin(Math.min(1, a / 0.55) * Math.PI * 0.5) * (a > 0.55 ? 1 - (a - 0.55) / 0.45 : 1) : 0;
-      const strike = a > 0.5 ? Math.sin((a - 0.5) / 0.5 * Math.PI) : 0, wary = u.mood === 'growl' || u.mood === 'alert' || u.mood === 'chase' ? 1 : 0;
+      const W = /^attack/.test(R.act) && R.actT < strikeLen('wyrm') ? strikePose('wyrm', R.actT, PW) : null, rear = W ? W.rear : 0, strike = W ? W.lunge : 0, wary = u.mood === 'growl' || u.mood === 'alert' || u.mood === 'chase' ? 1 : 0;
       R.sit += (wary - R.sit) * Math.min(1, dt * 2.5);
-      group.position.z = strike * 1.1 - hit * 0.3 - rear * 0.25; group.position.y = R.y0 + (Math.sin(t * 1.1) * 0.03 + rear * 0.35 + R.sit * 0.08) * live;
+      group.position.z = (W ? W.z : 0) - hit * 0.3; group.position.y = R.y0 + (Math.sin(t * 1.1) * 0.03 + rear * 0.35 + R.sit * 0.08) * live; // seule la translation vise : la tête reste stable (poids _seg²)
       group.rotation.x = (-rear * 0.3 + strike * 0.28 + hit * 0.08 - R.sit * 0.07) * live; group.rotation.y = Math.sin(t * 0.8) * 0.1 * (1 + R.sit) * live;
       group.rotation.z = R.dead * 1.35 + Math.sin(t * 0.5) * 0.03 * live;
     }

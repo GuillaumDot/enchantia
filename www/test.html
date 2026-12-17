@@ -701,7 +701,7 @@ Object.assign(EXPORTS, {
   gfx_bivouac: 'campDrivers' });
 // <<< mine et corons
 // >>> anim : listes ajoutées à part, pour ne pas heurter les lignes partagées (tools/addmod.mjs)
-CORE.push('fight_read', 'clips_guard', 'hit_read', 'clips_fall', 'climb_land', 'climb_side', 'clips_climb2', 'body_k', 'clips_pnj', 'beast_phase', 'herd_run'); ALL.push('fight_read', 'strike_fx', 'clips_guard', 'hit_read', 'clips_fall', 'rig_add', 'stagger_fx', 'hit_body', 'fight_tire', 'climb_land', 'climb_cog', 'climb_drop', 'climb_side', 'clips_climb2', 'body_k', 'gait_mods', 'clips_pnj', 'idle_vary', 'react_fx', 'talk_body', 'work_fx', 'beast_phase', 'herd_run', 'herd_fx', 'beast_acts', 'beast_pounce');
+CORE.push('fight_read', 'clips_guard', 'hit_read', 'clips_fall', 'climb_land', 'climb_side', 'clips_climb2', 'body_k', 'clips_pnj', 'beast_phase', 'herd_run', 'mob_pose', 'mob_pack'); ALL.push('fight_read', 'strike_fx', 'clips_guard', 'hit_read', 'clips_fall', 'rig_add', 'stagger_fx', 'hit_body', 'fight_tire', 'climb_land', 'climb_cog', 'climb_drop', 'climb_side', 'clips_climb2', 'body_k', 'gait_mods', 'clips_pnj', 'idle_vary', 'react_fx', 'talk_body', 'work_fx', 'beast_phase', 'herd_run', 'herd_fx', 'beast_acts', 'beast_pounce', 'mob_pose', 'mob_pack', 'mob_fx');
 Object.assign(EXPORTS, {
   fight_read: 'READ HEAVY warpOf warpT warpK lockLeft stopOf guardDir guardClip cutOf',
   strike_fx: 'strikeAt halt',
@@ -728,7 +728,10 @@ Object.assign(EXPORTS, {
   herd_run: 'HRUN fleeLag fleeStep stalkHold',
   herd_fx: 'HERDFX srcYaw',
   beast_acts: 'ACTS',
-  beast_pounce: 'POUNCE pounceAt' });
+  beast_pounce: 'POUNCE pounceAt',
+  mob_pose: 'BSTRIKE MOBP strikeLen contactOf reachZ strikePose bluffAt limpLeg',
+  mob_pack: 'PACK packRank packCell circleStep',
+  mob_fx: 'bluff packCue packCall feedMob' });
 // <<< anim
 // >>> faune : listes ajoutées à part, pour ne pas heurter les lignes partagées (tools/addmod.mjs)
 CORE.push('fauna', 'fauna_seed', 'fauna_ghoul', 'fauna_life', 'fauna_fate', 'fauna_need'); ALL.push('fauna', 'fauna_seed', 'fauna_ghoul', 'fauna_life', 'fauna_fate', 'fauna_need');
@@ -2217,7 +2220,7 @@ await test('Animations vivantes : cadence calée sur la simulation, humeurs, all
   const run = (t) => { for (let k = 0; k < t * 60; k++) D.update(1 / 60, mesh); };
   run(1); const y0 = parts.spine.position.y; mesh.userData.mood = 'stalk'; run(2); assert(parts.spine.position.y < y0 - 0.05, 'traque : ventre à terre');
   mesh.userData.mood = ''; mesh.userData.spd = 6; run(1.5); assert(D.gw[2] > 0.9 && D.pant > 0.2, 'galop et essoufflement');
-  mesh.userData.spd = 0; run(1); D.play(mesh, 'attack'); run(0.25); assert(parts.spine.rotation.x < -0.4, 'l\'ours se cabre pour frapper');
+  mesh.userData.spd = 0; run(1); const yr = parts.spine.position.y; D.play(mesh, 'attack'); run(0.45); assert(parts.spine.rotation.x < -0.2 && parts.spine.rotation.x >= -0.29 && parts.spine.position.y > yr + 0.05, 'l\'ours se dresse pour frapper (tronc à -0,28 au plus) ' + parts.spine.rotation.x.toFixed(2));
   D.play(mesh, 'die', -1); run(0.15); assert(D.dead < 0.1 && parts.legs[0].knee.rotation.x > 0.2, 'les pattes cèdent d\'abord'); run(1); assert(D.dead === 1 && D.side === -1, 'puis le flanc');
   assert(Object.keys(BG.SPECIES).length >= 10 && D.has('graze') && D.has('wake'), 'espèces et clips');
   const herd = [11, 12, 13].map((id) => { const d = BG.makeDriver(parts, { hipH: 0.6, halfW: 0.3 }), m = { scale: { x: 1 }, rotation: { y: 0 }, userData: { entityId: id, kind: 'sheep', spd: 1, mood: '' } }; for (let k = 0; k < 30; k++) d.update(1 / 60, m); return d.ph; });
@@ -3533,7 +3536,7 @@ await test('Gestes et transitions : clips de la bibliothèque, passages de postu
   run2(1); const hd = parts.head.rotation.x; D2.play(bm, 'drink'); run2(1.2); assert(parts.head.rotation.x > hd + 0.6 && D2.drD >= 3 && D2.drD <= 6, 'elle boit 3 à 6 s : museau à l\'eau'); run2(D2.drD - 1.2 + 0.5); assert(parts.head.rotation.x < hd + 0.45, 'puis relève la tête (au plus, elle flaire le sol)');
   brun(1); const h0 = parts.head.rotation.x; brun(2.8);
   D.play(bm, 'pet'); brun(1.1); assert(parts.head.rotation.x < h0 - 0.1, 'caresse : elle tend la tête'); brun(1.5);
-  D.play(bm, 'threat'); brun(0.7); assert(parts.spine.rotation.x < -0.3, 'le cheval menacé se cabre'); brun(1.5);
+  D.play(bm, 'threat'); brun(0.7); assert(parts.spine.rotation.x < -0.15 && parts.spine.rotation.x >= -0.29 && Math.min(parts.legs[0].hip.rotation.x, parts.legs[1].hip.rotation.x) < -0.6, 'le cheval menacé se cabre en battant des antérieurs'); brun(1.5);
   bm.userData.kind = 'boar'; D.play(bm, 'threat'); brun(0.7); assert(parts.head.rotation.x > 0.5 && Math.abs(parts.spine.rotation.x) < 0.2, 'le sanglier baisse la hure et gratte le sol'); brun(1.5);
   bm.userData.kind = 'horse'; bm.userData.spd = 1.6; brun(1.5);
   const knee = (pull) => { let m = 0; for (let k = 0; k < 270; k++) { if (pull) bm.userData.pull = 3; D.update(1 / 60, bm); if (k >= 90) m = Math.max(m, Math.abs(parts.legs[0].knee.rotation.x)); } return m; };
@@ -8234,7 +8237,58 @@ await test('Animaux, le corps : allures sans cassure, suspension du galop, harde
   Wp.m.userData.mood = 'eat'; Wp.m.userData.spd = 0; Wp.m.userData.killT = 1.5; const ys = []; Wp.run(1.5, () => ys.push(Wp.parts.head.rotation.y)); let zc = 0; for (let k = 1; k < ys.length; k++) if ((ys[k] > 0) !== (ys[k - 1] > 0)) zc++;
   assert(zc >= 6 && zc <= 12 && Math.max(...ys) > 0.25, 'secoue sa prise à 3 Hz : ' + zc + ' passages');
   // branchements
-  assert(/import '\.\/beast_pounce\.js'/.test(await src('beast_quad')) && /killT = 1\.5/.test(await src('life_fx')) && /fleeStep\(s, eco, i, n, o, free\)/.test(await src('eco_hunt')) && /stalkHold\(s, o, d\)/.test(await src('eco_hunt')) && /fleeLag\(s, i, j/.test(await src('eco_hunt')) && /ANIM_HOOKS\.beastPost/.test(await src('beast_gait')), 'crochets posés');
+  assert(/import '\.\/mob_fx\.js'/.test(await src('beast_quad')) && /import '\.\/beast_pounce\.js'/.test(await src('mob_fx')) && /killT = 1\.5/.test(await src('life_fx')) && /fleeStep\(s, eco, i, n, o, free\)/.test(await src('eco_hunt')) && /stalkHold\(s, o, d\)/.test(await src('eco_hunt')) && /fleeLag\(s, i, j/.test(await src('eco_hunt')) && /ANIM_HOOKS\.beastPost/.test(await src('beast_gait')), 'crochets posés');
+});
+await test('Mobs, le corps : attaques en trois temps propres à l\'anatomie, ours dressé sans fissure, arrêt sur l\'impact, menace tenue, fausse charge, meute répartie, cercle autour du héros, boiterie de bête', async () => {
+  const MP = await import(SRC + 'mob_pose.js'), PK = await import(SRC + 'mob_pack.js'), BG = await import(SRC + 'beast_gait.js'), MF = await import(SRC + 'mob_fx.js'), LA = await import(SRC + 'life_anim.js'), CR = await import(SRC + 'combat_react.js');
+  for (const m of ['mob_pose', 'mob_pack']) assert(!/document\.|window\.|fetch\(|Math\.random/.test(await src(m)), m + ' pur');
+  // anticipation | actif | récupération de la fiche ; contact au milieu du temps actif
+  const T = MP.BSTRIKE; assert(T.bite.join() === '0.25,0.1,0.35' && T.rear.join() === '0.45,0.15,0.5' && T.ram.join() === '0.35,0.12,0.4' && T.toss.join() === '0.3,0.12,0.45' && T.wyrm.join() === '0.5,0.15,0.6', 'temps de la fiche');
+  assert(Math.abs(MP.contactOf('bite') - 0.3) < 1e-9 && Math.abs(MP.strikeLen('rear') - 1.1) < 1e-9 && MP.contactOf('nope') === MP.contactOf('bite'), 'contact au milieu du temps actif');
+  const PO = {}; let zmax = 0, cmax = 0, sh = 0, fmin = 0, rmax = 0, lmin = 0, hmin = 0;
+  for (let t = 0; t < 0.7; t += 0.005) { MP.strikePose('bite', t, PO); zmax = Math.max(zmax, PO.z); if (t < 0.25) cmax = Math.max(cmax, PO.crouch); if (t > 0.35) sh = Math.max(sh, PO.shake); }
+  assert(Math.abs(zmax - 0.5) < 0.01 && cmax > 0.7 && sh > 0.9, `morsure : se ramasse (${cmax.toFixed(2)}), bond de ${zmax.toFixed(2)} m, secoue`);
+  for (let t = 0; t < 1.1; t += 0.005) { MP.strikePose('rear', t, PO); fmin = Math.min(fmin, PO.f0, PO.f1); rmax = Math.max(rmax, PO.rear); lmin = Math.min(lmin, PO.land); }
+  assert(fmin >= -0.75 && fmin < -0.7 && rmax > 0.99 && lmin < -0.05, `ours : patte en arc ${fmin.toFixed(2)}, retombe de tout son poids ${lmin.toFixed(2)}`);
+  for (let t = 0; t < 0.87; t += 0.005) hmin = Math.min(hmin, MP.strikePose('toss', t, PO).hd); assert(Math.abs(hmin + 0.6) < 0.02, 'bois relevés vifs ' + hmin.toFixed(2));
+  // pilote : l'ours dressé (tronc ≥ -0,28, antérieurs ≥ -0,75), le loup bondit de 0,5 m, l'arrêt sur l'impact gèle la pose
+  const o = () => ({ position: { x: 0, y: 0, z: 0, copy(v) { this.x = v.x; this.y = v.y; this.z = v.z; }, clone() { return { x: this.x, y: this.y, z: this.z }; } }, rotation: { x: 0, y: 0, z: 0, set(x, y, z) { this.x = x; this.y = y; this.z = z; } } });
+  const mk = (kind, id, hipH = 0.6) => { const parts = { root: o(), spine: o(), head: o(), tail: o(), legs: [0, 1, 2, 3].map((i) => ({ hip: o(), knee: o(), front: i < 2 })) }; const D = BG.makeDriver(parts, { hipH, halfW: 0.3 }), m = { position: { x: 0, y: 0, z: 0 }, scale: { x: 1, y: 1 }, rotation: { y: 0 }, userData: { entityId: id, kind, spd: 0, mood: '', lodNear: true, beast: true } }; m.userData.rig = D; return { parts, D, m, run: (t, f) => { for (let k = 0; k < t * 60; k++) { if (f) f(k / 60); D.update(1 / 60, m); } } }; };
+  const Bb = mk('bear', 21, 0.7); Bb.run(1); const y0 = Bb.parts.spine.position.y; let pmin = 0, hpmin = 0, ymax = -9, yl = 9; Bb.D.play(Bb.m, 'attack');
+  Bb.run(1.1, (t) => { pmin = Math.min(pmin, Bb.parts.spine.rotation.x); for (const l of Bb.parts.legs.slice(0, 2)) hpmin = Math.min(hpmin, l.hip.rotation.x); ymax = Math.max(ymax, Bb.parts.spine.position.y); if (t > 0.8) yl = Math.min(yl, Bb.parts.spine.position.y); });
+  assert(pmin >= -0.29 && pmin < -0.2 && hpmin >= -0.751 && hpmin < -0.6 && ymax > y0 + 0.08 && yl < y0 - 0.02, `ours dressé : tronc ${pmin.toFixed(2)}, patte ${hpmin.toFixed(2)}, il retombe sous sa hauteur (${(yl - y0).toFixed(3)})`);
+  const Wb = mk('wolf', 22); Wb.run(1); let wz = 0; Wb.D.play(Wb.m, 'attack'); Wb.run(0.7, () => { wz = Math.max(wz, Wb.parts.spine.position.z); }); assert(wz > 0.45 && wz < 0.56, 'le loup bondit de ' + wz.toFixed(2) + ' m');
+  Wb.D.play(Wb.m, 'attack'); Wb.run(0.2); Wb.D.hs = 0.05; const at0 = Wb.D.actT, hx = Wb.parts.head.rotation.x; Wb.run(2 / 60); assert(Wb.D.actT === at0 && Wb.parts.head.rotation.x === hx, 'arrêt sur l\'impact : la pose tient'); Wb.run(0.1); assert(Wb.D.actT > at0, 'puis repart');
+  // menace : genoux raides, tête vers lui (±0,9), dos voûté ; fausse charge jusqu'à 2,5 m, freinage, recul sur sa case
+  const G = mk('wolf', 23); G.run(0.5); const p0 = G.parts.spine.rotation.x; Object.assign(G.m.userData, { mood: 'growl', srcOn: true, srcX: 6, srcZ: 0, spd: 1 }); let kmax = 0; G.run(1.2, (t) => { if (t > 0.8) for (const l of G.parts.legs) kmax = Math.max(kmax, Math.abs(l.knee.rotation.x)); });
+  assert(kmax <= 0.2 + 1e-6 && Math.abs(G.parts.head.rotation.y - 0.9) < 0.05, `menace : genoux ${kmax.toFixed(2)}, tête ${G.parts.head.rotation.y.toFixed(2)}`);
+  const C = mk('boar', 24), tg = { position: { x: 0, y: 0, z: 8 }, userData: {} }; C.run(0.5); MF.bluff(C.m, tg); let near = 0, sp = 0, brk = 0, fwd = 0;
+  C.run(2.8, (t) => { const L = C.m.userData.lng; if (L) near = Math.max(near, L[1]); sp = Math.max(sp, C.m.userData.spdB || 0); if (t > 1.15 && t < 1.55) { brk = Math.min(brk, C.parts.spine.rotation.x); fwd = Math.min(fwd, C.parts.legs[0].hip.rotation.x); } });
+  assert(Math.abs(8 - near - 2.5) < 0.15 && sp > 3 && brk < -0.15 && fwd < -0.3 && !C.m.userData.bluffB && C.m.userData.lng[1] === 0, `fausse charge : arrêt à ${(8 - near).toFixed(2)} m, ${sp.toFixed(1)} m/s, freinage ${brk.toFixed(2)}, antérieurs plantés ${fwd.toFixed(2)}, revenu`);
+  // meute : de face, de flanc, de l'autre flanc ; le cercle de la bête qui tient sa place (2-3 cases, pas de côté)
+  const s = createWorldState(79); const p = spawn(s, { gridX: 20, gridY: 20, bitFlags: FL.PLAYER | FL.ALIVE }); s.playerIdx = p; s.blocked = () => false;
+  const W = [0, 1, 2].map((k) => spawn(s, { gridX: 24 + k, gridY: 26, bitFlags: FL.BEAST | FL.ALIVE | FL.HOSTILE, beastVar: 0, stage: 1 })); for (const i of W) s.ext[i] = { grp: 9 };
+  s.combat = { n: 4, slots: [p, ...W], round: 1, rx: { face: { [p]: 0 }, used: {}, watch: {} } }; const cells = W.map((i) => PK.packCell(s, i, p, {}));
+  const key = cells.map((c) => c && c.x + ',' + c.y), arcs = cells.map((c) => CR.arcOf(s, { gridX: c.x, gridY: c.y }, getNpc(s, p, {}), p));
+  assert(key[0] === '20,21' && key[1] === '21,20' && arcs.join() === '0,1,1', 'le premier harcèle de face, les autres prennent le flanc le plus proche : ' + key.join(' ') + ' / ' + arcs);
+  s.ext[W[1]].grp = 3; s.ext[W[2]].grp = 4; assert(!PK.packCell(s, W[0], p, {}), 'seul : pas de secteur'); s.combat = null;
+  { const s2 = createWorldState(80), q = spawn(s2, { gridX: 20, gridY: 20, bitFlags: FL.PLAYER | FL.ALIVE }); s2.playerIdx = q; s2.blocked = () => false; setNpc(s2, q, { hp: 999, maxHp: 999 });
+    const V = [19, 20, 21].map((x) => spawn(s2, { gridX: x, gridY: 19, bitFlags: FL.BEAST | FL.ALIVE | FL.HOSTILE, beastVar: 0, stage: 1, ageLife: 3, hunger: 400 })); const ex = (o) => Object.assign({ perks: [], traits: [], inv: {}, gear: { weapon: 'fists', armor: null }, spells: {}, points: 0 }, o); s2.ext[q] = ex({}); for (const i of V) s2.ext[i] = ex({ grp: 9, prov: 1e9 });
+    M.combat.enterCombat(s2, q); const cb = s2.combat; cb.rx = { face: { [q]: 4 }, used: {}, watch: {} }; const AIm = await import(SRC + 'combat_ai.js');
+    for (const i of V) { cb.turn = cb.slots.indexOf(i); cb.ap[cb.turn] = 10; for (let k = 0; k < 3; k++) if (AIm.aiAct(s2, i, q) !== 'move') break; }
+    const at = V.map((i) => { const n = getNpc(s2, i, {}); return (n.gridX - 20) + ',' + (n.gridY - 20); }).sort();
+    assert(cb.n === 4 && at.join(' ') === '-1,0 0,-1 1,0', 'au contact, la meute se répartit : de face et sur les deux flancs (' + at.join(' ') + ')'); }
+  const b = W[0], t0 = { d0: 3 }; setNpc(s, b, { gridX: 23, gridY: 20 }); const path = [];
+  for (let k = 0; k < 6; k++) { PK.circleStep(s, b, getNpc(s, b, {}), getNpc(s, p, {}), t0, 1.2); const n = getNpc(s, b, {}); path.push([n.gridX - 20, n.gridY - 20]); }
+  const ds = path.map(([x, y]) => Math.max(Math.abs(x), Math.abs(y))), ang = path.map(([x, y]) => Math.atan2(y, x)); let turn = 0; for (let k = 1; k < ang.length; k++) turn += Math.atan2(Math.sin(ang[k] - ang[k - 1]), Math.cos(ang[k] - ang[k - 1]));
+  assert(ds.every((d) => d >= 2 && d <= 3) && Math.abs(turn) > 1 && t0.d0 === ds[5], 'elle tourne autour de lui à 4-6 m : ' + JSON.stringify(path) + ' ' + turn.toFixed(2));
+  // boiterie : patte blessée (plaie, os, membre perdu), le tronc plonge et roule du côté sain
+  assert(MP.limpLeg(2 << 8, 0, 0) === 2 && MP.limpLeg(0, 8, 0) === 3 && MP.limpLeg(0, 0, 2) === 1 && MP.limpLeg(1 << 4, 0, 0) === -1 && MP.limpLeg(0, 0, 0) === -1, 'patte blessée');
+  const U = { beast: true }; s.ext[b] = { grp: 9, mk: [3 << 6, 0, 0, 0] }; LA.applyLifeAnim(s, b, getNpc(s, b), U, null, null); assert(U.limpL === 1, 'life_anim la pose : ' + U.limpL);
+  const lim = (L) => { const X = mk('wolf', 25); X.m.userData.spd = 1.2; X.m.userData.limpL = L; let y = 0, r = 0; X.run(1); X.run(2, () => { y += X.parts.spine.position.y; r += X.parts.spine.rotation.z; }); return [y / 120, r / 120]; };
+  const a0 = lim(-1), a1 = lim(0), a3 = lim(3); assert(a1[0] < a0[0] - 0.005 && a1[1] > a0[1] + 0.01 && a3[1] < a0[1] - 0.01, `boiterie : tronc plus bas (${(a1[0] - a0[0]).toFixed(3)}), roule du côté sain ${a1[1].toFixed(3)} / ${a3[1].toFixed(3)}`);
+  // branchements
+  assert(/beastBlow\(app, s, e, a, m, blow\)/.test(await src('fight_fx')) && /feedMob\(app, ev\)/.test(await src('fight_fx')) && /packCell\(s, idx, best, PC\)/.test(await src('combat_ai')) && /circleStep\(s, i, n, p, t, dt\)/.test(await src('threat')) && /strikePose\('wyrm'/.test(await src('beast_still')) && /limpLeg\(/.test(await src('life_anim')), 'crochets posés');
 });
 // <<< tests anim réaliste
 // >>> tests sol sous les objets

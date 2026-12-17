@@ -11,10 +11,10 @@ import { pathTo } from './collide.js';
 import { foes } from './relations.js';
 import { ENV, guarding, staggered, shoveInto, moveCost, sight } from './combat_env.js';
 import { armOf } from './combat_body.js'; import { comboAct } from './combo_ai.js';
-import { reactState } from './combat_react.js';
+import { reactState } from './combat_react.js'; import { packCell } from './mob_pack.js';
 import { CHEM, EL, elAt, lobItems } from './combat_chem.js';
 
-const C = MATH_CAPS, FL = C.FLAGS, A = {}, B = {}, O = {}, S = {}, T = {};
+const C = MATH_CAPS, FL = C.FLAGS, A = {}, B = {}, O = {}, S = {}, T = {}, PC = {};
 const D8 = [[1, 0], [-1, 0], [0, 1], [0, -1], [1, 1], [-1, 1], [1, -1], [-1, -1]];
 export const AI = { rout: 0.25, routMan: 0.18, care: 0.4, shove: { fire: 0.9, wall: 0.4, water: 0.35, body: 0.25 }, calmT: 1800, arson: 5, arsonLvl: 4 };
 const cheb = (a, b) => Math.max(Math.abs(a.gridX - b.gridX), Math.abs(a.gridY - b.gridY));
@@ -108,12 +108,14 @@ export function aiAct(s, idx, best) {
       const into = shoveInto(s, me, t, best).into, p = AI.shove[into] || 0;
       if (p && (!beast || (me.beastVar & 3) === 1 || (me.stage | 0) >= 2) && s.rng() < p && act(s, idx, { kind: 'shove', targetIdx: best })) return 'shove';
     }
+    if (pv.ok && beast && packCell(s, idx, best, PC) && Math.max(Math.abs(PC.x - me.gridX), Math.abs(PC.y - me.gridY)) === 1 && ap >= pv.ap + moveCost(s, me.gridX, me.gridY, PC.x, PC.y, idx) && act(s, idx, { kind: 'move', x: PC.x, y: PC.y })) return 'move'; // au contact hors de son secteur : un pas de côté, toujours au contact (pas d'attaque d'opportunité)
     if (pv.ok) return act(s, idx, comboAct(s, idx, best)) || act(s, idx, { kind: 'attack', targetIdx: best, part: 0 }) ? 'attack' : 'done'; // son enchaînement (combo_ai.js)
     return !guarding(s, idx) && act(s, idx, { kind: 'guard' }) ? 'guard' : 'done'; // plus assez de PA pour frapper : il se couvre
   }
   if (pv.reason !== 'range' && pv.reason !== 'sight') return 'done';
   const nx = me.gridX + Math.sign(t.gridX - me.gridX), ny = me.gridY + Math.sign(t.gridY - me.gridY);
   if (!beast && ((getCell(s.grid, nx, ny) >> 20) & 1) && resolveDoorAction(s, idx, nx, ny, 'bash').ok) return 'door'; // porte fermée sur le chemin : il l'enfonce
+  if (beast && packCell(s, idx, best, PC) && (PC.x !== me.gridX || PC.y !== me.gridY) && walkToward(s, idx, PC.x, PC.y)) return 'move'; // la meute se répartit : de face, de flanc, dans le dos (mob_pack.js)
   if (walkToward(s, idx, t.gridX, t.gridY)) return 'move';
   if (!beast && act(s, idx, { kind: 'throw', targetIdx: best })) return 'throw'; // bloqué : une pierre
   return cheb(me, t) <= 4 && !guarding(s, idx) && act(s, idx, { kind: 'guard' }) ? 'guard' : 'done';

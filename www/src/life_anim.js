@@ -6,7 +6,7 @@ import { MATH_CAPS } from './data_world.js';
 import { getNpc } from './state.js';
 import { reactOf } from './npc_react.js';
 import { beastTemper } from './beast_mood.js';
-import { limpOf } from './wounds.js';
+import { limpOf } from './wounds.js'; import { limpLeg } from './mob_pose.js';
 import { watchUp } from './beast_phase.js'; // la proie qui relève la tête : le même instant que la simulation (eco_hunt)
 
 const FL = MATH_CAPS.FLAGS, T = {}, P = {}, OUT = { mood: '', pace: 1.2, clip: null, sx: 0, sy: 0, src: false, prey: -1, pd: 99 }, CM = MATH_CAPS.CELL_M;
@@ -65,7 +65,7 @@ export function applyLifeAnim(s, i, n, u, a, clip) {
   const e = s.ext && s.ext[i], o = lifeMood(s, i, n, e, a);
   if (o.mood === 'chase' && u.mood !== 'chase' && u.beast && !(n.beastVar & 3) && !(e && e.lead >= 0)) u.howl = 1.8; // le chef de meute hurle en lançant la chasse
   u.mood = o.mood; u.pace = o.pace; u.hurt = o.mood === 'hurt' || limpOf(e); // une jambe entaillée fait boiter (wounds.js)
-  if (u.beast) { u.watchUp = watchUp(i, s.tick); u.srcOn = o.src; u.srcX = o.sx * CM; u.srcZ = o.sy * CM; u.preyI = o.prey; u.preyD = o.pd; } // pour beast_acts, herd_fx, beast_pounce
+  if (u.beast) { u.watchUp = watchUp(i, s.tick); u.srcOn = o.src; u.srcX = o.sx * CM; u.srcZ = o.sy * CM; u.preyI = o.prey; u.preyD = o.pd; u.limpL = e ? limpLeg(e.mk ? e.mk[0] : 0, e.bone, n.injuryFlags) : (n.injuryFlags & 15 ? limpLeg(0, 0, n.injuryFlags) : -1); } // pour beast_acts, herd_fx, beast_pounce, mob_fx (patte blessée)
   return o.clip || clip;
 }
 
