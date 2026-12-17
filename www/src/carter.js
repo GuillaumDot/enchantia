@@ -16,6 +16,7 @@ import { generateUniqueNpcProfile } from './progression.js';
 import { outfitNpc } from './outfit.js';
 import { PATHS, NODE, roadLen, hopToward, dragOf, bogEase, LINK, ROAD } from './cart_road.js';
 import { rigKg } from './cart_load.js';
+import { stepBivouac } from './cart_camp.js';
 
 const FL = MATH_CAPS.FLAGS, N = {}, K = {};
 export const CARTER = Object.freeze({ cls: 7, wage: 3, hire: 12, unpaid: 3, idle: 6, kg: 240, unit: 12, hungry: 150, aid: 40 }); // gages du soir, prime d'engagement, soirs sans gages avant de partir, aubes sans meneur avant de dételer, charrette à vide et poids d'une unité (kg), minutes qu'un passant donne
@@ -100,14 +101,15 @@ export function stepCarter(s, c, hour) {
   }
   const f = n.bitFlags, e = s.ext[i];
   if (f & (FL.COMBAT | FL.FLEE | FL.PRISON) || c.fl !== undefined) return 1; // il a quitté son siège (c.fl : il a fui le héros, ou gît à côté, cart_heist.js) : l'attelage attend
-  if (n.gridX !== c.cx || n.gridY !== c.cy) setNpc(s, i, { gridX: c.cx, gridY: c.cy });
-  e.home[0] = c.cx; e.home[1] = c.cy;
+  if (!c.cp && (n.gridX !== c.cx || n.gridY !== c.cy)) setNpc(s, i, { gridX: c.cx, gridY: c.cy }); // au bivouac (cart_camp.js), il est à sa place, au bois ou au feu
+  e.home[0] = c.cp ? c.cp.x : c.cx; e.home[1] = c.cp ? c.cp.y : c.cy;
   if (hour >= 18 && c.pd !== s.day) { // les gages du soir, sur la bourse de la charrette
     const pay = Math.max(0, Math.min(CARTER.wage, Math.floor(c.c))); c.c -= pay; c.pd = s.day; c.due = pay < CARTER.wage ? (c.due | 0) + 1 : 0;
     if (pay) setNpc(s, i, { copper: n.copper + pay });
   }
   if (n.hunger > CARTER.hungry && !(f & FL.ASLEEP)) { const k = FOOD.find((q) => c.g[q] >= 1); if (k) { c.g[k] -= 1; if (!(c.g[k] > 0)) delete c.g[k]; setNpc(s, i, { hunger: Math.max(0, n.hunger - 70) }); s.events.push({ t: 'carter_eat', idx: i, id: c.id, k, tick: s.tick }); } } // le ventre creux, il tape dans le chargement
   if (c.due >= CARTER.unpaid && c.st === 1 && (c.k === 0 || c.k === roadLen(c.r) - 1)) { strand(s, c, 'unpaid'); return 0; }
+  if (c.cp) return stepBivouac(s, c, i, n, hour); // il campe au bord de la route : 1 tant que le camp tient, 2 remonté sur son banc
   return f & FL.ASLEEP || c.rob !== undefined ? 1 : 2; // braqué (cart_jobs.js) : il ne bouge pas tant que le héros est là
 }
 

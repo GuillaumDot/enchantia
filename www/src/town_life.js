@@ -10,6 +10,7 @@ import { fitGoal } from './physique.js';
 import { SETTLEMENTS } from './settlement.js';
 import { SITES } from './settle_sites.js';
 import { USE, homesOf } from './town_use.js';
+import { coronFolk } from './mine_jobs.js';
 
 const FL = MATH_CAPS.FLAGS;
 // Métier (indice CLASSES -> rôle npc_look) : 0 garde, 2 érudit, 3 prêtre, 4 forgeron, 5 fermier, 6 chasseur, 7 marchand/mendiant
@@ -143,13 +144,14 @@ export function populateTowns(s) {
   }
   for (const t of SITES) { const n0 = s.npcCount; // aubergiste, palefrenier, bûcherons, pèlerins, bandits : chacun à son poste, veillée au feu du lieu
     const fire = t.camp || [t.x, t.y], lot = t.lots[0], house = lot && t.kind !== 'bandit' ? [lot.x, lot.y] : null;
-    for (const a of t.anchors) {
+    for (const a of t.anchors) { if (a.fam) continue; // maison du coron : un foyer entier (mine_jobs.coronFolk)
       const i = settle(s, a.x, a.y, a.disc, taken, { hearth: fire, town: t.id, work: [a.x, a.y], wf: fire, house, host: a.host, zone: t.zone, lvl: a.lvl,
         den: a.host ? [t.x, t.y] : null }); // repaire = tanière : les bandits y patrouillent et y dorment
       if (i >= 0) { n++; s.ext[i].site = t.key; }
     }
     if (t.kind === 'hut') pair(s, n0, t); // cabane des bois : un couple qui vit de la forêt (settle_huts.js)
   }
+  n += coronFolk(s, taken, settle, hh); // les corons : piqueurs, boiseurs, herscheurs, trieuses, galibots (mine_jobs.js)
   return n;
 }
 populateTowns.SURNAMES = SURNAMES;

@@ -87,7 +87,7 @@ const BUILD = {
   },
   mine(t, a0, wall) { // carreau de mine : entrée de galerie face au bourg, filons, wagonnet, déblais, lanternes
     const s = spot(t, 4, a0, t.r + (wall ? 9 : 5), 'rock'); if (!s) return null;
-    disk(s.x, s.y, 4.6, TC.YARD); link(t, s, 4, wall);
+    disk(s.x, s.y, 4.6, TC.YARD); link(t, s, 4, wall); s.cave = [Math.round(s.x + s.dx * 2.6), Math.round(s.y + s.dy * 2.6)]; // la bouche de la galerie (mine.js : piqueurs)
     P(t, 'cave_entrance', s.x + s.dx * 2.6, s.y + s.dy * 2.6, Math.atan2(-s.dx, -s.dy));
     ['ore_iron', 'ore_coal', 'ore_copper', 'ore_iron'].forEach((k, i) => { const a = s.a + (i < 2 ? 1 : -1) * (1.5 + (i & 1) * 0.6); P(t, k, s.x + Math.cos(a) * 3.6, s.y + Math.sin(a) * 3.6, a); });
     P(t, 'prop_cart_02', s.x - s.dx * 1.2, s.y - s.dy * 1.2, s.a + Math.PI / 2); P(t, 'rubble_pile', s.x - s.dx * 2.6 + s.dy * 2.6, s.y - s.dy * 2.6 - s.dx * 2.6, 1, 0.8);

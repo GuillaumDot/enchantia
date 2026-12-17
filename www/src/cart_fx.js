@@ -78,6 +78,10 @@ const SAY = { ride_out: (e) => `Un cavalier part au trot pour ${TOWN[e.to] || 'u
   cart_tip: (e) => (e.lost ? 'Une charrette verse : son chargement part au fil de l\'eau.' : e.n ? 'Une charrette verse dans le fossé, son chargement se répand.' : 'Une charrette verse dans le fossé.'),
   cart_fixed: (e) => (e.by === 'hero' ? '' : 'Roue de fortune posée : l\'attelage repart, au pas.'), cart_right: (e) => (e.by === 'hero' ? '' : 'La charrette est remise sur ses roues.'),
   cart_collapse: (e) => (e.why === 'wear' ? 'Traînée trop loin, la charrette rend l\'âme : l\'essieu cède.' : 'La vieille caisse s\'est fendue en versant : la charrette est perdue.'), carter_off: (e) => (e.why === 'unpaid' ? 'Trois jours sans gages : le roulier rend les guides.' : '') };
+const CAMP = { pitch: ['Ho ! On s\'arrête là pour la nuit.', 'Assez roulé pour aujourd\'hui.', 'On campe ici, mon gros.'], nap: ['Je pique du nez… un petit somme.', 'Mes yeux se ferment tout seuls.'], wood: ['Un peu de bois mort, et on sera bien.', 'Voyons ce que le vent a fait tomber.'],
+  load: ['Tant pis, je défais un fagot de la charge.'], fire: ['Ah, ça réchauffe.', 'Voilà une bonne flambée.'], cold: ['Pas de quoi faire du feu… je me roulerai dans la couverture.'], pack: ['Debout ! La route attend.', 'Allez, on lève le camp.'] }; // le bivouac (cart_camp.js)
+const CSND = { fire: ['syn_ignite', 0.6], pack: ['syn_equip_cloth', 0.5], wood: ['syn_equip_cloth', 0.4] };
+SAY.cart_camp = (e) => (e.k !== 'pitch' ? '' : e.nap ? 'Tombant de sommeil, un roulier s\'arrête faire un somme au bord de la route.' : 'La nuit tombe : un roulier monte son camp au bord de la route.');
 const SND = { ride_out: ['syn_hoof', 0.7], cart_break: ['wood_break', 0.8], cart_tip: ['wood_shatter', 0.9], cart_fix: ['syn_chop', 0.6], cart_fixed: ['syn_hammer', 0.7], cart_right: ['syn_thud', 0.8], cart_collapse: ['wood_shatter', 1], cart_mend: ['syn_hammer', 0.6], cart_bog: ['syn_splash', 0.5], cart_heave: ['syn_thud', 0.55], cart_free: ['syn_hoof', 0.8], cart_aid: ['syn_hoof', 0.6], cart_rob: ['syn_sting', 0.7], cart_flee: ['syn_hoof', 0.7], cart_pull: ['syn_thud', 0.9], cart_horse: ['syn_hoof', 0.6], cart_drv: ['syn_hoof', 0.6] };
 
 // Un événement des attelages (world_fx.feedWorldFx). Retourne 1 si une ligne a été dite.
@@ -85,8 +89,8 @@ export function feedCartFx(app, e, near) {
   const s = app.state, ctx = app.ctx; if (!ctx || !/^cart|^carter|^ride_out/.test(e.t)) return 0;
   if (e.t === 'cart_open') { const H = s.wt && s.wt.hold; if (H && H.id === e.id) openLootWindow(app, { title: H.mode === 'rob' ? 'Chargement braqué' : 'Sous la bâche', ref: H, x: H.x, y: H.y }); return 0; }
   if (!near) return 0;
-  const sn = SND[e.t]; if (sn && e.x !== undefined) playAt(sn[0], e.x * 2, 1, e.y * 2, sn[1]);
-  const c = ((s.w && s.w.carts) || []).find((q) => q.id === e.id), i = /^(cart_drv|carter_eat|ride_out)$/.test(e.t) ? e.idx : e.drv >= 0 ? e.drv : c ? c.drv : -1, L = LINE[e.t];
+  const camp = e.t === 'cart_camp', sn = camp ? CSND[e.k] : SND[e.t]; if (sn && e.x !== undefined) playAt(sn[0], e.x * 2, 1, e.y * 2, sn[1]);
+  const c = ((s.w && s.w.carts) || []).find((q) => q.id === e.id), i = /^(cart_drv|carter_eat|ride_out)$/.test(e.t) ? e.idx : e.drv >= 0 ? e.drv : c ? c.drv : -1, L = camp ? CAMP[e.nap ? 'nap' : e.k] : LINE[e.t];
   if (L && ctx.npcLife && i >= 0 && !(e.by === 'hero' && /free|right|fixed/.test(e.t))) showBark(ctx.npcLife.b, meshOf(ctx, s, i), L[(e.tick + (e.id | 0)) % L.length]);
   const p = getNpc(s, s.playerIdx, N), close = e.x === undefined || Math.max(Math.abs(e.x - p.gridX), Math.abs(e.y - p.gridY)) < 30, say = SAY[e.t];
   return say && close && lifeToast(app, say(e)) ? 1 : 0;

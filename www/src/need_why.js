@@ -15,7 +15,7 @@ import { shortName } from './npc_names.js';
 
 const FL = MATH_CAPS.FLAGS, N = {}, G = (k) => GOODS.indexOf(k);
 export const WHY = Object.freeze({ sick: 3, hurt: 0.6, far: 30, reach: 420, lack: 3, keep: 3, units: 3 });
-export const GOOD_FR = Object.freeze(['blé', 'pain', 'viande', 'poisson', 'bière', 'bois', 'planches', 'minerai', 'fer', 'outils', 'étoffes', 'herbes']);
+export const GOOD_FR = Object.freeze(['blé', 'pain', 'viande', 'poisson', 'bière', 'bois', 'planches', 'minerai', 'fer', 'outils', 'étoffes', 'herbes', 'charbon']);
 const TRADE_GOODS = { merchant: ['grain', 'bread', 'fish', 'ale', 'cloth', 'herb'].map(G), smith: ['iron', 'tool'].map(G) };
 const home = (e) => (e && e.town !== undefined && e.site === undefined ? e.town : -1);
 const lk = (h) => h[0] * 4096 + h[1];

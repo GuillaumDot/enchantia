@@ -10,6 +10,7 @@ import { isPredator } from './beast_mood.js';
 import { townMeal, townPay } from './economy.js';
 import { recOf } from './causes.js';
 import { wagePay, potOf } from './livelihood.js';
+import { mineMeal, minePay } from './mine.js';
 import { barnOf, hayShort } from './fodder.js'; import { graze } from './pasture.js';
 
 const FL = MATH_CAPS.FLAGS, N = {}, K = {};
@@ -33,14 +34,14 @@ function payer(s, i, n, e) { // qui paie le repas : soi, sinon le conjoint, sino
 
 function human(s, i, n, e, hour, winter) {
   const child = (n.ageLife & 7) < 3, patch = { hunger: n.hunger + NEEDS.human }, own = e.grp !== undefined && !!recOf(s, e.grp); // bande, camp, ermite : vivres à eux (outlaws.js, retreats.js)
-  const tn = e.town !== undefined && e.site === undefined ? e.town : -1; // bourg dont la caisse reçoit les repas et verse les gages (economy.js)
-  if (!own && MEALS.includes(hour) && patch.hunger > 40 && (tn < 0 || townMeal(s, tn))) { // repas : payé par le foyer, sinon on saute le repas ; rien à servir quand la disette dure ; bande, camp, ermite : leurs vivres (food_chain.js)
+  const tn = e.town !== undefined && e.site === undefined ? e.town : -1, mp = tn < 0 && e.mine !== undefined; // bourg dont la caisse reçoit les repas et verse les gages (economy.js) ; mp : coron d'une mine isolée, nourri par son garde-manger (mine.js)
+  if (!own && MEALS.includes(hour) && patch.hunger > 40 && (tn >= 0 ? townMeal(s, tn) : !mp || mineMeal(s, e.mine))) { // repas : payé par le foyer, sinon on saute le repas ; rien à servir quand la disette dure ; bande, camp, ermite : leurs vivres (food_chain.js)
     const pot = tn >= 0 ? potOf(s, i, n, e) : -1, who = pot >= 0 ? (hour === 19 ? pot : -2) : payer(s, i, n, e); // marmite du foyer : celui qui gagne paie un repas par jour et par personne à charge (livelihood.js)
     if (who === -2) patch.hunger = Math.max(0, patch.hunger - NEEDS.meal);
-    else if (who >= 0) { patch.hunger = Math.max(0, patch.hunger - NEEDS.meal); const c = who === i ? n.copper : getNpc(s, who, K).copper; if (who === i) patch.copper = c - 1; else setNpc(s, who, { copper: c - 1 }); if (tn >= 0) townPay(s, tn, 1); }
+    else if (who >= 0) { patch.hunger = Math.max(0, patch.hunger - NEEDS.meal); const c = who === i ? n.copper : getNpc(s, who, K).copper; if (who === i) patch.copper = c - 1; else setNpc(s, who, { copper: c - 1 }); if (tn >= 0) townPay(s, tn, 1); else if (mp) mineMeal.eat(s, e.mine); }
     else if (hour === 19 && e.town !== undefined && patch.hunger > 190) patch.hunger -= 45; // la soupe du temple, le soir, pour ceux qui n'ont rien
   }
-  if (hour === 18 && !child && !own && (e.work || n.bitFlags & FL.HOSTILE)) patch.copper = (patch.copper ?? n.copper) + (tn >= 0 && !(n.bitFlags & FL.HOSTILE) ? wagePay(s, i, n, e, tn, winter) : NEEDS.wage + (winter ? 0 : 1)); // la journée de travail rapporte selon le métier (livelihood.js), ou les rapines
+  if (hour === 18 && !child && !own && (e.work || n.bitFlags & FL.HOSTILE)) patch.copper = (patch.copper ?? n.copper) + (mp ? minePay(s, i, n, e, winter) : tn >= 0 && !(n.bitFlags & FL.HOSTILE) ? wagePay(s, i, n, e, tn, winter) : NEEDS.wage + (winter ? 0 : 1)); // la journée de travail rapporte selon le métier (livelihood.js), ou les rapines
   const h = patch.hunger, want = 150 - (h > NEEDS.hungry ? 70 : h > 110 ? 25 : 0) - (n.cold > 150 ? 30 : 0) - (n.fatigue > 190 ? 25 : 0) + (hour >= 19 && hour < 22 ? 30 : 0) + (e.spouse != null ? 10 : 0);
   patch.moral = cap(n.moral + Math.sign(want - n.moral) * Math.min(8, Math.abs(want - n.moral))); // le moral glisse vers ce que la vie permet
   patch.hunger = Math.min(NEEDS.cap, patch.hunger);

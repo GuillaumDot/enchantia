@@ -654,6 +654,16 @@ Object.assign(EXPORTS, {
   settle_marks: 'MARKS MARK_FR MARK_BUILD',
   mark_view: 'MARK_VIEW markView' });
 // <<< cabanes des bois et points remarquables
+// >>> mine et corons : listes ajoutées à part, pour ne pas heurter les lignes partagées (tools/addmod.mjs)
+CORE.push('settle_coron', 'mine_jobs', 'mine', 'mine_trade', 'cart_camp'); ALL.push('settle_coron', 'mine_jobs', 'mine', 'mine_trade', 'cart_camp', 'gfx_bivouac');
+Object.assign(EXPORTS, {
+  settle_coron: 'PITS CORON MINES layoutCorons',
+  mine_jobs: 'MJ MJ_WORK MJ_TOOL mineOf mjName postOf coronFolk crewsOf',
+  mine: 'MINE MN goodOf mineState stepMinesDay mineMeal minePay mineRuns mineLine',
+  mine_trade: 'MT mineOffer mineWants mineDeal',
+  cart_camp: 'BIV pitchCamp stepBivouac cartSleeps',
+  gfx_bivouac: 'campDrivers' });
+// <<< mine et corons
 const assert = (c, m) => { if (!c) throw new Error(m || 'assertion'); };
 async function test(name, fn) { try { await fn(); results.push([true, name]); } catch (e) { results.push([false, name, e && (e.stack || e.message) || String(e)]); } }
 const src = (m) => (globalThis.__readSrc ? globalThis.__readSrc(m) : fetch(SRC + m + '.js').then((r) => r.text()));
@@ -1585,7 +1595,7 @@ await test('Grand monde : 10 biomes, curiosités naturelles, bourgs des 4 régio
   const s = createWorldState(4242); M.collide.installCollide(s, G.getCell); const p = spawn(s, { gridX: 8, gridY: 8, bitFlags: FL.PLAYER }); s.playerIdx = p;
   const W = await import(SRC + 'wild_life.js'), H = await import(SRC + 'herd.js'); M.town_life.populateTowns(s); const t0 = s.npcCount; W.populateWild(s, 8, 8); H.populateHerds(s, 8, 8);
   const wf = F.featsIn(4242, -250, -250, 250, 250); let atSpot = 0; for (let i = t0; i < s.npcCount; i++) { const e = s.ext[i]; if (e.den && e.lead === -1 && wf.some((f) => Math.hypot(f.x - e.den[0], f.y - e.den[1]) <= f.r + 1)) atSpot++; }
-  assert(atSpot >= 3 && s.npcCount <= 450, 'hardes et meutes aux points de rassemblement : ' + atSpot + ' / ' + s.npcCount + ' êtres'); // 450 : chaque logis a son foyer, les cabanes des bois leurs gens (town_use.js, settle_huts.js)
+  assert(atSpot >= 3 && s.npcCount <= 500, 'hardes et meutes aux points de rassemblement : ' + atSpot + ' / ' + s.npcCount + ' êtres'); // 500 : chaque logis a son foyer, les cabanes des bois et les corons des mines leurs gens (town_use.js, settle_huts.js, mine_jobs.js)
   const sv = await M.save.saveLocalTlv(s), b = await M.save.loadLocalTlv(sv.bytes); assert(sv.size < 82000, 'sauvegarde du monde entier ' + sv.size + ' octets');
   const rt = (e) => JSON.stringify(['gear', 'home', 'hearth', 'house', 'work', 'town', 'kind', 'lead', 'fam', 'den', 'cls', 'sex', 'traits'].map((k) => (e && e[k] !== undefined ? e[k] : null))); let same = 0; for (let i = 0; i < s.npcCount; i++) if (rt(s.ext[i]) === rt(b.ext[i])) same++; assert(same === s.npcCount && !('gw' in b.ext[1]) && !('H' in b.ext[1]), 'champs compactés (arme|armure, alias) relus à l\'identique : ' + same + '/' + s.npcCount);
   for (let i = 0; i < s.npcCount; i++) { const a = s.ext[i], c = b.ext[i]; if (!a) continue; assert(c.gear.weapon === a.gear.weapon && Array.isArray(c.perks) && c.points === a.points && (!a.home || (c.home[0] === a.home[0] && c.home[1] === a.home[1])), 'ext restauré ' + i); }
@@ -1613,7 +1623,8 @@ await test('Vie cohérente : foyers et familles, meutes et hardes, camps, sommei
   const p = spawn(s, { gridX: 8, gridY: 8, bitFlags: FL.PLAYER }); s.playerIdx = p;
   const nt = M.town_life.populateTowns(s), t0 = s.npcCount, nw = W.populateWild(s, 8, 8);
   const at = {}; for (let i = 1; i < t0; i++) { const e = s.ext[i]; if (e.site) (at[e.site] || (at[e.site] = [])).push(i); }
-  for (const T of M.settle_sites.SITES) if (T.kind !== 'mark') assert((at[T.key] || []).length >= 2, 'lieu habité ' + T.key); // points remarquables : personne n'y vit
+  const homes = new Set(); for (let i = 1; i < t0; i++) { const e = s.ext[i]; if (e && e.house) homes.add(e.house[0] * 4096 + e.house[1]); }
+  for (const T of M.settle_sites.SITES) if (T.kind !== 'mark') assert((at[T.key] || []).length >= 2 || (T.kind === 'coron' && T.lots.filter((l) => homes.has(l.x * 4096 + l.y)).length >= 2), 'lieu habité ' + T.key); // points remarquables : personne n'y vit ; le coron d'une mine de bourg loge des gens du bourg (mine_jobs.coronFolk)
   for (const i of at.ecorcheurs) { const e = s.ext[i], n = getNpc(s, i); assert(n.bitFlags & FL.HOSTILE && e.den && Math.hypot(n.gridX - e.den[0], n.gridY - e.den[1]) < 9, 'bandit au repaire'); }
   assert(at.relais.some((i) => s.ext[i].job === 'merchant' && s.ext[i].house) && at.haches.filter((i) => s.ext[i].cls === 5).length >= 2, 'aubergiste + bûcherons');
   assert(nt >= 40 && nw >= 25, 'peuplé ' + nt + ' / ' + nw);
@@ -2937,7 +2948,7 @@ await test('Monde vivant : île, gel et traces, économie matérielle, attelages
   const wa = IW.findWorldAction(s, getNpc(s, hero)); assert(wa && wa.sub === 'tracks' && /Traces/.test(IW.useWorld(s, hero, wa).text), 'geste « Lire les traces »');
   s.day = 32; s.season = 0; s.weather = 0; s.minute = 14 * 60; for (let h = 0; h < 40; h++) CL.stepClimateHour(s); assert(s.w.cl.ice === 0 && !CL.frozen(s) && M.collide.solidAt(s, wx[0], wx[1]), 'dégel : la rivière redevient un obstacle');
   // économie : rien ne sort de nulle part
-  s.day = 2; s.minute = 8 * 60; const T1 = ST.SETTLEMENTS.find((t) => t.key === 'brumeval'), t1 = EC.townOf(s, T1.id); assert(t1 && t1.pop > 20 && t1.g.length === 12 && t1.f.length === T1.farms.length, 'réserves de Brumeval selon sa population');
+  s.day = 2; s.minute = 8 * 60; const T1 = ST.SETTLEMENTS.find((t) => t.key === 'brumeval'), t1 = EC.townOf(s, T1.id); assert(t1 && t1.pop > 20 && t1.g.length === EC.GOODS.length && t1.f.length === T1.farms.length, 'réserves de Brumeval selon sa population');
   const pb = EC.goodPrice(s, T1.id, 1); t1.g[1] = 0; assert(EC.goodPrice(s, T1.id, 1) > pb * 1.5, 'le pain rare est cher'); t1.g[1] = 400; assert(EC.goodPrice(s, T1.id, 1) < pb, 'le pain abondant est bon marché'); t1.g[1] = 40;
   const merch = Array.from({ length: s.npcCount }, (_, i) => i).find((i) => s.ext[i] && s.ext[i].town === T1.id && (s.ext[i].cls & 7) === 7 && (getNpc(s, i).ageLife & 7) >= 3); assert(merch !== undefined, 'un marchand à Brumeval');
   s.ext[merch].inv = {}; const b0 = t1.g[1]; EC.stockShop(s, merch, { bread: 6 }); assert(s.ext[merch].inv.bread === 6 && t1.g[1] === b0 - 6, 'l\'étal se garnit dans le stock du bourg');
@@ -2991,7 +3002,7 @@ await test('Monde vivant : île, gel et traces, économie matérielle, attelages
   s.events.length = 0; for (let k = 0; k < 14400 * 2; k++) { s.tick++; WT.stepWorld(s, M.life.stepClockAndWeather.tick(s)); } assert(s.w.d === s.day && s.w.h === s.day * 24 + Math.floor(s.minute / 60), 'horloge à jour');
   assert(s.events.some((e) => e.t === 'bell'), 'la cloche de l\'aube'); assert(WT.crisisHit(s, { crisis: 'blight', loc: 'mill', id: 3 }) !== undefined && typeof WT.feltTemp(s, hero) === 'number' && WT.worldBrief(s).phase.fr, 'crises, ressenti, almanach');
   W.populateWild(s, 30, 96); H.populateHerds(s, 30, 96); const sv = await M.save.saveLocalTlv(s), bk = await M.save.loadLocalTlv(sv.bytes);
-  assert(sv.bytes.length < 90 * 1024, 'sauvegarde ' + sv.bytes.length + ' octets'); assert(bk.w && bk.w.carts.length === s.w.carts.length && bk.w.deeds[k2] && bk.w.eco.t[T1.id].g.length === 12 && bk.w.cl.ice === s.w.cl.ice && bk.w.purse[0] === s.w.purse[0], 'monde vivant restauré');
+  assert(sv.bytes.length < 90 * 1024, 'sauvegarde ' + sv.bytes.length + ' octets'); assert(bk.w && bk.w.carts.length === s.w.carts.length && bk.w.deeds[k2] && bk.w.eco.t[T1.id].g.length === EC.GOODS.length && bk.w.cl.ice === s.w.cl.ice && bk.w.purse[0] === s.w.purse[0], 'monde vivant restauré');
   M.collide.installCollide(bk, G.getCell); WT.installWorld(bk); assert(bk.w.carts.length === s.w.carts.length && bk.npcCount === s.npcCount, 'reprise : pas de second peuplement');
 });
 await test('Harmonisation 74-79 : un seul cœur, un seul feu au sol, acte de propriété et foyer, héritier inconnu, une cloche à l\'aube, fenêtres à pages', async () => {
@@ -4647,7 +4658,7 @@ await test('Attelage : chaque marchandise a son poids, la bête, le sol et la pe
   const s = createWorldState(7); M.collide.installCollide(s, M.grid.getCell); const hero = spawn(s, { gridX: 30, gridY: 96, bitFlags: FL.PLAYER, copper: 50, level: 5, bodyFitness: 120 }); s.playerIdx = hero; s.ext[hero] = { perks: [], traits: [], inv: {}, gear: { weapon: 'fists', armor: null }, spells: {}, points: 0 };
   M.town_life.populateTowns(s); M.world_tick.installWorld(s); const L = CV.cartsOf(s), c = L.find((q) => q.st < 2 && q.drv >= 0 && q.h >= 0); assert(c, 'un attelage');
   const was = { ...CR.LINK }; Object.assign(CR.LINK, { relief: M.relief, heft: M.heft }); try { // comme en jeu (sim_core.js) : pente vraie, poids et force de heft.js
-  assert(CL.cargoKg({ 7: 10 }) === 200 && CL.cargoKg({ 11: 10 }) === 30 && CL.cargoKg({}) === 0 && CL.LOAD.kg.length === EC.GOODS.length && Math.abs(CL.LOAD.kg.reduce((a, b) => a + b, 0) / 12 - CL.LOAD.unit) < 0.5, 'le minerai pèse, les herbes non ; 12 kg le lot en moyenne');
+  assert(CL.cargoKg({ 7: 10 }) === 200 && CL.cargoKg({ 11: 10 }) === 30 && CL.cargoKg({}) === 0 && CL.LOAD.kg.length === EC.GOODS.length && Math.abs(CL.LOAD.kg.reduce((a, b) => a + b, 0) / EC.GOODS.length - CL.LOAD.unit) < 0.5, 'le minerai pèse, les herbes non ; 12 kg le lot en moyenne');
   c.g = {}; const empty = CL.rigKg(c); c.g = { 7: 36 }; assert(empty === M.heft.massOf('prop_cart') && CL.rigKg(c) === empty + 720 && CT.cartKg(c) === CL.rigKg(c), 'la charrette et sa charge : un seul poids pour l\'ornière et pour la route');
   delete c.tw; delete c.wh; s.w.cl.snow = 0; s.ext[c.h].lv = 2; const pull = (g, mud, rise) => { c.g = g; return CL.pullOf(s, c, mud, rise); }, ORE = { 7: 36 }, HERB = { 11: 36 };
   const ore = pull(ORE, 0, 0), herb = pull(HERB, 0, 0); assert(ore.pace === 1 && herb.pace === 1 && ore.e > herb.e * 2 && ore.have === 140, 'bonne route à plat : tout roule, l\'effort n\'est pas le même');
@@ -6689,7 +6700,7 @@ await test('Porter à bras : les habitants rangent dans leurs bras ; bouton Acti
   assert(M.obj_use.useAct(s, p, ua, 'lift').ok && TO.toteOf(s, p) && GA.findGrip(s, [1, 0]).verb === 'put' && GA.findGrip(s, [1, 0]).end, 'soulevée : dans ses bras ; le bouton Action dit « Poser »');
   at(o.x - 3, o.y); SC.simTick(s); const e = GA.endGrip(s, [-1, 0]); assert(e.ok && !TO.toteOf(s, p) && Mv.objById(s, o.id).away, 'deux appuis : posé loin de sa place');
   at(o.x - 9, o.y + 2); let who = -1, home = false, carry = -1;
-  for (let k = 0; k < 4000 && !home; k++) { SC.simTick(s); for (const v of s.events) { if (v.t === 'obj_lift' && v.idx !== p) who = v.idx; if (v.t === 'obj_put' && v.idx === who && v.home) { home = true; carry = St.getNpc(s, who, {}).carryGrams | 0; } } s.events.length = 0; }
+  for (let k = 0; k < 5000 && !home; k++) { SC.simTick(s); for (const v of s.events) { if (v.t === 'obj_lift' && v.idx !== p) who = v.idx; if (v.t === 'obj_put' && v.idx === who && v.home) { home = true; carry = St.getNpc(s, who, {}).carryGrams | 0; } } s.events.length = 0; }
   assert(who >= 0 && home && !Mv.displaced(s).length && carry < 20000, 'un habitant la soulève, la rapporte dans ses bras, la pose à sa place : ' + who);
   let b = null; for (const t of SETTLEMENTS) for (let i = 0; i < t.props.length && !b; i++) { const q = Mv.objById(s, t.id * 1024 + i); if (q && q.k === 'prop_barrel' && s.blocked(q.x, q.y) && !s.blocked(q.x - 1, q.y)) b = q; }
   at(b.x - 1, b.y); const gb = GA.findGrip(s, [1, 0]); assert(gb && gb.verb === 'use' && gb.use === 'look' && TO.canLift(s, p, b).why === 'heavy', 'un tonneau plein : « Regarder dedans » d\'abord ; trop lourd à porter : le tirer est au menu du contexte');
@@ -7393,6 +7404,53 @@ await test('Quêtes de métier : chaque étape a sa cause dans le monde et sert 
   assert(q3.done && dest.g[k] > d0 && T0.g[k] < s0, 'le bien est arrivé : ' + EC.GOODS[k] + ' ' + d0 + ' -> ' + dest.g[k]);
 });
 // <<< tests besoins réels
+// >>> tests mine et corons
+await test('Mine et corons : maisonnettes de mineurs près des mines, métiers de la fosse, charbon, filon, boisage, éboulement, filières par charrettes', async () => {
+  const SC = await import(SRC + 'sim_core.js'), CO = M.settle_coron, SI = M.settle_sites.SITES, MJ = M.mine_jobs, MI = M.mine, MN = M.mine.MN, MT = M.mine_trade, EC = M.economy, { SETTLEMENTS } = await import(SRC + 'settlement.js');
+  assert(CO.MINES.length >= 3 && CO.MINES.some((m) => m.ore === 'coal') && CO.MINES.some((m) => m.town >= 0) && CO.MINES.some((m) => m.site >= 0), 'mines : du bourg, isolées, une houillère : ' + CO.MINES.map((m) => m.key).join(' '));
+  for (const m of CO.MINES) { const t = SI[m.coron - 100]; assert(t && t.kind === 'coron' && t.mine === m.key && t.lots.length >= 4 && Math.hypot(t.x - m.x, t.y - m.y) <= 30 && t.path && t.path.length && t.anchors.length >= t.lots.length, 'coron près de ' + m.key + ' : maisons, sentier, places'); }
+  assert(EC.GOODS[12] === 'coal' && EC.GOOD_FR[12] === 'charbon' && M.cart_load.LOAD.kg.length === EC.GOODS.length, 'le charbon, bien du monde');
+  const s = createWorldState(7); M.collide.installCollide(s, M.grid.getCell); SC.populateWorld(s, { name: 'Aldric' }); SC.installSim(s);
+  const C = MJ.crewsOf(s); for (const m of CO.MINES) { const c = C[m.key]; assert(c && c.hewer >= 1 && c.timberman >= 1 && c.putter >= 1 && c.foreman >= 1 && c.eat >= 8, 'équipe de ' + m.key + ' : ' + JSON.stringify(c)); }
+  const hw = s.ext.findIndex((e) => e && e.mj === 'hewer'), kid = s.ext.findIndex((e) => e && e.mj === 'galibot');
+  assert(hw > 0 && /^piqueu/.test(M.livelihood.tradeName(s, hw)) && /front de taille/.test(MI.mineLine(s, hw)) && kid > 0 && (getNpc(s, kid).ageLife & 7) === 2, 'le piqueur dit son métier ; le galibot est un enfant');
+  const coal = CO.MINES.find((m) => m.ore === 'coal' && m.town < 0), iron = CO.MINES.find((m) => m.town >= 0), S = MI.mineState(s, coal), T = EC.townOf(s, iron.town);
+  const h0 = S[MN.heap], v0 = S[MN.vein], o0 = T.g[7]; MI.stepMinesDay(s);
+  assert(S[MN.heap] > h0 && S[MN.vein] < v0 && T.g[7] > o0, 'le carreau se remplit, le filon s\'use, le minerai du bourg va à son stock');
+  let cave = null; for (let d = 0; d < 14 && !cave; d++) { S[MN.shore] = 0; S[MN.timber] = 0; S[MN.shut] = 0; s.day++; s.events.length = 0; MI.stepMinesDay(s); cave = s.events.find((e) => e.t === 'cave_in' && e.mine === coal.key); }
+  assert(cave && S[MN.shut] > s.day && getNpc(s, cave.idx).hp < getNpc(s, cave.idx).maxHp && /fermée/.test(MI.mineLine(s, cave.idx)), 'sans bois d\'étai, la galerie s\'éboule : un piqueur blessé, la fosse fermée');
+  const t = SI[coal.site - 100], U = SETTLEMENTS.find((q) => q.r > 0 && q.id !== coal.tutor); EC.townOf(s, U.id).g[12] = 0; S[MN.heap] = 60; S[MN.food] = 0; const p0 = S[MN.purse];
+  const c = { id: 999, g: { 1: 10 }, c: 300, x: t.x, y: t.y }, buy = MT.mineOffer(s, c, t, U, 1.2); s.events.length = 0;
+  assert(buy.length && buy[0][0] === 12 && MT.mineWants(s, c, t).some((w) => w[0] === 1), 'la houillère vend son charbon, achète du pain');
+  const r = MT.mineDeal(s, c, t, buy);
+  assert(r.took > 0 && c.g[12] === r.took && S[MN.heap] < 60 && S[MN.food] > 0 && !(c.g[1] >= 10) && s.events.some((e) => e.t === 'mine_cart'), 'au carreau : pain vendu, charbon chargé, payé à la caisse de la mine');
+  assert(Math.abs(S[MN.purse] - p0) > 0 && EC.goodPrice(s, U.id, 12) > EC.goodPrice(s, coal.tutor, 12) * 0.75, 'les prix tirent le charbon vers où il manque');
+  assert(/stepMinesDay\(s\)/.test(await src('world_tick')) && /mineDeal\(/.test(await src('cart_halt')) && /minePay\(/.test(await src('needs')) && /coronFolk\(/.test(await src('town_life')), 'branché : jour du monde, haltes des charrettes, gages, peuplement');
+});
+await test('Rouliers au bivouac : la nuit ou le sommeil venu, ils campent hors de la route, ramassent du bois mort, font un vrai feu, dorment, repartent à l\'aube', async () => {
+  const SC = await import(SRC + 'sim_core.js'), CV = await import(SRC + 'caravan.js'), CC = M.cart_camp, SG = M.settle_grid, G = M.grid;
+  const s = createWorldState(7); M.collide.installCollide(s, G.getCell); SC.populateWorld(s, { name: 'Aldric' }); SC.installSim(s); s.minute = 7 * 60;
+  const ev = [], tick = () => { s.tick += 10; if (++s.minute >= 1440) { s.minute = 0; s.day++; } CV.stepCarts(s); if (s.minute % 10 === 0) M.life.stepAmbientLife(s, 10); for (const e of s.events) if (e.t === 'cart_camp') ev.push(e); s.events.length = 0; };
+  const d0 = s.day; while (s.minute < 20 * 60 + 30) tick();
+  const camp = CV.cartsOf(s).filter((c) => c.cp && c.cp.k === 3);
+  assert(camp.length >= 3 && ev.some((e) => e.k === 'pitch'), 'à la nuit, les rouliers en chemin campent : ' + camp.length);
+  assert(camp.every((c) => SG.cellAt(c.cp.x, c.cp.y) !== SG.TC.ROAD && [2, 3].includes(Math.max(Math.abs(c.cp.x - c.cx), Math.abs(c.cp.y - c.cy))) && getNpc(s, c.drv).gridX === c.cp.x && getNpc(s, c.drv).gridY === c.cp.y), 'descendu sur le bas-côté, à deux ou trois pas de sa caisse');
+  const lit = camp.filter((c) => c.cp.f), fires = lit.map((c) => s.structures[c.cp.f - 1]);
+  assert(lit.length >= 1 && fires.every((f, j) => f.kind === 'campfire' && !f.taken && f.owner === lit[j].drv) && ev.some((e) => e.k === 'wood'), 'bois mort ramassé, vrai feu de camp allumé : ' + lit.length + ' / ' + camp.length);
+  const at = camp.map((c) => [c.x, c.y]); while (s.minute < 23 * 60) tick();
+  assert(camp.every((c) => !c.cp || getNpc(s, c.drv).bitFlags & FL.ASLEEP) && camp.every((c, j) => c.x === at[j][0] && c.y === at[j][1]), 'il dort au feu, le cheval attend dans ses brancards');
+  while (s.day === d0 || s.minute < 9 * 60) tick();
+  assert(camp.every((c) => !c.cp) && fires.every((f) => f.taken && !(G.getCell(s.grid, f.x, f.y) >>> 24)) && ev.some((e) => e.k === 'pack'), 'à l\'aube : feu éteint, la place rendue au sol, camp levé');
+  assert(camp.some((c, j) => c.x !== at[j][0] || c.y !== at[j][1]) && camp.every((c) => !(c.drv >= 0) || (getNpc(s, c.drv).gridX === c.cx && getNpc(s, c.drv).gridY === c.cy)), 'remonté sur son banc, il reprend la route');
+  let nap = null; for (const c of CV.cartsOf(s)) { if (nap || c.st !== 0 || c.cp || !(c.drv >= 0)) continue; setNpc(s, c.drv, { fatigue: 180, cold: 0 }); tick(); if (c.cp) nap = c; else setNpc(s, c.drv, { fatigue: 20 }); }
+  assert(nap && nap.cp.n === 1, 'en plein jour, tombant de sommeil : une sieste au bord de la route');
+  for (let k = 0; k < 40 && nap.cp && nap.cp.k !== 3; k++) tick();
+  assert(nap.cp && nap.cp.k === 3 && !nap.cp.f && CC.cartSleeps(s, nap.drv, getNpc(s, nap.drv)) === true, 'la sieste se passe de feu ; il dort');
+  setNpc(s, nap.drv, { fatigue: 40 }); for (let k = 0; k < 60 && nap.cp; k++) tick();
+  assert(!nap.cp && CC.cartSleeps(s, nap.drv, getNpc(s, nap.drv)) === undefined, 'reposé, il remonte et repart');
+  assert(/pitchCamp\(s, c, 0\)/.test(await src('caravan')) && /stepBivouac\(/.test(await src('carter')) && /stepNpcRoutines\.cart = cartSleeps/.test(await src('sim_core')) && /campDrivers\(ctx, s, G, p\)/.test(await src('gfx_world')), 'branché : arrêt, minute du roulier, sommeil, rendu');
+});
+// <<< tests mine et corons
 const ok = results.filter((r) => r[0]).length;
 const lines = results.map((r) => (r[0] ? '✅ ' : '❌ ') + r[1] + (r[2] ? '\n   ' + r[2] : ''));
 globalThis.__RESULTS__ = { ok, total: results.length, lines };

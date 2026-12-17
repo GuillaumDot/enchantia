@@ -9,6 +9,7 @@ import { roomAt } from './interiors.js';
 import { cutLot } from './gfx_town.js';
 import { cartsOf } from './caravan.js'; import { swapCart, stepCart } from './cart_rig.js'; import { seatDriver, seatRiders, releaseDrivers } from './cart_fx.js'; import { cargoTick, docksTick } from './gfx_cargo.js'; import { seatUsers } from './gfx_use.js'; import { harnessTick } from './gfx_harness.js';
 import { eachTrack } from './tracks.js';
+import { campDrivers } from './gfx_bivouac.js';
 import { eachBlaze, burningAt } from './fire.js';
 import { wearOf, lotKey, ENTROPY } from './entropy.js';
 import { groundMatrix } from './gfx_terrain.js';
@@ -39,6 +40,7 @@ function carts(ctx, G, s, p, dt) { // chaque image : la charrette suit son cheva
     const dm = seatDriver(ctx, s, o, c, G); if (dm) G.held.add(dm); // le roulier sur son banc, à la roue, ou dans la bâche (cart_fx.js)
     cargoTick(o, c, dt); // ce qu'elle transporte, sur le plancher (gfx_cargo.js)
   }
+  campDrivers(ctx, s, G, p); // les rouliers à leur bivouac, assis au feu ou couchés (gfx_bivouac.js)
   seatRiders(ctx, s, G); // les cavaliers sur leur cheval
   seatUsers(ctx, s, G); // assis, couchés sur un banc, une caisse, une charrette (gfx_use.js)
   releaseDrivers(G, G.held);

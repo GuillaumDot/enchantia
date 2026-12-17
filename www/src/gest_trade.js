@@ -2,8 +2,9 @@
 // ne dit pas tout : un « paysan » de bourg est meunier, pêcheur, bûcheron, mineur ou maçon selon livelihood.tradeOf (le lieu, la maison,
 // le port, la mine). Chaque métier a ses boucles (clips_work, clips_task, clips_trade, ou du modèle .glb), tenues 20 min chacune ; chaque
 // être les fait dans son propre ordre (sa graine) : deux meuniers voisins ne portent pas le sac au même moment.
-// Métier (livelihood.TRADES) -> boucles de travail
-export const TRADE_WORK = Object.freeze({
+import { MJ_WORK } from './mine_jobs.js';
+// Métier (livelihood.TRADES) -> boucles de travail ; les métiers de la mine (mine_jobs.MJ_WORK) : piqueur, boiseur, herscheur, trieuse, porion, galibot
+export const TRADE_WORK = Object.freeze({ ...MJ_WORK,
   peasant: ['hoe', 'gather', 'pitch_hay', 'dig', 'carry'], farmer: ['hoe', 'harvest', 'sow', 'pitch_hay', 'dig'], miller: ['carry_sack', 'pour_grain', 'crank', 'sweep'],
   smith: ['forge_hammer', 'pump_bellows', 'sharpen', 'quench', 'tend_fire'], mason: ['chisel', 'lay_stone', 'build', 'carry_heavy'], fisher: ['mend_net', 'haul_net', 'fish_wait', 'gut_fish'],
   logger: ['chop', 'saw', 'stack_logs', 'carry_heavy'], miner: ['mine', 'pick_low', 'dig', 'carry_heavy'], hunter: ['skin_hide', 'fletch', 'sharpen', 'crouch'],
