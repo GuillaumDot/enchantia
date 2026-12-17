@@ -28,7 +28,7 @@ roadLen.lane = LANE; // [cases de voie dans le bourg de départ, dans celui d'ar
 roadLen.inLane = (r, k) => k < LANE[r][0] || k >= PATHS[r].length / 2 - LANE[r][1]; // case k dans les rues d'un bourg
 { const W = new Set(), S = new Set(); PATHS.forEach((P, r) => { for (let k = 0; k < P.length; k += 2) (roadLen.inLane(r, k / 2) ? S : W).add(P[k] * 4096 + P[k + 1]); }); wildCell.lanes = W; roadLen.inLane.at = (x, y) => S.has(x * 4096 + y); } // les roues entretiennent la grand-route (wild.js) ; les rues d'un bourg vidé, elles, retournent à la friche
 export const roadName = (r) => (ROADS[r] ? [ROADS[r].a, ROADS[r].b] : ['', '']);
-export const CARGO = Object.freeze(['wheat', 'bread', 'meat', 'fish', 'ale', 'log', 'plank', 'ore_iron', 'ingot_iron', 'hatchet', 'wool', 'herb']); // clé d'objet de chaque marchandise (economy.GOODS)
+export const CARGO = Object.freeze(['wheat', 'bread', 'meat', 'fish', 'ale', 'log', 'plank', 'ore_iron', 'ingot_iron', 'hatchet', 'wool', 'herb', 'ore_coal']); // clé d'objet de chaque marchandise (economy.GOODS)
 
 // Une case lue sans générer son chunk : les attelages roulent sur toute l'île, loin de la bulle du héros (grid.js, lecture clairsemée).
 function peek(s, x, y) {

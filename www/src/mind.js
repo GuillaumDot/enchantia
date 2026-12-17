@@ -110,6 +110,7 @@ export function stepMind(s, clk) {
 export function driveNpc(s, i, n, r, act) {
   const m = s.mind && s.mind[i]; if (!m) return null;
   const e = s.ext[i] || {}, h = e.home || [r.hx, r.hy];
+  if (act === 'drink' && !URGENT[m.k]) return null; // son soir à la taverne (habits.js) : ce qui n'est pas pressé attendra demain
   if (act === 'sleep' || act === 'wake') return URGENT[m.k] || Math.hypot(n.gridX - h[0], n.gridY - h[1]) < 30 ? null : { act: 'rest', tx: n.gridX, ty: n.gridY }; // loin de chez lui : il veille sur place
   if (m.tx === undefined) return { act: 'work', tx: n.gridX, ty: n.gridY };
   if (!m.wp || m.wk !== m.tx * 4096 + m.ty || (n.gridX === m.wp[0] && n.gridY === m.wp[1])) { m.wp = waypoint(s, n, m.tx, m.ty); m.wk = m.tx * 4096 + m.ty; }
@@ -122,7 +123,8 @@ export function mindLine(s, i) {
   if (m.k === 'quest') { if (m.q) return npcQuestLine(s, m.q); const g = m.j >= 0 ? getNpc(s, m.j, G) : null; return g ? `${nameOf(g, s.ext[m.j])} a besoin d'un coup de main : je vais le voir.` : ''; }
   if (m.k === 'nurse') { const j = m.S[0].to; return `Je vais au chevet de ${nameOf(getNpc(s, j, G), s.ext[j])}.`; }
   if (m.k === 'use') return useLine(s, i); // réparer sa maison, se loger, soigner (need_use.js)
-  return LINE[m.k] || '';
+  return LINE[m.k] || (mindLine.more ? mindLine.more(s, i, m) : '');
 }
+mindLine.more = null; // expédition, vendetta, apprentissage (life_tick)
 // Plan en cours de i (lecture pour les tests et l'interface), ou null.
 export const mindOf = (s, i) => (s.mind && s.mind[i]) || null;

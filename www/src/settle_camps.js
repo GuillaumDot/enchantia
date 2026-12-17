@@ -8,7 +8,7 @@ import { toward } from './settle_land.js';
 import { fenceRun } from './fence_line.js';
 
 export const CAMPS = [ // road + u : le long de cette route, en retrait de `off` cases (côté side) ; by : entre ces bourgs, à l'écart (repaires cachés) ; la graine et le pays fixent la place (settle_sites.place)
-  { key: 'corbeau', name: 'Mine du Corbeau', kind: 'mine', road: ['sylve', 'rochefer'], u: 0.72, off: 20, r: 6, zone: 3, amb: 0 },
+  { key: 'corbeau', name: 'Mine du Corbeau', of: 'du Corbeau', ore: 'iron', kind: 'mine', road: ['sylve', 'rochefer'], u: 0.72, off: 20, r: 6, zone: 3, amb: 0 },
   { key: 'lac', name: 'Cabanes du Lac', kind: 'fisher', road: ['saules', 'boisjoli'], u: 0.45, off: 18, side: 1, r: 7, zone: 2, amb: 'port' },
   { key: 'vieuxguet', name: 'Ruines de Vieux-Guet', kind: 'ruin', by: ['cendres', 'gardebrume'], out: 44, r: 7, zone: 3, amb: 'bandit', danger: 1 },
   { key: 'peage', name: 'Tour du Péage', kind: 'tower', road: ['sylve', 'rochefer'], u: 0.4, r: 5, zone: 3, amb: 'barracks' },
@@ -25,7 +25,7 @@ export const CAMP_BUILD = {
   mine(t, roads, h) { // galerie face au sentier, filons affleurants, wagonnet, baraque des mineurs, feu
     const a = way(t, roads, h, 2.5), cx = Math.cos(a), cy = Math.sin(a);
     disk(t.x, t.y, 3.2, TC.YARD); disk(t.x, t.y, 1.2, TC.PLAZA); h.P(t, 'campfire_01', t.x, t.y); t.camp = [t.x, t.y];
-    h.P(t, 'cave_entrance', t.x - cx * 4.4, t.y - cy * 4.4, Math.atan2(cx, cy));
+    h.P(t, 'cave_entrance', t.x - cx * 4.4, t.y - cy * 4.4, Math.atan2(cx, cy)); t.cave = [Math.round(t.x - cx * 4.4), Math.round(t.y - cy * 4.4)]; // la bouche de la galerie (mine.js)
     h.ring(t, 5, 3.9, a + 1.9, (x, y, b, i) => h.P(t, ['ore_iron', 'ore_coal', 'ore_copper', 'rubble_pile', 'ore_silver'][i], x, y, b));
     h.lot(t, t.x + cy * 4.6 + cx * 1.5, t.y - cx * 4.6 + cy * 1.5, Math.atan2(-cy, cx), 'house_z1_03', 0.8);
     h.P(t, 'prop_cart_02', t.x + cx * 2.2 - cy * 1.6, t.y + cy * 2.2 + cx * 1.6, a); h.P(t, 'prop_crate_02', t.x - cx * 1.4 - cy * 2.4, t.y - cy * 1.4 + cx * 2.4);

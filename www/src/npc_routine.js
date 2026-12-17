@@ -82,6 +82,7 @@ function watchPost(s, i, r, e) { // poste de nuit tiré du plan du lieu (ward_po
 function plan(s, i, n, r, act) { // cible (tx, ty) + point regardé (fx, fy) selon l'activité
   const seed = s.seed | 0, slot = h(i, 17, seed), bucket = Math.floor(s.minute / 45), e = s.ext[i] || {};
   r.face = 0; r.path = null;
+  if (act === 'drink' && stepNpcRoutines.tavern && stepNpcRoutines.tavern.plan(s, i, r)) return; // le seuil de la taverne (habits.js)
   if (act === 'mourn' || act === 'haul') { const o = reactOf(s, i) || haulOf(s, i) || { x: r.hx, y: r.hy, cx: r.hx, cy: r.hy }; r.tx = o.x; r.ty = o.y; r.fx = o.cx; r.fy = o.cy; r.face = 1; return; } // veillée d'un proche ; objet à remettre en place (haul.js)
   if (act === 'sleep' || act === 'wake' || act === 'shelter' || act === 'rest' || (act === 'eat' && e.house)) { r.tx = r.hx; r.ty = r.hy; return; }
   if (act === 'social' && e.house && r.soc) { r.tx = r.hx; r.ty = r.hy; return; } // veillée : un sur trois va sur la place, les autres restent au seuil ou chez eux
@@ -141,7 +142,8 @@ export function stepNpcRoutines(s) {
     const r = rtOf(s, i, n); r.kind = wardKind(s, i, n, r.base); // quart du guet, sentinelle, veilleur de la nuit (ward.js)
     const ral = s.wd && s.wd.rally[i] && s.wd.rally[i].t > s.tick, a0 = ov ? ov.act : ral ? 'rally' : scheduleAct(r.kind, s.minute, i, s.seed | 0, s.weather | 0);
     const a1 = !ov && s.minute >= 1020 && (a0 === 'social' || a0 === 'play' || a0 === 'work') && (r.kind === 'civil' || r.kind === 'child') && stepNpcRoutines.dread && e && stepNpcRoutines.dread(s, e.town) ? 'shelter' : a0; // une bête a tué l'un des leurs : on rentre dès 17 h (news.dreadOf)
-    const dr = !ov && !ral && a0 !== 'watch' && stepNpcRoutines.drive ? stepNpcRoutines.drive(s, i, n, r, a1) : null, act = dr ? dr.act : a1; // un but à lui (mind.js) passe avant l'emploi du temps, pas avant le guet
+    const ah = !ov && !ral && stepNpcRoutines.habit ? stepNpcRoutines.habit(s, i, n, a1) : a1; // ses soirs à la taverne (habits.js)
+    const dr = !ov && !ral && a0 !== 'watch' && stepNpcRoutines.drive ? stepNpcRoutines.drive(s, i, n, r, ah) : null, act = dr ? dr.act : ah; // un but à lui (mind.js) passe avant l'emploi du temps, pas avant le guet
     r.seen = s.tick;
     const bucket = Math.floor(s.minute / 45);
     const gd = !ov && !dr && (isGuardKind(r.kind) || isSentryKind(r.kind) || r.kind === 'hostile') && guardStep(s, i, n, r, act); // ronde, fouille, « je vais voir » (patrol.js)
@@ -150,6 +152,7 @@ export function stepNpcRoutines(s) {
     else if (act !== r.act || r.dv || (bucket !== r.leg && RADIUS[act])) { r.dv = 0; r.act = act; r.leg = bucket; plan(s, i, n, r, act); }
     else if (act === 'patrol' && s.minute % 40 === 0 && !(s.sub | 0)) plan(s, i, n, r, act);
     else if (RADIUS[act] && e && (e.lead >= 0 || act === 'play') && !(s.tick % 30)) plan(s, i, n, r, act); // la meute recolle au chef
+    if ((r.in === 2 || (act === 'drink' && !r.in)) && stepNpcRoutines.tavern && stepNpcRoutines.tavern(s, i, n, r, act)) continue; // à la taverne : entrer, boire, ressortir (habits.js)
     const home = near1(n, r.hx, r.hy) || (r.in && e && e.house), indoor = (INDOOR.test(act) || (act === 'social' && r.soc === 2)) && e && e.house;
     if (indoor && home && (!r.in || r.sa !== act)) goInside(s, i, n, r, e, true);
     else if (r.in && !indoor) goInside(s, i, n, r, e, false);
@@ -178,6 +181,7 @@ export function npcActivity(s, idx) {
 // Le PNJ i dort-il à cette heure ? (stepAmbientLife : hors de la bulle, mêmes horaires que la routine, loups nocturnes compris)
 stepNpcRoutines.sleeps = (s, i, n) => {
   const e = s.ext && s.ext[i]; if (e && (e.follow || e.tamed || e.go)) return false; // éclaireur en route, compagnon : il vit au rythme du héros, pas à celui de son espèce
+  if (e && e.cart > 0 && stepNpcRoutines.cart) { const z = stepNpcRoutines.cart(s, i, n); if (z !== undefined) return z; } // roulier au bivouac (cart_camp.cartSleeps, posé par sim_core)
   const r = s.rt && s.rt[i];
   if (r && s.tick - r.seen < 20) return !!(n.bitFlags & FL.ASLEEP); // dans la bulle : la routine décide
   const kind = wardKind(s, i, n, n.bitFlags & FL.BEAST ? SPECIES[n.beastVar & 3] : KIND[npcRole(n, s.ext && s.ext[i])] || 'civil');

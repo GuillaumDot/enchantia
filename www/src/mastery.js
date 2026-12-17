@@ -53,6 +53,7 @@ export function parryOf(s, t) {
 // Après le calcul d'un coup (combat.previewAction) : attaque combinée de l'attaquant, parade du défenseur.
 export function duelMods(s, a, t, res) {
   comboMods(s, a, t, res); knackDuel(s, a, t, res); // novice : coups inégaux ; génie : coups sûrs (knack.js)
+  if (duelMods.lore) duelMods.lore(s, a, t, res); // la bête qu'on connaît, le brigand dont on sait les ruses (lore.js, posé par memo_tick.js)
   const g = parryOf(s, t);
   if (g > 0) { res.min = Math.max(1, Math.floor(res.min * (1 - g))); res.max = Math.max(res.min, Math.floor(res.max * (1 - g))); if (res.notes) res.notes.push(`Parade −${Math.round(g * 100)} %`); }
   return res;

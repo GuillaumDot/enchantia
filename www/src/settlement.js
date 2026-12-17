@@ -17,6 +17,7 @@ import { villagePlan } from './settle_village.js';
 import { pickSite } from './settle_pick.js';
 import { layRoad } from './settle_road.js';
 import { layoutKits } from './settle_kits.js';
+import { layoutCorons } from './settle_coron.js';
 import { probe, toward } from './settle_land.js';
 export const TC = T0;
 const DEFS = [ // x, y : emplacement de principe (le site réel est cherché autour) ; r en cases (1 case = 2 m) ; need : ce que le lieu attend du pays ; o = écarts au gabarit KIND
@@ -102,6 +103,7 @@ for (const [a, b] of LINKS) layRoad(ROADS, SETTLEMENTS[a], SETTLEMENTS[b], KIND[
 layoutSites(SETTLEMENTS, ROADS); // auberge-relais, camps, autel, repaire (settle_sites.js)
 layoutFeats(SETTLEMENTS, KIND); // mares, port, vergers, pâtures, chantier de coupe, mine, tour de guet (settle_feat.js)
 layoutKits(SETTLEMENTS, KIND); // motifs selon le pays : bûcheron, bergerie, chapelle et cimetière, moulin, rucher, donjon (settle_kits.js)
+layoutCorons(SETTLEMENTS, SITES); // une mine, un coron : les maisonnettes des mineurs près du carreau (settle_coron.js)
 layRoad.mend(ROADS); // jonctions des sentiers sur les routes : chaussée sans trou, même sur l'eau
 for (const t of SETTLEMENTS) if (t.plan) posterns(t); // sentier qui traverse l'enceinte : poterne (settle_plan.js)
 fitFences([...SETTLEMENTS, ...SITES], townWet); // clôtures et murets ajustés : poteaux sur chaque coin, ouverts où passe un chemin, jamais dans l'eau (fence_line.js)

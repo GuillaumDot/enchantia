@@ -10,8 +10,10 @@ import { lzwPack, lzwUnpack } from './pack.js';
 
 const FL = MATH_CAPS.FLAGS, VERSION = 22, MAGIC = 0x31434e45; // 'ENC1' ; 22 : bourgs nés de la graine (une partie d'avant, 21, n'a plus son monde : écartée, boot.js fait de même)
 const GK = (M, v) => Object.keys(M).filter((k) => (M[k].v | 0) === v), GEAR_KEYS = [...GK(WEAPON_MATRIX, 0), ...GK(ARMOR_MATRIX, 0), ...GK(WEAPON_MATRIX, 2), ...GK(ARMOR_MATRIX, 2)]; // v: 2 = ajoutés après coup, à la fin : les indices des anciennes sauvegardes restent justes
-const T = { META: 1, NPCS: 2, EDITS: 3, FORGED: 4, RAW: 5, DICT: 6, JSON: 7, FOG: 8, JSONZ: 9, ARMS: 21 }; // JSONZ : le JSON compressé (pack.js), JSON : anciennes sauvegardes // ARMS : pièces, nom et morts des objets forgés (4 octets chacun)
+const T = { META: 1, NPCS: 2, EDITS: 3, FORGED: 4, RAW: 5, DICT: 6, JSON: 7, FOG: 8, JSONZ: 9, NPCZ: 10, ARMS: 21 }; // JSONZ : le JSON compressé (pack.js), JSON : anciennes sauvegardes // ARMS : pièces, nom et morts des objets forgés (4 octets chacun)
 let CRC_T = null;
+// Les êtres colonne par colonne (l'octet k de chacun à la suite), puis compressés (pack.js) : 64 o/être -> ~14 (lot 132-134 : 100 jours touchaient 90 Ko).
+const cols = (u, w, back = false) => { const n = u.length / w, o = new Uint8Array(u.length); for (let i = 0; i < n; i++) for (let k = 0; k < w; k++) if (back) o[i * w + k] = u[k * n + i]; else o[k * n + i] = u[i * w + k]; return o; };
 
 export function calcCrc32(bytes, len = bytes.length) {
   if (!CRC_T) { CRC_T = new Uint32Array(256); for (let n = 0; n < 256; n++) { let c = n; for (let k = 0; k < 8; k++) c = c & 1 ? 0xEDB88320 ^ (c >>> 1) : c >>> 1; CRC_T[n] = c >>> 0; } }
@@ -31,7 +33,7 @@ function encode(s, seq) {
   meta.setUint16(26, s.milestones, true); meta.setInt16(28, s.playerIdx, true); meta.setUint16(30, s.npcCount, true);
   meta.setUint8(32, s.guide.herb); meta.setUint8(33, s.guide.beast);
   push(T.META, new Uint8Array(meta.buffer));
-  push(T.NPCS, new Uint8Array(s.npcBuf.slice(0, s.npcCount * NPC_STRIDE_64)));
+  push(T.NPCZ, lzwPack(cols(new Uint8Array(s.npcBuf, 0, s.npcCount * NPC_STRIDE_64), NPC_STRIDE_64))); // NPCS en clair : anciennes sauvegardes
   const sc = s.wt && s.wt.scorch && s.wt.scorch.size ? s.wt.scorch : null, kept = sc ? [...s.grid.edits].filter((e) => !sc.has(e[0])) : [...s.grid.edits]; // l'herbe brûlée par un feu du monde repousse (fire.js) : elle ne pèse rien ici
   const ed = new DataView(new ArrayBuffer(kept.length * 8)); let o = 0;
   for (const [k, v] of kept) { ed.setUint32(o, k, true); ed.setUint32(o + 4, v, true); o += 8; }
@@ -89,7 +91,7 @@ function decode(bytes) {
   Object.assign(s, { tick: m.getUint32(4, true), day: m.getUint32(8, true), itemUid: m.getUint32(12, true), minute: m.getUint16(20, true),
     season: m.getUint8(22), weather: m.getUint8(23), year: m.getUint16(24, true), milestones: m.getUint16(26, true), playerIdx: m.getInt16(28, true),
     npcCount: m.getUint16(30, true), guide: { herb: m.getUint8(32), beast: m.getUint8(33) } });
-  new Uint8Array(s.npcBuf).set(tags[T.NPCS]);
+  new Uint8Array(s.npcBuf).set(tags[T.NPCZ] ? cols(lzwUnpack(tags[T.NPCZ]), NPC_STRIDE_64, true) : tags[T.NPCS]);
   const ed = new DataView(tags[T.EDITS].slice().buffer);
   for (let o = 0; o < ed.byteLength; o += 8) s.grid.edits.set(ed.getUint32(o, true), ed.getUint32(o + 4, true));
   const fd = new DataView(tags[T.FORGED].slice().buffer);

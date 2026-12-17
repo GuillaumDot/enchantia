@@ -7,6 +7,7 @@ import { MATH_CAPS } from './data_world.js';
 import { WEAPON_MATRIX, ARMOR_MATRIX } from './data_gear.js';
 import { getNpc, hash2D } from './state.js';
 import { discLevel, D } from './disciplines.js';
+import { hiding, noticed } from './perceive.js';
 
 const FL = MATH_CAPS.FLAGS, N = {}, O = {};
 // base humaine, bêtes [loup, sanglier, ours, cerf], bétail, chef ; avance de l'agresseur ; PA du surpris ; mots de la fiche
@@ -50,6 +51,7 @@ export function awareOf(s, i, j) {
   if (i === s.playerIdx) { const t = s.th && s.th[j]; return !t || t.see >= 1 || (t.st >= 2 && t.m !== 'stalk'); }
   const r = s.react && s.react[i], o = s.eco && s.eco[i];
   if ((r && r.t > s.tick && (r.tg === j || r.act === 'shelter')) || (o && (o.tg === j || o.st === 'flee'))) return true;
+  if (hiding(s, j)) return noticed(s, i, j); // qui se glisse sans bruit : seul le remarque plus fort que lui en détection (perceive.js)
   return cheb(n, getNpc(s, j, O)) <= 1 || (hash2D(i, j, s.tick >> 6) >>> 0) % 3 > 0; // deux fois sur trois on entend venir l'autre
 }
 

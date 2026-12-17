@@ -17,6 +17,7 @@ import { KNOW_FR } from './kin_know.js';
 import { humorOf } from './npc_humor.js';
 import { deriveNpcLook } from './npc_look.js';
 import { signsText } from './signs.js';
+import { bookLines } from './stakeout.js';
 
 const FL = MATH_CAPS.FLAGS, N = {}, E0 = {};
 const h = (tag, cls, parent, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; if (parent) parent.appendChild(e); return e; };
@@ -58,6 +59,7 @@ export function kenCard(app, idx) {
   hm.textContent = m.word[0].toUpperCase() + m.word.slice(1) + (m.hint ? ', ' + m.hint : '') + (m.also ? ' · ' + m.also : '');
   const body = h('div', 'kb', el);
   h('h5', '', body, 'Tu vois'); h('p', '', body, seenOf(s, idx).join('. ') + '.');
+  const hb = bookLines(s, idx); if (hb.length) { h('h5', '', body, 'Ses habitudes'); h('p', '', body, hb.join(' · ')); } // ce que le carnet en a appris en l'épiant (stakeout.js)
   const k = knownOf(s, idx); h('h5', '', body, 'Tu sais'); h('p', '', body, k.length ? k.join(' · ') : 'Rien encore. Demande-lui qui ' + (pl.fem ? 'elle' : 'il') + ' est, ou gagne sa confiance.');
   el.classList.add('on');
   return el;

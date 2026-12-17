@@ -89,6 +89,7 @@ export function chooseGoal(s, i, act) {
   if (act !== 'eat' && (n.level | 0) < 12 && (n.copper | 0) >= 28 && W.curious >= 0.5 && !(M.learn > s.day - 3)) { const to = want === 'learn' && said.of >= 0 ? said.of : masterFor(s, i); if (to >= 0) add('learn', 25 + 40 * W.curious, [{ k: 'learn', to }], { mem: 'learn' }); else M.learn = s.day; }
   if (W.pious >= 0.6 && M.pray !== s.day && act !== 'work') add('pray', 20 + 40 * W.pious, [{ k: 'pray' }], { mem: 'pray' });
   if (W.kind >= 0.65 && (n.copper | 0) >= 25) { const b = beggarNear(s, i, n); if (b >= 0 && M.alms !== s.day) add('alms', 20 + 30 * W.kind, [{ k: 'alms', to: b }], { mem: 'alms' }); }
+  if (chooseGoal.more) for (const f of chooseGoal.more) { const g = f(s, i, act, W, C); if (g) add(g.k, g.sc, g.S, g.o); } // vendetta, expédition, apprentissage (memo_tick)
   if (want === 'arms' && said.of >= 0 && (n.copper | 0) >= 30) add('arms', 50, [{ k: 'order', key: C.w.range > 1 ? 'bow_iron' : 'sword_iron', to: said.of }], { mem: 'arms' });
   // les demandes des voisins (même système que le héros)
   if ((act === 'work' || act === 'wander') && !(M.qt > s.day * 1440 + s.minute - 120) && (s.nq ? s.nq.size : 0) + (s.nqr ? s.nqr.size : 0) < NQ.max) {
@@ -128,3 +129,4 @@ function beggarNear(s, i, n) {
   return -1;
 }
 chooseGoal.mem = mem;
+chooseGoal.more = []; // buts proposés par d'autres modules : f(s, i, act, W, C) -> { k, sc, S, o } ou null

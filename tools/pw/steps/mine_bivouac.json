@@ -1,0 +1,40 @@
+[
+ {
+  "at": [
+   40,
+   52
+  ],
+  "wait": 16
+ },
+ {
+  "eval": "Promise.all([import('./src/state.js'), import('./src/cart_camp.js'), import('./src/caravan.js')]).then(([S, CC, CV]) => { const L = CV.cartsOf(s); let got = null; for (const c of L) { if (got || c.st >= 2 || !(c.drv >= 0) || c.cp || c.by) continue; const st = c.st, w = c.w; if (!CC.pitchCamp(s, c, 0)) continue; c.st = 1; c.w = 0; for (let k = 0; k < 300 && c.cp && c.cp.k !== 3; k++) CC.stepBivouac(s, c, c.drv, S.getNpc(s, c.drv, {}), 20); if (c.cp && c.cp.f) got = c; } if (!got) return 'aucun'; const P = got.cp; S.setNpc(s, s.playerIdx, { gridX: P.x + 1, gridY: P.y + 2 }); app.ctx.needsResync = true; window.__cp = got.id; s.minute = 20 * 60 + 15; app.hint = ''; return [got.id, P.x, P.y, got.cx, got.cy, P.f]; })"
+ },
+ {
+  "wait": 20,
+  "eval": "import('./src/state.js').then((S) => { const c = s.w.carts.find((q) => q.id === window.__cp), P = c.cp, p = S.getNpc(s, s.playerIdx, {}); return [P.k, P.f, p.gridX, p.gridY, s.minute]; })",
+  "zoom": -1
+ },
+ {
+  "wait": 1,
+  "shot": "/mnt/project-files/rendu/roulier_bivouac_feu.png"
+ },
+ {
+  "eval": "import('./src/state.js').then((S) => { const c = s.w.carts.find((q) => q.id === window.__cp), n = S.getNpc(s, c.drv, {}); s.minute = 23 * 60 + 35; S.setNpc(s, c.drv, { bitFlags: n.bitFlags | 2048 }); return [c.drv, s.minute]; })"
+ },
+ {
+  "wait": 6,
+  "eval": "import('./src/state.js').then((S) => { const c = s.w.carts.find((q) => q.id === window.__cp), P = c.cp, p = S.getNpc(s, s.playerIdx, {}); return [P.k, P.f, p.gridX, p.gridY, s.minute]; })",
+  "shot": "/mnt/project-files/rendu/roulier_bivouac_nuit.png"
+ },
+ {
+  "at": [
+   125,
+   -121
+  ],
+  "hour": 15.5,
+  "zoom": 2,
+  "wait": 22,
+  "eval": "app.hint = ''",
+  "shot": "/mnt/project-files/rendu/coron_houillere.png"
+ }
+]

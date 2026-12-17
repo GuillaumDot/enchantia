@@ -10,12 +10,12 @@ import { SETTLEMENTS } from './settlement.js';
 import { worldOf, airTemp, frozen } from './climate.js'; import { takeFish } from './fish_stock.js';
 
 const FL = MATH_CAPS.FLAGS, ST = 64, WINTER = MATH_CAPS.DAYS_SUMMER, YEAR = WINTER + MATH_CAPS.DAYS_WINTER;
-export const GOODS = Object.freeze(['grain', 'bread', 'meat', 'fish', 'ale', 'wood', 'plank', 'ore', 'iron', 'tool', 'cloth', 'herb']);
-export const GOOD_FR = Object.freeze(['grain', 'pain', 'viande', 'poisson', 'bière', 'bois', 'planches', 'minerai', 'fer', 'outils', 'étoffes et peaux', 'cueillette et laitages']);
-const G = Object.fromEntries(GOODS.map((k, i) => [k, i])), BASE = [1, 3, 4, 3, 2, 1, 2, 5, 12, 14, 4, 3]; // prix de référence (cuivres)
-const KEEP = [0.995, 0.8, 0.55, 0.5, 0.98, 1, 1, 1, 1, 1, 1, 0.85]; // part qui se garde d'un jour à l'autre (le gel conserve viande et poisson)
+export const GOODS = Object.freeze(['grain', 'bread', 'meat', 'fish', 'ale', 'wood', 'plank', 'ore', 'iron', 'tool', 'cloth', 'herb', 'coal']);
+export const GOOD_FR = Object.freeze(['grain', 'pain', 'viande', 'poisson', 'bière', 'bois', 'planches', 'minerai', 'fer', 'outils', 'étoffes et peaux', 'cueillette et laitages', 'charbon']);
+const G = Object.fromEntries(GOODS.map((k, i) => [k, i])), BASE = [1, 3, 4, 3, 2, 1, 2, 5, 12, 14, 4, 3, 3]; // prix de référence (cuivres) ; le charbon de terre (mine.js : houillère)
+const KEEP = [0.995, 0.8, 0.55, 0.5, 0.98, 1, 1, 1, 1, 1, 1, 0.85, 1]; // part qui se garde d'un jour à l'autre (le gel conserve viande et poisson)
 // Objet du sac -> bien du bourg (et combien d'unités il en coûte) : ce que vend un étal sort du stock, ce qu'on lui vend y retourne.
-const ITEM = { wheat: 'grain', barley: 'grain', bread: 'bread', meat: 'meat', fish: 'fish', ale: 'ale', log: 'wood', torch: 'wood', twig: 'wood', branch: 'wood', plank: 'plank', arrow: 'plank', ore_iron: 'ore',
+const ITEM = { wheat: 'grain', barley: 'grain', bread: 'bread', meat: 'meat', fish: 'fish', ale: 'ale', log: 'wood', torch: 'wood', twig: 'wood', branch: 'wood', plank: 'plank', arrow: 'plank', ore_iron: 'ore', ore_coal: 'coal', charcoal: 'coal',
   ingot_iron: 'iron', dagger_iron: 'iron', helm_cap: 'iron', hatchet: 'tool', pickaxe: 'tool', sickle: 'tool', lockpick: 'tool', bandage: 'cloth', rope: 'cloth', tourniquet: 'cloth', hide: 'cloth',
   pelt: 'cloth', wool: 'cloth', herb: 'herb', milk: 'herb', honey: 'herb', berries: 'herb', mushroom: 'herb', cheese: 'herb' };
 const UNITS = { arrow: 0.1, dagger_iron: 2, helm_cap: 2, pelt: 2, torch: 0.5, twig: 0.2, branch: 0.5 };
@@ -40,18 +40,18 @@ const eco = (s) => { const W = worldOf(s); return W.eco || (W.eco = { t: {} }); 
 // Bourg id : stocks, caisse, champs. Au premier besoin, tous les bourgs reçoivent huit à dix jours de réserves selon leur population
 // réelle (le monde ne commence pas au bord de la disette).
 export function townOf(s, id) {
-  const E = eco(s); if (E.t[id] || !TOWN.has(id)) return E.t[id] || null;
+  const E = eco(s), o = E.t[id]; if (o) { if (o.g.length < GOODS.length) o.g.push(...new Array(GOODS.length - o.g.length).fill(0)); return o; } if (!TOWN.has(id)) return null; // partie d'avant le charbon : le bien de plus, à zéro
   const C = census(s);
   for (const [k, T] of TOWN) {
     if (E.t[k]) continue;
     const c = C[k], pop = c ? c.pop : 0, sp = T.spots || {};
-    E.t[k] = { g: [pop * 5, pop * 2, pop, sp.harbor ? pop : 0, pop, pop * 2 + (c ? c.homes.size : 0) * 10, sp.lumber ? 30 : 8, sp.mine ? 20 : 0, 4, 4, 6, 6], c: pop * 18, f: (T.farms || []).map((_, i) => (i * 37 + k * 11) % 60), want: 0, cold: 0, pop, h: c ? c.homes.size : 0 };
+    E.t[k] = { g: [pop * 5, pop * 2, pop, sp.harbor ? pop : 0, pop, pop * 2 + (c ? c.homes.size : 0) * 10, sp.lumber ? 30 : 8, sp.mine ? 20 : 0, 4, 4, 6, 6, 2], c: pop * 18, f: (T.farms || []).map((_, i) => (i * 37 + k * 11) % 60), want: 0, cold: 0, pop, h: c ? c.homes.size : 0 };
   }
   return E.t[id];
 }
 export const stockOf = (s, id, good) => { const t = townOf(s, id); return t ? t.g[G[good]] : 0; };
 // Besoin quotidien du bourg en un bien (habitants pop, foyers h) : sert aux cibles de stock et donc aux prix.
-function need(k, pop, h, winter) { return k < 4 ? pop * (k === 1 ? 0.6 : k === 0 ? 0.25 : 0.1) : k === 4 ? pop / 8 : k === 5 ? h * 2.2 : k === 9 ? pop / 40 + 0.2 : 0.4; }
+function need(k, pop, h, winter) { return k < 4 ? pop * (k === 1 ? 0.6 : k === 0 ? 0.25 : 0.1) : k === 4 ? pop / 8 : k === 5 ? h * 2.2 : k === 9 ? pop / 40 + 0.2 : k === 12 ? pop / 30 + (winter ? h * 0.15 : 0.2) : 0.4; } // charbon : forge, et poêles l'hiver
 
 // Prix d'un bien dans le bourg : référence × rareté (stock comparé à dix jours de besoin), de moitié prix à trois fois le prix.
 export function goodPrice(s, id, k) {
@@ -111,9 +111,9 @@ function produce(s, T, t, c, winter, dy) { // ce que les habitants vivants tiren
   g[G.meat] += j[6] * (winter ? 1 : 2); g[G.cloth] += j[6] * 0.5; // chasse : viande et peaux
   if (sp.harbor && !frozen(s)) g[G.fish] += takeFish.bulk(s, (sp.harbor.x ?? sp.harbor[0]) | 0, (sp.harbor.y ?? sp.harbor[1]) | 0, Math.round(3 + c.pop * 0.12)); // le port nourrit, sauf pris par la glace ; de vrais poissons, qui s'épuisent (fish_stock.js)
   const hh = Math.max(1, c.homes.size); g[G.wood] += (sp.lumber && g[G.wood] < hh * 70 ? 9 : 0) * tools + (g[G.wood] < hh * 32 ? c.pop * (winter ? 0.2 : 0.9) : 0); if (sp.lumber) g[G.plank] += 3 * tools; // coupe + fagots ramassés autour du bourg
-  if (sp.mine) g[G.ore] += 8 * tools;
-  for (let n = j[4] * 3; n > 0 && g[G.wood] >= 1; n--) { // forge : minerai + charbon de bois -> fer ; fer -> outils quand ils manquent
-    if (g[G.tool] < 2 + c.pop / 8 && g[G.iron] >= 1) { g[G.iron]--; g[G.wood]--; g[G.tool]++; } else if (g[G.ore] >= 2) { g[G.ore] -= 2; g[G.wood]--; g[G.iron]++; } else break;
+  for (let n = j[4] * 3; n > 0; n--) { // forge : minerai + charbon (de terre, de la houillère ; sinon de bois) -> fer ; fer -> outils quand ils manquent. Le minerai vient des mines (mine.js)
+    const f = g[G.coal] >= 1 ? G.coal : g[G.wood] >= 1 ? G.wood : -1; if (f < 0) break;
+    if (g[G.tool] < 2 + c.pop / 8 && g[G.iron] >= 1) { g[G.iron]--; g[f]--; g[G.tool]++; } else if (g[G.ore] >= 2) { g[G.ore] -= 2; g[f]--; g[G.iron]++; } else break;
   }
   const loaves = Math.min(g[G.grain], c.pop * 0.5, g[G.wood] * 4, Math.max(0, c.pop * 0.9 - g[G.bread]) / 2); // fournil : 1 grain -> 2 pains, au bois
   if (loaves > 0) { g[G.grain] -= loaves; g[G.wood] -= loaves / 8; g[G.bread] += loaves * 2; }
@@ -124,7 +124,7 @@ function consume(s, T, t, c, winter) { // repas, feu, usure ; retourne ce qui a 
   const g = t.g, h = Math.max(1, c.homes.size);
   let eat = c.pop;
   for (const k of [G.fish, G.meat, G.bread, G.grain]) { const n = Math.min(eat, g[k]); g[k] -= n; eat -= n; } // le plus périssable d'abord ; le grain, en bouillie, en dernier
-  const fire = h * (winter ? (airTemp(s, 3) < -6 ? 2.6 : 1.8) : 0.3), burnt = Math.min(fire, g[G.wood]); g[G.wood] -= burnt;
+  const fire = h * (winter ? (airTemp(s, 3) < -6 ? 2.6 : 1.8) : 0.3), wood = Math.min(fire, g[G.wood]), coal = Math.min(g[G.coal], (fire - wood) / 2), burnt = wood + coal * 2; g[G.wood] -= wood; g[G.coal] = r1(g[G.coal] - coal); // le bois manque : le poêle prend du charbon (deux fois la chaleur)
   g[G.ale] = Math.max(0, g[G.ale] - c.pop / 8);
   g[G.tool] = Math.max(0, g[G.tool] - c.pop / 40); // les outils s'usent au travail
   const cold = winter || airTemp(s, 12) < 0;

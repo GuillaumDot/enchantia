@@ -9,6 +9,7 @@ import { WEAPON_MATRIX, ARMOR_MATRIX } from './data_gear.js';
 import { hash2D } from './state.js';
 import { SETTLEMENTS } from './settlement.js';
 import { SITES } from './settle_sites.js';
+import { MJ_TOOL } from './mine_jobs.js';
 
 const TOWNS = new Map(SETTLEMENTS.map((t) => [t.id, t])), SITE = new Map(SITES.map((t) => [t.key, t]));
 const ORDER = ['steel', 'iron', 'bronze', 'wood', 'silver', 'starsteel'];
@@ -64,7 +65,7 @@ export function armsKit(s, i, n, e, role, lvl) {
   else if (role === 'carter') { k.weapon = h & 1 ? 'whip_wood' : 'club_wood'; k.armor = 'gambeson_wood'; } // le fouet du roulier, le gourdin sous le siège (carter.js)
   else if (role === 'farmer') { // faucille aux champs, cognée au camp des bûcherons ; rien pour qui tient la maison ou le moulin
     const st = e.site !== undefined ? SITE.get(e.site) : null, indoor = e.house && e.wf && Math.round(e.wf[0]) === e.house[0] && Math.round(e.wf[1]) === e.house[1];
-    k.tool = st ? (st.kind === 'lumber' || st.kind === 'hut' ? 'hatchet' : '') : indoor || !e.wf ? '' : 'sickle';
+    k.tool = e.mj ? MJ_TOOL[e.mj] || '' : st ? (st.kind === 'lumber' || st.kind === 'hut' ? 'hatchet' : '') : indoor || !e.wf ? '' : 'sickle'; // au coron : le pic du piqueur, la hache du boiseur (mine_jobs.js)
     if (k.tool) k.inv[k.tool] = 1; else delete k.tool;
     const f = h2 % 6; if (!indoor && f < 3) k.weapon = f === 0 ? K('pitchfork') : f === 1 ? K(pick(C.folk, h2 >> 3)) : K('knife'); // fourche, outil du pays, couteau
   } else if (role === 'beggar') { if (h2 % 3) k.weapon = 'staff_wood'; } // le bâton du chemin

@@ -13,7 +13,7 @@ import { LINK, ROAD, softOf, wetOf, mudAt, mudCell, climbs } from './cart_road.j
 // route, chaque point de boue, la neige, un moyeu traîné ; effort tenu au pas d'une case par minute, effort de plus par minute de
 // plus, minutes au plus ; effort sans fatigue, souffle perdu par minute d'effort au-delà, rendu par minute d'arrêt, seuil où l'on
 // s'arrête, heures de la halte, force perdue à bout de souffle ; part du poids porté qui freine un cheval monté, et par point de boue.
-export const LOAD = Object.freeze({ kg: [13, 6, 11, 9, 16, 14, 12, 20, 22, 13, 6, 3], unit: 12, cart: 240, roll: 0.06, mud: 0.014, snow: 0.05, hub: 0.25, ease: 0.6, step: 0.4, max: 6,
+export const LOAD = Object.freeze({ kg: [13, 6, 11, 9, 16, 14, 12, 20, 22, 13, 6, 3, 12], unit: 12, cart: 240, roll: 0.06, mud: 0.014, snow: 0.05, hub: 0.25, ease: 0.6, step: 0.4, max: 6,
   calm: 0.45, tire: 6, rest: 6, blow: 100, halt: 0.15, weak: 0.25, rider: 0.12, ride: 0.012 });
 const force = (s, h) => (!(h >= 0) ? 0 : LINK.heft ? LINK.heft.forceOf(s, h) : 110 + ((s.ext[h] || {}).lv || 2) * 15);
 
