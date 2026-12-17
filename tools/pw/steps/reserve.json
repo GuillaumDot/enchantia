@@ -1,0 +1,59 @@
+[
+ {
+  "at": [
+   40,
+   52
+  ],
+  "hour": 16,
+  "wait": 20,
+  "eval": "Promise.all(['state','ui_dialog','npc_look'].map((m) => import('./src/' + m + '.js'))).then(([ST, UD, LK]) => { const me = s.playerIdx, p = ST.getNpc(s, me, {}); let best = -1, bd = 1e9; for (let i = 0; i < s.npcCount; i++) { const n = ST.getNpc(s, i, {}); if (i === me || i === window.__ri || !(n.bitFlags & 1) || n.bitFlags & 6402 || (n.ageLife & 7) < 3 || n.faction !== 1 || (s.ext[i] || {}).follow) continue; if (LK.npcRole(n, s.ext[i]) !== 'farmer') continue; const d = Math.abs(n.gridX - p.gridX) + Math.abs(n.gridY - p.gridY); if (d < bd) { bd = d; best = i; } } window.__ri = best; const e = s.ext[best]; e.tmp = 2; e.op = 0; e.kw = 0; delete e.kt; delete e.ka; s._rs = new Map(); ST.setNpc(s, best, { gridX: p.gridX + 1, gridY: p.gridY }); app.acc = -1e6; return [best, bd, UD.openDialog(app, best)]; })"
+ },
+ {
+  "wait": 2,
+  "eval": "(() => { const b = [...document.querySelectorAll('button')].find((x) => /Qui es-tu/.test(x.textContent)); if (b) b.click(); return b ? b.textContent : null; })()"
+ },
+ {
+  "wait": 3,
+  "shot": "/mnt/project-files/rendu/reserve_nom_tu.png"
+ },
+ {
+  "wait": 1,
+  "eval": "(() => { const b = [...document.querySelectorAll('button')].find((x) => /Au revoir/.test(x.textContent)); if (b) b.click(); return b ? b.textContent : null; })()"
+ },
+ {
+  "wait": 2,
+  "eval": "Promise.all(['state','ui_dialog','npc_look','kin_know'].map((m) => import('./src/' + m + '.js'))).then(([ST, UD, LK, KK]) => { const me = s.playerIdx, p = ST.getNpc(s, me, {}); let best = -1, bd = 1e9; for (let i = 0; i < s.npcCount; i++) { const n = ST.getNpc(s, i, {}); if (i === me || i === window.__ri || !(n.bitFlags & 1) || n.bitFlags & 6402 || (n.ageLife & 7) < 3 || n.faction !== 1 || (s.ext[i] || {}).follow) continue; if (LK.npcRole(n, s.ext[i]) !== 'farmer') continue; const d = Math.abs(n.gridX - p.gridX) + Math.abs(n.gridY - p.gridY); if (d < bd) { bd = d; best = i; } } const e = s.ext[best]; e.tmp = 0; e.op = 40; e.kw = 0; delete e.kt; e.asn = 1; s.ext[me].tmp = 13; s._rs = new Map(); KK.learn(s, best, 1); ST.setNpc(s, best, { gridX: p.gridX + 1, gridY: p.gridY }); window.__ri2 = best; return [best, bd, UD.openDialog(app, best)]; })"
+ },
+ {
+  "wait": 2,
+  "eval": "(() => { const b = [...document.querySelectorAll('button')].find((x) => /occupe/.test(x.textContent)); if (b) b.click(); return b ? b.textContent : null; })()"
+ },
+ {
+  "wait": 3,
+  "shot": "/mnt/project-files/rendu/reserve_mensonge_senti.png"
+ },
+ {
+  "wait": 1,
+  "eval": "(() => { const b = [...document.querySelectorAll('button')].find((x) => /Tu mens/.test(x.textContent)); if (b) b.click(); return b ? b.textContent : null; })()"
+ },
+ {
+  "wait": 3,
+  "shot": "/mnt/project-files/rendu/reserve_aveu.png"
+ },
+ {
+  "wait": 1,
+  "eval": "(() => { const b = [...document.querySelectorAll('button')].find((x) => /Au revoir/.test(x.textContent)); if (b) b.click(); return b ? b.textContent : null; })() && (delete s.ext[window.__ri2].asn, true)"
+ },
+ {
+  "wait": 2,
+  "eval": "Promise.all(['state','npc_cross','tidings','tid_carry','npc_meet'].map((m) => import('./src/' + m + '.js'))).then(([ST, X, Td, TC, Mt]) => { app.acc = 0; const me = s.playerIdx, p = ST.getNpc(s, me, {}), L = []; for (let i = 0; i < s.npcCount; i++) { const n = ST.getNpc(s, i, {}), m = app.ctx.entityMeshes.get(n.entityId); if (i === me || !m || !m.visible || !(n.bitFlags & 1) || n.bitFlags & 6402 || (n.ageLife & 7) < 3 || n.faction !== 1 || (s.ext[i] || {}).follow || !TC.carrierOk(s, i)) continue; L.push([Math.abs(n.gridX - p.gridX) + Math.abs(n.gridY - p.gridY), i]); } L.sort((x, y) => x[0] - y[0]); const [a, b] = [L[0][1], L[1][1]]; s.ext[a].tmp = 10; s.ext[b].tmp = 10; const pa = ST.getNpc(s, a, {}); ST.setNpc(s, me, { gridX: pa.gridX + 1, gridY: pa.gridY + 1 }); ST.setNpc(s, b, { gridX: pa.gridX - 1, gridY: pa.gridY + 1 }); const far = [...Array(s.npcCount).keys()].find((j) => j !== a && j !== b && j !== me && s.ext[j] && s.ext[j].town !== undefined && s.ext[j].town !== s.ext[a].town); const t = Td.birth(s, 'missing', { a: [far], lv: 2 }); TC.give(s, a, t.i); Mt.stepMeet(s); return [a, b, L[0][0], L[1][0], X.cross(s, a, b), s._mt && s._mt.q.map((q) => q.text)]; })"
+ },
+ {
+  "wait": 1,
+  "shot": "/mnt/project-files/rendu/croisement_nouvelle.png"
+ },
+ {
+  "wait": 4,
+  "shot": "/mnt/project-files/rendu/croisement_reponse.png"
+ }
+]

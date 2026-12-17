@@ -60,6 +60,7 @@ MODULES.push('settle_coron', 'mine_jobs', 'mine', 'mine_trade', 'cart_camp', 'gf
 MODULES.push('fauna', 'fauna_seed', 'fauna_ghoul', 'fauna_life', 'fauna_fate', 'fauna_need'); // faune
 MODULES.push('wells', 'water_home', 'water_goals', 'market_trip', 'tavern_meal', 'inn_stay', 'chores'); // puits et marchés
 MODULES.push('barracks', 'drill', 'royals', 'crown_rule', 'mayor', 'kingdom'); // casernes et royaume
+MODULES.push('reserve', 'reserve_say', 'reserve_talk', 'talk_sense', 'npc_cross'); // réserve des PNJ
 const ASSETS = ['./', './index.html', './ui.css', './manifest.json', './icon-192.png', './icon-512.png', './privacy.html', './credits.html', './vendor/three.module.min.js', './vendor/GLTFLoader.js', './vendor/SkeletonUtils.js', './ui_inv.css', './ui_win.css', './ui_fight.css',
   ...MODULES.map((m) => `./src/${m}.js`)];
 ASSETS.push('./ui_prog.css', ...['disciplines', 'weapon_life', 'forge_parts', 'mastery', 'physique', 'feats', 'masters', 'taming', 'squad_bonds', 'practice', 'forge_work', 'alchemy', 'circle', 'ui_disc', 'ui_forge', 'ui_alchemy', 'progress_fx'].map((m) => `./src/${m}.js`)); // progression, forge, domptage, escouade

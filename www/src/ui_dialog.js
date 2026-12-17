@@ -28,7 +28,7 @@ background:linear-gradient(to top,rgba(10,7,4,.74),rgba(10,7,4,.5) 58%,rgba(10,7
 @media (hover:none){.dlg button b{display:none}}`;
 
 const roleOf = (s, i, n) => npcRole(n, s.ext[i]);
-const titleFor = (s, i) => { const pl = plateOf(s, i); return pl && pl.known ? pl.name + (pl.title ? ' ' + pl.title : '') : 'Inconnu'; }; // le nom se gagne en parlant
+const titleFor = (s, i) => { const pl = plateOf(s, i); return pl && pl.known ? pl.name + (pl.title ? ' ' + pl.title : '') : pl && pl.fem ? 'Inconnue' : 'Inconnu'; }; // le nom se gagne en parlant
 
 function ui(app) {
   if (app.dlg) return app.dlg;
@@ -73,7 +73,7 @@ function pick(app, D, k) {
   if (!D.src) return null; // dialogue déjà fermé (bouton fantôme)
   D.asked.add(k);
   const r = D.src.pick(k) || {};
-  if (D.idx >= 0) { const s = app.state; noteDialog(s, D.idx, k, r); if (noteTalk(s, D.idx, k)) D.src.title = titleFor(s, D.idx); } // « Qui es-tu ? » : on sait son nom ; présent, vol : il s'en souviendra
+  if (D.idx >= 0) { const s = app.state; noteDialog(s, D.idx, k, r); noteTalk(s, D.idx, k); D.src.title = titleFor(s, D.idx); } // « Qui es-tu ? » : on sait son nom ; présent, vol : il s'en souviendra
   if (r.mode) { D.more = D.more && r.mode === D.mode; D.mode = r.mode; }
   if (r.text !== undefined && r.text !== '') say(D, r.text);
   if (r.close) { if (r.text && app.hud && app.hud.toast) { const t = app.hud.toast; t.textContent = r.text; t.classList.add('on'); setTimeout(() => t.classList.remove('on'), 3200); } closeDialog(app); return r; }

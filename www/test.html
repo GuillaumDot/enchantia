@@ -731,6 +731,15 @@ Object.assign(EXPORTS, {
   mayor: 'MAYOR mayorOf installMayors mayorsDay postStep boardKeys mayorLine',
   kingdom: 'installKingdom kingdomDay kingdomStep kingdomBrief chainUp' });
 // <<< casernes et royaume
+// >>> réserve des PNJ : listes ajoutées à part, pour ne pas heurter les lignes partagées (tools/addmod.mjs)
+CORE.push('reserve', 'reserve_say', 'reserve_talk', 'talk_sense', 'npc_cross'); ALL.push('reserve', 'reserve_say', 'reserve_talk', 'talk_sense', 'npc_cross');
+Object.assign(EXPORTS, {
+  reserve: 'TOPIC RSV rsvOf secretsOf openOf tellOf insightOf smells veilOf BIT',
+  reserve_say: 'aliasOf heardAlias veilLine aliasLine fearName closeLine tellTale LOOSE loose',
+  reserve_talk: 'veil rsvChoices priceOf rsvChoose installReserve',
+  talk_sense: 'JOB_FR FEM jobSay jobDoes jobName jobNoun lifeSay agree sleepGreet jobGoal',
+  npc_cross: 'CROSS stepCross cross carriedNews' });
+// <<< réserve des PNJ
 const assert = (c, m) => { if (!c) throw new Error(m || 'assertion'); };
 async function test(name, fn) { try { await fn(); results.push([true, name]); } catch (e) { results.push([false, name, e && (e.stack || e.message) || String(e)]); } }
 const src = (m) => (globalThis.__readSrc ? globalThis.__readSrc(m) : fetch(SRC + m + '.js').then((r) => r.text()));
@@ -8031,6 +8040,83 @@ await test('Casernes, famille royale, gouvernement du roi, maires : lits du dort
   assert(JSON.stringify(s2.w.my) === JSON.stringify(s.w.my) && JSON.stringify(s2.w.rk) === JSON.stringify(R) && s2.ext[mil].guet && sv.size < 90000, 'sauvegardé : ' + sv.size + ' octets');
 });
 // <<< tests casernes et royaume
+// >>> tests réserve des PNJ
+const rsvWorld = async () => { const SC = await import(SRC + 'sim_core.js'); const s = createWorldState(7); M.collide.installCollide(s, M.grid.getCell); SC.populateWorld(s, { name: 'Veilleur' }); SC.installSim(s); s.minute = 600; return s; };
+const rsvFolk = (s, R, NL, pred = () => true) => { const out = []; for (let i = 0; i < s.npcCount; i++) { const e = s.ext[i], n = getNpc(s, i); if (i === s.playerIdx || !e || e.town === undefined || e.town >= 100 || !(n.bitFlags & FL.ALIVE) || !(n.bitFlags & FL.CIVIL) || n.bitFlags & FL.HOSTILE || (n.ageLife & 7) !== 3 || e.follow || e.asn) continue; if (pred(i, NL.npcRole(n, e), Object.keys(R.secretsOf(s, i).w))) out.push(i); } return out; };
+await test('Réserve des PNJ : certains taisent leur nom ou un secret (caractère, métier, passé, confiance, peur) ; on délie leur langue (son propre nom, insister, payer, menacer, « Tu mens »), un voisin dit qui se cache', async () => {
+  const R = await import(SRC + 'reserve.js'), RT = await import(SRC + 'reserve_talk.js'), NC = await import(SRC + 'interact_npc.js'), K = await import(SRC + 'kin_know.js'), UP = await import(SRC + 'ui_plate.js'), Pn = await import(SRC + 'npc_names.js'), NL = await import(SRC + 'npc_look.js'), Bo = await import(SRC + 'npc_bonds.js');
+  const s = await rsvWorld(), me = s.playerIdx, P = (i) => Pn.personOf(s, i).full, ask = (i, k) => NC.npcChoose(s, i, k).text || '', keys = (i) => RT.rsvChoices(s, i).map((c) => c.k);
+  const fresh = (i, tmp, op = 0) => { const e = s.ext[i]; e.tmp = tmp; e.op = op; e.kw = 0; delete e.kt; delete e.ka; delete e.hn; s._rs = new Map(); return i; };
+  const plain = rsvFolk(s, R, NL, (i, r, w) => r === 'farmer' && !w.some((t) => /^(name|goal|gain|trade|before)$/.test(t)));
+  assert(plain.length >= 5, 'des paysans sans secret : ' + plain.length);
+  const [a, b, v, x, p] = plain;
+  fresh(a, 10); assert(ask(a, 'who').includes(P(a)), 'le jovial dit son nom : ' + ask(a, 'who'));
+  fresh(b, 2); const wb = ask(b, 'who'); assert(!wb.includes(P(b)) && R.tellOf(s, b, 'name').v !== 'tell' && K.knowOf(s, b) === 0 && keys(b).includes('rs_give'), 'le méfiant tait son nom à l\'inconnu : ' + wb);
+  NC.npcChoose(s, b, 'rs_give'); assert(s.ext[b].hn === 1, 'il sait désormais le nom du héros (witness)');
+  s.ext[b].kw = 3 << 2; s._rs = new Map(); assert(ask(b, 'who').includes(P(b)), 'trois jours de causerie ouvrent le méfiant');
+  const m = rsvFolk(s, R, NL, (i, r) => r === 'merchant')[0]; fresh(m, 14); setNpc(s, me, { copper: 200 });
+  assert(/Je vends|affaire/.test(ask(m, 'r_life')) && keys(m).includes('rs_coin'), 'le marchand cupide tait ce qu\'il gagne : ' + ask(m, 'r_life'));
+  const c = RT.priceOf(s, m), m0 = getNpc(s, m).copper, t = ask(m, 'rs_coin');
+  assert(/Je suis/.test(t) && getNpc(s, me).copper === 200 - c && getNpc(s, m).copper === m0 + c, 'une pièce lui délie la langue : ' + t);
+  fresh(p, 5); const pc = getNpc(s, me).copper; ask(p, 'who'); const tp = ask(p, 'rs_coin');
+  assert(getNpc(s, me).copper === pc && Bo.opinionOf(s, p) === -4 && !tp.includes(P(p)), 'le fier refuse la pièce et s\'en vexe : ' + tp);
+  const g = rsvFolk(s, R, NL, (i, r) => r === 'guard')[0]; fresh(g, 0);
+  assert(/guet|rondes|étranger|Circule/i.test(ask(g, 'w_ask')), 'le garde tait les rondes : ' + ask(g, 'w_ask'));
+  assert(/guet|loi|bailli|garde|cachot|Menacer/i.test(ask(g, 'rs_scare')) && Bo.opinionOf(s, g) === -10, 'on ne menace pas le guet : ' + ask(g, 'rs_scare'));
+  fresh(v, 0, 40); s.ext[v].asn = 1; s.ext[me].tmp = 13; K.learn(s, v, 1); // curieux, et il le connaît de nom : son flair vaut la ruse d'un assassin débutant
+  const wv = ask(v, 'why'); assert(R.tellOf(s, v, 'goal').v === 'lie' && R.smells(s, v) && keys(v).includes('rs_lie'), 'l\'assassin ment sur ses journées, le curieux le sent : ' + wv);
+  assert(/autre métier|payé/.test(ask(v, 'rs_lie')), 'pris en défaut par qui il estime, il avoue');
+  s.ext[v].follow = 1; s._rs = new Map(); assert(R.tellOf(s, v, 'goal').v === 'tell', 'une recrue dit tout'); delete s.ext[v].follow; delete s.ext[v].asn;
+  const kid = rsvFolk(s, R, NL, () => true).concat([...Array(s.npcCount).keys()].filter((i) => s.ext[i] && NL.npcRole(getNpc(s, i), s.ext[i]) === 'child')).find((i) => NL.npcRole(getNpc(s, i), s.ext[i]) === 'child');
+  if (kid !== undefined) { fresh(kid, 0); assert(R.tellOf(s, kid, 'name').v !== 'tell', 'un enfant ne dit pas son nom aux étrangers'); }
+  const bd = [...Array(s.npcCount).keys()].find((i) => s.ext[i] && getNpc(s, i).bitFlags & FL.ALIVE && NL.npcRole(getNpc(s, i), s.ext[i]) === 'bandit');
+  assert(bd !== undefined, 'des brigands sur l\'île');
+  fresh(bd, 0); const wd = ask(bd, 'who'), al = UP.plateOf(s, bd);
+  assert(!wd.includes(P(bd)) && s.ext[bd].ka && al.known && al.name && !al.name.includes(Pn.personOf(s, bd).first) && K.knowOf(s, bd) === 0, 'le brigand donne un nom d\'emprunt, que porte son cartouche : ' + wd + ' / ' + al.name);
+  fresh(x, 10); assert(keys(x).includes('rs_ask'), 'on peut demander à un autre qui c\'était');
+  assert(/Jamais vu|tranquille|C'est|ennuis|sais rien/.test(ask(x, 'rs_ask')), 'le voisin répond selon ce qu\'il sait : ' + ask(x, 'rs_ask'));
+  assert(/rs_give\|rs_press\|rs_ask/.test(await src('npc_patience')), 'délier une langue reste de la causerie (patience)');
+});
+await test('Dialogues cohérents : le même vrai métier dans « Qui es-tu ? », « De quoi vis-tu ? », « Qu\'est-ce qui t\'occupe ? » et chez les voisins, accordé au féminin ; le dormeur de jour ; la maîtrise dite en clair', async () => {
+  const R = await import(SRC + 'reserve.js'), TS = await import(SRC + 'talk_sense.js'), TK = await import(SRC + 'npc_talk.js'), LV = await import(SRC + 'livelihood.js'), NC = await import(SRC + 'interact_npc.js'), GO = await import(SRC + 'npc_goals.js'), Pn = await import(SRC + 'npc_names.js'), NL = await import(SRC + 'npc_look.js');
+  const s = await rsvWorld(), folk = rsvFolk(s, R, NL); let n = 0, w = 0;
+  for (const i of folk) {
+    const j = TS.jobSay(s, i); if (!j) continue; n++;
+    const tr = TK.talkWho.parts(s, i).filter((q) => q[0] === 'trade').map((q) => q[1]).join(' '); assert(tr.includes(j), `qui es-tu dit le vrai métier (${LV.tradeOf(s, i)}) : ${tr}`);
+    if (Pn.personOf(s, i).sex) { const l = TS.lifeSay(s, i, LV.tradeLine(s, i)); w++; assert(!/Je suis (paysan|fermier|meunier|forgeron|maçon|pêcheur|bûcheron|chasseur|palefrenier|marchand|prêtre|milicien|éclaireur)\./.test(l), 'au féminin : ' + l); }
+  }
+  assert(n > 30 && w > 10, `des métiers dits (${n}), des femmes (${w})`);
+  const lg = folk.find((i) => LV.tradeOf(s, i) === 'logger' || LV.tradeOf(s, i) === 'fisher' || LV.tradeOf(s, i) === 'innkeeper');
+  assert(lg !== undefined && /^(wood|fish|inn|guard)$/.test(GO.goalOf(s, lg).k), 'bûcheron, pêcheur, aubergiste : le but de leur métier, pas la moisson : ' + (lg !== undefined && GO.goalOf(s, lg).line));
+  const f = folk.find((i) => Pn.personOf(s, i).sex && LV.tradeOf(s, i) === 'peasant'); s.ext[f].tmp = 10; s.ext[f].op = 20; s._rs = new Map();
+  assert(/Je suis paysanne\./.test(NC.npcChoose(s, f, 'r_life').text), 'De quoi vis-tu ? : ' + NC.npcChoose(s, f, 'r_life').text);
+  assert(/^la paysanne$/.test(TS.jobNoun(s, f)) && TS.agree('J\'ai grandi seul{e}', 1) === 'J\'ai grandi seule', 'les voisins la nomment au féminin');
+  assert(/veillé/.test(TS.sleepGreet({ minute: 900 }, 'guard')) && /nuit/.test(TS.sleepGreet({ minute: 1380 }, 'farmer')), 'le dormeur de jour ne dit pas qu\'il fait nuit');
+  assert(!/Je connais mon affaire/.test(await src('masters')) && /Maîtresse/.test(await src('masters')), 'la maîtrise se dit en clair, accordée');
+});
+await test('Les habitants s\'échangent vraiment des infos en se croisant : nouvelle portée plus loin, souvenir raconté, avis et nom du héros, savoir sur la bête du pays ; rien à qui l\'on ne fait pas confiance ; le héros à portée entend et retient', async () => {
+  const R = await import(SRC + 'reserve.js'), X = await import(SRC + 'npc_cross.js'), MM = await import(SRC + 'memo.js'), Td = await import(SRC + 'tidings.js'), TC = await import(SRC + 'tid_carry.js'), NN = await import(SRC + 'npc_news.js'), Bo = await import(SRC + 'npc_bonds.js'), NL = await import(SRC + 'npc_look.js'), Mt = await import(SRC + 'npc_meet.js');
+  const s = await rsvWorld(), me = s.playerIdx, folk = rsvFolk(s, R, NL, (i, r) => r === 'farmer'), tw = s.ext[folk[0]].town;
+  const [a, b, c, a2, b2] = folk.filter((i) => s.ext[i].town === tw), d = folk.find((i) => s.ext[i].town !== tw);
+  for (const i of [a, b, c, a2, b2]) { s.ext[i].tmp = 10; s.ext[i].lr = 0xffff; } MM.memOf(s).L.length = 0;
+  const ev = (x = a) => s.events.filter((e) => e.t === 'cross' && e.a === x).pop() || {};
+  const m = MM.remember(s, 'save', c, -1, { wit: [a], noWit: 1, w: 6 }); assert(m && MM.holds(s, a, m) && !MM.holds(s, b, m), 'a a vu c sauver quelqu\'un');
+  assert(X.cross(s, a, b) && MM.holds(s, b, m) && ev().k === 'memo' && ev().line, 'en se croisant, a le raconte à b : ' + (ev() && ev().line));
+  MM.memOf(s).L.length = 0; s.ext[a].op = 60; s.ext[a].hn = 1; s.ext[b].op = 0; delete s.ext[b].hn;
+  assert(X.cross(s, a, b) && ev().k === 'rumor' && Bo.opinionOf(s, b) === X.CROSS.glide && s.ext[b].hn === 1, 'l\'avis sur le héros glisse, son nom circule : ' + ev().line);
+  s.ext[a].op = 0; const t = Td.birth(s, 'missing', { a: [c], lv: 2 }); TC.give(s, a, t.i);
+  assert(X.cross(s, a, b) && ev().k === 'news' && TC.carried(s, b).includes(t.i), 'une nouvelle passe d\'un porteur à l\'autre : ' + ev().line);
+  assert(NN.newsFacts(s, b).some((q) => q.id === 'n:' + t.i), '« Quelles nouvelles ? » : il dit ce qu\'il a appris en route');
+  Mt.stepMeet(s); const pa = getNpc(s, a2); setNpc(s, me, { gridX: pa.gridX, gridY: pa.gridY + 1 }); const t2 = Td.birth(s, 'missing', { a: [b], lv: 2 }); TC.give(s, a2, t2.i); s._mt.q.length = 0;
+  assert(X.cross(s, a2, b2) && s._mt.q.length >= 2 && s._mt.q[0].i === a2 && Td.heroKnows(s, t2.i), 'le héros à deux pas entend la réplique et la retient');
+  if (d !== undefined) { s.ext[d].tmp = 2; const t3 = Td.birth(s, 'missing', { a: [a], lv: 2 }); TC.give(s, d, t3.i); X.cross(s, d, b); assert(R.tellOf(s, d, 'news', b).v !== 'tell' && !TC.carried(s, b).includes(t3.i), 'le méfiant ne dit rien à l\'inconnu d\'un autre bourg'); }
+  const t4 = Td.birth(s, 'missing', { a: [a], lv: 2 }); const t5 = Td.birth(s, 'missing', { a: [c], lv: 2 }); TC.give(s, b, t5.i); TC.give(s, b, t4.i); setNpc(s, b, { gridX: 300, gridY: 300 }); setNpc(s, c, { gridX: 301, gridY: 300 }); s.minute = 610; // à l'écart : personne d'autre à portée de voix
+  assert(X.stepCross(s, 0) === 0, 'rien hors des tournées'); for (let k = 0; k < 12 && !TC.carried(s, c).includes(t4.i); k++) { X.stepCross(s, 1); s.minute += 10; } // une seule tournée suffit : chacun dit ce que l'autre ignore
+  assert(TC.carried(s, c).includes(t4.i), 'la tournée des passants : toutes les 10 minutes, ceux qui se croisent causent');
+  assert(!TC.carried(s, c).includes(t5.i), 'on ne vient pas annoncer à quelqu\'un sa propre disparition');
+  assert(/stepCross\(s, clk\)/.test(await src('sim_core')), 'branché dans simTick');
+});
+// <<< tests réserve des PNJ
 const ok = results.filter((r) => r[0]).length;
 const lines = results.map((r) => (r[0] ? '✅ ' : '❌ ') + r[1] + (r[2] ? '\n   ' + r[2] : ''));
 globalThis.__RESULTS__ = { ok, total: results.length, lines };
