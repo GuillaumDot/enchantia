@@ -100,7 +100,7 @@ const EXPORTS = {
   threat: 'SIGHT THREAT ST isThreat detectionRadius threatReach threatOf stepThreats pickAttackTarget firstStrike', threat_fx: 'feedThreatFx stepThreatFx', ui_attack: 'doAttack quickItem cycleQuick doUse initAttackUi stepAttackUi',
   town_solid: 'townSolid', collide: 'solidAt occupantAt blockedAt installCollide swapAfterStep nudge pathTo', crowd: 'canYield sideStep swapPlaces makeWay detour politeStep',
   herd: 'HERD_KINDS beastKind beastName isBoss populateHerds', beast_still: 'patchSegWave stillDriver', rig_child: 'HIPS_K childKey ageScale childClips shrinkProcedural mountInfant', gfx_build: 'BUILT stepBuild', vfx_weather: 'stepWeatherFx spawnSparks',
-  ui_status: 'uiUrl PIN_ICONS DRUNK factionIcon repIcon statusIcons renderStatusRow renderQuestLog uiImage', quest_fx: 'questMarks stepQuestFx', audio_loc: 'locSources locGain stepLocAmbience', audio_weather: 'windGain stepWeatherAudio playThunder', audio_fx: 'TRAP_VARIANT voiceKey feedAudioFx wireAudioFx',
+  ui_status: 'uiUrl PIN_ICONS DRUNK factionIcon repIcon statusIcons renderStatusRow renderQuestLog uiImage', quest_fx: 'questMarks stepQuestFx', audio_loc: 'locSources locGain stepLocAmbience', audio_weather: 'windGain stepWeatherAudio playThunder', audio_fx: 'TRAP_VARIANT voiceKey feedAudioFx wireAudioFx sayFx',
   quest_data: 'QUEST_KINDS CHAINS targetName placeOf townNear stepDef rewardText goalText offerText endText questInfo',
   quests: 'MAX_QUESTS questLog questOf questHave questReady questCard questOffer acceptQuest turnInQuest abandonQuest trackQuest stepQuests questState', ui_quests: 'renderQuestJournal updateQuestTracker',
   beast_mood: 'TEMPER MOOD fireNear packSize beastTemper isPredator isPrey', eco_hunt: 'HUNT strike stepEcoHunt', needs: 'NEEDS moodOf stepNeeds', npc_react: 'REACT reactOf isFighter stepReactions', relations: 'SIDE REL inParty isFeud sideOf foes joins muster draft aggress provoke noteAttack stillFighting', fight_ai: 'FIGHT fightPlan approach',
@@ -957,6 +957,15 @@ CORE.push('work_clock'); ALL.push('work_clock');
 Object.assign(EXPORTS, {
   work_clock: 'clockOf workLine workMark stepWorkBell' });
 // <<< heure et ouvrage
+// >>> refonte v22 : listes ajoutées à part, pour ne pas heurter les lignes partagées (tools/addmod.mjs)
+CORE.push('audio_eav5'); ALL.push('gfx_cloth_tex', 'audio_eav5', 'audio_beds', 'audio_v22', 'audio_v22_life');
+Object.assign(EXPORTS, {
+  gfx_cloth_tex: 'HM_TILE natCell faceKind clothTexAttrs hmUniforms faceOf setFace faceUniforms HM_VERT_PARS HM_VERT HM_PARS HM_ALBEDO HM_ROUGH HM_METAL HM_NORMAL natColor',
+  audio_eav5: 'FAUNA17 BEAST_STATES beastKey NPC_NEW EAV5_REAL EAV5_LOOPS npcKey weaponFam swingOf hitOf beastBlowOf BIG_BEAST WORK windBed rainBed thunderKey placeBed crowdBed shapeOf',
+  audio_beds: 'bedTo crowdCount stepBeds',
+  audio_v22: 'ready soundV22 feedV22 wireV22',
+  audio_v22_life: 'locNear stepBeastPacks pulseV22 wireV22Life' });
+// <<< refonte v22
 const assert = (c, m) => { if (!c) throw new Error(m || 'assertion'); };
 async function test(name, fn) { try { await fn(); results.push([true, name]); } catch (e) { results.push([false, name, e && (e.stack || e.message) || String(e)]); } }
 const src = (m) => (globalThis.__readSrc ? globalThis.__readSrc(m) : fetch(SRC + m + '.js').then((r) => r.text()));
@@ -2272,8 +2281,8 @@ await test('Sons v2 : musique de combat selon le danger, son 3D, mimiques et ém
   const bm = app.ctx.entityMeshes.get(b1 + 1); assert(AX.stepRattle(app, bm, P) === '' && AX.stepRattle(app, bm, P) === 'syn_mat_chain', 'les mailles cliquettent un pas sur deux');
 });
 await test('Sons réels : vrais enregistrements libres préférés à la synthèse, boucles sans couture, voix enregistrées des habitants', async () => {
-  const AF = await import(SRC + 'audio_files.js'), SY = await import(SRC + 'audio_synth.js'), AN = await import(SRC + 'audio_nature.js'), VM = await import(SRC + 'voice_mimic.js');
-  for (const k in AF.REAL) assert(SY.SYNTH[k] || /^(nat_|mus_|fol_)/.test(k), 'repli de synthèse : ' + k); // fol_ : chargés d'avance (audio_clips.js)
+  const AF = await import(SRC + 'audio_files.js'), SY = await import(SRC + 'audio_synth.js'), AN = await import(SRC + 'audio_nature.js'), VM = await import(SRC + 'voice_mimic.js'), E5 = await import(SRC + 'audio_eav5.js');
+  for (const k in AF.REAL) assert(SY.SYNTH[k] || /^(nat_|mus_|fol_)/.test(k) || E5.EAV5_REAL[k], 'repli de synthèse : ' + k); // fol_ : chargés d'avance (audio_clips.js) ; EAV-5 : joué seulement décodé, sinon le son de main (audio_v22)
   for (const k in AF.REAL) if (k.startsWith('nat_')) assert(AN.NATURE_PLAY[k.slice(4)], 'nature rattachée : ' + k);
   for (const k in AF.VOICES) assert(k === 'chat' || VM.MIMICS[k], 'mimique : ' + k);
   const loads = [], buf = new Map(), prm = () => ({ value: 0 }), node = () => ({ connect() {}, start() {}, stop() {}, gain: prm(), playbackRate: prm(), frequency: prm(), buffer: null, loop: false });
@@ -2608,7 +2617,7 @@ await test('Sons lointains : cloche du bourg le plus proche (aube, midi, crépus
   const m = Q.macroSource(s, 'wolf', 0, 0); assert(m && m.x > 5 && Math.abs(m.z) < 1e-6 && Q.macroSource(s, 'bell', 18000, 18000) === null && Q.macroSource(s, 'zzz', 0, 0) === null, 'hurlement à l\'est');
   S.setNpc(s, wolf, { bitFlags: FL.BEAST, hp: 0 }); S.setNpc(s, wolf, { gridX: 300 }); assert(Q.howlSource(s, 0, 0) === null, 'plus de loup à portée : silence');
   const au = await src('audio'), amb = await src('audio_amb'), nb = await src('native_bridge');
-  assert(/forwardX\.value = fx/.test(au) && /face\(ctx\.rotA/.test(au) && /A\.macro = /.test(au) && /unlock\.sound = /.test(au), 'oreille alignée sur la caméra, son du jeu coupable');
+  assert(/forwardX\.(value = fx|setTargetAtTime\(fx)/.test(au) && /face\(ctx\.rotA/.test(au) && /A\.macro = /.test(au) && /unlock\.sound = /.test(au), 'oreille alignée sur la caméra, son du jeu coupable');
   assert(/A\.macro\(key, x, z, MAC\)/.test(amb) && /if \(!m\) continue/.test(amb) && /hour >= 5\.9 && hour < 6\.1/.test(amb), 'la cloche et les loups ne sont plus tirés au hasard');
   assert(/audioSession\.type = 'ambient'/.test(nb) && /setAttribute\('switch', ''\)/.test(nb) && /hapticTap\.enable/.test(nb), 'musique du téléphone respectée, haptique iPhone sans navigator.vibrate');
 });
@@ -6344,7 +6353,7 @@ await test('Signes des habits : armes du bourg sur la cotte du guet, couronne du
   // shader : uniformes posés, insérés dans le programme des habits
   const u = GS.setSigns(GS.signUniforms(), cap); assert(u.uSg.value.x === 11 && (u.uSg.value.w & 2) && u.uSgC.value[1].getHex() > 0, 'uniformes du shader');
   const cl = await src('gfx_cloth'), rg = await src('human_rig'), dx = await src('dress_fx');
-  assert(/SIGN_ALBEDO/.test(cl) && /SIGN_ROUGH/.test(cl) && /Object\.assign\(sh\.uniforms, sg\)/.test(cl) && /setSigns\(u\.mats\[0\]\.userData\.sg, L\)/.test(rg) && /L\.sg/.test(dx), 'branché : shader, rhabillage, empreinte');
+  assert(/SIGN_ALBEDO/.test(cl) && /SIGN_ROUGH/.test(cl) && /Object\.assign\(sh\.uniforms, sg[,)]/.test(cl) && /setSigns\(u\.mats\[0\]\.userData\.sg, L\)/.test(rg) && /L\.sg/.test(dx), 'branché : shader, rhabillage, empreinte');
   // vrai monde : chacun a ses signes, déterministes ; guet et soldats armoriés, métiers tachés, bourses variées
   const s = createWorldState(7); M.collide.installCollide(s, M.grid.getCell); const C = await import(SRC + 'sim_core.js'); C.populateWorld(s, { name: 'Veilleur' });
   let n = 0, crest = 0, stained = new Set(), lo = 0, hi = 0;
@@ -10548,6 +10557,53 @@ await test('Heure et ouvrage : l\'heure lisible, sous elle la journée chez le p
   assert(/compassMarks\.more = workMark/.test(hud) && /clockOf\(s, sky\)/.test(hud) && /workLine\(s\)/.test(hud) && /stepBossDay\(s\); stepWorkBell\(s\)/.test(tk), 'branché : HUD, boussole, annonces à la minute');
 });
 // <<< tests heure et ouvrage
+// >>> tests refonte v22
+await test('Refonte v22 : matières peintes des PNJ (atlas hm_*, visages), sons EAV-5 (cris par état, enfants, vieillards, armes, lits stéréo) avec repli sur main', async () => {
+  const E5 = await import(SRC + 'audio_eav5.js'), CT = await import(SRC + 'gfx_cloth_tex.js'), THREE = await import('./vendor/three.module.min.js'), AF = await import(SRC + 'audio_files.js');
+  const BD = await import(SRC + 'audio_beds.js'), FX = await import(SRC + 'audio_fx.js'), LF = await import(SRC + 'audio_v22_life.js');
+  // matières : cellule de l'atlas par pièce, visage par corps, attribut _hm (tout à 0 = rendu d'avant)
+  assert(CT.natCell('hm_basket') === 14 && CT.natCell('hm_horned') === 15 && CT.natCell('hm_tool_hammer') === 10 && CT.natCell('hm_tool_lantern') === -1 && CT.natCell('hm_apron') === -1, 'cellules');
+  assert(CT.faceKind('human_base_f_lod1') === 'adult_f' && CT.faceKind('human_child_f') === 'child_f' && CT.faceKind('human_infant') === 'infant' && CT.faceKind('hm_pack') === null, 'visages');
+  const box = (name, reg) => { const g = new THREE.BoxGeometry(0.2, 0.27, 0.23); g.translate(0, 1.66, 0); g.setAttribute('_region', new THREE.BufferAttribute(new Float32Array(g.attributes.position.count).fill(reg), 1)); const m = new THREE.Mesh(g); m.name = name; return m; };
+  const sc = new THREE.Group(); sc.add(box('Mesh_Head', 0), box('Mesh_Torso', 2)); CT.clothTexAttrs('human_base_m', sc);
+  const hh = sc.children[0].geometry.getAttribute('_hm'), ht = sc.children[1].geometry.getAttribute('_hm');
+  let ok = true; for (let i = 0; i < hh.count; i++) ok = ok && hh.getX(i) === 0 && hh.getY(i) >= -0.01 && hh.getY(i) <= 1.01 && hh.getZ(i) >= 0.99 && hh.getZ(i) <= 2.01;
+  assert(ok && ht.getZ(0) === 0 && ht.getX(0) === 0, 'tête : coordonnées du visage ; buste : rien');
+  const bk = new THREE.Group(); bk.add(box('hm_basket', 10)); CT.clothTexAttrs('hm_basket', bk); assert(bk.children[0].geometry.getAttribute('_hm').getX(0) === 15, 'panier : cellule paille + 1');
+  if (!HAS_DOM) assert(CT.hmUniforms().uHmOn.value === 0 && CT.faceUniforms({ userData: {} }).uFaceOn.value === 0, 'sous Node, rien de chargé : rendu d\'avant');
+  for (const k of ['HM_VERT_PARS', 'HM_VERT', 'HM_PARS', 'HM_ALBEDO', 'HM_ROUGH', 'HM_METAL', 'HM_NORMAL']) assert(!/\/\//.test(CT[k]), 'shader sans commentaire : ' + k);
+  const cl = await src('gfx_cloth'); assert(/HM_ALBEDO/.test(cl) && /hmUniforms\(\), faceUniforms\(m\)/.test(cl) && /CAP_N/.test(cl), 'branché dans gfx_cloth, capsules gardées');
+  // clés : 17 espèces × 5 états, enfants, vieillards, armes, portée
+  assert(E5.beastKey('wolf', 'pain') === 'beast_wolf_hurt' && E5.beastKey('ghoul', 'effort') === 'beast_ghoul_attack' && E5.beastKey('rat', 'pain') === null && AF.REAL.beast_lynx_death === 3, 'cris par état');
+  assert(E5.npcKey(1, false, 1, 'alert') === 'npc_c_attack' && E5.npcKey(4, true, 1, 'pain') === 'npc_o_pain@1.35' && E5.npcKey(4, false, 0, 'pain') === 'npc_m_pain', 'enfant, vieille, homme');
+  assert(E5.hitOf('mace_iron') === 'hit_mace' && E5.hitOf('sword_long') === 'hit_blade' && E5.swingOf('hatchet')[0] === 'swing_axe' && E5.weaponFam('bow_long') === 'bow' && E5.hitOf('fists') === 'hit' && E5.beastBlowOf('bear')[1] === 'claw', 'armes, griffe');
+  assert(E5.shapeOf('beast_bear_attack')[0] === 4 && E5.shapeOf('beast_fox_idle')[0] === 2.5 && E5.shapeOf('npc_m_pain')[0] === 2 && E5.shapeOf('step_grass')[1] === 1.3 && E5.shapeOf('hit')[0] === 2.5, 'portée par famille');
+  assert(E5.placeBed(2, true, '')[0] === 'amb_sur_night' && E5.placeBed(5, true, '')[0] === 'amb_sur_mountain' && E5.placeBed(1, false, 'tavern')[1] === 1 && E5.crowdBed('market', 1, 8)[1] === 0.25 && E5.thunderKey(1) === 'amb_thunder_near', 'lits, tonnerre');
+  for (const k in E5.EAV5_LOOPS) assert(AF.LOOP_LEN[k] === 20, 'boucle ' + k);
+  // lits stéréo : pas décodés -> demandés, la boucle de main continue ; décodés -> fondus, 3 au plus (la foule cède)
+  const prm = () => ({ value: 0, setValueAtTime() {}, linearRampToValueAtTime(v) { this.value = v; }, setTargetAtTime(v) { this.value = v; }, cancelScheduledValues() {} });
+  const node = () => ({ connect() {}, start() {}, stop() {}, gain: prm(), buffer: null, loop: false });
+  const loads = [], buf = new Map(), A = { ctx: { state: 'running', currentTime: 1, createBufferSource: node, createGain: node }, buf, load: (u) => { loads.push(u); buf.set(u, Promise.resolve(null)); }, amb: {}, loc: {} };
+  const o = { weather: 2, zone: 1, night: false, rain: 0.8, loc: 'market', n: 8 };
+  let got = BD.stepBeds(A, o, 0.25);
+  assert(!got.wind && !got.rain && loads.includes('./audio/amb_wind_gusts.mp3') && loads.includes('./audio/amb_rain_downpour.mp3'), 'pas décodés : demandés ' + loads.join(' '));
+  for (const u of loads) buf.set(u, { duration: 20.6 });
+  got = BD.stepBeds(A, o, 0.25);
+  assert(got.wind === 'amb_wind_gusts' && got.rain === 'amb_rain_downpour' && got.place === 'amb_sur_village' && !got.crowd && A.bed === got, 'décodés : ' + JSON.stringify(got));
+  // voix : la clé EAV-5 décodée, sinon celle de main (et on charge) ; la bête qui crie se garde 60 s
+  const s = createWorldState(4242); s.playerIdx = spawn(s, { gridX: 0, gridY: 0, bitFlags: FL.PLAYER }); s.ext[s.playerIdx] = { gear: { weapon: 'fists' } };
+  const wolf = spawn(s, { gridX: 4, gridY: 1, faction: 3, bitFlags: FL.BEAST }); s.ext[wolf] = { kind: 'wolf' };
+  const kid = spawn(s, { gridX: 2, gridY: 2, faction: 2, ageLife: 1 }); s.ext[kid] = {};
+  assert(FX.voiceKey(s, wolf, 'pain') === 'beast_wolf' && FX.voiceKey(s, kid, 'pain') === 'npc_f_pain@1.4', 'sans moteur son : clés de main');
+  const B = { buf: new Map(), load: (u) => B.buf.set(u, { duration: 1 }) }; FX.wireAudioFx({ state: s, ctx: {} }, B, {});
+  assert(FX.voiceKey(s, wolf, 'pain') === 'beast_wolf' && B.buf.has('./audio/beast_wolf_hurt_1.mp3'), '1re fois : main, EAV-5 demandé');
+  B.bsp = new Map(); assert(FX.voiceKey(s, wolf, 'pain') === 'beast_wolf_hurt' && B.bsp.has('wolf') && FX.voiceKey(s, kid, 'pain') === 'npc_f_pain@1.4' && FX.voiceKey(s, kid, 'pain') === 'npc_c_pain', 'décodé : loup blessé, enfant');
+  assert(LF.stepBeastPacks(B, new Map(), 0, 0, 61) === 0 && !B.buf.has('./audio/beast_wolf_hurt_1.mp3'), 'loup plus vu depuis 60 s : rendu');
+  const wm = { position: { x: 3, z: 0 }, userData: { beast: true, kind: 'wolf' } };
+  assert(LF.stepBeastPacks(B, new Map([[1, wm]]), 0, 0, 0.25) === 1 && B.buf.has('./audio/beast_wolf_death_3.mp3'), 'loup à 3 m : ses 15 cris chargés');
+  assert(!/Math\.random|document\.|three/.test(await src('audio_eav5')), 'audio_eav5 pur');
+});
+// <<< tests refonte v22
 const ok = results.filter((r) => r[0]).length;
 const lines = results.map((r) => (r[0] ? '✅ ' : '❌ ') + r[1] + (r[2] ? '\n   ' + r[2] : ''));
 globalThis.__RESULTS__ = { ok, total: results.length, lines };

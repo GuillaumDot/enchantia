@@ -43,6 +43,7 @@ const r = await g.page.evaluate(async ([looks, CLIP, T, COLS, BACK, SIDE, WEAR, 
   const scene = new THREE.Scene(); scene.add(new THREE.HemisphereLight(0xfff0d8, 0x3a3028, 2.2)); const sun = new THREE.DirectionalLight(0xffffff, 2.4); sun.position.set(2, 4, 5); scene.add(sun);
   const base = (sex) => NL.deriveNpcLook({ entityId: 11 + sex, bitFlags: 512, faction: 1, level: 3, ageLife: 3 }, { cls: 5, town: 0, sex });
   const labels = [], errs = [];
+  await H.buildRiggedHuman(base(0), 0); await H.buildRiggedHuman({ ...base(1), sex: 1 }, 0); await new Promise((ok) => setTimeout(ok, 3000)); // matières peintes v22 (atlas, visages) : chargées avant la planche
   for (let k = 0; k < looks.length; k++) {
     const o = looks[k], L = { ...base(o.sex | 0), head: 'none', over: 'none', back: 'none', tool: null, cloak: 0, armor: 0, gloves: 0, beard: 'none', sex: o.sex | 0, hair: { style: o.sex ? 'long' : 'short', color: 0x4a3020 }, ...o };
     if (W8) W8.wearLook(L);

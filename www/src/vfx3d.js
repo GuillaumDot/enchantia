@@ -7,8 +7,9 @@ import { groundMatrix } from './gfx_terrain.js';
 const DECALS = 96, BLOOD = 48, PARTS = 88, RAIN = [120, 180, 240];
 export const DECAL_KINDS = Object.freeze({ blood: 0, scorch: 1, crack: 2, footprint_snow: 3, rune_ward: 4, rune_curse: 5, rune_fire: 6, footprint_mud: 7, leaves: 8 });
 const DECAL_FILES = ['blood_1', 'blood_2', 'blood_3', 'blood_4', 'scorch', 'crack', 'footprint_snow', 'rune_fire', 'rune_frost', 'rune_shadow', 'footprint_mud', 'leaves'].map((k) => `./textures/decal_${k}.webp`);
-const FLIP_EL = { fire: 0, frost: 1, shadow: 2, grisou: 3, blood: 4, sparks: 5, lightning: 6 }, FLIP_FILES = Object.keys(FLIP_EL).map((k) => `./textures/vfx_flip_${k}.webp`);
-const SPELL_COL = { fire: 0xff6a20, frost: 0x80c8ff, storm: 0xd0d0ff, poison: 0x70c040, blood: 0xa01010, light: 0xfff0b0, shadow: 0x5a3a8a, grisou: 0xffd070, sparks: 0xffe6a0, lightning: 0xdde4ff, breath: 0xc8d0dc, impact: 0xffe0b0, dust: 0x8a7a64 };
+const FLIP_EL = { fire: 0, frost: 1, shadow: 2, grisou: 3, blood: 4, sparks: 5, lightning: 6, wood_chips: 7, forge_sparks: 8, stone_chips: 9, work_dust: 10, cauldron_steam: 11, guard_break: 12, dodge_dust: 13, climb_dust: 14 }, FLIP_FILES = Object.keys(FLIP_EL).map((k) => `./textures/vfx_flip_${k}.webp`);
+const SPELL_COL = { fire: 0xff6a20, frost: 0x80c8ff, storm: 0xd0d0ff, poison: 0x70c040, blood: 0xa01010, light: 0xfff0b0, shadow: 0x5a3a8a, grisou: 0xffd070, sparks: 0xffe6a0, lightning: 0xdde4ff, breath: 0xc8d0dc, impact: 0xffe0b0, dust: 0x8a7a64,
+  wood_chips: 0x8a6a44, forge_sparks: 0xffb050, stone_chips: 0x8c8a86, work_dust: 0x9a8a6e, cauldron_steam: 0xd8dcdc, guard_break: 0xfff0c0, dodge_dust: 0x9a8a6e, climb_dust: 0x8e8478 };
 const _m = new THREE.Matrix4(), _q = new THREE.Quaternion(), _p = new THREE.Vector3(), _s = new THREE.Vector3(), _c = new THREE.Color();
 
 const DECAL_VS = `attribute vec4 aP; varying vec4 vP; varying vec2 vUv; void main() { vP = aP; vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * instanceMatrix * vec4(position, 1.); }`;
@@ -31,17 +32,19 @@ void main() { // vP = (âge s, kind, graine, opacité)
 const PART_VS = `attribute vec4 aP; attribute float aE; uniform float uTime; varying vec4 vP; varying vec2 vUv; varying float vE;
 void main() { vP = aP; vUv = uv; vE = aE; vec4 c = modelViewMatrix * instanceMatrix * vec4(0., 0., 0., 1.); float s = length(instanceMatrix[0].xyz);
   c.xy += position.xy * s; gl_Position = projectionMatrix * c; }`; // billboard
-const PART_FS = `uniform sampler2D uFlip, uFlipEl; uniform float uHasFlip, uElMask[7]; varying vec4 vP; varying vec2 vUv; varying float vE;
+const NB = [4, 7, 9, 10, 11, 13, 14]; // sang, copeaux, éclats, poussières, vapeur : matières sombres, en mélange normal (2e passe), sinon elles disparaissent sur fond sombre
+const PART_FS = `uniform sampler2D uFlip, uFlipEl; uniform float uHasFlip, uElMask[15], uNB; varying vec4 vP; varying vec2 vUv; varying float vE;
 void main() { // vP = (vie 0..1, r, g, b)
   float f = floor((1. - vP.x) * 15.99); vec2 fu = (vec2(mod(f, 4.), 3. - floor(f / 4.)) + vUv) / 4.;
-  int e = int(vE + .5); float has = uHasFlip; vec4 t = texture2D(uFlip, fu); float r = length(vUv - .5) * 2.;
-  if (vE > -.5 && uElMask[e] > .5) { t = texture2D(uFlipEl, vec2((float(e) + fu.x) / 7., fu.y)); t.rgb /= max(vP.yzw, vec3(.3)) * 1.6; has = 1.; } // flipbook par élément (couleurs propres)
+  int e = int(vE + .5); float nb = vE > -.5 && (${NB.map((k) => 'e == ' + k).join(' || ')}) ? 1. : 0.; if (nb != uNB) discard; float has = uHasFlip; vec4 t = texture2D(uFlip, fu); float r = length(vUv - .5) * 2.;
+  if (vE > -.5 && uElMask[e] > .5) { t = texture2D(uFlipEl, vec2((mod(float(e), 8.) + fu.x) / 8., (1. - floor(float(e) / 8.) + fu.y) / 2.)); t.rgb /= max(vP.yzw, vec3(.3)) * 1.6; has = 1.; } // flipbook par élément (couleurs propres)
   float glow = mix(smoothstep(1., 0., r) * (.6 + .4 * vP.x), t.a, has);
+  if (nb > .5) { gl_FragColor = vec4(mix(vP.yzw, t.rgb * vP.yzw * 1.6, has), glow * vP.x); return; }
   gl_FragColor = vec4(mix(vP.yzw, t.rgb * vP.yzw * 1.6, has) * (1. + (1. - r) * .8), glow * vP.x); }`;
 
 export function createVfxEngine(ctx) {
   const scene = ctx.scene, U = GLOBAL_UNIFORMS;
-  const dAt = buildImageAtlas(DECAL_FILES, 6, 2, 128), fAt = buildImageAtlas(FLIP_FILES, 7, 1, 256);
+  const dAt = buildImageAtlas(DECAL_FILES, 6, 2, 128), fAt = buildImageAtlas(FLIP_FILES, 8, 2, 256);
   const dGeo = new THREE.PlaneGeometry(1, 1).rotateX(-Math.PI / 2), dAttr = new THREE.InstancedBufferAttribute(new Float32Array(DECALS * 4), 4);
   dGeo.setAttribute('aP', dAttr); dAttr.setUsage(THREE.DynamicDrawUsage);
   const decals = new THREE.InstancedMesh(dGeo, new THREE.ShaderMaterial({ vertexShader: DECAL_VS, fragmentShader: DECAL_FS, uniforms: { uTime: U.uTime, uMoisture: U.uMoisture, uDTex: { value: dAt.tex }, uDMask: { value: dAt.mask } }, transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -4 }), DECALS);
@@ -50,11 +53,12 @@ export function createVfxEngine(ctx) {
   pGeo.setAttribute('aP', pAttr); pAttr.setUsage(THREE.DynamicDrawUsage);
   const eAttr = new THREE.InstancedBufferAttribute(new Float32Array(PARTS).fill(-1), 1); pGeo.setAttribute('aE', eAttr);
   const flip = { value: new THREE.DataTexture(new Uint8Array(4), 1, 1) }, hasFlip = { value: 0 }; flip.value.needsUpdate = true;
-  const parts = new THREE.InstancedMesh(pGeo, new THREE.ShaderMaterial({ vertexShader: PART_VS, fragmentShader: PART_FS, uniforms: { uTime: U.uTime, uFlip: flip, uHasFlip: hasFlip, uFlipEl: { value: fAt.tex }, uElMask: { value: fAt.mask } }, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending }), PARTS);
-  parts.count = PARTS; parts.frustumCulled = false; parts.renderOrder = 3;
-  const rain = rainLines(); scene.add(decals, parts, rain);
+  const pMat = (nb) => new THREE.ShaderMaterial({ vertexShader: PART_VS, fragmentShader: PART_FS, uniforms: { uTime: U.uTime, uFlip: flip, uHasFlip: hasFlip, uFlipEl: { value: fAt.tex }, uElMask: { value: fAt.mask }, uNB: { value: nb } }, transparent: true, depthWrite: false, blending: nb ? THREE.NormalBlending : THREE.AdditiveBlending });
+  const parts = new THREE.InstancedMesh(pGeo, pMat(0), PARTS), partsN = new THREE.InstancedMesh(pGeo, pMat(1), PARTS); partsN.instanceMatrix = parts.instanceMatrix; // même tampon, 2e passe en mélange normal
+  parts.count = partsN.count = PARTS; parts.frustumCulled = partsN.frustumCulled = false; parts.renderOrder = 3; partsN.renderOrder = 2;
+  const rain = rainLines(); scene.add(decals, parts, partsN, rain);
   _m.makeScale(0, 0, 0); for (let i = 0; i < DECALS; i++) decals.setMatrixAt(i, _m); for (let i = 0; i < PARTS; i++) parts.setMatrixAt(i, _m);
-  const v = { ctx, decals, dAttr, parts, pAttr, eAttr, rain, flip, hasFlip, bloodCur: 0, narrCur: 0, partCur: 0,
+  const v = { ctx, decals, dAttr, parts, partsN, pAttr, eAttr, rain, flip, hasFlip, bloodCur: 0, narrCur: 0, partCur: 0,
     dAge: new Float32Array(DECALS).fill(-1), dLife: new Float32Array(DECALS), pLife: new Float32Array(PARTS), pMax: new Float32Array(PARTS), pPos: new Float32Array(PARTS * 3), pVel: new Float32Array(PARTS * 3), pSize: new Float32Array(PARTS), breathT: 0 };
   ctx.vfx = v;
   if (typeof Image !== 'undefined') { const img = new Image(); img.onload = () => { flip.value = new THREE.Texture(img); flip.value.colorSpace = THREE.SRGBColorSpace; flip.value.needsUpdate = true; hasFlip.value = 1; }; img.onerror = () => {}; img.src = './textures/vfx_spell_flipbook.webp'; }

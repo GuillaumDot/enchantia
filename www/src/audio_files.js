@@ -1,8 +1,9 @@
 // www/src/audio_files.js — Vrais enregistrements libres (tools/audio_import.mjs, crédits dans docs/CREDITS_AUDIO.md) : quelles clés en
 // ont, combien de variantes, boucles sans couture et voix des habitants. La synthèse ne sert plus qu'en repli, le temps du décodage.
 // REAL : clé -> nombre de fichiers <clé>_1..n.mp3 (clés de synthèse syn_*, nature nat_*). Les familles Bloc 5 remplacées (pas,
-// coups, bêtes…) gardent leur nom et leurs 4 variantes : rien à déclarer.
-export const REAL = Object.freeze({
+// coups, bêtes…) gardent leur nom et leurs 4 variantes : rien à déclarer. Sons surround EAV-5 (refonte v22) : audio_eav5.js.
+import { EAV5_REAL, EAV5_LOOPS } from './audio_eav5.js';
+export const REAL = Object.freeze(Object.assign({
   syn_hoof: 4, syn_swing: 4, syn_gash: 3, syn_crack: 2, syn_fall: 4, syn_thud: 4, syn_mat_metal: 4, syn_mat_chain: 4, syn_mat_wood: 4, syn_mat_cloth: 4,
   syn_mat_leather: 4, syn_mat_glass: 4, syn_mat_stone: 4, syn_mat_coin: 3, syn_mat_paper: 4, syn_mat_bone: 2, syn_mat_food: 4, syn_mat_liquid: 1,
   syn_surf_soft: 4, syn_surf_hard: 4, syn_surf_wood: 4, syn_surf_snow: 4, syn_pickup: 4, syn_drop: 4, syn_equip_metal: 4, syn_equip_cloth: 4,
@@ -11,10 +12,10 @@ export const REAL = Object.freeze({
   nat_blackbird: 3, nat_chaffinch: 2, nat_tit: 3, nat_sparrow: 3, nat_screech: 2, nat_fox: 2, nat_rustle: 4, nat_moan: 3, nat_trunk: 3, mus_win: 1, mus_lose: 1,
   fol_cloth: 4, fol_creak: 4, fol_pot: 3, fol_knock: 4, fol_bell: 4, fol_clap: 3, fol_whoosh: 4, fol_flint: 3, fol_water: 3, fol_dig: 4, fol_horn: 2,
   fol_snort: 3, fol_whinny: 2, fol_magic: 2
-});
+}, EAV5_REAL));
 // Boucles : longueur utile (s) entre deux pads de 0,3 s (copie de la fin avant, du début après) ; voir loopIt.
-export const LOOP_LEN = Object.freeze({ amb_birds_day: 24.483, amb_crickets_night: 5.1014, amb_rain: 30.5, amb_wind_loop: 30.5, amb_river: 22.1644,
-  mus_t0a: 72.96, mus_t1a: 66.96, mus_t1b: 68.08, mus_t2a: 64.8, mus_t3a: 42.16, mus_t3b: 68.44, mus_t4a: 78.4 });
+export const LOOP_LEN = Object.freeze(Object.assign({ amb_birds_day: 24.483, amb_crickets_night: 5.1014, amb_rain: 30.5, amb_wind_loop: 30.5, amb_river: 22.1644,
+  mus_t0a: 72.96, mus_t1a: 66.96, mus_t1b: 68.08, mus_t2a: 64.8, mus_t3a: 42.16, mus_t3b: 68.44, mus_t4a: 78.4 }, EAV5_LOOPS));
 // Voix : répliques courtes (0 A.D.) par mimique et par sexe, dans des langues anciennes qu'on ne comprend pas.
 export const VOICES = Object.freeze({ greet: [3, 7], ask: [2, 8], yes: [6, 4], alarm: [8, 8], halt: [6, 8], call: [8, 8], fear: [1, 4], chat: [8, 8], ouch: [2, 2], grunt: [1, 1] });
 const PAD = 0.3, PRE = 1105 / 44100; // retard de l'encodeur MP3 quand le décodeur ne l'ôte pas
