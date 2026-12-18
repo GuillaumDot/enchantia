@@ -9225,6 +9225,21 @@ await test('Grisou : fouiller ou casser un rocher de tanière ne fait plus surgi
   for (const m of ALL) if (m !== 'grid') for (const l of (await src(m)).split('\n')) if (/>>> 24/.test(l) && /structures|structSkip/.test(l)) raw.push(m);
   assert(!raw.length, 'indice de structure lu sans getCell.sidx : ' + [...new Set(raw)].join(', '));
 });
+await test('Fouiller une roche : aucune entrée de grotte ne surgit, le lieu nommé est le vrai (fissure, tanière, ruine…)', async () => {
+  const E = await import(SRC + 'interact_env.js'), X = await import(SRC + 'explore.js'), BF = M.biome_feat || await import(SRC + 'biome_feat.js'), G = M.grid;
+  const s = createWorldState(7); s.minute = 720; s.tick = 400; s.blocked = () => false;
+  const p = spawn(s, { gridX: 0, gridY: 0, bitFlags: FL.PLAYER, level: 5 }); s.playerIdx = p;
+  const rock = (want) => { for (let y = -200; y < 200; y++) for (let x = -200; x < 200; x++) { const v = G.getCell(s.grid, x, y); if ((v & 15) !== 3 && (v & 15) !== 6) continue; const f = BF.featAt(s.seed, x, y); if (want(f)) return [x, y]; } return null; };
+  const plain = rock((f) => !f), den = rock((f) => f && f.k === BF.FEAT.DEN);
+  assert(plain && den, 'roche nue et rocher de tanière trouvés');
+  const r1 = E.useEnv(s, p, { kind: 'env', sub: 'rock', x: plain[0], y: plain[1] }, 'search'), r2 = E.useEnv(s, p, { kind: 'env', sub: 'rock', x: den[0], y: den[1] }, 'search');
+  assert(r1.ok && /^Fissure : \+/.test(r1.text) && r2.ok && /^Tanière : \+/.test(r2.text), 'le lieu dit est celui qui est là : ' + r1.text + ' / ' + r2.text);
+  assert(s.pins.length === 2 && s.pins.every((q) => q.label !== 'cave'), 'repères : ' + s.pins.map((q) => q.label));
+  assert(X.inspectSecretSite.FR.cave === 'Grotte' && X.inspectSecretSite.FR.rift === 'Fissure', 'noms des repères, anciens compris');
+  // rien ne pose de modèle d'après un repère de la carte : une entrée de grotte n'existe que là où le monde en a creusé une (mines, ruines)
+  const raw = []; for (const m of ALL) { const t = await src(m); if (/cave_entrance/.test(t) && /\.pins\b/.test(t)) raw.push(m); }
+  assert(!raw.length, 'entrée de grotte posée d\'après les repères : ' + raw.join(', '));
+});
 await test('Faune : renard des lisières, lynx des hardes, chamois des hauteurs, goules des morts ; chacun sa raison, sa proie, sa saison, sa quête', async () => {
   const C = await import(SRC + 'sim_core.js'), Z = M.causes, A = M.cause_acts, FA = M.fauna, FS = M.fauna_seed, FH = M.fauna_life, FF = M.fauna_fate, FG = M.fauna_ghoul, FN = M.fauna_need, BM = await import(SRC + 'beast_mood.js');
   const s = createWorldState(7); M.collide.installCollide(s, M.grid.getCell); C.populateWorld(s, { name: 'Veilleur' }); C.installSim(s);

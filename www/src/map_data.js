@@ -1,7 +1,7 @@
 // www/src/map_data.js — Données pures de la carte et de la boussole : lieux découverts, objectif suivi, caps, couleurs.
 // Repère : case (x, y) -> monde (2x, 2y) ; nord = -y (haut de la carte) ; cap en radians, sens horaire depuis le nord.
 import { LOCATIONS } from './data_world.js';
-import { revealFog } from './explore.js';
+import { revealFog, inspectSecretSite } from './explore.js';
 import { SETTLEMENTS } from './settlement.js';
 import { SITES } from './settle_sites.js';
 import { featsIn, FEAT_FR } from './biome_feat.js';
@@ -17,7 +17,6 @@ export const PLACE_ICONS = Object.freeze({ tavern: '🍺', tavern_port: '⚓', s
   prison: '⛓', bathhouse: '♨', herbalist: '❦', stable: '♞', black_market: '☠', cemetery: '✟', campfire: '🔥', chest: '▣', pin: '✦', wp: '◆' });
 export const PIN_KINDS = Object.freeze([['pin', 'Repère'], ['danger', 'Danger'], ['loot', 'Trésor'], ['cave', 'Grotte'], ['camp', 'Camp']]);
 const PIN_ICON = ['✦', '⚠', '✚', '◒', '⛺'];
-const SECRET = { cave: 'Grotte', ruin: 'Ruine', shrine: 'Autel', crypt: 'Crypte' };
 const TAU = Math.PI * 2;
 
 export const wrapAngle = (a) => { a %= TAU; return a > Math.PI ? a - TAU : a < -Math.PI ? a + TAU : a; };
@@ -40,7 +39,7 @@ export function knownPlaces(s, out = []) {
     if (seen.has(k) || !revealFog.isRevealed(s, st.x, st.y)) continue;
     seen.add(k); out.push({ x: st.x, y: st.y, kind: st.kind, name: PLACE_NAMES[st.kind], icon: PLACE_ICONS[st.kind], minor: true });
   }
-  (s.pins || []).forEach((p, i) => out.push({ x: p.x, y: p.y, kind: 'pin', pin: i, name: SECRET[p.label] || p.label || 'Repère', icon: PIN_ICON[p.icon] || '✦' }));
+  (s.pins || []).forEach((p, i) => out.push({ x: p.x, y: p.y, kind: 'pin', pin: i, name: inspectSecretSite.FR[p.label] || p.label || 'Repère', icon: PIN_ICON[p.icon] || '✦' }));
   if (knownPlaces.more) knownPlaces.more(s, out); // lieux baptisés par l'histoire (toponym.js)
   return out;
 }
