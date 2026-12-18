@@ -701,7 +701,7 @@ Object.assign(EXPORTS, {
   gfx_bivouac: 'campDrivers' });
 // <<< mine et corons
 // >>> anim : listes ajoutées à part, pour ne pas heurter les lignes partagées (tools/addmod.mjs)
-CORE.push('fight_read', 'clips_guard', 'hit_read', 'clips_fall', 'climb_land', 'climb_side', 'clips_climb2', 'body_k', 'clips_pnj', 'beast_phase', 'herd_run', 'mob_pose', 'mob_pack', 'clips_p2', 'clips_fight2', 'climb_look', 'beast_lie', 'mob_life'); ALL.push('fight_read', 'strike_fx', 'clips_guard', 'hit_read', 'clips_fall', 'rig_add', 'stagger_fx', 'hit_body', 'fight_tire', 'climb_land', 'climb_cog', 'climb_drop', 'climb_side', 'clips_climb2', 'body_k', 'gait_mods', 'clips_pnj', 'idle_vary', 'react_fx', 'talk_body', 'work_fx', 'beast_phase', 'herd_run', 'herd_fx', 'beast_acts', 'beast_pounce', 'mob_pose', 'mob_pack', 'mob_fx', 'clips_p2', 'gait_env', 'idle_mood', 'work_more', 'talk_more', 'clips_fight2', 'fight_more', 'fight_ring', 'fight_end', 'climb_look', 'climb_look_fx', 'beast_lie', 'beast_rest', 'beast_groom', 'mob_life', 'mob_life_fx');
+CORE.push('fight_read', 'clips_guard', 'hit_read', 'clips_fall', 'climb_land', 'climb_side', 'clips_climb2', 'body_k', 'clips_pnj', 'beast_phase', 'herd_run', 'mob_pose', 'mob_pack', 'clips_p2', 'clips_fight2', 'climb_look', 'beast_lie', 'mob_life', 'heed'); ALL.push('fight_read', 'strike_fx', 'clips_guard', 'hit_read', 'clips_fall', 'rig_add', 'stagger_fx', 'hit_body', 'fight_tire', 'climb_land', 'climb_cog', 'climb_drop', 'climb_side', 'clips_climb2', 'body_k', 'gait_mods', 'clips_pnj', 'idle_vary', 'react_fx', 'talk_body', 'work_fx', 'beast_phase', 'herd_run', 'herd_fx', 'beast_acts', 'beast_pounce', 'mob_pose', 'mob_pack', 'mob_fx', 'clips_p2', 'gait_env', 'idle_mood', 'work_more', 'talk_more', 'clips_fight2', 'fight_more', 'fight_ring', 'fight_end', 'climb_look', 'climb_look_fx', 'beast_lie', 'beast_rest', 'beast_groom', 'mob_life', 'mob_life_fx', 'heed', 'heed_fx');
 Object.assign(EXPORTS, {
   fight_read: 'READ HEAVY warpOf warpT warpK lockLeft stopOf guardDir guardClip cutOf',
   strike_fx: 'strikeAt halt',
@@ -747,7 +747,9 @@ Object.assign(EXPORTS, {
   beast_rest: '',
   beast_groom: 'stepBeastEnv feedBeast',
   mob_life: 'MOB2 nightOf prowlStop prowlAim feedAt glitchGap floatAt routFoe',
-  mob_life_fx: 'stepMobEnv feedMob2' });
+  mob_life_fx: 'stepMobEnv feedMob2',
+  heed: 'HEED heedGap scanPick peekPhase chewN chewAt',
+  heed_fx: 'stepHeed' });
 // <<< anim
 // >>> faune : listes ajoutées à part, pour ne pas heurter les lignes partagées (tools/addmod.mjs)
 CORE.push('fauna', 'fauna_seed', 'fauna_ghoul', 'fauna_life', 'fauna_fate', 'fauna_need'); ALL.push('fauna', 'fauna_seed', 'fauna_ghoul', 'fauna_life', 'fauna_fate', 'fauna_need');
@@ -8653,6 +8655,43 @@ await test('Mobs P2 : retraite à reculons puis trot boiteux qui se retourne, r�
   assert(gm.userData.fcs && gm.userData.fcs.m === hero && gm.userData.fcs.pri === 2, 'les yeux sur le héros');
   assert(Math.abs(AF.flowPlay.rate({ ghost: 1 }, 'talk') / AF.flowPlay.rate({}, 'talk') - 0.6) < 1e-9 && AS.SIMANIM, 'gestes au ralenti');
   assert(/import '\.\/mob_life_fx\.js'/.test(await src('beast_quad')) && /stepMobEnv\(ctx, s, dt\)/.test(await src('anim_sim')) && /feedMob2\(app, ev\)/.test(await src('anim_sim')) && /haunt\(mesh, u/.test(await src('gfx_ghost')) && /u\.prowlS > 0\.5/.test(await src('beast_pounce')), 'branché');
+});
+
+await test('PNJ P3 : le regard s\'arrête sur ce qui bouge, curiosité (deux pas, penché, retour), mâcher puis déglutir, gorgée avalée', async () => {
+  const HD = await import(SRC + 'heed.js'), HF = await import(SRC + 'heed_fx.js'), RA = await import(SRC + 'rig_add.js'), THREE = await import('./vendor/three.module.min.js');
+  assert(!/three|document\.|window\.|fetch\(|Math\.random/.test(await src('heed')), 'heed pur');
+  // règles : les deux plus proches qui bougent à moins de 10 m ; curiosité 1 + 1,5 + 1 s ; 3 à 5 mastications, puis la déglutition
+  const out = [0, 0]; assert(HD.scanPick(0, 0, new Float32Array([0.05, 0, 6, 0, 11, 0, 4, 0]), 4, out) === 2 && out[0] === 3 && out[1] === 1, 'les deux plus proches, ni lui ni le lointain');
+  const PH = {}; HD.peekPhase(1, PH); const f1 = PH.f; HD.peekPhase(1.75, PH); const l1 = PH.lean; HD.peekPhase(3.5, PH);
+  assert(f1 === 1 && l1 === 1 && PH.done && PH.f === 0, 'deux pas, penché, revenu');
+  const ns = new Set(); for (let k = 0; k < 40; k++) { const n = HD.chewN(9, k); assert(n >= 3 && n <= 5, '3 à 5'); ns.add(n); } assert(ns.size === 3, 'variées');
+  const CH = {}; let mx = 0, mn = 0, cross = 0, prev = 0, done = -1;
+  for (let k = 0; k < 300; k++) { const t = k / 100; HD.chewAt(t, 4, false, CH); mx = Math.max(mx, CH.nod); mn = Math.min(mn, CH.sw); if (prev <= 0 && CH.nod > 0) cross++; prev = CH.nod; if (CH.done && done < 0) done = t; }
+  assert(Math.abs(mx - 0.015) < 1e-3 && cross === 4 && Math.abs(mn + 0.08) < 1e-3 && Math.abs(done - 1.7) < 0.02, `4 mastications (${cross}), déglutition ${mn.toFixed(3)}, finie à ${done}`);
+  HD.chewAt(0.2, 4, true, CH); const sip0 = CH.nod; HD.chewAt(0.5, 4, true, CH); assert(sip0 === 0 && CH.sw < -0.07, 'gorgée : avalée sans mâcher');
+  // balayage : un passant qui court à 6 m attire un coup d'œil (pri 0), pas celui à 12 m ; puis une attente
+  const s = createWorldState(82), A = spawn(s, { gridX: 10, gridY: 10, bitFlags: FL.ALIVE }), B = spawn(s, { gridX: 11, gridY: 10, bitFlags: FL.ALIVE }); setNpc(s, B, { dread: 200 });
+  const npc = (i, x) => ({ parent: {}, visible: true, position: { x, y: 0, z: 0 }, rotation: { y: 0 }, userData: { entityId: i + 1, look: true, spd: 0, mv: { vx: 0, vz: 0 }, ivS: { idle: 5 }, rig: { flow: { act: null }, has: () => true, play: () => ({}) } } });
+  const a = npc(A, 0), b = npc(B, 0.5), run = { parent: {}, visible: true, position: { x: 6, y: 0, z: 0 }, userData: { spd: 3, entityId: 900 } }, far = { parent: {}, visible: true, position: { x: -12, y: 0, z: 0 }, userData: { spd: 3, entityId: 901 } };
+  const ctx = { cam: { focusX: 0, focusZ: 0 }, entityMeshes: new Map([[A + 1, a], [B + 1, b], [900, run], [901, far]]), npcLife: { near: [{ i: A, mesh: a }, { i: B, mesh: b }] } };
+  HF.stepHeed(ctx, s, 0.3); assert(a.userData.fcs && a.userData.fcs.m === run && a.userData.fcs.pri === 0 && a.userData.hsT > 0, 'un coup d\'œil sur celui qui court');
+  run.position.x = 13; a.userData.fcs = null; b.userData.fcs = null; b.userData.hsT = 0; HF.stepHeed(ctx, s, 0.3); assert(!b.userData.fcs, 'à 12 m : rien');
+  // curiosité : une bête apprivoisée à 6 m ; celui qui n'a pas peur s'approche de 1,2 m, se penche, revient ; l'inquiet non
+  run.userData.spd = 0; far.userData.spd = 0; const pet = { parent: {}, visible: true, position: { x: 6, y: 0, z: 0 }, userData: { beast: true, faction: 0, entityId: 902, spd: 0 } };
+  ctx.entityMeshes.set(902, pet); a.userData.fcs = null; let lng = 0, lean = 0, steps = 0; // du camp du héros : npc_life ne la met pas dans L.near
+  for (let k = 0; k < 60 * 4; k++) { HF.stepHeed(ctx, s, 1 / 60); const u = a.userData; if (u.lng) lng = Math.max(lng, u.lng[0]); lean = Math.max(lean, u.cpW || 0); steps = Math.max(steps, u.spdX || 0); if (k === 30) assert(u.fcs && u.fcs.m === pet && u.fcs.pri === 1 && u.fcs.face, 'il la fixe et se tourne'); }
+  assert(Math.abs(lng - 1.2) < 0.01 && lean === 1 && steps > 0.5 && !a.userData.cpS && !a.userData.lng && !b.userData.cpS, `pas vers elle ${lng.toFixed(2)} m (allure ${steps.toFixed(2)}), penché, revenu ; l'inquiet reste`);
+  a.userData.cpT = 0; for (let k = 0; k < 60; k++) HF.stepHeed(ctx, s, 1 / 60); assert(!a.userData.cpS, 'une fois par chose');
+  // os : la tête hoche puis déglutit ; le dos penché ; rien ne reste après
+  const root = new THREE.Object3D(), mesh = new THREE.Object3D(), mk = (n, par, y) => { const o = new THREE.Bone(); o.name = n; o.position.set(0, y, 0); par.add(o); return o; };
+  mesh.add(root); const head = mk('Head', mk('Neck', mk('Chest', mk('Spine', mk('Hips', root, 0.95), 0.12), 0.18), 0.2), 0.1), spine = root.getObjectByName('Spine'); mesh.updateMatrixWorld(true);
+  const L = { root }, R = { flow: {} }, u = { entityId: 7, rig: {} }; mesh.userData = u; HF.stepHeed.ev('bite', {}, mesh);
+  const ex = (o) => new THREE.Euler().setFromQuaternion(o.quaternion).x; let hmx = 0, hmn = 0;
+  for (let k = 0; k < 150; k++) { RA.addUndo(L.hdT); HF.stepHeed.post(R, L, u, 1 / 60, mesh); hmx = Math.max(hmx, ex(head)); hmn = Math.min(hmn, ex(head)); }
+  RA.addUndo(L.hdT); assert(Math.abs(hmx - 0.015) < 2e-3 && Math.abs(hmn + 0.08) < 4e-3 && !u.mthS.on && Math.abs(ex(head)) < 1e-6, `tête : hochement ${hmx.toFixed(3)}, déglutition ${hmn.toFixed(3)}`);
+  u.cpW = 1; HF.stepHeed.post(R, L, u, 1 / 60, mesh); const sp = ex(spine), hd = ex(head); u.cpW = 0; RA.addUndo(L.hdT);
+  assert(Math.abs(Math.abs(sp) - 0.15) < 1e-3 && Math.abs(Math.abs(hd) - 0.1) < 1e-3 && Math.sign(sp) === -Math.sign(hd) && Math.abs(ex(spine)) < 1e-6, `penché : dos ${sp.toFixed(3)}, tête ${hd.toFixed(3)}`);
+  assert(/stepHeed\(ctx, s, dt\)/.test(await src('anim_sim')) && /import '\.\/fight_end\.js'/.test(await src('heed_fx')), 'branché');
 });
 
 // <<< tests anim réaliste

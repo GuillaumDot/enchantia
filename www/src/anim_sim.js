@@ -24,6 +24,7 @@ import { holdLook } from './body_focus.js'; // les yeux sur celui ou ce vers quo
 import { heftRate } from './gfx_grip_heft.js';
 import { workRate } from './work_fx.js'; import { feedP2 } from './talk_more.js'; // l'effort du métier, le sursaut, le contrapposto, la marche qui montre le corps (chaîne des retouches)
 import { stepBeastEnv, feedBeast } from './beast_groom.js'; // pluie, vent, petits qui jouent, soumission (bêtes P2)
+import { stepHeed } from './heed_fx.js'; // regard qui s'arrête sur ce qui bouge, curiosité, bouche (PNJ P3)
 import { stepMobEnv, feedMob2 } from './mob_life_fx.js'; import { MOB2 } from './mob_life.js'; // retraite, curée gardée ; fantômes au ralenti (mobs P2)
 import { stepMore } from './fight_more.js'; import { stepRing } from './fight_ring.js'; import { feedEnd, stepEnd } from './fight_end.js'; // feinte, riposte, esquive, achever ; encerclé, à terre, corps à corps ; désarmé, reddition, fuite (combat P2)
 
@@ -108,7 +109,7 @@ export function feedSimAnim(app, ev) {
 export function stepSimAnim(ctx, s, dt) {
   S.t += dt; if (!SIMANIM.on) return;
   for (let k = LATE.length - 1; k >= 0; k--) { const d = LATE[k]; if ((d.t -= dt) > 0) continue; LATE.splice(k, 1); if (S.app) run(S.app, s, d.q, d.i, d.m); }
-  stepFight(ctx, s, dt); stepMore(ctx, s, dt); stepRing(ctx, s, dt); stepEnd(ctx, s, dt); stepBeastEnv(ctx, s, dt); stepMobEnv(ctx, s, dt); stepHitMarks(ctx, dt); stepEnvTouch(ctx, s, dt); if (ctx.animLive) stepGait(ctx, s, ctx.animLive, dt); // poids, armure, sac : la démarche de chacun (gait_feed.js)
+  stepFight(ctx, s, dt); stepMore(ctx, s, dt); stepRing(ctx, s, dt); stepEnd(ctx, s, dt); stepBeastEnv(ctx, s, dt); stepMobEnv(ctx, s, dt); stepHeed(ctx, s, dt); stepHitMarks(ctx, dt); stepEnvTouch(ctx, s, dt); if (ctx.animLive) stepGait(ctx, s, ctx.animLive, dt); // poids, armure, sac : la démarche de chacun (gait_feed.js)
   if (ctx.animLive) stepHeroWait(ctx, s, ctx.entityMeshes.get(s.playerIdx + 1), ctx.animLive); // le joueur a lâché les commandes
 }
 feedSimAnim.clock = () => S.t;
