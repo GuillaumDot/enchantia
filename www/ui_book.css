@@ -85,7 +85,7 @@ body.enc-fige #game { filter: sepia(.9) saturate(.55) contrast(1.2) brightness(.
 
 /* ── Titres et annonces dans la même police d'imprimeur ─────────────────────────────────────────── */
 #welcome h1 { font: 34px/1 var(--fell); letter-spacing: .1em; font-variant: normal; }
-#toast, .hud-toast { font-family: var(--fell); font-variant: normal; letter-spacing: .05em; font-size: 16px; }
+#toast, .hud-toast { font-family: var(--fell); font-variant: normal; }
 .sh-who b { font-family: var(--fell); font-variant: normal; letter-spacing: .04em; font-size: 21px; }
 
 /* ── HUD : plus rien ne se chevauche ──────────────────────────────────────────────────────────── */

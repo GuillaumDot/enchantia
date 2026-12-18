@@ -88,11 +88,13 @@ button:active { filter: brightness(1.35); transform: translateY(1px); } button:d
 .hud-ap i { width: 10px; height: 10px; transform: rotate(45deg); border: 1px solid #6a5236; background: #14100c; }
 .hud-ap i.on { background: linear-gradient(135deg, var(--gold-hi), #b07a2a); box-shadow: 0 0 5px rgba(240,192,96,.7); }
 /* ── Annonces, réticule, roues ────────────────────────────────────── */
-#toast, .hud-toast { position: fixed; z-index: 31; top: calc(var(--pad-t) + 108px); left: 50%; transform: translate(-50%, -6px); max-width: 52vw; padding: 6px 30px; border-radius: 0; text-align: center; font-size: 15px; font-variant: small-caps; letter-spacing: .1em; color: var(--gold-hi);
-  background: linear-gradient(90deg, transparent, rgba(10,8,6,.9) 18%, rgba(10,8,6,.9) 82%, transparent); border-top: 1px solid var(--gold); border-bottom: 1px solid var(--gold);
-  text-shadow: 0 0 12px rgba(201,135,58,.6), 0 2px 4px #000; opacity: 0; transition: opacity .35s, transform .35s; pointer-events: none; }
-#toast.on, .hud-toast.on { opacity: 1; transform: translate(-50%, 0); } #toast small { display: block; font-size: 10px; font-variant: normal; letter-spacing: 0; color: var(--enc-dim); }
-#hud.in-combat ~ #toast, #hud.in-combat .hud-toast { top: calc(var(--pad-t) + 128px); }
+/* Annonces épurées : une ligne de texte posée sous la boussole, sans cadre ni lueur, qui laisse le centre de l'écran au monde */
+#toast, .hud-toast { position: fixed; z-index: 31; top: calc(var(--pad-t) + 40px); left: 50%; transform: translate(-50%, -4px); max-width: min(60vw, 480px); padding: 4px 22px; text-align: center;
+  font-size: 14px; line-height: 1.3; letter-spacing: .02em; color: #eadfc4; background: radial-gradient(closest-side, rgba(8,6,4,.42), rgba(8,6,4,0)); border: 0; border-radius: 0;
+  text-shadow: 0 1px 2px #000, 0 0 8px rgba(0,0,0,.85); display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; opacity: 0; transition: opacity .45s, transform .45s; pointer-events: none; }
+#toast.on, .hud-toast.on { opacity: .92; transform: translate(-50%, 0); } #toast small { display: block; font-size: 10px; letter-spacing: 0; color: var(--enc-dim); }
+body:not(.diorama) .hud-toast { top: calc(var(--pad-t) + 104px); } /* lecture « Guidé » : l'indice et le cap tiennent le haut */
+#hud.in-combat ~ #toast, #hud.in-combat .hud-toast { top: calc(var(--pad-t) + 112px); } /* sous les jetons d'initiative */
 .hud-reticle { position: absolute; left: 0; top: 0; width: 36px; height: 36px; border: 2px solid var(--gold-hi); border-radius: 50%; box-shadow: 0 0 10px var(--accent), inset 0 0 6px var(--accent); }
 .hud-wheel { position: absolute; left: 50%; top: 50%; width: 0; height: 0; pointer-events: auto; z-index: 35; }
 .wheel-ring { position: absolute; left: -140px; top: -140px; width: 280px; height: 280px; border-radius: 50%; background: radial-gradient(circle, rgba(8,6,5,.25) 30%, rgba(8,6,5,.85) 62%, transparent 72%);
@@ -156,12 +158,12 @@ select, input[type=range] { font: inherit; color: var(--enc-text); background: #
 .cbt-chip.foe { border-color: #7a2a20; } .cbt-chip.foe i { background: var(--blood-hi); }
 .cbt-chip.now { transform: scale(1.18); transform-origin: bottom; box-shadow: 0 0 10px rgba(240,210,138,.55); margin-right: 8px; }
 .cbt-chip.dead { opacity: .3; text-decoration: line-through; }
-.cbt-banner { position: absolute; top: 30%; left: 50%; transform: translate(-50%, -8px); text-align: center; opacity: 0; transition: opacity .25s, transform .25s; padding: 8px 30px;
-  background: linear-gradient(90deg, transparent, rgba(8,6,5,.85) 20%, rgba(8,6,5,.85) 80%, transparent); }
+.cbt-banner { position: absolute; top: calc(var(--pad-t) + 108px); left: 50%; transform: translate(-50%, -6px); text-align: center; opacity: 0; transition: opacity .25s, transform .25s; padding: 4px 26px;
+  background: radial-gradient(closest-side, rgba(8,6,5,.45), rgba(8,6,5,0)); }
 .cbt-banner.on { opacity: 1; transform: translate(-50%, 0); }
-.cbt-banner b { display: block; font: 24px Georgia, serif; font-variant: small-caps; letter-spacing: .12em; color: var(--gold-hi); text-shadow: 0 2px 6px #000; }
-.cbt-banner.foe b { color: var(--blood-hi); } .cbt-banner.ally b { color: #8cc0f0; } .cbt-banner.big b { font-size: 30px; }
-.cbt-banner small { display: block; font: 12px Georgia, serif; color: #cfc2a8; margin-top: 2px; }
+.cbt-banner b { display: block; font: 18px Georgia, serif; font-variant: small-caps; letter-spacing: .08em; color: var(--gold-hi); text-shadow: 0 1px 3px #000, 0 0 8px rgba(0,0,0,.8); }
+.cbt-banner.foe b { color: var(--blood-hi); } .cbt-banner.ally b { color: #8cc0f0; } .cbt-banner.big b { font-size: 21px; }
+.cbt-banner small { display: block; font: 11.5px Georgia, serif; color: #cfc2a8; margin-top: 1px; text-shadow: 0 1px 2px #000; }
 .cbt-log { position: absolute; left: 50%; bottom: calc(var(--pad-b) + 10px); transform: translateX(-50%); width: min(46vw, 420px); display: flex; flex-direction: column; gap: 2px; }
 .cbt-l { font: 12px Georgia, serif; color: #e8dcc4; background: rgba(8,6,5,.66); padding: 2px 10px; border-radius: 4px; text-shadow: 0 1px 2px #000; animation: cbtIn .2s; }
 .cbt-l.me { color: var(--gold-hi); } .cbt-l.foe { color: #ff8a70; } .cbt-l.ally { color: #8cc0f0; } .cbt-l.dim { color: #9a9080; } .cbt-l.dead { color: #ff5a40; font-weight: bold; }
@@ -210,7 +212,7 @@ body.diorama .hud-hero .pp-face { width: 46px; height: 46px; border-width: 2px; 
 body.diorama .hud-hero .pp-info { transition: opacity .8s; } body.diorama #hud.calm .hud-hero .pp-info { opacity: 0; } /* indemne et au calme : ni nom ni jauges, le corps parle */
 body.diorama #hud.calm .hud-hero .pp-needs { opacity: 1; } body.diorama .hud-hero { transition: opacity .8s; } body.diorama #hud.calm .hud-hero { opacity: .72; }
 body.diorama .hud-menu-bar { flex-direction: row; gap: 8px; } body.diorama .hud-mb { width: 44px; height: 44px; min-height: 44px; opacity: .8; } body.diorama .hud-mb .hud-ib-l { display: none; }
-body.diorama .hud-hint { top: auto; bottom: calc(var(--pad-b) + 10px); max-width: 46vw; font-size: 13.5px; letter-spacing: .03em; color: #e6d6ae; text-shadow: 0 1px 0 #000, 0 0 12px #000, 0 0 3px #000; } /* une ligne gravée, en bas, hors du regard */
+body.diorama .hud-hint { top: auto; bottom: calc(var(--pad-b) + 10px); max-width: 42vw; font-size: 12.5px; letter-spacing: .02em; color: #e6d6ae; opacity: .85; text-shadow: 0 1px 0 #000, 0 0 12px #000, 0 0 3px #000; } /* une ligne gravée, en bas, hors du regard */
 .hud-left { position: absolute; left: var(--pad-l); bottom: var(--pad-b); display: flex; flex-direction: column; gap: 8px; z-index: 1; } /* pouce gauche : posture, ordres */
 .hud-left .hud-sat { position: static; width: 46px; height: 46px; opacity: .85; } .hud-left .hud-ib-l { font-size: 9px; } .hud-left:empty { display: none; }
 #hud.in-combat .hud-left .hud-sat:not(.hud-order) { display: none; }
