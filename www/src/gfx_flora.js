@@ -76,9 +76,10 @@ function floraLayer(mk, name, key, max, sway, cast, dither, fb) {
 
 export function beginFlora(ctx) { for (const l of ctx.flora) l.n = 0; if (!ctx.bumps) ctx.bumps = ctx.hmap.bumps = bumpReg(); bumpReset(ctx.bumps, 'f'); } // bosses : bumps.js (loco, pieds)
 const BUMPY = { rock: 'dome', stump: 'flat', log: 'log' }, _b = new THREE.Box3();
-function bump(ctx, l, shape, px, py, pz, sx, sy, sz, a) { // la bosse que fait ce rocher, cette souche, ce tronc : sa vraie taille (boîte du modèle)
+const TRUNK_R = { pine: 0.28, pine2: 0.28, pine3: 0.26, oak1: 0.34, oak2: 0.36, oak3: 0.34, birch: 0.2, willow: 0.36, twisted: 0.3, dead: 0.24, swamp: 0.32 }; // rayon réel du tronc (m), jamais le feuillage
+function bump(ctx, l, shape, px, py, pz, sx, sy, sz, a) { // la bosse que fait ce rocher, cette souche, ce tronc : sa vraie section au sol
   const g = l.im.geometry; if (l.bbg !== g) { if (!g.boundingBox) g.computeBoundingBox(); l.bb = _b.copy(g.boundingBox).clone(); l.bbg = g; }
-  const b = l.bb, ex = (b.max.x - b.min.x) * 0.5 * sx, ez = (b.max.z - b.min.z) * 0.5 * sz, mx = (b.max.x + b.min.x) * 0.5 * sx, mz = (b.max.z + b.min.z) * 0.5 * sz, c = Math.cos(a), s = Math.sin(a);
+  const b = l.bb, k = shape === 'log' ? 1 : 0.85, ex = (b.max.x - b.min.x) * 0.5 * sx * k, ez = (b.max.z - b.min.z) * 0.5 * sz * k, mx = (b.max.x + b.min.x) * 0.5 * sx, mz = (b.max.z + b.min.z) * 0.5 * sz, c = Math.cos(a), s = Math.sin(a);
   const h = py + b.max.y * sy - groundSmooth(ctx.hmap, px, pz), along = ex >= ez; // l'axe long du modèle : x ou z local
   bumpAdd(ctx.bumps, 'f', px + mx * c + mz * s, pz - mx * s + mz * c, along ? a + Math.PI / 2 : a, along ? ex : ez, along ? ez : ex, h, shape);
 }
@@ -88,6 +89,7 @@ function emit(ctx, layer, x, y, k, px, py, pz, sx, sy, sz, tint) {
   const l = ctx.flora[LI[layer]]; if (l.n >= l.max) return;
   const a = hc(x, y, k) * 6.283; _q.setFromAxisAngle(_up, a);
   if (BUMPY[layer] && ctx.bumps) bump(ctx, l, BUMPY[layer], px, py, pz, sx, sy, sz, a);
+  else if (TRUNK_R[layer] && sx >= 0.35 && ctx.bumps) { const tr = TRUNK_R[layer] * sx; bumpAdd(ctx.bumps, 'f', px, pz, a, tr, tr, 3 * sy, 'cyl'); }
   _p.set(px, py, pz); _s.set(sx, sy, sz); _m.compose(_p, _q, _s);
   l.im.setMatrixAt(l.n, _m); l.im.setColorAt(l.n, tint);
   if (l.im2) { l.im2.setMatrixAt(l.n, _m); l.im2.setColorAt(l.n, LEAF || tint); } // feuillage de saison (gfx_flora_life.js), le tronc garde sa teinte
