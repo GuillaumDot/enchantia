@@ -4,6 +4,7 @@
 import { cubic, reliefCell } from './relief.js';
 import { GAIT0, turnRate, cornerK, leanStep } from './gait.js';
 import { BUMP, bumpTop, clearSpot, steerBy } from './bumps.js';
+import { waterDrag } from './elem_water.js';
 
 const SNAP = 8, SL = [0, 0]; // m (au-delà : téléportation) ; élan, freinage, virage et buste : la démarche de chacun (gait.js, u.gait)
 const WALK_V = { rig: 1.5, proc: 2.6 }; // m/s couverts par le cycle walk à vitesse 1 (rig : 1,0 s, vitesse moyenne du pied d’appui mesurée ; procédural : 0,63 s)
@@ -63,7 +64,8 @@ export function stepLocomotion(mesh, tx, tz, dt, hmap) {
   }
   if (u.push > 0) u.push -= dt; const direct = u.faceLock || u.push > 0 || !!sg; // porté contre une paroi, projeté par un coup (anim_blow.js) : il glisse droit, sans virage
   const G = u.gait || GAIT0, vmax = (u.push > 0 ? 6 : sg ? sg[2] : u.vmax || mv.cv || LOCO.vNpc) + Math.max(0, dist - 3.2) * 1.5; // rattrapage seulement si la simulation a pris > 1,5 case d’avance
-  const want0 = dist > 1e-3 && !u.lock ? Math.min(vmax, Math.sqrt(2 * G.dec * dist)) : 0; // freinage pour s'arrêter pile sur la case ; u.lock : il se relève d'abord (anim_flow.js)
+  const wd = hmap && hmap.state ? waterDrag(hmap.state, Math.round(p.x / 2), Math.round(p.z / 2)) : (u.wadeDrag || 1);
+  const want0 = dist > 1e-3 && !u.lock ? Math.min(vmax * (wd > 0 ? wd : 0.42), Math.sqrt(2 * G.dec * dist)) : 0; // freinage pour s'arrêter pile sur la case ; u.lock : il se relève d'abord (anim_flow.js)
   const sp0 = Math.hypot(mv.vx, mv.vz); if (!Number.isFinite(mv.hd)) mv.hd = sp0 > 0.05 ? Math.atan2(mv.vx, mv.vz) : mesh.rotation.y;
   const ht = dist > 1e-3 ? (blim < 99 && dist > 0.3 ? steerBy(B, p.x, p.z, tx, tz, Math.atan2(dx, dz), hlim, mv) : Math.atan2(dx, dz)) : mv.hd, da = wrap(ht - mv.hd), tr = (direct ? 99 : turnRate(G, sp0) * (u.fight ? 2 : 1)) * dt; mv.ah = ht; // cap voulu (la tête le devance : npc_life.npcPost)
   mv.hd = wrap(mv.hd + (da > tr ? tr : da < -tr ? -tr : da)); // le cap tourne à sa vitesse : un arc en marche, un pivot à l'arrêt
@@ -99,3 +101,5 @@ export function stepLocomotion(mesh, tx, tz, dt, hmap) {
   u.rate = Math.max(LOCO.rateMin, Math.min(LOCO.rateMax, sp / (u.rig ? WALK_V.rig * strideK(sp) : WALK_V.proc)));
   return sp;
 }
+
+stepLocomotion.waterDrag = waterDrag;

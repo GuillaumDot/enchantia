@@ -57,6 +57,8 @@ export function roadWeeds(F, ctx, x, y, gy, b, st) {
 
 // Milieu naturel (stade 5), case sans arbre : lisière et sous-bois. Rend le nombre de touffes d'herbe à retirer (ombre du couvert).
 export function naturalFlora(F, ctx, x, y, gy, b, cover) {
+  const mW = ctx && ctx.state ? moistureAt(ctx.state, x, y) : Math.max(b.m || 0, b.w || 0);
+  if (mW > 0.58 && cover === 0 && b.b !== BIOME.ALPINE && hc(x, y, 69) < (mW - 0.45) * 0.85) F.put(ctx, 'fern', x, y, gy, 69, 0.7 + mW * 0.5, 0.85 + mW * 0.65, 0.7 + mW * 0.5, (hc(x, y, 70) - 0.5) * 1.1, (hc(x, y, 68) - 0.5) * 1.1, _c.setRGB(0.68, 0.96, 0.56));
   const pot = treeChance(b), bi = b.b, h1 = hc(x, y, 61), h2 = hc(x, y, 62), h3 = hc(x, y, 63), jx = (h2 - 0.5) * 1.1, jz = (h3 - 0.5) * 1.1;
   if (pot > 0.07 && pot < 0.34 && cover === 0 && bi !== BIOME.ALPINE) { // manteau de la lisière : buissons, puis jeunes arbres qui avancent sur l'ouvert
     const e = 1 - Math.abs(pot - 0.2) / 0.14;
