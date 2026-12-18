@@ -1,0 +1,44 @@
+[
+ {
+  "at": [
+   36,
+   55
+  ],
+  "hour": 16,
+  "wait": 20,
+  "eval": "Promise.all(['state','ui_dialog','npc_look'].map((m) => import('./src/' + m + '.js'))).then(([ST, UD, LK]) => { const me = s.playerIdx, p = ST.getNpc(s, me, {}); let best = -1, bd = 1e9; for (let i = 0; i < s.npcCount; i++) { const n = ST.getNpc(s, i, {}); if (i === me || !(n.bitFlags & 1) || n.bitFlags & 6402 || (n.ageLife & 7) < 3 || n.faction !== 1 || (s.ext[i] || {}).follow) continue; if (LK.npcRole(n, s.ext[i]) !== 'smith') continue; const d = Math.abs(n.gridX - p.gridX) + Math.abs(n.gridY - p.gridY); if (d < bd) { bd = d; best = i; } } const e = s.ext[best]; e.tmp = 2; e.op = 30; ST.setNpc(s, best, { gridX: p.gridX + 1, gridY: p.gridY }); app.acc = -1e6; const w = document.getElementById('wake'); if (w) w.hidden = true; window.__di = best; return [best, bd, UD.openDialog(app, best), app.dlg.src.list('root').length]; })"
+ },
+ {
+  "wait": 5,
+  "shot": "OUT/familles_racine.png"
+ },
+ {
+  "eval": "(() => { const b = [...document.querySelectorAll('.dlg button.fh')].find((x) => /Parler d/.test(x.textContent)); if (b) b.click(); return [...document.querySelectorAll('.dlg button')].filter((x) => !x.closest('[hidden]')).map((x) => x.textContent); })()"
+ },
+ {
+  "wait": 1.5,
+  "shot": "OUT/familles_tiroir.png"
+ },
+ {
+  "eval": "(() => { const b = [...document.querySelectorAll('.dlg button')].find((x) => /Qui es-tu/i.test(x.textContent)); if (b) b.click(); return [b ? b.textContent : null, app.dlg.full]; })()"
+ },
+ {
+  "wait": 0.7,
+  "shot": "OUT/familles_frappe.png"
+ },
+ {
+  "wait": 5,
+  "shot": "OUT/familles_frappe2.png"
+ },
+ {
+  "wait": 16,
+  "shot": "OUT/familles_reponse.png"
+ },
+ {
+  "eval": "(() => { const b = [...document.querySelectorAll('.dlg button.fh')].find((x) => /Nouvelles/.test(x.textContent)); if (b) b.click(); return [...document.querySelectorAll('.dlg button')].filter((x) => !x.closest('[hidden]')).map((x) => x.textContent); })()"
+ },
+ {
+  "wait": 1.5,
+  "shot": "OUT/familles_tiroir2.png"
+ }
+]
