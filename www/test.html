@@ -10653,6 +10653,9 @@ await test('Murs et portails : portail dans l\'axe du rempart et sur la rue, pan
     }
   }
   // chaque portail franchissable avant le cadre l'est encore (8 voisins, pas de coin coupé : collide.js)
+  // ce qui est fermé sous une pile ou une tour est le rempart (lisse : seul ce qui vole passe), pas un meuble qu'on enjambe (le héros franchissait)
+  const Cs = await import(SRC + 'climb_site.js'), sc = createWorldState(41); M.collide.installCollide(sc, M.grid.getCell);
+  const sh = GF.gateShut.cells(); assert(sh.length > 10 && sh.every(([x, y]) => { const o = Cs.siteAt(sc, x, y); return o && (o.sheer || o.k === 'pal'); }), 'case fermée par le cadre : rempart lisse (' + sh.length + ' cases)');
   const castles = ST.SETTLEMENTS.map((t) => GF.wallsOf.castle(t)).filter(Boolean); assert(castles.length >= 1, 'château de la cité : sa porte a un cadre');
   for (const f of GF.GATE_GROUPS.map((g) => g.f).concat(castles)) {
     const run = (shut) => {
