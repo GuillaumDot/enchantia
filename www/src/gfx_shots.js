@@ -3,6 +3,8 @@
 // amortis en coordonnées sphériques (point visé, lacet, élévation, distance, focale) : un mouvement de grue continu, jamais de saut.
 // La transition suit l'importance de ce qui arrive et sa perception (cine_shots.transOf) : un regard qui glisse pour une réplique, un
 // mouvement sec pour un coup décisif ; hors champ, un temps pour s'en apercevoir puis on s'y tourne ; l'important s'attarde au retour.
+// Fluide : la raideur glisse d'un plan à l'autre, un grand tour autour du sujet prend son temps, l'angle suivant reste du côté où l'on
+// est déjà, la focale tressaille en un battement (montée puis retombée), sans saut. Mesures : tools/camfeel.mjs.
 // Rien d'ajouté au rendu : la brume existante sert de profondeur de champ, la lucarne du feuillage suit le sujet, bandes cinéma en CSS.
 // Réglage s.settings.cine : 0 aucun, 1 sobre (dialogues et coups décisifs), 2 complet (défaut). Un toucher ou le joystick rend la main.
 import { getNpc } from './state.js';
@@ -12,6 +14,8 @@ import { beatOf } from './cine_beats.js'; // temps forts en plusieurs plans : en
 import { groundSmooth } from './loco.js'; // hauteur d'une case, exacte même hors de la fenêtre du relief
 
 const N = {}, P = {}, C = {}, T = {}, KEYS = ['tx', 'ty', 'tz', 'yaw', 'el', 'ld', 'fov'];
+const PUNCH_S = 0.08, SOFT_MAX = 2.2, K_W = 6, FADE_S = 0.35; // battement de focale (s) ; départ au plus 2,2 fois plus vif ; raideurs qui glissent ; fondu de sortie (s)
+const smoother = (u) => (u >= 1 ? 1 : u * u * u * (u * (u * 6 - 15) + 10)); // 0 -> 1, vitesse et accélération nulles aux deux bouts
 const READ = /^(read|board|pick)$/, IMPACT = ['impact', ...FIGHT_SHOTS], ease = (k, dt) => 1 - Math.exp(-k * dt), wrap = (a) => Math.atan2(Math.sin(a), Math.cos(a));
 const CSS = `.cine-bar{position:fixed;left:0;right:0;height:calc(7vh * var(--cb,1));background:#050403;z-index:2;pointer-events:none;transition:transform var(--ct,.45s) cubic-bezier(.3,.7,.2,1),height .5s}
 .cine-bar.t{top:0;transform:translateY(-101%)}.cine-bar.b{bottom:0;transform:translateY(101%)}.cine-on .cine-bar{transform:none}
@@ -28,7 +32,7 @@ function hAt(ctx, wx, wz) { // même échantillonnage que gfx_cam_follow (fenêt
 function initShots(app) {
   const ctx = app.ctx, z = () => ({ tx: 0, ty: 0, tz: 0, yaw: 0, el: 0, ld: 0, fov: CINE.FOV });
   const S = ctx.cine = { app, ctx, on: false, live: false, mode: '', kind: '', a: -1, b: -1, side: 1, t: 0, life: 0, wait: false, punchAt: -1, pk: 0, ord: 0, tord: 0,
-    txt: '', hush: false, q: [], beat: '', tp: ctx.time || 0, A: { x: 0, y: 0, z: 0, h: 1.6 }, B: { x: 0, y: 0, z: 0, h: 1.6 }, X: z(), V: z(), Y: z(), VY: z(), G: z(), body: null, shots: 0, tr: transOf(1, 1) };
+    txt: '', hush: false, q: [], beat: '', tp: ctx.time || 0, pt: 99, key: -2, sw: 1, kw: 0, ks: 0, fd: 0, A: { x: 0, y: 0, z: 0, h: 1.6 }, B: { x: 0, y: 0, z: 0, h: 1.6 }, X: z(), V: z(), Y: z(), VY: z(), G: z(), body: null, shots: 0, tr: transOf(1, 1) };
   for (const k of KEYS) S.V[k] = S.VY[k] = 0;
   ctx.cam.cine = stepShots;
   if (typeof document !== 'undefined' && ctx.canvas && ctx.canvas.addEventListener) {
@@ -53,7 +57,7 @@ function readBeing(S, idx, out, snap, dt) {
 function choose(S, list, start) {
   const s = S.app.state, bl = s.blocked ? (x, y) => s.blocked(x, y) : null, ctx = S.ctx;
   const inside = ctx.cam.interior > 0, l = inside && S.mode === 'fight' ? ['plongee'] : list; // intérieur : murs coupés, seule la grue haute est sûre
-  const r = pickAngle(l, start, S.A, S.B, S.G.yaw, bl, (x, z) => hAt(ctx, x, z));
+  const r = pickAngle(l, start, S.A, S.B, S.live ? S.X.yaw : S.G.yaw, bl, (x, z) => hAt(ctx, x, z)); // en plan : l'angle suivant reste du côté où l'on est (180° d'un plan à l'autre)
   S.kind = r.k; S.side = r.side; S.t = 0; S.shots++;
   return r;
 }
@@ -162,25 +166,38 @@ export function stepShots(ctx, gyaw, gel, gd) {
     T.tx = G.tx + (S.B.x - G.tx) * k; T.tz = G.tz + (S.B.z - G.tz) * k; T.ty = G.ty + (S.B.y + S.B.h * 0.75 - G.ty) * k; T.yaw = G.yaw + 0.06 * u * S.side; T.el = Math.max(0.36, G.el - 0.1 * S.w); T.ld = G.ld + Math.log(0.62 - 0.1 * S.w); T.fov = CINE.FOV - 2 * S.w; T.ty -= S.up * Math.exp(T.ld) * Math.tan(T.fov * Math.PI / 360); } // S.up : le sujet remonte de cette part de l'écran (feuille de réponses en bas : pick_fx.js)
   else if (S.on) { const u = S.mode === 'talk' ? S.t / CINE.TALK_U : READ.test(S.kind) ? S.t / 6 : S.t / Math.max(1.1, S.life); shotPose(S.kind, S.A, S.B, S.side, u > 1 ? 1 : u, P); T.tx = P.tx; T.ty = P.ty; T.tz = P.tz; T.yaw = P.yaw; T.el = P.el; T.ld = Math.log(P.d); T.fov = P.fov; }
   if (S.on && S.x0) { const off = -S.x0 * Math.exp(T.ld) * Math.tan(T.fov * Math.PI / 360) * (ctx.camera.aspect || 1); T.tx += Math.cos(T.yaw) * off; T.tz -= Math.sin(T.yaw) * off; } // sujet placé à x0 (NDC) : la page de lecture occupe l'autre côté
-  const tg = S.on ? T : G, w = S.on ? tr.w : tr.back, ws = S.on ? tr.soft : tr.bsoft, hold = S.on && S.t < tr.lag; // hors champ : la visée attend qu'on l'ait perçu
-  let far = 0;
+  const tg = S.on ? T : G, key = S.on ? S.shots : -1, hold = S.on && S.t < tr.lag; // hors champ : la visée attend qu'on l'ait perçu
+  if (key !== S.key) { S.key = key; S.sw = swingOf(X, tg); } // nouveau plan, ou retour au jeu : un grand tour autour du sujet prend son temps
+  const tw = (S.on ? tr.w : tr.back) * S.sw, ts = Math.min((S.on ? tr.soft : tr.bsoft) * S.sw, tw * SOFT_MAX), kk = 1 - Math.exp(-K_W * dt);
+  if (S.kw > 0) { S.kw += (tw - S.kw) * kk; S.ks += (ts - S.ks) * kk; } else { S.kw = tw; S.ks = ts; } // la raideur glisse : pas de saut d'accélération entre deux plans
+  const w = S.kw, ws = S.ks, mixG = (k, f) => X[k] + (k === 'yaw' ? wrap(G[k] - X[k]) : G[k] - X[k]) * f;
+  if (S.on && S.fd > 0) { const f = smoother(S.fd); for (const k of KEYS) X[k] = mixG(k, f); S.fd = 0; } // un plan repart pendant le fondu de sortie : de là où l'on est
+  let far = 0; const gm = 1 / Math.max(2, Math.exp(G.ld));
   for (const k of KEYS) { // deux ressorts critiques exacts en cascade (visée Y vers la cible, caméra X vers Y) : départ en douceur, arrivée sans rebond
     if (!hold) spring(Y, VY, k, tg[k], ws, dt);
     const c = spring(X, V, k, Y[k], w, dt), g = k === 'yaw' ? wrap(Y[k] - tg[k]) : Y[k] - tg[k];
-    far = Math.max(far, (Math.abs(c) + Math.abs(g)) * (k === 'tx' || k === 'ty' || k === 'tz' ? 1 : k === 'fov' ? 0.3 : 12), (Math.abs(V[k]) + Math.abs(VY[k])) * 0.5);
+    const m = k === 'tx' || k === 'ty' || k === 'tz' ? gm : k === 'fov' ? 0.0175 : 1; // écart vu de la caméra (rad) : un pas du point visé pèse 1/distance
+    far = Math.max(far, (Math.abs(c) + Math.abs(g)) * m, (Math.abs(V[k]) + Math.abs(VY[k])) * 0.03 * m);
   }
-  if (!S.on && far < 0.02) return release(S); // revenu sur la vue de jeu : on rend la main sans saut
-  if (S.punchAt >= 0 && S.t >= S.punchAt) { S.punchAt = -1; S.pk = 1; }
-  S.pk *= Math.exp(-7 * dt);
+  if (!S.on && (far < 3e-3 || S.fd > 0)) S.fd += dt / FADE_S; // presque revenu (2 px) : fondu C2 vers la vue de jeu exacte, puis on rend la main sans saut
+  if (S.fd >= 1) return release(S);
+  const f = S.fd > 0 ? smoother(S.fd) : 0;
+  if (S.punchAt >= 0 && S.t >= S.punchAt) { S.punchAt = -1; S.pt = 0; }
+  S.pt += dt; const pu = S.pt / PUNCH_S; S.pk = pu < 8 ? pu * pu * Math.exp(2 - 2 * pu) : 0; // la focale tressaille : montée en 80 ms, retombée, sans saut
   const sh = s.settings.shake === false ? 0 : (S.app.shake || 0) * Math.sin(ctx.time * 47) * 0.45, cam = ctx.cam;
-  P.tx = X.tx + (cam.sdx ?? 1) * sh; P.ty = X.ty; P.tz = X.tz + (cam.sdz ?? 0.6) * sh; P.yaw = X.yaw; P.el = X.el; P.d = Math.exp(X.ld); poseCam(P, C);
+  P.tx = mixG('tx', f) + (cam.sdx ?? 1) * sh; P.ty = mixG('ty', f); P.tz = mixG('tz', f) + (cam.sdz ?? 0.6) * sh; P.yaw = mixG('yaw', f); P.el = mixG('el', f); P.d = Math.exp(mixG('ld', f)); poseCam(P, C);
   const floor = hAt(ctx, C.x, C.z) + 0.35; if (C.y < floor) C.y = floor; // jamais sous le relief
-  const c = ctx.camera, fov = X.fov * (1 - 0.07 * S.pk);
+  const c = ctx.camera, fov = mixG('fov', f) * (1 - 0.07 * S.pk);
   c.position.set(C.x, C.y, C.z); c.lookAt(P.tx, P.ty, P.tz);
   if (Math.abs(c.fov - fov) > 1e-3) { c.fov = fov; c.updateProjectionMatrix(); }
-  GLOBAL_UNIFORMS.uFocus.value.set(X.tx, X.ty - 1, X.tz); ctx.xrayCount = 0; // lucarne du feuillage et des murs ouverte sur le sujet ; de près, pas de silhouettes X-Ray (passes en moins)
+  GLOBAL_UNIFORMS.uFocus.value.set(P.tx, P.ty - 1, P.tz); ctx.xrayCount = 0; // lucarne du feuillage et des murs ouverte sur le sujet ; de près, pas de silhouettes X-Ray (passes en moins)
   ctx.camDist = Math.min(gd, Math.max(CINE.FOG_MIN, (P.d + 4) / 0.85)); // brume (gfx_lighting) : sujet net, fond qui s'efface
   return true;
+}
+
+function swingOf(X, tg) { // tour à faire autour du sujet (rad) : lacet, élévation, glissement du point visé ; facteur de raideur (1 jusqu'à 0,8 rad)
+  const sw = Math.abs(wrap(tg.yaw - X.yaw)) + Math.abs(tg.el - X.el) + Math.hypot(tg.tx - X.tx, tg.tz - X.tz) / Math.max(2, Math.exp(Math.min(X.ld, tg.ld)));
+  return 1 / Math.sqrt(1 + Math.max(0, sw - 0.8));
 }
 
 function spring(X, V, k, to, w, dt) { // ressort critique exact : x(t) = cible + (c1 + c2·t)·e^(−ωt) ; rend l'écart de départ
@@ -190,7 +207,7 @@ function spring(X, V, k, to, w, dt) { // ressort critique exact : x(t) = cible +
 }
 
 function release(S) {
-  const c = S.ctx.camera; S.live = false; S.mode = S.on ? S.mode : ''; S.pk = 0;
+  const c = S.ctx.camera; S.live = false; S.mode = S.on ? S.mode : ''; S.pk = 0; S.pt = 99; S.kw = 0; S.fd = 0;
   if (c.fov !== CINE.FOV) { c.fov = CINE.FOV; c.updateProjectionMatrix(); }
   return false;
 }
