@@ -11,7 +11,7 @@ import { inspectSecretSite, updateFieldGuide } from './explore.js';
 import { itemInfo } from './inventory.js';
 import { campMenu, campAct, CAMP_OPTS } from './camp.js';
 import { groomMenu, groomAct } from './groom.js';
-import { marksOf, washMarks } from './wounds.js';
+import { marksOf, washMarks } from './wounds.js'; import { grimeAt, washBody, GRIME } from './grime.js';
 import { practice, XP, yieldBonus } from './practice.js'; import { knackUse, KN } from './knack.js'; import { jobFx } from './knack_jobs.js'; import { TOOLS, toolInHand, toolOwned, gripTool } from './tool_hand.js'; import { wildCell } from './wild.js'; import { floraSeason } from './pasture.js'; import { smallAt } from './small_life.js'; import { D } from './disciplines.js'; import { featMeal } from './feats.js'; import { knackFeat } from './knack_trial.js'; import { deadwoodAt, pickDeadwood } from './deadwood.js'; import { aimAt } from './act_rank.js';
 
 const N = {}, OCC = 1 << 20;
@@ -74,7 +74,8 @@ function menuFor(s, idx, k, x, y) {
   const p = getNpc(s, idx, N), need = (o) => toolOwned(s, idx, o.k) === null ? { ...o, label: o.label + ' (outil requis)', need: TOOLS[o.k][1] } : o;
   const m = menuRaw(p, k).map(need);
   if (k === 'tree' && deadwoodAt(s, x, y)) m.splice(toolInHand(s, idx, 'chop') ? 1 : 0, 0, { k: 'deadwood', label: 'Ramasser du bois mort' }); // à la main ; hache en main : couper d'abord (deadwood.js)
-  if (k === 'water' && marksOf(s.ext[idx]).blood.some((v) => v)) m.splice(1, 0, { k: 'wash', label: 'Laver ses habits' }); // le sang s'en va à l'eau froide (wounds.js)
+  if (k === 'water' && (marksOf(s.ext[idx]).blood.some((v) => v) || grimeAt(s, idx) >= GRIME.wash)) m.splice(1, 0, { k: 'wash', label: 'Se laver' }); // le sang s'en va à l'eau froide (wounds.js), la crasse aussi (grime.js)
+  if (useEnv.menu) useEnv.menu(s, idx, k, m); // remplir la gourde (water_hero.js)
   return m;
 }
 function menuRaw(p, k) {
@@ -119,6 +120,7 @@ export function useEnv(s, idx, it, opt) {
   const e = ext(s, idx), n = getNpc(s, idx, N), o = opt || (it.menu && it.menu[0] && it.menu[0].k) || '';
   if (s.combat) return { ok: false, text: 'Pas le moment !' };
   if (CAMP_OPTS.includes(o)) return campAct(s, idx, it, o);
+  if (useEnv.more) { const r = useEnv.more(s, idx, it, o); if (r) return r; } // boire et remplir la gourde (water_hero.js)
   if (o.startsWith('groom_')) return groomAct(s, idx, o);
   if (o === 'cook') return { ok: false, text: 'Rien à cuire : 2 viandes, 1 poisson ou 2 blés.' };
   if (o === 'deadwood') return pickDeadwood(s, idx, it.x, it.y); // brindilles et branches tombées : sans outil
@@ -156,9 +158,9 @@ function act(s, idx, it, o, tool, e, n) {
     return { ok: true, text: gain({ [k]: q }) + extra, clip: 'loot_chest', loot: { [k]: q, [herb]: 1 } };
   }
   if (o === 'wash') { // à genoux au bord de l'eau : le sang frais part, le sang séché pâlit ; on en ressort trempé
-    const k = washMarks(s, idx); if (!k) return { ok: false, text: 'Rien à laver.' };
-    setNpc(s, idx, { cold: Math.min(255, n.cold + 25) });
-    return { ok: true, text: marksOf(e).blood.some((v) => v) ? 'Le sang séché résiste : il en reste.' : 'Tes habits sont propres, et trempés.', clip: 'loot_chest' };
+    const k = washMarks(s, idx), g = grimeAt(s, idx); if (!k && g < GRIME.wash) return { ok: false, text: 'Rien à laver.' };
+    washBody(s, idx); setNpc(s, idx, { cold: Math.min(255, n.cold + 25) });
+    return { ok: true, text: marksOf(e).blood.some((v) => v) ? 'Le sang séché résiste : il en reste.' : k ? 'Tes habits sont propres, et trempés.' : 'La crasse s\'en va à l\'eau froide. Te voilà propre comme un sou neuf.', clip: 'loot_chest' };
   }
   if (o === 'drink') {
     setNpc(s, idx, { thirst: Math.max(0, n.thirst - 120) });

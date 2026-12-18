@@ -8,7 +8,8 @@
 // (gfx_layers.js), mais jamais plus que l'écart de ce sommet aux capsules AU REPOS (attribut _clr, capClear) : la poussée ne fait que
 // rendre au pli l'écart qu'il avait, rien ne bouge au repos (pas de personnage gonflé), et la double paroi d'une pièce garde son ordre
 // (chaque paroi revient à sa place). Raideur par matière : étoffe et cuir 1, mailles 0,8, plaques 0 (gfx_cloth uCapK).
-// Mêmes calculs ici (capPush, pour les outils de mesure) et dans le shader (CAPS_GLSL).
+// Mêmes calculs ici (capPush, pour les outils de mesure) et dans le shader (CAPS_GLSL). Le shader garde aussi tout sommet (peau, étoffe,
+// métal) au-dessus du plan du sol sous le corps (ourlet d'une robe longue, cape au sol, assis par terre) : uCap[2 N], ground_guard.js.
 
 // [os de départ, os d'arrivée, début et fin de la capsule (part du segment), groupe de sommets du corps (gfx_layers : 0 tronc,
 // 2-3 bras G/D, 4-5 jambes G/D)]. Le haut de la cuisse et de l'épaule commence plus bas : l'aine et l'aisselle restent libres.
@@ -76,12 +77,13 @@ export function capPush(U, x, y, z, k, clr, out) {
 // (_tuck = 0, _clr > 0 : posé par gfx_layers sur les pièces rangées ; cheveux, outils, enfants : 0), maillages à os seulement
 // (USE_SKINNING : les outils tenus restent rigides) ; mailles (région 11) à 0,8. uCapS : échelle du corps (taille, âge).
 export const CAPS_GLSL = {
-  pars: `attribute float _clr; uniform vec4 uCap[${CAP_N * 2}]; uniform float uCapK, uCapS;\n`,
+  pars: `attribute float _clr; uniform vec4 uCap[${CAP_N * 2 + 2}]; uniform float uCapK, uCapS;\n`, // + le sol sous le corps : uCap[2 N] = (pente x, pente z, hauteur en 0, marge), posé par ground_guard.js
   vert: `#ifdef USE_SKINNING
 if (_tuck < .5 && _clr > 0.) { float capK = abs(_region - 11.) < .5 ? .8 : uCapK, clr = _clr * uCapS; if (capK > 0.) { vec3 cw = (modelMatrix * vec4(transformed, 1.)).xyz, c0 = cw;
   for (int j = 0; j < ${CAP_N}; j++) { vec4 a = uCap[j * 2], b = uCap[j * 2 + 1]; if (a.w <= 0.) continue; vec3 ab = b.xyz - a.xyz; float t = clamp(dot(cw - a.xyz, ab) / max(dot(ab, ab), 1e-6), 0., 1.);
     vec3 d = cw - a.xyz - ab * t; float l = length(d), r = min(mix(a.w, b.w, t), clr); if (l < r && l > 1e-4) cw += d * (min(r - l, ${CAP_MAX.toFixed(3)}) * capK / l); }
   transformed += mat3(bindMatrixInverse) * (cw - c0); } }
+vec4 gP = uCap[${CAP_N * 2}]; if (gP.w > 0.) { vec3 gw = (modelMatrix * vec4(transformed, 1.)).xyz; float gy = gP.z + gP.x * gw.x + gP.y * gw.z + gP.w; if (gw.y < gy) transformed += mat3(bindMatrixInverse) * vec3(0., gy - gw.y, 0.); }
 #endif
 `
 };

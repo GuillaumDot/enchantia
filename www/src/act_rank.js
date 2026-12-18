@@ -15,14 +15,14 @@ export const PRIO = Object.freeze({
   talk: 5, // PNJ : parler, réveiller, coup silencieux ; spectre apparu
   door: 6, // porte : toquer, ouvrir, fermer, crocheter
   loot: 7, // fouille, récupération : dépouille, dépecer, tas au sol, coffre, regarder dedans, prendre, cache des ruines
-  use: 8, // se servir : s'asseoir, dormir, feu, lit, établi, panneau, tombe, rempart, enterrer
+  use: 8, // se servir : s'asseoir, dormir, feu, lit, établi, panneau, tombe, rempart, enterrer, puits
   beast: 9, // bête : Attaquer / Amadouer, caresser, monter, nourrir, observer
   move: 10, // pousser, tirer, soulever, saisir, grimper, monter au chemin de ronde
   world: 11, // récolter, eau, attelage, épave, traces, ruine à examiner
 });
 export const AIM = Object.freeze({ turn: 0.6, keep: 0.35, near: 0.3 }); // dos tourné : +1,2 case ; cible gardée : -0,35 ; sous les pieds : sans regard
 
-const LOOT = { chest: 1, pickup: 1, search: 1, butcher: 1 }, USE = { rest: 1, grave: 1, nap: 1, sign: 1, board: 1 }, TAKE = { look: 1, take: 1 };
+const LOOT = { chest: 1, pickup: 1, search: 1, butcher: 1 }, USE = { rest: 1, grave: 1, nap: 1, sign: 1, board: 1, well: 1 }, TAKE = { look: 1, take: 1 };
 
 // Rang d'une action (plus petit = d'abord) ; it.tier (posé par l'appelant) l'emporte.
 export function tierOf(it) {

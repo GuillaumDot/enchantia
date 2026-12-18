@@ -6,6 +6,7 @@ import { MATH_CAPS } from './data_world.js';
 import { roomBlock } from './doors.js';
 import { roomAt } from './interiors.js';
 import { iceAt } from './climate.js';
+import { getCell } from './grid.js';
 
 const FL = MATH_CAPS.FLAGS, ST = 64, OCC = 1 << 20;
 const SOFT_ST = { drop: 1, trap: 1, marker: 1, roof: 1 }; // structures traversables (objets au sol, pièges, toits)
@@ -15,7 +16,7 @@ export function solidAt(s, x, y) {
   const g = s.grid; if (!g) return false;
   const v = s.cellAt ? s.cellAt(x, y) : 0;
   if ((v >> 20) & 1 || ((v & 15) === 4 && !iceAt(s, x, y, v))) return true; // l'eau est un mur, sauf prise par la glace (climate.js)
-  const sidx = v >>> 24, st = sidx && (v >> 20) & 3 && s.structures ? s.structures[sidx - 1] : null;
+  const sidx = getCell.sidx(v), st = sidx && (v >> 20) & 3 && s.structures ? s.structures[sidx - 1] : null;
   return !!(st && !st.broken && !SOFT_ST[st.kind] && !(st.kind === 'door_wood' && st.open));
 }
 

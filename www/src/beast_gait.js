@@ -22,11 +22,12 @@ export const SPECIES = {
   cow: { head: 0.1, sway: 0.05, nod: 0.7, wag: 1.5, atk: 'toss', sit: 0, watch: 0.3, gal: 0.3 }, horse: { head: -0.25, sway: 0.02, nod: 1.5, wag: 1.6, atk: 'rear', sit: 0, watch: 0.6 },
   sheep: { head: 0, sway: 0.03, nod: 1, wag: 0.6, atk: 'ram', sit: 0, watch: 0.8 }, pig: { head: 0.25, sway: 0.045, nod: 1.3, wag: 1.6, atk: 'ram', sit: 0, watch: 0.2, gal: 0.6 },
   fox: { head: 0.05, sway: 0.02, nod: 1.2, wag: 1.1, atk: 'bite', sit: 1, watch: 0.6 }, lynx: { head: 0.1, sway: 0.02, nod: 0.7, wag: 0.3, atk: 'bite', sit: 1, watch: 0.8 }, // faune (fauna.js)
-  chamois: { head: -0.15, sway: 0.015, nod: 1.3, wag: 0.5, atk: 'toss', sit: 0, watch: 1 }, ghoul: { head: 0.35, sway: 0.07, nod: 0.6, wag: 0, atk: 'bite', sit: 0, watch: 0.2 }
+  chamois: { head: -0.15, sway: 0.015, nod: 1.3, wag: 0.5, atk: 'toss', sit: 0, watch: 1 }, roe: { head: -0.2, sway: 0.012, nod: 1.4, wag: 0.3, atk: 'toss', sit: 0, watch: 1 }, ghoul: { head: 0.35, sway: 0.07, nod: 0.6, wag: 0, atk: 'bite', sit: 0, watch: 0.2 }
 };
 // Humeur -> [ventre à terre, tête basse, queue raide, tremblement, remue la queue, sautille]
 const MOODS = { stalk: [0.4, 0.3, 1, 0, 0, 0], growl: [0.16, 0.28, 1, 1, 0, 0], chase: [0.05, 0.14, 0.8, 0, 0, 0], flee: [0, -0.2, 0.6, 0, 0, 0], eat: [0.1, 0.95, 0, 0, 0.3, 0],
-  alert: [0, -0.32, 1, 0, 0, 0], happy: [0, -0.08, 0, 0, 1, 0.35], play: [0, 0, 0, 0, 0.7, 1], hurt: [0.08, 0.3, 0, 0, 0, 0] };
+  alert: [0, -0.32, 1, 0, 0, 0], happy: [0, -0.08, 0, 0, 1, 0.35], play: [0, 0, 0, 0, 0.7, 1], hurt: [0.08, 0.3, 0, 0, 0, 0],
+  cower: [0.32, 0.5, 0, 1, 0, 0], proud: [0, -0.4, 1, 0, 0.12, 0] }; // tapie et tremblante, tête haute (beast_heart.js)
 const NONE = [0, 0, 0, 0, 0, 0], MX = {}, LG = {}, PO = {}; // allure mêlée et pose de patte (beast_phase), réutilisées
 
 const sm = (a, b, x) => { const t = Math.max(0, Math.min(1, (x - a) / (b - a))); return t * t * (3 - 2 * t); };

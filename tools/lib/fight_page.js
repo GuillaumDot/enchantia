@@ -76,7 +76,7 @@
       if (r < 0.3 && P.foe) { await tap(P.foe); await sleep(500); await tap(P.foe); note('doigt : viser puis frapper'); return 'viser'; }
       if (r < 0.45 && P.foe) { ev('pointerdown', P.foe); await sleep(800); ev('pointerup', P.foe); await sleep(500); const z = [...document.querySelectorAll('.anat button')]; if (z.length) { const b = pick(z); b.click(); note('doigt : appui long, ' + (b.textContent || '').slice(0, 12)); } else note('doigt : appui long sans silhouette'); return 'appui'; }
       if (r < 0.6 && P.cells.length) { const q = pick(P.cells); await tap(q); await sleep(500); await tap(q); note('doigt : case'); return 'case'; }
-      if (!P.btns.length) return 'rien'; const b = r < 0.68 ? P.btns.find((x) => /Fin tour/.test(x[0])) || pick(P.btns) : pick(P.btns); press([b[1], b[2]]); note('doigt : bouton ' + b[0].slice(0, 16)); return 'bouton';
+      if (!P.btns.length) return 'rien'; const b = r < 0.68 ? P.btns.find((x) => /Fin tour|Finir/.test(x[0])) || pick(P.btns) : pick(P.btns); press([b[1], b[2]]); note('doigt : bouton ' + b[0].slice(0, 16)); return 'bouton';
     },
     wield() { const b = document.querySelector('.hud-wield'); if (!b || b.hidden || !b.getClientRects().length) return 0; b.click(); note('dégainer'); return 1; },
     sum() { return JSON.stringify({ combats: W.n, coups: W.hit, critiques: W.crit, opportunite: W.opp, dernier: W.last.slice(-6) }); }

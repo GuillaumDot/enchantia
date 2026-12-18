@@ -5,7 +5,7 @@
 // bouton luit tant que la main tient quelque chose. Caché en combat (#hud.in-combat .atk-b : ui_attack.js).
 import { getNpc } from './state.js';
 import { findGrip, useGrip, endGrip } from './grip_act.js';
-import { showUse } from './use_fx.js';
+import { showUse } from './use_fx.js'; import { actInteract } from './interact_fx.js';
 
 const N = {}, TWO = 0.42, CALM = 0.35; // deux appuis en moins de 0,42 s ; un appui juste après avoir lancé l'action ne la finit pas
 const CSS = `.grip-b{right:78px;bottom:150px;width:56px;height:56px;border:2px solid #c9873a;background:radial-gradient(circle at 45% 35%,#3a2c1c,#120e0a 75%);
@@ -29,6 +29,7 @@ function tap(app) {
   const G = app.grip, s = app.state; if (!G || !s || s.combat) return;
   const face = faceOf(app, s), it = findGrip(s, face); G.t = 0;
   if (!it) { say(app, 'Rien à attraper ni à gravir ici.'); return; }
+  if (it.verb === 'well') { G.t0 = G.clock; G.t1 = -9; say(app, actInteract(app, Object.assign({}, it.it, { menu: null, opt: it.it.menu[0].k }))); return; } // le puits : la manivelle, puis le premier geste du menu (well_use.js)
   if (!it.end) { const t0 = s.day * 1440 + s.minute, r = useGrip(s, it, face); G.t0 = G.clock; G.t1 = -9; say(app, it.verb === 'use' ? showUse(app, r, t0) : r && r.text); return; } // usage : fouille, Atelier, nuit (use_fx.js)
   if (G.clock - G.t1 < TWO && G.clock - G.t0 > CALM) { G.t1 = -9; G.hint = 0; const r = endGrip(s, face); say(app, r && r.text); return; }
   G.t1 = G.clock; G.hint = G.clock + TWO; G.lab = it.label; // premier des deux appuis : le rappel attend le second

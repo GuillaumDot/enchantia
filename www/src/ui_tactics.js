@@ -1,7 +1,7 @@
-// www/src/ui_tactics.js — Le terrain rendu utilisable au toucher pendant le combat : arc de gestes sous le pouce, chacun
-// choisi selon la situation (Attaquer ; Pousser ; Parade au contact, sinon Vigilance ; Lancer pierre, huile, torche ou eau ; Relever,
-// Garrot, Soigner ou Utiliser ; Porte quand il y en a une ; S'accrocher au cou de la wyrm (Grimpe 20) ; Parler : raisonner, narguer, intimider, céder), boutons grisés quand le geste est impossible, et cases
-// atteignables peintes au sol pendant le tour du joueur (bleu : on peut y aller ; orange : au contact d'un ennemi ; vert : à couvert).
+// www/src/ui_tactics.js — Le terrain rendu utilisable au toucher pendant le combat : tous les gestes du tour, chacun dit avec ses chances
+// (Frapper ; Parade au contact, sinon Vigilance ; la voix : intimider, raisonner, narguer, céder ; Relever, Garrot, Soigner ; Porte ;
+// Lancer pierre, huile, torche ou eau ; Pousser, ou S'accrocher au cou de la wyrm (Grimpe 20) ; Utiliser), groupés pour act_pick qui n'en montre que quatre sous le pouce (ui_thumb),
+// et cases atteignables peintes au sol pendant le tour du joueur (bleu : on peut y aller ; orange : au contact d'un ennemi ; vert : à couvert).
 // Une seule passe de dessin (InstancedMesh), recalcul 4 fois par seconde. Les gestes passent par la file du rythme de combat (app.cflow).
 import * as THREE from '../vendor/three.module.min.js';
 import { MATH_CAPS } from './data_world.js';
@@ -13,9 +13,8 @@ import { guarding, ENV } from './combat_env.js';
 import { armOf, BODY } from './combat_body.js';
 import { reactState } from './combat_react.js';
 import { lobItems, CHEM } from './combat_chem.js';
-import { openLob } from './ui_anatomy.js';
 import { groundMatrix } from './gfx_terrain.js';
-import { talkButton, doTalk } from './ui_talk.js';
+import { talkEntries, doTalk } from './ui_talk.js';
 import { guardUp } from './guard_up.js';
 import { CLING } from './cling.js';
 
@@ -29,8 +28,9 @@ const ICO = {
   door: svg("%3Cpath d='M12 43V7h24v36z' fill='%238a5a30' stroke='%232a2018' stroke-width='2.5' stroke-linejoin='round'/%3E%3Cpath d='M17 12h14v11H17zM17 28h14v10H17z' fill='none' stroke='%235a3a1c' stroke-width='2'/%3E%3Ccircle cx='31.5' cy='26' r='2.4' fill='%23e8d2a0'/%3E")
 };
 const WHY = { range: 'Trop loin', sight: 'Un obstacle vous sépare', ap: 'Pas assez de PA', target: 'Aucune cible', stone: 'Pas de pierre ici : il faut un sol de roche, de terre ou de route', done: 'Déjà fait ce tour',
-  spent: 'Votre réaction est déjà partie ce tour', item: 'Rien à lancer', supplies: 'Il faut un bandage', climb: 'Il faut Grimpe 20 pour s\'y accrocher', arms: 'Il faut deux bras sains et un sac léger' };
-const LOB_FR = { stone: 'Pierre', oil: 'Huile', torch: 'Torche', water: 'Eau' };
+  spent: 'Votre réaction est déjà partie ce tour', item: 'Rien à lancer', supplies: 'Il faut un bandage',
+  climb: 'Il faut Grimpe 20 pour s\'y accrocher', arms: 'Il faut deux bras sains et un sac léger' };
+const LOB_FR = { stone: 'Pierre', oil: 'Huile', torch: 'Torche', water: 'Eau' }, LOB_TIP = { stone: 'Une pierre ramassée', oil: 'On y glisse ; un brandon l\'embrase', torch: 'Met le feu à sa case', water: 'Noie le feu' };
 const cheb = (a, b) => Math.max(Math.abs(a.gridX - b.gridX), Math.abs(a.gridY - b.gridY));
 const toast = (app, msg) => { const t = app.hud && app.hud.toast; if (!t || !msg) return; t.textContent = msg; t.classList.add('on'); clearTimeout(app.tacT); app.tacT = setTimeout(() => t.classList.remove('on'), 2200); };
 const foe = (n, e) => !(e && (e.follow || e.tamed)) && (n.faction >= 2 || (n.bitFlags & (FL.HOSTILE | FL.BEAST)) !== 0); // jamais une recrue ni une bête apprivoisée
@@ -68,39 +68,39 @@ function downNear(s, me, p) { // allié à terre le plus proche (combat_body) : 
 
 function doorNear(s, p) { // porte sur une case voisine : { x, y, mode, label, ap }
   for (let dy = -1; dy <= 1; dy++) for (let dx = -1; dx <= 1; dx++) {
-    const v = getCell(s.grid, p.gridX + dx, p.gridY + dy), st = (v >>> 24) && (v >> 20) & 3 ? s.structures[(v >>> 24) - 1] : null;
+    const v = getCell(s.grid, p.gridX + dx, p.gridY + dy), st = getCell.sidx(v) && (v >> 20) & 3 ? s.structures[getCell.sidx(v) - 1] : null;
     if (st && st.kind === 'door_wood' && !st.broken) return st.locked ? { x: p.gridX + dx, y: p.gridY + dy, mode: 'bash', label: 'Enfoncer', ap: 4 } : { x: p.gridX + dx, y: p.gridY + dy, mode: 'open', label: st.open ? 'Fermer' : 'Ouvrir', ap: 1 };
   }
   return null;
 }
 
-const tip = (pv, dmg) => (pv && pv.hit > 0 ? Math.round(pv.hit) + ' % de toucher' + (dmg && pv.max > 0 ? `, ${pv.min} à ${pv.max} dégâts` : '') : ''); // aperçu du 1er toucher (ui_hud.pressAct)
+const tip = (pv, dmg) => (pv && pv.hit > 0 ? Math.round(pv.hit) + ' % de toucher' + (dmg && pv.max > 0 ? `, ${pv.min} à ${pv.max} dégâts` : '') : ''); // détail du volet « Tout »
+const hitOf = (pv) => (pv && pv.hit > 0 ? Math.round(pv.hit) : null);
 function refresh(app, T, mine) {
   const s = app.state, cb = s.combat, me = s.playerIdx, k = cb.slots.indexOf(me), ap = k < 0 ? 0 : cb.ap[k], p = getNpc(s, me, P), tg = (T.tg = tacticTarget(app));
   const pv = (kind) => (tg >= 0 ? previewAction(s, me, { kind, targetIdx: tg, part: 0 }) : null), w = armOf(s, me, p);
   const a = pv('attack'), sh = pv('shove'), th = pv('throw'), g = guarding(s, me), gu = guardUp(s, me), care = (T.care = careFor(app)), door = (T.door = doorNear(s, p));
   const wa = previewAction(s, me, { kind: 'watch' }), rs = reactState(s, me), close = !!a && (!a.reason || a.reason === 'ap') && !w.ammo; // au contact : la parade ; sinon on guette
-  const lobs = (T.lobs = (th && th.reason !== 'stone' ? ['stone'] : []).concat(lobItems(s, me))), dn = (T.down = downNear(s, me, p));
+  const lobs = (T.lobs = lobItems(s, me).concat(th && th.reason !== 'stone' ? ['stone'] : [])), dn = (T.down = downNear(s, me, p)); // l'huile, la torche, l'eau d'abord : la pierre est toujours là
   const L = [
-    { key: 'attack', label: 'Attaquer', ap: a ? a.ap || w.ap : w.ap, icon: 'ui_order_attack', off: !mine || tg < 0, tip: tip(a, 1) },
-    { key: 'shove', label: 'Pousser', ap: ENV.shoveAp, css: ICO.shove, off: !mine || !sh || (!sh.ok && sh.reason !== 'range'), tip: tip(sh) },
-    close || g || rs === 2 || !wa.ok ? { key: 'guard', label: g ? gu.word : rs === 2 ? 'Aux aguets' : gu.label, ap: ENV.guardAp, icon: 'ui_order_guard', tip: `−${gu.pen} pour vous toucher, ${Math.round((1 - gu.keep) * 100)} % du coup arrêté`, off: !mine || g || rs === 2 || ap < ENV.guardAp }
-      : { key: 'watch', label: w.ammo ? 'Tir de garde' : 'Vigilance', ap: wa.ap, css: ICO.watch, off: !mine },
-    { key: 'lob', label: lobs.length === 1 ? LOB_FR[lobs[0]] : 'Lancer', ap: CHEM.lobAp, css: ICO.throw, off: !mine || tg < 0 || !lobs.length || ap < CHEM.lobAp, tip: lobs[0] === 'stone' ? tip(th, 1) : '' },
-    dn >= 0 ? { key: 'revive', label: 'Relever', ap: BODY.reviveAp, icon: 'icon_heal_v2', off: !mine }
-      : care ? { key: 'care', label: care.k === 'tourniquet' ? 'Garrot' : 'Soigner', ap: C.AP_FLOOR_ACTION, icon: care.k === 'tourniquet' ? 'icon_tourniquet_v2' : 'icon_heal_v2', off: !mine || ap < C.AP_FLOOR_ACTION }
-        : { key: 'use', label: 'Utiliser', ap: C.AP_FLOOR_ACTION, icon: 'icon_bag', off: !mine || ap < C.AP_FLOOR_ACTION }
-  ];
-  const cl = pv('cling'); if (cl && (cl.ok || cl.let || cl.reason === 'ap' || cl.reason === 'range')) L.splice(1, 1, { key: 'cling', label: cl.let ? 'Lâcher' : 'S\'accrocher', ap: cl.ap || CLING.ap, css: ICO.cling, off: !mine || cl.reason === 'ap', tip: cl.let ? '' : tip(cl) }); // au cou de la wyrm, à la place de Pousser (cling.js)
-  if (door) { const k = L.findIndex((b, i) => i && b.off); L.splice(k > 0 ? k : 3, 1, { key: 'door', label: door.label, ap: door.ap, css: ICO.door, off: !mine || ap < door.ap }); } // jamais plus de cinq : la porte prend la place d'un geste impossible
-  const tb = talkButton(s, me, tg, mine, ap); if (tb.near && !tb.off) L.splice(3, 0, tb); else L.push(tb); // « Parler » : devant quand l'ennemi visé peut vous entendre (ui_talk.js)
+    { key: 'attack', grp: 'strike', label: 'Frapper', ap: a ? a.ap || w.ap : w.ap, hit: hitOf(a), icon: 'ui_order_attack', off: !mine || tg < 0, tip: tip(a, 1), why: tg < 0 ? WHY.target : '' },
+    close || g || rs === 2 || !wa.ok ? { key: 'guard', grp: 'guard', label: g ? gu.word : rs === 2 ? 'Aux aguets' : gu.label, ap: ENV.guardAp, icon: 'ui_order_guard', tip: `−${gu.pen} pour vous toucher, ${Math.round((1 - gu.keep) * 100)} % du coup arrêté`, off: !mine || g || rs === 2 || ap < ENV.guardAp, lit: g || rs === 2 }
+      : { key: 'watch', grp: 'guard', label: w.ammo ? 'Tir de garde' : 'Vigilance', ap: wa.ap, css: ICO.watch, off: !mine, tip: 'Le premier ennemi qui vient prend un coup' }
+  ].concat(talkEntries(s, me, tg, mine, ap));
+  if (dn >= 0) L.push({ key: 'revive', grp: 'help', label: 'Relever', ap: BODY.reviveAp, icon: 'icon_heal_v2', off: !mine, tip: 'Un allié est à terre' });
+  if (care) L.push({ key: 'care', grp: 'help', label: care.k === 'tourniquet' ? 'Garrot' : 'Soigner', ap: C.AP_FLOOR_ACTION, icon: care.k === 'tourniquet' ? 'icon_tourniquet_v2' : 'icon_heal_v2', off: !mine || ap < C.AP_FLOOR_ACTION, tip: care.k === 'tourniquet' ? 'Arrête le sang' : 'Un bandage' });
+  if (door) L.push({ key: 'door', grp: 'door', label: door.label, ap: door.ap, css: ICO.door, off: !mine || ap < door.ap, tip: door.mode === 'bash' ? 'Verrouillée : il faut la forcer' : '' });
+  for (const it of lobs) L.push({ key: 'lob:' + it, grp: 'lob', label: LOB_FR[it], ap: it === 'stone' ? (th && th.ap) || CHEM.lobAp : CHEM.lobAp, hit: it === 'stone' ? hitOf(th) : null, css: ICO.throw, off: !mine || tg < 0 || ap < CHEM.lobAp, tip: LOB_TIP[it] });
+  const cl = pv('cling'); if (cl && (cl.ok || cl.let || cl.reason === 'ap' || cl.reason === 'range')) L.push({ key: 'cling', grp: 'cling', label: cl.let ? 'Lâcher' : 'S\'accrocher', ap: cl.ap || CLING.ap, css: ICO.cling, off: !mine || cl.reason === 'ap', tip: cl.let ? 'Se laisser glisser au sol' : tip(cl) || 'Au cou de la wyrm : +25 pour la frapper' }); // geste du moment sous le pouce, après Relever (act_pick, cling.js)
+  L.push({ key: 'shove', grp: 'shove', label: 'Pousser', ap: ENV.shoveAp, hit: hitOf(sh), css: ICO.shove, off: !mine || !sh || (!sh.ok && sh.reason !== 'range'), tip: 'Dans le feu, l\'eau ou contre un mur : il le paie' });
+  L.push({ key: 'use', grp: 'use', label: 'Utiliser', ap: C.AP_FLOOR_ACTION, icon: 'icon_bag', off: !mine || ap < C.AP_FLOOR_ACTION, tip: 'L\'objet rapide (soin, potion, vivres)' });
   return (T.list = L);
 }
 
-// Liste de l'arc d'actions en combat (main.hudView).
+// Tous les gestes du tour (main.hudView -> ui_hud -> act_pick.pickCombat).
 export function combatActions(app) { const T = tac(app); return T.list.length || !app.state.combat ? T.list : refresh(app, T, app.state.combat.slots[app.state.combat.turn] === app.state.playerIdx); }
 
-// Bouton de l'arc : pousser, parade, pierre, soins, porte. Retourne true si le geste est lancé.
+// Un geste de l'arc ou du volet : garde, voix (talk:<mot>), relever, soins, porte, lancer (lob:<objet>), pousser. true si le geste est lancé.
 export function doTactic(app, key) {
   const s = app.state, cb = s.combat, F = app.cflow, T = tac(app), me = s.playerIdx; if (!cb || !F) return false;
   if (cb.slots[cb.turn] !== me) { toast(app, 'Attendez votre tour'); return false; }
@@ -110,10 +110,10 @@ export function doTactic(app, key) {
   if (key === 'revive') { const t = T.down, pv = t >= 0 ? previewAction(s, me, { kind: 'revive', targetIdx: t }) : null, act = { kind: 'revive', targetIdx: t }; if (!pv) return false;
     if (pv.reason === 'range') { const n = getNpc(s, t, N); F.queue = { x: n.gridX, y: n.gridY, to: -1, near: 1, then: act }; F.t = 0; toast(app, 'Vous courez vers votre allié à terre'); return true; }
     if (!pv.ok) { toast(app, WHY[pv.reason] || 'Impossible'); return false; } F.todo = act; toast(app, 'Vous relevez votre allié'); return true; }
-  if (key === 'lob') return T.lobs.length > 1 ? openLob(app, T.lobs.map((k) => ({ key: k, label: LOB_FR[k] })), (k) => lob(app, T, k)) : lob(app, T, T.lobs[0]);
+  if (key.startsWith('lob')) return lob(app, T, key.split(':')[1] || T.lobs[0]);
   if (key === 'care') { const c = T.care; if (!c) { toast(app, 'Personne à panser, ou plus de bandage'); return false; } F.todo = { kind: c.k, targetIdx: c.t }; toast(app, c.t === me ? (c.k === 'heal' ? 'Vous pansez vos plaies' : 'Vous posez un garrot') : 'Vous soignez votre allié'); return true; }
   if (key === 'door') { const d = T.door; if (!d) return false; const r = resolveDoorAction(s, me, d.x, d.y, d.mode); toast(app, !r.ok ? (r.reason === 'ap' ? WHY.ap : 'Impossible') : r.broken ? 'La porte cède' : r.open ? 'Porte ouverte' : 'Porte fermée : elle barre le passage'); if (r.ok && app.ctx) app.ctx.needsResync = true; return r.ok; }
-  if (key === 'talk') return doTalk(app, T.tg, toast);
+  if (key.startsWith('talk')) return doTalk(app, T.tg, toast, key.split(':')[1] || '');
   if (key !== 'shove' && key !== 'cling') return false;
   const tg = T.tg; if (tg < 0) { toast(app, WHY.target); return false; }
   const pv = previewAction(s, me, { kind: key, targetIdx: tg }), act = { kind: key, targetIdx: tg };

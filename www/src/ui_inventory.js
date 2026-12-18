@@ -88,14 +88,14 @@ function bag(mid, s, idx, items) {
   list.forEach((r, i) => cell(grid, r, s, idx, M.tiles[i]));
   if (all) for (let i = M.used; i < Math.min(M.used + M.free, M.used + FREE_MAX); i++) h('i', 'inv-cell empty' + (i >= M.heavyAt ? ' hv' : ''), grid); // la force qui reste ; en pointillé ambre, le pas alourdi
   const kg = list.reduce((a, r) => a + r.grams * r.n, 0), n = `${list.length} objet${list.length > 1 ? 's' : ''} · ${(kg / 1000).toFixed(1)} kg`;
-  h('div', 'inv-foot muted', mid, all ? n + ` · une case = un kilo` + (M.over ? ` · surchargé de ${M.over} kg` : '') + ' · double-toucher pour équiper ou utiliser' : n);
+  h('div', 'inv-foot muted', mid, all ? n + ` · une case = un kilo` + (M.over ? ` · surchargé de ${M.over} kg` : '') + '' : n);
   return bar;
 }
 
 function detail(box, el, app, s, idx, items) {
   const r = items.find((x) => x.key === view.sel), d = h('div', 'inv-detail', box);
   if (view.msg) h('p', 'inv-msg' + (view.ok ? '' : ' bad'), d, view.msg);
-  if (!r) { h('p', 'muted', d, 'Touchez un objet pour voir sa fiche. Glissez-le sur votre héros pour l’équiper, sur la ceinture pour l’avoir sous la main en combat.'); return; }
+  if (!r) { h('p', 'muted', d, 'Sac vide.'); return; }
   const rar = itemRarity(r), top = h('div', 'inv-dt', d); top.style.setProperty('--rar', rar.color);
   h('span', 'inv-ico big', top).innerHTML = iconSvg(r.icon, r.mat);
   const tt = h('div', '', top); h('b', '', tt, r.label);
@@ -126,6 +126,7 @@ export function renderInventory(el, app) {
   const s = app.state, idx = s.playerIdx; if (idx < 0) return el;
   if (grantStarterKit(s, idx)) refreshPlayerMesh(app);
   const items = listInventory(s, idx), wrap = h('div', 'inv-wrap', el);
+  if (!items.some((x) => x.key === view.sel)) view.sel = (items.find((x) => x.equipped) || items[0] || {}).key || null; // rien de choisi : l'objet en main est déjà ouvert à droite
   renderDoll(h('div', 'inv-left', wrap), app, view);
   const bar = bag(h('div', 'inv-mid', wrap), s, idx, items);
   bar.onclick = (e) => { const b = e.target.closest('[data-f]'); if (b) { view.filter = b.dataset.f; renderInventory(el, app); } };

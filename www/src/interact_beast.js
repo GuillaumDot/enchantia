@@ -17,7 +17,7 @@ const cheb = (a, b) => Math.max(Math.abs(a.gridX - b.gridX), Math.abs(a.gridY - 
 const ext = (s, i) => s.ext[i] || (s.ext[i] = { perks: [], traits: [], inv: {}, gear: { weapon: 'fists', armor: null }, spells: {}, points: 0 });
 
 // Bête ou recrue qui ne doit pas déclencher d'embuscade : compagnon, apprivoisée, ou repue depuis peu.
-export function isCalm(s, i) { const e = s.ext[i]; return !!e && !!(e.follow || e.tamed || e.calm > s.tick); }
+export function isCalm(s, i) { const e = s.ext[i]; return !!e && !!(e.follow || e.tamed || e.calm > s.tick || (isCalm.band && isCalm.band(s, i))); } // isCalm.band : un frère de la bande du héros (band_talk.js)
 
 export const petName = (n) => PET[(n.entityId | 0) % PET.length];
 
@@ -36,6 +36,7 @@ export function findBeastAction(s, p) {
       const menu = [{ k: 'pet', label: 'Caresser' }];
       if (x && x.food) menu.push({ k: 'feed', label: `Nourrir (${foodFr(x.food)})` });
       if (x && e.tamed >= 2) menu.push({ k: 'trick', label: x.T.order });
+      if (findBeastAction.more) menu.push(...findBeastAction.more(s, i)); // selon l'espèce : bâton, chasse, pêche, la rassurer (pet_menu.js)
       menu.push(e.follow && e.order !== 'hold' ? { k: 'stay', label: 'Pas bouger !' } : { k: 'come', label: 'Au pied !' });
       it = { sub: 'pet', label: 'Caresser ' + petName(n), menu };
     } else if (!e.tamed && x && (x.food || (meat && x.kind !== 'stag')) && d <= (x.kind === 'stag' ? 4 : 3)) {
@@ -49,18 +50,20 @@ export function findBeastAction(s, p) {
   return best;
 }
 
+const heart = (s, i, r) => (useBeast.heart && r && r.ok ? useBeast.heart(s, i, r) : r); // ce qu'on lit sur la bête : peur, affection, fierté (beast_heart.js)
 export function useBeast(s, idx, it, opt) {
   const i = it.idx, n = getNpc(s, i, N), v = n.beastVar & 3, e = ext(s, i), o = opt || it.menu[0].k;
   if (!(n.bitFlags & FL.ALIVE)) return { ok: false, text: 'Trop tard.' };
+  const mo = useBeast.more && useBeast.more(s, idx, i, o); if (mo) return mo;
   if (it.sub === 'steed') return steedUse(s, i, o);
   if ((o === 'observe' || o === 'lure' || o === 'tame') && !e.kind && !e.boss) updateFieldGuide(s, 'beast', KIND[v]);
-  if (o === 'observe') return { ok: true, text: `${FR[v]} : ${LORE[v]} (Bestiaire)` };
-  if (o === 'lure' || o === 'tame') return Object.assign(feedWild(s, idx, i), { clip: 'loot_chest' }); // goûts, métier requis, stades : taming.js
-  if (o === 'feed') return Object.assign(feedPet(s, idx, i), { clip: 'loot_chest' });
+  if (o === 'observe') return heart(s, i, { ok: true, text: `${FR[v]} : ${LORE[v]} (Bestiaire)` });
+  if (o === 'lure' || o === 'tame') return heart(s, i, Object.assign(feedWild(s, idx, i), { clip: 'loot_chest' })); // goûts, métier requis, stades : taming.js
+  if (o === 'feed') return heart(s, i, Object.assign(feedPet(s, idx, i), { clip: 'loot_chest' }));
   if (o === 'hay' || o === 'barn') { const me = ext(s, idx); if (!(me.inv.hay > 0)) return { ok: false, text: 'Plus de foin.' };
     if (o === 'barn') { const q = deliverHay(s, idx, barnOf(s, e)); return { ok: true, text: `${q} botte${q > 1 ? 's' : ''} de foin à la grange : l'hiver sera moins dur.`, clip: 'loot_chest' }; }
     me.inv.hay--; setNpc(s, i, { hunger: 0 }); return { ok: true, text: 'La bête mâche le foin, tranquille.', clip: 'loot_chest' }; }
-  if (o === 'pet') return Object.assign(petBeast(s, idx, i), { clip: 'loot_chest' });
+  if (o === 'pet') return heart(s, i, Object.assign(petBeast(s, idx, i), { clip: 'loot_chest' }));
   if (o === 'trick') { const r = doTrick(s, idx, i); const w = s.settings.wp; if (r.x !== undefined && (!w || w.name === 'Piste')) s.settings.wp = { x: r.x, y: r.y, name: 'Piste' }; return r; } // la piste s'affiche à la boussole
   if (o === 'stay') { e.follow = 1; e.order = 'hold'; e.ax = n.gridX; e.ay = n.gridY; return { ok: true, text: `${petName(n)} se couche et t'attend.` }; }
   if (o === 'come') { e.follow = 1; e.order = 'follow'; return { ok: true, text: `${petName(n)} accourt.` }; }
@@ -69,12 +72,13 @@ export function useBeast(s, idx, it, opt) {
 
 // Par pas de simulation : les compagnons (ext.follow) appliquent leur ordre d'escouade (squad.js : suivre, tenir, aller à…).
 export function stepCompanions(s) {
-  const nap = s.wt && s.wt.wait && s.wt.wait.slept; // dormeurs du camp (npc_camp.js) : le vrai sommeil, jusqu'au départ ou à l'alerte
+  const nap = s.wt && s.wt.wait && s.wt.wait.slept, sn = s.wt && s.wt.mate && s.wt.mate.nap; // dormeurs du camp (npc_camp.js) : le vrai sommeil, jusqu'au départ ou à l'alerte ; le somme du jour (mate_answer.js)
   for (const k in s.ext) {
     const e = s.ext[k]; if (!e || !e.follow) continue;
     const f = getNpc(s, +k, N).bitFlags;
-    if (!(f & FL.ALIVE)) e.follow = 0; else if (f & (FL.ASLEEP | FL.FLEE) && !s.combat && !(nap && nap[k] && !(f & FL.FLEE))) setNpc(s, +k, { bitFlags: f & ~(FL.ASLEEP | FL.FLEE) }); // un compagnon ne dort pas debout
+    if (!(f & FL.ALIVE)) e.follow = 0; else if (f & (FL.ASLEEP | FL.FLEE) && !s.combat && !(((nap && nap[k]) || (sn && sn[k])) && !(f & FL.FLEE))) setNpc(s, +k, { bitFlags: f & ~(FL.ASLEEP | FL.FLEE) }); // un compagnon ne dort pas debout
   }
   return stepSquad(s);
 }
 stepCompanions.LORE = LORE;
+findBeastAction.more = null; useBeast.more = null; // pet_menu.installPetMenu

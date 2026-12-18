@@ -48,7 +48,7 @@ export const ASSET_MANIFEST = Object.freeze({
   int_candelabra: E('custom', 'interactive', 0, { light: true }), int_alchemy_table: E('custom', 'interactive', 0, { light: true }),
   ...Object.fromEntries(['int_chair_wood', 'int_bookshelf', 'int_rug', 'int_cupboard'].map((k) => [k, E('custom', 'interactive')])),
   ...Object.fromEntries(['crop_stage1', 'crop_stage2', 'crop_stage3', 'corpse_stage1', 'corpse_stage2', 'corpse_stage3', 'ore_copper', 'ore_iron', 'ore_silver', 'ore_gold', 'ore_coal', 'ore_starsteel'].map((k) => [k, E('custom', 'set')])),
-  ...Object.fromEntries(['chicken', 'goat', 'sheep', 'pig', 'cow', 'wyrm', 'eel', 'fox', 'lynx', 'chamois', 'ghoul'].map((k) => ['beast_' + k, E('custom', 'beast')])), // faune : scripts/make_fauna_glb.mjs
+  ...Object.fromEntries(['chicken', 'goat', 'sheep', 'pig', 'cow', 'wyrm', 'eel', 'fox', 'lynx', 'chamois', 'roe', 'ghoul'].map((k) => ['beast_' + k, E('custom', 'beast')])), // faune : scripts/make_fauna_glb.mjs
   ...Object.fromEntries(['tree_oak_01', 'tree_oak_02', 'tree_oak_03', 'tree_birch_01', 'tree_willow_01', 'bush_01', 'bush_02', 'bush_03', 'fern_01', 'grass_clump_01', 'grass_clump_02'].map((k) => [k, E('custom', 'flora')])),
   ...Object.fromEntries(['m', 'f', 'm_lod1', 'f_lod1'].map((k) => ['human_base_' + k, E('custom', 'human')])),
   ...Object.fromEntries(HM_PIECES.flatMap((k) => [['hm_' + k, E('custom', 'piece')], ['hm_' + k + '_lod1', E('custom', 'piece', 0, { lod: 1 })]]))

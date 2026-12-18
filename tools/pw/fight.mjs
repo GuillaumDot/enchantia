@@ -30,7 +30,7 @@ async function finger() { // un geste au doigt quand c'est au héros de jouer
   if (r < 0.3 && P.foe) { await tap(P.foe); await sleep(500); await tap(P.foe); k('viser puis frapper'); return; }
   if (r < 0.45 && P.foe) { await hold(P.foe, 800); await sleep(800); const Q = await pts(), z = Q.btns.filter((b) => /%|PA|contact/.test(b[0]) || /anat/.test(b[0])); if (z.length) { const b = pick(z); await tap([b[1], b[2]]); k('appui long : ' + b[0].slice(0, 10)); } else k('appui long sans silhouette'); return; }
   if (r < 0.6 && P.cells.length) { const q = pick(P.cells); await tap(q); await sleep(500); await tap(q); k('case'); return; }
-  if (P.btns.length) { const b = r < 0.68 ? P.btns.find((x) => /Fin tour/.test(x[0])) || pick(P.btns) : pick(P.btns); await tap([b[1], b[2]]); k('bouton ' + b[0].slice(0, 16)); }
+  if (P.btns.length) { const b = r < 0.68 ? P.btns.find((x) => /Fin tour|Finir/.test(x[0])) || pick(P.btns) : pick(P.btns); await tap([b[1], b[2]]); k('bouton ' + b[0].slice(0, 16)); }
 }
 page.on('pageerror', (e) => { const k = String(e && e.message); if (!stacks.has(k)) stacks.set(k, String(e && e.stack || e)); });
 const t0 = Date.now();

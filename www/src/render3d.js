@@ -7,7 +7,7 @@ import { createXray, drawPasses, sleepWhenHidden } from './gfx_passes.js';
 import { createLighting, setLightingTier, updateLighting, updateWorldUniforms } from './gfx_lighting.js';
 import { createPostFx } from './gfx_postfx.js';
 import { createCameraRig, updateCamera, setZoomTier, trackTransitions } from './gfx_camera.js';
-import { createVfxEngine, stepVfx } from './vfx3d.js';
+import { createVfxEngine, stepVfx } from './vfx3d.js'; import { createHeardVfx, stepHeardVfx } from './vfx_heard.js';
 import { createPhysicsFx, stepPhysicsFx } from './vfx_physics.js';
 import { createFloatingTexts, stepFloatingTexts } from './vfx_text.js';
 import { createPerfMonitor, stepPerf } from './gfx_perf.js';
@@ -24,7 +24,7 @@ import { stepWorldGfx } from './gfx_world.js'; import { createTerrain, fillRelie
 import { stepHeftGfx } from './gfx_heft.js'; import { capsFrame } from './gfx_caps.js'; import './arm_clear.js';
 import { carryLook, stepCarryGfx } from './gfx_carry.js'; import { redressMesh } from './dress_fx.js';
 redressMesh.carry = carryLook; // un habitant rhabillé (dress_fx) rend mains et dos à gfx_carry : fourreaux, arc, bouclier, sacs
-const SHADOWS = 64, XRAY_MAX = 16, BUBBLE2 = 15 * 15;
+const SHADOWS = 64, XRAY_MAX = 16, BUBBLE2 = 15 * 15, SHY = { stag: 1, roe: 1, chamois: 1 }; // gibier qui fuit : caché par les arbres, jamais en silhouette « ennemi »
 const ZOOMS = [0.6, 0.85, 1.1, 1.4, 1.8];
 const _m = new THREE.Matrix4(), _p = new THREE.Vector3(), _q = new THREE.Quaternion(), _s = new THREE.Vector3(), _c = new THREE.Color();
 function inst(geo, mat, n, cast, recv) {
@@ -48,7 +48,7 @@ export function initRenderer(canvas, opts = {}) {
     fires: new Float32Array(32 * 3), fireCount: 0, hmap: new Float32Array(64 * 64), grid: null, xray: null, xrayBits: 0
   };
   createTerrain(ctx); createLighting(ctx); createCameraRig(ctx); createXray(ctx); preloadZone(1); placeLocationSets(ctx, LOCATIONS); createFire(ctx);
-  createFlora(ctx); createVfxEngine(ctx); createPhysicsFx(ctx); createPerfMonitor(ctx); createFloatingTexts(ctx, typeof document !== 'undefined' ? document.getElementById('hud') : null);
+  createFlora(ctx); createVfxEngine(ctx); createHeardVfx(ctx); createPhysicsFx(ctx); createPerfMonitor(ctx); createFloatingTexts(ctx, typeof document !== 'undefined' ? document.getElementById('hud') : null);
   ctx.onResize = () => resize(ctx);
   ctx.perf.apply = (k) => { renderer.setPixelRatio(ctx.basePR * k); resize(ctx); GLOBAL_UNIFORMS.uDetail.value = ctx.tier > 0 && k > 0.76 ? 1 : 0; }; // résolution adaptative ; sous 80 % le relief du sol (2 lectures d'atlas) ne se voit plus : coupé
   window.addEventListener('resize', ctx.onResize);
@@ -103,7 +103,7 @@ export function syncChunks(ctx, cache, cx, cy, force = false) {
     const el = (v >> 4) & 7, moist = (v >> 7) & 7;
     addFloraCell(ctx, cache.seed, x, y, v, ctx.gmap[i]); // décor du biome posé sur la surface lissée
     writeSurfCell(x, y, wet && surf !== 4 ? 1 : ctx.floraKind >= 0 ? ctx.floraKind : SURF_KIND[surf] ?? 2, moist / 7, wet, el === 5 ? 255 : el === 2 ? 160 : 0); // sous un pont : lit de rivière
-    if (surf !== 4 && v >>> 24 && ((v >> 20) & 3) && st < 256 && !(ctx.structSkip && ctx.structSkip(v >>> 24))) { // structures (murs, portes, feu de camp, meubles)
+    if (surf !== 4 && getCell.sidx(v) && ((v >> 20) & 3) && st < 256 && !(ctx.structSkip && ctx.structSkip(getCell.sidx(v)))) { // structures (murs, portes, feu de camp, meubles)
       const fire = ((v >> 21) & 1) && !((v >> 20) & 1), tall = (v >> 20) & 1;
       if (fire) { if (fc < 32) { ctx.fires[fc * 3] = x * C; ctx.fires[fc * 3 + 1] = hy + 0.5; ctx.fires[fc * 3 + 2] = y * C; fc++; } continue; } // feu : modèle + flammes (gfx_fire), plus de cube
       _p.set(x * C, hy + (tall ? 1.5 : 0.25), y * C); _s.set(1, tall ? 3 : 0.5, 1);
@@ -124,7 +124,7 @@ function prepEntity(mesh) { // une seule fois par entité : ombres portées + li
   if (!u.glbTried) { u.glbTried = true; if (u.beast) upgradeBeast(mesh, u.kind || 'wolf'); else if (u.look) { carryLook(u); upgradeHuman(mesh); } } // .glb riggés, procédural en repli ; armes, sacs et objets portés : gfx_carry.js
   mesh.traverse((o) => { if (o.isMesh) { o.castShadow = true; parts.push(o); } });
   u.parts = parts;
-  u.xrayBit = u.faction === 0 ? 2 : u.hostile ? 4 : 16;
+  u.xrayBit = u.faction === 0 ? 2 : u.beast && SHY[u.kind] ? 0 : u.hostile ? 4 : 16; // 0 : pas de silhouette X-Ray
   sleepWhenHidden(mesh); // hors champ : matrices et os au repos (gfx_passes.js)
   return parts;
 }
@@ -177,7 +177,7 @@ renderFrame.world = (ctx, s, p, dt, shake = 0) => {
   trackTransitions(ctx, p.zone || 1, (getCell(s.grid, p.gridX, p.gridY) >> 23) & 1);
   updateSetPieces(ctx, p.gridX * 2, p.gridY * 2, dt, ctx.onIndoor); stepFire(ctx); // feux vivants : flammes, braises, fumée
   if (ctx.onAudioFrame) ctx.onAudioFrame(s, dt, p.gridX * 2, p.gridY * 2);
-  stepVfx(ctx.vfx, dt, ctx.tier, s.weather, GLOBAL_UNIFORMS.uWinterFactor.value); stepPhysicsFx(ctx.phys, dt, s.blocked); stepFloatingTexts(ctx.floatText, dt);
+  stepVfx(ctx.vfx, dt, ctx.tier, s.weather, GLOBAL_UNIFORMS.uWinterFactor.value); stepHeardVfx(ctx.heardVfx, dt, s); stepPhysicsFx(ctx.phys, dt, s.blocked); stepFloatingTexts(ctx.floatText, dt);
   updateNpcLife(ctx, s, p, dt); // PNJ : routines -> clips, regard, barks
   stepCarryGfx(ctx, s, p, dt); // ce que chacun porte se voit : fourreau, dos, bandoulière, sac, outils ; lame tirée ou rangée (gfx_carry.js)
   stepWeatherFx(ctx, s, dt); stepBuild(ctx, s, p, dt); stepWorldGfx(ctx, s, p, dt); stepHeftGfx(ctx, s, p, dt); stepDecor(ctx, dt); // modèles Bloc 5 : construction, cultures, filons, cadavres, port (gfx_build.js)

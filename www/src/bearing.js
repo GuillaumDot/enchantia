@@ -5,7 +5,7 @@
 // gesticule vite, le rêveur regarde ailleurs), la fatigue et le moral du jour, la corpulence. La graine de chacun ajoute sa nuance :
 // deux habitants ne se tiennent jamais tout à fait pareil. Lu par human_pose.js (posture), anim_sim.js (cadence des gestes) et
 // gest_vary.js (quelle variante d'un geste, de quelle main, avec quelle ampleur), gesture.js (les gestes de son métier). Rien n'est
-// sauvegardé : recalculé quand le corps est à l'écran (anim_live.js).
+// sauvegardé : recalculé quand le corps est à l'écran (anim_live.js). La peur se recroqueville, la fierté lève le menton (mettle.js).
 import { getNpc, hash2D } from './state.js';
 import { traitsOf } from './hero_traits.js';
 import { tradeOf } from './livelihood.js';
@@ -28,6 +28,9 @@ export function bearingOf(s, i, role, out = {}) {
   if (est > BEAR.esteem) { stoop -= 0.03; chin -= 0.02; } // considéré : il se tient droit
   if (n.fatigue > BEAR.tired) { stoop += 0.06; rate *= 0.9; } if (n.moral < BEAR.low) { stoop += 0.05; chin += 0.06; } // las, abattu
   if (n.bodyFat > 170) { chest += 0.03; rate *= 0.95; }
+  const m = bearingOf.mettle ? bearingOf.mettle(s, i, r) : null; // peur, fierté, courage (mettle.js, branché par impress_links.js) : ça se voit
+  if (m && m.k === 'afraid') { stoop += 0.08; chin += 0.08; chest += 0.03; rate *= 1.08; } else if (m && m.pride >= 0.65) { chin -= 0.05; chest -= 0.03; }
+  if (m && m.grit >= 0.68 && m.k !== 'afraid') { chest -= 0.02; stoop -= 0.02; }
   rate *= age < 2 ? 1.15 : age === 2 ? 1.06 : age >= 4 ? 0.84 - (age - 4) * 0.05 : 1;
   out.sd = sd; out.age = age; out.stoop = Math.max(-0.05, Math.min(0.42, stoop + j(19) * 0.04)); out.chin = Math.max(-0.2, Math.min(0.2, chin)); out.chest = Math.max(-0.12, Math.min(0.1, chest));
   out.lean = j(23) * 0.08; out.rate = Math.max(0.7, Math.min(1.25, rate * (1 + j(27) * 0.08))); out.tmp = T[3];

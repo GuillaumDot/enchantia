@@ -29,7 +29,10 @@ export const grass = (seed, x, y) => mean(GRASS, seed, x, y);
 export const forage = (seed, x, y) => mean(FORAGE, seed, x, y);
 export const wildness = (seed, x, y) => mean(WILDNESS, seed, x, y);
 // Têtes qu'une pâture nourrit (3 à 7) : la harde ne grossit pas au-delà, la meute non plus sans gibier.
-export const herdRoom = (seed, sp, x, y) => 3 + Math.round((sp === 'boar' ? forage(seed, x, y) : grass(seed, x, y)) * 4);
+// herdRoom.pasture : ce qui nourrit l'espèce sp en (x, y) : le sous-bois (glands, ronces, pousses) pour le sanglier et le chevreuil, l'herbe pour les autres.
+const pasture = (seed, sp, x, y) => (sp === 'boar' || sp === 'roe' ? forage(seed, x, y) : grass(seed, x, y));
+export const herdRoom = (seed, sp, x, y) => 3 + Math.round(pasture(seed, sp, x, y) * 4);
+herdRoom.pasture = pasture;
 
 // Bourg le plus proche (distance au bord) qui satisfait ok(T) : { T, d } ou null.
 export function townNear(x, y, ok, max = 1e9) {
@@ -73,6 +76,7 @@ export function openDens(s, sp, cx, cy, R = HABITAT.span, taken = [], apart = HA
     for (const [ox, oy] of [[e, 0], [-e, 0], [0, e], [0, -e]]) {
       const x = f.x + ox, y = f.y + oy;
       if (settled(x, y) || taken.some((q) => Math.hypot(q[0] - x, q[1] - y) < apart) || !checkClearance(s.grid, x, y, 2)) continue;
+      if (openDens.ok && !openDens.ok(s, sp, x, y)) continue; // une bête ne s'établit que là où elle boit (wild_home.js)
       out.push({ x, y, k: f.k, d: Math.hypot(x - cx, y - cy) }); break;
     }
   }
@@ -80,7 +84,7 @@ export function openDens(s, sp, cx, cy, R = HABITAT.span, taken = [], apart = HA
   return out;
 }
 
-const WILD_PREY = { stag: 1, boar: 1, chamois: 1 }, BIG = { cow: 1, pig: 1, sheep: 1, goat: 1, horse: 1 };
+const WILD_PREY = { stag: 1, boar: 1, chamois: 1, roe: 1 }, BIG = { cow: 1, pig: 1, sheep: 1, goat: 1, horse: 1 };
 // Gibier (hardes et compagnies sauvages) à moins de R cases : { n têtes, list: [groupes, du plus proche au plus lointain] }.
 export function gameNear(I, x, y, R, skip = -1) {
   const list = []; let n = 0;
@@ -111,7 +115,7 @@ export function densOf(I, R, kinds, skip = -1) {
 // cases), loin des autres meutes ; null si le pays n'a plus de place. min : gibier minimal pour que ça vaille le voyage.
 export function bestRange(s, I, R, sp, cx, cy, reach, min = 3, skip = -1) {
   const packs = densOf(I, R, ['pack', 'apex'], skip), all = [...I.G.values()].map((g) => [g.x, g.y]), cand = openDens(s, sp, cx, cy, HABITAT.span, all);
-  for (const g of gameNear(I, cx, cy, HABITAT.span, skip).list) { const c = beside(s, g.x, g.y, [24, 34], all); if (c) { c.d = Math.hypot(c.x - cx, c.y - cy); cand.push(c); } } // suivre les hardes elles-mêmes
+  for (const g of gameNear(I, cx, cy, HABITAT.span, skip).list) { const c = beside(s, g.x, g.y, [24, 34], all); if (c && (!bestRange.ok || bestRange.ok(s, sp, c.x, c.y))) { c.d = Math.hypot(c.x - cx, c.y - cy); cand.push(c); } } // suivre les hardes elles-mêmes, là où l'on boit
   let best = null, bv = 0;
   for (const c of cand) {
     if (packs.some((q) => Math.hypot(q[0] - c.x, q[1] - c.y) < HABITAT.pack)) continue;

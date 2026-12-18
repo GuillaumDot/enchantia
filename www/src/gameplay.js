@@ -11,7 +11,7 @@ import { findWorldObject, useWorldObject } from './interact.js';
 import { findWorldAction, useWorld } from './interact_world.js';
 import { findHeftAction, useHeft } from './interact_heft.js'; import { findUseAction, useAct } from './obj_use.js'; import { PRIO, tierOf, aimAt, pickTop } from './act_rank.js';
 import { findEnvAction, useEnv, fireMenu } from './interact_env.js';
-import { findBeastAction, useBeast } from './interact_beast.js'; import { butcherYield } from './practice.js';
+import { findBeastAction, useBeast, isCalm } from './interact_beast.js'; import { butcherYield } from './practice.js';
 import { findSignpost, useSignpost } from './signpost.js';
 import { findBoard, useBoard } from './boards.js';
 import { findRoomAction, useRoom } from './room_use.js';
@@ -21,8 +21,9 @@ import { restSpot } from './rest.js'; import { sleepAt } from './camp.js';
 import { findCorpse, stripCorpse } from './ground.js';
 import { findClimbAction, useClimb } from './climb_use.js';
 import { findGhostAction, useGhost } from './ghost_talk.js';
-import { findWardAction, useWard } from './interact_ward.js';
+import { findWardAction, useWard } from './interact_ward.js'; import { findWellAction, useWell } from './well_use.js';
 import { haltNpc, npcPick } from './pick_halt.js'; import { findShadow, useShadow } from './takedown.js'; import { heroSees } from './stealth.js';
+import { jobAct, useJob } from './boss_day.js'; // travailler chez son patron (bouton Action à l'ouvrage)
 
 const FL = MATH_CAPS.FLAGS, N = {}, P = {};
 const LINES = ['Halte, étranger. On ne traîne pas ici après la brune.', 'Tu cherches du travail ? Le bailli paie mal, mais il paie.',
@@ -59,14 +60,14 @@ function pickAct(s, p, prev) {
     const n = getNpc(s, i, N), d = Math.max(Math.abs(n.gridX - p.gridX), Math.abs(n.gridY - p.gridY));
     if (d > 1 || !heroSees(s, i)) continue; // celui qu'on ne voit pas (caché, pas repéré) : rien à lui faire (stealth.js)
     const f = n.bitFlags;
-    const r = f & FL.CARCASS ? 1 : !(f & FL.ALIVE) ? 9 : isThreat(n, s, i) ? 0 : f & FL.CIVIL || (s.ext[i] && s.ext[i].follow && !(f & FL.BEAST)) ? 2 : 9;
+    const r = f & FL.CARCASS ? 1 : !(f & FL.ALIVE) ? 9 : isThreat(n, s, i) ? 0 : f & FL.CIVIL || (s.ext[i] && s.ext[i].follow && !(f & FL.BEAST)) || ((f & (FL.HOSTILE | FL.BEAST | FL.ASLEEP)) === FL.HOSTILE && isCalm(s, i)) ? 2 : 9; // un brigand calmé (péage payé, frère de bande) se laisse aborder (band_talk.js)
     if (r === 9) continue; // mort, bête paisible : pas une cible (une dépouille se fouille : ground.findCorpse)
     L.push({ kind: ['attack', 'butcher', 'talk'][r], idx: i, label: ['Attaquer', 'Dépecer', f & FL.ASLEEP ? 'Réveiller' : 'Parler'][r], dist: d, aim: aimAt(p, n.gridX, n.gridY) });
   }
   const b = findBeastAction(s, p); // bête sauvage : Attaquer d'abord, Amadouer ensuite (interact_beast.js) ; menaçante, elle passe au rang de l'attaque
   if (b) { if (isThreat(getNpc(s, b.idx, N), s, b.idx)) { b.tier = PRIO.attack; for (let k = L.length - 1; k >= 2; k--) if (L[k].idx === b.idx) L.splice(k, 1); } L.push(b); }
   L.push(findWorldAction(s, p), haltNpc.find(s, p), findHeftAction(s, p), findWardAction(s, p), findRoomAction(s, p), findGhostAction(s, p), findBoard(s, p), findCorpse(s, p),
-    restSpot(s, p), findSignpost(s, p), findEnvAction(s, p), findGhostAction.ruin(s, p), ...findWorldObject.all(s, p)); // maison en feu, voleur, objet empoigné ou à bouger, rempart, porte et meubles, spectre, panneaux, dépouille, sommeil, ressource, ruine, coffre / porte / feu / tombe / tas au sol
+    restSpot(s, p), findSignpost(s, p), findWellAction(s, p), findEnvAction(s, p), findGhostAction.ruin(s, p), jobAct(s, p), ...findWorldObject.all(s, p)); // maison en feu, voleur, objet empoigné ou à bouger, rempart, porte et meubles, spectre, panneaux, dépouille, sommeil, ressource, ruine, coffre / porte / feu / tombe / tas au sol
   for (const it of L) if (it && !Number.isFinite(it.aim)) it.aim = Number.isFinite(it.x) ? aimAt(p, it.x, it.y) : it.dist;
   let top = pickTop(L, prev); if (!top) return null;
   if (top.kind === 'attack' || top.kind === 'talk') { const sh = findShadow(s, top.idx); if (sh) return sh; } // tout contre quelqu'un qui ne t'a pas vu, caché : assommer, égorger (takedown.js)
@@ -91,6 +92,7 @@ export function interact(s, hud, it) {
   }
   if (it.kind === 'shadow') return useShadow(s, it, it.opt || 'ko').text; // coup silencieux (takedown.js)
   if (it.kind === 'halt') return haltNpc.say(haltNpc(s, s.playerIdx, it.idx)); // « Hé, toi ! » : il lâche la serrure et file, ou se bat (pick_halt.js)
+  if (it.kind === 'job') return useJob(s).text; // travailler à l'ouvrage du patron, ou poser ses outils (boss_day.js)
   if (it.kind === 'climb') return useClimb(s, it).text; // grimper, descendre, lâcher prise, s'envoler, se poser (climb_use.js)
   if (it.kind === 'nap') return sleepAt(s, s.playerIdx, null, it.opt === 'doze' ? 60 : undefined).text; // à la belle étoile (rest.js)
   if (it.kind === 'rest') return useEnv(s, s.playerIdx, it, it.opt || 'rest').text; // feu : dormir, sauvegarder, cuisiner, ramasser (camp.js)
@@ -101,6 +103,7 @@ export function interact(s, hud, it) {
   if (it.kind === 'sign') return useSignpost(s, it, it.opt).text; // panneau : destination -> objectif (signpost.js)
   if (it.kind === 'board') return useBoard(s, it, it.opt).text; // panneau d'affichage : primes, avis de recherche, nouvelles (boards.js)
   if (it.kind === 'env') return useEnv(s, s.playerIdx, it, it.opt).text;
+  if (it.kind === 'well') return useWell(s, s.playerIdx, it, it.opt).text; // boire, remplir la gourde, se laver, abreuver (well_use.js)
   if (it.kind === 'use') return useAct(s, s.playerIdx, it, it.opt).text; // s'asseoir, dormir, regarder dedans, prendre (obj_use.js)
   if (it.kind === 'heft') return useHeft(s, s.playerIdx, it, it.opt).text; // pousser, tirer, lâcher un objet (interact_heft.js)
   if (it.kind === 'ghost') return useGhost(s, s.playerIdx, it, it.opt).text; // écouter, prier, enterrer, prix du sang, ruines (ghost_talk.js)

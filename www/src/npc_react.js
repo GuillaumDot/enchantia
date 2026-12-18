@@ -64,6 +64,7 @@ function scan(s, R, p) { // 1 fois par seconde
     for (const j of dang) { const q = getNpc(s, j, O), d0 = cheb(q, n), d = d0 - (stepReactions.shy ? stepReactions.shy(s, i, j) : 0); if (d < bd && (!sneaking(s, j) || noticed(s, i, j))) { bd = d; by = j; } } // celui qui se glisse sans bruit (assassin, guetteur) passe sous ses yeux s'il ne le voit pas (perceive.noticed) ; stepReactions.shy : ce qu'il craint, il le fuit de plus loin (scars.js)
     if (by < 0) continue;
     const q = getNpc(s, by, O), kind = q.bitFlags & FL.BEAST ? 'beast' : 'bandit', post = e.work || e.home;
+    if (fighter && kind === 'beast' && !prowls(s, by, q)) continue; // une bête repue qui passe au large : on l'a à l'œil, on ne la court pas (elle compte dans le pays)
     if (fighter && n.hp > n.maxHp * REACT.quit && !(stepReactions.shy && stepReactions.shy(s, i, by) >= 3) && (!post || Math.max(Math.abs(post[0] - q.gridX), Math.abs(post[1] - q.gridY)) <= REACT.leash) && (R[i] && R[i].act === 'engage' || judge(s, i, by).k !== 'shun')) { // seul contre plus fort que lui (ours, bande) : il donne l'alarme au lieu d'y aller (judge.js)
       if (!R[i] || R[i].act !== 'engage') { R[i] = { act: 'engage', tg: by, t: s.tick + REACT.engageT }; alarm(s, R, i, by, kind === 'beast' ? 'guard_beast' : 'guard'); }
     } else if (!R[i] || R[i].act !== 'shelter') {
@@ -89,6 +90,7 @@ function scan(s, R, p) { // 1 fois par seconde
 // Les siens et leurs ennemis (1 fois par seconde). Une recrue va au-devant de la menace qui charge (threat.js : traque ; pendant l'alerte
 // « ! » elle attend, le héros garde le temps de fuir ou de frapper le premier) ou vers l'ennemi
 // tout proche ; un brigand, une meute affamée ou un ours en maraude s'en prennent à la recrue qui passe à leur portée.
+const prowls = (s, j, q) => q.hunger >= REACT.maraud || !!(s.eco && s.eco[j] && s.eco[j].st !== 'flee') || (s.th && s.th[j] && s.th[j].st >= 2) || (q.beastVar & 3) === 2; // affamée, en chasse, qui charge, ou un ours
 function cover(s, R, p, mates, dang, folk) {
   const th = s.th || {}, foe = dang.concat(folk.filter((i) => isFeud(s, i) && th[i] && th[i].st >= 2));
   for (const i of mates) {

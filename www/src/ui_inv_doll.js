@@ -60,7 +60,7 @@ function heroView(box, app) {
   const p = rig(); if (!p) return st;
   st.classList.add('live'); st.appendChild(p.renderer.domElement); setHero(app);
   if (!p.raf) { p.last = 0; p.raf = requestAnimationFrame(loop); }
-  h('span', 'inv-turn', st, '⟲ glisser pour tourner');
+  if ((heroView.n = (heroView.n | 0) + 1) <= 2) h('span', 'inv-turn', st, '⟲ glisser pour tourner'); // appris en deux fois
   return st;
 }
 
@@ -96,5 +96,5 @@ function stats(box, st, n) { // 3 gros chiffres + jauge de charge (ambre au-del�
   const w = h('div', 'inv-load' + (k > 1.5 ? ' over' : k > 1 ? ' heavy' : ''), box); h('span', 'inv-ico', w).innerHTML = iconSvg('weight');
   const bar = h('i', 'inv-bar', w); h('b', '', bar).style.width = Math.min(100, k * 66.7).toFixed(1) + '%'; // 100 % de la jauge = seuil « Surchargé » (1,5 x)
   h('span', '', w, `${kg.toFixed(1)} / ${cap} kg` + (k > 1.5 ? ' · surchargé' : ''));
-  h('div', 'inv-sub muted', box, `Précision ${st.acc} · Portée ${st.range} · Réduction ${Math.round(st.dr * 100)} % · Couverture ${st.cover} %`);
+  h('div', 'inv-sub muted', box, [`Précision ${st.acc}`, `Portée ${st.range}`, st.dr > 0.004 && `Réduction ${Math.round(st.dr * 100)} %`, st.cover > 0 && `Couverture ${st.cover} %`].filter(Boolean).join(' · ')); // les zéros se taisent
 }

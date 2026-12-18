@@ -70,7 +70,7 @@ export function takeCampfire(s, idx, st) {
   if (!(st.owner === idx || st.owner === -1 || st.owner == null)) return { ok: false, text: 'Ce feu n\'est pas à toi.' };
   st.taken = true; st.broken = true; // jamais retiré de s.structures (sidx stocké dans la grille)
   const v = getCell(s.grid, st.x, st.y);
-  if ((v >>> 24) && s.structures[(v >>> 24) - 1] === st) setCell(s.grid, st.x, st.y, (v & 0x00ffffff & ~INT) >>> 0);
+  if (getCell.sidx(v) && s.structures[getCell.sidx(v) - 1] === st) setCell(s.grid, st.x, st.y, (v & 0x00ffffff & ~INT) >>> 0);
   const e = ext(s, idx); e.inv.campfire = (e.inv.campfire | 0) + 1;
   s.events.push({ t: 'camp_take', x: st.x, y: st.y, tick: s.tick });
   return { ok: true, text: 'Feu éteint et rangé dans le sac.', clip: 'loot_chest', resync: true };

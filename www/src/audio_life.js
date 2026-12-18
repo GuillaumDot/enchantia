@@ -18,7 +18,7 @@ const L = { t: 0, from: 0, next: new Map(), talk: new Map(), eco: new Map(), gap
 // [volume du pas, hauteur, 1 = sabot / 2 = reptation] par espèce ; humains : héros 0,8, autres 0,5, enfants plus légers
 const STEP = { cow: [0.6, 0.7, 1], horse: [0.7, 0.75, 1], stag: [0.4, 0.9, 1], boar: [0.45, 0.85, 1], pig: [0.4, 0.95, 1], goat: [0.3, 1.15, 1], sheep: [0.3, 1.1, 1],
   wolf: [0.22, 1.3, 0], hound: [0.22, 1.35, 0], bear: [0.6, 0.65, 0], chicken: [0.1, 1.9, 0], rat: [0.07, 2, 0], wyrm: [0.8, 0.5, 2], crow: [0, 1, 0], eel: [0, 1, 0],
-  fox: [0.1, 1.6, 0], lynx: [0.12, 1.3, 0], chamois: [0.28, 1.2, 1], ghoul: [0.3, 0.8, 0] };
+  fox: [0.1, 1.6, 0], lynx: [0.12, 1.3, 0], chamois: [0.28, 1.2, 1], roe: [0.22, 1.3, 1], ghoul: [0.3, 0.8, 0] };
 const HUMAN = [0.5, 1, 0], HERO = [0.8, 1, 0], CHILD = [0.32, 1.3, 0];
 // Cri de repos : [période mini, période maxi (s), volume] ; absent = espèce silencieuse au repos (loup, ours : on les entend quand ils agissent)
 const CALL = { cow: [14, 34, 0.8], sheep: [10, 26, 0.7], goat: [10, 26, 0.65], pig: [8, 20, 0.6], chicken: [4, 10, 0.5], horse: [18, 40, 0.5], hound: [20, 45, 0.4],

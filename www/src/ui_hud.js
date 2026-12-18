@@ -3,6 +3,7 @@
 import { getNpc } from './state.js'; import { topLevel } from './disciplines.js';
 import { renderCharcoalMap } from './ui_views.js';
 import { initCompass, updateCompass, drawMiniOverlay } from './ui_compass.js'; import { attachSeal, petalInfo } from './ui_seal.js';
+import { initThumb, drawThumb, closeAll } from './ui_thumb.js';
 
 const el = (tag, cls, parent, txt) => { const e = document.createElement(tag); if (cls) e.className = cls; if (txt != null) e.textContent = txt; if (parent) parent.appendChild(e); return e; };
 const ORDERS = ['Suivre', 'Tenir', 'Attaquer', 'Repli'], ORDER_ICON = ['flank', 'guard', 'attack', 'retreat'];
@@ -49,23 +50,12 @@ export function initHud(root, h = {}) {
   hud.minimap = el('canvas', '', mm); hud.minimap.width = hud.minimap.height = 96;
   hud.mmDir = el('i', 'mm-dir', mm, '▲');
   mm.onclick = () => h.onAction && h.onAction('map');
-  // Bas-droite (zone du pouce) : AP + grappe d'actions autour du gros bouton.
-  const right = el('div', 'hud-right', root);
-  hud.ap = el('div', 'hud-ap', right);
-  hud.apPips = [];
-  for (let i = 0; i < 10; i++) hud.apPips.push(el('i', '', hud.ap));
-  const cluster = el('div', 'hud-cluster', right);
-  hud.actions = el('div', 'hud-actions', cluster);
-  hud.actionBtns = [];
-  for (let i = 0; i < 8; i++) {
-    const b = el('button', 'hud-act', hud.actions);
-    el('span', 'act-l', b); el('span', 'act-ap', b);
-    b.onclick = () => { const a = hud.actionList && hud.actionList[i]; if (a) pressAct(hud, a, b); };
-    hud.actionBtns.push(b);
-  }
+  // Bas-droite (zone du pouce) : la grappe épurée (ui_thumb.js) ; en combat, Frapper au coin, trois gestes sur l'arc, Tout, Finir.
+  const right = el('div', 'hud-right', root), cluster = (hud.cluster = el('div', 'hud-cluster', right));
+  hud.th = initThumb(hud, cluster, (k) => h.onAction && h.onAction(k)); hud.endBtn = hud.th.fin;
   hud.orderBtn = iconBtn(cluster, 'hud-sat hud-order', 'ui_order_flank', 'Ordres');
   hud.orderBtn.onclick = () => (h.onOrders ? h.onOrders() : showOrderWheel(hud, (o) => h.onOrder && h.onOrder(o)));
-  hud.undoBtn = iconBtn(cluster, 'hud-sat hud-undo', 'ui_undo_move', 'Annuler');
+  hud.undoBtn = iconBtn(cluster, 'hud-sat hud-undo', 'ui_undo_move', 'Annuler'); hud.undoBtn.hidden = true;
   hud.undoBtn.onclick = () => h.onUndo && h.onUndo();
   hud.postureBtn = iconBtn(cluster, 'hud-sat hud-posture', POSTURE_ICON[0], POSTURES[0]);
   hud.postureBtn.onclick = () => {
@@ -73,26 +63,11 @@ export function initHud(root, h = {}) {
     hud.postureBtn.lastChild.textContent = POSTURES[hud.posture]; hud.postureBtn.style.setProperty('--ico', ico(POSTURE_ICON[hud.posture]));
     if (h.onPosture) h.onPosture(hud.posture);
   };
-  hud.endBtn = iconBtn(cluster, 'hud-main hud-end', 'icon_wait', 'Fin tour');
-  hud.endBtn.onclick = () => h.onEndTurn && h.onEndTurn();
   hud.toast = el('div', 'hud-toast', root, '');
   hud.reticle = el('div', 'hud-reticle', root);
   hud.reticle.style.display = 'none';
   setTouchOffset(hud, 36);
   return hud;
-}
-
-// Diorama (hud.compact) : 1er toucher = aperçu gravé (coût en PA, chance), 2e = exécution ; « Plus » déplie les gestes indisponibles
-// ou rares. Guidé : un toucher suffit, comme avant.
-const MORE = { key: 'more', label: 'Plus', ap: 0, css: 'none' };
-function pressAct(hud, a, b) {
-  const off = () => { hud.armed = null; clearTimeout(hud.armTo); for (const x of hud.actionBtns) x.classList.remove('armed'); hud.toast.classList.remove('on'); };
-  if (a.key === 'more') { off(); hud.all = !hud.all; hud.allT = performance.now(); hud.last.actions = null; return; }
-  if (hud.compact && !a.off && hud.armed !== a.key) {
-    off(); hud.armed = a.key; b.classList.add('armed'); hud.toast.textContent = a.label + (a.ap ? ' · ' + a.ap + ' PA' : '') + (a.tip ? ' · ' + a.tip : ''); hud.toast.classList.add('on');
-    hud.armTo = setTimeout(off, 3200); return;
-  }
-  off(); hud.all = false; if (hud.h.onAction) hud.h.onAction(a.key);
 }
 
 function setText(hud, key, node, txt) { if (hud.last[key] !== txt) { hud.last[key] = txt; node.textContent = txt; } }
@@ -113,23 +88,9 @@ export function updateHud(hud, v) {
     if (hud.last['pv' + i] !== !!m.name) { hud.last['pv' + i] = !!m.name; p.style.display = m.name ? '' : 'none'; }
   });
   if (v.s) { hud.st = v.s; heroStats(hud, v.s); }
-  const ap = v.ap ?? 10;
-  if (hud.last.ap !== ap) { hud.last.ap = ap; hud.apPips.forEach((pip, i) => pip.classList.toggle('on', i < ap)); }
   const fight = !!v.inCombat;
-  let list = fight ? (v.actions || []) : []; // hors combat, les menus sont en haut à droite
-  if (hud.all && performance.now() - hud.allT > 7000) hud.all = false;
-  if (hud.compact && !hud.all && list.length) { const on = list.filter((a) => !a.off); if (on.length < list.length || on.length > 5) list = on.slice(0, 4).concat(MORE); } // 5 boutons au plus sous le pouce
+  if (fight) drawThumb(hud, hud.th, v.actions || [], v.ap ?? 10, !!v.undo); else closeAll(hud); // un gros bouton, trois gestes, Tout (act_pick.js)
   const me = v.party && v.party[0]; setFlag(hud, 'calm', hud.root, 'calm', !fight && !!me && me.hp >= me.maxHp); // indemne et au calme : le portrait s'efface (Diorama)
-  const key = list.length ? list.map((a) => a.key + a.ap + a.label + (a.off ? 0 : 1)).join() : '';
-  if (hud.last.actions !== key) {
-    hud.last.actions = key; hud.actionList = list;
-    hud.actionBtns.forEach((b, i) => {
-      const a = list[i]; b.style.display = a ? '' : 'none'; if (!a) return;
-      b.children[0].textContent = a.label; b.children[1].textContent = a.ap ? a.ap + ' PA' : '';
-      const g = i < 4 ? 0 : 1, n = g ? list.length - 4 : Math.min(4, list.length); b.classList.toggle('off', !!a.off); // 2 rangs : 4 gestes courants, puis les autres
-      b.style.setProperty('--ico', a.css || ico(a.icon || 'icon_' + a.key)); b.style.setProperty('--i', g ? i - 4 : i); b.style.setProperty('--n', n); b.style.setProperty('--g', g);
-    });
-  }
   setFlag(hud, 'fight', hud.root, 'in-combat', fight);
   if (fight && hud.seal && hud.seal.open) hud.seal.close();
   setText(hud, 'hint', hud.hint, v.hint || '');

@@ -1,0 +1,45 @@
+[
+ {
+  "at": [
+   64,
+   99
+  ],
+  "wait": 16,
+  "eval": "(s.minute = 10 * 60, app.hint = '', s.minute)"
+ },
+ {
+  "eval": "Promise.all([import('./src/state.js'), import('./src/wells.js'), import('./src/interiors.js')]).then(([S, W, I]) => { const w = W.wellsAll().find((q) => q.site === 'relais'); let P = null; for (const [dx, dy] of [[-1, 0], [-1, 1], [0, 1], [1, 0], [0, -1]]) if (!P && !s.blocked(w.x + dx, w.y + dy) && !I.roomAt(w.x + dx, w.y + dy)) P = [w.x + dx, w.y + dy]; const e = s.ext[s.playerIdx]; e.inv = Object.assign(e.inv || {}, { waterskin_1: 1, hide: 2, flax: 3, bones: 1, thread: 2, needle: 1, sinew: 1 }); S.setNpc(s, s.playerIdx, { gridX: P[0], gridY: P[1], thirst: 12 }); app.ctx.needsResync = true; app.hint = ''; return [w.x, w.y, P]; })"
+ },
+ {
+  "wait": 12,
+  "eval": "(() => { const b = [...document.querySelectorAll('button')].filter((x) => x.offsetParent && /gourde/i.test(x.textContent)).map((x) => x.textContent.trim()); return b; })()",
+  "shot": "/mnt/project-files/rendu/survie_puits_gourde.png"
+ },
+ {
+  "eval": "Promise.all([import('./src/state.js'), import('./src/interact_world.js')]).then(([S, IW]) => { const P = s.playerIdx, it = IW.findWorldAction(s, S.getNpc(s, P, {})), r = IW.useWorld(s, P, it, 'fill'); const t = app.hud && app.hud.toast; if (t) { t.textContent = r.text; t.classList.add('on'); } return r.text; })",
+  "wait": 1,
+  "shot": "/mnt/project-files/rendu/survie_puits_rempli.png"
+ },
+ {
+  "win": "craft",
+  "wait": 1
+ },
+ {
+  "eval": "(() => { const b = [...document.querySelectorAll('.cr-cell')].find((c) => /Gourde en peau/.test(c.textContent)); if (b) b.click(); return !!b; })()",
+  "shot": "/mnt/project-files/rendu/survie_atelier_gourde.png"
+ },
+ {
+  "eval": "import('./src/wounds.js').then((Wd) => { const e = s.ext[s.playerIdx], m = Wd.marksOf(e, {}); m.cut[3] = 3; Wd.putMarks(e, m); return import('./src/ui_menus.js').then((U) => { U.openWindow(app, 'sheet'); const m = document.querySelector('.sh-marks'); if (m) m.scrollIntoView({ block: 'center' }); return !!m; }); })",
+  "wait": 2,
+  "shot": "/mnt/project-files/rendu/survie_recoudre.png"
+ },
+ {
+  "win": "inv",
+  "wait": 2
+ },
+ {
+  "eval": "(() => { const w = document.querySelector('.win-body'); if (w) w.scrollTop = 0; const c = [...document.querySelectorAll('[aria-label]')].find((x) => /Gourde en peau/.test(x.getAttribute('aria-label'))); if (c) c.click(); return c ? c.getAttribute('aria-label') : null; })()",
+  "wait": 1,
+  "shot": "/mnt/project-files/rendu/survie_sac_gourde.png"
+ }
+]

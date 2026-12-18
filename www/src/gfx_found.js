@@ -17,17 +17,19 @@ export function footOf(key, root) { // { x0, x1, z0, z1 } en mètres du modèle 
   const r = n > 2 && f.x1 > f.x0 && f.z1 > f.z0 ? f : null; FP.set(key, r); return r;
 }
 
+footOf.known = (key) => FP.get(key) || null; // emprise déjà lue (gfx_heft : un objet poussé se repose comme gfx_town l'a posé)
+
 // Pose chaque entrée {x, y, rot, sx, sz} sur le relief : p.h (base), p.k (pente le long du mur) ; soubassements ajoutés à pl.
 footOf.fit = function fitEach(grid, key, fp, list, pl) {
   for (const p of list) {
     if (p.fix) continue; // barque : posée sur l'eau par l'appelant
-    fitOf(grid, key, p.x, p.y, p.rot || 0, fp, p.sx || 1, p.sz || p.sx || 1, FIT); p.h = FIT.y; p.k = FIT.k;
+    fitOf(grid, key, p.x, p.y, p.rot || 0, fp, p.sx || 1, p.sz || p.sx || 1, FIT); p.h = FIT.y; p.k = FIT.k; p.tx = FIT.tx; p.tz = FIT.tz; // posé : couché comme la pente
     if (FIT.pl && pl) pl.push({ x: p.x, y: p.y, rot: p.rot || 0, k: FIT.k, ...FIT.pl });
   }
 };
 
 footOf.mat = function matOf(out, p, sx, sy, sz, wm) { // T · R · cisaillement · échelle · nœud du modèle
-  _o.position.set(p.x * C, p.h, p.y * C); _o.rotation.set(0, p.rot || 0, 0); _o.scale.set(1, 1, 1); _o.updateMatrix(); out.copy(_o.matrix);
+  _o.position.set(p.x * C, p.h, p.y * C); _o.rotation.set(p.tx || 0, p.rot || 0, p.tz || 0, 'YXZ'); _o.scale.set(1, 1, 1); _o.updateMatrix(); out.copy(_o.matrix);
   if (p.k) out.multiply(_h.set(1, 0, 0, 0, p.k, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1)); // y += k · x local : la base suit la pente
   out.multiply(_s.makeScale(sx, sy, sz)); return wm ? out.multiply(wm) : out;
 };

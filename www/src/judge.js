@@ -78,11 +78,12 @@ export function wantOf(s, i, t) {
   if ((e.prov | 0) > s.tick || (t === s.playerIdx && isFeud(s, i))) return 1.5; // il vient d'être frappé, ou il en veut au héros
   if (n.bitFlags & FL.BEAST) {
     if (!isPredator(n, e) && (n.beastVar & 3) !== 1) return 0;
-    return (n.hunger | 0) / 200 + (beastTemper(s, i, n) === 2 ? 0.3 : 0) + 0.25 * (ask('bloodScent', s, t) | 0) + (q.bitFlags & FL.BEAST && !(q.stage | 0) ? 0.3 : 0);
+    return (n.hunger | 0) / 200 + (beastTemper(s, i, n) === 2 ? 0.3 : 0) + 0.25 * (ask('bloodScent', s, t) | 0) + (q.bitFlags & FL.BEAST && !(q.stage | 0) ? 0.3 : 0) + (wantOf.scent ? wantOf.scent(s, t) : 0); // elle flaire la peur (mettle.js)
   }
   if (n.bitFlags & FL.HOSTILE) { // un brigand vit de la route : la bourse, le tintement, la proie seule
     let v = 0.45 + Math.min(0.5, (q.copper | 0) / 100) + (t === s.playerIdx && s.wt && s.wt.jingle ? 0.2 : 0) + ((n.copper | 0) < 10 ? 0.15 : 0);
     const c = ask('causeOf', s, i); if (c && /rob|racket|raid|theft/.test(c.doing || '')) v += 0.2; // une bande qui rançonne (causes.js)
+    if (wantOf.look) v += wantOf.look(s, i, t); // ce qu'il voit : la belle mise qu'il envie, la proie qui tremble (impress_links.js)
     return v;
   }
   return fighter(n, e) && (q.bitFlags & FL.HOSTILE || isPredator(q, s.ext[t])) ? 1 : 0; // garde ou chasseur : son devoir
@@ -93,7 +94,7 @@ const OUT = { k: 'cold', odds: 1, grit: 1, want: 0, nerve: 1, mine: 1, his: 1 };
 export function judge(s, i, t, o = {}) {
   loadJudgeLinks();
   const mine = mightOf(s, i) + bandOf(s, i, t), his = seemOf(s, t, o.w ?? 1) + bandOf(s, t, i);
-  const odds = mine / Math.max(0.5, his), nerve = nerveOf(s, i), grit = odds * nerve, want = wantOf(s, i, t), J = JUDGE;
+  const odds = mine / Math.max(0.5, his), nerve = nerveOf(s, i), grit = odds * nerve * (judge.mettle ? judge.mettle(s, i, t) : 1), want = wantOf(s, i, t), J = JUDGE; // la peur fait voir l'autre plus fort, la fierté tient bon (mettle.js)
   OUT.mine = mine; OUT.his = his; OUT.odds = odds; OUT.nerve = nerve; OUT.grit = grit; OUT.want = want;
   OUT.k = want >= J.hot && grit >= J.shun ? 'attack' : grit < J.shun ? 'shun' : want < J.cold ? 'cold' : want < J.pass ? 'pass' : grit >= J.ambush ? (o.hidden ? 'ambush' : 'attack') : 'stand';
   return OUT;

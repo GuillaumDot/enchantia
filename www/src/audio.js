@@ -15,13 +15,14 @@ import { SYNTH, playSynth } from './audio_synth.js';
 import { stepLifeAudio, footstepOf } from './audio_life.js';
 import { wireClipSounds } from './audio_clips.js';
 import { feedSoundEvents, wireSoundEvents, stepSoundPoll } from './audio_events.js';
-import { SP, spatialIn, installReverb, stepSpace } from './audio_space.js';
+import { SP, spatialIn, installReverb, stepSpace } from './audio_space.js'; import { heardKind } from './heard.js';
 import { startCombatMusic, stopCombatMusic, stepCombatMusic, MUS } from './music_combat.js';
 import { windOf } from './climate.js';
 import { say as sayVoice } from './audio_voice.js';
 import { stepNature } from './audio_nature.js';
 import { feedActSounds, stepRattle } from './audio_acts.js';
 import { REAL, loadAll, loopIt } from './audio_files.js';
+import { createEar, stepEar } from './audio_ear.js';
 
 const A = { ctx: null, master: null, amb: null, ambLp: null, sfx: null, ui: null, music: null, noise: null, voices: 0, buf: new Map(), last: new Map(), ambSrc: null, ambGain: null, zone: 0, zoneAmb: null, hb: 0, tick: 0 };
 const P = {};
@@ -43,12 +44,13 @@ export async function unlock() { // au premier tap iOS (WKWebView exige un geste
   const comp = ctx.createDynamicsCompressor(); comp.threshold.value = -10; comp.ratio.value = 4; comp.attack.value = 0.005; comp.release.value = 0.25; comp.connect(ctx.destination); // plus de couches : le maître ne sature jamais
   A.master = g(0.9, comp);
   A.ambLp = ctx.createBiquadFilter(); A.ambLp.type = 'lowpass'; A.ambLp.frequency.value = 18000; A.ambLp.connect(A.master);
-  A.amb = g(0.5, A.ambLp); A.loc = g(0.5, A.master); A.sfx = g(0.62, A.master); // A.loc : boucles d'intérieur, hors du passe-bas 950 Hz ; SFX plus bas : l'oreille est près du héros (3 m)
+  const ear = createEar(A, A.master); // l'oreille du héros : ce qu'il entend, endormi, ivre (audio_ear.js)
+  A.amb = g(0.5, A.ambLp); A.loc = g(0.5, ear); A.sfx = g(0.62, ear); // A.loc : boucles d'intérieur, hors du passe-bas 950 Hz ; SFX plus bas : l'oreille est sur la tête du héros
   A.ui = g(0.6, A.master); A.music = g(0.35, A.master);
   const nb = ctx.createBuffer(1, ctx.sampleRate, ctx.sampleRate), d = nb.getChannelData(0);
   for (let i = 0, h = 0x9e3779b9; i < d.length; i++) { h = Math.imul(h ^ (h >>> 15), 2246822519); d[i] = ((h >>> 0) / 4294967296) * 2 - 1; }
   A.noise = nb;
-  installReverb(A, A.master); startAmbience();
+  installReverb(A, ear); startAmbience();
   A.load = load; A.voice = voice; A.shot = (k, x, z, vol) => voice(k, A.amb, x, 4, z, vol); // utilisés par audio_amb.js (boucles + one-shots fichiers)
   for (const k of ['amb_owl', 'amb_wolf_howl', 'beast_crow']) for (let v = 1; v <= 4; v++) load(`./audio/${k}_${v}.mp3`); // préchargement : pas de bip de repli
   return ctx;
@@ -70,7 +72,7 @@ function voice(key, dest, x, y, z, vol = 1, fv = 0, pr = 1) { // variante 1..4 n
   if (!syn && !SYN[key] && !A.buf.get(`./audio/${key}_${v}.mp3`)?.duration) { if (!nf) for (let k = 1; k <= 4; k++) load(`./audio/${key}_${k}.mp3`); return; } // famille Bloc 5 pas encore décodée : on charge, sans bip de repli
   const rate = (1 + (((v * 37 + (c.currentTime * 131 | 0)) % 17) / 8 - 1) * 0.08) * pr, gain = vol * (1 + (((v * 53) % 21) / 10 - 1) * 0.1);
   const out = c.createGain(); out.gain.value = gain;
-  if (x !== undefined) out.connect(spatialIn(A, dest, x, y, z)); // HRTF, distance, air, murs, vent, réverbération du lieu (audio_space.js)
+  if (x !== undefined) out.connect(spatialIn(A, dest, x, y, z, 1, false, dest === A.sfx ? heardKind(key) : -1, gain)); // HRTF, distance, air, murs, vent, réverbération ; onde de ce qu'on entend (heard.js), pas pour l'ambiance
   else out.connect(dest);
   A.voices++;
   const done = () => { A.voices--; };
@@ -140,7 +142,7 @@ function playerPulse(s, dt) { // 4 Hz : zone courante (ambiance) + battement de 
   if (!s.dv || s.playerIdx === undefined) return;
   const p = getNpc(s, s.playerIdx, P), z = Math.min(5, Math.max(1, p.zone | 0)); setZoneAmbience(z);
   stepAmbience(A, A.lx, A.lz, z, s.minute / 60, s.weather, nearestFire(A.app, A.lx, A.lz), 0.25); // vie sonore synthétisée (audio_amb.js)
-  stepSpace(A, s.grid, A.lx, A.lz, windOf(s), 0.25); stepNature(A, s, p.gridX, p.gridY, 0.25); stepLocAmbience(A, p.gridX, p.gridY, 0.25); stepWeatherAudio(A, s.weather, z, 0.25); // ambiances de lieux + vent (Bloc 5)
+  stepEar(A, s); stepSpace(A, s.grid, A.lx, A.lz, windOf(s), 0.25); stepNature(A, s, p.gridX, p.gridY, 0.25); stepLocAmbience(A, p.gridX, p.gridY, 0.25); stepWeatherAudio(A, s.weather, z, 0.25); // ambiances de lieux + vent (Bloc 5)
   if (A.game) { stepLifeAudio(A.game, A, API, 0.25); stepSoundPoll(A.game, API, p); } // bruits de la vie proche, ruisseau, quêtes, posture
   if (p.hp > 0 && p.hp < p.maxHp * 0.25 && A.hb <= 0) { playUi('ui_heartbeat_low'); A.hb = 0.9; }
 }
@@ -155,10 +157,10 @@ unlock.sound = (on) => { const c = A.ctx; if (c) (on ? c.resume() : c.suspend())
 unlock.surround = (on) => { SP.hrtf = on !== false; return SP.hrtf; }; // Réglages « Son 3D » : HRTF (casque) ou panoramique simple (haut-parleur)
 unlock.music = (on) => { MUS.off = on === false; if (MUS.off && MUS.on) stopCombatMusic(A, null, 'swap'); return !MUS.off; }; // Réglages « Musique de combat »
 
-export function updateListener(x, y, z, weather, winter, dt) { // appelé chaque frame (0 allocation)
+export function updateListener(x, y, z, weather, winter, dt) { // appelé chaque frame (0 allocation) : x, z = corps du héros
   const c = A.ctx; if (!c) return;
-  const l = c.listener; A.lx = x; A.lz = z;
-  if (l.positionX) { l.positionX.value = x; l.positionY.value = y + 3; l.positionZ.value = z; } else l.setPosition(x, y + 3, z); // oreille à 3 m au-dessus du héros : entre sa tête et la caméra
+  const l = c.listener; A.lx = SP.lx = x; A.lz = SP.lz = z;
+  if (l.positionX) { l.positionX.value = x; l.positionY.value = y + 1.6; l.positionZ.value = z; } else l.setPosition(x, y + 1.6, z); // l'oreille sur la tête du héros, en temps réel
   A.winter = winter;
   const target = weather === 3 ? 0.5 : weather === 2 ? 0.32 : A.rainFile ? 0 : weather === 4 ? 0.22 : 0.05; // fichier de pluie : seulement s'il pleut (le vent a sa boucle, audio_weather.js)
   A.ambGain.gain.value += (target - A.ambGain.gain.value) * Math.min(1, dt);
@@ -178,6 +180,7 @@ export function wireGameAudio(app) { // branche fx_router, anim (pas), toits (mu
   wireAudioFx(app, A, API); wireSoundEvents(app, A, API);
   wireClipSounds(app, A, API, (m, v, pr) => playSurfaceFootstep(m, app.state.grid, v, pr)); // bruitage des gestes et des bêtes (audio_clips.js)
   A.macro = (key, x, z, o) => macroSource(app.state, key, x, z, o); // cloches, loups, grondements : vraies sources lointaines
-  ctx.onAudioFrame = (s, dt, gx, gz) => { A.gy = ctx.focus ? Math.max(0, ctx.focus.y - 0.9) : 0; updateListener(gx, 0, gz, s.weather, s.season, dt); face(ctx.rotA || 0); playerPulse(s, dt); stepCombatMusic(A, s, dt); };
+  ctx.onAudioFrame = (s, dt, gx, gz) => { A.gy = ctx.focus ? Math.max(0, ctx.focus.y - 0.9) : 0; const m = s.playerIdx >= 0 && ctx.entityMeshes ? ctx.entityMeshes.get(getNpc(s, s.playerIdx, P).entityId) : null; // son corps, pas le centre de sa case
+    updateListener(m ? m.position.x : gx, 0, m ? m.position.z : gz, s.weather, s.season, dt); face(ctx.rotA || 0); playerPulse(s, dt); stepCombatMusic(A, s, dt); };
   return A;
 }

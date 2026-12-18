@@ -53,5 +53,10 @@ export const GOODS_ART = {
   // écrits (writings.js) : feuille roulée scellée, livre relié de cuir, carte dépliée tracée au fusain
   scroll: { d: 'B:M10 9h26v30H10Z;b~:M14 16h18M14 21h18M14 26h14M14 31h16;C:c10,24,4,16;c!:c10,24,1.600,15;C:c36,24,4,16;R:c28,38,4.400,3.600;r!:c28,38,2,1.600' },
   book: { d: 'E:M8 7h30v34H8Z;e!:M8 7h5v34H8Z;B:M38 9h3v30h-3Z;G~:M18 14h14v9H18Z;G!:c25,18.500,2.200;e~:M15 30h19M15 34h15' },
-  map: { d: 'B:M4 10l12-4 16 4 12-4v32l-12 4-16-4-12 4Z;b~:M16 6v32M32 10v32;K~:M8 30c6-2 6-10 12-12s9 4 14 0 6-6 7-8;R~:M33 19l4 4M37 19l-4 4;N!:c12,16,2.400;S!:c24,30,2' }
+  map: { d: 'B:M4 10l12-4 16 4 12-4v32l-12 4-16-4-12 4Z;b~:M16 6v32M32 10v32;K~:M8 30c6-2 6-10 12-12s9 4 14 0 6-6 7-8;R~:M33 19l4 4M37 19l-4 4;N!:c12,16,2.400;S!:c24,30,2' },
+  // survie : gourde en peau bouchée, bobine de fil, aiguille en os, faisceau de tendons
+  waterskin: { d: 'E:M24 12c-3 0-4 2-4 4v2C12 20 8 28 9 35c1 7 8 10 15 10s14-3 15-10c1-7-3-15-11-17v-2c0-2-1-4-4-4Z;F!:M13 30c0-5 3-9 8-11-3 3-5 7-5 12Z;e~:M11 36c8 4 18 4 26 0;W:M21 6h6v7h-6Z' },
+  thread: { d: 'W:M12 8h24v5H12Z;W:M12 35h24v5H12Z;B:M15 13h18v22H15Z;b~:M15 17l18 3M15 22l18 3M15 27l18 3M15 32l18 2' },
+  needle: { d: 'B:M23 4h2l1 36-2 4-2-4Z;K!:c24,9,0.900,2.200;b~:M24 9c6 4 10 12 4 18' },
+  sinew: { d: 'B:M8 20c10-6 22-6 32 0v8c-10 6-22 6-32 0Z;b~:M10 24c9-4 19-4 28 0M10 28c9-3 19-3 28 0;R:M22 17h4v15h-4Z' }
 };
