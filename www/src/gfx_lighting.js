@@ -1,6 +1,7 @@
 // www/src/gfx_lighting.js — Profils Z1-Z5 interpolés, cycle 24 h à 4 clés, ACES + PMREM ciel, budget lumières fixe (1 Dir + 1 Hemi + pool 4/6 Point).
 import * as THREE from '../vendor/three.module.min.js';
 import { GLOBAL_UNIFORMS } from './gfx_materials.js';
+import { stepWater22 } from './gfx_water22.js';
 import { stepAtmos } from './gfx_atmos.js';
 import { installGrade } from './gfx_grade.js';
 import { moonLight, litOf } from './light.js';
@@ -85,6 +86,7 @@ export function updateWorldUniforms(s, dt) { // horloge/saison/météo -> unifor
   U.uMoisture.value += (target - U.uMoisture.value) * Math.min(1, dt * (target > U.uMoisture.value ? 0.25 : 0.02));
   const wind = w === 3 ? 1.3 : w === 4 ? 1.1 : w === 2 ? 0.6 : 0.3, a = U.uTime.value * 0.05;
   U.uWindVec.value.set(Math.cos(a) * wind, Math.sin(a * 0.7) * wind * 0.5);
+  stepWater22(dt, U.uWindVec.value); // rides et écume poussées par ce vent
 }
 
 export function updateLighting(ctx, s, zone, dt) {

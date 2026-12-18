@@ -567,3 +567,67 @@ Les 12 VFX vfx/actions_combat/*.webp sont 100 % procéduraux et originaux (CC0),
 | audio/weather_ambience/amb_wind_gusts.mp3 | loop | 20.6 | 330648 | procédural |
 
 **Bilan** : 521 fichiers audio — 212 construits à partir de sources web CC0 / domaine public (retravaillées), 309 100 % procéduraux originaux.
+
+## 4. Pack EAV-6 « Éléments, perception et travail » (assets v22.2, CC0)
+58 MP3 à plat dans `www/audio/` (6 boucles stéréo de 20 s + pad 0,3 s, 52 sons courts mono, 13 familles × 4), **100 % synthèse procédurale originale** (gen_audio_v22_1.py, numpy + LAME, graines déterministes), versés au **domaine public (CC0 1.0)**, aucune attribution requise. Textures, icônes et modèles du même lot (11 textures, 10 icônes UI, 10 modèles .glb) : créations procédurales originales, CC0. Branchement : `audio_files.js` (REAL, LOOP_LEN), `audio_elem.js` ; crédits du jeu : `docs/CREDITS_AUDIO.md` puis `node tools/credits.mjs`.
+
+| Fichier | Type | Durée (s) | Octets | Source |
+|---|---|---|---|---|
+| audio/amb_fire_bright.mp3 | loop | 20.6367 | 330648 | procédural EAV-6 (CC0) — Feu vif qui crépite (boucle 20 s + pad 0.3 s) |
+| audio/amb_fire_embers.mp3 | loop | 20.6367 | 330648 | procédural EAV-6 (CC0) — Braises faibles qui s'éteignent (boucle 20 s + pad 0.3 s) |
+| audio/amb_water_lake.mp3 | loop | 20.6367 | 330648 | procédural EAV-6 (CC0) — Clapotis calme de lac / creux d'eau douce (boucle 20 s + pad 0.3 s) |
+| audio/amb_wind_high.mp3 | loop | 20.6367 | 330648 | procédural EAV-6 (CC0) — Vent intensité forte / rafales, sans pluie ni tonnerre (boucle 20 s + pad 0.3 s) |
+| audio/amb_wind_low.mp3 | loop | 20.6367 | 330648 | procédural EAV-6 (CC0) — Vent intensité basse, sans pluie ni tonnerre (boucle 20 s + pad 0.3 s) |
+| audio/amb_wind_mid.mp3 | loop | 20.6367 | 330648 | procédural EAV-6 (CC0) — Vent intensité moyenne, sans pluie ni tonnerre (boucle 20 s + pad 0.3 s) |
+| audio/el_fire_die_1.mp3 | sfx | 0.7837 | 6521 | procédural EAV-6 (CC0) — Extinction courte de braise mourante (mono sec) |
+| audio/el_fire_die_2.mp3 | sfx | 0.7576 | 6312 | procédural EAV-6 (CC0) — Extinction courte de braise mourante (mono sec) |
+| audio/el_fire_die_3.mp3 | sfx | 0.8098 | 6730 | procédural EAV-6 (CC0) — Extinction courte de braise mourante (mono sec) |
+| audio/el_fire_die_4.mp3 | sfx | 0.862 | 7148 | procédural EAV-6 (CC0) — Extinction courte de braise mourante (mono sec) |
+| audio/el_fire_quench_1.mp3 | sfx | 1.071 | 8820 | procédural EAV-6 (CC0) — Vapeur / grésillement extinction feu par l'eau (mono sec) |
+| audio/el_fire_quench_2.mp3 | sfx | 1.071 | 8820 | procédural EAV-6 (CC0) — Vapeur / grésillement extinction feu par l'eau (mono sec) |
+| audio/el_fire_quench_3.mp3 | sfx | 0.9665 | 7984 | procédural EAV-6 (CC0) — Vapeur / grésillement extinction feu par l'eau (mono sec) |
+| audio/el_fire_quench_4.mp3 | sfx | 1.1494 | 9447 | procédural EAV-6 (CC0) — Vapeur / grésillement extinction feu par l'eau (mono sec) |
+| audio/el_wind_gust_1.mp3 | sfx | 1.0188 | 8402 | procédural EAV-6 (CC0) — Rafale de vent courte spatialisable (mono sec) |
+| audio/el_wind_gust_2.mp3 | sfx | 1.071 | 8820 | procédural EAV-6 (CC0) — Rafale de vent courte spatialisable (mono sec) |
+| audio/el_wind_gust_3.mp3 | sfx | 0.9927 | 8193 | procédural EAV-6 (CC0) — Rafale de vent courte spatialisable (mono sec) |
+| audio/el_wind_gust_4.mp3 | sfx | 0.9927 | 8193 | procédural EAV-6 (CC0) — Rafale de vent courte spatialisable (mono sec) |
+| audio/sig_job_done_1.mp3 | sfx | 0.862 | 7148 | procédural EAV-6 (CC0) — Signal discret validation objectif de métier (Ré mineur boisé) |
+| audio/sig_job_done_2.mp3 | sfx | 0.9404 | 7775 | procédural EAV-6 (CC0) — Signal discret validation objectif de métier (Ré mineur boisé) |
+| audio/sig_job_done_3.mp3 | sfx | 0.9143 | 7566 | procédural EAV-6 (CC0) — Signal discret validation objectif de métier (Ré mineur boisé) |
+| audio/sig_job_done_4.mp3 | sfx | 0.9404 | 7775 | procédural EAV-6 (CC0) — Signal discret validation objectif de métier (Ré mineur boisé) |
+| audio/sig_job_tick_1.mp3 | sfx | 0.2612 | 2341 | procédural EAV-6 (CC0) — Signal discret tick / rendement de métier |
+| audio/sig_job_tick_2.mp3 | sfx | 0.2873 | 2550 | procédural EAV-6 (CC0) — Signal discret tick / rendement de métier |
+| audio/sig_job_tick_3.mp3 | sfx | 0.2612 | 2341 | procédural EAV-6 (CC0) — Signal discret tick / rendement de métier |
+| audio/sig_job_tick_4.mp3 | sfx | 0.2612 | 2341 | procédural EAV-6 (CC0) — Signal discret tick / rendement de métier |
+| audio/sig_perc_heard_1.mp3 | sfx | 0.4441 | 3804 | procédural EAV-6 (CC0) — Signal discret perception PNJ : entendu (aligné vfx_heard.js) |
+| audio/sig_perc_heard_2.mp3 | sfx | 0.4441 | 3804 | procédural EAV-6 (CC0) — Signal discret perception PNJ : entendu (aligné vfx_heard.js) |
+| audio/sig_perc_heard_3.mp3 | sfx | 0.3918 | 3386 | procédural EAV-6 (CC0) — Signal discret perception PNJ : entendu (aligné vfx_heard.js) |
+| audio/sig_perc_heard_4.mp3 | sfx | 0.418 | 3595 | procédural EAV-6 (CC0) — Signal discret perception PNJ : entendu (aligné vfx_heard.js) |
+| audio/sig_perc_seen_1.mp3 | sfx | 0.4702 | 4013 | procédural EAV-6 (CC0) — Signal discret perception PNJ : vu (Dark Gothic organique) |
+| audio/sig_perc_seen_2.mp3 | sfx | 0.4441 | 3804 | procédural EAV-6 (CC0) — Signal discret perception PNJ : vu (Dark Gothic organique) |
+| audio/sig_perc_seen_3.mp3 | sfx | 0.4441 | 3804 | procédural EAV-6 (CC0) — Signal discret perception PNJ : vu (Dark Gothic organique) |
+| audio/sig_perc_seen_4.mp3 | sfx | 0.4963 | 4222 | procédural EAV-6 (CC0) — Signal discret perception PNJ : vu (Dark Gothic organique) |
+| audio/step_wade_1.mp3 | sfx | 0.7314 | 6103 | procédural EAV-6 (CC0) — Pas lourd dans l'eau jusqu'à mi-corps (mono sec) |
+| audio/step_wade_2.mp3 | sfx | 0.7314 | 6103 | procédural EAV-6 (CC0) — Pas lourd dans l'eau jusqu'à mi-corps (mono sec) |
+| audio/step_wade_3.mp3 | sfx | 0.6792 | 5685 | procédural EAV-6 (CC0) — Pas lourd dans l'eau jusqu'à mi-corps (mono sec) |
+| audio/step_wade_4.mp3 | sfx | 0.7314 | 6103 | procédural EAV-6 (CC0) — Pas lourd dans l'eau jusqu'à mi-corps (mono sec) |
+| audio/work_axe_wood_1.mp3 | sfx | 0.4441 | 3804 | procédural EAV-6 (CC0) — Travail hache / bois — impact court borné, 0 traîne |
+| audio/work_axe_wood_2.mp3 | sfx | 0.418 | 3595 | procédural EAV-6 (CC0) — Travail hache / bois — impact court borné, 0 traîne |
+| audio/work_axe_wood_3.mp3 | sfx | 0.3918 | 3386 | procédural EAV-6 (CC0) — Travail hache / bois — impact court borné, 0 traîne |
+| audio/work_axe_wood_4.mp3 | sfx | 0.418 | 3595 | procédural EAV-6 (CC0) — Travail hache / bois — impact court borné, 0 traîne |
+| audio/work_harvest_1.mp3 | sfx | 0.418 | 3595 | procédural EAV-6 (CC0) — Récolte — coupe/arrachage court borné, 0 traîne |
+| audio/work_harvest_2.mp3 | sfx | 0.3918 | 3386 | procédural EAV-6 (CC0) — Récolte — coupe/arrachage court borné, 0 traîne |
+| audio/work_harvest_3.mp3 | sfx | 0.4441 | 3804 | procédural EAV-6 (CC0) — Récolte — coupe/arrachage court borné, 0 traîne |
+| audio/work_harvest_4.mp3 | sfx | 0.4441 | 3804 | procédural EAV-6 (CC0) — Récolte — coupe/arrachage court borné, 0 traîne |
+| audio/work_hoe_1.mp3 | sfx | 0.3918 | 3386 | procédural EAV-6 (CC0) — Travail houe / champ — impact court borné, 0 traîne |
+| audio/work_hoe_2.mp3 | sfx | 0.4441 | 3804 | procédural EAV-6 (CC0) — Travail houe / champ — impact court borné, 0 traîne |
+| audio/work_hoe_3.mp3 | sfx | 0.4441 | 3804 | procédural EAV-6 (CC0) — Travail houe / champ — impact court borné, 0 traîne |
+| audio/work_hoe_4.mp3 | sfx | 0.3918 | 3386 | procédural EAV-6 (CC0) — Travail houe / champ — impact court borné, 0 traîne |
+| audio/work_pick_ore_1.mp3 | sfx | 0.4702 | 4013 | procédural EAV-6 (CC0) — Travail pioche / minerai — impact court borné, 0 traîne |
+| audio/work_pick_ore_2.mp3 | sfx | 0.4702 | 4013 | procédural EAV-6 (CC0) — Travail pioche / minerai — impact court borné, 0 traîne |
+| audio/work_pick_ore_3.mp3 | sfx | 0.4963 | 4222 | procédural EAV-6 (CC0) — Travail pioche / minerai — impact court borné, 0 traîne |
+| audio/work_pick_ore_4.mp3 | sfx | 0.4963 | 4222 | procédural EAV-6 (CC0) — Travail pioche / minerai — impact court borné, 0 traîne |
+| audio/work_tree_fall_1.mp3 | sfx | 1.3584 | 11118 | procédural EAV-6 (CC0) — Chute d'arbre — séquence bornée, fin nette 0 traîne |
+| audio/work_tree_fall_2.mp3 | sfx | 1.4629 | 11954 | procédural EAV-6 (CC0) — Chute d'arbre — séquence bornée, fin nette 0 traîne |
+| audio/work_tree_fall_3.mp3 | sfx | 1.4629 | 11954 | procédural EAV-6 (CC0) — Chute d'arbre — séquence bornée, fin nette 0 traîne |
+| audio/work_tree_fall_4.mp3 | sfx | 1.3322 | 10909 | procédural EAV-6 (CC0) — Chute d'arbre — séquence bornée, fin nette 0 traîne |

@@ -33,10 +33,10 @@ const key = (x, y) => x + ',' + y;
 // Ressource détruite : la case perd arbre/buisson (plus de collision) ou son herbe haute (bits 17-19 : stade de reconquête) ;
 // s.cut garde [nature, valeur d'origine, jour de repousse] (fauché deux fois : la valeur d'origine reste la première).
 const MASK = { grass: 7 << 17 }, mask = (k) => MASK[k] || (OCC | (3 << 10));
-function fell(s, x, y, kind) {
+function fell(s, x, y, kind, ore = 0) { // ore : la roche cassée était un filon (gfx_flora en montre le reste entamé)
   const v = getCell(s.grid, x, y), cut = s.cut || (s.cut = {}), c0 = cut[key(x, y)], v0 = c0 && c0[0] === kind ? c0[1] : v;
   if (kind !== 'rubble') setCell(s.grid, x, y, (v & ~mask(kind)) >>> 0);
-  cut[key(x, y)] = [kind, kind === 'rubble' ? 0 : v0, kind === 'rubble' ? 0 : s.day + REGROW[kind]];
+  cut[key(x, y)] = [kind, kind === 'rubble' ? ore : v0, kind === 'rubble' ? 0 : s.day + REGROW[kind]];
   s.grid.cut = cut; // lu par gfx_flora (souche, branches cassées, gravats)
   s.events.push({ t: 'placed', kind: 'harvest', sub: kind, x, y, tick: s.tick });
 }
@@ -174,7 +174,7 @@ function act(s, idx, it, o, tool, e, n) {
   }
   if (o === 'mine') {
     const r = mineAction(s, idx, it.x, it.y, false);
-    if (r.ok) { emitSound(s, it.x, it.y, 11, 'work', idx); recordWork(s, idx, r.item || 'ore', r.amt || 1); const more = jobFx(s, idx, 'pickaxe', 'more'); if (more) add(e, r.item, more); knackUse(s, idx, tool, KN.pts.tool); if (/^ore_(gold|silver|starsteel)$/.test(r.item)) knackFeat(s, idx, 'pickaxe'); fell(s, it.x, it.y, 'rubble'); return { ok: true, text: gain({ [r.item]: r.amt + more }) + ' — la roche vole en éclats', clip: 'forge_hammer', loot: { [r.item]: r.amt + more } }; } // le doué trouve le bon filon
+    if (r.ok) { emitSound(s, it.x, it.y, 11, 'work', idx); recordWork(s, idx, r.item || 'ore', r.amt || 1); const more = jobFx(s, idx, 'pickaxe', 'more'); if (more) add(e, r.item, more); knackUse(s, idx, tool, KN.pts.tool); if (/^ore_(gold|silver|starsteel)$/.test(r.item)) knackFeat(s, idx, 'pickaxe'); fell(s, it.x, it.y, 'rubble', /^ore_/.test(r.item) ? 1 : 0); return { ok: true, text: gain({ [r.item]: r.amt + more }) + ' — la roche vole en éclats', clip: 'forge_hammer', loot: { [r.item]: r.amt + more } }; } // le doué trouve le bon filon
     return { ok: false, text: r.reason === 'cave_in' ? 'Éboulement ! Tu es blessé.' : r.reason === 'firedamp' ? 'Une odeur de grisou… recule !' : 'La roche résiste.' };
   }
   if (o === 'search') {

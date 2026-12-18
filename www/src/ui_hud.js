@@ -5,6 +5,7 @@ import { renderCharcoalMap } from './ui_views.js';
 import { initCompass, updateCompass, drawMiniOverlay } from './ui_compass.js'; import { attachSeal, petalInfo } from './ui_seal.js';
 import { initThumb, drawThumb, closeAll } from './ui_thumb.js';
 import { clockOf, workLine, workMark } from './work_clock.js'; import { updateBars } from './ui_bars.js'; import { compassMarks } from './map_data.js';
+import { quotaOf, QUOTA } from './job_quota.js';
 
 const el = (tag, cls, parent, txt) => { const e = document.createElement(tag); if (cls) e.className = cls; if (txt != null) e.textContent = txt; if (parent) parent.appendChild(e); return e; };
 const ORDERS = ['Suivre', 'Tenir', 'Attaquer', 'Repli'], ORDER_ICON = ['flank', 'guard', 'attack', 'retreat'];
@@ -75,6 +76,8 @@ export function initHud(root, h = {}) {
 function clockText(hud, s, sky) { // « J3 9 h 05 ☾ », puis « Ouvrage dans 40 min » sous l'heure tant qu'on sert un patron
   const c = clockOf(s, sky), w = workLine(s); hud.ckDay.textContent = c.d; hud.ckT.textContent = c.t; hud.ckSky.textContent = c.g;
   hud.ckWork.hidden = !w; if (w) { hud.ckWork.textContent = w.t; hud.ckWork.dataset.k = w.k; }
+  const q = w && quotaOf(s, s.playerIdx), on = q && !q.st; // objectif du jour chez le patron : barre, compte, rendement (en avance / en retard l'après-midi)
+  initHud.updateJobGoal(hud, on ? Math.floor(q.done) : 0, on ? q.tgt : 0, !on ? 0 : q.rate >= QUOTA.passRate ? 1 : s.minute >= 840 && q.rate < QUOTA.warnRate ? -1 : 0);
 }
 function setText(hud, key, node, txt) { if (hud.last[key] !== txt) { hud.last[key] = txt; node.textContent = txt; } }
 function setFlag(hud, key, node, cls, on) { if (hud.last[key] !== on) { hud.last[key] = on; node.classList.toggle(cls, on); } }
@@ -160,6 +163,19 @@ function hudTap(hud, x, y, cellKey, onPreview, onConfirm) {
   return 1;
 }
 initHud.tap = hudTap;
+initHud.mountJobGoal = (hud) => { // sous l'heure (v22.2) : icône du quota, barre, « 4/10 », icône du rendement
+  const box = el('div', 'hud-job-goal', hud.clock || hud.root); box.hidden = true;
+  box.innerHTML = '<i class="jg-ico jg-q"></i><span class="jg-bar"><b></b></span><span class="jg-val">0/0</span><i class="jg-ico jg-y"></i>';
+  box.querySelector('.jg-q').style.backgroundImage = 'url(./ui/ui_job_quota.webp)'; hud.jobGoal = box;
+  return box;
+};
+initHud.updateJobGoal = (hud, done, target, yieldState) => {
+  const box = hud.jobGoal || initHud.mountJobGoal(hud);
+  if (!(target > 0)) { box.hidden = true; return; }
+  box.hidden = false; box.querySelector('.jg-bar > b').style.width = Math.max(0, Math.min(100, Math.round((done / target) * 100))) + '%';
+  box.querySelector('.jg-val').textContent = done + '/' + target; box.classList.toggle('is-up', yieldState > 0); box.classList.toggle('is-low', yieldState < 0);
+  const y = box.querySelector('.jg-y'); y.hidden = !yieldState; y.style.backgroundImage = yieldState < 0 ? 'url(./ui/ui_job_yield_low.webp)' : 'url(./ui/ui_job_yield_up.webp)';
+};
 
 export function togglePhotoMode(hud, on) {
   hud.photo = on == null ? !hud.photo : !!on;

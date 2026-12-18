@@ -6,6 +6,7 @@
 // F = { put, putAbs } vient de gfx_flora (pas d'import croisé) : put pose sur le sol, putAbs à une hauteur donnée (surface de l'eau).
 import * as THREE from '../vendor/three.module.min.js';
 import { BIOME, treeChance } from './biome.js';
+import { hydroAt } from './flora_hydro.js';
 
 const _c = new THREE.Color(), _w = new THREE.Color(1, 1, 1);
 const hc = (x, y, k) => { let h = (x * 374761393 + y * 668265263 + k * 2246822519) | 0; h = Math.imul(h ^ (h >>> 13), 1274126177); return ((h ^ (h >>> 16)) >>> 0) / 4294967296; };
@@ -57,8 +58,9 @@ export function roadWeeds(F, ctx, x, y, gy, b, st) {
 
 // Milieu naturel (stade 5), case sans arbre : lisière et sous-bois. Rend le nombre de touffes d'herbe à retirer (ombre du couvert).
 export function naturalFlora(F, ctx, x, y, gy, b, cover) {
-  const mW = ctx && ctx.state ? moistureAt(ctx.state, x, y) : Math.max(b.m || 0, b.w || 0);
+  const hy = hydroAt(ctx && ctx.state, x, y), mW = hy < 0 ? Math.max(b.m || 0, b.w || 0) : hy; // humidité du sol (flora_hydro.js, eau proche) ; sans monde : celle du biome
   if (mW > 0.58 && cover === 0 && b.b !== BIOME.ALPINE && hc(x, y, 69) < (mW - 0.45) * 0.85) F.put(ctx, 'fern', x, y, gy, 69, 0.7 + mW * 0.5, 0.85 + mW * 0.65, 0.7 + mW * 0.5, (hc(x, y, 70) - 0.5) * 1.1, (hc(x, y, 68) - 0.5) * 1.1, _c.setRGB(0.68, 0.96, 0.56));
+  if (mW > 0.66 && cover === 0 && b.b !== BIOME.ALPINE && hc(x, y, 93) < (mW - 0.56) * 0.7) { const s = 0.85 + hc(x, y, 94) * 0.5; F.put(ctx, 'tuft', x, y, gy - 0.03, 93, s, s * (0.8 + mW * 0.35), s, (hc(x, y, 95) - 0.5) * 1.3, (hc(x, y, 96) - 0.5) * 1.3, _c.setRGB(0.82, 0.88, 0.74)); } // touffe luxuriante des sols mouillés (v22.2)
   const pot = treeChance(b), bi = b.b, h1 = hc(x, y, 61), h2 = hc(x, y, 62), h3 = hc(x, y, 63), jx = (h2 - 0.5) * 1.1, jz = (h3 - 0.5) * 1.1;
   if (pot > 0.07 && pot < 0.34 && cover === 0 && bi !== BIOME.ALPINE) { // manteau de la lisière : buissons, puis jeunes arbres qui avancent sur l'ouvert
     const e = 1 - Math.abs(pot - 0.2) / 0.14;
@@ -81,7 +83,7 @@ export function waterFlora(F, ctx, x, y, b, wl, gl) {
   const still = !b.rv, h1 = hc(x, y, 71), h2 = hc(x, y, 72), h3 = hc(x, y, 73);
   if (depth < 0.6 && h1 < (still ? 0.5 : 0.2) * (1 - depth / 0.65)) {
     const up = 0.75 + depth * 1.1;
-    F.put(ctx, 'reeds', x, y, gl, 74, 0.8 + h2 * 0.5, up * (0.9 + h3 * 0.5), 0.8 + h2 * 0.5, (h2 - 0.5) * 1.2, (h3 - 0.5) * 1.2, _c.setRGB(0.86, 0.92, 0.7));
+    F.put(ctx, h3 < 0.5 ? 'reedbank' : 'reeds', x, y, gl, 74, 0.8 + h2 * 0.5, up * (0.9 + h3 * 0.5), 0.8 + h2 * 0.5, (h2 - 0.5) * 1.2, (h3 - 0.5) * 1.2, _c.setRGB(0.86, 0.92, 0.7)); // joncs à massettes (v22.2) mêlés aux roseaux
   }
   if (!still || depth < 0.25 || depth > 1.4 || hc(x >> 2, y >> 2, 75) > 0.42) return; // colonies, pas de semis régulier
   const n = 1 + ((h2 * 3) | 0);
@@ -89,5 +91,6 @@ export function waterFlora(F, ctx, x, y, b, wl, gl) {
     const a = hc(x, y, 76 + i), c = hc(x, y, 80 + i), s = 0.8 + a * 0.6;
     F.putAbs(ctx, 'lily', x, y, wl + 0.012, 76 + i, s, 1, s, (a - 0.5) * 1.6, (c - 0.5) * 1.6, _c.setRGB(0.5 + c * 0.12, 0.66 + a * 0.1, 0.36));
   }
+  if (hc(x, y, 97) < 0.3) { const s = 0.85 + h1 * 0.4; F.putAbs(ctx, 'lilyp', x, y, wl + 0.004, 97, s, 1, s, (h3 - 0.5) * 1.1, (h1 - 0.5) * 1.1, _c.setRGB(0.8, 0.86, 0.78)); } // nappe de nénuphars en fleurs (v22.2)
   if (h3 < 0.16) F.putAbs(ctx, 'flower', x, y, wl + 0.02, 79, 0.9, 0.5, 0.9, (h1 - 0.5) * 1.2, (h2 - 0.5) * 1.2, h1 < 0.5 ? _c.setRGB(0.95, 0.93, 0.86) : _c.setRGB(0.92, 0.62, 0.7));
 }

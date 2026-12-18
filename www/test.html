@@ -1029,6 +1029,15 @@ ALL.push('ui_bars');
 Object.assign(EXPORTS, {
   ui_bars: 'BARS needFill needLevel initFill mountBars updateBars' });
 // <<< hud besoins combat
+// >>> assets v22.2 : listes ajoutées à part, pour ne pas heurter les lignes partagées (tools/addmod.mjs)
+CORE.push('flora_hydro', 'elem_look'); ALL.push('flora_hydro', 'elem_look', 'gfx_water22', 'vfx_elem', 'audio_elem');
+Object.assign(EXPORTS, {
+  flora_hydro: 'HYDRO hydroAt hydroLook',
+  elem_look: 'LOOK fieldLook workLook fireLife fireLook windLevel wadeDepth noticedBy cueOf',
+  gfx_water22: 'W22 loadWater22 stepWater22 WATER22',
+  vfx_elem: 'createElemFx spawnPuff feedElemFx stepElemFx',
+  audio_elem: 'ELEM_MIX stepElemAudio feedElemAudio wireElemAudio' });
+// <<< assets v22.2
 const assert = (c, m) => { if (!c) throw new Error(m || 'assertion'); };
 async function test(name, fn) { try { await fn(); results.push([true, name]); } catch (e) { results.push([false, name, e && (e.stack || e.message) || String(e)]); } }
 const src = (m) => (globalThis.__readSrc ? globalThis.__readSrc(m) : fetch(SRC + m + '.js').then((r) => r.text()));
@@ -2345,7 +2354,8 @@ await test('Sons v2 : musique de combat selon le danger, son 3D, mimiques et ém
 });
 await test('Sons réels : vrais enregistrements libres préférés à la synthèse, boucles sans couture, voix enregistrées des habitants', async () => {
   const AF = await import(SRC + 'audio_files.js'), SY = await import(SRC + 'audio_synth.js'), AN = await import(SRC + 'audio_nature.js'), VM = await import(SRC + 'voice_mimic.js'), E5 = await import(SRC + 'audio_eav5.js');
-  for (const k in AF.REAL) assert(SY.SYNTH[k] || /^(nat_|mus_|fol_)/.test(k) || E5.EAV5_REAL[k], 'repli de synthèse : ' + k); // fol_ : chargés d'avance (audio_clips.js) ; EAV-5 : joué seulement décodé, sinon le son de main (audio_v22)
+  const AE = await import(SRC + 'audio_elem.js');
+  for (const k in AF.REAL) assert(SY.SYNTH[k] || /^(nat_|mus_|fol_)/.test(k) || E5.EAV5_REAL[k] || AE.ELEM_MIX[k], 'repli de synthèse : ' + k); // fol_ : chargés d'avance (audio_clips.js) ; EAV-5 : joué seulement décodé, sinon le son de main (audio_v22) ; EAV-6 (audio_elem, v22.2) : joué une fois décodé
   for (const k in AF.REAL) if (k.startsWith('nat_')) assert(AN.NATURE_PLAY[k.slice(4)], 'nature rattachée : ' + k);
   for (const k in AF.VOICES) assert(k === 'chat' || VM.MIMICS[k], 'mimique : ' + k);
   const loads = [], buf = new Map(), prm = () => ({ value: 0 }), node = () => ({ connect() {}, start() {}, stop() {}, gain: prm(), playbackRate: prm(), frequency: prm(), buffer: null, loop: false });
@@ -11236,6 +11246,67 @@ await test('HUD besoins / combat : Soif, Faim, Sommeil à droite du portrait du 
   root.remove(); cssL.remove();
 });
 // <<< tests hud besoins combat
+// >>> tests assets v22.2
+await test('Assets v22.2 : modèles, eau et sol humide, feu, vapeur, vent, interface et sons EAV-6 branchés sur le moteur (rien sauvegardé)', async () => {
+  const FH = M.flora_hydro || await import(SRC + 'flora_hydro.js'), EL = M.elem_look || await import(SRC + 'elem_look.js'), EW = M.elem_water, G = M.grid;
+  const AE = await import(SRC + 'audio_elem.js'), AF = M.audio_files || await import(SRC + 'audio_files.js'), AV = M.audio_eav5 || await import(SRC + 'audio_eav5.js');
+  const W2 = await import(SRC + 'gfx_water22.js'), US = await import(SRC + 'ui_status.js'), ED = M.elem_decay;
+  // Flore nourrie par l'eau : plus haute, plus dense, plus verte près de l'eau ; rien sans monde
+  const dry = FH.hydroLook(0.05, {}), wet = FH.hydroLook(0.95, {});
+  assert(wet.hk > dry.hk && wet.dk > dry.dk && wet.ro < dry.ro, 'humide : herbe plus haute et plus dense (' + dry.hk.toFixed(2) + ' -> ' + wet.hk.toFixed(2) + ')');
+  assert(FH.hydroAt({}, 0, 0) === -1, 'sans monde : pas d\'humidité (repli du biome)');
+  const s = createWorldState(7); M.collide.installCollide(s, G.getCell); s.minute = 12 * 60; s.weather = 0;
+  const hero = spawn(s, { gridX: 0, gridY: 0, bitFlags: FL.PLAYER | FL.ALIVE }); s.playerIdx = hero;
+  s.ext[hero] = { perks: [], traits: [], inv: { meat: 2 }, gear: { weapon: 'fists', armor: null }, spells: {}, points: 0 };
+  let shallow = null, deep = null;
+  for (let y = -90; y <= 90 && (!shallow || !deep); y++) for (let x = -90; x <= 90 && (!shallow || !deep); x++) {
+    const v = G.getCell(s.grid, x, y); if ((v & 15) !== 4 || ((v >> 10) & 3) === 3) continue; const d = EW.waterDepthAt(s, x, y);
+    if (!shallow && d >= 0.3 && d <= 0.8) shallow = [x, y]; if (!deep && d > 1.2) deep = [x, y];
+  }
+  assert(shallow && deep, 'eau guéable et eau profonde trouvées');
+  const h1 = FH.hydroAt(s, shallow[0], shallow[1]), h0 = FH.hydroAt(s, 0, 0); assert(h1 >= 0.8 && FH.hydroAt(s, shallow[0], shallow[1]) === h1 && FH.hydroAt.size() >= 2, 'humidité lue au moteur, gardée en cache (' + h0.toFixed(2) + ' / ' + h1.toFixed(2) + ')');
+  // Ce que le travail et les champs montrent
+  assert(EL.fieldLook({ crop: null }) === 'prop_field_tilled' && EL.fieldLook({ crop: 'wheat', stage: 0.05 }) === 'prop_field_sprouts' && EL.fieldLook({ crop: 'wheat', stage: 0.9 }) === 'crop_stage3', 'champ : labouré, germé, puis épis');
+  assert(EL.workLook({ active: 1, kind: 'mine', stage: 'extract' }) === 'prop_ore_vein_mined' && EL.workLook({ active: 1, kind: 'chop', stage: 'split' }) === 'prop_fresh_logs_pile' && EL.workLook({ active: 1, kind: 'mine', stage: 'chip' }) === '', 'travail : filon ouvert à l\'extraction, bûches au débitage, rien avant');
+  // Vie d'un feu : boucles, flamme, fumée
+  const g1 = EL.fireLife.gains(1, [0, 0]), g2 = EL.fireLife.gains(0.2, [0, 0]), sh = EL.fireLife.shape(0.05, [0, 0, 0, 0]);
+  assert(g1[0] > 0.95 && g2[0] === 0 && g2[1] > 0.4 && sh[0] === 0 && sh[2] > 0.24, 'feu vif puis braises (sons), flamme coupée sous 8 %, fumée au déclin');
+  assert(EL.fireLook({ fuel: 30 }) === 'prop_firepit_active' && EL.fireLook(null) === 'prop_firepit_embers_ash', 'foyer vif, puis cendres');
+  assert(EL.windLevel.tier(0.34, 0) === 0 && EL.windLevel.tier(0.4, 0) === 1 && EL.windLevel.tier(0.9) === 2, 'paliers du vent avec marge (pas d\'oscillation au seuil)');
+  // Gué : profondeur où l'on patauge, pas lourd dès 0,22 m
+  setNpc(s, hero, { gridX: shallow[0], gridY: shallow[1] }); const wd = EL.wadeDepth(s, hero);
+  assert(wd >= EL.LOOK.wadeStep && AE.stepElemAudio.wade(s, shallow[0], shallow[1]) === 'step_wade' && AE.stepElemAudio.wade(s, 0, 0) === '', 'dans le gué (' + wd.toFixed(2) + ' m) : pas lourd ; au sec : pas ordinaire');
+  setNpc(s, hero, { gridX: 0, gridY: 0 }); assert(EL.wadeDepth(s, hero) === 0, 'au sec : pas de gerbe');
+  // Signaux des événements du moteur
+  const out = EL.cueOf({ t: 'fire_out', x: 0, y: 0 }, s), drown = EL.cueOf({ t: 'fire_out', x: shallow[0], y: shallow[1] }, s);
+  assert(out.snd === 'el_fire_die' && out.fx === 'ash' && drown.snd === 'el_fire_quench' && drown.fx === 'steam', 'feu mort : cendres ; feu noyé : vapeur');
+  assert(EL.cueOf({ t: 'work_stage', kind: 'chop', stage: 'fell' }, s).snd === 'work_axe_wood' && EL.cueOf({ t: 'work_stage', kind: 'chop', stage: 'notch' }, s) === null, 'le travail sonne quand l\'étape aboutit, pas au début');
+  assert(EL.cueOf({ t: 'quota_done', idx: hero }, s).ui === 1 && EL.cueOf({ t: 'placed' }, s) === null, 'objectif du métier : signal d\'interface');
+  // Sens : vu, entendu, rien (souvenirs frais de npc_sense)
+  const npc = spawn(s, { gridX: 3, gridY: 0, bitFlags: FL.ALIVE }); s.wt = s.wt || {}; s.tick = 500;
+  s.wt.sense = { mem: new Map([[npc, [{ src: hero, kind: 'sound', t: 490 }]]]) }; assert(EL.noticedBy(s, npc) === 1, 'entendu');
+  s.wt.sense.mem.get(npc).push({ src: hero, kind: 'sight', t: 495 }); assert(EL.noticedBy(s, npc) === 2, 'vu');
+  s.tick = 900; assert(EL.noticedBy(s, npc) === 0, 'souvenir trop vieux : rien');
+  // Sons EAV-6 : familles déclarées, boucles sans couture, niveaux réglés, vent par beau temps
+  for (const k of ['el_fire_die', 'el_fire_quench', 'el_wind_gust', 'sig_job_done', 'sig_job_tick', 'sig_perc_heard', 'sig_perc_seen', 'step_wade', 'work_axe_wood', 'work_harvest', 'work_hoe', 'work_pick_ore', 'work_tree_fall'])
+    assert(AF.REAL[k] === 4 && AE.ELEM_MIX[k] > 0 && AE.ELEM_MIX[k] <= 1, k + ' : 4 variantes, niveau réglé');
+  for (const k of ['amb_fire_bright', 'amb_fire_embers', 'amb_water_lake', 'amb_wind_high', 'amb_wind_low', 'amb_wind_mid']) assert(AF.LOOP_LEN[k] === 20, k + ' : boucle de 20 s');
+  assert(AV.windBed(0, 1, 1)[0] === 'amb_wind_mid' && AV.windBed(1, 1, 2)[1] === 0.6 && AV.windBed(0, 5, 0)[0] === 'amb_wind_cliff' && AV.windBed(2, 1, 2)[0] === 'amb_wind_gusts' && AV.windBed(0, 1)[0] === 'amb_wind_breeze', 'vent : boucle selon le vent du moteur par beau temps, pluie et sommets inchangés');
+  // Interface : seuils de fraîcheur du moteur, icônes des sens
+  assert(US.statusIcons.foodBadge(1)[0] === 'ui_food_fresh' && US.statusIcons.foodBadge((ED.DECAY.freshMin + ED.DECAY.staleMin) / 2)[0] === 'ui_food_stale' && US.statusIcons.foodBadge(0.05)[0] === 'ui_food_rotten', 'vivres : frais, rassis, avarié (seuils d\'elem_decay)');
+  assert(US.statusIcons.senseBadge('ear', true)[0] === 'ui_sense_ear_alert' && US.statusIcons.senseBadge('eye', false)[0] === 'ui_sense_eye_idle', 'sens : œil, oreille, alerte ou calme');
+  // Shaders : extraits sans commentaire, défilement de l'eau borné (modulo 1), uV22 à 0 tant que les textures manquent
+  for (const k in W2.WATER22) assert(!/\/\/|\/\*/.test(W2.WATER22[k]), 'GLSL ' + k + ' sans commentaire');
+  const wv = { x: 0.9, y: -0.4 }; for (let i = 0; i < 2000; i++) W2.stepWater22(0.5, wv);
+  const fl = W2.W22.uWaterFlow.value; assert([fl.x, fl.y, fl.z, fl.w].every((v) => v >= 0 && v < 1) && W2.W22.uV22.value === 0, 'rides : décalage modulo 1 ; v22.1 tant que les textures ne sont pas chargées');
+  assert(!JSON.stringify(s.w || {}).includes('hydro'), 'rien de nouveau dans la sauvegarde');
+  if (HAS_DOM) { // objectif du patron sous l'heure : caché sans quota, barre et rendement sinon
+    const H = await import(SRC + 'ui_hud.js'), clock = document.createElement('div'), hud = { root: clock, clock };
+    H.initHud.updateJobGoal(hud, 0, 0, 0); assert(hud.jobGoal && hud.jobGoal.hidden, 'sans quota : caché');
+    H.initHud.updateJobGoal(hud, 4, 10, -1); assert(!hud.jobGoal.hidden && hud.jobGoal.querySelector('.jg-bar > b').style.width === '40%' && hud.jobGoal.classList.contains('is-low') && hud.jobGoal.querySelector('.jg-val').textContent === '4/10', 'quota 4/10 en retard : barre 40 %, rouge');
+  }
+});
+// <<< tests assets v22.2
 const ok = results.filter((r) => r[0]).length;
 const lines = results.map((r) => (r[0] ? '✅ ' : '❌ ') + r[1] + (r[2] ? '\n   ' + r[2] : ''));
 globalThis.__RESULTS__ = { ok, total: results.length, lines };

@@ -133,7 +133,7 @@ export function makeWaterNormal() { // normal map procédurale périodique (ondu
   c.getContext('2d').putImageData(id, 0, 0);
   const t = tex(c, false);
   const img = typeof Image !== 'undefined' ? new Image() : null;
-  if (img) { img.onload = () => { c.getContext('2d').drawImage(img, 0, 0, S, S); t.needsUpdate = true; }; img.onerror = () => {}; img.src = './textures/tex_water_normal.webp'; }
+  if (img) { img.onload = () => { c.getContext('2d').drawImage(img, 0, 0, S, S); t.needsUpdate = true; }; img.onerror = () => { if (!img.src.endsWith('/tex_water_normal.webp')) img.src = './textures/tex_water_normal.webp'; }; img.src = './textures/tex_water_normal_v22.webp'; } // v22.2 : normale sans perte, repli sur l'ancienne
   return t;
 }
 

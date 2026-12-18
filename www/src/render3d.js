@@ -7,7 +7,7 @@ import { createXray, drawPasses, sleepWhenHidden } from './gfx_passes.js';
 import { createLighting, setLightingTier, updateLighting, updateWorldUniforms } from './gfx_lighting.js';
 import { createPostFx } from './gfx_postfx.js';
 import { createCameraRig, updateCamera, setZoomTier, trackTransitions } from './gfx_camera.js';
-import { createVfxEngine, stepVfx } from './vfx3d.js'; import { createHeardVfx, stepHeardVfx } from './vfx_heard.js';
+import { createVfxEngine, stepVfx } from './vfx3d.js'; import { createElemFx, stepElemFx } from './vfx_elem.js'; import { createHeardVfx, stepHeardVfx } from './vfx_heard.js';
 import { createPhysicsFx, stepPhysicsFx } from './vfx_physics.js';
 import { createFloatingTexts, stepFloatingTexts } from './vfx_text.js';
 import { createPerfMonitor, stepPerf } from './gfx_perf.js';
@@ -48,7 +48,7 @@ export function initRenderer(canvas, opts = {}) {
     fires: new Float32Array(32 * 3), fireCount: 0, hmap: new Float32Array(64 * 64), grid: null, xray: null, xrayBits: 0
   };
   createTerrain(ctx); createLighting(ctx); createCameraRig(ctx); createXray(ctx); preloadZone(1); placeLocationSets(ctx, LOCATIONS); createFire(ctx);
-  createFlora(ctx); createVfxEngine(ctx); createHeardVfx(ctx); createPhysicsFx(ctx); createPerfMonitor(ctx); createFloatingTexts(ctx, typeof document !== 'undefined' ? document.getElementById('hud') : null);
+  createFlora(ctx); createVfxEngine(ctx); createElemFx(ctx); createHeardVfx(ctx); createPhysicsFx(ctx); createPerfMonitor(ctx); createFloatingTexts(ctx, typeof document !== 'undefined' ? document.getElementById('hud') : null);
   ctx.onResize = () => resize(ctx);
   ctx.perf.apply = (k) => { renderer.setPixelRatio(ctx.basePR * k); resize(ctx); GLOBAL_UNIFORMS.uDetail.value = ctx.tier > 0 && k > 0.76 ? 1 : 0; }; // résolution adaptative ; sous 80 % le relief du sol (2 lectures d'atlas) ne se voit plus : coupé
   window.addEventListener('resize', ctx.onResize);
@@ -167,7 +167,7 @@ export function renderFrame(ctx, snap, dt) {
 
 // Environnement par frame (appelé par main) : uniforms globaux, caméra cinématique, lumière Z1-Z5, fondus. Hors liste d'exports figée.
 renderFrame.world = (ctx, s, p, dt, shake = 0) => {
-  ctx.grid = s.grid; ctx.combatOn = !!s.combat;
+  ctx.grid = s.grid; ctx.state = s; ctx.combatOn = !!s.combat; // ctx.state : l'humidité du sol nourrit la flore (flora_hydro.js, lu par gfx_flora au prochain syncChunks)
   stepPerf(ctx, dt, (t) => { setQualityTier(ctx, t); s.settings.tier = t; }); // garde 60 FPS : baisse auto du Tier
   updateWorldUniforms(s, dt);
   updateCamera.frame(ctx, s, p); if (updateCamera(ctx, p.gridX * 2, p.gridY * 2, dt, shake)) resize(ctx);
@@ -177,7 +177,7 @@ renderFrame.world = (ctx, s, p, dt, shake = 0) => {
   trackTransitions(ctx, p.zone || 1, (getCell(s.grid, p.gridX, p.gridY) >> 23) & 1);
   updateSetPieces(ctx, p.gridX * 2, p.gridY * 2, dt, ctx.onIndoor); stepFire(ctx); // feux vivants : flammes, braises, fumée
   if (ctx.onAudioFrame) ctx.onAudioFrame(s, dt, p.gridX * 2, p.gridY * 2);
-  stepVfx(ctx.vfx, dt, ctx.tier, s.weather, GLOBAL_UNIFORMS.uWinterFactor.value); stepHeardVfx(ctx.heardVfx, dt, s); stepPhysicsFx(ctx.phys, dt, s.blocked); stepFloatingTexts(ctx.floatText, dt);
+  stepVfx(ctx.vfx, dt, ctx.tier, s.weather, GLOBAL_UNIFORMS.uWinterFactor.value); stepHeardVfx(ctx.heardVfx, dt, s); stepElemFx(ctx.elemFx, dt, s); stepPhysicsFx(ctx.phys, dt, s.blocked); stepFloatingTexts(ctx.floatText, dt);
   updateNpcLife(ctx, s, p, dt); // PNJ : routines -> clips, regard, barks
   stepCarryGfx(ctx, s, p, dt); // ce que chacun porte se voit : fourreau, dos, bandoulière, sac, outils ; lame tirée ou rangée (gfx_carry.js)
   stepWeatherFx(ctx, s, dt); stepBuild(ctx, s, p, dt); stepWorldGfx(ctx, s, p, dt); stepHeftGfx(ctx, s, p, dt); stepDecor(ctx, dt); // modèles Bloc 5 : construction, cultures, filons, cadavres, port (gfx_build.js)

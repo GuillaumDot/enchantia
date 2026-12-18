@@ -10,6 +10,7 @@ import { patchSegWave } from './beast_still.js';
 import { SETTLEMENTS } from './settlement.js';
 import { spawnDecal } from './vfx3d.js';
 import { groundSmooth } from './loco.js'; // hauteur d'une case, exacte même hors de la fenêtre du relief
+import { fieldLook, workLook } from './elem_look.js'; // pack v22.2 : champ labouré / germé, filon entamé, bûches débitées
 
 const FL = MATH_CAPS.FLAGS, FAR = 22, N = {};
 export const BUILT = Object.freeze({ wall_wood: 'wall_wood', wall_stone: 'wall_stone', forge_master: 'forge_master', mill: 'mill', bed: 'int_bed', table: 'int_table_wood',
@@ -17,7 +18,7 @@ export const BUILT = Object.freeze({ wall_wood: 'wall_wood', wall_stone: 'wall_s
 const LIT = { forge_master: [0, 1.0, 0, 0.7] }; // foyer de la grande forge : flammes + lumière (gfx_fire)
 const TAU = Math.PI * 2;
 
-function state(ctx) { return ctx.build || (ctx.build = { objs: new Map(), seen: new Set(), t: 9, ore: 9, cx: 1e9, cy: 1e9, port: null, boat: null, time: 0, lf: 0, leaf: new Set() }); }
+function state(ctx) { return ctx.build || (ctx.build = { objs: new Map(), seen: new Set(), t: 9, ore: 9, cx: 1e9, cy: 1e9, port: null, boat: null, time: 0, lf: 0, leaf: new Set(), mined: new Set() }); }
 const groundY = (ctx, x, y) => { const h = groundSmooth.cell(ctx.hmap, x, y); return Number.isFinite(h) ? h : 0.1; };
 const waterY = (ctx, x, y, d) => { const w = ctx.wmap ? groundSmooth.cell(ctx.wmap, Math.round(x), Math.round(y)) : NaN; return w === w ? w : d; }; // niveau de l'eau de la case (relief.js), d si elle est à sec
 
@@ -53,11 +54,21 @@ function syncStructures(ctx, B, s, p) {
   }
 }
 
-function syncFields(ctx, B, s, p) { // 3 stades de croissance (ecology.js : f.stage 0..1)
+function syncFields(ctx, B, s, p) { // labouré, germé (v22.2 : sillons tous dans le même sens), puis 3 stades de croissance (ecology.js : f.stage 0..1)
   for (const f of s.fields) {
-    if (f.crop === null || f.crop === undefined || Math.abs(f.x - p.gridX) > FAR || Math.abs(f.y - p.gridY) > FAR) continue;
-    const st = f.stage >= 0.8 ? 3 : f.stage >= 0.34 ? 2 : 1;
-    want(ctx, B, 'f' + f.x + ',' + f.y, 'crop_stage' + st, f.x * 2, groundY(ctx, f.x, f.y), f.y * 2, (hash2D(f.x, f.y, 7) & 3) * Math.PI / 2);
+    if (Math.abs(f.x - p.gridX) > FAR || Math.abs(f.y - p.gridY) > FAR) continue;
+    const key = fieldLook(f), furrow = key.startsWith('prop_');
+    want(ctx, B, 'f' + f.x + ',' + f.y, key, f.x * 2, groundY(ctx, f.x, f.y) - (furrow ? 0.03 : 0), f.y * 2, furrow ? (hash2D(f.x, f.y, 7) & 1) * Math.PI : (hash2D(f.x, f.y, 7) & 3) * Math.PI / 2, furrow ? 1.2 : 1);
+  }
+}
+
+function syncWork(ctx, B, s, p) { // travail en cours (work_act.js) : le filon s'ouvre sous la pioche, les bûches débitées attendent au pied de l'arbre
+  B.mined.clear(); const W = s.wt && s.wt.workAct; if (!W || !W.size) return;
+  for (const r of W.values()) {
+    const k = workLook(r); if (!k || Math.abs(r.x - p.gridX) > FAR || Math.abs(r.y - p.gridY) > FAR) continue;
+    if (k === 'prop_ore_vein_mined') { B.mined.add(r.x + ',' + r.y); continue; }
+    const n = getNpc(s, r.idx, N), dx = Math.sign(n.gridX - r.x) * 0.95, dy = Math.sign(n.gridY - r.y) * 0.95;
+    want(ctx, B, 'w' + r.idx, k, r.x * 2 + dx, groundY(ctx, r.x, r.y), r.y * 2 + dy, ((hash2D(r.x, r.y, 11) >>> 0) % 628) / 100, 0.7);
   }
 }
 
@@ -85,7 +96,7 @@ function syncOres(ctx, B, s, p) { // un filon par case de minerai visible (même
 }
 function placeOres(ctx, B) {
   const o = B.ores || [];
-  for (let i = 0; i < o.length; i += 4) want(ctx, B, 'o' + o[i] + ',' + o[i + 1], 'ore_' + ORES[o[i + 2]].key, o[i] * 2, groundY(ctx, o[i], o[i + 1]) - 0.05, o[i + 1] * 2, ((o[i + 3] >>> 8) % 628) / 100, 0.9 + ((o[i + 3] >>> 4) & 7) * 0.04);
+  for (let i = 0; i < o.length; i += 4) want(ctx, B, 'o' + o[i] + ',' + o[i + 1], B.mined.has(o[i] + ',' + o[i + 1]) ? 'prop_ore_vein_mined' : 'ore_' + ORES[o[i + 2]].key, o[i] * 2, groundY(ctx, o[i], o[i + 1]) - 0.05, o[i + 1] * 2, ((o[i + 3] >>> 8) % 628) / 100, 0.9 + ((o[i + 3] >>> 4) & 7) * 0.04);
 }
 
 function findPort(s) { // rive la plus proche de la taverne du port : ponton côté terre vers -Z, côté eau vers +Z
@@ -133,7 +144,7 @@ export function stepBuild(ctx, s, p, dt) { // par frame : pivots ; 2 fois par se
   if ((B.t += dt) > 0.5 && ctx.hmap) {
     B.t = 0; B.seen.clear();
     if ((B.ore += 0.5) > 4 || Math.abs(B.cx - p.gridX) + Math.abs(B.cy - p.gridY) > 3) { B.ore = 0; B.cx = p.gridX; B.cy = p.gridY; syncOres(ctx, B, s, p); }
-    syncStructures(ctx, B, s, p); syncFields(ctx, B, s, p); syncCorpses(ctx, B, s, p); placeOres(ctx, B); syncPort(ctx, B, s, p); syncWater(ctx, B, s, p); leafLitter(ctx, B, s, p);
+    syncStructures(ctx, B, s, p); syncFields(ctx, B, s, p); syncCorpses(ctx, B, s, p); syncWork(ctx, B, s, p); placeOres(ctx, B); syncPort(ctx, B, s, p); syncWater(ctx, B, s, p); leafLitter(ctx, B, s, p);
     for (const [id, o] of B.objs) if (!B.seen.has(id)) drop(ctx, B, id, o);
     B.mills = (ctx.setPieces || []).filter((a) => a.userData.key === 'bldg_mill');
   }

@@ -242,3 +242,13 @@ body.diorama .hud-hint { top: auto; bottom: calc(var(--pad-b) + 10px); max-width
 .pb-row.crit .pb-fill { background: linear-gradient(90deg, #6a120c, var(--blood-hi)); }
 #hud:not(.in-combat) .pp-hp { display: none; } /* hors combat, la Vie cède la place aux besoins */
 @media (max-height: 380px) { .hud-hero .pb-track { width: 96px; } .pb-track { width: 48px; } }
+/* v22.2 : objectif du patron sous l'heure, fraîcheur des vivres, sens des habitants (icônes ui_job_*, ui_food_*, ui_sense_*) ; [hidden] gagne (règle globale) */
+.hud-job-goal { display: inline-flex; align-items: center; gap: 5px; margin-top: 3px; padding: 2px 7px; background: rgba(14,16,20,.84); border: 1px solid rgba(217,138,60,.42); border-radius: 3px;
+  color: #e6dfd3; font: 600 11px Georgia, serif; transition: opacity .18s ease, border-color .18s ease; }
+.hud-job-goal.is-low { border-color: rgba(143,36,36,.85); color: #e2b8b0; } .hud-job-goal.is-up { border-color: rgba(217,138,60,.85); color: #f0dfb8; }
+.hud-job-goal .jg-ico { width: 20px; height: 20px; flex: 0 0 20px; background: center / contain no-repeat; }
+.hud-job-goal .jg-bar { width: 48px; height: 5px; background: #22201d; border: 1px solid #3d3a35; overflow: hidden; }
+.hud-job-goal .jg-bar > b { display: block; height: 100%; width: 0%; background: #d98a3c; transition: width .2s ease; } .hud-job-goal.is-low .jg-bar > b { background: #8f2424; }
+.hud-job-goal .jg-val { min-width: 28px; text-align: right; font-variant-numeric: tabular-nums; }
+.ui-badge-food, .ui-badge-sense { display: inline-flex; width: 24px; height: 24px; background: center / contain no-repeat; vertical-align: middle; transition: opacity .16s ease; }
+.inv-cell .inv-fresh { position: absolute; left: 2px; top: 2px; width: 18px; height: 18px; pointer-events: none; }

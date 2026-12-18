@@ -15,7 +15,7 @@ import { ROOT, www } from './lib/repo.mjs';
 
 const LO = 0.12, HI = 1.8, CELL = 0.04, argv = process.argv.slice(2), has = (k) => argv.includes(k), opt = (k) => { const i = argv.indexOf(k); return i >= 0 ? argv[i + 1] : null; };
 const DIR = path.join(www(), 'models'), OUT = path.join(ROOT, 'www', 'src', 'foot_data.js');
-const SKIP = /^(beast_|human_|hm_|wpn_|armor_|prost_|ambient_|crop_|corpse_|tree_|bush_|fern_|grass_|reeds_|bldg_|house_|tavern_|stilt_|castle_|watchtower|palisade|wall_|roof|cave_|archway|bridge_|throne|prop_door|prop_portcullis)/, MASK = 0.2; // êtres, pièces portées, végétation (gfx_flora a ses bosses)
+const SKIP = /^(beast_|human_|hm_|wpn_|armor_|prost_|ambient_|crop_|corpse_|tree_|bush_|fern_|grass_|reeds_|bldg_|house_|tavern_|stilt_|castle_|watchtower|palisade|wall_|roof|cave_|archway|bridge_|throne|prop_door|prop_portcullis|prop_reeds_|prop_wetland_|prop_water_lil|prop_field_)/, MASK = 0.2; // êtres, pièces portées, végétation (gfx_flora a ses bosses)
 
 function glb(file) { // { json, bin } d'un .glb
   const b = fs.readFileSync(file), jl = b.readUInt32LE(12), json = JSON.parse(b.subarray(20, 20 + jl).toString('utf8'));
