@@ -4,7 +4,7 @@
 // du moment : 'wound' (sang versé sans raison : brute, brigand, agresseur) ou 'fend' (à bon droit : on repousse un brigand ou une bête,
 // on rend le coup reçu, la garde arrête un recherché). Une bête sauvage laisse 'maul' au nom de son espèce ; la bête de quelqu'un
 // engage son maître. Héros = PNJ : même écoute, mêmes règles. Lu par blood_seen.js (qui sait quoi), blood_talk.js (le dialogue),
-// et par tout ce qui lit memo (sentiments, veillées, avis). justOf.law : le fil des lois et de la morale peut trancher à la place.
+// et par tout ce qui lit memo (sentiments, veillées, avis). justOf.hook : le fil des lois et de la morale peut trancher à la place.
 import { MATH_CAPS } from './data_world.js';
 import { getNpc } from './state.js';
 import { beastKind } from './herd.js';
@@ -46,9 +46,9 @@ export function wantedHere(s, d, a) {
   return (L && L[0] >= BLOOD.law) || getNpc(s, d, D).bountyOrDebt > 0;
 }
 
-// a frappe d : bien (1), ni bien ni mal (0 : une bête, un accident), mal (-1). Lu au moment du coup ; justOf.law tranche s'il est posé.
+// a frappe d : bien (1), ni bien ni mal (0 : une bête, un accident), mal (-1). Lu au moment du coup ; justOf.hook tranche s'il est posé.
 export function justOf(s, a, d) {
-  if (justOf.law) { const r = justOf.law(s, a, d); if (r === 1 || r === 0 || r === -1) return r; }
+  if (justOf.hook) { const r = justOf.hook(s, a, d); if (r === 1 || r === 0 || r === -1) return r; }
   if (!(a >= 0) || a >= s.npcCount) return 0;
   const n = getNpc(s, a, A), v = getNpc(s, d, D), ea = s.ext[a] || E0;
   if (n.bitFlags & FL.BEAST) return 0;
@@ -60,7 +60,7 @@ export function justOf(s, a, d) {
   if (cls(n, ea) === 0 && n.faction === 1 && wantedHere(s, d, a)) return 1; // la garde arrête un recherché
   return -1;
 }
-justOf.law = null; // LINK fil « lois, bien et mal » : f(s, a, d) -> 1 | 0 | -1 (undefined : on garde la règle d'ici)
+justOf.hook = null; // LINK posé par le fil « lois, bien et mal » : f(s, a, d) -> 1 | 0 | -1 (undefined : on garde la règle d'ici)
 
 // Ceux qui ont vu le coup, les plus proches d'abord : le héros s'il est là (héros = PNJ), puis les habitants. Ils sauront qui.
 function seenBy(s, a, d, v) {

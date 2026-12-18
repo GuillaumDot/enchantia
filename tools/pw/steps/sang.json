@@ -1,0 +1,36 @@
+[
+ {
+  "at": [
+   40,
+   52
+  ],
+  "hour": 11.02,
+  "wait": 20,
+  "eval": "import('./src/fx_router.js').then(() => { if (!window.__blt) { window.__blt = 1; const T = s.taps || (s.taps = []); T.push((s2, ev) => { for (const e of ev) if (e.t === 'blood_seen') (window.__bl = window.__bl || []).push([e.by, e.k, e.how, e.line, e.ans, e.then].join(' | ')); }); } return 'ok'; })"
+ },
+ {
+  "eval": "Promise.all(['state','blood_who','wounds','memo'].map((m) => import('./src/' + m + '.js'))).then(([ST, BW, W, MM]) => {\n  const me = s.playerIdx, p = ST.getNpc(s, me, {}), L = [];\n  const free = (x, y) => { for (let r = 0; r < 6; r++) for (let dx = -r; dx <= r; dx++) for (let dy = -r; dy <= r; dy++) if (!s.blocked(x + dx, y + dy)) return [x + dx, y + dy]; return [x, y]; };\n  const put = (i, x, y) => { const [fx, fy] = free(x, y), n = ST.getNpc(s, i, {}); ST.setNpc(s, i, { gridX: fx, gridY: fy, bitFlags: n.bitFlags & ~(2048 | 4 | 8192) }); if (s.rt && s.rt[i]) s.rt[i].in = 0; };\n  for (let i = 0; i < s.npcCount; i++) { const n = ST.getNpc(s, i, {}); if (i === me || !(n.bitFlags & 1) || n.bitFlags & 6402 || (n.ageLife & 7) < 3 || n.faction !== 1 || (s.ext[i] || {}).follow) continue; L.push([Math.abs(n.gridX - p.gridX) + Math.abs(n.gridY - p.gridY), i]); }\n  L.sort((a, b) => a[0] - b[0]);\n  const v = L[0][1], a = L[1][1], w1 = L[2][1], w2 = L[3][1], kin = MM.kinOf(s, v).find((k) => (ST.getNpc(s, k, {}).bitFlags & 1) && (ST.getNpc(s, k, {}).ageLife & 7) >= 3);\n  const hx = p.gridX + 16, hy = p.gridY;\n  put(v, hx, hy); put(a, hx + 1, hy); put(w1, hx + 2, hy + 1);\n  const ok = BW.bloodHit(s, a, v); W.markZone(s, v, 0, { cut: 2, blood: 2 }); ST.setNpc(s, v, { injuryFlags: ST.getNpc(s, v, {}).injuryFlags | 32, hp: Math.max(4, ST.getNpc(s, v, {}).hp - 6) });\n  put(v, p.gridX + 2, p.gridY); put(a, p.gridX + 30, p.gridY); put(w1, p.gridX + 4, p.gridY + 1); put(w2, p.gridX + 3, p.gridY - 2); if (kin != null) put(kin, p.gridX + 5, p.gridY - 1);\n  if (s.bsn) s.bsn.w.clear(); window.__bv = v;\n  return { ok, v, a, w1, w2, kin, m: BW.bloodOf(s, v), heroKnows: MM.holds(s, me, BW.bloodOf(s, v)), w1Knows: MM.holds(s, w1, BW.bloodOf(s, v)) };\n})",
+  "zoom": -3,
+  "wait": 4,
+  "shot": "/mnt/project-files/rendu/sang_temoins.png"
+ },
+ {
+  "wait": 2,
+  "shot": "/mnt/project-files/rendu/sang_temoins2.png",
+  "eval": "(() => { const L = (window.__bl = window.__bl || []); return L.slice(-8); })()"
+ },
+ {
+  "eval": "import('./src/ui_dialog.js').then((UD) => { UD.openDialog(app, window.__bv); return [...document.querySelectorAll('button')].map((b) => b.textContent).filter(Boolean).slice(0, 12); })"
+ },
+ {
+  "wait": 3,
+  "shot": "/mnt/project-files/rendu/sang_dialogue.png"
+ },
+ {
+  "eval": "(() => { const b = [...document.querySelectorAll('button')].find((x) => /Qui t'a fait/.test(x.textContent)); if (b) b.click(); return b ? b.textContent : null; })()"
+ },
+ {
+  "wait": 5,
+  "shot": "/mnt/project-files/rendu/sang_reponse.png"
+ }
+]

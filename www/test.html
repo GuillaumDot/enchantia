@@ -10650,7 +10650,7 @@ await test('Sang versé : qui a blessé qui (souvenir daté, vu par qui), bien o
   const L = M.repute.soc(s).law, tn = M.repute.placeAt(x, y); L[tn] = [3, 40, s.day, 0];
   assert(BW.justOf(s, g, me) === 1, 'la garde arrête un recherché : à bon droit'); delete L[tn];
   s.ext[c].feud = s.day + 1; assert(BW.justOf(s, me, c) === -1, 'il en veut au héros pour une faute : le frapper, c\'est mal'); s.ext[c].feud = 0;
-  BW.justOf.law = (s2, x2, d2) => (d2 === c ? 1 : undefined); assert(BW.justOf(s, me, c) === 1 && BW.justOf(s, me, b) === -1, 'le fil des lois peut trancher (justOf.law)'); BW.justOf.law = null;
+  BW.justOf.hook = (s2, x2, d2) => (d2 === c ? 1 : undefined); assert(BW.justOf(s, me, c) === 1 && BW.justOf(s, me, b) === -1, 'le fil des lois peut trancher (justOf.hook)'); BW.justOf.hook = null;
   const r = await M.save.saveLocalTlv(s), s2 = await M.save.loadLocalTlv(r.bytes); assert(MM.kindOf(BW.bloodOf(s2, b)) === 'wound' && BW.knowOf(s2, c, b).a === a, 'sauvegardé avec la mémoire du monde');
 });
 await test('Sang versé : ceux qui voient saigner réagissent selon ce qu\'ils savent (questionner, nommer ou se taire, deviner, proche, prêtre, garde, passant, brigand, héros blessé)', async () => {
