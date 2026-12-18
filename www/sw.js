@@ -85,6 +85,11 @@ MODULES.push('soul', 'soul_feed', 'laws', 'law_npc', 'law_watch', 'law_talk', 'l
 MODULES.push('talk_show'); // dialogue en familles
 MODULES.push('audio_soft'); // sons adoucis
 MODULES.push('gate_frame'); // murs et portails
+MODULES.push('elem_phys', 'elem_water', 'elem_decay'); // elements
+MODULES.push('npc_sense'); // sense
+MODULES.push('work_act'); // work
+MODULES.push('job_quota'); // boss
+MODULES.push('ui_bars'); // hud besoins combat
 const ASSETS = ['./', './index.html', './ui.css', './manifest.json', './icon-192.png', './icon-512.png', './privacy.html', './credits.html', './vendor/three.module.min.js', './vendor/GLTFLoader.js', './vendor/SkeletonUtils.js', './ui_inv.css', './ui_win.css', './ui_fight.css',
   ...MODULES.map((m) => `./src/${m}.js`)];
 ASSETS.push('./ui_prog.css', ...['disciplines', 'weapon_life', 'forge_parts', 'mastery', 'physique', 'feats', 'masters', 'taming', 'squad_bonds', 'practice', 'forge_work', 'alchemy', 'circle', 'ui_disc', 'ui_forge', 'ui_alchemy', 'progress_fx'].map((m) => `./src/${m}.js`)); // progression, forge, domptage, escouade
