@@ -966,6 +966,11 @@ Object.assign(EXPORTS, {
   audio_v22: 'ready soundV22 feedV22 wireV22',
   audio_v22_life: 'locNear stepBeastPacks pulseV22 wireV22Life' });
 // <<< refonte v22
+// >>> dialogue en familles : listes ajoutées à part, pour ne pas heurter les lignes partagées (tools/addmod.mjs)
+CORE.push('talk_show'); ALL.push('talk_show');
+Object.assign(EXPORTS, {
+  talk_show: 'TALK_FAM FAM famOf famGroup PACE paceOf' });
+// <<< dialogue en familles
 const assert = (c, m) => { if (!c) throw new Error(m || 'assertion'); };
 async function test(name, fn) { try { await fn(); results.push([true, name]); } catch (e) { results.push([false, name, e && (e.stack || e.message) || String(e)]); } }
 const src = (m) => (globalThis.__readSrc ? globalThis.__readSrc(m) : fetch(SRC + m + '.js').then((r) => r.text()));
@@ -4621,6 +4626,49 @@ await test('Patience : un habitant pressé par son plan coupe court, redemander 
   }
 });
 // <<< tests patience des PNJ
+// >>> tests dialogue en familles
+await test('Dialogue en familles : réponses rangées par intention, ce qui presse en tête, rien de perdu ; réplique posée d\'avance, dévoilée mot à mot, souffle aux ponctuations', async () => {
+  const SC = await import(SRC + 'sim_core.js'), TS = M.talk_show || await import(SRC + 'talk_show.js'), IN = await import(SRC + 'interact_npc.js'), LO = await import(SRC + 'npc_look.js');
+  const s = createWorldState(7); M.collide.installCollide(s, M.grid.getCell); SC.populateWorld(s, { name: 'Veilleur' }); SC.installSim(s);
+  const me = s.playerIdx, rank = (f) => TS.TALK_FAM.findIndex((t) => t[0] === f), adult = (x) => x.bitFlags & FL.ALIVE && !(x.bitFlags & FL.BEAST) && (x.ageLife & 7) >= 2;
+  let n = 0, big = 0, rows = 0, a = -1; const now = new Set();
+  for (let i = 0; i < s.npcCount; i++) {
+    const x = getNpc(s, i); if (i === me || !adult(x)) continue;
+    const L = IN.npcChoices(s, i, 'root'), G = TS.famGroup(L), seen = [...G.now, ...G.fams.flatMap((g) => g.items), ...G.bye]; n++;
+    assert(seen.length === L.length && L.every((c) => seen.includes(c)), 'rien de perdu ni de doublé : ' + LO.npcRole(x, s.ext[i]));
+    if (G.flat) continue; big++; rows = Math.max(rows, G.now.length + G.fams.length + G.bye.length); G.now.forEach((c) => now.add(c.k)); if (a < 0 && (x.ageLife & 7) >= 3) a = i;
+    assert(G.bye.length === 1 && G.fams.every((g, j) => !j || rank(g.f) > rank(G.fams[j - 1].f)), 'familles dans un ordre fixe, un seul adieu');
+  }
+  assert(n > 100 && big > n / 2 && rows <= 9, `${big}/${n} dialogues en familles, ${rows} lignes au plus à la racine (contre 20 à 27 choix)`);
+  assert(!now.size, 'chaque sujet du monde de départ a sa famille (sinon : en tête) : ' + [...now].join(' '));
+  const f = (k, fam) => TS.famOf({ k, fam });
+  assert(f('who') === 'know' && f('lore:ask') === 'news' && f('jb:ask') === 'work' && f('jb:work') === 'now' && f('rs_press') === 'now' && f('rob') === 'hot' && f('trade') === 'deal'
+    && f('w_perm') === 'ward' && f('ms:hunt') === 'team' && f('gift') === 'us' && f('fy:lord') === 'know' && f('fy:ask') === 'team' && f('zz_neuf') === 'now' && f('work', 'now') === 'now', 'familles des clés ; une clé inconnue reste à découvert');
+  assert(TS.famGroup([{ k: 'who' }, { k: 'why' }, { k: 'trade' }, { k: 'bye' }]).flat && TS.famGroup(Array.from({ length: 12 }, (_, j) => ({ k: 'c' + j }))).flat, 'peu de choix, menus d\'action : à plat');
+  assert(TS.famGroup(Array.from({ length: 8 }, () => ({ k: 'who' })), { fem: true }).fams[0].label === 'Parler d\'elle', 'accordée au féminin');
+  // la cadence : chaque mot avec ses espaces, sans trou ; plus de souffle après le point qu'après la virgule ; un long texte ne traîne pas ; une suite n'ajoute que ses mots
+  const tx = 'Le pont est tombé, hier. Va voir !', P = TS.paceOf(tx), w = (m) => P.find((p) => tx.slice(p[0], p[1]).trim() === m)[2];
+  assert(P.length === 8 && P[0][0] === 0 && P[7][1] === tx.length && P.every((p, j) => !j || p[0] === P[j - 1][1]), 'mots contigus, rien d\'oublié');
+  assert(w('hier.') > w('tombé,') && w('tombé,') > w('pont') && w('Le') > 0, 'souffle aux ponctuations');
+  const sum = (L) => L.reduce((t, p) => t + p[2], 0); assert(sum(TS.paceOf('mot '.repeat(200))) <= TS.PACE.most + 0.01 && sum(P) < TS.PACE.most, 'un long texte va plus vite, un court à son pas');
+  const P2 = TS.paceOf('Bonjour. Ah, et encore.', 9); assert(P2.length === 3 && P2[0][0] === 9, 'suite ajoutée : seulement les mots nouveaux');
+  if (typeof document !== 'undefined') { // l'interface : tiroirs dépliables, numérotés à l'écran ; texte posé d'avance puis dévoilé
+    const Dg = await import(SRC + 'ui_dialog.js'), ad = { state: s, ctx: {} }, x = getNpc(s, a); setNpc(s, me, { gridX: x.gridX + 1, gridY: x.gridY }); s.combat = null;
+    Dg.openDialog(ad, a); const D = ad.dlg, q = D.el.querySelector('.dlg-say>p'), B = () => [...D.el.querySelectorAll('button')].filter((b) => !b.closest('[hidden]'));
+    assert(B().length <= 9 && D.el.querySelectorAll('.fh').length >= 3 && B().pop().className === 'bye' && B()[0].querySelector('b').textContent === '1', 'racine : des tiroirs numérotés, l\'adieu en bas');
+    assert(q.textContent === D.full && q.querySelectorAll('span').length === D.pace.length && !q.querySelector('span.on'), 'la réplique est posée d\'avance, invisible : rien ne saute à la ligne');
+    Dg.stepDialog(ad, 0.016); const on1 = q.querySelectorAll('span.on').length; Dg.stepDialog(ad, 0.3); const on2 = q.querySelectorAll('span.on').length;
+    assert(D.src && on1 >= 1 && on2 > on1 && D.shown === D.pace[on2 - 1][1], `mot à mot : ${on1} puis ${on2}`);
+    const n0 = B().length; D.el.querySelector('.fh').click(); const fam = D.fam;
+    assert(fam && D.el.querySelector('.fam.open .fi:not([hidden]) button') && B().length > n0 && D.el.querySelector('.fam.open .fh').getAttribute('aria-expanded') === 'true', 'tiroir ouvert : ses réponses à l\'écran');
+    assert(on2 === q.querySelectorAll('span.on').length, 'ouvrir un tiroir ne coupe pas la réplique');
+    D.el.querySelector('.fam.open .fi button').click(); assert(D.mode !== 'root' || D.fam === fam, 'après une réponse, le tiroir reste ouvert');
+    if (D.mode === 'root') { D.el.querySelector('.fam.open .fh').click(); assert(!D.fam && !D.el.querySelector('.fam.open'), 'refermé'); }
+    D.shown = D.full.length; Dg.stepDialog(ad, 0.016); assert(!q.querySelector('span:not(.on)'), 'un toucher : tout le texte');
+    Dg.closeDialog(ad); D.el.remove(); if (ad.ken) ad.ken.remove();
+  }
+});
+// <<< tests dialogue en familles
 await test('Plans de caméra : grammaire des plans, angle dégagé, règle des 180°, attaque annoncée puis coup, dialogue qui alterne, retour exact à la vue de jeu', async () => {
   const CS = M.cine_shots, GS = await import(SRC + 'gfx_shots.js'), THREE = await import('./vendor/three.module.min.js');
   const a = { x: 0, y: 0, z: 0, h: 1.62 }, b = { x: 2, y: 0, z: 0, h: 1.62 }, P = {}, C = {}, fin = (o) => ['tx', 'ty', 'tz', 'yaw', 'el', 'd', 'fov'].every((k) => Number.isFinite(o[k]));

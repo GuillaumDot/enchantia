@@ -3,15 +3,19 @@
 // cycle d'imports en TDZ, chaîne de shader cassée par un commentaire), la suite test.html dans la page (contexte neuf, jamais après
 // index.html : la sauvegarde de pagehide fausse le test Dual-Slot), puis une partie lancée avec ses 4 fenêtres. Code 1 au moindre défaut.
 //   node tools/pw/browser.mjs [--root <arbre>] [--no-game]
+//   node tools/pw/browser.mjs --only 'Dialogue|Patience'   seulement ces tests de test.html dans la page (les parties DOM), sans imports ni partie
+import fs from 'fs';
+import path from 'path';
 import { ROOT, testLists } from '../lib/repo.mjs';
 import { launch, serve, openGame, sleep } from './lib.mjs';
 
-const argv = process.argv.slice(2), root = argv.includes('--root') ? argv[argv.indexOf('--root') + 1] : ROOT;
+const argv = process.argv.slice(2), root = argv.includes('--root') ? argv[argv.indexOf('--root') + 1] : ROOT, only = argv.includes('--only') ? argv[argv.indexOf('--only') + 1] : null;
+const HEAD = 'async function test(name, fn) {', filtered = () => ({ body: fs.readFileSync(path.join(root, 'www', 'test.html'), 'utf8').replace(HEAD, `${HEAD} if (!new RegExp(${JSON.stringify(only)}, 'i').test(name)) return;`) });
 let bad = 0;
 const say = (okk, m) => { console.log((okk ? '✓ ' : '✗ ') + m); if (!okk) bad++; };
 
 // 1. Import réel de chaque module (main.js et boot.js exclus : ils lancent le jeu ; ils sont couverts par la partie plus bas).
-{
+if (!only) {
   const mods = testLists(root).ALL.filter((m) => m !== 'main' && m !== 'boot');
   const page = `<!DOCTYPE html><script type="importmap">{ "imports": { "three": "./vendor/three.module.min.js" } }</script><script type="module">
   window.__IMP = []; for (const m of ${JSON.stringify(mods)}) { try { await import('./src/' + m + '.js'); } catch (e) { window.__IMP.push(m + ' : ' + (e && e.message)); } } window.__DONE = 1;</script>`;
@@ -22,13 +26,13 @@ const say = (okk, m) => { console.log((okk ? '✓ ' : '✗ ') + m); if (!okk) ba
 }
 // 2. test.html dans la page.
 {
-  const g = await launch({ w: 400, h: 300 }); await serve(g.page, root);
+  const g = await launch({ w: 400, h: 300 }); await serve(g.page, root, (p) => (only && p === '/test.html' ? filtered() : null));
   await g.page.goto('http://g/test.html'); await g.page.waitForFunction(() => window.__RESULTS__, null, { timeout: 600000 });
   const r = await g.page.evaluate(() => window.__RESULTS__); await g.close();
   say(r.ok === r.total, `test.html dans Chromium : ${r.ok}/${r.total}` + (r.ok === r.total ? '' : '\n   ' + r.lines.filter((l) => l.startsWith('❌')).join('\n   ')));
 }
 // 3. Une partie : lancement, 10 s de jeu, les 4 fenêtres, aucune erreur de page.
-if (!argv.includes('--no-game')) {
+if (!argv.includes('--no-game') && !only) {
   const g = await openGame({ root, w: 844, h: 390 });
   await sleep(10000);
   for (const k of ['character', 'map', 'kin', 'sys']) { await g.page.evaluate((k) => import('./src/ui_menus.js').then((m) => m.openWindow(window.__app, k)), k); await sleep(1200); await g.page.keyboard.press('Escape'); }
