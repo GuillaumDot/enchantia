@@ -24,11 +24,13 @@ export const DEEDS = Object.freeze({
   slay_guard: [-36, 28, 3, 160, -50, 1, -25, -6, 8], arson: [-28, 25, 3, 150, -40, 1, -8, -8, 3], sacrilege: [-25, 18, 3, 100, -35, 1, -6, -2, 1], jailbreak: [-6, 10, 3, 40, -10, 0, -8, 0, 6],
   disorder: [-4, 1, 1, 10, -5, 0, -1, -3, 0], // marché ou place mis sens dessus dessous (haul.js)
   scale: [-3, 2, 1, 12, -6, 0, -3, 0, 2], prowl: [-2, 1, 1, 6, -5, 0, -1, -1, 1], // grimpe (climb_ai.js) : franchir une enceinte, rôder sur le toit d'autrui. Toujours ajouter en fin de table (index sauvegardés)
-  break_in: [-6, 2, 2, 15, -15, 1, -2, -2, 1], theft_grave: [-14, 3, 2, 60, -28, 1, -5, -8, 3], theft_crime: [-22, 8, 3, 150, -35, 1, -8, -10, 4], theft_death: [-30, 12, 4, 200, -40, 1, -10, -12, 5] // effraction (intrude.js) ; vol repris : délit grave, crime, peine de mort (theft_law.js)
+  break_in: [-6, 2, 2, 15, -15, 1, -2, -2, 1], theft_grave: [-14, 3, 2, 60, -28, 1, -5, -8, 3], theft_crime: [-22, 8, 3, 150, -35, 1, -8, -10, 4], theft_death: [-30, 12, 4, 200, -40, 1, -10, -12, 5], // effraction (intrude.js) ; vol repris : délit grave, crime, peine de mort (theft_law.js)
+  curfew: [-2, 0, 1, 6, -3, 0, -1, 0, 0], poach: [-2, 0, 1, 15, -4, 1, -2, 0, 1], sorcery: [-4, 4, 1, 12, -8, 0, -2, -1, 0] // couvre-feu bravé, braconnage, sorcellerie : la loi de chaque bourg en décide (laws.js)
 });
 const DEED_FR = { slay_beast: 'tuer la bête', slay_bandit: 'abattre un brigand', help: 'rendre service', brawl: 'te battre', assault: 'frapper un habitant', extort: 'rançonner un habitant',
   theft: 'voler', slay_stock: 'abattre une bête de ferme', slay_civil: 'tuer l\'un des leurs', slay_guard: 'tuer un garde', arson: 'mettre le feu', sacrilege: 'profaner le temple', jailbreak: 'fuir la geôle', disorder: 'mettre le désordre',
-  scale: 'franchir l\'enceinte', prowl: 'rôder sur un toit', break_in: 'forcer une maison', theft_grave: 'voler encore', theft_crime: 'voler une fois de trop', theft_death: 'voler, encore et toujours' };
+  scale: 'franchir l\'enceinte', prowl: 'rôder sur un toit', break_in: 'forcer une maison', theft_grave: 'voler encore', theft_crime: 'voler une fois de trop', theft_death: 'voler, encore et toujours',
+  curfew: 'braver le couvre-feu', poach: 'braconner', sorcery: 'pratiquer la sorcellerie' };
 const KEYS = Object.keys(DEEDS), LINK = new Set(), clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 for (const r of ROADS) { LINK.add(r.a + '|' + r.b); LINK.add(r.b + '|' + r.a); }
 export const PLACES = [...SETTLEMENTS.filter((t) => t.kind !== 'cross'), ...SITES.filter((t) => t.kind !== 'bandit')]; // lieux qui ont une opinion
@@ -90,7 +92,8 @@ const isGuard = (s, i) => { const e = s.ext[i] || {}; return ((e.cls ?? getNpc(s
 // Le lieu `tn` apprend l'acte : sa renommée et celle des factions changent, la justice l'inscrit (gravité, amende, prime), la rumeur part.
 export function known(s, kind, tn, value = 0, w = 1, sg = null) {
   if (known.grade) kind = known.grade(s, kind, tn, w, sg); // vol repris : délit grave, crime, peine de mort (theft_law.js)
-  const d = DEEDS[kind], S = soc(s); if (!d) return null;
+  const d0 = DEEDS[kind], S = soc(s); if (!d0) return null;
+  const d = known.law ? known.law(s, kind, tn, d0) : d0; // la loi du lieu : gravité et amende selon son seigneur (laws.js)
   const anon = w === 1 && d[2] > 0 && !!sg && sg.length > 12 && !sg[12]; // vu sans visage (capuche, nuit) : on sait ce qui s'est passé, pas qui (unmask)
   if (tn >= 0) addRepute(s, tn, anon ? 0 : d[0] * w, d[1] * w);
   if (w === 1 && !anon) blame(s, d);
@@ -132,6 +135,7 @@ export function commit(s, kind, x, y, o = {}) {
   const d = DEEDS[kind]; if (!d) return { n: 0, town: -1, lvl: 0 };
   const S = soc(s), W = (o.wit || []).concat(witnesses(s, x, y, o.victim ?? -1)), here = o.town ?? placeAt(x, y);
   if (commit.mem) commit.mem(s, kind, o, x, y, W); // la victime et les témoins s'en souviendront (memo_feed.js)
+  if (commit.soul) commit.soul(s, kind, o); // vu ou non, l'âme du héros le sait (soul_feed.js)
   for (const i of W) { addOpinion(s, i, d[4]); if (d[4] < 0) setNpc(s, i, { moral: getNpc(s, i, N).moral - 15 }); }
   const tn = here >= 0 ? here : W.length ? townOf(s, W[0]) : -1;
   if (!W.length) { if (d[5]) { S.ev.push([x, y, KEYS.indexOf(kind), tn, s.day, o.value | 0]); if (S.ev.length > 16) S.ev.shift(); } return { n: 0, town: tn, lvl: d[2] }; }

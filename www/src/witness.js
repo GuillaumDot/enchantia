@@ -45,6 +45,7 @@ export function stanceOf(s, i, c) {
   if (e.hu !== undefined && e.hu >= (c.d | 0) && op > WIT.turn) return 'keep'; // acheté ou menacé depuis le méfait : il tient parole tant qu'on ne l'a pas trahi
   if (n.bitFlags & FL.HOSTILE || n.faction !== 1 || side > 0 || knowOf.kin(s, i)) return 'keep'; // hors-la-loi, allié juré, les siens
   if (side < 0 || kinOfVictim(s, c.vi, i)) return 'tell'; // l'ennemi juré, la famille de la victime : rien ne les arrête
+  const sv = stanceOf.soul ? stanceOf.soul(s, i, c, g) : ''; if (sv) return sv; // son âme : un cœur droit ferme les yeux sur un interdit sans mal, parle du sang versé ; un cruel monnaie (law_tick.js)
   if (npcRole(n, e) === 'guard') return n.moral < WIT.corrupt && GREEDY.has(tk) ? 'sell' : 'tell';
   if (op >= WIT.dear || (op >= WIT.friend && g <= 2)) return 'keep'; // un ami ne dénonce pas un vol ; un meurtre, si (sauf ami très cher)
   if (feared(s, i, n) && !BRAVE.has(tk)) return 'fear';

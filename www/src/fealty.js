@@ -44,7 +44,7 @@ export const WHY = Object.freeze({ won: 'brave', brave: 'brave', saved: 'care', 
 export function tasteOf(s, i, why, d) {
   if (!why || getNpc(s, i, J).bitFlags & FL.BEAST) return 1;
   const T = TASTE[traitsOf(s, i).temper.k] || {}, c = WHY[why] || '';
-  return (T.all || 1) * ((c && T[c]) || 1) * ((d > 0 ? T.pos : T.neg) || 1);
+  return (T.all || 1) * ((c && T[c]) || 1) * ((d > 0 ? T.pos : T.neg) || 1) * (tasteOf.soul ? tasteOf.soul(s, i, c, d) : 1); // un mauvais cœur ne s'offusque pas de la cruauté (law_tick.js)
 }
 
 // Le suzerain de i : { j, k } (k : 'hero', 'spouse', 'master', 'patron', 'chief', 'pack', 'officer', 'mayor', 'king', 'parent'), ou null. Mis en cache un pas.
