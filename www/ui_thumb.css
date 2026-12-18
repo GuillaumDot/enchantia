@@ -68,5 +68,5 @@
 .win-body .set-row input[type=checkbox]:checked::after { transform: translateX(20px); background: #e9f3dc; }
 body.seal-open #hud .hud-cluster, body.seal-open #hud .hud-left, body.seal-open .ia-tag { opacity: 0; pointer-events: none; transition: opacity .15s; }
 .map-info.idle { min-height: 0; padding: 2px 10px; border-color: transparent; background: none; }
-/* Plan de cinéma en combat : la bannière du tour se fait petite et monte, l'action reste au centre ; les boutons ne bougent pas */
-.cine-on .cbt-banner { top: 23%; padding: 4px 22px; } .cine-on .cbt-banner b { font-size: 18px; } .cine-on .cbt-banner.big b { font-size: 22px; } .cine-on .cbt-banner small { display: none; }
+/* Plan de cinéma en combat : la bannière du tour se fait plus petite, sous les jetons d'initiative comme les annonces ; les boutons ne bougent pas */
+.cine-on .cbt-banner { padding: 3px 20px; } .cine-on .cbt-banner b { font-size: 15px; } .cine-on .cbt-banner.big b { font-size: 18px; } .cine-on .cbt-banner small { display: none; }

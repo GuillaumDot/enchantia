@@ -100,7 +100,7 @@ const EXPORTS = {
   threat: 'SIGHT THREAT ST isThreat detectionRadius threatReach threatOf stepThreats pickAttackTarget firstStrike', threat_fx: 'feedThreatFx stepThreatFx', ui_attack: 'doAttack quickItem cycleQuick doUse initAttackUi stepAttackUi',
   town_solid: 'townSolid', collide: 'solidAt occupantAt blockedAt installCollide swapAfterStep nudge pathTo', crowd: 'canYield sideStep swapPlaces makeWay detour politeStep',
   herd: 'HERD_KINDS beastKind beastName isBoss populateHerds', beast_still: 'patchSegWave stillDriver', rig_child: 'HIPS_K childKey ageScale childClips shrinkProcedural mountInfant', gfx_build: 'BUILT stepBuild', vfx_weather: 'stepWeatherFx spawnSparks',
-  ui_status: 'uiUrl PIN_ICONS DRUNK factionIcon repIcon statusIcons renderStatusRow renderQuestLog uiImage', quest_fx: 'questMarks stepQuestFx', audio_loc: 'locSources locGain stepLocAmbience', audio_weather: 'windGain stepWeatherAudio playThunder', audio_fx: 'TRAP_VARIANT voiceKey feedAudioFx wireAudioFx',
+  ui_status: 'uiUrl PIN_ICONS DRUNK factionIcon repIcon statusIcons renderStatusRow renderQuestLog uiImage', quest_fx: 'questMarks stepQuestFx', audio_loc: 'locSources locGain stepLocAmbience', audio_weather: 'windGain stepWeatherAudio playThunder', audio_fx: 'TRAP_VARIANT voiceKey feedAudioFx wireAudioFx sayFx',
   quest_data: 'QUEST_KINDS CHAINS targetName placeOf townNear stepDef rewardText goalText offerText endText questInfo',
   quests: 'MAX_QUESTS questLog questOf questHave questReady questCard questOffer acceptQuest turnInQuest abandonQuest trackQuest stepQuests questState', ui_quests: 'renderQuestJournal updateQuestTracker',
   beast_mood: 'TEMPER MOOD fireNear packSize beastTemper isPredator isPrey', eco_hunt: 'HUNT strike stepEcoHunt', needs: 'NEEDS moodOf stepNeeds', npc_react: 'REACT reactOf isFighter stepReactions', relations: 'SIDE REL inParty isFeud sideOf foes joins muster draft aggress provoke noteAttack stillFighting', fight_ai: 'FIGHT fightPlan approach',
@@ -952,6 +952,20 @@ Object.assign(EXPORTS, {
   vfx_heard: 'createHeardVfx onSoundHeard stepHeardVfx',
   audio_ear: 'createEar stepEar' });
 // <<< ondes sonores
+// >>> heure et ouvrage : listes ajoutées à part, pour ne pas heurter les lignes partagées (tools/addmod.mjs)
+CORE.push('work_clock'); ALL.push('work_clock');
+Object.assign(EXPORTS, {
+  work_clock: 'clockOf workLine workMark stepWorkBell' });
+// <<< heure et ouvrage
+// >>> refonte v22 : listes ajoutées à part, pour ne pas heurter les lignes partagées (tools/addmod.mjs)
+CORE.push('audio_eav5'); ALL.push('gfx_cloth_tex', 'audio_eav5', 'audio_beds', 'audio_v22', 'audio_v22_life');
+Object.assign(EXPORTS, {
+  gfx_cloth_tex: 'HM_TILE natCell faceKind clothTexAttrs hmUniforms faceOf setFace faceUniforms HM_VERT_PARS HM_VERT HM_PARS HM_ALBEDO HM_ROUGH HM_METAL HM_NORMAL natColor',
+  audio_eav5: 'FAUNA17 BEAST_STATES beastKey NPC_NEW EAV5_REAL EAV5_LOOPS npcKey weaponFam swingOf hitOf beastBlowOf BIG_BEAST WORK windBed rainBed thunderKey placeBed crowdBed shapeOf',
+  audio_beds: 'bedTo crowdCount stepBeds',
+  audio_v22: 'ready soundV22 feedV22 wireV22',
+  audio_v22_life: 'locNear stepBeastPacks pulseV22 wireV22Life' });
+// <<< refonte v22
 const assert = (c, m) => { if (!c) throw new Error(m || 'assertion'); };
 async function test(name, fn) { try { await fn(); results.push([true, name]); } catch (e) { results.push([false, name, e && (e.stack || e.message) || String(e)]); } }
 const src = (m) => (globalThis.__readSrc ? globalThis.__readSrc(m) : fetch(SRC + m + '.js').then((r) => r.text()));
@@ -1421,7 +1435,7 @@ await test('Maisons visitables : porte, murs, meubles, gestes ; herses des porta
   assert(!mv(ix, iy) && D.bumpDoor(s, p, ix - ox, iy - oy) === r && D.isOpen(s, r.id) && s.events.some((e) => e.t === 'door' && e.open), 'porte fermée, poussée : elle s\'ouvre');
   assert(mv(ix, iy) && mv(r.x, r.y), 'on entre jusqu\'au centre');
   const bed = I.roomSpots(r, 'bed')[0], chest = r.items.find((q) => q.use === 'chest');
-  for (let j = -1; j <= 1; j++) for (let i = -1; i <= 1; i++) if (I.furnAt(r.x + i, r.y + j)) assert(!mv(r.x + i, r.y + j), 'meuble solide');
+  for (let j = -1; j <= 1; j++) for (let i = -1; i <= 1; i++) if (I.furnAt.solid(r.x + i, r.y + j)) assert(!mv(r.x + i, r.y + j), 'meuble solide');
   setNpc(s, p, { gridX: r.x - r.d[1], gridY: r.y + r.d[0] }); assert(!mv(r.x - r.d[1] * 2, r.y + r.d[0] * 2), 'pas de sortie par le mur'); setNpc(s, p, { gridX: r.x, gridY: r.y });
   const mate = spawn(s, { gridX: ox, gridY: oy, faction: 0, bitFlags: FL.CIVIL }); s.ext[mate] = { inv: {}, follow: 1 };
   assert(s.blocked(ix, iy, mate), 'la recrue attend dehors'); setNpc(s, mate, { gridX: ox + 30, gridY: oy });
@@ -2267,8 +2281,8 @@ await test('Sons v2 : musique de combat selon le danger, son 3D, mimiques et ém
   const bm = app.ctx.entityMeshes.get(b1 + 1); assert(AX.stepRattle(app, bm, P) === '' && AX.stepRattle(app, bm, P) === 'syn_mat_chain', 'les mailles cliquettent un pas sur deux');
 });
 await test('Sons réels : vrais enregistrements libres préférés à la synthèse, boucles sans couture, voix enregistrées des habitants', async () => {
-  const AF = await import(SRC + 'audio_files.js'), SY = await import(SRC + 'audio_synth.js'), AN = await import(SRC + 'audio_nature.js'), VM = await import(SRC + 'voice_mimic.js');
-  for (const k in AF.REAL) assert(SY.SYNTH[k] || /^(nat_|mus_|fol_)/.test(k), 'repli de synthèse : ' + k); // fol_ : chargés d'avance (audio_clips.js)
+  const AF = await import(SRC + 'audio_files.js'), SY = await import(SRC + 'audio_synth.js'), AN = await import(SRC + 'audio_nature.js'), VM = await import(SRC + 'voice_mimic.js'), E5 = await import(SRC + 'audio_eav5.js');
+  for (const k in AF.REAL) assert(SY.SYNTH[k] || /^(nat_|mus_|fol_)/.test(k) || E5.EAV5_REAL[k], 'repli de synthèse : ' + k); // fol_ : chargés d'avance (audio_clips.js) ; EAV-5 : joué seulement décodé, sinon le son de main (audio_v22)
   for (const k in AF.REAL) if (k.startsWith('nat_')) assert(AN.NATURE_PLAY[k.slice(4)], 'nature rattachée : ' + k);
   for (const k in AF.VOICES) assert(k === 'chat' || VM.MIMICS[k], 'mimique : ' + k);
   const loads = [], buf = new Map(), prm = () => ({ value: 0 }), node = () => ({ connect() {}, start() {}, stop() {}, gain: prm(), playbackRate: prm(), frequency: prm(), buffer: null, loop: false });
@@ -2603,9 +2617,23 @@ await test('Sons lointains : cloche du bourg le plus proche (aube, midi, crépus
   const m = Q.macroSource(s, 'wolf', 0, 0); assert(m && m.x > 5 && Math.abs(m.z) < 1e-6 && Q.macroSource(s, 'bell', 18000, 18000) === null && Q.macroSource(s, 'zzz', 0, 0) === null, 'hurlement à l\'est');
   S.setNpc(s, wolf, { bitFlags: FL.BEAST, hp: 0 }); S.setNpc(s, wolf, { gridX: 300 }); assert(Q.howlSource(s, 0, 0) === null, 'plus de loup à portée : silence');
   const au = await src('audio'), amb = await src('audio_amb'), nb = await src('native_bridge');
-  assert(/forwardX\.value = fx/.test(au) && /face\(ctx\.rotA/.test(au) && /A\.macro = /.test(au) && /unlock\.sound = /.test(au), 'oreille alignée sur la caméra, son du jeu coupable');
+  assert(/forwardX\.(value = fx|setTargetAtTime\(fx)/.test(au) && /face\(ctx\.rotA/.test(au) && /A\.macro = /.test(au) && /unlock\.sound = /.test(au), 'oreille alignée sur la caméra, son du jeu coupable');
   assert(/A\.macro\(key, x, z, MAC\)/.test(amb) && /if \(!m\) continue/.test(amb) && /hour >= 5\.9 && hour < 6\.1/.test(amb), 'la cloche et les loups ne sont plus tirés au hasard');
   assert(/audioSession\.type = 'ambient'/.test(nb) && /setAttribute\('switch', ''\)/.test(nb) && /hapticTap\.enable/.test(nb), 'musique du téléphone respectée, haptique iPhone sans navigator.vibrate');
+});
+await test('Son sur iPhone : le premier geste le fait naître, chaque geste le relance s\'il s\'est tu (nouvelle vie, autre appli, appel) ; la partie ne l\'attend jamais', async () => {
+  const { unlockAudio: U } = await import(SRC + 'native_bridge.js'), ev = {}, w = { addEventListener: (k, f, o) => { (ev[k] = ev[k] || []).push([f, o]); } };
+  assert(U.arm(w) && !U.arm(w) && ['pointerup', 'touchend', 'click', 'keydown'].every((k) => ev[k] && ev[k].length === 1 && ev[k][0][1].capture), 'armé une fois, avant les boutons (capture)');
+  assert(!ev.pointerdown && !ev.touchstart, 'un doigt posé n\'est pas un geste pour l\'iPhone : seul le toucher relâché compte');
+  let n = 0; const c = { state: 'interrupted', resume() { n++; return Promise.resolve(); } };
+  assert(U.wake(c) && n === 1, 'interrompu (appel, autre appli) : relancé au geste');
+  c.state = 'suspended'; assert(U.wake(c) && n === 2, 'jamais parti (rechargement sans geste) : relancé');
+  c.state = 'running'; assert(!U.wake(c) && n === 2, 'en marche : rien');
+  c.state = 'suspended'; U.off = true; assert(!U.wake(c) && n === 2, 'son coupé dans les Réglages : aucun geste ne le relance'); U.off = false;
+  const mn = await src('main'), au = await src('audio');
+  assert(/unlockAudio\.arm\(\)/.test(mn) && !/'pointerdown', \(\) => unlock\(\)/.test(mn), 'armé dès le titre, plus de pointerdown unique');
+  assert(!/await unlockAudio\(\)/.test(mn) && /unlockAudio\.wake\(\)/.test(mn) && /Promise\.race\(\[unlock\(\)/.test(mn) && !/: unlock\(\)\)/.test(mn), 'retour au jeu et départ sans attendre le son');
+  assert(/unlockAudio\.off = !on/.test(au), 'le réglage Son tient les gestes');
 });
 await test('Loi du corps : le héros a faim, soif, sommeil et froid comme tout le monde ; poids réel, ivresse, maladies, gamelle de l\'escouade', async () => {
   const B = await import(SRC + 'body.js'), R = await import(SRC + 'rest.js'), ND = await import(SRC + 'needs.js'), I = await import(SRC + 'inventory.js');
@@ -4252,7 +4280,7 @@ await test('Royaume : un roi qui tient le royaume, une armée payée par unités
   assert(NW.hearRealm(s, 'r:c:1:reign:0', -1) && !NW.hearRealm(s, 'r:c:1:reign:0', -1) && NW.heardBrief(s)[0].line && NW.newsItem(s, 'r:c:1:strike:6').lvl === 2 && NW.newsItem(s, 'r:t:3').lvl === 1, 'entendre une fois ; importance : utile ou importante');
   R.hd = [];
   for (let i = 0; i < s.npcCount; i++) { const e = s.ext[i]; if (!e || !CR.alive(s, i)) continue; if (e.job === 'king') kings++; if (e.unit !== undefined && !R.u[e.unit]) lost++; }
-  assert(k >= 0 && kings === 1 && s.ext[k].job === 'king' && getNpc(s, k).level >= 8 && M.npc_look.npcRole(getNpc(s, k), s.ext[k]) === 'king', 'un seul roi, au manoir, fort de son royaume');
+  assert(k >= 0 && kings === 1 && s.ext[k].job === 'king' && getNpc(s, k).level >= 8 && (M.npc_look || await import(SRC + 'npc_look.js')).npcRole(getNpc(s, k), s.ext[k]) === 'king', 'un seul roi, au manoir, fort de son royaume');
   assert(AR.unitName(R, 0) === 'Garde royale' && ro[0].length >= 2 && R.u.length >= 4 && !lost && ro.every((l, u) => l.every((i) => s.ext[i].unit === u)), 'chaque soldat appartient à une unité : ' + ro.map((l) => l.length));
   const tally = {}; for (let i = 0; i < s.npcCount; i++) { const t = LV.tradeOf(s, i); if (t) tally[t] = (tally[t] | 0) + 1; }
   assert(['peasant', 'farmer', 'merchant', 'smith', 'innkeeper', 'priest', 'soldier', 'mage', 'fisher'].every((t) => tally[t] > 0) && LV.TRADES.smith[1] > LV.TRADES.peasant[1], 'des métiers de ville et de village : ' + JSON.stringify(tally));
@@ -6325,7 +6353,7 @@ await test('Signes des habits : armes du bourg sur la cotte du guet, couronne du
   // shader : uniformes posés, insérés dans le programme des habits
   const u = GS.setSigns(GS.signUniforms(), cap); assert(u.uSg.value.x === 11 && (u.uSg.value.w & 2) && u.uSgC.value[1].getHex() > 0, 'uniformes du shader');
   const cl = await src('gfx_cloth'), rg = await src('human_rig'), dx = await src('dress_fx');
-  assert(/SIGN_ALBEDO/.test(cl) && /SIGN_ROUGH/.test(cl) && /Object\.assign\(sh\.uniforms, sg\)/.test(cl) && /setSigns\(u\.mats\[0\]\.userData\.sg, L\)/.test(rg) && /L\.sg/.test(dx), 'branché : shader, rhabillage, empreinte');
+  assert(/SIGN_ALBEDO/.test(cl) && /SIGN_ROUGH/.test(cl) && /Object\.assign\(sh\.uniforms, sg[,)]/.test(cl) && /setSigns\(u\.mats\[0\]\.userData\.sg, L\)/.test(rg) && /L\.sg/.test(dx), 'branché : shader, rhabillage, empreinte');
   // vrai monde : chacun a ses signes, déterministes ; guet et soldats armoriés, métiers tachés, bourses variées
   const s = createWorldState(7); M.collide.installCollide(s, M.grid.getCell); const C = await import(SRC + 'sim_core.js'); C.populateWorld(s, { name: 'Veilleur' });
   let n = 0, crest = 0, stained = new Set(), lo = 0, hi = 0;
@@ -7084,7 +7112,8 @@ await test('Porter à bras : soulever ce qu\'on peut, le porter (sa case libér�
   assert(r.ok && r.x === N().gridX - 1 && s.blocked(r.x, r.y) && !TO.toteOf(s, p) && cl - (N().carryGrams | 0) === 28000 && s.events.some((e) => e.t === 'obj_put' && !e.home), 'posé devant lui : la case se bouche, la charge s\'allège');
   at(r.x + 1, r.y); assert(TO.liftObj(s, p, Mv.objById(s, o.id)).ok, 'repris'); at(o.hx - 1, o.hy);
   const h = TO.putDown(s, p, null, '', [o.hx, o.hy]); assert(h.ok && h.home && !Mv.displaced(s).length && s.blocked(o.hx, o.hy), 'remis à sa place : plus rien de déplacé');
-  const b = find('prop_barrel'); at(b.x - 1, b.y); const cb = TO.canLift(s, p, b); assert(!cb.ok && cb.why === 'heavy' && cb.kg > cb.max, 'un tonneau plein ne se soulève pas : ' + cb.kg + ' kg');
+  let b = null; for (const t of SETTLEMENTS) for (let i = 0; i < t.props.length && !b; i++) { const q = Mv.objById(s, t.id * 1024 + i); if (q && q.k === 'prop_barrel' && Mv.objAt(s, q.x, q.y).id === q.id && !s.blocked(q.x - 1, q.y)) b = q; }
+  at(b.x - 1, b.y); const cb = TO.canLift(s, p, b); assert(!cb.ok && cb.why === 'heavy' && cb.kg > cb.max, 'un tonneau plein ne se soulève pas : ' + cb.kg + ' kg');
   at(o.hx - 1, o.hy); TO.liftObj(s, p, Mv.objById(s, o.id)); St.setNpc(s, p, { bitFlags: N().bitFlags | FL.COMBAT }); s.events.length = 0; TO.stepTote(s);
   assert(!TO.toteOf(s, p) && s.events.some((e) => e.t === 'obj_put' && e.why === 'fight'), 'combat : il le lâche'); St.setNpc(s, p, { bitFlags: N().bitFlags & ~FL.COMBAT });
   const o2 = Mv.objById(s, o.id); at(o2.x - 1, o2.y); assert(TO.liftObj(s, p, o2).ok, 'repris'); const tp = SETTLEMENTS.find((q) => q.id === o2.t), far = (tp.r || 6) + Mv.MOVE.leash + 1; let fx = -1, fy = tp.y; for (let d = 0; d < 64 * 12 && fx < 0; d++) { const an = (d % 64) * Math.PI / 32, rr = far + ((d / 64) | 0), x = Math.round(tp.x + Math.cos(an) * rr), y = Math.round(tp.y + Math.sin(an) * rr); if (!s.blocked(x, y) && !s.blocked(x - 1, y) && !s.blocked(x + 1, y)) { fx = x; fy = y; } } at(fx, fy); s.events.length = 0; TO.stepTote(s);
@@ -7105,7 +7134,7 @@ await test('Porter à bras : les habitants rangent dans leurs bras ; bouton Acti
   at(o.x - 9, o.y + 2); let who = -1, home = false, carry = -1;
   for (let k = 0; k < 5000 && !home; k++) { SC.simTick(s); for (const v of s.events) { if (v.t === 'obj_lift' && v.idx !== p) who = v.idx; if (v.t === 'obj_put' && v.idx === who && v.home) { home = true; carry = St.getNpc(s, who, {}).carryGrams | 0; } } s.events.length = 0; }
   assert(who >= 0 && home && !Mv.displaced(s).length && carry < 20000, 'un habitant la soulève, la rapporte dans ses bras, la pose à sa place : ' + who);
-  let b = null; for (const t of SETTLEMENTS) for (let i = 0; i < t.props.length && !b; i++) { const q = Mv.objById(s, t.id * 1024 + i); if (q && q.k === 'prop_barrel' && s.blocked(q.x, q.y) && !s.blocked(q.x - 1, q.y)) b = q; }
+  let b = null; for (const t of SETTLEMENTS) for (let i = 0; i < t.props.length && !b; i++) { const q = Mv.objById(s, t.id * 1024 + i); if (q && q.k === 'prop_barrel' && Mv.objAt(s, q.x, q.y).id === q.id && !s.blocked(q.x - 1, q.y)) b = q; }
   at(b.x - 1, b.y); const gb = GA.findGrip(s, [1, 0]); assert(gb && gb.verb === 'use' && gb.use === 'look' && TO.canLift(s, p, b).why === 'heavy', 'un tonneau plein : « Regarder dedans » d\'abord ; trop lourd à porter : le tirer est au menu du contexte');
   const ub = M.obj_use.useAct(s, p, { id: b.id }, 'pull'); if (ub.ok) { assert(GA.findGrip(s, [1, 0]).verb === 'drop' && GA.endGrip(s, [1, 0]).ok && !Mv.grabbed(s, p), 'deux appuis : lâché'); } else assert(/force/.test(ub.text), 'trop lourd même pour le pousser : ' + ub.text);
   const im = await src('input_move'), gh = await src('gfx_heft'), core = await src('sim_core');
@@ -7159,6 +7188,14 @@ await test('Emprise au modèle près (foot.js) : une lanterne laisse sa case ouv
   assert(!s.blocked(lx, fl.y) && Mv.objAt(s, lx, fl.y).id === fl.id, 'une lanterne posée ailleurs n\'y ferme pas la case');
   let dx = 2; while (s.blocked(cr.x + dx, cr.y) || Mv.objAt(s, cr.x + dx, cr.y)) dx++; Mv.shift(s, Mv.objById(s, cr.id), cr.x + dx, cr.y, -1);
   assert(s.blocked(cr.x + dx, cr.y), 'une caisse posée ailleurs ferme la sienne');
+  assert(!F.cellShut.close(F.footDiscs('prop_barrel', 5, 5), 5, 5), 'un tonneau (0,72 m) laisse de la place dans sa case de 2 m');
+  const I = M.interiors, hm = I.ROOMS.find((q) => q.type === 'house' && q.in && q.items.some((it) => it.k === 'int_chest'));
+  assert(hm && !I.furnAt.solid(hm.items.find((it) => it.k === 'int_chest').cx, hm.items.find((it) => it.k === 'int_chest').cy), 'en intérieur : coffre contre le mur laisse circuler dans sa case');
+  const sl = [0, 0]; Bm.clearSpot.hard(B, 0, 0, 2, 0, Bm.BUMP.clear, sl); assert(Math.hypot(sl[0], sl[1]) > 0.45, 'glissement dur hors de la boîte exacte');
+  const Bw = Bm.bumpReg(); M.foot_bumps.footBumps(Bw, 'prop_well', 0, 0, 0, 1, 1, -1, 1); const cw = [0, 0]; Bm.clearSpot.hard(Bw, 1.05, 1.05, 2, 2, Bm.BUMP.clear, cw);
+  assert(cw[0] === 1.05 && cw[1] === 1.05, 'puits cylindrique : coin (1.05, 1.05) libre, pas de coin carré invisible');
+  const Bh = Bm.bumpReg(); assert(M.foot_bumps.footBumps(Bh, 'house_z1_01', 0, 0, 0, 1, 1, -1, 1) >= 4, 'maison : 4 parois exactes inscrites avec ouverture de porte');
+  const cd = [0, 0]; Bm.clearSpot.hard(Bh, 0, 2.7, 0, 3.5, Bm.BUMP.clear, cd); assert(cd[0] === 0 && cd[1] === 2.7, 'maison : passage libre à la porte (+Z)');
 });
 await test('Utiliser un objet sans le déplacer (obj_use.js) : s\'asseoir passe avant soulever, un pas fait lever ; regarder dans la caisse (stock du bourg) ; prendre la lanterne et l\'allumer ; les habitants s\'assoient aux repas', async () => {
   const U = M.obj_use, Mv = M.movables, St = M.state, G = M.grid, GA = M.grip_act, SC = await import(SRC + 'sim_core.js'), GP = await import(SRC + 'gameplay.js'), { SETTLEMENTS } = M.settlement;
@@ -9206,6 +9243,21 @@ await test('Grisou : fouiller ou casser un rocher de tanière ne fait plus surgi
   for (const m of ALL) if (m !== 'grid') for (const l of (await src(m)).split('\n')) if (/>>> 24/.test(l) && /structures|structSkip/.test(l)) raw.push(m);
   assert(!raw.length, 'indice de structure lu sans getCell.sidx : ' + [...new Set(raw)].join(', '));
 });
+await test('Fouiller une roche : aucune entrée de grotte ne surgit, le lieu nommé est le vrai (fissure, tanière, ruine…)', async () => {
+  const E = await import(SRC + 'interact_env.js'), X = await import(SRC + 'explore.js'), BF = M.biome_feat || await import(SRC + 'biome_feat.js'), G = M.grid;
+  const s = createWorldState(7); s.minute = 720; s.tick = 400; s.blocked = () => false;
+  const p = spawn(s, { gridX: 0, gridY: 0, bitFlags: FL.PLAYER, level: 5 }); s.playerIdx = p;
+  const rock = (want) => { for (let y = -200; y < 200; y++) for (let x = -200; x < 200; x++) { const v = G.getCell(s.grid, x, y); if ((v & 15) !== 3 && (v & 15) !== 6) continue; const f = BF.featAt(s.seed, x, y); if (want(f)) return [x, y]; } return null; };
+  const plain = rock((f) => !f), den = rock((f) => f && f.k === BF.FEAT.DEN);
+  assert(plain && den, 'roche nue et rocher de tanière trouvés');
+  const r1 = E.useEnv(s, p, { kind: 'env', sub: 'rock', x: plain[0], y: plain[1] }, 'search'), r2 = E.useEnv(s, p, { kind: 'env', sub: 'rock', x: den[0], y: den[1] }, 'search');
+  assert(r1.ok && /^Fissure : \+/.test(r1.text) && r2.ok && /^Tanière : \+/.test(r2.text), 'le lieu dit est celui qui est là : ' + r1.text + ' / ' + r2.text);
+  assert(s.pins.length === 2 && s.pins.every((q) => q.label !== 'cave'), 'repères : ' + s.pins.map((q) => q.label));
+  assert(X.inspectSecretSite.FR.cave === 'Grotte' && X.inspectSecretSite.FR.rift === 'Fissure', 'noms des repères, anciens compris');
+  // rien ne pose de modèle d'après un repère de la carte : une entrée de grotte n'existe que là où le monde en a creusé une (mines, ruines)
+  const raw = []; for (const m of ALL) { const t = await src(m); if (/cave_entrance/.test(t) && /\.pins\b/.test(t)) raw.push(m); }
+  assert(!raw.length, 'entrée de grotte posée d\'après les repères : ' + raw.join(', '));
+});
 await test('Faune : renard des lisières, lynx des hardes, chamois des hauteurs, goules des morts ; chacun sa raison, sa proie, sa saison, sa quête', async () => {
   const C = await import(SRC + 'sim_core.js'), Z = M.causes, A = M.cause_acts, FA = M.fauna, FS = M.fauna_seed, FH = M.fauna_life, FF = M.fauna_fate, FG = M.fauna_ghoul, FN = M.fauna_need, BM = await import(SRC + 'beast_mood.js');
   const s = createWorldState(7); M.collide.installCollide(s, M.grid.getCell); C.populateWorld(s, { name: 'Veilleur' }); C.installSim(s);
@@ -10473,6 +10525,94 @@ await test('Ondes sonores : le son est ce qu\'entend le héros (bulle d\'écoute
   assert(!/\/\//.test(fs) && !/smoothstep\(\.\d+, 0\./.test(fs), 'shader sans commentaire ni smoothstep à bornes inversées');
 });
 // <<< tests ondes sonores
+// >>> tests heure et ouvrage
+await test('Heure et ouvrage : l\'heure lisible, sous elle la journée chez le patron (quand y aller, attendu, en retard, au travail, repas, fini), boussole et annonces une fois', async () => {
+  const X = async (m) => M[m] || await import(SRC + m + '.js'), SC = await X('sim_core'), BO = M.boss, BD = M.boss_day, WC = M.work_clock, IN = await X('interact_npc'), MD = await X('map_data');
+  const s = createWorldState(7); M.collide.installCollide(s, M.grid.getCell); SC.populateWorld(s, { name: 'Aldric' }); SC.installSim(s);
+  s.minute = 9 * 60 + 5; let c = WC.clockOf(s, '☀'); assert(c.t === '9 h 05' && c.d === 'J' + s.day && c.g === '☀', 'l\'heure à la française : ' + JSON.stringify(c));
+  s.minute = 23 * 60; c = WC.clockOf(s, '☀'); assert(c.t === '23 h 00' && c.g === '☾' && WC.clockOf(s, '🌧').g === '🌧', 'la lune par nuit claire, la pluie reste la pluie');
+  assert(WC.workLine(s) === null, 'sans patron : rien sous l\'heure');
+  const hero = s.playerIdx, b = s.ext.map((e, i) => i).find((i) => BO.roomAt(s, i).ok && !/^(mayor|foreman)$/.test(BO.bossTrade(s, i)));
+  const sh = BO.shiftOf(s, b), W = BO.workSpot(s, b), who = BD.bossName(s, b), late = BO.JOB.late, away = () => setNpc(s, hero, { gridX: W.x + 60, gridY: W.y }), here = () => setNpc(s, hero, { gridX: W.x, gridY: W.y });
+  const L = () => WC.workLine(s), log = [], step = (m) => { s.minute = m; BD.stepBossDay(s); WC.stepWorkBell(s); log.push(...(s.qnews || []).splice(0)); return L(); }, said = (re) => log.filter((x) => re.test(x)).length; // la file s.qnews s'écoule à l'écran (quest_fx) : ici, dans log
+  s.minute = sh.z + 30; IN.npcChoose(s, b, 'jb:ask'); IN.npcChoose(s, b, 'jb:yes'); const h = BO.heroJob(s);
+  assert(h && L().k === 'next' && L().t === 'Ouvrage demain à ' + BO.hhmm(sh.a), 'pris le soir : « ' + (L() || {}).t + ' »');
+  MD.compassMarks.more = WC.workMark;
+  try {
+    away(); s.day++; s.qnews = [];
+    let l = step(sh.a - 120); assert(l.k === 'next' && l.t === 'Ouvrage à ' + BO.hhmm(sh.a), 'tôt le matin : « ' + l.t + ' »');
+    assert(!MD.compassMarks(s, W.x + 60, W.y, 4).some((m) => m.job), 'pas encore l\'heure : rien sur la boussole');
+    l = step(sh.a - 40); assert(l.k === 'soon' && l.t === 'Ouvrage dans 40 min' && said(/Ouvrage chez/) === 1, 'bientôt : « ' + l.t + ' », rappel');
+    const mk = MD.compassMarks(s, W.x + 60, W.y, 4).find((m) => m.job); assert(mk && mk.icon === '⚒' && Math.abs(mk.b + Math.PI / 2) < 0.01 && mk.d === 60, 'la boussole montre l\'ouvrage, à l\'ouest');
+    l = step(sh.a); assert(h.ph === 1 && l.k === 'call' && l.t === who + ' t\'attend' && said(/C'est l'heure/) === 1, 'à l\'heure : « ' + l.t + ' », annonce');
+    step(sh.a + 1); assert(said(/C'est l'heure/) === 1, 'une seule annonce');
+    step(sh.a + late - 8); assert(said(/Presse-toi/) === 1, 'le retard qui vient s\'annonce');
+    s.minute = sh.a + late + 1; assert(L().k === 'late' && L().t === 'En retard chez ' + who, 'en retard : « ' + L().t + ' »');
+    here(); l = step(sh.a + late - 4); assert(h.in >= 0 && h.st === 0 && l.k === 'work' && l.t === 'À l\'ouvrage, fin à ' + BO.hhmm(sh.z), 'arrivé : « ' + l.t + ' »');
+    assert(!MD.compassMarks(s, W.x, W.y, 4).some((m) => m.job), 'à l\'ouvrage : plus de marque');
+    BD.useJob(s); assert(L().t === 'Au travail, fin à ' + BO.hhmm(sh.z), 'au travail : « ' + L().t + ' »');
+    const q = (s.quests || []).find((x) => x.jb && !x.done); if (q) { away(); assert(L().k === 'errand' && L().t === 'En course, fin à ' + BO.hhmm(sh.z), 'en course pour lui : « ' + L().t + ' »'); here(); BD.useJob(s); q.done = true; }
+    for (let m = sh.a + late - 3; m < sh.z; m++) {
+      if (m === sh.l0 + 1) away(); if (m === sh.l1 + 1) here();
+      l = step(m); if (!s.wt.jw && BO.onShift(sh, m) && m > sh.l1) BD.useJob(s);
+      if (m === sh.l0 + 2 && sh.l1 > sh.l0) assert(l.k === 'meal' && l.t === 'Repas, reprise à ' + BO.hhmm(sh.l1), 'repas : « ' + l.t + ' »');
+      if (m === sh.l1 && sh.l1 > sh.l0) assert(l.k === 'call' && said(/On reprend chez/) === 1, 'la reprise s\'annonce : « ' + l.t + ' »');
+    }
+    l = step(sh.z); assert(h.ph === 2 && BO.heroJob(s) === h && l.k === 'done' && l.t === 'Journée finie' && said(/Journée finie chez .*Demain/) === 1, 'fin : « ' + l.t + ' » (' + h.st + ' avert.)');
+    step(sh.z + 1); assert(said(/Journée finie chez/) === 1, 'annoncée une fois');
+    s.minute = sh.z + 130; assert(L().k === 'next' && /^Ouvrage demain à /.test(L().t), 'le soir : « ' + L().t + ' »');
+  } finally { MD.compassMarks.more = null; }
+  const hud = await src('ui_hud'), tk = await src('boss_tick');
+  assert(/compassMarks\.more = workMark/.test(hud) && /clockOf\(s, sky\)/.test(hud) && /workLine\(s\)/.test(hud) && /stepBossDay\(s\); stepWorkBell\(s\)/.test(tk), 'branché : HUD, boussole, annonces à la minute');
+});
+// <<< tests heure et ouvrage
+// >>> tests refonte v22
+await test('Refonte v22 : matières peintes des PNJ (atlas hm_*, visages), sons EAV-5 (cris par état, enfants, vieillards, armes, lits stéréo) avec repli sur main', async () => {
+  const E5 = await import(SRC + 'audio_eav5.js'), CT = await import(SRC + 'gfx_cloth_tex.js'), THREE = await import('./vendor/three.module.min.js'), AF = await import(SRC + 'audio_files.js');
+  const BD = await import(SRC + 'audio_beds.js'), FX = await import(SRC + 'audio_fx.js'), LF = await import(SRC + 'audio_v22_life.js');
+  // matières : cellule de l'atlas par pièce, visage par corps, attribut _hm (tout à 0 = rendu d'avant)
+  assert(CT.natCell('hm_basket') === 14 && CT.natCell('hm_horned') === 15 && CT.natCell('hm_tool_hammer') === 10 && CT.natCell('hm_tool_lantern') === -1 && CT.natCell('hm_apron') === -1, 'cellules');
+  assert(CT.faceKind('human_base_f_lod1') === 'adult_f' && CT.faceKind('human_child_f') === 'child_f' && CT.faceKind('human_infant') === 'infant' && CT.faceKind('hm_pack') === null, 'visages');
+  const box = (name, reg) => { const g = new THREE.BoxGeometry(0.2, 0.27, 0.23); g.translate(0, 1.66, 0); g.setAttribute('_region', new THREE.BufferAttribute(new Float32Array(g.attributes.position.count).fill(reg), 1)); const m = new THREE.Mesh(g); m.name = name; return m; };
+  const sc = new THREE.Group(); sc.add(box('Mesh_Head', 0), box('Mesh_Torso', 2)); CT.clothTexAttrs('human_base_m', sc);
+  const hh = sc.children[0].geometry.getAttribute('_hm'), ht = sc.children[1].geometry.getAttribute('_hm');
+  let ok = true; for (let i = 0; i < hh.count; i++) ok = ok && hh.getX(i) === 0 && hh.getY(i) >= -0.01 && hh.getY(i) <= 1.01 && hh.getZ(i) >= 0.99 && hh.getZ(i) <= 2.01;
+  assert(ok && ht.getZ(0) === 0 && ht.getX(0) === 0, 'tête : coordonnées du visage ; buste : rien');
+  const bk = new THREE.Group(); bk.add(box('hm_basket', 10)); CT.clothTexAttrs('hm_basket', bk); assert(bk.children[0].geometry.getAttribute('_hm').getX(0) === 15, 'panier : cellule paille + 1');
+  if (!HAS_DOM) assert(CT.hmUniforms().uHmOn.value === 0 && CT.faceUniforms({ userData: {} }).uFaceOn.value === 0, 'sous Node, rien de chargé : rendu d\'avant');
+  for (const k of ['HM_VERT_PARS', 'HM_VERT', 'HM_PARS', 'HM_ALBEDO', 'HM_ROUGH', 'HM_METAL', 'HM_NORMAL']) assert(!/\/\//.test(CT[k]), 'shader sans commentaire : ' + k);
+  const cl = await src('gfx_cloth'); assert(/HM_ALBEDO/.test(cl) && /hmUniforms\(\), faceUniforms\(m\)/.test(cl) && /CAP_N/.test(cl), 'branché dans gfx_cloth, capsules gardées');
+  // clés : 17 espèces × 5 états, enfants, vieillards, armes, portée
+  assert(E5.beastKey('wolf', 'pain') === 'beast_wolf_hurt' && E5.beastKey('ghoul', 'effort') === 'beast_ghoul_attack' && E5.beastKey('rat', 'pain') === null && AF.REAL.beast_lynx_death === 3, 'cris par état');
+  assert(E5.npcKey(1, false, 1, 'alert') === 'npc_c_attack' && E5.npcKey(4, true, 1, 'pain') === 'npc_o_pain@1.35' && E5.npcKey(4, false, 0, 'pain') === 'npc_m_pain', 'enfant, vieille, homme');
+  assert(E5.hitOf('mace_iron') === 'hit_mace' && E5.hitOf('sword_long') === 'hit_blade' && E5.swingOf('hatchet')[0] === 'swing_axe' && E5.weaponFam('bow_long') === 'bow' && E5.hitOf('fists') === 'hit' && E5.beastBlowOf('bear')[1] === 'claw', 'armes, griffe');
+  assert(E5.shapeOf('beast_bear_attack')[0] === 4 && E5.shapeOf('beast_fox_idle')[0] === 2.5 && E5.shapeOf('npc_m_pain')[0] === 2 && E5.shapeOf('step_grass')[1] === 1.3 && E5.shapeOf('hit')[0] === 2.5, 'portée par famille');
+  assert(E5.placeBed(2, true, '')[0] === 'amb_sur_night' && E5.placeBed(5, true, '')[0] === 'amb_sur_mountain' && E5.placeBed(1, false, 'tavern')[1] === 1 && E5.crowdBed('market', 1, 8)[1] === 0.25 && E5.thunderKey(1) === 'amb_thunder_near', 'lits, tonnerre');
+  for (const k in E5.EAV5_LOOPS) assert(AF.LOOP_LEN[k] === 20, 'boucle ' + k);
+  // lits stéréo : pas décodés -> demandés, la boucle de main continue ; décodés -> fondus, 3 au plus (la foule cède)
+  const prm = () => ({ value: 0, setValueAtTime() {}, linearRampToValueAtTime(v) { this.value = v; }, setTargetAtTime(v) { this.value = v; }, cancelScheduledValues() {} });
+  const node = () => ({ connect() {}, start() {}, stop() {}, gain: prm(), buffer: null, loop: false });
+  const loads = [], buf = new Map(), A = { ctx: { state: 'running', currentTime: 1, createBufferSource: node, createGain: node }, buf, load: (u) => { loads.push(u); buf.set(u, Promise.resolve(null)); }, amb: {}, loc: {} };
+  const o = { weather: 2, zone: 1, night: false, rain: 0.8, loc: 'market', n: 8 };
+  let got = BD.stepBeds(A, o, 0.25);
+  assert(!got.wind && !got.rain && loads.includes('./audio/amb_wind_gusts.mp3') && loads.includes('./audio/amb_rain_downpour.mp3'), 'pas décodés : demandés ' + loads.join(' '));
+  for (const u of loads) buf.set(u, { duration: 20.6 });
+  got = BD.stepBeds(A, o, 0.25);
+  assert(got.wind === 'amb_wind_gusts' && got.rain === 'amb_rain_downpour' && got.place === 'amb_sur_village' && !got.crowd && A.bed === got, 'décodés : ' + JSON.stringify(got));
+  // voix : la clé EAV-5 décodée, sinon celle de main (et on charge) ; la bête qui crie se garde 60 s
+  const s = createWorldState(4242); s.playerIdx = spawn(s, { gridX: 0, gridY: 0, bitFlags: FL.PLAYER }); s.ext[s.playerIdx] = { gear: { weapon: 'fists' } };
+  const wolf = spawn(s, { gridX: 4, gridY: 1, faction: 3, bitFlags: FL.BEAST }); s.ext[wolf] = { kind: 'wolf' };
+  const kid = spawn(s, { gridX: 2, gridY: 2, faction: 2, ageLife: 1 }); s.ext[kid] = {};
+  assert(FX.voiceKey(s, wolf, 'pain') === 'beast_wolf' && FX.voiceKey(s, kid, 'pain') === 'npc_f_pain@1.4', 'sans moteur son : clés de main');
+  const B = { buf: new Map(), load: (u) => B.buf.set(u, { duration: 1 }) }; FX.wireAudioFx({ state: s, ctx: {} }, B, {});
+  assert(FX.voiceKey(s, wolf, 'pain') === 'beast_wolf' && B.buf.has('./audio/beast_wolf_hurt_1.mp3'), '1re fois : main, EAV-5 demandé');
+  B.bsp = new Map(); assert(FX.voiceKey(s, wolf, 'pain') === 'beast_wolf_hurt' && B.bsp.has('wolf') && FX.voiceKey(s, kid, 'pain') === 'npc_f_pain@1.4' && FX.voiceKey(s, kid, 'pain') === 'npc_c_pain', 'décodé : loup blessé, enfant');
+  assert(LF.stepBeastPacks(B, new Map(), 0, 0, 61) === 0 && !B.buf.has('./audio/beast_wolf_hurt_1.mp3'), 'loup plus vu depuis 60 s : rendu');
+  const wm = { position: { x: 3, z: 0 }, userData: { beast: true, kind: 'wolf' } };
+  assert(LF.stepBeastPacks(B, new Map([[1, wm]]), 0, 0, 0.25) === 1 && B.buf.has('./audio/beast_wolf_death_3.mp3'), 'loup à 3 m : ses 15 cris chargés');
+  assert(!/Math\.random|document\.|three/.test(await src('audio_eav5')), 'audio_eav5 pur');
+});
+// <<< tests refonte v22
 const ok = results.filter((r) => r[0]).length;
 const lines = results.map((r) => (r[0] ? '✅ ' : '❌ ') + r[1] + (r[2] ? '\n   ' + r[2] : ''));
 globalThis.__RESULTS__ = { ok, total: results.length, lines };

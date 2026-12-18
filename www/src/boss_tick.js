@@ -1,7 +1,7 @@
 // www/src/boss_tick.js — Branche le travail chez un patron et la route à deux sur la simulation (pur, 0 DOM/Three/aléa). installBoss
 // (sim_core.installSim, après installMind) pose les crochets : but 'seek' et geste 'ask' du cerveau commun, ligne de ce qu'il fait, retard
 // du commis et attente du compagnon de route dans la routine. stepBoss (sim_core.simTick) : au nouveau jour la vie des commis
-// (boss_npc), chaque minute la journée du héros (boss_day), la route (travel_with) et les retards rabroués.
+// (boss_npc), chaque minute la journée du héros (boss_day) et ses annonces (work_clock), la route (travel_with) et les retards rabroués.
 import { chooseGoal } from './mind_goals.js';
 import { runStep } from './mind_verbs.js';
 import { mindLine } from './mind.js';
@@ -9,6 +9,7 @@ import { stepNpcRoutines } from './npc_routine.js';
 import { stepBossDay } from './boss_day.js';
 import { bossNpcDay, seekGoal, askVerb, lateAct, stepBossNpc, seekLine } from './boss_npc.js';
 import { stepRoad, stepRoadPairs, roadHold, roadChoose } from './travel_with.js';
+import { stepWorkBell } from './work_clock.js';
 
 function line(s, i, m) { return seekLine(s, i, m) || (line.prev ? line.prev(s, i, m) : ''); }
 
@@ -28,5 +29,5 @@ export function installBoss(s) {
 export function stepBoss(s, clk) {
   if (!clk || s.playerIdx < 0) return;
   if (clk === 2) bossNpcDay(s);
-  stepBossDay(s); stepRoad(s); stepRoadPairs(s); stepBossNpc(s);
+  stepBossDay(s); stepWorkBell(s); stepRoad(s); stepRoadPairs(s); stepBossNpc(s);
 }

@@ -25,9 +25,10 @@ const ready = (A, f) => { const b = A.buf && A.buf.get(`./audio/${f}.mp3`); retu
 const loopFile = (key) => { for (const [k, f] of LOOPS) if (k === key) return f; return null; };
 function shotReady(A, f) { for (let v = 1; v <= 4; v++) if (!ready(A, `${f}_${v}`)) return false; return true; }
 
+const BED_HAS = { crickets: 'amb_sur_night', bird: 'amb_sur_forest' };
 function stepLoops(A, bit, hour, night, wet) { // boucles : fondu 2 s à l'entrée / sortie des conditions, coupées en intérieur
   for (let j = 0; j < L.length; j++) {
-    const l = L[j], f = LOOPS[j][1], on = !A.indoor && active(l.ev, bit, hour, night, wet);
+    const l = L[j], f = LOOPS[j][1], on = !A.indoor && active(l.ev, bit, hour, night, wet) && !(A.bed && A.bed.place === BED_HAS[l.ev]); // le lit EAV-5 a déjà ses grillons, ses oiseaux
     if (on === l.on) continue;
     if (on && !ready(A, f)) { if (A.load && !A.buf.has(`./audio/${f}.mp3`)) A.load(`./audio/${f}.mp3`); continue; }
     const c = A.ctx, t = c.currentTime; l.on = on;

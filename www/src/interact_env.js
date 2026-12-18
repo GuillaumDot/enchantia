@@ -179,7 +179,7 @@ function act(s, idx, it, o, tool, e, n) {
   }
   if (o === 'search') {
     const r = inspectSecretSite(s, idx, it.x, it.y);
-    return r.ok ? { ok: true, text: `${{ cave: 'Grotte', ruin: 'Ruine', shrine: 'Autel' }[r.kind] || 'Crypte'} : ${gain({ [r.loot]: 1 })}`, clip: 'loot_chest' }
+    return r.ok ? { ok: true, text: `${inspectSecretSite.FR[r.kind] || 'Fissure'} : ${gain({ [r.loot]: 1 })}`, clip: 'loot_chest' }
       : { ok: false, text: r.reason === 'dark' ? 'Trop sombre sans torche.' : r.reason === 'known' ? 'Déjà fouillé.' : 'Rien d\'intéressant.' };
   }
   return { ok: false, text: '' };

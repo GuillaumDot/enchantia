@@ -1,7 +1,7 @@
 // www/src/map_data.js — Données pures de la carte et de la boussole : lieux découverts, objectif suivi, caps, couleurs.
 // Repère : case (x, y) -> monde (2x, 2y) ; nord = -y (haut de la carte) ; cap en radians, sens horaire depuis le nord.
 import { LOCATIONS } from './data_world.js';
-import { revealFog } from './explore.js';
+import { revealFog, inspectSecretSite } from './explore.js';
 import { SETTLEMENTS } from './settlement.js';
 import { SITES } from './settle_sites.js';
 import { featsIn, FEAT_FR } from './biome_feat.js';
@@ -17,7 +17,6 @@ export const PLACE_ICONS = Object.freeze({ tavern: '🍺', tavern_port: '⚓', s
   prison: '⛓', bathhouse: '♨', herbalist: '❦', stable: '♞', black_market: '☠', cemetery: '✟', campfire: '🔥', chest: '▣', pin: '✦', wp: '◆' });
 export const PIN_KINDS = Object.freeze([['pin', 'Repère'], ['danger', 'Danger'], ['loot', 'Trésor'], ['cave', 'Grotte'], ['camp', 'Camp']]);
 const PIN_ICON = ['✦', '⚠', '✚', '◒', '⛺'];
-const SECRET = { cave: 'Grotte', ruin: 'Ruine', shrine: 'Autel', crypt: 'Crypte' };
 const TAU = Math.PI * 2;
 
 export const wrapAngle = (a) => { a %= TAU; return a > Math.PI ? a - TAU : a < -Math.PI ? a + TAU : a; };
@@ -40,7 +39,7 @@ export function knownPlaces(s, out = []) {
     if (seen.has(k) || !revealFog.isRevealed(s, st.x, st.y)) continue;
     seen.add(k); out.push({ x: st.x, y: st.y, kind: st.kind, name: PLACE_NAMES[st.kind], icon: PLACE_ICONS[st.kind], minor: true });
   }
-  (s.pins || []).forEach((p, i) => out.push({ x: p.x, y: p.y, kind: 'pin', pin: i, name: SECRET[p.label] || p.label || 'Repère', icon: PIN_ICON[p.icon] || '✦' }));
+  (s.pins || []).forEach((p, i) => out.push({ x: p.x, y: p.y, kind: 'pin', pin: i, name: inspectSecretSite.FR[p.label] || p.label || 'Repère', icon: PIN_ICON[p.icon] || '✦' }));
   if (knownPlaces.more) knownPlaces.more(s, out); // lieux baptisés par l'histoire (toponym.js)
   return out;
 }
@@ -62,6 +61,7 @@ export function compassMarks(s, px, py, max = 4, range = 160) {
     if (d < 2.5) { setWaypoint(s, null); s.events && s.events.push({ t: 'waypoint_reached', name: wp.name, tick: s.tick }); }
     else marks.push({ b: bearingTo(px, py, wp.x, wp.y), d, name: wp.name, icon: PLACE_ICONS.wp, wp: true });
   }
+  if (compassMarks.more) compassMarks.more(s, px, py, marks); // l'ouvrage du patron quand il faut y aller (work_clock.workMark)
   const list = knownPlaces(s).filter((p) => !p.minor || p.kind === 'campfire');
   for (const p of list) p.d = Math.hypot(p.x - px, p.y - py);
   list.sort((a, b) => a.d - b.d);
@@ -72,6 +72,7 @@ export function compassMarks(s, px, py, max = 4, range = 160) {
   }
   return marks;
 }
+compassMarks.more = null;
 
 // Couleur de carte d'une case (bits GridCell4B) : surface, humidité, couvert, relief. Sortie [r, g, b] réutilisée.
 const SURF_RGB = [null, [112, 86, 58], [176, 148, 102], [118, 114, 106], [46, 84, 110], [128, 104, 60], [96, 90, 96], [226, 230, 236], [90, 72, 56], [150, 144, 132]]; // 9 : dalles de ville

@@ -23,6 +23,7 @@ import { stepNature } from './audio_nature.js';
 import { feedActSounds, stepRattle } from './audio_acts.js';
 import { REAL, loadAll, loopIt } from './audio_files.js';
 import { createEar, stepEar } from './audio_ear.js';
+import { wireV22, soundV22, feedV22 } from './audio_v22.js'; import { pulseV22 } from './audio_v22_life.js'; // sons EAV-5 (refonte v22)
 
 const A = { ctx: null, master: null, amb: null, ambLp: null, sfx: null, ui: null, music: null, noise: null, voices: 0, buf: new Map(), last: new Map(), ambSrc: null, ambGain: null, zone: 0, zoneAmb: null, hb: 0, tick: 0 };
 const P = {};
@@ -72,7 +73,7 @@ function voice(key, dest, x, y, z, vol = 1, fv = 0, pr = 1) { // variante 1..4 n
   if (!syn && !SYN[key] && !A.buf.get(`./audio/${key}_${v}.mp3`)?.duration) { if (!nf) for (let k = 1; k <= 4; k++) load(`./audio/${key}_${k}.mp3`); return; } // famille Bloc 5 pas encore décodée : on charge, sans bip de repli
   const rate = (1 + (((v * 37 + (c.currentTime * 131 | 0)) % 17) / 8 - 1) * 0.08) * pr, gain = vol * (1 + (((v * 53) % 21) / 10 - 1) * 0.1);
   const out = c.createGain(); out.gain.value = gain;
-  if (x !== undefined) out.connect(spatialIn(A, dest, x, y, z, 1, false, dest === A.sfx ? heardKind(key) : -1, gain)); // HRTF, distance, air, murs, vent, réverbération ; onde de ce qu'on entend (heard.js), pas pour l'ambiance
+  if (x !== undefined) SP.key = key, out.connect(spatialIn(A, dest, x, y, z, 1, false, dest === A.sfx ? heardKind(key) : -1, gain)); // HRTF, distance, air, murs, vent, réverbération ; onde de ce qu'on entend (heard.js), pas pour l'ambiance
   else out.connect(dest);
   A.voices++;
   const done = () => { A.voices--; };
@@ -140,7 +141,7 @@ function nearestFire(c, x, z) { // feu de camp le plus proche (tableau ctx.fires
 function playerPulse(s, dt) { // 4 Hz : zone courante (ambiance) + battement de cœur sous 25 % PV
   A.hb -= dt; A.tick -= dt; if (A.tick > 0) return; A.tick = 0.25;
   if (!s.dv || s.playerIdx === undefined) return;
-  const p = getNpc(s, s.playerIdx, P), z = Math.min(5, Math.max(1, p.zone | 0)); setZoneAmbience(z);
+  const p = getNpc(s, s.playerIdx, P), z = Math.min(5, Math.max(1, p.zone | 0)); setZoneAmbience(z); pulseV22(s, p, z, 0.25); // lits EAV-5 d'abord : A.bed dit aux boucles de main de se taire
   stepAmbience(A, A.lx, A.lz, z, s.minute / 60, s.weather, nearestFire(A.app, A.lx, A.lz), 0.25); // vie sonore synthétisée (audio_amb.js)
   stepEar(A, s); stepSpace(A, s.grid, A.lx, A.lz, windOf(s), 0.25); stepNature(A, s, p.gridX, p.gridY, 0.25); stepLocAmbience(A, p.gridX, p.gridY, 0.25); stepWeatherAudio(A, s.weather, z, 0.25); // ambiances de lieux + vent (Bloc 5)
   if (A.game) { stepLifeAudio(A.game, A, API, 0.25); stepSoundPoll(A.game, API, p); } // bruits de la vie proche, ruisseau, quêtes, posture
@@ -148,12 +149,12 @@ function playerPulse(s, dt) { // 4 Hz : zone courante (ambiance) + battement de 
 }
 
 function face(yaw) { // l'oreille suit le regard de la caméra : ce qui est à droite de l'écran sonne à droite
-  const l = A.ctx && A.ctx.listener; if (!l || A.yaw === yaw) return; A.yaw = yaw;
-  const fx = -Math.sin(yaw), fz = -Math.cos(yaw);
-  if (l.forwardX) { l.forwardX.value = fx; l.forwardY.value = 0; l.forwardZ.value = fz; l.upX.value = 0; l.upY.value = 1; l.upZ.value = 0; } else if (l.setOrientation) l.setOrientation(fx, 0, fz, 0, 1, 0);
+  const l = A.ctx && A.ctx.listener; if (!l || Math.abs(A.yaw - yaw) < 0.0087) return; A.yaw = yaw; // un demi-degré : pas de mise à jour pour rien
+  const fx = -Math.sin(yaw), fz = -Math.cos(yaw), t = A.ctx.currentTime;
+  if (l.forwardX) { l.forwardX.setTargetAtTime(fx, t, 0.03); l.forwardY.value = 0; l.forwardZ.setTargetAtTime(fz, t, 0.03); l.upX.value = 0; l.upY.value = 1; l.upZ.value = 0; } else if (l.setOrientation) l.setOrientation(fx, 0, fz, 0, 1, 0); // glissé 30 ms : pas de clic au virage
 }
 // Son du jeu coupé dans les Réglages : le moteur s'endort, la musique du téléphone continue seule (session « ambient », native_bridge).
-unlock.sound = (on) => { const c = A.ctx; if (c) (on ? c.resume() : c.suspend()).catch(() => {}); return !!on; };
+unlock.sound = (on) => { unlockAudio.off = !on; const c = A.ctx; if (c) (on ? c.resume() : c.suspend()).catch(() => {}); return !!on; }; // coupé : les gestes ne le relancent plus
 unlock.surround = (on) => { SP.hrtf = on !== false; return SP.hrtf; }; // Réglages « Son 3D » : HRTF (casque) ou panoramique simple (haut-parleur)
 unlock.music = (on) => { MUS.off = on === false; if (MUS.off && MUS.on) stopCombatMusic(A, null, 'swap'); return !MUS.off; }; // Réglages « Musique de combat »
 
@@ -162,15 +163,15 @@ export function updateListener(x, y, z, weather, winter, dt) { // appelé chaque
   const l = c.listener; A.lx = SP.lx = x; A.lz = SP.lz = z;
   if (l.positionX) { l.positionX.value = x; l.positionY.value = y + 1.6; l.positionZ.value = z; } else l.setPosition(x, y + 1.6, z); // l'oreille sur la tête du héros, en temps réel
   A.winter = winter;
-  const target = weather === 3 ? 0.5 : weather === 2 ? 0.32 : A.rainFile ? 0 : weather === 4 ? 0.22 : 0.05; // fichier de pluie : seulement s'il pleut (le vent a sa boucle, audio_weather.js)
+  const target = A.bed && (A.bed.rain || A.bed.wind === 'amb_storm') ? 0 : weather === 3 ? 0.5 : weather === 2 ? 0.32 : A.rainFile ? 0 : weather === 4 ? 0.22 : 0.05; // fichier de pluie : seulement s'il pleut (le vent a sa boucle, audio_weather.js)
   A.ambGain.gain.value += (target - A.ambGain.gain.value) * Math.min(1, dt);
 }
 
 export function wireGameAudio(app) { // branche fx_router, anim (pas), toits (muffle), projectiles
   const ctx = app.ctx; A.grid = app.state.grid; A.app = ctx;
   A.game = app;
-  setFxHooks({ music: setCombatMusic, events: (a, ev) => { feedAudioFx(a, ev); feedSoundEvents(a, ev, API); feedActSounds(a, ev, API, A.winter > 0.5); },
-    sound: (k, m) => { if (!m) return playUi(k); playAt(k, m.position.x, 1, m.position.z); if (k === 'hit' || k === 'crit') playAt('clash', m.position.x, 1.2, m.position.z, 0.6); },
+  setFxHooks({ music: setCombatMusic, events: (a, ev) => { feedAudioFx(a, ev); feedV22(a, ev); feedSoundEvents(a, ev, API); feedActSounds(a, ev, API, A.winter > 0.5); },
+    sound: (k, m, e) => { if (soundV22(k, m, e)) return; if (!m) return playUi(k); playAt(k, m.position.x, 1, m.position.z); if (k === 'hit' || k === 'crit') playAt('clash', m.position.x, 1.2, m.position.z, 0.6); },
     impact: (m, a) => { if (a && Math.hypot(a.position.x - m.position.x, a.position.z - m.position.z) > 3.5) playAt('bow_release', a.position.x, 1.4, a.position.z); } });
   ANIM_HOOKS.footstep = (m) => { const f = footstepOf(m.userData), fam = f[0] > 0 ? playSurfaceFootstep(m, app.state.grid, f[0], f[1]) : ''; stepRattle(app, m, API); if (f[2]) playAt(f[2] === 2 ? 'syn_slither' : 'syn_hoof', m.position.x, 0.2, m.position.z, f[0] * 1.2, f[1]); // pas par espèce (audio_life.js)
     if (m.userData.faction === 0 && (fam === 'snow' || fam === 'mud')) spawnDecal(ctx.vfx, fam === 'snow' ? 3 : 7, m.position.x, m.position.z, 0.35, { y: m.position.y }); }; // empreintes : neige, boue
@@ -179,6 +180,7 @@ export function wireGameAudio(app) { // branche fx_router, anim (pas), toits (mu
   if (ctx.phys) ctx.phys.onImpact = (kind, x, y, z) => playAt(kind <= 1 ? 'arrow_impact' : 'wood_shatter', x, y, z);
   wireAudioFx(app, A, API); wireSoundEvents(app, A, API);
   wireClipSounds(app, A, API, (m, v, pr) => playSurfaceFootstep(m, app.state.grid, v, pr)); // bruitage des gestes et des bêtes (audio_clips.js)
+  wireV22(app, A, API); // gestes de travail, combat, grimpe, lits d'ambiance EAV-5 (après wireClipSounds : il reprend TOUCH.sound)
   A.macro = (key, x, z, o) => macroSource(app.state, key, x, z, o); // cloches, loups, grondements : vraies sources lointaines
   ctx.onAudioFrame = (s, dt, gx, gz) => { A.gy = ctx.focus ? Math.max(0, ctx.focus.y - 0.9) : 0; const m = s.playerIdx >= 0 && ctx.entityMeshes ? ctx.entityMeshes.get(getNpc(s, s.playerIdx, P).entityId) : null; // son corps, pas le centre de sa case
     updateListener(m ? m.position.x : gx, 0, m ? m.position.z : gz, s.weather, s.season, dt); face(ctx.rotA || 0); playerPulse(s, dt); stepCombatMusic(A, s, dt); };

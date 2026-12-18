@@ -1,0 +1,16 @@
+[
+ {
+  "at": [40, 52],
+  "wait": 14,
+  "eval": "Promise.all(['state','boss','interact_npc','mind_go'].map((m) => import('./src/' + m + '.js'))).then(([ST, BO, IN, MG]) => { s.minute = 300; const me = s.playerIdx, p = ST.getNpc(s, me, {}); let best = -1, bd = 1e9; for (let i = 0; i < s.npcCount; i++) { if (!BO.roomAt(s, i).ok || /^(mayor|foreman)$/.test(BO.bossTrade(s, i))) continue; const n = ST.getNpc(s, i, {}), d = Math.abs(n.gridX - p.gridX) + Math.abs(n.gridY - p.gridY) - (BO.bossTrade(s, i) === 'smith' ? 60 : 0); if (d < bd) { bd = d; best = i; } } window.__bb = best; IN.npcChoose(s, best, 'jb:ask'); IN.npcChoose(s, best, 'jb:yes'); const sh = BO.shiftOf(s, best), W = BO.workSpot(s, best), a = MG.freeNear(s, W.x - 6, W.y + 16, 4, W.x, W.y) || [W.x, W.y + 16]; ST.setNpc(s, me, { gridX: a[0], gridY: a[1] }); s.minute = sh.a - 41; app.ctx.needsResync = true; return [best, BO.bossTrade(s, best), sh, W, a, BO.heroJob(s)]; })"
+ },
+ { "wait": 4, "shot": "/mnt/project-files/rendu/heure_ouvrage_bientot.png" },
+ {
+  "eval": "Promise.all(['state','boss','boss_day','mind_go'].map((m) => import('./src/' + m + '.js'))).then(([ST, BO, BD, MG]) => { const b = window.__bb, sh = BO.shiftOf(s, b), W = BO.workSpot(s, b), f = W.f || [W.x, W.y], a = MG.freeNear(s, f[0], f[1] + 1, 2, f[0], f[1]) || [W.x, W.y], c = MG.freeNear(s, a[0] + 1, a[1], 2, a[0], a[1]) || [a[0] + 1, a[1]]; ST.setNpc(s, b, { gridX: c[0], gridY: c[1] }); ST.setNpc(s, s.playerIdx, { gridX: a[0], gridY: a[1] }); s.minute = sh.a + 2; app.ctx.needsResync = true; return sh; })"
+ },
+ { "wait": 6, "eval": "import('./src/boss_day.js').then((BD) => BD.useJob(s))" },
+ { "wait": 8, "shot": "/mnt/project-files/rendu/heure_au_travail.png" },
+ { "eval": "import('./src/boss.js').then((BO) => { const sh = BO.shiftOf(s, window.__bb); s.minute = sh.z - 1; return sh.z; })" },
+ { "wait": 8, "eval": "import('./src/work_clock.js').then((W) => [W.workLine(s), s.minute, s.qnews])" },
+ { "wait": 2, "shot": "/mnt/project-files/rendu/heure_journee_finie.png" }
+]

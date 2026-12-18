@@ -47,8 +47,8 @@ function draw(c, b) {
   }
   for (const m of c.marks) { // marques : icône dans le bandeau, ou chevron collé au bord si hors champ
     const a = wrapAngle(m.b - b), off = Math.abs(a) > FOV / 2 - 0.08, x = off ? (a < 0 ? 18 : W - 18) : x0 + a * k;
-    g.font = m.wp ? 'bold 24px serif' : '20px serif';
-    g.fillStyle = m.wp ? '#e2473a' : '#f3e6c4';
+    g.font = m.wp || m.job ? 'bold 24px serif' : '20px serif';
+    g.fillStyle = m.wp ? '#e2473a' : m.job ? '#f0c060' : '#f3e6c4'; // l'ouvrage du patron, en or (work_clock.workMark)
     if (off) { g.fillText(a < 0 ? '◀' : '▶', x, H / 2); continue; }
     g.fillText(m.icon, x, 12);
     if (m.wp) { g.fillRect(x - 1.5, 20, 3, H - 28); }

@@ -69,7 +69,7 @@ function judge(k, gone) { // ferme-t-elle au pas ? la liste de ceux qui la ferme
   if (l && !lane(k)) {
     const cx = (k >>> 16) << 16 >> 16, cy = (k & 0xffff) << 16 >> 16, hit = []; D.length = 0;
     for (const o of l) { if (gone && gone(o.id)) continue; const Q = discs(o), n0 = D.length; for (let i = 0; i < Q.length; i += 3) if (Math.abs(Q[i] - cx * 2) < R + Q[i + 2] && Math.abs(Q[i + 1] - cy * 2) < R + Q[i + 2]) D.push(Q[i], Q[i + 1], Q[i + 2]); if (D.length > n0) hit.push(o.id); }
-    if (hit.length && cellShut.close(D, cx, cy, (nx, ny) => share(NEAR.get(K(nx, ny)), nx, ny, gone))) { out = out ? out.slice() : []; for (const i of hit) if (!out.includes(i)) out.push(i); } // seuls ceux qui y touchent la ferment
+    if (hit.length && cellShut.close(D, cx, cy, (nx, ny) => { const nk = K(nx, ny), w = WALK.get(nk); return w && w.includes(-1) ? -1 : share(NEAR.get(nk), nx, ny, gone); })) { out = out ? out.slice() : []; for (const i of hit) if (!out.includes(i)) out.push(i); } // seuls ceux qui y touchent la ferment
   }
   if (!gone) MEMO.set(k, out); return out;
 }
