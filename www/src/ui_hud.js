@@ -4,7 +4,7 @@ import { getNpc } from './state.js'; import { topLevel } from './disciplines.js'
 import { renderCharcoalMap } from './ui_views.js';
 import { initCompass, updateCompass, drawMiniOverlay } from './ui_compass.js'; import { attachSeal, petalInfo } from './ui_seal.js';
 import { initThumb, drawThumb, closeAll } from './ui_thumb.js';
-import { clockOf, workLine, workMark } from './work_clock.js'; import { compassMarks } from './map_data.js';
+import { clockOf, workLine, workMark } from './work_clock.js'; import { updateBars } from './ui_bars.js'; import { compassMarks } from './map_data.js';
 
 const el = (tag, cls, parent, txt) => { const e = document.createElement(tag); if (cls) e.className = cls; if (txt != null) e.textContent = txt; if (parent) parent.appendChild(e); return e; };
 const ORDERS = ['Suivre', 'Tenir', 'Attaquer', 'Repli'], ORDER_ICON = ['flank', 'guard', 'attack', 'retreat'];
@@ -100,6 +100,7 @@ export function updateHud(hud, v) {
   setFlag(hud, 'fight', hud.root, 'in-combat', fight);
   if (fight && hud.seal && hud.seal.open) hud.seal.close();
   setText(hud, 'hint', hud.hint, v.hint || '');
+  updateBars(hud, v); // soif, faim, sommeil hors combat ; vie + initiative en combat (ui_bars.js)
 }
 
 function heroStats(hud, s) {

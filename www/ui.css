@@ -224,3 +224,21 @@ body.diorama .hud-hint { top: auto; bottom: calc(var(--pad-b) + 10px); max-width
 .hud-act.armed { box-shadow: 0 0 0 2px var(--gold-hi), 0 0 16px rgba(240,210,138,.7); transform: scale(1.08); } /* 1er toucher : aperçu ; 2e : exécution */
 .win-nav [data-k=kin] { --ico: url(./ui/ui_faction_party.webp); } .win-nav [data-k=sys] { --ico: url(./ui/icon_craft_v2.webp); }
 .win-body .set-row > span { color: var(--enc-text); } .win-body .set-actions button.on { border-color: var(--gold); color: var(--gold-hi); }
+/* ── Barres à droite des portraits (ui_bars.js) : Soif, Faim, Sommeil hors combat ; Vie + Initiative en combat ── */
+.pp-bars { display: flex; flex-direction: column; gap: 2px; }
+.pb-row { display: flex; align-items: center; gap: 4px; }
+.pb-ico { flex: none; width: 9px; height: 9px; border-radius: 50%; background: center / contain no-repeat; opacity: .9; }
+.pb-thirst .pb-ico { background-image: url(./ui/ui_need_thirst.webp); } .pb-hunger .pb-ico { background-image: url(./ui/ui_need_hunger.webp); }
+.pb-fatigue .pb-ico { background-image: url(./ui/ui_need_fatigue.webp); }
+.pb-init .pb-ico { width: 7px; height: 7px; border-radius: 1px; background: linear-gradient(135deg, #f0d28a, #8a6a2a); transform: rotate(45deg); }
+.pb-track { position: relative; display: block; width: 56px; height: 4px; background: #120c0a; border: 1px solid #000; border-radius: 2px; overflow: hidden; box-shadow: 0 0 0 1px #3a2c1a; }
+.hud-hero .pb-track { width: 120px; height: 5px; }
+.pb-fill { display: block; height: 100%; width: 100%; transition: width .4s; }
+.pb-thirst .pb-fill { background: linear-gradient(90deg, #1f4a66, #4f8fb0); }
+.pb-hunger .pb-fill { background: linear-gradient(90deg, #6a3c14, #c9873a); }
+.pb-fatigue .pb-fill { background: linear-gradient(90deg, #3a2f5c, #7d6fae); }
+.pb-init .pb-fill { background: linear-gradient(90deg, #7a5a22, #f0d28a); transition: width .25s; }
+.pb-row.warn .pb-track { box-shadow: 0 0 0 1px var(--stam); } .pb-row.crit .pb-track { box-shadow: 0 0 0 1px var(--blood-hi), 0 0 6px rgba(216,67,44,.7); }
+.pb-row.crit .pb-fill { background: linear-gradient(90deg, #6a120c, var(--blood-hi)); }
+#hud:not(.in-combat) .pp-hp { display: none; } /* hors combat, la Vie cède la place aux besoins */
+@media (max-height: 380px) { .hud-hero .pb-track { width: 96px; } .pb-track { width: 48px; } }
