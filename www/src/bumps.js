@@ -95,8 +95,7 @@ export function clearSpot(B, tx, tz, fx, fz, lim, rad = BUMP.clear, out = [0, 0]
 // Glisse le long des seules boîtes dures (e.sh === 3) sans jamais les traverser (loco.js, zéro alloc).
 clearSpot.hard = (B, x, z, fx, fz, rad = BUMP.clear, out = [0, 0]) => {
   out[0] = x; out[1] = z;
-  if (!B) return out;
-  for (let k = 0; k < 2; k++) each(B, out[0], out[1], (e) => { if (e.sh === 3) box(e, fx, fz, rad, out); });
+  if (B) for (let k = 0; k < 2; k++) { const l = B.g.get(key(Math.round(out[0] / 2), Math.round(out[1] / 2))); if (l) for (const e of l) if (e.sh === 3) box(e, fx, fz, rad, out); } // boîtes = pièces posées (B.g) seules ; sans fermeture : appelé à chaque pas
   return out;
 };
 
