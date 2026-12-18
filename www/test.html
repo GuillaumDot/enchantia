@@ -2607,6 +2607,20 @@ await test('Sons lointains : cloche du bourg le plus proche (aube, midi, crépus
   assert(/A\.macro\(key, x, z, MAC\)/.test(amb) && /if \(!m\) continue/.test(amb) && /hour >= 5\.9 && hour < 6\.1/.test(amb), 'la cloche et les loups ne sont plus tirés au hasard');
   assert(/audioSession\.type = 'ambient'/.test(nb) && /setAttribute\('switch', ''\)/.test(nb) && /hapticTap\.enable/.test(nb), 'musique du téléphone respectée, haptique iPhone sans navigator.vibrate');
 });
+await test('Son sur iPhone : le premier geste le fait naître, chaque geste le relance s\'il s\'est tu (nouvelle vie, autre appli, appel) ; la partie ne l\'attend jamais', async () => {
+  const { unlockAudio: U } = await import(SRC + 'native_bridge.js'), ev = {}, w = { addEventListener: (k, f, o) => { (ev[k] = ev[k] || []).push([f, o]); } };
+  assert(U.arm(w) && !U.arm(w) && ['pointerup', 'touchend', 'click', 'keydown'].every((k) => ev[k] && ev[k].length === 1 && ev[k][0][1].capture), 'armé une fois, avant les boutons (capture)');
+  assert(!ev.pointerdown && !ev.touchstart, 'un doigt posé n\'est pas un geste pour l\'iPhone : seul le toucher relâché compte');
+  let n = 0; const c = { state: 'interrupted', resume() { n++; return Promise.resolve(); } };
+  assert(U.wake(c) && n === 1, 'interrompu (appel, autre appli) : relancé au geste');
+  c.state = 'suspended'; assert(U.wake(c) && n === 2, 'jamais parti (rechargement sans geste) : relancé');
+  c.state = 'running'; assert(!U.wake(c) && n === 2, 'en marche : rien');
+  c.state = 'suspended'; U.off = true; assert(!U.wake(c) && n === 2, 'son coupé dans les Réglages : aucun geste ne le relance'); U.off = false;
+  const mn = await src('main'), au = await src('audio');
+  assert(/unlockAudio\.arm\(\)/.test(mn) && !/'pointerdown', \(\) => unlock\(\)/.test(mn), 'armé dès le titre, plus de pointerdown unique');
+  assert(!/await unlockAudio\(\)/.test(mn) && /unlockAudio\.wake\(\)/.test(mn) && /Promise\.race\(\[unlock\(\)/.test(mn) && !/: unlock\(\)\)/.test(mn), 'retour au jeu et départ sans attendre le son');
+  assert(/unlockAudio\.off = !on/.test(au), 'le réglage Son tient les gestes');
+});
 await test('Loi du corps : le héros a faim, soif, sommeil et froid comme tout le monde ; poids réel, ivresse, maladies, gamelle de l\'escouade', async () => {
   const B = await import(SRC + 'body.js'), R = await import(SRC + 'rest.js'), ND = await import(SRC + 'needs.js'), I = await import(SRC + 'inventory.js');
   for (const m of ['body', 'rest', 'dynasty', 'justice']) assert(!/three|document\.|window\.|AudioContext|fetch\(/.test(await src(m)), m + ' pur');

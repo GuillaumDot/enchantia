@@ -20,6 +20,7 @@ français, courtes.
 | Imports réels + tests + partie dans Chromium | `node tools/pw/browser.mjs` |
 | Passage d'une version à la suivante dans WebKit (moteur de l'iPhone), vrai service worker | `/usr/bin/python3.12 tools/wk/upgrade.py --sw --maxage 0 /tmp/ancien:title:45 .:title:60 .:title:40` (`--fail motif=N` : réseau instable) |
 | Habits, sacs, outils qui se traversent, là où ça se voit | `node tools/pw/clip.mjs --where [--pose 'idle\|walk\|sit'] [--only robe] [--seams --root /tmp/base]` (`--all` : cachées aussi) |
+| Le son se lance-t-il sur iPhone : règle du geste de WebKit, vrais clics, niveau de sortie (`--fake` : départ sans geste) | `pulseaudio -D` puis `/usr/bin/python3.12 tools/wk/sound.py [--fake] [--tap resume] [--taps 2]` |
 | Monde complet N jours | `node scripts/soak.mjs 7 100` (CI : job `soak`) |
 | Poids de la sauvegarde | `node tools/savesize.mjs 7 10` |
 | Faune : qui tient les places d'êtres (espèce, nouvelles places), fiches du registre des causes | `node tools/fauna.mjs 7 30 --every 10 [--only 'fox\|lynx' --lines]` |
@@ -75,6 +76,9 @@ changent avec la graine (les outils prennent `--seed N`, 7 par défaut) : `node 
 - Une fusion verte sous Node peut casser la vraie partie : `tools/pw/browser.mjs` avant toute fusion, et jouer la mécanique fusionnée dans une
   vraie partie (`tools/pw/shot.mjs --steps`, vrais boutons), pas seulement sur planche.
 - Un `cmd | tail` masque le code de sortie : écrire dans un fichier puis lire.
+- **Son sur iPhone** : un AudioContext ne part, et ne repart après un appel ou une autre appli, que dans un geste (toucher relâché, clic,
+  touche ; un doigt posé, pointerdown, ne compte pas). Hors geste, `resume()` ne rend jamais la main : ne jamais l'attendre
+  (`unlockAudio.arm` / `unlockAudio.wake`, native_bridge.js). Le bouton silencieux coupe le son web (règle d'iOS).
 - Navigateur : servir par `page.route` (serveur http en arrière-plan bloqué) ; cliquer par `evaluate(el.click())` ; prédicats
   `waitForFunction` synchrones ; un seul navigateur à la fois ; test.html dans un contexte neuf (jamais après index.html).
 - Perf swiftshader : ±10 % entre deux passes de la même version → 2 passes au moins, contre une base ; rien ne remplace l'iPhone.

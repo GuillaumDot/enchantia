@@ -44,6 +44,21 @@ export async function unlockAudio() {
   if (audioCtx.state !== 'running') await audioCtx.resume();
   return audioCtx;
 }
+// iPhone : un contexte audio ne démarre, et ne repart après une interruption (appel, autre appli, écran verrouillé), que pendant un geste.
+// Un toucher relâché, un clic ou une touche compte ; un doigt posé (pointerdown, touchstart) non. Hors d'un geste, resume() ne rend
+// jamais la main : ne pas l'attendre. off : son coupé dans les Réglages (audio.js unlock.sound), aucun geste ne le relance.
+unlockAudio.off = false;
+unlockAudio.wake = (c = audioCtx) => { // relance un contexte arrêté, sans attendre ; true s'il a fallu le relancer
+  if (!c || unlockAudio.off || c.state === 'running' || c.state === 'closed') return false;
+  c.resume().catch(() => {}); return true;
+};
+const GESTURES = ['pointerup', 'touchend', 'click', 'keydown'], armed = new WeakSet();
+unlockAudio.arm = (w = typeof window !== 'undefined' ? window : null) => { // dès le titre : le premier geste crée le contexte, chaque geste le relance tant qu'il se tait
+  if (!w || armed.has(w)) return false; armed.add(w);
+  const on = () => { if (unlockAudio.off) return; if (audioCtx) unlockAudio.wake(); else unlockAudio().catch(() => {}); };
+  for (const k of GESTURES) w.addEventListener(k, on, { capture: true, passive: true });
+  return true;
+};
 
 function synth(def) {
   return function play(vol = 1) {
