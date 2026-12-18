@@ -701,7 +701,7 @@ Object.assign(EXPORTS, {
   gfx_bivouac: 'campDrivers' });
 // <<< mine et corons
 // >>> anim : listes ajoutées à part, pour ne pas heurter les lignes partagées (tools/addmod.mjs)
-CORE.push('fight_read', 'clips_guard', 'hit_read', 'clips_fall', 'climb_land', 'climb_side', 'clips_climb2', 'body_k', 'clips_pnj', 'beast_phase', 'herd_run', 'mob_pose', 'mob_pack', 'clips_p2', 'clips_fight2', 'climb_look', 'beast_lie', 'mob_life', 'heed'); ALL.push('fight_read', 'strike_fx', 'clips_guard', 'hit_read', 'clips_fall', 'rig_add', 'stagger_fx', 'hit_body', 'fight_tire', 'climb_land', 'climb_cog', 'climb_drop', 'climb_side', 'clips_climb2', 'body_k', 'gait_mods', 'clips_pnj', 'idle_vary', 'react_fx', 'talk_body', 'work_fx', 'beast_phase', 'herd_run', 'herd_fx', 'beast_acts', 'beast_pounce', 'mob_pose', 'mob_pack', 'mob_fx', 'clips_p2', 'gait_env', 'idle_mood', 'work_more', 'talk_more', 'clips_fight2', 'fight_more', 'fight_ring', 'fight_end', 'climb_look', 'climb_look_fx', 'beast_lie', 'beast_rest', 'beast_groom', 'mob_life', 'mob_life_fx', 'heed', 'heed_fx');
+CORE.push('fight_read', 'clips_guard', 'hit_read', 'clips_fall', 'climb_land', 'climb_side', 'clips_climb2', 'body_k', 'clips_pnj', 'beast_phase', 'herd_run', 'mob_pose', 'mob_pack', 'clips_p2', 'clips_fight2', 'climb_look', 'beast_lie', 'mob_life', 'heed', 'brag'); ALL.push('fight_read', 'strike_fx', 'clips_guard', 'hit_read', 'clips_fall', 'rig_add', 'stagger_fx', 'hit_body', 'fight_tire', 'climb_land', 'climb_cog', 'climb_drop', 'climb_side', 'clips_climb2', 'body_k', 'gait_mods', 'clips_pnj', 'idle_vary', 'react_fx', 'talk_body', 'work_fx', 'beast_phase', 'herd_run', 'herd_fx', 'beast_acts', 'beast_pounce', 'mob_pose', 'mob_pack', 'mob_fx', 'clips_p2', 'gait_env', 'idle_mood', 'work_more', 'talk_more', 'clips_fight2', 'fight_more', 'fight_ring', 'fight_end', 'climb_look', 'climb_look_fx', 'beast_lie', 'beast_rest', 'beast_groom', 'mob_life', 'mob_life_fx', 'heed', 'heed_fx', 'brag', 'brag_fx');
 Object.assign(EXPORTS, {
   fight_read: 'READ HEAVY warpOf warpT warpK lockLeft stopOf guardDir guardClip cutOf',
   strike_fx: 'strikeAt halt',
@@ -749,7 +749,9 @@ Object.assign(EXPORTS, {
   mob_life: 'MOB2 nightOf prowlStop prowlAim feedAt glitchGap floatAt routFoe',
   mob_life_fx: 'stepMobEnv feedMob2',
   heed: 'HEED heedGap scanPick peekPhase chewN chewAt',
-  heed_fx: 'stepHeed' });
+  heed_fx: 'stepHeed',
+  brag: 'BRAG bragGap showAt weightAt',
+  brag_fx: 'feedBrag stepBrag' });
 // <<< anim
 // >>> faune : listes ajoutées à part, pour ne pas heurter les lignes partagées (tools/addmod.mjs)
 CORE.push('fauna', 'fauna_seed', 'fauna_ghoul', 'fauna_life', 'fauna_fate', 'fauna_need'); ALL.push('fauna', 'fauna_seed', 'fauna_ghoul', 'fauna_life', 'fauna_fate', 'fauna_need');
@@ -8694,6 +8696,52 @@ await test('PNJ P3 : le regard s\'arrête sur ce qui bouge, curiosité (deux pas
   assert(/stepHeed\(ctx, s, dt\)/.test(await src('anim_sim')) && /import '\.\/fight_end\.js'/.test(await src('heed_fx')), 'branché');
 });
 
+await test('Combat P3 : intimider (torse bombé, un pas vers l\'autre, les yeux dans les siens, l\'arme levée), l\'arme lourde qui pèse en garde', async () => {
+  const BG = await import(SRC + 'brag.js'), BF = await import(SRC + 'brag_fx.js'), RA = await import(SRC + 'rig_add.js'), AH = await import(SRC + 'arm_heft.js'), THREE = await import('./vendor/three.module.min.js');
+  assert(!/three|document\.|window\.|fetch\(|Math\.random/.test(await src('brag')), 'brag pur');
+  // règles : 1,6 s gonflé et avancé puis rendu ; la pointe tombe, reste, remonte d'un effort ; une attente de 4 à 8 s
+  const O = {}; BG.showAt(0.1, O); const w0 = O.w; BG.showAt(0.6, O); const f1 = O.f, w1 = O.w; BG.showAt(1.6, O);
+  assert(w0 > 0 && w0 < 1 && f1 === 1 && w1 === 1 && O.done && O.f === 0 && O.w === 0, 'gonflé, avancé, rendu');
+  const W = {}; BG.weightAt(0.75, W); const d1 = W.d; BG.weightAt(1.15, W); const r1 = W.roll; BG.weightAt(1.4, W);
+  assert(d1 === 1 && Math.abs(r1 - 0.08) < 1e-3 && W.done && W.d === 0, 'tombe, reste, remonte d\'un effort');
+  const gs = new Set(); for (let k = 0; k < 30; k++) { const g = BG.bragGap(5, k, 4, 8); assert(g >= 4 && g <= 8, '4 à 8 s'); gs.add(Math.round(g)); } assert(gs.size >= 3, 'variées');
+  // un brigand avec os : le héros à 4 m
+  const s = createWorldState(83), H = spawn(s, { gridX: 10, gridY: 10, bitFlags: FL.ALIVE }), A = spawn(s, { gridX: 12, gridY: 10, bitFlags: FL.ALIVE | FL.HOSTILE }); s.playerIdx = H;
+  const played = [], rig = () => ({ cur: 0, flow: { act: null }, has: () => true, play: (m, n, d, o) => { played.push([n, o && o.rate]); return {}; } });
+  const g = new THREE.Group(), a = new THREE.Object3D(), root = new THREE.Object3D(); g.add(a); a.add(root); a.position.set(4, 0, 0);
+  const bone = (n, par, x, y) => { const o = new THREE.Bone(); o.name = n; o.position.set(x, y, 0); par.add(o); return o; };
+  const chest = bone('Chest', bone('Spine', bone('Hips', root, 0, 0.95), 0, 0.12), 0, 0.18); bone('Head', bone('Neck', chest, 0, 0.2), 0, 0.1);
+  for (const [sd, x] of [['R', -0.18], ['L', 0.18]]) bone('Hand_' + sd, bone('LowerArm_' + sd, bone('UpperArm_' + sd, chest, x, 0.15), 0, -0.28), 0, -0.25);
+  a.userData = { entityId: A + 1, look: true, spd: 0, lodNear: true, mv: { vx: 0, vz: 0 }, rig: rig(), gripS: { armed: true, R: { hv: { h: 0 } } } }; a.updateMatrixWorld(true);
+  const h = { parent: {}, visible: true, position: { x: 0, y: 0, z: 0 }, rotation: { y: 0 }, userData: { entityId: H + 1, look: true, rig: rig() } };
+  const M = new Map([[H + 1, h], [A + 1, a]]), app = { state: s, ctx: { entityMeshes: M } }, ctx = app.ctx, u = a.userData, L = { root }, R = { flow: u.rig.flow };
+  const ex = (n) => new THREE.Euler().setFromQuaternion(root.getObjectByName(n).quaternion).x, ez = (n) => new THREE.Euler().setFromQuaternion(root.getObjectByName(n).quaternion).z;
+  s.combat = { slots: [H, A], n: 2 }; BF.feedBrag(app, [{ t: 'combat_start', n: 2 }]);
+  assert(u.brS && u.fcs && u.fcs.m === h && u.fcs.pri === 2 && u.fcs.face && !h.userData.brS, 'le brigand fixe le héros (pri 2) ; le héros, non');
+  let step = 0, puff = 0;
+  for (let k = 0; k < 120; k++) { RA.addUndo(L.brT); BF.stepBrag(ctx, s, 1 / 60); BF.stepBrag.post(R, L, u, 1 / 60, a); if (u.lng) step = Math.min(step, u.lng[0]); if (Math.abs(ex('Chest')) > Math.abs(puff)) puff = ex('Chest'); }
+  RA.addUndo(L.brT); const ch0 = ex('Chest'); RA.addTurn(RA.addAxes(RA.addOf(L, 'brT', ['Chest']), a), 'Chest', L.brT.ax, 0.1); const fwd = ex('Chest'); RA.addUndo(L.brT);
+  assert(Math.abs(step + 0.35) < 1e-3 && Math.abs(Math.abs(puff) - 0.1) < 2e-3 && Math.sign(puff) === -Math.sign(fwd) && Math.abs(ch0) < 1e-6 && !u.brS && !u.lng, `un pas de ${step.toFixed(2)} m vers lui, torse bombé ${puff.toFixed(3)} (buste en arrière), puis rendu`);
+  assert(played.some((p) => p[0] === 'raise_blade' && p[1] === 1.5), 'l\'arme en main : levée');
+  // le héros qui intimide ne fait pas de pas ; tout près, le pas s'arrête à 1,2 m ; « laisse passer » : rien
+  played.length = 0; BF.feedBrag(app, [{ t: 'talk', k: 'bluff', a: H, d: A }]); assert(h.userData.brS && !h.userData.lng && h.userData.fcs.m === a, 'le héros : les yeux, pas le pas');
+  s.combat = null; a.position.x = 1.4; u.fcs = null; BF.feedBrag(app, [{ t: 'standoff', idx: A, k: 'pass' }]); assert(!u.brS, 'il laisse passer : rien');
+  BF.feedBrag(app, [{ t: 'standoff', idx: A, k: 'stand' }]); BF.stepBrag(ctx, s, 0.6); assert(Math.abs(u.lng[0] + 0.2) < 1e-3, `tout près : ${u.lng[0].toFixed(2)} m`);
+  for (let k = 0; k < 60; k++) BF.stepBrag(ctx, s, 1 / 30); assert(!u.brS && !h.userData.brS && !u.lng, 'rendus');
+  // l'arme qui pèse : lourde pour ce bras, en garde depuis 3 s, toutes les 4 à 8 s ; à deux mains, les deux bras
+  s.combat = { slots: [H, A], n: 2 }; a.position.x = 4; u.gripS = { armed: true, R: { hv: { h: AH.HEFT.tired - 0.3, two: 1 } } }; u.rig.flow.act = { out: false, D: { name: 'circle_l@l' } }; // un pas de côté : toujours en garde
+  const starts = []; let dr = 0, dl = 0, roll = 0;
+  for (let k = 0; k < 30 * 18; k++) { RA.addUndo(L.brT); const k0 = u.wwK | 0; BF.stepBrag(ctx, s, 1 / 30); BF.stepBrag.post(R, L, u, 1 / 30, a); if ((u.wwK | 0) > k0) starts.push(k / 30);
+    const r = ex('LowerArm_R') + ex('Hand_R'), l = ex('LowerArm_L') + ex('Hand_L'); if (Math.abs(r) > Math.abs(dr)) dr = r; if (Math.abs(l) > Math.abs(dl)) dl = l; roll = Math.max(roll, Math.abs(ez('UpperArm_R'))); }
+  const gaps = starts.slice(1).map((t, k) => t - starts[k]);
+  assert(starts.length >= 2 && starts[0] >= 3 && starts[0] <= 4.6 && gaps.every((d) => d >= 3.95 && d <= 8.05), `la pointe tombe à ${starts.map((t) => t.toFixed(1))} s`);
+  assert(Math.abs(Math.abs(dr) - 0.15) < 3e-3 && Math.abs(dl - dr) < 1e-6 && Math.abs(roll - 0.08) < 3e-3, `pointe ${dr.toFixed(3)} rad, l'autre bras ${dl.toFixed(3)}, épaule ${roll.toFixed(3)}`);
+  // un geste efface le poids ; une arme légère ne pèse pas
+  u.wwS = { t: 0.7, k: 1, fade: 0, two: 0 }; u.rig.flow.act = { out: false, D: { name: 'slash' } }; BF.stepBrag(ctx, s, 1 / 30); for (let k = 0; k < 6; k++) { RA.addUndo(L.brT); BF.stepBrag.post(R, L, u, 1 / 30, a); }
+  RA.addUndo(L.brT); assert(!u.wwS && Math.abs(ex('Hand_R')) < 1e-6, 'un coup : effacé en 0,15 s');
+  u.rig.flow.act = null; u.wwK = 0; u.gripS.R.hv = { h: 0 }; for (let k = 0; k < 30 * 10; k++) BF.stepBrag(ctx, s, 1 / 30); assert(!u.wwK, 'légère : rien');
+  assert(/feedBrag\(app, ev\)/.test(await src('anim_sim')) && /stepBrag\(ctx, s, dt\)/.test(await src('anim_sim')) && /import '\.\/heed_fx\.js'/.test(await src('brag_fx')), 'branché');
+});
 // <<< tests anim réaliste
 // >>> tests sol sous les objets
 await test('Sol sous les objets : hors de la fenêtre du relief (64 cases), la hauteur lue est celle du relief — bornes de relais, charrettes, ruines, port, morts, loin du héros ou juste après un saut', async () => {
