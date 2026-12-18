@@ -40,5 +40,13 @@ export const CLIMBS2 = {
     .48|hp:.04,0,0,0,.08,.08 ch:-.15 ua:-2.3,0,.3 fa:-.3;.73|${UP0}`) },
   // Prendre la paroi en marchant : le dernier pas, les mains qui montent, un pied sur la première prise
   climb_grab: { d: 0.45, in: 0.12, out: 0.25, next: 'climb_up', ev: '.3:grab', k: K(`0|hp:.08,0,0,0,-.03,.02 sp:.08 hd:-.25 ua:-.8,0,.25 fa:-.9 thR:-.5 shR:.6;
-    .25|hp:.08,0,0,0,-.05,.04 sp:.1 hd:-.4 ua:-1.9,0,.35 fa:-.6 thR:-1.1,0,.35 shR:1.4;.45|${UP0}`) }
+    .25|hp:.08,0,0,0,-.05,.04 sp:.1 hd:-.4 ua:-1.9,0,.35 fa:-.6 thR:-1.1,0,.35 shR:1.4;.45|${UP0}`) },
+  // La courte échelle (climb_boost.js), le grimpeur : mains à la paroi, le genou monte, le pied dans l'étrier, poussé jusqu'aux prises
+  boost_step: { d: 1.2, in: 0.15, out: 0.25, next: 'climb_up', k: K(`.25|hp:.04,0,0,0,0,.03 sp:.08 hd:-.35 ua:-1.9,0,.3 fa:-.6 thR:-1.3,0,.25 shR:1.6 ftR:-.2 thL:0 shL:.1;
+    .5|hp:.04,0,0,0,-.04,.05 sp:.12 hd:-.4 ua:-2.1,0,.3 fa:-.5 thR:-1.5,0,.25 shR:1.8 ftR:-.15;.8|hp:.06,0,0,0,-.1,.08 sp:.16 hd:-.45 ua:-2.2,0,.3 fa:-.45 thR:-1.4,0,.25 shR:1.7;
+    1.2|${UP0}`) },
+  // La courte échelle, le porteur : accroupi, mains jointes en étrier devant les genoux, le poids reçu, puis il pousse bras et jambes
+  boost_stirrup: { d: 1.6, in: 0.2, out: 0.3, k: K(`.35|hp:0,0,0,0,-.38,-.06 sp:.4 ch:.15 hd:-.3 th:-1.2,0,.25 sh:1.8 ft:-.55 ua:-.85,-.75,.1 fa:-.55 ha:.35;
+    .5|hp:0,0,0,0,-.38,-.06 sp:.4 ch:.15 hd:-.35;.8|hp:0,0,0,0,-.44,-.07 sp:.45 ch:.18 hd:-.4 th:-1.3,0,.25 sh:1.95 ft:-.6;
+    1.2|hp:0,0,0,0,-.08,0 sp:.1 ch:-.05 hd:-.55 th:-.25 sh:.35 ft:-.05 ua:-1.9,-.3,.15 fa:-.7 ha:.1;1.6|hp:0,0,0,0,0,0 sp:0 ch:0 hd:0 th:0 sh:0 ft:0 ua:0 fa:0 ha:0`) }
 };

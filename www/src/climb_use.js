@@ -7,10 +7,11 @@ import { CLIMB } from './climb_site.js';
 import { aloft, climbPlan, startClimb, climbDown, climbUp, climbOver, letGo } from './climb.js';
 import { flightPlan, takeOff, land } from './flight.js';
 import { sideOf, startSide } from './climb_side.js';
+import { boostBy, boostPlan, boostStart } from './climb_boost.js';
 
 const P = {};
 export const CLIMB_FR = Object.freeze({ sheer: 'La pierre de taille n\'offre aucune prise. Il faudrait voler.', load: 'Trop chargé pour grimper : pose du poids.', body: 'Il te faut tes deux bras pour grimper.',
-  busy: 'Pas maintenant.', beast: '', weight: 'Ça pliera sous ton poids.', short: 'C\'est plus haut que ton souffle.', over: 'Rien où redescendre par là.', edge: 'Plus de prise de ce côté.', feather: 'Il te faut une plume pour t\'envoler.' });
+  busy: 'Pas maintenant.', boost: 'On te fait la courte échelle.', beast: '', weight: 'Ça pliera sous ton poids.', short: 'C\'est plus haut que ton souffle.', over: 'Rien où redescendre par là.', edge: 'Plus de prise de ce côté.', feather: 'Il te faut une plume pour t\'envoler.' });
 export const PUSH_TICKS = 25; // la poussée contre la paroi compte encore 2,5 s
 export const AUTO_TICKS = 4; // poussée tenue 0,4 s contre ce qui arrive à la taille, ou contre un rocher : on y monte sans bouton
 
@@ -40,7 +41,11 @@ export function findClimbAction(s, p = getNpc(s, s.playerIdx, P)) {
 // Exécute l'action : { ok, text } (text = phrase à afficher, '' si le geste parle de lui-même).
 export function useClimb(s, it) {
   const hero = s.playerIdx;
-  if (it.sub === 'up') { const c = startClimb(s, hero, it.x, it.y, it.low || !it.hold ? [it.dx, it.dy] : null); return { ok: !!c, text: c ? CLIMB_FR[it.risk] || '' : CLIMB_FR.busy }; }
+  if (it.sub === 'up') {
+    const pl = climbPlan(s, hero, it.x, it.y), j = pl && !pl.safe ? boostBy(s, hero, it.x, it.y) : -1, bp = j >= 0 ? boostPlan(pl) : null; // trop haut : une recrue fait la courte échelle (climb_boost.js)
+    const c = startClimb(s, hero, it.x, it.y, it.low || !it.hold ? [it.dx, it.dy] : null); if (c && bp && bp.safe) boostStart(s, hero, c, j);
+    return { ok: !!c, text: c ? (c.bst ? CLIMB_FR.boost : CLIMB_FR[it.risk] || '') : CLIMB_FR.busy };
+  }
   if (it.sub === 'fly') return { ok: !!takeOff(s, hero), text: '' };
   if (it.sub === 'land') return { ok: land(s, hero), text: '' };
   if (it.sub === 'down') return { ok: climbDown(s, hero), text: '' };

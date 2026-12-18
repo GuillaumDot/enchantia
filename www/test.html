@@ -701,7 +701,7 @@ Object.assign(EXPORTS, {
   gfx_bivouac: 'campDrivers' });
 // <<< mine et corons
 // >>> anim : listes ajoutées à part, pour ne pas heurter les lignes partagées (tools/addmod.mjs)
-CORE.push('fight_read', 'clips_guard', 'hit_read', 'clips_fall', 'climb_land', 'climb_side', 'clips_climb2', 'body_k', 'clips_pnj', 'beast_phase', 'herd_run', 'mob_pose', 'mob_pack', 'clips_p2', 'clips_fight2', 'climb_look', 'beast_lie', 'mob_life', 'heed', 'brag'); ALL.push('fight_read', 'strike_fx', 'clips_guard', 'hit_read', 'clips_fall', 'rig_add', 'stagger_fx', 'hit_body', 'fight_tire', 'climb_land', 'climb_cog', 'climb_drop', 'climb_side', 'clips_climb2', 'body_k', 'gait_mods', 'clips_pnj', 'idle_vary', 'react_fx', 'talk_body', 'work_fx', 'beast_phase', 'herd_run', 'herd_fx', 'beast_acts', 'beast_pounce', 'mob_pose', 'mob_pack', 'mob_fx', 'clips_p2', 'gait_env', 'idle_mood', 'work_more', 'talk_more', 'clips_fight2', 'fight_more', 'fight_ring', 'fight_end', 'climb_look', 'climb_look_fx', 'beast_lie', 'beast_rest', 'beast_groom', 'mob_life', 'mob_life_fx', 'heed', 'heed_fx', 'brag', 'brag_fx');
+CORE.push('fight_read', 'clips_guard', 'hit_read', 'clips_fall', 'climb_land', 'climb_side', 'clips_climb2', 'body_k', 'clips_pnj', 'beast_phase', 'herd_run', 'mob_pose', 'mob_pack', 'clips_p2', 'clips_fight2', 'climb_look', 'beast_lie', 'mob_life', 'heed', 'brag', 'climb_boost'); ALL.push('fight_read', 'strike_fx', 'clips_guard', 'hit_read', 'clips_fall', 'rig_add', 'stagger_fx', 'hit_body', 'fight_tire', 'climb_land', 'climb_cog', 'climb_drop', 'climb_side', 'clips_climb2', 'body_k', 'gait_mods', 'clips_pnj', 'idle_vary', 'react_fx', 'talk_body', 'work_fx', 'beast_phase', 'herd_run', 'herd_fx', 'beast_acts', 'beast_pounce', 'mob_pose', 'mob_pack', 'mob_fx', 'clips_p2', 'gait_env', 'idle_mood', 'work_more', 'talk_more', 'clips_fight2', 'fight_more', 'fight_ring', 'fight_end', 'climb_look', 'climb_look_fx', 'beast_lie', 'beast_rest', 'beast_groom', 'mob_life', 'mob_life_fx', 'heed', 'heed_fx', 'brag', 'brag_fx', 'climb_boost', 'climb_tired', 'boost_fx');
 Object.assign(EXPORTS, {
   fight_read: 'READ HEAVY warpOf warpT warpK lockLeft stopOf guardDir guardClip cutOf',
   strike_fx: 'strikeAt halt',
@@ -751,7 +751,10 @@ Object.assign(EXPORTS, {
   heed: 'HEED heedGap scanPick peekPhase chewN chewAt',
   heed_fx: 'stepHeed',
   brag: 'BRAG bragGap showAt weightAt',
-  brag_fx: 'feedBrag stepBrag' });
+  brag_fx: 'feedBrag stepBrag',
+  climb_boost: 'BOOST boostH boostBy boostPlan boostStart stepBoost',
+  climb_tired: 'HANGT hangTired',
+  boost_fx: 'BOOSTFX stepBoostFx' });
 // <<< anim
 // >>> faune : listes ajoutées à part, pour ne pas heurter les lignes partagées (tools/addmod.mjs)
 CORE.push('fauna', 'fauna_seed', 'fauna_ghoul', 'fauna_life', 'fauna_fate', 'fauna_need'); ALL.push('fauna', 'fauna_seed', 'fauna_ghoul', 'fauna_life', 'fauna_fate', 'fauna_need');
@@ -8741,6 +8744,63 @@ await test('Combat P3 : intimider (torse bombé, un pas vers l\'autre, les yeux 
   RA.addUndo(L.brT); assert(!u.wwS && Math.abs(ex('Hand_R')) < 1e-6, 'un coup : effacé en 0,15 s');
   u.rig.flow.act = null; u.wwK = 0; u.gripS.R.hv = { h: 0 }; for (let k = 0; k < 30 * 10; k++) BF.stepBrag(ctx, s, 1 / 30); assert(!u.wwK, 'légère : rien');
   assert(/feedBrag\(app, ev\)/.test(await src('anim_sim')) && /stepBrag\(ctx, s, dt\)/.test(await src('anim_sim')) && /import '\.\/heed_fx\.js'/.test(await src('brag_fx')), 'branché');
+});
+await test('Grimper P3 : la courte échelle (une recrue joint les mains en étrier et hisse de 1,5 m sans souffle perdu), pendu à bout de souffle (le corps balance, les jambes cherchent la paroi)', async () => {
+  const CB = await import(SRC + 'climb_boost.js'), Cs = await import(SRC + 'climb_site.js'), Cl = await import(SRC + 'climb.js'), Ca = await import(SRC + 'climb_ai.js'), CU = await import(SRC + 'climb_use.js'), BX = await import(SRC + 'boost_fx.js'), CT = await import(SRC + 'climb_tired.js'), C2 = await import(SRC + 'clips_climb2.js'), RA = await import(SRC + 'rig_add.js'), Dc = await import(SRC + 'disciplines.js'), THREE = await import('./vendor/three.module.min.js');
+  assert(!/three|document\.|window\.|fetch\(|Math\.random/.test(await src('climb_boost')), 'climb_boost pur');
+  // la poussée : 0,5 s d'étrier, le pied posé (0,25 m), puis 1,5 m en 0,4 s
+  assert(CB.boostH(0) === 0 && CB.boostH(0.45) === 0 && Math.abs(CB.boostH(0.8) - 0.25) < 1e-9 && CB.boostH(1) > 0.25 && CB.boostH(1) < 1.5 && Math.abs(CB.boostH(1.2) - 1.5) < 1e-9, 'étrier, pied, poussée');
+  const T = M.settlement, E = (e) => ({ perks: [], traits: [], inv: {}, gear: { weapon: 'fists', armor: null }, spells: {}, points: 0, ...e }), D4 = [[1, 0], [-1, 0], [0, 1], [0, -1]];
+  const s = createWorldState(41); M.collide.installCollide(s, M.grid.getCell); Ca.installClimb(s);
+  const tick = (n, stop = () => false) => { let k = 0; while (k < n && !stop()) { s.tick++; Ca.stepClimbWorld(s); k++; } return k; }, evs = (t) => s.events.filter((e) => e.t === t);
+  // une palissade d'au moins 2,2 m, le pied libre et une case libre à côté du pied pour la recrue
+  let site = null; for (const t of T.SETTLEMENTS) for (const w of t.walls) { const x = Math.round(w.x), y = Math.round(w.y), o = Cs.siteAt(s, x, y); if (site || !o || o.k !== 'pal' || o.top < CB.BOOST.min) continue;
+    for (const [dx, dy] of D4) { const x0 = x - dx, y0 = y - dy; if (s.blocked(x0, y0)) continue; for (const q of [1, -1]) if (!site && !s.blocked(x0 + q * dy, y0 + q * dx)) site = { x, y, x0, y0, dx, dy, rx: x0 + q * dy, ry: y0 + q * dx }; } }
+  assert(site, 'une palissade avec de la place au pied');
+  const p = spawn(s, { gridX: site.x0, gridY: site.y0, bitFlags: FL.PLAYER, level: 3, ageLife: 3, primaryDisc: 7 }); s.playerIdx = p; s.ext[p] = E({ clm: Dc.xpFor(20) });
+  const r = spawn(s, { gridX: site.rx, gridY: site.ry, bitFlags: FL.ALIVE, level: 3, ageLife: 3 }); s.ext[r] = E({ follow: 1 });
+  // qui peut porter : la recrue à côté, bras sains ; pas un inconnu, pas un bras blessé, pas pour un passant
+  assert(CB.boostBy(s, p, site.x, site.y) === r && CB.boostBy(s, r, site.x, site.y) === p, 'la recrue pour le héros, le héros pour la recrue');
+  setNpc(s, r, { injuryFlags: 2 }); assert(CB.boostBy(s, p, site.x, site.y) === -1, 'bras blessé : non'); setNpc(s, r, { injuryFlags: 0 });
+  s.ext[r].follow = 0; assert(CB.boostBy(s, p, site.x, site.y) === -1, 'pas de la troupe : non'); s.ext[r].follow = 1;
+  // le plan : 1,5 m de moins à monter ; essoufflé, seul il n'ose pas, porté il passe
+  const full = Cl.climbPlan(s, p, site.x, site.y), b0 = CB.boostPlan(full); const o = full.site;
+  assert(b0 && Math.abs(b0.cost - (full.cost * (o.top - 1.5)) / o.top) < 1e-9 && CB.boostPlan({ ...full, site: { ...o, top: 2 } }) === null, `coût ${full.cost} -> ${b0.cost.toFixed(2)}`);
+  Cl.up(s).wind[p] = [((b0.cost + full.cost) / 2) * Cs.CLIMB.margin, s.tick]; const pl = Cl.climbPlan(s, p, site.x, site.y);
+  assert(!pl.safe && CB.boostPlan(pl).safe, `essoufflé (${pl.st}) : seul non, porté oui`);
+  const it = { sub: 'up', x: site.x, y: site.y, dx: site.dx, dy: site.dy, hold: 0 }; s.events.length = 0; const res = CU.useClimb(s, it), c = Cl.aloft(s, p);
+  assert(res.ok && /courte échelle/.test(res.text) && c && c.bst > 0 && c.bj === r && evs('climb_boost').length === 1, 'le héros est hissé : ' + JSON.stringify(res));
+  const st0 = c.st; tick(5); const hc = c.h; tick(2); assert(hc === 0 && c.h > 0.1 && c.h < 0.25 && c.bst > 0, `l'étrier puis le pied : ${hc} -> ${c.h.toFixed(2)} m`); tick(5);
+  assert(Math.abs(c.h - Math.min(1.5, c.top - 0.05)) < 1e-6 && c.st === st0 && !(c.bst > 0) && c.bj === -1, `à ${c.h.toFixed(2)} m sans souffle perdu (${st0} -> ${c.st})`);
+  tick(1); assert(c.h > 1.5 && c.st < st0, 'puis il grimpe de lui-même'); Cl.letGo(s, p); tick(30);
+  // le porteur qui s'en va : la poussée s'arrête où elle en est
+  setNpc(s, p, { gridX: site.x0, gridY: site.y0 }); Cl.up(s).wind[p] = null; const c2 = CB.boostStart(s, p, Cl.startClimb(s, p, site.x, site.y), r); tick(8); const h2 = c2.h;
+  setNpc(s, r, { gridX: site.x0 - 3 * site.dx, gridY: site.y0 - 3 * site.dy }); tick(1); assert(c2.bst === 0 && c2.bj === -1 && Math.abs(c2.h - h2) < 0.2, 'porteur parti : plus de poussée'); Cl.letGo(s, p); tick(30);
+  // le porteur vu : il passe dans le dos du grimpeur, joue l'étrier en le regardant, puis revient
+  const CM = M.data_world.MATH_CAPS.CELL_M, g = new THREE.Group(), mk = (id, x, z) => { const m = new THREE.Object3D(); m.position.set(x, 0, z); m.userData = { entityId: id + 1, rig: { has: () => true, play: (_, n) => played.push(n) } }; g.add(m); return m; }, played = [];
+  setNpc(s, r, { gridX: site.rx, gridY: site.ry }); setNpc(s, p, { gridX: site.x0, gridY: site.y0 });
+  const K = mk(r, site.rx * CM, site.ry * CM), m = mk(p, (site.x0 + 0.4 * site.dx) * CM, (site.y0 + 0.4 * site.dy) * CM), MM = new Map([[r + 1, K], [p + 1, m]]);
+  const c3 = CB.boostStart(s, p, Cl.startClimb(s, p, site.x, site.y), r); for (let k = 0; k < 15; k++) BX.stepBoostFx(s, MM, 1 / 30);
+  const u = K.userData, wx = m.position.x - site.dx * 0.55 - site.rx * CM, wz = m.position.z - site.dy * 0.55 - site.ry * CM;
+  assert(played[0] === 'boost_stirrup' && u.fcs && u.fcs.m === m && u.fcs.pri === 2 && u.lng && Math.abs(u.lng[0] - wx) < 1e-6 && Math.abs(u.lng[1] - wz) < 1e-6, `dans son dos : ${u.lng && u.lng.map((v) => v.toFixed(2))} pour ${wx.toFixed(2)},${wz.toFixed(2)}`);
+  c3.bst = 0; c3.bj = -1; for (let k = 0; k < 16; k++) BX.stepBoostFx(s, MM, 1 / 30); assert(!u.lng && u.bsL[0] === 0, 'puis à sa place'); Cl.letGo(s, p); tick(30);
+  const c4 = CB.boostStart(s, r, Cl.startClimb(s, r, site.x, site.y), p); played.length = 0; BX.stepBoostFx(s, new Map([[r + 1, K], [p + 1, m]]), 1 / 30);
+  assert(c4 && played[0] === 'boost_stirrup' && !m.userData.lng, 'le héros porteur fait le geste mais garde ses pas (le joueur le mène)'); Cl.letGo(s, r);
+  // les gestes : grimpeur et porteur, épaule au plus 135°
+  const L2 = C2.CLIMBS2; assert(L2.boost_step && L2.boost_stirrup && /boost_step/.test(await src('climb_fx')), 'boost_step et boost_stirrup');
+  // pendu au faîte sous 40 % de souffle : bassin ±0,05 rad, buste qui compense, une jambe puis l'autre cherche la paroi
+  const root = new THREE.Object3D(), bone = (n, par, x, y) => { const o2 = new THREE.Bone(); o2.name = n; o2.position.set(x, y, 0); par.add(o2); return o2; }; g.add(root);
+  bone('Spine', bone('Hips', root, 0, 0.95), 0, 0.12); for (const [sd, x] of [['R', -0.1], ['L', 0.1]]) bone('Foot_' + sd, bone('LowerLeg_' + sd, bone('UpperLeg_' + sd, root.getObjectByName('Hips'), x, -0.08), 0, -0.42), 0, -0.4);
+  const E3 = (n) => new THREE.Euler().setFromQuaternion(root.getObjectByName(n).quaternion), L = { root }, hu = { entityId: 7, grip: { hang: 1 }, cbR: 0.3, rig: { cur: 0 } }; root.userData = hu;
+  let sw = 0, sp = 0, kr = 0, kl = 0; const kicks = []; let last = -1;
+  for (let k = 0; k < 60 * 6; k++) { RA.addUndo(L.hgT); CT.hangTired(null, L, hu, 1 / 60, root); const z = E3('Hips').z; if (Math.abs(z) > Math.abs(sw)) { sw = z; sp = E3('Spine').z; }
+    const a = Math.abs(E3('UpperLeg_R').x), b = Math.abs(E3('UpperLeg_L').x); kr = Math.max(kr, a); kl = Math.max(kl, b); const j = a > 0.05 ? 1 : b > 0.05 ? 0 : -1; if (j >= 0 && j !== last) kicks.push(j); if (j >= 0) last = j; }
+  assert(Math.abs(Math.abs(sw) - 0.05) < 4e-3 && Math.abs(sp + sw) < 4e-3, `bassin ${sw.toFixed(3)}, buste ${sp.toFixed(3)}`);
+  assert(Math.abs(kr - 0.55) < 0.02 && Math.abs(kl - 0.55) < 0.02 && kicks.length >= 4 && kicks.every((j, k) => !k || j !== kicks[k - 1]), `jambes ${kr.toFixed(2)} / ${kl.toFixed(2)}, ordre ${kicks.join('')}`);
+  hu.cbR = 0.8; for (let k = 0; k < 70; k++) { RA.addUndo(L.hgT); CT.hangTired(null, L, hu, 1 / 60, root); } RA.addUndo(L.hgT);
+  assert(hu.hgS.w === 0 && Math.abs(E3('Hips').z) < 1e-6, 'le souffle revenu : effacé en 1 s');
+  const fresh = { entityId: 8, grip: { hang: 1 }, cbR: 0.6, rig: { cur: 0 } }; CT.hangTired(null, { root }, fresh, 1 / 60, root); assert(!fresh.hgS, 'souffle au-dessus de 40 % : rien');
+  assert(/stepBoost\(s, i, c\)/.test(await src('climb_side')) && /boostStart\(s, hero, c, j\)/.test(await src('climb_use')) && /boostStart\(s, i, c, bj\)/.test(await src('climb_ai')) && /stepBoostFx\(s, M, dt\)/.test(await src('climb_fx')) && /import '\.\/climb_tired\.js'/.test(await src('boost_fx')), 'branché');
 });
 // <<< tests anim réaliste
 // >>> tests sol sous les objets

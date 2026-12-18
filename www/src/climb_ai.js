@@ -4,7 +4,7 @@
 //    avec de la marge (climbPlan.cross) : un brigand ou un garde aguerri passe, un paysan non ;
 //  - le héros perché n'est plus à portée de main (s.outOfReach) : le poursuivant monte le déloger si la prise les porte tous les
 //    deux, sinon il assiège le pied puis se lasse ; l'ours ne monte qu'aux arbres ; ce qui vole (wyrm, mage) vient le chercher ;
-//  - une recrue suit le héros par où il est passé, ou dit qu'elle ne passera pas ; un habitant en fuite se réfugie dans un arbre ;
+//  - une recrue suit le héros par où il est passé (un allié resté en bas lui fait la courte échelle), ou dit qu'elle ne passera pas ; un habitant en fuite se réfugie dans un arbre ;
 //  - être vu sur une enceinte ou sur le toit d'autrui est un méfait (repute.js : scale, prowl) : les témoins préviennent la garde ;
 //  - un coup reçu en l'air fait lâcher prise ; un combat qui s'ouvre ramène au sol ceux qui étaient perchés.
 import { MATH_CAPS } from './data_world.js';
@@ -19,6 +19,7 @@ import { canFly, takeOff, land, stepFlight, shotDown, installAloft } from './fli
 import { detourLong, vaultOver } from './climb_path.js';
 import { slipOn, SIDE_FALL } from './climb_side.js';
 import { feedLook, stepLook } from './climb_look.js';
+import { boostBy, boostPlan, boostStart } from './climb_boost.js';
 
 const FL = MATH_CAPS.FLAGS, N = {}, P = {}, CHASE = 3;
 export const CLIMB_AI = Object.freeze({ every: 5, stuck: 2, siege: 40, calm: 900, trail: 900, near: 6, flee: 20 }); // pas entre deux décisions ; décisions bloqué avant de grimper ; siège (x 0,5 s) ; trêve et piste (pas)
@@ -91,8 +92,9 @@ function followTrail(s, hero, A) {
     const n = getNpc(s, i, N); if (!(n.bitFlags & FL.ALIVE) || n.bitFlags & (FL.BEAST | FL.COMBAT | FL.ASLEEP)) continue;
     const d0 = cheb(n.gridX, n.gridY, T.from[0], T.from[1]); if (d0 > CLIMB_AI.near || d0 > cheb(n.gridX, n.gridY, T.to[0], T.to[1])) continue;
     if (cheb(n.gridX, n.gridY, T.sx, T.sy) !== 1) { if (toward(s, i, n, T.from[0], T.from[1])) k++; continue; }
-    const pl = climbPlan(s, i, T.sx, T.sy, n);
+    const pl = climbPlan(s, i, T.sx, T.sy, n), bj = pl && !pl.cross ? boostBy(s, i, T.sx, T.sy) : -1, bp = bj >= 0 ? boostPlan(pl) : null; let c = null;
     if (pl && pl.cross && startClimb(s, i, T.sx, T.sy, [T.dx, T.dy])) k++;
+    else if (bp && bp.cross && (c = startClimb(s, i, T.sx, T.sy, [T.dx, T.dy]))) { boostStart(s, i, c, bj); k++; } // un autre lui fait la courte échelle (climb_boost.js)
     else if (A.said[i] !== T.tick) { A.said[i] = T.tick; s.events.push({ t: 'climb_refuse', idx: i, why: !pl ? 'none' : pl.why || (pl.brk ? 'weight' : 'short'), tick: s.tick }); }
   }
   return k;

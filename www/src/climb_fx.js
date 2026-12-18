@@ -16,6 +16,7 @@ import { stepGrip, dropGrip } from './climb_grip.js';
 import './climb_cog.js'; // mains et pieds sur les prises (climb_ik.js), le poids du corps et le souffle qui se voit (ANIM_HOOKS.climbPre / climbPost)
 import { dropBody, stepDrop } from './climb_drop.js';
 import { stepLookFx } from './climb_look_fx.js'; // le regard par-dessus l'épaule (se pose avant climb_cog : importé après lui)
+import { stepBoostFx } from './boost_fx.js'; // le porteur de la courte échelle ; pendu à bout de souffle (climb_tired.js, importé par boost_fx)
 
 Object.assign(LIB, CLIMBS, CLIMBS2); // gestes de grimpe et de vol : ajoutés à la bibliothèque avant leur premier emploi
 const CM = MATH_CAPS.CELL_M;
@@ -23,8 +24,8 @@ const FACE = { tree: 1.5, dead: 1.55, pal: 1.5, wall: 1.1, tower: 1.1, roof: 0.7
 const FALL_FR = { spent: 'À bout de souffle, tu lâches prise.', slip: 'Ta prise t\'échappe !', grab: 'Il t\'arrache à ta prise !', hit: 'Le coup te fait lâcher prise.', snap: '', jump: '', shot: 'Touché en plein vol !' };
 const SNAP_FR = { tree: 'La branche cède !', dead: 'Le bois mort cède !', roof: 'Le toit cède sous le poids !', ruin: 'Le vieux mur s\'éboule !' };
 export const CLIMB_CLIP = Object.freeze({ up: 'climb_up', hang: 'climb_hang', perch: 'climb_perch', fly: 'fly_glide', knee: 'mantle_knee', elbow: 'mantle_elbow',
-  side: 'climb_traverse', catch: 'climb_catch', dyno: 'climb_dyno', down: 'climb_down', run: 'climb_grab_run', grab: 'climb_grab' });
-const ONCE = /^(mantle_|climb_(catch|dyno|grab))/, FRESH = 0.5, RUN = 2.5; // joués une fois ; rétablissement : genou si le souffle dépasse la moitié ; prise de paroi en courant au-delà de 2,5 m/s
+  side: 'climb_traverse', catch: 'climb_catch', dyno: 'climb_dyno', down: 'climb_down', run: 'climb_grab_run', grab: 'climb_grab', boost: 'boost_step' });
+const ONCE = /^(mantle_|boost_step|climb_(catch|dyno|grab))/, FRESH = 0.5, RUN = 2.5; // joués une fois ; rétablissement : genou si le souffle dépasse la moitié ; prise de paroi en courant au-delà de 2,5 m/s
 
 export function climbToast(app, msg) {
   const t = app.hud && app.hud.toast; if (!t || !msg) return;
@@ -44,7 +45,8 @@ export function climbPose(c, out = {}, face0 = 0) {
   if (c.ph === 'up' && c.hold && !c.dn && !c.cliff && near > 0) { const r = c.max > 0 ? Math.max(0, c.st) / c.max : 1, d0 = r >= FRESH ? 1 : 1.8; out.clip = r >= FRESH ? CLIMB_CLIP.knee : CLIMB_CLIP.elbow; out.rate = d0 / Math.max(0.4, (c.top - c.h) / Math.max(0.1, c.v)); } // dernier mètre vers un appui : on se rétablit au rythme de la montée
   const sx = c.sx || 0; if (sx) { out.ox -= wy * sx; out.oz += wx * sx; } // décalé le long de la face (traversée, climb_side.js)
   if (c.ph !== 'up' && c.ph !== 'down') return out;
-  if (c.dyn > 0) { out.clip = CLIMB_CLIP.dyno; out.lift = c.h; out.rate = 1; } // le jeté : le corps monte d'un coup, sans le temps des tractions
+  if (c.bst > 0) { out.clip = CLIMB_CLIP.boost; out.lift = c.h; out.rate = 1; } // la courte échelle : le pied dans les mains de l'autre (climb_boost.js)
+  else if (c.dyn > 0) { out.clip = CLIMB_CLIP.dyno; out.lift = c.h; out.rate = 1; } // le jeté : le corps monte d'un coup, sans le temps des tractions
   else if (c.slip > 0) { out.clip = c.sh ? CLIMB_CLIP.catch : CLIMB_CLIP.catch + '@l'; out.rate = 1; } // rattrapé de la main droite, ou de la gauche (miroir)
   else if (c.tr) out.clip = c.tr > 0 ? CLIMB_CLIP.side : CLIMB_CLIP.side + '@l';
   else if (c.ph === 'down' && !c.dn && !(c.wait > 0)) out.clip = CLIMB_CLIP.down;
@@ -53,7 +55,7 @@ export function climbPose(c, out = {}, face0 = 0) {
 
 const keep = (f, n) => { f.keep = n; f.kt = CLIMBS2[n].d; }; // un geste tenu jusqu'au bout, quoi que dise la pose
 function hold(m, c, f, app, dt, hero) { // une image pour un corps en l'air
-  const u0 = m.userData; if (!f.clip && !f.keep && c.ph === 'up' && !c.dn && c.h < 0.4) { keep(f, (u0.spd || 0) > RUN ? CLIMB_CLIP.run : CLIMB_CLIP.grab); f.gi = f.keep === CLIMB_CLIP.run ? 0.45 : 0.25; } // la prise de paroi, en courant ou en marchant : les mains ne vont aux prises qu'à l'impact (f.gi, climb_grip.js)
+  const u0 = m.userData; if (!f.clip && !f.keep && c.ph === 'up' && !c.dn && c.h < 0.4) { keep(f, c.bst > 0 ? CLIMB_CLIP.boost : (u0.spd || 0) > RUN ? CLIMB_CLIP.run : CLIMB_CLIP.grab); f.gi = f.keep === CLIMB_CLIP.boost ? 0.8 : f.keep === CLIMB_CLIP.run ? 0.45 : 0.25; } // la prise de paroi, en courant ou en marchant : les mains ne vont aux prises qu'à l'impact (f.gi, climb_grip.js)
   if (f.gi > 0) f.gi -= dt;
   const u = m.userData, g = u.rig && u.lodNear !== false && c.ph !== 'fly' ? stepGrip(app, m, c, f, dt, hero) : null, wall = !!g && (c.ph === 'up' || c.ph === 'down') && !c.dn;
   if (!g && u.grip) dropGrip(m, f, dt);
@@ -61,7 +63,7 @@ function hold(m, c, f, app, dt, hero) { // une image pour un corps en l'air
   if (!u.off) u.off = [0, 0];
   if (u.off[0] !== P.ox || u.off[1] !== P.oz) { u.off[0] = P.ox; u.off[1] = P.oz; }
   u.faceLock = P.yaw !== null; if (P.yaw !== null && u.mv) u.mv.yaw = P.yaw;
-  if (f.lf !== undefined) { if (c.slip > 0) P.lift = Math.max(P.lift, f.lf - 1.2 * dt); else if (c.dyn > 0) P.lift = Math.min(P.lift, f.lf + 2.5 * dt); } // la glissade se voit (0,3 m en 0,25 s) ; le jeté part sans saut d'image
+  if (f.lf !== undefined) { if (c.slip > 0) P.lift = Math.max(P.lift, f.lf - 1.2 * dt); else if (c.dyn > 0 || c.bst > 0) P.lift = Math.min(P.lift, f.lf + (c.bst > 0 ? 4 : 2.5) * dt); } // la glissade se voit (0,3 m en 0,25 s) ; le jeté part sans saut d'image
   f.lf = u.lift = P.lift; if (c.ph !== 'fly') u.vmax = 2.6;
   if (P.clip === CLIMB_CLIP.dyno && f.keep !== P.clip) keep(f, P.clip); // le jeté va jusqu'au bout de son amorti
   if (f.kt > 0) { f.kt -= dt; if (!ONCE.test(P.clip)) P.clip = f.keep; else if (P.clip !== f.keep) f.kt = 0; } else f.keep = '';
@@ -118,6 +120,6 @@ export function stepClimbFx(app, dt = 1 / 60) {
   }
   for (const [m, f] of F.on) if (f.fr !== F.fr) { free(m, f, F); F.on.delete(m); }
   for (const [m, f] of F.rel) if (F.on.has(m) || dropGrip(m, f, dt)) F.rel.delete(m);
-  events(app, s, M); stepDrop(s, dt); stepLookFx(s, M, dt);
+  events(app, s, M); stepDrop(s, dt); stepLookFx(s, M, dt); stepBoostFx(s, M, dt);
   return F.on.size;
 }

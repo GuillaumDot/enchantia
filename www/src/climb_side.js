@@ -11,6 +11,7 @@ import { loadOf } from './body.js';
 import { occupantAt } from './collide.js';
 import { siteAt, groundAt } from './climb_site.js';
 import { holdOf } from './climb_holds.js';
+import { stepBoost } from './climb_boost.js'; // la courte échelle : poussé jusqu'à 1,5 m sans souffle
 
 const CM = MATH_CAPS.CELL_M, DT = 0.1, N = {}, r1 = (v) => Math.round(v * 10) / 10;
 export const SIDE = Object.freeze({
@@ -109,6 +110,7 @@ function crowded(s, c, i) { // quelqu'un tient déjà l'appui du haut
 // Un pas (100 ms) pour i, avant la montée ou la descente de climb.js : jeté, rattrapage, glissade, traversée, saut du bas, bande sans prise.
 export function stepSide(s, i, c) {
   if (!wall(c)) return 0;
+  if (c.bst > 0) return stepBoost(s, i, c);
   if (c.dyn > 0) return jet(s, i, c);
   if (c.slip > 0) { c.slip--; return 1; }
   const r = ratio(c), sec = s.tick % 10 === i % 10;
