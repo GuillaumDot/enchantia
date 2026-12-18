@@ -701,7 +701,7 @@ Object.assign(EXPORTS, {
   gfx_bivouac: 'campDrivers' });
 // <<< mine et corons
 // >>> anim : listes ajoutées à part, pour ne pas heurter les lignes partagées (tools/addmod.mjs)
-CORE.push('fight_read', 'clips_guard', 'hit_read', 'clips_fall', 'climb_land', 'climb_side', 'clips_climb2', 'body_k', 'clips_pnj', 'beast_phase', 'herd_run', 'mob_pose', 'mob_pack', 'clips_p2', 'clips_fight2', 'climb_look', 'beast_lie'); ALL.push('fight_read', 'strike_fx', 'clips_guard', 'hit_read', 'clips_fall', 'rig_add', 'stagger_fx', 'hit_body', 'fight_tire', 'climb_land', 'climb_cog', 'climb_drop', 'climb_side', 'clips_climb2', 'body_k', 'gait_mods', 'clips_pnj', 'idle_vary', 'react_fx', 'talk_body', 'work_fx', 'beast_phase', 'herd_run', 'herd_fx', 'beast_acts', 'beast_pounce', 'mob_pose', 'mob_pack', 'mob_fx', 'clips_p2', 'gait_env', 'idle_mood', 'work_more', 'talk_more', 'clips_fight2', 'fight_more', 'fight_ring', 'fight_end', 'climb_look', 'climb_look_fx', 'beast_lie', 'beast_rest', 'beast_groom');
+CORE.push('fight_read', 'clips_guard', 'hit_read', 'clips_fall', 'climb_land', 'climb_side', 'clips_climb2', 'body_k', 'clips_pnj', 'beast_phase', 'herd_run', 'mob_pose', 'mob_pack', 'clips_p2', 'clips_fight2', 'climb_look', 'beast_lie', 'mob_life'); ALL.push('fight_read', 'strike_fx', 'clips_guard', 'hit_read', 'clips_fall', 'rig_add', 'stagger_fx', 'hit_body', 'fight_tire', 'climb_land', 'climb_cog', 'climb_drop', 'climb_side', 'clips_climb2', 'body_k', 'gait_mods', 'clips_pnj', 'idle_vary', 'react_fx', 'talk_body', 'work_fx', 'beast_phase', 'herd_run', 'herd_fx', 'beast_acts', 'beast_pounce', 'mob_pose', 'mob_pack', 'mob_fx', 'clips_p2', 'gait_env', 'idle_mood', 'work_more', 'talk_more', 'clips_fight2', 'fight_more', 'fight_ring', 'fight_end', 'climb_look', 'climb_look_fx', 'beast_lie', 'beast_rest', 'beast_groom', 'mob_life', 'mob_life_fx');
 Object.assign(EXPORTS, {
   fight_read: 'READ HEAVY warpOf warpT warpK lockLeft stopOf guardDir guardClip cutOf',
   strike_fx: 'strikeAt halt',
@@ -745,7 +745,9 @@ Object.assign(EXPORTS, {
   climb_look_fx: 'CLOOK stepLookFx',
   beast_lie: 'BLIE BP2 canid lieNew lieStep lieTilt cueAt subHold upwind',
   beast_rest: '',
-  beast_groom: 'stepBeastEnv feedBeast' });
+  beast_groom: 'stepBeastEnv feedBeast',
+  mob_life: 'MOB2 nightOf prowlStop prowlAim feedAt glitchGap floatAt routFoe',
+  mob_life_fx: 'stepMobEnv feedMob2' });
 // <<< anim
 // >>> faune : listes ajoutées à part, pour ne pas heurter les lignes partagées (tools/addmod.mjs)
 CORE.push('fauna', 'fauna_seed', 'fauna_ghoul', 'fauna_life', 'fauna_fate', 'fauna_need'); ALL.push('fauna', 'fauna_seed', 'fauna_ghoul', 'fauna_life', 'fauna_fate', 'fauna_need');
@@ -8251,7 +8253,7 @@ await test('Animaux, le corps : allures sans cassure, suspension du galop, harde
   Wp.m.userData.mood = 'eat'; Wp.m.userData.spd = 0; Wp.m.userData.killT = 1.5; const ys = []; Wp.run(1.5, () => ys.push(Wp.parts.head.rotation.y)); let zc = 0; for (let k = 1; k < ys.length; k++) if ((ys[k] > 0) !== (ys[k - 1] > 0)) zc++;
   assert(zc >= 6 && zc <= 12 && Math.max(...ys) > 0.25, 'secoue sa prise à 3 Hz : ' + zc + ' passages');
   // branchements
-  assert(/import '\.\/beast_groom\.js'/.test(await src('beast_quad')) && /import '\.\/mob_fx\.js'/.test(await src('beast_rest')) && /import '\.\/beast_pounce\.js'/.test(await src('mob_fx')) && /killT = 1\.5/.test(await src('life_fx')) && /fleeStep\(s, eco, i, n, o, free\)/.test(await src('eco_hunt')) && /stalkHold\(s, o, d\)/.test(await src('eco_hunt')) && /fleeLag\(s, i, j/.test(await src('eco_hunt')) && /ANIM_HOOKS\.beastPost/.test(await src('beast_gait')), 'crochets posés');
+  assert(/import '\.\/mob_life_fx\.js'/.test(await src('beast_quad')) && /import '\.\/beast_groom\.js'/.test(await src('mob_life_fx')) && /import '\.\/mob_fx\.js'/.test(await src('beast_rest')) && /import '\.\/beast_pounce\.js'/.test(await src('mob_fx')) && /killT = 1\.5/.test(await src('life_fx')) && /fleeStep\(s, eco, i, n, o, free\)/.test(await src('eco_hunt')) && /stalkHold\(s, o, d\)/.test(await src('eco_hunt')) && /fleeLag\(s, i, j/.test(await src('eco_hunt')) && /ANIM_HOOKS\.beastPost/.test(await src('beast_gait')), 'crochets posés');
 });
 await test('Mobs, le corps : attaques en trois temps propres à l\'anatomie, ours dressé sans fissure, arrêt sur l\'impact, menace tenue, fausse charge, meute répartie, cercle autour du héros, boiterie de bête', async () => {
   const MP = await import(SRC + 'mob_pose.js'), PK = await import(SRC + 'mob_pack.js'), BG = await import(SRC + 'beast_gait.js'), MF = await import(SRC + 'mob_fx.js'), LA = await import(SRC + 'life_anim.js'), CR = await import(SRC + 'combat_react.js');
@@ -8590,7 +8592,67 @@ await test('Animaux P2 : coucher et relevé en deux temps, relevé d\'urgence, s
   Ta.run(0.4, () => { Tb.D.update(1 / 60, Tb.m); back = Math.max(back, Tb.parts.spine.position.z - Ta.parts.spine.position.z); }); assert(back > 0.1, 'recule d\'un pas : ' + (back * 100).toFixed(0) + ' cm');
   const hero = { position: { x: 1, y: 0, z: 0 } }; s.playerIdx = 4; const app = { ctx: { entityMeshes: new Map([[5, hero], [8, Ta.m]]) }, state: s }; GR.feedBeast(app, [{ t: 'tamed', idx: 7 }]);
   assert(Ta.m.userData.faction === 0 && Ta.m.userData.bsT >= 2 && Ta.m.userData.bsA === hero, 'domptée : soumise à son maître');
-  assert(/import '\.\/beast_groom\.js'/.test(await src('beast_quad')) && /stepBeastEnv\(ctx, s, dt\)/.test(await src('anim_sim')) && /feedBeast\(app, ev\)/.test(await src('anim_sim')), 'branché');
+  assert(/import '\.\/beast_groom\.js'/.test(await src('mob_life_fx')) && /stepBeastEnv\(ctx, s, dt\)/.test(await src('anim_sim')) && /feedBeast\(app, ev\)/.test(await src('anim_sim')), 'branché');
+});
+
+await test('Mobs P2 : retraite à reculons puis trot boiteux qui se retourne, rôde la nuit sans ligne droite, curée (arracher, mâcher, garder), embuscade du brigand, fantôme qui flotte et revit sa mort', async () => {
+  const ML = await import(SRC + 'mob_life.js'), MF = await import(SRC + 'mob_life_fx.js'), BG = await import(SRC + 'beast_gait.js'), GE = await import(SRC + 'gest_events.js'), GG = await import(SRC + 'gfx_ghost.js'), AS = await import(SRC + 'anim_sim.js'), AF = await import(SRC + 'anim_flow.js');
+  assert(!/three|document\.|window\.|fetch\(|Math\.random/.test(await src('mob_life')), 'mob_life pur');
+  // règles : la nuit de 21 h à 5 h ; rôde : un arrêt de 1 à 2 s par 6 s, un pas de biais (2 cases de côté), le côté change
+  assert(ML.nightOf(22 * 60) && ML.nightOf(4 * 60) && !ML.nightOf(12 * 60) && !ML.nightOf(NaN), 'nuit');
+  let st = 0, runs = [], cur = 0; for (let t = 0; t < 6000; t++) { const o = ML.prowlStop(t, 17); if (o) { st++; cur++; } else if (cur) { runs.push(cur); cur = 0; } }
+  assert(st / 6000 > 0.2 && st / 6000 < 0.3 && runs.every((r) => r >= 10 && r <= 20), 'arrêts pour flairer : ' + (st / 60).toFixed(1) + ' %, ' + Math.min(...runs) + '-' + Math.max(...runs) + ' pas');
+  const n = { gridX: 0, gridY: 0 }, q = { gridX: 20, gridY: 0 }, sides = new Set(); for (let t = 0; t < 2000; t += 40) { const A = ML.prowlAim(n, q, t, 5, {}); assert(A.x === 20 && Math.abs(A.y) === 2, 'de biais'); sides.add(A.y); }
+  assert(sides.size === 2 && /prowlStop\(s\.tick, i\)/.test(await src('eco_hunt')) && /prowlAim\(n, q, s\.tick, i, AIM\)/.test(await src('eco_hunt')) && /nightOf\(s\.minute\)/.test(await src('eco_hunt')), 'jamais droit sur elle, branché dans la maraude');
+  // curée : arracher 1 à 1,5 s, puis mâcher ; le regard autour seulement en mâchant ; fantôme : 10 à 20 s, ±5 cm à 0,3 Hz
+  const FD = {}; let tear = 0, chewTear = 0, lookOnly = true, looks = 0;
+  for (let k = 0; k < 3000; k++) { const t = k / 100; ML.feedAt(9, t, FD); if (FD.x < 1) tear++; if (FD.chew > 0 && FD.x < 1) chewTear++; if (FD.look > 0) { looks++; if (FD.chew <= 0) lookOnly = false; } }
+  assert(tear / 3000 > 1 / 3 - 0.01 && tear / 3000 < 0.5 + 0.01 && chewTear === 0 && lookOnly && looks > 0, `arrache ${(tear / 30).toFixed(0)} % du temps, regard en mâchant`);
+  for (let k = 0; k < 30; k++) { const g = ML.glitchGap(4, k); assert(g >= 10 && g <= 20, 'retour de la mort : 10 à 20 s'); }
+  let lo = 9, hi = -9; for (let k = 0; k < 400; k++) { const y = ML.floatAt(4, k / 100); lo = Math.min(lo, y); hi = Math.max(hi, y); } assert(Math.abs(hi - lo - 0.1) < 0.005 && Math.abs(ML.floatAt(4, 1) - ML.floatAt(4, 1 + 1 / 0.3)) < 1e-9, 'flotte ±5 cm à 0,3 Hz');
+  // celui que fuit la bête : l'ennemi le plus proche hors de sa meute, sinon le héros
+  const s = createWorldState(81), P = spawn(s, { gridX: 30, gridY: 30, bitFlags: FL.PLAYER | FL.ALIVE }); s.playerIdx = P;
+  const [w1, w2, f1] = [[31, 30], [32, 30], [36, 30]].map(([x, y]) => spawn(s, { gridX: x, gridY: y, bitFlags: FL.ALIVE | FL.BEAST, beastVar: 0, stage: 1 }));
+  s.ext[w1] = { grp: 5 }; s.ext[w2] = { grp: 5 }; s.ext[f1] = {}; assert(ML.routFoe(s, w1) === P, 'hors combat : le héros');
+  s.combat = { n: 3, slots: [w1, w2, f1] }; assert(ML.routFoe(s, w1) === f1, 'en combat : l\'ennemi, pas un loup de sa meute'); s.combat = null;
+  // rendu sur une bête jouet
+  const o = () => ({ position: { x: 0, y: 0, z: 0, copy(v) { this.x = v.x; this.y = v.y; this.z = v.z; }, clone() { return { x: this.x, y: this.y, z: this.z }; } }, rotation: { x: 0, y: 0, z: 0, set(x, y, z) { this.x = x; this.y = y; this.z = z; } } });
+  const mk = (kind, id, ex = {}) => { const parts = { root: o(), spine: o(), head: o(), tail: o(), legs: [0, 1, 2, 3].map((i) => ({ hip: o(), knee: o(), front: i < 2 })) }; const D = BG.makeDriver(parts, { hipH: 0.6, halfW: 0.3 }), m = { parent: {}, position: { x: 0, y: 0, z: 0 }, scale: { x: 1, y: 1 }, rotation: { y: 0 }, userData: { entityId: id, kind, spd: 0, mood: '', lodNear: true, beast: true, rig: D, ...ex } }; D.P = D.P || parts; return { parts, D, m, run: (t, f) => { for (let k = 0; k < Math.round(t * 60); k++) { if (f) f(k / 60); D.update(1 / 60, m); } } }; };
+  // retraite : elle décroche (rout) face au héros, 1 s à reculons tête basse, puis dos tourné, un regard en arrière ; finie en 6 s
+  const hero = { parent: {}, position: { x: 0, y: 0, z: 5 }, userData: {} }, Ra = mk('wolf', 41, { spd: 1 }), Rb = mk('wolf', 41, { spd: 1 });
+  MF.feedMob2({ ctx: { entityMeshes: new Map([[P + 1, hero], [w1 + 1, Ra.m]]) }, state: s }, [{ t: 'rout', idx: w1 }]); assert(Ra.m.userData.rtB && Ra.m.userData.rtB.o === hero, 'la bête qui décroche garde l\'œil sur le héros');
+  Ra.run(0.5); Rb.run(0.5); const u = Ra.m.userData;
+  assert(u.shaft && Math.abs(u.shaft[0]) < 1e-6 && u.spdB < -1.5 && Ra.parts.head.rotation.x - Rb.parts.head.rotation.x > 0.2 && Ra.parts.spine.position.y < Rb.parts.spine.position.y - 0.02, `à reculons face à lui, tête basse (${(Ra.parts.head.rotation.x - Rb.parts.head.rotation.x).toFixed(2)}), pattes à rebours (${u.spdB})`);
+  Ra.m.rotation.y = Math.PI; Rb.m.rotation.y = Math.PI; let back = 0; Ra.run(2.5, () => { Rb.D.update(1 / 60, Rb.m); back = Math.max(back, Math.abs(Ra.parts.head.rotation.y - Rb.parts.head.rotation.y)); });
+  assert(u.spdB === 0 && back > 0.8, 'dos tourné, puis un regard en arrière : ' + back.toFixed(2)); Ra.run(3.2); assert(!u.rtB, 'retraite finie en 6 s');
+  // rôde : la nuit, loin de sa proie, le loup arrêté flaire le sol (pas de patte levée) ; près d'elle, il se fige patte levée ; le jour, rien
+  const ctx = { entityMeshes: new Map() }; s.minute = 22 * 60; MF.stepMobEnv(ctx, s, 1);
+  const Na = mk('wolf', 42, { mood: 'stalk', preyI: 3, preyD: 20 }), Nb = mk('wolf', 42, { mood: 'stalk', preyI: 3, preyD: 5 }); Na.run(1.5); Nb.run(1.5);
+  assert(Na.parts.head.rotation.x > 0.45 && Nb.parts.legs[0].knee.rotation.x - Na.parts.legs[0].knee.rotation.x > 0.3, `de nuit, loin : museau au sol (${Na.parts.head.rotation.x.toFixed(2)}) ; près : figé patte levée`);
+  s.minute = 12 * 60; MF.stepMobEnv(ctx, s, 1); const Nc = mk('wolf', 42, { mood: 'stalk', preyI: 3, preyD: 20 }); Nc.run(1.5); assert(Nc.m.userData.prowlS < 0.05, 'le jour : pas de flair de maraude');
+  // curée : arracher (tirée en arrière, secousses), mâcher tête haute, regarder autour
+  const Ea = mk('wolf', 43, { mood: 'eat', srcOn: true, srcX: 0.3, srcZ: 1 }); let zT = 0, nT = 0, zC = 0, nC = 0, hC = 9, sh = 0, prev = 0; Ea.run(1);
+  Ea.run(9, () => { ML.feedAt(43, Ea.D.t, FD); const z = Ea.parts.spine.position.z, y = Ea.parts.head.rotation.y; if (FD.tear > 0.9 && FD.x > 0.7) { zT += z; nT++; sh = Math.max(sh, Math.abs(y - prev)); } else if (FD.chew > 0.9) { zC += z; nC++; hC = Math.min(hC, Ea.parts.head.rotation.x); } prev = y; });
+  assert(nT && nC && zT / nT < zC / nC - 0.03 && hC < 0.25 && sh > 0.02, `arrache en tirant (${((zT / nT - zC / nC) * 100).toFixed(1)} cm), secousses ${sh.toFixed(3)}/image, mâche tête haute ${hC.toFixed(2)}`);
+  // garder : un autre (pas un mangeur, pas la carcasse) approche à 3 m, pattes avant sur la carcasse, tête basse vers lui
+  const carc = { parent: {}, position: { x: 0, y: 0, z: 1 }, userData: { entityId: 4 } }, mate = { parent: {}, position: { x: 1, y: 0, z: 0 }, userData: { entityId: 44, mood: 'eat', beast: true } }, fox = { parent: {}, position: { x: -2, y: 0, z: 0.5 }, userData: { entityId: 45 } };
+  const Ga = mk('wolf', 46, { mood: 'eat', preyI: 3, srcOn: true, srcX: 0, srcZ: 1 }); ctx.entityMeshes = new Map([[46, Ga.m], [4, carc], [44, mate], [45, fox]]); MF.stepMobEnv(ctx, s, 1);
+  assert(Ga.m.userData.fdG === fox, 'celui qui approche : ni la carcasse ni l\'autre mangeur'); Ga.run(1.5);
+  assert(Ga.parts.legs[0].hip.rotation.x < -0.25 && Math.abs(Ga.parts.legs[0].knee.rotation.x) <= 0.6 + 1e-6 && Ga.parts.head.rotation.y < -0.6, `garde : patte ${Ga.parts.legs[0].hip.rotation.x.toFixed(2)}, tête vers lui ${Ga.parts.head.rotation.y.toFixed(2)}`);
+  fox.position.x = -9; MF.stepMobEnv(ctx, s, 1); assert(Ga.m.userData.fdG === null, 'parti : plus de garde');
+  // embuscade : le brigand surgi se dresse l'arme levée (vif), puis « halte » ; hélé de loin : halte ; il guette accroupi (posture du rendu)
+  const g = GE.simGestures({ t: 'hail', k: 'call', a: 5, d: P, sur: 1 }, s), g2 = GE.simGestures({ t: 'hail', k: 'call', a: 5, d: P, sur: 0 }, s);
+  assert(g.length === 2 && g[0].c === 'raise_blade' && g[0].o.rate === 1.5 && g[1].c === 'halt' && g[1].late > 1 && g2.length === 1 && g2[0].c === 'halt', 'surgi : lame levée puis halte');
+  assert(/u\.mood === 'stalk' && !u\.beast \? 1 : 0/.test(await src('render3d')), 'il guette accroupi');
+  // fantôme : flotte, fixe le héros, la pose de sa mort revient 0,4 s puis le quitte ; gestes à 0,6
+  const F = { act: null, dead: false }, plays = [], gm = { parent: {}, position: { x: 0, y: 0, z: 0 }, userData: { rig: { flow: F, play: (m, nm) => { plays.push([nm, T]); F.dead = true; return { D: { d: 1.8 }, rate: 1 }; } } } }; let T = 0, ups = [], dead = 0;
+  for (let k = 0; k < 60 * 45; k++) { T = k / 60; GG.stepGhostGfx.haunt(gm, gm.userData, 12, T, 1 / 60, hero); ups.push(gm.userData.lift); if (F.dead) dead++; }
+  const gaps = plays.slice(1).map((p, k) => p[1] - plays[k][1]);
+  assert(plays.length >= 2 && /^death_fall_[123]$/.test(plays[0][0]) && plays[0][1] >= 10 && plays[0][1] <= 20.1 && gaps.every((d) => d >= 10 && d <= 20.1), 'la mort revient toutes les 10 à 20 s : ' + plays.map((p) => p[0] + '@' + p[1].toFixed(1)).join(' '));
+  assert(Math.abs(dead / 60 / plays.length - 0.4) < 0.05 && !F.dead && Math.min(...ups) > 0.025 && Math.max(...ups) < 0.135, `0,4 s chaque fois (${(dead / 60 / plays.length).toFixed(2)} s), il flotte`);
+  assert(gm.userData.fcs && gm.userData.fcs.m === hero && gm.userData.fcs.pri === 2, 'les yeux sur le héros');
+  assert(Math.abs(AF.flowPlay.rate({ ghost: 1 }, 'talk') / AF.flowPlay.rate({}, 'talk') - 0.6) < 1e-9 && AS.SIMANIM, 'gestes au ralenti');
+  assert(/import '\.\/mob_life_fx\.js'/.test(await src('beast_quad')) && /stepMobEnv\(ctx, s, dt\)/.test(await src('anim_sim')) && /feedMob2\(app, ev\)/.test(await src('anim_sim')) && /haunt\(mesh, u/.test(await src('gfx_ghost')) && /u\.prowlS > 0\.5/.test(await src('beast_pounce')), 'branché');
 });
 
 // <<< tests anim réaliste

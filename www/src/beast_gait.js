@@ -140,14 +140,14 @@ function step(R, rest, dt, mesh) {
     P.root.position.copy(rest.get(P.root)); P.root.position.y += R.dead * R.info.halfW; P.root.position.x += R.dead * R.info.halfW * 0.3 * R.side;
     setR(P.root, 0, 0, R.dead * 1.45 * R.side);
   }
-  // tête : hoche avec le pas, devance le virage, broute en mâchant, déchire sa proie, hurle, se pose au sommeil
+  // tête : hoche avec le pas, devance le virage, broute en mâchant, hurle, se pose au sommeil (la curée : mob_life_fx.js)
   const yawTurn = u.mv ? wrap(u.mv.yaw - mesh.rotation.y) : 0;
   const nod = Math.sin(R.ph * TAU * 2) * 0.06 * act * S.nod - gal * 0.7, chew = R.graze * (1 - vigil) * (0.95 + Math.sin(t * 5) * 0.06);
-  const tear = u.mood === 'eat' ? m[1] : 0, down0 = Math.max(chew, R.sniff * 0.35 * still, R.sleep * 0.55, m[1] > 0 ? m[1] : 0);
-  const down = (S.head * (1 - R.graze) * (1 - R.sleep) + down0 + Math.min(0, m[1]) - vigil * 0.3 + hdAtk + flin * 0.3 + Math.sin(t * 9) * tear * 0.12 - R.howl * (0.95 + S.head) + R.sit * 0.3 + rear * 0.5 + wake * -0.3 + Math.sin(t * bs) * R.pant * 0.03
+  const down0 = Math.max(chew, R.sniff * 0.35 * still, R.sleep * 0.55, m[1] > 0 ? m[1] : 0);
+  const down = (S.head * (1 - R.graze) * (1 - R.sleep) + down0 + Math.min(0, m[1]) - vigil * 0.3 + hdAtk + flin * 0.3 - R.howl * (0.95 + S.head) + R.sit * 0.3 + rear * 0.5 + wake * -0.3 + Math.sin(t * bs) * R.pant * 0.03
     - pet * 0.24 + feed * (0.16 + Math.sin(t * 12) * 0.07) + drink * (0.95 - S.head) - startle * 0.35 + pull * 0.22) * (1 - R.dead); // caresse : tête tendue ; boit : museau à l'eau
-  const hy = Math.sin(t * 25) * shk * 0.25 + (Math.max(-0.5, Math.min(0.5, yawTurn * 0.6)) * R.amp + R.look * still * (1 - R.graze * (1 - vigil)) + vigil * wave(t * 0.5) * 0.5 + Math.sin(t * 13) * tear * 0.22 + Math.sin(t * 5) * R.graze * (1 - vigil) * 0.05) * (1 - R.sleep) + R.sleep * 0.5;
-  setR(P.head, down + nod - R.lie * 0.1 + buckle * 0.3, hy + Math.sin(t * 30) * shake * 0.12, Math.sin(t * 13 + 1) * tear * 0.1 + R.dead * 0.2 * R.side + Math.sin(t * 5) * pet * 0.14);
+  const hy = Math.sin(t * 25) * shk * 0.25 + (Math.max(-0.5, Math.min(0.5, yawTurn * 0.6)) * R.amp + R.look * still * (1 - R.graze * (1 - vigil)) + vigil * wave(t * 0.5) * 0.5 + Math.sin(t * 5) * R.graze * (1 - vigil) * 0.05) * (1 - R.sleep) + R.sleep * 0.5;
+  setR(P.head, down + nod - R.lie * 0.1 + buckle * 0.3, hy + Math.sin(t * 30) * shake * 0.12, R.dead * 0.2 * R.side + Math.sin(t * 5) * pet * 0.14);
   // queue : suit le corps avec retard, balance au pas, remue (joie), se raidit (traque, menace), se dresse (fuite du cerf)
   R.tailY += (Math.max(-0.7, Math.min(0.7, -yawRate * 0.25)) - R.tailY) * Math.min(1, dt * 6);
   const wag = Math.sin(t * (9 + m[4] * 5)) * m[4] * 0.55 * S.wag + Math.sin(t * 13) * Math.max(pet, feed * 0.6) * 0.5 * S.wag + wave(t * 1.3) * 0.18 * S.wag * still * (1 - R.sleep) * (1 - m[2]);

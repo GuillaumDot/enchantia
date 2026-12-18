@@ -8,9 +8,10 @@ import { occupied } from './npc_path.js';
 import { beastTemper, isPredator, isPrey, fireNear } from './beast_mood.js';
 import { eats, faunaOf } from './fauna.js';
 import { quicker } from './initiative.js';
+import { MOB2, nightOf, prowlStop, prowlAim } from './mob_life.js';
 import { fleeLag, fleeStep, stalkHold } from './herd_run.js'; // la harde part en décalé et garde son cap ; le loup se fige quand la proie guette
 
-const FL = MATH_CAPS.FLAGS, N = {}, T = {}, P = {}, O = {}, NEAR = MATH_CAPS.NEAR_M / MATH_CAPS.CELL_M;
+const FL = MATH_CAPS.FLAGS, N = {}, T = {}, P = {}, O = {}, AIM = { x: 0, y: 0 }, NEAR = MATH_CAPS.NEAR_M / MATH_CAPS.CELL_M;
 export const HUNT = { hunger: 90, roam: 125, scav: 60, see: 9, give: 15, chaseT: 320, eatT: 420, panic: 6, herd: 7, calmT: 60, growl: 5 };
 const SEE_PLAYER = [6, 3, 2]; // distance de fuite du cerf selon la posture du joueur (debout / accroupi / couché)
 const cheb = (a, b) => Math.max(Math.abs(a.gridX - b.gridX), Math.abs(a.gridY - b.gridY));
@@ -131,7 +132,7 @@ export function stepEcoHunt(s) {
     if (o.st === 'stalk') { // approche au pas ; à portée de vue, la course commence
       if (!(q.bitFlags & FL.ALIVE) || s.tick > o.t) { end(s, eco, i, n, 200); continue; }
       if (d <= HUNT.see - 2) { o.st = 'chase'; o.t = s.tick + HUNT.chaseT; if (quicker(s, o.tg, i)) flee(s, eco, o.tg, q, n.gridX, n.gridY); else o.frz = s.tick + 15; if (wolf && !(s.ext[i].lead >= 0)) s.events.push({ t: 'howl', idx: i, tick: s.tick }); }
-      else if (!stalkHold(s, o, d) && (s.tick + i) % stalkHold.period(d) === 0) stepToward(s, i, n, q.gridX, q.gridY);
+      else { const pr = d > MOB2.prowl.near && nightOf(s.minute); if (!stalkHold(s, o, d) && !(pr && prowlStop(s.tick, i)) && (s.tick + i) % stalkHold.period(d) === 0) { if (pr) prowlAim(n, q, s.tick, i, AIM); else { AIM.x = q.gridX; AIM.y = q.gridY; } stepToward(s, i, n, AIM.x, AIM.y); } } // de nuit, loin d'elle : il rôde (arrêts pour flairer, pas en biais)
       continue;
     }
     if (o.st === 'chase') {

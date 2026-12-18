@@ -44,7 +44,7 @@ function pounce(R, dt, mesh) {
     if (hd) hd.rotation.x += (f >= 0 ? -0.2 * arc : 0) + PZ.i * 0.25;
   }
   // traque figée : patte levée, tête tendue vers la proie
-  const frozen = u.mood === 'stalk' && (u.spd || 0) < 0.15 && u.preyI >= 0;
+  const frozen = u.mood === 'stalk' && (u.spd || 0) < 0.15 && u.preyI >= 0 && !(u.prowlS > 0.5); // la nuit, loin d'elle, il flaire le sol (mob_life_fx.js)
   B.sf += ((frozen ? 1 : 0) - B.sf) * Math.min(1, dt * 6);
   if (B.sf > 0.01 && P.legs[0] && P.legs[0].knee) { P.legs[0].knee.rotation.x += POUNCE.paw * B.sf; P.legs[0].hip.rotation.x -= 0.15 * B.sf; if (hd) { hd.rotation.y += Math.max(-0.6, Math.min(0.6, srcYaw(mesh))) * B.sf; hd.rotation.x += 0.1 * B.sf; } }
   // mise à mort : secousses de tête à 3 Hz

@@ -76,7 +76,8 @@ export function simGestures(e, s, P = s.playerIdx) {
     case 'plot': return ok(i) ? [G(i, 'whisper', null, -1, { cd: 15 })] : [];
     case 'recruit': return ok(i) ? [G(i, 'salute', null, P, { cd: 10 })] : [];
     case 'robbed': return ok(i) ? [G(i, 'fist_shake', null, e.by, { cd: 8 })] : [];
-    case 'hail': { const c = e.k === 'call' ? (e.sur ? 'hand_on_hilt' : 'halt') : e.k === 'answer' ? HAIL_ANS[e.ans] : HAIL_RE[e.r]; return c && ok(e.a) ? [G(e.a, c, null, e.d, { cd: 2 })] : []; } // il hèle, elle répond, il réagit
+    case 'hail': { if (e.k === 'call' && e.sur && ok(e.a)) return [G(e.a, 'raise_blade', { rate: 1.5 }, e.d, { cd: 2 }), G(e.a, 'halt', null, e.d, { late: 1.6, cd: 2 })]; // surgi : il se dresse d'un coup l'arme levée, puis « halte »
+      const c = e.k === 'call' ? 'halt' : e.k === 'answer' ? HAIL_ANS[e.ans] : HAIL_RE[e.r]; return c && ok(e.a) ? [G(e.a, c, null, e.d, { cd: 2 })] : []; } // il hèle, elle répond, il réagit
     case 'equip': // l'arme équipée va au fourreau : dégainer, c'est l'événement « wield » (fil Équipement)
       return ok(i) && !(s.combat && e.slot !== 'weapon') ? [G(i, e.slot !== 'weapon' ? 'don_armor' : 'adjust_belt', null, -1, { cd: 1 })] : [];
     // --- le décor bouge : glace, toit, fantôme ---

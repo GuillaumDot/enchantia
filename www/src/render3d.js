@@ -145,7 +145,7 @@ export function renderFrame(ctx, snap, dt) {
       stepLocomotion(mesh, tx, tz, dt, ctx.hmap); // vitesse réelle, inertie, rotation lissée, pieds au sol
       const ex = mesh.position.x - fx, ez = mesh.position.z - fz, d2 = ex * ex + ez * ez; // au-delà de la vue (zoom) ou rentré chez soi (npc_life u.hide) : pas dessiné
       mesh.visible = u.keepVisible === true || (((snap.meta[i * 2 + 1] >>> 24) & 1) === 1 && !u.hide && d2 < cull2);
-      const post = (snap.meta[i * 2 + 1] >> 8) & 3, near = mesh.visible && d2 < BUBBLE2; // posture : couché -> prone, accroupi -> crouch (clips du prompt)
+      const post = Math.max((snap.meta[i * 2 + 1] >> 8) & 3, u.mood === 'stalk' && !u.beast ? 1 : 0), near = mesh.visible && d2 < BUBBLE2; // posture : couché -> prone, accroupi -> crouch (clips du prompt) ; le brigand qui guette marche accroupi (brigand_ambush)
       if (u.post !== post) { if (u.post !== undefined && u.anim !== 'die' && !(u.rig && u.rig.flow)) playAction(mesh, post === 2 ? 'prone' : post === 1 ? 'crouch' : 'idle'); u.post = post; } // humain riggé : anim_flow lit u.post (marche accroupie, reptation)
       u.lodNear = mesh.visible && d2 < 225; // LOD anim : < 15 m 60 Hz + pas, 15-22 m 1 frame/2, > 22 m statique (translation seule) ; caché (chez soi, hors vue) : ni IK ni raycast
       if (u.tick && mesh.visible && (u.lodNear || (d2 < 484 && ((ctx.frame + i) & 1) === 0))) u.tick(u.lodNear ? dt : dt * 2, mesh); // un corps caché ne s'anime pas : sa pose reprend où elle était
