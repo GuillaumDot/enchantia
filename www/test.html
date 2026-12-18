@@ -992,6 +992,11 @@ CORE.push('talk_show'); ALL.push('talk_show');
 Object.assign(EXPORTS, {
   talk_show: 'TALK_FAM FAM famOf famGroup PACE paceOf' });
 // <<< dialogue en familles
+// >>> sons adoucis : listes ajoutées à part, pour ne pas heurter les lignes partagées (tools/addmod.mjs)
+CORE.push('audio_soft'); ALL.push('audio_soft');
+Object.assign(EXPORTS, {
+  audio_soft: 'TRIM CAP eav5Of mixOf' });
+// <<< sons adoucis
 const assert = (c, m) => { if (!c) throw new Error(m || 'assertion'); };
 async function test(name, fn) { try { await fn(); results.push([true, name]); } catch (e) { results.push([false, name, e && (e.stack || e.message) || String(e)]); } }
 const src = (m) => (globalThis.__readSrc ? globalThis.__readSrc(m) : fetch(SRC + m + '.js').then((r) => r.text()));
@@ -10932,6 +10937,28 @@ await test('Caméra fluide : le cadrage du combat, les paliers de zoom et l\'ent
   s.combat = null; run(6); assert(!S.live, 'combat fini : main rendue');
 });
 // <<< tests caméra fluide
+// >>> tests sons adoucis
+await test('Sons adoucis : EAV-5 au niveau de main (pas -10 dB, coups, gestes), aigus des bruits de synthèse plafonnés, chaque coup un peu autre', async () => {
+  const SO = M.audio_soft || await import(SRC + 'audio_soft.js'), E5 = await import(SRC + 'audio_eav5.js'), SP3 = await import(SRC + 'audio_space.js');
+  assert(SO.mixOf('step_grass', 2) === null && SO.mixOf('hit_blade', 4) === null && SO.mixOf('hit', 1) === null && SO.mixOf('syn_chop', 1) === null, 'sons de main : rien ne change');
+  const st = SO.mixOf('step_stone', 6, 1.234); assert(st[0] <= 0.32 && st[0] >= 0.25 && st[2] >= 3200 && st[2] <= 4800, 'pas EAV-5 sur pierre : -10 dB, aigus sous 4,8 kHz ' + st);
+  for (const k in SO.TRIM) assert(E5.EAV5_REAL[k] && SO.TRIM[k] < 0, 'baisse seulement, sur une clé EAV-5 : ' + k);
+  for (const k in SO.CAP) assert(E5.EAV5_REAL[k] && SO.CAP[k] >= 3000, 'plafond : ' + k);
+  for (const k of ['act_chop', 'act_anvil', 'swing_sword', 'hit_mace', 'beast_charge', 'act_climb_grip_stone']) assert(SO.mixOf(k, 1)[0] <= 0.71, 'geste plus bas qu\'avant : ' + k);
+  assert(SO.mixOf('npc_m_murmur', 1)[2] === 0 && SO.mixOf('npc_m_pain', 1) === null && SO.mixOf('beast_wolf_hurt', 2)[2] === 0 && SO.mixOf('amb_thunder_far', 1)[2] === 0 && SO.mixOf('swing_axe', 2)[2] >= 6800, 'voix, cris, tonnerre : aigus intacts');
+  const G = new Set(), R = new Set(), top = Math.pow(10, SO.TRIM.act_chop / 20);
+  for (let i = 0; i < 40; i++) { const m = SO.mixOf('act_chop', 1 + i % 4, i * 0.37); G.add(m[0].toFixed(3)); R.add(m[1].toFixed(3)); assert(m[1] >= 0.97 && m[1] <= 1.03 && m[0] <= top + 1e-9 && m[0] >= 0.8 * top - 1e-9, 'bornes ' + m); }
+  assert(G.size > 20 && R.size > 20 && String(SO.mixOf('act_chop', 2, 5)) === String(SO.mixOf('act_chop', 2, 5)), 'chaque coup un peu autre, sans aléa : ' + G.size + ' ' + R.size);
+  // chaîne 3D : le plafond passe au passe-bas (puis se libère), sans bosse de résonance ; un son sans plafond garde ses aigus
+  const prm = (v = 0) => ({ value: v }), nd = () => ({ connect() {}, gain: prm(1), frequency: prm(350), Q: prm(1), positionX: prm(), positionY: prm(), positionZ: prm() });
+  const A = { ctx: { createGain: nd, createBiquadFilter: nd, createPanner: nd }, lx: 0, lz: 0 }, range = SP3.SP.range, verb = SP3.SP.verb; SP3.SP.range = -1; SP3.SP.verb = null; SP3.SP.lx = SP3.SP.lz = 0; SP3.SP.grid = null;
+  SP3.SP.cap = 4000; const c1 = SP3.spatialIn(A, {}, 1, 1, 0, 1, true); SP3.SP.cap = 0; const c2 = SP3.spatialIn(A, {}, 1, 1, 0, 1, true);
+  SP3.SP.range = range; SP3.SP.verb = verb;
+  assert(c1.lp.frequency.value === 4000 && c1.lp.Q.value === -3 && c2.lp.frequency.value > 9000 && c2.lp.Q.value === 1 && !c2.cap, 'passe-bas ' + c1.lp.frequency.value + ' ' + c2.lp.frequency.value);
+  const au = await src('audio'), v22 = await src('audio_v22');
+  assert(/real && mixOf\(key, v, c\.currentTime\)/.test(au) && /SP\.cap = cap, out\.connect\(spatialIn/.test(au) && /% 7 === 3\) sayFx/.test(v22), 'branché : audio.voice, ahan de travail 1 frappe sur 7');
+});
+// <<< tests sons adoucis
 const ok = results.filter((r) => r[0]).length;
 const lines = results.map((r) => (r[0] ? '✅ ' : '❌ ') + r[1] + (r[2] ? '\n   ' + r[2] : ''));
 globalThis.__RESULTS__ = { ok, total: results.length, lines };
