@@ -17,6 +17,7 @@ const F = (s) => s._sf || (s._sf = { ag: {}, yd: {}, cd: new Set(), d: s.day });
 const human = (s, i) => i >= 0 && i < s.npcCount && !(getNpc(s, i, N).bitFlags & FL.BEAST);
 const outlaw = (n) => !!(n.bitFlags & FL.HOSTILE) || n.faction >= 2;
 const lawman = (s, i, n) => n.faction === 1 && !outlaw(n) && (((s.ext[i] || {}).cls ?? n.primaryDisc) & 7) === 0 && (n.ageLife & 7) >= 3;
+const first = (s, f, v, k) => { const a = f.ag[v + '>' + k], b = f.ag[k + '>' + v]; return !!a && s.tick - a < SFEED.hitKeep && !(b <= a); }; // v a frappé k le premier (la riposte de k ne fait pas de v celui qui se défend)
 const once = (s, k) => { const f = F(s); if (f.d !== s.day) { f.d = s.day; f.cd.clear(); } if (f.cd.has(k)) return false; f.cd.add(k); return true; };
 const good = (s, a, act, d) => { if (a >= 0 && a !== d && human(s, a) && (d < 0 || human(s, d)) && once(s, act + '|' + a + '|' + d)) return sway(s, a, act, { victim: d }); return 0; };
 
@@ -30,17 +31,17 @@ export function deathAct(s, v, k, cause) {
   if (outlaw(nk)) return 'murder'; // le brigand qui tue un honnête homme
   if (lawman(s, k, nk)) return (nv.ageLife & 7) < 2 ? 'murder' : ''; // le garde fait respecter la loi
   if (lawman(s, v, nv) && soulOf(s, v) > SOUL.cruel) return 'kill_guard'; // tuer un garde qui fait son office n'est jamais se défendre
-  const a = f.ag[v + '>' + k]; if (a && s.tick - a < SFEED.hitKeep) return ''; // il s'est défendu
+  if (first(s, f, v, k)) return ''; // il s'est défendu
   return 'murder';
 }
 
-// Le coup de a sur v (qui fait saigner, ou tue) : 1 à bon droit (le garde qui arrête, qui se défend, qui frappe un brigand), -1 mal
-// (sans raison, sur qui s'était rendu, le brigand qui frappe un honnête homme, l'enfant, le garde qui fait son office), undefined = bête.
-// LINK fil « sang versé » (PR 170, blood_who.js) : à la fusion, justOf.hook = bloodRight (dans installLaws, law_tick.js).
+// Ce que la morale ajoute au jugement d'un coup qui fait saigner (crochet justOf.hook de blood_who.js, posé par installLaws) : -1 frapper
+// qui s'est rendu, ou la garde qui frappe un enfant ; 1 frapper un scélérat ; undefined = bête, ou la règle du sang versé (agresseur, riposte,
+// garde qui arrête un recherché, rendre le coup à la garde qui vous arrête), qui lit ses propres souvenirs.
 export function bloodRight(s, a, v) {
   if (!(a >= 0) || a === v || !human(s, a) || !human(s, v)) return undefined;
-  const k = deathAct(s, v, a); if (k) return k === 'slay_evil' ? 1 : -1;
-  return outlaw(getNpc(s, v, V)) || lawman(s, a, getNpc(s, a, N)) || F(s).ag[v + '>' + a] ? 1 : 0; // brigand frappé, loi, défense ; sinon rien à dire
+  const k = deathAct(s, v, a);
+  return k === 'cruel' ? -1 : k === 'slay_evil' ? 1 : k === 'murder' && lawman(s, a, getNpc(s, a, N)) ? -1 : undefined;
 }
 
 // Écoute des événements du cœur. Rend le nombre d'actes pesés.

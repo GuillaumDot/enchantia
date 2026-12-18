@@ -10718,9 +10718,10 @@ await test('Sang versé : qui a blessé qui (souvenir daté, vu par qui), bien o
   // la garde qui frappe un recherché ; le héros qui frappe celui qui lui en veut pour une faute
   const g = memoAdults(s, 0, 8).find((i) => ![a, b, c].includes(i)); s.ext[g].cls = 0; setNpc(s, g, { faction: 1 }); bloodPut(s, g, x + 1, y);
   const L = M.repute.soc(s).law, tn = M.repute.placeAt(x, y); L[tn] = [3, 40, s.day, 0];
-  assert(BW.justOf(s, g, me) === 1, 'la garde arrête un recherché : à bon droit'); delete L[tn];
+  assert(BW.justOf(s, g, me) === 1, 'la garde arrête un recherché : à bon droit');
+  BW.feedBlood(s, [{ t: 'hit', a: g, d: me, dmg: 2 }]); assert(!BW.struckFirst(s, me, g) && BW.justOf(s, me, g) === -1, 'rendre le coup à la garde qui l\'arrête : mal'); delete L[tn];
   s.ext[c].feud = s.day + 1; assert(BW.justOf(s, me, c) === -1, 'il en veut au héros pour une faute : le frapper, c\'est mal'); s.ext[c].feud = 0;
-  BW.justOf.hook = (s2, x2, d2) => (d2 === c ? 1 : undefined); assert(BW.justOf(s, me, c) === 1 && BW.justOf(s, me, b) === -1, 'le fil des lois peut trancher (justOf.hook)'); BW.justOf.hook = null;
+  const hk = BW.justOf.hook; BW.justOf.hook = (s2, x2, d2) => (d2 === c ? 1 : undefined); assert(BW.justOf(s, me, c) === 1 && BW.justOf(s, me, b) === -1, 'le fil des lois peut trancher (justOf.hook)'); BW.justOf.hook = hk;
   const r = await M.save.saveLocalTlv(s), s2 = await M.save.loadLocalTlv(r.bytes); assert(MM.kindOf(BW.bloodOf(s2, b)) === 'wound' && BW.knowOf(s2, c, b).a === a, 'sauvegardé avec la mémoire du monde');
 });
 await test('Sang versé : ceux qui voient saigner réagissent selon ce qu\'ils savent (questionner, nommer ou se taire, deviner, proche, prêtre, garde, passant, brigand, héros blessé)', async () => {
@@ -10846,7 +10847,7 @@ await test('Lois : chaque bourg la sienne, selon son seigneur (maire, roi, âme,
   setNpc(s, v, { hp: 0, bitFlags: FL.DEAD }); const s0 = SO.soulOf(s, k); s.events.length = 0; s.events.push({ t: 'death', idx: v, by: k, wit: [w], tick: s.tick }); M.state.drainSimEvents(s);
   const jd = s.events.find((e) => e.t === 'judged' && e.idx === k);
   assert(jd && jd.law === 'blood' && jd.lvl === 4 && SO.soulOf(s, k) < s0 - 20 && s.ext[k].cr === s.day, 'meurtre vu : jugé pour le sang, son âme noircit ' + JSON.stringify(jd));
-  if (getNpc(s, k).bitFlags & FL.PRISON) { assert(s.ext[k].hg === 1, 'condamné à la corde'); s.day++; LN.stepLawNpcDay(s); assert(!(getNpc(s, k).bitFlags & FL.ALIVE), 'pendu à l\'aube'); }
+  if (getNpc(s, k).bitFlags & FL.PRISON) { assert(s.ext[k].rope === 1, 'condamné à la corde'); s.day++; LN.stepLawNpcDay(s); assert(!(getNpc(s, k).bitFlags & FL.ALIVE), 'pendu à l\'aube'); }
   else assert(!(getNpc(s, k).bitFlags & FL.ALIVE), 'pendu sur-le-champ, faute de geôle');
   // ce qu'on en dit
   lwExt(s, m, { am: 0, tmp: await lwTk('grim') }); code(); const said = LT.lawChoose(s, w, 'l_laws').text, who = (await import(SRC + 'npc_names.js')).personOf(s, m).first;
@@ -10875,10 +10876,14 @@ await test('Bien et mal : l\'âme de chacun (héros = PNJ) bouge avec ce qu\'il 
   const sa = SO.soulOf(s, a); SF.feedSoul(s, [{ t: 'death', idx: b, by: a, tick: s.tick }]); assert(SO.soulOf(s, a) === sa, 'légitime défense');
   const gd = civ(14, 10, { primaryDisc: 0 }, { cls: 0 }), kid = civ(15, 10, { ageLife: 1 }), man = civ(16, 10);
   assert(SF.deathAct(s, man, gd) === '' && SF.deathAct(s, kid, gd) === 'murder' && SF.deathAct(s, gd, man) === 'kill_guard' && SF.deathAct(s, bandit, man) === 'slay_evil', 'le garde, l\'enfant, le garde tué, le brigand');
-  assert(SF.bloodRight(s, gd, man) === 1 && SF.bloodRight(s, gd, kid) === -1 && SF.bloodRight(s, man, bandit) === 1 && SF.bloodRight(s, a, b) === 1 && SF.bloodRight(s, man, a) === -1 && SF.bloodRight(s, man, man) === undefined, 'à bon droit ou non (crochet du fil sang versé)');
+  assert(SF.bloodRight(s, gd, man) === undefined && SF.bloodRight(s, gd, kid) === -1 && SF.bloodRight(s, man, bandit) === 1 && SF.bloodRight(s, a, b) === undefined && SF.bloodRight(s, man, man) === undefined, 'ce que la morale ajoute au sang versé (le reste : règle de blood_who)');
+  const q1 = civ(24, 10), q2 = civ(25, 10); SF.feedSoul(s, [{ t: 'hit', a: q1, d: q2 }]); s.tick++; SF.feedSoul(s, [{ t: 'hit', a: q2, d: q1 }]);
+  assert(SF.deathAct(s, q2, q1) === 'murder' && SF.deathAct(s, q1, q2) === '', 'la riposte ne fait pas de l\'agresseur celui qui se défend');
   // achever qui s'est rendu ; l'épargner
   const y1 = civ(17, 10), y2 = civ(18, 10); SF.feedSoul(s, [{ t: 'yield', idx: y1, to: a, tick: s.tick }, { t: 'yield', idx: y2, to: man, tick: s.tick }]);
-  assert(SF.deathAct(s, y1, a) === 'cruel', 'cruauté'); setNpc(s, y1, { bitFlags: FL.DEAD }); SF.feedSoul(s, [{ t: 'death', idx: y1, by: a, tick: s.tick }]);
+  assert(SF.deathAct(s, y1, a) === 'cruel' && SF.bloodRight(s, a, y1) === -1, 'cruauté');
+  const BW = M.blood_who || await import(SRC + 'blood_who.js'), hk = BW.justOf.hook; LK.installLaws(createWorldState(1)); const jh = [BW.justOf(s, a, y1), BW.justOf(s, man, bandit), BW.justOf(s, gd, man)]; BW.justOf.hook = hk;
+  assert(jh.join() === '-1,1,-1', 'le sang versé jugé aussi par la morale (justOf.hook posé par installLaws) ' + jh); setNpc(s, y1, { bitFlags: FL.DEAD }); SF.feedSoul(s, [{ t: 'death', idx: y1, by: a, tick: s.tick }]);
   const sm = SO.soulOf(s, man); SF.stepSoulDay(s); assert(SO.soulOf(s, man) === sm + SO.ACTS.spare[0] && SO.soulOf(s, a) < sa - 20, 'grâce le lendemain ; cruauté qui pèse');
   // les bienfaits : une fois par jour et par personne
   const sp = SO.soulOf(s, pious); SF.feedSoul(s, [{ t: 'care', a: pious, d: man, tick: s.tick }, { t: 'care', a: pious, d: man, tick: s.tick }, { t: 'alms', idx: pious, to: man, tick: s.tick }]);

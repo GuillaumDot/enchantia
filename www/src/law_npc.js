@@ -3,7 +3,7 @@
 // à la caisse du bourg), geôle (la vraie cellule de theft_law.cellNear, il en sort à l'heure : stepTheftLawDay), la corde à l'aube. Le
 // garde qui l'arrête a une âme (soul.js) : un juste laisse filer le pauvre bougre pour un interdit sans mal (couvre-feu, chasse,
 // sorcellerie), un cruel se laisse acheter. Un bon cœur rongé de remords finit parfois par se dénoncer : sa peine est allégée d'un cran.
-// État : ext.jl / ext.go (geôle, comme les voleurs des repaires), ext.hg (condamné à la corde), ext.lf (jour de sa dernière amende de nuit).
+// État : ext.jl / ext.go (geôle, comme les voleurs des repaires), ext.rope (condamné à la corde ; ext.hg est la coupe de groom.js), ext.lf (jour de sa dernière amende de nuit).
 import { MATH_CAPS } from './data_world.js';
 import { getNpc, setNpc } from './state.js';
 import { roomAt, roomSpots } from './interiors.js';
@@ -56,7 +56,7 @@ export function npcSentence(s, i, key, tn, by = -1, less = 0) {
     const r = cellNear(tn), at = r && (roomSpots(r, 'bed')[0] || r.in);
     if (at) { setNpc(s, i, { gridX: at[0], gridY: at[1], bitFlags: (getNpc(s, i, N).bitFlags | FL.PRISON) & ~(FL.ASLEEP | FL.COMBAT) }); e.jl = s.day + LNPC.jail[lvl]; e.go = 1; if (s.rt) delete s.rt[i]; }
     else if (lvl >= 4) { hang(s, i, tn); }
-    if (lvl >= 4 && at) e.hg = 1;
+    if (lvl >= 4 && at) e.rope = 1;
   }
   s.events.push({ t: 'judged', idx: i, law: key, lvl, town: tn, by, tick: s.tick });
   return lvl;
@@ -97,7 +97,7 @@ export function stepLawNpcDay(s) {
   let k = 0;
   for (let i = 0; i < s.npcCount; i++) {
     const e = s.ext[i]; if (!e || i === s.playerIdx) continue;
-    if (e.hg && e.jl !== undefined && e.jl - 1 <= s.day) { delete e.hg; delete e.jl; delete e.go; if (hang(s, i, e.town ?? -1)) k++; continue; }
+    if (e.rope && e.jl !== undefined && e.jl - 1 <= s.day) { delete e.rope; delete e.jl; delete e.go; if (hang(s, i, e.town ?? -1)) k++; continue; }
     const g = e.rm ? remorseOf(s, i) : 0; if (g < LNPC.confess || inParty(s, i)) continue;
     if (!(OWN.test(traitsOf(s, i).temper.k) || soulOf(s, i) >= SOUL.just)) continue;
     const tn = e.rm[2] >= 0 ? e.rm[2] : e.town ?? -1, judged = getNpc(s, i, N).bitFlags & FL.PRISON || (e.cr | 0) >= e.rm[0], key = judged ? '' : ACT_LAW[e.rm[3]] || ''; unburden(s, i, 'confess'); // déjà jugé : il s'en confesse, c'est tout

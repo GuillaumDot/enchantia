@@ -13,7 +13,8 @@ import { grievances } from './unrest.js';
 import { gradeLaw, lawsDay, lawOf, LIGHT, CUSTOM, LAWS } from './laws.js';
 import { soulOf, SOUL } from './soul.js';
 import { opinionOf } from './npc_bonds.js';
-import { feedSoul, heroDeed, stepSoulDay } from './soul_feed.js';
+import { feedSoul, heroDeed, stepSoulDay, bloodRight } from './soul_feed.js';
+import { justOf } from './blood_who.js';
 import { deathCrime, curfewRound, stepLawNpcDay } from './law_npc.js';
 import { curfewHero, poachTap, lawShows } from './law_watch.js';
 
@@ -44,7 +45,7 @@ export function installLaws(s) {
   if (!s.taps.includes(feedSoul)) s.taps.push(feedSoul); // le bien et le mal de chacun (soul_feed.js)
   if (!s.taps.includes(poachTap)) s.taps.push(poachTap); // la chasse sur les terres du seigneur (law_watch.js)
   if (s.w && !s.w.lw) lawsDay(s); // les lois étaient déjà là : rien à proclamer
-  // LINK à la fusion avec le fil « sang versé » (PR 170) : justOf.hook = bloodRight (soul_feed.js), qui dit si un coup qui fait saigner est à bon droit.
+  justOf.hook = bloodRight; // le sang versé jugé aussi par la morale : cruauté, garde et enfant, scélérat (blood_who.js garde le reste)
   return s;
 }
 

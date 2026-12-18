@@ -60,7 +60,7 @@ export function justOf(s, a, d) {
   if (cls(n, ea) === 0 && n.faction === 1 && wantedHere(s, d, a)) return 1; // la garde arrête un recherché
   return -1;
 }
-justOf.hook = null; // LINK posé par le fil « lois, bien et mal » : f(s, a, d) -> 1 | 0 | -1 (undefined : on garde la règle d'ici)
+justOf.hook = null; // posé par installLaws (law_tick.js) : soul_feed.bloodRight(s, a, d) -> 1 | 0 | -1 (undefined : on garde la règle d'ici)
 
 // Ceux qui ont vu le coup, les plus proches d'abord : le héros s'il est là (héros = PNJ), puis les habitants. Ils sauront qui.
 function seenBy(s, a, d, v) {
