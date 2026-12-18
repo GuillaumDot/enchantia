@@ -58,7 +58,7 @@ export function realmChoose(s, i, k) {
   }
   if (k === 'r_alms') {
     if (p.copper < REALM_TALK.alms) return { text: 'Garde-le, tu n\'as pas plus que moi.' };
-    setNpc(s, s.playerIdx, { copper: p.copper - REALM_TALK.alms }); setNpc(s, i, { copper: n.copper + REALM_TALK.alms, moral: Math.min(255, n.moral + 20) });
+    setNpc(s, s.playerIdx, { copper: p.copper - REALM_TALK.alms }); setNpc(s, i, { copper: n.copper + REALM_TALK.alms, moral: Math.min(255, n.moral + 20) }); s.events.push({ t: 'alms', idx: s.playerIdx, to: i, n: 1, c: REALM_TALK.alms, tick: s.tick });
     const a = e.affection || (e.affection = {}); a[s.playerIdx] = Math.min(100, (a[s.playerIdx] | 0) + 6); e.al = (e.al | 0) + 1;
     const spy = e.plot === 'ec' ? i : (R.ec || []).slice(1).find((j) => alive(s, j) && j !== i && s.ext[j].town === e.town);
     if (e.al >= REALM_TALK.tell && spy !== undefined && !(R.kn || []).includes(spy)) {

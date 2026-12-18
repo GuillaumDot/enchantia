@@ -6,7 +6,7 @@ import { npcRole } from './npc_look.js';
 import { barterTrade } from './locations.js';
 import { courtNpc } from './family.js';
 import { socialChoices, socialChoose } from './interact_social.js';
-import { realmChoices, realmChoose } from './interact_realm.js';
+import { realmChoices, realmChoose } from './interact_realm.js'; import { lawChoices, lawChoose } from './law_talk.js'; // lois du bourg, âme, confession (law_talk.js)
 import { writeChoices, writeChoose } from './interact_write.js';
 import { wardChoices, wardChoose } from './interact_ward.js';
 import { addMapPin } from './explore.js';
@@ -99,7 +99,7 @@ export function npcChoices(s, i, mode = 'root') {
   out.push({ k: 'way', label: 'Où trouver un lieu habité ?' });
   if (GIFTS.some((g) => me.inv[g] > 0)) out.push({ k: 'gift', label: 'Offrir un présent' });
   out.push(...wr.list, ...so.list); // écrits ; dette envers le bourg, cour et demande en mariage, foyer, rachat d'une affaire, embauche
-  out.push(...mo.list, ...realmChoices(s, i)); // souvenirs, savoir, héros ; gagne-pain, le roi, aumône, dénonciation, solde avancée, audience (interact_realm.js)
+  out.push(...mo.list, ...realmChoices(s, i), ...lawChoices(s, i)); // souvenirs, savoir, héros ; gagne-pain, le roi, aumône, dénonciation, solde avancée, audience (interact_realm.js)
   out.push(...wardChoices(s, i)); // garde du guet : la veille, un renfort, la permission de monter (interact_ward.js)
   if (!e.follow) out.push({ k: 'rob', label: 'Ta bourse ou ta vie !' });
   out.push({ k: 'bye', label: 'Au revoir.' });
@@ -139,7 +139,7 @@ function answer(s, i, k) {
   const rv = rsvChoose(s, i, k); if (rv) return rv; // il tait, élude ou ment selon ce qu'il t'accorde (reserve_talk.js)
   const vc = viewChoose(s, i, k); if (vc) return vc; // ses avis, d'où il les tient ; où il habite (views_talk.js)
   const so = socialChoose(s, i, k) || cartChoose(s, i, k); if (so) return so;
-  const rl = realmChoose(s, i, k); if (rl) return rl;
+  const rl = realmChoose(s, i, k) || lawChoose(s, i, k); if (rl) return rl;
   const wr = writeChoose(s, i, k); if (wr) return wr;
   const wa = wardChoose(s, i, k); if (wa) return wa;
   const nw = newsChoose(s, i, k); if (nw) return nw;

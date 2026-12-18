@@ -35,8 +35,9 @@ export function showsOf(s, i, P0 = null) {
   const n = getNpc(s, i, O), out = [];
   if (!(n.bitFlags & FL.ALIVE) || n.bitFlags & FL.BEAST) return out;
   const Pl = P0 || placeOf(s, n.gridX, n.gridY, P), w = wieldWhy(s, i);
-  if (w === 'own' || w === 'threat') { const l = w === 'threat' ? Math.max(2, BLADE[Pl.k] | 0) : BLADE[Pl.k] | 0; if (l) out.push({ why: 'blade', lvl: l, line: w === 'threat' ? 'blade_threat' : 'blade_' + Pl.k }); }
-  if (riteReady(s, i)) { const l = RITE_LVL[Pl.k] | 0; if (l) out.push({ why: 'rite', lvl: l, line: isSacred(Pl.k) ? 'rite_holy' : 'rite' }); }
+  const lw = showsOf.law || ((a, b, c, l) => l); // la loi du bourg rend une lame ou un cercle plus ou moins grave (law_watch.lawShows)
+  if (w === 'own' || w === 'threat') { const l = w === 'threat' ? Math.max(2, BLADE[Pl.k] | 0) : lw(s, 'blade', Pl, BLADE[Pl.k] | 0); if (l) out.push({ why: 'blade', lvl: l, line: w === 'threat' ? 'blade_threat' : 'blade_' + Pl.k }); }
+  if (riteReady(s, i)) { const l = lw(s, 'rite', Pl, RITE_LVL[Pl.k] | 0); if (l) out.push({ why: 'rite', lvl: l, line: isSacred(Pl.k) ? 'rite_holy' : 'rite' }); }
   if (litOf(s, i)) { const t = oddTorch(s, n.gridX, n.gridY, Pl); if (t) out.push({ why: 'torch', lvl: t.lvl, line: t.why }); }
   return out;
 }
@@ -80,7 +81,7 @@ function law(s, w, i, sh, Pl, wit) {
   if (c[0] >= UNEASE.warn && bladeOf(s, w)) setWield(s, w, 1, 'answer', WIELD.answer);
   if (i !== s.playerIdx || sh.why === 'torch' || c[2] || s.tick - c[1] < UNEASE.law) return;
   c[2] = 1; const n = getNpc(s, i, O);
-  commit(s, sh.why === 'rite' && isSacred(Pl.k) ? 'sacrilege' : 'disorder', n.gridX, n.gridY, { wit, town: Pl.town });
+  commit(s, sh.why !== 'rite' ? 'disorder' : isSacred(Pl.k) ? 'sacrilege' : showsOf.law ? 'sorcery' : 'disorder', n.gridX, n.gridY, { wit, town: Pl.town }); // la sorcellerie a sa loi (laws.js)
 }
 
 // Une fois par minute de jeu (sim_core) : qui montre quoi près du héros, et qui le voit. Rend le nombre de réactions.

@@ -114,7 +114,7 @@ export function npcLesson(s, master, pupil) {
 // Aumône : c cuivres d'un passant à un mendiant.
 export function npcAlms(s, giver, beggar, c = 1) {
   if ((getNpc(s, giver, N).copper | 0) < c + 5) return false;
-  pay(s, giver, beggar, c); favor(s, beggar, giver, 5 * c);
+  pay(s, giver, beggar, c); favor(s, beggar, giver, 5 * c); s.events.push({ t: 'alms', idx: giver, to: beggar, n: 1, c, tick: s.tick }); // l'âme de qui donne (soul_feed.js)
   return true;
 }
 

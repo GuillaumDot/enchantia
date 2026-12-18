@@ -975,6 +975,18 @@ Object.assign(EXPORTS, {
   blood_talk: 'heroWound bloodChoices bloodChoose installBlood',
   blood_fx: 'BLOOD_GEST feedBloodFx' });
 // <<< sang versé
+// >>> lois et âme : listes ajoutées à part, pour ne pas heurter les lignes partagées (tools/addmod.mjs)
+CORE.push('soul', 'soul_feed', 'laws', 'law_npc', 'law_watch', 'law_talk', 'law_tick'); ALL.push('soul', 'soul_feed', 'laws', 'law_npc', 'law_watch', 'law_talk', 'law_tick', 'ui_laws');
+Object.assign(EXPORTS, {
+  soul: 'SOUL ACTS SOUL_FR soulBase soulOf soulStand soulWord weigh sway remorseOf unburden soulLine',
+  soul_feed: 'SFEED deathAct feedSoul heroDeed stepSoulDay bloodRight',
+  laws: 'LAWS LAW_FR PEN_FR CUSTOM DEED_LAW LIGHT LAWC WHY_FR TOWNS_LAW lordOf codeOf pack unpack lawOf gradeLaw lawsDay nightNow lawList lawLine',
+  law_npc: 'LNPC FINE ACT_LAW isWatch watchNear npcSentence deathCrime curfewRound stepLawNpcDay',
+  law_watch: 'WATCH WARN_FR curfewHero poachTap lawShows',
+  law_talk: 'LTALK lawChoices lawChoose',
+  law_tick: 'soulStance soulTaste lawGrief installLaws stepLaws',
+  ui_laws: 'townHere lawWords LAW_LINE lawEnter renderLaws' });
+// <<< lois et âme
 const assert = (c, m) => { if (!c) throw new Error(m || 'assertion'); };
 async function test(name, fn) { try { await fn(); results.push([true, name]); } catch (e) { results.push([false, name, e && (e.stack || e.message) || String(e)]); } }
 const src = (m) => (globalThis.__readSrc ? globalThis.__readSrc(m) : fetch(SRC + m + '.js').then((r) => r.text()));
@@ -7304,7 +7316,7 @@ await test('Maisons vivantes : effraction, chacun réagit selon son caractère (
   // invité : entré quand quelqu'un était là, personne ne crie
   const rg = homes[6], jg = OW.residents(s, rg.id).find(adult); s.intr = null; s.lk.ix = null; setNpc(s, jg, { gridX: rg.x, gridY: rg.y, bitFlags: getNpc(s, jg).bitFlags & ~FL.ASLEEP }); setNpc(s, p, { gridX: rg.x, gridY: rg.y });
   s.events.length = 0; sec(); sec(); assert(s.lk.ix.guest && !s.events.some((q) => q.t === 'intrude'), 'porte ouverte, quelqu\'un à la maison : on est reçu');
-  setNpc(s, kid, { bitFlags: FL.DEAD }); assert(Object.keys(R.DEEDS).slice(-4).join() === 'break_in,theft_grave,theft_crime,theft_death', 'méfaits ajoutés en fin de table');
+  setNpc(s, kid, { bitFlags: FL.DEAD }); const DK = Object.keys(R.DEEDS), dk = DK.indexOf('prowl') + 1; assert(DK.slice(dk, dk + 4).join() === 'break_in,theft_grave,theft_crime,theft_death', 'méfaits ajoutés en fin de table (à la suite de prowl ; les lois en ajoutent d\'autres après)');
 });
 await test('Maisons vivantes : le vol repris monte l\'échelle (délit, délit grave, crime, corde) ; même loi pour les voleurs des repaires ; décor choisi par chaque foyer', async () => {
   const SC = await import(SRC + 'sim_core.js'), TL = await import(SRC + 'theft_law.js'), J = M.justice, R = M.repute, I = M.interiors, OW = await import(SRC + 'owner.js'), DC = await import(SRC + 'decor.js'), HT = M.hero_traits, KY = await import(SRC + 'keys.js');
@@ -10721,6 +10733,122 @@ await test('Sang versé : « Qui t\'a fait ça ? » et « C\'est lui qui m\'a bl
   for (const m of ['blood_who', 'blood_seen', 'blood_lines', 'blood_talk']) assert(!/Math\.random|document\.|three/.test(await src(m)), m + ' pur');
 });
 // <<< tests sang versé
+// >>> tests lois et âme
+const lwExt = (s, i, o = {}) => { s.ext[i] = Object.assign(s.ext[i] || { perks: [], traits: [], inv: {}, gear: { weapon: 'fists', armor: null }, spells: {}, points: 0 }, o); return s.ext[i]; };
+const lwTk = async (k) => (await import(SRC + 'hero_traits.js')).TEMPERS.findIndex((t) => t.k === k);
+const lwStreet = (s, T, IN, skip = []) => { for (let r = 2; r < T.r; r++) for (let a = 0; a < 24; a++) { const x = Math.round(T.x + Math.cos(a * Math.PI / 12) * r), y = Math.round(T.y + Math.sin(a * Math.PI / 12) * r); if (!IN.roomAt(x, y) && !(s.blocked && s.blocked(x, y)) && !skip.some((c) => c[0] === x && c[1] === y)) return [x, y]; } return [T.x, T.y]; };
+await test('Lois : chaque bourg la sienne, selon son seigneur (maire, roi, âme, dessein) et les circonstances ; édits proclamés ; couvre-feu, braconnage, sang versé, pour le héros comme pour les habitants', async () => {
+  const SC = await import(SRC + 'sim_core.js'), L = M.laws, LN = M.law_npc, LW = M.law_watch, LT = M.law_talk, LK = M.law_tick, SO = M.soul, R0 = M.repute, IN = M.interiors || await import(SRC + 'interiors.js');
+  const MY = await import(SRC + 'mayor.js'), AK = await import(SRC + 'ambition_king.js'), UR = await import(SRC + 'unrest.js'), WI = await import(SRC + 'witness.js');
+  const s = createWorldState(7); M.collide.installCollide(s, M.grid.getCell); SC.populateWorld(s, { name: 'Aldric' }); SC.installSim(s);
+  assert(L.TOWNS_LAW.every((T) => s.w.lw[T.id] && s.w.lw[T.id][2] === s.day) && !s.events.some((e) => e.t === 'edict'), 'chaque bourg a son code, posé sans proclamation');
+  const V = L.TOWNS_LAW.find((T) => T.id !== 0 && MY.mayorOf(s, T.id) >= 0 && !(T.feat || []).includes('harbor')), m = MY.mayorOf(s, V.id), R = s.w.rk; delete (R.ma || {})[V.id]; R.am = null;
+  const code = () => { L.lawsDay(s); return L.unpack(s.w.lw[V.id][0]); };
+  lwExt(s, m, { tmp: await lwTk('pious'), am: 0 }); s.events.length = 0; let c = code();
+  assert(c.magic === 3 && c.faith === 4 && s.events.some((e) => e.t === 'edict' && e.town === V.id && e.law === 'faith' && e.lvl === 4 && e.lord === 'mayor' && e.by === m && e.why === 'pious'), 'le maire pieux : sorcellerie en geôle, blasphème à la corde, proclamé ' + JSON.stringify(c));
+  lwExt(s, m, { tmp: await lwTk('hot') }); c = code(); assert(c.brawl === 2 && L.gradeLaw(s, 'brawl', V.id, R0.DEEDS.brawl)[2] === 2, 'le sanguin met les rixes en geôle');
+  lwExt(s, m, { tmp: await lwTk('gentle') }); c = code(); const gb = L.gradeLaw(s, 'brawl', V.id, R0.DEEDS.brawl);
+  assert(c.brawl === 0 && c.theft === 1 && gb[2] === 0 && gb[3] === 0 && L.gradeLaw(s, 'theft', V.id, R0.DEEDS.theft)[2] === 1, 'le doux ferme les yeux : rixes permises, vol à l\'amende');
+  lwExt(s, m, { tmp: await lwTk('greedy') }); c = code(); assert(L.gradeLaw(s, 'theft', V.id, R0.DEEDS.theft)[3] === 30, 'l\'avare fait tout payer : ' + L.gradeLaw(s, 'theft', V.id, R0.DEEDS.theft));
+  lwExt(s, m, { tmp: await lwTk('bold'), am: -200 }); c = code();
+  assert(c.theft === 3 && c.blood === 4 && c.curfew >= 1 && L.gradeLaw(s, 'theft_crime', V.id, R0.DEEDS.theft_crime)[2] === 4, 'le cruel : vol mis à prix, la corde pour le sang ' + JSON.stringify(c));
+  lwExt(s, m, { am: 200 }); c = code(); assert(c.theft <= 2 && c.blood === 3 && L.gradeLaw(s, 'theft', V.id, R0.DEEDS.theft)[3] === 15, 'le juste : jamais la corde, amendes douces');
+  lwExt(s, m, { am: 0 });
+  // les édits du roi, sauf chez qui lui tient tête ; des lois dures fâchent le bourg
+  R.am = [AK.KING_AIM.indexOf('tyrant'), s.day, s.day]; c = code();
+  assert(c.curfew >= 1 && c.blade === 2 && L.codeOf(s, V).why.blade === 'king_tyrant' && LK.lawGrief(s, V.id) > 0 && UR.grievances(s, R, V.id, { held: {}, threats: {}, beg: {}, merch: {}, unpaid: {} }).some((g) => g[0] === 'laws'), 'le tyran durcit tout, le bourg gronde');
+  (R.ma || (R.ma = {}))[V.id] = [3, s.day]; c = code(); assert(c.blade !== 2 || L.codeOf(s, V).why.blade !== 'king_tyrant', 'le maire rebelle ignore les édits du roi'); delete R.ma[V.id];
+  R.am = [AK.KING_AIM.indexOf('battue'), s.day, s.day]; c = code(); assert(c.poach === 0, 'la battue ouvre la chasse');
+  R.am = null; lwExt(s, m, { tmp: await lwTk('grim') }); c = code(); assert(c.curfew >= 1, 'le sévère proclame le couvre-feu');
+  // couvre-feu : le garde somme le héros, puis rapporte ; sa conscience décide
+  const h = s.playerIdx, [hx, hy] = lwStreet(s, V, IN), [gx, gy] = lwStreet(s, V, IN, [[hx, hy]]);
+  setNpc(s, h, { gridX: hx, gridY: hy }); s.minute = 23 * 60; s.combat = null;
+  for (let i = 0; i < s.npcCount; i++) if (i !== h && LN.isWatch(s, i)) setNpc(s, i, { bitFlags: getNpc(s, i).bitFlags | FL.ASLEEP });
+  const g = spawn(s, { gridX: gx, gridY: gy, faction: 1, bitFlags: FL.CIVIL, primaryDisc: 0, level: 5 }); lwExt(s, g, { cls: 0, town: V.id, tmp: await lwTk('hot'), am: 0 });
+  s.events.length = 0; assert(LW.curfewHero(s) === 'warn' && s.events.some((e) => e.t === 'law_warn' && e.idx === g) && s.events.some((e) => e.t === 'job_say' && e.idx === g && /feu|logis/.test(e.text)), 'sommé de rentrer');
+  assert(LW.curfewHero(s) === '', 'pas deux fois'); s.tick += LW.WATCH.grace; assert(LW.curfewHero(s) === 'fined', 'il traîne encore : rapporté');
+  const S = R0.soc(s), cr = S.cr.find((x) => x.k === 'curfew' && x.tn === V.id); assert(cr && cr.w[0] === g, 'le garde court au maire');
+  lwExt(s, g, { am: 200 }); assert(WI.stanceOf(s, g, cr) === 'keep', 'un garde juste ferme les yeux');
+  lwExt(s, g, { am: -200 }); assert(WI.stanceOf(s, g, cr) === 'sell', 'un garde cruel se laisse acheter');
+  lwExt(s, g, { am: 0 }); cr.w = [g]; assert(WI.stanceOf(s, g, cr) === 'tell', 'les autres font leur office'); cr.t = 0; R0.stepRepute(s);
+  assert(S.law[V.id] && S.law[V.id][0] === L.lawOf(s, V.id, 'curfew'), 'au dossier selon la loi du bourg ' + JSON.stringify(S.law[V.id]));
+  // un habitant dehors la nuit : l'amende, ou la grâce d'un garde juste ; un autre bourg sans couvre-feu ne dit rien
+  const [cx, cy] = lwStreet(s, V, IN, [[hx, hy], [gx, gy]]), cz = spawn(s, { gridX: cx, gridY: cy, faction: 1, bitFlags: FL.CIVIL, copper: 50, primaryDisc: 5 }); lwExt(s, cz, { town: V.id, cls: 5 });
+  s.events.length = 0; LN.curfewRound(s); assert(getNpc(s, cz).copper === 50 - LN.FINE.curfew && s.events.some((e) => e.t === 'judged' && e.idx === cz && e.law === 'curfew' && e.lvl >= 1), 'l\'habitant paie l\'amende');
+  delete s.ext[cz].lf; lwExt(s, g, { am: 200 }); s.events.length = 0; LN.curfewRound(s); assert(getNpc(s, cz).copper === 50 - LN.FINE.curfew && s.events.some((e) => e.t === 'law_pardon' && e.idx === cz), 'le garde juste le laisse filer');
+  lwExt(s, g, { am: 0 }); setNpc(s, cz, { bitFlags: getNpc(s, cz).bitFlags | FL.ASLEEP });
+  // braconnage : un cerf abattu sur les terres du seigneur
+  const st = spawn(s, { gridX: hx + 1, gridY: hy, faction: 3, bitFlags: FL.BEAST, beastVar: 3 }); setNpc(s, st, { bitFlags: FL.BEAST | FL.DEAD });
+  s.events.length = 0; s.events.push({ t: 'death', idx: st, by: h, tick: s.tick }); M.state.drainSimEvents(s);
+  const PK = Object.keys(R0.DEEDS).indexOf('poach'); assert(S.cr.some((x) => x.k === 'poach') || S.ev.some((e) => e[2] === PK) || s.events.some((e) => e.t === 'deed' && e.kind === 'poach'), 'braconnage');
+  // le sang versé par un habitant, vu : jugé selon la loi du bourg ; sous un maire cruel, la corde à l'aube
+  lwExt(s, m, { tmp: await lwTk('bold'), am: -200 }); code(); setNpc(s, g, { bitFlags: getNpc(s, g).bitFlags | FL.ASLEEP }); s.minute = 14 * 60;
+  const [kx, ky] = lwStreet(s, V, IN, [[hx, hy], [gx, gy], [cx, cy]]), k = spawn(s, { gridX: kx, gridY: ky, faction: 1, bitFlags: FL.CIVIL, copper: 5, primaryDisc: 5 }), v = spawn(s, { gridX: kx + 1, gridY: ky, faction: 1, bitFlags: FL.CIVIL, primaryDisc: 5 }), w = spawn(s, { gridX: kx, gridY: ky + 1, faction: 1, bitFlags: FL.CIVIL, primaryDisc: 5 });
+  lwExt(s, k, { town: V.id, cls: 5, tmp: await lwTk('grim') }); lwExt(s, v, { town: V.id, cls: 5 }); lwExt(s, w, { town: V.id, cls: 5, am: 0, tmp: await lwTk('hot') });
+  setNpc(s, v, { hp: 0, bitFlags: FL.DEAD }); const s0 = SO.soulOf(s, k); s.events.length = 0; s.events.push({ t: 'death', idx: v, by: k, wit: [w], tick: s.tick }); M.state.drainSimEvents(s);
+  const jd = s.events.find((e) => e.t === 'judged' && e.idx === k);
+  assert(jd && jd.law === 'blood' && jd.lvl === 4 && SO.soulOf(s, k) < s0 - 20 && s.ext[k].cr === s.day, 'meurtre vu : jugé pour le sang, son âme noircit ' + JSON.stringify(jd));
+  if (getNpc(s, k).bitFlags & FL.PRISON) { assert(s.ext[k].hg === 1, 'condamné à la corde'); s.day++; LN.stepLawNpcDay(s); assert(!(getNpc(s, k).bitFlags & FL.ALIVE), 'pendu à l\'aube'); }
+  else assert(!(getNpc(s, k).bitFlags & FL.ALIVE), 'pendu sur-le-champ, faute de geôle');
+  // ce qu'on en dit
+  lwExt(s, m, { am: 0, tmp: await lwTk('grim') }); code(); const said = LT.lawChoose(s, w, 'l_laws').text, who = (await import(SRC + 'npc_names.js')).personOf(s, m).first;
+  assert(LT.lawChoices(s, w).some((x) => x.k === 'l_laws') && said.includes(who) && /couvre-feu/i.test(said), 'un habitant dit qui fait la loi et ce qu\'elle interdit : ' + said);
+  // ce que le héros en lit : en entrant, une fois par jour ; les édits des lieux qu'il connaît
+  const UL = await import(SRC + 'ui_laws.js'), U = {}, en = UL.lawEnter(s, U);
+  assert(UL.townHere(s) === V.id && /couvre-feu la nuit/.test(en) && en.includes(V.name) && UL.lawEnter(s, U) === '' && (U.lt = -1, UL.lawEnter(s, U)) === '', 'la loi du bourg en y entrant, une fois par jour : ' + en);
+  const ed = UL.LAW_LINE.edict(s, { town: V.id, law: 'curfew', lvl: 1, was: 0, lord: 'mayor' }); assert(/plus dure/.test(ed) && UL.LAW_LINE.edict(s, { town: 999, law: 'theft', lvl: 3, was: 2, lord: 'mayor' }) === '', 'édit : ' + ed);
+  if (HAS_DOM) { const el = document.createElement('div'); UL.renderLaws(el, s, U); assert(/Ton âme/.test(el.textContent) && el.textContent.includes(who) && /Le couvre-feu/.test(el.textContent), 'page Renommée'); }
+  const sc = await src('sim_core'); assert(/installLaws\(s\)/.test(sc) && /stepLaws\(s, clk\)/.test(sc), 'branché dans le cœur');
+});
+await test('Bien et mal : l\'âme de chacun (héros = PNJ) bouge avec ce qu\'il fait, vu ou non ; défense, loi, cruauté, grâce ; remords, confession, pénitence ; témoins et compagnons selon leur âme', async () => {
+  const SO = M.soul, SF = M.soul_feed, LT = M.law_talk, LK = M.law_tick, LN = M.law_npc, FE = await import(SRC + 'fealty.js');
+  const s = createWorldState(9191); s.minute = 600; s.day = 3; s.tick = 500;
+  const h = spawn(s, { gridX: 10, gridY: 10, bitFlags: FL.PLAYER, copper: 40 }); lwExt(s, h, { tmp: await lwTk('pious'), ori: 6 }); // pieux, novice défroqué
+  const civ = (x, y, o = {}, e = {}) => { const i = spawn(s, { gridX: x, gridY: y, faction: 1, bitFlags: FL.CIVIL, primaryDisc: 5, ...o }); lwExt(s, i, { cls: o.primaryDisc ?? 5, ...e }); return i; };
+  const pious = civ(30, 30, {}, { tmp: await lwTk('pious') }), greedy = civ(31, 30, {}, { tmp: await lwTk('greedy') }), bandit = spawn(s, { gridX: 32, gridY: 30, faction: 2, bitFlags: FL.HOSTILE });
+  lwExt(s, bandit, { tmp: await lwTk('greedy') });
+  assert(SO.soulOf(s, h) === 40 && SO.soulOf(s, pious) > SO.soulOf(s, greedy) && SO.soulOf(s, bandit) <= SO.SOUL.cruel && SO.soulWord(SO.soulOf(s, h)) === 'Bon cœur', 'fond : tempérament, passé, vie de hors-la-loi ' + [SO.soulOf(s, h), SO.soulOf(s, pious), SO.soulOf(s, greedy), SO.soulOf(s, bandit)]);
+  // le meurtre d'un innocent : l'âme noircit, le remords ronge un bon cœur
+  const v = civ(11, 10); setNpc(s, v, { bitFlags: FL.DEAD }); const mo = getNpc(s, h).moral; s.events.length = 0;
+  SF.feedSoul(s, [{ t: 'death', idx: v, by: h, tick: s.tick }]);
+  assert(SO.soulOf(s, h) === 5 && getNpc(s, h).moral < mo && SO.remorseOf(s, h) === 3 && s.events.some((e) => e.t === 'remorse' && e.idx === h && e.act === 'murder') && s.events.some((e) => e.t === 'soul' && e.idx === h && e.k === 'even'), 'meurtre : ' + SO.soulOf(s, h));
+  // se défendre n'est pas tuer ; le garde fait la loi (sauf sur un enfant) ; abattre un scélérat éclaire un peu
+  const a = civ(12, 10), b = civ(13, 10); setNpc(s, b, { bitFlags: FL.DEAD }); SF.feedSoul(s, [{ t: 'hit', a: b, d: a, tick: s.tick }]);
+  const sa = SO.soulOf(s, a); SF.feedSoul(s, [{ t: 'death', idx: b, by: a, tick: s.tick }]); assert(SO.soulOf(s, a) === sa, 'légitime défense');
+  const gd = civ(14, 10, { primaryDisc: 0 }, { cls: 0 }), kid = civ(15, 10, { ageLife: 1 }), man = civ(16, 10);
+  assert(SF.deathAct(s, man, gd) === '' && SF.deathAct(s, kid, gd) === 'murder' && SF.deathAct(s, gd, man) === 'kill_guard' && SF.deathAct(s, bandit, man) === 'slay_evil', 'le garde, l\'enfant, le garde tué, le brigand');
+  assert(SF.bloodRight(s, gd, man) === 1 && SF.bloodRight(s, gd, kid) === -1 && SF.bloodRight(s, man, bandit) === 1 && SF.bloodRight(s, a, b) === 1 && SF.bloodRight(s, man, a) === -1 && SF.bloodRight(s, man, man) === undefined, 'à bon droit ou non (crochet du fil sang versé)');
+  // achever qui s'est rendu ; l'épargner
+  const y1 = civ(17, 10), y2 = civ(18, 10); SF.feedSoul(s, [{ t: 'yield', idx: y1, to: a, tick: s.tick }, { t: 'yield', idx: y2, to: man, tick: s.tick }]);
+  assert(SF.deathAct(s, y1, a) === 'cruel', 'cruauté'); setNpc(s, y1, { bitFlags: FL.DEAD }); SF.feedSoul(s, [{ t: 'death', idx: y1, by: a, tick: s.tick }]);
+  const sm = SO.soulOf(s, man); SF.stepSoulDay(s); assert(SO.soulOf(s, man) === sm + SO.ACTS.spare[0] && SO.soulOf(s, a) < sa - 20, 'grâce le lendemain ; cruauté qui pèse');
+  // les bienfaits : une fois par jour et par personne
+  const sp = SO.soulOf(s, pious); SF.feedSoul(s, [{ t: 'care', a: pious, d: man, tick: s.tick }, { t: 'care', a: pious, d: man, tick: s.tick }, { t: 'alms', idx: pious, to: man, tick: s.tick }]);
+  assert(SO.soulOf(s, pious) === sp + 5 + 4, 'soin et aumône, comptés une fois');
+  const sb = SO.soulOf(s, bandit); SF.feedSoul(s, [{ t: 'robbed', idx: man, by: bandit, tick: s.tick }]); assert(SO.soulOf(s, bandit) < sb, 'détrousser');
+  // voler pour ne pas mourir de faim pèse moins ; voler un pauvre davantage
+  assert(SO.weigh(s, greedy, 'theft', { victim: man }) === -12 && (setNpc(s, greedy, { hunger: 220 }), SO.weigh(s, greedy, 'theft', { victim: man })) === -4, 'vol : pauvre, faim');
+  // les méfaits du héros vus par repute.commit passent par heroDeed (le crochet), une seule fois pour un bienfait
+  const sh = SO.soulOf(s, h); M.soul_feed.heroDeed(s, 'gift', { victim: man }); M.soul_feed.heroDeed(s, 'gift', { victim: man }); M.soul_feed.heroDeed(s, 'brawl', {});
+  assert(SO.soulOf(s, h) === sh + 3 - 2, 'présent compté une fois, rixe');
+  // la confession au prêtre, la pénitence au tronc
+  const pr = civ(20, 10, { primaryDisc: 3 }, { cls: 3 }); const ch = LT.lawChoices(s, pr).map((x) => x.k);
+  assert(ch.includes('l_soul') && ch.includes('l_confess') && ch.includes('l_penance'), 'sujets du prêtre ' + ch);
+  const m1 = getNpc(s, h).moral, r1 = LT.lawChoose(s, pr, 'l_confess'); assert(/lourd/.test(r1.text) && !SO.remorseOf(s, h) && getNpc(s, h).moral > m1 && !LT.lawChoices(s, pr).some((x) => x.k === 'l_confess'), 'confessé : ' + r1.text);
+  const c1 = getNpc(s, h).copper, s1 = SO.soulOf(s, h); LT.lawChoose(s, pr, 'l_penance'); LT.lawChoose(s, pr, 'l_penance');
+  assert(getNpc(s, h).copper === c1 - LT.LTALK.alms && SO.soulOf(s, h) === s1 + SO.ACTS.penance[0], 'pénitence une fois par jour');
+  assert(/ombres|fond|autre|claire|pitié/.test(LT.lawChoose(s, pr, 'l_soul').text) && /\./.test(SO.soulLine(s, h)), 'le prêtre lit l\'âme');
+  // un bon cœur rongé de remords se dénonce à l'aube
+  const pk = civ(40, 40, {}, { tmp: await lwTk('pious'), town: 0 }), vv = civ(41, 40); setNpc(s, vv, { bitFlags: FL.DEAD }); SF.feedSoul(s, [{ t: 'death', idx: vv, by: pk, cause: 'murder', tick: s.tick }]);
+  assert(SO.remorseOf(s, pk) === 3, 'remords du pieux'); s.events.length = 0; LN.stepLawNpcDay(s);
+  assert(s.events.some((e) => e.t === 'confess' && e.idx === pk && e.law === 'blood') && !SO.remorseOf(s, pk), 'il se dénonce');
+  // témoins et compagnons selon leur âme
+  const good = civ(50, 50, {}, { tmp: await lwTk('pious'), am: 30 }), evil = civ(51, 50, {}, { am: -150 });
+  assert(LK.soulStance(s, good, { k: 'curfew', w: [] }, 1) === 'keep' && LK.soulStance(s, good, { k: 'slay_civil', w: [] }, 3) === 'tell' && LK.soulStance(s, evil, { k: 'theft', w: [] }, 2) === 'sell', 'témoins');
+  assert(LK.soulTaste(s, evil, 'cruel', -5) === 0 && LK.soulTaste(s, good, 'cruel', -5) >= 1 && LK.soulTaste(s, good, 'pay', -5) === 1, 'compagnons devant la cruauté');
+  assert(!/Math\.random/.test(await src('soul') + await src('laws')), 'sans hasard');
+});
+// <<< tests lois et âme
 const ok = results.filter((r) => r[0]).length;
 const lines = results.map((r) => (r[0] ? '✅ ' : '❌ ') + r[1] + (r[2] ? '\n   ' + r[2] : ''));
 globalThis.__RESULTS__ = { ok, total: results.length, lines };
