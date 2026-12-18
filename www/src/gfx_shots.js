@@ -166,12 +166,12 @@ export function stepShots(ctx, gyaw, gel, gd) {
     T.tx = G.tx + (S.B.x - G.tx) * k; T.tz = G.tz + (S.B.z - G.tz) * k; T.ty = G.ty + (S.B.y + S.B.h * 0.75 - G.ty) * k; T.yaw = G.yaw + 0.06 * u * S.side; T.el = Math.max(0.36, G.el - 0.1 * S.w); T.ld = G.ld + Math.log(0.62 - 0.1 * S.w); T.fov = CINE.FOV - 2 * S.w; T.ty -= S.up * Math.exp(T.ld) * Math.tan(T.fov * Math.PI / 360); } // S.up : le sujet remonte de cette part de l'écran (feuille de réponses en bas : pick_fx.js)
   else if (S.on) { const u = S.mode === 'talk' ? S.t / CINE.TALK_U : READ.test(S.kind) ? S.t / 6 : S.t / Math.max(1.1, S.life); shotPose(S.kind, S.A, S.B, S.side, u > 1 ? 1 : u, P); T.tx = P.tx; T.ty = P.ty; T.tz = P.tz; T.yaw = P.yaw; T.el = P.el; T.ld = Math.log(P.d); T.fov = P.fov; }
   if (S.on && S.x0) { const off = -S.x0 * Math.exp(T.ld) * Math.tan(T.fov * Math.PI / 360) * (ctx.camera.aspect || 1); T.tx += Math.cos(T.yaw) * off; T.tz -= Math.sin(T.yaw) * off; } // sujet placé à x0 (NDC) : la page de lecture occupe l'autre côté
-  const tg = S.on ? T : G, key = S.on ? S.shots : -1, hold = S.on && S.t < tr.lag; // hors champ : la visée attend qu'on l'ait perçu
+  const tg = S.on ? T : G, key = S.on ? S.shots : -1, hold = S.on && S.t < tr.lag, mixG = (k, f) => X[k] + (k === 'yaw' ? wrap(G[k] - X[k]) : G[k] - X[k]) * f; // hors champ : la visée attend qu'on l'ait perçu
+  if (S.on && S.fd > 0) { const f = smoother(S.fd); for (const k of KEYS) X[k] = mixG(k, f); S.fd = 0; } // un plan repart pendant le fondu de sortie : de là où l'on est
   if (key !== S.key) { S.key = key; S.sw = swingOf(X, tg); } // nouveau plan, ou retour au jeu : un grand tour autour du sujet prend son temps
   const tw = (S.on ? tr.w : tr.back) * S.sw, ts = Math.min((S.on ? tr.soft : tr.bsoft) * S.sw, tw * SOFT_MAX), kk = 1 - Math.exp(-K_W * dt);
   if (S.kw > 0) { S.kw += (tw - S.kw) * kk; S.ks += (ts - S.ks) * kk; } else { S.kw = tw; S.ks = ts; } // la raideur glisse : pas de saut d'accélération entre deux plans
-  const w = S.kw, ws = S.ks, mixG = (k, f) => X[k] + (k === 'yaw' ? wrap(G[k] - X[k]) : G[k] - X[k]) * f;
-  if (S.on && S.fd > 0) { const f = smoother(S.fd); for (const k of KEYS) X[k] = mixG(k, f); S.fd = 0; } // un plan repart pendant le fondu de sortie : de là où l'on est
+  const w = S.kw, ws = S.ks;
   let far = 0; const gm = 1 / Math.max(2, Math.exp(G.ld));
   for (const k of KEYS) { // deux ressorts critiques exacts en cascade (visée Y vers la cible, caméra X vers Y) : départ en douceur, arrivée sans rebond
     if (!hold) spring(Y, VY, k, tg[k], ws, dt);
