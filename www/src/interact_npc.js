@@ -6,7 +6,7 @@ import { npcRole } from './npc_look.js';
 import { barterTrade } from './locations.js';
 import { courtNpc } from './family.js';
 import { socialChoices, socialChoose } from './interact_social.js';
-import { realmChoices, realmChoose } from './interact_realm.js';
+import { realmChoices, realmChoose } from './interact_realm.js'; import { lawChoices, lawChoose } from './law_talk.js'; // lois du bourg, âme, confession (law_talk.js)
 import { writeChoices, writeChoose } from './interact_write.js';
 import { wardChoices, wardChoose } from './interact_ward.js';
 import { addMapPin } from './explore.js';
@@ -85,7 +85,7 @@ export function npcChoices(s, i, mode = 'root') {
   if (r === 'child') return out.concat({ k: 'bye', label: 'Au revoir.' });
   out.push({ k: 'past', label: 'Parle-moi du pays.' });
   const q = questOf(s, n.entityId), qc = q && questCard(s, q); // quêtes : quests.js (chaînes de métier, travaux du jour)
-  if (q) out.push({ k: 'turnin', label: qc.ready ? `C'est fait. (${qc.reward})` : `Ta demande : ${qc.goal}${qc.count ? ' (' + qc.count + ')' : ''}` });
+  if (q) out.push({ k: 'turnin', label: qc.ready ? `C'est fait. (${qc.reward})` : `Ta demande : ${qc.goal}${qc.count ? ' (' + qc.count + ')' : ''}`, fam: qc.ready ? 'now' : '' }); // prête : en tête du dialogue (talk_show.js)
   else if (questOffer(s, i)) out.push({ k: 'work', label: (e.qs | 0) > 0 ? 'Tu as encore besoin de moi ?' : 'Tu as du travail ?' });
   if (STOCK[r]) out.push({ k: 'trade', label: 'Commercer' }, { k: 'market', label: 'Comment va le marché ?' });
   if (r === 'merchant' && purseOf(s).c >= COIN.silver + 5) out.push({ k: 'change', label: `Changer ma mitraille (${COIN.fee} %)` });
@@ -99,7 +99,7 @@ export function npcChoices(s, i, mode = 'root') {
   out.push({ k: 'way', label: 'Où trouver un lieu habité ?' });
   if (GIFTS.some((g) => me.inv[g] > 0)) out.push({ k: 'gift', label: 'Offrir un présent' });
   out.push(...wr.list, ...so.list); // écrits ; dette envers le bourg, cour et demande en mariage, foyer, rachat d'une affaire, embauche
-  out.push(...mo.list, ...realmChoices(s, i)); // souvenirs, savoir, héros ; gagne-pain, le roi, aumône, dénonciation, solde avancée, audience (interact_realm.js)
+  out.push(...mo.list, ...realmChoices(s, i), ...lawChoices(s, i)); // souvenirs, savoir, héros ; gagne-pain, le roi, aumône, dénonciation, solde avancée, audience (interact_realm.js)
   out.push(...wardChoices(s, i)); // garde du guet : la veille, un renfort, la permission de monter (interact_ward.js)
   if (!e.follow) out.push({ k: 'rob', label: 'Ta bourse ou ta vie !' });
   out.push({ k: 'bye', label: 'Au revoir.' });
@@ -139,7 +139,7 @@ function answer(s, i, k) {
   const rv = rsvChoose(s, i, k); if (rv) return rv; // il tait, élude ou ment selon ce qu'il t'accorde (reserve_talk.js)
   const vc = viewChoose(s, i, k); if (vc) return vc; // ses avis, d'où il les tient ; où il habite (views_talk.js)
   const so = socialChoose(s, i, k) || cartChoose(s, i, k); if (so) return so;
-  const rl = realmChoose(s, i, k); if (rl) return rl;
+  const rl = realmChoose(s, i, k) || lawChoose(s, i, k); if (rl) return rl;
   const wr = writeChoose(s, i, k); if (wr) return wr;
   const wa = wardChoose(s, i, k); if (wa) return wa;
   const nw = newsChoose(s, i, k); if (nw) return nw;

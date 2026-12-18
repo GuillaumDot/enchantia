@@ -85,7 +85,7 @@ function plan(s, i, n, r, act) { // cible (tx, ty) + point regardé (fx, fy) sel
   r.face = 0; r.path = null;
   if (act === 'drink' && stepNpcRoutines.tavern && stepNpcRoutines.tavern.plan(s, i, r)) return; // le seuil de la taverne (habits.js)
   if (n.bitFlags & FL.BEAST && stepNpcRoutines.water && stepNpcRoutines.water(s, i, n, r, act)) return; // assoiffée : la berge la plus proche de son gîte (wild_water.js)
-  if (act === 'mourn' || act === 'haul') { const o = reactOf(s, i) || haulOf(s, i) || { x: r.hx, y: r.hy, cx: r.hx, cy: r.hy }; r.tx = o.x; r.ty = o.y; r.fx = o.cx; r.fy = o.cy; r.face = 1; return; } // veillée d'un proche ; objet à remettre en place (haul.js)
+  if (act === 'mourn' || act === 'haul' || act === 'tend') { const o = reactOf(s, i) || haulOf(s, i) || { x: r.hx, y: r.hy, cx: r.hx, cy: r.hy }; r.tx = o.x; r.ty = o.y; r.fx = o.cx; r.fy = o.cy; r.face = 1; return; } // veillée d'un proche ; objet à remettre en place (haul.js) ; soigner un blessé (blood_seen.js)
   if (act === 'sleep' || act === 'wake' || act === 'shelter' || act === 'rest' || (act === 'eat' && e.house)) { r.tx = r.hx; r.ty = r.hy; return; }
   if (act === 'social' && e.house && r.soc) { r.tx = r.hx; r.ty = r.hy; return; } // veillée : un sur trois va sur la place, les autres restent au seuil ou chez eux
   if (act === 'social' || act === 'eat' || act === 'watch') {

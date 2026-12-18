@@ -124,7 +124,7 @@ function prepEntity(mesh) { // une seule fois par entité : ombres portées + li
   if (!u.glbTried) { u.glbTried = true; if (u.beast) upgradeBeast(mesh, u.kind || 'wolf'); else if (u.look) { carryLook(u); upgradeHuman(mesh); } } // .glb riggés, procédural en repli ; armes, sacs et objets portés : gfx_carry.js
   mesh.traverse((o) => { if (o.isMesh) { o.castShadow = true; parts.push(o); } });
   u.parts = parts;
-  u.xrayBit = u.faction === 0 ? 2 : u.beast && SHY[u.kind] ? 0 : u.hostile ? 4 : 16; // 0 : pas de silhouette X-Ray
+  u.xrayBit = u.faction === 0 ? 2 : u.beast && SHY[u.kind] ? 0 : u.hostile ? 4 : 0; // 0 : pas de silhouette X-Ray ; les passants ne se voient plus à travers toits et murs (seuls le héros, les siens et l'ennemi)
   sleepWhenHidden(mesh); // hors champ : matrices et os au repos (gfx_passes.js)
   return parts;
 }

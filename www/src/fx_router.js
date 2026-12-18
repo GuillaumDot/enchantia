@@ -13,6 +13,7 @@ import { feedBodyFx } from './body_fx.js';
 import { fightLate } from './fight_fx.js';
 import { guardOf } from './combat_guard.js';
 import { markHit, feedHitMarks } from './hit_mark.js';
+import { feedBloodFx } from './blood_fx.js';
 
 const N = {}, NT = {};
 // intents du cœur -> clips du prompt (anim_clips.json) ; clip absent = sans effet
@@ -54,6 +55,7 @@ export function routeFxEvents(app, ev) {
   feedShots(app, ev); // plans de caméra : attaques, coups décisifs, dialogues (gfx_shots.js)
   if (ev.length) feedHitMarks(app, ev); // « ×3 », « Coup final », « Coup de pied » (hit_mark.js)
   if (ev.length) feedBodyFx(app, ev); // les témoins se tournent vers le bruit, sursautent si c'est violent et proche (body_fx.js)
+  if (ev.length) feedBloodFx(app, ev); // ceux qui voient le sang : se tourner, questionner, réagir (blood_fx.js)
   for (const e of ev) {
     if (e.t === 'hit') {
       const a = meshes.get(e.a + 1), m0 = meshes.get(e.d + 1);

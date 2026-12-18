@@ -70,6 +70,8 @@ import { installReserve } from './reserve_talk.js'; // réserve des habitants : 
 import { installFealty, stepFealty, stepFealtyDay } from './fealty_tick.js'; // fidélité de chacun envers qui il sert : rester, défendre, trahir, partir (fealty.js)
 import { smells } from './reserve.js'; import { reactTo } from './hail.js';
 import { installViews } from './views_talk.js'; import { stepViewsDay } from './views_feed.js'; // avis que chacun se forge, et qu'on se dit (views.js)
+import { installBlood } from './blood_talk.js'; import { stepBlood } from './blood_seen.js'; // sang versé : qui l'a fait, ce qu'on en sait, ce qu'on en fait (blood_*.js)
+import { installLaws, stepLaws } from './law_tick.js'; // lois de chaque bourg selon son seigneur, bien et mal de chacun (laws.js, soul.js)
 
 const FL = MATH_CAPS.FLAGS, N = {};
 export const SIM = Object.freeze({ TICK_S: 0.1, TICKS_PER_MIN: 10, TICKS_PER_DAY: 14400, NPC_MAX: 2048, SAVE_MAX: 90000 }); // NPC_MAX = tampon de state.createWorldState (createWorldState.CAP ; un humain mort garde sa place, une place de bête se reprend)
@@ -112,7 +114,7 @@ export function installSim(s) {
   installNews(s); // ce qui arrive naît en un lieu et ne voyage qu'avec quelqu'un (news.js)
   installWatch(s); installMateAsk(); installPetMenu(); // un compagnon veille quand le héros dort (mate_watch.js, lu par rest.sleepFor) ; recrues et bêtes demandent, on leur répond (mate_answer.js, pet_menu.js)
   installHomes(s, raiseAlarm); // maisons fermées en absence, clés du foyer, réactions à l'effraction, échelle du vol (homes.js)
-  installMemory(s); // l'île se souvient : souvenirs, questions, savoir, héros (memo_tick.js)
+  installMemory(s); installBlood(s); // l'île se souvient : souvenirs, questions, savoir, héros (memo_tick.js) ; chaque coup qui porte, et qui l'a porté (blood_talk.js)
   installImpress(s); // l'apparence, la peur, la fierté, les actes pèsent sur la vie de chacun (impress_links.js)
   installShadows(s); // verres à la taverne, routines apprises, vrais assassins (sneak_tick.js)
   installChores(s); // eau des puits, cruches, abreuvoirs, garde-manger rempli au marché, repas à la taverne, nuit à l'auberge (après installShadows)
@@ -121,6 +123,7 @@ export function installSim(s) {
   installBoss(s); // places, commis, route à deux : crochets du cerveau et de la routine (après installMind et installShadows)
   installFealty(s); // fidélité : écoutes, crochets du combat et du dialogue (fealty_tick.js)
   installSurvival(s); // gourde de route des habitants, eau au puits pour le héros, tendons du dépeçage (après installChores et installHomes)
+  installLaws(s); // les lois des bourgs (maires, roi en place) et l'âme de chacun : après installRealm (law_tick.js)
   reactTo.smells = smells; // le brigand qui hèle flaire le « je n'ai rien » comme le héros flaire un mensonge (reserve.js -> hail.js)
   s.simOn = true;
   return s;
@@ -153,7 +156,7 @@ export function simTick(s) {
   stepNeeds.clock(s, clk); stepVitals(s, clk); // besoins des habitants (needs.js) ; loi du corps pour tous, héros compris (body.js, rest.js)
   stepSociety(s, clk); stepWorld(s, clk); stepRealm(s, clk); stepHaul(s, clk); stepTote(s); stepUse(s, clk); stepCauses(s, clk); stepWritings(s, clk); stepHails(s); stepReactions(s); stepEcoHunt(s); stepMind(s, clk); stepNpcRoutines(s); stepMeet(s); stepCompanions(s); stepWaiting(s, clk); stepAfflict(s, clk); stepWard(s); stepLight(s); stepLocks(s); stepBurglary(s, raiseAlarm); stepHomes(s, raiseAlarm); stepNews(s, clk); // réactions au danger, chasse et fuite des bêtes, buts des habitants (mind.js), routines PNJ, rencontres (npc_meet.js), compagnons, guet (rondes, alertes), lumières de la nuit, serrures, cambriolages
   stepClimbWorld(s); // ceux qui grimpent, ceux qui volent, et les PNJ qui décident de le faire (climb_ai.js)
-  stepWounds(s, clk); // sang qui coule, regards sur le héros (wound_life.js, wound_seen.js)
+  stepWounds(s, clk); stepBlood(s, clk); // sang qui coule, regards sur le héros (wound_life.js, wound_seen.js) ; qui saigne, qui l'a blessé, ce qu'on en fait (blood_seen.js)
   stepShadows(s, clk); stepChores(s, clk); stepSurvival(s, clk); // ce que le héros ne voit pas, le carnet, l'assassin en chasse (sneak_tick.js)
   stepCarrySim(s, clk); stepRegards(s, clk); // regards.js : on s'incline, on toise, on recule devant qui passe ; lames tirées ou rangées, cercles tracés d'avance, ce que les témoins en pensent (carry_sim.js)
   stepGhosts(s, clk); stepProwl(s, clk); // les morts sans sépulture apparaissent la nuit près du héros ; les meurtriers tuent loin de lui (ghosts.js, ghost_hunt.js)
@@ -161,6 +164,7 @@ export function simTick(s) {
   stepBoss(s, clk); // la journée chez le patron, les commis, la route à deux (boss_tick.js)
   stepNemesis(s, clk); stepSquadSense(s); stepMemory(s, clk); stepCross(s, clk); stepSpats(s, clk); // l'ennemi juré revient te chercher, l'allié juré te salue (nemesis_hunt.js) ; l'escouade imite le chef qui se baisse (squad_sense.js) ; les passants se passent nouvelles, souvenirs, avis et savoir (npc_cross.js)
   stepFealty(s, clk); // à bout, on part ou on trahit (fealty_acts.js)
+  stepLaws(s, clk); // couvre-feu, édits de l'aube, condamnés, aveux (law_tick.js), après le jour du royaume
   if (clk && !s.combat) chemStep(s); // huile, feu, vapeur, sang : le sol vit et s'efface (combat_chem.js ; en combat, un pas par tour de table)
   return clk;
 }

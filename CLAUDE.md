@@ -21,11 +21,13 @@ français, courtes.
 | Imports réels + tests + partie dans Chromium | `node tools/pw/browser.mjs` |
 | Passage d'une version à la suivante dans WebKit (moteur de l'iPhone), vrai service worker | `/usr/bin/python3.12 tools/wk/upgrade.py --sw --maxage 0 /tmp/ancien:title:45 .:title:60 .:title:40` (`--fail motif=N` : réseau instable) |
 | Habits, sacs, outils qui se traversent, là où ça se voit | `node tools/pw/clip.mjs --where [--pose 'idle\|walk\|sit'] [--only robe] [--seams --root /tmp/base]` (`--all` : cachées aussi) |
+| Niveau des sons : fichiers famille par famille (EAV-5 contre main, avant/après audio_soft) ; banc du vrai moteur (chaque variante à 3 m, énergie sur le bus SFX) | `node tools/audio_levels.mjs ['act_\|step_'] [--check]` · `node tools/pw/audio.mjs --mix [--keys a,b] [--root /tmp/base] [--scenes]` |
 | Le son se lance-t-il sur iPhone : règle du geste de WebKit, vrais clics, niveau de sortie (`--fake` : départ sans geste) | `pulseaudio -D` puis `/usr/bin/python3.12 tools/wk/sound.py [--fake] [--tap resume] [--taps 2]` |
 | Monde complet N jours | `node scripts/soak.mjs 7 100` (CI : job `soak`) |
 | Poids de la sauvegarde | `node tools/savesize.mjs 7 10` |
 | Faune : qui tient les places d'êtres (espèce, nouvelles places), fiches du registre des causes | `node tools/fauna.mjs 7 30 --every 10 [--only 'fox\|lynx' --lines]` |
 | Fidélité : qui sert qui (héros, chef, maire, roi…), paliers franchis, départs, trahisons, phrases entendues | `node tools/fealty.mjs 7 20 --every 5 [--recruits 3 --hungry --lines --who 'chief\|hero']` |
+| Sang versé : souvenirs (blessé sans raison, repoussé à bon droit, mordu), ce que font les témoins d'un blessé selon ce qu'ils savent, soins, phrases | `node tools/blood.mjs 7 5 [--brawl 3] [--lines]` (`--brawl N` : N rixes posées par jour près du voyageur) |
 | Modèles des bêtes de fauna.js (renard, lynx, chamois, chevreuil, goule), squelette posé par beast_quad | `node scripts/make_fauna_glb.mjs [fox …]` |
 | Balade en forêt : part du temps où une bête sauvage est en vue, petite faune des bois à l'écran (Node, sans navigateur) | `node tools/balade.mjs [graine] --days 3 --walks 6 --hours 1` |
 | Carte, plan ASCII d'un bourg, lieux | `node tools/map.mjs png carte.png --at 0,0` · `town brumeval` · `find port` (tous : `--seed N`) |
@@ -37,6 +39,7 @@ français, courtes.
 | Objets en l'air ou enterrés dans une vraie partie (bornes, charrettes, ruines, pièces des bourgs, êtres) | `node tools/pw/afloat.mjs [--at x,y] [--sites] [--root /tmp/base]` |
 | Touches du pouce droit avant/après (exploration, combat, voix, viser, Tout) | `node tools/pw/hud.mjs /tmp/cap/x [--root /tmp/base] [--only combat] [--dpr 2]` |
 | Cinéma du combat dans une vraie partie : zoom puis dézoom d'entrée, réplique, riposte (boutons pressés) | `node tools/pw/cine.mjs /tmp/cine [--dpr 2] [--only dezoom] [--trace]` |
+| Fluidité de la caméra sous Node : à-coups (départ sec, arrêt net, saut de focale) du cadrage du combat, des plans, des dialogues, du zoom ; avant/après | `node tools/camfeel.mjs [--base /tmp/base] [--only 'cadrage\|coups'] [--trace dialogue --at 1.0]` |
 
 Lieux graine 7 : Brumeval 40,52 ; Gué-du-Moulin -3,103 ; Port-aux-Saules 144,96 ; colline -52,14 ; pont 99,48. Bourgs, routes et lieux
 changent avec la graine (les outils prennent `--seed N`, 7 par défaut) : `node tools/map.mjs find --seed N` avant de viser une case.
@@ -77,6 +80,10 @@ changent avec la graine (les outils prennent `--seed N`, 7 par défaut) : `node 
 - Une fusion verte sous Node peut casser la vraie partie : `tools/pw/browser.mjs` avant toute fusion, et jouer la mécanique fusionnée dans une
   vraie partie (`tools/pw/shot.mjs --steps`, vrais boutons), pas seulement sur planche.
 - Un `cmd | tail` masque le code de sortie : écrire dans un fichier puis lire.
+- **Caméra** : tout mouvement passe par un ressort critique, en cascade quand il part d'un coup (`stepFollow.glide`) ; jamais `Math.max` entre deux
+  réglages qui bougent (cassure de vitesse : `stepFollow.smax`), jamais de raideur ni de focale qui saute. `tools/camfeel.mjs` avant/après : 0 à-coup.
+- **Niveau d'un son ajouté** (pack, import) : le mesurer contre le son de main qu'il remplace avant de le brancher (`tools/audio_levels.mjs`, puis
+  `tools/pw/audio.mjs --mix`) ; les EAV-5 sortaient 5 à 12 dB trop fort (pas, coups, gestes). Réglage par famille : `audio_soft.js` (TRIM, CAP).
 - **Son sur iPhone** : un AudioContext ne part, et ne repart après un appel ou une autre appli, que dans un geste (toucher relâché, clic,
   touche ; un doigt posé, pointerdown, ne compte pas). Hors geste, `resume()` ne rend jamais la main : ne jamais l'attendre
   (`unlockAudio.arm` / `unlockAudio.wake`, native_bridge.js). Le bouton silencieux coupe le son web (règle d'iOS).

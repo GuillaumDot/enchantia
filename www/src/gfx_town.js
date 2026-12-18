@@ -18,6 +18,7 @@ import { footBumps } from './foot_bumps.js';
 import { bumpReg, bumpReset } from './bumps.js';
 import { fenceMesh } from './gfx_fence.js';
 import { modelFor } from './room_fit.js';
+import { wallsOf } from './gate_frame.js';
 
 const C = 2;
 const HOUSES = ['house_z1_01', 'house_z1_02', 'house_z1_03'];
@@ -94,10 +95,10 @@ function buildTown(ctx, t) {
       }
     }
     lotId = 0;
-    const tg = GATES.filter((g) => g.town === t.id); // portails centrés sur le passage réel de la rue + herse mobile (gfx_interior)
-    for (const w of t.walls) { const g = tg.find((q) => Math.hypot(q.x - w.x, q.y - w.y) < 0.55 + q.w * 0.6); if (g) continue; const [k, sx] = WALL[w.k === 'gate' ? 'wall' : w.k]; put(spawn, ctx, k, w.x, w.y, w.rot, w.sx || sx, 1); }
+    const tg = GATES.filter((g) => g.town === t.id); // portails dans l'axe du rempart, sur le passage réel de la rue + herse mobile (gfx_interior)
+    for (const w of wallsOf(t)) { const [k, sx] = WALL[w.k]; put(spawn, ctx, k, w.x, w.y, w.rot, w.sx || sx, 1); } // pans rognés et comblés jusqu'aux portails (gate_frame.js)
     for (const g of tg) {
-      const rot = -g.a - Math.PI / 2, sx = g.w * 0.85, a = put(spawn, ctx, 'castle_gate_z5', g.x, g.y, rot, sx, 1.25), b = put(spawn, ctx, 'prop_portcullis', g.x, g.y, rot, sx * 0.98, 1);
+      const rot = g.f.rot, sx = g.f.sx, a = put(spawn, ctx, 'castle_gate_z5', g.x, g.y, rot, sx, 1.25), b = put(spawn, ctx, 'prop_portcullis', g.x, g.y, rot, sx * 0.98, 1);
       if (a) a.scale.y = 1 + (sx - 1) * 0.45; if (b) { b.scale.y = (a ? a.scale.y : 1) * 1.08; b.userData.vr = 0; const dr = dressGate(ctx, a, b, g, sx, a ? a.scale.y : 1); cur.pieces.push(dr.grp); (ctx.gateProps || (ctx.gateProps = [])).push({ a: b, g, d: a, dr }); } // battants vers l'intérieur (gfx_gate.js)
     }
     for (const f of t.farms) {
@@ -108,7 +109,8 @@ function buildTown(ctx, t) {
     for (const w of t.works || []) put(spawn, ctx, w.k, w.x, w.y, w.rot, w.sx, w.sx); // bâtiments de travail des motifs (settle_kits.js)
   } else for (const l of t.lots) { lotId = (roomAt(l.x, l.y) || cur).id | 0; if (lotId && /^(house|tavern|stilt)/.test(l.key)) room(spawn, ctx, l.x, l.y, l.key, l.rot, l.sx, 'wood'); else put(spawn, ctx, l.key, l.x, l.y, l.rot, l.sx, l.sx); } // lieu de regroupement (settle_sites.js)
   lotId = 0;
-  t.props.forEach((p, i) => (t.kind === 'mark' && p.sx > 1.3 ? big(spawn, ctx, p, i) : put(spawn, ctx, p.k, p.x, p.y, p.rot, p.sx || 1, p.sx && !BATCH.test(p.k) ? p.sx : 1, i)));
+  const cg = wallsOf.castle(t); // porte du château élargie sur l'escalier de sa rue (gate_frame.js)
+  t.props.forEach((p, i) => (t.kind === 'mark' && p.sx > 1.3 ? big(spawn, ctx, p, i) : cg && p.k === 'castle_gate_z5' ? put(spawn, ctx, p.k, p.x, p.y, p.rot, cg.sx, cg.sx, i) : put(spawn, ctx, p.k, p.x, p.y, p.rot, p.sx || 1, p.sx && !BATCH.test(p.k) ? p.sx : 1, i)));
   const fz = fenceMesh(ctx, t); for (const w of fz.stones) put(spawn, ctx, 'ruin_wall_01', w.x, w.y, w.rot, w.sx, 1); // clôtures et murets tracés (fence_line.js, gfx_fence.js)
   if (fz.g) { ctx.scene.add(fz.g); rec.groups.push(fz.g); }
   const bd = boardAt(t.id); if (bd) put(spawn, ctx, 'notice_board', bd.x, bd.y, bd.rot); // panneau d'affichage de la place (boards.js), hors t.props : les rangs des objets déplaçables ne bougent pas

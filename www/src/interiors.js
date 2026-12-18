@@ -2,12 +2,13 @@
 // pièce de 3x3 à 5x4 cases alignée sur la grille (la parcelle de town_solid.js, room_fit.js), avec une porte sur la façade la plus
 // proche de celle du modèle, et des meubles selon sa fonction (maison, taverne, forge, temple, caserne…) posés par room_plan.js :
 // la porte et la case devant elle restent libres, toutes les cases libres se rejoignent, chaque meuble utile se sert d'une case libre.
-// Portes des enceintes : un portail (herse) par groupe de cases TC.GATE, centré sur le passage réel de la rue.
+// Portes des enceintes : un portail (herse) par groupe de cases TC.GATE, posé par gate_frame.js (axe du mur, passage réel de la rue).
 import { SETTLEMENTS, TC, townCell } from './settlement.js';
 import { townSolid } from './town_solid.js';
 import { LOTS, shapeOf, cellsOf, modelFor } from './room_fit.js';
 import { planRoom } from './room_plan.js';
 import { footOf, footDiscs, cellShut } from './foot.js';
+import { GATE_GROUPS } from './gate_frame.js';
 
 const K = (x, y) => (((x & 0xffff) << 16) | (y & 0xffff)) >>> 0;
 const hv = (x, y, k) => { let h = Math.imul(x | 0, 73856093) ^ Math.imul(y | 0, 19349663) ^ Math.imul(k, 83492791); h = Math.imul(h ^ (h >>> 13), 0x5bd1e995); return ((h ^ (h >>> 15)) >>> 0) / 4294967296; };
@@ -68,17 +69,9 @@ for (const r of ROOMS) { door(r); if (r.in) OUT.set(K(r.out[0], r.out[1]), r); }
 for (const r of ROOMS) if (r.in) plan(r);
 for (const r of ROOMS) { const m = modelFor(r); r.hy = m.sy; } // hauteur du modèle dessiné (toits : climb_site.js)
 
-for (const t of SETTLEMENTS) { // portails : groupes de cases GATE de l'enceinte (8-voisinage), centre et axe radial
-  if (!t.walls.length) continue;
-  const R = t.r + 3, seen = new Set();
-  for (let y = Math.floor(t.y - R); y <= t.y + R; y++) for (let x = Math.floor(t.x - R); x <= t.x + R; x++) {
-    if (townCell(x, y) !== TC.GATE || seen.has(K(x, y))) continue;
-    const cells = [], q = [[x, y]]; seen.add(K(x, y));
-    while (q.length) { const [cx, cy] = q.pop(); cells.push([cx, cy]); for (let j = -1; j <= 1; j++) for (let i = -1; i <= 1; i++) { const k = K(cx + i, cy + j); if (!seen.has(k) && townCell(cx + i, cy + j) === TC.GATE) { seen.add(k); q.push([cx + i, cy + j]); } } }
-    const gx = cells.reduce((a, c) => a + c[0], 0) / cells.length, gy = cells.reduce((a, c) => a + c[1], 0) / cells.length;
-    const g = { id: GATES.length + 1, town: t.id, x: gx, y: gy, a: Math.atan2(gy - t.y, gx - t.x), cells, w: Math.min(3, Math.max(1.4, Math.sqrt(cells.length) * 1.1)) };
-    GATES.push(g); for (const c of cells) GATE.set(K(c[0], c[1]), g);
-  }
+for (const q of GATE_GROUPS) { // portails : groupes de cases GATE de l'enceinte ; cadre posé dans l'axe du rempart, sur le passage (gate_frame.js)
+  const f = q.f, g = { id: GATES.length + 1, town: q.town, x: f.x, y: f.y, a: f.a, cells: q.cells, w: f.sx / 0.85, f };
+  GATES.push(g); for (const c of q.cells) GATE.set(K(c[0], c[1]), g);
 }
 
 export function roomAt(x, y) { return CELL.get(K(x, y)) || null; } // pièce qui contient la case (murs compris), sinon null

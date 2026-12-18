@@ -16,6 +16,15 @@ function spring(o, k, to, w, dt) {
   o[k] = to + (c1 + c2 * dt) * e; o[v] = (c2 - w * (c1 + c2 * dt)) * e;
 }
 
+// Deux ressorts en cascade (visée o[k + 'G'] puis valeur) : la grue s'élance en douceur et se pose, sans départ sec ni arrêt net.
+// Une valeur posée d'ailleurs (coupe, doigt) depuis le dernier pas : on repart d'elle, immobile.
+function glide(o, k, to, w, dt) {
+  const g = k + 'G'; if (o[g] === undefined || Math.abs(o[k] - o[k + 'L']) > 1e-4) { o[g] = o[k]; o[k + 'V'] = o[g + 'V'] = 0; }
+  spring(o, g, to, w * 1.7, dt); spring(o, k, o[g], w, dt); o[k + 'L'] = o[k];
+}
+// Maximum adouci (raccord cubique sur une largeur k) : la grue de combat prend le relais du zoom choisi sans cassure de vitesse.
+const smax = (a, b, k) => { const h = Math.max(0, k - Math.abs(a - b)) / k; return (a > b ? a : b) + h * h * h * k / 6; };
+
 function hAt(ctx, wx, wz) { // sol lissé sous un point monde (fenêtre 64x64 cases de 2 m, même surface que les pieds : loco.groundSmooth)
   const h = ctx.hmap; if (!h) return 0;
   const v = groundSmooth(h, wx, wz);
@@ -28,7 +37,7 @@ function meshOf(ctx, s, idx) {
   return m && m.visible ? m : null;
 }
 
-// Met à jour cam.focusX/Z (lissés + anticipation), cam.fy, et en combat cam.offX/offZ (décalage), cam.fitD (recul), cam.pMin (plongée).
+// Met à jour cam.focusX/Z (lissés + anticipation), cam.fy, et en combat cam.offX/offZ (décalage), cam.fitD (recul ajouté au zoom), cam.pMin (plongée).
 export function stepFollow(ctx, px, pz, dt) {
   const cam = ctx.cam, s = cam.s, p = cam.p;
   const pm = p && ctx.entityMeshes ? ctx.entityMeshes.get(p.entityId) : null;
@@ -37,6 +46,7 @@ export function stepFollow(ctx, px, pz, dt) {
     cam.tx = cam.focusX = cam.gx = tx; cam.tz = cam.focusZ = cam.gz = tz; cam.leadX = cam.leadZ = cam.hvx = cam.hvz = 0; cam.fy = cam.gy = hAt(ctx, tx, tz) + EYE_Y + (ctx.camLift || 0);
     cam.offX = cam.offZ = cam.fitD = cam.pMin = cam.cw = cam.run = 0; cam.dK = 1; cam.kg = 3; cam.rest = false; cam.br = cam.br || 0;
     for (const k of ['focusX', 'focusZ', 'fy', 'leadX', 'leadZ', 'offX', 'offZ', 'fitD', 'pMin', 'dK', 'br']) cam[k + 'V'] = 0;
+    for (const k of ['offX', 'offZ', 'fitD', 'pMin']) cam[k + 'G'] = undefined; // les grues de combat repartent de zéro
   }
   if (!(dt > 0)) return;
   const rvx = (tx - cam.tx) / dt, rvz = (tz - cam.tz) / dt, kv = ease(VEL_W, dt); cam.tx = tx; cam.tz = tz;
@@ -75,11 +85,12 @@ function frameCombat(ctx, cam, s, tx, tz, inCb, dt) {
     const cx = (x0 + x1) / 2, cz = (z0 + z1) / 2, r = Math.hypot(x1 - x0, z1 - z0) / 2 + 3;
     ox = (cx - tx) * 0.7 + (ax - cx) * 0.25; oz = (cz - tz) * 0.7 + (az - cz) * 0.25; // centre du combat, penché vers l'acteur du tour
     const half = Math.tan((ctx.camera.fov || 30) * Math.PI / 360) * Math.min(1, ctx.camera.aspect || 1);
-    fit = Math.min(52, r / Math.max(0.1, half)); pmin = 0.86; // plongée tactique ~50° : on lit qui est où
+    fit = Math.max(0, Math.min(52, r / Math.max(0.1, half)) - (cam.dU || 0)); pmin = 0.86; // recul en plus du zoom choisi (cam.dU, gfx_camera) : la grue se pose d'elle-même ; plongée tactique ~50°
   }
-  const w = inCb ? FRAME_W : FRAME_W * 0.7; // le cadre s'élargit et se penche sur le combat comme une grue, puis revient
-  spring(cam, 'offX', ox, w, dt); spring(cam, 'offZ', oz, w, dt); spring(cam, 'fitD', fit, w, dt); spring(cam, 'pMin', pmin, w, dt);
+  const w = inCb ? FRAME_W : FRAME_W * 0.7; // le cadre s'élargit et se penche sur le combat comme une grue (élan puis pose), puis revient
+  glide(cam, 'offX', ox, w, dt); glide(cam, 'offZ', oz, w, dt); glide(cam, 'fitD', fit, w, dt); glide(cam, 'pMin', pmin, w, dt);
 }
+stepFollow.glide = glide; stepFollow.spring = spring; stepFollow.smax = smax; // pour gfx_camera (exports figés)
 
 // Anti-collision : si une colline coupe le segment héros -> caméra, on relève l'inclinaison (montée rapide, retour lent).
 export function clearTerrain(ctx, yaw, pitch, dist, colP, dt) {

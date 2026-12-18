@@ -10,6 +10,7 @@ import { hapticTap } from './native_bridge.js';
 import { soc, PLACES, reputeOf, standing, STAND_FR, deedLine, placeName, DEEDS } from './repute.js';
 import { jailMenu, jailChoose, wantedLevel } from './justice.js';
 import { terror, ashLine, ASH_FR, ashStage } from './ashes.js';
+import { LAW_LINE, lawEnter, renderLaws } from './ui_laws.js';
 
 const N = {}, LVL = ['', 'tapage', 'vol', 'crime de sang'], KEYS = Object.keys(DEEDS), FACTIONS = [['g', 'La garde'], ['m', 'Les marchands'], ['o', 'Les hors-la-loi']];
 const MOVED = { jailed: 1, released: 1, jailbreak: 1, expelled: 1 }; // le héros a été déplacé : fondu au noir, décor recalé
@@ -44,11 +45,12 @@ function jailSheet(app) {
 export function feedSocietyFx(app, ev) {
   const s = app.state, U = app.socUi || (app.socUi = { q: [], t: 0, next: 0 }), now = typeof performance !== 'undefined' ? performance.now() : 0;
   for (const e of ev) {
-    const f = LINE[e.t], line = f ? f(s, e) : '';
+    const f = LINE[e.t] || LAW_LINE[e.t], line = f ? f(s, e) : '';
     if (line && U.q[U.q.length - 1] !== line) U.q.push(line);
     if (e.t === 'halt' || (e.t === 'intrude' && e.k === 'gullible' && e.tg === s.playerIdx)) { hapticTap('heavy'); openDialog.hail(app, e.idx, e.t === 'halt' ? 14 : 6); U.next = now + 1500; } // interpellé, ou trouvé chez quelqu'un (intrude.js)
     else if (MOVED[e.t] && app.ctx) fadeTransition(() => { app.ctx.needsResync = true; }, '#000', 600);
   }
+  const lw = s.playerIdx >= 0 ? lawEnter(s, U) : ''; if (lw) U.q.push(lw); // la loi du bourg où l'on entre
   if (U.q.length && now >= U.t && lifeToast(app, U.q[0])) { U.q.shift(); U.t = now + 3400; } // l'aube apporte parfois plusieurs nouvelles : une à la fois
   if (app.dlg && app.dlg.src) U.next = now + (soc(s).jail ? 20000 : 1500); // « Rester là » : on le laisse tranquille vingt secondes (dormir sur la paillasse, faire les cent pas)
   else if (!s.combat && now > U.next && s.playerIdx >= 0) { // tant que rien n'est décidé, la question revient
@@ -89,6 +91,7 @@ export function renderRepute(el, app) {
   if (w >= 3 && p.bountyOrDebt > 0) h('p', 'so-warn', top, `Ta tête vaut ${p.bountyOrDebt} c. Les gardes te cherchent sur les routes.`);
   const by = {}; for (const r of S.ru) { const o = by[r[4]] || (by[r[4]] = { bad: 0, d: {} }), d = Math.max(1, r[3] - s.day); (o.d[d] = o.d[d] || []).push(placeName(r[0])); if (KEYS[r[5]] && DEEDS[KEYS[r[5]]][2]) o.bad = 1; }
   for (const k in by) h('p', 'muted', top, `${placeName(+k)}, ${by[k].bad ? 'un méfait' : 'un bienfait'} : la nouvelle fait route. ` + Object.keys(by[k].d).map((d) => `${+d === 1 ? 'Demain' : 'Dans ' + d + ' jours'} : ${by[k].d[d].join(', ')}`).join(' · ') + '. Tu peux encore la devancer.'); // une ligne par origine, pas une par destination
+  renderLaws(el, s, app.socUi);
   const known = PLACES.filter((t) => S.rep[t.id] || S.seen[t.id] !== undefined), box = h('div', 'domain', el);
   h('h4', '', box, 'Lieux');
   if (!known.length) h('p', 'muted', box, 'Personne ne te connaît encore.');

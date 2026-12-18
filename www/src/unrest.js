@@ -19,7 +19,7 @@ const FL = MATH_CAPS.FLAGS, N = {}, TOWNS = SETTLEMENTS.filter((t) => t.r > 0);
 export const UNREST = Object.freeze({ murmur: 48, strike: 3, calm: 30, quiet: 12, crush: 14, agents: 3, coup: 100, spy: 20 });
 export const PLOT_FR = Object.freeze(['', 'la guilde des marchands', 'la troupe impayée', 'les Écorcheurs']);
 export const GRIEF_FR = Object.freeze({ hunger: 'la faim', cold: 'le froid, faute de bois', tithe: 'la dîme du roi', wages: 'les gages impayés', beggars: 'la misère sur la place',
-  danger: 'une menace aux portes', garrison: 'une garnison sans solde', crushed: 'la répression', stalls: 'des étals vides' });
+  danger: 'une menace aux portes', garrison: 'une garnison sans solde', crushed: 'la répression', stalls: 'des étals vides', laws: 'des lois trop dures' });
 const DEN = SITES.find((t) => t.key === 'ecorcheurs');
 export const unrestOf = (s, id) => { const R = s.w && s.w.rk, u = R && R.ur[id]; return { a: u ? u[0] : 0, st: u ? u[1] : 0, kind: u ? u[2] : 0, lead: u ? u[3] : -1, why: (s.wt && s.wt.gr && s.wt.gr[id]) || [] }; };
 
@@ -35,6 +35,7 @@ export function grievances(s, R, id, ctx) {
   add('danger', Math.min(14, (ctx.threats[id] | 0) * 7));
   add('garrison', ctx.unpaid[id] ? 8 : 0);
   add('stalls', ctx.merch[id] && t.g[4] + t.g[6] + t.g[9] + t.g[10] < 6 ? 6 : 0);
+  add('laws', grievances.laws ? grievances.laws(s, id) : 0); // la corde pour un pain, le couvre-feu (laws.js)
   const u = R.ur[id]; add('crushed', u ? u[5] : 0);
   return g.sort((a, b) => b[1] - a[1]);
 }
