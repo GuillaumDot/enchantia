@@ -1,7 +1,8 @@
 // www/src/town_solid.js — Emprise au sol des bourgs (pur, sans Three) : maisons (parcelle 3x3, ou plus grande : room_fit.js), bâtiments de fonction,
 // mobilier de place (puits, étals, braseros, sanctuaire), tonneaux / caisses / bois des abords, tombes, clôtures et murets tracés.
 // grid.genCell pose le drapeau Occ (bit 20) sur les cases de townSolid.walk : héros, PNJ et bêtes ne les traversent plus.
-// Jamais bloquant : rues, routes, portes de ville, case devant chaque porte (ancre des PNJ et des LOCATIONS).
+// Jamais bloquant : rues, routes, portes de ville, case devant chaque porte (ancre des PNJ et des LOCATIONS) ; sauf ce que couvre le rempart
+// tel qu'on le dessine (piles de portail, tours, pans : gate_frame.js).
 // Deux lectures : townSolid (case entière dès qu'un décor y loge : plans des maisons, voies des charrettes, panneaux, grimpe) et
 // townSolid.walk (où l'on passe vraiment) : un objet n'y ferme que ce que son modèle couvre (foot.js), maisons et murs par cases.
 import { SETTLEMENTS, TC, townCell } from './settlement.js';
@@ -9,6 +10,7 @@ import { SITES } from './settle_sites.js';
 import { footOf, footDiscs, cellShut } from './foot.js';
 import { fenceAt } from './fence_line.js';
 import { lotCells } from './room_fit.js';
+import { gateShut } from './gate_frame.js';
 
 const K = (x, y) => (((x & 0xffff) << 16) | (y & 0xffff)) >>> 0;
 const SOLID = new Set(), KEEP = new Set(), CNT = new Map(); // CNT : combien de choses rendent la case solide
@@ -51,6 +53,7 @@ for (const [x, y] of fenceAt.cells()) { const k = K(x, y); solid(k); walk(k); } 
 // Les rues, routes et portes restent praticables (un tonneau ne coupe jamais une ruelle d'une case).
 const lane = (k) => { const x = (k >>> 16) << 16 >> 16, y = (k & 0xffff) << 16 >> 16, c = townCell(x, y); return KEEP.has(k) || c === TC.STREET || c === TC.ROAD || c === TC.GATE; };
 for (const k of [...SOLID, ...WALK.keys()]) if (lane(k)) { SOLID.delete(k); WALK.delete(k); }
+for (const [x, y] of gateShut.cells()) { const k = K(x, y); solid(k); walk(k); } // sous une pile de portail, une tour, un pan : fermé (gate_frame.js)
 
 // Les objets à emprise : chaque case qu'ils approchent est jugée, à sa première lecture, avec tous les pleins qui la touchent
 // (foot.cellShut). Plus où tenir debout : fermée ; un bord fermé : fermée du côté qui porte le plus de l'objet (l'étal à cheval sur deux

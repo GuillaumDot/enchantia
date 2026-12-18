@@ -18,6 +18,7 @@ import { footBumps } from './foot_bumps.js';
 import { bumpReg, bumpReset } from './bumps.js';
 import { fenceMesh } from './gfx_fence.js';
 import { modelFor } from './room_fit.js';
+import { wallsOf } from './gate_frame.js';
 
 const C = 2;
 const HOUSES = ['house_z1_01', 'house_z1_02', 'house_z1_03'];
@@ -94,10 +95,10 @@ function buildTown(ctx, t) {
       }
     }
     lotId = 0;
-    const tg = GATES.filter((g) => g.town === t.id); // portails centrés sur le passage réel de la rue + herse mobile (gfx_interior)
-    for (const w of t.walls) { const g = tg.find((q) => Math.hypot(q.x - w.x, q.y - w.y) < 0.55 + q.w * 0.6); if (g) continue; const [k, sx] = WALL[w.k === 'gate' ? 'wall' : w.k]; put(spawn, ctx, k, w.x, w.y, w.rot, w.sx || sx, 1); }
+    const tg = GATES.filter((g) => g.town === t.id); // portails dans l'axe du rempart, sur le passage réel de la rue + herse mobile (gfx_interior)
+    for (const w of wallsOf(t)) { const [k, sx] = WALL[w.k]; put(spawn, ctx, k, w.x, w.y, w.rot, w.sx || sx, 1); } // pans rognés et comblés jusqu'aux portails (gate_frame.js)
     for (const g of tg) {
-      const rot = -g.a - Math.PI / 2, sx = g.w * 0.85, a = put(spawn, ctx, 'castle_gate_z5', g.x, g.y, rot, sx, 1.25), b = put(spawn, ctx, 'prop_portcullis', g.x, g.y, rot, sx * 0.98, 1);
+      const rot = g.f.rot, sx = g.f.sx, a = put(spawn, ctx, 'castle_gate_z5', g.x, g.y, rot, sx, 1.25), b = put(spawn, ctx, 'prop_portcullis', g.x, g.y, rot, sx * 0.98, 1);
       if (a) a.scale.y = 1 + (sx - 1) * 0.45; if (b) { b.scale.y = (a ? a.scale.y : 1) * 1.08; b.userData.vr = 0; const dr = dressGate(ctx, a, b, g, sx, a ? a.scale.y : 1); cur.pieces.push(dr.grp); (ctx.gateProps || (ctx.gateProps = [])).push({ a: b, g, d: a, dr }); } // battants vers l'intérieur (gfx_gate.js)
     }
     for (const f of t.farms) {
