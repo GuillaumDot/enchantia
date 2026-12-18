@@ -10,7 +10,8 @@ français, courtes.
 | Besoin | Commande |
 |---|---|
 | Tout vérifier avant de rendre la main | `node tools/check.mjs` (`--fast` règles seules, `--browser`, `--soak 7 70`) |
-| Suite de tests sous Node, ou une partie | `node tools/test.mjs` · `--only 'Arbo|sol'` · `--list` · `--seed 4242` (autre monde) |
+| Suite de tests sous Node, ou une partie | `node tools/test.mjs` (4 processus, ~30 s) · `--only 'Arbo|sol'` · `--times` (les plus lents) · `--jobs 1` (en série, comme le CI) · `--list` · `--seed 4242` |
+| Pousser, ouvrir ou mettre à jour la PR (attribution vérifiée, assignée) ; état de la CI | `node tools/pr.mjs --title "…" --body /tmp/corps.md` · `--body` seul · `--ci [N]` |
 | Ajouter / synchroniser / retirer un module | `node tools/addmod.mjs foo --block "domaine" [--core] [--new "rôle"]` · `--sync` · `--rm foo` |
 | Prévoir une fusion de PR | `node tools/merge.mjs plan 85 86 89 … [--test]` |
 | Fusionner un lot de PR | `node tools/merge.mjs run 85 86 … [--union]` puis `node tools/check.mjs` |
@@ -79,6 +80,10 @@ changent avec la graine (les outils prennent `--seed N`, 7 par défaut) : `node 
 - **Son sur iPhone** : un AudioContext ne part, et ne repart après un appel ou une autre appli, que dans un geste (toucher relâché, clic,
   touche ; un doigt posé, pointerdown, ne compte pas). Hors geste, `resume()` ne rend jamais la main : ne jamais l'attendre
   (`unlockAudio.arm` / `unlockAudio.wake`, native_bridge.js). Le bouton silencieux coupe le son web (règle d'iOS).
+- Un test n'utilise que ce qu'il importe : `M` ne tient que CORE (+ sim_worker, save, lan, bridge_pvp) ; un module chargé dans `M` par un
+  autre test (`M.npc_look`) casse `--only` et la suite en parallèle → `M.x || await import(SRC + 'x.js')`.
+- Bug signalé par l'user : rejouer SON geste exact en vraie partie, plusieurs fois et sur plusieurs cases (un tirage 1 fois sur 4 a survécu
+  au premier correctif : PR 159 puis 166) ; chercher toutes les causes avant de rendre la main.
 - Navigateur : servir par `page.route` (serveur http en arrière-plan bloqué) ; cliquer par `evaluate(el.click())` ; prédicats
   `waitForFunction` synchrones ; un seul navigateur à la fois ; test.html dans un contexte neuf (jamais après index.html).
 - Perf swiftshader : ±10 % entre deux passes de la même version → 2 passes au moins, contre une base ; rien ne remplace l'iPhone.
@@ -97,4 +102,6 @@ changent avec la graine (les outils prennent `--seed N`, 7 par défaut) : `node 
 - Points LINK : un fil lit un voisin sans en dépendre (`docs/LINKS.md`) ; à la fusion, accorder les noms marqués ✗.
 - Avant de commencer : lire les notes mémoire du domaine. En fin de fil : note mémoire du domaine + Graphify `remember` des
   règles durables. Captures pour l'user : `/mnt/project-files/rendu/`, DPR 2.
-- CI : jobs test, soak, android ; le job ios attend souvent une machine macOS sans que le code soit en cause.
+- CI : jobs test, soak (le plus long : 7 à 35 min), android sur chaque PR ; ios seulement sur main et à la demande (jamais bloquant).
+  Un nouveau push annule le run en cours de la même PR. Suivre la CI par `subscribe_pr_activity`, ou `tools/pr.mjs --ci`, jamais en boucle.
+- Rythme d'un fil : `test.mjs --only` pendant le travail, `check.mjs --fast` à chaque commit, `check.mjs --browser` une fois avant la PR.
