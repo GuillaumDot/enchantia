@@ -4738,7 +4738,7 @@ await test('Plans de caméra : grammaire des plans, angle dégagé, règle des 1
   assert(GS.focusOn(app, { x: 12, y: 9 }, 2) && S.on && S.b === -1 && frame(0.5), 'focus sur un objet (case)'); frame(3);
   s.combat = { n: 0, slots: [] }; frame(3); assert(!GS.focusOn(app, foe, 3), 'jamais de focus en combat'); s.combat = null;
   const cam = await src('gfx_camera'), fx = await src('fx_router'), ui = await src('ui_system');
-  assert(/cam\.cine\(ctx, yaw, el, d\)/.test(cam) && /feedShots\(app, ev\)/.test(fx) && /'Plans de caméra'/.test(ui), 'branchements : caméra, routeur d\'événements, réglage');
+  assert(/cam\.cine\(ctx, yaw \+ by, el, d\)/.test(cam) && /feedShots\(app, ev\)/.test(fx) && /'Plans de caméra'/.test(ui), 'branchements : caméra, routeur d\'événements, réglage');
 });
 await test('Transitions et langage du corps : la caméra suit l\'importance et la perception, regard vif qui se pose, buste qui suit, gestes de parole, témoins qui se tournent', async () => {
   const CS = M.cine_shots, BL = M.body_lang, GS = await import(SRC + 'gfx_shots.js'), BF = await import(SRC + 'body_fx.js'), AB = await import(SRC + 'anim_blend.js'), THREE = await import('./vendor/three.module.min.js');
@@ -10897,6 +10897,41 @@ await test('Bien et mal : l\'âme de chacun (héros = PNJ) bouge avec ce qu\'il 
   assert(!/Math\.random/.test(await src('soul') + await src('laws')), 'sans hasard');
 });
 // <<< tests lois et âme
+// >>> tests caméra fluide
+await test('Caméra fluide : le cadrage du combat, les paliers de zoom et l\'entrée dans une maison glissent sans cassure ; un plan part et rend la main sans saut, la focale tressaille sans sauter, l\'angle suivant reste du côté où l\'on est', async () => {
+  const CAM = await import(SRC + 'gfx_camera.js'), GS = await import(SRC + 'gfx_shots.js'), CS = M.cine_shots, THREE = await import('./vendor/three.module.min.js');
+  const s = createWorldState(5); s.blocked = () => false; const P0 = { hp: 60, maxHp: 60 }, me = spawn(s, { gridX: 20, gridY: 20, bitFlags: FL.PLAYER, ...P0 }), pal = spawn(s, { gridX: 19, gridY: 21, ...P0 });
+  const foes = [[23, 20], [17, 24], [22, 25]].map(([x, y]) => spawn(s, { gridX: x, gridY: y, bitFlags: FL.HOSTILE, faction: 3, ...P0 })); s.playerIdx = me;
+  const ctx = { canvas: { addEventListener() {}, clientHeight: 390, clientWidth: 844 }, camera: new THREE.PerspectiveCamera(30, 844 / 390, 0.5, 260), focus: new THREE.Vector3(), time: 0, hmap: new Float32Array(4096), rot: 0, entityMeshes: new Map() };
+  for (const i of [me, pal, ...foes]) { const n = getNpc(s, i), m = new THREE.Object3D(); m.position.set(n.gridX * 2, 0, n.gridY * 2); m.userData = { age: 4 }; ctx.entityMeshes.set(n.entityId, m); }
+  CAM.createCameraRig(ctx); const app = { ctx, state: s, shake: 0 }, p = getNpc(s, me); GS.feedShots(app, []); let inside = 0;
+  let H = [], HF = []; // les deux images d'avant : un saut à la première image se mesure aussi
+  const run = (sec, fn) => { const C = H.slice(), F = HF.slice(); for (let k = 0; k < Math.round(sec * 60); k++) { ctx.time += 1 / 60; if (fn) fn(k); CAM.updateCamera.frame(ctx, s, p); CAM.updateCamera(ctx, 40, 40, 1 / 60, 0); CAM.trackTransitions(ctx, 1, inside); CAM.updateCamera.place(ctx, ctx.rotA); C.push(ctx.camera.position.clone()); F.push(ctx.camera.fov); } H = C.slice(-2); HF = F.slice(-2); return [C, F]; };
+  const acc = (C) => { let m = 0; for (let i = 2; i < C.length; i++) m = Math.max(m, C[i].clone().addScaledVector(C[i - 1], -2).add(C[i - 2]).length() * 3600); return m; };
+  const facc = (F) => { let m = 0; for (let i = 2; i < F.length; i++) m = Math.max(m, Math.abs(F[i] - 2 * F[i - 1] + F[i - 2]) * 3600); return m; };
+  const fight = () => { s.combat = { n: 5, slots: Int32Array.from([me, ...foes, pal]), turn: 0 }; };
+  // cadrage du combat seul (plans coupés) : la grue relaie le zoom choisi sans cassure de vitesse, à l'entrée, aux tours, à la sortie
+  s.settings.cine = 0; run(2); const d0 = ctx.camera.position.distanceTo(ctx.focus);
+  let [C] = run(4, (k) => { if (!k) fight(); if (k === 90) { s.combat.turn = 1; CAM.recenterOn(ctx, 46, 40); } }); const dCb = ctx.camera.position.distanceTo(ctx.focus);
+  assert(dCb > d0 + 8 && acc(C) < 400, 'entrée en combat : la grue recule sur toute la mêlée sans à-coup (' + d0.toFixed(1) + ' -> ' + dCb.toFixed(1) + ' m, ' + acc(C).toFixed(0) + ' m/s²)');
+  [C] = run(5, (k) => { if (!k) s.combat = null; }); assert(Math.abs(ctx.camera.position.distanceTo(ctx.focus) - d0) < 0.5 && acc(C) < 400, 'fin du combat : elle revient se poser sans arrêt net (' + acc(C).toFixed(0) + ' m/s²)');
+  [C] = run(3, (k) => { if (!k) CAM.setZoomTier(ctx, 2); }); const dZ = ctx.camera.position.distanceTo(ctx.focus); [C] = run(3, (k) => { if (!k) CAM.setZoomTier(ctx, 0); });
+  assert(dZ < d0 - 5 && acc(C) < 400, 'palier de zoom : la distance glisse (' + acc(C).toFixed(0) + ' m/s²)');
+  run(3, (k) => { if (!k) CAM.setZoomTier(ctx, 1); }); [C] = run(3, (k) => { if (!k) inside = 1; });
+  assert(ctx.camera.position.distanceTo(ctx.focus) < 15.5 && acc(C) < 250, 'entrée dans une maison : on se rapproche en douceur, pas d\'un bond (' + acc(C).toFixed(0) + ' m/s²)'); [C] = run(3, (k) => { if (!k) inside = 0; });
+  // plans : la caméra respire (calme) quand le dialogue s'ouvre ; départ et retour sans saut ; l'angle suivant reste du côté où l'on est
+  s.settings.cine = 2; ctx.cam.idle = 99; run(6); const S = ctx.cine;
+  [C] = run(0.5, (k) => { if (k === 15) { app.talkIdx = pal; app.dlg = { src: {}, full: 'Bien le bonjour.' }; } }); assert(S.on && acc(C.slice(15, 19)) < 30, 'le plan part de la vue de jeu exacte, respiration comprise : élan sans saut (' + acc(C.slice(15, 19)).toFixed(0) + ' m/s²)');
+  run(1.5); const k0 = S.kind, yaw0 = S.X.yaw; app.dlg.full = 'Le loup rôde au nord.'; run(1 / 60); const near = (sd) => Math.abs(Math.atan2(Math.sin(CS.shotPose(S.kind, S.A, S.B, sd, 0, {}).yaw - yaw0), Math.cos(CS.shotPose(S.kind, S.A, S.B, sd, 0, {}).yaw - yaw0)));
+  assert(S.kind !== k0 && near(S.side) <= near(-S.side) + 1e-6, 'nouvelle réplique : autre cadrage, du côté où la caméra est déjà');
+  [C] = run(1.5); assert(acc(C) < 300, 'passage d\'un plan à l\'autre sans cassure (' + acc(C).toFixed(0) + ' m/s²)');
+  [C] = run(4, (k) => { if (!k) { app.talkIdx = -1; app.dlg.src = null; } }); assert(!S.live && acc(C) < 300 && ctx.camera.fov === 30, 'dialogue fermé : retour et main rendue sans saut (' + acc(C).toFixed(0) + ' m/s²)');
+  fight(); run(3); let F, on = false; [C, F] = run(2.5, (k) => { if (!k) GS.feedShots(app, [{ t: 'hit', a: foes[1], d: me, dmg: 9, crit: true }]); if (k === 20) on = S.on; });
+  const fpk = Math.max(...F.map((f, i) => (i ? Math.abs(f - F[i - 1]) : 0)));
+  assert(on && fpk < 1.2 && facc(F) < 9000, 'coup décisif : la focale tressaille en un battement, sans sauter (' + fpk.toFixed(2) + '° par image, ' + facc(F).toFixed(0) + ' °/s²)');
+  s.combat = null; run(6); assert(!S.live, 'combat fini : main rendue');
+});
+// <<< tests caméra fluide
 const ok = results.filter((r) => r[0]).length;
 const lines = results.map((r) => (r[0] ? '✅ ' : '❌ ') + r[1] + (r[2] ? '\n   ' + r[2] : ''));
 globalThis.__RESULTS__ = { ok, total: results.length, lines };

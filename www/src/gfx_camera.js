@@ -10,6 +10,10 @@ const MAX_PAN = 22, IDLE_RECENTER_S = 2.5, DRAG_PX = 14, BASE_DIST = 24, YAW_PX 
 const _r = new THREE.Vector3(), _fw = new THREE.Vector3();
 const clamp = (v, a, b) => (v < a ? a : v > b ? b : v);
 const ease = (k, dt) => 1 - Math.exp(-k * dt);
+const IN_D = 15, EL_K = 0.2, ZOOM_W = 9, REC_W = 4.5, BACK_W = 2; // intérieur ; raccord doux de l'inclinaison (rad) ; grues du zoom, du regard vers l'ennemi, du retour au héros
+// Distance et inclinaison jouées : le zoom choisi, relayé sans cassure par la grue du combat (fitD, pMin) et rapproché en intérieur (inK).
+const dOf = (cam, d) => { d += cam.fitD || 0; return cam.inK > 1e-4 ? d - cam.inK * Math.max(0, d - IN_D) : d; };
+const elOf = (cam, el) => stepFollow.smax(el, cam.pMin || 0, EL_K);
 
 export function createCameraRig(ctx) {
   const y0 = (ctx.rot | 0) * Math.PI / 2 + Math.PI / 4;
@@ -17,7 +21,7 @@ export function createCameraRig(ctx) {
     panX: 0, panZ: 0, velX: 0, velZ: 0, zoomT: ZOOM_TIERS[1], zoomV: ZOOM_TIERS[1], tier: 1, idle: 99,
     yaw: y0, yawT: y0, yawV: 0, pitch: P0, pitchT: P0, rot0: ctx.rot | 0, colP: 0,
     ptrs: [{ id: -1, x: 0, y: 0 }, { id: -1, x: 0, y: 0 }], n: 0, sx: 0, sy: 0, moved: false, pinch0: 0, ang0: 0, cx0: 0, cy0: 0,
-    focusX: 0, focusZ: 0, fy: 0, recX: 0, recZ: 0, recT: 0, zone: 0, interior: -1, fading: false
+    focusX: 0, focusZ: 0, fy: 0, recX: 0, recZ: 0, recT: 0, zone: 0, interior: -1, inK: 0, fading: false
   };
   ctx.rotA = y0;
   const c = ctx.canvas;
@@ -72,15 +76,15 @@ updateCamera.place = (ctx, rotA) => {
   let d = camDist(ctx), el = cam ? cam.pitch : P0;
   let by = 0;
   if (cam) {
-    d = Math.max(d, cam.fitD || 0); if (cam.interior > 0) d = Math.min(d, 15); // intérieur : rapproché, plongée (murs coupés)
-    el = clamp(Math.max(el, cam.pMin || 0) + cam.colP, P_MIN, 1.35);
+    d = dOf(cam, d); // intérieur : rapproché, plongée (murs coupés)
+    el = clamp(elOf(cam, el) + cam.colP, P_MIN, 1.35);
     if (cam.br > 0.001) { const t = ctx.time || 0; by = cam.br * (Math.sin(t * 0.31) * 0.6 + Math.sin(t * 0.17 + 1.3) * 0.4) * 0.0045; el += cam.br * Math.sin(t * 0.23 + 0.7) * 0.003; } // respiration
   }
   ctx.camDist = d;
   const hz = Math.cos(el) * d;
   ctx.camera.position.set(ctx.focus.x + Math.sin(yaw + by) * hz, ctx.focus.y + Math.sin(el) * d, ctx.focus.z + Math.cos(yaw + by) * hz);
   ctx.camera.lookAt(ctx.focus);
-  if (cam && cam.cine) cam.cine(ctx, yaw, el, d); // plans de caméra (gfx_shots.js) : prennent la main puis la rendent en douceur
+  if (cam && cam.cine) cam.cine(ctx, yaw + by, el, d); // plans de caméra (vue de jeu exacte, respiration comprise : pas de saut au départ) (gfx_shots.js) : prennent la main puis la rendent en douceur
 };
 
 export function consumeDrag(ctx) { // true si le geste était un glissement (le tap est alors ignoré)
@@ -107,18 +111,20 @@ export function updateCamera(ctx, px, pz, dt, shake = 0) {
   if (cam.n === 0 && Math.abs(cam.yawV) > 1e-3) { cam.yawT += cam.yawV * dt; cam.yawV *= Math.exp(-6 * dt); } // inertie de rotation
   cam.yaw += (cam.yawT - cam.yaw) * ease(16, dt); cam.pitch += (cam.pitchT - cam.pitch) * ease(14, dt);
   ctx.rotA = cam.yaw; // le joystick se lit dans le repère caméra
-  stepFollow(ctx, px, pz, dt); // cam.focusX/Z/fy lissés + anticipation ; cam.offX/offZ/fitD/pMin en combat
+  cam.dU = camDist(ctx); stepFollow(ctx, px, pz, dt); // cam.focusX/Z/fy lissés + anticipation ; cam.offX/offZ/fitD/pMin en combat (fitD : recul en plus de dU)
   if (cam.n === 0) { // inertie (damping) du panoramique après le lâcher
     const d = Math.exp(-5 * dt); cam.panX += cam.velX * dt; cam.panZ += cam.velZ * dt; cam.velX *= d; cam.velZ *= d;
   }
-  if (cam.recT > 0) { cam.recT -= dt; const k = ease(3, dt); cam.panX += (cam.recX * 0.6 - cam.panX) * k; cam.panZ += (cam.recZ * 0.6 - cam.panZ) * k; }
-  else if (cam.idle > IDLE_RECENTER_S && cam.n === 0) { const k = ease(1.2 * Math.min(1, (cam.idle - IDLE_RECENTER_S) / 1.2), dt); cam.panX -= cam.panX * k; cam.panZ -= cam.panZ * k; } // le recentrage s'amorce en douceur
+  const rec = cam.recT > 0, back = rec ? 1 : cam.idle > IDLE_RECENTER_S && cam.n === 0 ? Math.min(1, (cam.idle - IDLE_RECENTER_S) / 1.2) : 0; if (rec) cam.recT -= dt;
+  if (back > 0) { const w = rec ? REC_W : BACK_W * back; stepFollow.glide(cam, 'panX', rec ? cam.recX * 0.6 : 0, w, dt); stepFollow.glide(cam, 'panZ', rec ? cam.recZ * 0.6 : 0, w, dt); } // regard vers l'ennemi, puis retour au héros : élan et pose
   const len = Math.hypot(cam.panX, cam.panZ); // bornes : ressort doux au-delà de MAX_PAN (fenêtre de chunks chargés)
   if (len > MAX_PAN) { const k = (MAX_PAN + (len - MAX_PAN) * Math.exp(-10 * dt)) / len; cam.panX *= k; cam.panZ *= k; cam.velX *= 0.5; cam.velZ *= 0.5; }
   const sh = Math.sin(ctx.time * 47) * shake; // secousse directionnelle (axe attaquant -> cible)
   ctx.focus.set(cam.focusX + cam.offX + cam.panX + (cam.sdx ?? 1) * sh, cam.fy, cam.focusZ + cam.offZ + cam.panZ + (cam.sdz ?? 0.6) * sh);
-  cam.zoomV += (cam.zoomT - cam.zoomV) * ease(8, dt);
-  cam.colP = clearTerrain(ctx, cam.yaw, clamp(Math.max(cam.pitch, cam.pMin || 0), P_MIN, 1.35), Math.max(camDist(ctx), cam.fitD || 0), cam.colP, dt);
+  if (cam.n >= 2) { const v = (cam.zoomT - cam.zoomV) * 8; cam.zoomV += (cam.zoomT - cam.zoomV) * ease(8, dt); cam.zoomVV = v; cam.zoomVG = cam.zoomV + 2 * v / ZOOM_W; cam.zoomVGV = 0; cam.zoomVL = cam.zoomV; } // pincer : la distance suit les doigts
+  else stepFollow.glide(cam, 'zoomV', cam.zoomT, ZOOM_W, dt); // palier, molette, réveil : la grue glisse d'une distance à l'autre
+  stepFollow.spring(cam, 'inK', cam.interior > 0 ? 1 : 0, 6, dt); // entrée dans une maison : on se rapproche en douceur sous le fondu
+  cam.colP = clearTerrain(ctx, cam.yaw, clamp(elOf(cam, cam.pitch), P_MIN, 1.35), dOf(cam, camDist(ctx)), cam.colP, dt);
   return false; // zoom = distance : plus de resize par frame
 }
 

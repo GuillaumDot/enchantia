@@ -38,6 +38,7 @@ français, courtes.
 | Objets en l'air ou enterrés dans une vraie partie (bornes, charrettes, ruines, pièces des bourgs, êtres) | `node tools/pw/afloat.mjs [--at x,y] [--sites] [--root /tmp/base]` |
 | Touches du pouce droit avant/après (exploration, combat, voix, viser, Tout) | `node tools/pw/hud.mjs /tmp/cap/x [--root /tmp/base] [--only combat] [--dpr 2]` |
 | Cinéma du combat dans une vraie partie : zoom puis dézoom d'entrée, réplique, riposte (boutons pressés) | `node tools/pw/cine.mjs /tmp/cine [--dpr 2] [--only dezoom] [--trace]` |
+| Fluidité de la caméra sous Node : à-coups (départ sec, arrêt net, saut de focale) du cadrage du combat, des plans, des dialogues, du zoom ; avant/après | `node tools/camfeel.mjs [--base /tmp/base] [--only 'cadrage\|coups'] [--trace dialogue --at 1.0]` |
 
 Lieux graine 7 : Brumeval 40,52 ; Gué-du-Moulin -3,103 ; Port-aux-Saules 144,96 ; colline -52,14 ; pont 99,48. Bourgs, routes et lieux
 changent avec la graine (les outils prennent `--seed N`, 7 par défaut) : `node tools/map.mjs find --seed N` avant de viser une case.
@@ -78,6 +79,8 @@ changent avec la graine (les outils prennent `--seed N`, 7 par défaut) : `node 
 - Une fusion verte sous Node peut casser la vraie partie : `tools/pw/browser.mjs` avant toute fusion, et jouer la mécanique fusionnée dans une
   vraie partie (`tools/pw/shot.mjs --steps`, vrais boutons), pas seulement sur planche.
 - Un `cmd | tail` masque le code de sortie : écrire dans un fichier puis lire.
+- **Caméra** : tout mouvement passe par un ressort critique, en cascade quand il part d'un coup (`stepFollow.glide`) ; jamais `Math.max` entre deux
+  réglages qui bougent (cassure de vitesse : `stepFollow.smax`), jamais de raideur ni de focale qui saute. `tools/camfeel.mjs` avant/après : 0 à-coup.
 - **Son sur iPhone** : un AudioContext ne part, et ne repart après un appel ou une autre appli, que dans un geste (toucher relâché, clic,
   touche ; un doigt posé, pointerdown, ne compte pas). Hors geste, `resume()` ne rend jamais la main : ne jamais l'attendre
   (`unlockAudio.arm` / `unlockAudio.wake`, native_bridge.js). Le bouton silencieux coupe le son web (règle d'iOS).
