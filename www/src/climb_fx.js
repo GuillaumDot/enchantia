@@ -15,6 +15,7 @@ import { pullRhythm } from './climb_holds.js';
 import { stepGrip, dropGrip } from './climb_grip.js';
 import './climb_cog.js'; // mains et pieds sur les prises (climb_ik.js), le poids du corps et le souffle qui se voit (ANIM_HOOKS.climbPre / climbPost)
 import { dropBody, stepDrop } from './climb_drop.js';
+import { stepLookFx } from './climb_look_fx.js'; // le regard par-dessus l'épaule (se pose avant climb_cog : importé après lui)
 
 Object.assign(LIB, CLIMBS, CLIMBS2); // gestes de grimpe et de vol : ajoutés à la bibliothèque avant leur premier emploi
 const CM = MATH_CAPS.CELL_M;
@@ -117,6 +118,6 @@ export function stepClimbFx(app, dt = 1 / 60) {
   }
   for (const [m, f] of F.on) if (f.fr !== F.fr) { free(m, f, F); F.on.delete(m); }
   for (const [m, f] of F.rel) if (F.on.has(m) || dropGrip(m, f, dt)) F.rel.delete(m);
-  events(app, s, M); stepDrop(s, dt);
+  events(app, s, M); stepDrop(s, dt); stepLookFx(s, M, dt);
   return F.on.size;
 }

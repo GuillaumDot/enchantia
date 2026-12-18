@@ -18,6 +18,7 @@ import { frozen } from './climate.js';
 import { occupantAt } from './collide.js';
 import { CLIMB, cellKey, faceAt, siteAt, massOf, landing } from './climb_site.js';
 import { stepSide, SIDE_FALL, SIDE_DROP } from './climb_side.js';
+import { lookStep, LOOK } from './climb_look.js';
 
 const FL = MATH_CAPS.FLAGS, N = {}, M = {}, DT = 0.1, r1 = (v) => Math.round(v * 10) / 10;
 const CLS = [[4, 2], [6, 4], [1, 0.5], [1, 0.5], [2, 1], [2, 1], [6, 3], [10, 6]]; // Grimpe par métier : socle + par rang (guerrier, rôdeur, mage, prêtre, forgeron, paysan, chasseur, roublard)
@@ -149,8 +150,9 @@ export function stepClimb(s) {
     const brk = c.cap ? breakAt(c, weightOn(s, c.x, c.y, -1)) : 0;
     if (brk && c.h >= brk - 0.05) { snap(s, c, brk); continue; }
     if (brk && !c.warn && c.h >= brk * CLIMB.warn) { c.warn = 1; s.events.push({ t: 'climb_crack', idx: i, x: c.x, y: c.y, k: c.k, tick: s.tick }); }
-    const sd = stepSide(s, i, c); // de côté, glissade, jeté, saut du bas (climb_side.js)
+    const lk = lookStep(c), sd = stepSide(s, i, c); // un regard par-dessus l'épaule (climb_look.js) ; de côté, glissade, jeté, saut du bas (climb_side.js)
     if (sd === SIDE_FALL) { fallFrom(s, i, c.h, 'slip'); continue; } else if (sd === SIDE_DROP) { fallFrom(s, i, Math.max(0, c.h - CLIMB.jump), 'jump'); continue; } else if (sd) continue;
+    if (lk && c.ph === 'up') { c.st -= CLIMB.hang * LOOK.cost * DT; continue; } // il regarde : la montée attend
     if (c.ph === 'up') {
       const d = Math.min(c.v * DT, c.top - c.h); c.h += d; c.st -= d * c.grip; c.m += d * c.grip;
       if (c.st <= 0) { fallFrom(s, i, c.h, 'spent'); continue; }

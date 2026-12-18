@@ -701,7 +701,7 @@ Object.assign(EXPORTS, {
   gfx_bivouac: 'campDrivers' });
 // <<< mine et corons
 // >>> anim : listes ajoutées à part, pour ne pas heurter les lignes partagées (tools/addmod.mjs)
-CORE.push('fight_read', 'clips_guard', 'hit_read', 'clips_fall', 'climb_land', 'climb_side', 'clips_climb2', 'body_k', 'clips_pnj', 'beast_phase', 'herd_run', 'mob_pose', 'mob_pack', 'clips_p2', 'clips_fight2'); ALL.push('fight_read', 'strike_fx', 'clips_guard', 'hit_read', 'clips_fall', 'rig_add', 'stagger_fx', 'hit_body', 'fight_tire', 'climb_land', 'climb_cog', 'climb_drop', 'climb_side', 'clips_climb2', 'body_k', 'gait_mods', 'clips_pnj', 'idle_vary', 'react_fx', 'talk_body', 'work_fx', 'beast_phase', 'herd_run', 'herd_fx', 'beast_acts', 'beast_pounce', 'mob_pose', 'mob_pack', 'mob_fx', 'clips_p2', 'gait_env', 'idle_mood', 'work_more', 'talk_more', 'clips_fight2', 'fight_more', 'fight_ring', 'fight_end');
+CORE.push('fight_read', 'clips_guard', 'hit_read', 'clips_fall', 'climb_land', 'climb_side', 'clips_climb2', 'body_k', 'clips_pnj', 'beast_phase', 'herd_run', 'mob_pose', 'mob_pack', 'clips_p2', 'clips_fight2', 'climb_look'); ALL.push('fight_read', 'strike_fx', 'clips_guard', 'hit_read', 'clips_fall', 'rig_add', 'stagger_fx', 'hit_body', 'fight_tire', 'climb_land', 'climb_cog', 'climb_drop', 'climb_side', 'clips_climb2', 'body_k', 'gait_mods', 'clips_pnj', 'idle_vary', 'react_fx', 'talk_body', 'work_fx', 'beast_phase', 'herd_run', 'herd_fx', 'beast_acts', 'beast_pounce', 'mob_pose', 'mob_pack', 'mob_fx', 'clips_p2', 'gait_env', 'idle_mood', 'work_more', 'talk_more', 'clips_fight2', 'fight_more', 'fight_ring', 'fight_end', 'climb_look', 'climb_look_fx');
 Object.assign(EXPORTS, {
   fight_read: 'READ HEAVY warpOf warpT warpK lockLeft stopOf guardDir guardClip cutOf',
   strike_fx: 'strikeAt halt',
@@ -740,7 +740,9 @@ Object.assign(EXPORTS, {
   clips_fight2: 'FINISH FIGHT2_CLIPS',
   fight_more: 'FMORE stepMore',
   fight_ring: 'RING foesNear stepRing',
-  fight_end: 'FEND feedEnd stepEnd' });
+  fight_end: 'FEND feedEnd stepEnd',
+  climb_look: 'LOOK lookOn lookStep feedLook stepLook',
+  climb_look_fx: 'CLOOK stepLookFx' });
 // <<< anim
 // >>> faune : listes ajoutées à part, pour ne pas heurter les lignes partagées (tools/addmod.mjs)
 CORE.push('fauna', 'fauna_seed', 'fauna_ghoul', 'fauna_life', 'fauna_fate', 'fauna_need'); ALL.push('fauna', 'fauna_seed', 'fauna_ghoul', 'fauna_life', 'fauna_fate', 'fauna_need');
@@ -8472,6 +8474,58 @@ await test('Combat P2 : feinte qui s\'arrête, riposte plus vive, esquive qui d�
   Rn.u.spd = 3; let lb = 0; for (let k = 0; k < 150; k++) { Rn.u.fcs = null; Rn.step(1); if (Rn.u.fcs && Rn.u.fcs.m === H.mesh) lb++; } assert(lb >= 2 && lb <= 4, lb + ' regards en arrière en 5 s');
   s.combat = null;
 });
+await test('Grimper P2 : regard par-dessus l\'épaule (poursuivant, recrue qui appelle, méfait vu, perché), la montée attend, 0,6 s à bout de souffle, une fois par 6 s, bassin écarté et buste ouvert sans lâcher de prise', async () => {
+  const Cs = await import(SRC + 'climb_site.js'), Cl = await import(SRC + 'climb.js'), Ca = await import(SRC + 'climb_ai.js'), SD = M.climb_side, LK = await import(SRC + 'climb_look.js'), Dc = await import(SRC + 'disciplines.js'), THREE = await import('./vendor/three.module.min.js');
+  const T = M.settlement, E = (e) => ({ perks: [], traits: [], inv: {}, gear: { weapon: 'fists', armor: null }, spells: {}, points: 0, ...e }), D4 = [[1, 0], [-1, 0], [0, 1], [0, -1]], L = LK.LOOK;
+  const s = createWorldState(41); M.collide.installCollide(s, M.grid.getCell); Ca.installClimb(s);
+  const tick = (n, stop = () => false) => { let k = 0; while (k < n && !stop()) { s.tick++; Ca.stepClimbWorld(s); k++; } return k; }, evs = (t) => s.events.filter((e) => e.t === t);
+  let site = null; for (const t of T.SETTLEMENTS) for (const w of t.walls) { const x = Math.round(w.x), y = Math.round(w.y), o = Cs.siteAt(s, x, y); if (site || !o || o.k !== 'pal') continue;
+    for (const [dx, dy] of D4) { const c = { x0: x - dx, y0: y - dy, x, y, h: 1, k: 'pal', ph: 'up' }; if (!s.blocked(c.x0, c.y0) && SD.sideTo(s, -1, c, 1)) { site = c; break; } } }
+  assert(site, 'une palissade');
+  const p = spawn(s, { gridX: site.x0, gridY: site.y0, bitFlags: FL.PLAYER, level: 3, ageLife: 3, primaryDisc: 7 }); s.playerIdx = p; s.ext[p] = E({ clm: Dc.xpFor(20) });
+  const go = () => { const c = Cl.startClimb(s, p, site.x, site.y); c.st = c.max = 40; c.wet = 0; tick(30, () => c.h >= 1); return c; };
+  let c = go(); const h0 = c.h; s.events.length = 0;
+  assert(LK.lookOn(s, p, site.x0 + (site.x0 - site.x) * 3, site.y0 + (site.y0 - site.y) * 3, 'call') && c.lk >= L.min && c.lk <= L.max && evs('climb_look').length === 1, 'il se retourne : ' + c.lk + ' pas');
+  const d = c.lk, st0 = c.st; tick(d - 1); assert(c.h === h0 && c.lk === 1 && Math.abs(st0 - c.st - (d - 1) * 0.3 * L.cost * 0.1) < 1e-6, `la montée attend (${c.h} / ${h0}), le souffle coûte la moitié de l'accroché`);
+  tick(3); assert(c.h > h0 && !c.lk, 'puis il repart');
+  assert(!LK.lookOn(s, p, 0, 0, 'call') && c.lkN > s.tick, 'pas deux fois en 6 s'); s.tick = c.lkN; c.st = 0.2 * c.max; assert(LK.lookOn(s, p, 0, 0, 'call') && c.lk === L.tired, 'à bout de souffle : 0,6 s');
+  c.st = c.max; assert(SD.startSide(s, p, c, 1, SD.SIDE.pnj), 'il part de côté'); tick(1); assert(!c.lk, 'une traversée coupe le regard'); Cl.letGo(s, p); tick(20);
+  // la recrue qui appelle d'en bas, le témoin qui voit le méfait, le poursuivant au pied
+  setNpc(s, p, { gridX: site.x0, gridY: site.y0 }); c = go(); const bx = site.x0 + (site.x0 - site.x) * 2, by = site.y0 + (site.y0 - site.y) * 2;
+  const r = spawn(s, { gridX: bx, gridY: by, level: 2, ageLife: 3 }); s.events.length = 0; LK.feedLook(s, [{ t: 'climb_refuse', idx: r }]);
+  assert(c.lkx === bx && c.lky === by && evs('climb_look')[0].why === 'call', 'vers la recrue qui ne passera pas');
+  c.lk = 0; c.lkN = 0; s.events.length = 0; LK.feedLook(s, [{ t: 'deed', kind: 'scale', n: 1, lvl: 1 }]); const sn = evs('climb_look')[0];
+  assert(sn && sn.why === 'seen' && Math.max(Math.abs(sn.x - site.x0), Math.abs(sn.y - site.y0)) <= L.see, 'vu sur le mur : vers le témoin le plus proche ' + JSON.stringify(sn));
+  c.lk = 0; c.lkN = 0; s.events.length = 0; s.th = { [r]: { st: 3 } }; s.tick += (L.scan - s.tick % L.scan) - 1; tick(1); const ch = evs('climb_look')[0];
+  assert(ch && ch.why === 'chase' && ch.x === bx && ch.y === by, 'la traque au pied : ' + JSON.stringify(ch)); s.th = {}; Cl.letGo(s, p); tick(20);
+  // perché : après avoir soufflé, un regard vers d'où il vient (le fuyard : vers le héros)
+  const k = { ph: 'top', hold: 1, x: 5, y: 5, x0: 5, y0: 6, h: 2, top: 2, st: 9, max: 10 }; s.up.on[r] = k; LK.feedLook(s, [{ t: 'climb_top', idx: r }]);
+  assert(k.lkW === L.perch && k.lkx === 5 && k.lky === 6 + L.back && !LK.lookStep(k) && k.lkW === L.perch - 1, 'perché : il souffle, puis se retourne');
+  const f = { ph: 'top', hold: 1, flee: 1, x: 5, y: 5, x0: 5, y0: 6, h: 2, top: 2, st: 9, max: 10 }; s.up.on[r] = f; LK.feedLook(s, [{ t: 'climb_top', idx: r }]);
+  const hp = getNpc(s, p); assert(f.lkx === hp.gridX && f.lky === hp.gridY, 'le fuyard regarde le héros'); delete s.up.on[r];
+  // le rendu : vers la source, mais la tête ne tourne que jusqu'à 1,35 rad du côté où elle est
+  const FXL = await import(SRC + 'climb_look_fx.js'), m = new THREE.Object3D(); new THREE.Object3D().add(m); m.userData = { rig: {}, lodNear: true, lift: 2, entityId: 1 };
+  const U = { up: { on: { 0: { lk: 10, lkW: 0, lkx: 0, lky: -5, lkN: 77 } } } }, MM = new Map([[1, m]]);
+  FXL.stepLookFx(U, MM, 0.1); const F = m.userData.fcs, S = m.userData.clkS;
+  assert(F && F.pri === 2 && Math.abs(Math.abs(Math.atan2(F.x, F.z)) - FXL.CLOOK.side) < 1e-6 && Math.abs(F.h - (FXL.CLOOK.h - 2)) < 1e-9 && Math.abs(F.sec - 1) < 1e-9 && Math.abs(S.sd) === 1, 'regard tenu vers le côté de la source, vers le bas ' + JSON.stringify({ x: F.x, z: F.z, h: F.h }));
+  for (let i = 0; i < 20; i++) FXL.stepLookFx(U, MM, 0.1); const wUp = S.w; U.up.on[0].lk = 0; for (let i = 0; i < 30; i++) FXL.stepLookFx(U, MM, 0.1);
+  assert(wUp > 0.95 && S.w === 0 && FXL.stepLookFx(U, MM, 0.1) === 0, 'le geste monte puis se retire');
+  // les os : bassin écarté de la paroi, buste ouvert du côté du regard, les mains restent sur leurs prises
+  const AB = await import(SRC + 'anim_blend.js'), H = AB.ANIM_HOOKS, mesh = new THREE.Object3D(), root = new THREE.Object3D(), mk = (n, par, x, y) => { const o = new THREE.Bone(); o.name = n; o.position.set(x, y, 0); par.add(o); return o; };
+  mesh.add(root); const hips = mk('Hips', root, 0, 0.95), chB = mk('Chest', mk('Spine', hips, 0, 0.12), 0, 0.18); mk('Head', mk('Neck', chB, 0, 0.2), 0, 0.1);
+  for (const [sd, x] of [['_L', 0.18], ['_R', -0.18]]) { mk('Hand' + sd, mk('LowerArm' + sd, mk('UpperArm' + sd, chB, x, 0.15), 0, -0.28), 0, -0.26); mk('Foot' + sd, mk('LowerLeg' + sd, mk('UpperLeg' + sd, hips, x / 1.8, -0.05), 0, -0.42), 0, -0.42); }
+  mesh.updateMatrixWorld(true);
+  const V = (x, y, z) => new THREE.Vector3(x, y, z), G = { P: [V(0.22, 1.7, 0.22), V(-0.22, 1.7, 0.22), V(0.15, 0.3, 0.3), V(-0.15, 0.5, 0.3)], w: [1, 1], n: V(0, 0, -1), wl: [1, 1, 1, 1], hh: 0, L: { m: [{ t: 1 }, { t: 1 }, { t: 1 }, { t: 1 }] } };
+  const Lr = { root }, R = { flow: { rest: { k: 1 } } }, u = { grip: G, cbR: 1, entityId: 3 }, B = (n) => root.getObjectByName(n), w = (n) => B(n).getWorldPosition(new THREE.Vector3());
+  const frame = () => { H.climbPre(R, Lr); mesh.updateMatrixWorld(true); H.climbPost(R, Lr, u, 1 / 60, mesh); mesh.updateMatrixWorld(true); };
+  const snap = () => { const q = B('Chest').getWorldQuaternion(new THREE.Quaternion()), e = new THREE.Euler().setFromQuaternion(q, 'YXZ'); return { z: w('Hips').z, yaw: e.y, dL: w('Hand_L').distanceTo(G.P[0]), dR: w('Hand_R').distanceTo(G.P[1]), aL: w('Hand_L').distanceTo(w('UpperArm_L')), aR: w('Hand_R').distanceTo(w('UpperArm_R')) }; };
+  for (let i = 0; i < 30; i++) frame(); const b0 = snap(); u.clkS = { w: 1, on: 1, sd: 1, n: 0, i: 0 }; for (let i = 0; i < 30; i++) frame(); const b1 = snap();
+  assert(Math.abs(b0.z - b1.z - FXL.CLOOK.out) < 0.01 && Math.abs(b1.yaw - b0.yaw - FXL.CLOOK.chest) < 0.02, `bassin ${((b0.z - b1.z) * 100).toFixed(1)} cm hors de la paroi, buste ouvert ${((b1.yaw - b0.yaw) * 180 / Math.PI).toFixed(1)}°`);
+  assert(b1.dL < b0.dL + 0.01 && b1.dR < b0.dR + 0.01 && Math.max(b1.aL, b1.aR) > Math.max(b0.aL, b0.aR) + 0.01 && Math.max(b1.aL, b1.aR) <= 0.97 * 0.54 + 1e-3, `mains sur les prises (${(b1.dL * 100).toFixed(1)} / ${(b1.dR * 100).toFixed(1)} cm), un bras tendu (${b1.aL.toFixed(3)} / ${b1.aR.toFixed(3)})`);
+  u.clkS.w = 0; for (let i = 0; i < 5; i++) frame(); const b2 = snap(); assert(Math.abs(b2.z - b0.z) < 1e-3 && Math.abs(b2.yaw - b0.yaw) < 1e-3, 'rien ne reste après le regard');
+  assert(/lk = lookStep\(c\)/.test(await src('climb')) && /stepLookFx/.test(await src('climb_fx')) && /feedLook/.test(await src('climb_ai')), 'branché dans la grimpe, son rendu et ses écoutes');
+});
+
 // <<< tests anim réaliste
 // >>> tests sol sous les objets
 await test('Sol sous les objets : hors de la fenêtre du relief (64 cases), la hauteur lue est celle du relief — bornes de relais, charrettes, ruines, port, morts, loin du héros ou juste après un saut', async () => {
