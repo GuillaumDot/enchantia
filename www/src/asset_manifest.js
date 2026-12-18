@@ -69,7 +69,7 @@ export function applyDarkDioramaRecipe(root, opts = {}) { // Vertex AO, x0.55, r
       const metal = !soft && (opts.metal || /metal|iron|steel|blade|mail|plate/i.test(m.name + ' ' + path));
       const s = m.isMeshStandardMaterial ? m : new THREE.MeshStandardMaterial({ map: m.map || null, color: m.color ? m.color.clone() : 0xffffff });
       if (o.geometry.getAttribute('color')) s.vertexColors = true;
-      s.color.multiplyScalar(opts.cat === 'beast' ? 0.78 : 0.55); s.roughness = metal ? 0.42 : 0.88; s.metalness = metal ? 0.85 : 0.12;
+      s.color.multiplyScalar(opts.cat === 'beast' ? 0.78 : 0.55); s.roughness = s.roughnessMap ? 1 : metal ? 0.42 : 0.88; s.metalness = s.metalnessMap ? 1 : metal ? 0.85 : 0.12; // cartes ORM lues telles quelles (refonte v22)
       if (/roof_detachable/i.test(path)) s.transparent = true;
       if (s.map && s.map.name === 'veg_leaf_atlas') s.map = SHARED.leaf || (SHARED.leaf = s.map);
       const rigged = opts.cat === 'human' || opts.cat === 'piece'; // vêtements skinnés : pas de vent d'arbre (la cape suit l'os Cape)

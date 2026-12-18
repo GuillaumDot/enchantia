@@ -19,6 +19,10 @@ export function locSources() { // [{ x, y, f (fichier), m (gain) }] : lieux des 
   return SRC;
 }
 
+// Le lit EAV-5 qui joue déjà ce lieu (audio_beds : taverne, forge, foule du marché) : la boucle amb_loc_* se tait.
+const BED_OF = { tavern: 'amb_sur_tavern', port: 'amb_sur_tavern', inn: 'amb_sur_tavern', smithy: 'amb_sur_forge', market: 'amb_crowd_market' };
+function bedHas(A, f) { const k = BED_OF[f], b = A.bed; return !!(k && b && (b.place === k || b.crowd === k)); }
+
 export function locGain(d) { return d <= NEAR ? 1 : d >= FAR ? 0 : (FAR - d) / (FAR - NEAR); } // d en cases
 
 function stop(A, f, o, free) {
@@ -50,10 +54,10 @@ export function stepLocAmbience(A, px, py, dt) { // appelé à 4 Hz par audio.js
       o.s = A.ctx.createBufferSource(); o.g = A.ctx.createGain(); o.s.buffer = b; o.s.loop = true; o.g.gain.value = 0;
       o.s.connect(o.g); o.g.connect(INDOOR.test(w.f) && A.loc ? A.loc : A.amb); o.s.start();
     }
-    const g = GAIN * locGain(w.d) * w.m; o.g.gain.setTargetAtTime(g, t, 0.6); heard = Math.max(heard, locGain(w.d));
+    const g = GAIN * locGain(w.d) * w.m * (bedHas(A, w.f) ? 0 : 1); o.g.gain.setTargetAtTime(g, t, 0.6); heard = Math.max(heard, locGain(w.d));
   }
-  const duck = heard > 0.05; // ambiance de zone à moitié tant qu'un lieu s'entend
-  if (A.zoneAmb && (A.zoneAmb.duck !== duck)) { A.zoneAmb.duck = duck; const z = A.zoneAmb.g.gain; z.cancelScheduledValues(t); z.setTargetAtTime(duck ? 0.175 : 0.35, t, 0.7); }
+  const zt = A.bed && A.bed.place ? 0 : heard > 0.05 ? 0.175 : 0.35; // ambiance de zone à moitié tant qu'un lieu s'entend ; muette sous un lit EAV-5 (audio_beds)
+  if (A.zoneAmb && A.zoneAmb.zt !== zt) { A.zoneAmb.zt = zt; const z = A.zoneAmb.g.gain; z.cancelScheduledValues(t); z.setTargetAtTime(zt, t, 0.7); }
   return L.size;
 }
 stepLocAmbience.loops = L;

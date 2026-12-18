@@ -3,12 +3,13 @@
 // piqués, mèches ; plis des longues étoffes (relief + creux sombres), motifs par PNJ (rayures, carreaux, mi-parti, bandes, pièces),
 // crasse des bas de vêtements, lumière de rebond sur le côté à l'ombre, duvet des étoffes à contre-jour.
 // Tout est calculé dans la pose de repos (attribut position) : le motif suit le tissu pendant l'animation, rien ne « nage ».
-// Coût : 0 texture, 0 draw call, 0 programme de plus ; le détail fin s'efface avec la distance (fwidth) et au Tier 0 (uDetail).
+// Matières peintes (refonte v22) : atlas hm_* et visages par gfx_cloth_tex.js. Coût : 0 draw call, 0 programme de plus ; le détail fin s'efface avec la distance (fwidth) et au Tier 0 (uDetail).
 import * as THREE from '../vendor/three.module.min.js';
 import { patchDarkDioramaMaterial } from './gfx_materials.js';
 import { MARK_GLSL, markUniforms } from './gfx_marks.js';
 import { SIGN_PARS, SIGN_ALBEDO, SIGN_POST, SIGN_LIGHT, SIGN_ROUGH, signUniforms } from './gfx_signs.js';
 import { CAP_N, CAPS_GLSL } from './cloth_caps.js';
+import { HM_VERT_PARS, HM_VERT, HM_PARS, HM_ALBEDO, HM_ROUGH, HM_METAL, HM_NORMAL, hmUniforms, faceUniforms } from './gfx_cloth_tex.js';
 
 export const REGIONS = 14; // 0 peau 1 chemise 2 braies 3 cuir 4 cheveux 5 surcouche 6 plates 7 cape 8 coiffe 9 galon 10 naturel 11 mailles 12 matelassé 13 fourrure
 const REMAP = [[/mail/, 6, 11], [/gambeson/, 10, 12], [/^hm_fur|cloak_fur/, 10, 13]]; // pièce .glb : région d'origine -> matière
@@ -52,7 +53,7 @@ float c_a = atan(vBP.x, vBP.z), c_u = c_a * .22, c_sd = uStyle.w * 37., c_ao = s
 vec3 c_t = uTint[c_r]; float c_l = dot(c_t, vec3(.2126, .7152, .0722)), c_occ = .34 + .66 * c_ao, c_fa = 0., c_fd = 0., c_gl = 0.;
 vec3 c_col = c_r == 10 || c_r > 11 ? diffuseColor.rgb * (c_r == 12 ? .86 : c_r == 13 ? .94 : 1.1) : c_t * c_occ * mix(1.24, .86, smoothstep(.04, .42, c_l)); // teintes sombres relevées : l'habit se détache du sol
 c_col = mix(vec3(dot(c_col, vec3(.2126, .7152, .0722))), c_col, c_skin > .5 ? .82 : c_cloth > .5 ? .8 : c_fur > .5 ? .64 : 1.) * (c_skin > .5 ? vec3(1.04, .98, .95) : vec3(1.)); // teintures passées, peau moins orangée sous le soleil chaud
-float c_p = c_r == 5 ? uStyle.x : c_r == 1 ? uStyle.y : 0.;
+` + HM_ALBEDO + `float c_p = c_r == 5 ? uStyle.x : c_r == 1 ? uStyle.y : 0.;
 if (c_p > .5) { vec3 c_c2 = mix(vec3(dot(uTint[9], vec3(.3333))), uTint[9], .78) * c_occ; float c_m, c_k = 1. - smoothstep(.02, .05, c_px) * .999;
   if (c_p < 1.5) c_m = mix(.4, smoothstep(.28, .33, abs(fract(c_a * 1.9099) - .5)), c_k);                                    // rayures (12 autour du corps)
   else if (c_p < 2.5) { vec2 c_q = abs(fract(vec2(c_a * 2.2282, vBP.y * 8.)) - .5); c_m = mix(.45, max(smoothstep(.3, .35, c_q.x), smoothstep(.3, .35, c_q.y)) * .8, c_k); } // carreaux
@@ -87,9 +88,9 @@ if (uDetail > .5) {
 const ROUGH = /* glsl */`
 float c_ro = c_skin * .56 + c_lea * (.44 + .2 * c_gl) + c_hair * .4 + c_fur * .95 + c_cloth * (c_r == 9 ? .6 : mix(.98, .82, uSg.y)) + c_met * (c_mail > .5 ? .52 : .27 + .2 * c_gl);
 roughnessFactor = mix(c_ro, roughnessFactor, c_nat);
-` + SIGN_ROUGH + MARK_GLSL.rough;
-const METAL = /* glsl */`metalnessFactor = mix(c_met * (c_mail > .5 ? .8 : .94), metalnessFactor, c_nat);\n`;
-const NORMAL = /* glsl */`if (c_fa > 0.) normal = normalize(normal - cross((viewMatrix * vec4(0., 1., 0., 0.)).xyz, normal) * c_fd * c_fa * .34);\n`;
+` + HM_ROUGH + SIGN_ROUGH + MARK_GLSL.rough;
+const METAL = /* glsl */`metalnessFactor = mix(c_met * (c_mail > .5 ? .8 : .94), metalnessFactor, c_nat);\n` + HM_METAL;
+const NORMAL = /* glsl */`if (c_fa > 0.) normal = normalize(normal - cross((viewMatrix * vec4(0., 1., 0., 0.)).xyz, normal) * c_fd * c_fa * .34);\n` + HM_NORMAL;
 // Avant opaque_fragment : rebond du sol et du ciel (le côté à l'ombre n'est plus noir), duvet des étoffes, peau traversée par la lumière.
 const LIGHT = /* glsl */`
 { float c_f = 1. - clamp(dot(normal, normalize(vViewPosition)), 0., 1.), c_f3 = c_f * c_f * c_f; vec3 c_al = diffuseColor.rgb * (1. - c_met * .85);
@@ -109,10 +110,10 @@ export function createClothMaterial(tint, style, metal = false, mk = markUniform
   const m = patchDarkDioramaMaterial(new THREE.MeshStandardMaterial({ vertexColors: true, roughness: metal ? 0.42 : 0.88, metalness: metal ? 0.85 : 0.12 }), { rimLight: true, grain: false });
   const prev = m.onBeforeCompile, key = m.customProgramCacheKey(), tk = { value: new THREE.Vector4() }, tk2 = { value: 0 }, cap = { value: new Float32Array(CAP_N * 8 + 8) }, capK = { value: metal ? 0 : 1 }, capS = { value: 1 }; // capsules (gfx_caps.js) : rayons à 0 tant que le corps n'est pas proche ; plaques rigides
   m.onBeforeCompile = (sh, r) => {
-    prev(sh, r); sh.uniforms.uTint = { value: tint }; sh.uniforms.uStyle = { value: style }; sh.uniforms.uMk = mk.uMk; sh.uniforms.uMk0 = mk.uMk0; sh.uniforms.uTk = tk; sh.uniforms.uTk2 = tk2; sh.uniforms.uCap = cap; sh.uniforms.uCapK = capK; sh.uniforms.uCapS = capS; Object.assign(sh.uniforms, sg);
-    sh.vertexShader = 'attribute float _region; attribute float _tuck;\nvarying float vReg; varying vec3 vBP;\nuniform vec4 uTk; uniform float uTk2;\n' + CAPS_GLSL.pars + MARK_GLSL.vert + sh.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\nvReg = _region; vBP = position; ' + MARK_GLSL.vbody + TUCK)
+    prev(sh, r); sh.uniforms.uTint = { value: tint }; sh.uniforms.uStyle = { value: style }; sh.uniforms.uMk = mk.uMk; sh.uniforms.uMk0 = mk.uMk0; sh.uniforms.uTk = tk; sh.uniforms.uTk2 = tk2; sh.uniforms.uCap = cap; sh.uniforms.uCapK = capK; sh.uniforms.uCapS = capS; Object.assign(sh.uniforms, sg, hmUniforms(), faceUniforms(m));
+    sh.vertexShader = HM_VERT_PARS + 'attribute float _region; attribute float _tuck;\nvarying float vReg; varying vec3 vBP;\nuniform vec4 uTk; uniform float uTk2;\n' + CAPS_GLSL.pars + MARK_GLSL.vert + sh.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\nvReg = _region; vBP = position; ' + HM_VERT + MARK_GLSL.vbody + TUCK)
       .replace('#include <skinning_vertex>', '#include <skinning_vertex>\n' + CAPS_GLSL.vert);
-    sh.fragmentShader = PARS + MARK_GLSL.pars + sh.fragmentShader.replace('#include <color_fragment>', '#include <color_fragment>\n' + ALBEDO)
+    sh.fragmentShader = PARS + HM_PARS + MARK_GLSL.pars + sh.fragmentShader.replace('#include <color_fragment>', '#include <color_fragment>\n' + ALBEDO)
       .replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\n' + ROUGH).replace('#include <metalnessmap_fragment>', '#include <metalnessmap_fragment>\n' + METAL)
       .replace('#include <normal_fragment_maps>', '#include <normal_fragment_maps>\n' + NORMAL).replace('#include <opaque_fragment>', LIGHT + '#include <opaque_fragment>');
   };

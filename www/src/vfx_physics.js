@@ -6,7 +6,7 @@ import { groundSmooth } from './loco.js'; // hauteur d'une case, exacte même ho
 
 const PROJ = 24, SHARDS = 32, LIMBS = 16, KNOCK = 8, TRAILS = 4, TSEG = 12, G = 9.81;
 export const PROJECTILE_KINDS = Object.freeze({ arrow: 0, bolt: 1, vial: 2, fireball: 3 });
-const TRAIL_COL = { steel: 0xd8dde6, fire: 0xff7a2a, frost: 0x9ad8ff, shadow: 0x6a4a9a };
+const TRAIL_COL = { steel: 0xd8dde6, fire: 0xff7a2a, frost: 0x9ad8ff, shadow: 0x6a4a9a, mace: 0xb8b0a4, dagger: 0xe8ecf2, arrow: 0xd8c8a8, claw: 0xc8b8a8 }; // + 4 rubans de la refonte v22 (atlas 1×8)
 const _m = new THREE.Matrix4(), _q = new THREE.Quaternion(), _p = new THREE.Vector3(), _s = new THREE.Vector3(), _d = new THREE.Vector3(), _up = new THREE.Vector3(0, 1, 0), _x = new THREE.Vector3(1, 0, 0), _w = new THREE.Vector3(), _q2 = new THREE.Quaternion();
 
 function pool(geo, mat, n) { const m = new THREE.InstancedMesh(geo, mat, n); m.count = n; m.frustumCulled = false; m.castShadow = true; _m.makeScale(0, 0, 0); for (let i = 0; i < n; i++) m.setMatrixAt(i, _m); return m; }
@@ -21,13 +21,13 @@ export function createPhysicsFx(ctx) {
   const tg = new THREE.BufferGeometry(); tg.setAttribute('position', new THREE.BufferAttribute(tPos, 3)); tg.setAttribute('aA', new THREE.BufferAttribute(tAlpha, 1)); tg.setIndex(idx);
   tg.attributes.position.setUsage(THREE.DynamicDrawUsage);
   const tCol = new Float32Array(TRAILS * 3);
-  const tAt = buildImageAtlas(['steel', 'fire', 'frost', 'shadow'].map((k) => `./textures/vfx_trail_${k}.webp`), 1, 4, 128, 32); // rubans Grok (tête opaque à gauche)
+  const tAt = buildImageAtlas(Object.keys(TRAIL_COL).map((k) => `./textures/vfx_trail_${k}.webp`), 1, 8, 128, 32); // rubans Grok (tête opaque à gauche)
   const trailMat = new THREE.ShaderMaterial({ transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide,
     uniforms: { uCol: { value: [new THREE.Color(), new THREE.Color(), new THREE.Color(), new THREE.Color()] }, uTex: { value: tAt.tex }, uMask: { value: tAt.mask }, uKind: { value: new Float32Array(4) } },
     vertexShader: 'attribute float aA; varying float vA; varying float vT; varying vec2 vUv; void main() { vA = aA; vT = floor(float(gl_VertexID) / 24.); float l = mod(float(gl_VertexID), 24.); vUv = vec2(floor(l / 2.) / 11., mod(l, 2.)); gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.); }',
-    fragmentShader: `uniform vec3 uCol[4]; uniform sampler2D uTex; uniform float uMask[4], uKind[4]; varying float vA; varying float vT; varying vec2 vUv;
+    fragmentShader: `uniform vec3 uCol[4]; uniform sampler2D uTex; uniform float uMask[8], uKind[4]; varying float vA; varying float vT; varying vec2 vUv;
       void main() { int t = int(vT + .5); vec3 c = t == 0 ? uCol[0] : t == 1 ? uCol[1] : t == 2 ? uCol[2] : uCol[3]; int k = int(uKind[t] + .5); float a = vA * .7;
-        if (uMask[k] > .5) { vec4 tx = texture2D(uTex, vec2(vUv.x, 1. - (float(k) + vUv.y) / 4.)); c = tx.rgb; a = tx.a * vA; }
+        if (uMask[k] > .5) { vec4 tx = texture2D(uTex, vec2(vUv.x, 1. - (float(k) + vUv.y) / 8.)); c = tx.rgb; a = tx.a * vA; }
         gl_FragColor = vec4(c, a); }` });
   const trails = new THREE.Mesh(tg, trailMat); trails.frustumCulled = false; trails.renderOrder = 2;
   ctx.scene.add(proj, shards, limbs, trails);

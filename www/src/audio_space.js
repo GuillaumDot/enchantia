@@ -4,8 +4,9 @@
 // (deux convolueurs en fondu enchaîné, réponses impulsionnelles générées, sans fichier). Réglage « Son 3D » : HRTF ou panoramique simple.
 import { occlusion, windCarry, envAt, SPACES } from './audio_env.js';
 import { heardOut, HEARD } from './heard.js';
+import { shapeOf } from './audio_eav5.js';
 
-export const SP = { hrtf: true, grid: null, lx: 0, lz: 0, gy: 0, wind: null, wet: 0.08, env: '', verb: null, info: {}, t: 0, range: -1 }; // range : rayon de la bulle d'écoute du héros (m, audio_ear.js) ; -1 : pas de bulle
+export const SP = { key: '', hrtf: true, grid: null, lx: 0, lz: 0, gy: 0, wind: null, wet: 0.08, env: '', verb: null, info: {}, t: 0, range: -1 }; // range : rayon de la bulle d'écoute du héros (m, audio_ear.js) ; -1 : pas de bulle
 const IR = new Map(); // lieu -> AudioBuffer (3 au plus)
 
 // Réponse impulsionnelle stéréo : bruit décorrélé qui chute de 60 dB en rt secondes, aigus amortis avec le temps, réflexions premières.
@@ -57,6 +58,7 @@ export function setSpaceEnv(A, key) {
 export function spatialIn(A, dest, x, y, z, vol = 1, keep = false, kind = -1, loud = 1) {
   const c = A.ctx, g = c.createGain(), lp = c.createBiquadFilter(), p = c.createPanner(), ch = { in: g, p, lp, w: null };
   p.panningModel = SP.hrtf ? 'HRTF' : 'equalpower'; p.distanceModel = 'inverse'; p.refDistance = 2.5; p.rolloffFactor = 1; p.maxDistance = 90;
+  if (SP.key) { const r = shapeOf(SP.key); p.refDistance = r[0]; p.rolloffFactor = r[1]; SP.key = ''; } // voix, grosses bêtes, pas : leur propre portée (audio_eav5.shapeOf, posé par audio.voice)
   lp.type = 'lowpass'; g.gain.value = vol; g.connect(lp); lp.connect(p); p.connect(dest);
   if (SP.verb) { ch.w = c.createGain(); g.connect(ch.w); ch.w.connect(SP.verb.in); }
   const occ = moveSpatial(ch, x, y, z, vol, true);
