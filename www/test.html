@@ -952,6 +952,11 @@ Object.assign(EXPORTS, {
   vfx_heard: 'createHeardVfx onSoundHeard stepHeardVfx',
   audio_ear: 'createEar stepEar' });
 // <<< ondes sonores
+// >>> heure et ouvrage : listes ajoutées à part, pour ne pas heurter les lignes partagées (tools/addmod.mjs)
+CORE.push('work_clock'); ALL.push('work_clock');
+Object.assign(EXPORTS, {
+  work_clock: 'clockOf workLine workMark stepWorkBell' });
+// <<< heure et ouvrage
 const assert = (c, m) => { if (!c) throw new Error(m || 'assertion'); };
 async function test(name, fn) { try { await fn(); results.push([true, name]); } catch (e) { results.push([false, name, e && (e.stack || e.message) || String(e)]); } }
 const src = (m) => (globalThis.__readSrc ? globalThis.__readSrc(m) : fetch(SRC + m + '.js').then((r) => r.text()));
@@ -10473,6 +10478,47 @@ await test('Ondes sonores : le son est ce qu\'entend le héros (bulle d\'écoute
   assert(!/\/\//.test(fs) && !/smoothstep\(\.\d+, 0\./.test(fs), 'shader sans commentaire ni smoothstep à bornes inversées');
 });
 // <<< tests ondes sonores
+// >>> tests heure et ouvrage
+await test('Heure et ouvrage : l\'heure lisible, sous elle la journée chez le patron (quand y aller, attendu, en retard, au travail, repas, fini), boussole et annonces une fois', async () => {
+  const X = async (m) => M[m] || await import(SRC + m + '.js'), SC = await X('sim_core'), BO = M.boss, BD = M.boss_day, WC = M.work_clock, IN = await X('interact_npc'), MD = await X('map_data');
+  const s = createWorldState(7); M.collide.installCollide(s, M.grid.getCell); SC.populateWorld(s, { name: 'Aldric' }); SC.installSim(s);
+  s.minute = 9 * 60 + 5; let c = WC.clockOf(s, '☀'); assert(c.t === '9 h 05' && c.d === 'J' + s.day && c.g === '☀', 'l\'heure à la française : ' + JSON.stringify(c));
+  s.minute = 23 * 60; c = WC.clockOf(s, '☀'); assert(c.t === '23 h 00' && c.g === '☾' && WC.clockOf(s, '🌧').g === '🌧', 'la lune par nuit claire, la pluie reste la pluie');
+  assert(WC.workLine(s) === null, 'sans patron : rien sous l\'heure');
+  const hero = s.playerIdx, b = s.ext.map((e, i) => i).find((i) => BO.roomAt(s, i).ok && !/^(mayor|foreman)$/.test(BO.bossTrade(s, i)));
+  const sh = BO.shiftOf(s, b), W = BO.workSpot(s, b), who = BD.bossName(s, b), late = BO.JOB.late, away = () => setNpc(s, hero, { gridX: W.x + 60, gridY: W.y }), here = () => setNpc(s, hero, { gridX: W.x, gridY: W.y });
+  const L = () => WC.workLine(s), log = [], step = (m) => { s.minute = m; BD.stepBossDay(s); WC.stepWorkBell(s); log.push(...(s.qnews || []).splice(0)); return L(); }, said = (re) => log.filter((x) => re.test(x)).length; // la file s.qnews s'écoule à l'écran (quest_fx) : ici, dans log
+  s.minute = sh.z + 30; IN.npcChoose(s, b, 'jb:ask'); IN.npcChoose(s, b, 'jb:yes'); const h = BO.heroJob(s);
+  assert(h && L().k === 'next' && L().t === 'Ouvrage demain à ' + BO.hhmm(sh.a), 'pris le soir : « ' + (L() || {}).t + ' »');
+  MD.compassMarks.more = WC.workMark;
+  try {
+    away(); s.day++; s.qnews = [];
+    let l = step(sh.a - 120); assert(l.k === 'next' && l.t === 'Ouvrage à ' + BO.hhmm(sh.a), 'tôt le matin : « ' + l.t + ' »');
+    assert(!MD.compassMarks(s, W.x + 60, W.y, 4).some((m) => m.job), 'pas encore l\'heure : rien sur la boussole');
+    l = step(sh.a - 40); assert(l.k === 'soon' && l.t === 'Ouvrage dans 40 min' && said(/Ouvrage chez/) === 1, 'bientôt : « ' + l.t + ' », rappel');
+    const mk = MD.compassMarks(s, W.x + 60, W.y, 4).find((m) => m.job); assert(mk && mk.icon === '⚒' && Math.abs(mk.b + Math.PI / 2) < 0.01 && mk.d === 60, 'la boussole montre l\'ouvrage, à l\'ouest');
+    l = step(sh.a); assert(h.ph === 1 && l.k === 'call' && l.t === who + ' t\'attend' && said(/C'est l'heure/) === 1, 'à l\'heure : « ' + l.t + ' », annonce');
+    step(sh.a + 1); assert(said(/C'est l'heure/) === 1, 'une seule annonce');
+    step(sh.a + late - 8); assert(said(/Presse-toi/) === 1, 'le retard qui vient s\'annonce');
+    s.minute = sh.a + late + 1; assert(L().k === 'late' && L().t === 'En retard chez ' + who, 'en retard : « ' + L().t + ' »');
+    here(); l = step(sh.a + late - 4); assert(h.in >= 0 && h.st === 0 && l.k === 'work' && l.t === 'À l\'ouvrage, fin à ' + BO.hhmm(sh.z), 'arrivé : « ' + l.t + ' »');
+    assert(!MD.compassMarks(s, W.x, W.y, 4).some((m) => m.job), 'à l\'ouvrage : plus de marque');
+    BD.useJob(s); assert(L().t === 'Au travail, fin à ' + BO.hhmm(sh.z), 'au travail : « ' + L().t + ' »');
+    const q = (s.quests || []).find((x) => x.jb && !x.done); if (q) { away(); assert(L().k === 'errand' && L().t === 'En course, fin à ' + BO.hhmm(sh.z), 'en course pour lui : « ' + L().t + ' »'); here(); BD.useJob(s); q.done = true; }
+    for (let m = sh.a + late - 3; m < sh.z; m++) {
+      if (m === sh.l0 + 1) away(); if (m === sh.l1 + 1) here();
+      l = step(m); if (!s.wt.jw && BO.onShift(sh, m) && m > sh.l1) BD.useJob(s);
+      if (m === sh.l0 + 2 && sh.l1 > sh.l0) assert(l.k === 'meal' && l.t === 'Repas, reprise à ' + BO.hhmm(sh.l1), 'repas : « ' + l.t + ' »');
+      if (m === sh.l1 && sh.l1 > sh.l0) assert(l.k === 'call' && said(/On reprend chez/) === 1, 'la reprise s\'annonce : « ' + l.t + ' »');
+    }
+    l = step(sh.z); assert(h.ph === 2 && BO.heroJob(s) === h && l.k === 'done' && l.t === 'Journée finie' && said(/Journée finie chez .*Demain/) === 1, 'fin : « ' + l.t + ' » (' + h.st + ' avert.)');
+    step(sh.z + 1); assert(said(/Journée finie chez/) === 1, 'annoncée une fois');
+    s.minute = sh.z + 130; assert(L().k === 'next' && /^Ouvrage demain à /.test(L().t), 'le soir : « ' + L().t + ' »');
+  } finally { MD.compassMarks.more = null; }
+  const hud = await src('ui_hud'), tk = await src('boss_tick');
+  assert(/compassMarks\.more = workMark/.test(hud) && /clockOf\(s, sky\)/.test(hud) && /workLine\(s\)/.test(hud) && /stepBossDay\(s\); stepWorkBell\(s\)/.test(tk), 'branché : HUD, boussole, annonces à la minute');
+});
+// <<< tests heure et ouvrage
 const ok = results.filter((r) => r[0]).length;
 const lines = results.map((r) => (r[0] ? '✅ ' : '❌ ') + r[1] + (r[2] ? '\n   ' + r[2] : ''));
 globalThis.__RESULTS__ = { ok, total: results.length, lines };

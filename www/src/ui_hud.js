@@ -4,6 +4,7 @@ import { getNpc } from './state.js'; import { topLevel } from './disciplines.js'
 import { renderCharcoalMap } from './ui_views.js';
 import { initCompass, updateCompass, drawMiniOverlay } from './ui_compass.js'; import { attachSeal, petalInfo } from './ui_seal.js';
 import { initThumb, drawThumb, closeAll } from './ui_thumb.js';
+import { clockOf, workLine, workMark } from './work_clock.js'; import { compassMarks } from './map_data.js';
 
 const el = (tag, cls, parent, txt) => { const e = document.createElement(tag); if (cls) e.className = cls; if (txt != null) e.textContent = txt; if (parent) parent.appendChild(e); return e; };
 const ORDERS = ['Suivre', 'Tenir', 'Attaquer', 'Repli'], ORDER_ICON = ['flank', 'guard', 'attack', 'retreat'];
@@ -38,7 +39,8 @@ export function initHud(root, h = {}) {
   hud.cmp = initCompass(top); hud.compass = hud.cmp.box; // bandeau : cap caméra + objectif + lieux proches
   hud.noise = el('div', 'hud-noise', top);
   for (let i = 0; i < 5; i++) el('i', '', hud.noise);
-  hud.clock = el('div', 'hud-clock', top, '');
+  hud.clock = el('div', 'hud-clock', top); hud.ckDay = el('small', 'ck-d', hud.clock); hud.ckT = el('b', 'ck-t', hud.clock); hud.ckSky = el('i', 'ck-g', hud.clock);
+  hud.ckWork = el('span', 'ck-w', hud.clock); hud.ckWork.hidden = true; compassMarks.more = workMark; // l'heure, puis l'ouvrage du patron (work_clock.js)
   hud.hint = el('div', 'hud-hint', root, '');
   // Haut-droite : le Sceau (menu au glisser du pouce, ui_seal.js) remplace Sac + tiroir ; mini-carte ronde en mode Guidé.
   const tr = el('div', 'hud-tr', root);
@@ -70,12 +72,16 @@ export function initHud(root, h = {}) {
   return hud;
 }
 
+function clockText(hud, s, sky) { // « J3 9 h 05 ☾ », puis « Ouvrage dans 40 min » sous l'heure tant qu'on sert un patron
+  const c = clockOf(s, sky), w = workLine(s); hud.ckDay.textContent = c.d; hud.ckT.textContent = c.t; hud.ckSky.textContent = c.g;
+  hud.ckWork.hidden = !w; if (w) { hud.ckWork.textContent = w.t; hud.ckWork.dataset.k = w.k; }
+}
 function setText(hud, key, node, txt) { if (hud.last[key] !== txt) { hud.last[key] = txt; node.textContent = txt; } }
 function setFlag(hud, key, node, cls, on) { if (hud.last[key] !== on) { hud.last[key] = on; node.classList.toggle(cls, on); } }
 
 export function updateHud(hud, v) {
   updateCompass(hud.cmp, v); hud.bearing = v.bearing || 0;
-  const ck = v.day * 1440 + v.minute; if (hud.ck !== ck || hud.wx !== v.weather) { hud.ck = ck; hud.wx = v.weather; hud.clock.textContent = `J${v.day} ${String((v.minute / 60) | 0).padStart(2, '0')}:${String(v.minute % 60).padStart(2, '0')} ${v.weather || ''}`; } // texte refait à la minute, pas à l'image
+  const ck = v.day * 1440 + v.minute; if ((hud.ck !== ck || hud.wx !== v.weather) && v.s) { hud.ck = ck; hud.wx = v.weather; clockText(hud, v.s, v.weather); } // refait à la minute, pas à l'image
   const noise = Math.min(5, v.noise | 0);
   if (hud.last.noise !== noise) { hud.last.noise = noise; hud.noise.classList.toggle('on', noise > 0); [...hud.noise.children].forEach((c, i) => c.classList.toggle('on', i < noise)); }
   (v.party || []).forEach((m, i) => {

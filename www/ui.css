@@ -44,7 +44,12 @@ button:active { filter: brightness(1.35); transform: translateY(1px); } button:d
 .hud-compass::before, .hud-compass::after { content: '◆'; position: absolute; top: 50%; transform: translateY(-50%); font-size: 8px; color: var(--gold); } .hud-compass::before { left: 0; } .hud-compass::after { right: 0; }
 .hud-noise:not(.on) { display: none; } .hud-noise { display: flex; gap: 3px; align-items: flex-end; height: 18px; } .hud-noise i { width: 4px; background: #3a332a; border-radius: 2px; }
 .hud-noise i:nth-child(1){height:4px}.hud-noise i:nth-child(2){height:7px}.hud-noise i:nth-child(3){height:10px}.hud-noise i:nth-child(4){height:13px}.hud-noise i:nth-child(5){height:16px} .hud-noise i.on { background: var(--stam); }
-.hud-clock { font-size: 12px; color: var(--enc-dim); min-width: 92px; text-align: center; }
+.hud-clock { width: 150px; text-align: center; white-space: nowrap; line-height: 1.2;
+  color: #efe2bf; text-shadow: 0 1px 2px #000, 0 0 6px rgba(0,0,0,.85); pointer-events: none; } /* l'heure lisible sur tout fond (work_clock.js) */
+.hud-clock .ck-d { font-size: 10px; color: #b9aa86; margin-right: 5px; } .hud-clock .ck-t { font: 600 14px Georgia, serif; letter-spacing: .02em; } .hud-clock .ck-g { font-style: normal; font-size: 12px; margin-left: 5px; }
+.hud-clock .ck-w { display: block; font-size: 11px; font-style: italic; color: #d2c296; white-space: nowrap; text-align: center; } /* l'ouvrage du patron, sous l'heure */
+.ck-w[data-k=soon], .ck-w[data-k=call] { color: var(--gold-hi); font-style: normal; } .ck-w[data-k=late] { color: #ff9f86; font-style: normal; } .ck-w[data-k=done] { color: #b5d3a2; }
+body.diorama .hud-top:has(.ck-w:not([hidden])) { opacity: .85; } /* Diorama : le bandeau reste discret, un peu plus net quand il y a l'ouvrage à lire */
 .hud-hint { position: absolute; top: calc(var(--pad-t) + 36px); left: 50%; transform: translateX(-50%); max-width: 40vw; text-align: center; color: #d8c8a4; font-style: italic; font-size: 13px; text-shadow: 0 1px 4px #000, 0 0 10px #000; }
 /* ── Haut-droite : menus + mini-carte ─────────────────────────────── */
 .hud-tr { position: absolute; right: var(--pad-r); top: var(--pad-t); display: flex; gap: 10px; align-items: flex-start; }
