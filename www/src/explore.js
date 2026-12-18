@@ -3,10 +3,12 @@ import { MATH_CAPS, WATERCRAFT } from './data_world.js';
 import { getNpc, setNpc, hash2D } from './state.js';
 import { iceAt } from './climate.js';
 import { getCell, setCell } from './grid.js';
+import { featAt, FEAT } from './biome_feat.js';
 
 const FOG = 128, FOG_CELL = 4; // 1 bit = 4x4 cases ; carte 512x512 cases centrée sur 0
 const HERBS = ['sage', 'nightshade', 'yarrow', 'mandrake', 'moss', 'ember_root', 'saffron', 'wolfsbane'];
 const BEASTS = ['wolf', 'boar', 'bear', 'stag', 'wyrm', 'rat', 'crow', 'eel'];
+const PLACE = { [FEAT.RUIN]: 'ruin', [FEAT.DEN]: 'den', [FEAT.STONES]: 'stones', [FEAT.CHAOS]: 'chaos' }; // curiosité (biome_feat.js) où l'on fouille ; ailleurs : une fissure de la roche
 const ext = (s, i) => s.ext[i] || (s.ext[i] = { perks: [], traits: [], inv: {}, gear: { weapon: 'fists', armor: null }, spells: {}, points: 0 });
 
 function fogBit(x, y) {
@@ -85,7 +87,7 @@ export function inspectSecretSite(s, idx, x, y) {
   if ((e.inv.torch | 0) < 1 && s.minute > 20 * 60) return { ok: false, reason: 'dark' };
   e.sites.push(key);
   if (e.sites.length > 64) e.sites.shift();
-  const kind = ['cave', 'ruin', 'shrine', 'crypt'][h & 3];
+  const f = featAt(s.grid.seed, x, y), kind = (f && PLACE[f.k]) || 'rift'; // le lieu qui est là : avant, une « grotte » tirée au sort dont gfx_build posait l'entrée sur la roche
   const loot = h % 5 === 0 ? 'relic' : h % 3 === 0 ? 'ore_silver' : 'bones';
   e.inv[loot] = (e.inv[loot] | 0) + 1;
   if (h % 11 === 0) setCell(s.grid, x, y, ((v & ~0xff000070) | (7 << 4) | (30 << 24)) >>> 0); // grisou en caverne
@@ -103,3 +105,4 @@ export function updateFieldGuide(s, kind, key) {
   return { ok: true, isNew: before !== s.guide[kind], known: list.filter((_, j) => s.guide[kind] & (1 << j)) };
 }
 updateFieldGuide.lists = { herb: HERBS, beast: BEASTS };
+inspectSecretSite.FR = Object.freeze({ rift: 'Fissure', den: 'Tanière', ruin: 'Ruine', stones: 'Cercle de pierres', chaos: 'Chaos rocheux', cave: 'Grotte', shrine: 'Autel', crypt: 'Crypte' }); // cave, shrine, crypt : repères des anciennes sauvegardes

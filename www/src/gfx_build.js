@@ -88,10 +88,6 @@ function placeOres(ctx, B) {
   for (let i = 0; i < o.length; i += 4) want(ctx, B, 'o' + o[i] + ',' + o[i + 1], 'ore_' + ORES[o[i + 2]].key, o[i] * 2, groundY(ctx, o[i], o[i + 1]) - 0.05, o[i + 1] * 2, ((o[i + 3] >>> 8) % 628) / 100, 0.9 + ((o[i + 3] >>> 4) & 7) * 0.04);
 }
 
-function syncCaves(ctx, B, s, p) { // sites secrets inspectés (explore.js : repère « cave »)
-  s.pins.forEach((q, i) => { if (q.label === 'cave' && Math.abs(q.x - p.gridX) <= FAR && Math.abs(q.y - p.gridY) <= FAR) want(ctx, B, 'v' + q.x + ',' + q.y, 'cave_entrance', q.x * 2, groundY(ctx, q.x, q.y), q.y * 2, (hash2D(q.x, q.y, 3) & 7) * 0.785); });
-}
-
 function findPort(s) { // rive la plus proche de la taverne du port : ponton côté terre vers -Z, côté eau vers +Z
   for (const t of SETTLEMENTS) for (const l of t.lots) {
     if (l.loc !== 'tavern_port') continue;
@@ -137,7 +133,7 @@ export function stepBuild(ctx, s, p, dt) { // par frame : pivots ; 2 fois par se
   if ((B.t += dt) > 0.5 && ctx.hmap) {
     B.t = 0; B.seen.clear();
     if ((B.ore += 0.5) > 4 || Math.abs(B.cx - p.gridX) + Math.abs(B.cy - p.gridY) > 3) { B.ore = 0; B.cx = p.gridX; B.cy = p.gridY; syncOres(ctx, B, s, p); }
-    syncStructures(ctx, B, s, p); syncFields(ctx, B, s, p); syncCorpses(ctx, B, s, p); placeOres(ctx, B); syncCaves(ctx, B, s, p); syncPort(ctx, B, s, p); syncWater(ctx, B, s, p); leafLitter(ctx, B, s, p);
+    syncStructures(ctx, B, s, p); syncFields(ctx, B, s, p); syncCorpses(ctx, B, s, p); placeOres(ctx, B); syncPort(ctx, B, s, p); syncWater(ctx, B, s, p); leafLitter(ctx, B, s, p);
     for (const [id, o] of B.objs) if (!B.seen.has(id)) drop(ctx, B, id, o);
     B.mills = (ctx.setPieces || []).filter((a) => a.userData.key === 'bldg_mill');
   }
