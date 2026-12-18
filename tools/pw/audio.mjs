@@ -10,9 +10,11 @@
 //   node tools/pw/audio.mjs --ir                            réponses impulsionnelles des lieux (audio_space.buildIR) : longueur, temps de calcul
 //   node tools/pw/audio.mjs --mix [--keys a,b] [--root /tmp/base] [--scenes --secs 20]   partie réelle : banc du vrai moteur (chaque variante
 //       jouée seule à 3 m, énergie sur le bus SFX ; familles à 8 : main 1..4 / EAV-5 5..8) ; --scenes : niveau du bus SFX et du maître au
-//       bourg de jour et en combat, familles jouées ; --root : la même chose sur un autre arbre (avant/après)
+//       bourg de jour et en combat, familles jouées ; --root : la même chose sur un autre arbre (avant/après) ; --rec x.mp3 : la sortie du
+//       jeu pendant le banc, à écouter (une variante toutes les 2,2 s, dans l'ordre de --keys)
 // Repères : crête 0,1-0,9 (au-delà de 1 : saturation, sous 0,02 : inaudible) ; RMS d'un morceau de musique 0,05-0,25.
 import fs from 'fs';
+import { spawnSync } from 'child_process';
 import { launch, serve, openGame, hour, sleep, run, tp } from './lib.mjs';
 
 const argv = process.argv.slice(2), opt = (k, d = null) => { const i = argv.indexOf(k); return i < 0 ? d : argv[i + 1] && !argv[i + 1].startsWith('--') ? argv[i + 1] : true; };
@@ -89,16 +91,20 @@ if (MODE === '--mix') { // ce que le jeu envoie vraiment au bus SFX (avant réve
   // fil audio (AudioWorklet, sans sortie : tiré seul) somme l'énergie du bus SFX : insensible à la lenteur de swiftshader.
   const KEYS = String(opt('--keys', 'step_grass,step_stone,step_mud,hit_blade,crit,parry,hit_axe,hit_mace,swing_sword,swing_axe,guard_break,dodge_roll,beast_bite,beast_charge,act_chop,act_anvil,act_hoe_dig,act_mine,act_climb_grip_stone,act_harvest,act_forge_quench,npc_m_murmur')).split(',');
   const at = String(opt('--at', '-52,14')).split(',').map(Number); await tp(page, at[0], at[1]); await hour(page, 13, 5); await sleep(2500);
+  if (opt('--rec')) await page.evaluate(() => { window.__REC = true; });
   const bench = await page.evaluate(async (KEYS) => { const M = await import('./src/audio_v22.js'), AU = await import('./src/audio.js'), F = await import('./src/audio_files.js'), A = M.wireV22.state.A;
     const code = 'class M extends AudioWorkletProcessor { constructor() { super(); this.e = 0; this.p = 0; this.port.onmessage = () => { this.port.postMessage([this.e, this.p]); this.e = 0; this.p = 0; }; } process(I) { for (const ch of I[0] || []) for (const x of ch) { this.e += x * x; if (x > this.p) this.p = x; else if (-x > this.p) this.p = -x; } return true; } } registerProcessor(\'meter\', M);';
     await A.ctx.audioWorklet.addModule(URL.createObjectURL(new Blob([code], { type: 'text/javascript' })));
     const mt = new AudioWorkletNode(A.ctx, 'meter', { numberOfInputs: 1, numberOfOutputs: 0 }); A.sfx.connect(mt);
     const wait = (ms) => new Promise((r) => setTimeout(r, ms)), read = () => new Promise((r) => { mt.port.onmessage = (e) => r(e.data); mt.port.postMessage(0); }), out = {};
-    await read(); await wait(1500); const floor = await read(), t0 = A.ctx.currentTime;
+    let rec = null, chunks = []; if (window.__REC) { const dst = A.ctx.createMediaStreamDestination(); A.master.connect(dst); rec = new MediaRecorder(dst.stream); rec.ondataavailable = (e) => chunks.push(e.data); rec.start(); } // --rec : ce que sort le jeu
+    await read(); await wait(1500); const floor = await read();
     for (const k of KEYS) { const n = F.REAL[k] || 4, half = n === 8 ? [[1, 2, 3, 4], [5, 6, 7, 8]] : [[...Array(n)].map((_, i) => i + 1)]; out[k] = [];
       for (let v = 1; v <= n; v++) await A.load(`./audio/${k}_${v}.mp3`);
       for (const part of half) { let e = 0, pk = 0; for (const v of part) { await read(); const t = A.ctx.currentTime; AU.playVariant(k, v, A.lx + 3, 1, A.lz, 1); while (A.ctx.currentTime - t < 2.2) await wait(100); const r = await read(); e += r[0]; pk = Math.max(pk, r[1]); } out[k].push([e / part.length, pk]); } }
-    return { floor: floor[0] / 1.5, sr: A.ctx.sampleRate, out }; }, KEYS);
+    let ogg = ''; if (rec) { await new Promise((r) => { rec.onstop = r; rec.stop(); }); const b = new Uint8Array(await new Blob(chunks).arrayBuffer()); for (let i = 0; i < b.length; i += 0x8000) ogg += String.fromCharCode.apply(null, b.subarray(i, i + 0x8000)); ogg = btoa(ogg); }
+    return { floor: floor[0] / 1.5, sr: A.ctx.sampleRate, out, ogg }; }, KEYS);
+  if (bench.ogg) { const REC = String(opt('--rec')), tmp = REC + '.webm'; fs.writeFileSync(tmp, Buffer.from(bench.ogg, 'base64')); spawnSync('ffmpeg', ['-v', 'error', '-y', '-i', tmp, '-ac', '2', '-b:a', '128k', REC]); fs.unlinkSync(tmp); console.log('écrit', REC); }
   const dB = (e) => (e > 1e-14 ? 10 * Math.log10(e) : -140);
   console.log(`\nbanc (3 m, colline ${at}) : énergie d'un coup sur le bus SFX (dB, intégrale de 2,2 s), crête — fond ${dB(bench.floor * 2.2).toFixed(1)} dB par 2,2 s`);
   for (const [k, parts] of Object.entries(bench.out)) console.log(k.padEnd(24) + parts.map(([e, pk], i) => `${parts.length > 1 ? (i ? 'EAV-5 ' : 'main  ') : '      '}${dB(e / bench.sr).toFixed(1).padStart(6)} dB  crête ${(20 * Math.log10(pk || 1e-9)).toFixed(1).padStart(6)}`).join('   '));
