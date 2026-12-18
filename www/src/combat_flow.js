@@ -45,7 +45,7 @@ export function aiStep(s, idx, best) { return aiAct(s, idx, best); }
 const inReach = (s, idx, t) => { const r = previewAction(s, idx, { kind: 'attack', targetIdx: t, part: 0 }).reason; return !r || r === 'ap'; };
 // Le personnage affiché a-t-il rejoint sa case ? (sans rendu : toujours vrai)
 function settled(app, idx) {
-  const m = app.ctx && app.ctx.entityMeshes && app.ctx.entityMeshes.get(idx + 1); if (!m) return true;
+  const m = app.ctx && app.ctx.entityMeshes && app.ctx.entityMeshes.get(idx + 1); if (!m || m.userData.clgS) return true; // accroché au cou de la wyrm (cling_fx.js) : pas sur sa case
   const n = getNpc(app.state, idx, D); return Math.hypot(m.position.x - n.gridX * 2, m.position.z - n.gridY * 2) < 0.7;
 }
 

@@ -9,7 +9,7 @@ import { getCell } from './grid.js';
 import { previewAction, execAction, resolveDoorAction } from './combat.js';
 import { pathTo } from './collide.js';
 import { foes } from './relations.js';
-import { ENV, guarding, staggered, shoveInto, moveCost, sight } from './combat_env.js';
+import { ENV, guarding, staggered, shoveInto, moveCost, sight } from './combat_env.js'; import { clingAi } from './cling.js';
 import { armOf } from './combat_body.js'; import { comboAct } from './combo_ai.js';
 import { reactState } from './combat_react.js'; import { packCell } from './mob_pack.js';
 import { CHEM, EL, elAt, lobItems } from './combat_chem.js';
@@ -87,7 +87,7 @@ function arson(s, idx, me, e, best, t) {
   return item && act(s, idx, { kind: 'lob', item, targetIdx: best }) ? 'throw' : '';
 }
 
-// Une seule action : 'attack' | 'shove' | 'guard' | 'throw' | 'care' | 'door' | 'move' | 'done'.
+// Une seule action : 'attack' | 'shove' | 'cling' | 'guard' | 'throw' | 'care' | 'door' | 'move' | 'done'.
 export function aiAct(s, idx, best) {
   const cb = s.combat; if (!cb || !alive(s, idx)) return 'done';
   const me = getNpc(s, idx, A), e = s.ext[idx] || {}, inv = e.inv || {}, k = cb.slots.indexOf(idx), ap = k < 0 ? 0 : cb.ap[k], beast = !!(me.bitFlags & FL.BEAST);
@@ -108,6 +108,7 @@ export function aiAct(s, idx, best) {
       const into = shoveInto(s, me, t, best).into, p = AI.shove[into] || 0;
       if (p && (!beast || (me.beastVar & 3) === 1 || (me.stage | 0) >= 2) && s.rng() < p && act(s, idx, { kind: 'shove', targetIdx: best })) return 'shove';
     }
+    if (!beast && !w.ammo && clingAi(s, idx, best, ap) && act(s, idx, { kind: 'cling', targetIdx: best })) return 'cling'; // au cou de la wyrm (cling.js)
     if (pv.ok && beast && packCell(s, idx, best, PC) && Math.max(Math.abs(PC.x - me.gridX), Math.abs(PC.y - me.gridY)) === 1 && ap >= pv.ap + moveCost(s, me.gridX, me.gridY, PC.x, PC.y, idx) && act(s, idx, { kind: 'move', x: PC.x, y: PC.y })) return 'move'; // au contact hors de son secteur : un pas de côté, toujours au contact (pas d'attaque d'opportunité)
     if (pv.ok) return act(s, idx, comboAct(s, idx, best)) || act(s, idx, { kind: 'attack', targetIdx: best, part: 0 }) ? 'attack' : 'done'; // son enchaînement (combo_ai.js)
     return !guarding(s, idx) && act(s, idx, { kind: 'guard' }) ? 'guard' : 'done'; // plus assez de PA pour frapper : il se couvre

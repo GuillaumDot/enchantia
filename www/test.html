@@ -701,7 +701,7 @@ Object.assign(EXPORTS, {
   gfx_bivouac: 'campDrivers' });
 // <<< mine et corons
 // >>> anim : listes ajoutées à part, pour ne pas heurter les lignes partagées (tools/addmod.mjs)
-CORE.push('fight_read', 'clips_guard', 'hit_read', 'clips_fall', 'climb_land', 'climb_side', 'clips_climb2', 'body_k', 'clips_pnj', 'beast_phase', 'herd_run', 'mob_pose', 'mob_pack', 'clips_p2', 'clips_fight2', 'climb_look', 'beast_lie', 'mob_life', 'heed', 'brag', 'climb_boost'); ALL.push('fight_read', 'strike_fx', 'clips_guard', 'hit_read', 'clips_fall', 'rig_add', 'stagger_fx', 'hit_body', 'fight_tire', 'climb_land', 'climb_cog', 'climb_drop', 'climb_side', 'clips_climb2', 'body_k', 'gait_mods', 'clips_pnj', 'idle_vary', 'react_fx', 'talk_body', 'work_fx', 'beast_phase', 'herd_run', 'herd_fx', 'beast_acts', 'beast_pounce', 'mob_pose', 'mob_pack', 'mob_fx', 'clips_p2', 'gait_env', 'idle_mood', 'work_more', 'talk_more', 'clips_fight2', 'fight_more', 'fight_ring', 'fight_end', 'climb_look', 'climb_look_fx', 'beast_lie', 'beast_rest', 'beast_groom', 'mob_life', 'mob_life_fx', 'heed', 'heed_fx', 'brag', 'brag_fx', 'climb_boost', 'climb_tired', 'boost_fx');
+CORE.push('fight_read', 'clips_guard', 'hit_read', 'clips_fall', 'climb_land', 'climb_side', 'clips_climb2', 'body_k', 'clips_pnj', 'beast_phase', 'herd_run', 'mob_pose', 'mob_pack', 'clips_p2', 'clips_fight2', 'climb_look', 'beast_lie', 'mob_life', 'heed', 'brag', 'climb_boost', 'cling'); ALL.push('fight_read', 'strike_fx', 'clips_guard', 'hit_read', 'clips_fall', 'rig_add', 'stagger_fx', 'hit_body', 'fight_tire', 'climb_land', 'climb_cog', 'climb_drop', 'climb_side', 'clips_climb2', 'body_k', 'gait_mods', 'clips_pnj', 'idle_vary', 'react_fx', 'talk_body', 'work_fx', 'beast_phase', 'herd_run', 'herd_fx', 'beast_acts', 'beast_pounce', 'mob_pose', 'mob_pack', 'mob_fx', 'clips_p2', 'gait_env', 'idle_mood', 'work_more', 'talk_more', 'clips_fight2', 'fight_more', 'fight_ring', 'fight_end', 'climb_look', 'climb_look_fx', 'beast_lie', 'beast_rest', 'beast_groom', 'mob_life', 'mob_life_fx', 'heed', 'heed_fx', 'brag', 'brag_fx', 'climb_boost', 'climb_tired', 'boost_fx', 'cling', 'cling_fx');
 Object.assign(EXPORTS, {
   fight_read: 'READ HEAVY warpOf warpT warpK lockLeft stopOf guardDir guardClip cutOf',
   strike_fx: 'strikeAt halt',
@@ -754,7 +754,9 @@ Object.assign(EXPORTS, {
   brag_fx: 'feedBrag stepBrag',
   climb_boost: 'BOOST boostH boostBy boostPlan boostStart stepBoost',
   climb_tired: 'HANGT hangTired',
-  boost_fx: 'BOOSTFX stepBoostFx' });
+  boost_fx: 'BOOSTFX stepBoostFx',
+  cling: 'CLING clingOf clingTarget clingPreview clingExec clingBack clingKeep clingTurn clingAi',
+  cling_fx: 'CLINGFX clingSeat feedCling stepClingFx clingPost' });
 // <<< anim
 // >>> faune : listes ajoutées à part, pour ne pas heurter les lignes partagées (tools/addmod.mjs)
 CORE.push('fauna', 'fauna_seed', 'fauna_ghoul', 'fauna_life', 'fauna_fate', 'fauna_need'); ALL.push('fauna', 'fauna_seed', 'fauna_ghoul', 'fauna_life', 'fauna_fate', 'fauna_need');
@@ -8801,6 +8803,76 @@ await test('Grimper P3 : la courte échelle (une recrue joint les mains en étri
   assert(hu.hgS.w === 0 && Math.abs(E3('Hips').z) < 1e-6, 'le souffle revenu : effacé en 1 s');
   const fresh = { entityId: 8, grip: { hang: 1 }, cbR: 0.6, rig: { cur: 0 } }; CT.hangTired(null, { root }, fresh, 1 / 60, root); assert(!fresh.hgS, 'souffle au-dessus de 40 % : rien');
   assert(/stepBoost\(s, i, c\)/.test(await src('climb_side')) && /boostStart\(s, hero, c, j\)/.test(await src('climb_use')) && /boostStart\(s, i, c, bj\)/.test(await src('climb_ai')) && /stepBoostFx\(s, M, dt\)/.test(await src('climb_fx')) && /import '\.\/climb_tired\.js'/.test(await src('boost_fx')), 'branché');
+});
+await test('Grimper P3 : s\'accrocher au cou de la wyrm (Grimpe 20, 4 PA, +25 de son dos, elle se démène et le jette au 4e tour au plus tard, emporté quand elle bouge), le corps posé sur son cou chaque image, balancé par un ressort', async () => {
+  const CG = await import(SRC + 'cling.js'), CF = await import(SRC + 'cling_fx.js'), Dc = await import(SRC + 'disciplines.js'), CE = await import(SRC + 'combat_env.js'), C2 = await import(SRC + 'clips_climb2.js'), THREE = await import('./vendor/three.module.min.js');
+  const C = M.data_world.MATH_CAPS, CB = M.combat;
+  assert(!/three|document\.|window\.|fetch\(|Math\.random/.test(await src('cling')), 'cling pur');
+  const s = createWorldState(83); M.collide.installCollide(s, M.grid.getCell); const E = (e) => ({ perks: [], traits: [], inv: {}, gear: { weapon: 'fists', armor: null }, spells: {}, points: 0, ...e });
+  let ox = -1, oy = -1; for (let y = 6; y < 60 && ox < 0; y++) for (let x = 6; x < 60 && ox < 0; x++) { let ok = true; for (let dy = -3; dy <= 3 && ok; dy++) for (let dx = -3; dx <= 3; dx++) if (s.blocked(x + dx, y + dy)) { ok = false; break; } if (ok) { ox = x; oy = y; } }
+  assert(ox >= 0, 'un pré dégagé');
+  const H = spawn(s, { gridX: ox, gridY: oy, bitFlags: FL.PLAYER, level: 5, ageLife: 3 }); s.playerIdx = H; s.ext[H] = E({ clm: Dc.xpFor(20) });
+  const W = spawn(s, { gridX: ox + 1, gridY: oy, bitFlags: FL.ALIVE | FL.BEAST | FL.HOSTILE, hp: 420, maxHp: 420, beastVar: 2 }); s.ext[W] = E({ kind: 'wyrm', boss: 1 });
+  const R2 = spawn(s, { gridX: ox, gridY: oy + 1, bitFlags: FL.ALIVE, level: 5, ageLife: 3 }); s.ext[R2] = E({ follow: 1, clm: Dc.xpFor(25) });
+  const cb = { slots: new Int32Array(C.BUBBLE_SLOTS).fill(-1), ap: new Uint8Array(C.BUBBLE_SLOTS), bank: new Uint8Array(C.BUBBLE_SLOTS), n: 3, turn: 0, round: 1, cx: ox, cy: oy, undo: null, log: [], over: false };
+  cb.slots.set([H, W, R2]); cb.ap.fill(10, 0, 3); s.combat = cb; const evs = (t) => s.events.filter((e) => e.t === t), rng = s.rng;
+  // qui peut : Grimpe 20, au contact, deux bras sains ; pas sur une autre bête
+  const pv = CB.previewAction(s, H, { kind: 'cling', targetIdx: W });
+  assert(pv.ok && pv.ap === 4 && pv.hit >= 30 && pv.hit <= 60 && CG.clingTarget(s, W) && !CG.clingTarget(s, R2), 'aperçu : ' + JSON.stringify(pv));
+  s.ext[H].clm = 0; assert(CB.previewAction(s, H, { kind: 'cling', targetIdx: W }).reason === 'climb', 'novice : non'); s.ext[H].clm = Dc.xpFor(20);
+  setNpc(s, H, { injuryFlags: 1 }); assert(CB.previewAction(s, H, { kind: 'cling', targetIdx: W }).reason === 'arms', 'bras blessé : non'); setNpc(s, H, { injuryFlags: 0 });
+  setNpc(s, H, { gridX: ox - 2 }); assert(CB.previewAction(s, H, { kind: 'cling', targetIdx: W }).reason === 'range', 'trop loin'); setNpc(s, H, { gridX: ox });
+  // le saut : réussi, 4 PA ; puis son dos : +25, et elle le cherche sur son cou : −20
+  const a0 = CB.previewAction(s, H, { kind: 'attack', targetIdx: W, part: 0 }).hit, b0 = CB.previewAction(s, W, { kind: 'attack', targetIdx: H, part: 0 }).hit;
+  s.rng = () => 0.01; s.events.length = 0; const r = CB.execAction(s, H, { kind: 'cling', targetIdx: W }); s.rng = rng;
+  const c = CG.clingOf(s, H); assert(r.ok && r.hit && c && c.b === W && c.n === 0 && cb.ap[0] === 6 && evs('cling')[0].ok, 'accroché : ' + JSON.stringify(r));
+  const a1 = CB.previewAction(s, H, { kind: 'attack', targetIdx: W, part: 0 }), b1 = CB.previewAction(s, W, { kind: 'attack', targetIdx: H, part: 0 }).hit;
+  assert(a1.hit === Math.min(C.ACC_MAX, a0 + 25) && a1.notes.some((n) => /cou \+25/.test(n)) && b1 === Math.max(C.ACC_MIN, b0 - 20), `toucher ${a0} -> ${a1.hit}, elle ${b0} -> ${b1}`);
+  // elle se démène à son tour : tenu trois fois, au 4e il lâche (épuisé) : 2 à 5 de dégâts, une case plus loin, déséquilibré
+  s.rng = () => 0.99; for (let k = 1; k <= 3; k++) { cb.turn = 1; CE.turnEnv(s, cb); assert(CG.clingOf(s, H) && CG.clingOf(s, H).n === k, 'tient au tour ' + k); }
+  assert(evs('cling_shake').length === 3, 'trois secousses'); const hp0 = getNpc(s, H).hp; s.events.length = 0; cb.turn = 1; CE.turnEnv(s, cb); s.rng = rng;
+  const of = evs('cling_off')[0], q = getNpc(s, H); assert(!CG.clingOf(s, H) && of && of.why === 'spent' && q.gridX === ox - 1 && hp0 - q.hp >= 2 && hp0 - q.hp <= 5 && evs('hit').some((e) => e.env === 'thrown'), `jeté : ${JSON.stringify(of)} case ${q.gridX} pv ${hp0} -> ${q.hp}`);
+  cb.turn = 0; cb.ap[0] = 10; CE.turnEnv(s, cb); assert(cb.ap[0] === 8 && evs('stagger').length, 'déséquilibré : 2 PA de moins');
+  // jeté dès le 1er tour sur un mauvais jet ; plus il a de Grimpe, mieux il tient
+  setNpc(s, H, { gridX: ox }); s.rng = () => 0.01; CB.execAction(s, H, { kind: 'cling', targetIdx: W }); s.rng = () => 0.15; cb.turn = 1; s.events.length = 0; CE.turnEnv(s, cb); s.rng = rng;
+  assert(evs('cling_off').length && evs('cling_off')[0].why === 'thrown', '20 % au 1er tour');
+  // la wyrm bouge : elle l'emporte ; lui s'éloigne : il a lâché ; le geste « Lâcher » : 1 PA
+  setNpc(s, H, { gridX: ox, gridY: oy }); cb.ap[0] = 10; s.rng = () => 0.01; CB.execAction(s, H, { kind: 'cling', targetIdx: W }); s.rng = rng;
+  setNpc(s, W, { gridX: ox + 2 }); cb.turn = 2; CE.turnEnv(s, cb); const q2 = getNpc(s, H);
+  assert(CG.clingOf(s, H) && Math.max(Math.abs(q2.gridX - ox - 2), Math.abs(q2.gridY - oy)) === 1, `emporté en ${q2.gridX},${q2.gridY}`);
+  const lv = CB.previewAction(s, H, { kind: 'cling', targetIdx: W }); assert(lv.ok && lv.let && lv.ap === 1, 'lâcher : 1 PA');
+  setNpc(s, H, { gridX: q2.gridX - 1 }); s.events.length = 0; cb.turn = 2; CE.turnEnv(s, cb); assert(!CG.clingOf(s, H) && evs('cling_off')[0].why === 'let', 'il s\'est éloigné : lâché');
+  setNpc(s, W, { gridX: ox + 1 }); setNpc(s, H, { gridX: ox, gridY: oy });
+  // l'IA : une recrue grimpeuse au contact s'y accroche une fois sur deux
+  setNpc(s, R2, { gridX: ox + 1, gridY: oy + 1 }); s.rng = () => 0.2; assert(CG.clingAi(s, R2, W, 10), 'la recrue tente'); s.rng = () => 0.7; assert(!CG.clingAi(s, R2, W, 10), 'pas toujours'); s.rng = rng;
+  // le rendu : un cou fait de sommets _seg 0,08-0,14 ; posé derrière lui, face à lui, les pieds à 30 cm
+  const g = new THREE.Group(), Wm = new THREE.Group(), body = new THREE.Mesh(new THREE.BufferGeometry(), new THREE.MeshBasicMaterial()); g.add(Wm); Wm.add(body);
+  body.geometry.setAttribute('position', new THREE.Float32BufferAttribute([0, 1.6, 0.2, 0, 1.6, 0.2, 0, 0.3, -1, 0, 2.2, 0.9], 3)); body.geometry.setAttribute('_seg', new THREE.Float32BufferAttribute([0.1, 0.12, 0.5, 0], 1));
+  const played = [], rigOf = (who) => ({ has: () => true, play: (_, n) => played.push(who + n), flow: { act: null } });
+  Wm.position.set(ox * 2 + 2, 0, oy * 2); Wm.rotation.y = 0.5; Wm.userData = { entityId: W + 1, rig: rigOf('W:') };
+  const m = new THREE.Object3D(); m.position.set(ox * 2, 0, oy * 2); m.userData = { entityId: H + 1, rig: rigOf('') }; g.add(m); g.updateMatrixWorld(true);
+  const MM = new Map([[W + 1, Wm], [H + 1, m]]), app = { state: s, ctx: { entityMeshes: MM } }, u = m.userData;
+  CF.feedCling(app, [{ t: 'cling', a: H, d: W, ok: true }]); for (let k = 0; k < 20; k++) CF.stepClingFx(app.ctx, s, 1 / 30);
+  const fx = Math.sin(0.5), fz = Math.cos(0.5), ex = Wm.position.x + 0.2 * fx - 0.5 * fx, ez = Wm.position.z + 0.2 * fz - 0.5 * fz;
+  assert(played[0] === 'cling_jump' && u.clgS.ph === 'on' && u.tote === 'cling_hold' && Math.abs(u.seat.x - ex) < 1e-3 && Math.abs(u.seat.z - ez) < 1e-3 && Math.abs(u.seat.y - 0.3) < 1e-3 && Math.abs(u.seat.yaw - 0.5) < 1e-6, `posé au cou : ${u.seat && [u.seat.x, u.seat.y, u.seat.z].map((v) => v.toFixed(2))} pour ${ex.toFixed(2)},0.30,${ez.toFixed(2)}`);
+  // la bête bondit : le corps traîne, se balance, puis se calme
+  let mo = 0; for (let k = 0; k < 90; k++) { if (k < 4) Wm.position.x += 0.25; CF.stepClingFx(app.ctx, s, 1 / 30); mo = Math.max(mo, Math.hypot(u.clgS.ox, u.clgS.oz)); }
+  for (let k = 0; k < 60; k++) CF.stepClingFx(app.ctx, s, 1 / 30);
+  assert(mo > 0.03 && mo <= 0.3 && Math.hypot(u.clgS.ox, u.clgS.oz) < 0.01, `balancé de ${mo.toFixed(3)} m puis calmé`);
+  CF.feedCling(app, [{ t: 'cling_shake', a: H, d: W, n: 1 }]); assert(played.includes('W:hit') && Math.hypot(u.clgS.vx, u.clgS.vz) > 1, 'secousse : elle tressaille, il est secoué');
+  // les jambes de la tenue restent sous un coup porté d'un bras
+  const root = new THREE.Object3D(), legs = {}; m.add(root); for (const n of ['UpperLeg_L', 'LowerLeg_L', 'Foot_L', 'UpperLeg_R', 'LowerLeg_R', 'Foot_R']) { legs[n] = new THREE.Bone(); legs[n].name = n; root.add(legs[n]); }
+  const L = { root }, R = { flow: { act: { D: { name: 'cling_hold' } } } }; u.clgS.vx = u.clgS.vz = 0; legs.UpperLeg_L.quaternion.setFromEuler(new THREE.Euler(0.4, 0, 0)); CF.clingPost(R, L, u, 1 / 30, m);
+  legs.UpperLeg_L.quaternion.identity(); R.flow.act.D.name = 'slash'; CF.clingPost(R, L, u, 1 / 30, m); assert(Math.abs(new THREE.Euler().setFromQuaternion(legs.UpperLeg_L.quaternion).x - 0.4) < 1e-4, 'jambes ballantes sous le coup');
+  // jeté : 0,6 s en l'air jusqu'à sa case, land_hard, tout rendu ; un saut manqué retombe
+  setNpc(s, H, { gridX: ox - 1 }); CF.feedCling(app, [{ t: 'cling_off', a: H, d: W, why: 'thrown' }]); let top = 0;
+  for (let k = 0; k < 20; k++) { CF.stepClingFx(app.ctx, s, 1 / 30); if (u.seat) top = Math.max(top, u.seat.y); }
+  assert(played.includes('fall_air') && played.at(-1) === 'land_hard' && !u.seat && !u.tote && !u.clgS && top > 0.5, `jeté (sommet ${top.toFixed(2)} m) puis à terre`);
+  played.length = 0; CF.feedCling(app, [{ t: 'cling', a: H, d: W, ok: false }]); for (let k = 0; k < 16; k++) CF.stepClingFx(app.ctx, s, 1 / 30);
+  assert(played.join() === 'cling_jump,land_soft' && !u.seat && !u.clgS, 'manqué : ' + played.join());
+  assert(C2.CLIMBS2.cling_jump && C2.CLIMBS2.cling_hold.loop && C2.CLIMBS2.cling_jump.next === 'cling_hold', 'les gestes');
+  assert(/clingTurn\(s, cb\)/.test(await src('combat_env')) && /clingAi\(s, idx, best, ap\)/.test(await src('combat_ai')) && /key: 'cling'/.test(await src('ui_tactics')) && /feedCling\(app, ev\)/.test(await src('anim_sim')) && /stepClingFx\(ctx, s, dt\)/.test(await src('anim_sim')) && /clgS\) return true/.test(await src('combat_flow')), 'branché');
+  s.combat = null;
 });
 // <<< tests anim réaliste
 // >>> tests sol sous les objets

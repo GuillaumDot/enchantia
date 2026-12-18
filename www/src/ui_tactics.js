@@ -1,6 +1,6 @@
 // www/src/ui_tactics.js — Le terrain rendu utilisable au toucher pendant le combat : arc de gestes sous le pouce, chacun
 // choisi selon la situation (Attaquer ; Pousser ; Parade au contact, sinon Vigilance ; Lancer pierre, huile, torche ou eau ; Relever,
-// Garrot, Soigner ou Utiliser ; Porte quand il y en a une ; Parler : raisonner, narguer, intimider, céder), boutons grisés quand le geste est impossible, et cases
+// Garrot, Soigner ou Utiliser ; Porte quand il y en a une ; S'accrocher au cou de la wyrm (Grimpe 20) ; Parler : raisonner, narguer, intimider, céder), boutons grisés quand le geste est impossible, et cases
 // atteignables peintes au sol pendant le tour du joueur (bleu : on peut y aller ; orange : au contact d'un ennemi ; vert : à couvert).
 // Une seule passe de dessin (InstancedMesh), recalcul 4 fois par seconde. Les gestes passent par la file du rythme de combat (app.cflow).
 import * as THREE from '../vendor/three.module.min.js';
@@ -17,6 +17,7 @@ import { openLob } from './ui_anatomy.js';
 import { groundMatrix } from './gfx_terrain.js';
 import { talkButton, doTalk } from './ui_talk.js';
 import { guardUp } from './guard_up.js';
+import { CLING } from './cling.js';
 
 const C = MATH_CAPS, FL = C.FLAGS, P = {}, N = {}, MAXT = 96, _m = new THREE.Matrix4(), _c = new THREE.Color();
 const svg = (d) => `url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 48 48'%3E${d}%3C/svg%3E")`;
@@ -24,10 +25,11 @@ const ICO = {
   shove: svg("%3Cpath d='M5 19h21v-9l17 14-17 14v-9H5z' fill='%23e8d2a0' stroke='%232a2018' stroke-width='2.5' stroke-linejoin='round'/%3E"),
   watch: svg("%3Cpath d='M4 24c6-9 13-13 20-13s14 4 20 13c-6 9-13 13-20 13S10 33 4 24z' fill='%23efe6d6' stroke='%232a2018' stroke-width='2.5' stroke-linejoin='round'/%3E%3Ccircle cx='24' cy='24' r='7' fill='%238a5a30' stroke='%232a2018' stroke-width='2'/%3E%3Ccircle cx='24' cy='24' r='2.6' fill='%232a2018'/%3E"),
   throw: svg("%3Cpath d='M9 30l6-13 12-5 11 8 2 11-9 7-15-1z' fill='%23b9ac98' stroke='%232a2018' stroke-width='2.5' stroke-linejoin='round'/%3E%3Cpath d='M17 22l8-4M30 33l5-4' stroke='%23efe6d6' stroke-width='2' stroke-linecap='round'/%3E"),
+  cling: svg("%3Cpath d='M8 40c2-14 9-25 20-29 6-2 12 0 13 5-6-1-11 1-15 6-5 6-7 12-7 18z' fill='%235f7a4a' stroke='%232a2018' stroke-width='2.5' stroke-linejoin='round'/%3E%3Cpath d='M20 22l5 3M17 28l5 2M15 34l5 1' stroke='%23efe6d6' stroke-width='2' stroke-linecap='round'/%3E"),
   door: svg("%3Cpath d='M12 43V7h24v36z' fill='%238a5a30' stroke='%232a2018' stroke-width='2.5' stroke-linejoin='round'/%3E%3Cpath d='M17 12h14v11H17zM17 28h14v10H17z' fill='none' stroke='%235a3a1c' stroke-width='2'/%3E%3Ccircle cx='31.5' cy='26' r='2.4' fill='%23e8d2a0'/%3E")
 };
 const WHY = { range: 'Trop loin', sight: 'Un obstacle vous sépare', ap: 'Pas assez de PA', target: 'Aucune cible', stone: 'Pas de pierre ici : il faut un sol de roche, de terre ou de route', done: 'Déjà fait ce tour',
-  spent: 'Votre réaction est déjà partie ce tour', item: 'Rien à lancer', supplies: 'Il faut un bandage' };
+  spent: 'Votre réaction est déjà partie ce tour', item: 'Rien à lancer', supplies: 'Il faut un bandage', climb: 'Il faut Grimpe 20 pour s\'y accrocher', arms: 'Il faut deux bras sains et un sac léger' };
 const LOB_FR = { stone: 'Pierre', oil: 'Huile', torch: 'Torche', water: 'Eau' };
 const cheb = (a, b) => Math.max(Math.abs(a.gridX - b.gridX), Math.abs(a.gridY - b.gridY));
 const toast = (app, msg) => { const t = app.hud && app.hud.toast; if (!t || !msg) return; t.textContent = msg; t.classList.add('on'); clearTimeout(app.tacT); app.tacT = setTimeout(() => t.classList.remove('on'), 2200); };
@@ -89,6 +91,7 @@ function refresh(app, T, mine) {
       : care ? { key: 'care', label: care.k === 'tourniquet' ? 'Garrot' : 'Soigner', ap: C.AP_FLOOR_ACTION, icon: care.k === 'tourniquet' ? 'icon_tourniquet_v2' : 'icon_heal_v2', off: !mine || ap < C.AP_FLOOR_ACTION }
         : { key: 'use', label: 'Utiliser', ap: C.AP_FLOOR_ACTION, icon: 'icon_bag', off: !mine || ap < C.AP_FLOOR_ACTION }
   ];
+  const cl = pv('cling'); if (cl && (cl.ok || cl.let || cl.reason === 'ap' || cl.reason === 'range')) L.splice(1, 1, { key: 'cling', label: cl.let ? 'Lâcher' : 'S\'accrocher', ap: cl.ap || CLING.ap, css: ICO.cling, off: !mine || cl.reason === 'ap', tip: cl.let ? '' : tip(cl) }); // au cou de la wyrm, à la place de Pousser (cling.js)
   if (door) { const k = L.findIndex((b, i) => i && b.off); L.splice(k > 0 ? k : 3, 1, { key: 'door', label: door.label, ap: door.ap, css: ICO.door, off: !mine || ap < door.ap }); } // jamais plus de cinq : la porte prend la place d'un geste impossible
   const tb = talkButton(s, me, tg, mine, ap); if (tb.near && !tb.off) L.splice(3, 0, tb); else L.push(tb); // « Parler » : devant quand l'ennemi visé peut vous entendre (ui_talk.js)
   return (T.list = L);
@@ -111,10 +114,10 @@ export function doTactic(app, key) {
   if (key === 'care') { const c = T.care; if (!c) { toast(app, 'Personne à panser, ou plus de bandage'); return false; } F.todo = { kind: c.k, targetIdx: c.t }; toast(app, c.t === me ? (c.k === 'heal' ? 'Vous pansez vos plaies' : 'Vous posez un garrot') : 'Vous soignez votre allié'); return true; }
   if (key === 'door') { const d = T.door; if (!d) return false; const r = resolveDoorAction(s, me, d.x, d.y, d.mode); toast(app, !r.ok ? (r.reason === 'ap' ? WHY.ap : 'Impossible') : r.broken ? 'La porte cède' : r.open ? 'Porte ouverte' : 'Porte fermée : elle barre le passage'); if (r.ok && app.ctx) app.ctx.needsResync = true; return r.ok; }
   if (key === 'talk') return doTalk(app, T.tg, toast);
-  if (key !== 'shove') return false;
+  if (key !== 'shove' && key !== 'cling') return false;
   const tg = T.tg; if (tg < 0) { toast(app, WHY.target); return false; }
   const pv = previewAction(s, me, { kind: key, targetIdx: tg }), act = { kind: key, targetIdx: tg };
-  if (key === 'shove' && pv.reason === 'range') { const t = getNpc(s, tg, N); F.queue = { x: t.gridX, y: t.gridY, to: tg, then: act }; F.t = 0; toast(app, 'Vous venez au contact'); return true; }
+  if (pv.reason === 'range') { const t = getNpc(s, tg, N); F.queue = { x: t.gridX, y: t.gridY, to: tg, then: act }; F.t = 0; toast(app, 'Vous venez au contact'); return true; }
   if (!pv.ok) { toast(app, WHY[pv.reason] || 'Impossible'); return false; }
   F.todo = act; return true;
 }
