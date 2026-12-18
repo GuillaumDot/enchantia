@@ -4674,7 +4674,8 @@ await test('Dialogue en familles : réponses rangées par intention, ce qui pres
   assert(!now.size, 'chaque sujet du monde de départ a sa famille (sinon : en tête) : ' + [...now].join(' '));
   const f = (k, fam) => TS.famOf({ k, fam });
   assert(f('who') === 'know' && f('lore:ask') === 'news' && f('jb:ask') === 'work' && f('jb:work') === 'now' && f('rs_press') === 'now' && f('rob') === 'hot' && f('trade') === 'deal'
-    && f('w_perm') === 'ward' && f('ms:hunt') === 'team' && f('gift') === 'us' && f('fy:lord') === 'know' && f('fy:ask') === 'team' && f('zz_neuf') === 'now' && f('work', 'now') === 'now', 'familles des clés ; une clé inconnue reste à découvert');
+    && f('w_perm') === 'ward' && f('ms:hunt') === 'team' && f('gift') === 'us' && f('fy:lord') === 'know' && f('fy:ask') === 'team' && f('zz_neuf') === 'now' && f('work', 'now') === 'now'
+    && f('l_laws') === 'ward' && f('l_confess') === 'us' && f('blood_who') === 'now', 'familles des clés (lois, âme, sang versé compris) ; une clé inconnue reste à découvert');
   assert(TS.famGroup([{ k: 'who' }, { k: 'why' }, { k: 'trade' }, { k: 'bye' }]).flat && TS.famGroup(Array.from({ length: 12 }, (_, j) => ({ k: 'c' + j }))).flat, 'peu de choix, menus d\'action : à plat');
   assert(TS.famGroup(Array.from({ length: 8 }, () => ({ k: 'who' })), { fem: true }).fams[0].label === 'Parler d\'elle', 'accordée au féminin');
   // la cadence : chaque mot avec ses espaces, sans trou ; plus de souffle après le point qu'après la virgule ; un long texte ne traîne pas ; une suite n'ajoute que ses mots
