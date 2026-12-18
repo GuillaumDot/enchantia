@@ -33,6 +33,7 @@ try {
       const rec = ctx.townObjs.get(t.id); if (!rec) return { town: t.name, none: true };
       const lab = (o) => { for (let q = o; q; q = q.parent) { const k = q.userData && q.userData.key; if (k) return String(k).replace(/^batch_/, ''); if (q.name && q.name !== 'Scene' && q.parent === ctx.scene) return q.name; } return o.name || o.type; };
       const gates = new Set((ctx.gateProps || []).map((q) => q.dr && q.dr.grp).filter(Boolean));
+      const hid = rec.pieces.filter((o) => o.visible === false && !gates.has(o)); for (const o of hid) o.visible = true; // pièces seules masquées au loin (updateSetPieces) : lues quand même
       const objs = [...rec.pieces, ...rec.groups].filter((o) => o.visible !== false && !gates.has(o) && !skip.test(lab(o)));
       for (const o of objs) o.updateMatrixWorld(true);
       const hit = (x0, y0, x, y) => { const v = Do.roomBlock(s, x0, y0, x, y, me, true); return v === 1 || (v === 0 && Co.solidAt(s, x, y)); };
@@ -60,6 +61,7 @@ try {
           if (!k) note(holes, St.townCell(x - 1, y) === St.TC.GATE || St.townCell(x + 1, y) === St.TC.GATE || St.townCell(x, y - 1) === St.TC.GATE || St.townCell(x, y + 1) === St.TC.GATE ? 'à côté du portail' : 'pan de rempart', `${x},${y}`);
         }
       }
+      for (const o of hid) o.visible = false;
       return { town: t.name, objs: objs.length, cross: [...cross].map(([k, e]) => ({ k, ...e })).sort((a, b) => b.n - a.n), holes: [...holes].map(([k, e]) => ({ k, ...e })) };
     }, { px: P.x, py: P.y, SKIP, nList });
     if (r.none) { console.log(`${P.name} : bourg pas encore construit (--wait plus long ?)`); continue; }
