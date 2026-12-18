@@ -109,7 +109,8 @@ function buildTown(ctx, t) {
     for (const w of t.works || []) put(spawn, ctx, w.k, w.x, w.y, w.rot, w.sx, w.sx); // bâtiments de travail des motifs (settle_kits.js)
   } else for (const l of t.lots) { lotId = (roomAt(l.x, l.y) || cur).id | 0; if (lotId && /^(house|tavern|stilt)/.test(l.key)) room(spawn, ctx, l.x, l.y, l.key, l.rot, l.sx, 'wood'); else put(spawn, ctx, l.key, l.x, l.y, l.rot, l.sx, l.sx); } // lieu de regroupement (settle_sites.js)
   lotId = 0;
-  t.props.forEach((p, i) => (t.kind === 'mark' && p.sx > 1.3 ? big(spawn, ctx, p, i) : put(spawn, ctx, p.k, p.x, p.y, p.rot, p.sx || 1, p.sx && !BATCH.test(p.k) ? p.sx : 1, i)));
+  const cg = wallsOf.castle(t); // porte du château élargie sur l'escalier de sa rue (gate_frame.js)
+  t.props.forEach((p, i) => (t.kind === 'mark' && p.sx > 1.3 ? big(spawn, ctx, p, i) : cg && p.k === 'castle_gate_z5' ? put(spawn, ctx, p.k, p.x, p.y, p.rot, cg.sx, cg.sx, i) : put(spawn, ctx, p.k, p.x, p.y, p.rot, p.sx || 1, p.sx && !BATCH.test(p.k) ? p.sx : 1, i)));
   const fz = fenceMesh(ctx, t); for (const w of fz.stones) put(spawn, ctx, 'ruin_wall_01', w.x, w.y, w.rot, w.sx, 1); // clôtures et murets tracés (fence_line.js, gfx_fence.js)
   if (fz.g) { ctx.scene.add(fz.g); rec.groups.push(fz.g); }
   const bd = boardAt(t.id); if (bd) put(spawn, ctx, 'notice_board', bd.x, bd.y, bd.rot); // panneau d'affichage de la place (boards.js), hors t.props : les rangs des objets déplaçables ne bougent pas

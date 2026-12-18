@@ -10632,11 +10632,12 @@ await test('Murs et portails : portail dans l\'axe du rempart et sur la rue, pan
     if (p.k === 'castle_gate_z5') { const ax = Math.abs(lx); return Math.abs(lz) < 0.6 * p.sx + pad && ax < gm.half * p.sx + pad && ax > gm.pass * p.sx - pad; }
     const B = BOX[p.k === 'castle_wall_z5' ? 'wall' : p.k], k = p.sx || SX[p.k]; return !!B && lx > B[0] * k - pad && lx < B[1] * k + pad && lz > B[2] - pad && lz < B[3] + pad;
   };
-  const pier = (f, x, y, pad) => { const u = Math.abs(((x - f.x) * f.tx + (y - f.y) * f.ty) * 2), v = Math.abs(((x - f.x) * f.nx + (y - f.y) * f.ny) * 2); return v < gm.deep + pad && u < f.hw + pad && u > gm.pass * f.sx - pad; };
+  const pier = (f, x, y, pad) => { const u = Math.abs(((x - f.x) * f.tx + (y - f.y) * f.ty) * 2), v = Math.abs(((x - f.x) * f.nx + (y - f.y) * f.ny) * 2); return v < (f.deep || gm.deep) + pad && u < f.hw + pad && u > gm.pass * f.sx - pad; };
   let walls = 0, cells = 0, gates = 0, rot = 0;
   for (const t of ST.SETTLEMENTS) {
     const cs = t.spots && t.spots.castle; if (!t.walls.length && !(cs && cs.R)) continue;
-    const F = GF.GATE_GROUPS.filter((g) => g.town === t.id).map((g) => g.f), L = GF.wallsOf(t).concat(t.props.filter((p) => /^(castle_wall_z5|watchtower_z2|castle_gate_z5)$/.test(p.k))); walls += L.length;
+    const C = GF.wallsOf.castle(t), F = GF.GATE_GROUPS.filter((g) => g.town === t.id).map((g) => g.f).concat(C ? [C] : []);
+    const L = GF.wallsOf(t).concat(t.props.filter((p) => /^(castle_wall_z5|watchtower_z2|castle_gate_z5)$/.test(p.k)).map((p) => (p.k === 'castle_gate_z5' && C ? { ...p, sx: C.sx } : p))); walls += L.length;
     for (const f of F) {
       const w = f.want; // porte voulue du tracé (settle_plan) : le portail prend son cap ; sinon (rue à l'angle) l'axe des murs voisins
       if (w) { rot++; assert(Math.abs(Math.sin((f.rot - w.rot) / 2)) < 1e-6, t.name + ' : portail ' + f.x.toFixed(1) + ',' + f.y.toFixed(1) + ' tourné hors de l\'axe du rempart'); }
@@ -10652,8 +10653,9 @@ await test('Murs et portails : portail dans l\'axe du rempart et sur la rue, pan
     }
   }
   // chaque portail franchissable avant le cadre l'est encore (8 voisins, pas de coin coupé : collide.js)
-  for (const g of GF.GATE_GROUPS) {
-    const f = g.f, run = (shut) => {
+  const castles = ST.SETTLEMENTS.map((t) => GF.wallsOf.castle(t)).filter(Boolean); assert(castles.length >= 1, 'château de la cité : sa porte a un cadre');
+  for (const f of GF.GATE_GROUPS.map((g) => g.f).concat(castles)) {
+    const run = (shut) => {
       const free = (x, y) => { const c = ST.townCell(x, y); return c !== TC.WALL && c !== TC.LOT && !(TS.townSolid.walk(x, y) && (shut || !GF.gateShut(x, y))); };
       const end = (sg) => { for (let d = 2; d <= 4.5; d += 0.5) for (const w of [0, 1, -1, 2, -2]) { const x = Math.round(f.x + f.nx * sg * d + f.tx * w), y = Math.round(f.y + f.ny * sg * d + f.ty * w); if (free(x, y)) return [x, y]; } return null; };
       const a = end(-1), b = end(1); if (!a || !b) return 0;
@@ -10663,7 +10665,7 @@ await test('Murs et portails : portail dans l\'axe du rempart et sur la rue, pan
     };
     const was = run(false), now = run(true); gates += now; assert(now >= was, 'portail ' + f.x.toFixed(1) + ',' + f.y.toFixed(1) + ' rendu infranchissable par ses piles');
   }
-  assert(walls > 300 && rot >= 10 && gates >= GF.GATE_GROUPS.length * 0.8 && GF.wallsOf.bad().length === 0, walls + ' pièces, ' + rot + ' portails dans l\'axe, ' + gates + '/' + GF.GATE_GROUPS.length + ' franchissables, ' + cells + ' cases lues, sous une pièce : ' + JSON.stringify(GF.wallsOf.bad()));
+  assert(walls > 300 && rot >= 10 && gates >= (GF.GATE_GROUPS.length + castles.length) * 0.8 && GF.wallsOf.bad().length === 0, walls + ' pièces, ' + rot + ' portails dans l\'axe, ' + gates + '/' + (GF.GATE_GROUPS.length + castles.length) + ' franchissables, ' + cells + ' cases lues, sous une pièce : ' + JSON.stringify(GF.wallsOf.bad()));
 });
 // <<< tests murs et portails
 const ok = results.filter((r) => r[0]).length;

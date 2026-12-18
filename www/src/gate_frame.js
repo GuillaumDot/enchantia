@@ -84,15 +84,36 @@ for (const t of SETTLEMENTS) { // même parcours qu'interiors.js avant ce module
 // Deux portails voisins : la tour de l'un ne se pose pas sur l'autre (son passage, ses piles) ; le cadre s'arrête alors à ses piles.
 const UV = (f, x, y) => [((x - f.x) * f.tx + (y - f.y) * f.ty) * 2, ((x - f.x) * f.nx + (y - f.y) * f.ny) * 2];
 for (const g of GATE_GROUPS) if (g.f.towers.length && GATE_GROUPS.some((q) => q !== g && q.town === g.town && g.f.towers.some((w) => { const [u, v] = UV(q.f, w.x, w.y); return Math.abs(v) < 2.5 && Math.abs(u) < q.f.hw + GATE_M.R + 0.5; }))) { g.f.towers = []; g.f.E = g.f.hw; }
+// Château de la cité (settle_kits.castle) : sa porte, en biais sur la grille, s'élargit jusqu'à couvrir l'escalier de sa rue.
+const CASTLE = new Map();
+for (const t of SETTLEMENTS) {
+  const p = t.props.find((q) => q.k === 'castle_gate_z5'); if (!p) continue;
+  const a = -p.rot - Math.PI / 2, nx = Math.cos(a), ny = Math.sin(a), tx = -ny, ty = nx, through = [], near = [];
+  const uOf = (c) => ((c[0] - p.x) * tx + (c[1] - p.y) * ty) * 2, vOf = (c) => ((c[0] - p.x) * nx + (c[1] - p.y) * ny) * 2;
+  for (let y = Math.round(p.y) - 3; y <= Math.round(p.y) + 3; y++) for (let x = Math.round(p.x) - 3; x <= Math.round(p.x) + 3; x++) {
+    const c = [x, y], tc = townCell(x, y); if (tc === TC.WALL || tc === TC.LOT) continue;
+    if (tc >= TC.ROAD && Math.abs(vOf(c)) < 1.5 && Math.abs(uOf(c)) < 2.2) through.push(c); else near.push(c);
+  }
+  let sx = 1;
+  for (let k = 0; k < 6; k++) { // la rue en escalier passe-t-elle entre les piles (pas de coin coupé) ? sinon la case de coin la plus proche s'ouvre
+    sx = Math.max(p.sx || 1, (Math.max(0, ...through.map((c) => Math.abs(uOf(c)))) + GATE_M.body) / GATE_M.pass);
+    const pier = near.filter((c) => Math.abs(vOf(c)) < 0.6 * sx + GATE_M.body && Math.abs(uOf(c)) < GATE_M.half * sx + GATE_M.body);
+    if (!pier.length || crosses(pier, through, p.x, p.y, nx, ny)) break;
+    const c = pier.sort((q, r) => Math.abs(uOf(q)) - Math.abs(uOf(r)))[0]; through.push(c); near.splice(near.indexOf(c), 1);
+  }
+  CASTLE.set(t.id, { x: p.x, y: p.y, a, rot: p.rot, sx, hw: GATE_M.half * sx, E: GATE_M.half * sx, deep: 0.6 * sx, tx, ty, nx, ny, through, shut: [], towers: [], drop: [], want: null });
+}
+
 // Sous les piles du portail : les cases de porte hors de l'ouverture, et toute case où l'on passerait (rue au coin d'un rempart) dont le
 // centre tombe sous une pile — le corps n'y entre plus ; les cases de passage, de parcelle et de rempart ne changent pas.
-for (const g of GATE_GROUPS) {
-  const f = g.f; for (const c of f.shut) SHUT.add(K(c[0], c[1]));
+const FRAMES = GATE_GROUPS.map((g) => g.f).concat([...CASTLE.values()]);
+for (const f of FRAMES) {
+  for (const c of f.shut) SHUT.add(K(c[0], c[1]));
   const r = Math.ceil(f.hw / 2) + 1, pass = new Set(f.through.map((c) => K(c[0], c[1])));
   for (let y = Math.round(f.y) - r; y <= Math.round(f.y) + r; y++) for (let x = Math.round(f.x) - r; x <= Math.round(f.x) + r; x++) {
-    const tc = townCell(x, y); if (tc === TC.WALL || tc === TC.LOT || pass.has(K(x, y)) || GATE_GROUPS.some((q) => q !== g && q.f.through.some((c) => c[0] === x && c[1] === y))) continue;
+    const tc = townCell(x, y); if (tc === TC.WALL || tc === TC.LOT || pass.has(K(x, y)) || FRAMES.some((q) => q !== f && q.through.some((c) => c[0] === x && c[1] === y))) continue;
     const u = Math.abs(((x - f.x) * f.tx + (y - f.y) * f.ty) * 2), v = Math.abs(((x - f.x) * f.nx + (y - f.y) * f.ny) * 2);
-    if (v < GATE_M.deep + GATE_M.body && u < f.hw + GATE_M.body && u > GATE_M.pass * f.sx - GATE_M.body) { SHUT.add(K(x, y)); f.shut.push([x, y]); }
+    if (v < (f.deep || GATE_M.deep) + GATE_M.body && u < f.hw + GATE_M.body && u > GATE_M.pass * f.sx - GATE_M.body) { SHUT.add(K(x, y)); f.shut.push([x, y]); }
   }
 }
 
@@ -158,14 +179,15 @@ function under(p, x, y, pad) {
   return lx > B[0] * sx - pad && lx < B[1] * sx + pad && lz > B[2] - pad && lz < B[3] + pad;
 }
 const lane = (f, x, y) => { const u = Math.abs(((x - f.x) * f.tx + (y - f.y) * f.ty) * 2), v = Math.abs(((x - f.x) * f.nx + (y - f.y) * f.ny) * 2); return v < 5 && u < GATE_M.pass * f.sx; }; // devant et derrière la voûte : jamais fermé
-const inPier = (f, x, y, pad) => { const u = Math.abs(((x - f.x) * f.tx + (y - f.y) * f.ty) * 2), v = Math.abs(((x - f.x) * f.nx + (y - f.y) * f.ny) * 2); return v < GATE_M.deep + pad && u < f.hw + pad && u > GATE_M.pass * f.sx - pad; };
+const inPier = (f, x, y, pad) => { const u = Math.abs(((x - f.x) * f.tx + (y - f.y) * f.ty) * 2), v = Math.abs(((x - f.x) * f.nx + (y - f.y) * f.ny) * 2); return v < (f.deep || GATE_M.deep) + pad && u < f.hw + pad && u > GATE_M.pass * f.sx - pad; };
 
 // Rempart (cases du tour du bourg, enceinte ronde du château) : une case fermée sans pièce dessus reçoit un pan posé dans l'axe de ses
 // voisines (plus de mur invisible) ; une case où l'on passe, sous une pièce (tour d'angle, pan en corde d'un ovale), est fermée au pas
 // (on ne traverse plus ce qu'on voit), sauf route ou passage d'un portail (rien n'y est fermé : la pièce s'y voit, c'est noté dans BAD).
 const WALLS = new Map(), BAD = [];
 for (const t of SETTLEMENTS) {
-  const F = GATE_GROUPS.filter((g) => g.town === t.id).map((g) => g.f), cs = t.spots && t.spots.castle, P = t.props.filter((p) => /^(castle_wall_z5|watchtower_z2|castle_gate_z5)$/.test(p.k));
+  const C = CASTLE.get(t.id), F = GATE_GROUPS.filter((g) => g.town === t.id).map((g) => g.f).concat(C ? [C] : []), cs = t.spots && t.spots.castle;
+  const P = t.props.filter((p) => /^(castle_wall_z5|watchtower_z2|castle_gate_z5)$/.test(p.k)).map((p) => (p.k === 'castle_gate_z5' && C ? { ...p, sx: C.sx } : p));
   if (!t.walls.length && !(cs && cs.R)) continue;
   const L = t.walls.length ? framed(t) : [], Q = new Map(), bin = (p) => { for (let j = -1; j <= 1; j++) for (let i = -1; i <= 1; i++) { const k = K(Math.floor(p.x / 4) + i, Math.floor(p.y / 4) + j); if (!Q.has(k)) Q.set(k, []); Q.get(k).push(p); } }; // pièces rangées par carrés de 4 cases
   L.forEach(bin); P.forEach(bin);
@@ -191,3 +213,4 @@ for (const t of SETTLEMENTS) {
 // cases de route ou de passage encore sous une pièce (vérif, tests).
 export function wallsOf(t) { return (WALLS.get(t.id) || []).map((w) => ({ ...w })); }
 wallsOf.bad = () => BAD.slice();
+wallsOf.castle = (t) => CASTLE.get(t.id) || null; // porte du château de la cité : son cadre (sx élargi), dessiné par gfx_town
