@@ -13,6 +13,7 @@ import { SETTLEMENTS, TC, townCell } from './settlement.js';
 import { fenceAt } from './fence_line.js';
 import { SITES } from './settle_sites.js';
 import { townSolid } from './town_solid.js';
+import { gateShut } from './gate_frame.js';
 import { roomAt } from './interiors.js';
 import { lotCells } from './room_fit.js';
 
@@ -99,7 +100,7 @@ export function siteAt(s, x, y) {
     return /^(wall|palisade|tower|gate)/.test(st.kind) ? mk('built', 3, st.kind === 'wall_stone' ? 1.5 : 1.2, 1, 0, false) : mk('prop', /fence/.test(st.kind) ? 1.1 : 1, 0.7, 1, 0, false);
   }
   if (!occ) return null;
-  if (tc === TC.WALL) return wallAt(x, y);
+  if (tc === TC.WALL || gateShut(x, y)) return wallAt(x, y); // sous une pile de portail, une tour, un pan (gate_frame.js) : le rempart, pas un meuble qu'on enjambe
   const r = roomAt(x, y);
   if (r || (tc && LOT.has(K(x, y)))) {
     const R = ROOF[r ? r.type : 'house'] || ROOF.house, t = r ? SETTLEMENTS[r.town] : null, stone = !!t && t.style === 'stone';

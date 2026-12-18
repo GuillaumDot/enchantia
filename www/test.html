@@ -997,6 +997,11 @@ CORE.push('audio_soft'); ALL.push('audio_soft');
 Object.assign(EXPORTS, {
   audio_soft: 'TRIM CAP eav5Of mixOf' });
 // <<< sons adoucis
+// >>> murs et portails : listes ajoutées à part, pour ne pas heurter les lignes partagées (tools/addmod.mjs)
+CORE.push('gate_frame'); ALL.push('gate_frame');
+Object.assign(EXPORTS, {
+  gate_frame: 'GATE_M GATE_GROUPS gateShut wallsOf' });
+// <<< murs et portails
 const assert = (c, m) => { if (!c) throw new Error(m || 'assertion'); };
 async function test(name, fn) { try { await fn(); results.push([true, name]); } catch (e) { results.push([false, name, e && (e.stack || e.message) || String(e)]); } }
 const src = (m) => (globalThis.__readSrc ? globalThis.__readSrc(m) : fetch(SRC + m + '.js').then((r) => r.text()));
@@ -10959,6 +10964,59 @@ await test('Sons adoucis : EAV-5 au niveau de main (pas -10 dB, coups, gestes), 
   assert(/real && mixOf\(key, v, c\.currentTime\)/.test(au) && /SP\.cap = cap, out\.connect\(spatialIn/.test(au) && /% 7 === 3\) sayFx/.test(v22), 'branché : audio.voice, ahan de travail 1 frappe sur 7');
 });
 // <<< tests sons adoucis
+// >>> tests murs et portails
+await test('Murs et portails : portail dans l\'axe du rempart et sur la rue, pans jointifs, rien ne se traverse, pas de mur invisible, chaque portail se franchit, toits opaques', async () => {
+  const ST = M.settlement, TC = ST.TC, GF = M.gate_frame || await import(SRC + 'gate_frame.js'), TS = M.town_solid || await import(SRC + 'town_solid.js'), In = M.interiors || await import(SRC + 'interiors.js');
+  assert(!/three|document\.|window\./.test(await src('gate_frame')), 'gate_frame pur');
+  assert(/wallsOf\(t\)/.test(await src('gfx_town')) && /g\.f\.rot/.test(await src('gfx_town')) && !/-g\.a - Math\.PI/.test(await src('gfx_town')), 'gfx_town dessine les pans et le portail du cadre (gate_frame.js)');
+  assert(/u\.hostile \? 4 : 0;/.test(await src('render3d')), 'pas de silhouette X-Ray des passants à travers les toits (héros, les siens, ennemis seulement)');
+  assert(GF.GATE_GROUPS.length === In.GATES.length && In.GATES.every((g, i) => g.f === GF.GATE_GROUPS[i].f && g.x === g.f.x && g.a === g.f.a && g.cells === GF.GATE_GROUPS[i].cells), 'interiors.GATES = groupes du cadre, mêmes numéros');
+  const BOX = { wall: [-1.01, 1.03, -0.5, 0.66], pal: [-1.02, 1.02, -0.15, 0.21] }, SX = { wall: 2.05, pal: 1.03 }, T = GF.GATE_M.tower, gm = GF.GATE_M;
+  const under = (p, x, y, pad) => { // centre de la case (x, y) sous la pièce p (repère du modèle, rotation Y de Three)
+    const c = Math.cos(p.rot), s = Math.sin(p.rot), dx = (x - p.x) * 2, dz = (y - p.y) * 2, lx = dx * c - dz * s, lz = dx * s + dz * c;
+    if (p.k === 'tower' || p.k === 'watchtower_z2') return lx > T[0] - pad && lx < T[1] + pad && lz > T[2] - pad && lz < T[3] + pad && Math.hypot(lx - (T[0] + T[1]) / 2, lz - (T[2] + T[3]) / 2) < gm.R + pad;
+    if (p.k === 'castle_gate_z5') { const ax = Math.abs(lx); return Math.abs(lz) < 0.6 * p.sx + pad && ax < gm.half * p.sx + pad && ax > gm.pass * p.sx - pad; }
+    const B = BOX[p.k === 'castle_wall_z5' ? 'wall' : p.k], k = p.sx || SX[p.k]; return !!B && lx > B[0] * k - pad && lx < B[1] * k + pad && lz > B[2] - pad && lz < B[3] + pad;
+  };
+  const pier = (f, x, y, pad) => { const u = Math.abs(((x - f.x) * f.tx + (y - f.y) * f.ty) * 2), v = Math.abs(((x - f.x) * f.nx + (y - f.y) * f.ny) * 2); return v < (f.deep || gm.deep) + pad && u < f.hw + pad && u > gm.pass * f.sx - pad; };
+  let walls = 0, cells = 0, gates = 0, rot = 0;
+  for (const t of ST.SETTLEMENTS) {
+    const cs = t.spots && t.spots.castle; if (!t.walls.length && !(cs && cs.R)) continue;
+    const C = GF.wallsOf.castle(t), F = GF.GATE_GROUPS.filter((g) => g.town === t.id).map((g) => g.f).concat(C ? [C] : []);
+    const L = GF.wallsOf(t).concat(t.props.filter((p) => /^(castle_wall_z5|watchtower_z2|castle_gate_z5)$/.test(p.k)).map((p) => (p.k === 'castle_gate_z5' && C ? { ...p, sx: C.sx } : p))); walls += L.length;
+    for (const f of F) {
+      const w = f.want; // porte voulue du tracé (settle_plan) : le portail prend son cap ; sinon (rue à l'angle) l'axe des murs voisins
+      if (w) { rot++; assert(Math.abs(Math.sin((f.rot - w.rot) / 2)) < 1e-6, t.name + ' : portail ' + f.x.toFixed(1) + ',' + f.y.toFixed(1) + ' tourné hors de l\'axe du rempart'); }
+      assert(f.through.length && f.through.every((c) => !TS.townSolid.walk(c[0], c[1])), t.name + ' : passage du portail fermé');
+    }
+    const zones = []; if (t.walls.length) zones.push([t.x, t.y, t.r + 4]); if (cs && cs.R) zones.push([cs.x, cs.y, cs.R + 1.5]);
+    for (const [zx, zy, zr] of zones) for (let y = Math.floor(zy - zr); y <= zy + zr; y++) for (let x = Math.floor(zx - zr); x <= zx + zr; x++) {
+      if (Math.hypot(x - zx, y - zy) > zr) continue;
+      const tc = ST.townCell(x, y); cells++;
+      if (tc === TC.WALL || GF.gateShut(x, y)) assert(GF.gateShut(x, y) === TS.townSolid.walk(x, y) || tc === TC.WALL, t.name + ' : case fermée par le portail encore ouverte en ' + x + ',' + y);
+      if (tc === TC.WALL || GF.gateShut(x, y)) assert(L.some((p) => under(p, x, y, 0.35)) || F.some((f) => pier(f, x, y, 0.35)), t.name + ' : mur invisible (case fermée sans pan, tour ni pile dessus) en ' + x + ',' + y);
+      else if (tc !== TC.LOT && tc !== TC.NONE && !TS.townSolid.walk(x, y)) { const p = L.find((q) => under(q, x, y, 0.2)); assert(!p, t.name + ' : ' + (p && p.k) + ' posé sur une case où l\'on passe, en ' + x + ',' + y); }
+    }
+  }
+  // chaque portail franchissable avant le cadre l'est encore (8 voisins, pas de coin coupé : collide.js)
+  // ce qui est fermé sous une pile ou une tour est le rempart (lisse : seul ce qui vole passe), pas un meuble qu'on enjambe (le héros franchissait)
+  const Cs = await import(SRC + 'climb_site.js'), sc = createWorldState(41); M.collide.installCollide(sc, M.grid.getCell);
+  const sh = GF.gateShut.cells(); assert(sh.length > 10 && sh.every(([x, y]) => { const o = Cs.siteAt(sc, x, y); return o && (o.sheer || o.k === 'pal'); }), 'case fermée par le cadre : rempart lisse (' + sh.length + ' cases)');
+  const castles = ST.SETTLEMENTS.map((t) => GF.wallsOf.castle(t)).filter(Boolean); assert(castles.length >= 1, 'château de la cité : sa porte a un cadre');
+  for (const f of GF.GATE_GROUPS.map((g) => g.f).concat(castles)) {
+    const run = (shut) => {
+      const free = (x, y) => { const c = ST.townCell(x, y); return c !== TC.WALL && c !== TC.LOT && !(TS.townSolid.walk(x, y) && (shut || !GF.gateShut(x, y))); };
+      const end = (sg) => { for (let d = 2; d <= 4.5; d += 0.5) for (const w of [0, 1, -1, 2, -2]) { const x = Math.round(f.x + f.nx * sg * d + f.tx * w), y = Math.round(f.y + f.ny * sg * d + f.ty * w); if (free(x, y)) return [x, y]; } return null; };
+      const a = end(-1), b = end(1); if (!a || !b) return 0;
+      const seen = new Set([a + '']), q = [a];
+      while (q.length) { const [x, y] = q.shift(); if (x === b[0] && y === b[1]) return 1; for (let j = -1; j <= 1; j++) for (let i = -1; i <= 1; i++) { const X = x + i, Y = y + j; if ((!i && !j) || Math.hypot(X - f.x, Y - f.y) > 6 || seen.has(X + ',' + Y) || !free(X, Y) || (i && j && (!free(x + i, y) || !free(x, y + j)))) continue; seen.add(X + ',' + Y); q.push([X, Y]); } }
+      return 0;
+    };
+    const was = run(false), now = run(true); gates += now; assert(now >= was, 'portail ' + f.x.toFixed(1) + ',' + f.y.toFixed(1) + ' rendu infranchissable par ses piles');
+  }
+  assert(walls > 300 && rot >= 10 && gates >= (GF.GATE_GROUPS.length + castles.length) * 0.8 && GF.wallsOf.bad().length === 0, walls + ' pièces, ' + rot + ' portails dans l\'axe, ' + gates + '/' + (GF.GATE_GROUPS.length + castles.length) + ' franchissables, ' + cells + ' cases lues, sous une pièce : ' + JSON.stringify(GF.wallsOf.bad()));
+});
+// <<< tests murs et portails
 const ok = results.filter((r) => r[0]).length;
 const lines = results.map((r) => (r[0] ? '✅ ' : '❌ ') + r[1] + (r[2] ? '\n   ' + r[2] : ''));
 globalThis.__RESULTS__ = { ok, total: results.length, lines };
