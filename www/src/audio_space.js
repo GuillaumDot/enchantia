@@ -6,7 +6,7 @@ import { occlusion, windCarry, envAt, SPACES } from './audio_env.js';
 import { heardOut, HEARD } from './heard.js';
 import { shapeOf } from './audio_eav5.js';
 
-export const SP = { key: '', hrtf: true, grid: null, lx: 0, lz: 0, gy: 0, wind: null, wet: 0.08, env: '', verb: null, info: {}, t: 0, range: -1 }; // range : rayon de la bulle d'écoute du héros (m, audio_ear.js) ; -1 : pas de bulle
+export const SP = { key: '', cap: 0, hrtf: true, grid: null, lx: 0, lz: 0, gy: 0, wind: null, wet: 0.08, env: '', verb: null, info: {}, t: 0, range: -1 }; // range : rayon de la bulle d'écoute du héros (m, audio_ear.js) ; -1 : pas de bulle
 const IR = new Map(); // lieu -> AudioBuffer (3 au plus)
 
 // Réponse impulsionnelle stéréo : bruit décorrélé qui chute de 60 dB en rt secondes, aigus amortis avec le temps, réflexions premières.
@@ -59,6 +59,7 @@ export function spatialIn(A, dest, x, y, z, vol = 1, keep = false, kind = -1, lo
   const c = A.ctx, g = c.createGain(), lp = c.createBiquadFilter(), p = c.createPanner(), ch = { in: g, p, lp, w: null };
   p.panningModel = SP.hrtf ? 'HRTF' : 'equalpower'; p.distanceModel = 'inverse'; p.refDistance = 2.5; p.rolloffFactor = 1; p.maxDistance = 90;
   if (SP.key) { const r = shapeOf(SP.key); p.refDistance = r[0]; p.rolloffFactor = r[1]; SP.key = ''; } // voix, grosses bêtes, pas : leur propre portée (audio_eav5.shapeOf, posé par audio.voice)
+  if (SP.cap) { ch.cap = SP.cap; lp.Q.value = -3; SP.cap = 0; } // aigus plafonnés (audio_soft.mixOf, posé par audio.voice), sans bosse de résonance
   lp.type = 'lowpass'; g.gain.value = vol; g.connect(lp); lp.connect(p); p.connect(dest);
   if (SP.verb) { ch.w = c.createGain(); g.connect(ch.w); ch.w.connect(SP.verb.in); }
   const occ = moveSpatial(ch, x, y, z, vol, true);
@@ -70,7 +71,7 @@ export function spatialIn(A, dest, x, y, z, vol = 1, keep = false, kind = -1, lo
 export function moveSpatial(ch, x, y, z, vol = 1, now = false) {
   const p = ch.p, d = Math.hypot(x - SP.lx, z - SP.lz), occ = SP.grid && d > 3 ? occlusion(SP.grid, SP.lx / 2, SP.lz / 2, x / 2, z / 2) : 0;
   const wc = d > 8 ? windCarry(SP.wind, x, z, SP.lx, SP.lz) : 0, o = SP.range < 0 ? 0 : heardOut(d, SP.range); // hors de la bulle d'écoute
-  const f0 = Math.min(18000 / (1 + d * 0.05) * (1 + 0.3 * wc), 9000 * (1 - occ) + 650), f = o ? f0 + (Math.min(f0, HEARD.out[1]) - f0) * o : f0;
+  const f1 = Math.min(18000 / (1 + d * 0.05) * (1 + 0.3 * wc), 9000 * (1 - occ) + 650), f0 = ch.cap ? Math.min(f1, ch.cap) : f1, f = o ? f0 + (Math.min(f0, HEARD.out[1]) - f0) * o : f0;
   const yy = Math.max(0, Math.min(8, y > SP.gy + 0.05 ? y - SP.gy : y)); // hauteur au-dessus du sol de l'auditeur (relief : SP.gy)
   if (now || !p.positionX.setTargetAtTime) { p.positionX.value = x; p.positionY.value = yy; p.positionZ.value = z; ch.lp.frequency.value = f; }
   else { const t = p.context.currentTime; p.positionX.setTargetAtTime(x, t, 0.08); p.positionY.value = yy; p.positionZ.setTargetAtTime(z, t, 0.08); ch.lp.frequency.setTargetAtTime(f, t, 0.15); }

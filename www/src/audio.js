@@ -24,6 +24,7 @@ import { feedActSounds, stepRattle } from './audio_acts.js';
 import { REAL, loadAll, loopIt } from './audio_files.js';
 import { createEar, stepEar } from './audio_ear.js';
 import { wireV22, soundV22, feedV22 } from './audio_v22.js'; import { pulseV22 } from './audio_v22_life.js'; // sons EAV-5 (refonte v22)
+import { mixOf } from './audio_soft.js'; // sons EAV-5 ramenés dans le mélange et adoucis
 
 const A = { ctx: null, master: null, amb: null, ambLp: null, sfx: null, ui: null, music: null, noise: null, voices: 0, buf: new Map(), last: new Map(), ambSrc: null, ambGain: null, zone: 0, zoneAmb: null, hb: 0, tick: 0 };
 const P = {};
@@ -71,9 +72,10 @@ function voice(key, dest, x, y, z, vol = 1, fv = 0, pr = 1) { // variante 1..4 n
   const real = nf && A.buf.get(`./audio/${key}_${v}.mp3`)?.duration; if (nf && !real) loadAll(A, key, nf);
   const syn = real ? null : SYNTH[key]; // sinon synthèse (audio_synth.js), le temps du décodage
   if (!syn && !SYN[key] && !A.buf.get(`./audio/${key}_${v}.mp3`)?.duration) { if (!nf) for (let k = 1; k <= 4; k++) load(`./audio/${key}_${k}.mp3`); return; } // famille Bloc 5 pas encore décodée : on charge, sans bip de repli
-  const rate = (1 + (((v * 37 + (c.currentTime * 131 | 0)) % 17) / 8 - 1) * 0.08) * pr, gain = vol * (1 + (((v * 53) % 21) / 10 - 1) * 0.1);
+  let rate = (1 + (((v * 37 + (c.currentTime * 131 | 0)) % 17) / 8 - 1) * 0.08) * pr, gain = vol * (1 + (((v * 53) % 21) / 10 - 1) * 0.1), cap = 0;
+  const mx = real && mixOf(key, v, c.currentTime); if (mx) { gain *= mx[0]; rate *= mx[1]; cap = mx[2]; } // EAV-5 : niveau de main, aigus plafonnés, chaque coup un peu autre
   const out = c.createGain(); out.gain.value = gain;
-  if (x !== undefined) SP.key = key, out.connect(spatialIn(A, dest, x, y, z, 1, false, dest === A.sfx ? heardKind(key) : -1, gain)); // HRTF, distance, air, murs, vent, réverbération ; onde de ce qu'on entend (heard.js), pas pour l'ambiance
+  if (x !== undefined) SP.key = key, SP.cap = cap, out.connect(spatialIn(A, dest, x, y, z, 1, false, dest === A.sfx ? heardKind(key) : -1, gain)); // HRTF, distance, air, murs, vent, réverbération ; onde de ce qu'on entend (heard.js), pas pour l'ambiance
   else out.connect(dest);
   A.voices++;
   const done = () => { A.voices--; };

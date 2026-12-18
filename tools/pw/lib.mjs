@@ -19,10 +19,11 @@ export async function playwright() {
   throw new Error('playwright introuvable (NODE_PATH ?)');
 }
 
-// Sert root/www sous http://g/ ; extra(urlPath) peut rendre { body, type } pour une page fabriquée (ex. /__imports.html).
+// Sert root/www sous http://g/ (et https://g/ : contexte sûr, pour AudioWorklet) ; extra(urlPath) peut rendre { body, type } pour une page
+// fabriquée (ex. /__imports.html).
 export async function serve(page, root = ROOT, extra = null) {
   const W = path.join(root, 'www');
-  await page.route('http://g/**', async (route) => {
+  await page.route(/^https?:\/\/g\//, async (route) => {
     const u = new URL(route.request().url()), p = decodeURIComponent(u.pathname), x = extra && extra(p);
     if (x) return route.fulfill({ status: 200, contentType: x.type || 'text/html', body: x.body });
     const f = path.join(W, p.endsWith('/') ? p + 'index.html' : p);
@@ -31,9 +32,9 @@ export async function serve(page, root = ROOT, extra = null) {
   });
 }
 
-export async function launch({ w = 844, h = 390, dpr = 1, touch = true } = {}) {
+export async function launch({ w = 844, h = 390, dpr = 1, touch = true, secure = false } = {}) { // secure : service workers bloqués (openGame sert alors en https://g/)
   const pw = await playwright(), browser = await pw.chromium.launch({ args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'] });
-  const context = await browser.newContext({ viewport: { width: w, height: h }, deviceScaleFactor: dpr, hasTouch: touch });
+  const context = await browser.newContext({ viewport: { width: w, height: h }, deviceScaleFactor: dpr, hasTouch: touch, ...(secure ? { serviceWorkers: 'block' } : {}) });
   const page = await context.newPage(), errors = [];
   page.on('pageerror', (e) => errors.push(String(e && e.stack || e).split('\n').slice(0, 3).join(' | ')));
   page.on('console', (m) => { if (m.type() === 'error' && !/404|Failed to load resource/.test(m.text())) errors.push(m.text().slice(0, 300)); });
@@ -52,7 +53,7 @@ export async function openGame({ root = ROOT, seed = 7, wait = 60000, ...o } = {
     window.requestAnimationFrame = (cb) => raf((t) => { const a = performance.now(); cb(t); window.__pf.push(performance.now() - a); const r = window.__app && window.__app.ctx && window.__app.ctx.renderer; if (r) window.__calls.push(r.info.render.calls); });
   }, { seed });
   await serve(page, root);
-  await page.goto('http://g/index.html');
+  await page.goto(`${o.secure ? 'https' : 'http'}://g/index.html`); // secure : contexte sûr (AudioWorklet), service worker bloqué
   await page.waitForFunction(() => document.getElementById('create'), null, { timeout: wait });
   await page.evaluate(() => import('./src/main.js').then((m) => { window.__app = m.appState; }));
   await page.waitForFunction(() => window.__app && window.__app.intro, null, { timeout: wait }); // boot.js tire la graine puis charge le jeu : attendre que le titre soit branché avant de cliquer
