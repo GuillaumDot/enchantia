@@ -11,6 +11,11 @@ on:
 env:
   CAP_VERSION: '7'
 
+# Un nouveau push sur une PR annule le run encore en cours de cette PR (jamais sur main).
+concurrency:
+  group: build-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
 jobs:
   test:
     runs-on: ubuntu-latest
@@ -57,6 +62,12 @@ jobs:
         with: { node-version: 22 }
       - uses: actions/setup-java@v4
         with: { distribution: temurin, java-version: 21 }
+      - uses: actions/cache@v4 # Gradle gardé d'un run à l'autre : moins de téléchargements, moins de 429 de Maven Central
+        with:
+          path: |
+            ~/.gradle/caches
+            ~/.gradle/wrapper
+          key: gradle-cap${{ env.CAP_VERSION }}-${{ runner.os }}-v1
       - name: Capacitor Android
         run: |
           npm init -y >/dev/null
@@ -72,9 +83,12 @@ jobs:
           name: enchantia-android-aab
           path: android/app/build/outputs/bundle/release/*.aab
 
-  ios:
+  ios: # sur main et à la demande seulement : sur les PR, la file d'attente macOS rendait la CI rouge sans que le code soit en cause
     needs: test
+    if: github.event_name != 'pull_request'
     runs-on: macos-latest
+    timeout-minutes: 30
+    continue-on-error: true
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4

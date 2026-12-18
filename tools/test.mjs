@@ -1,47 +1,92 @@
 #!/usr/bin/env node
 // tools/test.mjs — Suite de test.html exécutée sous Node, comme le job CI « test » (même extraction, même __readSrc).
-//   node tools/test.mjs                    toute la suite
+//   node tools/test.mjs                    toute la suite, en parallèle (un processus par cœur, 4 au plus)
 //   node tools/test.mjs --only 'Arbo|sol'  seulement les tests dont le nom correspond (regex) : pour re-tester ce qui a échoué
+//   node tools/test.mjs --jobs 1           en série, exactement comme le CI (à faire si un test n'échoue qu'en parallèle)
+//   node tools/test.mjs --times [12]       les N tests les plus lents (secondes), après la suite
 //   node tools/test.mjs --root /tmp/base   la suite d'un autre arbre (worktree de main, par exemple)
 //   node tools/test.mjs --seed 4242        la suite dans le monde d'une autre graine (bourgs et lieux ailleurs, monde de test 7 -> 4242)
 //   node tools/test.mjs --list             noms des tests, sans les lancer
+// Parallèle : chaque processus déroule tout test.html, mais chaque test n'est joué que par le premier processus libre qui le
+// réclame (porte posée sur `test()`) ; les autres le sautent comme --only. Résultats remis dans l'ordre de test.html.
 // Code de sortie fidèle : 0 si tout est vert, 1 sinon (ne pas le masquer derrière `| tail`, écrire dans un fichier si besoin).
 // Le script extrait est écrit dans www/ sous un nom temporaire puis effacé : www/__ci.mjs (suivi par git) n'est pas touché.
 import fs from 'fs';
+import os from 'os';
 import path from 'path';
-import { pathToFileURL } from 'url';
+import { fork } from 'child_process';
+import { pathToFileURL, fileURLToPath } from 'url';
 import { ROOT, testScript, paint } from './lib/repo.mjs';
 
-const arg = (k, d) => { const i = process.argv.indexOf(k); return i > 0 ? process.argv[i + 1] : d; };
+const argv = process.argv, has = (k) => argv.includes(k), arg = (k, d) => { const i = argv.indexOf(k); return i > 0 && argv[i + 1] && !argv[i + 1].startsWith('--') ? argv[i + 1] : d; };
 const root = path.resolve(arg('--root', ROOT)), only = arg('--only', null), W = path.join(root, 'www') + path.sep;
+const onlyRe = only ? new RegExp(only, 'i') : null, WORKER = has('--worker'), t0 = performance.now();
 let code = testScript(root);
 
-if (process.argv.includes('--list')) {
+if (has('--list')) {
   for (const m of code.matchAll(/^await test\((['"`])((?:\\.|(?!\1).)*)\1/gm)) console.log(m[2].replace(/\\'/g, "'"));
   process.exit(0);
 }
 const HEAD = 'async function test(name, fn) {';
-if (only) {
-  if (!code.includes(HEAD)) { console.error('test.html : `' + HEAD + '` introuvable, --only impossible'); process.exit(2); }
-  code = code.replace(HEAD, HEAD + ' if (!globalThis.__ONLY__.test(name)) return;');
-  globalThis.__ONLY__ = new RegExp(only, 'i');
-}
+if (!code.includes(HEAD)) { console.error('test.html : `' + HEAD + '` introuvable : porte des tests impossible'); process.exit(2); }
+// Porte : numéro d'appel, filtre --only, réclamation (en parallèle) ; puis le test d'origine, mesuré.
+code = code.replace(HEAD, 'async function test(name, fn) { const G = globalThis.__G__, i = G.n++; if (!(await G.gate(i, name))) return; const t = performance.now(); await __test0(name, fn); G.done(i, results[results.length - 1], performance.now() - t); }\nasync function __test0(name, fn) {');
 const seed = arg('--seed', null); // graine du monde, posée avant tout import du jeu ; le monde principal des tests (graine 7) la suit, comme en jeu
 if (seed !== null) { globalThis.ENCHANTIA_SEED = +seed >>> 0; code = code.replace(/createWorldState\(7\)/g, `createWorldState(${+seed >>> 0})`).replace(/createChunkCache\(7,/g, `createChunkCache(${+seed >>> 0},`); }
-globalThis.__NODE__ = true;
-globalThis.__readSrc = (m) => fs.readFileSync(W + 'src/' + m + '.js', 'utf8');
-const tmp = W + `.test_${process.pid}.mjs`, t0 = performance.now();
-fs.writeFileSync(tmp, code);
-let r;
-try { await import(pathToFileURL(tmp).href); r = globalThis.__RESULTS__; } finally { fs.rmSync(tmp, { force: true }); }
-if (!r) { console.error('test.html n\'a pas posé globalThis.__RESULTS__'); process.exit(1); }
-const quiet = process.argv.includes('--quiet');
-for (const l of r.lines) if (!quiet || l.startsWith('❌')) console.log(l);
-const s = `${r.ok}/${r.total} tests verts en ${((performance.now() - t0) / 1000).toFixed(1)} s` + (only ? ` (filtre /${only}/)` : '') + (seed !== null ? ` (graine ${seed})` : '');
-console.log(r.ok === r.total ? paint(32, s) : paint(31, s + ` : ${r.total - r.ok} en échec`));
-if (r.ok !== r.total) {
-  const names = r.lines.filter((l) => l.startsWith('❌')).map((l) => l.slice(2).split('\n')[0].trim());
-  const esc = names.map((n) => n.replace(/[.*+?^${}()|[\]\\]/g, '\\$&').slice(0, 40)).join('|');
-  console.log(`Re-tester seulement ceux-là : node tools/test.mjs --only '${esc.replace(/'/g, "'\\''")}'`);
+
+// Déroule test.html dans ce processus avec la porte donnée ; rend le nombre d'appels à test().
+async function runHere(gate, done) {
+  const G = (globalThis.__G__ = { n: 0, gate, done });
+  globalThis.__NODE__ = true;
+  globalThis.__readSrc = (m) => fs.readFileSync(W + 'src/' + m + '.js', 'utf8');
+  const tmp = W + `.test_${process.pid}.mjs`;
+  fs.writeFileSync(tmp, code);
+  try { await import(pathToFileURL(tmp).href); } finally { fs.rmSync(tmp, { force: true }); }
+  return G.n;
 }
-process.exit(r.ok === r.total ? 0 : 1);
+
+if (WORKER) { // processus fils : réclame chaque test au parent, lui envoie chaque résultat
+  const wait = new Map();
+  process.on('message', (m) => { const r = wait.get(m.g); if (r) { wait.delete(m.g); r(m.ok); } });
+  const gate = (i, name) => (onlyRe && !onlyRe.test(name) ? false : new Promise((res) => { wait.set(i, res); process.send({ c: i }); }));
+  const n = await runHere(gate, (i, r, ms) => process.send({ d: [i, r, ms] }));
+  process.send({ end: n }, () => process.exit(0));
+} else {
+  const rec = [], jobs = Math.max(1, +arg('--jobs', Math.min(4, os.cpus().length)) | 0);
+  let broken = '';
+  if (jobs === 1) await runHere((i, name) => !onlyRe || onlyRe.test(name), (i, r, ms) => rec.push([i, r, ms]));
+  else {
+    const taken = new Set(), ends = [], self = fileURLToPath(import.meta.url);
+    await Promise.all(Array.from({ length: jobs }, (_, k) => new Promise((res) => {
+      const a = ['--worker', '--root', root].concat(only ? ['--only', only] : [], seed !== null ? ['--seed', seed] : []);
+      const p = fork(self, a, { stdio: ['ignore', 'inherit', 'inherit', 'ipc'] });
+      p.on('message', (m) => {
+        if (m.c !== undefined) { const ok = !taken.has(m.c); taken.add(m.c); p.send({ g: m.c, ok }); }
+        else if (m.d) rec.push(m.d);
+        else if (m.end !== undefined) ends.push(m.end);
+      });
+      p.on('exit', (c) => { if (c) broken += `processus ${k + 1} arrêté (code ${c}) ; `; res(); });
+    })));
+    if (new Set(ends).size > 1) broken += `numérotation des tests différente selon les processus (${[...new Set(ends)].join(' / ')}) : relancer avec --jobs 1 ; `;
+    const got = new Set(rec.map((x) => x[0])), lost = [...taken].filter((i) => !got.has(i));
+    if (lost.length) broken += `${lost.length} test(s) réclamé(s) sans résultat (n° ${lost.slice(0, 5).join(', ')}) ; `;
+  }
+  rec.sort((a, b) => a[0] - b[0]);
+  const R = rec.map((x) => x[1]), ok = R.filter((r) => r[0]).length;
+  const quiet = has('--quiet');
+  for (const r of R) if (!quiet || !r[0]) console.log((r[0] ? '✅ ' : '❌ ') + r[1] + (r[2] ? '\n   ' + r[2] : ''));
+  if (broken) console.log(paint(31, 'Suite incomplète : ' + broken));
+  const good = ok === R.length && !broken && R.length > 0;
+  const s = `${ok}/${R.length} tests verts en ${((performance.now() - t0) / 1000).toFixed(1)} s` + (jobs > 1 ? ` (${jobs} processus)` : '') + (only ? ` (filtre /${only}/)` : '') + (seed !== null ? ` (graine ${seed})` : '');
+  console.log(good ? paint(32, s) : paint(31, s + (ok < R.length ? ` : ${R.length - ok} en échec` : '')));
+  if (has('--times')) {
+    const n = +arg('--times', 12) || 12;
+    for (const [, r, ms] of [...rec].sort((a, b) => b[2] - a[2]).slice(0, n)) console.log((ms / 1000).toFixed(2).padStart(7) + ' s  ' + r[1].slice(0, 100));
+  }
+  if (ok < R.length) {
+    const names = R.filter((r) => !r[0]).map((r) => r[1].split('\n')[0].trim());
+    const esc = names.map((n) => n.replace(/[.*+?^${}()|[\]\\]/g, '\\$&').slice(0, 40)).join('|');
+    console.log(`Re-tester seulement ceux-là : node tools/test.mjs --only '${esc.replace(/'/g, "'\\''")}'`);
+  }
+  process.exit(good ? 0 : 1);
+}

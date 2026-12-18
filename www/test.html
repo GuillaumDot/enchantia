@@ -4252,7 +4252,7 @@ await test('Royaume : un roi qui tient le royaume, une armée payée par unités
   assert(NW.hearRealm(s, 'r:c:1:reign:0', -1) && !NW.hearRealm(s, 'r:c:1:reign:0', -1) && NW.heardBrief(s)[0].line && NW.newsItem(s, 'r:c:1:strike:6').lvl === 2 && NW.newsItem(s, 'r:t:3').lvl === 1, 'entendre une fois ; importance : utile ou importante');
   R.hd = [];
   for (let i = 0; i < s.npcCount; i++) { const e = s.ext[i]; if (!e || !CR.alive(s, i)) continue; if (e.job === 'king') kings++; if (e.unit !== undefined && !R.u[e.unit]) lost++; }
-  assert(k >= 0 && kings === 1 && s.ext[k].job === 'king' && getNpc(s, k).level >= 8 && M.npc_look.npcRole(getNpc(s, k), s.ext[k]) === 'king', 'un seul roi, au manoir, fort de son royaume');
+  assert(k >= 0 && kings === 1 && s.ext[k].job === 'king' && getNpc(s, k).level >= 8 && (M.npc_look || await import(SRC + 'npc_look.js')).npcRole(getNpc(s, k), s.ext[k]) === 'king', 'un seul roi, au manoir, fort de son royaume');
   assert(AR.unitName(R, 0) === 'Garde royale' && ro[0].length >= 2 && R.u.length >= 4 && !lost && ro.every((l, u) => l.every((i) => s.ext[i].unit === u)), 'chaque soldat appartient à une unité : ' + ro.map((l) => l.length));
   const tally = {}; for (let i = 0; i < s.npcCount; i++) { const t = LV.tradeOf(s, i); if (t) tally[t] = (tally[t] | 0) + 1; }
   assert(['peasant', 'farmer', 'merchant', 'smith', 'innkeeper', 'priest', 'soldier', 'mage', 'fisher'].every((t) => tally[t] > 0) && LV.TRADES.smith[1] > LV.TRADES.peasant[1], 'des métiers de ville et de village : ' + JSON.stringify(tally));
