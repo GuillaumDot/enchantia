@@ -24,7 +24,7 @@ export function actMore(kind, o, sub, tall) {
 
 // Clé d'arme ou d'outil d'un geste, pour knack.rankOf (null : l'arme tenue). Les gestes absents d'ici ne dépendent pas de la maîtrise.
 const KEY = { chop: 'hatchet', mine: 'pickaxe', harvest: 'sickle', gather: 'sickle', butcher: 'knife', fish_cast: 'rod', saw: 'saw', hoe: 'hoe', dig: 'shovel', sow: 'hoe', build: 'hammer',
-  forge_hammer: 'hammer', sharpen: 'whetstone', stir: 'pot', pick_lock: 'lockpick', use: 'bandage', milk: 'bucket', write_desk: 'quill', write_sit: 'quill', bow_draw: 'bow' };
+  forge_hammer: 'hammer', forge_strike: 'hammer', sharpen: 'whetstone', stir: 'pot', pick_lock: 'lockpick', use: 'bandage', milk: 'bucket', write_desk: 'quill', write_sit: 'quill', bow_draw: 'bow' };
 const FIGHT = /^(attack_\w+|slash_back|chop_down|thrust|stab|punch_[lr]|kick|shield_bash|throw|finish_down|block|parry|dodge_\w+)$/;
 export function rankKey(clip) { clip = (clip || '').split('@')[0]; if (FIGHT.test(clip || '')) return /^(punch_[lr]|kick)$/.test(clip) ? 'fists' : ''; return KEY[clip] || null; }
 

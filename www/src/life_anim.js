@@ -6,9 +6,10 @@ import { MATH_CAPS } from './data_world.js';
 import { getNpc } from './state.js';
 import { reactOf } from './npc_react.js';
 import { beastTemper } from './beast_mood.js';
-import { limpOf } from './wounds.js';
+import { limpOf } from './wounds.js'; import { limpLeg } from './mob_pose.js';
+import { watchUp } from './beast_phase.js'; // la proie qui relève la tête : le même instant que la simulation (eco_hunt)
 
-const FL = MATH_CAPS.FLAGS, T = {}, P = {}, OUT = { mood: '', pace: 1.2, clip: null };
+const FL = MATH_CAPS.FLAGS, T = {}, P = {}, OUT = { mood: '', pace: 1.2, clip: null, sx: 0, sy: 0, src: false, prey: -1, pd: 99 }, CM = MATH_CAPS.CELL_M;
 const PACE = { play: 0.7, patrol: 1.1, graze: 1.8, wander: 1.3, hunt: 0.8, mourn: 0.9 }; // npc_routine SPEED, en secondes par case
 // Gestes de travail qui alternent toutes les 20 min de jeu (jamais deux voisins au même geste au même moment)
 export const WORKS = { farmer: ['work_homemaker', 'loot_chest', 'work_homemaker', 'idle_breath'], smith: ['forge_hammer', 'forge_hammer', 'idle_breath', 'forge_hammer'],
@@ -20,17 +21,18 @@ export function workClip(role, i, minute) { const w = WORKS[role]; return w ? w[
 // Humeur, cadence et clip d'arrêt de l'être i (n = son état, e = s.ext[i], a = npcActivity). L'objet retourné est réutilisé.
 export function lifeMood(s, i, n, e, a) {
   const o = OUT, f = n.bitFlags, tm = s.th && s.th[i] ? s.th[i].m : '', th = tm === 'watch' ? 0 : s.th && s.th[i] ? s.th[i].st | 0 : 0, hurt = n.hp < n.maxHp * 0.35; // il observe en cachette : rien ne le trahit (threat.js)
-  o.mood = ''; o.clip = null; o.pace = (a && PACE[a.act]) || 1.2; e = e || {};
+  o.mood = ''; o.clip = null; o.pace = (a && PACE[a.act]) || 1.2; o.src = false; o.prey = -1; o.pd = 99; e = e || {};
   if (!(f & FL.ALIVE) || f & FL.COMBAT || s.combat) return o;
   const p = s.playerIdx >= 0 ? getNpc(s, s.playerIdx, P) : null, dp = p ? cheb(n, p) : 99;
   if (f & FL.BEAST) {
     const eco = s.eco && s.eco[i], v = n.beastVar & 3;
     if (eco) {
       const near = eco.tg >= 0 && cheb(n, getNpc(s, eco.tg, T)) <= 1;
-      if (eco.st === 'flee') { o.mood = 'flee'; o.pace = 0.5; }
+      if (eco.st === 'flee') { o.mood = eco.w > s.tick ? 'alert' : 'flee'; o.pace = 0.5; o.src = true; o.sx = eco.x; o.sy = eco.y; } // tête haute, puis elle détale (herd_run)
       else if (eco.st === 'stalk') { o.mood = 'stalk'; o.pace = 0.8; }
       else if (eco.st === 'eat' && near) o.mood = 'eat';
       else { o.mood = 'chase'; o.pace = eco.st === 'eat' ? 0.5 : v === 0 ? 0.4 : 0.6; }
+      if (eco.st !== 'flee' && eco.tg >= 0) { const q = getNpc(s, eco.tg, T); o.prey = eco.tg; o.pd = cheb(n, q); o.src = true; o.sx = q.gridX; o.sy = q.gridY; } // sa proie (beast_pounce)
     } else if (tm === 'stalk') { o.mood = 'stalk'; o.pace = 0.8; } // à pas de loup
     else if (tm === 'stand') o.mood = 'growl'; // elle se montre et tient sa place (geste de menace, anim_live.js)
     else if (th >= 2) { o.mood = 'chase'; o.pace = 0.5; }
@@ -42,6 +44,7 @@ export function lifeMood(s, i, n, e, a) {
     else if (!(n.stage | 0) && !e.kind && (Math.floor(s.minute / 7) + i) % 3 === 0) o.mood = 'play'; // les petits chahutent par moments
     else if (v !== 3 && !e.kind && !e.tamed && dp <= 5 && beastTemper(s, i, n) === 1) o.mood = 'growl';
     else if (v === 3 && !e.kind && dp <= 8 && !((p.posture | 0) % 3)) o.mood = 'alert'; // le cerf a repéré le joueur debout
+    if (!o.src && p && (o.mood === 'alert' || o.mood === 'growl')) { o.src = true; o.sx = p.gridX; o.sy = p.gridY; } // ce qui l'inquiète : le joueur
     return o;
   }
   const r = reactOf(s, i), arrived = a && a.arrived;
@@ -63,6 +66,7 @@ export function applyLifeAnim(s, i, n, u, a, clip) {
   const e = s.ext && s.ext[i], o = lifeMood(s, i, n, e, a);
   if (o.mood === 'chase' && u.mood !== 'chase' && u.beast && !(n.beastVar & 3) && !(e && e.lead >= 0)) u.howl = 1.8; // le chef de meute hurle en lançant la chasse
   u.mood = o.mood; u.pace = o.pace; u.hurt = o.mood === 'hurt' || limpOf(e); // une jambe entaillée fait boiter (wounds.js)
+  if (u.beast) { u.watchUp = watchUp(i, s.tick); u.srcOn = o.src; u.srcX = o.sx * CM; u.srcZ = o.sy * CM; u.preyI = o.prey; u.preyD = o.pd; u.limpL = e ? limpLeg(e.mk ? e.mk[0] : 0, e.bone, n.injuryFlags) : (n.injuryFlags & 15 ? limpLeg(0, 0, n.injuryFlags) : -1); } // pour beast_acts, herd_fx, beast_pounce, mob_fx (patte blessée)
   return o.clip || clip;
 }
 

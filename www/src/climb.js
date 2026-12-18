@@ -17,6 +17,8 @@ import { prosOf, harm } from './combat_body.js';
 import { frozen } from './climate.js';
 import { occupantAt } from './collide.js';
 import { CLIMB, cellKey, faceAt, siteAt, massOf, landing } from './climb_site.js';
+import { stepSide, SIDE_FALL, SIDE_DROP } from './climb_side.js';
+import { lookStep, LOOK } from './climb_look.js';
 
 const FL = MATH_CAPS.FLAGS, N = {}, M = {}, DT = 0.1, r1 = (v) => Math.round(v * 10) / 10;
 const CLS = [[4, 2], [6, 4], [1, 0.5], [1, 0.5], [2, 1], [2, 1], [6, 3], [10, 6]]; // Grimpe par métier : socle + par rang (guerrier, rôdeur, mage, prêtre, forgeron, paysan, chasseur, roublard)
@@ -94,7 +96,7 @@ export function startClimb(s, i, x, y, over = null) {
   const p = climbPlan(s, i, x, y, n); if (!p || !p.ok) return null;
   const o = p.site, lvl = climbLevel(s, i, n), grip = r1(o.grip * sky(s, o)), dn = o.dir < 0;
   const c = U.on[i] = { x0: n.gridX, y0: n.gridY, x, y, h: dn ? o.top : 0, top: o.top, k: o.k, grip, hold: o.hold, cap: o.cap, town: o.town, room: o.room | 0, ph: dn ? 'down' : 'up',
-    st: p.st, max: p.max, v: r1(((CLIMB.speed + CLIMB.speedLvl * lvl) / Math.sqrt(grip)) * (o.top <= CLIMB.ledge ? CLIMB.hoist : 1)), kg: p.kg, m: 0, warn: 0, over, dn: dn ? 1 : 0, cliff: o.k === 'cliff' ? 1 : 0 };
+    st: p.st, max: p.max, v: r1(((CLIMB.speed + CLIMB.speedLvl * lvl) / Math.sqrt(grip)) * (o.top <= CLIMB.ledge ? CLIMB.hoist : 1)), kg: p.kg, m: 0, warn: 0, over, dn: dn ? 1 : 0, cliff: o.k === 'cliff' ? 1 : 0, lvl, wet: grip > o.grip ? 1 : 0 };
   U.n++; delete U.wind[i];
   s.events.push({ t: 'climb', idx: i, x, y, k: o.k, top: o.top, tick: s.tick });
   return c;
@@ -148,6 +150,9 @@ export function stepClimb(s) {
     const brk = c.cap ? breakAt(c, weightOn(s, c.x, c.y, -1)) : 0;
     if (brk && c.h >= brk - 0.05) { snap(s, c, brk); continue; }
     if (brk && !c.warn && c.h >= brk * CLIMB.warn) { c.warn = 1; s.events.push({ t: 'climb_crack', idx: i, x: c.x, y: c.y, k: c.k, tick: s.tick }); }
+    const lk = lookStep(c), sd = stepSide(s, i, c); // un regard par-dessus l'épaule (climb_look.js) ; de côté, glissade, jeté, saut du bas (climb_side.js)
+    if (sd === SIDE_FALL) { fallFrom(s, i, c.h, 'slip'); continue; } else if (sd === SIDE_DROP) { fallFrom(s, i, Math.max(0, c.h - CLIMB.jump), 'jump'); continue; } else if (sd) continue;
+    if (lk && c.ph === 'up') { c.st -= CLIMB.hang * LOOK.cost * DT; continue; } // il regarde : la montée attend
     if (c.ph === 'up') {
       const d = Math.min(c.v * DT, c.top - c.h); c.h += d; c.st -= d * c.grip; c.m += d * c.grip;
       if (c.st <= 0) { fallFrom(s, i, c.h, 'spent'); continue; }

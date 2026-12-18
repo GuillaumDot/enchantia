@@ -4,7 +4,7 @@
 //    avec de la marge (climbPlan.cross) : un brigand ou un garde aguerri passe, un paysan non ;
 //  - le héros perché n'est plus à portée de main (s.outOfReach) : le poursuivant monte le déloger si la prise les porte tous les
 //    deux, sinon il assiège le pied puis se lasse ; l'ours ne monte qu'aux arbres ; ce qui vole (wyrm, mage) vient le chercher ;
-//  - une recrue suit le héros par où il est passé, ou dit qu'elle ne passera pas ; un habitant en fuite se réfugie dans un arbre ;
+//  - une recrue suit le héros par où il est passé (un allié resté en bas lui fait la courte échelle), ou dit qu'elle ne passera pas ; un habitant en fuite se réfugie dans un arbre ;
 //  - être vu sur une enceinte ou sur le toit d'autrui est un méfait (repute.js : scale, prowl) : les témoins préviennent la garde ;
 //  - un coup reçu en l'air fait lâcher prise ; un combat qui s'ouvre ramène au sol ceux qui étaient perchés.
 import { MATH_CAPS } from './data_world.js';
@@ -17,6 +17,9 @@ import { CLIMB, siteAt } from './climb_site.js';
 import { up, aloft, climbPlan, startClimb, stepClimb, climbDown, fallFrom } from './climb.js';
 import { canFly, takeOff, land, stepFlight, shotDown, installAloft } from './flight.js';
 import { detourLong, vaultOver } from './climb_path.js';
+import { slipOn, SIDE_FALL } from './climb_side.js';
+import { feedLook, stepLook } from './climb_look.js';
+import { boostBy, boostPlan, boostStart } from './climb_boost.js';
 
 const FL = MATH_CAPS.FLAGS, N = {}, P = {}, CHASE = 3;
 export const CLIMB_AI = Object.freeze({ every: 5, stuck: 2, siege: 40, calm: 900, trail: 900, near: 6, flee: 20 }); // pas entre deux décisions ; décisions bloqué avant de grimper ; siège (x 0,5 s) ; trêve et piste (pas)
@@ -89,8 +92,9 @@ function followTrail(s, hero, A) {
     const n = getNpc(s, i, N); if (!(n.bitFlags & FL.ALIVE) || n.bitFlags & (FL.BEAST | FL.COMBAT | FL.ASLEEP)) continue;
     const d0 = cheb(n.gridX, n.gridY, T.from[0], T.from[1]); if (d0 > CLIMB_AI.near || d0 > cheb(n.gridX, n.gridY, T.to[0], T.to[1])) continue;
     if (cheb(n.gridX, n.gridY, T.sx, T.sy) !== 1) { if (toward(s, i, n, T.from[0], T.from[1])) k++; continue; }
-    const pl = climbPlan(s, i, T.sx, T.sy, n);
+    const pl = climbPlan(s, i, T.sx, T.sy, n), bj = pl && !pl.cross ? boostBy(s, i, T.sx, T.sy) : -1, bp = bj >= 0 ? boostPlan(pl) : null; let c = null;
     if (pl && pl.cross && startClimb(s, i, T.sx, T.sy, [T.dx, T.dy])) k++;
+    else if (bp && bp.cross && (c = startClimb(s, i, T.sx, T.sy, [T.dx, T.dy]))) { boostStart(s, i, c, bj); k++; } // un autre lui fait la courte échelle (climb_boost.js)
     else if (A.said[i] !== T.tick) { A.said[i] = T.tick; s.events.push({ t: 'climb_refuse', idx: i, why: !pl ? 'none' : pl.why || (pl.brk ? 'weight' : 'short'), tick: s.tick }); }
   }
   return k;
@@ -141,6 +145,7 @@ export function feedClimb(s, ev) {
       const i = e.t === 'hit' ? e.d : e.idx, c = aloft(s, i); if (!c || e.why === 'fall') continue;
       const part = e.dmg / Math.max(1, getNpc(s, i, N).maxHp);
       if (c.ph === 'fly') { if (part >= 0.1) { shotDown(s, i); k++; } } else if (part >= (c.ph === 'top' ? (c.hold ? 0.15 : 0) : 0.04)) { fallFrom(s, i, c.h, 'hit'); k++; }
+      else if (part > 0 && slipOn(s, i, c, 'hit') === SIDE_FALL) { fallFrom(s, i, c.h, 'hit'); k++; } // le coup ne fait pas lâcher : il glisse et se rattrape (climb_side.js)
     } else if (e.t === 'combat_start' && s.combat) { for (let j = 0; j < s.combat.n; j++) bringDown(s, s.combat.slots[j]); }
     else if (e.idx !== hero) continue;
     else if (e.t === 'climb_top' || e.t === 'fly_over') {
@@ -161,12 +166,13 @@ export function installClimb(s) {
   s.outOfReach = (i) => outOfReach(s, i);
   s.vault = (S, i, n, dx, dy, P, tx, ty) => detourLong(P, n.gridX, n.gridY, tx, ty) && (vaultOver(S, i, n, dx, 0) || vaultOver(S, i, n, 0, dy)); // npc_path : par-dessus plutôt qu'un long détour
   if (s.taps && !s.taps.includes(feedClimb)) s.taps.push(feedClimb);
+  if (s.taps && !s.taps.includes(feedLook)) s.taps.push(feedLook); // le regard par-dessus l'épaule (climb_look.js)
   return s;
 }
 
 // Un pas du cœur (sim_core.simTick) : ceux qui grimpent, ceux qui volent, puis les décisions.
 export function stepClimbWorld(s) {
   if (!s.outOfReach || (s.blocked && !s.blocked.aloft)) installClimb(s);
-  stepClimb(s); stepFlight(s);
+  stepClimb(s); stepFlight(s); stepLook(s);
   return s.tick % CLIMB_AI.every === 0 ? stepClimbAi(s) : 0;
 }

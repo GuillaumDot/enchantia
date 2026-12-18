@@ -1,5 +1,6 @@
-// www/src/phys_rig.js — Le corps physique posé sur l'humain riggé (crochets feetPre / feetPost d'human_anim, enchaînés sur ceux de
-// foot_plant.js). Hors combat, debout, de près : la pose ne vient plus du clip de marche ou d'attente mais du corps lui-même. Les pieds
+// www/src/phys_rig.js — Le corps physique posé sur l'humain riggé (crochets physPre / physPost d'human_anim, avant les retouches
+// des animations ; foot_plant.js sauté quand les jambes sont physiques). Hors combat, debout, de près : la pose ne vient plus du clip
+// de marche ou d'attente mais du corps lui-même. Les pieds
 // sont des points du monde posés sur le vrai sol (phys_gait.js) et les jambes s'y plient (cinématique inverse, genou au-dessus du pied) ;
 // le bassin est porté par les jambes d'appui, s'enfonce quand un pied se pose et remonte (un ressort) ; le buste en trois blocs suit
 // l'élan, la pente, le virage, se tord à l'opposé du bassin et respire ; les bras pendent et balancent comme des pendules, ou vont sur
@@ -8,7 +9,7 @@
 // son bras dessiné sur des jambes physiques, s'asseoir rend tout au clip. Réglage « Corps des personnages » (PHYS.on).
 import * as THREE from '../vendor/three.module.min.js';
 import { ANIM_HOOKS } from './anim_blend.js';
-import { groundUnder } from './foot_plant.js'; // ses crochets d'abord : on les enchaîne
+import { groundUnder } from './foot_plant.js'; // ses crochets d'abord : on saute le sien quand les jambes sont physiques
 import { PHYS, SLOT, bodyParams, torsoStep, armStep, elbowOf } from './phys_body.js';
 import { gaitNew, gaitStep, hipHeight, ankleOf, heelFor, riseOf } from './phys_gait.js';
 import { boneSet, mark, markHips, toRest, turnAxis, setWorld, placeHips, twoBone, undo, seal, blend } from './phys_ik.js';
@@ -123,6 +124,9 @@ function arm(B, D, ph, i, I, L, dt) { // bras i : la main sur la cible du geste,
   twoBone(B, nu, nl, nh, vT, vP, I.w);
 }
 
-const prevPre = ANIM_HOOKS.feetPre, prevPost = ANIM_HOOKS.feetPost;
-ANIM_HOOKS.feetPre = (R, L) => { feetPre(R, L); if (prevPre) prevPre(R, L); }; // nos retouches d'abord (posées après celles de foot_plant)
-ANIM_HOOKS.feetPost = (R, L, u, dt, mesh) => { const w = R.phys ? R.phys.w.lo : 0; if (prevPost && w < 0.99) prevPost(R, L, u, dt, mesh); feetPost(R, L, u, dt, mesh); }; // jambes physiques : foot_plant n'a plus rien à faire
+// Posé juste après human_pose et avant les retouches des animations (rig_add : regard, humeur, gestes par-dessus le corps physique), défait
+// après elles (human_anim : physPre / physPost). L.phLo = part des jambes physiques : rig_add y lâche le bassin et les jambes.
+ANIM_HOOKS.physPre = feetPre;
+ANIM_HOOKS.physPost = (R, L, u, dt, mesh) => { feetPost(R, L, u, dt, mesh); L.phLo = R.phys ? R.phys.w.lo : 0; };
+const prevPost = ANIM_HOOKS.feetPost;
+ANIM_HOOKS.feetPost = (R, L, u, dt, mesh) => { if (prevPost && !(L.phLo >= 0.99)) prevPost(R, L, u, dt, mesh); }; // jambes physiques : foot_plant n'a plus rien à faire

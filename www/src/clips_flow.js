@@ -22,8 +22,8 @@ export const FLOW = {
     .85|hp:4.9,0,0,0,-.5,.2 sp:.55 ch:.3 hd:.3 th:-1.6,0,.2 sh:2.2 ft:-.6 ua:-1,-.3,.3 fa:-.7;
     1.05|hp:6.283,0,0,0,-.38,.1 sp:.45 ch:.15 hd:-.1 th:-1.3,0,.2 sh:1.9 ft:-.6 ua:-.5,0,.3 fa:-.5;1.35|hp:6.283,0,0,0,0,0 sp:0 ch:0 hd:0 th:0 sh:0 ft:0 ua:0 fa:0`) },
   // Dans le vide : les bras moulinent, les jambes pédalent (chute d'une hauteur, glace qui cède)
-  fall_air: { d: 0.8, loop: 1, k: K(`0|hp:-.25,0,0 sp:-.2 ch:-.15 hd:-.3 uaL:-2.6,0,.6 faL:-.4 uaR:-1.4,0,1 faR:-.6 thL:-.9 shL:1.2 thR:-.2 shR:.4;
-    .4|hp:-.2,0,0 sp:-.15 ch:-.2 hd:-.25 uaL:-1.4,0,1 faL:-.6 uaR:-2.6,0,.6 faR:-.4 thL:-.2 shL:.4 thR:-.9 shR:1.2`) },
+  fall_air: { d: 0.8, loop: 1, k: K(`0|hp:-.25,0,0 sp:-.2 ch:-.15 hd:-.3 uaL:-2.3,0,.6 faL:-.4 uaR:-1.4,0,1 faR:-.6 thL:-.9 shL:1.2 thR:-.2 shR:.4;
+    .4|hp:-.2,0,0 sp:-.15 ch:-.2 hd:-.25 uaL:-1.4,0,1 faL:-.6 uaR:-2.3,0,.6 faR:-.4 thL:-.2 shL:.4 thR:-.9 shR:1.2`) },
   // Freiner au bout d'une course : la jambe d'avant se plante, le buste part en arrière, les bras rattrapent l'élan
   run_stop: { d: 0.6, k: K(`.12|hp:-.12,0,0,0,-.1,-.08 sp:-.2 ch:-.12 hd:.1 thL:-.65 shL:.25 ftL:.2 thR:.35 shR:.6 ua:-.7,0,.3 fa:-.9;
     .3|hp:-.06,0,0,0,-.06,-.04 sp:-.08 ch:-.05 thL:-.3 shL:.2 thR:.15 shR:.3 ua:-.4,0,.2 fa:-.5;.6|${STAND}`) },

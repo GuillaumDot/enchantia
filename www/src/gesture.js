@@ -6,7 +6,7 @@ import { actMore } from './gest_more.js';
 import { workOf } from './gest_trade.js'; // les gestes du métier réel, chacun dans son ordre
 
 // Gestes de métier qui alternent toutes les 20 min de jeu (deux voisins ne font pas le même au même moment) ; des boucles seulement
-export const JOBS = { farmer: ['hoe', 'harvest', 'sow', 'dig'], smith: ['forge_hammer', 'sharpen', 'forge_hammer', 'tend_fire'], hunter: ['sharpen', 'crouch', 'hands_hips'],
+export const JOBS = { farmer: ['hoe', 'harvest', 'sow', 'dig'], smith: ['forge_strike', 'sharpen', 'forge_hammer', 'tend_fire'], hunter: ['sharpen', 'crouch', 'hands_hips'],
   merchant: ['talk', 'arms_crossed', 'hands_hips', 'read'], priest: ['pray', 'read', 'talk'], guard: ['guard', 'arms_crossed', 'guard', 'hands_hips'], scout: ['hands_hips', 'guard', 'think'],
   scholar: ['read', 'think', 'talk'], beggar: ['beg'], bandit: ['sharpen', 'arms_crossed'], cultist: ['pray', 'kneel'], warlord: ['arms_crossed', 'hands_hips'], wanderer: ['sit_warm', 'arms_crossed'],
   homemaker: ['sweep', 'knead', 'wash', 'stir'], innkeeper: ['wipe_mug', 'talk', 'carry', 'sweep'], host: ['wipe_mug', 'talk', 'sweep'], servant: ['sweep', 'carry', 'wipe_mug'],

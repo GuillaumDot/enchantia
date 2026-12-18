@@ -72,7 +72,7 @@ export function listenBeat(text, h) {
   return k < 3 ? 0.8 : 0;
 }
 
-const LOUD = { death: 22, behead: 22, sever: 20, down: 16, crit: 18, hit: 12, miss: 8, shout: 16 };
+const LOUD = { death: 22, behead: 22, sever: 20, down: 16, crit: 18, hit: 12, miss: 8, shout: 16, fall: 8 }, JUMP = { death: 10, behead: 10, sever: 10, down: 10, crit: 12, hit: 12, miss: 8, fall: 8 };
 // Un témoin à d m d'un événement (kind) le perçoit-il ? null, ou { delay (s), look (s), flinch (sursaut), face (se tourner du corps) }.
 // guard : soldat, chasseur, brigand (il ne sursaute pas).
 export function noticeOf(kind, d, guard) {
@@ -80,6 +80,9 @@ export function noticeOf(kind, d, guard) {
   const big = R >= 18;
   return { delay: 0.14 + d * 0.022, look: big ? 3.4 : 1.8, flinch: big && d < 7 && !guard, face: big && d < 13 };
 }
+// Force du sursaut (0 : rien ; 1 : plein ; jusqu'à 1,5 chez qui a peur) à d m d'un bruit (kind) : 1 - d / portée, x (1 + peur / 255) ;
+// le soldat, le chasseur, le brigand : x 0,4 (react_fx.js).
+noticeOf.startle = (kind, d, dread, guard) => { const R = JUMP[kind] || 0; return d < R ? Math.min(1.5, (1 - d / R) * (1 + (dread | 0) / 255) * (guard ? 0.4 : 1)) : 0; };
 
 // Regard tenu sur ce qu'on fait (body_focus.js). LINE : durée d'une réplique dite à voix haute (s) ; TURN : un échange de deux répliques ;
 // NEAR : portée (m) où le héros qui passe est remarqué par quelqu'un d'occupé ; FIRST : durée du premier coup d'œil ; EVERY / PEEK : puis un
@@ -87,7 +90,7 @@ export function noticeOf(kind, d, guard) {
 export const FOCUS = Object.freeze({ LINE: 2.4, TURN: 5.6, NEAR: 4, FIRST: 1.3, EVERY: 6, PEEK: 0.9, PITCH: 0.7 });
 
 // Gestes de tâche dont les yeux restent sur l'ouvrage (la tête du clip s'incline déjà : le regard reste droit devant).
-export const TASK_EYES = /^(forge_hammer|sharpen|tend_fire|hoe|harvest|sow|dig|sweep|knead|wash|stir|wipe_mug|write_desk|read|carry|sit_eat|pray|kneel|crouch|mend|chop|saw)$/;
+export const TASK_EYES = /^(forge_hammer|forge_strike|sharpen|tend_fire|hoe|harvest|sow|dig|sweep|knead|wash|stir|wipe_mug|write_desk|read|carry|sit_eat|pray|kneel|crouch|mend|chop|saw)$/;
 
 // Quelqu'un d'occupé et le héros tout près depuis hn s (< 0 : loin) : le regarde-t-il ? Il le remarque après son temps de réaction, le
 // regarde FIRST s, puis lève les yeux de temps en temps (sauf first : en pleine conversation, seul le premier coup d'œil). t : horloge de l'être.

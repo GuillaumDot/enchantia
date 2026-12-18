@@ -4,7 +4,7 @@
 // reste que ce qui sert maintenant ; rien de grisé à l'écran. La voix choisit seule son meilleur mot (intimider à chances égales).
 export const PICK = Object.freeze({ side: 3, sure: 60, fair: 35 });
 export const WAIT = Object.freeze({ key: 'wait', grp: 'end', label: 'Finir le tour', ap: 0, icon: 'icon_wait' });
-const CTX = ['help', 'door', 'lob', 'shove', 'use']; // le geste du moment, dans cet ordre : relever ou panser, porte, lancer, pousser, objet
+const CTX = ['help', 'cling', 'door', 'lob', 'shove', 'use']; // le geste du moment, dans cet ordre : relever ou panser, s'accrocher à la wyrm, porte, lancer, pousser, objet
 const VOICE = { bluff: 0, reason: 1, mock: 2, trick: 3 }; // à chances égales : intimider d'abord ; céder n'est jamais le mot par défaut
 
 export const canDo = (a, ap) => !!a && !a.off && (a.ap | 0) <= ap;
@@ -22,7 +22,7 @@ export function bestVoice(opts) {
   return best || opts.find((o) => o.key === 'yield') || null;
 }
 
-// list = tous les gestes du tour [{ key, grp: strike|guard|voice|help|door|lob|shove|use, label, ap, off, hit?, best? }], ap = PA restants.
+// list = tous les gestes du tour [{ key, grp: strike|guard|voice|help|cling|door|lob|shove|use, label, ap, off, hit?, best? }], ap = PA restants.
 // -> { main, side: [≤ 3], rest: [le reste, pour le volet], more: un geste du volet est jouable }
 export function pickCombat(list, ap) {
   const strike = list.find((a) => a.grp === 'strike'), main = canDo(strike, ap) ? strike : WAIT, side = [];

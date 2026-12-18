@@ -13,10 +13,11 @@ import { weatherMods, lobPreview, lobExec, bashPreview, bashExec } from './comba
 import { talkPreview, talkExec } from './combat_talk.js';
 import { guardUp } from './guard_up.js';
 import { loadOf } from './body.js'; import { afflictTurn } from './afflict.js';
+import { clingPreview, clingExec, clingTurn, clingBack } from './cling.js'; // s'accrocher à la wyrm
 
 const C = MATH_CAPS, FL = C.FLAGS, O = {}, T = {}, BO = {};
 export const ENV = { shoveAp: 3, guardAp: 2, throwAp: 2, throwR: 6, guard: 20, guardCover: 35, pinned: 25, tree: 15, night: 15, stun: 3, hard: 2 };
-const KIND = { shove: 1, guard: 1, throw: 1, watch: 2, lob: 2, revive: 2, bash: 2, reason: 3, mock: 3, trick: 3, bluff: 3, yield: 3 }; // 2 : gestes des modules voisins (vigilance, lancer, relever, briser) ; 3 : parler (combat_talk.js)
+const KIND = { shove: 1, guard: 1, throw: 1, watch: 2, lob: 2, revive: 2, bash: 2, cling: 2, reason: 3, mock: 3, trick: 3, bluff: 3, yield: 3 }; // 2 : gestes des modules voisins (vigilance, lancer, relever, briser) ; 3 : parler (combat_talk.js)
 const clamp = (lo, hi, v) => (v < lo ? lo : v > hi ? hi : v);
 const cheb = (a, b) => Math.max(Math.abs(a.gridX - b.gridX), Math.abs(a.gridY - b.gridY));
 const cell = (s, x, y) => (s.cellAt ? s.cellAt(x, y) : getCell(s.grid, x, y));
@@ -80,7 +81,7 @@ export function envMods(s, ai, a, ti, d, w, res) {
   }
   if (guarding(s, ti)) { const gu = guardUp(s, ti), cov = ranged && backed(s, d, a), g = cov ? Math.max(ENV.guardCover, gu.pen) : gu.pen; pen += g; notes.push(`${cov ? 'Abrité' : gu.word} −${g}`); } // bouclier, lame ou esquive (guard_up.js)
   if (staggered(s, ti)) { pen -= 10; notes.push('Cible déséquilibrée +10'); }
-  pen -= flankMods(s, a, d, ti, notes); if (ranged) pen += weatherMods(s, a, d, w, notes); // de flanc, dans le dos ; vent de travers, brouillard
+  pen -= flankMods(s, a, d, ti, notes) + clingBack(s, ai, ti, notes); if (ranged) pen += weatherMods(s, a, d, w, notes); // de flanc, dans le dos ; vent de travers, brouillard
   const hurtArm = bodyOf(s, ai, a, BO).acc; if (hurtArm) { pen += hurtArm; notes.push(`Bras blessé −${hurtArm}`); }
   const ha = (cell(s, a.gridX, a.gridY) >> 12) & 3, hd = (cell(s, d.gridX, d.gridY) >> 12) & 3;
   if (ha > hd) notes.push(`Hauteur +${C.HEIGHT}`);
@@ -116,7 +117,7 @@ export function shoveInto(s, a, d, ti, out = {}) {
 export function envPreview(s, idx, act, apLeft, res) {
   const k = act.kind, t = act.targetIdx; res.notes = res.notes || [];
   if (KIND[k] === 3) return talkPreview(s, idx, act, apLeft, res);
-  if (KIND[k] === 2) return (k === 'watch' ? watchPreview : k === 'lob' ? lobPreview : k === 'revive' ? revivePreview : bashPreview)(s, idx, act, apLeft, res);
+  if (KIND[k] === 2) return (k === 'watch' ? watchPreview : k === 'lob' ? lobPreview : k === 'revive' ? revivePreview : k === 'cling' ? clingPreview : bashPreview)(s, idx, act, apLeft, res);
   const a = getNpc(s, idx, {});
   if (act.kind === 'guard') { res.ap = ENV.guardAp; res.ok = !!s.combat && apLeft >= res.ap && !guarding(s, idx); res.reason = res.ok ? '' : !s.combat ? 'target' : apLeft < res.ap ? 'ap' : 'done'; return res; }
   if (t == null || t < 0 || t >= s.npcCount || t === idx || (s.dv.getUint8(t * 64 + 63) & 7) < 2) { res.reason = 'target'; return res; }
@@ -146,7 +147,7 @@ function hurt(s, a, d, dmg, why) { s.events.push({ t: 'haptic', style: 'light', 
 export function envExec(s, cb, slot, idx, act, pv) {
   const E = cb ? env(cb) : null, t = act.targetIdx, k = act.kind;
   if (KIND[k] === 3) return talkExec(s, cb, slot, idx, act, pv);
-  if (KIND[k] === 2) return k === 'watch' ? watchExec(s, idx) : k === 'lob' ? lobExec(s, idx, act, pv) : k === 'revive' ? reviveExec(s, idx, act) : bashExec(s, idx, act);
+  if (KIND[k] === 2) return k === 'watch' ? watchExec(s, idx) : k === 'lob' ? lobExec(s, idx, act, pv) : k === 'revive' ? reviveExec(s, idx, act) : k === 'cling' ? clingExec(s, cb, slot, idx, act, pv) : bashExec(s, idx, act);
   if (act.kind === 'guard') { E.guard[slot] = 1; s.events.push({ t: 'guard', idx, tick: s.tick }); return { ok: true, kind: 'guard' }; }
   const a = getNpc(s, idx, {}), d = getNpc(s, t, {}), ts = cb ? slotOf(cb, t) : -1, roll = (lo, hi) => Math.floor(lo + s.rng() * (hi - lo + 1));
   setNpc(s, idx, { actionAnim: 2, targetId: t + 1 }); if (cb) s.memory.set(t, s.tick + C.COMBAT_MEMORY_S);
@@ -168,7 +169,7 @@ export function envExec(s, cb, slot, idx, act, pv) {
 
 // Début du tour d'un combattant (combat.endTurn) : la parade tombe, le déséquilibre coûte des PA.
 export function turnEnv(s, cb) {
-  afflictTurn(s, cb, cb.slots[cb.turn]); if (!cb.env) return 0; // le poison mord à chaque tour (afflict.js)
+  afflictTurn(s, cb, cb.slots[cb.turn]); clingTurn(s, cb); if (!cb.env) return 0; // la wyrm se démène sous son grimpeur (cling.js) // le poison mord à chaque tour (afflict.js)
   const k = cb.turn, st = cb.env.stun[k]; cb.env.guard[k] = 0; cb.env.stun[k] = 0;
   if (st) { cb.ap[k] = Math.max(0, cb.ap[k] - st); s.events.push({ t: 'stagger', idx: cb.slots[k], ap: st, tick: s.tick }); }
   return st;

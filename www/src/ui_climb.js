@@ -30,7 +30,7 @@ function ui(app) {
 export function climbStick(app, d) {
   const s = app.state, c = s && aloft(s, s.playerIdx); if (!c || c.ph === 'fly') return false;
   const r = steerClimb(s, d.dx, d.dy), U = ui(app);
-  if (r === 'no' && U.said !== 'no') climbToast(app, CLIMB_FR.over);
+  if ((r === 'no' || r === 'edge') && U.said !== r) climbToast(app, CLIMB_FR[r === 'no' ? 'over' : 'edge']);
   if (r) { U.said = r; if (r === 'over') hapticTap('light'); }
   return true;
 }

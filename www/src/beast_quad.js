@@ -5,6 +5,7 @@
 import * as THREE from '../vendor/three.module.min.js';
 import { clone as cloneSkinned } from '../vendor/SkeletonUtils.js';
 import { makeDriver } from './beast_gait.js';
+import './mob_life_fx.js'; // retouches des bêtes (fuite, alerte, brouter, boire, bond, mise à mort, menace, fausse charge, meute, boiterie ; coucher, soumission, jeux, toilette, flair ; retraite, rôde, curée), chaînées sur ANIM_HOOKS.beastPost
 
 const TPL = new Map();
 function comps(geo, mat) { // pièces connexes d'une primitive (sommets fusionnés par position)
@@ -77,7 +78,7 @@ function buildTemplate(src) { // .glb statique -> groupe skinné (géométries c
     B['hip' + i] = bone('Hip' + i, x, top, z, B.spine);
     B['knee' + i] = bone('Knee' + i, x, k.tmax > 0 ? (k.tmin + k.low) / 2 : k.low * 0.9, z, B['hip' + i]);
   });
-  B.head = bone('Neck', 0, C.by + (C.H - C.by) * 0.12, C.fz + 0.1, B.spine);
+  B.head = bone('Neck', 0, C.by + (C.H - C.by) * 0.12, C.fz + 0.1, B.spine); // muz (plus bas) reprend cette place
   B.tail = bone('Tail', 0, C.tz > -1e8 ? C.ty : C.by, C.tz > -1e8 ? C.tz : C.hz - 0.2, B.spine);
   const order = ['root', 'spine', 'hip0', 'knee0', 'hip1', 'knee1', 'hip2', 'knee2', 'hip3', 'knee3', 'head', 'tail'], bones = order.map((k) => B[k]);
   root.updateMatrixWorld(true);
@@ -89,7 +90,9 @@ function buildTemplate(src) { // .glb statique -> groupe skinné (géométries c
     const m = new THREE.SkinnedMesh(p.g, p.o.material); m.name = p.o.name; m.castShadow = m.receiveShadow = true; m.frustumCulled = false;
     root.add(m); m.bind(skel);
   }
-  root.userData.quad = { hipH: (C.cols[0].tmax + C.cols[2].tmax) / 2 || C.low * 2, halfW: Math.max(...C.cols.map((k) => Math.abs(k.max[0]))) + 0.05 };
+  let my = 1e9, mz = -1e9; for (const c of all) if (c.part === 'head') { my = Math.min(my, c.min[1]); mz = Math.max(mz, c.max[2]); } // pointe de la tête (museau), dans l'espace du cou
+  const ny = C.by + (C.H - C.by) * 0.12, nz = C.fz + 0.1, muz = mz > -1e8 ? [my - ny, mz - nz] : null; // beast_acts : le museau va au sol
+  root.userData.quad = { hipH: (C.cols[0].tmax + C.cols[2].tmax) / 2 || C.low * 2, halfW: Math.max(...C.cols.map((k) => Math.abs(k.max[0]))) + 0.05, muz };
   return root;
 }
 

@@ -17,7 +17,7 @@ const X = new THREE.Vector3(1, 0, 0), Y = new THREE.Vector3(0, 1, 0), Z = new TH
 function seedOf(u) { const h = Math.imul((u.entityId | 0) + 0x9e37, 0x85ebca6b) >>> 0; return (h % 1000) / 1000; }
 
 function initPose(L, u) {
-  const P = { b: {}, rest: {}, st: {}, md: [0, 0, 0], ankle: 0.09, t: seedOf(u) * 60, sd: seedOf(u), drop: 0 };
+  const P = { b: {}, rest: {}, st: {}, sl: [], md: [0, 0, 0], ankle: 0.09, t: seedOf(u) * 60, sd: seedOf(u), drop: 0 };
   for (const n of new Set(SWING.concat(LIFE, ['Hips', 'Foot_L', 'Foot_R', 'Neck', 'Head']))) { const b = L.root.getObjectByName(n); if (b) { P.b[n] = b; P.rest[n] = b.quaternion.clone(); } }
   const h = P.b.Hips; P.hy = h ? h.position.y : 0;
   if (h && P.b.Foot_L) P.ankle = footY(P, h);
@@ -30,16 +30,18 @@ function footY(P, h) { // hauteur du pied le plus bas, dans l'espace du parent d
   return Math.min(a, b);
 }
 
+// état de retouche par os créé une seule fois (q avant, q1 après, y du bassin) : aucune allocation par image (Safari iOS, GC)
+function stOf(P, n) { let s = P.st[n]; if (!s) { s = P.st[n] = { b: P.b[n], q: new THREE.Quaternion(), q1: new THREE.Quaternion(), on: false, yOn: false, y: 0, y1: 0 }; P.sl.push(s); } return s; }
 function undo(P) { // annule la retouche précédente là où le mixer n'a rien réécrit (os hors du clip actif)
-  for (const n in P.st) {
-    const s = P.st[n], b = P.b[n];
-    if (s.q && b.quaternion.equals(s.q1)) b.quaternion.copy(s.q);
-    if (s.y !== undefined && b.position.y === s.y1) b.position.y = s.y;
-    P.st[n] = {};
+  for (let i = 0; i < P.sl.length; i++) {
+    const s = P.sl[i], b = s.b;
+    if (s.on && b.quaternion.equals(s.q1)) b.quaternion.copy(s.q);
+    if (s.yOn && b.position.y === s.y1) b.position.y = s.y;
+    s.on = false; s.yOn = false;
   }
 }
-function mark(P, n) { const b = P.b[n], s = P.st[n] || (P.st[n] = {}); if (!s.q) s.q = b.quaternion.clone(); return b; }
-function seal(P) { for (const n in P.st) { const s = P.st[n], b = P.b[n]; if (s.q) s.q1 = b.quaternion.clone(); if (s.y !== undefined) s.y1 = b.position.y; } }
+function mark(P, n) { const b = P.b[n], s = stOf(P, n); if (!s.on) { s.q.copy(b.quaternion); s.on = true; } return b; }
+function seal(P) { for (let i = 0; i < P.sl.length; i++) { const s = P.sl[i]; if (s.on) s.q1.copy(s.b.quaternion); if (s.yOn) s.y1 = s.b.position.y; } }
 
 function amplify(P, n, k) { // écart au repos multiplié par k (angle-axe)
   const b = P.b[n]; if (!b) return;
@@ -78,7 +80,7 @@ export function postPose(R, L, u, dt) {
   if (G) { tilt(P, 'Spine', X, G.dip * ld * 1.4); tilt(P, 'Chest', Z, Math.sin(ph * Math.PI * 2) * G.sway); } // le buste plonge à l'appui, les épaules roulent d'un pied sur l'autre
   const h = P.b.Hips, hop = (md[2] > 0.02 && up === 1 ? Math.abs(Math.sin(t * (walking ? 6.5 : 4.2))) * 0.05 * md[2] * (walking || Math.sin(t * 0.7 + sd * 9) > 0 ? 1 : 0) : 0) - (G ? G.dip * 0.5 * ld : 0); // appui lourd : le bassin s'enfonce un peu
   if (h && P.b.Foot_L && (walking || idle)) { // pieds au sol : le pied d'appui touche le sol (le clip le laisse flotter à mi-pas)
-    const s = P.st.Hips || (P.st.Hips = {}); if (s.y === undefined) s.y = h.position.y;
+    const s = stOf(P, 'Hips'); if (!s.yOn) { s.y = h.position.y; s.yOn = true; }
     const lift = footY(P, h) - P.ankle, want = Math.max(0, Math.min(0.12, lift));
     P.drop = want; h.position.y -= want - hop;
   } else P.drop = 0;

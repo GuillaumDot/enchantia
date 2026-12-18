@@ -53,7 +53,7 @@ export function feedLifeFx(app, ev) {
     if (e.t === 'scuffle') {
       const a = meshes.get(e.a + 1), m = meshes.get(e.d + 1); k++;
       if (!a || !m || !close(m)) continue;
-      faceToward(a, m.position.x, m.position.z); playAction(a, 'attack', m);
+      faceToward(a, m.position.x, m.position.z); playAction(a, 'attack', m); if (e.dead && a.userData.beast) a.userData.killT = 1.5; // la morsure qui tue : il secoue sa prise (beast_pounce)
       if (!e.dead) { faceToward(m, a.position.x, a.position.z); playAction(m, 'hit', a); }
       spawnParticles(ctx.vfx, 'impact', m.position.x, m.position.y + 0.9, m.position.z, 4, 0.5, 1);
       spawnFloatingText(ctx.floatText, 'damage', `${e.dmg}`, m.position.x, m.position.y + 1.6, m.position.z);

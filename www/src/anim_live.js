@@ -16,6 +16,7 @@ import { opinionOf, toneOf } from './npc_bonds.js'; import { toneFor } from './r
 import { greetFor, fidgetFor, hitForce, hitZone, useGesture, actGesture } from './gesture.js'; import { talkGesture } from './restraint_fx.js';
 import { holdLook } from './body_focus.js'; import { fightLate } from './fight_fx.js'; import { feedSimAnim, stepSimAnim } from './anim_sim.js'; // gestes que réclame la simulation, contact du corps avec le décor
 import { bearingOf } from './bearing.js';
+import { takeHit } from './hit_body.js'; import { stagger } from './stagger_fx.js'; // la zone touchée réagit, un coup lourd fait tituber
 
 const FL = MATH_CAPS.FLAGS, CM = MATH_CAPS.CELL_M, N = {}, Q = [], KEEP = [], CALM = /^(idle|idle_breath)?$/, TALL = /^(horse|stag|cow|bear)$/;
 const SND = { chop: 'syn_chop', mine: 'syn_mine', build: 'syn_chop', saw: 'syn_chop' }; // le son tombe avec le coup de hache, de pic, de marteau
@@ -77,21 +78,22 @@ export function feedAnimFx(app, ev, hooks) {
       const m = get(e.d), a = get(e.a); if (!m) continue;
       const u = m.userData, dir = a ? rel(m, a.position.x, a.position.z) : undefined;
       u.shield = /^shield/.test(((s.ext[e.d] || {}).gear || {}).off || '');
-      if (flowOf(a) && flowOf(m) && /^(lie_hurt|knock_down)$/.test(u.rig.fu || '')) a.userData.strike = 'finish_down'; // il achève un homme à terre
+      if (flowOf(a) && flowOf(m) && /^(lie_hurt|knock_down|ground_guard)$/.test(u.rig.fu || '') && !/^finish_/.test(a.userData.strike || '')) a.userData.strike = 'finish_down'; // il achève un homme à terre (fight_more : un geste par arme)
       if (!e.dmg) { if (!fightLate(app, e, () => joltBody(m, dir, 0.35))) joltBody(m, dir, 0.35); continue; }
       u.hitK = hitForce(e.dmg, getNpc(s, e.d, N).maxHp, e.crit); u.hitZone = hitZone(e.part);
-      const k = 0.6 + u.hitK * 0.45; if (!fightLate(app, e, () => joltBody(m, dir, k + (u.hitK | 0) * 0.2))) joltBody(m, dir, k); // le buste encaisse quand le coup arrive (fight_fx.js)
+      const k = 0.6 + u.hitK * 0.45, hk = u.hitK, go = (late) => { joltBody(m, dir, late ? k + (u.hitK | 0) * 0.2 : k); takeHit(s, e, m, a, fightLate.blow(e), Math.max(hk, late ? u.hitK | 0 : 0), dir); };
+      if (!fightLate(app, e, () => go(1))) go(0); // le buste encaisse quand le coup arrive (fight_fx.js), la zone touchée aussi (hit_body.js)
     } else if (t === 'miss') {
       const m = get(e.d), a = get(e.a); if (!m || !a || getNpc(s, e.d, N).bitFlags & FL.ASLEEP || fightLate.def(e)) continue; // défense déjà choisie selon le coup (fight_fx.js)
       if (flowOf(m)) over(m, 'dodge', null, rel(m, a.position.x, a.position.z));
       else if (m.userData.beast && m.userData.rig && m.userData.rig.has('startle')) playAction(m, 'startle');
     } else if (t === 'shove') {
       const m = get(e.d), a = get(e.a); if (a) { face(a, m); over(a, 'push'); } if (!m) continue;
-      if (e.ok) { m.userData.hitK = 1; joltBody(m, a ? rel(m, a.position.x, a.position.z) : 0, 1); playAction(m, 'hit', a); }
+      if (e.ok) { m.userData.hitK = 1; joltBody(m, a ? rel(m, a.position.x, a.position.z) : 0, 1); playAction(m, 'hit', a); stagger.from(m, a, 1); }
       else if (a) over(m, 'dodge', null, rel(m, a.position.x, a.position.z));
     } else if (t === 'throw' || t === 'lob') { const a = get(e.a); if (e.x !== undefined && a) faceToward(a, e.x * CM, e.y * CM); else face(a, get(e.d)); over(a, 'throw'); }
     else if (t === 'bash') { const a = get(e.a); if (a && e.x !== undefined) faceToward(a, e.x * CM, e.y * CM); over(a, 'kick'); }
-    else if (t === 'stagger') over(get(e.idx), 'stagger_back');
+    else if (t === 'stagger') { const m = get(e.idx); if (over(m, 'stagger_back')) stagger.from(m, null, 1); }
     else if (t === 'care' || t === 'revive') { const a = get(t === 'care' ? e.a : e.by), d = get(t === 'care' ? e.d : e.idx); face(a, d); if (a && !over(a, 'heal_ally')) over(a, 'use'); }
     else if (t === 'daze') act(get(e.idx), 'daze', { for: 2.5 });
     else if (t === 'disarm') over(get(e.idx), 'disarm');
@@ -109,7 +111,8 @@ export function feedAnimFx(app, ev, hooks) {
       over(get(s.playerIdx), 'draw'); let k = 0;
       for (const i of s.combat.slots || []) { const m = i >= 0 && i !== s.playerIdx && getNpc(s, i, N).bitFlags & FL.HOSTILE ? get(i) : null; if (m && flowOf(m) && k < 2) over(m, k++ ? 'taunt' : 'war_cry'); }
       for (const i of (s.combat.pre && s.combat.pre.sur) || []) { const m = get(i); if (flowOf(m)) over(m, 'stagger_back'); else if (m && m.userData.rig && m.userData.rig.has && m.userData.rig.has('startle')) playAction(m, 'startle'); } // pris au dépourvu (initiative.js)
-    } else if (t === 'talk' || t === 'yield' || t === 'enrage' || t === 'spurn' || t === 'shaken') { const i = t === 'talk' ? e.a : e.idx, m = get(i), g = talkGesture(s, e); if (g && flowOf(m)) { if (t === 'talk') face(m, get(e.d)); over(m, g); } } // retenue au combat (restraint_fx.js)
+    } else if (t === 'yield' && fightLate.own && fightLate.own(e)) continue; // la reddition jouée pas à pas (fight_end.js)
+    else if (t === 'talk' || t === 'yield' || t === 'enrage' || t === 'spurn' || t === 'shaken') { const i = t === 'talk' ? e.a : e.idx, m = get(i), g = talkGesture(s, e); if (g && flowOf(m)) { if (t === 'talk') face(m, get(e.d)); over(m, g); } } // retenue au combat (restraint_fx.js)
     else if (t === 'standoff') { const m = get(e.idx); if (flowOf(m) && !s.combat) { face(m, get(s.playerIdx)); over(m, e.k === 'pass' ? 'nod' : e.idx & 1 ? 'taunt' : 'arms_crossed'); } } // il tient tête, ou il laisse passer (threat.js)
   }
 }

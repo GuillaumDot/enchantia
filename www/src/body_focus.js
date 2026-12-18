@@ -3,7 +3,7 @@
 // yeux sur l'ouvrage, celui qui prend, ouvre, flatte ou montre regarde la chose. Le héros qui passe tout près d'eux est remarqué d'un coup
 // d'œil, puis de loin en loin ; il ne capte plus tous les regards à 7 m. Héros et PNJ suivent la même règle.
 //  - holdLook(m, tg) : tenir le regard de m sur tg = { m: mesh | x, z, h (hauteur au-dessus de ses pieds), sec, pri (0 ambiance, 1 geste,
-//    2 échange), face (se tourner du corps), spk (s de parole), nod, nodAt (hochement à cet instant) } ; une cible plus forte n'est pas chassée ;
+//    2 échange), face (se tourner du corps), open (rad : le corps tourné de côté, les yeux sur la cible), spk (s de parole), nod, nodAt } ; une cible plus forte n'est pas chassée ;
 //  - chatLook(L, A, B, text, h, tone) : A dit text à B (bavardage, rencontre) : B et le cercle regardent A, A parle avec le corps ;
 //  - sceneLook(u, a, aware, d2, px, pz, dt) : par image et par PNJ proche (npc_life) : héros à portée, ouvrage ; circleLook(L) : le cercle ;
 //  - lookOf(u, m, dt, out) : par image (npc_life.npcPost) : la cible du regard, son code, le tangage voulu ; faceOf : se tourner du corps ;
@@ -23,14 +23,17 @@ export function holdLook(m, tg) {
   const u = m.userData, f = u.fcs, pri = tg.pri | 0;
   if (live(f) && (f.pri | 0) > pri) return false; // il regarde déjà quelque chose de plus fort
   if (f && f.spk && !(tg.spk > 0)) u.spk = 0;
-  u.fcs = { m: tg.m && tg.m !== m ? tg.m : null, x: tg.x, z: tg.z, h: tg.h ?? 0.9, sec: tg.sec || 1.6, t: 0, pri, face: !!tg.face, spk: tg.spk || 0, nod: tg.nod || 0, nodAt: tg.nodAt ?? -1 };
+  const F = u.fcsB || (u.fcsB = {}); // un seul objet de regard par corps, réécrit (pas d'allocation à chaque appel)
+  F.m = tg.m && tg.m !== m ? tg.m : null; F.x = tg.x; F.z = tg.z; F.h = tg.h ?? 0.9; F.sec = tg.sec || 1.6; F.t = 0; F.pri = pri; F.face = !!tg.face; F.spk = tg.spk || 0; F.nod = tg.nod || 0; F.nodAt = tg.nodAt ?? -1; F.open = tg.open || 0;
+  u.fcs = F;
   return true;
 }
 
 export function chatLook(L, A, B, text, h, tone) {
   if (!A || !B || A === B) return;
-  holdLook(A, { m: B, sec: FOCUS.TURN, pri: 2, face: true, spk: FOCUS.LINE });
-  holdLook(B, { m: A, sec: FOCUS.TURN, pri: 2, face: true, nod: listenBeat(text, h >>> 0), nodAt: FOCUS.LINE }); // il écoute, réagit à la fin
+  const op = chatLook.stand ? chatLook.stand(A, B, tone, h >>> 0) : 0; // la bonne distance, les corps ouverts en V (talk_body.js)
+  holdLook(A, { m: B, sec: FOCUS.TURN, pri: 2, face: true, spk: FOCUS.LINE, open: op });
+  holdLook(B, { m: A, sec: FOCUS.TURN, pri: 2, face: true, nod: listenBeat(text, h >>> 0), nodAt: FOCUS.LINE, open: -op }); // il écoute, réagit à la fin
   const R = A.userData.rig, g = speechGesture(text, tone || '', h >>> 0);
   if (g && R && R.flow && R.has(g) && !LOW.test(A.userData.act || '') && !(A.userData.spd > 0.3)) R.play(A, g); // debout : la main appuie ce qu'il dit
   if (L && L.near) for (const it of L.near) { // le cercle tourne les yeux vers celui qui parle
@@ -88,7 +91,7 @@ export function lookOf(u, m, dt, out) {
 export function faceOf(u, m) {
   const f = u.fcs; if (!live(f) || !f.face || LOW.test(u.act || '') || u.spd > 0.3) return undefined;
   const x = f.m ? f.m.position.x : f.x, z = f.m ? f.m.position.z : f.z;
-  return Math.hypot(x - m.position.x, z - m.position.z) > 0.3 ? Math.atan2(x - m.position.x, z - m.position.z) : undefined;
+  return Math.hypot(x - m.position.x, z - m.position.z) > 0.3 ? Math.atan2(x - m.position.x, z - m.position.z) + (f.open || 0) : undefined; // open : corps ouvert de côté, les yeux restent sur l'autre
 }
 
 // Tangage lissé de la tête (ressort critique) vers pt ; rend la valeur à ajouter au hochement.

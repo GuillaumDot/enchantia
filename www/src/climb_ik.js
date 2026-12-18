@@ -8,6 +8,7 @@ import * as THREE from '../vendor/three.module.min.js';
 import { ANIM_HOOKS } from './anim_blend.js';
 
 export const CLIMB_IK = Object.freeze({ elbow: [0.7, 0.3, -0.7], knee: [0.75, -0.55, 0.2] }); // [en dehors, hors de la paroi, en haut]
+const IK_MAX = 0.97; // allonge au plus : 0,97 x (L1 + L2)
 const LIMBS = [['UpperArm_L', 'LowerArm_L', 'Hand_L'], ['UpperArm_R', 'LowerArm_R', 'Hand_R'], ['UpperLeg_L', 'LowerLeg_L', 'Foot_L'], ['UpperLeg_R', 'LowerLeg_R', 'Foot_R']];
 const NAMES = ['Hips'].concat(...LIMBS), UP = new THREE.Vector3(0, 1, 0);
 const vS = new THREE.Vector3(), vK = new THREE.Vector3(), vE = new THREE.Vector3(), vT = new THREE.Vector3(), vA = new THREE.Vector3(), vB = new THREE.Vector3(), vN = new THREE.Vector3(), vP = new THREE.Vector3(), vR = new THREE.Vector3();
@@ -34,7 +35,7 @@ export function twoBone(C, j, T, pole, w, wp = w) {
   const [nu, nl, ne] = LIMBS[j], U = C.b[nu], K = C.b[nl], E = C.b[ne];
   U.getWorldPosition(vS); K.getWorldPosition(vK); E.getWorldPosition(vE); E.getWorldQuaternion(qW);
   vT.lerpVectors(vE, T, w); // le poids déplace la cible : le membre glisse de la pose du clip à la prise, sans saut
-  const l1 = vS.distanceTo(vK), l2 = vK.distanceTo(vE), d = clamp(vS.distanceTo(vT), Math.abs(l1 - l2) + 0.02, l1 + l2 - 0.005);
+  const l1 = vS.distanceTo(vK), l2 = vK.distanceTo(vE), d = clamp(vS.distanceTo(vT), Math.abs(l1 - l2) + 0.02, IK_MAX * (l1 + l2)); // jamais tendu à fond : pas de claquement du coude ni du genou
   vA.copy(vS).sub(vK).normalize(); vB.copy(vE).sub(vK).normalize();
   const cur = Math.acos(clamp(vA.dot(vB), -1, 1)), want = Math.acos(clamp((l1 * l1 + l2 * l2 - d * d) / (2 * l1 * l2), -1, 1));
   vN.crossVectors(vA, vB); if (vN.lengthSq() < 1e-6) vN.crossVectors(vA, pole); // membre tendu : n'importe quel axe du plan, le côté se règle après
@@ -57,7 +58,7 @@ function climbPost(R, L, u, dt, mesh) {
   if (G.w[0] + G.w[1] < 0.01) return;
   const n = G.n, e = CLIMB_IK.elbow, k = CLIMB_IK.knee; vO.crossVectors(UP, n).normalize(); // droite du grimpeur (face à la paroi)
   for (let j = 0; j < 4; j++) {
-    const w = G.w[j > 1 ? 1 : 0], c = j > 1 ? k : e, side = j & 1 ? 1 : -1; if (w < 0.01) continue;
+    const w = G.w[j > 1 ? 1 : 0] * (G.wl ? G.wl[j] : 1), c = j > 1 ? k : e, side = j & 1 ? 1 : -1; if (w < 0.01) continue; // wl : une main lâchée pour la secouer (climb_cog.js)
     vQ.copy(vO).multiplyScalar(side * c[0]).addScaledVector(n, c[1]).addScaledVector(UP, c[2]);
     twoBone(C, j, G.P[j], vQ, w);
   }

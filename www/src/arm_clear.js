@@ -52,8 +52,9 @@ ANIM_HOOKS.rigLast = (R, L, u, dt, mesh) => {
   for (const [sd, sg] of SIDES) {
     const B = BN[sd], held = L.sock['Socket_Hand' + sd] && L.sock['Socket_Hand' + sd].children.length; if (!B.ua || !B.la || !B.ha) continue;
     const busy = u.fight || held || (rs && rs[sd].w > 0); // la main qui va à l'objet (dégainer, rengainer) : contact voulu ; l'autre bras reste dégagé
-    if (look) { A['w' + sd] = 0; if (P.length && !busy) { B.ua.updateWorldMatrix(true, true); A['w' + sd] = need(B, P, hips.matrixWorld); } }
-    const want = busy ? 0 : A['w' + sd] || 0; A[sd] += (want - A[sd]) * Math.min(1, dt * CLEAR.rate); if (A[sd] < 1e-4) { A[sd] = 0; continue; }
+    const onHold = u.grip && u.grip.w[0] * (u.grip.wl ? u.grip.wl[sd === 'L' ? 0 : 1] : 1) > 0.5; // en grimpe, la main sur sa prise ne s'écarte pas (climb_ik.js)
+    if (look) { A['w' + sd] = 0; if (P.length && !busy && !onHold) { B.ua.updateWorldMatrix(true, true); A['w' + sd] = need(B, P, hips.matrixWorld); } }
+    const want = busy || onHold ? 0 : A['w' + sd] || 0; A[sd] += (want - A[sd]) * Math.min(1, dt * CLEAR.rate); if (A[sd] < 1e-4) { A[sd] = 0; continue; }
     B.ua.quaternion.multiply(qT.setFromAxisAngle(Z, sg * A[sd])); B.ua.updateWorldMatrix(false, true); // écarté à l'épaule, comme human_pose.tilt
   }
 };

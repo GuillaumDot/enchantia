@@ -12,6 +12,7 @@ const vS = new THREE.Vector3(), vE = new THREE.Vector3(), vH = new THREE.Vector3
 const vC = new THREE.Vector3(), vF = new THREE.Vector3(), vL = new THREE.Vector3(), vR = new THREE.Vector3(), GL = { hand: 'L', p: new THREE.Vector3() }, GR = { hand: 'R', p: new THREE.Vector3() };
 const qP = new THREE.Quaternion(), qD = new THREE.Quaternion(), qM = new THREE.Quaternion(), q0 = new THREE.Quaternion(), X = new THREE.Vector3(1, 0, 0), Z = new THREE.Vector3(0, 0, 1);
 const sm = (x) => x * x * (3 - 2 * x), clamp = (x, a, b) => Math.max(a, Math.min(b, x));
+const ARM = { L: ['UpperArm_L', 'LowerArm_L', 'Hand_L'], R: ['UpperArm_R', 'LowerArm_R', 'Hand_R'] }, JOLT = ['Spine', 'Chest'], JOLT_K = [0.45, 0.55], SIDES = ['L', 'R']; // noms prêts : aucune chaîne ni tableau créé par image
 export const TOUCH = { sound: null }; // sound(nom d'événement, mesh, clip) : branché par anim_live.js
 
 function init(L) { const T = { b: {}, q0: {}, q1: {}, on: [] }; for (const n of NAMES) { T.b[n] = L.root.getObjectByName(n); T.q0[n] = new THREE.Quaternion(); T.q1[n] = new THREE.Quaternion(); } L.touch = T; return T; }
@@ -27,7 +28,7 @@ function rigPre(R, L) { // avant les retouches de pose : on défait les nôtres
 }
 
 function reach(T, L, r, w) { // bras « r.hand » : la main va vers r.p (monde), dosé par w
-  const s = r.hand === 'L' ? '_L' : '_R', U = T.b['UpperArm' + s], F = T.b['LowerArm' + s], H = T.b['Hand' + s]; if (!U || !F || !H) return;
+  const A = r.hand === 'L' ? ARM.L : ARM.R, U = T.b[A[0]], F = T.b[A[1]], H = T.b[A[2]]; if (!U || !F || !H) return;
   U.getWorldPosition(vS); F.getWorldPosition(vE); H.getWorldPosition(vH); vT.copy(r.p);
   if (r.tip) H.localToWorld(vH.set(0, r.tip * 0.273, 0)); // r.tip : c'est le bout des doigts qui va sur la cible (la main fait 0,6 avant-bras le long de son os, où que le clip plie le poignet), le poignet reste en retrait : rien ne rentre dans ce qu'on touche
   const l1 = vS.distanceTo(vE), l2 = vE.distanceTo(vH);
@@ -35,10 +36,10 @@ function reach(T, L, r, w) { // bras « r.hand » : la main va vers r.p (monde),
   vA.copy(vS).sub(vE).normalize(); vB.copy(vH).sub(vE).normalize();
   const cur = Math.acos(clamp(vA.dot(vB), -1, 1)), want = Math.acos(clamp((l1 * l1 + l2 * l2 - d * d) / (2 * l1 * l2), -1, 1));
   vN.crossVectors(vA, vB); if (vN.lengthSq() < 1e-6) vN.copy(X).applyQuaternion(L.root.getWorldQuaternion(qM)); vN.normalize();
-  qD.setFromAxisAngle(vN, (want - cur) * w); turnWorld(T, 'LowerArm' + s, qD); // le coude s'ouvre ou se ferme : la main est à la bonne distance de l'épaule
+  qD.setFromAxisAngle(vN, (want - cur) * w); turnWorld(T, A[1], qD); // le coude s'ouvre ou se ferme : la main est à la bonne distance de l'épaule
   vH.sub(vE).applyQuaternion(qD).add(vE);
   vA.copy(vH).sub(vS).normalize(); vB.copy(vT).sub(vS).normalize();
-  qD.setFromUnitVectors(vA, vB); qM.identity().slerp(qD, w); turnWorld(T, 'UpperArm' + s, qM); // l'épaule amène la main sur la cible
+  qD.setFromUnitVectors(vA, vB); qM.identity().slerp(qD, w); turnWorld(T, A[0], qM); // l'épaule amène la main sur la cible
 }
 
 // Une charge tenue à bras (u.hold, gfx_tote.js) : { l, r : où vont les mains, Vector3 du monde (ou [gauche, haut, devant] en m dans le
@@ -51,8 +52,8 @@ function hold(T, L, u, h, dt, mesh) {
   const C = T.b.Chest; if (!C) return;
   L.root.updateWorldMatrix(true, true); C.getWorldPosition(vC); mesh.getWorldQuaternion(qM); vF.set(0, 0, 1).applyQuaternion(qM); vL.set(1, 0, 0).applyQuaternion(qM);
   if (h.put && T.b.Hand_R) { T.b.Hand_R.getWorldPosition(vR); h.put(vC, vF, vR, mesh); }
-  for (const s of ['L', 'R']) {
-    const q = s === 'L' ? h.l : h.r; if (!q || h.k < 0.01) continue;
+  for (let i = 0; i < 2; i++) {
+    const s = SIDES[i], q = s === 'L' ? h.l : h.r; if (!q || h.k < 0.01) continue;
     const g = s === 'L' ? GL : GR; g.tip = h.tip || 0;
     if (q.isVector3) g.p.copy(q); else { g.p.copy(vC).addScaledVector(vL, q[0]).addScaledVector(vF, q[2]); g.p.y += q[1]; }
     reach(T, L, g, h.k);
@@ -67,8 +68,8 @@ function rigPost(R, L, u, dt, mesh) {
     if (j.t > 1.4 || !T.b.Spine) u.jolt = null;
     else {
       mesh.getWorldQuaternion(qM);
-      for (const [n, k] of [['Spine', 0.45], ['Chest', 0.55]]) { // pas la tête : npc_life.js y pose déjà le regard
-        if (!T.b[n]) continue;
+      for (let i = 0; i < 2; i++) { // pas la tête : npc_life.js y pose déjà le regard
+        const n = JOLT[i], k = JOLT_K[i]; if (!T.b[n]) continue;
         vA.copy(X).applyQuaternion(qM); qD.setFromAxisAngle(vA, j.x * k); vA.copy(Z).applyQuaternion(qM); q0.setFromAxisAngle(vA, j.z * k); qD.multiply(q0);
         const b = mark(T, n); b.parent.getWorldQuaternion(qP); q0.copy(qP).invert().multiply(qD).multiply(qP); b.quaternion.premultiply(q0);
       }
@@ -94,8 +95,9 @@ export function joltBody(mesh, dir, k = 1) {
 // La main ira sur le point (x, y, z) du monde : elle y arrive en opt.in s (l'instant « ev » du clip), y reste opt.hold, repart en opt.out.
 export function reachFor(mesh, x, y, z, opt = {}) {
   const u = mesh.userData; if (!u.rig) return null;
-  u.reach = { p: new THREE.Vector3(x, y, z), hand: opt.hand || 'R', t: 0, a: opt.in || 0.5, h: opt.hold ?? 0.15, r: opt.out || 0.35, k: opt.k ?? 1 };
-  return u.reach;
+  const r = u.reachB || (u.reachB = { p: new THREE.Vector3() }); // un seul objet par corps, réécrit
+  r.p.set(x, y, z); r.hand = opt.hand || 'R'; r.t = 0; r.a = opt.in || 0.5; r.h = opt.hold ?? 0.15; r.r = opt.out || 0.35; r.k = opt.k ?? 1;
+  u.reach = r; return r;
 }
 
 ANIM_HOOKS.rigPre = rigPre;

@@ -521,7 +521,7 @@ Object.assign(EXPORTS, {
   foot_plant: 'FOOT groundUnder',
   walk_fx: 'WALK agileOf stepWalkFx',
   wild_mv: 'WILD wildAt wildById wildOf',
-  climb_holds: 'HOLD LIMB holdOf holdAt rankAt limbsAt stepLimbs pullRhythm',
+  climb_holds: 'HOLD LIMB holdOf holdAt rankAt limbsAt stepLimbs pullRhythm SWAY sideLimbs',
   climb_grip: 'GRIP gripMesh castGrip stepGrip dropGrip trisOf eachSolid',
   climb_ik: 'CLIMB_IK twoBone',
   decor_field: 'FIELD fieldJob runJob buildField fieldAt',
@@ -700,6 +700,64 @@ Object.assign(EXPORTS, {
   cart_camp: 'BIV pitchCamp stepBivouac cartSleeps',
   gfx_bivouac: 'campDrivers' });
 // <<< mine et corons
+// >>> anim : listes ajoutées à part, pour ne pas heurter les lignes partagées (tools/addmod.mjs)
+CORE.push('fight_read', 'clips_guard', 'hit_read', 'clips_fall', 'climb_land', 'climb_side', 'clips_climb2', 'body_k', 'clips_pnj', 'beast_phase', 'herd_run', 'mob_pose', 'mob_pack', 'clips_p2', 'clips_fight2', 'climb_look', 'beast_lie', 'mob_life', 'heed', 'brag', 'climb_boost', 'cling'); ALL.push('fight_read', 'strike_fx', 'clips_guard', 'hit_read', 'clips_fall', 'rig_add', 'stagger_fx', 'hit_body', 'fight_tire', 'climb_land', 'climb_cog', 'climb_drop', 'climb_side', 'clips_climb2', 'body_k', 'gait_mods', 'clips_pnj', 'idle_vary', 'react_fx', 'talk_body', 'work_fx', 'beast_phase', 'herd_run', 'herd_fx', 'beast_acts', 'beast_pounce', 'mob_pose', 'mob_pack', 'mob_fx', 'clips_p2', 'gait_env', 'idle_mood', 'work_more', 'talk_more', 'clips_fight2', 'fight_more', 'fight_ring', 'fight_end', 'climb_look', 'climb_look_fx', 'beast_lie', 'beast_rest', 'beast_groom', 'mob_life', 'mob_life_fx', 'heed', 'heed_fx', 'brag', 'brag_fx', 'climb_boost', 'climb_tired', 'boost_fx', 'cling', 'cling_fx');
+Object.assign(EXPORTS, {
+  fight_read: 'READ HEAVY warpOf warpT warpK lockLeft stopOf guardDir guardClip cutOf',
+  strike_fx: 'strikeAt halt',
+  clips_guard: 'GUARD_CLIPS',
+  hit_read: 'HIT TIRE spring kick hitAmp hitW zoneOf sideOf stepsOf stepLen stepAt upOf tireCost tireMul tireBase breathOf',
+  clips_fall: 'FALL_CLIPS',
+  rig_add: 'addOf addAxes addTurn addLift addDrop addUndo addBlend addMove',
+  stagger_fx: 'STAGGER stagger stepStagger',
+  hit_body: 'HB hitBody takeHit deflect stepHitBody',
+  fight_tire: 'tireAdd stepTire',
+  climb_land: 'LAND landOf dropT dropAt',
+  climb_cog: 'COG',
+  climb_drop: 'dropBody stepDrop',
+  climb_side: 'SIDE SIDE_FALL sideOf sideTo startSide slipOn stepSide SIDE_DROP',
+  clips_climb2: 'CLIMBS2',
+  body_k: 'limbOf bodyKOf',
+  gait_mods: 'GAITM',
+  clips_pnj: 'PNJ_CLIPS',
+  idle_vary: 'IDLEV',
+  react_fx: 'STARTLE startle',
+  talk_body: 'TALKB standOff',
+  work_fx: 'WORKS WORKFX workRate',
+  beast_phase: 'BGAIT BPH gaitMix legAt gaitRate clampHip clampKnee watchUp',
+  herd_run: 'HRUN fleeLag fleeStep stalkHold',
+  herd_fx: 'HERDFX srcYaw',
+  beast_acts: 'ACTS',
+  beast_pounce: 'POUNCE pounceAt',
+  mob_pose: 'BSTRIKE MOBP strikeLen contactOf reachZ strikePose bluffAt limpLeg',
+  mob_pack: 'PACK packRank packCell circleStep',
+  mob_fx: 'bluff packCue packCall feedMob',
+  clips_p2: 'P2_CLIPS',
+  gait_env: 'GENV',
+  idle_mood: 'IMOOD feedFear',
+  work_more: 'WMORE feedWork',
+  talk_more: 'TMORE feedP2',
+  clips_fight2: 'FINISH FIGHT2_CLIPS',
+  fight_more: 'FMORE stepMore',
+  fight_ring: 'RING foesNear stepRing',
+  fight_end: 'FEND feedEnd stepEnd',
+  climb_look: 'LOOK lookOn lookStep feedLook stepLook',
+  climb_look_fx: 'CLOOK stepLookFx',
+  beast_lie: 'BLIE BP2 canid lieNew lieStep lieTilt cueAt subHold upwind',
+  beast_rest: '',
+  beast_groom: 'stepBeastEnv feedBeast',
+  mob_life: 'MOB2 nightOf prowlStop prowlAim feedAt glitchGap floatAt routFoe',
+  mob_life_fx: 'stepMobEnv feedMob2',
+  heed: 'HEED heedGap scanPick peekPhase chewN chewAt',
+  heed_fx: 'stepHeed',
+  brag: 'BRAG bragGap showAt weightAt',
+  brag_fx: 'feedBrag stepBrag',
+  climb_boost: 'BOOST boostH boostBy boostPlan boostStart stepBoost',
+  climb_tired: 'HANGT hangTired',
+  boost_fx: 'BOOSTFX stepBoostFx',
+  cling: 'CLING clingOf clingTarget clingPreview clingExec clingBack clingKeep clingTurn clingAi',
+  cling_fx: 'CLINGFX clingSeat feedCling stepClingFx clingPost' });
+// <<< anim
 // >>> faune : listes ajoutées à part, pour ne pas heurter les lignes partagées (tools/addmod.mjs)
 CORE.push('fauna', 'fauna_seed', 'fauna_ghoul', 'fauna_life', 'fauna_fate', 'fauna_need'); ALL.push('fauna', 'fauna_seed', 'fauna_ghoul', 'fauna_life', 'fauna_fate', 'fauna_need');
 Object.assign(EXPORTS, {
@@ -2311,9 +2369,11 @@ await test('Animations vivantes : cadence calée sur la simulation, humeurs, all
   const run = (t) => { for (let k = 0; k < t * 60; k++) D.update(1 / 60, mesh); };
   run(1); const y0 = parts.spine.position.y; mesh.userData.mood = 'stalk'; run(2); assert(parts.spine.position.y < y0 - 0.05, 'traque : ventre à terre');
   mesh.userData.mood = ''; mesh.userData.spd = 6; run(1.5); assert(D.gw[2] > 0.9 && D.pant > 0.2, 'galop et essoufflement');
-  mesh.userData.spd = 0; run(1); D.play(mesh, 'attack'); run(0.25); assert(parts.spine.rotation.x < -0.4, 'l\'ours se cabre pour frapper');
+  mesh.userData.spd = 0; run(1); const yr = parts.spine.position.y; D.play(mesh, 'attack'); run(0.45); assert(parts.spine.rotation.x < -0.2 && parts.spine.rotation.x >= -0.29 && parts.spine.position.y > yr + 0.05, 'l\'ours se dresse pour frapper (tronc à -0,28 au plus) ' + parts.spine.rotation.x.toFixed(2));
   D.play(mesh, 'die', -1); run(0.15); assert(D.dead < 0.1 && parts.legs[0].knee.rotation.x > 0.2, 'les pattes cèdent d\'abord'); run(1); assert(D.dead === 1 && D.side === -1, 'puis le flanc');
   assert(Object.keys(BG.SPECIES).length >= 10 && D.has('graze') && D.has('wake'), 'espèces et clips');
+  const herd = [11, 12, 13].map((id) => { const d = BG.makeDriver(parts, { hipH: 0.6, halfW: 0.3 }), m = { scale: { x: 1 }, rotation: { y: 0 }, userData: { entityId: id, kind: 'sheep', spd: 1, mood: '' } }; for (let k = 0; k < 30; k++) d.update(1 / 60, m); return d.ph; });
+  assert(herd[0] !== herd[1] && herd[1] !== herd[2] && herd[0] !== herd[2], 'troupeau : chaque bête a sa phase de pas (jamais au pas ensemble)');
   // décors : chute de l'arbre continue, de 0 à l'horizontale ; herbe foulée par les êtres visibles les plus proches
   let prev = 0; for (let t = GD.FELL.shake; t < GD.FELL.shake + GD.FELL.fall; t += 0.05) { const a = GD.fellAngle(t); assert(a >= prev - 1e-9, 'la chute ne revient pas en arrière'); prev = a; }
   assert(Math.abs(GD.fellAngle(0.1)) < 0.03 && Math.abs(GD.fellAngle(9) - 1.5) < 1e-9, 'frémit puis se couche');
@@ -3630,9 +3690,11 @@ await test('Gestes et transitions : clips de la bibliothèque, passages de postu
   const parts = { root: o(), spine: o(), head: o(), tail: o(), legs: [0, 1, 2, 3].map((i) => ({ hip: o(), knee: o(), front: i < 2 })) };
   const D = BG.makeDriver(parts, { hipH: 1.1, halfW: 0.3 }), bm = { scale: { x: 1 }, rotation: { y: 0 }, userData: { entityId: 5, kind: 'horse', spd: 0, mood: '' } }, brun = (t) => { for (let k = 0; k < t * 60; k++) D.update(1 / 60, bm); };
   for (const n of ['pet', 'feed', 'drink', 'startle', 'threat']) assert(D.has(n), 'geste de bête ' + n);
-  brun(1); const h0 = parts.head.rotation.x; D.play(bm, 'drink'); brun(1.2); assert(parts.head.rotation.x > h0 + 0.6, 'elle boit : museau à l\'eau'); brun(1.6); assert(Math.abs(parts.head.rotation.x - h0) < 0.25, 'puis relève la tête');
+  const D2 = BG.makeDriver(parts, { hipH: 1.1, halfW: 0.3 }), run2 = (t) => { for (let k = 0; k < t * 60; k++) D2.update(1 / 60, bm); }; // boire : sa propre horloge (3 à 6 s)
+  run2(1); const hd = parts.head.rotation.x; D2.play(bm, 'drink'); run2(1.2); assert(parts.head.rotation.x > hd + 0.6 && D2.drD >= 3 && D2.drD <= 6, 'elle boit 3 à 6 s : museau à l\'eau'); run2(D2.drD - 1.2 + 0.5); assert(parts.head.rotation.x < hd + 0.45, 'puis relève la tête (au plus, elle flaire le sol)');
+  brun(1); const h0 = parts.head.rotation.x; brun(2.8);
   D.play(bm, 'pet'); brun(1.1); assert(parts.head.rotation.x < h0 - 0.1, 'caresse : elle tend la tête'); brun(1.5);
-  D.play(bm, 'threat'); brun(0.7); assert(parts.spine.rotation.x < -0.3, 'le cheval menacé se cabre'); brun(1.5);
+  D.play(bm, 'threat'); brun(0.7); assert(parts.spine.rotation.x < -0.15 && parts.spine.rotation.x >= -0.29 && Math.min(parts.legs[0].hip.rotation.x, parts.legs[1].hip.rotation.x) < -0.6, 'le cheval menacé se cabre en battant des antérieurs'); brun(1.5);
   bm.userData.kind = 'boar'; D.play(bm, 'threat'); brun(0.7); assert(parts.head.rotation.x > 0.5 && Math.abs(parts.spine.rotation.x) < 0.2, 'le sanglier baisse la hure et gratte le sol'); brun(1.5);
   bm.userData.kind = 'horse'; bm.userData.spd = 1.6; brun(1.5);
   const knee = (pull) => { let m = 0; for (let k = 0; k < 270; k++) { if (pull) bm.userData.pull = 3; D.update(1 / 60, bm); if (k >= 90) m = Math.max(m, Math.abs(parts.legs[0].knee.rotation.x)); } return m; };
@@ -6618,6 +6680,8 @@ await test('Regard tenu : ceux qui se parlent se regardent, le cercle regarde qu
   let nd = 0; post([A, B, C], 2.2, () => { nd = Math.min(nd, B.userData.nd || 0); });
   assert(nd < -0.02 && A.userData.spk === 0, 'la question finie, celui qui écoute relève la tête ; l\'autre a fini de parler');
   assert(!FO.holdLook(B, { x: 9, z: 9, pri: 1 }) && B.userData.fcs.m === A, 'un geste ne chasse pas un échange en cours');
+  const Z0 = { userData: {} }; FO.holdLook(Z0, { x: 1, z: 1, pri: 1 }); const f1 = Z0.userData.fcs; FO.holdLook(Z0, { x: 2, z: 2, pri: 1 });
+  assert(Z0.userData.fcs === f1 && f1.x === 2 && f1.t === 0, 'un seul objet de regard par corps, réécrit (aucune allocation par appel)');
   // l'ouvrier à l'enclume : le héros à 6 m ne capte plus son regard ; tout près, un coup d'œil, puis les yeux reviennent à l'ouvrage
   const W = mk(20, 10, 10, 0, 'forge_hammer'), wa = { act: 'work', arrived: true }; let hx = 14, hz = 15;
   const scene = () => { const d2 = (hx - 10) ** 2 + (hz - 10) ** 2; FO.sceneLook(W.userData, wa, true, d2, hx, hz, 1 / 30); };
@@ -8150,6 +8214,933 @@ await test('Lot 132-134 : un tort grave que l\'île retient (vol, meurtre d\'un 
   assert(/cause: 'murder', wit: seen/.test(await src('takedown')) && /cause: 'murder', wit: \[\]/.test(await src('assassin_hunt')), 'le geste dit qui l\'a vu (takedown, assassin_hunt)');
 });
 // <<< tests lot 132-134
+// >>> tests anim réaliste
+await test('Coups lisibles : anticipation ralentie, frappe accélérée, durée rendue ; coup lourd armé long et fin entière ; hit-stop gradué des corps ; garde tournée vers la menace (haut, gauche, droite) pour chaque arme', async () => {
+  const FR = M.fight_read, AL = await import(SRC + 'anim_lib.js'), AF = await import(SRC + 'anim_flow.js'), THREE = await import('./vendor/three.module.min.js');
+  await import(SRC + 'strike_fx.js');
+  const W = FR.warpOf(0.78, 0.36);
+  assert(W && Math.abs(FR.warpT(0.78, W) - 0.78) < 0.01 && FR.warpT(0.36, W) > 0.36 && FR.warpK(0.1, W) < 1 && FR.warpK(0.35, W) > 1, 'coup ordinaire : armé plus lent, frappe plus vive, même durée');
+  const H = FR.warpOf(1.05, 0.5, { heavy: true }), pre = FR.warpT(0.46, H), rec = FR.warpT(1.05, H) - FR.warpT(0.56, H);
+  assert(H.h && pre >= 0.45 - 1e-6 && pre <= 0.6 + 1e-6 && rec >= 0.5 - 1e-6 && rec <= 0.7 + 1e-6, 'overhead : armé ' + pre.toFixed(2) + ' s, fin ' + rec.toFixed(2) + ' s');
+  const Hh = FR.warpOf(1.05, 0.5, { heavy: true, heft: 1 }), Ht = FR.warpOf(1.05, 0.5, { heavy: true, tire: 1 }), Hm = FR.warpOf(1.05, 0.5, { heavy: true, miss: true });
+  assert(FR.warpT(0.46, Hh) > pre * 1.25 && FR.warpT(1.05, Ht) - FR.warpT(0.56, Ht) > rec * 1.5 && Math.abs(FR.warpT(1.05, Hm) - FR.warpT(1.05, H) - FR.READ.miss) < 1e-6, 'arme lourde pour ce bras, fatigue, coup dans le vide');
+  assert(FR.stopOf(0) === 0.04 && FR.stopOf(1) === 0.07 && FR.stopOf(2) === 0.1 && FR.stopOf(9) === 0.1 && FR.HEAVY.test('overhead@l') && !FR.HEAVY.test('stab'), 'hit-stop gradué ; coups lourds');
+  const g = (o) => FR.guardDir(Object.assign({ t: 10, part: 0, cut: 0, rel: 0 }, o), 11), cut = (n) => FR.cutOf(n) | 16;
+  assert(g({ part: 1, cut: 16 }) === 'hi' && g({ cut: cut('chop_down') }) === 'hi' && g({ cut: cut('attack_sword') }) === 'l' && g({ cut: cut('slash_back') }) === 'r' && g({ cut: cut('attack_sword@l') }) === 'r', 'garde : tête ou coup de haut -> haut ; taille d\'un droitier -> gauche, revers ou gaucher -> droite');
+  assert(g({ cut: cut('stab') }) === '' && g({ rel: 1 }) === 'l' && g({ rel: -1 }) === 'r' && FR.guardDir({ t: 0, part: 1, cut: 16, rel: 0 }, 5) === '', 'pointe : neutre ; menace de côté ; oubliée après 3 s');
+  for (const f of ['fists', 'dagger', 'sword', 'axe', 'spear']) for (const sh of [false, true]) for (const d of ['hi', 'l', 'r']) { const n = FR.guardClip(M.fight_style.famOf(f), sh, d), I = n && AL.libInfo(n); assert(I && I.loop && I.parts.al && I.parts.lo, 'garde ' + f + (sh ? ' + bouclier ' : ' ') + d + ' : ' + n); }
+  assert(FR.guardClip('ranged', false, 'hi') === '' && FR.guardClip.T('heavy') > FR.guardClip.T('blade'), 'tireur sans garde ; arme lourde plus lente à tourner');
+  // moteur : le contact tombe à warpT(ev), le hit-stop fige le corps, la fin d'un coup lourd ne se coupe pas pour un autre coup (une réaction, si)
+  const RT = AF.flowPlay.rate; AF.flowPlay.rate = null;
+  try {
+    const mk = () => {
+      const root = new THREE.Object3D(); for (const n of ['Hips', 'Spine', 'Chest', 'Neck', 'Head', 'UpperArm_L', 'LowerArm_L', 'Hand_L', 'UpperArm_R', 'LowerArm_R', 'Hand_R', 'UpperLeg_L', 'LowerLeg_L', 'Foot_L', 'UpperLeg_R', 'LowerLeg_R', 'Foot_R']) { const b = new THREE.Bone(); b.name = n; root.add(b); }
+      const F = AF.createFlow(root, [], 0.3), L = { root, mixer: new THREE.AnimationMixer(root), rec: new Map(), recs: [] }, u = { spd: 0, post: 0, lodNear: true }, mesh = { rotation: { y: 0 }, userData: u }, T = { t: 0, hit: -1 };
+      F.onEvent = (n) => { if (n === 'hit' && T.hit < 0) T.hit = T.t; };
+      return { F, u, T, run: (t, dt = 1 / 120) => { for (let k = 0; k < t / dt; k++) { AF.flowStep(F, L, u, dt, mesh); L.mixer.update(dt); T.t += dt; } } };
+    };
+    { const { F, u, T, run } = mk(); run(0.2); T.t = 0; const e = AF.flowPlay(F, u, 'overhead'); assert(e && e.W && e.W.h, 'overhead joué avec sa découpe');
+      run(1.2); const want = FR.warpT(e.D.hit, e.W) / e.rate; assert(Math.abs(T.hit - want) < 0.02 && T.hit > 0.55, 'contact à ' + T.hit.toFixed(3) + ' s (attendu ' + want.toFixed(3) + ')'); }
+    { const { F, u, run } = mk(); run(0.2); AF.flowPlay(F, u, 'slash_back'); run(0.2); F.hs = 0.1; F.hsK = FR.READ.rate; const t0 = F.act.t; run(0.08); assert(F.act.t - t0 < 0.01, 'hit-stop : le geste presque figé'); run(0.1); assert(F.act.t - t0 > 0.05, 'puis il reprend'); }
+    { const { F, u, run } = mk(); run(0.2); AF.flowPlay(F, u, 'overhead'); run(0.75); const a = F.act; const r = AF.flowPlay(F, u, 'jab'); assert(r === a && a.D.name === 'overhead' && a.re, 'fin d\'un coup lourd : le coup suivant attend');
+      let jab = false; for (let k = 0; k < 120 && !jab; k++) { run(1 / 60); jab = !!(F.act && F.act.D.name === 'jab'); } assert(jab, 'puis il part');
+      AF.flowPlay(F, u, 'overhead'); run(0.75); assert(AF.flowPlay(F, u, 'stagger_back').D.name === 'stagger_back', 'une réaction coupe la fin du coup lourd'); }
+    { const { F, u, run } = mk(); u.fight = 1; u.guard = 'guard_blade'; run(1); u.guard = 'guard_blade_hi'; u.guardT = 0.36; run(0.1); const f1 = F.lc.gf; run(0.4);
+      assert(F.lc.g0 === 'guard_blade' && F.lc.g1 === 'guard_blade_hi' && f1 > 0.2 && f1 < 0.4 && F.lc.gf === 1, 'garde : passage en fondu d\'une direction à l\'autre'); }
+  } finally { AF.flowPlay.rate = RT; }
+});
+await test('Encaisser : un ressort par zone (tête, bras, jambe) selon force, armure, casque ; titubation à vrais pas face au coup ; se relever lent, blessé ou vite ; assommé sans réflexe ; fatigue de l\'échange', async () => {
+  const HR = M.hit_read, AL = await import(SRC + 'anim_lib.js'), AF = await import(SRC + 'anim_flow.js'), AG = await import(SRC + 'anim_graph.js'), LO = await import(SRC + 'loco.js'), THREE = await import('./vendor/three.module.min.js');
+  const SF = await import(SRC + 'stagger_fx.js');
+  // ressort amorti : premier pic voulu, calme en 0,45 s ; dosage
+  const sp = [0, HR.kick(18, 0.6)]; let mx = 0, at = 0; for (let k = 0; k < 120; k++) { HR.spring(sp, 18, 0.6, 1 / 240); if (sp[0] > mx) { mx = sp[0]; at = (k + 1) / 240; } }
+  for (let k = 0; k < 90; k++) HR.spring(sp, 18, 0.6, 1 / 240);
+  assert(Math.abs(mx - 1) < 0.03 && at > 0.04 && at < 0.1 && Math.abs(sp[0]) < 0.02, 'pic ' + mx.toFixed(3) + ' à ' + at.toFixed(3) + ' s, reste ' + sp[0].toFixed(3));
+  const A = (z, o, f = 1.5, k = 'cut') => HR.hitAmp(z, f, k, o || {});
+  assert(A('head', { helm: 1 }) < A('head') * 0.55 && A('arm', { ar: 1 }) < A('arm') * 0.65 && A('leg', { rep: 1 }, 1) > A('leg', null, 1) * 1.2 && A('leg', { rep: 1 }) <= HR.HIT.max && A('head', { kg: 110 }) < A('head') && A('arm', null, 1.5, 'blunt') > A('arm') && A('arm', null, 0.2) < A('arm', null, 2.5), 'casque, armure, même zone, masse, arme qui écrase, force');
+  assert(A('body') === 0 && HR.zoneOf(1) === 'head' && HR.zoneOf(3) === 'arm' && HR.sideOf(3) === -1 && HR.sideOf(4) === 1 && HR.zoneOf(0) === null && HR.hitW('blunt')[1] > 0 && HR.hitW('cut')[0] > HR.hitW('blunt')[0], 'torse = sursaut d\'anim_touch ; zones et côtés ; masse lente et en retard');
+  // titubation
+  assert(HR.stepsOf(0) === 1 && HR.stepsOf(1) === 2 && HR.stepsOf(2) === 3 && HR.stepsOf(1, 0.8) === 3 && Math.abs(HR.stepLen(1) / HR.stepLen(0) - 0.6) < 1e-9, '1 à 3 pas, un de plus fatigué, chacun 0,6 fois le précédent');
+  let prev = 0, mono = true; for (let t = 0; t <= 1.2; t += 0.02) { const d = HR.stepAt(t, 3, 1); if (d < prev - 1e-9) mono = false; prev = d; }
+  assert(mono && Math.abs(HR.stepAt(9, 3, 1) - (HR.stepLen(0) + HR.stepLen(1) + HR.stepLen(2))) < 1e-9, 'distance qui croît puis s\'arrête au dernier pas');
+  // se relever ; fatigue
+  assert(HR.upOf(20, 100, 0, 0, true) === 'hurt' && HR.upOf(80, 100, 4, 0, true) === 'hurt' && HR.upOf(80, 100, 0, 0, true) === 'fast' && HR.upOf(80, 100, 0, 200, true) === '' && HR.upOf(45, 100, 0, 0, true) === '' && HR.upOf(80, 100, 0, 0, false) === '', 'blessé, urgent, lent (fatigué, mi-vie, rien ne presse)');
+  assert(HR.tireCost('blow', 1) > HR.tireCost('blow') && HR.tireCost('heavy') > HR.tireCost('blow') && HR.tireMul(1, 0, 0) === 1.3 && HR.tireMul(0, 150, 0) === 0.7 && HR.tireBase(255) === 0.3 && HR.breathOf(1)[0] === 0.9 && HR.breathOf(0)[1] === 0.02, 'coûts, armure, endurance, plancher, souffle');
+  // clips et choix du geste
+  const I = (n) => AL.libInfo(n), has = (n) => !!I(n);
+  assert(I('get_up_fast').src.rate === 1.4 && I('get_up_hurt').d === 2.6 && I('knock_out').ev.some((v) => v[1] === 'thud') && I('lie_ko').loop && has('hands_knees'), 'clips : relevé vif, relevé blessé, assommé (choc au sol), à terre sans connaissance, hors d\'haleine');
+  assert(AG.resolve('wake', 0, { upK: 'hurt' }, has, 'down') === 'get_up_hurt' && AG.resolve('wake', 0, { upK: 'fast' }, has, 'down') === 'get_up_fast' && AG.resolve('wake', 0, {}, has, 'down') === 'get_up' && AG.resolve('get_up', 0, { upK: 'fast' }, has, 'stand') === 'get_up_fast', 'relevé selon l\'état');
+  assert(AG.transition('down', 'stand', has, { upK: 'hurt' })[0] === 'get_up_hurt' && AG.transition('down', 'stand', has)[0] === 'get_up' && AG.resolve('down', 0, { koV: 1 }, has, 'stand') === 'knock_out' && AG.resolve('down', 0, {}, has, 'stand') === 'knock_down' && AG.poseOf('lie_ko') === 'down' && AG.CLEAR.test('get_up_hurt'), 'passage à terre -> debout, assommé sans réflexe');
+  // titubation dans le moteur : la réaction garde le haut du corps, les jambes vont à l'allure ; loco recule face au coup
+  const root = new THREE.Object3D(); for (const n of ['Hips', 'Spine', 'Chest', 'Neck', 'Head', 'UpperArm_L', 'LowerArm_L', 'Hand_L', 'UpperArm_R', 'LowerArm_R', 'Hand_R', 'UpperLeg_L', 'LowerLeg_L', 'Foot_L', 'UpperLeg_R', 'LowerLeg_R', 'Foot_R']) { const b = new THREE.Bone(); b.name = n; root.add(b); }
+  const F = AF.createFlow(root, [], 0.3), L = { root, mixer: new THREE.AnimationMixer(root), rec: new Map(), recs: [] }, scene = new THREE.Object3D(), m = new THREE.Object3D(), foe = new THREE.Object3D();
+  scene.add(m); scene.add(foe); foe.position.set(0, 0, 2); const u = m.userData; Object.assign(u, { spd: 0, post: 0, lodNear: true, rig: { flow: F } });
+  const run = (t, dt = 1 / 60) => { for (let k = 0; k < t / dt; k++) { LO.stepLocomotion(m, 0, 0, dt, null); AF.flowStep(F, L, u, dt, m); SF.stepStagger(dt); } };
+  run(0.3); const e = AF.flowPlay(F, u, 'stagger_back'), g = SF.stagger.from(m, foe, 1);
+  assert(e && g && g.n === 2 && u.stg && e.nolo, 'titubation : 2 pas, la réaction laisse les jambes');
+  let back = 0, yaw = 0; for (let k = 0; k < 40; k++) { run(1 / 60); back = Math.min(back, m.position.z); yaw = Math.max(yaw, Math.abs(m.rotation.y)); }
+  assert(back < -0.45 && yaw < 1e-6 && F.lc.m > 0.3, 'il recule de ' + (-back).toFixed(2) + ' m en marchant (allure ' + F.lc.m.toFixed(2) + '), toujours face au coup');
+  run(2.5); assert(!u.stg && Math.hypot(m.position.x, m.position.z) < 0.05, 'puis il revient sur sa case');
+  // ressort de zone dans le moteur : un coup reçu après un long moment loin de la caméra se voit quand même
+  const HBm = await import(SRC + 'hit_body.js'), AB = await import(SRC + 'anim_blend.js'), H = AB.ANIM_HOOKS, R = { flow: F }, head = root.getObjectByName('Head');
+  const post = (n) => { let mx = 0; for (let k = 0; k < n; k++) { if (H.rigPre) H.rigPre(R, L); AF.flowStep(F, L, u, 1 / 60, m); const q0 = head.quaternion.clone(); H.rigPost(R, L, u, 1 / 60, m); mx = Math.max(mx, q0.angleTo(head.quaternion)); } return mx; };
+  HBm.hitBody(m, 1, 1.5, 'cut', {}); const a1 = post(10); for (let k = 0; k < 120; k++) AF.flowStep(F, L, u, 1 / 60, m);
+  HBm.hitBody(m, 1, 1.5, 'cut', {}); const a2 = post(10);
+  assert(a1 > 0.15 && a2 > 0.15, 'tête rejetée : ' + a1.toFixed(2) + ' puis ' + a2.toFixed(2) + ' rad après 2 s sans retouche');
+});
+await test('Grimper, le corps : bassin sur les trois appuis avant chaque prise, épaule jamais au-delà de 135°, allonge 0,97, fatigue d\'accroche (tremble, se secoue), rétablissement genou ou coudes, réception graduée 1 / 2 / 3 / 5 m', async () => {
+  const LD = M.climb_land, CH = M.climb_holds, AL = await import(SRC + 'anim_lib.js'), FX = await import(SRC + 'climb_fx.js'), GE = await import(SRC + 'gest_events.js'), THREE = await import('./vendor/three.module.min.js');
+  // réception : la hauteur, puis l'adresse, la charge, les jambes, le souffle, l'os brisé
+  const ag = { lvl: 25, load: 0.1, wind: 0.8 };
+  assert(LD.landOf(1) === 'land_soft' && LD.landOf(2) === 'land_crouch' && LD.landOf(3, ag) === 'land_roll' && LD.landOf(3) === 'down' && LD.landOf(5, ag) === 'down', '1 m amortie, 2 m main au sol, 3 m roulée si adroit, 5 m à terre');
+  assert(LD.landOf(3, { ...ag, load: 0.6 }) === 'down' && LD.landOf(3, { ...ag, legs: 4 }) === 'down' && LD.landOf(3, { ...ag, wind: 0.1 }) === 'down' && LD.landOf(1.4, { bone: 1 }) === 'land_hard' && LD.landOf(2, { bone: 1 }) === 'down', 'chargé, jambe blessée, à bout de souffle, os brisé : réception lourde ou à terre');
+  assert(Math.abs(LD.dropT(4.905) - 1) < 1e-9 && LD.dropAt(4.905, 1) === 0 && Math.abs(LD.dropAt(2, 0.3) - (2 - 0.5 * 9.81 * 0.09)) < 1e-9, 'chute libre');
+  assert(GE.simGestures({ t: 'climb_fall', idx: 0, h: 1 }, { playerIdx: 0 }).length === 0, 'la réception se joue au sol, pas au départ de la chute');
+  const I = (n) => AL.libInfo(n);
+  assert(I('land_soft').d === 0.35 && I('land_crouch').ev.some((e) => e[1] === 'thud') && I('mantle_knee').src.next === 'climb_perch' && I('mantle_elbow').src.next === 'climb_perch' && I('mantle_elbow').d > I('mantle_knee').d, 'clips : réceptions, rétablissements qui finissent accroupis sur l\'appui');
+  for (const n of ['climb_up', 'climb_hang', 'climb_perch', 'mantle_knee', 'mantle_elbow', 'fall_air']) { const ua = [...String(AL.LIB[n].k).matchAll(/\bua[LR]?:(-?[\d.]+)/g)].map((x) => +x[1]); assert(ua.length && ua.every((v) => v >= -2.36 - 1e-9), `${n} : épaule au plus 135° (${Math.min(...ua)})`); }
+  // rétablissement : genou si le souffle est là, coudes sinon, au rythme de la montée
+  const cl = (h, st) => FX.climbPose({ x0: 0, y0: 0, x: 1, y: 0, h, top: 5, k: 'wall', hold: 1, ph: 'up', dn: 0, cliff: 0, st, max: 100, v: 0.7, wait: 0 }, {});
+  const a = cl(4.5, 80), b = cl(4.5, 30); assert(a.clip === 'mantle_knee' && b.clip === 'mantle_elbow' && Math.abs(a.rate - 1.4) < 1e-9 && cl(3, 80).clip === 'climb_up', 'dernier mètre : ' + a.clip + ' / ' + b.clip + ' (vitesse ' + a.rate.toFixed(2) + ')');
+  // le membre attend sur sa prise avant de partir (le poids passe sur les trois autres), puis part
+  const L = CH.limbsAt('wall', 9, 0.95); let hy = 0.95, wait = 0, gone = 0;
+  for (let k = 0; k < 90 && !gone; k++) { hy += 0.5 / 30; CH.stepLimbs(L, hy, 5, 1 / 30, true, 0.12); for (const m of L.m) { if (m.go && m.t < 0) wait++; if (m.t > 0 && m.t < 1) gone = 1; } }
+  assert(wait > 0 && gone, 'préparation sur la prise, puis départ');
+  // dans le moteur : bassin vers les appuis, épaule bornée, allonge, main secouée
+  const AB = await import(SRC + 'anim_blend.js'); await import(SRC + 'climb_cog.js'); const H = AB.ANIM_HOOKS, COG = M.climb_cog ? M.climb_cog.COG : (await import(SRC + 'climb_cog.js')).COG;
+  const mesh = new THREE.Object3D(), root = new THREE.Object3D(), mk = (n, par, x, y) => { const o = new THREE.Bone(); o.name = n; o.position.set(x, y, 0); par.add(o); return o; };
+  mesh.add(root); const hips = mk('Hips', root, 0, 0.95), ch = mk('Chest', mk('Spine', hips, 0, 0.12), 0, 0.18); mk('Head', mk('Neck', ch, 0, 0.2), 0, 0.1);
+  for (const [sd, x] of [['_L', 0.18], ['_R', -0.18]]) { mk('Hand' + sd, mk('LowerArm' + sd, mk('UpperArm' + sd, ch, x, 0.15), 0, -0.28), 0, -0.26); mk('Foot' + sd, mk('LowerLeg' + sd, mk('UpperLeg' + sd, hips, x / 1.8, -0.05), 0, -0.42), 0, -0.42); }
+  mesh.updateMatrixWorld(true);
+  const V = (x, y, z) => new THREE.Vector3(x, y, z), G = { P: [V(0.25, 2.05, 0.25), V(-0.25, 1.75, 0.3), V(0.15, 0.3, 0.3), V(-0.15, 0.5, 0.3)], w: [1, 1], n: V(0, 0, -1), wl: [1, 1, 1, 1], hh: 0, L: { m: [{ t: 0.5 }, { t: 1 }, { t: 1 }, { t: 1 }] } };
+  const Lr = { root }, R = { flow: { rest: { k: 1 } } }, u = { grip: G, cbR: 1, entityId: 3 }, B = (n) => root.getObjectByName(n), w = (n) => B(n).getWorldPosition(new THREE.Vector3());
+  const elev = (sd) => { const s = w('UpperArm' + sd), e = w('LowerArm' + sd), c = w('Neck').sub(w('Chest')).normalize(); return Math.acos(-e.sub(s).normalize().dot(c)); };
+  let hx = 0, hz = 0, el = 0, reach = 0; const frame = () => { H.climbPre(R, Lr); mesh.updateMatrixWorld(true); H.climbPost(R, Lr, u, 1 / 60, mesh); mesh.updateMatrixWorld(true); };
+  for (let k = 0; k < 40; k++) { frame(); const p = w('Hips'); hx = p.x; hz = p.z; el = Math.max(el, elev('_L'), elev('_R')); reach = Math.max(reach, w('Hand_L').distanceTo(w('UpperArm_L')) / (0.28 + 0.26)); }
+  assert(hx < -0.05 && hz > 0.02 && el < COG.sh + 0.03 && reach < 0.97 + 1e-3, `main gauche en route : bassin ${(-hx * 100).toFixed(0)} cm vers la droite, ${(hz * 100).toFixed(0)} cm vers la paroi ; épaule ${(el * 180 / Math.PI).toFixed(0)}° ; allonge ${reach.toFixed(3)}`);
+  G.L.m[0].t = 1; for (let k = 0; k < 60; k++) frame(); assert(Math.abs(w('Hips').x) < 0.01, 'les quatre appuis tenus : le bassin revient au milieu');
+  u.cbR = 0.3; let lo = 1, back = 0; for (let k = 0; k < 60 * 4; k++) { frame(); lo = Math.min(lo, G.wl[0], G.wl[1]); if (lo === 0 && G.wl[0] === 1 && G.wl[1] === 1) back = 1; }
+  assert(lo === 0 && back, 'sous 35 % de souffle, pieds posés : une main lâche, se secoue, puis reprend sa prise');
+  // la chute jouée : bras qui battent, chute libre, puis debout et la réception (vu en vraie partie : la tenue de chute restait après)
+  const CD = await import(SRC + 'climb_drop.js'), w0 = createWorldState(7), hero = spawn(w0, { gridX: 0, gridY: 0, level: 5, bitFlags: FL.PLAYER }), fall = (h, dmg) => { const log = [], o = new THREE.Object3D(); new THREE.Object3D().add(o); o.userData = { mv: { lift: h }, lift: h, rig: { play: (mm, n) => log.push(n), has: () => true } };
+    CD.dropBody({ ctx: {} }, w0, o, { idx: hero, h, dmg }); let t = 0; while (o.userData.lift > 0 && t < 3) { CD.stepDrop(w0, 1 / 60); t += 1 / 60; } CD.stepDrop(w0, 1 / 60); return [log.join(' '), t]; };
+  const [l2, t2] = fall(2, 0), [l5] = fall(5, 30);
+  assert(l2 === 'fall_air idle land_crouch' && Math.abs(t2 - LD.dropT(2)) < 0.03 && /^fall_air fall$/.test(l5), 'chute de 2 m : ' + l2 + ' en ' + t2.toFixed(2) + ' s ; 5 m : ' + l5);
+  assert(/c\.lit && c\.up/.test(await src('gfx_carry')) && /stepDrop/.test(await src('climb_fx')), 'lanterne au dos en grimpant ; chute branchée');
+  const fe = /x\.t === 'climb_fall' && x\.idx === e\.idx/; assert(fe.test(await src('fight_fx')) && fe.test(await src('combat_fx')), 'jambe brisée en tombant d\'une paroi : à terre au contact du sol, pas en l\'air');
+  assert(/onHold = u\.grip && u\.grip\.w\[0\]/.test(await src('arm_clear')), 'bras dégagé des objets de hanche : pas pour la main posée sur sa prise');
+});
+await test('Grimper, les mouvements : traverser le long de la face (souffle x 1,2), glisser et se rattraper d\'une main, jeté vers la prise haute ou bande passée en crochetant, descente sautée fatigué, prise de paroi en courant', async () => {
+  const Cs = await import(SRC + 'climb_site.js'), Cl = await import(SRC + 'climb.js'), Ca = await import(SRC + 'climb_ai.js'), SD = M.climb_side, CH = M.climb_holds, AL = await import(SRC + 'anim_lib.js'), FX = await import(SRC + 'climb_fx.js'), Dc = await import(SRC + 'disciplines.js');
+  const T = M.settlement, E = (e) => ({ perks: [], traits: [], inv: {}, gear: { weapon: 'fists', armor: null }, spells: {}, points: 0, ...e }), D4 = [[1, 0], [-1, 0], [0, 1], [0, -1]];
+  const s = createWorldState(41); M.collide.installCollide(s, M.grid.getCell); Ca.installClimb(s);
+  const tick = (n, stop = () => false) => { let k = 0; while (k < n && !stop()) { s.tick++; Ca.stepClimbWorld(s); k++; } return k; }, evs = (t) => s.events.filter((e) => e.t === t);
+  // une palissade dont la case voisine se traverse : pied libre à côté, même matière, assez haute
+  let site = null; for (const t of T.SETTLEMENTS) for (const w of t.walls) { const x = Math.round(w.x), y = Math.round(w.y), o = Cs.siteAt(s, x, y); if (site || !o || o.k !== 'pal') continue;
+    for (const [dx, dy] of D4) { const c = { x0: x - dx, y0: y - dy, x, y, h: 1, k: 'pal', ph: 'up' }; if (!s.blocked(c.x0, c.y0) && SD.sideTo(s, -1, c, 1)) { site = c; break; } } }
+  assert(site, 'une palissade à traverser');
+  const p = spawn(s, { gridX: site.x0, gridY: site.y0, bitFlags: FL.PLAYER, level: 3, ageLife: 3, primaryDisc: 7 }); s.playerIdx = p; s.ext[p] = E({ clm: Dc.xpFor(20) });
+  const go = () => { const c = Cl.startClimb(s, p, site.x, site.y); c.st = c.max = 40; c.wet = 0; tick(30, () => c.h >= 1); return c; };
+  let c = go(); const r = SD.sideOf(c); assert(r && Math.abs(r[0]) + Math.abs(r[1]) === 1 && SD.sideOf({ x0: 0, y0: 0, x: 1, y: 1 }) === null, 'droite du grimpeur ; pas de traversée d\'un coin');
+  // traverser : la montée attend, le souffle paie x 1,2, la case du pied suit la face, puis l'on s'arrête sur la case voisine
+  const h0 = c.h, st0 = c.st; s.events.length = 0; assert(SD.startSide(s, p, c, 1, SD.SIDE.pnj), 'il part à droite');
+  tick(SD.SIDE.pnj); const q = getNpc(s, p);
+  assert(q.gridX === site.x0 + r[0] && q.gridY === site.y0 + r[1] && c.x === site.x + r[0] && c.y === site.y + r[1] && !c.tr && Math.abs(c.sx) < 0.2, `une case à droite : (${q.gridX},${q.gridY}) sx ${c.sx}`);
+  assert(Math.abs(c.h - h0) < 1e-9 && st0 - c.st > 2 * c.grip * 1.1 && evs('climb_side').length === 1 && evs('climb_step').length === 1 && evs('climb_side_end').length === 1, `montée en pause ${c.h} ${h0}, souffle ${(st0 - c.st).toFixed(2)}, événements ${s.events.map((e) => e.t).join(' ')}`);
+  assert(!SD.startSide(s, p, { ...c, slip: 3 }, 1) && SD.startSide(s, p, c, -1) && c.tr === -1, 'pas pendant un rattrapage ; on repart dans l\'autre sens');
+  const hh = c.h; tick(3); assert(c.h === hh && !c.tr, 'tant que le stick pousse de côté, il ne monte pas ; lâché, il s\'arrête');
+  Cl.letGo(s, p); tick(20);
+  // glisser : paroi mouillée et souffle bas, il se rattrape d'une main (0,3 m perdus, le souffle paie) ; un bras blessé ne rattrape rien
+  setNpc(s, p, { gridX: site.x0, gridY: site.y0, hp: getNpc(s, p).maxHp }); c = go(); c.wet = 1; c.st = 0.25 * c.max; c.v = 0.01; s.events.length = 0;
+  const hs = c.h; tick(200, () => c.slip > 0); const sl = evs('climb_slip')[0];
+  assert(sl && sl.why === 'wet' && Math.abs(c.h - Math.max(0, hs - 0.3)) < 0.2 && c.slip > 0 && Cl.aloft(s, p) === c, 'glissade rattrapée : ' + JSON.stringify(sl));
+  const hl = c.h; tick(SD.SIDE.catch - 2); assert(c.h === hl, 'pendu à une main : il ne monte pas'); tick(4); assert(c.slip === 0, 'puis il repart');
+  Cl.letGo(s, p); tick(20); setNpc(s, p, { gridX: site.x0, gridY: site.y0, injuryFlags: 1 });
+  c = go(); s.events.length = 0; assert(SD.slipOn(s, p, c, 'hit') === SD.SIDE_FALL, 'bras blessé : pas de rattrapage'); setNpc(s, p, { injuryFlags: 0 });
+  c.slip = 0; s.events.length = 0; Ca.feedClimb(s, [{ t: 'hit', d: p, dmg: 0.01, why: 'cut' }]); assert(evs('climb_slip').some((e) => e.why === 'hit') && Cl.aloft(s, p), 'un coup qui ne fait pas lâcher : il glisse et se rattrape');
+  Cl.letGo(s, p); tick(20);
+  // la descente : fatigué, il saute le bas (suspendu d'abord : 1,5 m de moins) ; frais, il descend jusqu'au sol
+  setNpc(s, p, { gridX: site.x0, gridY: site.y0 }); c = go(); tick(40, () => c.h >= 2.4); Cl.climbDown(s, p); c.st = 0.2 * c.max; s.events.length = 0; tick(40, () => !Cl.aloft(s, p));
+  const fj = evs('climb_fall')[0]; assert(fj && fj.why === 'jump' && fj.h > 0.5 && fj.h <= 1.2 && fj.dmg === 0, 'fatigué, le bas sauté : ' + JSON.stringify(fj));
+  setNpc(s, p, { gridX: site.x0, gridY: site.y0 }); c = go(); tick(40, () => c.h >= 2.4); Cl.climbDown(s, p); s.events.length = 0; tick(80, () => !Cl.aloft(s, p)); assert(!evs('climb_fall').length && evs('climb_end').length, 'frais : désescalade jusqu\'au sol');
+  // un PNJ dont l'appui du haut est pris s'écarte de côté
+  setNpc(s, p, { gridX: site.x0, gridY: site.y0 }); c = go(); s.up.on[9999] = { x: c.x, y: c.y, ph: 'top' }; s.playerIdx = -1; s.tick += (p - s.tick % 10 + 10) % 10; SD.stepSide(s, p, c);
+  assert(c.tr, 'appui pris : le PNJ traverse'); delete s.up.on[9999]; s.playerIdx = p; Cl.letGo(s, p); tick(20);
+  // une bande sans prise : jeté si l'on en a l'adresse et le souffle, sinon crocheté lentement (règle pure, sur une paroi de roche)
+  const band = (lvl, st) => { for (let x = 0; x < 400; x++) { const k = { ph: 'up', k: 'rock', x, y: 7, x0: x - 1, y0: 7, h: 1.05, top: 6, st, max: 10, v: 0.7, grip: 1, lvl, m: 0 }; const r0 = SD.stepSide(s, p, k); if (k.dyn > 0 || k.cr >= 0) return [k, r0]; } return [null]; };
+  const [jk] = band(40, 9); assert(jk && jk.dyn === SD.SIDE.jetT - 1 && Math.abs(jk.h - 1.15) < 1e-6, 'jeté : ' + JSON.stringify(jk));
+  for (let k = 0; k < 10; k++) SD.stepSide(s, p, jk); assert(Math.abs(jk.h - 1.65) < 1e-6 && !jk.dyn && evs('climb_dyno').length, `le corps monte de ${SD.SIDE.jet} m d'un coup`);
+  const [ck] = band(10, 9), [tk] = band(40, 2); assert(ck && !ck.dyn && ck.cr === 1 && Math.abs(ck.h - (1.05 + 0.7 * SD.SIDE.crimp * 0.1)) < 1e-6 && tk && !tk.dyn, 'novice ou essoufflé : la bande se passe en crochetant');
+  // les gestes : tous les clips neufs, épaule au plus 135°, miroirs, prise de paroi qui s'efface dans la montée
+  for (const n of Object.keys(M.clips_climb2.CLIMBS2)) { assert(AL.libInfo(n), n); const ua = [...String(AL.LIB[n].k).matchAll(/\bua[LR]?:(-?[\d.]+)/g)].map((x) => +x[1]); assert(ua.length && ua.every((v) => v >= -2.36 - 1e-9), `${n} : épaule au plus 135° (${Math.min(...ua)})`); }
+  assert(AL.libInfo('climb_traverse@l').loop && AL.libInfo('climb_catch@l') && AL.libInfo('climb_grab_run').src.next === 'climb_up' && AL.libInfo('climb_drop').hold, 'miroirs, enchaînements');
+  // la pose : décalée le long de la face, le geste du moment
+  const base = { x0: 0, y0: 0, x: 0, y: 1, h: 2, top: 5, k: 'wall', hold: 1, ph: 'up', dn: 0, cliff: 0, st: 80, max: 100, v: 0.7, wait: 0 }, P = (o) => FX.climbPose({ ...base, ...o }, {});
+  const pt = P({ tr: 1, sx: 0.5 }), p0 = P({});
+  assert(Math.abs(pt.ox - p0.ox + 0.5) < 1e-9 && pt.oz === p0.oz && pt.clip === 'climb_traverse' && P({ tr: -1 }).clip === 'climb_traverse@l', 'traversée : ' + JSON.stringify(pt));
+  assert(P({ slip: 5, sh: 1 }).clip === 'climb_catch' && P({ slip: 5, sh: 0 }).clip === 'climb_catch@l' && P({ dyn: 3 }).clip === 'climb_dyno' && P({ dyn: 3 }).lift === 2 && P({ ph: 'down' }).clip === 'climb_down', 'rattrapage, jeté, descente');
+  // les membres en traversée : un seul en l'air, dans l'ordre main menante, pied suiveur, main suiveuse, pied menant
+  const L = CH.limbsAt('wall', 9, 1); let hx = 0, air = 0; const order = [];
+  for (let k = 0; k < 150; k++) { hx += 0.43 / 30; CH.sideLimbs(L, hx, 1, 1 / 30, 1, 0.12); let n = 0; L.m.forEach((m, j) => { if (m.t < 1) n++; if (m.go) { order.push(j); m.go = 0; } }); air = Math.max(air, n); }
+  assert(air === 1 && order.slice(0, 4).join('') === '1203' && L.m.every((m) => m.x > 1.2), `un membre à la fois (${order.join('')}) ; tous ont suivi (${L.m.map((m) => m.x.toFixed(2))})`);
+  // suspendu bras tendus avant de lâcher le bas d'une paroi, puis la chute et la réception
+  const THREE = await import('./vendor/three.module.min.js'), CD = await import(SRC + 'climb_drop.js'), log = [], o = new THREE.Object3D(); new THREE.Object3D().add(o);
+  setNpc(s, p, { gridX: site.x0, gridY: site.y0 }); o.userData = { mv: { lift: 2.4 }, lift: 2.4, rig: { play: (mm, n) => log.push(n), has: () => true } };
+  CD.dropBody({ ctx: {} }, s, o, { idx: p, h: 0.9, dmg: 0, why: 'jump' }); let t = 0, l4 = 0; while (o.userData.lift > 0 && t < 3) { CD.stepDrop(s, 1 / 60); t += 1 / 60; if (t > 0.38 && t < 0.4) l4 = o.userData.lift; } CD.stepDrop(s, 1 / 60);
+  assert(log.join(' ') === 'climb_drop fall_air idle land_soft' && Math.abs(l4 - 1.8) < 0.05, 'lâcher le bas : ' + log.join(' ') + ', corps à ' + l4.toFixed(2) + ' m après 0,4 s');
+  assert(/sideOf\(c\)[\s\S]*startSide/.test(await src('climb_use')) && /slipOn\(s, i, c, 'hit'\)/.test(await src('climb_ai')) && /stepSide\(s, i, c\)/.test(await src('climb')) && /CLIMB_CLIP\.run : CLIMB_CLIP\.grab/.test(await src('climb_fx')), 'branchements : stick de côté, coup reçu, pas de la grimpe, prise de paroi');
+});
+await test('PNJ, le corps : profil du corps (charge, fatigue, membres, pilon), sursaut gradué au bruit et à la distance, bonne distance de parole et corps en V, frappe du forgeron, outil qui vibre, poids qui passe d\'une jambe sur l\'autre sans pieds qui glissent', async () => {
+  const BK = M.body_k, BL = M.body_lang, BY = await import(SRC + 'body.js'), AL = await import(SRC + 'anim_lib.js'), THREE = await import('./vendor/three.module.min.js'), AB = await import(SRC + 'anim_blend.js');
+  const RX = await import(SRC + 'react_fx.js'), TB = await import(SRC + 'talk_body.js'), WF = await import(SRC + 'work_fx.js'), RA = await import(SRC + 'rig_add.js'), IV = await import(SRC + 'idle_vary.js');
+  // le profil : charge lue sur la force de l'être, fatigue, ivresse, membres (perdu sans prothèse 1, articulée 0,25, pilon 0,5, cassé éclissé 0,5, plaie profonde 0,5)
+  const s = createWorldState(43), p = spawn(s, { gridX: 5, gridY: 5, level: 3, ageLife: 3 }), n = getNpc(s, p, {}); n.carryGrams = Math.round(BY.loadOf(n).max * 0.6);
+  const K = BK.bodyKOf(n, {}); assert(Math.abs(K.load - 0.6) < 0.01 && K.tire === 0 && K.side === 0 && K.limp === 0 && K.peg === 0, 'chargé à 60 % : ' + JSON.stringify(K));
+  const k2 = BK.bodyKOf({ fatigue: 255, intox: BY.BODY.drunk + 80, injuryFlags: 8 }, { pros: 3 << 6 });
+  assert(k2.tire === 1 && k2.drunk === 1 && k2.load === 0 && k2.legR === 0.25 && k2.side === 1 && k2.peg === 0, 'épuisé, ivre, jambe droite articulée : ' + JSON.stringify(k2));
+  assert(BK.bodyKOf({ injuryFlags: 4 }, { pros: 1 << 4 }).peg === -1 && BK.bodyKOf({ injuryFlags: 4 }, { pros: 0 }).legL === 1, 'pilon à gauche ; jambe perdue sans rien : 1');
+  assert(BK.limbOf(0, { bone: 4, splint: 4 }, 2) === 0.5 && BK.limbOf(0, { bone: 4 }, 2) === 1 && BK.limbOf(0, { mk: [2 << 10] }, 3) === 0.5 && BK.limbOf(0, {}, 1) === 0, 'cassée éclissée, cassée, plaie profonde, saine');
+  // le sursaut : selon le bruit, la distance, la peur ; plus faible pour un garde ; latence du réflexe, plus longue ivre ; l'enfant sursaute plus
+  const st = BL.noticeOf.startle; assert(st('crit', 3, 0) > st('crit', 9, 0) && st('crit', 13, 0) === 0 && st('crit', 6, 255) > st('crit', 6, 0) && st('crit', 6, 0, true) < st('crit', 6, 0) && st('fall', 4, 0) > 0, 'sursaut : distance, peur, garde, chute');
+  const mk = (o = {}) => { const m = new THREE.Object3D(); m.userData = Object.assign({ rig: { has: () => true, play() {} }, entityId: 3 }, o); return m; };
+  const a = mk(); assert(RX.startle(a, 0.8) && Math.abs(a.userData.rxS.q - RX.STARTLE.lag) < 1e-9 && !RX.startle(a, 0.3) && !RX.startle(a, 0.01), 'sursaut après 0,1 s ; un plus faible ne le remplace pas');
+  const b = mk({ bodyK: { drunk: 1 }, look: { age: 1 } }); RX.startle(b, 0.5); assert(b.userData.rxS.q > 0.3 && Math.abs(b.userData.rxS.k - 0.75) < 1e-9 && !RX.startle(mk({ beast: 1 }), 1), 'ivre : en retard ; enfant : plus fort ; bête : non');
+  // la parole : chacun fait la moitié du chemin, 1,1-1,4 m (1 m entre proches, 1,7 m entre rivaux), le corps ouvert de 25 à 35°, assis on ne bouge pas
+  const pair = (d, oa = {}) => { const A = mk(oa), B = mk(); B.position.x = d; return [A, B]; }, gap = (A, B) => (B.position.x + (B.userData.off ? B.userData.off[0] : 0)) - (A.position.x + (A.userData.off ? A.userData.off[0] : 0));
+  for (const [tone, h, w] of [['', 0, 1.1], ['', 99 << 9, 1.39], ['warm', 0, 1], ['cold', 0, 1.7]]) { const [A, B] = pair(2), op = TB.standOff(A, B, tone, h); assert(Math.abs(gap(A, B) - w) < 0.011 && Math.abs(Math.abs(op) - 0.26) <= 0.04 + 1e-9 && A.userData.off.talk, `parole ${tone || 'ordinaire'} : ${gap(A, B).toFixed(2)} m, ouverture ${op.toFixed(2)}`); }
+  { const [A, B] = pair(2, { act: 'sit_bench' }); TB.standOff(A, B, '', 0); assert(!A.userData.off && !B.userData.off, 'assis : personne ne bouge'); const [C, D] = pair(1.15); TB.standOff(C, D, '', 0); assert(!C.userData.off, 'déjà à bonne distance'); }
+  assert(TB.standOff(...pair(2), '', 1) > 0 && TB.standOff(...pair(2), '', 0) < 0, 'le V s\'ouvre d\'un côté ou de l\'autre');
+  // les gestes : pied replacé (jambes seules), frappe de forge (4 impacts, épaule au plus 135°), le forgeron la joue, fatigue qui ralentit l'ouvrage
+  const fr = AL.libInfo('foot_reset'), fs = AL.libInfo('forge_strike'), ua = [...String(AL.LIB.forge_strike.k).matchAll(/\bua[LR]?:(-?[\d.]+)/g)].map((x) => +x[1]);
+  assert(fr && Object.keys(fr.parts).join() === 'lo' && AL.libInfo('foot_reset@l') && fs && fs.loop && (String(fs.ev).match(/impact/g) || []).length === 4 && ua.every((v) => v >= -2.36), 'foot_reset ' + JSON.stringify(fr && fr.parts) + ' ; forge_strike ' + fs.ev);
+  assert(M.gesture.JOBS.smith[0] === 'forge_strike' && WF.workRate({ bodyK: { tire: 1 } }, 'chop@l') === 0.75 && WF.workRate({ bodyK: { tire: 1 } }, 'walk') === 1 && WF.workRate({}, 'chop') === 1, 'forgeron ; ouvrage ralenti fatigué');
+  // un squelette jouet : le poids passe d'une jambe sur l'autre, le bassin de 3,5 cm, les pieds restent posés ; le coup d'outil secoue le buste ; tout se défait
+  const bone = (nm, par, x, y, z) => { const o = new THREE.Bone(); o.name = nm; o.position.set(x, y, z); par.add(o); return o; }, mesh = new THREE.Object3D(), root = new THREE.Object3D(); mesh.add(root);
+  const H = bone('Hips', root, 0, 0.9, 0), Ch = bone('Chest', bone('Spine', H, 0, 0.1, 0), 0, 0.2, 0); bone('Head', bone('Neck', Ch, 0, 0.25, 0), 0, 0.1, 0);
+  for (const [sd, x] of [['L', 0.09], ['R', -0.09]]) { bone('Foot_' + sd, bone('LowerLeg_' + sd, bone('UpperLeg_' + sd, H, x, -0.05, 0), 0, -0.43, 0), 0, -0.41, 0); bone('Hand_' + sd, bone('LowerArm_' + sd, bone('UpperArm_' + sd, Ch, x * 2, 0.2, 0), 0, -0.3, 0), 0, -0.27, 0); }
+  mesh.updateMatrixWorld(true); const HK = AB.ANIM_HOOKS, L = { root }, u = { entityId: 5, spd: 0, lodNear: true, rig: {} }, R = { flow: { act: null, stance: null, lc: { m: 0, p: [1, 0, 0], ph: 0 } }, fu: null, lo: 'idle', has: () => false, play() {} };
+  const wp = (nm) => root.getObjectByName(nm).getWorldPosition(new THREE.Vector3()), f0 = [wp('Foot_L'), wp('Foot_R')], h0 = wp('Hips'), c0 = Ch.quaternion.clone();
+  let sh = 0, ft = 0; for (let i = 0; i < 30 * 40; i++) { HK.rigPre(R, L); mesh.updateMatrixWorld(true); HK.rigPost(R, L, u, 1 / 30, mesh); mesh.updateMatrixWorld(true); sh = Math.max(sh, Math.abs(wp('Hips').x - h0.x)); ft = Math.max(ft, wp('Foot_L').distanceTo(f0[0]), wp('Foot_R').distanceTo(f0[1])); }
+  assert(Math.abs(sh - IV.IDLEV.hip) < 0.003 && ft < 0.01 && u.ivS.n >= 2, `debout : bassin ${(sh * 100).toFixed(1)} cm, pieds ${(ft * 100).toFixed(2)} cm, ${u.ivS.n} bascules`);
+  u.spd = 1; for (let i = 0; i < 30 * 6; i++) { HK.rigPre(R, L); HK.rigPost(R, L, u, 1 / 30, mesh); } HK.rigPre(R, L); mesh.updateMatrixWorld(true);
+  assert(wp('Hips').distanceTo(h0) < 1e-6 && Ch.quaternion.angleTo(c0) < 1e-6, 'il repart : la retouche s\'efface, tout se défait');
+  u.spd = 0; HK.clipEvent('impact', { D: { name: 'forge_strike' } }, Object.assign(mesh, { userData: u })); HK.rigPost(R, L, u, 1 / 30, mesh); mesh.updateMatrixWorld(true);
+  assert(u.wkS && Ch.quaternion.angleTo(c0) > 0.005 && root.getObjectByName('LowerArm_R').quaternion.angleTo(new THREE.Quaternion()) > 1e-3, 'le marteau frappe : le buste recule, l\'avant-bras vibre');
+  // marche chargée : le buste penche sous le sac, le bassin s'affaisse ; boiterie : le buste esquive vers la jambe saine
+  const Sp = root.getObjectByName('Spine'), s0 = Sp.quaternion.clone(), run = (k) => { for (let i = 0; i < 60; i++) { HK.rigPre(R, L); HK.rigPost(R, L, u, 1 / 30, mesh); } mesh.updateMatrixWorld(true); return k; };
+  u.wkS = null; u.spd = 1; R.flow.lc.m = 1; u.bodyK = { load: 1, tire: 0, drunk: 0, cold: 0, side: 0, limp: 0, peg: 0, armL: 0, armR: 0, legL: 0, legR: 0 }; run();
+  const lean = Ch.quaternion.angleTo(c0), sag = h0.y - wp('Hips').y; assert(lean > 0.12 && sag > 0.015, `chargé : buste ${lean.toFixed(2)} rad, bassin -${(sag * 100).toFixed(1)} cm`);
+  Object.assign(u.bodyK, { load: 0, side: 1, limp: 1, legR: 1 }); run(); assert(Sp.quaternion.angleTo(s0) > 0.03, 'boiteux : buste ' + Sp.quaternion.angleTo(s0).toFixed(3));
+  u.bodyK = null; u.spd = 0; R.flow.lc.m = 0; HK.rigPre(R, L);
+  // les retouches additives : déplacer et rapprocher se défont exactement
+  const T = RA.addOf(L, 'tst', ['Hips', 'LowerLeg_L']); HK.rigPre(R, L); const hp = H.position.clone(), q = root.getObjectByName('LowerLeg_L').quaternion.clone();
+  RA.addAxes(T, mesh); RA.addMove(T, 'Hips', 0.1, -0.05, 0); RA.addBlend(T, 'LowerLeg_L', new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(1, 0, 0), 1), 0.5); mesh.updateMatrixWorld(true);
+  assert(Math.abs(wp('Hips').y - (hp.y - 0.05)) < 1e-6 && Math.abs(root.getObjectByName('LowerLeg_L').quaternion.angleTo(q) - 0.5) < 1e-3, 'addMove, addBlend'); RA.addUndo(T);
+  assert(H.position.equals(hp) && root.getObjectByName('LowerLeg_L').quaternion.equals(q), 'addUndo les défait');
+  // branchements
+  assert(/u\.strideMul \|\| 1/.test(await src('anim_flow')) && /bodyKOf\(n, e, u\.bodyK/.test(await src('gait_feed')) && /startle\(w, noticeOf\.startle/.test(await src('body_fx')) && /workRate\(u, /.test(await src('anim_sim')) && /f\.open \|\| 0/.test(await src('body_focus')) && /chatLook\.stand/.test(await src('body_focus')) && /P\.k = Math\.min\(1, effort\(/.test(await src('gfx_contact')) && /impact:forge_strike/.test(await src('audio_clips')), 'branchements : foulée, profil, témoins, ouvrage, corps en V, penché selon l\'effort, marteau qui sonne');
+});
+await test('Animaux, le corps : allures sans cassure, suspension du galop, harde qui part en décalé et garde son cap, alerte figée, museau au sol, lapé ou aspiré, bond du chasseur et mise à mort', async () => {
+  const BP = await import(SRC + 'beast_phase.js'), HR = await import(SRC + 'herd_run.js'), BG = await import(SRC + 'beast_gait.js'), LA = await import(SRC + 'life_anim.js');
+  await import(SRC + 'beast_pounce.js'); const HF = await import(SRC + 'herd_fx.js'), BA = await import(SRC + 'beast_acts.js'), PO = await import(SRC + 'beast_pounce.js'), EH = await import(SRC + 'eco_hunt.js');
+  for (const m of ['beast_phase', 'herd_run']) assert(!/three|document\.|window\.|fetch\(|Math\.random/.test(await src(m)), m + ' pur');
+  // allure mêlée : une seule phase par patte, décalages qui glissent par le plus court chemin (|Δ| ≤ 0,3 tour), bornes du rig
+  const MX = {}, LG = {}; let jump = 0;
+  for (let i = 0; i < 4; i++) { let prev = null; for (let k = 0; k <= 200; k++) { const t = k / 100, gw = t < 1 ? [1 - t, t, 0] : [0, 2 - t, t - 1]; const o = BP.gaitMix(gw, i, MX).off; if (prev !== null) jump = Math.max(jump, Math.abs(o - prev - Math.round(o - prev))); prev = o; } }
+  assert(jump < 0.01 && BP.gaitMix([0, 1, 0], 0, MX).off === BP.BGAIT[1].off[0] && Math.abs(BP.gaitMix([0, 0, 1], 2, MX).off - BP.BGAIT[2].off[2]) < 1e-9, 'décalages continus ' + jump.toFixed(4));
+  BP.gaitMix([0, 1, 0], 0, MX); assert(BP.legAt(0.75, MX, LG).h === -MX.amp && BP.legAt(0, MX, LG).st > 0.9 && Math.abs(LG.h) < 1e-9 && BP.legAt(0.5, MX, LG).k === MX.knee && LG.st < 0.1, 'trot : appui puis patte en l\'air');
+  assert(BP.clampHip(2) === 0.75 && BP.clampKnee(-3) === -1.15, 'bornes 0,75 / 1,15');
+  const o = () => ({ position: { x: 0, y: 0, z: 0, copy(v) { this.x = v.x; this.y = v.y; this.z = v.z; }, clone() { return { x: this.x, y: this.y, z: this.z }; } }, rotation: { x: 0, y: 0, z: 0, set(x, y, z) { this.x = x; this.y = y; this.z = z; } } });
+  const mk = (kind, id, hipH = 0.6) => { const parts = { root: o(), spine: o(), head: o(), tail: o(), legs: [0, 1, 2, 3].map((i) => ({ hip: o(), knee: o(), front: i < 2 })) }; const D = BG.makeDriver(parts, { hipH, halfW: 0.3 }), m = { position: { x: 0, y: 0, z: 0 }, scale: { x: 1, y: 1 }, rotation: { y: 0 }, userData: { entityId: id, kind, spd: 0, mood: '', lodNear: true, beast: true } }; return { parts, D, m, run: (t, f) => { for (let k = 0; k < t * 60; k++) { if (f) f(k / 60); D.update(1 / 60, m); } } }; };
+  // un loup accélère du pas au galop puis freine : pas de patte qui s'arrête dans le mélange, le tronc s'envole au galop, rien hors bornes
+  const W = mk('wolf', 5); let amin = 9, hmax = 0, kmax = 0, airMax = 0; const win = [];
+  W.run(8, (t) => { const sp = t < 4 ? t * 1.2 : Math.max(0, (8 - t) * 1.2); W.m.userData.spd = sp; const h = W.parts.legs.map((l) => Math.abs(l.hip.rotation.x)); win.push(h); if (win.length > 40) win.shift(); for (const l of W.parts.legs) { hmax = Math.max(hmax, Math.abs(l.hip.rotation.x)); kmax = Math.max(kmax, Math.abs(l.knee.rotation.x)); } airMax = Math.max(airMax, W.D.air);
+    if (W.D.gw[1] > 0.3 && W.D.gw[1] < 0.7 && W.D.gw[0] > 0.2 && win.length === 40) for (let i = 0; i < 4; i++) amin = Math.min(amin, Math.max(...win.map((w) => w[i]))); });
+  assert(amin > 0.25 && airMax > 0.2 && hmax <= 0.75 && kmax <= 1.15, `pas -> trot sans patte figée (${amin.toFixed(2)}), suspension ${airMax.toFixed(2)}, hanche ${hmax.toFixed(2)}, genou ${kmax.toFixed(2)}`);
+  const up = (spd0, spd1) => { const X = mk('wolf', 9); X.m.userData.spd = spd0; X.run(3); X.m.userData.spd = spd1; let n = 0; while (n < 300 && (spd1 > spd0 ? X.D.gw[2] < 0.9 : X.D.gw[2] > 0.1)) { X.run(1 / 60); n++; } return n; };
+  assert(up(7, 0.5) > up(0.5, 7) * 1.5, 'on freine plus lentement qu\'on ne s\'élance : ' + up(0.5, 7) + ' / ' + up(7, 0.5) + ' images');
+  const C = mk('cow', 7, 0.8); C.m.userData.spd = 9; C.run(2); assert(C.D.gw[2] <= 0.31 && C.D.gw[1] > 0.6, 'la vache trotte lourd, ne galope guère');
+  // la proie guette : même instant pour la simulation et le rendu, environ 23 % du temps
+  let ups = 0; for (let t = 0; t < 3000; t++) ups += BP.watchUp(42, t) ? 1 : 0; assert(ups > 300 && ups < 1100 && BP.watchUp(42, 1234) === BP.watchUp(42, 1234), 'guet : ' + ups / 30 + ' %');
+  // harde : départs décalés de 0,2 à 0,6 s, cap commun, le loup se fige quand la proie guette
+  const s = createWorldState(78); const p = spawn(s, { gridX: 0, gridY: 0, bitFlags: FL.PLAYER }); s.playerIdx = p; s.blocked = () => false;
+  const lags = [1, 3, 6].map((d) => { let a = 0; for (let j = 0; j < 20; j++) a += HR.fleeLag(s, 3, 10 + j, d); return a / 20; });
+  assert(lags[0] >= 2 && lags[2] <= 6 && lags[0] < lags[2], 'retards ' + lags.map((v) => v.toFixed(1)));
+  const sh = [0, 1, 2, 3].map((k) => spawn(s, { gridX: 30 + k, gridY: 30, faction: 3, bitFlags: FL.BEAST | FL.ALIVE, beastVar: 3, stage: 1 })); for (const i of sh) s.ext[i] = { grp: 5, kind: 'sheep' };
+  s.eco = {}; for (const i of sh.slice(1)) s.eco[i] = { st: 'flee', x: 20, y: 30, t: 9e9, w: 0, dx: 0, dy: 1 }; s.eco[sh[0]] = { st: 'flee', x: 20, y: 30, t: 9e9, w: 0 };
+  const free = () => true, n0 = getNpc(s, sh[0], {}); HR.fleeStep(s, s.eco, sh[0], n0, s.eco[sh[0]], free);
+  assert(s.eco[sh[0]].dx === 1 && s.eco[sh[0]].dy === 1, 'elle fuit la menace (à l\'ouest) en gardant le cap de la harde (au nord) : ' + s.eco[sh[0]].dx + ',' + s.eco[sh[0]].dy);
+  s.eco = {}; HR.fleeStep(s, s.eco, sh[1], getNpc(s, sh[1], {}), (s.eco[sh[1]] = { st: 'flee', x: 20, y: 30, t: 9e9 }), free); assert(s.eco[sh[1]].dx === 1 && s.eco[sh[1]].dy === 0, 'seule : droit devant');
+  let tk = 0; while (!BP.watchUp(sh[2], tk)) tk++; s.tick = tk; assert(HR.stalkHold(s, { tg: sh[2] }, 8) && !HR.stalkHold(s, { tg: sh[2] }, 15) && HR.stalkHold.period(8) > HR.stalkHold.period(20), 'le loup se fige quand elle guette, avance au pas lent près d\'elle');
+  s.eco = { [sh[3]]: { st: 'flee', x: 20, y: 30, t: 9e9, w: s.tick + 3 } }; const U = { beast: true }; LA.applyLifeAnim(s, sh[3], getNpc(s, sh[3]), U, null, null);
+  assert(U.mood === 'alert' && U.srcOn && U.srcX === 40 && U.srcZ === 60 && typeof U.watchUp === 'boolean', 'avant de détaler : tête haute vers la menace');
+  s.tick += 4; LA.applyLifeAnim(s, sh[3], getNpc(s, sh[3]), U, null, null); assert(U.mood === 'flee', 'puis elle détale');
+  // rendu : alerte figée en 0,15 s vers la source, patte levée (cerf) ; brouter : la rétroaction descend le museau ; boire : lapé / aspiré
+  const St = mk('stag', 11, 1); St.m.position = { x: 0, y: 0, z: 0 }; Object.assign(St.m.userData, { mood: 'alert', srcOn: true, srcX: 5, srcZ: 5 }); St.run(0.2);
+  assert(St.parts.head.rotation.x < -0.35 && St.parts.head.rotation.y > 0.5 && St.parts.legs[0].knee.rotation.x > 0.4, 'alerte : tête haute tournée vers la source, patte levée ' + St.parts.head.rotation.y.toFixed(2));
+  const G = mk('sheep', 12, 0.5); G.D.info.muz = [-0.1, 0.3]; G.parts.head.matrixWorld = { elements: [1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0.35, 0, 1] }; G.D.play(G.m, 'graze'); G.run(2);
+  const g0 = G.parts.head.rotation.x; G.parts.head.matrixWorld.elements[13] = 0.12; G.run(1.5); assert(G.D.ba.gz < -0.05 || G.parts.head.rotation.x !== g0, 'museau au sol : le cou suit la hauteur réelle'); 
+  G.parts.head.matrixWorld.elements[13] = 0.6; const gz0 = G.D.ba.gz; G.run(1); assert(G.D.ba.gz > gz0, 'trop haut : le cou descend (' + gz0.toFixed(2) + ' -> ' + G.D.ba.gz.toFixed(2) + ')');
+  const lapOf = (kind) => { const X = mk(kind, 13); X.run(1); X.D.play(X.m, 'drink'); X.run(1); let hi = -9, lo = 9; X.run(0.5, () => { hi = Math.max(hi, X.parts.head.rotation.x); lo = Math.min(lo, X.parts.head.rotation.x); }); return [hi - lo, X.parts.legs[0].hip.rotation.z]; };
+  const lw = lapOf('wolf'), lh = lapOf('horse'); assert(lw[0] > lh[0] * 1.5 && lh[1] > 0.2 && Math.abs(lw[1]) < 0.01, 'le loup lape, le cheval aspire pattes écartées ' + lw[0].toFixed(3) + ' / ' + lh[0].toFixed(3));
+  // fuite : sursaut au départ, regard en arrière en courant, tête tournée vers la menace à l'arrêt
+  const F = mk('stag', 14, 1); F.m.position = { x: 0, y: 0, z: 0 }; Object.assign(F.m.userData, { srcOn: true, srcX: 0, srcZ: -6 }); F.run(1); const y0 = F.parts.spine.position.y; F.m.userData.mood = 'flee'; F.m.userData.spd = 5; F.run(0.1);
+  let look = 0; assert(F.parts.spine.position.y > y0 + 0.02, 'sursaut au départ'); F.run(3.5, () => { look = Math.max(look, Math.abs(F.parts.head.rotation.y)); });
+  F.m.userData.mood = ''; F.m.userData.spd = 0; F.run(1); assert(look > 0.4 && Math.abs(F.parts.head.rotation.y) > 0.5, 'regard en arrière (' + look.toFixed(2) + '), puis vers la menace');
+  // bond : appel, envol en arc, l'avant relevé puis plongeant, pattes dans les bornes ; mise à mort : secousses à 3 Hz
+  const Wp = mk('wolf', 15); Object.assign(Wp.m.userData, { mood: 'chase', preyI: 3, preyD: 5, spd: 4 }); Wp.run(0.5); assert(!Wp.D.bp.done, 'pas de bond loin de la proie'); Wp.m.userData.preyD = 2; let ymax = -9, pmin = 9, pmax = -9, hb = 0; const yb = Wp.parts.spine.position.y;
+  Wp.run(0.7, (t) => { if (t > 0.05) { ymax = Math.max(ymax, Wp.parts.spine.position.y); pmin = Math.min(pmin, Wp.parts.spine.rotation.x); pmax = Math.max(pmax, Wp.parts.spine.rotation.x); for (const l of Wp.parts.legs) hb = Math.max(hb, Math.abs(l.hip.rotation.x)); } });
+  assert(Wp.D.bp.done && pmin < -0.2 && pmax > 0.1 && hb <= 0.75 && PO.pounceAt(0.3, {}).f > 0, `bond : avant ${pmin.toFixed(2)} -> ${pmax.toFixed(2)}, hanches ${hb.toFixed(2)}`);
+  Wp.m.userData.mood = 'eat'; Wp.m.userData.spd = 0; Wp.m.userData.killT = 1.5; const ys = []; Wp.run(1.5, () => ys.push(Wp.parts.head.rotation.y)); let zc = 0; for (let k = 1; k < ys.length; k++) if ((ys[k] > 0) !== (ys[k - 1] > 0)) zc++;
+  assert(zc >= 6 && zc <= 12 && Math.max(...ys) > 0.25, 'secoue sa prise à 3 Hz : ' + zc + ' passages');
+  // branchements
+  assert(/import '\.\/mob_life_fx\.js'/.test(await src('beast_quad')) && /import '\.\/beast_groom\.js'/.test(await src('mob_life_fx')) && /import '\.\/mob_fx\.js'/.test(await src('beast_rest')) && /import '\.\/beast_pounce\.js'/.test(await src('mob_fx')) && /killT = 1\.5/.test(await src('life_fx')) && /fleeStep\(s, eco, i, n, o, free\)/.test(await src('eco_hunt')) && /stalkHold\(s, o, d\)/.test(await src('eco_hunt')) && /fleeLag\(s, i, j/.test(await src('eco_hunt')) && /ANIM_HOOKS\.beastPost/.test(await src('beast_gait')), 'crochets posés');
+});
+await test('Mobs, le corps : attaques en trois temps propres à l\'anatomie, ours dressé sans fissure, arrêt sur l\'impact, menace tenue, fausse charge, meute répartie, cercle autour du héros, boiterie de bête', async () => {
+  const MP = await import(SRC + 'mob_pose.js'), PK = await import(SRC + 'mob_pack.js'), BG = await import(SRC + 'beast_gait.js'), MF = await import(SRC + 'mob_fx.js'), LA = await import(SRC + 'life_anim.js'), CR = await import(SRC + 'combat_react.js');
+  for (const m of ['mob_pose', 'mob_pack']) assert(!/document\.|window\.|fetch\(|Math\.random/.test(await src(m)), m + ' pur');
+  // anticipation | actif | récupération de la fiche ; contact au milieu du temps actif
+  const T = MP.BSTRIKE; assert(T.bite.join() === '0.25,0.1,0.35' && T.rear.join() === '0.45,0.15,0.5' && T.ram.join() === '0.35,0.12,0.4' && T.toss.join() === '0.3,0.12,0.45' && T.wyrm.join() === '0.5,0.15,0.6', 'temps de la fiche');
+  assert(Math.abs(MP.contactOf('bite') - 0.3) < 1e-9 && Math.abs(MP.strikeLen('rear') - 1.1) < 1e-9 && MP.contactOf('nope') === MP.contactOf('bite'), 'contact au milieu du temps actif');
+  const PO = {}; let zmax = 0, cmax = 0, sh = 0, fmin = 0, rmax = 0, lmin = 0, hmin = 0;
+  for (let t = 0; t < 0.7; t += 0.005) { MP.strikePose('bite', t, PO); zmax = Math.max(zmax, PO.z); if (t < 0.25) cmax = Math.max(cmax, PO.crouch); if (t > 0.35) sh = Math.max(sh, PO.shake); }
+  assert(Math.abs(zmax - 0.5) < 0.01 && cmax > 0.7 && sh > 0.9, `morsure : se ramasse (${cmax.toFixed(2)}), bond de ${zmax.toFixed(2)} m, secoue`);
+  for (let t = 0; t < 1.1; t += 0.005) { MP.strikePose('rear', t, PO); fmin = Math.min(fmin, PO.f0, PO.f1); rmax = Math.max(rmax, PO.rear); lmin = Math.min(lmin, PO.land); }
+  assert(fmin >= -0.75 && fmin < -0.7 && rmax > 0.99 && lmin < -0.05, `ours : patte en arc ${fmin.toFixed(2)}, retombe de tout son poids ${lmin.toFixed(2)}`);
+  for (let t = 0; t < 0.87; t += 0.005) hmin = Math.min(hmin, MP.strikePose('toss', t, PO).hd); assert(Math.abs(hmin + 0.6) < 0.02, 'bois relevés vifs ' + hmin.toFixed(2));
+  // pilote : l'ours dressé (tronc ≥ -0,28, antérieurs ≥ -0,75), le loup bondit de 0,5 m, l'arrêt sur l'impact gèle la pose
+  const o = () => ({ position: { x: 0, y: 0, z: 0, copy(v) { this.x = v.x; this.y = v.y; this.z = v.z; }, clone() { return { x: this.x, y: this.y, z: this.z }; } }, rotation: { x: 0, y: 0, z: 0, set(x, y, z) { this.x = x; this.y = y; this.z = z; } } });
+  const mk = (kind, id, hipH = 0.6) => { const parts = { root: o(), spine: o(), head: o(), tail: o(), legs: [0, 1, 2, 3].map((i) => ({ hip: o(), knee: o(), front: i < 2 })) }; const D = BG.makeDriver(parts, { hipH, halfW: 0.3 }), m = { position: { x: 0, y: 0, z: 0 }, scale: { x: 1, y: 1 }, rotation: { y: 0 }, userData: { entityId: id, kind, spd: 0, mood: '', lodNear: true, beast: true } }; m.userData.rig = D; return { parts, D, m, run: (t, f) => { for (let k = 0; k < t * 60; k++) { if (f) f(k / 60); D.update(1 / 60, m); } } }; };
+  const Bb = mk('bear', 21, 0.7); Bb.run(1); const y0 = Bb.parts.spine.position.y; let pmin = 0, hpmin = 0, ymax = -9, yl = 9; Bb.D.play(Bb.m, 'attack');
+  Bb.run(1.1, (t) => { pmin = Math.min(pmin, Bb.parts.spine.rotation.x); for (const l of Bb.parts.legs.slice(0, 2)) hpmin = Math.min(hpmin, l.hip.rotation.x); ymax = Math.max(ymax, Bb.parts.spine.position.y); if (t > 0.8) yl = Math.min(yl, Bb.parts.spine.position.y); });
+  assert(pmin >= -0.29 && pmin < -0.2 && hpmin >= -0.751 && hpmin < -0.6 && ymax > y0 + 0.08 && yl < y0 - 0.02, `ours dressé : tronc ${pmin.toFixed(2)}, patte ${hpmin.toFixed(2)}, il retombe sous sa hauteur (${(yl - y0).toFixed(3)})`);
+  const Wb = mk('wolf', 22); Wb.run(1); let wz = 0; Wb.D.play(Wb.m, 'attack'); Wb.run(0.7, () => { wz = Math.max(wz, Wb.parts.spine.position.z); }); assert(wz > 0.45 && wz < 0.56, 'le loup bondit de ' + wz.toFixed(2) + ' m');
+  Wb.D.play(Wb.m, 'attack'); Wb.run(0.2); Wb.D.hs = 0.05; const at0 = Wb.D.actT, hx = Wb.parts.head.rotation.x; Wb.run(2 / 60); assert(Wb.D.actT === at0 && Wb.parts.head.rotation.x === hx, 'arrêt sur l\'impact : la pose tient'); Wb.run(0.1); assert(Wb.D.actT > at0, 'puis repart');
+  // menace : genoux raides, tête vers lui (±0,9), dos voûté ; fausse charge jusqu'à 2,5 m, freinage, recul sur sa case
+  const G = mk('wolf', 23); G.run(0.5); const p0 = G.parts.spine.rotation.x; Object.assign(G.m.userData, { mood: 'growl', srcOn: true, srcX: 6, srcZ: 0, spd: 1 }); let kmax = 0; G.run(1.2, (t) => { if (t > 0.8) for (const l of G.parts.legs) kmax = Math.max(kmax, Math.abs(l.knee.rotation.x)); });
+  assert(kmax <= 0.2 + 1e-6 && Math.abs(G.parts.head.rotation.y - 0.9) < 0.05, `menace : genoux ${kmax.toFixed(2)}, tête ${G.parts.head.rotation.y.toFixed(2)}`);
+  const C = mk('boar', 24), tg = { position: { x: 0, y: 0, z: 8 }, userData: {} }; C.run(0.5); MF.bluff(C.m, tg); let near = 0, sp = 0, brk = 0, fwd = 0;
+  C.run(2.8, (t) => { const L = C.m.userData.lng; if (L) near = Math.max(near, L[1]); sp = Math.max(sp, C.m.userData.spdB || 0); if (t > 1.15 && t < 1.55) { brk = Math.min(brk, C.parts.spine.rotation.x); fwd = Math.min(fwd, C.parts.legs[0].hip.rotation.x); } });
+  assert(Math.abs(8 - near - 2.5) < 0.15 && sp > 3 && brk < -0.15 && fwd < -0.3 && !C.m.userData.bluffB && C.m.userData.lng[1] === 0, `fausse charge : arrêt à ${(8 - near).toFixed(2)} m, ${sp.toFixed(1)} m/s, freinage ${brk.toFixed(2)}, antérieurs plantés ${fwd.toFixed(2)}, revenu`);
+  // meute : de face, de flanc, de l'autre flanc ; le cercle de la bête qui tient sa place (2-3 cases, pas de côté)
+  const s = createWorldState(79); const p = spawn(s, { gridX: 20, gridY: 20, bitFlags: FL.PLAYER | FL.ALIVE }); s.playerIdx = p; s.blocked = () => false;
+  const W = [0, 1, 2].map((k) => spawn(s, { gridX: 24 + k, gridY: 26, bitFlags: FL.BEAST | FL.ALIVE | FL.HOSTILE, beastVar: 0, stage: 1 })); for (const i of W) s.ext[i] = { grp: 9 };
+  s.combat = { n: 4, slots: [p, ...W], round: 1, rx: { face: { [p]: 0 }, used: {}, watch: {} } }; const cells = W.map((i) => PK.packCell(s, i, p, {}));
+  const key = cells.map((c) => c && c.x + ',' + c.y), arcs = cells.map((c) => CR.arcOf(s, { gridX: c.x, gridY: c.y }, getNpc(s, p, {}), p));
+  assert(key[0] === '20,21' && key[1] === '21,20' && arcs.join() === '0,1,1', 'le premier harcèle de face, les autres prennent le flanc le plus proche : ' + key.join(' ') + ' / ' + arcs);
+  s.ext[W[1]].grp = 3; s.ext[W[2]].grp = 4; assert(!PK.packCell(s, W[0], p, {}), 'seul : pas de secteur'); s.combat = null;
+  { const s2 = createWorldState(80), q = spawn(s2, { gridX: 20, gridY: 20, bitFlags: FL.PLAYER | FL.ALIVE }); s2.playerIdx = q; s2.blocked = () => false; setNpc(s2, q, { hp: 999, maxHp: 999 });
+    const V = [19, 20, 21].map((x) => spawn(s2, { gridX: x, gridY: 19, bitFlags: FL.BEAST | FL.ALIVE | FL.HOSTILE, beastVar: 0, stage: 1, ageLife: 3, hunger: 400 })); const ex = (o) => Object.assign({ perks: [], traits: [], inv: {}, gear: { weapon: 'fists', armor: null }, spells: {}, points: 0 }, o); s2.ext[q] = ex({}); for (const i of V) s2.ext[i] = ex({ grp: 9, prov: 1e9 });
+    M.combat.enterCombat(s2, q); const cb = s2.combat; cb.rx = { face: { [q]: 4 }, used: {}, watch: {} }; const AIm = await import(SRC + 'combat_ai.js');
+    for (const i of V) { cb.turn = cb.slots.indexOf(i); cb.ap[cb.turn] = 10; for (let k = 0; k < 3; k++) if (AIm.aiAct(s2, i, q) !== 'move') break; }
+    const at = V.map((i) => { const n = getNpc(s2, i, {}); return (n.gridX - 20) + ',' + (n.gridY - 20); }).sort();
+    assert(cb.n === 4 && at.join(' ') === '-1,0 0,-1 1,0', 'au contact, la meute se répartit : de face et sur les deux flancs (' + at.join(' ') + ')'); }
+  const b = W[0], t0 = { d0: 3 }; setNpc(s, b, { gridX: 23, gridY: 20 }); const path = [];
+  for (let k = 0; k < 6; k++) { PK.circleStep(s, b, getNpc(s, b, {}), getNpc(s, p, {}), t0, 1.2); const n = getNpc(s, b, {}); path.push([n.gridX - 20, n.gridY - 20]); }
+  const ds = path.map(([x, y]) => Math.max(Math.abs(x), Math.abs(y))), ang = path.map(([x, y]) => Math.atan2(y, x)); let turn = 0; for (let k = 1; k < ang.length; k++) turn += Math.atan2(Math.sin(ang[k] - ang[k - 1]), Math.cos(ang[k] - ang[k - 1]));
+  assert(ds.every((d) => d >= 2 && d <= 3) && Math.abs(turn) > 1 && t0.d0 === ds[5], 'elle tourne autour de lui à 4-6 m : ' + JSON.stringify(path) + ' ' + turn.toFixed(2));
+  // boiterie : patte blessée (plaie, os, membre perdu), le tronc plonge et roule du côté sain
+  assert(MP.limpLeg(2 << 8, 0, 0) === 2 && MP.limpLeg(0, 8, 0) === 3 && MP.limpLeg(0, 0, 2) === 1 && MP.limpLeg(1 << 4, 0, 0) === -1 && MP.limpLeg(0, 0, 0) === -1, 'patte blessée');
+  const U = { beast: true }; s.ext[b] = { grp: 9, mk: [3 << 6, 0, 0, 0] }; LA.applyLifeAnim(s, b, getNpc(s, b), U, null, null); assert(U.limpL === 1, 'life_anim la pose : ' + U.limpL);
+  const lim = (L) => { const X = mk('wolf', 25); X.m.userData.spd = 1.2; X.m.userData.limpL = L; let y = 0, r = 0; X.run(1); X.run(2, () => { y += X.parts.spine.position.y; r += X.parts.spine.rotation.z; }); return [y / 120, r / 120]; };
+  const a0 = lim(-1), a1 = lim(0), a3 = lim(3); assert(a1[0] < a0[0] - 0.005 && a1[1] > a0[1] + 0.01 && a3[1] < a0[1] - 0.01, `boiterie : tronc plus bas (${(a1[0] - a0[0]).toFixed(3)}), roule du côté sain ${a1[1].toFixed(3)} / ${a3[1].toFixed(3)}`);
+  // branchements
+  assert(/beastBlow\(app, s, e, a, m, blow\)/.test(await src('fight_fx')) && /feedMob\(app, ev\)/.test(await src('fight_fx')) && /packCell\(s, idx, best, PC\)/.test(await src('combat_ai')) && /circleStep\(s, i, n, p, t, dt\)/.test(await src('threat')) && /strikePose\('wyrm'/.test(await src('beast_still')) && /limpLeg\(/.test(await src('life_anim')), 'crochets posés');
+});
+await test('PNJ P2, le corps : pente, ivresse, froid, charge qui ballotte, mains au froid, assise qui tombe, sommeil vivant, sidéré, pas au champ, toux du piqueur, manivelle du puits, service à la taverne, dispute qui monte, consoler', async () => {
+  const AL = await import(SRC + 'anim_lib.js'), AG = await import(SRC + 'anim_graph.js'), THREE = await import('./vendor/three.module.min.js'), AB = await import(SRC + 'anim_blend.js');
+  const GE = await import(SRC + 'gait_env.js'), IM = await import(SRC + 'idle_mood.js'), WM = await import(SRC + 'work_more.js'), TM = await import(SRC + 'talk_more.js'), NB = await import(SRC + 'npc_bonds.js'), HK = AB.ANIM_HOOKS;
+  assert(!/three|document\.|window\.|fetch\(|Math\.random/.test(await src('clips_p2')), 'clips_p2 pur');
+  // les gestes écrits : morceaux du corps, boucles, posture du lit, gardé en marchant
+  const parts = (n) => Object.keys(AL.libInfo(n).parts).sort().join();
+  assert(parts('blow_hands') === 'al,ar,to' && AL.libInfo('freeze').loop && parts('hand_shoulder') === 'ar,to' && AG.poseOf('sleep_turn') === 'bed' && AG.KEEP_WALK.test('hands_knees') && parts('hands_knees') === 'al,ar,to', 'gestes ' + parts('blow_hands') + ' / ' + parts('hand_shoulder'));
+  const K0 = M.body_k.bodyKOf({ moral: 40, disease: 5 }, {}); assert(K0.low === 1 && K0.ill === 5 && M.body_k.bodyKOf({ moral: 128 }, {}).low === 0, 'moral bas, maladie');
+  // un squelette jouet par corps
+  const bone = (nm, par, x, y, z) => { const o = new THREE.Bone(); o.name = nm; o.position.set(x, y, z); par.add(o); return o; };
+  const toy = (id, x = 10, z = 20) => {
+    const mesh = new THREE.Object3D(), root = new THREE.Object3D(); mesh.add(root); mesh.position.set(x, 0, z); const H = bone('Hips', root, 0, 0.9, 0), Ch = bone('Chest', bone('Spine', H, 0, 0.1, 0), 0, 0.2, 0); bone('Head', bone('Neck', Ch, 0, 0.25, 0), 0, 0.1, 0);
+    for (const [sd, bx] of [['L', 0.09], ['R', -0.09]]) { bone('Foot_' + sd, bone('LowerLeg_' + sd, bone('UpperLeg_' + sd, H, bx, -0.05, 0), 0, -0.43, 0), 0, -0.41, 0); bone('Hand_' + sd, bone('LowerArm_' + sd, bone('UpperArm_' + sd, Ch, bx * 2, 0.2, 0), 0, -0.3, 0), 0, -0.27, 0); }
+    const played = [], R = { flow: { act: null, stance: null, lc: { m: 0, p: [1, 0, 0], ph: 0 } }, fu: null, lo: 'idle', has: () => true, play(m, n, d, o) { played.push([n, o]); } };
+    const u = { entityId: id, spd: 0, lodNear: true, rig: R, bodyK: { load: 0, tire: 0, drunk: 0, cold: 0, side: 0, limp: 0, peg: 0, armL: 0, armR: 0, legL: 0, legR: 0, low: 0, ill: 0 } };
+    mesh.userData = u; mesh.updateMatrixWorld(true); const L = { root }, wp = (nm) => root.getObjectByName(nm).getWorldPosition(new THREE.Vector3()), wq = (nm) => root.getObjectByName(nm).getWorldQuaternion(new THREE.Quaternion());
+    const step = (n, dt = 1 / 30, f) => { for (let i = 0; i < n; i++) { if (f) f(i); HK.rigPre(R, L); mesh.updateMatrixWorld(true); HK.rigPost(R, L, u, dt, mesh); mesh.updateMatrixWorld(true); } };
+    return { mesh, root, R, u, L, played, wp, wq, step, has: (n) => played.some((p) => p[0] === n) };
+  };
+  const roll = (q) => Math.asin(new THREE.Vector3(0, 1, 0).applyQuaternion(q).x), tilt = (q) => Math.asin(new THREE.Vector3(0, 1, 0).applyQuaternion(q).z);
+  // pente : en montée le buste se penche (0,25 × pente) et la foulée raccourcit ; en descente le bassin descend
+  const A = toy(41), hm = new Float32Array(4096); for (let iz = 0; iz < 64; iz++) for (let ix = 0; ix < 64; ix++) hm[(iz << 6) | ix] = iz * 2 * 0.4;
+  A.u.gh = hm; A.u.spd = 1; A.R.flow.lc.m = 1; A.R.lo = 'walk'; const t0 = tilt(A.wq('Chest')), y0 = A.wp('Hips').y; A.step(60);
+  const up = tilt(A.wq('Chest')) - t0; assert(up > 0.06 && up < 0.14 && Math.abs(A.u.slMul - 0.88) < 0.02, `montée : buste ${up.toFixed(3)} rad, foulée × ${A.u.slMul.toFixed(2)}`);
+  A.mesh.rotation.y = Math.PI; A.step(60); const dn = y0 - A.wp('Hips').y; assert(dn > 0.03 && A.u.geS.sl < -0.3, `descente : bassin -${(dn * 100).toFixed(1)} cm`);
+  A.u.gh = null; A.step(60); HK.rigPre(A.R, A.L); A.mesh.updateMatrixWorld(true); assert(Math.abs(A.wp('Hips').y - y0) < 1e-6 && Math.abs(A.u.slMul - 1) < 0.01, 'plat : tout se défait');
+  A.u.bodyK.tire = 1; A.u.gh = hm; A.mesh.rotation.y = 0; A.step(90); assert(A.has('hands_knees'), 'épuisé dans la côte : mains sur les genoux'); A.R.flow.stance = { D: { name: 'hands_knees', mask: {} } }; A.u.gh = null; A.step(60); assert(A.played.at(-1)[0] === 'walk', 'la côte finie, il repart');
+  // ivresse : le bassin roule, la tête reste droite, les bras s'écartent, le pas dérive de côté ; il trébuche
+  const B = toy(42); B.u.bodyK.drunk = 1; B.u.spd = 1; B.R.flow.lc.m = 1; B.R.lo = 'walk'; const hL0 = B.wp('Hand_L').x - B.wp('Hips').x; let hr = 0, he = 0, lat = 0;
+  B.step(30 * 16, 1 / 30, () => { hr = Math.max(hr, Math.abs(roll(B.wq('Hips')))); he = Math.max(he, Math.abs(roll(B.wq('Head')))); if (B.u.lng) lat = Math.max(lat, Math.hypot(B.u.lng[0], B.u.lng[1])); });
+  assert(hr > 0.05 && he < hr * 0.35 && lat > 0.1 && lat <= 0.26 && B.wp('Hand_L').x - B.wp('Hips').x > hL0 && B.has('stumble'), `ivre : bassin ${hr.toFixed(3)}, tête ${he.toFixed(3)}, dérive ${lat.toFixed(2)} m, trébuche ${B.has('stumble')}`);
+  B.u.bodyK.drunk = 0; B.step(30 * 6); assert(!B.u.lng, 'dessoûlé : plus de dérive');
+  // froid : bras serrés, frissons ; un geste des bras suspend tout en 0,15 s
+  const C = toy(43); C.u.bodyK.cold = 1; const cL0 = C.wp('Hand_L').x; let sv = 0, prev = null; C.step(90, 1 / 30, () => { const q = C.wq('Chest'); if (prev) sv = Math.max(sv, q.angleTo(prev)); prev = q; });
+  assert(C.wp('Hand_L').x < cL0 - 0.02 && sv > 1e-3 && C.u.geS.co > 0.9, `gelé : main ${((cL0 - C.wp('Hand_L').x) * 100).toFixed(1)} cm vers le corps, frisson ${sv.toFixed(4)}`);
+  C.R.flow.act = { D: { name: 'wave', mask: { ar: 1 } }, out: false }; C.step(6); assert(C.u.geS.co < 0.4, 'un geste des bras suspend le froid : ' + C.u.geS.co.toFixed(2)); C.R.flow.act = null;
+  // charge à bras : le pas secoue la charge, les bras la retiennent ; un à-coup se rattrape d'un coup de reins
+  const D = toy(44); D.u.spd = 1.4; D.u.bodyK.load = 0.8; D.R.flow.stance = { D: { name: 'carry_front', mask: { al: 1, ar: 1 } } }; let aw = 0;
+  D.step(60, 1 / 30, (i) => { D.mesh.position.y = 0.02 * Math.sin(i / 30 * Math.PI * 2 * 3.6); D.mesh.position.x = 10 + 0.02 * Math.sin(i / 30 * Math.PI * 2 * 1.8); aw = Math.max(aw, D.root.getObjectByName('UpperArm_L').quaternion.angleTo(new THREE.Quaternion())); });
+  D.step(2, 1 / 30, (i) => { D.mesh.position.y = i ? -0.35 : 0; }); D.step(10); assert(aw > 0.005 && D.has('heave_up'), `charge qui ballotte : bras ${aw.toFixed(3)} ; coup de reins ${D.has('heave_up')}`);
+  // mains au froid à l'arrêt (après 5 s), moral bas : épaules basses
+  const E = toy(45); E.u.bodyK.cold = 0.6; E.step(30 * 12); const wh = E.played.find((p) => /^(warm_hands|blow_hands)$/.test(p[0])); assert(wh && wh[1].for >= 3 && wh[1].for <= 8, 'mains au froid : ' + JSON.stringify(wh));
+  const E2 = toy(46), c2 = tilt(E2.wq('Head')); E2.u.bodyK.low = 1; E2.step(30 * 9); assert(tilt(E2.wq('Head')) - c2 > 0.15, 'moral bas : la tête vers le sol');
+  // l'assise qui tombe, le buste qui s'affaisse
+  const F = toy(47), fy = F.wp('Hips').y; let fmin = 9; F.R.flow.stance = { D: { name: 'sit_ground', mask: { lo: 1 } } }; F.step(30, 1 / 30, () => { fmin = Math.min(fmin, F.wp('Hips').y); });
+  assert(fy - fmin > 0.012 && fy - fmin < 0.04 && Math.abs(F.u.imS.ss[0]) < 0.004 && F.u.imS.sl > 0.04, `assis : rebond ${((fy - fmin) * 100).toFixed(1)} cm, affaissement ${F.u.imS.sl.toFixed(3)}`);
+  // le dormeur respire, malade plus vite, et se tourne sur son lit
+  const G = toy(48); G.R.flow.stance = { D: { name: 'sleep_bed', mask: { lo: 1 } } }; const zc = (T, n) => { let z = 0, p = 0; T.step(n, 1 / 30, () => { const a = T.u.imS ? Math.sin(T.u.imS.br * Math.PI * 2) : 0; if (p < 0 && a >= 0) z++; p = a; }); return z; };
+  const slow = zc(G, 30 * 10); G.u.bodyK.ill = 5; const fast = zc(G, 30 * 10); assert(slow >= 1 && slow <= 3 && fast >= 5 && fast <= 7, `souffle ${slow} puis ${fast} cycles en 10 s`);
+  G.step(950, 0.1); assert(G.has('sleep_turn'), 'il se tourne dans son lit');
+  // sidéré : intimidé, ou la tête d'un des siens tombe ; il tremble, puis se relâche
+  const s = createWorldState(43), v = spawn(s, { gridX: 5, gridY: 5 }), al = spawn(s, { gridX: 6, gridY: 5 }), far = spawn(s, { gridX: 30, gridY: 5 }), kl = spawn(s, { gridX: 4, gridY: 5 });
+  const H1 = toy(al + 1), H2 = toy(far + 1), H3 = toy(kl + 1), Mp = new Map([[al + 1, H1.mesh], [far + 1, H2.mesh], [kl + 1, H3.mesh]]), app = { state: s, ctx: { entityMeshes: Mp } };
+  s.combat = { n: 3, slots: [kl, al, far], env: { stun: Uint8Array.from([0, 2, 2]), guard: new Uint8Array(3) } }; IM.feedFear(app, [{ t: 'terror', by: kl, of: v }]); s.combat = null;
+  assert(H1.u.frzT >= 1.5 && H1.u.frzT <= 4 && !H2.u.frzT && !H3.u.frzT, `sidéré ${H1.u.frzT && H1.u.frzT.toFixed(2)} s ; loin ou tueur : non`);
+  let tr = 0, p0 = null; H1.step(15, 1 / 30, () => { const q = H1.root.getObjectByName('LowerArm_L').quaternion.clone(); if (p0) tr = Math.max(tr, q.angleTo(p0)); p0 = q; }); assert(H1.has('freeze') && tr > 1e-3, 'tenue raide, mains qui tremblent');
+  H1.R.flow.stance = { D: { name: 'freeze', mask: {} } }; H1.step(30 * 4.2); assert(H1.played.at(-1)[0] === 'idle' && !(H1.u.frzT > 0), 'le temps passé, il se relâche');
+  IM.feedFear(app, [{ t: 'shaken', idx: far, by: kl }]); assert(Math.abs(H2.u.frzT - 2.2) < 1e-9 && H2.u.fcs && H2.u.fcs.m === H3.mesh, 'intimidé : sidéré, les yeux sur celui qui l\'a brisé');
+  // au champ : un pas toutes les 2-3 frappes, en arrière à la houe, jamais plus de 0,9 m ; le piqueur tousse
+  const P = toy(49); P.R.flow.stance = { D: { name: 'hoe', mask: { lo: 1 } } }; const hoe = { D: { name: 'hoe' } }; let mo = 0, sx = 0;
+  for (let k = 0; k < 3; k++) { HK.clipEvent('impact', hoe, P.mesh); P.step(15, 1 / 30, () => { sx = Math.max(sx, P.u.spdX || 0); }); }
+  const back = P.u.lng ? P.u.lng[1] : 0; assert(back < -0.45 && back > -0.55 && sx > 0.5 && !P.u.spdX, `un pas en arrière : ${back.toFixed(2)} m, allure ${sx.toFixed(2)}`);
+  for (let k = 0; k < 30; k++) { HK.clipEvent('impact', hoe, P.mesh); P.step(25, 1 / 30, () => { mo = Math.max(mo, P.u.lng ? Math.hypot(P.u.lng[0], P.u.lng[1]) : 0); }); } assert(mo <= 0.91, 'jamais au-delà de 0,9 m : ' + mo.toFixed(2));
+  P.R.flow.stance = null; P.step(30 * 4); assert(!P.u.lng, 'il quitte le champ : retour sur sa case');
+  P.R.flow.stance = { D: { name: 'mine', mask: { lo: 1 } } }; P.step(620, 0.1); assert(P.has('cough'), 'le piqueur tousse');
+  // au puits : la main sur la manivelle tourne sur un cercle de 0,22 m, trois tours, puis le seau
+  const W = toy(50); WM.feedWork({ ctx: { entityMeshes: new Map([[50, W.mesh]]) } }, [{ t: 'npc_act', idx: 49, o: 'crank', sub: 'well', x: 5, y: 11 }]); const ctr = [], rad = [];
+  let wg = 0; W.step(Math.round(30 * 3.05), 1 / 30, (i) => { if (W.u.lng) wg = Math.max(wg, W.u.lng[1]); if (i > 15 && W.u.reach && W.u.reach.hand === 'R') { const p = W.u.reach.p; rad.push(p.clone()); } });
+  const cx = rad.reduce((a, p) => a + p.z, 0) / rad.length, cy = rad.reduce((a, p) => a + p.y, 0) / rad.length, rr = rad.map((p) => Math.hypot(p.z - cx, p.y - cy));
+  assert(rad.length > 60 && Math.min(...rr) > 0.18 && Math.max(...rr) < 0.26 && Math.abs(cx - 21.1) < 0.05 && Math.abs(wg - 0.65) < 0.02, `manivelle : pas ${wg.toFixed(2)} m, centre ${cx.toFixed(2)}, rayon ${Math.min(...rr).toFixed(2)}-${Math.max(...rr).toFixed(2)} m`);
+  W.step(30); assert(W.u.reach && W.u.reach.hand === 'L' && Math.abs(W.u.reach.p.x - 10) < 1e-6 && Math.abs(W.u.reach.p.z - 22) < 1e-6, 'la main gauche va au seau'); W.step(40); assert(W.has('set_down') && !W.u.wlS && !W.u.lng, 'le seau posé, il recule');
+  // à la taverne : le tavernier se tourne, verse, tend ; le client hoche la tête
+  const I = toy(51, 12, 20), Cl = toy(52, 10, 21); I.u.role = 'innkeeper'; new THREE.Object3D().add(I.mesh, Cl.mesh); WM.feedWork({ ctx: { entityMeshes: new Map([[51, I.mesh], [52, Cl.mesh]]) } }, [{ t: 'tavern', k: 'meal', idx: 51 }]);
+  I.step(30 * 2.5); assert(I.played.map((p) => p[0]).join() === 'pour_ale,give' && Cl.u.fcs && Cl.u.fcs.nod && I.u.reach && I.u.reach.hand === 'R', 'servir : ' + I.played.map((p) => p[0]).join());
+  // la dispute qui monte entre rivaux ; l'autre répond en miroir ; un combat coupe tout
+  const s2 = createWorldState(43); let ra = -1, rb = -1; for (let a = 1; a < 60 && ra < 0; a++) for (let b = a + 1; b < 60; b++) { s2.ext[a] = { town: 1 }; s2.ext[b] = { town: 1 }; if (NB.bondOf(s2, a, b) === 'rival') { ra = a; rb = b; break; } }
+  for (const i of [ra, rb]) spawn(s2, { gridX: 3, gridY: 3 }); const X = toy(ra + 1, 10, 20), Y = toy(rb + 1, 11.2, 20); new THREE.Object3D().add(X.mesh, Y.mesh); const app2 = { state: s2, ctx: { entityMeshes: new Map([[ra + 1, X.mesh], [rb + 1, Y.mesh]]) } };
+  TM.feedP2(app2, [{ t: 'cross', a: ra, b: rb }]); assert(X.u.agS && Y.u.agS && Y.u.agS.t < 0, 'rivaux : la dispute commence'); let near = 0, ty = -1;
+  for (let i = 0; i < 30 * 22; i++) { X.step(1); Y.step(1); if (X.u.lng) near = Math.max(near, Math.hypot(X.u.lng[0], X.u.lng[1])); if (ty < 0 && Y.played.length) ty = i; }
+  const seq = X.played.map((p) => p[0]); assert(seq.length === 4 && /^(hands_hips|arms_crossed)$/.test(seq[0]) && seq[1] === 'point' && /^(fist_shake|spit)$/.test(seq[2]) && seq[3] === 'back_off' && !X.u.agS && !X.u.lng && near > 0.09 && near < 0.21 && ty >= 8 && ty <= 10, `dispute : ${seq.join(' > ')}, pas ${near.toFixed(2)} m, miroir ${ty} images`);
+  TM.feedP2(app2, [{ t: 'cross', a: ra, b: rb }]); TM.feedP2(app2, [{ t: 'combat_start' }]); assert(!X.u.agS && !Y.u.agS, 'un combat coupe la dispute');
+  // consoler : celui qui veille pose la main sur l'épaule du proche accroupi ; l'autre hoche la tête
+  const s3 = createWorldState(43), ka = spawn(s3, { gridX: 3, gridY: 3 }), kb = spawn(s3, { gridX: 3, gridY: 4 }); s3.ext[ka] = { spouse: kb }; s3.ext[kb] = { spouse: ka };
+  const Q1 = toy(ka + 1, 10, 20), Q2 = toy(kb + 1, 10, 21.2); Q1.u.mood = Q2.u.mood = 'mourn'; Q2.R.flow.stance = { D: { name: 'crouch', mask: { lo: 1 } } }; TM.feedP2({ state: s3, ctx: { entityMeshes: new Map([[ka + 1, Q1.mesh], [kb + 1, Q2.mesh]]) } }, []);
+  Q1.step(3); const rp = Q1.u.reach && Q1.u.reach.p; assert(Q1.has('hand_shoulder') && rp && Math.abs(rp.y - 0.95) < 0.01 && Math.hypot(rp.x - 10, rp.z - 21.2) < 0.25 && Q2.u.fcs && Q2.u.fcs.nod, 'consoler : main sur l\'épaule ' + (rp && rp.toArray().map((v) => v.toFixed(2))));
+  // branchements
+  assert(/u\.slMul \|\| 1/.test(await src('anim_flow')) && /u\.spdX \|\| 0/.test(await src('loco')) && /feedP2\(app, ev\)/.test(await src('anim_sim')) && /P2_CLIPS/.test(await src('anim_lib')), 'branchements');
+});
+await test('Combat P2 : feinte qui s\'arrête, riposte plus vive, esquive qui déplace (roulade si léger), achever par arme, encerclé, garde au sol, corps à corps, désarmé, reddition, fuite', async () => {
+  const AL = await import(SRC + 'anim_lib.js'), AF = await import(SRC + 'anim_flow.js'), AG = await import(SRC + 'anim_graph.js'), FR = M.fight_read, THREE = await import('./vendor/three.module.min.js'), HK = (await import(SRC + 'anim_blend.js')).ANIM_HOOKS;
+  const FX = await import(SRC + 'fight_fx.js'), FM = await import(SRC + 'fight_more.js'), RG = await import(SRC + 'fight_ring.js'), FE = await import(SRC + 'fight_end.js'), C2 = M.clips_fight2, FLT = FX.fightLate;
+  assert(!/three|document\.|window\.|fetch\(|Math\.random/.test(await src('clips_fight2')), 'clips_fight2 pur');
+  // gestes écrits : roulade, au sol, achever par arme (armé haut, coup, maintien)
+  const I = (n) => AL.libInfo(n);
+  for (const n of ['dodge_roll', 'dodge_roll@l', 'ground_guard', 'kick_up', 'crawl_back', ...Object.values(C2.FINISH)]) assert(I(n), 'geste ' + n);
+  assert(I('ground_guard').loop && ['ground_guard', 'kick_up', 'crawl_back'].every((n) => AG.poseOf(n) === 'down') && !AG.poseOf.rise.test('kick_up') && AG.poseOf.rise.test('kick_low') && AG.poseOf.rise.test('finish_heavy') && AG.poseOf('dodge_roll@l') === 'stand', 'au sol : on y reste pour frapper du pied ; on se relève pour achever');
+  for (const n of ['finish_blade_down', 'finish_dagger', 'finish_heavy', 'finish_pole']) { const h = I(n).ev.find((v) => v[1] === 'hit')[0]; assert(h >= 0.6 && I(n).d - h >= 0.6, n + ' : armé ' + h + ' s, maintien et retrait ' + (I(n).d - h).toFixed(2) + ' s'); }
+  // riposte : l'armé part plus vite ; coupe d'un geste : figé puis effacé
+  const W0 = FR.warpOf(0.6, 0.3), W1 = FR.warpOf(0.6, 0.3, { rip: true }); assert(FR.warpT(0.26, W1) < FR.warpT(0.26, W0) * 0.7, 'riposte : armé ' + FR.warpT(0.26, W1).toFixed(3) + ' s au lieu de ' + FR.warpT(0.26, W0).toFixed(3));
+  const sk = new THREE.Object3D(); for (const n of ['Hips', 'Spine', 'Chest', 'Neck', 'Head', 'UpperArm_L', 'LowerArm_L', 'Hand_L', 'UpperArm_R', 'LowerArm_R', 'Hand_R', 'UpperLeg_L', 'LowerLeg_L', 'Foot_L', 'UpperLeg_R', 'LowerLeg_R', 'Foot_R']) { const b = new THREE.Bone(); b.name = n; sk.add(b); }
+  const Fw = AF.createFlow(sk, [], 0.3), Lw = { root: sk, mixer: new THREE.AnimationMixer(sk), rec: new Map(), recs: [] }, uw = { spd: 0, post: 0, lodNear: true }, mw = { rotation: { y: 0 }, userData: uw };
+  const runW = (t) => { for (let k = 0; k < t * 60; k++) { AF.flowStep(Fw, Lw, uw, 1 / 60, mw); Lw.mixer.update(1 / 60); } };
+  runW(0.2); AF.flowPlay(Fw, uw, 'slash_back'); runW(0.1); const A0 = Fw.act, t0 = A0.t; assert(AF.flowPlay.cut(Fw) && A0.out && A0.rate === 0, 'feinte : le geste est coupé'); runW(0.1); assert(A0.t === t0, 'figé où il s\'arrête'); runW(0.2); assert(!Fw.ents.includes(A0) && !AF.flowPlay.cut(Fw), 'puis effacé');
+  const thA = () => 2 * Math.acos(Math.min(1, Math.abs(sk.getObjectByName('UpperLeg_R').quaternion.w))); AF.flowPlay(Fw, uw, 'ground_guard'); runW(0.6); const g1 = thA(); runW(0.5); const g2 = thA();
+  assert(Math.abs(g1 - 1.055) < 0.06 && Math.abs(g2 - g1) < 0.03, `garde au sol : genou monté ${g1.toFixed(2)} puis ${g2.toFixed(2)} rad (un os renommé remplace la pose de base, sans dériver vers elle)`);
+  // un monde, des corps jouets
+  const { createWorldState, getNpc } = M.state, FL = M.data_world.MATH_CAPS.FLAGS, CM = M.data_world.MATH_CAPS.CELL_M, spawn = (s, n) => M.state.dispatchIntent(s, { type: 'spawn', npc: n });
+  const s = createWorldState(43), scene = new THREE.Object3D(), Mp = new Map(), ctx = { entityMeshes: Mp }, app = { state: s, ctx }; M.collide.installCollide(s, M.grid.getCell);
+  const bone = (nm, par, x, y, z) => { const o = new THREE.Bone(); o.name = nm; o.position.set(x, y, z); par.add(o); return o; };
+  const toy = (i, gx, gy) => {
+    const mesh = new THREE.Object3D(), root = new THREE.Object3D(); mesh.add(root); scene.add(mesh); mesh.position.set(gx * CM, 0, gy * CM); const H = bone('Hips', root, 0, 0.9, 0), Ch = bone('Chest', bone('Spine', H, 0, 0.1, 0), 0, 0.2, 0); bone('Head', bone('Neck', Ch, 0, 0.25, 0), 0, 0.1, 0);
+    for (const [sd, bx] of [['L', 0.09], ['R', -0.09]]) { bone('Foot_' + sd, bone('LowerLeg_' + sd, bone('UpperLeg_' + sd, H, bx, -0.05, 0), 0, -0.43, 0), 0, -0.41, 0); bone('Hand_' + sd, bone('LowerArm_' + sd, bone('UpperArm_' + sd, Ch, bx * 2, 0.2, 0), 0, -0.3, 0), 0, -0.27, 0); }
+    const played = [], R = { flow: { act: null, stance: null, lc: { m: 0, p: [1, 0, 0], ph: 0 } }, fu: null, lo: 'idle', has: () => true, play(m, n, d, o) { played.push(n); return true; } };
+    const u = { entityId: i + 1, spd: 0, lodNear: true, rig: R }; mesh.userData = u; Mp.set(i + 1, mesh); mesh.updateMatrixWorld(true);
+    const L = { root }, step = (n, dt = 1 / 30) => { for (let k = 0; k < n; k++) { FM.stepMore(ctx, s, dt); RG.stepRing(ctx, s, dt); FE.stepEnd(ctx, s, dt); HK.rigPre(R, L); mesh.updateMatrixWorld(true); HK.rigPost(R, L, u, dt, mesh); mesh.updateMatrixWorld(true); } };
+    return { mesh, root, R, u, L, played, step, last: () => played.at(-1), has: (n) => played.includes(n), wq: (nm) => root.getObjectByName(nm).getWorldQuaternion(new THREE.Quaternion()) };
+  };
+  const hero = spawn(s, { gridX: 10, gridY: 10 }), b1 = spawn(s, { gridX: 10, gridY: 11, bitFlags: FL.HOSTILE }), b2 = spawn(s, { gridX: 11, gridY: 10, bitFlags: FL.HOSTILE });
+  const H = toy(hero, 10, 10), B1 = toy(b1, 10, 10.5), B2 = toy(b2, 10.6, 10.2); s.combat = { n: 3, slots: [hero, b1, b2] };
+  H.step(1);
+  // parade puis riposte courte et vive contre le même, une fois
+  assert(FLT.onDef(H.mesh, B1.mesh, 'parry_high') === 'parry_high' && H.u.parBy === B1.mesh, 'parade retenue');
+  const rip = FLT.pick(s, { t: 'hit', a: hero, d: b1 }, H.mesh, B1.mesh, 'sword', 'attack_sword');
+  assert(rip === 'slash_rise' && H.u.ripK === 1 && FLT.pick(s, { t: 'hit', a: hero, d: b1 }, H.mesh, B1.mesh, 'sword', 'attack_sword') === null && H.u.ripK === 0, 'riposte : ' + rip + ', une seule fois');
+  FLT.onDef(H.mesh, B1.mesh, 'block_high'); H.step(45); assert(FLT.pick(s, { t: 'hit', a: hero, d: b1 }, H.mesh, B1.mesh, 'fists', 'jab') === null, 'passé 1,2 s : coup ordinaire');
+  // achever un homme à terre : le geste de son arme, les yeux sur lui
+  B1.R.fu = 'lie_hurt'; for (const [b, f] of [['sword', 'finish_blade_down'], ['dagger', 'finish_dagger'], ['axe', 'finish_heavy'], ['spear', 'finish_pole'], ['fists', 'finish_down']]) assert(FLT.pick(s, { t: 'hit', a: hero, d: b1 }, H.mesh, B1.mesh, b, 'jab') === f, 'achever à ' + b + ' : ' + f);
+  assert(H.u.fcs && H.u.fcs.m === B1.mesh && H.u.fcs.pri === 2, 'regard sur la victime'); B1.R.fu = null;
+  // esquive : vrai déplacement (pas de côté 0,6 m, roulade 1,2 m une fois sur trois), moindre fatigué, moitié jambe blessée, retour sur la case
+  const D = toy(spawn(s, { gridX: 20, gridY: 20 }), 20, 20), Da = toy(spawn(s, { gridX: 20, gridY: 21 }), 20, 21); let st = 0, ro = 0, mx = 0;
+  const dodge = (d) => { const r = FLT.onDef(D.mesh, Da.mesh, d); let m = 0; for (let k = 0; k < 30; k++) { D.step(1); if (D.u.lng) m = Math.max(m, Math.hypot(D.u.lng[0], D.u.lng[1])); } return [r, m, D.u.lng ? D.u.lng[0] : 0]; };
+  for (let k = 0; k < 9; k++) { s.tick = k * 7; const [r, m, x] = dodge('dodge_l'); D.step(60); if (/roll/.test(r)) { ro++; assert(r === 'dodge_roll@l' && Math.abs(m - 1.2) < 0.02, 'roulade à gauche ' + m.toFixed(2)); } else { st++; mx = m; assert(r === 'dodge_l' && Math.abs(m - 0.6) < 0.02, 'pas de côté ' + m.toFixed(2)); } assert(!D.u.lng, 'revenu sur sa case'); }
+  assert(st && ro, `${st} pas de côté, ${ro} roulades`);
+  const [rb, mb] = dodge('dodge_back'); let bz = 0; assert(rb === 'dodge_back' && Math.abs(mb - 0.6) < 0.02, 'retrait ' + mb.toFixed(2)); D.step(60);
+  D.u.tire = 1; const [, mt] = dodge('dodge_r'); D.step(60); D.u.tire = 0; D.u.injury = 4; let rl = 0, ml = 9; for (let k = 0; k < 6; k++) { s.tick = k * 7; const [r, m] = dodge('dodge_l'); D.step(60); if (/roll/.test(r)) rl++; ml = Math.min(ml, m); } D.u.injury = 0;
+  assert(Math.abs(mt - 0.36) < 0.02 && !rl && Math.abs(ml - 0.3) < 0.02, `fatigué ${mt.toFixed(2)} m ; jambe blessée ${ml.toFixed(2)} m, jamais de roulade`);
+  spawn(s, { gridX: 21, gridY: 20 }); let rw = 0, mw2 = 0; for (let k = 0; k < 6; k++) { s.tick = k * 7; const [r, m] = dodge('dodge_l'); D.step(60); if (/roll/.test(r)) rw++; mw2 = Math.max(mw2, m); }
+  assert(!rw && mw2 < 0.62, 'quelqu\'un à 1,2 m : pas de roulade, ' + mw2.toFixed(2) + ' m');
+  // feinte : un vrai coup part, l'adversaire mord (parade amorcée), les yeux sur l'arme
+  B1.played.length = 0; H.played.length = 0; assert(FLT.onFoot(H.mesh, hero, 'feint') && H.played.length === 1 && /^(attack|slash|thrust|stab|chop|punch|jab|cross)/.test(H.played[0]) && !FLT.onFoot(H.mesh, hero, 'circle_l'), 'feinte : ' + H.played[0]);
+  H.step(5); assert(B1.has('parry_high') && B1.u.fcs && B1.u.fcs.m === H.mesh, 'il mord : parade amorcée, il regarde l\'arme');
+  // encerclé : buste vers la bissectrice, regard de l'un à l'autre
+  H.mesh.rotation.y = 0; const y0 = 0, seen = new Set(); for (let k = 0; k < 75; k++) { H.step(1); if (H.u.fcs && H.u.fcs.pri === 2) seen.add(H.u.fcs.m); }
+  const tw = new THREE.Euler().setFromQuaternion(H.wq('Chest'), 'YXZ').y - y0, bis = H.u.rgS.bis;
+  assert(H.u.rgS.on && bis > 0.2 && bis < 1.2 && tw > 0.15 && tw <= 0.45 + 1e-6 && seen.has(B1.mesh) && seen.has(B2.mesh), `encerclé : bissectrice ${bis.toFixed(2)}, buste ${tw.toFixed(2)} rad, regarde les deux`);
+  // à terre : garde au sol, coup de pied quand il approche, ramper loin de lui (jamais une jambe blessée)
+  const G = toy(spawn(s, { gridX: 30, gridY: 30 }), 30, 30), Ga = toy(spawn(s, { gridX: 30, gridY: 31, bitFlags: FL.HOSTILE }), 30, 30.55); s.combat.slots.push(G.u.entityId - 1, Ga.u.entityId - 1);
+  G.R.flow.stance = { D: { name: 'lie_hurt' } }; G.step(16); assert(G.has('ground_guard') && G.u.fcs.m === Ga.mesh, 'à terre, il se met en garde au sol');
+  G.R.flow.stance = { D: { name: 'ground_guard' } }; G.step(16); assert(G.has('kick_up'), 'coup de pied quand il approche');
+  G.step(30 * 7); const lg = G.u.lng; assert(G.has('crawl_back') && lg && lg[1] < -0.3 && Math.hypot(lg[0], lg[1]) <= 0.7 + 1e-6, 'il rampe en arrière : ' + (lg ? lg[1].toFixed(2) : '-') + ' m');
+  G.R.flow.stance = null; G.step(60); assert(!G.u.lng && !G.u.gfS, 'relevé : revenu sur sa case');
+  // corps à corps : la main gauche sur la nuque, penchés l'un vers l'autre
+  const s0 = new THREE.Euler().setFromQuaternion(B1.wq('Spine'), 'YXZ').x; FLT.onBlow(B1.mesh, H.mesh, 'knee_strike', 0.3);
+  assert(B1.u.reach && B1.u.reach.hand === 'L' && Math.abs(B1.u.reach.p.y - 1.45) < 0.01 && Math.abs(B1.u.reach.p.z - 20.34) < 0.01 && B1.u.clS && H.u.clS && B1.u.fcs.m === H.mesh && H.u.fcs.m === B1.mesh, 'saisie de la nuque (là où il sera tiré), regards croisés');
+  B1.step(9); const lean = new THREE.Euler().setFromQuaternion(B1.wq('Spine'), 'YXZ').x - s0, pl = H.u.lng ? H.u.lng[1] : 0; B1.step(30);
+  assert(Math.abs(lean) > 0.1 && Math.abs(pl - 0.4) < 0.03 && !B1.u.clS && !H.u.lng, `penché ${lean.toFixed(2)} rad, l'autre tiré de ${pl.toFixed(2)} m, puis relâché`);
+  // désarmé : la main se secoue, les yeux sur l'arme puis sur l'adversaire ; le moral bas recule
+  s.combat.slots = [hero, b1, b2]; M.state.setNpc(s, b2, { moral: 40 }); B2.played.length = 0; FE.feedEnd(app, [{ t: 'disarm', idx: b2 }]); const g0 = { ...B2.u.fcs }; let sh = 0, p0 = null;
+  assert(g0.h === 0 && !g0.m && g0.pri === 2, 'il regarde l\'arme au sol'); B2.step(3);
+  for (let k = 0; k < 10; k++) { B2.step(1); const q = B2.wq('Hand_R'); if (p0) sh = Math.max(sh, q.angleTo(p0)); p0 = q; }
+  B2.step(20); assert(sh > 0.05 && B2.u.fcs.m === H.mesh && B2.has('back_off'), 'la main se secoue (' + sh.toFixed(2) + ' rad), puis l\'adversaire ; moral bas : il recule');
+  // reddition : à genoux si le vainqueur est tout près, debout menton levé si fier, en pleurs si enfant ; le regard par à-coups
+  const Y = (o, near) => { const i = spawn(s, { gridX: 40, gridY: 40, ...o }), T = toy(i, 40, 40); s.combat.slots.push(i); const e = { t: 'yield', idx: i, to: hero }; H.mesh.position.set(40 * CM, 0, 40 * CM + (near ? 1 : 4)); FE.feedEnd(app, [e]); return [T, e]; };
+  const [Y1, e1] = Y({}, true), [Y2] = Y({}, false), [Y3] = Y({ moral: 220 }, false), [Y4] = Y({ ageLife: 1 }, false), [Y5] = Y({ hp: 10 }, false);
+  assert(FLT.own(e1) && Y1.last() === 'beg_mercy' && Y2.last() === 'surrender' && Y3.last() === 'surrender' && Y3.u.ylS.proud && Y4.last() === 'weep' && Y5.last() === 'weep', 'à genoux, mains levées, fier, enfant, blessé');
+  const c0 = new THREE.Euler().setFromQuaternion(Y3.wq('Head'), 'YXZ').x; let down = 0, up = 0; for (let k = 0; k < 120; k++) { Y2.step(1); const f = Y2.u.fcs; if (f && f.m === H.mesh) up++; else if (f && f.h === 0) down++; } Y3.step(30);
+  assert(up > 5 && down > up && new THREE.Euler().setFromQuaternion(Y3.wq('Head'), 'YXZ').x - c0 < -0.1, `regard bas ${down}, vers lui ${up} ; le fier lève le menton`);
+  H.mesh.position.set(40 * CM, 0, 40 * CM + 1); Y2.step(2); assert(Y2.last() === 'beg_mercy', 'il approche : à genoux');
+  // fuite : un pas en arrière en garde, puis des regards par-dessus l'épaule en courant
+  const Rn = toy(b1, 10, 10.5); Rn.played.length = 0; H.mesh.position.set(10 * CM, 0, 10 * CM); FE.feedEnd(app, [{ t: 'rout', idx: b1 }]); assert(Rn.last() === 'step_back', 'il rompt d\'un pas');
+  Rn.u.spd = 3; let lb = 0; for (let k = 0; k < 150; k++) { Rn.u.fcs = null; Rn.step(1); if (Rn.u.fcs && Rn.u.fcs.m === H.mesh) lb++; } assert(lb >= 2 && lb <= 4, lb + ' regards en arrière en 5 s');
+  s.combat = null;
+});
+await test('Grimper P2 : regard par-dessus l\'épaule (poursuivant, recrue qui appelle, méfait vu, perché), la montée attend, 0,6 s à bout de souffle, une fois par 6 s, bassin écarté et buste ouvert sans lâcher de prise', async () => {
+  const Cs = await import(SRC + 'climb_site.js'), Cl = await import(SRC + 'climb.js'), Ca = await import(SRC + 'climb_ai.js'), SD = M.climb_side, LK = await import(SRC + 'climb_look.js'), Dc = await import(SRC + 'disciplines.js'), THREE = await import('./vendor/three.module.min.js');
+  const T = M.settlement, E = (e) => ({ perks: [], traits: [], inv: {}, gear: { weapon: 'fists', armor: null }, spells: {}, points: 0, ...e }), D4 = [[1, 0], [-1, 0], [0, 1], [0, -1]], L = LK.LOOK;
+  const s = createWorldState(41); M.collide.installCollide(s, M.grid.getCell); Ca.installClimb(s);
+  const tick = (n, stop = () => false) => { let k = 0; while (k < n && !stop()) { s.tick++; Ca.stepClimbWorld(s); k++; } return k; }, evs = (t) => s.events.filter((e) => e.t === t);
+  let site = null; for (const t of T.SETTLEMENTS) for (const w of t.walls) { const x = Math.round(w.x), y = Math.round(w.y), o = Cs.siteAt(s, x, y); if (site || !o || o.k !== 'pal') continue;
+    for (const [dx, dy] of D4) { const c = { x0: x - dx, y0: y - dy, x, y, h: 1, k: 'pal', ph: 'up' }; if (!s.blocked(c.x0, c.y0) && SD.sideTo(s, -1, c, 1)) { site = c; break; } } }
+  assert(site, 'une palissade');
+  const p = spawn(s, { gridX: site.x0, gridY: site.y0, bitFlags: FL.PLAYER, level: 3, ageLife: 3, primaryDisc: 7 }); s.playerIdx = p; s.ext[p] = E({ clm: Dc.xpFor(20) });
+  const go = () => { const c = Cl.startClimb(s, p, site.x, site.y); c.st = c.max = 40; c.wet = 0; tick(30, () => c.h >= 1); return c; };
+  let c = go(); const h0 = c.h; s.events.length = 0;
+  assert(LK.lookOn(s, p, site.x0 + (site.x0 - site.x) * 3, site.y0 + (site.y0 - site.y) * 3, 'call') && c.lk >= L.min && c.lk <= L.max && evs('climb_look').length === 1, 'il se retourne : ' + c.lk + ' pas');
+  const d = c.lk, st0 = c.st; tick(d - 1); assert(c.h === h0 && c.lk === 1 && Math.abs(st0 - c.st - (d - 1) * 0.3 * L.cost * 0.1) < 1e-6, `la montée attend (${c.h} / ${h0}), le souffle coûte la moitié de l'accroché`);
+  tick(3); assert(c.h > h0 && !c.lk, 'puis il repart');
+  assert(!LK.lookOn(s, p, 0, 0, 'call') && c.lkN > s.tick, 'pas deux fois en 6 s'); s.tick = c.lkN; c.st = 0.2 * c.max; assert(LK.lookOn(s, p, 0, 0, 'call') && c.lk === L.tired, 'à bout de souffle : 0,6 s');
+  c.st = c.max; assert(SD.startSide(s, p, c, 1, SD.SIDE.pnj), 'il part de côté'); tick(1); assert(!c.lk, 'une traversée coupe le regard'); Cl.letGo(s, p); tick(20);
+  // la recrue qui appelle d'en bas, le témoin qui voit le méfait, le poursuivant au pied
+  setNpc(s, p, { gridX: site.x0, gridY: site.y0 }); c = go(); const bx = site.x0 + (site.x0 - site.x) * 2, by = site.y0 + (site.y0 - site.y) * 2;
+  const r = spawn(s, { gridX: bx, gridY: by, level: 2, ageLife: 3 }); s.events.length = 0; LK.feedLook(s, [{ t: 'climb_refuse', idx: r }]);
+  assert(c.lkx === bx && c.lky === by && evs('climb_look')[0].why === 'call', 'vers la recrue qui ne passera pas');
+  c.lk = 0; c.lkN = 0; s.events.length = 0; LK.feedLook(s, [{ t: 'deed', kind: 'scale', n: 1, lvl: 1 }]); const sn = evs('climb_look')[0];
+  assert(sn && sn.why === 'seen' && Math.max(Math.abs(sn.x - site.x0), Math.abs(sn.y - site.y0)) <= L.see, 'vu sur le mur : vers le témoin le plus proche ' + JSON.stringify(sn));
+  c.lk = 0; c.lkN = 0; s.events.length = 0; s.th = { [r]: { st: 3 } }; s.tick += (L.scan - s.tick % L.scan) - 1; tick(1); const ch = evs('climb_look')[0];
+  assert(ch && ch.why === 'chase' && ch.x === bx && ch.y === by, 'la traque au pied : ' + JSON.stringify(ch)); s.th = {}; Cl.letGo(s, p); tick(20);
+  // perché : après avoir soufflé, un regard vers d'où il vient (le fuyard : vers le héros)
+  const k = { ph: 'top', hold: 1, x: 5, y: 5, x0: 5, y0: 6, h: 2, top: 2, st: 9, max: 10 }; s.up.on[r] = k; LK.feedLook(s, [{ t: 'climb_top', idx: r }]);
+  assert(k.lkW === L.perch && k.lkx === 5 && k.lky === 6 + L.back && !LK.lookStep(k) && k.lkW === L.perch - 1, 'perché : il souffle, puis se retourne');
+  const f = { ph: 'top', hold: 1, flee: 1, x: 5, y: 5, x0: 5, y0: 6, h: 2, top: 2, st: 9, max: 10 }; s.up.on[r] = f; LK.feedLook(s, [{ t: 'climb_top', idx: r }]);
+  const hp = getNpc(s, p); assert(f.lkx === hp.gridX && f.lky === hp.gridY, 'le fuyard regarde le héros'); delete s.up.on[r];
+  // le rendu : vers la source, mais la tête ne tourne que jusqu'à 1,35 rad du côté où elle est
+  const FXL = await import(SRC + 'climb_look_fx.js'), m = new THREE.Object3D(); new THREE.Object3D().add(m); m.userData = { rig: {}, lodNear: true, lift: 2, entityId: 1 };
+  const U = { up: { on: { 0: { lk: 10, lkW: 0, lkx: 0, lky: -5, lkN: 77 } } } }, MM = new Map([[1, m]]);
+  FXL.stepLookFx(U, MM, 0.1); const F = m.userData.fcs, S = m.userData.clkS;
+  assert(F && F.pri === 2 && Math.abs(Math.abs(Math.atan2(F.x, F.z)) - FXL.CLOOK.side) < 1e-6 && Math.abs(F.h - (FXL.CLOOK.h - 2)) < 1e-9 && Math.abs(F.sec - 1) < 1e-9 && Math.abs(S.sd) === 1, 'regard tenu vers le côté de la source, vers le bas ' + JSON.stringify({ x: F.x, z: F.z, h: F.h }));
+  for (let i = 0; i < 20; i++) FXL.stepLookFx(U, MM, 0.1); const wUp = S.w; U.up.on[0].lk = 0; for (let i = 0; i < 30; i++) FXL.stepLookFx(U, MM, 0.1);
+  assert(wUp > 0.95 && S.w === 0 && FXL.stepLookFx(U, MM, 0.1) === 0, 'le geste monte puis se retire');
+  // les os : bassin écarté de la paroi, buste ouvert du côté du regard, les mains restent sur leurs prises
+  const AB = await import(SRC + 'anim_blend.js'), H = AB.ANIM_HOOKS, mesh = new THREE.Object3D(), root = new THREE.Object3D(), mk = (n, par, x, y) => { const o = new THREE.Bone(); o.name = n; o.position.set(x, y, 0); par.add(o); return o; };
+  mesh.add(root); const hips = mk('Hips', root, 0, 0.95), chB = mk('Chest', mk('Spine', hips, 0, 0.12), 0, 0.18); mk('Head', mk('Neck', chB, 0, 0.2), 0, 0.1);
+  for (const [sd, x] of [['_L', 0.18], ['_R', -0.18]]) { mk('Hand' + sd, mk('LowerArm' + sd, mk('UpperArm' + sd, chB, x, 0.15), 0, -0.28), 0, -0.26); mk('Foot' + sd, mk('LowerLeg' + sd, mk('UpperLeg' + sd, hips, x / 1.8, -0.05), 0, -0.42), 0, -0.42); }
+  mesh.updateMatrixWorld(true);
+  const V = (x, y, z) => new THREE.Vector3(x, y, z), G = { P: [V(0.22, 1.7, 0.22), V(-0.22, 1.7, 0.22), V(0.15, 0.3, 0.3), V(-0.15, 0.5, 0.3)], w: [1, 1], n: V(0, 0, -1), wl: [1, 1, 1, 1], hh: 0, L: { m: [{ t: 1 }, { t: 1 }, { t: 1 }, { t: 1 }] } };
+  const Lr = { root }, R = { flow: { rest: { k: 1 } } }, u = { grip: G, cbR: 1, entityId: 3 }, B = (n) => root.getObjectByName(n), w = (n) => B(n).getWorldPosition(new THREE.Vector3());
+  const frame = () => { H.climbPre(R, Lr); mesh.updateMatrixWorld(true); H.climbPost(R, Lr, u, 1 / 60, mesh); mesh.updateMatrixWorld(true); };
+  const snap = () => { const q = B('Chest').getWorldQuaternion(new THREE.Quaternion()), e = new THREE.Euler().setFromQuaternion(q, 'YXZ'); return { z: w('Hips').z, yaw: e.y, dL: w('Hand_L').distanceTo(G.P[0]), dR: w('Hand_R').distanceTo(G.P[1]), aL: w('Hand_L').distanceTo(w('UpperArm_L')), aR: w('Hand_R').distanceTo(w('UpperArm_R')) }; };
+  for (let i = 0; i < 30; i++) frame(); const b0 = snap(); u.clkS = { w: 1, on: 1, sd: 1, n: 0, i: 0 }; for (let i = 0; i < 30; i++) frame(); const b1 = snap();
+  assert(Math.abs(b0.z - b1.z - FXL.CLOOK.out) < 0.01 && Math.abs(b1.yaw - b0.yaw - FXL.CLOOK.chest) < 0.02, `bassin ${((b0.z - b1.z) * 100).toFixed(1)} cm hors de la paroi, buste ouvert ${((b1.yaw - b0.yaw) * 180 / Math.PI).toFixed(1)}°`);
+  assert(b1.dL < b0.dL + 0.01 && b1.dR < b0.dR + 0.01 && Math.max(b1.aL, b1.aR) > Math.max(b0.aL, b0.aR) + 0.01 && Math.max(b1.aL, b1.aR) <= 0.97 * 0.54 + 1e-3, `mains sur les prises (${(b1.dL * 100).toFixed(1)} / ${(b1.dR * 100).toFixed(1)} cm), un bras tendu (${b1.aL.toFixed(3)} / ${b1.aR.toFixed(3)})`);
+  u.clkS.w = 0; for (let i = 0; i < 5; i++) frame(); const b2 = snap(); assert(Math.abs(b2.z - b0.z) < 1e-3 && Math.abs(b2.yaw - b0.yaw) < 1e-3, 'rien ne reste après le regard');
+  assert(/lk = lookStep\(c\)/.test(await src('climb')) && /stepLookFx/.test(await src('climb_fx')) && /feedLook/.test(await src('climb_ai')), 'branché dans la grimpe, son rendu et ses écoutes');
+});
+
+await test('Animaux P2 : coucher et relevé en deux temps, relevé d\'urgence, soumission, révérence de jeu, toilette, flair du vent et du prédateur, s\'ébrouer sous la pluie, domptage', async () => {
+  const BL = await import(SRC + 'beast_lie.js'), BG = await import(SRC + 'beast_gait.js'), GR = await import(SRC + 'beast_groom.js'), CL = await import(SRC + 'climate.js');
+  assert(!/three|document\.|window\.|fetch\(|Math\.random/.test(await src('beast_lie')), 'beast_lie pur');
+  // règles : la vache plie l'avant puis l'arrière, se relève par l'arrière ; le loup s'assoit d'abord ; l'alerte relève en 0,6 s
+  const run = (L, kind, want, urg, t) => { for (let k = 0; k < Math.round(t * 60); k++) BL.lieStep(L, kind, want, urg, 1 / 60); return L; };
+  let L = run(BL.lieNew(), 'cow', true, false, 0.8); assert(L.f > 0.99 && L.r < 0.05 && BL.lieTilt(L) === BL.BLIE.pitch, 'vache : l\'avant d\'abord ' + L.f.toFixed(2) + '/' + L.r.toFixed(2));
+  run(L, 'cow', true, false, 0.85); assert(L.f === 1 && L.r === 1 && L.ph === 0, 'puis l\'arrière');
+  run(L, 'cow', false, false, 0.7); assert(L.r < 0.05 && L.f > 0.99 && BL.lieTilt(L) > 0.2, 'se relève par l\'arrière');
+  run(L, 'cow', false, false, 0.75); assert(L.f === 0 && L.r === 0, 'debout');
+  L = run(BL.lieNew(), 'wolf', true, false, 0.4); assert(L.r > 0.99 && L.f < 0.05 && BL.lieTilt(L) < 0, 'loup : assis d\'abord');
+  L = run(BL.lieNew(), 'cow', true, false, 2); run(L, 'cow', true, true, 0.6); assert(L.f < 1e-6 && L.r < 1e-6, 'alerte : debout en 0,6 s');
+  L = run(BL.lieNew(), 'cow', true, false, 0.4); run(L, 'cow', false, false, 0.2); assert(L.f > 0.3, 'un geste commencé va au bout');
+  let on = 0, mx = 0; for (let k = 0; k < 12000; k++) { const c = BL.cueAt(77, k / 50, 12, 1.5, 1); if (c > 0) on++; mx = Math.max(mx, c); }
+  assert(on / 12000 > 0.1 && on / 12000 < 0.14 && mx > 0.99 && BL.cueAt(77, 33.3, 12, 1.5, 1) === BL.cueAt(77, 33.3, 12, 1.5, 1), 'un geste par créneau : ' + (on / 120).toFixed(1) + ' %');
+  for (let k = 0; k < 20; k++) { const h = BL.subHold(k * 13, k); assert(h >= 2 && h <= 5, 'soumission 2 à 5 s'); }
+  assert(BL.upwind(-8, 0, 1, 0) && !BL.upwind(8, 0, 1, 0) && !BL.upwind(0, 8, 1, 0), 'au vent : d\'où il souffle');
+  // rendu sur une bête jouet
+  const o = () => ({ position: { x: 0, y: 0, z: 0, copy(v) { this.x = v.x; this.y = v.y; this.z = v.z; }, clone() { return { x: this.x, y: this.y, z: this.z }; } }, rotation: { x: 0, y: 0, z: 0, set(x, y, z) { this.x = x; this.y = y; this.z = z; } } });
+  const mk = (kind, id, hipH = 0.6, ex = {}) => { const parts = { root: o(), spine: o(), head: o(), tail: o(), legs: [0, 1, 2, 3].map((i) => ({ hip: o(), knee: o(), front: i < 2 })) }; const D = BG.makeDriver(parts, { hipH, halfW: 0.3 }), m = { parent: {}, position: { x: 0, y: 0, z: 0 }, scale: { x: 1, y: 1 }, rotation: { y: 0 }, userData: { entityId: id, kind, spd: 0, mood: '', lodNear: true, beast: true, ...ex } }; return { parts, D, m, run: (t, f) => { for (let k = 0; k < Math.round(t * 60); k++) { if (f) f(k / 60); D.update(1 / 60, m); } } }; };
+  const hip = (X, i) => X.parts.legs[i].hip.rotation.x;
+  const C = mk('cow', 21, 0.8); C.run(1); C.D.play(C.m, 'rest'); C.run(0.8);
+  assert(hip(C, 0) < -1.1 && hip(C, 2) > -0.4 && C.parts.spine.rotation.x > 0.15, `vache couchée à moitié : avant ${hip(C, 0).toFixed(2)}, arrière ${hip(C, 2).toFixed(2)}, tronc ${C.parts.spine.rotation.x.toFixed(2)}`);
+  C.run(2.5); assert(hip(C, 0) < -1.1 && hip(C, 2) < -0.9, 'puis toute couchée');
+  C.D.play(C.m, 'idle'); C.run(0.7); assert(hip(C, 2) > -0.4 && hip(C, 0) < -1, `relevée par l'arrière : ${hip(C, 0).toFixed(2)} / ${hip(C, 2).toFixed(2)}`);
+  C.run(1); assert(hip(C, 0) > -0.4 && hip(C, 2) > -0.4, 'debout');
+  const Wl = mk('wolf', 22); Wl.run(1); Wl.D.play(Wl.m, 'rest'); Wl.run(0.4); assert(hip(Wl, 2) < -0.8 && hip(Wl, 0) > -0.5, `loup assis d'abord : ${hip(Wl, 0).toFixed(2)} / ${hip(Wl, 2).toFixed(2)}`);
+  const U = mk('cow', 23, 0.8); U.run(1); U.D.play(U.m, 'rest'); U.run(3); U.D.play(U.m, 'idle'); U.m.userData.mood = 'alert'; U.run(0.6); const V = mk('cow', 23, 0.8); V.run(1); V.D.play(V.m, 'rest'); V.run(3); V.D.play(V.m, 'idle'); V.run(0.6);
+  assert(hip(U, 0) > -0.45 && hip(U, 2) > -0.45 && hip(V, 0) < -1, `alerte : relevé d'urgence (${hip(U, 0).toFixed(2)}), sans alerte encore à terre (${hip(V, 0).toFixed(2)})`);
+  // soumission devant un plus fort à sa gauche : l'avant bas, tête basse détournée, queue rentrée ; puis rien
+  const twin = (kind, id, ex, hipH) => [mk(kind, id, hipH, ex), mk(kind, id, hipH)];
+  const [Sa, Sb] = twin('wolf', 24, {}); const top = { position: { x: 2, y: 0, z: 0 } }; Sa.run(1); Sb.run(1); Sa.m.userData.bsT = 3; Sa.m.userData.bsA = top; Sa.run(0.8); Sb.run(0.8);
+  const dh = Sa.parts.head.rotation.x - Sb.parts.head.rotation.x, dy = Sa.parts.head.rotation.y - Sb.parts.head.rotation.y, dt = Sa.parts.tail.rotation.x - Sb.parts.tail.rotation.x, dz = Sb.parts.spine.position.y - Sa.parts.spine.position.y;
+  assert(dh > 0.35 && dy < -0.3 && dt > 0.4 && dz > 0.03, `soumis : tête ${dh.toFixed(2)}, détournée ${dy.toFixed(2)}, queue ${dt.toFixed(2)}, avant ${(dz * 100).toFixed(0)} cm`);
+  Sa.run(3.5); Sb.run(3.5); assert(Math.abs(Sa.parts.head.rotation.x - Sb.parts.head.rotation.x) < 0.03, 'puis se redresse');
+  // révérence de jeu : un petit sur deux secondes de jeu, l'avant bas, l'arrière haut, les yeux sur l'autre petit
+  const [Pa, Pb] = twin('wolf', 25, { mood: 'play' }); Pb.m.userData.mood = 'play'; const pal = { parent: {}, position: { x: -3, y: 0, z: 1 } }; Pa.m.userData.bpP = pal; let bow = 0, hd = 0, look = 0;
+  for (let k = 0; k < 360; k++) { Pb.D.bpl = { w: 0, m: 0 }; Pa.D.update(1 / 60, Pa.m); Pb.D.update(1 / 60, Pb.m); bow = Math.max(bow, Pa.parts.spine.rotation.x - Pb.parts.spine.rotation.x); hd = Math.min(hd, hip(Pa, 0) - hip(Pb, 0)); look = Math.min(look, Pa.parts.head.rotation.y); }
+  assert(bow > 0.18 && hd < -0.35 && look < -0.5, `révérence : tronc ${bow.toFixed(2)}, avant ${hd.toFixed(2)}, regard ${look.toFixed(2)}`);
+  // toilette : immobile depuis 6 s, la vache se lèche le flanc (cou tourné, roulis du dos, coups de langue)
+  const [Ga, Gb] = twin('cow', 26, {}, 0.8); let lk = 0, roll = 0, t0 = -1;
+  for (let k = 0; k < 60 * 20; k++) { Gb.D.gr = Gb.D.gr || { st: 0, g: 0 }; Gb.D.gr.st = 0; Ga.D.update(1 / 60, Ga.m); Gb.D.update(1 / 60, Gb.m); const d = Ga.parts.head.rotation.x - Gb.parts.head.rotation.x; if (d > 0.25) { lk = Math.max(lk, Math.abs(Ga.parts.head.rotation.y)); if (t0 < 0) t0 = k / 60; } roll = Math.max(roll, Math.abs(Ga.parts.spine.rotation.z - Gb.parts.spine.rotation.z)); }
+  assert(lk > 0.55 && roll > 0.06 && t0 >= 6, `toilette après ${t0.toFixed(1)} s : cou tourné ${lk.toFixed(2)}, tête basse, roulis ${roll.toFixed(2)}`);
+  // flair : une vache sent le loup au vent (à 10 m), pas celle qui est loin ; brouillard : pas de flair du vent seul
+  const s = createWorldState(78); s.weather = 1; const Wd = CL.windOf(s); const wolf = { parent: {}, position: { x: -Wd.dx * 10, y: 0, z: -Wd.dy * 10 }, scale: { y: 1 }, userData: { beast: true, kind: 'wolf', lodNear: true, entityId: 90, mood: 'stalk' } };
+  const ctx = { entityMeshes: new Map([[91, wolf]]) }; GR.stepBeastEnv(ctx, s, 1);
+  const [Na, Nb] = twin('cow', 27, {}, 0.8); Nb.m.position = { x: 300, y: 0, z: 300 }; let sn = 0, tgt = Math.max(-0.9, Math.min(0.9, Math.atan2(wolf.position.x, wolf.position.z)));
+  Na.run(6.2, () => { sn = Math.max(sn, Math.abs(Na.parts.head.rotation.y - Nb.parts.head.rotation.y) > 0.2 && Math.sign(Na.parts.head.rotation.y) === Math.sign(tgt) ? Math.abs(Na.parts.head.rotation.y) : 0); Nb.D.update(1 / 60, Nb.m); });
+  assert(sn > Math.abs(tgt) * 0.7, `flaire le loup au vent : tête ${sn.toFixed(2)} vers ${tgt.toFixed(2)}`);
+  // pluie : elle s'ébroue (secousses du dos) ; au sec, non
+  ctx.entityMeshes.clear(); s.weather = 2; GR.stepBeastEnv(ctx, s, 1); const Ra = mk('cow', 28, 0.8), za = []; Ra.run(28, () => za.push(Ra.parts.spine.rotation.z));
+  s.weather = 0; GR.stepBeastEnv(ctx, s, 1); const Rb = mk('cow', 28, 0.8), zb = []; Rb.run(28, () => zb.push(Rb.parts.spine.rotation.z)); let sh = 0; for (let k = 0; k < za.length; k++) sh = Math.max(sh, Math.abs(za[k] - zb[k]));
+  assert(sh > 0.04, 's\'ébroue sous la pluie : ' + sh.toFixed(3));
+  // deux loups côte à côte : le plus petit se soumet au plus grand, une fois par créneau
+  const wa = { parent: {}, position: { x: 0, y: 0, z: 0 }, scale: { y: 1 }, userData: { beast: true, kind: 'wolf', lodNear: true, entityId: 31, mood: '' } }, wb = { parent: {}, position: { x: 2, y: 0, z: 0 }, scale: { y: 1.2 }, userData: { beast: true, kind: 'wolf', lodNear: true, entityId: 32, mood: '' } };
+  ctx.entityMeshes.set(32, wa); ctx.entityMeshes.set(33, wb); for (let k = 0; k < 64 && !(wa.userData.bsT > 0); k++) GR.stepBeastEnv(ctx, s, 0.5);
+  assert(wa.userData.bsT >= 2 && wa.userData.bsA === wb && !(wb.userData.bsT > 0), 'le petit loup baisse la tête devant le grand');
+  // domptage : la bête sauvage recule d'un pas puis tend le museau ; domptée, elle se soumet à son maître
+  const [Ta, Tb] = twin('wolf', 29, {}); Tb.m.userData.faction = 0; Ta.run(1); Tb.run(1); Ta.D.play(Ta.m, 'feed'); Tb.D.play(Tb.m, 'feed'); let back = 0;
+  Ta.run(0.4, () => { Tb.D.update(1 / 60, Tb.m); back = Math.max(back, Tb.parts.spine.position.z - Ta.parts.spine.position.z); }); assert(back > 0.1, 'recule d\'un pas : ' + (back * 100).toFixed(0) + ' cm');
+  const hero = { position: { x: 1, y: 0, z: 0 } }; s.playerIdx = 4; const app = { ctx: { entityMeshes: new Map([[5, hero], [8, Ta.m]]) }, state: s }; GR.feedBeast(app, [{ t: 'tamed', idx: 7 }]);
+  assert(Ta.m.userData.faction === 0 && Ta.m.userData.bsT >= 2 && Ta.m.userData.bsA === hero, 'domptée : soumise à son maître');
+  assert(/import '\.\/beast_groom\.js'/.test(await src('mob_life_fx')) && /stepBeastEnv\(ctx, s, dt\)/.test(await src('anim_sim')) && /feedBeast\(app, ev\)/.test(await src('anim_sim')), 'branché');
+});
+
+await test('Mobs P2 : retraite à reculons puis trot boiteux qui se retourne, rôde la nuit sans ligne droite, curée (arracher, mâcher, garder), embuscade du brigand, fantôme qui flotte et revit sa mort', async () => {
+  const ML = await import(SRC + 'mob_life.js'), MF = await import(SRC + 'mob_life_fx.js'), BG = await import(SRC + 'beast_gait.js'), GE = await import(SRC + 'gest_events.js'), GG = await import(SRC + 'gfx_ghost.js'), AS = await import(SRC + 'anim_sim.js'), AF = await import(SRC + 'anim_flow.js');
+  assert(!/three|document\.|window\.|fetch\(|Math\.random/.test(await src('mob_life')), 'mob_life pur');
+  // règles : la nuit de 21 h à 5 h ; rôde : un arrêt de 1 à 2 s par 6 s, un pas de biais (2 cases de côté), le côté change
+  assert(ML.nightOf(22 * 60) && ML.nightOf(4 * 60) && !ML.nightOf(12 * 60) && !ML.nightOf(NaN), 'nuit');
+  let st = 0, runs = [], cur = 0; for (let t = 0; t < 6000; t++) { const o = ML.prowlStop(t, 17); if (o) { st++; cur++; } else if (cur) { runs.push(cur); cur = 0; } }
+  assert(st / 6000 > 0.2 && st / 6000 < 0.3 && runs.every((r) => r >= 10 && r <= 20), 'arrêts pour flairer : ' + (st / 60).toFixed(1) + ' %, ' + Math.min(...runs) + '-' + Math.max(...runs) + ' pas');
+  const n = { gridX: 0, gridY: 0 }, q = { gridX: 20, gridY: 0 }, sides = new Set(); for (let t = 0; t < 2000; t += 40) { const A = ML.prowlAim(n, q, t, 5, {}); assert(A.x === 20 && Math.abs(A.y) === 2, 'de biais'); sides.add(A.y); }
+  assert(sides.size === 2 && /prowlStop\(s\.tick, i\)/.test(await src('eco_hunt')) && /prowlAim\(n, q, s\.tick, i, AIM\)/.test(await src('eco_hunt')) && /nightOf\(s\.minute\)/.test(await src('eco_hunt')), 'jamais droit sur elle, branché dans la maraude');
+  // curée : arracher 1 à 1,5 s, puis mâcher ; le regard autour seulement en mâchant ; fantôme : 10 à 20 s, ±5 cm à 0,3 Hz
+  const FD = {}; let tear = 0, chewTear = 0, lookOnly = true, looks = 0;
+  for (let k = 0; k < 3000; k++) { const t = k / 100; ML.feedAt(9, t, FD); if (FD.x < 1) tear++; if (FD.chew > 0 && FD.x < 1) chewTear++; if (FD.look > 0) { looks++; if (FD.chew <= 0) lookOnly = false; } }
+  assert(tear / 3000 > 1 / 3 - 0.01 && tear / 3000 < 0.5 + 0.01 && chewTear === 0 && lookOnly && looks > 0, `arrache ${(tear / 30).toFixed(0)} % du temps, regard en mâchant`);
+  for (let k = 0; k < 30; k++) { const g = ML.glitchGap(4, k); assert(g >= 10 && g <= 20, 'retour de la mort : 10 à 20 s'); }
+  let lo = 9, hi = -9; for (let k = 0; k < 400; k++) { const y = ML.floatAt(4, k / 100); lo = Math.min(lo, y); hi = Math.max(hi, y); } assert(Math.abs(hi - lo - 0.1) < 0.005 && Math.abs(ML.floatAt(4, 1) - ML.floatAt(4, 1 + 1 / 0.3)) < 1e-9, 'flotte ±5 cm à 0,3 Hz');
+  // celui que fuit la bête : l'ennemi le plus proche hors de sa meute, sinon le héros
+  const s = createWorldState(81), P = spawn(s, { gridX: 30, gridY: 30, bitFlags: FL.PLAYER | FL.ALIVE }); s.playerIdx = P;
+  const [w1, w2, f1] = [[31, 30], [32, 30], [36, 30]].map(([x, y]) => spawn(s, { gridX: x, gridY: y, bitFlags: FL.ALIVE | FL.BEAST, beastVar: 0, stage: 1 }));
+  s.ext[w1] = { grp: 5 }; s.ext[w2] = { grp: 5 }; s.ext[f1] = {}; assert(ML.routFoe(s, w1) === P, 'hors combat : le héros');
+  s.combat = { n: 3, slots: [w1, w2, f1] }; assert(ML.routFoe(s, w1) === f1, 'en combat : l\'ennemi, pas un loup de sa meute'); s.combat = null;
+  // rendu sur une bête jouet
+  const o = () => ({ position: { x: 0, y: 0, z: 0, copy(v) { this.x = v.x; this.y = v.y; this.z = v.z; }, clone() { return { x: this.x, y: this.y, z: this.z }; } }, rotation: { x: 0, y: 0, z: 0, set(x, y, z) { this.x = x; this.y = y; this.z = z; } } });
+  const mk = (kind, id, ex = {}) => { const parts = { root: o(), spine: o(), head: o(), tail: o(), legs: [0, 1, 2, 3].map((i) => ({ hip: o(), knee: o(), front: i < 2 })) }; const D = BG.makeDriver(parts, { hipH: 0.6, halfW: 0.3 }), m = { parent: {}, position: { x: 0, y: 0, z: 0 }, scale: { x: 1, y: 1 }, rotation: { y: 0 }, userData: { entityId: id, kind, spd: 0, mood: '', lodNear: true, beast: true, rig: D, ...ex } }; D.P = D.P || parts; return { parts, D, m, run: (t, f) => { for (let k = 0; k < Math.round(t * 60); k++) { if (f) f(k / 60); D.update(1 / 60, m); } } }; };
+  // retraite : elle décroche (rout) face au héros, 1 s à reculons tête basse, puis dos tourné, un regard en arrière ; finie en 6 s
+  const hero = { parent: {}, position: { x: 0, y: 0, z: 5 }, userData: {} }, Ra = mk('wolf', 41, { spd: 1 }), Rb = mk('wolf', 41, { spd: 1 });
+  MF.feedMob2({ ctx: { entityMeshes: new Map([[P + 1, hero], [w1 + 1, Ra.m]]) }, state: s }, [{ t: 'rout', idx: w1 }]); assert(Ra.m.userData.rtB && Ra.m.userData.rtB.o === hero, 'la bête qui décroche garde l\'œil sur le héros');
+  Ra.run(0.5); Rb.run(0.5); const u = Ra.m.userData;
+  assert(u.shaft && Math.abs(u.shaft[0]) < 1e-6 && u.spdB < -1.5 && Ra.parts.head.rotation.x - Rb.parts.head.rotation.x > 0.2 && Ra.parts.spine.position.y < Rb.parts.spine.position.y - 0.02, `à reculons face à lui, tête basse (${(Ra.parts.head.rotation.x - Rb.parts.head.rotation.x).toFixed(2)}), pattes à rebours (${u.spdB})`);
+  Ra.m.rotation.y = Math.PI; Rb.m.rotation.y = Math.PI; let back = 0; Ra.run(2.5, () => { Rb.D.update(1 / 60, Rb.m); back = Math.max(back, Math.abs(Ra.parts.head.rotation.y - Rb.parts.head.rotation.y)); });
+  assert(u.spdB === 0 && back > 0.8, 'dos tourné, puis un regard en arrière : ' + back.toFixed(2)); Ra.run(3.2); assert(!u.rtB, 'retraite finie en 6 s');
+  // rôde : la nuit, loin de sa proie, le loup arrêté flaire le sol (pas de patte levée) ; près d'elle, il se fige patte levée ; le jour, rien
+  const ctx = { entityMeshes: new Map() }; s.minute = 22 * 60; MF.stepMobEnv(ctx, s, 1);
+  const Na = mk('wolf', 42, { mood: 'stalk', preyI: 3, preyD: 20 }), Nb = mk('wolf', 42, { mood: 'stalk', preyI: 3, preyD: 5 }); Na.run(1.5); Nb.run(1.5);
+  assert(Na.parts.head.rotation.x > 0.45 && Nb.parts.legs[0].knee.rotation.x - Na.parts.legs[0].knee.rotation.x > 0.3, `de nuit, loin : museau au sol (${Na.parts.head.rotation.x.toFixed(2)}) ; près : figé patte levée`);
+  s.minute = 12 * 60; MF.stepMobEnv(ctx, s, 1); const Nc = mk('wolf', 42, { mood: 'stalk', preyI: 3, preyD: 20 }); Nc.run(1.5); assert(Nc.m.userData.prowlS < 0.05, 'le jour : pas de flair de maraude');
+  // curée : arracher (tirée en arrière, secousses), mâcher tête haute, regarder autour
+  const Ea = mk('wolf', 43, { mood: 'eat', srcOn: true, srcX: 0.3, srcZ: 1 }); let zT = 0, nT = 0, zC = 0, nC = 0, hC = 9, sh = 0, prev = 0; Ea.run(1);
+  Ea.run(9, () => { ML.feedAt(43, Ea.D.t, FD); const z = Ea.parts.spine.position.z, y = Ea.parts.head.rotation.y; if (FD.tear > 0.9 && FD.x > 0.7) { zT += z; nT++; sh = Math.max(sh, Math.abs(y - prev)); } else if (FD.chew > 0.9) { zC += z; nC++; hC = Math.min(hC, Ea.parts.head.rotation.x); } prev = y; });
+  assert(nT && nC && zT / nT < zC / nC - 0.03 && hC < 0.25 && sh > 0.02, `arrache en tirant (${((zT / nT - zC / nC) * 100).toFixed(1)} cm), secousses ${sh.toFixed(3)}/image, mâche tête haute ${hC.toFixed(2)}`);
+  // garder : un autre (pas un mangeur, pas la carcasse) approche à 3 m, pattes avant sur la carcasse, tête basse vers lui
+  const carc = { parent: {}, position: { x: 0, y: 0, z: 1 }, userData: { entityId: 4 } }, mate = { parent: {}, position: { x: 1, y: 0, z: 0 }, userData: { entityId: 44, mood: 'eat', beast: true } }, fox = { parent: {}, position: { x: -2, y: 0, z: 0.5 }, userData: { entityId: 45 } };
+  const Ga = mk('wolf', 46, { mood: 'eat', preyI: 3, srcOn: true, srcX: 0, srcZ: 1 }); ctx.entityMeshes = new Map([[46, Ga.m], [4, carc], [44, mate], [45, fox]]); MF.stepMobEnv(ctx, s, 1);
+  assert(Ga.m.userData.fdG === fox, 'celui qui approche : ni la carcasse ni l\'autre mangeur'); Ga.run(1.5);
+  assert(Ga.parts.legs[0].hip.rotation.x < -0.25 && Math.abs(Ga.parts.legs[0].knee.rotation.x) <= 0.6 + 1e-6 && Ga.parts.head.rotation.y < -0.6, `garde : patte ${Ga.parts.legs[0].hip.rotation.x.toFixed(2)}, tête vers lui ${Ga.parts.head.rotation.y.toFixed(2)}`);
+  fox.position.x = -9; MF.stepMobEnv(ctx, s, 1); assert(Ga.m.userData.fdG === null, 'parti : plus de garde');
+  // embuscade : le brigand surgi se dresse l'arme levée (vif), puis « halte » ; hélé de loin : halte ; il guette accroupi (posture du rendu)
+  const g = GE.simGestures({ t: 'hail', k: 'call', a: 5, d: P, sur: 1 }, s), g2 = GE.simGestures({ t: 'hail', k: 'call', a: 5, d: P, sur: 0 }, s);
+  assert(g.length === 2 && g[0].c === 'raise_blade' && g[0].o.rate === 1.5 && g[1].c === 'halt' && g[1].late > 1 && g2.length === 1 && g2[0].c === 'halt', 'surgi : lame levée puis halte');
+  assert(/u\.mood === 'stalk' && !u\.beast \? 1 : 0/.test(await src('render3d')), 'il guette accroupi');
+  // fantôme : flotte, fixe le héros, la pose de sa mort revient 0,4 s puis le quitte ; gestes à 0,6
+  const F = { act: null, dead: false }, plays = [], gm = { parent: {}, position: { x: 0, y: 0, z: 0 }, userData: { rig: { flow: F, play: (m, nm) => { plays.push([nm, T]); F.dead = true; return { D: { d: 1.8 }, rate: 1 }; } } } }; let T = 0, ups = [], dead = 0;
+  for (let k = 0; k < 60 * 45; k++) { T = k / 60; GG.stepGhostGfx.haunt(gm, gm.userData, 12, T, 1 / 60, hero); ups.push(gm.userData.lift); if (F.dead) dead++; }
+  const gaps = plays.slice(1).map((p, k) => p[1] - plays[k][1]);
+  assert(plays.length >= 2 && /^death_fall_[123]$/.test(plays[0][0]) && plays[0][1] >= 10 && plays[0][1] <= 20.1 && gaps.every((d) => d >= 10 && d <= 20.1), 'la mort revient toutes les 10 à 20 s : ' + plays.map((p) => p[0] + '@' + p[1].toFixed(1)).join(' '));
+  assert(Math.abs(dead / 60 / plays.length - 0.4) < 0.05 && !F.dead && Math.min(...ups) > 0.025 && Math.max(...ups) < 0.135, `0,4 s chaque fois (${(dead / 60 / plays.length).toFixed(2)} s), il flotte`);
+  assert(gm.userData.fcs && gm.userData.fcs.m === hero && gm.userData.fcs.pri === 2, 'les yeux sur le héros');
+  assert(Math.abs(AF.flowPlay.rate({ ghost: 1 }, 'talk') / AF.flowPlay.rate({}, 'talk') - 0.6) < 1e-9 && AS.SIMANIM, 'gestes au ralenti');
+  assert(/import '\.\/mob_life_fx\.js'/.test(await src('beast_quad')) && /stepMobEnv\(ctx, s, dt\)/.test(await src('anim_sim')) && /feedMob2\(app, ev\)/.test(await src('anim_sim')) && /haunt\(mesh, u/.test(await src('gfx_ghost')) && /u\.prowlS > 0\.5/.test(await src('beast_pounce')), 'branché');
+});
+
+await test('PNJ P3 : le regard s\'arrête sur ce qui bouge, curiosité (deux pas, penché, retour), mâcher puis déglutir, gorgée avalée', async () => {
+  const HD = await import(SRC + 'heed.js'), HF = await import(SRC + 'heed_fx.js'), RA = await import(SRC + 'rig_add.js'), THREE = await import('./vendor/three.module.min.js');
+  assert(!/three|document\.|window\.|fetch\(|Math\.random/.test(await src('heed')), 'heed pur');
+  // règles : les deux plus proches qui bougent à moins de 10 m ; curiosité 1 + 1,5 + 1 s ; 3 à 5 mastications, puis la déglutition
+  const out = [0, 0]; assert(HD.scanPick(0, 0, new Float32Array([0.05, 0, 6, 0, 11, 0, 4, 0]), 4, out) === 2 && out[0] === 3 && out[1] === 1, 'les deux plus proches, ni lui ni le lointain');
+  const PH = {}; HD.peekPhase(1, PH); const f1 = PH.f; HD.peekPhase(1.75, PH); const l1 = PH.lean; HD.peekPhase(3.5, PH);
+  assert(f1 === 1 && l1 === 1 && PH.done && PH.f === 0, 'deux pas, penché, revenu');
+  const ns = new Set(); for (let k = 0; k < 40; k++) { const n = HD.chewN(9, k); assert(n >= 3 && n <= 5, '3 à 5'); ns.add(n); } assert(ns.size === 3, 'variées');
+  const CH = {}; let mx = 0, mn = 0, cross = 0, prev = 0, done = -1;
+  for (let k = 0; k < 300; k++) { const t = k / 100; HD.chewAt(t, 4, false, CH); mx = Math.max(mx, CH.nod); mn = Math.min(mn, CH.sw); if (prev <= 0 && CH.nod > 0) cross++; prev = CH.nod; if (CH.done && done < 0) done = t; }
+  assert(Math.abs(mx - 0.015) < 1e-3 && cross === 4 && Math.abs(mn + 0.08) < 1e-3 && Math.abs(done - 1.7) < 0.02, `4 mastications (${cross}), déglutition ${mn.toFixed(3)}, finie à ${done}`);
+  HD.chewAt(0.2, 4, true, CH); const sip0 = CH.nod; HD.chewAt(0.5, 4, true, CH); assert(sip0 === 0 && CH.sw < -0.07, 'gorgée : avalée sans mâcher');
+  // balayage : un passant qui court à 6 m attire un coup d'œil (pri 0), pas celui à 12 m ; puis une attente
+  const s = createWorldState(82), A = spawn(s, { gridX: 10, gridY: 10, bitFlags: FL.ALIVE }), B = spawn(s, { gridX: 11, gridY: 10, bitFlags: FL.ALIVE }); setNpc(s, B, { dread: 200 });
+  const npc = (i, x) => ({ parent: {}, visible: true, position: { x, y: 0, z: 0 }, rotation: { y: 0 }, userData: { entityId: i + 1, look: true, spd: 0, mv: { vx: 0, vz: 0 }, ivS: { idle: 5 }, rig: { flow: { act: null }, has: () => true, play: () => ({}) } } });
+  const a = npc(A, 0), b = npc(B, 0.5), run = { parent: {}, visible: true, position: { x: 6, y: 0, z: 0 }, userData: { spd: 3, entityId: 900 } }, far = { parent: {}, visible: true, position: { x: -12, y: 0, z: 0 }, userData: { spd: 3, entityId: 901 } };
+  const ctx = { cam: { focusX: 0, focusZ: 0 }, entityMeshes: new Map([[A + 1, a], [B + 1, b], [900, run], [901, far]]), npcLife: { near: [{ i: A, mesh: a }, { i: B, mesh: b }] } };
+  HF.stepHeed(ctx, s, 0.3); assert(a.userData.fcs && a.userData.fcs.m === run && a.userData.fcs.pri === 0 && a.userData.hsT > 0, 'un coup d\'œil sur celui qui court');
+  run.position.x = 13; a.userData.fcs = null; b.userData.fcs = null; b.userData.hsT = 0; HF.stepHeed(ctx, s, 0.3); assert(!b.userData.fcs, 'à 12 m : rien');
+  // curiosité : une bête apprivoisée à 6 m ; celui qui n'a pas peur s'approche de 1,2 m, se penche, revient ; l'inquiet non
+  run.userData.spd = 0; far.userData.spd = 0; const pet = { parent: {}, visible: true, position: { x: 6, y: 0, z: 0 }, userData: { beast: true, faction: 0, entityId: 902, spd: 0 } };
+  ctx.entityMeshes.set(902, pet); a.userData.fcs = null; let lng = 0, lean = 0, steps = 0; // du camp du héros : npc_life ne la met pas dans L.near
+  for (let k = 0; k < 60 * 4; k++) { HF.stepHeed(ctx, s, 1 / 60); const u = a.userData; if (u.lng) lng = Math.max(lng, u.lng[0]); lean = Math.max(lean, u.cpW || 0); steps = Math.max(steps, u.spdX || 0); if (k === 30) assert(u.fcs && u.fcs.m === pet && u.fcs.pri === 1 && u.fcs.face, 'il la fixe et se tourne'); }
+  assert(Math.abs(lng - 1.2) < 0.01 && lean === 1 && steps > 0.5 && !a.userData.cpS && !a.userData.lng && !b.userData.cpS, `pas vers elle ${lng.toFixed(2)} m (allure ${steps.toFixed(2)}), penché, revenu ; l'inquiet reste`);
+  a.userData.cpT = 0; for (let k = 0; k < 60; k++) HF.stepHeed(ctx, s, 1 / 60); assert(!a.userData.cpS, 'une fois par chose');
+  // os : la tête hoche puis déglutit ; le dos penché ; rien ne reste après
+  const root = new THREE.Object3D(), mesh = new THREE.Object3D(), mk = (n, par, y) => { const o = new THREE.Bone(); o.name = n; o.position.set(0, y, 0); par.add(o); return o; };
+  mesh.add(root); const head = mk('Head', mk('Neck', mk('Chest', mk('Spine', mk('Hips', root, 0.95), 0.12), 0.18), 0.2), 0.1), spine = root.getObjectByName('Spine'); mesh.updateMatrixWorld(true);
+  const L = { root }, R = { flow: {} }, u = { entityId: 7, rig: {} }; mesh.userData = u; HF.stepHeed.ev('bite', {}, mesh);
+  const ex = (o) => new THREE.Euler().setFromQuaternion(o.quaternion).x; let hmx = 0, hmn = 0;
+  for (let k = 0; k < 150; k++) { RA.addUndo(L.hdT); HF.stepHeed.post(R, L, u, 1 / 60, mesh); hmx = Math.max(hmx, ex(head)); hmn = Math.min(hmn, ex(head)); }
+  RA.addUndo(L.hdT); assert(Math.abs(hmx - 0.015) < 2e-3 && Math.abs(hmn + 0.08) < 4e-3 && !u.mthS.on && Math.abs(ex(head)) < 1e-6, `tête : hochement ${hmx.toFixed(3)}, déglutition ${hmn.toFixed(3)}`);
+  u.cpW = 1; HF.stepHeed.post(R, L, u, 1 / 60, mesh); const sp = ex(spine), hd = ex(head); u.cpW = 0; RA.addUndo(L.hdT);
+  assert(Math.abs(Math.abs(sp) - 0.15) < 1e-3 && Math.abs(Math.abs(hd) - 0.1) < 1e-3 && Math.sign(sp) === -Math.sign(hd) && Math.abs(ex(spine)) < 1e-6, `penché : dos ${sp.toFixed(3)}, tête ${hd.toFixed(3)}`);
+  assert(/stepHeed\(ctx, s, dt\)/.test(await src('anim_sim')) && /import '\.\/fight_end\.js'/.test(await src('heed_fx')), 'branché');
+});
+
+await test('Combat P3 : intimider (torse bombé, un pas vers l\'autre, les yeux dans les siens, l\'arme levée), l\'arme lourde qui pèse en garde', async () => {
+  const BG = await import(SRC + 'brag.js'), BF = await import(SRC + 'brag_fx.js'), RA = await import(SRC + 'rig_add.js'), AH = await import(SRC + 'arm_heft.js'), THREE = await import('./vendor/three.module.min.js');
+  assert(!/three|document\.|window\.|fetch\(|Math\.random/.test(await src('brag')), 'brag pur');
+  // règles : 1,6 s gonflé et avancé puis rendu ; la pointe tombe, reste, remonte d'un effort ; une attente de 4 à 8 s
+  const O = {}; BG.showAt(0.1, O); const w0 = O.w; BG.showAt(0.6, O); const f1 = O.f, w1 = O.w; BG.showAt(1.6, O);
+  assert(w0 > 0 && w0 < 1 && f1 === 1 && w1 === 1 && O.done && O.f === 0 && O.w === 0, 'gonflé, avancé, rendu');
+  const W = {}; BG.weightAt(0.75, W); const d1 = W.d; BG.weightAt(1.15, W); const r1 = W.roll; BG.weightAt(1.4, W);
+  assert(d1 === 1 && Math.abs(r1 - 0.08) < 1e-3 && W.done && W.d === 0, 'tombe, reste, remonte d\'un effort');
+  const gs = new Set(); for (let k = 0; k < 30; k++) { const g = BG.bragGap(5, k, 4, 8); assert(g >= 4 && g <= 8, '4 à 8 s'); gs.add(Math.round(g)); } assert(gs.size >= 3, 'variées');
+  // un brigand avec os : le héros à 4 m
+  const s = createWorldState(83), H = spawn(s, { gridX: 10, gridY: 10, bitFlags: FL.ALIVE }), A = spawn(s, { gridX: 12, gridY: 10, bitFlags: FL.ALIVE | FL.HOSTILE }); s.playerIdx = H;
+  const played = [], rig = () => ({ cur: 0, flow: { act: null }, has: () => true, play: (m, n, d, o) => { played.push([n, o && o.rate]); return {}; } });
+  const g = new THREE.Group(), a = new THREE.Object3D(), root = new THREE.Object3D(); g.add(a); a.add(root); a.position.set(4, 0, 0);
+  const bone = (n, par, x, y) => { const o = new THREE.Bone(); o.name = n; o.position.set(x, y, 0); par.add(o); return o; };
+  const chest = bone('Chest', bone('Spine', bone('Hips', root, 0, 0.95), 0, 0.12), 0, 0.18); bone('Head', bone('Neck', chest, 0, 0.2), 0, 0.1);
+  for (const [sd, x] of [['R', -0.18], ['L', 0.18]]) bone('Hand_' + sd, bone('LowerArm_' + sd, bone('UpperArm_' + sd, chest, x, 0.15), 0, -0.28), 0, -0.25);
+  a.userData = { entityId: A + 1, look: true, spd: 0, lodNear: true, mv: { vx: 0, vz: 0 }, rig: rig(), gripS: { armed: true, R: { hv: { h: 0 } } } }; a.updateMatrixWorld(true);
+  const h = { parent: {}, visible: true, position: { x: 0, y: 0, z: 0 }, rotation: { y: 0 }, userData: { entityId: H + 1, look: true, rig: rig() } };
+  const M = new Map([[H + 1, h], [A + 1, a]]), app = { state: s, ctx: { entityMeshes: M } }, ctx = app.ctx, u = a.userData, L = { root }, R = { flow: u.rig.flow };
+  const ex = (n) => new THREE.Euler().setFromQuaternion(root.getObjectByName(n).quaternion).x, ez = (n) => new THREE.Euler().setFromQuaternion(root.getObjectByName(n).quaternion).z;
+  s.combat = { slots: [H, A], n: 2 }; BF.feedBrag(app, [{ t: 'combat_start', n: 2 }]);
+  assert(u.brS && u.fcs && u.fcs.m === h && u.fcs.pri === 2 && u.fcs.face && !h.userData.brS, 'le brigand fixe le héros (pri 2) ; le héros, non');
+  let step = 0, puff = 0;
+  for (let k = 0; k < 120; k++) { RA.addUndo(L.brT); BF.stepBrag(ctx, s, 1 / 60); BF.stepBrag.post(R, L, u, 1 / 60, a); if (u.lng) step = Math.min(step, u.lng[0]); if (Math.abs(ex('Chest')) > Math.abs(puff)) puff = ex('Chest'); }
+  RA.addUndo(L.brT); const ch0 = ex('Chest'); RA.addTurn(RA.addAxes(RA.addOf(L, 'brT', ['Chest']), a), 'Chest', L.brT.ax, 0.1); const fwd = ex('Chest'); RA.addUndo(L.brT);
+  assert(Math.abs(step + 0.35) < 1e-3 && Math.abs(Math.abs(puff) - 0.1) < 2e-3 && Math.sign(puff) === -Math.sign(fwd) && Math.abs(ch0) < 1e-6 && !u.brS && !u.lng, `un pas de ${step.toFixed(2)} m vers lui, torse bombé ${puff.toFixed(3)} (buste en arrière), puis rendu`);
+  assert(played.some((p) => p[0] === 'raise_blade' && p[1] === 1.5), 'l\'arme en main : levée');
+  // le héros qui intimide ne fait pas de pas ; tout près, le pas s'arrête à 1,2 m ; « laisse passer » : rien
+  played.length = 0; BF.feedBrag(app, [{ t: 'talk', k: 'bluff', a: H, d: A }]); assert(h.userData.brS && !h.userData.lng && h.userData.fcs.m === a, 'le héros : les yeux, pas le pas');
+  s.combat = null; a.position.x = 1.4; u.fcs = null; BF.feedBrag(app, [{ t: 'standoff', idx: A, k: 'pass' }]); assert(!u.brS, 'il laisse passer : rien');
+  BF.feedBrag(app, [{ t: 'standoff', idx: A, k: 'stand' }]); BF.stepBrag(ctx, s, 0.6); assert(Math.abs(u.lng[0] + 0.2) < 1e-3, `tout près : ${u.lng[0].toFixed(2)} m`);
+  for (let k = 0; k < 60; k++) BF.stepBrag(ctx, s, 1 / 30); assert(!u.brS && !h.userData.brS && !u.lng, 'rendus');
+  // l'arme qui pèse : lourde pour ce bras, en garde depuis 3 s, toutes les 4 à 8 s ; à deux mains, les deux bras
+  s.combat = { slots: [H, A], n: 2 }; a.position.x = 4; u.gripS = { armed: true, R: { hv: { h: AH.HEFT.tired - 0.3, two: 1 } } }; u.rig.flow.act = { out: false, D: { name: 'circle_l@l' } }; // un pas de côté : toujours en garde
+  const starts = []; let dr = 0, dl = 0, roll = 0;
+  for (let k = 0; k < 30 * 18; k++) { RA.addUndo(L.brT); const k0 = u.wwK | 0; BF.stepBrag(ctx, s, 1 / 30); BF.stepBrag.post(R, L, u, 1 / 30, a); if ((u.wwK | 0) > k0) starts.push(k / 30);
+    const r = ex('LowerArm_R') + ex('Hand_R'), l = ex('LowerArm_L') + ex('Hand_L'); if (Math.abs(r) > Math.abs(dr)) dr = r; if (Math.abs(l) > Math.abs(dl)) dl = l; roll = Math.max(roll, Math.abs(ez('UpperArm_R'))); }
+  const gaps = starts.slice(1).map((t, k) => t - starts[k]);
+  assert(starts.length >= 2 && starts[0] >= 3 && starts[0] <= 4.6 && gaps.every((d) => d >= 3.95 && d <= 8.05), `la pointe tombe à ${starts.map((t) => t.toFixed(1))} s`);
+  assert(Math.abs(Math.abs(dr) - 0.15) < 3e-3 && Math.abs(dl - dr) < 1e-6 && Math.abs(roll - 0.08) < 3e-3, `pointe ${dr.toFixed(3)} rad, l'autre bras ${dl.toFixed(3)}, épaule ${roll.toFixed(3)}`);
+  // un geste efface le poids ; une arme légère ne pèse pas
+  u.wwS = { t: 0.7, k: 1, fade: 0, two: 0 }; u.rig.flow.act = { out: false, D: { name: 'slash' } }; BF.stepBrag(ctx, s, 1 / 30); for (let k = 0; k < 6; k++) { RA.addUndo(L.brT); BF.stepBrag.post(R, L, u, 1 / 30, a); }
+  RA.addUndo(L.brT); assert(!u.wwS && Math.abs(ex('Hand_R')) < 1e-6, 'un coup : effacé en 0,15 s');
+  u.rig.flow.act = null; u.wwK = 0; u.gripS.R.hv = { h: 0 }; for (let k = 0; k < 30 * 10; k++) BF.stepBrag(ctx, s, 1 / 30); assert(!u.wwK, 'légère : rien');
+  assert(/feedBrag\(app, ev\)/.test(await src('anim_sim')) && /stepBrag\(ctx, s, dt\)/.test(await src('anim_sim')) && /import '\.\/heed_fx\.js'/.test(await src('brag_fx')), 'branché');
+});
+await test('Grimper P3 : la courte échelle (une recrue joint les mains en étrier et hisse de 1,5 m sans souffle perdu), pendu à bout de souffle (le corps balance, les jambes cherchent la paroi)', async () => {
+  const CB = await import(SRC + 'climb_boost.js'), Cs = await import(SRC + 'climb_site.js'), Cl = await import(SRC + 'climb.js'), Ca = await import(SRC + 'climb_ai.js'), CU = await import(SRC + 'climb_use.js'), BX = await import(SRC + 'boost_fx.js'), CT = await import(SRC + 'climb_tired.js'), C2 = await import(SRC + 'clips_climb2.js'), RA = await import(SRC + 'rig_add.js'), Dc = await import(SRC + 'disciplines.js'), THREE = await import('./vendor/three.module.min.js');
+  assert(!/three|document\.|window\.|fetch\(|Math\.random/.test(await src('climb_boost')), 'climb_boost pur');
+  // la poussée : 0,5 s d'étrier, le pied posé (0,25 m), puis 1,5 m en 0,4 s
+  assert(CB.boostH(0) === 0 && CB.boostH(0.45) === 0 && Math.abs(CB.boostH(0.8) - 0.25) < 1e-9 && CB.boostH(1) > 0.25 && CB.boostH(1) < 1.5 && Math.abs(CB.boostH(1.2) - 1.5) < 1e-9, 'étrier, pied, poussée');
+  const T = M.settlement, E = (e) => ({ perks: [], traits: [], inv: {}, gear: { weapon: 'fists', armor: null }, spells: {}, points: 0, ...e }), D4 = [[1, 0], [-1, 0], [0, 1], [0, -1]];
+  const s = createWorldState(41); M.collide.installCollide(s, M.grid.getCell); Ca.installClimb(s);
+  const tick = (n, stop = () => false) => { let k = 0; while (k < n && !stop()) { s.tick++; Ca.stepClimbWorld(s); k++; } return k; }, evs = (t) => s.events.filter((e) => e.t === t);
+  // une palissade d'au moins 2,2 m, le pied libre et une case libre à côté du pied pour la recrue
+  let site = null; for (const t of T.SETTLEMENTS) for (const w of t.walls) { const x = Math.round(w.x), y = Math.round(w.y), o = Cs.siteAt(s, x, y); if (site || !o || o.k !== 'pal' || o.top < CB.BOOST.min) continue;
+    for (const [dx, dy] of D4) { const x0 = x - dx, y0 = y - dy; if (s.blocked(x0, y0)) continue; for (const q of [1, -1]) if (!site && !s.blocked(x0 + q * dy, y0 + q * dx)) site = { x, y, x0, y0, dx, dy, rx: x0 + q * dy, ry: y0 + q * dx }; } }
+  assert(site, 'une palissade avec de la place au pied');
+  const p = spawn(s, { gridX: site.x0, gridY: site.y0, bitFlags: FL.PLAYER, level: 3, ageLife: 3, primaryDisc: 7 }); s.playerIdx = p; s.ext[p] = E({ clm: Dc.xpFor(20) });
+  const r = spawn(s, { gridX: site.rx, gridY: site.ry, bitFlags: FL.ALIVE, level: 3, ageLife: 3 }); s.ext[r] = E({ follow: 1 });
+  // qui peut porter : la recrue à côté, bras sains ; pas un inconnu, pas un bras blessé, pas pour un passant
+  assert(CB.boostBy(s, p, site.x, site.y) === r && CB.boostBy(s, r, site.x, site.y) === p, 'la recrue pour le héros, le héros pour la recrue');
+  setNpc(s, r, { injuryFlags: 2 }); assert(CB.boostBy(s, p, site.x, site.y) === -1, 'bras blessé : non'); setNpc(s, r, { injuryFlags: 0 });
+  s.ext[r].follow = 0; assert(CB.boostBy(s, p, site.x, site.y) === -1, 'pas de la troupe : non'); s.ext[r].follow = 1;
+  // le plan : 1,5 m de moins à monter ; essoufflé, seul il n'ose pas, porté il passe
+  const full = Cl.climbPlan(s, p, site.x, site.y), b0 = CB.boostPlan(full); const o = full.site;
+  assert(b0 && Math.abs(b0.cost - (full.cost * (o.top - 1.5)) / o.top) < 1e-9 && CB.boostPlan({ ...full, site: { ...o, top: 2 } }) === null, `coût ${full.cost} -> ${b0.cost.toFixed(2)}`);
+  Cl.up(s).wind[p] = [((b0.cost + full.cost) / 2) * Cs.CLIMB.margin, s.tick]; const pl = Cl.climbPlan(s, p, site.x, site.y);
+  assert(!pl.safe && CB.boostPlan(pl).safe, `essoufflé (${pl.st}) : seul non, porté oui`);
+  const it = { sub: 'up', x: site.x, y: site.y, dx: site.dx, dy: site.dy, hold: 0 }; s.events.length = 0; const res = CU.useClimb(s, it), c = Cl.aloft(s, p);
+  assert(res.ok && /courte échelle/.test(res.text) && c && c.bst > 0 && c.bj === r && evs('climb_boost').length === 1, 'le héros est hissé : ' + JSON.stringify(res));
+  const st0 = c.st; tick(5); const hc = c.h; tick(2); assert(hc === 0 && c.h > 0.1 && c.h < 0.25 && c.bst > 0, `l'étrier puis le pied : ${hc} -> ${c.h.toFixed(2)} m`); tick(5);
+  assert(Math.abs(c.h - Math.min(1.5, c.top - 0.05)) < 1e-6 && c.st === st0 && !(c.bst > 0) && c.bj === -1, `à ${c.h.toFixed(2)} m sans souffle perdu (${st0} -> ${c.st})`);
+  tick(1); assert(c.h > 1.5 && c.st < st0, 'puis il grimpe de lui-même'); Cl.letGo(s, p); tick(30);
+  // le porteur qui s'en va : la poussée s'arrête où elle en est
+  setNpc(s, p, { gridX: site.x0, gridY: site.y0 }); Cl.up(s).wind[p] = null; const c2 = CB.boostStart(s, p, Cl.startClimb(s, p, site.x, site.y), r); tick(8); const h2 = c2.h;
+  setNpc(s, r, { gridX: site.x0 - 3 * site.dx, gridY: site.y0 - 3 * site.dy }); tick(1); assert(c2.bst === 0 && c2.bj === -1 && Math.abs(c2.h - h2) < 0.2, 'porteur parti : plus de poussée'); Cl.letGo(s, p); tick(30);
+  // le porteur vu : il passe dans le dos du grimpeur, joue l'étrier en le regardant, puis revient
+  const CM = M.data_world.MATH_CAPS.CELL_M, g = new THREE.Group(), mk = (id, x, z) => { const m = new THREE.Object3D(); m.position.set(x, 0, z); m.userData = { entityId: id + 1, rig: { has: () => true, play: (_, n) => played.push(n) } }; g.add(m); return m; }, played = [];
+  setNpc(s, r, { gridX: site.rx, gridY: site.ry }); setNpc(s, p, { gridX: site.x0, gridY: site.y0 });
+  const K = mk(r, site.rx * CM, site.ry * CM), m = mk(p, (site.x0 + 0.4 * site.dx) * CM, (site.y0 + 0.4 * site.dy) * CM), MM = new Map([[r + 1, K], [p + 1, m]]);
+  const c3 = CB.boostStart(s, p, Cl.startClimb(s, p, site.x, site.y), r); for (let k = 0; k < 15; k++) BX.stepBoostFx(s, MM, 1 / 30);
+  const u = K.userData, wx = m.position.x - site.dx * 0.55 - site.rx * CM, wz = m.position.z - site.dy * 0.55 - site.ry * CM;
+  assert(played[0] === 'boost_stirrup' && u.fcs && u.fcs.m === m && u.fcs.pri === 2 && u.lng && Math.abs(u.lng[0] - wx) < 1e-6 && Math.abs(u.lng[1] - wz) < 1e-6, `dans son dos : ${u.lng && u.lng.map((v) => v.toFixed(2))} pour ${wx.toFixed(2)},${wz.toFixed(2)}`);
+  c3.bst = 0; c3.bj = -1; for (let k = 0; k < 16; k++) BX.stepBoostFx(s, MM, 1 / 30); assert(!u.lng && u.bsL[0] === 0, 'puis à sa place'); Cl.letGo(s, p); tick(30);
+  const c4 = CB.boostStart(s, r, Cl.startClimb(s, r, site.x, site.y), p); played.length = 0; BX.stepBoostFx(s, new Map([[r + 1, K], [p + 1, m]]), 1 / 30);
+  assert(c4 && played[0] === 'boost_stirrup' && !m.userData.lng, 'le héros porteur fait le geste mais garde ses pas (le joueur le mène)'); Cl.letGo(s, r);
+  // les gestes : grimpeur et porteur, épaule au plus 135°
+  const L2 = C2.CLIMBS2; assert(L2.boost_step && L2.boost_stirrup && /boost_step/.test(await src('climb_fx')), 'boost_step et boost_stirrup');
+  // pendu au faîte sous 40 % de souffle : bassin ±0,05 rad, buste qui compense, une jambe puis l'autre cherche la paroi
+  const root = new THREE.Object3D(), bone = (n, par, x, y) => { const o2 = new THREE.Bone(); o2.name = n; o2.position.set(x, y, 0); par.add(o2); return o2; }; g.add(root);
+  bone('Spine', bone('Hips', root, 0, 0.95), 0, 0.12); for (const [sd, x] of [['R', -0.1], ['L', 0.1]]) bone('Foot_' + sd, bone('LowerLeg_' + sd, bone('UpperLeg_' + sd, root.getObjectByName('Hips'), x, -0.08), 0, -0.42), 0, -0.4);
+  const E3 = (n) => new THREE.Euler().setFromQuaternion(root.getObjectByName(n).quaternion), L = { root }, hu = { entityId: 7, grip: { hang: 1 }, cbR: 0.3, rig: { cur: 0 } }; root.userData = hu;
+  let sw = 0, sp = 0, kr = 0, kl = 0; const kicks = []; let last = -1;
+  for (let k = 0; k < 60 * 6; k++) { RA.addUndo(L.hgT); CT.hangTired(null, L, hu, 1 / 60, root); const z = E3('Hips').z; if (Math.abs(z) > Math.abs(sw)) { sw = z; sp = E3('Spine').z; }
+    const a = Math.abs(E3('UpperLeg_R').x), b = Math.abs(E3('UpperLeg_L').x); kr = Math.max(kr, a); kl = Math.max(kl, b); const j = a > 0.05 ? 1 : b > 0.05 ? 0 : -1; if (j >= 0 && j !== last) kicks.push(j); if (j >= 0) last = j; }
+  assert(Math.abs(Math.abs(sw) - 0.05) < 4e-3 && Math.abs(sp + sw) < 4e-3, `bassin ${sw.toFixed(3)}, buste ${sp.toFixed(3)}`);
+  assert(Math.abs(kr - 0.55) < 0.02 && Math.abs(kl - 0.55) < 0.02 && kicks.length >= 4 && kicks.every((j, k) => !k || j !== kicks[k - 1]), `jambes ${kr.toFixed(2)} / ${kl.toFixed(2)}, ordre ${kicks.join('')}`);
+  hu.cbR = 0.8; for (let k = 0; k < 70; k++) { RA.addUndo(L.hgT); CT.hangTired(null, L, hu, 1 / 60, root); } RA.addUndo(L.hgT);
+  assert(hu.hgS.w === 0 && Math.abs(E3('Hips').z) < 1e-6, 'le souffle revenu : effacé en 1 s');
+  const fresh = { entityId: 8, grip: { hang: 1 }, cbR: 0.6, rig: { cur: 0 } }; CT.hangTired(null, { root }, fresh, 1 / 60, root); assert(!fresh.hgS, 'souffle au-dessus de 40 % : rien');
+  assert(/stepBoost\(s, i, c\)/.test(await src('climb_side')) && /boostStart\(s, hero, c, j\)/.test(await src('climb_use')) && /boostStart\(s, i, c, bj\)/.test(await src('climb_ai')) && /stepBoostFx\(s, M, dt\)/.test(await src('climb_fx')) && /import '\.\/climb_tired\.js'/.test(await src('boost_fx')), 'branché');
+});
+await test('Grimper P3 : s\'accrocher au cou de la wyrm (Grimpe 20, 4 PA, +25 de son dos, elle se démène et le jette au 4e tour au plus tard, emporté quand elle bouge), le corps posé sur son cou chaque image, balancé par un ressort', async () => {
+  const CG = await import(SRC + 'cling.js'), CF = await import(SRC + 'cling_fx.js'), Dc = await import(SRC + 'disciplines.js'), CE = await import(SRC + 'combat_env.js'), C2 = await import(SRC + 'clips_climb2.js'), THREE = await import('./vendor/three.module.min.js');
+  const C = M.data_world.MATH_CAPS, CB = M.combat;
+  assert(!/three|document\.|window\.|fetch\(|Math\.random/.test(await src('cling')), 'cling pur');
+  const s = createWorldState(83); M.collide.installCollide(s, M.grid.getCell); const E = (e) => ({ perks: [], traits: [], inv: {}, gear: { weapon: 'fists', armor: null }, spells: {}, points: 0, ...e });
+  let ox = -1, oy = -1; for (let y = 6; y < 60 && ox < 0; y++) for (let x = 6; x < 60 && ox < 0; x++) { let ok = true; for (let dy = -3; dy <= 3 && ok; dy++) for (let dx = -3; dx <= 3; dx++) if (s.blocked(x + dx, y + dy)) { ok = false; break; } if (ok) { ox = x; oy = y; } }
+  assert(ox >= 0, 'un pré dégagé');
+  const H = spawn(s, { gridX: ox, gridY: oy, bitFlags: FL.PLAYER, level: 5, ageLife: 3 }); s.playerIdx = H; s.ext[H] = E({ clm: Dc.xpFor(20) });
+  const W = spawn(s, { gridX: ox + 1, gridY: oy, bitFlags: FL.ALIVE | FL.BEAST | FL.HOSTILE, hp: 420, maxHp: 420, beastVar: 2 }); s.ext[W] = E({ kind: 'wyrm', boss: 1 });
+  const R2 = spawn(s, { gridX: ox, gridY: oy + 1, bitFlags: FL.ALIVE, level: 5, ageLife: 3 }); s.ext[R2] = E({ follow: 1, clm: Dc.xpFor(25) });
+  const cb = { slots: new Int32Array(C.BUBBLE_SLOTS).fill(-1), ap: new Uint8Array(C.BUBBLE_SLOTS), bank: new Uint8Array(C.BUBBLE_SLOTS), n: 3, turn: 0, round: 1, cx: ox, cy: oy, undo: null, log: [], over: false };
+  cb.slots.set([H, W, R2]); cb.ap.fill(10, 0, 3); s.combat = cb; const evs = (t) => s.events.filter((e) => e.t === t), rng = s.rng;
+  // qui peut : Grimpe 20, au contact, deux bras sains ; pas sur une autre bête
+  const pv = CB.previewAction(s, H, { kind: 'cling', targetIdx: W });
+  assert(pv.ok && pv.ap === 4 && pv.hit >= 30 && pv.hit <= 60 && CG.clingTarget(s, W) && !CG.clingTarget(s, R2), 'aperçu : ' + JSON.stringify(pv));
+  s.ext[H].clm = 0; assert(CB.previewAction(s, H, { kind: 'cling', targetIdx: W }).reason === 'climb', 'novice : non'); s.ext[H].clm = Dc.xpFor(20);
+  setNpc(s, H, { injuryFlags: 1 }); assert(CB.previewAction(s, H, { kind: 'cling', targetIdx: W }).reason === 'arms', 'bras blessé : non'); setNpc(s, H, { injuryFlags: 0 });
+  setNpc(s, H, { gridX: ox - 2 }); assert(CB.previewAction(s, H, { kind: 'cling', targetIdx: W }).reason === 'range', 'trop loin'); setNpc(s, H, { gridX: ox });
+  // le saut : réussi, 4 PA ; puis son dos : +25, et elle le cherche sur son cou : −20
+  const a0 = CB.previewAction(s, H, { kind: 'attack', targetIdx: W, part: 0 }).hit, b0 = CB.previewAction(s, W, { kind: 'attack', targetIdx: H, part: 0 }).hit;
+  s.rng = () => 0.01; s.events.length = 0; const r = CB.execAction(s, H, { kind: 'cling', targetIdx: W }); s.rng = rng;
+  const c = CG.clingOf(s, H); assert(r.ok && r.hit && c && c.b === W && c.n === 0 && cb.ap[0] === 6 && evs('cling')[0].ok, 'accroché : ' + JSON.stringify(r));
+  const a1 = CB.previewAction(s, H, { kind: 'attack', targetIdx: W, part: 0 }), b1 = CB.previewAction(s, W, { kind: 'attack', targetIdx: H, part: 0 }).hit;
+  assert(a1.hit === Math.min(C.ACC_MAX, a0 + 25) && a1.notes.some((n) => /cou \+25/.test(n)) && b1 === Math.max(C.ACC_MIN, b0 - 20), `toucher ${a0} -> ${a1.hit}, elle ${b0} -> ${b1}`);
+  // elle se démène à son tour : tenu trois fois, au 4e il lâche (épuisé) : 2 à 5 de dégâts, une case plus loin, déséquilibré
+  s.rng = () => 0.99; for (let k = 1; k <= 3; k++) { cb.turn = 1; CE.turnEnv(s, cb); assert(CG.clingOf(s, H) && CG.clingOf(s, H).n === k, 'tient au tour ' + k); }
+  assert(evs('cling_shake').length === 3, 'trois secousses'); const hp0 = getNpc(s, H).hp; s.events.length = 0; cb.turn = 1; CE.turnEnv(s, cb); s.rng = rng;
+  const of = evs('cling_off')[0], q = getNpc(s, H); assert(!CG.clingOf(s, H) && of && of.why === 'spent' && q.gridX === ox - 1 && hp0 - q.hp >= 2 && hp0 - q.hp <= 5 && evs('hit').some((e) => e.env === 'thrown'), `jeté : ${JSON.stringify(of)} case ${q.gridX} pv ${hp0} -> ${q.hp}`);
+  cb.turn = 0; cb.ap[0] = 10; CE.turnEnv(s, cb); assert(cb.ap[0] === 8 && evs('stagger').length, 'déséquilibré : 2 PA de moins');
+  // jeté dès le 1er tour sur un mauvais jet ; plus il a de Grimpe, mieux il tient
+  setNpc(s, H, { gridX: ox }); s.rng = () => 0.01; CB.execAction(s, H, { kind: 'cling', targetIdx: W }); s.rng = () => 0.15; cb.turn = 1; s.events.length = 0; CE.turnEnv(s, cb); s.rng = rng;
+  assert(evs('cling_off').length && evs('cling_off')[0].why === 'thrown', '20 % au 1er tour');
+  // la wyrm bouge : elle l'emporte ; lui s'éloigne : il a lâché ; le geste « Lâcher » : 1 PA
+  setNpc(s, H, { gridX: ox, gridY: oy }); cb.ap[0] = 10; s.rng = () => 0.01; CB.execAction(s, H, { kind: 'cling', targetIdx: W }); s.rng = rng;
+  setNpc(s, W, { gridX: ox + 2 }); cb.turn = 2; CE.turnEnv(s, cb); const q2 = getNpc(s, H);
+  assert(CG.clingOf(s, H) && Math.max(Math.abs(q2.gridX - ox - 2), Math.abs(q2.gridY - oy)) === 1, `emporté en ${q2.gridX},${q2.gridY}`);
+  const lv = CB.previewAction(s, H, { kind: 'cling', targetIdx: W }); assert(lv.ok && lv.let && lv.ap === 1, 'lâcher : 1 PA');
+  setNpc(s, H, { gridX: q2.gridX - 1 }); s.events.length = 0; cb.turn = 2; CE.turnEnv(s, cb); assert(!CG.clingOf(s, H) && evs('cling_off')[0].why === 'let', 'il s\'est éloigné : lâché');
+  setNpc(s, W, { gridX: ox + 1 }); setNpc(s, H, { gridX: ox, gridY: oy });
+  // l'IA : une recrue grimpeuse au contact s'y accroche une fois sur deux
+  setNpc(s, R2, { gridX: ox + 1, gridY: oy + 1 }); s.rng = () => 0.2; assert(CG.clingAi(s, R2, W, 10), 'la recrue tente'); s.rng = () => 0.7; assert(!CG.clingAi(s, R2, W, 10), 'pas toujours'); s.rng = rng;
+  // le rendu : un cou fait de sommets _seg 0,08-0,14 ; posé derrière lui, face à lui, les pieds à 30 cm
+  const g = new THREE.Group(), Wm = new THREE.Group(), body = new THREE.Mesh(new THREE.BufferGeometry(), new THREE.MeshBasicMaterial()); g.add(Wm); Wm.add(body);
+  body.geometry.setAttribute('position', new THREE.Float32BufferAttribute([0, 1.6, 0.2, 0, 1.6, 0.2, 0, 0.3, -1, 0, 2.2, 0.9], 3)); body.geometry.setAttribute('_seg', new THREE.Float32BufferAttribute([0.1, 0.12, 0.5, 0], 1));
+  const played = [], rigOf = (who) => ({ has: () => true, play: (_, n) => played.push(who + n), flow: { act: null } });
+  Wm.position.set(ox * 2 + 2, 0, oy * 2); Wm.rotation.y = 0.5; Wm.userData = { entityId: W + 1, rig: rigOf('W:') };
+  const m = new THREE.Object3D(); m.position.set(ox * 2, 0, oy * 2); m.userData = { entityId: H + 1, rig: rigOf('') }; g.add(m); g.updateMatrixWorld(true);
+  const MM = new Map([[W + 1, Wm], [H + 1, m]]), app = { state: s, ctx: { entityMeshes: MM } }, u = m.userData;
+  CF.feedCling(app, [{ t: 'cling', a: H, d: W, ok: true }]); for (let k = 0; k < 20; k++) CF.stepClingFx(app.ctx, s, 1 / 30);
+  const fx = Math.sin(0.5), fz = Math.cos(0.5), ex = Wm.position.x + 0.2 * fx - 0.5 * fx, ez = Wm.position.z + 0.2 * fz - 0.5 * fz;
+  assert(played[0] === 'cling_jump' && u.clgS.ph === 'on' && u.tote === 'cling_hold' && Math.abs(u.seat.x - ex) < 1e-3 && Math.abs(u.seat.z - ez) < 1e-3 && Math.abs(u.seat.y - 0.3) < 1e-3 && Math.abs(u.seat.yaw - 0.5) < 1e-6, `posé au cou : ${u.seat && [u.seat.x, u.seat.y, u.seat.z].map((v) => v.toFixed(2))} pour ${ex.toFixed(2)},0.30,${ez.toFixed(2)}`);
+  // la bête bondit : le corps traîne, se balance, puis se calme
+  let mo = 0; for (let k = 0; k < 90; k++) { if (k < 4) Wm.position.x += 0.25; CF.stepClingFx(app.ctx, s, 1 / 30); mo = Math.max(mo, Math.hypot(u.clgS.ox, u.clgS.oz)); }
+  for (let k = 0; k < 60; k++) CF.stepClingFx(app.ctx, s, 1 / 30);
+  assert(mo > 0.03 && mo <= 0.3 && Math.hypot(u.clgS.ox, u.clgS.oz) < 0.01, `balancé de ${mo.toFixed(3)} m puis calmé`);
+  CF.feedCling(app, [{ t: 'cling_shake', a: H, d: W, n: 1 }]); assert(played.includes('W:hit') && Math.hypot(u.clgS.vx, u.clgS.vz) > 1, 'secousse : elle tressaille, il est secoué');
+  // les jambes de la tenue restent sous un coup porté d'un bras
+  const root = new THREE.Object3D(), legs = {}; m.add(root); for (const n of ['UpperLeg_L', 'LowerLeg_L', 'Foot_L', 'UpperLeg_R', 'LowerLeg_R', 'Foot_R']) { legs[n] = new THREE.Bone(); legs[n].name = n; root.add(legs[n]); }
+  const L = { root }, R = { flow: { act: { D: { name: 'cling_hold' } } } }; u.clgS.vx = u.clgS.vz = 0; legs.UpperLeg_L.quaternion.setFromEuler(new THREE.Euler(0.4, 0, 0)); CF.clingPost(R, L, u, 1 / 30, m);
+  legs.UpperLeg_L.quaternion.identity(); R.flow.act.D.name = 'slash'; CF.clingPost(R, L, u, 1 / 30, m); assert(Math.abs(new THREE.Euler().setFromQuaternion(legs.UpperLeg_L.quaternion).x - 0.4) < 1e-4, 'jambes ballantes sous le coup');
+  // jeté : 0,6 s en l'air jusqu'à sa case, land_hard, tout rendu ; un saut manqué retombe
+  setNpc(s, H, { gridX: ox - 1 }); CF.feedCling(app, [{ t: 'cling_off', a: H, d: W, why: 'thrown' }]); let top = 0;
+  for (let k = 0; k < 20; k++) { CF.stepClingFx(app.ctx, s, 1 / 30); if (u.seat) top = Math.max(top, u.seat.y); }
+  assert(played.includes('fall_air') && played.at(-1) === 'land_hard' && !u.seat && !u.tote && !u.clgS && top > 0.5, `jeté (sommet ${top.toFixed(2)} m) puis à terre`);
+  played.length = 0; CF.feedCling(app, [{ t: 'cling', a: H, d: W, ok: false }]); for (let k = 0; k < 16; k++) CF.stepClingFx(app.ctx, s, 1 / 30);
+  assert(played.join() === 'cling_jump,land_soft' && !u.seat && !u.clgS, 'manqué : ' + played.join());
+  assert(C2.CLIMBS2.cling_jump && C2.CLIMBS2.cling_hold.loop && C2.CLIMBS2.cling_jump.next === 'cling_hold', 'les gestes');
+  assert(/clingTurn\(s, cb\)/.test(await src('combat_env')) && /clingAi\(s, idx, best, ap\)/.test(await src('combat_ai')) && /key: 'cling'/.test(await src('ui_tactics')) && /feedCling\(app, ev\)/.test(await src('anim_sim')) && /stepClingFx\(ctx, s, dt\)/.test(await src('anim_sim')) && /clgS\) return true/.test(await src('combat_flow')), 'branché');
+  s.combat = null;
+});
+await test('Animaux P3 : la poule garde la tête fixe en marchant (le corps reste en arrière puis rattrape d\'un coup, deux fois par foulée), pas en battant des ailes', async () => {
+  const BS = await import(SRC + 'beast_still.js'), THREE = await import('./vendor/three.module.min.js'), B = BS.stillDriver.B, O = {};
+  BS.stillDriver.bob(0.35, O); const z1 = O.z, p1 = O.p; BS.stillDriver.bob(0.85, O); const p2 = O.p; BS.stillDriver.bob(1 - 1e-9, O);
+  assert(Math.abs(z1 + B.lag / 2) < 1e-9 && p1 === 0 && Math.abs(p2 - B.pitch) < 1e-9 && Math.abs(O.z) < 1e-6, 'tenu, puis rattrapé en basculant');
+  const g = new THREE.Group(), R = BS.stillDriver(g, 'chicken'), mesh = { userData: { entityId: 12, spd: 0.6 } }, dt = 1 / 60, v = 0.6;
+  let hold = 0, nh = 0, thr = 0, nt = 0, zmax = 0, pmax = 0, z0 = 0;
+  for (let k = 0; k < 60 * 4; k++) { R.update(dt, mesh); const c = (R.ph * 2) % 1, w = v * dt + (g.position.z - z0); z0 = g.position.z; if (k < 30) continue;
+    if (c > 0.05 && c < 0.65) { hold += w; nh++; } else if (c > 0.75 && c < 0.95) { thr += w; nt++; } zmax = Math.max(zmax, -g.position.z); pmax = Math.max(pmax, g.rotation.x); }
+  assert(nh && nt && hold / nh < 0.5 * v * dt && thr / nt > 1.8 * v * dt && zmax <= B.lag + 1e-9 && zmax > 0.04 && pmax > 0.1, `tenu ${(hold / nh / dt).toFixed(2)} m/s, rattrapage ${(thr / nt / dt).toFixed(2)} m/s, retard ${zmax.toFixed(3)} m, bascule ${pmax.toFixed(2)}`);
+  mesh.userData.mood = 'flee'; for (let k = 0; k < 60; k++) R.update(dt, mesh); assert(Math.abs(g.position.z) < 2e-3, 'affolée, elle court en battant des ailes : plus de coup de tête');
+  mesh.userData.mood = null; mesh.userData.spd = 0; for (let k = 0; k < 60; k++) R.update(dt, mesh); assert(g.position.z === 0, 'à l\'arrêt : rien');
+});
+await test('Animations et corps physique : le corps physique d\'abord, les retouches des animations par-dessus ; bassin et jambes lui restent (pieds posés)', async () => {
+  const THREE = await import('./vendor/three.module.min.js'), AF = await import(SRC + 'anim_flow.js'), AB = await import(SRC + 'anim_blend.js'), RA = await import(SRC + 'rig_add.js'); await import(SRC + 'phys_rig.js');
+  const root = new THREE.Group(), bn = (n, pa, y) => { const b = new THREE.Bone(); b.name = n; b.position.set(0, y, 0); pa.add(b); return b; };
+  const hips = bn('Hips', root, 0.95), spine = bn('Spine', hips, 0.12), chest = bn('Chest', spine, 0.2); bn('Head', bn('Neck', chest, 0.2), 0.1);
+  for (const sd of ['_L', '_R']) { const ua = bn('UpperArm' + sd, chest, 0.15); ua.position.x = sd === '_L' ? 0.18 : -0.18; ua.rotation.z = sd === '_L' ? 3 : -3; bn('Hand' + sd, bn('LowerArm' + sd, ua, 0.29), 0.27);
+    const ul = bn('UpperLeg' + sd, hips, 0); ul.position.x = sd === '_L' ? 0.1 : -0.1; ul.rotation.x = Math.PI; bn('Foot' + sd, bn('LowerLeg' + sd, ul, 0.44), 0.42); }
+  const mesh = new THREE.Group(), body = new THREE.Group(); body.add(root); mesh.add(body); mesh.updateMatrixWorld(true);
+  const F = AF.createFlow(root, []), R = { flow: F, play: () => null }, L = { root }, u = mesh.userData = { gh: new Float32Array(4096), mv: { vx: 0, vz: 0 }, rig: R }, H = AB.ANIM_HOOKS;
+  const T = RA.addOf(L, 'tstT', ['Hips', 'Chest', 'UpperLeg_L']), ang = (a, b) => 2 * Math.acos(Math.min(1, Math.abs(a.dot(b)))), wp = new THREE.Vector3(), foot = root.getObjectByName('Foot_L');
+  const frame = (fx) => { F.frame++; F.lc.w.idle = 1; H.feetPre(R, L); RA.addUndo(T); H.physPre(R, L); H.physPost(R, L, u, 1 / 60, mesh); mesh.updateMatrixWorld(true); if (fx) fx(); H.feetPost(R, L, u, 1 / 60, mesh); mesh.updateMatrixWorld(true); };
+  for (let k = 0; k < 60; k++) frame();
+  assert(L.phLo > 0.98, 'debout : jambes physiques (' + (L.phLo || 0).toFixed(2) + ')');
+  const qh = hips.quaternion.clone(), qs = spine.quaternion.clone(), qc = chest.quaternion.clone(), f0 = foot.getWorldPosition(new THREE.Vector3()), y0 = hips.position.y;
+  RA.addAxes(T, mesh); RA.addTurn(T, 'Chest', T.ax, 0.3); RA.addTurn(T, 'Hips', T.ax, 0.2); RA.addTurn(T, 'UpperLeg_L', T.ax, -0.4); RA.addMove(T, 'Hips', 0, -0.1, 0); mesh.updateMatrixWorld(true);
+  assert(Math.abs(ang(chest.quaternion, qc) - 0.3) < 0.01, 'la poitrine garde la retouche (' + ang(chest.quaternion, qc).toFixed(3) + ' rad)');
+  assert(ang(hips.quaternion, qh) < 0.01 && Math.abs(ang(spine.quaternion, qs) - 0.2) < 0.01 && Math.abs(hips.position.y - y0) < 0.003, 'le bassin reste aux jambes : le buste penche par les reins (' + ang(spine.quaternion, qs).toFixed(3) + ' rad), bassin baissé de ' + ((y0 - hips.position.y) * 100).toFixed(1) + ' cm');
+  assert(foot.getWorldPosition(wp).distanceTo(f0) < 0.01, 'le pied posé ne bouge pas (' + (wp.distanceTo(f0) * 100).toFixed(1) + ' cm)');
+  RA.addUndo(T); H.physPre(R, L); assert(chest.quaternion.equals(L.phys.q0.Chest) && hips.quaternion.equals(L.phys.q0.Hips), 'défait dans l\'ordre : retouches puis corps physique');
+  L.phLo = 0; const h1 = hips.quaternion.clone(); RA.addTurn(T, 'Hips', T.ax, 0.2); assert(Math.abs(ang(hips.quaternion, h1) - 0.2) < 1e-3, 'sans corps physique : le bassin tourne en entier'); RA.addUndo(T);
+  const ha = (await src('human_anim')).split('\n').find((l) => /postPose\(R, L, u, dt\)/.test(l)) || '', hp = (await src('human_anim')).split('\n').find((l) => /rigPre\(R, L\)/.test(l)) || '';
+  assert(ha.indexOf('physPost') > 0 && ha.indexOf('physPost') < ha.indexOf('rigPost') && ha.indexOf('rigPost') < ha.indexOf('feetPost') && hp.indexOf('physPre') > hp.indexOf('rigPre'), 'human_anim : physPost avant rigPost, physPre après rigPre');
+});
+// <<< tests anim réaliste
 // >>> tests sol sous les objets
 await test('Sol sous les objets : hors de la fenêtre du relief (64 cases), la hauteur lue est celle du relief — bornes de relais, charrettes, ruines, port, morts, loin du héros ou juste après un saut', async () => {
   const R = M.relief, g = M.grid.createChunkCache(7, 36), L = await import(SRC + 'loco.js'), T = await import(SRC + 'gfx_terrain.js'), o = {};
@@ -9078,14 +10069,14 @@ await test('Corps physique : pas posés sur le vrai sol sans glisser, talon qui 
   const mesh = new THREE.Group(), body = new THREE.Group(); body.add(root); mesh.add(body); mesh.updateMatrixWorld(true);
   const F = AF.createFlow(root, []), R = { flow: F, play: () => null }, L = { root }, u = mesh.userData = { gh: new Float32Array(4096), mv: { vx: 0, vz: 0 }, rig: R };
   const H = AB.ANIM_HOOKS, ev = [], ev0 = H.clipEvent; H.clipEvent = (n, e, m) => { ev.push(n); if (ev0) ev0(n, e, m); };
-  const step = (dt, v) => { F.frame++; F.lc.w.idle = v ? 0 : 1; F.lc.w.walk = v ? 1 : 0; F.lc.m = v ? 1 : 0; if (v) F.lc.ph = (F.lc.ph + dt / 1.1) % 1; mesh.position.z += v * dt; mesh.updateMatrixWorld(true); H.feetPre(R, L); H.feetPost(R, L, u, dt, mesh); mesh.updateMatrixWorld(true); };
+  const step = (dt, v) => { F.frame++; F.lc.w.idle = v ? 0 : 1; F.lc.w.walk = v ? 1 : 0; F.lc.m = v ? 1 : 0; if (v) F.lc.ph = (F.lc.ph + dt / 1.1) % 1; mesh.position.z += v * dt; mesh.updateMatrixWorld(true); H.feetPre(R, L); H.physPre(R, L); H.physPost(R, L, u, dt, mesh); H.feetPost(R, L, u, dt, mesh); mesh.updateMatrixWorld(true); };
   const wp = new THREE.Vector3(), ft = root.getObjectByName('Foot_L'), hd = root.getObjectByName('Hand_R'); let slide = 0, nan = false, prv = null;
   for (let k = 0; k < 60; k++) step(1 / 60, 0);
   assert(R.phys && R.phys.ok && R.phys.w.lo > 0.98 && R.phys.w.ar > 0.98, 'debout, hors combat : le corps passe à la physique');
   for (let k = 0; k < 240; k++) { step(1 / 60, 1.4); const g = R.phys.G.f[0]; ft.getWorldPosition(wp); if (!g.sw && g.pit === 0 && prv) slide = Math.max(slide, wp.distanceTo(prv)); prv = !g.sw && g.pit === 0 ? wp.clone() : null; root.traverse((b) => { if (b.isBone && !Number.isFinite(b.quaternion.x + b.quaternion.w)) nan = true; }); }
   assert(!nan && slide < 0.01, 'en marche : la cheville du pied posé ne glisse pas (' + slide.toFixed(4) + ' m)');
   for (let k = 0; k < 90; k++) step(1 / 60, 0);
-  H.feetPre(R, L); assert(hips.quaternion.equals(R.phys && L.phys.q0.Hips) && hips.position.y === 0.95, 'retouche défaite avant le mixer');
+  H.feetPre(R, L); H.physPre(R, L); assert(hips.quaternion.equals(R.phys && L.phys.q0.Hips) && hips.position.y === 0.95, 'retouche défaite avant le mixer');
   step(1 / 60, 0); const e = R.play(mesh, 'pickup'); assert(e && e.phys && u.pint && u.pint.n === 'pickup', 'ramasser : un geste du corps, pas un clip');
   let best = 9, d0 = 0; for (let k = 0; k < 150 && u.pint; k++) { step(1 / 60, 0); if (u.pint && u.pint.p) { const d = hd.getWorldPosition(wp).distanceTo(u.pint.p); d0 = d0 || d; best = Math.min(best, d); } }
   H.clipEvent = ev0;
