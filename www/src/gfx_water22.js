@@ -45,10 +45,10 @@ normal = normalize((viewMatrix * vec4(normalize(vec3(_d.x, 1., _d.y)), 0.)).xyz)
   water: /* glsl */`
 float _bh = clamp(_dp / 1.72, 0., 1.5), _wade = 1. - smoothstep(.04, .55, _bh), _deep = smoothstep(.5, 1.05, _bh);
 vec3 _sf = texture2D(uWaterAlbedo, vWP.xz * .14 + uWaterFlow2.xy).rgb; vec4 _ft = texture2D(uWaterFoam, vWP.xz * .34 + uWaterFlow2.zw);
-float _sb = (1. - smoothstep(.02, .24, _dp)) * step(-.08, _dp), _fe = exp(-pow((_bh - .55) / .09, 2.)) * .24;
+float _sb = (1. - smoothstep(.02, .16, _dp)) * step(-.08, _dp), _fe = exp(-pow((_bh - .55) / .09, 2.)) * .24;
 float _fv = clamp(_sb * _ft.a * (.65 + .35 * sin(uTime * 1.8 + vn2(vWP.xz * 2.1) * 6.)) + _fe * _ft.a, 0., 1.) * (1. - uWinterFactor);
 vec3 _sc = vec3(.16, .19, .15), _wc = mix(_sf * .85 + _sc * .45, vec3(.045, .075, .095) + _sf * .32, _deep);
-_wc = mix(_wc, _sc * 1.12, _wade * .45 * (1. - uNightFactor * .55)) * mix(1., .55, uNightFactor) + _fv * _ft.rgb * .48 + _ring * .12;
+_wc = mix(_wc, _sc * 1.12, _wade * .25 * (1. - uNightFactor * .55)) * mix(.5, .28, uNightFactor) + vec3(0., .018, .022) + _fv * _ft.rgb * .3 + _ring * .12;
 _foam = mix(_foam, _fv, uV22);`,
   waterRough: 'roughnessFactor = mix(mix(.12 + _foam * .5, .10 + _foam * .48 + _wade * .06, uV22), .18, _ice);',
   terrain: /* glsl */`

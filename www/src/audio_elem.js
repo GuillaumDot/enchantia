@@ -3,7 +3,8 @@
 // un feu de camp proche sonne vif ou en braises selon sa vie (elem_look.fireLife.gains), le crépitement de synthèse se tait alors ;
 // l'eau qui dort (lac, mare large) clapote et le ruisseau se retire ; on patauge lourdement dès 0,22 m ; le travail sonne à l'instant
 // où l'étape aboutit ; un feu meurt ou se noie ; le métier et les sens du guet (à l'affût seulement) ont leurs signaux discrets.
-// Niveaux (RMS actif, tools/audio_levels.mjs) : one-shots EAV-6 3 à 9 dB au-dessus des sons de main qu'ils côtoient -> ELEM_MIX.
+// Niveaux : RMS actif (tools/audio_levels.mjs) 3 à 9 dB au-dessus des sons qu'ils côtoient ; banc du moteur (tools/pw/audio.mjs --mix, 3 m) :
+// hache -25,8 dB contre act_chop -33,7, pas dans l'eau -29,5 contre step_water -41,4 -> ELEM_MIX (hache ramenée au niveau d'act_chop).
 import { getCell } from './grid.js';
 import { windVec, fireState } from './elem_phys.js';
 import { waterDepthAt } from './elem_water.js';
@@ -11,7 +12,7 @@ import { windLevel, cueOf, noticedBy, fireLife, LOOK } from './elem_look.js';
 import { heardShown } from './heard.js';
 import { loopIt } from './audio_files.js';
 
-export const ELEM_MIX = Object.freeze({ work_axe_wood: 0.5, work_pick_ore: 0.5, work_hoe: 0.5, work_harvest: 0.7, work_tree_fall: 0.85, step_wade: 0.55,
+export const ELEM_MIX = Object.freeze({ work_axe_wood: 0.4, work_pick_ore: 0.4, work_hoe: 0.4, work_harvest: 0.6, work_tree_fall: 0.7, step_wade: 0.45,
   el_fire_die: 0.5, el_fire_quench: 0.6, el_wind_gust: 0.35, sig_job_tick: 0.4, sig_job_done: 0.5, sig_perc_seen: 0.4, sig_perc_heard: 0.4, fire: 0.45, lake: 0.25 });
 const FIRE_R = 14, KEEP = 30, G = [0, 0];
 const L = { A: null, play: null, loops: {}, gustT: 0, gust: 0, cd: 0, seen: new Map(), last: {}, sense: null };

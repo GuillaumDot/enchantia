@@ -152,7 +152,7 @@ export function stepFire(ctx) { // après updateSetPieces (Y des décors résolu
     const e = F.em[i];
     if (best < 0) { e.set(0, -99, 0, 0); continue; }
     F.used[best] = 1; e.set(C[best * 6], C[best * 6 + 1], C[best * 6 + 2], C[best * 6 + 3]); F.life[i] = C[best * 6 + 5];
-    if (C[best * 6 + 4] && pi < F.pool.length) { const o = F.pool[pi++], m = o.userData.ember; o.position.set(e.x, e.y - 0.3, e.z); o.visible = true; if (m) m.emissiveIntensity = 0.35 + 1.3 * F.life[i]; }
+    if (C[best * 6 + 4] && pi < F.pool.length) { const o = F.pool[pi++], m = o.userData.ember; o.position.set(e.x, e.y - 0.3, e.z); o.visible = true; if (m) m.emissiveIntensity = 0.2 + 0.7 * F.life[i]; }
   }
   for (let i = pi; i < F.pool.length; i++) F.pool[i].visible = false;
   return n;
