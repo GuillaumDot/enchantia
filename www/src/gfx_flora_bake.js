@@ -48,11 +48,11 @@ function blades(grp, n, w, h, bend, hex, spread) { // touffe : lames dégradées
 export function proc(name) { // replis procéduraux (pas de .glb, ou .glb pas encore arrivé)
   const g = new THREE.Group(), M = (hex) => new THREE.MeshBasicMaterial({ color: hex });
   if (name === 'grass') blades(g, 10, 0.09, 0.5, 0.16, 0xffffff, 0.3);
-  else if (name === 'fern') blades(g, 8, 0.22, 0.85, 0.45, 0x4a7034, 0.03);
+  else if (name === 'fern' || name === 'tuft') blades(g, 8, 0.22, 0.85, 0.45, 0x4a7034, 0.03);
   else if (name === 'flower') for (let i = 0; i < 6; i++) { const o = new THREE.Mesh(new THREE.OctahedronGeometry(0.08, 0), M(0xffffff)); o.position.set(Math.cos(i * 2.4) * 0.18 * (1 + (i & 1)), 0.26 + (i % 3) * 0.07, Math.sin(i * 2.4) * 0.18 * (1 + (i & 1))); o.scale.y = 0.55; g.add(o); }
   else if (name === 'bush') for (let i = 0; i < 4; i++) { const o = new THREE.Mesh(new THREE.IcosahedronGeometry(0.42 - i * 0.04, 0), M(i & 1 ? 0x34482a : 0x3e5530)); o.position.set((i % 2 - 0.5) * 0.5, 0.3 + (i >> 1) * 0.22, ((i >> 1) - 0.5) * 0.4); o.scale.y = 0.8; g.add(o); }
-  else if (name === 'lily') for (let i = 0; i < 3; i++) { const o = new THREE.Mesh(new THREE.CircleGeometry(0.22 - i * 0.05, 9, 0.5, 5.6).rotateX(-Math.PI / 2), M(i & 1 ? 0x56723a : 0x4c6a34)); o.position.set((i - 1) * 0.3, i * 0.004, ((i * 7) % 3 - 1) * 0.22); o.rotation.y = i * 2.1; g.add(o); } // feuilles de nénuphar (encoche)
-  else if (name === 'brush') for (let i = 0; i < 7; i++) { const o = new THREE.Mesh(new THREE.CylinderGeometry(0.012, 0.03, 0.9, 3).translate(0, 0.45, 0), M(0x3a2c1e)); o.rotation.set(0, i * 0.9, 0.35 + (i % 3) * 0.2, 'YXZ'); g.add(o); }
+  else if (name === 'lily' || name === 'lilyp') for (let i = 0; i < 3; i++) { const o = new THREE.Mesh(new THREE.CircleGeometry(0.22 - i * 0.05, 9, 0.5, 5.6).rotateX(-Math.PI / 2), M(i & 1 ? 0x56723a : 0x4c6a34)); o.position.set((i - 1) * 0.3, i * 0.004, ((i * 7) % 3 - 1) * 0.22); o.rotation.y = i * 2.1; g.add(o); } // feuilles de nénuphar (encoche)
+  else if (name === 'brush' || name === 'reedbank') for (let i = 0; i < 7; i++) { const o = new THREE.Mesh(new THREE.CylinderGeometry(0.012, 0.03, 0.9, 3).translate(0, 0.45, 0), M(0x3a2c1e)); o.rotation.set(0, i * 0.9, 0.35 + (i % 3) * 0.2, 'YXZ'); g.add(o); }
   else if (name === 'tree') { // feuillu de repli : fût + 3 masses
     g.add(new THREE.Mesh(new THREE.CylinderGeometry(0.14, 0.24, 2.6, 5).translate(0, 1.3, 0), M(0x4a3a2a)));
     for (let i = 0; i < 3; i++) { const o = new THREE.Mesh(new THREE.IcosahedronGeometry(1.3 - i * 0.2, 0), M(i & 1 ? 0x3e5a2c : 0x4a6634)); o.position.set((i - 1) * 0.6, 3 + (i & 1) * 0.6, (i % 2) * 0.4 - 0.2); g.add(o); }

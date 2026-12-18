@@ -33,6 +33,11 @@ const B = {
   tree_twisted_01: (o) => { const t = add(o, cyl(0.12, 0.3, 3.2, 6), mat(0x2e3428), 0, 1.6, 0); t.rotation.z = 0.15; add(o, geo('blob', () => new THREE.IcosahedronGeometry(1.2, 0)), mat(0x2a3a2a, 0.95, 0, { sway: true }), 0.3, 3.2, 0); },
   rock_large: (o) => { add(o, geo('rock', () => new THREE.DodecahedronGeometry(0.9, 0)), mat(STONE, 0.8, 0.05), 0, 0.5, 0).scale.set(1.2, 0.8, 1); },
   stump_01: (o) => add(o, cyl(0.35, 0.42, 0.5, 8), mat(WOOD), 0, 0.25, 0),
+  prop_field_tilled: (o) => add(o, box(1.6, 0.14, 1.4), mat(0x3a2a1c, 0.95, 0), 0, 0.07, 0), prop_field_sprouts: (o) => add(o, box(1.6, 0.16, 1.4), mat(0x3e3220, 0.95, 0), 0, 0.08, 0), // replis v22.2 : parcelle, filon, bûches, foyer
+  prop_ore_vein_mined: (o) => { add(o, geo('rock', () => new THREE.DodecahedronGeometry(0.9, 0)), mat(0x4a4a50, 0.8, 0.1), 0, 0.4, 0).scale.set(1.1, 0.7, 1); },
+  prop_fresh_logs_pile: (o) => { for (let i = 0; i < 3; i++) add(o, cyl(0.14, 0.14, 1.3, 7), mat(WOOD), 0, 0.14 + (i === 2 ? 0.24 : 0), (i === 2 ? 0 : i - 0.5) * 0.3).rotation.z = Math.PI / 2; },
+  prop_firepit_active: (o) => { for (let i = 0; i < 8; i++) add(o, geo('rock', () => new THREE.DodecahedronGeometry(0.9, 0)), mat(0x3a3836), Math.cos(i * 0.785) * 0.62, 0.08, Math.sin(i * 0.785) * 0.62).scale.setScalar(0.16); },
+  prop_firepit_embers_ash: (o) => { B.prop_firepit_active(o); add(o, cyl(0.45, 0.5, 0.1, 9), mat(0x5a5856, 0.98, 0), 0, 0.06, 0); },
   reeds_01: (o) => { for (let i = 0; i < 6; i++) add(o, cyl(0.015, 0.03, 1.2, 3), mat(0x5a6a3a, 0.9, 0, { sway: true }), (i % 3 - 1) * 0.15, 0.6, ((i >> 1) % 2 - 0.5) * 0.2); },
   prop_barrel: (o) => { add(o, cyl(0.32, 0.28, 0.9, 10), mat(WOOD), 0, 0.45, 0); add(o, cyl(0.335, 0.335, 0.05, 10), mat(IRON, 0.5, 0.8), 0, 0.7, 0); },
   prop_crate: (o) => add(o, box(0.8, 0.8, 0.8), mat(WOOD), 0, 0.4, 0),

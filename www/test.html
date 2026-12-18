@@ -1029,6 +1029,14 @@ ALL.push('ui_bars');
 Object.assign(EXPORTS, {
   ui_bars: 'BARS needFill needLevel initFill mountBars updateBars' });
 // <<< hud besoins combat
+// >>> assets v22.2 : listes ajoutées à part, pour ne pas heurter les lignes partagées (tools/addmod.mjs)
+CORE.push('flora_hydro', 'elem_look'); ALL.push('flora_hydro', 'elem_look', 'gfx_water22', 'vfx_elem');
+Object.assign(EXPORTS, {
+  flora_hydro: 'HYDRO hydroAt hydroLook',
+  elem_look: 'LOOK fieldLook workLook fireLife fireLook windLevel wadeDepth noticedBy cueOf',
+  gfx_water22: 'W22 loadWater22 stepWater22 WATER22',
+  vfx_elem: 'createElemFx spawnPuff feedElemFx stepElemFx' });
+// <<< assets v22.2
 const assert = (c, m) => { if (!c) throw new Error(m || 'assertion'); };
 async function test(name, fn) { try { await fn(); results.push([true, name]); } catch (e) { results.push([false, name, e && (e.stack || e.message) || String(e)]); } }
 const src = (m) => (globalThis.__readSrc ? globalThis.__readSrc(m) : fetch(SRC + m + '.js').then((r) => r.text()));
