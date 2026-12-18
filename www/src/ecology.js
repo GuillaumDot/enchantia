@@ -3,7 +3,7 @@ import { MATH_CAPS, CROPS, LIVESTOCK, ORES } from './data_world.js';
 import { COOKING_MATRIX } from './data_gear.js';
 import { getNpc, setNpc, hash2D } from './state.js';
 import { getCell, setCell } from './grid.js'; import { bodyDay } from './physique.js';
-import { frozen } from './climate.js'; import { jobFx } from './knack_jobs.js'; import { fishOdds, takeFish } from './fish_stock.js';
+import { frozen } from './climate.js'; import { moistureAt } from './elem_water.js'; import { jobFx } from './knack_jobs.js'; import { fishOdds, takeFish } from './fish_stock.js';
 
 const FL = MATH_CAPS.FLAGS;
 const ext = (s, i) => s.ext[i] || (s.ext[i] = { perks: [], traits: [], inv: {}, gear: { weapon: 'fists', armor: null }, spells: {}, points: 0 });
@@ -19,7 +19,8 @@ export function stepDayEcology(s) {
     if (f.stage >= 1) continue;
     if (winter && !f.chassis) { f.frost = (f.frost | 0) + 1; if (f.frost > 2) { f.crop = null; f.stage = 0; } continue; }
     const c = CROPS[f.crop], terroir = c.soil[f.soil];
-    const water = f.water > 0 ? 1 : 0.35;
+    const moist = moistureAt(s, f.x, f.y); if (moist >= 0.65 && f.water < 1) f.water = 1;
+    const water = f.water > 0 ? 1 : 0.35 + moist * 0.35;
     f.stage = Math.min(1, f.stage + (terroir * water * (winter ? 0.5 : 1)) / c.days);
     f.water = Math.max(0, f.water - (s.weather === 2 ? 0 : 1));
     if (s.weather === 2) f.water = 2;

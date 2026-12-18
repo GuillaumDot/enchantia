@@ -6,22 +6,24 @@ import { MATH_CAPS } from './data_world.js';
 import { roomBlock } from './doors.js';
 import { roomAt } from './interiors.js';
 import { iceAt } from './climate.js';
+import { waterWalkable } from './elem_water.js';
 import { getCell } from './grid.js';
 
 const FL = MATH_CAPS.FLAGS, ST = 64, OCC = 1 << 20;
 const SOFT_ST = { drop: 1, trap: 1, marker: 1, roof: 1 }; // structures traversables (objets au sol, pièges, toits)
 
 // Décor seul (sans les êtres) : arbre, mur, maison, eau, meuble / coffre / feu posé.
-export function solidAt(s, x, y) {
+export function solidAt(s, x, y, wade = false) {
   const g = s.grid; if (!g) return false;
   const v = s.cellAt ? s.cellAt(x, y) : 0;
-  if ((v >> 20) & 1 || ((v & 15) === 4 && !iceAt(s, x, y, v))) return true; // l'eau est un mur, sauf prise par la glace (climate.js)
+  if ((v >> 20) & 1 || ((v & 15) === 4 && !iceAt(s, x, y, v) && !(wade && waterWalkable(s, x, y)))) return true; // eau profonde bloque (> mi-corps), gué <= mi-corps accessible à pied ou sur glace
   const sidx = getCell.sidx(v), st = sidx && (v >> 20) & 3 && s.structures ? s.structures[sidx - 1] : null;
   return !!(st && !st.broken && !SOFT_ST[st.kind] && !(st.kind === 'door_wood' && st.open));
 }
 
 // Décor vu depuis la case (x0, y0) : dans une maison les murs ne se passent qu'à la porte, les meubles bloquent (doors.js).
-function hit(s, x0, y0, x, y, self, plan) { const r = roomBlock(s, x0, y0, x, y, self, plan); return r === 1 || (r === 0 && solidAt(s, x, y)); }
+const canWade = (s, i) => i >= 0 && (i === s.playerIdx || !!(s.ext && s.ext[i] && s.ext[i].wade));
+function hit(s, x0, y0, x, y, self, plan) { const r = roomBlock(s, x0, y0, x, y, self, plan); return r === 1 || (r === 0 && solidAt(s, x, y, canWade(s, self))); }
 
 function mateOf(s, j) { const e = s.ext && s.ext[j]; return !!(e && (e.follow || e.tamed)); }
 
