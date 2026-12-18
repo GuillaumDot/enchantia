@@ -15,6 +15,8 @@ import { resolveSoundAsset } from './native_bridge.js';
 import { decorOf } from './decor.js';
 import { groundSmooth } from './loco.js'; // hauteur d'une case, exacte même hors de la fenêtre du relief
 import { roomWalkUse } from './room_walk.js';
+import { bumpReg, bumpReset } from './bumps.js';
+import { footBumps } from './foot_bumps.js';
 
 const P = {}, H = 2.7, R = 2.98, DW = 0.62, DH = 2.15; // hauteur des murs, demi-côté intérieur, demi-largeur et hauteur de la porte (m)
 const STONE = /temple|barracks|prison|bathhouse|smithy/, DIRT = /stable|shack|mill/;
@@ -49,6 +51,7 @@ function close(ctx, A) {
   for (const o of A.objs) ctx.scene.remove(o);
   A.shell.children.forEach((m) => m.geometry.dispose());
   A.cut.forEach(uncut); A.mats.forEach((m) => m.dispose());
+  bumpReset.town(ctx.bumps, -2);
   if (ctx.fireFx) ctx.fireFx.sp = ctx.fireFx.sp.filter((q) => !A.objs.includes(q.a));
   ctx.roomIn = 0;
 }
@@ -56,17 +59,18 @@ function close(ctx, A) {
 function open(ctx, r, s) {
   const y0 = (ctx.hmap ? groundSmooth.cell(ctx.hmap, r.x, r.y) : 0.1) || 0.1, A = { r, objs: [], cut: [], mats: [], hung: [], y0, t: 0, door: null, scan: 0, dead: false };
   A.shell = shell(r); A.shell.position.set(r.x * 2, y0, r.y * 2); A.shell.scale.y = 0.2; ctx.scene.add(A.shell); A.objs.push(A.shell);
+  const B = ctx.bumps || (ctx.hmap && (ctx.bumps = ctx.hmap.bumps = bumpReg()));
   const add = (k, fn) => loadAsset(k).then((o) => { if (!o || A.dead) return; fn(o); o.traverse((m) => { if (m.isMesh) { m.castShadow = true; m.receiveShadow = true; } }); ctx.scene.add(o); A.objs.push(o); });
-  for (const it of r.items) add(it.k, (o) => {
+  for (const it of r.items) { if (B) footBumps(B, it.k, it.x * 2, it.y * 2, it.rot, it.sc, it.sc, -1, -2); add(it.k, (o) => {
     o.position.set(it.x * 2, y0 + 0.05, it.y * 2); o.rotation.y = it.rot; o.scale.setScalar(it.sc);
     if (it.use === 'hearth' && ctx.fireFx) ctx.fireFx.sp.push({ a: o, an: it.k === 'campfire_01' ? [0, 0.3, 0, 0.6] : [0, 0.4, 0.22, 0.5] });
-  });
-  for (const d of decorOf(s, r)) add(d.k, (o) => { // ce que le foyer a choisi d'y mettre (decor.js) : armes au mur, autel, plantes, tonneaux, tapis teint…
+  }); }
+  for (const d of decorOf(s, r)) { if (B && !d.wall && !(d.h > 0.2)) footBumps(B, d.k, d.x * 2, d.y * 2, d.rot, d.sc, d.sc, -1, -2); add(d.k, (o) => { // ce que le foyer a choisi d'y mettre (decor.js) : armes au mur, autel, plantes, tonneaux, tapis teint…
     o.position.set(d.x * 2, y0 + 0.05 + d.h, d.y * 2); o.rotation.set(0, d.rot, d.tilt); o.scale.setScalar(d.sc);
     if (d.tint !== null) o.traverse((m) => { if (!m.isMesh) return; const m0 = m.material, m1 = m.material = m0.clone(); m1.onBeforeCompile = m0.onBeforeCompile; m1.customProgramCacheKey = m0.customProgramCacheKey; if (m1.color) m1.color.setHex(d.tint); A.mats.push(m1); });
     if (d.wall) A.hung.push(o);
     if (d.k === 'torch_wall' && ctx.fireFx) ctx.fireFx.sp.push(o.userData.fire = { a: o, an: [0, 0.62, 0.42, 0.22] });
-  });
+  }); }
   add('prop_door_wood', (o) => { // battant : charnière sur le montant, s'ouvre vers l'extérieur
     const th = Math.atan2(r.d[0], r.d[1]), lx = (r.col | 0) * 2 - DW, cs = Math.cos(th), sn = Math.sin(th);
     o.position.set(r.x * 2 + lx * cs + R * sn, y0 + 0.05, r.y * 2 - lx * sn + R * cs); o.rotation.y = th; o.scale.set(DW * 2 / 0.89, DH / 1.9, 1.4);
