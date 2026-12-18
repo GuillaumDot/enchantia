@@ -24,6 +24,7 @@ import { feedActSounds, stepRattle } from './audio_acts.js';
 import { REAL, loadAll, loopIt } from './audio_files.js';
 import { createEar, stepEar } from './audio_ear.js';
 import { wireV22, soundV22, feedV22 } from './audio_v22.js'; import { pulseV22 } from './audio_v22_life.js'; // sons EAV-5 (refonte v22)
+import { stepElemAudio, feedElemAudio, wireElemAudio, ELEM_MIX } from './audio_elem.js'; // éléments, travail, signaux (EAV-6, assets v22.2)
 import { mixOf } from './audio_soft.js'; // sons EAV-5 ramenés dans le mélange et adoucis
 
 const A = { ctx: null, master: null, amb: null, ambLp: null, sfx: null, ui: null, music: null, noise: null, voices: 0, buf: new Map(), last: new Map(), ambSrc: null, ambGain: null, zone: 0, zoneAmb: null, hb: 0, tick: 0 };
@@ -99,8 +100,8 @@ export function playSurfaceFootstep(mesh, grid, vol, pr) {
   if (!A.ctx || !mesh) return;
   const g = grid || A.grid, x = Math.round(mesh.position.x / 2), z = Math.round(mesh.position.z / 2);
   const surf = g ? getCell(g, x, z) & 15 : 0, winter = A.winter > 0.5 && surf < 2;
-  const fam = winter ? 'snow' : SURF_STEP[surf] || 'grass';
-  voice('step_' + fam, A.sfx, mesh.position.x, 0.2, mesh.position.z, vol ?? (mesh.userData.faction === 0 ? 0.8 : 0.5), 0, pr);
+  const fam = winter ? 'snow' : SURF_STEP[surf] || 'grass', wd = fam === 'water' && A.game ? stepElemAudio.wade(A.game.state, x, z) : ''; // jusqu'à mi-corps : pas lourd
+  voice(wd || 'step_' + fam, A.sfx, mesh.position.x, 0.2, mesh.position.z, (vol ?? (mesh.userData.faction === 0 ? 0.8 : 0.5)) * (wd ? ELEM_MIX.step_wade : 1), 0, pr);
   return fam;
 }
 
@@ -143,8 +144,8 @@ function nearestFire(c, x, z) { // feu de camp le plus proche (tableau ctx.fires
 function playerPulse(s, dt) { // 4 Hz : zone courante (ambiance) + battement de cœur sous 25 % PV
   A.hb -= dt; A.tick -= dt; if (A.tick > 0) return; A.tick = 0.25;
   if (!s.dv || s.playerIdx === undefined) return;
-  const p = getNpc(s, s.playerIdx, P), z = Math.min(5, Math.max(1, p.zone | 0)); setZoneAmbience(z); pulseV22(s, p, z, 0.25); // lits EAV-5 d'abord : A.bed dit aux boucles de main de se taire
-  stepAmbience(A, A.lx, A.lz, z, s.minute / 60, s.weather, nearestFire(A.app, A.lx, A.lz), 0.25); // vie sonore synthétisée (audio_amb.js)
+  const p = getNpc(s, s.playerIdx, P), z = Math.min(5, Math.max(1, p.zone | 0)); setZoneAmbience(z); stepElemAudio(A, s, p, 0.25); pulseV22(s, p, z, 0.25); // lits EAV-5 d'abord : A.bed dit aux boucles de main de se taire
+  stepAmbience(A, A.lx, A.lz, z, s.minute / 60, s.weather, A.elemFire ? null : nearestFire(A.app, A.lx, A.lz), 0.25); // vie sonore synthétisée (audio_amb.js)
   stepEar(A, s); stepSpace(A, s.grid, A.lx, A.lz, windOf(s), 0.25); stepNature(A, s, p.gridX, p.gridY, 0.25); stepLocAmbience(A, p.gridX, p.gridY, 0.25); stepWeatherAudio(A, s.weather, z, 0.25); // ambiances de lieux + vent (Bloc 5)
   if (A.game) { stepLifeAudio(A.game, A, API, 0.25); stepSoundPoll(A.game, API, p); } // bruits de la vie proche, ruisseau, quêtes, posture
   if (p.hp > 0 && p.hp < p.maxHp * 0.25 && A.hb <= 0) { playUi('ui_heartbeat_low'); A.hb = 0.9; }
@@ -172,7 +173,7 @@ export function updateListener(x, y, z, weather, winter, dt) { // appelé chaque
 export function wireGameAudio(app) { // branche fx_router, anim (pas), toits (muffle), projectiles
   const ctx = app.ctx; A.grid = app.state.grid; A.app = ctx;
   A.game = app;
-  setFxHooks({ music: setCombatMusic, events: (a, ev) => { feedAudioFx(a, ev); feedV22(a, ev); feedSoundEvents(a, ev, API); feedActSounds(a, ev, API, A.winter > 0.5); },
+  setFxHooks({ music: setCombatMusic, events: (a, ev) => { feedAudioFx(a, ev); feedV22(a, ev); feedSoundEvents(a, ev, API); feedActSounds(a, ev, API, A.winter > 0.5); feedElemAudio(a, ev); },
     sound: (k, m, e) => { if (soundV22(k, m, e)) return; if (!m) return playUi(k); playAt(k, m.position.x, 1, m.position.z); if (k === 'hit' || k === 'crit') playAt('clash', m.position.x, 1.2, m.position.z, 0.6); },
     impact: (m, a) => { if (a && Math.hypot(a.position.x - m.position.x, a.position.z - m.position.z) > 3.5) playAt('bow_release', a.position.x, 1.4, a.position.z); } });
   ANIM_HOOKS.footstep = (m) => { const f = footstepOf(m.userData), fam = f[0] > 0 ? playSurfaceFootstep(m, app.state.grid, f[0], f[1]) : ''; stepRattle(app, m, API); if (f[2]) playAt(f[2] === 2 ? 'syn_slither' : 'syn_hoof', m.position.x, 0.2, m.position.z, f[0] * 1.2, f[1]); // pas par espèce (audio_life.js)
@@ -182,7 +183,7 @@ export function wireGameAudio(app) { // branche fx_router, anim (pas), toits (mu
   if (ctx.phys) ctx.phys.onImpact = (kind, x, y, z) => playAt(kind <= 1 ? 'arrow_impact' : 'wood_shatter', x, y, z);
   wireAudioFx(app, A, API); wireSoundEvents(app, A, API);
   wireClipSounds(app, A, API, (m, v, pr) => playSurfaceFootstep(m, app.state.grid, v, pr)); // bruitage des gestes et des bêtes (audio_clips.js)
-  wireV22(app, A, API); // gestes de travail, combat, grimpe, lits d'ambiance EAV-5 (après wireClipSounds : il reprend TOUCH.sound)
+  wireElemAudio(A, { at: playAt, ui: playUi }); wireV22(app, A, API); // gestes de travail, combat, grimpe, lits d'ambiance EAV-5 (après wireClipSounds : il reprend TOUCH.sound)
   A.macro = (key, x, z, o) => macroSource(app.state, key, x, z, o); // cloches, loups, grondements : vraies sources lointaines
   ctx.onAudioFrame = (s, dt, gx, gz) => { A.gy = ctx.focus ? Math.max(0, ctx.focus.y - 0.9) : 0; const m = s.playerIdx >= 0 && ctx.entityMeshes ? ctx.entityMeshes.get(getNpc(s, s.playerIdx, P).entityId) : null; // son corps, pas le centre de sa case
     updateListener(m ? m.position.x : gx, 0, m ? m.position.z : gz, s.weather, s.season, dt); face(ctx.rotA || 0); playerPulse(s, dt); stepCombatMusic(A, s, dt); };

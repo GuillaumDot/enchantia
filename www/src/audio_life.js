@@ -83,7 +83,7 @@ function stepRiver(A, grid, gx, gy, wet, dt) { // ruisseau : distance à la case
     g.connect(A.amb); L.river = { g, s, file: !!(rb && rb.duration) };
   }
   if (!near && !L.river.file && L.river.g.gain.value < 0.002 && A.buf && A.buf.get('./audio/amb_river.mp3')?.duration) { L.river.s.stop(); L.river = null; return 0; } // le fichier est arrivé : la prochaine approche le prendra
-  const v = near ? 0.3 * (1 - L.rd / 7.5) * (wet ? 0.6 : 1) : 0;
+  const v = near ? 0.3 * (1 - L.rd / 7.5) * (wet ? 0.6 : 1) * (1 - (A.lakeK || 0) * 0.75) : 0; // eau qui dort (audio_elem) : le ruisseau se retire sous le clapotis
   L.river.g.gain.setTargetAtTime(v, c.currentTime, 0.5);
   return v;
 }

@@ -52,7 +52,7 @@ export function crowdCount(meshes, x, z) {
 export function stepBeds(A, o, dt) {
   if (!A.ctx || A.ctx.state !== 'running' || !A.load) return null;
   const w = o.weather | 0, z = o.zone | 0, wg = windGain(w, z), want = [];
-  const [wk, wf] = windBed(w, z), wGain = (wg > 0 ? 0.25 + 0.35 * Math.min(1, wg / 0.25) : 0.15) * wf * (A.indoor ? 0.5 : 1);
+  const [wk, wf] = windBed(w, z, A.windTier ?? -1), wGain = (wg > 0 ? 0.25 + 0.35 * Math.min(1, wg / 0.25) : 0.15) * wf * (A.indoor ? 0.5 : 1);
   want.push(['wind', wk, w === 3 ? 0.6 : wGain, A.amb]);
   const r = rainBed(w, o.rain ?? 0.6); want.push(['rain', r && r[0], r ? r[1] : 0, A.amb]);
   const p = placeBed(z, o.night, o.loc); want.push(['place', p && p[0], 0.3, p && p[1] && A.loc ? A.loc : A.amb]);

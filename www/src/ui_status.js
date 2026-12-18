@@ -4,6 +4,7 @@ import { getNpc } from './state.js';
 import { BODY, illOf, loadOf } from './body.js';
 import { npcChoose, nameOf } from './interact_npc.js';
 import { labelOf } from './craft_book.js';
+import { DECAY } from './elem_decay.js'; import { noticedBy } from './elem_look.js';
 
 const N = {};
 export const uiUrl = (k) => `./ui/${k}.webp`;
@@ -44,8 +45,12 @@ export function renderStatusRow(el, s, idx) { // fiche personnage : faction, ré
   const st = statusIcons(n, s.ext[idx]);
   if (!st.length) h('span', 'st-ok', row, 'Aucune affection');
   for (const [ico, label] of st) chip(row, ico, label, 'bad');
+  if (idx !== s.playerIdx) { const k = noticedBy(s, idx), [si, sn] = statusIcons.senseBadge(k === 1 ? 'ear' : 'eye', k > 0); chip(row, si, sn, k ? 'bad' : ''); } // ses sens : vous a vu, entendu, ou rien (npc_sense, souvenirs frais)
   return row;
 }
+// Badges v22.2 (icônes ui_food_*, ui_sense_*) : seuils de fraîcheur du moteur (elem_decay.DECAY), sens d'après elem_look.noticedBy.
+statusIcons.foodBadge = (fresh01) => (fresh01 > DECAY.freshMin ? ['ui_food_fresh', 'Frais'] : fresh01 > DECAY.staleMin ? ['ui_food_stale', 'Rassis'] : ['ui_food_rotten', 'Avarié']);
+statusIcons.senseBadge = (kind, alert) => (kind === 'ear' ? (alert ? ['ui_sense_ear_alert', 'Vous a entendu'] : ['ui_sense_ear_idle', 'N\'a rien entendu']) : (alert ? ['ui_sense_eye_alert', 'Vous a vu'] : ['ui_sense_eye_idle', 'Ne vous a pas vu']));
 
 export function renderQuestLog(el, s) { // onglet Quêtes du Livre : demandes en cours (prêtes à rendre en tête) puis accomplies
   el.replaceChildren();

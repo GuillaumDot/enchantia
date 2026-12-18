@@ -8,6 +8,7 @@ import { renderDoll, SLOT_FR } from './ui_inv_doll.js';
 import { bindDrag } from './ui_inv_drag.js'; import { bagMap } from './bag_map.js'; import { getPhysique } from './ecology.js';
 import { openReader, openWriter } from './ui_read.js';
 import { ITEM_SLOTS, itemInfo, itemRarity, compareItem, listInventory, equipItem, unequipSlot, useItem, dropItem, grantStarterKit, setBelt } from './inventory.js';
+import { freshnessOf } from './elem_decay.js'; import { statusIcons, uiUrl } from './ui_status.js';
 import { originOf, originText, ownerText } from './origin.js'; import { ownerOf } from './owner.js';
 
 const h = (tag, cls, parent, txt) => { const e = document.createElement(tag); if (cls) e.className = cls; if (txt != null) e.textContent = txt; if (parent) parent.appendChild(e); return e; };
@@ -74,6 +75,7 @@ function cell(grid, r, s, idx, t) { // t = bloc de la carte du sac : la case gra
   c.dataset.drag = r.key; c.style.setProperty('--rar', rar.color); c.setAttribute('aria-label', r.label);
   h('span', 'inv-ico', c).innerHTML = iconSvg(r.icon, r.mat);
   if (r.n > 1) h('em', 'inv-n', c, '×' + r.n);
+  const fr = freshnessOf(s, idx, r.key); if (fr.perishable) { const [fi, fl] = statusIcons.foodBadge(fr.value), b = h('i', 'ui-badge-food inv-fresh', c); b.style.backgroundImage = `url(${uiUrl(fi)})`; b.title = fl; } // frais, rassis, avarié (elem_decay)
   if (r.equipped) h('i', 'inv-e', c, '✓');
   else if (r.slot) { const cmp = compareItem(s, idx, r.key), main = cmp && cmp.rows.find((x) => x.k === (r.kind === 'weapon' ? 'Dégâts' : 'Seuil')); if (main && main.up) h('i', 'inv-up ' + (main.up > 0 ? 'good' : 'bad'), c, main.up > 0 ? '▲' : '▼'); }
 }

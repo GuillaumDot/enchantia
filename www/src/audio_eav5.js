@@ -62,7 +62,9 @@ export const WORK = Object.freeze({
 });
 
 // Temps : boucle de vent selon le temps et la zone, pluie selon l'intensité, tonnerre proche (v 1-2) ou lointain (3-4).
-export function windBed(weather, zone) { // [clé, facteur de gain] ; weather : 0 clair, 1 brouillard, 2 pluie, 3 orage, 4 neige
+const WIND_T = ['amb_wind_low', 'amb_wind_mid', 'amb_wind_high']; // EAV-6 (v22.2) : par beau temps, le vent mesuré par le moteur (tier 0..2, audio_elem)
+export function windBed(weather, zone, tier = -1) { // [clé, facteur de gain] ; weather : 0 clair, 1 brouillard, 2 pluie, 3 orage, 4 neige
+  if (weather <= 1 && tier >= 0 && !(zone >= 4 && tier < 2)) return [WIND_T[tier], weather === 1 ? 0.6 : 1]; // sommets : la falaise tant qu'il ne forcit pas
   return weather === 4 ? ['amb_wind_blizzard', 1] : weather === 3 ? ['amb_storm', 1] : weather === 2 ? ['amb_wind_gusts', 1] : weather === 1 ? ['amb_wind_breeze', 0.6] : zone >= 4 ? ['amb_wind_cliff', 1] : ['amb_wind_breeze', 1];
 }
 export function rainBed(weather, k) { return weather === 2 ? [k < 0.5 ? 'amb_rain_drizzle' : 'amb_rain_downpour', k < 0.5 ? 0.35 : 0.5] : null; } // l'orage a sa pluie dans amb_storm

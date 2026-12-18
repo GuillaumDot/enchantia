@@ -13,7 +13,7 @@ import { getNpc } from './state.js';
 
 const PUFF = 48, RING = 24, WIND = [16, 28, 40], ASH = 4, N = {};
 // type -> [image de départ, images, teinte, vie (s), taille (m), montée (m/s), gravité]
-const PK = { smoke: [0, 8, 0, 3.2, 0.9, 0.5, 0], dust: [8, 4, 1, 1.4, 0.7, 0.25, 0], steam: [12, 4, 2, 2.2, 0.8, 0.8, 0], drop: [12, 4, 3, 0.7, 0.14, 2.2, 9.8] };
+const PK = { smoke: [0, 8, 0, 3.2, 0.9, 0.5, 0], dust: [8, 4, 1, 1.4, 0.7, 0.25, 0], steam: [12, 4, 2, 1.1, 0.85, 2.0, 0], drop: [12, 4, 3, 0.7, 0.14, 2.2, 9.8] };
 const CHIPS = { wood_chips: 'wood_chips', stone_chips: 'stone_chips', ore_sparks: 'forge_sparks' }; // éclats de vfx3d ; soil_clods, leaf_shreds, ash : poussière d'ici
 const _m = new THREE.Matrix4(), _q = new THREE.Quaternion(), _p = new THREE.Vector3(), _s = new THREE.Vector3(), _flat = new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(1, 0, 0), -Math.PI / 2);
 
