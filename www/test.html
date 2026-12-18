@@ -7164,6 +7164,10 @@ await test('Emprise au modèle près (foot.js) : une lanterne laisse sa case ouv
   const I = M.interiors, hm = I.ROOMS.find((q) => q.type === 'house' && q.in && q.items.some((it) => it.k === 'int_chest'));
   assert(hm && !I.furnAt.solid(hm.items.find((it) => it.k === 'int_chest').cx, hm.items.find((it) => it.k === 'int_chest').cy), 'en intérieur : coffre contre le mur laisse circuler dans sa case');
   const sl = [0, 0]; Bm.clearSpot.hard(B, 0, 0, 2, 0, Bm.BUMP.clear, sl); assert(Math.hypot(sl[0], sl[1]) > 0.45, 'glissement dur hors de la boîte exacte');
+  const Bw = Bm.bumpReg(); M.foot_bumps.footBumps(Bw, 'prop_well', 0, 0, 0, 1, 1, -1, 1); const cw = [0, 0]; Bm.clearSpot.hard(Bw, 1.05, 1.05, 2, 2, Bm.BUMP.clear, cw);
+  assert(cw[0] === 1.05 && cw[1] === 1.05, 'puits cylindrique : coin (1.05, 1.05) libre, pas de coin carré invisible');
+  const Bh = Bm.bumpReg(); assert(M.foot_bumps.footBumps(Bh, 'house_z1_01', 0, 0, 0, 1, 1, -1, 1) >= 4, 'maison : 4 parois exactes inscrites avec ouverture de porte');
+  const cd = [0, 0]; Bm.clearSpot.hard(Bh, 0, 2.7, 0, 3.5, Bm.BUMP.clear, cd); assert(cd[0] === 0 && cd[1] === 2.7, 'maison : passage libre à la porte (+Z)');
 });
 await test('Utiliser un objet sans le déplacer (obj_use.js) : s\'asseoir passe avant soulever, un pas fait lever ; regarder dans la caisse (stock du bourg) ; prendre la lanterne et l\'allumer ; les habitants s\'assoient aux repas', async () => {
   const U = M.obj_use, Mv = M.movables, St = M.state, G = M.grid, GA = M.grip_act, SC = await import(SRC + 'sim_core.js'), GP = await import(SRC + 'gameplay.js'), { SETTLEMENTS } = M.settlement;

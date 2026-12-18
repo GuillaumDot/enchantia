@@ -28,6 +28,13 @@ groundSmooth.cell = (h, x, y) => {
 };
 
 function wrap(a) { return Math.atan2(Math.sin(a), Math.cos(a)); }
+function wetAt(h, x, z) { // vrai bord de rivière : vrai si le point descend > 14 cm sous la nappe d'eau (ponts épargnés : hmap > wmap)
+  const w = h.wmap, W = h.win; if (!w) return false;
+  const cx = Math.round(x / 2), cz = Math.round(z / 2); if (W && (cx - 1 < W[0] || cx + 1 > W[2] || cz - 1 < W[1] || cz + 1 > W[3])) return false;
+  let wy = -1e9;
+  for (let dz = -1; dz <= 1; dz++) for (let dx = -1; dx <= 1; dx++) { const v = w[(((cz + dz) & 63) << 6) | ((cx + dx) & 63)]; if (v === v && v > wy) wy = v; }
+  return wy > -1e8 && groundSmooth(h, x, z) < wy - 0.14;
+}
 
 // Se tourner vers un point (x, z monde) : l'orientation tient à l'arrêt, la marche la reprend ensuite.
 export function faceToward(mesh, x, z) {
@@ -72,6 +79,7 @@ export function stepLocomotion(mesh, tx, tz, dt, hmap) {
   mv.vx = Math.sin(mv.hd) * sp1; mv.vz = Math.cos(mv.hd) * sp1;
   let nx = p.x + mv.vx * dt, nz = p.z + mv.vz * dt;
   if (blim < 99 && hlim < BUMP.hard) { clearSpot.hard(B, nx, nz, p.x, p.z, BUMP.clear, SL); nx = SL[0]; nz = SL[1]; }
+  if (hmap && hmap.wmap && !u.lift && !u.off && wetAt(hmap, nx, nz)) { if (!wetAt(hmap, nx, p.z)) nz = p.z; else if (!wetAt(hmap, p.x, nz)) nx = p.x; else { nx = p.x; nz = p.z; } }
   if (dist <= sp1 * dt + 1e-3 || (Math.hypot(tx - nx, tz - nz) < 0.05 && sp1 < 0.6)) { nx = tx; nz = tz; mv.vx = mv.vz = 0; if (!direct && sp0 > 0.25) { const fx = tx - (mv.sx ?? p.x), fz = tz - (mv.sz ?? p.z); mv.yaw = mv.hd = Math.hypot(fx, fz) > 0.3 ? Math.atan2(fx, fz) : ht; } } // arrivé : posé sur sa case, d'aplomb dans le sens de sa marche
   else if (want0 > 0) { const ex = tx - nx, ez = tz - nz, el = Math.hypot(ex, ez), lat = (ex * mv.vz - ez * mv.vx) / Math.max(0.2, sp1); if (el < 1.2 && Math.abs(lat) > 0.02) { nx += (ex / el) * Math.min(el, 0.6 * dt); nz += (ez / el) * Math.min(el, 0.6 * dt); } } // près du but, l'arc se resserre : jamais d'orbite autour de la case
   const cl = u.clr; if (cl && (cl[0] || cl[1])) { mv.cx = cl[0]; mv.cz = cl[1]; } // écarté du décor qu'il frôle (body_clear.js) : un pas de côté posé par-dessus la route, sans virage ni retard
