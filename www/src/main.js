@@ -118,7 +118,7 @@ const awayOf = (s) => { const t = s.settings.napAt; delete s.settings.napAt; ret
 export async function resumeFromSleep() {
   if (appState.state && !appState.dead) { const away = awayOf(appState.state); wakeUp(appState.state); campResume(appState.state, away); } // le héros et les siens se relèvent là où ils se sont endormis : 3 s de grâce (rest.js) ; absent longtemps : le camp est monté (camp_set.js)
   appState.touchT = performance.now();
-  await unlockAudio();
+  unlockAudio.wake(); // sans l'attendre : hors d'un geste, l'iPhone ne rend jamais la main (le prochain toucher le relance, native_bridge.js)
   if (appState.ctx) appState.ctx.needsResync = true;
   appState.last = performance.now();
   return true;
@@ -173,7 +173,7 @@ export async function startGame(mode = 'new', hero = null) {
 }
 
 async function boot() {
-  crashGuard();
+  crashGuard(); unlockAudio.arm(); // le son naît au premier geste et repart à chaque geste s'il s'est tu (iPhone : appel, autre appli)
   const w = $('welcome');
   if (!w) return;
   let n = 0, t0 = 0; const ds = [], tick = (t) => { if (t0) ds.push(t - t0); t0 = t; if (++n < 24) requestAnimationFrame(tick); else createPerfMonitor.hz = 1000 / ds.sort((a, b) => a - b)[ds.length >> 1]; };
@@ -182,9 +182,9 @@ async function boot() {
   appState.intro = openTitle(w, { resume: !!has, stale: !has && await loadLocalTlv.stale().catch(() => false), restyle: (hero) => introRestyle(appState, hero, buildMeshes), begin: (hero) => introEnd(appState, hero, buildMeshes), // titre -> monde vivant -> création dedans (ui_create.js, intro.js)
     start: async (mode, hero) => {
       if (mode === 'new' && has && has.seed === townCell.seed && bootSeed.again()) return new Promise(() => {}); // les bourgs chargés sont ceux de la partie gardée : un autre monde demande une autre graine
-      await (again ? Promise.race([unlock(), new Promise((r) => setTimeout(r, 300))]) : unlock()); // après rechargement, pas de geste : le son se débloque au premier toucher
+      await Promise.race([unlock(), new Promise((r) => setTimeout(r, again ? 300 : 1500))]); // la partie n'attend jamais le son : sans geste (rechargement, appel en cours), il naît au toucher suivant
       requestPersistentStorage(); lockLandscape(); hapticTap(); const s = await startGame(mode, hero); if (mode === 'new') introStart(appState); return s; } });
   if (bootSeed.ready) bootSeed.ready(); // titre armé : boot.js retire sa ligne d'état et ses secours (un boot.js d'avant ne l'a pas)
-  if (again) { window.addEventListener('pointerdown', () => unlock(), { once: true }); $('create').click(); }
+  if (again) $('create').click(); // pas de geste : le son attend le premier toucher (unlockAudio.arm)
 }
 if (typeof document !== 'undefined' && !globalThis.__ENCHANTIA_TEST__) boot().catch((e) => bootSeed.fail && bootSeed.fail(e)); // une panne avant le titre se voit (boot.js)

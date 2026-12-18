@@ -153,7 +153,7 @@ function face(yaw) { // l'oreille suit le regard de la caméra : ce qui est à d
   if (l.forwardX) { l.forwardX.value = fx; l.forwardY.value = 0; l.forwardZ.value = fz; l.upX.value = 0; l.upY.value = 1; l.upZ.value = 0; } else if (l.setOrientation) l.setOrientation(fx, 0, fz, 0, 1, 0);
 }
 // Son du jeu coupé dans les Réglages : le moteur s'endort, la musique du téléphone continue seule (session « ambient », native_bridge).
-unlock.sound = (on) => { const c = A.ctx; if (c) (on ? c.resume() : c.suspend()).catch(() => {}); return !!on; };
+unlock.sound = (on) => { unlockAudio.off = !on; const c = A.ctx; if (c) (on ? c.resume() : c.suspend()).catch(() => {}); return !!on; }; // coupé : les gestes ne le relancent plus
 unlock.surround = (on) => { SP.hrtf = on !== false; return SP.hrtf; }; // Réglages « Son 3D » : HRTF (casque) ou panoramique simple (haut-parleur)
 unlock.music = (on) => { MUS.off = on === false; if (MUS.off && MUS.on) stopCombatMusic(A, null, 'swap'); return !MUS.off; }; // Réglages « Musique de combat »
 
