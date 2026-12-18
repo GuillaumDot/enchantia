@@ -701,7 +701,7 @@ Object.assign(EXPORTS, {
   gfx_bivouac: 'campDrivers' });
 // <<< mine et corons
 // >>> anim : listes ajoutées à part, pour ne pas heurter les lignes partagées (tools/addmod.mjs)
-CORE.push('fight_read', 'clips_guard', 'hit_read', 'clips_fall', 'climb_land', 'climb_side', 'clips_climb2', 'body_k', 'clips_pnj', 'beast_phase', 'herd_run', 'mob_pose', 'mob_pack', 'clips_p2', 'clips_fight2', 'climb_look'); ALL.push('fight_read', 'strike_fx', 'clips_guard', 'hit_read', 'clips_fall', 'rig_add', 'stagger_fx', 'hit_body', 'fight_tire', 'climb_land', 'climb_cog', 'climb_drop', 'climb_side', 'clips_climb2', 'body_k', 'gait_mods', 'clips_pnj', 'idle_vary', 'react_fx', 'talk_body', 'work_fx', 'beast_phase', 'herd_run', 'herd_fx', 'beast_acts', 'beast_pounce', 'mob_pose', 'mob_pack', 'mob_fx', 'clips_p2', 'gait_env', 'idle_mood', 'work_more', 'talk_more', 'clips_fight2', 'fight_more', 'fight_ring', 'fight_end', 'climb_look', 'climb_look_fx');
+CORE.push('fight_read', 'clips_guard', 'hit_read', 'clips_fall', 'climb_land', 'climb_side', 'clips_climb2', 'body_k', 'clips_pnj', 'beast_phase', 'herd_run', 'mob_pose', 'mob_pack', 'clips_p2', 'clips_fight2', 'climb_look', 'beast_lie'); ALL.push('fight_read', 'strike_fx', 'clips_guard', 'hit_read', 'clips_fall', 'rig_add', 'stagger_fx', 'hit_body', 'fight_tire', 'climb_land', 'climb_cog', 'climb_drop', 'climb_side', 'clips_climb2', 'body_k', 'gait_mods', 'clips_pnj', 'idle_vary', 'react_fx', 'talk_body', 'work_fx', 'beast_phase', 'herd_run', 'herd_fx', 'beast_acts', 'beast_pounce', 'mob_pose', 'mob_pack', 'mob_fx', 'clips_p2', 'gait_env', 'idle_mood', 'work_more', 'talk_more', 'clips_fight2', 'fight_more', 'fight_ring', 'fight_end', 'climb_look', 'climb_look_fx', 'beast_lie', 'beast_rest', 'beast_groom');
 Object.assign(EXPORTS, {
   fight_read: 'READ HEAVY warpOf warpT warpK lockLeft stopOf guardDir guardClip cutOf',
   strike_fx: 'strikeAt halt',
@@ -742,7 +742,10 @@ Object.assign(EXPORTS, {
   fight_ring: 'RING foesNear stepRing',
   fight_end: 'FEND feedEnd stepEnd',
   climb_look: 'LOOK lookOn lookStep feedLook stepLook',
-  climb_look_fx: 'CLOOK stepLookFx' });
+  climb_look_fx: 'CLOOK stepLookFx',
+  beast_lie: 'BLIE BP2 canid lieNew lieStep lieTilt cueAt subHold upwind',
+  beast_rest: '',
+  beast_groom: 'stepBeastEnv feedBeast' });
 // <<< anim
 // >>> faune : listes ajoutées à part, pour ne pas heurter les lignes partagées (tools/addmod.mjs)
 CORE.push('fauna', 'fauna_seed', 'fauna_ghoul', 'fauna_life', 'fauna_fate', 'fauna_need'); ALL.push('fauna', 'fauna_seed', 'fauna_ghoul', 'fauna_life', 'fauna_fate', 'fauna_need');
@@ -8248,7 +8251,7 @@ await test('Animaux, le corps : allures sans cassure, suspension du galop, harde
   Wp.m.userData.mood = 'eat'; Wp.m.userData.spd = 0; Wp.m.userData.killT = 1.5; const ys = []; Wp.run(1.5, () => ys.push(Wp.parts.head.rotation.y)); let zc = 0; for (let k = 1; k < ys.length; k++) if ((ys[k] > 0) !== (ys[k - 1] > 0)) zc++;
   assert(zc >= 6 && zc <= 12 && Math.max(...ys) > 0.25, 'secoue sa prise à 3 Hz : ' + zc + ' passages');
   // branchements
-  assert(/import '\.\/mob_fx\.js'/.test(await src('beast_quad')) && /import '\.\/beast_pounce\.js'/.test(await src('mob_fx')) && /killT = 1\.5/.test(await src('life_fx')) && /fleeStep\(s, eco, i, n, o, free\)/.test(await src('eco_hunt')) && /stalkHold\(s, o, d\)/.test(await src('eco_hunt')) && /fleeLag\(s, i, j/.test(await src('eco_hunt')) && /ANIM_HOOKS\.beastPost/.test(await src('beast_gait')), 'crochets posés');
+  assert(/import '\.\/beast_groom\.js'/.test(await src('beast_quad')) && /import '\.\/mob_fx\.js'/.test(await src('beast_rest')) && /import '\.\/beast_pounce\.js'/.test(await src('mob_fx')) && /killT = 1\.5/.test(await src('life_fx')) && /fleeStep\(s, eco, i, n, o, free\)/.test(await src('eco_hunt')) && /stalkHold\(s, o, d\)/.test(await src('eco_hunt')) && /fleeLag\(s, i, j/.test(await src('eco_hunt')) && /ANIM_HOOKS\.beastPost/.test(await src('beast_gait')), 'crochets posés');
 });
 await test('Mobs, le corps : attaques en trois temps propres à l\'anatomie, ours dressé sans fissure, arrêt sur l\'impact, menace tenue, fausse charge, meute répartie, cercle autour du héros, boiterie de bête', async () => {
   const MP = await import(SRC + 'mob_pose.js'), PK = await import(SRC + 'mob_pack.js'), BG = await import(SRC + 'beast_gait.js'), MF = await import(SRC + 'mob_fx.js'), LA = await import(SRC + 'life_anim.js'), CR = await import(SRC + 'combat_react.js');
@@ -8524,6 +8527,70 @@ await test('Grimper P2 : regard par-dessus l\'épaule (poursuivant, recrue qui a
   assert(b1.dL < b0.dL + 0.01 && b1.dR < b0.dR + 0.01 && Math.max(b1.aL, b1.aR) > Math.max(b0.aL, b0.aR) + 0.01 && Math.max(b1.aL, b1.aR) <= 0.97 * 0.54 + 1e-3, `mains sur les prises (${(b1.dL * 100).toFixed(1)} / ${(b1.dR * 100).toFixed(1)} cm), un bras tendu (${b1.aL.toFixed(3)} / ${b1.aR.toFixed(3)})`);
   u.clkS.w = 0; for (let i = 0; i < 5; i++) frame(); const b2 = snap(); assert(Math.abs(b2.z - b0.z) < 1e-3 && Math.abs(b2.yaw - b0.yaw) < 1e-3, 'rien ne reste après le regard');
   assert(/lk = lookStep\(c\)/.test(await src('climb')) && /stepLookFx/.test(await src('climb_fx')) && /feedLook/.test(await src('climb_ai')), 'branché dans la grimpe, son rendu et ses écoutes');
+});
+
+await test('Animaux P2 : coucher et relevé en deux temps, relevé d\'urgence, soumission, révérence de jeu, toilette, flair du vent et du prédateur, s\'ébrouer sous la pluie, domptage', async () => {
+  const BL = await import(SRC + 'beast_lie.js'), BG = await import(SRC + 'beast_gait.js'), GR = await import(SRC + 'beast_groom.js'), CL = await import(SRC + 'climate.js');
+  assert(!/three|document\.|window\.|fetch\(|Math\.random/.test(await src('beast_lie')), 'beast_lie pur');
+  // règles : la vache plie l'avant puis l'arrière, se relève par l'arrière ; le loup s'assoit d'abord ; l'alerte relève en 0,6 s
+  const run = (L, kind, want, urg, t) => { for (let k = 0; k < Math.round(t * 60); k++) BL.lieStep(L, kind, want, urg, 1 / 60); return L; };
+  let L = run(BL.lieNew(), 'cow', true, false, 0.8); assert(L.f > 0.99 && L.r < 0.05 && BL.lieTilt(L) === BL.BLIE.pitch, 'vache : l\'avant d\'abord ' + L.f.toFixed(2) + '/' + L.r.toFixed(2));
+  run(L, 'cow', true, false, 0.85); assert(L.f === 1 && L.r === 1 && L.ph === 0, 'puis l\'arrière');
+  run(L, 'cow', false, false, 0.7); assert(L.r < 0.05 && L.f > 0.99 && BL.lieTilt(L) > 0.2, 'se relève par l\'arrière');
+  run(L, 'cow', false, false, 0.75); assert(L.f === 0 && L.r === 0, 'debout');
+  L = run(BL.lieNew(), 'wolf', true, false, 0.4); assert(L.r > 0.99 && L.f < 0.05 && BL.lieTilt(L) < 0, 'loup : assis d\'abord');
+  L = run(BL.lieNew(), 'cow', true, false, 2); run(L, 'cow', true, true, 0.6); assert(L.f < 1e-6 && L.r < 1e-6, 'alerte : debout en 0,6 s');
+  L = run(BL.lieNew(), 'cow', true, false, 0.4); run(L, 'cow', false, false, 0.2); assert(L.f > 0.3, 'un geste commencé va au bout');
+  let on = 0, mx = 0; for (let k = 0; k < 12000; k++) { const c = BL.cueAt(77, k / 50, 12, 1.5, 1); if (c > 0) on++; mx = Math.max(mx, c); }
+  assert(on / 12000 > 0.1 && on / 12000 < 0.14 && mx > 0.99 && BL.cueAt(77, 33.3, 12, 1.5, 1) === BL.cueAt(77, 33.3, 12, 1.5, 1), 'un geste par créneau : ' + (on / 120).toFixed(1) + ' %');
+  for (let k = 0; k < 20; k++) { const h = BL.subHold(k * 13, k); assert(h >= 2 && h <= 5, 'soumission 2 à 5 s'); }
+  assert(BL.upwind(-8, 0, 1, 0) && !BL.upwind(8, 0, 1, 0) && !BL.upwind(0, 8, 1, 0), 'au vent : d\'où il souffle');
+  // rendu sur une bête jouet
+  const o = () => ({ position: { x: 0, y: 0, z: 0, copy(v) { this.x = v.x; this.y = v.y; this.z = v.z; }, clone() { return { x: this.x, y: this.y, z: this.z }; } }, rotation: { x: 0, y: 0, z: 0, set(x, y, z) { this.x = x; this.y = y; this.z = z; } } });
+  const mk = (kind, id, hipH = 0.6, ex = {}) => { const parts = { root: o(), spine: o(), head: o(), tail: o(), legs: [0, 1, 2, 3].map((i) => ({ hip: o(), knee: o(), front: i < 2 })) }; const D = BG.makeDriver(parts, { hipH, halfW: 0.3 }), m = { parent: {}, position: { x: 0, y: 0, z: 0 }, scale: { x: 1, y: 1 }, rotation: { y: 0 }, userData: { entityId: id, kind, spd: 0, mood: '', lodNear: true, beast: true, ...ex } }; return { parts, D, m, run: (t, f) => { for (let k = 0; k < Math.round(t * 60); k++) { if (f) f(k / 60); D.update(1 / 60, m); } } }; };
+  const hip = (X, i) => X.parts.legs[i].hip.rotation.x;
+  const C = mk('cow', 21, 0.8); C.run(1); C.D.play(C.m, 'rest'); C.run(0.8);
+  assert(hip(C, 0) < -1.1 && hip(C, 2) > -0.4 && C.parts.spine.rotation.x > 0.15, `vache couchée à moitié : avant ${hip(C, 0).toFixed(2)}, arrière ${hip(C, 2).toFixed(2)}, tronc ${C.parts.spine.rotation.x.toFixed(2)}`);
+  C.run(2.5); assert(hip(C, 0) < -1.1 && hip(C, 2) < -0.9, 'puis toute couchée');
+  C.D.play(C.m, 'idle'); C.run(0.7); assert(hip(C, 2) > -0.4 && hip(C, 0) < -1, `relevée par l'arrière : ${hip(C, 0).toFixed(2)} / ${hip(C, 2).toFixed(2)}`);
+  C.run(1); assert(hip(C, 0) > -0.4 && hip(C, 2) > -0.4, 'debout');
+  const Wl = mk('wolf', 22); Wl.run(1); Wl.D.play(Wl.m, 'rest'); Wl.run(0.4); assert(hip(Wl, 2) < -0.8 && hip(Wl, 0) > -0.5, `loup assis d'abord : ${hip(Wl, 0).toFixed(2)} / ${hip(Wl, 2).toFixed(2)}`);
+  const U = mk('cow', 23, 0.8); U.run(1); U.D.play(U.m, 'rest'); U.run(3); U.D.play(U.m, 'idle'); U.m.userData.mood = 'alert'; U.run(0.6); const V = mk('cow', 23, 0.8); V.run(1); V.D.play(V.m, 'rest'); V.run(3); V.D.play(V.m, 'idle'); V.run(0.6);
+  assert(hip(U, 0) > -0.45 && hip(U, 2) > -0.45 && hip(V, 0) < -1, `alerte : relevé d'urgence (${hip(U, 0).toFixed(2)}), sans alerte encore à terre (${hip(V, 0).toFixed(2)})`);
+  // soumission devant un plus fort à sa gauche : l'avant bas, tête basse détournée, queue rentrée ; puis rien
+  const twin = (kind, id, ex, hipH) => [mk(kind, id, hipH, ex), mk(kind, id, hipH)];
+  const [Sa, Sb] = twin('wolf', 24, {}); const top = { position: { x: 2, y: 0, z: 0 } }; Sa.run(1); Sb.run(1); Sa.m.userData.bsT = 3; Sa.m.userData.bsA = top; Sa.run(0.8); Sb.run(0.8);
+  const dh = Sa.parts.head.rotation.x - Sb.parts.head.rotation.x, dy = Sa.parts.head.rotation.y - Sb.parts.head.rotation.y, dt = Sa.parts.tail.rotation.x - Sb.parts.tail.rotation.x, dz = Sb.parts.spine.position.y - Sa.parts.spine.position.y;
+  assert(dh > 0.35 && dy < -0.3 && dt > 0.4 && dz > 0.03, `soumis : tête ${dh.toFixed(2)}, détournée ${dy.toFixed(2)}, queue ${dt.toFixed(2)}, avant ${(dz * 100).toFixed(0)} cm`);
+  Sa.run(3.5); Sb.run(3.5); assert(Math.abs(Sa.parts.head.rotation.x - Sb.parts.head.rotation.x) < 0.03, 'puis se redresse');
+  // révérence de jeu : un petit sur deux secondes de jeu, l'avant bas, l'arrière haut, les yeux sur l'autre petit
+  const [Pa, Pb] = twin('wolf', 25, { mood: 'play' }); Pb.m.userData.mood = 'play'; const pal = { parent: {}, position: { x: -3, y: 0, z: 1 } }; Pa.m.userData.bpP = pal; let bow = 0, hd = 0, look = 0;
+  for (let k = 0; k < 360; k++) { Pb.D.bpl = { w: 0, m: 0 }; Pa.D.update(1 / 60, Pa.m); Pb.D.update(1 / 60, Pb.m); bow = Math.max(bow, Pa.parts.spine.rotation.x - Pb.parts.spine.rotation.x); hd = Math.min(hd, hip(Pa, 0) - hip(Pb, 0)); look = Math.min(look, Pa.parts.head.rotation.y); }
+  assert(bow > 0.18 && hd < -0.35 && look < -0.5, `révérence : tronc ${bow.toFixed(2)}, avant ${hd.toFixed(2)}, regard ${look.toFixed(2)}`);
+  // toilette : immobile depuis 6 s, la vache se lèche le flanc (cou tourné, roulis du dos, coups de langue)
+  const [Ga, Gb] = twin('cow', 26, {}, 0.8); let lk = 0, roll = 0, t0 = -1;
+  for (let k = 0; k < 60 * 20; k++) { Gb.D.gr = Gb.D.gr || { st: 0, g: 0 }; Gb.D.gr.st = 0; Ga.D.update(1 / 60, Ga.m); Gb.D.update(1 / 60, Gb.m); const d = Ga.parts.head.rotation.x - Gb.parts.head.rotation.x; if (d > 0.25) { lk = Math.max(lk, Math.abs(Ga.parts.head.rotation.y)); if (t0 < 0) t0 = k / 60; } roll = Math.max(roll, Math.abs(Ga.parts.spine.rotation.z - Gb.parts.spine.rotation.z)); }
+  assert(lk > 0.55 && roll > 0.06 && t0 >= 6, `toilette après ${t0.toFixed(1)} s : cou tourné ${lk.toFixed(2)}, tête basse, roulis ${roll.toFixed(2)}`);
+  // flair : une vache sent le loup au vent (à 10 m), pas celle qui est loin ; brouillard : pas de flair du vent seul
+  const s = createWorldState(78); s.weather = 1; const Wd = CL.windOf(s); const wolf = { parent: {}, position: { x: -Wd.dx * 10, y: 0, z: -Wd.dy * 10 }, scale: { y: 1 }, userData: { beast: true, kind: 'wolf', lodNear: true, entityId: 90, mood: 'stalk' } };
+  const ctx = { entityMeshes: new Map([[91, wolf]]) }; GR.stepBeastEnv(ctx, s, 1);
+  const [Na, Nb] = twin('cow', 27, {}, 0.8); Nb.m.position = { x: 300, y: 0, z: 300 }; let sn = 0, tgt = Math.max(-0.9, Math.min(0.9, Math.atan2(wolf.position.x, wolf.position.z)));
+  Na.run(6.2, () => { sn = Math.max(sn, Math.abs(Na.parts.head.rotation.y - Nb.parts.head.rotation.y) > 0.2 && Math.sign(Na.parts.head.rotation.y) === Math.sign(tgt) ? Math.abs(Na.parts.head.rotation.y) : 0); Nb.D.update(1 / 60, Nb.m); });
+  assert(sn > Math.abs(tgt) * 0.7, `flaire le loup au vent : tête ${sn.toFixed(2)} vers ${tgt.toFixed(2)}`);
+  // pluie : elle s'ébroue (secousses du dos) ; au sec, non
+  ctx.entityMeshes.clear(); s.weather = 2; GR.stepBeastEnv(ctx, s, 1); const Ra = mk('cow', 28, 0.8), za = []; Ra.run(28, () => za.push(Ra.parts.spine.rotation.z));
+  s.weather = 0; GR.stepBeastEnv(ctx, s, 1); const Rb = mk('cow', 28, 0.8), zb = []; Rb.run(28, () => zb.push(Rb.parts.spine.rotation.z)); let sh = 0; for (let k = 0; k < za.length; k++) sh = Math.max(sh, Math.abs(za[k] - zb[k]));
+  assert(sh > 0.04, 's\'ébroue sous la pluie : ' + sh.toFixed(3));
+  // deux loups côte à côte : le plus petit se soumet au plus grand, une fois par créneau
+  const wa = { parent: {}, position: { x: 0, y: 0, z: 0 }, scale: { y: 1 }, userData: { beast: true, kind: 'wolf', lodNear: true, entityId: 31, mood: '' } }, wb = { parent: {}, position: { x: 2, y: 0, z: 0 }, scale: { y: 1.2 }, userData: { beast: true, kind: 'wolf', lodNear: true, entityId: 32, mood: '' } };
+  ctx.entityMeshes.set(32, wa); ctx.entityMeshes.set(33, wb); for (let k = 0; k < 64 && !(wa.userData.bsT > 0); k++) GR.stepBeastEnv(ctx, s, 0.5);
+  assert(wa.userData.bsT >= 2 && wa.userData.bsA === wb && !(wb.userData.bsT > 0), 'le petit loup baisse la tête devant le grand');
+  // domptage : la bête sauvage recule d'un pas puis tend le museau ; domptée, elle se soumet à son maître
+  const [Ta, Tb] = twin('wolf', 29, {}); Tb.m.userData.faction = 0; Ta.run(1); Tb.run(1); Ta.D.play(Ta.m, 'feed'); Tb.D.play(Tb.m, 'feed'); let back = 0;
+  Ta.run(0.4, () => { Tb.D.update(1 / 60, Tb.m); back = Math.max(back, Tb.parts.spine.position.z - Ta.parts.spine.position.z); }); assert(back > 0.1, 'recule d\'un pas : ' + (back * 100).toFixed(0) + ' cm');
+  const hero = { position: { x: 1, y: 0, z: 0 } }; s.playerIdx = 4; const app = { ctx: { entityMeshes: new Map([[5, hero], [8, Ta.m]]) }, state: s }; GR.feedBeast(app, [{ t: 'tamed', idx: 7 }]);
+  assert(Ta.m.userData.faction === 0 && Ta.m.userData.bsT >= 2 && Ta.m.userData.bsA === hero, 'domptée : soumise à son maître');
+  assert(/import '\.\/beast_groom\.js'/.test(await src('beast_quad')) && /stepBeastEnv\(ctx, s, dt\)/.test(await src('anim_sim')) && /feedBeast\(app, ev\)/.test(await src('anim_sim')), 'branché');
 });
 
 // <<< tests anim réaliste

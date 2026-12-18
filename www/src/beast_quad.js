@@ -5,7 +5,7 @@
 import * as THREE from '../vendor/three.module.min.js';
 import { clone as cloneSkinned } from '../vendor/SkeletonUtils.js';
 import { makeDriver } from './beast_gait.js';
-import './mob_fx.js'; // retouches des bêtes (fuite, alerte, brouter, boire, bond, mise à mort, menace, fausse charge, meute, boiterie), chaînées sur ANIM_HOOKS.beastPost
+import './beast_groom.js'; // retouches des bêtes (fuite, alerte, brouter, boire, bond, mise à mort, menace, fausse charge, meute, boiterie ; coucher, soumission, jeux, toilette, flair), chaînées sur ANIM_HOOKS.beastPost
 
 const TPL = new Map();
 function comps(geo, mat) { // pièces connexes d'une primitive (sommets fusionnés par position)
