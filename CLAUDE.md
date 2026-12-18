@@ -26,6 +26,7 @@ français, courtes.
 | Poids de la sauvegarde | `node tools/savesize.mjs 7 10` |
 | Faune : qui tient les places d'êtres (espèce, nouvelles places), fiches du registre des causes | `node tools/fauna.mjs 7 30 --every 10 [--only 'fox\|lynx' --lines]` |
 | Fidélité : qui sert qui (héros, chef, maire, roi…), paliers franchis, départs, trahisons, phrases entendues | `node tools/fealty.mjs 7 20 --every 5 [--recruits 3 --hungry --lines --who 'chief\|hero']` |
+| Sang versé : souvenirs (blessé sans raison, repoussé à bon droit, mordu), ce que font les témoins d'un blessé selon ce qu'ils savent, soins, phrases | `node tools/blood.mjs 7 5 [--brawl 3] [--lines]` (`--brawl N` : N rixes posées par jour près du voyageur) |
 | Modèles des bêtes de fauna.js (renard, lynx, chamois, chevreuil, goule), squelette posé par beast_quad | `node scripts/make_fauna_glb.mjs [fox …]` |
 | Balade en forêt : part du temps où une bête sauvage est en vue, petite faune des bois à l'écran (Node, sans navigateur) | `node tools/balade.mjs [graine] --days 3 --walks 6 --hours 1` |
 | Carte, plan ASCII d'un bourg, lieux | `node tools/map.mjs png carte.png --at 0,0` · `town brumeval` · `find port` (tous : `--seed N`) |

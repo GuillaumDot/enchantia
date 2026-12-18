@@ -966,6 +966,15 @@ Object.assign(EXPORTS, {
   audio_v22: 'ready soundV22 feedV22 wireV22',
   audio_v22_life: 'locNear stepBeastPacks pulseV22 wireV22Life' });
 // <<< refonte v22
+// >>> sang versé : listes ajoutées à part, pour ne pas heurter les lignes partagées (tools/addmod.mjs)
+CORE.push('blood_who', 'blood_lines', 'blood_seen', 'blood_talk'); ALL.push('blood_who', 'blood_lines', 'blood_seen', 'blood_talk', 'blood_fx');
+Object.assign(EXPORTS, {
+  blood_who: 'BLOOD BLOOD_KINDS authorOf struckFirst wantedHere justOf bloodHit feedBlood bloodOf knowOf',
+  blood_lines: 'BLOOD_FR BLOOD_ANS bloodLine bloodAnswer',
+  blood_seen: 'BSEEN bleedsOf catOf willTell decide seeBlood stepBlood',
+  blood_talk: 'heroWound bloodChoices bloodChoose installBlood',
+  blood_fx: 'BLOOD_GEST feedBloodFx' });
+// <<< sang versé
 const assert = (c, m) => { if (!c) throw new Error(m || 'assertion'); };
 async function test(name, fn) { try { await fn(); results.push([true, name]); } catch (e) { results.push([false, name, e && (e.stack || e.message) || String(e)]); } }
 const src = (m) => (globalThis.__readSrc ? globalThis.__readSrc(m) : fetch(SRC + m + '.js').then((r) => r.text()));
@@ -10613,6 +10622,105 @@ await test('Refonte v22 : matières peintes des PNJ (atlas hm_*, visages), sons 
   assert(!/Math\.random|document\.|three/.test(await src('audio_eav5')), 'audio_eav5 pur');
 });
 // <<< tests refonte v22
+// >>> tests sang versé
+// Un coin dégagé du bourg 0 (rue, hors maisons) où poser une scène : cases (x .. x + 8, y) libres.
+const bloodSpot = (s) => { const T = M.repute.placeById(0), I = M.interiors; for (let r = 0; r < 30; r++) for (let dy = -r; dy <= r; dy++) for (let dx = -r; dx <= r; dx++) { const x = T.x + dx, y = T.y + dy; let ok = true; for (let k = 0; k <= 8 && ok; k++) ok = !s.blocked(x + k, y) && !I.roomAt(x + k, y) && !s.blocked(x + k, y + 1); if (ok) return [x, y]; } return [T.x, T.y]; };
+const bloodFolk = (s, x, y, n) => { const A = []; for (let k = 0; k < n; k++) { const i = spawn(s, { gridX: x - 40 - k, gridY: y, faction: 1, ageLife: 3, moral: 100 }); s.ext[i] = { perks: [], traits: [], inv: {}, gear: { weapon: 'fists', armor: null }, spells: {}, points: 0, cls: 5, town: 0 }; A.push(i); } return A; };
+const bloodPut = (s, i, x, y) => { setNpc(s, i, { gridX: x, gridY: y, bitFlags: getNpc(s, i).bitFlags & ~(FL.ASLEEP | FL.COMBAT | FL.FLEE) }); if (s.rt && s.rt[i]) s.rt[i].in = 0; };
+await test('Sang versé : qui a blessé qui (souvenir daté, vu par qui), bien ou mal (agresseur, riposte, brigand, bête, garde), sauvegardé', async () => {
+  const BW = M.blood_who, MM = M.memo, s = await memoWorld(), me = s.playerIdx; s.minute = 720; s.combat = null;
+  const [x, y] = bloodSpot(s), [a, b, c] = memoAdults(s, 0, 3); assert(c >= 0, 'trois adultes');
+  bloodPut(s, me, x, y + 1); bloodPut(s, a, x + 3, y); bloodPut(s, b, x + 4, y); bloodPut(s, c, x + 6, y);
+  assert(BW.feedBlood(s, [{ t: 'hit', a, d: b, dmg: 6, part: 0 }]) === 1, 'le coup porte : un souvenir');
+  let m = BW.bloodOf(s, b); assert(m && MM.kindOf(m) === 'wound' && m[2] === a && m[3] === b, 'sang versé sans raison : ' + JSON.stringify(m));
+  assert(MM.holds(s, c, m) === 'see' && MM.holds(s, me, m) === 'see', 'le passant et le héros ont vu qui');
+  const K = BW.knowOf(s, c, b); assert(K.a === a && K.how === 'see' && K.j === -1, 'le témoin sait : ' + JSON.stringify({ a: K.a, how: K.how, j: K.j }));
+  BW.feedBlood(s, [{ t: 'hit', a: b, d: a, dmg: 4 }]); const f = BW.bloodOf(s, a); assert(f && MM.kindOf(f) === 'fend' && BW.struckFirst(s, a, b), 'il rend le coup : à bon droit');
+  BW.feedBlood(s, [{ t: 'hit', a, d: b, dmg: 3 }]); assert(BW.bloodOf(s, b) === m && m[5] > 3, 'les coups suivants renforcent le même souvenir');
+  // le brigand a toujours tort ; on repousse un brigand à bon droit ; une bête sauvage laisse son espèce
+  const br = spawn(s, { gridX: x + 5, gridY: y + 1, faction: 2, bitFlags: FL.HOSTILE, level: 3 }); s.ext[br] = { inv: {}, gear: { weapon: 'axe' } };
+  assert(BW.justOf(s, br, b) === -1 && BW.justOf(s, b, br) === 1 && BW.justOf(s, me, br) === 1, 'brigand : toujours tort ; le repousser : à bon droit');
+  BW.feedBlood(s, [{ t: 'hit', a: br, d: c, dmg: 5 }]); assert(MM.kindOf(BW.bloodOf(s, c)) === 'wound' && BW.bloodOf(s, c)[2] === br, 'le brigand blesse : on sait lequel');
+  const wo = spawn(s, { gridX: x + 7, gridY: y + 1, beastVar: 0, bitFlags: FL.BEAST }); s.ext[wo] = { inv: {}, gear: {} };
+  assert(BW.authorOf(s, wo) === -10 && BW.justOf(s, wo, c) === 0, 'une bête sauvage : son espèce, ni bien ni mal');
+  BW.feedBlood(s, [{ t: 'hit', a: wo, d: me, dmg: 4 }]); const mw = BW.bloodOf(s, me); assert(mw && MM.kindOf(mw) === 'maul' && mw[2] === -10 && M.memo_say.memLine(s, me, mw, me).startsWith('Un loup m\'a'), 'mordu par un loup : ' + (mw && M.memo_say.memLine(s, me, mw, me)));
+  assert(BW.feedBlood(s, [{ t: 'hit', a: me, d: wo, dmg: 9 }]) === 0, 'la chasse ne laisse pas de rancune');
+  // la garde qui frappe un recherché ; le héros qui frappe celui qui lui en veut pour une faute
+  const g = memoAdults(s, 0, 8).find((i) => ![a, b, c].includes(i)); s.ext[g].cls = 0; setNpc(s, g, { faction: 1 }); bloodPut(s, g, x + 1, y);
+  const L = M.repute.soc(s).law, tn = M.repute.placeAt(x, y); L[tn] = [3, 40, s.day, 0];
+  assert(BW.justOf(s, g, me) === 1, 'la garde arrête un recherché : à bon droit'); delete L[tn];
+  s.ext[c].feud = s.day + 1; assert(BW.justOf(s, me, c) === -1, 'il en veut au héros pour une faute : le frapper, c\'est mal'); s.ext[c].feud = 0;
+  BW.justOf.hook = (s2, x2, d2) => (d2 === c ? 1 : undefined); assert(BW.justOf(s, me, c) === 1 && BW.justOf(s, me, b) === -1, 'le fil des lois peut trancher (justOf.hook)'); BW.justOf.hook = null;
+  const r = await M.save.saveLocalTlv(s), s2 = await M.save.loadLocalTlv(r.bytes); assert(MM.kindOf(BW.bloodOf(s2, b)) === 'wound' && BW.knowOf(s2, c, b).a === a, 'sauvegardé avec la mémoire du monde');
+});
+await test('Sang versé : ceux qui voient saigner réagissent selon ce qu\'ils savent (questionner, nommer ou se taire, deviner, proche, prêtre, garde, passant, brigand, héros blessé)', async () => {
+  const BW = M.blood_who, BS = M.blood_seen, MM = M.memo, W = M.wounds, s = await memoWorld(), me = s.playerIdx; s.minute = 720; s.combat = null;
+  const [x, y] = bloodSpot(s), R = s.react || (s.react = {}), A = bloodFolk(s, x, y, 12);
+  const pick = (v, n, not = []) => A.filter((i) => i !== v && !not.includes(i) && M.mind_will.affOf(s, i, v) < BS.BSEEN.close).slice(0, n);
+  const v = A[0], [a, w, w2, w3] = pick(v, 4); assert(w3 >= 0, 'des habitants');
+  for (const i of [a, v, w, w2, w3]) s.ext[i].inv = {};
+  bloodPut(s, me, x, y + 1); bloodPut(s, a, x + 8, y + 1); bloodPut(s, v, x + 4, y); bloodPut(s, w, x + 5, y); bloodPut(s, w2, x + 8, y); bloodPut(s, w3, x, y);
+  const bleed = (i) => { W.markZone(s, i, 0, { cut: 2, blood: 2 }); setNpc(s, i, { injuryFlags: 32 }); };
+  // un coup sans témoin : le passant tout près questionne le blessé, qui nomme l'auteur ; plus loin, on s'inquiète
+  setNpc(s, a, { gridX: x + 30 }); setNpc(s, w, { gridX: x + 40 }); setNpc(s, w2, { gridX: x + 41 }); setNpc(s, w3, { gridX: x + 42 }); setNpc(s, me, { gridX: x + 20 });
+  BW.feedBlood(s, [{ t: 'hit', a, d: v, dmg: 6 }]); bleed(v); assert(BS.bleedsOf(s, v) && !MM.holds(s, w, BW.bloodOf(s, v)), 'il saigne, personne n\'a vu');
+  bloodPut(s, w, x + 5, y); bloodPut(s, me, x, y + 1);
+  let e = BS.seeBlood(s, w, v); assert(e && e.how === 'see' && e.a === a && /Qui/.test(e.line) && e.ans && e.then && MM.holds(s, w, BW.bloodOf(s, v)) === 'see', 'questionné, il le nomme : ' + JSON.stringify(e));
+  assert(e.k === 'gossip' && !/\{/.test(e.line + e.ans + e.then), 'le passant le saura et le dira : ' + e.k);
+  bloodPut(s, w2, x + 8, y); e = BS.seeBlood(s, w2, v); assert(e && e.k === 'worry' && e.a === -1 && !e.ans, 'de loin, il ne sait pas : il s\'inquiète');
+  // on ne dénonce pas les siens : il se tait
+  s.ext[v].kin = a; bloodPut(s, w3, x + 3, y); e = BS.seeBlood(s, w3, v); assert(e && e.k === 'ask' && /tomb|regarde|Rien/.test(e.ans), 'il couvre les siens : ' + JSON.stringify(e)); delete s.ext[v].kin;
+  MM.tell(s, w, w2, BW.bloodOf(s, v)); s.ext[w2].kin = a; e = BS.seeBlood(s, w2, v); delete s.ext[w2].kin; // un proche de l'auteur l'excuse
+  assert(e && e.k === 'excuse' && /raisons|mal de/.test(e.line) && e.line[0] === e.line[0].toUpperCase() && !/\{/.test(e.line), 'il excuse les siens : ' + (e && e.line));
+  // deviner : celui d'à côté couvert du sang d'un autre
+  const v2 = A[5], o = pick(v2, 2, [a, v, w, w2, w3]); bloodPut(s, v2, x + 2, y + 1); bloodPut(s, o[0], x + 3, y + 1); bloodPut(s, o[1], x + 1, y + 1); bleed(v2); W.markZone(s, o[0], 3, { blood: 2, spat: true });
+  e = BS.seeBlood(s, o[1], v2, [o[0]]); assert(e && e.how === 'guess' && e.a === o[0] && e.k === 'guess', 'il devine : ' + JSON.stringify(e && [e.how, e.k, e.line]));
+  // le héros a blessé sans raison : le passant a peur et s'abrite, le garde l'accuse (on voudra le fouiller)
+  setNpc(s, w, { gridX: x + 50 }); const v3 = A[6], [f, g] = pick(v3, 2, [a, v, w, w2, w3, ...o, v2]); bloodPut(s, v3, x + 4, y); bloodPut(s, me, x + 5, y + 1); bloodPut(s, f, x + 3, y); bloodPut(s, g, x + 6, y);
+  s.ext[g].cls = 0; setNpc(s, g, { faction: 1 }); const op0 = s.ext[f].op | 0;
+  BW.feedBlood(s, [{ t: 'hit', a: me, d: v3, dmg: 7 }]); bleed(v3);
+  e = BS.seeBlood(s, f, v3); assert(e && e.k === 'fear_hero' && R[f].act === 'shelter' && (s.ext[f].op | 0) < op0, 'le passant fuit le héros');
+  e = BS.seeBlood(s, g, v3); const tn = M.repute.placeAt(getNpc(s, g).gridX, y), Lw = M.repute.soc(s).law[tn]; assert(e && e.k === 'accuse' && Lw && Lw[4] === 1, 'le garde accuse le héros : ' + (e && e.line));
+  // le proche accourt et le panse ; le prêtre soigne ; le blessé attend sur place
+  const k = A[7]; s.ext[k].spouse = v3; bloodPut(s, k, x + 2, y); e = BS.seeBlood(s, k, v3);
+  assert(e && (e.k === 'kin' || e.k === 'avenge') && (e.k === 'avenge' ? s.ext[k].feud >= s.day : R[k].act === 'tend' && R[k].v === v3), 'le proche : ' + (e && e.k));
+  if (e.k === 'kin') { const t = R[k]; bloodPut(s, k, t.x, t.y); s.tick = (s.tick + 10) - ((s.tick + 10) % 10); BS.stepBlood(s, 0);
+    assert(!(getNpc(s, v3).injuryFlags & 32) && R[k].done && R[v3] && R[v3].act === 'tend' && s.events.some((q) => q.t === 'care' && q.a === k && q.k === 'tend'), 'arrivé : il appuie sur la plaie, le sang s\'arrête'); }
+  delete s.ext[k].spouse;
+  const pr = A[8]; s.ext[pr].cls = 3; bleed(A[9]); bloodPut(s, A[9], x + 6, y + 1); bloodPut(s, pr, x + 7, y + 1); e = BS.seeBlood(s, pr, A[9]);
+  assert(e && e.k === 'tend', 'le prêtre vient soigner');
+  // un brigand qui saigne : bien fait
+  const br = spawn(s, { gridX: x + 1, gridY: y, faction: 2, bitFlags: FL.HOSTILE }); s.ext[br] = { inv: {}, gear: {} }; bleed(br); e = BS.seeBlood(s, f, br); assert(e && e.k === 'just' && /détrousser|rôder|brigands/.test(e.line), 'un brigand blessé : bien fait : ' + (e && e.line));
+  // le héros blessé par un brigand sous les yeux du garde : il le plaint, ou part à sa poursuite
+  const br2 = spawn(s, { gridX: x + 7, gridY: y + 1, faction: 2, bitFlags: FL.HOSTILE, level: 2 }); s.ext[br2] = { inv: {}, gear: { weapon: 'axe' } };
+  bloodPut(s, g, x + 6, y); bloodPut(s, me, x + 5, y + 1); BW.feedBlood(s, [{ t: 'hit', a: br2, d: me, dmg: 5 }]); bleed(me); delete R[g];
+  e = BS.seeBlood(s, g, me); assert(e && e.k === 'h_hunt' && R[g] && R[g].act === 'engage' && R[g].tg === br2, 'le garde court sus au brigand : ' + JSON.stringify(e && [e.k, e.line, R[g]]));
+  const N0 = A[10]; bloodPut(s, N0, x + 4, y + 1); M.memo.tell(s, g, N0, BW.bloodOf(s, me)); e = BS.seeBlood(s, N0, me); assert(e && e.k === 'h_pity' && /t'a|Ces brutes/.test(e.line), 'le passant le plaint : ' + (e && e.line));
+});
+await test('Sang versé : « Qui t\'a fait ça ? » et « C\'est lui qui m\'a blessé » au dialogue ; branché au cœur (coups, regards toutes les 2 minutes, soigneurs, rendu)', async () => {
+  const BW = M.blood_who, BS = M.blood_seen, BT = M.blood_talk, MM = M.memo, W = M.wounds, s = await memoWorld(), me = s.playerIdx; s.minute = 720; s.combat = null;
+  const IN = M.interact_npc || await import(SRC + 'interact_npc.js'), IM = M.interact_memo || await import(SRC + 'interact_memo.js');
+  const [x, y] = bloodSpot(s), [a, v, g, v2, w2] = bloodFolk(s, x, y, 5);
+  bloodPut(s, me, x + 20, y + 1); bloodPut(s, v, x + 1, y); bloodPut(s, a, x + 30, y); bloodPut(s, g, x + 40, y);
+  BW.feedBlood(s, [{ t: 'hit', a, d: v, dmg: 6 }]); bloodPut(s, me, x, y + 1); W.markZone(s, v, 1, { cut: 2, blood: 2 }); setNpc(s, v, { injuryFlags: 32 });
+  const C = IM.memoChoices(s, v); assert(C.top.some((q) => q.k === 'blood_who'), 'devant un blessé : « Qui t\'a fait ça ? »');
+  const r = IN.npcChoose(s, v, 'blood_who'); assert(r && r.text && !/\{/.test(r.text) && MM.holds(s, me, BW.bloodOf(s, v)) === 'see' && s.events.some((q) => q.t === 'blood_told' && q.by === v), 'il le nomme, le héros le sait : ' + (r && r.text));
+  assert(!BT.bloodChoices(s, v).some((q) => q.k === 'blood_who'), 'on ne repose pas la question');
+  // le héros blessé par un brigand le dit au garde : il part à sa poursuite
+  s.ext[g].cls = 0; setNpc(s, g, { faction: 1 });
+  const br = spawn(s, { gridX: x + 9, gridY: y + 1, faction: 2, bitFlags: FL.HOSTILE, level: 2 }); s.ext[br] = { inv: {}, gear: { weapon: 'axe' } };
+  BW.feedBlood(s, [{ t: 'hit', a: br, d: me, dmg: 5 }]); W.markZone(s, me, 0, { cut: 2, blood: 2 }); bloodPut(s, g, x + 2, y + 1); // le garde n'a rien vu
+  const tc = BT.bloodChoices(s, g).find((q) => q.k === 'blood_tell'); assert(tc && /qui m'a bless/.test(tc.label) && !MM.holds(s, g, BW.bloodOf(s, me)), 'le héros peut dire qui : ' + (tc && tc.label));
+  const t2 = IN.npcChoose(s, g, 'blood_tell'); assert(t2 && t2.text && MM.holds(s, g, BW.bloodOf(s, me)) === 'see' && s.react[g] && s.react[g].act === 'engage' && s.react[g].tg === br, 'le garde le sait et y va : ' + (t2 && t2.text));
+  // le cœur : chaque coup qui porte est retenu, et toutes les 2 minutes ceux qui voient le sang réagissent (pas en combat)
+  const SC = await import(SRC + 'sim_core.js'); assert(s.taps.includes(BW.feedBlood) && IM.memoChoices.more.includes(BT.bloodChoices), 'écoute et sujets branchés');
+  bloodPut(s, v2, x + 4, y); bloodPut(s, w2, x + 6, y); W.markZone(s, v2, 0, { cut: 2, blood: 2 }); setNpc(s, v2, { injuryFlags: 32 }); s.bsn = null; s.events.length = 0;
+  s.minute = 718; let seen = 0; for (let t = 0; t < 40; t++) { SC.simTick(s); seen += s.events.filter((q) => q.t === 'blood_seen').length; M.state.drainSimEvents(s); }
+  assert(seen >= 1, 'les regards passent au cœur (' + seen + ')');
+  assert(/stepBlood\(s, clk\)/.test(await src('sim_core')) && /installBlood\(s\)/.test(await src('sim_core')) && /feedBloodFx/.test(await src('fx_router')) && /act === 'tend'/.test(await src('npc_routine')) && /act === 'tend'/.test(await src('life_anim')), 'branché : cœur, routine, gestes, rendu');
+  for (const m of ['blood_who', 'blood_seen', 'blood_lines', 'blood_talk']) assert(!/Math\.random|document\.|three/.test(await src(m)), m + ' pur');
+});
+// <<< tests sang versé
 const ok = results.filter((r) => r[0]).length;
 const lines = results.map((r) => (r[0] ? '✅ ' : '❌ ') + r[1] + (r[2] ? '\n   ' + r[2] : ''));
 globalThis.__RESULTS__ = { ok, total: results.length, lines };

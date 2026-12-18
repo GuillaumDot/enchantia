@@ -12,7 +12,8 @@ const N = {};
 // genre -> [participe, préposition de l'objet ('' : direct, 'à', 'chez')]. Ce qui ne se raconte pas n'a pas d'entrée.
 const VERB = { kill: ['tué', ''], save: ['soigné', ''], help: ['rendu service', 'à'], gift: ['fait un présent', 'à'], teach: ['appris le métier', 'à'],
   rob: ['détroussé', ''], theft: ['volé', 'chez'], beat: ['frappé', ''], spare: ['épargné', ''], broke: ['manqué à sa parole', 'envers'], kept: ['tenu parole', 'envers'],
-  lie: ['menti', 'à'], burn: ['mis le feu', 'chez'], wed: ['épousé', ''], avenge: ['vengé', ''], promise: ['fait une promesse', 'à'] };
+  lie: ['menti', 'à'], burn: ['mis le feu', 'chez'], wed: ['épousé', ''], avenge: ['vengé', ''], promise: ['fait une promesse', 'à'],
+  wound: ['blessé', ''], fend: ['repoussé', ''] }; // sang versé sans raison, ou à bon droit (blood_who.js)
 const MAUL = ['mordu', 'blessé', 'lacéré', 'blessé', 'brûlé', 'blessé']; // ce que fait chaque espèce à qui survit
 export const BEAST_FR = Object.freeze([['un loup', 'les loups'], ['un sanglier', 'les sangliers'], ['un ours', 'les ours'], ['un cerf', 'les cerfs'], ['le wyrm', 'le wyrm'], ['un brigand', 'les brigands']]);
 const fem = (s, i) => i >= 0 && i < s.npcCount && personOf(s, i).sex === 1;
@@ -66,11 +67,11 @@ const REPLY = { kill: ['Que les dieux le punissent.', 'On ne laissera pas faire 
   theft: ['On n\'est plus en sûreté chez soi.', 'Faudra fermer les volets.'], beat: ['Quelle brute.', 'Faut se méfier.'], maul: ['Les bêtes s\'enhardissent.', 'Faudrait une battue.'],
   burn: ['Le feu… Il mérite la corde.', 'Pauvres gens.'], broke: ['Une parole, ça se tient.', 'Je ne lui prêterai plus rien.'], fall: ['On n\'en verra plus des comme ça.', 'Paix à son âme.'],
   spare: ['Il aurait pu le tuer, pourtant.', 'Il a du cœur.'], teach: ['Un bon maître, ça.', 'Il sait transmettre.'], wed: ['Que leur maison soit pleine.', 'Enfin !'], avenge: ['Justice est faite.', 'Il a bien fait.'],
-  gift: ['Généreux.', 'Ça fait plaisir.'], kept: ['Un homme de parole.', 'Rare, de nos jours.'], left: ['Il reviendra, va.', 'Pourvu qu\'il revienne.'] };
+  gift: ['Généreux.', 'Ça fait plaisir.'], wound: ['Quelle brute.', 'Il faudra qu\'il en réponde.'], fend: ['Il l\'avait cherché.', 'Bien fait.'], kept: ['Un homme de parole.', 'Rare, de nos jours.'], left: ['Il reviendra, va.', 'Pourvu qu\'il revienne.'] };
 export function replyTo(s, m, h = 0) { const R = REPLY[MK[m[1]][0]]; return R ? R[(h >>> 0) % R.length] : 'Ah oui ?'; }
 
 // Ce que i a à raconter à j (un souvenir que j ne sait pas), le plus fort d'abord ; null sinon. 'said' ne se raconte pas.
-const TELL = new Set(['kill', 'slay', 'save', 'help', 'rob', 'theft', 'beat', 'maul', 'burn', 'broke', 'fall', 'spare', 'avenge', 'wed', 'left', 'kept']), BIG = new Set(['kill', 'maul', 'fall', 'burn']); // un petit souvenir ne se raconte pas, un drame si
+const TELL = new Set(['kill', 'slay', 'save', 'help', 'rob', 'theft', 'beat', 'maul', 'burn', 'broke', 'fall', 'spare', 'avenge', 'wed', 'left', 'kept', 'wound']), BIG = new Set(['kill', 'maul', 'fall', 'burn']); // un petit souvenir ne se raconte pas, un drame si
 export function toTell(s, i, j, L) {
   let best = null, bw = 0;
   for (const m of L) { const k = MK[m[1]][0]; if (!TELL.has(k) || (m[5] < 4 && !BIG.has(k)) || holds(s, j, m) || m[2] === j || !holds(s, i, m)) continue; const w = m[5] - (s.day - m[0]) / 20; if (w > bw) { bw = w; best = m; } }

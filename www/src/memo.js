@@ -19,12 +19,12 @@ export const MK = Object.freeze([
   ['teach', 3, 1, 22, 4, 2], ['rob', 6, 1, -45, -20, -15], ['theft', 5, 1, -35, -12, -12], ['beat', 4, 1, -25, -10, -6], ['spare', 5, 1, 25, 10, 5],
   ['promise', 3, 1, 8, 0, 0], ['broke', 5, 2, -40, -12, -6], ['kept', 4, 1, 30, 8, 2], ['lie', 4, 1, -30, -6, -4], ['left', 5, 2, 0, -10, 0],
   ['quit', 5, 2, -15, 0, 0], ['maul', 3, 1, 0, 0, 0], ['burn', 7, 2, -60, -30, -20], ['said', 2, 1, 0, 0, 0], ['fall', 8, 2, -20, -60, -10],
-  ['wed', 6, 2, 40, 10, 0], ['avenge', 6, 2, 30, 40, 10]
+  ['wed', 6, 2, 40, 10, 0], ['avenge', 6, 2, 30, 40, 10], ['wound', 3, 0, -30, -15, -6], ['fend', 2, 0, -10, 0, 4] // sang versé sans raison / à bon droit (blood_who.js)
 ]);
 export const MKEY = Object.freeze(Object.fromEntries(MK.map((k, j) => [k[0], j])));
 export const SPECIES = Object.freeze(['wolf', 'boar', 'bear', 'stag', 'wyrm', 'bandit']);
 export const MEMO = Object.freeze({ max: 160, wit: 3, see: 8, merge: 5, fade: [0.86, 0.975, 1], keep: 2, forget: 0.7, told: 6 });
-const KIN = new Set([MKEY.kill, MKEY.save, MKEY.help, MKEY.rob, MKEY.beat, MKEY.broke, MKEY.fall, MKEY.wed, MKEY.avenge, MKEY.maul, MKEY.left]); // ce qui touche toute la famille
+const KIN = new Set([MKEY.kill, MKEY.save, MKEY.help, MKEY.rob, MKEY.beat, MKEY.broke, MKEY.fall, MKEY.wed, MKEY.avenge, MKEY.maul, MKEY.left, MKEY.wound]); // ce qui touche toute la famille
 
 export function memOf(s) { const W = worldOf(s); return W.mo || (W.mo = { v: 1, L: [] }); }
 export const kindOf = (m) => MK[m[1]] ? MK[m[1]][0] : '';
