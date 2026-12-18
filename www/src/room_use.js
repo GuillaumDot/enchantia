@@ -74,8 +74,8 @@ export function findRoomAction(s, p) {
   if (!r || !r.in) return null;
   let best = null, bs = 99;
   for (let j = -1; j <= 1; j++) for (let i = -1; i <= 1; i++) {
-    const f = (i || j) && furnAt(x + i, y + j); if (!f || f.room !== r.id || !VERB[f.use]) continue;
-    const sc = (i && j ? 4 : 0) + PRI[f.use];
+    const f = furnAt(x + i, y + j); if (!f || f.room !== r.id || !VERB[f.use]) continue;
+    const sc = (i && j ? 4 : i || j ? 1 : 0) + PRI[f.use];
     if (sc < bs) { bs = sc; best = { kind: 'room', sub: f.use, label: VERB[f.use], name: NAME[f.use], rid: r.id, x: x + i, y: y + j, dist: 1 }; }
   }
   if (best && best.sub === 'bar') best.menu = barMenu(s); else if (best && best.sub === 'altar') best.menu = altarMenu(s);

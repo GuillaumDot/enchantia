@@ -1435,7 +1435,7 @@ await test('Maisons visitables : porte, murs, meubles, gestes ; herses des porta
   assert(!mv(ix, iy) && D.bumpDoor(s, p, ix - ox, iy - oy) === r && D.isOpen(s, r.id) && s.events.some((e) => e.t === 'door' && e.open), 'porte fermée, poussée : elle s\'ouvre');
   assert(mv(ix, iy) && mv(r.x, r.y), 'on entre jusqu\'au centre');
   const bed = I.roomSpots(r, 'bed')[0], chest = r.items.find((q) => q.use === 'chest');
-  for (let j = -1; j <= 1; j++) for (let i = -1; i <= 1; i++) if (I.furnAt(r.x + i, r.y + j)) assert(!mv(r.x + i, r.y + j), 'meuble solide');
+  for (let j = -1; j <= 1; j++) for (let i = -1; i <= 1; i++) if (I.furnAt.solid(r.x + i, r.y + j)) assert(!mv(r.x + i, r.y + j), 'meuble solide');
   setNpc(s, p, { gridX: r.x - r.d[1], gridY: r.y + r.d[0] }); assert(!mv(r.x - r.d[1] * 2, r.y + r.d[0] * 2), 'pas de sortie par le mur'); setNpc(s, p, { gridX: r.x, gridY: r.y });
   const mate = spawn(s, { gridX: ox, gridY: oy, faction: 0, bitFlags: FL.CIVIL }); s.ext[mate] = { inv: {}, follow: 1 };
   assert(s.blocked(ix, iy, mate), 'la recrue attend dehors'); setNpc(s, mate, { gridX: ox + 30, gridY: oy });
@@ -7112,7 +7112,8 @@ await test('Porter à bras : soulever ce qu\'on peut, le porter (sa case libér�
   assert(r.ok && r.x === N().gridX - 1 && s.blocked(r.x, r.y) && !TO.toteOf(s, p) && cl - (N().carryGrams | 0) === 28000 && s.events.some((e) => e.t === 'obj_put' && !e.home), 'posé devant lui : la case se bouche, la charge s\'allège');
   at(r.x + 1, r.y); assert(TO.liftObj(s, p, Mv.objById(s, o.id)).ok, 'repris'); at(o.hx - 1, o.hy);
   const h = TO.putDown(s, p, null, '', [o.hx, o.hy]); assert(h.ok && h.home && !Mv.displaced(s).length && s.blocked(o.hx, o.hy), 'remis à sa place : plus rien de déplacé');
-  const b = find('prop_barrel'); at(b.x - 1, b.y); const cb = TO.canLift(s, p, b); assert(!cb.ok && cb.why === 'heavy' && cb.kg > cb.max, 'un tonneau plein ne se soulève pas : ' + cb.kg + ' kg');
+  let b = null; for (const t of SETTLEMENTS) for (let i = 0; i < t.props.length && !b; i++) { const q = Mv.objById(s, t.id * 1024 + i); if (q && q.k === 'prop_barrel' && Mv.objAt(s, q.x, q.y).id === q.id && !s.blocked(q.x - 1, q.y)) b = q; }
+  at(b.x - 1, b.y); const cb = TO.canLift(s, p, b); assert(!cb.ok && cb.why === 'heavy' && cb.kg > cb.max, 'un tonneau plein ne se soulève pas : ' + cb.kg + ' kg');
   at(o.hx - 1, o.hy); TO.liftObj(s, p, Mv.objById(s, o.id)); St.setNpc(s, p, { bitFlags: N().bitFlags | FL.COMBAT }); s.events.length = 0; TO.stepTote(s);
   assert(!TO.toteOf(s, p) && s.events.some((e) => e.t === 'obj_put' && e.why === 'fight'), 'combat : il le lâche'); St.setNpc(s, p, { bitFlags: N().bitFlags & ~FL.COMBAT });
   const o2 = Mv.objById(s, o.id); at(o2.x - 1, o2.y); assert(TO.liftObj(s, p, o2).ok, 'repris'); const tp = SETTLEMENTS.find((q) => q.id === o2.t), far = (tp.r || 6) + Mv.MOVE.leash + 1; let fx = -1, fy = tp.y; for (let d = 0; d < 64 * 12 && fx < 0; d++) { const an = (d % 64) * Math.PI / 32, rr = far + ((d / 64) | 0), x = Math.round(tp.x + Math.cos(an) * rr), y = Math.round(tp.y + Math.sin(an) * rr); if (!s.blocked(x, y) && !s.blocked(x - 1, y) && !s.blocked(x + 1, y)) { fx = x; fy = y; } } at(fx, fy); s.events.length = 0; TO.stepTote(s);
@@ -7133,7 +7134,7 @@ await test('Porter à bras : les habitants rangent dans leurs bras ; bouton Acti
   at(o.x - 9, o.y + 2); let who = -1, home = false, carry = -1;
   for (let k = 0; k < 5000 && !home; k++) { SC.simTick(s); for (const v of s.events) { if (v.t === 'obj_lift' && v.idx !== p) who = v.idx; if (v.t === 'obj_put' && v.idx === who && v.home) { home = true; carry = St.getNpc(s, who, {}).carryGrams | 0; } } s.events.length = 0; }
   assert(who >= 0 && home && !Mv.displaced(s).length && carry < 20000, 'un habitant la soulève, la rapporte dans ses bras, la pose à sa place : ' + who);
-  let b = null; for (const t of SETTLEMENTS) for (let i = 0; i < t.props.length && !b; i++) { const q = Mv.objById(s, t.id * 1024 + i); if (q && q.k === 'prop_barrel' && s.blocked(q.x, q.y) && !s.blocked(q.x - 1, q.y)) b = q; }
+  let b = null; for (const t of SETTLEMENTS) for (let i = 0; i < t.props.length && !b; i++) { const q = Mv.objById(s, t.id * 1024 + i); if (q && q.k === 'prop_barrel' && Mv.objAt(s, q.x, q.y).id === q.id && !s.blocked(q.x - 1, q.y)) b = q; }
   at(b.x - 1, b.y); const gb = GA.findGrip(s, [1, 0]); assert(gb && gb.verb === 'use' && gb.use === 'look' && TO.canLift(s, p, b).why === 'heavy', 'un tonneau plein : « Regarder dedans » d\'abord ; trop lourd à porter : le tirer est au menu du contexte');
   const ub = M.obj_use.useAct(s, p, { id: b.id }, 'pull'); if (ub.ok) { assert(GA.findGrip(s, [1, 0]).verb === 'drop' && GA.endGrip(s, [1, 0]).ok && !Mv.grabbed(s, p), 'deux appuis : lâché'); } else assert(/force/.test(ub.text), 'trop lourd même pour le pousser : ' + ub.text);
   const im = await src('input_move'), gh = await src('gfx_heft'), core = await src('sim_core');
@@ -7187,6 +7188,10 @@ await test('Emprise au modèle près (foot.js) : une lanterne laisse sa case ouv
   assert(!s.blocked(lx, fl.y) && Mv.objAt(s, lx, fl.y).id === fl.id, 'une lanterne posée ailleurs n\'y ferme pas la case');
   let dx = 2; while (s.blocked(cr.x + dx, cr.y) || Mv.objAt(s, cr.x + dx, cr.y)) dx++; Mv.shift(s, Mv.objById(s, cr.id), cr.x + dx, cr.y, -1);
   assert(s.blocked(cr.x + dx, cr.y), 'une caisse posée ailleurs ferme la sienne');
+  assert(!F.cellShut.close(F.footDiscs('prop_barrel', 5, 5), 5, 5), 'un tonneau (0,72 m) laisse de la place dans sa case de 2 m');
+  const I = M.interiors, hm = I.ROOMS.find((q) => q.type === 'house' && q.in && q.items.some((it) => it.k === 'int_chest'));
+  assert(hm && !I.furnAt.solid(hm.items.find((it) => it.k === 'int_chest').cx, hm.items.find((it) => it.k === 'int_chest').cy), 'en intérieur : coffre contre le mur laisse circuler dans sa case');
+  const sl = [0, 0]; Bm.clearSpot.hard(B, 0, 0, 2, 0, Bm.BUMP.clear, sl); assert(Math.hypot(sl[0], sl[1]) > 0.45, 'glissement dur hors de la boîte exacte');
 });
 await test('Utiliser un objet sans le déplacer (obj_use.js) : s\'asseoir passe avant soulever, un pas fait lever ; regarder dans la caisse (stock du bourg) ; prendre la lanterne et l\'allumer ; les habitants s\'assoient aux repas', async () => {
   const U = M.obj_use, Mv = M.movables, St = M.state, G = M.grid, GA = M.grip_act, SC = await import(SRC + 'sim_core.js'), GP = await import(SRC + 'gameplay.js'), { SETTLEMENTS } = M.settlement;

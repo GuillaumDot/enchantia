@@ -7,6 +7,7 @@ import { SETTLEMENTS, TC, townCell } from './settlement.js';
 import { townSolid } from './town_solid.js';
 import { LOTS, shapeOf, cellsOf, modelFor } from './room_fit.js';
 import { planRoom } from './room_plan.js';
+import { footOf, footDiscs, cellShut } from './foot.js';
 
 const K = (x, y) => (((x & 0xffff) << 16) | (y & 0xffff)) >>> 0;
 const hv = (x, y, k) => { let h = Math.imul(x | 0, 73856093) ^ Math.imul(y | 0, 19349663) ^ Math.imul(k, 83492791); h = Math.imul(h ^ (h >>> 13), 0x5bd1e995); return ((h ^ (h >>> 15)) >>> 0) / 4294967296; };
@@ -18,7 +19,7 @@ export const ROOM_FR = { house: 'Maison', cottage: 'Chaumière', shack: 'Masure'
 // atteignable). r : { id, x, y (centre des trois premières rangées), w, dp, d (vers la porte), col, in, out, cells, free, items, hy }.
 export const ROOMS = [];
 export const GATES = [];
-const CELL = new Map(), FURN = new Map(), GATE = new Map(), OUT = new Map();
+const CELL = new Map(), FURN = new Map(), SOLID = new Set(), GATE = new Map(), OUT = new Map(), R_DISC = 1.5;
 
 function plan(r) { // meubles en coordonnées monde (cases) ; miroir gauche-droite une maison sur deux
   const [dx, dy] = r.d, th = Math.atan2(dx, dy), mir = hv(r.x, r.y, 9) < 0.5 ? -1 : 1, W = (lx, lz) => [r.x + lx * dy + lz * dx, r.y - lx * dx + lz * dy];
@@ -27,6 +28,14 @@ function plan(r) { // meubles en coordonnées monde (cases) ; miroir gauche-droi
     if (q.tx !== undefined) { const [tx, ty] = W(q.tx * mir, q.tz); it.face = Math.atan2(tx - x, ty - y); } // assis : tourné vers sa table
     r.items.push(it);
     if (q.use) FURN.set(K(cx, cy), it);
+  }
+  const discs = r.items.map((it) => (footOf(it.k) ? footDiscs(it.k, it.x, it.y, it.rot, it.sc, it.sc) : null)), D = [];
+  const share = (nx, ny) => { if (CELL.get(K(nx, ny)) !== r) return -1; let n = 0; for (const Q of discs) if (Q) n += cellShut.share(Q, nx, ny); return n; };
+  for (const [cx, cy] of r.cells) {
+    const k = K(cx, cy), it = FURN.get(k); D.length = 0;
+    if (it && !footOf(it.k)) { SOLID.add(k); continue; }
+    for (const Q of discs) if (Q) for (let i = 0; i < Q.length; i += 3) if (Math.abs(Q[i] - cx * 2) < R_DISC + Q[i + 2] && Math.abs(Q[i + 1] - cy * 2) < R_DISC + Q[i + 2]) D.push(Q[i], Q[i + 1], Q[i + 2]);
+    if (D.length && cellShut.close(D, cx, cy, share)) SOLID.add(k);
   }
   r.free = r.cells.filter((c) => !FURN.has(K(c[0], c[1])));
 }
@@ -74,6 +83,7 @@ for (const t of SETTLEMENTS) { // portails : groupes de cases GATE de l'enceinte
 
 export function roomAt(x, y) { return CELL.get(K(x, y)) || null; } // pièce qui contient la case (murs compris), sinon null
 export function furnAt(x, y) { return FURN.get(K(x, y)) || null; } // meuble qui occupe la case
+furnAt.solid = (x, y) => SOLID.has(K(x, y)); // case vraiment fermée par l'emprise d'un meuble (foot.js)
 export function gateAt(x, y) { return GATE.get(K(x, y)) || null; }
 export function roomById(id) { return ROOMS[id - 1] || null; }
 export function roomByOut(x, y) { return OUT.get(K(x, y)) || null; } // pièce dont (x, y) est le seuil extérieur

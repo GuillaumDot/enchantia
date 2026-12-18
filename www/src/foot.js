@@ -7,7 +7,7 @@
 import { FOOT_DATA, FOOT_MASK } from './foot_data.js';
 
 // body : rayon du corps (m) ; stand : écart au centre de la case où il peut encore se tenir ; step : pas des essais ; edge : pas sur un bord.
-export const FOOTR = Object.freeze({ body: 0.3, stand: 0.6, step: 0.15, edge: 0.1, rects: 6 });
+export const FOOTR = Object.freeze({ body: 0.3, stand: 0.7, step: 0.14, edge: 0.1, rects: 6 });
 const OBJ = /^(prop_|int_|market_stall|forge_anvil|forge_master|brazier|log_fallen|stump|statue|pillar|signpost|torch_wall|tombstone|woodpile|rubble|ore_|campfire|shrine|notice_board|rock_large|boat_|mill$)/;
 const XONLY = /market_stall|prop_well|tomb|woodpile|prop_barrel|prop_crate|signpost|prop_lantern|stump|log_fallen|pillar_broken|int_bench|prop_cart|ore_|boat_row|rubble/; // gfx_town BATCH : instances étirées en x seulement
 const C = 2, DEC = new Map();
@@ -81,6 +81,6 @@ cellShut.share = (D, cx, cy) => { let n = 0; for (let i = 0; i < D.length; i += 
 cellShut.close = (D, cx, cy, there) => {
   const sh = cellShut(D, cx, cy); if (sh <= 1) return sh === 1;
   const here = cellShut.share(D, cx, cy); if (!here) return false;
-  for (let b = 0; b < 4; b++) if (sh & (2 << b)) { const nx = cx + (b === 0 ? 1 : b === 1 ? -1 : 0), ny = cy + (b === 2 ? 1 : b === 3 ? -1 : 0), t = there ? there(nx, ny) : cellShut.share(D, nx, ny); if (here > t || (here === t && !(b & 1))) return true; }
+  for (let b = 0; b < 4; b++) if (sh & (2 << b)) { const nx = cx + (b === 0 ? 1 : b === 1 ? -1 : 0), ny = cy + (b === 2 ? 1 : b === 3 ? -1 : 0), t = there ? there(nx, ny) : cellShut.share(D, nx, ny); if (t >= 0 && (here > t || (here === t && !(b & 1)))) return true; }
   return false;
 };

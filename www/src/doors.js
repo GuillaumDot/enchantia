@@ -29,7 +29,7 @@ function mayEnter(s, self) { // le héros, et quiconque est en combat (il force 
 export function roomBlock(s, x0, y0, x, y, self, plan) {
   const a = roomAt(x0, y0), b = roomAt(x, y);
   if (!a && !b) return 0;
-  if (a === b) return furnAt(x, y) ? 1 : 2;
+  if (a === b) return furnAt.solid(x, y) ? 1 : 2;
   const r = doorLink(x0, y0, x, y);
   if (!r || !mayEnter(s, self)) return 1;
   return plan || self !== s.playerIdx || isOpen(s, r.id) ? 2 : 1;

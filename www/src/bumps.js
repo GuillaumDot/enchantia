@@ -25,10 +25,10 @@ export function bumpReg() { return { f: new Map(), g: new Map(), n: 0 }; }
 export function bumpReset(B, src = 'f', id) {
   if (!B) return;
   if (src === 'f') { B.f.clear(); return; }
-  for (const [k, l] of B.g) { const r = l.filter((e) => e.id !== id); if (r.length) B.g.set(k, r); else B.g.delete(k); }
+  for (const [k, l] of B.g) { const r = l.filter((e) => e.id !== id); if (r.length !== l.length) { if (r.length) B.g.set(k, r); else B.g.delete(k); B.n++; } }
 }
 // Un bourg quitte la scène (gfx_town.dropTown) : ses boîtes (e.tw) partent d'un coup.
-bumpReset.town = (B, tw) => { if (B) for (const [k, l] of B.g) { const r = l.filter((e) => e.tw !== tw); if (r.length !== l.length) { if (r.length) B.g.set(k, r); else B.g.delete(k); } } };
+bumpReset.town = (B, tw) => { if (B) for (const [k, l] of B.g) { const r = l.filter((e) => e.tw !== tw); if (r.length !== l.length) { if (r.length) B.g.set(k, r); else B.g.delete(k); B.n++; } } };
 // Inscrit une bosse : centre (wx, wz) en m, cap yaw, demi-axes ax (le long du cap) et az (en travers), hauteur h, forme dome | log | flat | box.
 export function bumpAdd(B, src, wx, wz, yaw, ax, az, h, shape = 'dome', id = 0) {
   if (!B || !(h > BUMP.pebble * 0.5) || !(ax > 0.05)) return null;
@@ -92,6 +92,13 @@ export function clearSpot(B, tx, tz, fx, fz, lim, rad = BUMP.clear, out = [0, 0]
   });
   return out;
 }
+// Glisse le long des seules boîtes dures (e.sh === 3) sans jamais les traverser (loco.js, zéro alloc).
+clearSpot.hard = (B, x, z, fx, fz, rad = BUMP.clear, out = [0, 0]) => {
+  out[0] = x; out[1] = z;
+  if (!B) return out;
+  for (let k = 0; k < 2; k++) each(B, out[0], out[1], (e) => { if (e.sh === 3) box(e, fx, fz, rad, out); });
+  return out;
+};
 
 function box(e, fx, fz, rad, out) { // sortir de la boîte gonflée du corps : par le bord le plus proche, plutôt du côté d'où l'on vient
   const dx = out[0] - e.x, dz = out[1] - e.z, lx = dx * e.s + dz * e.c, lz = dx * e.c - dz * e.s, A = e.ax + rad, Z = e.az + rad;
