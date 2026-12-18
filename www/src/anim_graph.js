@@ -11,7 +11,7 @@ export const CLEAR = /^(wake|get_up|get_up_fast|get_up_hurt)$/; // gestes qui fi
 
 const POSE = { sleep_turn: 'bed', sit_ground: 'sit', sit_eat: 'sit', sit_drink: 'sit', beg: 'sit', sit_warm: 'sit', sit_rest: 'sit', sit_hug: 'sit', sit_tavern: 'chair', chair_eat: 'chair', chair_drink: 'chair', sleep_curled: 'lie', sleep_bed: 'bed',
   prone: 'prone', kneel: 'kneel', pray: 'kneel', mourn: 'kneel', wash: 'kneel', butcher: 'kneel', rummage: 'kneel', tend_fire: 'kneel', pain_kneel: 'kneel', knock_down: 'down', lie_hurt: 'down', knock_out: 'down', lie_ko: 'down', milk: 'crouch',
-  beg_mercy: 'kneel', propose: 'kneel', cover_head: 'crouch', pick_lock: 'crouch', drive_reins: 'chair', write_sit: 'chair', die_chair: 'chair',
+  ground_guard: 'down', kick_up: 'down', crawl_back: 'down', beg_mercy: 'kneel', propose: 'kneel', cover_head: 'crouch', pick_lock: 'crouch', drive_reins: 'chair', write_sit: 'chair', die_chair: 'chair',
   mend_net: 'sit', fletch: 'sit', meditate: 'sit', rattle_cup: 'sit', gut_fish: 'kneel', pick_low: 'kneel', check_wheel: 'crouch' }; // gestes de métier (clips_trade)
 export const poseOf = (name) => (name ? POSE[name.split('@')[0]] || (HOLDS.test(name) ? 'down' : 'stand') : 'stand'); // « nom@variante » (anim_lib) : la posture du geste d'origine
 
@@ -29,7 +29,7 @@ export function transition(from, to, has, u) {
 const upName = (u) => (UP[u.upK] ? UP[u.upK][0] : null);
 
 // Fondus [entrée, sortie] en secondes : un coup reçu claque, une attaque part vite et retombe souplement, une posture se prend sans hâte.
-const FADES = [[/^(flinch|hit_|stagger|parry|block|dodge|disarm|knock_down|knock_out|topple_|startle|stumble|run_stop|land_)/, 0.07, 0.24], [/^(attack|slash|thrust|punch|kick|chop_down|shield_bash|throw|stab|bow_|jab|cross|uppercut|knee_|elbow_|pommel|lunge|spin_|overhead|sweep_|staff_|hook_|body_blow)/, 0.09, 0.26],
+const FADES = [[/^(flinch|hit_|stagger|parry|block|dodge|disarm|knock_down|knock_out|topple_|startle|stumble|run_stop|land_)/, 0.07, 0.24], [/^(attack|slash|thrust|punch|kick|chop_down|shield_bash|throw|stab|bow_|jab|cross|uppercut|knee_|elbow_|pommel|lunge|spin_|overhead|sweep_|staff_|hook_|body_blow|finish_)/, 0.09, 0.26],
   [/^(wake|get_up|go_prone|lie_down|bed_in|kneel_down|chair_sit|die_|vault)/, 0.2, 0.34], [/^(sit_|sleep|prone|crouch|kneel|pray|mourn|beg|chair_|flee_cower|wash|butcher|rummage|tend_fire|lie_|death|milk|beg_mercy|propose|cover_head|pick_lock|drive_reins|write_sit|lean_)/, 0.4, 0.4]]; // les passages d'abord : « kneel_down » commence comme la tenue « kneel »
 export function fadeOf(name, src) {
   let a = 0.2, b = 0.3;
@@ -80,4 +80,4 @@ export function resolve(name, dir, u, has, pose) {
   return has(name) ? varyOf(name, u, has) : null; // chacun sa façon : âge, métier, richesse, tempérament (gest_vary.js)
 }
 // Gestes qui demandent d'être debout : pris assis, à genoux ou couché, le corps se relève d'abord (anim_flow.js), puis frappe.
-poseOf.rise = /^(attack_\w+|slash_\w+|chop_down|thrust|stab|stab_twin|punch_[lr]|kick|kick_\w+|jab|cross|uppercut|knee_strike|elbow_strike|pommel_strike|lunge_thrust|spin_slash|overhead|sweep_heavy|staff_butt|shield_bash|throw|dodge_\w+|war_cry|taunt|finish_down|draw|push|strain|hug|vault|bow|handshake|back_off|ward_off|flourish|fist_shake|ring_bell|post_notice)$/;
+poseOf.rise = /^(attack_\w+|slash_\w+|chop_down|thrust|stab|stab_twin|punch_[lr]|kick|kick_(?!up)\w+|jab|cross|uppercut|knee_strike|elbow_strike|pommel_strike|lunge_thrust|spin_slash|overhead|sweep_heavy|staff_butt|shield_bash|throw|dodge_\w+|war_cry|taunt|finish_\w+|draw|push|strain|hug|vault|bow|handshake|back_off|ward_off|flourish|fist_shake|ring_bell|post_notice)$/;

@@ -26,8 +26,9 @@ import { GUARD_CLIPS } from './clips_guard.js'; // gardes tournées vers la mena
 import { FALL_CLIPS } from './clips_fall.js'; // assommé, se relever vite ou blessé, hors d'haleine (hit_read, fight_tire)
 import { PNJ_CLIPS } from './clips_pnj.js'; // pied qui se replace, frappe de forge (idle_vary, work_fx)
 import { P2_CLIPS } from './clips_p2.js'; // souffler dans ses mains, sidéré, se tourner en dormant, main sur l'épaule, mains sur les genoux (lot P2)
+import { FIGHT2_CLIPS } from './clips_fight2.js'; // roulade, garde à terre, coup de pied d'en bas, ramper, achever par arme (lot P2)
 
-export const LIB = Object.assign({}, MOVE, LIFE, WORK, ACTS, FIGHT, HURT, SIM, TASK, FLOW, DEF, TOTE_CLIPS, COMBO_CLIPS, VARY_CLIPS, TRADE_CLIPS, DRAW_CLIPS, GUARD_CLIPS, FALL_CLIPS, PNJ_CLIPS, P2_CLIPS);
+export const LIB = Object.assign({}, MOVE, LIFE, WORK, ACTS, FIGHT, HURT, SIM, TASK, FLOW, DEF, TOTE_CLIPS, COMBO_CLIPS, VARY_CLIPS, TRADE_CLIPS, DRAW_CLIPS, GUARD_CLIPS, FALL_CLIPS, PNJ_CLIPS, P2_CLIPS, FIGHT2_CLIPS);
 export const PARTS = ['lo', 'to', 'al', 'ar'];
 const CODE = { hp: 'Hips', sp: 'Spine', ch: 'Chest', nk: 'Neck', hd: 'Head', ua: 'UpperArm', fa: 'LowerArm', ha: 'Hand', th: 'UpperLeg', sh: 'LowerLeg', ft: 'Foot' };
 const BONES = { lo: ['Hips', 'Spine', 'UpperLeg_L', 'LowerLeg_L', 'Foot_L', 'UpperLeg_R', 'LowerLeg_R', 'Foot_R'], to: ['Chest', 'Neck', 'Head'], al: ['UpperArm_L', 'LowerArm_L', 'Hand_L'], ar: ['UpperArm_R', 'LowerArm_R', 'Hand_R'] };
@@ -38,7 +39,7 @@ const _e = new THREE.Euler(), _q = new THREE.Quaternion(), CACHE = new Map(), SP
 export const partOf = (bone) => PART_OF[bone] || null;
 
 function parse(k) { // texte -> Map os -> [[t, valeurs]]
-  const tr = new Map(), add = (b, t, v) => { let a = tr.get(b); if (!a) tr.set(b, (a = [])); a.push([t, v]); };
+  const tr = new Map(), add = (b, t, v) => { let a = tr.get(b); if (!a) tr.set(b, (a = [])); const l = a[a.length - 1]; if (l && l[0] === t) l[1] = v; else a.push([t, v]); }; // un os nommé deux fois au même instant (pose de base puis retouche) : la dernière valeur l'emporte, sinon la clé suivante repartait de la base
   for (const key of k.split(';')) {
     const cut = key.indexOf('|'), t = +key.slice(0, cut);
     for (const tok of key.slice(cut + 1).trim().split(/\s+/)) {

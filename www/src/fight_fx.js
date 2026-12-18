@@ -33,7 +33,7 @@ const rel = (m, o) => { const a = Math.atan2(o.position.x - m.position.x, o.posi
 const shieldOf = (s, i) => !!guardOf(s, i).shield; // bouclier porté, ou vu sur lui (combat_guard)
 const later = (t, fn) => { Q.push({ t, fn }); };
 const heftK = (u) => Math.max(0, Math.min(1, (1 - (u.hvRate || 1)) / 0.28)); // arme lourde pour ce bras (gfx_grip_heft : u.hvRate)
-const PARRY = /^(parry|block)/, EVADE = /^(dodge|duck|slip|hop)/, BACK = { back: 1, n: 2 };
+const PARRY = /^(parry|block)/, EVADE = /^(dodge|duck|slip|hop)/, BACK = { back: 1, n: 2 }, FINISHER = /^finish_/;
 function foeNear(s, i) { // un ennemi au contact (relevé urgent)
   const a = getNpc(s, i, N2), h = !!(a.bitFlags & FL.HOSTILE), x = a.gridX, y = a.gridY;
   for (const j of s.combat.slots || []) { if (j < 0 || j === i) continue; const b = getNpc(s, j, N); if (b.bitFlags & FL.ALIVE && !!(b.bitFlags & FL.HOSTILE) !== h && Math.max(Math.abs(b.gridX - x), Math.abs(b.gridY - y)) <= 1) return true; }
@@ -49,6 +49,7 @@ const gin = (m) => m.userData.gin || (m.userData.gin = { t: -9, part: 0, cut: 0,
 
 function defend(m, a, d, metal, dk) { // la défense part ; au contact : les deux lames reculent (hit_body.deflect), étincelles et bruit du fer si c'est fer contre fer
   const R = m.userData.rig; faceToward(m, a.position.x, a.position.z);
+  if (fightLate.onDef) d = fightLate.onDef(m, a, d) || d; // parade retenue pour la riposte, esquive qui déplace le corps ou roulade (fight_more.js)
   if (!R.play(m, R.has(d) ? d : 'dodge', rel(m, a))) return;
   if (metal || PARRY.test(d)) later(LEAD[d] || 0.14, () => { if (m.parent === null) return; if (PARRY.test(d)) deflect(m, a, dk); if (!metal) return; const x = m.position.x + (a.position.x - m.position.x) * 0.35, z = m.position.z + (a.position.z - m.position.z) * 0.35;
     spawnSparks(S.app.ctx, x, m.position.y + 1.25, z); if (TOUCH.play) TOUCH.play('parry', m); });
@@ -76,10 +77,12 @@ function strike(app, s, e, blow) { // un coup (touché, paré ou manqué) d'un h
   const a = meshOf(app, e.a), m = meshOf(app, e.d); if (e.env) return;
   if (a && a.userData.beast && a.parent !== null) { beastBlow(app, s, e, a, m, blow); return; }
   if (!human(a)) return;
-  const au = a.userData, w = armOf(s, e.a), base = w.base, key = partsOf.key(w), n = e.clip && au.rig.has(e.clip) ? e.clip : pick(au, base, key, e.part); // le geste de la série (combo.js)
-  if (au.rig.has(n)) au.strike = n; au.stkM = (e.fin ? 1 : 0) | (e.t === 'miss' ? 2 : 0); // coup final, coup dans le vide (strike_fx)
-  const c = au.strike || n, t = contact(au, c), k = blow ? (blow.f >= 2.2 ? 2 : blow.f >= 1.2 ? 1 : 0) : 0, hk = Math.max(k, e.fin || HEAVY.test(c) ? 1 : 0);
+  const au = a.userData, w = armOf(s, e.a), base = w.base, key = partsOf.key(w); let n = e.clip && au.rig.has(e.clip) ? e.clip : pick(au, base, key, e.part); // le geste de la série (combo.js)
+  const P = fightLate.pick ? fightLate.pick(s, e, a, m, base, n) : null; if (P) n = P; // achever un homme à terre, riposter après une parade (fight_more.js)
+  if (au.rig.has(n)) au.strike = n; au.stkM = (e.fin ? 1 : 0) | (e.t === 'miss' ? 2 : 0) | (au.ripK ? 4 : 0); // coup final, coup dans le vide, riposte (strike_fx)
+  const c = au.strike || n, t = contact(au, c), k = blow ? (blow.f >= 2.2 ? 2 : blow.f >= 1.2 ? 1 : 0) : 0, hk = Math.max(k, e.fin || HEAVY.test(c) ? 1 : 0, FINISHER.test(c) ? 2 : 0);
   DL.set(e, { t, k: Math.max(k, e.fin ? 1 : 0), back: blow && blow.back, fin: e.fin, limb: e.limb, blow }); LAST.set(e.d, t); if (m) lunge(a, m, famOf(base), n, t, zoneAt.reach(key, n));
+  if (m && fightLate.onBlow) fightLate.onBlow(a, m, c, t, e); // corps à corps : la main saisit la nuque (fight_ring.js)
   if (e.t === 'hit' && m) { const go = () => { halt(a, hk); halt(m, hk); }; if (t > FIGHTFX.min) later(t, go); else go(); } // hit-stop des deux corps au contact (fight_read.stopOf)
   if (m && human(m)) { const g = gin(m); g.t = S.t; g.part = e.part | 0; g.cut = cutOf(c) | 16; g.rel = rel(m, a); }
   tireAdd(a, hk ? 'heavy' : 'blow', heftK(au)); if (e.t === 'hit' && e.dmg) tireAdd(m, 'hit'); // l'échange use (fight_tire)
@@ -140,7 +143,7 @@ const FW = new WeakMap();
 function footwork(s, m, i, fam) {
   const u = m.userData, F = u.rig.flow, nx = FW.get(m) || 0; if (S.t < nx || (F && F.busy > 0) || (u.spd || 0) > 0.3 || u.lgo || u.lateFall) return;
   const h = hash2D(i, (S.t * 4) | 0) >>> 0, L = FOOT[fam] || FOOT0; FW.set(m, S.t + 1.3 + (h % 170) / 100);
-  if (nx && !(getNpc(s, i, N).bitFlags & FL.ASLEEP)) u.rig.play(m, L[(h >>> 8) % L.length]);
+  const c = L[(h >>> 8) % L.length]; if (nx && !(getNpc(s, i, N).bitFlags & FL.ASLEEP) && !(fightLate.onFoot && fightLate.onFoot(m, i, c))) u.rig.play(m, c); // la feinte : l'arme part pour de bon (fight_more.js)
 }
 
 // Chaque image (anim_sim.stepSimAnim).

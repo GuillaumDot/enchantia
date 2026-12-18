@@ -40,6 +40,8 @@ function def(F, name) { // fiche d'un clip : durée, boucle, morceaux, fondus, �
 function part(F, D, p) { return D.mask[p] ? D.clip[p] || (D.clip[p] = libPart(D.name, p, F.rest)) : null; }
 
 function leave(e, T) { if (!e.out) { e.out = true; e.w0 = e.w; e.ft = 0; e.T = Math.max(0.01, T); } }
+// Coupe le geste en cours (feinte : le coup s'arrête au milieu de l'armé, fight_more.js) ; l'inertialisation rattrape la coupure.
+flowPlay.cut = (F, T = 0.2) => { const A = F && F.act; if (!A || A.out) return false; A.then = null; A.rate = 0; leave(A, T); return true; }; // figé là où il s'arrête, le fondu le ramène en garde
 function enter(F, D, tier, dirn, rate, T) { // nouvelle entrée : les autres du même étage lui cèdent la place sur la même durée
   if (F.inert && T < 0.12) { F.pop = Math.max(F.pop || 0, 0.12 + T * 1.6); T = 0.02; } // coup, esquive, chute : le geste part tout de suite, l'écart de pose s'efface en douceur (anim_inert.js)
   const e = { D, tier, t: dirn < 0 ? D.d : D.loop ? F.ph0 * D.d : 0, dirn, rate: D.loop ? rate * (0.9 + F.ph0 * 0.2) : rate, w: 0, w0: 0, ft: 0, T: Math.max(0.01, T), out: false, then: null, lock: false };

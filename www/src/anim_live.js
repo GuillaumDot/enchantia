@@ -78,7 +78,7 @@ export function feedAnimFx(app, ev, hooks) {
       const m = get(e.d), a = get(e.a); if (!m) continue;
       const u = m.userData, dir = a ? rel(m, a.position.x, a.position.z) : undefined;
       u.shield = /^shield/.test(((s.ext[e.d] || {}).gear || {}).off || '');
-      if (flowOf(a) && flowOf(m) && /^(lie_hurt|knock_down)$/.test(u.rig.fu || '')) a.userData.strike = 'finish_down'; // il achève un homme à terre
+      if (flowOf(a) && flowOf(m) && /^(lie_hurt|knock_down|ground_guard)$/.test(u.rig.fu || '') && !/^finish_/.test(a.userData.strike || '')) a.userData.strike = 'finish_down'; // il achève un homme à terre (fight_more : un geste par arme)
       if (!e.dmg) { if (!fightLate(app, e, () => joltBody(m, dir, 0.35))) joltBody(m, dir, 0.35); continue; }
       u.hitK = hitForce(e.dmg, getNpc(s, e.d, N).maxHp, e.crit); u.hitZone = hitZone(e.part);
       const k = 0.6 + u.hitK * 0.45, hk = u.hitK, go = (late) => { joltBody(m, dir, late ? k + (u.hitK | 0) * 0.2 : k); takeHit(s, e, m, a, fightLate.blow(e), Math.max(hk, late ? u.hitK | 0 : 0), dir); };
@@ -111,7 +111,8 @@ export function feedAnimFx(app, ev, hooks) {
       over(get(s.playerIdx), 'draw'); let k = 0;
       for (const i of s.combat.slots || []) { const m = i >= 0 && i !== s.playerIdx && getNpc(s, i, N).bitFlags & FL.HOSTILE ? get(i) : null; if (m && flowOf(m) && k < 2) over(m, k++ ? 'taunt' : 'war_cry'); }
       for (const i of (s.combat.pre && s.combat.pre.sur) || []) { const m = get(i); if (flowOf(m)) over(m, 'stagger_back'); else if (m && m.userData.rig && m.userData.rig.has && m.userData.rig.has('startle')) playAction(m, 'startle'); } // pris au dépourvu (initiative.js)
-    } else if (t === 'talk' || t === 'yield' || t === 'enrage' || t === 'spurn' || t === 'shaken') { const i = t === 'talk' ? e.a : e.idx, m = get(i), g = talkGesture(s, e); if (g && flowOf(m)) { if (t === 'talk') face(m, get(e.d)); over(m, g); } } // retenue au combat (restraint_fx.js)
+    } else if (t === 'yield' && fightLate.own && fightLate.own(e)) continue; // la reddition jouée pas à pas (fight_end.js)
+    else if (t === 'talk' || t === 'yield' || t === 'enrage' || t === 'spurn' || t === 'shaken') { const i = t === 'talk' ? e.a : e.idx, m = get(i), g = talkGesture(s, e); if (g && flowOf(m)) { if (t === 'talk') face(m, get(e.d)); over(m, g); } } // retenue au combat (restraint_fx.js)
     else if (t === 'standoff') { const m = get(e.idx); if (flowOf(m) && !s.combat) { face(m, get(s.playerIdx)); over(m, e.k === 'pass' ? 'nod' : e.idx & 1 ? 'taunt' : 'arms_crossed'); } } // il tient tête, ou il laisse passer (threat.js)
   }
 }

@@ -8,7 +8,7 @@
 // Hit-stop : les deux corps presque figés (vitesse 0,05) 0,04 s (léger), 0,07 s (moyen), 0,10 s (lourd), puis reprise.
 // Garde : vers ce qui menace (haut si le dernier coup visait la tête ou tombait de haut, gauche ou droite selon le côté d'où il
 // venait), tenue 3 s puis retour à la garde neutre ; changement de direction plus lent avec une arme lourde (0,18 à 0,36 s).
-export const READ = Object.freeze({ k1: 0.75, k2: 1.6, pre: 0.04, post: 0.06, k3: [0.6, 2.5], hPre: [0.45, 0.6], hRec: [0.5, 0.7], heft: 0.3, tire: 0.6,
+export const READ = Object.freeze({ k1: 0.75, rip: 1.2, k2: 1.6, pre: 0.04, post: 0.06, k3: [0.6, 2.5], hPre: [0.45, 0.6], hRec: [0.5, 0.7], heft: 0.3, tire: 0.6,
   miss: 0.25, stop: [0.04, 0.07, 0.1], rate: 0.05, hold: 3, tie: 0.5 });
 export const HEAVY = /^(overhead|sweep_heavy|chop_down|spin_slash|lunge_thrust)(@|$)/;
 const clamp = (x, a, b) => (x < a ? a : x > b ? b : x);
@@ -17,11 +17,11 @@ const POINT = /^(stab|stab_twin|thrust|thrust_low|lunge_thrust|attack_spear|cros
 // Comment arrive le coup n (« nom@f » compris) : 1 de haut en bas, 2 revers, 4 en pointe ou droit devant, 8 gaucher (variante miroir).
 export function cutOf(n) { const b = String(n || '').split('@'), c = b[0]; return (DOWN.test(c) ? 1 : 0) | (BACK.test(c) ? 2 : 0) | (POINT.test(c) ? 4 : 0) | ((b[1] || '').includes('l') ? 8 : 0); }
 
-// Vitesse par morceaux d'un coup de durée d, qui porte à ev. o : { heavy, heft 0-1 (lourd pour ce bras), tire 0-1, miss }.
+// Vitesse par morceaux d'un coup de durée d, qui porte à ev. o : { heavy, heft 0-1 (lourd pour ce bras), tire 0-1, miss, rip }.
 export function warpOf(d, ev, o = {}) {
   if (!(d > 0) || !(ev > READ.pre) || ev >= d) return null;
   const t1 = ev - READ.pre, t2 = Math.min(d, ev + READ.post), slow = 1 + READ.heft * clamp(o.heft || 0, 0, 1), tired = 1 + READ.tire * clamp(o.tire || 0, 0, 1);
-  let k1 = READ.k1, k3;
+  let k1 = o.rip ? READ.rip : READ.k1, k3; // riposte : l'arme part plus vite (fight_more.js)
   if (o.heavy) { k1 = t1 / clamp(t1 / 0.6, READ.hPre[0], READ.hPre[1]); k3 = (d - t2) / clamp((d - t2) / 0.8, READ.hRec[0], READ.hRec[1]); }
   else { const left = d - t1 / k1 - (t2 - t1) / READ.k2; k3 = left > 0.02 ? (d - t2) / left : READ.k3[1]; }
   k3 = clamp(k3, READ.k3[0], READ.k3[1]) / tired;

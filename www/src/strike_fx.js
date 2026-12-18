@@ -13,12 +13,12 @@ import { libInfo } from './anim_lib.js';
 import { warpOf, warpT, lockLeft, stopOf, cutOf, HEAVY, READ } from './fight_read.js';
 import { addOf, addAxes, addTurn, addDrop, addUndo } from './rig_add.js';
 
-const O = { heavy: false, heft: 0, tire: 0, miss: false }, NAMES = ['Hips', 'Spine', 'Chest'], UP = addAxes.UP;
+const O = { heavy: false, heft: 0, tire: 0, miss: false, rip: false }, NAMES = ['Hips', 'Spine', 'Chest'], UP = addAxes.UP;
 const sm = (x) => (x <= 0 ? 0 : x >= 1 ? 1 : x * x * (3 - 2 * x)), clamp = (x, a, b) => (x < a ? a : x > b ? b : x);
 const hitOf = (I) => { if (!I || !I.ev) return -1; for (const v of I.ev) if (v[1] === 'hit') return v[0]; return -1; };
 
-function opts(u, n) { // u.stkM : 1 coup final de série (lourd), 2 manqué (fight_fx.strike) ; poids de l'arme pour ce bras (gfx_grip_heft : u.hvRate)
-  const m = u.stkM | 0; O.heavy = HEAVY.test(n) || !!(m & 1); O.miss = !!(m & 2); O.heft = clamp((1 - (u.hvRate || 1)) / 0.28, 0, 1); O.tire = u.tire || 0; return O;
+function opts(u, n) { // u.stkM : 1 coup final de série (lourd), 2 manqué, 4 riposte (fight_fx.strike) ; poids de l'arme pour ce bras (gfx_grip_heft : u.hvRate)
+  const m = u.stkM | 0; O.heavy = HEAVY.test(n) || !!(m & 1); O.miss = !!(m & 2); O.rip = !!(m & 4); O.heft = clamp((1 - (u.hvRate || 1)) / 0.28, 0, 1); O.tire = u.tire || 0; return O;
 }
 flowPlay.warp = (u, n, D) => {
   const W = warpOf(D.d, D.hit, opts(u, n)); if (!W) return null;

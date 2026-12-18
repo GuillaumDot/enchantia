@@ -701,7 +701,7 @@ Object.assign(EXPORTS, {
   gfx_bivouac: 'campDrivers' });
 // <<< mine et corons
 // >>> anim : listes ajoutées à part, pour ne pas heurter les lignes partagées (tools/addmod.mjs)
-CORE.push('fight_read', 'clips_guard', 'hit_read', 'clips_fall', 'climb_land', 'climb_side', 'clips_climb2', 'body_k', 'clips_pnj', 'beast_phase', 'herd_run', 'mob_pose', 'mob_pack', 'clips_p2'); ALL.push('fight_read', 'strike_fx', 'clips_guard', 'hit_read', 'clips_fall', 'rig_add', 'stagger_fx', 'hit_body', 'fight_tire', 'climb_land', 'climb_cog', 'climb_drop', 'climb_side', 'clips_climb2', 'body_k', 'gait_mods', 'clips_pnj', 'idle_vary', 'react_fx', 'talk_body', 'work_fx', 'beast_phase', 'herd_run', 'herd_fx', 'beast_acts', 'beast_pounce', 'mob_pose', 'mob_pack', 'mob_fx', 'clips_p2', 'gait_env', 'idle_mood', 'work_more', 'talk_more');
+CORE.push('fight_read', 'clips_guard', 'hit_read', 'clips_fall', 'climb_land', 'climb_side', 'clips_climb2', 'body_k', 'clips_pnj', 'beast_phase', 'herd_run', 'mob_pose', 'mob_pack', 'clips_p2', 'clips_fight2'); ALL.push('fight_read', 'strike_fx', 'clips_guard', 'hit_read', 'clips_fall', 'rig_add', 'stagger_fx', 'hit_body', 'fight_tire', 'climb_land', 'climb_cog', 'climb_drop', 'climb_side', 'clips_climb2', 'body_k', 'gait_mods', 'clips_pnj', 'idle_vary', 'react_fx', 'talk_body', 'work_fx', 'beast_phase', 'herd_run', 'herd_fx', 'beast_acts', 'beast_pounce', 'mob_pose', 'mob_pack', 'mob_fx', 'clips_p2', 'gait_env', 'idle_mood', 'work_more', 'talk_more', 'clips_fight2', 'fight_more', 'fight_ring', 'fight_end');
 Object.assign(EXPORTS, {
   fight_read: 'READ HEAVY warpOf warpT warpK lockLeft stopOf guardDir guardClip cutOf',
   strike_fx: 'strikeAt halt',
@@ -736,7 +736,11 @@ Object.assign(EXPORTS, {
   gait_env: 'GENV',
   idle_mood: 'IMOOD feedFear',
   work_more: 'WMORE feedWork',
-  talk_more: 'TMORE feedP2' });
+  talk_more: 'TMORE feedP2',
+  clips_fight2: 'FINISH FIGHT2_CLIPS',
+  fight_more: 'FMORE stepMore',
+  fight_ring: 'RING foesNear stepRing',
+  fight_end: 'FEND feedEnd stepEnd' });
 // <<< anim
 // >>> faune : listes ajoutées à part, pour ne pas heurter les lignes partagées (tools/addmod.mjs)
 CORE.push('fauna', 'fauna_seed', 'fauna_ghoul', 'fauna_life', 'fauna_fate', 'fauna_need'); ALL.push('fauna', 'fauna_seed', 'fauna_ghoul', 'fauna_life', 'fauna_fate', 'fauna_need');
@@ -8382,6 +8386,91 @@ await test('PNJ P2, le corps : pente, ivresse, froid, charge qui ballotte, mains
   Q1.step(3); const rp = Q1.u.reach && Q1.u.reach.p; assert(Q1.has('hand_shoulder') && rp && Math.abs(rp.y - 0.95) < 0.01 && Math.hypot(rp.x - 10, rp.z - 21.2) < 0.25 && Q2.u.fcs && Q2.u.fcs.nod, 'consoler : main sur l\'épaule ' + (rp && rp.toArray().map((v) => v.toFixed(2))));
   // branchements
   assert(/u\.slMul \|\| 1/.test(await src('anim_flow')) && /u\.spdX \|\| 0/.test(await src('loco')) && /feedP2\(app, ev\)/.test(await src('anim_sim')) && /P2_CLIPS/.test(await src('anim_lib')), 'branchements');
+});
+await test('Combat P2 : feinte qui s\'arrête, riposte plus vive, esquive qui déplace (roulade si léger), achever par arme, encerclé, garde au sol, corps à corps, désarmé, reddition, fuite', async () => {
+  const AL = await import(SRC + 'anim_lib.js'), AF = await import(SRC + 'anim_flow.js'), AG = await import(SRC + 'anim_graph.js'), FR = M.fight_read, THREE = await import('./vendor/three.module.min.js'), HK = (await import(SRC + 'anim_blend.js')).ANIM_HOOKS;
+  const FX = await import(SRC + 'fight_fx.js'), FM = await import(SRC + 'fight_more.js'), RG = await import(SRC + 'fight_ring.js'), FE = await import(SRC + 'fight_end.js'), C2 = M.clips_fight2, FLT = FX.fightLate;
+  assert(!/three|document\.|window\.|fetch\(|Math\.random/.test(await src('clips_fight2')), 'clips_fight2 pur');
+  // gestes écrits : roulade, au sol, achever par arme (armé haut, coup, maintien)
+  const I = (n) => AL.libInfo(n);
+  for (const n of ['dodge_roll', 'dodge_roll@l', 'ground_guard', 'kick_up', 'crawl_back', ...Object.values(C2.FINISH)]) assert(I(n), 'geste ' + n);
+  assert(I('ground_guard').loop && ['ground_guard', 'kick_up', 'crawl_back'].every((n) => AG.poseOf(n) === 'down') && !AG.poseOf.rise.test('kick_up') && AG.poseOf.rise.test('kick_low') && AG.poseOf.rise.test('finish_heavy') && AG.poseOf('dodge_roll@l') === 'stand', 'au sol : on y reste pour frapper du pied ; on se relève pour achever');
+  for (const n of ['finish_blade_down', 'finish_dagger', 'finish_heavy', 'finish_pole']) { const h = I(n).ev.find((v) => v[1] === 'hit')[0]; assert(h >= 0.6 && I(n).d - h >= 0.6, n + ' : armé ' + h + ' s, maintien et retrait ' + (I(n).d - h).toFixed(2) + ' s'); }
+  // riposte : l'armé part plus vite ; coupe d'un geste : figé puis effacé
+  const W0 = FR.warpOf(0.6, 0.3), W1 = FR.warpOf(0.6, 0.3, { rip: true }); assert(FR.warpT(0.26, W1) < FR.warpT(0.26, W0) * 0.7, 'riposte : armé ' + FR.warpT(0.26, W1).toFixed(3) + ' s au lieu de ' + FR.warpT(0.26, W0).toFixed(3));
+  const sk = new THREE.Object3D(); for (const n of ['Hips', 'Spine', 'Chest', 'Neck', 'Head', 'UpperArm_L', 'LowerArm_L', 'Hand_L', 'UpperArm_R', 'LowerArm_R', 'Hand_R', 'UpperLeg_L', 'LowerLeg_L', 'Foot_L', 'UpperLeg_R', 'LowerLeg_R', 'Foot_R']) { const b = new THREE.Bone(); b.name = n; sk.add(b); }
+  const Fw = AF.createFlow(sk, [], 0.3), Lw = { root: sk, mixer: new THREE.AnimationMixer(sk), rec: new Map(), recs: [] }, uw = { spd: 0, post: 0, lodNear: true }, mw = { rotation: { y: 0 }, userData: uw };
+  const runW = (t) => { for (let k = 0; k < t * 60; k++) { AF.flowStep(Fw, Lw, uw, 1 / 60, mw); Lw.mixer.update(1 / 60); } };
+  runW(0.2); AF.flowPlay(Fw, uw, 'slash_back'); runW(0.1); const A0 = Fw.act, t0 = A0.t; assert(AF.flowPlay.cut(Fw) && A0.out && A0.rate === 0, 'feinte : le geste est coupé'); runW(0.1); assert(A0.t === t0, 'figé où il s\'arrête'); runW(0.2); assert(!Fw.ents.includes(A0) && !AF.flowPlay.cut(Fw), 'puis effacé');
+  const thA = () => 2 * Math.acos(Math.min(1, Math.abs(sk.getObjectByName('UpperLeg_R').quaternion.w))); AF.flowPlay(Fw, uw, 'ground_guard'); runW(0.6); const g1 = thA(); runW(0.5); const g2 = thA();
+  assert(Math.abs(g1 - 1.055) < 0.06 && Math.abs(g2 - g1) < 0.03, `garde au sol : genou monté ${g1.toFixed(2)} puis ${g2.toFixed(2)} rad (un os renommé remplace la pose de base, sans dériver vers elle)`);
+  // un monde, des corps jouets
+  const { createWorldState, getNpc } = M.state, FL = M.data_world.MATH_CAPS.FLAGS, CM = M.data_world.MATH_CAPS.CELL_M, spawn = (s, n) => M.state.dispatchIntent(s, { type: 'spawn', npc: n });
+  const s = createWorldState(43), scene = new THREE.Object3D(), Mp = new Map(), ctx = { entityMeshes: Mp }, app = { state: s, ctx }; M.collide.installCollide(s, M.grid.getCell);
+  const bone = (nm, par, x, y, z) => { const o = new THREE.Bone(); o.name = nm; o.position.set(x, y, z); par.add(o); return o; };
+  const toy = (i, gx, gy) => {
+    const mesh = new THREE.Object3D(), root = new THREE.Object3D(); mesh.add(root); scene.add(mesh); mesh.position.set(gx * CM, 0, gy * CM); const H = bone('Hips', root, 0, 0.9, 0), Ch = bone('Chest', bone('Spine', H, 0, 0.1, 0), 0, 0.2, 0); bone('Head', bone('Neck', Ch, 0, 0.25, 0), 0, 0.1, 0);
+    for (const [sd, bx] of [['L', 0.09], ['R', -0.09]]) { bone('Foot_' + sd, bone('LowerLeg_' + sd, bone('UpperLeg_' + sd, H, bx, -0.05, 0), 0, -0.43, 0), 0, -0.41, 0); bone('Hand_' + sd, bone('LowerArm_' + sd, bone('UpperArm_' + sd, Ch, bx * 2, 0.2, 0), 0, -0.3, 0), 0, -0.27, 0); }
+    const played = [], R = { flow: { act: null, stance: null, lc: { m: 0, p: [1, 0, 0], ph: 0 } }, fu: null, lo: 'idle', has: () => true, play(m, n, d, o) { played.push(n); return true; } };
+    const u = { entityId: i + 1, spd: 0, lodNear: true, rig: R }; mesh.userData = u; Mp.set(i + 1, mesh); mesh.updateMatrixWorld(true);
+    const L = { root }, step = (n, dt = 1 / 30) => { for (let k = 0; k < n; k++) { FM.stepMore(ctx, s, dt); RG.stepRing(ctx, s, dt); FE.stepEnd(ctx, s, dt); HK.rigPre(R, L); mesh.updateMatrixWorld(true); HK.rigPost(R, L, u, dt, mesh); mesh.updateMatrixWorld(true); } };
+    return { mesh, root, R, u, L, played, step, last: () => played.at(-1), has: (n) => played.includes(n), wq: (nm) => root.getObjectByName(nm).getWorldQuaternion(new THREE.Quaternion()) };
+  };
+  const hero = spawn(s, { gridX: 10, gridY: 10 }), b1 = spawn(s, { gridX: 10, gridY: 11, bitFlags: FL.HOSTILE }), b2 = spawn(s, { gridX: 11, gridY: 10, bitFlags: FL.HOSTILE });
+  const H = toy(hero, 10, 10), B1 = toy(b1, 10, 10.5), B2 = toy(b2, 10.6, 10.2); s.combat = { n: 3, slots: [hero, b1, b2] };
+  H.step(1);
+  // parade puis riposte courte et vive contre le même, une fois
+  assert(FLT.onDef(H.mesh, B1.mesh, 'parry_high') === 'parry_high' && H.u.parBy === B1.mesh, 'parade retenue');
+  const rip = FLT.pick(s, { t: 'hit', a: hero, d: b1 }, H.mesh, B1.mesh, 'sword', 'attack_sword');
+  assert(rip === 'slash_rise' && H.u.ripK === 1 && FLT.pick(s, { t: 'hit', a: hero, d: b1 }, H.mesh, B1.mesh, 'sword', 'attack_sword') === null && H.u.ripK === 0, 'riposte : ' + rip + ', une seule fois');
+  FLT.onDef(H.mesh, B1.mesh, 'block_high'); H.step(45); assert(FLT.pick(s, { t: 'hit', a: hero, d: b1 }, H.mesh, B1.mesh, 'fists', 'jab') === null, 'passé 1,2 s : coup ordinaire');
+  // achever un homme à terre : le geste de son arme, les yeux sur lui
+  B1.R.fu = 'lie_hurt'; for (const [b, f] of [['sword', 'finish_blade_down'], ['dagger', 'finish_dagger'], ['axe', 'finish_heavy'], ['spear', 'finish_pole'], ['fists', 'finish_down']]) assert(FLT.pick(s, { t: 'hit', a: hero, d: b1 }, H.mesh, B1.mesh, b, 'jab') === f, 'achever à ' + b + ' : ' + f);
+  assert(H.u.fcs && H.u.fcs.m === B1.mesh && H.u.fcs.pri === 2, 'regard sur la victime'); B1.R.fu = null;
+  // esquive : vrai déplacement (pas de côté 0,6 m, roulade 1,2 m une fois sur trois), moindre fatigué, moitié jambe blessée, retour sur la case
+  const D = toy(spawn(s, { gridX: 20, gridY: 20 }), 20, 20), Da = toy(spawn(s, { gridX: 20, gridY: 21 }), 20, 21); let st = 0, ro = 0, mx = 0;
+  const dodge = (d) => { const r = FLT.onDef(D.mesh, Da.mesh, d); let m = 0; for (let k = 0; k < 30; k++) { D.step(1); if (D.u.lng) m = Math.max(m, Math.hypot(D.u.lng[0], D.u.lng[1])); } return [r, m, D.u.lng ? D.u.lng[0] : 0]; };
+  for (let k = 0; k < 9; k++) { s.tick = k * 7; const [r, m, x] = dodge('dodge_l'); D.step(60); if (/roll/.test(r)) { ro++; assert(r === 'dodge_roll@l' && Math.abs(m - 1.2) < 0.02, 'roulade à gauche ' + m.toFixed(2)); } else { st++; mx = m; assert(r === 'dodge_l' && Math.abs(m - 0.6) < 0.02, 'pas de côté ' + m.toFixed(2)); } assert(!D.u.lng, 'revenu sur sa case'); }
+  assert(st && ro, `${st} pas de côté, ${ro} roulades`);
+  const [rb, mb] = dodge('dodge_back'); let bz = 0; assert(rb === 'dodge_back' && Math.abs(mb - 0.6) < 0.02, 'retrait ' + mb.toFixed(2)); D.step(60);
+  D.u.tire = 1; const [, mt] = dodge('dodge_r'); D.step(60); D.u.tire = 0; D.u.injury = 4; let rl = 0, ml = 9; for (let k = 0; k < 6; k++) { s.tick = k * 7; const [r, m] = dodge('dodge_l'); D.step(60); if (/roll/.test(r)) rl++; ml = Math.min(ml, m); } D.u.injury = 0;
+  assert(Math.abs(mt - 0.36) < 0.02 && !rl && Math.abs(ml - 0.3) < 0.02, `fatigué ${mt.toFixed(2)} m ; jambe blessée ${ml.toFixed(2)} m, jamais de roulade`);
+  spawn(s, { gridX: 21, gridY: 20 }); let rw = 0, mw2 = 0; for (let k = 0; k < 6; k++) { s.tick = k * 7; const [r, m] = dodge('dodge_l'); D.step(60); if (/roll/.test(r)) rw++; mw2 = Math.max(mw2, m); }
+  assert(!rw && mw2 < 0.62, 'quelqu\'un à 1,2 m : pas de roulade, ' + mw2.toFixed(2) + ' m');
+  // feinte : un vrai coup part, l'adversaire mord (parade amorcée), les yeux sur l'arme
+  B1.played.length = 0; H.played.length = 0; assert(FLT.onFoot(H.mesh, hero, 'feint') && H.played.length === 1 && /^(attack|slash|thrust|stab|chop|punch|jab|cross)/.test(H.played[0]) && !FLT.onFoot(H.mesh, hero, 'circle_l'), 'feinte : ' + H.played[0]);
+  H.step(5); assert(B1.has('parry_high') && B1.u.fcs && B1.u.fcs.m === H.mesh, 'il mord : parade amorcée, il regarde l\'arme');
+  // encerclé : buste vers la bissectrice, regard de l'un à l'autre
+  H.mesh.rotation.y = 0; const y0 = 0, seen = new Set(); for (let k = 0; k < 75; k++) { H.step(1); if (H.u.fcs && H.u.fcs.pri === 2) seen.add(H.u.fcs.m); }
+  const tw = new THREE.Euler().setFromQuaternion(H.wq('Chest'), 'YXZ').y - y0, bis = H.u.rgS.bis;
+  assert(H.u.rgS.on && bis > 0.2 && bis < 1.2 && tw > 0.15 && tw <= 0.45 + 1e-6 && seen.has(B1.mesh) && seen.has(B2.mesh), `encerclé : bissectrice ${bis.toFixed(2)}, buste ${tw.toFixed(2)} rad, regarde les deux`);
+  // à terre : garde au sol, coup de pied quand il approche, ramper loin de lui (jamais une jambe blessée)
+  const G = toy(spawn(s, { gridX: 30, gridY: 30 }), 30, 30), Ga = toy(spawn(s, { gridX: 30, gridY: 31, bitFlags: FL.HOSTILE }), 30, 30.55); s.combat.slots.push(G.u.entityId - 1, Ga.u.entityId - 1);
+  G.R.flow.stance = { D: { name: 'lie_hurt' } }; G.step(16); assert(G.has('ground_guard') && G.u.fcs.m === Ga.mesh, 'à terre, il se met en garde au sol');
+  G.R.flow.stance = { D: { name: 'ground_guard' } }; G.step(16); assert(G.has('kick_up'), 'coup de pied quand il approche');
+  G.step(30 * 7); const lg = G.u.lng; assert(G.has('crawl_back') && lg && lg[1] < -0.3 && Math.hypot(lg[0], lg[1]) <= 0.7 + 1e-6, 'il rampe en arrière : ' + (lg ? lg[1].toFixed(2) : '-') + ' m');
+  G.R.flow.stance = null; G.step(60); assert(!G.u.lng && !G.u.gfS, 'relevé : revenu sur sa case');
+  // corps à corps : la main gauche sur la nuque, penchés l'un vers l'autre
+  const s0 = new THREE.Euler().setFromQuaternion(B1.wq('Spine'), 'YXZ').x; FLT.onBlow(B1.mesh, H.mesh, 'knee_strike', 0.3);
+  assert(B1.u.reach && B1.u.reach.hand === 'L' && Math.abs(B1.u.reach.p.y - 1.45) < 0.01 && Math.abs(B1.u.reach.p.z - 20.34) < 0.01 && B1.u.clS && H.u.clS && B1.u.fcs.m === H.mesh && H.u.fcs.m === B1.mesh, 'saisie de la nuque (là où il sera tiré), regards croisés');
+  B1.step(9); const lean = new THREE.Euler().setFromQuaternion(B1.wq('Spine'), 'YXZ').x - s0, pl = H.u.lng ? H.u.lng[1] : 0; B1.step(30);
+  assert(Math.abs(lean) > 0.1 && Math.abs(pl - 0.4) < 0.03 && !B1.u.clS && !H.u.lng, `penché ${lean.toFixed(2)} rad, l'autre tiré de ${pl.toFixed(2)} m, puis relâché`);
+  // désarmé : la main se secoue, les yeux sur l'arme puis sur l'adversaire ; le moral bas recule
+  s.combat.slots = [hero, b1, b2]; M.state.setNpc(s, b2, { moral: 40 }); B2.played.length = 0; FE.feedEnd(app, [{ t: 'disarm', idx: b2 }]); const g0 = { ...B2.u.fcs }; let sh = 0, p0 = null;
+  assert(g0.h === 0 && !g0.m && g0.pri === 2, 'il regarde l\'arme au sol'); B2.step(3);
+  for (let k = 0; k < 10; k++) { B2.step(1); const q = B2.wq('Hand_R'); if (p0) sh = Math.max(sh, q.angleTo(p0)); p0 = q; }
+  B2.step(20); assert(sh > 0.05 && B2.u.fcs.m === H.mesh && B2.has('back_off'), 'la main se secoue (' + sh.toFixed(2) + ' rad), puis l\'adversaire ; moral bas : il recule');
+  // reddition : à genoux si le vainqueur est tout près, debout menton levé si fier, en pleurs si enfant ; le regard par à-coups
+  const Y = (o, near) => { const i = spawn(s, { gridX: 40, gridY: 40, ...o }), T = toy(i, 40, 40); s.combat.slots.push(i); const e = { t: 'yield', idx: i, to: hero }; H.mesh.position.set(40 * CM, 0, 40 * CM + (near ? 1 : 4)); FE.feedEnd(app, [e]); return [T, e]; };
+  const [Y1, e1] = Y({}, true), [Y2] = Y({}, false), [Y3] = Y({ moral: 220 }, false), [Y4] = Y({ ageLife: 1 }, false), [Y5] = Y({ hp: 10 }, false);
+  assert(FLT.own(e1) && Y1.last() === 'beg_mercy' && Y2.last() === 'surrender' && Y3.last() === 'surrender' && Y3.u.ylS.proud && Y4.last() === 'weep' && Y5.last() === 'weep', 'à genoux, mains levées, fier, enfant, blessé');
+  const c0 = new THREE.Euler().setFromQuaternion(Y3.wq('Head'), 'YXZ').x; let down = 0, up = 0; for (let k = 0; k < 120; k++) { Y2.step(1); const f = Y2.u.fcs; if (f && f.m === H.mesh) up++; else if (f && f.h === 0) down++; } Y3.step(30);
+  assert(up > 5 && down > up && new THREE.Euler().setFromQuaternion(Y3.wq('Head'), 'YXZ').x - c0 < -0.1, `regard bas ${down}, vers lui ${up} ; le fier lève le menton`);
+  H.mesh.position.set(40 * CM, 0, 40 * CM + 1); Y2.step(2); assert(Y2.last() === 'beg_mercy', 'il approche : à genoux');
+  // fuite : un pas en arrière en garde, puis des regards par-dessus l'épaule en courant
+  const Rn = toy(b1, 10, 10.5); Rn.played.length = 0; H.mesh.position.set(10 * CM, 0, 10 * CM); FE.feedEnd(app, [{ t: 'rout', idx: b1 }]); assert(Rn.last() === 'step_back', 'il rompt d\'un pas');
+  Rn.u.spd = 3; let lb = 0; for (let k = 0; k < 150; k++) { Rn.u.fcs = null; Rn.step(1); if (Rn.u.fcs && Rn.u.fcs.m === H.mesh) lb++; } assert(lb >= 2 && lb <= 4, lb + ' regards en arrière en 5 s');
+  s.combat = null;
 });
 // <<< tests anim réaliste
 // >>> tests sol sous les objets
