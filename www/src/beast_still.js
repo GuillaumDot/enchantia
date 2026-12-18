@@ -5,7 +5,11 @@ import { GLOBAL_UNIFORMS } from './gfx_materials.js';
 import { ANIM_HOOKS } from './anim_blend.js';
 import { strikeLen, strikePose } from './mob_pose.js'; // frappe du wyrm : recul en S 0,5 s, détente 0,15 s, retour 0,6 s
 
-const PW = {};
+const PW = {}, PB = {};
+// La poule ne bouge pas la tête en marchant : 70 % du coup de tête, le corps (modèle rigide : la racine) reste en arrière de sa course,
+// puis il la rattrape en 30 % ; c : phase du coup de tête (0-1). out.z : retard (m, ≤ 0) ; out.p : bascule en avant au rattrapage (rad).
+const STILLB = Object.freeze({ hold: 0.7, lag: 0.05, pitch: 0.14 });
+function bob(c, out) { const H = STILLB.hold, q = c < H ? 0 : (c - H) / (1 - H), e = q * q * (3 - 2 * q); out.z = c < H ? -STILLB.lag * (c / H) : -STILLB.lag * (1 - e); out.p = STILLB.pitch * Math.sin(q * Math.PI); return out; }
 
 const WAVE = { wyrm: [0.18, 7, 0.04], eel: [0.12, 9, 0] }; // [amplitude X, phase le long du corps, amplitude Y]
 
@@ -48,9 +52,9 @@ export function stillDriver(group, kind) { // pilote procédural d'un modèle ri
       const cyc = Math.sin(t * 0.9), want = spd < 0.15 && !sleep && cyc > 0.2 ? 0.5 + 0.5 * Math.sin(t * 9) : 0; // picore par à-coups à l'arrêt
       const scratch = spd < 0.15 && !sleep && cyc < -0.6 ? Math.sin(t * 11) : 0; // gratte : se dandine d'une patte sur l'autre
       R.peck += (want - R.peck) * Math.min(1, dt * 12);
-      const bobH = Math.max(0, Math.sin(R.ph * Math.PI * 4)) * 0.16 * mv * (1 - R.flap); // la tête avance puis le corps la rattrape
-      group.position.y = R.y0 + (hop + hit * 0.12) * live - R.sit * 0.05;
-      group.rotation.x = (R.peck * 0.75 + bobH - R.flap * 0.25 + R.sit * 0.1) * live;
+      const B = bob((R.ph * 2) % 1, PB), k = mv * (1 - R.flap) * live; // tête stabilisée : le corps tient sur place puis rattrape d'un coup (deux fois par foulée)
+      group.position.z = B.z * k; group.position.y = R.y0 + (hop + hit * 0.12) * live - R.sit * 0.05;
+      group.rotation.x = (R.peck * 0.75 + B.p * k - R.flap * 0.25 + R.sit * 0.1) * live;
       group.rotation.z = R.dead * 1.5 + (scratch * 0.1 + Math.sin(t * 34) * R.flap * 0.22) * live;
       group.rotation.y = (Math.sin(t * 0.6) > 0.7 && spd < 0.15 ? Math.sin(t * 3.1) * 0.5 : 0) * live * (1 - R.sit); // coups de tête de côté
       if (spd > 0.4 && R.ph < 0.08 && u.lodNear && ANIM_HOOKS.footstep && !R.st) ANIM_HOOKS.footstep(mesh);
@@ -65,3 +69,4 @@ export function stillDriver(group, kind) { // pilote procédural d'un modèle ri
   };
   return R;
 }
+stillDriver.bob = bob; stillDriver.B = STILLB; // pour la suite de tests

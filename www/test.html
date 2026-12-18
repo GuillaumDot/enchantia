@@ -8874,6 +8874,18 @@ await test('Grimper P3 : s\'accrocher au cou de la wyrm (Grimpe 20, 4 PA, +25 de
   assert(/clingTurn\(s, cb\)/.test(await src('combat_env')) && /clingAi\(s, idx, best, ap\)/.test(await src('combat_ai')) && /key: 'cling'/.test(await src('ui_tactics')) && /feedCling\(app, ev\)/.test(await src('anim_sim')) && /stepClingFx\(ctx, s, dt\)/.test(await src('anim_sim')) && /clgS\) return true/.test(await src('combat_flow')), 'branché');
   s.combat = null;
 });
+await test('Animaux P3 : la poule garde la tête fixe en marchant (le corps reste en arrière puis rattrape d\'un coup, deux fois par foulée), pas en battant des ailes', async () => {
+  const BS = await import(SRC + 'beast_still.js'), THREE = await import('./vendor/three.module.min.js'), B = BS.stillDriver.B, O = {};
+  BS.stillDriver.bob(0.35, O); const z1 = O.z, p1 = O.p; BS.stillDriver.bob(0.85, O); const p2 = O.p; BS.stillDriver.bob(1 - 1e-9, O);
+  assert(Math.abs(z1 + B.lag / 2) < 1e-9 && p1 === 0 && Math.abs(p2 - B.pitch) < 1e-9 && Math.abs(O.z) < 1e-6, 'tenu, puis rattrapé en basculant');
+  const g = new THREE.Group(), R = BS.stillDriver(g, 'chicken'), mesh = { userData: { entityId: 12, spd: 0.6 } }, dt = 1 / 60, v = 0.6;
+  let hold = 0, nh = 0, thr = 0, nt = 0, zmax = 0, pmax = 0, z0 = 0;
+  for (let k = 0; k < 60 * 4; k++) { R.update(dt, mesh); const c = (R.ph * 2) % 1, w = v * dt + (g.position.z - z0); z0 = g.position.z; if (k < 30) continue;
+    if (c > 0.05 && c < 0.65) { hold += w; nh++; } else if (c > 0.75 && c < 0.95) { thr += w; nt++; } zmax = Math.max(zmax, -g.position.z); pmax = Math.max(pmax, g.rotation.x); }
+  assert(nh && nt && hold / nh < 0.5 * v * dt && thr / nt > 1.8 * v * dt && zmax <= B.lag + 1e-9 && zmax > 0.04 && pmax > 0.1, `tenu ${(hold / nh / dt).toFixed(2)} m/s, rattrapage ${(thr / nt / dt).toFixed(2)} m/s, retard ${zmax.toFixed(3)} m, bascule ${pmax.toFixed(2)}`);
+  mesh.userData.mood = 'flee'; for (let k = 0; k < 60; k++) R.update(dt, mesh); assert(Math.abs(g.position.z) < 2e-3, 'affolée, elle court en battant des ailes : plus de coup de tête');
+  mesh.userData.mood = null; mesh.userData.spd = 0; for (let k = 0; k < 60; k++) R.update(dt, mesh); assert(g.position.z === 0, 'à l\'arrêt : rien');
+});
 // <<< tests anim réaliste
 // >>> tests sol sous les objets
 await test('Sol sous les objets : hors de la fenêtre du relief (64 cases), la hauteur lue est celle du relief — bornes de relais, charrettes, ruines, port, morts, loin du héros ou juste après un saut', async () => {
