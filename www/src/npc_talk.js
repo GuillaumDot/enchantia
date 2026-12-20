@@ -16,6 +16,7 @@ import { ask } from './talk_links.js';
 import { traitsOf } from './hero_traits.js';
 import { jobSay, agree, sleepGreet } from './talk_sense.js';
 import { hello } from './voice.js';
+import { contextGreet } from './talk_vary.js';
 
 const FL = MATH_CAPS.FLAGS, N = {}, M = {}, P = {};
 const g = (f, m, w) => (f ? w : m); // accord : homme, femme
@@ -170,8 +171,8 @@ export function talkGreet(s, i) {
   const seen = talkNotice(s, i); if (seen) return seen;
   if (!knows(s, i, s.playerIdx)) return sizeUp(s, i, s.playerIdx); // la première fois : qui es-tu, toi ?
   const rt = s.rt && s.rt[i], act = rt ? rt.act : '', go = goalOf(s, i), first = go ? go.line.split(/(?<=[.!?])\s/)[0] : '';
-  if (act === 'work' && first) return `Fais vite, j'ai de l'ouvrage. ${first}`;
-  if (act === 'eat') return 'Je mange un morceau. Assieds-toi, si tu veux.';
-  if (act === 'social') return `La journée est finie. ${hello(s, i)}`;
-  return first || hello(s, i); // son salut à lui (voice.js)
+  if (act === 'work' && first) return contextGreet(s, i, `Fais vite, j'ai de l'ouvrage. ${first}`);
+  if (act === 'eat') return contextGreet(s, i, 'Je mange un morceau. Assieds-toi, si tu veux.');
+  if (act === 'social') return contextGreet(s, i, `La journée est finie. ${hello(s, i)}`);
+  return contextGreet(s, i, first || hello(s, i)); // son salut enrichi (voice.js + talk_vary.js)
 }

@@ -6,7 +6,7 @@ import { updateFieldGuide } from './explore.js';
 import { stepSquad } from './squad.js';
 import { tameInfo, feedWild, feedPet, petBeast, doTrick, foodFr } from './taming.js';
 import { RATION, barnOf, deliverHay } from './fodder.js';
-import { steedMenu, steedUse } from './steed.js'; import { aimAt } from './act_rank.js';
+import { steedMenu, steedUse } from './steed.js'; import { aimAt } from './act_rank.js'; import { moreBeastChoices, moreBeastUse } from './interact_more.js';
 
 const FL = MATH_CAPS.FLAGS, N = {};
 const KIND = ['wolf', 'boar', 'bear', 'stag'], FR = ['Loup', 'Sanglier', 'Ours', 'Cerf'];
@@ -41,10 +41,11 @@ export function findBeastAction(s, p) {
       it = { sub: 'pet', label: 'Caresser ' + petName(n), menu };
     } else if (!e.tamed && x && (x.food || (meat && x.kind !== 'stag')) && d <= (x.kind === 'stag' ? 4 : 3)) {
       const tame = x.food && x.skilled ? [{ k: 'tame', label: `Apprivoiser (${foodFr(x.food)})` }] : [{ k: 'lure', label: x.food ? `Amadouer (${foodFr(x.food)})` : 'Lancer de la viande' }];
-      it = { sub: 'attack', label: 'Attaquer …', menu: [{ k: 'attack', label: 'Attaquer' }].concat(tame) }; // bête sauvage : Attaquer d'abord, Amadouer ensuite (Guigui, 2026-12-17)
+      it = { sub: 'attack', label: 'Attaquer …', menu: [{ k: 'attack', label: 'Attaquer' }].concat(tame, moreBeastChoices(s, i, d)) }; // bête sauvage + interactions enrichies
     } else if (hay && d <= 1 && RATION[e.kind] && !e.tamed) { // bête domestique : un peu de foin, ou toute la botte à la grange de son bourg
       const b = barnOf(s, e); it = { sub: 'feed', label: 'Donner du foin', menu: [{ k: 'hay', label: 'Donner du foin' }].concat(b >= 0 ? [{ k: 'barn', label: 'Déposer le foin à la grange' }] : []) };
-    } else if (v === 3 && !e.kind && d <= 4 && !(s.guide.beast & 8)) it = { sub: 'observe', label: 'Observer le cerf', menu: [{ k: 'observe', label: 'Observer' }] };
+    } else if (v === 3 && !e.kind && d <= 4 && !(s.guide.beast & 8)) it = { sub: 'observe', label: 'Observer le cerf', menu: [{ k: 'observe', label: 'Observer' }].concat(moreBeastChoices(s, i, d)) };
+    else if (!e.tamed && d <= 4) it = { sub: 'observe', label: 'Observer ' + (FR[v] || 'la bête'), menu: moreBeastChoices(s, i, d) };
     const a = it ? aimAt(p, n.gridX, n.gridY) : 99; if (a < bd) { bd = a; best = Object.assign(it, { kind: 'beast', idx: i, dist: d }); } // la bête visée (act_rank.js)
   }
   return best;
@@ -54,7 +55,7 @@ const heart = (s, i, r) => (useBeast.heart && r && r.ok ? useBeast.heart(s, i, r
 export function useBeast(s, idx, it, opt) {
   const i = it.idx, n = getNpc(s, i, N), v = n.beastVar & 3, e = ext(s, i), o = opt || it.menu[0].k;
   if (!(n.bitFlags & FL.ALIVE)) return { ok: false, text: 'Trop tard.' };
-  const mo = useBeast.more && useBeast.more(s, idx, i, o); if (mo) return mo;
+  const mo = (useBeast.more && useBeast.more(s, idx, i, o)) || moreBeastUse(s, idx, i, o); if (mo) return mo;
   if (it.sub === 'steed') return steedUse(s, i, o);
   if ((o === 'observe' || o === 'lure' || o === 'tame') && !e.kind && !e.boss) updateFieldGuide(s, 'beast', KIND[v]);
   if (o === 'observe') return heart(s, i, { ok: true, text: `${FR[v]} : ${LORE[v]} (Bestiaire)` });

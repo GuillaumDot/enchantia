@@ -8,12 +8,14 @@ import { resolveDoorAction } from './combat.js';
 import { dropAt, pileAt, findPile, lookOf } from './ground.js'; import { aimAt } from './act_rank.js';
 import { openLoot, takeLoot } from './loot.js';
 import { itemInfo } from './inventory.js';
+import { findMobAction, useMob } from './interact_more.js';
+import { findBedStruct, useBed } from './bed_life.js';
 
 const FL = MATH_CAPS.FLAGS, P = {}, N = {}, OCC = 1 << 20, INT = 1 << 21;
 const NAME = { meat: 'viande', pelt: 'fourrure', hide: 'peau', tusk: 'défense', fat: 'graisse', antler: 'bois de cerf', scale: 'écaille', heart: 'cœur',
   relic: 'relique', ore_silver: 'minerai d\'argent', bones: 'ossements', bread: 'pain', bandage: 'bandage', torch: 'torche', copper: 'cuivre',
   dagger_iron: 'dague en fer', herb: 'herbe médicinale', stone: 'pierre', plank: 'planche', mushroom: 'champignon', arrow: 'flèche', rope: 'corde' };
-const PRI = { pickup: 0, chest: 1, door: 2, rest: 3, grave: 4 };
+const PRI = { pickup: 0, chest: 1, door: 2, bed: 2, rest: 3, mob: 3, grave: 4 };
 const DROPS = [['herb', 2], ['stone', 3], ['plank', 2], ['mushroom', 1], ['rope', 1]];
 const ext = (s, i) => s.ext[i] || (s.ext[i] = { perks: [], traits: [], inv: {}, gear: { weapon: 'fists', armor: null }, spells: {}, points: 0 });
 const lootText = (o) => Object.keys(o).map((k) => `${o[k]} ${NAME[k] || itemInfo(k).label.toLowerCase().replace(/_/g, ' ')}`).join(', '); // le nom du Sac, pas la clé (« épée de fer », pas « sword iron »)
@@ -99,14 +101,18 @@ findWorldObject.all = (s, p) => {
     else if (st.kind === 'grave') it = { kind: 'grave', label: 'Lire', name: 'Tombe' }; // un héros d'avant repose ici (dynasty.js)
     if (it) L.push(Object.assign(it, { sidx: i + 1, x: st.x, y: st.y, dist: d }));
   }
+  const b = findBedStruct(s, p); if (b) L.push(b);
+  const m = findMobAction(s, p); if (m) L.push(m);
   const g = findPile(s, p); // objets au sol : un objet seul se ramasse, un tas s'ouvre (fenêtre de fouille)
   if (g) L.push(Object.assign(g, { label: g.units === 1 ? 'Ramasser' : 'Fouiller', name: pileName(pileAt(s, g.x, g.y)) }));
   return L;
 };
 
 // Exécute l'action sur l'objet ; { ok, text, clip?, loot? }. Le clip du joueur est joué par fx_router (door/chest) ou par l'appelant.
-export function useWorldObject(s, idx, it) {
+export function useWorldObject(s, idx, it, opt) {
   handlers(s);
+  if (it.kind === 'bed') return useBed(s, idx, it.x, it.y, opt || it.sub || 'sleep');
+  if (it.kind === 'mob') return useMob(s, idx, it, opt);
   if (it.kind === 'pickup') { // tout le tas d'un geste (sans écran) ; à l'unité : fenêtre de fouille (loot.js)
     const pile = pileAt(s, it.x, it.y); if (!pile) return { ok: false, text: 'Plus rien ici.' };
     const got = takeLoot(s, idx, openLoot(s, { ref: pile, x: pile.x, y: pile.y })).got;

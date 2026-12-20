@@ -27,7 +27,7 @@ import { hear } from './npc_meet.js';
 import { cartChoices, cartChoose } from './cart_jobs.js';
 import { newsChoices, newsChoose } from './interact_news.js'; import { faceGreet } from './witness_talk.js';
 import { rsvChoices, rsvChoose } from './reserve_talk.js'; // ce qu'il tait, élude ou travestit ; délier sa langue (reserve.js)
-import { memoChoices, memoChoose } from './interact_memo.js'; import { askGreet, memoPrice } from './asks_do.js'; import { bossChoices, bossChoose } from './boss_talk.js'; // souvenirs, questions, savoir, héros, recrue (interact_memo.js)
+import { memoChoices, memoChoose } from './interact_memo.js'; import { askGreet, memoPrice } from './asks_do.js'; import { bossChoices, bossChoose } from './boss_talk.js'; import { moreNpcChoices, moreNpcChoose } from './interact_more.js'; // souvenirs, questions, savoir, héros, recrue (interact_memo.js)
 import { viewChoices, viewChoose } from './views_talk.js'; import { voiced } from './voice.js'; import { homeLine } from './quest_home.js'; // ses avis, sa voix, son logis
 
 const FL = MATH_CAPS.FLAGS, N = {}, P = {};
@@ -100,7 +100,7 @@ export function npcChoices(s, i, mode = 'root') {
   if (GIFTS.some((g) => me.inv[g] > 0)) out.push({ k: 'gift', label: 'Offrir un présent' });
   out.push(...wr.list, ...so.list); // écrits ; dette envers le bourg, cour et demande en mariage, foyer, rachat d'une affaire, embauche
   out.push(...mo.list, ...realmChoices(s, i), ...lawChoices(s, i)); // souvenirs, savoir, héros ; gagne-pain, le roi, aumône, dénonciation, solde avancée, audience (interact_realm.js)
-  out.push(...wardChoices(s, i)); // garde du guet : la veille, un renfort, la permission de monter (interact_ward.js)
+  out.push(...wardChoices(s, i), ...moreNpcChoices(s, i, mode)); // guet + interactions enrichies (interact_more.js)
   if (!e.follow) out.push({ k: 'rob', label: 'Ta bourse ou ta vie !' });
   out.push({ k: 'bye', label: 'Au revoir.' });
   return out;
@@ -144,7 +144,7 @@ function answer(s, i, k) {
   const wa = wardChoose(s, i, k); if (wa) return wa;
   const nw = newsChoose(s, i, k); if (nw) return nw;
   const mc = memoChoose(s, i, k) || lookChoose(s, i, k); if (mc) return mc; // « Comment me trouves-tu ? », recrue qui te méprise ou te craint (interact_look.js)
-  const bc = bossChoose(s, i, k); if (bc) return bc;
+  const bc = bossChoose(s, i, k) || moreNpcChoose(s, i, k); if (bc) return bc;
   if (k === 'bye') return { text: '', close: true };
   if (k === 'back') return { text: 'Autre chose ?', mode: 'root' };
   if (k === 'trade') { shop(s, i); return { text: r === 'smith' ? 'Regarde, c\'est du bon fer.' : 'Voilà ce que j\'ai. Les prix sont honnêtes.', mode: 'trade' }; }
