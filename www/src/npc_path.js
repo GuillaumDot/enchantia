@@ -3,6 +3,7 @@
 // Les autres PNJ ne bloquent qu'au moment du pas (on attend ou on contourne), jamais le calcul du chemin.
 import { setNpc } from './state.js';
 import { politeStep } from './crowd.js';
+import { isBodySolid } from './body_col.js';
 
 const D8 = [[1, 0], [-1, 0], [0, 1], [0, -1], [1, 1], [-1, 1], [1, -1], [-1, -1]];
 const R = 18, W = 2 * R + 1, MAX_NODES = 900;
@@ -12,7 +13,7 @@ const wall = (s, x, y) => !!(s.blocked && s.blocked(x, y)); // décor seul (coll
 // Case occupée par un vivant (hors soi) ou par le joueur.
 export function occupied(s, x, y, self) { // lecture brute des trois champs (state.js : gridX +4, gridY +6, bitFlags +32) : appelée à chaque pas de chacun
   const d = s.dv;
-  for (let j = 0, b = 0; j < s.npcCount; j++, b += 64) if (j !== self && d.getInt16(b + 4, true) === x && d.getInt16(b + 6, true) === y && d.getUint8(b + 32) & 1) return true;
+  for (let j = 0, b = 0; j < s.npcCount; j++, b += 64) if (j !== self && d.getInt16(b + 4, true) === x && d.getInt16(b + 6, true) === y && isBodySolid(s, j)) return true;
   return false;
 }
 

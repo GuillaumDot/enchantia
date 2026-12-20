@@ -4,6 +4,7 @@
 // ni un hostile (pour le héros) ; celui qui vient de céder le passage ne repousse pas aussitôt (pas de ping-pong).
 import { MATH_CAPS } from './data_world.js';
 import { solidAt, occupantAt, blockedAt } from './collide.js';
+import { roomBlock } from './doors.js';
 
 const FL = MATH_CAPS.FLAGS, ROAD = 2, ST = 64, COOL = 30; // 30 pas de simu (3 s) sans renvoyer l'ascenseur
 const cheb = (ax, ay, bx, by) => Math.max(Math.abs(ax - bx), Math.abs(ay - by));
@@ -43,6 +44,7 @@ export function swapPlaces(s, a, b) {
   const [ax, ay] = posOf(s, a), [bx, by] = posOf(s, b);
   if (cheb(ax, ay, bx, by) !== 1) return false;
   if (ax !== bx && ay !== by && (solidAt(s, ax, by) || solidAt(s, bx, ay))) return false;
+  if (roomBlock(s, ax, ay, bx, by, a, 0) === 1 || roomBlock(s, bx, by, ax, ay, b, 0) === 1) return false;
   put(s, a, bx, by); put(s, b, ax, ay); return true;
 }
 

@@ -8,9 +8,10 @@ import { roomAt } from './interiors.js';
 import { iceAt } from './climate.js';
 import { waterWalkable } from './elem_water.js';
 import { getCell } from './grid.js';
+import { isBodySolid, entityBodyR } from './body_col.js';
 
 const FL = MATH_CAPS.FLAGS, ST = 64, OCC = 1 << 20;
-const SOFT_ST = { drop: 1, trap: 1, marker: 1, roof: 1 }; // structures traversables (objets au sol, pièges, toits)
+const SOFT_ST = { drop: 1, trap: 1, marker: 1, roof: 1, road: 1, signpost: 1 }; // structures traversables (objets au sol, pièges, toits, routes, panneaux)
 
 // Décor seul (sans les êtres) : arbre, mur, maison, eau, meuble / coffre / feu posé.
 export function solidAt(s, x, y, wade = false) {
@@ -18,7 +19,7 @@ export function solidAt(s, x, y, wade = false) {
   const v = s.cellAt ? s.cellAt(x, y) : 0;
   if ((v >> 20) & 1 || ((v & 15) === 4 && !iceAt(s, x, y, v) && !(wade && waterWalkable(s, x, y)))) return true; // eau profonde bloque (> mi-corps), gué <= mi-corps accessible à pied ou sur glace
   const sidx = getCell.sidx(v), st = sidx && (v >> 20) & 3 && s.structures ? s.structures[sidx - 1] : null;
-  return !!(st && !st.broken && !SOFT_ST[st.kind] && !(st.kind === 'door_wood' && st.open));
+  return !!(st && !st.broken && !SOFT_ST[st.kind] && !((st.kind === 'door_wood' || st.kind === 'door' || st.kind === 'castle_gate') && st.open));
 }
 
 // Décor vu depuis la case (x0, y0) : dans une maison les murs ne se passent qu'à la porte, les meubles bloquent (doors.js).
@@ -32,7 +33,7 @@ export function occupantAt(s, x, y, self = -1) {
   const dv = s.dv;
   for (let j = 0, b = 0; j < s.npcCount; j++, b += ST) {
     if (j === self || dv.getInt16(b + 4, true) !== x || dv.getInt16(b + 6, true) !== y) continue;
-    const f = dv.getUint32(b + 32, true); if (f & FL.ALIVE && !(f & FL.DEAD)) return j;
+    if (isBodySolid(s, j)) return j;
   }
   return -1;
 }
@@ -48,6 +49,7 @@ export function blockedAt(s, x, y, self) {
   return !(self === s.playerIdx && mateOf(s, o)); // le héros passe : la recrue prend sa place (swapAfterStep)
 }
 
+blockedAt.bodyR = entityBodyR;
 export function installCollide(s, getCell) {
   s.cellAt = (x, y) => getCell(s.grid, x, y);
   s.blocked = (x, y, self) => blockedAt(s, x, y, self);
