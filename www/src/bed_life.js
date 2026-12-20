@@ -24,7 +24,7 @@ export const BED_CFG = Object.freeze({
 
 function bedsOf(rm) {
   if (!rm || !rm.items) return null;
-  if (!rm._beds) rm._beds = rm.items.filter((q) => q.use === 'bed');
+  if (!rm._beds || rm._bedsN !== rm.items.length) { rm._beds = rm.items.filter((q) => q.use === 'bed'); rm._bedsN = rm.items.length; }
   return rm._beds;
 }
 
@@ -95,7 +95,7 @@ export function homeBedFor(s, i, rm, occMap = null) {
   const e = s.ext && s.ext[i];
   if (!e || !e.house) return null;
   const hr = roomAt(e.house[0], e.house[1]);
-  if (!hr || hr.id !== rm.id) return null;
+  if (hr ? hr.id !== rm.id : (e.house[0] !== rm.x || e.house[1] !== rm.y)) return null;
   for (let k = 0; k < beds.length; k++) {
     const b = beds[(i + k) % beds.length];
     const taken = occMap ? (occMap.has(keyXY(b.cx, b.cy)) && occMap.get(keyXY(b.cx, b.cy)) !== i) : (bedOccupant(s, b.cx, b.cy, i) >= 0);
