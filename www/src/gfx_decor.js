@@ -51,7 +51,7 @@ function findTree(ctx, wx, wz) { // l'instance d'arbre plantée sur la case (ava
 }
 
 function fellTree(ctx, wx, wz, px, pz) {
-  const D = ctx.decor || (ctx.decor = { falls: [] }), h = findTree(ctx, wx, wz); if (!h || D.falls.length >= 8) return false;
+  const D = ctx.decor || (ctx.decor = { falls: [], shakes: [] }), h = findTree(ctx, wx, wz); if (!h || D.falls.length >= 8) return false;
   const ims = [];
   for (const src of [h.l.im, h.l.im2]) {
     if (!src || !src.visible || !src.geometry.attributes.position) continue;
@@ -69,12 +69,31 @@ function fellTree(ctx, wx, wz, px, pz) {
 const _c = new THREE.Color();
 
 // Événements du cœur (main.onEvents) : 'placed' / 'harvest' d'interact_env.fell. Retourne le nombre d'effets lancés.
+function shakeRes(ctx, wx, wz) {
+  const D = ctx.decor || (ctx.decor = { falls: [], shakes: [] }), h = findTree(ctx, wx, wz);
+  if (!h || D.shakes.length >= 12) return;
+  h.l.im.getMatrixAt(h.i, _m);
+  D.shakes.push({ l: h.l, i: h.i, m0: _m.clone(), t: 0, dur: 0.28 });
+}
+
 export function feedDecorFx(app, ev) {
   const ctx = app.ctx; let k = 0; if (!ctx || !ctx.scene) return 0;
   for (const e of ev) {
+    if (e.t === 'res_hit') {
+      const wx = e.x * 2, wz = e.y * 2, y = ctx.hmap ? groundSmooth.cell(ctx.hmap, e.x, e.y) || 0 : 0;
+      k++;
+      if (e.kind === 'tree') { shakeRes(ctx, wx, wz); spawnDebris(ctx.phys, wx, y + 0.6, wz, 5, 2.2, 0x9a7a4a); spawnParticles(ctx.vfx, 'dust', wx, y + 1.4, wz, 4, 0.5, 0.7); }
+      else {
+        const sc = Math.max(0.55, 0.65 + 0.35 * ((e.hp | 0) / Math.max(1, e.maxHp | 0)));
+        const bo = ctx.build && ctx.build.objs && ctx.build.objs.get('o' + e.x + ',' + e.y);
+        if (bo) bo.scale.setScalar(sc);
+        spawnDebris(ctx.phys, wx, y + 0.3, wz, 7, 3.0, 0x77726a); spawnParticles(ctx.vfx, 'sparks', wx, y + 0.5, wz, 4, 0.4, 1.4); spawnDecal(ctx.vfx, DECAL_KINDS.crack, wx, wz, 0.9);
+      }
+      continue;
+    }
     if (e.t !== 'placed' || e.kind !== 'harvest') continue;
-    const wx = e.x * 2, wz = e.y * 2, pm = ctx.entityMeshes.get(app.state.playerIdx + 1), y = ctx.hmap ? groundSmooth.cell(ctx.hmap, e.x, e.y) || 0 : 0; 
-    if (e.sub === 'tree') k += fellTree(ctx, wx, wz, pm ? pm.position.x : wx - 1, pm ? pm.position.z : wz);
+    const wx = e.x * 2, wz = e.y * 2, actM = (e.by >= 0 ? ctx.entityMeshes.get(e.by + 1) : null) || ctx.entityMeshes.get(app.state.playerIdx + 1), y = ctx.hmap ? groundSmooth.cell(ctx.hmap, e.x, e.y) || 0 : 0;
+    if (e.sub === 'tree') k += fellTree(ctx, wx, wz, actM ? actM.position.x : wx - 1, actM ? actM.position.z : wz);
     else if (e.sub === 'bush') { k++; spawnDebris(ctx.phys, wx, y + 0.2, wz, 8, 2.2, 0x3f5a2a); spawnParticles(ctx.vfx, 'dust', wx, y + 0.5, wz, 5, 0.6, 0.8); spawnDecal(ctx.vfx, DECAL_KINDS.leaves, wx, wz, 1.2); }
     else { k++; spawnDebris(ctx.phys, wx, y + 0.3, wz, 14, 4.2, 0x77726a); spawnParticles(ctx.vfx, 'dust', wx, y + 0.6, wz, 10, 0.9, 1.4, { size: 0.9 }); spawnParticles(ctx.vfx, 'sparks', wx, y + 0.7, wz, 4, 0.5, 1.6); spawnDecal(ctx.vfx, DECAL_KINDS.crack, wx, wz, 1.4); }
   }
@@ -84,7 +103,18 @@ export function feedDecorFx(app, ev) {
 // Chaque image : arbres en train de tomber.
 export function stepDecor(ctx, dt) {
   stepTread(ctx, dt);
-  const D = ctx.decor; if (!D || !D.falls.length) return 0;
+  const D = ctx.decor; if (!D) return 0;
+  if (D.shakes && D.shakes.length) {
+    for (let i = D.shakes.length - 1; i >= 0; i--) {
+      const sh = D.shakes[i]; sh.t += dt;
+      sh.m0.decompose(_p, _q, _s);
+      if (sh.t < sh.dur) { _ax.set(0, 0, 1); _f.setFromAxisAngle(_ax, Math.sin(sh.t * 55) * 0.045 * (1 - sh.t / sh.dur)); _q.premultiply(_f); }
+      _m.compose(_p, _q, _s);
+      for (const im of [sh.l.im, sh.l.im2]) { if (im && sh.i < sh.l.n) { im.setMatrixAt(sh.i, _m); im.instanceMatrix.needsUpdate = true; } }
+      if (sh.t >= sh.dur) D.shakes.splice(i, 1);
+    }
+  }
+  if (!D.falls.length) return 0;
   for (let i = D.falls.length - 1; i >= 0; i--) {
     const f = D.falls[i]; f.t += dt;
     const end = FELL.shake + FELL.fall, sink = Math.max(0, (f.t - end - 0.5) / FELL.sink);

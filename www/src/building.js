@@ -13,7 +13,11 @@ const MOD = {
   // kit intérieur Bloc 5 (modèles int_*, gfx_build.js)
   chair: { hp: 25, dt: 0, burn: true, furniture: true }, rug: { hp: 10, dt: 0, burn: true, furniture: true }, candelabra: { hp: 30, dt: 2, burn: false, furniture: true },
   bookshelf: { hp: 60, dt: 1, burn: true, furniture: true, block: true, cover: 2 }, cupboard: { hp: 60, dt: 1, burn: true, furniture: true, block: true, cover: 2 },
-  alchemy_table: { hp: 50, dt: 1, burn: true, furniture: true, cover: 1 }
+  alchemy_table: { hp: 50, dt: 1, burn: true, furniture: true, cover: 1 },
+  castle_wall: { hp: 500, dt: 16, burn: false, block: true, cover: 2 }, castle_gate: { hp: 420, dt: 12, burn: false, block: true, cover: 2, door: true, gate: true },
+  house: { hp: 360, dt: 8, burn: true, block: true, cover: 2, bed: true }, well: { hp: 260, dt: 10, burn: false, block: true, cover: 1, water: true },
+  wood_pile: { hp: 140, dt: 3, burn: true, block: true, cover: 1 }, signpost: { hp: 60, dt: 1, burn: true, block: false, sign: true },
+  road: { hp: 200, dt: 12, burn: false, block: false, road: true }, door: { hp: 90, dt: 3, burn: true, block: true, cover: 2, door: true }
 };
 const FLAG_OCC = 1 << 20, FLAG_INT = 1 << 21, FLAG_INTERIOR = 1 << 23;
 const ext = (s, i) => s.ext[i] || (s.ext[i] = { perks: [], traits: [], inv: {}, gear: { weapon: 'fists', armor: null }, spells: {}, points: 0 });
@@ -52,7 +56,8 @@ export function placeModule(s, idx, kind, x, y, opts = {}) {
   let nv = v;
   if (def.block) nv = (nv | FLAG_OCC) >>> 0;
   if (def.cover) nv = ((nv & ~(3 << 10)) | (def.cover << 10)) >>> 0;
-  if (def.door || def.furniture || def.light) nv = (nv | FLAG_INT) >>> 0;
+  if (def.door || def.furniture || def.light || def.water || def.sign || def.bed) nv = (nv | FLAG_INT) >>> 0;
+  if (def.road) nv = ((nv & ~15) | 2) >>> 0;
   if (!def.roof) nv = ((nv & 0x00ffff8f) | (sidx << 24)) >>> 0; // l'élément (sang, huile…) cède l'octet haut à la structure
   setCell(s.grid, x, y, nv);
   if (def.roof) checkRoof(s, x, y);
