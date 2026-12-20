@@ -1038,6 +1038,14 @@ Object.assign(EXPORTS, {
   vfx_elem: 'createElemFx spawnPuff feedElemFx stepElemFx',
   audio_elem: 'ELEM_MIX stepElemAudio feedElemAudio wireElemAudio' });
 // <<< assets v22.2
+// >>> dialogues-mobs-lits : listes ajoutées à part, pour ne pas heurter les lignes partagées (tools/addmod.mjs)
+CORE.push('talk_vary', 'interact_more', 'mob_spawn', 'bed_life'); ALL.push('talk_vary', 'interact_more', 'mob_spawn', 'bed_life');
+Object.assign(EXPORTS, {
+  talk_vary: 'pickFresh timeSlot weatherSlot contextGreet chatLine ambientBark',
+  interact_more: 'moreNpcChoices moreNpcChoose moreBeastChoices moreBeastUse findMobAction useMob',
+  mob_spawn: 'MOB_CFG isNightHour nearTownSafe isValidMobSpot mobCounts spawnMobUnit stepMobSpawn',
+  bed_life: 'BED_CFG bedMenu bedOccupant useBed findBedStruct homeBedFor wakeNpcInBed stepNpcBeds' });
+// <<< dialogues-mobs-lits
 const assert = (c, m) => { if (!c) throw new Error(m || 'assertion'); };
 async function test(name, fn) { try { await fn(); results.push([true, name]); } catch (e) { results.push([false, name, e && (e.stack || e.message) || String(e)]); } }
 const src = (m) => (globalThis.__readSrc ? globalThis.__readSrc(m) : fetch(SRC + m + '.js').then((r) => r.text()));
@@ -11307,6 +11315,132 @@ await test('Assets v22.2 : modèles, eau et sol humide, feu, vapeur, vent, inter
   }
 });
 // <<< tests assets v22.2
+// >>> tests dialogues-mobs-lits v22.3
+await test('Dialogues variés : anti-répétition déterministe et variation contexte (heure/météo/métier/relation)', async () => {
+  const TV = M.talk_vary, s = createWorldState(7);
+  const hero = spawn(s, { gridX: 0, gridY: 0, bitFlags: FL.PLAYER | FL.ALIVE }); s.playerIdx = hero;
+  const npc = spawn(s, { gridX: 1, gridY: 0, bitFlags: FL.ALIVE | FL.CIVIL, fatigue: 20 });
+  s.ext[npc] = { perks: [], traits: [], inv: {}, gear: { weapon: 'fists', armor: null }, spells: {}, points: 0, op: 0, job: 'guard' };
+  const pool = ['A', 'B', 'C', 'D'], picks = [];
+  for (let k = 0; k < 6; k++) picks.push(TV.pickFresh(s, npc, 'demo', pool, 1));
+  for (let k = 1; k < picks.length; k++) assert(picks[k] !== picks[k - 1], 'anti-répétition consécutive (' + picks.join(',') + ')');
+  assert(TV.timeSlot(6 * 60) === 'dawn' && TV.timeSlot(12 * 60) === 'day' && TV.timeSlot(19 * 60) === 'eve' && TV.timeSlot(23 * 60) === 'night', 'créneaux horaires');
+  s.weather = 2; assert(TV.weatherSlot(s, 0, 0) === 'rain', 'météo pluie');
+  s.weather = 4; assert(TV.weatherSlot(s, 0, 0) === 'fog', 'météo brouillard');
+  s.minute = 22 * 60; s.weather = 2;
+  const g1 = TV.contextGreet(s, npc, 'Salut.'), g2 = TV.contextGreet(s, npc, 'Salut.');
+  assert(g1.length > 6 && g2.length > 6 && g1 !== g2, 'salutations contextuelles variées');
+  const c1 = TV.chatLine(s, npc), c2 = TV.chatLine(s, npc);
+  assert(c1 && c2 && c1 !== c2, 'causeries variées sans répétition');
+});
+
+await test('Interactions enrichies : PNJ, animaux (pister/apaiser/offrir/effrayer) et mobs (jauger/distraire/intimider/parlementer)', async () => {
+  const IM = M.interact_more, s = createWorldState(7);
+  const hero = spawn(s, { gridX: 0, gridY: 0, hp: 60, maxHp: 60, copper: 40, bitFlags: FL.PLAYER | FL.ALIVE }); s.playerIdx = hero;
+  s.ext[hero] = { perks: [], traits: [], inv: { bread: 2, meat: 2 }, gear: { weapon: 'sword_iron', armor: null }, spells: {}, points: 0 };
+  // PNJ
+  const npc = spawn(s, { gridX: 1, gridY: 0, hp: 40, maxHp: 40, hunger: 120, thirst: 100, bitFlags: FL.ALIVE | FL.CIVIL });
+  s.ext[npc] = { perks: [], traits: [], inv: {}, gear: { weapon: 'fists', armor: null }, spells: {}, points: 0, op: -10 };
+  const ch = IM.moreNpcChoices(s, npc, 'root').map((x) => x.k);
+  assert(ch.includes('m_chat') && ch.includes('m_share') && ch.includes('m_rumor') && ch.includes('m_calm'), 'choix PNJ enrichis présents');
+  const sh = IM.moreNpcChoose(s, npc, 'm_share');
+  assert(sh && sh.text && s.ext[hero].inv.bread === 1 && s.ext[npc].op === -2, 'partage de vivres réduit la faim et améliore la relation');
+  const cl = IM.moreNpcChoose(s, npc, 'm_calm');
+  assert(cl && s.ext[npc].op > -2, 'apaiser la tension augmente la relation');
+  // Animal
+  const wolf = spawn(s, { gridX: 2, gridY: 0, hp: 28, maxHp: 28, beastVar: 0, bitFlags: FL.ALIVE | FL.BEAST });
+  s.ext[wolf] = { perks: [], traits: [], inv: {}, gear: { weapon: 'fists', armor: null }, spells: {}, points: 0, kind: 'wolf', den: [10, 10] };
+  assert(IM.moreBeastChoices(s, wolf, 2).some((x) => x.k === 'b_shoo'), 'choix animal enrichis');
+  const tr = IM.moreBeastUse(s, hero, wolf, 'b_track');
+  assert(tr && tr.ok && tr.text.includes('Loup'), 'observer/pister bête');
+  const so = IM.moreBeastUse(s, hero, wolf, 'b_soothe');
+  assert(so && so.ok && s.ext[wolf].calm > s.tick, 'apaiser bête');
+  const sf = IM.moreBeastUse(s, hero, wolf, 'b_shoo');
+  assert(sf && sf.ok && (getNpc(s, wolf).bitFlags & FL.FLEE), 'effrayer bête sans combat + fuite');
+  // Mob hostile
+  const mob = spawn(s, { gridX: 3, gridY: 0, hp: 15, maxHp: 40, moral: 70, copper: 5, bitFlags: FL.ALIVE | FL.HOSTILE });
+  s.ext[mob] = { perks: [], traits: [], inv: {}, gear: { weapon: 'sword_iron', armor: null }, spells: {}, points: 0, kind: 'brigand', mobRole: 'raider' };
+  const act = IM.findMobAction(s, getNpc(s, hero));
+  assert(act && act.kind === 'mob' && act.menu.length === 4, 'action mob hostile trouvée avec 4 choix');
+  const gg = IM.useMob(s, hero, act, 'mob_gauge');
+  assert(gg.ok && gg.text.includes('15/40'), 'jauger mob révèle PV et état');
+  const ds = IM.useMob(s, hero, act, 'mob_distract');
+  assert(ds.ok && s.wt && s.wt.sense && s.wt.sense.sounds.length > 0, 'distraire mob émet un son dans npc_sense');
+  const pl = IM.useMob(s, hero, act, 'mob_parley');
+  assert(pl.ok && getNpc(s, hero).copper === 25 && !(getNpc(s, mob).bitFlags & FL.HOSTILE), 'parlementer paie le passage et calme le bandit');
+  setNpc(s, mob, { bitFlags: FL.ALIVE | FL.HOSTILE }); s.ext[mob].calm = 0;
+  const it = IM.useMob(s, hero, act, 'mob_intimidate');
+  assert(it.ok && (getNpc(s, mob).bitFlags & FL.FLEE), 'intimider un mob blessé le fait fuir');
+});
+
+await test('Génération mobs : sécurité bourgs, eau profonde, jour/nuit, rôles et caps', async () => {
+  const MS = M.mob_spawn, EW = M.elem_water, G = M.grid, ST = M.settlement;
+  const s = createWorldState(7); M.collide.installCollide(s, G.getCell);
+  const hero = spawn(s, { gridX: 120, gridY: 120, bitFlags: FL.PLAYER | FL.ALIVE }); s.playerIdx = hero;
+  assert(MS.isNightHour(22 * 60) && MS.isNightHour(3 * 60) && !MS.isNightHour(12 * 60), 'détection jour/nuit');
+  const t0 = ST.SETTLEMENTS[0];
+  assert(MS.nearTownSafe(t0.x, t0.y) && !MS.isValidMobSpot(s, t0.x, t0.y, 1.7, false), 'jamais de spawn hostile dans un bourg');
+  // Eau profonde rejetée
+  let deep = null;
+  for (let y = -90; y <= 90 && !deep; y++) for (let x = -90; x <= 90 && !deep; x++) {
+    if (EW.waterDepthAt(s, x, y) > 1.2 && !MS.nearTownSafe(x, y)) deep = [x, y];
+  }
+  assert(deep && !MS.isValidMobSpot(s, deep[0], deep[1], 1.7, false), 'jamais de spawn mob en eau profonde (> 0,5 * hauteur corps)');
+  s.minute = 23 * 60; s.day = 2;
+  const n1 = MS.stepMobSpawn(s, 1);
+  assert(n1 >= 0 && n1 <= MS.MOB_CFG.maxPerCycle, 'renouvellement nocturne borné par maxPerCycle (' + n1 + ')');
+  const cnt = MS.mobCounts(s);
+  assert(cnt.wolf <= MS.MOB_CFG.caps.wolf && cnt.bandit <= MS.MOB_CFG.caps.bandit && cnt.ghoul <= MS.MOB_CFG.caps.ghoul, 'effectifs sous les plafonds MOB_CFG.caps');
+});
+
+await test('Lits héros & PNJ avec maison : dormir/sieste/allongé pour le héros, coucher nocturne et réveil matin/bruit pour les PNJ', async () => {
+  const BL = M.bed_life, IN = M.interiors, RU = M.room_use || await import(SRC + 'room_use.js'), NS = M.npc_sense, G = M.grid, SC = M.sim_core || await import(SRC + 'sim_core.js'), NL = M.npc_look || await import(SRC + 'npc_look.js');
+  const s = createWorldState(7); M.collide.installCollide(s, G.getCell);
+  SC.populateWorld(s, { name: 'Veilleur' }); SC.installSim(s);
+  const hero = s.playerIdx;
+  // Trouve un PNJ civil possédant une maison avec au moins un lit
+  let owner = -1, rm = null, bed = null;
+  for (let i = 0; i < s.npcCount; i++) {
+    if (i === hero) continue;
+    const e = s.ext[i]; if (!e || !e.house || !(getNpc(s, i).bitFlags & FL.CIVIL)) continue;
+    if (NL.npcRole(getNpc(s, i), e) === 'guard') continue;
+    const r = IN.roomAt(e.house[0], e.house[1]);
+    const b = r && BL.homeBedFor(s, i, r);
+    if (b) { owner = i; rm = r; bed = b; break; }
+  }
+  assert(owner >= 0 && rm && bed, 'PNJ avec maison et lit attitré trouvé');
+  // Nuit : le PNJ ayant une maison va dormir dans son lit et récupère sa fatigue
+  s.minute = 23 * 60; s.tick = 100;
+  setNpc(s, owner, { gridX: rm.in[0], gridY: rm.in[1], fatigue: 160, bitFlags: getNpc(s, owner).bitFlags & ~FL.ASLEEP });
+  const sleeping = BL.stepNpcBeds(s);
+  const onNight = getNpc(s, owner);
+  assert(sleeping >= 1 && onNight.gridX === bed[0] && onNight.gridY === bed[1] && (onNight.bitFlags & FL.ASLEEP), 'PNJ avec maison couché dans son lit la nuit');
+  s.tick = 110; BL.stepNpcBeds(s);
+  assert(getNpc(s, owner).fatigue < 160, 'fatigue du PNJ réduite pendant le sommeil dans son lit');
+  // Bruit fort via npc_sense réveille le PNJ couché
+  NS.emitSound(s, bed[0] + 1, bed[1], 10, 'shout', hero);
+  BL.stepNpcBeds(s);
+  assert(!(getNpc(s, owner).bitFlags & FL.ASLEEP), 'bruit fort réveille le PNJ endormi dans son lit');
+  // Matin : le PNJ quitte l'état endormi
+  setNpc(s, owner, { bitFlags: getNpc(s, owner).bitFlags | FL.ASLEEP });
+  s.minute = 8 * 60; s.tick = 300;
+  BL.stepNpcBeds(s);
+  assert(!(getNpc(s, owner).bitFlags & FL.ASLEEP), 'réveil propre le matin');
+  // Héros utilise le lit (menu, s'allonger, dormir) + lit construit
+  setNpc(s, owner, { gridX: rm.in[0], gridY: rm.in[1] });
+  setNpc(s, hero, { gridX: bed[0] + 1, gridY: bed[1], fatigue: 180, hp: 30, maxHp: 60, cold: 80 });
+  s.minute = 22 * 60;
+  const menu = BL.bedMenu(s);
+  assert(menu.length === 3 && menu.some((m) => m.k === 'lie') && menu.some((m) => m.k === 'nap'), 'menu du lit complet');
+  const lie = BL.useBed(s, hero, bed[0], bed[1], 'lie');
+  assert(lie.ok && getNpc(s, hero).gridX === bed[0] && getNpc(s, hero).gridY === bed[1] && (getNpc(s, hero).bitFlags & FL.ASLEEP), 'héros allongé sur le lit');
+  const slp = RU.useRoom(s, hero, { kind: 'room', sub: 'bed', rid: rm.id, x: bed[0], y: bed[1] }, 'sleep');
+  assert(slp.ok && getNpc(s, hero).fatigue === 0 && getNpc(s, hero).hp > 30 && getNpc(s, hero).cold === 0, 'dormir dans le lit restaure fatigue/vie/froid');
+  s.structures.push({ uid: 99999, kind: 'bed', x: bed[0] + 2, y: bed[1], broken: false });
+  setNpc(s, hero, { gridX: bed[0] + 1, gridY: bed[1] });
+  assert(BL.findBedStruct(s, getNpc(s, hero)) !== null, 'lit construit par le joueur détecté et utilisable');
+});
+// <<< tests dialogues-mobs-lits v22.3
 const ok = results.filter((r) => r[0]).length;
 const lines = results.map((r) => (r[0] ? '✅ ' : '❌ ') + r[1] + (r[2] ? '\n   ' + r[2] : ''));
 globalThis.__RESULTS__ = { ok, total: results.length, lines };
