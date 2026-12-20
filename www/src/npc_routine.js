@@ -8,7 +8,7 @@ import { stepPath, occupied } from './npc_path.js';
 import { reactOf } from './npc_react.js';
 import { haulOf } from './haul.js';
 import { roomAt } from './interiors.js';
-import { roomEnter, roomStay, roomLeave, roomWalkUse, pickSpot } from './room_walk.js';
+import { roomEnter, roomStay, roomLeave, roomWalkUse, pickSpot } from './room_walk.js'; import { homeBedFor } from './bed_life.js';
 import { WATCH_SCHED, wardKind, isGuardKind, isSentryKind, dozing } from './ward.js';
 import { postOf } from './ward_posts.js';
 import { goUp } from './ward_wall.js';
@@ -186,7 +186,7 @@ export function npcActivity(s, idx) {
 }
 
 // Le PNJ i dort-il à cette heure ? (stepAmbientLife : hors de la bulle, mêmes horaires que la routine, loups nocturnes compris)
-pickSpot.own = (s, i, rm) => (stepNpcRoutines.bed ? stepNpcRoutines.bed(s, i, rm) : null); // son lit au dortoir (barracks.bunkFor, posé par kingdom.js)
+pickSpot.own = (s, i, rm) => (stepNpcRoutines.bed && stepNpcRoutines.bed(s, i, rm)) || homeBedFor(s, i, rm); // dortoir ou lit attitré de sa maison
 
 stepNpcRoutines.sleeps = (s, i, n) => {
   const e = s.ext && s.ext[i]; if (e && (e.follow || e.tamed || e.go)) return false; // éclaireur en route, compagnon : il vit au rythme du héros, pas à celui de son espèce

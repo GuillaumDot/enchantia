@@ -48,7 +48,7 @@ import { installPasture, stepPastureDay } from './pasture.js'; import { stepFore
 import { stepDeadwoodDay } from './deadwood.js'; import { stepNeedUseDay } from './need_use.js'; // bois mort, promesses tenues
 import { installMind, stepMind } from './mind.js'; // cerveau commun : chaque PNJ choisit ses actes parmi les verbes du héros
 import { installBoss, stepBoss } from './boss_tick.js';
-import { stepElemTime } from './elem_decay.js'; import { stepNpcSense } from './npc_sense.js'; import { stepWork } from './work_act.js'; // travailler pour un patron, faire route ensemble (boss_*.js, travel_with.js)
+import { stepElemTime } from './elem_decay.js'; import { stepNpcSense } from './npc_sense.js'; import { stepWork } from './work_act.js'; import { stepMobSpawn } from './mob_spawn.js'; import { stepNpcBeds } from './bed_life.js'; // travailler pour un patron, faire route ensemble (boss_*.js, travel_with.js)
 import { LINK as CART_LINK } from './cart_road.js'; import * as relief from './relief.js'; import * as heft from './heft.js'; import * as owner from './owner.js';
 Object.assign(CART_LINK, { relief, heft, owner }); // rouliers : pente réelle, poids et force, propriétaire de la cargaison (une ligne, après tous les imports : pas de cycle)
 import { installWard, stepWard, raiseAlarm } from './ward_watch.js';
@@ -166,7 +166,7 @@ export function simTick(s) {
   stepNemesis(s, clk); stepSquadSense(s); stepMemory(s, clk); stepCross(s, clk); stepSpats(s, clk); // l'ennemi juré revient te chercher, l'allié juré te salue (nemesis_hunt.js) ; l'escouade imite le chef qui se baisse (squad_sense.js) ; les passants se passent nouvelles, souvenirs, avis et savoir (npc_cross.js)
   stepFealty(s, clk); // à bout, on part ou on trahit (fealty_acts.js)
   stepLaws(s, clk); // couvre-feu, édits de l'aube, condamnés, aveux (law_tick.js), après le jour du royaume
-  stepElemTime(s, clk); stepNpcSense(s, clk); stepWork.all(s, SIM.TICK_S);
+  stepElemTime(s, clk); stepNpcSense(s, clk); stepWork.all(s, SIM.TICK_S); stepNpcBeds(s); stepMobSpawn(s, clk);
   if (clk && !s.combat) chemStep(s); // huile, feu, vapeur, sang : le sol vit et s'efface (combat_chem.js ; en combat, un pas par tour de table)
   return clk;
 }
