@@ -11847,6 +11847,11 @@ await test('Foyers de mobs harmonieux : hors villes/eau, espacement minDist, coh
   assert(!ML.lairsOf(s).some((L) => L[0] === tid), 'foyer vidé automatiquement retiré');
   assert(ML.lairsOf(s).length <= ML.LAIR_CFG.maxLairs && added >= 0 && added <= ML.LAIR_CFG.maxSpawnPerTick, 'renouvellement strictement borné (' + added + ')');
 });
+await test('Bornes NPC : getNpc/setNpc hors capacité (-1, cap, cap+5) ne lèvent jamais RangeError (WebKit)', async () => {
+  const s = createWorldState(3, 4);
+  for (const i of [-1, 4, 9]) { setNpc(s, i, { hp: 9 }); const n = getNpc(s, i, {}); assert(n.entityId === 0 && n.bitFlags === 0, 'slot hors bornes neutre ' + i); }
+  const j = dispatchIntent(s, { type: 'spawn', npc: { gridX: 1, gridY: 1 } }); setNpc(s, j, { hp: 42 }); assert(getNpc(s, j).hp === 42, 'slot valide intact');
+});
 await test('Faune & mobs denses dans la nature : hausse réelle des effectifs, équilibre écologique et caps respectés', async () => {
   const SC = await import(SRC + 'sim_core.js'), MS = M.mob_spawn;
   const s = createWorldState(7); M.collide.installCollide(s, M.grid.getCell); SC.populateWorld(s, { name: 'Veilleur' }); SC.installSim(s);
