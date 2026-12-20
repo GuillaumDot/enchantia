@@ -10,6 +10,7 @@ import { SITES } from './settle_sites.js';
 import { wetAt } from './settle_land.js';
 import { planted } from './settle_grid.js';
 import { fenceAt } from './fence_line.js';
+import { profileOf } from './room_profile.js';
 
 const K = (x, y) => (((x & 0xffff) << 16) | (y & 0xffff)) >>> 0;
 const hv = (x, y, k) => { let h = Math.imul(x | 0, 73856093) ^ Math.imul(y | 0, 19349663) ^ Math.imul(k, 83492791); h = Math.imul(h ^ (h >>> 13), 0x5bd1e995); return ((h ^ (h >>> 15)) >>> 0) / 4294967296; };
@@ -21,15 +22,15 @@ export const BLDG = Object.freeze({
   bldg_mill: [-2.22, 2.22, -4.2, 2.48], bldg_stable: [-3.55, 3.65, -2.54, 2.58]
 });
 // Taille voulue [largeur de façade, profondeur] en cases (largeur impaire : la porte au milieu), puis replis si la place manque.
-export const WANT = Object.freeze({ shack: [3, 3], cottage: [3, 3], cabin: [3, 3], house: [3, 4], farm: [3, 4], manor: [5, 4], tavern: [5, 4], tavern_port: [5, 4], inn: [5, 4],
+export const WANT = Object.freeze({ castle: [7, 5], townhall: [7, 4], chapel: [5, 5], forge: [7, 4], shack: [3, 3], cottage: [3, 3], cabin: [3, 3], house: [3, 4], farm: [3, 4], manor: [5, 4], tavern: [5, 4], tavern_port: [5, 4], inn: [5, 4],
   smithy: [5, 3], temple: [3, 4], barracks: [5, 3], prison: [3, 3], bathhouse: [3, 4], mill: [3, 3], herbalist: [3, 4], stable: [5, 3], black_market: [3, 3],
   workshop: [3, 4], granary: [3, 4], store: [3, 4], barn: [5, 3], shed: [3, 3] });
-const SHAPES = [[5, 4], [5, 3], [3, 4], [3, 3]];
+const SHAPES = [[7, 5], [7, 4], [5, 5], [5, 4], [5, 3], [3, 4], [3, 3]];
 // Modèle par fonction ; les maisons prennent, parmi les trois, celle qui se déforme le moins pour la pièce (anisotropie <= FIT.aniso).
-const OWN = { tavern: 'tavern_z1', tavern_port: 'tavern_z1_02', inn: 'tavern_z1_02', smithy: 'bldg_forge', temple: 'bldg_temple', barracks: 'bldg_barracks', bathhouse: 'bldg_baths',
+const OWN = { castle: 'bldg_barracks', townhall: 'tavern_z1', chapel: 'bldg_temple', forge: 'bldg_forge', tavern: 'tavern_z1', tavern_port: 'tavern_z1_02', inn: 'tavern_z1_02', smithy: 'bldg_forge', temple: 'bldg_temple', barracks: 'bldg_barracks', bathhouse: 'bldg_baths',
   mill: 'bldg_mill', stable: 'bldg_stable' };
 export const HOUSE_KEYS = Object.freeze(['house_z1_01', 'house_z1_02', 'house_z1_03']);
-export const FIT = Object.freeze({ margin: 0.12, aniso: 1.4, syMin: 0.9, syMax: 1.4, prop: 0.75 }); // marge aux bords de la parcelle (m), déformation tolérée, hauteur, rayon d'un décor (cases : un tas de bois peut s'adosser au mur)
+export const FIT = Object.freeze({ margin: 0.12, aniso: 1.4, syMin: 0.9, syMax: 1.65, prop: 0.75 }); // marge aux bords de la parcelle (m), déformation tolérée, hauteur, rayon d'un décor (cases : un tas de bois peut s'adosser au mur)
 const STYLE = { stone: 'house_z1_02', wood: 'house_z1_03' };
 
 // Bâtiments visitables (même ordre et même typage qu'interiors.js) : bourgs, fermes, lieux (auberge-relais, cabanes ; pas les repaires).
@@ -79,7 +80,7 @@ export function cellsOf(x, y, d, w, dp) {
 
 const SHAPE = [];
 for (const L of LOTS) { // le cœur 3x3 est déjà pris ; les cases en plus doivent être libres, puis elles sont prises (l'ordre des lots décide)
-  const d = facadeOf(L.rot), want = WANT[L.type] || [3, 3];
+  const d = facadeOf(L.rot), cap = WANT[L.type] || [3, 3], prof = profileOf(L), want = prof && prof.plan ? [Math.min(prof.w, cap[0]), Math.min(prof.dp, cap[1])] : cap;
   let got = [3, 3];
   for (const [w, dp] of SHAPES) {
     if (w > want[0] || dp > want[1] || (w === 3 && dp === 3)) continue;

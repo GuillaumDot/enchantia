@@ -6,6 +6,7 @@
 // lui, de face de préférence. Sinon le meuble va ailleurs, ou n'est pas posé. Les sièges entourent leur table, tournés vers elle.
 // planRoom(r) -> items [{ k, x, y, rot, use, sc, cx, cy, room, face }] ; face : angle du rendu de celui qui s'en sert (assis, couché, debout).
 import { FOOT_DATA } from './foot_data.js';
+import { adaptivePlan } from './room_profile.js';
 
 const hv = (x, y, k) => { let h = Math.imul(x | 0, 73856093) ^ Math.imul(y | 0, 19349663) ^ Math.imul(k, 83492791); h = Math.imul(h ^ (h >>> 13), 0x5bd1e995); return ((h ^ (h >>> 15)) >>> 0) / 4294967296; };
 // Souhait : [modèle, usage, places (C coin du fond, B mur du fond, S côté, F coin de façade, M milieu), échelle, sièges autour (tables)].
@@ -47,7 +48,7 @@ const half = (k, sc) => { const f = FOOT_DATA[k]; return f ? (Math.max(-f[0], f[
 const RQ = (nx, nz) => (nz > 0 ? 0 : nx > 0 ? 1 : nx < 0 ? -1 : 2); // quart de tour qui tourne la face +Z du modèle vers (nx, nz)
 
 // Plan de la pièce r (r.w x r.dp, porte en r.col, miroir mir) en repère local (lx le long de la façade, lz = 1 rangée de la porte).
-export function planRoom(r, mir = 1) {
+export function planRoom(r, mir = 1, prof = null) {
   const hw = (r.w - 1) >> 1, z0 = 2 - r.dp, door = [(r.col | 0) * mir, 1], cells = [];
   for (let lz = z0; lz <= 1; lz++) for (let lx = -hw; lx <= hw; lx++) cells.push([lx, lz]);
   const key = (x, z) => (x + 8) * 32 + (z + 8), inR = (x, z) => x >= -hw && x <= hw && z >= z0 && z <= 1;
@@ -73,7 +74,8 @@ export function planRoom(r, mir = 1) {
   };
   const drop = (it) => { placed.splice(placed.indexOf(it), 1); full.delete(key(it.lx, it.lz)); };
   const put = (k, use, sc, lx, lz, nx, nz, px, pz, rq, loose) => { const it = { k, use, sc, lx, lz, px, pz, rq }; placed.push(it); if (use) full.set(key(lx, lz), it); if (!loose && !ok()) { drop(it); return null; } return it; }; // loose : vérifié avec ses sièges
-  for (const [k, use, at, sc, n] of PLANS[ALIAS[r.type] || r.type] || PLANS.house) {
+  const plan = (prof && prof.plan) || adaptivePlan(r) || PLANS[ALIAS[r.type] || r.type] || PLANS.house;
+  for (const [k, use, at, sc, n] of plan) {
     if (at === 'R') { placed.push({ k, use, sc: Math.min(1.6, 1 + (r.w - 3) * 0.2), lx: 0, lz: (z0 + 1) / 2, px: 0, pz: (z0 + 1) / 2 + 0.1, rq: 0 }); continue; } // tapis : au milieu de la salle
     for (const [lx, lz, nx, nz] of slots(at)) {
       if (full.has(key(lx, lz)) || keep.has(key(lx, lz)) || (!use && placed.some((q) => q.lx === lx && q.lz === lz))) continue;
