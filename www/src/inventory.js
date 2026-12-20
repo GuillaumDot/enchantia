@@ -13,7 +13,7 @@ import { lightTorch } from './light.js'; import { coatWith } from './afflict.js'
 import { armOf, HELMS as HM } from './arms.js';
 import { kindle, makeTorch } from './deadwood.js';
 import { survInfo, isSkin, skinsIn, sipFrom, skinKey, SKIN } from './surv_items.js';
-const BUILD_FR = { wall_wood: 'Mur en bois', wall_stone: 'Mur en pierre', door_wood: 'Porte', roof: 'Toit', bed: 'Lit', table: 'Table', chest: 'Coffre', forge_master: 'Grande forge', mill: 'Moulin à bras',
+const BUILD_FR = { wall_wood: 'Mur en bois', wall_stone: 'Mur en pierre', castle_wall: 'Mur du château', castle_gate: 'Portail du château', house: 'Maison', well: 'Puits', wood_pile: 'Réserve de bois', signpost: 'Panneau', road: 'Route pavée', door: 'Porte', door_wood: 'Porte', roof: 'Toit', bed: 'Lit', table: 'Table', chest: 'Coffre', forge_master: 'Grande forge', mill: 'Moulin à bras',
   chair: 'Chaise', bookshelf: 'Bibliothèque', cupboard: 'Armoire', rug: 'Tapis', candelabra: 'Candélabre', alchemy_table: 'Table d\'alchimie' };
 
 export const ITEM_SLOTS = ['weapon', 'off', 'head', 'armor'];

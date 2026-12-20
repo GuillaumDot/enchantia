@@ -10,6 +10,7 @@ import { openLoot, takeLoot } from './loot.js';
 import { itemInfo } from './inventory.js';
 import { findMobAction, useMob } from './interact_more.js';
 import { findBedStruct, useBed } from './bed_life.js';
+import { buildInfo, advanceSite } from './build_world.js';
 
 const FL = MATH_CAPS.FLAGS, P = {}, N = {}, OCC = 1 << 20, INT = 1 << 21;
 const NAME = { meat: 'viande', pelt: 'fourrure', hide: 'peau', tusk: 'défense', fat: 'graisse', antler: 'bois de cerf', scale: 'écaille', heart: 'cœur',
@@ -96,12 +97,20 @@ findWorldObject.all = (s, p) => {
     if (d > 1) continue;
     let it = null;
     if (st.kind === 'chest' && st.inv && Object.keys(st.inv).length) it = { kind: 'chest', label: 'Fouiller', name: 'Coffre' };
-    else if (st.kind === 'door_wood' && d === 1) it = { kind: 'door', label: st.open ? 'Fermer' : st.locked ? 'Verrouillée' : 'Ouvrir', name: 'Porte' };
+    else if ((st.kind === 'door_wood' || st.kind === 'door' || st.kind === 'castle_gate') && d === 1) it = { kind: 'door', label: st.open ? 'Fermer' : st.locked ? 'Verrouillée' : 'Ouvrir', name: st.kind === 'castle_gate' ? 'Portail' : 'Porte' };
+    else if (st.kind === 'well' && d === 1) it = { kind: 'rest', sub: 'well', label: 'Boire au puits', name: 'Puits' };
+    else if (st.kind === 'wood_pile' && d === 1) it = { kind: 'rest', sub: 'wood', label: 'Prendre du bois', name: 'Réserve de bois' };
+    else if (st.kind === 'signpost' && d <= 1) it = { kind: 'grave', label: 'Lire', name: 'Panneau' };
+    else if (st.kind === 'house' && d === 1) it = { kind: 'bed', sub: 'sleep', label: 'Dormir', name: 'Maison' };
     else if (st.kind === 'campfire') it = { kind: 'rest', label: 'Se reposer', name: 'Feu de camp' };
     else if (st.kind === 'grave') it = { kind: 'grave', label: 'Lire', name: 'Tombe' }; // un héros d'avant repose ici (dynasty.js)
     if (it) L.push(Object.assign(it, { sidx: i + 1, x: st.x, y: st.y, dist: d }));
   }
   const b = findBedStruct(s, p); if (b) L.push(b);
+  for (let dy = -1; dy <= 1; dy++) for (let dx = -1; dx <= 1; dx++) {
+    const q = buildInfo(s, p.gridX + dx, p.gridY + dy);
+    if (q) L.push({ kind: 'rest', sub: 'site:' + q.id, label: 'Bâtir', name: 'Chantier', x: q.x, y: q.y, dist: Math.max(Math.abs(dx), Math.abs(dy)), sidx: 0 });
+  }
   const m = findMobAction(s, p); if (m) L.push(m);
   const g = findPile(s, p); // objets au sol : un objet seul se ramasse, un tas s'ouvre (fenêtre de fouille)
   if (g) L.push(Object.assign(g, { label: g.units === 1 ? 'Ramasser' : 'Fouiller', name: pileName(pileAt(s, g.x, g.y)) }));
@@ -118,6 +127,10 @@ export function useWorldObject(s, idx, it, opt) {
     const got = takeLoot(s, idx, openLoot(s, { ref: pile, x: pile.x, y: pile.y })).got;
     return { ok: true, text: '+ ' + lootText(got), loot: got, clip: 'loot_chest' };
   }
+  if (it.kind === 'rest' && typeof it.sub === 'string' && it.sub.startsWith('site:')) {
+    const r = advanceSite(s, Number(it.sub.slice(5)), 1, idx);
+    return r.ok ? { ok: true, text: r.done ? 'Construction achevée !' : 'Chantier avancé (' + r.pct + ' %).', clip: 'forge_hammer' } : { ok: false, text: 'Chantier terminé.' };
+  }
   const st = s.structures[(it.sidx | 0) - 1];
   if (!st || st.broken || st.taken) return { ok: false, text: 'Plus rien ici.' };
   if (it.kind === 'door') {
@@ -131,6 +144,8 @@ export function useWorldObject(s, idx, it, opt) {
   }
   if (it.kind === 'rest') {
     const n = getNpc(s, idx, N);
+    if (it.sub === 'well') { setNpc(s, idx, { thirst: Math.max(0, n.thirst - 55) }); return { ok: true, text: 'Tu bois l\'eau fraîche du puits.' }; }
+    if (it.sub === 'wood') { const e = ext(s, idx); e.inv.log = (e.inv.log | 0) + 1; return { ok: true, text: '+ 1 bûche prise dans la réserve.' }; }
     if (s.combat) return { ok: false, text: 'Pas le moment !' };
     setNpc(s, idx, { cold: Math.max(0, n.cold - 60) }); // le feu réchauffe ; seul le sommeil chasse la fatigue (body.js)
     return { ok: true, text: n.cold > 20 ? 'Tu te réchauffes au feu.' : 'La chaleur du feu te fait du bien.', clip: 'sit_ground' };

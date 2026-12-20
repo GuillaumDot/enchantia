@@ -48,7 +48,7 @@ import { installPasture, stepPastureDay } from './pasture.js'; import { stepFore
 import { stepDeadwoodDay } from './deadwood.js'; import { stepNeedUseDay } from './need_use.js'; // bois mort, promesses tenues
 import { installMind, stepMind } from './mind.js'; // cerveau commun : chaque PNJ choisit ses actes parmi les verbes du héros
 import { installBoss, stepBoss } from './boss_tick.js';
-import { stepElemTime } from './elem_decay.js'; import { stepNpcSense } from './npc_sense.js'; import { stepWork } from './work_act.js'; import { stepMobSpawn } from './mob_spawn.js'; import { stepNpcBeds } from './bed_life.js'; // travailler pour un patron, faire route ensemble (boss_*.js, travel_with.js)
+import { stepElemTime } from './elem_decay.js'; import { stepNpcSense } from './npc_sense.js'; import { stepWork } from './work_act.js'; import { initTownFields, stepJobWorld } from './job_world.js'; import { stepMobSpawn } from './mob_spawn.js'; import { stepNpcBeds } from './bed_life.js'; // travailler pour un patron, faire route ensemble (boss_*.js, travel_with.js)
 import { LINK as CART_LINK } from './cart_road.js'; import * as relief from './relief.js'; import * as heft from './heft.js'; import * as owner from './owner.js';
 Object.assign(CART_LINK, { relief, heft, owner }); // rouliers : pente réelle, poids et force, propriétaire de la cargaison (une ligne, après tous les imports : pas de cycle)
 import { installWard, stepWard, raiseAlarm } from './ward_watch.js';
@@ -72,7 +72,9 @@ import { installFealty, stepFealty, stepFealtyDay } from './fealty_tick.js'; // 
 import { smells } from './reserve.js'; import { reactTo } from './hail.js';
 import { installViews } from './views_talk.js'; import { stepViewsDay } from './views_feed.js'; // avis que chacun se forge, et qu'on se dit (views.js)
 import { installBlood } from './blood_talk.js'; import { stepBlood } from './blood_seen.js'; // sang versé : qui l'a fait, ce qu'on en sait, ce qu'on en fait (blood_*.js)
-import { installLaws, stepLaws } from './law_tick.js'; // lois de chaque bourg selon son seigneur, bien et mal de chacun (laws.js, soul.js)
+import { installLaws, stepLaws } from './law_tick.js';
+import { stepBuildSites } from './build_world.js';
+import { stepCivicGov } from './civic_gov.js'; // lois de chaque bourg selon son seigneur, bien et mal de chacun (laws.js, soul.js)
 
 const FL = MATH_CAPS.FLAGS, N = {};
 export const SIM = Object.freeze({ TICK_S: 0.1, TICKS_PER_MIN: 10, TICKS_PER_DAY: 14400, NPC_MAX: 2048, SAVE_MAX: 90000 }); // NPC_MAX = tampon de state.createWorldState (createWorldState.CAP ; un humain mort garde sa place, une place de bête se reprend)
@@ -126,6 +128,7 @@ export function installSim(s) {
   installSurvival(s); // gourde de route des habitants, eau au puits pour le héros, tendons du dépeçage (après installChores et installHomes)
   installLaws(s); // les lois des bourgs (maires, roi en place) et l'âme de chacun : après installRealm (law_tick.js)
   reactTo.smells = smells; // le brigand qui hèle flaire le « je n'ai rien » comme le héros flaire un mensonge (reserve.js -> hail.js)
+  initTownFields(s);
   s.simOn = true;
   return s;
 }
@@ -166,7 +169,7 @@ export function simTick(s) {
   stepNemesis(s, clk); stepSquadSense(s); stepMemory(s, clk); stepCross(s, clk); stepSpats(s, clk); // l'ennemi juré revient te chercher, l'allié juré te salue (nemesis_hunt.js) ; l'escouade imite le chef qui se baisse (squad_sense.js) ; les passants se passent nouvelles, souvenirs, avis et savoir (npc_cross.js)
   stepFealty(s, clk); // à bout, on part ou on trahit (fealty_acts.js)
   stepLaws(s, clk); // couvre-feu, édits de l'aube, condamnés, aveux (law_tick.js), après le jour du royaume
-  stepElemTime(s, clk); stepNpcSense(s, clk); stepWork.all(s, SIM.TICK_S); stepNpcBeds(s); stepMobSpawn(s, clk);
+  stepElemTime(s, clk); stepNpcSense(s, clk); stepJobWorld(s, clk); stepBuildSites(s); stepCivicGov(s, clk); stepWork.all(s, SIM.TICK_S); stepNpcBeds(s); stepMobSpawn(s, clk);
   if (clk && !s.combat) chemStep(s); // huile, feu, vapeur, sang : le sol vit et s'efface (combat_chem.js ; en combat, un pas par tour de table)
   return clk;
 }
