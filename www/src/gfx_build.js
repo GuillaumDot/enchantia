@@ -10,10 +10,12 @@ import { patchSegWave } from './beast_still.js';
 import { SETTLEMENTS } from './settlement.js';
 import { spawnDecal } from './vfx3d.js';
 import { groundSmooth } from './loco.js'; // hauteur d'une case, exacte même hors de la fenêtre du relief
-import { fieldLook, workLook } from './elem_look.js'; // pack v22.2 : champ labouré / germé, filon entamé, bûches débitées
+import { workLook } from './elem_look.js';
+import { stepPlots } from './gfx_plots.js';
+import { stepCivicGfx } from './gfx_civic.js';
 
 const FL = MATH_CAPS.FLAGS, FAR = 22, N = {};
-export const BUILT = Object.freeze({ wall_wood: 'wall_wood', wall_stone: 'wall_stone', forge_master: 'forge_master', mill: 'mill', bed: 'int_bed', table: 'int_table_wood',
+export const BUILT = Object.freeze({ wall_wood: 'wall_wood', wall_stone: 'wall_stone', castle_wall: 'castle_wall_z5', castle_gate: 'castle_gate_z5', house: 'house_z1_01', well: 'prop_well', wood_pile: 'woodpile', signpost: 'signpost', door: 'prop_door_wood', forge_master: 'forge_master', mill: 'mill', bed: 'int_bed', table: 'int_table_wood',
   chair: 'int_chair_wood', rug: 'int_rug', candelabra: 'int_candelabra', bookshelf: 'int_bookshelf', cupboard: 'int_cupboard', alchemy_table: 'int_alchemy_table' }); // structure -> modèle (plus de cube)
 const LIT = { forge_master: [0, 1.0, 0, 0.7] }; // foyer de la grande forge : flammes + lumière (gfx_fire)
 const TAU = Math.PI * 2;
@@ -51,14 +53,6 @@ function syncStructures(ctx, B, s, p) {
     const rot = wall ? (isWall(s, st.x, st.y - 1) || isWall(s, st.x, st.y + 1) ? Math.PI / 2 : 0) : key === 'roof' ? 0 : ((st.uid * 1.7) % 4 | 0) * Math.PI / 2;
     const o = want(ctx, B, 's' + st.uid, key, st.x * 2, y + (key === 'roof' ? 3 : 0), st.y * 2, rot); // toit : égout à Y = 0 -> sol + 3,0 m
     if (o && key === 'roof') o.visible = Math.max(Math.abs(st.x - p.gridX), Math.abs(st.y - p.gridY)) > 3; // escamoté quand on est dessous
-  }
-}
-
-function syncFields(ctx, B, s, p) { // labouré, germé (v22.2 : sillons tous dans le même sens), puis 3 stades de croissance (ecology.js : f.stage 0..1)
-  for (const f of s.fields) {
-    if (Math.abs(f.x - p.gridX) > FAR || Math.abs(f.y - p.gridY) > FAR) continue;
-    const key = fieldLook(f), furrow = key.startsWith('prop_');
-    want(ctx, B, 'f' + f.x + ',' + f.y, key, f.x * 2, groundY(ctx, f.x, f.y) - (furrow ? 0.03 : 0), f.y * 2, furrow ? (hash2D(f.x, f.y, 7) & 1) * Math.PI : (hash2D(f.x, f.y, 7) & 3) * Math.PI / 2, furrow ? 1.2 : 1);
   }
 }
 
@@ -144,10 +138,12 @@ export function stepBuild(ctx, s, p, dt) { // par frame : pivots ; 2 fois par se
   if ((B.t += dt) > 0.5 && ctx.hmap) {
     B.t = 0; B.seen.clear();
     if ((B.ore += 0.5) > 4 || Math.abs(B.cx - p.gridX) + Math.abs(B.cy - p.gridY) > 3) { B.ore = 0; B.cx = p.gridX; B.cy = p.gridY; syncOres(ctx, B, s, p); }
-    syncStructures(ctx, B, s, p); syncFields(ctx, B, s, p); syncCorpses(ctx, B, s, p); syncWork(ctx, B, s, p); placeOres(ctx, B); syncPort(ctx, B, s, p); syncWater(ctx, B, s, p); leafLitter(ctx, B, s, p);
+    syncStructures(ctx, B, s, p); syncCorpses(ctx, B, s, p); syncWork(ctx, B, s, p); placeOres(ctx, B); syncPort(ctx, B, s, p); syncWater(ctx, B, s, p); leafLitter(ctx, B, s, p);
     for (const [id, o] of B.objs) if (!B.seen.has(id)) drop(ctx, B, id, o);
     B.mills = (ctx.setPieces || []).filter((a) => a.userData.key === 'bldg_mill');
   }
+  stepPlots(ctx, s, p, dt);
+  stepCivicGfx(ctx, s, p);
   for (const a of B.mills || []) { if (!a.visible || a.userData.procedural) continue; const pv = pivot(a, 'Pivot_Sails'); if (pv) pv.rotation.z += dt * 0.6; } // ≈ 0,6 rad/s
   const m = ctx.entityMeshes.get(p.entityId);
   for (const o of B.objs.values()) {
