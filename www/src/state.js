@@ -61,6 +61,7 @@ export function createWorldState(seed = 1, cap = createWorldState.CAP) {
 createWorldState.CAP = 2048; // places d'êtres (64 o chacune) : un mort garde la sienne ; mesuré par tools/crowd.mjs (1 600 vivants tenus sous Node)
 
 export function getNpc(s, idx, out = {}) {
+  if (!(idx >= 0 && idx < s.cap)) { out.entityId = 0; out.bitFlags = 0; return out; } // garde-fou : un index -1/hors capacité lèverait RangeError (DataView) sur WebKit
   const b = idx * NPC_STRIDE_64, d = s.dv;
   out.entityId = d.getUint32(b, true); out.gridX = d.getInt16(b + 4, true); out.gridY = d.getInt16(b + 6, true); out.zone = d.getUint8(b + 8); out.subZone = d.getUint8(b + 9);
   out.faction = d.getUint8(b + 10); out.role = d.getUint8(b + 11); out.aiState = d.getUint8(b + 12); out.posture = d.getUint8(b + 13); out.rig = d.getUint8(b + 14); out.footprint = d.getUint8(b + 15);
@@ -75,6 +76,7 @@ export function getNpc(s, idx, out = {}) {
 }
 
 export function setNpc(s, idx, patch) {
+  if (!(idx >= 0 && idx < s.cap)) return;
   const base = idx * NPC_STRIDE_64, dv = s.dv;
   for (const k in patch) { const f = BY_NAME[k]; if (f) wr(dv, base + f[1], f[2], patch[k]); }
 }
