@@ -124,10 +124,10 @@ function box(e, fx, fz, rad, out, w = 0.3) { // sortir de la boîte gonflée du 
 
 // Cap tenu pour passer à côté de la première bosse trop haute (lim) entre (x, z) et la cible : côté choisi une fois par bosse (mem).
 const A = {};
-export function steerBy(B, x, z, tx, tz, cap, lim, mem) {
-  const a = bumpAhead(B, x, z, tx, tz, lim, BUMP.clear, A);
+export function steerBy(B, x, z, tx, tz, cap, lim, mem, rad = BUMP.clear) {
+  const a = bumpAhead(B, x, z, tx, tz, lim, rad, A);
   if (!a) { mem.be = null; return cap; }
   if (mem.be !== a.e) { mem.be = a.e; mem.bs = 0; }
-  const r = aroundCap(a.e, x, z, tx, tz, BUMP.clear, mem.bs); mem.bs = r.side;
+  const r = aroundCap(a.e, x, z, tx, tz, rad, mem.bs); mem.bs = r.side;
   return r.cap;
 }

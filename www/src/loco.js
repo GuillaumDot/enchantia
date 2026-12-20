@@ -5,6 +5,7 @@ import { cubic, reliefCell } from './relief.js';
 import { GAIT0, turnRate, cornerK, leanStep } from './gait.js';
 import { BUMP, bumpTop, clearSpot, steerBy } from './bumps.js';
 import { waterDrag } from './elem_water.js';
+import { bodyRadius, worldPosSolid } from './body_col.js';
 
 const SNAP = 8, SL = [0, 0]; // m (au-delà : téléportation) ; élan, freinage, virage et buste : la démarche de chacun (gait.js, u.gait)
 const WALK_V = { rig: 1.5, proc: 2.6 }; // m/s couverts par le cycle walk à vitesse 1 (rig : 1,0 s, vitesse moyenne du pied d’appui mesurée ; procédural : 0,63 s)
@@ -51,7 +52,8 @@ export function stepLocomotion(mesh, tx, tz, dt, hmap) {
   const sg = u.stg; if (sg) { tx += sg[0]; tz += sg[1]; } // titubation (stagger_fx.js) : de vrais pas loin du coup, face à lui, puis retour
   const B = hmap && hmap.bumps, blim = !B || u.off || u.lift ? 99 : u.agile ? BUMP.mantle : BUMP.step; u.gh = hmap; // bosses franchies sans détour (bumps.js) ; u.gh : le sol pour les pieds (foot_plant.js)
   const hlim = u.spot ? BUMP.hard : blim; // qui vient au contact d'un objet exprès (u.spot : pousser, s'adosser) s'en approche ; les autres contournent ses boîtes dures
-  if (blim < 99) { const c = mv.cs || (mv.cs = [0, 0, NaN, NaN, -1]); if (c[2] !== tx || c[3] !== tz || c[4] !== B.n) { clearSpot(B, tx, tz, p.x, p.z, hlim, BUMP.clear, c); c[2] = tx; c[3] = tz; c[4] = B.n; } tx = c[0]; tz = c[1]; } // pas debout dans un rocher ni dans une caisse
+  const rad = bodyRadius.fromMesh(mesh);
+  if (blim < 99) { const c = mv.cs || (mv.cs = [0, 0, NaN, NaN, -1]); if (c[2] !== tx || c[3] !== tz || c[4] !== B.n) { clearSpot(B, tx, tz, p.x, p.z, hlim, rad, c); c[2] = tx; c[3] = tz; c[4] = B.n; } tx = c[0]; tz = c[1]; } // pas debout dans un rocher ni dans une caisse
   if (mv.lx || mv.lz) { p.x -= mv.lx; p.z -= mv.lz; mv.lx = mv.lz = 0; } // fente du coup (fight_fx.js) : ôtée avant le pas, remise après
   let dx = tx - p.x, dz = tz - p.z, dist = Math.hypot(dx, dz);
   if (!(dist <= SNAP)) { p.x = tx; p.z = tz; mv.vx = mv.vz = 0; dist = 0; dx = dz = 0; } // apparition / téléportation (ou position NaN)
@@ -67,16 +69,16 @@ export function stepLocomotion(mesh, tx, tz, dt, hmap) {
   const wd = hmap && hmap.state ? waterDrag(hmap.state, Math.round(p.x / 2), Math.round(p.z / 2)) : (u.wadeDrag || 1);
   const want0 = dist > 1e-3 && !u.lock ? Math.min(vmax * (wd > 0 ? wd : 0.42), Math.sqrt(2 * G.dec * dist)) : 0; // freinage pour s'arrêter pile sur la case ; u.lock : il se relève d'abord (anim_flow.js)
   const sp0 = Math.hypot(mv.vx, mv.vz); if (!Number.isFinite(mv.hd)) mv.hd = sp0 > 0.05 ? Math.atan2(mv.vx, mv.vz) : mesh.rotation.y;
-  const ht = dist > 1e-3 ? (blim < 99 && dist > 0.3 ? steerBy(B, p.x, p.z, tx, tz, Math.atan2(dx, dz), hlim, mv) : Math.atan2(dx, dz)) : mv.hd, da = wrap(ht - mv.hd), tr = (direct ? 99 : turnRate(G, sp0) * (u.fight ? 2 : 1)) * dt; mv.ah = ht; // cap voulu (la tête le devance : npc_life.npcPost)
+  const ht = dist > 1e-3 ? (blim < 99 && dist > 0.3 ? steerBy(B, p.x, p.z, tx, tz, Math.atan2(dx, dz), hlim, mv, rad) : Math.atan2(dx, dz)) : mv.hd, da = wrap(ht - mv.hd), tr = (direct ? 99 : turnRate(G, sp0) * (u.fight ? 2 : 1)) * dt; mv.ah = ht; // cap voulu (la tête le devance : npc_life.npcPost)
   mv.hd = wrap(mv.hd + (da > tr ? tr : da < -tr ? -tr : da)); // le cap tourne à sa vitesse : un arc en marche, un pivot à l'arrêt
   const ck = direct ? 1 : cornerK(wrap(ht - mv.hd)), want = want0 * (sp0 < 0.6 ? ck * ck * ck : ck) * (mv.bu ? 0.4 : 1), lim = (u.push > 0 ? 40 : want > sp0 ? G.acc : G.dec) * dt; // il ralentit avant un virage serré ; à l'arrêt il pivote d'abord, puis part
   const sp1 = want > sp0 ? Math.min(want, sp0 + lim) : Math.max(want, sp0 - lim);
   mv.vx = Math.sin(mv.hd) * sp1; mv.vz = Math.cos(mv.hd) * sp1;
   let nx = p.x + mv.vx * dt, nz = p.z + mv.vz * dt;
-  if (blim < 99 && hlim < BUMP.hard) { clearSpot.hard(B, nx, nz, p.x, p.z, BUMP.clear, SL); nx = SL[0]; nz = SL[1]; }
+  if (blim < 99 && hlim < BUMP.hard) { clearSpot.hard(B, nx, nz, p.x, p.z, rad, SL); nx = SL[0]; nz = SL[1]; }
   if (dist <= sp1 * dt + 1e-3 || (Math.hypot(tx - nx, tz - nz) < 0.05 && sp1 < 0.6)) { nx = tx; nz = tz; mv.vx = mv.vz = 0; if (!direct && sp0 > 0.25) { const fx = tx - (mv.sx ?? p.x), fz = tz - (mv.sz ?? p.z); mv.yaw = mv.hd = Math.hypot(fx, fz) > 0.3 ? Math.atan2(fx, fz) : ht; } } // arrivé : posé sur sa case, d'aplomb dans le sens de sa marche
   else if (want0 > 0) { const ex = tx - nx, ez = tz - nz, el = Math.hypot(ex, ez), lat = (ex * mv.vz - ez * mv.vx) / Math.max(0.2, sp1); if (el < 1.2 && Math.abs(lat) > 0.02) { nx += (ex / el) * Math.min(el, 0.6 * dt); nz += (ez / el) * Math.min(el, 0.6 * dt); } } // près du but, l'arc se resserre : jamais d'orbite autour de la case
-  const cl = u.clr; if (cl && (cl[0] || cl[1])) { mv.cx = cl[0]; mv.cz = cl[1]; } // écarté du décor qu'il frôle (body_clear.js) : un pas de côté posé par-dessus la route, sans virage ni retard
+  const cl = u.clr; if (cl && (cl[0] || cl[1])) { if (!(hmap && hmap.state && worldPosSolid(hmap.state, nx + cl[0], nz + cl[1], rad))) { mv.cx = cl[0]; mv.cz = cl[1]; } } // écarté du décor qu'il frôle (body_clear.js) : un pas de côté posé par-dessus la route, sans virage ni retard
   p.x = nx + (mv.cx || 0); p.z = nz + (mv.cz || 0); const lg = u.lng; if (lg && (lg[0] || lg[1])) { p.x += (mv.lx = lg[0]); p.z += (mv.lz = lg[1]); } // il se fend jusqu'à la cible puis revient sur sa case
   mv.lift = (mv.lift || 0) + ((u.lift || 0) - (mv.lift || 0)) * Math.min(1, dt * 4); // lift : couché sur un lit (gfx_interior), assis sur un siège : on y monte, on n'y saute pas
   const top = blim < 99 ? bumpTop(B, p.x, p.z) : 0, bt = top > blim ? 0 : top < BUMP.step ? top * 0.7 : top, bl = mv.bl || 0; // sur la bosse : un pas posé dessus, ou il se hisse

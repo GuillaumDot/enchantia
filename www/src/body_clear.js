@@ -19,6 +19,7 @@ import { ANIM_HOOKS } from './anim_blend.js';
 import { FIELD, fieldJob, runJob, fieldAt } from './decor_field.js';
 import { bumpTop } from './bumps.js';
 import { twoBone } from './climb_ik.js';
+import { bodyRadius } from './body_col.js';
 
 // body / head / gear / hand : rayons (m) ; max : écart du corps au plus ; pull : repli de la main au plus ; margin : place libre avant de
 // revenir ; cape : longueur d'une cape ; budget : ms de relevé par image ; reach : au-delà (m d'un obstacle), on ne lit rien ; step : pas
@@ -120,7 +121,8 @@ function clearPost(R, L, u, dt, mesh) {
   for (const n of C.on) C.q1[n].copy(C.b[n].quaternion);
   reset(acc); // 2. le corps et ce qu'il porte
   const soft = u.spot || u.lnP || LEAN.test(R.fu || '') ? CLEAR.soft : 0;
-  for (const n of BODY) hit(F, v.setFromMatrixPosition(C.b[n].matrixWorld), (n === 'Head' ? CLEAR.head : CLEAR.body) * s * (soft || 1), feet, acc, B);
+  const young = u.age !== undefined && (u.age & 7) < 3, bR = young ? bodyRadius.fromMesh(mesh) : CLEAR.body * s, hR = young ? bR * 0.62 : CLEAR.head * s;
+  for (const n of BODY) hit(F, v.setFromMatrixPosition(C.b[n].matrixWorld), (n === 'Head' ? hR : bR) * (soft || 1), feet, acc, B);
   for (const G of C.gear) if (G.hand < 0 && G.m.visible) for (const q of G.pts) if (!far(v.copy(q).applyMatrix4(G.m.matrixWorld))) reach(F, vC.x, vC.y, vC.z, v, CLEAR.gear, feet, acc);
   let px = acc[0] + acc[1], pz = acc[2] + acc[3]; const held = u.strain > 0.05 || u.push > 0;
   if (held) px = pz = 0; else if (!soft && (u.spd || 0) > 0.3 && Number.isFinite(mv.hd)) { const hx = Math.sin(mv.hd), hz = Math.cos(mv.hd), al = px * hx + pz * hz; px -= al * hx; pz -= al * hz; } // en marche : de côté seulement
