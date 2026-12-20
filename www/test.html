@@ -1064,6 +1064,21 @@ CORE.push('body_col'); ALL.push('body_col');
 Object.assign(EXPORTS, {
   body_col: 'BODY_COL isBodySolid bodyRadius entityBodyR worldPosSolid resolveBodyPair separateBodies' });
 // <<< collisions corps
+// >>> interiors : listes ajoutées à part, pour ne pas heurter les lignes partagées (tools/addmod.mjs)
+CORE.push('room_profile'); ALL.push('room_profile');
+Object.assign(EXPORTS, {
+  room_profile: 'PROFILE_KINDS DOOR_CLEAR_M canonicalKind roomFactors profileOf adaptivePlan validateLayout' });
+// <<< interiors
+// >>> dialogue lecture : listes ajoutées à part, pour ne pas heurter les lignes partagées (tools/addmod.mjs)
+CORE.push('talk_read'); ALL.push('talk_read');
+Object.assign(EXPORTS, {
+  talk_read: 'SCROLL_CFG isAtBottom scrollState shouldAutoScroll isScrollDrag pushExchange DLG_CSS' });
+// <<< dialogue lecture
+// >>> foyers mobs : listes ajoutées à part, pour ne pas heurter les lignes partagées (tools/addmod.mjs)
+CORE.push('mob_lair'); ALL.push('mob_lair');
+Object.assign(EXPORTS, {
+  mob_lair: 'LAIR_CFG LAIR_KINDS lairsOf isValidLairSpot sproutLair initMobLairs stepMobLairs' });
+// <<< foyers mobs
 const assert = (c, m) => { if (!c) throw new Error(m || 'assertion'); };
 async function test(name, fn) { try { await fn(); results.push([true, name]); } catch (e) { results.push([false, name, e && (e.stack || e.message) || String(e)]); } }
 const src = (m) => (globalThis.__readSrc ? globalThis.__readSrc(m) : fetch(SRC + m + '.js').then((r) => r.text()));
@@ -10821,7 +10836,7 @@ await test('Sang versé : ceux qui voient saigner réagissent selon ce qu\'ils s
   assert(e && (e.k === 'kin' || e.k === 'avenge') && (e.k === 'avenge' ? s.ext[k].feud >= s.day : R[k].act === 'tend' && R[k].v === v3), 'le proche : ' + (e && e.k));
   if (e.k === 'kin') { const t = R[k]; bloodPut(s, k, t.x, t.y); s.tick = (s.tick + 10) - ((s.tick + 10) % 10); BS.stepBlood(s, 0);
     assert(!(getNpc(s, v3).injuryFlags & 32) && R[k].done && R[v3] && R[v3].act === 'tend' && s.events.some((q) => q.t === 'care' && q.a === k && q.k === 'tend'), 'arrivé : il appuie sur la plaie, le sang s\'arrête'); }
-  delete s.ext[k].spouse;
+  delete s.ext[k].spouse; bloodPut(s, k, x - 40, y);
   const pr = A[8]; s.ext[pr].cls = 3; bleed(A[9]); bloodPut(s, A[9], x + 6, y + 1); bloodPut(s, pr, x + 7, y + 1); e = BS.seeBlood(s, pr, A[9]);
   assert(e && e.k === 'tend', 'le prêtre vient soigner');
   // un brigand qui saigne : bien fait
@@ -11705,6 +11720,151 @@ await test('Anti-collision corps : passage étroit sans blocage mutuel + PNJ au 
   assert(!BC.resolveBodyPair(s, a, sleeper, 40, 40, 40, 40, 1 / 60, out) && !BC.resolveBodyPair(s, a, corpse, 42, 40, 42, 40, 1 / 60, out), 'aucune poussée contre un PNJ au lit ou mort');
 });
 // <<< tests anti-collision corps au gabarit v22.4
+// >>> tests intérieurs adaptatifs v22.5
+await test('Intérieurs adaptatifs (7 types) : scaling richesse, grandeur du lieu et fréquentation (dimensions, mobilier, lits, éclairage)', async () => {
+  const RP = M.room_profile, PL = M.room_plan;
+  assert(!/three|document\.|window\./.test(await src('room_profile')), 'room_profile.js CORE pur');
+  assert(RP.PROFILE_KINDS.length === 7, '7 types canoniques');
+  const lowOpts = { wealth: 0.1, scale: 0.15, traffic: 0.1, placeKind: 'hamlet' };
+  const midOpts = { wealth: 0.5, scale: 0.55, traffic: 0.5, placeKind: 'town' };
+  const hiOpts = { wealth: 0.95, scale: 0.95, traffic: 0.95, placeKind: 'city' };
+  for (const kind of RP.PROFILE_KINDS) {
+    const r0 = { id: 900, x: 40, y: 40, type: kind, town: -1, col: 0, d: [0, 1] };
+    const pLow = RP.profileOf(r0, null, lowOpts);
+    const pMid = RP.profileOf(r0, null, midOpts);
+    const pHi = RP.profileOf(r0, null, hiOpts);
+    assert(pLow.kind === kind && pHi.kind === kind, 'type canonique ' + kind);
+    assert(pHi.w * pHi.dp > pLow.w * pLow.dp, kind + ' : surface croît (' + pLow.w + 'x' + pLow.dp + ' -> ' + pHi.w + 'x' + pHi.dp + ')');
+    assert(pHi.h > pLow.h && pMid.h >= pLow.h, kind + ' : hauteur croît (' + pLow.h + ' -> ' + pHi.h + ')');
+    assert(pHi.light > pLow.light && pHi.decorTier > pLow.decorTier, kind + ' : éclairage et richesse décor croissent');
+    assert(pHi.plan.length > pLow.plan.length, kind + ' : mobilier plus fourni (' + pLow.plan.length + ' -> ' + pHi.plan.length + ')');
+    const itemsHi = PL.planRoom({ ...r0, w: pHi.w, dp: pHi.dp }, 1, pHi);
+    const ks = new Set(itemsHi.map((it) => it.k));
+    if (kind === 'castle') assert(ks.has('throne_z5') && ks.has('int_bed') && ks.has('prop_brazier'), 'château : trône, lits, brasero');
+    if (kind === 'townhall') assert(ks.has('int_table_wood') && ks.has('int_bookshelf') && ks.has('int_chest'), 'mairie : table du conseil, archives, coffre');
+    if (kind === 'chapel') assert(ks.has('shrine_z1') && ks.has('int_bench') && ks.has('int_candelabra'), 'chapelle : autel, bancs, candélabres');
+    if (kind === 'forge') assert(itemsHi.filter((it) => it.use === 'forge').length >= 3, 'grande forge : double foyer/enclume');
+    if (kind === 'inn') assert(itemsHi.some((it) => it.use === 'bar') && itemsHi.filter((it) => it.use === 'bed').length >= 2, 'grande auberge : comptoir et lits');
+    if (kind === 'barracks') assert(itemsHi.filter((it) => it.use === 'bed').length >= 4 && ks.has('int_cupboard'), 'grande caserne : dortoir et râteliers');
+    if (kind === 'house') assert(itemsHi.filter((it) => it.use === 'bed').length >= 2 && ks.has('int_rug') && ks.has('int_bookshelf'), 'riche maison : lits, tapis, étagère');
+  }
+});
+await test('Intérieurs adaptatifs : zéro chevauchement meubles/murs et dégagement porte garanti (>= body_col 0,22 m)', async () => {
+  const RP = M.room_profile, PL = M.room_plan, I = M.interiors, BC = M.body_col;
+  assert(RP.DOOR_CLEAR_M >= BC.BODY_COL.humanAdult * 2, 'dégagement porte >= diamètre adulte body_col');
+  const presets = [
+    { wealth: 0.08, scale: 0.15, traffic: 0.1, placeKind: 'hamlet' },
+    { wealth: 0.5, scale: 0.6, traffic: 0.55, placeKind: 'town' },
+    { wealth: 0.95, scale: 0.95, traffic: 0.95, placeKind: 'city' }
+  ];
+  for (const kind of RP.PROFILE_KINDS) {
+    for (const opts of presets) {
+      const base = { id: 950, x: 50, y: 50, type: kind, town: -1, col: 0, d: [0, 1] };
+      const prof = RP.profileOf(base, null, opts);
+      const rm = { ...base, w: prof.w, dp: prof.dp, h: prof.h, profile: prof };
+      for (const mir of [-1, 1]) {
+        const items = PL.planRoom(rm, mir, prof);
+        const v = RP.validateLayout(rm, items, mir);
+        assert(v.ok, kind + ' mir=' + mir + ' grade=' + prof.grade + ' invalide : ' + v.errs.join(','));
+      }
+    }
+  }
+  for (const r of I.ROOMS) {
+    assert(r.profile && r.h >= 2.5, 'profil attaché sur ROOM ' + r.id);
+    assert(!I.furnAt(r.in[0], r.in[1]) && !I.furnAt(r.in[0] - r.d[0], r.in[1] - r.d[1]), 'porte et case devant libres ROOM ' + r.id);
+  }
+});
+await test('Intérieurs adaptatifs : compatibilité bed_life (maison, auberge, caserne, château) et déterminisme strict', async () => {
+  const RP = M.room_profile, PL = M.room_plan, BL = M.bed_life, s = createWorldState(77);
+  s.minute = 23 * 60; s.tick = 100;
+  for (const kind of ['house', 'inn', 'barracks', 'castle']) {
+    const base = { id: 980, x: 60, y: 60, type: kind, town: -1, col: 0, d: [0, 1] };
+    const p1 = RP.profileOf(base, null, { wealth: 0.85, scale: 0.9, traffic: 0.85, placeKind: 'city' });
+    const p2 = RP.profileOf(base, null, { wealth: 0.85, scale: 0.9, traffic: 0.85, placeKind: 'city' });
+    assert(JSON.stringify(p1) === JSON.stringify(p2), kind + ' : profil 100% déterministe');
+    const rm = { ...base, w: p1.w, dp: p1.dp, h: p1.h, profile: p1, items: [] };
+    const raw1 = PL.planRoom(rm, 1, p1), raw2 = PL.planRoom(rm, 1, p1);
+    assert(JSON.stringify(raw1) === JSON.stringify(raw2), kind + ' : planRoom 100% déterministe');
+    rm.items = raw1.map((q) => ({ k: q.k, x: rm.x + q.px, y: rm.y + q.pz, cx: rm.x + q.lx, cy: rm.y + q.lz, use: q.use, sc: q.sc || 1 }));
+    const beds = rm.items.filter((it) => it.use === 'bed');
+    assert(beds.length >= 2, kind + ' : au moins 2 lits utilisables (' + beds.length + ')');
+    const a = spawn(s, { gridX: rm.x, gridY: rm.y, bitFlags: FL.ALIVE | FL.CIVIL }); s.ext[a] = { house: [rm.x, rm.y], inv: {} };
+    const b = spawn(s, { gridX: rm.x, gridY: rm.y, bitFlags: FL.ALIVE | FL.CIVIL }); s.ext[b] = { house: [rm.x, rm.y], inv: {} };
+    const occ = new Map();
+    const ba = BL.homeBedFor(s, a, rm, occ);
+    assert(ba && beds.some((q) => q.cx === ba[0] && q.cy === ba[1]), kind + ' : homeBedFor assigne un vrai lit à a');
+    occ.set(((ba[0] + 32768) << 16) | ((ba[1] + 32768) & 0xffff), a);
+    const bb = BL.homeBedFor(s, b, rm, occ);
+    assert(bb && (bb[0] !== ba[0] || bb[1] !== ba[1]), kind + ' : homeBedFor assigne un lit distinct à b');
+    const hero = spawn(s, { gridX: ba[0] + 1, gridY: ba[1], bitFlags: FL.ALIVE | FL.PLAYER }); s.playerIdx = hero; s.ext[hero] = { inv: {} };
+    const res = BL.useBed(s, hero, ba[0], ba[1], 'lie');
+    assert(res.ok, kind + ' : useBed utilisable par le héros');
+  }
+});
+// <<< tests intérieurs adaptatifs v22.5
+// >>> tests dialogues lisibles & faune dense v22.5
+await test('Dialogues lisibles : auto-scroll intelligent, indicateur Lire la suite, glisser vs toucher et fil d\'échanges', async () => {
+  const TR = M.talk_read || await import(SRC + 'talk_read.js');
+  assert(TR.isAtBottom(0, 200, 180) && TR.isAtBottom(190, 200, 400) && !TR.isAtBottom(50, 200, 400), 'isAtBottom distingue haut, bas et texte court');
+  const stTop = TR.scrollState(0, 150, 420, true);
+  assert(stTop.overflow && !stTop.hasUp && stTop.hasDown && !stTop.atBottom, 'en haut d\'un long texte : hasDown actif (Lire la suite visible)');
+  const stMid = TR.scrollState(100, 150, 420, true);
+  assert(stMid.hasUp && stMid.hasDown, 'au milieu : fondu haut et bas');
+  const stEnd = TR.scrollState(270, 150, 420, true);
+  assert(stEnd.hasUp && !stEnd.hasDown && stEnd.atBottom, 'en bas : Lire la suite masqué');
+  assert(TR.shouldAutoScroll(true, false, false) && TR.shouldAutoScroll(false, true, false), 'auto-scroll actif si en bas ou après un choix');
+  assert(!TR.shouldAutoScroll(false, false, false) && !TR.shouldAutoScroll(true, true, true), 'jamais d\'auto-scroll si le lecteur a remonté ou fait défiler au doigt');
+  assert(!TR.isScrollDrag(100, 104) && TR.isScrollDrag(100, 118), 'glisser >= 10px distingué d\'un toucher');
+  let log = [];
+  for (let i = 0; i < 8; i++) log = TR.pushExchange(log, i % 2 ? 'you' : 'npc', 'Tour ' + i);
+  assert(log.length === TR.SCROLL_CFG.maxHistory && log[0].text === 'Tour 2' && log[log.length - 1].who === 'you', 'fil d\'échanges borné et alterné Vous/PNJ');
+  const dup = TR.pushExchange(log, 'you', 'Tour 7');
+  assert(dup.length === log.length, 'dédoublonnage de la dernière réplique');
+  assert(TR.DLG_CSS.includes('.dlg-more[hidden]{display:none}') && TR.DLG_CSS.includes('touch-action:pan-y'), 'CSS mobile-first et [hidden] conforme');
+});
+await test('Foyers de mobs harmonieux : hors villes/eau, espacement minDist, cohérence biome, spawn et renouvellement borné', async () => {
+  const SC = await import(SRC + 'sim_core.js'), ML = M.mob_lair, MS = M.mob_spawn, BM = M.biome, EW = M.elem_water, IN = M.interiors;
+  const s = createWorldState(7); M.collide.installCollide(s, M.grid.getCell); SC.populateWorld(s, { name: 'Veilleur' }); SC.installSim(s);
+  const lairs = ML.lairsOf(s);
+  assert(lairs.length >= 15 && lairs.length <= ML.LAIR_CFG.maxLairs, 'foyers initiaux créés (' + lairs.length + ')');
+  const bo = {};
+  for (let i = 0; i < lairs.length; i++) {
+    const [, ki, x, y] = lairs[i], K = ML.LAIR_KINDS[ki];
+    assert(!MS.nearTownSafe(x, y, ML.LAIR_CFG.townPad), 'foyer hors ville (' + x + ',' + y + ')');
+    assert(!IN.roomAt(x, y) && !BM.zoneAt.sea(s.seed, x, y) && EW.waterDepthAt(s, x, y) <= 0.4, 'foyer hors intérieur/mer/eau profonde');
+    assert(K.bio.includes(BM.sampleBiome(s.seed, x, y, bo).b), 'foyer cohérent avec son biome : ' + K.key);
+    for (let j = i + 1; j < lairs.length; j++) {
+      assert(Math.hypot(x - lairs[j][2], y - lairs[j][3]) >= ML.LAIR_CFG.minDist - 0.01, 'espacement minDist respecté entre foyers');
+    }
+  }
+  // Épuisement d'un foyer vidé de ses occupants + renouvellement borné
+  const target = lairs.find((L) => L[6] > 0);
+  assert(target, 'au moins un foyer peuplé');
+  const tid = target[0];
+  for (let i = 0; i < s.npcCount; i++) if (s.ext[i] && s.ext[i].lair === tid) setNpc(s, i, { bitFlags: FL.DEAD, hp: 0 });
+  s.day++; s.minute = 22 * 60; s.wt.lairSlot = -1;
+  const added = ML.stepMobLairs(s, 1);
+  assert(!ML.lairsOf(s).some((L) => L[0] === tid), 'foyer vidé automatiquement retiré');
+  assert(ML.lairsOf(s).length <= ML.LAIR_CFG.maxLairs && added >= 0 && added <= ML.LAIR_CFG.maxSpawnPerTick, 'renouvellement strictement borné (' + added + ')');
+});
+await test('Faune & mobs denses dans la nature : hausse réelle des effectifs, équilibre écologique et caps respectés', async () => {
+  const SC = await import(SRC + 'sim_core.js'), MS = M.mob_spawn;
+  const s = createWorldState(7); M.collide.installCollide(s, M.grid.getCell); SC.populateWorld(s, { name: 'Veilleur' }); SC.installSim(s);
+  const c1 = MS.mobCounts(s);
+  assert(c1.total >= 240, 'faune + mobs nettement plus dense dès J1 (' + c1.total + ')');
+  const peaceful = c1.stag + c1.roe + c1.chamois;
+  const hostiles = c1.wolf + c1.bear + c1.bandit + c1.ghoul + c1.lynx;
+  assert(peaceful > hostiles, 'équilibre écologique : faune paisible (' + peaceful + ') > prédateurs/hostiles (' + hostiles + ')');
+  for (const k of ['wolf', 'boar', 'bear', 'stag', 'roe', 'chamois', 'fox', 'lynx', 'bandit', 'ghoul']) {
+    assert(c1[k] >= 1 && c1[k] <= MS.MOB_CFG.caps[k], 'espèce ' + k + ' présente et sous cap (' + c1[k] + '/' + MS.MOB_CFG.caps[k] + ')');
+  }
+  s.day++; s.minute = 23 * 60; s.wt.mobSlot = -1;
+  const sp = MS.stepMobSpawn(s, 1);
+  const c2 = MS.mobCounts(s);
+  assert(sp >= 0 && sp <= MS.MOB_CFG.maxPerCycle && c2.total >= c1.total, 'stepMobSpawn actif et borné (' + sp + ')');
+  for (const k of Object.keys(MS.MOB_CFG.caps)) assert((c2[k] | 0) <= MS.MOB_CFG.caps[k], 'cap respecté après spawn : ' + k);
+});
+// <<< tests dialogues lisibles & faune dense v22.5
 const ok = results.filter((r) => r[0]).length;
 const lines = results.map((r) => (r[0] ? '✅ ' : '❌ ') + r[1] + (r[2] ? '\n   ' + r[2] : ''));
 globalThis.__RESULTS__ = { ok, total: results.length, lines };
