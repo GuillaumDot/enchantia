@@ -12,8 +12,8 @@ import { makeWay } from './crowd.js';
 import { BODY_COL } from './body_col.js';
 
 const FL = MATH_CAPS.FLAGS, N = {};
-// pace : pas de simulation par case (0,7 s) ; stay : pas à un meuble avant d'en changer (90 s) ; wait : pas devant la porte après avoir toqué.
-export const WALK = Object.freeze({ pace: 7, stay: 900, wait: 24 });
+// pace : pas de simulation par case (1,2 s : l'allure de la rue) ; stay : pas à un meuble avant d'en changer (90 s) ; wait : pas devant la porte après avoir toqué.
+export const WALK = Object.freeze({ pace: 12, stay: 900, wait: 24 });
 const WANTS = { sleep: ['bed'], eat: ['seat', 'hearth', 'bar'], shelter: ['hearth', 'seat', 'store', 'chest'], social: ['seat', 'hearth', 'bar'], drink: ['seat', 'bar'] };
 const BUSY = ['hearth', 'store', 'chest', 'seat', 'alch', 'forge', 'altar', 'bar']; // entre deux repas, on s'affaire
 const STILL = /^(sleep|eat)$/; // couché ou attablé : on ne change pas de meuble

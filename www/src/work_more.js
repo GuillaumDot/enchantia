@@ -4,7 +4,8 @@
 // les 30 à 60 s. Au puits (npc_act crank/well) : un pas vers la margelle (à 1,35 m du centre), la main droite suit la manivelle posée sur la
 // margelle, un cercle de 0,22 m, trois tours de 0,9 s, le buste
 // vrille à chaque tour, puis la main gauche attrape le seau et le pose (set_down). À la taverne, quand un repas est servi (évènement
-// tavern/meal), le tavernier se tourne vers le client, verse (pour_ale) puis tend (give) ; le client le regarde et hoche la tête.
+// tavern/meal), le tavernier se tourne vers le client, verse (pour_ale) puis tend (give) s'il est à portée de main, sinon il lui fait un
+// signe ; le client le regarde et hoche la tête.
 import './idle_mood.js'; // ses crochets d'abord : on s'y enchaîne
 import { ANIM_HOOKS } from './anim_blend.js';
 import { addOf, addAxes, addTurn, addUndo } from './rig_add.js';
@@ -15,7 +16,7 @@ import { hash2D } from './state.js';
 import { MATH_CAPS } from './data_world.js';
 
 export const WMORE = Object.freeze({ field: { every: [2, 3], step: 0.5, max: 0.9, v: 0.8, min: 0.6, idle: 2 }, cough: [30, 60],
-  well: { grasp: 0.4, turn: 0.9, n: 3, r: 0.22, rim: 0.9, stand: 1.35, go: 0.8, side: 0.12, h: 1.0, twist: 0.1, catch: 0.5, set: 0.4 }, serve: { pour: 2.1, near: 10 } });
+  well: { grasp: 0.4, turn: 0.9, n: 3, r: 0.22, rim: 0.9, stand: 1.35, go: 0.8, side: 0.12, h: 1.0, twist: 0.1, catch: 0.5, set: 0.4 }, serve: { pour: 2.1, near: 10, hand: 1.6 } });
 const FIELD = { hoe: -1, dig: -1, harvest: 1, sow: 1 }, HIT = /^(impact|cut|cast)$/, MINE = /^(mine|pick_low)$/, TAU = Math.PI * 2, CM = MATH_CAPS.CELL_M;
 const base = (n) => { const i = n.indexOf('@'); return i > 0 ? n.slice(0, i) : n; }, sm = (x) => (x <= 0 ? 0 : x >= 1 ? 1 : x * x * (3 - 2 * x));
 const pick = (u, k, a, b) => a + ((hash2D(u.entityId | 0, k, 0x3A7) >>> 0) % 1000) / 1000 * (b - a);
@@ -58,8 +59,8 @@ function serve(u, R, dt, mesh) { // verser, puis tendre la chope
   const Q = u.svS, c = Q.c; Q.t += dt; if (!c || !c.parent) { u.svS = null; return; }
   if (!Q.p) { Q.p = 1; faceToward(mesh, c.position.x, c.position.z); if (R.has('pour_ale')) R.play(mesh, 'pour_ale'); }
   else if (!Q.g && Q.t > WMORE.serve.pour) {
-    Q.g = 1; faceToward(mesh, c.position.x, c.position.z); if (R.has('give')) R.play(mesh, 'give');
-    const mx = (mesh.position.x + c.position.x) / 2, mz = (mesh.position.z + c.position.z) / 2; reachFor(mesh, mx, mesh.position.y + 1.0, mz, { hand: 'R', in: 0.5, hold: 0.3, out: 0.4 });
+    Q.g = 1; faceToward(mesh, c.position.x, c.position.z); const hand = Math.hypot(c.position.x - mesh.position.x, c.position.z - mesh.position.z) <= WMORE.serve.hand, g = hand ? 'give' : 'wave_low'; if (R.has(g)) R.play(mesh, g);
+    const mx = (mesh.position.x + c.position.x) / 2, mz = (mesh.position.z + c.position.z) / 2; if (hand) reachFor(mesh, mx, mesh.position.y + 1.0, mz, { hand: 'R', in: 0.5, hold: 0.3, out: 0.4 });
     holdLook(c, { m: mesh, sec: 2, pri: 2, nod: 1, nodAt: 0.6 }); // le client le regarde et remercie d'un signe de tête
   } else if (Q.t > WMORE.serve.pour + 2) u.svS = null;
 }
@@ -72,6 +73,7 @@ function post(R, L, u, dt, mesh) {
   if (u.svS) serve(u, R, dt, mesh);
 }
 
+feedWork.serve = serve;
 // Évènements du cœur : la manivelle du puits (water_goals : npc_act crank/well), un repas servi à la taverne (tavern_meal : tavern/meal).
 export function feedWork(app, ev) {
   const M = app.ctx && app.ctx.entityMeshes; if (!M) return;

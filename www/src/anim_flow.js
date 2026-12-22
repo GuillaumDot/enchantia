@@ -13,6 +13,7 @@ import { strideK } from './loco.js';
 import { foleyEv } from './clip_foley.js';
 import { warpK, lockLeft } from './fight_read.js';
 
+const SIT = /^(chair|sit)$/, REACT = /^(flinch|hit_|stagger|parry|block|dodge|disarm|startle|get_up|wake)/;
 const NONE = {}, POSTURE = ['stand', 'crouch', 'prone'], sm = (x) => x * x * (3 - 2 * x), s01 = (a, b, x) => sm(Math.max(0, Math.min(1, (x - a) / (b - a))));
 const wrap = (a) => Math.atan2(Math.sin(a), Math.cos(a));
 // Allures : [clip du bas, clip du haut, 1 = calé sur la phase de pas, foulée en m par cycle]
@@ -56,11 +57,13 @@ function finish(F, e) { // ce qu'un geste de passage laisse derrière lui : la n
   const cur = F.stance; if (cur) leave(cur, 0.2); F.stance = null;
   if (th.stance) enter(F, th.stance, 1, 1, th.stance.rate, 0.2).life = th.life || 0;
 }
+const settling = (F) => !!F.act && !F.act.out && !!F.act.D.src.tr && F.act.dirn > 0; // il est en train de s'asseoir, de se coucher
 const stanceOf = (F) => (F.stance && !F.stance.out ? F.stance : null);
 
 function stand(F, walking) { // « idle » ou « walk » : on quitte la tenue en cours (en se relevant s'il le faut)
   const cur = stanceOf(F), pend = F.act && !F.act.out && F.act.then;
   if (pend && pend.stance === null) return F.act;
+  if (F.u && F.u.seat && settling(F)) { const a = F.act; a.dirn = -1; a.re = null; a.then = { stance: null }; a.lock = true; return a; } // assis à moitié : il se redresse par le même geste
   if (pend && pend.stance) { F.act.then = { stance: null }; return F.act; }
   if (walking && F.act && !F.act.out && !F.act.then && !F.act.lock && on(F.act, 'lo')) leave(F.act, 0.22); // il repart : le geste en cours lui rend ses jambes
   if (!cur || (walking && !cur.D.mask.lo && KEEP_WALK.test(cur.D.name.split('@')[0]))) return cur;
@@ -77,9 +80,11 @@ export function flowPlay(F, u, name, dir, opt) {
   const n = name === 'still' ? name : resolve(name, dir, u, F.has, pose); if (!n) return null;
   if (n === 'still') { if (cur) cur.rate = 0; F.dead = true; return cur; } // mort là où il gisait : plus un souffle
   if (n === 'idle' || n === 'walk') { if (F.dead) { F.dead = false; return flowPlay(F, u, F.has('get_up') ? 'get_up' : 'wake'); } return stand(F, n === 'walk'); }
+  const S0 = u.seat || u.offU === 2 ? !u.fight && name !== u.act && SIT.test(poseOf(u.act)) : false, held = S0 && SIT.test(pose); // tenu sur son siège : un geste n'y prend que le haut du corps
   const D = def(F, n), life = (opt && opt.for) || 0, rk = flowPlay.rate ? flowPlay.rate(u, n, D) : 1; // vitesse selon la maîtrise (anim_sim.js)
   if (D.tier === 2) {
-    if (pose !== 'stand' && pose !== 'crouch' && poseOf.rise.test(n) && !F.dead) { const a = stand(F, false); if (a && a.then) { a.re = [name, dir, opt]; return a; } } // assis, à genoux : il se relève, puis frappe
+    if (S0 && settling(F) && D.pose === 'stand' && D.hit < 0 && !REACT.test(n)) { F.act.re = [name, dir, opt]; return F.act; } // il finit de s'asseoir, puis fait son geste
+    if (!held && pose !== 'stand' && pose !== 'crouch' && poseOf.rise.test(n) && !F.dead) { const a = stand(F, false); if (a && a.then) { a.re = [name, dir, opt]; return a; } } // assis, à genoux : il se relève, puis frappe
     const A = F.act; if (D.hit > 0 && A && !A.out && lockLeft(A.W, A.t, A.D.d, A.rate, A.D.out * 0.85) > 0) { A.re = [name, dir, opt]; return A; } // la fin d'un coup lourd ne se coupe pas : le suivant attend (fight_read.js)
     const e = enter(F, D, 2, 1, ((opt && opt.rate) || D.rate) * rk, D.in);
     if (D.hit > 0 && flowPlay.warp) e.W = flowPlay.warp(u, n, D); // anticipation | frappe | récupération (strike_fx.js)
@@ -90,6 +95,7 @@ export function flowPlay(F, u, name, dir, opt) {
   }
   if (cur && cur.D === D) { if (life) cur.life = life; return cur; }
   if (F.act && !F.act.out && F.act.then && F.act.then.stance === D) return F.act;
+  if (held && D.pose === 'stand' && !F.dead) { const e = enter(F, D, 2, 1, D.rate, D.in); e.nolo = true; return e; } // croiser les bras, parler, réfléchir, assis : un tour de la boucle, puis la tenue reprend
   F.dead = HOLDS.test(n);
   const from = cur ? cur.D.pose : POSTURE[F.lc.post], tr = F.dead ? null : transition(from, D.pose, F.has, u);
   if (tr) { const T = def(F, tr[0]), a = enter(F, T, 2, tr[1], tr[2], T.in); a.then = { stance: D, life }; return a; }
@@ -97,6 +103,9 @@ export function flowPlay(F, u, name, dir, opt) {
   for (const o of F.ents) if (o.tier === 2 && o.then && !o.then.post) { o.then = null; leave(o, 0.12); }
   const e = enter(F, D, 1, 1, D.rate, D.in); e.life = life; return e;
 }
+
+// Découvert déjà assis ou couché : la tenue tout de suite, sans le geste de passage (sit_fx.js).
+flowPlay.settle = (F) => { const a = F.act; if (a && a.then) { finish(F, a); F.ents.splice(F.ents.indexOf(a), 1); F.act = null; } const c = F.stance; if (c) { c.w = c.w0 = 1; c.ft = c.T; } };
 
 function locoStep(F, u, dt, mesh) { // poids des allures selon la posture et la vitesse, phase de pas commune
   const lc = F.lc, W = lc.w, spd = u.spd || 0, post = Math.min(2, u.post | 0);

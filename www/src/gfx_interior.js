@@ -21,6 +21,9 @@ import { groundSmooth } from './loco.js'; // hauteur d'une case, exacte même ho
 import { roomWalkUse } from './room_walk.js';
 import { bumpReg, bumpReset } from './bumps.js';
 import { footBumps } from './foot_bumps.js';
+import { footOf } from './foot.js';
+import { SIT, sitAsk } from './sit_down.js';
+import { sitHold } from './sit_fx.js';
 
 const HIP = 0.45, ASLEEP = MATH_CAPS.FLAGS.ASLEEP; // m des fesses à la racine dans le clip assis (gfx_use.js)
 const P = {}, H = 2.7, R = 2.98, DW = 0.62, DH = 2.15; // hauteur ordinaire des murs (r.h : celle de la pièce), demi-côté intérieur, demi-largeur et hauteur de la porte (m)
@@ -68,6 +71,7 @@ function open(ctx, r, s) {
   const add = (k, fn, own = 0) => (own ? own.then((o) => o || loadAsset(k)) : loadAsset(k)).then((o) => { if (!o || A.dead) return; fn(o); o.traverse((m) => { if (m.isMesh) { m.castShadow = true; m.receiveShadow = true; } }); ctx.scene.add(o); A.objs.push(o); });
   for (const it of r.items) { if (B) footBumps(B, it.k, it.x * 2, it.y * 2, it.rot, it.sc, it.sc, -1, -2); add(it.k, (o) => {
     o.position.set(it.x * 2, y0 + 0.05, it.y * 2); o.rotation.y = it.rot; o.scale.setScalar(it.sc);
+    const lid = it.use === 'chest' && o.getObjectByName('Pivot_Lid'); if (lid) (A.lids || (A.lids = [])).push({ x: it.cx, y: it.cy, o: lid, v: 0 });
     if (it.use === 'hearth' && ctx.fireFx) ctx.fireFx.sp.push({ a: o, an: it.k === 'campfire_01' ? [0, 0.3, 0, 0.6] : [0, 0.4, 0.22, 0.5] });
   }); }
   for (const d of decorOf(s, r)) { if (B && !d.wall && !(d.h > 0.2)) footBumps(B, d.k, d.x * 2, d.y * 2, d.rot, d.sc, d.sc, -1, -2); add(d.k, (o) => { // ce que le foyer a choisi d'y mettre (decor.js) : armes au mur, autel, plantes, tonneaux, tapis teint…
@@ -97,10 +101,21 @@ const uncut = (a) => { if (a.parts) cutLot(a, false); else a.userData.cut = fals
 
 // Par frame (appelé par input_move) : ouvre / ferme la pièce en coupe, anime battant et portails.
 // Pose le corps u de la case (x, y) à la place que prévoit le meuble it (use : 'bed', 'seat' : dessus ; sinon devant) ; it null : il reprend sa case.
-function place(u, it, x, y, use) {
+// Le siège et le lit se prennent à pied, en deux temps (sit_down.js) : on ne fait ici que le demander (sit_fx.js tient le corps). a : la pièce ouverte.
+function place(u, it, x, y, use, a, i, act) {
   const on = use === 'bed' || use === 'seat', P = !it ? null : on ? seatSpot(it, use === 'bed') : useSpot(it, x * 2, y * 2);
   if (!P || Math.max(Math.abs(P.x - x * 2), Math.abs(P.z - y * 2)) > 2) { if (u.offU) { u.off = null; u.offU = 0; u.lift = 0; } return; }
-  if (!u.off) u.off = [0, 0]; u.off[0] = P.x - x * 2; u.off[1] = P.z - y * 2; u.offU = on ? 2 : 1; u.offY = P.yaw; u.lift = use === 'bed' ? P.y : on ? Math.max(0, P.y - HIP) : 0;
+  u.offY = P.yaw; if (on) { u.off = null; u.offU = 2; sitOn(u, it, use === 'bed', P, a, i, act); return; }
+  if (!u.off) u.off = [0, 0]; u.off[0] = P.x - x * 2; u.off[1] = P.z - y * 2; u.offU = 1; if (!u.sitS) u.lift = 0;
+}
+function sitOn(u, it, lie, P, a, i, act) { // la demande, faite une fois par meuble
+  let q = u.sitQ;
+  if (!q || q.key !== it || q.a !== a) {
+    const f = footOf.any(it.k) || { x0: -0.3, x1: 0.3, z0: -0.3, z1: 0.3 }, k = it.sc || 1, y = a.y0 + 0.05 + P.y, w = { x: P.x, z: P.z, y: lie ? y : y - HIP, yaw: P.yaw, hi: P.y > SIT.high }, o = { x: it.x * 2, z: it.y * 2, rot: it.rot, x0: f.x0 * k, x1: f.x1 * k, z0: f.z0 * k, z1: f.z1 * k };
+    const free = (wx, wz) => { const cx = Math.round(wx / 2), cy = Math.round(wz / 2); return roomAt(cx, cy) === a.r && !furnAt(cx, cy); };
+    q = u.sitQ = { key: it, a, i, act, ask: (R, fx, fz, rad) => sitAsk(w, lie, o, fx, fz, rad, R, free) };
+  }
+  q.i = i; q.act = act; sitHold.ask.set(u, q);
 }
 
 export function stepInteriorFx(app, dt) {
@@ -113,12 +128,12 @@ export function stepInteriorFx(app, dt) {
   if (!ctx.roomShow) { // habitant rentré : visible dans la pièce ouverte ; assis sur le siège, couché dans le lit, debout devant le meuble dont il se sert (abord.js)
     ctx.roomShow = (x, y, u, i) => {
       const a = app.rooms.A, ok = !!a && roomAt(x, y) === a.r, f = ok && furnAt(x, y), w = ok && !f && i >= 0 && roomWalkUse(app.state, i), it = f || (w && furnAt(w.x, w.y));
-      place(u, it, x, y, f ? f.use : ''); return ok;
+      const rt = i >= 0 && app.state.rt && app.state.rt[i]; place(u, it, x, y, f ? f.use : '', a, i, (rt && rt.act) || ''); if (w && w.use === 'chest') { a.lid = w; a.lidU = u; } return ok;
     };
     ctx.roomShow.free = (u) => place(u, null, 0, 0, '');
   }
   const pm = ctx.entityMeshes && ctx.entityMeshes.get(p.entityId), hf = A && at && furnAt(p.gridX, p.gridY); // le héros couché dans un lit : à sa place, comme les autres
-  if (pm && !aloft(s, s.playerIdx)) place(pm.userData, hf && hf.use === 'bed' && p.bitFlags & ASLEEP ? hf : null, p.gridX, p.gridY, 'bed'), pm.userData.offU && pm.userData.mv && (pm.userData.mv.yaw = pm.userData.offY);
+  if (pm && !aloft(s, s.playerIdx)) place(pm.userData, hf && hf.use === 'bed' && p.bitFlags & ASLEEP ? hf : null, p.gridX, p.gridY, 'bed', A, s.playerIdx, 'sleep');
   stepGates(ctx, s, dt, p.gridX, p.gridY); // battants et herses (gfx_gate.js) ; portes et portails vivent dans la simulation (ward_watch.stepWard -> doors.stepDoors)
   if (!A) return null;
   A.t += dt; A.shell.scale.y = Math.min(1, 0.2 + A.t * 4); // les murs se lèvent en 0,2 s
@@ -127,6 +142,7 @@ export function stepInteriorFx(app, dt) {
     const h = ctx.hmap ? groundSmooth.cell(ctx.hmap, A.r.x, A.r.y) : 0; if (h && Math.abs(h - A.y0) > 0.08) { A.dead = true; close(ctx, A); I.A = null; return A.r; } // le relief est arrivé après la pièce (chargement, téléport) : on la repose
     for (const o of A.hung) { o.visible = Math.sin(o.rotation.y) * (ctx.camera.position.x - o.position.x) + Math.cos(o.rotation.y) * (ctx.camera.position.z - o.position.z) > 0; if (o.userData.fire) o.userData.fire.an[3] = o.visible ? 0.22 : 0; } // ce qui pend à un mur escamoté (face à la caméra) disparaît avec lui
   }
+  for (const l of A.lids || []) { const on = A.lid && A.lid.x === l.x && A.lid.y === l.y && /^(rummage|count_coins)/.test(A.lidU.act || ''), h = Math.min(dt, 0.05); l.v = (l.v + ((on ? -1.15 : 0) - l.o.rotation.x) * 90 * h) * Math.max(0, 1 - 9 * h); l.o.rotation.x += l.v * h; } A.lid = null; // le couvercle du coffre où l'on fouille (même ressort qu'interact_fx)
   if (A.door) { const on = isOpen(s, A.r.id), t = A.door0 + (on ? -1.75 : 0); if (A.on !== undefined && A.on !== on) resolveSoundAsset('door_creak')(); A.on = on; A.door.rotation.y += (t - A.door.rotation.y) * Math.min(1, dt * 7); }
   return A.r;
 }

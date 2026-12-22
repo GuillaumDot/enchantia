@@ -1153,6 +1153,13 @@ Object.assign(EXPORTS, {
   gear_pack: 'gearPack',
   gfx_gear_show: 'gearShow' });
 // <<< équipement modelé
+// >>> sièges et lits : listes ajoutées à part, pour ne pas heurter les lignes partagées (tools/addmod.mjs)
+CORE.push('sit_down'); ALL.push('sit_down', 'sit_fx', 'knock_fx');
+Object.assign(EXPORTS, {
+  sit_down: 'SIT sitAsk sitStep sitClip',
+  sit_fx: 'sitHold',
+  knock_fx: 'knockFx stepKnock' });
+// <<< sièges et lits
 const assert = (c, m) => { if (!c) throw new Error(m || 'assertion'); };
 async function test(name, fn) { try { await fn(); results.push([true, name]); } catch (e) { results.push([false, name, e && (e.stack || e.message) || String(e)]); } }
 const src = (m) => (globalThis.__readSrc ? globalThis.__readSrc(m) : fetch(SRC + m + '.js').then((r) => r.text()));
@@ -7694,6 +7701,67 @@ await test('Utiliser un objet sans le déplacer (obj_use.js) : s\'asseoir passe 
   const sv2 = await M.save.saveLocalTlv(s), s3 = await M.save.loadLocalTlv(sv2.bytes); assert(U.seatOf(s3, ni) && U.usersOf(s3, b2.id).length === 1, 'partie reprise : toujours assis');
   assert(!U.seatedStill(s, ni, 'work') && !U.seatOf(s, ni), 'l\'heure du travail : il se lève');
 });
+await test('Sièges, lits et repas (sit_down.js) : on marche jusque devant l\'assise, on lui tourne le dos, on glisse dessus ; au lever l\'inverse, sans saut ; assis on reste assis ; à chaque heure son geste ; le coffre, la chope, la porte', async () => {
+  const SD = M.sit_down, L = await import(SRC + 'loco.js'), AG = M.anim_graph, GE = M.gesture, wrap = (a) => Math.atan2(Math.sin(a), Math.cos(a)), dt = 1 / 60;
+  // la place devant l'assise : hors de l'emprise, dans le sens du siège ; au lit, sur le côté libre, et l'on s'assied au bord avant de s'allonger
+  const chair = { x: 10, z: 20, rot: Math.PI / 2, x0: -0.25, x1: 0.25, z0: -0.25, z1: 0.25 }, R1 = SD.sitAsk({ x: 10, y: 0, z: 20, yaw: Math.PI / 2 }, false, chair, 8, 20, 0.3);
+  assert(Math.abs(R1.fx - 10.59) < 0.02 && Math.abs(R1.fz - 20) < 1e-6 && R1.fyaw === Math.PI / 2, 'chaise : devant elle, hors de son pied : ' + JSON.stringify(R1));
+  const bed = { x: 0, z: 0, rot: 0, x0: -0.54, x1: 0.58, z0: -1, z1: 1 }, Pb = { x: 0, y: 0.5, z: 0, yaw: 0 }, Ra = SD.sitAsk(Pb, true, bed, 3, 0, 0.3), Rb = SD.sitAsk(Pb, true, bed, 3, 0, 0.3, {}, (x) => x < 0);
+  assert(Ra.fx > 0.85 && Ra.mx > 0.3 && Ra.mx < 0.5 && Math.abs(Ra.my - 0.05) < 1e-6 && Rb.fx < -0.8, 'lit : du côté d\'où l\'on vient, sauf s\'il est contre le mur');
+  // la marche entière : venir, s'asseoir, rester, se lever, repartir ; aucune image ne saute, ni en place ni en cap
+  const go = (P, lie, o, x0, z0, off) => {
+    const m = { position: { x: x0, y: 0, z: z0, set(a, b, c) { this.x = a; this.y = b; this.z = c; } }, rotation: { x: 0, y: 0, z: 0, order: 'YXZ', set(a, b, c) { this.x = a; this.y = b; this.z = c; } }, userData: { faction: 1, spd: 0, anim: 'idle' } }, u = m.userData, p = m.position;
+    const S = { ph: 'go', t: 0, R: SD.sitAsk(P, lie, o, x0, z0, 0.3) }, seen = []; let jump = 0, piv = 0, up = 0, at = 0, on = null, last = '';
+    for (let f = 0; f < 60 * 16; f++) {
+      const x = p.x, y = p.y, z = p.z, w = m.rotation.y, want = !at || f < at + 90, ph = SD.sitStep(S, want, { x, y, z, yaw: w, spd: u.spd || 0, gy: 0 }, dt); if (ph !== last) { seen.push(ph || 'fin'); last = ph; }
+      if (ph === 'on' && !at) at = f; if (!ph) break;
+      if (ph === 'go') { u.seat = null; u.spot = S.sp ? { x: S.sp.x, z: S.sp.z } : null; if (S.face) (u.mv || (u.mv = { vx: 0, vz: 0, lean: 0, bank: 0 })).yaw = S.yaw; if (y > up) up = y; } else { u.spot = null; u.seat = S.P; }
+      L.stepLocomotion(m, x0 + (P.x - x0) * 0.4, z0 + (P.z - z0) * 0.4, dt, null);
+      jump = Math.max(jump, Math.hypot(p.x - x, p.y - y, p.z - z)); if (S.face) piv = Math.max(piv, Math.abs(wrap(m.rotation.y - w))); if (ph === 'on') on = { x: p.x, y: p.y, z: p.z, yaw: m.rotation.y };
+    }
+    return { seen: seen.join(), jump, piv, up, on, p, S };
+  };
+  for (const [nm, P, lie, o, x0, z0] of [['chaise, de face', { x: 10, y: 0, z: 20, yaw: Math.PI / 2 }, false, chair, 12.5, 20.6], ['chaise, par derrière', { x: 10, y: 0, z: 20, yaw: Math.PI / 2 }, false, chair, 8, 20.1], ['tonneau', { x: 0, y: 0.42, z: 0, yaw: 2 }, false, { x: 0, z: 0, rot: 0.4, x0: -0.35, x1: 0.35, z0: -0.35, z1: 0.35 }, -1.6, 1], ['lit', Pb, true, bed, 2.4, 1.6]]) {
+    const r = go(P, lie, o, x0, z0); assert(r.seen === 'go,in,on,out,fin', nm + ' : ' + r.seen);
+    assert(r.jump < 0.09 && r.piv < 0.2 && r.up === 0, `${nm} : pire image ${r.jump.toFixed(3)} m, ${(r.piv * 57.3).toFixed(0)}°, hauteur en marchant ${r.up}`);
+    assert(Math.hypot(r.on.x - P.x, r.on.y - P.y, r.on.z - P.z) < 1e-6 && Math.abs(wrap(r.on.yaw - P.yaw)) < 1e-6, nm + ' : bien sur l\'assise'); assert(Math.hypot(r.p.x - r.S.R.fx, r.p.z - r.S.R.fz) < 0.02 && r.p.y === 0, nm + ' : relevé devant, au sol');
+  }
+  { const S = { ph: 'go', t: 0, R: SD.sitAsk(Pb, true, bed, 3, 0, 0.3) }, b = { x: 1.6, y: 0, z: 0, yaw: 0, spd: 0, gy: 0 }; let t = 0; while (S.ph === 'go' && t < 20) { SD.sitStep(S, true, b, dt); t += dt; } assert(t < 7 && S.ph === 'in', 'bloqué en chemin : il finit par s\'asseoir (' + t.toFixed(1) + ' s)'); } // délai de secours
+  // à l'écran, dehors : un banc du bourg ; déjà assis quand on le découvre, il l'est tout de suite ; un combat le lâche aussitôt
+  { const U = M.obj_use, Mv = M.movables, GU = await import(SRC + 'gfx_use.js'), CF = await import(SRC + 'cart_fx.js'), { SETTLEMENTS } = M.settlement, s = createWorldState(7); M.collide.installCollide(s, M.grid.getCell); s.events = []; s.rt = [];
+    const L0 = []; for (const t of SETTLEMENTS) for (let i = 0; i < t.props.length; i++) { const q = Mv.objById(s, t.id * 1024 + i); if (q && q.k === 'int_bench' && Mv.objAt(s, q.x, q.y).id === q.id) L0.push(q); }
+    const NBR = [[-1, 0], [1, 0], [0, -1], [0, 1]], b = L0.find((q) => NBR.some(([a, c]) => !s.blocked(q.x + a, q.y + c))), [ax, ay] = NBR.find(([a, c]) => !s.blocked(b.x + a, b.y + c)), hero = spawn(s, { gridX: b.x + 9, gridY: b.y }), i = spawn(s, { gridX: b.x + ax, gridY: b.y + ay, faction: 1, bitFlags: FL.ALIVE | FL.CIVIL }); s.playerIdx = hero; s.ext[i] = s.ext[i] || {}; s.rt[i] = { act: 'eat', in: 0 };
+    const mk = (id, x, z, vis = true) => ({ visible: vis, position: { x, y: 0, z, set(a, c, d) { this.x = a; this.y = c; this.z = d; } }, rotation: { x: 0, y: 0, z: 0, order: 'YXZ', set(a, c, d) { this.x = a; this.y = c; this.z = d; } }, userData: { faction: 1, spd: 0, anim: 'idle', entityId: id, u: 0 } });
+    const m = mk(i + 1, (b.x + ax * 2.5) * 2, (b.y + ay * 2.5) * 2), ctx = { entityMeshes: new Map([[i + 1, m]]) }, G = { drv: new Set(), held: new Set() }; let j = 0, sat = 0, uacts = new Set();
+    const run = (n, mm = m) => { for (let f = 0; f < n; f++) { const u = mm.userData, q = getNpc(s, i, {}), x = mm.position.x, y = mm.position.y, z = mm.position.z; G.held.clear(); u.faceT = undefined; GU.seatUsers(ctx, s, G, dt); CF.releaseDrivers(G, G.held); L.stepLocomotion(mm, q.gridX * 2, q.gridY * 2, dt, null); if (u.spd < 0.25 && u.faceT !== undefined) u.mv.yaw = u.faceT; if (f) j = Math.max(j, Math.hypot(mm.position.x - x, mm.position.y - y, mm.position.z - z)); if (u.seat) { sat++; uacts.add(u.act); } } };
+    run(30); assert(U.useObj(s, i, b, 'sit').ok, 'il s\'assoit'); run(3); assert(!m.userData.seat && m.userData.sitS.ph === 'go', 'il marche d\'abord jusque devant'); run(400); assert(sat > 100 && m.userData.seat && Math.hypot(m.position.x - b.x * 2, m.position.z - b.y * 2) < 0.8 && [...uacts].some((a) => /^chair_(eat|drink)$/.test(a)), 'puis il est assis, et il mange : ' + [...uacts].join());
+    U.standUp(s, i); run(2); assert(m.userData.seat && m.userData.act === 'idle', 'il se relève sur place'); run(90); assert(!m.userData.seat && j < 0.13, `et repart, jamais un saut : pire image ${j.toFixed(3)} m`);
+    U.useObj(s, i, b, 'sit'); const m2 = mk(i + 1, (b.x + ax) * 2, (b.y + ay) * 2); m2.userData.mv = { vx: 0, vz: 0, yaw: 0, lean: 0, bank: 0 }; ctx.entityMeshes.set(i + 1, m2); m2.visible = false; run(1, m2); m2.visible = true; run(1, m2); assert(m2.userData.seat && Math.hypot(m2.position.x - b.x * 2, m2.position.z - b.y * 2) < 0.8, 'découvert déjà assis : à sa place tout de suite');
+    setNpc(s, i, { bitFlags: FL.ALIVE | FL.CIVIL | FL.COMBAT }); U.standUp(s, i); run(1, m2); assert(!m2.userData.seat, 'au combat : lâché aussitôt'); }
+  // le geste joué assis n'y prend que le haut du corps ; la tenue perdue se reprend
+  { const THREE = await import('./vendor/three.module.min.js'), AF = await import(SRC + 'anim_flow.js'), root = new THREE.Object3D(); for (const n of ['Hips', 'Spine', 'Chest', 'Neck', 'Head', 'UpperArm_L', 'LowerArm_L', 'Hand_L', 'UpperArm_R', 'LowerArm_R', 'Hand_R', 'UpperLeg_L', 'LowerLeg_L', 'Foot_L', 'UpperLeg_R', 'LowerLeg_R', 'Foot_R']) { const q = new THREE.Bone(); q.name = n; root.add(q); }
+    const F = AF.createFlow(root, [], 0.3), Lo = { root, mixer: new THREE.AnimationMixer(root), rec: new Map(), recs: [] }, u = { spd: 0, post: 0, lodNear: true, seat: {}, act: 'chair_eat' }, mesh = { rotation: { y: 0 }, userData: u }, run = (t) => { for (let k = 0; k < t * 30; k++) { AF.flowStep(F, Lo, u, 1 / 30, mesh); Lo.mixer.update(1 / 30); } };
+    AF.flowPlay(F, u, 'chair_eat'); run(0.3); const w = AF.flowPlay(F, u, 'wave'); assert(w && w.D.name === 'chair_sit' && w.re, 'il finit de s\'asseoir avant de saluer'); run(2.5); assert(F.stance && F.stance.D.name === 'chair_eat', 'assis');
+    for (const g of ['think', 'arms_crossed', 'hands_hips', 'handshake', 'bow']) { const e = AF.flowPlay(F, u, g); assert(e && e.nolo && e.tier === 2 && F.stance && F.stance.D.name === 'chair_eat', g + ' : assis, seul le haut du corps bouge'); run(6); assert(F.stance && F.stance.D.name === 'chair_eat' && !F.act, g + ' : puis la tenue continue'); }
+    assert(!AG.poseOf.lost(F, 'chair_eat'), 'tenue en place'); F.stance.out = true; F.stance.w0 = 1; F.stance.ft = 0; F.stance.T = 0.1; run(0.5); assert(!F.stance && AG.poseOf.lost(F, 'chair_eat') && !AG.poseOf.lost(F, 'talk'), 'tenue perdue : à relancer');
+    AF.flowPlay(F, u, 'chair_eat'); AF.flowPlay.settle(F); run(0.05); assert(F.stance && F.stance.w > 0.99 && !F.act, 'découvert assis : pas de geste de passage');
+    assert(/poseOf\.lost\(/.test(await src('anim3d')), 'la marche automatique relance la tenue perdue'); }
+  // le geste selon l'activité : le repas, la boisson à table et à la taverne ; le client au comptoir s'accoude, le tavernier essuie ; le coffre par tranches
+  const at = (act, use, role = 'farmer') => ({ act, use, role, arrived: true }), over = (base, a) => { const S = new Set(); for (let k = 0; k < 240; k++) S.add(GE.richClip(base, a, 3, 600 + k, '', undefined)); return [...S].sort(); };
+  assert(over('sit_tavern', at('drink', 'seat')).join() === 'chair_drink,sit_tavern' && over('sit_tavern', at('social', 'seat')).join() === 'chair_drink,sit_tavern', 'à la taverne : on boit assis');
+  assert(over('wipe_mug', at('drink', 'bar')).join() === 'lean_rail' && over('wipe_mug', at('work', 'bar', 'innkeeper')).includes('wipe_mug') && !over('wipe_mug', at('eat', 'bar')).includes('wipe_mug'), 'au comptoir : le client s\'accoude');
+  assert(SD.sitClip('eat', 0) === 'chair_eat' && SD.sitClip('eat', 2) === 'chair_drink' && SD.sitClip('rest', 1) === 'sit_tavern' && [0, 1, 2, 3].map((k) => SD.sitClip('social', k)).includes('chair_drink'), 'sur un banc : on mange, on boit, on se repose');
+  const ch = over('loot_chest', at('shelter', 'chest')); assert(ch.includes('rummage') && ch.includes('loot_chest') && ch.length >= 3, 'au coffre : fouiller, regarder, refermer : ' + ch.join()); let run1 = 0, best = 0, pv = ''; for (let k = 0; k < 90; k++) { const c = GE.richClip('loot_chest', at('shelter', 'chest'), 3, 600 + k, '', undefined); run1 = c === pv ? run1 + 1 : 1; pv = c; best = Math.max(best, run1); } assert(best <= 8, 'jamais plus de 8 s le même geste');
+  assert(M.room_walk.WALK.pace >= 11 && M.room_walk.WALK.pace <= 13, 'chez soi, l\'allure de la rue');
+  // la chope ne se tend que de près ; celui qui toque fait face à la porte et frappe
+  { const THREE = await import('./vendor/three.module.min.js'), WM = await import(SRC + 'work_more.js'), KF = await import(SRC + 'knock_fx.js'), HK = (await import(SRC + 'anim_blend.js')).ANIM_HOOKS;
+    const toy = (id, x, z) => { const mesh = new THREE.Object3D(), played = []; mesh.position.set(x, 0, z); const u = mesh.userData = { entityId: id, faction: 1, rig: null, lodNear: true, spd: 0, anim: 'idle', role: 'x', mv: { vx: 0, vz: 0, yaw: 0, lean: 0, bank: 0 } }, R = { flow: { stance: null, act: null, lc: { m: 0 } }, has: () => true, play: (mm, n) => { played.push(n); return {}; } }; u.rig = R; return { mesh, u, played, R }; };
+    for (const [d, want] of [[1.3, 'give'], [4, 'wave_low']]) { const I = toy(151, 0, 0), C = toy(152, d, 0); I.u.role = 'innkeeper'; new THREE.Object3D().add(I.mesh, C.mesh); WM.feedWork({ ctx: { entityMeshes: new Map([[151, I.mesh], [152, C.mesh]]) } }, [{ t: 'tavern', k: 'meal', idx: 151 }]); for (let k = 0; k < 75; k++) WM.feedWork.serve(I.u, I.R, 1 / 30, I.mesh); assert(I.played.join() === 'pour_ale,' + want && !!I.u.reach === (d < 1.6), `client à ${d} m : ${I.played.join()}`); }
+    const V = toy(153, 10, 24.4); let t = 0; KF.knockFx(V.mesh, { in: [5, 10], out: [5, 11] }); for (; t < 3 && !V.u.knS.p; t += dt) { KF.stepKnock(V.u, V.R, dt, V.mesh); L.stepLocomotion(V.mesh, 10, 22, dt, null); if (V.u.spd < 0.25 && V.u.faceT !== undefined) V.u.mv.yaw = V.u.faceT; }
+    assert(V.played.join() === 'knock' && t < 2 && Math.abs(wrap(V.mesh.rotation.y - Math.PI)) < 0.4 && V.mesh.position.z > 21.3 && V.mesh.position.z < 21.9, `il toque face à la porte : ${V.played.join()} à ${t.toFixed(1)} s, z ${V.mesh.position.z.toFixed(2)}`);
+    assert(/knockFx\(/.test(await src('home_fx')) && !/post_notice/.test(await src('home_fx')) && (await import(SRC + 'anim_lib.js')).LIB.knock, 'branché'); }
+  assert(/sitAsk\(/.test(await src('gfx_interior')) && /seatUsers\(ctx, s, G, dt\)/.test(await src('gfx_world')) && /'Pivot_Lid'/.test(await src('gfx_interior')), 'dedans comme dehors ; le couvercle suit');
+});
 // <<< tests emprise et usage des objets
 // >>> tests maisons vivantes
 await test('Maisons vivantes : une clé par membre du foyer (porte, coffre, poterne), maison fermée quand tous sont sortis, enfant sur le seuil, double confié, clés sur le mort', async () => {
@@ -9119,7 +9187,7 @@ await test('PNJ P2, le corps : pente, ivresse, froid, charge qui ballotte, mains
   assert(rad.length > 60 && Math.min(...rr) > 0.18 && Math.max(...rr) < 0.26 && Math.abs(cx - 21.1) < 0.05 && Math.abs(wg - 0.65) < 0.02, `manivelle : pas ${wg.toFixed(2)} m, centre ${cx.toFixed(2)}, rayon ${Math.min(...rr).toFixed(2)}-${Math.max(...rr).toFixed(2)} m`);
   W.step(30); assert(W.u.reach && W.u.reach.hand === 'L' && Math.abs(W.u.reach.p.x - 10) < 1e-6 && Math.abs(W.u.reach.p.z - 22) < 1e-6, 'la main gauche va au seau'); W.step(40); assert(W.has('set_down') && !W.u.wlS && !W.u.lng, 'le seau posé, il recule');
   // à la taverne : le tavernier se tourne, verse, tend ; le client hoche la tête
-  const I = toy(51, 12, 20), Cl = toy(52, 10, 21); I.u.role = 'innkeeper'; new THREE.Object3D().add(I.mesh, Cl.mesh); WM.feedWork({ ctx: { entityMeshes: new Map([[51, I.mesh], [52, Cl.mesh]]) } }, [{ t: 'tavern', k: 'meal', idx: 51 }]);
+  const I = toy(51, 12, 20), Cl = toy(52, 11, 21); I.u.role = 'innkeeper'; new THREE.Object3D().add(I.mesh, Cl.mesh); WM.feedWork({ ctx: { entityMeshes: new Map([[51, I.mesh], [52, Cl.mesh]]) } }, [{ t: 'tavern', k: 'meal', idx: 51 }]);
   I.step(30 * 2.5); assert(I.played.map((p) => p[0]).join() === 'pour_ale,give' && Cl.u.fcs && Cl.u.fcs.nod && I.u.reach && I.u.reach.hand === 'R', 'servir : ' + I.played.map((p) => p[0]).join());
   // la dispute qui monte entre rivaux ; l'autre répond en miroir ; un combat coupe tout
   const s2 = createWorldState(43); let ra = -1, rb = -1; for (let a = 1; a < 60 && ra < 0; a++) for (let b = a + 1; b < 60; b++) { s2.ext[a] = { town: 1 }; s2.ext[b] = { town: 1 }; if (NB.bondOf(s2, a, b) === 'rival') { ra = a; rb = b; break; } }
