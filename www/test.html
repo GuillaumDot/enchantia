@@ -7198,6 +7198,22 @@ await test('Clôtures tracées : poteaux réguliers, barrière où passe un chem
   const warm = pts.map(([x, y]) => one(x, y)), fresh = pts.map(([x, y]) => (LD.elev.reset(), one(x, y)));
   assert(warm.every((v, i) => v === fresh[i]) && pts.map(([x, y]) => one(x, y)).every((v, i) => v === warm[i]), 'relief identique avec ou sans le cache du bruit');
 });
+await test('Aucune porte enfermée : du seuil de chaque maison on rejoint à pied une rue, une place ou une route, sans passer une clôture', async () => {
+  const ST = M.settlement, SITES = M.settle_sites.SITES, I = M.interiors, TC = ST.TC, s = M.state.createWorldState(ST.townCell.seed); M.collide.installCollide(s, M.grid.getCell);
+  const shut = (x, y) => s.blocked(x, y) && (s.cellAt(x, y) & 15) !== 4; // l'eau n'enferme pas : on la passe à gué (une maison sur un îlot est un défaut de site, pas de clôture)
+  const out = (x0, y0) => { // parcours en largeur sur le décor seul : un chemin (vrai) ou 1200 cases de pays ouvert ; faux : enfermé
+    if (shut(x0, y0)) return false;
+    const seen = new Set([x0 * 8192 + y0]), q = [x0, y0];
+    for (let h = 0; h < q.length && q.length < 2400; h += 2) {
+      if (ST.townCell(q[h], q[h + 1]) >= TC.ROAD) return true;
+      for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) { const x = q[h] + dx, y = q[h + 1] + dy, k = x * 8192 + y; if (!seen.has(k) && !shut(x, y)) { seen.add(k); q.push(x, y); } }
+    }
+    return q.length >= 2400;
+  };
+  const rooms = I.ROOMS.filter((r) => r.in), bad = rooms.filter((r) => !out(r.out[0], r.out[1])).map((r) => r.type + ' ' + r.x + ',' + r.y);
+  assert(rooms.length > 150 && !bad.length, 'portes enfermées : ' + bad.join(' ; '));
+  const shutDoor = [...ST.SETTLEMENTS, ...SITES].flatMap((t) => t.lots.filter((l) => l.door && !out(l.door[0], l.door[1])).map((l) => t.key + ' ' + l.door)); assert(!shutDoor.length, 'cases de porte (ancre des habitants) enfermées : ' + shutDoor.join(' ; '));
+});
 await test('Monde organisé : ponts droits et courts, plus de maison vide (ateliers, greniers, granges), cabanes des bois en autarcie, points remarquables qui dévoilent la carte', async () => {
   const ST = M.settlement, SS = M.settle_sites, F = M.settle_ford, U = M.town_use, I = M.interiors, P = M.settle_pick, SITES = SS.SITES;
   for (const m of ['settle_ford', 'town_use', 'settle_huts', 'settle_marks', 'mark_view']) assert(!/three|document\.|window\./.test(await src(m)), m + ' pur');
