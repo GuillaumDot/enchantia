@@ -4,7 +4,8 @@
 import { hash2D } from './state.js';
 import { sampleBiome, treeChance, BIOME } from './biome.js';
 import { townCell, TC } from './settlement.js';
-import { paved } from './settle_grid.js';
+import { paved, hf } from './settle_grid.js';
+import { bridgeAt } from './bridge_plan.js';
 import { townSolid } from './town_solid.js';
 import { featAt, featCode, FC } from './biome_feat.js';
 import { townWet } from './settle_feat.js';
@@ -33,7 +34,7 @@ function genCell(seed, x, y) {
   const ft = tc ? null : featAt(seed, x, y), fc = ft ? featCode(ft, x, y, featAt.d) : 0, st = wildStatic(x, y); // stade de reconquête (wild.js)
   const pool = !tc && st > 3 && landAt.pool(seed, x, y, b); // mares du marais, trous d'eau noire de la tourbière (land.js) : jamais au pied d'une clôture ni d'un chemin
   const wet = e < 0.2 || b.rv || (pool && b.c < 0.5 && !fc) || fc === FC.WATER; // une curiosité assèche les mares sous elle
-  if (road) { surf = paved(x, y) ? SURF.PAVE : SURF.ROAD; flags |= 4; if (wet || tw === 1) { cover = 3; h = 0; } } // couvert 3 = pont (gfx_town pose bridge_wood + garde-corps)
+  if (road) { surf = paved(x, y) ? SURF.PAVE : SURF.ROAD; flags |= 4; if (wet || tw === 1) { const br = seed === hf.seed && bridgeAt(x, y); cover = br && br.quay && br.id >= 0 ? 0 : 3; h = 0; } } // couvert 3 = pont ou quai ; une berge remblayée (bridge_plan.js) est une route comme une autre
   else if (tw === 1) { surf = SURF.WATER; h = 0; }
   else if (built) { // bourg aplani, sans arbres : parcelles en terre battue, champs labourés, remparts bloquants
     surf = tc === TC.FARM ? SURF.FARM : tc === TC.TOWN ? SURF.GRASS : SURF.DIRT;

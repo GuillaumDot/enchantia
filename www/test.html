@@ -1088,7 +1088,7 @@ Object.assign(EXPORTS, {
 CORE.push('bridge_plan'); ALL.push('bridge_plan', 'gfx_bridge_kit');
 Object.assign(EXPORTS, {
   bridge_plan: 'BRIDGE bridgesOf bridgeAt',
-  gfx_bridge_kit: 'bridgeKit' });
+  gfx_bridge_kit: 'bridgeKit KIT hash piece' });
 // <<< ponts tracés
 // >>> jardins clos : listes ajoutées à part, pour ne pas heurter les lignes partagées (tools/addmod.mjs)
 CORE.push('settle_garden', 'garden_fill'); ALL.push('settle_garden', 'gfx_garden', 'garden_fill');
@@ -1109,6 +1109,11 @@ Object.assign(EXPORTS, {
   flora_patch: 'meadowPatch',
   gfx_flora_edge: 'edgeFlora' });
 // <<< flore des lieux
+// >>> ponts et sentiers : listes ajoutées à part, pour ne pas heurter les lignes partagées (tools/addmod.mjs)
+CORE.push('settle_trail'); ALL.push('settle_trail');
+Object.assign(EXPORTS, {
+  settle_trail: 'trail' });
+// <<< ponts et sentiers
 const assert = (c, m) => { if (!c) throw new Error(m || 'assertion'); };
 async function test(name, fn) { try { await fn(); results.push([true, name]); } catch (e) { results.push([false, name, e && (e.stack || e.message) || String(e)]); } }
 const src = (m) => (globalThis.__readSrc ? globalThis.__readSrc(m) : fetch(SRC + m + '.js').then((r) => r.text()));
@@ -6448,30 +6453,28 @@ await test('Portes et rondes : remparts sans brèche, portail qui s\'ouvre de l\
 await test('Ponts et fondations : chaque pont se traverse et se voit d\'une rive à l\'autre ; remparts, maisons et décors épousent la pente', async () => {
   const B = await import(SRC + 'gfx_bridge.js'), GF = await import(SRC + 'gfx_found.js'), THREE = await import('./vendor/three.module.min.js'), F = M.found, RL = M.relief, ST = M.settlement;
   assert(!/three|document\.|window\./.test(await src('found')), 'found pur');
-  const s = createWorldState(7), g = s.grid, R = {}, K = (x, y) => (x + 4096) * 8192 + (y + 4096); M.collide.installCollide(s, M.grid.getCell);
-  const span = (x, y) => { RL.reliefCell(g, x, y, R); return R.water === R.water && R.walk > R.water + 0.1; };
-  const ok = (x, y) => !s.blocked(x, y), runs = [];
-  ST.ROADS.forEach((r) => { const c = r.cells, n = c.length >> 1; for (let i = 1; i < n; i++) { if (!span(c[i * 2], c[i * 2 + 1]) || span(c[i * 2 - 2], c[i * 2 - 1])) continue; let j = i; while (j < n && span(c[j * 2], c[j * 2 + 1])) j++; if (j < n) runs.push([c, i - 1, j]); } });
-  assert(runs.length >= 3, 'des routes passent l\'eau : ' + runs.length);
-  for (const [c, a, b] of runs) { // praticable : de la rive d'avant à celle d'après sans quitter la chaussée, ni passer en biais entre deux coins
-    const zone = new Set(); for (let i = a; i <= b; i++) for (let dy = -3; dy <= 3; dy++) for (let dx = -3; dx <= 3; dx++) zone.add(K(c[i * 2] + dx, c[i * 2 + 1] + dy));
-    const go = [[c[a * 2], c[a * 2 + 1]]], seen = new Set([K(...go[0])]), end = K(c[b * 2], c[b * 2 + 1]);
-    while (go.length && !seen.has(end)) { const [x, y] = go.pop(); for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1], [1, 1], [1, -1], [-1, 1], [-1, -1]]) { const nx = x + dx, ny = y + dy, k = K(nx, ny); if (seen.has(k) || !zone.has(k) || !ok(nx, ny) || (dx && dy && (!ok(x + dx, y) || !ok(x, y + dy)))) continue; seen.add(k); go.push([nx, ny]); } }
-    assert(seen.has(end), 'pont praticable de ' + c.slice(a * 2, a * 2 + 2) + ' à ' + c.slice(b * 2, b * 2 + 2));
+  const s = createWorldState(ST.townCell.seed), g = s.grid, R = {}, K = (x, y) => (x + 4096) * 8192 + (y + 4096), BP = M.bridge_plan; M.collide.installCollide(s, M.grid.getCell);
+  assert(!/three|document\.|window\./.test(await src('bridge_plan') + await src('settle_trail')), 'plan des ponts pur');
+  const span = (x, y) => { RL.reliefCell(g, x, y, R); return R.water === R.water && R.walk > R.water + 0.1; }, ok = (x, y) => !s.blocked(x, y);
+  const all = BP.bridgesOf(), real = all.filter((b) => !b.quay), holes = []; let kinds = 0;
+  assert(real.length >= 1 && all.length > real.length, 'de vrais ponts (' + real.length + ') et des berges remblayées (' + (all.length - real.length) + ')');
+  for (const b of all) if (b.quay) for (let i = 0; i < b.cells.length; i += 2) assert(!span(b.cells[i], b.cells[i + 1]), 'une rive rognée est une berge, pas un pont, en ' + b.cells.slice(i, i + 2));
+  for (const b of real) { // de l'eau des deux côtés, une rive sèche à chaque bout, praticable de l'une à l'autre
+    const o = {}, in_ = new Set(); let l = 0, r = 0; kinds |= 1 << b.type; for (let i = 0; i < b.cells.length; i += 2) in_.add(K(b.cells[i], b.cells[i + 1]));
+    for (let i = 0; i < b.cells.length; i += 2) for (let dy = -6; dy <= 6; dy++) for (let dx = -6; dx <= 6; dx++) { const x = b.cells[i] + dx, y = b.cells[i + 1] + dy; if (in_.has(K(x, y)) || (M.grid.getCell(g, x, y) & 15) !== 4) continue; BP.bridgeAt.along(b, x, y, o); if (o.s >= 0 && o.s <= 1) o.d > 0 ? r++ : l++; }
+    const at = BP.BRIDGE.NAME[b.type] + ' de ' + b.x0 + ',' + b.y0 + ' à ' + b.x1 + ',' + b.y1; assert(l && r, at + ' : eau d\'un seul côté'); assert(!span(b.x0, b.y0) && (b.end || !span(b.x1, b.y1)), at + ' : tête dans l\'eau');
+    const go = [[b.x0, b.y0]], seen = new Set([K(b.x0, b.y0)]), end = b.end ? K(b.cells[0], b.cells[1]) : K(b.x1, b.y1); while (go.length && !seen.has(end)) { const [x, y] = go.pop(); for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1], [1, 1], [1, -1], [-1, 1], [-1, -1]]) { const nx = x + dx, ny = y + dy, k = K(nx, ny); if (seen.has(k) || !(in_.has(k) || k === end || Math.hypot(nx - b.x0, ny - b.y0) < 2.9 || Math.hypot(nx - b.x1, ny - b.y1) < 2.9) || !ok(nx, ny) || (dx && dy && (!ok(x + dx, y) || !ok(x, y + dy)))) continue; seen.add(k); go.push([nx, ny]); } }
+    assert(seen.has(end), at + ' : ne se traverse pas');
+    for (const [x, y, u] of [[b.x0, b.y0, 0], ...(b.end ? [] : [[b.x1, b.y1, 1]])]) { RL.reliefCell(g, x, y, R); const w = R.walk; assert(Math.abs(w - RL.reliefCell.deck(g, b, u, -99)) < 0.15, at + ' : marche à la tête'); }
+    for (let i = 0; i < b.cells.length; i += 2) { const x = b.cells[i], y = b.cells[i + 1]; assert(span(x, y) && ok(x, y), at + ' : case sans tablier en ' + x + ',' + y); for (const sy of [-1, 1]) if (in_.has(K(x + 1, y + sy)) && !ok(x + 1, y) && !ok(x, y + sy)) holes.push(x + ',' + y); }
   }
-  const holes = []; for (const [c, a, b] of runs) for (let i = a; i <= b; i++) for (let dy = -2; dy <= 2; dy++) for (let dx = -2; dx <= 2; dx++) { // chaussée pleine : ni trou d'eau entre deux planches, ni passage en biais entre deux coins
-    const x = c[i * 2] + dx, y = c[i * 2 + 1] + dy;
-    if (!ok(x, y) && ((span(x - 1, y) && span(x + 1, y)) || (span(x, y - 1) && span(x, y + 1)))) holes.push(x + ',' + y);
-    else if (span(x, y)) for (const sy of [-1, 1]) if (span(x + 1, y + sy) && !ok(x + 1, y) && !ok(x, y + sy)) holes.push(x + ',' + y + '/');
-  }
-  assert(!holes.length, 'pas de trou dans les ponts : ' + [...new Set(holes)].slice(0, 8));
-  const ctx = { grid: g, scene: { add() {} }, bridgeScan: ST.ROADS.map((r) => new Uint8Array(r.cells.length >> 1)) }, put = [];
-  for (const [c, a, b] of runs) for (let k = 0; k < 3; k++) B.bridgeTick(ctx, c[(a + b) & ~1], c[((a + b) & ~1) + 1], (key, x, y, rot, sx) => (put.push([key, x, y, sx]), { position: {} }));
-  const deck = (x, y) => ctx.deck.set.has(K(x, y)) || (ctx.deckRects || []).some((f) => f(x, y)); let bare = [], wet = 0;
-  for (const [c, a, b] of runs) for (let i = a; i <= b; i++) for (let dy = -2; dy <= 2; dy++) for (let dx = -2; dx <= 2; dx++) { const x = c[i * 2] + dx, y = c[i * 2 + 1] + dy; if (span(x, y) && !deck(x, y)) bare.push(x + ',' + y); }
-  for (const f of ctx.deckRects || []) for (const [c, a, b] of runs) for (let i = a; i <= b; i++) { const x = c[i * 2], y = c[i * 2 + 1]; RL.reliefCell(g, x, y, R); if (f(x, y) && (M.grid.getCell(g, x, y) & 15) === 4) wet++; }
-  assert(!bare.length && put.length >= 3, 'chaque case de pont a son tablier ou ses planches (' + put.length + ' travées, ' + ctx.deck.im.count + ' planches) ; à nu : ' + bare.slice(0, 6));
+  assert(!holes.length, 'pas de passage en biais entre deux coins : ' + holes.slice(0, 8));
+  const ctx = { grid: g, scene: { add() {} } }; let put = 0; for (const b of real) for (let k = 0; k < 9; k++) B.bridgeTick(ctx, b.cells[0], b.cells[1], () => (put++, { position: {} }));
+  const bare = []; for (const b of real) { const on = ctx.deck.built.get(b); assert(on, 'ouvrage posé'); for (let i = 0; i < b.cells.length; i += 2) if (!on(b.cells[i], b.cells[i + 1]) && !ctx.deck.set.has(K(b.cells[i], b.cells[i + 1]))) bare.push(b.cells[i] + ',' + b.cells[i + 1]); }
+  const parts = put + Object.values(ctx.kit).reduce((n, m) => n + m.count, 0); assert(!bare.length && parts >= real.length * 2 && parts < 6000, 'chaque case de pont a son tablier ou ses planches (' + parts + ' pièces) ; à nu : ' + bare.slice(0, 6));
+  let wet = 0; for (const on of ctx.deck.built.values()) for (const b of real) for (let i = 0; i < b.cells.length; i += 2) for (let dy = -2; dy <= 2; dy++) for (let dx = -2; dx <= 2; dx++) { const x = b.cells[i] + dx, y = b.cells[i + 1] + dy; if (b.type !== BP.BRIDGE.STONES && b.hl > 0.46 && b.hr > 0.46 && ctx.deck.built.get(b) === on && on(x, y) && (M.grid.getCell(g, x, y) & 15) === 4) wet++; }
   assert(!wet, 'aucun tablier au-dessus d\'une eau où l\'on ne marche pas : ' + wet);
+  const RM = M.road_marks || await import(SRC + 'road_marks.js'); for (const t of RM.ROAD_MARKS) for (const k in t.batch) for (const p of t.batch[k]) assert((M.grid.getCell(g, Math.round(p.x), Math.round(p.y)) & 15) !== 4 || !M.settle_land.wetAt(p.x, p.y), 'borne dans l\'eau en ' + p.x + ',' + p.y);
   // fondations : le rempart suit la pente d'un bout à l'autre, la maison a un soubassement jusqu'au sol en contrebas
   const W = { x0: -1.01, x1: 1.01, z0: -0.5, z1: 0.73 }, HS = { x0: -2.35, x1: 2.35, z0: -2.45, z1: 2.81 }, end = (w, u) => RL.heightAt(g, w.x + u * Math.cos(w.rot) / 2, w.y - u * Math.sin(w.rot) / 2);
   let steep = null, k0 = 0; for (const t of ST.SETTLEMENTS) for (const w of t.walls || []) if (w.k === 'wall') { const d = Math.abs(end(w, 2.07) - end(w, -2.07)); if (d > k0 && d < 2) { k0 = d; steep = w; } }

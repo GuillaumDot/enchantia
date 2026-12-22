@@ -3,7 +3,8 @@
 // monde entre les villes est habité). Chaque lieu = clairière aplanie (biome.js), décors (gfx_town), habitants (town_life).
 // Leur place naît de la graine et du pays : le long d'une route (u, côté et retrait tirés par la graine, sol sec) ou entre des
 // bourgs (by), puis là où le terrain donne ce que le lieu attend (WANT : forêt, roche, eau, hauteur, à l'écart des routes).
-import { TC, hf, put, at, disk, fillRect, track } from './settle_grid.js';
+import { TC, hf, put, at, disk, fillRect } from './settle_grid.js';
+import { trail } from './settle_trail.js';
 import { CAMPS, CAMP_BUILD } from './settle_camps.js';
 import { pickCamp } from './settle_pick.js';
 import { fit, around, probe, wetAt } from './settle_land.js';
@@ -92,9 +93,9 @@ const fork = (t) => { // poteau indicateur à l'embranchement du sentier sur la 
 const lot = (t, x, y, rot, key, sx = 1) => { fillRect(Math.round(x), Math.round(y), 1, TC.LOT); t.lots.push({ x: Math.round(x), y: Math.round(y), rot, key, sx }); };
 
 const BUILD = {
-  inn(t) { // cour devant (feu, bancs), écurie et meule à côté, puits, enseigne et lanternes côté route
+  inn(t, roads) { // cour devant (feu, bancs), écurie et meule à côté, puits, enseigne et lanternes côté route
     const fx = Math.sin(t.face), fy = Math.cos(t.face), sx = fy, sy = -fx; // f = vers la route, s = latéral
-    disk(t.x + fx * 3, t.y + fy * 3, 2.6, TC.PLAZA); t.path = track(t.x + fx * 3, t.y + fy * 3, t.rx, t.ry, t.id, TC.ROAD, 1);
+    disk(t.x + fx * 3, t.y + fy * 3, 2.6, TC.PLAZA); t.path = trail(roads, t.x + fx * 3, t.y + fy * 3, t.rx, t.ry, t.id, 1);
     lot(t, t.x - fx * 1.5, t.y - fy * 1.5, t.face, 'tavern_z1_02');
     const cx = t.x + fx * 3, cy = t.y + fy * 3;
     P(t, 'campfire_01', cx + sx * 1.2, cy + sy * 1.2); P(t, 'int_bench', cx + sx * 2.6, cy + sy * 2.6, t.face + Math.PI / 2); P(t, 'int_bench', cx - fx * 0.2, cy - fy * 0.2 + 0.4, t.face);
@@ -109,7 +110,7 @@ const BUILD = {
   },
   lumber(t, roads) { // feu au centre, cabane, piles de bois, souches tout autour (arbres abattus), charrette vers la route
     const g = nearestRoad(roads, t.x, t.y, 1), a = g ? Math.atan2(g[1] - t.y, g[0] - t.x) : 0;
-    if (g) { t.path = track(t.x + Math.cos(a) * 2, t.y + Math.sin(a) * 2, g[0], g[1], t.id, TC.ROAD, 1); fork(t); }
+    if (g) { t.path = trail(roads, t.x + Math.cos(a) * 2, t.y + Math.sin(a) * 2, g[0], g[1], t.id, 1); fork(t); }
     disk(t.x, t.y, 1.6, TC.PLAZA); P(t, 'campfire_01', t.x, t.y); t.camp = [t.x, t.y];
     lot(t, t.x - Math.cos(a) * 4, t.y - Math.sin(a) * 4, Math.atan2(Math.cos(a), Math.sin(a)), 'house_z1_03', 0.85);
     ring(t, 3, 3.4, a + 1.2, (x, y, b) => P(t, 'woodpile', x, y, -b));
@@ -119,7 +120,7 @@ const BUILD = {
   },
   shrine(t, roads) { // statue brisée entre deux braseros, cercle de colonnes, arche d'entrée face au sentier, tombes
     const g = nearestRoad(roads, t.x, t.y, 1), a = g ? Math.atan2(g[1] - t.y, g[0] - t.x) : 0;
-    if (g) { t.path = track(t.x + Math.cos(a) * 3, t.y + Math.sin(a) * 3, g[0], g[1], t.id, TC.ROAD, 1); fork(t); }
+    if (g) { t.path = trail(roads, t.x + Math.cos(a) * 3, t.y + Math.sin(a) * 3, g[0], g[1], t.id, 1); fork(t); }
     disk(t.x, t.y, 2.4, TC.PLAZA);
     P(t, 'statue_broken', t.x - Math.cos(a) * 1.2, t.y - Math.sin(a) * 1.2, Math.atan2(Math.cos(a), Math.sin(a)));
     for (const sd of [-1, 1]) P(t, 'brazier_ruin', t.x - Math.cos(a) * 0.6 - Math.sin(a) * sd * 1.6, t.y - Math.sin(a) * 0.6 + Math.cos(a) * sd * 1.6);

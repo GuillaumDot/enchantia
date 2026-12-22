@@ -10,6 +10,7 @@ import { getCell } from './grid.js';
 import { LOCATIONS } from './data_world.js';
 import { SETTLEMENTS } from './settlement.js';
 import { SITES } from './settle_sites.js';
+import { bridgeAt } from './bridge_plan.js';
 
 // MACRO, FINE, PEAK : mètres par unité d'élévation ; BANK : berge au-dessus de l'eau ; BED : lit sous l'eau ; DECK : tablier d'un pont
 // au-dessus de l'eau ; QUAY : sol d'un bourg au-dessus de son eau ; EDGE : largeur (cases) du talus autour d'un replat.
@@ -78,9 +79,22 @@ function raw(c, x, y) { // sol et niveau d'eau d'une case avant les règles de v
     }
   }
   const u = hash2D(x, y, c.seed ^ 0x2e11ef) / 4294967296 + hash2D(x >> 1, y >> 1, c.seed ^ 0x51ab) / 4294967296 - 1;
-  a.H[k] = h + u * P.MICRO * keep; a.L[k] = l; a.F[k] = wet && keep > 0.5 ? 1 : 0; // grain du sol : ± 0,2 m hors des replats ; F : eau naturelle hors d'un replat (un pont l'enjambe)
+  a.H[k] = h + u * P.MICRO * keep; a.L[k] = l; const b = wet ? bridgeAt(x, y) : null; a.F[k] = wet && (b ? !b.quay : keep > 0.5) ? 1 : 0; // grain du sol : ± 0,2 m hors des replats ; F : eau naturelle qu'un ouvrage enjambe (plan des ponts ; ailleurs, un pont bâti hors d'un replat), sinon quai plein
   return a;
 }
+
+// Hauteur de marche sur un pont du plan : droite d'une rive à l'autre, en léger dos d'âne, jamais plus bas que lo (l'eau + DECK).
+const E = {}, Q = { s: 0, d: 0 };
+function deckAt(c, x, y, lo) {
+  const b = bridgeAt(x, y); if (!b || !b.line) return lo;
+  bridgeAt.along(b, x, y, Q); return line(c, b, Q.s, lo);
+}
+function line(c, b, s, lo) { // s : 0 à la première rive, 1 à l'autre
+  const M = c.rel.br || (c.rel.br = new Map()); let h = M.get(b.id);
+  if (!h) { M.set(b.id, h = [lo, lo]); h[0] = reliefCell(c, b.x0, b.y0, E).walk; h[1] = b.end ? h[0] : reliefCell(c, b.x1, b.y1, E).walk; }
+  s = Math.max(0, Math.min(1, s)); return Math.max(lo, h[0] + (h[1] - h[0]) * s + b.arch * 4 * s * (1 - s));
+}
+reliefCell.deck = (grid, b, s, water) => { if (!grid.rel) reliefCell(grid, b.x0, b.y0, E); return line(grid, b, s, water + P.DECK); }; // le tablier vu du rendu (gfx_bridge_kit.js)
 
 // Une case entière : out.walk = là où l'on marche (sol, glace ou tablier), out.ground = sol nu (lit sous l'eau et sous un pont),
 // out.water = niveau de l'eau ou NaN. Règles de voisinage : une berge domine toujours l'eau voisine, une route rejoint son pont.
@@ -88,7 +102,7 @@ export function reliefCell(grid, x, y, out = {}) {
   const a = raw(grid, x, y), k = (y - a.oy) * CS + (x - a.ox), v = getCell(grid, x, y);
   if (a.W[k] !== a.W[k] || a.V[k] !== v) { // V : la case telle qu'on l'a lue ; une case éditée (pont posé, mare comblée) se relit
     a.V[k] = v; const surf = v & 15, h = a.H[k], l = a.L[k], span = surf === 2 && ((v >> 10) & 3) === 3 && a.F[k] === 1; // route sur l'eau = pont ; dans un bourg : quai plein
-    if (surf === 4 || span) { a.G[k] = h < l ? Math.min(h, l - 0.12) : l - P.BED; a.W[k] = span ? l + P.DECK : l; }
+    if (surf === 4 || span) { a.G[k] = h < l ? Math.min(h, l - 0.12) : l - P.BED; a.W[k] = span ? deckAt(grid, x, y, l + P.DECK) : l; }
     else {
       let lo = -1e9; const road = surf === 2 || surf === 9;
       for (let j = 0; j < 9; j++) {

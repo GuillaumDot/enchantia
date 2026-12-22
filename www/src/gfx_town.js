@@ -3,7 +3,7 @@
 // fermes (maison, meule, clôture), poteaux aux portes, ponts posés à la volée là où une route coupe l'eau.
 // Le monde compte une vingtaine de bourgs et de lieux : seuls ceux proches du joueur existent dans la scène (streaming).
 import * as THREE from '../vendor/three.module.min.js';
-import { SETTLEMENTS, ROADS } from './settlement.js';
+import { SETTLEMENTS } from './settlement.js';
 import { SITES } from './settle_sites.js';
 import { roadMarksTick } from './gfx_road_marks.js';
 import { featTick } from './gfx_feat.js';
@@ -72,7 +72,7 @@ function big(spawn, ctx, p, i) { // pièce d'un point remarquable (settle_marks.
 
 export function placeTowns(ctx, spawn, load) { // à l'init : rien n'est instancié ; townTick construit les bourgs proches (streaming)
   ctx.townTick = townTick; ctx.townLoad = load; ctx.townSpawn = spawn; ctx.townObjs = new Map(); ctx.setPieces = ctx.setPieces || []; // liste vide : updateSetPieces appelle quand même townTick
-  ctx.bridgeScan = ROADS.map((r) => new Uint8Array(r.cells.length >> 1)); ctx.bridgeSpawn = spawn;
+  ctx.bridgeSpawn = spawn;
   return SETTLEMENTS.length + SITES.length;
 }
 

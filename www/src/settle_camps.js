@@ -2,7 +2,8 @@
 // de pêcheurs, fort en ruine tenu par des pillards, tour de péage, ermitage, camp de rouliers, cercle de druides, pavillon de
 // chasse, vieux cimetière, second repaire. Chaque lieu a une raison d'être là (route, eau, forêt, roche), ses occupants
 // (ancres -> town_life) et son ambiance (amb -> audio_loc). Construits par settle_sites.layoutSites avec ses outils (h).
-import { TC, hf, put, at, disk, fillRect, track } from './settle_grid.js';
+import { TC, hf, put, at, disk, fillRect } from './settle_grid.js';
+import { trail } from './settle_trail.js';
 import { pondAt } from './settle_feat.js';
 import { toward } from './settle_land.js';
 import { fenceRun } from './fence_line.js';
@@ -57,7 +58,7 @@ export const CAMP_BUILD = {
   },
   tower(t, roads, h) { // péage : tour de guet au bord de la route, barricades, brasero, bannière, gardes
     const fx = Math.sin(t.face), fy = Math.cos(t.face), sx = fy, sy = -fx;
-    disk(t.x + fx * 2.5, t.y + fy * 2.5, 2, TC.PLAZA); t.path = track(t.x + fx * 2.5, t.y + fy * 2.5, t.rx, t.ry, t.id, TC.ROAD, 1); t.camp = [Math.round(t.x + fx * 2.5), Math.round(t.y + fy * 2.5)];
+    disk(t.x + fx * 2.5, t.y + fy * 2.5, 2, TC.PLAZA); t.path = trail(roads, t.x + fx * 2.5, t.y + fy * 2.5, t.rx, t.ry, t.id, 1); t.camp = [Math.round(t.x + fx * 2.5), Math.round(t.y + fy * 2.5)];
     h.P(t, 'watchtower_z2', t.x, t.y, t.face); h.P(t, 'brazier_ruin', t.x + fx * 2.5 + sx * 1.8, t.y + fy * 2.5 + sy * 1.8); h.P(t, 'banner_z5', t.x + fx * 1.2 - sx * 1.8, t.y + fy * 1.2 - sy * 1.8, t.face);
     h.P(t, 'signpost', t.rx + sx * 2.2 - fx * 1.6, t.ry + sy * 2.2 - fy * 1.6, t.face); for (const sd of [-1, 1]) h.P(t, 'prop_barricade', t.rx + sx * sd * 3 - fx * 2.4, t.ry + sy * sd * 3 - fy * 2.4, t.face + Math.PI / 2);
     h.P(t, 'prop_crate', t.x - sx * 2, t.y - sy * 2); h.P(t, 'prop_barrel', t.x - sx * 2.2 + fx, t.y - sy * 2.2 + fy);
@@ -73,7 +74,7 @@ export const CAMP_BUILD = {
   },
   nomad(t, roads, h) { // halte de rouliers : chariots en cercle autour du feu, étal, bancs, ballots
     const fx = Math.sin(t.face), fy = Math.cos(t.face), a0 = Math.atan2(fy, fx);
-    disk(t.x, t.y, 2, TC.PLAZA); t.path = track(t.x + fx * 2, t.y + fy * 2, t.rx, t.ry, t.id, TC.ROAD, 1); h.P(t, 'campfire_01', t.x, t.y); t.camp = [t.x, t.y];
+    disk(t.x, t.y, 2, TC.PLAZA); t.path = trail(roads, t.x + fx * 2, t.y + fy * 2, t.rx, t.ry, t.id, 1); h.P(t, 'campfire_01', t.x, t.y); t.camp = [t.x, t.y];
     h.ring(t, 4, 4, a0 + 1.2, (x, y, b, i) => h.P(t, i & 1 ? 'prop_cart_02' : 'prop_cart', x, y, -b)); h.ring(t, 3, 2.9, a0 + 2.4, (x, y, b, i) => h.P(t, ['prop_crate', 'prop_barrel_02', 'prop_crate_02'][i], x, y, b));
     h.P(t, 'market_stall', t.x + fx * 3.4 + fy * 2.4, t.y + fy * 3.4 - fx * 2.4, t.face); h.P(t, 'int_bench', t.x - fy * 1.7, t.y + fx * 1.7, t.face + Math.PI / 2); h.P(t, 'signpost', t.rx + fy * 1.8 - fx * 1.4, t.ry - fx * 1.8 - fy * 1.4, t.face);
     h.A(t, t.x + fx * 1.4, t.y + fy * 1.4, 7); h.A(t, t.x + fx * 2.4 + fy * 1.6, t.y + fy * 2.4 - fx * 1.6, 7); h.A(t, t.x - fx * 1.5 + fy, t.y - fy * 1.5 - fx, 0, 0, 6);
@@ -105,6 +106,6 @@ export const CAMP_BUILD = {
 const h0 = (t, k, x, y, rot = 0, sx = 1) => t.props.push({ k, x, y, rot, sx });
 function way(t, roads, h, d) { // sentier vers la route la plus proche + poteau à l'embranchement ; renvoie la direction de la route
   const g = h.nearestRoad(roads, t.x, t.y), a = g ? Math.atan2(g[1] - t.y, g[0] - t.x) : 0;
-  if (g) { t.path = track(t.x + Math.cos(a) * d, t.y + Math.sin(a) * d, g[0], g[1], t.id, TC.ROAD, 1); h.fork(t); }
+  if (g) { t.path = trail(roads, t.x + Math.cos(a) * d, t.y + Math.sin(a) * d, g[0], g[1], t.id, 1); h.fork(t); }
   return a;
 }
