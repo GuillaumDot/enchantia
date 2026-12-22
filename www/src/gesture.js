@@ -11,6 +11,7 @@ export const JOBS = { farmer: ['hoe', 'harvest', 'sow', 'dig'], smith: ['forge_s
   scholar: ['read', 'think', 'talk'], beggar: ['beg'], bandit: ['sharpen', 'arms_crossed'], cultist: ['pray', 'kneel'], warlord: ['arms_crossed', 'hands_hips'], wanderer: ['sit_warm', 'arms_crossed'],
   homemaker: ['sweep', 'knead', 'wash', 'stir'], innkeeper: ['wipe_mug', 'talk', 'carry', 'sweep'], host: ['wipe_mug', 'talk', 'sweep'], servant: ['sweep', 'carry', 'wipe_mug'],
   scribe: ['write_desk', 'read', 'write_desk'], clerk: ['write_desk', 'read', 'think'], copyist: ['write_desk', 'read'], chronicler: ['write_desk', 'think', 'read'] }; // les quatre derniers : fil Écrits
+const KEEPER = /^(innkeeper|host|servant)$/, chest = (m) => (m < 6 ? 'rummage' : m < 9 ? 'count_coins' : m < 11 ? 'loot_chest' : 'idle_breath'); // au coffre, par tranches de 16 min : fouiller, regarder ce qu'on a en main, refermer, souffler
 const CALM = /^(idle|idle_breath)?$/, SEATED = ['sit_warm', 'sit_ground', 'sit_drink', 'sit_eat'], PLAY = ['clap', 'dance', 'cheer', 'laugh'];
 
 // L'exercice (drill.js, rôle dr : 1 meneur, 2 et 3 assaut et parade, 4 seul) selon la minute de jeu : salut toutes les demi-heures, l'un
@@ -27,14 +28,17 @@ function drillClip(dr, minute) {
 // a : activité (npc_routine) ; i : index ; minute : minute du jour ; mood : humeur (life_anim) ; trade : métier réel (livelihood.tradeOf).
 export function richClip(base, a, i, minute, mood, trade) {
   const slot = Math.floor(minute / 20) + i, act = a && a.arrived ? a.act : '';
+  if (base === 'wipe_mug' && act && a.use === 'bar' && !KEEPER.test(a.role || '')) base = 'lean_rail'; // le client s'accoude au comptoir, le tavernier essuie ses chopes
   if (mood === 'mourn') return base === 'crouch' ? (slot % 2 ? 'mourn' : 'pray') : base;
   if (mood === 'play') return act === 'play' ? PLAY[slot % PLAY.length] : base;
   if (mood === 'cold') return CALM.test(base || '') ? 'shiver' : base;
   if (mood === 'hurt') return CALM.test(base || '') ? 'hold_wound' : base;
   if (mood) return base; // peur, garde, alerte : life_anim a déjà choisi
+  if (act && a.use === 'chest' && base === 'loot_chest') return chest(((minute | 0) + i * 5) % 16);
   if (act === 'work') { const w = trade !== undefined ? workOf(a.role, trade, i, slot) : null; if (w) return w; const j = JOBS[a.role]; return j ? j[slot % j.length] : base; }
   if (act === 'drill') return drillClip(a.dr, minute);
   if (act === 'eat' && (a.use || base === 'sit_tavern')) return base === 'sit_tavern' ? (slot % 3 === 2 ? 'chair_drink' : 'chair_eat') : base; // sur un siège (pas en tailleur au travers), ou debout à l'âtre, au comptoir
+  if ((act === 'drink' || act === 'social') && a.use === 'seat' && base === 'sit_tavern') return slot % (act === 'drink' ? 3 : 4) < (act === 'drink' ? 2 : 1) ? 'chair_drink' : base; // à la taverne, à la veillée : une chope de temps en temps
   if (act === 'eat') return slot % 3 === 2 ? 'sit_drink' : 'sit_eat';
   if (act === 'social' && base === 'sit_ground') return SEATED[slot % SEATED.length];
   if (act === 'social' && base === 'talk') return slot % 4 === 3 ? 'arms_crossed' : 'talk';

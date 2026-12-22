@@ -7,7 +7,8 @@ import { playAt } from './audio.js';
 import { placeName } from './repute.js';
 import { LADDER_FR } from './theft_law.js';
 import { personOf } from './npc_names.js';
-import { playAction } from './anim3d.js';
+import { knockFx } from './knock_fx.js';
+import { roomById } from './interiors.js';
 
 const N = {}, CELL = 2;
 const SAY = {
@@ -44,7 +45,7 @@ export function feedHomeFx(app, ev) {
     } else if (e.t === 'hanged' && e.idx !== s.playerIdx) {
       const n = getNpc(s, e.idx, N); if (near(s, n.gridX, n.gridY, 60)) toast(app, `On a pendu ${nameOf(s, e.idx)} à ${placeName(e.town)}, à l'aube.`);
     } else if (e.t === 'knock') { // on toque (knock.js) : le visiteur frappe trois coups, celui de dedans répond s'il est en vue
-      const v = e.idx !== s.playerIdx && meshOf(app, s, e.idx); if (v && v.visible) playAction(v, 'post_notice');
+      const v = e.idx !== s.playerIdx && meshOf(app, s, e.idx); if (v && v.visible) knockFx(v, roomById(e.rid)); // il vient devant la porte, lui fait face et frappe
       if (e.who >= 0 && e.line) say(app, s, e.who, [e.line], e.ans === 'no' || e.ans === 'rude');
       if (e.ans === 'rude' && e.idx === s.playerIdx) toast(app, `« ${e.line} »`);
     } else if (e.t === 'key' && e.to === s.playerIdx) {

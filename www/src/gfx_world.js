@@ -44,7 +44,7 @@ function carts(ctx, G, s, p, dt) { // chaque image : la charrette suit son cheva
   }
   campDrivers(ctx, s, G, p); // les rouliers à leur bivouac, assis au feu ou couchés (gfx_bivouac.js)
   seatRiders(ctx, s, G); // les cavaliers sur leur cheval
-  seatUsers(ctx, s, G); // assis, couchés sur un banc, une caisse, une charrette (gfx_use.js)
+  seatUsers(ctx, s, G, dt); // assis, couchés sur un banc, une caisse, une charrette (gfx_use.js)
   releaseDrivers(G, G.held);
   for (const [id, o] of G.carts) if (!G.seen.has(id)) { ctx.scene.remove(o); G.carts.delete(id); }
   docksTick(ctx, s, p, G, FAR, groundY); // bornes de chargement des relais

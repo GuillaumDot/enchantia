@@ -11,9 +11,10 @@ import { occupied } from './npc_path.js';
 import { makeWay } from './crowd.js';
 import { BODY_COL } from './body_col.js';
 
-const FL = MATH_CAPS.FLAGS, N = {};
-// pace : pas de simulation par case (0,7 s) ; stay : pas à un meuble avant d'en changer (90 s) ; wait : pas devant la porte après avoir toqué.
-export const WALK = Object.freeze({ pace: 7, stay: 900, wait: 24 });
+const FL = MATH_CAPS.FLAGS, N = {}, NU = {};
+// pace : pas de simulation par case (1,2 s : l'allure de la rue) ; stay : pas à un meuble avant d'en changer (90 s) ; wait : pas devant la porte après avoir toqué ;
+// up : pas pour se relever du lit, du siège, avant de partir (sit_down.js : le corps n'a pas à rattraper sa case).
+export const WALK = Object.freeze({ pace: 12, stay: 900, wait: 24, up: Object.freeze({ bed: 18, seat: 9 }) });
 const WANTS = { sleep: ['bed'], eat: ['seat', 'hearth', 'bar'], shelter: ['hearth', 'seat', 'store', 'chest'], social: ['seat', 'hearth', 'bar'], drink: ['seat', 'bar'] };
 const BUSY = ['hearth', 'store', 'chest', 'seat', 'alch', 'forge', 'altar', 'bar']; // entre deux repas, on s'affaire
 const STILL = /^(sleep|eat)$/; // couché ou attablé : on ne change pas de meuble
@@ -67,7 +68,7 @@ export function nextStep(rm, x, y, tx, ty) {
     const [a, b] = q[h];
     for (const [dx, dy] of NB) {
       const u = a + dx, v = b + dy, k = K(u, v), at = u === x && v === y; if (seen.has(k) || (!at && !pass(u, v))) continue;
-      if (dx && dy && !(a === tx && b === ty) && (!pass(a + dx, b) || !pass(a, b + dy))) continue; // en biais vers le meuble visé : on s'y glisse (room_plan garantit un accès en 8-voisinage)
+      if (dx && dy && !(a === tx && b === ty) && !(at && furnAt(x, y)) && (!pass(a + dx, b) || !pass(a, b + dy))) continue; // en biais vers le meuble visé, ou en le quittant : on s'y glisse (room_plan garantit un accès en 8-voisinage)
       if (at) return [a, b];
       seen.add(k); q.push([u, v]);
     }
@@ -75,7 +76,8 @@ export function nextStep(rm, x, y, tx, ty) {
   return null;
 }
 
-function aim(s, i, r, rm, act, not) { const p = pickSpot(s, i, rm, act, not); r.rw = { rid: rm.id, to: p.to, use: p.use, ix: p.x, iy: p.y, go: 1, t: 0, act }; return r.rw; }
+const rise = (s, i) => { const n = getNpc(s, i, NU), f = furnAt(n.gridX, n.gridY); return s.tick + ((f && WALK.up[f.use]) || 0); }; // il se relève d'abord
+function aim(s, i, r, rm, act, not) { const p = pickSpot(s, i, rm, act, not); r.rw = { rid: rm.id, to: p.to, use: p.use, ix: p.x, iy: p.y, go: 1, t: 0, act, up: rise(s, i) }; return r.rw; }
 
 // Crochet npc_routine.goInside (rentrer) : franchir la porte, puis viser un meuble. false : il attend dehors (on n'a pas encore ouvert).
 // guest : chez autrui ou sans clé (knock.js décide) ; le premier appel toque, les suivants attendent la réponse.
@@ -101,7 +103,7 @@ roomEnter.visit = (s, i, n, r, rm, act) => { if (!roomEnter(s, i, n, r, rm, act)
 export function roomStay(s, i, n, r, act) {
   const rm = roomAt(n.gridX, n.gridY); if (!rm || !rm.in) return false;
   const w = r.rw && r.rw.rid === rm.id ? r.rw : aim(s, i, r, rm, act);
-  if (w.out) return true;
+  if (w.out || (w.go && s.tick < w.up)) return true;
   if ((s.tick + i * 3) % WALK.pace) return true;
   if (!w.go && !STILL.test(act) && s.tick - w.t > WALK.stay + (i % 7) * 60) { aim(s, i, r, rm, act === 'social' || act === 'shelter' ? '' : act, w.use); return true; } // on s'affaire ailleurs
   if (!w.go) return true;
@@ -120,7 +122,8 @@ export function roomLeave(s, i, n, r, hx, hy) {
   const rm = roomAt(n.gridX, n.gridY);
   if (!rm || !rm.in) return null; // plus dans une pièce (vieille partie) : npc_routine le pose sur le seuil
   const w = r.rw && r.rw.rid === rm.id ? r.rw : aim(s, i, r, rm, r.act);
-  if (!w.out) { w.out = 1; w.go = 1; w.to = [rm.in[0], rm.in[1]]; w.use = ''; }
+  if (!w.out) { w.out = 1; w.go = 1; w.to = [rm.in[0], rm.in[1]]; w.use = ''; w.up = rise(s, i); }
+  if (s.tick < w.up) return false;
   if ((s.tick + i * 3) % WALK.pace) return false;
   const nx = nextStep(rm, n.gridX, n.gridY, rm.in[0], rm.in[1]), go = nx && stepOver(s, rm, nx, rm.in, i);
   if ((n.gridX === rm.in[0] && n.gridY === rm.in[1]) || (nx && !go)) { // sur le pas de la porte, ou juste devant quand on y dort
