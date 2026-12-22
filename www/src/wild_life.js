@@ -11,7 +11,7 @@ import { SITES } from './settle_sites.js';
 import { generateUniqueNpcProfile } from './progression.js';
 import { placeModule } from './building.js';
 import { gatherSpots } from './biome_feat.js';
-import { livable } from './wild_water.js';
+import { livable, wetFor } from './wild_water.js';
 const SPOT = { stag: [1, 2], boar: [1, 5], wolf: [8, 4], bear: [8, 4] }; // curiosités où l'espèce se rassemble : étang / clairière / bosquet, tanière / chaos rocheux
 
 const FL = MATH_CAPS.FLAGS, B = BIOME;
@@ -60,8 +60,8 @@ function site(s, g, gi, sx, sy, dens) {
     cand.push({ x, y, road });
   }
   let best = null, bv = -1e9;
-  for (const c of cand) { const v = livable(s, g.k, c.x, c.y) + (c.feat ? SITE.feat : 0); if (v > bv) { bv = v; best = c; } }
-  return best;
+  for (const c of cand) { if (!wetFor(s, g.k, c.x, c.y)) continue; const v = livable(s, g.k, c.x, c.y) + (c.feat ? SITE.feat : 0); if (v > bv) { bv = v; best = c; } }
+  return best; // aucun lieu où boire : ce groupe-là ne naît pas
 }
 
 function spawnAt(s, x, y, taken, npc) {
