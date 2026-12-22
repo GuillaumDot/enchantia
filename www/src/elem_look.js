@@ -3,10 +3,7 @@
 // son le montrent : champ labouré puis germé, filon entamé, bûches débitées, foyer vif / braises / cendres, vie d'un feu (1 -> 0),
 // niveaux des boucles de feu et de vent, profondeur où l'on patauge, et le signal de chaque événement. Lu par gfx_build, gfx_elem,
 // audio_elem, ui_hud ; rien n'est sauvegardé.
-import { getNpc } from './state.js';
-import { getCell } from './grid.js';
-import { iceAt } from './climate.js';
-import { waterDepthAt } from './elem_water.js';
+import { wadeAt, waterDepthAt } from './elem_water.js';
 import { ELEM_FIRE } from './elem_phys.js';
 
 export const LOOK = Object.freeze({
@@ -16,7 +13,7 @@ export const LOOK = Object.freeze({
   ashMin: 240, // minutes de jeu pendant lesquelles les cendres d'un feu mort restent en place
   windRef: 9 // m/s : vent fort (elem_phys.windVec) = intensité 1
 });
-const N = {}, clamp01 = (v) => (v < 0 ? 0 : v > 1 ? 1 : v), sstep = (a, b, v) => { const t = clamp01((v - a) / (b - a)); return t * t * (3 - 2 * t); };
+const clamp01 = (v) => (v < 0 ? 0 : v > 1 ? 1 : v), sstep = (a, b, v) => { const t = clamp01((v - a) / (b - a)); return t * t * (3 - 2 * t); };
 
 // Champ (ecology.js : crop null = labouré, pas encore semé) -> clé du modèle.
 export function fieldLook(f) {
@@ -61,12 +58,9 @@ windLevel.tier = (w, prev = -1) => {
   return Math.abs(w - edge) < 0.05 ? prev : t;
 };
 
-// Profondeur d'eau (m) où patauge l'être idx : 0 au sec, sur un pont, sur la glace, en barque ; flaque ou gué sinon.
+// Profondeur d'eau (m) où patauge l'être idx : 0 au sec, sur un pont, sur la glace, en barque ; gué sinon.
 export function wadeDepth(s, idx) {
-  if (!s || !s.grid || idx < 0 || idx >= s.npcCount) return 0;
-  const n = getNpc(s, idx, N), v = getCell(s.grid, n.gridX, n.gridY);
-  if ((v & 15) === 4 && (((v >> 10) & 3) === 3 || iceAt(s, n.gridX, n.gridY, v) || (s.ext[idx] && s.ext[idx].boat))) return 0;
-  const d = waterDepthAt(s, n.gridX, n.gridY);
+  const d = wadeAt(s, idx);
   return d >= LOOK.wadeMin && d <= LOOK.wadeMax ? d : 0;
 }
 

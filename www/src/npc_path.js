@@ -4,11 +4,12 @@
 import { setNpc } from './state.js';
 import { politeStep } from './crowd.js';
 import { isBodySolid } from './body_col.js';
+import { waterDrag } from './elem_water.js';
 
 const D8 = [[1, 0], [-1, 0], [0, 1], [0, -1], [1, 1], [-1, 1], [1, -1], [-1, -1]];
 const R = 18, W = 2 * R + 1, MAX_NODES = 900;
 
-const wall = (s, x, y) => !!(s.blocked && s.blocked(x, y)); // décor seul (collide.js sans self) : les êtres sont gérés par busy()
+const wall = (s, x, y, i) => !!(s.blocked && s.blocked(x, y) && !(s.blocked.ford && s.blocked.ford(x, y, i))); // décor seul (collide.js sans self ; i passe le gué s'il y a pied) : les êtres sont gérés par busy()
 
 // Case occupée par un vivant (hors soi) ou par le joueur.
 export function occupied(s, x, y, self) { // lecture brute des trois champs (state.js : gridX +4, gridY +6, bitFlags +32) : appelée à chaque pas de chacun
@@ -42,6 +43,7 @@ export function findPath(s, i, x0, y0, gx, gy) {
 export function stepPath(s, i, n, r, p) {
   if (n.gridX === r.tx && n.gridY === r.ty) { r.stuck = 0; r.path = null; return false; }
   if (s.up && s.up.on[i]) return false; // sur une paroi (climb.js) : la grimpe le porte, pas la routine
+  const drag = waterDrag(s, i); if (drag < 1) { if ((r.wd = (r.wd || 0) + drag) < 1) return false; r.wd -= 1; } // dans l'eau, il saute un pas sur deux ou trois
   const C = s.wt && s.wt.cartAt, cart = (x, y) => { const c = C && C.size ? C.get(x * 4096 + y) : null; return !!c && c.h !== i && c.drv !== i; }; // on ne passe pas à travers une charrette
   const busy = (x, y) => (x === p.gridX && y === p.gridY) || cart(x, y) || occupied(s, x, y, i);
   if (!r.path || r.pk !== r.tx * 4096 + r.ty) {

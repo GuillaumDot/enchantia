@@ -4,7 +4,7 @@ import { getNpc } from './state.js';
 import { BODY, illOf, loadOf } from './body.js';
 import { npcChoose, nameOf } from './interact_npc.js';
 import { labelOf } from './craft_book.js';
-import { DECAY } from './elem_decay.js'; import { noticedBy } from './npc_sense.js';
+import { DECAY, wetnessOf } from './elem_decay.js'; import { noticedBy } from './npc_sense.js';
 
 const N = {};
 export const uiUrl = (k) => `./ui/${k}.webp`;
@@ -21,7 +21,7 @@ export function factionIcon(n, role) { // [icône, nom] ; garde = milice (propos
 }
 export function repIcon(esteem) { for (const [lim, ico, name] of REP) if ((esteem | 0) < lim) return [ico, name]; return REP[4].slice(1); }
 
-export function statusIcons(n, e) { // [[icône, libellé]] dans l'ordre de gravité
+export function statusIcons(n, e, wet = 0) { // [[icône, libellé]] dans l'ordre de gravité
   const f = n.injuryFlags | 0, out = [], pr = (f >> 6) & 3;
   if (f & 32) out.push(['ui_status_bleed', 'Hémorragie']);
   if (f & 3) out.push(['ui_status_amputee_arm', 'Bras amputé']);
@@ -30,6 +30,7 @@ export function statusIcons(n, e) { // [[icône, libellé]] dans l'ordre de grav
   if (pr) out.push([PROST[pr], 'Prothèse']);
   const ill = illOf(n), L = loadOf(n).lvl;
   if (ill.sev) out.push(['ui_status_disease', ill.name + (ill.sev >= BODY.grave ? ' (grave)' : ill.sev >= 4 ? ' (forte)' : '')]);
+  if (wet > DECAY.soaked) out.push(['ui_need_cold', 'Trempé']);
   if (n.intox > DRUNK) out.push(['ui_status_drunk', n.intox >= BODY.wasted - 30 ? 'Ivre mort' : 'Ivre']);
   if (L) out.push(['ui_status_overburdened', ['Chargé', 'Surchargé', 'Écrasé par sa charge'][L - 1]]);
   if (n.bountyOrDebt > 0) out.push(['ui_status_wanted', 'Recherché']);
@@ -42,14 +43,14 @@ const chip = (parent, ico, label, cls = '') => { const c = h('span', 'st-chip ' 
 export function renderStatusRow(el, s, idx) { // fiche personnage : faction, réputation, statuts
   const n = getNpc(s, idx, N), row = h('div', 'st-row', el), [fi, fn] = factionIcon(n, npcChoose.roleOf(s, idx)), [ri, rn] = repIcon(n.esteem);
   chip(row, fi, fn); chip(row, ri, rn);
-  const st = statusIcons(n, s.ext[idx]);
+  const st = statusIcons(n, s.ext[idx], wetnessOf(s, idx));
   if (!st.length) h('span', 'st-ok', row, 'Aucune affection');
   for (const [ico, label] of st) chip(row, ico, label, 'bad');
   if (idx !== s.playerIdx) { const k = noticedBy(s, idx), [si, sn] = statusIcons.senseBadge(k === 1 ? 'ear' : 'eye', k > 0); chip(row, si, sn, k ? 'bad' : ''); } // ses sens : vous a vu, entendu, ou rien (npc_sense)
   return row;
 }
 // Badges v22.2 (icônes ui_food_*, ui_sense_*) : seuils de fraîcheur du moteur (elem_decay.DECAY), sens d'après npc_sense.noticedBy.
-statusIcons.foodBadge = (fresh01) => (fresh01 > DECAY.freshMin ? ['ui_food_fresh', 'Frais'] : fresh01 > DECAY.staleMin ? ['ui_food_stale', 'Rassis'] : ['ui_food_rotten', 'Avarié']);
+statusIcons.foodBadge = (fresh01) => (fresh01 > DECAY.freshMin ? ['ui_food_fresh', 'Frais'] : fresh01 > DECAY.staleMin ? ['ui_food_stale', 'Entamé'] : ['ui_food_rotten', 'Avarié']);
 statusIcons.senseBadge = (kind, alert) => (kind === 'ear' ? (alert ? ['ui_sense_ear_alert', 'T\'a entendu'] : ['ui_sense_ear_idle', 'N\'a rien entendu']) : (alert ? ['ui_sense_eye_alert', 'T\'a vu'] : ['ui_sense_eye_idle', 'Ne t\'a pas vu']));
 
 export function renderQuestLog(el, s) { // onglet Quêtes du Livre : demandes en cours (prêtes à rendre en tête) puis accomplies

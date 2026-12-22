@@ -10,11 +10,11 @@ import { waterDepthAt } from './elem_water.js';
 export const ELEM_AIR = Object.freeze({ baseSpd: [0.4, 2.8, 6.2, 11.5], gustAmp: 0.45, ridgeBoost: 0.6 });
 export const ELEM_FIRE = Object.freeze({
   fuelMax: 120, burnRate: 1.4, windGain: 0.55, rainQuench: 6.5, waterQuench: 25,
-  emberFuel: 18, spreadHeat: 55, spreadWind: 2.2, cap: 48,
+  emberFuel: 18, cap: 48,
 });
 
 const WOUT = { vx: 0, vz: 0, speed: 0, gust: 0, dir: 0, fr: 'nord' };
-const SL = { sx: 0, sy: 0, slope: 0 };
+const SL = { dx: 0, dy: 0, slope: 0 };
 const fkey = (x, y) => ((x + 4096) << 13) | ((y + 4096) & 8191);
 
 // Vecteur vent local en (x, y) : climat + cycle thermique diurne + canalisation par le relief + rafales déterministes.
@@ -27,7 +27,7 @@ export function windVec(s, x = 0, y = 0, out = WOUT) {
   if (s && s.grid) {
     slopeAt(s.grid, x, y, SL);
     sp *= 1 + Math.min(ELEM_AIR.ridgeBoost, SL.slope * 0.8);
-    vx += SL.sx * 0.15; vz += SL.sy * 0.15;
+    const k = Math.min(1, SL.slope * 2) * 0.5; vx -= SL.dx * k; vz -= SL.dy * k; // il contourne ce qui monte (dx, dy : sens de la montée)
   }
   const len = Math.hypot(vx, vz) || 1;
   vx /= len; vz /= len;
@@ -98,15 +98,14 @@ export function extinguishFire(s, x, y, power = 100) {
   return false;
 }
 
-// Pas temporel des feux (dtMin en minutes de jeu) : le combustible diminue, le vent attise et propage sous le vent,
-// la pluie et l'eau éteignent. Retourne le nombre de feux éteints sur ce pas.
+// Pas temporel des feux (dtMin en minutes de jeu) : le combustible diminue, le vent attise, la pluie et l'eau éteignent.
+// Un foyer est ceint de pierres : il ne gagne pas l'herbe (les incendies : fire.js). Retourne le nombre de feux éteints sur ce pas.
 export function stepElemFire(s, dtMin = 10) {
   const F = s && s.wt && s.wt.fires;
   if (!F || !F.size) return 0;
   const dt = Math.max(0.05, dtMin) / 10;
   const rain = s.weather === 2 ? 1 : s.weather === 3 ? 1.8 : 0;
   let outCount = 0;
-  const toSpread = [];
   for (const [k, f] of F) {
     const w = windVec(s, f.x, f.y);
     const wd = s.grid ? waterDepthAt(s, f.x, f.y) : 0;
@@ -124,15 +123,6 @@ export function stepElemFire(s, dtMin = 10) {
     if (f.fuel > ELEM_FIRE.emberFuel && wet === 0) {
       f.heat = Math.min(100, f.heat + (4 * windK - 2.5) * dt);
       f.stage = 'flame';
-      if (!f.own && f.heat >= ELEM_FIRE.spreadHeat && w.speed >= ELEM_FIRE.spreadWind && F.size < ELEM_FIRE.cap) { // un foyer (f.own : hearth.js) est ceint de pierres : il ne gagne pas l'herbe
-        const sx = f.x + Math.sign(Math.round(w.vx)), sy = f.y + Math.sign(Math.round(w.vz));
-        if ((sx !== f.x || sy !== f.y) && s.grid) {
-          const v = getCell(s.grid, sx, sy), surf = v & 15, cov = (v >> 10) & 3;
-          if ((surf === 0 || surf === 5 || cov === 1 || cov === 2) && waterDepthAt(s, sx, sy) <= 0.02) {
-            if ((hash2D(sx, sy, (s.tick | 0) ^ 0xf12e) & 15) < 3) toSpread.push([sx, sy, Math.min(45, f.fuel * 0.5)]);
-          }
-        }
-      }
     } else if (f.fuel > 0) {
       f.stage = 'ember';
       f.heat = Math.max(5, f.heat - 6 * dt);
@@ -145,6 +135,5 @@ export function stepElemFire(s, dtMin = 10) {
       s.events.push({ t: 'fire_out', x: f.x, y: f.y, camp: f.own ? 1 : 0, why: wd > 0.04 ? 'water' : wet > 0 ? 'rain' : 'fuel', tick: s.tick });
     }
   }
-  for (let i = 0; i < toSpread.length; i++) lightFire(s, toSpread[i][0], toSpread[i][1], toSpread[i][2]);
   return outCount;
 }

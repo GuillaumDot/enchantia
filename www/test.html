@@ -1006,8 +1006,8 @@ Object.assign(EXPORTS, {
 CORE.push('elem_phys', 'elem_water', 'elem_decay'); ALL.push('elem_phys', 'elem_water', 'elem_decay');
 Object.assign(EXPORTS, {
   elem_phys: 'ELEM_AIR ELEM_FIRE windVec windDrift firesOf fireState lightFire feedFire extinguishFire stepElemFire',
-  elem_water: 'WATER_PHYS hollowAt puddlesOf isPersistentWater waterDepthAt maxWadeDepth waterWalkable waterDrag moistureAt addPuddle stepWaterPools',
-  elem_decay: 'DECAY foodLifeHours freshnessStage freshnessOf stepFoodDecay wetnessOf addWetness stepDryActors stepElemTime' });
+  elem_water: 'WATER_PHYS waterDepthAt waterDrag moistureAt wadeLimit wadeAt',
+  elem_decay: 'DECAY freshnessOf wetnessOf stepElemTime soak' });
 // <<< elements
 // >>> sense : listes ajoutées à part, pour ne pas heurter les lignes partagées (tools/addmod.mjs)
 CORE.push('npc_sense'); ALL.push('npc_sense');
@@ -9350,8 +9350,9 @@ await test('Sol sous les objets : hors de la fenêtre du relief (64 cases), la h
   const check = (cx, cy, tag) => { // tout ce que gfx_world pose jusqu'à FAR = 36 cases (et les ruines jusqu'à 60), lu cellule par cellule et entre les cellules
     let bad = 0, worst = 0;
     for (let y = cy - 60; y <= cy + 60; y += 3) for (let x = cx - 60; x <= cx + 60; x += 3) {
-      R.reliefCell(g, x, y, o);
-      if (L.groundSmooth.cell(ctx.hmap, x, y) !== o.walk || L.groundSmooth.cell(ctx.gmap, x, y) !== o.ground || !same(L.groundSmooth.cell(ctx.wmap, x, y), o.water)) bad++;
+      R.reliefCell(g, x, y, o); const wet = (a, b) => (M.grid.getCell(g, a, b) & 15) === 4; // dans l'eau, les pieds sont sur le lit
+      if (L.groundSmooth.cell(ctx.hmap, x, y) !== (wet(x, y) ? o.ground : o.walk) || L.groundSmooth.cell(ctx.gmap, x, y) !== o.ground || !same(L.groundSmooth.cell(ctx.wmap, x, y), o.water)) bad++;
+      let near = 0; for (let j = -1; j <= 2; j++) for (let i = -1; i <= 2; i++) near |= wet(x + i, y + j); if (near) continue;
       const d = Math.abs(L.groundSmooth(ctx.hmap, x * 2 + 0.7, y * 2 + 1.3) - R.heightAt(g, x + 0.35, y + 0.65)); if (d > worst) worst = d;
     }
     assert(bad === 0 && worst < 1e-3, tag + ' : ' + bad + ' cases fausses, ' + worst.toFixed(2) + ' m d\'écart entre cases');
@@ -11137,50 +11138,48 @@ await test('Écoute : un son hors de portée ne coûte ni vent, ni relief, ni li
   assert(NS.hearScore(s, obs, { x: 10 + top + 0.01, y: 10, power: 6, kind: 'noise', src: -1 }) === 0 && top > 6, 'au-delà de la plus longue portée possible (plein sous le vent, rien entre les deux) : rien, par définition');
 });
 
-await test('v22.1 — Éléments (Eau, Feu, Air/Vent) & dégradation temporelle : gué mi-corps, creux/lacs, évaporation, flore humide, feu et aliments', async () => {
-  const EW = M.elem_water, EP = M.elem_phys, ED = M.elem_decay, G = M.grid;
-  const s = createWorldState(7); M.collide.installCollide(s, G.getCell);
-  s.minute = 13 * 60; s.weather = 0; s.season = 0;
-  const hero = spawn(s, { gridX: 0, gridY: 0, bitFlags: FL.PLAYER | FL.ALIVE }); s.playerIdx = hero;
-  s.ext[hero] = { perks: [], traits: [], inv: { meat: 2, bread: 1 }, gear: { weapon: 'fists', armor: null }, spells: {}, points: 0 };
-  // Limite mi-corps exacte
-  assert(EW.maxWadeDepth(1.7) === 0.85, 'gué max = moitié du corps (0.85 m)');
-  // Trouve une eau peu profonde (berge/mare) et une eau profonde (lac/rivière)
-  let shallow = null, deep = null;
-  for (let y = -80; y <= 80 && (!shallow || !deep); y++) {
-    for (let x = -80; x <= 80 && (!shallow || !deep); x++) {
-      if ((G.getCell(s.grid, x, y) & 15) !== 4) continue;
-      const d = EW.waterDepthAt(s, x, y);
-      if (!shallow && d > 0.05 && d <= 0.85) shallow = [x, y, d];
-      if (!deep && d > 0.9) deep = [x, y, d];
-    }
+await test('Éléments : on passe un gué à pied selon sa taille, plus lentement et trempé, jamais la glace en été ; l\'eau profonde barre ; un feu sèche ; la fraîcheur suit la date de la denrée', async () => {
+  const EW = M.elem_water, EP = M.elem_phys, ED = M.elem_decay, G = M.grid, Co = M.collide, X = async (m) => M[m] || await import(SRC + m + '.js'), B = await X('body'), TR = await X('tracks'), NP = await X('npc_path'), EC = await X('ecology');
+  const s = createWorldState(7); Co.installCollide(s, G.getCell); s.minute = 13 * 60; s.weather = 0; s.season = 0; s.day = 5;
+  const wat = (x, y) => (G.getCell(s.grid, x, y) & 15) === 4, free = (x, y) => !s.blocked(x, y), lim = 0.85;
+  let bank = null, deep = null, two = null, n = 0, bad = 0; // la rive (à sec, puis dans l'eau), le large, deux cases d'eau basse qui se touchent
+  for (let y = -80; y <= 80; y++) for (let x = -80; x <= 80; x++) {
+    if (!wat(x, y)) continue; const d = EW.waterDepthAt(s, x, y); n++; if (!(d > 0 && d < 3)) bad++;
+    if (!bank && d <= lim && free(x - 1, y) && free(x - 2, y)) bank = [x, y]; if (!deep && d > lim && wat(x - 1, y)) deep = [x, y];
+    if (!two && d <= lim && d > 0.4 && wat(x + 1, y) && EW.waterDepthAt(s, x + 1, y) <= lim) two = [x, y];
   }
-  assert(shallow && deep, 'trouve berge peu profonde et eau profonde');
-  setNpc(s, hero, { gridX: shallow[0] + 1, gridY: shallow[1] }); assert(EW.waterWalkable(s, shallow[0], shallow[1]) && !M.collide.blockedAt(s, shallow[0], shallow[1], hero) && EW.waterDrag(s, shallow[0], shallow[1]) < 1, 'eau <= mi-corps accessible à pied avec freinage');
-  setNpc(s, hero, { gridX: deep[0] + 1, gridY: deep[1] }); assert(!EW.waterWalkable(s, deep[0], deep[1]) && M.collide.blockedAt(s, deep[0], deep[1], hero), 'eau > mi-corps bloque la marche'); setNpc(s, hero, { gridX: 0, gridY: 0 });
-  // Humidité nourrit la végétation près de l'eau
-  assert(EW.moistureAt(s, shallow[0], shallow[1]) >= 0.8, 'eau persistante = humidité max');
-  // Flaques temporaires : créées dans un creux, s'évaporent au soleil + vent tandis que le lac persiste
-  EW.addPuddle(s, 5, 5, 0.25);
-  assert(EW.waterDepthAt(s, 5, 5) > 0.2, 'flaque stagnante créée');
-  for (let k = 0; k < 40; k++) EW.stepWaterPools(s, 30);
-  assert(EW.waterDepthAt(s, 5, 5) === 0 && EW.waterDepthAt(s, deep[0], deep[1]) > 0.9, 'flaque évaporée, lac persistant toujours plein');
-  // Feu : s'éteint avec le temps, éteint plus vite sous la pluie
-  const f1 = EP.lightFire(s, 15, 15, 25);
-  assert(f1 && EP.fireState(s, 15, 15).stage === 'flame', 'feu allumé');
-  for (let k = 0; k < 30; k++) EP.stepElemFire(s, 15);
-  assert(!EP.fireState(s, 15, 15) && s.events.some((e) => e.t === 'fire_out'), 'feu consumé et éteint avec le temps');
-  // Aliments périssent avec le temps (frais -> rassis -> avarié -> rot)
-  assert(ED.freshnessOf(s, hero, 'meat').stage === 'fresh', 'viande fraîche au départ');
-  ED.stepFoodDecay(s, 26);
-  assert(ED.freshnessOf(s, hero, 'meat').stage === 'stale', 'viande rassie après 26h');
-  ED.stepFoodDecay(s, 35);
-  assert((s.ext[hero].inv.rot | 0) >= 1 && s.ext[hero].inv.meat === 1, 'viande périe convertie en rot');
-  // Humidité du personnage sèche avec soleil/vent/feu
-  ED.addWetness(s, hero, 0.7);
-  EP.lightFire(s, 1, 0, 80);
-  for (let k = 0; k < 20; k++) ED.stepDryActors(s, 20);
-  assert(ED.wetnessOf(s, hero) < 0.1, 'personnage séché près du feu et au soleil');
+  assert(n > 500 && bad === 0 && bank && deep && two, n + ' cases d\'eau, toutes d\'une profondeur connue (' + bad + ' fausses)');
+  const me = spawn(s, { gridX: bank[0] - 1, gridY: bank[1], hp: 80, bitFlags: FL.PLAYER | FL.ALIVE }), bag = { perks: [], traits: [], inv: {}, gear: { weapon: 'fists', armor: null }, spells: {}, points: 0 }; s.playerIdx = me; s.ext[me] = bag;
+  const who = spawn(s, { gridX: bank[0] - 1, gridY: bank[1] + 40, bitFlags: FL.ALIVE | FL.CIVIL }), kid = spawn(s, { gridX: 300, gridY: 300, ageLife: 0 }), nag = spawn(s, { gridX: 302, gridY: 300, bitFlags: FL.ALIVE | FL.BEAST }); s.ext[nag] = { kind: 'horse' };
+  assert(EW.wadeLimit(s, kid) < EW.wadeLimit(s, me) && EW.wadeLimit(s, me) === lim && EW.wadeLimit(s, nag) > lim, 'pied jusqu\'à mi-corps : l\'enfant moins, le cheval plus');
+  // Le héros entre dans l'eau basse, pas dans la profonde ; en été rien ne se brise, il en sort trempé
+  assert(!s.blocked(bank[0], bank[1], me) && s.blocked(bank[0], bank[1]), 'le gué s\'ouvre au héros ; pour le décor, l\'eau reste l\'eau');
+  setNpc(s, me, { gridX: deep[0] - 1, gridY: deep[1] }); assert(s.blocked(deep[0], deep[1], me), 'eau profonde : barrée');
+  setNpc(s, me, { gridX: bank[0] - 1, gridY: bank[1] }); TR.stepFooting(s); s.events.length = 0; const hp = getNpc(s, me).hp; assert(EW.waterDrag(s, me) === 1, 'au sec : son pas');
+  setNpc(s, me, { gridX: bank[0], gridY: bank[1] }); TR.stepFooting(s);
+  assert(!s.events.some((e) => e.t === 'ice_break') && getNpc(s, me).hp === hp && getNpc(s, me).gridX === bank[0], 'un gué d\'été : pas de glace qui cède, pas de blessure');
+  assert(ED.wetnessOf(s, me) > 0.1 && EW.waterDrag(s, me) < 1 && EW.waterDrag(s, me) >= 0.42, 'trempé et ralenti (' + EW.waterDrag(s, me).toFixed(2) + ')');
+  // Un habitant au calme garde les pieds au sec ; qui fuit, se bat ou suit le héros passe ; qui est dans l'eau en sort
+  setNpc(s, me, { gridX: 300, gridY: 304 }); setNpc(s, who, { gridX: bank[0] - 1, gridY: bank[1] }); const can = () => !s.blocked(bank[0], bank[1], who);
+  assert(!can(), 'au calme, il cherche un pont'); for (const f of [FL.FLEE, FL.COMBAT]) { setNpc(s, who, { bitFlags: FL.ALIVE | FL.CIVIL | f }); assert(can(), 'qui fuit ou se bat passe le gué'); }
+  setNpc(s, who, { bitFlags: FL.ALIVE | FL.CIVIL }); s.ext[who] = { ...bag, inv: {}, follow: true }; assert(can(), 'le compagnon suit dans l\'eau'); s.ext[who].follow = false;
+  setNpc(s, who, { gridX: two[0], gridY: two[1] }); assert(!s.blocked(two[0] + 1, two[1], who), 'pris dans l\'eau, il peut en sortir');
+  const walk = (x, y) => { const r = { tx: x + 1, ty: y }, away = { gridX: 9999, gridY: 9999 }; setNpc(s, who, { gridX: x, gridY: y }); let k = 0, t = 0; for (; k < 20 && t < 4; k++) if (NP.stepPath(s, who, getNpc(s, who), r, away)) { setNpc(s, who, { gridX: x, gridY: y }); r.path = null; t++; } return k; };
+  const wet = walk(two[0], two[1]), dry = walk(bank[0] - 2, bank[1]); assert(dry === 4 && wet > dry, 'quatre pas : ' + dry + ' temps à sec, ' + wet + ' dans l\'eau');
+  // Trempé : le froid mord plus fort par temps frais, un feu sèche bien plus vite que l'air
+  s.day = 17; s.minute = 3 * 60; assert(B.exposure(s, 1) > B.exposure(s), 'trempé, la nuit d\'arrière-saison glace'); s.day = 8; s.minute = 14 * 60; assert(B.exposure(s, 1) - B.exposure(s) <= 3, 'en plein été, à peine');
+  const left = (fire) => { const c = createWorldState(7); Co.installCollide(c, G.getCell); c.minute = 13 * 60; const h = spawn(c, { gridX: bank[0] - 2, gridY: bank[1], bitFlags: FL.PLAYER | FL.ALIVE }); c.playerIdx = h; c.ext[h] = { ...bag, inv: {} };
+    if (fire) M.building.placeModule(c, h, 'campfire', bank[0] - 3, bank[1], { free: true }); ED.soak(c, h, 1); ED.stepElemTime.pass(c, 30); return ED.wetnessOf(c, h); };
+  const air = left(false), hot = left(true); assert(air < 1 && hot < air - 0.2, 'une demi-heure : ' + air.toFixed(2) + ' à l\'air, ' + hot.toFixed(2) + ' près du feu');
+  // Fraîcheur : lue sur la date sauvegardée, jamais sur un compteur à part ; un seul pourrissement
+  s.day = 5; s.minute = 0; s.season = 0; s.ext[me].inv.meat = 2; s.ext[me].perish = { meat: 7 }; assert(ED.freshnessOf(s, me, 'meat').stage === 'fresh', 'viande du jour');
+  s.day = 6; s.minute = 12 * 60; const f0 = ED.freshnessOf(s, me, 'meat'); s.wt = null; assert(f0.stage === 'stale' && ED.freshnessOf(s, me, 'meat').value === f0.value && !ED.freshnessOf(s, me, 'stone').perishable, 'entamée, la même après rechargement (' + f0.value + ')');
+  s.day = 7; s.minute = 0; EC.stepSpoilage(s); assert(s.ext[me].inv.meat === 1 && s.ext[me].inv.rot === 1, 'à sa date, une pièce se perd, une seule');
+  // Feu : il meurt faute de bois, plus vite sous la pluie ; le vent contourne la pente
+  const burn = (w) => { const c = createWorldState(7); Co.installCollide(c, G.getCell); c.weather = w; EP.lightFire(c, bank[0] - 2, bank[1], 60); let k = 0; while (EP.fireState(c, bank[0] - 2, bank[1]) && k < 400) { EP.stepElemFire(c, 10); k++; } return k; };
+  const sec = burn(0), rain = burn(2); assert(rain < sec && sec < 400, 'feu mort en ' + sec + ' pas à sec, ' + rain + ' sous la pluie');
+  const W0 = M.climate.windOf(s), len = Math.hypot(W0.dx, W0.dy); let turn = 0; for (let x = -60; x < 60; x += 2) { const w = EP.windVec(s, x, 20, {}); turn = Math.max(turn, 1 - (w.vx * W0.dx + w.vz * W0.dy) / (len * w.speed)); } assert(turn > 0.01, 'le relief dévie le vent');
+  assert(M.flora_hydro.hydroAt(s, bank[0] - 1, bank[1]) > 0.8 && EW.moistureAt(s, bank[0], bank[1]) === 1, 'la rive est humide');
 });
 
 
@@ -11267,7 +11266,7 @@ await test('Assets v22.2 : modèles, eau et sol humide, feu, vapeur, vent, inter
     const v = G.getCell(s.grid, x, y); if ((v & 15) !== 4 || ((v >> 10) & 3) === 3) continue; const d = EW.waterDepthAt(s, x, y);
     if (!shallow && d >= 0.3 && d <= 0.8) shallow = [x, y]; if (!deep && d > 1.2) deep = [x, y];
   }
-  assert(shallow && deep, 'eau guéable et eau profonde trouvées');
+  assert(shallow && deep, 'eau guéable et eau profonde trouvées'); let land = null; for (let x = 0; !land; x++) if ((G.getCell(s.grid, x, 3) & 15) !== 4) land = [x, 3];
   const h1 = FH.hydroAt(s, shallow[0], shallow[1]), h0 = FH.hydroAt(s, 0, 0); assert(h1 >= 0.8 && FH.hydroAt(s, shallow[0], shallow[1]) === h1 && FH.hydroAt.size() >= 2, 'humidité lue au moteur, gardée en cache (' + h0.toFixed(2) + ' / ' + h1.toFixed(2) + ')');
   // Ce que le travail et les champs montrent
   assert(EL.fieldLook({ crop: null }) === 'prop_field_tilled' && EL.fieldLook({ crop: 'wheat', stage: 0.05 }) === 'prop_field_sprouts' && EL.fieldLook({ crop: 'wheat', stage: 0.9 }) === 'crop_stage3', 'champ : labouré, germé, puis épis');
@@ -11279,10 +11278,10 @@ await test('Assets v22.2 : modèles, eau et sol humide, feu, vapeur, vent, inter
   assert(EL.windLevel.tier(0.34, 0) === 0 && EL.windLevel.tier(0.4, 0) === 1 && EL.windLevel.tier(0.9) === 2, 'paliers du vent avec marge (pas d\'oscillation au seuil)');
   // Gué : profondeur où l'on patauge, pas lourd dès 0,22 m
   setNpc(s, hero, { gridX: shallow[0], gridY: shallow[1] }); const wd = EL.wadeDepth(s, hero);
-  assert(wd >= EL.LOOK.wadeStep && AE.stepElemAudio.wade(s, shallow[0], shallow[1]) === 'step_wade' && AE.stepElemAudio.wade(s, 0, 0) === '', 'dans le gué (' + wd.toFixed(2) + ' m) : pas lourd ; au sec : pas ordinaire');
-  setNpc(s, hero, { gridX: 0, gridY: 0 }); assert(EL.wadeDepth(s, hero) === 0, 'au sec : pas de gerbe');
+  assert(wd >= EL.LOOK.wadeStep && AE.stepElemAudio.wade(s, shallow[0], shallow[1]) === 'step_wade' && AE.stepElemAudio.wade(s, land[0], land[1]) === '', 'dans le gué (' + wd.toFixed(2) + ' m) : pas lourd ; au sec : pas ordinaire');
+  setNpc(s, hero, { gridX: land[0], gridY: land[1] }); assert(EL.wadeDepth(s, hero) === 0, 'au sec : pas de gerbe');
   // Signaux des événements du moteur
-  const out = EL.cueOf({ t: 'fire_out', x: 0, y: 0 }, s), drown = EL.cueOf({ t: 'fire_out', x: shallow[0], y: shallow[1] }, s);
+  const out = EL.cueOf({ t: 'fire_out', x: land[0], y: land[1] }, s), drown = EL.cueOf({ t: 'fire_out', x: shallow[0], y: shallow[1] }, s);
   assert(out.snd === 'el_fire_die' && out.fx === 'ash' && drown.snd === 'el_fire_quench' && drown.fx === 'steam', 'feu mort : cendres ; feu noyé : vapeur');
   assert(EL.cueOf({ t: 'work_stage', kind: 'chop', stage: 'fell' }, s).snd === 'work_axe_wood' && EL.cueOf({ t: 'work_stage', kind: 'chop', stage: 'notch' }, s) === null, 'le travail sonne quand l\'étape aboutit, pas au début');
   assert(EL.cueOf({ t: 'quota_done', idx: hero }, s).ui === 1 && EL.cueOf({ t: 'placed' }, s) === null, 'objectif du métier : signal d\'interface');

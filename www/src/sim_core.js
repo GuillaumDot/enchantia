@@ -48,7 +48,7 @@ import { installPasture, stepPastureDay } from './pasture.js'; import { stepFore
 import { stepDeadwoodDay } from './deadwood.js'; import { stepNeedUseDay } from './need_use.js'; // bois mort, promesses tenues
 import { installMind, stepMind } from './mind.js'; // cerveau commun : chaque PNJ choisit ses actes parmi les verbes du héros
 import { installBoss, stepBoss } from './boss_tick.js'; // travailler pour un patron, faire route ensemble (boss_*.js, travel_with.js)
-import { stepElemTime } from './elem_decay.js'; // éléments : fraîcheur des vivres, corps mouillés, flaques, feux (elem_*.js)
+import { stepElemTime } from './elem_decay.js'; // éléments : feux qui meurent, corps trempés qui sèchent (elem_*.js)
 import { stepWork } from './work_act.js'; // l'ouvrage du héros, coup par coup
 import { stepJobWorld } from './job_world.js'; import { stepBuildSites, sweepOldWorks } from './build_world.js'; import { sweepOldFields } from './farm_crop.js'; // métiers sur leur objet, chantiers des bourgs, blé des fermes
 import './bed_life.js'; // le lit de chacun (pickSpot.own)
@@ -98,6 +98,7 @@ export function populateWorld(s, hero) {
 export function installSim(s) {
   if (s.simOn) return s;
   passTime.more = (st, m) => { stepHearths.pass(st, m); stepElemTime.pass(st, m); }; // sommeil, attente : le feu brûle, qui veille le nourrit (hearth.js)
+  if (s.w) delete s.w.jq; // parties v22.4 : quotas de métier, remplacés par l'objectif du patron
   for (let i = 0; i < s.npcCount; i++) { const e = s.ext[i]; if (e && e.bedAt) { delete e.bedAt; const n = getNpc(s, i, {}); setNpc(s, i, { bitFlags: n.bitFlags & ~MATH_CAPS.FLAGS.ASLEEP }); } } // parties v22.5 : héros resté « allongé » pour toujours
   installSociety(s);
   installProgress(s); // la pratique écoute les événements du cœur (s.taps, practice.js)
