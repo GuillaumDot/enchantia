@@ -12,7 +12,7 @@ import { useItem } from './inventory.js';
 import { strike } from './eco_hunt.js';
 import { butcherCarcass } from './combat.js';
 import { parishOf } from './household.js';
-import { solidAt } from './collide.js';
+import { solidAt, occupantAt } from './collide.js'; import { canYield } from './crowd.js';
 import { inBubble, farStep, freeNear, sparse } from './mind_go.js';
 import { capOf, preyOf, dares, willOf, odds } from './mind_will.js';
 import { stallFor, npcBuy, npcSell, commission, npcHeal, npcLesson, npcAlms, masterFor } from './mind_trade.js';
@@ -68,6 +68,7 @@ export function runStep(s, i, m, st, now) {
     case 'go': return reach(s, i, m, st.x, st.y, st.r ?? 1);
     case 'env': { // couper, cueillir, miner, pêcher, boire : la cible se cherche autour de l'habitant, puis autour de son foyer
       if (!m.c) { m.c = findKind(s, n.gridX, n.gridY, KIND[st.o], 10, st.key) || (e.home ? findKind(s, e.home[0], e.home[1], KIND[st.o], 18, st.key) : null); if (!m.c) return -1; m.a = freeNear(s, m.c[0], m.c[1], 2, n.gridX, n.gridY); if (!m.a) return -1; }
+      if (m.wait > 3 && canYield.atPost(s, occupantAt(s, m.a[0], m.a[1], i))) m.a = freeNear.open(s, m.c[0], m.c[1], 2, n.gridX, n.gridY, i) || m.a; // quelqu'un y travaille déjà : une autre place autour de la même chose
       const g = reach(s, i, m, m.a[0], m.a[1], 0); if (g <= 0) return g;
       if (near && beat(m, now)) gesture(s, i, 'env', st.o, KIND[st.o], m.c[0], m.c[1]);
       if (busy(m, now, DUR[st.o])) return 0;

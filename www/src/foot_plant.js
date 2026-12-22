@@ -57,7 +57,7 @@ function lift(P, i, dx, r, dz, fwd, slope) {
 function feetPost(R, L, u, dt, mesh) {
   const hm = u.gh, mv = u.mv; if (!hm || !mv) return;
   const P = L.feet || init(L); if (!P.ok) return;
-  const walking = R.fu === 'walk' || (!R.fu && GROUND.test(R.lo || '')), on = walking && !u.lift && !(u.off && !u.off.talk) && !u.seat && !(mv.lift > 0.05) && !((mv.bl || 0) > 0.2) && !u.beast;
+  const walking = R.fu === 'walk' || (!R.fu && GROUND.test(R.lo || '')), on = walking && !u.lift && !u.off && !u.seat && !(mv.lift > 0.05) && !((mv.bl || 0) > 0.2) && !u.beast;
   P.w += ((on ? 1 : 0) - P.w) * Math.min(1, dt * FOOT.fade);
   if (P.w < 0.02) return;
   L.root.updateWorldMatrix(true, true);

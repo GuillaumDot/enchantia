@@ -137,6 +137,7 @@ export function stepAnimLive(ctx, s, p, dt) {
   for (let k = Q.length - 1; k >= 0; k--) { // gestes du héros en attente : il arrive devant la chose
     const q = Q[k], sp = q.m.userData.spot, mv = q.m.userData.mv;
     if ((q.t -= dt) > 0 && sp && (Math.hypot(sp.x - q.m.position.x + ((mv && mv.cx) || 0), sp.z - q.m.position.z + ((mv && mv.cz) || 0)) > 0.12 || q.m.userData.spd > 0.2)) continue; // arrêté, puis tourné vers elle : loco.js finit le pas d'aplomb dans le sens de la marche
+    if (q.m !== pm) { if (!q.fd) { q.fd = 1; faceToward(q.m, q.x, q.z); } if (q.m.parent && !faceToward.ready(q.m, q, dt)) continue; } // un habitant se tourne vers la chose, puis agit
     Q.splice(k, 1); if (q.m.parent) start(q);
   }
   for (let k = KEEP.length - 1; k >= 0; k--) { // tenue gardée tant que sa raison dure (fenêtre de fouille ouverte) ; il se relève ensuite de lui-même

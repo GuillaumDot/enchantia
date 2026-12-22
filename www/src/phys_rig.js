@@ -72,7 +72,7 @@ function feetPost(R, L, u, dt, mesh) {
   const spd = Math.hypot(vx, vz), dph = ((lc.ph - ph.pph + 1) % 1) / dt; ph.pph = lc.ph; if (dph > 0.05 && dph < 4) ph.cyc += (1 / dph - ph.cyc) * ka; ph.t += dt;
   vL.set(fz, 0, -fx); vF.set(fx, 0, fz); // gauche et devant du corps (horizontaux)
   const P = ph.P, Bd = ph.B, gy = ground(p.x, p.z);
-  Bd.x = p.x; Bd.z = p.z; Bd.vx = vx; Bd.vz = vz; Bd.yaw = yaw; Bd.ph = lc.ph; Bd.cyc = ph.cyc; Bd.mov = lc.m; Bd.run = lc.run; Bd.hw = D.hw; Bd.leg = D.leg; Bd.lift = P.lift; Bd.err = P.err; Bd.idleT = P.idleT;
+  Bd.x = p.x; Bd.z = p.z; Bd.vx = vx; Bd.vz = vz; Bd.yaw = yaw; Bd.ph = lc.ph; Bd.cyc = ph.cyc; Bd.mov = lc.m; Bd.run = lc.run; Bd.hw = D.hw; Bd.leg = D.leg; Bd.lift = P.lift; Bd.err = P.err; Bd.idleT = P.idleT; Bd.yr = (u.mv && u.mv.tw) || 0;
   const seated = ph.G.on, G = gaitStep(ph.G, Bd, dt, ground), I = intentStep(u, mesh, D, gy, dt);
   if (u.pint) R.busy = Math.max(R.busy || 0, u.pint.d - u.pint.t); // la marche automatique attend la fin du geste (anim3d)
   // le bassin : porté par les jambes, poids sur la jambe d'appui, enfoncé quand un pied se pose
