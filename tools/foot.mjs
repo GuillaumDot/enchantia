@@ -4,7 +4,8 @@
 // généré : ne pas éditer à la main), lu par foot.js (cases bloquées, bosses de rendu) et obj_use.js (hauteur d'assise).
 //   node tools/foot.mjs                 mesure tout et écrit www/src/foot_data.js
 //   node tools/foot.mjs --show int_bench --map   une clé : boîte, hauteur, remplissage, et la carte vue de dessus (# plein)
-//   node tools/foot.mjs --check         dit si foot_data.js est à jour (code de sortie 1 sinon)
+//   node tools/foot.mjs --check         dit si foot_data.js et shape_data.js sont à jour (code de sortie 1 sinon)
+//   node tools/foot.mjs --show prop_well --climb   ce qui se grimpe : matière, prises par côté, plus grand écart, perchoir, abords
 // Par clé : [x0, x1, z0, z1, top, fill, seat, mask] en m, repère du modèle (façade +Z, pied à Y = 0) : boîte de la tranche, hauteur
 // du modèle, part de la boîte vraiment pleine (rond ≈ 0,78), dessus plat le plus large entre 0,3 et 1,1 m (assise ; 0 : aucun), et
 // la carte de ce qui est plein en carreaux de MASK m (hexadécimal, ligne par ligne de z0 à z1, bit de poids faible = x0).
@@ -12,43 +13,12 @@
 import fs from 'fs';
 import path from 'path';
 import { ROOT, www } from './lib/repo.mjs';
+import { glb, tris, socks } from './lib/glb.mjs';
 
 const LO = 0.12, HI = 1.8, CELL = 0.04, argv = process.argv.slice(2), has = (k) => argv.includes(k), opt = (k) => { const i = argv.indexOf(k); return i >= 0 ? argv[i + 1] : null; };
 const DIR = path.join(www(), 'models'), OUT = path.join(ROOT, 'www', 'src', 'foot_data.js');
 const SKIP = /^(beast_|human_|hm_|wpn_|armor_|prost_|ambient_|crop_|corpse_|tree_|bush_|fern_|grass_|reeds_|bldg_|house_|tavern_|stilt_|castle_|watchtower|palisade|wall_|roof|cave_|archway|bridge_|throne|prop_door|prop_portcullis|prop_reeds_|prop_wetland_|prop_water_lil|prop_field_)/, MASK = 0.2; // êtres, pièces portées, végétation (gfx_flora a ses bosses)
 
-function glb(file) { // { json, bin } d'un .glb
-  const b = fs.readFileSync(file), jl = b.readUInt32LE(12), json = JSON.parse(b.subarray(20, 20 + jl).toString('utf8'));
-  const o = 20 + jl, bl = b.readUInt32LE(o); return { json, bin: b.subarray(o + 8, o + 8 + bl) };
-}
-const N = { 5126: [4, (d, o) => d.readFloatLE(o), 1], 5122: [2, (d, o) => d.readInt16LE(o), 32767], 5123: [2, (d, o) => d.readUInt16LE(o), 65535], 5120: [1, (d, o) => d.readInt8(o), 127], 5121: [1, (d, o) => d.readUInt8(o), 255], 5125: [4, (d, o) => d.readUInt32LE(o), 1] };
-function read(g, ai, comps) { // accesseur -> tableau de nombres (normalisé si besoin)
-  const a = g.json.accessors[ai], v = g.json.bufferViews[a.bufferView], [sz, rd, mx] = N[a.componentType];
-  const stride = v.byteStride || sz * comps, base = (v.byteOffset || 0) + (a.byteOffset || 0), out = new Float64Array(a.count * comps);
-  for (let i = 0; i < a.count; i++) for (let c = 0; c < comps; c++) { const x = rd(g.bin, base + i * stride + c * sz); out[i * comps + c] = a.normalized ? Math.max(-1, x / mx) : x; }
-  return out;
-}
-const mul = (A, B) => { const C = new Array(16).fill(0); for (let r = 0; r < 4; r++) for (let c = 0; c < 4; c++) for (let k = 0; k < 4; k++) C[c * 4 + r] += A[k * 4 + r] * B[c * 4 + k]; return C; };
-function local(n) { // matrice (colonnes) d'un nœud
-  if (n.matrix) return n.matrix.slice();
-  const [x, y, z, w] = n.rotation || [0, 0, 0, 1], [sx, sy, sz] = n.scale || [1, 1, 1], [tx, ty, tz] = n.translation || [0, 0, 0];
-  return [(1 - 2 * (y * y + z * z)) * sx, 2 * (x * y + z * w) * sx, 2 * (x * z - y * w) * sx, 0, 2 * (x * y - z * w) * sy, (1 - 2 * (x * x + z * z)) * sy, 2 * (y * z + x * w) * sy, 0,
-    2 * (x * z + y * w) * sz, 2 * (y * z - x * w) * sz, (1 - 2 * (x * x + y * y)) * sz, 0, tx, ty, tz, 1];
-}
-function tris(g) { // tous les triangles du modèle, en repère du modèle : [[x,y,z] x3]
-  const T = [], J = g.json, walk = (ni, M) => {
-    const n = J.nodes[ni], W = mul(M, local(n));
-    if (n.mesh !== undefined) for (const p of J.meshes[n.mesh].primitives) {
-      if (p.mode !== undefined && p.mode !== 4) continue;
-      const P = read(g, p.attributes.POSITION, 3), cnt = P.length / 3, I = p.indices !== undefined ? read(g, p.indices, 1) : Float64Array.from({ length: cnt }, (_, i) => i);
-      const V = (i) => [W[0] * P[i * 3] + W[4] * P[i * 3 + 1] + W[8] * P[i * 3 + 2] + W[12], W[1] * P[i * 3] + W[5] * P[i * 3 + 1] + W[9] * P[i * 3 + 2] + W[13], W[2] * P[i * 3] + W[6] * P[i * 3 + 1] + W[10] * P[i * 3 + 2] + W[14]];
-      for (let i = 0; i + 2 < I.length; i += 3) T.push([V(I[i]), V(I[i + 1]), V(I[i + 2])]);
-    }
-    for (const c of n.children || []) walk(c, W);
-  };
-  const sc = J.scenes[J.scene || 0], I4 = [1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1]; for (const r of sc.nodes) walk(r, I4);
-  return T;
-}
 function clip(poly, y, keepAbove) { // Sutherland-Hodgman contre le plan horizontal y
   const out = [], inS = (p) => (keepAbove ? p[1] >= y : p[1] <= y);
   for (let i = 0; i < poly.length; i++) {
@@ -94,6 +64,49 @@ export function measure(file) {
 }
 
 const r2 = (x) => Math.round(x * 100) / 100;
+// Ce qui se grimpe, lu sur la forme : par côté (+X, -X, +Z, -Z) les hauteurs où poser la main ou le pied (un dessus, un rebord, un
+// about de poutre : la silhouette recule d'au moins HOLD au-dessus), le plus grand écart entre deux prises du sol au perchoir, la
+// matière dominante, le perchoir (sock_perch du modèle, sinon son dessus s'il est plat) et les points d'abord (sock_*).
+const SIDES = [[0, 1], [0, -1], [2, 1], [2, -1]], STEP = 0.05, BAND = 0.4, HOLD = 0.04, SMP = 0.025, DECOR = /^(beast_|human_|hm_|wpn_|armor_|prost_|ambient_|corpse_)/;
+const MATS = [['bark', /bark|trunk|root|branch/], ['straw', /straw|thatch|hay|reed/], ['tile', /tile|slate|shingle/], ['metal', /iron|steel|metal|brass|hoop|band|anvil/], ['cloth', /cloth|linen|sack|awning|banner|rope|sails|canvas/],
+  ['stone', /stone|rock|rubble|pillar|castle|ruin|grave|ore|coal|statue|brick|plaster|daub|earth|clay/], ['wood', /./]];
+export function climb(file) {
+  const g = glb(file), T = tris(g).filter((t) => !t.soft); if (!T.length) return null;
+  const E = SIDES.map(() => new Map()), area = new Map(); let top = 0, flat = 0;
+  for (const t of T) {
+    const [a, b, c] = t, u = [b[0] - a[0], b[1] - a[1], b[2] - a[2]], v = [c[0] - a[0], c[1] - a[1], c[2] - a[2]], cx = u[1] * v[2] - u[2] * v[1], cy = u[2] * v[0] - u[0] * v[2], cz = u[0] * v[1] - u[1] * v[0], ar = Math.hypot(cx, cy, cz) / 2;
+    if (!(ar > 0)) continue; if (!/roof_detachable/.test(t.node)) area.set(t.mat, (area.get(t.mat) || 0) + ar); t.up = cy / (ar * 2); t.ar = ar; // la matière grimpée est celle des parois, pas du toit
+    const n = Math.max(1, Math.ceil(Math.max(Math.hypot(...u), Math.hypot(...v), Math.hypot(c[0] - b[0], c[1] - b[1], c[2] - b[2])) / SMP));
+    for (let i = 0; i <= n; i++) for (let j = 0; j <= n - i; j++) {
+      const q = i / n, r = j / n, p = [a[0] + u[0] * q + v[0] * r, a[1] + u[1] * q + v[1] * r, a[2] + u[2] * q + v[2] * r]; if (p[1] > top) top = p[1];
+      const sl = Math.max(0, Math.floor(p[1] / STEP - 1e-6));
+      for (let s = 0; s < 4; s++) { const ax = SIDES[s][0], k = Math.floor(p[2 - ax] / BAND), e = SIDES[s][1] * p[ax]; let m = E[s].get(k); if (!m) E[s].set(k, (m = [])); if (!(m[sl] >= e)) m[sl] = e; }
+    }
+  }
+  for (const t of T) if (t.up > 0.7 && Math.min(t[0][1], t[1][1], t[2][1]) > top * 0.85 - 0.02) flat += t.ar; // dessus où tenir debout
+  const so = socks(g), perch = so.perch ? so.perch[1] : flat >= 0.1 ? top : 0, goal = perch || top, mat = ([...area].sort((x, y) => y[1] - x[1])[0] || [T[0].mat])[0].toLowerCase();
+  const sides = E.map((bands) => {
+    const H = new Set();
+    for (const [, m] of bands) for (let j = 0; j < m.length; j++) {
+      if (m[j] === undefined) continue; const nx = m[j + 1] !== undefined ? m[j + 1] : m[j + 2] !== undefined ? m[j + 2] : -Infinity; // un trou d'une tranche n'est pas un rebord
+      if (m[j] - nx >= HOLD) H.add(Math.round((j + 1) * STEP * 20) / 20);
+    }
+    const L = [...H].filter((y) => y <= goal + 0.051).sort((x, y) => x - y); let gap = 0, y0 = 0; for (const y of L) { gap = Math.max(gap, y - y0); y0 = y; }
+    return { L, gap: Math.round(Math.max(gap, goal - y0) * 20) / 20 };
+  });
+  return { top, perch: r2(perch), mat: MATS.find((q) => q[1].test(mat))[0], sides, so };
+}
+function shapes() { // toutes les clés du décor, bâtiments, murs et arbres compris
+  const S = {}; for (const k of fs.readdirSync(DIR).filter((f) => f.endsWith('.glb') && !/_lod1\.glb$/.test(f)).map((f) => f.slice(0, -4)).filter((k) => !DECOR.test(k)).sort()) { const c = climb(path.join(DIR, k + '.glb')); if (c) S[k] = c; }
+  return S;
+}
+function shapeText(S) {
+  const L = Object.entries(S).map(([k, c]) => `  ${k}: ['${c.mat}', [${c.sides.map((q) => q.gap).join(', ')}], ${c.perch}, {${Object.entries(c.so).map(([n, v]) => ` ${n}: [${v.map(r2).join(', ')}]`).join(',')}${Object.keys(c.so).length ? ' ' : ''}}]`);
+  return `// www/src/shape_data.js — GÉNÉRÉ par tools/foot.mjs (ne pas éditer) : ce qui se grimpe et s'aborde, mesuré sur les modèles www/models/*.glb.\n`
+    + `// Clé : [matière, plus grand écart entre deux prises par côté (+X, -X, +Z, -Z ; m, du sol au perchoir), hauteur du perchoir (0 : nulle part\n`
+    + `// où se tenir en haut), points d'abord { nom: [x, y, z, lacet en degrés] } (nœuds sock_* du modèle : porte, perchoir, assise, usage)].\n`
+    + `export const SHAPE_DATA = Object.freeze({\n${L.join(',\n')}\n});\n`;
+}
 function all() {
   const keys = fs.readdirSync(DIR).filter((f) => f.endsWith('.glb') && !/_lod1\.glb$/.test(f)).map((f) => f.slice(0, -4)).filter((k) => !SKIP.test(k)).sort(), F = {};
   for (const k of keys) { const m = measure(path.join(DIR, k + '.glb')); if (m) F[k] = [...[...m.box, m.top, m.fill, m.seat].map(r2), m.mask]; }
@@ -112,8 +125,10 @@ if (opt('--show')) {
   const k = opt('--show'), m = measure(path.join(DIR, k + '.glb')); if (!m) { console.error('pas de triangles : ' + k); process.exit(1); }
   console.log(k, 'boîte', m.box.map(r2).join(' '), `(${r2(m.box[1] - m.box[0])} x ${r2(m.box[3] - m.box[2])} m)`, 'haut', r2(m.top), 'plein', r2(m.fill), 'assise', m.seat);
   if (has('--map')) for (let j = 0; j < m.nz; j += 2) { let l = ''; for (let i = 0; i < m.nx; i += 2) l += m.M[j * m.nx + i] ? '#' : '.'; console.log(l); }
+  if (has('--climb')) { const c = climb(path.join(DIR, k + '.glb')); console.log(`  matière ${c.mat}, perchoir ${c.perch || 'aucun'}, abords ${JSON.stringify(c.so)}`); c.sides.forEach((q, i) => console.log(`  côté ${['+X', '-X', '+Z', '-Z'][i]} : écart max ${q.gap} m ; prises à ${q.L.join(' ')}`)); }
 } else {
-  const t = text(all());
-  if (has('--check')) { const ok = fs.existsSync(OUT) && fs.readFileSync(OUT, 'utf8') === t; console.log(ok ? 'foot_data.js à jour' : 'foot_data.js à refaire : node tools/foot.mjs'); process.exit(ok ? 0 : 1); }
+  const t = text(all()), OUT2 = path.join(ROOT, 'www', 'src', 'shape_data.js'), t2 = shapeText(shapes());
+  if (has('--check')) { const ok = fs.existsSync(OUT) && fs.readFileSync(OUT, 'utf8') === t, ok2 = fs.existsSync(OUT2) && fs.readFileSync(OUT2, 'utf8') === t2; console.log(ok && ok2 ? 'foot_data.js et shape_data.js à jour' : `${ok ? 'shape_data.js' : 'foot_data.js'} à refaire : node tools/foot.mjs`); process.exit(ok && ok2 ? 0 : 1); }
   fs.writeFileSync(OUT, t); console.log(`${OUT} : ${t.split('\n').length - 1} lignes`);
+  fs.writeFileSync(OUT2, t2); console.log(`${OUT2} : ${t2.split('\n').length - 1} lignes`);
 }

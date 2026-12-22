@@ -43,6 +43,7 @@ export const ASSET_MANIFEST = Object.freeze({
   stilt_hut: E('custom', 'building', 3, { roof: true }), dead_tree_swamp: E('custom', 'set', 3), statue_broken: E('custom', 'set', 4), brazier_ruin: E('custom', 'set', 4, { light: true }),
   // Bloc 5 : bâtiments dédiés (toit escamotable), construction joueur, kit intérieur, cultures, filons, bétail, créatures, cadavres
   ...Object.fromEntries(['temple', 'barracks', 'stable', 'baths', 'forge'].map((k) => ['bldg_' + k, E('custom', 'building', 0, { roof: true, light: k === 'forge' || k === 'baths' })])),
+  ...Object.fromEntries(['shack', 'cottage', 'manor', 'farm', 'cabin', 'workshop', 'granary', 'store', 'barn', 'shed', 'herbalist', 'black_market', 'smithy', 'inn', 'townhall', 'chapel', 'prison', 'castle'].map((k) => ['bldg_' + k, E('custom', 'building', 0, { roof: true })])), // un modèle par fonction (scripts/make_decor.mjs)
   bldg_mill: E('custom', 'building', 0, { roof: true, pivot: 'Pivot_Sails' }), bldg_dock: E('custom', 'set'), cave_entrance: E('custom', 'set'), boat_barque: E('custom', 'set', 0, { pivot: 'Pivot_OarL' }),
   wall_wood: E('custom', 'interactive'), wall_stone: E('custom', 'interactive'), roof: E('custom', 'interactive'), forge_master: E('custom', 'interactive', 0, { light: true }), mill: E('custom', 'interactive', 0, { pivot: 'Pivot_Stone' }),
   int_candelabra: E('custom', 'interactive', 0, { light: true }), int_alchemy_table: E('custom', 'interactive', 0, { light: true }),
