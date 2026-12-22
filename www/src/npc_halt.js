@@ -4,7 +4,8 @@
 // attelé, en pleine course urgente, ni à travers un mur. Les répliques (file s._mt.q de npc_meet.js) reçoivent ici leur destinataire (to) et
 // une heure propre à la paire ; hors de portée d'oreille, les mêmes gestes sans bulle (haltPair.mute).
 // Devant le héros, un passant s'arrête 3 à 4 s, deux personnes au plus à la fois, puis passe son chemin (stepNpcRoutines.tire).
-// État transitoire : s.rt[i].halt = { w (avec qui), t (jusqu'à), t0, why, go (à lui de faire le pas) }, s._hq, s._hh ; rien dans la sauvegarde.
+// Un troisième qui arrive attend son tour à côté (j, tj) : un seul à la fois.
+// État transitoire : s.rt[i].halt = { w (avec qui), t (jusqu'à), t0, why, go (à lui de faire le pas), j, tj (puis avec j, dès tj) }, s._hq, s._hh ; rien dans la sauvegarde.
 // npc_routine lit r.halt (npcActivity : act 'talk', with) ; événement { t: 'talk_halt', a, b, n (pas), why }.
 import { MATH_CAPS } from './data_world.js';
 import { getNpc, setNpc } from './state.js';
@@ -56,17 +57,27 @@ export function haltPair(s, a, b, pas = 60, why = '', loud = false) {
   const p = getNpc(s, s.playerIdx, P), na = getNpc(s, a, A), nb = getNpc(s, b, B), d = cheb(na, nb);
   if (d > HALT.apart || Math.min(cheb(na, p), cheb(nb, p)) > HALT.near) return false;
   const ra = ready(s, a, na, why, loud), rb = ra && ready(s, b, nb, why, loud); if (!rb) return false;
-  const ha = live(s, ra), hb = live(s, rb); if ((ha && ha.w !== b) || (hb && hb.w !== a) || walled(s, a, b, na, nb)) return false; // déjà en causerie avec un autre
+  const ha = live(s, ra), hb = live(s, rb); if (walled(s, a, b, na, nb)) return false;
+  if ((ha && ha.w !== b) || (hb && hb.w !== a)) return !(ha && hb) && d < 3 && join(s, ha ? b : a, ha ? a : b, ha ? rb : ra, ha || hb, pas, why, d); // déjà en causerie avec un autre
   const t0 = ha ? ha.t0 : s.tick, t = Math.min(t0 + HALT.max, Math.max(ha ? ha.t : 0, s.tick + pas)), ka = still(s, a, na, ra), kb = still(s, b, nb, rb), go = d < 2 || Math.min(ka, kb) >= 5 ? -1 : ka <= kb ? a : b;
   ra.halt = { w: b, t, t0, why, go: go === a }; rb.halt = { w: a, t, t0, why, go: go === b };
   if (!ha && s.events) s.events.push({ t: 'talk_halt', a, b, n: t - s.tick, why, tick: s.tick });
   return true;
 }
 
+// z se joint à x, qui parle déjà avec un autre : il attend là, puis x se tourne vers lui.
+function join(s, z, x, rz, h, pas, why, d) {
+  if (h.j >= 0 && h.j !== z) return false;
+  const t = Math.min(h.t0 + HALT.max, Math.max(h.t, s.tick + pas)); if (h.j !== z) { h.j = z; h.tj = h.t; } h.t = t;
+  rz.halt = { w: x, t, t0: s.tick, why, go: d > 1 }; if (s.events) s.events.push({ t: 'talk_halt', a: z, b: x, n: t - s.tick, why, join: 1, tick: s.tick });
+  return true;
+}
+
 // npc_routine, à chaque pas de i en halte : vrai tant qu'il reste là. L'autre est parti, tombé, pris ailleurs, ou lui-même : chacun reprend sa route.
 function hold(s, i, n, r, ov) {
-  const h = r.halt, q = s.rt[h.w], o = getNpc(s, h.w, B), T = s._tc && s._tc.get(i);
-  if (s.tick >= h.t || ov || !q || q.in || r.in || q.act === 'busy' || cheb(n, o) > HALT.apart || !(o.bitFlags & FL.ALIVE) || o.bitFlags & OFF || (T && T.open) || (s.th && s.th[i] && s.th[i].st)) { r.halt = null; r.hr = s.tick + HALT.rest; return false; }
+  const h = r.halt; if (h.j >= 0 && s.tick >= h.tj) { h.w = h.j; h.j = -1; } // au suivant
+  const q = s.rt[h.w], o = getNpc(s, h.w, B), T = s._tc && s._tc.get(i), gone = !q || q.in || q.act === 'busy' || cheb(n, o) > HALT.apart || !(o.bitFlags & FL.ALIVE) || o.bitFlags & OFF; if (gone && h.j >= 0) { h.w = h.j; h.j = -1; return true; }
+  if (s.tick >= h.t || ov || gone || r.in || (T && T.open) || (s.th && s.th[i] && s.th[i].st)) { r.halt = null; r.hr = s.tick + HALT.rest; return false; }
   if (h.go && s.tick - h.t0 <= HALT.pace * 3 && (s.tick + i * 5) % HALT.pace === 0 && cheb(n, o) > 1) near(s, i, n, r, o);
   return true;
 }
@@ -122,7 +133,7 @@ function stage(s, c, late) { // une paire : halte, puis ses répliques à la sui
   const p = getNpc(s, me, P), na = getNpc(s, c.a, A), nb = getNpc(s, c.b, B); if (Math.min(cheb(na, p), cheb(nb, p)) > HALT.near) return false;
   const d = cheb(na, nb), wall = walled(s, c.a, c.b, na, nb), say = MEET.reply, rival = c.why === 'cross' && bondOf(s, c.a, c.b) === 'rival';
   if (wall) { for (const l of c.L) { const q = find(l); if (q) Q.splice(Q.indexOf(q), 1); if (l[4].t === 'spat') l[4].at = s.tick; } return false; } // on ne cause pas à travers un mur
-  let t = s.tick + HALT.lead + late + (d > 1 ? HALT.step : 0); for (const q of Q) if (q.t > s.tick && ((q.i === c.a && q.to === c.b) || (q.i === c.b && q.to === c.a))) t = Math.max(t, q.t + say); // q.t <= s.tick : dite avec le rendu, encore là sans lui ; la halte ne doit pas en dépendre
+  let t = s.tick + HALT.lead + late + (d > 1 ? HALT.step : 0); for (const q of s._hq ? Q.concat(s._hq) : Q) if (q.t > s.tick && q.to !== undefined && (q.i === c.a || q.i === c.b || q.to === c.a || q.to === c.b)) t = Math.max(t, q.t + say); // l'un des deux parle déjà : après lui ; q.t <= s.tick : dite avec le rendu, encore là sans lui ; la halte ne doit pas en dépendre
   const on = haltPair(s, c.a, c.b, Math.max(c.n, c.L.length ? t - s.tick + c.L.length * say + HALT.pad : 0, rival ? HALT.rival : 0), c.why, c.L.some(find)), H = s._hq || (s._hq = []);
   for (const l of c.L) {
     const q = find(l); if (l[4].t === 'spat' && (q || on)) l[4].at = t; // spat_fx : le geste vient avec la phrase

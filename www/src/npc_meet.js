@@ -113,5 +113,6 @@ export function takeSaid(s) {
 // Une phrase dite à quelqu'un qui s'est éloigné entre-temps ne se dit plus (to : son destinataire ; call : il le hèle de loin).
 takeSaid.near = (s, q) => {
   if (!(q.to >= 0) || q.to >= s.npcCount) return true;
-  return cheb(getNpc(s, q.i, N), getNpc(s, q.to, Q)) <= (q.call ? MEET.look : q.i === s.playerIdx || q.to === s.playerIdx ? MEET.ear : 3);
+  const h = s.rt && s.rt[q.i] && s.rt[q.i].halt; // arrêtés l'un pour l'autre (npc_halt.js) : 3 cases ; en passant : 2
+  return cheb(getNpc(s, q.i, N), getNpc(s, q.to, Q)) <= (q.call ? MEET.look : q.i === s.playerIdx || q.to === s.playerIdx ? MEET.ear : h && h.t > s.tick ? 3 : 2);
 };

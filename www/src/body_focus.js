@@ -110,7 +110,7 @@ export function feedFocusFx(app, ev) {
   for (const e of ev) {
     if (e.t !== 'approach' && e.t !== 'meet' && e.t !== 'talk_halt') continue;
     const A = meshOf(app, e.t === 'talk_halt' ? e.a : e.by), B = meshOf(app, e.t === 'talk_halt' ? e.b : e.to); if (!A || !B) continue;
-    if (e.t === 'talk_halt') { holdLook(A, { m: B, sec: e.n / 10, pri: 1, face: true }); holdLook(B, { m: A, sec: e.n / 10, pri: 1, face: true }); continue; } // la halte à deux (npc_halt.js)
+    if (e.t === 'talk_halt') { holdLook(A, { m: B, sec: e.n / 10, pri: 1, face: true }); if (!e.join) holdLook(B, { m: A, sec: e.n / 10, pri: 1, face: true }); continue; } // la halte à deux (npc_halt.js)
     if (e.t === 'approach') { holdLook(A, { m: B, sec: 14, pri: 1 }); holdLook(B, { m: A, sec: 2.5, pri: 0 }); continue; }
     holdLook(A, { m: B, sec: 9, pri: 2, face: true }); holdLook(B, { m: A, sec: 9, pri: 2, face: true });
     const L = app.ctx.npcLife; if (L) L.mt = { by: e.by, to: e.to, A, B };
