@@ -118,6 +118,8 @@ function take(s, idx, key) { // retire 1 exemplaire : pile d'abord, puis objet f
   return s.items.splice(best, 1)[0]; // l'objet forgé lui-même (posé au sol, il garde son nom)
 }
 
+Object.assign(listInventory, { take, owned, carried }); // pour qui passe un objet d'un sac à l'autre (mate_gear.js)
+
 export function useItem(s, idx, key) { // vivres, boissons, soins, potions
   const info = itemInfo(key); if (!info.use) return { ok: false, reason: 'not_usable' };
   if (info.use === 'Lire' || info.use === 'Écrire') return { ok: true, key, read: info.use === 'Lire', write: info.use === 'Écrire', text: '' }; // ouvre la fenêtre de lecture (ui_read.js)

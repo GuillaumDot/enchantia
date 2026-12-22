@@ -59,6 +59,16 @@ export function tend(s, a, d, key = kitOf(s, a)) {
   return true;
 }
 
+// Le héros panse tout le monde après un combat : soi, ceux qui sont à côté ; les autres viennent à lui. { done, coming, left } (left : plus de quoi).
+tend.all = (s) => {
+  const p = s.playerIdx, me = getNpc(s, p, {}), out = { done: 0, coming: 0, left: 0 };
+  for (const d of [p].concat(mates(s))) {
+    const n = getNpc(s, d, {}); if (!needsCare(n)) continue;
+    if (d !== p && cheb(me, n) > 1) { if (kitOf(s, p) && sendOn(s, d, 'tend', me.gridX, me.gridY, { d: p, act: (st, a) => ({ ok: tend(st, p, a) }) })) out.coming++; else out.left++; } else if (tend(s, p, d)) out.done++; else out.left++;
+  }
+  return out;
+};
+
 // Ce que i mangerait de son sac : le plat cuit le plus léger qui suffit, sinon une cueillette sans risque (le cru douteux seulement
 // s'il meurt de faim). '' si rien. drink : une boisson (bière, vin… seulement si la soif presse : ça monte à la tête).
 export function foodOf(s, i, drink = false) {

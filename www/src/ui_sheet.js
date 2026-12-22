@@ -32,11 +32,11 @@ function bar(parent, cls, ratio, text) { // jauge gravée : remplissage + reflet
 }
 const section = (parent, title, cls = '') => { const box = h('section', 'sh-box ' + cls, parent); h('h4', '', box, title); return box; };
 
-function identity(col, s, idx, n, app) {
+function identity(col, s, idx, n, app, name) {
   const c1 = CLASSES[n.primaryDisc % CLASSES.length], c2 = CLASSES[n.secondaryDisc % CLASSES.length], box = h('section', 'sh-box sh-id', col), lvl = topLevel(s, idx); // niveau affiché : la meilleure des 7 disciplines
   const face = h('div', 'sh-face', box); face.style.backgroundImage = `url(${portraitOf(app, idx, true) || uiUrl('portrait_01')})`; h('i', 'sh-lvl', face, String(lvl));
-  const e = s.ext[idx] || {}, t = h('div', 'sh-who', box); h('b', '', t, e.name || CLASS_FR[c1.key]); // nom et statut social choisis / gagnés (hero_start.js)
-  h('small', '', t, (e.status ? pretty(e.status) + ' · ' : '') + (e.name ? CLASS_FR[c1.key] + ' · ' : '') + `${tierOf(lvl)} · niveau ${lvl} · ${DISC_FR[c1.disc]}` + (c2.key !== c1.key ? ` · initié ${CLASS_FR[c2.key].toLowerCase()}` : ''));
+  const e = s.ext[idx] || {}, t = h('div', 'sh-who', box); h('b', '', t, name || e.name || CLASS_FR[c1.key]); // nom et statut social choisis / gagnés (hero_start.js)
+  h('small', '', t, (e.status ? pretty(e.status) + ' · ' : '') + (name || e.name ? CLASS_FR[c1.key] + ' · ' : '') + `${tierOf(lvl)} · niveau ${lvl} · ${DISC_FR[c1.disc]}` + (c2.key !== c1.key ? ` · initié ${CLASS_FR[c2.key].toLowerCase()}` : ''));
   bar(t, 'hp' + (n.hp < n.maxHp * 0.3 ? ' low' : ''), n.hp / Math.max(1, n.maxHp), `${n.hp} / ${n.maxHp} PV`);
   renderStatusRow(box, s, idx); // faction, réputation, statuts (icônes Bloc 5)
 }
@@ -68,16 +68,16 @@ function attributes(col, s, idx, n) {
   else if (n.bountyOrDebt < 0) h('p', 'sh-warn', box, `Dette : ${-n.bountyOrDebt} cuivres`);
 }
 
-function gear(col, e, open) {
+function gear(col, e, open, pick) {
   const box = section(col, 'Équipement porté', 'sh-gear'), g = e.gear || {};
   for (const slot of ['head', 'armor', 'weapon', 'off']) {
     const key = g[slot] && g[slot] !== 'fists' ? g[slot] : null, info = key && itemInfo(key), r = info && itemRarity(info), b = h('button', 'sh-slot' + (info ? ' full' : ''), box);
     if (r) b.style.setProperty('--rar', r.color);
     h('span', 'inv-ico' + (info ? '' : ' ghost'), b).innerHTML = iconSvg(info ? info.icon : SLOT_ICO[slot], info && info.mat);
     const t = h('span', 'sh-st', b); h('small', '', t, SLOT_FR[slot]); h('b', '', t, info ? info.label : slot === 'weapon' ? 'Poings nus' : '—');
-    if (open) b.onclick = () => open('inv');
+    if (open || pick) b.onclick = () => (pick ? pick(slot) : open('inv'));
   }
-  if (open) h('p', 'muted sh-tip', box, 'Touchez un emplacement pour ouvrir le Sac.');
+  if (open || pick) h('p', 'muted sh-tip', box, pick ? 'Touchez un emplacement pour l\'équiper.' : 'Touchez un emplacement pour ouvrir le Sac.');
 }
 
 function body(col, n, e, day) { // membre par membre : amputé, prothèse posée, os brisé, attelle (combat_body.js)
@@ -105,13 +105,13 @@ function talents(col, el, app, idx, e, open) {
   if (!own.length && !pts && !tr.length) box.remove(); // rien encore : pas de cadre vide
 }
 
-export function renderSheet(el, app, open, idx = app.state.playerIdx) { // open(nom de fenêtre) : navigation fournie par ui_menus (pas d'import croisé)
+export function renderSheet(el, app, open, idx = app.state.playerIdx, o = {}) { // open(nom de fenêtre) : navigation fournie par ui_menus (pas d'import croisé) ; o : { name, pick(emplacement) } pour un compagnon
   el.replaceChildren();
   const s = app.state; if (idx < 0) return el;
   const n = getNpc(s, idx), e = s.ext[idx] || { perks: [], traits: [], inv: {}, gear: {} }, wrap = h('div', 'sh-wrap', el);
   const a = h('div', 'sh-col', wrap), b = h('div', 'sh-col', wrap), c = h('div', 'sh-col', wrap);
-  identity(a, s, idx, n, app); needs(a, n);
-  attributes(b, s, idx, n); body(b, n, e, s.day | 0); renderWounds(b, app, idx, () => renderSheet(el, app, open, idx)); // sang, plaies, accrocs (ui_wounds.js)
-  gear(c, e, open); talents(c, el, app, idx, e, open);
+  identity(a, s, idx, n, app, o.name); needs(a, n);
+  attributes(b, s, idx, n); body(b, n, e, s.day | 0); renderWounds(b, app, idx, () => renderSheet(el, app, open, idx, o)); // sang, plaies, accrocs (ui_wounds.js)
+  gear(c, e, open, o.pick); talents(c, el, app, idx, e, open);
   return el;
 }

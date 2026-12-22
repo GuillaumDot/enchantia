@@ -2,14 +2,14 @@
 // cercles au sol (camp / acteur actif / cible) et trait d'intention ennemie. Lecture seule de l'état ; styles dans ui.css.
 import * as THREE from '../vendor/three.module.min.js';
 import { getNpc } from './state.js';
-import { foes } from './relations.js';
+import { foes, inParty } from './relations.js'; import { tagOf, taleWords } from './fight_tale.js'; import { mateLabel } from './ui_mate_gear.js'; import { ORDERS, orderOf, isMate } from './squad.js';
 import { faceOf, reactState } from './combat_react.js';
 import { isDown } from './combat_body.js';
 import { bodyLine } from './combat_fx.js';
 import { talkLine, talkBark } from './restraint_fx.js'; import { npcRole } from './npc_look.js'; import { beastName } from './herd.js';
 import { guarding } from './combat_env.js'; import { guardUp } from './guard_up.js'; import { heftLine } from './arm_heft.js';
 
-const N = {}, M = {}, _v = new THREE.Vector3(), MAX = 16, FACE = [[0, 1], [1, 1], [1, 0], [1, -1], [0, -1], [-1, -1], [-1, 0], [-1, 1]];
+const N = {}, M = {}, _v = new THREE.Vector3(), MAX = 16, CHIPS = 7, FACE = [[0, 1], [1, 1], [1, 0], [1, -1], [0, -1], [-1, -1], [-1, 0], [-1, 1]];
 const ROLE = { bandit: 'Bandit', raider_bow: 'Archer pillard', cultist: 'Cultiste', warlord: 'Chef de guerre', guard: 'Garde', scout: 'Éclaireur', scholar: 'Érudit',
   priest: 'Prêtre', smith: 'Forgeron', farmer: 'Paysan', hunter: 'Chasseur', merchant: 'Marchand', beggar: 'Mendiant', child: 'Enfant', wanderer: 'Vagabond' };
 const BEAST = ['Loup', 'Sanglier', 'Ours', 'Cerf'], PART = ['', ' à la tête', ' au bras gauche', ' au bras droit', ' à la jambe gauche', ' à la jambe droite'];
@@ -18,9 +18,10 @@ const REASON = { range: 'Hors de portée', sight: 'Pas de ligne de vue : un obst
 const INTO = { fire: ' dans le feu', wall: ' contre l\'obstacle', water: ' vers l\'eau', body: ' sur un autre combattant' };
 
 export function combatName(s, i) {
-  if (i === s.playerIdx) return 'Vous';
-  const n = getNpc(s, i, N);
-  return n.bitFlags & 256 ? beastName(n, s.ext[i]) : ROLE[npcRole(n, s.ext[i])] || 'Inconnu';
+  return i === s.playerIdx ? 'Vous' : tagOf(s, i, (j) => { // les siens par leur nom ; trois bandits : Bandit 1, 2, 3 (fight_tale.js)
+    if (isMate(s, j)) return mateLabel(s, j); const n = getNpc(s, j, N);
+    return n.bitFlags & 256 ? beastName(n, s.ext[j]) : ROLE[npcRole(n, s.ext[j])] || 'Inconnu';
+  });
 }
 const side = (s, i) => (i === s.playerIdx ? 'me' : foes(s, s.playerIdx, i) ? 'foe' : 'ally'); // camps : relations.js (garde alliée, rancune)
 const el = (tag, cls, parent, txt) => { const e = document.createElement(tag); e.className = cls; if (txt != null) e.textContent = txt; if (parent) parent.appendChild(e); return e; };
@@ -50,12 +51,14 @@ function drawInit(U, s, cb) { // ordre de jeu à partir de l'acteur courant ; PV
   let key = cb.turn + ':' + cb.round;
   for (let i = 0; i < cb.n; i++) { const n = getNpc(s, cb.slots[i], N); key += ',' + (n.bitFlags & 1 ? n.hp + 'r' + reactState(s, cb.slots[i]) : isDown(s, cb.slots[i]) ? 'd' + cb.down[cb.slots[i]] : 'x'); }
   if (key === U.key) return; U.key = key;
-  let h = `<span class="cbt-round">Tour ${cb.round}</span>`;
-  for (let k = 0; k < cb.n; k++) {
-    const i = cb.slots[(cb.turn + k) % cb.n], n = getNpc(s, i, N), dead = !(n.bitFlags & 1), dn = dead && isDown(s, i), rx = dead ? 0 : reactState(s, i); // réaction : prête, aux aguets, en parade, dépensée
+  let h = `<span class="cbt-round">Tour ${cb.round}</span>`; const L = [];
+  for (let k = 0; k < cb.n; k++) { const i = cb.slots[(cb.turn + k) % cb.n]; if (getNpc(s, i, N).bitFlags & 1 || isDown(s, i)) L.push(i); } // les morts quittent la barre
+  const more = L.length - CHIPS; if (more > 0) { const me = L.indexOf(s.playerIdx); L.length = CHIPS; if (me >= CHIPS) L[CHIPS - 1] = s.playerIdx; } // la place du héros se voit toujours
+  for (let k = 0; k < L.length; k++) {
+    const i = L[k], n = getNpc(s, i, N), dead = !(n.bitFlags & 1), dn = dead, rx = dead ? 0 : reactState(s, i); // réaction : prête, aux aguets, en parade, dépensée
     h += `<div class="cbt-chip ${side(s, i)}${k === 0 ? ' now' : ''}${dn ? ' down' : dead ? ' dead' : ''}"><b>${dn ? `À terre · ${cb.down[i]}` : combatName(s, i)}</b><i style="width:${dead ? 0 : Math.round(100 * n.hp / Math.max(1, n.maxHp))}%"></i>${dead ? '' : `<u class="rx r${rx}"></u>`}</div>`;
   }
-  U.init.innerHTML = h;
+  U.init.innerHTML = h + (more > 0 ? `<span class="cbt-round">+${more}</span>` : '');
 }
 
 function drawRings(app, U, s, cb, F, t) {
@@ -72,6 +75,7 @@ function drawRings(app, U, s, cb, F, t) {
   U.line.visible = !!(a && b);
   if (U.line.visible) {
     const dx = b.position.x - a.position.x, dz = b.position.z - a.position.z;
+    U.line.material.color.setHex(COL[side(s, F.cur)]); // rouge : on vous en veut ; bleu : un des vôtres
     U.line.position.set(a.position.x, a.position.y + 0.1, a.position.z); U.line.scale.set(Math.hypot(dx, dz), 1, 1); U.line.rotation.y = -Math.atan2(dz, dx);
     U.line.material.opacity = 0.45 + Math.sin(t * 10) * 0.25;
   }
@@ -86,7 +90,7 @@ export function drawCombatUi(app, dt, F) {
   drawRings(app, U, s, cb, F, t);
   const im = cb && F.phase === 'act' && U.intent && app.ctx.entityMeshes.get(F.cur + 1);
   U.tag.classList.toggle('on', !!im);
-  if (im) { const [x, y] = screen(app, im, 2.5); U.tag.style.transform = `translate(${x | 0}px,${y | 0}px) translate(-50%,-100%)`; }
+  if (im) { U.tag.dataset.side = side(s, F.cur); const [x, y] = screen(app, im, 2.5); U.tag.style.transform = `translate(${x | 0}px,${y | 0}px) translate(-50%,-100%)`; }
   if ((U.bannerT -= dt) <= 0 || app.hud.toast.classList.contains('on')) U.banner.classList.remove('on'); // un mot du geste joué remplace la bannière
   for (let i = U.logT.length - 1; i >= 0; i--) if ((U.logT[i] -= dt) <= 0) { U.logT.splice(i, 1); if (U.log.firstChild) U.log.firstChild.remove(); }
   if (app.hud.reticle.style.display === 'none') U.aim.classList.remove('on');
@@ -102,12 +106,12 @@ function startLine(s, P) {
   return ['Combat !', ''];
 }
 
-export function combatBanner(app, e) {
+export function combatBanner(app, e, end) {
   const U = ui(app); if (!U) return false; const s = app.state;
   let big = '', small = '', kept = false;
   if (e.t === 'combat_start') { [big, small] = startLine(s, s.combat && s.combat.pre); U.open = [big, small]; }
   else if (e.t === 'turn' && U.open) { [big, small] = U.open; if (e.player) small += (small ? ' ' : '') + 'À vous.'; U.open = null; kept = true; } // le premier tour ne masque pas qui a pris l'avance
-  else if (e.t === 'combat_end') { const p = getNpc(s, s.playerIdx, N); big = p.bitFlags & 1 ? 'Victoire' : 'Défaite'; small = `Combat terminé en ${e.rounds} tour${e.rounds > 1 ? 's' : ''}.`; }
+  else if (e.t === 'combat_end') { const p = getNpc(s, s.playerIdx, N); if (!e.rounds) return false; const w = end && taleWords(end); big = w ? w.title : p.bitFlags & 1 ? 'Combat terminé' : 'Défaite'; small = w ? w.sub : ''; }
   else if (e.player) { big = 'À vous'; small = (U.tips = (U.tips | 0) + 1) <= 2 ? 'Touchez un ennemi pour viser, une case pour avancer.' : ''; } // l'aide ne revient pas à chaque tour ; les PA sont sur le gros bouton
   else { big = `Tour : ${combatName(s, e.idx)}`; small = ''; }
   if (e.t !== 'combat_start') U.aim.classList.remove('on');
@@ -125,11 +129,14 @@ function line(s, e) {
   if (e.t === 'guard') return [me(e.idx) ? 'me' : 'dim', `${A(e.idx)} ${me(e.idx) ? 'levez' : 'lève'} ${me(e.idx) ? 'votre' : 'sa'} garde`];
   if (e.t === 'throw') return [me(e.a) ? 'me' : side(s, e.a), `${A(e.a)} ${me(e.a) ? 'lancez' : 'lance'} une pierre sur ${me(e.d) ? 'vous' : A(e.d)}`];
   if (e.t === 'stagger') return ['dim', `${A(e.idx)} ${me(e.idx) ? 'êtes déséquilibré' : 'est déséquilibré'} : −${e.ap} PA`];
+  if (e.t === 'squad_join') return e.foe ? ['foe', `Des renforts : ${A(e.idx)} !`] : ['ally', `${A(e.idx)} vous rejoint !`];
+  if (e.t === 'relay') return ['ally', `${A(e.idx)} prend ${me(e.a) ? 'votre place' : `la place de ${A(e.a)}`}`];
+  if (e.t === 'squad_back') return ['ally', `${A(e.idx)} est à vos côtés`];
   if (e.t === 'rout') return ['dim', `${A(e.idx)} prend la fuite !`];
-  if (e.t === 'care') return ['dim', `${A(e.a)} ${e.k === 'heal' ? 'panse ses plaies' : 'se pose un garrot'}`];
+  if (e.t === 'care') return ['dim', `${A(e.a)} ${e.d === undefined || e.d === e.a ? (e.k === 'tourniquet' ? (me(e.a) ? 'posez un garrot' : 'se pose un garrot') : me(e.a) ? 'pansez vos plaies' : 'panse ses plaies') : `${me(e.a) ? 'pansez' : 'panse'} ${me(e.d) ? 'vos plaies' : A(e.d)}`}`];
   if (e.t === 'death') return ['dead', e.late ? (me(e.idx) ? 'Personne ne vous a relevé.' : `${A(e.idx)} ne se relèvera pas.`) : me(e.idx) ? 'Vous tombez.' : `${A(e.idx)} est mort.`];
   if (e.t === 'sever') return ['dead', `${A(e.idx)} perd ${LIMB[e.limb] || 'un membre'} !`];
-  if (e.t === 'intent_ai') return ['foe', `${A(e.a)} ${e.kind === 'attack' ? 'attaque' : e.kind === 'parley' ? 'retient ses coups contre' : 's\'approche de'} ${me(e.d) ? 'vous' : A(e.d)}${e.kind === 'attack' ? ` (${e.hit}%)` : ''}`];
+  if (e.t === 'intent_ai') return [side(s, e.a), `${A(e.a)} ${e.kind === 'attack' ? 'attaque' : e.kind === 'parley' ? 'retient ses coups contre' : 's\'approche de'} ${me(e.d) ? 'vous' : A(e.d)}${e.kind === 'attack' ? ` (${e.hit}%)` : ''}`];
   return talkLine(s, e, A, me) || bodyLine(s, e, A, me); // blessures, réactions, sol : combat_fx.js
 }
 
@@ -155,6 +162,8 @@ export function showAim(app, o) {
       + (pv.reason && pv.reason !== 'ap' ? `<em>${pv.reason === 'range' && o.melee ? 'Trop loin : au corps à corps, il faut être côte à côte' : REASON[pv.reason] || pv.reason}${pv.reason === 'range' ? ` (${o.dist} cases)` : ''}</em>`
         : `Toucher <b>${pv.hit}%</b> · Dégâts <b>${pv.min}–${pv.max}</b> · <b>${pv.ap} PA</b>${o.blk ? `<br>🛡 Bouclier : pare <b>${o.blk}%</b> des coups` : ''}${heftLine(pv) ? `<br><i class="kn-read">${heftLine(pv)}</i>` : ''}${pv.notes && pv.notes.length ? `<br><i>${pv.notes.join(' · ')}</i>` : ''}${pv.read ? `<br><i class="kn-read">${pv.read}</i>` : ''}`)
       + `<br><small>${!o.mine ? 'Attendez votre tour' : !o.fight ? 'Retouchez pour engager le combat' : ok ? 'Retouchez pour frapper · appui long : viser un membre' : pv.reason === 'range' || pv.reason === 'sight' ? 'Retouchez pour vous approcher' : pv.reason === 'ap' ? `Il vous reste ${o.ap} PA` : ''}</small>`;
+  } else if (o.kind === 'mate') { // un des vôtres : son état, son ordre
+    h = `<b class="ally">${combatName(s, o.idx)}</b> <span>PV ${o.hp}/${o.maxHp}</span>${o.bleed ? ' <em>saigne</em>' : ''}${o.order ? `<br>Ordre : <b>${(ORDERS.find((q) => q.k === o.order) || ORDERS[0]).label.replace('…', '')}</b><br><small>Retouchez : ses ordres</small>` : '<br><small>Il se bat à vos côtés</small>'}`;
   } else {
     const ok = o.mine && o.cost <= o.ap, k = o.risk || { opp: 0, watch: 0 };
     h = `Avancer : <b>${o.cells} case${o.cells > 1 ? 's' : ''}</b> · <b>${o.cost} PA</b> (reste ${o.ap})`
@@ -162,6 +171,7 @@ export function showAim(app, o) {
       + `<br><small>${!o.mine ? 'Attendez votre tour' : ok ? 'Retouchez pour avancer' : 'Pas assez de PA : avance jusqu\'à épuisement'}</small>`;
   }
   U.aim.innerHTML = h; U.aim.classList.add('on');
-  U.aim.style.transform = `translate(${(r.left + r.width / 2) | 0}px,${(r.top - 8) | 0}px) translate(-50%,-100%)`;
+  const w = U.aim.offsetWidth / 2 + 8, x = Math.max(w, Math.min(innerWidth - w, r.left + r.width / 2)), y = Math.max(U.aim.offsetHeight + 8, r.top - 8); // la bulle ne sort jamais de l'écran
+  U.aim.style.transform = `translate(${x | 0}px,${y | 0}px) translate(-50%,-100%)`;
   return o;
 }

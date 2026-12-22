@@ -30,20 +30,20 @@ export function initThumb(hud, cluster, onAct) {
   let held = false, timer = 0; // Frapper : un toucher frappe, un appui long vise un membre
   T.main.addEventListener('pointerdown', () => { held = false; clearTimeout(timer); timer = setTimeout(() => { if (T.P && T.P.main.key === 'attack') { held = true; onAct('aim'); } }, HOLD); });
   const up = () => clearTimeout(timer); T.main.addEventListener('pointerup', up); T.main.addEventListener('pointercancel', up); T.main.addEventListener('contextmenu', (e) => e.preventDefault());
-  T.main.onclick = () => { if (held) { held = false; return; } if (T.P) onAct(T.P.main.key); };
+  T.main.onclick = () => { if (held) { held = false; return; } if (T.P && !(performance.now() - T.swapT < 400)) onAct(T.P.main.key); }; // « Accélérer » vient de laisser la place à « Frapper » : le toucher en route ne frappe pas
   T.side.forEach((b, i) => { placeOn(b, i); b.onclick = () => { const a = T.P && T.P.side[i]; if (a) onAct(a.key); }; });
   T.all.onclick = () => openAll(hud, T, onAct); T.fin.onclick = () => onAct('wait');
   return T;
 }
 
 // Par image en combat : v.actions (ui_tactics), v.ap, v.undo. Rien n'est réécrit si rien n'a changé.
-export function drawThumb(hud, T, list, ap, undo) {
-  const key = list.map((a) => a.key + a.ap + a.label + (a.off ? 0 : 1) + (a.hit | 0)).join() + ':' + ap + (undo ? 'u' : '');
+export function drawThumb(hud, T, list, ap, undo, mine = true, fast = false) {
+  const key = list.map((a) => a.key + a.ap + a.label + (a.off ? 0 : 1) + (a.hit | 0)).join() + ':' + ap + (undo ? 'u' : '') + (mine ? '' : fast ? 'f' : 'w');
   if (key === T.key) return T.P; T.key = key; T.list = list; T.ap = ap;
-  const P = (T.P = pickCombat(list, ap));
-  face(T.main, P.main, ap); T.main.classList.toggle('wait', P.main.key === 'wait'); T.apB.textContent = ap + '\u202fPA';
+  const was = T.P && T.P.main.key, P = (T.P = pickCombat(list, ap, mine, fast)); if (was === 'fast' && mine) T.swapT = performance.now();
+  face(T.main, P.main, ap); T.main.classList.toggle('wait', P.main.key === 'wait'); T.main.classList.toggle('fast', P.main.key === 'fast'); T.apB.textContent = ap + '\u202fPA';
   T.side.forEach((b, i) => { const a = P.side[i]; b.hidden = !a; if (a) face(b, a, ap); });
-  T.all.hidden = !P.more; T.fin.hidden = P.main.key === 'wait'; if (hud.undoBtn) hud.undoBtn.hidden = !undo;
+  T.all.hidden = !P.more; T.fin.hidden = P.main.grp === 'end'; if (hud.undoBtn) hud.undoBtn.hidden = !undo;
   if (hud.vx) openAll(hud, T, hud.vx.onAct); // volet ouvert : il suit le tour
   return P;
 }
@@ -53,7 +53,7 @@ export function openAll(hud, T, onAct) {
   closeAll(hud); const P = T.P, ap = T.ap | 0; if (!P) return null;
   const vx = (hud.vx = el('div', 'vx', hud.root)); vx.onAct = onAct; const box = el('div', 'vx-box', vx);
   vx.onpointerdown = (e) => { if (e.target === vx) closeAll(hud); };
-  const rows = [P.main].concat(P.side, P.rest).filter((a, i, L) => a.key !== 'wait' && L.indexOf(a) === i);
+  const rows = [P.main].concat(P.side, P.rest).filter((a, i, L) => a.grp !== 'end' && L.indexOf(a) === i);
   for (const a of rows) {
     const ok = canDo(a, ap), b = el('button', 'vx-r' + (ok ? '' : ' off'), box); b.style.setProperty('--ico', icoOf(a)); b.dataset.odds = oddsOf(a.hit);
     el('b', '', b, a.label); el('small', '', b, ok ? a.sub || a.tip || '' : a.why || (a.ap > ap ? `${a.ap} PA requis` : 'Pas maintenant')); el('em', '', b, a.hit != null ? a.hit + '\u202f%' : ''); el('i', '', b, a.ap ? a.ap + '\u202fPA' : '');

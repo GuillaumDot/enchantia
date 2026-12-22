@@ -13,7 +13,7 @@ import { actInteract } from './interact_fx.js';
 import { groundHits } from './gfx_ground.js';
 import { hapticTap, resolveSoundAsset } from './native_bridge.js';
 import { faceToward, groundSmooth } from './loco.js';
-import { squadTap } from './ui_squad.js';
+import { squadTap, squadSelect } from './ui_squad.js'; import { foes } from './relations.js'; import { isMate } from './squad.js';
 import { aggress } from './relations.js';
 import { findRoomAction } from './room_use.js';
 import { wellsAll } from './wells.js';
@@ -143,9 +143,10 @@ export function handleTap(app, ev) {
     if (it.kind === 'move') { app.tapAct = null; app.move = { x: pk.x, y: pk.y }; return; }
     queue(app, it, pk.x, pk.y); if (it.kind === 'well') { const a = wellSide(s, pk); if (a) app.move = { x: a[0], y: a[1] }; } return; // le puits : on va à la margelle libre la plus proche
   }
-  const target = pk.kind === 'npc' ? pk.idx : -1;
-  mark(app, pk, target >= 0 ? 'attack' : 'move');
+  const target = pk.kind === 'npc' ? pk.idx : -1, ours = !!s.combat && target >= 0 && target !== s.playerIdx && !foes(s, s.playerIdx, target); // un allié, un compagnon : le toucher ne l'attaque jamais
+  mark(app, pk, ours ? 'talk' : target >= 0 ? 'attack' : 'move');
   initHud.tap(hud, pk.rx, pk.ry + hud.offset, key, () => { resolveSoundAsset('ui_tap')(); combatAim(app, target, pk.x, pk.y); }, () => {
+    if (ours) { if (isMate(s, target)) squadSelect.at(app, target); return; } // 2e tap sur un compagnon : ses ordres, même hors de son tour
     if (!myTurn(app)) return; // pas d'action pendant le tour adverse
     if (target >= 0 && (getNpc(s, target, N).ageLife & 7) >= 2) {
       aggress(s, target); if (!s.combat) enterCombat(s, s.playerIdx);

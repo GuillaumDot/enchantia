@@ -8,32 +8,33 @@ import { aiAct, walkToward, rescue, overwatch } from './combat_ai.js';
 import { drawTactics } from './ui_tactics.js';
 import { blockChance } from './combat_guard.js';
 import { drawCombatUi, combatLog, combatBanner, showAim } from './ui_combat.js';
-import { faceToward } from './loco.js';
+import { faceToward } from './loco.js'; import { feedTale } from './fight_tale.js'; import { fightEnd } from './ui_fight_end.js';
 import { fightLate } from './fight_fx.js';
-import { fightPlan } from './fight_ai.js';
-import { foes } from './relations.js';
+import { fightPlan } from './fight_ai.js'; import { isMate, orderOf } from './squad.js';
+import { foes, inParty, stillFighting } from './relations.js';
 import { armOf } from './combat_body.js';
 import { moveRisk } from './combat_react.js';
 import { moveCost } from './combat_env.js';
 import { pathTo } from './collide.js';
 
 const C = MATH_CAPS, FL = C.FLAGS, A = {}, B = {}, D = {};
-export const PACE = { start: 0.6, telegraph: 0.9, attack: 0.75, move: 0.3, step: 0.26, empty: 0.7, guard: 14 };
+export const PACE = { start: 0.6, telegraph: 0.9, attack: 0.75, move: 0.3, step: 0.26, empty: 0.7, guard: 14, mate: 0.55, next: 0.35 }; // mate : part du temps que prend le tour d'un compagnon ; next : il change de cible
 const alive = (s, i) => i >= 0 && (getNpc(s, i, D).bitFlags & FL.ALIVE) !== 0;
 const cheb = (a, b) => Math.max(Math.abs(a.gridX - b.gridX), Math.abs(a.gridY - b.gridY));
 
 function flow(app) { return app.cflow || (app.cflow = { cur: -1, round: 0, t: 0, phase: '', target: -1, queue: null, n: 0, aim: -1 }); }
 
-// Cible IA : ennemi le plus proche, bonus aux agresseurs récents (même règle que runAiTurn).
+// Cible IA : le plus proche ; puis celui qui vient de le frapper (cb.hitBy, posé par combat.js), le déjà frappé, et, chez les gens, le plus entamé :
+// un brigand achève un blessé, une bête non. Jamais qui a renoncé ou gît assommé : il y a encore du monde debout.
 export function pickAiTarget(s, idx) {
   const cb = s.combat; if (!cb) return -1;
-  const me = getNpc(s, idx, A); let best = -1, bd = 1e9;
+  const me = getNpc(s, idx, A), beast = me.bitFlags & FL.BEAST; let best = -1, bd = 1e9;
   for (let i = 0; i < cb.n; i++) {
     const o = cb.slots[i];
     if (o === idx || !alive(s, o)) continue;
     const n = getNpc(s, o, B);
-    if (!foes(s, idx, o)) continue;
-    const d = cheb(n, me) - (s.memory.get(o) > s.tick ? 2 : 0);
+    if (!foes(s, idx, o) || stillFighting.quit(cb, o)) continue;
+    const r = n.hp / Math.max(1, n.maxHp), d = cheb(n, me) - (cb.hitBy && cb.hitBy[idx] === o ? 2 : 0) - (s.memory.get(o) > s.tick ? 1 : 0) - (!beast && r <= 0.35 ? 1.5 : 0);
     if (d < bd) { bd = d; best = o; }
   }
   return best;
@@ -62,6 +63,7 @@ export function combatDo(app, act) { const F = flow(app); if (!myTurn(app)) retu
 export function combatAim(app, target, cx, cy) {
   const s = app.state, F = flow(app), p = getNpc(s, s.playerIdx, A), cb = s.combat;
   const ap = cb ? cb.ap[cb.turn] : C.AP_TURN; F.aim = target;
+  if (cb && target >= 0 && target !== s.playerIdx && !foes(s, s.playerIdx, target)) { const t = getNpc(s, target, B); F.aim = -1; return showAim(app, { kind: 'mate', idx: target, hp: t.hp, maxHp: t.maxHp, bleed: !!(t.injuryFlags & 32), order: isMate(s, target) ? orderOf(s, target) : '' }); } // un allié : son état, jamais ses chances d'être frappé
   if (target >= 0 && target !== s.playerIdx) {
     const pv = previewAction(s, s.playerIdx, { kind: 'attack', targetIdx: target, part: 0 }), t = getNpc(s, target, B);
     return showAim(app, { kind: 'attack', idx: target, hp: t.hp, maxHp: t.maxHp, pv, blk: blockChance(s, s.playerIdx, target), dist: cheb(p, t), ap, mine: myTurn(app), fight: !!cb, melee: !armOf(s, s.playerIdx, p).ammo });
@@ -90,21 +92,28 @@ function playerPhase(app, F, cb) {
   endTurn(s); return F;
 }
 
+// Annonce de la cible (bulle d'intention, caméra) : k = 'parley' | 'approach' | 'attack'.
+function announce(s, F, cur) {
+  const me = getNpc(s, cur, A), t = getNpc(s, F.target, B), pv = previewAction(s, cur, { kind: 'attack', targetIdx: F.target, part: 0 });
+  s.events.push({ t: 'intent_ai', a: cur, d: F.target, kind: F.plan && F.plan.stance ? 'parley' : pv.reason === 'range' || pv.reason === 'sight' ? 'approach' : 'attack', hit: pv.hit, dist: cheb(me, t), tick: s.tick });
+}
 function aiPhase(app, F, cur) {
-  const s = app.state;
+  const s = app.state, mine = inParty(s, cur), T = (x) => (mine ? x * PACE.mate : x); // on connaît ses compagnons : leur tour va plus vite que celui d'en face
   if (F.phase === 'start') {
     F.plan = fightPlan(s, cur); F.target = F.plan ? F.plan.target : pickAiTarget(s, cur); F.n = 0; // recrue : son ordre ; fuyard : la fuite (fight_ai.js)
     if (F.plan && (F.plan.flee || F.plan.run)) { if (F.plan.flee) s.events.push({ t: 'squad_flee', idx: cur, tick: s.tick }); F.phase = 'act'; F.t = PACE.move; return F; }
-    if (F.target < 0) { endTurn(s); return F; }
-    const me = getNpc(s, cur, A), t = getNpc(s, F.target, B), pv = previewAction(s, cur, { kind: 'attack', targetIdx: F.target, part: 0 });
-    s.events.push({ t: 'intent_ai', a: cur, d: F.target, kind: F.plan && F.plan.stance ? 'parley' : pv.reason === 'range' || pv.reason === 'sight' ? 'approach' : 'attack', hit: pv.hit, dist: cheb(me, t), tick: s.tick });
-    F.phase = 'act'; F.t = PACE.telegraph; return F;
+    if (F.target < 0) { if (!(F.plan && F.plan.mate)) { endTurn(s); return F; } F.phase = 'act'; F.t = T(PACE.move); return F; } // personne à frapper : une recrue panse, revient ou se couvre (mate_fight.js)
+    announce(s, F, cur); F.phase = 'act'; F.t = T(PACE.telegraph); return F;
+  }
+  if (F.target >= 0 && !alive(s, F.target) && !(F.plan && (F.plan.flee || F.plan.run || F.plan.stance)) && F.n < PACE.guard) { // sa cible est tombée, il lui reste des PA : au suivant
+    F.plan = F.plan && fightPlan(s, cur); F.target = F.plan ? F.plan.target : pickAiTarget(s, cur);
+    if (F.target >= 0 && s.combat.ap[s.combat.turn] >= C.AP_FLOOR_ACTION) { announce(s, F, cur); F.t = T(PACE.next); return F; }
   }
   if (F.target >= 0 && alive(s, F.target) && inReach(s, cur, F.target) && !settled(app, cur) && (F.wait = (F.wait | 0) + 1) < 40) { F.t = 0.05; return F; } // au contact à l'écran avant de frapper
-  F.wait = 0; const pl = F.plan, free = pl && !pl.flee && !pl.run && !pl.hold && !pl.leash && pl.heal === undefined && !pl.stance; // recrue sans consigne de place : même cerveau que les autres
+  F.wait = 0; const pl = F.plan, free = pl && F.target >= 0 && !pl.flee && !pl.run && !pl.hold && !pl.leash && pl.heal === undefined && !pl.stance && !pl.pas && !pl.tie && !pl.go; // recrue sans consigne de place : même cerveau que les autres
   const r = ++F.n > PACE.guard ? 'done' : pl && !free ? ((!pl.flee && !pl.run && rescue(s, cur)) || fightPlan.step(s, cur, pl)) : aiStep(s, cur, F.target); // une recrue relève d'abord celui qui est à terre
   if (r === 'done') { if (!(pl && (pl.flee || pl.run))) overwatch(s, cur, F.target); fightPlan.idle(s, cur, F.n > 1, F.target); endTurn(s); return F; } // ne peut ni frapper ni approcher : il finira par renoncer
-  F.t = r === 'move' ? (pl && pl.run ? PACE.step : PACE.move) : PACE.attack; return F;
+  F.t = r === 'move' ? (pl && pl.run ? PACE.step : PACE.move) : T(PACE.attack); return F;
 }
 
 // Appelé à chaque frame (main.frame) : pilote les tours IA au rythme humain + dessine l'UI de combat.
@@ -126,7 +135,7 @@ const HS = { hit: 0.07, crit: 0.13, kill: 0.17 }; // hit-stop gradué (s)
 
 // Appelé avec chaque lot d'événements (main.onEvents) : journal, bannières, orientation des combattants, hit-stop.
 export function feedCombatEvents(app, ev) {
-  const s = app.state, meshes = app.ctx && app.ctx.entityMeshes; let stop = 0, late = 0;
+  const s = app.state, meshes = app.ctx && app.ctx.entityMeshes, end = feedTale(app.tale || (app.tale = {}), s, ev); let stop = 0, late = 0; // le récit du combat : son bilan à la fin (ui_fight_end.js)
   for (const e of ev) {
     if (e.t === 'hit' || e.t === 'miss') {
       const a = meshes && meshes.get(e.a + 1), m = meshes && meshes.get(e.d + 1);
@@ -134,7 +143,8 @@ export function feedCombatEvents(app, ev) {
       const k = e.crit || e.fin ? HS.crit : HS.hit; // au contact : les deux corps se figent (fight_fx.js) ; le monde entier seulement sur un coup critique ou final
       if (e.t === 'hit') { if (fightLate(app, e, () => { if (k === HS.crit) app.hitstop = Math.max(app.hitstop || 0, k); })) late = 1; else stop = Math.max(stop, k); }
     } else if (((e.t === 'death' && !e.late) || e.t === 'down' || e.t === 'behead') && !fightLate.at(e.idx, () => { app.hitstop = Math.max(app.hitstop || 0, HS.kill); })) stop = Math.max(stop, HS.kill);
-    if (e.t === 'turn' || e.t === 'combat_start' || e.t === 'combat_end') combatBanner(app, e);
+    if (e.t === 'combat_start') fightEnd.close(app);
+    if (e.t === 'turn' || e.t === 'combat_start' || (e.t === 'combat_end' && !fightEnd(app, end))) combatBanner(app, e, end);
     combatLog(app, e);
   }
   if (stop || late) for (const e of ev) if (e.t === 'hitstop') e.ms = stop ? Math.max(e.ms, stop * 1000) : 0; // main applique ensuite le hit-stop ; contact attendu : rien ne gèle au départ du coup

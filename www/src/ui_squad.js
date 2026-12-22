@@ -1,22 +1,20 @@
-// www/src/ui_squad.js — Panneau d'ordres de l'escouade (bouton Ordres) : recrues à cocher, 6 ordres, 3 attitudes,
+// www/src/ui_squad.js — Panneau d'ordres de l'escouade (bouton Ordres) : recrues à cocher (leur état : sang, faim, distance), 6 ordres, 3 attitudes, 4 formations,
 // mode visée (« Aller à… » = toucher le sol, « Attaquer… » = toucher un ennemi), portraits des recrues dans l'équipe du HUD.
 import { squadSummary } from './squad_bonds.js'; import { ensureProgCss } from './ui_disc.js';
-import { MATH_CAPS } from './data_world.js';
 import { portraitOf } from './gfx_portrait.js';
 import { getNpc } from './state.js';
-import { nameOf } from './interact_npc.js';
-import { petName } from './interact_beast.js';
+import { mateLabel as label } from './ui_mate_gear.js'; import { FORMS, formOf, setForm } from './formation.js'; import { foes } from './relations.js';
 import { showBark } from './npc_barks.js';
 import { ORDERS, STANCES, mates, selected, toggleSelect, giveOrder, setStance, orderOf, stanceOf, canAttack } from './squad.js';
 import { orderWhy, takeSquadSay } from './squad_sense.js';
 
-const N = {}, BEAST = MATH_CAPS.FLAGS.BEAST;
+const N = {}, P0 = {}, BLEED = 32, NEED = 190, FAR = 12; // besoin criant ; au-delà de FAR cases, sa distance s'affiche
 const CSS = `.sq-panel{position:fixed;right:max(12px,var(--sar,0px));bottom:max(84px,calc(var(--sab,0px) + 74px));width:min(400px,64vw);max-height:calc(100vh - 110px);overflow:auto;z-index:40;pointer-events:auto;
 padding:8px 10px 10px;border-radius:12px;background:rgba(10,8,6,.88);border:1px solid rgba(201,164,92,.35);box-shadow:0 6px 18px #000;color:#eadfc8;font-size:13px}
 .sq-panel[hidden]{display:none!important}.sq-head{display:flex;align-items:center;justify-content:space-between;margin-bottom:8px;font-variant:small-caps;letter-spacing:.1em;color:var(--gold-hi,#f0d28a)}#hud.photo~.sq-panel
 .sq-x{width:36px;height:36px;min-height:0;padding:0;border-radius:8px;background:var(--panel);border:1px solid var(--iron-hi,#4a3f33);box-shadow:none;color:#eadfc8}
 .sq-mates{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:10px}.sq-chip{min-height:40px;padding:4px 10px;border-radius:20px;border:1px solid rgba(201,164,92,.3);background:rgba(0,0,0,.35);color:#cbbd9f;display:flex;gap:6px;align-items:center}
-.sq-chip.on{border-color:var(--gold,#c9a45c);background:rgba(201,164,92,.22);color:#fff}.sq-chip i{font-style:normal;opacity:.85}.sq-chip b{display:block;width:34px;height:4px;border-radius:2px;background:#3a1210;overflow:hidden}.sq-chip b em{display:block;height:100%;background:#c23a2a}
+.sq-chip.on{border-color:var(--gold,#c9a45c);background:rgba(201,164,92,.22);color:#fff}.sq-chip i{font-style:normal;opacity:.85}.sq-sg{font-size:11px;color:#f0b8a0;white-space:nowrap}.sq-fm{margin-top:6px}.sq-fm button{min-height:34px;font-size:12px}.sq-chip b{display:block;width:34px;height:4px;border-radius:2px;background:#3a1210;overflow:hidden}.sq-chip b em{display:block;height:100%;background:#c23a2a}
 .sq-grid{display:grid;grid-template-columns:repeat(3,1fr);gap:6px;margin-bottom:8px}@media (max-height:430px){.sq-ord .h{display:none}.sq-panel{padding:8px 10px 10px}.sq-head{margin-bottom:6px}.sq-mates{margin-bottom:8px}}.sq-ord{min-height:50px;padding:4px;border-radius:8px;border:1px solid var(--iron-hi,#4a3f33);background:var(--panel);box-shadow:none;color:#eadfc8;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px}
 .sq-ord.off{opacity:.42}.sq-ord .g{font-size:20px;line-height:1}.sq-ord .l{font-variant:small-caps;letter-spacing:.06em}.sq-ord .h{font-size:10.5px;opacity:.6;text-align:center}.sq-ord.cur{border-color:var(--gold,#c9a45c);box-shadow:inset 0 0 0 1px rgba(240,210,138,.35)}
 .sq-st{display:flex;border-radius:8px;overflow:hidden;border:1px solid var(--iron-hi,#4a3f33)}.sq-st button{flex:1;min-height:40px;border:0;border-radius:0;background:rgba(0,0,0,.35);color:#cbbd9f}.sq-st button.on{background:rgba(201,164,92,.25);color:#fff}
@@ -26,7 +24,12 @@ background:linear-gradient(90deg,transparent,rgba(10,8,6,.9) 14%,rgba(10,8,6,.9)
 
 const el = (tag, cls, parent, txt) => { const e = document.createElement(tag); if (cls) e.className = cls; if (txt != null) e.textContent = txt; if (parent) parent.appendChild(e); return e; };
 const glyph = (k) => (ORDERS.find((o) => o.k === k) || ORDERS[0]).g;
-const label = (s, i) => { const n = getNpc(s, i, N); return n.bitFlags & BEAST ? petName(n) : nameOf(n, s.ext[i]); };
+// Ce qui presse chez lui, en un ou deux signes : il saigne, il a faim ou soif, il est loin (1 case = 2 m).
+function signsOf(s, i) {
+  const n = getNpc(s, i, N), p = getNpc(s, s.playerIdx, P0), d = Math.max(Math.abs(n.gridX - p.gridX), Math.abs(n.gridY - p.gridY)), L = [];
+  if (n.injuryFlags & BLEED) L.push('🩸'); if (n.thirst > NEED) L.push('💧'); else if (n.hunger > NEED) L.push('🍖'); if (d > FAR) L.push(d * 2 + '\u202fm');
+  return L.join(' ');
+}
 
 function ui(app) {
   if (app.squadUi) return app.squadUi;
@@ -49,7 +52,7 @@ function barkAll(app, who, line) {
 
 function apply(app, k, o) {
   const s = app.state, r = giveOrder(s, k, o);
-  toast(app, r.text); if (r.ok) { barkAll(app, selected(s), r.line); openSquad(app, false); } else render(app); // un ordre donné : le panneau se ferme, la scène revient
+  toast(app, r.text); if (r.ok) { barkAll(app, selected(s), r.line); toggleSelect(s, -1); openSquad(app, false); } else render(app); // un ordre donné : le panneau se ferme, la scène revient ; le prochain ordre s'adresse à tous
   return r;
 }
 
@@ -65,7 +68,7 @@ export function render(app) {
   P.textContent = '';
   const head = el('div', 'sq-head', P); el('span', '', head, 'Ordres à l\'escouade');
   el('button', 'sq-x', head, '✕').onclick = () => openSquad(app, false);
-  const list = mates(s);
+  const list = mates.shown(s);
   if (!list.length) { el('div', 'sq-empty', P, 'Aucune recrue. Engage un garde, un chasseur ou un mercenaire (« Rejoins-moi »), ou apprivoise un loup.'); return; }
   const sm = squadSummary(s), coh = head.insertBefore(el('div', 'sq-coh'), head.lastChild), ties = sm.pairs.filter((x) => x.k).map((x) => `${x.a === s.playerIdx ? 'Toi' : label(s, x.a)} et ${x.b === s.playerIdx ? 'toi' : label(s, x.b)} : ${x.k}`); // cohésion et liens (squad_bonds.js)
   ensureProgCss(); el('span', '', coh, `Cohésion · ${sm.word}`); el('em', '', el('b', '', coh)).style.width = sm.coh + '%'; el('small', 'sq-ties' + (ties.length ? '' : ' hint'), P, ties.join(' · ') || (sm.coh >= 60 ? 'Soudés : +3 de précision pour tous.' : 'Vaincre, se relever, dormir au même feu : c\'est ainsi qu\'on se soude.'));
@@ -74,7 +77,7 @@ export function render(app) {
   const tous = el('button', 'sq-chip' + (all ? ' on' : ''), row, 'Tous'); tous.onclick = () => { toggleSelect(s, -1); render(app); };
   for (const i of list) {
     const n = getNpc(s, i, N), c = el('button', 'sq-chip' + (!all && sel.includes(i) ? ' on' : ''), row);
-    el('i', '', c, glyph(orderOf(s, i))); el('span', '', c, label(s, i));
+    el('i', '', c, glyph(orderOf(s, i))); el('span', '', c, label(s, i)); const sg = signsOf(s, i); if (sg) el('small', 'sq-sg', c, sg);
     el('em', '', el('b', '', c)).style.width = Math.round(100 * n.hp / Math.max(1, n.maxHp)) + '%';
     c.onclick = () => { toggleSelect(s, i); render(app); };
   }
@@ -82,11 +85,14 @@ export function render(app) {
   for (const o of ORDERS) {
     const why = orderWhy(s, o.k), b = el('button', 'sq-ord' + (o.k === cur ? ' cur' : '') + (why ? ' off' : ''), grid); // sans objet ici : grisé, la raison à la place de l'aide (squad_sense.js)
     el('span', 'g', b, o.g); el('span', 'l', b, o.label); el('span', 'h', b, why || o.hint);
-    b.onclick = () => (why ? toast(app, why) : o.pick ? startPick(app, o) : apply(app, o.k));
+    b.onclick = () => (why ? toast(app, why) : o.pick === 'npc' && aimed(app) >= 0 ? apply(app, 'attack', { target: aimed(app) }) : o.pick ? startPick(app, o) : apply(app, o.k)); // un ennemi déjà visé au combat : c'est lui
   }
   const sc = stanceOf(s, who[0]), seg = el('div', 'sq-st', P);
-  for (const t of STANCES) { const b = el('button', who.every((i) => stanceOf(s, i) === t.k) && t.k === sc ? 'on' : '', seg, t.label); b.onclick = () => { setStance(s, t.k); toast(app, 'Attitude : ' + t.label); render(app); }; }
+  for (const t of STANCES) { const b = el('button', who.every((i) => stanceOf(s, i) === t.k) && t.k === sc ? 'on' : '', seg, t.label); b.onclick = () => { setStance(s, t.k); toast(app, `${t.label} : ${t.hint.toLowerCase()}`); render(app); }; }
+  if (s.combat) return; const fm = formOf(s), fs = el('div', 'sq-st sq-fm', P); // la marche du groupe ne compte qu'hors combat (formation.js)
+  for (const f of FORMS) { const b = el('button', f.k === fm ? 'on' : '', fs, f.label); b.onclick = () => { setForm(s, f.k); toast(app, `${f.label} : ${f.hint.toLowerCase()}`); render(app); }; }
 }
+const aimed = (app) => { const s = app.state, t = s.combat && app.cflow ? app.cflow.aim : -1; return t >= 0 && canAttack(s, t) && foes(s, s.playerIdx, t) ? t : -1; };
 
 render.more = [];
 
@@ -108,15 +114,17 @@ export function squadTap(app, pk) {
   cancelPick(app); apply(app, 'goto', { x: pk.x, y: pk.y }); return true;
 }
 
-// Portrait d'une recrue touché : la (dé)sélectionne et ouvre le panneau.
-export function squadSelect(app, slot) {
-  const i = mates(app.state)[slot - 1]; if (i === undefined) return;
-  toggleSelect(app.state, i); openSquad(app, true); render(app);
-}
+// Portrait d'une recrue touché : ses ordres à elle ; le même portrait touché de nouveau referme le panneau.
+export function squadSelect(app, slot) { const i = mates.shown(app.state)[slot - 1]; if (i !== undefined) squadSelect.at(app, i); }
+squadSelect.at = (app, i) => {
+  const s = app.state, U = ui(app), alone = !U.panel.hidden && s.squad && s.squad.sel.length === 1 && s.squad.sel[0] === i;
+  if (alone) { toggleSelect(s, -1); openSquad(app, false); return; }
+  toggleSelect.only(s, i); openSquad(app, true);
+};
 
 // Par frame (main.hudView) : remplit les portraits 2-4 avec les recrues, badge d'ordre, bouton Ordres visible seulement avec une escouade.
 export function updateSquadHud(app, party) {
-  const s = app.state, hud = app.hud, list = mates(s), sel = (s.squad && s.squad.sel) || [];
+  const s = app.state, hud = app.hud, list = mates.shown(s), sel = (s.squad && s.squad.sel) || [];
   for (let k = 1; k < party.length; k++) {
     const i = list[k - 1], m = party[k];
     if (i === undefined) { m.name = ''; continue; }
@@ -128,5 +136,5 @@ export function updateSquadHud(app, party) {
     if (u && p.dataset.face !== u) { p.dataset.face = u; p.firstChild.style.backgroundImage = `url(${u}), radial-gradient(circle at 50% 35%, #6a5440, #1a1410)`; p.classList.add('live'); if (!k) hud.face = u; }
   }
   const b = app.ctx && app.ctx.barks; for (const q of takeSquadSay(s)) { const m = b && app.ctx.entityMeshes.get(getNpc(s, q.i, N).entityId); if (m && m.visible) { showBark(b, m, q.text); m.userData.talkT = 2; } } // le chef se baisse : ils s'interrogent (squad_sense.js)
-  if (hud && hud.orderBtn) { const on = list.length > 0; if (hud.orderBtn.dataset.sq !== String(on)) { hud.orderBtn.dataset.sq = String(on); hud.orderBtn.style.opacity = on ? '' : '0.45'; } }
+  if (hud && hud.orderBtn) { const on = list.length > 0, more = Math.max(0, list.length + 1 - (hud.portraits || []).length); if (hud.orderBtn.dataset.more !== String(more)) { hud.orderBtn.dataset.more = more; hud.orderBtn.classList.toggle('more', more > 0); } if (hud.orderBtn.dataset.sq !== String(on)) { hud.orderBtn.dataset.sq = String(on); hud.orderBtn.style.opacity = on ? '' : '0.45'; } }
 }

@@ -58,10 +58,10 @@ export function feedLifeFx(app, ev) {
       spawnParticles(ctx.vfx, 'impact', m.position.x, m.position.y + 0.9, m.position.z, 4, 0.5, 1);
       spawnFloatingText(ctx.floatText, 'damage', `${e.dmg}`, m.position.x, m.position.y + 1.6, m.position.z);
       sound(app, voiceKey(s, e.a, 'effort') || voiceKey(s, e.d, 'pain'), a);
-    } else if (e.t === 'alarm' || e.t === 'rout' || e.t === 'mourn' || e.t === 'growl' || e.t === 'ally_engage' || e.t === 'ally_heal' || e.t === 'feud') {
+    } else if (e.t === 'alarm' || e.t === 'rout' || e.t === 'mourn' || e.t === 'growl' || e.t === 'ally_engage' || e.t === 'ally_heal' || e.t === 'feud' || e.t === 'squad_join' || e.t === 'squad_back') {
       if (e.t === 'feud') lifeToast(app, e.n > 1 ? 'La garde se retourne contre toi.' : 'On ne se laissera pas faire.'); // le prix de la faute : justice.js
       if (e.kind === 'ally' && !close(meshes.get(e.idx + 1))) lifeToast(app, 'Une de tes recrues est attaquée !');
-      const kind = e.t === 'alarm' ? e.kind : e.t, m = say(app, s, e.idx, kind, e.t === 'growl' || e.t === 'rout'); k++;
+      const kind = e.t === 'alarm' ? e.kind : e.t === 'squad_join' && e.foe ? 'kin_join' : e.t, m = say(app, s, e.idx, kind, e.t === 'growl' || e.t === 'rout'); k++;
       if (m && close(m) && e.t !== 'mourn') sound(app, voiceKey(s, e.idx, e.t === 'growl' ? 'effort' : 'alert'), m, 1.5);
       if (e.t === 'growl' && m) faceToward(m, pm ? pm.position.x : m.position.x, pm ? pm.position.z : m.position.z);
     } else if (e.t === 'howl') { const m = meshes.get(e.idx + 1); k++; if (m) sound(app, 'amb_wolf_howl', m, 6); }

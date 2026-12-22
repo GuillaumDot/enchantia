@@ -2,25 +2,32 @@
 // Il contourne les obstacles (A* de collide.js) au lieu de buter dessus, vient au contact avant de frapper, panse ses plaies,
 // pousse sa cible dans le feu ou contre un mur quand le terrain s'y prête, lève sa garde avec les PA qui restent, lance une pierre
 // quand il ne peut pas approcher ; l'archer serré de près recule avant de tirer ; la bête ou le brigand trop amoché prend la fuite.
+// Aguerri (niveau AI.flank) ou compagnon, un PA de reste sert à passer sur le flanc ou dans le dos ; pressé (deux ennemis au contact, amoché, un
+// bouclier au bras), il lève sa garde avant de frapper ; derrière un bouchon de combattants, il fait le tour au lieu d'attendre.
 // reachable() sert aussi à l'affichage des cases atteignables du joueur (ui_tactics.js).
 import { MATH_CAPS } from './data_world.js';
 import { getNpc, setNpc, hash2D } from './state.js';
 import { getCell } from './grid.js';
 import { previewAction, execAction, resolveDoorAction } from './combat.js';
 import { pathTo } from './collide.js';
-import { foes } from './relations.js';
+import { foes, inParty } from './relations.js'; import { approach } from './fight_ai.js';
 import { ENV, guarding, staggered, shoveInto, moveCost, sight } from './combat_env.js'; import { clingAi } from './cling.js';
 import { armOf } from './combat_body.js'; import { comboAct } from './combo_ai.js';
-import { reactState } from './combat_react.js'; import { packCell } from './mob_pack.js';
+import { reactState, arcOf, moveRisk } from './combat_react.js'; import { packCell } from './mob_pack.js';
 import { CHEM, EL, elAt, lobItems } from './combat_chem.js';
 
 const C = MATH_CAPS, FL = C.FLAGS, A = {}, B = {}, O = {}, S = {}, T = {}, PC = {};
 const D8 = [[1, 0], [-1, 0], [0, 1], [0, -1], [1, 1], [-1, 1], [1, -1], [-1, -1]];
-export const AI = { rout: 0.25, routMan: 0.18, care: 0.4, shove: { fire: 0.9, wall: 0.4, water: 0.35, body: 0.25 }, calmT: 1800, arson: 5, arsonLvl: 4 };
+export const AI = { rout: 0.25, routMan: 0.18, care: 0.4, shove: { fire: 0.9, wall: 0.4, water: 0.35, body: 0.25 }, calmT: 1800, arson: 5, arsonLvl: 4, flank: 7, hurt: 0.5, keep: 6 };
 const cheb = (a, b) => Math.max(Math.abs(a.gridX - b.gridX), Math.abs(a.gridY - b.gridY));
 const alive = (s, i) => i >= 0 && (getNpc(s, i, O).bitFlags & FL.ALIVE) !== 0;
 const act = (s, idx, a) => execAction(s, idx, a).ok, E0 = Object.freeze({}), bag = (s, i) => (s.ext[i] && s.ext[i].inv) || E0;
 
+function foesAt(s, idx, me) { // combien d'ennemis debout le serrent
+  const cb = s.combat; let k = 0;
+  for (let i = 0; i < cb.n; i++) { const o = cb.slots[i]; if (o === idx) continue; const n = getNpc(s, o, O); if (n.bitFlags & FL.ALIVE && !(n.bitFlags & FL.FLEE) && cheb(n, me) <= 1 && foes(s, idx, o)) k++; }
+  return k;
+}
 function foeNear(s, idx, me, x, y) { // un ennemi vivant collé à la case (x, y) ?
   const cb = s.combat;
   for (let i = 0; i < cb.n; i++) {
@@ -43,6 +50,24 @@ export function walkToward(s, idx, gx, gy) {
   return !!best && act(s, idx, { kind: 'move', x: best[0], y: best[1] });
 }
 
+// Le PA qui ne paie pas un coup de plus paie un pas : de face au flanc, du flanc au dos, sans quitter le contact ni s'exposer à un coup gratuit.
+function flankStep(s, idx, me, t, ti, ap, cost) {
+  const spare = ap % cost, a0 = arcOf(s, me, t, ti); if (spare < 1 || a0 === 2 || ap < cost) return false;
+  let best = null, bs = a0 * 10;
+  for (const [dx, dy] of D8) {
+    const x = me.gridX + dx, y = me.gridY + dy; if (Math.max(Math.abs(x - t.gridX), Math.abs(y - t.gridY)) !== 1) continue;
+    const v = arcOf(s, { gridX: x, gridY: y }, t, ti) * 10; if (v <= bs) continue;
+    if (moveCost(s, me.gridX, me.gridY, x, y, idx) > spare || (s.blocked && s.blocked(x, y, idx)) || elAt(s, x, y) || moveRisk(s, idx, [[x, y]]).opp) continue;
+    bs = v; best = [x, y];
+  }
+  return !!best && act(s, idx, { kind: 'move', x: best[0], y: best[1] });
+}
+// Se couvrir d'abord ? S'il lui reste de quoi frapper une fois la garde levée, et qu'on le presse. wary : sa consigne est de tenir (Protéger, Défensif).
+export function guardFirst(s, idx, ap, cost, wary = false) {
+  const me = getNpc(s, idx, S), g = (s.ext[idx] && s.ext[idx].gear) || E0; if (me.bitFlags & FL.BEAST || ap < cost + ENV.guardAp || guarding(s, idx)) return false;
+  const k = foesAt(s, idx, me); if (!k || !(k > 1 || wary || g.off || me.hp < me.maxHp * AI.hurt)) return false;
+  return act(s, idx, { kind: 'guard' });
+}
 function stepAway(s, idx, me, t, needSight) { // la case voisine libre la plus loin de l'ennemi (en gardant la cible en vue pour un tireur)
   let best = null, bd = Math.hypot(me.gridX - t.gridX, me.gridY - t.gridY) + 0.1;
   for (const [dx, dy] of D8) {
@@ -87,6 +112,9 @@ function arson(s, idx, me, e, best, t) {
   return item && act(s, idx, { kind: 'lob', item, targetIdx: best }) ? 'throw' : '';
 }
 
+// Le chemin direct est-il pris par quelqu'un ? (le décor seul ne voit pas les corps)
+function crowd(s, idx, me, t) { const p = pathTo(s, me.gridX, me.gridY, t.gridX, t.gridY, 16, idx)[0]; return !!p && !!s.blocked && !!s.blocked(p[0], p[1], idx); }
+
 // Une seule action : 'attack' | 'shove' | 'cling' | 'guard' | 'throw' | 'care' | 'door' | 'move' | 'done'.
 export function aiAct(s, idx, best) {
   const cb = s.combat; if (!cb || !alive(s, idx)) return 'done';
@@ -103,13 +131,17 @@ export function aiAct(s, idx, best) {
   const pv = previewAction(s, idx, { kind: 'attack', targetIdx: best, part: 0 });
   if (!pv.reason || pv.reason === 'ap') {
     if (w.ammo) { // tireur : ne tire pas avec un ennemi sur le dos s'il peut reculer
-      if (cheb(me, t) === 1 && ap >= pv.ap + ENV.hard && stepAway(s, idx, me, t, true)) return 'move';
+      const near = cheb(me, t), safe = reactState(s, best) !== 1 || armOf(s, best).ammo; // reculer d'un homme prêt à frapper coûterait un coup gratuit
+      if (near === 1 && safe && ap >= pv.ap + ENV.hard && stepAway(s, idx, me, t, true)) return 'move';
+      if (near > 1 && near < AI.keep && ap >= pv.ap && ap % pv.ap >= 1 && !foeNear(s, idx, me, me.gridX, me.gridY) && stepAway(s, idx, me, t, true)) return 'move'; // un PA de reste : il garde ses distances
     } else if (ap >= ENV.shoveAp && !staggered(s, best)) { // le terrain offre mieux qu'un coup : feu, mur, eau
       const into = shoveInto(s, me, t, best).into, p = AI.shove[into] || 0;
       if (p && (!beast || (me.beastVar & 3) === 1 || (me.stage | 0) >= 2) && s.rng() < p && act(s, idx, { kind: 'shove', targetIdx: best })) return 'shove';
     }
     if (!beast && !w.ammo && clingAi(s, idx, best, ap) && act(s, idx, { kind: 'cling', targetIdx: best })) return 'cling'; // au cou de la wyrm (cling.js)
     if (pv.ok && beast && packCell(s, idx, best, PC) && Math.max(Math.abs(PC.x - me.gridX), Math.abs(PC.y - me.gridY)) === 1 && ap >= pv.ap + moveCost(s, me.gridX, me.gridY, PC.x, PC.y, idx) && act(s, idx, { kind: 'move', x: PC.x, y: PC.y })) return 'move'; // au contact hors de son secteur : un pas de côté, toujours au contact (pas d'attaque d'opportunité)
+    if (pv.ok && !beast && !w.ammo && (((e.follow || me.level >= AI.flank) && flankStep(s, idx, me, t, best, ap, pv.ap)))) return 'move';
+    if (pv.ok && !w.ammo && guardFirst(s, idx, ap, pv.ap)) return 'guard';
     if (pv.ok) return act(s, idx, comboAct(s, idx, best)) || act(s, idx, { kind: 'attack', targetIdx: best, part: 0 }) ? 'attack' : 'done'; // son enchaînement (combo_ai.js)
     return !guarding(s, idx) && act(s, idx, { kind: 'guard' }) ? 'guard' : 'done'; // plus assez de PA pour frapper : il se couvre
   }
@@ -117,7 +149,8 @@ export function aiAct(s, idx, best) {
   const nx = me.gridX + Math.sign(t.gridX - me.gridX), ny = me.gridY + Math.sign(t.gridY - me.gridY);
   if (!beast && ((getCell(s.grid, nx, ny) >> 20) & 1) && resolveDoorAction(s, idx, nx, ny, 'bash').ok) return 'door'; // porte fermée sur le chemin : il l'enfonce
   if (beast && packCell(s, idx, best, PC) && (PC.x !== me.gridX || PC.y !== me.gridY) && walkToward(s, idx, PC.x, PC.y)) return 'move'; // la meute se répartit : de face, de flanc, dans le dos (mob_pack.js)
-  if (walkToward(s, idx, t.gridX, t.gridY)) return 'move';
+  if (cheb(me, t) <= 8 && crowd(s, idx, me, t) && approach(s, idx, best)) return 'move';
+  if (walkToward(s, idx, t.gridX, t.gridY) || approach(s, idx, best)) return 'move';
   if (!beast && act(s, idx, { kind: 'throw', targetIdx: best })) return 'throw'; // bloqué : une pierre
   return cheb(me, t) <= 4 && !guarding(s, idx) && act(s, idx, { kind: 'guard' }) ? 'guard' : 'done';
 }
@@ -131,10 +164,11 @@ export function overwatch(s, idx, best) {
 }
 
 // Cases que idx peut atteindre avec ap PA (coût du terrain compris) : [[x, y, coût], …], au plus 96, sans la case de départ.
+// Le héros peut prendre la place d'un compagnon (relève, combat.js) : ces cases-là comptent.
 export function reachable(s, idx, ap) {
   const me = getNpc(s, idx, S), x0 = me.gridX, y0 = me.gridY, out = [], cost = new Map([[0, 0]]), open = [[x0, y0, 0]], taken = new Set();
   const key = (x, y) => (x - x0) * 64 + (y - y0), wall = (x, y) => !!(s.blocked && s.blocked(x, y) && !(s.ford && s.ford(x, y, idx))); // l'eau où il a pied se traverse
-  for (let j = 0; j < s.npcCount; j++) { const n = getNpc(s, j, O); if (j !== idx && n.bitFlags & FL.ALIVE && Math.abs(n.gridX - x0) <= 12 && Math.abs(n.gridY - y0) <= 12) taken.add(key(n.gridX, n.gridY)); }
+  for (let j = 0; j < s.npcCount; j++) { const n = getNpc(s, j, O); if (j !== idx && n.bitFlags & FL.ALIVE && Math.abs(n.gridX - x0) <= 12 && Math.abs(n.gridY - y0) <= 12 && !(idx === s.playerIdx && inParty(s, j))) taken.add(key(n.gridX, n.gridY)); }
   while (open.length && out.length < 96) {
     let bi = 0; for (let j = 1; j < open.length; j++) if (open[j][2] < open[bi][2]) bi = j;
     const [x, y, c] = open.splice(bi, 1)[0]; if (c > cost.get(key(x, y))) continue;

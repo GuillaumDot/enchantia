@@ -2,7 +2,7 @@
 import { LOC_POS } from './settlement.js';
 export const MATH_CAPS = Object.freeze({
   CELL_M: 2, ACC_MIN: 5, ACC_MAX: 95, DISC_ACC: 0.4, COVER: [0, 25, 50], FLANK: 20, HEIGHT: 10,
-  ANATOMY: [0, 35, 20, 20, 25, 25], // torse, tête, bras G, bras D, jambe G, jambe D
+  ANATOMY: [0, 25, 20, 20, 25, 25], HEAD_DMG: 1.5, // torse, tête, bras G, bras D, jambe G, jambe D
   ARMOR_PEN_MAX: 0.65, DR_MAX: 0.75, FATIGUE_RED_MAX: 0.45, CRIT_MAX: 0.35, AP_RED_MAX: 1,
   AP_FLOOR_CIRCLE: 3, AP_FLOOR_ACTION: 2, AP_FLOOR_STEP: 1, AP_TURN: 10, AP_BANK: 2, AP_BANK_PERK: 3,
   HP_HUMAN: [50, 340], HP_APEX: [260, 520], HP_ARCHON: 1400,

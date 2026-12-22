@@ -40,6 +40,7 @@ export function kitOf(s, i) {
   if (role === 'cultist') k.inv.potion_nightshade_water = 1; // la dague et son venin (afflict.js)
   if (n.faction >= 2 && lvl >= OUTFIT.arsonLvl && hash2D(i, 77, s.seed) % OUTFIT.arson === 0) { k.inv.oil = 1; k.inv.torch = 1; } // l'incendiaire de la bande (combat_ai.js)
   if (role === 'bandit' && lvl >= 4 && (h >>> 5) % 5 === 0) k.inv[(h >>> 9) & 1 ? 'potion_mandrake_water' : 'potion_nightshade_water'] = 1; // détrousseur : endormir ou empoisonner
+  if (role === 'bandit' && (h >>> 11) % 4 === 0) k.inv.bandage = 1; // un homme sur quatre a de quoi panser les siens (mate_fight, combat_ai)
   return k;
 }
 const gearOf = (k) => { const g = { weapon: k.weapon, armor: k.armor }; if (k.off) g.off = k.off; if (k.head) g.head = k.head; return g; };
