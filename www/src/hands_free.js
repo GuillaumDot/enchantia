@@ -44,5 +44,5 @@ export function fitGesture(g, act, walk, held) {
 // il écoute ; à l'ouvrage, à table, assis, il garde sa tenue. En dialogue il s'est tourné vers le héros : il pose l'ouvrage le temps d'en finir.
 export function talkHold(u, clip) {
   const say = u.talkT > 0; if ((!say && !(u.lsT > 0) && !(u.tkT > 0)) || /^(fear|mourn|engage)$/.test(u.mood || '')) return clip;
-  const h = holdsOf(holdsOf.now(u, clip)); return h === 'free' || (h === 'work' && u.tkT > 0) ? (say ? 'talk' : 'listen') : clip;
+  const h = holdsOf(holdsOf.now(u, clip)); return h === 'free' || (h === 'work' && u.tkT > 0 && !/^(carry|cradle|push_|pull_|hold_|shiver)/.test(bare(clip))) ? (say ? 'talk' : 'listen') : clip; // une charge, une plaie tenue ne se lâchent pas
 }
