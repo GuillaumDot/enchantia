@@ -52,6 +52,7 @@ const DRAW = { mill: 'wet', tavern_port: 'wet', smithy: 'rock', herbalist: 'fore
 
 export function townCell(x, y) { return cellAt(x, y); }
 townCell.seed = hf.seed; // graine du monde dont ces bourgs sont nés : main.js crée la partie avec elle (boot.js l'a posée avant l'import)
+townCell.lane = (x, y) => cellAt(x, y) === TC.STREET && !SETTLEMENTS.some((t) => t.plan && Math.hypot(t.x - x, t.y - y) < t.r + 2); // sentier ou rue de village en terre battue ; routes, places et rues des villes à plan restent pavées (rendu : render3d)
 
 const grow = (d, i) => (d.kind === 'village' || d.kind === 'hamlet' ? Math.round((hf(i, 0x77, 5) - 0.5) * 2.4) : 0); // un bourg plus ou moins gros d'une partie à l'autre
 export const SETTLEMENTS = DEFS.map((d, i) => ({ ...d, r: d.r + grow(d, i), locs: d.locs || [], id: i, zone: d.zone || 1, lots: [], walls: [], props: [], farms: [], gates: [], flats: [] }));
