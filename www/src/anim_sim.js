@@ -31,7 +31,7 @@ import { stepMobEnv, feedMob2 } from './mob_life_fx.js'; import { MOB2 } from '.
 import { stepMore } from './fight_more.js'; import { stepRing } from './fight_ring.js'; import { feedEnd, stepEnd } from './fight_end.js'; // feinte, riposte, esquive, achever ; encerclé, à terre, corps à corps ; désarmé, reddition, fuite (combat P2)
 
 const CM = MATH_CAPS.CELL_M, FL = MATH_CAPS.FLAGS, N = {}, LATE = [];
-const S = { app: null, t: 0, ld: 0 };
+const S = { app: null, t: 0, ld: 0 }, SUDDEN = /^(gasp|startle|stumble|raise_blade|cover_head)/, PAIR = /^(handshake|give|take)/; // PAIR : ils se font face tous les deux
 export const SIMANIM = { on: 1, rank: 1, late: 8 }; // réglages (late : gestes retardés gardés au plus)
 const ok = (i) => typeof i === 'number' && i >= 0;
 const meshOf = (app, i) => (ok(i) ? app.ctx.entityMeshes.get(i + 1) : null);
@@ -53,11 +53,15 @@ function brace(app, s, q, m) { // d'où vient la poussée : de celui qui frappe,
   const l = Math.hypot(dx, dz) || 1; return braceFor(app, m, dx / l, dz / l, q.brace);
 }
 
-function gest(app, s, q, m) {
-  const u = m.userData, R = u.rig, names = q.c.split('|'), c = names.find((n) => R.has(n)) || names[names.length - 1];
-  if (q.cd) { const cd = u.gcd || (u.gcd = {}); if ((cd[c] || 0) > S.t) return null; cd[c] = S.t + q.cd; }
+function gest(app, s, q, m, go) { // go : il a fini de se tourner
+  const u = m.userData, R = u.rig, names = q.c.split('|'), c = names.find((n) => R.has(n)) || names[names.length - 1], cd = u.gcd || (u.gcd = {});
+  if (q.cd && (cd[c] || 0) > S.t) return null;
   const o = q.f >= 0 ? meshOf(app, q.f) : null;
   if (o && o !== m) { faceToward(m, o.position.x, o.position.z); holdLook(m, { m: o, sec: 1.8, pri: 1 }); } else if (q.fc) { faceToward(m, q.fc[0] * CM, q.fc[1] * CM); holdLook(m, { x: q.fc[0] * CM, z: q.fc[1] * CM, h: 0.9, sec: 1.8, pri: 1 }); }
+  if (!go && ((o && o !== m) || q.fc) && !SUDDEN.test(c) && LATE.length < 2 * SIMANIM.late) { // geste adressé : il se tourne d'abord, le geste part ensuite (0,8 s au plus)
+    const w = {}, p = o && o !== m && PAIR.test(c) ? o : null; if (!faceToward.ready(m, w, 0, p)) { LATE.push({ q, i: u.entityId - 1, m, t: 0, w, o: p }); return null; }
+  }
+  if (q.cd) cd[c] = S.t + q.cd;
   const e = R.play(m, c, undefined, q.o || undefined);
   if (e && q.act) { u.anim = c; u.t = 0; u.actOn = null; } // geste qui occupe : la marche automatique attend sa fin (anim3d.js)
   return e;
@@ -66,11 +70,11 @@ function gest(app, s, q, m) {
 function busyFighting(s, i) { return !!s.combat && !!(getNpc(s, i, N).bitFlags & FL.COMBAT); }
 
 // Joue un ordre sur un être (indice i, mesh m). Rend vrai s'il est parti.
-function run(app, s, q, i, m) {
+function run(app, s, q, i, m, go) {
   if (!human(m) || !simGestures.able(s, i)) return false;
   if (q.brace) return brace(app, s, q, m);
   if (busyFighting(s, i) && !/^(stumble|land_\w+|fall_air|vault)$/.test(q.c)) return false; // en plein combat : seuls les gestes du corps qui tombe
-  return !!gest(app, s, q, m);
+  return !!gest(app, s, q, m, go);
 }
 
 function around(app, s, x, y, r) { // les gens à r m de la case (x, y) : PNJ proches et héros, quatre au plus
@@ -110,7 +114,7 @@ export function feedSimAnim(app, ev) {
 // Chaque image (anim_live.stepAnimLive, à la fin).
 export function stepSimAnim(ctx, s, dt) {
   S.t += dt; if (!SIMANIM.on) return;
-  for (let k = LATE.length - 1; k >= 0; k--) { const d = LATE[k]; if ((d.t -= dt) > 0) continue; LATE.splice(k, 1); if (S.app) run(S.app, s, d.q, d.i, d.m); }
+  for (let k = LATE.length - 1; k >= 0; k--) { const d = LATE[k]; if ((d.t -= dt) > 0 || (d.w && d.m.parent && !faceToward.ready(d.m, d.w, dt, d.o))) continue; LATE.splice(k, 1); if (S.app) run(S.app, s, d.q, d.i, d.m, !!d.w); }
   stepFight(ctx, s, dt); stepMore(ctx, s, dt); stepRing(ctx, s, dt); stepEnd(ctx, s, dt); stepBeastEnv(ctx, s, dt); stepMobEnv(ctx, s, dt); stepHeed(ctx, s, dt); stepBrag(ctx, s, dt); stepClingFx(ctx, s, dt); stepHitMarks(ctx, dt); stepEnvTouch(ctx, s, dt); if (ctx.animLive) stepGait(ctx, s, ctx.animLive, dt); // poids, armure, sac : la démarche de chacun (gait_feed.js)
   if (ctx.animLive) stepHeroWait(ctx, s, ctx.entityMeshes.get(s.playerIdx + 1), ctx.animLive); // le joueur a lâché les commandes
 }

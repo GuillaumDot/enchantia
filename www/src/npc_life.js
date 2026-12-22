@@ -6,12 +6,12 @@ import * as THREE from '../vendor/three.module.min.js';
 import { MATH_CAPS } from './data_world.js';
 import { getNpc, hash2D } from './state.js';
 import { ANIM_HOOKS } from './anim_blend.js';
-import { npcActivity } from './npc_routine.js';
+import { npcActivity, stepNpcRoutines } from './npc_routine.js';
 import { pickBark, createBarks, showBark, stepBarks } from './npc_barks.js';
 import { moodOf } from './needs.js';
 import { opinionOf, toneOf, bondOf, greetGift } from './npc_bonds.js'; import { toneFor } from './repute.js';
 import { applyLifeAnim, openFacing } from './life_anim.js';
-import { richClip } from './gesture.js'; import { stepAnimLive } from './anim_live.js';
+import { richClip } from './gesture.js'; import { stepAnimLive } from './anim_live.js'; import { faceToward } from './loco.js';
 import { voiced, voicePair, hello } from './voice.js'; import { barkOf, chatOf } from './npc_news.js'; // ce qui se dit vient de l'état : blessures vues, deuils, menaces, disette
 import { hear, takeSaid, MEET } from './npc_meet.js'; // qui vient parler au héros, et ce que le héros entend
 import { GAZE, gazeStep, torsoOf, aversion } from './body_lang.js';
@@ -71,13 +71,21 @@ function flinch(mesh, u, nt) { // sursaut d'un témoin, du côté d'où vient le
   if (R && R.flow && R.has(c) && !(u.spd > 0.4)) R.play(mesh, c, d);
 }
 
+const LOW = /^(sit_|sleep|lie_|kneel|beg|pray|mourn|rest)/, NEARBY = { cone: 0.7, wait: 0.4 }; // assis, à genoux : la tête seule ; rad où le corps laisse la tête suivre le héros ; s avant de se tourner
+// Le héros passe : le corps garde son cap tant que l'écart tient dans le cône (la tête le suit), et ne se tourne qu'une fois, s'il en sort pour de bon.
+function heroCap(u, mesh, want, dt) {
+  if (u.hrF === undefined || u.spd > 0.4) { u.hrF = mesh.rotation.y; u.hrT = 0; }
+  if (Math.abs(wrap(want - u.hrF)) <= NEARBY.cone) u.hrT = 0; else if ((u.hrT += dt) > NEARBY.wait) { u.hrF = want; u.hrT = 0; }
+  return u.hrF;
+}
+
 // Après l'animation (anim3d tickAnim) : corps lissé vers sa cible, regard (body_lang.gazeStep), buste, hochement.
 function npcPost(dt, mesh) {
   const u = mesh.userData, nt = u.ntc;
   if (nt) { nt.t += dt; if (nt.t >= nt.life) u.ntc = null; else if (nt.t >= 0 && nt.fl) { nt.fl = false; flinch(mesh, u, nt); } } // un témoin perçoit (body_fx.feedBodyFx)
-  const see = nt && nt.t >= 0 && u.ntc ? nt : null;
+  const see = nt && nt.t >= 0 && u.ntc ? nt : null, ask = u.fcY ? faceToward.held(u, dt) : undefined; // ask : le cap d'un geste adressé (loco.faceToward), tenu 1,8 s
   if (u.mv && u.faction !== 0 && u.spd < 0.25) { // à l'arrêt : se tourne (rotation lissée par loco.js) ; vers ce qui est grave, d'abord
-    if (see && see.face) u.mv.yaw = Math.atan2(see.x - mesh.position.x, see.z - mesh.position.z); else if (u.faceT !== undefined) u.mv.yaw = u.faceT;
+    if (see && see.face) u.mv.yaw = Math.atan2(see.x - mesh.position.x, see.z - mesh.position.z); else if (ask !== undefined && !(u.tkT > 0) && u.offU !== 2 && !u.seat && !LOW.test(u.act || '')) u.mv.yaw = ask; else if (u.faceT !== undefined) u.mv.yaw = u.faceT;
   }
   if (!u.look || u.beast) return;
   const tg = see || lookOf(u, mesh, dt, LK), sd = seedOf(u);
@@ -129,6 +137,16 @@ function chatter(ctx, L, s, px, pz) { // deux PNJ assis/debout au même feu éch
   }
 }
 
+// K humains au plus, les plus proches d'abord ; qui est déjà montré le reste 2 s au moins, puis tant qu'un autre n'est pas 30 % plus près :
+// personne ne clignote quand deux se croisent à la même distance. u.bgH : caché par ce seul budget (il est bien là : sa place assise reste à lui).
+const SHOWN = { edge: 0.7 * 0.7, sec: 2 };
+function budget(hum, K, dt) {
+  if (hum.length > K) { for (const u of hum) if (u.shT !== undefined) u.d2 *= u.shT < SHOWN.sec ? 0 : SHOWN.edge; hum.sort(byD2); }
+  for (let j = 0; j < hum.length; j++) { const u = hum[j]; if ((u.bgH = j >= K)) { u.hide = true; u.shT = undefined; } else u.shT = (u.shT || 0) + dt; }
+}
+
+updateNpcLife.budget = budget; updateNpcLife.heroCap = heroCap;
+
 // Appel par frame (render3d renderFrame.world) : activité -> mesh, regard, barks.
 export function updateNpcLife(ctx, s, p, dt) {
   const L = ctx.npcLife || (ctx.npcLife = { b: createBarks(ctx), gap: 0, chat: 4, pend: null, near: [], dt: 0 });
@@ -144,7 +162,7 @@ export function updateNpcLife(ctx, s, p, dt) {
     const ins = !!(s.rt && s.rt[i] && s.rt[i].in && !(n.bitFlags & FL.COMBAT)); // rentré chez lui : il franchit le seuil (0,7 s) puis disparaît (render3d)
     u.inT = ins ? (u.inT || 0) + dt : 0; u.hide = (ins && (!u.out || u.inT > 0.7) && !(ctx.roomShow && ctx.roomShow(n.gridX, n.gridY, u, i))) || !heroSees(s, i); // sauf dans la maison ouverte (gfx_interior) ; caché et pas repéré : le héros ne le voit pas (stealth.js)
     if (!ins) { u.out = true; if (u.offU) ctx.roomShow.free(u); } // ressorti : il quitte le siège, le lit ou l'âtre
-    if (!u.hide && !u.beast && u.faction && n.bitFlags & FL.ALIVE) { u.d2 = d2; L.hum.push(u); } // budget d'humains dessinés
+    if (!u.hide && !u.beast && u.faction && n.bitFlags & FL.ALIVE) { u.d2 = d2; L.hum.push(u); } else { u.bgH = false; u.shT = undefined; } // budget d'humains dessinés
     if (!mesh.visible || u.hide || !u.faction) continue;
     if (d2 > 900) { u.gaze = null; u.near = false; continue; }
     const a = npcActivity(s, i), alive = n.bitFlags & FL.ALIVE, asleep = n.bitFlags & FL.ASLEEP, fight = n.bitFlags & FL.COMBAT || s.combat;
@@ -156,9 +174,11 @@ export function updateNpcLife(ctx, s, p, dt) {
     L.near.push({ i, mesh, a, d2 });
     const aware = alive && !asleep && !fight && !u.beast;
     sceneLook(u, a, aware, d2, px, pz, dt); // le héros à portée, l'ouvrage (body_focus.js)
+    u.enR = !a ? undefined : a.arrived || s.combat || s.rt[i].stuck > 0 || a.act === 'busy' || (n.bitFlags & FL.CIVIL && a.act !== 'haul' && Math.max(Math.abs(n.gridX - p.gridX), Math.abs(n.gridY - p.gridY)) <= 1 && !(stepNpcRoutines.pass && stepNpcRoutines.pass(s, i))) ? 0 : 1; // en route : une autre case va suivre, il ne freine pas (loco.js) ; 0 : c'est là qu'il s'arrête
     const busy = (a && a.arrived && (a.act === 'work' || a.act === 'eat' || a.act === 'social') && !(n.bitFlags & FL.HOSTILE)) || faceOf(u, mesh) !== undefined;
+    const vis = !u.offU && aware && d2 < FACE_M * FACE_M && !busy; if (!vis) u.hrF = undefined;
     if (u.offU) u.faceT = u.offY; // au meuble dont il se sert : tourné comme le modèle le veut (gfx_interior.js, abord.js)
-    else if (aware && d2 < FACE_M * FACE_M && !busy) u.faceT = Math.atan2(dx, dz);
+    else if (vis) u.faceT = heroCap(u, mesh, Math.atan2(dx, dz), dt);
     else if (a && a.arrived && !ins && !u.beast && u.role !== 'guard' && /^(work|drink)$/.test(a.act) && workSpot(s, u, mesh, n, a)) u.faceT = Math.atan2(u.wk.hx - mesh.position.x, u.wk.hz - mesh.position.z);
     else if (a && a.fx !== null && a.arrived) u.faceT = Math.atan2(a.fx * CM - mesh.position.x, a.fy * CM - mesh.position.z);
     else u.faceT = undefined;
@@ -176,7 +196,7 @@ export function updateNpcLife(ctx, s, p, dt) {
     u.near = near;
   }
   const K = HUMANS[ctx.tier | 0] ?? 14; // iPhone : au-delà des K plus proches (place du bourg à la veillée), les humains ne sont pas dessinés
-  if (L.hum.length > K) { L.hum.sort(byD2); for (let j = K; j < L.hum.length; j++) L.hum[j].hide = true; }
+  budget(L.hum, K, dt);
   circleLook(L); if (!s.combat) chatter(ctx, L, s, px, pz);
   for (const q of takeSaid(s)) { const m = ctx.entityMeshes.get(s.dv.getUint32(q.i * 64, true)); if (m && m.visible && q.text) { showBark(L.b, m, q.text); m.userData.talkT = 2.4; const M = L.mt; if (M && (q.i === M.by || q.i === M.to)) chatLook(L, m, q.i === M.by ? M.B : M.A, q.text, q.i * 31 + q.text.length); } } // celui qui est venu parler (npc_meet.js) ; l'autre le regarde
   stepBarks(L.b, dt); stepAnimLive(ctx, s, p, dt); // saluts, gestes d'attente, garde de combat, gestes du héros en attente

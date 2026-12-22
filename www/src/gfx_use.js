@@ -29,11 +29,11 @@ export function seatUsers(ctx, s, G) {
   if (U && U.on.size) {
     const slot = new Map(); // places déjà prises sur chaque objet (dans l'ordre où l'on s'est assis)
     for (const [i, on] of U.on) {
-      const m = meshOf(ctx, s, i), o = m && m.visible ? seatOf.thing(s, on[0]) : null, f = o && footOf(o.k); if (!f) continue;
+      const m = meshOf(ctx, s, i), k = slot.get(on[0]) | 0; slot.set(on[0], k + 1); // caché par le seul budget (npc_life : u.bgH), ou pas dessiné : sa place reste comptée, personne ne glisse sur lui
+      const o = m && (m.visible || m.userData.bgH) ? seatOf.thing(s, on[0]) : null, f = o && footOf(o.k); if (!f) continue;
       const [px, py, pz, r, sx, sz, sy] = pose(ctx, s, o), c = Math.cos(r), sn = Math.sin(r);
       const x0 = f.x0 * sx, x1 = f.x1 * sx, z0 = f.z0 * sz, z1 = f.z1 * sz, cx = (x0 + x1) / 2, cz = (z0 + z1) / 2, lx = x1 - x0, lz = z1 - z0, alongX = lx >= lz;
       const ox = on[2] * C - px, oz = on[3] * C - pz, qx = ox * c - oz * sn, qz = ox * sn + oz * c; // sa case d'origine dans le repère de l'objet
-      const k = slot.get(on[0]) | 0; slot.set(on[0], k + 1);
       let ax = cx, az = cz, yaw;
       if (on[1] === 1) yaw = alongX ? Math.PI / 2 : 0; // couché dans la longueur
       else if (Math.max(lx, lz) < 1.3 * Math.min(lx, lz)) yaw = Math.atan2(qx - cx, qz - cz); // caisse, tonneau : tourné vers d'où il vient
