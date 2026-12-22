@@ -4,7 +4,6 @@
 // nourrir et apprivoiser (taming.js). Aucun de ces gestes ne touche au drapeau HOSTILE ni à ext.calm.
 import { MATH_CAPS } from './data_world.js';
 import { getNpc } from './state.js';
-import { transientOf } from './climate.js';
 import { traitsOf } from './hero_traits.js';
 import { addOpinion } from './npc_bonds.js';
 import { beastTemper } from './beast_mood.js';
@@ -29,10 +28,10 @@ export function moreNpcChoices(s, i, mode = 'root') {
 export function moreNpcChoose(s, i, k) {
   if (k === 'm_chat') return { text: smallTalk(s, i) };
   if (k !== 'm_peace') return null;
-  const T = transientOf(s), seen = T.peace || (T.peace = new Map()), op = (s.ext[i] || {}).op | 0, t = traitsOf(s, i).temper.k; // une fois par jour et par personne : le reste se gagne par les actes
+  const e = s.ext[i] || {}, op = e.op | 0, t = traitsOf(s, i).temper.k; // une fois par jour et par personne : le reste se gagne par les actes
   if (op >= 0) return { text: 'Je ne t\'en veux pas.' };
-  if (seen.get(i) === s.day) return { text: 'Tu l\'as déjà dit. Montre-le, maintenant.' };
-  seen.set(i, s.day);
+  if (e.pxd === s.day) return { text: 'Tu l\'as déjà dit. Montre-le, maintenant.' };
+  e.pxd = s.day;
   if (HARD[t] && op < -25) return { text: 'Des mots. Garde-les.' };
   const v = Math.min(-op, HARD[t] ? 3 : EASY[t] || 5); addOpinion(s, i, v);
   return { text: op + v >= 0 ? 'Bon. N\'en parlons plus.' : EASY[t] ? 'Je veux bien essayer. Il faudra du temps.' : 'On verra. Je n\'oublie pas si vite.' };

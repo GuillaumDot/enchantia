@@ -50,7 +50,7 @@ import { installMind, stepMind } from './mind.js'; // cerveau commun : chaque PN
 import { installBoss, stepBoss } from './boss_tick.js'; // travailler pour un patron, faire route ensemble (boss_*.js, travel_with.js)
 import { stepElemTime } from './elem_decay.js'; // éléments : feux qui meurent, corps trempés qui sèchent (elem_*.js)
 import { stepWork } from './work_act.js'; // l'ouvrage du héros, coup par coup
-import { stepJobWorld } from './job_world.js'; import { stepBuildSites, sweepOldWorks } from './build_world.js'; import { sweepOldFields } from './farm_crop.js'; // métiers sur leur objet, chantiers des bourgs, blé des fermes
+import { stepJobWorld } from './job_world.js'; import { stepBuildSites } from './build_world.js'; import { mendOldSave } from './save_mend.js'; // métiers sur leur objet, chantiers des bourgs, blé des fermes
 import './bed_life.js'; // le lit de chacun (pickSpot.own)
 import { LINK as CART_LINK } from './cart_road.js'; import * as relief from './relief.js'; import * as heft from './heft.js'; import * as owner from './owner.js';
 Object.assign(CART_LINK, { relief, heft, owner }); // rouliers : pente réelle, poids et force, propriétaire de la cargaison (une ligne, après tous les imports : pas de cycle)
@@ -98,8 +98,6 @@ export function populateWorld(s, hero) {
 export function installSim(s) {
   if (s.simOn) return s;
   passTime.more = (st, m) => { stepHearths.pass(st, m); stepElemTime.pass(st, m); }; // sommeil, attente : le feu brûle, qui veille le nourrit (hearth.js)
-  if (s.w) delete s.w.jq; // parties v22.4 : quotas de métier, remplacés par l'objectif du patron
-  for (let i = 0; i < s.npcCount; i++) { const e = s.ext[i]; if (e) { delete e.chatDay; delete e.helpDay; } if (e && e.bedAt) { delete e.bedAt; const n = getNpc(s, i, {}); setNpc(s, i, { bitFlags: n.bitFlags & ~MATH_CAPS.FLAGS.ASLEEP }); } } // parties v22.5 : héros resté « allongé » pour toujours
   installSociety(s);
   installProgress(s); // la pratique écoute les événements du cœur (s.taps, practice.js)
   if (!s.taps.includes(feedSociety)) s.taps.push(feedSociety); // les actes du héros, vus ou non : même écoute (society.js), donc aussi sous Node
@@ -132,7 +130,7 @@ export function installSim(s) {
   installSurvival(s); // gourde de route des habitants, eau au puits pour le héros, tendons du dépeçage (après installChores et installHomes)
   installLaws(s); // les lois des bourgs (maires, roi en place) et l'âme de chacun : après installRealm (law_tick.js)
   reactTo.smells = smells; // le brigand qui hèle flaire le « je n'ai rien » comme le héros flaire un mensonge (reserve.js -> hail.js)
-  sweepOldFields(s); sweepOldWorks(s); // une partie v22.4 ou v22.5 : parcelles sauvegardées pour rien, pans de mur semés autour des bourgs
+  mendOldSave(s); // une partie v22.3 à v22.5 : parcelles, pans de mur, postes déplacés, héros resté allongé (save_mend.js)
   s.simOn = true;
   return s;
 }

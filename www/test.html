@@ -1087,6 +1087,11 @@ Object.assign(EXPORTS, {
   hero_work_fx: 'workTry feedWorkFx',
   work_act: 'WORK_ACT activeWork canWorkTarget startWork stopWork stepWork' });
 // <<< moteur v22.2 branché
+// >>> Reprise des vieilles parties : listes ajoutées à part, pour ne pas heurter les lignes partagées (tools/addmod.mjs)
+CORE.push('save_mend'); ALL.push('save_mend');
+Object.assign(EXPORTS, {
+  save_mend: 'mendOldSave' });
+// <<< Reprise des vieilles parties
 const assert = (c, m) => { if (!c) throw new Error(m || 'assertion'); };
 async function test(name, fn) { try { await fn(); results.push([true, name]); } catch (e) { results.push([false, name, e && (e.stack || e.message) || String(e)]); } }
 const src = (m) => (globalThis.__readSrc ? globalThis.__readSrc(m) : fetch(SRC + m + '.js').then((r) => r.text()));
@@ -11467,6 +11472,7 @@ await test('Causette : « Comment vas-tu ? » dit vrai (corps, temps qu\'il fait
   const soft = mk({}, { op: -20, tmp: M.hero_traits.TEMPERS.findIndex((q) => q.k === 'gentle') }), hard = mk({}, { op: -40, tmp: M.hero_traits.TEMPERS.findIndex((q) => q.k === 'hot') });
   assert(I.npcChoices(s, soft).some((c) => c.k === 'm_peace') && !I.npcChoices(s, mk({}, { op: -80 })).some((c) => c.k === 'm_peace'), 'brouille : on peut parler de paix, pas après un crime');
   I.npcChoose(s, soft, 'm_peace'); const o1 = s.ext[soft].op; I.npcChoose(s, soft, 'm_peace'); I.npcChoose(s, hard, 'm_peace'); assert(o1 > -20 && o1 < 0 && s.ext[soft].op === o1 && s.ext[hard].op === -40, `une fois par jour ${o1}, le sanguin refuse des mots`);
+  const wt = s.wt; s.wt = null; I.npcChoose(s, soft, 'm_peace'); assert(s.ext[soft].op === o1, 'recharger la partie ne rouvre pas la question'); s.wt = wt;
   s.day++; for (let k = 0; k < 9; k++) { I.npcChoose(s, soft, 'm_peace'); s.day++; } assert(s.ext[soft].op === 0, 'jamais au-dessus de zéro : l\'amitié se gagne autrement');
 });
 
@@ -11611,6 +11617,66 @@ await test('Métiers sur leur objet : le bûcheron abat un arbre hors du bourg, 
   const mi = who('miner'); if (mi >= 0) { const K = run('miner'), c = G.getCell(s.grid, K.one.x, K.one.y); assert(K.seen === 'chip>extract' && ((c & 15) === 3 || (c & 15) === 6), 'le filon s\'ouvre à l\'œil, la roche reste'); }
   setNpc(s, s.playerIdx, { gridX: 900, gridY: 900 }); JW.stepJobWorld(s, 1); assert(JW.stepJobWorld(s, 1) === 0, 'loin du héros : rien à calculer');
   const f = JW.JOB_WORLD.day; s.wt.jobDay = { d: s.day, n: { [s.ext[a].town]: f } }; s.rt[a] = { act: 'work' }; const [ax, ay] = s.ext[a].work; setNpc(s, a, { gridX: ax, gridY: ay }); setNpc(s, s.playerIdx, { gridX: ax + 3, gridY: ay }); JW.stepJobWorld(s, 1); assert(!s.wt.workAct.has(a), 'pas plus de ' + f + ' arbres par bourg et par jour');
+});
+await test('Vieille partie (v22.3 à v22.5) : le héros resté allongé se relève, la maison d\'une case est rendue en matériaux, chaque artisan retrouve son poste', async () => {
+  const C = await import(SRC + 'sim_core.js'), G = M.grid, mk = () => { const s = createWorldState(7); M.collide.installCollide(s, G.getCell); C.populateWorld(s, { name: 'Veilleur' }); return s; };
+  const s = mk(), h = s.playerIdx, e = s.ext[h], p = getNpc(s, h, {}); M.climate.worldOf(s);
+  e.bedAt = [1, 1]; e.chatDay = 3; setNpc(s, h, { bitFlags: p.bitFlags | FL.ASLEEP }); e.inv.house = 1; const pk = e.inv.plank | 0, sb = e.inv.stone_block | 0;
+  const at = [p.gridX + 6, p.gridY]; s.structures.push({ uid: 9001, kind: 'house', x: at[0], y: at[1], owner: h, hp: 360, max: 360, dt: 8 }); G.setCell(s.grid, at[0], at[1], G.getCell(s.grid, at[0], at[1]) | 1 << 20);
+  const L = []; for (let i = 0; i < s.npcCount && L.length < 6; i++) { const q = s.ext[i]; if (i !== h && q && q.wf && q.work && q.house && q.town !== undefined && q.site === undefined) { L.push([i, String(q.work), String(q.wf)]); q.wf = [900, 900]; q.work = [901, 900]; } }
+  assert(L.length === 6, 'six artisans'); s.ext[L[5][0]].house = [1, 2]; // celui-ci a changé de toit depuis
+  s.w.bld = { n: 1, sites: [{ id: 1, kind: 'road', x: 900, y: 900, tid: 0, p: 0 }], reg: { 0: {} } };
+  C.installSim(s);
+  assert(!e.bedAt && e.chatDay === undefined && !(getNpc(s, h, {}).bitFlags & FL.ASLEEP), 'debout, la partie reprend');
+  assert(e.inv.house === undefined && e.inv.plank === pk + 16 && e.inv.stone_block === sb + 8 && s.structures.every((o) => o.kind !== 'house' || o.taken) && !(G.getCell(s.grid, ...at) >> 20 & 1), 'une maison posée, une en sac : seize planches et huit pierres, la case est libre');
+  for (const [i, w, f] of L.slice(0, 5)) assert(String(s.ext[i].work) === w && String(s.ext[i].wf) === f, 'poste rendu à ' + i); assert(!s.ext[L[5][0]].work, 'qui a déménagé repart de chez lui');
+  const s2 = mk(); C.installSim(s2); const w0 = JSON.stringify(s2.ext.map((q) => q && q.work)); M.save_mend.mendOldSave(s2); assert(JSON.stringify(s2.ext.map((q) => q && q.work)) === w0, 'une partie neuve ne bouge pas');
+});
+await test('Gué dans une partie installée : le chemin et la table de combat le traversent encore ; la recrue sans pied n\'y est pas poussée', async () => {
+  const C = await import(SRC + 'sim_core.js'), EW = M.elem_water, G = M.grid, NP = M.npc_path || await import(SRC + 'npc_path.js'), CA = M.combat_ai || await import(SRC + 'combat_ai.js');
+  const s = createWorldState(7); M.collide.installCollide(s, G.getCell); C.populateWorld(s, { name: 'Veilleur' }); C.installSim(s); const h = s.playerIdx, wat = (x, y) => (G.getCell(s.grid, x, y) & 15) === 4;
+  let c = null; for (let y = -80; y <= 80 && !c; y++) for (let x = -80; x <= 80 && !c; x++) if (wat(x, y) && !s.blocked(x - 1, y) && !s.blocked(x - 2, y) && EW.waterDepthAt(s, x, y) <= 0.8 && EW.waterDepthAt(s, x, y) > 0.4) c = [x, y]; assert(c, 'une rive');
+  for (let i = 0; i < s.npcCount; i++) { const n = getNpc(s, i, {}); if (Math.abs(n.gridX - c[0]) < 14 && Math.abs(n.gridY - c[1]) < 14) setNpc(s, i, { gridX: 3000 + i, gridY: 3000 }); }
+  setNpc(s, h, { gridX: c[0], gridY: c[1] }); const out = NP.findPath(s, h, c[0], c[1], c[0] - 2, c[1]), back = NP.findPath(s, h, c[0] - 2, c[1], c[0], c[1]);
+  assert(out.slice(-2).join() === [c[0] - 2, c[1]].join() && back.slice(-2).join() === c.join(), 'il en sort et y entre par le chemin : ' + back); setNpc(s, h, { gridX: c[0] - 1, gridY: c[1] }); assert(CA.reachable(s, h, 6).some(([x, y]) => wat(x, y)), 'le gué est sur la table de combat');
+  const pet = getNpc(s, h, {}), i = spawn(s, { gridX: c[0] - 1, gridY: c[1], hp: 20, maxHp: 20, faction: pet.faction, beastVar: 0, bitFlags: FL.ALIVE | FL.BEAST }); s.ext[i] = { perks: [], traits: [], inv: {}, gear: { weapon: 'fists', armor: null }, spells: {}, points: 0, kind: 'fox', tamed: h, follow: 1, small: 1 };
+  assert(EW.wadeLimit(s, i) < EW.waterDepthAt(s, c[0], c[1]) && M.collide.swapAfterStep(s, h, c[0], c[1]), 'le héros sort de l\'eau sur sa petite bête'); const n = getNpc(s, i, {}); assert(!wat(n.gridX, n.gridY) && n.gridX !== c[0] - 1, 'elle s\'écarte au sec : ' + [n.gridX, n.gridY]);
+});
+await test('Bourg vivant : la course d\'un habitant passe avant l\'ouvrage, le chantier attend qu\'on s\'écarte, l\'ouvrage du bourg est entretenu, le garde répond, aucune ruine ne casse le pas', async () => {
+  const C = await import(SRC + 'sim_core.js'), BW = M.build_world, JW = M.job_world, EC = M.economy, EN = M.entropy || await import(SRC + 'entropy.js'), IN = await import(SRC + 'interact_npc.js'), WD = await import(SRC + 'interact_ward.js'), RP = M.ruin_past || await import(SRC + 'ruin_past.js'), { SETTLEMENTS } = M.settlement;
+  for (const seed of [1, 14, 7]) assert(RP.ruinList(seed).length > 0, 'ruines de la graine ' + seed); // un gardien sans aucun mort à garder arrêtait le pas entier
+  const s = createWorldState(7); M.collide.installCollide(s, M.grid.getCell); C.populateWorld(s, { name: 'Veilleur' }); C.installSim(s); const h = s.playerIdx;
+  // l'ouvrage et la course
+  const f = s.ext.findIndex((e, i) => e && i !== h && e.town === 1 && /farm|peasant/.test((M.livelihood || {}).tradeOf ? M.livelihood.tradeOf(s, i, getNpc(s, i, {}), e) : '')), n = f >= 0 && getNpc(s, f, {});
+  if (n) { setNpc(s, h, { gridX: n.gridX + 3, gridY: n.gridY }); s.minute = 600; s.rt = s.rt || []; s.rt[f] = { act: 'work', in: 0, tx: 5, ty: 6 }; s.mind[f] = { k: 'market' }; JW.stepJobWorld(s, 1); assert(s.rt[f].tx === 5 && s.rt[f].ty === 6 && !(s.wt.workAct && s.wt.workAct.has(f)), 'il va au marché : l\'ouvrage attend'); delete s.mind[f]; }
+  // le chantier où l'on se tient
+  const H = SETTLEMENTS.find((T) => BW.planWork(s, T)), t = EC.townOf(s, H.id); t.g[6] = 20; t.c = 9; const q = BW.openSite(s, H.id); q.p = 31; setNpc(s, h, { gridX: q.x, gridY: q.y, fatigue: 0, copper: 0 });
+  assert(!BW.helpSite(s, h, q.id).ok && getNpc(s, h).copper === 0 && !BW.advanceSite(s, q.id).done && BW.siteOf(s, H.id), 'personne n\'est emmuré dans le puits'); setNpc(s, h, { gridX: q.x + 1 }); assert(BW.advanceSite(s, q.id).done && !BW.siteOf(s, H.id), 'il s\'écarte : fini');
+  // la réserve du bourg ne pourrit pas comme un ouvrage abandonné du héros
+  const mk = (x, own, town) => { const r = M.building.placeModule(s, own, 'wood_pile', x, q.y + 40, { free: true }), st = s.structures[r.sidx - 1]; if (town !== undefined) st.town = town; return st; }, a = mk(q.x + 40, -1, H.id), b = mk(q.x + 44, h);
+  setNpc(s, h, { gridX: q.x - 200, gridY: q.y }); s.weather = 2; for (let d = 0; d < 40; d++) EN.stepEntropyDay(s); assert(!a.broken && b.broken, 'celle du bourg tient, celle qu\'on a laissée tombe');
+  // les phrases du guet arrivent jusqu'au garde
+  let g = -1, key = ''; for (let i = 0; i < s.npcCount && g < 0; i++) { if (i === h || !s.ext[i] || !(getNpc(s, i, {}).bitFlags & FL.ALIVE)) continue; const c = WD.wardChoices(s, i).find((o) => /^w_(perm|fund)$/.test(o.k)); if (c) { g = i; key = c.k; } }
+  assert(g >= 0 && IN.npcChoose(s, g, key).text, 'le garde répond à « ' + key + ' »');
+});
+await test('Nuit chez soi et à l\'auberge : on enjambe qui dort par terre, un lit par taverne, dormir une fois allongé, le détenu a sa paillasse, le garde réveillé le reste', async () => {
+  const C = await import(SRC + 'sim_core.js'), I = M.interiors, RU = M.room_use || await import(SRC + 'room_use.js'), RW = M.room_walk, BL = M.bed_life, NS = M.npc_sense, OU = M.obj_use || await import(SRC + 'obj_use.js');
+  const s = createWorldState(7); M.collide.installCollide(s, M.grid.getCell); C.populateWorld(s, { name: 'Veilleur' }); C.installSim(s); const h = s.playerIdx, off = (rm, keep = []) => { for (let i = 0; i < s.npcCount; i++) { const n = getNpc(s, i, {}); if (!keep.includes(i) && I.roomAt(n.gridX, n.gridY) === rm) setNpc(s, i, { gridX: 5000 + i, gridY: 5000 }); } };
+  const tv = I.ROOMS.filter((r) => r && /^(tavern|tavern_port|inn)$/.test(r.type)); assert(tv.length && tv.every((r) => ['bed', 'bar', 'hearth', 'seat'].every((u) => I.roomSpots(r, u).length)), 'chaque taverne : comptoir, âtre, siège et un lit à louer');
+  // un dormeur sur le seul passage
+  const rm = I.ROOMS.find((r) => r && r.type === 'cottage' && I.roomSpots(r, 'bed').length), bed = I.roomSpots(rm, 'bed')[0], nx = RW.nextStep(rm, rm.in[0], rm.in[1], bed[0], bed[1]), civ = []; for (let i = 0; i < s.npcCount && civ.length < 2; i++) if (i !== h && getNpc(s, i, {}).bitFlags & FL.CIVIL && getNpc(s, i, {}).bitFlags & FL.ALIVE) civ.push(i);
+  off(rm); const [a, b] = civ, act = getNpc(s, a, {}).bitFlags; setNpc(s, b, { gridX: nx[0], gridY: nx[1], bitFlags: getNpc(s, b, {}).bitFlags | FL.ASLEEP }); setNpc(s, a, { gridX: rm.in[0], gridY: rm.in[1], bitFlags: act & ~FL.ASLEEP });
+  s.rt = s.rt || []; const r = s.rt[a] = { act: 'sleep', in: 1, rw: { rid: rm.id, to: [...bed], use: 'bed', go: 1, t: s.tick } }; for (let k = 0; k < 60; k++) { s.tick++; RW.roomStay(s, a, getNpc(s, a, {}), r, 'sleep'); }
+  assert(String([getNpc(s, a).gridX, getNpc(s, a).gridY]) === String(bed) && String([getNpc(s, b).gridX, getNpc(s, b).gridY]) === String(nx), 'il enjambe le dormeur et atteint son lit');
+  // allongé, on peut encore choisir de dormir
+  off(rm); const side = [[1, 0], [-1, 0], [0, 1], [0, -1], [1, 1], [-1, 1], [1, -1], [-1, -1]].map(([x, y]) => [bed[0] + x, bed[1] + y]).find((c) => I.roomAt(...c) === rm && !I.furnAt(...c)); (s.ext[h].kl = s.ext[h].kl || []).push(rm.id);
+  s.minute = 14 * 60; setNpc(s, h, { gridX: side[0], gridY: side[1], fatigue: 150, hunger: 0, thirst: 0 }); const it = { kind: 'room', sub: 'bed', rid: rm.id, x: bed[0], y: bed[1] }; assert(RU.useRoom(s, h, it, 'lie').ok && RU.useRoom(s, h, it, 'nap').sleep === 180, 'allongé puis endormi'); OU.standUp(s, h);
+  // en cellule, sous l'œil du geôlier
+  const pr = I.ROOMS.find((q) => q && q.type === 'prison' && I.roomSpots(q, 'bed').length); if (pr) { off(pr); const pb = I.roomSpots(pr, 'bed')[0], c = [[1, 0], [-1, 0], [0, 1], [0, -1], [1, 1], [-1, 1], [1, -1], [-1, -1]].map(([x, y]) => [pb[0] + x, pb[1] + y]).find((k) => I.roomAt(...k) === pr && !I.furnAt(...k)); setNpc(s, h, { gridX: c[0], gridY: c[1] }); setNpc(s, a, { gridX: pr.in[0], gridY: pr.in[1], bitFlags: act & ~FL.ASLEEP }); s.minute = 23 * 60;
+    assert(!BL.useBed(s, h, pb[0], pb[1], 'lie').ok, 'visiteur : refusé'); const J = s.soc.jail; s.soc.jail = { rid: pr.id }; assert(BL.useBed(s, h, pb[0], pb[1], 'lie').ok, 'détenu : la paillasse est à lui'); s.soc.jail = J; OU.standUp(s, h); }
+  // le garde assoupi
+  s.wd.doze = s.wd.doze || {}; const g = b, at = getNpc(s, h, {}); setNpc(s, g, { gridX: at.gridX + 1, gridY: at.gridY, bitFlags: getNpc(s, g, {}).bitFlags | FL.ASLEEP }); s.wd.doze[g] = s.tick + 400; NS.emitSound(s, at.gridX, at.gridY, 12, 'shout', h); assert(!s.wd.doze[g] && !(getNpc(s, g, {}).bitFlags & FL.ASLEEP), 'un cri : debout pour de bon');
+  setNpc(s, g, { bitFlags: getNpc(s, g, {}).bitFlags | FL.ASLEEP }); s.ext[g].ko = s.tick + 400; const op = s.ext[g].op | 0; NS.emitSound(s, at.gridX, at.gridY, 12, 'shout', h); assert(getNpc(s, g, {}).bitFlags & FL.ASLEEP && (s.ext[g].op | 0) === op, 'assommé : aucun bruit ne le relève');
 });
 await test('Chantiers des bourgs : le dessein du maire creuse le puits du hameau, la caisse et les planches le paient, le héros aide, on y puise', async () => {
   const BW = M.build_world, AM = M.ambition_mayor, W = M.wells, C = await import(SRC + 'sim_core.js'), EC = M.economy, { SETTLEMENTS } = M.settlement, I = await import(SRC + 'interact.js');

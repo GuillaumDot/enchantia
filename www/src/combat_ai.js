@@ -133,7 +133,7 @@ export function overwatch(s, idx, best) {
 // Cases que idx peut atteindre avec ap PA (coût du terrain compris) : [[x, y, coût], …], au plus 96, sans la case de départ.
 export function reachable(s, idx, ap) {
   const me = getNpc(s, idx, S), x0 = me.gridX, y0 = me.gridY, out = [], cost = new Map([[0, 0]]), open = [[x0, y0, 0]], taken = new Set();
-  const key = (x, y) => (x - x0) * 64 + (y - y0), wall = (x, y) => !!(s.blocked && s.blocked(x, y) && !(s.blocked.ford && s.blocked.ford(x, y, idx))); // l'eau où il a pied se traverse
+  const key = (x, y) => (x - x0) * 64 + (y - y0), wall = (x, y) => !!(s.blocked && s.blocked(x, y) && !(s.ford && s.ford(x, y, idx))); // l'eau où il a pied se traverse
   for (let j = 0; j < s.npcCount; j++) { const n = getNpc(s, j, O); if (j !== idx && n.bitFlags & FL.ALIVE && Math.abs(n.gridX - x0) <= 12 && Math.abs(n.gridY - y0) <= 12) taken.add(key(n.gridX, n.gridY)); }
   while (open.length && out.length < 96) {
     let bi = 0; for (let j = 1; j < open.length; j++) if (open[j][2] < open[bi][2]) bi = j;

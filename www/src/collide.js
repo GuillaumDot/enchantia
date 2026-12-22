@@ -61,7 +61,7 @@ blockedAt.bodyR = entityBodyR;
 export function installCollide(s, getCell) {
   s.cellAt = (x, y) => getCell(s.grid, x, y);
   s.blocked = (x, y, self) => blockedAt(s, x, y, self);
-  s.blocked.ford = (x, y, i) => (s.cellAt(x, y) & 15) === 4 && !solidAt(s, x, y, i); // seule l'eau barre (x, y), et i y a pied (npc_path.js)
+  s.ford = (x, y, i) => (s.cellAt(x, y) & 15) === 4 && !solidAt(s, x, y, i); // seule l'eau barre (x, y), et i y a pied (npc_path.js) ; sur l'état : s.blocked est remplacé par d'autres règles (society, ward_wall, flight)
   return s;
 }
 
@@ -69,7 +69,7 @@ export function installCollide(s, getCell) {
 export function swapAfterStep(s, idx, ox, oy) {
   const b = idx * ST, x = s.dv.getInt16(b + 4, true), y = s.dv.getInt16(b + 6, true), o = occupantAt(s, x, y, idx);
   if (o < 0 || !mateOf(s, o)) return false;
-  if (roomAt(ox, oy) && !roomAt(x, y)) { // le héros sort d'une maison : la recrue du seuil s'écarte, elle n'entre pas
+  if ((roomAt(ox, oy) && !roomAt(x, y)) || ((s.cellAt(ox, oy) & 15) === 4 && solidAt(s, ox, oy, o))) { // le héros sort d'une maison, ou d'une eau où elle n'a pas pied : la recrue s'écarte, elle n'y va pas
     for (const [dx, dy] of D8) if (!blockedAt(s, x + dx, y + dy, o)) { ox = x + dx; oy = y + dy; break; }
     if (roomAt(ox, oy)) return false;
   }

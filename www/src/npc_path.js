@@ -9,7 +9,7 @@ import { waterDrag } from './elem_water.js';
 const D8 = [[1, 0], [-1, 0], [0, 1], [0, -1], [1, 1], [-1, 1], [1, -1], [-1, -1]];
 const R = 18, W = 2 * R + 1, MAX_NODES = 900;
 
-const wall = (s, x, y, i) => !!(s.blocked && s.blocked(x, y) && !(s.blocked.ford && s.blocked.ford(x, y, i))); // décor seul (collide.js sans self ; i passe le gué s'il y a pied) : les êtres sont gérés par busy()
+const wall = (s, x, y, i) => !!(s.blocked && s.blocked(x, y) && !(s.ford && s.ford(x, y, i))); // décor seul (collide.js sans self ; i passe le gué s'il y a pied) : les êtres sont gérés par busy()
 
 // Case occupée par un vivant (hors soi) ou par le joueur.
 export function occupied(s, x, y, self) { // lecture brute des trois champs (state.js : gridX +4, gridY +6, bitFlags +32) : appelée à chaque pas de chacun

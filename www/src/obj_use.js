@@ -64,7 +64,7 @@ export function usesOf(s, i, o) {
   const n = getNpc(s, i, N); if (cheb(n.gridX, n.gridY, o.x, o.y) > 1) return [];
   const on = seatOf(s, i), U = usersOf(s, o.id), lying = U.some((u) => u[1] === 1), out = [];
   for (const k of DO[K]) {
-    if ((k === 'sit' || LIE.test(k)) && on && on[0] === o.id && (k === 'sit') === !on[1]) continue;
+    if (on && on[0] === o.id && k === (on[1] ? 'lie' : 'sit')) continue; // il y est déjà ainsi
     if (k === 'sit' && (lying || U.length >= (CAP[K] || 1))) continue;
     if (LIE.test(k) && U.some((u) => u[0] !== i)) continue;
     out.push({ k, label: k === 'look' && K === 'stall' ? 'Regarder l\'étal' : USE_FR[k] });

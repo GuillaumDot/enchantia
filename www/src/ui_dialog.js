@@ -94,7 +94,7 @@ function reveal(D) {
     D.ln = w.offsetTop; const y = w.offsetTop + w.offsetHeight - q.clientHeight;
     if (y > (D.hand ? q.scrollTop : Math.max(q.scrollTop, D.to)) + 1 && shouldAutoScroll(D.pin, D.drag)) follow(D, q, y + 4);
   }
-  if (q && q.isConnected) edge(D, q);
+  if (q && q.isConnected) { if (all) D.pin = isAtBottom(q.scrollTop, q.clientHeight, lowOf(D)); edge(D, q); } // tout montré d'un coup : on lit d'en haut, la suite ne tire plus la page
 }
 function head(app, D) {
   if (!D.el || !D.src) return;

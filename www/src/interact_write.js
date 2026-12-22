@@ -75,5 +75,5 @@ export function writeChoose(s, i, k) {
     const last = r ? compose(s, r).lines.slice(-1)[0] : '';
     return { text: st.trips ? `${last.replace(/^J\d+ — /, '')} Je repars dans ${Math.max(0, st.nx - s.day) || 'quelques'} jours. Une copie de ma carte, si tu veux.` : 'Je n\'ai encore couru que mon coin de pays. Bientôt, je pars.' };
   }
-  return { text: '' };
+  return null; // une autre clé en « w_ » : le garde (interact_ward.js)
 }

@@ -15,7 +15,7 @@ const MOD = {
   bookshelf: { hp: 60, dt: 1, burn: true, furniture: true, block: true, cover: 2 }, cupboard: { hp: 60, dt: 1, burn: true, furniture: true, block: true, cover: 2 },
   alchemy_table: { hp: 50, dt: 1, burn: true, furniture: true, cover: 1 },
   castle_wall: { hp: 500, dt: 16, burn: false, block: true, cover: 2 }, castle_gate: { hp: 420, dt: 12, burn: false, block: true, cover: 2, door: true, gate: true },
-  house: { hp: 360, dt: 8, burn: true, block: true, cover: 2, bed: true }, well: { hp: 260, dt: 10, burn: false, block: true, cover: 1, water: true },
+  well: { hp: 260, dt: 10, burn: false, block: true, cover: 1, water: true },
   wood_pile: { hp: 140, dt: 3, burn: true, block: true, cover: 1 }, signpost: { hp: 60, dt: 1, burn: true, block: false, sign: true },
   road: { hp: 200, dt: 12, burn: false, block: false, road: true }, door: { hp: 90, dt: 3, burn: true, block: true, cover: 2, door: true }
 };

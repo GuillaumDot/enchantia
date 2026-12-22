@@ -8,7 +8,7 @@ import { getNpc, setNpc } from './state.js';
 import { getCell, setCell } from './grid.js';
 import { heightAt } from './relief.js';
 import { SETTLEMENTS, townCell, TC } from './settlement.js';
-import { placeModule } from './building.js';
+import { placeModule } from './building.js'; import { occupantAt } from './collide.js';
 import { townOf, townTake, stockOf } from './economy.js';
 
 const OCC = 1 << 20, N = {}, FL = MATH_CAPS.FLAGS;
@@ -67,11 +67,13 @@ function finish(s, q) {
 export function advanceSite(s, id, h = 1) {
   const q = sitesOf(s).find((o) => o.id === id); if (!q) return { ok: false };
   const H = BUILD_CATALOG[q.kind].hours; q.p = Math.min(H, q.p + h);
+  if (q.p >= H && occupantAt(s, q.x, q.y) >= 0) return { ok: true, done: false, pct: 99 }; // quelqu'un s'y tient : on attend qu'il s'écarte
   if (q.p >= H) { finish(s, q); return { ok: true, done: true, pct: 100 }; } return { ok: true, done: false, pct: Math.round(q.p * 100 / H) };
 }
 // Le héros donne une heure au chantier : la fatigue vient, la caisse paie un cuivre s'il lui en reste.
 export function helpSite(s, idx, id) {
   const q = sitesOf(s).find((o) => o.id === id); if (!q) return { ok: false, text: 'Le chantier est fini.' };
+  if (occupantAt(s, q.x, q.y) >= 0) return { ok: false, text: 'Il faut dégager la place d\'abord.' };
   const n = getNpc(s, idx, N); if (n.fatigue > 230) return { ok: false, text: 'Tu ne tiens plus debout.' };
   const t = townOf(s, q.tid), pay = t && t.c >= 1 ? 1 : 0, L = BUILD_CATALOG[q.kind].label.toLowerCase(); if (pay) t.c -= 1;
   setNpc(s, idx, { fatigue: Math.min(255, n.fatigue + BUILD_CFG.tire), copper: n.copper + pay });

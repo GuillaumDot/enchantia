@@ -68,9 +68,10 @@ function next(s, W, i, r) { // l'étape est finie : l'objet change, puis la suiv
 export function stepJobWorld(s, clk) {
   if (!clk || !s.grid || !s.rt || s.playerIdx < 0 || !s.blocked) return 0;
   const W = works(s), p = getNpc(s, s.playerIdx, P), now = s.day * 1440 + s.minute, px = p.gridX, py = p.gridY;
-  for (const [i, r] of W) { if (r.hero) continue; const q = s.rt[i], f = getNpc(s, i, N).bitFlags; if (!q || q.act !== 'work' || q.in || !(f & FL.ALIVE) || f & (FL.COMBAT | FL.FLEE | FL.ASLEEP | FL.PRISON)) stop(s, W, i, r, 'left'); }
+  const busy = (i) => !!(s.mind && s.mind[i]); // il a une course à lui (marché, malade à veiller : mind.js) : l'ouvrage attend
+  for (const [i, r] of W) { if (r.hero) continue; const q = s.rt[i], f = getNpc(s, i, N).bitFlags; if (!q || busy(i) || q.act !== 'work' || q.in || !(f & FL.ALIVE) || f & (FL.COMBAT | FL.FLEE | FL.ASLEEP | FL.PRISON)) stop(s, W, i, r, 'left'); }
   for (let i = 0; i < s.npcCount; i++) {
-    const q = s.rt[i]; if (!q || q.act !== 'work' || q.in || i === s.playerIdx) continue;
+    const q = s.rt[i]; if (!q || q.act !== 'work' || q.in || i === s.playerIdx || busy(i)) continue;
     const n = getNpc(s, i, N), e = s.ext[i], r = W.get(i); if (!(n.bitFlags & FL.CIVIL) || !(n.bitFlags & FL.ALIVE) || Math.abs(n.gridX - px) > JOB_WORLD.near || Math.abs(n.gridY - py) > JOB_WORLD.near) { if (r) stop(s, W, i, r, 'far'); continue; }
     if (!r) {
       if (q.jobAt > now || !e || e.follow || e.jb !== undefined || e.bs !== undefined) continue; q.jobAt = now + JOB_WORLD.rest;

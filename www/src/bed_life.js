@@ -57,7 +57,7 @@ export function useBed(s, i, x, y, k = 'sleep') {
   const e = s.ext[i] || {}, go = () => useObj(s, i, o, k);
   for (let j = 0; j < s.npcCount; j++) { const n = getNpc(s, j, N); if (j !== i && j !== e.spouse && n.gridX === x && n.gridY === y && n.bitFlags & FL.ALIVE) return { ok: false, text: 'Le lit est occupé.' }; }
   if (INN.test(r.type)) return k === 'lie' ? go() : rentBed(s, i, r, k, go);
-  const free = mine(s, r) || (e.kl || []).includes(r.id) || (r.type === 'barracks' && (e.unit !== undefined || e.guet));
+  const J = s.soc && s.soc.jail, free = (J && J.rid === r.id && i === s.playerIdx) || mine(s, r) || (e.kl || []).includes(r.id) || (r.type === 'barracks' && (e.unit !== undefined || e.guet));
   if (!free && witness(s, r, i)) return { ok: false, text: 'Ce n\'est pas ton lit, et l\'on te regarde.' };
   return go();
 }

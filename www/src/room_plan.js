@@ -21,7 +21,7 @@ export const PLANS = {
   manor: [BED, HEARTH, CHEST, TABLE(4), BED, BOOKS, CUP, RUG, CANDLE, CANDLE],
   farm: [BED, HEARTH, CHEST, TABLE(3), BED, BARREL, CRATE],
   cabin: [BED, HEARTH, CHEST, TABLE(2), BED],
-  tavern: [W('int_table_wood', 'bar', 'B', 1.25), W('prop_barrel', 'store', 'C'), HEARTH, TABLE(4), TABLE(4), TABLE(3), W('prop_barrel_02', 'store', 'CF'), W('int_cupboard', 'store', 'SF'), CANDLE], // la salle d'abord : comptoir, tables et bancs
+  tavern: [W('int_table_wood', 'bar', 'B', 1.25), BED, HEARTH, TABLE(4), W('prop_barrel', 'store', 'C'), TABLE(4), TABLE(3), W('prop_barrel_02', 'store', 'CF'), W('int_cupboard', 'store', 'SF'), CANDLE], // la salle d'abord : comptoir, le lit de l'aubergiste, qui se loue quand il est debout (bed_life.js), l'âtre, une table
   smithy: [W('forge_master', 'forge', 'BS', 0.8), W('int_table_wood', 'store', 'CS'), BENCH, BARREL, CHEST],
   temple: [W('shrine_z1', 'altar', 'B', 0.9), W('int_chest', 'chest', 'BSC', 0.8), BENCH, BENCH, BENCH, BENCH, W('int_candelabra', 'store', 'C'), W('int_candelabra', 'store', 'C'), RUG, CANDLE, CANDLE],
   barracks: [BED, BED, BED, W('haystack', 'bed', 'SC', 0.42), CHEST, W('int_cupboard', 'store', 'BS'), TABLE(2), W('prop_barricade', '', 'F', 0.5)], // dortoir : trois lits, une paillasse, le coffre de la chambrée (barracks.bunkFor)
@@ -41,7 +41,7 @@ export const PLANS = {
 const BANNER = W('banner_z5', '', 'BC', 0.7), ANVIL = W('forge_anvil', 'forge', 'SC', 0.9);
 PLANS.more = {
   house: [[2, BOOKS], [2, CANDLE], [3, CANDLE]], manor: [[2, BED], [3, BANNER], [3, BOOKS]], farm: [[1, CUP]], cabin: [[1, CUP]],
-  tavern: [[0, BED], [1, BED], [1, CANDLE], [2, BED], [3, BANNER]], // les lits qu'on loue, celui de l'aubergiste d'abord (bed_life.js)
+  tavern: [[1, BED], [1, CANDLE], [2, BED], [3, BANNER]], // d'autres lits à louer
   smithy: [[0, ANVIL], [1, CRATE], [2, W('prop_barricade', '', 'F', 0.5)]],
   temple: [[1, BOOKS], [2, BENCH], [2, BENCH]], barracks: [[2, BED], [2, BANNER], [3, BED]]
 };

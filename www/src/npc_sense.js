@@ -58,7 +58,7 @@ export function emitSound(s, x, y, power = 6, kind = 'noise', src = -1) {
   for (let i = 0; i < s.npcCount; i++) {
     if (i === s.playerIdx) continue;
     const k = hearScore(s, i, snd); if (k < NPC_SENSE.turn) continue;
-    if (getNpc(s, i, O).bitFlags & FL.ASLEEP) { if (k >= NPC_SENSE.wake) { wakeUp(s, i, src); if (s.rt && s.rt[i]) s.rt[i].wk = t + 600; n++; } continue; }
+    if (getNpc(s, i, O).bitFlags & FL.ASLEEP) { if (k >= NPC_SENSE.wake && !((s.ext[i] || {}).ko > t)) { wakeUp(s, i, src); if (s.rt && s.rt[i]) s.rt[i].wk = t + 600; if (s.wd && s.wd.doze) delete s.wd.doze[i]; n++; } continue; }
     E.set(i, { x, y, kind, src, t }); n++;
   }
   return n;
