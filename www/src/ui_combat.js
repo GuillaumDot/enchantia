@@ -34,10 +34,10 @@ function ui(app) {
   const ring = new THREE.RingGeometry(0.62, 0.8, 32, 1, Math.PI * 0.72, Math.PI * 1.56).rotateX(-Math.PI / 2); // ouvert sur 100° : le dos
   for (let i = 0; i < MAX; i++) { // pool fixe : zéro allocation en jeu
     const m = new THREE.Mesh(ring, new THREE.MeshBasicMaterial({ transparent: true, depthWrite: false, opacity: 0.8 }));
-    m.renderOrder = 5; m.visible = false; app.ctx.scene.add(m); U.rings.push(m);
+    m.renderOrder = 5; m.visible = false; m.layers.set(5); app.ctx.scene.add(m); U.rings.push(m);
   }
   U.line = new THREE.Mesh(new THREE.PlaneGeometry(1, 0.16).rotateX(-Math.PI / 2).translate(0.5, 0, 0), new THREE.MeshBasicMaterial({ color: 0xd8432c, transparent: true, depthWrite: false, depthTest: false }));
-  U.line.renderOrder = 6; U.line.visible = false; app.ctx.scene.add(U.line);
+  U.line.renderOrder = 6; U.line.visible = false; U.line.layers.set(5); app.ctx.scene.add(U.line);
   return (app.cui = U);
 }
 

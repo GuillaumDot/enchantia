@@ -28,7 +28,8 @@ Un nouvel outil s'inscrit ici, pas dans `CLAUDE.md`.
 | Objets en l'air ou enterrés dans une vraie partie (bornes, charrettes, ruines, pièces des bourgs, êtres) | `node tools/pw/afloat.mjs [--at x,y] [--sites] [--root /tmp/base]` |
 | Touches du pouce droit avant/après (exploration, combat, voix, viser, Tout) | `node tools/pw/hud.mjs /tmp/cap/x [--root /tmp/base] [--only combat] [--dpr 2]` |
 | Cinéma du combat dans une vraie partie : zoom puis dézoom d'entrée, réplique, riposte (boutons pressés) | `node tools/pw/cine.mjs /tmp/cine [--dpr 2] [--only dezoom] [--trace]` |
-| Fluidité de la caméra sous Node : à-coups (départ sec, arrêt net, saut de focale) du cadrage du combat, des plans, des dialogues, du zoom ; avant/après | `node tools/camfeel.mjs [--base /tmp/base] [--only 'cadrage\|coups'] [--trace dialogue --at 1.0]` |
+| Scènes de la caméra dans une vraie partie : arrivée dans un lieu, panorama, contre-champ, téléphone posé, vainqueur, mort | `node tools/pw/scenes.mjs /tmp/sc [--only 'arrivee\|calme'] [--dpr 2]` |
+| Fluidité de la caméra sous Node : à-coups (départ sec, arrêt net, saut de focale) du cadrage du combat, des plans, des dialogues, du zoom, des scènes (arrivée, victoire, mort, calme) ; avant/après | `node tools/camfeel.mjs [--base /tmp/base] [--only 'cadrage\|coups'] [--trace dialogue --at 1.0]` |
 | Vrais enregistrements libres -> www/audio/*.mp3 : coupe, hauteur, niveau, boucles sans couture, crédits… | `node tools/audio_import.mjs` (options : en-tête du fichier) |
 | Quel vrai enregistrement devient quelle clé du jeu (lu par tools/audio_import.mjs), et ses crédits… | `node tools/audio_plan.mjs` (options : en-tête du fichier) |
 | Chronique d'une partie sous Node : ce dont l'île se souvient après N jours (memo.js), héros et noirs… | `node tools/chronicle.mjs` (options : en-tête du fichier) |

@@ -24,7 +24,7 @@ import { watchTalk } from './gfx_talk_shots.js';
 const N = {}, P = {}, C = {}, T = {}, H = {};
 const PUNCH_S = 0.08, SOFT_MAX = 2.2, K_W = 6, FADE_S = 0.35, CUT = 60; // battement de focale (s) ; départ au plus 2,2 fois plus vif ; raideurs qui glissent ; fondu de sortie (s) ; vue de jeu partie si loin (m) : on coupe
 const HAND = { fight: 0.6, talk: 0.45, scene: 0.4, focus: 0.3 }; // main humaine par genre de plan (cam_feel.handheld)
-const READ = /^(read|board|pick)$/, IMPACT = ['impact', ...FIGHT_SHOTS], FAR = 5; // m : au-delà, c'est un tir ou un jet
+const READ = /^(read|board|pick)$/, IMPACT = ['impact', ...FIGHT_SHOTS], FAR = 5, WALK = { walk: 1 }; // m : au-delà, c'est un tir ou un jet
 
 export const cineMode = (s) => (s && s.settings && s.settings.cine !== undefined ? s.settings.cine | 0 : 2);
 
@@ -104,7 +104,7 @@ export function feedShots(app, ev) {
   const ctx = app && app.ctx, s = app && app.state; if (!ctx || !ctx.camera || !ctx.cam || !s) return null;
   const S = ctx.cine || initShots(app); if (!ev || !ev.length) return null;
   feedFeel(app, ev); if (feedScene(S, s, ev, cineMode(s))) return S.kind; // mort du héros, panorama : la scène prend l'image ; la victoire attend son tour (S.win)
-  if (!free(S, s)) { for (const e of ev) if (e.t === 'cine_focus' && e.read) focusOn(app, e.idx >= 0 ? e.idx : { x: e.x, y: e.y }, e.k, e.sec, e); return S.on ? S.kind : null; } // réglage Aucun : seule la lecture zoome
+  if (!free(S, s)) { S.win = null; for (const e of ev) if (e.t === 'cine_focus' && e.read) focusOn(app, e.idx >= 0 ? e.idx : { x: e.x, y: e.y }, e.k, e.sec, e); return S.on ? S.kind : null; } // réglage Aucun : seule la lecture zoome
   for (const e of ev) { // demandé par le cœur pur : focus explicite, nouvelle entendue « importante » (fil dialogues, lvl 2)
     if (e.t === 'cine_focus') focusOn(app, e.idx >= 0 ? e.idx : { x: e.x, y: e.y }, e.k, e.sec, e); else if (e.t === 'heard' && e.lvl >= 2 && e.by >= 0) focusOn(app, e.by, e.lvl, 1.6, { heard: 1 }); }
   const cue = fightCue(ev, cineMode(s), s.playerIdx);
@@ -137,7 +137,7 @@ export function focusOn(app, who, k = 2, sec = 1.7, opt = {}) {
   const ctx = app && app.ctx, s = app && app.state; if (!ctx || !ctx.cam || !s) return false;
   const S = ctx.cine || initShots(app), idx = typeof who === 'number' ? who : -1;
   if (!(k >= 2)) { if (S.on && S.mode === 'focus' && (idx < 0 || S.b === idx || S.b < 0)) S.on = false; return false; } // k 1 : simple bulle, ou fin du focus tenu
-  if (s.combat || !free(S, s, opt.read || opt.pick) || (S.on && S.mode !== 'focus')) return false;
+  if (s.combat || !free(S, s, opt.read || opt.pick) || (S.on && S.mode !== 'focus' && !(S.mode === 'scene' && (opt.read || opt.pick)))) return false; // un écrit ou une serrure passe avant une arrivée
   if (idx >= 0) { if (!readBeing(S, idx, S.B, true)) return false; }
   else if (who && who.x >= 0) { const B = S.B; B.x = who.x * 2; B.z = who.y * 2; B.y = hAt(ctx, B.x, B.z); B.h = opt.h || 0.7; B.up = +opt.up || 0; } else return false;
   const kind = opt.pick ? 'pick' : opt.read ? (idx >= 0 ? 'read' : 'board') : 'focus', a = kind === 'pick' ? opt.by ?? s.playerIdx : kind === 'board' ? s.playerIdx : -1; // lire un panneau : le héros devant la chose lue ; crocheter (pick_fx.js) : opt.by devant la serrure
@@ -163,10 +163,10 @@ export function stepShots(ctx, gyaw, gel, gd) {
   if (sc && !sc.dead && s.combat && S.sc === sc) S.on = false; // on l'attaque : fini de flâner
   const heir = !!(sc && sc.dead && S.t > 2 && !S.app.dead); if (heir) S.on = false; // l'héritier a pris la suite, écran au noir : on coupe
   if (S.on) { S.t += dt; if (S.mode !== 'talk' && S.t > S.life && !(S.sc && (S.sc.calm || (S.sc.dead && S.app.dead))) && !nextBeat(S)) S.on = false; }
-  if (ok || (sc && sc.walk)) stepScene(S, s, cineMode(s), ok); // on arrive quelque part, ou le téléphone est posé
+  if (ok || free(S, s, 0, WALK)) stepScene(S, s, cineMode(s), ok); // on arrive quelque part (même au joystick), ou le téléphone est posé
   if (S.on && S.a >= 0 && !readBeing(S, S.a, S.A, false, dt) && S.mode !== 'fight' && S.mode !== 'scene') S.on = false; // l'attaquant peut sortir du champ, pas l'interlocuteur
   if (S.on && S.b >= 0 && !readBeing(S, S.b, S.B, false, dt)) S.on = false;
-  sceneClasses(S);
+  sceneClasses(S, dt);
   if (!S.on && (!S.live || heir || Math.hypot(S.X.tx - G.tx, S.X.tz - G.tz) > CUT)) return S.live ? release(S) : false; // héros ailleurs (voyage) : pas de survol du pays
   const Y = S.Y, VY = S.VY, tr = S.tr;
   if (!S.live) { S.live = true; const still = !(dt > 0) || Math.hypot(G.tx - L.tx, G.tz - L.tz) > 2; for (const k of KEYS) { X[k] = Y[k] = still ? G[k] : L[k]; V[k] = VY[k] = still ? 0 : (k === 'yaw' ? wrap(G[k] - L[k]) : G[k] - L[k]) / dt; } } // le plan part de l'image d'avant, avec l'élan de la vue de jeu

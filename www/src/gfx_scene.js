@@ -19,6 +19,9 @@ const CSS = `.cine-bar{position:fixed;left:0;right:0;height:calc(7vh * var(--cb,
 .cine-title span{font-style:italic;font-size:13.5px;color:#d8c49a;letter-spacing:.04em}
 .cine-scene .dy:not(.on){visibility:hidden}.cine-scene .dy.on{transition:opacity 1.6s 2.4s,visibility 0s 2.4s}`; // le plan respire : étiquettes et indices s'effacent, les boutons restent (sauf pendant une scène)
 
+const PANEL = ['bd', 'loot', 'pk', 'rd', 'seal-fan'].map((c) => `.${c}:not([hidden])`).join() + ',.win:not(.hidden)'; // panneau, fouille, serrure, lecture, Sceau, fenêtres
+const busy = (S) => !!(S.body && S.body.querySelector && S.body.querySelector(PANEL)); // une fenêtre est ouverte : pas de scène
+
 // Bandes, voile et titre ; écoute les touchers. Appelé une fois par gfx_shots.initShots.
 export function sceneDom(S) {
   const ctx = S.ctx; if (typeof document === 'undefined' || !ctx.canvas || !ctx.canvas.addEventListener) return;
@@ -32,9 +35,11 @@ export function sceneDom(S) {
 }
 
 // Classes de la page selon le plan en cours (à chaque image, écrites seulement quand elles changent).
-export function sceneClasses(S) {
+export function sceneClasses(S, dt) {
+  const on = S.bare = S.on && S.mode !== 'focus'; // bare : les repères au sol (anneaux du ciblage et du combat) s'effacent (gfx_passes.js)
+  if (S.tl > 0 && (S.tl -= dt) <= 0 && S.titleEl) S.titleEl.classList.remove('on'); // le nom du lieu dure le temps de la caméra
   if (!S.body) return;
-  const on = S.on && S.mode !== 'focus', sc = on && S.mode === 'scene', hide = sc && !(S.sc && S.sc.k === 'vainqueur'), calm = sc && !!(S.sc && S.sc.calm);
+  const sc = on && S.mode === 'scene', hide = sc && !(S.sc && S.sc.k === 'vainqueur'), calm = sc && !!(S.sc && S.sc.calm);
   if (on !== S.bar) { S.bar = on; S.body.classList.toggle('cine-on', on); }
   if (hide !== S.hid) { S.hid = hide; S.body.classList.toggle('cine-scene', hide); }
   if (calm !== S.clm) { S.clm = calm; S.body.classList.toggle('cine-calm', calm); }
@@ -42,9 +47,9 @@ export function sceneClasses(S) {
 
 // Le nom du lieu s'inscrit, puis s'efface.
 export function placeTitle(S, name, sub, sec = 4.6) {
-  S.title = name; S.sub = sub; const el = S.titleEl; if (!el || !name) return;
+  S.title = name; S.sub = sub; S.tl = sec; const el = S.titleEl; if (!el || !name) return;
   el.textContent = ''; for (const [t, x] of [['b', name], ['i', ''], ['span', sub || '']]) { const d = document.createElement(t); d.textContent = x; el.appendChild(d); }
-  void el.offsetWidth; el.classList.add('on'); clearTimeout(S.titleT); S.titleT = setTimeout(() => el.classList.remove('on'), sec * 1000);
+  void el.offsetWidth; el.classList.add('on');
 }
 
 // Lot d'événements : la scène qui en naît (mort du héros, panorama, victoire). Vrai si elle prend l'image.
@@ -55,20 +60,21 @@ export function feedScene(S, s, ev, mode) {
   if (c.title) placeTitle(S, c.title, c.sub);
   if (mode < 2 && !c.q[0].dead) return false; // sobre : le nom du lieu, sans mouvement de caméra
   if (c.after) { S.kill = null; if (!(S.ctx.cam.interior > 0)) S.win = c.q; return false; } // la victoire suit le plan du dernier coup (gfx_shots.feedShots)
-  if (S.ctx.cam.interior > 0 && !c.q[0].dead) return false;
+  if ((S.ctx.cam.interior > 0 || busy(S)) && !c.q[0].dead) return false;
   return S.play(c.q);
 }
 
 // Par image, au repos (ni plan ni dialogue) : arrivée dans un lieu, caméra contemplative.
 export function stepScene(S, s, mode, free) {
   const app = S.app, sc = S.on && S.mode === 'scene' ? S.sc : null, idle = s.idleIn || 0;
-  if (sc && sc.calm) { if (!(idle > 1) || s.combat || (app.talkIdx >= 0 && app.dlg && app.dlg.src)) { S.on = false; S.q.length = 0; } else if (S.t > S.life) { S.calmN++; if (threatened(s) || !S.play([calmPlan(s, S.calmN)])) S.on = false; } return; }
-  if (S.on || mode < 1 || s.combat || !(s.playerIdx >= 0)) return;
-  if ((S.scT = (S.scT || 0) + 1) % 10) return; // six fois par seconde suffit
+  if (sc && !((S.bzT = (S.bzT || 0) + 1) % 10) && busy(S)) { S.on = false; return; } // il ouvre une fenêtre : la vue de jeu
+  if (sc && sc.calm) { if (!(idle > 1) || s.combat || (app.talkIdx >= 0 && app.dlg && app.dlg.src)) { S.on = false; S.q.length = 0; } else if (S.t > S.life) { S.calmN++; if (threatened(s) || !S.play([calmPlan(s, S.calmN)])) S.on = false; } if (!S.on) return; } // elle flâne aussi pendant une longue marche : arriver quelque part se voit quand même
+  if ((S.on && !(sc && sc.calm)) || mode < 1 || app.sceneOff || s.combat || !(s.playerIdx >= 0)) return; // sceneOff : les outils de capture se téléportent et ne touchent jamais l'écran (tools/pw/lib.mjs)
+  if ((S.scT = (S.scT || 0) + 1) % 10 || busy(S)) return; // six fois par seconde suffit
   const p = getNpc(s, s.playerIdx, N), out = !(S.ctx.cam.interior > 0) && !(app.dlg && app.dlg.src);
   if (out && !app.creating && !closeEyes.open() && (p.gridX !== S.px || p.gridY !== S.py)) { // changé de case : est-on arrivé quelque part ?
     S.px = p.gridX; S.py = p.gridY; const t = arriveAt(s, p.gridX, p.gridY);
     if (t && !threatened(s)) { markSeen(s, t.id); const c = arrivalPlan(s, t); placeTitle(S, c.title, c.sub); if (mode > 1 && !t.in && (free || Math.abs(wrap(Math.atan2(p.gridX - t.x, p.gridY - t.y) - S.G.yaw)) < 1)) S.play(c.q); return; } // au milieu du lieu (réveil, voyage), ou s'il y va au joystick en lui tournant le dos : le nom seul
   }
-  if (mode > 1 && out && free && idle > SCENE.IDLE && !app.gpuPaused && !threatened(s)) S.play([calmPlan(s, (S.calmN = 0))]);
+  if (!S.on && mode > 1 && out && free && idle > SCENE.IDLE && !app.gpuPaused && !threatened(s)) S.play([calmPlan(s, (S.calmN = 0))]);
 }

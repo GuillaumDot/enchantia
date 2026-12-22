@@ -12272,6 +12272,11 @@ await test('Réalisateur : arrivée qui se regarde en marchant, tour du dernier 
   assert(S.play(ar(20, 2)) && S.mode === 'scene' && S.kind === 'arrivee', 'arrivée : ' + S.kind); W.run(1); app.joy = { touch: 1 }; W.run(1.5); assert(S.on && Math.abs(wrap(S.X.yaw - S.G.yaw)) < 0.45, 'au joystick, la vue reste dans l\'axe du jeu : ' + wrap(S.X.yaw - S.G.yaw).toFixed(2)); app.joy = null;
   W.run(12); assert(!S.on && !S.live && ctx.camera.fov === 30, 'fin de l\'arrivée : la vue de jeu, exacte');
   app.joy = { touch: 1 }; assert(!W.GS.feedShots(app, [{ t: 'hit', a: foes[0], d: me, dmg: 1 }]), 'le joystick interdit les autres plans'); app.joy = null;
+  { // il marche au joystick vers un lieu inconnu, face à lui : le nom s'inscrit et la caméra le découvre ; dos tourné : le nom seul
+    const t = (M.repute || await import(SRC + 'repute.js')).PLACES.find((p) => p.kind !== 'mark'), at = (a) => { const r = t.r + 4, x = Math.round(t.x + Math.sin(a) * r), y = Math.round(t.y + Math.cos(a) * r); setNpc(s, me, { gridX: x, gridY: y }); W.mesh(me).position.set(x * 2, 0, y * 2); W.hx = x * 2; W.hz = y * 2; };
+    app.joy = { touch: 1 }; at(S.G.yaw + 0.2); W.run(1); assert(!S.on && !S.title, 'lieu connu : rien'); s.settings.vu = s.settings.vu.filter((i) => i !== t.id); at(S.G.yaw); W.run(0.6); assert(S.on && S.kind === 'arrivee' && S.title === t.name && s.settings.vu.includes(t.id), 'arrivée en marchant : ' + S.kind + ' ' + S.title); W.run(12);
+    s.settings.vu = s.settings.vu.filter((i) => i !== t.id); S.title = ''; at(S.G.yaw + Math.PI); W.run(0.6); assert(!S.on && S.title === t.name, 'en marchant dos au lieu : le nom seul'); app.joy = null; at(0); setNpc(s, me, { gridX: 20, gridY: 20 }); W.mesh(me).position.set(40, 0, 40); W.hx = W.hz = 40; W.run(1);
+  }
   // dernier ennemi
   setNpc(s, foes[0], { gridX: 22, gridY: 20 }); s.combat = { n: 2, slots: Int32Array.from([me, foes[0]]), turn: 0 }; W.run(1); setNpc(s, foes[0], { hp: 0, bitFlags: FL.DEAD });
   W.GS.feedShots(app, [{ t: 'hit', a: me, d: foes[0], dmg: 60 }, { t: 'death', idx: foes[0], by: me }]); assert(S.kind === 'orbite' && app.slow > 0.5, 'le dernier tombe : la caméra tourne, le temps ralentit (' + S.kind + ')');
@@ -12296,8 +12301,10 @@ await test('Dialogues filmés : ton de la réplique, menace en contre-plongée, 
   const line = (x) => { app.dlg.full = x; app.dlg.shown = 0; }; say(2); assert(S.on && CS.TALK_SHOTS.includes(S.kind), 'ouverture : ' + S.kind);
   line('La route du nord est coupée depuis trois jours, et personne ne vient. '.repeat(3)); const seen = new Set(); for (let k = 0; k < 50; k++) { say(0.2); seen.add(S.kind); } assert(seen.has('ecoute') && seen.size >= 3, 'longue tirade : on voit le héros écouter, puis on revient (' + [...seen] + ')');
   line('Recule, chien !'); say(0.5); assert(S.kind === 'menace', 'il gronde : ' + S.kind); line('Tu pars seul ?'); say(2); assert(S.kind !== 'menace' && S.kind !== 'ecoute', 'question : sur lui d\'abord'); say(4); assert(S.kind === 'ecoute', 'puis sur le héros, qui va répondre : ' + S.kind);
-  W.run(9); assert(S.on && S.kind !== 'ecoute', 'il hésite : on revient à eux'); app.talkIdx = -1; app.dlg.src = null; W.run(8); assert(!S.on && !S.live, 'dialogue fermé');
-  const g = await src('render3d'), m = await src('main'); assert(/ctx\.cine && ctx\.cine\.on \? 0\.08/.test(g) && /app\.tk = 0\.3/.test(m), 'grille du combat effacée pendant un plan ; ralenti connu de la caméra');
+  W.run(9); assert(S.on && S.kind !== 'ecoute', 'il hésite : on revient à eux');
+  const pm = W.mesh(W.me), nm = W.mesh(pal), to = Math.atan2(nm.position.x - pm.position.x, nm.position.z - pm.position.z); pm.rotation.y = to + Math.PI; line('Alors, tu réponds ?'); say(6); assert(S.kind !== 'ecoute', 'il lui tourne le dos : pas de plan sur sa nuque');
+  (await import(SRC + 'body_fx.js')).stepTalkBody(app, 1 / 60, true); assert(Math.abs(M.cine_move.wrap(pm.userData.mv.yaw - to)) < 0.01, 'le héros se tourne vers celui qui lui parle'); app.talkIdx = -1; app.dlg.src = null; W.run(8); assert(!S.on && !S.live, 'dialogue fermé');
+  const g = await src('render3d'), m = await src('main'); assert(/ctx\.cine\.bare \? 1 : 33/.test(await src('gfx_passes')) && /layers\.set\(5\)/.test(await src('interact_fx')) && /layers\.set\(5\)/.test(await src('ui_combat')) && /ctx\.cine && ctx\.cine\.on \? 0\.08/.test(g) && /app\.tk = 0\.3/.test(m), 'grille du combat et repères au sol effacés pendant un plan ; ralenti connu de la caméra');
 });
 // <<< tests caméra vivante
 const ok = results.filter((r) => r[0]).length;

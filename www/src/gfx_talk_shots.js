@@ -7,6 +7,8 @@ import { talkPlan, talkTurnCam, toneOf } from './cine_talk.js';
 const N = {}, O = { n: 0, shown: 0, t: 0, said: 0, stage: 0, ask: false };
 const hostile = (s, i) => !!(getNpc(s, i, N).bitFlags & MATH_CAPS.FLAGS.HOSTILE) || ((s.ext[i] || {}).op | 0) <= -30; // il en veut au héros (npc_bonds)
 
+const faces = (a, b) => a.ry === undefined || Math.cos(a.ry - Math.atan2(b.x - a.x, b.z - a.z)) > 0.2;
+
 export function watchTalk(S, s, dt) { // D = réalisateur (S.begin, S.choose, S.feel posés par gfx_shots)
   const app = S.app, D = app.dlg, idx = app.talkIdx === undefined ? -1 : app.talkIdx, open = idx >= 0 && D && D.src && !s.combat;
   if (!open) { if (S.mode === 'talk') { S.on = false; S.mode = ''; } S.hush = false; return; }
@@ -33,6 +35,7 @@ function inLine(S, s, D, dt) { // la réplique court, ou l'on attend : contre-ch
   O.n = D.full.length; O.shown = D.shown; S.tkE = D.shown >= O.n ? S.tkE + dt : 0;
   O.t = S.t; O.said = S.tkE; O.stage = S.tkS || 0; O.ask = !!S.tkP && toneOf(D.full) === 'ask';
   const to = talkTurnCam(O); if (to < 0) return;
+  if (to >= 1 && to <= 2 && !faces(S.A, S.B)) return; // il tourne le dos (assis, au travail) : pas de contre-champ sur sa nuque
   S.tkS = to; if (to === 1 || to === 2) S.choose(['ecoute', 'deux'], 0); else S.choose(to === 3 ? ['deux', 'champ'] : ['proche', 'champ', 'deux'], 0);
   S.feel(0.3);
 }
