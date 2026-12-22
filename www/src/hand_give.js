@@ -1,4 +1,4 @@
-// www/src/hand_item.js — L'objet qu'une main tend et que l'autre prend (rendu). Le modèle est celui de l'objet au sol (gfx_gear_show,
+// www/src/hand_give.js — L'objet qu'une main tend et que l'autre prend (rendu). Le modèle est celui de l'objet au sol (gfx_gear_show,
 // gfx_ground_items, gfx_ground_kit) : une miche, une hachette, un lingot, une fiole ; les pièces passent dans une bourse, ce qui n'a pas
 // de modèle dans un paquet ficelé. À la taille d'une main et lisible à la caméra de jeu (un petit objet grossi jusqu'à ×1,4, une matière en
 // vrac réduite). Les objets vivent dans la scène, pas dans l'os : rien à rattacher au changement de LOD. Ils sont réutilisés, un par clé et

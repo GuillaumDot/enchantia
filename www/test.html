@@ -1154,10 +1154,10 @@ Object.assign(EXPORTS, {
   gfx_gear_show: 'gearShow' });
 // <<< équipement modelé
 // >>> gestes à deux : listes ajoutées à part, pour ne pas heurter les lignes partagées (tools/addmod.mjs)
-CORE.push('duo'); ALL.push('duo', 'hand_item', 'duo_near', 'duo_fx');
+CORE.push('duo'); ALL.push('duo', 'hand_give', 'duo_near', 'duo_fx');
 Object.assign(EXPORTS, {
   duo: 'DUO duoOf duoList duoStep waitBeat',
-  hand_item: 'HAND handItem',
+  hand_give: 'HAND handItem',
   duo_near: 'stepNear',
   duo_fx: 'stepDuo feedDuo' });
 // <<< gestes à deux
@@ -6145,7 +6145,7 @@ await test('Gestes de la simulation : clips nouveaux, posture d\'abord, relevé 
   assert(/stepWaiting\(s, clk\)/.test(sc) && /feedSimAnim\(app, ev\)/.test(al) && /stepSimAnim\(ctx, s, dt\)/.test(al) && /rigFirst/.test(ha) && /rigLast/.test(ha), 'branchements');
 });
 await test('Gestes à deux : sens des échanges, un par couple, mains calées, objet qui passe, coupé net ; client chez l\'autre ; dialogue ; courses', async () => {
-  const D = M.duo, AL = await import(SRC + 'anim_lib.js'), HI = await import(SRC + 'hand_item.js'), FX = await import(SRC + 'duo_fx.js'), NR = await import(SRC + 'duo_near.js'), LO = await import(SRC + 'loco.js'), AS = await import(SRC + 'anim_sim.js'), LV = await import(SRC + 'anim_live.js');
+  const D = M.duo, AL = await import(SRC + 'anim_lib.js'), HI = await import(SRC + 'hand_give.js'), FX = await import(SRC + 'duo_fx.js'), NR = await import(SRC + 'duo_near.js'), LO = await import(SRC + 'loco.js'), AS = await import(SRC + 'anim_sim.js'), LV = await import(SRC + 'anim_live.js');
   const RT = await import(SRC + 'npc_routine.js'), GE = await import(SRC + 'gesture.js'), IN = await import(SRC + 'interact_npc.js'), MD = await import(SRC + 'mind.js'), has = (n) => !!AL.LIB[n] || n === 'heal_ally';
   // le sens convenu avec le troc : qui donne, qui reçoit
   const of = (e) => D.duoOf(e, 0), P = (d) => d.beats.map((b) => b.k + ':' + (b.from ? d.b : d.a) + '>' + (b.from ? d.a : d.b) + ':' + (b.item || '')).join(' ');

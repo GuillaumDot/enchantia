@@ -46,7 +46,7 @@ function play(m, c, o) { const R = c && rigOf(m); return R && R.has(c) ? R.play(
 function waits(ctx, s, near, dt) {
   for (const it of near) {
     const a = it.a, m = it.mesh, u = m.userData;
-    if (!a || !(a.with >= 0) || !a.arrived || a.inside || it.d2 > 400 || u.duo || s.combat || held(u) || low(u) || !rigOf(m)) { if (u.wtS && !u.duo) u.wtS = null; continue; }
+    if (!a || !(a.with >= 0) || !a.verb || !a.arrived || a.inside || it.d2 > 400 || u.duo || s.combat || held(u) || low(u) || !rigOf(m)) { if (u.wtS && !u.duo) u.wtS = null; continue; }
     const o = ctx.entityMeshes.get(a.with + 1), ou = o && o.userData; if (!rigOf(o) || ou.hide) { u.wtS = null; continue; }
     let w = u.wtS; if (!w || w.j !== a.with || w.v !== a.verb) w = u.wtS = { j: a.with, v: a.verb, t: 1 + (it.i % 5) * 0.3, k: 0, ok: 0, x: 0, z: 0, ox: 0, oz: 0 };
     here(o, A2); if (!w.ok || Math.hypot(A2[0] - w.ox, A2[1] - w.oz) > 0.4) { here(m, A1); w.ox = A2[0]; w.oz = A2[1]; w.ok = 2;

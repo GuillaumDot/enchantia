@@ -12,7 +12,7 @@ import { getNpc } from './state.js';
 import { ANIM_HOOKS } from './anim_blend.js';
 import { reachFor } from './anim_touch.js';
 import { npcActivity } from './npc_routine.js';
-import { handItem } from './hand_item.js';
+import { handItem } from './hand_give.js';
 import { DUO, duoOf, duoList, duoStep } from './duo.js';
 import { stepNear } from './duo_near.js';
 
