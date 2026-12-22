@@ -5,7 +5,7 @@ import { getNpc, setNpc, hash2D } from './state.js';
 import { getCell, setCell } from './grid.js';
 import { occupantAt } from './collide.js';
 import { sampleBiome } from './biome.js';
-import { fishAction, mineAction } from './ecology.js'; import { emitSound } from './npc_sense.js'; import { recordWork } from './job_quota.js';
+import { fishAction, mineAction } from './ecology.js'; import { emitSound } from './npc_sense.js';
 import { cookMeal } from './crafting.js';
 import { inspectSecretSite, updateFieldGuide } from './explore.js';
 import { itemInfo } from './inventory.js';
@@ -132,7 +132,7 @@ export function useEnv(s, idx, it, opt) {
   if (useEnv.more) { const r = useEnv.more(s, idx, it, o); if (r) return r; } // boire et remplir la gourde (water_hero.js)
   if (o.startsWith('groom_')) return groomAct(s, idx, o);
   if (o === 'cook') return { ok: false, text: 'Rien à cuire : 2 viandes, 1 poisson ou 2 blés.' };
-  if (o === 'deadwood') { const r = pickDeadwood(s, idx, it.x, it.y); if (r && r.ok) { emitSound(s, it.x, it.y, 6, 'work', idx); recordWork(s, idx, 'wood', 1); } return r; }
+  if (o === 'deadwood') { const r = pickDeadwood(s, idx, it.x, it.y); if (r && r.ok) { emitSound(s, it.x, it.y, 6, 'work', idx); } return r; }
   if (o.startsWith('cook_')) {
     const r = cookMeal(s, idx, o.slice(5));
     if (r.ok || r.reason === 'burnt') { practice(s, idx, D.TERRE, XP.cook); knackUse(s, idx, 'pot', KN.pts.tool); } if (r.ok) featMeal(s, idx, r.out); // la main du cuisinier (knack.js)
@@ -178,12 +178,12 @@ function act(s, idx, it, o, tool, e, n) {
   if (o === 'fish') {
     const r = fishAction(s, idx, it.x, it.y, 'line');
     setNpc(s, idx, { fatigue: Math.min(255, n.fatigue + 4) });
-    if (r.ok && r.fish) { practice(s, idx, D.TERRE, XP.fish); knackUse(s, idx, tool, KN.pts.tool); recordWork(s, idx, 'fish', 1); }
+    if (r.ok && r.fish) { practice(s, idx, D.TERRE, XP.fish); knackUse(s, idx, tool, KN.pts.tool); }
     return r.ok && r.fish ? { ok: true, text: gain({ fish: 1 }), clip: 'loot_chest', loot: { fish: 1 } } : { ok: false, text: r.reason === 'not_water' ? 'Pas d\'eau ici.' : 'Rien n\'a mordu…' };
   }
   if (o === 'mine') {
     const r = mineAction(s, idx, it.x, it.y, false);
-    if (r.ok) { emitSound(s, it.x, it.y, 11, 'work', idx); recordWork(s, idx, r.item || 'ore', r.amt || 1); const more = jobFx(s, idx, 'pickaxe', 'more'); if (more) add(e, r.item, more); knackUse(s, idx, tool, KN.pts.tool); if (/^ore_(gold|silver|starsteel)$/.test(r.item)) knackFeat(s, idx, 'pickaxe'); fell(s, it.x, it.y, 'rubble', /^ore_/.test(r.item) ? 1 : 0); return { ok: true, text: gain({ [r.item]: r.amt + more }) + ' — la roche vole en éclats', clip: 'forge_hammer', loot: { [r.item]: r.amt + more } }; } // le doué trouve le bon filon
+    if (r.ok) { emitSound(s, it.x, it.y, 11, 'work', idx); const more = jobFx(s, idx, 'pickaxe', 'more'); if (more) add(e, r.item, more); knackUse(s, idx, tool, KN.pts.tool); if (/^ore_(gold|silver|starsteel)$/.test(r.item)) knackFeat(s, idx, 'pickaxe'); fell(s, it.x, it.y, 'rubble', /^ore_/.test(r.item) ? 1 : 0); return { ok: true, text: gain({ [r.item]: r.amt + more }) + ' — la roche vole en éclats', clip: 'forge_hammer', loot: { [r.item]: r.amt + more } }; } // le doué trouve le bon filon
     return { ok: false, text: r.reason === 'cave_in' ? 'Éboulement ! Tu es blessé.' : r.reason === 'firedamp' ? 'Une odeur de grisou… recule !' : 'La roche résiste.' };
   }
   if (o === 'search') {

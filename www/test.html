@@ -867,7 +867,7 @@ Object.assign(EXPORTS, {
 CORE.push('boss', 'boss_lines', 'boss_day', 'boss_talk', 'boss_npc', 'travel_with', 'boss_tick'); ALL.push('boss', 'boss_lines', 'boss_day', 'boss_talk', 'boss_npc', 'travel_with', 'boss_tick');
 Object.assign(EXPORTS, {
   boss: 'POST TKEYS JOB jobsOf heroJob handOf tradeOfPost tradeFr bossTrade workSpot shiftOf onShift hhmm handsOf wageOf tolOf roomAt askRoom hireAt leaveJob',
-  boss_lines: 'TECH MIS YES NO IDLE busyLine terms STRIKE EARLY LAST FIRE PAY GREET QUIT SEEK ROAD WHERE',
+  boss_lines: 'TECH MIS YES NO IDLE busyLine terms STRIKE EARLY LAST FIRE PAY GREET QUIT SEEK ROAD WHERE PRIME',
   boss_day: 'bossName jobSay atWork jobClip payOwed giveMission teach endJob strike stepBossDay jobAct useJob jobCard',
   boss_talk: 'bossChoices bossChoose',
   boss_npc: 'SEEKER bossNpcDay seekGoal askVerb lateAct stepBossNpc seekLine',
@@ -1017,7 +1017,7 @@ Object.assign(EXPORTS, {
 // >>> boss : listes ajoutées à part, pour ne pas heurter les lignes partagées (tools/addmod.mjs)
 CORE.push('job_quota'); ALL.push('job_quota');
 Object.assign(EXPORTS, {
-  job_quota: 'QUOTA bossNeed assignQuota quotaOf recordWork settleQuota quotaLine quotaHud' });
+  job_quota: 'QUOTA bossNeed feedTown dayGoal' });
 // <<< boss
 // >>> hud besoins combat : listes ajoutées à part, pour ne pas heurter les lignes partagées (tools/addmod.mjs)
 ALL.push('ui_bars');
@@ -11191,30 +11191,26 @@ await test('v22.1 — Éléments (Eau, Feu, Air/Vent) & dégradation temporelle 
 });
 
 
-await test('v22.1 — Objectifs de métier, rendement & besoins réels du patron', async () => {
-  const JQ = M.job_quota, EC = M.economy;
-  const s = createWorldState(7); M.collide.installCollide(s, M.grid.getCell);
-  M.town_life.populateTowns(s);
-  const hero = spawn(s, { gridX: 30, gridY: 96, bitFlags: FL.PLAYER | FL.ALIVE, copper: 20 }); s.playerIdx = hero;
-  s.ext[hero] = { perks: [], traits: [], inv: {}, gear: { weapon: 'fists', armor: null }, spells: {}, points: 0 };
-  const boss = spawn(s, { gridX: 31, gridY: 96, bitFlags: FL.ALIVE, copper: 50 });
-  s.ext[boss] = { town: 0, trade: 'woodcutter', perks: [], traits: [], inv: {}, gear: { weapon: 'fists', armor: null }, spells: {}, points: 0 };
-  // Crée une pénurie de bois dans le bourg 0
-  const t0 = EC.townOf(s, 0); if (t0) { t0.c = 200; t0.g[EC.GOODS.indexOf('wood')] = 2; }
-  const need = JQ.bossNeed(s, boss);
-  assert(need.good === 'wood' && need.urgency >= 1.4, 'détecte la pénurie réelle de bois du bourg : ' + JSON.stringify(need));
-  const q = JQ.assignQuota(s, hero, boss);
-  assert(q.g === 'wood' && q.tgt >= 8 && JQ.quotaHud(s, hero).includes('0/' + q.tgt), 'objectif adapté à la pénurie : ' + JQ.quotaHud(s, hero));
-  JQ.recordWork(s, hero, 'chop', q.tgt + 3);
-  assert(q.rate >= 1.2, 'rendement dépassé suivi en temps réel : ' + q.rate);
-  const c0 = getNpc(s, hero).copper;
-  const res = JQ.settleQuota(s, hero);
-  assert(res.grade === 'exceed' && res.deltaPay > 0 && getNpc(s, hero).copper > c0 && /prime/.test(JQ.quotaLine(s, boss, hero)), 'prime et réplique patron sur rendement dépassé');
-  // Sous-rendement le lendemain : retenue
-  s.day++;
-  JQ.assignQuota(s, hero, boss);
-  const resLow = JQ.settleQuota(s, hero);
-  assert(resLow.grade === 'fail' && resLow.deltaPay < 0 && /Sous-rendement/.test(JQ.quotaLine(s, boss, hero)), 'retenue sur sous-rendement');
+await test('Patron : un seul objectif du jour, tiré de ce qui manque au bourg ; le rapporter remplit la réserve et vaut une prime', async () => {
+  const X = async (m) => M[m] || await import(SRC + m + '.js'), SC = await X('sim_core'), BO = M.boss, BD = M.boss_day, JQ = M.job_quota, EC = M.economy, IN = await X('interact_npc'), Q = await X('quests');
+  const s = createWorldState(7); M.collide.installCollide(s, M.grid.getCell); SC.populateWorld(s, { name: 'Aldric' }); SC.installSim(s); const hero = s.playerIdx;
+  const b = s.ext.map((e, i) => i).find((i) => BO.roomAt(s, i).ok && /^(smith|miner|farmer|logger|innkeeper|herbalist)$/.test(BO.bossTrade(s, i))), t = BO.bossTrade(s, b), tn = s.ext[b].town, T = EC.townOf(s, tn), sh = BO.shiftOf(s, b);
+  for (let k = 0; k < T.g.length; k++) T.g[k] = 5000; assert(JQ.bossNeed(s, tn, t) === null, 'réserves pleines : rien ne manque');
+  for (const k of ['coal', 'ore', 'wood', 'meat', 'fish', 'herb']) T.g[EC.GOODS.indexOf(k)] = 0;
+  const need = JQ.bossNeed(s, tn, t); assert(need && need.rare >= JQ.QUOTA.scarce && need.n > 0, 'réserve vide : pénurie ' + JSON.stringify(need));
+  assert(JQ.dayGoal(s) === null, 'sans place, pas d\'objectif');
+  s.minute = sh.z + 30; IN.npcChoose(s, b, 'jb:ask'); IN.npcChoose(s, b, 'jb:yes'); const h = BO.heroJob(s), W = BO.workSpot(s, b); assert(h, 'embauché');
+  s.day++; setNpc(s, hero, { gridX: W.x, gridY: W.y }); s.minute = sh.a - 40; BD.stepBossDay(s); s.minute = sh.a; BD.stepBossDay(s);
+  const qs = (s.quests || []).filter((x) => x.jb && !x.done), q = qs[0]; assert(qs.length === 1 && q.good === need.good && q.n === need.n, 'une seule tâche, celle qui manque : ' + JSON.stringify(qs));
+  const g0 = JQ.dayGoal(s); assert(g0 && g0.what === 'task' && g0.done === 0 && g0.tgt === q.n && g0.state === 0, 'à l\'écran : ' + JSON.stringify(g0));
+  s.ext[hero].inv[q.key.endsWith('_') ? q.key + 'iron' : q.key] = q.n; assert(JQ.dayGoal(s).state === 1 && JQ.dayGoal(s).done === q.n, 'tâche prête : en avance');
+  Q.turnInQuest(s, b); assert(q.done && !q.fail, 'rendue');
+  for (let m = sh.a + 1; m < sh.z; m++) { s.minute = m; if (!s.wt.jw && BO.onShift(sh, m)) BD.useJob(s); BD.stepBossDay(s); }
+  const gi = EC.GOODS.indexOf(need.good), g1 = T.g[gi], c0 = getNpc(s, hero).copper; s.minute = sh.z; s.events = []; s.qnews = []; BD.stepBossDay(s);
+  const day = s.events.find((x) => x.t === 'job_day'), wage = BO.wageOf(s, t, tn, 0), pay = getNpc(s, hero).copper - c0 + h.ow;
+  assert(T.g[gi] > g1 && T.g[gi] - g1 <= q.n + 1, 'la réserve du bourg a pris ce qu\'il a rapporté : ' + g1 + ' -> ' + T.g[gi]);
+  assert(day && pay > 0 && s.events.some((x) => x.t === 'quota_done' && x.ok), 'payé, journée tenue : ' + pay + ' pour un gage de ' + wage);
+  assert(!s.w.jq, 'rien de plus dans la sauvegarde');
 });
 // <<< tests v22.1 world systems
 

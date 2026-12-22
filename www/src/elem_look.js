@@ -95,6 +95,6 @@ export function cueOf(e, s, last) {
   if (e.t === 'work_stage') { const I = IMPACT[PREV[e.stage]]; return I ? { snd: I[0], fx: I[1], n: I[2], vol: 0.8, y: LOW.test(e.kind) ? 0.1 : 0.8 } : null; }
   if (e.t === 'work_stop' && e.reason === 'done') { const I = IMPACT[e.stage || LAST[e.kind] || last || e.kind]; return I ? { snd: I[0], fx: I[1], n: I[2], vol: 0.8, y: LOW.test(e.kind) ? 0.1 : 0.8 } : null; }
   if (e.t === 'quota_prog') return { snd: 'sig_job_tick', fx: '', n: 0, vol: 0.5, y: 1.2, ui: 1 };
-  if (e.t === 'quota_done') return { snd: 'sig_job_done', fx: '', n: 0, vol: 0.7, y: 1.2, ui: 1 };
+  if (e.t === 'quota_done') return e.ok === false ? null : { snd: 'sig_job_done', fx: '', n: 0, vol: 0.7, y: 1.2, ui: 1 };
   return null;
 }
