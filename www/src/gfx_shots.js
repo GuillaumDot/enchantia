@@ -66,7 +66,7 @@ function bodies(S) { // les passants qui pourraient se planter devant l'objectif
 function choose(S, list, start, not) { // not : cadrage à ne pas reprendre tout de suite (la réplique suivante change de plan)
   const s = S.app.state, bl = s.blocked ? (x, y) => s.blocked(x, y) : null, ctx = S.ctx, fresh = not && list.length > 1 ? list.filter((k) => k !== not) : list;
   const inside = ctx.cam.interior > 0, l = inside && S.mode === 'fight' ? ['plongee'] : fresh; // intérieur : murs coupés, seule la grue haute est sûre
-  const r = pickAngle(l, start, S.A, S.B, S.live ? S.X.yaw : S.G.yaw, bl, (x, z) => hAt(ctx, x, z), { bodies: bodies(S), swing: S.sc && S.sc.swing }); // en plan : l'angle suivant reste du côté où l'on est (180° d'un plan à l'autre)
+  const r = pickAngle(l, start, S.A, S.B, S.live ? S.X.yaw : S.G.yaw, bl, (x, z) => hAt(ctx, x, z), { bodies: bodies(S), swing: S.sc && S.sc.swing, scene: S.sc && !S.sc.dead, calm: S.sc && S.sc.calm, from: S.sc && S.sc.calm ? { ...(S.live ? S.X : S.G), d: Math.exp(S.live ? S.X.ld : S.G.ld) } : null }); // en plan : l'angle suivant reste du côté où l'on est (180° d'un plan à l'autre)
   S.kind = r.k; S.side = r.side; S.t = 0; S.shots++;
   return r;
 }

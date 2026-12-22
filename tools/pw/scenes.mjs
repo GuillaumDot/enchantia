@@ -5,18 +5,21 @@
 //   victoire  : le dernier ennemi tombe (tour), puis le vainqueur debout         mort : la grue au-dessus du héros
 //   --trace : l'état du combat pendant « victoire »
 //   node tools/pw/scenes.mjs /tmp/sc              écrit /tmp/sc_arrivee.png, _contrechamp.png, _calme.png, _calme2.png…
-// Options : --only 'arrivee|calme', --dpr 2 (pour l'user), --size 844x390, --hour 17, --seed 7, --root <arbre>.
+// Options : --only 'arrivee|calme', --dpr 2 (pour l'user : la partie reste à 1, la photo seule est fine), --site x,y (combat), --size 844x390, --hour 17, --seed 7, --root <arbre>.
 // Sous swiftshader une seconde de caméra en dure 5 à 10 : on attend l'état du réalisateur (ctx.cine.kind, t), pas une durée.
 import fs from 'fs';
-import { openGame, tp, hour, run, shot, sleep, openEyes } from './lib.mjs';
+import { openGame, tp, hour, run, shot as photo, sleep, openEyes } from './lib.mjs';
 
 const argv = process.argv.slice(2), opt = (k, d) => { const i = argv.indexOf(k); return i >= 0 ? argv[i + 1] : d; };
 const out = argv.find((a, i) => !a.startsWith('--') && (i === 0 || !argv[i - 1].startsWith('--')));
 if (!out) { console.log(fs.readFileSync(new URL(import.meta.url), 'utf8').split('\n').slice(1, 10).join('\n')); process.exit(1); }
 const [w, h] = opt('--size', '844x390').split('x').map(Number), only = new RegExp(opt('--only', '.'));
-const g = await openGame({ w, h, scenes: true, dpr: +opt('--dpr', 1), root: opt('--root') || undefined, seed: +opt('--seed', 7) }), { page } = g, t0 = Date.now(), miss = [];
+const dpr = +opt('--dpr', 1), g = await openGame({ w, h, scenes: true, dpr, root: opt('--root') || undefined, seed: +opt('--seed', 7) }), { page } = g, t0 = Date.now(), miss = [];
 const state = () => run(page, "JSON.stringify((({ on, kind, mode, t, life, title }) => ({ on, kind, mode, t: +t.toFixed(1), life, title }))(app.ctx.cine || { t: 0 }))");
 const until = async (js, sec = 90) => { for (const end = Date.now() + sec * 1000; Date.now() < end; await sleep(250)) if (await run(page, js)) return true; return false; };
+const scale = (k) => run(page, `(app.ctx.basePR = ${k}, app.ctx.perf.apply(${k > 1 ? 1 : 'app.ctx.perf.scale || 1'}), app.ctx.frame)`);
+const shot = async (pg, file) => { // la partie se joue à DPR 1 ; la finesse ne sert qu'à l'instant de la photo (3 images), sinon chaque scène dure quatre fois plus
+  if (dpr < 2) return photo(pg, file); const f = await scale(dpr); await until(`app.ctx.frame > ${f + 2}`, 40); const r = await photo(pg, file); await scale(1); return r; };
 const kind = (k, t = 1.5, sec = 90) => until(`!!(app.ctx.cine && app.ctx.cine.on && (app.ctx.cine.kind === '${k}' || app.ctx.cine.beat === '${k}') && app.ctx.cine.t > ${t})`, sec);
 const snap = async (name, k, t, sec) => { if (await kind(k, t, sec)) console.log('capture : ' + await shot(page, `${out}_${name}.png`), await state()); else { miss.push(name); console.log(`pas atteint : ${name} (${k})`, await state()); } };
 const quiet = "(() => { const c = app.ctx.cine; if (c) c.on = false; app.touchT = performance.now(); return 1; })()"; // rend la vue de jeu
@@ -58,6 +61,7 @@ const SCN = {
   }
 };
 try {
+  if (dpr > 1) await scale(1);
   await hold();
   await hour(page, +opt('--hour', 17), 90);
   for (const k of Object.keys(SCN)) if (only.test(k)) await SCN[k]();

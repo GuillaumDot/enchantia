@@ -68,7 +68,7 @@ export function shotPose(k, a, b, side, u, out = {}) {
     case 'loin': // plan d'ensemble : tout petit dans le paysage
       ty = b.y + 1.9; yaw = (b.ry || 0) + PI + sd * (0.5 + 0.35 * u); d = 15 + 3 * u; el = 0.13 + 0.05 * u; fov = 36; break;
     case 'aplomb': // presque à la verticale, la terre tourne lentement
-      ty = b.y + 0.6; yaw = (b.y0 || 0) + sd * 0.6 * u; d = 12 - 2 * u; el = 1.12; fov = 34; break;
+      ty = b.y + 0.6; yaw = (b.y0 || 0) + sd * (0.4 + 0.6 * u); d = 12 - 2 * u; el = 1.12; fov = 34; break;
     case 'voisin': // quelqu'un d'autre à l'ouvrage : on s'arrête un moment sur sa vie
       ty = b.y + b.h * 0.7; yaw = (b.ry || 0) + sd * (0.7 + 0.25 * u); d = Math.max(3, b.h * 2.6) - 0.5 * u; el = 0.08 + 0.04 * u; fov = 34; break;
     case 'champ': // par-dessus l'épaule du héros : le visage du PNJ au-dessus du bandeau de dialogue
@@ -104,26 +104,29 @@ export function poseCam(P, out = {}) {
 }
 
 // Vue dégagée : ni décor solide (murs, troncs) ni relief entre la caméra et ~75 % du chemin vers le point visé (cases de 2 m).
-export function clearLine(blocked, height, cx, cy, cz, tx, ty, tz, bodies) {
+export function clearLine(blocked, height, cx, cy, cz, tx, ty, tz, bodies, m, top) { // m : marge de chaque côté (m), pas serré, jusqu'aux pieds du sujet (scènes) ; top : hauteur au-delà de laquelle on passe par-dessus le décor
   if (bodies) for (const o of bodies) { // un passant planté devant l'objectif : { x, y, z, h, r }
     const dx = tx - cx, dz = tz - cz, l2 = dx * dx + dz * dz || 1, t = ((o.x - cx) * dx + (o.z - cz) * dz) / l2; if (t < -0.05 || t > 0.86) continue;
     if (Math.hypot(cx + dx * t - o.x, cz + dz * t - o.z) > (o.r || 0.45) + 0.12 * (1 - t)) continue;
     const y = cy + (ty - cy) * t; if (y > o.y - 0.2 && y < o.y + o.h * 1.15) return false;
   }
-  for (let i = 0; i <= 6; i++) {
-    const t = i * 0.125, x = cx + (tx - cx) * t, y = cy + (ty - cy) * t, z = cz + (tz - cz) * t;
-    if (blocked && blocked(Math.round(x / 2), Math.round(z / 2))) return false;
-    if (height && height(x, z) + 0.2 > y) return false;
+  const L = Math.hypot(tx - cx, tz - cz) || 1, n = m || top ? Math.ceil(L) : 8, end = m ? 1 - 1.6 / L : 0.75, px = (tz - cz) / L * (m || 0), pz = (cx - tx) / L * (m || 0);
+  for (let i = 0; i / n <= end; i++) {
+    const t = i / n, x = cx + (tx - cx) * t, y = cy + (ty - cy) * t, z = cz + (tz - cz) * t, g = height ? height(x, z) : 0;
+    if (blocked && !(top && y > g + top) && (blocked(Math.round(x / 2), Math.round(z / 2)) || (m && (blocked(Math.round((x + px) / 2), Math.round((z + pz) / 2)) || blocked(Math.round((x - px) / 2), Math.round((z - pz) / 2)))))) return false;
+    if (height && g + 0.2 > y) return false;
   }
   return true;
 }
 
 const _P = {}, _Q = {}, _C = {};
 // Premier plan dégagé dans l'ordre donné (à partir de start), côté le plus proche du lacet de jeu ; repli : plongée.
-// o = { bodies (passants, voir clearLine ; ignorés s'ils bouchent tous les angles), swing (rotation permise, rad) }.
+// o = { bodies (passants, voir clearLine ; ignorés s'ils bouchent tous les angles), swing (rotation permise, rad), scene (large : rien de proche de l'axe,
+// sinon tant pis), calm (pareil, sans concession, et d'où l'on part, from = { tx, ty, tz, yaw, el, d }, à l'arrivée on ne le perd pas derrière un toit) }.
+const MARGIN = 0.9, ROOF = 6.5; // m
 export function pickAngle(list, start, a, b, gameYaw, blocked, height, o) {
-  const n = list.length, max = (o && o.swing) || CINE.MAX_SWING, B = o && o.bodies && o.bodies.length ? o.bodies : null;
-  for (const bodies of B ? [B, null] : [null]) for (let j = 0; j < n; j++) {
+  const n = list.length, max = (o && o.swing) || CINE.MAX_SWING, B = o && o.bodies && o.bodies.length ? o.bodies : null, wide = !!(o && (o.scene || o.calm)), from = o && o.calm && o.from && (poseCam(o.from, _C), clearLine(blocked, height, _C.x, _C.y, _C.z, o.from.tx, o.from.ty, o.from.tz, null, 0, ROOF)) ? o.from : null; // déjà caché au départ : le trajet ne peut qu'arranger les choses
+  for (const m of wide ? (o.calm ? [MARGIN, 0.35] : [MARGIN, 0]) : [0]) for (const bodies of B ? [B, null] : [null]) for (let j = 0; j < n; j++) {
     const k = list[(start + j) % n];
     shotPose(k, a, b, 1, 0, _P); shotPose(k, a, b, -1, 0, _Q);
     const first = Math.abs(wrap(_P.yaw - gameYaw)) <= Math.abs(wrap(_Q.yaw - gameYaw)) ? 1 : -1;
@@ -131,7 +134,10 @@ export function pickAngle(list, start, a, b, gameYaw, blocked, height, o) {
       const P = shotPose(k, a, b, side, 0, _P);
       if (Math.abs(wrap(P.yaw - gameYaw)) > max) continue; // pas de demi-tour brutal autour du sujet
       let ok = true;
-      for (const u of [0, 1]) { shotPose(k, a, b, side, u, _Q); poseCam(_Q, _C); if (!clearLine(blocked, height, _C.x, _C.y, _C.z, _Q.tx, _Q.ty, _Q.tz, bodies)) { ok = false; break; } }
+      for (const u of [0, 1]) { shotPose(k, a, b, side, u, _Q); poseCam(_Q, _C); if (!clearLine(blocked, height, _C.x, _C.y, _C.z, _Q.tx, _Q.ty, _Q.tz, bodies, m, wide ? ROOF : 0)) { ok = false; break; } }
+      if (ok && from) for (const f of [0.4, 0.65, 0.85]) { // le trajet de la grue
+        const g = (x, y) => x + (y - x) * f; _Q.tx = g(from.tx, P.tx); _Q.ty = g(from.ty, P.ty); _Q.tz = g(from.tz, P.tz); _Q.el = g(from.el, P.el); _Q.yaw = from.yaw + wrap(P.yaw - from.yaw) * f; _Q.d = Math.exp(g(Math.log(from.d), Math.log(P.d))); poseCam(_Q, _C);
+        if (!clearLine(blocked, height, _C.x, _C.y, _C.z, _Q.tx, _Q.ty, _Q.tz, null, 0, ROOF)) { ok = false; break; } }
       if (ok) return { k, side };
     }
   }
