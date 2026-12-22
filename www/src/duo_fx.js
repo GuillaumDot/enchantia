@@ -33,20 +33,21 @@ function bar(s, S, k) {
 // Où le corps va se tenir de lui-même : sa place du moment, ou sa case s'il marche encore.
 function stand(m, n, o) { const u = m.userData, sp = u.spot, cx = n.gridX * CM, cz = n.gridY * CM; if (sp && (sp.tx === undefined || (sp.tx === cx && sp.tz === cz))) { o[0] = sp.x; o[1] = sp.z; return o; } here(m, o); if (u.spd > 0.2 || Math.hypot(o[0] - cx, o[1] - cz) > 1.9) { o[0] = cx; o[1] = cz; } return o; }
 
+const why = (k) => { stepDuo.why[k] = (stepDuo.why[k] | 0) + 1; };
 function open(app, sc) {
   const s = app.state, M = app.ctx.entityMeshes, P = s.playerIdx, A = M.get(sc.a + 1), B = M.get(sc.b + 1); if (!A || !B) return false; // l'autre n'est pas là : pas de poignée de main dans le vide
   const cur = L.find((x) => x.k === sc.k); if (cur) { cur.next = sc; return true; } // les mêmes, encore : à la suite
-  const S = duoStep.open(sc); S.m = [A, B]; S.hero = sc.a === P || sc.b === P; S.cell = 0; if (bar(s, S, 0) || bar(s, S, 1) || A.userData.duo || B.userData.duo) return false;
+  const S = duoStep.open(sc); S.m = [A, B]; S.hero = sc.a === P || sc.b === P; S.cell = 0; const no = bar(s, S, 0) || bar(s, S, 1) || (A.userData.duo || B.userData.duo ? 'busy' : ''); if (no) { why('open:' + no); return false; }
   if (L.length >= DUO.max) { const k = S.hero ? L.findIndex((x) => !x.hero) : -1; if (k < 0) return false; close(s, L[k], true); }
   const a = getNpc(s, sc.a, {}), b = getNpc(s, sc.b, {}), pa = stand(A, a, [0, 0]), pb = stand(B, b, [0, 0]), d = Math.hypot(pa[0] - pb[0], pa[1] - pb[1]);
   if (S.hero) { const h = sc.a === P ? a : b; S.cell = h.gridX * 8192 + h.gridY; }
   S.low = [low(A.userData), low(B.userData)]; S.pin = [pa, pb]; S.hd = ['R', 'R']; S.pm = [new THREE.Vector3(), new THREE.Vector3()]; S.pf = [0, 0]; S.fr = 0; S.item = null;
-  if (d > DUO.far + 0.05) { if (d > 6.5) return false; S.ph = 'sign'; } // trop loin : un signe de tête
+  if (d > (S.hero ? DUO.come : DUO.far) + 0.05) { if (d > 6.5) return false; S.ph = 'sign'; } // trop loin : un signe de tête
   else {
     const fix = (i, n, u, k) => i === P || S.low[k], busy = (i) => { const q = npcActivity(s, i); return !!(q && q.arrived && q.act === 'work' && !(q.with >= 0)); };
     const fa = fix(sc.a, a, A.userData, 0), fb = fix(sc.b, b, B.userData, 1), wa = !fa && busy(sc.a), wb = !fb && busy(sc.b);
     const mv = fa || fb ? (fa ? 0 : 1) | (fb ? 0 : 2) : wa === wb ? 3 : wa ? 2 : 1, gap = S.low[0] || S.low[1] ? DUO.low : S.gap; // qui est à l'ouvrage reste à sa place, l'autre vient
-    const Q = d >= 0.85 && d <= gap + 0.15 ? [pa[0], pa[1], pb[0], pb[1]] : duoStep.place(pa[0], pa[1], pb[0], pb[1], gap, mv, 2.3);
+    const Q = d >= 0.85 && d <= gap + 0.15 ? [pa[0], pa[1], pb[0], pb[1]] : duoStep.place(pa[0], pa[1], pb[0], pb[1], gap, mv, S.hero ? DUO.come - 1 : 2.3); // pour le héros, il fait tout le chemin
     if (Q) { S.pin = [mv & 1 ? toward(s, pa[0], pa[1], Q[0], Q[1]) : pa, mv & 2 ? toward(s, pb[0], pb[1], Q[2], Q[3]) : pb]; }
   }
   A.userData.duo = B.userData.duo = S; L.push(S); return true;
@@ -72,7 +73,7 @@ function close(s, S, cut) {
 
 function gest(S, j, c, side, a, hold) { // le corps j fait le geste c, la main `side` au point commun dans a secondes
   const m = S.m[j], u = m.userData, e = play(m, c); if (!e) return; const ph = u.pint && u.pint.t === 0 && u.pint.n === c;
-  if (u.lodNear === false || (side === 'L' && !ph)) return; target(S, j, ph, vA); const r = reachFor(m, vA.x, vA.y, vA.z, { hand: side, in: a, hold, out: 0.4 }); if (ph) u.pint.duo = S; else S['r' + j] = r;
+  if (u.lodNear === false) return; if (side === 'L' && !ph) play(m, 'nod'); target(S, j, ph, vA); const r = reachFor(m, vA.x, vA.y, vA.z, { hand: side, in: a, hold, out: 0.4 }); if (ph) u.pint.duo = S; else S['r' + j] = r;
 }
 
 // Le point où va la main du corps j : la paume si le corps physique la porte, sinon le poignet (8 cm en retrait).
@@ -94,7 +95,9 @@ function begin(S) { // un temps commence
   if (b.k === 'shake') { if (S.hd[0] !== 'R' || S.hd[1] !== 'R') { play(S.m[0], 'nod'); S.late = [0.3, 1, 'nod']; S.hd[0] = S.hd[1] = ''; return; } for (let j = 0; j < 2; j++) gest(S, j, 'handshake', 'R', b.hit, 0.7); return; } // main prise : un signe de tête
   if (b.item) { S.item = handItem(b.item); S.par = S.m[g].parent; if (S.par) S.par.add(S.item); }
   if (b.k === 'care') { gest(S, 0, S.m[0].userData.rig.has('heal_ally') ? 'heal_ally' : 'use', S.hd[0] || 'R', b.hit, 0.8); if (!S.low[1]) S.late = [0.25, 1, 'hold_wound', { for: 1.2 }]; return; }
-  if (S.hd[g]) gest(S, g, 'give', S.hd[g], b.hit, 0.2); if (S.hd[t]) S.late = [0.15, t, 'take'];
+  const no = (j) => !S.hd[j] && !S.low[j]; // les deux mains prises (lance et bouclier) : on ne lui tend rien, il ne tend rien
+  if (no(g)) { play(S.m[g], 'nod'); S.late = [0.3, t, 'nod']; S.hd[t] = ''; handItem.free(S.item); S.item = null; return; }
+  if (S.hd[g]) gest(S, g, 'give', S.hd[g], b.hit, 0.2); if (S.hd[t]) S.late = [0.15, t, 'take']; else if (no(t)) S.late = [0.25, t, 'nod'];
 }
 
 function live(s, S, dt) { // la phase en cours, une image
@@ -119,7 +122,7 @@ export function stepDuo(ctx, s, dt) {
       if (!S.low[j] && Math.abs(wrap(Math.atan2(o.x - m.position.x, o.z - m.position.z) - m.rotation.y)) > DUO.turn) faced = false;
     }
     const d = Math.hypot(S.m[0].position.x - S.m[1].position.x, S.m[0].position.z - S.m[1].position.z), ph = duoStep(S, { stop, still, faced, d }, dt);
-    if (ph === 'cut' || ph === 'over') { const nx = ph === 'over' ? S.next : null; if (stop) stepDuo.why[stop] = (stepDuo.why[stop] | 0) + 1; close(s, S, ph === 'cut'); if (nx) open({ state: s, ctx }, nx); continue; }
+    if (ph === 'cut' || ph === 'over') { const nx = ph === 'over' ? S.next : null; if (stop) why(stop); close(s, S, ph === 'cut'); if (nx) open({ state: s, ctx }, nx); continue; }
     live(s, S, dt);
   }
 }
@@ -130,10 +133,12 @@ function palm(R, K, u, m) {
   const S = u.duo, b = S.beats[S.i], j = m === S.m[1] ? 1 : 0, side = S.hd[j], sk = K.sock && K.sock['Socket_Hand' + (side || 'R')]; if (!b || b.k === 'say') return;
   if (sk && side) { sk.getWorldPosition(S.pm[j]); S.pf[j] = S.fr; }
   const both = S.pf[0] >= S.fr - 1 && S.pf[1] >= S.fr - 1; if (both && S.hd[0] && S.hd[1] && S.t >= b.hit && !S.got) { S.got = 1; S.gapH = S.pm[0].distanceTo(S.pm[1]); if (stepDuo.log.length > 60) stepDuo.log.shift(); stepDuo.log.push({ a: S.a, b: S.b, k: b.k, item: b.item || '', palm: +S.gapH.toFixed(3), d: +Math.hypot(S.m[0].position.x - S.m[1].position.x, S.m[0].position.z - S.m[1].position.z).toFixed(2) }); }
-  const o = S.item; if (!o) return; const g = b.k === 'pass' ? b.from : 0; if (!S.hd[g] || S.pf[g] < S.fr - 1) { o.visible = false; return; }
-  let k = 0; if (b.k === 'pass' && S.t > b.hit) { if (S.low[1 - g]) { target(S, g, true, vB); k = sm((S.t - b.hit) / 0.16); } else if (S.got && S.gapH < 0.45) { vB.copy(S.pm[1 - g]); k = sm((S.t - b.hit) / 0.16); } }
+  const o = S.item; if (!o) return; let g = b.k === 'pass' ? b.from : 0; const sat = b.k === 'pass' && !S.hd[g]; if (sat) g = 1 - g; // assis, à genoux : l'objet paraît dans la main venue le prendre
+  if (!S.hd[g] || S.pf[g] < S.fr - 1 || (sat && S.t < b.hit)) { o.visible = false; return; }
+  let k = 0; if (b.k === 'pass' && !sat && S.t > b.hit) { if (!S.hd[1 - g]) { target(S, g, true, vB); k = sm((S.t - b.hit) / 0.3); if (!S.low[1 - g]) { const he = S.m[1 - g].position; vB.x += (he.x - vB.x) * 0.55; vB.z += (he.z - vB.z) * 0.55; } } // glissé à la ceinture
+     else if (S.got && S.gapH < 0.45) { vB.copy(S.pm[1 - g]); k = sm((S.t - b.hit) / 0.16); } }
   o.position.copy(S.pm[g]); if (k > 0) o.position.lerp(vB, k); const A = S.m[g].position, B = S.m[1 - g].position;
-  o.rotation.y = Math.atan2(B.x - A.x, B.z - A.z); const z = Math.min(sm(S.t / 0.22), 1 - sm((S.t - b.len + 0.27) / 0.25)); o.scale.setScalar(Math.max(0.001, z)); o.visible = z > 0.02;
+  o.rotation.y = Math.atan2(B.x - A.x, B.z - A.z); const z = Math.min(sm((sat ? S.t - b.hit : S.t) / 0.22), 1 - sm((S.t - b.len + 0.27) / 0.25)); o.scale.setScalar(Math.max(0.001, z)); o.visible = z > 0.02;
 }
 const last = ANIM_HOOKS.rigLast;
 ANIM_HOOKS.rigLast = (R, K, u, dt, m) => { if (last) last(R, K, u, dt, m); if (u.duo && u.duo.ph === 'act' && u.lodNear !== false) palm(R, K, u, m); };

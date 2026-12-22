@@ -21,7 +21,11 @@ const held = (u) => !!(u.seat || u.tote || u.hold || u.agS || u.fight || u.clgS)
 function here(m, o) { const v = m.userData.mv || {}; o[0] = m.position.x - (v.cx || 0) - (v.qx || 0) - (v.lx || 0); o[1] = m.position.z - (v.cz || 0) - (v.qz || 0) - (v.lz || 0); return o; }
 function clear(s, x, z) { if (!s.blocked) return true; for (let k = 0; k < 4; k++) if (s.blocked(Math.round((x + (k & 1 ? R0 : -R0)) / CM), Math.round((z + (k & 2 ? R0 : -R0)) / CM))) return false; return true; }
 // De (x0, z0) vers (x1, z1) : aussi loin que la place est libre. Rend [x, z].
-function toward(s, x0, z0, x1, z1) { for (let k = 1; k > 0.05; k -= 0.15) { const x = x0 + (x1 - x0) * k, z = z0 + (z1 - z0) * k; if (clear(s, x, z)) return [x, z]; } return [x0, z0]; }
+function toward(s, x0, z0, x1, z1) {
+  const d = Math.hypot(x1 - x0, z1 - z0), n = Math.ceil(d / 0.2) || 1; let x = x0, z = z0, ok = false;
+  for (let k = 1; k <= n; k++) { const a = x0 + (x1 - x0) * (k / n), b = z0 + (z1 - z0) * (k / n); if (clear(s, a, b)) { x = a; z = b; ok = true; } else if (ok || (k / n) * d > 0.5) break; } // collé à un étal, il peut en partir ; jamais à travers
+  return [x, z];
+}
 
 function pin(m, n, x, z) {
   const u = m.userData, q = u.duoP || (u.duoP = { x: 0, z: 0 }), cx = n.gridX * CM, cz = n.gridY * CM;
@@ -69,11 +73,11 @@ function talk(ctx, s) {
   if (!S.tk || S.tk.i !== B.idx) S.tk = { i: B.idx, ok: 0, x: 0, z: 0, hx: 0, hz: 0 };
   const T = S.tk, n = getNpc(s, B.idx, N); if (u.duo) { T.ok = 0; return; }
   if (!u.faction) face(m, pm, 0.4, 2);
-  if (held(u) || low(u) || n.bitFlags & (FL.COMBAT | FL.ASLEEP)) return;
+  if ((held(u) && !u.tote) || low(u) || n.bitFlags & (FL.COMBAT | FL.ASLEEP)) return; // chargé, il vient aussi
   here(pm, A2); if (!T.ok || Math.hypot(A2[0] - T.hx, A2[1] - T.hz) > 0.4) {
     here(m, A1); T.hx = A2[0]; T.hz = A2[1]; T.ok = 2; const d = Math.hypot(A1[0] - A2[0], A1[1] - A2[1]); if (d > 4.3) return; // hélé de loin : on se parle d'où l'on est
     const g = DUO.talk[0] + ((B.idx * 37) % 100) / 100 * (DUO.talk[1] - DUO.talk[0]), P = d >= 0.95 && d <= DUO.talk[1] + 0.08 ? [A1[0], A1[1]] : duoStep.place(A1[0], A1[1], A2[0], A2[1], g, 1, 3.2);
-    if (P) { const q = toward(s, A1[0], A1[1], P[0], P[1]); T.x = q[0]; T.z = q[1]; T.ok = 1; }
+    const q = P && toward(s, A1[0], A1[1], P[0], P[1]); if (q && Math.hypot(q[0] - A2[0], q[1] - A2[1]) < DUO.talk[1] + 0.35) { T.x = q[0]; T.z = q[1]; T.ok = 1; } // un mur l'en empêche : il reste où il est
   }
   if (T.ok === 1) pin(m, n, T.x, T.z);
 }

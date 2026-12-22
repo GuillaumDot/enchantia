@@ -7,7 +7,7 @@
 // Sens convenu avec le troc : npc_trade { idx: le vendeur, from: l'acheteur, c, item? } ; gift { idx: qui reçoit, from: qui donne, item, n,
 // why: 'gift' | 'lend' | 'back' } ; barter { a, b, give, gn, take, tn } (a donne give, b donne take). hand { from, to, key, k, pay } : la
 // main du héros ou vers lui (pay : 1, celui qui reçoit règle d'abord ; key absente : rien ne passe que la poignée de main).
-export const DUO = Object.freeze({ max: 3, gap: 1, low: 0.85, far: 3.2, touch: 1.45, near: 3.2, sign: 1.1, end: 0.7, lag: 4.6, turn: 0.45, arrive: 0.15, h: 1.08, talk: [1.2, 1.4], wait: 1.1, beat: [3.4, 2.4] });
+export const DUO = Object.freeze({ max: 3, gap: 1, low: 0.85, far: 3.2, come: 5.2, touch: 1.45, near: 3.2, sign: 1.1, end: 0.7, lag: 4.6, turn: 0.45, arrive: 0.15, h: 1.08, talk: [1.2, 1.4], wait: 1.1, beat: [3.4, 2.4] });
 const ok = (i) => typeof i === 'number' && i >= 0;
 const pass = (from, item) => ({ k: 'pass', from, item: item || 'parcel', hit: 0.6, len: 1.15 });
 const shake = () => ({ k: 'shake', hit: 0.4, len: 1.55 });
