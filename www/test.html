@@ -11861,6 +11861,16 @@ await test('Bornes NPC : getNpc/setNpc hors capacité (-1, cap, cap+5) ne lèven
   const s = createWorldState(3, 4);
   for (const i of [-1, 4, 9]) { setNpc(s, i, { hp: 9 }); const n = getNpc(s, i, {}); assert(n.entityId === 0 && n.bitFlags === 0, 'slot hors bornes neutre ' + i); }
   const j = dispatchIntent(s, { type: 'spawn', npc: { gridX: 1, gridY: 1 } }); setNpc(s, j, { hp: 42 }); assert(getNpc(s, j).hp === 42, 'slot valide intact');
+  setNpc(s, j, { gridX: 37, gridY: 46 }); const N = {}; getNpc(s, j, N); const was = getNpc.oob | 0; getNpc(s, -1, N); // objet réutilisé : rien de l'être lu juste avant ne doit rester
+  assert(N.gridX === 0 && N.gridY === 0 && N.hp === 0 && N.maxHp === 0 && N.idx === -1, 'hors bornes, l\'objet réutilisé est entièrement neutre : ' + JSON.stringify([N.gridX, N.gridY, N.hp, N.idx]));
+  assert((getNpc.oob | 0) === was + 1, 'un appel hors bornes se compte (getNpc.oob) : les outils et le soak le voient');
+});
+await test('Avis : un affamé dont le bourg n\'est pas dans l\'économie ne fait pas planter le changement de jour', async () => {
+  const VF = await import(SRC + 'views_feed.js'), s = await rsvWorld();
+  let w = -1; for (let i = 0; i < s.npcCount && w < 0; i++) { const e = s.ext[i], n = getNpc(s, i, {}); if (e && e.town !== undefined && e.town < 100 && !e.follow && i !== s.playerIdx && (n.bitFlags & 1) && !(n.bitFlags & (256 | 65536)) && (n.ageLife & 7) >= 2) w = i; }
+  assert(w >= 0, 'un adulte logé dans un bourg'); s.ext[w].town = 77; setNpc(s, w, { hunger: 250 }); // 77 : aucun bourg de l\'économie ne porte ce numéro (economy.townOf rend null)
+  let err = ''; try { VF.stepViewsDay(s); } catch (e) { err = String(e && e.message); }
+  assert(err === '', 'stepViewsDay passe sur un bourg inconnu : ' + err);
 });
 await test('Faune & mobs denses dans la nature : hausse réelle des effectifs, équilibre écologique et caps respectés', async () => {
   const SC = await import(SRC + 'sim_core.js'), MS = M.mob_spawn;
