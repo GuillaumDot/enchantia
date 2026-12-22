@@ -109,6 +109,7 @@ export function hearScore(s, obsIdx, sound) {
   if (!(o.bitFlags & FL.ALIVE)) return 0;
   const dist = Math.hypot(sound.x - o.gridX, sound.y - o.gridY);
   const sen = sensesOf(s, obsIdx);
+  if (dist > Math.max(1.5, (sound.power + sen.ear * 1.4) * (1 + NPC_SENSE.windGain))) return 0; // hors de portée même plein sous le vent et sans obstacle : même résultat, sans calculer vent, relief ni ligne de vue
   const drift = windDrift(s, sound.x, sound.y, o.gridX, o.gridY);
   const wSpd = windVec(s, sound.x, sound.y).speed;
   const windK = 1 + drift * Math.min(1, wSpd / 6) * NPC_SENSE.windGain;
