@@ -100,7 +100,7 @@ findWorldObject.all = (s, p) => {
     else if ((st.kind === 'door_wood' || st.kind === 'door' || st.kind === 'castle_gate') && d === 1) it = { kind: 'door', label: st.open ? 'Fermer' : st.locked ? 'Verrouillée' : 'Ouvrir', name: st.kind === 'castle_gate' ? 'Portail' : 'Porte' };
     else if (st.kind === 'wood_pile' && d === 1) it = { kind: 'rest', sub: 'wood', label: 'Prendre du bois', name: 'Réserve de bois' };
     else if (st.kind === 'signpost' && d <= 1) it = { kind: 'grave', label: 'Lire', name: 'Panneau' };
-    else if (st.kind === 'campfire') it = { kind: 'rest', label: 'Se reposer', name: 'Feu de camp' };
+    else if (st.kind === 'campfire') it = st.out ? { kind: 'rest', label: 'Rallumer le feu', name: 'Feu éteint' } : { kind: 'rest', label: 'Se reposer', name: 'Feu de camp' };
     else if (st.kind === 'grave') it = { kind: 'grave', label: 'Lire', name: 'Tombe' }; // un héros d'avant repose ici (dynasty.js)
     if (it) L.push(Object.assign(it, { sidx: i + 1, x: st.x, y: st.y, dist: d }));
   }

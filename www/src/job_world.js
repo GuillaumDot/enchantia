@@ -27,7 +27,6 @@ const HIT = { // la case (v) convient-elle ? 2 : mieux
   chop: (v) => (v & OCC && ((v >> 10) & 3) === 2 ? 1 : 0), mine: (v) => ((v & 15) === 6 ? 2 : (v & 15) === 3 && !(v & OCC) ? 1 : 0), forage: (v) => (((v >> 10) & 3) === 1 && !(v & OCC) ? 1 : 0) };
 
 const works = (s) => { const w = transientOf(s); return w.workAct || (w.workAct = new Map()); };
-export function activeWork(s, idx) { const W = s && s.wt && s.wt.workAct, r = W ? W.get(idx) : null; return r && r.active ? r : null; }
 
 function stand(s, x, y, i, n) { // où se tenir pour travailler (x, y) : la case libre d'à côté la plus proche
   let b = null, bd = 1e9;
@@ -69,7 +68,7 @@ function next(s, W, i, r) { // l'étape est finie : l'objet change, puis la suiv
 export function stepJobWorld(s, clk) {
   if (!clk || !s.grid || !s.rt || s.playerIdx < 0 || !s.blocked) return 0;
   const W = works(s), p = getNpc(s, s.playerIdx, P), now = s.day * 1440 + s.minute, px = p.gridX, py = p.gridY;
-  for (const [i, r] of W) { const q = s.rt[i], f = getNpc(s, i, N).bitFlags; if (!q || q.act !== 'work' || q.in || !(f & FL.ALIVE) || f & (FL.COMBAT | FL.FLEE | FL.ASLEEP | FL.PRISON)) stop(s, W, i, r, 'left'); }
+  for (const [i, r] of W) { if (r.hero) continue; const q = s.rt[i], f = getNpc(s, i, N).bitFlags; if (!q || q.act !== 'work' || q.in || !(f & FL.ALIVE) || f & (FL.COMBAT | FL.FLEE | FL.ASLEEP | FL.PRISON)) stop(s, W, i, r, 'left'); }
   for (let i = 0; i < s.npcCount; i++) {
     const q = s.rt[i]; if (!q || q.act !== 'work' || q.in || i === s.playerIdx) continue;
     const n = getNpc(s, i, N), e = s.ext[i], r = W.get(i); if (!(n.bitFlags & FL.CIVIL) || !(n.bitFlags & FL.ALIVE) || Math.abs(n.gridX - px) > JOB_WORLD.near || Math.abs(n.gridY - py) > JOB_WORLD.near) { if (r) stop(s, W, i, r, 'far'); continue; }

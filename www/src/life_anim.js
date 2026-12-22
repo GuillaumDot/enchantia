@@ -7,8 +7,8 @@ import { getNpc } from './state.js';
 import { reactOf } from './npc_react.js';
 import { beastTemper } from './beast_mood.js';
 import { limpOf } from './wounds.js'; import { limpLeg } from './mob_pose.js';
-import { watchUp } from './beast_phase.js';
-import { activeWork } from './job_world.js'; // la proie qui relève la tête : le même instant que la simulation (eco_hunt)
+import { watchUp } from './beast_phase.js'; // la proie qui relève la tête : le même instant que la simulation (eco_hunt)
+import { activeWork } from './work_act.js'; // l'ouvrage en cours, du héros ou d'un habitant : le geste suit l'étape
 
 const FL = MATH_CAPS.FLAGS, T = {}, P = {}, OUT = { mood: '', pace: 1.2, clip: null, sx: 0, sy: 0, src: false, prey: -1, pd: 99 }, CM = MATH_CAPS.CELL_M;
 const PACE = { play: 0.7, patrol: 1.1, graze: 1.8, wander: 1.3, hunt: 0.8, mourn: 0.9 }; // npc_routine SPEED, en secondes par case

@@ -46,7 +46,7 @@ export function initRenderer(canvas, opts = {}) {
   const ctx = {
     renderer, scene, camera, terrain: null, water: null, structs, contact, canvas, zoom: 2, rot: 0, tier: 1, postFx: null, post: null, lost: false,
     focus: new THREE.Vector3(), entityMeshes: new Map(), view: 36, center: { x: 1e9, y: 1e9 }, needsResync: true, time: 0,
-    fires: new Float32Array(32 * 3), fireCount: 0, hmap: new Float32Array(64 * 64), grid: null, xray: null, xrayBits: 0
+    fires: new Float32Array(32 * 3), fireCount: 0, ashes: new Float32Array(4 * 3), ashCount: 0, hmap: new Float32Array(64 * 64), grid: null, xray: null, xrayBits: 0
   };
   createTerrain(ctx); createLighting(ctx); createCameraRig(ctx); createXray(ctx); preloadZone(1); placeLocationSets(ctx, LOCATIONS); createFire(ctx);
   createFlora(ctx); createVfxEngine(ctx); createElemFx(ctx); createHeardVfx(ctx); createPhysicsFx(ctx); createPerfMonitor(ctx); createFloatingTexts(ctx, typeof document !== 'undefined' ? document.getElementById('hud') : null);
@@ -97,7 +97,7 @@ export function syncChunks(ctx, cache, cx, cy, force = false) {
   if (!force && !ctx.needsResync && Math.abs(cx - ctx.center.x) < 4 && Math.abs(cy - ctx.center.y) < 4) return false;
   ctx.center.x = cx; ctx.center.y = cy; ctx.needsResync = false; ctx.grid = cache; // gfx_town lit les ponts
   const half = ctx.view >> 1, C = MATH_CAPS.CELL_M;
-  let st = 0, fc = 0;
+  let st = 0, fc = 0, ac = 0;
   _q.identity(); fillRelief(ctx, cache, cx, cy, half); beginFlora(ctx); // relief continu (relief.js) : hmap marche, gmap sol nu, wmap eau
   for (let y = cy - half; y < cy + half; y++) for (let x = cx - half; x < cx + half; x++) {
     const v = getCell(cache, x, y), surf = v & 15, i = ((y & 63) << 6) | (x & 63), hy = ctx.hmap[i], wet = ctx.wmap[i] === ctx.wmap[i];
@@ -106,13 +106,15 @@ export function syncChunks(ctx, cache, cx, cy, force = false) {
     writeSurfCell(x, y, wet && surf !== 4 ? 1 : ctx.floraKind >= 0 ? ctx.floraKind : SURF_KIND[surf] ?? 2, moist / 7, wet, el === 5 ? 255 : el === 2 ? 160 : 0); // sous un pont : lit de rivière
     if (surf !== 4 && getCell.sidx(v) && ((v >> 20) & 3) && st < 256 && !(ctx.structSkip && ctx.structSkip(getCell.sidx(v)))) { // structures (murs, portes, feu de camp, meubles)
       const fire = ((v >> 21) & 1) && !((v >> 20) & 1), tall = (v >> 20) & 1;
+      const dead = fire && ctx.state && (ctx.state.structures[getCell.sidx(v) - 1] || {}).out; // feu mort (hearth.js) : cendres froides (vfx_elem), ni flamme ni lumière
+      if (dead) { if (ac < 4) { ctx.ashes[ac * 3] = x * C; ctx.ashes[ac * 3 + 1] = hy; ctx.ashes[ac * 3 + 2] = y * C; ac++; } continue; }
       if (fire) { if (fc < 32) { ctx.fires[fc * 3] = x * C; ctx.fires[fc * 3 + 1] = hy + 0.5; ctx.fires[fc * 3 + 2] = y * C; fc++; } continue; } // feu : modèle + flammes (gfx_fire), plus de cube
       _p.set(x * C, hy + (tall ? 1.5 : 0.25), y * C); _s.set(1, tall ? 3 : 0.5, 1);
       _m.compose(_p, _q, _s); ctx.structs.setMatrixAt(st, _m); ctx.structs.setColorAt(st++, _c.setHex(0x6a5a48));
     }
   }
   commitSurfMap(cx - half, cy - half); commitFlora(ctx); buildTerrain(ctx, cx, cy, half);
-  ctx.fireCount = ctx.fireBase = fc; ctx.structs.count = st;
+  ctx.fireCount = ctx.fireBase = fc; ctx.ashCount = ac; ctx.structs.count = st;
   ctx.structs.instanceMatrix.needsUpdate = true; if (ctx.structs.instanceColor) ctx.structs.instanceColor.needsUpdate = true;
   return true;
 }

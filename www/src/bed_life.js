@@ -7,7 +7,6 @@ import { roomAt, furnAt } from './interiors.js';
 import { sleepAt, sleepMinutes } from './camp.js';
 import { scheduleAct } from './npc_routine.js';
 import { npcRole } from './npc_look.js';
-import { hearScore } from './npc_sense.js';
 
 const FL = MATH_CAPS.FLAGS, N = {}, P = {}, B = {};
 const OCC = new Map();
@@ -18,7 +17,6 @@ export const BED_CFG = Object.freeze({
   napMins: 180,
   nightHpBonus: 0.25,
   napHpBonus: 0.1,
-  wakeNoiseMin: 0.45,
   wakeCoolTicks: 120,
 });
 
@@ -129,10 +127,9 @@ export function wakeNpcInBed(s, i, reason = 'noise') {
 
 export function stepNpcBeds(s) {
   if (s.combat) return 0;
-  const sounds = (s.wt && s.wt.sense && s.wt.sense.sounds) || [];
   const hero = s.playerIdx >= 0 ? getNpc(s, s.playerIdx, P) : null;
   const heroRoom = hero ? roomAt(hero.gridX, hero.gridY) : null;
-  if ((s.tick % 10) !== 0 && !heroRoom && !sounds.length) return 0;
+  if ((s.tick % 10) !== 0 && !heroRoom) return 0;
 
   OCC.clear();
   for (let i = 0; i < s.npcCount; i++) {
@@ -170,18 +167,7 @@ export function stepNpcBeds(s) {
           setNpc(s, i, { fatigue: Math.max(0, n.fatigue - 3), hp: Math.min(n.maxHp, n.hp + (s.tick % 60 === 0 ? 1 : 0)) });
         }
       }
-      if (getNpc(s, i, N).bitFlags & FL.ASLEEP) {
-        let woke = false;
-        for (let k = 0; k < sounds.length; k++) {
-          const sd = sounds[k];
-          if (sd.srcIdx !== i && hearScore(s, i, sd) >= BED_CFG.wakeNoiseMin && sd.power >= 7) {
-            wakeNpcInBed(s, i, 'noise');
-            woke = true;
-            break;
-          }
-        }
-        if (!woke) sleeping++;
-      }
+      if (getNpc(s, i, N).bitFlags & FL.ASLEEP) sleeping++;
     } else if ((n.bitFlags & FL.ASLEEP) && furnAt(n.gridX, n.gridY) && furnAt(n.gridX, n.gridY).use === 'bed') {
       setNpc(s, i, { bitFlags: n.bitFlags & ~FL.ASLEEP });
     }

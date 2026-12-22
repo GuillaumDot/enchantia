@@ -140,3 +140,5 @@ export function stepElemTime(s, clk) {
   }
   return 1;
 }
+// Le temps passé d'un bloc (sommeil, attente : rest.passTime ne joue pas les ticks) : feux, flaques et habits mouillés le rattrapent.
+stepElemTime.pass = (s, mins) => { if (!(mins > 0)) return; stepElemFire(s, mins); stepWaterPools(s, mins); stepDryActors(s, mins); };

@@ -5,7 +5,7 @@
 import { MATH_CAPS } from './data_world.js';
 import { getNpc, setNpc, hash2D } from './state.js';
 import { npcRole } from './npc_look.js';
-import { emitSound, setFacing } from './npc_sense.js';
+import { emitSound } from './npc_sense.js';
 import { chatLine } from './talk_vary.js';
 import { updateFieldGuide } from './explore.js';
 import { tameInfo, feedWild, foodFr } from './taming.js';
@@ -187,7 +187,6 @@ export function useMob(s, idx, it, opt) {
     const dx = Math.sign(n.gridY - p.gridY) || 1, dy = -Math.sign(n.gridX - p.gridX) || 1;
     const tx = n.gridX + dx * 3, ty = n.gridY + dy * 3;
     emitSound(s, tx, ty, 10, 'distract', -1);
-    setFacing(s, i, tx - n.gridX, ty - n.gridY);
     e.calm = Math.max(e.calm | 0, s.tick + 120);
     return { ok: true, text: 'Tu lances un caillou à l\'écart : l\'ennemi détourne le regard vers le bruit.' };
   }

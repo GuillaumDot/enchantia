@@ -11,7 +11,7 @@ import { populateWild } from './wild_life.js';
 import { populateHerds } from './herd.js';
 import { stepClockAndWeather, stepAmbientLife, stepDemography, stepEvents, stepCoinValve, stepCorpseCleanup } from './life.js';
 import { stepNeeds } from './needs.js';
-import { stepVitals } from './rest.js';
+import { stepVitals, passTime } from './rest.js'; import { stepHearths } from './hearth.js'; import { stepHeroWork } from './work_hero.js'; import { stepSenseReact } from './sense_react.js';
 import { installSociety, feedSociety, stepSociety, stepSocietyDay } from './society.js';
 import { installProgress } from './practice.js';
 import { installWorld, stepWorld } from './world_tick.js';
@@ -49,7 +49,7 @@ import { stepDeadwoodDay } from './deadwood.js'; import { stepNeedUseDay } from 
 import { installMind, stepMind } from './mind.js'; // cerveau commun : chaque PNJ choisit ses actes parmi les verbes du héros
 import { installBoss, stepBoss } from './boss_tick.js'; // travailler pour un patron, faire route ensemble (boss_*.js, travel_with.js)
 import { stepElemTime } from './elem_decay.js'; // éléments : fraîcheur des vivres, corps mouillés, flaques, feux (elem_*.js)
-import { stepNpcSense } from './npc_sense.js'; // bruits du monde et ce que les habitants en perçoivent (npc_sense.js)
+import { stepWork } from './work_act.js'; // l'ouvrage du héros, coup par coup
 import { stepJobWorld } from './job_world.js'; import { stepBuildSites, sweepOldWorks } from './build_world.js'; import { sweepOldFields } from './farm_crop.js'; // métiers sur leur objet, chantiers des bourgs, blé des fermes
 import { stepNpcBeds } from './bed_life.js'; // lits des logis (bed_life.js)
 import { LINK as CART_LINK } from './cart_road.js'; import * as relief from './relief.js'; import * as heft from './heft.js'; import * as owner from './owner.js';
@@ -97,6 +97,7 @@ export function populateWorld(s, hero) {
 // Après installCollide et le peuplement ; sans effet la deuxième fois. simTick l'appelle de lui-même si on l'a oublié.
 export function installSim(s) {
   if (s.simOn) return s;
+  passTime.more = (st, m) => { stepHearths.pass(st, m); stepElemTime.pass(st, m); }; // sommeil, attente : le feu brûle, qui veille le nourrit (hearth.js)
   installSociety(s);
   installProgress(s); // la pratique écoute les événements du cœur (s.taps, practice.js)
   if (!s.taps.includes(feedSociety)) s.taps.push(feedSociety); // les actes du héros, vus ou non : même écoute (society.js), donc aussi sous Node
@@ -170,8 +171,9 @@ export function simTick(s) {
   stepNemesis(s, clk); stepSquadSense(s); stepMemory(s, clk); stepCross(s, clk); stepSpats(s, clk); // l'ennemi juré revient te chercher, l'allié juré te salue (nemesis_hunt.js) ; l'escouade imite le chef qui se baisse (squad_sense.js) ; les passants se passent nouvelles, souvenirs, avis et savoir (npc_cross.js)
   stepFealty(s, clk); // à bout, on part ou on trahit (fealty_acts.js)
   stepLaws(s, clk); // couvre-feu, édits de l'aube, condamnés, aveux (law_tick.js), après le jour du royaume
-  stepElemTime(s, clk); // éléments (elem_decay.js)
-  stepNpcSense(s, clk); // bruits et perception (npc_sense.js)
+  stepHearths(s, clk); stepElemTime(s, clk); // feux de camp vivants (hearth.js), éléments (elem_decay.js)
+  stepSenseReact(s, clk); // qui vient d'entendre un bruit s'en étonne (sense_react.js)
+  stepHeroWork(s); stepWork(s, s.playerIdx, SIM.TICK_S); // couper, miner : l'ouvrage du héros, coup par coup (work_hero.js)
   stepJobWorld(s, clk); stepBuildSites(s, clk); // métiers sous les yeux du héros (job_world.js), chantiers des bourgs (build_world.js)
   stepNpcBeds(s); // lits (bed_life.js)
   if (clk && !s.combat) chemStep(s); // huile, feu, vapeur, sang : le sol vit et s'efface (combat_chem.js ; en combat, un pas par tour de table)

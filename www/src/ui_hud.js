@@ -91,7 +91,7 @@ export function updateHud(hud, v) {
     const info = p.children[1];
     setText(hud, 'pn' + i, info.children[0], m.name);
     const w = Math.round(100 * m.hp / Math.max(1, m.maxHp)) + '%';
-    if (hud.last['ph' + i] !== w) { hud.last['ph' + i] = w; info.children[1].firstChild.style.width = w; setFlag(hud, 'pl' + i, p, 'low', parseInt(w, 10) < 30); }
+    if (hud.last['ph' + i] !== w) { hud.last['ph' + i] = w; info.children[1].firstChild.style.width = w; setFlag(hud, 'pl' + i, p, 'low', parseInt(w, 10) < 30); setFlag(hud, 'pw' + i, p, 'hurt', m.hp < m.maxHp); }
     setFlag(hud, 'ps' + i, p, 'sel', !!m.selected);
     if (hud.last['pv' + i] !== !!m.name) { hud.last['pv' + i] = !!m.name; p.style.display = m.name ? '' : 'none'; }
   });

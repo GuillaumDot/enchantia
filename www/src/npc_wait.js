@@ -9,7 +9,7 @@ import { MATH_CAPS } from './data_world.js';
 import { getNpc, hash2D } from './state.js';
 import { mates } from './squad.js';
 import { placeCampfire, takeCampfire } from './camp.js';
-import { lightTorch } from './light.js';
+import { lightTorch } from './light.js'; import { hearthLit } from './hearth.js';
 import { transientOf } from './climate.js';
 import { stepCamp } from './npc_camp.js'; // guetteur, cuisinier, soigneur, dormeurs
 import { campSet, CAMPSET } from './camp_set.js'; // le joueur a lâché l'écran : on monte le camp
@@ -30,8 +30,7 @@ const cheb = (a, b) => Math.max(Math.abs(a.gridX - b.gridX), Math.abs(a.gridY - 
 
 // Feu allumé à moins de r cases de (x, y) : la structure, ou null.
 export function fireNear(s, x, y, r = WAIT.warm) {
-  for (const m of s.structures || []) if (m.kind === 'campfire' && !m.broken && !m.taken && Math.abs(m.x - x) <= r && Math.abs(m.y - y) <= r) return m;
-  return null;
+  return hearthLit.at(s, x, y, r); // un feu mort ne compte pas (hearth.js)
 }
 
 // Ce que fait i en attendant le héros : '' (rien, il vit sa vie), 'sit', 'fire' (assis au feu), 'moan' (il râle), et son rôle au camp
@@ -39,7 +38,7 @@ export function fireNear(s, x, y, r = WAIT.warm) {
 export function waitOf(s, i) {
   const w = s.wt && s.wt.wait; if (!w || w.m < WAIT.sit || !s.ext[i] || !s.ext[i].follow || (s.wt.mate && s.wt.mate.go[i])) return ''; // en course (mate_go.js) : il marche
   const r = w.role && w.role[i]; if (r === 'guard' || r === 'mend' || r === 'brew' || r === 'ward' || (r === 'rest' && w.slept && w.slept[i])) return r; // le guetteur ne râle pas, le soigneur soigne, le dormeur dort
-  return w.said[i] && w.said[i] > s.tick - 30 ? 'moan' : r === 'cook' ? 'cook' : w.fire || fireNear(s, w.x, w.y) ? 'fire' : r === 'whet' ? 'whet' : 'sit';
+  return w.said[i] && w.said[i] > s.tick - 30 ? 'moan' : r === 'cook' ? 'cook' : hearthLit.camp(s, w, WAIT.warm) ? 'fire' : r === 'whet' ? 'whet' : 'sit';
 }
 // Minutes depuis que le héros n'a plus bougé (0 s'il bouge, se bat ou dort).
 waitOf.idle = (s) => (s.wt && s.wt.wait ? s.wt.wait.m : 0);
@@ -47,12 +46,12 @@ waitOf.idle = (s) => (s.wt && s.wt.wait ? s.wt.wait.m : 0);
 function moanKind(n, s, w) {
   if (n.cold > 120) return 'cold';
   if (n.hunger > 170) return 'hungry';
-  return w.fire || fireNear(s, w.x, w.y) ? 'night' : 'nofire';
+  return hearthLit.camp(s, w, WAIT.warm) ? 'night' : 'nofire';
 }
 
 function lightUp(s, w, who) { // la nuit : un feu si quelqu'un en porte un (hors du bourg), sinon une torche (fil Nuit)
-  if (w.fire || fireNear(s, w.x, w.y)) return;
-  for (const i of who) {
+  if (hearthLit.camp(s, w, WAIT.warm)) return;
+  if (!w.fire) for (const i of who) { // le nôtre est mort sous la pluie : on le rallumera (hearth.js), les torches d'ici là
     if (((s.ext[i].inv || {}).campfire | 0) < 1 || (s.structures || []).length >= WAIT.room) continue;
     const r = placeCampfire(s, i); if (!r.ok) continue;
     w.fire = { by: i, uid: s.structures[r.sidx - 1] ? s.structures[r.sidx - 1].uid : 0, x: r.x, y: r.y };
@@ -85,7 +84,7 @@ export function stepWaiting(s, clk) {
   const who = mates(s).filter((i) => { const n = getNpc(s, i, N); return (!(n.bitFlags & (FL.ASLEEP | FL.COMBAT)) || (w.slept && w.slept[i])) && cheb(n, p) <= WAIT.near; });
   if (w.slept && !isNight(s)) stepCamp.wake(s, w, 'day');
   if (w.m >= CAMPSET.idle && !w.camp && !(s.idleIn < CAMPSET.idle)) campSet(s, w, who, 'idle'); else campSet.tick(s, w, who); // s.idleIn : secondes sans toucher l'écran (main.js)
-  stepCamp(s, w, who, isNight(s), !!(w.fire || fireNear(s, w.x, w.y))); // chacun sa part : garde, cuisine, soins, métiers, repos
+  stepCamp(s, w, who, isNight(s), !!hearthLit.camp(s, w, WAIT.warm)); // chacun sa part : garde, cuisine, soins, métiers, repos
   if (!who.length || !isNight(s)) return;
   if (w.m >= WAIT.fire) lightUp(s, w, who);
   if (w.m < WAIT.moan) return;

@@ -50,7 +50,8 @@ export function passTime(s, mins, o = {}) {
     if (o.wake) woke = o.wake(s) || '';
   }
   s.bunk = null; flag(s, who, false); s.sub = 0;
-  return { mins: s.day * 1440 + s.minute - t0, woke };
+  const dm = s.day * 1440 + s.minute - t0; if (passTime.more) passTime.more(s, dm); // les feux brûlent, les flaques sèchent pendant ce temps (sim_core)
+  return { mins: dm, woke };
 }
 
 // Dort (héros et les siens) : { mins, woke, state } — state : 'rested' | 'weary' | 'cold' | 'thirst' | 'hunger' | 'pain' | 'alert' | 'dead'.

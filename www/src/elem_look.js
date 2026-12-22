@@ -1,5 +1,5 @@
 // www/src/elem_look.js — Ce que les éléments et le travail donnent à voir et à entendre (pack v22.2, CORE pur : 0 Three, 0 DOM,
-// 0 aléa). Le moteur v22.2 dit l'état (elem_phys, elem_water, job_world, job_quota, npc_sense) ; ici, quel modèle, quel effet et quel
+// 0 aléa). Le moteur v22.2 dit l'état (elem_phys, elem_water, job_world, job_quota) ; ici, quel modèle, quel effet et quel
 // son le montrent : champ labouré puis germé, filon entamé, bûches débitées, foyer vif / braises / cendres, vie d'un feu (1 -> 0),
 // niveaux des boucles de feu et de vent, profondeur où l'on patauge, et le signal de chaque événement. Lu par gfx_build, gfx_elem,
 // audio_elem, ui_hud ; rien n'est sauvegardé.
@@ -14,8 +14,7 @@ export const LOOK = Object.freeze({
   wadeMin: 0.15, wadeStep: 0.22, wadeMax: 1.1, // m : gerbes dès 0,15 ; pas « step_wade » dès 0,22 (en dessous : step_water)
   logs: 6, // bûches au sol pour que le tas devienne le tas de bûches fraîches
   ashMin: 240, // minutes de jeu pendant lesquelles les cendres d'un feu mort restent en place
-  windRef: 9, // m/s : vent fort (elem_phys.windVec) = intensité 1
-  seenTicks: 80, heardTicks: 60 // fraîcheur d'un souvenir des sens pour qu'il compte (ticks de simulation, 10 par seconde)
+  windRef: 9 // m/s : vent fort (elem_phys.windVec) = intensité 1
 });
 const N = {}, clamp01 = (v) => (v < 0 ? 0 : v > 1 ? 1 : v), sstep = (a, b, v) => { const t = clamp01((v - a) / (b - a)); return t * t * (3 - 2 * t); };
 
@@ -71,18 +70,6 @@ export function wadeDepth(s, idx) {
   return d >= LOOK.wadeMin && d <= LOOK.wadeMax ? d : 0;
 }
 
-// Les sens des habitants tournés vers le héros (npc_sense, souvenirs frais) : 2 = vu, 1 = entendu, 0 = rien.
-export function noticedBy(s, idx, who = s.playerIdx) {
-  const st = s && s.wt && s.wt.sense, list = st && st.mem.get(idx); if (!list) return 0;
-  let r = 0; const t = s.tick | 0;
-  for (const m of list) {
-    if (m.src !== who) continue;
-    if (m.kind === 'sight' && t - m.t <= LOOK.seenTicks) return 2;
-    if (m.kind !== 'sight' && t - m.t <= LOOK.heardTicks) r = 1;
-  }
-  return r;
-}
-
 // Signal d'un événement du moteur v22.2 : { snd (famille de sons), fx (éclats), n (nombre), vol, y (hauteur, m) } ou null.
 // Le travail ne sonne qu'à l'instant où l'étape aboutit (work_stage, work_stop « done ») : jamais pendant le geste, jamais annulé.
 const IMPACT = { till: ['work_hoe', 'soil_clods', 8], sow: ['work_hoe', 'soil_clods', 6], tend: ['work_hoe', 'soil_clods', 6], harvest: ['work_harvest', 'leaf_shreds', 7],
@@ -91,7 +78,7 @@ const IMPACT = { till: ['work_hoe', 'soil_clods', 8], sow: ['work_hoe', 'soil_cl
 const PREV = { extract: 'chip', fell: 'notch', split: 'fell', lay: 'dig', raise: 'lay' }, LAST = { mine: 'extract', chop: 'split', forage: 'pick', build: 'raise' }, LOW = /^(till|sow|tend|harvest|build)$/; // ouvrages au ras du sol
 export function cueOf(e, s, last) {
   if (!e) return null;
-  if (e.t === 'fire_out') { const wet = s && (s.weather === 2 || s.weather === 3 || waterDepthAt(s, e.x, e.y) > 0.04); return { snd: wet ? 'el_fire_quench' : 'el_fire_die', fx: wet ? 'steam' : 'ash', n: wet ? 12 : 5, vol: 0.8, y: 0.3 }; }
+  if (e.t === 'fire_out') { const wet = e.why ? e.why !== 'fuel' : s && (s.weather === 2 || s.weather === 3 || waterDepthAt(s, e.x, e.y) > 0.04); return { snd: wet ? 'el_fire_quench' : 'el_fire_die', fx: wet ? 'steam' : 'ash', n: wet ? 12 : 5, vol: 0.8, y: 0.3 }; }
   if (e.t === 'work_stage') { const I = IMPACT[PREV[e.stage]]; return I ? { snd: I[0], fx: I[1], n: I[2], vol: 0.8, y: LOW.test(e.kind) ? 0.1 : 0.8 } : null; }
   if (e.t === 'work_stop' && e.reason === 'done') { const I = IMPACT[e.stage || LAST[e.kind] || last || e.kind]; return I ? { snd: I[0], fx: I[1], n: I[2], vol: 0.8, y: LOW.test(e.kind) ? 0.1 : 0.8 } : null; }
   if (e.t === 'quota_prog') return { snd: 'sig_job_tick', fx: '', n: 0, vol: 0.5, y: 1.2, ui: 1 };
