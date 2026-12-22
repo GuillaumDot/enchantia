@@ -64,6 +64,17 @@ function leaves(e, dx, dz, ux, uz, rad) {
   if (e.sh === 4) return lx * vx / (A * A) + lz * vz / (Z * Z) >= 0;
   const a = Math.abs(lx) / A, b = Math.abs(lz) / Z, sx = lx * vx >= 0, sz = lz * vz >= 0; return Math.abs(a - b) < 1e-3 ? sx || sz : a > b ? sx : sz;
 }
+// Le trajet (x0, z0) -> (x1, z1) entre-t-il vraiment dans la forme dure e gonflée du corps ? Sa seule largeur vue de face ne suffit pas : une
+// case d'arrivée posée au ras d'une pile en biais passait pour cachée derrière elle, et le corps en faisait le tour sans jamais s'y poser.
+function across(e, x0, z0, x1, z1, rad) {
+  const dx = x0 - e.x, dz = z0 - e.z, vx = x1 - x0, vz = z1 - z0, A = e.ax + rad - 0.02, Z = e.az + rad - 0.02;
+  const ax = (dx * e.s + dz * e.c) / A, az = (dx * e.c - dz * e.s) / Z, bx = (vx * e.s + vz * e.c) / A, bz = (vx * e.c - vz * e.s) / Z; // repère où la forme est le carré ou le cercle unité
+  if (e.sh === 4) { const t = Math.max(0, Math.min(1, -(ax * bx + az * bz) / (bx * bx + bz * bz || 1))); return Math.hypot(ax + bx * t, az + bz * t) < 1; }
+  let a = 0, b = 1;
+  if (Math.abs(bx) < 1e-9) { if (Math.abs(ax) >= 1) return false; } else { const p = (-1 - ax) / bx, q = (1 - ax) / bx; a = Math.max(a, Math.min(p, q)); b = Math.min(b, Math.max(p, q)); }
+  if (Math.abs(bz) < 1e-9) { if (Math.abs(az) >= 1) return false; } else { const p = (-1 - az) / bz, q = (1 - az) / bz; a = Math.max(a, Math.min(p, q)); b = Math.min(b, Math.max(p, q)); }
+  return a < b;
+}
 // Première bosse plus haute que lim que croise le chemin de (x0, z0) vers (x1, z1), corps de rayon rad (vue comme un disque
 // de rayon r : un rondin bas ne se contourne pas, il s'enjambe). Retourne { e, d (distance à son centre), t (0..1 sur le trajet) } ou null.
 export function bumpAhead(B, x0, z0, x1, z1, lim, rad = BUMP.clear, out = {}) {
@@ -75,7 +86,7 @@ export function bumpAhead(B, x0, z0, x1, z1, lim, rad = BUMP.clear, out = {}) {
     const cx = e.x - x0, cz = e.z - z0, along = cx * ux + cz * uz, Ra = ext(e, ux, uz) + rad;
     if (leaves(e, -cx, -cz, ux, uz, rad)) return;
     if (along < -Ra || along > n + Ra) return;
-    const lat = Math.abs(cx * uz - cz * ux); if (lat >= ext(e, uz, -ux) + rad) return;
+    const lat = Math.abs(cx * uz - cz * ux); if (lat >= ext(e, uz, -ux) + rad || (e.sh >= 3 && !across(e, x0, z0, x0 + ux * n, z0 + uz * n, rad))) return;
     const tt = Math.max(0, along) / L; if (tt < bt) { bt = tt; best = e; }
   });
   if (!best) return null;

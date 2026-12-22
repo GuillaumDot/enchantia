@@ -41,7 +41,7 @@ function fillHoles(M, nx, nz) { // le dedans d'une forme close (un mur, un muret
 const polyArea = (p) => { let s = 0; for (let k = 0; k < p.length; k++) { const a = p[k], b = p[(k + 1) % p.length]; s += a[0] * b[2] - b[0] * a[2]; } return s / 2; };
 
 export function measure(file) {
-  const T = tris(glb(file)).filter((t) => !t.soft && !/gate_wood/.test(t.mat)); if (!T.length) return null; // feuillage et toile ne retiennent personne ; battants de portail : posés à part, ouverts (gfx_gate.js)
+  const leaf = /castle_gate/.test(path.basename(file)) ? /gate_wood|iron_band/ : /gate_wood/, T = tris(glb(file)).filter((t) => !t.soft && !leaf.test(t.mat)); if (!T.length) return null; // feuillage et toile ne retiennent personne ; battants de portail et leurs ferrures (oubliées, elles barraient la voûte) : posés à part, ouverts (gfx_gate.js)
   let top = 0, x0 = Infinity, x1 = -Infinity, z0 = Infinity, z1 = -Infinity;
   for (const t of T) for (const p of t) { top = Math.max(top, p[1]); x0 = Math.min(x0, p[0]); x1 = Math.max(x1, p[0]); z0 = Math.min(z0, p[2]); z1 = Math.max(z1, p[2]); }
   const nx = Math.ceil((x1 - x0) / CELL) + 1, nz = Math.ceil((z1 - z0) / CELL) + 1, M = new Uint8Array(nx * nz), hi = Math.min(HI, top);

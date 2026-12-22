@@ -6,6 +6,7 @@
 // GATE_GROUPS : groupes de cases TC.GATE (8-voisinage, ordre d'interiors.js), chacun avec son cadre f ; gateShut(x, y) ; wallsOf(t).
 import { SETTLEMENTS, TC, townCell } from './settlement.js';
 import { footOf } from './foot.js';
+import { slantOf } from './gate_slant.js';
 
 // Mesures des modèles (m, repère du modèle, avant échelle), lues dans foot_data.js (tools/foot.mjs) sauf le passage de la voûte :
 // half : demi-largeur du portail ; pass : demi-largeur du passage sous la voûte ; body : rayon d'un corps + marge ; tower : boîte de la
@@ -14,9 +15,8 @@ import { footOf } from './foot.js';
 // fermées comblées au plus le long du mur (m) ; deep : demi-épaisseur du portail posé (m, 0,6 x 1,25).
 const boxOf = (k) => { const f = footOf.any(k); return Object.freeze([f.x0, f.x1, f.z0, f.z1]); }, TW = boxOf('watchtower_z2');
 export const GATE_M = Object.freeze({ half: 1.72, pass: 0.67, body: 0.4, sxMin: 1.9, tower: TW, R: (TW[1] - TW[0]) / 2 + 0.05, len: { wall: 2.04, pal: 2.04 }, near: 1.3, reach: 3.5, line: 1.3, fill: 16, deep: 0.75 });
-const K = (x, y) => (((x & 0xffff) << 16) | (y & 0xffff)) >>> 0;
+const K = (x, y) => (((x & 0xffff) << 16) | (y & 0xffff)) >>> 0, SHUT = new Set();
 export const GATE_GROUPS = [];
-const SHUT = new Set();
 
 // Ligne du rempart autour du groupe : axe principal des cases de mur et de porte voisines (diagonales comprises).
 function lineOf(t, cells, gx, gy) {
@@ -120,6 +120,7 @@ for (const f of FRAMES) {
 }
 
 export const gateShut = (x, y) => SHUT.has(K(x, y)); // case de porte sous une pile ou une tour : fermée au pas
+gateShut.slant = slantOf(FRAMES); // pas droit dans l'axe d'un portail en biais : la voûte est là, les deux cases de coin ne le ferment pas (collide.js)
 gateShut.cells = () => [...SHUT].map((k) => [(k >>> 16) << 16 >> 16, (k & 0xffff) << 16 >> 16]);
 
 const SX = { wall: 2.05, pal: 1.03 }; // étirement d'un pan sans sx (gfx_town WALL)
@@ -130,14 +131,15 @@ function spanOf(w, f) { // pan w vu depuis le cadre f : écart v à sa ligne, é
 }
 // Pan w rogné hors de la boîte du cadre f (|u| < E le long du mur, |v| < near de part et d'autre), le long de son propre axe : un pan
 // en corde d'un ovale ou en biais d'un octogone s'arrête au portail comme un pan droit ; 0, 1 ou 2 morceaux.
-function clip(w, f) {
+function clip(w, f, E = f.E, near = GATE_M.near) {
   const len = GATE_M.len[w.k]; if (!len) return [w];
   const dx = Math.cos(w.rot), dy = -Math.sin(w.rot), hl = (len * (w.sx || SX[w.k])) / 2, u0 = ((w.x - f.x) * f.tx + (w.y - f.y) * f.ty) * 2, v0 = ((w.x - f.x) * f.nx + (w.y - f.y) * f.ny) * 2;
   const seg = (o, d, h) => (Math.abs(d) < 1e-6 ? (Math.abs(o) < h ? [-1e9, 1e9] : [1, -1]) : [Math.min((-h - o) / d, (h - o) / d), Math.max((-h - o) / d, (h - o) / d)]);
-  const U = seg(u0, dx * f.tx + dy * f.ty, f.E), V = seg(v0, dx * f.nx + dy * f.ny, GATE_M.near), a = Math.max(U[0], V[0], -hl), b = Math.min(U[1], V[1], hl);
+  const U = seg(u0, dx * f.tx + dy * f.ty, E), V = seg(v0, dx * f.nx + dy * f.ny, near), a = Math.max(U[0], V[0], -hl), b = Math.min(U[1], V[1], hl);
   if (b <= a) return [w];
   return [[-hl, a], [b, hl]].filter(([p, q]) => q - p >= 0.3).map(([p, q]) => ({ ...w, x: w.x + dx * (p + q) / 4, y: w.y + dy * (p + q) / 4, sx: (q - p) / len }));
 }
+const clear = (w, f) => clip(w, f, GATE_M.pass * f.sx, 2.4); // rien devant ni derrière la voûte : ni bout de pan rogné, ni comble d'une case de coin
 const towerAt = (w) => { const c = Math.cos(w.rot), s = Math.sin(w.rot), T = GATE_M.tower, mx = (T[0] + T[1]) / 2, mz = (T[2] + T[3]) / 2; return [w.x + (mx * c + mz * s) / 2, w.y + (-mx * s + mz * c) / 2]; }; // centre de son emprise (cases)
 
 // Pans, palissades et tours du bourg t tels qu'on les dessine : rognés au bord du cadre de chaque portail, comblés jusqu'au bout des
@@ -148,7 +150,7 @@ function framed(t) {
   for (const f of F) {
     L = L.flatMap((w) => {
       if (w.k === 'tower') { const [ox, oy] = towerAt(w), u = ((ox - f.x) * f.tx + (oy - f.y) * f.ty) * 2, v = ((ox - f.x) * f.nx + (oy - f.y) * f.ny) * 2; return (Math.abs(v) < 2 && Math.abs(u) < f.hw + GATE_M.R) || f.through.some((q) => Math.hypot(q[0] - ox, q[1] - oy) * 2 < GATE_M.R + GATE_M.body) ? [] : [w]; } // tour d'angle sur le portail ou son passage : ôtée
-      return clip(w, f); // rogné au bord du cadre, le long de son axe
+      return clip(w, f).flatMap((q) => clear(q, f)); // rogné au bord du cadre, le long de son axe
     });
     for (const sg of [-1, 1]) { // le long du mur, de chaque côté : cases fermées (rempart, porte sous une pile) sans pan dessus -> pans de comble
       let far = f.E;
@@ -172,8 +174,7 @@ function framed(t) {
 }
 
 // Emprise au sol d'une pièce p ({ k, x, y, rot, sx } en cases) : la case (x, y) a-t-elle son centre dessous, à pad mètres près ?
-const BOX = { wall: boxOf('castle_wall_z5'), pal: boxOf('wall_wood'), castle_wall_z5: boxOf('castle_wall_z5') };
-wallsOf.box = BOX;
+const BOX = { wall: boxOf('castle_wall_z5'), pal: boxOf('wall_wood'), castle_wall_z5: boxOf('castle_wall_z5') }; wallsOf.box = BOX;
 function under(p, x, y, pad) {
   const c = Math.cos(p.rot), s = Math.sin(p.rot), dx = (x - p.x) * 2, dz = (y - p.y) * 2, lx = dx * c - dz * s, lz = dx * s + dz * c, T = GATE_M.tower;
   if (p.k === 'tower' || p.k === 'watchtower_z2') { const k = p.k === 'tower' ? 1 : p.sx || 1; return lx > T[0] * k - pad && lx < T[1] * k + pad && lz > T[2] * k - pad && lz < T[3] * k + pad && Math.hypot(lx - (T[0] + T[1]) * k / 2, lz - (T[2] + T[3]) * k / 2) < GATE_M.R * k + pad; }
@@ -204,7 +205,7 @@ for (const t of SETTLEMENTS) {
       let sxx = 0, syy = 0, sxy = 0; for (let j = -1; j <= 1; j++) for (let i = -1; i <= 1; i++) if ((i || j) && (townCell(x + i, y + j) === TC.WALL || SHUT.has(K(x + i, y + j)))) { sxx += i * i; syy += j * j; sxy += i * j; }
       let th = sxx + syy ? 0.5 * Math.atan2(2 * sxy, sxx - syy) : Math.atan2(y - zy, x - zx) + Math.PI / 2; th = Math.round(th / (Math.PI / 4)) * (Math.PI / 4); // dans l'axe des voisines, à 45° près (la grille)
       const k = zx === t.x && zy === t.y && t.pal ? 'pal' : 'wall', len = 2 / Math.max(Math.abs(Math.cos(th)), Math.abs(Math.sin(th)));
-      const w = { k, x, y, rot: Math.atan2(-Math.sin(th), Math.cos(th)), sx: (len + 0.04) / GATE_M.len[k] }; L.push(w); bin(w);
+      const w0 = { k, x, y, rot: Math.atan2(-Math.sin(th), Math.cos(th)), sx: (len + 0.04) / GATE_M.len[k] }, W = F.reduce((l, f) => l.flatMap((q) => clear(q, f)), [w0]); for (const w of W.some((q) => under(q, x, y, 0.35)) ? W : [w0]) { L.push(w); bin(w); }
     } else if (tc !== TC.LOT && tc !== TC.NONE && hit(x, y, 0.2)) {
       if (tc === TC.ROAD || pass.has(K(x, y)) || F.some((f) => lane(f, x, y))) BAD.push([t.id, x, y]); else SHUT.add(K(x, y));
     }
@@ -215,5 +216,4 @@ for (const t of SETTLEMENTS) {
 // Pans, palissades, tours et pans de comble du bourg t tels qu'on les dessine (liste neuve de { k, x, y, rot, sx }) ; wallsOf.bad :
 // cases de route ou de passage encore sous une pièce (vérif, tests).
 export function wallsOf(t) { return (WALLS.get(t.id) || []).map((w) => ({ ...w })); }
-wallsOf.bad = () => BAD.slice();
-wallsOf.castle = (t) => CASTLE.get(t.id) || null; // porte du château de la cité : son cadre (sx élargi), dessiné par gfx_town
+wallsOf.bad = () => BAD.slice(); wallsOf.castle = (t) => CASTLE.get(t.id) || null; // porte du château de la cité : son cadre (sx élargi), dessiné par gfx_town

@@ -36,7 +36,7 @@ export const FOOT_DATA = Object.freeze({
   brazier_ruin: [-0.58, 0.58, -0.58, 0.58, 1.51, 0.86, 0, 'fffffffff'],
   bridge_wood: [-1.02, 1.06, -2, 2.04, 1.25, 0.98, 0.35, 'ffffffffffffffffffffffffffffffffffffffffffffffffff'],
   campfire_01: [-0.98, 1.02, -0.62, 0.34, 0.61, 0.24, 0, '060c087cff870'],
-  castle_gate_z5: [-1.72, 1.72, -0.7, 0.74, 5.35, 0.62, 0.4, 'f38ff70fff0eff1cff38fffffffff7'],
+  castle_gate_z5: [-1.72, 1.72, -0.7, 0.74, 5.35, 0.57, 1, 'f38ff70fff0eff1cff38ff70ff70c7'],
   castle_wall_z5: [-1.04, 1.04, -0.84, 0.96, 3.45, 0.93, 0.75, 'fffffffffffffffffff7ff1'],
   cave_entrance: [-3.09, 3.23, -3.3, 1.1, 4.44, 0.71, 0.6, '87fff3c1effffff7fffffff7ffffffffffffffffffffffffefffffffcffffff7cffffff1effffff7eff00ff7eff00ff7fff00ff7fff00ff7fff00ff7fff00ff7eff00ff7eff00ff7fff00ffffff00ffffff00fffeef00f37'],
   dead_tree_swamp: [-0.4, 0.48, -0.42, 0.42, 4.74, 0.63, 0, '7ff7'],

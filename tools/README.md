@@ -38,6 +38,8 @@ Un nouvel outil s'inscrit ici, pas dans `CLAUDE.md`.
 | Emprise, prises et points d'abord de chaque modèle, mesurés sur ses vrais triangles (`foot_data.js`, `shape_data.js`) ; `--check` à jour ? ; `--perch` chaque perchoir porte-t-il un corps ? | `node tools/foot.mjs [--check] [--perch] [--show prop_well --climb]` |
 | Planche des modèles du décor avec corps témoin | `node tools/pw/decor.mjs` (options : en-tête) |
 | Ce qui bloque le pas contre ce qui se voit, case par case, en vraie partie (mur invisible, corps au travers) | `node tools/pw/solid.mjs --at 40,52 [--r 16] [--root arbre]` |
+| Portails de ville : franchir chacun au stick et au tap, dans les deux sens (cause si ça coince : porte, décor, gens, chemin) | `node tools/gates.mjs [--seeds 1,2,3] [--days 2] [--hour 10] [--town brumeval] [--list]` |
+| Le même passage dans une vraie partie : le corps que l'on voit, au clavier (le cœur seul ne voit pas une pile qui retient le corps) | `node tools/pw/gates.mjs --town brumeval [--secs 12] [--shot dossier]` |
 | Escalades en vraie partie : écart à la paroi, pieds posés en haut | `node tools/pw/scale.mjs --at 40,52 [--only 'tree\|well'] [--shots dossier]` |
 | Abord : habitants à leurs meubles, héros et ouvriers dehors (distance au bon point, cap) | `node tools/pw/abord.mjs [--type 'inn\|smithy'] [--out] [--work] [--shots dossier]` |
 | Déplacements du héros au milieu des gens, dans une vraie partie : arrêts par cause, corps qui se traversent (avant/après) | `node tools/pw/walk.mjs --at 40,52 [--secs 9] [--root /tmp/base]` |
