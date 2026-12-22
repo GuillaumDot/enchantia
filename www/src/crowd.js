@@ -24,7 +24,7 @@ export function canYield(s, o, by, force) {
   const e = s.ext && s.ext[o]; if (e && (e.cart > 0 || e.rider >= 0 || e.ride)) return false; // cheval attelé ou monté, roulier sur son banc, cavalier : ils ne quittent pas leur attelage
   if (!force && by !== s.playerIdx && canYield.atPost(s, o)) { const b = s.ext && s.ext[by]; if (!(b && (b.follow || b.tamed))) return false; } // le héros et les siens, eux, peuvent bousculer
   const cw = s.cw && s.cw[by]; // by vient de céder à o : o ne le repousse pas tout de suite
-  return !(cw && cw.to === o && s.tick - cw.t < COOL);
+  return !(cw && cw.to === o && s.tick - cw.t < (cw.w || COOL));
 }
 
 // Est-il à sa place (ouvrage, repas, veillée, exercice) ? Un passant ne l'en chasse pas : sinon chacun prend la place de l'autre à son tour.
@@ -63,7 +63,7 @@ export function makeWay(s, by, x, y, force) {
   let how = sideStep(s, o, by) ? 'aside' : null;
   if (!how && swapPlaces(s, by, o)) how = 'swap';
   if (!how) return null;
-  (s.cw || (s.cw = {}))[o] = { to: by, t: s.tick | 0 };
+  (s.cw || (s.cw = {}))[o] = { to: by, t: s.tick | 0, w: force ? 90 : 0 }; // forcé : le temps qu'il passe aussi le suivant, sinon il est repoussé d'où il vient
   if (s.events) s.events.push({ t: 'nudge', idx: o, by, how, tick: s.tick });
   return how;
 }
