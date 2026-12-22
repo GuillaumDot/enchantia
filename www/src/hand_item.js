@@ -78,7 +78,8 @@ function drop(m) { const u = m.userData, S = u.itS; ON.delete(m); if (!S || !S.o
 export function stepHandItem(s, i, m, R, a, ok, d2, dt) {
   const u = m.userData, F = R.flow; let S = u.itS; if (!F || (!S && !ok)) return;
   const e = F.stance && !F.stance.out ? F.stance : null, n = e ? base(e.D.name) : '', md = s.mind && s.mind[i], use = ok && !(u.tote && !(S && u.tote === S.tote)) && !u.wlS && !u.beast; // à bras déjà pris (gfx_tote), à la manivelle : rien
-  let k = use && (LOAD.test(n) || (md && (md.wb > 0 || md.pk > 0))) ? itemFor(LOAD.test(n) ? n : '', u.bear ? u.bear.trade : '', md) : '';
+  const lo = LOAD.test(n) && !(S && S.tote); // la tenue que lui donne son propre panier ne l'y retient pas
+  let k = use && (lo || (md && (md.wb > 0 || md.pk > 0))) ? itemFor(lo ? n : '', u.bear ? u.bear.trade : '', md) : '';
   if (!S) { if (!k) return; S = u.itS = { k: '', o: null, f: 0, dn: -1, go: false, chk: 0, tote: '', h: null }; }
   if (!S.o) { if (k && d2 < ITEM.near && ON.size < ITEM.max && u.lodNear !== false && (!u.hold || !u.hold.w)) take(m, u, S, k); else return; }
   if (S.k !== k && !S.go) { // il s'en défait : arrêté, il pose ; sinon il l'a rendu, l'objet s'efface

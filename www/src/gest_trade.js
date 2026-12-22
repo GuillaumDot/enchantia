@@ -32,10 +32,11 @@ export const NEED = Object.freeze({ hoe: FIELD, sow: FIELD, harvest: FIELD, dig:
   wash: (t) => WET(t) || /^(prop_well|prop_barrel|laundry_line)/.test(t.k), crank: on(/^(prop_well|forge_master)/), beat_rug: on(LINE), hang_herbs: (t) => !!t.wall || LINE.test(t.k), haul_net: WET, fish_wait: WET, check_wheel: CART, tie_load: CART });
 const LISTS = new Map(), sure = (F) => new Set(F.filter((g) => g !== 'talk' && g !== 'curry_horse')).size; // gestes qui ne demandent personne
 
-// Les gestes de L qui vont avec la place t, dans l'ordre ; au moins deux : faute d'ouvrage, il porte, il souffle les mains aux hanches.
+// Les gestes de L qui vont avec la place t, dans l'ordre. S'il en manque, de quoi varier : il balaie, il souffle, il affûte (jamais vingt minutes debout, la caisse aux bras).
+const ANY = ['sweep', 'hands_hips', 'sharpen', 'arms_crossed'];
 export function fitList(L, t) {
   if (!t) return L; const k = L.join() + '|' + t.k + '|' + t.soil + (t.wall ? 'w' : '') + (t.water ? 'e' : ''); let F = LISTS.get(k); if (F) return F;
-  F = L.filter((g) => !NEED[g] || NEED[g](t)); if (!sure(F)) F.push('carry'); if (sure(F) < 2) F.push('hands_hips');
+  F = L.filter((g) => !NEED[g] || NEED[g](t)); const m = F.length < L.length ? 4 : 2; for (const g of ANY) if (sure(F) < m && !F.includes(g)) F.push(g);
   if (LISTS.size > 400) LISTS.clear(); LISTS.set(k, F); return F;
 }
 
