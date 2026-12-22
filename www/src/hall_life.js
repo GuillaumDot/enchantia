@@ -148,7 +148,8 @@ export function stepHalls(s) {
     const v = i >= 0 && serveAt(s, i); if (!v || cheb(v.rm.x, v.rm.y) >= NEAR || (s.mind && s.mind[i] && !CEREMONY.test(v.k))) continue;
     const n = getNpc(s, i, N), at = roomAt(n.gridX, n.gridY), r = s.rt[i], o = v.rm.out, away = cheb(n.gridX, n.gridY) > NEAR; if (at === v.rm || !(n.bitFlags & FL.ALIVE) || n.bitFlags & (FL.COMBAT | FL.PRISON | FL.FLEE) || (!away && !(at && at !== inside))) continue;
     if (inside !== v.rm && cheb(o[0], o[1]) > 5) { const q = v.L.find((c) => !taken(s, i, v.rm, c)); if (!q) continue; setNpc(s, i, { gridX: q[0], gridY: q[1], bitFlags: n.bitFlags & ~FL.ASLEEP }); if (r) { r.in = 2; r.sv = v.k; r.tvo = o; r.rw = { rid: v.rm.id, to: [q[0], q[1]], use: q[4], ix: q[2], iy: q[3], go: 0, t: s.tick, act: 'serve' }; } k++; continue; }
-    if (!away) continue; const dx = n.gridX - o[0], dy = n.gridY - o[1], d = Math.max(Math.abs(dx), Math.abs(dy), 1), f = Math.min(1, (NEAR - 6) / d), c = freeAt(s, Math.round(o[0] + dx * f), Math.round(o[1] + dy * f));
+    if (!away) { if (r && !r.in && at) { r.in = 2; r.tvo = at.out; } continue; } // laissé dans une autre salle pendant que le héros était loin : il en ressort par la porte
+    const dx = n.gridX - o[0], dy = n.gridY - o[1], d = Math.max(Math.abs(dx), Math.abs(dy), 1), f = Math.min(1, (NEAR - 6) / d), c = freeAt(s, Math.round(o[0] + dx * f), Math.round(o[1] + dy * f));
     if (cheb(c[0], c[1]) > 12 && !(s.blocked && s.blocked(c[0], c[1])) && !roomAt(c[0], c[1])) { setNpc(s, i, { gridX: c[0], gridY: c[1], bitFlags: n.bitFlags & ~FL.ASLEEP }); if (r) { r.in = 0; r.rw = null; r.path = null; } k++; }
   }
   return k;
