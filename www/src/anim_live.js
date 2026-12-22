@@ -17,6 +17,7 @@ import { opinionOf, toneOf } from './npc_bonds.js'; import { toneFor } from './r
 import { greetFor, fidgetFor, hitForce, hitZone, useGesture, actGesture } from './gesture.js'; import { talkGesture } from './restraint_fx.js';
 import { holdLook } from './body_focus.js'; import { fightLate } from './fight_fx.js'; import { feedSimAnim, stepSimAnim } from './anim_sim.js'; // gestes que réclame la simulation, contact du corps avec le décor
 import { bearingOf } from './bearing.js'; import { abordAt } from './abord.js';
+import { stepWorkLive } from './work_live.js'; import { stepHandItem } from './hand_item.js'; // le souffle, les voisins, ce qu'ils portent
 import { takeHit } from './hit_body.js'; import { stagger } from './stagger_fx.js'; // la zone touchée réagit, un coup lourd fait tituber
 
 const FL = MATH_CAPS.FLAGS, CM = MATH_CAPS.CELL_M, N = {}, Q = [], KEEP = [], CALM = /^(idle|idle_breath)?$/, LOOSE = /^(pickup|search|doc|drop|beast|butcher)$/; // LOOSE : posé au sol ou vivant, on va droit dessus
@@ -150,7 +151,7 @@ export function stepAnimLive(ctx, s, p, dt) {
     idle(pm, pu, PR, dt, hr, s.playerIdx + 97, 'wanderer', '', (p.disease & 63) > 0);
     if ((A.st -= dt) <= 0 && !PR.flow.stance && PR.busy === 0) { A.st = 7; if (p.cold > 150) over(pm, 'shiver', { for: 3.5 }); else if (p.hp < p.maxHp * 0.3) over(pm, 'hold_wound', { for: 4 }); } // le corps du héros se lit comme celui des autres
   }
-  stepSimAnim(ctx, s, dt); if (!L) return;
+  stepSimAnim(ctx, s, dt); if (!L) return; stepHandItem.sweep();
   for (const it of L.near) {
     const m = it.mesh, u = m.userData, R = u.rig; if (!R) continue;
     const n = getNpc(s, it.i, N), f = n.bitFlags, alive = f & FL.ALIVE;
@@ -162,7 +163,7 @@ export function stepAnimLive(ctx, s, p, dt) {
       u.mdP = u.mood; continue;
     }
     if (R.flow && !(u.brT > A.t)) { u.bear = bearingOf(s, it.i, u.role, u.bear || {}); u.brT = A.t + 20 + (it.i % 9); } // son port : âge, métier, richesse, tempérament (bearing.js)
-    if (!R.flow || !alive || f & (FL.ASLEEP | FL.COMBAT) || s.combat) continue;
+    const calm = !!alive && !(f & (FL.ASLEEP | FL.COMBAT)) && !s.combat; stepHandItem(s, it.i, m, R, it.a, calm && !m.userData.offU, it.d2, dt); if (!R.flow || !calm) { u.wkN = u.wkB = null; continue; }
     const close = it.d2 < 12.5, asleep = it.a && it.a.act === 'sleep';
     if (close && !u.grN && !(f & FL.HOSTILE) && !asleep && !(u.grAt > A.t - 45) && !/^(fear|engage|mourn|alert)$/.test(u.mood || '')) { // le héros arrive à portée de voix : on le salue
       const h = hash2D(it.i, s.day, s.seed) >>> 0, busy = !!(it.a && it.a.arrived && /^(work|eat)$/.test(it.a.act));
@@ -171,7 +172,7 @@ export function stepAnimLive(ctx, s, p, dt) {
       if (g && R.has(g)) { R.play(m, g); u.grAt = A.t; u.fgT = 7; }
     }
     u.grN = close;
-    if (!u.act || CALM.test(u.act)) idle(m, u, R, dt, hr, it.i, u.role, u.mood, (n.disease & 63) > 0);
+    stepWorkLive(L, it, pm, dt, calm); if (!u.act || CALM.test(u.act)) idle(m, u, R, dt, hr, it.i, u.role, u.mood, (n.disease & 63) > 0);
   }
   if (pu) pu.drankAt = 0;
 }

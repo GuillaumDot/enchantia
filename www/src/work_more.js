@@ -15,7 +15,7 @@ import { hash2D } from './state.js';
 import { MATH_CAPS } from './data_world.js';
 
 export const WMORE = Object.freeze({ field: { every: [2, 3], step: 0.5, max: 0.9, v: 0.8, min: 0.6, idle: 2 }, cough: [30, 60],
-  well: { grasp: 0.4, turn: 0.9, n: 3, r: 0.22, rim: 0.9, stand: 1.35, go: 0.8, side: 0.12, h: 1.0, twist: 0.1, catch: 0.5, set: 0.4 }, serve: { pour: 2.1, near: 10 } });
+  well: { grasp: 0.4, turn: 0.9, n: 3, r: 0.22, rim: 0.9, stand: 1.35, go: 0.8, wait: 2.5, side: 0.12, h: 1.0, twist: 0.1, catch: 0.5, set: 0.4 }, serve: { pour: 2.1, near: 10 } });
 const FIELD = { hoe: -1, dig: -1, harvest: 1, sow: 1 }, HIT = /^(impact|cut|cast)$/, MINE = /^(mine|pick_low)$/, TAU = Math.PI * 2, CM = MATH_CAPS.CELL_M;
 const base = (n) => { const i = n.indexOf('@'); return i > 0 ? n.slice(0, i) : n; }, sm = (x) => (x <= 0 ? 0 : x >= 1 ? 1 : x * x * (3 - 2 * x));
 const pick = (u, k, a, b) => a + ((hash2D(u.entityId | 0, k, 0x3A7) >>> 0) % 1000) / 1000 * (b - a);
@@ -41,7 +41,13 @@ function field(S, u, R, dt) {
 
 function well(u, R, dt, mesh, L) { // la manivelle, puis le seau
   const Q = u.wlS, W = WMORE.well, p = mesh.position, turns = W.grasp + W.turn * W.n, end = turns + W.catch + W.set + 0.5;
-  if (!Q.t) { faceToward(mesh, Q.x, Q.z); const dx = Q.x - p.x, dz = Q.z - p.z, d = Math.hypot(dx, dz) || 1; Q.ux = dx / d; Q.uz = dz / d; Q.go = Math.min(W.go, Math.max(0, d - W.stand)); } // un pas vers la margelle
+  const mv = u.mv || {}, bx = p.x - (mv.lx || 0), bz = p.z - (mv.lz || 0), so = u.spot; // sa place sans la fente
+  if (!Q.t) {
+    faceToward(mesh, Q.x, Q.z); Q.w = (Q.w || 0) + dt;
+    if (Q.w < W.wait && (u.spd > 0.2 || (so && Math.hypot(so.x + (mv.cx || 0) - bx, so.z + (mv.cz || 0) - bz) > 0.12))) return; // il finit d'abord le pas déjà commencé (npc_life.workSpot)
+    const dx = Q.x - bx, dz = Q.z - bz, d = Math.hypot(dx, dz) || 1; Q.ux = dx / d; Q.uz = dz / d;
+  }
+  Q.go = Math.min(W.go, Math.max(0, (Q.x - bx) * Q.ux + (Q.z - bz) * Q.uz - W.stand)); // un seul pas vers la margelle : ce qui manque, jamais en plus de l'autre
   Q.t += dt; const kin = sm(Q.t / W.grasp) * (1 - sm((Q.t - end + 0.5) / 0.5));
   if (Q.go && (!u.lng || u.lng === Q.lg)) { Q.lg[0] = Q.ux * Q.go * kin; Q.lg[1] = Q.uz * Q.go * kin; u.lng = Q.lg; }
   if (Q.t < turns) {

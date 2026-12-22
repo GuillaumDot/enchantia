@@ -1154,9 +1154,13 @@ Object.assign(EXPORTS, {
   gfx_gear_show: 'gearShow' });
 // <<< équipement modelé
 // >>> ouvrage : listes ajoutées à part, pour ne pas heurter les lignes partagées (tools/addmod.mjs)
-CORE.push('work_fit'); ALL.push('work_fit');
+CORE.push('work_fit', 'clips_breath', 'tool_hold', 'work_live'); ALL.push('work_fit', 'clips_breath', 'tool_hold', 'work_live', 'hand_item');
 Object.assign(EXPORTS, {
-  work_fit: 'standAt postFor' });
+  work_fit: 'standAt postFor',
+  clips_breath: 'BREATH_CLIPS',
+  tool_hold: 'THOLD toolNow fadeIn fadeOut fadeStep',
+  work_live: 'WLIVE breathIn breathFor stepBreath stepWorkLive',
+  hand_item: 'ITEM itemFor stepHandItem' });
 // <<< ouvrage
 const assert = (c, m) => { if (!c) throw new Error(m || 'assertion'); };
 async function test(name, fn) { try { await fn(); results.push([true, name]); } catch (e) { results.push([false, name, e && (e.stack || e.message) || String(e)]); } }
@@ -7661,6 +7665,46 @@ await test('Ouvrage : le vrai travail prime, chacun change de geste à sa minute
     if ((x * 7 + y * 3) % 23 === 0) { const P = WF.postFor(s, 1000 + x * 64 + y, 'home', x, y, x, y + 1); if (!P) { none++; continue; } moved++; if (Math.max(Math.abs(P.x - x), Math.abs(P.y - y)) > 3 || s.blocked(P.x, P.y) || !A.abordAt.TOOL.home.test(TOL.thingAt(s, P.fx, P.fy, P.x, P.y).k) || WF.postFor(s, 1000 + x * 64 + y, 'home', x, y, x, y + 1) !== P) bad.push('poste ' + JSON.stringify(P)); } }
   assert(!bad.length && anv > 0 && back > 5 && moved > 5 && s._wkP.took.size === moved, `${anv} enclumes, ${back} murs, ${moved} postes déplacés sur ${moved + none} ; ` + [...new Set(bad)].slice(0, 6).join(', '));
   const nl = await src('npc_life'), nr = await src('npc_routine'); assert(!/u\.wk\b/.test(nl.replace(/\/\/.*$/gm, '')) && /u\.wkP/.test(nl) && /stepNpcRoutines\.post\(s, i, n, r\)/.test(nr), 'la place (u.wkP) ne partage plus la marque du regard (u.wk)');
+  // 6. le souffle : toutes les 15 à 40 s, un geste court, jamais deux fois le même, jamais l'outil lâché ; la tenue attend, puis reprend
+  const AL = M.anim_lib || await import(SRC + 'anim_lib.js'), WL = await import(SRC + 'work_live.js'), TH = await import(SRC + 'tool_hold.js'), BC = await import(SRC + 'clips_breath.js'), GP = await import(SRC + 'grip.js');
+  for (const c of ['breath_brow', 'breath_hands', 'breath_back', 'breath_look', 'breath_watch']) { const I = AL.libInfo(c); assert(BC.BREATH_CLIPS[c] && I && !I.loop && I.d >= 1.2 && I.d <= 3.2 && !I.ev.length, 'souffle court : ' + c); }
+  assert(!AL.libInfo('breath_watch').parts.al && !AL.libInfo('breath_watch').parts.ar && !AL.libInfo('breath_watch').parts.lo && AL.libInfo('talk_tool').loop, 'chargé, ou en faction : la tête seule');
+  const tw = new Set(); for (let i = 0; i < 60; i++) for (let k = 0; k < 6; k++) { const v = WL.breathIn(i, k); assert(v >= 15 && v <= 40, 'souffle dans ' + v); tw.add(Math.round(v)); } assert(tw.size > 18, 'chacun son souffle');
+  assert(/^breath_(brow|hands|back|look)$/.test(WL.breathFor('hoe', 3, 0)) && WL.breathFor('hoe', 3, 0) !== WL.breathFor('hoe', 3, 1) && WL.breathFor('carry_sack', 3, 1) === 'breath_watch' && WL.breathFor('guard', 3, 1) === 'breath_watch' && !WL.breathFor('read', 3, 1) && !WL.breathFor('talk', 3, 1) && !WL.breathFor('sit_ground', 3, 1), 'le geste suit la tenue');
+  const ent = (n, o = {}) => ({ D: { name: n, d: 2, ev: [], mask: { lo: 1, to: 1, al: 1, ar: 1 }, pose: 'stand', ...o }, t: 0, rate: 1, out: false });
+  const rig = (n, o) => { const F = { stance: ent(n, o), act: null, dead: false }, R = { flow: F, busy: 0, cur: 0, lods: [null], n: [], has: () => true, play: (m, c) => { R.n.push(c); const I = AL.libInfo(c); if (I && I.loop) { F.stance = ent(c); return F.stance; } return (F.act = ent(c, { d: I ? I.d : 1, mask: I ? I.parts : {} })); } }; return R; };
+  const run = (R, dt) => { const F = R.flow; F.stance.t = (F.stance.t + dt * F.stance.rate) % F.stance.D.d; if (F.act && (F.act.t += dt) > F.act.D.d) F.act = null; };
+  { const R = rig('hoe', { d: 1.5, ev: [[0.5, 'impact']] }), u = { entityId: 8, spd: 0, rig: R }, m = { userData: u, position: { x: 0, y: 0, z: 0 }, rotation: { y: 0 }, visible: true }, at0 = []; let still = 0;
+    for (let k = 0; k < 30 * 200; k++) { const n0 = R.n.length; WL.stepBreath(m, u, R, 7, 1 / 30, true); if (R.n.length > n0) { at0.push(k / 30); assert(R.flow.stance.t > 0.5 && R.flow.stance.t < 1.2, 'il souffle après son coup : ' + R.flow.stance.t); } if (R.flow.act && !R.flow.stance.rate) still++; run(R, 1 / 30); }
+    const gap = at0.map((v, k) => (k ? v - at0[k - 1] : v)); assert(at0.length >= 5 && gap.every((v) => v >= 14.9 && v <= 45) && still > 100 && (R.flow.act || R.flow.stance.rate === 1) && R.n.every((c, k) => !k || c !== R.n[k - 1]), 'souffles à ' + gap.map((v) => v.toFixed(1)));
+    const n1 = R.n.length; u.talkT = 1; for (let k = 0; k < 30 * 60; k++) { WL.stepBreath(m, u, R, 7, 1 / 30, true); run(R, 1 / 30); } u.talkT = 0; u.spd = 1; for (let k = 0; k < 30 * 60; k++) { WL.stepBreath(m, u, R, 7, 1 / 30, true); run(R, 1 / 30); } assert(R.n.length === n1 && R.flow.stance.rate === 1, 'ni en parlant, ni en marchant'); }
+  // 4 et 5. les voisins : quelqu'un à moins de 3 m, on cause tourné vers lui ; en approchant, les yeux sur la chose
+  { const BF = await import(SRC + 'body_focus.js'), mk = (id, x, z, act) => { const u = { entityId: id, faction: 1, spd: 0, look: {}, act, rig: rig('count_coins') }; return { i: id - 1, d2: 9, a: { act: 'work', arrived: true, fx: null, fy: null }, mesh: { userData: u, position: { x, y: 0, z }, rotation: { y: 0 }, visible: true } }; };
+    const A = mk(1, 0, 0, 'talk'), B = mk(2, 2, 0, 'count_coins'), L = { near: [A, B] }, go = (sec) => { for (let k = 0; k < sec * 30; k++) for (const it of L.near) WL.stepWorkLive(L, it, null, 1 / 30, true); };
+    go(1.2); assert(A.mesh.userData.wkN === B.mesh && Math.abs(BF.faceOf(A.mesh.userData, A.mesh) - Math.PI / 2) < 0.02, 'il cause tourné vers lui'); B.mesh.position.x = 5; go(1.2); assert(!A.mesh.userData.wkN, 'plus personne à portée');
+    B.mesh.userData.beast = true; B.mesh.userData.kind = 'horse'; B.mesh.position.x = 2; go(1.2); assert(!A.mesh.userData.wkN && A.mesh.userData.wkB === B.mesh, 'une bête ne cause pas, elle s\'étrille');
+    const C = mk(3, 0, 0, null); C.a = { act: 'work', arrived: false, fx: 2, fy: 0 }; L.near = [C]; go(0.2); assert(C.mesh.userData.fcs && C.mesh.userData.fcs.x === 4 && !C.mesh.userData.fcs.face, 'à quatre mètres, il regarde déjà sa chose'); }
+  // 7. l'outil : gardé pendant un souffle, un signe de tête, une phrase ; il paraît et s'efface en 0,25 s ; boire à la source se fait mains nues
+  { const u = {}, G = { armed: false, hand: '', wk: '' }, R = rig('hoe'), F = R.flow, now = () => (G.wk = TH.toolNow(F, u, G)); assert(now() === 'hoe' && !G.hld, 'la houe');
+    F.act = ent('breath_brow', { mask: AL.libInfo('breath_brow').parts }); assert(now() === 'hoe' && G.hld === 1, 'il s\'éponge, la houe en main'); F.act = ent('nod', { mask: { to: 1 } }); assert(now() === 'hoe' && !G.hld, 'il salue de la tête, la houe en main');
+    F.act = ent('wave'); assert(now() === '', 'il salue du bras droit : la main est libre'); F.act = null; now(); F.stance = ent('talk_tool'); assert(now() === 'hoe' && G.hld === 1, 'il parle, la houe en main'); G.armed = true; assert(now() === '', 'arme tirée'); G.armed = false; F.stance = ent('talk_tool'); assert(now() === '', 'rien en main : rien n\'apparaît');
+    assert(GP.workTool('scoop', '') === '' && GP.workTool('muck_out', '') === 'shovel', 'on ne puise pas avec une pelle');
+    const V3 = (await import('../vendor/three.module.min.js').catch(() => import(SRC + '../vendor/three.module.min.js'))), o = new V3.Object3D(), sk = new V3.Object3D(), g = {}; sk.add(o); TH.fadeIn(g, o); g.wo = o; let k = 0; while (o.scale.x < 0.999 && k < 99) { TH.fadeStep(g, 1 / 60); k++; } assert(k >= 13 && k <= 17, 'fondu d\'entrée ' + k); g.wo = null; TH.fadeOut(g, o); assert(o.parent === sk, 'il s\'efface dans la main'); k = 0; while (o.parent && k < 99) { TH.fadeStep(g, 1 / 60); k++; } assert(k >= 13 && k <= 17, 'fondu de sortie ' + k);
+    assert(/u\.gripS && u\.gripS\.wk \? 'talk_tool' : 'talk'/.test(await src('npc_life')) && /toolNow\(/.test(await src('gfx_grip')), 'branché');
+    // 7 (suite). ce qu'il porte se voit : caisse, fagot, pierre, sac ; le seau et le panier du retour ; posé, puis effacé
+    const HI = await import(SRC + 'hand_item.js'), IT = HI.itemFor; assert(IT('carry', 'innkeeper') === 'crate' && IT('carry', 'peasant') === 'basket' && IT('carry_heavy', 'logger') === 'wood' && IT('carry_heavy', 'mason') === 'stone' && IT('carry_sack', 'miller') === 'sack' && IT('stack_logs', 'logger') === 'log' && IT('pour_grain', 'miller') === 'pour' && !IT('hoe', 'farmer') && IT('', 'home', { wb: 2 }) === 'pail' && IT('', 'home', { pk: 3 }) === 'basket', 'à chacun son fardeau');
+    const m = new V3.Object3D(), RR = rig('carry'); m.userData = { rig: RR, entityId: 5, lodNear: true, spd: 0, bear: { trade: 'innkeeper' } }; const c = new V3.Vector3(0, 1.25, 0), f = new V3.Vector3(0, 0, 1), h = new V3.Vector3(-0.2, 0.8, 0.1), S = { mind: [] }, stp = (sec) => { for (let q = 0; q < sec * 30; q++) { HI.stepHandItem(S, 4, m, RR, null, true, 25, 1 / 30); const H = m.userData.hold; if (H && H.put) H.put(c, f, h, m); run(RR, 1 / 30); } };
+    stp(0.5); const box = m.children[0]; assert(box && box.scale.x > 0.9 && m.userData.hold && box.position.z > 0.35 && box.position.z < 0.6 && box.position.y > 0.8 && box.position.y < 1.2 && m.userData.hold.l.x > 0.1 && m.userData.hold.r.x < -0.1, 'la caisse devant lui, une main de chaque côté : ' + (box && box.position.toArray().map((v) => v.toFixed(2))));
+    RR.flow.stance = ent('sweep'); stp(0.2); assert(RR.n.includes('set_quick') && box.parent === m, 'il la pose'); stp(1); assert(!m.children.length && !(m.userData.hold && m.userData.hold.w), 'posée, elle s\'efface');
+    S.mind[4] = { wb: 2 }; stp(0.5); assert(m.children.length === 1 && m.userData.tote === 'carry_side' && Math.abs(m.children[0].position.x + 0.2) < 0.05, 'le seau pend au bout du bras droit'); S.mind[4].wb = 0; stp(1.4); assert(!m.children.length && !m.userData.tote, 'versé : les mains vides');
+    let nb = 0; const many = Array.from({ length: 24 }, (_, q) => { const x = new V3.Object3D(), r = rig('carry'); x.userData = { rig: r, entityId: q + 1, lodNear: true, spd: 0 }; return x; }); for (const x of many) { HI.stepHandItem(S, 100, x, x.userData.rig, null, true, 25, 1 / 30); nb += x.children.length; } assert(nb === HI.ITEM.max, 'fardeaux bornés : ' + nb); for (const x of many) HI.stepHandItem.drop(x); }
+  // 8. au puits, un seul pas : celui de la place (u.spot) d'abord, puis ce qui manque ; jamais les deux
+  for (const [far, spot] of [[2.4, true], [2.4, false], [1.4, true]]) {
+    const V3 = await import('../vendor/three.module.min.js').catch(() => import(SRC + '../vendor/three.module.min.js')), WM = await import(SRC + 'work_more.js'), HK = (await import(SRC + 'anim_blend.js')).ANIM_HOOKS, m = new V3.Object3D(), root = new V3.Object3D(), Ro = rig('crank'), u = m.userData = { entityId: 50, rig: Ro, look: {}, mv: { yaw: 0 }, spd: 0, lodNear: true };
+    m.add(root); m.position.z = 10 - far; WM.feedWork({ ctx: { entityMeshes: new Map([[50, m]]) } }, [{ t: 'npc_act', idx: 49, o: 'crank', sub: 'well', x: 0, y: 5 }]); let mx = 0, t0 = -1; const goal = 10 - Math.min(far, 1.35); if (spot) u.spot = { x: 0, z: goal };
+    for (let k = 0; k < 30 * 9; k++) { let b = m.position.z - (u.mv.lz || 0); u.mv.lx = u.mv.lz = 0; if (spot && b < goal - 0.005) { b = Math.min(goal, b + 0.9 / 30); u.spd = 0.9; } else u.spd = 0; m.position.z = b; if (u.lng) { m.position.z += u.mv.lz = u.lng[1]; u.mv.lx = u.lng[0]; } HK.rigPost(Ro, { root }, u, 1 / 30, m); if (u.reach && t0 < 0) t0 = k / 30; mx = Math.max(mx, m.position.z); }
+    assert(Math.abs(10 - mx - 1.35) < 0.06 + (spot ? 0 : Math.max(0, far - 0.8 - 1.35)) && t0 >= 0 && t0 < 2.6 && !u.wlS && !u.lng, `puits à ${far} m : au plus près ${(10 - mx).toFixed(2)} m, manivelle à ${t0.toFixed(2)} s`);
+  }
 });
 await test('Emprise au modèle près (foot.js) : une lanterne laisse sa case ouverte, un étal la ferme ; boîtes dures contournées sauf contact voulu (bumps.js)', async () => {
   const F = M.foot, Bm = M.bumps, Mv = M.movables, St = M.state, G = M.grid, SC = await import(SRC + 'sim_core.js'), { SETTLEMENTS } = M.settlement;

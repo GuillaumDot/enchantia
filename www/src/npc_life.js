@@ -154,7 +154,7 @@ export function updateNpcLife(ctx, s, p, dt) {
     const wp = a && a.arrived && !ins && !u.beast && u.role !== 'guard' && /^(work|drink)$/.test(a.act) ? workSpot(s, u, mesh, n, a) : null; if (wp) { FIT.job = wp.job; FIT.th = wp.th; FIT.near = !!u.wkN; FIT.beast = !!u.wkB; }
     const clip = u.rig && u.rig.flow ? richClip(base, a, i, s.minute, u.mood, u.bear ? u.bear.trade : undefined, wp ? FIT : undefined) : base; // squelette : le geste précis du métier, du repas, de la veillée (gesture.js)
     if (u.beast) u.act = !alive || fight || u.mood === 'eat' ? null : asleep || (a && a.arrived && a.act === 'sleep') ? 'sleep_curled' : a && a.arrived && a.wat && u.mood !== 'alert' ? ((u.drT = (u.drT ?? ((u.entityId | 0) % 5) * 0.8) + dt) % 4 < 2.8 ? 'drink' : null) : a && a.arrived && a.act === 'rest' ? 'rest' : a && a.act === 'graze' && u.mood !== 'alert' ? 'graze' : null; // beast_gait.js
-    else u.act = !alive || fight ? null : u.talkT > 0 && !/^(fear|mourn|engage)$/.test(u.mood) && !/^(sit_|sleep|beg|pray|mourn|kneel)/.test(clip || '') ? 'talk' : clip;
+    else u.act = !alive || fight ? null : u.talkT > 0 && !/^(fear|mourn|engage)$/.test(u.mood) && !/^(sit_|sleep|beg|pray|mourn|kneel)/.test(clip || '') ? (u.gripS && u.gripS.wk ? 'talk_tool' : 'talk') : clip; // l'outil reste en main le temps d'une phrase
     L.near.push({ i, mesh, a, d2 });
     const aware = alive && !asleep && !fight && !u.beast;
     sceneLook(u, a, aware, d2, px, pz, dt); // le héros à portée, l'ouvrage (body_focus.js)
