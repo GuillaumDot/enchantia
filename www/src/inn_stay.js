@@ -7,10 +7,19 @@ import { SITES } from './settle_sites.js';
 import { townPay, townTake } from './economy.js';
 import { haltsOf } from './cart_halt.js';
 import { NEEDS } from './needs.js';
+import { roomAt } from './interiors.js';
+import { heart } from './settle_halls.js';
 
 // bed : cuivres du lit ; meal : la soupe ; hungry : faim qui fait souper ; sleep : heure du coucher ; out : heures avant le départ où il
 // ressort (le départ c.w est à l'aube) ; ale : chope du souper (unités du stock du bourg)
 export const INN = Object.freeze({ bed: 2, meal: 1, hungry: 20, sleep: 21, out: 0.5, ale: 0.25 });
+
+// Sa paillasse dans la salle du relais (settle_halls.js) : une case libre au pied d'un lit, une par attelage ; à défaut, le milieu du logis.
+function pallet(l, id) {
+  const m = heart(l), rm = roomAt(m[0], m[1]); if (!rm) return [Math.round(m[0]), Math.round(m[1])];
+  const F = rm.free.filter((c) => !(c[0] === rm.in[0] && c[1] === rm.in[1]) && !(c[0] === rm.in[0] - rm.d[0] && c[1] === rm.in[1] - rm.d[1])), B = F.filter((c) => rm.items.some((q) => q.use === 'bed' && Math.max(Math.abs(q.cx - c[0]), Math.abs(q.cy - c[1])) === 1)), L = B.length ? B : F;
+  const q = L.length ? L[Math.abs(id) % L.length] : rm.in; return [q[0], q[1]];
+}
 
 // Le relais où l'attelage c passe la nuit, s'il y a une auberge : { site, town, at: [x, y] (dans ses murs) } ; sinon null.
 export function innOf(c) {
@@ -18,7 +27,7 @@ export function innOf(c) {
   const t = SITES[c.hs - 1]; if (!t || t.kind !== 'inn') return null;
   const l = (t.lots || []).find((q) => /^tavern/.test(q.key)); if (!l) return null;
   const st = haltsOf(c.r).find((q) => q.i === c.hs - 1);
-  return { site: t.key, town: st ? st.town : -1, at: [Math.round(l.x), Math.round(l.y)] };
+  return { site: t.key, town: st ? st.town : -1, at: pallet(l, c.id | 0) };
 }
 
 // Crochet carter.stepCarter (stepCarter.inn) : true tant que le meneur i est à l'auberge (l'attelage attend dans la cour).

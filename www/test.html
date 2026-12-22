@@ -9885,7 +9885,7 @@ await test('Marché, taverne, auberge : le foyer va acheter ses vivres à l\'ét
   if (cart) {
     Object.assign(cart, { hs: relais + 1, hb: 1, hn: 1, c: 40 }); s.minute = 20 * 60; cart.w = (s.day + 1) * 24 + 6; setNpc(s, cart.drv, { hunger: 70 });
     assert(IN.innOf(cart) && IN.innStay(s, cart, cart.drv, getNpc(s, cart.drv), 20) && cart.inn && cart.c === 40 - IN.INN.bed - IN.INN.meal && getNpc(s, cart.drv).hunger < 20, 'au relais : lit et soupe payés sur la bourse de la charrette');
-    const at = IN.innOf(cart).at; assert(getNpc(s, cart.drv).gridX === at[0] && getNpc(s, cart.drv).gridY === at[1], 'il dort dans les murs de l\'auberge');
+    const at = IN.innOf(cart).at; assert(getNpc(s, cart.drv).gridX === at[0] && getNpc(s, cart.drv).gridY === at[1], 'il dort dans les murs de l\'auberge'); { const rm = IR.roomAt(at[0], at[1]), L = M.settle_sites.SITES[relais].lots.find((q) => /^tavern/.test(q.key)); assert(rm && rm === IR.roomAt(...M.settle_halls.heart(L)) && at + '' !== rm.in + '' && rm.free.some((c) => c + '' === at + ''), 'sur une case libre de la salle du relais, pas dans l\'ancien carré ni sur le seuil'); }
     s.minute = 22 * 60; assert(IN.innSleeps(s, cart.drv, getNpc(s, cart.drv)) === true, 'couché à l\'auberge');
     s.day++; s.minute = 6 * 60; assert(!IN.innStay(s, cart, cart.drv, getNpc(s, cart.drv), 6) && !cart.inn, 'à l\'aube, il ressort atteler');
   }
@@ -12255,6 +12255,8 @@ await test('Grandes salles, partie d\'avant : l\'artisan de l\'atelier absorbé 
   let w = null; for (let a = -8; a <= 8 && !w; a++) for (let b = -8; b <= 8 && !w; b++) if (M.town_solid.townSolid(r.x + a, r.y + b) && s.blocked(r.x + a, r.y + b) && !M.interiors.roomAt(r.x + a, r.y + b)) w = [r.x + a, r.y + b]; assert(w, 'un mur');
   const d = spawn(s, { gridX: w[0], gridY: w[1], faction: 0, bitFlags: FL.ALIVE | FL.BEAST }); s.ext[d] = { inv: {}, den: [w[0], w[1]] }; M.save_mend.mendOldSave(s);
   assert(!s.ext[i].atel && s.ext[i].craft === 'cuisinier' && s.ext[i].work + '' === h.door + '', 'cuisinier de la salle'); const n = getNpc(s, d); assert(!s.blocked(n.gridX, n.gridY) && !s.blocked(...s.ext[d].den), 'la bête et sa harde sont sorties du mur');
+  const E = M.entropy, T = M.settle_sites.SITES.find((q) => q.kind === 'inn' && q.lots.some((k) => k.hall)); for (const q of M.settlement.SETTLEMENTS) for (const k of q.lots) if (k.part) assert(!E.lotNear.of(E.lotKey(k)), 'une aile absorbée ne s\'use ni ne brûle seule');
+  if (T) { const k = T.lots.find((q) => q.hall), o = [Math.round(k.x), Math.round(k.y)], H = M.settle_halls.heart(k); if (!M.interiors.roomAt(...o)) { s.ext[i].house = o; M.save_mend.mendOldSave(s); assert(s.ext[i].house + '' === H + '', 'les gens du relais logent dans la nouvelle salle'); } }
 });
 // <<< tests grandes salles
 // >>> tests dialogues lisibles & faune dense v22.5

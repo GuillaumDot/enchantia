@@ -10,6 +10,8 @@ import { populateTowns } from './town_life.js';
 import { sweepOldFields } from './farm_crop.js';
 import { sweepOldWorks } from './build_world.js';
 import { SETTLEMENTS } from './settlement.js';
+import { SITES } from './settle_sites.js';
+import { lotKey } from './entropy.js';
 import { heart } from './settle_halls.js';
 import { townSolid } from './town_solid.js';
 import { roomAt } from './interiors.js';
@@ -49,12 +51,14 @@ function mendPosts(s, cells) {
 // Les grandes salles (settle_halls.js, settle_castle.js) tiennent des cases qui étaient libres, et l'atelier d'à côté : dans une partie d'avant,
 // l'artisan de cet atelier passe à la cuisine de la salle ; qui se tenait là où monte un mur se retrouve à la case libre la plus proche.
 function mendHalls(s) {
-  const P = new Map(); for (const t of SETTLEMENTS) for (const l of t.lots) if (l.part) P.set(l.x + ',' + l.y, t.lots[l.part - 1]);
+  const P = new Map(); for (const t of SETTLEMENTS) for (const l of t.lots) if (l.part) { P.set(l.x + ',' + l.y, t.lots[l.part - 1]); if (s.w && s.w.lots) delete s.w.lots[lotKey(l)]; }
+  const Q = new Map(); for (const t of SITES) for (const l of t.lots) if (l.hall) Q.set(Math.round(l.x) + ',' + Math.round(l.y), l); // le relais bâti à côté de son ancien carré
   const wall = (x, y) => (townSolid(x, y) || townSolid.walk(x, y)) && s.blocked(x, y) && !roomAt(x, y); let k = 0;
   const out = (x, y) => { for (let r = 1; r < 16; r++) for (let b = -r; b <= r; b++) for (let a = -r; a <= r; a++) if (Math.max(Math.abs(a), Math.abs(b)) === r && !s.blocked(x + a, y + b) && !roomAt(x + a, y + b)) return [x + a, y + b]; return null; };
   for (let i = 0; i < s.npcCount; i++) {
     const e = s.ext[i], n = getNpc(s, i, {}), h = e && e.atel && P.get(e.atel + '');
     if (h) { Object.assign(e, { work: [...h.door], wf: heart(h), craft: 'cuisinier' }); delete e.atel; if (s.rt) s.rt[i] = null; k++; }
+    const I = e && e.house && !roomAt(e.house[0], e.house[1]) && Q.get(Math.round(e.house[0]) + ',' + Math.round(e.house[1])); if (I) { e.house = heart(I); if (s.rt) s.rt[i] = null; k++; }
     if (e) for (const q of ['den', 'home']) if (n.bitFlags & FL.BEAST && Array.isArray(e[q]) && wall(e[q][0], e[q][1])) { const c = out(e[q][0], e[q][1]); if (c) { e[q] = c; k++; } } // la harde gîte à côté
     if (n.bitFlags & FL.ALIVE && !(s.up && s.up.on && s.up.on[i]) && wall(n.gridX, n.gridY)) { const c = out(n.gridX, n.gridY); if (c) { setNpc(s, i, { gridX: c[0], gridY: c[1] }); k++; } }
   }

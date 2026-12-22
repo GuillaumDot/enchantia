@@ -17,7 +17,7 @@ export const FIRE = Object.freeze({ cap: 140, start: 14, grow: 3, burnt: 100, ch
 const wet = (s) => s.weather === 2 || s.weather === 3;
 const blazes = (s) => transientOf(s).blaze || (transientOf(s).blaze = new Map());
 const TOWN = new Map(SETTLEMENTS.filter((t) => t.r > 0).map((t) => [t.id, t]));
-const houses = (T) => (T.lots || []).filter((l) => l.kind === 'house' || l.kind === 'shack');
+const houses = (T) => (T.lots || []).filter((l) => !l.part && (l.kind === 'house' || l.kind === 'shack')); // l.part : aile d'une grande salle, elle brûle avec elle
 // Herbe brûlée par le feu du monde : clé de case -> case d'origine. Transitoire : jamais sauvegardée (save.js), elle repousse après la pluie (stepFire.day).
 // Sans cela un seul feu d'herbe en pleine sécheresse inscrivait 20 000 cases dans la sauvegarde (250 Ko au jour 67 de la simulation longue).
 const scorch = (s) => transientOf(s).scorch || (transientOf(s).scorch = new Map()), ekey = (x, y) => (((x & 0xffff) << 16) | (y & 0xffff)) >>> 0, D4 = [[1, 0], [-1, 0], [0, 1], [0, -1]];

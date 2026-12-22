@@ -17,7 +17,7 @@ export const ENTROPY = Object.freeze({ worn: 25, shabby: 60, ruin: 100, burnt: 1
 export const WEAR_FR = Object.freeze(['en bon état', 'défraîchie', 'délabrée', 'en ruine']);
 export const lotKey = (l) => Math.round(l.x) * 4096 + Math.round(l.y);
 const LOTS = new Map(); // clé -> { T, l }
-for (const T of SETTLEMENTS) if (T.r > 0) for (const l of T.lots || []) if (l.kind === 'house' || l.kind === 'shack') LOTS.set(lotKey(l), { T, l });
+for (const T of SETTLEMENTS) if (T.r > 0) for (const l of T.lots || []) if (!l.part && (l.kind === 'house' || l.kind === 'shack')) LOTS.set(lotKey(l), { T, l });
 const lots = (s) => worldOf(s).lots || (worldOf(s).lots = {});
 const deeds = (s) => worldOf(s).deeds || (worldOf(s).deeds = {});
 const ext = (s, i) => s.ext[i] || (s.ext[i] = { perks: [], traits: [], inv: {}, gear: { weapon: 'fists', armor: null }, spells: {}, points: 0 });
