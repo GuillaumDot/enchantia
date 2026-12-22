@@ -12,6 +12,7 @@ export const PGAIT = Object.freeze({
   wide: 1.12, toe: 0.1, // écartement des pieds au repos (× largeur du bassin), pointe tournée en dehors (rad)
   far: 1.6, heel: 0.42, strike: 0.14, // reposés d'un coup au-delà de 1,6 jambe ; talon levé en fin d'appui, pointe relevée à l'attaque (rad)
   reach: 0.985, mov: 0.35, lag: 0.62, // jambe d'appui jamais tout à fait tendue ; au-delà de ce poids de marche, la phase commande ; pied laissé à plus de 0,62 jambe : il repart
+  turn: 1, turnT: 0.24, ahead: 0.12, // il pivote (rad/s au moins) : des pas alternés sans pause (s), la pointe posée d'avance vers où il tourne (s)
   ball: 0.17, heelB: 0.06, rise: 1, roll: 0.12, swMax: 0.55, fore: 0.42 // pied qui roule : plante devant la cheville, talon derrière (× jambe) ; talon levé au plus (rad) ; avance de la cheville sur un appui (× jambe) ; vol le plus long (s) ; part de l'appui devant la hanche
 });
 const sm5 = (x) => x * x * x * (x * (x * 6 - 15) + 10), wrap = (a) => Math.atan2(Math.sin(a), Math.cos(a)), clamp = (x, a, b) => (x < a ? a : x > b ? b : x);
@@ -36,12 +37,12 @@ export function gaitSeat(G, B, ground, from) {
 function lift(f, T) { f.sw = 1; f.s = 0; f.T = clamp(T, 0.2, PGAIT.swMax); f.fx = f.x; f.fy = f.y; f.fz = f.z; f.fyaw = f.yaw; f.p0 = f.pit; }
 
 // Une image. B : { x, z, vx, vz (m/s), yaw, ph (phase de pas 0..1), cyc (s par cycle de deux pas), mov, run (0..1), hw (demi-bassin, m),
-// leg (jambe, m), lift, err, idleT (réglages du corps : phys_body.bodyParams) }. ground(x, z) : hauteur du sol. Rend G (G.land posé).
+// leg (jambe, m), lift, err, idleT (réglages du corps : phys_body.bodyParams), yr (rad/s : il pivote, body_turn ; absent : 0) }. ground(x, z) : hauteur du sol. Rend G (G.land posé).
 export function gaitStep(G, B, dt, ground) {
   const F = G.f, L = B.leg; G.land = -1; G.n++;
   if (!G.on) return gaitSeat(G, B, ground);
   for (const f of F) if (Math.hypot(f.x - B.x, f.z - B.z) > PGAIT.far * L) return gaitSeat(G, B, ground);
-  const spd = Math.hypot(B.vx, B.vz), moving = B.mov > PGAIT.mov && spd > 0.2, sw = PGAIT.sw + (PGAIT.swRun - PGAIT.sw) * B.run, cyc = clamp(B.cyc || 1, 0.35, 2.4);
+  const spd = Math.hypot(B.vx, B.vz), moving = B.mov > PGAIT.mov && spd > 0.2, sw = PGAIT.sw + (PGAIT.swRun - PGAIT.sw) * B.run, cyc = clamp(B.cyc || 1, 0.35, 2.4), yr = moving ? 0 : B.yr || 0, pv = Math.abs(yr) > PGAIT.turn;
   G.idle += dt;
   for (let i = 0; i < 2; i++) { // en marche : chaque pied part quand la phase entre dans sa fenêtre de vol (gauche posé à 0, droit à 0,5)
     const f = F[i], u = (((B.ph - (i ? 0.5 : 0) + sw) % 1) + 1) % 1, was = G.pu[i]; G.pu[i] = u;
@@ -52,14 +53,14 @@ export function gaitStep(G, B, dt, ground) {
     if (!o.sw && d > PGAIT.lag * (moving ? 1.3 : 1)) lift(f, moving ? ((((i ? 0.5 : 0) - B.ph) % 1) + 1) % 1 * cyc : clamp((0.5 * L) / Math.max(0.5, spd), 0.2, 0.32));
     else if (o.sw && d > PGAIT.lag * 1.5) o.T = Math.min(o.T, 0.09 / Math.max(0.05, 1 - o.s));
   }
-  if (!moving && !F[0].sw && !F[1].sw && G.idle > PGAIT.rest) { // à l'arrêt : le pied le plus mal placé se replace
+  if (!moving && !F[0].sw && !F[1].sw && (pv || G.idle > PGAIT.rest)) { // à l'arrêt : le pied le plus mal placé se replace
     let k = -1, worst = 0;
     for (let i = 0; i < 2; i++) {
       const f = F[i]; neutralOf(B, f.side, NO);
       const e = Math.hypot(f.x - NO[0], f.z - NO[1]) / (L * (B.err || PGAIT.err)), y = Math.abs(wrap(B.yaw + f.side * PGAIT.toe - f.yaw)) / PGAIT.yaw, m = Math.max(e, y);
       if (m > worst) { worst = m; k = i; }
     }
-    if (worst > 1) lift(F[k], (B.idleT || PGAIT.idleT) * clamp(0.75 + worst * 0.15, 0.8, 1.3));
+    if (pv && worst > 0.5) lift(F[k], PGAIT.turnT); else if (worst > 1) lift(F[k], (B.idleT || PGAIT.idleT) * clamp(0.75 + worst * 0.15, 0.8, 1.3));
   }
   const ux = spd > 0.05 ? B.vx / spd : 0, uz = spd > 0.05 ? B.vz / spd : 0, hl = (moving ? PGAIT.lift + (PGAIT.liftRun - PGAIT.lift) * B.run : PGAIT.lift * 0.6) * L * (B.lift || 1);
   for (let i = 0; i < 2; i++) {
@@ -73,7 +74,7 @@ export function gaitStep(G, B, dt, ground) {
     neutralOf(B, f.side, NO); f.tx = NO[0]; f.tz = NO[1];
     if (moving) { const ahead = Math.max(0, spd * cyc * (1 - sw) - PGAIT.roll * L * (1 - B.run)) * PGAIT.fore; f.tx += B.vx * left + ux * ahead; f.tz += B.vz * left + uz * ahead; } // là où le corps sera, un demi-appui plus loin (moins ce que le pied roule ; plus loin derrière que devant : le pied de derrière lève le talon)
     f.ty = ground(f.tx, f.tz);
-    const e = sm5(f.s), arc = Math.sin(Math.PI * f.s), tyaw = B.yaw + f.side * PGAIT.toe;
+    const e = sm5(f.s), arc = Math.sin(Math.PI * f.s), tyaw = B.yaw + f.side * PGAIT.toe + clamp(yr * (left + PGAIT.ahead), -1.2, 1.2);
     f.x = f.fx + (f.tx - f.fx) * e; f.z = f.fz + (f.tz - f.fz) * e;
     f.y = Math.max(f.fy + (f.ty - f.fy) * e, ground(f.x, f.z) + hl * 0.35 * arc) + hl * arc; // au-dessus de ce qui dépasse en chemin
     f.yaw = f.fyaw + wrap(tyaw - f.fyaw) * e;
