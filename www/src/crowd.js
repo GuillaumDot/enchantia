@@ -63,6 +63,13 @@ export function makeWay(s, by, x, y) {
   return how;
 }
 
+// Qui gêne vraiment le pas (dx, dy) de by : en biais contre un arbre ou un mur, on glisse ; c'est donc celui qui tient la case de la glissade
+// qui doit se ranger, pas celle de l'angle. Rend le pas vers lui, ou (dx, dy).
+makeWay.on = (s, by, dx, dy) => {
+  if (!dx || !dy) return [dx, dy];
+  const [x, y] = posOf(s, by), a = solidAt(s, x + dx, y), b = solidAt(s, x, y + dy); if (!a && !b) return [dx, dy];
+  return !a && occupantAt(s, x + dx, y, by) >= 0 ? [dx, 0] : !b && occupantAt(s, x, y + dy, by) >= 0 ? [0, dy] : [dx, dy];
+};
 // La case libre juste après (x, y) pour i venu de (x0, y0) : (wx, wy) si elle y touche, sinon tout droit, sinon de biais. null : l'occupant
 // de (x, y) et i ne tiennent pas de front dans w mètres, ou rien de libre derrière. Le premier pas (mur, porte) est jugé par l'appelant.
 makeWay.beyond = (s, i, x0, y0, x, y, w = 2, wx = null, wy = null) => {

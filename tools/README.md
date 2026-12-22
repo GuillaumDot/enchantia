@@ -34,6 +34,11 @@ Un nouvel outil s'inscrit ici, pas dans `CLAUDE.md`.
 | Écrit www/credits.html (page Crédits du jeu, servie hors ligne par sw.js)… | `node tools/credits.mjs` (options : en-tête du fichier) |
 | Combien d'êtres l'île tient-elle ? Monde complet sous Node (sim_core), population multipliée… | `node tools/crowd.mjs` (options : en-tête du fichier) |
 | Emprise au sol de chaque modèle du jeu (www/models/*.glb), mesurée sur ses vrais triangles… | `node tools/foot.mjs` (options : en-tête du fichier) |
+| Déplacements du héros au milieu des gens, dans une vraie partie : arrêts par cause, corps qui se traversent (avant/après) | `node tools/pw/walk.mjs --at 40,52 [--secs 9] [--root /tmp/base]` |
+| Gabarit des êtres (rayon, longueur, hauteur, yeux) mesuré sur leurs modèles → `body_data.js` | `node tools/bodies.mjs` (`--check` : vérifie seulement) |
+| Modeler les bêtes, les armes et sacs, les humains et leurs habits (sans navigateur) → `www/models` | `node scripts/make_beings.mjs [espèces] [--dry]` · `node scripts/make_gear.mjs [pièces]` · `node scripts/make_humans.mjs [habits\|pièces] --jobs 4 --from /tmp/base/www/models` (arbre du commit 831b07b : corps et habits d’origine) |
+| Planche des bêtes, des humains et des armes dans la vraie chaîne de rendu | `node tools/pw/beings.mjs out.png [--only 'wolf\|fox'] [--humans] [--root /tmp/base]` · `node tools/pw/rig.mjs out.png --looks looks.json --clip walk` |
+| Gros plan d’êtres dans une vraie partie (charrette, cavalier, héros, loup, garde) | `node tools/pw/near.mjs dossier/ cart mount hero wolf guard@12` |
 | L'argent total de l'île, jour par jour : il ne doit ni fondre ni gonfler sans raison… | `node tools/money.mjs` (options : en-tête du fichier) |
 | Comment circulent les nouvelles (s.w.nv, news.js) : monde complet sous Node… | `node tools/news.mjs` (options : en-tête du fichier) |
 | Poids des pièces portées (www/models/hm_*.glb, LOD0 et LOD1) après cloth_fit.fitSkirt… | `node tools/skin.mjs` (options : en-tête du fichier) |

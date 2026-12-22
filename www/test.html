@@ -11785,6 +11785,26 @@ await test('Gabarit : le même corps en simulation et à l\'écran (espèce, sta
     assert(BC.entityBodyR(s, h) === r && Math.abs(BC.bodyRadius.fromMesh({ userData: { look, age } }) - r) < 1e-9, 'armure, arme et sac : zéro emprise de plus'); s.npcCount--;
   }
 });
+await test('Le premier pas part tout de suite, même écarté de sa case par un étal ou un puits', async () => {
+  const L = await import(SRC + 'loco.js'), I = await import(SRC + 'input_move.js'), B = M.bumps, R = B.bumpReg(); B.bumpAdd(R, 'g', 80, 104, 0, 0.85, 0.85, 1.2, 'cyl');
+  const V = () => ({ x: 0, y: 0, z: 0, order: '', set(x, y, z) { this.x = x; this.y = y; this.z = z; } }), h = new Float32Array(4096); h.bumps = R;
+  const m = { userData: { vmax: 3.2 }, position: V(), rotation: V(), scale: V() }; m.position.set(76, 0, 100);
+  for (let i = 0; i < 400; i++) L.stepLocomotion(m, 80, 104, 1 / 60, h);
+  const off = Math.hypot(m.position.x - 80, m.position.z - 104), lag = I.stepMoveInput.lag(m, { gridX: 40, gridY: 52 });
+  assert(off > 0.85, 'il se tient contre le puits, hors du centre de sa case : ' + off.toFixed(2)); assert(lag < 0.1, 'et il est arrivé : ' + lag.toFixed(2));
+  assert(I.stepMoveInput.lag(m, { gridX: 41, gridY: 52 }) > 1, 'une case plus loin, il est encore en route');
+});
+await test('Quitter ce contre quoi on se tient : tout droit, sans en faire le tour', () => {
+  const B = M.bumps; let bad = 0, thru = 0, n = 0;
+  for (const [shape, ax, az] of [['cyl', 0.85, 0.85], ['box', 0.9, 0.5], ['box', 2.4, 0.3], ['cyl', 0.6, 1.1], ['dome', 0.8, 0.8]]) for (const yaw of [0, 0.6, 1.9]) for (let k = 0; k < 32; k++) {
+    const R = B.bumpReg(), a = k * Math.PI / 16, sx = Math.sin(a), cz = Math.cos(a); B.bumpAdd(R, 'g', 80, 104, yaw, ax, az, 2, shape);
+    const fx = 80 + sx * 6, fz = 104 + cz * 6, o = B.clearSpot(R, 80 + sx * 0.3, 104 + cz * 0.3, fx, fz, 0.55, 0.25), off = (tx, tz) => { const c = Math.atan2(tx - o[0], tz - o[1]), g = B.steerBy(R, o[0], o[1], tx, tz, c, 0.55, {}, 0.25); return Math.abs(Math.atan2(Math.sin(g - c), Math.cos(g - c))); };
+    let free = true; for (let i = 1; i < 60 && free; i++) { const x = o[0] + (fx - o[0]) * i / 60, z = o[1] + (fz - o[1]) * i / 60, q = B.clearSpot.hard(R, x, z, x, z, 0.24); free = Math.hypot(q[0] - x, q[1] - z) < 1e-6; }
+    if (free) { n++; if (off(fx, fz) > 0.01) bad++; } // la voie est libre : il s'en va tout droit
+    if (off(80 - sx * 6, 104 - cz * 6) < 0.2) thru++; // il veut passer de l'autre côté : là, il contourne
+  }
+  assert(bad === 0, 'tout droit : ' + bad + ' détours sur ' + n); assert(n > 440, 'cas joués : ' + n); assert(thru === 0, 'contourne toujours ce qui est devant : ' + thru);
+});
 await test('Corps à l\'écran : deux marcheurs nez à nez se croisent épaule contre épaule, puis reprennent leur route', async () => {
   const BC = M.body_col, S = M.body_sep, Co = M.collide, s = createWorldState(813); Co.installCollide(s, M.grid.getCell); s.cellAt = (x) => (x !== 10 ? 1 << 20 : 0); // ruelle d'une case
   const run = () => {
@@ -11809,6 +11829,13 @@ await test('Corps à l\'écran : une bête est longue comme son modèle, un dorm
   assert(S.stepBodySep(s, [H, W], [h, w], 2, 1 / 60, null) > 0 && Math.hypot(W.userData.sepS.x, W.userData.sepS.z) > Math.hypot(H.userData.sepS.x, H.userData.sepS.z), 'touché au poitrail : le plus léger s\'écarte le plus');
   H.userData.sepS = W.userData.sepS = null; W.position.z = 20 + D.horse.zf + 0.4; assert(S.stepBodySep(s, [H, W], [h, w], 2, 1 / 60, null) === 0, 'devant le museau : aucun contact');
   W.position.z = 20.3; W.userData.anim = 'sleep'; S.stepBodySep(s, [H, W], [h, w], 2, 1 / 60, null); assert(!W.userData.sepS.x && !W.userData.sepS.z && Math.hypot(H.userData.sepS.x, H.userData.sepS.z) > 0, 'le dormeur reste couché, l\'autre s\'écarte');
+});
+await test('Foule : en biais contre un arbre, celui qui tient la case de la glissade se range', () => {
+  const C = M.crowd, s = createWorldState(816); M.collide.installCollide(s, M.grid.getCell); s.cellAt = (x, y) => (x === 12 && y === 9 ? 1 << 20 : 0); s.events = [];
+  const h = spawn(s, { gridX: 12, gridY: 10, bitFlags: FL.ALIVE | FL.PLAYER }), o = spawn(s, { gridX: 11, gridY: 10, bitFlags: FL.ALIVE | FL.CIVIL }); s.playerIdx = h;
+  assert(s.blocked(11, 9, h) && s.blocked(11, 10, h) && s.blocked(12, 9, h), 'coin, passant, arbre : tout est fermé'); assert(!C.makeWay(s, h, 11, 9), 'personne à l\'angle : demander là ne sert à rien');
+  const e = C.makeWay.on(s, h, -1, -1); assert(e[0] === -1 && e[1] === 0, 'c\'est le passant qui gêne : ' + e); assert(C.makeWay(s, h, 12 + e[0], 10 + e[1]), 'il cède');
+  assert(C.makeWay.on(s, h, 1, 0).join() === '1,0' && C.makeWay.on(s, h, 1, 1).join() === '1,1', 'ailleurs, rien ne change');
 });
 await test('Foule : on passe à côté de qui ne peut pas céder si les deux corps tiennent de front ; jamais deux sur une case', async () => {
   const C = M.crowd, Co = M.collide, wall = (x, y) => (y !== 10 ? 1 << 20 : 0);
