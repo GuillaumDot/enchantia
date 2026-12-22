@@ -1,212 +1,97 @@
-// www/src/build_world.js — Catalogue unifié de construction (joueur + PNJ) et chantiers réels (CORE pur, 0 Three/DOM/aléa).
+// www/src/build_world.js — Les chantiers des bourgs (pur, 0 DOM/Three/aléa). Un maire ou un roi qui veut agrandir (ambition_mayor.grow,
+// ambition_king.grow) n'ouvre que ce qui manque pour de bon : un puits au hameau qui va boire à la rivière (wells.js : les habitants y
+// puisent dès qu'il est creusé), une réserve de bois, un panneau à l'entrée. La caisse paie, les planches sortent du stock du bourg, et
+// l'ouvrage avance aux heures de travail tant qu'il y a des bras. Le héros peut y mettre la main : une heure de moins, un cuivre de plus.
+// Sauvegardé : s.w.bld = { n, sites: [{ id, kind, x, y, tid, p }] } (p : heures faites). L'ouvrage fini est une structure ordinaire.
 import { MATH_CAPS } from './data_world.js';
-import { getNpc, hash2D } from './state.js';
+import { getNpc, setNpc } from './state.js';
 import { getCell, setCell } from './grid.js';
 import { heightAt } from './relief.js';
+import { SETTLEMENTS, townCell, TC } from './settlement.js';
 import { placeModule } from './building.js';
-import { townTake } from './economy.js';
-import { tradeOf } from './livelihood.js';
-import { activeWork, startWork } from './work_act.js';
-import { recordWork } from './job_quota.js';
+import { townOf, townTake, stockOf } from './economy.js';
+import { placeName } from './repute.js';
 
-const FL = MATH_CAPS.FLAGS, OCC = 1 << 20, N = {};
-const ADJ = [[1, 0], [-1, 0], [0, 1], [0, -1], [1, 1], [-1, 1], [1, -1], [-1, -1]];
-const BUILDERS = { mason: 1, carpenter: 1, smith: 1, logger: 1, woodcutter: 1, miner: 1 };
-
-export const BUILD_CFG = Object.freeze({
-  maxSites: 6, maxPerTown: 4, maxTotalBuilt: 48, structCap: 238,
-  stepEvery: 30, reach: 2, workPerStep: 1, maxSlope: 1.8,
-});
-
+const OCC = 1 << 20, N = {}, FL = MATH_CAPS.FLAGS;
+// hours : durée en heures de travail ; plank : planches du bourg ; from, to : heures ouvrées ; sites : chantiers ouverts à la fois sur l'île ;
+// slope : m de dénivelé au plus d'une case à l'autre ; tire : fatigue d'une heure donnée par le héros
+export const BUILD_CFG = Object.freeze({ from: 8, to: 17, sites: 3, slope: 0.7, tire: 6, structCap: 200 });
 export const BUILD_CATALOG = Object.freeze({
-  castle_wall: Object.freeze({ key: 'castle_wall', label: 'Mur du château', hp: 500, dt: 16, block: true, cover: 2, work: 5,
-    cost: { stone_block: 6 }, townCost: { stone: 6, wood: 1 }, model: 'castle_wall_z5' }),
-  castle_gate: Object.freeze({ key: 'castle_gate', label: 'Portail du château', hp: 420, dt: 12, block: true, cover: 2, door: true, gate: true, work: 6,
-    cost: { stone_block: 5, ingot_iron: 2, plank: 2 }, townCost: { stone: 5, iron: 2, wood: 2 }, model: 'castle_gate_z5' }),
-  house: Object.freeze({ key: 'house', label: 'Maison', hp: 360, dt: 8, burn: true, block: true, cover: 2, bed: true, shelter: true, work: 7,
-    cost: { plank: 8, stone_block: 4 }, townCost: { wood: 8, stone: 4 }, model: 'house_z1_01' }),
-  well: Object.freeze({ key: 'well', label: 'Puits', hp: 260, dt: 10, block: true, cover: 1, water: true, work: 4,
-    cost: { stone_block: 5, plank: 2 }, townCost: { stone: 5, wood: 2 }, model: 'prop_well' }),
-  wood_pile: Object.freeze({ key: 'wood_pile', label: 'Réserve de bois', hp: 140, dt: 3, burn: true, block: true, cover: 1, storage: 'wood', work: 3,
-    cost: { log: 6, plank: 2 }, townCost: { wood: 6 }, model: 'woodpile' }),
-  signpost: Object.freeze({ key: 'signpost', label: 'Panneau', hp: 60, dt: 1, burn: true, block: false, sign: true, work: 2,
-    cost: { plank: 2 }, townCost: { wood: 2 }, model: 'signpost' }),
-  road: Object.freeze({ key: 'road', label: 'Route pavée', hp: 200, dt: 12, block: false, road: true, work: 2,
-    cost: { stone: 2 }, townCost: { stone: 2 }, model: 'road_tile' }),
-  door: Object.freeze({ key: 'door', label: 'Porte', hp: 90, dt: 3, burn: true, block: true, cover: 2, door: true, work: 3,
-    cost: { plank: 3, ingot_iron: 1 }, townCost: { wood: 3, iron: 1 }, model: 'prop_door_wood' }),
-});
+  well: Object.freeze({ label: 'Puits', hours: 32, plank: 3, has: 'prop_well', model: 'prop_well' }),
+  wood_pile: Object.freeze({ label: 'Réserve de bois', hours: 9, plank: 1, has: 'woodpile', model: 'woodpile' }),
+  signpost: Object.freeze({ label: 'Panneau', hours: 4, plank: 1, has: 'signpost', model: 'signpost' }) });
 
-export function bldOf(s) {
-  if (!s.w) s.w = {};
-  return s.w.bld || (s.w.bld = { sites: [], n: 0, built: 0, edicts: {}, reg: {} });
+export const bldOf = (s) => { const w = s.w || (s.w = {}); return w.bld || (w.bld = { n: 0, sites: [] }); };
+const sitesOf = (s) => (s.w && s.w.bld && s.w.bld.sites) || [];
+export function buildInfo(s, x, y) { return sitesOf(s).find((q) => q.x === x && q.y === y) || null; }
+export function siteOf(s, tid) { return sitesOf(s).find((q) => q.tid === tid) || null; }
+
+function owns(s, T, kind) { // le bourg en a-t-il déjà un, du tracé ou bâti depuis ?
+  const has = BUILD_CATALOG[kind].has, R = T.r + 6;
+  return (T.props || []).some((p) => p.k === has) || s.structures.some((o) => o.kind === kind && !o.broken && !o.taken && Math.abs(o.x - T.x) <= R && Math.abs(o.y - T.y) <= R);
 }
-
-export function canBuildAt(s, kind, x, y) {
-  const def = BUILD_CATALOG[kind];
-  if (!def || !s || !s.grid) return { ok: false, reason: 'kind' };
-  if (s.structures && s.structures.length >= BUILD_CFG.structCap) return { ok: false, reason: 'cap' };
-  const v = getCell(s.grid, x, y), surf = v & 15;
-  if (surf === 4) return { ok: false, reason: 'water' };
-  if (v & OCC) return { ok: false, reason: 'occupied' };
-  if (v >>> 24) return { ok: false, reason: 'occupied' };
-  if (s.blocked && s.blocked(x, y)) return { ok: false, reason: 'occupied' };
-  const B = bldOf(s);
-  for (let i = 0; i < B.sites.length; i++) if (B.sites[i].x === x && B.sites[i].y === y) return { ok: false, reason: 'site' };
-  const h0 = heightAt(s.grid, x, y), h1 = heightAt(s.grid, x + 1, y), h2 = heightAt(s.grid, x, y + 1);
-  if (Math.abs(h1 - h0) > BUILD_CFG.maxSlope || Math.abs(h2 - h0) > BUILD_CFG.maxSlope) return { ok: false, reason: 'slope' };
-  return { ok: true };
-}
-
-function takePlayerCost(s, idx, cost) {
-  const e = s.ext && s.ext[idx];
-  if (!e || !e.inv) return false;
-  for (const k in cost) if ((e.inv[k] | 0) < cost[k]) return false;
-  for (const k in cost) e.inv[k] -= cost[k];
+export function canBuildAt(s, x, y) { // case libre, sèche, à plat, ni chemin, ni jardin, ni champ
+  const v = getCell(s.grid, x, y), h = heightAt(s.grid, x, y), t = townCell(x, y);
+  if ((v & 15) === 4 || v & OCC || v >>> 24 || (v >> 22) & 1 || (v >> 10) & 3 || buildInfo(s, x, y) || (t !== TC.TOWN && t !== TC.PLAZA && t !== TC.CLEAR)) return false;
+  if (s.blocked && s.blocked(x, y)) return false;
+  for (const [a, b] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) if (Math.abs(heightAt(s.grid, x + a, y + b) - h) > BUILD_CFG.slope || (s.blocked && s.blocked(x + a, y + b))) return false; // on doit pouvoir en faire le tour
   return true;
 }
 
-function takeTownCost(s, tid, cost) {
-  for (const k in cost) {
-    const good = k === 'stone' ? 'ore' : k;
-    if (!townTake(s, tid, good, 0)) return false;
+// Ce qui manque au bourg T : { kind, x, y } (la case libre la plus proche de l'endroit voulu), ou null.
+export function planWork(s, T) {
+  if (!T || !(T.r > 0) || siteOf(s, T.id) || s.structures.length >= BUILD_CFG.structCap) return null;
+  const kind = Object.keys(BUILD_CATALOG).find((k) => !owns(s, T, k)); if (!kind) return null;
+  const g = T.gates && T.gates[0], at = kind === 'signpost' && g ? [g.x ?? g[0], g.y ?? g[1]] : [T.x, T.y], R = Math.max(5, Math.round(T.r));
+  for (let r = 1; r <= R; r++) for (let dy = -r; dy <= r; dy++) for (let dx = -r; dx <= r; dx++) {
+    if (Math.max(Math.abs(dx), Math.abs(dy)) !== r) continue;
+    const x = Math.round(at[0]) + dx, y = Math.round(at[1]) + dy; if (canBuildAt(s, x, y)) return { kind, x, y };
   }
-  const taken = [];
-  for (const k in cost) {
-    const good = k === 'stone' ? 'ore' : k;
-    if (townTake(s, tid, good, cost[k])) { taken.push([good, cost[k]]); continue; }
-    for (const [g, u] of taken) townTake(s, tid, g, -u);
-    return false;
-  }
-  return true;
-}
-
-function finalizeBuilt(s, kind, x, y, opts) {
-  const def = BUILD_CATALOG[kind];
-  const r = placeModule(s, opts.by ?? -1, kind, x, y, { free: true, locked: !!opts.locked });
-  if (!r.ok) return r;
-  const st = s.structures[r.sidx - 1];
-  if (st) {
-    if (opts.tid >= 0) st.town = opts.tid;
-    if (opts.text) st.text = opts.text;
-    if (def.road) {
-      const v = getCell(s.grid, x, y);
-      setCell(s.grid, x, y, ((v & ~15) | 2) >>> 0);
-    }
-    if (def.storage === 'wood' && opts.tid >= 0) townTake(s, opts.tid, 'wood', -6);
-  }
-  const B = bldOf(s);
-  B.built = (B.built | 0) + 1;
-  s.events.push({ t: 'built', kind, x, y, tid: opts.tid ?? -1, by: opts.by ?? -1, tick: s.tick });
-  return { ok: true, sidx: r.sidx, uid: r.uid, st };
-}
-
-export function buildNow(s, idx, kind, x, y, opts = {}) {
-  const def = BUILD_CATALOG[kind];
-  if (!def) return { ok: false, reason: 'kind' };
-  const chk = canBuildAt(s, kind, x, y);
-  if (!chk.ok) return chk;
-  if (!opts.free && !takePlayerCost(s, idx, def.cost)) return { ok: false, reason: 'materials' };
-  return finalizeBuilt(s, kind, x, y, { by: idx, tid: opts.tid ?? -1, text: opts.text || '', locked: opts.locked });
-}
-
-export function startBuildSite(s, kind, x, y, opts = {}) {
-  const def = BUILD_CATALOG[kind];
-  if (!def) return { ok: false, reason: 'kind' };
-  const B = bldOf(s);
-  if (B.sites.length >= BUILD_CFG.maxSites) return { ok: false, reason: 'site_cap' };
-  if (B.built >= BUILD_CFG.maxTotalBuilt) return { ok: false, reason: 'cap' };
-  const tid = opts.tid ?? -1;
-  if (tid >= 0) {
-    let cnt = 0;
-    for (let i = 0; i < B.sites.length; i++) if (B.sites[i].tid === tid) cnt++;
-    for (let i = 0; i < (s.structures ? s.structures.length : 0); i++) {
-      const m = s.structures[i];
-      if (!m.broken && m.town === tid && BUILD_CATALOG[m.kind]) cnt++;
-    }
-    if (cnt >= BUILD_CFG.maxPerTown) return { ok: false, reason: 'town_cap' };
-  }
-  const chk = canBuildAt(s, kind, x, y);
-  if (!chk.ok) return chk;
-  if (!opts.free) {
-    if (tid >= 0) {
-      if (!takeTownCost(s, tid, def.townCost)) return { ok: false, reason: 'materials' };
-    } else if (opts.by >= 0) {
-      if (!takePlayerCost(s, opts.by, def.cost)) return { ok: false, reason: 'materials' };
-    }
-  }
-  const site = { id: ++B.n, kind, x, y, tid, p: 0, max: def.work, by: opts.by ?? -1, txt: opts.text || '' };
-  B.sites.push(site);
-  s.events.push({ t: 'build_site', id: site.id, kind, x, y, tid, tick: s.tick });
-  return { ok: true, site };
-}
-
-export function advanceSite(s, siteId, amt = 1, builderIdx = -1) {
-  const B = bldOf(s), idx = B.sites.findIndex((q) => q.id === siteId);
-  if (idx < 0) return { ok: false, reason: 'none' };
-  const site = B.sites[idx];
-  site.p = Math.min(site.max, site.p + Math.max(1, amt | 0));
-  if (builderIdx >= 0) recordWork(s, builderIdx, 'build', 1);
-  if (site.p < site.max) return { ok: true, done: false, p: site.p, max: site.max, pct: Math.round(site.p * 100 / site.max) };
-  B.sites.splice(idx, 1);
-  const res = finalizeBuilt(s, site.kind, site.x, site.y, { by: builderIdx >= 0 ? builderIdx : site.by, tid: site.tid, text: site.txt });
-  return Object.assign(res, { done: true, pct: 100 });
-}
-
-export function buildInfo(s, x, y) {
-  const B = s && s.w && s.w.bld;
-  if (!B || !B.sites.length) return null;
-  for (let i = 0; i < B.sites.length; i++) if (B.sites[i].x === x && B.sites[i].y === y) return B.sites[i];
   return null;
 }
 
-export function findBuildSite(s, tid, nx, ny) {
-  const B = s && s.w && s.w.bld;
-  if (!B || !B.sites.length) return null;
-  let best = null, bd = 1e9;
-  for (let i = 0; i < B.sites.length; i++) {
-    const q = B.sites[i];
-    if (tid >= 0 && q.tid >= 0 && q.tid !== tid) continue;
-    const d = (q.x - nx) ** 2 + (q.y - ny) ** 2;
-    if (d < bd) { bd = d; best = q; }
-  }
-  return best;
+// Le bourg tid ouvre un chantier (la décision et la paie viennent de l'appelant) : le site, ou null s'il ne manque rien ou plus de planches.
+export function openSite(s, tid) {
+  if (sitesOf(s).length >= BUILD_CFG.sites) return null;
+  const w = planWork(s, SETTLEMENTS[tid]); if (!w || !townTake(s, tid, 'plank', BUILD_CATALOG[w.kind].plank)) return null;
+  const B = bldOf(s), q = { id: ++B.n, kind: w.kind, x: w.x, y: w.y, tid, p: 0 }; B.sites.push(q);
+  s.events.push({ t: 'build_site', id: q.id, kind: q.kind, x: q.x, y: q.y, tid, tick: s.tick }); return q;
 }
 
-function standNear(s, tx, ty, nx, ny) {
-  let bx = tx, by = ty, bd = 1e9;
-  for (let k = 0; k < ADJ.length; k++) {
-    const x = tx + ADJ[k][0], y = ty + ADJ[k][1], v = getCell(s.grid, x, y);
-    if ((v & 15) === 4 || (v & OCC)) continue;
-    const d = (x - nx) ** 2 + (y - ny) ** 2;
-    if (d < bd) { bd = d; bx = x; by = y; }
-  }
-  return [bx, by];
+function finish(s, q) {
+  const B = bldOf(s), t = placeName(q.tid); B.sites = B.sites.filter((o) => o !== q);
+  const r = placeModule(s, -1, q.kind, q.x, q.y, { free: true }); if (!r.ok) return null; // la place a été prise entre-temps
+  const st = s.structures[r.sidx - 1]; if (q.kind === 'signpost') st.text = `${t}. Que le passant y trouve à boire et un toit.`; st.town = q.tid; delete s.ext[-1];
+  s.events.push({ t: 'built', kind: q.kind, x: q.x, y: q.y, tid: q.tid, tick: s.tick }); return st;
+}
+// Une heure d'ouvrage. Retourne { done, pct }.
+export function advanceSite(s, id, h = 1) {
+  const q = sitesOf(s).find((o) => o.id === id); if (!q) return { ok: false };
+  const H = BUILD_CATALOG[q.kind].hours; q.p = Math.min(H, q.p + h);
+  if (q.p >= H) { finish(s, q); return { ok: true, done: true, pct: 100 }; } return { ok: true, done: false, pct: Math.round(q.p * 100 / H) };
+}
+// Le héros donne une heure au chantier : la fatigue vient, la caisse paie un cuivre s'il lui en reste.
+export function helpSite(s, idx, id) {
+  const q = sitesOf(s).find((o) => o.id === id); if (!q) return { ok: false, text: 'Le chantier est fini.' };
+  const n = getNpc(s, idx, N); if (n.fatigue > 230) return { ok: false, text: 'Tu ne tiens plus debout.' };
+  const t = townOf(s, q.tid), pay = t && t.c >= 1 ? 1 : 0, L = BUILD_CATALOG[q.kind].label.toLowerCase(); if (pay) t.c -= 1;
+  setNpc(s, idx, { fatigue: Math.min(255, n.fatigue + BUILD_CFG.tire), copper: n.copper + pay });
+  const r = advanceSite(s, id); return { ok: true, clip: 'forge_hammer', text: (r.done ? `${BUILD_CATALOG[q.kind].label} : c'est fini !` : `Le chantier avance (${L}, ${r.pct} %).`) + (pay ? ' + 1 cuivre' : '') };
 }
 
-export function stepBuildSites(s) {
-  const B = s && s.w && s.w.bld;
-  if (!B || !B.sites.length || (s.tick % BUILD_CFG.stepEvery) !== 0) return 0;
-  let worked = 0;
-  for (let i = 0; i < s.npcCount && B.sites.length; i++) {
-    if (i === s.playerIdx) continue;
-    const n = getNpc(s, i, N);
-    if (!(n.bitFlags & FL.ALIVE) || (n.bitFlags & (FL.DEAD | FL.BEAST | FL.COMBAT))) continue;
-    const e = s.ext && s.ext[i]; if (!e) continue;
-    const tr = tradeOf(s, i);
-    if (!BUILDERS[tr] && e.job !== 'mason' && e.job !== 'carpenter') continue;
-    const tid = e.town !== undefined ? e.town : -1;
-    const site = findBuildSite(s, tid, n.gridX, n.gridY);
-    if (!site) continue;
-    const dist = Math.max(Math.abs(n.gridX - site.x), Math.abs(n.gridY - site.y));
-    if (dist <= BUILD_CFG.reach) {
-      if (!activeWork(s, i)) startWork(s, i, 'build', site.x, site.y, { good: 'plank', clip: 'forge_hammer' });
-      advanceSite(s, site.id, BUILD_CFG.workPerStep, i);
-      worked++;
-    } else if (dist <= 32 && ((hash2D(i, s.tick, s.seed ^ 0xb1d) >>> 0) & 3) === 0) {
-      const [sx, sy] = standNear(s, site.x, site.y, n.gridX, n.gridY);
-      e.work = [sx, sy]; e.wf = [site.x, site.y];
-    }
+// À chaque heure pleine : les bras du bourg font avancer leur chantier (pas la nuit, ni sous l'orage). Retourne les chantiers actifs.
+export function stepBuildSites(s, clk) {
+  const L = sitesOf(s), h = Math.floor(s.minute / 60); if (!clk || !L.length || s.minute % 60 || h < BUILD_CFG.from || h >= BUILD_CFG.to || s.weather === 3) return 0;
+  let k = 0; for (const q of [...L]) { const t = townOf(s, q.tid); if (t && t.pop > 0) { advanceSite(s, q.id); k++; } } return k;
+}
+
+const GHOST = /^(castle_wall|castle_gate|house|road)$/; // v22.4 et v22.5 semaient des pans de mur, des portails et des maisons pleines autour des bourgs
+// Une partie d'avant la v22.6 : les chantiers et les morceaux posés pour rien s'en vont, le reste demeure. Retourne le nombre retiré.
+export function sweepOldWorks(s) {
+  const B = s.w && s.w.bld; if (!B || !B.reg) return 0; let k = 0;
+  for (const st of s.structures) if (st.town !== undefined && GHOST.test(st.kind) && !st.taken) {
+    st.taken = st.broken = true; delete st.text; const v = getCell(s.grid, st.x, st.y); k++;
+    if (st.kind !== 'road') setCell(s.grid, st.x, st.y, (v & ~OCC & ~(1 << 21) & ~(3 << 10) & 0x00ffffff) >>> 0);
   }
-  return worked;
+  s.w.bld = { n: B.n | 0, sites: [] }; return k;
 }

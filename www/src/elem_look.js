@@ -1,5 +1,5 @@
 // www/src/elem_look.js — Ce que les éléments et le travail donnent à voir et à entendre (pack v22.2, CORE pur : 0 Three, 0 DOM,
-// 0 aléa). Le moteur v22.2 dit l'état (elem_phys, elem_water, work_act, job_quota, npc_sense) ; ici, quel modèle, quel effet et quel
+// 0 aléa). Le moteur v22.2 dit l'état (elem_phys, elem_water, job_world, job_quota, npc_sense) ; ici, quel modèle, quel effet et quel
 // son le montrent : champ labouré puis germé, filon entamé, bûches débitées, foyer vif / braises / cendres, vie d'un feu (1 -> 0),
 // niveaux des boucles de feu et de vent, profondeur où l'on patauge, et le signal de chaque événement. Lu par gfx_build, gfx_elem,
 // audio_elem, ui_hud ; rien n'est sauvegardé.
@@ -27,7 +27,7 @@ export function fieldLook(f) {
   return st < LOOK.sprout ? 'prop_field_sprouts' : st < 0.34 ? 'crop_stage1' : st < 0.8 ? 'crop_stage2' : 'crop_stage3';
 }
 
-// Travail en cours (work_act.js) -> ce qui se voit sur l'objet : le filon s'ouvre après l'entame, les bûches paraissent au débitage.
+// Travail en cours (job_world.js) -> ce qui se voit sur l'objet : le filon s'ouvre après l'entame, les bûches paraissent au débitage.
 export function workLook(rec) {
   if (!rec || !rec.active) return '';
   if (rec.kind === 'mine') return rec.stage === 'extract' ? 'prop_ore_vein_mined' : '';
@@ -86,13 +86,14 @@ export function noticedBy(s, idx, who = s.playerIdx) {
 // Signal d'un événement du moteur v22.2 : { snd (famille de sons), fx (éclats), n (nombre), vol, y (hauteur, m) } ou null.
 // Le travail ne sonne qu'à l'instant où l'étape aboutit (work_stage, work_stop « done ») : jamais pendant le geste, jamais annulé.
 const IMPACT = { till: ['work_hoe', 'soil_clods', 8], sow: ['work_hoe', 'soil_clods', 6], tend: ['work_hoe', 'soil_clods', 6], harvest: ['work_harvest', 'leaf_shreds', 7],
-  chip: ['work_pick_ore', 'stone_chips', 7], extract: ['work_pick_ore', 'ore_sparks', 7], notch: ['work_axe_wood', 'wood_chips', 8], fell: ['work_tree_fall', 'wood_chips', 12], split: ['work_axe_wood', 'wood_chips', 8] };
-const PREV = { extract: 'chip', fell: 'notch', split: 'fell' };
+  chip: ['work_pick_ore', 'stone_chips', 7], extract: ['work_pick_ore', 'ore_sparks', 7], notch: ['work_axe_wood', 'wood_chips', 8], fell: ['work_tree_fall', 'wood_chips', 12], split: ['work_axe_wood', 'wood_chips', 8],
+  pick: ['work_harvest', 'leaf_shreds', 6], dig: ['work_hoe', 'soil_clods', 8], lay: ['work_pick_ore', 'stone_chips', 4], raise: ['work_axe_wood', 'wood_chips', 5] };
+const PREV = { extract: 'chip', fell: 'notch', split: 'fell', lay: 'dig', raise: 'lay' }, LAST = { mine: 'extract', chop: 'split', forage: 'pick', build: 'raise' }, LOW = /^(till|sow|tend|harvest|build)$/; // ouvrages au ras du sol
 export function cueOf(e, s, last) {
   if (!e) return null;
   if (e.t === 'fire_out') { const wet = s && (s.weather === 2 || s.weather === 3 || waterDepthAt(s, e.x, e.y) > 0.04); return { snd: wet ? 'el_fire_quench' : 'el_fire_die', fx: wet ? 'steam' : 'ash', n: wet ? 12 : 5, vol: 0.8, y: 0.3 }; }
-  if (e.t === 'work_stage') { const I = IMPACT[PREV[e.stage]]; return I ? { snd: I[0], fx: I[1], n: I[2], vol: 0.8, y: e.kind === 'farm' ? 0.1 : 0.8 } : null; }
-  if (e.t === 'work_stop' && e.reason === 'done') { const I = IMPACT[last || (e.kind === 'mine' ? 'extract' : e.kind === 'chop' ? 'split' : 'till')]; return I ? { snd: I[0], fx: I[1], n: I[2], vol: 0.8, y: e.kind === 'farm' ? 0.1 : 0.8 } : null; }
+  if (e.t === 'work_stage') { const I = IMPACT[PREV[e.stage]]; return I ? { snd: I[0], fx: I[1], n: I[2], vol: 0.8, y: LOW.test(e.kind) ? 0.1 : 0.8 } : null; }
+  if (e.t === 'work_stop' && e.reason === 'done') { const I = IMPACT[e.stage || LAST[e.kind] || last || e.kind]; return I ? { snd: I[0], fx: I[1], n: I[2], vol: 0.8, y: LOW.test(e.kind) ? 0.1 : 0.8 } : null; }
   if (e.t === 'quota_prog') return { snd: 'sig_job_tick', fx: '', n: 0, vol: 0.5, y: 1.2, ui: 1 };
   if (e.t === 'quota_done') return { snd: 'sig_job_done', fx: '', n: 0, vol: 0.7, y: 1.2, ui: 1 };
   return null;

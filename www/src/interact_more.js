@@ -180,7 +180,7 @@ export function useMob(s, idx, it, opt) {
   if (!(n.bitFlags & FL.ALIVE)) return { ok: false, text: 'Déjà neutralisé.' };
   if (k === 'mob_gauge') {
     const weak = n.hp < n.maxHp * 0.5 ? 'blessé' : n.moral < 90 ? 'fébrile' : e.kind === 'ghoul' ? 'craint le feu' : 'vigilant';
-    const role = e.mobRole ? ' (' + e.mobRole + ')' : '';
+    const role = '';
     return { ok: true, text: 'Observation' + role + ' : ' + n.hp + '/' + n.maxHp + ' PV, moral ' + n.moral + ', état ' + weak + '.' };
   }
   if (k === 'mob_distract') {

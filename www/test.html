@@ -1014,11 +1014,6 @@ CORE.push('npc_sense'); ALL.push('npc_sense');
 Object.assign(EXPORTS, {
   npc_sense: 'NPC_SENSE facingOf setFacing hasLineOfSight visionScore canSee emitSound hearScore canHear recordSense senseOf senseReaction stepNpcSense' });
 // <<< sense
-// >>> work : listes ajoutées à part, pour ne pas heurter les lignes partagées (tools/addmod.mjs)
-CORE.push('work_act'); ALL.push('work_act');
-Object.assign(EXPORTS, {
-  work_act: 'WORK_ACT activeWork targetStage canWorkTarget stopWork startWork releaseWork stepWork' });
-// <<< work
 // >>> boss : listes ajoutées à part, pour ne pas heurter les lignes partagées (tools/addmod.mjs)
 CORE.push('job_quota'); ALL.push('job_quota');
 Object.assign(EXPORTS, {
@@ -1039,25 +1034,23 @@ Object.assign(EXPORTS, {
   audio_elem: 'ELEM_MIX stepElemAudio feedElemAudio wireElemAudio' });
 // <<< assets v22.2
 // >>> dialogues-mobs-lits : listes ajoutées à part, pour ne pas heurter les lignes partagées (tools/addmod.mjs)
-CORE.push('talk_vary', 'interact_more', 'mob_spawn', 'bed_life'); ALL.push('talk_vary', 'interact_more', 'mob_spawn', 'bed_life');
+CORE.push('talk_vary', 'interact_more', 'bed_life'); ALL.push('talk_vary', 'interact_more', 'bed_life');
 Object.assign(EXPORTS, {
   talk_vary: 'pickFresh timeSlot weatherSlot contextGreet chatLine ambientBark',
   interact_more: 'moreNpcChoices moreNpcChoose moreBeastChoices moreBeastUse findMobAction useMob',
-  mob_spawn: 'MOB_CFG isNightHour nearTownSafe isValidMobSpot mobCounts spawnMobUnit stepMobSpawn',
   bed_life: 'BED_CFG bedMenu bedOccupant useBed findBedStruct homeBedFor wakeNpcInBed stepNpcBeds' });
 // <<< dialogues-mobs-lits
 // >>> Métiers réels : listes ajoutées à part, pour ne pas heurter les lignes partagées (tools/addmod.mjs)
 CORE.push('job_world'); ALL.push('job_world', 'gfx_plots');
 Object.assign(EXPORTS, {
-  job_world: 'JOB_WORLD fieldStage4 initTownFields stepFieldGrowth findJobTarget stepJobWorld',
+  job_world: 'JOB_WORLD findJobTarget stepJobWorld activeWork',
   gfx_plots: 'PLOTS_CFG stepPlots disposePlots' });
 // <<< Métiers réels
 // >>> construction : listes ajoutées à part, pour ne pas heurter les lignes partagées (tools/addmod.mjs)
-CORE.push('build_world', 'civic_gov'); ALL.push('build_world', 'civic_gov', 'gfx_civic');
+CORE.push('build_world'); ALL.push('build_world');
 Object.assign(EXPORTS, {
-  build_world: 'BUILD_CFG BUILD_CATALOG bldOf canBuildAt buildNow startBuildSite advanceSite buildInfo findBuildSite stepBuildSites',
-  civic_gov: 'CIVIC_CFG civicEdictAt stepKingExpansion stepMayorRegulation stepCivicGov',
-  gfx_civic: 'CIVIC_GFX stepCivicGfx disposeCivicGfx' });
+  build_world: 'BUILD_CFG BUILD_CATALOG bldOf canBuildAt advanceSite buildInfo stepBuildSites siteOf planWork openSite helpSite sweepOldWorks',
+  });
 // <<< construction
 // >>> collisions corps : listes ajoutées à part, pour ne pas heurter les lignes partagées (tools/addmod.mjs)
 CORE.push('body_col'); ALL.push('body_col');
@@ -1074,11 +1067,16 @@ CORE.push('talk_read'); ALL.push('talk_read');
 Object.assign(EXPORTS, {
   talk_read: 'SCROLL_CFG isAtBottom scrollState shouldAutoScroll isScrollDrag pushExchange DLG_CSS' });
 // <<< dialogue lecture
-// >>> foyers mobs : listes ajoutées à part, pour ne pas heurter les lignes partagées (tools/addmod.mjs)
-CORE.push('mob_lair'); ALL.push('mob_lair');
+// >>> faune : parties v22.3 à v22.5 : listes ajoutées à part, pour ne pas heurter les lignes partagées (tools/addmod.mjs)
+CORE.push('wild_adopt'); ALL.push('wild_adopt');
 Object.assign(EXPORTS, {
-  mob_lair: 'LAIR_CFG LAIR_KINDS lairsOf isValidLairSpot sproutLair initMobLairs stepMobLairs' });
-// <<< foyers mobs
+  wild_adopt: 'adoptStrays' });
+// <<< faune : parties v22.3 à v22.5
+// >>> champs de blé : listes ajoutées à part, pour ne pas heurter les lignes partagées (tools/addmod.mjs)
+CORE.push('farm_crop'); ALL.push('farm_crop');
+Object.assign(EXPORTS, {
+  farm_crop: 'farmCrops cropStage sweepOldFields cropLook' });
+// <<< champs de blé
 const assert = (c, m) => { if (!c) throw new Error(m || 'assertion'); };
 async function test(name, fn) { try { await fn(); results.push([true, name]); } catch (e) { results.push([false, name, e && (e.stack || e.message) || String(e)]); } }
 const src = (m) => (globalThis.__readSrc ? globalThis.__readSrc(m) : fetch(SRC + m + '.js').then((r) => r.text()));
@@ -9470,6 +9468,7 @@ await test('Faune : renard des lisières, lynx des hardes, chamois des hauteurs,
   const kits = []; for (let i = 0; i < s.npcCount; i++) if (s.ext[i] && s.ext[i].grp === pair.id && s.ext[i].cub != null && getNpc(s, i).bitFlags & FL.ALIVE) kits.push(i);
   assert(kits.length >= 1 && kits.every((i) => s.ext[i].kind === 'fox' && !(getNpc(s, i).stage | 0)), 'des renardeaux au printemps : ' + kits.length);
   s.day = s.ext[kits[0]].cub + FA.GROW; FF.growFauna(s); assert(kits.every((i) => getNpc(s, i).stage === 1 && s.ext[i].cub === undefined), 'ils ont grandi');
+  for (const g of G('fox').filter((q) => q.id !== pair.id).slice(1)) for (const i of g.ids) setNpc(s, i, { bitFlags: FL.BEAST, hp: 0 }); // des lisières se libèrent : sans coin libre, le jeune reste avec les siens
   s.events.length = 0; for (const i of pair.ids) setNpc(s, i, { hunger: 20 }); FF.stepFaunaDay(s, Z.groupsOf(s, true), R);
   assert(s.events.some((e) => e.t === 'cause' && (e.k === 'split' || e.k === 'quit') && e.g === pair.id), 'un jeune part chercher sa lisière');
   const other = G('fox').filter((g) => g.ad >= 2 && g.id !== pair.id), n0 = other.map((g) => g.n); s.day = 12; s.events.length = 0;
@@ -10356,7 +10355,7 @@ await test('Puits du héros : boire, remplir la gourde, se laver, abreuver, au b
   setNpc(s, h, { disease: 0 }); WU.useWell(s, h, iF, 'drink'); assert(BO.illOf(getNpc(s, h)).kind === 2, 'y boire quand même : le flux de ventre, comme l\'habitant');
   W.drawWater(s, w, 999); const dr = WU.useWell(s, h, iF, 'drink'); assert(!dr.ok && /sec/.test(dr.text), 'à sec : le seau remonte vide');
   setNpc(s, h, { gridX: side[0] + 4 * (side[0] - w.x), gridY: side[1] + 4 * (side[1] - w.y) }); assert(!WU.findWellAction(s, getNpc(s, h)) && !WU.useWell(s, h, it, 'drink').ok && WU.findWellAction.of(s, h, w.id).id === w.id, 'de loin : rien, sauf au doigt (le menu à l\'arrivée)');
-  assert(IE.useEnv.kindAt && /wellsAll\(\)/.test(await src('tap_pick')) && /findWellAction\.of/.test(await src('interact_fx')) && /verb === 'well'/.test(await src('ui_grip')), 'tap sur la margelle, menu à l\'arrivée, bouton Action avec le geste');
+  assert(IE.useEnv.kindAt && /wellsAll\(s\)/.test(await src('tap_pick')) && /findWellAction\.of/.test(await src('interact_fx')) && /verb === 'well'/.test(await src('ui_grip')), 'tap sur la margelle, menu à l\'arrivée, bouton Action avec le geste');
 });
 // <<< tests puits du héros
 // >>> tests survie
@@ -10472,7 +10471,7 @@ await test('Desseins du roi et des maires : chaque roi a le sien (humeur, tempé
   const a = AK.kingAim(s, R); assert(AK.KING_AIM.includes(a) && AK.KING_AIM_FR[a].length > 5, 'le dessein du roi : ' + a);
   for (const k of AK.KING_AIM) assert(RN.NEWS_SAY['aim_' + k] && RL.CHRON_FR['aim_' + k], 'nouvelle et chronique : ' + k);
   // le maire d'un bourg menacé, sans garnison, et de nature douce : il paie tribut à la bande ; elle va rôder ailleurs
-  const I = Z.groupsOf(s, true), G = s.w.cz.g, bands = [...I.G.values()].filter((g) => G[g.id] && G[g.id].k === 'band' && g.n);
+  const I = Z.groupsOf(s, true), G = s.w.cz.g, bands = [...I.G.values()].filter((g) => G[g.id] && ['band', 'camp'].includes(G[g.id].k) && g.n); // bande de route ou pègre : la plus proche touche le tribut
   const T = M.settlement.SETTLEMENTS.filter((x) => x.r > 0 && x.kind !== 'cross' && x.id !== 0 && MY.mayorOf(s, x.id) >= 0).map((x) => [x, Math.min(...bands.map((g) => Math.hypot(g.x - x.x, g.y - x.y) - x.r))]).sort((p, q) => p[1] - q[1])[0][0];
   const m = MY.mayorOf(s, T.id); s.ext[m].tmp = tmp('gentle'); const ctx = { threats: { [T.id]: 1 }, held: {}, cost: 40 };
   assert(AM.mayorAim(s, R, T.id, ctx) === 'yield', 'menacé sans garnison, le maire doux achète la paix');
@@ -11191,41 +11190,6 @@ await test('v22.1 — Éléments (Eau, Feu, Air/Vent) & dégradation temporelle 
   assert(ED.wetnessOf(s, hero) < 0.1, 'personnage séché près du feu et au soleil');
 });
 
-await test('v22.1 — Travail champ/mine/bois strictement borné à l\'objet actif', async () => {
-  const WA = M.work_act, G = M.grid, NS = M.npc_sense;
-  const s = createWorldState(19); M.collide.installCollide(s, G.getCell);
-  const w = spawn(s, { gridX: 20, gridY: 20, bitFlags: FL.ALIVE | FL.PLAYER }); s.playerIdx = w;
-  s.ext[w] = { perks: [], traits: [], inv: { wheat_seed: 2 }, gear: { weapon: 'fists', armor: null }, spells: {}, points: 0 };
-  const ear = spawn(s, { gridX: 23, gridY: 20, bitFlags: FL.ALIVE });
-  // Prépare une parcelle d'herbe (21,20), un filon de minerai (20,21) et un arbre (19,20)
-  G.setCell(s.grid, 21, 20, 0);
-  G.setCell(s.grid, 20, 21, 6);
-  G.setCell(s.grid, 19, 20, ((2 << 10) | (1 << 20)) >>> 0);
-  // Hors portée : refusé
-  setNpc(s, w, { gridX: 25, gridY: 20 });
-  assert(!WA.startWork(s, w, 'farm', 21, 20).ok, 'refuse de travailler un champ hors portée');
-  setNpc(s, w, { gridX: 20, gridY: 20 });
-  // Démarre labour puis s'éloigne : arrêt net sans action fantôme
-  assert(WA.startWork(s, w, 'farm', 21, 20).ok && WA.activeWork(s, w).stage === 'till', 'démarre labour sur parcelle');
-  setNpc(s, w, { gridX: 23, gridY: 20 });
-  const movedOut = WA.stepWork(s, w, 0.5);
-  assert(!movedOut.active && movedOut.reason === 'range' && !WA.activeWork(s, w) && s.fields.length === 0, 'éloignement stoppe net sans labour fantôme');
-  // Relâche explicite : arrêt net
-  setNpc(s, w, { gridX: 20, gridY: 20 });
-  WA.startWork(s, w, 'farm', 21, 20);
-  assert(WA.releaseWork(s, w) && !WA.activeWork(s, w), 'relâche stoppe net');
-  // Cycle complet champ : till -> sow -> tend -> harvest
-  WA.startWork(s, w, 'farm', 21, 20); for (let k = 0; k < 20 && WA.activeWork(s, w); k++) WA.stepWork(s, w, 0.2);
-  assert(s.fields.length === 1 && WA.targetStage(s, 'farm', 21, 20) === 'sow', 'parcelle labourée');
-  WA.startWork(s, w, 'farm', 21, 20, { cropIdx: 0 }); for (let k = 0; k < 20 && WA.activeWork(s, w); k++) WA.stepWork(s, w, 0.2);
-  assert(s.fields[0].crop === 0 && WA.targetStage(s, 'farm', 21, 20) === 'tend', 'parcelle semée');
-  // Bois : notch -> fell -> split (arbre abattu et bois récolté + son émis)
-  WA.startWork(s, w, 'chop', 19, 20);
-  let steps = 0; while (WA.activeWork(s, w) && steps++ < 40) { s.tick += 5; WA.stepWork(s, w, 0.2); }
-  assert(!WA.activeWork(s, w) && (s.ext[w].inv.wood | 0) >= 2 && ((G.getCell(s.grid, 19, 20) >> 10) & 3) === 0, 'arbre entaillé, abattu et débité en bois');
-  NS.stepNpcSense(s, 1);
-  assert(NS.senseOf(s, ear).some((m) => m.kind === 'work'), 'le bruit de coupe est entendu par le PNJ voisin');
-});
 
 await test('v22.1 — Objectifs de métier, rendement & besoins réels du patron', async () => {
   const JQ = M.job_quota, EC = M.economy;
@@ -11416,25 +11380,6 @@ await test('Interactions enrichies : PNJ, animaux (pister/apaiser/offrir/effraye
   assert(it.ok && (getNpc(s, mob).bitFlags & FL.FLEE), 'intimider un mob blessé le fait fuir');
 });
 
-await test('Génération mobs : sécurité bourgs, eau profonde, jour/nuit, rôles et caps', async () => {
-  const MS = M.mob_spawn, EW = M.elem_water, G = M.grid, ST = M.settlement;
-  const s = createWorldState(7); M.collide.installCollide(s, G.getCell);
-  const hero = spawn(s, { gridX: 120, gridY: 120, bitFlags: FL.PLAYER | FL.ALIVE }); s.playerIdx = hero;
-  assert(MS.isNightHour(22 * 60) && MS.isNightHour(3 * 60) && !MS.isNightHour(12 * 60), 'détection jour/nuit');
-  const t0 = ST.SETTLEMENTS[0];
-  assert(MS.nearTownSafe(t0.x, t0.y) && !MS.isValidMobSpot(s, t0.x, t0.y, 1.7, false), 'jamais de spawn hostile dans un bourg');
-  // Eau profonde rejetée
-  let deep = null;
-  for (let y = -90; y <= 90 && !deep; y++) for (let x = -90; x <= 90 && !deep; x++) {
-    if (EW.waterDepthAt(s, x, y) > 1.2 && !MS.nearTownSafe(x, y)) deep = [x, y];
-  }
-  assert(deep && !MS.isValidMobSpot(s, deep[0], deep[1], 1.7, false), 'jamais de spawn mob en eau profonde (> 0,5 * hauteur corps)');
-  s.minute = 23 * 60; s.day = 2;
-  const n1 = MS.stepMobSpawn(s, 1);
-  assert(n1 >= 0 && n1 <= MS.MOB_CFG.maxPerCycle, 'renouvellement nocturne borné par maxPerCycle (' + n1 + ')');
-  const cnt = MS.mobCounts(s);
-  assert(cnt.wolf <= MS.MOB_CFG.caps.wolf && cnt.bandit <= MS.MOB_CFG.caps.bandit && cnt.ghoul <= MS.MOB_CFG.caps.ghoul, 'effectifs sous les plafonds MOB_CFG.caps');
-});
 
 await test('Lits héros & PNJ avec maison : dormir/sieste/allongé pour le héros, coucher nocturne et réveil matin/bruit pour les PNJ', async () => {
   const BL = M.bed_life, IN = M.interiors, RU = M.room_use || await import(SRC + 'room_use.js'), NS = M.npc_sense, G = M.grid, SC = M.sim_core || await import(SRC + 'sim_core.js'), NL = M.npc_look || await import(SRC + 'npc_look.js');
@@ -11484,175 +11429,90 @@ await test('Lits héros & PNJ avec maison : dormir/sieste/allongé pour le héro
   assert(BL.findBedStruct(s, getNpc(s, hero)) !== null, 'lit construit par le joueur détecté et utilisable');
 });
 // <<< tests dialogues-mobs-lits v22.3
-// >>> tests métiers réels v22.4 (arbres, rochers, carrés de terre Minecraft, autres métiers)
-await test('Métiers réels : bûcheron abat vraiment un arbre (PV -> souche 3D -> bois -> repousse)', async () => {
-  const { getCell, setCell } = await import(SRC + 'grid.js'), JW = await import(SRC + 'job_world.js'), WA = await import(SRC + 'work_act.js'), IE = await import(SRC + 'interact_env.js');
-  const s = createWorldState(101);
-  const lumber = spawn(s, { gridX: 40, gridY: 40, faction: 1, bitFlags: FL.ALIVE | FL.CIVIL });
-  s.ext[lumber] = { perks: [], traits: [], inv: {}, work: [40, 40], job: 'logger' };
-  const OCC = 1 << 20;
-  setCell(s.grid, 41, 40, (OCC | (2 << 10)) >>> 0);
-  const tgt = JW.findJobTarget(s, lumber, 'logger', 40, 40);
-  assert(tgt && tgt.kind === 'chop' && tgt.tx === 41 && tgt.ty === 40, 'bûcheron cible le vrai arbre debout');
-  const st = WA.startWork(s, lumber, 'chop', 41, 40);
-  assert(st.ok && WA.activeWork(s, lumber).stage === 'notch', 'démarre abattage (notch)');
-  let done = false;
-  for (let k = 0; k < 50 && !done; k++) { s.tick++; const r = WA.stepWork(s, lumber, 0.15); if (r.done) done = true; }
-  assert(done, 'abattage terminé');
-  const hits = s.events.filter((e) => e.t === 'res_hit' && e.kind === 'tree' && e.x === 41 && e.y === 40);
-  assert(hits.length === 3 && hits[0].hp === 2 && hits[1].hp === 1 && hits[2].hp === 0, 'coups de hache décrémentent les PV (2->1->0)');
-  const vAfter = getCell(s.grid, 41, 40);
-  assert(!(vAfter & OCC) && (((vAfter >> 10) & 3) === 0), 'tronc et collision retirés de la grille');
-  assert(s.cut && s.cut['41,40'] && s.cut['41,40'][0] === 'tree' && s.cut['41,40'][2] === s.day + 5, 'souche réelle enregistrée dans s.cut avec repousse J+5');
-  assert((s.ext[lumber].inv.wood | 0) >= 2, 'bois réellement produit dans inventaire');
-  assert(s.events.some((e) => e.t === 'placed' && e.kind === 'harvest' && e.sub === 'tree' && e.x === 41 && e.y === 40), 'événement placed/harvest émis pour chute 3D & resync');
-  s.day += 5; const reg = IE.useEnv.regrow(s);
-  assert(reg >= 1 && !s.cut['41,40'] && (getCell(s.grid, 41, 40) & OCC) && (((getCell(s.grid, 41, 40) >> 10) & 3) === 2), 'arbre repoussé à J+5');
-});
-await test('Métiers réels : mineur casse vraiment un rocher et un filon (PV -> gravats -> minerai -> régénération)', async () => {
-  const { getCell, setCell } = await import(SRC + 'grid.js'), JW = await import(SRC + 'job_world.js'), WA = await import(SRC + 'work_act.js'), IE = await import(SRC + 'interact_env.js');
-  const s = createWorldState(202);
-  const miner = spawn(s, { gridX: 50, gridY: 50, faction: 1, bitFlags: FL.ALIVE | FL.CIVIL });
-  s.ext[miner] = { perks: [], traits: [], inv: {}, work: [50, 50], job: 'miner' };
-  setCell(s.grid, 51, 50, 3);
-  setCell(s.grid, 50, 51, 6);
-  const tgt = JW.findJobTarget(s, miner, 'miner', 50, 50);
-  assert(tgt && tgt.kind === 'mine' && tgt.tx === 50 && tgt.ty === 51, 'mineur priorise le filon (surf=6)');
-  assert(WA.startWork(s, miner, 'mine', 51, 50).ok, 'mineur peut aussi casser un vrai rocher (surf=3)');
-  let done = false;
-  for (let k = 0; k < 40 && !done; k++) { s.tick++; if (WA.stepWork(s, miner, 0.15).done) done = true; }
-  assert(done && (getCell(s.grid, 51, 50) & 15) === 1, 'rocher réellement cassé sur la grille');
-  assert(s.events.filter((e) => e.t === 'res_hit' && e.kind === 'rock').length === 2, 'coups de pioche émettent res_hit');
-  assert(s.cut && s.cut['51,50'] && s.cut['51,50'][0] === 'rubble' && s.cut['51,50'][2] === s.day + 8, 'gravats enregistrés avec régénération J+8');
-  assert((s.ext[miner].inv.stone | 0) >= 2, 'pierre réellement produite');
-  s.day += 8; const reg = IE.useEnv.regrow(s);
-  assert(reg >= 1 && !s.cut['51,50'] && (getCell(s.grid, 51, 50) & 15) === 3, 'rocher régénéré à J+8');
-});
-await test('Métiers réels : fermier & carrés de terre façon Minecraft (0->1->2->3 -> récolte -> 0)', async () => {
-  const { getCell, setCell } = await import(SRC + 'grid.js'), JW = await import(SRC + 'job_world.js'), WA = await import(SRC + 'work_act.js');
-  const s = createWorldState(303);
-  const added = JW.initTownFields(s);
-  assert(added >= 40 && s.fields.length === added, 'grilles de carrés de terre initialisées sur les fermes du monde : ' + added);
-  assert(JW.initTownFields(s) === 0, 'initTownFields est idempotent');
-  const farmer = spawn(s, { gridX: 60, gridY: 60, faction: 1, bitFlags: FL.ALIVE | FL.CIVIL });
-  s.ext[farmer] = { perks: [], traits: [], inv: { wheat_seed: 3 }, work: [60, 60], job: 'farmer' };
-  setCell(s.grid, 61, 60, 0);
-  assert(WA.startWork(s, farmer, 'farm', 61, 60).ok, 'démarre le labour');
-  for (let k = 0; k < 20; k++) { s.tick++; if (WA.stepWork(s, farmer, 0.15).done) break; }
-  const f = s.fields.find((q) => q.x === 61 && q.y === 60);
-  assert(f && JW.fieldStage4(f) === 0 && (getCell(s.grid, 61, 60) & 15) === 5, 'carré labouré stade 0');
-  assert(WA.startWork(s, farmer, 'farm', 61, 60).ok, 'démarre le semis');
-  for (let k = 0; k < 20; k++) { s.tick++; if (WA.stepWork(s, farmer, 0.15).done) break; }
-  assert(f.crop === 0 && JW.fieldStage4(f) === 1, 'semé -> stade 1 (pousses)');
-  s.season = 0; s.weather = 0; const st0 = f.stage; JW.stepFieldGrowth(s, 1); const dryDelta = f.stage - st0;
-  s.weather = 2; const st1 = f.stage; JW.stepFieldGrowth(s, 1); const rainDelta = f.stage - st1;
-  assert(rainDelta > dryDelta && dryDelta > 0, 'pluie accélère la pousse du blé');
-  let saw2 = false;
-  for (let m = 0; m < 700 && JW.fieldStage4(f) < 3; m++) { JW.stepFieldGrowth(s, 1); if (JW.fieldStage4(f) === 2) saw2 = true; }
-  assert(saw2 && JW.fieldStage4(f) === 3 && f.stage >= 1, 'croissance complète 1 -> 2 -> 3 (mûr)');
-  assert(WA.startWork(s, farmer, 'farm', 61, 60).ok, 'démarre la récolte');
-  for (let k = 0; k < 20; k++) { s.tick++; if (WA.stepWork(s, farmer, 0.15).done) break; }
-  assert(JW.fieldStage4(f) === 0 && f.crop === null && (s.ext[farmer].inv.wheat | 0) >= 1, 'blé récolté et carré remis à stade 0');
-});
-await test('Métiers réels : intégrité work_act et tous les autres métiers (pêcheur, herboriste, forgeron, boulanger, pilotage PNJ)', async () => {
-  const { getCell, setCell } = await import(SRC + 'grid.js'), JW = await import(SRC + 'job_world.js'), WA = await import(SRC + 'work_act.js');
-  const s = createWorldState(404);
-  const npc = spawn(s, { gridX: 70, gridY: 70, faction: 1, bitFlags: FL.ALIVE | FL.CIVIL });
-  s.ext[npc] = { perks: [], traits: [], inv: {}, work: [70, 70], wf: [71, 70] };
-  setCell(s.grid, 71, 70, 4);
-  const tf = JW.findJobTarget(s, npc, 'fisher', 70, 70);
-  assert(tf && tf.kind === 'fish' && tf.tx === 71 && tf.ty === 70, 'pêcheur cible vraie case eau');
-  assert(WA.startWork(s, npc, 'fish', 71, 70).ok, 'work_act fish démarre sur eau');
-  WA.stopWork(s, npc);
-  setCell(s.grid, 69, 70, (1 << 10) >>> 0);
-  const th = JW.findJobTarget(s, npc, 'herbalist', 70, 70);
-  assert(th && th.kind === 'forage' && th.tx === 69 && th.ty === 70, 'herboriste cible vrai buisson');
-  assert(WA.startWork(s, npc, 'forage', 69, 70).ok, 'work_act forage démarre');
-  for (let k = 0; k < 20; k++) { s.tick++; if (WA.stepWork(s, npc, 0.15).done) break; }
-  assert(s.cut && s.cut['69,70'] && s.cut['69,70'][0] === 'bush' && (s.ext[npc].inv.herb | 0) >= 2, 'buisson réellement cueilli par herboriste');
-  for (const [tr, good] of [['smith', 'tool'], ['baker', 'bread'], ['carpenter', 'plank'], ['merchant', 'cloth'], ['innkeeper', 'ale']]) {
-    const ts = JW.findJobTarget(s, npc, tr, 70, 70);
-    assert(ts && ts.kind === 'station' && ts.good === good, 'métier ' + tr + ' lié à son poste (' + good + ')');
+// >>> tests monde de Grok harmonisé v22.6 : faune au registre, blé des fermes, métiers sur leur objet, chantiers des bourgs
+await test('Faune dense, toute au registre : chaque bête et chaque brigand a son groupe et sa fiche, aucun en ville ; plus de proies que de chasseurs', async () => {
+  const C = await import(SRC + 'sim_core.js'), { townAt } = M.settlement;
+  for (const sd of [7, 99]) {
+    const s = createWorldState(sd); M.collide.installCollide(s, M.grid.getCell); C.populateWorld(s, { name: 'Veilleur' }); C.installSim(s);
+    const R = s.w.cz.g; let prey = 0, hunt = 0, wild = 0;
+    for (let i = 0; i < s.npcCount; i++) {
+      const n = getNpc(s, i), e = s.ext[i] || {}; if (!(n.bitFlags & FL.ALIVE)) continue; assert(n.entityId === i + 1, 'numéro d\'être = rang + 1 : ' + i + ' / ' + n.entityId);
+      if (!(n.bitFlags & (FL.BEAST | FL.HOSTILE)) || e.tamed || e.site !== undefined || (n.bitFlags & FL.BEAST && /^(pig|goat|sheep|horse|cow|chicken)$/.test(e.kind || ''))) continue;
+      const c = M.causes.causeOf(s, i); if (e.grp === undefined) continue; wild++;
+      assert(R[e.grp] && c && c.line.length > 20, 'sans raison d\'être : ' + i + ' ' + (e.kind || n.beastVar)); assert(e.mobRole === undefined && e.lair === undefined, 'plus de repaire hors du registre');
+      if (n.bitFlags & FL.BEAST) { if (/^(stag|roe|chamois|boar)$/.test(e.kind || ['wolf', 'boar', 'bear', 'stag'][n.beastVar & 3])) prey++; else hunt++; }
+    }
+    assert(wild >= 200 && prey > hunt * 2, `graine ${sd} : ${wild} au registre, ${prey} proies pour ${hunt} chasseurs`);
+    assert(C.worldCheck(s) === '', C.worldCheck(s)); setNpc(s, 5, { entityId: 4242 }); assert(/numéro/.test(C.worldCheck(s)), 'worldCheck voit un être mal numéroté');
   }
-  assert(WA.startWork(s, npc, 'station', 71, 70, { good: 'tool' }).ok, 'station de forge démarre');
-  for (let k = 0; k < 25; k++) { s.tick++; if (WA.stepWork(s, npc, 0.15).done) break; }
-  assert(s.events.some((e) => e.t === 'work_station' && e.good === 'tool'), 'cycle artisanat réellement complété');
-  const OCC = 1 << 20; setCell(s.grid, 70, 71, (OCC | (2 << 10)) >>> 0);
-  s.ext[npc].job = 'logger'; s.rt = []; s.rt[npc] = { act: 'work', hx: 70, hy: 70, tx: 70, ty: 70 };
-  s.tick = 20; const started = JW.stepJobWorld(s, 0);
-  assert(started >= 1 && WA.activeWork(s, npc) && WA.activeWork(s, npc).kind === 'chop', 'stepJobWorld lance automatiquement le bûcheron sur le vrai arbre');
 });
-// <<< tests métiers réels v22.4
-// >>> tests construction complète & gouvernance Roi/Maire v22.4
-await test('Construction complète : catalogue 8 structures, coûts, collisions et portes/portails ouvrables', async () => {
-  const BW = await import(SRC + 'build_world.js'), CB = await import(SRC + 'craft_book.js');
-  const COL = await import(SRC + 'collide.js'), COMB = await import(SRC + 'combat.js');
-  const { getCell, setCell } = await import(SRC + 'grid.js');
-  const kinds = ['castle_wall', 'castle_gate', 'house', 'well', 'wood_pile', 'signpost', 'road', 'door'];
-  for (const k of kinds) {
-    assert(BW.BUILD_CATALOG[k], 'catalogue contient ' + k);
-    assert(CB.recipeBook().some((r) => r.id === k && r.cat === 'build'), 'recette Construction présente pour ' + k);
-  }
-  const s = createWorldState(505); COL.installCollide(s, getCell);
-  const hero = spawn(s, { gridX: 40, gridY: 40, faction: 0, bitFlags: FL.ALIVE });
-  s.playerIdx = hero;
-  s.ext[hero] = { perks: [], traits: [], inv: { stone_block: 40, plank: 40, ingot_iron: 10, log: 15, stone: 10 }, gear: { weapon: 'fists', armor: null } };
-  // Sans matériaux -> refus
-  const broke = spawn(s, { gridX: 40, gridY: 39, faction: 0, bitFlags: FL.ALIVE });
-  s.ext[broke] = { perks: [], traits: [], inv: {} };
-  setCell(s.grid, 42, 40, 1);
-  assert(!BW.buildNow(s, broke, 'castle_wall', 42, 40).ok, 'refus sans matériaux');
-  // Construction de chaque type sur cases libres
-  let cx = 42;
-  for (const k of kinds) {
-    setCell(s.grid, cx, 40, 1);
-    const r = BW.buildNow(s, hero, k, cx, 40, { text: k === 'signpost' ? 'Nord : Brumeval' : '' });
-    assert(r.ok && r.st && r.st.kind === k, 'joueur bâtit ' + k);
-    cx += 2;
-  }
-  assert(COL.solidAt(s, 42, 40), 'mur du château bloque le passage');
-  assert(!COL.solidAt(s, 52, 40), 'panneau ne bloque pas le passage');
-  assert(!COL.solidAt(s, 54, 40) && (getCell(s.grid, 54, 40) & 15) === 2, 'route pavée traversable et surface=2');
-  // Portail & porte ouvrables/fermables
-  assert(COL.solidAt(s, 44, 40), 'portail fermé bloque');
-  const openGate = COMB.resolveDoorAction(s, hero, 44, 40, 'open');
-  assert(openGate.ok && openGate.open && !COL.solidAt(s, 44, 40), 'portail ouvert devient traversable');
-  const openDoor = COMB.resolveDoorAction(s, hero, 56, 40, 'open');
-  assert(openDoor.ok && openDoor.open && !COL.solidAt(s, 56, 40), 'porte ouverte devient traversable');
+await test('Partie v22.3 à v22.5 : bêtes hors registre adoptées ou reparties, parcelles et pans de mur semés retirés, ceux du héros gardés', async () => {
+  const C = await import(SRC + 'sim_core.js'), WA = M.wild_adopt, BW = M.build_world, FC = M.farm_crop, G = M.grid;
+  const s = createWorldState(7); M.collide.installCollide(s, G.getCell); C.populateWorld(s, { name: 'Veilleur' }); C.installSim(s);
+  const h = getNpc(s, s.playerIdx, {}), ids = [];
+  for (let k = 0; k < 90; k++) { const i = spawn(s, { gridX: h.gridX + 60 + k * 3, gridY: h.gridY + 200, faction: 3, beastVar: k & 3, hp: 20, maxHp: 20, bitFlags: FL.ALIVE | FL.BEAST }); setNpc(s, i, { entityId: 90000 + k }); s.ext[i] = { perks: [], traits: [], inv: {}, gear: { weapon: 'fists', armor: null }, spells: {}, points: 0, mobRole: 'wild', lair: 1 + (k >> 2), den: [h.gridX + 60 + k * 3, h.gridY + 200] }; ids.push(i); }
+  s.w.lairs = [[1, 0, 0, 0]]; s.w.jwInit = 1; const F = M.settlement.SETTLEMENTS.find((T) => T.farms && T.farms.length).farms[0], fx = Math.round(F.x), fy = Math.round(F.y);
+  for (let k = 0; k < 9; k++) s.fields.push({ x: fx + k % 3 - 1, y: fy + (k / 3 | 0) - 1, soil: 0, crop: 0, stage: 0.4, water: 0 }); s.fields.push({ x: h.gridX + 3, y: h.gridY, soil: 0, crop: 0, stage: 0.2, water: 0 });
+  const wall = M.building.placeModule(s, -1, 'castle_wall', h.gridX + 9, h.gridY + 9, { free: true }), mine = M.building.placeModule(s, s.playerIdx, 'castle_wall', h.gridX + 11, h.gridY + 9, { free: true }); s.structures[wall.sidx - 1].town = 0;
+  s.w.bld = { sites: [{ id: 1, kind: 'house', x: 1, y: 1, tid: 0, p: 0, max: 7 }], n: 1, built: 1, edicts: { 0: 'x' }, reg: { 0: {} } };
+  assert(WA.adoptStrays.any(s), 'partie reconnue'); s.simOn = false; C.installSim(s);
+  assert(!WA.adoptStrays.any(s) && !s.w.lairs && C.worldCheck(s) === '', 'plus rien hors du registre : ' + C.worldCheck(s));
+  let kept = 0, gone = 0; for (const i of ids) { const n = getNpc(s, i), e = s.ext[i]; if (n.bitFlags & FL.ALIVE) { kept++; assert(e.grp !== undefined && s.w.cz.g[e.grp] && n.entityId === i + 1, 'adoptée avec sa fiche'); } else gone++; }
+  assert(kept > 0 && kept + gone === 90, `${kept} adoptées, ${gone} reparties`);
+  assert(s.fields.length === 1 && s.fields[0].x === h.gridX + 3 && s.w.jwInit === undefined, 'la parcelle du héros reste seule');
+  assert(s.structures[wall.sidx - 1].taken && !(G.getCell(s.grid, h.gridX + 9, h.gridY + 9) & (1 << 20)) && !s.structures[mine.sidx - 1].taken && G.getCell(s.grid, h.gridX + 11, h.gridY + 9) & (1 << 20), 'le pan de mur semé s\'en va, celui du héros reste');
+  assert(s.w.bld.sites.length === 0 && !s.w.bld.reg && FC.sweepOldFields(s) === 0 && BW.sweepOldWorks(s) === 0, 'une seule fois');
 });
-await test('Construction PNJ : chantier créé -> avancement par maçon/charpentier -> structure réelle persistée', async () => {
-  const BW = await import(SRC + 'build_world.js');
-  const { getCell, setCell } = await import(SRC + 'grid.js');
-  const s = createWorldState(606);
-  const mason = spawn(s, { gridX: 60, gridY: 60, faction: 1, bitFlags: FL.ALIVE | FL.CIVIL });
-  s.ext[mason] = { perks: [], traits: [], inv: {}, job: 'mason', town: 0, work: [60, 60] };
-  setCell(s.grid, 61, 60, 1);
-  const st0 = BW.startBuildSite(s, 'house', 61, 60, { tid: 0, free: true, text: 'Maison neuve' });
-  assert(st0.ok && st0.site && BW.buildInfo(s, 61, 60) === st0.site, 'chantier créé sur case libre');
-  let finished = false;
-  for (let k = 1; k <= 12 && !finished; k++) {
-    s.tick = k * BW.BUILD_CFG.stepEvery;
-    BW.stepBuildSites(s);
-    if (!BW.buildInfo(s, 61, 60)) finished = true;
-  }
-  assert(finished, 'maçon PNJ achève réellement le chantier');
-  const built = s.structures.find((m) => m.kind === 'house' && m.x === 61 && m.y === 60 && !m.broken);
-  assert(built && built.town === 0 && (getCell(s.grid, 61, 60) & (1 << 20)), 'maison achevée, persistée et OCC mis à jour');
+await test('Blé des fermes : il pousse au rythme de la moisson de l\'économie, dans la moitié sans bêtes, et ne pèse rien dans la sauvegarde', async () => {
+  const FC = M.farm_crop, EC = M.economy, { townCell, TC, SETTLEMENTS } = M.settlement, L = FC.farmCrops();
+  assert(L.length >= 12 && L.length === SETTLEMENTS.reduce((a, T) => a + (T.farms || []).length, 0), 'chaque ferme a son blé : ' + L.length);
+  for (const C of L) { const F = SETTLEMENTS[C.t].farms[C.i]; for (const [x, y] of C.cells) { assert(townCell(x, y) === TC.FARM, 'dans le champ'); if (!F.twin) assert((x - F.x) * Math.cos(F.a) + (y - F.y) * Math.sin(F.a) > 0, 'du côté sans bêtes'); } }
+  const s = createWorldState(7); M.town_life.populateTowns(s); const C = L.find((q) => EC.townOf(s, q.t)), t = EC.townOf(s, C.t), seen = [];
+  for (const f of [0, 5, 25, 60, 100]) { t.f[C.i] = f; seen.push(FC.cropLook(s, C, 0)); }
+  assert(seen[0] === '' && seen[1] === 'prop_field_sprouts' && seen[2] === 'crop_stage1' && seen[3] === 'crop_stage2' && seen[4] === 'crop_stage3', seen.join(' '));
+  s.season = 1; assert(FC.cropStage(s, C) === 0 && FC.cropLook(s, C, 0) === '', 'l\'hiver, la terre est nue'); assert(s.fields.length === 0, 'rien n\'est écrit');
+  assert(/farmCrops/.test(await src('gfx_plots')) && !/hash2D\(x, y, \(s\.seed/.test(await src('gfx_plots')), 'le rendu lit la même liste');
 });
-await test('Gouvernance dynamique : Roi agrandit sa cité & Maire régule son village', async () => {
-  const CG = await import(SRC + 'civic_gov.js'), BW = await import(SRC + 'build_world.js');
-  const { SETTLEMENTS } = await import(SRC + 'settlement.js');
-  const s = createWorldState(707);
-  const kRes = CG.stepKingExpansion(s, true);
-  assert(kRes && kRes.ok && kRes.ruler === 'king' && kRes.site, 'Roi lance un chantier d\'agrandissement de la cité');
-  assert(CG.civicEdictAt(s, kRes.tid).includes('Édit royal'), 'édit royal lisible enregistré');
-  const village = SETTLEMENTS.find((t) => t.kind === 'village') || SETTLEMENTS[1];
-  const mRes = CG.stepMayorRegulation(s, village.id, true);
-  assert(mRes && mRes.ok && mRes.ruler === 'mayor' && mRes.focus, 'Maire régule son village et fixe une priorité métier');
-  assert(CG.civicEdictAt(s, village.id).includes('Édit du maire'), 'édit du maire lisible enregistré');
-  assert(BW.bldOf(s).sites.length >= 1 && BW.bldOf(s).reg[village.id].focus === mRes.focus, 'état de gouvernance et chantiers persistés dans s.w.bld');
+await test('Métiers sur leur objet : le bûcheron abat un arbre hors du bourg, le fermier avance dans son blé, le mineur ouvre la roche ; rien n\'est créé', async () => {
+  const JW = M.job_world, C = await import(SRC + 'sim_core.js'), G = M.grid, LV = M.livelihood, EC = M.economy, { townCell, TC } = M.settlement;
+  const s = createWorldState(7); M.collide.installCollide(s, G.getCell); C.populateWorld(s, { name: 'Veilleur' }); C.installSim(s);
+  const who = (tr) => { for (let i = 0; i < s.npcCount; i++) if (i !== s.playerIdx && LV.tradeOf(s, i) === tr && s.ext[i].work && JW.findJobTarget(s, i, tr)) return i; return -1; };
+  s.rt = s.rt || []; const run = (tr) => { // le héros à deux pas de l'ouvrier, une matinée de travail, minute par minute
+    const i = who(tr); assert(i >= 0, 'un ' + tr); const e = s.ext[i], [x, y] = e.work; setNpc(s, s.playerIdx, { gridX: x + 6, gridY: y + 6 }); setNpc(s, i, { gridX: x, gridY: y, bitFlags: FL.ALIVE | FL.CIVIL }); s.rt[i] = { act: 'work' };
+    s.events.length = 0; const seen = [], clips = new Set(); let one = null;
+    for (let m = 0; m < 200 && !s.events.some((v) => v.t === 'work_stop' && v.idx === i && v.reason === 'done'); m++) {
+      s.minute = 480 + m; s.tick += 10; JW.stepJobWorld(s, 1); const r = s.rt[i]; if (r.tx !== undefined && !r.go) setNpc(s, i, { gridX: r.tx, gridY: r.ty }); // il marche (npc_routine) : ici, d'un trait
+      const w = JW.activeWork(s, i); if (w) { one = { ...w }; clips.add(w.clip); if (seen[seen.length - 1] !== w.stage) seen.push(w.stage); }
+    }
+    assert(one && s.events.some((v) => v.t === 'work_stop' && v.idx === i && v.reason === 'done'), tr + ' : ouvrage mené à bien ' + JSON.stringify(s.events.filter((v) => v.idx === i).slice(-3)));
+    return { i, seen: seen.join('>'), clips, one };
+  };
+  const g0 = JSON.stringify(EC.townOf(s, 0).g), inv = (i) => JSON.stringify(s.ext[i].inv);
+  const a = who('logger'), i0 = inv(a), L = run('logger'), v = G.getCell(s.grid, L.one.x, L.one.y);
+  assert(L.seen === 'notch>fell>split' && L.clips.has('chop') && ((v >> 10) & 3) !== 2 && townCell(L.one.x, L.one.y) <= TC.CLEAR, 'arbre abattu hors du bourg : ' + L.seen);
+  assert(inv(L.i) === i0 && JSON.stringify(EC.townOf(s, 0).g) === g0 && s.events.filter((q) => q.t === 'work_stage').every((q) => q.idx === L.i), 'ni bûche tombée du ciel, ni stock crédité deux fois');
+  const F = run('farmer'); assert(M.farm_crop.farmCrops().some((c) => c.cells.some((k) => k[0] === F.one.x && k[1] === F.one.y)) && /^(till|sow|tend|harvest)$/.test(F.seen), 'le fermier dans son blé : ' + F.seen);
+  const mi = who('miner'); if (mi >= 0) { const K = run('miner'), c = G.getCell(s.grid, K.one.x, K.one.y); assert(K.seen === 'chip>extract' && ((c & 15) === 3 || (c & 15) === 6), 'le filon s\'ouvre à l\'œil, la roche reste'); }
+  setNpc(s, s.playerIdx, { gridX: 900, gridY: 900 }); JW.stepJobWorld(s, 1); assert(JW.stepJobWorld(s, 1) === 0, 'loin du héros : rien à calculer');
+  const f = JW.JOB_WORLD.day; s.wt.jobDay = { d: s.day, n: { [s.ext[a].town]: f } }; s.rt[a] = { act: 'work' }; const [ax, ay] = s.ext[a].work; setNpc(s, a, { gridX: ax, gridY: ay }); setNpc(s, s.playerIdx, { gridX: ax + 3, gridY: ay }); JW.stepJobWorld(s, 1); assert(!s.wt.workAct.has(a), 'pas plus de ' + f + ' arbres par bourg et par jour');
 });
-// <<< tests construction complète & gouvernance Roi/Maire v22.4
+await test('Chantiers des bourgs : le dessein du maire creuse le puits du hameau, la caisse et les planches le paient, le héros aide, on y puise', async () => {
+  const BW = M.build_world, AM = M.ambition_mayor, W = M.wells, C = await import(SRC + 'sim_core.js'), EC = M.economy, { SETTLEMENTS } = M.settlement, I = await import(SRC + 'interact.js');
+  const s = createWorldState(7); M.collide.installCollide(s, M.grid.getCell); C.populateWorld(s, { name: 'Veilleur' }); C.installSim(s);
+  const H = SETTLEMENTS.find((T) => T.kind === 'hamlet' && !(T.props || []).some((p) => p.k === 'prop_well')); assert(H, 'un hameau sans puits');
+  const w = BW.planWork(s, H); assert(w && w.kind === 'well' && !s.blocked(w.x, w.y) && Math.hypot(w.x - H.x, w.y - H.y) <= H.r + 6, 'il lui faut un puits, sur une case libre');
+  const t = EC.townOf(s, H.id); t.g[6] = 0; assert(!BW.openSite(s, H.id) && BW.bldOf(s).sites.length === 0, 'sans planches, pas de chantier'); t.g[6] = 10;
+  const q = BW.openSite(s, H.id); assert(q && Math.abs(t.g[6] - 7) < 0.01 && !BW.openSite(s, H.id), 'trois planches sorties du stock, un chantier par bourg');
+  s.minute = 600; s.weather = 0; BW.stepBuildSites(s, 1); assert(q.p === 1, 'une heure de travail'); s.minute = 23 * 60; BW.stepBuildSites(s, 1); s.minute = 660; s.weather = 3; BW.stepBuildSites(s, 1); assert(q.p === 1, 'ni la nuit, ni sous l\'orage'); s.weather = 0;
+  const P = s.playerIdx; setNpc(s, P, { gridX: w.x + 1, gridY: w.y, fatigue: 0, copper: 0 }); const it = I.findWorldObject.all(s, getNpc(s, P)).find((o) => o.name === 'Chantier'); assert(it, 'Bâtir proposé au héros'); t.c = 5;
+  const r = I.useWorldObject(s, P, it); assert(r.ok && /avance/.test(r.text) && q.p === 2 && getNpc(s, P).copper === 1 && t.c === 4 && getNpc(s, P).fatigue > 0, 'une heure donnée, un cuivre de la caisse : ' + r.text);
+  const before = W.wellsAll(s).length; for (let k = 0; k < 40 && BW.siteOf(s, H.id); k++) { s.minute = 600; BW.stepBuildSites(s, 1); }
+  const L = W.wellsAll(s), nw = L[L.length - 1]; assert(L.length === before + 1 && nw.x === w.x && nw.town === H.id && W.wellsAll().length === before && W.levelOf(s, nw) === nw.cap, 'le puits est une vraie source');
+  assert(W.wellNear(s, H.x, H.y, 12) === nw && W.sourceFor(s, H.x, H.y).w === nw, 'les gens du hameau y vont'); assert(/puits/i.test((M.well_use || await import(SRC + 'well_use.js')).findWellAction(s, getNpc(s, P)).name), 'le héros s\'en sert comme des autres');
+  assert(BW.planWork(s, H) === null || BW.planWork(s, H).kind !== 'well', 'un seul puits'); const st = s.structures.find((o) => o.kind === 'well'); st.broken = true; assert(W.wellNear(s, H.x, H.y, 12) === null, 'détruit : on n\'y puise plus');
+  assert(/openSite\(s, o\.id\)/.test(await src('ambition_mayor')) && /openSite\(s, best\)/.test(await src('ambition_king')) && AM.MAIM.hamlet > 0, 'décidé par le dessein du maire et du roi, nulle part ailleurs');
+});
+// <<< tests monde de Grok harmonisé v22.6
 // >>> tests anti-collision corps au gabarit v22.4
 await test('Anti-collision corps : rayon limité à la structure réelle (porte, âge, espèce, indépendant de l\'équipement)', async () => {
   const BC = await import(SRC + 'body_col.js'), Co = await import(SRC + 'collide.js');
@@ -11832,31 +11692,6 @@ await test('Dialogues lisibles : auto-scroll intelligent, indicateur Lire la sui
   assert(dup.length === log.length, 'dédoublonnage de la dernière réplique');
   assert(TR.DLG_CSS.includes('.dlg-more[hidden]{display:none}') && TR.DLG_CSS.includes('touch-action:pan-y'), 'CSS mobile-first et [hidden] conforme');
 });
-await test('Foyers de mobs harmonieux : hors villes/eau, espacement minDist, cohérence biome, spawn et renouvellement borné', async () => {
-  const SC = await import(SRC + 'sim_core.js'), ML = M.mob_lair, MS = M.mob_spawn, BM = M.biome, EW = M.elem_water, IN = M.interiors;
-  const s = createWorldState(7); M.collide.installCollide(s, M.grid.getCell); SC.populateWorld(s, { name: 'Veilleur' }); SC.installSim(s);
-  const lairs = ML.lairsOf(s);
-  assert(lairs.length >= 15 && lairs.length <= ML.LAIR_CFG.maxLairs, 'foyers initiaux créés (' + lairs.length + ')');
-  const bo = {};
-  for (let i = 0; i < lairs.length; i++) {
-    const [, ki, x, y] = lairs[i], K = ML.LAIR_KINDS[ki];
-    assert(!MS.nearTownSafe(x, y, ML.LAIR_CFG.townPad), 'foyer hors ville (' + x + ',' + y + ')');
-    assert(!IN.roomAt(x, y) && !BM.zoneAt.sea(s.seed, x, y) && EW.waterDepthAt(s, x, y) <= 0.4, 'foyer hors intérieur/mer/eau profonde');
-    assert(K.bio.includes(BM.sampleBiome(s.seed, x, y, bo).b), 'foyer cohérent avec son biome : ' + K.key);
-    for (let j = i + 1; j < lairs.length; j++) {
-      assert(Math.hypot(x - lairs[j][2], y - lairs[j][3]) >= ML.LAIR_CFG.minDist - 0.01, 'espacement minDist respecté entre foyers');
-    }
-  }
-  // Épuisement d'un foyer vidé de ses occupants + renouvellement borné
-  const target = lairs.find((L) => L[6] > 0);
-  assert(target, 'au moins un foyer peuplé');
-  const tid = target[0];
-  for (let i = 0; i < s.npcCount; i++) if (s.ext[i] && s.ext[i].lair === tid) setNpc(s, i, { bitFlags: FL.DEAD, hp: 0 });
-  s.day++; s.minute = 22 * 60; s.wt.lairSlot = -1;
-  const added = ML.stepMobLairs(s, 1);
-  assert(!ML.lairsOf(s).some((L) => L[0] === tid), 'foyer vidé automatiquement retiré');
-  assert(ML.lairsOf(s).length <= ML.LAIR_CFG.maxLairs && added >= 0 && added <= ML.LAIR_CFG.maxSpawnPerTick, 'renouvellement strictement borné (' + added + ')');
-});
 await test('Bornes NPC : getNpc/setNpc hors capacité (-1, cap, cap+5) ne lèvent jamais RangeError (WebKit)', async () => {
   const s = createWorldState(3, 4);
   for (const i of [-1, 4, 9]) { setNpc(s, i, { hp: 9 }); const n = getNpc(s, i, {}); assert(n.entityId === 0 && n.bitFlags === 0, 'slot hors bornes neutre ' + i); }
@@ -11871,23 +11706,6 @@ await test('Avis : un affamé dont le bourg n\'est pas dans l\'économie ne fait
   assert(w >= 0, 'un adulte logé dans un bourg'); s.ext[w].town = 77; setNpc(s, w, { hunger: 250 }); // 77 : aucun bourg de l\'économie ne porte ce numéro (economy.townOf rend null)
   let err = ''; try { VF.stepViewsDay(s); } catch (e) { err = String(e && e.message); }
   assert(err === '', 'stepViewsDay passe sur un bourg inconnu : ' + err);
-});
-await test('Faune & mobs denses dans la nature : hausse réelle des effectifs, équilibre écologique et caps respectés', async () => {
-  const SC = await import(SRC + 'sim_core.js'), MS = M.mob_spawn;
-  const s = createWorldState(7); M.collide.installCollide(s, M.grid.getCell); SC.populateWorld(s, { name: 'Veilleur' }); SC.installSim(s);
-  const c1 = MS.mobCounts(s);
-  assert(c1.total >= 240, 'faune + mobs nettement plus dense dès J1 (' + c1.total + ')');
-  const peaceful = c1.stag + c1.roe + c1.chamois;
-  const hostiles = c1.wolf + c1.bear + c1.bandit + c1.ghoul + c1.lynx;
-  assert(peaceful > hostiles, 'équilibre écologique : faune paisible (' + peaceful + ') > prédateurs/hostiles (' + hostiles + ')');
-  for (const k of ['wolf', 'boar', 'bear', 'stag', 'roe', 'chamois', 'fox', 'lynx', 'bandit', 'ghoul']) {
-    assert(c1[k] >= 1 && c1[k] <= MS.MOB_CFG.caps[k], 'espèce ' + k + ' présente et sous cap (' + c1[k] + '/' + MS.MOB_CFG.caps[k] + ')');
-  }
-  s.day++; s.minute = 23 * 60; s.wt.mobSlot = -1;
-  const sp = MS.stepMobSpawn(s, 1);
-  const c2 = MS.mobCounts(s);
-  assert(sp >= 0 && sp <= MS.MOB_CFG.maxPerCycle && c2.total >= c1.total, 'stepMobSpawn actif et borné (' + sp + ')');
-  for (const k of Object.keys(MS.MOB_CFG.caps)) assert((c2[k] | 0) <= MS.MOB_CFG.caps[k], 'cap respecté après spawn : ' + k);
 });
 // <<< tests dialogues lisibles & faune dense v22.5
 const ok = results.filter((r) => r[0]).length;

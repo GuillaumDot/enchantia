@@ -50,9 +50,7 @@ import { installMind, stepMind } from './mind.js'; // cerveau commun : chaque PN
 import { installBoss, stepBoss } from './boss_tick.js'; // travailler pour un patron, faire route ensemble (boss_*.js, travel_with.js)
 import { stepElemTime } from './elem_decay.js'; // éléments : fraîcheur des vivres, corps mouillés, flaques, feux (elem_*.js)
 import { stepNpcSense } from './npc_sense.js'; // bruits du monde et ce que les habitants en perçoivent (npc_sense.js)
-import { stepWork } from './work_act.js'; // gestes de travail bornés à l'objet : arbre, roche, enclume, parcelle (work_act.js)
-import { initTownFields, stepJobWorld } from './job_world.js'; import { stepBuildSites } from './build_world.js'; import { stepCivicGov } from './civic_gov.js'; // parcelles et postes des métiers, chantiers, décisions des bourgs
-import { stepMobSpawn } from './mob_spawn.js'; import { initMobLairs, stepMobLairs } from './mob_lair.js'; // faune et repaires (mob_*.js)
+import { stepJobWorld } from './job_world.js'; import { stepBuildSites, sweepOldWorks } from './build_world.js'; import { sweepOldFields } from './farm_crop.js'; // métiers sur leur objet, chantiers des bourgs, blé des fermes
 import { stepNpcBeds } from './bed_life.js'; // lits des logis (bed_life.js)
 import { LINK as CART_LINK } from './cart_road.js'; import * as relief from './relief.js'; import * as heft from './heft.js'; import * as owner from './owner.js';
 Object.assign(CART_LINK, { relief, heft, owner }); // rouliers : pente réelle, poids et force, propriétaire de la cargaison (une ligne, après tous les imports : pas de cycle)
@@ -131,8 +129,7 @@ export function installSim(s) {
   installSurvival(s); // gourde de route des habitants, eau au puits pour le héros, tendons du dépeçage (après installChores et installHomes)
   installLaws(s); // les lois des bourgs (maires, roi en place) et l'âme de chacun : après installRealm (law_tick.js)
   reactTo.smells = smells; // le brigand qui hèle flaire le « je n'ai rien » comme le héros flaire un mensonge (reserve.js -> hail.js)
-  initTownFields(s); // parcelles des fermes (job_world.js)
-  initMobLairs(s, s.start ? s.start.x : 0, s.start ? s.start.y : 0); // repaires de la faune (mob_lair.js)
+  sweepOldFields(s); sweepOldWorks(s); // une partie v22.4 ou v22.5 : parcelles sauvegardées pour rien, pans de mur semés autour des bourgs
   s.simOn = true;
   return s;
 }
@@ -175,10 +172,8 @@ export function simTick(s) {
   stepLaws(s, clk); // couvre-feu, édits de l'aube, condamnés, aveux (law_tick.js), après le jour du royaume
   stepElemTime(s, clk); // éléments (elem_decay.js)
   stepNpcSense(s, clk); // bruits et perception (npc_sense.js)
-  stepJobWorld(s, clk); stepBuildSites(s); stepCivicGov(s, clk); // métiers, chantiers, décisions des bourgs
-  stepWork.all(s, SIM.TICK_S); // gestes de travail en cours (work_act.js)
+  stepJobWorld(s, clk); stepBuildSites(s, clk); // métiers sous les yeux du héros (job_world.js), chantiers des bourgs (build_world.js)
   stepNpcBeds(s); // lits (bed_life.js)
-  stepMobSpawn(s, clk); stepMobLairs(s, clk); // faune et repaires (mob_*.js)
   if (clk && !s.combat) chemStep(s); // huile, feu, vapeur, sang : le sol vit et s'efface (combat_chem.js ; en combat, un pas par tour de table)
   return clk;
 }
@@ -200,6 +195,7 @@ export function worldCheck(s) {
     const n = getNpc(s, i, N);
     if (!(n.bitFlags & FL.ALIVE)) continue;
     alive++;
+    if (n.entityId !== i + 1) return `numéro ${n.entityId} au rang ${i}`; // l'escouade, les groupes et le rendu retrouvent un être par numéro = rang + 1
     if (n.maxHp < 1) return `PV ${n.hp}/${n.maxHp} (PNJ ${i})`;
     if (n.gridX < -2000 || n.gridX > 2000 || n.gridY < -2000 || n.gridY > 2000) return `position ${n.gridX},${n.gridY} (PNJ ${i})`;
   }

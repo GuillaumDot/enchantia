@@ -21,7 +21,7 @@ const cheb = (ax, ay, bx, by) => Math.max(Math.abs(ax - bx), Math.abs(ay - by));
 
 function wet(s, T, k, x, y) { // le foyer a-t-il de l'eau à portée (puits à WELL.reach, ou eau vive) ? une fois par maison
   const W = T.hin || (T.hin = new Map()); if (W.has(k)) return W.get(k);
-  let ok = wellsAll().some((w) => Math.hypot(w.x - x, w.y - y) <= WELL.reach); if (!ok) ok = !!waterNear(s, x, y, WELL.water);
+  let ok = wellsAll(s).some((w) => Math.hypot(w.x - x, w.y - y) <= WELL.reach); if (!ok) ok = !!waterNear(s, x, y, WELL.water);
   W.set(k, ok); return ok;
 }
 

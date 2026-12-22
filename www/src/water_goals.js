@@ -96,7 +96,7 @@ function well(s, i, m, st, now, n, e, near) { // aller au puits (ou à l'eau viv
   const g = R.reach(s, i, m, m.a[0], m.a[1], 0); if (g <= 0) return g;
   if (near && R.beat(m, now)) R.gesture(s, i, 'env', m.wk ? 'crank' : 'drink', m.wk ? 'well' : 'water', m.c[0], m.c[1]); // la manivelle du treuil, ou à genoux à l'eau
   if (R.busy(m, now, m.wk ? WGO.draw : WGO.dip)) return 0;
-  const w = m.wk ? wellsAll()[m.wk - 1] : null, dry = getNpc(s, i, N).thirst >= HOME.drink, want = (st.n | 0) + (dry ? HOME.sip : 0);
+  const w = m.wk ? wellsAll(s)[m.wk - 1] : null, dry = getNpc(s, i, N).thirst >= HOME.drink, want = (st.n | 0) + (dry ? HOME.sip : 0);
   const got = w ? drawWater(s, w, want) : want; if (w && got <= 0) return -1; // vide entre-temps : il cherchera ailleurs
   if (dry) { if (w) setNpc(s, i, { thirst: 0 }); else useEnv(s, i, { x: m.c[0], y: m.c[1] }, 'drink'); if (w && fouled(s, w)) catchIll(s, i, 2, 2); } // le puits condamné : le flux de ventre
   m.wb = Math.max(0, got - (dry ? HOME.sip : 0)) * (st.n ? 1 : 0);
