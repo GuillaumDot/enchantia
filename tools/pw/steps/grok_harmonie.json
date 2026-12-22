@@ -4,9 +4,9 @@
    40,
    52
   ],
-  "hour": 20,
+  "hour": 22,
   "wait": 3,
-  "eval": "Promise.all([import('./src/state.js'),import('./src/interiors.js'),import('./src/gameplay.js')]).then(async ([STATE,INTERIORS,GAMEPLAY]) => { const me = s.playerIdx; let g = null; for (const r of INTERIORS.ROOMS) { if (g) break; if (!r || r.type !== 'cottage') continue; const b = INTERIORS.roomSpots(r, 'bed')[0]; if (!b) continue; for (let y = -4; y < 5 && !g; y++) for (let x = -5; x < 6 && !g; x++) { const c = [r.in[0] + x, r.in[1] + y]; if (INTERIORS.roomAt(...c) !== r || INTERIORS.furnAt(...c)) continue; STATE.setNpc(s, me, { gridX: c[0], gridY: c[1] }); const it = GAMEPLAY.findInteraction(s); if (it && it.sub === 'bed') { g = c; (s.ext[me].kl = s.ext[me].kl || []).push(r.id); window.__bed = b; } } } app.ctx.needsResync = true; return [g, window.__bed]; })"
+  "eval": "Promise.all([import('./src/state.js'),import('./src/interiors.js'),import('./src/gameplay.js')]).then(async ([STATE,INTERIORS,GAMEPLAY]) => { const me = s.playerIdx; let g = null; for (const r of INTERIORS.ROOMS) { if (g) break; if (!r || r.type !== 'cottage') continue; const b = INTERIORS.roomSpots(r, 'bed')[0]; if (!b) continue; const kl = s.ext[me].kl || []; s.ext[me].kl = [...kl, r.id]; for (let y = -4; y < 5 && !g; y++) for (let x = -5; x < 6 && !g; x++) { const c = [r.in[0] + x, r.in[1] + y]; if (INTERIORS.roomAt(...c) !== r || INTERIORS.furnAt(...c)) continue; STATE.setNpc(s, me, { gridX: c[0], gridY: c[1] }); const it = GAMEPLAY.findInteraction(s); if (it && it.sub === 'bed') { g = c; window.__bed = b; } } } app.ctx.needsResync = true; return [g, window.__bed]; })"
  },
  {
   "wait": 12,

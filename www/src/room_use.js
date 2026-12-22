@@ -71,10 +71,10 @@ export function findRoomAction(s, p) {
     return it;
   }
   if (!r || !r.in) return null;
-  let best = null, bs = 99;
+  let best = null, bs = 99; const late = (p.fatigue >= 128 || s.minute >= 1200 || s.minute < 360) && useBed.free(s, s.playerIdx, r); // las, ou la nuit (20 h à 6 h), là où l'on a son lit : il passe devant (dans une petite pièce, coffre et âtre sont toujours plus près)
   for (let j = -1; j <= 1; j++) for (let i = -1; i <= 1; i++) {
     const f = furnAt(x + i, y + j); if (!f || f.room !== r.id || !VERB[f.use]) continue;
-    const sc = (i && j ? 4 : i || j ? 1 : 0) + PRI[f.use];
+    const sc = (i && j ? 4 : i || j ? 1 : 0) + PRI[f.use] - (late && f.use === 'bed' ? 6 : 0);
     if (sc < bs) { bs = sc; best = { kind: 'room', sub: f.use, label: VERB[f.use], name: NAME[f.use], rid: r.id, x: x + i, y: y + j, dist: 1 }; }
   }
   if (best && best.sub === 'bar') best.menu = barMenu(s); else if (best && best.sub === 'altar') best.menu = altarMenu(s); else if (best && best.sub === 'bed') best.menu = bedMenu(s, r);
