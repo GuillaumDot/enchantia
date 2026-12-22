@@ -1079,6 +1079,35 @@ CORE.push('mob_lair'); ALL.push('mob_lair');
 Object.assign(EXPORTS, {
   mob_lair: 'LAIR_CFG LAIR_KINDS lairsOf isValidLairSpot sproutLair initMobLairs stepMobLairs' });
 // <<< foyers mobs
+// >>> biomes variés : listes ajoutées à part, pour ne pas heurter les lignes partagées (tools/addmod.mjs)
+CORE.push('biome_var'); ALL.push('biome_var');
+Object.assign(EXPORTS, {
+  biome_var: 'VAR variantOf' });
+// <<< biomes variés
+// >>> ponts tracés : listes ajoutées à part, pour ne pas heurter les lignes partagées (tools/addmod.mjs)
+CORE.push('bridge_plan'); ALL.push('bridge_plan', 'gfx_bridge_kit');
+Object.assign(EXPORTS, {
+  bridge_plan: 'BRIDGE bridgesOf bridgeAt',
+  gfx_bridge_kit: 'bridgeKit' });
+// <<< ponts tracés
+// >>> jardins clos : listes ajoutées à part, pour ne pas heurter les lignes partagées (tools/addmod.mjs)
+CORE.push('settle_garden'); ALL.push('settle_garden', 'gfx_garden');
+Object.assign(EXPORTS, {
+  settle_garden: 'gardens gardenAt',
+  gfx_garden: 'gardenMesh' });
+// <<< jardins clos
+// >>> villages reliés : listes ajoutées à part, pour ne pas heurter les lignes partagées (tools/addmod.mjs)
+CORE.push('settle_path', 'settle_grove'); ALL.push('settle_path', 'settle_grove');
+Object.assign(EXPORTS, {
+  settle_path: 'pathFrom',
+  settle_grove: 'groves' });
+// <<< villages reliés
+// >>> flore des lieux : listes ajoutées à part, pour ne pas heurter les lignes partagées (tools/addmod.mjs)
+CORE.push('flora_patch'); ALL.push('flora_patch', 'gfx_flora_edge');
+Object.assign(EXPORTS, {
+  flora_patch: 'meadowPatch',
+  gfx_flora_edge: 'edgeFlora' });
+// <<< flore des lieux
 const assert = (c, m) => { if (!c) throw new Error(m || 'assertion'); };
 async function test(name, fn) { try { await fn(); results.push([true, name]); } catch (e) { results.push([false, name, e && (e.stack || e.message) || String(e)]); } }
 const src = (m) => (globalThis.__readSrc ? globalThis.__readSrc(m) : fetch(SRC + m + '.js').then((r) => r.text()));

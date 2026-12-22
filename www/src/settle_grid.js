@@ -12,7 +12,7 @@ export const hf = (a, b, c = 0) => { // hachage 0..1 local, déterministe pour u
 };
 hf.seed = SEED;
 
-const cells = new Map(), B = [1e9, 1e9, -1e9, -1e9], PAVE = new Set(), TREE = new Set(); // dalles des places et avenues, arbres plantés
+const cells = new Map(), B = [1e9, 1e9, -1e9, -1e9], PAVE = new Set(), TREE = new Set(), TKIND = new Map(); // dalles des places et avenues, arbres plantés (et leur genre)
 const K = (x, y) => (x + 4096) * 8192 + (y + 4096);
 export function put(x, y, c) {
   x = Math.round(x); y = Math.round(y);
@@ -28,11 +28,12 @@ export const at = (x, y) => cellAt(Math.round(x), Math.round(y));
 export const cellKey = K;
 export function pave(x, y) { PAVE.add(K(Math.round(x), Math.round(y))); } // dalle de pierre (grid.genCell : SURF.PAVE) au lieu du pavé rond
 export const paved = (x, y) => PAVE.has(K(x, y));
-export function plant(x, y) { // arbre d'alignement / de place : lu par settle_feat.townWet (2 = arbre), jamais sur une rue ou une maison
+export function plant(x, y, kind = 0) { // arbre planté : lu par settle_feat.townWet (2 = arbre), jamais sur une rue ou une maison ; kind 0 verger, alignement, place · 1 bosquet de village (essence du pays) · 2 arbre de haie ou de coin de champ
   x = Math.round(x); y = Math.round(y); put(x, y, TC.TOWN); const k = K(x, y);
-  if ((cells.get(k) | 0) > TC.YARD) return false; TREE.add(k); return true;
+  if ((cells.get(k) | 0) > TC.YARD) return false; TREE.add(k); if (kind) TKIND.set(k, kind); return true;
 }
 export const planted = (x, y) => TREE.has(K(x, y));
+planted.kind = (x, y) => TKIND.get(K(x, y)) | 0;
 export function disk(cx, cy, r, c) { for (let y = Math.floor(cy - r); y <= cy + r; y++) for (let x = Math.floor(cx - r); x <= cx + r; x++) if ((x - cx) ** 2 + (y - cy) ** 2 <= r * r) put(x, y, c); }
 export function freeRect(x, y, hw, max = TC.TOWN) { for (let dy = -hw; dy <= hw; dy++) for (let dx = -hw; dx <= hw; dx++) if (at(x + dx, y + dy) > max) return false; return true; }
 export function fillRect(x, y, hw, c) { for (let dy = -hw; dy <= hw; dy++) for (let dx = -hw; dx <= hw; dx++) put(x + dx, y + dy, c); }
