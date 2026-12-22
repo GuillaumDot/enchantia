@@ -134,6 +134,7 @@ export function stepSquad(s) {
       if ((s.tick + i) % 2 === 0 && walk(s, i, t.gridX, t.gridY)) moved++;
       return;
     }
+    if (o === 'follow' && d <= 3 && s.rt && s.rt[i] && s.rt[i].gvT > s.tick) return; // engagé à l'instant : la poignée de main d'abord (interact_npc.js)
     if (o === 'retreat' && d <= 2) e.order = 'follow';
     if (d > 24) { const f = spot(s, ...slot(s, rank, false), rank, i); setNpc(s, i, { gridX: f[0], gridY: f[1] }); moved++; return; } // trop loin : rejoint
     const [gx, gy] = slot(s, rank, o === 'defend'), dg = Math.max(Math.abs(n.gridX - gx), Math.abs(n.gridY - gy));

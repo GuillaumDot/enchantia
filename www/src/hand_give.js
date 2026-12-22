@@ -20,7 +20,7 @@ function build(key) {
   const k = handItem.kind(key), g = new THREE.Group();
   const o = k === 'purse' ? buildParts('hand:purse', PURSE) : k !== 'item' && HEAPS[k] ? buildParts('hand:' + key, () => HEAPS[k]({ key, n: 1, mix: { [key]: 1 } })) : gearShow.group(key, 'ground') || buildParts('item:' + key, () => itemParts(key));
   o.updateMatrixWorld(true); box.setFromObject(o); box.getSize(v); const L = Math.max(v.x, v.y, v.z) || 0.3, bulk = k !== 'item' && k !== 'purse';
-  const sc = bulk ? Math.min(1, HAND.bulk / L) : L > HAND.long ? 1 : L > HAND.bulk ? HAND.bulk / L : Math.min(HAND.up, Math.max(1, HAND.small / L));
+  const sc = k === 'purse' ? 1 : bulk ? Math.min(1, HAND.bulk / L) : L > HAND.long ? 1 : L > HAND.bulk ? HAND.bulk / L : Math.min(HAND.up, Math.max(1, HAND.small / L));
   o.scale.multiplyScalar(sc); box.getCenter(v); o.position.set(-v.x * sc, L > HAND.long ? -v.y * sc : -box.min.y * sc - 0.02, -v.z * sc); // au creux de la paume ; un long manche, par son milieu
   g.add(o); g.userData = { hand: key, size: L * sc, sc, busy: false, rev: gearPack.rev }; g.traverse((c) => { if (c.isMesh) { c.castShadow = false; c.frustumCulled = false; } });
   return g;
