@@ -7,6 +7,7 @@ import * as THREE from '../vendor/three.module.min.js';
 import { heightAt } from './relief.js';
 import { patchDarkDioramaMaterial } from './gfx_materials.js';
 import { FENCE } from './fence_line.js';
+import { bumpReg, bumpAdd } from './bumps.js';
 
 const C = 2, RAILS = [0.44, 0.9], POST = [0.17, 1.25], GATE = [0.25, 1.6], SINK = 0.18; // hauteurs des lisses (m) ; poteau, poteau de barrière [côté, hauteur]
 const WOOD = [0x8a6b4b, 0x7d5f42, 0x947556, 0x735a40, 0x9a7b58], DARK = 0.78; // bois patiné ; poteaux plus sombres que les lisses
@@ -30,6 +31,7 @@ export function fenceMesh(ctx, t) {
     }
     if (run.leaf) leaf(run, R, H);
   }
+  if (ctx.hmap) { const B = ctx.bumps || (ctx.bumps = ctx.hmap.bumps = bumpReg()); for (let i = 0; i < R.length; i += 6) { const dx = R[i + 3] - R[i], dy = R[i + 4] - R[i + 1], e = bumpAdd(B, 'g', (R[i] + R[i + 3]), (R[i + 1] + R[i + 4]), Math.atan2(dx, dy), Math.hypot(dx, dy) + 0.08, 0.09, POST[1], 'box', -1); if (e) e.tw = t.id; } } // le corps s'arrête aux lisses (bumps.js), pas au bord de la case
   if (!P.length) return { g: null, stones };
   BOX = BOX || new THREE.BoxGeometry(1, 1, 1); POSTB = POSTB || new THREE.BoxGeometry(1, 1, 1).translate(0, 0.5, 0);
   MAT = MAT || patchDarkDioramaMaterial(new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.9, metalness: 0.02 }));

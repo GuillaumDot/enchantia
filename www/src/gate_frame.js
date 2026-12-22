@@ -5,13 +5,15 @@
 // l'ouverture, sous les piles ou les tours, sont fermées au pas (town_solid.js) : on ne contourne plus la herse.
 // GATE_GROUPS : groupes de cases TC.GATE (8-voisinage, ordre d'interiors.js), chacun avec son cadre f ; gateShut(x, y) ; wallsOf(t).
 import { SETTLEMENTS, TC, townCell } from './settlement.js';
+import { footOf } from './foot.js';
 
-// Mesures des modèles (m, repère du modèle, avant échelle ; node tools/foot.mjs --show castle_gate_z5 | watchtower_z2 | castle_wall_z5) :
+// Mesures des modèles (m, repère du modèle, avant échelle), lues dans foot_data.js (tools/foot.mjs) sauf le passage de la voûte :
 // half : demi-largeur du portail ; pass : demi-largeur du passage sous la voûte ; body : rayon d'un corps + marge ; tower : boîte de la
 // tour ; R : son rayon ; len : longueur d'un pan (castle_wall_z5, wall_wood) ; near : écart au mur d'un pan qui compte (m) ; reach :
 // portes voulues cherchées autour du groupe (cases) ; line : demi-largeur de l'ouverture voulue (m : 2 cases d'avenue) ; fill : cases
 // fermées comblées au plus le long du mur (m) ; deep : demi-épaisseur du portail posé (m, 0,6 x 1,25).
-export const GATE_M = Object.freeze({ half: 1.7, pass: 0.67, body: 0.4, sxMin: 1.9, tower: [-1.87, 1.25, -1.23, 1.61], R: 1.45, len: { wall: 2.04, pal: 2.04 }, near: 1.3, reach: 3.5, line: 1.3, fill: 16, deep: 0.75 });
+const boxOf = (k) => { const f = footOf.any(k); return Object.freeze([f.x0, f.x1, f.z0, f.z1]); }, TW = boxOf('watchtower_z2');
+export const GATE_M = Object.freeze({ half: 1.72, pass: 0.67, body: 0.4, sxMin: 1.9, tower: TW, R: (TW[1] - TW[0]) / 2 + 0.05, len: { wall: 2.04, pal: 2.04 }, near: 1.3, reach: 3.5, line: 1.3, fill: 16, deep: 0.75 });
 const K = (x, y) => (((x & 0xffff) << 16) | (y & 0xffff)) >>> 0;
 export const GATE_GROUPS = [];
 const SHUT = new Set();
@@ -170,7 +172,8 @@ function framed(t) {
 }
 
 // Emprise au sol d'une pièce p ({ k, x, y, rot, sx } en cases) : la case (x, y) a-t-elle son centre dessous, à pad mètres près ?
-const BOX = { wall: [-1.01, 1.03, -0.5, 0.66], pal: [-1.02, 1.02, -0.15, 0.21], castle_wall_z5: [-1.01, 1.03, -0.5, 0.66] }; // foot.mjs --show
+const BOX = { wall: boxOf('castle_wall_z5'), pal: boxOf('wall_wood'), castle_wall_z5: boxOf('castle_wall_z5') };
+wallsOf.box = BOX;
 function under(p, x, y, pad) {
   const c = Math.cos(p.rot), s = Math.sin(p.rot), dx = (x - p.x) * 2, dz = (y - p.y) * 2, lx = dx * c - dz * s, lz = dx * s + dz * c, T = GATE_M.tower;
   if (p.k === 'tower' || p.k === 'watchtower_z2') { const k = p.k === 'tower' ? 1 : p.sx || 1; return lx > T[0] * k - pad && lx < T[1] * k + pad && lz > T[2] * k - pad && lz < T[3] * k + pad && Math.hypot(lx - (T[0] + T[1]) * k / 2, lz - (T[2] + T[3]) * k / 2) < GATE_M.R * k + pad; }

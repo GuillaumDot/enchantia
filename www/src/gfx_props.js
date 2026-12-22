@@ -63,6 +63,7 @@ const B = {
   banner_z5: (o) => { add(o, box(0.06, 3, 0.06), mat(IRON, 0.5, 0.8), 0, 1.5, 0); add(o, box(0.7, 1.2, 0.02), mat(0x5a1418, 0.95, 0, { sway: true }), 0.38, 2.2, 0, 'cloth'); },
   int_table_wood: (o) => { add(o, box(1.4, 0.08, 0.8), mat(WOOD), 0, 0.75, 0); for (const [x, z] of [[-0.6, -0.3], [0.6, -0.3], [-0.6, 0.3], [0.6, 0.3]]) add(o, box(0.08, 0.75, 0.08), mat(DARKWOOD), x, 0.37, z); },
   int_bench: (o) => { add(o, box(1.2, 0.06, 0.3), mat(WOOD), 0, 0.45, 0); for (const x of [-0.5, 0.5]) add(o, box(0.06, 0.45, 0.28), mat(DARKWOOD), x, 0.22, 0); },
+  int_straw_bed: (o) => add(o, box(0.92, 0.17, 1.88), mat(0x8a7a52, 0.95, 0), 0, 0.085, 0),
   int_bed: (o) => { add(o, box(1, 0.35, 2), mat(DARKWOOD), 0, 0.17, 0); add(o, box(0.9, 0.12, 1.9), mat(0x8a7a64, 0.95, 0), 0, 0.4, 0); },
   int_chest: (o) => { add(o, box(0.9, 0.5, 0.55), mat(WOOD), 0, 0.25, 0); const p = new THREE.Group(); p.name = 'Pivot_Lid'; p.position.set(0, 0.5, -0.275); o.add(p); add(p, box(0.92, 0.12, 0.57), mat(DARKWOOD), 0, 0.06, 0.275, 'lid'); },
   int_hearth: (o) => { add(o, box(1.6, 1.2, 0.6), mat(STONE), 0, 0.6, 0); add(o, box(0.8, 0.5, 0.3), mat(0x1a1410), 0, 0.35, 0.2); },

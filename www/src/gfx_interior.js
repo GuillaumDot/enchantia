@@ -10,7 +10,10 @@ import { roomAt, furnAt, roomByOut } from './interiors.js';
 import { isOpen } from './doors.js';
 import { stepGates } from './gfx_gate.js';
 import { loadAsset } from './asset_manifest.js';
+import { MATH_CAPS } from './data_world.js';
 import { cutLot } from './gfx_town.js';
+import { seatSpot, useSpot } from './abord.js';
+import { aloft } from './climb.js'; // qui grimpe la façade ne voit pas la maison s'ouvrir sous lui
 import { resolveSoundAsset } from './native_bridge.js';
 import { decorOf } from './decor.js';
 import { groundSmooth } from './loco.js'; // hauteur d'une case, exacte même hors de la fenêtre du relief
@@ -18,6 +21,7 @@ import { roomWalkUse } from './room_walk.js';
 import { bumpReg, bumpReset } from './bumps.js';
 import { footBumps } from './foot_bumps.js';
 
+const HIP = 0.45, ASLEEP = MATH_CAPS.FLAGS.ASLEEP; // m des fesses à la racine dans le clip assis (gfx_use.js)
 const P = {}, H = 2.7, R = 2.98, DW = 0.62, DH = 2.15; // hauteur ordinaire des murs (r.h : celle de la pièce), demi-côté intérieur, demi-largeur et hauteur de la porte (m)
 const STONE = /temple|barracks|prison|bathhouse|smithy/, DIRT = /stable|shack|mill/;
 const MATS = {};
@@ -91,18 +95,29 @@ function cutaway(ctx, A) { // modèle de la maison + voisins situés entre elle 
 const uncut = (a) => { if (a.parts) cutLot(a, false); else a.userData.cut = false; };
 
 // Par frame (appelé par input_move) : ouvre / ferme la pièce en coupe, anime battant et portails.
+// Pose le corps u de la case (x, y) à la place que prévoit le meuble it (use : 'bed', 'seat' : dessus ; sinon devant) ; it null : il reprend sa case.
+function place(u, it, x, y, use) {
+  const on = use === 'bed' || use === 'seat', P = !it ? null : on ? seatSpot(it, use === 'bed') : useSpot(it, x * 2, y * 2);
+  if (!P || Math.max(Math.abs(P.x - x * 2), Math.abs(P.z - y * 2)) > 2) { if (u.offU) { u.off = null; u.offU = 0; u.lift = 0; } return; }
+  if (!u.off) u.off = [0, 0]; u.off[0] = P.x - x * 2; u.off[1] = P.z - y * 2; u.offU = on ? 2 : 1; u.offY = P.yaw; u.lift = use === 'bed' ? P.y : on ? Math.max(0, P.y - HIP) : 0;
+}
+
 export function stepInteriorFx(app, dt) {
   const ctx = app.ctx, s = app.state; if (!ctx || !s || s.playerIdx < 0 || typeof document === 'undefined') return null;
   const I = app.rooms || (app.rooms = { A: null, acc: 0 }), p = getNpc(s, s.playerIdx, P);
-  const at = roomAt(p.gridX, p.gridY), o = at ? null : roomByOut(p.gridX, p.gridY), r = at && at.in ? at : o && isOpen(s, o.id) ? o : null;
+  const at = roomAt(p.gridX, p.gridY), o = at || aloft(s, s.playerIdx) ? null : roomByOut(p.gridX, p.gridY), r = at && at.in ? at : o && isOpen(s, o.id) ? o : null;
   let A = I.A;
   if (A && A.r !== r) { A.dead = true; close(ctx, A); A = I.A = null; }
   if (r && !A) { A = I.A = open(ctx, r, s); resolveSoundAsset('door_creak')(); }
-  if (!ctx.roomShow) ctx.roomShow = (x, y, u, i) => { // habitant rentré : visible dans la pièce ouverte ; couché, assis ou tourné vers le meuble dont il se sert (room_walk.js)
-    const a = app.rooms.A, ok = !!a && roomAt(x, y) === a.r, f = ok && furnAt(x, y), w = ok && i >= 0 && roomWalkUse(app.state, i);
-    u.lift = f && f.use === 'bed' ? 0.5 : 0; if (u.mv && f && (f.use === 'bed' || f.use === 'seat')) u.mv.yaw = (f.face === undefined ? f.rot : f.face) + Math.PI; else if (u.mv && w) u.mv.yaw = Math.atan2(w.x - x, w.y - y) + Math.PI;
-    return ok;
-  };
+  if (!ctx.roomShow) { // habitant rentré : visible dans la pièce ouverte ; assis sur le siège, couché dans le lit, debout devant le meuble dont il se sert (abord.js)
+    ctx.roomShow = (x, y, u, i) => {
+      const a = app.rooms.A, ok = !!a && roomAt(x, y) === a.r, f = ok && furnAt(x, y), w = ok && !f && i >= 0 && roomWalkUse(app.state, i), it = f || (w && furnAt(w.x, w.y));
+      place(u, it, x, y, f ? f.use : ''); return ok;
+    };
+    ctx.roomShow.free = (u) => place(u, null, 0, 0, '');
+  }
+  const pm = ctx.entityMeshes && ctx.entityMeshes.get(p.entityId), hf = A && at && furnAt(p.gridX, p.gridY); // le héros couché dans un lit : à sa place, comme les autres
+  if (pm && !aloft(s, s.playerIdx)) place(pm.userData, hf && hf.use === 'bed' && p.bitFlags & ASLEEP ? hf : null, p.gridX, p.gridY, 'bed'), pm.userData.offU && pm.userData.mv && (pm.userData.mv.yaw = pm.userData.offY);
   stepGates(ctx, s, dt, p.gridX, p.gridY); // battants et herses (gfx_gate.js) ; portes et portails vivent dans la simulation (ward_watch.stepWard -> doors.stepDoors)
   if (!A) return null;
   A.t += dt; A.shell.scale.y = Math.min(1, 0.2 + A.t * 4); // les murs se lèvent en 0,2 s

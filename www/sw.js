@@ -100,6 +100,7 @@ MODULES.push('wild_adopt'); // faune : parties v22.3 à v22.5
 MODULES.push('farm_crop'); // champs de blé
 MODULES.push('hearth', 'sense_react', 'work_hero', 'hero_work_fx', 'work_act'); // moteur v22.2 branché
 MODULES.push('save_mend'); // Reprise des vieilles parties
+MODULES.push('shape_data', 'shape', 'tree_pose', 'wild_solid', 'thing_at', 'abord'); // décor
 const ASSETS = ['./', './index.html', './ui.css', './manifest.json', './icon-192.png', './icon-512.png', './privacy.html', './credits.html', './vendor/three.module.min.js', './vendor/GLTFLoader.js', './vendor/SkeletonUtils.js', './ui_inv.css', './ui_win.css', './ui_fight.css',
   ...MODULES.map((m) => `./src/${m}.js`)];
 ASSETS.push('./ui_prog.css', ...['disciplines', 'weapon_life', 'forge_parts', 'mastery', 'physique', 'feats', 'masters', 'taming', 'squad_bonds', 'practice', 'forge_work', 'alchemy', 'circle', 'ui_disc', 'ui_forge', 'ui_alchemy', 'progress_fx'].map((m) => `./src/${m}.js`)); // progression, forge, domptage, escouade

@@ -17,11 +17,19 @@ import { hear, takeSaid, MEET } from './npc_meet.js'; // qui vient parler au hé
 import { GAZE, gazeStep, torsoOf, aversion } from './body_lang.js';
 import { lookOf, sceneLook, circleLook, chatLook, faceOf, pitchStep } from './body_focus.js'; // regard tenu sur l'ouvrage, l'autre, la chose
 import { USE_CLIP } from './room_walk.js'; import { heardAt } from './npc_sense.js';
+import { abordAt } from './abord.js'; // la place que prévoit le modèle, le bord vrai de sa forme
 
 const FL = MATH_CAPS.FLAGS, N = {}, CM = MATH_CAPS.CELL_M;
 const WORK = { smith: 'forge_hammer', farmer: 'work_homemaker', guard: 'guard', merchant: 'talk', beggar: 'sit_ground', priest: 'talk', hunter: 'crouch' };
 const GAZE_M = 7, FACE_M = 3.2, BARK_M = 4.5, FAR2 = 60 * 60, byD2 = (a, b) => a.d2 - b.d2, HUMANS = [6, 10, 14]; // humains riggés dessinés au plus par Tier (bas / moyen / haut)
 const wrap = (a) => Math.atan2(Math.sin(a), Math.cos(a));
+
+// À l'ouvrage dehors (enclume, puits, étal, tronc) : il va à la place que prévoit le modèle, ou au bord de la chose, une fois par case (abord.js) ; u.wk = { k, x, z, hx, hz }.
+function workSpot(s, u, mesh, n, a) {
+  const k = (n.gridX & 0xffff) * 65536 + (n.gridY & 0xffff) + ':' + a.fx + ',' + a.fy; if (u.wk && u.wk.k === k) return u.wk.x === undefined ? null : u.wk;
+  const w = (u.wk = { k }), P = (a.fx !== null && Math.max(Math.abs(a.fx - n.gridX), Math.abs(a.fy - n.gridY)) < 2 && abordAt(s, a.fx, a.fy, n.gridX, n.gridY, mesh.position.x, mesh.position.z)) || (a.act === 'work' && abordAt.tool(s, u.bear && u.bear.trade, n.gridX, n.gridY, mesh.position.x, mesh.position.z)); if (!P) return null;
+  w.x = P.x; w.z = P.z; w.hx = P.hx; w.hz = P.hz; if (!u.seat && !u.tote) u.spot = { x: P.x, z: P.z }; return w;
+}
 
 // Clip voulu à l'arrêt pour une activité de routine (null : idle de rôle par défaut).
 export function activityClip(a, i, night) {
@@ -135,7 +143,7 @@ export function updateNpcLife(ctx, s, p, dt) {
     const n = getNpc(s, i, N);
     const ins = !!(s.rt && s.rt[i] && s.rt[i].in && !(n.bitFlags & FL.COMBAT)); // rentré chez lui : il franchit le seuil (0,7 s) puis disparaît (render3d)
     u.inT = ins ? (u.inT || 0) + dt : 0; u.hide = (ins && (!u.out || u.inT > 0.7) && !(ctx.roomShow && ctx.roomShow(n.gridX, n.gridY, u, i))) || !heroSees(s, i); // sauf dans la maison ouverte (gfx_interior) ; caché et pas repéré : le héros ne le voit pas (stealth.js)
-    if (!ins) u.out = true;
+    if (!ins) { u.out = true; if (u.offU) ctx.roomShow.free(u); } // ressorti : il quitte le siège, le lit ou l'âtre
     if (!u.hide && !u.beast && u.faction && n.bitFlags & FL.ALIVE) { u.d2 = d2; L.hum.push(u); } // budget d'humains dessinés
     if (!mesh.visible || u.hide || !u.faction) continue;
     if (d2 > 900) { u.gaze = null; u.near = false; continue; }
@@ -149,7 +157,9 @@ export function updateNpcLife(ctx, s, p, dt) {
     const aware = alive && !asleep && !fight && !u.beast;
     sceneLook(u, a, aware, d2, px, pz, dt); // le héros à portée, l'ouvrage (body_focus.js)
     const busy = (a && a.arrived && (a.act === 'work' || a.act === 'eat' || a.act === 'social') && !(n.bitFlags & FL.HOSTILE)) || faceOf(u, mesh) !== undefined;
-    if (aware && d2 < FACE_M * FACE_M && !busy) u.faceT = Math.atan2(dx, dz);
+    if (u.offU) u.faceT = u.offY; // au meuble dont il se sert : tourné comme le modèle le veut (gfx_interior.js, abord.js)
+    else if (aware && d2 < FACE_M * FACE_M && !busy) u.faceT = Math.atan2(dx, dz);
+    else if (a && a.arrived && !ins && !u.beast && u.role !== 'guard' && /^(work|drink)$/.test(a.act) && workSpot(s, u, mesh, n, a)) u.faceT = Math.atan2(u.wk.hx - mesh.position.x, u.wk.hz - mesh.position.z);
     else if (a && a.fx !== null && a.arrived) u.faceT = Math.atan2(a.fx * CM - mesh.position.x, a.fy * CM - mesh.position.z);
     else u.faceT = undefined;
     if (u.faceT === undefined && alive && !asleep && !u.beast && u.spd < 0.2) { // arrêté le nez contre un mur : il se retourne vers l'espace libre
@@ -160,6 +170,7 @@ export function updateNpcLife(ctx, s, p, dt) {
     const hq = alive && !asleep && !fight ? heardAt(s, i) : null; if (hq && (hq.x !== n.gridX || hq.y !== n.gridY)) u.faceT = Math.atan2(hq.x - n.gridX, hq.y - n.gridY); // un bruit : il tourne la tête (npc_sense.js)
     if (!hq && alive && s.th && s.th[i] && s.th[i].st) u.faceT = Math.atan2(dx, dz); // menace annoncée (threat.js) : elle fixe le joueur
     if (u.tkT > 0) { u.tkT -= dt; u.faceT = Math.atan2(dx, dz); } // en dialogue avec le héros (body_fx.stepTalkBody) : il lui fait face, même au travail
+    if (u.offU === 2) u.faceT = u.offY; // assis, couché : la tête seule se tourne
     const near = d2 < BARK_M * BARK_M && alive && !fight && !u.beast;
     if (near && !u.near && L.gap <= 0 && !(u.talkT > 0) && !(u.barkAt > ctx.time - 25)) { u.barkAt = ctx.time; bark(ctx, L, s, i, n, u, mesh, a, !!(n.bitFlags & FL.HOSTILE)); }
     u.near = near;

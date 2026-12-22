@@ -1,5 +1,5 @@
 // www/src/collide.js — Collisions de la simulation (pur, sans Three) : chaque être vivant occupe sa case de 2 m.
-// Décor solide = drapeau Occ (arbres, remparts, maisons, mobilier : town_solid.js), eau libre. Pas d'angle coupé en diagonale
+// Décor solide = drapeau Occ (remparts, maisons, mobilier : town_solid.js ; arbres : leur tronc seulement, tree_pose.js), eau libre. Pas d'angle coupé en diagonale
 // le long d'un obstacle (on ne frôle plus un coin de mur). Les recrues / bêtes apprivoisées s'effacent devant le héros
 // (échange de place), un villageois bousculé fait un pas de côté ; chemin A* pour le déplacement au tap.
 import { MATH_CAPS } from './data_world.js';
@@ -8,16 +8,19 @@ import { roomAt } from './interiors.js';
 import { iceAt } from './climate.js';
 import { waterDepthAt, wadeLimit } from './elem_water.js';
 import { getCell } from './grid.js';
+import { treeShut } from './tree_pose.js';
 import { isBodySolid, entityBodyR } from './body_col.js';
 
 const FL = MATH_CAPS.FLAGS, ST = 64;
 const SOFT_ST = { drop: 1, trap: 1, marker: 1, roof: 1, road: 1, signpost: 1 }, DOOR_ST = { door_wood: 1, door: 1, castle_gate: 1 }; // structures traversables (objets au sol, pièges, toits, routes, panneaux)
 
+// Case d'un arbre (couvert 2, sans structure) où un corps tient à côté du tronc : on y passe (tree_pose.js).
+const trunk = (g, x, y, v) => ((v >> 10) & 3) === 2 && !(v >>> 24) && !treeShut(g.seed, x, y);
 // Décor seul (sans les êtres) : arbre, mur, maison, eau, meuble / coffre / feu posé. who : l'être qui passerait là à pied dans l'eau (fords), sinon l'eau barre.
 export function solidAt(s, x, y, who = -1) {
   const g = s.grid; if (!g) return false;
   const v = s.cellAt ? s.cellAt(x, y) : 0;
-  if ((v >> 20) & 1 || ((v & 15) === 4 && !iceAt(s, x, y, v) && !fords(s, who, x, y))) return true;
+  if (((v >> 20) & 1 && !trunk(g, x, y, v)) || ((v & 15) === 4 && !iceAt(s, x, y, v) && !fords(s, who, x, y))) return true;
   const sidx = getCell.sidx(v), st = sidx && (v >> 20) & 3 && s.structures ? s.structures[sidx - 1] : null;
   return !!(st && !st.broken && !SOFT_ST[st.kind] && !(DOOR_ST[st.kind] && st.open)); // une porte ouverte a rendu sa case (building.js)
 }

@@ -19,7 +19,7 @@ export const GRIP = Object.freeze({ gap: 0.34, tris: 6000, probe: 0.15, wrist: 0
 const SND = { bark: ['syn_rustle', 0.2], wood: ['syn_surf_wood', 0.28], stone: ['syn_surf_hard', 0.28], tile: ['syn_mat_stone', 0.24] };
 const MAT = new THREE.MeshBasicMaterial({ side: THREE.DoubleSide }), RC = new THREE.Raycaster(), UP = new THREE.Vector3(0, 1, 0);
 const _m = new THREE.Matrix4(), _s = new THREE.Sphere(), _t = new THREE.Box3(), _a = new THREE.Vector3(), _b = new THREE.Vector3(), _c = new THREE.Vector3(), _o = new THREE.Vector3(), H = { p: new THREE.Vector3(), n: new THREE.Vector3() };
-const solid = (m) => { m = Array.isArray(m) ? m[0] : m; return !!m && !m.transparent && !(m.alphaTest > 0); };
+const solid = (m) => { m = Array.isArray(m) ? m[0] : m; return !!m && (!m.transparent || (m.userData.roof === 1 && m.opacity > 0.98)) && !(m.alphaTest > 0); }; // un toit (asset_manifest.setRoof) reste une matière pleine tant qu'on ne l'efface pas
 const sm = (x) => x * x * (3 - 2 * x);
 
 // Les triangles de g (placés par M) qui touchent la boîte, à partir du i0-ième sommet d'indice, max triangles au plus : fn(a, b, c),
@@ -78,11 +78,13 @@ function site(ctx, m, c, u) { // la paroi : pied (F, au sol), sens (d), droite d
   const F = new THREE.Vector3(c.x0 * CM, 0, c.y0 * CM); F.y = u.gh ? groundSmooth(u.gh, F.x, F.z) : m.position.y - ((u.mv && u.mv.lift) || 0);
   const ex = Math.abs(d.z) > 0.5 ? 2.1 : 1.3, ez = Math.abs(d.x) > 0.5 ? 2.1 : 1.3; // le long de la face, de quoi traverser jusqu'au bord de la case
   const box = new THREE.Box3(new THREE.Vector3(Math.min(F.x, c.x * CM) - ex, F.y - 0.3, Math.min(F.z, c.y * CM) - ez), new THREE.Vector3(Math.max(F.x, c.x * CM) + ex, F.y + c.top + 1.2, Math.max(F.z, c.y * CM) + ez));
-  return { key: c.x0 + ',' + c.y0 + ',' + c.x + ',' + c.y + ',' + c.k, F, d, r: new THREE.Vector3().crossVectors(d, UP), n: d.clone().negate(), sw: -1, mesh: gripMesh(ctx, box), seed: hash2D(c.x, c.y, 0x6c1b) >>> 0, top: c.top };
+  const r = new THREE.Vector3().crossVectors(d, UP), mesh = gripMesh(ctx, box); if (c.ax) F.addScaledVector(r, c.ax); // un tronc de côté : on lui fait face
+  const X = c.x * CM + (c.px || 0), Z = c.y * CM + (c.pz || 0), y0 = F.y + (c.stand || c.top) + 0.7, q = c.hold && !c.cliff ? castGrip(mesh, _o.set(X, y0, Z), _c.set(0, -1, 0), 1.6) : null; // sous ses pieds, en haut
+  return { stand: q ? q.p.y - (u.gh ? groundSmooth(u.gh, X, Z) : F.y) : null, key: c.x0 + ',' + c.y0 + ',' + c.x + ',' + c.y + ',' + c.k, F, d, r, n: d.clone().negate(), sw: -1, w0: c.al > 0 ? c.al + GRIP.gap : CM * 0.5, far: c.al > 0 ? c.al + 1.2 : CM * 1.8, mesh, seed: hash2D(c.x, c.y, 0x6c1b) >>> 0, top: c.top };
 }
 
 function probe(S, y) { // la surface devant le grimpeur à la hauteur y : distance (le long de d) et normale horizontale
-  _o.copy(S.F); _o.y += y; const h = castGrip(S.mesh, _o, S.d, CM * 1.8); if (!h) return false;
+  _o.copy(S.F); _o.y += y; const h = castGrip(S.mesh, _o, S.d, S.far); if (!h) return false;
   _a.set(h.n.x, 0, h.n.z); if (_a.lengthSq() < 0.1 || -_a.normalize().dot(S.d) < 0.35) return false; // dessus d'un toit, flanc trop oblique : on garde l'ancienne
   const sw = _b.copy(h.p).sub(S.F).dot(S.d); S.sw = S.sw < 0 ? sw : S.sw + (sw - S.sw) * 0.5; S.n.lerp(_a, S.sw === sw ? 1 : 0.5).normalize();
   let bw = sw; for (const up of GRIP.over) { _o.copy(S.F); _o.y += y + up; const q = castGrip(S.mesh, _o, S.d, CM * 1.8); if (q) bw = Math.min(bw, _b.copy(q.p).sub(S.F).dot(S.d)); } // corniche, avant-toit devant le buste ou au-dessus de la tête : le corps s'en écarte avant d'y entrer
@@ -91,7 +93,7 @@ function probe(S, y) { // la surface devant le grimpeur à la hauteur y : distan
 
 // La prise (x, y du repère de la paroi) posée sur le modèle : poignet ou cheville (monde) dans out.
 function snap(S, k, x, y, foot, top, out) {
-  const ins = holdOf(k)[2], wall = S.sw > 0 ? S.sw : CM * 0.5;
+  const ins = holdOf(k)[2], wall = S.sw > 0 ? S.sw : S.w0;
   if (!foot && y >= top - 0.05) { // l'arête du faîte : la main se pose dessus
     _o.copy(S.F).addScaledVector(S.d, wall + 0.12).addScaledVector(S.r, x); _o.y += top + 0.6;
     const h = castGrip(S.mesh, _o, _c.set(0, -1, 0), 1.2); if (h) return out.copy(h.p).addScaledVector(UP, 0.05).addScaledVector(S.d, -0.03);
@@ -122,7 +124,7 @@ export function stepGrip(app, m, c, f, dt, hero) {
     const lx = g && g.L && S.d.dot(g.S.d) > 0.99 ? _a.copy(S.F).sub(g.S.F).dot(S.r) : 0; // traversée : la case voisine, mêmes membres sur les mêmes prises
     if (Math.abs(Math.abs(lx) - CM) < 0.3) { for (const a of g.L.m) { a.x -= lx; a.fx -= lx; a.tx -= lx; } g.L.hx = (g.L.hx || 0) - lx; g.L.seed = S.seed; S.sw = g.S.sw; S.bw = g.S.bw; S.n.copy(g.S.n); g.S = S; }
     else g = f.g = { S, L: null, P: [0, 1, 2, 3].map(() => new THREE.Vector3()), A: [0, 1, 2, 3].map(() => new THREE.Vector3()), B: [0, 1, 2, 3].map(() => new THREE.Vector3()), w: g ? g.w : [0, 0], t: 0, face: 0, yaw: null };
-    probe(S, (c.ph === 'top' ? c.top : c.h) + GRIP.hip);
+    probe(S, Math.min((c.ph === 'top' ? c.top : c.h) + GRIP.hip, c.top - 0.1));
   }
   const S = g.S, hip = (u.grip && u.grip.hh) || GRIP.hip, hy = m.position.y - S.F.y + hip, up = c.ph !== 'down';
   g.t -= dt; if (g.t <= 0) { g.t = GRIP.probe; probe(S, Math.min(hy, c.top - 0.1)); }

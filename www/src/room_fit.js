@@ -3,8 +3,8 @@
 // terrain derrière et sur les côtés est libre (ni rue, ni parcelle, ni clôture, ni décor, ni eau, ni arbre, ni seuil). La façade reste
 // celle de la rue : la pièce grandit vers l'arrière, et sur les deux côtés pour une largeur de 5. Le modèle du bâtiment est tourné face
 // à la porte (quart de tour exact) et mis à l'échelle de la pièce (boîte de ses murs mesurée) : ce qu'on voit dehors est ce qu'on visite.
-// Les modèles qui ne peuvent pas représenter une pièce sont écartés : la cabane sur pilotis (plancher à 1 m, 3 m de côté) devient une
-// petite maison de bois. LOTS : bâtiments visitables, dans l'ordre d'interiors.js ; shapeOf(i) : { d, w, dp } ; modelFor(r, style).
+// La cabane sur pilotis (plancher à 1 m, 3 m de côté) ne peut pas représenter une pièce : elle devient une cabane de bois.
+// LOTS : bâtiments visitables, dans l'ordre d'interiors.js ; shapeOf(i) : { d, w, dp } ; modelFor(r, style).
 import { SETTLEMENTS, TC, townCell } from './settlement.js';
 import { SITES } from './settle_sites.js';
 import { wetAt } from './settle_land.js';
@@ -13,31 +13,29 @@ import { fenceAt } from './fence_line.js';
 
 const K = (x, y) => (((x & 0xffff) << 16) | (y & 0xffff)) >>> 0;
 const hv = (x, y, k) => { let h = Math.imul(x | 0, 73856093) ^ Math.imul(y | 0, 19349663) ^ Math.imul(k, 83492791); h = Math.imul(h ^ (h >>> 13), 0x5bd1e995); return ((h ^ (h >>> 15)) >>> 0) / 4294967296; };
-// Boîte des murs de chaque modèle [x0, x1, z0, z1] (m, repère du modèle, façade +Z), tranche 0,12-1,8 m : node tools/foot.mjs --show <clé>.
-export const BLDG = Object.freeze({
-  house_z1_01: [-2.23, 2.37, -2.41, 2.83], house_z1_02: [-1.93, 2.07, -2.71, 3.13], house_z1_03: [-3.49, 2.67, -2.21, 2.63],
-  tavern_z1: [-3.23, 3.21, -2.91, 3.25], tavern_z1_02: [-3.43, 3.41, -2.71, 3.05], bldg_forge: [-2.8, 3.52, -2.89, 2.19],
-  bldg_temple: [-2.85, 2.87, -3.33, 3.83], bldg_barracks: [-3.7, 3.46, -2.81, 2.95], bldg_baths: [-2.61, 3.31, -3.41, 3.23],
-  bldg_mill: [-2.22, 2.22, -4.2, 2.48], bldg_stable: [-3.55, 3.65, -2.54, 2.58]
-});
+// Modèle par fonction : une forge ressemble à une forge, une prison à une prison. Tous sont bâtis au même gabarit par scripts/make_decor.mjs :
+// murs de 5,76 x 5,76 m centrés (la parcelle de 3x3 cases moins la marge), porte de 1 m au milieu de la façade +Z.
+const OWN = { castle: 'bldg_castle', townhall: 'bldg_townhall', chapel: 'bldg_chapel', forge: 'bldg_forge', tavern: 'tavern_z1', tavern_port: 'tavern_z1_02', inn: 'bldg_inn', smithy: 'bldg_smithy', temple: 'bldg_temple', barracks: 'bldg_barracks',
+  bathhouse: 'bldg_baths', mill: 'bldg_mill', stable: 'bldg_stable', prison: 'bldg_prison', herbalist: 'bldg_herbalist', black_market: 'bldg_black_market', workshop: 'bldg_workshop', granary: 'bldg_granary', store: 'bldg_store', barn: 'bldg_barn', shed: 'bldg_shed',
+  shack: 'bldg_shack', cottage: 'bldg_cottage', manor: 'bldg_manor', farm: 'bldg_farm', cabin: 'bldg_cabin' };
+export const HOUSE_KEYS = Object.freeze(['house_z1_01', 'house_z1_02', 'house_z1_03']); // la maison de bourg : trois variantes, selon le pays
+const WALLS = Object.freeze([-2.88, 2.88, -2.88, 2.88]); // [x0, x1, z0, z1] des murs (m, repère du modèle)
+export const BLDG = Object.freeze(Object.fromEntries([...HOUSE_KEYS, ...Object.values(OWN)].map((k) => [k, WALLS])));
 // Taille voulue [largeur de façade, profondeur] en cases (largeur impaire : la porte au milieu), puis replis si la place manque.
 export const WANT = Object.freeze({ shack: [3, 3], cottage: [3, 3], cabin: [3, 3], house: [3, 4], farm: [3, 4], manor: [5, 4], tavern: [5, 4], tavern_port: [5, 4], inn: [5, 4],
   smithy: [5, 3], temple: [3, 4], barracks: [5, 3], prison: [3, 3], bathhouse: [3, 4], mill: [3, 3], herbalist: [3, 4], stable: [5, 3], black_market: [3, 3],
   workshop: [3, 4], granary: [3, 4], store: [3, 4], barn: [5, 3], shed: [3, 3] });
 const SHAPES = [[5, 4], [5, 3], [3, 4], [3, 3]];
-// Modèle par fonction ; les maisons prennent, parmi les trois, celle qui se déforme le moins pour la pièce (anisotropie <= FIT.aniso).
-const OWN = { tavern: 'tavern_z1', tavern_port: 'tavern_z1_02', inn: 'tavern_z1_02', smithy: 'bldg_forge', temple: 'bldg_temple', barracks: 'bldg_barracks', bathhouse: 'bldg_baths',
-  mill: 'bldg_mill', stable: 'bldg_stable' };
-export const HOUSE_KEYS = Object.freeze(['house_z1_01', 'house_z1_02', 'house_z1_03']);
-export const FIT = Object.freeze({ margin: 0.12, aniso: 1.4, syMin: 0.9, syMax: 1.4, prop: 0.75 }); // marge aux bords de la parcelle (m), déformation tolérée, hauteur, rayon d'un décor (cases : un tas de bois peut s'adosser au mur)
+export const FIT = Object.freeze({ margin: 0.12, aniso: 1.4, syMin: 0.9, syMax: 1.4, prop: 0.75, door: 0.5 }); // marge aux bords de la parcelle (m), déformation tolérée, hauteur, demi-largeur de la porte du modèle (m) ; rayon d'un décor (cases : un tas de bois peut s'adosser au mur)
 const STYLE = { stone: 'house_z1_02', wood: 'house_z1_03' };
 
 // Bâtiments visitables (même ordre et même typage qu'interiors.js) : bourgs, fermes, lieux (auberge-relais, cabanes ; pas les repaires).
+const typeOf = (l) => l.loc || l.shop || l.use || (l.kind === 'shack' ? 'shack' : l.tier === 2 ? 'manor' : l.tier === 0 ? 'cottage' : 'house');
 export const LOTS = [];
 for (const t of SETTLEMENTS) {
   for (const l of t.lots) {
-    const fn = l.loc || l.shop || l.use; if (fn === 'cemetery') continue;
-    LOTS.push({ x: Math.round(l.x), y: Math.round(l.y), rot: l.rot, type: fn || (l.kind === 'shack' ? 'shack' : l.tier === 2 ? 'manor' : l.tier === 0 ? 'cottage' : 'house'), town: t.id, tier: l.tier | 0 });
+    if (typeOf(l) === 'cemetery') continue; // un oratoire et des tombes, pas de murs (town_solid.dress)
+    LOTS.push({ x: Math.round(l.x), y: Math.round(l.y), rot: l.rot, type: typeOf(l), town: t.id, tier: l.tier | 0 });
   }
   for (const f of t.farms) if (f.house) LOTS.push({ x: Math.round(f.house.x), y: Math.round(f.house.y), rot: f.house.rot, type: 'farm', town: t.id, tier: 0 });
 }
@@ -91,6 +89,7 @@ for (const L of LOTS) { // le cœur 3x3 est déjà pris ; les cases en plus doiv
 export const shapeOf = (i) => SHAPE[i] || null;
 const AT = new Map(); LOTS.forEach((L, i) => AT.set(K(L.x, L.y), i));
 // Cases de la parcelle dont le centre est (x, y) : la pièce agrandie, sinon le carré 3x3 (town_solid.js).
+lotCells.room = (x, y) => AT.has(K(Math.round(x), Math.round(y))); // une pièce est prévue là (bâtiment visitable)
 export function lotCells(x, y) { const i = AT.get(K(Math.round(x), Math.round(y))), sh = i === undefined ? null : SHAPE[i]; return cellsOf(Math.round(x), Math.round(y), sh ? sh.d : [0, 1], sh ? sh.w : 3, sh ? sh.dp : 3); }
 
 // Échelles du modèle k pour une pièce w x dp : [sx, sy, sz, anisotropie].
@@ -101,13 +100,9 @@ export function scaleOf(k, w, dp) {
 }
 
 // Modèle dessiné pour la pièce r : { k, x, y, rot, sx, sy, sz } (cases, angle du rendu) ; la boîte de ses murs remplit la parcelle.
-export function modelFor(r, style = '') {
-  let k = OWN[r.type];
-  if (!k) { // maison : la variante du style si elle tient, sinon la moins déformée (tirage stable entre égales)
-    const pref = STYLE[style] || HOUSE_KEYS[(hv(r.x, r.y, 2) * 3) | 0], sc = HOUSE_KEYS.map((q) => [q, scaleOf(q, r.w, r.dp)[3]]).sort((a, b) => a[1] - b[1]);
-    const p = sc.find((q) => q[0] === pref); k = p && p[1] <= Math.min(FIT.aniso, sc[0][1] * 1.12) ? pref : sc[0][0];
-  }
-  const [sx, sy, sz] = scaleOf(k, r.w, r.dp), b = BLDG[k], rot = Math.atan2(r.d[0], r.d[1]), mx = ((b[0] + b[1]) / 2) * sx, mz = ((b[2] + b[3]) / 2) * sz;
-  const cx = r.x - r.d[0] * (r.dp - 3) / 2, cy = r.y - r.d[1] * (r.dp - 3) / 2, c = Math.cos(rot), s = Math.sin(rot); // centre de la parcelle ; décalage de la boîte du modèle
-  return { k, x: cx - (mx * c + mz * s) / 2, y: cy - (-mx * s + mz * c) / 2, rot, sx, sy, sz };
-}
+const keyOf = (type, x, y, style) => OWN[type] || STYLE[style] || HOUSE_KEYS[(hv(x, y, 2) * 3) | 0]; // maison de bourg : celle du pays, sinon tirage stable
+const place = (k, x, y, d, w, dp) => { const [sx, sy, sz] = scaleOf(k, w, dp); return { k, x: x - d[0] * (dp - 3) / 2, y: y - d[1] * (dp - 3) / 2, rot: Math.atan2(d[0], d[1]), sx, sy, sz }; };
+export function modelFor(r, style = '') { return place(keyOf(r.type, r.x, r.y, style), r.x, r.y, r.d, r.w, r.dp); }
+modelFor.type = typeOf;
+// Bâtiment sans pièce (parcelle entamée par une rue, bâtiment de travail, repaire) : même gabarit, il remplit ses 3x3 cases closes, d'équerre.
+modelFor.block = (k, x, y, rot, type = '', style = '') => { const q = BLDG[k] ? k : keyOf(type, x, y, style); return place(q, Math.round(x), Math.round(y), facadeOf(rot), 3, 3); };

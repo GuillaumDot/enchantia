@@ -17,15 +17,14 @@ import { spawnParticles } from './vfx3d.js';
 import { showBark } from './npc_barks.js';
 import { lifeToast } from './life_fx.js';
 import { WILD } from './wild_mv.js';
-import { bumpReset, bumpAdd } from './bumps.js';
+import { bumpReset } from './bumps.js';
 import { footBumps } from './foot_bumps.js';
 
 const C = 2, Y0 = 0.1, SLIDE = 0.34, N = {}, FT = {}, _o = new THREE.Object3D(), _m = new THREE.Matrix4(), ZERO = new THREE.Matrix4().makeScale(0, 0, 0);
 const st = (ctx) => ctx.heft || (ctx.heft = { on: new Map(), tw: [], lean: [], t: 0 }); // on : objets affichés hors place ; tw : glissements ; lean : habitants arc-boutés
 const handle = (ctx, o) => { const rec = o.id >= WILD.base ? ctx.wildObjs && ctx.wildObjs.get(Math.floor((o.id - WILD.base) / WILD.per)) : ctx.townObjs && ctx.townObjs.get(o.t); return (rec && !rec.dead && rec.mv.get(o.pi)) || null; }; // bourg (gfx_town) ou dehors (gfx_feat)
 function bump(ctx, h, o, x, y) { // ses bosses (bumps.js) le suivent : rien sous les pieds là où il était ; dans des bras, nulle part
-  if (h.ba) { bumpReset(h.ba[0], 'g', o.id); if (x === o.hx && y === o.hy) bumpAdd(...h.ba); return; } // dehors (gfx_feat) : seulement chez lui
-  const f = h.fb || (h.p && h.p.fb), B = ctx.bumps; if (!f || !B) return; bumpReset(B, 'g', o.id); // objet d'un bourg : ses boîtes dures (foot_bumps.js)
+  const f = h.fb || (h.p && h.p.fb), B = ctx.bumps; if (!f || !B) return; bumpReset(B, 'g', o.id); // ses formes, dures ou souples (foot_bumps.js)
   const r = o.rec; if (r && r[4] & (MOVE.HELD | MOVE.GONE)) return;
   const w = spot(ctx, o, h, x, y); footBumps(B, f[0], w[0], w[2], f[1], f[2], f[3], o.id, f[4]);
 }

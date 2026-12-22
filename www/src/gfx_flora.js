@@ -7,7 +7,9 @@ import { roomAt } from './interiors.js';
 import { patchDarkDioramaMaterial, GLOBAL_UNIFORMS } from './gfx_materials.js';
 import { getAssetSync, getInstancedSource } from './asset_manifest.js';
 import { bake, proc, floraMaterial, loadCards } from './gfx_flora_bake.js';
-import { sampleBiome, treeSpecies, BIOME } from './biome.js';
+import { sampleBiome, BIOME } from './biome.js';
+import { treePose, treeHash as hc, TREE_KEY } from './tree_pose.js';
+import { footOf } from './foot.js';
 import { wildCell } from './wild.js'; import { natureCut, grassLife, seasonLeaf, seasonGrass, springGrass, FLOWER_K } from './gfx_flora_life.js';
 import { wildFlora, roadWeeds, naturalFlora, waterFlora, saplingOf, GRASS_H, GRASS_N } from './gfx_flora_wild.js';
 import { featAt, featCode, FEAT, FC } from './biome_feat.js'; import { getCell } from './grid.js';
@@ -16,10 +18,10 @@ import { bumpReg, bumpReset, bumpAdd } from './bumps.js';
 
 // [nom, clé glb | null, max instances, vent, ombre portée, tramage feuillage, repli si calque à cartes (Bloc 4)]
 const LAYERS = [
-  ['pine', 'tree_pine', 520, 1, 1, 1], ['pine2', 'tree_pine_02', 340, 1, 1, 1], ['pine3', 'tree_pine_03', 340, 1, 1, 1], ['swamp', 'dead_tree_swamp', 160, 0, 1, 0], ['twisted', 'tree_twisted_01', 320, 1, 1, 1], ['dead', 'tree_dead_01', 220, 0, 1, 0],
-  ['stump', 'stump_01', 140, 0, 1, 0], ['reeds', 'reeds_01', 560, 1, 0, 0], ['rock', 'rock_large', 300, 0, 1, 0], ['log', 'log_fallen_01', 90, 0, 1, 0], ['mush', 'mushroom_cluster_01', 140, 0, 0, 0], ['lily', null, 320, 0, 0, 0],
+  ['pine', 'tree_pine', 520, 1, 1, 1, 'tree'], ['pine2', 'tree_pine_02', 340, 1, 1, 1, 'tree'], ['pine3', 'tree_pine_03', 340, 1, 1, 1, 'tree'], ['swamp', 'dead_tree_swamp', 160, 0, 1, 0, 'tree'], ['twisted', 'tree_twisted_01', 320, 1, 1, 1, 'tree'], ['dead', 'tree_dead_01', 220, 0, 1, 0],
+  ['stump', 'stump_01', 140, 0, 1, 0], ['reeds', 'reeds_01', 560, 1, 0, 0, 'reedbank'], ['rock', 'rock_large', 300, 0, 1, 0], ['log', 'log_fallen_01', 90, 0, 1, 0], ['mush', 'mushroom_cluster_01', 140, 0, 0, 0], ['lily', null, 320, 0, 0, 0],
   ['flower', null, 900, 1, 0, 0], ['brush', null, 500, 1, 0, 0], ['pebble', null, 600, 0, 0, 0], // v22.2 : joncs de berge, touffe des sols mouillés, nénuphars, souche fraîche, filon entamé
-  ['reedbank', 'prop_reeds_bank', 420, 1, 0, 0], ['tuft', 'prop_wetland_tuft', 420, 1, 0, 0], ['lilyp', 'prop_water_lilies', 200, 0, 0, 0], ['stumpn', 'prop_stump_notched', 60, 0, 1, 0], ['veinm', 'prop_ore_vein_mined', 40, 0, 1, 0],
+  ['reedbank', 'prop_reeds_bank', 420, 1, 0, 0, 'reedbank'], ['tuft', 'prop_wetland_tuft', 420, 1, 0, 0, 'tuft'], ['lilyp', 'prop_water_lilies', 200, 0, 0, 0], ['stumpn', 'prop_stump_notched', 60, 0, 1, 0], ['veinm', 'prop_ore_vein_mined', 40, 0, 1, 0],
   ['grass1', 'grass_clump_01', 1700, 1, 0, 0, 'grass'], ['grass2', 'grass_clump_02', 1700, 1, 0, 0, 'grass'], ['fern', 'fern_01', 900, 1, 0, 0, 'fern'],
   ['bush1', 'bush_01', 380, 1, 1, 1, 'bush'], ['bush2', 'bush_02', 380, 1, 1, 1, 'bush'], ['bush3', 'bush_03', 380, 1, 1, 1, 'bush'],
   ['oak1', 'tree_oak_01', 280, 1, 1, 1, 'tree'], ['oak2', 'tree_oak_02', 280, 1, 1, 1, 'tree'], ['oak3', 'tree_oak_03', 280, 1, 1, 1, 'tree'],
@@ -29,25 +31,12 @@ const LI = {}; LAYERS.forEach((l, i) => { LI[l[0]] = i; });
 const REG = [0, 0.09, 0.16, 0.27, 0.46]; // taille d'un arbre abattu qui repousse, par jour (stades pousse -> jeune arbre)
 const _m = new THREE.Matrix4(), _p = new THREE.Vector3(), _q = new THREE.Quaternion(), _s = new THREE.Vector3(), _up = new THREE.Vector3(0, 1, 0);
 const _c = new THREE.Color(), _w = new THREE.Color(1, 1, 1), S = {}, EMPTY = new THREE.BufferGeometry();
-const hc = (x, y, k) => { let h = (x * 374761393 + y * 668265263 + k * 2246822519) | 0; h = Math.imul(h ^ (h >>> 13), 1274126177); return ((h ^ (h >>> 16)) >>> 0) / 4294967296; };
 // Teintes (linéaires après x0.55 « Dark Diorama ») : herbe par biome, fleurs, feuillage.
 const GRASS = [0x8a9a48, 0x6a7c3c, 0x587038, 0x84804a, 0x8e8652, 0x968050, 0x94a44e, 0x6c6a44, 0x9a9a84, 0x8f8a58]; // + boulaie, tourbière, névés, grève
-const FLOWERS = [0xd8c060, 0xe8e4d8, 0x9a6ab8, 0xc05040, 0x7a90d0];
-const DRY = new THREE.Color(0xb4a258), LUSH = new THREE.Color(0x587e36), _h = new THREE.Color(), HL = {}, LEAFY = /^(reedbank|tuft|lilyp)$/; // herbe des sols secs (paille) et des sols frais (vert profond)
+const TP = {}, FLOWERS = [0xd8c060, 0xe8e4d8, 0x9a6ab8, 0xc05040, 0x7a90d0];
+const DRY = new THREE.Color(0xb4a258), LUSH = new THREE.Color(0x587e36), _h = new THREE.Color(), HL = {}, LEAFY = /^lilyp$/; // herbe des sols secs (paille) et des sols frais (vert profond)
 
-const BUSH = ['bush1', 'bush2', 'bush3'], OAK = ['oak1', 'oak2', 'oak3'], PINE = ['pine', 'pine2', 'pine3'];
-function broadleaf(b, sp, h) { // feuillus selon biome, eau proche et température (sinon sapin / tordu / mort de treeSpecies) ; rendu seul
-  const bi = b.b; if (sp === 2) return null;
-  if (sp === 1 && b.w > 0.5 && bi !== BIOME.HIGHLAND && h < 0.7) return 'willow'; // ripisylve : saules au bord des rivières et lacs
-  if (bi === BIOME.MEADOW) return b.t < 0.38 ? (h < 0.5 ? 'birch' : null) : h < 0.3 ? 'birch' : OAK[(h * 10) % 3 | 0];
-  if (bi === BIOME.PINEWOOD) return sp === 0 && h < 0.12 ? 'birch' : null;
-  if (bi === BIOME.DEEPWOOD) return sp === 1 && h < 0.8 ? OAK[(h * 30) % 3 | 0] : null; // chênaie sombre ; le tordu (pyramide basse) reste rare
-  if (bi === BIOME.MARSH) return sp === 1 && (h < 0.85 || b.w > 0.5) ? 'willow' : null; // marais : saules partout près de l'eau
-  if (bi === BIOME.HEATH) return sp === 1 && h < 0.4 ? 'birch' : null;
-  if (bi === BIOME.BIRCH) return sp === 1 ? (h < 0.82 ? 'birch' : OAK[(h * 30) % 3 | 0]) : null; // boulaie : troncs blancs, quelques chênes
-  if (bi === BIOME.SHORE) return 'willow';
-  return null;
-}
+const BUSH = ['bush1', 'bush2', 'bush3'];
 
 export function createFlora(ctx) {
   const mk = (geo, mat, max, cast) => {
@@ -77,7 +66,6 @@ function floraLayer(mk, name, key, max, sway, cast, dither, fb) {
 
 export function beginFlora(ctx) { for (const l of ctx.flora) l.n = 0; if (!ctx.bumps) ctx.bumps = ctx.hmap.bumps = bumpReg(); bumpReset(ctx.bumps, 'f'); } // bosses : bumps.js (loco, pieds)
 const BUMPY = { rock: 'dome', stump: 'flat', stumpn: 'flat', veinm: 'dome', log: 'log' }, _b = new THREE.Box3();
-const TRUNK_R = { pine: 0.28, pine2: 0.28, pine3: 0.26, oak1: 0.34, oak2: 0.36, oak3: 0.34, birch: 0.2, willow: 0.36, twisted: 0.3, dead: 0.24, swamp: 0.32 }; // rayon réel du tronc (m), jamais le feuillage
 function bump(ctx, l, shape, px, py, pz, sx, sy, sz, a) { // la bosse que fait ce rocher, cette souche, ce tronc : sa vraie section au sol
   const g = l.im.geometry; if (l.bbg !== g) { if (!g.boundingBox) g.computeBoundingBox(); l.bb = _b.copy(g.boundingBox).clone(); l.bbg = g; }
   const b = l.bb, k = shape === 'log' ? 1 : 0.85, ex = (b.max.x - b.min.x) * 0.5 * sx * k, ez = (b.max.z - b.min.z) * 0.5 * sz * k, mx = (b.max.x + b.min.x) * 0.5 * sx, mz = (b.max.z + b.min.z) * 0.5 * sz, c = Math.cos(a), s = Math.sin(a);
@@ -90,7 +78,10 @@ function emit(ctx, layer, x, y, k, px, py, pz, sx, sy, sz, tint) {
   const l = ctx.flora[LI[layer]]; if (l.n >= l.max) return;
   const a = hc(x, y, k) * 6.283; _q.setFromAxisAngle(_up, a);
   if (BUMPY[layer] && ctx.bumps) bump(ctx, l, BUMPY[layer], px, py, pz, sx, sy, sz, a);
-  else if (TRUNK_R[layer] && sx >= 0.35 && ctx.bumps) { const tr = TRUNK_R[layer] * sx; bumpAdd(ctx.bumps, 'f', px, pz, a, tr, tr, 3 * sy, 'cyl'); }
+  else if (TREE_KEY[layer] && sx >= 0.35 && ctx.bumps) { // le tronc et ses racines, à leur mesure (foot_data.js), jamais le feuillage
+    const f = footOf.any(TREE_KEY[layer]), mx = (f.x0 + f.x1) / 2 * sx, mz = (f.z0 + f.z1) / 2 * sz, c = Math.cos(a), s = Math.sin(a);
+    bumpAdd(ctx.bumps, 'f', px + mx * c + mz * s, pz - mx * s + mz * c, a, (f.z1 - f.z0) / 2 * sz * 0.92, (f.x1 - f.x0) / 2 * sx * 0.92, 3 * sy, 'cyl');
+  }
   _p.set(px, py, pz); _s.set(sx, sy, sz); _m.compose(_p, _q, _s);
   l.im.setMatrixAt(l.n, _m); l.im.setColorAt(l.n, tint);
   if (l.im2) { l.im2.setMatrixAt(l.n, _m); l.im2.setColorAt(l.n, LEAF || tint); } // feuillage de saison (gfx_flora_life.js), le tronc garde sa teinte
@@ -124,13 +115,11 @@ export function addFloraCell(ctx, seed, x, y, v, top) {
   }
   const dark = fc === FC.ASH ? 0.42 : bi === BIOME.DEEPWOOD || bi === BIOME.BOG ? 0.82 : bi === BIOME.HIGHLAND ? 0.9 : 1;
   if (cover === 3 && fc === FC.BLOCK && fk !== FEAT.STONES && fk !== FEAT.RUIN) { put(ctx, 'rock', x, y, gy - 0.2, 4, 1 + h2 * 0.5, 0.9 + h3 * 0.9, 1 + h1 * 0.5, jx * 0.3, jz * 0.3, _c.setScalar(0.8 + h2 * 0.3)); return rel; } // chaos, tanière
-  if (cover === 2) { // arbre (case bloquante côté gameplay)
-    const grove = fk === FEAT.GROVE, sp = fc === FC.ASH ? 2 : grove ? 1 : treeSpecies(b, h1), k = (0.85 + h2 * 0.6) * (grove ? 1.55 : treeSpecies.scale(b)), tall = 0.9 + h3 * 0.45;
+  if (cover === 2) { // arbre (on ne bute que sur son tronc : tree_pose.treeShut)
+    const T = treePose(seed, x, y, b, fc, fk, TP); // essence, place, taille : même tirage que le pas et la grimpe (tree_pose.js)
     const sv = b.st - 0.5; _c.setRGB(dark * (0.9 + h3 * 0.12 + sv * 0.14), dark * (0.93 + h2 * 0.1 - sv * 0.06), dark * (0.88 + h1 * 0.1 - sv * 0.1)); // teinte du peuplement, un peu de chaque arbre
-    const lf = grove ? OAK[(h3 * 3) | 0] : broadleaf(b, sp, hc(x, y, 15)), kf = lf === 'birch' ? 0.8 : lf ? 0.72 : 1; // feuillus à cartes (6,3 m) ramenés vers le sapin
-    const bogT = sp === 2 && (bi === BIOME.BOG || bi === BIOME.MARSH) && fc !== FC.ASH; // arbres noyés du marais
-    LEAF = lf ? seasonLeaf(_l.copy(_c), ctx.grid.fs | 0, hc(x, y, 18), st === 0) : null; // feuillus : printemps, automne roux, hiver ; vergers en fleurs
-    put(ctx, lf || (sp === 0 ? PINE[(hc(x, y, 17) * 3) | 0] : sp === 1 ? 'twisted' : bogT ? 'swamp' : 'dead'), x, y, gy, 1, k * kf, k * tall * kf, k * kf, jx, jz, _c); LEAF = null; // jusqu'à 0,55 m du centre de la case : la forêt ne suit plus la trame
+    LEAF = T.leafy ? seasonLeaf(_l.copy(_c), ctx.grid.fs | 0, hc(x, y, 18), st === 0) : null; // feuillus : printemps, automne roux, hiver ; vergers en fleurs
+    put(ctx, T.lf, x, y, gy, 1, T.sx, T.sy, T.sz, T.ox, T.oz, _c); LEAF = null;
     if ((bi === BIOME.PINEWOOD || bi === BIOME.DEEPWOOD) && h2 < 0.55) put(ctx, 'fern', x, y, gy, 2, 0.5 + h1 * 0.5, 0.9 + h3 * 0.6, 0.5 + h1 * 0.5, -jz, jx, _c.setScalar(dark));
     return rel;
   }

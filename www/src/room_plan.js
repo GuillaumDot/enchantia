@@ -24,17 +24,17 @@ export const PLANS = {
   tavern: [W('int_table_wood', 'bar', 'B', 1.25), BED, HEARTH, TABLE(4), W('prop_barrel', 'store', 'C'), TABLE(4), TABLE(3), W('prop_barrel_02', 'store', 'CF'), W('int_cupboard', 'store', 'SF'), CANDLE], // la salle d'abord : comptoir, le lit de l'aubergiste, qui se loue quand il est debout (bed_life.js), l'âtre, une table
   smithy: [W('forge_master', 'forge', 'BS', 0.8), W('int_table_wood', 'store', 'CS'), BENCH, BARREL, CHEST],
   temple: [W('shrine_z1', 'altar', 'B', 0.9), W('int_chest', 'chest', 'BSC', 0.8), BENCH, BENCH, BENCH, BENCH, W('int_candelabra', 'store', 'C'), W('int_candelabra', 'store', 'C'), RUG, CANDLE, CANDLE],
-  barracks: [BED, BED, BED, W('haystack', 'bed', 'SC', 0.42), CHEST, W('int_cupboard', 'store', 'BS'), TABLE(2), W('prop_barricade', '', 'F', 0.5)], // dortoir : trois lits, une paillasse, le coffre de la chambrée (barracks.bunkFor)
+  barracks: [BED, BED, BED, W('int_straw_bed', 'bed', 'CS'), CHEST, W('int_cupboard', 'store', 'BS'), TABLE(2), W('prop_barricade', '', 'F', 0.5)], // dortoir : trois lits, une paillasse, le coffre de la chambrée (barracks.bunkFor)
   prison: [BED, BED, W('prop_portcullis', 'store', 'B', 0.95), TABLE(1), CHEST],
   bathhouse: [W('prop_well', 'store', 'C', 0.8), HEARTH, W('prop_well', 'store', 'C', 0.8), BENCH, BENCH],
   mill: [W('mill', 'store', 'B', 0.75), CRATE, BARREL, BED, TABLE(1)],
   herbalist: [W('int_alchemy_table', 'alch', 'BS'), BOOKS, CUP, BED, TABLE(2), W('mushroom_cluster_01', '', 'F', 0.6), RUG],
-  stable: [W('haystack', 'store', 'C', 0.5), W('prop_crate_02', 'store', 'BS'), BARREL, W('haystack', 'bed', 'SC', 0.42), BENCH],
+  stable: [W('haystack', 'store', 'C', 0.8), W('prop_crate_02', 'store', 'BS'), BARREL, W('int_straw_bed', 'bed', 'CS'), BENCH],
   black_market: [W('prop_crate_02', 'store', 'C'), W('int_table_wood', 'bar', 'B'), CHEST, TABLE(1), CRATE, RUG, W('int_candelabra', '', 'F')],
   workshop: [W('int_table_wood', 'store', 'B', 1.1), CRATE, BARREL, BENCH, W('woodpile', 'store', 'SF', 0.6), CANDLE],
-  granary: [W('haystack', 'store', 'C', 0.5), CRATE, BARREL, W('prop_crate_02', 'store', 'SF'), BENCH],
+  granary: [W('haystack', 'store', 'C', 0.8), CRATE, BARREL, W('prop_crate_02', 'store', 'SF'), BENCH],
   store: [W('prop_crate_02', 'store', 'C'), CRATE, BENCH, W('prop_barrel_02', 'store', 'CF'), CHEST, CANDLE],
-  barn: [W('haystack', 'store', 'C', 0.55), W('haystack', 'store', 'C', 0.5), CRATE, BENCH],
+  barn: [W('haystack', 'store', 'C', 0.8), W('haystack', 'store', 'C', 0.8), CRATE, BENCH],
   shed: [W('woodpile', 'store', 'CS', 0.7), CRATE, BENCH]
 };
 // Ce que le rang du bourg ajoute (r.grade, room_profile.js), après le plan et seulement s'il reste de la place : [grade minimal, meuble].
