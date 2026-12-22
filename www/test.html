@@ -2083,8 +2083,9 @@ await test('Routes lisibles : chaussée large, accotements dégagés, jalons, se
   const keys = new Set(R.flatMap((t) => Object.keys(t.batch))); assert(keys.has('prop_lantern') && keys.has('pillar_broken') && keys.has('rubble_pile'), 'bornes + lanternes + cairns');
   for (const x of M.settle_sites.SITES.filter((q) => q.path)) assert(x.path.length >= 6 && x.props.some((p) => p.k === 'signpost'), x.key + ' sentier + poteau');
 });
-await test('Chemins : rues de village et sentiers en terre battue, routes, places et villes à plan pavées', () => {
+await test('Chemins : rues de village et sentiers en terre battue, routes, places et villes à plan pavées', async () => {
   const T = M.settlement, TC = T.TC, lane = T.townCell.lane, near = (t, d) => { const o = []; for (let y = t.y - t.r - d; y <= t.y + t.r + d; y++) for (let x = t.x - t.r - d; x <= t.x + t.r + d; x++) if (Math.hypot(x - t.x, y - t.y) <= t.r + d) o.push([Math.round(x), Math.round(y)]); return o; };
+  const GM = await import(SRC + 'gfx_materials.js'), TX = await import(SRC + 'gfx_textures.js'), msrc = await src('gfx_materials'); assert(GM.SURF_KIND.lane >= TX.KINDS.length && msrc.includes('step(' + (GM.SURF_KIND.lane - 0.5) + ', _k)'), 'la terre battue a son propre genre de sol, pas celui d\'une texture de l\'atlas (litière de feuilles)');
   for (const t of T.SETTLEMENTS) {
     const st = near(t, 0).filter(([x, y]) => T.townCell(x, y) === TC.STREET), n = st.filter(([x, y]) => lane(x, y)).length;
     if (t.plan) assert(n === 0, t.key + ' : rues d\'une ville à plan pavées ' + n); else if (t.kind !== 'cross') assert(st.length > 4 && n === st.length, t.key + ' : rues de village en terre ' + n + '/' + st.length);
@@ -10848,7 +10849,7 @@ await test('Ondes sonores : le son est ce qu\'entend le héros (bulle d\'écoute
     AS.spatialIn(A, node(), 8, 1, 0); AS.spatialIn(A, node(), 8, 1, 0, 1, false, 1, 0.7);
     assert(got.length === 1 && got[0][0] === 8 && got[0][6] === 1 && Math.abs(got[0][4] - 0.7) < 1e-6, 'spatialIn -> onde ' + JSON.stringify(got));
     // bulle d'écoute : dans la bulle tel quel, dehors très atténué et sourd, toujours en surround (panoramique 3D)
-    AS.SP.range = 20; AS.SP.lx = AS.SP.lz = 0; const cin = AS.spatialIn(A, node(), 8, 1, 0, 1, true), cout = AS.spatialIn(A, node(), 0, 1, 40, 1, true);
+    AS.SP.range = 20; AS.SP.lx = AS.SP.lz = 0; AS.SP.wind = null; const cin = AS.spatialIn(A, node(), 8, 1, 0, 1, true), cout = AS.spatialIn(A, node(), 0, 1, 40, 1, true);
     assert(cin.in.gain.value === 1 && Math.abs(cout.in.gain.value - H.HEARD.out[0]) < 1e-6 && cout.lp.frequency.value <= H.HEARD.out[1] && cin.lp.frequency.value > 5000 && cout.p.positionZ.value === 40, 'bulle : dedans ' + cin.in.gain.value + ', dehors ' + cout.in.gain.value + ' ' + cout.lp.frequency.value + ' Hz');
     // l'oreille du héros : la bulle suit son oreille, endormi le monde s'étouffe
     const tn = () => ({ value: 0, setTargetAtTime(v) { this.value = v; }, connect() {} }), au = () => ({ gain: tn(), frequency: tn(), Q: tn(), connect() {} });
@@ -11326,10 +11327,12 @@ await test('v22.1 — Éléments (Eau, Feu, Air/Vent) & dégradation temporelle 
   const EW = M.elem_water, EP = M.elem_phys, ED = M.elem_decay, G = M.grid;
   const s = createWorldState(7); M.collide.installCollide(s, G.getCell);
   s.minute = 13 * 60; s.weather = 0; s.season = 0;
-  const hero = spawn(s, { gridX: 0, gridY: 0, bitFlags: FL.PLAYER | FL.ALIVE }); s.playerIdx = hero;
+  let D0 = 0; while ((M.grid.getCell(s.grid, D0, 0) & 15) === 4 || (M.grid.getCell(s.grid, D0 + 1, 0) & 15) === 4) D0++; // la case (0, 0) de la graine 7 est une mare : premier sol sec à l'est
+  const hero = spawn(s, { gridX: D0, gridY: 0, bitFlags: FL.PLAYER | FL.ALIVE }); s.playerIdx = hero;
   s.ext[hero] = { perks: [], traits: [], inv: { meat: 2, bread: 1 }, gear: { weapon: 'fists', armor: null }, spells: {}, points: 0 };
   // Limite mi-corps exacte
   assert(EW.maxWadeDepth(1.7) === 0.85, 'gué max = moitié du corps (0.85 m)');
+  { let n = 0, pool = 0, bad = 0; const o = {}; for (let y = -200; y < 200; y += 5) for (let x = -200; x < 200; x += 5) { if ((G.getCell(s.grid, x, y) & 15) !== 4) continue; n++; const d = EW.waterDepthAt(s, x, y), b = M.biome.sampleBiome(7, x, y, o); if (!(d > 0) || (b.rv && d <= 0.85)) bad++; if (!b.rv && b.e >= 0.2 && (b.b === M.biome.BIOME.MARSH || b.b === M.biome.BIOME.BOG)) { pool++; if (d > 0.85) bad++; } } assert(n > 200 && pool > 5 && !bad, 'profondeur lue partout : rivière profonde, mare de marais guéable (' + bad + ' fautes sur ' + n + ' cases d\'eau, ' + pool + ' de mare)'); }
   // Trouve une eau peu profonde (berge/mare) et une eau profonde (lac/rivière)
   let shallow = null, deep = null;
   for (let y = -80; y <= 80 && (!shallow || !deep); y++) {
@@ -11342,7 +11345,7 @@ await test('v22.1 — Éléments (Eau, Feu, Air/Vent) & dégradation temporelle 
   }
   assert(shallow && deep, 'trouve berge peu profonde et eau profonde');
   setNpc(s, hero, { gridX: shallow[0] + 1, gridY: shallow[1] }); assert(EW.waterWalkable(s, shallow[0], shallow[1]) && !M.collide.blockedAt(s, shallow[0], shallow[1], hero) && EW.waterDrag(s, shallow[0], shallow[1]) < 1, 'eau <= mi-corps accessible à pied avec freinage');
-  setNpc(s, hero, { gridX: deep[0] + 1, gridY: deep[1] }); assert(!EW.waterWalkable(s, deep[0], deep[1]) && M.collide.blockedAt(s, deep[0], deep[1], hero), 'eau > mi-corps bloque la marche'); setNpc(s, hero, { gridX: 0, gridY: 0 });
+  setNpc(s, hero, { gridX: deep[0] + 1, gridY: deep[1] }); assert(!EW.waterWalkable(s, deep[0], deep[1]) && M.collide.blockedAt(s, deep[0], deep[1], hero), 'eau > mi-corps bloque la marche'); setNpc(s, hero, { gridX: D0, gridY: 0 });
   // Humidité nourrit la végétation près de l'eau
   assert(EW.moistureAt(s, shallow[0], shallow[1]) >= 0.8, 'eau persistante = humidité max');
   // Flaques temporaires : créées dans un creux, s'évaporent au soleil + vent tandis que le lac persiste
@@ -11363,7 +11366,7 @@ await test('v22.1 — Éléments (Eau, Feu, Air/Vent) & dégradation temporelle 
   assert((s.ext[hero].inv.rot | 0) >= 1 && s.ext[hero].inv.meat === 1, 'viande périe convertie en rot');
   // Humidité du personnage sèche avec soleil/vent/feu
   ED.addWetness(s, hero, 0.7);
-  EP.lightFire(s, 1, 0, 80);
+  EP.lightFire(s, D0 + 1, 0, 80);
   for (let k = 0; k < 20; k++) ED.stepDryActors(s, 20);
   assert(ED.wetnessOf(s, hero) < 0.1, 'personnage séché près du feu et au soleil');
 });
@@ -11484,7 +11487,8 @@ await test('Assets v22.2 : modèles, eau et sol humide, feu, vapeur, vent, inter
   assert(wet.hk > dry.hk && wet.dk > dry.dk && wet.ro < dry.ro, 'humide : herbe plus haute et plus dense (' + dry.hk.toFixed(2) + ' -> ' + wet.hk.toFixed(2) + ')');
   assert(FH.hydroAt({}, 0, 0) === -1, 'sans monde : pas d\'humidité (repli du biome)');
   const s = createWorldState(7); M.collide.installCollide(s, G.getCell); s.minute = 12 * 60; s.weather = 0;
-  const hero = spawn(s, { gridX: 0, gridY: 0, bitFlags: FL.PLAYER | FL.ALIVE }); s.playerIdx = hero;
+  let D0 = 0; while ((M.grid.getCell(s.grid, D0, 0) & 15) === 4 || (M.grid.getCell(s.grid, D0 + 1, 0) & 15) === 4) D0++; // la case (0, 0) de la graine 7 est une mare : premier sol sec à l'est
+  const hero = spawn(s, { gridX: D0, gridY: 0, bitFlags: FL.PLAYER | FL.ALIVE }); s.playerIdx = hero;
   s.ext[hero] = { perks: [], traits: [], inv: { meat: 2 }, gear: { weapon: 'fists', armor: null }, spells: {}, points: 0 };
   let shallow = null, deep = null;
   for (let y = -90; y <= 90 && (!shallow || !deep); y++) for (let x = -90; x <= 90 && (!shallow || !deep); x++) {
@@ -11492,7 +11496,7 @@ await test('Assets v22.2 : modèles, eau et sol humide, feu, vapeur, vent, inter
     if (!shallow && d >= 0.3 && d <= 0.8) shallow = [x, y]; if (!deep && d > 1.2) deep = [x, y];
   }
   assert(shallow && deep, 'eau guéable et eau profonde trouvées');
-  const h1 = FH.hydroAt(s, shallow[0], shallow[1]), h0 = FH.hydroAt(s, 0, 0); assert(h1 >= 0.8 && FH.hydroAt(s, shallow[0], shallow[1]) === h1 && FH.hydroAt.size() >= 2, 'humidité lue au moteur, gardée en cache (' + h0.toFixed(2) + ' / ' + h1.toFixed(2) + ')');
+  const h1 = FH.hydroAt(s, shallow[0], shallow[1]), h0 = FH.hydroAt(s, D0, 0); assert(h1 >= 0.8 && FH.hydroAt(s, shallow[0], shallow[1]) === h1 && FH.hydroAt.size() >= 2, 'humidité lue au moteur, gardée en cache (' + h0.toFixed(2) + ' / ' + h1.toFixed(2) + ')');
   // Ce que le travail et les champs montrent
   assert(EL.fieldLook({ crop: null }) === 'prop_field_tilled' && EL.fieldLook({ crop: 'wheat', stage: 0.05 }) === 'prop_field_sprouts' && EL.fieldLook({ crop: 'wheat', stage: 0.9 }) === 'crop_stage3', 'champ : labouré, germé, puis épis');
   assert(EL.workLook({ active: 1, kind: 'mine', stage: 'extract' }) === 'prop_ore_vein_mined' && EL.workLook({ active: 1, kind: 'chop', stage: 'split' }) === 'prop_fresh_logs_pile' && EL.workLook({ active: 1, kind: 'mine', stage: 'chip' }) === '', 'travail : filon ouvert à l\'extraction, bûches au débitage, rien avant');
@@ -11503,10 +11507,10 @@ await test('Assets v22.2 : modèles, eau et sol humide, feu, vapeur, vent, inter
   assert(EL.windLevel.tier(0.34, 0) === 0 && EL.windLevel.tier(0.4, 0) === 1 && EL.windLevel.tier(0.9) === 2, 'paliers du vent avec marge (pas d\'oscillation au seuil)');
   // Gué : profondeur où l'on patauge, pas lourd dès 0,22 m
   setNpc(s, hero, { gridX: shallow[0], gridY: shallow[1] }); const wd = EL.wadeDepth(s, hero);
-  assert(wd >= EL.LOOK.wadeStep && AE.stepElemAudio.wade(s, shallow[0], shallow[1]) === 'step_wade' && AE.stepElemAudio.wade(s, 0, 0) === '', 'dans le gué (' + wd.toFixed(2) + ' m) : pas lourd ; au sec : pas ordinaire');
-  setNpc(s, hero, { gridX: 0, gridY: 0 }); assert(EL.wadeDepth(s, hero) === 0, 'au sec : pas de gerbe');
+  assert(wd >= EL.LOOK.wadeStep && AE.stepElemAudio.wade(s, shallow[0], shallow[1]) === 'step_wade' && AE.stepElemAudio.wade(s, D0, 0) === '', 'dans le gué (' + wd.toFixed(2) + ' m) : pas lourd ; au sec : pas ordinaire');
+  setNpc(s, hero, { gridX: D0, gridY: 0 }); assert(EL.wadeDepth(s, hero) === 0, 'au sec : pas de gerbe');
   // Signaux des événements du moteur
-  const out = EL.cueOf({ t: 'fire_out', x: 0, y: 0 }, s), drown = EL.cueOf({ t: 'fire_out', x: shallow[0], y: shallow[1] }, s);
+  const out = EL.cueOf({ t: 'fire_out', x: D0, y: 0 }, s), drown = EL.cueOf({ t: 'fire_out', x: shallow[0], y: shallow[1] }, s);
   assert(out.snd === 'el_fire_die' && out.fx === 'ash' && drown.snd === 'el_fire_quench' && drown.fx === 'steam', 'feu mort : cendres ; feu noyé : vapeur');
   assert(EL.cueOf({ t: 'work_stage', kind: 'chop', stage: 'fell' }, s).snd === 'work_axe_wood' && EL.cueOf({ t: 'work_stage', kind: 'chop', stage: 'notch' }, s) === null, 'le travail sonne quand l\'étape aboutit, pas au début');
   assert(EL.cueOf({ t: 'quota_done', idx: hero }, s).ui === 1 && EL.cueOf({ t: 'placed' }, s) === null, 'objectif du métier : signal d\'interface');

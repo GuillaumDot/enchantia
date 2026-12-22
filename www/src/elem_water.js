@@ -58,7 +58,7 @@ export function waterDepthAt(s, x, y) {
   const b = sampleBiome(s.seed, x, y, S);
   if (b.rv) {
     const rc = reliefCell(s.grid, x, y, RC);
-    return Math.max(WATER_PHYS.riverDepth, Math.max(0, rc.wl - rc.ground) + 0.75);
+    return Math.max(WATER_PHYS.riverDepth, (rc.water > rc.ground ? rc.water - rc.ground : 0) + 0.75);
   }
   if (b.e < 0.2) {
     // Lac ou mer dans son creux : peu profond près de la rive (0.18..0.82 m), profond au centre (0.9..2.4 m).
@@ -68,7 +68,7 @@ export function waterDepthAt(s, x, y) {
   }
   // Mare de marais / tourbière : eau stagnante peu profonde (guéable) ; bief / bassin maçonné de bourg : profond.
   const rc = reliefCell(s.grid, x, y, RC);
-  const bed = Math.max(0.25, rc.wl - rc.ground);
+  const bed = rc.water > rc.ground + 0.25 ? rc.water - rc.ground : 0.25;
   if (b.b === BIOME.MARSH || b.b === BIOME.BOG) return +Math.min(0.82, bed + hollowAt(s, x, y) * 0.25).toFixed(3);
   return +Math.max(1.05, bed + 0.6).toFixed(3);
 }

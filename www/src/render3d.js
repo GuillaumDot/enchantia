@@ -103,8 +103,8 @@ export function syncChunks(ctx, cache, cx, cy, force = false) {
     const v = getCell(cache, x, y), surf = v & 15, i = ((y & 63) << 6) | (x & 63), hy = ctx.hmap[i], wet = ctx.wmap[i] === ctx.wmap[i];
     const el = (v >> 4) & 7, moist = (v >> 7) & 7;
     addFloraCell(ctx, cache.seed, x, y, v, ctx.gmap[i]); // décor du biome posé sur la surface lissée
-    const kd = wet && surf !== 4 ? 1 : ctx.floraKind >= 0 ? ctx.floraKind : surf === 2 && townCell.lane(x, y) ? 10 : SURF_KIND[surf] ?? 2; // sous un pont : lit de rivière ; 10 : terre battue d'un sentier
-    writeSurfCell(x, y, kd, moist / 7, wet, el === 5 ? 255 : el === 2 ? 160 : 0); writeSurfCell.hard(x, y, kd === 0 || kd === 10);
+    const kd = wet && surf !== 4 ? 1 : ctx.floraKind >= 0 ? ctx.floraKind : surf === 2 && townCell.lane(x, y) ? SURF_KIND.lane : SURF_KIND[surf] ?? 2; // sous un pont : lit de rivière ; au-delà de l'atlas (11) : terre battue d'un sentier
+    writeSurfCell(x, y, kd, moist / 7, wet, el === 5 ? 255 : el === 2 ? 160 : 0); writeSurfCell.hard(x, y, kd === 0 || kd === SURF_KIND.lane);
     if (surf !== 4 && getCell.sidx(v) && ((v >> 20) & 3) && st < 256 && !(ctx.structSkip && ctx.structSkip(getCell.sidx(v)))) { // structures (murs, portes, feu de camp, meubles)
       const fire = ((v >> 21) & 1) && !((v >> 20) & 1), tall = (v >> 20) & 1;
       if (fire) { if (fc < 32) { ctx.fires[fc * 3] = x * C; ctx.fires[fc * 3 + 1] = hy + 0.5; ctx.fires[fc * 3 + 2] = y * C; fc++; } continue; } // feu : modèle + flammes (gfx_fire), plus de cube

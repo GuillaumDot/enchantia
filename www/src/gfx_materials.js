@@ -21,6 +21,7 @@ export const GLOBAL_UNIFORMS = {
 };
 // GridCell Surface (0..8) -> kind d'atlas : grass mud cobble basalt mud(berge) mud(ferme) stone snow wood
 export const SURF_KIND = [2, 1, 0, 4, 1, 1, 7, 5, 6, 7]; // 9 = dalles de ville (pierre de taille)
+SURF_KIND.lane = 11; // terre battue d'un sentier : au-delà des 11 textures de l'atlas (gfx_textures.KINDS), le sol la lit à part (10.5 dans le shader) ; 10 = litière de feuilles
 
 export function writeSurfCell(lx, ly, kind, moist01, water, tint) { // appelé par syncChunks (zéro allocation)
   const i = (((ly & 63) * SURF_MAP) + (lx & 63)) * 4;
@@ -123,11 +124,11 @@ vec2 _w = vWP.xz, _j = (vec2(vn2(_w * 1.3), vn2(_w * 1.3 + 17.)) - .5) * .95;
 vec4 _c = cellAt(_w + _j), _c2 = cellAt(_w - _j * .6);
 float _k = floor(_c.r * 255. + .5), _k2 = floor(_c2.r * 255. + .5);
 float _hc = hardAt(_w + _j * .3) + (vn2(_w * .45 + 9.) - .5) * .16, _rm = smoothstep(.43, .57, _hc), _lip = smoothstep(.14, .43, _hc) * (1. - _rm); // chaussée : couverture filtrée, bord continu et coins arrondis ; liseré d'herbe foulée
-float _pt = step(9.5, _k), _in = max(_pt, step(_k, .5)); // case de chemin : pavé (0) ou terre battue d'un sentier (10)
+float _pt = step(10.5, _k), _in = max(_pt, step(_k, .5)); // case de chemin : pavé (0) ou terre battue d'un sentier (11)
 if (_hc > .1 && _hc < 1.02) { vec2 _hg = vec2(hardAt(_w + vec2(.9, 0.)) - hardAt(_w - vec2(.9, 0.)), hardAt(_w + vec2(0., .9)) - hardAt(_w - vec2(0., .9)));
-  _hg = normalize(_hg + vec2(1e-4, 0.)) * 1.9; vec4 _co = cellAt(_in > .5 ? _w - _hg : _w + _hg); float _ko = floor(_co.r * 255. + .5), _io = max(step(9.5, _ko), step(_ko, .5));
-  if (_in > .5) { if (_io < .5) { _c = _co; _k = _ko; _in = 0.; } } else if (_io > .5) _pt = step(9.5, _ko); } // bord : le sol d'à côté sous le liseré, et le genre du chemin qui déborde
-if (_k > 9.5) _k = 1.; if (_k2 > 9.5) _k2 = 1.;
+  _hg = normalize(_hg + vec2(1e-4, 0.)) * 1.9; vec4 _co = cellAt(_in > .5 ? _w - _hg : _w + _hg); float _ko = floor(_co.r * 255. + .5), _io = max(step(10.5, _ko), step(_ko, .5));
+  if (_in > .5) { if (_io < .5) { _c = _co; _k = _ko; _in = 0.; } } else if (_io > .5) _pt = step(10.5, _ko); } // bord : le sol d'à côté sous le liseré, et le genre du chemin qui déborde
+if (_k > 10.5) _k = 1.; if (_k2 > 10.5) _k2 = 1.;
 vec3 _b0 = atlasTex(uAtlas, _k, _w).rgb, _al = mix(_b0, atlasTex(uAtlas, _k2, _w).rgb, .35 * step(.5, abs(_k - _k2)));
 _al = mix(_al, atlasTex(uAtlas, _k, _w.yx * 1.37 + 11.).rgb, smoothstep(.35, .65, vn2(_w * .15 + 3.)) * .5); // anti-répétition : 2e échantillon tourné
 _al *= mix(.8, 1.16, vn2(_w * .07) * .6 + vn2(_w * .23 + 5.) * .4); _al *= mix(vec3(1.), vec3(1.07, 1., .84), smoothstep(.55, .8, vn2(_w * .11 + 31.)) * .6); // macro-variation (taches sèches)

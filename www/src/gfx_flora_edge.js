@@ -107,6 +107,6 @@ function verge(F, ctx, x, y, gy, b, st, own) {
     }
     if (u > (own ? 0.55 : 0.7)) continue;
     const p = meadowPatch(ctx.state ? ctx.state.seed : 0, x, y, P);
-    strip(F, ctx, x, y, gy, b, 310 + i * 20, d[0], d[1], 0.78, 1, own ? 0.7 : 1.05, hc(x, y, 304 + i) < (0.2 + 0.5 * p.fl) * BLOOM ? 1 + (p.fl > 0.4 ? 1 : 0) : 0, p.hue);
+    strip(F, ctx, x, y, gy, b, 310 + i * 20, d[0], d[1], 0.42, 1, own ? 0.7 : 1.05, hc(x, y, 304 + i) < (0.2 + 0.5 * p.fl) * BLOOM ? 1 + (p.fl > 0.4 ? 1 : 0) : 0, p.hue);
   }
 }
