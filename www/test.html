@@ -4159,7 +4159,9 @@ await test('Liens : on découvre les PNJ en leur parlant, Némésis dans les deu
     Bd.renderBonds(el, app, 1); assert(/Rescapée/.test(el.textContent) && el.querySelector('.bd-memo'), 'page des alliés jurés, souvenir daté');
     const s0 = createWorldState(5); spawn(s0, { bitFlags: FL.PLAYER }); Bd.renderBonds(el, { state: s0, ctx: {} }, 0); assert(el.querySelector('.bd-empty'), 'page vide : une phrase qui dit quoi faire');
     const bk = Bk.createBarks({}); bk.s = s; const mk = (i) => ({ userData: { entityId: i + 1 }, visible: true });
-    Bk.showBark(bk, mk(u), 'Hm.'); Bk.showBark(bk, mk(v), 'Salut.');
+    const at = (i) => { const n = getNpc(s, i, {}); return { gridX: n.gridX, gridY: n.gridY }; }, me = at(s.playerIdx), was = [u, v].map(at);
+    [u, v].forEach((i) => setNpc(s, i, { gridX: me.gridX + 40, gridY: me.gridY })); Bk.showBark(bk, mk(u), 'Hm.'); assert(!bk.slots.some((x) => x.life > 0), 'dit hors de portée d\'oreille : pas de bulle');
+    [u, v].forEach((i, k) => setNpc(s, i, { gridX: me.gridX + 1, gridY: me.gridY + k })); Bk.showBark(bk, mk(u), 'Hm.'); Bk.showBark(bk, mk(v), 'Salut.'); [u, v].forEach((i, k) => setNpc(s, i, was[k])); // tout près du héros
     assert(bk.slots[0].n.textContent === '' && bk.slots[1].n.textContent !== '' && bk.slots[0].d.className === 'bark', 'bulle : le prénom sous la parole seulement s\'il est connu');
     bk.layer.remove();
     const Kn = await import(SRC + 'ui_ken.js'), ap = { state: s, ctx: {} }; // la fiche du regard : ce que tu vois de lui, ce que tu sais
