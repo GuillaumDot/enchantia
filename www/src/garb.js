@@ -32,7 +32,7 @@ export const GARB = Object.freeze([
 const OVER = { farmer: ['none', 'none', 'tunic', 'apron'], merchant: ['vest', 'tunic', 'vest'], carter: ['vest', 'tunic', 'none'], hunter: ['vest', 'vest', 'tunic'], scout: ['vest', 'tunic'],
   bandit: ['rags', 'rags', 'vest', 'tunic'], raider_bow: ['rags', 'vest'] };
 const HATTED = /^(farmer|merchant|carter|beggar|hunter|scout|scholar)$/, DYED = /^(farmer|merchant|carter|hunter|scout|scholar|smith|child)$/;
-const GOLD = 0x9a7a3a, FUR = 0x4a3a2c, MAIL_HOOD = 0x6a6e74;
+const GOLD = 0x9a7a3a, FUR = 0x4a3a2c;
 
 // Ajuste L (npc_look) : étoffes du pays, coiffe, cape au froid, galon ou pièces selon la richesse, puis l'équipement porté.
 export function garbLook(L, npc, ext) {
@@ -56,11 +56,11 @@ export function garbLook(L, npc, ext) {
   if (!g || role === 'child' || role === 'beast') return L;
   // L'équipement porté se voit tel qu'il est (PNJ comme héros) : pas de bouclier sans bouclier, pas de maille sous un gambison.
   if (!me && role !== 'wanderer') {
-    const a = g.armor && armOf(g.armor); L.armor = a ? a.look | 0 : 0; L.gloves = L.armor >= 2 || role === 'hunter' ? 1 : 0;
-    if (a && a.fur) { L.fur = 1; if (!L.cloak) L.cloak = FUR; }
+    const a = g.armor && armOf(g.armor); L.armor = a ? a.look | 0 : 0; L.armK = a ? a.base : null; L.gloves = L.armor >= 2 || role === 'hunter' ? 1 : 0;
+   
   }
   L.off = g.off && armOf(g.off) && !(armOf(g.weapon) || {}).two ? 'wpn_shield' : null; // bocle, écu, pavois : même socle (gfx_arms en donnera la forme)
   const hm = g.head && HELMS[String(g.head).slice(5)];
-  if (hm) { L.head = hm.look; if (g.head === 'helm_coif') L.headCol = MAIL_HOOD; } // camail : capuche de mailles
+  if (hm) L.head = hm.look; // chaque coiffe a son modèle (human_rig.humanPieces)
   return L;
 }

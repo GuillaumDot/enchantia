@@ -14,7 +14,9 @@ import { gearShow } from './gfx_gear_show.js'; import { gearPack } from './gear_
 
 const cache = new Map(), REG10 = new Map(), SPHERE = new THREE.Sphere(new THREE.Vector3(0, 0.9, 0), 1.3); // sphère fixe : poses couchées comprises
 let loader = null;
-const HIDE_HAIR = /^(hood|cowl|kettle|nasal|horned|skullcap|fur)$/;
+const HIDE_HAIR = /^(hood|cowl|kettle|nasal|horned|skullcap|fur|coif|bascinet|greathelm)$/;
+// Armures qui ont leur modèle à elles : pièces portées ; les autres (gambison, mailles, harnois) suivent le rang L.armor.
+const OWN = { leather: ['hm_leather'], hide: ['hm_hide'], scale: ['hm_scale'], brigandine: ['hm_brigandine', 'hm_pauldrons_leather'] };
 const METAL = /iron|plate|mail|blade|metal|steel/i, SOFT = /leather|strap|fittings|cloth|glass/i;
 
 export function loadHumanGlb(key) { // { scene, clips } | null (404 : repli silencieux)
@@ -32,9 +34,9 @@ export function humanPieces(L) { // champs look (npc_look.js) -> clés hm_* (tab
   const f = L.sex ? '_f' : '', P = [], head = L.head && L.head !== 'none' ? L.head : null, hair = L.hair && L.hair.style, a = L.armor | 0;
   if (head) P.push('hm_' + head);
   if (hair && hair !== 'bald' && !(head && HIDE_HAIR.test(head))) P.push('hm_hair_' + (hair === 'topknot' && /^(cap|bandana)$/.test(head) ? 'short' : hair));
-  if (L.beard && L.beard !== 'none') P.push('hm_beard_' + L.beard);
+  if (L.beard && L.beard !== 'none' && head !== 'greathelm') P.push('hm_beard_' + L.beard);
   if (L.over && L.over !== 'none') P.push('hm_' + L.over + (L.over === 'robe' ? f : ''));
-  if (a === 1) P.push('hm_gambeson' + f); else if (a === 2) P.push('hm_mail' + f, 'hm_pauldrons_leather'); else if (a >= 3) P.push('hm_plate', 'hm_pauldrons_plate', 'hm_greaves');
+  if (a && OWN[L.armK]) P.push(...OWN[L.armK]); else if (a === 1) P.push('hm_gambeson' + f); else if (a === 2) P.push('hm_mail' + f, 'hm_pauldrons_leather'); else if (a >= 3) P.push('hm_plate' + f, 'hm_pauldrons_plate', 'hm_greaves');
   if (L.gloves) P.push('hm_gloves');
   if (L.cloak) P.push(L.fur ? 'hm_cloak_fur' : 'hm_cloak');
   if (L.back && L.back !== 'none') P.push('hm_' + L.back);

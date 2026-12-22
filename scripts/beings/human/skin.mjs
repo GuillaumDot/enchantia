@@ -19,7 +19,8 @@ export function makeWeights(B, J, m = 1) {
     const along = (o, e, w) => { const dx = e[0] - o[0], dy = e[1] - o[1], dz = e[2] - o[2], l = Math.hypot(dx, dy, dz); return ss(-w, w, ((x - e[0]) * dx + (y - e[1]) * dy + (z - e[2]) * dz) / l); };
     const t1 = along(A, P, (arm ? 0.038 : 0.05) * m), t2 = along(P, Q, (arm ? 0.022 : 0.03) * m) * t1; out.push([a, (1 - t1) * k], [b, (t1 - t2) * k], [c, t2 * k]); };
   return (x, y, z, o = {}) => {
-    const out = [], dT = Math.min(dist('Torso', x, y, z), dist('Head', x, y, z)), dL = LIMBS.map((L) => ((L[0] === 'A' ? o.arms : o.legs) === false ? 1e9 : dist(L, x, y, z))), dm = Math.min(...dL); let rest = 1;
+    const out = [], skirt = o.legs === false ? Math.min(...LIMBS.filter((L) => L[0] !== 'A').map((L) => dist(L, x, y, z))) : 1e9; // une jupe est au tronc même loin du bassin : sinon son bas suivait la main
+    const dT = Math.min(dist('Torso', x, y, z), dist('Head', x, y, z), skirt), dL = LIMBS.map((L) => ((L[0] === 'A' ? o.arms : o.legs) === false ? 1e9 : dist(L, x, y, z))), dm = Math.min(...dL); let rest = 1;
     for (const L of LIMBS) {
       const arm = L[0] === 'A', d = dL[LIMBS.indexOf(L)]; if (d > 1e8) continue;
       const A = J[LIMB[L][0]], e = dT - d, b = (arm ? 0.034 : 0.045) * m, far = Math.hypot(x - A[0], (y - A[1]) * (arm ? 1 : 0.8), z - A[2]) / m, near = 1 - ss(arm ? 0.11 : 0.15, arm ? 0.17 : 0.23, far);

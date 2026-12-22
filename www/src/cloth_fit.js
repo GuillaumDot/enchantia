@@ -14,7 +14,7 @@
 // au bord du dos (half, edge). Aux épaules, le manteau suit à moitié le haut du bras qui se lève (arm).
 // Robe : la jupe suit la cuisse de son côté, et son bas (shin : haut, bas, part) le mollet : le talon qui recule ne sort plus du dos.
 const ROBE = { top: 0.94, bot: 0.78, w: 1, half: 0.07, shin: [0.52, 0.36, 1] }, SKIRT = { top: 0.94, bot: 0.78, w: 1, half: 0.07 };
-export const FIT = Object.freeze({ hm_tabard: SKIRT, hm_apron: SKIRT, hm_robe: ROBE, hm_robe_f: ROBE, hm_tunic: SKIRT, hm_gambeson: SKIRT, hm_gambeson_f: SKIRT, hm_mail: SKIRT, hm_mail_f: SKIRT, hm_vest: SKIRT, hm_rags: SKIRT,
+export const FIT = Object.freeze({ hm_tabard: SKIRT, hm_apron: SKIRT, hm_robe: ROBE, hm_robe_f: ROBE, hm_tunic: SKIRT, hm_gambeson: SKIRT, hm_gambeson_f: SKIRT, hm_mail: SKIRT, hm_mail_f: SKIRT, hm_vest: SKIRT, hm_rags: SKIRT, hm_leather: SKIRT, hm_hide: SKIRT, hm_scale: SKIRT, hm_brigandine: SKIRT,
   hm_cloak: { cape: 1, top: 1.34, mid: 1.23, bot: 1.12, half: 0.215, edge: -0.15, arm: 0.5 }, hm_cloak_fur: { cape: 1, top: 1.34, mid: 1.23, bot: 1.12, half: 0.215, edge: -0.15, arm: 0.5 } });
 const DONE = new WeakSet();
 const armOf = (SI, SW, i, ARM) => { let a = 0; for (let k = 0; k < 4; k++) if (ARM.has(SI.getComponent(i, k))) a += SW.getComponent(i, k); return a; }; // part de bras et de main du modèle

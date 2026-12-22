@@ -28,7 +28,7 @@ const r = await g.page.evaluate(async ([keys, COLS, cw, ch, TOP, GAIT, T, BG]) =
   const BQ = await import('./src/beast_quad.js').catch(() => null), BC = await import('./src/body_col.js').catch(() => null), BD = await import('./src/body_data.js').catch(() => null);
   const rows = Math.ceil(keys.length / COLS), W = COLS * cw, H = rows * ch, cv = document.getElementById('c');
   const rd = new THREE.WebGLRenderer({ canvas: cv, antialias: true, preserveDrawingBuffer: true }); rd.setSize(W, H); rd.setPixelRatio(window.devicePixelRatio); rd.setClearColor(parseInt(BG, 16)); rd.setScissorTest(true);
-  rd.outputColorSpace = THREE.SRGBColorSpace;
+  rd.outputColorSpace = THREE.SRGBColorSpace; (await import('/src/gfx_grade.js')).installGrade(rd); rd.toneMappingExposure = 0.9; // étalonnage du jeu
   const scene = new THREE.Scene(); scene.add(new THREE.HemisphereLight(0xfff0d8, 0x4a4038, 2.0)); const sun = new THREE.DirectionalLight(0xffffff, 2.6); sun.position.set(3, 5, 4); scene.add(sun);
   const ground = new THREE.Mesh(new THREE.CircleGeometry(1, 48), new THREE.MeshBasicMaterial({ color: 0x2c323c })); ground.rotation.x = -Math.PI / 2;
   const ring = new THREE.Mesh(new THREE.RingGeometry(0.97, 1, 48), new THREE.MeshBasicMaterial({ color: 0xffb040 })); ring.rotation.x = -Math.PI / 2; ring.position.y = 0.004;

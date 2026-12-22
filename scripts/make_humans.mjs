@@ -1,12 +1,15 @@
 #!/usr/bin/env node
 // scripts/make_humans.mjs — Atelier des humains : corps (homme, femme, enfants, nourrisson), armures, casques, habits, coiffures.
-//   node scripts/make_humans.mjs [clés] [--dir www/models] [--from dossier des modèles d'origine]     sans clé : tout
+//   node scripts/make_humans.mjs [clés] [--dir www/models] [--from dossier des modèles d'origine] [--jobs 4]     sans clé : tout
+//   clés : human_base_m …, hm_tunic … (les deux niveaux de détail), ou les mots corps, habits
 // Le squelette, les prises et les clips viennent du fichier déjà servi (hglb.graft) ; seule la peau est refaite. Modules : scripts/beings/human/.
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { man, woman, child, ADULT, CHILD } from './beings/human/flesh.mjs';
 import { buildBody } from './beings/human/body.mjs';
 import { writeFace } from './beings/human/face.mjs';
+import { spawn } from 'node:child_process';
+import { WEAR, sewPiece } from './beings/human/wear/build.mjs';
 
 const argv = process.argv.slice(2), opt = (k, d) => { const i = argv.indexOf(k); if (i < 0) return d; const v = argv[i + 1]; argv.splice(i, 2); return v; };
 const ROOT = path.join(path.dirname(fileURLToPath(import.meta.url)), '..'), DIR = path.resolve(opt('--dir', path.join(ROOT, 'www/models'))), FROM = path.resolve(opt('--from', path.join(ROOT, 'www/models')));
@@ -15,10 +18,16 @@ const BODY = {
   human_base_m: { sheet: man, tris: 5200, face: 'adult_m' }, human_base_m_lod1: { sheet: man, tris: 1700 }, human_base_f: { sheet: woman, tris: 5200, unit: 17 / 18, face: 'adult_f' }, human_base_f_lod1: { sheet: woman, tris: 1700, unit: 17 / 18 },
   human_child: { sheet: () => child(), tris: 2300, kid: 1, face: 'child' }, human_child_f: { sheet: () => child(true), tris: 2300, kid: 1, face: 'child_f' },
 };
-const want = argv.filter((a) => a[0] !== '-'), run = (k) => !want.length || want.includes(k);
-for (const k in BODY) {
-  if (!run(k)) continue; const d = BODY[k], t = Date.now(), f = path.join(FROM, k + '.glb');
+const JOBS = +opt('--jobs', 0) || 0, words = argv.filter((a) => a[0] !== '-'), all = [...Object.keys(BODY), ...Object.keys(WEAR)], want = words.length ? all.filter((k) => words.includes(k) || words.includes(k in BODY ? 'corps' : 'habits')) : all;
+for (const w of words) if (!/^(corps|habits)$/.test(w) && !all.includes(w)) { console.error('clé inconnue : ' + w); process.exit(1); }
+if (JOBS > 1) { // autant de processus que demandé, chacun ses pièces
+  const L = Array.from({ length: JOBS }, () => []); want.forEach((k, i) => L[i % JOBS].push(k));
+  const codes = await Promise.all(L.filter((l) => l.length).map((l) => new Promise((res) => spawn(process.execPath, [fileURLToPath(import.meta.url), ...l, '--dir', DIR, '--from', FROM], { stdio: 'inherit' }).on('exit', res)))); process.exit(codes.some((c) => c) ? 1 : 0);
+}
+for (const k of want) {
+  const t = Date.now(), said = (r, n) => console.log(`${n} : ${r.tris} triangles, ${r.verts} sommets, ${(r.bytes / 1024).toFixed(0)} Ko, ${((Date.now() - t) / 1000).toFixed(1)} s`);
+  if (WEAR[k]) { for (const lod of [0, 1]) said(sewPiece(k, lod, FROM, DIR), k + (lod ? '_lod1' : '')); continue; }
+  const d = BODY[k], f = path.join(FROM, k + '.glb');
   const r = buildBody({ src: f, morphSrc: path.join(FROM, k.replace('_lod1', '') + '.glb'), out: path.join(DIR, k + '.glb'), B: d.sheet(), J: d.kid ? CHILD : ADULT, h: d.kid ? 0.0028 : 0.004, tris: d.tris, m: d.kid ? 0.58 : 1, unit: d.unit, bind: !!d.kid, weight: d.kid ? small : head });
-  if (d.face) writeFace(d.face, r, path.join(DIR, '../textures/humans', `face_${d.face}_albedo.webp`));
-  console.log(`${k} : ${r.tris} triangles, ${r.verts} sommets, ${(r.bytes / 1024).toFixed(0)} Ko, ${((Date.now() - t) / 1000).toFixed(1)} s`);
+  if (d.face) writeFace(d.face, r, path.join(DIR, '../textures/humans', `face_${d.face}_albedo.webp`)); said(r, k);
 }

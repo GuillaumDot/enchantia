@@ -6473,7 +6473,18 @@ await test('Armes, armures et tenues : 26 armes de plus, chacune décrite, forg�
   for (let id = 1; id <= 60; id++) { if (look(id, 10, 5).head === 'straw') straw++; if (look(id, 7, 5).cloak) fur++; if (GB.GARB[0].dye.includes(look(id, 0, 5).overCol)) dyedCity++; if (GB.GARB[3].dye.includes(look(id, 3, 5).overCol)) dyedHam++; }
   assert(straw >= 15 && fur >= 15 && dyedCity > dyedHam, `paille ${straw}, fourrure ${fur}, teint ${dyedCity} contre ${dyedHam}`);
   const lg = look(5, 0, 0, { weapon: 'halberd_iron', armor: 'brigandine_iron', head: 'helm_coif' }), ls = look(5, 0, 0, { weapon: 'sword_iron', armor: 'gambeson_wood', off: 'buckler_iron' });
-  assert(lg.armor === 2 && !lg.off && lg.head === 'hood' && lg.headCol === 0x6a6e74 && ls.armor === 1 && ls.off === 'wpn_shield', 'ce qu\'on porte se voit : brigandine, camail, bocle ; pas de bouclier fantôme');
+  assert(lg.armor === 2 && !lg.off && lg.head === 'coif' && lg.armK === 'brigandine' && ls.armK === 'gambeson' && ls.armor === 1 && ls.off === 'wpn_shield', 'ce qu\'on porte se voit : brigandine, camail, bocle ; pas de bouclier fantôme');
+});
+await test('Armures et coiffes modelées : chacune son modèle, sa couche, sa jupe qui suit la cuisse', async () => {
+  const im = (m) => M[m] || import(SRC + m + '.js'), [A, LF, CF, HR, MF, L] = await Promise.all(['arms', 'layer_fit', 'cloth_fit', 'human_rig', 'asset_manifest', 'npc_look'].map(im)), hair = { style: 'short' };
+  const bases = Object.keys(A.ARMOR_INFO).filter((b) => (A.ARMOR_INFO[b].look | 0) > 0), of = (o) => HR.humanPieces({ hair, beard: 'full', ...o }), first = bases.map((b) => of({ armor: A.ARMOR_INFO[b].look, armK: b })[2]);
+  assert(bases.length === 7 && new Set(first).size === 7 && bases.every((b, i) => first[i] === 'hm_' + b), 'un modèle par armure : ' + first.join());
+  const heads = Object.keys(A.HELMS).map((h) => A.HELMS[h].look); assert(new Set(heads).size === heads.length, 'un modèle par coiffe : ' + heads.join());
+  const keys = [...first, 'hm_plate_f', ...heads.map((h) => 'hm_' + h)], bad = keys.filter((k) => !MF.ASSET_MANIFEST[k] || !LF.layerOf(k)); assert(!bad.length, 'inscrites au catalogue et rangées dans les couches : ' + bad.join());
+  assert(['leather', 'hide', 'scale', 'brigandine', 'gambeson', 'mail'].every((k) => CF.FIT['hm_' + k]), 'la jupe de chaque armure souple suit la cuisse');
+  assert(!of({ head: 'greathelm' }).some((k) => /hair|beard/.test(k)) && of({ head: 'coif' }).includes('hm_beard_full') && of({ armor: 3, sex: 1 }).includes('hm_plate_f'), 'le heaume cache cheveux et barbe ; harnois de femme');
+  if (globalThis.__readBin) for (const k of keys) for (const lod of ['', '_lod1']) { const b = await globalThis.__readBin(`models/${k}${lod}.glb`), n = new DataView(b.buffer, b.byteOffset).getUint32(12, true), g = JSON.parse(new TextDecoder().decode(b.subarray(20, 20 + n))), m = g.meshes[g.nodes.find((q) => q.mesh !== undefined).mesh];
+    assert(g.skins[0].joints.length >= 17 && m.extras.targetNames.join() === 'Thin,Stocky,Tall,Fat,Athletic,Belly,Shoulders,Old' && m.primitives.every((p) => p.targets.length === 8 && '_REGION' in p.attributes && 'JOINTS_0' in p.attributes && 'COLOR_0' in p.attributes), k + lod + ' : os, corpulences, régions'); }
 });
 await test('Habits sans conflit, corps sous l\'étoffe, cheveux et barbe qui poussent : chaque couche à sa place, la lame au feu de camp', async () => {
   const im = (m) => M[m] || import(SRC + m + '.js'), [WR, GR, L, E, SC] = await Promise.all(['wear', 'groom', 'npc_look', 'interact_env', 'sim_core'].map(im));

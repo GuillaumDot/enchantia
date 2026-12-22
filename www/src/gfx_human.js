@@ -84,7 +84,7 @@ function torso(L, k) { // corps fixe : buste, bassin, ceinture, surcouche, armur
 }
 
 function headParts(L, k) { // tête locale (centre du crâne) : visage, cheveux, barbe, coiffe
-  const s = k.skin, hc = k.hair.color, g = k.head, hm = k.metal;
+  const s = k.skin, hc = k.hair.color, g = { coif: 'skullcap', bascinet: 'skullcap', greathelm: 'nasal' }[k.head] || k.head, hm = k.metal;
   P(L, CYL(1, 1, 7), s, 0, -0.19, 0, 0.058, 0.16, 0.058);
   P(L, SPH(12, 10), s, 0, 0, 0, 0.13, 0.15, 0.14); P(L, SPH(), s, 0, -0.07, 0.03, 0.1 * (k.sex ? 0.9 : 1), 0.08, 0.1);
   P(L, BOX(), s, 0, -0.012, 0.142, 0.03, 0.06, 0.04, -0.25); for (const x of [-1, 1]) P(L, SPH(6, 5), s, x * 0.128, -0.005, 0, 0.018, 0.04, 0.03);

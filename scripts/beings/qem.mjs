@@ -1,7 +1,7 @@
 // scripts/beings/qem.mjs — Allègement d'un maillage fermé par fusion d'arêtes (erreur quadrique, Garland et Heckbert) : on fusionne
 // d'abord l'arête dont la disparition déforme le moins la surface ; les zones plates perdent leurs triangles, les courbes (museau,
 // pattes, oreilles) les gardent. weight(x, y, z) > 1 protège une zone (la tête). Une fusion qui retournerait un triangle ou pincerait
-// la surface (deux feuillets collés) est refusée. Déterministe.
+// la surface (deux feuillets collés) est refusée. rim > 0 : le maillage a des bords (habit coupé) ; ils gardent leur tracé. Déterministe.
 class Heap { // tas binaire sur (coût, id) ; les entrées périmées sont écartées à la sortie
   constructor() { this.c = []; this.i = []; }
   push(c, i) { const C = this.c, I = this.i; let k = C.length; C.push(c); I.push(i); while (k > 0) { const p = (k - 1) >> 1; if (C[p] <= c) break; C[k] = C[p]; I[k] = I[p]; k = p; } C[k] = c; I[k] = i; }
@@ -12,7 +12,7 @@ class Heap { // tas binaire sur (coût, id) ; les entrées périmées sont écar
   get size() { return this.c.length; }
 }
 
-export function decimate({ pos, tri }, target, { weight = null, reg = 1e-7 } = {}) {
+export function decimate({ pos, tri }, target, { weight = null, reg = 1e-7, rim = 0 } = {}) {
   const nv = pos.length / 3, nt = tri.length / 3, P = Float64Array.from(pos), F = Int32Array.from(tri), live = new Uint8Array(nt).fill(1), vf = Array.from({ length: nv }, () => []);
   const Q = new Float64Array(nv * 10), stamp = new Int32Array(nv), W = new Float64Array(nv).fill(1);
   const fn = (t, o) => { // normale (non normée) du triangle t
@@ -26,6 +26,10 @@ export function decimate({ pos, tri }, target, { weight = null, reg = 1e-7 } = {
     for (let j = 0; j < 3; j++) { const v = F[t * 3 + j]; vf[v].push(t); for (let k = 0; k < 10; k++) Q[v * 10 + k] += q[k]; }
   }
   if (weight) for (let v = 0; v < nv; v++) W[v] = weight(P[v * 3], P[v * 3 + 1], P[v * 3 + 2]);
+  const bord = new Uint8Array(nv); if (rim) { // bord : un plan de plus, dressé sur l'arête, retient son tracé
+    const M = new Map(); for (let t = 0; t < nt; t++) if (live[t]) for (let j = 0; j < 3; j++) { const a = F[t * 3 + j], b = F[t * 3 + (j + 1) % 3], k = Math.min(a, b) * nv + Math.max(a, b); M.set(k, M.has(k) ? null : [t, a, b]); }
+    for (const e of M.values()) { if (!e) continue; const [t, a, b] = e; bord[a] = bord[b] = 1; fn(t, n0); const x = P[b * 3] - P[a * 3], y = P[b * 3 + 1] - P[a * 3 + 1], z = P[b * 3 + 2] - P[a * 3 + 2], m = [y * n0[2] - z * n0[1], z * n0[0] - x * n0[2], x * n0[1] - y * n0[0]], l = Math.hypot(...m); if (l < 1e-16) continue; const [A, B, C] = m.map((v) => v / l), D = -(A * P[a * 3] + B * P[a * 3 + 1] + C * P[a * 3 + 2]), r = [A * A, A * B, A * C, A * D, B * B, B * C, B * D, C * C, C * D, D * D]; for (const v of [a, b]) for (let k = 0; k < 10; k++) Q[v * 10 + k] += r[k] * rim; }
+  }
   const E = [], heap = new Heap(), q = new Float64Array(10);
   const err = (x, y, z) => q[0] * x * x + 2 * q[1] * x * y + 2 * q[2] * x * z + 2 * q[3] * x + q[4] * y * y + 2 * q[5] * y * z + 2 * q[6] * y + q[7] * z * z + 2 * q[8] * z + q[9];
   const push = (u, v) => { // meilleure place du sommet fusionné et coût
@@ -52,7 +56,7 @@ export function decimate({ pos, tri }, target, { weight = null, reg = 1e-7 } = {
   while (faces > target && heap.size) {
     const e = E[heap.pop()], { u, v } = e; if (stamp[u] !== e.su || stamp[v] !== e.sv) continue;
     nb(u, Su); nb(v, Sv); let common = 0; for (const w of Su) if (Sv.has(w)) common++;
-    if (common !== 2) continue; // la fusion collerait deux feuillets
+    if (common !== (rim && bord[u] && bord[v] ? 1 : 2)) continue; // la fusion collerait deux feuillets (deux bords : seulement le long du bord)
     let ok = true;
     for (const w of [u, v]) { if (!ok) break; for (const t of vf[w]) { // un triangle se retournerait-il ?
       if (!live[t]) continue; const a = F[t * 3], b = F[t * 3 + 1], c = F[t * 3 + 2]; if ((a === u || b === u || c === u) && (a === v || b === v || c === v)) continue;
@@ -61,7 +65,7 @@ export function decimate({ pos, tri }, target, { weight = null, reg = 1e-7 } = {
       if (l1 < 1e-13 || (n0[0] * n1[0] + n0[1] * n1[1] + n0[2] * n1[2]) < 0.25 * l0 * l1) { ok = false; break; }
     } }
     if (!ok) continue;
-    P[v * 3] = e.x; P[v * 3 + 1] = e.y; P[v * 3 + 2] = e.z; for (let k = 0; k < 10; k++) Q[v * 10 + k] += Q[u * 10 + k]; W[v] = Math.max(W[u], W[v]);
+    P[v * 3] = e.x; P[v * 3 + 1] = e.y; P[v * 3 + 2] = e.z; for (let k = 0; k < 10; k++) Q[v * 10 + k] += Q[u * 10 + k]; W[v] = Math.max(W[u], W[v]); bord[v] |= bord[u];
     for (const t of vf[u]) { if (!live[t]) continue; const i = t * 3;
       if (F[i] === v || F[i + 1] === v || F[i + 2] === v) { live[t] = 0; faces--; continue; }
       for (let j = 0; j < 3; j++) if (F[i + j] === u) F[i + j] = v; vf[v].push(t); }

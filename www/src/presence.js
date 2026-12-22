@@ -27,7 +27,7 @@ const CHARM = { jovial: 0.22, proud: 0.15, bold: 0.14, loyal: 0.1, gentle: 0.1, 
 const WARM = { gentle: 0.35, jovial: 0.25, loyal: 0.2, pious: 0.15, curious: 0.05, dreamy: 0.05, greedy: 0.05, hardy: 0, stoic: 0, thrifty: -0.05, wary: -0.08, sly: -0.12, proud: -0.12, hot: -0.12, grim: -0.15, bold: 0 };
 const LEARNED = /^(scholar|priest|mage|herbalist|mayor|consort|dowager|king|prince|cultist)$/;
 const WORN_TOOL = /^(dagger|hammer|staff|stick|hoe|lantern)$/;
-const METAL_HEAD = /^(kettle|nasal|horned|helm|great|barbute|sallet)$/;
+const METAL_HEAD = /^(kettle|nasal|horned|coif|bascinet|greathelm)$/;
 
 // Ce que dégage l'être j : un objet { … } (mis en cache à l'heure et à la tenue près). null pour une bête.
 export function presenceOf(s, j) {

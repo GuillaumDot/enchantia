@@ -20,7 +20,7 @@ export function wearLook(L) {
   if (L.weapon && L.tool && L.tool !== 'lantern') L.tool = null; // une main droite : l'arme ou l'outil
   if (L.off && L.tool === 'lantern') L.tool = null; // une main gauche : le bouclier ou la lanterne
   if (L.back === 'quiver' && L.weapon !== 'wpn_bow') L.back = 'pack'; // carquois sans arc ni arbalète : un sac
-  if (L.hair && /^(kettle|nasal|horned)$/.test(L.head) && L.hair.style === 'wild') L.hair = { ...L.hair, style: 'short' }; // tignasse rentrée sous le casque
+  if (L.hair && /^(kettle|nasal|horned|coif|bascinet|greathelm)$/.test(L.head) && L.hair.style === 'wild') L.hair = { ...L.hair, style: 'short' }; // tignasse rentrée sous le casque
   const fk = cl(((L.fat ?? 100) - 100) / 140), mk = cl(((L.fit ?? 100) - 120) / 100), c = [0, 0, 0, 0, 0];
   for (const v of [COVER[L.over], ARMOR[a]]) if (v) for (let k = 0; k < 5; k++) c[k] = Math.max(c[k], v[k]);
   if (L.gloves) c[2] = 1;

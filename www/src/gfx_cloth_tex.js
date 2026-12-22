@@ -35,7 +35,7 @@ export function clothTexAttrs(key, scene) {
 }
 // Pièces v22 dont la couleur propre (régions 10, 12, 13 : bois, matelassé, fourrure) est un gris d'occlusion : la teinte de la pièce
 // de main revient, multipliée par ce gris (le relief cuit reste). Une seule fois par géométrie (garde : l'attribut _hm).
-const NAT_RGB = [[/gambeson/, [0.115, 0.063, 0.019]], [/cloak_fur|^hm_fur/, [0.064, 0.035, 0.014]], [/^hm_rags/, [0.126, 0.081, 0.033]], [/^hm_apron/, [0.09, 0.05, 0.02]]];
+const NAT_RGB = [[/gambeson/, [0.115, 0.063, 0.019]], [/cloak_fur|^hm_(fur|hide)/, [0.064, 0.035, 0.014]], [/^hm_rags/, [0.126, 0.081, 0.033]], [/^hm_apron/, [0.09, 0.05, 0.02]]];
 export function natColor(key, col, reg) {
   const rgb = (NAT_RGB.find((x) => x[0].test(key)) || [0, [0.11, 0.07, 0.03]])[1]; let k = 0;
   for (let i = 0; i < col.count; i++) {

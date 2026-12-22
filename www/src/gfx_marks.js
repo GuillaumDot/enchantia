@@ -25,7 +25,7 @@ export function zoneAttr(o) {
   g.setAttribute('_zone', a);
 }
 
-export function markUniforms() { return { uMk: { value: [0, 1, 2, 3, 4, 5].map(() => new THREE.Vector4()) }, uMk0: { value: new THREE.Vector4() } }; }
+export function markUniforms() { return { uMk: { value: [0, 1, 2, 3, 4, 5].map(() => new THREE.Vector4(0, 0, 0, 0)) }, uMk0: { value: new THREE.Vector4(0, 0, 0, 0) } }; } // Vector4() vaut (0, 0, 0, 1) : tout corps neuf naissait couvert de bleus jaunis
 
 // Remplit les uniformes de l'être i : par zone (sang, déchirure + 4 pièce, plaie + 4 bandage + 8 attelle, bleu + 4 cicatrice),
 // puis (fraîcheur du sang 0-1, pâleur 0-1, violence à l'écran 1-2, au moins une marque). Retourne true s'il y a quelque chose à peindre.

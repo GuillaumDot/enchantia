@@ -24,14 +24,14 @@ export const WANTED = Object.freeze({ see: 7, every: 10, ok: 0.75, min: 6, dark:
 const W = [3, 2, 2, 2, 1, 2, 1, 1, 1, 2, 1, 1], NAMED = 12, SIL = new Set([0, 4, 5, 8, 10]); // sg[12] : nom su ; silhouette de nuit
 const STYLE = ['short', 'long', 'pony', 'bun', 'topknot', 'wild', 'bald'], STYLE_FR = ['courts', 'longs', 'noués en queue', 'en chignon', 'noués sur le crâne', 'hirsutes', ''];
 const BEARD = ['none', 'full', 'short', 'mustache', 'goatee'], BEARD_FR = ['', 'une barbe fournie', 'une barbe courte', 'une moustache', 'un bouc'];
-const HEAD = ['none', 'hood', 'cowl', 'kettle', 'nasal', 'horned', 'skullcap', 'fur', 'cap', 'straw', 'circlet', 'bandana'];
-const HEAD_FR = ['tête nue', 'une capuche', 'un capuchon', 'un chapel de fer', 'un casque à nasal', 'un casque à cornes', 'une calotte', 'un bonnet de fourrure', 'un bonnet', 'un chapeau de paille', 'un cercle d\'or', 'un bandeau'];
+const HEAD = ['none', 'hood', 'cowl', 'kettle', 'nasal', 'horned', 'skullcap', 'fur', 'cap', 'straw', 'circlet', 'bandana', 'coif', 'bascinet', 'greathelm'];
+const HEAD_FR = ['tête nue', 'une capuche', 'un capuchon', 'un chapel de fer', 'un casque à nasal', 'un casque à cornes', 'une calotte', 'un bonnet de fourrure', 'un bonnet', 'un chapeau de paille', 'un cercle d\'or', 'un bandeau', 'un camail', 'un bassinet', 'un heaume'];
 const WEAR_FR = ['hardes|p', 'veste|f', 'tunique|f', 'robe|f', 'tablier|m', 'tabard|m', 'armure de cuir|f', 'cotte de mailles|f', 'armure de plates|f'];
 const WEAR = ['rags', 'vest', 'tunic', 'robe', 'apron', 'tabard'];
 const WPN = ['none', 'wpn_sword', 'wpn_axe', 'wpn_spear', 'wpn_bow', 'wpn_hammer', 'dagger', 'mace', 'staff'], WPN_FR = ['', 'une épée', 'une hache', 'une lance', 'un arc', 'un marteau de guerre', 'une dague', 'une masse', 'un bâton'];
 const TINT_FR = ['noirs', 'bruns', 'châtains', 'blonds', 'roux', 'gris'], COL_FR = ['sombre', 'brun', 'rouge', 'vert', 'bleu', 'clair', 'gris'];
 const col = (k, g) => { const w = COL_FR[k] || 'sombre'; return g === 'm' || /[e]$/.test(w) && g !== 'p' ? w : g === 'p' ? (/[es]$/.test(w) ? w.replace(/e$/, 'es') : w + 'es').replace(/ses$/, 'ses') : w + 'e'; };
-const COVER = new Set([1, 2]), HELM = new Set([3, 4, 5, 6, 7]); // capuche : ni cheveux, ni barbe, ni visage ; casque : ni cheveux
+const COVER = new Set([1, 2, 14]), HELM = new Set([3, 4, 5, 6, 7, 12, 13]); // capuche : ni cheveux, ni barbe, ni visage ; casque : ni cheveux
 const at = (L, v) => Math.max(0, L.indexOf(v)), ofName = (n) => (n.startsWith('Les ') ? 'des ' + n.slice(4) : /^[AEIOUÉ]/.test(n) ? 'd\'' + n : 'de ' + n);
 function tint(c) { const r = (c >> 16) & 255, g = (c >> 8) & 255, b = c & 255, l = (r + g + b) / 3; return r - b < 24 && l > 110 ? 5 : r > g * 1.6 && r > 80 ? 4 : l < 36 ? 0 : l < 70 ? 1 : l < 110 ? 2 : 3; }
 function hue(c) { if (!c) return 0; const r = (c >> 16) & 255, g = (c >> 8) & 255, b = c & 255, l = (r + g + b) / 3; return l < 45 ? 0 : l > 150 ? 5 : r > g + 30 && r > b + 30 ? 2 : g > r + 8 && g >= b ? 3 : b > r + 8 ? 4 : Math.abs(r - b) < 20 && Math.abs(r - g) < 20 ? 6 : 1; }

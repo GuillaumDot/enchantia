@@ -39,7 +39,7 @@ const r = await g.page.evaluate(async ([looks, CLIP, T, COLS, BACK, SIDE, WEAR, 
   const W8 = WEAR ? await import('./src/wear.js').catch(() => null) : null, CP = NOCAPS ? null : await import('./src/gfx_caps.js').catch(() => null);
   const cw = 160, ch = 300, rows = Math.ceil(looks.length / COLS), W = COLS * cw, Hh = rows * ch, cv = document.getElementById('c');
   const rd = new THREE.WebGLRenderer({ canvas: cv, antialias: true, preserveDrawingBuffer: true }); rd.setSize(W, Hh); rd.setPixelRatio(window.devicePixelRatio); rd.setClearColor(0x1c1612); rd.setScissorTest(true);
-  rd.outputColorSpace = THREE.SRGBColorSpace;
+  rd.outputColorSpace = THREE.SRGBColorSpace; (await import('/src/gfx_grade.js')).installGrade(rd); rd.toneMappingExposure = 0.9; // même étalonnage que le jeu : la peau en plein soleil ne vire plus au jaune
   const scene = new THREE.Scene(); scene.add(new THREE.HemisphereLight(0xfff0d8, 0x3a3028, 2.2)); const sun = new THREE.DirectionalLight(0xffffff, 2.4); sun.position.set(2, 4, 5); scene.add(sun);
   const base = (sex) => NL.deriveNpcLook({ entityId: 11 + sex, bitFlags: 512, faction: 1, level: 3, ageLife: 3 }, { cls: 5, town: 0, sex });
   const labels = [], errs = [];
