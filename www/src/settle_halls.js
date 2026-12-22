@@ -79,6 +79,7 @@ function stow(t, p, IN, M, wet) {
   if (!best) return false; p.x = best[0]; p.y = best[1]; return true;
 }
 
+function walled(x, y, IN, M) { if (IN.has(K(x, y))) return true; const L = [[1, 0], [-1, 0], [0, 1], [0, -1]].map(([a, b]) => K(x + a, y + b)); return L.some((k) => IN.has(k)) && L.filter((k) => IN.has(k) || M.lots.has(k)).length > 1; }
 function build(t, l, i, sizes, dirs, spots, M, wet, own) { // la plus belle salle qui tient ; own : cases de la parcelle d'origine
   for (const [w, dp] of sizes) {
     let best = null;
@@ -87,7 +88,7 @@ function build(t, l, i, sizes, dirs, spots, M, wet, own) { // la plus belle sall
     const was = best.move.map((n) => [n, t.props[n].x, t.props[n].y]);
     if (!best.move.every((n) => stow(t, t.props[n], best.IN, M, wet))) { for (const [n, x, y] of was) { t.props[n].x = x; t.props[n].y = y; } continue; }
     for (const [x, y] of hallCells(best.h)) { if (planted(x, y)) plant.cut(x, y); put(x, y, TC.LOT); M.lots.set(K(x, y), -2); }
-    for (const q of t.lots) if (q.yard && best.IN.has(K(R(q.yard.x), R(q.yard.y)))) delete q.yard; // la cour de derrière est bâtie : plus de potager à clore (settle_garden.js)
+    for (const q of t.lots) if (q.yard && walled(R(q.yard.x), R(q.yard.y), best.IN, M)) delete q.yard; // la cour de derrière est bâtie, ou prise entre deux murs : plus de potager à clore (settle_garden.js)
     for (const j of best.parts) { t.lots[j].part = i + 1; const d = quarter(t.lots[j].rot); M.keep.delete(K(R(t.lots[j].x) + 2 * d[0], R(t.lots[j].y) + 2 * d[1])); }
     return best.h;
   }

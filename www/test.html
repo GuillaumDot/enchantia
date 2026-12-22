@@ -12247,6 +12247,15 @@ await test('Grandes salles : le héros s\'assoit sur un banc de l\'église ou un
   const f = OU.findUseAction(s, getNpc(s, p)); assert(f.sub === 'up' && f.name === 'Siège', 'le bouton : se lever'); assert(OU.useAct(s, p, f).ok && !OU.seatOf(s, p), 'debout');
   const bed = I.ROOMS.find((z) => z.in && I.roomSpots(z, 'bed').length), b = I.roomSpots(bed, 'bed')[0]; assert(OU.seatOf.thing(s, OU.seatOf.bed(b[0], b[1])).bed === true, 'un lit reste un lit');
 });
+await test('Grandes salles, partie d\'avant : l\'artisan de l\'atelier absorbé passe à la cuisine, qui se tenait sous un mur en sort ; une partie neuve ne bouge pas', async () => {
+  const SC = await import(SRC + 'sim_core.js'), s = createWorldState(7); M.collide.installCollide(s, M.grid.getCell); SC.populateWorld(s, { name: 'Ancien' }); SC.installSim(s);
+  const snap = () => { const L = []; for (let i = 0; i < s.npcCount; i++) { const n = getNpc(s, i), e = s.ext[i] || {}; L.push([n.gridX, n.gridY, e.work, e.atel, e.den, e.home].join()); } return L.join(' '); }, w0 = snap(); M.save_mend.mendOldSave(s); assert(snap() === w0, 'une partie neuve ne bouge pas');
+  const t = M.settlement.SETTLEMENTS.find((q) => q.lots.some((l) => l.part)); if (!t) return; const l = t.lots.find((q) => q.part), h = t.lots[l.part - 1], i = s.ext.findIndex((e) => e && e.town === t.id && e.house && e.cls !== 0);
+  Object.assign(s.ext[i], { atel: [l.x, l.y], work: l.door, wf: [l.x, l.y], craft: 'tisserand' }); const r = M.interiors.ROOMS.find((q) => q.hall && q.in);
+  let w = null; for (let a = -8; a <= 8 && !w; a++) for (let b = -8; b <= 8 && !w; b++) if (M.town_solid.townSolid(r.x + a, r.y + b) && s.blocked(r.x + a, r.y + b) && !M.interiors.roomAt(r.x + a, r.y + b)) w = [r.x + a, r.y + b]; assert(w, 'un mur');
+  const d = spawn(s, { gridX: w[0], gridY: w[1], faction: 0, bitFlags: FL.ALIVE | FL.BEAST }); s.ext[d] = { inv: {}, den: [w[0], w[1]] }; M.save_mend.mendOldSave(s);
+  assert(!s.ext[i].atel && s.ext[i].craft === 'cuisinier' && s.ext[i].work + '' === h.door + '', 'cuisinier de la salle'); const n = getNpc(s, d); assert(!s.blocked(n.gridX, n.gridY) && !s.blocked(...s.ext[d].den), 'la bête et sa harde sont sorties du mur');
+});
 // <<< tests grandes salles
 // >>> tests dialogues lisibles & faune dense v22.5
 await test('Dialogues lisibles : auto-scroll intelligent, indicateur Lire la suite, glisser vs toucher et fil d\'échanges', async () => {

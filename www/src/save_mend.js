@@ -1,6 +1,6 @@
 // www/src/save_mend.js — Reprise d'une vieille partie (pur, 0 DOM/Three/aléa). Ce que les versions 22.3 à 22.5 ont écrit dans la sauvegarde et
 // que le jeu ne lit plus : parcelles semées pour rien, pans de mur autour des bourgs, artisans envoyés travailler devant un chantier disparu,
-// héros resté « allongé », maison d'une seule case. Appelé une fois par partie chargée (sim_core.installSim) ; sans effet sur une partie neuve.
+// héros resté « allongé », maison d'une seule case ; et la place prise par les grandes salles. Appelé une fois par partie chargée (sim_core.installSim) ; sans effet sur une partie neuve.
 import { MATH_CAPS } from './data_world.js';
 import { createWorldState, getNpc, setNpc } from './state.js';
 import { getCell, setCell } from './grid.js';
@@ -9,6 +9,10 @@ import { startLife } from './hero_start.js';
 import { populateTowns } from './town_life.js';
 import { sweepOldFields } from './farm_crop.js';
 import { sweepOldWorks } from './build_world.js';
+import { SETTLEMENTS } from './settlement.js';
+import { heart } from './settle_halls.js';
+import { townSolid } from './town_solid.js';
+import { roomAt } from './interiors.js';
 
 const FL = MATH_CAPS.FLAGS, HOUSE = { plank: 8, stone_block: 4 }; // ce que coûtait la maison d'une case, rendu
 
@@ -42,6 +46,21 @@ function mendPosts(s, cells) {
   return L.length;
 }
 
+// Les grandes salles (settle_halls.js, settle_castle.js) tiennent des cases qui étaient libres, et l'atelier d'à côté : dans une partie d'avant,
+// l'artisan de cet atelier passe à la cuisine de la salle ; qui se tenait là où monte un mur se retrouve à la case libre la plus proche.
+function mendHalls(s) {
+  const P = new Map(); for (const t of SETTLEMENTS) for (const l of t.lots) if (l.part) P.set(l.x + ',' + l.y, t.lots[l.part - 1]);
+  const wall = (x, y) => (townSolid(x, y) || townSolid.walk(x, y)) && s.blocked(x, y) && !roomAt(x, y); let k = 0;
+  const out = (x, y) => { for (let r = 1; r < 16; r++) for (let b = -r; b <= r; b++) for (let a = -r; a <= r; a++) if (Math.max(Math.abs(a), Math.abs(b)) === r && !s.blocked(x + a, y + b) && !roomAt(x + a, y + b)) return [x + a, y + b]; return null; };
+  for (let i = 0; i < s.npcCount; i++) {
+    const e = s.ext[i], n = getNpc(s, i, {}), h = e && e.atel && P.get(e.atel + '');
+    if (h) { Object.assign(e, { work: [...h.door], wf: heart(h), craft: 'cuisinier' }); delete e.atel; if (s.rt) s.rt[i] = null; k++; }
+    if (e) for (const q of ['den', 'home']) if (n.bitFlags & FL.BEAST && Array.isArray(e[q]) && wall(e[q][0], e[q][1])) { const c = out(e[q][0], e[q][1]); if (c) { e[q] = c; k++; } } // la harde gîte à côté
+    if (n.bitFlags & FL.ALIVE && !(s.up && s.up.on && s.up.on[i]) && wall(n.gridX, n.gridY)) { const c = out(n.gridX, n.gridY); if (c) { setNpc(s, i, { gridX: c[0], gridY: c[1] }); k++; } }
+  }
+  return k;
+}
+
 export function mendOldSave(s) {
   if (s.w) delete s.w.jq; // quotas de métier, remplacés par l'objectif du patron
   for (let i = 0; i < s.npcCount; i++) {
@@ -49,6 +68,6 @@ export function mendOldSave(s) {
     if (e.bedAt) { delete e.bedAt; setNpc(s, i, { bitFlags: getNpc(s, i, {}).bitFlags & ~FL.ASLEEP }); }
   }
   const B = s.w && s.w.bld, cells = new Set(B && B.reg ? [...(B.sites || []), ...s.structures.filter((o) => o.town !== undefined)].map((o) => o.x + ',' + o.y) : []);
-  sweepOldFields(s); sweepOldWorks(s); mendHouses(s); if (cells.size) mendPosts(s, cells);
+  sweepOldFields(s); sweepOldWorks(s); mendHouses(s); if (cells.size) mendPosts(s, cells); if (s.blocked) mendHalls(s);
   return s;
 }
