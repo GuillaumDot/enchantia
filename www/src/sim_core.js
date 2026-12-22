@@ -11,7 +11,7 @@ import { populateWild } from './wild_life.js';
 import { populateHerds } from './herd.js';
 import { stepClockAndWeather, stepAmbientLife, stepDemography, stepEvents, stepCoinValve, stepCorpseCleanup } from './life.js';
 import { stepNeeds } from './needs.js';
-import { stepVitals } from './rest.js';
+import { stepVitals, passTime } from './rest.js'; import { stepHearths } from './hearth.js'; import { stepHeroWork } from './work_hero.js'; import { stepSenseReact } from './sense_react.js';
 import { installSociety, feedSociety, stepSociety, stepSocietyDay } from './society.js';
 import { installProgress } from './practice.js';
 import { installWorld, stepWorld } from './world_tick.js';
@@ -96,6 +96,7 @@ export function populateWorld(s, hero) {
 // Après installCollide et le peuplement ; sans effet la deuxième fois. simTick l'appelle de lui-même si on l'a oublié.
 export function installSim(s) {
   if (s.simOn) return s;
+  passTime.more = (st, m) => { stepHearths.pass(st, m); stepElemTime.pass(st, m); }; // sommeil, attente : le feu brûle, qui veille le nourrit (hearth.js)
   installSociety(s);
   installProgress(s); // la pratique écoute les événements du cœur (s.taps, practice.js)
   if (!s.taps.includes(feedSociety)) s.taps.push(feedSociety); // les actes du héros, vus ou non : même écoute (society.js), donc aussi sous Node
@@ -169,7 +170,7 @@ export function simTick(s) {
   stepNemesis(s, clk); stepSquadSense(s); stepMemory(s, clk); stepCross(s, clk); stepSpats(s, clk); // l'ennemi juré revient te chercher, l'allié juré te salue (nemesis_hunt.js) ; l'escouade imite le chef qui se baisse (squad_sense.js) ; les passants se passent nouvelles, souvenirs, avis et savoir (npc_cross.js)
   stepFealty(s, clk); // à bout, on part ou on trahit (fealty_acts.js)
   stepLaws(s, clk); // couvre-feu, édits de l'aube, condamnés, aveux (law_tick.js), après le jour du royaume
-  stepElemTime(s, clk); stepNpcSense(s, clk); stepJobWorld(s, clk); stepBuildSites(s); stepCivicGov(s, clk); stepWork.all(s, SIM.TICK_S); stepNpcBeds(s); stepMobSpawn(s, clk); stepMobLairs(s, clk);
+  stepHearths(s, clk); stepElemTime(s, clk); stepNpcSense(s, clk); stepSenseReact(s, clk); stepJobWorld(s, clk); stepBuildSites(s); stepCivicGov(s, clk); stepHeroWork(s); stepWork.all(s, SIM.TICK_S); stepNpcBeds(s); stepMobSpawn(s, clk); stepMobLairs(s, clk);
   if (clk && !s.combat) chemStep(s); // huile, feu, vapeur, sang : le sol vit et s'efface (combat_chem.js ; en combat, un pas par tour de table)
   return clk;
 }

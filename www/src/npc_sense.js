@@ -168,7 +168,7 @@ export function stepNpcSense(s, clk) {
   const st = senseStore(s), tick = s.tick | 0;
   while (st.sounds.length && st.sounds[0].t < tick - NPC_SENSE.soundTtl) st.sounds.shift();
   const fires = firesOf(s);
-  const nMax = Math.min(NPC_SENSE.slice, s.npcCount);
+  const nMax = Math.min(s.npcCount, Math.max(NPC_SENSE.slice, Math.ceil(s.npcCount / (NPC_SENSE.soundTtl - 5)))); // chacun entend avant que le bruit ne s'éteigne, même à mille êtres
   let checked = 0;
   for (let k = 0; k < nMax; k++) {
     const idx = (st.cur + k) % s.npcCount;
@@ -186,6 +186,7 @@ export function stepNpcSense(s, clk) {
     }
     if (fires.size) {
       for (const fi of fires.values()) {
+        if (fi.own) continue; // un feu de camp (hearth.js) n'alarme personne
         const d = Math.hypot(fi.x - o.gridX, fi.y - o.gridY);
         if (d <= 12 && hasLineOfSight(s, o.gridX, o.gridY, fi.x, fi.y)) {
           recordSense(s, idx, { kind: 'fire', x: fi.x, y: fi.y, src: -2, t: tick, sal: Math.min(1, 0.5 + fi.heat / 120) });

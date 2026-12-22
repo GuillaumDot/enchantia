@@ -93,11 +93,12 @@ export function feedElemFx(app, ev) {
   let k = 0;
   for (const e of ev) {
     if (e.t === 'camp_take') { ashAt(E, e.x * 2, cell(ctx, e.x, e.y), e.y * 2); spawnPuff(E, 'smoke', e.x * 2, cell(ctx, e.x, e.y) + 0.3, e.y * 2, 4, 0.3); k++; continue; }
+    if (e.t === 'hearth') { const x = e.x * 2, z = e.y * 2, y = cell(ctx, e.x, e.y); if (e.k === 'feed') spawnParticles(ctx.vfx, 'forge_sparks', x, y + 0.5, z, 10, 0.35, 1.5); else spawnPuff(E, 'smoke', x, y + 0.4, z, 5, 0.3); k++; continue; } // bois remis : gerbe d'étincelles ; rallumé : première fumée
     if (e.t !== 'fire_out' && e.t !== 'work_stage' && e.t !== 'work_stop') continue;
     const c = cueOf(e, s, e.t === 'work_stop' ? E.last && E.last[e.idx] : ''); if (e.t === 'work_stage') (E.last || (E.last = {}))[e.idx] = e.stage;
     if (!c || !c.fx) continue;
     const x = e.x * 2, z = e.y * 2, y = cell(ctx, e.x, e.y) + c.y;
-    if (e.t === 'fire_out') { ashAt(E, x, y - c.y, z); spawnPuff(E, c.fx === 'steam' ? 'steam' : 'smoke', x, y, z, c.n, 0.35); }
+    if (e.t === 'fire_out') { if (!e.camp) ashAt(E, x, y - c.y, z); spawnPuff(E, c.fx === 'steam' ? 'steam' : 'smoke', x, y, z, c.n, 0.35); }
     else { if (CHIPS[c.fx]) spawnParticles(ctx.vfx, CHIPS[c.fx], x, y, z, c.n, 0.6, 1.6); spawnPuff(E, 'dust', x, y - c.y + 0.15, z, c.fx === 'ore_sparks' ? 2 : 4, 0.5); }
     k++;
   }
@@ -140,8 +141,10 @@ export function stepElemFx(E, dt, s) {
     E.wind.position.set(f.x, f.y - 0.9, f.z);
     if ((E.wadeT += dt) > 0.3 && ctx.entityMeshes) { E.wadeT = 0; wadeOne.E = E; wadeOne.s = s; ctx.entityMeshes.forEach(wadeOne); }
   }
+  const na = Math.min(ctx.ashCount | 0, E.ashPool.length), A = ctx.ashes; // feux de camp morts (hearth.js, render3d) : leurs cendres restent
   for (let i = 0; i < E.ashPool.length; i++) { // cendres
-    const a = E.ashes[i], o = E.ashPool[i]; if (!a || a[3] <= 0) { o.visible = false; continue; }
+    const o = E.ashPool[i]; if (i < na) { o.visible = true; o.position.set(A[i * 3], A[i * 3 + 1], A[i * 3 + 2]); o.scale.setScalar(1); continue; }
+    const a = E.ashes[i - na]; if (!a || a[3] <= 0) { o.visible = false; continue; }
     a[3] -= dt; o.visible = true; o.position.set(a[0], a[1], a[2]); const k = Math.min(1, a[3] / 30); o.scale.setScalar(0.6 + 0.4 * k);
   }
 }

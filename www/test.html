@@ -1079,6 +1079,14 @@ CORE.push('mob_lair'); ALL.push('mob_lair');
 Object.assign(EXPORTS, {
   mob_lair: 'LAIR_CFG LAIR_KINDS lairsOf isValidLairSpot sproutLair initMobLairs stepMobLairs' });
 // <<< foyers mobs
+// >>> moteur v22.2 branché : listes ajoutées à part, pour ne pas heurter les lignes partagées (tools/addmod.mjs)
+CORE.push('hearth', 'sense_react', 'work_hero'); ALL.push('hearth', 'sense_react', 'work_hero', 'hero_work_fx');
+Object.assign(EXPORTS, {
+  hearth: 'HEARTH isHearth hearthLit hearthOf woodOf feedHearth relight tenderOf stepHearths',
+  sense_react: 'SREACT heardNow stepSenseReact',
+  work_hero: 'HERO_WORK heroWork stepHeroWork',
+  hero_work_fx: 'workTry feedWorkFx' });
+// <<< moteur v22.2 branché
 const assert = (c, m) => { if (!c) throw new Error(m || 'assertion'); };
 async function test(name, fn) { try { await fn(); results.push([true, name]); } catch (e) { results.push([false, name, e && (e.stack || e.message) || String(e)]); } }
 const src = (m) => (globalThis.__readSrc ? globalThis.__readSrc(m) : fetch(SRC + m + '.js').then((r) => r.text()));
@@ -1491,7 +1499,7 @@ await test('Feu de camp : poser, ramasser, cuisiner, dormir (le temps passe), sa
   assert(I.itemInfo('campfire').use === 'Poser', 'objet du sac : Poser');
   const r = I.useItem(s, p, 'campfire'); assert(r.ok && !s.ext[p].inv.campfire, 'feu posé : ' + r.text);
   const st = s.structures[r.sidx - 1]; assert(st.kind === 'campfire' && (M.grid.getCell(s.grid, r.x, r.y) >>> 24) === r.sidx, 'feu dans la grille');
-  const f = G.findInteraction(s); assert(f && f.kind === 'rest' && f.menu.map((o) => o.k).join() === 'sleep,rest,cook,take', 'menu feu : ' + (f && f.menu.map((o) => o.k)));
+  const f = G.findInteraction(s); assert(f && f.kind === 'rest' && f.menu.map((o) => o.k).join() === 'sleep,rest,cook,fire_feed,take', 'menu feu : ' + (f && f.menu.map((o) => o.k)));
   s.ext[p].inv.meat = 2; assert(E.fireMenu(s, p, f).some((o) => o.k === 'cook_roast'), 'cuisiner'); assert(G.interact(s, null, Object.assign({}, f, { opt: 'cook_roast' })).startsWith('+') && s.ext[p].inv.roast === 1, 'rôti au feu');
   assert(K.sleepMinutes(22 * 60) === 480 && K.sleepMinutes(12 * 60) === 480 && K.sleepMinutes(3 * 60) === 180, 'durée sommeil');
   const w = spawn(s, { gridX: x + 3, gridY: y, faction: 2, bitFlags: FL.HOSTILE, level: 2 }); assert(/ennemi/.test(G.interact(s, null, Object.assign({}, f, { opt: 'sleep' }))), 'pas de sommeil avec un ennemi');
@@ -11358,6 +11366,134 @@ await test('Assets v22.2 : modèles, eau et sol humide, feu, vapeur, vent, inter
   }
 });
 // <<< tests assets v22.2
+// >>> tests moteur v22.2 branché
+await test('Moteur v22.2 branché : le feu de camp brûle, se nourrit, meurt et se rallume ; qui veille l\'entretient ; seul st.out est sauvegardé', async () => {
+  const H = M.hearth || await import(SRC + 'hearth.js'), EP = M.elem_phys, ED = M.elem_decay, G = M.grid, C = M.camp || await import(SRC + 'camp.js'), IE = M.interact_env || await import(SRC + 'interact_env.js');
+  const LT = M.light || await import(SRC + 'light.js'), BM = M.beast_mood || await import(SRC + 'beast_mood.js'), NS = M.npc_sense, R = M.rest || await import(SRC + 'rest.js'), CE = M.combat_env || await import(SRC + 'combat_env.js');
+  const s = createWorldState(7); M.collide.installCollide(s, G.getCell); s.minute = 12 * 60; s.weather = 0;
+  let at = null; // une case d'herbe sèche, libre, loin de l'eau
+  for (let y = -60; y <= 60 && !at; y++) for (let x = -60; x <= 60 && !at; x++) { let ok = true; for (let dy = -2; dy <= 2 && ok; dy++) for (let dx = -2; dx <= 2 && ok; dx++) { const v = G.getCell(s.grid, x + dx, y + dy); if ((v & 15) > 1 || (v >>> 20) || ((v >> 10) & 3)) ok = false; } if (ok && M.elem_water.waterDepthAt(s, x + 1, y) <= 0.01) at = [x, y]; }
+  assert(at, 'une clairière pour le feu');
+  const hero = spawn(s, { gridX: at[0], gridY: at[1], bitFlags: FL.PLAYER | FL.ALIVE }); s.playerIdx = hero;
+  s.ext[hero] = { perks: [], traits: [], inv: { campfire: 1 }, gear: { weapon: 'fists', armor: null }, spells: {}, points: 0 };
+  const pl = C.placeCampfire(s, hero, [1, 0]); assert(pl.ok, 'feu posé');
+  const st = s.structures[pl.sidx - 1], it = { kind: 'rest', sidx: pl.sidx, x: st.x, y: st.y };
+  assert(H.stepHearths(s, 1) === 1 && H.stepHearths(s, 0) === 0, 'le feu proche est vivant (rien entre deux minutes)');
+  const f = EP.fireState(s, st.x, st.y); assert(f && f.own === st && f.fuel === H.HEARTH.fuel0 && H.hearthLit(st), 'il tient un feu du moteur, à lui');
+  assert(C.campMenu(s, hero, it).some((m) => m.k === 'fire_feed') && !C.campMenu(s, hero, it).some((m) => m.k === 'fire_light'), 'feu vif : remettre du bois');
+  assert(IE.fireMenu(s, hero, it).some((m) => m.k === 'cook'), 'feu vif : on y cuisine');
+  assert(H.feedHearth(s, hero, st).ok === false && /Rien à brûler/.test(H.feedHearth(s, hero, st).text), 'pas de bois, pas de feu nourri');
+  s.ext[hero].inv.log = 1; const f0 = f.fuel, fed = H.feedHearth(s, hero, st);
+  assert(fed.ok && f.fuel > f0 && !s.ext[hero].inv.log && s.events.some((e) => e.t === 'hearth' && e.k === 'feed'), 'une bûche : le feu remonte, la bûche est brûlée');
+  // Seul, il brûle son bois, passe par les braises et meurt : quelques heures, pas des jours
+  let mins = 0, ember = false; while (!st.out && mins < 3000) { EP.stepElemFire(s, 10); mins += 10; const q = EP.fireState(s, st.x, st.y); if (q && q.stage === 'ember') ember = true; }
+  assert(st.out === 1 && ember && mins >= 240 && mins <= 1200, 'mort faute de bois après les braises (' + mins + ' min)');
+  assert(s.events.some((e) => e.t === 'fire_out' && e.camp === 1 && e.why === 'fuel') && !EP.fireState(s, st.x, st.y), 'fire_out dit que c\'était un feu de camp');
+  assert(EP.firesOf(s).size === 0, 'un foyer ne met pas le feu à l\'herbe');
+  assert(!H.hearthLit(st) && H.hearthOf(s, st) === null && H.stepHearths(s, 1) === 0, 'feu mort : il ne se rallume pas tout seul');
+  const dm = C.campMenu(s, hero, it); assert(dm[0].k === 'fire_light' && !dm.some((m) => m.k === 'rest' || m.k === 'fire_feed') && dm.some((m) => m.k === 'sleep'), 'feu mort : rallumer d\'abord, dormir reste possible');
+  assert(!IE.fireMenu(s, hero, it).some((m) => /^cook/.test(m.k)), 'feu mort : pas de cuisine');
+  assert(C.campAct(s, hero, it, 'rest').ok === false, 'feu mort : on ne s\'y réchauffe pas');
+  assert(!BM.fireNear(s, st.x, st.y) && !CE.fireAt(s, st.x, st.y), 'feu mort : il ne tient plus les bêtes à distance');
+  s.tick = 10; LT.stepLight(s); assert(!s.lt.L.some((l) => l[0] === st.x && l[1] === st.y), 'feu mort : il n\'éclaire plus');
+  assert(/bois/.test(H.relight(s, hero, st).text) && st.out === 1, 'rallumer demande du bois');
+  s.ext[hero].inv.twig = 2; s.weather = 2; assert(/pluie/.test(H.relight(s, hero, st).text) && st.out === 1 && s.ext[hero].inv.twig === 2, 'sous la pluie, il ne prend pas (le bois reste au sac)');
+  s.weather = 0; const rl = C.campAct(s, hero, it, 'fire_light'); assert(rl.ok && !st.out && s.ext[hero].inv.twig === 1 && EP.fireState(s, st.x, st.y).own === st, 'rallumé avec une brindille');
+  assert(H.woodOf({ log: 1, twig: 1 })[0] === 'log' && H.woodOf({ log: 1, twig: 1 }, true)[0] === 'twig' && H.woodOf({ log: 1 }, true)[0] === 'log', 'pour allumer, le petit bois d\'abord ; pour nourrir, la bûche');
+  s.tick = 20; LT.stepLight(s); assert(s.lt.L.some((l) => l[0] === st.x && l[1] === st.y), 'rallumé : il éclaire de nouveau');
+  // La pluie le tue en moins de trois heures ; sous un toit, non
+  s.weather = 2; mins = 0; while (!st.out && mins < 600) { EP.stepElemFire(s, 10); mins += 10; }
+  assert(st.out === 1 && mins <= 180 && s.events.some((e) => e.t === 'fire_out' && e.why === 'rain'), 'la pluie l\'éteint (' + mins + ' min)');
+  delete st.out; G.setCell(s.grid, st.x, st.y, (G.getCell(s.grid, st.x, st.y) | (1 << 23)) >>> 0); H.hearthOf(s, st); for (let k = 0; k < 18; k++) EP.stepElemFire(s, 10);
+  assert(!st.out, 'sous un toit, la pluie ne l\'atteint pas'); G.setCell(s.grid, st.x, st.y, (G.getCell(s.grid, st.x, st.y) & ~(1 << 23)) >>> 0); s.weather = 0;
+  // Qui veille l'entretient (le PNJ fait ce que fait le héros) : deux jours plus tard, il brûle encore ; un feu de camp n'alarme personne
+  const mate = spawn(s, { gridX: st.x + 1, gridY: st.y + 1, bitFlags: FL.ALIVE }); s.ext[mate] = { inv: {} };
+  assert(H.tenderOf(s, st) === mate, 'celui qui se tient près du feu en a la garde');
+  for (let m = 0; m < 2880; m++) { s.minute = (s.minute + 1) % 1440; H.stepHearths(s, 1); if (m % 10 === 0) EP.stepElemFire(s, 10); }
+  assert(!st.out && EP.fireState(s, st.x, st.y).fuel > 0 && s.events.some((e) => e.t === 'npc_act' && e.kind === 'hearth' && e.idx === mate), 'entretenu deux jours durant, geste à l\'appui');
+  for (let k = 0; k < 4; k++) NS.stepNpcSense(s, 1); assert(!NS.senseOf(s, mate).some((q) => q.kind === 'fire'), 'le feu de camp n\'alarme pas celui qui le garde');
+  EP.lightFire(s, st.x - 3, st.y, 60); for (let k = 0; k < 4; k++) NS.stepNpcSense(s, 1); assert(NS.senseOf(s, mate).some((q) => q.kind === 'fire'), 'un feu dans l\'herbe, si'); EP.extinguishFire(s, st.x - 3, st.y, 1e3);
+  // Le sommeil (rest.passTime) : gardé, le feu tient la nuit ; seul et par grand vent ou faute de bois, on se réveille devant des cendres
+  const SC = M.sim_core || await import(SRC + 'sim_core.js'); SC.installSim(s); assert(typeof R.passTime.more === 'function', 'le temps passé d\'un bloc rattrape les feux');
+  EP.fireState(s, st.x, st.y).fuel = 20; R.passTime.more(s, 480); assert(!st.out && EP.fireState(s, st.x, st.y).fuel > 20, 'gardé : nourri pendant la nuit');
+  setNpc(s, mate, { bitFlags: 0 }); EP.fireState(s, st.x, st.y).fuel = 20; R.passTime.more(s, 480); assert(st.out === 1, 'seul avec trois braises : mort au réveil');
+  // Sauvegarde : un seul champ de plus, et seulement sur un feu mort ; ramassé, plus de flamme fantôme
+  assert(JSON.stringify(st).includes('"out":1') && !('own' in st) && Object.keys(st).filter((k) => !['uid', 'kind', 'x', 'y', 'hp', 'max', 'dt', 'fire', 'open', 'locked', 'broken', 'owner'].includes(k)).join() === 'out', 'seul st.out est sauvegardé');
+  delete st.out; H.hearthOf(s, st); assert(C.campAct(s, hero, it, 'take').ok && !EP.fireState(s, st.x, st.y) && !('out' in st), 'feu ramassé : son feu du moteur s\'éteint avec lui');
+});
+
+await test('Moteur v22.2 branché : qui entend un bruit se tourne vers lui et le dit parfois ; l\'ouvrage des voisins ne retourne personne', async () => {
+  const SR = M.sense_react || await import(SRC + 'sense_react.js'), NS = M.npc_sense, G = M.grid;
+  const s = createWorldState(7); M.collide.installCollide(s, G.getCell); s.minute = 12 * 60; s.weather = 0; s.tick = 1000;
+  const hero = spawn(s, { gridX: 0, gridY: 0, bitFlags: FL.PLAYER | FL.ALIVE }); s.playerIdx = hero; s.ext[hero] = { inv: {} };
+  const a = spawn(s, { gridX: 3, gridY: 0, bitFlags: FL.ALIVE }), b = spawn(s, { gridX: 4, gridY: 1, bitFlags: FL.ALIVE | FL.ASLEEP }), c = spawn(s, { gridX: 2, gridY: 2, bitFlags: FL.ALIVE });
+  for (const i of [a, b, c]) s.ext[i] = { inv: {} };
+  const hear = () => { for (let k = 0; k < 3; k++) NS.stepNpcSense(s, 1); const k0 = s.events.length, n = SR.stepSenseReact(s, 1); return [n, s.events.slice(k0).filter((e) => e.t === 'sense_turn')]; };
+  assert(SR.stepSenseReact(s, 1) === 0, 'rien entendu : personne ne bouge');
+  NS.emitSound(s, 3, 4, 10, 'distract', -1); let [n, ev] = hear();
+  assert(n >= 1 && ev.some((e) => e.idx === a && e.x === 3 && e.y === 4 && e.kind === 'distract'), 'un caillou lancé : celui qui l\'entend se tourne vers le bruit');
+  const fa = NS.facingOf(s, a, {}); assert(fa.z > 0.9 && Math.abs(fa.x) < 0.2, 'son regard suit (il peut alors voir qui l\'a lancé)');
+  assert(!ev.some((e) => e.idx === b), 'celui qui dort ne se retourne pas'); assert(!ev.some((e) => e.idx === hero), 'ni le héros');
+  assert(ev.filter((e) => e.text).length <= 1, 'une seule voix à la fois');
+  [n, ev] = hear(); assert(!ev.some((e) => e.idx === a), 'pas deux fois pour le même bruit');
+  s.tick += 200; NS.emitSound(s, 6, 0, 9, 'work', c); [n, ev] = hear(); assert(!ev.some((e) => e.idx === a), 'l\'ouvrage d\'un voisin : bruit de tous les jours');
+  s.tick += 200; NS.emitSound(s, 0, 0, 9, 'work', hero); [n, ev] = hear(); assert(ev.some((e) => e.idx === a && e.kind === 'work'), 'l\'ouvrage d\'un inconnu, le héros : on se retourne');
+  assert(SR.heardNow(s, a, [{ kind: 'sight', src: hero, t: s.tick, sal: 1 }], 0) === null, 'la vue n\'est pas un bruit');
+  let said = 0; for (let k = 0; k < 40; k++) { s.tick += 700; NS.emitSound(s, 3, 4, 10, 'shout', -1); [n, ev] = hear(); said += ev.filter((e) => e.text).length; for (const e of ev) if (e.text) assert(/\?|!|\./.test(e.text), 'une phrase'); }
+  assert(said >= 5 && said <= 40, 'on le dit parfois, pas à chaque fois (' + said + '/40)');
+  // Mille êtres : un bruit bref (cri, caillou) est entendu avant de s'éteindre ; le moteur passe tout le monde en revue à temps
+  const q = createWorldState(7); M.collide.installCollide(q, G.getCell); q.playerIdx = spawn(q, { gridX: 0, gridY: 0, bitFlags: FL.PLAYER | FL.ALIVE });
+  for (let i = 0; i < 900; i++) spawn(q, { gridX: 300 + (i % 30), gridY: 300 + ((i / 30) | 0), bitFlags: FL.ALIVE });
+  const far = spawn(q, { gridX: 3, gridY: 0, bitFlags: FL.ALIVE }); q.tick = 500; NS.emitSound(q, 2, 2, 10, 'shout', -1); let got = 0;
+  for (let k = 0; k < NS.NPC_SENSE.soundTtl - 2 && !got; k++) { q.tick++; NS.stepNpcSense(q, 0); if (NS.senseOf(q, far).some((m) => m.kind === 'shout')) got = k + 1; }
+  assert(got > 0, 'le dernier des ' + q.npcCount + ' êtres entend le cri avant qu\'il ne s\'éteigne');
+});
+
+await test('Moteur v22.2 branché : le héros coupe et mine par le moteur, coup par coup ; même récolte qu\'avant, arrêt net s\'il s\'éloigne', async () => {
+  const WH = M.work_hero || await import(SRC + 'work_hero.js'), WA = M.work_act, IE = M.interact_env || await import(SRC + 'interact_env.js'), G = M.grid;
+  const mk = () => { const s = createWorldState(7); M.collide.installCollide(s, G.getCell); s.minute = 12 * 60; s.weather = 0; return s; };
+  const s = mk(); let tr = null;
+  for (let y = -80; y <= 80 && !tr; y++) for (let x = -80; x <= 80 && !tr; x++) if (IE.useEnv.kindAt(s, x, y) === 'tree' && !(G.getCell(s.grid, x - 1, y) >>> 20) && (G.getCell(s.grid, x - 1, y) & 15) < 2 && (G.getCell(s.grid, x - 2, y) & 15) < 2 && !(G.getCell(s.grid, x - 2, y) >>> 20)) tr = [x, y];
+  assert(tr, 'un arbre abordable');
+  const setup = (q) => { const h = spawn(q, { gridX: tr[0] - 1, gridY: tr[1], bitFlags: FL.PLAYER | FL.ALIVE }); q.playerIdx = h; q.ext[h] = { perks: [], traits: [], inv: { hatchet: 1 }, gear: { weapon: 'fists', armor: null }, spells: {}, points: 0 }; return h; };
+  const hero = setup(s), it = { kind: 'env', sub: 'tree', name: 'Arbre', x: tr[0], y: tr[1], menu: [{ k: 'chop' }] };
+  // Référence : le geste d'avant, d'un coup
+  const q0 = mk(), h0 = setup(q0), r0 = IE.useEnv(q0, h0, it, 'chop'); assert(r0.ok && q0.ext[h0].inv.plank > 0, 'référence : ' + r0.text);
+  assert(WH.heroWork(s, it, 'gather') === null && WH.heroWork(s, { kind: 'env', x: tr[0] + 9, y: tr[1] }, 'chop') === null, 'ni cueillette, ni arbre hors de portée');
+  const w = WH.heroWork(s, it, 'chop'); assert(w && w.hero === 1 && w.stage === 'notch' && WA.activeWork(s, hero) === w && WH.heroWork(s, it, 'chop') === w, 'à l\'ouvrage, une seule fois');
+  assert(IE.useEnv.kindAt(s, tr[0], tr[1]) === 'tree' && !s.ext[hero].inv.plank, 'rien n\'est gagné au premier geste');
+  let ticks = 0; const k0 = s.events.length; while (WA.activeWork(s, hero) && ticks < 200) { s.tick++; ticks++; WH.stepHeroWork(s); WA.stepWork.all(s, 0.1); }
+  const ev = s.events.slice(k0), hits = ev.filter((e) => e.t === 'res_hit' && e.by === hero), done = ev.find((e) => e.t === 'hero_work');
+  assert(hits.length === 3 && hits.map((e) => e.hp).join() === '2,1,0', 'trois coups, l\'arbre encaisse (' + hits.map((e) => e.hp).join() + ')');
+  assert(ev.filter((e) => e.t === 'work_stage').length === 2 && ev.some((e) => e.t === 'work_stop' && e.reason === 'done'), 'entailler, abattre, puis l\'arbre tombe');
+  assert(ticks >= 30 && ticks <= 45, 'en quelques secondes (' + ticks + ' pas)');
+  assert(done && done.ok && done.items === null && done.name === 'Arbre' && s.ext[hero].inv.plank === q0.ext[h0].inv.plank, 'même récolte qu\'avant (' + s.ext[hero].inv.plank + ' planches)');
+  assert(IE.useEnv.kindAt(s, tr[0], tr[1]) !== 'tree' && ev.some((e) => e.t === 'placed' && e.kind === 'harvest' && e.sub === 'tree'), 'l\'arbre est abattu au dernier coup');
+  // Le coup porté par l'animation fait aboutir l'étape ; un corps animé : les durées ne sont qu'un filet
+  const q1 = mk(), h1 = setup(q1), w1 = WH.heroWork(q1, it, 'chop', { anim: true, loot: true }); assert(w1.k === WH.HERO_WORK.slow && w1.loot, 'corps animé : filet lent');
+  assert(WA.stepWork.strike(q1, h1) === false, 'un coup trop tôt ne compte pas'); let n1 = 0;
+  for (let k = 0; k < 3; k++) { for (let j = 0; j < 8; j++) { q1.tick++; WA.stepWork.all(q1, 0.1); } assert(WA.stepWork.strike(q1, h1), 'coup ' + (k + 1)); q1.tick++; WA.stepWork.all(q1, 0.1); n1 += 9; }
+  const d1 = q1.events.find((e) => e.t === 'hero_work'); assert(d1 && d1.items && d1.items.plank === q0.ext[h0].inv.plank && !q1.ext[h1].inv.plank, 'trois frappes : la récolte attend dans la fenêtre de fouille');
+  // S'éloigner arrête net ; l'entaille reste : il ne faut plus que deux coups
+  const q2 = mk(), h2 = setup(q2); WH.heroWork(q2, it, 'chop'); for (let k = 0; k < 14; k++) { q2.tick++; WH.stepHeroWork(q2); WA.stepWork.all(q2, 0.1); }
+  setNpc(q2, h2, { gridX: tr[0] - 2 }); q2.tick++; assert(WH.stepHeroWork(q2) === false && !WA.activeWork(q2, h2) && q2.events.some((e) => e.t === 'work_stop' && e.reason === 'moved'), 'un pas de côté : il lâche');
+  assert(IE.useEnv.kindAt(q2, tr[0], tr[1]) === 'tree' && !q2.ext[h2].inv.plank, 'rien de gagné');
+  setNpc(q2, h2, { gridX: tr[0] - 1 }); WH.heroWork(q2, it, 'chop'); const k2 = q2.events.length; for (let k = 0; k < 100 && WA.activeWork(q2, h2); k++) { q2.tick++; WH.stepHeroWork(q2); WA.stepWork.all(q2, 0.1); }
+  assert(q2.events.slice(k2).filter((e) => e.t === 'res_hit').length === 2 && q2.ext[h2].inv.plank > 0, 'l\'entaille est restée : deux coups suffisent');
+  // Miner : entamer puis extraire, deux coups ; la roche rend ce que rend le geste du héros (ou résiste, comme avant)
+  const q4 = mk(); let rk = null;
+  for (let y = -90; y <= 90 && !rk; y++) for (let x = -90; x <= 90 && !rk; x++) if (IE.useEnv.kindAt(q4, x, y) === 'rock' && !(G.getCell(q4.grid, x - 1, y) >>> 20) && (G.getCell(q4.grid, x - 1, y) & 15) < 2) rk = [x, y];
+  assert(rk, 'un rocher abordable');
+  const h4 = spawn(q4, { gridX: rk[0] - 1, gridY: rk[1], bitFlags: FL.PLAYER | FL.ALIVE }); q4.playerIdx = h4; q4.ext[h4] = { perks: [], traits: [], inv: { pickaxe: 1 }, gear: { weapon: 'fists', armor: null }, spells: {}, points: 0 };
+  const it4 = { kind: 'env', sub: 'rock', name: 'Rocher', x: rk[0], y: rk[1] }, w4 = WH.heroWork(q4, it4, 'mine'); assert(w4 && w4.stage === 'chip', 'à la roche : entamer');
+  for (let k = 0; k < 100 && WA.activeWork(q4, h4); k++) { q4.tick++; WH.stepHeroWork(q4); WA.stepWork.all(q4, 0.1); }
+  const d4 = q4.events.find((e) => e.t === 'hero_work'), inv4 = q4.ext[h4].inv;
+  assert(q4.events.filter((e) => e.t === 'res_hit' && e.by === h4).length === 2 && d4 && d4.o === 'mine' && d4.text, 'deux coups, puis le geste du héros : ' + (d4 && d4.text));
+  assert(!d4.ok || Object.keys(inv4).some((k) => k !== 'pickaxe' && inv4[k] > 0), 'extraite : la pierre est au sac');
+  // Sans hache : le moteur ne prend pas la main, le geste d'avant dit pourquoi
+  const q3 = mk(), h3 = setup(q3); delete q3.ext[h3].inv.hatchet; assert(WH.heroWork(q3, it, 'chop') === null && /faut/.test(IE.useEnv(q3, h3, it, 'chop').text), 'sans outil : refus dit');
+});
+// <<< tests moteur v22.2 branché
 // >>> tests dialogues-mobs-lits v22.3
 await test('Dialogues variés : anti-répétition déterministe et variation contexte (heure/météo/métier/relation)', async () => {
   const TV = M.talk_vary, s = createWorldState(7);
