@@ -49,7 +49,7 @@ const TAKEN = new Set(), KEEP = new Set(), PROPS = new Map();
 const take = (x, y) => { for (let j = -1; j <= 1; j++) for (let i = -1; i <= 1; i++) TAKEN.add(K(x + i, y + j)); };
 const prop = (x, y, r) => { for (let j = Math.floor(y - r); j <= Math.ceil(y + r); j++) for (let i = Math.floor(x - r); i <= Math.ceil(x + r); i++) if (Math.hypot(i - x, j - y) < r) PROPS.set(K(i, j), 1); };
 for (const t of [...SETTLEMENTS, ...SITES]) {
-  for (const l of t.lots) { take(Math.round(l.x), Math.round(l.y)); if (l.door) KEEP.add(K(l.door[0], l.door[1])); }
+  for (const l of t.lots) { take(Math.round(l.x), Math.round(l.y)); if (l.door) KEEP.add(K(l.door[0], l.door[1])); if (l.was) prop(l.was[0], l.was[1], FIT.prop); } // l.was : l'objet de cour rentré au jardin ne rend pas sa place à la pièce (parties en cours)
   for (const f of t.farms || []) { if (f.house) take(Math.round(f.house.x), Math.round(f.house.y)); if (f.hay) prop(f.hay[0], f.hay[1], FIT.prop); }
   for (const w of t.works || []) take(Math.round(w.x), Math.round(w.y));
   for (const p of t.props || []) { if ((p.sx || 1) >= 2) take(Math.round(p.x), Math.round(p.y)); else prop(p.x, p.y, FIT.prop); }
@@ -61,7 +61,7 @@ export function free(x, y, why) {
   const k = K(x, y);
   if (why) return TAKEN.has(k) ? 'taken' : KEEP.has(k) ? 'keep' : PROPS.has(k) ? 'prop' : FENCE.has(k) ? 'fence' : !OPEN.has(townCell(x, y)) ? 'tc' : [[1, 0], [-1, 0], [0, 1], [0, -1]].some(([dx, dy]) => KEEP.has(K(x + dx, y + dy))) ? 'nearkeep' : 'ok';
   const tc = townCell(x, y); // l'eau du terrain brut ne compte qu'hors des bourgs (un bourg a asséché, comblé, canalisé)
-  if (TAKEN.has(k) || KEEP.has(k) || PROPS.has(k) || FENCE.has(k) || !OPEN.has(tc) || planted(x, y) || (tc <= TC.CLEAR && wetAt(x, y))) return false;
+  if (TAKEN.has(k) || KEEP.has(k) || PROPS.has(k) || FENCE.has(k) || !OPEN.has(tc) || !OPEN.has(townCell.base(x, y)) || planted(x, y) || (tc <= TC.CLEAR && wetAt(x, y))) return false;
   for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) if (KEEP.has(K(x + dx, y + dy))) return false; // jamais contre un seuil : on y passe
   return true;
 }

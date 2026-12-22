@@ -37,7 +37,7 @@ export function thingAt(s, x, y, x0, y0) {
   const b = I.block.get(K(x, y)); if (b) return b;
   const mv = objAt(s, x, y); if (mv && mv.away && mv.cat) { const c = mv.cat; return thing(c.k, x + c.fx - c.hx, y + c.fy - c.hy, c.rot, c.sx, c.sz ? c.sx : 1, footOf.sz(c.k, c.sx), 'prop', -1, 0, c.id); } // déplacé : là où il est
   const gone = (id) => { const o = id >= 0 ? objById(s, id) : null; return !!o && o.away; };
-  const p = townSolid.on(x, y, gone); if (p) return RAMP[p.k] ? I.wall.get(K(x, y)) || thing(p.k, p.x, p.y, p.rot, p.sx, 1, 1, RAMP[p.k]) : thing(p.k, p.x, p.y, p.rot, p.sx, 1, footOf.sz(p.k, p.sx), 'prop', -1, 0, p.id);
+  const p = townSolid.on(x, y, gone); if (p) return RAMP[p.k] ? I.wall.get(K(x, y)) || thing(p.k, p.x, p.y, p.rot, p.sx, 1, 1, RAMP[p.k]) : thing(p.k, p.x, p.y, p.rot, p.sx, 1, p.sz, 'prop', -1, 0, p.id);
   const f = fenceAt(x, y); if (f) return fence(f, x, y);
   if (((v >> 10) & 3) === 2) { const T = treePose.at(seed, x, y); return thing(T.k, x + T.ox / 2, y + T.oz / 2, T.rot, T.sx, T.sy, T.sz, T.sp === 2 ? 'dead' : 'tree'); }
   const ft = tc ? null : featAt(seed, x, y); if (!ft) return null;
@@ -48,9 +48,9 @@ export function thingAt(s, x, y, x0, y0) {
 
 function built(s, st) { // bâti du joueur et des habitants : même modèle, même cap que gfx_build
   const k = BUILT[st.kind]; if (!k || st.broken || st.taken || /^(door|campfire|drop|trap|marker|roof|field)/.test(st.kind)) return null;
-  return thing(k, st.x, st.y, thingAt.rot(s, st, k), 1, 1, 1, /^(wall|palisade|tower|castle)/.test(st.kind) ? 'built' : st.kind === 'house' ? 'roof' : 'prop');
+  return thing(k, st.x, st.y, thingAt.rot(s, st, k), 1, 1, 1, /^(wall|palisade|tower|castle)/.test(st.kind) ? 'built' : 'prop');
 }
-function fence(f, x, y) { // la travée la plus proche du centre de la case ; pierre : le pan de muret de gfx_fence, bois : la lisse
+function fence(f, x, y) { // la travée la plus proche du centre de la case ; pierre : le pan de muret de gfx_fence, bois : la lisse ; haie vive : même hauteur et mêmes prises qu'une lisse (ses buissons sont tout en feuillage)
   const q = f.q || []; let bd = 1e9, rot = 0, cx = x, cy = y;
   for (let i = 0; i < q.length; i += 3) { if (!(q[i + 2] & 1)) continue; const j = i + 3 < q.length ? i + 3 : 0, ax = q[i], ay = q[i + 1], dx = q[j] - ax, dy = q[j + 1] - ay, l2 = dx * dx + dy * dy || 1, t = Math.max(0, Math.min(1, ((x - ax) * dx + (y - ay) * dy) / l2)), d = Math.hypot(ax + dx * t - x, ay + dy * t - y); if (d < bd) { bd = d; rot = Math.atan2(-dy, dx); cx = ax + dx * t; cy = ay + dy * t; } }
   return f.k === 'stone' ? thing('ruin_wall_01', cx, cy, rot, 1, 1, 1, 'prop') : thing('fence_wood', cx, cy, rot, 1, 1, 1, 'prop');

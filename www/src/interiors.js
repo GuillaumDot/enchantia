@@ -58,7 +58,7 @@ function door(r) { // façade et colonne de la porte : celle du modèle, au mili
   const fx = Math.sin(r.rot), fy = Math.cos(r.rot), px = r.x + fx * 2.4, py = r.y + fy * 2.4, hw = (r.w - 1) >> 1, big = r.w > 3 || r.dp > 3, d0 = r.d;
   let best = 1e9;
   for (const [dx, dy] of big ? [d0] : [[0, 1], [1, 0], [0, -1], [-1, 0]]) for (let c = -hw; c <= hw; c++) {
-    const ix = r.x + dx + dy * c, iy = r.y + dy - dx * c, ox = ix + dx, oy = iy + dy, tc = townCell(ox, oy);
+    const ix = r.x + dx + dy * c, iy = r.y + dy - dx * c, ox = ix + dx, oy = iy + dy, tc = townCell.base(ox, oy);
     if (townSolid.walk(ox, oy) || CELL.has(K(ox, oy)) || tc === TC.WALL) continue;
     const sc = Math.hypot(ox - px, oy - py) + (c ? 5 : 0) + (townSolid(ox, oy) ? 1.5 : 0) + (tc >= TC.ROAD ? -0.3 : 0) + (OUT.has(K(ox, oy)) ? 3 : 0); // un seuil par porte
     if (sc < best) { best = sc; r.d = [dx, dy]; r.in = [ix, iy]; r.out = [ox, oy]; r.col = c; }

@@ -3,7 +3,7 @@
 // fermes (maison, meule, clôture), poteaux aux portes, ponts posés à la volée là où une route coupe l'eau.
 // Le monde compte une vingtaine de bourgs et de lieux : seuls ceux proches du joueur existent dans la scène (streaming).
 import * as THREE from '../vendor/three.module.min.js';
-import { SETTLEMENTS, ROADS } from './settlement.js';
+import { SETTLEMENTS } from './settlement.js';
 import { SITES } from './settle_sites.js';
 import { roadMarksTick } from './gfx_road_marks.js';
 import { featTick } from './gfx_feat.js';
@@ -17,6 +17,7 @@ import { boardAt } from './board_spot.js';
 import { footBumps } from './foot_bumps.js';
 import { bumpReg, bumpReset } from './bumps.js';
 import { fenceMesh } from './gfx_fence.js';
+import { gardenPieces } from './gfx_garden.js';
 import { BLDG, lotCells, modelFor } from './room_fit.js';
 import { townSolid } from './town_solid.js';
 import { footOf as emprise } from './foot.js';
@@ -62,7 +63,7 @@ function big(spawn, ctx, p, i) { // pièce d'un point remarquable (settle_marks.
 
 export function placeTowns(ctx, spawn, load) { // à l'init : rien n'est instancié ; townTick construit les bourgs proches (streaming)
   ctx.townTick = townTick; ctx.townLoad = load; ctx.townSpawn = spawn; ctx.townObjs = new Map(); ctx.setPieces = ctx.setPieces || []; // liste vide : updateSetPieces appelle quand même townTick
-  ctx.bridgeScan = ROADS.map((r) => new Uint8Array(r.cells.length >> 1)); ctx.bridgeSpawn = spawn;
+  ctx.bridgeSpawn = spawn;
   return SETTLEMENTS.length + SITES.length;
 }
 
@@ -96,6 +97,7 @@ function buildTown(ctx, t) {
   t.props.forEach((p, i) => (t.kind === 'mark' && p.sx > 1.3 ? big(spawn, ctx, p, i) : cg && p.k === 'castle_gate_z5' ? openWay(ctx, put(spawn, ctx, p.k, p.x, p.y, p.rot, cg.sx, cg.sx, i)) : put(spawn, ctx, p.k, p.x, p.y, p.rot, p.sx || 1, p.sx && !BATCH.test(p.k) ? p.sx : 1, i)));
   const fz = fenceMesh(ctx, t); for (const w of fz.stones) put(spawn, ctx, 'ruin_wall_01', w.x, w.y, w.rot, w.sx, 1); // clôtures et murets tracés (fence_line.js, gfx_fence.js)
   if (fz.g) { ctx.scene.add(fz.g); rec.groups.push(fz.g); }
+  for (const q of gardenPieces(t)) put(spawn, ctx, q.m, q.x, q.y, q.rot, q.s, q.s); // cours, potagers et haies (gfx_garden.js), en proportion : town_solid ferme à la même taille
   const bd = boardAt(t.id); if (bd) put(spawn, ctx, 'notice_board', bd.x, bd.y, bd.rot); // panneau d'affichage de la place (boards.js), hors t.props : les rangs des objets déplaçables ne bougent pas
   curT = cur = null;
   const pl = [], keys = new Set([...Object.keys(rec.batch), ...rec.solo.map((q) => q.key)]); // chaque construction épouse le relief (found.js)

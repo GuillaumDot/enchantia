@@ -9,7 +9,7 @@ import { FOOT_DATA, FOOT_MASK } from './foot_data.js';
 // body : rayon du corps (m) ; stand : écart au centre de la case où il peut encore se tenir ; rects : bosses de rendu par objet au plus.
 export const FOOTR = Object.freeze({ body: 0.3, stand: 0.7, rects: 8 });
 const OBJ = /^(prop_|int_|market_stall|forge_anvil|forge_master|brazier|log_fallen|stump|statue|pillar|signpost|torch_wall|tombstone|woodpile|rubble|ore_|campfire|shrine|notice_board|rock_large|boat_|mill$)/;
-const XONLY = /castle_wall|wall_wood|watchtower|fence|market_stall|prop_well|tomb|haystack|woodpile|prop_barrel|prop_crate|laundry|signpost|prop_lantern|stump|log_fallen|pillar_broken|palisade|int_bench|prop_cart|ore_|boat_row|ruin_wall|rubble/; // décors répétés : instances étirées en x seulement (gfx_town.js lit la même liste)
+const XONLY = /castle_wall|wall_wood|watchtower|fence|market_stall|prop_well|tomb|haystack|woodpile|prop_barrel|prop_crate|laundry|signpost|prop_lantern|stump|log_fallen|pillar_broken|palisade|int_bench|prop_cart|ore_|boat_row|ruin_wall|rubble|bush_0|crop_stage|prop_fresh/; // décors répétés : instances étirées en x seulement (gfx_town.js lit la même liste)
 const C = 2, DEC = new Map();
 
 // Fiche décodée d'une clé de modèle : { x0, x1, z0, z1, top, fill, seat, cols, rows, bits } ou null (bâtiment, mur, inconnu).

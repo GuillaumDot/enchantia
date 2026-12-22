@@ -13,6 +13,7 @@ import { MATH_CAPS } from './data_world.js';
 
 export const WILD = Object.freeze({ KEPT: 0, SPROUT: 1, MID: 2, UNKEMPT: 3, DENSE: 4, WILD: 5, DAYS: 4, CLEAR: 1 });
 export const WILD_FR = Object.freeze(['entretenu', 'pousses', 'herbes moyennes', 'mal entretenu', 'fourré dense', 'naturel']);
+const LANE = 2.6; // un chemin s'entretient moins loin qu'un bourg ou un champ : les arbres reviennent à 3 ou 4 cases de son bord
 const T = 8, R = 7, TILES = new Map(), FL = MATH_CAPS.FLAGS;
 
 // Lieux qui entretiennent leurs abords : [id, x, y, rayon d'influence, ruine]. Construits au premier usage (SITES se remplit à l'import).
@@ -37,7 +38,7 @@ const ruin = (x, y) => { const i = placeOf(x, y); return i >= 0 && PL[i][4] && M
 function tile(tx, ty) {
   const k = (tx + 4096) * 8192 + ty + 4096; let a = TILES.get(k); if (a !== undefined) return a;
   const W = T + 2 * R, x0 = tx * T - R, y0 = ty * T - R, D = new Float32Array(W * W); let any = 0;
-  for (let j = 0; j < W; j++) for (let i = 0; i < W; i++) { const c = cellAt(x0 + i, y0 + j), src = c && !ruin(x0 + i, y0 + j); D[j * W + i] = src ? 0 : 99; any |= src ? 1 : 0; }
+  for (let j = 0; j < W; j++) for (let i = 0; i < W; i++) { const c = cellAt(x0 + i, y0 + j), src = c && !ruin(x0 + i, y0 + j); D[j * W + i] = src ? (c === TC.CLEAR || c === TC.ROAD || c === TC.STREET ? LANE : 0) : 99; any |= src ? 1 : 0; }
   if (!any) { TILES.set(k, null); return null; }
   const S2 = Math.SQRT2;
   for (let j = 0; j < W; j++) for (let i = 0; i < W; i++) { // passe avant puis arrière : distance de chanfrein

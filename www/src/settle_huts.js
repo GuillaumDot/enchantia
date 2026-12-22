@@ -4,7 +4,8 @@
 // Chaque cabane : un feu (la fumée se voit de loin), une cabane (pièce visitable : interiors 'cabin'), un potager clos, le bois de
 // l'hiver, un sentier étroit vers la route seulement si elle n'est pas trop loin, et deux habitants (town_life : un couple, ou le
 // maître et son aide). Placées par settle_sites.place (WANT.hut : forêt profonde ; pickCamp.ok 'hut' ; loin des routes, HIDDEN).
-import { TC, hf, disk, fillRect, track } from './settle_grid.js';
+import { TC, hf, disk, fillRect } from './settle_grid.js';
+import { trail } from './settle_trail.js';
 import { around } from './settle_land.js';
 import { fenceRun } from './fence_line.js';
 
@@ -25,7 +26,7 @@ export const HUT_BUILD = {
     const k = HUTS.findIndex((d) => d.key === t.key), w = (Math.floor(hf(0, 0x4c7, 2) * WHERE.length) + k * 3) % WHERE.length; // 3k mod 10 : cinq lieux-dits distincts
     t.name = t.name + ' ' + WHERE[w]; // chaque partie a ses lieux-dits
     const g = h.nearestRoad(roads, t.x, t.y), a = g ? Math.atan2(g[1] - t.y, g[0] - t.x) : hf(t.id, 0x4c8) * 6.2832, cx = Math.cos(a), cy = Math.sin(a);
-    if (g && g.d < PATH) { t.path = track(t.x + cx * 2, t.y + cy * 2, g[0], g[1], t.id, TC.ROAD, 0); h.fork(t); } // sentier d'une case, un poteau à l'embranchement
+    if (g && g.d < PATH) { t.path = trail(roads, t.x + cx * 2, t.y + cy * 2, g[0], g[1], t.id, 0); h.fork(t); } // sentier d'une case, un poteau à l'embranchement
     const P = (k2, u, v, rot = a, sx = 1) => h.P(t, k2, t.x + cx * u - cy * v, t.y + cy * u + cx * v, rot, sx); // u : vers le sentier, v : à gauche
     disk(t.x, t.y, 1.4, TC.PLAZA); P('campfire_01', 0, 0); t.camp = [t.x, t.y];
     const o = around(t.x, t.y, 2, t.r + 4, {}, 2, 12), wet = (o.bog + o.wet) / o.n > 0.15; // les pieds dans la mousse : cabane sur pilotis

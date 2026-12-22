@@ -24,14 +24,14 @@ const ACC = { tavern: 'prop_barrel', tavern_port: 'boat_row', smithy: 'forge_anv
   herbalist: 'mushroom_cluster_01', stable: 'haystack', black_market: 'prop_crate_02', cemetery: 'tombstone_01' }; // la fonction se lit de loin : un accessoire devant la porte
 
 function lot(x, y) { for (const c of lotCells(x, y)) { solid(K(c[0], c[1])); walk(K(c[0], c[1])); } } // parcelle 3x3, ou la pièce agrandie (room_fit.js)
-function prop(k, x, y, rot = 0, sx = 1, id = -1) { // id : celui de movables.js (lieu * 1024 + rang), pour libérer ce qu'il fermait quand il part
+function prop(k, x, y, rot = 0, sx = 1, id = -1, sz = footOf.sz(k, sx)) { // id : celui de movables.js (lieu * 1024 + rang), pour libérer ce qu'il fermait quand il part
   const f = footOf.any(k); if (!f) return; // rien qui dépasse le genou : on marche dessus (champignons, cultures)
-  const o = { id, k, x, y, rot, sx, D: null }; PEND.push(o);
+  const o = { id, k, x, y, rot, sx, sz, D: null }; PEND.push(o);
   if (Math.max(f.x1 - f.x0, f.z1 - f.z0) * sx < 2.6 && Math.abs(f.x0 + f.x1) + Math.abs(f.z0 + f.z1) < 0.8) { solid(K(Math.round(x), Math.round(y))); return; }
   const n = new Map(), D = discs(o); for (let i = 0; i < D.length; i += 3) { const c = K(Math.round(D[i] / 2), Math.round(D[i + 1] / 2)); n.set(c, (n.get(c) | 0) + 1); }
   for (const [c, q] of n) if (q >= 5) solid(c); // grand objet (barque, ponton, grotte, arche) : les cases où il pèse vraiment
 }
-const discs = (o) => o.D || (o.D = footDiscs.any(o.k, o.x, o.y, o.rot, o.sx, footOf.sz(o.k, o.sx)));
+const discs = (o) => o.D || (o.D = footDiscs.any(o.k, o.x, o.y, o.rot, o.sx, o.sz));
 function dress(t, l) { // [clé, x, y, rot, rang d'objet déplaçable ou -1, …]
   const fn = l.loc || l.shop, k = ACC[fn], fx = Math.sin(l.rot), fy = Math.cos(l.rot), out = []; if (!k) return out;
   out.push([k, l.x + fx * 1.9 + fy * 0.9, l.y + fy * 1.9 - fx * 0.9, l.rot + 0.4, t.props.length + t.lots.indexOf(l)]);
@@ -50,6 +50,7 @@ for (const t of SETTLEMENTS) {
   t.props.forEach((p, i) => prop(p.k, p.x, p.y, p.rot, p.sx || 1, t.id * 1024 + i));
   for (const w of t.works || []) lot(w.x, w.y); // bergerie, cabane de bûcheron, chapelle, donjon (settle_kits.js)
   for (const f of t.farms) { if (f.house) lot(f.house.x, f.house.y); prop('haystack', f.hay[0], f.hay[1], f.a); }
+  for (const q of t.garden || []) if (!/crop/.test(q.m)) prop(q.m, q.x, q.y, q.rot, q.s, -1, q.s); // objets des cours (garden_fill.js)
 }
 for (const t of SITES) { // auberge, cabane des bûcherons, feu, piles de bois, butin du repaire (settle_sites.js) ; postes des habitants libres
   for (const l of t.lots) if (l.key === 'stilt_hut' && !lotCells.room(l.x, l.y)) prop(l.key, l.x, l.y, l.rot, l.sx); else lot(l.x, l.y); // hutte sur pilotis d'un repaire : dessinée telle quelle
@@ -90,5 +91,5 @@ townSolid.n = (x, y) => (SOLID.has(K(x, y)) ? CNT.get(K(x, y)) | 0 : 0);
 townSolid.walk = (x, y) => !!judge(K(x, y)); // fermée au pas (grid.genCell : drapeau Occ)
 townSolid.who = (x, y) => judge(K(x, y)); // qui la ferme : ids d'objets de movables.js (-1 : ce qui ne bouge pas), ou null
 townSolid.left = (x, y, gone) => !!judge(K(x, y), gone); // reste-t-elle fermée quand ceux que gone(id) désigne sont partis ? (movables.js)
-// L'objet posé qui pèse le plus sur la case { id, k, x, y, rot, sx }, ou null ; gone(id) : ceux qui sont partis (thing_at.js : ce qu'on grimpe).
+// L'objet posé qui pèse le plus sur la case { id, k, x, y, rot, sx, sz }, ou null ; gone(id) : ceux qui sont partis (thing_at.js : ce qu'on grimpe).
 townSolid.on = (x, y, gone) => { let b = null, n = 0; for (const o of NEAR.get(K(x, y)) || []) { if (gone && gone(o.id)) continue; const q = cellShut.share(discs(o), x, y); if (q > n) { n = q; b = o; } } return b; };

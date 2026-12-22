@@ -14,6 +14,7 @@ import { around, probe } from './settle_land.js';
 import { LAND } from './land.js';
 import { layoutFeats } from './settle_feat.js';
 import { fenceRun } from './fence_line.js';
+import { pathFrom } from './settle_path.js';
 
 const TAU = Math.PI * 2, O = {}, H = layoutFeats.h;
 const face = (dx, dy) => Math.atan2(dx, dy); // rot d'un bâtiment ou d'un décor dont la façade regarde vers (dx, dy)
@@ -22,6 +23,7 @@ function work(t, k, x, y, rot, kit) { // bâtiment de travail : 3x3 cases pleine
   x = Math.round(x); y = Math.round(y);
   for (let dy = -1; dy <= 1; dy++) for (let dx = -1; dx <= 1; dx++) if (at(x + dx, y + dy) > TC.TOWN || !H.dry(x + dx, y + dy)) return null;
   fillRect(x, y, 2, TC.TOWN); fillRect(x, y, 1, TC.LOT);
+  if (kit !== 'castle') pathFrom.ask(t, x + Math.sin(rot) * 2, y + Math.cos(rot) * 2, { k: kit }); // un sentier jusqu'à sa porte (settle_path.js)
   const w = { k, x, y, rot, kit }; t.works.push(w); return w;
 }
 
@@ -70,7 +72,7 @@ function herd(t, s) { // élevage : l'enclos (7 x 6, barrière côté bourg) re�
 function grave(t, k, wall, a0) { // cimetière au sec sur une hauteur, tourné vers le bourg : sa taille et sa clôture disent qui y repose
   const big = !!k.plan, vil = t.kind === 'village', R = big ? 4 : 3, s = H.spot(t, R, a0, t.r + (wall ? 9 : 5), 'high'); if (!s) return null;
   const b = probe(s.x, s.y).b, sad = b === LAND.MARSH || b === LAND.BOG || b === LAND.HEATH, nx = -s.dy, ny = s.dx, home = face(-s.dx, -s.dy);
-  disk(s.x, s.y, R + 1.6, TC.TOWN); H.link(t, s, R + 0.5, wall);
+  disk(s.x, s.y, R + 1.6, TC.TOWN); H.link(t, s, R + 0.5, wall, 'grave');
   H.fence(t, s, R * 2, R * 2, 1, big || vil ? 'stone' : 'wood'); // vieux muret de pierre ou enclos de bois, entrée côté bourg
   for (let v = -R + 1.2, j = 0; v <= R - 2.2; v += 1.7, j++) for (let u = -R + 1; u <= R - 1; u += 1.5) { // rangs de tombes, allée au milieu
     if (Math.abs(u) < 0.8 || hf(t.id * 7 + j, Math.round(u * 10), 0x43) < 0.18) continue;
@@ -95,7 +97,7 @@ function castle(t, a0) { // château de la cité : sur la butte qui domine, ence
   const gx = s.x + Math.cos(g) * R, gy = s.y + Math.sin(g) * R;
   t.props.push({ k: 'castle_gate_z5', x: gx, y: gy, rot: -g - Math.PI / 2, sx: 1.15 });
   for (let u = 0; u <= R + 2.4; u += 0.5) put(s.x + Math.cos(g) * u, s.y + Math.sin(g) * u, TC.STREET); // de la cour à la porte, puis le sentier de la ville
-  H.link(t, { ...s, x: gx + Math.cos(g) * 2.4 - s.dx * 0.5, y: gy + Math.sin(g) * 2.4 - s.dy * 0.5 }, 0, true);
+  H.link(t, { ...s, x: gx + Math.cos(g) * 2.4 - s.dx * 0.5, y: gy + Math.sin(g) * 2.4 - s.dy * 0.5 }, 0, true, 'castle');
   disk(s.x, s.y, 1, TC.PLAZA);
   const q = Math.round(Math.atan2(s.dy, s.dx) / (Math.PI / 4)), dg = q & 1, ux = Math.round(Math.cos(q * Math.PI / 4)), uy = Math.round(Math.sin(q * Math.PI / 4)), d = dg ? 2 : 3; // cour sur la grille : 8 caps, les bâtiments tiennent dans l'enceinte quel que soit le cap de la butte
   work(t, 'bldg_castle', s.x + ux * d, s.y + uy * d, face(-ux, dg ? 0 : -uy), 'castle'); // donjon au fond de la cour
