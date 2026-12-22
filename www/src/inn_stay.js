@@ -17,7 +17,7 @@ export const INN = Object.freeze({ bed: 2, meal: 1, hungry: 20, sleep: 21, out: 
 // Sa paillasse dans la salle du relais (settle_halls.js) : une case libre au pied d'un lit, une par attelage ; à défaut, le milieu du logis.
 function pallet(l, id) {
   const m = heart(l), rm = roomAt(m[0], m[1]); if (!rm) return [Math.round(m[0]), Math.round(m[1])];
-  const F = rm.free.filter((c) => !(c[0] === rm.in[0] && c[1] === rm.in[1]) && !(c[0] === rm.in[0] - rm.d[0] && c[1] === rm.in[1] - rm.d[1])), B = F.filter((c) => rm.items.some((q) => q.use === 'bed' && Math.max(Math.abs(q.cx - c[0]), Math.abs(q.cy - c[1])) === 1)), L = B.length ? B : F;
+  const G = roomAt.level(rm, 0), F = G.free.filter((c) => !(c[0] === rm.in[0] && c[1] === rm.in[1]) && !(c[0] === rm.in[0] - rm.d[0] && c[1] === rm.in[1] - rm.d[1])), B = F.filter((c) => G.items.some((q) => q.use === 'bed' && Math.max(Math.abs(q.cx - c[0]), Math.abs(q.cy - c[1])) === 1)), L = B.length ? B : F;
   const q = L.length ? L[Math.abs(id) % L.length] : rm.in; return [q[0], q[1]];
 }
 

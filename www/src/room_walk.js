@@ -2,7 +2,9 @@
 // derrière, doors.stepDoors), vont de case libre en case libre jusqu'au meuble voulu (lit pour dormir, siège pour manger, âtre, coffre,
 // rangement…), s'en servent un moment, puis passent à un autre ; pour sortir, ils reviennent à la porte. Avant ce module, ils
 // apparaissaient sur leur lit. Chez autrui, ou sans clé, on toque d'abord et l'on attend qu'on ouvre (knock.js).
-// État transitoire s.rt[i].rw = { rid, to: [x, y], use, go (en marche), t (arrivée), k (toqué, en attente) } : rien dans la sauvegarde.
+// Étages et caves : le but est une vraie case et son niveau (rw.k) ; celui qui n'y est pas va d'abord à l'escalier. Il marche même sur un niveau que
+// le héros ne voit pas : sa case écrite y est repliée (gx, fold.js).
+// État transitoire s.rt[i].rw = { rid, to: [x, y], k (niveau), use, go (en marche), t (arrivée), out (il sort) } : rien dans la sauvegarde.
 import { MATH_CAPS } from './data_world.js';
 import { getNpc, setNpc } from './state.js';
 import { roomAt, roomById, furnAt } from './interiors.js';
@@ -21,35 +23,42 @@ const STILL = /^(sleep|eat)$/; // couché ou attablé : on ne change pas de meub
 export const USE_CLIP = Object.freeze({ bed: 'sleep_curled', seat: 'sit_tavern', hearth: 'stir', store: 'work_homemaker', chest: 'loot_chest', forge: 'forge_hammer', alch: 'write_desk', altar: 'pray', bar: 'wipe_mug',
   tap: 'pour_ale', trunk: 'count_coins', read: 'read', preach: 'bless', plead: 'talk', tell: 'talk' }); // places de service des grandes salles (hall_life.js)
 const NB = [[0, 1], [1, 0], [0, -1], [-1, 0], [1, 1], [-1, 1], [1, -1], [-1, -1]];
-const K = (x, y) => (x & 0xffff) * 65536 + (y & 0xffff);
+const K = (x, y) => (x & 0xffff) * 65536 + (y & 0xffff), PUB = /^(tavern|tavern_port|inn|temple|chapel|castle)$/;
 
-function taken(s, rm, x, y, i) { // quelqu'un s'y tient, ou y va
-  if (occupied(s, x, y, i) || (pickSpot.busy && pickSpot.busy(s, x, y))) return true;
+const gx = roomAt.x, lvOf = (rm, x) => (rm.levels ? roomAt.lv(rm, x) : 0); // la case x du niveau k telle qu'on l'écrit ; le niveau d'une case écrite
+const walk = (rm, x, y) => roomAt(x, y) === rm && !furnAt(x, y); // (case écrite) on y passe : sol libre, pas de la porte, escalier
+const floor = (rm, x, y, k) => walk(rm, gx(rm, x, k), y) && !(!k && x === rm.in[0] && y === rm.in[1]) && !(rm.stair && x === rm.stair.x && y === rm.stair.y); // on s'y tient : ni sur le pas de la porte, ni sur l'escalier
+
+function taken(s, rm, x, y, i, k = 0) { // quelqu'un s'y tient, ou y va
+  if (occupied(s, gx(rm, x, k), y, i) || (k === (rm.lv | 0) && pickSpot.busy && pickSpot.busy(s, x, y))) return true;
   const rt = s.rt || [];
-  for (let j = 0; j < rt.length; j++) { const w = j !== i && rt[j] && rt[j].rw; if (w && w.rid === rm.id && w.to[0] === x && w.to[1] === y) return true; }
+  for (let j = 0; j < rt.length; j++) { const w = j !== i && rt[j] && rt[j].rw; if (w && w.rid === rm.id && w.to[0] === x && w.to[1] === y && (w.k | 0) === k) return true; }
   return false;
 }
-const floor = (rm, x, y) => roomAt(x, y) === rm && !furnAt(x, y) && !(x === rm.in[0] && y === rm.in[1]); // sol libre (pas sur le pas de la porte)
 
 // Case d'où l'on se sert du meuble : dessus (lit, siège), sinon la case libre devant lui, puis à côté.
-function spotOf(s, i, rm, it) {
-  if (it.use === 'bed' || it.use === 'seat') return taken(s, rm, it.cx, it.cy, i) ? null : [it.cx, it.cy];
+function spotOf(s, i, rm, it, k) {
+  if (it.use === 'bed' || it.use === 'seat') return taken(s, rm, it.cx, it.cy, i, k) ? null : [it.cx, it.cy];
   const fx = Math.round(Math.sin(it.rot)), fy = Math.round(Math.cos(it.rot));
-  for (const [dx, dy] of [[fx, fy], ...NB.slice(0, 4)]) { const x = it.cx + dx, y = it.cy + dy; if ((dx || dy) && floor(rm, x, y) && !taken(s, rm, x, y, i)) return [x, y]; }
+  for (const [dx, dy] of [[fx, fy], ...NB.slice(0, 4)]) { const x = it.cx + dx, y = it.cy + dy; if ((dx || dy) && floor(rm, x, y, k) && !furnAt.cut(gx(rm, it.cx, k), it.cy, gx(rm, x, k), y) && !taken(s, rm, x, y, i, k)) return [x, y]; }
   return null;
 }
 
-// Meuble et case visés pour l'activité act (ordre de WANTS, chacun commence par un meuble à lui) ; sinon une case libre.
+// Meuble et case visés pour l'activité act (ordre de WANTS, chacun commence par un meuble à lui), avec leur niveau k ; sinon une case libre. Le
+// rez-de-chaussée d'abord ; chez soi, celui qui s'affaire monte ou descend une fois sur trois ; dans un lieu public, on reste en bas.
 export function pickSpot(s, i, rm, act, not = '') {
   const own = act === 'sleep' && pickSpot.own ? pickSpot.own(s, i, rm) : null; // son lit à lui, ou par terre si les lits du foyer sont tous à d'autres (bed_life.ownBed)
-  if (own && own.length && !taken(s, rm, own[0], own[1], i)) return { to: [own[0], own[1]], use: 'bed', x: own[0], y: own[1] };
-  const want = own && !own.length ? [] : WANTS[act] || BUSY, items = rm.items.filter((q) => q.use && q.use !== 'table'), o = i % Math.max(1, items.length);
-  for (const use of want) for (let k = 0; k < items.length; k++) {
-    const it = items[(k + o) % items.length]; if (it.use !== use || (not && it.use === not && want.length > 1)) continue;
-    const to = spotOf(s, i, rm, it); if (to) return { to, use, x: it.cx, y: it.cy };
+  if (own && own.length && !taken(s, rm, own[0], own[1], i, own[2] | 0)) return { to: [own[0], own[1]], use: 'bed', x: own[0], y: own[1], k: own[2] | 0 };
+  const want = own && !own.length ? [] : WANTS[act] || BUSY, F = !rm.floors || rm.type === 'prison' || (PUB.test(rm.type) && act !== 'sleep') ? [] : rm.floors, t = Math.floor(s.tick / 700), up = F.length && want === BUSY && (t + i * 7) % 3 === 0 ? F[(t + i) % F.length].k : 0;
+  for (const k of up ? [up, 0] : [0, ...F.map((f) => f.k)]) {
+    const items = (rm.levels ? roomAt.level(rm, k) : rm).items.filter((q) => q.use && q.use !== 'table'), o = i % Math.max(1, items.length);
+    for (const use of want) for (let j = 0; j < items.length; j++) {
+      const it = items[(j + o) % items.length]; if (it.use !== use || (not && it.use === not && want.length > 1)) continue;
+      const to = spotOf(s, i, rm, it, k); if (to) return { to, use, x: it.cx, y: it.cy, k };
+    }
   }
-  for (const c of rm.free || []) if (floor(rm, c[0], c[1]) && !taken(s, rm, c[0], c[1], i)) return { to: [c[0], c[1]], use: '', x: c[0], y: c[1] };
-  return { to: [rm.in[0], rm.in[1]], use: '', x: rm.in[0], y: rm.in[1] };
+  for (const c of (rm.levels ? roomAt.level(rm, 0) : rm).free || []) if (floor(rm, c[0], c[1], 0) && !taken(s, rm, c[0], c[1], i)) return { to: [c[0], c[1]], use: '', x: c[0], y: c[1], k: 0 };
+  return { to: [rm.in[0], rm.in[1]], use: '', x: rm.in[0], y: rm.in[1], k: 0 };
 }
 // Un dormeur couché par terre barre une petite pièce : on l'enjambe. nx : prochaine case ; rend la première où poser le pied, null s'il dort sur le but.
 function stepOver(s, rm, nx, to, i) {
@@ -57,17 +66,17 @@ function stepOver(s, rm, nx, to, i) {
   while (nx && down(nx)) nx = nextStep(rm, nx[0], nx[1], to[0], to[1]);
   return nx;
 }
-pickSpot.own = pickSpot.busy = null; // posés par bed_life.js : (s, i, rm) -> son lit [x, y], [] (par terre) ou null ; (s, x, y) -> quelqu'un y est allongé
+pickSpot.taken = taken; pickSpot.own = pickSpot.busy = null; // posés par bed_life.js : (s, i, rm) -> son lit [x, y, niveau], [] (par terre) ou null ; (s, x, y) -> quelqu'un y est allongé
 
 // Prochaine case de (x, y) vers (tx, ty) dans la pièce : parcours en largeur depuis le but, sur le sol libre (8-voisinage, sans couper un coin de meuble, sauf le dernier pas).
 export function nextStep(rm, x, y, tx, ty) {
   if (x === tx && y === ty) return null;
-  const pass = (a, b) => (a === tx && b === ty) || (a === rm.in[0] && b === rm.in[1] && roomAt(a, b) === rm) || floor(rm, a, b);
+  const pass = (a, b) => (a === tx && b === ty) || walk(rm, a, b);
   const seen = new Set([K(tx, ty)]), q = [[tx, ty]];
   for (let h = 0; h < q.length; h++) {
     const [a, b] = q[h];
     for (const [dx, dy] of NB) {
-      const u = a + dx, v = b + dy, k = K(u, v), at = u === x && v === y; if (seen.has(k) || (!at && !pass(u, v))) continue;
+      const u = a + dx, v = b + dy, k = K(u, v), at = u === x && v === y; if (seen.has(k) || (!at && !pass(u, v)) || furnAt.cut(a, b, u, v)) continue;
       if (dx && dy && !(a === tx && b === ty) && (!pass(a + dx, b) || !pass(a, b + dy))) continue; // en biais vers le meuble visé : on s'y glisse (room_plan garantit un accès en 8-voisinage)
       if (at) return [a, b];
       seen.add(k); q.push([u, v]);
@@ -76,7 +85,14 @@ export function nextStep(rm, x, y, tx, ty) {
   return null;
 }
 
-function aim(s, i, r, rm, act, not) { const p = pickSpot(s, i, rm, act, not); r.rw = { rid: rm.id, to: p.to, use: p.use, ix: p.x, iy: p.y, go: 1, t: 0, act }; return r.rw; }
+function aim(s, i, r, rm, act, not) { const p = pickSpot(s, i, rm, act, not); r.rw = { rid: rm.id, to: p.to, k: p.k, use: p.use, ix: p.x, iy: p.y, go: 1, t: 0, act }; return r.rw; }
+// Où poser le pied maintenant pour aller à w : sa case si l'on est au bon niveau, sinon l'escalier (case écrite).
+const legOf = (rm, lv, w) => (lv === (w.k | 0) ? [gx(rm, w.to[0], lv), w.to[1]] : [gx(rm, rm.stair.x, lv), rm.stair.y]);
+// Au pied de l'escalier : passer au niveau k, sur la marche ou juste à côté si quelqu'un la prend. false : on attend son tour.
+function takeStair(s, i, rm, k) {
+  const X = gx(rm, rm.stair.x, k), Y = rm.stair.y, at = !occupied(s, X, Y, i) ? [X, Y] : NB.slice(0, 4).map(([a, b]) => [X + a, Y + b]).find(([a, b]) => walk(rm, a, b) && !furnAt.cut(X, Y, a, b) && !occupied(s, a, b, i));
+  if (at) setNpc(s, i, { gridX: at[0], gridY: at[1] }); return !!at;
+}
 
 // Crochet npc_routine.goInside (rentrer) : franchir la porte, puis viser un meuble. false : il attend dehors (on n'a pas encore ouvert).
 // guest : chez autrui ou sans clé (knock.js décide) ; le premier appel toque, les suivants attendent la réponse.
@@ -88,7 +104,7 @@ export function roomEnter(s, i, n, r, rm, act, guest) {
     const w = r.kw; if (!w || w.rid !== rm.id || s.tick - w.t > 600) { r.kw = { rid: rm.id, t: s.tick, ans: guest(s, i, rm) }; return false; } // il toque
     if (r.kw.ans !== 'in' || s.tick - w.t < WALK.wait) return false; // on vient ouvrir (ou personne : il patiente, puis repart)
   }
-  const at = occupied(s, rm.in[0], rm.in[1], i) ? makeWay.beyond(s, i, n.gridX, n.gridY, rm.in[0], rm.in[1], BODY_COL.doorWidth) : rm.in; if (!at) return false; // quelqu'un dans l'entrée : on passe à côté si l'on tient de front, sinon on attend
+  const X = gx(rm, rm.in[0], 0), at = occupied(s, X, rm.in[1], i) ? X === rm.in[0] && makeWay.beyond(s, i, n.gridX, n.gridY, X, rm.in[1], BODY_COL.doorWidth) : [X, rm.in[1]]; if (!at) return false; // quelqu'un dans l'entrée : on passe à côté si l'on tient de front, sinon on attend
   setDoor(s, rm.id, true, rm.in[0], rm.in[1]); setNpc(s, i, { gridX: at[0], gridY: at[1] }); r.in = 1; r.sa = act; r.kw = null;
   aim(s, i, r, rm, act);
   return true;
@@ -106,13 +122,13 @@ export function roomStay(s, i, n, r, act) {
   if ((s.tick + i * 3) % WALK.pace) return true;
   if (!w.go && !STILL.test(act) && s.tick - w.t > WALK.stay + (i % 7) * 60) { aim(s, i, r, rm, act === 'social' || act === 'shelter' ? '' : act, w.use); return true; } // on s'affaire ailleurs
   if (!w.go) return true;
-  const nx = nextStep(rm, n.gridX, n.gridY, w.to[0], w.to[1]); let go = nx && stepOver(s, rm, nx, w.to, i);
-  if (!nx) { if (n.gridX === w.to[0] && n.gridY === w.to[1]) { w.go = 0; w.t = s.tick; } else aim(s, i, r, rm, act, w.use); return true; } // arrivé, ou plus de chemin : autre meuble
+  const lv = lvOf(rm, n.gridX), to = legOf(rm, lv, w), nx = nextStep(rm, n.gridX, n.gridY, to[0], to[1]); let go = nx && stepOver(s, rm, nx, to, i);
+  if (!nx) { if (n.gridX !== to[0] || n.gridY !== to[1]) aim(s, i, r, rm, act, w.use); else if (lv !== (w.k | 0)) takeStair(s, i, rm, w.k | 0); else { w.go = 0; w.t = s.tick; } return true; } // arrivé, ou plus de chemin : autre meuble
   if (!go) return true; // on dort sur le but : il attend
   if (!occupied(s, go[0], go[1], i)) w.bk = 0;
   else if ((w.bk = (w.bk | 0) + 1) < 3 || go !== nx || !(go = makeWay.beyond(s, i, n.gridX, n.gridY, nx[0], nx[1]))) return true; // quelqu'un passe : on le laisse ; il reste planté là : on passe à côté
   setNpc(s, i, { gridX: go[0], gridY: go[1] });
-  if (go[0] === w.to[0] && go[1] === w.to[1]) { w.go = 0; w.t = s.tick; }
+  if (go[0] === to[0] && go[1] === to[1] && lv === (w.k | 0)) { w.go = 0; w.t = s.tick; } // l'escalier se prend au pas suivant
   return true;
 }
 
@@ -130,17 +146,19 @@ export function roomLeave(s, i, n, r, hx, hy) {
   const rm = roomAt(n.gridX, n.gridY);
   if (!rm || !rm.in) return null; // plus dans une pièce (vieille partie) : npc_routine le pose sur le seuil
   const w = r.rw && r.rw.rid === rm.id ? r.rw : aim(s, i, r, rm, r.act);
-  if (!w.out) { w.out = 1; w.go = 1; w.to = [rm.in[0], rm.in[1]]; w.use = ''; }
+  if (!w.out) { w.out = 1; w.go = 1; w.to = [rm.in[0], rm.in[1]]; w.k = 0; w.use = ''; }
+  const lv = lvOf(rm, n.gridX), to = legOf(rm, lv, w);
   if ((s.tick + i * 3) % WALK.pace) return false;
-  const nx = nextStep(rm, n.gridX, n.gridY, rm.in[0], rm.in[1]), go = nx && stepOver(s, rm, nx, rm.in, i);
-  if ((n.gridX === rm.in[0] && n.gridY === rm.in[1]) || (nx && !go)) { // sur le pas de la porte, ou juste devant quand on y dort
+  const nx = nextStep(rm, n.gridX, n.gridY, to[0], to[1]), go = nx && stepOver(s, rm, nx, to, i), here = (n.gridX === to[0] && n.gridY === to[1]) || (nx && !go);
+  if (lv && here) { takeStair(s, i, rm, 0); return false; }
+  if (here) { // sur le pas de la porte, ou juste devant quand on y dort
     const ox = hx === undefined ? rm.out[0] : hx, oy = hy === undefined ? rm.out[1] : hy;
-    const at = occupied(s, ox, oy, i) ? makeWay.beyond(s, i, n.gridX, n.gridY, ox, oy, BODY_COL.doorWidth) : [ox, oy]; if (!at) return false; // le seuil est pris : on passe à côté si l'on tient de front
+    const at = occupied(s, ox, oy, i) ? to[0] === rm.in[0] && makeWay.beyond(s, i, n.gridX, n.gridY, ox, oy, BODY_COL.doorWidth) : [ox, oy]; if (!at) return false; // le seuil est pris : on passe à côté si l'on tient de front
     setDoor(s, rm.id, true, rm.in[0], rm.in[1]); setNpc(s, i, { gridX: at[0], gridY: at[1] }); r.in = 0; r.rw = null; return true;
   }
   if (go && !occupied(s, go[0], go[1], i)) { setNpc(s, i, { gridX: go[0], gridY: go[1] }); w.bk = 0; }
   else if (go && (w.bk = (w.bk | 0) + 1) > 2) { if (crossing(s, i, n, go)) w.bk = 0; }
-  else if (!nx) setNpc(s, i, { gridX: rm.in[0], gridY: rm.in[1] }); // muré par un meuble déplacé : on le pose sur le pas de la porte
+  else if (!nx) setNpc(s, i, { gridX: to[0], gridY: to[1] }); // muré par un meuble déplacé : on le pose sur le pas de la porte
   return false;
 }
 roomLeave.out = (s, i, n, r, q) => { // ressortir d'un lieu public sur la case q ; true : il est dehors
@@ -151,8 +169,14 @@ roomLeave.out = (s, i, n, r, q) => { // ressortir d'un lieu public sur la case q
 // Lecture côté rendu : meuble dont le PNJ i se sert (arrivé), { use, x, y, clip }, sinon null (il marche, ou n'est pas dans une pièce).
 export function roomWalkUse(s, i) {
   const r = s.rt && s.rt[i], w = r && r.in && r.rw; if (!w || w.go || w.out) return null;
-  const n = getNpc(s, i, N); if (!(n.bitFlags & FL.ALIVE) || n.gridX !== w.to[0] || n.gridY !== w.to[1]) return null;
+  const n = getNpc(s, i, N); if (!(n.bitFlags & FL.ALIVE) || n.gridY !== w.to[1]) return null; const rm = roomById(w.rid); if (!rm || n.gridX !== gx(rm, w.to[0], w.k | 0)) return null;
   return { use: w.use, x: w.ix, y: w.iy, clip: USE_CLIP[w.use] || null };
 }
+// Un bruit l'a tiré du lit à un autre niveau : il va voir au rez-de-chaussée, puis se recouche (npc_routine : w.look, r.wk).
+roomStay.look = (s, i) => {
+  const n = getNpc(s, i, N), r = s.rt && s.rt[i], rm = r && r.in && roomAt(n.gridX, n.gridY); if (!rm || !rm.stair || !lvOf(rm, n.gridX)) return false;
+  const at = roomAt.level(rm, 0).free.filter((c) => floor(rm, c[0], c[1], 0) && !taken(s, rm, c[0], c[1], i)).sort((a, b) => Math.hypot(a[0] - rm.stair.x, a[1] - rm.stair.y) - Math.hypot(b[0] - rm.stair.x, b[1] - rm.stair.y))[0]; if (!at) return false;
+  r.rw = { rid: rm.id, to: [at[0], at[1]], k: 0, use: '', ix: at[0], iy: at[1], go: 1, t: 0, act: 'sleep', look: 1 }; return true;
+};
 roomWalkUse.moving = (r) => !!(r && r.in && r.rw && (r.rw.go || r.rw.out)); // encore en marche dans la pièce (le sommeil attend le lit)
 roomWalkUse.room = (r) => (r && r.rw ? roomById(r.rw.rid) : null);

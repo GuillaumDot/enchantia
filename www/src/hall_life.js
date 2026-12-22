@@ -6,9 +6,8 @@
 // personnel (mind.js), une alerte, le guet passent avant. Rien n'est sauvegardé : tout se relit du jour, de l'heure et du métier.
 import { MATH_CAPS } from './data_world.js';
 import { getNpc, setNpc, hash2D } from './state.js';
-import { ROOMS, roomAt, furnAt, roomByOut } from './interiors.js';
+import { ROOMS, roomAt, roomByOut } from './interiors.js'; import { realX } from './fold.js';
 import { roomEnter, roomStay, roomLeave, pickSpot } from './room_walk.js';
-import { occupied } from './npc_path.js';
 import { stepNpcRoutines } from './npc_routine.js';
 import { tradeOf } from './livelihood.js';
 import { traitsOf } from './hero_traits.js';
@@ -25,14 +24,14 @@ const within = (h, L) => L.some(([a, b]) => h >= a && h < b), h32 = (a, b, s) =>
 const PLACES = new Map();
 export function placesOf(rm) {
   if (PLACES.has(rm.id)) return PLACES.get(rm.id);
-  const P = { bar: [], tap: [], hearth: [], altar: [], read: [], trunk: [], king: [], side: [], plead: [], tables: [], pews: [] }, open = (x, y) => roomAt(x, y) === rm && !furnAt(x, y) && !(x === rm.in[0] && y === rm.in[1]);
+  const P = { bar: [], tap: [], hearth: [], altar: [], read: [], trunk: [], king: [], side: [], plead: [], tables: [], pews: [] }, G = roomAt.level(rm, 0), open = (x, y) => G.free.some((c) => c[0] === x && c[1] === y) && !(x === rm.in[0] && y === rm.in[1]); // le rez-de-chaussée, quel que soit le niveau montré
   const by = (it, use, L, back) => { const dx = Math.round(Math.sin(it.rot)), dy = Math.round(Math.cos(it.rot)); for (const k of back ? [-1, 1] : [1]) if (open(it.cx + dx * k, it.cy + dy * k)) { L.push([it.cx + dx * k, it.cy + dy * k, it.cx, it.cy, use]); return; } };
-  for (const it of rm.items) {
+  for (const it of G.items) {
     if (it.use === 'bar') by(it, 'bar', P.bar, true); else if (it.k === 'int_kegs') by(it, 'tap', P.tap); else if (it.use === 'hearth') by(it, 'hearth', P.hearth);
     else if (it.use === 'altar') by(it, 'altar', P.altar); else if (it.k === 'int_lectern') by(it, 'read', P.read); else if (it.use === 'chest') by(it, 'trunk', P.trunk);
     else if (it.use === 'seat') (it.k === 'throne_z5' ? (it.sc > 1 ? P.king : P.side) : HOLY.test(rm.type) ? P.pews : P.tables).push([it.cx, it.cy, it.cx, it.cy, 'seat']);
   }
-  const T = rm.items.find((q) => q.k === 'throne_z5' && q.sc > 1); if (T) for (const d of [3, 2]) { const x = T.cx + Math.round(Math.sin(T.rot)) * d, y = T.cy + Math.round(Math.cos(T.rot)) * d; if (!P.plead.length && open(x, y)) P.plead.push([x, y, T.cx, T.cy, 'plead']); }
+  const T = G.items.find((q) => q.k === 'throne_z5' && q.sc > 1); if (T) for (const d of [3, 2]) { const x = T.cx + Math.round(Math.sin(T.rot)) * d, y = T.cy + Math.round(Math.cos(T.rot)) * d; if (!P.plead.length && open(x, y)) P.plead.push([x, y, T.cx, T.cy, 'plead']); }
   PLACES.set(rm.id, P); return P;
 }
 
@@ -63,7 +62,7 @@ function dayOf(s) {
   return O;
 }
 
-const taken = (s, i, rm, q) => { if (occupied(s, q[0], q[1], i) || (pickSpot.busy && pickSpot.busy(s, q[0], q[1]))) return true; const R = s.rt || []; for (let j = 0; j < R.length; j++) { const w = j !== i && R[j] && R[j].in && R[j].rw; if (w && w.rid === rm.id && w.to[0] === q[0] && w.to[1] === q[1]) return true; } return false; };
+const taken = (s, i, rm, q) => pickSpot.taken(s, rm, q[0], q[1], i); // ses places sont au rez-de-chaussée
 // Où i sert-il à cette minute ? { k, rm, L (places possibles, par préférence) } ou null.
 export function serveAt(s, i, m = s.minute) {
   const e = s.ext[i], h = m / 60; if (!e || e.town === undefined || e.follow || e.go) return null;
@@ -146,10 +145,10 @@ export function stepHalls(s) {
   }
   for (const i of L) {
     const v = i >= 0 && serveAt(s, i); if (!v || cheb(v.rm.x, v.rm.y) >= NEAR || (s.mind && s.mind[i] && !CEREMONY.test(v.k))) continue;
-    const n = getNpc(s, i, N), at = roomAt(n.gridX, n.gridY), r = s.rt[i], o = v.rm.out, away = cheb(n.gridX, n.gridY) > NEAR; if (at === v.rm || !(n.bitFlags & FL.ALIVE) || n.bitFlags & (FL.COMBAT | FL.PRISON | FL.FLEE) || (!away && !(at && at !== inside))) continue;
-    if (inside !== v.rm && cheb(o[0], o[1]) > 5) { const q = v.L.find((c) => !taken(s, i, v.rm, c)); if (!q) continue; setNpc(s, i, { gridX: q[0], gridY: q[1], bitFlags: n.bitFlags & ~FL.ASLEEP }); if (r) { r.in = 2; r.sv = v.k; r.tvo = o; r.rw = { rid: v.rm.id, to: [q[0], q[1]], use: q[4], ix: q[2], iy: q[3], go: 0, t: s.tick, act: 'serve' }; } k++; continue; }
+    const n = getNpc(s, i, N), at = roomAt(n.gridX, n.gridY), r = s.rt[i], o = v.rm.out, away = cheb(realX(n.gridX), n.gridY) > NEAR; if (at === v.rm || !(n.bitFlags & FL.ALIVE) || n.bitFlags & (FL.COMBAT | FL.PRISON | FL.FLEE) || (!away && !(at && at !== inside))) continue;
+    if (inside !== v.rm && cheb(o[0], o[1]) > 5) { const q = v.L.find((c) => !taken(s, i, v.rm, c)); if (!q) continue; setNpc(s, i, { gridX: roomAt.x(v.rm, q[0], 0), gridY: q[1], bitFlags: n.bitFlags & ~FL.ASLEEP }); if (r) { r.in = 2; r.sv = v.k; r.tvo = o; r.rw = { rid: v.rm.id, to: [q[0], q[1]], use: q[4], ix: q[2], iy: q[3], go: 0, t: s.tick, act: 'serve' }; } k++; continue; }
     if (!away) { if (r && !r.in && at) { r.in = 2; r.tvo = at.out; } continue; } // laissé dans une autre salle pendant que le héros était loin : il en ressort par la porte
-    const dx = n.gridX - o[0], dy = n.gridY - o[1], d = Math.max(Math.abs(dx), Math.abs(dy), 1), f = Math.min(1, (NEAR - 6) / d), c = freeAt(s, Math.round(o[0] + dx * f), Math.round(o[1] + dy * f));
+    const dx = realX(n.gridX) - o[0], dy = n.gridY - o[1], d = Math.max(Math.abs(dx), Math.abs(dy), 1), f = Math.min(1, (NEAR - 6) / d), c = freeAt(s, Math.round(o[0] + dx * f), Math.round(o[1] + dy * f));
     if (cheb(c[0], c[1]) > 12 && !(s.blocked && s.blocked(c[0], c[1])) && !roomAt(c[0], c[1])) { setNpc(s, i, { gridX: c[0], gridY: c[1], bitFlags: n.bitFlags & ~FL.ASLEEP }); if (r) { r.in = 0; r.rw = null; r.path = null; } k++; }
   }
   return k;

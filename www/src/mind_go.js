@@ -5,7 +5,7 @@
 // Sa position est vraie à chaque minute : le héros croise sur la route celui qui y est vraiment. Lecture clairsemée de la grille
 // (grid.getCell.sparse) : une case lointaine ne coûte pas un chunk entier.
 import { MATH_CAPS } from './data_world.js';
-import { getNpc, setNpc } from './state.js';
+import { getNpc, setNpc } from './state.js'; import { roomAt } from './interiors.js'; import { realX, levelOf } from './fold.js';
 import { getCell } from './grid.js';
 import { solidAt } from './collide.js';
 
@@ -22,7 +22,7 @@ export function sparse(s, fn) {
 // L'être est-il dans la bulle du héros (simulation fine, rendu) ?
 export function inBubble(s, n) {
   if (s.playerIdx < 0) return false;
-  const p = getNpc(s, s.playerIdx, P); return cheb(n.gridX, n.gridY, p.gridX, p.gridY) <= GO.bubble;
+  const p = getNpc(s, s.playerIdx, P); return cheb(realX(n.gridX), n.gridY, p.gridX, p.gridY) <= GO.bubble;
 }
 
 // Case libre (décor) la plus proche de (x, y), à r cases au plus ; null si aucune.
@@ -38,16 +38,17 @@ export function freeNear(s, x, y, r = 3, ox = x, oy = y) {
 
 // Étape visible vers (tx, ty) pour la routine : la cible si elle est à moins de 12 cases, sinon une case libre sur la ligne.
 export function waypoint(s, n, tx, ty) {
-  const d = cheb(n.gridX, n.gridY, tx, ty);
-  if (d <= GO.way) return freeNear(s, tx, ty, 2, n.gridX, n.gridY) || [tx, ty];
-  const k = GO.way / d, x = Math.round(n.gridX + (tx - n.gridX) * k), y = Math.round(n.gridY + (ty - n.gridY) * k);
-  return freeNear(s, x, y, 4, n.gridX, n.gridY) || [x, y];
+  const gx = realX(n.gridX), d = cheb(gx, n.gridY, tx, ty); // d'un étage : comme du rez-de-chaussée
+  if (d <= GO.way) return freeNear(s, tx, ty, 2, gx, n.gridY) || [tx, ty];
+  const k = GO.way / d, x = Math.round(gx + (tx - gx) * k), y = Math.round(n.gridY + (ty - n.gridY) * k);
+  return freeNear(s, x, y, 4, gx, n.gridY) || [x, y];
 }
 
 // Une minute de marche hors de la bulle. m garde la fraction de pas (m.f), la case quittée (m.px, m.py) et l'enlisement (m.stk).
 // -> 1 arrivé à r cases, 0 en route, -1 coincé depuis trop longtemps.
 export function farStep(s, i, m, tx, ty, r = 1) {
-  let n = getNpc(s, i, N); if (cheb(n.gridX, n.gridY, tx, ty) <= r) { m.stk = 0; return 1; }
+  let n = getNpc(s, i, N); if (levelOf(n.gridX) !== null) { const q = roomAt(n.gridX, n.gridY), c = (q && q.out) || [realX(n.gridX), n.gridY], rt = s.rt && s.rt[i]; setNpc(s, i, { gridX: c[0], gridY: c[1] }); if (rt) { rt.in = 0; rt.rw = null; } n = getNpc(s, i, N); } // il descend et sort, personne ne le voit
+  if (cheb(n.gridX, n.gridY, tx, ty) <= r) { m.stk = 0; return 1; }
   m.f = (m.f || 0) + GO.spd;
   return sparse(s, () => {
     let x = n.gridX, y = n.gridY;

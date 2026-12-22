@@ -82,8 +82,9 @@ export function stepLight(s) {
 
 // Lumière 0..1 en (x, y) : le ciel, puis ce qui brûle autour. Dans une maison : l'âtre jusqu'à 23 h, des braises ensuite.
 export function lightAt(s, x, y) {
+  const r = roomAt(x, y), lv = r && r.levels ? roomAt.lv(r, x) : 0; if (lv < 0) return s.lt ? s.lt.L.reduce((v, L) => (roomAt.on(r, L[0], L[1]) ? glow(L, x, y, v) : v), LIGHT.ember) : LIGHT.ember; // à la cave, ni ciel ni rue
   let v = ambient(s); if (v >= 0.99) return 1;
-  const r = roomAt(x, y); if (r && r.in) v = Math.max(v, s.minute >= 23 * 60 || s.minute < 5 * 60 ? LIGHT.ember : LIGHT.room);
+  if (r && r.in) v = Math.max(v, s.minute >= 23 * 60 || s.minute < 5 * 60 ? LIGHT.ember : LIGHT.room);
   if (daylight(s) < 0.6) { const M = fixed(), bx = Math.floor(x / B) + 512, by = Math.floor(y / B) + 512;
     for (let i = -1; i <= 1; i++) for (let j = -1; j <= 1; j++) { const A = M.get((bx + i) * 4096 + by + j); if (A) for (const L of A) if (!(s.lt && s.lt.away && s.lt.away.has(L[4]))) v = glow(L, x, y, v); } }
   if (s.lt) for (const L of s.lt.L) v = glow(L, x, y, v);

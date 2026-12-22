@@ -30,7 +30,7 @@ const TEMPER = { hot: 'fight', bold: 'fight', proud: 'fight', hardy: 'fight', gr
   curious: 'gullible', greedy: 'gullible', stoic: 'guard', thrifty: 'guard', loyal: 'guard', pious: 'guard', sly: 'guard' };
 const GREEDY = /sly|thrifty/; // « Gourmand » (greedy) aime la table, pas l'argent : il ne se laisse pas acheter
 const cheb = (a, x, y) => Math.max(Math.abs(a.gridX - x), Math.abs(a.gridY - y));
-const awakeIn = (s, j, r) => { const n = getNpc(s, j, N); return (n.bitFlags & (FL.ALIVE | FL.ASLEEP | FL.DEAD)) === FL.ALIVE && roomAt(n.gridX, n.gridY) === r; };
+const awakeIn = (s, j, r, lv = r.lv | 0) => { const n = getNpc(s, j, N); return (n.bitFlags & (FL.ALIVE | FL.ASLEEP | FL.DEAD)) === FL.ALIVE && roomAt(n.gridX, n.gridY) === r && roomAt.lv(r, n.gridX) === lv; }; // au niveau de l'intrus
 
 // Comment j réagit en trouvant `by` chez lui : 'fight' | 'fear' | 'gullible' | 'guard'.
 export function reactionOf(s, j, by = s.playerIdx) {
@@ -95,7 +95,7 @@ export function stepIntrusion(s, raiseAlarm) {
   const T = s.wd && s.wd.tf && s.wd.tf.a; // voleur des repaires dans la maison (burglary.live)
   if (T && T.st === 'in') {
     const rr = roomById(T.rid), S = T.seen || (T.seen = {});
-    for (const j of residents(s, T.rid)) if (!S[j] && awakeIn(s, j, rr)) { S[j] = react(s, j, reactionOf(s, j, T.i), T.i, rr, raiseAlarm); n++; }
+    for (const j of residents(s, T.rid)) if (!S[j] && awakeIn(s, j, rr, 0)) { S[j] = react(s, j, reactionOf(s, j, T.i), T.i, rr, raiseAlarm); n++; }
   }
   return n;
 }

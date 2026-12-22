@@ -72,6 +72,7 @@ import { installChores, stepChores } from './chores.js'; // puits, cruche, march
 import { installSurvival, stepSurvival } from './survival.js'; // gourdes en peau, eau de route, fil et tendons (survival.js)
 import { installReserve } from './reserve_talk.js'; // réserve des habitants : noms tus, mensonges, langues déliées (reserve.js)
 import { installFealty, stepFealty, stepFealtyDay } from './fealty_tick.js'; // fidélité de chacun envers qui il sert : rester, défendre, trahir, partir (fealty.js)
+import { stepLevels } from './levels.js'; import { findStair } from './stairs.js'; import { toteOf } from './tote.js'; import { grabbed } from './movables.js'; import { roomAt } from './interiors.js'; import { realX } from './fold.js';
 import { smells } from './reserve.js'; import { reactTo } from './hail.js';
 import { installViews } from './views_talk.js'; import { stepViewsDay } from './views_feed.js'; // avis que chacun se forge, et qu'on se dit (views.js)
 import { installBlood } from './blood_talk.js'; import { stepBlood } from './blood_seen.js'; // sang versé : qui l'a fait, ce qu'on en sait, ce qu'on en fait (blood_*.js)
@@ -97,6 +98,7 @@ export function populateWorld(s, hero) {
 // Après installCollide et le peuplement ; sans effet la deuxième fois. simTick l'appelle de lui-même si on l'a oublié.
 export function installSim(s) {
   if (s.simOn) return s;
+  stepLevels.load(s); findStair.busy = (st) => !!(toteOf(st, st.playerIdx) || grabbed(st, st.playerIdx)); // étages et caves : le niveau sauvegardé (levels.js), les bras pris (stairs.js)
   passTime.more = (st, m) => { stepHearths.pass(st, m); stepElemTime.pass(st, m); }; // sommeil, attente : le feu brûle, qui veille le nourrit (hearth.js)
   installSociety(s);
   installProgress(s); // la pratique écoute les événements du cœur (s.taps, practice.js)
@@ -157,7 +159,7 @@ export function simTick(s) {
   if (!s.simOn) installSim(s);
   s.tick++;
   const clk = stepClockAndWeather.tick(s); // 1 min de jeu = 1 s réelle
-  if (clk === 2) simDay(s);
+  stepLevels(s, !!clk); if (clk === 2) simDay(s); // étages et caves : la pièce qu'on ne visite plus revient au rez-de-chaussée (levels.js)
   if (clk && s.minute % 10 === 0) stepAmbientLife(s, 10);
   stepNeeds.clock(s, clk); stepVitals(s, clk); // besoins des habitants (needs.js) ; loi du corps pour tous, héros compris (body.js, rest.js)
   stepSociety(s, clk); stepWorld(s, clk); stepRealm(s, clk); stepHaul(s, clk); stepTote(s); stepUse(s, clk); stepCauses(s, clk); stepWritings(s, clk); stepHails(s); stepReactions(s); stepEcoHunt(s); stepMind(s, clk); stepNpcRoutines(s); stepMeet(s); stepCompanions(s); stepWaiting(s, clk); stepAfflict(s, clk); stepWard(s); stepLight(s); stepLocks(s); stepBurglary(s, raiseAlarm); stepHomes(s, raiseAlarm); stepNews(s, clk); // réactions au danger, chasse et fuite des bêtes, buts des habitants (mind.js), routines PNJ, rencontres (npc_meet.js), compagnons, guet (rondes, alertes), lumières de la nuit, serrures, cambriolages
@@ -198,7 +200,8 @@ export function worldCheck(s) {
     alive++;
     if (n.entityId !== i + 1) return `numéro ${n.entityId} au rang ${i}`; // l'escouade, les groupes et le rendu retrouvent un être par numéro = rang + 1
     if (n.maxHp < 1) return `PV ${n.hp}/${n.maxHp} (PNJ ${i})`;
-    if (n.gridX < -2000 || n.gridX > 2000 || n.gridY < -2000 || n.gridY > 2000) return `position ${n.gridX},${n.gridY} (PNJ ${i})`;
+    const gx = realX(n.gridX), rm = gx !== n.gridX && roomAt(n.gridX, n.gridY); if (gx < -2000 || gx > 2000 || n.gridY < -2000 || n.gridY > 2000) return `position ${n.gridX},${n.gridY} (PNJ ${i})`;
+    if (gx !== n.gridX && !(rm && rm.levels && roomAt.level(rm, roomAt.lv(rm, n.gridX)) && roomAt.lv(rm, n.gridX) !== rm.lv)) return `étage perdu ${n.gridX},${n.gridY} (PNJ ${i})`; // replié : une pièce, un niveau qui existe et qu'on ne montre pas
   }
   if (alive < 40) return 'île dépeuplée : ' + alive + ' vivants';
   if (s.events.length > 4096) return 'file d\'événements non vidée : ' + s.events.length;

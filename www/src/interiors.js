@@ -7,6 +7,10 @@ import { SETTLEMENTS, TC, townCell } from './settlement.js';
 import { townSolid } from './town_solid.js';
 import { LOTS, shapeOf, cellsOf, modelFor } from './room_fit.js';
 import { planRoom } from './room_plan.js';
+import { levelPlan } from './level_plan.js';
+import { floorsOf } from './level_kind.js';
+import { stairSpot } from './stair_spot.js';
+import { levelOf, realX, foldX } from './fold.js';
 import { profileOf } from './room_profile.js';
 import { footOf, footDiscs, cellShut } from './foot.js';
 import { GATE_GROUPS } from './gate_frame.js';
@@ -21,25 +25,51 @@ export const ROOM_FR = { house: 'Maison', cottage: 'Chaumière', shack: 'Masure'
 // atteignable). r : { id, x, y (centre des trois premières rangées), w, dp, d (vers la porte), col, in, out, cells, free, items, hy }.
 export const ROOMS = [];
 export const GATES = [];
-const CELL = new Map(), FURN = new Map(), SOLID = new Set(), GATE = new Map(), OUT = new Map(), R_DISC = 1.5;
+const CELL = new Map(), FURN = new Map(), SOLID = new Set(), GATE = new Map(), OUT = new Map(), R_DISC = 1.5; // FURN et SOLID : le niveau montré de chaque pièce
+const W = (r, lx, lz) => [r.x + lx * r.d[1] + lz * r.d[0], r.y - lx * r.d[0] + lz * r.d[1]]; // repère de la pièce -> monde
+const edge = (x0, y0, x1, y1) => K(Math.min(x0, x1), Math.min(y0, y1)) * 2 + (x0 === x1 ? 1 : 0); // la cloison entre deux cases voisines
+const walled = (C, x0, y0, x1, y1) => !!C && (x0 !== x1 || y0 !== y1) && (x0 !== x1 && y0 !== y1 ? C.has(edge(x0, y0, x1, y0)) || C.has(edge(x0, y0, x0, y1)) || C.has(edge(x1, y0, x1, y1)) || C.has(edge(x0, y1, x1, y1)) : C.has(edge(x0, y0, x1, y1)));
 
-function plan(r) { // meubles en coordonnées monde (cases) ; miroir gauche-droite une maison sur deux
-  const [dx, dy] = r.d, th = Math.atan2(dx, dy), mir = !r.hall && hv(r.x, r.y, 9) < 0.5 ? -1 : 1, W = (lx, lz) => [r.x + lx * dy + lz * dx, r.y - lx * dx + lz * dy];
-  for (const q of planRoom(r, mir)) {
-    const lx = q.px * mir, [x, y] = W(lx, q.pz), [cx, cy] = W(q.lx * mir, q.lz), it = { k: q.k, x, y, rot: th + q.rq * mir * Math.PI / 2, use: q.use, sc: q.sc || 1, cx, cy, room: r.id };
-    if (q.tx !== undefined) { const [tx, ty] = W(q.tx * mir, q.tz); it.face = Math.atan2(tx - x, ty - y); } // assis : tourné vers sa table
-    r.items.push(it);
-    if (q.use) FURN.set(K(cx, cy), it);
+const FACE = (r, k) => { const s = r.stair, L = r.levels.get(k), ok = ([a, b]) => { const c = K(s.x + a, s.y + b); return CELL.get(c) === r && !L.furn.has(c) && !walled(L.cuts, s.x, s.y, s.x + a, s.y + b); }; return ok(s.n) ? s.n : [[0, 1], [1, 0], [-1, 0], [0, -1]].find(ok) || s.n; }; // de quel côté on prend l'escalier à ce niveau
+
+// Un niveau meublé : ses meubles en coordonnées monde (cases), l'emprise de chacun, le sol libre, ses cloisons (arêtes entre deux cases).
+function lay(r, list, mir) {
+  const [dx, dy] = r.d, th = Math.atan2(dx, dy), L = { items: [], furn: new Map(), solid: new Set(), free: [], cuts: null };
+  for (const q of list) {
+    const lx = q.px * mir, [x, y] = W(r, lx, q.pz), [cx, cy] = W(r, q.lx * mir, q.lz), it = { k: q.k, x, y, rot: th + q.rq * mir * Math.PI / 2, use: q.use, sc: q.sc || 1, cx, cy, room: r.id };
+    if (q.tx !== undefined) { const [tx, ty] = W(r, q.tx * mir, q.tz); it.face = Math.atan2(tx - x, ty - y); } // assis : tourné vers sa table
+    L.items.push(it);
+    if (q.use) L.furn.set(K(cx, cy), it);
   }
-  const discs = r.items.map((it) => (footOf(it.k) ? footDiscs(it.k, it.x, it.y, it.rot, it.sc, it.sc) : null)), D = [];
+  const discs = L.items.map((it) => (footOf(it.k) ? footDiscs(it.k, it.x, it.y, it.rot, it.sc, it.sc) : null)), D = [];
   const share = (nx, ny) => { if (CELL.get(K(nx, ny)) !== r) return -1; let n = 0; for (const Q of discs) if (Q) n += cellShut.share(Q, nx, ny); return n; };
   for (const [cx, cy] of r.cells) {
-    const k = K(cx, cy), it = FURN.get(k); D.length = 0;
-    if (it && !footOf(it.k)) { SOLID.add(k); continue; }
+    const k = K(cx, cy), it = L.furn.get(k); D.length = 0;
+    if (it && !footOf(it.k)) { L.solid.add(k); continue; }
     for (const Q of discs) if (Q) for (let i = 0; i < Q.length; i += 3) if (Math.abs(Q[i] - cx * 2) < R_DISC + Q[i + 2] && Math.abs(Q[i + 1] - cy * 2) < R_DISC + Q[i + 2]) D.push(Q[i], Q[i + 1], Q[i + 2]);
-    if (D.length && cellShut.close(D, cx, cy, share)) SOLID.add(k);
+    if (D.length && cellShut.close(D, cx, cy, share)) L.solid.add(k);
   }
-  r.free = r.cells.filter((c) => !FURN.has(K(c[0], c[1])));
+  L.free = r.cells.filter((c) => !L.furn.has(K(c[0], c[1])));
+  return L;
+}
+function shaft(r, k, L) { // la cage d'escalier au niveau k : la volée qui monte et la trappe qui descend, côte à côte s'il y a les deux ; on marche sur sa case
+  const s = r.stair, at = (q) => r.floors.some((f) => f.k === q) || q === 0, up = at(k + 1), dn = at(k - 1), [nx, ny] = s.face = FACE(r, k), off = up && dn ? 0.24 : 0, m = k < 0 ? L.look : up && r.floors.find((f) => f.k === k + 1).look;
+  L.free = L.free.filter((c) => c[0] !== s.x || c[1] !== s.y); L.face = [nx, ny];
+  const put = (key, sd) => L.items.push({ k: key, x: s.x + ny * sd, y: s.y - nx * sd, rot: Math.atan2(nx, ny), use: '', sc: 1, cx: s.x, cy: s.y, room: r.id, stair: 1 });
+  if (up) put(m === 'stone' ? 'int_stair_stone' : m === 'wood' ? 'int_stair_wood' : 'int_ladder', -off); if (dn) put('int_hatch', off);
+}
+const swap = (r, L) => { for (const [x, y] of r.cells) { const k = K(x, y), it = L.furn.get(k); if (it) FURN.set(k, it); else FURN.delete(k); if (L.solid.has(k)) SOLID.add(k); else SOLID.delete(k); } r.items = L.items; r.free = L.free; r.cuts = L.cuts; };
+function plan(r) { // le rez-de-chaussée ; miroir gauche-droite une maison sur deux. Les autres niveaux se meublent à la première visite (roomAt.level)
+  const mir = !r.hall && hv(r.x, r.y, 9) < 0.5 ? -1 : 1, L = lay(r, planRoom(r, mir), mir), F = floorsOf(r); r.levels = new Map([[0, L]]); r.lv = 0;
+  r.stair = F.length ? stairSpot(r, L, (c) => L.solid.has(K(c[0], c[1]))) : null; r.floors = r.stair ? F : []; if (r.stair) shaft(r, 0, L);
+  swap(r, L);
+}
+function level(r, k) { // le niveau k de la pièce (null : il n'existe pas)
+  if (r.levels.has(k)) return r.levels.get(k); const f = r.floors.find((q) => q.k === k), s = r.stair; if (!f) return null;
+  const [dx, dy] = r.d, a = s.x - r.x, b = s.y - r.y, P = levelPlan({ w: r.w, dp: r.dp, st: [a * dy - b * dx, a * dx + b * dy], spec: f.spec, seed: Math.floor(hv(r.x, r.y, 40 + k) * 1e9) }), L = lay(r, P.items, 1);
+  const seg = ([lx, lz, ax]) => { const [x0, y0] = W(r, lx, lz), [x1, y1] = W(r, lx + (ax ? 0 : 1), lz + ax); return [x0, y0, x1, y1]; };
+  L.walls = P.walls.map(seg); L.doors = P.doors.map(seg); L.cuts = L.walls.length ? new Set(L.walls.map((e) => edge(...e))) : null; L.h = f.h; L.look = f.look; L.bars = f.bars; L.rooms = P.rooms.map((q) => ({ name: q.name, at: [W(r, q.x0, q.z0), W(r, q.x1, q.z1)] }));
+  r.levels.set(k, L); shaft(r, k, L); return L;
 }
 
 function add(L, sh) {
@@ -79,9 +109,18 @@ for (const q of GATE_GROUPS) { // portails : groupes de cases GATE de l'enceinte
   GATES.push(g); for (const c of q.cells) GATE.set(K(c[0], c[1]), g);
 }
 
-export function roomAt(x, y) { return CELL.get(K(x, y)) || null; } // pièce qui contient la case (murs compris), sinon null
-export function furnAt(x, y) { return FURN.get(K(x, y)) || null; } // meuble qui occupe la case
-furnAt.solid = (x, y) => SOLID.has(K(x, y)); // case vraiment fermée par l'emprise d'un meuble (foot.js)
+// Niveaux (étages, caves) : une pièce montre un niveau à la fois (r.lv), celui du héros ; ceux des autres niveaux ont une case repliée (fold.js), et
+// roomAt, furnAt, furnAt.solid et furnAt.cut la déplient d'eux-mêmes. Le niveau de quelqu'un se lit sur sa case : roomAt.lv.
+const lvAt = (x, y) => { const k = levelOf(x); if (k === null) return null; const r = CELL.get(K(realX(x), y)); return (r && r.levels && level(r, k)) || null; };
+export function roomAt(x, y) { return CELL.get(K(realX(x), y)) || null; } // pièce qui contient la case (murs compris), sinon null
+export function furnAt(x, y) { if (levelOf(x) === null) return FURN.get(K(x, y)) || null; const L = lvAt(x, y); return (L && L.furn.get(K(realX(x), y))) || null; } // meuble qui occupe la case
+furnAt.solid = (x, y) => { if (levelOf(x) === null) return SOLID.has(K(x, y)); const L = lvAt(x, y); return !!L && L.solid.has(K(realX(x), y)); }; // case vraiment fermée par l'emprise d'un meuble (foot.js)
+furnAt.cut = (x0, y0, x, y) => { const L = lvAt(x0, y0), r = L ? null : CELL.get(K(x0, y0)), C = L ? L.cuts : r && r.cuts; return !!C && walled(C, realX(x0), y0, realX(x), y); }; // une cloison entre ces deux cases voisines
+roomAt.level = level; // le niveau k d'une pièce : { items, furn, solid, free, cuts, walls, doors, rooms, h, look, face }
+roomAt.show = (r, k) => { const L = level(r, k); if (!L || !L.items) return false; r.lv = k; swap(r, L); return true; }; // les registres seulement : gens et affaires suivent dans levels.js
+roomAt.x = (r, x, k) => (!r.levels || k === r.lv ? x : foldX(x, k)); // la case x du niveau k telle qu'on l'écrit sur quelqu'un
+roomAt.lv = (r, x) => { const k = levelOf(x); return k === null ? r.lv : k; };
+roomAt.on = (r, x, y) => levelOf(x) === null && CELL.get(K(x, y)) === r; // sur le niveau montré : on le voit, il nous voit
 export function gateAt(x, y) { return GATE.get(K(x, y)) || null; }
 export function roomById(id) { return ROOMS[id - 1] || null; }
 export function roomByOut(x, y) { return OUT.get(K(x, y)) || null; } // pièce dont (x, y) est le seuil extérieur
@@ -89,14 +128,18 @@ export function roomByOut(x, y) { return OUT.get(K(x, y)) || null; } // pièce d
 // Le pas (x0, y0) -> (x, y) franchit-il la porte d'une pièce ? Retourne la pièce (pas droit seuil <-> première case), sinon null.
 export function doorLink(x0, y0, x, y) {
   const r = roomAt(x0, y0) || roomAt(x, y);
-  if (!r || !r.in) return null;
+  if (!r || !r.in || r.lv) return null; // à l'étage ou à la cave, plus de porte sur la rue
   const a = x0 === r.in[0] && y0 === r.in[1] && x === r.out[0] && y === r.out[1], b = x === r.in[0] && y === r.in[1] && x0 === r.out[0] && y0 === r.out[1];
   return a || b ? r : null;
 }
 
 // Places des habitants : cases de lit (sommeil) ou de siège, dans l'ordre du plan ; repli = l'âtre (case jamais praticable).
-export function roomSpots(r, use) { const out = []; for (const it of r.items) if (it.use === use) out.push([it.cx, it.cy]); return out; }
-export function roomNook(r) { const it = r.items.find((q) => q.use === 'hearth') || r.items.find((q) => q.use && q.use !== 'bed' && q.use !== 'seat') || r.items.find((q) => q.use); return it ? [it.cx, it.cy] : [r.x, r.y]; }
+// Toujours ceux du rez-de-chaussée, quel que soit le niveau montré ; roomSpots.all : tous les niveaux, [x, y] puis [x, y, k], le rez-de-chaussée d'abord.
+const ground = (r) => (r.levels ? r.levels.get(0).items : r.items);
+export function roomSpots(r, use) { const out = []; for (const it of ground(r)) if (it.use === use) out.push([it.cx, it.cy]); return out; }
+roomSpots.all = (r, use) => { const out = roomSpots(r, use); for (const f of r.floors || []) for (const it of level(r, f.k).items) if (it.use === use) out.push([it.cx, it.cy, f.k]); return out; };
+roomSpots.jail = (r, i) => { const A = roomSpots.all(r, 'bed'), L = A.filter((c) => (c[2] | 0) < 0), B = L.length ? L : A.slice(0, 1), c = B[i % B.length]; return c ? [roomAt.x(r, c[0], c[2] | 0), c[1]] : [roomAt.x(r, r.in[0], 0), r.in[1]]; }; // la paille d'un condamné : au cachot s'il y en a un (case écrite)
+export function roomNook(r) { const I = ground(r), it = I.find((q) => q.use === 'hearth') || I.find((q) => q.use && q.use !== 'bed' && q.use !== 'seat') || I.find((q) => q.use); return it ? [it.cx, it.cy] : [r.x, r.y]; }
 // Repère de la pièce -> monde (cases), avec le même miroir que plan() : décor posé par decor.js. (nx, nz) = direction locale
 // (normale d'un mur vers la pièce) rendue en angle du rendu (rotation.y : +Z du modèle tourné vers elle).
 roomSpots.local = (r, lx0, lz, nx = 0, nz = 1) => {

@@ -30,7 +30,7 @@ export function flightPlan(s, i, n = getNpc(s, i, N)) {
   const kind = canFly(s, i, n), e = s.ext[i], lvl = kind === 2 ? discLevel(s, i, D.CERCLE) : 0;
   const p = { ok: false, why: '', kind, secs: kind === 1 ? FLIGHT.wing : Math.min(FLIGHT.max, FLIGHT.secs + FLIGHT.perLvl * Math.max(0, lvl - FLIGHT.lvl)), cost: kind === 2 && mine(s, i) ? FLIGHT.cost : '' };
   if (!kind) p.why = 'level';
-  else if (!(n.bitFlags & FL.ALIVE) || n.bitFlags & (FL.COMBAT | FL.ASLEEP | FL.PRISON) || aloft(s, i)) p.why = 'busy';
+  else if (!(n.bitFlags & FL.ALIVE) || n.bitFlags & (FL.COMBAT | FL.ASLEEP | FL.PRISON) || aloft(s, i) || (roomAt(n.gridX, n.gridY) || {}).lv) p.why = 'busy'; // ni d'un étage, ni d'une cave
   else if (kind === 2 && loadOf(n).lvl >= 2) p.why = 'load';
   else if (p.cost && !(e && e.inv && e.inv[p.cost] > 0)) p.why = 'feather';
   else p.ok = true;

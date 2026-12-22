@@ -94,7 +94,7 @@ function live(s, a, raiseAlarm) {
     if (j.halt === 'fight') return end(); // il fait face à qui l'a interpellé
     if (q) j.until = s.tick + j.d;
     if (q && q.cry >= 0) raiseAlarm(s, r.town, q.cry, i, 'bandit');
-    if (q && q.picked) { npcPick.end(s, i); a.st = 'in'; a.t2 = s.tick + THIEF.stay; W.rally[i] = { x: r.x, y: r.y, t: a.t2 + 20 }; setNpc(s, i, { gridX: r.x, gridY: r.y }); }
+    if (q && q.picked) { npcPick.end(s, i); a.st = 'in'; a.t2 = s.tick + THIEF.stay; W.rally[i] = { x: r.x, y: r.y, t: a.t2 + 20 }; setNpc(s, i, { gridX: roomAt.x(r, r.x, 0), gridY: r.y }); }
     else if (j.halt || (q && !((e.inv || {}).lockpick > 0))) { npcPick.end(s, i); a.st = 'flee'; W.rally[i] = { x: a.sp[0], y: a.sp[1], t: s.tick + 900 }; } // interpellé, ou crochet cassé : il détale
   } else if (a.st === 'in' && s.tick >= a.t2) {
     rob(s, i, r); news(s, r, false, i); setNpc(s, i, { gridX: r.out[0], gridY: r.out[1] });

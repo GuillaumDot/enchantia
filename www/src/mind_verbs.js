@@ -6,7 +6,7 @@
 // (durée en minutes de jeu ; près du héros, l'événement npc_act fait jouer le geste du héros à l'habitant).
 // runStep -> 1 étape faite, 0 en cours, -1 plan à abandonner.
 import { MATH_CAPS } from './data_world.js';
-import { getNpc, setNpc, hash2D } from './state.js';
+import { getNpc, setNpc, hash2D } from './state.js'; import { realX } from './fold.js';
 import { useEnv } from './interact_env.js';
 import { useItem } from './inventory.js';
 import { strike } from './eco_hunt.js';
@@ -46,7 +46,7 @@ function reach(s, i, m, x, y, r) {
   m.tx = x; m.ty = y; m.tr = r; return farStep(s, i, m, x, y, r);
 }
 // Où trouver l'habitant j : sa case, ou le seuil de sa maison s'il est rentré (on frappe à la porte : il sort sur le pas).
-function spot(s, j) { const o = getNpc(s, j, J), e = s.ext[j]; return e && e.home && sparse(s, () => solidAt(s, o.gridX, o.gridY)) ? e.home : [o.gridX, o.gridY]; }
+function spot(s, j) { const o = getNpc(s, j, J), e = s.ext[j]; return e && e.home && (realX(o.gridX) !== o.gridX || sparse(s, () => solidAt(s, o.gridX, o.gridY))) ? e.home : [realX(o.gridX), o.gridY]; }
 // Attendre la fin du geste (durée d minutes, à partir de l'arrivée).
 const busy = (m, now, d) => { if (!m.t) { m.t = now + d; return true; } return now < m.t; };
 const beat = (m, now) => !m.t || (m.t - now) % 3 === 0; // près du héros, le geste se rejoue toutes les 3 minutes de jeu (3 s) tant que dure l'ouvrage

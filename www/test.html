@@ -1163,6 +1163,16 @@ Object.assign(EXPORTS, {
   gfx_hall: 'batchHall glaze trimHall raysHall stepHall',
   hall_life: 'HALL_DAY placesOf serveAt installHalls stepHalls' });
 // <<< grandes salles
+// >>> étages : listes ajoutées à part, pour ne pas heurter les lignes partagées (tools/addmod.mjs)
+CORE.push('fold', 'level_plan', 'level_kind', 'stair_spot', 'levels', 'stairs'); ALL.push('fold', 'level_plan', 'level_kind', 'stair_spot', 'levels', 'stairs');
+Object.assign(EXPORTS, {
+  fold: 'foldX levelOf realX',
+  level_plan: 'levelPlan',
+  level_kind: 'floorsOf',
+  stair_spot: 'stairSpot',
+  levels: 'setLevel stepLevels',
+  stairs: 'findStair useStair' });
+// <<< étages
 const assert = (c, m) => { if (!c) throw new Error(m || 'assertion'); };
 async function test(name, fn) { try { await fn(); results.push([true, name]); } catch (e) { results.push([false, name, e && (e.stack || e.message) || String(e)]); } }
 const src = (m) => (globalThis.__readSrc ? globalThis.__readSrc(m) : fetch(SRC + m + '.js').then((r) => r.text()));
@@ -9914,7 +9924,7 @@ await test('Casernes, famille royale, gouvernement du roi, maires : lits du dort
   // dortoir : un lit à chacun, ceux des deux veilles de nuit partagent le leur
   const bar = T0.lots.find((l) => l.loc === 'barracks'), rm = I.roomAt(bar.x, bar.y) || I.ROOMS.find((r) => r.type === 'barracks' && r.town === T0.id), L = B.lodgersOf(s, bar.door);
   assert(rm && L.length >= 4, 'la caserne de Brumeval loge sa troupe : ' + L.length);
-  const bed = (i) => B.bunkFor(s, i, rm), beds = I.roomSpots(rm, 'bed').map((c) => c + ''), q0 = L.filter((i) => s.ext[i].qt === 0), q1 = L.filter((i) => s.ext[i].qt === 1);
+  const bed = (i) => B.bunkFor(s, i, rm), beds = I.roomSpots.all(rm, 'bed').map((c) => c + ''), q0 = L.filter((i) => s.ext[i].qt === 0), q1 = L.filter((i) => s.ext[i].qt === 1);
   assert(L.every((i) => bed(i) && beds.includes(bed(i) + '')) && beds.length >= 4, 'chacun son lit ou sa paillasse au dortoir');
   if (q0.length && q1.length) assert(bed(q0[0]) + '' === bed(q1[0]) + '', 'lits chauds : la première veille se couche dans le lit de la seconde');
   // l'exercice dans la cour : un meneur, des paires face à face, hors des maisons
@@ -11823,7 +11833,7 @@ await test('Lits : chacun le sien, on y va à pied ; le héros dort chez lui, lo
   // un lit chacun dans son foyer ; au dortoir, la couchette de la chambrée
   let rm = null, who = -1, double = 0, units = 0;
   for (const r of I.ROOMS) {
-    const L = OW.residents(s, r.id), beds = I.roomSpots(r, 'bed').map(String), got = L.map((i) => BL.ownBed(s, i, r)).filter((b) => b && b.length).map(String);
+    const L = OW.residents(s, r.id), beds = I.roomSpots.all(r, 'bed').map(String), got = L.map((i) => BL.ownBed(s, i, r)).filter((b) => b && b.length).map(String);
     if (r.type === 'barracks') { for (const i of L) { const b = BK.bunkFor(s, i, r); if (b) { units++; assert(String(BL.ownBed(s, i, r)) === String(b), 'le soldat garde sa couchette'); } } continue; }
     if (r.type === 'prison') continue;
     assert(got.every((b) => beds.includes(b)), 'de vrais lits ' + r.type); double += got.length - new Set(got).size;

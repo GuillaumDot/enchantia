@@ -29,7 +29,7 @@ function mayEnter(s, self) { // le héros, et quiconque est en combat (il force 
 export function roomBlock(s, x0, y0, x, y, self, plan) {
   const a = roomAt(x0, y0), b = roomAt(x, y);
   if (!a && !b) return 0;
-  if (a === b) return furnAt.solid(x, y) ? 1 : 2;
+  if (a === b) return furnAt.solid(x, y) || (a.floors && a.floors.length && furnAt.cut(x0, y0, x, y)) ? 1 : 2;
   const r = doorLink(x0, y0, x, y);
   if (!r || !mayEnter(s, self)) return 1;
   return plan || self !== s.playerIdx || isOpen(s, r.id) ? 2 : 1;
@@ -65,7 +65,7 @@ export function stepDoors(s) {
   for (const key in d.o) {
     if (key[0] === 'g' || s.tick - d.o[key] < HOLD) continue;
     const r = ROOMS[key - 1]; if (!r) { delete d.o[key]; continue; }
-    if (anyoneAt(s, [r.in, r.out])) { d.o[key] = s.tick - HOLD + 10; continue; }
+    if (anyoneAt(s, r.lv ? [r.out] : [r.in, r.out])) { d.o[key] = s.tick - HOLD + 10; continue; }
     setDoor(s, r.id, false, r.in[0], r.in[1]); n++;
   }
   for (const g of GATES) {

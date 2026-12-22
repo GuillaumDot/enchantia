@@ -12,6 +12,7 @@ import { weddingAt, homeOf } from './household.js';
 import { homeChest } from './outfit.js'; import { townFor, townTake, townPay } from './economy.js';
 import { doorLock, chestLock, pickLock, bumpLocked } from './locks.js';
 import { knockAt, knockAnswer, knockWanted, rudeOpen } from './knock.js';
+import { findStair, useStair } from './stairs.js';
 
 const FL = MATH_CAPS.FLAGS, N = {};
 const VERB = { bed: 'Dormir', chest: 'Fouiller', hearth: 'Se réchauffer', bar: 'Commander', altar: 'Prier', forge: 'Forger', alch: 'Préparer', seat: 'S\'asseoir' };
@@ -23,7 +24,7 @@ function witness(s, r, idx) { // habitant éveillé dans la pièce
   for (let i = 0; i < s.npcCount; i++) {
     if (i === idx) continue;
     const n = getNpc(s, i, N); if (!(n.bitFlags & FL.ALIVE) || n.bitFlags & (FL.ASLEEP | FL.DEAD) || !(n.bitFlags & FL.CIVIL)) continue;
-    if (roomAt(n.gridX, n.gridY) === r) return i;
+    if (roomAt.on(r, n.gridX, n.gridY)) return i; // au même niveau
   }
   return -1;
 }
@@ -45,7 +46,7 @@ roomChest.sync = (s) => { // coffre entamé -> mémorisé (appelé à la fermetu
 
 // Meuble utile visé au doigt en (x, y), si le héros est dans la même pièce (sinon null : simple déplacement).
 function actionAt(s, p, x, y) {
-  const f = furnAt(x, y), r = roomAt(p.gridX, p.gridY);
+  const st = findStair.at(s, p, x, y), f = furnAt(x, y), r = roomAt(p.gridX, p.gridY); if (st) return st;
   if (!f || !r || f.room !== r.id || !VERB[f.use]) return null;
   const it = { kind: 'room', sub: f.use, label: VERB[f.use], name: NAME[f.use], rid: r.id, x, y, dist: 1 };
   if (f.use === 'bar') it.menu = barMenu(s); else if (f.use === 'altar') it.menu = altarMenu(s); else if (f.use === 'bed') it.menu = bedMenu(s, r);
@@ -74,12 +75,12 @@ export function findRoomAction(s, p) {
   if (!r || !r.in) return null;
   let best = null, bs = 99; const late = (p.fatigue >= 128 || s.minute >= 1200 || s.minute < 360) && useBed.free(s, s.playerIdx, r); // las, ou la nuit (20 h à 6 h), là où l'on a son lit : il passe devant (dans une petite pièce, coffre et âtre sont toujours plus près)
   for (let j = -1; j <= 1; j++) for (let i = -1; i <= 1; i++) {
-    const f = furnAt(x + i, y + j); if (!f || f.room !== r.id || !VERB[f.use]) continue;
+    const f = furnAt(x + i, y + j); if (!f || f.room !== r.id || !VERB[f.use] || furnAt.cut(x, y, x + i, y + j)) continue;
     const sc = (i && j ? 4 : i || j ? 1 : 0) + PRI[f.use] - (late && f.use === 'bed' ? 6 : 0);
     if (sc < bs) { bs = sc; best = { kind: 'room', sub: f.use, label: VERB[f.use], name: NAME[f.use], rid: r.id, x: x + i, y: y + j, dist: 1 }; }
   }
   if (best && best.sub === 'bar') best.menu = barMenu(s); else if (best && best.sub === 'altar') best.menu = altarMenu(s); else if (best && best.sub === 'bed') best.menu = bedMenu(s, r);
-  if (!best && x === r.in[0] && y === r.in[1] && !isOpen(s, r.id)) best = { kind: 'room', sub: 'door', door: 1, label: 'Ouvrir', name: 'Porte', rid: r.id, x: r.out[0], y: r.out[1], dist: 1, inside: true };
+  if (!best && !r.lv && x === r.in[0] && y === r.in[1] && !isOpen(s, r.id)) best = { kind: 'room', sub: 'door', door: 1, label: 'Ouvrir', name: 'Porte', rid: r.id, x: r.out[0], y: r.out[1], dist: 1, inside: true };
   return locked(s, best);
 }
 findRoomAction.at = actionAt;
@@ -87,7 +88,7 @@ findRoomAction.at = actionAt;
 // Exécute le geste ; { ok, text, win? } — win = fenêtre à ouvrir (Atelier), le coffre passe par roomChest + fenêtre de fouille.
 export function useRoom(s, idx, it, opt) {
   const r = roomById(it.rid), n = getNpc(s, idx, N); if (!r) return { ok: false, text: '' };
-  roomChest.sync(s);
+  roomChest.sync(s); if (findStair.is(it)) return useStair(s, idx, it, opt); // stairs.js
   if ((it.sub === 'door' || it.what === 'door') && !it.inside && (opt === 'knock' || (!opt && it.knock))) return knockAt(s, idx, r); // sans choix (menu fermé) : toquer // on toque (knock.js)
   if (it.sub === 'pick') return pickLock(s, idx, it.what, r.id); // serrure (locks.js) : la même règle pour tous
   if (it.sub === 'door' && !isOpen(s, r.id) && doorLock(s, r, roomAt(n.gridX, n.gridY) === r)) return { ok: false, text: doorLock.why(s, r) === 'away' ? 'Fermé à clé : il n\'y a personne.' : 'Fermé à clé pour la nuit.' };
