@@ -93,6 +93,8 @@ function takeStair(s, i, rm, k) {
   const X = gx(rm, rm.stair.x, k), Y = rm.stair.y, at = !occupied(s, X, Y, i) ? [X, Y] : NB.slice(0, 4).map(([a, b]) => [X + a, Y + b]).find(([a, b]) => walk(rm, a, b) && !furnAt.cut(X, Y, a, b) && !occupied(s, a, b, i));
   if (at) setNpc(s, i, { gridX: at[0], gridY: at[1] }); return !!at;
 }
+// Quelqu'un reste planté devant l'escalier (le héros, une charge) : à deux cases, après quelques essais, on se faufile.
+const squeeze = (s, i, rm, n, w, k) => (w.bk | 0) > 5 && Math.max(Math.abs(gx(rm, rm.stair.x, lvOf(rm, n.gridX)) - n.gridX), Math.abs(rm.stair.y - n.gridY)) <= 2 && takeStair(s, i, rm, k);
 
 // Crochet npc_routine.goInside (rentrer) : franchir la porte, puis viser un meuble. false : il attend dehors (on n'a pas encore ouvert).
 // guest : chez autrui ou sans clé (knock.js décide) ; le premier appel toque, les suivants attendent la réponse.
@@ -126,7 +128,7 @@ export function roomStay(s, i, n, r, act) {
   if (!nx) { if (n.gridX !== to[0] || n.gridY !== to[1]) aim(s, i, r, rm, act, w.use); else if (lv !== (w.k | 0)) takeStair(s, i, rm, w.k | 0); else { w.go = 0; w.t = s.tick; } return true; } // arrivé, ou plus de chemin : autre meuble
   if (!go) return true; // on dort sur le but : il attend
   if (!occupied(s, go[0], go[1], i)) w.bk = 0;
-  else if ((w.bk = (w.bk | 0) + 1) < 3 || go !== nx || !(go = makeWay.beyond(s, i, n.gridX, n.gridY, nx[0], nx[1]))) return true; // quelqu'un passe : on le laisse ; il reste planté là : on passe à côté
+  else if ((w.bk = (w.bk | 0) + 1) < 3 || go !== nx || !(go = makeWay.beyond(s, i, n.gridX, n.gridY, nx[0], nx[1]))) { if (lv !== (w.k | 0) && squeeze(s, i, rm, n, w, w.k | 0)) w.bk = 0; return true; } // quelqu'un passe : on le laisse ; il reste planté là : on passe à côté
   setNpc(s, i, { gridX: go[0], gridY: go[1] });
   if (go[0] === to[0] && go[1] === to[1] && lv === (w.k | 0)) { w.go = 0; w.t = s.tick; } // l'escalier se prend au pas suivant
   return true;
@@ -157,7 +159,7 @@ export function roomLeave(s, i, n, r, hx, hy) {
     setDoor(s, rm.id, true, rm.in[0], rm.in[1]); setNpc(s, i, { gridX: at[0], gridY: at[1] }); r.in = 0; r.rw = null; return true;
   }
   if (go && !occupied(s, go[0], go[1], i)) { setNpc(s, i, { gridX: go[0], gridY: go[1] }); w.bk = 0; }
-  else if (go && (w.bk = (w.bk | 0) + 1) > 2) { if (crossing(s, i, n, go)) w.bk = 0; }
+  else if (go && (w.bk = (w.bk | 0) + 1) > 2) { if (crossing(s, i, n, go) || (lv && squeeze(s, i, rm, n, w, 0))) w.bk = 0; }
   else if (!nx) setNpc(s, i, { gridX: to[0], gridY: to[1] }); // muré par un meuble déplacé : on le pose sur le pas de la porte
   return false;
 }
