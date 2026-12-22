@@ -80,12 +80,13 @@ export function useGesture(key) {
 }
 
 // Geste du héros pour une interaction : [clip, hauteur de la main sur la cible en m (-1 : le clip suffit), durée de la tenue en s
-// (0 : geste simple), distance d'arrêt devant la cible en m]. null : on garde le clip d'avant. tall : la cible est haute (cheval, cerf).
+// (0 : geste simple), distance d'arrêt devant la cible en m]. null : on garde le clip d'avant. tall : la cible est haute (cheval, cerf), ou sa hauteur en m.
 export function actGesture(kind, o, sub, tall) {
   const more = actMore(kind, o, sub, tall); if (more) return more; // serrures, guet, charges, charrettes, écrits (gest_more.js)
   if (kind === 'beast') {
-    if (o === 'pet') return [tall ? 'pet_high' : 'pet', tall ? 1.25 : 0.7, 0, 0.95];
-    if (o === 'feed') return ['feed_hand', tall ? 1.1 : 0.6, 0, 1];
+    const H = typeof tall === 'number' ? tall : tall ? 1.7 : 0.97, hi = H > 1.2; // la main va où est la bête : sa hauteur, mesurée sur son modèle (body_data.js)
+    if (o === 'pet') return [hi ? 'pet_high' : 'pet', hi ? Math.min(1.25, H * 0.74) : Math.max(0.35, H * 0.72), 0, 0.95];
+    if (o === 'feed') return ['feed_hand', hi ? Math.min(1.1, H * 0.65) : Math.max(0.3, H * 0.62), 0, 1];
     if (o === 'tame' || o === 'lure' || o === 'trick') return ['tame', -1, 0, 1.6];
     if (o === 'come') return ['beckon', -1, 0, 9]; if (o === 'stay') return ['point', -1, 0, 9];
     if (o === 'observe') return ['think', -1, 2.2, 9];

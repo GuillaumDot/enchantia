@@ -2,6 +2,7 @@
 // exploit, arme nommée, bête qui grandit, corps qui change, escouade qui se soude) et les maillages mis à jour (le héros change de
 // corps, la bête dressée prend sa taille). Une annonce à la fois, 2,8 s ; les gains répétés d'une même discipline se remplacent.
 import { getNpc } from './state.js';
+import { bodyRadius } from './body_col.js';
 import { DISC, GATES } from './disciplines.js';
 import { FEATS } from './feats.js';
 import { STAGE_FR, TAME, speciesOf } from './taming.js';
@@ -63,7 +64,7 @@ export function feedProgressFx(app, ev) {
   const s = app.state; let B = null;
   for (const e of ev) {
     if (e.t === 'morph' && e.idx === s.playerIdx) refreshPlayerMesh(app); // le corps change : nouveau maillage du héros
-    if (e.t === 'beast_stage' && app.ctx && app.ctx.entityMeshes) { const m = app.ctx.entityMeshes.get(e.idx + 1); if (m && e.st > 1) m.scale.multiplyScalar(1.3); }
+    if (e.t === 'beast_stage' && app.ctx && app.ctx.entityMeshes) { const m = app.ctx.entityMeshes.get(e.idx + 1); if (m) m.scale.setScalar(bodyRadius.stageK(m.userData.kind, e.st)); }
     if (e.t === 'ritual' && app.ctx && app.ctx.entityMeshes) { const m = app.ctx.entityMeshes.get(e.idx + 1); if (m) { routeSpell(app, m, 'circle_' + e.elem); if (e.ok) spawnDecal(app.ctx.vfx, { fire: 6, blood: 5, poison: 5 }[e.elem] || 4, m.position.x, m.position.z, 6, { y: m.position.y, life: 8 }); } }
     const m = progressText(s, e); if (!m || typeof document === 'undefined') continue;
     B = B || banner(app);

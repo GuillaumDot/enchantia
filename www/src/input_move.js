@@ -158,7 +158,7 @@ export function stepMoveInput(app, dt) {
   if (!J.walking) { J.walking = true; J.acc = stepS; }
   J.acc += dt;
   // Pas suivant quand le mesh arrive à la case (vitesse constante, sans à-coup) ; demi-tour / virage : tout de suite s'il est proche.
-  const so = u.spot, lag = !mesh ? 0 : Math.min(Math.hypot(mesh.position.x - p.gridX * CELL, mesh.position.z - p.gridY * CELL), so && so.hx !== undefined ? Math.hypot(mesh.position.x - so.hx, mesh.position.z - so.hz) : 9); // contre un objet qu'il pousse, tire ou prend, il se tient à son contact (gfx_contact.js, gfx_tote.js : hx, hz)
+  const so = u.spot, mv = (mesh && u.mv) || {}, lag = !mesh ? 0 : Math.min(Math.hypot(mesh.position.x - (mv.qx || 0) - p.gridX * CELL, mesh.position.z - (mv.qz || 0) - p.gridY * CELL), so && so.hx !== undefined ? Math.hypot(mesh.position.x - so.hx, mesh.position.z - so.hz) : 9); // contre un objet qu'il pousse, tire ou prend, il se tient à son contact (gfx_contact.js, gfx_tote.js : hx, hz)
   const lead = Math.max(0.35, (u.vmax * u.vmax) / 22 + 0.25), rev = J.dir && d.dx === -J.dir.dx && d.dy === -J.dir.dy;
   if (mesh ? !(lag <= lead || rev || (turned && lag < 1) || J.acc >= stepS * 3) : J.acc < stepS) return;
   if (!mesh || J.acc >= stepS) J.acc = Math.min(J.acc - stepS, stepS); else J.acc = 0;
@@ -171,6 +171,10 @@ export function stepMoveInput(app, dt) {
   const way = !ok && r && r.reason === 'blocked' && makeWay(s, s.playerIdx, p.gridX + d.dx, p.gridY + d.dy); // « Pardon ! » (crowd.js)
   if (way === 'aside') { J.acc = stepS; return; } // l'autre s'écarte : on passe au pas suivant
   if (way === 'swap') { ok = true; r = { x: p.gridX + d.dx, y: p.gridY + d.dy }; s.events.push({ t: 'move', idx: s.playerIdx, x: r.x, y: r.y, tick: s.tick }); } // coincé : on échange
+  if (!ok && !way && r && r.reason === 'blocked') { // un dormeur, un cavalier, quelqu'un qui ne bouge pas : au deuxième essai, on passe à côté si l'on tient de front
+    const hk = p.gridX * 4096 + p.gridY + (d.dx + 2) * 1e8 + (d.dy + 2) * 1e9, to = J.hk === hk ? makeWay.past(s, s.playerIdx, p.gridX + d.dx, p.gridY + d.dy) : null; J.hk = hk;
+    if (to) { ok = true; r = { x: to[0], y: to[1] }; s.events.push({ t: 'move', idx: s.playerIdx, x: r.x, y: r.y, tick: s.tick }); J.acc = -stepS; } // deux cases : deux temps de marche
+  }
   if (!ok && !tap && r && r.reason === 'blocked' && climbBump(app, p, d)) return; // poussée contre la paroi : bouton « Grimper », on enjambe ce qui arrive à la taille
   if (!ok) { if (tap) J.path = null; if (tap && (J.fail = (J.fail | 0) + 1) > 3) app.move = null; return; }
   J.fail = 0; dragAfterStep(s, s.playerIdx, p.gridX, p.gridY); swapAfterStep(s, s.playerIdx, p.gridX, p.gridY); // une recrue sous les pas du héros prend sa place

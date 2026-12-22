@@ -5,13 +5,14 @@ import { SETTLEMENTS } from './settlement.js';
 import { MATH_CAPS } from './data_world.js';
 import { getNpc } from './state.js';
 import { FOOT_DATA } from './foot_data.js';
+import { BODY_DATA } from './body_data.js';
 
 const FL = MATH_CAPS.FLAGS, N = {};
 const clamp01 = (v) => (v < 0 ? 0 : v > 1 ? 1 : v);
 const hv = (x, y, k) => { let h = Math.imul(x | 0, 73856093) ^ Math.imul(y | 0, 19349663) ^ Math.imul(k, 83492791); h = Math.imul(h ^ (h >>> 13), 0x5bd1e995); return ((h ^ (h >>> 15)) >>> 0) / 4294967296; };
 
 export const PROFILE_KINDS = Object.freeze(['castle', 'townhall', 'chapel', 'forge', 'inn', 'barracks', 'house']);
-export const DOOR_CLEAR_M = 0.44; // > 2 * 0.22 m (rayon adulte body_col.js)
+export const DOOR_CLEAR_M = 2 * BODY_DATA.human.r; // la carrure d'un adulte, mesurée sur son modèle (body_data.js)
 
 const ALIAS = Object.freeze({
   castle: 'castle', keep: 'castle', citadel: 'castle', palace: 'castle',

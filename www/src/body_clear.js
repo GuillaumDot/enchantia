@@ -21,10 +21,10 @@ import { bumpTop } from './bumps.js';
 import { twoBone } from './climb_ik.js';
 import { bodyRadius } from './body_col.js';
 
-// body / head / gear / hand : rayons (m) ; max : écart du corps au plus ; pull : repli de la main au plus ; margin : place libre avant de
+// cloth : épaisseur d'étoffe ajoutée au tronc mesuré (body_col.bodyRadius.fromMesh) ; head / gear / hand : rayons (m) ; max : écart du corps au plus ; pull : repli de la main au plus ; margin : place libre avant de
 // revenir ; cape : longueur d'une cape ; budget : ms de relevé par image ; reach : au-delà (m d'un obstacle), on ne lit rien ; step : pas
 // de la lecture le long d'une arme (m) ; soft : part du rayon gardée par qui touche exprès ; seek : l'adossé rejoint son mur jusque-là (m).
-export const CLEAR = Object.freeze({ body: 0.27, head: 0.15, gear: 0.05, hand: 0.07, max: 0.6, pull: 0.45, margin: 0.12, cape: 0.9, budget: 0.7, reach: 1.7, step: 0.2, soft: 0.65, seek: 0.6 });
+export const CLEAR = Object.freeze({ cloth: 0.03, head: 0.15, gear: 0.05, hand: 0.07, max: 0.6, pull: 0.45, margin: 0.12, cape: 0.9, budget: 0.7, reach: 1.7, step: 0.2, soft: 0.65, seek: 0.6 });
 const LOW = /^(sit|sleep|lie|prone|die|down|ko|kneel|crouch|swim|ride|mount|climb|fly|carry_wounded|rise)/, LEAN = /^lean_(back|side)/, ARM = [['UpperArm_L', 'LowerArm_L', 'Hand_L'], ['UpperArm_R', 'LowerArm_R', 'Hand_R']];
 const BODY = ['Hips', 'Chest', 'Head'], NAMES = BODY.concat(...ARM), PTS = new WeakMap(), DOWN = new THREE.Vector3(0, -1, 0);
 const v = new THREE.Vector3(), vT = new THREE.Vector3(), vS = new THREE.Vector3(), vC = new THREE.Vector3(), o = { d: 0, gx: 0, gz: 0, bot: 0, top: 0, sx: 0, sz: 0 }, acc = [0, 0, 0, 0, 9, 0, 0];
@@ -121,7 +121,7 @@ function clearPost(R, L, u, dt, mesh) {
   for (const n of C.on) C.q1[n].copy(C.b[n].quaternion);
   reset(acc); // 2. le corps et ce qu'il porte
   const soft = u.spot || u.lnP || LEAN.test(R.fu || '') ? CLEAR.soft : 0;
-  const young = u.age !== undefined && (u.age & 7) < 3, bR = young ? bodyRadius.fromMesh(mesh) : CLEAR.body * s, hR = young ? bR * 0.62 : CLEAR.head * s;
+  const bR = bodyRadius.fromMesh(mesh) + CLEAR.cloth, hR = u.age !== undefined && (u.age & 7) < 3 ? bR * 0.62 : CLEAR.head * s;
   for (const n of BODY) hit(F, v.setFromMatrixPosition(C.b[n].matrixWorld), (n === 'Head' ? hR : bR) * (soft || 1), feet, acc, B);
   for (const G of C.gear) if (G.hand < 0 && G.m.visible) for (const q of G.pts) if (!far(v.copy(q).applyMatrix4(G.m.matrixWorld))) reach(F, vC.x, vC.y, vC.z, v, CLEAR.gear, feet, acc);
   let px = acc[0] + acc[1], pz = acc[2] + acc[3]; const held = u.strain > 0.05 || u.push > 0;

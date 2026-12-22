@@ -1062,7 +1062,7 @@ Object.assign(EXPORTS, {
 // >>> collisions corps : listes ajoutées à part, pour ne pas heurter les lignes partagées (tools/addmod.mjs)
 CORE.push('body_col'); ALL.push('body_col');
 Object.assign(EXPORTS, {
-  body_col: 'BODY_COL isBodySolid bodyRadius entityBodyR worldPosSolid resolveBodyPair separateBodies' });
+  body_col: 'BODY_COL isBodySolid bodyRadius entityBodyR worldPosSolid resolveBodyPair separateBodies axisGap' });
 // <<< collisions corps
 // >>> interiors : listes ajoutées à part, pour ne pas heurter les lignes partagées (tools/addmod.mjs)
 CORE.push('room_profile'); ALL.push('room_profile');
@@ -1079,6 +1079,12 @@ CORE.push('mob_lair'); ALL.push('mob_lair');
 Object.assign(EXPORTS, {
   mob_lair: 'LAIR_CFG LAIR_KINDS lairsOf isValidLairSpot sproutLair initMobLairs stepMobLairs' });
 // <<< foyers mobs
+// >>> corps au gabarit : listes ajoutées à part, pour ne pas heurter les lignes partagées (tools/addmod.mjs)
+CORE.push('body_data', 'body_sep'); ALL.push('body_data', 'body_sep');
+Object.assign(EXPORTS, {
+  body_data: 'BODY_DATA',
+  body_sep: 'BODY_SEP stepBodySep' });
+// <<< corps au gabarit
 const assert = (c, m) => { if (!c) throw new Error(m || 'assertion'); };
 async function test(name, fn) { try { await fn(); results.push([true, name]); } catch (e) { results.push([false, name, e && (e.stack || e.message) || String(e)]); } }
 const src = (m) => (globalThis.__readSrc ? globalThis.__readSrc(m) : fetch(SRC + m + '.js').then((r) => r.text()));
@@ -11667,7 +11673,7 @@ await test('Anti-collision corps : rayon limité à la structure réelle (porte,
   const bear = spawn(s, { gridX: 15, gridY: 10, bitFlags: FL.ALIVE | FL.BEAST, beastVar: 2, stage: 1 });
   const cub = spawn(s, { gridX: 16, gridY: 10, bitFlags: FL.ALIVE | FL.BEAST, beastVar: 2, stage: 0 });
   const rA = BC.entityBodyR(s, adult), rArm = BC.entityBodyR(s, armed), rC = BC.entityBodyR(s, child), rT = BC.entityBodyR(s, teen);
-  assert(rA * 2 < BC.BODY_COL.doorWidth && rA > 0.15 && rA <= 0.25, 'adulte fin : diamètre ' + (rA * 2).toFixed(2) + ' m < porte');
+  assert(rA * 2 < BC.BODY_COL.doorWidth && [M.body_data.BODY_DATA.human.r, M.body_data.BODY_DATA.human_f.r].includes(rA), 'adulte fin : diamètre ' + (rA * 2).toFixed(2) + ' m < porte');
   assert(Math.abs(rA - rArm) < 1e-9, 'équipement/arme/sac/cape ne gonflent jamais le rayon corporel');
   assert(rC < rT && rT < rA, 'enfant < ado < adulte');
   assert(BC.entityBodyR(s, chick) < rA && BC.entityBodyR(s, bear) > rA && BC.entityBodyR(s, cub) < BC.entityBodyR(s, bear), 'animaux & mobs calibrés selon gabarit et stade');
@@ -11680,7 +11686,7 @@ await test('Anti-collision corps : séparation bornée qui ne pousse jamais un P
   const a = spawn(s, { gridX: 10, gridY: 10, bitFlags: FL.ALIVE | FL.CIVIL });
   const b = spawn(s, { gridX: 10, gridY: 10, bitFlags: FL.ALIVE | FL.CIVIL });
   const ra = BC.entityBodyR(s, a), rb = BC.entityBodyR(s, b);
-  let ax = 19.26, az = 20, bx = 19.4, bz = 20; // a collé au mur x = 19, b chevauche a
+  let ax = 19 + ra + 0.02, az = 20, bx = ax + 0.3 * (ra + rb), bz = 20; // a collé au mur x = 19, b chevauche a
   const out = [0, 0, 0, 0];
   for (let k = 0; k < 20; k++) {
     if (BC.resolveBodyPair(s, a, b, ax, az, bx, bz, 1 / 60, out)) {
@@ -11698,23 +11704,16 @@ await test('Anti-collision corps : passage étroit sans blocage mutuel + PNJ au 
   const a = spawn(s, { gridX: 10, gridY: 10, bitFlags: FL.ALIVE | FL.CIVIL });
   const b = spawn(s, { gridX: 10, gridY: 10, bitFlags: FL.ALIVE | FL.CIVIL });
   const ra = BC.entityBodyR(s, a), rb = BC.entityBodyR(s, b);
-  const pos = new Float32Array([19.25, 20, 20.75, 20]); // test 1 : couloir serré en X (murs x=9 et x=11, ici on simule deux corps face-à-face coincés dos aux murs)
   const s2 = createWorldState(811); Co.installCollide(s2, M.grid.getCell);
-  s2.cellAt = (x, y) => (x === 9 || x === 11 ? 1 << 20 : 0);
   const u = spawn(s2, { gridX: 10, gridY: 10, bitFlags: FL.ALIVE | FL.CIVIL });
   const v = spawn(s2, { gridX: 10, gridY: 10, bitFlags: FL.ALIVE | FL.CIVIL });
-  const out = [0, 0, 0, 0];
-  let ux = 19.25, uz = 20, vx = 19.35, vz = 20;
+  const out = [0, 0, 0, 0], ux = 19 + ra, uz = 20, vx = ux + 0.02, vz = 20;
   // Bloque aussi le recul direct de v en mettant un mur proche : glissement tangentiel déterministe
   s2.cellAt = (x, y) => (x !== 10 ? 1 << 20 : 0); // couloir vertical x=10 (largeur 2 m, murs à x=9 et x=11)
-  ux = 19.24; vx = 19.26; uz = 20; vz = 20;
-  const b1 = spawn(s2, { gridX: 10, gridY: 10, bitFlags: FL.ALIVE | FL.BEAST, beastVar: 2, stage: 1 }); s2.ext[b1] = { kind: 'wyrm' };
-  const b2 = spawn(s2, { gridX: 10, gridY: 10, bitFlags: FL.ALIVE | FL.BEAST, beastVar: 2, stage: 1 }); s2.ext[b2] = { kind: 'wyrm' };
-  const rb1 = BC.entityBodyR(s2, b1), rb2 = BC.entityBodyR(s2, b2);
-  const tan = [0, 0, 0, 0];
-  const okTan = BC.resolveBodyPair(s2, b1, b2, 19.56, 20, 20.44, 20, 1 / 30, tan);
+  const cap = { r: 0.55, hf: 0, hb: 0, sin: 0, cos: 1, m: 1 }, tan = [0, 0, 0, 0]; // plus large que nature : aucun ne peut reculer
+  const okTan = BC.resolveBodyPair(s2, u, v, 19.56, 20, 20.44, 20, 1 / 30, tan, cap, cap);
   assert(okTan && tan[0] === 0 && tan[2] === 0 && tan[1] !== 0 && tan[3] !== 0 && tan[1] * tan[3] < 0, 'blocage dos aux murs : glissement tangentiel déterministe opposé');
-  assert(!BC.worldPosSolid(s2, 19.56 + tan[0], 20 + tan[1], rb1, b1) && !BC.worldPosSolid(s2, 20.44 + tan[2], 20 + tan[3], rb2, b2), 'glissement tangentiel reste hors des murs');
+  assert(!BC.worldPosSolid(s2, 19.56 + tan[0], 20 + tan[1], cap.r, u) && !BC.worldPosSolid(s2, 20.44 + tan[2], 20 + tan[3], cap.r, v), 'glissement tangentiel reste hors des murs');
   const okSlide = BC.resolveBodyPair(s2, u, v, ux, uz, vx, vz, 1 / 60, out);
   assert(okSlide && !BC.worldPosSolid(s2, ux + out[0], uz + out[1], ra, u) && !BC.worldPosSolid(s2, vx + out[2], vz + out[3], rb, v), 'dégagement déterministe sans entrer dans les murs du passage étroit');
   const pos2 = new Float32Array([20, 20, 20.05, 20]);
@@ -11730,6 +11729,83 @@ await test('Anti-collision corps : passage étroit sans blocage mutuel + PNJ au 
   assert(!BC.resolveBodyPair(s, a, sleeper, 40, 40, 40, 40, 1 / 60, out) && !BC.resolveBodyPair(s, a, corpse, 42, 40, 42, 40, 1 / 60, out), 'aucune poussée contre un PNJ au lit ou mort');
 });
 // <<< tests anti-collision corps au gabarit v22.4
+// >>> tests corps au gabarit de leur modèle
+await test('Gabarit : une seule source, mesurée sur les modèles (body_data.js)', async () => {
+  const D = M.body_data.BODY_DATA, BC = M.body_col, BIG = ['wyrm'];
+  for (const m of ['body_data', 'body_sep']) assert(!/three|document\.|window\.|Math\.random/.test(await src(m)), m + ' CORE pur');
+  for (const k of ['wolf', 'boar', 'bear', 'stag', 'hound', 'horse', 'chicken', 'goat', 'sheep', 'pig', 'cow', 'wyrm', 'eel', 'fox', 'lynx', 'chamois', 'roe', 'ghoul', 'human', 'human_f', 'child', 'child_f', 'infant']) {
+    const d = D[k]; assert(d && d.r > 0.05 && d.r < (BIG.includes(k) ? 1.3 : 0.4) && d.zf > 0 && d.zb > 0 && d.h > 0.2 && d.eye > 0.15 && d.eye <= d.h, 'gabarit plausible : ' + k);
+  }
+  assert(D.child.r < D.human_f.r && D.human_f.r < D.human.r && D.fox.r < D.wolf.r && D.wolf.r < D.bear.r && D.roe.h < D.stag.h && D.stag.h < D.horse.h, 'chacun à sa taille');
+  assert(M.foot.FOOTR.body >= D.human.r && M.room_profile.DOOR_CLEAR_M === 2 * D.human.r, 'décor et portes calés sur la même carrure');
+  assert(!/\[1, 1\.3, 1\.7\]/.test(await src('anim3d')) && !/multiplyScalar\(1\.3\)/.test(await src('progress_fx')) && !/body: 0\.\d/.test(await src('body_clear')), 'plus de taille écrite à la main');
+  assert(BC.BODY_COL.humanAdult === D.human.r, 'rayon adulte = la mesure');
+});
+await test('Gabarit : le même corps en simulation et à l\'écran (espèce, stade, âge, sexe, embonpoint), sans l\'équipement', async () => {
+  const NL = await import(SRC + 'npc_look.js'), BC = M.body_col, D = M.body_data.BODY_DATA, s = createWorldState(812), i = spawn(s, { gridX: 5, gridY: 5, bitFlags: FL.ALIVE | FL.BEAST });
+  for (const k in D) { if (D[k].w) continue; for (let st = 0; st < 4; st++) {
+    M.state.setNpc(s, i, { stage: st }); s.ext[i] = { kind: k }; const sc = BC.bodyRadius.stageK(k, st);
+    assert(Math.abs(BC.entityBodyR(s, i) - BC.bodyRadius.fromMesh({ userData: { beast: true, kind: k }, scale: { x: sc } })) < 1e-9, k + ' stade ' + st);
+    assert(st === 0 || sc >= BC.bodyRadius.stageK(k, st - 1), k + ' grandit');
+  } }
+  for (let id = 1; id < 60; id++) for (const age of [0, 1, 2, 3]) {
+    const fat = 90 + (id * 7) % 160, h = spawn(s, { gridX: 6, gridY: 6, bitFlags: FL.ALIVE | FL.CIVIL, ageLife: age, bodyFat: fat }), n = M.state.getNpc(s, h, {}), sex = NL.deriveNpcLook.sexOf(n, null);
+    assert(BC.bodyRadius.sexOf(n.entityId, null) === sex, 'même sexe des deux côtés');
+    const r = BC.entityBodyR(s, h), look = { sex, fat }; assert(Math.abs(r - BC.bodyRadius.fromMesh({ userData: { look, age } })) < 1e-9 && Math.abs(r - BC.bodyRadius(n, null)) < 1e-9, 'humain : un seul rayon');
+    s.ext[h] = { gear: { weapon: 'greatsword_steel', armor: 'plate_full' }, back: 'bigpack' }; look.weapon = 'wpn_sword'; look.off = 'shield'; look.armor = 'plate';
+    assert(BC.entityBodyR(s, h) === r && Math.abs(BC.bodyRadius.fromMesh({ userData: { look, age } }) - r) < 1e-9, 'armure, arme et sac : zéro emprise de plus'); s.npcCount--;
+  }
+});
+await test('Corps à l\'écran : deux marcheurs nez à nez se croisent épaule contre épaule, puis reprennent leur route', async () => {
+  const BC = M.body_col, S = M.body_sep, Co = M.collide, s = createWorldState(813); Co.installCollide(s, M.grid.getCell); s.cellAt = (x) => (x !== 10 ? 1 << 20 : 0); // ruelle d'une case
+  const run = () => {
+    const a = spawn(s, { gridX: 10, gridY: 6, bitFlags: FL.ALIVE | FL.CIVIL }), b = spawn(s, { gridX: 10, gridY: 14, bitFlags: FL.ALIVE | FL.CIVIL }), mk = (id, z, yaw) => ({ position: { x: 20, z }, rotation: { y: yaw }, scale: { x: 1 }, userData: { age: 3, look: { sex: M.body_col.bodyRadius.sexOf(id + 1, null), fat: 100 }, spd: 1.4, mv: { hd: yaw, qx: 0, qz: 0 } } });
+    const A = mk(a, 16, 0), B = mk(b, 24, Math.PI), R = [A, B], za = [16, 24], ra = BC.entityBodyR(s, a), rb = BC.entityBodyR(s, b); let near = 9, px = 0, jump = 0, wide = 0;
+    for (let k = 0; k < 60 * 8; k++) {
+      for (let j = 0; j < 2; j++) { const q = R[j].userData.sepS, mv = R[j].userData.mv; za[j] += (j ? -1.4 : 1.4) / 60; mv.qx = q ? q.qx : 0; mv.qz = q ? q.qz : 0; R[j].position.x = 20 + mv.qx; R[j].position.z = za[j] + mv.qz; }
+      S.stepBodySep(s, R, [a, b], 2, 1 / 60, null);
+      near = Math.min(near, Math.hypot(A.position.x - B.position.x, A.position.z - B.position.z)); jump = Math.max(jump, Math.abs(A.position.x - px || 0)); px = A.position.x; wide = Math.max(wide, Math.abs(A.position.x - 20), Math.abs(B.position.x - 20));
+      assert(!BC.worldPosSolid(s, A.position.x, A.position.z, ra, a) && !BC.worldPosSolid(s, B.position.x, B.position.z, rb, b), 'jamais dans le mur de la ruelle'); if (!k) { jump = 0; }
+    }
+    s.npcCount -= 2; return { near, jump, wide, end: Math.abs(A.position.x - 20) + Math.abs(B.position.x - 20), min: ra + rb };
+  };
+  const r = run(); assert(r.near >= r.min - 0.03, `épaules : ${r.near.toFixed(2)} m pour ${r.min.toFixed(2)}`);
+  assert(r.wide <= S.BODY_SEP.max && r.jump < 0.04, 'écart borné, sans à-coup (' + r.jump.toFixed(3) + ' m par image)'); assert(r.end < 0.01, 'chacun reprend sa ligne');
+  assert(JSON.stringify(run()) === JSON.stringify(r), 'déterministe');
+});
+await test('Corps à l\'écran : une bête est longue comme son modèle, un dormeur ne bouge pas', async () => {
+  const S = M.body_sep, D = M.body_data.BODY_DATA, s = createWorldState(814); M.collide.installCollide(s, M.grid.getCell); s.cellAt = () => 0;
+  const h = spawn(s, { gridX: 10, gridY: 10, bitFlags: FL.ALIVE | FL.BEAST }); s.ext[h] = { kind: 'horse' }; const w = spawn(s, { gridX: 11, gridY: 10, bitFlags: FL.ALIVE | FL.CIVIL });
+  const H = { position: { x: 20, z: 20 }, rotation: { y: 0 }, scale: { x: 1 }, userData: { beast: true, kind: 'horse', spd: 0, anim: 'idle' } }, W = { position: { x: 20.1, z: 20 + D.horse.zf - 0.05 }, rotation: { y: 0 }, userData: { age: 3, look: { sex: 0, fat: 100 }, spd: 0, anim: 'idle' } };
+  assert(S.stepBodySep(s, [H, W], [h, w], 2, 1 / 60, null) > 0 && Math.hypot(W.userData.sepS.x, W.userData.sepS.z) > Math.hypot(H.userData.sepS.x, H.userData.sepS.z), 'touché au poitrail : le plus léger s\'écarte le plus');
+  H.userData.sepS = W.userData.sepS = null; W.position.z = 20 + D.horse.zf + 0.4; assert(S.stepBodySep(s, [H, W], [h, w], 2, 1 / 60, null) === 0, 'devant le museau : aucun contact');
+  W.position.z = 20.3; W.userData.anim = 'sleep'; S.stepBodySep(s, [H, W], [h, w], 2, 1 / 60, null); assert(!W.userData.sepS.x && !W.userData.sepS.z && Math.hypot(H.userData.sepS.x, H.userData.sepS.z) > 0, 'le dormeur reste couché, l\'autre s\'écarte');
+});
+await test('Foule : on passe à côté de qui ne peut pas céder si les deux corps tiennent de front ; jamais deux sur une case', async () => {
+  const C = M.crowd, Co = M.collide, wall = (x, y) => (y !== 10 ? 1 << 20 : 0);
+  const lane = (bits, ext) => { const s = createWorldState(815); Co.installCollide(s, M.grid.getCell); s.cellAt = wall; s.events = []; const o = spawn(s, { gridX: 12, gridY: 10, bitFlags: FL.ALIVE | bits }); if (ext) s.ext[o] = ext; const h = spawn(s, { gridX: 11, gridY: 10, bitFlags: FL.ALIVE | FL.CIVIL }); return { s, o, h }; };
+  const at = (s, i) => { const n = M.state.getNpc(s, i, {}); return n.gridX + ',' + n.gridY; };
+  for (const [nom, bits, ext] of [['dormeur à terre', FL.CIVIL | FL.ASLEEP], ['combattant', FL.CIVIL | FL.COMBAT], ['prisonnier', FL.CIVIL | FL.PRISON], ['cavalier', FL.CIVIL, { ride: 1 }], ['ours', FL.BEAST | FL.ASLEEP, { kind: 'bear' }]]) {
+    const { s, o, h } = lane(bits, ext); assert(C.politeStep(s, h, 12, 10, 13, 10, 0) === false, nom + ' : il patiente d\'abord');
+    assert(C.politeStep(s, h, 12, 10, 13, 10, 1) === 'past' && at(s, h) === '13,10' && at(s, o) === '12,10', nom + ' : on passe à côté'); assert(Co.occupantAt(s, 12, 10, h) === o && Co.occupantAt(s, 13, 10) === h, nom + ' : un par case');
+  }
+  { const { s, h } = lane(FL.BEAST | FL.ASLEEP, { kind: 'wyrm' }); assert(!C.politeStep(s, h, 12, 10, 13, 10, 1) && at(s, h) === '11,10', 'un wyrm couché bouche vraiment la ruelle'); }
+  { const { s, h } = lane(FL.CIVIL | FL.ASLEEP); spawn(s, { gridX: 13, gridY: 10, bitFlags: FL.ALIVE | FL.CIVIL | FL.ASLEEP }); assert(!C.politeStep(s, h, 12, 10, 13, 10, 1) && at(s, h) === '11,10', 'rien de libre derrière : on attend'); }
+  { const { s, o, h } = lane(FL.HOSTILE); s.playerIdx = h; s.th = { [o]: { st: 2 } }; assert(!C.makeWay.past(s, h, 12, 10), 'un ennemi alerté barre la route'); s.th = {}; assert(C.makeWay.past(s, h, 12, 10) && at(s, h) === '13,10', 'celui qui n\'a rien vu se contourne'); }
+  { const { s, h } = lane(FL.CIVIL | FL.ASLEEP); s.wt = { cartAt: new Map([[13 * 4096 + 10, { h: -1, drv: -1 }]]) }; assert(!C.makeWay.past(s, h, 12, 10), 'jamais dans une charrette'); }
+});
+await test('Porte : un seuil occupé ne retient plus ni l\'habitant ni le héros', async () => {
+  const I = M.interiors, Co = M.collide, W = M.room_walk || await import(SRC + 'room_walk.js'), Dr = M.doors, s = createWorldState(816); Co.installCollide(s, M.grid.getCell);
+  const rm = I.ROOMS.find((r) => r.in && r.out && !s.blocked(r.out[0], r.out[1]) && !s.blocked(2 * r.out[0] - r.in[0], 2 * r.out[1] - r.in[1])); assert(rm, 'une maison du tracé');
+  const o = spawn(s, { gridX: rm.out[0], gridY: rm.out[1], bitFlags: FL.ALIVE | FL.CIVIL | FL.ASLEEP }), h = spawn(s, { gridX: rm.in[0], gridY: rm.in[1], bitFlags: FL.ALIVE | FL.CIVIL }), r = { in: 1 };
+  let ok = false; for (s.tick = 0; s.tick < 200 && !ok; s.tick++) ok = W.roomLeave(s, h, M.state.getNpc(s, h, {}), r, rm.out[0], rm.out[1]) === true;
+  const n = M.state.getNpc(s, h, {}); assert(ok && Co.occupantAt(s, n.gridX, n.gridY, h) < 0 && I.roomAt(n.gridX, n.gridY) !== rm, 'il sort à côté du dormeur, sur une case à lui');
+  const back = W.roomEnter(s, h, n, r, rm, '', null) || (M.state.setNpc(s, o, { gridX: rm.in[0], gridY: rm.in[1] }), M.state.setNpc(s, h, { gridX: rm.out[0], gridY: rm.out[1] }), W.roomEnter(s, h, M.state.getNpc(s, h, {}), r, rm, '', null)); const q = M.state.getNpc(s, h, {});
+  assert(back && I.roomAt(q.gridX, q.gridY) === rm && Co.occupantAt(s, q.gridX, q.gridY, h) < 0, 'il rentre à côté de celui qui bouche l\'entrée');
+  s.playerIdx = h; M.state.setNpc(s, h, { gridX: rm.in[0], gridY: rm.in[1] }); M.state.setNpc(s, o, { gridX: rm.out[0], gridY: rm.out[1], bitFlags: FL.ALIVE | FL.CIVIL }); Dr.setDoor(s, rm.id, true, rm.in[0], rm.in[1]);
+  assert(M.crowd.swapPlaces(s, h, o), 'le héros échange sa place à travers la porte ouverte');
+});
+// <<< tests corps au gabarit de leur modèle
 // >>> tests intérieurs adaptatifs v22.5
 await test('Intérieurs adaptatifs (7 types) : scaling richesse, grandeur du lieu et fréquentation (dimensions, mobilier, lits, éclairage)', async () => {
   const RP = M.room_profile, PL = M.room_plan;
@@ -11759,7 +11835,7 @@ await test('Intérieurs adaptatifs (7 types) : scaling richesse, grandeur du lie
     if (kind === 'house') assert(itemsHi.filter((it) => it.use === 'bed').length >= 2 && ks.has('int_rug') && ks.has('int_bookshelf'), 'riche maison : lits, tapis, étagère');
   }
 });
-await test('Intérieurs adaptatifs : zéro chevauchement meubles/murs et dégagement porte garanti (>= body_col 0,22 m)', async () => {
+await test('Intérieurs adaptatifs : zéro chevauchement meubles/murs et dégagement porte garanti (>= la carrure d\'un adulte)', async () => {
   const RP = M.room_profile, PL = M.room_plan, I = M.interiors, BC = M.body_col;
   assert(RP.DOOR_CLEAR_M >= BC.BODY_COL.humanAdult * 2, 'dégagement porte >= diamètre adulte body_col');
   const presets = [

@@ -2,9 +2,13 @@
 // bute sur un autre être, l'occupant s'écarte d'un pas de côté ; s'il est coincé, les deux échangent leur place.
 // Personne ne reste bloqué dans une ruelle ou une porte. Garde-fous : on ne bouscule ni un dormeur, ni un combattant,
 // ni un hostile (pour le héros) ; celui qui vient de céder le passage ne repousse pas aussitôt (pas de ping-pong).
+// Et quand l'occupant ne peut pas bouger (dormeur, cavalier, héros arrêté), on passe à côté de lui si les deux corps, à la taille de leur
+// modèle, tiennent de front (makeWay.past : posé sur la case libre d'après ; jamais deux êtres sur une case).
 import { MATH_CAPS } from './data_world.js';
 import { solidAt, occupantAt, blockedAt } from './collide.js';
 import { roomBlock } from './doors.js';
+import { roomAt } from './interiors.js';
+import { entityBodyR, BODY_COL } from './body_col.js';
 
 const FL = MATH_CAPS.FLAGS, ROAD = 2, ST = 64, COOL = 30; // 30 pas de simu (3 s) sans renvoyer l'ascenseur
 const cheb = (ax, ay, bx, by) => Math.max(Math.abs(ax - bx), Math.abs(ay - by));
@@ -44,7 +48,7 @@ export function swapPlaces(s, a, b) {
   const [ax, ay] = posOf(s, a), [bx, by] = posOf(s, b);
   if (cheb(ax, ay, bx, by) !== 1) return false;
   if (ax !== bx && ay !== by && (solidAt(s, ax, by) || solidAt(s, bx, ay))) return false;
-  if (roomBlock(s, ax, ay, bx, by, a, 0) === 1 || roomBlock(s, bx, by, ax, ay, b, 0) === 1) return false;
+  if (roomBlock(s, ax, ay, bx, by, a, 0) === 1) return false; // un mur ; une porte ouverte que a peut franchir ne l'est pas (l'autre la passe en sens inverse)
   put(s, a, bx, by); put(s, b, ax, ay); return true;
 }
 
@@ -59,6 +63,27 @@ export function makeWay(s, by, x, y) {
   return how;
 }
 
+// La case libre juste après (x, y) pour i venu de (x0, y0) : (wx, wy) si elle y touche, sinon tout droit, sinon de biais. null : l'occupant
+// de (x, y) et i ne tiennent pas de front dans w mètres, ou rien de libre derrière. Le premier pas (mur, porte) est jugé par l'appelant.
+makeWay.beyond = (s, i, x0, y0, x, y, w = 2, wx = null, wy = null) => {
+  const o = occupantAt(s, x, y, i), C = s.wt && s.wt.cartAt; if ((o >= 0 && !entityBodyR.fits(s, i, o, w)) || (C && C.size && C.get(x * 4096 + y))) return null;
+  const dx = Math.sign(x - x0), dy = Math.sign(y - y0), tries = [[x + dx, y + dy], [x + (dx || dy), y + (dy || dx)], [x + (dx || -dy), y + (dy || -dx)]];
+  if (wx !== null && cheb(wx, wy, x, y) === 1 && cheb(wx, wy, x0, y0) > 1) tries.unshift([wx, wy]);
+  const [ox, oy] = posOf(s, i); let to = null; put(s, i, x, y); // jugé depuis la case du milieu : murs, meubles, coins, êtres, charrettes
+  for (const t of tries) if ((t[0] !== x0 || t[1] !== y0) && !blockedAt(s, t[0], t[1], i) && occupantAt(s, t[0], t[1], i) < 0) { to = t; break; }
+  put(s, i, ox, oy); return to;
+};
+// by passe épaule contre épaule à côté de celui qui ne peut pas céder (x, y) et se pose derrière lui. Rend sa case, ou null.
+makeWay.past = (s, by, x, y, wx = null, wy = null) => {
+  const o = occupantAt(s, x, y, by), [x0, y0] = posOf(s, by); if (o < 0 || cheb(x0, y0, x, y) !== 1) return null;
+  if (s.combat && (flagsOf(s, o) | flagsOf(s, by)) & FL.COMBAT) return null; // au combat, on ne traverse pas la ligne
+  if (by === s.playerIdx && s.th && s.th[o] && s.th[o].st >= 2) return null; // un ennemi alerté barre la route : c'est un acte, pas un volume
+  if (roomBlock(s, x0, y0, x, y, by, 0) === 1 || (x !== x0 && y !== y0 && (solidAt(s, x, y0) || solidAt(s, x0, y)))) return null;
+  const to = makeWay.beyond(s, by, x0, y0, x, y, roomAt(x0, y0) === roomAt(x, y) ? 2 : BODY_COL.doorWidth, wx, wy); if (!to) return null;
+  put(s, by, to[0], to[1]); if (s.events) s.events.push({ t: 'nudge', idx: o, by, how: 'past', tick: s.tick });
+  return to;
+};
+
 // Détour autour d'un être sur le chemin : case libre voisine de i, collée au point suivant (wx, wy), hors (bx, by) bloqué.
 export function detour(s, i, bx, by, wx, wy, extraBusy) {
   const [x, y] = posOf(s, i);
@@ -72,12 +97,13 @@ export function detour(s, i, bx, by, wx, wy, extraBusy) {
 }
 
 // Un pas « poli » de i vers (x, y) occupé, (wx, wy) = point d'après (ou null). Après une attente (tries ≥ 1) : contourne
-// par une case libre qui rejoint (wx, wy) ('detour'), sinon demande le passage ('aside' : i est sur (x, y) ; 'swap').
+// par une case libre qui rejoint (wx, wy) ('detour'), sinon demande le passage ('aside' : i est sur (x, y) ; 'swap'),
+// sinon passe à côté ('past' : i est une case plus loin).
 // Renvoie false s'il faut encore patienter.
 export function politeStep(s, i, x, y, wx, wy, tries, extraBusy) {
   if (!(tries >= 1)) return false;
   if (wx !== null && wx !== undefined) { const d = detour(s, i, x, y, wx, wy, extraBusy); if (d) { put(s, i, d[0], d[1]); return 'detour'; } }
-  const how = makeWay(s, i, x, y); if (!how) return false;
+  const how = makeWay(s, i, x, y) || (makeWay.past(s, i, x, y, wx, wy) && 'past'); if (!how) return false;
   if (how === 'aside') put(s, i, x, y);
   return how;
 }

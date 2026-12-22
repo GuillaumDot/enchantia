@@ -33,6 +33,9 @@ const errs = []; let at = 0;
 await Promise.all(Array.from({ length: Math.max(2, os.cpus().length) }, async () => { while (at < files.length) { const f = files[at++], e = await check(f); if (e) errs.push(e); } }));
 errs.length ? errs.forEach((e) => fail('syntaxe : ' + e)) : ok(`syntaxe : ${files.length} fichiers`);
 
+// 1 bis. Gabarit des êtres : body_data.js égal aux modèles, squelettes au contrat, harnais posé sur le cheval (tools/bodies.mjs).
+{ const r = spawnSync(process.execPath, [path.join(ROOT, 'tools', 'bodies.mjs'), '--check'], { encoding: 'utf8' }); if (r.status) fail('gabarits (tools/bodies.mjs) :\n' + r.stdout.trim()); else ok('gabarits : tailles des êtres mesurées sur leurs modèles'); }
+
 // 2. 220 lignes, Math.random, pureté du CORE.
 const T = Object.fromEntries(mods.map((m) => [m, srcText(m)]));
 const long = mods.filter((m) => lineCount(T[m]) > 220);

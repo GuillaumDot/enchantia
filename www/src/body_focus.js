@@ -8,6 +8,7 @@
 //  - sceneLook(u, a, aware, d2, px, pz, dt) : par image et par PNJ proche (npc_life) : héros à portée, ouvrage ; circleLook(L) : le cercle ;
 //  - lookOf(u, m, dt, out) : par image (npc_life.npcPost) : la cible du regard, son code, le tangage voulu ; faceOf : se tourner du corps ;
 //  - feedFocusFx(app, ev) : approche et rencontre entre gens (npc_meet.js), par body_fx.feedBodyFx.
+import { BODY_DATA } from './body_data.js';
 import { getNpc } from './state.js';
 import { FOCUS, TASK_EYES, peekAt, taskGlance, pitchTo, listenBeat, speechGesture } from './body_lang.js';
 
@@ -16,7 +17,7 @@ const seedOf = (u) => ((u.entityId | 0) * 0.6180339887) % 1, live = (f) => f && 
 const TASK = { task: 1 }; // marque : les yeux sur l'ouvrage
 
 // Hauteur des yeux d'un corps au-dessus de ses pieds (assis, accroupi, bête).
-export function eyeOf(m) { const u = m.userData, k = m.scale ? m.scale.y || 1 : 1; return (u.beast ? 1.1 : LOW.test(u.act || u.anim || '') ? 0.95 : 1.6) * k; }
+export function eyeOf(m) { const u = m.userData, k = m.scale ? m.scale.y || 1 : 1; return (u.beast ? (BODY_DATA[u.kind] || BODY_DATA.wolf).eye : LOW.test(u.act || u.anim || '') ? 0.95 : 1.6) * k; }
 
 export function holdLook(m, tg) {
   if (!m || !tg) return false;

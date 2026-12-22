@@ -10,7 +10,8 @@ export const BUMP = Object.freeze({
   pebble: 0.12, // en dessous : rien que les pieds
   step: 0.55, // jusque-là, on enjambe ou on pose le pied dessus sans s'arrêter
   mantle: 1.35, // jusque-là, le héros (et qui sait grimper) se hisse dessus d'un mouvement ; au-delà on contourne
-  clear: 0.34, // m laissés entre le corps et la bosse qu'on contourne
+  clear: 0.34, // m laissés entre le corps et la bosse qu'on contourne (défaut)
+  reg: 0.5, // marge d'inscription d'une bosse : le plus gros corps qui la contourne (loco.js borne son rayon à cette marge)
   look: 3.2, // m regardés devant soi
   hard: 50 // hauteur prêtée à une boîte dure : seul qui vise exprès son contact (lim >= hard : u.spot, gfx_contact) s'en approche
 });
@@ -33,7 +34,7 @@ bumpReset.town = (B, tw) => { if (B) for (const [k, l] of B.g) { const r = l.fil
 export function bumpAdd(B, src, wx, wz, yaw, ax, az, h, shape = 'dome', id = 0) {
   if (!B || !(h > BUMP.pebble * 0.5) || !(ax > 0.05)) return null;
   const sh = SHAPE[shape] | 0, e = { x: wx, z: wz, c: Math.cos(yaw), s: Math.sin(yaw), ax, az: Math.max(0.05, az), h, sh, r: sh === 3 ? Math.hypot(ax, az) : Math.max(ax, az), id };
-  const M = src === 'g' ? B.g : B.f, m = e.r + BUMP.clear, x0 = Math.round((wx - m) / 2), x1 = Math.round((wx + m) / 2), z0 = Math.round((wz - m) / 2), z1 = Math.round((wz + m) / 2); // marge du corps qui frôle
+  const M = src === 'g' ? B.g : B.f, m = e.r + BUMP.reg, x0 = Math.round((wx - m) / 2), x1 = Math.round((wx + m) / 2), z0 = Math.round((wz - m) / 2), z1 = Math.round((wz + m) / 2); // marge du corps qui frôle
   for (let cz = z0; cz <= z1; cz++) for (let cx = x0; cx <= x1; cx++) { const k = key(cx, cz), l = M.get(k); if (l) l.push(e); else M.set(k, [e]); }
   B.n++; return e;
 }
