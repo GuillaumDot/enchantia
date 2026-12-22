@@ -10860,7 +10860,7 @@ await test('Ondes sonores : le son est ce qu\'entend le héros (bulle d\'écoute
     AS.spatialIn(A, node(), 8, 1, 0); AS.spatialIn(A, node(), 8, 1, 0, 1, false, 1, 0.7);
     assert(got.length === 1 && got[0][0] === 8 && got[0][6] === 1 && Math.abs(got[0][4] - 0.7) < 1e-6, 'spatialIn -> onde ' + JSON.stringify(got));
     // bulle d'écoute : dans la bulle tel quel, dehors très atténué et sourd, toujours en surround (panoramique 3D)
-    AS.SP.range = 20; AS.SP.lx = AS.SP.lz = 0; AS.SP.wind = null; const cin = AS.spatialIn(A, node(), 8, 1, 0, 1, true), cout = AS.spatialIn(A, node(), 0, 1, 40, 1, true);
+    AS.SP.range = 20; AS.SP.lx = AS.SP.lz = 0; AS.SP.wind = AS.SP.grid = null; const cin = AS.spatialIn(A, node(), 8, 1, 0, 1, true), cout = AS.spatialIn(A, node(), 0, 1, 40, 1, true);
     assert(cin.in.gain.value === 1 && Math.abs(cout.in.gain.value - H.HEARD.out[0]) < 1e-6 && cout.lp.frequency.value <= H.HEARD.out[1] && cin.lp.frequency.value > 5000 && cout.p.positionZ.value === 40, 'bulle : dedans ' + cin.in.gain.value + ', dehors ' + cout.in.gain.value + ' ' + cout.lp.frequency.value + ' Hz');
     // l'oreille du héros : la bulle suit son oreille, endormi le monde s'étouffe
     const tn = () => ({ value: 0, setTargetAtTime(v) { this.value = v; }, connect() {} }), au = () => ({ gain: tn(), frequency: tn(), Q: tn(), connect() {} });
