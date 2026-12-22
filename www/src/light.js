@@ -73,7 +73,7 @@ export function stepLight(s) {
     }
     if (Math.max(Math.abs(n.gridX - px), Math.abs(n.gridY - py)) <= NEAR) L.push([n.gridX, n.gridY, LIGHT.torch[0], LIGHT.torch[1], i]);
   }
-  for (const st of s.structures) if (st.kind === 'campfire' && !st.broken && !st.taken && Math.max(Math.abs(st.x - px), Math.abs(st.y - py)) <= NEAR) L.push([st.x, st.y, 5, 1, -1]);
+  for (const st of s.structures) if (st.kind === 'campfire' && !st.broken && !st.taken && !st.out && Math.max(Math.abs(st.x - px), Math.abs(st.y - py)) <= NEAR) L.push([st.x, st.y, 5, 1, -1]);
   if (s.lamps) for (const l of s.lamps) L.push(l);
   const away = new Set(); fixed(); if (s.w && s.w.mv) for (const r of s.w.mv) { const q = FID.get(r[0]); if (!q) continue; away.add(r[0]); if (!(r[4] & 16) && Math.max(Math.abs(r[1] - px), Math.abs(r[2] - py)) <= NEAR) L.push([r[1], r[2], q[0], q[1], -1]); } // poussé, porté : il éclaire où il est ; dans un sac (16 : movables MOVE.GONE), nulle part
   s.lt = { t: s.tick, L, away };

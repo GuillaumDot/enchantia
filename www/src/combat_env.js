@@ -31,8 +31,8 @@ export function staggered(s, idx) { const cb = s.combat, k = cb && cb.env ? slot
 
 function structAt(s, x, y) { const v = cell(s, x, y), i = getCell.sidx(v); return i && (v >> 20) & 3 && s.structures ? s.structures[i - 1] || null : null; }
 // Feu allumé sur la case (feu de camp posé) : on s'y brûle si on y est poussé.
-export function fireAt(s, x, y) { const st = structAt(s, x, y); return !!st && st.kind === 'campfire' && !st.broken && !st.taken; }
-function fireNear(s, x, y, r) { for (const m of s.structures || []) if (m.kind === 'campfire' && !m.broken && !m.taken && Math.abs(m.x - x) <= r && Math.abs(m.y - y) <= r) return true; return false; }
+export function fireAt(s, x, y) { const st = structAt(s, x, y); return !!st && st.kind === 'campfire' && !st.broken && !st.taken && !st.out; }
+function fireNear(s, x, y, r) { for (const m of s.structures || []) if (m.kind === 'campfire' && !m.broken && !m.taken && !m.out && Math.abs(m.x - x) <= r && Math.abs(m.y - y) <= r) return true; return false; }
 
 // Une case arrête le regard : mur, maison, rocher, meuble (couvert 3 + occupé), porte fermée, mur bâti.
 function opaque(s, x, y) {

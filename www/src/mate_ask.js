@@ -13,7 +13,7 @@ import { kitOf, foodOf, needsCare } from './mate_care.js';
 import { koNow } from './afflict.js';
 import { traitsOf } from './hero_traits.js';
 import { addOpinion } from './npc_bonds.js'; import { sway, liegeOf } from './fealty.js';
-import { fireNear } from './npc_wait.js';
+import { fireNear } from './npc_wait.js'; import { hearthLit } from './hearth.js';
 import { tradeOf } from './livelihood.js';
 import { pastOf } from './mate_past.js';
 import { useEnv } from './interact_env.js';
@@ -74,7 +74,7 @@ export const emit = (s, i, k, text, ph = 0) => { if (text) s.events.push({ t: 'm
 
 function ctx(s, p, w, list) {
   const h = ((s.minute / 60) | 0) % 24, me = s.playerIdx;
-  return { halted: w ? w.m | 0 : 0, walk: !w || w.m < 2, hour: h, night: h >= 19 || h < 6, fire: !!(fireNear(s, p.gridX, p.gridY, 5) || (w && w.fire)),
+  return { halted: w ? w.m | 0 : 0, walk: !w || w.m < 2, hour: h, night: h >= 19 || h < 6, fire: !!(fireNear(s, p.gridX, p.gridY, 5) || (w && hearthLit.camp(s, w, 5))),
     food: !!bagOf(s, me), kit: !!kitOf(s, me) && !list.some((j) => kitOf(s, j)) };
 }
 

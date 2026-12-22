@@ -48,7 +48,7 @@ export function stepViewsDay(s) {
   }
   for (let i = 0; i < s.npcCount; i++) { // ce qu'il a vécu hier : la faim, les verres, l'ouvrage qui use
     const e = s.ext[i]; if (!e || e.town === undefined || e.follow || !adult(s, i)) continue; const n = getNpc(s, i, N);
-    if (n.hunger > VIEWS.hungry && e.town < 100 && townOf(s, e.town).want >= 1) learnt += learnView(s, i, VT.king, -1, 'hunger');
+    if (n.hunger > VIEWS.hungry && e.town < 100 && (townOf(s, e.town) || N).want >= 1) learnt += learnView(s, i, VT.king, -1, 'hunger');
     if (n.intox > VIEWS.drunk) learnt += learnView(s, i, VT.inn, 1, 'drink');
     if (n.fatigue > VIEWS.tired) learnt += learnView(s, i, VT.work, -1, 'tired');
   }

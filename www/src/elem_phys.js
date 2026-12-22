@@ -112,18 +112,19 @@ export function stepElemFire(s, dtMin = 10) {
     const wd = s.grid ? waterDepthAt(s, f.x, f.y) : 0;
     const windK = 1 + Math.min(1.8, (w.speed / 10) * ELEM_FIRE.windGain);
     f.fuel -= ELEM_FIRE.burnRate * windK * dt;
-    if (rain > 0) {
-      f.heat -= ELEM_FIRE.rainQuench * rain * dt;
-      f.fuel -= ELEM_FIRE.rainQuench * 0.4 * rain * dt;
+    const wet = rain > 0 && !(s.grid && (getCell(s.grid, f.x, f.y) >> 23) & 1) ? rain : 0; // sous un toit, la pluie ne l'atteint pas
+    if (wet > 0) {
+      f.heat -= ELEM_FIRE.rainQuench * wet * dt;
+      f.fuel -= ELEM_FIRE.rainQuench * 0.4 * wet * dt;
     }
     if (wd > 0.04) {
       f.heat -= ELEM_FIRE.waterQuench * dt;
       f.fuel = 0;
     }
-    if (f.fuel > ELEM_FIRE.emberFuel && rain === 0) {
+    if (f.fuel > ELEM_FIRE.emberFuel && wet === 0) {
       f.heat = Math.min(100, f.heat + (4 * windK - 2.5) * dt);
       f.stage = 'flame';
-      if (f.heat >= ELEM_FIRE.spreadHeat && w.speed >= ELEM_FIRE.spreadWind && F.size < ELEM_FIRE.cap) {
+      if (!f.own && f.heat >= ELEM_FIRE.spreadHeat && w.speed >= ELEM_FIRE.spreadWind && F.size < ELEM_FIRE.cap) { // un foyer (f.own : hearth.js) est ceint de pierres : il ne gagne pas l'herbe
         const sx = f.x + Math.sign(Math.round(w.vx)), sy = f.y + Math.sign(Math.round(w.vz));
         if ((sx !== f.x || sy !== f.y) && s.grid) {
           const v = getCell(s.grid, sx, sy), surf = v & 15, cov = (v >> 10) & 3;
@@ -140,7 +141,8 @@ export function stepElemFire(s, dtMin = 10) {
       f.stage = 'ash';
       F.delete(k);
       outCount++;
-      s.events.push({ t: 'fire_out', x: f.x, y: f.y, tick: s.tick });
+      if (f.own) f.own.out = 1; // le feu de camp qui le tenait est mort : cendres, jusqu'à ce qu'on le rallume (hearth.js)
+      s.events.push({ t: 'fire_out', x: f.x, y: f.y, camp: f.own ? 1 : 0, why: wd > 0.04 ? 'water' : wet > 0 ? 'rain' : 'fuel', tick: s.tick });
     }
   }
   for (let i = 0; i < toSpread.length; i++) lightFire(s, toSpread[i][0], toSpread[i][1], toSpread[i][2]);

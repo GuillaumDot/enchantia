@@ -117,7 +117,7 @@ export function findEnvAction(s, p) {
 export function fireMenu(s, idx, it) {
   const inv = ext(s, idx).inv, out = campMenu(s, idx, it), cook = [];
   for (const [meal, label, need] of COOK) if (Object.keys(need).every((k) => (inv[k] | 0) >= need[k])) cook.push({ k: 'cook_' + meal, label });
-  out.splice(2, 0, ...(cook.length ? cook : [{ k: 'cook', label: 'Cuisiner' }]), ...groomMenu(s, idx)); // se raser, se couper les cheveux (groom.js)
+  out.splice(2, 0, ...(out[0].k === 'fire_light' ? [] : cook.length ? cook : [{ k: 'cook', label: 'Cuisiner' }]), ...groomMenu(s, idx)); // se raser, se couper les cheveux (groom.js)
   return out;
 }
 

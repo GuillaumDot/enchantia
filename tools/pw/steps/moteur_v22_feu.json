@@ -1,0 +1,63 @@
+[
+ {
+  "at": [
+   48,
+   21
+  ],
+  "zoom": -2,
+  "wait": 14,
+  "eval": "Promise.all(['state','camp'].map((m) => import('./src/' + m + '.js'))).then(([S, C]) => { const h = s.playerIdx, e = s.ext[h], p = S.getNpc(s, h, {}); let at = null; for (let r = 0; r < 12 && !at; r++) for (let y = p.gridY - r; y <= p.gridY + r && !at; y++) for (let x = p.gridX - r; x <= p.gridX + r && !at; x++) if (![0, 1, 2].some((d) => s.blocked(x - d, y, h)) && !s.blocked(x - 2, y + 1, h)) at = [x, y]; S.setNpc(s, h, { gridX: at[0], gridY: at[1] }); Object.assign(e.inv, { campfire: 1, log: 2, twig: 3 }); const r = C.placeCampfire(s, h, [-1, 0]); window.__F = r.sidx; let mate = -1; for (let i = 0; i < s.npcCount && mate < 0; i++) { const n = S.getNpc(s, i, {}); if (i !== h && (n.bitFlags & 1) && (n.bitFlags & 512) && !(n.bitFlags & (2048 | 256)) && s.ext[i] && s.ext[i].town === 0) mate = i; } window.__mate = mate; s.minute = 21 * 60 + 31; s.weather = 0; window.__log = []; s.taps.push((st, ev) => { for (const q of ev) if (/^(hearth|fire_out|npc_act)$/.test(q.t) && (q.t !== 'npc_act' || q.kind === 'hearth')) window.__log.push([q.t, st.tick, q.idx ?? '', q.k ?? q.why ?? q.o ?? '']); }); ctx.needsResync = true; return [at, r.ok, r.text, mate]; })"
+ },
+ {
+  "wait": 8,
+  "eval": "Promise.all(['state','elem_phys'].map((m) => import('./src/' + m + '.js'))).then(([S, EP]) => new Promise((done) => { const st = s.structures[window.__F - 1], t0 = Date.now(); let f = EP.fireState(s, st.x, st.y);  const id = setInterval(() => { f = EP.fireState(s, st.x, st.y); if (!(true) && Date.now() - t0 < 150000) return; clearInterval(id); done({ out: st.out || 0, fuel: f && +f.fuel.toFixed(1), stage: f && f.stage, btn: (document.querySelector('.joy-act') || {}).textContent, log: window.__log.slice(-3), wood: ['twig', 'log', 'branch'].map((k) => s.ext[s.playerIdx].inv[k] | 0), s: Math.round((Date.now() - t0) / 1000) }); }, 250); }))",
+  "shot": "/mnt/project-files/rendu/v22_moteur_feu_1_vif.png"
+ },
+ {
+  "eval": "Promise.all(['state','elem_phys'].map((m) => import('./src/' + m + '.js'))).then(([S, EP]) => new Promise((done) => { const st = s.structures[window.__F - 1], t0 = Date.now(); let f = EP.fireState(s, st.x, st.y); f.fuel = 18.5; s.wt._elemMin = 9; const id = setInterval(() => { f = EP.fireState(s, st.x, st.y); if (!(f && f.stage === 'ember') && Date.now() - t0 < 150000) return; clearInterval(id); done({ out: st.out || 0, fuel: f && +f.fuel.toFixed(1), stage: f && f.stage, btn: (document.querySelector('.joy-act') || {}).textContent, log: window.__log.slice(-3), wood: ['twig', 'log', 'branch'].map((k) => s.ext[s.playerIdx].inv[k] | 0), s: Math.round((Date.now() - t0) / 1000) }); }, 250); }))"
+ },
+ {
+  "wait": 2,
+  "shot": "/mnt/project-files/rendu/v22_moteur_feu_2_braises.png"
+ },
+ {
+  "eval": "Promise.all(['state','elem_phys'].map((m) => import('./src/' + m + '.js'))).then(([S, EP]) => new Promise((done) => { const st = s.structures[window.__F - 1], t0 = Date.now(); let f = EP.fireState(s, st.x, st.y); f.fuel = 0.8; s.wt._elemMin = 9; const id = setInterval(() => { f = EP.fireState(s, st.x, st.y); if (!(st.out) && Date.now() - t0 < 150000) return; clearInterval(id); done({ out: st.out || 0, fuel: f && +f.fuel.toFixed(1), stage: f && f.stage, btn: (document.querySelector('.joy-act') || {}).textContent, log: window.__log.slice(-3), wood: ['twig', 'log', 'branch'].map((k) => s.ext[s.playerIdx].inv[k] | 0), s: Math.round((Date.now() - t0) / 1000) }); }, 250); }))"
+ },
+ {
+  "wait": 4,
+  "eval": "Promise.all(['state','elem_phys'].map((m) => import('./src/' + m + '.js'))).then(([S, EP]) => new Promise((done) => { const st = s.structures[window.__F - 1], t0 = Date.now(); let f = EP.fireState(s, st.x, st.y);  const id = setInterval(() => { f = EP.fireState(s, st.x, st.y); if (!(true) && Date.now() - t0 < 150000) return; clearInterval(id); done({ out: st.out || 0, fuel: f && +f.fuel.toFixed(1), stage: f && f.stage, btn: (document.querySelector('.joy-act') || {}).textContent, log: window.__log.slice(-3), wood: ['twig', 'log', 'branch'].map((k) => s.ext[s.playerIdx].inv[k] | 0), s: Math.round((Date.now() - t0) / 1000) }); }, 250); }))",
+  "shot": "/mnt/project-files/rendu/v22_moteur_feu_3_mort.png"
+ },
+ {
+  "eval": "(() => { const a = document.querySelector('.joy-act'), lab = a && !a.hidden && a.textContent; if (lab) a.click(); return lab; })()"
+ },
+ {
+  "wait": 0.8,
+  "eval": "(() => { const b = [...document.querySelectorAll('.dlg button, .sheet button')].filter((x) => !x.closest('[hidden]')); const c = b.find((x) => /Rallumer/.test(x.textContent)); if (c) c.click(); return [b.map((x) => x.textContent), !!c]; })()"
+ },
+ {
+  "wait": 3.5,
+  "eval": "Promise.all(['state','elem_phys'].map((m) => import('./src/' + m + '.js'))).then(([S, EP]) => new Promise((done) => { const st = s.structures[window.__F - 1], t0 = Date.now(); let f = EP.fireState(s, st.x, st.y);  const id = setInterval(() => { f = EP.fireState(s, st.x, st.y); if (!(true) && Date.now() - t0 < 150000) return; clearInterval(id); done({ out: st.out || 0, fuel: f && +f.fuel.toFixed(1), stage: f && f.stage, btn: (document.querySelector('.joy-act') || {}).textContent, log: window.__log.slice(-3), wood: ['twig', 'log', 'branch'].map((k) => s.ext[s.playerIdx].inv[k] | 0), s: Math.round((Date.now() - t0) / 1000) }); }, 250); }))",
+  "shot": "/mnt/project-files/rendu/v22_moteur_feu_4_rallume.png"
+ },
+ {
+  "wait": 2,
+  "eval": "(() => { const a = document.querySelector('.joy-act'), lab = a && !a.hidden && a.textContent; if (lab) a.click(); return lab; })()"
+ },
+ {
+  "wait": 0.8,
+  "eval": "(() => { const b = [...document.querySelectorAll('.dlg button, .sheet button')].filter((x) => !x.closest('[hidden]')); const c = b.find((x) => /Remettre du bois/.test(x.textContent)); if (c) c.click(); return [b.map((x) => x.textContent), !!c]; })()"
+ },
+ {
+  "wait": 2.5,
+  "eval": "Promise.all(['state','elem_phys'].map((m) => import('./src/' + m + '.js'))).then(([S, EP]) => new Promise((done) => { const st = s.structures[window.__F - 1], t0 = Date.now(); let f = EP.fireState(s, st.x, st.y);  const id = setInterval(() => { f = EP.fireState(s, st.x, st.y); if (!(true) && Date.now() - t0 < 150000) return; clearInterval(id); done({ out: st.out || 0, fuel: f && +f.fuel.toFixed(1), stage: f && f.stage, btn: (document.querySelector('.joy-act') || {}).textContent, log: window.__log.slice(-3), wood: ['twig', 'log', 'branch'].map((k) => s.ext[s.playerIdx].inv[k] | 0), s: Math.round((Date.now() - t0) / 1000) }); }, 250); }))"
+ },
+ {
+  "wait": 2,
+  "eval": "Promise.all(['state','elem_phys'].map((m) => import('./src/' + m + '.js'))).then(([S, EP]) => new Promise((done) => { const st = s.structures[window.__F - 1], m = window.__mate, t0 = Date.now(), f = EP.fireState(s, st.x, st.y); f.fuel = 20; S.setNpc(s, m, { gridX: st.x - 1, gridY: st.y + 1 }); while ((s.minute + st.x * 3 + st.y) % 10 !== 9) s.minute++; ctx.needsResync = true; const id = setInterval(() => { const hit = window.__log.some((q) => q[0] === 'hearth' && q[2] === m); if (!hit && Date.now() - t0 < 150000) return; clearInterval(id); const n = S.getNpc(s, m, {}); done({ fed: hit, fuel: +EP.fireState(s, st.x, st.y).fuel.toFixed(1), mate: [m, n.gridX - st.x, n.gridY - st.y], log: window.__log.slice(-3), s: Math.round((Date.now() - t0) / 1000) }); }, 200); }))"
+ },
+ {
+  "wait": 1.2,
+  "shot": "/mnt/project-files/rendu/v22_moteur_feu_5_voisin.png"
+ }
+]

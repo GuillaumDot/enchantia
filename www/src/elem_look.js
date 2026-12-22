@@ -90,9 +90,9 @@ const IMPACT = { till: ['work_hoe', 'soil_clods', 8], sow: ['work_hoe', 'soil_cl
 const PREV = { extract: 'chip', fell: 'notch', split: 'fell' };
 export function cueOf(e, s, last) {
   if (!e) return null;
-  if (e.t === 'fire_out') { const wet = s && (s.weather === 2 || s.weather === 3 || waterDepthAt(s, e.x, e.y) > 0.04); return { snd: wet ? 'el_fire_quench' : 'el_fire_die', fx: wet ? 'steam' : 'ash', n: wet ? 12 : 5, vol: 0.8, y: 0.3 }; }
+  if (e.t === 'fire_out') { const wet = e.why ? e.why !== 'fuel' : s && (s.weather === 2 || s.weather === 3 || waterDepthAt(s, e.x, e.y) > 0.04); return { snd: wet ? 'el_fire_quench' : 'el_fire_die', fx: wet ? 'steam' : 'ash', n: wet ? 12 : 5, vol: 0.8, y: 0.3 }; }
   if (e.t === 'work_stage') { const I = IMPACT[PREV[e.stage]]; return I ? { snd: I[0], fx: I[1], n: I[2], vol: 0.8, y: e.kind === 'farm' ? 0.1 : 0.8 } : null; }
-  if (e.t === 'work_stop' && e.reason === 'done') { const I = IMPACT[last || (e.kind === 'mine' ? 'extract' : e.kind === 'chop' ? 'split' : 'till')]; return I ? { snd: I[0], fx: I[1], n: I[2], vol: 0.8, y: e.kind === 'farm' ? 0.1 : 0.8 } : null; }
+  if (e.t === 'work_stop' && e.reason === 'done') { if (!/^(chop|mine|farm)$/.test(e.kind)) return null; const I = IMPACT[last || (e.kind === 'mine' ? 'extract' : e.kind === 'chop' ? 'split' : 'till')]; return I ? { snd: I[0], fx: I[1], n: I[2], vol: 0.8, y: e.kind === 'farm' ? 0.1 : 0.8 } : null; }
   if (e.t === 'quota_prog') return { snd: 'sig_job_tick', fx: '', n: 0, vol: 0.5, y: 1.2, ui: 1 };
   if (e.t === 'quota_done') return { snd: 'sig_job_done', fx: '', n: 0, vol: 0.7, y: 1.2, ui: 1 };
   return null;

@@ -101,7 +101,7 @@ export function actGesture(kind, o, sub, tall) {
   if (o === 'take' || kind === 'pickup' || kind === 'drop') return ['pickup', 0.06, 0, 0.6];
   if (kind === 'butcher') return ['butcher', -1, 2.4, 0.8]; if (kind === 'harvest') return ['harvest', -1, 2.2, 0.8];
   if (kind === 'grave') return ['pray', -1, 3, 1.2];
-  if (o === 'rest') return ['sit_warm', -1, 5, 1.5];
+  if (o === 'rest') return ['sit_warm', -1, 5, 1.5]; if (o === 'fire_feed' || o === 'fire_light') return ['tend_fire', -1, 2.4, 1.05]; // remettre du bois, rallumer (hearth.js)
   if (o === 'push') return ['push', -1, 0, 1.05]; if (o === 'mend') return ['build', -1, 2.6, 1.05];
   if (o === 'look') return ['look_around', -1, 0, 9]; if (o === 'deed') return ['read', -1, 2.5, 9];
   if (kind === 'board') return ['read_board', -1, 0.8, 0.95]; // panneau d'affichage : il va devant les planches et y reste tant qu'il lit (ui_board.js)

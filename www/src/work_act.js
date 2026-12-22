@@ -129,6 +129,7 @@ function finishStage(s, rec) {
       rec.stage = 'extract'; rec.prog = 0; rec.dur = WORK_ACT.stepTime.extract;
       return { ok: true, nextStage: 'extract', hp: rem };
     }
+    if (rec.fin) { hpMap(s).delete(rk(x, y)); return rec.fin(s, rec); } // le héros : son propre geste (useEnv) donne la récolte (work_hero.js)
     let r = mineAction(s, idx, x, y, true);
     if (!r.ok && idx !== s.playerIdx && (r.reason === 'firedamp' || r.reason === 'cave_in')) {
       const item = isOre ? 'ore_iron' : 'stone';
@@ -149,7 +150,7 @@ function finishStage(s, rec) {
     const rem = hitRes(s, 'tree', x, y, idx);
     if (stage === 'notch' && rem > 0) { rec.stage = 'fell'; rec.prog = 0; rec.dur = WORK_ACT.stepTime.fell; return { ok: true, nextStage: 'fell', hp: rem }; }
     if (stage === 'fell' && rem > 0) { rec.stage = 'split'; rec.prog = 0; rec.dur = WORK_ACT.stepTime.split; return { ok: true, nextStage: 'split', hp: rem }; }
-    hpMap(s).delete(rk(x, y));
+    hpMap(s).delete(rk(x, y)); if (rec.fin) return rec.fin(s, rec);
     useEnv.fell(s, x, y, 'tree', 0, idx);
     e.inv.wood = (e.inv.wood | 0) + 2;
     const n = getNpc(s, idx, N);
@@ -185,7 +186,7 @@ export function stepWork(s, idx, dt = 0.1) {
   if (!rec.active) { stopWork(s, idx, 'inactive'); return { ok: false, active: false, reason: 'inactive' }; }
   const chk = canWorkTarget(s, idx, rec.kind, rec.x, rec.y);
   if (!chk.ok) { stopWork(s, idx, chk.reason); return { ok: false, active: false, reason: chk.reason }; }
-  rec.prog += Math.max(0.01, dt);
+  rec.prog += Math.max(0.01, dt) * (rec.k || 1);
   if (((s.tick | 0) % 5) === 0) emitSound(s, rec.x, rec.y, WORK_ACT.soundPower[rec.kind] || 6, 'work', idx);
   if (rec.prog < rec.dur) return { ok: true, active: true, stage: rec.stage, ratio: +(rec.prog / rec.dur).toFixed(3), clip: rec.clip };
   const res = finishStage(s, rec);
@@ -196,6 +197,7 @@ export function stepWork(s, idx, dt = 0.1) {
   stopWork(s, idx, res && res.ok ? 'done' : (res && res.reason) || 'stopped');
   return { ok: !!(res && res.ok), active: false, done: true, result: res };
 }
+stepWork.strike = (s, idx) => { const r = activeWork(s, idx); if (!r || r.prog < r.dur * 0.25) return false; r.prog = r.dur; return true; }; // l'outil frappe (instant du clip, hero_work_fx.js) : l'étape aboutit au prochain pas
 stepWork.all = function stepAllWorks(s, dt = 0.1) {
   const W = s && s.wt && s.wt.workAct;
   if (!W || !W.size) return 0;

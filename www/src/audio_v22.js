@@ -10,7 +10,7 @@ import { spawnParticles } from './vfx3d.js';
 import { startWeaponTrail } from './vfx_physics.js';
 import { TOUCH } from './anim_touch.js';
 import { REAL, loadAll } from './audio_files.js';
-import { weaponFam, swingOf, hitOf, beastBlowOf, WORK } from './audio_eav5.js';
+import { weaponFam, swingOf, hitOf, beastBlowOf, WORK } from './audio_eav5.js'; import { activeWork } from './work_act.js';
 import { wireV22Life } from './audio_v22_life.js';
 import { sayFx } from './audio_fx.js';
 
@@ -98,8 +98,10 @@ function touchV22(name, m, clip) {
   const c = (clip || '').split('@')[0], u = m.userData, A = V.A;
   if ((m.position.x - (A.lx || 0)) ** 2 + (m.position.z - (A.lz || 0)) ** 2 > 28 * 28) return false;
   if (name === 'grip' && /^climb/.test(c)) { const cl = V.app.state.up && V.app.state.up.on && V.app.state.up.on[(u.entityId | 0) - 1]; return at(WOOD.test((cl && cl.k) || '') ? 'act_climb_grip_wood' : 'act_climb_grip_stone', m, 1.4, 0.6); }
-  const W = WORK[name + ':' + c]; if (!W || !at(W[0], m, 0.9, 0.8)) return false;
-  if (W[1]) fx(W[1], m, W[1] === 'forge_sparks' ? 10 : 6, 0.8, 1);
+  const W = WORK[name + ':' + c]; if (!W) return false;
+  const wk = activeWork(V.app.state, (u.entityId | 0) - 1), eng = !!wk && /^(chop|mine|farm)$/.test(wk.kind); // à l'ouvrage par le moteur (work_act ; la forge et les autres postes gardent le son du geste) : le coup sonne quand l'étape aboutit (audio_elem), pas deux fois
+  if (!eng && !at(W[0], m, 0.9, 0.8)) return false;
+  if (W[1] && !eng) fx(W[1], m, W[1] === 'forge_sparks' ? 10 : 6, 0.8, 1);
   if (W[0] === 'act_anvil' && (u.anv22 = (u.anv22 | 0) + 1) % 6 === 0) setTimeout(() => at('act_forge_bellows', m, 0.8, 0.6), 500); // le soufflet toutes les 6 frappes
   if (W[2] && (u.wk22 = (u.wk22 | 0) + 1) % 7 === 3) sayFx((u.entityId | 0) - 1, 'work', m, 0.5); // un ahan de loin en loin, pas toutes les 4 frappes
   u.folT = A.ctx.currentTime;

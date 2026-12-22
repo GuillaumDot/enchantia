@@ -13,7 +13,7 @@ const cheb = (a, b) => Math.max(Math.abs(a.gridX - b.gridX), Math.abs(a.gridY - 
 
 // Un feu de camp allumé à moins de r cases de (x, y) : les bêtes n'approchent pas d'un bivouac.
 export function fireNear(s, x, y, r = MOOD.fire) {
-  for (const m of s.structures || []) if (m.kind === 'campfire' && !m.broken && !m.taken && Math.max(Math.abs(m.x - x), Math.abs(m.y - y)) <= r) return true;
+  for (const m of s.structures || []) if (m.kind === 'campfire' && !m.broken && !m.taken && !m.out && Math.max(Math.abs(m.x - x), Math.abs(m.y - y)) <= r) return true;
   return false;
 }
 
