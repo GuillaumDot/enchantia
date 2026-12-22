@@ -73,9 +73,40 @@ export function elev(seed, x, y, zf, lo) {
   E.e = cl(e); E.rv = w > 0.001 && rn < w ? 1 : 0; E.bank = bank;
   return E;
 }
+// Arbre de décision des biomes (Whittaker) à partir de e, m, t ; db : décalage du bruit boulaie / prairie (lecture de l'autre côté du seuil).
+const Q = { seed: 0, x: 0, y: 0, j: 0, s: 0, lake: 0, bank: 0, rv: 0, fo: 0, ma: 0, bn: 0, bg: 0, k: 1, nb: 0 }; // case en cours ; bn, bg : bruits lus au plus une fois
+function pick(e, m, t, db) {
+  const j = Q.j;
+  if (e > 0.76 + j || (Q.s > 0.75 && e > 0.6)) return e > 0.87 + j ? BIOME.ALPINE : BIOME.HIGHLAND; // névés au-dessus de la limite des arbres
+  if ((e < 0.38 && m > 0.62 + j) || (Q.lake > 0.3 && m > 0.52 + j && Q.s < 0.35)) { // tourbière au coeur
+    if (!(m > 0.8 + j && Q.ma > 0.3)) return BIOME.MARSH;
+    if (Q.bg !== Q.bg) Q.bg = fbm(Q.x + 71, Q.y - 33, 34, Q.seed ^ 0xb06, 2);
+    return Q.bg > 0.46 ? BIOME.BOG : BIOME.MARSH;
+  }
+  if (e < 0.255 + j * 0.4 || (Q.bank > 0.9 && !Q.rv && e < 0.6)) return BIOME.SHORE; // grève des lacs, bancs de galets des rivières
+  if (m > 0.6 + j) return t < 0.42 + j ? BIOME.PINEWOOD : BIOME.DEEPWOOD;
+  if (m > 0.45 + j) {
+    if (t < 0.5 + j) return BIOME.PINEWOOD;
+    if (Q.bn !== Q.bn) Q.bn = fbm(Q.x - 150, Q.y + 420, 52, Q.seed ^ 0xb1c, 2);
+    return Q.bn + db > 0.5 - Q.fo * 0.12 ? BIOME.BIRCH : BIOME.MEADOW; // boulaie claire
+  }
+  return m < 0.22 + j || (t > 0.66 && m < 0.28 + j) ? BIOME.HEATH : BIOME.MEADOW; // lande sèche
+}
+// Lisière : marge au seuil le plus proche qui change le biome, rapportée à ce que la valeur gagne en RIM cases (pentes médianes mesurées
+// sur l'île) -> Q.k (0 à la frontière, 1 à RIM cases et plus) et Q.nb (biome de l'autre côté, ou b). Seuils [valeur, part de la gigue].
+const RIM = 12, TE = [0.87, 1, 0.76, 1, 0.38, 0, 0.255, 0.4], TM = [0.8, 1, 0.62, 1, 0.6, 1, 0.52, 1, 0.45, 1, 0.28, 1, 0.22, 1], TT = [0.42, 1, 0.5, 1, 0.66, 0];
+const WE = RIM * 0.015, WM = RIM * 0.0087, WT = RIM * 0.02, WB = RIM * 0.0134;
+function rim(b, e, m, t) {
+  Q.k = 1; Q.nb = b;
+  for (let i = 0; i < TM.length; i += 2) { const h = TM[i] + Q.j * TM[i + 1], k = Math.abs(m - h) / WM; if (k < Q.k) { const n = pick(e, m > h ? h - 1e-6 : h + 1e-6, t, 0); if (n !== b) { Q.k = k; Q.nb = n; } } }
+  for (let i = 0; i < TE.length; i += 2) { const h = TE[i] + Q.j * TE[i + 1], k = Math.abs(e - h) / WE; if (k < Q.k) { const n = pick(e > h ? h - 1e-6 : h + 1e-6, m, t, 0); if (n !== b) { Q.k = k; Q.nb = n; } } }
+  for (let i = 0; i < TT.length; i += 2) { const h = TT[i] + Q.j * TT[i + 1], k = Math.abs(t - h) / WT; if (k < Q.k) { const n = pick(e, m, t > h ? h - 1e-6 : h + 1e-6, 0); if (n !== b) { Q.k = k; Q.nb = n; } } }
+  if (Q.bn === Q.bn) { const h = 0.5 - Q.fo * 0.12 - Q.bn, k = Math.abs(h) / WB; if (k < Q.k) { const n = pick(e, m, t, h + (h > 0 ? 1e-6 : -1e-6)); if (n !== b) { Q.k = k; Q.nb = n; } } }
+}
 // Échantillon complet d'une case, écrit dans `out` (zéro allocation) ; c = clairière du lieu habité (0 : terrain vierge) :
 // e élévation, m humidité, t température, s pente, w eau proche (0..1), rv rivière (0/1), z région 1..5, sea mer (0/1),
-// f densité forestière (massifs + clairières), c clairière, r micro-relief, b biome.
+// f densité forestière (massifs + clairières), c clairière, r micro-relief, b biome ; hors mode lite aussi :
+// k lisière : 0 à la frontière de biome, 1 au cœur (à RIM cases et plus) ; nb biome de l'autre côté de cette frontière (b au cœur).
 export function landAt(seed, x, y, out = {}, c = 0, lite = false) { // lite : sans la pente (3 fois moins cher) : sondes de settle_land.js
   seed >>>= 0;
   const zr = zoneRaw(seed, x, y), zf = Math.min(5.49, zr), ex = lite ? -1 : elev(seed, x + 1, y, zr).e, ey0 = lite ? -1 : elev(seed, x, y + 1, zr).e, g = elev(seed, x, y, zr), e = g.e, ey = lite ? e : ey0;
@@ -86,15 +117,10 @@ export function landAt(seed, x, y, out = {}, c = 0, lite = false) { // lite : sa
   const m = cl(rain * 0.72 + w * 0.32 + forestZ * 0.14 + marshZ * 0.2 - hi * 0.08 + 0.02);
   const shade = (ey - e) * 6; // versants nord (y+) plus frais
   const t = cl(0.9 - e * 0.62 - shade + (fbm(x - 640, y + 210, 120, seed ^ 0x3e3, 2) - 0.5) * 0.3 - (zf - 1) * 0.05);
-  const j = (vnoise(x, y, 4, seed ^ 0x5a5) - 0.5) * 0.08; // lisières dentelées, pas de frontière droite
-  let b;
-  if (e > 0.76 + j || (s > 0.75 && e > 0.6)) b = e > 0.87 + j ? BIOME.ALPINE : BIOME.HIGHLAND; // névés au-dessus de la limite des arbres
-  else if ((e < 0.38 && m > 0.62 + j) || (lake > 0.3 && m > 0.52 + j && s < 0.35)) b = m > 0.8 + j && marshZ > 0.3 && fbm(x + 71, y - 33, 34, seed ^ 0xb06, 2) > 0.46 ? BIOME.BOG : BIOME.MARSH; // tourbière au coeur
-  else if (e < 0.255 + j * 0.4 || (g.bank > 0.9 && !g.rv && e < 0.6)) b = BIOME.SHORE; // grève des lacs, bancs de galets des rivières
-  else if (m > 0.6 + j) b = t < 0.42 + j ? BIOME.PINEWOOD : BIOME.DEEPWOOD;
-  else if (m > 0.45 + j) b = t < 0.5 + j ? BIOME.PINEWOOD : fbm(x - 150, y + 420, 52, seed ^ 0xb1c, 2) > 0.5 - forestZ * 0.12 ? BIOME.BIRCH : BIOME.MEADOW; // boulaie claire
-  else if (m < 0.22 + j || (t > 0.66 && m < 0.28 + j)) b = BIOME.HEATH; // lande sèche
-  else b = BIOME.MEADOW;
+  Q.seed = seed; Q.x = x; Q.y = y; Q.j = (vnoise(x, y, 4, seed ^ 0x5a5) - 0.5) * 0.08; // lisières dentelées, pas de frontière droite
+  Q.s = s; Q.lake = lake; Q.bank = g.bank; Q.rv = g.rv; Q.fo = forestZ; Q.ma = marshZ; Q.bn = Q.bg = NaN;
+  const b = pick(e, m, t, 0);
+  if (!lite) { rim(b, e, m, t); out.k = Q.k; out.nb = Q.nb; }
   let f = fbm(x, y, 22, seed ^ 0x3355, 3) * 0.75 + m * 0.35 - 0.1 + forestZ * 0.2;
   f = cl(f) * (1 - c) * (1 - sm(0.45, 0.9, s) * 0.8) * (1 - sm(0.55, 0.95, g.bank) * 0.7); // pentes raides et berges : moins d'arbres
   out.e = e; out.m = m; out.t = t; out.s = s; out.w = w; out.rv = g.rv; out.z = Math.round(zf); out.sea = zr > COAST - 0.05 ? 1 : 0; out.c = c; out.f = f; out.b = b;
