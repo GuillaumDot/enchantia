@@ -13,7 +13,7 @@ import { GATE_GROUPS } from './gate_frame.js';
 
 const K = (x, y) => (((x & 0xffff) << 16) | (y & 0xffff)) >>> 0;
 const hv = (x, y, k) => { let h = Math.imul(x | 0, 73856093) ^ Math.imul(y | 0, 19349663) ^ Math.imul(k, 83492791); h = Math.imul(h ^ (h >>> 13), 0x5bd1e995); return ((h ^ (h >>> 15)) >>> 0) / 4294967296; };
-export const ROOM_FR = { castle: 'Château', townhall: 'Mairie', chapel: 'Chapelle', forge: 'Forge', house: 'Maison', cottage: 'Chaumière', shack: 'Masure', manor: 'Demeure', farm: 'Ferme', cabin: 'Cabane', tavern: 'Taverne', tavern_port: 'Taverne du port', inn: 'Auberge-relais',
+export const ROOM_FR = { house: 'Maison', cottage: 'Chaumière', shack: 'Masure', manor: 'Demeure', farm: 'Ferme', cabin: 'Cabane', tavern: 'Taverne', tavern_port: 'Taverne du port', inn: 'Auberge-relais',
   smithy: 'Forge', temple: 'Temple', barracks: 'Caserne', prison: 'Geôle', bathhouse: 'Étuves', mill: 'Moulin', herbalist: 'Herboristerie', stable: 'Écurie', black_market: 'Arrière-boutique',
   workshop: 'Atelier', granary: 'Grenier', store: 'Entrepôt', barn: 'Grange', shed: 'Remise' };
 
@@ -25,7 +25,7 @@ const CELL = new Map(), FURN = new Map(), SOLID = new Set(), GATE = new Map(), O
 
 function plan(r) { // meubles en coordonnées monde (cases) ; miroir gauche-droite une maison sur deux
   const [dx, dy] = r.d, th = Math.atan2(dx, dy), mir = hv(r.x, r.y, 9) < 0.5 ? -1 : 1, W = (lx, lz) => [r.x + lx * dy + lz * dx, r.y - lx * dx + lz * dy];
-  for (const q of planRoom(r, mir, r.profile)) {
+  for (const q of planRoom(r, mir)) {
     const lx = q.px * mir, [x, y] = W(lx, q.pz), [cx, cy] = W(q.lx * mir, q.lz), it = { k: q.k, x, y, rot: th + q.rq * mir * Math.PI / 2, use: q.use, sc: q.sc || 1, cx, cy, room: r.id };
     if (q.tx !== undefined) { const [tx, ty] = W(q.tx * mir, q.tz); it.face = Math.atan2(tx - x, ty - y); } // assis : tourné vers sa table
     r.items.push(it);
@@ -48,7 +48,7 @@ function add(L, sh) {
   const big = sh.w > 3 || sh.dp > 3, cells = cellsOf(x, y, sh.d, sh.w, sh.dp).map((c) => [c[0], c[1]]);
   if (big && cells.some((c) => CELL.has(K(c[0], c[1])))) return null;
   const r = { id: ROOMS.length + 1, x, y, rot: L.rot, type: L.type, town: L.town, tier: L.tier | 0, name: ROOM_FR[L.type] || 'Maison', d: sh.d, w: sh.w, dp: sh.dp, in: null, out: null, items: [], cells, free: [], key: L.key };
-  r.profile = profileOf(r); r.h = r.profile.h;
+  const pf = profileOf(r); r.grade = pf.grade; r.h = pf.h; r.light = pf.light; // rang du bourg : plafond, clarté, meubles en plus
   ROOMS.push(r);
   for (const c of cells) CELL.set(K(c[0], c[1]), r);
   return r;

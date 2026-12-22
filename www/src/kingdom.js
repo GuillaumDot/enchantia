@@ -6,7 +6,7 @@ import { SETTLEMENTS } from './settlement.js';
 import { stepNpcRoutines } from './npc_routine.js';
 import { CROWN, stepCrownDay, kingOf } from './crown.js';
 import { drillPlan } from './drill.js';
-import { bunkFor, stepBarracksDay, gradeName, chainOf } from './barracks.js';
+import { stepBarracksDay, gradeName, chainOf } from './barracks.js';
 import { installRoyals, syncRoyals, royalsDay, heirOf, familyOf, royalName } from './royals.js';
 import { installRule, hearPetitions, feastDay, aidDay, ledger, temperOf, TEMPER_FR, PET_FR, accountsOf } from './crown_rule.js';
 import { installMayors, mayorsDay, mayorOf, postStep } from './mayor.js';
@@ -15,7 +15,7 @@ import { mayorAimsDay } from './ambition_mayor.js';
 
 // Après le roi et l'armée (realm.installRealm) ; sans danger une seconde fois (vieille sauvegarde : la famille et les maires arrivent).
 export function installKingdom(s, R) {
-  stepNpcRoutines.drill = drillPlan; stepNpcRoutines.bed = bunkFor; // l'exercice dans la cour, un lit à soi au dortoir (npc_routine.js)
+  stepNpcRoutines.drill = drillPlan; // l'exercice dans la cour (npc_routine.js)
   stepCrownDay.heir = heirOf; stepCrownDay.purse = royalsDay.purse; installRule(); // la couronne va au sang ; l'humeur du roi règle son conseil et sa cour (crown.js)
   installRoyals(s, R); installMayors(s);
   return R;

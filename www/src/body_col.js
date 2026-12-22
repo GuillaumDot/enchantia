@@ -43,8 +43,6 @@ export function isBodySolid(s, idx) {
   const b = idx * ST, f = s.dv.getUint32(b + 32, true);
   if (!(f & FL.ALIVE) || (f & (FL.DEAD | FL.CARCASS | FL.GHOST))) return false;
   if (f & FL.ASLEEP) {
-    const e = s.ext && s.ext[idx];
-    if (e && e.bedAt) return false;
     const gx = s.dv.getInt16(b + 4, true), gy = s.dv.getInt16(b + 6, true);
     const fu = furnAt(gx, gy);
     if ((fu && fu.use === 'bed') || bedStructAt(s, gx, gy)) return false;

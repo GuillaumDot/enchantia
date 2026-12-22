@@ -174,8 +174,9 @@ function roomRun(app, it, pm, x, z, float) { // maison : coffre -> fenêtre de f
   const s = app.state, r = /^(chest|forge|alch)$/.test(it.sub) ? useRoom(s, s.playerIdx, it, it.opt) : null;
   if (r && r.box && typeof document !== 'undefined') { if (pm) playAction(pm, 'loot_chest'); openLootWindow(app, { title: 'Coffre', ref: r.box, x: it.x, y: it.y }, float); return ''; }
   if (r && r.win && typeof document !== 'undefined') openWindow(app, r.win);
+  if (it.sub === 'bed') { const t0 = s.day * 1440 + s.minute; return showUse(app, useRoom(s, s.playerIdx, it, it.opt || 'sleep'), t0); } // dormir, sieste, s'allonger : comme sur un banc (use_fx.js)
   if (r) return r.box ? 'Coffre : ' + useWorldObject.lootText(r.box.inv) : r.text;
-  return run(app, Object.assign({}, it, { staged: 1, opt: it.opt || (it.sub === 'bed' ? 'sleep' : it.sub === 'hearth' ? 'rest' : it.sub) }), pm, x, z);
+  return run(app, Object.assign({}, it, { staged: 1, opt: it.opt || (it.sub === 'hearth' ? 'rest' : it.sub) }), pm, x, z);
 }
 
 // Par frame (appelé par input_move) : props, surbrillance de la cible courante, étiquette, regards, dialogue.

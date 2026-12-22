@@ -21,7 +21,7 @@ const NB = [[0, 1], [1, 0], [0, -1], [-1, 0], [1, 1], [-1, 1], [1, -1], [-1, -1]
 const K = (x, y) => (x & 0xffff) * 65536 + (y & 0xffff);
 
 function taken(s, rm, x, y, i) { // quelqu'un s'y tient, ou y va
-  if (occupied(s, x, y, i)) return true;
+  if (occupied(s, x, y, i) || (pickSpot.busy && pickSpot.busy(s, x, y))) return true;
   const rt = s.rt || [];
   for (let j = 0; j < rt.length; j++) { const w = j !== i && rt[j] && rt[j].rw; if (w && w.rid === rm.id && w.to[0] === x && w.to[1] === y) return true; }
   return false;
@@ -38,9 +38,9 @@ function spotOf(s, i, rm, it) {
 
 // Meuble et case visés pour l'activité act (ordre de WANTS, chacun commence par un meuble à lui) ; sinon une case libre.
 export function pickSpot(s, i, rm, act, not = '') {
-  const own = act === 'sleep' && pickSpot.own ? pickSpot.own(s, i, rm) : null; // son lit à lui (dortoir : barracks.bunkFor, branché par npc_routine)
-  if (own && !taken(s, rm, own[0], own[1], i)) return { to: [own[0], own[1]], use: 'bed', x: own[0], y: own[1] };
-  const want = WANTS[act] || BUSY, items = rm.items.filter((q) => q.use && q.use !== 'table'), o = i % Math.max(1, items.length);
+  const own = act === 'sleep' && pickSpot.own ? pickSpot.own(s, i, rm) : null; // son lit à lui, ou par terre si les lits du foyer sont tous à d'autres (bed_life.ownBed)
+  if (own && own.length && !taken(s, rm, own[0], own[1], i)) return { to: [own[0], own[1]], use: 'bed', x: own[0], y: own[1] };
+  const want = own && !own.length ? [] : WANTS[act] || BUSY, items = rm.items.filter((q) => q.use && q.use !== 'table'), o = i % Math.max(1, items.length);
   for (const use of want) for (let k = 0; k < items.length; k++) {
     const it = items[(k + o) % items.length]; if (it.use !== use || (not && it.use === not && want.length > 1)) continue;
     const to = spotOf(s, i, rm, it); if (to) return { to, use, x: it.cx, y: it.cy };
@@ -48,7 +48,7 @@ export function pickSpot(s, i, rm, act, not = '') {
   for (const c of rm.free || []) if (floor(rm, c[0], c[1]) && !taken(s, rm, c[0], c[1], i)) return { to: [c[0], c[1]], use: '', x: c[0], y: c[1] };
   return { to: [rm.in[0], rm.in[1]], use: '', x: rm.in[0], y: rm.in[1] };
 }
-pickSpot.own = null; // (s, i, rm) -> [x, y] : le lit attitré, s'il en a un
+pickSpot.own = pickSpot.busy = null; // posés par bed_life.js : (s, i, rm) -> son lit [x, y], [] (par terre) ou null ; (s, x, y) -> quelqu'un y est allongé
 
 // Prochaine case de (x, y) vers (tx, ty) dans la pièce : parcours en largeur depuis le but, sur le sol libre (8-voisinage, sans couper un coin de meuble, sauf le dernier pas).
 export function nextStep(rm, x, y, tx, ty) {

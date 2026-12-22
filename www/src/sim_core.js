@@ -51,7 +51,7 @@ import { installBoss, stepBoss } from './boss_tick.js'; // travailler pour un pa
 import { stepElemTime } from './elem_decay.js'; // éléments : fraîcheur des vivres, corps mouillés, flaques, feux (elem_*.js)
 import { stepWork } from './work_act.js'; // l'ouvrage du héros, coup par coup
 import { stepJobWorld } from './job_world.js'; import { stepBuildSites, sweepOldWorks } from './build_world.js'; import { sweepOldFields } from './farm_crop.js'; // métiers sur leur objet, chantiers des bourgs, blé des fermes
-import { stepNpcBeds } from './bed_life.js'; // lits des logis (bed_life.js)
+import './bed_life.js'; // le lit de chacun (pickSpot.own)
 import { LINK as CART_LINK } from './cart_road.js'; import * as relief from './relief.js'; import * as heft from './heft.js'; import * as owner from './owner.js';
 Object.assign(CART_LINK, { relief, heft, owner }); // rouliers : pente réelle, poids et force, propriétaire de la cargaison (une ligne, après tous les imports : pas de cycle)
 import { installWard, stepWard, raiseAlarm } from './ward_watch.js';
@@ -98,6 +98,7 @@ export function populateWorld(s, hero) {
 export function installSim(s) {
   if (s.simOn) return s;
   passTime.more = (st, m) => { stepHearths.pass(st, m); stepElemTime.pass(st, m); }; // sommeil, attente : le feu brûle, qui veille le nourrit (hearth.js)
+  for (let i = 0; i < s.npcCount; i++) { const e = s.ext[i]; if (e && e.bedAt) { delete e.bedAt; const n = getNpc(s, i, {}); setNpc(s, i, { bitFlags: n.bitFlags & ~MATH_CAPS.FLAGS.ASLEEP }); } } // parties v22.5 : héros resté « allongé » pour toujours
   installSociety(s);
   installProgress(s); // la pratique écoute les événements du cœur (s.taps, practice.js)
   if (!s.taps.includes(feedSociety)) s.taps.push(feedSociety); // les actes du héros, vus ou non : même écoute (society.js), donc aussi sous Node
@@ -175,7 +176,6 @@ export function simTick(s) {
   stepSenseReact(s, clk); // qui vient d'entendre un bruit s'en étonne (sense_react.js)
   stepHeroWork(s); stepWork(s, s.playerIdx, SIM.TICK_S); // couper, miner : l'ouvrage du héros, coup par coup (work_hero.js)
   stepJobWorld(s, clk); stepBuildSites(s, clk); // métiers sous les yeux du héros (job_world.js), chantiers des bourgs (build_world.js)
-  stepNpcBeds(s); // lits (bed_life.js)
   if (clk && !s.combat) chemStep(s); // huile, feu, vapeur, sang : le sol vit et s'efface (combat_chem.js ; en combat, un pas par tour de table)
   return clk;
 }

@@ -17,10 +17,9 @@ import { groundSmooth } from './loco.js'; // hauteur d'une case, exacte même ho
 import { roomWalkUse } from './room_walk.js';
 import { bumpReg, bumpReset } from './bumps.js';
 import { footBumps } from './foot_bumps.js';
-import { profileOf } from './room_profile.js';
 
-const P = {}, H = 2.7, R = 2.98, DW = 0.62, DH = 2.15; // hauteur des murs, demi-côté intérieur, demi-largeur et hauteur de la porte (m)
-const STONE = /castle|townhall|chapel|temple|barracks|prison|bathhouse|smithy|forge/, DIRT = /stable|shack|mill/;
+const P = {}, H = 2.7, R = 2.98, DW = 0.62, DH = 2.15; // hauteur ordinaire des murs (r.h : celle de la pièce), demi-côté intérieur, demi-largeur et hauteur de la porte (m)
+const STONE = /temple|barracks|prison|bathhouse|smithy/, DIRT = /stable|shack|mill/;
 const MATS = {};
 function tex(kind) { // planches, dalles ou terre battue ; enduit, pierre ou bois pour les murs (canvas 64 px, une fois)
   const c = document.createElement('canvas'); c.width = c.height = 64; const g = c.getContext('2d'), [base, line, n] = { wood: ['#6b4a2e', '#3a2616', 8], slab: ['#77736b', '#4a4640', 4], dirt: ['#5c4a36', '#4e3f2e', 0], plaster: ['#b9a98a', '#8d7c60', 0], rock: ['#8b867c', '#5d5952', 4], logs: ['#6e5236', '#3f2c1a', 6] }[kind];
@@ -30,24 +29,21 @@ function tex(kind) { // planches, dalles ou terre battue ; enduit, pierre ou boi
   if (kind === 'plaster') { g.fillStyle = '#4a3220'; g.fillRect(0, 0, 64, 3); g.fillRect(0, 44, 64, 3); g.fillRect(30, 0, 3, 64); }
   const t = new THREE.CanvasTexture(c); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.colorSpace = THREE.SRGBColorSpace; return t;
 }
-function mat(kind, rx, ry, light = 1) {
-  const lb = Math.round(light * 4), k = kind + '_' + rx + '_' + ry + '_' + lb; if (MATS[k]) return MATS[k];
+function mat(kind, rx, ry, light = 1) { // light : clarté de la pièce (room_profile.js), un peu plus vive chez les riches
+  const k = kind + rx + '_' + ry + '_' + light.toFixed(1); if (MATS[k]) return MATS[k];
   const t = tex(kind); t.repeat.set(rx, ry);
-  return (MATS[k] = new THREE.MeshStandardMaterial({ map: t, roughness: 0.92, metalness: 0, emissive: 0x2a1c10, emissiveIntensity: Math.min(0.45, 0.2 + lb * 0.04) }));
+  return (MATS[k] = new THREE.MeshStandardMaterial({ map: t, roughness: 0.92, metalness: 0, emissive: 0x2a1c10, emissiveIntensity: 0.28 * light }));
 }
 
-function shell(r, prof) { // sol + murs intérieurs (normales vers le centre) + linteau ; repère local : +z = façade de la porte, pièce de r.w x r.dp cases
-  const hW = Math.max(2.5, (prof && prof.h) || r.h || H), lg = (prof && prof.light) || 1, rich = prof && prof.decorTier >= 2;
-  const pos = [], uv = [], idx = [], dc = (r.col | 0) * 2, X = (((r.w || 3) - 1) >> 1) * 2 + 1 - 0.02, Z0 = (1.5 - (r.dp || 3)) * 2 + 0.02;
-  const quad = (a, b, c, d) => { const i = pos.length / 3; pos.push(...a, ...b, ...c, ...d); const w = Math.hypot(b[0] - a[0], b[2] - a[2]) / 6, h = (d[1] - a[1]) / hW; uv.push(0, 0, w, 0, w, h, 0, h); idx.push(i, i + 1, i + 2, i, i + 2, i + 3); };
-  const wall = (x0, z0, x1, z1, y0 = 0, y1 = hW) => quad([x0, y0, z0], [x1, y0, z1], [x1, y1, z1], [x0, y1, z0]);
-  wall(-X, Z0, X, Z0); wall(X, Z0, X, R); wall(-X, R, -X, Z0);
-  wall(X, R, dc + DW, R); wall(dc - DW, R, -X, R); wall(dc + DW, R, dc - DW, R, DH, hW);
+function shell(r) { // sol + murs intérieurs (normales vers le centre) + linteau ; repère local : +z = façade de la porte, pièce de r.w x r.dp cases
+  const HW = r.h || H, lg = r.light || 1, pos = [], uv = [], idx = [], dc = (r.col | 0) * 2, X = (((r.w || 3) - 1) >> 1) * 2 + 1 - 0.02, Z0 = (1.5 - (r.dp || 3)) * 2 + 0.02; // murs latéraux, mur du fond (m)
+  const quad = (a, b, c, d) => { const i = pos.length / 3; pos.push(...a, ...b, ...c, ...d); const w = Math.hypot(b[0] - a[0], b[2] - a[2]) / 6, h = (d[1] - a[1]) / H; uv.push(0, 0, w, 0, w, h, 0, h); idx.push(i, i + 1, i + 2, i, i + 2, i + 3); };
+  const wall = (x0, z0, x1, z1, y0 = 0, y1 = HW) => quad([x0, y0, z0], [x1, y0, z1], [x1, y1, z1], [x0, y1, z0]);
+  wall(-X, Z0, X, Z0); wall(X, Z0, X, R); wall(-X, R, -X, Z0); // fond, droite, gauche
+  wall(X, R, dc + DW, R); wall(dc - DW, R, -X, R); wall(dc + DW, R, dc - DW, R, DH, HW); // façade percée de la porte
   const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2)); g.setIndex(idx); g.computeVertexNormals();
-  const wKind = STONE.test(r.type) || (rich && r.type === 'manor') ? 'rock' : /cabin|shack|stable/.test(r.type) ? 'logs' : 'plaster';
-  const fKind = STONE.test(r.type) ? 'slab' : DIRT.test(r.type) && !rich ? 'dirt' : 'wood';
-  const walls = new THREE.Mesh(g, mat(wKind, Math.max(3, r.w || 3), 1, lg)); walls.receiveShadow = true;
-  const floor = new THREE.Mesh(new THREE.PlaneGeometry(X * 2 + 0.5, R - Z0 + 0.5).rotateX(-Math.PI / 2), mat(fKind, (r.w || 3), (r.dp || 3), lg)); floor.position.set(0, 0.04, (R + Z0) / 2); floor.receiveShadow = true;
+  const walls = new THREE.Mesh(g, mat(STONE.test(r.type) ? 'rock' : /cabin|shack|stable/.test(r.type) ? 'logs' : 'plaster', 3, 1, lg)); walls.receiveShadow = true;
+  const floor = new THREE.Mesh(new THREE.PlaneGeometry(X * 2 + 0.5, R - Z0 + 0.5).rotateX(-Math.PI / 2), mat(STONE.test(r.type) ? 'slab' : DIRT.test(r.type) ? 'dirt' : 'wood', (r.w || 3), (r.dp || 3), lg)); floor.position.set(0, 0.04, (R + Z0) / 2); floor.receiveShadow = true;
   const o = new THREE.Group(); o.add(floor, walls); o.rotation.y = Math.atan2(r.d[0], r.d[1]); return o;
 }
 
@@ -62,12 +58,12 @@ function close(ctx, A) {
 
 function open(ctx, r, s) {
   const y0 = (ctx.hmap ? groundSmooth.cell(ctx.hmap, r.x, r.y) : 0.1) || 0.1, A = { r, objs: [], cut: [], mats: [], hung: [], y0, t: 0, door: null, scan: 0, dead: false };
-  const prof = r.profile || profileOf(r, s); A.shell = shell(r, prof); A.shell.position.set(r.x * 2, y0, r.y * 2); A.shell.scale.y = 0.2; ctx.scene.add(A.shell); A.objs.push(A.shell);
+  A.shell = shell(r); A.shell.position.set(r.x * 2, y0, r.y * 2); A.shell.scale.y = 0.2; ctx.scene.add(A.shell); A.objs.push(A.shell);
   const B = ctx.bumps || (ctx.hmap && (ctx.bumps = ctx.hmap.bumps = bumpReg()));
   const add = (k, fn) => loadAsset(k).then((o) => { if (!o || A.dead) return; fn(o); o.traverse((m) => { if (m.isMesh) { m.castShadow = true; m.receiveShadow = true; } }); ctx.scene.add(o); A.objs.push(o); });
   for (const it of r.items) { if (B) footBumps(B, it.k, it.x * 2, it.y * 2, it.rot, it.sc, it.sc, -1, -2); add(it.k, (o) => {
     o.position.set(it.x * 2, y0 + 0.05, it.y * 2); o.rotation.y = it.rot; o.scale.setScalar(it.sc);
-    if ((it.use === 'hearth' || it.k === 'prop_brazier') && ctx.fireFx) ctx.fireFx.sp.push({ a: o, an: it.k === 'campfire_01' ? [0, 0.3, 0, 0.6] : it.k === 'prop_brazier' ? [0, 0.95, 0, 0.45] : [0, 0.4, 0.22, 0.5] });
+    if (it.use === 'hearth' && ctx.fireFx) ctx.fireFx.sp.push({ a: o, an: it.k === 'campfire_01' ? [0, 0.3, 0, 0.6] : [0, 0.4, 0.22, 0.5] });
   }); }
   for (const d of decorOf(s, r)) { if (B && !d.wall && !(d.h > 0.2)) footBumps(B, d.k, d.x * 2, d.y * 2, d.rot, d.sc, d.sc, -1, -2); add(d.k, (o) => { // ce que le foyer a choisi d'y mettre (decor.js) : armes au mur, autel, plantes, tonneaux, tapis teint…
     o.position.set(d.x * 2, y0 + 0.05 + d.h, d.y * 2); o.rotation.set(0, d.rot, d.tilt); o.scale.setScalar(d.sc);

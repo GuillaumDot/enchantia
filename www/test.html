@@ -1038,7 +1038,7 @@ CORE.push('talk_vary', 'interact_more', 'bed_life'); ALL.push('talk_vary', 'inte
 Object.assign(EXPORTS, {
   talk_vary: 'pickFresh timeSlot weatherSlot contextGreet chatLine ambientBark',
   interact_more: 'moreNpcChoices moreNpcChoose moreBeastChoices moreBeastUse findMobAction useMob',
-  bed_life: 'BED_CFG bedMenu bedOccupant useBed findBedStruct homeBedFor wakeNpcInBed stepNpcBeds' });
+  bed_life: 'bedMenu useBed BED ownBed rentBed' });
 // <<< dialogues-mobs-lits
 // >>> Métiers réels : listes ajoutées à part, pour ne pas heurter les lignes partagées (tools/addmod.mjs)
 CORE.push('job_world'); ALL.push('job_world', 'gfx_plots');
@@ -1060,7 +1060,7 @@ Object.assign(EXPORTS, {
 // >>> interiors : listes ajoutées à part, pour ne pas heurter les lignes partagées (tools/addmod.mjs)
 CORE.push('room_profile'); ALL.push('room_profile');
 Object.assign(EXPORTS, {
-  room_profile: 'PROFILE_KINDS DOOR_CLEAR_M canonicalKind roomFactors profileOf adaptivePlan validateLayout' });
+  room_profile: 'profileOf' });
 // <<< interiors
 // >>> dialogue lecture : listes ajoutées à part, pour ne pas heurter les lignes partagées (tools/addmod.mjs)
 CORE.push('talk_read'); ALL.push('talk_read');
@@ -9581,7 +9581,7 @@ await test('Casernes, famille royale, gouvernement du roi, maires : lits du dort
   const LV = await X('livelihood'), NR = await X('npc_routine'), BD = await X('boards'), BS = await X('board_spot'), IR = await X('interact_realm'), NM = await X('npc_names'), GE = await X('gesture'), WQ = await X('world_quests'), NL = await X('npc_look'), RN = await X('realm_news'), RE = await X('realm');
   const s = createWorldState(7); M.collide.installCollide(s, M.grid.getCell); SC.populateWorld(s, { name: 'Aldric' }); SC.installSim(s);
   const R = s.w.rk, T0 = M.settlement.SETTLEMENTS[0], nm = (i) => NM.personOf(s, i).full; let ro = AR.rosters(s, R);
-  assert(NR.stepNpcRoutines.drill === D.drillPlan && NR.stepNpcRoutines.bed === B.bunkFor && CR.stepCrownDay.heir === RY.heirOf && CR.stepCrownDay.bounds && CR.stepCrownDay.court, 'branchements (npc_routine, crown)');
+  assert(NR.stepNpcRoutines.drill === D.drillPlan && (await import(SRC + 'room_walk.js')).pickSpot.own === (await import(SRC + 'bed_life.js')).ownBed && CR.stepCrownDay.heir === RY.heirOf && CR.stepCrownDay.bounds && CR.stepCrownDay.court, 'branchements (npc_routine, crown)');
   // grades et solde : recrue, soldat, sergent, capitaine
   const u1 = R.u.findIndex((u) => u && !u.r && (ro[R.u.indexOf(u)] || []).length >= 2), cap = R.u[u1].c, man = ro[u1].find((i) => i !== cap);
   assert(B.gradeOf(s, cap) === 3 && B.gradeOf(s, man) >= 1 && B.BARRACKS.pay.every((p, k) => !k || p > B.BARRACKS.pay[k - 1]), 'capitaine, soldat, et la solde suit le grade');
@@ -11500,52 +11500,45 @@ await test('Interactions enrichies : PNJ, animaux (pister/apaiser/offrir/effraye
 });
 
 
-await test('Lits héros & PNJ avec maison : dormir/sieste/allongé pour le héros, coucher nocturne et réveil matin/bruit pour les PNJ', async () => {
-  const BL = M.bed_life, IN = M.interiors, RU = M.room_use || await import(SRC + 'room_use.js'), NS = M.npc_sense, G = M.grid, SC = M.sim_core || await import(SRC + 'sim_core.js'), NL = M.npc_look || await import(SRC + 'npc_look.js');
-  const s = createWorldState(7); M.collide.installCollide(s, G.getCell);
-  SC.populateWorld(s, { name: 'Veilleur' }); SC.installSim(s);
-  const hero = s.playerIdx;
-  // Trouve un PNJ civil possédant une maison avec au moins un lit
-  let owner = -1, rm = null, bed = null;
-  for (let i = 0; i < s.npcCount; i++) {
-    if (i === hero) continue;
-    const e = s.ext[i]; if (!e || !e.house || !(getNpc(s, i).bitFlags & FL.CIVIL)) continue;
-    if (NL.npcRole(getNpc(s, i), e) === 'guard') continue;
-    const r = IN.roomAt(e.house[0], e.house[1]);
-    const b = r && BL.homeBedFor(s, i, r);
-    if (b) { owner = i; rm = r; bed = b; break; }
+await test('Lits : chacun le sien, on y va à pied ; le héros dort chez lui, loue à l\'auberge, est refusé chez autrui ; s\'allonger laisse un état propre', async () => {
+  const BL = M.bed_life, I = M.interiors, RU = M.room_use || await import(SRC + 'room_use.js'), NS = M.npc_sense, OU = M.obj_use || await import(SRC + 'obj_use.js'), OW = M.owner || await import(SRC + 'owner.js'), GP = await import(SRC + 'gameplay.js');
+  const SC = M.sim_core || await import(SRC + 'sim_core.js'), NR = M.npc_routine || await import(SRC + 'npc_routine.js'), BK = M.barracks || await import(SRC + 'barracks.js');
+  const s = createWorldState(7); M.collide.installCollide(s, M.grid.getCell); SC.populateWorld(s, { name: 'Veilleur' }); SC.installSim(s);
+  const h = s.playerIdx, at = (i) => { const n = getNpc(s, i, {}); return [n.gridX, n.gridY]; }, asleep = (i) => !!(getNpc(s, i, {}).bitFlags & FL.ASLEEP);
+  // un lit chacun dans son foyer ; au dortoir, la couchette de la chambrée
+  let rm = null, who = -1, double = 0, units = 0;
+  for (const r of I.ROOMS) {
+    const L = OW.residents(s, r.id), beds = I.roomSpots(r, 'bed').map(String), got = L.map((i) => BL.ownBed(s, i, r)).filter((b) => b && b.length).map(String);
+    if (r.type === 'barracks') { for (const i of L) { const b = BK.bunkFor(s, i, r); if (b) { units++; assert(String(BL.ownBed(s, i, r)) === String(b), 'le soldat garde sa couchette'); } } continue; }
+    if (r.type === 'prison') continue;
+    assert(got.every((b) => beds.includes(b)), 'de vrais lits ' + r.type); double += got.length - new Set(got).size;
+    if (!rm && r.type === 'house' && got.length && r.items.some((q) => q.use === 'chest')) { rm = r; who = L[0]; }
   }
-  assert(owner >= 0 && rm && bed, 'PNJ avec maison et lit attitré trouvé');
-  // Nuit : le PNJ ayant une maison va dormir dans son lit et récupère sa fatigue
-  s.minute = 23 * 60; s.tick = 100;
-  setNpc(s, owner, { gridX: rm.in[0], gridY: rm.in[1], fatigue: 160, bitFlags: getNpc(s, owner).bitFlags & ~FL.ASLEEP });
-  const sleeping = BL.stepNpcBeds(s);
-  const onNight = getNpc(s, owner);
-  assert(sleeping >= 1 && onNight.gridX === bed[0] && onNight.gridY === bed[1] && (onNight.bitFlags & FL.ASLEEP), 'PNJ avec maison couché dans son lit la nuit');
-  s.tick = 110; BL.stepNpcBeds(s);
-  assert(getNpc(s, owner).fatigue < 160, 'fatigue du PNJ réduite pendant le sommeil dans son lit');
-  // Bruit fort via npc_sense réveille le PNJ couché
-  NS.emitSound(s, bed[0] + 1, bed[1], 10, 'shout', hero);
-  BL.stepNpcBeds(s);
-  assert(!(getNpc(s, owner).bitFlags & FL.ASLEEP), 'bruit fort réveille le PNJ endormi dans son lit');
-  // Matin : le PNJ quitte l'état endormi
-  setNpc(s, owner, { bitFlags: getNpc(s, owner).bitFlags | FL.ASLEEP });
-  s.minute = 8 * 60; s.tick = 300;
-  BL.stepNpcBeds(s);
-  assert(!(getNpc(s, owner).bitFlags & FL.ASLEEP), 'réveil propre le matin');
-  // Héros utilise le lit (menu, s'allonger, dormir) + lit construit
-  setNpc(s, owner, { gridX: rm.in[0], gridY: rm.in[1] });
-  setNpc(s, hero, { gridX: bed[0] + 1, gridY: bed[1], fatigue: 180, hp: 30, maxHp: 60, cold: 80 });
-  s.minute = 22 * 60;
-  const menu = BL.bedMenu(s);
-  assert(menu.length === 3 && menu.some((m) => m.k === 'lie') && menu.some((m) => m.k === 'nap'), 'menu du lit complet');
-  const lie = BL.useBed(s, hero, bed[0], bed[1], 'lie');
-  assert(lie.ok && getNpc(s, hero).gridX === bed[0] && getNpc(s, hero).gridY === bed[1] && (getNpc(s, hero).bitFlags & FL.ASLEEP), 'héros allongé sur le lit');
-  const slp = RU.useRoom(s, hero, { kind: 'room', sub: 'bed', rid: rm.id, x: bed[0], y: bed[1] }, 'sleep');
-  assert(slp.ok && getNpc(s, hero).fatigue === 0 && getNpc(s, hero).hp > 30 && getNpc(s, hero).cold === 0, 'dormir dans le lit restaure fatigue/vie/froid');
-  s.structures.push({ uid: 99999, kind: 'bed', x: bed[0] + 2, y: bed[1], broken: false });
-  setNpc(s, hero, { gridX: bed[0] + 1, gridY: bed[1] });
-  assert(BL.findBedStruct(s, getNpc(s, hero)) !== null, 'lit construit par le joueur détecté et utilisable');
+  assert(double === 0 && units > 0 && rm, 'jamais deux au même lit (' + double + '), soldats logés ' + units);
+  // le soir venu il rentre, marche case par case jusqu'à son lit et s'y endort ; un bruit le réveille à l'instant
+  const bed = BL.ownBed(s, who, rm), n0 = getNpc(s, who, {}); s.minute = 23 * 60 + 30; s.weather = 0;
+  for (let i = 0; i < s.npcCount; i++) if (i !== who && i !== h && I.roomAt(...at(i)) === rm) setNpc(s, i, { gridX: 5000 + i, gridY: 5000 }); // seul chez lui
+  setNpc(s, h, { gridX: rm.out[0] + rm.d[0] * 4, gridY: rm.out[1] + rm.d[1] * 4 }); setNpc(s, who, { gridX: rm.out[0], gridY: rm.out[1], bitFlags: n0.bitFlags & ~FL.ASLEEP, fatigue: 160 });
+  let jump = 0, was = at(who), t = 0; for (; t < 900 && !(asleep(who) && String(at(who)) === String(bed)); t++) { s.tick++; NR.stepNpcRoutines(s); const c = at(who); jump = Math.max(jump, Math.abs(c[0] - was[0]), Math.abs(c[1] - was[1])); was = c; }
+  assert(asleep(who) && String(at(who)) === String(bed) && jump <= 2, 'couché dans son lit en ' + t + ' pas, sans saut (' + jump + ' cases au plus : le seuil)');
+  NS.emitSound(s, bed[0] + 2, bed[1], 10, 'shout', h); assert(!asleep(who), 'un cri le réveille');
+  // le héros : refusé chez autrui sous ses yeux, sans bouger ; chez lui, le lit rend plus qu'une nuit par terre et il se relève à côté
+  const free = [[1, 0], [-1, 0], [0, 1], [0, -1], [1, 1], [-1, 1], [1, -1], [-1, -1]].map(([x, y]) => [bed[0] + x, bed[1] + y]).find((c) => I.roomAt(...c) === rm && !I.furnAt(...c));
+  setNpc(s, who, { gridX: rm.in[0], gridY: rm.in[1] }); s.minute = 22 * 60; setNpc(s, h, { gridX: free[0], gridY: free[1], fatigue: 180, hp: 30, maxHp: 60, hunger: 0, thirst: 0, copper: 50 });
+  const it = { kind: 'room', sub: 'bed', rid: rm.id, x: bed[0], y: bed[1] }, no = RU.useRoom(s, h, it, 'sleep');
+  assert(!no.ok && /pas ton lit/.test(no.text) && String(at(h)) === String(free) && s.minute === 22 * 60, 'refusé, sans bouger ni dormir (' + no.text + ')');
+  s.domains.push({ owner: h, room: rm.id }); assert(BL.bedMenu(s, rm).map((m) => m.k).join() === 'sleep,nap,lie', 'menu du lit');
+  s.combat = {}; assert(!RU.useRoom(s, h, it, 'sleep').ok && !OU.seatOf(s, h) && String(at(h)) === String(free), 'en combat : refusé, sans bouger'); s.combat = null;
+  const lie = RU.useRoom(s, h, it, 'lie'); assert(lie.ok && OU.seatOf(s, h)[1] === 1 && !asleep(h) && String(at(h)) === String(free) && OU.seatOf.thing(s, OU.seatOf(s, h)[0]).x === bed[0], 'allongé, éveillé');
+  const up = GP.findInteraction(s, getNpc(s, h, {})); assert(up && up.kind === 'use' && up.sub === 'up', 'le bouton propose de se lever'); assert(M.room_walk.pickSpot.busy(s, bed[0], bed[1]), 'personne ne s\'y couche en même temps');
+  setNpc(s, h, { gridX: rm.out[0], gridY: rm.out[1] }); OU.stepUse(s, 0); assert(!OU.seatOf(s, h) && !s.ext[h].bedAt && !asleep(h), 'un pas : debout, rien ne reste');
+  const CA = M.camp || await import(SRC + 'camp.js'), nap = (f) => { s.minute = 14 * 60; setNpc(s, h, { gridX: free[0], gridY: free[1], hp: 20, fatigue: 180, hunger: 0, thirst: 0, cold: 0 }); const q = f(); assert(q.ok && q.sleep === 180, 'sieste de 3 h'); return getNpc(s, h, {}).hp; };
+  const soft = nap(() => RU.useRoom(s, h, it, 'nap')), hard = nap(() => CA.sleepAt(s, h, null, 180)); assert(soft > hard && soft < 60, 'le lit repose mieux que le plancher (' + hard + ' -> ' + soft + ' PV)');
+  setNpc(s, h, { hp: 30, fatigue: 180, hunger: 0, thirst: 0 }); s.minute = 22 * 60; const z = RU.useRoom(s, h, it); assert(z.ok && z.sleep >= 420 && getNpc(s, h).fatigue < 60 && getNpc(s, h).hp >= 45 && String(at(h)) === String(free) && !OU.seatOf(s, h), 'une nuit au lit (' + getNpc(s, h).hp + ' PV, fatigue ' + getNpc(s, h).fatigue + ')');
+  // l'auberge : au comptoir ou dans ses lits, le même prix, payé à la caisse du bourg ; rien sans argent
+  const tv = I.ROOMS.find((r) => r.type === 'tavern'), T = s.w.eco.t[tv.town], c0 = T.c; s.minute = 22 * 60;
+  setNpc(s, h, { gridX: tv.in[0], gridY: tv.in[1], copper: 3, hunger: 0, thirst: 0 }); const bar = { kind: 'room', sub: 'bar', rid: tv.id, x: tv.x, y: tv.y };
+  assert(!RU.useRoom(s, h, bar, 'sleep').ok, 'pas un sou, pas de paillasse'); setNpc(s, h, { copper: 50 }); assert(RU.useRoom(s, h, bar, 'sleep').ok && getNpc(s, h).copper === 50 - BL.BED.rent && T.c !== c0, 'payé à l\'auberge');
 });
 // <<< tests dialogues-mobs-lits v22.3
 // >>> tests monde de Grok harmonisé v22.6 : faune au registre, blé des fermes, métiers sur leur objet, chantiers des bourgs
@@ -11700,95 +11693,27 @@ await test('Anti-collision corps : passage étroit sans blocage mutuel + PNJ au 
   for (let k = 0; k < 25; k++) BC.separateBodies(s2, pos2, [u, v], 2, 1 / 30);
   assert(Math.hypot(pos2[2] - pos2[0], pos2[3] - pos2[1]) >= ra + rb - 0.02, 'deux PNJ face-à-face dans un couloir étroit se séparent sans blocage');
   // PNJ couché au lit ou mort : non bloquant
-  const sleeper = spawn(s, { gridX: 20, gridY: 20, bitFlags: FL.ALIVE | FL.CIVIL | FL.ASLEEP });
-  s.ext[sleeper] = { bedAt: [20, 20] };
+  const [lx, ly] = M.interiors.roomSpots(M.interiors.ROOMS.find((q) => q.items.some((z) => z.use === 'bed')), 'bed')[0], sleeper = spawn(s, { gridX: lx, gridY: ly, bitFlags: FL.ALIVE | FL.CIVIL | FL.ASLEEP }); s.ext[sleeper] = {};
   const corpse = spawn(s, { gridX: 21, gridY: 20, bitFlags: FL.DEAD | FL.CIVIL });
   assert(!BC.isBodySolid(s, sleeper) && !BC.isBodySolid(s, corpse), 'PNJ au lit et mort ne sont pas solides');
-  assert(Co.occupantAt(s, 20, 20, a) < 0 && !Pa.occupied(s, 20, 20, a), 'PNJ couché au lit ne bloque pas le passage');
+  assert(Co.occupantAt(s, lx, ly, a) < 0 && !Pa.occupied(s, lx, ly, a), 'PNJ couché au lit ne bloque pas le passage');
   assert(Co.occupantAt(s, 21, 20, a) < 0 && !Pa.occupied(s, 21, 20, a), 'PNJ mort ne bloque pas le passage');
   assert(!BC.resolveBodyPair(s, a, sleeper, 40, 40, 40, 40, 1 / 60, out) && !BC.resolveBodyPair(s, a, corpse, 42, 40, 42, 40, 1 / 60, out), 'aucune poussée contre un PNJ au lit ou mort');
 });
 // <<< tests anti-collision corps au gabarit v22.4
 // >>> tests intérieurs adaptatifs v22.5
-await test('Intérieurs adaptatifs (7 types) : scaling richesse, grandeur du lieu et fréquentation (dimensions, mobilier, lits, éclairage)', async () => {
-  const RP = M.room_profile, PL = M.room_plan;
-  assert(!/three|document\.|window\./.test(await src('room_profile')), 'room_profile.js CORE pur');
-  assert(RP.PROFILE_KINDS.length === 7, '7 types canoniques');
-  const lowOpts = { wealth: 0.1, scale: 0.15, traffic: 0.1, placeKind: 'hamlet' };
-  const midOpts = { wealth: 0.5, scale: 0.55, traffic: 0.5, placeKind: 'town' };
-  const hiOpts = { wealth: 0.95, scale: 0.95, traffic: 0.95, placeKind: 'city' };
-  for (const kind of RP.PROFILE_KINDS) {
-    const r0 = { id: 900, x: 40, y: 40, type: kind, town: -1, col: 0, d: [0, 1] };
-    const pLow = RP.profileOf(r0, null, lowOpts);
-    const pMid = RP.profileOf(r0, null, midOpts);
-    const pHi = RP.profileOf(r0, null, hiOpts);
-    assert(pLow.kind === kind && pHi.kind === kind, 'type canonique ' + kind);
-    assert(pHi.w * pHi.dp > pLow.w * pLow.dp, kind + ' : surface croît (' + pLow.w + 'x' + pLow.dp + ' -> ' + pHi.w + 'x' + pHi.dp + ')');
-    assert(pHi.h > pLow.h && pMid.h >= pLow.h, kind + ' : hauteur croît (' + pLow.h + ' -> ' + pHi.h + ')');
-    assert(pHi.light > pLow.light && pHi.decorTier > pLow.decorTier, kind + ' : éclairage et richesse décor croissent');
-    assert(pHi.plan.length > pLow.plan.length, kind + ' : mobilier plus fourni (' + pLow.plan.length + ' -> ' + pHi.plan.length + ')');
-    const itemsHi = PL.planRoom({ ...r0, w: pHi.w, dp: pHi.dp }, 1, pHi);
-    const ks = new Set(itemsHi.map((it) => it.k));
-    if (kind === 'castle') assert(ks.has('throne_z5') && ks.has('int_bed') && ks.has('prop_brazier'), 'château : trône, lits, brasero');
-    if (kind === 'townhall') assert(ks.has('int_table_wood') && ks.has('int_bookshelf') && ks.has('int_chest'), 'mairie : table du conseil, archives, coffre');
-    if (kind === 'chapel') assert(ks.has('shrine_z1') && ks.has('int_bench') && ks.has('int_candelabra'), 'chapelle : autel, bancs, candélabres');
-    if (kind === 'forge') assert(itemsHi.filter((it) => it.use === 'forge').length >= 3, 'grande forge : double foyer/enclume');
-    if (kind === 'inn') assert(itemsHi.some((it) => it.use === 'bar') && itemsHi.filter((it) => it.use === 'bed').length >= 2, 'grande auberge : comptoir et lits');
-    if (kind === 'barracks') assert(itemsHi.filter((it) => it.use === 'bed').length >= 4 && ks.has('int_cupboard'), 'grande caserne : dortoir et râteliers');
-    if (kind === 'house') assert(itemsHi.filter((it) => it.use === 'bed').length >= 2 && ks.has('int_rug') && ks.has('int_bookshelf'), 'riche maison : lits, tapis, étagère');
-  }
-});
-await test('Intérieurs adaptatifs : zéro chevauchement meubles/murs et dégagement porte garanti (>= body_col 0,22 m)', async () => {
-  const RP = M.room_profile, PL = M.room_plan, I = M.interiors, BC = M.body_col;
-  assert(RP.DOOR_CLEAR_M >= BC.BODY_COL.humanAdult * 2, 'dégagement porte >= diamètre adulte body_col');
-  const presets = [
-    { wealth: 0.08, scale: 0.15, traffic: 0.1, placeKind: 'hamlet' },
-    { wealth: 0.5, scale: 0.6, traffic: 0.55, placeKind: 'town' },
-    { wealth: 0.95, scale: 0.95, traffic: 0.95, placeKind: 'city' }
-  ];
-  for (const kind of RP.PROFILE_KINDS) {
-    for (const opts of presets) {
-      const base = { id: 950, x: 50, y: 50, type: kind, town: -1, col: 0, d: [0, 1] };
-      const prof = RP.profileOf(base, null, opts);
-      const rm = { ...base, w: prof.w, dp: prof.dp, h: prof.h, profile: prof };
-      for (const mir of [-1, 1]) {
-        const items = PL.planRoom(rm, mir, prof);
-        const v = RP.validateLayout(rm, items, mir);
-        assert(v.ok, kind + ' mir=' + mir + ' grade=' + prof.grade + ' invalide : ' + v.errs.join(','));
-      }
-    }
-  }
+await test('Intérieurs selon le rang du bourg : un âtre par taverne, un coffre par forge et par maison, meubles en plus chez les riches, tout s\'atteint depuis la porte', async () => {
+  const I = M.interiors, P = M.room_plan, RP = M.room_profile, has = (r, u) => r.items.some((q) => q.use === u), by = (g) => ({ id: 900, x: 40, y: 40, type: 'manor', town: -1, col: 0, d: [0, 1], w: 5, dp: 4, grade: g });
+  assert(I.ROOMS.every((r) => r.h >= 2.5 && r.h <= 4 && r.grade >= 0 && r.grade <= 3 && RP.profileOf(r).grade === r.grade), 'grade, plafond et clarté sur chaque pièce');
   for (const r of I.ROOMS) {
-    assert(r.profile && r.h >= 2.5, 'profil attaché sur ROOM ' + r.id);
-    assert(!I.furnAt(r.in[0], r.in[1]) && !I.furnAt(r.in[0] - r.d[0], r.in[1] - r.d[1]), 'porte et case devant libres ROOM ' + r.id);
+    if (/^(tavern|tavern_port|inn)$/.test(r.type)) assert(has(r, 'hearth') && has(r, 'bar'), 'taverne : âtre et comptoir ' + r.id);
+    if (/^(smithy|house|cottage|manor|farm)$/.test(r.type)) assert(has(r, 'chest'), 'coffre ' + r.type + ' ' + r.id);
+    if (/^(house|manor|farm|cabin|cottage|shack|barracks)$/.test(r.type)) assert(has(r, 'bed'), 'un lit ' + r.type);
+    assert(!I.furnAt(r.in[0], r.in[1]) && !I.furnAt(r.in[0] - r.d[0], r.in[1] - r.d[1]), 'porte et case devant libres ' + r.id);
+    const seen = new Set([r.in + '']), q = [r.in]; while (q.length) { const [x, y] = q.pop(); for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) { const c = [x + dx, y + dy]; if (I.roomAt(...c) === r && !(I.furnAt(...c) && I.furnAt(...c).use) && !seen.has(c + '')) { seen.add(c + ''); q.push(c); } } }
+    for (const it of r.items) if (it.use && it.use !== 'table') assert([-1, 0, 1].some((j) => [-1, 0, 1].some((i) => seen.has([it.cx + i, it.cy + j] + ''))), it.k + ' s\'atteint depuis la porte ' + r.type + ' ' + r.id);
   }
-});
-await test('Intérieurs adaptatifs : compatibilité bed_life (maison, auberge, caserne, château) et déterminisme strict', async () => {
-  const RP = M.room_profile, PL = M.room_plan, BL = M.bed_life, s = createWorldState(77);
-  s.minute = 23 * 60; s.tick = 100;
-  for (const kind of ['house', 'inn', 'barracks', 'castle']) {
-    const base = { id: 980, x: 60, y: 60, type: kind, town: -1, col: 0, d: [0, 1] };
-    const p1 = RP.profileOf(base, null, { wealth: 0.85, scale: 0.9, traffic: 0.85, placeKind: 'city' });
-    const p2 = RP.profileOf(base, null, { wealth: 0.85, scale: 0.9, traffic: 0.85, placeKind: 'city' });
-    assert(JSON.stringify(p1) === JSON.stringify(p2), kind + ' : profil 100% déterministe');
-    const rm = { ...base, w: p1.w, dp: p1.dp, h: p1.h, profile: p1, items: [] };
-    const raw1 = PL.planRoom(rm, 1, p1), raw2 = PL.planRoom(rm, 1, p1);
-    assert(JSON.stringify(raw1) === JSON.stringify(raw2), kind + ' : planRoom 100% déterministe');
-    rm.items = raw1.map((q) => ({ k: q.k, x: rm.x + q.px, y: rm.y + q.pz, cx: rm.x + q.lx, cy: rm.y + q.lz, use: q.use, sc: q.sc || 1 }));
-    const beds = rm.items.filter((it) => it.use === 'bed');
-    assert(beds.length >= 2, kind + ' : au moins 2 lits utilisables (' + beds.length + ')');
-    const a = spawn(s, { gridX: rm.x, gridY: rm.y, bitFlags: FL.ALIVE | FL.CIVIL }); s.ext[a] = { house: [rm.x, rm.y], inv: {} };
-    const b = spawn(s, { gridX: rm.x, gridY: rm.y, bitFlags: FL.ALIVE | FL.CIVIL }); s.ext[b] = { house: [rm.x, rm.y], inv: {} };
-    const occ = new Map();
-    const ba = BL.homeBedFor(s, a, rm, occ);
-    assert(ba && beds.some((q) => q.cx === ba[0] && q.cy === ba[1]), kind + ' : homeBedFor assigne un vrai lit à a');
-    occ.set(((ba[0] + 32768) << 16) | ((ba[1] + 32768) & 0xffff), a);
-    const bb = BL.homeBedFor(s, b, rm, occ);
-    assert(bb && (bb[0] !== ba[0] || bb[1] !== ba[1]), kind + ' : homeBedFor assigne un lit distinct à b');
-    const hero = spawn(s, { gridX: ba[0] + 1, gridY: ba[1], bitFlags: FL.ALIVE | FL.PLAYER }); s.playerIdx = hero; s.ext[hero] = { inv: {} };
-    const res = BL.useBed(s, hero, ba[0], ba[1], 'lie');
-    assert(res.ok, kind + ' : useBed utilisable par le héros');
-  }
+  const lo = P.planRoom(by(0)), hi = P.planRoom(by(3)); assert(hi.length > lo.length && lo.every((q) => hi.some((z) => z.k === q.k)), 'une demeure de cité a tout ce qu\'a celle d\'un hameau, et davantage (' + lo.length + ' -> ' + hi.length + ')');
 });
 // <<< tests intérieurs adaptatifs v22.5
 // >>> tests dialogues lisibles & faune dense v22.5
