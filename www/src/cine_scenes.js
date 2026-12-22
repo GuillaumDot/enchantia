@@ -41,7 +41,8 @@ export function sceneOf(s, ev, kill, now) {
   const me = s.playerIdx; if (me < 0) return null;
   for (const e of ev) {
     if (e.t === 'death' && e.idx === me && !e.late) return { q: [{ k: 'gisant', a: -1, b: me, life: SCENE.DEAD, imp: 3, w: 1.3, punch: -1, dead: 1 }] };
-    if (e.t === 'mark') { const t = PLACES.find((p) => p.key === e.key) || e; return { q: [{ k: 'pano', a: -1, b: me, life: SCENE.PANO, imp: 0.6, w: 1.5, punch: -1, walk: 1 }], title: t.name || '', sub: MARK_FR[e.k] || '' }; }
+    if (e.t === 'mark' && e.idx === undefined) { // un lieu, pas une marque sur un corps (wounds, sewing : même nom d'événement)
+      const t = PLACES.find((p) => p.key === e.key) || e; return { q: [{ k: 'pano', a: -1, b: me, life: SCENE.PANO, imp: 0.6, w: 1.5, punch: -1, walk: 1 }], title: t.name || '', sub: MARK_FR[e.k] || '' }; }
     if (e.t === 'combat_end' && kill && kill.b >= 0 && kill.b !== me && now - kill.t < (kill.last ? SCENE.LAST_S : SCENE.WIN_S) && getNpc(s, me, N).hp > 0 && foes(s, me, kill.b)) return { q: [{ k: 'vainqueur', alt: ['flane', 'loin'], a: kill.b, b: me, life: SCENE.WIN, imp: 1.4, w: 3, punch: -1 }], after: 1 };
   }
   return null;

@@ -142,7 +142,7 @@ export function focusOn(app, who, k = 2, sec = 1.7, opt = {}) {
   else if (who && who.x >= 0) { const B = S.B; B.x = who.x * 2; B.z = who.y * 2; B.y = hAt(ctx, B.x, B.z); B.h = opt.h || 0.7; B.up = +opt.up || 0; } else return false;
   const kind = opt.pick ? 'pick' : opt.read ? (idx >= 0 ? 'read' : 'board') : 'focus', a = kind === 'pick' ? opt.by ?? s.playerIdx : kind === 'board' ? s.playerIdx : -1; // lire un panneau : le héros devant la chose lue ; crocheter (pick_fx.js) : opt.by devant la serrure
   if (a >= 0 && !readBeing(S, a, S.A, true)) return false;
-  Object.assign(S, { mode: 'focus', sc: null, kind, a, b: idx, on: true, t: 0, life: opt.hold ? 120 : Math.max(0.8, sec || 1.7), w: k >= 3 ? 1 : 0, x0: Math.max(-0.8, Math.min(0.8, +opt.x0 || 0)), up: idx >= 0 ? +opt.up || 0 : 0, punchAt: -1, side: S.shots++ & 1 ? 1 : -1 });
+  S.q.length = 0; Object.assign(S, { mode: 'focus', sc: null, kind, a, b: idx, on: true, t: 0, life: opt.hold ? 120 : Math.max(0.8, sec || 1.7), w: k >= 3 ? 1 : 0, x0: Math.max(-0.8, Math.min(0.8, +opt.x0 || 0)), up: idx >= 0 ? +opt.up || 0 : 0, punchAt: -1, side: S.shots++ & 1 ? 1 : -1 });
   if (kind === 'pick') { shotPose(kind, S.A, S.B, 1, 0, P); shotPose(kind, S.A, S.B, -1, 0, T); S.side = Math.abs(wrap(P.yaw - S.G.yaw)) <= Math.abs(wrap(T.yaw - S.G.yaw)) ? 1 : -1; } // l'épaule du côté de la vue de jeu
   if (opt.read || opt.pick) feel(S, 2); else feel(S, k >= 3 ? 2.2 : 1.4, S.B.x, S.B.z, opt.heard); // l'écrit qu'on ouvre se voit toujours ; une nouvelle entendue de dos : on tend l'oreille, puis on se tourne
   return true;
@@ -166,7 +166,7 @@ export function stepShots(ctx, gyaw, gel, gd) {
   if (ok || free(S, s, 0, WALK)) stepScene(S, s, cineMode(s), ok); // on arrive quelque part (même au joystick), ou le téléphone est posé
   if (S.on && S.a >= 0 && !readBeing(S, S.a, S.A, false, dt) && S.mode !== 'fight' && S.mode !== 'scene') S.on = false; // l'attaquant peut sortir du champ, pas l'interlocuteur
   if (S.on && S.b >= 0 && !readBeing(S, S.b, S.B, false, dt)) S.on = false;
-  sceneClasses(S, dt);
+  sceneClasses(S, dt); if (!S.on) S.q.length = 0; // la main est rendue : les plans en attente s'oublient
   if (!S.on && (!S.live || heir || Math.hypot(S.X.tx - G.tx, S.X.tz - G.tz) > CUT)) return S.live ? release(S) : false; // héros ailleurs (voyage) : pas de survol du pays
   const Y = S.Y, VY = S.VY, tr = S.tr;
   if (!S.live) { S.live = true; const still = !(dt > 0) || Math.hypot(G.tx - L.tx, G.tz - L.tz) > 2; for (const k of KEYS) { X[k] = Y[k] = still ? G[k] : L[k]; V[k] = VY[k] = still ? 0 : (k === 'yaw' ? wrap(G[k] - L[k]) : G[k] - L[k]) / dt; } } // le plan part de l'image d'avant, avec l'élan de la vue de jeu
