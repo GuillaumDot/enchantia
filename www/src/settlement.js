@@ -20,6 +20,7 @@ import { layoutKits } from './settle_kits.js';
 import { layoutCorons } from './settle_coron.js';
 import { probe, toward } from './settle_land.js';
 import { gardens } from './settle_garden.js';
+import { fillGardens } from './garden_fill.js';
 import { groves } from './settle_grove.js';
 import { pathFrom } from './settle_path.js';
 export const TC = T0;
@@ -113,11 +114,11 @@ pathFrom.all(SETTLEMENTS, ROADS, townWet); // tout est posé : les sentiers des 
 for (const t of SETTLEMENTS) if (!t.plan) villagePlan.wear(t); // place au contour irrégulier, grand-rue élargie par tronçons, croisements usés (settle_village.js)
 layRoad.mend(ROADS); // jonctions des sentiers sur les routes : chaussée sans trou, même sur l'eau
 for (const t of SETTLEMENTS) if (t.plan) posterns(t); // sentier qui traverse l'enceinte : poterne (settle_plan.js)
+useLots(SETTLEMENTS); // aucun bâtiment vide : logis des foyers, et pour les autres grenier, entrepôts, ateliers, granges (town_use.js)
 gardens(SETTLEMENTS); // jardins clos des maisons : enclos, portillon, sentier jusqu'à la rue (settle_garden.js), tracés avant l'ajustement des clôtures
 fitFences([...SETTLEMENTS, ...SITES], townWet); // clôtures et murets ajustés : poteaux sur chaque coin, ouverts où passe un chemin, jamais dans l'eau (fence_line.js)
 groves(SETTLEMENTS); // bosquets et arbres de village, une fois chemins et clôtures posés (settle_grove.js)
-useLots(SETTLEMENTS); // aucun bâtiment vide : logis des foyers, et pour les autres grenier, entrepôts, ateliers, granges (town_use.js)
-gardens.fill(SETTLEMENTS); // contenu des cours selon l'usage du bâtiment (settle_garden.js)
+fillGardens(SETTLEMENTS); // contenu des cours et jardins selon l'usage du bâtiment (garden_fill.js)
 
 export const LOC_POS = {}; // clé de lieu -> case devant la porte (accessible), lue par data_world LOCATIONS
 for (const t of SETTLEMENTS) {

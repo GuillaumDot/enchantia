@@ -1091,10 +1091,11 @@ Object.assign(EXPORTS, {
   gfx_bridge_kit: 'bridgeKit' });
 // <<< ponts tracés
 // >>> jardins clos : listes ajoutées à part, pour ne pas heurter les lignes partagées (tools/addmod.mjs)
-CORE.push('settle_garden'); ALL.push('settle_garden', 'gfx_garden');
+CORE.push('settle_garden', 'garden_fill'); ALL.push('settle_garden', 'gfx_garden', 'garden_fill');
 Object.assign(EXPORTS, {
-  settle_garden: 'gardens gardenAt',
-  gfx_garden: 'gardenMesh' });
+  settle_garden: 'gardens gardenAt GARDEN facing',
+  gfx_garden: 'gardenPieces',
+  garden_fill: 'fillGardens' });
 // <<< jardins clos
 // >>> villages reliés : listes ajoutées à part, pour ne pas heurter les lignes partagées (tools/addmod.mjs)
 CORE.push('settle_path', 'settle_grove'); ALL.push('settle_path', 'settle_grove');
@@ -7234,6 +7235,27 @@ await test('Clôtures tracées : poteaux réguliers, barrière où passe un chem
   const one = (x, y) => { const o = LD.landAt(seed, x, y, {}); return [o.e, o.rv, o.b, o.s].join(); };
   const warm = pts.map(([x, y]) => one(x, y)), fresh = pts.map(([x, y]) => (LD.elev.reset(), one(x, y)));
   assert(warm.every((v, i) => v === fresh[i]) && pts.map(([x, y]) => one(x, y)).every((v, i) => v === warm[i]), 'relief identique avec ou sans le cache du bruit');
+});
+
+await test('Jardins clos : enclos fermés sur la maison, portillon atteint depuis la rue, trois familles de bordure, plus de cour vide, pièces intactes', async () => {
+  const ST = M.settlement, FL = M.fence_line, SG = M.settle_garden, TC = ST.TC, seed = ST.townCell.seed, g = M.grid.createChunkCache(seed, 64), cell = (x, y) => M.grid.getCell(g, x, y), shut = (x, y) => (cell(x, y) >> 20) & 1 && (cell(x, y) & 15) !== 4;
+  assert(!/three|document\.|window\./.test(await src('settle_garden') + await src('garden_fill')), 'jardins purs');
+  const flood = (from, max, stop) => { const seen = new Set(from.map((p) => p.join())), q = from.slice(); for (let h = 0; h < q.length && q.length < max; h++) for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) { const x = q[h][0] + dx, y = q[h][1] + dy, k = x + ',' + y; if (!seen.has(k) && !stop(x, y)) { seen.add(k); q.push([x, y]); } } return q; };
+  const kinds = new Set(), fam = new Set(); let n = 0, yards = 0, bare = 0;
+  for (const t of ST.SETTLEMENTS) {
+    const rooms = SG.gardens.rooms(t), where = (o) => t.key + ' en ' + o.x0 + ',' + o.y0;
+    for (const o of new Set(t.lots.map((l) => l.garden).filter(Boolean))) {
+      n++; kinds.add(o.kind); fam.add(o.run.k); const l = t.lots[o.lot], ins = [];
+      for (let y = o.y0; y <= o.y1; y++) for (let x = o.x0; x <= o.x1; x++) { assert(ST.townCell(x, y) < TC.ROAD || (o.pass && x === o.pass[0] && y === o.pass[1]), where(o) + ' : jardin sur un chemin'); if (!FL.fenceAt(x, y) && ST.townCell(x, y) !== TC.LOT) ins.push([x, y]); }
+      const out = flood(ins, ins.length + 60, (x, y) => FL.fenceAt(x, y) || ST.townCell(x, y) === TC.LOT || ST.townCell(x, y) === TC.WALL || (x === o.gate[0] && y === o.gate[1]) || (o.pass && Math.abs(x - o.pass[0]) + Math.abs(y - o.pass[1]) <= 1));
+      assert(out.length < ins.length + 60, where(o) + ' : enclos ouvert'); assert(!shut(o.gate[0], o.gate[1]), where(o) + ' : portillon bouché');
+      const walk = flood([[l.door[0], l.door[1]]], 6000, (x, y) => shut(x, y)); assert(walk.length >= 6000 || walk.some((p) => p[0] === o.gate[0] && p[1] === o.gate[1]), where(o) + ' : portillon hors d\'atteinte de la porte');
+    }
+    for (const [k] of rooms) { const x = Math.floor(k / 8192) - 4096, y = (k % 8192) - 4096, f = FL.fenceAt(x, y); assert(!f || !f.garden, t.key + ' : clôture de jardin où la pièce peut s\'agrandir en ' + x + ',' + y); }
+    const at = new Set(); for (const o of t.garden || []) { const x = Math.round(o.x), y = Math.round(o.y), c = ST.townCell(x, y); assert(c < TC.LOT && !t.lots.some((l) => l.door[0] === x && l.door[1] === y), t.key + ' : ' + o.m + ' sur un chemin, une maison ou un seuil en ' + x + ',' + y); at.add(x + ',' + y); }
+    for (const l of t.lots) if (l.yard) { yards++; if (![...(t.garden || []), ...t.props].some((o) => Math.hypot(o.x - l.yard.x, o.y - l.yard.y) < 2.6)) bare++; }
+  }
+  assert(n >= 12 && kinds.size >= 3 && fam.size === 3, n + ' jardins, genres ' + [...kinds] + ', bordures ' + [...fam]); assert(bare <= yards * 0.05, bare + ' cours vides sur ' + yards);
 });
 await test('Aucune porte enfermée : du seuil de chaque maison on rejoint à pied une rue, une place ou une route, sans passer une clôture', async () => {
   const ST = M.settlement, SITES = M.settle_sites.SITES, I = M.interiors, TC = ST.TC, s = M.state.createWorldState(ST.townCell.seed); M.collide.installCollide(s, M.grid.getCell);

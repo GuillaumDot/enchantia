@@ -36,6 +36,7 @@ const seeds = String(opt('--seeds', '7,4242,99,123')).split(',').map(Number), ba
 const run = (seed, root) => {
   const a = [fileURLToPath(import.meta.url), '--one', '--seed', String(seed)]; if (root) a.push('--root', root); if (opt('--only')) a.push('--only', opt('--only'));
   const r = spawnSync(process.execPath, a, { encoding: 'utf8', maxBuffer: 1 << 26 }), m = (r.stdout || '').match(/@@GEN(.*)\n/);
+  if (process.env.GEN_LIST && r.stderr) console.error(r.stderr.trim());
   if (!m) { console.error(`graine ${seed}${root ? ' (base)' : ''} : échec\n${(r.stderr || '').slice(-600)}`); return null; }
   return JSON.parse(m[1]);
 };

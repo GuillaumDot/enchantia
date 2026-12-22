@@ -22,6 +22,9 @@ export function fenceMesh(ctx, t) {
     const next = (i) => (i + 3 < q.length ? i + 3 : 0);
     if (run.k === 'stone') { // muret : un pan par travée, de poteau à poteau
       for (let i = 0; i < q.length; i += 3) if (q[i + 2] & 1) { const j = next(i), dx = q[j] - q[i], dy = q[j + 1] - q[i + 1]; stones.push({ x: (q[i] + q[j]) / 2, y: (q[i + 1] + q[j + 1]) / 2, rot: Math.atan2(-dy, dx), sx: (Math.hypot(dx, dy) * C + 0.25) / FENCE.LEN.ruin_wall_01 }); }
+    }
+    if (run.k !== 'wood') { // muret ou haie d'un jardin : le portillon reste de bois
+      if (run.garden && run.leaf) { for (let i = 0; i < 4; i += 2) P.push(run.leaf[i], run.leaf[i + 1], H(run.leaf[i], run.leaf[i + 1]), 1); leaf(run, R, H); }
       continue;
     }
     for (let i = 0; i < q.length; i += 3) {

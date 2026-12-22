@@ -17,6 +17,7 @@ import { boardAt } from './board_spot.js';
 import { footBumps } from './foot_bumps.js';
 import { bumpReg, bumpReset } from './bumps.js';
 import { fenceMesh } from './gfx_fence.js';
+import { gardenPieces } from './gfx_garden.js';
 import { modelFor } from './room_fit.js';
 import { wallsOf } from './gate_frame.js';
 
@@ -35,7 +36,7 @@ const ALL = [...SETTLEMENTS, ...SITES];
 const hv = (x, y, k) => { let h = Math.imul(x | 0, 73856093) ^ Math.imul(y | 0, 19349663) ^ Math.imul(k, 83492791); h = Math.imul(h ^ (h >>> 13), 0x5bd1e995); return ((h ^ (h >>> 15)) >>> 0) / 4294967296; };
 
 // Décors répétés (remparts, clôtures, étals, tonneaux…) : 1 InstancedMesh par sous-maillage et par bourg -> quelques draw calls
-const BATCH = /castle_wall|wall_wood|watchtower|fence|market_stall|prop_well|tomb|haystack|woodpile|prop_barrel|prop_crate|laundry|signpost|prop_lantern|stump|log_fallen|pillar_broken|palisade|int_bench|prop_cart|ore_|boat_row|ruin_wall|rubble/;
+const BATCH = /castle_wall|wall_wood|watchtower|fence|market_stall|prop_well|tomb|haystack|woodpile|prop_barrel|prop_crate|laundry|signpost|prop_lantern|stump|log_fallen|pillar_broken|palisade|int_bench|prop_cart|ore_|boat_row|ruin_wall|rubble|bush_0|crop_stage|prop_fresh/;
 const HOUSE = /^house_z1|^stilt_hut/, ZERO = new THREE.Matrix4().makeScale(0, 0, 0);
 const NEAR = 58, FAR = 100; // streaming : un bourg est instancié à moins de r + NEAR cases du joueur, libéré au-delà de r + FAR (RAM iPhone)
 const STYLE = { // architecture par région : [modèles de maison, échelle de base] — bois des marais (plus de pilotis : room_fit.js) et des forêts, pierre des marches
@@ -113,6 +114,7 @@ function buildTown(ctx, t) {
   t.props.forEach((p, i) => (t.kind === 'mark' && p.sx > 1.3 ? big(spawn, ctx, p, i) : cg && p.k === 'castle_gate_z5' ? put(spawn, ctx, p.k, p.x, p.y, p.rot, cg.sx, cg.sx, i) : put(spawn, ctx, p.k, p.x, p.y, p.rot, p.sx || 1, p.sx && !BATCH.test(p.k) ? p.sx : 1, i)));
   const fz = fenceMesh(ctx, t); for (const w of fz.stones) put(spawn, ctx, 'ruin_wall_01', w.x, w.y, w.rot, w.sx, 1); // clôtures et murets tracés (fence_line.js, gfx_fence.js)
   if (fz.g) { ctx.scene.add(fz.g); rec.groups.push(fz.g); }
+  for (const q of gardenPieces(t)) put(spawn, ctx, q.m, q.x, q.y, q.rot, q.s, q.s); // cours, potagers et haies (gfx_garden.js)
   const bd = boardAt(t.id); if (bd) put(spawn, ctx, 'notice_board', bd.x, bd.y, bd.rot); // panneau d'affichage de la place (boards.js), hors t.props : les rangs des objets déplaçables ne bougent pas
   curT = cur = null;
   const pl = [], keys = new Set([...Object.keys(rec.batch), ...rec.solo.map((q) => q.key)]); // chaque construction épouse le relief (found.js)

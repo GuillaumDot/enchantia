@@ -43,6 +43,7 @@ for (const t of SETTLEMENTS) {
   t.props.forEach((p, i) => prop(p.k, p.x, p.y, p.rot, p.sx || 1, t.id * 1024 + i));
   for (const w of t.works || []) lot(w.x, w.y); // bergerie, cabane de bûcheron, chapelle, donjon (settle_kits.js)
   for (const f of t.farms) if (f.house) lot(f.house.x, f.house.y);
+  for (const q of t.garden || []) if (!/crop/.test(q.m)) prop(q.m, q.x, q.y, q.rot, q.s); // objets des cours (garden_fill.js)
 }
 for (const t of SITES) { // auberge, cabane des bûcherons, feu, piles de bois, butin du repaire (settle_sites.js) ; postes des habitants libres
   for (const l of t.lots) lot(l.x, l.y);

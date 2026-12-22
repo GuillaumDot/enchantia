@@ -7,16 +7,17 @@
 //   - l'entrée voulue par le motif (gate) garde ses deux poteaux et son battant ouvert.
 // Sortie : run.q = [x, y, f, …] poteaux (f : 1 lisse vers le poteau suivant, 2 poteau de barrière), run.leaf = [hx, hy, ax, ay] battant
 // (charnière, autre poteau). Les cases sous les lisses sont pleines (town_solid.js), lues par fenceAt (grimpe : climb_site.js).
+// Trois familles (run.k) : bois, pierre, haie vive ('hedge' : buissons serrés, gfx_garden.js), toutes bloquantes ; run.garden : jardin clos.
 // Rendu : gfx_fence.js (bois : poteaux et lisses posés sur le relief ; pierre : pans de muret ruin_wall_01 ajustés à chaque travée).
 import { TC, cellAt } from './settle_grid.js';
 import { probe } from './settle_land.js';
 
-export const FENCE = Object.freeze({ STEP: { wood: 1.05, stone: 1.75 }, LEN: { fence_wood: 2.07, ruin_wall_01: 2.13 }, GAP: 2.4 }); // pas entre poteaux (cases) ; longueur des modèles (m) ; ouverture max d'une barrière
+export const FENCE = Object.freeze({ STEP: { wood: 1.05, stone: 1.75, hedge: 1.05 }, LEN: { fence_wood: 2.07, ruin_wall_01: 2.13 }, GAP: 2.4 }); // pas entre poteaux (cases) ; longueur des modèles (m) ; ouverture max d'une barrière
 const KEY = (x, y) => (x + 4096) * 8192 + (y + 4096), CELLS = new Map();
 const path = (c) => c >= TC.ROAD; // route, rue, place, porte de rempart : on passe
 const bad = (c) => c === TC.LOT || c === TC.WALL || path(c);
 
-// Tracé d'une clôture : pts = [[x, y], …] (cases, fractions permises) ; k 'wood' | 'stone' ; gate : entrée entre le dernier et le
+// Tracé d'une clôture : pts = [[x, y], …] (cases, fractions permises) ; k 'wood' | 'stone' | 'hedge' ; gate : entrée entre le dernier et le
 // premier poteau (battant ouvert) ; loop : tracé fermé.
 export function fenceRun(t, pts, k = 'wood', gate = 0, loop = 0) {
   const run = { k, p: pts.flatMap((q) => [q[0], q[1]]), gate: gate ? 1 : 0, loop: loop ? 1 : 0, q: null, leaf: null };
@@ -71,6 +72,7 @@ export function fitFences(places, townWet) {
     for (let i = 0; i < q.length; i += 3) if (q[i + 2] & 1) { const j = i + 3 < q.length ? i + 3 : 0; mark(q[i], q[i + 1], q[j], q[j + 1], run); } // cases sous les lisses
     run.q = q;
   }
+  for (const t of places) if (t.fences) t.fences = t.fences.filter((r) => { for (let i = 2; i < r.q.length; i += 3) if (r.q[i] & 1) return true; return false; }); // un tracé dont il ne reste aucune travée n'est pas une clôture
 }
 
 function mark(ax, ay, bx, by, run) {

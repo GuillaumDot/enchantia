@@ -68,7 +68,7 @@ export function urbanDress(t) {
     if (!l.yard || l.kind === 'shack') continue;
     const fx = Math.sin(l.rot), fy = Math.cos(l.rot), h = hf(l.x, l.y, 6), list = YARD[l.q];
     if (!list) { if (h < 0.75) plant(l.yard.x + fy * (h < 0.4 ? 1 : -1), l.yard.y - fx * (h < 0.4 ? 1 : -1)); continue; }
-    if (!l.yard.veg || h < 0.5) A(list[(hf(l.x, l.y, 8) * 4) | 0], l.yard.x + fy * 0.8, l.yard.y - fx * 0.8, l.rot + Math.PI / 2);
+    if (!l.yard.veg || h < 0.5) { const n = t.props.length; A(list[(hf(l.x, l.y, 8) * 4) | 0], l.yard.x + fy * 0.8, l.yard.y - fx * 0.8, l.rot + Math.PI / 2); if (t.props.length > n) l.yp = n; } // rang de son objet (settle_garden.js)
   }
   // Angles de l'enceinte : bosquets entre les dernières maisons et le chemin de ronde
   if (city) for (const [sx, sy] of [[1, 1], [1, -1], [-1, 1], [-1, -1]]) for (let i = 0; i < 3; i++) { const u = 10.5 + i * 2, x = t.x + sx * (i === 1 ? u : 15.5), y = t.y + sy * (i === 1 ? 15.5 : 25.5 - u); if (at(x, y) <= TC.TOWN && inside(x, y)) plant(x, y); }
