@@ -22,7 +22,7 @@ function create(ctx) {
     const m = new THREE.Mesh(geo, new THREE.MeshBasicMaterial({ map: t, transparent: true, depthWrite: false, opacity: 0, fog: true, color: 0xcfd6dc }));
     m.renderOrder = 2; m.visible = false; m.frustumCulled = false;
     m.userData = { ox: (hs(i, 1) - 0.5) * 2 * R, oz: (hs(i, 2) - 0.5) * 2 * R, y: 0.7 + hs(i, 3) * 1.3, s: 14 + hs(i, 4) * 10, a: hs(i, 5) * 6.28, op: 0.25 + hs(i, 6) * 0.25, v: 0.25 + hs(i, 7) * 0.35 };
-    m.scale.set(m.userData.s, 1, m.userData.s * 0.7); m.rotation.y = m.userData.a; ctx.scene.add(m); W.mist.push(m);
+    m.scale.set(m.userData.s, 1, m.userData.s * 0.7); m.rotation.y = m.userData.a; m.name = 'brume'; ctx.scene.add(m); W.mist.push(m);
   }
   const bm = new THREE.ShaderMaterial({ vertexShader: BOLT_VS, fragmentShader: BOLT_FS, transparent: true, depthWrite: false, depthTest: false, blending: THREE.AdditiveBlending,
     uniforms: { uMap: { value: tex('./textures/vfx_flip_lightning.webp', () => { W.boltOk = true; }) }, uF: { value: 0 }, uA: { value: 0 } } });
@@ -60,7 +60,7 @@ export function stepWeatherFx(ctx, s, dt) { // par frame (render3d renderFrame.w
     W.boltT += dt; const k = W.boltT / 0.4, bu = W.bolt.material.uniforms;
     if (k >= 1) { W.boltT = -1; W.bolt.visible = false; } else { bu.uF.value = Math.min(15, k * 16); bu.uA.value = 1 - k * k; }
   }
-  if (W.flashV > 0) { W.flashT += dt; const k = W.flashT / 0.45; W.flash.intensity = k >= 1 ? 0 : W.flashV * (1 - k) * (0.6 + 0.4 * Math.sin(W.flashT * 60)); if (k >= 1) W.flashV = 0; }
+  if (W.flashV > 0) { W.flashT += dt; const k = W.flashT / 0.45; W.flash.intensity = k >= 1 || ctx.below ? 0 : W.flashV * (1 - k) * (0.6 + 0.4 * Math.sin(W.flashT * 60)); if (k >= 1) W.flashV = 0; }
   for (let i = 0; i < W.queue.length; i += 2) { // tonnerres en attente
     if ((W.queue[i + 1] -= dt) > 0) continue;
     if (ctx.onThunder) ctx.onThunder(W.queue[i], f.x, f.z); W.queue.splice(i, 2); i -= 2;

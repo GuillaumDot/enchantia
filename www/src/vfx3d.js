@@ -56,7 +56,7 @@ export function createVfxEngine(ctx) {
   const pMat = (nb) => new THREE.ShaderMaterial({ vertexShader: PART_VS, fragmentShader: PART_FS, uniforms: { uTime: U.uTime, uFlip: flip, uHasFlip: hasFlip, uFlipEl: { value: fAt.tex }, uElMask: { value: fAt.mask }, uNB: { value: nb } }, transparent: true, depthWrite: false, blending: nb ? THREE.NormalBlending : THREE.AdditiveBlending });
   const parts = new THREE.InstancedMesh(pGeo, pMat(0), PARTS), partsN = new THREE.InstancedMesh(pGeo, pMat(1), PARTS); partsN.instanceMatrix = parts.instanceMatrix; // même tampon, 2e passe en mélange normal
   parts.count = partsN.count = PARTS; parts.frustumCulled = partsN.frustumCulled = false; parts.renderOrder = 3; partsN.renderOrder = 2;
-  const rain = rainLines(); scene.add(decals, parts, partsN, rain);
+  const rain = rainLines(); scene.add(decals, parts, partsN, rain); decals.userData.below = parts.userData.below = partsN.userData.below = 1; rain.name = 'brume';
   _m.makeScale(0, 0, 0); for (let i = 0; i < DECALS; i++) decals.setMatrixAt(i, _m); for (let i = 0; i < PARTS; i++) parts.setMatrixAt(i, _m);
   const v = { ctx, decals, dAttr, parts, partsN, pAttr, eAttr, rain, flip, hasFlip, bloodCur: 0, narrCur: 0, partCur: 0,
     dAge: new Float32Array(DECALS).fill(-1), dLife: new Float32Array(DECALS), pLife: new Float32Array(PARTS), pMax: new Float32Array(PARTS), pPos: new Float32Array(PARTS * 3), pVel: new Float32Array(PARTS * 3), pSize: new Float32Array(PARTS), breathT: 0 };

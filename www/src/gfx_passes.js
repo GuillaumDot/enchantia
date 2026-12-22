@@ -34,16 +34,25 @@ export function createXray(ctx) { // combat_text_styles.json (Grok) : xray_ally 
 function lazyWorld(force) { if (this.visible) UPDATE.call(this, force); } // masqué : ni lui ni ses os ne sont recalculés
 export function sleepWhenHidden(mesh) { mesh.updateMatrixWorld = lazyWorld; return mesh; }
 
+// Dans une cave ou une crypte, le dehors ne se dessine pas : on ne garde que les lumières, ce qui est posé dans la boîte de la pièce et les effets sans place
+// à eux (sang, éclats, flammes : userData.below = 1, posé par qui les crée). Tout le reste est masqué le temps de l'image, puis rendu.
+const GONE = [], back = (L) => { if (L) for (const o of L) o.visible = true; };
+function indoorsOnly(kids, B) {
+  GONE.length = 0;
+  for (const o of kids) { if (!o.visible || o.isLight || o.userData.below) continue; const p = o.position; if (p.x > B.x0 - 1 && p.x < B.x1 + 1 && p.z > B.z0 - 1 && p.z < B.z1 + 1 && (p.x || p.z) && !o.userData.town && o.name !== 'brume') continue; o.visible = false; GONE.push(o); }
+  return GONE;
+}
+
 export function drawPasses(ctx) { // ctx.xrayBits : calques X-Ray présents cette image (render3d.renderFrame)
   const r = ctx.renderer, sc = ctx.scene, cam = ctx.camera, kids = sc.children;
   if (ctx.kidCount !== kids.length) { ctx.kidCount = kids.length; for (let i = 0; i < kids.length; i++) if (kids[i].isLight) kids[i].layers.mask = -1; } // nouvelle lumière : tous calques
-  r.info.reset(); r.clear();
+  r.info.reset(); r.clear(); const out = ctx.below ? indoorsOnly(kids, ctx.below) : null; // à la cave : seulement ce qui s'y trouve
   cam.layers.mask = 1; r.render(sc, cam);
   const bits = ctx.xrayCount ? ctx.xrayBits | 0 : 0;
-  if (!bits) return;
+  if (!bits) { back(out); return; }
   sc.matrixWorldAutoUpdate = false; // déjà à jour : la passe de scène vient de les calculer
   for (let i = 0; i < 3; i++) if (bits & XRAY_BITS[i]) { cam.layers.mask = XRAY_BITS[i]; sc.overrideMaterial = ctx.xray[i]; r.render(sc, cam); }
-  sc.overrideMaterial = null; sc.matrixWorldAutoUpdate = true; cam.layers.mask = 1;
+  sc.overrideMaterial = null; sc.matrixWorldAutoUpdate = true; cam.layers.mask = 1; back(out);
 }
 // Un être (corps, habits, ce qu'il tient) écrit 1 au pochoir là où il se dessine : la silhouette d'un autre ne passe plus par-dessus
 // lui (combattants serrés, passants : plus de fantôme coloré sur les corps), seulement par-dessus le décor. Réglage d'état GL, sans

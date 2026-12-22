@@ -52,11 +52,11 @@ function lay(r, list, mir) {
   L.free = r.cells.filter((c) => !L.furn.has(K(c[0], c[1])));
   return L;
 }
-function shaft(r, k, L) { // la cage d'escalier au niveau k : la volée qui monte et la trappe qui descend, côte à côte s'il y a les deux ; on marche sur sa case
-  const s = r.stair, at = (q) => r.floors.some((f) => f.k === q) || q === 0, up = at(k + 1), dn = at(k - 1), [nx, ny] = s.face = FACE(r, k), off = up && dn ? 0.24 : 0, m = k < 0 ? L.look : up && r.floors.find((f) => f.k === k + 1).look;
+function shaft(r, k, L) { // la cage d'escalier au niveau k, au fond de sa case : la volée qui monte et, dessous, la trémie qui descend (une trappe sur une cave de terre) ; on passe devant
+  const s = r.stair, at = (q) => r.floors.some((f) => f.k === q) || q === 0, up = at(k + 1), dn = at(k - 1), [nx, ny] = FACE(r, k), look = (q) => r.floors.find((f) => f.k === q).look, m = k < 0 ? L.look : up && look(k + 1);
   L.free = L.free.filter((c) => c[0] !== s.x || c[1] !== s.y); L.face = [nx, ny];
-  const put = (key, sd) => L.items.push({ k: key, x: s.x + ny * sd, y: s.y - nx * sd, rot: Math.atan2(nx, ny), use: '', sc: 1, cx: s.x, cy: s.y, room: r.id, stair: 1 });
-  if (up) put(m === 'stone' ? 'int_stair_stone' : m === 'wood' ? 'int_stair_wood' : 'int_ladder', -off); if (dn) put('int_hatch', off);
+  const put = (key, sy) => L.items.push({ k: key, x: s.x, y: s.y, rot: Math.atan2(nx, ny), use: '', sc: 1, sy, cx: s.x, cy: s.y, room: r.id, stair: 1 });
+  if (up) put(m === 'stone' ? 'int_stair_stone' : m === 'wood' ? 'int_stair_wood' : 'int_ladder', (k ? L.h : r.h || 2.7) / 2.7); if (dn) put(!k && look(-1) === 'rock' ? 'int_hatch' : 'int_stairwell', 1);
 }
 const swap = (r, L) => { for (const [x, y] of r.cells) { const k = K(x, y), it = L.furn.get(k); if (it) FURN.set(k, it); else FURN.delete(k); if (L.solid.has(k)) SOLID.add(k); else SOLID.delete(k); } r.items = L.items; r.free = L.free; r.cuts = L.cuts; };
 function plan(r) { // le rez-de-chaussée ; miroir gauche-droite une maison sur deux. Les autres niveaux se meublent à la première visite (roomAt.level)

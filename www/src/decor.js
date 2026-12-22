@@ -8,7 +8,7 @@
 import { MATH_CAPS } from './data_world.js';
 import { getNpc, hash2D } from './state.js';
 import { roomSpots } from './interiors.js';
-import { hallDecor } from './hall_deco.js';
+import { hallDecor } from './hall_deco.js'; import { levelDecor } from './level_deco.js';
 import { residents } from './owner.js';
 import { mine } from './locks.js';
 import { traitsOf } from './hero_traits.js';
@@ -105,7 +105,7 @@ function wants(s, r, P) {
 const WALLS = [[-0.62, -1.43, 0, 1], [0.62, -1.43, 0, 1], [-1.43, -0.5, 1, 0], [1.43, -0.5, -1, 0], [-1.43, 0.55, 1, 0], [1.43, 0.55, -1, 0], [-1.1, -1.43, 0, 1], [1.1, -1.43, 0, 1], [-0.95, 1.43, 0, -1], [0.95, 1.43, 0, -1]];
 const FLOOR = [[-1.2, -1.2], [1.2, -1.2], [-1.25, 1.2], [1.25, 1.2], [-1.25, -0.4], [1.25, -0.4], [-1.25, 0.55], [1.25, 0.55], [-0.55, -1.25], [0.55, -1.25]];
 const SIDE = [[-1.3, -0.25, 1, 0], [1.3, -0.25, -1, 0], [-1.3, 0.55, 1, 0], [1.3, 0.55, -1, 0]];
-const TALL = /bookshelf|cupboard|hearth|candelabra|shrine|forge|mill|haystack|portcullis|well/;
+const TALL = /stair_|ladder|bookshelf|cupboard|hearth|candelabra|shrine|forge|mill|haystack|portcullis|well/;
 const d2 = (a, b) => Math.hypot(a.x - b.x, a.y - b.y);
 // Places des listes ci-dessus (pièce de 3x3) rendues dans une pièce de r.w x r.dp (room_fit.js) : ce qui touche un mur suit le mur repoussé, le reste s'étire.
 const span = (v, n) => (Math.abs(v) >= 1.25 ? v + Math.sign(v) * n : v * (1 + n / 1.5));
@@ -114,7 +114,7 @@ const HOMES = /^(house|cottage|manor|farm|cabin|shack|smithy|mill|herbalist)$/; 
 
 // Le décor de la pièce r, choisi par son foyer (vide pour une pièce sans habitant ni maître : bâtiment public, maison abandonnée).
 export function decorOf(s, r) {
-  if (!r || !r.in) return []; const hall = hallDecor(r); // taverne, église, château, logis du roi : l'habillage de la salle d'abord
+  if (!r || !r.in) return []; if (r.lv) return levelDecor(r); const hall = hallDecor(r); // taverne, église, château, logis du roi : l'habillage de la salle d'abord
   if (!HOMES.test(r.type)) return hall;
   const P = tasteOf(s, r); if (!P.L.length) return hall;
   const W = wants(s, r, P), seed = (s.seed ^ 0x6dec) | 0, door = { x: r.in[0], y: r.in[1] }, out = hall, used = hall.slice();

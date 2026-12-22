@@ -44,7 +44,7 @@ function mkSet(ctx, n, xray) {
   const mesh = new THREE.InstancedMesh(geo, mat, n); mesh.name = xray ? 'heard_wall' : 'heard';
   mesh.instanceMatrix.setUsage(THREE.DynamicDrawUsage); mesh.frustumCulled = false; mesh.renderOrder = xray ? 3 : 2; mesh.visible = false;
   _m.makeScale(0, 0, 0); for (let i = 0; i < n; i++) mesh.setMatrixAt(i, _m);
-  if (ctx.scene) ctx.scene.add(mesh);
+  mesh.userData.below = 1; if (ctx.scene) ctx.scene.add(mesh);
   return { mesh, pA, cA, live: 0 };
 }
 const setOf = (e, i) => e.sets[i < NA ? 0 : 1], li = (i) => (i < NA ? i : i - NA);

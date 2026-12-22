@@ -13,8 +13,8 @@ export function stairSpot(r, L, shut) {
     const seen = new Set([K(ix, iy)]), q = [[ix, iy]]; while (q.length) { const [a, b] = q.pop(); for (const [i, j] of D4) { const k = K(a + i, b + j); if (k !== c && open.has(k) && !seen.has(k)) { seen.add(k); q.push([a + i, b + j]); } } }
     if (seen.size !== open.size - 1 || !use.every((it) => D8.some(([a, b]) => { const k = K(it.cx + a, it.cy + b); return seen.has(k) || (k === c && (pass > 1 || (pass && it.use === 'store'))); }))) continue;
     const n = side.find(([a, b]) => wall.some(([i, j]) => i === -a && j === -b)) || side[0], front = use.filter((it) => Math.round(it.cx + Math.sin(it.rot)) === x && Math.round(it.cy + Math.cos(it.rot)) === y).length;
-    const lx = Math.abs((x - r.x) * dy - (y - r.y) * dx), back = Math.abs((x - ix) * dx + (y - iy) * dy), sc = (wall.length > 1 ? 3 : 0) + (wall.some(([i, j]) => i === -n[0] && j === -n[1]) ? 2 : 0) - front * 1.5 + lx * 0.4 + back * 0.15 + ((x * 7 + y * 13) & 3) * 0.01;
-    if (sc > bs) { bs = sc; best = { x, y, n }; } // un coin, dos au mur, loin de l'axe de la porte et du devant d'un meuble
+    const lx = Math.abs((x - r.x) * dy - (y - r.y) * dx), back = Math.abs((x - ix) * dx + (y - iy) * dy), sc = (wall.length > 1 ? 3 : 0) + (wall.some(([i, j]) => i === -n[0] && j === -n[1]) ? 2 : 0) + (n[0] + n[1] > 0 ? 2.5 : 0) - front * 1.5 + lx * 0.4 + back * 0.15 + ((x * 7 + y * 13) & 3) * 0.01;
+    if (sc > bs) { bs = sc; best = { x, y, n }; } // un coin, dos au mur du nord ou de l'ouest (la vue de départ regarde là : la volée ne cache personne), loin de l'axe de la porte et du devant d'un meuble
   }
   return best;
 }
