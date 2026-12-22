@@ -17,7 +17,7 @@ const [w, h] = opt('--size', '844x390').split('x').map(Number), only = new RegEx
 const g = await openGame({ w, h, scenes: true, dpr: +opt('--dpr', 1), root: opt('--root') || undefined, seed: +opt('--seed', 7) }), { page } = g, t0 = Date.now(), miss = [];
 const state = () => run(page, "JSON.stringify((({ on, kind, mode, t, life, title }) => ({ on, kind, mode, t: +t.toFixed(1), life, title }))(app.ctx.cine || { t: 0 }))");
 const until = async (js, sec = 90) => { for (const end = Date.now() + sec * 1000; Date.now() < end; await sleep(250)) if (await run(page, js)) return true; return false; };
-const kind = (k, t = 1.5, sec = 90) => until(`!!(app.ctx.cine && app.ctx.cine.on && app.ctx.cine.kind === '${k}' && app.ctx.cine.t > ${t})`, sec);
+const kind = (k, t = 1.5, sec = 90) => until(`!!(app.ctx.cine && app.ctx.cine.on && (app.ctx.cine.kind === '${k}' || app.ctx.cine.beat === '${k}') && app.ctx.cine.t > ${t})`, sec);
 const snap = async (name, k, t, sec) => { if (await kind(k, t, sec)) console.log('capture : ' + await shot(page, `${out}_${name}.png`), await state()); else { miss.push(name); console.log(`pas atteint : ${name} (${k})`, await state()); } };
 const quiet = "(() => { const c = app.ctx.cine; if (c) c.on = false; app.touchT = performance.now(); return 1; })()"; // rend la vue de jeu
 const hold = () => run(page, "(clearInterval(window.__touch), app.touchT = performance.now(), window.__touch = setInterval(() => { app.touchT = performance.now(); }, 2000), 1)"); // l'écran est tenu, sauf pour la scène « calme »
@@ -42,17 +42,19 @@ const SCN = {
     await page.touchscreen.tap(w / 2, h / 2); await sleep(1500); console.log('après un toucher :', await state(), 'ordre de marche :', await run(page, '!!app.move')); await hold();
   },
   async victoire() {
-    await tp(page, -52, 14); await hour(page, 11, 90); await sleep(18000); await openEyes(page);
+    await tp(page, ...opt('--site', '36,98').split(',').map(Number)); await hour(page, 11, 90); await sleep(18000); await openEyes(page);
     await page.evaluate(fs.readFileSync(new URL('../lib/fight_page.js', import.meta.url), 'utf8')); await run(page, 'window.__fightKit.setup({ pace: 0.3 })');
     await run(page, `Promise.all(['state', 'combat', 'data_world'].map((m) => import('./src/' + m + '.js'))).then(([S, C, D]) => { const FL = D.MATH_CAPS.FLAGS, p = S.getNpc(s, s.playerIdx, {}); s.rng = () => 0.02;
       const f = S.dispatchIntent(s, { type: 'spawn', npc: { gridX: p.gridX + 1, gridY: p.gridY, faction: 3, bitFlags: FL.HOSTILE, hp: 1, maxHp: 60, level: 1, ageLife: 3 } }); window.__fight.foe = f; app.ctx.needsResync = true; setTimeout(() => C.enterCombat(s, s.playerIdx), 1500); return f; })`);
     console.log('combat :', await until('!!s.combat', 60)); run(page, "(async () => { const F = await import('./src/combat_flow.js'); for (const t = Date.now(); s.combat && Date.now() - t < 170000; await new Promise((r) => setTimeout(r, 400))) if (F.myTurn(app) && app.cflow && app.cflow.phase === 'play' && !app.cflow.queue && !app.cflow.todo) F.combatApproach(app, window.__fight.foe, { kind: 'attack', targetIdx: window.__fight.foe, part: 1 }); return 1; })()").catch((e) => console.log('jeu :', String(e).slice(0, 160)));
     if (argv.includes('--trace')) for (let k = 0; k < 20; k++) { console.log(await state(), await run(page, "JSON.stringify([!!s.combat, window.__fight.last.slice(-2), app.cflow && app.cflow.phase, app.slow])")); await sleep(3000); }
-    await snap('dernier', 'orbite', 0.9, 150); await snap('victoire', 'vainqueur', 1.2, 120);
+    await snap('dernier', 'orbite', 0.9, 150); await until('!(app.ctx.cine && app.ctx.cine.on)', 60); console.log('fin du tour :', await until("!s.combat || (((T) => (T.fin.hidden ? T.main : T.fin).click())(app.hud.th), 0)", 60)); // le vrai bouton
+    await snap('victoire', 'vainqueur', 1.2, 120);
   },
   async mort() {
     await run(page, quiet); await run(page, "import('./src/state.js').then((S) => { const i = s.playerIdx, n = S.getNpc(s, i, {}); S.setNpc(s, i, { hp: 0, bitFlags: (n.bitFlags & ~1) | 2 }); s.events.push({ t: 'death', idx: i, by: -1, tick: s.tick }); return 1; })");
-    await snap('mort', 'gisant', 1.6, 90); await sleep(9000); console.log('capture : ' + await shot(page, out + '_mort2.png'), await state());
+    await run(page, "(document.head.insertAdjacentHTML('beforeend', '<style id=__dy>.dy{visibility:hidden!important}</style>'), 1)"); // l'écran de succession attend 2,4 s d'horloge : ici, le temps de la grue
+    await snap('mort', 'gisant', 1.6, 90); await run(page, "(document.getElementById('__dy').remove(), 1)"); await sleep(9000); console.log('capture : ' + await shot(page, out + '_mort2.png'), await state());
   }
 };
 try {

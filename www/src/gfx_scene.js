@@ -2,7 +2,7 @@
 // cine_scenes.js ; mouvement : gfx_shots.js). Ici, ce qui les déclenche image par image, les bandes, le voile sombre des bords et le nom du
 // lieu, écrit une seule fois en bas de l'image. Rien ne prend la main au joueur : il peut marcher pendant une arrivée ou un panorama (la vue
 // reste alors dans l'axe de son regard, le joystick ne change pas de sens), et le premier toucher rend la vue de jeu.
-import { sceneOf, arriveAt, arrivalPlan, markSeen, calmPlan, threatened, SCENE } from './cine_scenes.js';
+import { sceneOf, arriveAt, arrivalPlan, markSeen, calmPlan, threatened, lastFoe, SCENE } from './cine_scenes.js';
 import { getNpc } from './state.js';
 import { wrap } from './cine_move.js';
 import { closeEyes } from './wake_view.js'; // on ne montre rien derrière des paupières closes
@@ -54,7 +54,7 @@ export function placeTitle(S, name, sub, sec = 4.6) {
 
 // Lot d'événements : la scène qui en naît (mort du héros, panorama, victoire). Vrai si elle prend l'image.
 export function feedScene(S, s, ev, mode) {
-  for (const e of ev) if ((e.t === 'death' && !e.late || e.t === 'down') && e.idx >= 0) S.kill = { b: e.idx, a: e.by ?? -1, t: S.ctx.time || 0 };
+  for (const e of ev) if ((e.t === 'death' && !e.late || e.t === 'down') && e.idx >= 0) S.kill = { b: e.idx, a: e.by ?? -1, t: S.ctx.time || 0, last: !!s.combat && lastFoe(s, e.idx) };
   if (mode < 1) return false;
   const c = sceneOf(s, ev, S.kill, S.ctx.time || 0); if (!c) return false;
   if (c.title) placeTitle(S, c.title, c.sub);

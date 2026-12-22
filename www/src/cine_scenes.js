@@ -15,6 +15,7 @@ export const SCENE = Object.freeze({
   NEAR: 7, // cases au-delà de l'enceinte où l'on arrive dans un lieu
   ARRIVE: 5.2, PANO: 7.5, WIN: 2.8, DEAD: 16, // durées (s)
   WIN_S: 14, // dernier ennemi tombé depuis moins de tant de secondes : la fin du combat est une victoire
+  LAST_S: 120, // le dernier debout, lui : le combat ne se ferme qu'au bout du tour du héros, qui prend son temps
   IDLE: 25, CALM: 10, // secondes sans toucher l'écran avant la caméra contemplative ; durée d'un de ses plans
   ALONE: 9, NB: 10 // cases : aucun ennemi plus près pour flâner ; voisins montrés
 });
@@ -41,7 +42,7 @@ export function sceneOf(s, ev, kill, now) {
   for (const e of ev) {
     if (e.t === 'death' && e.idx === me && !e.late) return { q: [{ k: 'gisant', a: -1, b: me, life: SCENE.DEAD, imp: 3, w: 1.3, punch: -1, dead: 1 }] };
     if (e.t === 'mark') { const t = PLACES.find((p) => p.key === e.key) || e; return { q: [{ k: 'pano', a: -1, b: me, life: SCENE.PANO, imp: 0.6, w: 1.5, punch: -1, walk: 1 }], title: t.name || '', sub: MARK_FR[e.k] || '' }; }
-    if (e.t === 'combat_end' && kill && kill.b >= 0 && kill.b !== me && now - kill.t < SCENE.WIN_S && getNpc(s, me, N).hp > 0 && foes(s, me, kill.b)) return { q: [{ k: 'vainqueur', a: kill.b, b: me, life: SCENE.WIN, imp: 1.4, w: 3, punch: -1 }], after: 1 };
+    if (e.t === 'combat_end' && kill && kill.b >= 0 && kill.b !== me && now - kill.t < (kill.last ? SCENE.LAST_S : SCENE.WIN_S) && getNpc(s, me, N).hp > 0 && foes(s, me, kill.b)) return { q: [{ k: 'vainqueur', alt: ['flane', 'loin'], a: kill.b, b: me, life: SCENE.WIN, imp: 1.4, w: 3, punch: -1 }], after: 1 };
   }
   return null;
 }
