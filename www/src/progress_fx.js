@@ -64,7 +64,7 @@ export function feedProgressFx(app, ev) {
   const s = app.state; let B = null;
   for (const e of ev) {
     if (e.t === 'morph' && e.idx === s.playerIdx) refreshPlayerMesh(app); // le corps change : nouveau maillage du héros
-    if (e.t === 'beast_stage' && app.ctx && app.ctx.entityMeshes) { const m = app.ctx.entityMeshes.get(e.idx + 1); if (m) m.scale.setScalar(bodyRadius.stageK(m.userData.kind, e.st)); }
+    if (e.t === 'beast_stage' && app.ctx && app.ctx.entityMeshes) { const m = app.ctx.entityMeshes.get(e.idx + 1); if (m) m.scale.setScalar(bodyRadius.stageK(m.userData.kind, getNpc(s, e.idx, N).stage)); } // sa taille, pas son dressage (e.st)
     if (e.t === 'ritual' && app.ctx && app.ctx.entityMeshes) { const m = app.ctx.entityMeshes.get(e.idx + 1); if (m) { routeSpell(app, m, 'circle_' + e.elem); if (e.ok) spawnDecal(app.ctx.vfx, { fire: 6, blood: 5, poison: 5 }[e.elem] || 4, m.position.x, m.position.z, 6, { y: m.position.y, life: 8 }); } }
     const m = progressText(s, e); if (!m || typeof document === 'undefined') continue;
     B = B || banner(app);

@@ -83,6 +83,7 @@ makeWay.beyond = (s, i, x0, y0, x, y, w = 2, wx = null, wy = null) => {
 // by passe épaule contre épaule à côté de celui qui ne peut pas céder (x, y) et se pose derrière lui. Rend sa case, ou null.
 makeWay.past = (s, by, x, y, wx = null, wy = null) => {
   const o = occupantAt(s, x, y, by), [x0, y0] = posOf(s, by); if (o < 0 || cheb(x0, y0, x, y) !== 1) return null;
+  if (makeWay.tied && makeWay.tied(s, by)) return null; // il traîne un objet (movables.js) : deux cases d'un coup le lui arracheraient des mains
   if (s.combat && (flagsOf(s, o) | flagsOf(s, by)) & FL.COMBAT) return null; // au combat, on ne traverse pas la ligne
   if (by === s.playerIdx && s.th && s.th[o] && s.th[o].st >= 2) return null; // un ennemi alerté barre la route : c'est un acte, pas un volume
   if (roomBlock(s, x0, y0, x, y, by, 0) === 1 || (x !== x0 && y !== y0 && (solidAt(s, x, y0) || solidAt(s, x0, y)))) return null;

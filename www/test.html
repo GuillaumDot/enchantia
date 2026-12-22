@@ -11769,6 +11769,10 @@ await test('Gabarit : une seule source, mesurée sur les modèles (body_data.js)
   assert(M.foot.FOOTR.body >= D.human.r && M.room_profile.DOOR_CLEAR_M === 2 * D.human.r, 'décor et portes calés sur la même carrure');
   assert(!/\[1, 1\.3, 1\.7\]/.test(await src('anim3d')) && !/multiplyScalar\(1\.3\)/.test(await src('progress_fx')) && !/body: 0\.\d/.test(await src('body_clear')), 'plus de taille écrite à la main');
   assert(BC.BODY_COL.humanAdult === D.human.r, 'rayon adulte = la mesure');
+  { const s = createWorldState(817), Mv = M.movables, S = M.settlement.SETTLEMENTS[0]; let o = null; for (let y = S.y - 14; y < S.y + 14 && !o; y++) for (let x = S.x - 14; x < S.x + 14 && !o; x++) o = Mv.objAt(s, x, y);
+    const h = spawn(s, { gridX: o.x + 1, gridY: o.y, bitFlags: FL.ALIVE | FL.PLAYER }); assert(!M.crowd.makeWay.tied(s, h), 'mains libres'); Mv.grab(s, h, o); assert(M.crowd.makeWay.tied(s, h), 'il tient l\'objet'); }
+  if (HAS_DOM) { const PF = await import(SRC + 'progress_fx.js'), s = createWorldState(818), i = spawn(s, { gridX: 5, gridY: 5, stage: 1, bitFlags: FL.ALIVE | FL.BEAST }); let k = 0; s.ext[i] = { kind: 'wolf' };
+    PF.feedProgressFx({ state: s, ctx: { entityMeshes: new Map([[i + 1, { userData: { kind: 'wolf' }, scale: { setScalar: (v) => { k = v; } } }]]) } }, [{ t: 'beast_stage', idx: i, st: 2, name: 'Loup' }]); assert(k === 1, 'un loup dressé garde sa taille : ' + k); }
 });
 await test('Gabarit : le même corps en simulation et à l\'écran (espèce, stade, âge, sexe, embonpoint), sans l\'équipement', async () => {
   const NL = await import(SRC + 'npc_look.js'), BC = M.body_col, D = M.body_data.BODY_DATA, s = createWorldState(812), i = spawn(s, { gridX: 5, gridY: 5, bitFlags: FL.ALIVE | FL.BEAST });
@@ -11845,6 +11849,7 @@ await test('Foule : on passe à côté de qui ne peut pas céder si les deux cor
     const { s, o, h } = lane(bits, ext); assert(C.politeStep(s, h, 12, 10, 13, 10, 0) === false, nom + ' : il patiente d\'abord');
     assert(C.politeStep(s, h, 12, 10, 13, 10, 1) === 'past' && at(s, h) === '13,10' && at(s, o) === '12,10', nom + ' : on passe à côté'); assert(Co.occupantAt(s, 12, 10, h) === o && Co.occupantAt(s, 13, 10) === h, nom + ' : un par case');
   }
+  { const { s, h } = lane(FL.CIVIL | FL.ASLEEP), T = C.makeWay.tied; C.makeWay.tied = () => true; const p = C.makeWay.past(s, h, 12, 10); C.makeWay.tied = T; assert(!p && at(s, h) === '11,10', 'qui traîne une caisse ne saute pas deux cases : elle lui échapperait'); }
   { const { s, h } = lane(FL.BEAST | FL.ASLEEP, { kind: 'wyrm' }); assert(!C.politeStep(s, h, 12, 10, 13, 10, 1) && at(s, h) === '11,10', 'un wyrm couché bouche vraiment la ruelle'); }
   { const { s, h } = lane(FL.CIVIL | FL.ASLEEP); spawn(s, { gridX: 13, gridY: 10, bitFlags: FL.ALIVE | FL.CIVIL | FL.ASLEEP }); assert(!C.politeStep(s, h, 12, 10, 13, 10, 1) && at(s, h) === '11,10', 'rien de libre derrière : on attend'); }
   { const { s, o, h } = lane(FL.HOSTILE); s.playerIdx = h; s.th = { [o]: { st: 2 } }; assert(!C.makeWay.past(s, h, 12, 10), 'un ennemi alerté barre la route'); s.th = {}; assert(C.makeWay.past(s, h, 12, 10) && at(s, h) === '13,10', 'celui qui n\'a rien vu se contourne'); }

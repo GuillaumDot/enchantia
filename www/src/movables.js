@@ -14,7 +14,7 @@ import { townSolid } from './town_solid.js';
 import { getCell, setCell } from './grid.js';
 import { worldOf, transientOf } from './climate.js';
 import { roomAt } from './interiors.js';
-import { occupantAt } from './collide.js'; import { canYield, sideStep } from './crowd.js';
+import { occupantAt } from './collide.js'; import { canYield, sideStep, makeWay } from './crowd.js';
 import { cartAt } from './caravan.js';
 import { objInfo, invKg, gripOf, effort, strain } from './heft.js';
 import { slopeAt } from './relief.js';
@@ -199,6 +199,7 @@ export function grabbed(s, idx) {
   if (!o || (o.st && (o.st.broken || o.st.taken)) || Math.max(Math.abs(o.x - p.gridX), Math.abs(o.y - p.gridY)) > 1) { I.grab = null; return null; }
   return o;
 }
+makeWay.tied = (s, i) => !!grabbed(s, i); // crowd.js ne connaît pas les objets
 // Allure de celui qui tire : multiplicateur du temps par case (1 = rien en main ; 1,4 une caisse ; 2,5 à la limite de ses forces).
 export function dragPace(s, idx) {
   const o = grabbed(s, idx); if (!o) return 1;
