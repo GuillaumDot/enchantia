@@ -78,6 +78,7 @@ export function greetGift(s, i) {
   if (!e || e.gift || (e.op | 0) < TONE.gift || !(n.bitFlags & FL.CIVIL) || (n.ageLife & 7) < 3 || s.playerIdx < 0) return null;
   const key = ['bread', 'cheese', 'bandage'][(hash2D(i, s.day, s.seed) >>> 0) % 3];
   if (!((e.inv || {})[key] > 0) && !provide(s, i, key, 1, { keep: 4 })) return null; // de son sac, sinon acheté de sa bourse au bourg : pas de pain, pas de cadeau
+  if (s.rt && s.rt[i]) s.rt[i].gvT = s.tick + 45; // il s'arrête pour le donner (npc_routine.js)
   e.gift = 1; ext(s, s.playerIdx); handOver(s, i, key, 1); s.events.push({ t: 'hand', idx: i, from: i, to: s.playerIdx, k: 'gift', key, pay: 0, tick: s.tick }); // de la main à la main (duo_fx.js)
   return key;
 }
