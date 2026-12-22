@@ -46,7 +46,7 @@
   "eval": "document.querySelector('.th-go .th-l').textContent"
  },
  {
-  "eval": "Promise.all(['state','combat','combat_flow'].map((m) => import('./src/' + m + '.js'))).then(([S, C, F]) => { const flow = (until, ms) => new Promise((r) => { const t0 = Date.now(), h = setInterval(() => { for (let q = 0; q < 12 && !until(); q++) F.stepCombatFlow(app, 0.4); if (until() || Date.now() - t0 > ms) { clearInterval(h); r(Date.now() - t0); } }, 30); }); for (const i of window.__f) S.setNpc(s, i, { hp: 2 }); return flow(() => { if (s.combat && F.myTurn(app) && app.cflow.phase === 'play') C.endTurn(s); return !s.combat; }, 50000).then((t) => new Promise((r) => setTimeout(() => r([!!s.combat, t, document.querySelector('.fend') && document.querySelector('.fend').textContent]), 1500))); })"
+  "eval": "Promise.all(['state','combat','combat_flow'].map((m) => import('./src/' + m + '.js'))).then(([S, C, F]) => { const flow = (until, ms) => new Promise((r) => { const t0 = Date.now(), h = setInterval(() => { for (let q = 0; q < 12 && !until(); q++) F.stepCombatFlow(app, 0.4); if (until() || Date.now() - t0 > ms) { clearInterval(h); r(Date.now() - t0); } }, 30); }); for (const i of window.__f) S.setNpc(s, i, { hp: 2 }); return flow(() => { if (s.combat && F.myTurn(app) && app.cflow.phase === 'play') C.endTurn(s); return !s.combat; }, 50000).then((t) => new Promise((r) => setTimeout(() => { if (app.fend) clearTimeout(app.fend.timer); r([!!s.combat, t, document.querySelector('.fend') && document.querySelector('.fend').textContent]); }, 1500))); })"
  },
  {
   "wait": 1,
