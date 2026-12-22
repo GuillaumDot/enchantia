@@ -11341,6 +11341,7 @@ await test('Assets v22.2 : modèles, eau et sol humide, feu, vapeur, vent, inter
   assert(out.snd === 'el_fire_die' && out.fx === 'ash' && drown.snd === 'el_fire_quench' && drown.fx === 'steam', 'feu mort : cendres ; feu noyé : vapeur');
   assert(EL.cueOf({ t: 'work_stage', kind: 'chop', stage: 'fell' }, s).snd === 'work_axe_wood' && EL.cueOf({ t: 'work_stage', kind: 'chop', stage: 'notch' }, s) === null, 'le travail sonne quand l\'étape aboutit, pas au début');
   assert(EL.cueOf({ t: 'quota_done', idx: hero }, s).ui === 1 && EL.cueOf({ t: 'placed' }, s) === null, 'objectif du métier : signal d\'interface');
+  assert(EL.cueOf({ t: 'work_stop', reason: 'done', kind: 'station', idx: hero }, s, 'craft') === null && EL.cueOf({ t: 'work_stop', reason: 'done', kind: 'station', idx: hero }, s) === null, 'la forge ne sonne pas comme une houe');
   // Sens : vu, entendu, rien (souvenirs frais de npc_sense)
   const npc = spawn(s, { gridX: 3, gridY: 0, bitFlags: FL.ALIVE }); s.wt = s.wt || {}; s.tick = 500;
   s.wt.sense = { mem: new Map([[npc, [{ src: hero, kind: 'sound', t: 490 }]]]) }; assert(EL.noticedBy(s, npc) === 1, 'entendu');
@@ -11411,6 +11412,16 @@ await test('Moteur v22.2 branché : le feu de camp brûle, se nourrit, meurt et 
   assert(H.tenderOf(s, st) === mate, 'celui qui se tient près du feu en a la garde');
   for (let m = 0; m < 2880; m++) { s.minute = (s.minute + 1) % 1440; H.stepHearths(s, 1); if (m % 10 === 0) EP.stepElemFire(s, 10); }
   assert(!st.out && EP.fireState(s, st.x, st.y).fuel > 0 && s.events.some((e) => e.t === 'npc_act' && e.kind === 'hearth' && e.idx === mate), 'entretenu deux jours durant, geste à l\'appui');
+  // Mort sous l'averse : qui le garde le rallume avec son bois, dès qu'elle cesse, et l'écran l'apprend (événement « light »)
+  EP.extinguishFire(s, st.x, st.y, 1e3); EP.firesOf(s).delete([...EP.firesOf(s)].find(([, f]) => f.own === st)?.[0]); st.out = 1; s.ext[mate].inv.twig = 1; s.weather = 2;
+  for (let m = 0; m < 20; m++) { s.minute = (s.minute + 1) % 1440; H.stepHearths(s, 1); } assert(st.out === 1, 'pas sous la pluie');
+  const wt = { x: st.x, y: st.y, m: 60, fire: { uid: st.uid }, said: {}, lit: {} }; assert(!H.hearthLit.camp(s, wt, 4) && H.hearthLit.own(s, wt) === st, 'la halte sait que son feu est mort');
+  s.wt.wait = wt; s.ext[mate].follow = 1; const NW = M.npc_wait || await import(SRC + 'npc_wait.js'), CS = M.camp_set || await import(SRC + 'camp_set.js');
+  assert(NW.waitOf(s, mate) !== 'fire' && !NW.fireNear(s, st.x, st.y), 'personne ne se chauffe à des cendres'); const ns = s.structures.length;
+  assert(CS.makeFire(s, wt, [mate]) === '' && s.structures.length === ns, 'sous la pluie : ni rallumé, ni un second feu'); s.weather = 0; const ke = s.events.length;
+  for (let m = 0; m < 10; m++) { s.minute = (s.minute + 1) % 1440; H.stepHearths(s, 1); }
+  assert(!st.out && !s.ext[mate].inv.twig && s.events.slice(ke).some((e) => e.t === 'hearth' && e.k === 'light' && e.idx === mate) && H.hearthLit.camp(s, wt, 4) === st && NW.waitOf(s, mate) === 'fire', 'l\'averse passée, son gardien le rallume de son bois');
+  s.wt.wait = null; delete s.ext[mate].follow;
   for (let k = 0; k < 4; k++) NS.stepNpcSense(s, 1); assert(!NS.senseOf(s, mate).some((q) => q.kind === 'fire'), 'le feu de camp n\'alarme pas celui qui le garde');
   EP.lightFire(s, st.x - 3, st.y, 60); for (let k = 0; k < 4; k++) NS.stepNpcSense(s, 1); assert(NS.senseOf(s, mate).some((q) => q.kind === 'fire'), 'un feu dans l\'herbe, si'); EP.extinguishFire(s, st.x - 3, st.y, 1e3);
   // Le sommeil (rest.passTime) : gardé, le feu tient la nuit ; seul et par grand vent ou faute de bois, on se réveille devant des cendres

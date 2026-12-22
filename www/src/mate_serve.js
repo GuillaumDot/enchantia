@@ -10,7 +10,7 @@ import { getNpc, setNpc, hash2D } from './state.js';
 import { mates } from './squad.js';
 import { mateState, goOf, sendOn, nearKind } from './mate_go.js';
 import { traitsOf } from './hero_traits.js';
-import { fireNear } from './npc_wait.js';
+import { fireNear } from './npc_wait.js'; import { hearthLit } from './hearth.js';
 import { waitState, makeFire } from './camp_set.js';
 import { brewOf } from './camp_work.js';
 import { brewAlchemy, cookMeal } from './crafting.js';
@@ -88,7 +88,7 @@ const SV = {
   brew: [(j, T, O, s, i) => j === 'herbalist' || j === 'priest' || discLevel(s, i, D.REMEDES) >= 10, 'Prépare-nous un remède.', (s, i) => !!brewOf(s, i), brew, 180],
   pray: [(j, T, O) => j === 'priest' || T === 'pious' || O === 'pilgrim' || O === 'novice', 'Dis une prière pour nous.', () => true, pray, 1200],
   fire: [(j, T, O) => /^(smith|mason|miner|logger)$/.test(j) || O === 'lumber' || O === 'miner' || O === 'smith', 'Monte-nous un feu.',
-    (s, i) => { const p = getNpc(s, s.playerIdx, P), w = s.wt && s.wt.wait; return !fireNear(s, p.gridX, p.gridY, 5) && !(w && w.fire) && !!fireWay(s, i); }, fire, 30],
+    (s, i) => { const p = getNpc(s, s.playerIdx, P), w = s.wt && s.wt.wait; return !fireNear(s, p.gridX, p.gridY, 5) && !(w && hearthLit.camp(s, w, 5)) && !!fireWay(s, i); }, fire, 30],
   blade: [(j, T, O) => j === 'smith' || O === 'smith', 'Jette un œil à ma lame.', (s) => !!wielded(s, s.playerIdx), blade, 60],
   spar: [(j, T, O, s, i) => j === 'soldier' || j === 'watch' || T === 'bold' || T === 'hot' || O === 'deserter' || discLevel(s, i, D.MELEE) >= 20, 'Entraînons-nous un peu.',
     (s) => { const h = hourOf(s), w = s.wt && s.wt.wait; return h >= 7 && h < 19 && !!w && w.m >= 2; }, spar, 1200],

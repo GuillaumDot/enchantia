@@ -20,12 +20,15 @@ export const isHearth = (st) => !!st && st.kind === 'campfire' && !st.broken && 
 // Ce feu de camp brûle-t-il (flammes ou braises) ? hearthLit.at(s, x, y, r) : un feu vivant à r cases de (x, y).
 export const hearthLit = (st) => isHearth(st) && !st.out;
 hearthLit.at = (s, x, y, r = 0) => { for (const m of s.structures || []) if (hearthLit(m) && cheb(m.x, m.y, x, y) <= r) return m; return null; };
+// Le feu d'une halte (npc_wait, camp_set : w = { x, y, fire: { uid } | null }) : celui qu'on a posé, ou un autre à r cases, s'il brûle encore.
+hearthLit.camp = (s, w, r) => { const m = w.fire && hearthLit.own(s, w); return m && !m.out ? m : hearthLit.at(s, w.x, w.y, r); };
+hearthLit.own = (s, w) => (w.fire ? (s.structures || []).find((m) => m.uid === w.fire.uid && isHearth(m)) || null : null);
 
 // Le feu du moteur que tient ce feu de camp, allumé à la demande (null : feu mort, ramassé, ou foyer noyé).
 export function hearthOf(s, st) {
   if (!hearthLit(st)) return null;
   let f = fireState(s, st.x, st.y);
-  if (!f) { f = lightFire(s, st.x, st.y, HEARTH.fuel0); if (!f) { st.out = 1; return null; } }
+  if (!f) { f = lightFire(s, st.x, st.y, HEARTH.fuel0); if (!f) { st.out = 1; s.events.push({ t: 'fire_out', x: st.x, y: st.y, camp: 1, why: 'water', tick: s.tick }); return null; } } // la crue l'a noyé
   f.own = st;
   return f;
 }
@@ -71,11 +74,14 @@ export function tenderOf(s, st) {
 
 function tend(s, st, quiet) { // celui qui veille remet du bois (le sien, sinon des brindilles ramassées autour) ou rallume le feu mort
   const i = tenderOf(s, st); if (i < 0) return 0;
-  if (st.out) { if (rainOn(s, st) || waterDepthAt(s, st.x, st.y) > 0.04) return 0; delete st.out; }
-  const f = hearthOf(s, st); if (!f || (!quiet && f.fuel >= HEARTH.low)) return f ? 1 : 0;
-  const inv = (s.ext[i] || {}).inv || {}, w = woodOf(inv);
+  const dead = !!st.out; if (dead && (rainOn(s, st) || waterDepthAt(s, st.x, st.y) > 0.04)) return 0;
+  delete st.out; const f = dead ? lightFire(s, st.x, st.y, 1) : hearthOf(s, st);
+  if (!f) { if (dead) st.out = 1; return 0; }
+  f.own = st; if (!dead && !quiet && f.fuel >= HEARTH.low) return 1;
+  const inv = (s.ext[i] || {}).inv || {}, w = woodOf(inv, dead);
   feedFire(s, st.x, st.y, quiet ? ELEM_FIRE.fuelMax : w ? burn(inv, w) + 20 : HEARTH.twigs + 20);
-  if (!quiet) { ev(s, 'feed', i, st); s.events.push({ t: 'npc_act', idx: i, kind: 'hearth', o: 'fire_feed', sub: 'fire_feed', x: st.x, y: st.y, tick: s.tick }); }
+  if (dead || !quiet) ev(s, dead ? 'light' : 'feed', i, st); // rallumé : l'écran quitte les cendres (main.js)
+  if (!quiet) s.events.push({ t: 'npc_act', idx: i, kind: 'hearth', o: 'fire_feed', sub: 'fire_feed', x: st.x, y: st.y, tick: s.tick });
   return 1;
 }
 
