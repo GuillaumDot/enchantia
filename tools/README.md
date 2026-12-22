@@ -9,6 +9,9 @@ Un nouvel outil s'inscrit ici, pas dans `CLAUDE.md`.
 | Où part le temps d'un test ou d'un script (profil CPU : fonctions les plus chères, cumulé et propre) | `node tools/prof.mjs --only '^Cerveau commun'` · `node tools/prof.mjs scripts/soak.mjs 7 5` · `--top 20` |
 | Prévoir une fusion de PR | `node tools/merge.mjs plan 85 86 89 … [--test]` |
 | Fusionner un lot de PR | `node tools/merge.mjs run 85 86 … [--union]` puis `node tools/check.mjs` |
+| Fluidité d'une vraie partie : images longues et leur cause, dessins, triangles, programmes compilés | `node tools/pw/fluid.mjs --at 40,52 --secs 24 [--root /tmp/base] [--who] [--still]` |
+| Temps de chargement par étape (titre, création, début de partie) : processeur, écrans figés, programmes | `node tools/pw/load.mjs [--root /tmp/base] [--top 12]` |
+| À-coups de la simulation (pas de 100 ms trop longs, et la fonction en cause ; empreinte du monde avant/après) | `node tools/tick.mjs --at 40,52 --mins 240 [--from 8] [--phase] [--root /tmp/base]` |
 | Perf avant/après | `node tools/pw/perf.mjs --base origin/main --at 40,52 --passes 2` |
 | Passage d'une version à la suivante dans WebKit (moteur de l'iPhone), vrai service worker | `/usr/bin/python3.12 tools/wk/upgrade.py --sw --maxage 0 /tmp/ancien:title:45 .:title:60 .:title:40` (`--fail motif=N` : réseau instable) |
 | Habits, sacs, outils qui se traversent, là où ça se voit | `node tools/pw/clip.mjs --where [--pose 'idle\|walk\|sit'] [--only robe] [--seams --root /tmp/base]` (`--all` : cachées aussi) |
