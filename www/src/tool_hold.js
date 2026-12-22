@@ -14,6 +14,10 @@ export function toolNow(F, u, G) {
   if (KEEP.test(D.name)) { const k = D === A && S && !KEEP.test(S.name) ? tool(S.name, G) : G.wk || ''; G.hld = k ? 1 : 0; return k; }
   return tool(D.name, G);
 }
+// L'outil de rôle (ToolMount : la houe du paysan, le bâton) quitte la main qui porte une caisse ou un seau (hand_item.js), et y revient ensuite. G.tmHid : celui qu'on a rangé.
+toolNow.role = (G, tm, full) => {
+  if (G.tmHid && (!full || G.tmHid !== tm)) { G.tmHid.visible = true; G.tmHid = null; } if (full && tm && tm.visible) { tm.visible = false; G.tmHid = tm; }
+};
 function tool(a, G) { if (a !== G.wa) { G.wa = a; G.wt = workTool(a, G.hand); } return G.wt || ''; } // relu quand le geste change
 
 const size = (o) => o.scale.setScalar(Math.max(0.001, sm(o.userData.fd)));

@@ -160,7 +160,7 @@ ANIM_HOOKS.rigLast = (R, L, u, dt, mesh) => { if (last) last(R, L, u, dt, mesh);
 // L'outil du geste en cours (acte ou tenue d'anim_flow) : monté dans la main droite le temps du geste, l'outil de rôle s'efface.
 function work(G, u, R, L) {
   const k = toolNow(R.flow, u, G), B = bones(L), tool = u.look && u.look.tool, sk = L.sock.Socket_HandR; fadeStep(G, G.dt);
-  if (k === G.wk && (!G.wo || G.wo.parent === sk)) { if (!G.wo && !G.wx && G.tmHid && !k) { G.tmHid.visible = true; G.tmHid = null; } return; } // l'outil de rôle revient quand l'autre a fini de s'effacer
+  if (k === G.wk && (!G.wo || G.wo.parent === sk)) { if (!G.wo && !G.wx && !k) toolNow.role(G, B.tm, !G.armed && !!(u.itS && u.itS.o)); return; } // l'outil de rôle revient quand l'autre a fini de s'effacer, et que ses bras sont libres
   const same = k === G.wk; if (G.wo) { if (same || G.armed || !G.dt) G.wo.removeFromParent(); else fadeOut(G, G.wo); G.wo = null; if (G.R && G.R.work) { G.R = null; if (!same) G.up = 0; } }
   if (G.tmHid && (k || G.armed)) { G.tmHid.visible = true; G.tmHid = null; }
   G.wk = k; if (!k) return;
