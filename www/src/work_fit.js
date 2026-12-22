@@ -32,6 +32,14 @@ export function standAt(s, trade, x0, y0, fx, fy, px, pz, how = 'work') {
   W.th = { k: '', soil, wall: wall ? 1 : 0, water }; return W;
 }
 
+// Le pas vers sa place w (standAt), dans u.spot (loco.js). S'il s'est tenu ailleurs entre-temps (un mur où il s'adossait, un geste, une poussée), il y
+// revient une seconde après avoir fini ; un vrai ouvrage tient sa propre place.
+const TIED = /^(lean_|sit_|warm_|pet_|push_|pull_|strain)/;
+standAt.step = (u, w, dt) => {
+  if (w.x === undefined || u.seat || u.tote || u.lnP) return; const F = u.rig && u.rig.flow, tied = !!F && ((F.act && !F.act.out) || (F.stance && TIED.test(F.stance.D.name)));
+  w.off = u.spot && u.spot !== w.sp && !w.job && !tied ? (w.off || 0) + dt : 0; if (!u.spot || w.off > 1) { w.off = 0; u.spot = w.sp = { x: w.x, z: w.z }; }
+};
+
 // Son poste a-t-il déjà de quoi travailler ? Une chose du métier à une case, la terre du champ, le mur du maçon, l'eau du pêcheur.
 function served(s, trade, x0, y0, fx, fy) {
   if (TILLS.test(trade) && surf(s, x0, y0) === 5) return true;

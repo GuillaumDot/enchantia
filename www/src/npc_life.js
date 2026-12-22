@@ -26,10 +26,10 @@ const wrap = (a) => Math.atan2(Math.sin(a), Math.cos(a));
 
 // À l'ouvrage dehors (enclume, puits, étal, tronc) : il va à la place que prévoit le modèle, ou au bord de la chose, une fois par case (work_fit.js, abord.js) ;
 // u.wkP = { k, th (ce qu'il a devant), x, z, hx, hz, face } ; u.wk est au regard (body_focus.js). Il lève les yeux vers la chose en arrivant.
-function workSpot(s, u, mesh, n, a) {
+function workSpot(s, u, mesh, n, a, dt) {
   const how = a.act !== 'work' ? 'drink' : activeWork(s, (u.entityId | 0) - 1) ? 'job' : 'work', tr = (u.bear && u.bear.trade) || '', k = how + tr + (n.gridX * 8192 + n.gridY) + ':' + a.fx + ',' + a.fy; let w = u.wkP;
   if (!w || w.k !== k) { w = u.wkP = standAt(s, tr, n.gridX, n.gridY, a.fx, a.fy, mesh.position.x, mesh.position.z, how); w.k = k; w.job = how === 'job'; if (w.x !== undefined) holdLook(mesh, { x: w.hx, z: w.hz, h: 0.9, sec: 2.5, pri: 0 }); }
-  if (w.x !== undefined && !u.spot && !u.seat && !u.tote && !u.lnP) u.spot = { x: w.x, z: w.z }; return w;
+  standAt.step(u, w, dt); return w;
 }
 
 // Clip voulu à l'arrêt pour une activité de routine (null : idle de rôle par défaut).
@@ -151,7 +151,7 @@ export function updateNpcLife(ctx, s, p, dt) {
     const a = npcActivity(s, i), alive = n.bitFlags & FL.ALIVE, asleep = n.bitFlags & FL.ASLEEP, fight = n.bitFlags & FL.COMBAT || s.combat;
     if (u.talkT > 0) u.talkT -= dt;
     const base = applyLifeAnim(s, i, n, u, a, u.beast ? null : activityClip(a, i, night)); // humeur u.mood + clip de réaction (life_anim.js)
-    const wp = a && a.arrived && !ins && !u.beast && u.role !== 'guard' && /^(work|drink)$/.test(a.act) ? workSpot(s, u, mesh, n, a) : null; if (wp) { FIT.job = wp.job; FIT.th = wp.th; FIT.near = !!u.wkN; FIT.beast = !!u.wkB; }
+    const wp = a && a.arrived && !ins && !u.beast && u.role !== 'guard' && /^(work|drink)$/.test(a.act) ? workSpot(s, u, mesh, n, a, dt) : null; if (wp) { FIT.job = wp.job; FIT.th = wp.th; FIT.near = !!u.wkN; FIT.beast = !!u.wkB; }
     const clip = u.rig && u.rig.flow ? richClip(base, a, i, s.minute, u.mood, u.bear ? u.bear.trade : undefined, wp ? FIT : undefined) : base; // squelette : le geste précis du métier, du repas, de la veillée (gesture.js)
     if (u.beast) u.act = !alive || fight || u.mood === 'eat' ? null : asleep || (a && a.arrived && a.act === 'sleep') ? 'sleep_curled' : a && a.arrived && a.wat && u.mood !== 'alert' ? ((u.drT = (u.drT ?? ((u.entityId | 0) % 5) * 0.8) + dt) % 4 < 2.8 ? 'drink' : null) : a && a.arrived && a.act === 'rest' ? 'rest' : a && a.act === 'graze' && u.mood !== 'alert' ? 'graze' : null; // beast_gait.js
     else u.act = !alive || fight ? null : u.talkT > 0 && !/^(fear|mourn|engage)$/.test(u.mood) && !/^(sit_|sleep|beg|pray|mourn|kneel)/.test(clip || '') ? (u.gripS && u.gripS.wk ? 'talk_tool' : u.itS && u.itS.o ? clip : 'talk') : clip; // l'outil reste en main le temps d'une phrase, la caisse aussi
