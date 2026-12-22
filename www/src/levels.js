@@ -27,6 +27,7 @@ function nearStair(s, r, i, stair = false) {
 // La pièce r montre désormais le niveau k. Rend faux si ce niveau n'existe pas ou s'il est déjà montré.
 export function setLevel(s, r, k) {
   const from = r && r.levels ? r.lv : 0, p = s.playerIdx; if (!r || !r.levels || from === k || !roomAt.level(r, k)) return false;
+  const o0 = set(s).lvl; if (k && o0 && o0[0] !== r.id) setLevel(s, roomById(o0[0]), 0); // une seule pièce à la fois hors de son rez-de-chaussée (héritier au lit dans un autre logis)
   const near = [], piles = []; if (p >= 0 && roomAt.on(r, getNpc(s, p, P).gridX, P.gridY)) standUp(s, p);
   for (let i = 0; i < s.npcCount; i++) {
     const n = getNpc(s, i, N); if (i === p && levelOf(n.gridX) === null) continue; if (roomAt(n.gridX, n.gridY) !== r) continue;
