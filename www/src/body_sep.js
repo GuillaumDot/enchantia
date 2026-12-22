@@ -14,7 +14,7 @@ const pos = new Float32Array(BODY_SEP.n * 2), base = new Float32Array(BODY_SEP.n
 const STILL = /^(sit|sleep|lie|prone|die|down|ko|kneel|swim|ride|mount|climb|fly|carry_wounded|carried|rise|faint)/;
 for (let i = 0; i < BODY_SEP.n; i++) caps.push({ r: 0, hf: 0, hb: 0, sin: 0, cos: 1, m: 1, v: 0 });
 
-const fixed = (u) => !!(u.spot || (u.shaft && u.shaft[1] > 0) || u.lift > 0.05 || (u.lng && (u.lng[0] || u.lng[1])) || u.push > 0 || STILL.test(u.anim || ''));
+const fixed = (u) => !!((u.spot && !u.spot.talk) || (u.shaft && u.shaft[1] > 0) || u.lift > 0.05 || (u.lng && (u.lng[0] || u.lng[1])) || u.push > 0 || STILL.test(u.anim || ''));
 
 // s : état ; meshes / ids / n : corps dessinés près du héros et leurs indices ; B : bosses du décor (bumps.js). Rend le nombre de contacts.
 export function stepBodySep(s, meshes, ids, n, dt, B) {
