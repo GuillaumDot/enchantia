@@ -12237,7 +12237,7 @@ const cvWorld = async (n = 1) => { // héros en (20, 20), n ennemis autour, un a
   for (const i of [me, pal, ...foes]) { const q = getNpc(s, i), m = new THREE.Object3D(); m.position.set(q.gridX * 2, 0, q.gridY * 2); m.userData = { age: 4 }; ctx.entityMeshes.set(q.entityId, m); }
   CAM.createCameraRig(ctx); const app = { ctx, state: s, shake: 0 }, W = { s, ctx, app, me, pal, foes, CAM, GS, THREE, hx: 40, hz: 40, mesh: (i) => ctx.entityMeshes.get(getNpc(s, i).entityId) };
   W.run = (sec, fn) => { for (let k = 0; k < Math.round(sec * 60); k++) { if (fn) fn(k); ctx.time += 1 / 60; CAM.updateCamera.frame(ctx, s, getNpc(s, s.playerIdx)); CAM.updateCamera(ctx, W.hx, W.hz, 1 / 60, app.shake); app.shake *= 0.85; CAM.updateCamera.place(ctx, ctx.rotA); } };
-  GS.feedShots(app, []); W.S = ctx.cine; W.run(1.5); return W;
+  GS.feedShots(app, []); W.S = ctx.cine; W.S.body = null; { const V = await import(SRC + 'wake_view.js'); for (let k = 0; k < 3000 && V.closeEyes.open(); k++) V.stepWake({ ctx: {} }, 0.03); } W.run(1.5); return W; // la page de tests garde les fenêtres et les paupières closes d'autres tests : elles retiendraient les scènes (gfx_scene)
 };
 await test('Caméra vivante : un coup la pousse et la fait trembler sans sinus puis tout s\'éteint, une chute la tasse, elle penche en virage, la focale s\'ouvre à la course ; Secousses coupées : rien ne bouge', async () => {
   const F = M.cam_feel, I = (o = {}) => ({ shake: 0, dx: 1, dz: 0, vx: 0, vz: 0, rx: 1, rz: 0, hurt: 0, drunk: 0, fight: false, on: true, ...o }), dt = 1 / 60;
@@ -12299,6 +12299,7 @@ await test('Réalisateur : arrivée qui se regarde en marchant, tour du dernier 
     assert(pick(both(0.6), { from: home, calm: 1 }).k === 'aplomb', 'arbre devant lui : vu d\'en haut');
     const roof = (x, y) => { const r = Math.hypot(x * 2, y * 2); return r > 19 && r < 22; }; assert(pick(roof, {}).k === 'loin' && pick(roof, { calm: 1, from: { ...home, el: 0.3 } }).k === 'aplomb' && pick(() => true, { calm: 1, from: home }).fallback, 'un toit sur le chemin : par le haut ; aucun passage : elle attend'); }
   // caméra contemplative
+  S.body = { querySelector: () => 1, classList: { toggle() {} } }; s.idleIn = 30; W.run(1); assert(!S.on, 'une fenêtre ouverte : elle ne flâne pas'); S.body = null;
   s.idleIn = 10; W.run(1); assert(!S.on, 'dix secondes : rien'); s.idleIn = 30; W.run(1); assert(S.on && S.sc.calm, 'téléphone posé : elle flâne'); const n0 = S.calmN; W.run(12); assert(S.on && S.calmN > n0, 'plan suivant'); s.idleIn = 0; W.run(0.3); assert(!S.on, 'un toucher : la main revient'); W.run(6);
   assert(/if \(v\.m > 0 \|\| J\.touch >= 0 \|\| J\.padAct\) app\.touchT = /.test(await src('input_move')), 'pouce tenu ou manette : il joue, la caméra ne flâne pas');
   s.settings.cine = 1; s.idleIn = 30; W.run(1); assert(!S.on, 'réglage Sobre : pas de contemplation'); s.settings.cine = 2; s.idleIn = 0;
