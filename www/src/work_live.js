@@ -12,7 +12,7 @@ import { MATH_CAPS } from './data_world.js';
 
 export const WLIVE = Object.freeze({ every: [15, 40], after: [0.06, 0.6], late: 3, scan: 0.5, near: 3, out: 3.6, eye: 5 }); // s ; fenêtre après l'impact ; au plus tard ; m
 const TIRED = ['breath_brow', 'breath_hands', 'breath_back', 'breath_look'], CM = MATH_CAPS.CELL_M;
-const MIND = /^(idle|walk|talk|read|write|pray|bless|meditate|think|trace_rune|beg|rattle_cup|drill|sit_|sleep|lie_|kneel|eat|drink|mourn|crouch|hold_|weep|dance|sing|clap|surrender|bound|cradle|carry_wounded|push_|pull_|strain)/; // rien à souffler, ou les yeux pris
+const MIND = /^(idle|walk|talk|listen|breath_|read|write|pray|bless|meditate|think|trace_rune|beg|rattle_cup|drill|sit_|sleep|lie_|kneel|eat|drink|mourn|crouch|hold_|weep|dance|sing|clap|surrender|bound|cradle|carry_wounded|push_|pull_|strain)/; // rien à souffler, ou les yeux pris
 const STILL = /^(carry|guard|arms_crossed|hands_|hand_on_hilt|fish_wait|weigh_goods|count_coins)/, WARD = /^(work|watch|patrol)$/;
 const base = (n) => { const i = n.indexOf('@'); return i > 0 ? n.slice(0, i) : n; };
 

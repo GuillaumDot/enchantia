@@ -27,10 +27,10 @@ function say(ctx, L, s, q, m, o) {
   const u = m.userData, hero = q.i === s.playerIdx || q.to === s.playerIdx, h = q.i * 31 + q.text.length;
   if (!q.mute) showBark(L.b, m, q.text);
   u.talkT = SAID.talk; if (!(u.fgT > 4)) u.fgT = 4; // pas de petit geste d'attente par-dessus la phrase
-  if (!o || s.combat || dist(m, o) > (q.call ? 99 : SAID.far)) return;
+  if (!o || s.combat || dist(m, o) > (q.call ? 99 : SAID.far)) { if (!s.combat) chatLook.say(m, q.text, '', h); return; }
   if (hero && !q.meet) { // la main de celui qui parle, les yeux sur l'autre ; le héros reste où il est, tourné où il veut
     const R = u.rig; if (q.i === s.playerIdx) return;
-    holdLook(m, { m: o, sec: 3, pri: q.call ? 1 : 2, face: !q.call }); if (q.g && R && R.flow && R.has(q.g) && !u.seat) { R.play(m, q.g); if (q.call && ctx.animLive) u.grAt = ctx.animLive.t; } // il l'a déjà salué de loin
+    holdLook(m, { m: o, sec: 3, pri: q.call ? 1 : 2, face: !q.call }); chatLook.say(m, q.text, '', h, q.g); if (q.g && q.call && R && ctx.animLive) u.grAt = ctx.animLive.t; // hélé : il l'a déjà salué de loin
     return;
   }
   const bd = hero ? '' : bondOf(s, q.i, q.to); chatLook(L, m, o, q.text, h, q.g || bd === 'rival' ? 'cold' : bd === 'kin' || bd === 'friend' ? 'warm' : '', q.g);

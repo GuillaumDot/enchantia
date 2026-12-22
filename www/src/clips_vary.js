@@ -15,7 +15,7 @@ export const VARY_CLIPS = {
   nod_curt: { d: 0.6, k: '.15|hd:-.16;.32|hd:.1;.6|hd:0' },
   nod_slow: { d: 1.6, k: '.5|hd:.42 nk:.1 sp:.06;1|hd:.38 nk:.08;1.6|hd:0 nk:0 sp:0' },
   // S'incliner : du buste à peine (le riche, le fier), jusqu'à la taille (le pauvre, le dévot)
-  bow_curt: { d: 1, k: '.3|sp:.15 ch:.1 hd:.22;.6|sp:.14 ch:.1 hd:.2;1|sp:0 ch:0 hd:0' },
+  bow_curt: { d: 1.3, k: '.35|sp:.17 ch:.12 hd:.24;.8|sp:.16 ch:.12 hd:.22;1.3|sp:0 ch:0 hd:0' },
   bow_deep: { d: 2.3, k: K(`.7|hp:0,0,0,0,-.04,-.1 sp:.85 ch:.45 hd:.3 uaR:-.55,-.95,.05 faR:-2.05 uaL:.55,0,.12 faL:-.2 th:-.3 sh:.08;
     1.5|hp:0,0,0,0,-.04,-.1 sp:.85 ch:.45 hd:.3 uaR:-.55,-.95,.05 faR:-2.05 uaL:.55,0,.12 faL:-.2 th:-.3 sh:.08;2.3|hp:0 sp:0 ch:0 hd:0 ua:0 fa:0 th:0 sh:0`) },
   yawn_cover: { d: 2.2, k: K(`.5|${MOUTH} hd:-.3 ch:-.12;1.5|${MOUTH} hd:-.36 ch:-.16;2.2|${R0}`) },

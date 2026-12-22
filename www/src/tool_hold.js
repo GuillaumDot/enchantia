@@ -5,7 +5,7 @@
 import { workTool } from './grip.js';
 
 export const THOLD = Object.freeze({ fade: 0.25, butt: -0.03 }); // s ; talon des outils du kit (m)
-const KEEP = /^(breath_|talk_tool)/, sm = (x) => x * x * (3 - 2 * x), live = (e) => (e && !e.out ? e.D : null);
+const KEEP = /^breath_/, sm = (x) => x * x * (3 - 2 * x), live = (e) => (e && !e.out ? e.D : null);
 
 // F : anim_flow ; u.gripTool : outil imposé (planches) ; G : état de la prise { armed, hand, wk : l'outil monté }. Rend la sorte d'outil, '' si aucun.
 export function toolNow(F, u, G) {

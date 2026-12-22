@@ -8,8 +8,8 @@
 import { MATH_CAPS } from './data_world.js';
 import { getNpc, hash2D } from './state.js';
 import { opinionOf, toneOf } from './npc_bonds.js'; import { toneFor } from './repute.js';
-import { speechGesture, beatAt, listenBeat, noticeOf } from './body_lang.js';
-import { feedFocusFx } from './body_focus.js';
+import { beatAt, listenBeat, noticeOf } from './body_lang.js';
+import { chatLook, feedFocusFx } from './body_focus.js';
 import { startle } from './react_fx.js';
 import { stepNear } from './duo_near.js';
 
@@ -35,8 +35,8 @@ export function stepTalkBody(app, dt, talking) {
   B.pg.x = nm.position.x; B.pg.z = nm.position.z; pu.gaze = B.pg; // le héros regarde celui qui lui parle
   if (full !== B.txt) { // nouvelle réplique : un geste d'ouverture selon ce qu'il dit et ce qu'il pense du héros
     B.txt = full; B.sh = 0; B.spk = true;
-    const tone = toneFor(s, app.talkIdx, toneOf(opinionOf(s, app.talkIdx))), g = speechGesture(full, tone, hash2D(app.talkIdx, full.length, s.day) >>> 0), R = u.rig;
-    if (g && R && R.flow && R.has(g) && !u.duo) R.play(nm, g); // pas pendant que l'objet passe de main en main (duo_fx.js)
+    const tone = toneFor(s, app.talkIdx, toneOf(opinionOf(s, app.talkIdx))), h = hash2D(app.talkIdx, full.length, s.day) >>> 0;
+    chatLook.say(nm, full, tone, h);
   }
   if (sh > B.sh) { const b = beatAt(full, B.sh, sh); if (b) u.nodK = b; B.sh = sh; } // il appuie ses mots
   const spk = sh < full.length;

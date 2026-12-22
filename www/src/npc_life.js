@@ -17,7 +17,7 @@ import { hear, MEET } from './npc_meet.js'; // qui vient parler au héros, et ce
 import { saidFx } from './said_fx.js';
 import { GAZE, gazeStep, torsoOf, aversion } from './body_lang.js';
 import { holdLook, lookOf, sceneLook, circleLook, chatLook, faceOf, pitchStep } from './body_focus.js'; // regard tenu sur l'ouvrage, l'autre, la chose
-import { USE_CLIP } from './room_walk.js'; import { heardAt } from './npc_sense.js';
+import { talkHold } from './hands_free.js'; import { USE_CLIP } from './room_walk.js'; import { heardAt } from './npc_sense.js';
 import { standAt } from './work_fit.js'; import { activeWork } from './work_act.js'; // sa place devant sa chose ; un vrai ouvrage
 
 const FL = MATH_CAPS.FLAGS, N = {}, CM = MATH_CAPS.CELL_M, FIT = { job: false, th: null, near: false, beast: false, dt: 0 }; // FIT : sa place et qui est à portée (gesture.richClip) ; dt : la durée de l'image
@@ -120,7 +120,7 @@ function bark(ctx, L, s, i, n, u, mesh, a, hostile) {
   if (c.fact) hear(s, i, c.fact, 'bark'); // une nouvelle dite au passage : le héros l'a entendue
   const text = gift ? pickBark.alarm('gift', h) : voiced(s, i, said || ((h >>> 9) & 1 && !hostile && c.act !== 'sleep' && c.act !== 'flee' ? hello(s, i) : '') || pickBark({ role: u.role, act: c.act, hour: s.minute / 60, weather: s.weather | 0, hostile, h, mood: moodOf(n), tone: toneFor(s, i, toneOf(opinionOf(s, i))) }), h, { bark: 1 }); // de sa voix, son salut à lui une fois sur deux (voice.js)
   showBark(L.b, mesh, text, hostile);
-  if (!a || a.act !== 'sleep') u.talkT = 2.4;
+  if (!a || a.act !== 'sleep') { u.talkT = 2.4; if (!hostile) chatLook.say(mesh, text, toneFor(s, i, toneOf(opinionOf(s, i))), h); } // la main dit la même chose que la bulle
   L.gap = 2.5;
 }
 
@@ -173,12 +173,12 @@ export function updateNpcLife(ctx, s, p, dt) {
     if (!mesh.visible || u.hide || !u.faction) continue;
     if (d2 > 900) { u.gaze = null; u.near = false; continue; }
     const a = npcActivity(s, i), alive = n.bitFlags & FL.ALIVE, asleep = n.bitFlags & FL.ASLEEP, fight = n.bitFlags & FL.COMBAT || s.combat;
-    if (u.talkT > 0) u.talkT -= dt;
+    if (u.talkT > 0) u.talkT -= dt; if (u.lsT > 0) u.lsT -= dt;
     const base = applyLifeAnim(s, i, n, u, a, u.beast ? null : activityClip(a, i, night)); // humeur u.mood + clip de réaction (life_anim.js)
     const wp = a && a.arrived && !ins && !u.beast && u.role !== 'guard' && /^(work|drink)$/.test(a.act) && !(a.with >= 0) ? workSpot(s, u, mesh, n, a) : null; if (wp) { FIT.job = wp.job; FIT.th = wp.th; FIT.near = !!u.wkN; FIT.beast = !!u.wkB; }
     const clip = u.rig && u.rig.flow ? richClip(base, a, i, s.minute, u.mood, u.bear ? u.bear.trade : undefined, wp ? FIT : undefined) : base; // squelette : le geste précis du métier, du repas, de la veillée (gesture.js)
     if (u.beast) u.act = !alive || fight || u.mood === 'eat' ? null : asleep || (a && a.arrived && a.act === 'sleep') ? 'sleep_curled' : a && a.arrived && a.wat && u.mood !== 'alert' ? ((u.drT = (u.drT ?? ((u.entityId | 0) % 5) * 0.8) + dt) % 4 < 2.8 ? 'drink' : null) : a && a.arrived && a.act === 'rest' ? 'rest' : a && a.act === 'graze' && u.mood !== 'alert' ? 'graze' : null; // beast_gait.js
-    else u.act = !alive || fight ? null : u.talkT > 0 && !/^(fear|mourn|engage)$/.test(u.mood) && !/^(sit_|sleep|beg|pray|mourn|kneel)/.test(clip || '') ? (u.gripS && u.gripS.wk ? 'talk_tool' : u.itS && u.itS.o ? clip : 'talk') : clip; // l'outil reste en main le temps d'une phrase, la caisse aussi
+    else u.act = !alive || fight ? null : talkHold(u, clip); // il parle, il écoute ; à l'ouvrage, à table, il garde sa tenue (hands_free.js)
     L.near.push({ i, mesh, a, d2 });
     const aware = alive && !asleep && !fight && !u.beast;
     sceneLook(u, a, aware, d2, px, pz, dt); // le héros à portée, l'ouvrage (body_focus.js)

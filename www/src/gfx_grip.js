@@ -157,7 +157,8 @@ const first = ANIM_HOOKS.rigFirst, last = ANIM_HOOKS.rigLast;
 ANIM_HOOKS.rigFirst = (R, L) => { rigFirst(R, L); if (first) first(R, L); };
 ANIM_HOOKS.rigLast = (R, L, u, dt, mesh) => { if (last) last(R, L, u, dt, mesh); rigLast(R, L, u, dt, mesh); };
 
-// L'outil du geste en cours (acte ou tenue d'anim_flow) : monté dans la main droite le temps du geste, l'outil de rôle s'efface.
+// L'outil du geste en cours (acte ou tenue d'anim_flow) : monté dans la main droite le temps du geste, l'outil de rôle s'efface. Un
+// geste qui ne prend pas le bras droit (hochement, main gauche libre) laisse l'outil de la tenue en main.
 function work(G, u, R, L) {
   const k = toolNow(R.flow, u, G), B = bones(L), tool = u.look && u.look.tool, sk = L.sock.Socket_HandR; fadeStep(G, G.dt);
   if (k === G.wk && (!G.wo || G.wo.parent === sk)) { if (!G.wo && !G.wx && !k) toolNow.role(G, B.tm, !G.armed && !!(u.itS && u.itS.o)); return; } // l'outil de rôle revient quand l'autre a fini de s'effacer, et que ses bras sont libres
