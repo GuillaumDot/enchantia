@@ -12,7 +12,7 @@ import { flowPlay } from './anim_flow.js';
 import { BUMP, clearSpot } from './bumps.js';
 import { poseOf } from './anim_graph.js';
 
-const FL = MATH_CAPS.FLAGS, CM = MATH_CAPS.CELL_M, B = { x: 0, y: 0, z: 0, yaw: 0, spd: 0, gy: 0 }, CHAIR = 'chair', CL = [0, 0];
+const FL = MATH_CAPS.FLAGS, CM = MATH_CAPS.CELL_M, B = { x: 0, y: 0, z: 0, yaw: 0, spd: 0, gy: 0 }, CHAIR = 'chair', CL = [0, 0], BLINK = 30; // BLINK : images sans être dessiné où il garde son geste (budget d'affichage)
 const flow = (u) => (u.rig && u.rig.flow) || null;
 
 function drop(G, m) { // rendu à sa marche
@@ -24,7 +24,7 @@ function play(m, name) { playAction(m, name); m.userData.actOn = name; m.userDat
 // m veut l'assise key ; ask(R, x, z, rad) remplit la demande (sitAsk). act : son activité ; slot : sa tranche. Rend 1 si le corps est tenu.
 export function sitHold(ctx, s, G, m, i, key, ask, act, slot, dt) {
   const u = m.userData, H = G.sit || (G.sit = new Set()), off = !m.visible; let S = u.sitS; u.sitF = G.sitN; // off : pas dessiné ; on le pose tout de suite, il ne sera pas vu une image debout sur sa case
-  if (off && S) { if (S.key === key && S.ph === 'on') return sitHold.hid(G, m, key); drop(G, m); S = null; }
+  if (off && S) { if (S.key === key && S.ph === 'on') return sitHold.hid(G, m, key); if (S.key !== key || !blink(G, S)) { drop(G, m); S = null; } }
   const fl = s.dv.getUint32(i * 64 + 32, true); if (!(fl & FL.ALIVE) || fl & (FL.COMBAT | FL.DEAD | FL.FLEE)) { if (S) drop(G, m); return 0; }
   if (u.seat && !(S && u.seat === S.P)) return 0; // un autre le porte (roulier, cavalier)
   const want = !S || S.key === key, p = m.position, mv = u.mv;
@@ -37,11 +37,11 @@ export function sitHold(ctx, s, G, m, i, key, ask, act, slot, dt) {
   S.i = i; if (want) { S.act = act; S.slot = slot; }
   return step(ctx, s, G, m, S, want, dt);
 }
-// Pas dessiné (hors champ, budget d'affichage) : assis, il garde sa place (rendu à sa case, son éloignement changeait et il clignotait) ; sinon,
+// Pas dessiné (hors champ, budget d'affichage) : assis, ou pour quelques images, il garde sa place (rendu à sa case, son éloignement changeait et il clignotait) ; sinon,
 // quand on le verra il sera déjà assis.
 sitHold.hid = (G, m, key) => {
   const u = m.userData, S = u.sitS; u.sitD = G.sitN; u.sitF = G.sitN;
-  if (S && S.ph === 'on' && S.key === key && (!u.seat || u.seat === S.P)) { u.seat = S.P; G.drv.add(m); G.held.add(m); return 1; }
+  if (S && S.key === key && (S.ph === 'on' || blink(G, S)) && (!u.seat || u.seat === S.P)) { if (S.ph === 'go') return 0; u.seat = S.P; G.drv.add(m); G.held.add(m); return 1; }
   if (S) drop(G, m); return 0;
 };
 // Où il se retrouve debout : hors des boîtes dures (une caisse contre le banc), sinon la marche l'en éjecterait d'un coup en le reprenant.
@@ -49,12 +49,12 @@ function standAt(ctx, m, S) {
   const A = S.A, B = ctx.hmap && ctx.hmap.bumps, r = Math.min(BUMP.reg, bodyRadius.fromMesh(m) + 0.02); if (!B) return;
   clearSpot.hard(B, A.x, A.z, 2 * A.x - S.R.x, 2 * A.z - S.R.z, r, CL); if (Math.hypot(CL[0] - A.x, CL[1] - A.z) < 0.9) { A.x = CL[0]; A.z = CL[1]; }
 }
-const ground = (ctx, R, y) => (ctx.hmap ? groundSmooth(ctx.hmap, R.fx, R.fz) : y);
+const blink = (G, S) => G.sitN - (S.vis | 0) < BLINK, ground = (ctx, R, y) => (ctx.hmap ? groundSmooth(ctx.hmap, R.fx, R.fz) : y);
 
 function step(ctx, s, G, m, S, want, dt) {
   const u = m.userData, p = m.position, mv = u.mv || (u.mv = { vx: 0, vz: 0, yaw: m.rotation.y, lean: 0, bank: 0 }), R = S.R;
   B.x = p.x; B.y = p.y; B.z = p.z; B.yaw = m.rotation.y; B.spd = u.spd || 0; B.gy = S.A && !ctx.hmap ? S.gy : ground(ctx, S.ph === 'out' && S.A ? { fx: S.A.x, fz: S.A.z } : R, p.y); if (S.ph === 'go') S.gy = p.y;
-  const ph = sitStep(S, want, B, dt);
+  const ph = sitStep(S, want, B, dt); if (m.visible) S.vis = G.sitN;
   if (!ph) { drop(G, m); return 0; }
   if (ph === 'go') { // il vient à pied, s'arrête, se retourne
     u.act = 'idle'; u.faceT = S.face ? S.yaw : undefined; if (S.face) mv.yaw = S.yaw; if (S.sp) { S.sp.tx = undefined; u.spot = S.sp; } return 0;
@@ -77,6 +77,6 @@ sitHold.end = (ctx, s, G, dt) => {
   let n = 0; const H = G.sit || (G.sit = new Set());
   for (const [u, q] of sitHold.ask) { const m = ctx.entityMeshes.get(u.entityId); if (m && m.userData === u && u.sitF !== G.sitN) n += sitHold(ctx, s, G, m, q.i, q.key, q.ask, q.act, Math.floor(s.minute / 20) + q.i, dt); }
   sitHold.ask.clear();
-  for (const m of H) { const u = m.userData, S = u.sitS; if (u.sitF === G.sitN || !S) { if (!S) H.delete(m); continue; } const fl = s.dv.getUint32(S.i * 64 + 32, true); if (!m.visible || !(fl & FL.ALIVE) || fl & (FL.COMBAT | FL.DEAD | FL.FLEE) || (u.seat && u.seat !== S.P)) { drop(G, m); continue; } n += step(ctx, s, G, m, S, false, dt); }
+  for (const m of H) { const u = m.userData, S = u.sitS; if (u.sitF === G.sitN || !S) { if (!S) H.delete(m); continue; } const fl = s.dv.getUint32(S.i * 64 + 32, true); if ((!m.visible && !blink(G, S)) || !(fl & FL.ALIVE) || fl & (FL.COMBAT | FL.DEAD | FL.FLEE) || (u.seat && u.seat !== S.P)) { drop(G, m); continue; } n += step(ctx, s, G, m, S, false, dt); }
   G.sitN = (G.sitN | 0) + 1; G.sitOn = true; return n;
 };

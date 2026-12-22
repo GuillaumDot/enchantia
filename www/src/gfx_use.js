@@ -31,8 +31,12 @@ export function seatUsers(ctx, s, G, dt = 1 / 60) {
   const U = s.wt && s.wt.use; let n = 0; if (!G.sitN) G.sitN = 1;
   if (U && U.on.size) {
     const slot = new Map(); // places déjà prises sur chaque objet (dans l'ordre où l'on s'est assis)
+    const sides = new Map(); // le côté du banc que chacun occupe déjà : son voisin se lève, il ne glisse pas à sa place
     for (const [i, on] of U.on) {
-      const m0 = meshOf(ctx, s, i); if (m0 && !m0.visible) n += sitHold.hid(G, m0, on[0] * 2 + on[1]); // hors de vue : découvert, il sera déjà assis
+      const m = meshOf(ctx, s, i), key = on[0] * 2 + on[1]; if (m && !m.visible) n += sitHold.hid(G, m, key); // hors de vue : découvert, il sera déjà assis
+      const S = m && m.userData.sitS; if (S && S.side !== undefined && S.key === key) sides.set(on[0], sides.get(on[0]) | 1 << S.side);
+    }
+    for (const [i, on] of U.on) {
       const m = meshOf(ctx, s, i), o = m && m.visible ? seatOf.thing(s, on[0]) : null, f = o && footOf(o.k); if (!f) continue;
       const [px, py, pz, r, sx, sz, sy] = pose(ctx, s, o), c = Math.cos(r), sn = Math.sin(r);
       const x0 = f.x0 * sx, x1 = f.x1 * sx, z0 = f.z0 * sz, z1 = f.z1 * sz, cx = (x0 + x1) / 2, cz = (z0 + z1) / 2, lx = x1 - x0, lz = z1 - z0, alongX = lx >= lz;
@@ -42,13 +46,14 @@ export function seatUsers(ctx, s, G, dt = 1 / 60) {
       if (on[1] === 1) yaw = alongX ? Math.PI / 2 : 0; // couché dans la longueur
       else if (Math.max(lx, lz) < 1.3 * Math.min(lx, lz)) yaw = Math.atan2(qx - cx, qz - cz); // caisse, tonneau : tourné vers d'où il vient
       else { // banc, tronc, plateau : de côté, au bord qui donne sur sa case, deux places dans la longueur
-        const L = Math.max(lx, lz), sd = alongX ? Math.sign(qz - cz) || 1 : Math.sign(qx - cx) || 1, edge = Math.max(0, (alongX ? lz : lx) / 2 - 0.18), off = (k === 0 ? -1 : 1) * L * 0.22;
+        const L = Math.max(lx, lz), sd = alongX ? Math.sign(qz - cz) || 1 : Math.sign(qx - cx) || 1, edge = Math.max(0, (alongX ? lz : lx) / 2 - 0.18), S0 = m.userData.sitS, T = sides.get(on[0]) | 0; const side = S0 && S0.side !== undefined && S0.key === on[0] * 2 + on[1] ? S0.side : T === 3 ? k & 1 : T & 1; sides.set(on[0], T | 1 << side); Q.side = side; const off = (side ? 1 : -1) * L * 0.22;
         if (alongX) { ax += off; az += sd * edge; yaw = sd > 0 ? 0 : Math.PI; } else { az += off; ax += sd * edge; yaw = sd > 0 ? Math.PI / 2 : -Math.PI / 2; }
       }
       const so = (shapeOf(o.k) || { socks: {} }).socks, lying = on[1] === 1, q = (lying && so.lie) || so.sit, y = py + (q ? q[1] * sy : f.seat || 0.45); // l'assise du modèle au centimètre (sock_sit, sock_lie), sinon celle de l'emprise
       Q.x = px + ax * c + az * sn; Q.z = pz - ax * sn + az * c; Q.y = lying ? y : y - HIP; Q.yaw = r + yaw; Q.hi = true; // couché : sur le dos (sleep_bed), comme sur un lit
       O.x = px; O.z = pz; O.rot = r; O.x0 = x0; O.x1 = x1; O.z0 = z0; O.z1 = z1;
       n += sitHold(ctx, s, G, m, i, on[0] * 2 + on[1], (R, fx, fz, rad) => sitAsk(Q, lying, O, fx, fz, rad, R), (s.rt && s.rt[i] && s.rt[i].act) || '', Math.floor(s.minute / 20) + i, dt);
+      const S1 = m.userData.sitS; if (S1 && S1.key === on[0] * 2 + on[1]) S1.side = Q.side; Q.side = undefined;
     }
   }
   n += sitHold.end(ctx, s, G, dt); // la pièce ouverte, et ceux qui se relèvent
