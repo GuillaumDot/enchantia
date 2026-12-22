@@ -87,9 +87,12 @@ const fork = (t) => { // poteau indicateur à l'embranchement du sentier sur la 
   const c = t.path;
   for (let k = 4; k < c.length >> 1; k++) for (const sd of [1, -1]) { // au plus près de la route, sur une case libre
     const i = ((c.length >> 1) - k) * 2, j = Math.max(0, i - 4), dx = c[i] - c[j], dy = c[i + 1] - c[j + 1], l = Math.hypot(dx, dy) || 1;
-    const x = c[i] - dy / l * 1.6 * sd, y = c[i + 1] + dx / l * 1.6 * sd; if (at(x, y) <= TC.CLEAR) { P(t, 'signpost', x, y, Math.atan2(dx, dy)); t.props[t.props.length - 1].fork = (c.length >> 1) - k; return; }
+    const x = c[i] - dy / l * 1.6 * sd, y = c[i + 1] + dx / l * 1.6 * sd; if (at(x, y) > TC.CLEAR) continue;
+    const old = t.props.find((q) => q.fork !== undefined); P(t, 'signpost', x, y, Math.atan2(dx, dy)); const q = old ? Object.assign(old, t.props.pop()) : t.props[t.props.length - 1];
+    q.fork = (c.length >> 1) - k; return;
   }
 };
+layoutSites.fork = fork; // sentier retracé (settle_trail.all) : le même poteau, au nouvel embranchement
 const lot = (t, x, y, rot, key, sx = 1) => { fillRect(Math.round(x), Math.round(y), 1, TC.LOT); t.lots.push({ x: Math.round(x), y: Math.round(y), rot, key, sx }); };
 
 const BUILD = {

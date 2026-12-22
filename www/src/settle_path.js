@@ -13,7 +13,7 @@ import { probe } from './settle_land.js';
 import { footOf } from './foot.js';
 
 const INF = 1e9, WET = 5e8, D8 = [[1, 0], [0, 1], [-1, 0], [0, -1], [1, 1], [-1, 1], [-1, -1], [1, -1]], SIDE = [[1, 0], [0, 1], [-1, 0], [0, -1]];
-const COST = { farm: 7, yard: 3, prop: 14, fence: 9, wall: 3.5, back: 4, edge: 0.7, wave: 0.9, slope: 45, ford: 16, span: 5, far: 9 }; // ce que coûte une case (herbe = 1) ; far : plus longue passerelle
+const COST = { farm: 7, yard: 3, prop: 14, fence: 9, wall: 3.5, back: 4, edge: 0.7, wave: 0.9, slope: 45, ford: 16, span: 5, far: 9, fill: 2 }; // ce que coûte une case (herbe = 1) ; far : plus longue passerelle
 let F = null; // le bourg en cours : grille de travail
 
 function field(t, wet) { // grille de travail d'un bourg : coûts (lus à la demande), objets, clôtures, réseau de la place
@@ -47,10 +47,11 @@ function cost(i) { // ce que coûte la case i ; INF : on n'y passe pas ; WET : e
   if (c === TC.LOT || c === TC.WALL || planted(x, y)) v = INF;
   else if (F.wet(x, y) === 1) v = WET;
   else {
-    const p = probe(x, y); if (p.wet === 1 || p.wet === 2 || (p.wet && Math.hypot(x - F.t.x, y - F.t.y) > F.t.r + 5)) v = WET;
+    const p = probe(x, y), fill = p.wet && c >= TC.TOWN && c < TC.ROAD; // terrain de bourg remblayé sur l'eau (quai d'un port, îlot) : on y marche
+    if (!fill && (p.wet === 1 || p.wet === 2 || (p.wet && Math.hypot(x - F.t.x, y - F.t.y) > F.t.r + 5))) v = WET;
     else if (c >= TC.ROAD) v = 0.6;
     else {
-      v = 1 + wave(x, y) * COST.wave;
+      v = 1 + wave(x, y) * COST.wave + (fill ? COST.fill : 0);
       if (c === TC.FARM) v += COST.farm; else if (c === TC.YARD) v += COST.yard;
       if (o & 1) v += COST.prop; if (o & 4) v += COST.back; if (o & 2) v += COST.fence;
       else if (c <= TC.TOWN && near((dx, dy) => { const k = idx(x + dx, y + dy); return (k >= 0 && F.obj[k] & 2) || cellAt(x + dx, y + dy) === TC.FARM; })) v *= COST.edge; // le long d'une clôture, au bord d'un champ
@@ -144,9 +145,11 @@ pathFrom.all = (towns, roads, wet) => {
     for (let u = 0; u < l; u += 0.4) for (const o of r.wide ? [-1, 0, 1] : [-0.5, 0.5]) { const x = Math.round(p[0] + (q[0] - p[0]) * u / l - (q[1] - p[1]) / l * o), y = Math.round(p[1] + (q[1] - p[1]) * u / l + (q[0] - p[0]) / l * o); if (held.has(KEY(x, y)) && (cellAt(x, y) < TC.TOWN || cellAt(x, y) === TC.FARM)) put(x, y, TC.ROAD); }
   }
   for (const t of towns) {
-    if (!t.ask) continue;
+    const ends = []; for (const r of roads) for (const [key, i] of [[r.a, 0], [r.b, r.cells.length - 2]]) if (key === t.key) ends.push([r.cells[i], r.cells[i + 1]]);
+    if (!t.ask) { if (!ends.length || !(t.r > 0)) continue; t.ask = []; }
     for (const q of t.ask) if (q.open) { const p = q.open(); if (p) { q.x = p[0]; q.y = p[1]; } }
-    field(t, wet); if (t.plan) postern(t);
+    field(t, wet); for (const [x, y] of ends) { const k = idx(x, y); if (k >= 0 && !F.net[k]) pathFrom(t, x, y, { k: 'road' }); } // chaque route arrive jusqu'à la place
+    if (t.plan) postern(t);
     t.ask.sort((a, b) => Math.hypot(a.x - t.x, a.y - t.y) - Math.hypot(b.x - t.x, b.y - t.y)); // du plus près au plus loin : les suivants s'y greffent
     for (const q of t.ask) { const P = pathFrom(t, q.x, q.y, q); if (q.done) q.done(P); }
     delete t.ask;

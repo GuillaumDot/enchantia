@@ -48,7 +48,7 @@ const BUILD = {
   harbor(t, a0, wall) { // bassin : quai côté bourg, barque au mouillage, filets et tonneaux de salaison
     const tav = t.lots.find((l) => l.loc === 'tavern_port'), s = spot(t, 5, tav ? Math.atan2(tav.y - t.y, tav.x - t.x) : a0, t.r + 6, 'shore', tav ? 0.06 : 0.03); if (!s) return null;
     disk(s.x, s.y, 7, TC.TOWN); water(s, 5, t.id); link(t, s, 5.5, wall, 'harbor');
-    const qx = s.x - s.dx * 5.6, qy = s.y - s.dy * 5.6; disk(qx, qy, 1.6, TC.PLAZA); // quai en terre battue
+    const qx = s.x - s.dx * 5.6, qy = s.y - s.dy * 5.6; disk(qx - s.dx * 1.2 - s.dy * 1.4, qy - s.dy * 1.2 + s.dx * 1.4, 0.8, TC.TOWN); disk(qx, qy, 1.6, TC.PLAZA); // quai en terre battue, remblayé jusque sous la lanterne
     P(t, 'boat_row', s.x + s.dy * 2, s.y - s.dx * 2, s.a + 0.6); P(t, 'boat_row', s.x - s.dx * 1.5 - s.dy * 2.6, s.y - s.dy * 1.5 + s.dx * 2.6, s.a - 1.1);
     for (const sd of [-1, 1]) P(t, 'laundry_line', qx - s.dy * sd * 3.4, qy + s.dx * sd * 3.4, s.a); // filets qui sèchent
     P(t, 'prop_barrel_02', qx - s.dy * 1.6, qy + s.dx * 1.6); P(t, 'prop_crate', qx + s.dy * 1.6 - s.dx * 0.6, qy - s.dx * 1.6 - s.dy * 0.6, 0.5); P(t, 'prop_lantern', qx - s.dx * 1.2 - s.dy * 1.4, qy - s.dy * 1.2 + s.dx * 1.4);

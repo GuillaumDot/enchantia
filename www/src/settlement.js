@@ -23,6 +23,7 @@ import { gardens } from './settle_garden.js';
 import { fillGardens } from './garden_fill.js';
 import { groves } from './settle_grove.js';
 import { pathFrom } from './settle_path.js';
+import { trail } from './settle_trail.js';
 export const TC = T0;
 const DEFS = [ // x, y : emplacement de principe (le site réel est cherché autour) ; r en cases (1 case = 2 m) ; need : ce que le lieu attend du pays ; o = écarts au gabarit KIND
   { key: 'brumeval', name: 'Brumeval', kind: 'city', x: 58, y: 50, r: 24, need: { river: 1, meadow: 1 }, locs: ['market', 'temple', 'tavern', 'smithy', 'barracks', 'prison', 'bathhouse'], feat: ['orchard', 'pasture', 'pond'] },
@@ -110,6 +111,7 @@ layoutSites(SETTLEMENTS, ROADS); // auberge-relais, camps, autel, repaire (settl
 layoutFeats(SETTLEMENTS, KIND); // mares, port, vergers, pâtures, chantier de coupe, mine, tour de guet (settle_feat.js)
 layoutKits(SETTLEMENTS, KIND); // motifs selon le pays : bûcheron, bergerie, chapelle et cimetière, moulin, rucher, donjon (settle_kits.js)
 layoutCorons(SETTLEMENTS, SITES); // une mine, un coron : les maisonnettes des mineurs près du carreau (settle_coron.js)
+trail.all(SITES, layoutSites.fork, townWet); // sentiers des lieux-dits qui trempaient : leur vrai tracé, autour de tout ce qui est posé (settle_trail.js)
 pathFrom.all(SETTLEMENTS, ROADS, townWet); // tout est posé : les sentiers des bourgs, d'un seul réseau avec la place (settle_path.js)
 for (const t of SETTLEMENTS) if (!t.plan) villagePlan.wear(t); // place au contour irrégulier, grand-rue élargie par tronçons, croisements usés (settle_village.js)
 layRoad.mend(ROADS); // jonctions des sentiers sur les routes : chaussée sans trou, même sur l'eau
