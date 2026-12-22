@@ -143,7 +143,7 @@ export function stepSquad(s) {
     if (d > 24) { const c = tr[Math.max(0, tr.length - 1 - TRACE.back)], f = spot(s, c[0], c[1], rank, i); setNpc(s, i, { gridX: f[0], gridY: f[1] }); moved++; return; } // perdu : il reparaît sur la trace du héros
     const [gx, gy] = seatAt(s, S, rank, walk4.length, o === 'defend', form), dg = Math.max(Math.abs(n.gridX - gx), Math.abs(n.gridY - gy)), near = dg <= 1 && d <= (o === 'defend' ? 1 : 2);
     if (dg === 0 || (near && (form === 'back' || o === 'defend' || busy(s, gx, gy, i))) || (s.tick + i) % ((d > 6 ? 2 : 4) + ((n.posture | 0) % 3 ? 2 : 0))) return; // baissé : il avance à pas comptés (squad_sense.js)
-    if (d > TRACE.far) { const q = trace.next(tr, n.gridX, n.gridY); if (q && walk(s, i, q[0], q[1])) { moved++; return; } } // distancé : par où le héros est passé
+    if (d > TRACE.far) { const q = trace.next(tr, n.gridX, n.gridY); if (q && walk(s, i, q[0], q[1])) { moved++; return; } const f = q && trace.next(tr, n.gridX, n.gridY, (x, y) => occupantAt(s, x, y, i) >= 0); if (f && f !== q && walk(s, i, f[0], f[1])) { moved++; return; } } // distancé : par où le héros est passé
     if (walk(s, i, gx, gy)) moved++;
   });
   return moved;

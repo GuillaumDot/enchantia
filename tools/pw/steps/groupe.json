@@ -1,0 +1,34 @@
+[
+ {
+  "at": [
+   36,
+   55
+  ],
+  "hour": 11,
+  "wait": 14,
+  "eval": "Promise.all(['state','data_world','kin_know'].map((m) => import('./src/' + m + '.js'))).then(([S, D, K]) => { const FL = D.MATH_CAPS.FLAGS, p = S.getNpc(s, s.playerIdx, {}), sp = (n, e) => { const i = S.dispatchIntent(s, { type: 'spawn', npc: { faction: 0, ageLife: 3, level: 5, hp: 120, maxHp: 120, ...n } }), x = s.ext[i] || (s.ext[i] = { perks: [], traits: [], inv: {}, gear: { weapon: 'fists', armor: null }, spells: {}, points: 0 }); Object.assign(x, { follow: 1, inv: { bandage: 2 } }, e); if (!(n.bitFlags & FL.BEAST)) K.noteTalk(s, i, 'who'); return i; }; const g = (w, a) => ({ weapon: w, armor: a || null, off: null, head: null }); window.__m = [sp({ gridX: p.gridX - 1, gridY: p.gridY }, { gear: g('sword_iron', 'leather_bronze') }), sp({ gridX: p.gridX - 1, gridY: p.gridY + 1 }, { gear: g('bow_wood'), inv: { arrow: 20, bandage: 1 } }), sp({ gridX: p.gridX, gridY: p.gridY + 1 }, { gear: g('spear_iron') }), sp({ gridX: p.gridX + 1, gridY: p.gridY + 1, bitFlags: FL.BEAST, beastVar: 0, hp: 60, maxHp: 60 }, { tamed: 1 })]; const h = s.ext[s.playerIdx]; h.inv = { ...h.inv, bandage: 3, axe_iron: 1, helm_hood: 1, shield_wood: 1, bread: 3 }; S.setNpc(s, window.__m[2], { injuryFlags: 32, hp: 70 }); app.hint = ''; return window.__m; })"
+ },
+ {
+  "wait": 3,
+  "eval": "import('./src/ui_squad.js').then((U) => { document.querySelectorAll('.hud-mate')[0].click(); return s.squad.sel; })",
+  "shot": "/tmp/cap/groupe_ordres.png"
+ },
+ {
+  "eval": "import('./src/ui_squad.js').then((U) => { const b = [...document.querySelectorAll('.sq-fm button')].map((x) => x.textContent), r = document.querySelector('.sq-panel').getBoundingClientRect(), P = document.querySelector('.sq-panel'); U.openSquad(app, false); return [b, r.top, r.bottom, P.scrollHeight, P.clientHeight]; })",
+  "win": "kin"
+ },
+ {
+  "wait": 1,
+  "eval": "document.querySelectorAll('.mg-sack').length",
+  "shot": "/tmp/cap/groupe_fiche.png"
+ },
+ {
+  "eval": "(() => { const b = [...document.querySelectorAll('.win button, #win button, button')].find((x) => /Arme|Épée|arme/.test(x.textContent) && x.closest('.sh-box, section')); if (b) b.click(); return b ? b.textContent : null; })()",
+  "wait": 0
+ },
+ {
+  "wait": 1,
+  "eval": "document.querySelectorAll('.mg-row').length",
+  "shot": "/tmp/cap/groupe_equiper.png"
+ }
+]

@@ -16,6 +16,7 @@ const deeds = (r) => [r.fell && `${r.fell} à terre`, r.dealt && `${r.dealt} dé
 
 // end : le bilan de feedTale, ou null. Retourne true si la carte est montrée (la bannière se tait).
 export function fightEnd(app, end) {
+  if (app.hud && app.hud.reticle) { app.hud.pending = null; app.hud.reticle.style.display = 'none'; } // plus personne à viser
   if (!end || !end.blood || end.k === 'lost' || typeof document === 'undefined' || !app.hud || !app.hud.root) return false;
   close(app); const s = app.state, w = taleWords(end), F = (app.fend = { root: el('div', 'fend ' + end.k, app.hud.root) }), box = F.root;
   box.onpointerdown = (e) => e.stopPropagation(); box.onpointerup = (e) => e.stopPropagation(); box.onclick = () => close(app);

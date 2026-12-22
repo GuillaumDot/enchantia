@@ -49,11 +49,12 @@ export function trace(S, x, y) {
   return tr;
 }
 // Prochaine case de la trace pour qui se tient en (x, y) : celle d'après s'il est dessus ou à côté, sinon la plus proche. null : pas de trace utile.
-trace.next = (tr, x, y) => {
+// taken(x, y) : quelqu'un s'y tient ; on vise alors la première case libre au-delà, à contourner.
+trace.next = (tr, x, y, taken = null) => {
   let bk = -1, bd = 99;
   for (let k = tr.length - 1; k >= 0; k--) {
     const c = Math.max(Math.abs(tr[k][0] - x), Math.abs(tr[k][1] - y));
-    if (c <= 1) return tr[c === 0 ? Math.min(tr.length - 1, k + 1) : k];
+    if (c <= 1) { let j = c === 0 ? Math.min(tr.length - 1, k + 1) : k; if (taken) while (j < tr.length - 1 && taken(tr[j][0], tr[j][1])) j++; return tr[j]; }
     if (c < bd) { bd = c; bk = k; }
   }
   return bk >= 0 ? tr[bk] : null;
