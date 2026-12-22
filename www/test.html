@@ -2801,6 +2801,34 @@ await test('Cœur headless : frontière étanche, monde complet déterministe, l
   const r = await M.save.saveLocalTlv(a); assert(r.size < C.SIM.SAVE_MAX, 'sauvegarde ' + r.size);
   setNpc(a, 3, { maxHp: 0 }); assert(/PV/.test(C.worldCheck(a)), 'worldCheck voit un état corrompu');
 });
+await test('Fluidité : l\'ouvrage d\'une minute réparti sur ses dix pas, une fois par minute, d\'un coup à minuit', async () => {
+  const C = M.sim_core || await import(SRC + 'sim_core.js'), s = createWorldState(4242); M.collide.installCollide(s, M.grid.getCell); C.populateWorld(s, { name: 'Veilleur' });
+  s.minute = 600; s.sub = 0; const seen = []; let cur = s.mindCur | 0; // le tour des esprits (stepMind) avance une fois par minute, à son pas
+  const run = (n) => { for (let k = 0; k < n; k++) { C.simTick(s); M.state.drainSimEvents(s); if ((s.mindCur | 0) !== cur) { cur = s.mindCur | 0; seen.push([s.minute, s.sub]); } } };
+  run(39); assert(seen.length === 3 && seen.every(([m, p], i) => m === 601 + i && p === 4), 'une fois par minute, au pas 4 : ' + JSON.stringify(seen));
+  run(1); s.minute = 700; seen.length = 0; run(9); assert(!seen.length, 'l\'heure a sauté (sommeil) : la minute laissée en plan est abandonnée'); run(5); assert(seen.length === 1 && seen[0][0] === 701, 'puis tout reprend');
+  s.minute = 1439; s.sub = 9; seen.length = 0; run(1); assert(s.minute === 0 && seen.length === 1 && seen[0][1] === 0, 'nouveau jour : tout dans le même pas, la partie est sauvée juste après'); run(9); assert(seen.length === 1, 'et rien deux fois');
+});
+await test('Fluidité : une ombre par sorte d\'objet et par modèle, corps d\'un seul dessin, un squelette par corps', async () => {
+  const T = await import('./vendor/three.module.min.js'), GS = await import(SRC + 'gfx_shadow.js'), RF = await import(SRC + 'rig_fuse.js'), GP = await import(SRC + 'gfx_passes.js');
+  const box = () => new T.BoxGeometry(1, 1, 1), mat = (o) => new T.MeshStandardMaterial(o), mesh = (m) => new T.Mesh(box(), m || mat());
+  const inst = new T.InstancedMesh(box(), mat(), 2), tint = new T.InstancedMesh(box(), mat(), 2); tint.setColorAt(0, new T.Color(1, 0, 0));
+  const kinds = [mesh(), inst, tint, new T.SkinnedMesh(box(), mat())].map(GS.shadowKind); assert(new Set(kinds).size === 4 && kinds.every((k) => k >= 0), 'une sorte par façon de dessiner : ' + kinds);
+  assert(GS.shadowKind(mesh(mat({ alphaTest: 0.5 }))) === -1 && GS.shadowKind(mesh(mat({ color: 0xff0000 }))) === kinds[0], 'feuillage découpé : le chemin de three ; la couleur ne compte pas');
+  assert(GS.thinPiece('hm_gloves') && GS.thinPiece('hm_beard_long') && !GS.thinPiece('hm_cloak') && !GS.thinPiece('hm_robe'), 'ce qui colle au corps ne jette pas d\'ombre, la cape si');
+  const root = new T.Group(), a = mesh(), b = mesh(), leaf = mesh(mat({ alphaTest: 0.5 })), one = mesh(mat({ side: T.DoubleSide })); b.position.x = 3; b.scale.x = -1; root.add(a, b, leaf, one); root.updateMatrixWorld(true);
+  const sh = GS.shadowMerge(root, [a, b, leaf, one]), g = sh.fused[0] && sh.fused[0].geometry; assert(sh.fused.length === 1 && sh.own.has(leaf) && sh.own.has(one) && !sh.own.has(a) && !sh.own.has(b), 'murs fondus, feuillage et pièce seule gardent la leur');
+  g.computeBoundingBox(); assert(Math.abs(g.boundingBox.max.x - 3.5) < 1e-6 && g.index.count === 72, 'à leur place dans le modèle'); assert(sh.fused[0].layers.mask === GS.SHADOW_ONLY && GS.shadowMerge(root, [a]) === sh, 'calque de l\'ombre seule ; une fois par modèle');
+  const p = g.attributes.position, V = (i) => new T.Vector3().fromBufferAttribute(p, g.index.getX(i)), out = (k, cx) => { const A = V(k), n = V(k + 1).sub(A).cross(V(k + 2).sub(A)); return n.dot(A.sub(new T.Vector3(cx, 0, 0))) > 0; };
+  for (let k = 0; k < 72; k += 3) assert(out(k, k < 36 ? 0 : 3), 'faces vers le dehors, même pour une pièce retournée : ' + k);
+  // corps : six morceaux -> un dessin ; un membre perdu -> les morceaux restants
+  const bones = [new T.Bone(), new T.Bone()], sk = () => new T.Skeleton(bones, [new T.Matrix4(), new T.Matrix4()]), body = new T.Group(), sm = mat(), k0 = sk(); body.add(...bones);
+  const names = ['Mesh_Torso', 'Mesh_Head', 'Mesh_ArmL', 'Mesh_ArmR', 'Mesh_LegL', 'Mesh_LegR'];
+  for (const n of names) { const q = box(), c = q.attributes.position.count; q.setAttribute('skinIndex', new T.BufferAttribute(new Uint8Array(c * 4), 4)); q.setAttribute('skinWeight', new T.BufferAttribute(new Float32Array(c * 4).fill(0.25), 4)); const o = new T.SkinnedMesh(q, sm); o.name = n; o.bind(n === 'Mesh_Head' ? sk() : k0, new T.Matrix4()); body.add(o); }
+  assert(RF.fuseBody(body) === null, 'deux squelettes : pas de fonte'); assert(GP.sleepWhenHidden.oneSkeleton(body) === 1, 'mêmes os, même pose de repos : un seul squelette');
+  const f = RF.fuseBody(body), vis = () => names.map((n) => +body.getObjectByName(n).visible).join(''); assert(f && f.visible && vis() === '000000' && f.geometry.index.count === 216 && f.skeleton === k0, 'un dessin pour six');
+  assert(RF.fuseBody(body) === f, 'rhabillé : le même maillage'); RF.fuseBody.split(body, 2); assert(!f.visible && vis() === '111011', 'bras droit perdu : ' + vis()); RF.fuseBody(body); assert(!f.visible && vis() === '111011', 'toujours perdu après un rhabillage'); RF.fuseBody.split(body, 0); assert(f.visible && vis() === '000000', 'entier de nouveau');
+});
 await test('Fluidité : résolution adaptative, écran à 30 images, êtres hors champ au repos, île peuplée sans chunk entier', async () => {
   const P = await import(SRC + 'gfx_perf.js'), run = (ctx, fps, sec, cb) => { for (let i = 0; i < fps * sec; i++) P.stepPerf(ctx, 1 / fps, cb); };
   const a = { tier: 2 }; P.createPerfMonitor(a); const seen = []; a.perf.apply = (k) => seen.push(k); let tiers = 0;
@@ -4539,7 +4567,7 @@ await test('Raisons d\'être : registre lisible, vraie chaîne alimentaire, band
   const back = A.toCivil(s, mem[0], 0, 0); assert(back === Tn.id && getNpc(s, mem[0]).bitFlags & FL.CIVIL && s.ext[mem[0]].grp === undefined, 'le déserteur rentre chez lui');
   // branchements : le cœur fait tourner les causes, les besoins et la vie ne nourrissent plus les groupes inscrits
   const sc = await src('sim_core'), nd = await src('needs'), lf = await src('life'), hd2 = await src('herd');
-  assert(/installCauses\(s\)/.test(sc) && /stepCauses\(s, clk\)/.test(sc) && /recOf\(s, e\.grp\)/.test(nd) && /crisis === 'bandits' \|\| crisis === 'wolves'/.test(lf) && /!e\.kind && s\.w && s\.w\.cz/.test(hd2), 'branchements');
+  assert(/installCauses\(s\)/.test(sc) && /stepCauses\(s, at\(3\)\)/.test(sc) && /recOf\(s, e\.grp\)/.test(nd) && /crisis === 'bandits' \|\| crisis === 'wolves'/.test(lf) && /!e\.kind && s\.w && s\.w\.cz/.test(hd2), 'branchements');
   assert(C.worldCheck(s) === '', C.worldCheck(s));
   const sv = await M.save.saveLocalTlv(s); assert(sv.size < C.SIM.SAVE_MAX, 'sauvegarde ' + sv.size);
 });
@@ -4756,7 +4784,7 @@ await test('Livres et écrits : lettres de chacun, gens de plume, textes tirés 
   assert(JSON.stringify(b.w.wr) === JSON.stringify(s.w.wr) && JSON.stringify(b.w.av) === JSON.stringify(s.w.av) && b.ext[p].inv[key] === 1, 'sauvegarde');
   // branchements
   const sc = await src('sim_core'), inv = await src('ui_inventory'), np = await src('npc_routine');
-  assert(/populateWritings\(s\)/.test(sc) && /installWritings\(s\)/.test(sc) && /stepWritings\(s, clk\)/.test(sc) && /openReader\(app, key\)/.test(inv) && /e\.go\)\) continue/.test(np), 'branché dans le cœur, le sac, les routines');
+  assert(/populateWritings\(s\)/.test(sc) && /installWritings\(s\)/.test(sc) && /stepWritings\(s, at\(3\)\)/.test(sc) && /openReader\(app, key\)/.test(inv) && /e\.go\)\) continue/.test(np), 'branché dans le cœur, le sac, les routines');
   // lecture vue dans le monde : forme de l'objet, geste du héros, plan de caméra demandé au fil caméra, page animée
   const GR = await import(SRC + 'gfx_read.js'), Ge = await import(SRC + 'gesture.js'), rd = await src('ui_read'), gr = await src('gfx_read');
   assert(GR.formOf('wr_map_3') === 'map' && GR.formOf('wr_grim_1') === 'book' && GR.formOf('wr_jrn_2') === 'book' && GR.formOf('wr_let_4') === 'scroll' && GR.formOf('paper') === 'scroll', 'forme : carte, livre, rouleau');
@@ -5629,7 +5657,7 @@ await test('Cerveau commun : chaque habitant choisit ses actes parmi les verbes 
   assert(I.npcChoices(s, nb).some((o) => o.k === 'doing') && I.npcChoose(s, nb, 'doing').text.includes(Mi.mindLine(s, nb).replace(/[.!?…]$/, '')) && /vendre/.test(Mi.mindLine(s, nb)), 'on peut lui demander ce qu\'il fait');
   delete s.mind[nb]; s.mindSet.delete(nb);
   const pra = await src('practice'), rt = await src('npc_routine'), sc = await src('sim_core'), qs = await src('quests');
-  assert(/e\.by == null \|\| e\.by === p/.test(pra) && /stepNpcRoutines\.drive/.test(rt) && /stepNpcRoutines\.hold/.test(rt) && /stepMind\(s, clk\)/.test(sc) && /questOffer\.taken/.test(qs), 'branchements : récolte d\'un habitant sans XP pour le héros, routine, cœur, quêtes');
+  assert(/e\.by == null \|\| e\.by === p/.test(pra) && /stepNpcRoutines\.drive/.test(rt) && /stepNpcRoutines\.hold/.test(rt) && /stepMind\(s, at\(4\)\)/.test(sc) && /questOffer\.taken/.test(qs), 'branchements : récolte d\'un habitant sans XP pour le héros, routine, cœur, quêtes');
   s.minute = 420; M.state.drainSimEvents(s); const ev = {}; let kinds = new Set();
   for (let k = 0; k < 4800; k++) { C.simTick(s); for (const e of M.state.drainSimEvents(s)) { ev[e.t] = (ev[e.t] | 0) + 1; if (e.t === 'mind') kinds.add(e.k); } } // 8 heures de jeu
   assert(ev.mind >= 20 && kinds.size >= 3 && ev.npc_quest >= 1 && ev.npc_trade >= 3 && C.worldCheck(s) === '', '8 h de jeu : ' + JSON.stringify(ev) + ' ' + [...kinds]);
@@ -8432,7 +8460,7 @@ await test('Mémoire du monde : un acte devient un souvenir (auteur, victime, fa
   MF.feedMemo(s, [{ t: 'care', a, d: x, k: 'bandage' }]); assert(MM.feelOf(s, x, a) > 0, 'soigné : il lui en sait gré');
   MM.remember(s, 'rob', a, x, { noWit: 1 }); const wr = MM.remember.wrongs(s); assert(wr.some((w) => w[0] === x && w[1] === a && w[2] === 'rob') && !wr.some((w) => w[0] === me || w[1] === me), 'torts graves entre habitants pour les assassins (le héros à part) : ' + JSON.stringify(wr));
   const r = await M.save.saveLocalTlv(s), s2 = await M.save.loadLocalTlv(r.bytes); assert(s2.w.mo.L.length === s.w.mo.L.length && JSON.stringify(s2.w.mo.L[0]) === JSON.stringify(s.w.mo.L[0]), 'sauvegardé tel quel');
-  assert(/stepMemory\(s, clk\)/.test(await src('sim_core')) && /installMemory\(s\)/.test(await src('sim_core')) && /stepMemoryDay\(s\)/.test(await src('sim_core')) && /commit\.mem/.test(await src('repute')), 'branché au cœur');
+  assert(/stepMemory\(s, at\(6\)\)/.test(await src('sim_core')) && /installMemory\(s\)/.test(await src('sim_core')) && /stepMemoryDay\(s\)/.test(await src('sim_core')) && /commit\.mem/.test(await src('repute')), 'branché au cœur');
 });
 await test('Mémoire du monde : questions nées des situations (proche tué, vol, vie sauvée, promesse), réponses qui pèsent (prix, rancune, faveur), habitants qui se demandent des comptes', async () => {
   const MM = M.memo, AS = M.asks, AD = M.asks_do, IN = await import(SRC + 'interact_npc.js'), s = await memoWorld(), me = s.playerIdx;
@@ -10047,7 +10075,7 @@ await test('Les habitants s\'échangent vraiment des infos en se croisant : nouv
   assert(X.stepCross(s, 0) === 0, 'rien hors des tournées'); for (let k = 0; k < 12 && !TC.carried(s, c).includes(t4.i); k++) { X.stepCross(s, 1); const q = s._cxq.length; X.stepCross(s, 0); assert(s._cxq.length <= Math.max(0, q - 2 * X.CROSS.step), 'les paires causent quelques-unes par pas, jamais toutes dans la même image'); for (let z = 0; z < 60; z++) X.stepCross(s, 0); s.minute += 10; } // une seule tournée suffit : chacun dit ce que l'autre ignore
   assert(TC.carried(s, c).includes(t4.i), 'la tournée des passants : toutes les 10 minutes, ceux qui se croisent causent');
   assert(!TC.carried(s, c).includes(t5.i), 'on ne vient pas annoncer à quelqu\'un sa propre disparition');
-  assert(/stepCross\(s, clk\)/.test(await src('sim_core')), 'branché dans simTick');
+  assert(/stepCross\(s, at\(7\)\)/.test(await src('sim_core')), 'branché dans simTick');
 });
 // <<< tests réserve des PNJ
 // >>> tests sommations
@@ -10455,7 +10483,7 @@ await test('Premier regard : mise, crasse, armes, corps et rang jugés par chacu
   const mg = MT.mettleOf(s, dog); assert(mg.love >= BH.HEART.love && mg.of === me && BH.heartMood(s, dog, getNpc(s, dog, {}), s.ext[dog], mg) === 'happy' && /toi/.test(BH.heartLine(s, 'Rex', mg, false)), 'le compagnon l\'aime ' + JSON.stringify(mg));
   // branchements : le cœur de la sim, le rendu, le dialogue, le jugement
   const [sc, gc, inpc, jd] = await Promise.all(['sim_core', 'gfx_carry', 'interact_npc', 'judge'].map(src));
-  assert(/installImpress\(s\)/.test(sc) && /stepRegards\(s, clk\)/.test(sc) && /stepRegardsFx\(ctx, s, dt\)/.test(gc) && /lookChoices\(s, i, mode\)/.test(inpc) && /judge\.mettle/.test(jd), 'branchements');
+  assert(/installImpress\(s\)/.test(sc) && /stepRegards\(s, at\(5\)\)/.test(sc) && /stepRegardsFx\(ctx, s, dt\)/.test(gc) && /lookChoices\(s, i, mode\)/.test(inpc) && /judge\.mettle/.test(jd), 'branchements');
 });
 // <<< tests regards
 // >>> tests fidélité
