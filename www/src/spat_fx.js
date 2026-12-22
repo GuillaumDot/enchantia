@@ -7,14 +7,14 @@ import { plateOf } from './ui_plate.js';
 import { focusOn } from './gfx_shots.js';
 import { faceToward } from './loco.js';
 import { spatChoices, spatChoose } from './spat_hero.js';
+import { scene } from './npc_spat.js';
 
 const N = {};
 const meshOf = (app, s, i) => (i >= 0 && i < s.npcCount ? app.ctx.entityMeshes.get(getNpc(s, i, N).entityId) : null);
-const GEST = { threat: 'point', jab: 'taunt', last: 'arms_crossed', yield: 'shrug', back: 'step_back' }; // la bourrade : événement « shove » (anim_live.js)
 
 // Il se tourne vers l'autre et pose le geste par-dessus ce que fait le corps (anim_flow.js).
 function play(app, s, e) {
-  const m = meshOf(app, s, e.a), o = meshOf(app, s, e.b), g = GEST[e.k], R = m && m.visible && m.userData.rig && m.userData.rig.flow ? m.userData.rig : null;
+  const m = meshOf(app, s, e.a), o = meshOf(app, s, e.b), g = scene.GEST[e.k], R = m && m.visible && m.userData.rig && m.userData.rig.flow ? m.userData.rig : null;
   if (!R || !g) return;
   if (o) faceToward(m, o.position.x, o.position.z);
   try { R.play(m, g); } catch (err) { /* geste absent du modèle : la réplique suffit */ }
@@ -26,7 +26,7 @@ export function feedSpatFx(app, ev) {
   const me = s.playerIdx;
   for (const e of ev) {
     if (e.t !== 'spat') continue;
-    play(app, s, e);
+    if (e.at === undefined) play(app, s, e); // une phrase à dire : le geste vient avec elle, à son tour (e.at, said_fx.js)
     if (!e.hero || e.b !== me || e.k !== 'threat') continue;
     const menu = spatChoices(s); if (!menu) continue;
     const n = getNpc(s, e.a, N), pl = plateOf(s, e.a); focusOn(app, e.a, 3, 2.4, { up: 0.4 });

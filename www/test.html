@@ -1153,6 +1153,12 @@ Object.assign(EXPORTS, {
   gear_pack: 'gearPack',
   gfx_gear_show: 'gearShow' });
 // <<< équipement modelé
+// >>> rencontres : listes ajoutées à part, pour ne pas heurter les lignes partagées (tools/addmod.mjs)
+CORE.push('npc_halt'); ALL.push('npc_halt', 'said_fx');
+Object.assign(EXPORTS, {
+  npc_halt: 'HALT haltPair stepHalt',
+  said_fx: 'SAID saidFx' });
+// <<< rencontres
 const assert = (c, m) => { if (!c) throw new Error(m || 'assertion'); };
 async function test(name, fn) { try { await fn(); results.push([true, name]); } catch (e) { results.push([false, name, e && (e.stack || e.message) || String(e)]); } }
 const src = (m) => (globalThis.__readSrc ? globalThis.__readSrc(m) : fetch(SRC + m + '.js').then((r) => r.text()));
@@ -1436,7 +1442,7 @@ await test('PNJ vivants : emploi du temps, marche vers le travail, sommeil, paus
   const n = getNpc(s, smith); a = R.npcActivity(s, smith);
   assert(a.act === 'sleep' && n.gridX === 10 && n.gridY === 10 && n.bitFlags & FL.ASLEEP, 'rentré dormir');
   s.minute = 10 * 60; setNpc(s, p, { gridX: 9, gridY: 10 }); const before = getNpc(s, smith);
-  for (let t = 0; t < 60; t++) { s.tick++; R.stepNpcRoutines(s); }
+  for (let t = 0; t < 30; t++) { s.tick++; R.stepNpcRoutines(s); } // 3 à 4 s, puis il reprend sa route (npc_halt.js)
   const after = getNpc(s, smith); assert(after.gridX === before.gridX && after.gridY === before.gridY && !(after.bitFlags & FL.ASLEEP), 'pause pour parler');
   const L = await import(SRC + 'npc_life.js'), B = await import(SRC + 'npc_barks.js');
   assert(L.activityClip({ act: 'work', role: 'smith', arrived: true }, 0, false) === 'forge_hammer' && L.activityClip({ act: 'sleep', arrived: true }, 0, true) === 'sleep_curled', 'clips');
@@ -4848,6 +4854,64 @@ await test('Rencontres : un inconnu vient voir le héros selon son caractère, l
   assert(!TK.knows(s, b, c), 'un habitant d\'ailleurs est un inconnu');
   const pair = NW.chatOf(s, b, c, 5); assert(pair && pair[0] && pair[1].startsWith('Je viens ' + ST.deP(7)), 'inconnus : ' + (pair && pair.join(' / ')));
   ec.town = t0; assert(MT.takeSaid(s).every((q) => q.text && q.t <= s.tick), 'file des bulles');
+});
+await test('Haltes : deux qui se parlent s\'arrêtent face à face puis repartent, chaque phrase a son destinataire et son heure, le héros est abordé de face et jamais cerné, la dispute cesse quand l\'un s\'en va, assis on cause aussi (npc_halt.js, said_fx.js)', async () => {
+  const im = async (m) => M[m] || await import(SRC + m + '.js'), H = await im('npc_halt'), RT = await im('npc_routine'), MT = await im('npc_meet'), SP = await im('npc_spat'), RW = await im('room_walk'), IT = await im('interiors'), NB = await im('npc_bonds'), HP = H.haltPair, X0 = 300; // au sec, loin des bourgs
+  const world = (g = 91) => { const s = createWorldState(g); s.day = 3; s.minute = 600; s.events = []; s.walls = new Set(); s.blocked = (x, y, me) => { if (s.walls.has(x + ',' + y)) return true; if (me === undefined) return false; for (let j = 0; j < s.npcCount; j++) { if (j === me) continue; const n = getNpc(s, j, {}); if (n.gridX === x && n.gridY === y) return true; } return false; }; s.playerIdx = spawn(s, { gridX: X0, gridY: X0 + 6, bitFlags: FL.PLAYER, level: 3 }); s.ext[s.playerIdx] = { perks: [], traits: [], inv: {}, gear: {}, spells: {}, points: 0 }; return s; };
+  const civ = (s, x, y, wx, wy, e = {}) => { const i = spawn(s, { gridX: X0 + x, gridY: X0 + y, faction: 1, bitFlags: FL.CIVIL, ageLife: 3, level: 1, primaryDisc: 4, copper: 30, moral: 120 }); s.ext[i] = Object.assign({ home: [X0 + x, X0 + y], work: [X0 + wx, X0 + wy], wf: [X0 + wx + 1, X0 + wy] }, e); return i; };
+  const at = (s, i) => { const n = getNpc(s, i, {}); return [n.gridX - X0, n.gridY - X0]; }, gap = (s, i, j) => { const a = at(s, i), b = at(s, j); return Math.max(Math.abs(a[0] - b[0]), Math.abs(a[1] - b[1])); };
+  const go = (s, k, f) => { for (let t = 0; t < k; t++) { s.tick++; const e0 = s.events.length; RT.stepNpcRoutines(s); if (f) f(t); H.stepHalt(s, e0); } };
+  // 1. deux passants en sens inverse à deux cases : l'un fait un pas, ils se font face le temps dit, puis chacun reprend sa route
+  let s = world(), a = civ(s, -1, 0, 30, 0), b = civ(s, 1, 0, -30, 0); go(s, 1);
+  assert(gap(s, a, b) === 2 && HP(s, a, b, 60, 'cross') && s.events.at(-1).t === 'talk_halt' && HP.with(s, a) === b && HP.with(s, b) === a, 'la halte à deux');
+  go(s, 40); const pa = at(s, a).join(), pb = at(s, b).join(), A1 = RT.npcActivity(s, a); go(s, 15);
+  assert(gap(s, a, b) === 1 && at(s, a).join() === pa && at(s, b).join() === pb, `un pas l'un vers l'autre, puis plus un geste des pieds : ${pa} / ${pb}`);
+  assert(A1.act === 'talk' && A1.arrived && A1.with === b && A1.fx === getNpc(s, b, {}).gridX && A1.fy === getNpc(s, b, {}).gridY, 'face à face : ' + JSON.stringify(A1));
+  go(s, 170); assert(HP.with(s, a) < 0 && RT.npcActivity(s, a).act === 'work' && at(s, a)[0] > 1 && at(s, b)[0] < -1, 'ils reprennent leur route : ' + at(s, a) + ' / ' + at(s, b));
+  // jamais au combat, endormi, attelé, sous la menace, loin du héros, à travers un mur, ni à trois ; un tiers qui s'en va libère l'autre
+  const no = (f, why) => { s = world(); a = civ(s, -1, 0, 30, 0); b = civ(s, 1, 0, -30, 0); go(s, 1); f(); assert(!HP(s, a, b, 60, 'cross') && HP.with(s, a) < 0, why); };
+  no(() => { s.combat = {}; }, 'combat'); no(() => setNpc(s, b, { bitFlags: FL.CIVIL | FL.ALIVE | FL.ASLEEP }), 'endormi'); no(() => setNpc(s, b, { bitFlags: FL.CIVIL | FL.ALIVE | FL.COMBAT }), 'il se bat'); no(() => { s.ext[a].cart = 4; }, 'attelé');
+  no(() => { s.th = []; s.th[b] = { st: 1 }; }, 'menacé'); no(() => setNpc(s, s.playerIdx, { gridX: X0 + 90 }), 'loin du héros'); no(() => M.grid.setCell(s.grid, X0, X0, ((3 << 10) | (1 << 20)) >>> 0), 'un mur entre eux'); no(() => { s.rt[a].in = 1; }, 'l\'un dedans, l\'autre dehors');
+  s = world(); a = civ(s, 0, 0, 30, 0); b = civ(s, 1, 0, -30, 0); const c = civ(s, 2, 0, 0, 30); go(s, 1); assert(HP(s, a, b, 60, 'cross') && !HP(s, b, c, 60, 'cross') && HP(s, a, b, 9999, 'cross') && s.rt[a].halt.t <= s.tick + H.HALT.max, 'une causerie à la fois, bornée en durée');
+  setNpc(s, b, { gridX: X0 + 9 }); go(s, 40); assert(HP.with(s, a) < 0 && at(s, a)[0] > 0, 'l\'autre n\'est plus là : il s\'en va');
+  // les événements des autres fils (troc, cadeau, vente) : même halte
+  for (const e of [{ t: 'gift', idx: 1, from: 2, item: 'bread', n: 1 }, { t: 'barter', a: 1, b: 2, give: 'x', gn: 1, take: 'y', tn: 1 }, { t: 'npc_trade', idx: 1, from: 2, c: 4 }]) { s = world(); a = civ(s, 0, 0, 30, 0); b = civ(s, 1, 0, -30, 0); go(s, 1); go(s, 1, () => s.events.push(e)); assert(HP.with(s, 1) === 2 && s.rt[1].halt.why === e.t, 'halte : ' + e.t); }
+  // 2. chaque paire a son heure : la file enchaînée par npc_cross est remise à l'heure de chacune, avec le destinataire ; partis, ils se taisent
+  s = world(); a = civ(s, 0, 0, 30, 0); b = civ(s, 1, 0, -30, 0); const d = civ(s, 4, 6, 30, 6), e = civ(s, 5, 6, -30, 6); s._mt = { who: -1, to: -1, met: new Map(), told: new Set(), next: 1e9, q: [] }; go(s, 1);
+  const t0 = s.tick + 1; go(s, 1, () => { [[a, 'Salut !', 0], [b, 'Salut à toi.', 26], [d, 'Beau temps.', 52], [e, 'Ma foi.', 78]].forEach(([i, text, dt]) => s._mt.q.push({ i, text, t: s.tick + dt })); s.events.push({ t: 'cross', a, b, line: 'Salut !', reply: 'Salut à toi.' }, { t: 'cross', a: d, b: e, line: 'Beau temps.', reply: 'Ma foi.' }); });
+  const Q = s._mt.q, of = (i) => Q.find((q) => q.i === i); assert(Q.length === 4 && of(a).to === b && of(b).to === a && of(d).to === e && of(e).to === d, 'chaque phrase sait à qui elle parle');
+  assert(of(d).t - t0 <= 12 && of(b).t - of(a).t === MT.MEET.reply && of(e).t - of(d).t === MT.MEET.reply && HP.with(s, d) === e && s.rt[d].halt.t > of(e).t, 'la deuxième paire n\'attend plus la première : ' + Q.map((q) => q.t - t0));
+  setNpc(s, e, { gridX: X0 + 20 }); s.tick += 90; assert(MT.takeSaid(s).map((q) => q.i).join() === [a, b].join() && !s._mt.q.length, 'trop loin l\'un de l\'autre : la phrase est jetée');
+  // 3 et 6. la prise de bec : même halte, le geste de chacun vient avec sa phrase, l'un après l'autre
+  s = world(84); a = civ(s, 0, 2, 30, 2, { tmp: 1 }); b = civ(s, 1, 2, 30, 2, { tmp: 3 }); setNpc(s, a, { copper: 2 }); s._mt = { who: -1, to: -1, met: new Map(), told: new Set(), next: 1e9, q: [] }; go(s, 1);
+  go(s, 1, () => SP.scene(s, a, b, 1)); const E = s.events.filter((x) => x.t === 'spat'); assert(E.length >= 2 && HP.with(s, a) === b && s.rt[a].halt.why === 'spat', 'ils s\'arrêtent pour se prendre de bec : ' + JSON.stringify([E, s.rt[a], s.rt[b]]));
+  assert(E.every((x, k) => !k || x.at - E[k - 1].at === MT.MEET.reply) && E.every((x) => { const q = s._mt.q.find((y) => y.t === x.at && y.i === x.a); return q && q.to === x.b && q.g === SP.scene.GEST[x.k]; }), 'un geste par phrase, à son tour : ' + E.map((x) => x.k + ' ' + (x.at - s.tick)));
+  if (E.at(-1).k === 'shove') { const sh = () => s.events.some((x) => x.t === 'shove'); assert(!sh(), 'la bourrade attend sa phrase'); s.tick = E.at(-1).at; SP.stepSpats(s, 0); assert(sh(), 'et vient avec elle'); }
+  const SF = await import(SRC + 'said_fx.js'), FO = await import(SRC + 'body_focus.js'), toy = (i, x, z, act = 'idle') => { const pl = [], u = { entityId: i + 1, faction: 1, act, spd: 0, look: {}, rig: { flow: {}, has: () => true, play: (m, g) => pl.push(g) } }; return { m: { position: { x, y: 0, z }, rotation: { y: 0 }, scale: { y: 1 }, userData: u, visible: true, parent: {} }, u, pl }; };
+  const TA = toy(a, 0, 0), TB = toy(b, 1.3, 0), em = new Map([[a + 1, TA.m], [b + 1, TB.m]]), L = { near: [] }, ctx = { entityMeshes: em }; s.tick = E[0].at; TB.u.spd = 1; SF.saidFx(ctx, L, s, 0.1);
+  assert(!TA.pl.length, 'elle attend que l\'autre soit arrêté'); TB.u.spd = 0; SF.saidFx(ctx, L, s, 0.1); assert(TA.pl.join() === SP.scene.GEST[E[0].k] && TA.u.fcs.m === TB.m && TB.u.fcs.m === TA.m && TA.u.talkT > 0 && !TB.pl.length, 'puis le geste vient avec la phrase, les yeux dans les yeux : ' + TA.pl);
+  // 4. le héros abordé : hélé de loin, l'autre se place devant lui, parle, reste 3 à 4 s et reprend sa route ; deux personnes au plus arrêtées
+  s = world(); const me = s.playerIdx, v = civ(s, 0, 0, 0, -30); setNpc(s, me, { gridX: X0, gridY: X0 + 5 }); MT.stepMeet(s); setNpc(s, me, { gridY: X0 + 6 }); go(s, 1, () => MT.stepMeet(s));
+  Object.assign(s._mt, { who: v, to: me, k: 'curious', f: null, until: s.tick + 600, called: 0, nr: 0 }); let met = null, left = 0; for (let k = 0; k < 400 && !met; k++) go(s, 1, () => { if (MT.stepMeet(s)) met = at(s, v); });
+  const call = s._mt.q.find((q) => q.call), say = s._mt.q.find((q) => q.meet); assert(call && call.to === me && call.g === 'wave' && say && say.to === me && call.t < say.t - 20, 'il le hèle avant d\'arriver : ' + JSON.stringify(s._mt.q));
+  assert(met && met[1] === 7 && Math.abs(met[0]) <= 1, 'il se place devant le héros, qui marchait vers le sud : ' + met); s._mt.next = 1e9;
+  for (let k = 0; k < 120; k++) { go(s, 1); if (!left && at(s, v).join() !== met.join()) left = k; } assert(left >= MT.MEET.stay - 5 && left <= 60, 'sans dialogue, il s\'en va après 3 à 4 s : ' + left);
+  s = world(); const five = [[-1, 5], [0, 5], [1, 5], [-1, 6], [1, 6]].map(([x, y], k) => civ(s, x, y, k % 2 ? 40 : -40, y)); let most = 0, st = five.map(() => 0), prev = five.map((i) => at(s, i).join());
+  go(s, 150, (t) => { let n = 0; five.forEach((i, k) => { const p = at(s, i).join(); if (p === prev[k] && gap(s, i, s.playerIdx) <= 1) { st[k]++; if (st[k] > 28) n++; } else st[k] = 0; prev[k] = p; }); most = Math.max(most, n); }); assert(most >= 1 && most <= H.HALT.crowd && five.every((i) => gap(s, i, s.playerIdx) > 1), 'deux personnes au plus arrêtées pour lui, et pas longtemps : ' + most);
+  s = world(); const w = civ(s, 1, 6, 40, 6); s._tc = new Map([[w, { open: 1, go: 0 }]]); go(s, 120); assert(gap(s, w, s.playerIdx) === 1, 'dialogue ouvert : il reste');
+  // 5. la veillée : assis sur un banc (u.seat, pas « arrivé »), on est du cercle ; sans meuble, tourné vers l'âtre, les autres ou le milieu
+  const S1 = toy(20, 0, 0, 'sit_tavern'), S2 = toy(21, 2, 0, 'sit_tavern'), S3 = toy(22, 1, 2, 'sit_tavern'); for (const q of [S1, S2, S3]) q.u.seat = {}; const ring = { near: [S1, S2, S3].map((q) => ({ mesh: q.m, a: { act: 'social', arrived: false } })), dt: 0.1 }; let eyes = 0;
+  for (let k = 0; k < 300; k++) { FO.circleLook(ring); if (S1.u.wk) eyes++; } assert(eyes > 60 && eyes < 300, 'assis, il regarde ses voisins : ' + eyes); FO.chatLook(ring, S1.m, S2.m, 'Belle nuit.', 5, ''); assert(S3.u.fcs && S3.u.fcs.m === S1.m, 'et le cercle écoute celui qui parle');
+  const s5 = world(), rm = IT.ROOMS.find((r) => r.in && (r.free || []).length > 1), nude = { ...rm, items: [] }, k1 = RW.pickSpot(s5, 1, nude, 'social'); assert(!k1.use && k1.x === rm.x && k1.y === rm.y, 'sans meuble ni compagnie : tourné vers le milieu de la pièce');
+  s5.rt = []; s5.rt[2] = { rw: { rid: rm.id, to: rm.free[1] } }; const k2 = RW.pickSpot(s5, 1, nude, 'social'); assert(k2.x === rm.free[1][0] && k2.y === rm.free[1][1], 'vers celui qui est là'); const k3 = RW.pickSpot(s5, 1, { ...nude, items: [{ use: 'hearth', cx: 1, cy: 2, rot: 0 }] }, 'sleep'); assert(k3.x === k3.to[0] && k3.y === k3.to[1], 'par terre pour dormir : inchangé');
+  const nl = await src('npc_life'); assert(/it\.a\.arrived \|\| it\.mesh\.userData\.seat/.test(nl) && /L\.chatLast/.test(nl) && /saidFx\(ctx, L, s, dt\)/.test(nl), 'la causerie du feu admet les assis et change de paire');
+  // 3. la dispute de deux rivaux attend qu'ils soient arrêtés, et cesse dès que l'un s'éloigne
+  const THREE = await import('./vendor/three.module.min.js'), TM = await import(SRC + 'talk_more.js'), HK = (await import(SRC + 'anim_blend.js')).ANIM_HOOKS, bone = (nm, par, y) => { const o = new THREE.Bone(); o.name = nm; o.position.y = y; par.add(o); return o; };
+  const doll = (i, x) => { const mesh = new THREE.Object3D(), root = new THREE.Object3D(), pl = []; mesh.add(root); mesh.position.set(x, 0, 0); const hp = bone('Hips', root, 0.9), ch = bone('Chest', bone('Spine', hp, 0.1), 0.2); bone('Head', bone('Neck', ch, 0.25), 0.1); for (const sd of ['L', 'R']) { bone('Foot_' + sd, bone('LowerLeg_' + sd, bone('UpperLeg_' + sd, hp, -0.05), -0.43), -0.41); bone('Hand_' + sd, bone('LowerArm_' + sd, bone('UpperArm_' + sd, ch, 0.2), -0.3), -0.27); }
+    const R = { flow: { act: null, stance: null, lc: { m: 0, p: [1, 0, 0], ph: 0 } }, fu: null, lo: 'idle', has: () => true, play(m, n) { pl.push(n); } }, u = Object.assign(mesh.userData, { entityId: i + 1, spd: 0, lodNear: true, rig: R, bodyK: { load: 0, tire: 0, drunk: 0, cold: 0, side: 0, limp: 0, peg: 0, armL: 0, armR: 0, legL: 0, legR: 0, low: 0, ill: 0 } }), LL = { root, mixer: null }; return { mesh, u, pl, step(k) { for (let n = 0; n < k; n++) { HK.rigPre(R, LL); HK.rigPost(R, LL, u, 1 / 30, mesh); } } }; };
+  const s6 = createWorldState(43); let ra = -1, rb = -1; for (let i = 1; i < 60 && ra < 0; i++) for (let j = i + 1; j < 60; j++) { s6.ext[i] = { town: 1 }; s6.ext[j] = { town: 1 }; if (NB.bondOf(s6, i, j) === 'rival') { ra = i; rb = j; break; } } for (let k = 0; k < 2; k++) spawn(s6, { gridX: 3, gridY: 3 });
+  const X = doll(ra, 0), Y = doll(rb, 2.4); new THREE.Object3D().add(X.mesh, Y.mesh); const both = (k) => { for (let n = 0; n < k; n++) { X.step(1); Y.step(1); } }; X.u.spd = 1.3; TM.feedP2({ state: s6, ctx: { entityMeshes: new Map([[ra + 1, X.mesh], [rb + 1, Y.mesh]]) } }, [{ t: 'cross', a: ra, b: rb }]); both(30);
+  assert(X.u.agS && !X.pl.length, 'encore en marche : ils ne se disputent pas'); X.u.spd = 0; both(45); assert(X.pl.length === 1 && Y.pl.length === 1 && X.u.fcs.face && X.u.fcs.m === Y.mesh, 'arrêtés, face à face : la dispute commence'); Y.mesh.position.x = 4; both(2); assert(!X.u.agS && !Y.u.agS && X.pl.length === 1, 'à plus de 3,5 m, elle cesse');
 });
 // <<< tests parole des PNJ
 // >>> tests patience des PNJ

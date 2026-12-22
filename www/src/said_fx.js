@@ -1,0 +1,37 @@
+// www/src/said_fx.js — Les phrases que les gens se disent (rendu), une par une : la bulle, les corps et les mains. File du cœur : npc_meet
+// .takeSaid (phrases annotées par npc_halt.stepHalt : to, g) et npc_halt.haltPair.mute (hors de portée d'oreille : le geste sans la bulle).
+// Celui qui parle attend que les deux corps soient arrêtés, 1,2 s au plus ; puis chatLook les tourne l'un vers l'autre, le geste vient avec la
+// phrase. Le héros, lui, n'est ni déplacé ni tourné par une phrase (sauf la rencontre : npc_meet). Hélé de loin : un geste de la main.
+import { takeSaid } from './npc_meet.js';
+import { haltPair } from './npc_halt.js';
+import { bondOf } from './npc_bonds.js';
+import { showBark } from './npc_barks.js';
+import { chatLook, holdLook } from './body_focus.js';
+
+export const SAID = Object.freeze({ wait: 1.2, near: 3.2, far: 6.5, still: 0.35, talk: 2.4 }); // s d'attente au plus ; m entre deux arrêtés ; m au-delà : la bulle seule ; m/s ; s de parole
+const dist = (a, b) => Math.hypot(a.position.x - b.position.x, a.position.z - b.position.z);
+
+// Une image (npc_life.updateNpcLife). L : ctx.npcLife (b : bulles, near : PNJ proches, said : phrases en attente d'être dites).
+export function saidFx(ctx, L, s, dt) {
+  const W = L.said || (L.said = []), of = (i) => (i >= 0 && i < s.npcCount ? ctx.entityMeshes.get(s.dv.getUint32(i * 64, true)) : null);
+  for (const q of takeSaid(s)) W.push({ q, t: 0 });
+  for (const q of haltPair.mute(s)) W.push({ q, t: 0 });
+  for (let k = 0; k < W.length; k++) {
+    const w = W[k], q = w.q, m = of(q.i), o = of(q.to), pair = m && o && m.visible && o.visible && !s.combat && !q.call && q.i !== s.playerIdx && q.to !== s.playerIdx;
+    if (pair && (w.t += dt) < SAID.wait && (m.userData.spd > SAID.still || o.userData.spd > SAID.still || dist(m, o) > SAID.near)) continue; // il finit son pas
+    W.splice(k--, 1); if (m && m.visible && q.text) say(ctx, L, s, q, m, o && o.visible ? o : null);
+  }
+}
+
+function say(ctx, L, s, q, m, o) {
+  const u = m.userData, hero = q.i === s.playerIdx || q.to === s.playerIdx, h = q.i * 31 + q.text.length;
+  if (!q.mute) showBark(L.b, m, q.text);
+  u.talkT = SAID.talk; if (!(u.fgT > 4)) u.fgT = 4; // pas de petit geste d'attente par-dessus la phrase
+  if (!o || s.combat || dist(m, o) > (q.call ? 99 : SAID.far)) return;
+  if (hero && !q.meet) { // la main de celui qui parle, les yeux sur l'autre ; le héros reste où il est, tourné où il veut
+    const R = u.rig; if (q.i === s.playerIdx) return;
+    holdLook(m, { m: o, sec: 3, pri: q.call ? 1 : 2, face: !q.call }); if (q.g && R && R.flow && R.has(q.g) && !u.seat) { R.play(m, q.g); if (q.call && ctx.animLive) u.grAt = ctx.animLive.t; } // il l'a déjà salué de loin
+    return;
+  }
+  const bd = hero ? '' : bondOf(s, q.i, q.to); chatLook(L, m, o, q.text, h, q.g || bd === 'rival' ? 'cold' : bd === 'kin' || bd === 'friend' ? 'warm' : '', q.g);
+}
