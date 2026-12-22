@@ -9526,6 +9526,12 @@ await test('Puits : de vraies sources qui se vident et se remplissent ; la cruch
   s.weather = 0; s.w.cl.dry = 0; const k0 = W.stepWellsHour(s); s.w.cl.dry = 12; const k1 = W.stepWellsHour(s); s.w.cl.dry = 0; s.weather = 2; const k2 = W.stepWellsHour(s); s.weather = 0;
   assert(k0 > 0 && k1 < k0 * 0.2 && k2 > k0, 'la nappe rend l\'eau : moins en sécheresse, plus sous la pluie : ' + [k0, k1, k2].map((v) => v.toFixed(2)));
   const HH = [...H.hhOf(s).values()], h = HH.find((q) => q.who >= 0 && q.L.length >= 2 && !M.tavern_meal.dinerOf(s, q.who)); assert(HH.length >= 60 && h, 'des foyers au puits : ' + HH.length);
+  { // une maison loin de toute eau : son puits bâti la sert dès l'heure suivante ; détruit, il ne la sert plus
+    let c = null; for (let k = 0; k < 4000 && !c; k++) { const x = -400 + (k % 63) * 13, y = -400 + ((k / 63) | 0) * 13; if (A.every((q) => Math.hypot(q.x - x, q.y - y) > W.WELL.reach + 12) && M.grid.checkClearance(s.grid, x, y, 3) && !W.waterNear(s, x, y, W.WELL.water + 2)) c = [x, y]; } assert(c, 'une case loin de l\'eau');
+    const i = h.L[0], e = s.ext[i], hs = e.house, hm = e.home, m0 = s.minute, k = H.houseKey({ house: c }); e.house = c; e.home = c; s.minute = m0 + 60; assert(!H.hhOf(s).has(k), 'sans eau à portée : pas de corvée');
+    const pl = M.building.placeModule(s, -1, 'well', c[0] + 3, c[1], { free: true }); s.minute = m0 + 120; assert(pl.ok && H.hhOf(s).has(k), 'puits bâti : le foyer y va'); s.structures[pl.sidx - 1].broken = true; s.minute = m0 + 180; assert(!H.hhOf(s).has(k), 'puits détruit : il n\'y va plus');
+    e.house = hs; e.home = hm; s.minute = m0; delete s.ext[-1];
+  }
   const j = h.L.find((q) => q !== h.who) ?? h.who, nj = getNpc(s, j), e = s.ext[j]; setNpc(s, j, { gridX: e.home[0], gridY: e.home[1] });
   const v0 = H.jarOf(s, h.k), t = H.quench(s, j, getNpc(s, j), e, 60); assert(t === 0 && H.jarOf(s, h.k) === v0 - H.HOME.sip, 'chez lui, il boit à la cruche');
   H.takeJar(s, h.k, H.jarOf(s, h.k)); assert(H.quench(s, j, getNpc(s, j), e, 60) === 60 && H.quench(s, j, getNpc(s, j), e, 999) === H.HOME.cap, 'cruche vide : la soif reste (bornée hors-champ)');
@@ -11234,8 +11240,10 @@ await test('HUD besoins / combat : Soif, Faim, Sommeil à droite du portrait du 
     const n = getNpc(s, k, {}), rows = bars[idx][0].children;
     assert(vis(bars[idx][0]) && !vis(bars[idx][1]), 'hors combat ' + idx + ' : besoins visibles, initiative masquée');
     assert(rows.length === 3 && w(rows[0]) === B.needFill(n.thirst) + '%' && w(rows[1]) === B.needFill(n.hunger) + '%' && w(rows[2]) === B.needFill(n.fatigue) + '%', 'hors combat ' + idx + ' : soif, faim, sommeil = vraies valeurs');
-    assert(!vis(hud.portraits[idx].querySelector('.pp-hp')), 'hors combat ' + idx + ' : barre de vie masquée');
+    assert(vis(hud.portraits[idx].querySelector('.pp-hp')), 'hors combat, blessé ' + idx + ' : sa vie reste visible');
   }
+  H.updateHud(hud, Object.assign({}, view, { party: party.map((m) => (m.name ? Object.assign({}, m, { hp: m.maxHp }) : m)) }));
+  assert([0, 1].every((i) => !vis(hud.portraits[i].querySelector('.pp-hp')) && vis(bars[i][0])), 'hors combat, indemne : la barre de vie cède la place aux besoins'); H.updateHud(hud, view);
   assert(bars[0][0].children[1].classList.contains('warn') && bars[0][0].children[2].classList.contains('crit') && bars[1][0].children[1].classList.contains('crit'), 'alerte sobre : gêne puis grave');
   assert(w(bars[1][0].children[0]) === '100%' && w(bars[0][0].children[0]) === '80%', 'valeurs propres à chacun (allié hydraté 100 %, héros 80 %)');
   H.updateHud(hud, Object.assign({}, view, { inCombat: true }));
@@ -11246,7 +11254,7 @@ await test('HUD besoins / combat : Soif, Faim, Sommeil à droite du portrait du 
   }
   assert(hud.portraits[1].querySelector('.pp-hp b').style.width === '50%', 'combat : vie de l\'allié 20/40');
   H.updateHud(hud, view);
-  assert(vis(bars[0][0]) && !vis(bars[0][1]) && vis(bars[1][0]) && !vis(bars[1][1]) && !vis(hud.portraits[0].querySelector('.pp-hp')), 'fin du combat : retour aux besoins');
+  assert(vis(bars[0][0]) && !vis(bars[0][1]) && vis(bars[1][0]) && !vis(bars[1][1]) && vis(hud.portraits[0].querySelector('.pp-hp')), 'fin du combat : retour aux besoins, la vie du blessé avec');
   root.remove(); cssL.remove();
 });
 // <<< tests hud besoins combat

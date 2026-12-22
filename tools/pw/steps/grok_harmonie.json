@@ -1,0 +1,80 @@
+[
+ {
+  "at": [
+   64,
+   99
+  ],
+  "hour": 11,
+  "wait": 16,
+  "eval": "Promise.all([import('./src/state.js'),import('./src/gameplay.js'),import('./src/grid.js')]).then(async ([STATE,GAMEPLAY,GRID]) => { const me = s.playerIdx, p = STATE.getNpc(s, me, {}); s.ext[me].inv = {}; let w = -1; for (let i = 0; i < s.npcCount; i++) { const n = STATE.getNpc(s, i, {}), e = s.ext[i] || {}; if (n.bitFlags & 1 && n.bitFlags & 256 && !(n.bitFlags & 32768) && (n.beastVar & 3) === 0 && !e.kind && !e.tamed && !e.boss) { w = i; break; } } let c = null; for (const [dx, dy] of [[2, 0], [0, 2], [-2, 0], [0, -2], [2, 1]]) if (!c && !s.blocked(p.gridX + dx, p.gridY + dy)) c = [p.gridX + dx, p.gridY + dy]; STATE.setNpc(s, w, { gridX: c[0], gridY: c[1], hunger: 0, hp: STATE.getNpc(s, w, {}).maxHp, bitFlags: 257 }); s.ext[w].grp = 9999; if (s.eco) delete s.eco[w]; app.ctx.needsResync = true; window.__w = w; app.hint = ''; const it = GAMEPLAY.findInteraction(s); return [w, c, it && it.kind, it && it.label, it && it.menu && it.menu.map((m) => m.label)]; })"
+ },
+ {
+  "wait": 1,
+  "eval": "Promise.all([import('./src/gameplay.js'),import('./src/interact_fx.js')]).then(async ([GAMEPLAY,INTERACTFX]) => { const it = GAMEPLAY.findInteraction(s); return [it && it.label, INTERACTFX.actInteract(app, it)]; })"
+ },
+ {
+  "wait": 2,
+  "shot": "OUT/loup_menu.png"
+ },
+ {
+  "eval": "(() => { const b = [...document.querySelectorAll('button')].filter((x) => x.offsetParent && !x.disabled).find((x) => /chasser/.test(x.textContent)); if (b) b.click(); return b ? b.textContent.trim() : [...document.querySelectorAll('button')].filter((x) => x.offsetParent).map((x) => x.textContent.trim()).slice(0, 30); })()"
+ },
+ {
+  "wait": 5,
+  "eval": "Promise.all([import('./src/state.js')]).then(async ([STATE]) => { const n = STATE.getNpc(s, window.__w, {}), p = STATE.getNpc(s, s.playerIdx, {}); return ['loup', n.gridX - p.gridX, n.gridY - p.gridY, n.bitFlags & 8192, s.eco && s.eco[window.__w] && s.eco[window.__w].st]; })",
+  "shot": "OUT/loup_cri.png"
+ },
+ {
+  "at": [
+   36,
+   55
+  ],
+  "hour": 16,
+  "wait": 18,
+  "eval": "Promise.all([import('./src/state.js'),import('./src/ui_dialog.js'),import('./src/npc_look.js')]).then(async ([STATE,UIDIALOG,NPCLOOK]) => { const me = s.playerIdx, p = STATE.getNpc(s, me, {}); let b = -1, bd = 1e9; for (let i = 0; i < s.npcCount; i++) { const n = STATE.getNpc(s, i, {}); if (i === me || !(n.bitFlags & 1) || n.bitFlags & 6402 || (n.ageLife & 7) < 3 || n.faction !== 1 || (s.ext[i] || {}).follow || NPCLOOK.npcRole(n, s.ext[i]) !== 'farmer') continue; const d = Math.abs(n.gridX - p.gridX) + Math.abs(n.gridY - p.gridY); if (d < bd) { bd = d; b = i; } } s.ext[b].op = -12; STATE.setNpc(s, b, { gridX: p.gridX + 1, gridY: p.gridY }); app.acc = -1e6; return [b, UIDIALOG.openDialog(app, b), app.dlg.src.list('root').map((c) => c.label)]; })"
+ },
+ {
+  "wait": 5,
+  "shot": "OUT/dialogue_racine.png"
+ },
+ {
+  "eval": "(() => { const b = [...document.querySelectorAll('button')].filter((x) => x.offsetParent && !x.disabled).find((x) => /Parler d/.test(x.textContent)); if (b) b.click(); return b ? b.textContent.trim() : [...document.querySelectorAll('button')].filter((x) => x.offsetParent).map((x) => x.textContent.trim()).slice(0, 30); })()"
+ },
+ {
+  "wait": 1,
+  "eval": "(() => { const b = [...document.querySelectorAll('button')].filter((x) => x.offsetParent && !x.disabled).find((x) => /Comment vas-tu/.test(x.textContent)); if (b) b.click(); return b ? b.textContent.trim() : [...document.querySelectorAll('button')].filter((x) => x.offsetParent).map((x) => x.textContent.trim()).slice(0, 30); })()"
+ },
+ {
+  "wait": 5,
+  "eval": "[app.dlg.full, app.dlg.pin, document.querySelector('.dlg-more').hidden]",
+  "shot": "OUT/dialogue_reponse.png"
+ },
+ {
+  "eval": "(() => { const b = [...document.querySelectorAll('button')].filter((x) => x.offsetParent && !x.disabled).find((x) => /Entre nous/.test(x.textContent)); if (b) b.click(); return b ? b.textContent.trim() : [...document.querySelectorAll('button')].filter((x) => x.offsetParent).map((x) => x.textContent.trim()).slice(0, 30); })()"
+ },
+ {
+  "wait": 1,
+  "eval": "(() => { const b = [...document.querySelectorAll('button')].filter((x) => x.offsetParent && !x.disabled).find((x) => /Faisons la paix/.test(x.textContent)); if (b) b.click(); return b ? b.textContent.trim() : [...document.querySelectorAll('button')].filter((x) => x.offsetParent).map((x) => x.textContent.trim()).slice(0, 30); })()"
+ },
+ {
+  "wait": 4,
+  "eval": "[app.dlg.full, s.ext[app.dlg.idx].op]"
+ },
+ {
+  "eval": "(app.acc = 0, import('./src/ui_dialog.js').then((m) => m.closeDialog(app)))"
+ },
+ {
+  "at": [
+   99,
+   44
+  ],
+  "hour": 12,
+  "wait": 14,
+  "eval": "Promise.all([import('./src/state.js'),import('./src/elem_water.js'),import('./src/grid.js')]).then(async ([STATE,ELEMWATER,GRID]) => { const p = STATE.getNpc(s, s.playerIdx, {}); let c = null; for (let r = 1; r < 26 && !c; r++) for (let dy = -r; dy <= r && !c; dy++) for (let dx = -r; dx <= r && !c; dx++) { const x = p.gridX + dx, y = p.gridY + dy, v = GRID.getCell(s.grid, x, y); if ((v & 15) !== 4) continue; const d = ELEMWATER.waterDepthAt(s, x, y); if (d > 0.45 && d < 0.8 && s.blocked.ford && s.blocked.ford(x, y, s.playerIdx)) c = [x, y, d]; } if (c) STATE.setNpc(s, s.playerIdx, { gridX: c[0], gridY: c[1] }); app.ctx.needsResync = true; return c; })"
+ },
+ {
+  "wait": 8,
+  "eval": "Promise.all([import('./src/state.js'),import('./src/elem_water.js')]).then(async ([STATE,ELEMWATER]) => { const p = STATE.getNpc(s, s.playerIdx, {}), m = app.ctx.entityMeshes.get(p.entityId); return ['gué', p.gridX, p.gridY, ELEMWATER.wadeAt(s, s.playerIdx), ELEMWATER.waterDrag(s, s.playerIdx), m && +m.position.y.toFixed(2), s.wt.wet && s.wt.wet.get(s.playerIdx)]; })",
+  "shot": "OUT/gue.png"
+ }
+]
