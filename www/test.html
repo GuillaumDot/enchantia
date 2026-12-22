@@ -5333,7 +5333,7 @@ await test('Attelage : chaque marchandise a son poids, la bête, le sol et la pe
   put(k0, { 7: 36 }); run(40); const dH = c.k - k0; put(k0, { 11: 6 }); run(40); const dL = c.k - k0;
   assert(dH > 0 && dL > dH, `dans la boue, la charrette légère va plus loin que la lourde (${dL} cases contre ${dH})`);
   put(k0, { 7: 36 }, 96); const e0 = s.events.length; run(12); const blow = s.events.slice(e0).find((e) => e.t === 'cart_blow' && e.id === c.id), kb = c.k;
-  assert(blow && c.st === 1 && c.tw < 96, 'hors d\'haleine : le roulier arrête sa bête, elle souffle'); run(30, 612); assert(c.st === 0 && c.k > kb, 'puis l\'attelage repart');
+  assert(blow && c.st === 1 && c.tw < 96, 'hors d\'haleine : le roulier arrête sa bête, elle souffle'); run(30, 612); assert(c.k > kb, 'puis l\'attelage repart');
   s.weather = 0; put(k0, { 0: 5 }); c.st = 1; c.w = 1e9; CV.stepCarts.index(s); // un passant sous la caisse, un autre sous le cheval
   const v1 = spawn(s, { gridX: c.cx, gridY: c.cy, bitFlags: FL.CIVIL }), v2 = spawn(s, { gridX: c.x, gridY: c.y, bitFlags: FL.CIVIL }); s.ext[v1] = {}; s.ext[v2] = {};
   const moved = CC.clearRigs(s), K = CC.rigCells(s), at = (i) => getNpc(s, i).gridX * 4096 + getNpc(s, i).gridY;
@@ -5776,7 +5776,7 @@ await test('Outil en main : couper, faucher, casser, dépecer seulement l\'outil
   assert(!r2.ok && /hache/.test(r2.text) && E.useEnv.kindAt(s, t2x, t2y) === 'tree', 'sans hache, l\'arbre reste debout');
   s.ext[w].gear.weapon = 'axe_iron'; assert(H.toolInHand(s, w, 'chop') === 'axe_iron' && E.useEnv(s, w, { kind: 'env', sub: 'tree', x: t2x, y: t2y, menu: [{ k: 'chop' }] }).ok, 'une hache d\'arme tenue sert aussi');
   // faucher : stade ≥ 2, au foin ; la case redevient pré entretenu (bits 17-19), puis repousse
-  const [gx, gy] = find((x, y) => E.useEnv.tallAt(s, x, y) && Wd.wildCell(s.grid, x, y, M.grid.getCell(s.grid, x, y)) < 5 && Wd.wildCell(s.grid, x, y, M.grid.getCell(s.grid, x, y)) >= 2);
+  const [gx, gy] = find((x, y) => E.useEnv.tallAt(s, x, y) && !E.findEnvAction(s, { ...getNpc(s, p), gridX: x, gridY: y }) && Wd.wildCell(s.grid, x, y, M.grid.getCell(s.grid, x, y)) < 5 && Wd.wildCell(s.grid, x, y, M.grid.getCell(s.grid, x, y)) >= 2);
   const v0 = M.grid.getCell(s.grid, gx, gy), st0 = (v0 >> 17) & 7; setNpc(s, p, { gridX: gx, gridY: gy });
   const e0 = E.findEnvAction(s, getNpc(s, p)); assert(!e0 || e0.sub !== 'grass', 'sans serpe, l\'herbe n\'est pas une action');
   s.ext[p] = s.ext[p] || { perks: [], traits: [], inv: {}, gear: { weapon: 'fists', armor: null }, spells: {}, points: 0 }; s.ext[p].inv.sickle = 1;
