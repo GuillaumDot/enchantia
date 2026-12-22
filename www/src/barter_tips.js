@@ -64,17 +64,16 @@ function knowPrice(s, x, y, k, v) {
 // Ce que a et b peuvent s'apprendre d'utile, là : { kind, a (qui parle), b, k, j?, x } ou null. L'auditeur retient le tuyau tout de suite.
 // ask : a cherche k, b sait qui en a. need : a sait que j cherche ce que b a de trop. debt : a met b en garde. price : a vient d'ailleurs.
 export function tipBetween(s, a, b, h = 0) {
-  if (!trader(s, a) || !trader(s, b)) return null; const kin = affOf(s, b, a);
+  if (!trader(s, a) || !trader(s, b)) return null;
   for (const w of wantsOf(s, a)) { // « Tu ne saurais pas qui a une serpe ? »
     if (w.w < TIPS.need) break; if (whoFor(s, a, 'has', w.k, b)) continue; // il sait déjà où aller
-    const x = kin > -20 && whoFor(s, b, 'has', w.k, a); if (x) { learnTip(s, a, { t: 'has', j: x.j, k: x.k, via: b }); return { kind: 'ask', a, b, k: x.k, j: x.j }; }
+    const x = whoFor(s, b, 'has', w.k, a); if (x && affOf(s, b, a) > -20) { learnTip(s, a, { t: 'has', j: x.j, k: x.k, via: b }); return { kind: 'ask', a, b, k: x.k, j: x.j }; }
   }
   for (const [k] of spareOf(s, b)) { // « Marthe cherche des herbes, et toi tu en as. »
     const x = tipsOf(s, a).find((t) => t.t === 'need' && t.j !== b && t.j !== a && meets(s, t.j, { k: t.k }, [[k, 1]]) && trader(s, t.j)); if (!x || tipsOf(s, b).some((t) => t.t === 'need' && t.j === x.j && t.k === x.k)) continue;
     learnTip(s, b, { t: 'need', j: x.j, k: x.k, via: a }); return { kind: 'need', a, b, k, j: x.j };
   }
-  const free = tellOf(s, a, 'others', b).v === 'tell';
-  if (free) for (const x of tipsOf(s, a)) if (x.t === 'debt' && x.j !== b && !badPayer(s, b, x.j) && (x.j === s.playerIdx || (s.ext[x.j] || {}).town === (s.ext[b] || {}).town)) { learnTip(s, b, { t: 'debt', j: x.j, k: x.k, via: a }); return { kind: 'debt', a, b, k: x.k, j: x.j, own: x.via < 0 }; }
+  for (const x of tipsOf(s, a)) if (x.t === 'debt' && x.j !== b && !badPayer(s, b, x.j) && (x.j === s.playerIdx || (s.ext[x.j] || {}).town === (s.ext[b] || {}).town) && tellOf(s, a, 'others', b).v === 'tell') { learnTip(s, b, { t: 'debt', j: x.j, k: x.k, via: a }); return { kind: 'debt', a, b, k: x.k, j: x.j, own: x.via < 0 }; }
   const g = priceGap(s, a, h); if (g && !tipsOf(s, b).some((t) => t.t === 'price' && t.k === g.k)) { learnTip(s, b, { t: 'price', j: g.town, k: g.k, p: g.p * worth(s, b, g.k) / Math.max(0.1, priceAt(s, (s.ext[b] || {}).town ?? g.town, g.k)), via: a }); return { kind: 'price', a, b, k: g.k, town: g.town, r: g.r, up: g.up }; }
   return null;
 }
