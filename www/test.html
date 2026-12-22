@@ -2104,6 +2104,27 @@ await test('Villes : bourgs organiques, lieux dans leur quartier, routes reliée
   const sp = []; for (let i = 0; i < s.npcCount; i++) { const q = getNpc(s, i); for (const x of S) if (Math.hypot(q.gridX - x.x, q.gridY - x.y) <= x.r + 1) sp.push([x.kind, q.bitFlags & FL.HOSTILE]); }
   assert(sp.some((q) => q[0] === 'inn') && sp.filter((q) => q[0] === 'bandit').every((q) => q[1]) && sp.some((q) => q[0] === 'bandit'), 'aubergiste + bandits hostiles');
 });
+await test('Villages reliés : un seul réseau de chemins, places irrégulières, arbres qui se contournent, cours de ferme, troupeaux au pré', async () => {
+  const ST = M.settlement, TC = ST.TC, G = M.settle_grid, F = M.fence_line, at = ST.townCell, K = (x, y) => (x + 4096) * 8192 + y + 4096;
+  let n = 0, linked = 0, trees = 0, yards = 0, houses = 0, odd = 0, open = 0;
+  for (const t of ST.SETTLEMENTS) {
+    const R = t.r + 44, S = new Set(), q = []; for (let dy = -2; dy <= 2; dy++) for (let dx = -2; dx <= 2; dx++) if (at(t.x + dx, t.y + dy) >= TC.ROAD) { S.add(K(t.x + dx, t.y + dy)); q.push(t.x + dx, t.y + dy); }
+    while (q.length) { const y = q.pop(), x = q.pop(); for (let dy = -1; dy <= 1; dy++) for (let dx = -1; dx <= 1; dx++) { const k = K(x + dx, y + dy); if (S.has(k) || Math.abs(x + dx - t.x) > R || Math.abs(y + dy - t.y) > R || at(x + dx, y + dy) < TC.ROAD) continue; S.add(k); q.push(x + dx, y + dy); } }
+    for (const l of t.lanes || []) { n++; linked += S.has(K(l.cells[0], l.cells[1])) ? 1 : 0; } // de la cible à la place sans couper l'herbe
+    for (const [x, y] of t.trees) { trees++; assert(G.planted(x, y) && at(x, y) <= TC.TOWN && !F.fenceAt(x, y), 'arbre mal planté ' + t.key + ' ' + x + ',' + y); for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) assert(!G.planted(x + dx, y + dy) && at(x + dx, y + dy) < TC.ROAD && at(x + dx, y + dy) !== TC.LOT, 'arbre collé ' + t.key + ' ' + x + ',' + y); }
+    for (const f of t.farms) { assert(f.path.length >= 2, 'ferme sans chemin ' + t.key); if (f.house) { houses++; yards += at(f.door[0], f.door[1]) === TC.YARD || at(f.door[0], f.door[1]) >= TC.ROAD ? 1 : 0; } }
+    if (!t.plan && t.kind !== 'cross') { open++; const d = []; for (let i = 0; i < 24; i++) { let r = 0; const c = Math.cos(i * Math.PI / 12), s = Math.sin(i * Math.PI / 12); while (r < 9 && at(Math.round(t.x + c * r), Math.round(t.y + s * r)) >= TC.ROAD) r += 0.5; d.push(r); } odd += Math.max(...d) - Math.min(...d) > 1 ? 1 : 0; }
+  }
+  assert(n >= 50 && linked / n >= 0.95, 'sentiers reliés à la place : ' + linked + '/' + n);
+  assert(trees >= 300, 'arbres de bourg : ' + trees); assert(yards === houses && houses > 10, 'fermettes ouvrant sur une cour : ' + yards + '/' + houses); assert(odd === open, 'aucune place en rond parfait : ' + odd + '/' + open);
+  const s = M.state.createWorldState(at.seed), pens = ST.SETTLEMENTS.filter((t) => t.spots && t.spots.pasture).map((t) => t.spots.pasture); M.collide.installCollide(s, M.grid.getCell); (M.herd || await import(SRC + 'herd.js')).populateHerds(s);
+  const kept = pens.filter((p) => s.ext.some((e) => e && e.farm !== undefined && e.kind !== 'chicken' && e.den && Math.hypot(e.den[0] - p.x, e.den[1] - p.y) < 1)); assert(kept.length >= pens.length * 0.6, 'troupeaux dans leur pâture close : ' + kept.length + '/' + pens.length);
+});
+await test('Portes des maisons stables : sentiers, arbres et places ne changent ni la taille ni la façade d\'une pièce, la case de base garde le tracé d\'avant', () => {
+  const ST = M.settlement, G = M.settle_grid; assert(typeof ST.townCell.base === 'function' && ST.townCell.base === G.cellAt.base);
+  let late = 0; for (const t of ST.SETTLEMENTS) for (const l of t.lanes || []) for (let i = 0; i < l.cells.length; i += 2) if (G.cellAt.base(l.cells[i], l.cells[i + 1]) !== ST.townCell(l.cells[i], l.cells[i + 1])) late++;
+  assert(late > 200, 'cases posées après coup, lisibles dans leur état d\'avant : ' + late); assert(!G.put.hold, 'aucune réservation en cours');
+});
 await test('Grand monde : 10 biomes, curiosités naturelles, bourgs des 4 régions, lieux de regroupement, sauvegarde < 90 Ko', async () => {
   const B = M.biome, F = M.biome_feat, T = M.settlement, S = M.settle_sites.SITES, G = M.grid, g = G.createChunkCache(5, 36), TC = T.TC;
   assert(B.BIOME_NAMES.length === 10 && B.BIOME_FR.length === 10 && B.BIOME.BIRCH === 6 && B.BIOME.SHORE === 9, 'biomes nommés');

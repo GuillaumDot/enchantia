@@ -13,10 +13,10 @@ export default async function ({ town, sites, imp, cell, seed }) {
   const near = (x, y, R) => { let b = null, bd = 1e9; for (let j = -R; j <= R; j++) for (let i = -R; i <= R; i++) { const X = Math.round(x) + i, Y = Math.round(y) + j, d = (X - x) ** 2 + (Y - y) ** 2; if (d < bd && !shut(X, Y) && cell(X, Y).surf !== 4) { bd = d; b = [X, Y]; } } return b; };
   let hr = 7, hw = 7, houses = 0, small = 0, gs = 0, walled = 0, gw = 0, doors = 0, yards = 0, yardShut = 0, spotShut = 0, bare = 0, nude = 0, wet = 0, gates = 0, objs = 0, gateShut = 0;
   const kinds = {}, runsK = {}, by = {}, shutYard = [], shutSpot = [];
-  for (const r of I.ROOMS) { hr = hs(H(H(H(H(H(hr, r.x), r.y), r.w), r.dp), r.d[0] * 3 + r.d[1]), r.type); if (r.in) { hr = H(H(H(H(hr, r.in[0]), r.in[1]), r.out[0]), r.out[1]); if (!free(r.out[0], r.out[1])) doors++; } }
+  for (const r of I.ROOMS) { hr = hs(H(H(H(H(H(hr, r.x), r.y), r.w), r.dp), r.d[0] * 3 + r.d[1]), r.type); if (r.in && !free(r.out[0], r.out[1])) doors++; }
   for (const t of ALL) {
     for (const w of t.works || []) hw = H(H(hw, w.x), w.y);
-    for (const f of t.farms || []) { hw = H(H(hw, Math.round(f.x * 4)), Math.round(f.y * 4)); for (const v of f.path || []) hw = H(hw, v); if (f.house) hw = H(H(hw, f.house.x), f.house.y); }
+    for (const f of t.farms || []) { hw = H(H(hw, Math.round(f.x * 4)), Math.round(f.y * 4)); if (f.house) hw = H(H(hw, f.house.x), f.house.y); }
     for (const k in t.spots || {}) { const p = t.spots[k]; if (!p || typeof p.x !== 'number') continue; hw = H(H(hw, Math.round(p.x * 4)), Math.round(p.y * 4)); const q = p.quay || (p.cave ? [p.x, p.y] : null) || near(p.x, p.y, 4); if (!q || !free(Math.round(q[0]), Math.round(q[1]))) { spotShut++; shutSpot.push(t.key + '.' + k); } }
     for (const r of t.fences || []) { runsK[r.k] = (runsK[r.k] | 0) + 1; gates += !!r.leaf; }
     for (const o of t.garden || []) { objs++; by[o.m] = (by[o.m] | 0) + 1; }

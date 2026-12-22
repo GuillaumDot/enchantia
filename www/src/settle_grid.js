@@ -14,16 +14,24 @@ hf.seed = SEED;
 
 const cells = new Map(), B = [1e9, 1e9, -1e9, -1e9], PAVE = new Set(), TREE = new Set(), TKIND = new Map(); // dalles des places et avenues, arbres plantés (et leur genre)
 const K = (x, y) => (x + 4096) * 8192 + (y + 4096);
+const up = (o, c) => (o === TC.WALL ? (c === TC.STREET || c === TC.ROAD || c === TC.GATE ? TC.GATE : o) : c > o ? c : o); // une rue traverse l'enceinte : porte ; un quai, une place ou une cour ne percent jamais le rempart
 export function put(x, y, c) {
   x = Math.round(x); y = Math.round(y);
-  const k = K(x, y), o = cells.get(k) | 0;
+  const k = K(x, y), o = cells.get(k) | 0, n = up(o, c);
   if (TREE.has(k)) return; // un arbre planté garde sa case (carré d'herbe dans le pavé)
-  if (o === TC.WALL && (c === TC.STREET || c === TC.ROAD)) c = TC.GATE; // une rue traverse l'enceinte : porte
-  else if (c <= o || (o === TC.WALL && c !== TC.GATE)) return; // un quai, une place ou une cour ne percent jamais le rempart
-  cells.set(k, c);
+  if (put.hold) { if (n !== o && !HELD.has(k)) HELD.set(k, o); } else if (HELD.has(k)) HELD.set(k, up(HELD.get(k), c)); // sous une réservation : ce qui s'y pose vraiment
+  if (n === o) return;
+  if (put.late && !LATE.has(k)) LATE.set(k, o);
+  cells.set(k, n);
   if (x < B[0]) B[0] = x; if (y < B[1]) B[1] = y; if (x > B[2]) B[2] = x; if (y > B[3]) B[3] = y;
 }
+// Réservation : tant que put.hold est levé, une case posée tient seulement la place (tout ce qui se pose ensuite la voit prise) ;
+// put.free() rend à chaque case ce qu'elle porte vraiment et rend la liste de ces cases (settle_path.js y trace les vrais sentiers).
+// cellAt.base : la case telle que le bourg la voyait pendant sa pose (les portes des maisons s'y règlent : interiors.js).
+const HELD = new Map(), LATE = new Map(); put.hold = put.late = false;
+put.free = () => { const l = [...HELD.keys()]; for (const [k, o] of HELD) { LATE.set(k, cells.get(k)); cells.set(k, o); } HELD.clear(); put.late = true; return l; };
 export function cellAt(x, y) { return x < B[0] || x > B[2] || y < B[1] || y > B[3] ? 0 : cells.get(K(x, y)) | 0; }
+cellAt.base = (x, y) => { const k = K(x, y), v = LATE.get(k); return v === undefined ? cells.get(k) | 0 : v; };
 export const at = (x, y) => cellAt(Math.round(x), Math.round(y));
 export const cellKey = K;
 export function pave(x, y) { PAVE.add(K(Math.round(x), Math.round(y))); } // dalle de pierre (grid.genCell : SURF.PAVE) au lieu du pavé rond

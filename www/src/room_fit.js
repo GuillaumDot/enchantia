@@ -64,7 +64,7 @@ export function free(x, y, why) {
   const k = K(x, y);
   if (why) return TAKEN.has(k) ? 'taken' : KEEP.has(k) ? 'keep' : PROPS.has(k) ? 'prop' : FENCE.has(k) ? 'fence' : !OPEN.has(townCell(x, y)) ? 'tc' : [[1, 0], [-1, 0], [0, 1], [0, -1]].some(([dx, dy]) => KEEP.has(K(x + dx, y + dy))) ? 'nearkeep' : 'ok';
   const tc = townCell(x, y); // l'eau du terrain brut ne compte qu'hors des bourgs (un bourg a asséché, comblé, canalisé)
-  if (TAKEN.has(k) || KEEP.has(k) || PROPS.has(k) || FENCE.has(k) || !OPEN.has(tc) || planted(x, y) || (tc <= TC.CLEAR && wetAt(x, y))) return false;
+  if (TAKEN.has(k) || KEEP.has(k) || PROPS.has(k) || FENCE.has(k) || !OPEN.has(tc) || !OPEN.has(townCell.base(x, y)) || planted(x, y) || (tc <= TC.CLEAR && wetAt(x, y))) return false;
   for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) if (KEEP.has(K(x + dx, y + dy))) return false; // jamais contre un seuil : on y passe
   return true;
 }
