@@ -20,6 +20,7 @@ import { feedMateFx } from './mate_fx.js'; // ce que disent et montrent les comp
 import { stepGait } from './gait_feed.js';
 import { feedFight, stepFight } from './fight_fx.js'; import { stepHitMarks } from './hit_mark.js';
 import './anim_inert.js';
+import { feedDuo, stepDuo } from './duo_fx.js'; // poignée de main, don, soin, leçon : à portée de main, les deux gestes calés
 import { holdLook } from './body_focus.js'; // les yeux sur celui ou ce vers quoi le geste se tourne
 import { heftRate } from './gfx_grip_heft.js';
 import { workRate } from './work_fx.js'; import { feedP2 } from './talk_more.js'; // l'effort du métier, le sursaut, le contrapposto, la marche qui montre le corps (chaîne des retouches)
@@ -99,12 +100,15 @@ export function feedSimAnim(app, ev) {
   S.app = app; if (!SIMANIM.on) return;
   if (!S.ld) { S.ld = 1; loadAnimLinks(); }
   const s = app.state; feedFight(app, ev); feedEnd(app, ev); feedBeast(app, ev); feedMob2(app, ev); feedP2(app, ev); feedBrag(app, ev); feedCling(app, ev); // coups selon le style et la zone, défense selon le coup, instant du contact (fight_fx.js) ; sidéré, puits, taverne, dispute (talk_more.js)
+  const duo = feedDuo(app, ev);
   for (const e of ev) {
+    if (duo.has(e)) continue; // joué à deux (duo_fx.js)
     if (e.t === 'death') { flair(app, s, e); continue; }
     if (feedWaitFx.reads.test(e.t)) { feedWaitFx(app, e); continue; } // ceux qui attendent le héros se plaignent, font du feu
     if (feedMateFx.reads.test(e.t)) { feedMateFx(app, e); continue; } // les compagnons parlent, montrent, se relaient (mate_fx.js)
     const L = simGestures(e, s); for (let k = 0; k < L.length; k++) put(app, s, L[k]);
   }
+  return duo;
 }
 
 // Chaque image (anim_live.stepAnimLive, à la fin).
@@ -113,5 +117,6 @@ export function stepSimAnim(ctx, s, dt) {
   for (let k = LATE.length - 1; k >= 0; k--) { const d = LATE[k]; if ((d.t -= dt) > 0) continue; LATE.splice(k, 1); if (S.app) run(S.app, s, d.q, d.i, d.m); }
   stepFight(ctx, s, dt); stepMore(ctx, s, dt); stepRing(ctx, s, dt); stepEnd(ctx, s, dt); stepBeastEnv(ctx, s, dt); stepMobEnv(ctx, s, dt); stepHeed(ctx, s, dt); stepBrag(ctx, s, dt); stepClingFx(ctx, s, dt); stepHitMarks(ctx, dt); stepEnvTouch(ctx, s, dt); if (ctx.animLive) stepGait(ctx, s, ctx.animLive, dt); // poids, armure, sac : la démarche de chacun (gait_feed.js)
   if (ctx.animLive) stepHeroWait(ctx, s, ctx.entityMeshes.get(s.playerIdx + 1), ctx.animLive); // le joueur a lâché les commandes
+  stepDuo(ctx, s, dt); // en dernier : la place à deux passe devant celle de l'ouvrage, du mur, du banc
 }
 feedSimAnim.clock = () => S.t;

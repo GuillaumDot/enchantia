@@ -27,7 +27,7 @@ const wrap = (a) => Math.atan2(Math.sin(a), Math.cos(a));
 // À l'ouvrage dehors (enclume, puits, étal, tronc) : il va à la place que prévoit le modèle, ou au bord de la chose, une fois par case (abord.js) ; u.wk = { k, x, z, hx, hz }.
 function workSpot(s, u, mesh, n, a) {
   const k = (n.gridX & 0xffff) * 65536 + (n.gridY & 0xffff) + ':' + a.fx + ',' + a.fy; if (u.wk && u.wk.k === k) return u.wk.x === undefined ? null : u.wk;
-  const w = (u.wk = { k }), P = (a.fx !== null && Math.max(Math.abs(a.fx - n.gridX), Math.abs(a.fy - n.gridY)) < 2 && abordAt(s, a.fx, a.fy, n.gridX, n.gridY, mesh.position.x, mesh.position.z)) || (a.act === 'work' && abordAt.tool(s, u.bear && u.bear.trade, n.gridX, n.gridY, mesh.position.x, mesh.position.z)); if (!P) return null;
+  const w = (u.wk = { k }), P = (a.fx !== null && Math.max(Math.abs(a.fx - n.gridX), Math.abs(a.fy - n.gridY)) < 2 && abordAt(s, a.fx, a.fy, n.gridX, n.gridY, mesh.position.x, mesh.position.z)) || (a.act === 'work' && !a.verb && abordAt.tool(s, u.bear && u.bear.trade, n.gridX, n.gridY, mesh.position.x, mesh.position.z)); if (!P) return null;
   w.x = P.x; w.z = P.z; w.hx = P.hx; w.hz = P.hz; if (!u.seat && !u.tote) u.spot = { x: P.x, z: P.z }; return w;
 }
 
@@ -159,7 +159,7 @@ export function updateNpcLife(ctx, s, p, dt) {
     const busy = (a && a.arrived && (a.act === 'work' || a.act === 'eat' || a.act === 'social') && !(n.bitFlags & FL.HOSTILE)) || faceOf(u, mesh) !== undefined;
     if (u.offU) u.faceT = u.offY; // au meuble dont il se sert : tourné comme le modèle le veut (gfx_interior.js, abord.js)
     else if (aware && d2 < FACE_M * FACE_M && !busy) u.faceT = Math.atan2(dx, dz);
-    else if (a && a.arrived && !ins && !u.beast && u.role !== 'guard' && /^(work|drink)$/.test(a.act) && workSpot(s, u, mesh, n, a)) u.faceT = Math.atan2(u.wk.hx - mesh.position.x, u.wk.hz - mesh.position.z);
+    else if (a && a.arrived && !ins && !u.beast && u.role !== 'guard' && /^(work|drink)$/.test(a.act) && !(a.with >= 0) && workSpot(s, u, mesh, n, a)) u.faceT = Math.atan2(u.wk.hx - mesh.position.x, u.wk.hz - mesh.position.z);
     else if (a && a.fx !== null && a.arrived) u.faceT = Math.atan2(a.fx * CM - mesh.position.x, a.fy * CM - mesh.position.z);
     else u.faceT = undefined;
     if (u.faceT === undefined && alive && !asleep && !u.beast && u.spd < 0.2) { // arrêté le nez contre un mur : il se retourne vers l'espace libre

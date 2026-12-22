@@ -11,6 +11,7 @@ import { opinionOf, toneOf } from './npc_bonds.js'; import { toneFor } from './r
 import { speechGesture, beatAt, listenBeat, noticeOf } from './body_lang.js';
 import { feedFocusFx } from './body_focus.js';
 import { startle } from './react_fx.js';
+import { stepNear } from './duo_near.js';
 
 const FL = MATH_CAPS.FLAGS, N = {}, P = {}, TOUGH = /^(guard|scout|hunter|bandit|warlord|raider|soldier|knight)/;
 
@@ -25,7 +26,7 @@ function quit(B) { // fin du dialogue : chacun reprend sa vie
 // Par image (interact_fx.stepInteractFx) ; talking : un dialogue avec un PNJ est ouvert (app.talkIdx).
 export function stepTalkBody(app, dt, talking) {
   const ctx = app.ctx, s = app.state, D = app.dlg, B = ctx.talkBody || (ctx.talkBody = { idx: -1, nm: null, pm: null, pg: { x: 0, z: 0 }, txt: '', sh: 0, spk: false });
-  if (!talking || !D || !(app.talkIdx >= 0)) { if (B.idx >= 0) quit(B); return; }
+  if (!talking || !D || !(app.talkIdx >= 0)) { if (B.idx >= 0) { if (!s.combat && !app.dead) stepNear.bye(B.idx, B.nm, B.pm); quit(B); } return; } // on prend congé, des deux côtés (duo_near.js)
   const nm = meshOf(app, app.talkIdx), pm = meshOf(app, s.playerIdx);
   if (!nm || !pm) return;
   if (B.idx !== app.talkIdx) { if (B.idx >= 0) quit(B); B.idx = app.talkIdx; B.nm = nm; B.pm = pm; B.txt = ''; }
@@ -35,7 +36,7 @@ export function stepTalkBody(app, dt, talking) {
   if (full !== B.txt) { // nouvelle réplique : un geste d'ouverture selon ce qu'il dit et ce qu'il pense du héros
     B.txt = full; B.sh = 0; B.spk = true;
     const tone = toneFor(s, app.talkIdx, toneOf(opinionOf(s, app.talkIdx))), g = speechGesture(full, tone, hash2D(app.talkIdx, full.length, s.day) >>> 0), R = u.rig;
-    if (g && R && R.flow && R.has(g)) R.play(nm, g);
+    if (g && R && R.flow && R.has(g) && !u.duo) R.play(nm, g); // pas pendant que l'objet passe de main en main (duo_fx.js)
   }
   if (sh > B.sh) { const b = beatAt(full, B.sh, sh); if (b) u.nodK = b; B.sh = sh; } // il appuie ses mots
   const spk = sh < full.length;

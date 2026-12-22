@@ -53,6 +53,18 @@ export function playGesture(app, pm, it, o, legacy, x, y, z, opt) {
 
 playGesture.at = (s, it, pm, stop) => { const h = getNpc(s, s.playerIdx, N); return abordAt(s, it.x, it.y, h.gridX, h.gridY, pm.position.x, pm.position.z, Math.max(0.35, Math.min(0.9, stop - 0.45))); };
 
+const cellOf = (s, m) => { const n = getNpc(s, m.userData.entityId - 1, N); return n.gridX * 8192 + n.gridY + 1; };
+// Un habitant fait le geste du héros (npc_act) : il va au bord de la chose, s'y tourne, et le geste part quand il y est, la main dessus.
+function npcGesture(app, s, e, m) {
+  const g = m && actGesture(e.kind, e.o, e.sub, false); if (!g) return; const u = m.userData, R = flowOf(m), x = e.x * CM, z = e.y * CM, n = getNpc(s, e.idx, N), F = R && R.flow;
+  if (!R || u.seat || u.tote || u.hold || u.offU || e.sub === 'well' || (e.x === n.gridX && e.y === n.gridY)) { faceToward(m, x, z); act(m, g[0], g[2] ? { for: g[2] } : null); return; } // sur place : porté, assis, à la manivelle (work_more.js)
+  if (u.duo || Q.some((q) => q.m === m)) return;
+  if (g[2] && F.stance && F.stance.D && F.stance.D.name === g[0]) { R.play(m, g[0], undefined, { for: g[2] + 0.6 }); return; } // déjà à l'ouvrage : il continue, sans tout reprendre
+  const sp = u.spot, on = sp && sp.tx === n.gridX * CM && sp.tz === n.gridY * CM, P = on || s.combat || Math.max(Math.abs(e.x - n.gridX), Math.abs(e.y - n.gridY)) > 1 ? null : abordAt(s, e.x, e.y, n.gridX, n.gridY, m.position.x, m.position.z);
+  if (P) u.spot = { x: P.x, z: P.z }; else if (!on && !s.combat && g[3] < 2) { const dx = x - n.gridX * CM, dz = z - n.gridY * CM, d = Math.hypot(dx, dz), k = Math.min(0.95, d - g[3]); if (d < 3 && k > 0.15) u.spot = { x: n.gridX * CM + dx / d * k, z: n.gridY * CM + dz / d * k }; }
+  Q.push({ m, g, x: P ? P.hx : x, y: m.position.y, z: P ? P.hz : z, t: 3, tm: null, o: e.o, at: !!P, npc: cellOf(s, m) });
+}
+
 function start(q) { // le héros est en place : le geste part, la main ira sur la cible à l'instant du contact
   const m = q.m, g = q.g, u = m.userData, sp = u.spot; if (sp && sp.tx !== undefined && q.at) { const v = u.mv || {}; sp.x = m.position.x - (v.cx || 0); sp.z = m.position.z - (v.cz || 0); v.vx = v.vz = 0; } // empêché d'aller jusqu'au bout : il agit d'où il est, tourné vers la chose
   const e = act(m, g[0], g[2] ? { for: g[2] } : null);
@@ -77,9 +89,9 @@ function start(q) { // le héros est en place : le geste part, la main ira sur l
 export function feedAnimFx(app, ev, hooks) {
   const s = app.state, M = app.ctx.entityMeshes, get = (i) => (i >= 0 ? M.get(i + 1) : undefined);
   if (hooks && hooks.sound && !TOUCH.play) TOUCH.play = (k, m) => hooks.sound(k, m);
-  let put = -1; feedSimAnim(app, ev);
+  let put = -1; const duo = feedSimAnim(app, ev);
   for (const e of ev) {
-    const t = e.t;
+    if (duo && duo.has(e)) continue; const t = e.t; // déjà joué à deux (duo_fx.js)
     if (t === 'hit') {
       const m = get(e.d), a = get(e.a); if (!m) continue;
       const u = m.userData, dir = a ? rel(m, a.position.x, a.position.z) : undefined;
@@ -107,7 +119,7 @@ export function feedAnimFx(app, ev, hooks) {
     else if (t === 'use') { const m = get(e.idx), g = useGesture(e.key); if (g === 'eat') act(m, 'eat', { for: 2.2 }); else if (m) over(m, g); }
     else if (t === 'pickup') { const m = e.idx !== s.playerIdx && get(e.idx); if (m && over(m, 'pickup')) reachFor(m, e.x * CM, m.position.y + 0.06, e.y * CM, { in: 0.6, hold: 0.15, out: 0.4 }); }
     else if (t === 'put_down') { const m = e.idx !== put && !s.combat && get(e.idx); put = e.idx; if (m) over(m, 'place'); } // il se baisse et pose (inventory.dropItem) ; « tout poser » : un seul geste
-    else if (t === 'npc_act') { const m = get(e.idx), g = m && actGesture(e.kind, e.o, e.sub, false); if (g) { faceToward(m, e.x * CM, e.y * CM); act(m, g[0], g[2] ? { for: g[2] } : null); } } // un habitant fait le geste du héros (mind_verbs.js)
+    else if (t === 'npc_act') npcGesture(app, s, e, get(e.idx)); // un habitant fait le geste du héros (mind_verbs.js)
     else if (t === 'douse') { const m = get(e.idx); if (m) { faceToward(m, e.x * CM, e.y * CM); act(m, 'bucket_throw'); } }
     else if (t === 'placed' && e.x !== undefined && e.kind !== 'harvest' && e.kind !== 'regrow') {
       const m = get(s.playerIdx); if (m && Math.hypot(e.x * CM - m.position.x, e.y * CM - m.position.z) < 5) { faceToward(m, e.x * CM, e.y * CM); act(m, 'place'); }
@@ -136,7 +148,9 @@ export function stepAnimLive(ctx, s, p, dt) {
   A.t += dt;
   for (let k = Q.length - 1; k >= 0; k--) { // gestes du héros en attente : il arrive devant la chose
     const q = Q[k], sp = q.m.userData.spot, mv = q.m.userData.mv;
-    if ((q.t -= dt) > 0 && sp && (Math.hypot(sp.x - q.m.position.x + ((mv && mv.cx) || 0), sp.z - q.m.position.z + ((mv && mv.cz) || 0)) > 0.12 || q.m.userData.spd > 0.2)) continue; // arrêté, puis tourné vers elle : loco.js finit le pas d'aplomb dans le sens de la marche
+    if (q.npc && (q.m.userData.duo || q.npc !== cellOf(s, q.m))) { Q.splice(k, 1); continue; } // un habitant reparti, ou pris par quelqu'un
+    if ((q.t -= dt) > 0 && q.npc && !sp && q.m.userData.spd > 0.2) continue;
+    if (q.t > 0 && sp && (Math.hypot(sp.x - q.m.position.x + ((mv && mv.cx) || 0), sp.z - q.m.position.z + ((mv && mv.cz) || 0)) > 0.12 || q.m.userData.spd > 0.2)) continue; // arrêté, puis tourné vers elle : loco.js finit le pas d'aplomb dans le sens de la marche
     Q.splice(k, 1); if (q.m.parent) start(q);
   }
   for (let k = KEEP.length - 1; k >= 0; k--) { // tenue gardée tant que sa raison dure (fenêtre de fouille ouverte) ; il se relève ensuite de lui-même

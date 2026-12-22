@@ -1153,6 +1153,14 @@ Object.assign(EXPORTS, {
   gear_pack: 'gearPack',
   gfx_gear_show: 'gearShow' });
 // <<< équipement modelé
+// >>> gestes à deux : listes ajoutées à part, pour ne pas heurter les lignes partagées (tools/addmod.mjs)
+CORE.push('duo'); ALL.push('duo', 'hand_item', 'duo_near', 'duo_fx');
+Object.assign(EXPORTS, {
+  duo: 'DUO duoOf duoList duoStep waitBeat',
+  hand_item: 'HAND handItem',
+  duo_near: 'stepNear',
+  duo_fx: 'stepDuo feedDuo' });
+// <<< gestes à deux
 const assert = (c, m) => { if (!c) throw new Error(m || 'assertion'); };
 async function test(name, fn) { try { await fn(); results.push([true, name]); } catch (e) { results.push([false, name, e && (e.stack || e.message) || String(e)]); } }
 const src = (m) => (globalThis.__readSrc ? globalThis.__readSrc(m) : fetch(SRC + m + '.js').then((r) => r.text()));
@@ -6135,6 +6143,81 @@ await test('Gestes de la simulation : clips nouveaux, posture d\'abord, relevé 
   // branchements : dans le cœur (sim_core), dans les gestes (anim_live), dans le squelette (human_anim)
   const sc = await src('sim_core'), al = await src('anim_live'), ha = await src('human_anim');
   assert(/stepWaiting\(s, clk\)/.test(sc) && /feedSimAnim\(app, ev\)/.test(al) && /stepSimAnim\(ctx, s, dt\)/.test(al) && /rigFirst/.test(ha) && /rigLast/.test(ha), 'branchements');
+});
+await test('Gestes à deux : sens des échanges, un par couple, mains calées, objet qui passe, coupé net ; client chez l\'autre ; dialogue ; courses', async () => {
+  const D = M.duo, AL = await import(SRC + 'anim_lib.js'), HI = await import(SRC + 'hand_item.js'), FX = await import(SRC + 'duo_fx.js'), NR = await import(SRC + 'duo_near.js'), LO = await import(SRC + 'loco.js'), AS = await import(SRC + 'anim_sim.js'), LV = await import(SRC + 'anim_live.js');
+  const RT = await import(SRC + 'npc_routine.js'), GE = await import(SRC + 'gesture.js'), IN = await import(SRC + 'interact_npc.js'), MD = await import(SRC + 'mind.js'), has = (n) => !!AL.LIB[n] || n === 'heal_ally';
+  // le sens convenu avec le troc : qui donne, qui reçoit
+  const of = (e) => D.duoOf(e, 0), P = (d) => d.beats.map((b) => b.k + ':' + (b.from ? d.b : d.a) + '>' + (b.from ? d.a : d.b) + ':' + (b.item || '')).join(' ');
+  assert(P(of({ t: 'npc_trade', idx: 5, from: 8, c: 3 })) === 'pass:8>5:copper', 'sans objet : les pièces seules, de l\'acheteur au vendeur');
+  assert(P(of({ t: 'npc_trade', idx: 5, from: 8, c: 3, item: 'bread' })) === 'pass:8>5:copper pass:5>8:bread', 'il paie, puis l\'objet passe');
+  assert(P(of({ t: 'gift', idx: 5, from: 8, item: 'cheese', why: 'gift' })) === 'pass:8>5:cheese' && P(of({ t: 'gift', idx: 5, from: 8, item: 'copper', why: 'lend' })) === 'pass:8>5:copper', 'gift : from donne à idx');
+  assert(P(of({ t: 'barter', a: 5, b: 8, give: 'log', gn: 2, take: 'fish', tn: 1 })) === 'pass:5>8:log pass:8>5:fish', 'barter : a donne give, b donne take');
+  assert(P(of({ t: 'alms', idx: 5, to: 8, c: 1 })) === 'pass:5>8:copper' && of({ t: 'alms', idx: 5, n: 9 }) === null && of({ t: 'care', a: 5, d: 5 }) === null, 'aumône du donateur au mendiant ; sans l\'autre : rien');
+  assert(P(of({ t: 'hand', from: 5, to: 0, key: 'ale', k: 'buy', pay: 1 })) === 'pass:0>5:copper pass:5>0:ale' && P(of({ t: 'hand', from: 0, to: 5, k: 'hire' })) === 'pass:0>5:copper shake:0>5:', 'la main du héros');
+  for (const t of D.duoOf.reads) for (const k of ['take', 'done', 'start', 'heal', 'gift', 'hire', 'cold']) { const d = D.duoOf({ t, idx: 5, from: 8, to: 9, by: 8, a: 5, b: 8, d: 8, seller: 8, giver: 5, k, key: 'bread', give: 'log', take: 'fish', major: true, parts: 0, why: 'back' }, 3); if (!d) continue;
+    assert(d.a !== d.b && d.beats.length, t); for (const b of d.beats) for (const c of [b.ca, b.cb]) assert(!c || has(c), t + ' : clip ' + c); for (const c of d.fin || []) assert(!c || has(c), t + ' : clip ' + c); }
+  for (const v of ['shop', 'buy', 'sell', 'order', 'learn', 'heal', 'nurse', 'alms', 'beg', 'turn', 'take']) { for (let k = 0; k < 6; k++) for (const c of D.waitBeat(v, 3, k)) assert(!c || has(c), v + ' : ' + c); assert(D.waitBeat.hold(v) === 'idle', v); }
+  for (const v of ['chop', 'mine', 'gather', 'fish', 'butcher', 'pray']) assert(has(D.waitBeat.hold(v)), v); assert(D.waitBeat.hold('go') === '', 'en route : rien');
+  for (const t of ['warm', '', 'cold', 'fear']) for (let h = 0; h < 8; h++) for (const l of [0, 1]) for (const c of D.waitBeat.bye(t, h, l)) assert(!c || has(c), 'adieu ' + c);
+  assert(D.waitBeat.bye('warm', 0)[0] !== D.waitBeat.bye('cold', 0)[0], 'l\'adieu dépend du lien');
+  // rafales : un seul geste par couple ; l'objet forgé, l'aumône, le soin et la leçon effacent les pièces du même couple ; le « coin » du marchand aussi
+  const ev = [{ t: 'npc_trade', idx: 5, from: 8, c: 1 }, { t: 'npc_trade', idx: 5, from: 8, c: 1 }, { t: 'crafted_for', idx: 5, by: 8, key: 'sword_iron' }, { t: 'npc_trade', idx: 9, from: 8, c: 1 }, { t: 'care', a: 9, d: 8 }, { t: 'hand', from: 4, to: 0, key: 'ale', pay: 1, k: 'buy' }, { t: 'coin', idx: 4 }, { t: 'coin', idx: 7 }, { t: 'hit', a: 1, d: 2 }];
+  const U = D.duoList(ev, 0); assert(U.L.length === 3 && U.L[0].beats[1].item === 'sword_iron' && U.L[1].beats[0].k === 'care' && U.used.size === 7 && !U.used.has(ev[7]) && !U.used.has(ev[8]), 'un par couple : ' + U.L.length + ' / ' + U.used.size);
+  // les phases : on n'y va qu'arrêtés et tournés ; trop loin au bout du temps : un signe, jamais les mains ; coupé net
+  const run = (d, f, T = 12) => { const S = D.duoStep.open(d), seen = []; for (let t = 0; t < T; t += 1 / 30) { const p = D.duoStep(S, f(t), 1 / 30); if (seen[seen.length - 1] !== p) seen.push(p); } return seen.join(' '); }, tr = () => of({ t: 'npc_trade', idx: 5, from: 8, item: 'bread' });
+  assert(run(tr(), (t) => ({ still: t > 1, faced: t > 1.3, d: 1 })) === 'near act end over' && run(tr(), () => ({ still: true, faced: true, d: 2.6 })) === 'near sign over' && run(tr(), (t) => ({ still: t > 0.3, faced: true, d: 1, stop: t > 1 ? 'combat' : '' })) === 'near act cut', 'phases');
+  { const S = D.duoStep.open(tr()); let t = 0; while (D.duoStep(S, { still: t > 1, faced: true, d: 1 }, 1 / 30) === 'near') t += 1 / 30; assert(t > 0.99, 'pas avant d\'être arrêtés'); }
+  const pl = D.duoStep.place(0, 0, 2, 0, 1, 3), p1 = D.duoStep.place(0, 0, 2.83, 0, 1, 1); assert(Math.abs(pl[0] - 0.5) < 1e-9 && Math.abs(pl[2] - 1.5) < 1e-9 && Math.abs(p1[0] - 1.83) < 1e-9 && p1[2] === 2.83 && D.duoStep.place(0, 0, 9, 0, 1, 3) === null, 'chacun la moitié, ou l\'un tout le chemin');
+  // l'objet dans la main : bourse, miche, vrac réduit, inconnu en paquet ; réutilisé
+  assert(HI.handItem.kind('copper') === 'purse' && HI.handItem.kind('log') === 'wood' && HI.handItem.kind('bread') === 'item', 'formes');
+  for (const k of ['copper', 'bread', 'log', 'stone', 'sword_iron', 'hatchet', 'potion_x', 'nimporte_quoi', 'wr_abc_1', 'herb']) { const o = HI.handItem(k); assert(o.children.length && o.userData.size > 0.1 && o.userData.sc <= HI.HAND.up && o.userData.size < 1.9, k + ' : ' + o.userData.size); HI.handItem.free(o); }
+  const m0 = HI.handItem.stats().made; for (let k = 0; k < 50; k++) HI.handItem.free(HI.handItem('bread')); assert(HI.handItem.stats().made === m0 && HI.handItem.stats().busy === 0, 'réserve : rien ne s\'accumule');
+  // sur les corps : de vrais pas (loco.js), face à face, les deux gestes au même instant, l'objet pris puis rendu
+  const s = createWorldState(31); s.blocked = () => false; const h = spawn(s, { gridX: 20, gridY: 20, bitFlags: FL.PLAYER | FL.ALIVE }); s.playerIdx = h; const ids = [h];
+  for (let k = 0; k < 8; k++) ids.push(spawn(s, { gridX: 22 + k * 3, gridY: 20 + (k & 1), faction: 1, hp: 20, maxHp: 20, bitFlags: FL.CIVIL | FL.ALIVE }));
+  for (let k = 1; k < 8; k += 2) setNpc(s, ids[k + 1], { gridX: getNpc(s, ids[k]).gridX + 1, gridY: getNpc(s, ids[k]).gridY });
+  const kids = new Set(), scene = { add: (o) => { o.parent = scene; kids.add(o); }, remove: (o) => { o.parent = null; kids.delete(o); } }, mk = (i) => { const n = getNpc(s, i), log = [], u = { entityId: i + 1, faction: n.faction, spd: 0, act: '', mv: { vx: 0, vz: 0, yaw: 0, lean: 0, bank: 0 }, lodNear: true, log };
+    u.rig = { flow: {}, busy: 0, cur: 0, lods: [], has, play: (m, c) => { log.push([s.now, c]); return { D: { name: c }, rate: 1 }; } }; return { visible: true, parent: scene, position: { x: n.gridX * 2, y: 0, z: n.gridY * 2, set(x, y, z) { this.x = x; this.y = y; this.z = z; }, distanceTo: () => 0 }, rotation: { x: 0, y: 0, z: 0, order: 'YXZ', set() {} }, scale: { x: 1, y: 1, z: 1 }, userData: u }; };
+  const ms = new Map(ids.map((i) => [i + 1, mk(i)])), app = { state: s, ctx: { entityMeshes: ms, scene } }, m = (k) => ms.get(ids[k] + 1), dist = (a, b) => Math.hypot(m(a).position.x - m(b).position.x, m(a).position.z - m(b).position.z);
+  const step = (T, f) => { for (let t = 0; t < T; t += 1 / 30) { s.now = (s.now || 0) + 1 / 30; FX.stepDuo(app.ctx, s, 1 / 30); for (const [id, q] of ms) { const n = getNpc(s, id - 1); if (q.userData.mv && q.userData.faceT !== undefined && q.userData.spd < 0.25) q.userData.mv.yaw = q.userData.faceT; LO.stepLocomotion(q, n.gridX * 2, n.gridY * 2, 1 / 30, null); } if (f) f(); } };
+  const names = (k) => m(k).userData.log.map((q) => q[1]).join(','), when = (k, c) => m(k).userData.log.find((q) => q[1] === c)[0];
+  const used = FX.feedDuo(app, [{ t: 'npc_trade', idx: ids[1], from: ids[2], c: 2, item: 'bread' }]); assert(used.size === 1 && FX.stepDuo.list.length === 1, 'la scène est prise');
+  step(0.2); assert(!names(1) && dist(1, 2) > 1.2, 'pas de geste avant d\'être en place : ' + names(1) + ' ' + dist(1, 2).toFixed(2)); step(2.2); assert(dist(1, 2) > 0.85 && dist(1, 2) < 1.15 && /^take/.test(names(1)) && /^give/.test(names(2)), 'à portée de main : ' + dist(1, 2).toFixed(2) + ' ' + names(1) + ' / ' + names(2));
+  assert(Math.abs(when(1, 'take') - when(2, 'give') - 0.15) < 0.07, 'gestes calés : les mains au même point à 0,6 s'); const ra = m(1).userData.reachB, rb = m(2).userData.reachB; assert(ra && rb && Math.hypot(ra.p.x - rb.p.x, ra.p.z - rb.p.z) < 0.32 && Math.abs(ra.p.y - rb.p.y) < 0.08, 'un même point pour les deux mains');
+  assert(HI.handItem.stats().busy === 1, 'un objet en main'); step(3.5); assert(/give/.test(names(1)) && /take/.test(names(2)) && !FX.stepDuo.list.length && !m(1).userData.duo && HI.handItem.stats().busy === 0, 'l\'objet rendu, chacun libre : ' + names(1));
+  // sa case avance pendant le geste : le corps finit, puis rattrape ; combat, corps caché : coupé net
+  FX.feedDuo(app, [{ t: 'crafted_for', idx: ids[3], by: ids[4], key: 'hatchet' }]); step(1.6); const g4 = getNpc(s, ids[4]).gridX, x4 = m(4).position.x; setNpc(s, ids[4], { gridX: g4 + 1 }); step(0.5); assert(m(4).userData.duo && Math.abs(m(4).position.x - x4) < 0.4, 'il finit son geste'); step(6); assert(!m(4).userData.duo && Math.abs(m(4).position.x - (g4 + 1) * 2) < 0.3, 'puis reprend sa route'); setNpc(s, ids[4], { gridX: g4 });
+  step(3); FX.feedDuo(app, [{ t: 'memo_told', by: ids[3], to: ids[4], k: 'help' }]); assert(m(3).userData.duo, 'il raconte'); m(4).userData.hide = true; step(0.1); assert(!m(3).userData.duo, 'l\'autre a disparu : rien dans le vide'); m(4).userData.hide = false;
+  s.combat = { slots: [] }; assert(FX.feedDuo(app, [{ t: 'care', a: ids[3], d: ids[4] }]).size === 0, 'en combat, le soin garde son chemin'); s.combat = null;
+  // trois au plus ; le héros passe devant ; trop loin : un signe, pas de main ; l'autre absent : rien
+  setNpc(s, ids[8], { gridX: getNpc(s, ids[7]).gridX + 1, gridY: getNpc(s, ids[7]).gridY }); step(3); setNpc(s, ids[1], { gridX: 21, gridY: 20 }); step(4);
+  FX.feedDuo(app, [{ t: 'job_hire', by: ids[1], idx: ids[2] }, { t: 'job_hire', by: ids[3], idx: ids[4] }, { t: 'job_hire', by: ids[5], idx: ids[6] }, { t: 'job_hire', by: ids[7], idx: ids[8] }]); assert(FX.stepDuo.list.length === 3, 'trois scènes au plus : ' + FX.stepDuo.list.length); step(9); assert(FX.stepDuo.list.length === 0, 'toutes finies');
+  setNpc(s, ids[2], { gridX: 24, gridY: 20 }); step(4); m(1).userData.log.length = m(2).userData.log.length = 0; FX.feedDuo(app, [{ t: 'job_hire', by: ids[1], idx: ids[2] }]); step(3); assert(!/handshake/.test(names(1) + names(2)) && !FX.stepDuo.list.length, 'à 6 m : pas de poignée de main');
+  assert(FX.feedDuo(app, [{ t: 'gift', idx: 4000, from: ids[1], item: 'bread' }]).size === 1 && !FX.stepDuo.list.length, 'partenaire absent : rien');
+  // le héros ne fait pas le pas ; l'habitant vient à lui
+  const hx = m(0).position.x; FX.feedDuo(app, [{ t: 'hand', idx: ids[1], from: ids[1], to: h, key: 'bread', k: 'gift' }]); step(2.2); assert(m(0).position.x === hx && dist(0, 1) < 1.2 && /take/.test(names(0)) && /give/.test(names(1)), 'main à main avec le héros : ' + dist(0, 1).toFixed(2)); step(4);
+  // en dialogue : 1,2 à 1,4 m, contre un mur rien ; la recrue se tourne ; l'adieu des deux côtés
+  setNpc(s, ids[1], { gridX: 21, gridY: 21 }); step(5); app.ctx.talkBody = { idx: ids[1], nm: m(1), pm: m(0) }; step(2.5); assert(dist(0, 1) > 1.15 && dist(0, 1) < 1.45 && m(0).position.x === hx, 'à distance de parole : ' + dist(0, 1).toFixed(2));
+  m(1).userData.faction = 0; m(1).userData.faceT = undefined; m(1).userData.mv.yaw = 0; step(0.2); assert(Math.abs(Math.atan2(Math.sin(m(1).userData.mv.yaw - Math.atan2(hx - m(1).position.x, m(0).position.z - m(1).position.z)), 1)) < 0.2 && m(1).userData.fcs.m === m(0), 'la recrue regarde le héros'); m(1).userData.faction = 1;
+  m(0).userData.log.length = m(1).userData.log.length = 0; app.ctx.talkBody = { idx: -1 }; s.ext[ids[1]] = { op: 80 }; NR.stepNear.bye(ids[1], m(1), m(0)); step(1.5); assert(m(1).userData.log.length && m(0).userData.log.length, 'adieu des deux côtés');
+  setNpc(s, ids[1], { gridX: 60, gridY: 60 }); m(1).position.x = 120; m(1).position.z = 120; s.blocked = (x, y) => x !== 60 || y !== 60; setNpc(s, h, { gridX: 61, gridY: 61 }); m(0).position.x = m(0).position.z = 122; app.ctx.talkBody = { idx: ids[1], nm: m(1), pm: m(0) }; step(1.5); assert(dist(0, 1) > 1.9, 'coincé : il reste où il est'); s.blocked = () => false; app.ctx.talkBody = null;
+  // --- la simulation : arrivé chez l'autre, sa propre case ; à qui il a affaire, et pour quoi ---
+  const w = createWorldState(33); w.blocked = () => false; const hp = spawn(w, { gridX: 30, gridY: 30, bitFlags: FL.PLAYER | FL.ALIVE }); w.playerIdx = hp; const a = spawn(w, { gridX: 34, gridY: 30, faction: 1, bitFlags: FL.CIVIL | FL.ALIVE }), b = spawn(w, { gridX: 35, gridY: 31, faction: 1, bitFlags: FL.CIVIL | FL.ALIVE });
+  w.ext[a] = { inv: {}, home: [34, 34] }; w.ext[b] = { inv: {} }; w.mind = []; const r = { hx: 34, hy: 34 }, dr = (x, act = 'work') => { w.mind[a] = Object.assign({ k: 'need', si: 0, S: [{ k: 'buy', key: 'bread' }], tg: b, t: 0, tr: 1 }, x); return MD.driveNpc(w, a, getNpc(w, a), r, act); };
+  let g = dr({ tx: 35, ty: 31, t: 99 }); assert(g.tx === 34 && g.ty === 30 && g.fx === 35 && g.fy === 31 && g.with === b && g.verb === 'buy', 'chez l\'autre : il s\'arrête, tourné vers lui : ' + JSON.stringify(g));
+  g = dr({ tx: 40, ty: 31 }); assert((g.tx !== 34 || g.ty !== 30) && !(g.with >= 0), 'en route : il marche'); g = dr({ tx: 35, ty: 31, t: 0 }); assert(!(g.with >= 0), 'pas encore à l\'ouvrage');
+  g = dr({ S: [{ k: 'env', o: 'chop' }], tg: undefined, c: [35, 30], tx: 34, ty: 30, tr: 0, t: 99 }); assert(g.tx === 34 && g.fx === 35 && !(g.with >= 0) && g.verb === 'chop', 'il coupe du bois : ' + JSON.stringify(g));
+  g = dr({ S: [{ k: 'hunt' }], tg: b, tx: 35, ty: 31, t: 99 }); assert(!(g.with >= 0), 'une proie n\'est pas un partenaire'); g = dr({ S: [{ k: 'turn' }], tg: undefined, q: { idx: b }, tx: 35, ty: 31, t: 99 }); assert(g.with === b && g.verb === 'turn', 'il rend sa quête');
+  const A0 = { act: 'work', role: 'smith', arrived: true, with: b, verb: 'buy' }; assert(GE.richClip('forge_hammer', A0, 3, 600, '', 'smith') === 'idle' && GE.richClip('forge_hammer', Object.assign({}, A0, { with: -1, verb: 'chop' }), 3, 600, '', 'smith') === 'chop' && !/^(idle|chop)$/.test(GE.richClip('forge_hammer', Object.assign({}, A0, { with: -1, verb: '' }), 3, 600, '', 'smith')), 'un forgeron au marché ne martèle pas');
+  w.rt = []; w.rt[a] = { act: 'work', role: 'smith', kind: 'civil', tx: 34, ty: 30, dv: 5, wit: b, vb: 'buy', face: 1, fx: 35, fy: 31 }; let act = RT.npcActivity(w, a); assert(act.arrived && act.with === b && act.verb === 'buy', 'lu par le rendu'); w.rt[a].dv = 0; act = RT.npcActivity(w, a); assert(act.with === -1 && act.verb === '', 'son plan fini : plus rien');
+  // le héros achète, vend, engage, reçoit : la scène a lieu, avec le bon objet dans le bon sens
+  const q = createWorldState(7); q.blocked = () => false; const p = spawn(q, { gridX: 5, gridY: 5, copper: 500, maxHp: 50, hp: 20, bitFlags: FL.PLAYER | FL.ALIVE }); q.playerIdx = p; q.ext[p] = { inv: { hide: 2, flower: 1 } }; const mc = spawn(q, { gridX: 6, gridY: 5, faction: 1, copper: 300, bitFlags: FL.CIVIL | FL.ALIVE }); q.ext[mc] = { inv: { bread: 3, bandage: 2 }, role: 'merchant', name: 'Test' };
+  const hands = () => q.events.filter((e) => e.t === 'hand'); IN.npcChoose(q, mc, 'buy:bread'); let hd = hands().pop(); assert(hd && hd.from === mc && hd.to === p && hd.key === 'bread' && hd.pay && hd.k === 'buy' && hd.idx === mc, 'achat'); q.events.length = 0; IN.npcChoose(q, mc, 'sell:hide'); hd = hands().pop(); assert(hd && hd.from === p && hd.to === mc && hd.key === 'hide' && hd.k === 'sell', 'vente');
+  q.events.length = 0; IN.npcChoose(q, mc, 'heal'); hd = hands().pop(); assert(hd && hd.k === 'heal' && hd.from === mc && hd.to === p, 'soin'); for (const f of ['interact_npc', 'npc_bonds']) assert(/t: 'hand'/.test(await src(f)), f);
+  // branchements ; l'habitant s'approche de la chose qu'il travaille et y pose la main (npc_act)
+  assert(/feedDuo\(app, ev\)/.test(await src('anim_sim')) && /stepDuo\(ctx, s, dt\)/.test(await src('anim_sim')) && /stepNear\.bye\(/.test(await src('body_fx')) && !/'env', 'trade', 'stall'/.test(await src('market_trip')), 'branchements');
+  const z = mk(ids[3]); setNpc(s, ids[3], { gridX: 70, gridY: 70 }); z.position.x = z.position.z = 140; ms.set(ids[3] + 1, z); LV.feedAnimFx(app, [{ t: 'npc_act', idx: ids[3], kind: 'env', o: 'chop', sub: 'tree', x: 71, y: 70 }]); assert(z.userData.spot && z.userData.spot.x > 140.4 && !z.userData.log.length, 'il va d\'abord à l\'arbre');
 });
 await test('Combat ressenti : style et zone, défense selon le coup, armure et casque, bâton qui assomme, poisons, démarche, camp libre', async () => {
   const GA = await import(SRC + 'gait.js'), FS = await import(SRC + 'fight_style.js'), CB = await import(SRC + 'combat_blow.js'), AF = await import(SRC + 'afflict.js'), NC = await import(SRC + 'npc_camp.js'), NW = await import(SRC + 'npc_wait.js'), AL = await import(SRC + 'anim_lib.js');
