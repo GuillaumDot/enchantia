@@ -46,7 +46,7 @@ function open(app, sc) {
   else {
     const fix = (i, n, u, k) => i === P || S.low[k], busy = (i) => { const q = npcActivity(s, i); return !!(q && q.arrived && q.act === 'work' && !(q.with >= 0)); };
     const fa = fix(sc.a, a, A.userData, 0), fb = fix(sc.b, b, B.userData, 1), wa = !fa && busy(sc.a), wb = !fb && busy(sc.b);
-    const mv = fa || fb ? (fa ? 0 : 1) | (fb ? 0 : 2) : wa === wb ? 3 : wa ? 2 : 1, gap = S.low[0] || S.low[1] ? DUO.low : S.gap; // qui est à l'ouvrage reste à sa place, l'autre vient
+    const mv = fa || fb ? (fa ? 0 : 1) | (fb ? 0 : 2) : wa === wb ? 3 : wa ? 2 : 1, gap = S.gap = S.low[0] || S.low[1] ? DUO.low : S.gap; // qui est à l'ouvrage reste à sa place, l'autre vient
     const Q = d >= 0.85 && d <= gap + 0.15 ? [pa[0], pa[1], pb[0], pb[1]] : duoStep.place(pa[0], pa[1], pb[0], pb[1], gap, mv, S.hero ? DUO.come - 1 : 2.3); // pour le héros, il fait tout le chemin
     if (Q) { S.pin = [mv & 1 ? toward(s, pa[0], pa[1], Q[0], Q[1]) : pa, mv & 2 ? toward(s, pb[0], pb[1], Q[2], Q[3]) : pb]; }
   }
@@ -100,7 +100,13 @@ function begin(S) { // un temps commence
   if (S.hd[g]) gest(S, g, 'give', S.hd[g], b.hit, 0.2); if (S.hd[t]) S.late = [0.15, t, 'take']; else if (no(t)) S.late = [0.25, t, 'nod'];
 }
 
+function keep(s, S) { // le héros a bougé dans sa case : l'autre reprend sa distance
+  const h = S.a === s.playerIdx ? 0 : 1, q = S.pin[1 - h]; if (S.low[1 - h] || S.ph === 'sign') return;
+  here(S.m[h], P2); const d = Math.hypot(P2[0] - q[0], P2[1] - q[1]); if (d > S.gap - 0.17 && d < S.gap + 0.25) return;
+  const Q = duoStep.place(q[0], q[1], P2[0], P2[1], S.gap, 1, 2.3); if (Q) S.pin[1 - h] = toward(s, q[0], q[1], Q[0], Q[1]);
+}
 function live(s, S, dt) { // la phase en cours, une image
+  if (S.hero) keep(s, S);
   for (let j = 0; j < 2; j++) {
     const m = S.m[j], u = m.userData, i = j ? S.b : S.a, P = i === s.playerIdx;
     if (!P && !S.low[j] && S.ph !== 'sign') pin(m, getNpc(s, i, N), S.pin[j][0], S.pin[j][1]); if (!P && !S.low[j]) u.act = 'idle'; u.fgT = Math.max(u.fgT || 0, 3); u.stT = 0;
