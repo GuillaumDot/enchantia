@@ -3,6 +3,7 @@
 // toucher l'écran, la caméra « respire » à peine (dérive lente de quelques dixièmes de degré, coupée avec les secousses).
 import * as THREE from '../vendor/three.module.min.js';
 import { stepFollow, clearTerrain } from './gfx_cam_follow.js';
+import { feelIn, applyFeel } from './gfx_cam_feel.js'; // chocs, penché en virage, focale à la course, tangage (cam_feel.js)
 
 export const ZOOM_TIERS = [0.6, 1.1, 1.8]; // tactique large / standard / gros plan (zoom continu entre 0.5 et 2.1)
 const Z_MIN = 0.5, Z_MAX = 2.1, P_MIN = 0.42, P_MAX = 1.22, P0 = 0.72; // inclinaison 24°-70°, défaut ~41°
@@ -10,7 +11,7 @@ const MAX_PAN = 22, IDLE_RECENTER_S = 2.5, DRAG_PX = 14, BASE_DIST = 24, YAW_PX 
 const _r = new THREE.Vector3(), _fw = new THREE.Vector3();
 const clamp = (v, a, b) => (v < a ? a : v > b ? b : v);
 const ease = (k, dt) => 1 - Math.exp(-k * dt);
-const IN_D = 15, EL_K = 0.2, ZOOM_W = 9, REC_W = 4.5, BACK_W = 2; // intérieur ; raccord doux de l'inclinaison (rad) ; grues du zoom, du regard vers l'ennemi, du retour au héros
+const FOV = 30, IN_D = 15, EL_K = 0.2, ZOOM_W = 9, REC_W = 4.5, BACK_W = 2; // focale de jeu (render3d) ; intérieur ; raccord doux de l'inclinaison (rad) ; grues du zoom, du regard vers l'ennemi, du retour au héros
 // Distance et inclinaison jouées : le zoom choisi, relayé sans cassure par la grue du combat (fitD, pMin) et rapproché en intérieur (inK).
 const dOf = (cam, d) => { d += cam.fitD || 0; return cam.inK > 1e-4 ? d - cam.inK * Math.max(0, d - IN_D) : d; };
 const elOf = (cam, el) => stepFollow.smax(el, cam.pMin || 0, EL_K);
@@ -84,7 +85,8 @@ updateCamera.place = (ctx, rotA) => {
   const hz = Math.cos(el) * d;
   ctx.camera.position.set(ctx.focus.x + Math.sin(yaw + by) * hz, ctx.focus.y + Math.sin(el) * d, ctx.focus.z + Math.cos(yaw + by) * hz);
   ctx.camera.lookAt(ctx.focus);
-  if (cam && cam.cine) cam.cine(ctx, yaw + by, el, d); // plans de caméra (vue de jeu exacte, respiration comprise : pas de saut au départ) (gfx_shots.js) : prennent la main puis la rendent en douceur
+  const live = !!(cam && cam.cine && cam.cine(ctx, yaw + by, el, d)); // plans de caméra (vue de jeu exacte, respiration comprise : pas de saut au départ) (gfx_shots.js) : prennent la main puis la rendent en douceur
+  applyFeel(ctx, live, FOV); // le poids de la caméra, par-dessus la vue de jeu comme par-dessus un plan
 };
 
 export function consumeDrag(ctx) { // true si le geste était un glissement (le tap est alors ignoré)
@@ -119,8 +121,8 @@ export function updateCamera(ctx, px, pz, dt, shake = 0) {
   if (back > 0) { const w = rec ? REC_W : BACK_W * back; stepFollow.glide(cam, 'panX', rec ? cam.recX * 0.6 : 0, w, dt); stepFollow.glide(cam, 'panZ', rec ? cam.recZ * 0.6 : 0, w, dt); } // regard vers l'ennemi, puis retour au héros : élan et pose
   const len = Math.hypot(cam.panX, cam.panZ); // bornes : ressort doux au-delà de MAX_PAN (fenêtre de chunks chargés)
   if (len > MAX_PAN) { const k = (MAX_PAN + (len - MAX_PAN) * Math.exp(-10 * dt)) / len; cam.panX *= k; cam.panZ *= k; cam.velX *= 0.5; cam.velZ *= 0.5; }
-  const sh = Math.sin(ctx.time * 47) * shake; // secousse directionnelle (axe attaquant -> cible)
-  ctx.focus.set(cam.focusX + cam.offX + cam.panX + (cam.sdx ?? 1) * sh, cam.fy, cam.focusZ + cam.offZ + cam.panZ + (cam.sdz ?? 0.6) * sh);
+  feelIn(ctx, dt, shake); // secousse dans le sens du coup (axe attaquant -> cible), jamais sur le point visé : l'ombre et la lumière ne tremblent pas
+  ctx.focus.set(cam.focusX + cam.offX + cam.panX, cam.fy, cam.focusZ + cam.offZ + cam.panZ);
   if (cam.n >= 2) { const v = (cam.zoomT - cam.zoomV) * 8; cam.zoomV += (cam.zoomT - cam.zoomV) * ease(8, dt); cam.zoomVV = v; cam.zoomVG = cam.zoomV + 2 * v / ZOOM_W; cam.zoomVGV = 0; cam.zoomVL = cam.zoomV; } // pincer : la distance suit les doigts
   else stepFollow.glide(cam, 'zoomV', cam.zoomT, ZOOM_W, dt); // palier, molette, réveil : la grue glisse d'une distance à l'autre
   stepFollow.spring(cam, 'inK', cam.interior > 0 ? 1 : 0, 6, dt); // entrée dans une maison : on se rapproche en douceur sous le fondu

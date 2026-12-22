@@ -1153,6 +1153,17 @@ Object.assign(EXPORTS, {
   gear_pack: 'gearPack',
   gfx_gear_show: 'gearShow' });
 // <<< équipement modelé
+// >>> caméra vivante : listes ajoutées à part, pour ne pas heurter les lignes partagées (tools/addmod.mjs)
+CORE.push('cam_feel', 'cine_move', 'cine_scenes', 'cine_talk'); ALL.push('cam_feel', 'cine_move', 'cine_scenes', 'cine_talk', 'gfx_cam_feel', 'gfx_scene', 'gfx_talk_shots');
+Object.assign(EXPORTS, {
+  cam_feel: 'FEEL noise1 feelState kickFeel stepFeel handheld',
+  cine_move: 'KEYS wrap ease smoother spring swingOf poseOf',
+  cine_scenes: 'SCENE PLACE_FR seenPlaces arriveAt markSeen sceneOf arrivalPlan lastFoe threatened neighbour calmPlan',
+  cine_talk: 'TALK toneOf talkPlan talkTurnCam',
+  gfx_cam_feel: 'feelIn applyFeel feedFeel',
+  gfx_scene: 'sceneDom sceneClasses placeTitle feedScene stepScene',
+  gfx_talk_shots: 'watchTalk' });
+// <<< caméra vivante
 const assert = (c, m) => { if (!c) throw new Error(m || 'assertion'); };
 async function test(name, fn) { try { await fn(); results.push([true, name]); } catch (e) { results.push([false, name, e && (e.stack || e.message) || String(e)]); } }
 const src = (m) => (globalThis.__readSrc ? globalThis.__readSrc(m) : fetch(SRC + m + '.js').then((r) => r.text()));
@@ -12217,6 +12228,78 @@ await test('Avis : un affamé dont le bourg n\'est pas dans l\'économie ne fait
   assert(err === '', 'stepViewsDay passe sur un bourg inconnu : ' + err);
 });
 // <<< tests dialogues lisibles & faune dense v22.5
+// >>> tests caméra vivante
+const cvWorld = async (n = 1) => { // héros en (20, 20), n ennemis autour, un allié ; vraie caméra, sans page
+  const CAM = await import(SRC + 'gfx_camera.js'), GS = await import(SRC + 'gfx_shots.js'), THREE = await import('./vendor/three.module.min.js');
+  const s = createWorldState(5); s.blocked = () => false; const P0 = { hp: 60, maxHp: 60 }, me = spawn(s, { gridX: 20, gridY: 20, bitFlags: FL.PLAYER, ...P0 }), pal = spawn(s, { gridX: 18, gridY: 21, ...P0 });
+  const foes = [[22, 20], [17, 24]].slice(0, n).map(([x, y]) => spawn(s, { gridX: x, gridY: y, bitFlags: FL.HOSTILE, faction: 3, ...P0 })); s.playerIdx = me;
+  const ctx = { canvas: { addEventListener() {}, clientHeight: 390, clientWidth: 844 }, camera: new THREE.PerspectiveCamera(30, 844 / 390, 0.5, 260), focus: new THREE.Vector3(), time: 0, hmap: new Float32Array(4096), rot: 0, entityMeshes: new Map() };
+  for (const i of [me, pal, ...foes]) { const q = getNpc(s, i), m = new THREE.Object3D(); m.position.set(q.gridX * 2, 0, q.gridY * 2); m.userData = { age: 4 }; ctx.entityMeshes.set(q.entityId, m); }
+  CAM.createCameraRig(ctx); const app = { ctx, state: s, shake: 0 }, W = { s, ctx, app, me, pal, foes, CAM, GS, THREE, hx: 40, hz: 40, mesh: (i) => ctx.entityMeshes.get(getNpc(s, i).entityId) };
+  W.run = (sec, fn) => { for (let k = 0; k < Math.round(sec * 60); k++) { if (fn) fn(k); ctx.time += 1 / 60; CAM.updateCamera.frame(ctx, s, getNpc(s, s.playerIdx)); CAM.updateCamera(ctx, W.hx, W.hz, 1 / 60, app.shake); app.shake *= 0.85; CAM.updateCamera.place(ctx, ctx.rotA); } };
+  GS.feedShots(app, []); W.S = ctx.cine; W.run(1.5); return W;
+};
+await test('Caméra vivante : un coup la pousse et la fait trembler sans sinus puis tout s\'éteint, une chute la tasse, elle penche en virage, la focale s\'ouvre à la course ; Secousses coupées : rien ne bouge', async () => {
+  const F = M.cam_feel, I = (o = {}) => ({ shake: 0, dx: 1, dz: 0, vx: 0, vz: 0, rx: 1, rz: 0, hurt: 0, drunk: 0, fight: false, on: true, ...o }), dt = 1 / 60;
+  let step = 0; for (let k = 0; k < 4000; k++) step = Math.max(step, Math.abs(F.noise1((k + 1) / 400, 3) - F.noise1(k / 400, 3))); assert(step < 0.02 && F.noise1(1.5, 1) !== F.noise1(1.5, 2), 'bruit continu, une voie par axe (' + step.toFixed(4) + ')');
+  const S = F.feelState(); let sh = 0.35, mx = 0, my = 0, back = 0; for (let k = 0; k < 60; k++) { F.stepFeel(S, I({ shake: sh }), dt); sh *= 0.85; mx = Math.max(mx, S.x); back = Math.min(back, S.x); my = Math.max(my, Math.hypot(S.yaw, S.el, S.roll)); }
+  assert(mx > 0.03 && mx < 0.25 && back < 0 && back > -mx * 0.5, 'poussée dans le sens du coup, puis elle revient (' + mx.toFixed(3) + ' m, ' + back.toFixed(3) + ')'); assert(my > 0.002 && my < 0.03, 'tremblement en angles : ' + my.toFixed(4) + ' rad');
+  for (let k = 0; k < 150; k++) F.stepFeel(S, I(), dt); assert(S.x === 0 && S.z === 0 && S.yaw === 0 && S.el === 0 && Math.abs(S.roll) < 1e-6, 'puis plus rien');
+  const D = F.feelState(); D.on = true; F.kickFeel(D, 0.12, 0, 0, 3); let low = 0; for (let k = 0; k < 30; k++) { F.stepFeel(D, I(), dt); low = Math.min(low, D.y); } assert(low < -0.05 && low > -0.4, 'chute de 3 m : elle se tasse (' + low.toFixed(2) + ' m)');
+  const R = F.feelState(); for (let k = 0; k < 200; k++) F.stepFeel(R, I({ vx: 0, vz: 4.5 }), dt); const fov = R.fov; let lean = 0; for (let k = 0; k < 60; k++) { const a = k / 60 * 1.5; F.stepFeel(R, I({ vx: 4.5 * Math.sin(a), vz: 4.5 * Math.cos(a) }), dt); lean = Math.max(lean, Math.abs(R.roll)); }
+  assert(fov > 1.5 && fov < 2.2 && lean > 0.003 && lean <= F.FEEL.LEAN_MAX + 1e-6, 'course : focale +' + fov.toFixed(1) + '°, penché ' + lean.toFixed(4) + ' rad');
+  const O = F.feelState(); F.stepFeel(O, I({ shake: 0.5, on: false, drunk: 1, vz: 6 }), dt); assert(!O.x && !O.yaw && !O.roll && !O.fov, 'réglage coupé : immobile');
+  const h = {}; let hm = 0; for (let k = 0; k < 2000; k++) { F.handheld(k / 30, 1, h); hm = Math.max(hm, Math.hypot(h.yaw, h.el, h.roll)); } assert(hm > 0.002 && hm < 0.012, 'main humaine : moins d\'un degré (' + hm.toFixed(4) + ')');
+  const cam = await src('gfx_camera'), shots = await src('gfx_shots'); assert(!/sin\([^)]*47/.test(cam + shots) && /applyFeel\(ctx, live/.test(cam), 'plus de vibration de moteur ; l\'effet se pose après la vue');
+  const W = await cvWorld(1), at = W.ctx.focus.clone(); W.app.shake = 0.35; let moved = 0; const still = W.ctx.camera.position.clone(); W.run(0.4, () => { moved = Math.max(moved, W.ctx.camera.position.distanceTo(still)); }); assert(moved > 0.02 && W.ctx.focus.distanceTo(at) < 0.02, 'la caméra encaisse, le point visé (lumière, ombres) ne tremble pas');
+});
+await test('Scènes : première arrivée dans un lieu, panorama, dernier ennemi, vainqueur, mort du héros ; on ne flâne pas sous la menace', async () => {
+  const C = M.cine_scenes, { PLACES } = M.repute || await import(SRC + 'repute.js'), t = PLACES.find((p) => p.kind !== 'mark');
+  const s = createWorldState(5), me = spawn(s, { gridX: t.x, gridY: t.y - Math.ceil(t.r) - 3, bitFlags: FL.PLAYER, hp: 30, maxHp: 30 }), foe = spawn(s, { gridX: t.x, gridY: t.y + 40, bitFlags: FL.HOSTILE, faction: 3, hp: 20, maxHp: 20 }); s.playerIdx = me; s.day = 1;
+  const p = getNpc(s, me), a = C.arriveAt(s, p.gridX, p.gridY); assert(a && a.name && a.sub && !a.in, 'aux portes : ' + JSON.stringify(a)); assert(C.arriveAt(s, a.x, a.y).in, 'au milieu du lieu : on y est déjà');
+  C.markSeen(s, a.id); C.markSeen(s, a.id); assert((C.arriveAt(s, a.x, a.y) || {}).id !== a.id && s.settings.vu.filter((x) => x === a.id).length === 1, 'une seule fois, noté une fois');
+  const o = createWorldState(6); o.day = 9; if (o.fog) o.fog.fill(255); assert(C.seenPlaces(o).length > 5, 'vieille partie : les lieux déjà dévoilés ne se redécouvrent pas');
+  assert(C.sceneOf(s, [{ t: 'mark', k: 1, x: 3, y: 3 }], null, 0).q[0].k === 'pano' && C.sceneOf(s, [{ t: 'death', idx: me, by: foe }], null, 0).q[0].dead === 1 && !C.sceneOf(s, [{ t: 'death', idx: foe, by: me }], null, 0), 'panorama, mort du héros');
+  const win = [{ t: 'combat_end', rounds: 2 }]; assert(C.sceneOf(s, win, { b: foe, a: me, t: 5 }, 9).q[0].k === 'vainqueur' && !C.sceneOf(s, win, { b: foe, a: me, t: 5 }, 60) && !C.sceneOf(s, win, null, 9), 'victoire : un ennemi vient de tomber');
+  const f2 = spawn(s, { gridX: 5, gridY: 5, bitFlags: FL.HOSTILE, faction: 3, hp: 20, maxHp: 20 }); s.combat = { n: 3, slots: Int32Array.from([me, foe, f2]) }; assert(!C.lastFoe(s, foe), 'il en reste un debout'); setNpc(s, f2, { hp: 0 }); assert(C.lastFoe(s, foe) && !C.lastFoe(s, me), 'le dernier'); s.combat = null;
+  assert(!C.threatened(s), 'ennemi au loin'); setNpc(s, foe, { gridX: p.gridX + 3, gridY: p.gridY }); assert(C.threatened(s), 'ennemi tout près');
+  setNpc(s, foe, { gridX: 0, gridY: 0 }); assert(C.neighbour(s, 0) === -1 && C.calmPlan(s, 2).b === me, 'seul : la caméra reste sur lui'); const v = spawn(s, { gridX: p.gridX + 4, gridY: p.gridY, hp: 9, maxHp: 9 }); assert(C.neighbour(s, 0) === v && C.calmPlan(s, 2).k === 'voisin', 'un voisin : on s\'arrête sur sa vie');
+  for (let n = 0; n < 8; n++) assert(M.cine_shots.shotPose(C.calmPlan(s, n).k, { x: 0, y: 0, z: 0, h: 1.6 }, { x: 0, y: 0, z: 0, h: 1.6 }, 1, 0.5, {}), 'plan connu');
+});
+await test('Réalisateur : arrivée qui se regarde en marchant, tour du dernier ennemi puis vainqueur, grue sur le héros mort, héritier au loin sans survol, caméra contemplative au repos ; réglages respectés', async () => {
+  const W = await cvWorld(1), { s, S, app, ctx, me, foes } = W, ar = (x, y) => M.cine_scenes.arrivalPlan(s, { x, y, name: 'Lieu', sub: '' }).q, wrap = M.cine_move.wrap;
+  s.settings.vu = (M.repute || await import(SRC + 'repute.js')).PLACES.map((p) => p.id); setNpc(s, foes[0], { gridX: 60, gridY: 60 });
+  assert(S.play(ar(20, 2)) && S.mode === 'scene' && S.kind === 'arrivee', 'arrivée : ' + S.kind); W.run(1); app.joy = { touch: 1 }; W.run(1.5); assert(S.on && Math.abs(wrap(S.X.yaw - S.G.yaw)) < 0.45, 'au joystick, la vue reste dans l\'axe du jeu : ' + wrap(S.X.yaw - S.G.yaw).toFixed(2)); app.joy = null;
+  W.run(12); assert(!S.on && !S.live && ctx.camera.fov === 30, 'fin de l\'arrivée : la vue de jeu, exacte');
+  app.joy = { touch: 1 }; assert(!W.GS.feedShots(app, [{ t: 'hit', a: foes[0], d: me, dmg: 1 }]), 'le joystick interdit les autres plans'); app.joy = null;
+  // dernier ennemi
+  setNpc(s, foes[0], { gridX: 22, gridY: 20 }); s.combat = { n: 2, slots: Int32Array.from([me, foes[0]]), turn: 0 }; W.run(1); setNpc(s, foes[0], { hp: 0, bitFlags: FL.DEAD });
+  W.GS.feedShots(app, [{ t: 'hit', a: me, d: foes[0], dmg: 60 }, { t: 'death', idx: foes[0], by: me }]); assert(S.kind === 'orbite' && app.slow > 0.5, 'le dernier tombe : la caméra tourne, le temps ralentit (' + S.kind + ')');
+  W.run(0.5); s.combat = null; W.GS.feedShots(app, [{ t: 'combat_end', rounds: 1 }]); W.run(1); assert(S.on && S.beat === 'vainqueur', 'puis le vainqueur debout : ' + S.beat); W.run(14); assert(!S.on && !S.live, 'et la vue de jeu');
+  // ralenti : la caméra garde son temps
+  app.tk = 0.3; const t0 = S.t; S.on = false; W.GS.focusOn(app, W.pal, 2); W.run(0.3); assert(S.t > 0.9, 'au ralenti, la caméra avance en temps réel : ' + S.t.toFixed(2) + ' s pour 0,3 s de jeu'); app.tk = 1; W.run(6);
+  // caméra contemplative
+  s.idleIn = 10; W.run(1); assert(!S.on, 'dix secondes : rien'); s.idleIn = 30; W.run(1); assert(S.on && S.sc.calm, 'téléphone posé : elle flâne'); const n0 = S.calmN; W.run(12); assert(S.on && S.calmN > n0, 'plan suivant'); s.idleIn = 0; W.run(0.3); assert(!S.on, 'un toucher : la main revient'); W.run(6);
+  s.settings.cine = 1; s.idleIn = 30; W.run(1); assert(!S.on, 'réglage Sobre : pas de contemplation'); s.settings.cine = 2; s.idleIn = 0;
+  // mort du héros, puis l'héritier à 300 m
+  app.dead = true; W.GS.feedShots(app, [{ t: 'death', idx: me, by: foes[0] }]); W.run(4); const y4 = ctx.camera.position.y; assert(S.on && S.kind === 'gisant', 'héros mort : ' + S.kind); W.run(20); assert(S.on && ctx.camera.position.y > y4, 'la grue tient tant qu\'on n\'a pas choisi la suite');
+  app.dead = false; W.run(0.1); assert(!S.on && !S.live, 'l\'héritier ouvre les yeux : on coupe'); W.GS.focusOn(app, W.pal, 2); W.run(0.5); assert(S.live, 'petit plan'); W.mesh(me).position.x = 340; W.run(0.1); S.on = false; W.run(0.1); assert(!S.live, 'il est loin d\'un coup : pas de survol du pays');
+  s.settings.cine = 0; app.dead = true; assert(!W.GS.feedShots(app, [{ t: 'death', idx: me, by: foes[0] }]), 'réglage Aucun : rien');
+});
+await test('Dialogues filmés : ton de la réplique, menace en contre-plongée, confidence de près, le héros écoute les longues tirades et les questions, un passant ne bouche pas l\'objectif', async () => {
+  const T = M.cine_talk, CS = M.cine_shots;
+  assert(T.toneOf('Dégage, ou je t\'ouvre !') === 'hot' && T.toneOf('Belle journée !') === '' && T.toneOf('Belle journée !', true) === 'hot' && T.toneOf('Entre nous, le maire boit.') === 'low' && T.toneOf('Tu pars seul ?') === 'ask', 'ton');
+  assert(CS.TALK_SHOTS.includes(T.talkPlan('Dégage !', 0).list[0]) && T.talkPlan('Dégage !', 1).list[0] === 'menace' && T.talkPlan('Tout bas : fuyez.', 2).list[0] === 'aparte', 'l\'ouverture montre les deux ; ensuite le ton décide');
+  const P = CS.shotPose('menace', { x: 0, y: 0, z: 0, h: 1.6 }, { x: 0, y: 0, z: 2, h: 1.6 }, 1, 0, {}); assert(P.el < 0 && P.roll > 0.02, 'menace : d\'en dessous, horizon penché');
+  const mid = { x: 0, y: 0, z: 4, h: 1.7, r: 0.45 }; assert(!CS.clearLine(null, null, 0, 1.6, 8, 0, 1.6, 0, [mid]) && CS.clearLine(null, null, 0, 1.6, 8, 0, 1.6, 0, [{ ...mid, x: 2 }]) && CS.clearLine(null, null, 0, 6, 8, 0, 1.6, 0, [mid]), 'passant devant, à côté, dessous');
+  const W = await cvWorld(0), { S, app, pal } = W; app.talkIdx = pal; app.dlg = { src: {}, full: 'Bien le bonjour, voyageur.', shown: 0 }; const say = (sec) => W.run(sec, () => { app.dlg.shown = Math.min(app.dlg.full.length, app.dlg.shown + 0.5); });
+  const line = (x) => { app.dlg.full = x; app.dlg.shown = 0; }; say(2); assert(S.on && CS.TALK_SHOTS.includes(S.kind), 'ouverture : ' + S.kind);
+  line('La route du nord est coupée depuis trois jours, et personne ne vient. '.repeat(3)); const seen = new Set(); for (let k = 0; k < 50; k++) { say(0.2); seen.add(S.kind); } assert(seen.has('ecoute') && seen.size >= 3, 'longue tirade : on voit le héros écouter, puis on revient (' + [...seen] + ')');
+  line('Recule, chien !'); say(0.5); assert(S.kind === 'menace', 'il gronde : ' + S.kind); line('Tu pars seul ?'); say(2); assert(S.kind !== 'menace' && S.kind !== 'ecoute', 'question : sur lui d\'abord'); say(4); assert(S.kind === 'ecoute', 'puis sur le héros, qui va répondre : ' + S.kind);
+  W.run(9); assert(S.on && S.kind !== 'ecoute', 'il hésite : on revient à eux'); app.talkIdx = -1; app.dlg.src = null; W.run(8); assert(!S.on && !S.live, 'dialogue fermé');
+  const g = await src('render3d'), m = await src('main'); assert(/ctx\.cine && ctx\.cine\.on \? 0\.08/.test(g) && /app\.tk = 0\.3/.test(m), 'grille du combat effacée pendant un plan ; ralenti connu de la caméra');
+});
+// <<< tests caméra vivante
 const ok = results.filter((r) => r[0]).length;
 const lines = results.map((r) => (r[0] ? '✅ ' : '❌ ') + r[1] + (r[2] ? '\n   ' + r[2] : ''));
 globalThis.__RESULTS__ = { ok, total: results.length, lines };

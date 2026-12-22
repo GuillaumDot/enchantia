@@ -89,7 +89,7 @@ export function feedBodyFx(app, ev) {
       case 'lob': { const a = M.get(e.a + 1); if (a) spawnProjectile(ctx.phys, 0, a.position.x, a.position.y + 1.5, a.position.z, e.x * 2, hy(e.x, e.y) + 0.2, e.y * 2, 11); k++; break; }
       case 'ignite': spawnParticles(ctx.vfx, 'fire', e.x * 2, hy(e.x, e.y) + 0.3, e.y * 2, 10, 0.7, 2.2); k++; break;
       case 'steam': spawnParticles(ctx.vfx, 'breath', e.x * 2, hy(e.x, e.y) + 0.4, e.y * 2, 14, 0.9, 1.6); k++; break;
-      case 'explosion': spawnParticles(ctx.vfx, 'grisou', e.x * 2, hy(e.x, e.y) + 0.6, e.y * 2, 28, 1.6, 3); app.shake = Math.max(app.shake || 0, 0.5); k++; break;
+      case 'explosion': spawnParticles(ctx.vfx, 'grisou', e.x * 2, hy(e.x, e.y) + 0.6, e.y * 2, 28, 1.6, 3); app.shake = Math.max(app.shake || 0, 0.5 * Math.max(0, 1 - Math.hypot(e.x * 2 - ctx.focus.x, e.y * 2 - ctx.focus.z) / 45)); k++; break; // au loin, à peine un frisson
       case 'cover_break': case 'burnt': ctx.needsResync = true; if (e.t === 'cover_break') spawnParticles(ctx.vfx, 'dust', e.x * 2, hy(e.x, e.y) + 0.5, e.y * 2, 10, 0.8, 1.4); k++; break;
       default:
     }

@@ -10,7 +10,9 @@
 // accélération et à-coup image par image autour de t).
 // Scénarios : cadrage (combat sans plans : entrée, tours, attaques ennemies, sortie), entree (zoom puis dézoom d'entrée en combat),
 // coups (annonce, coup, riposte sous un autre angle, coup décisif, mort, fin), parole (intimider puis la riposte), dialogue (répliques,
-// fermeture), focus (nouvelle importante, regard sur un objet), zoom (paliers de zoom, entrée dans une maison puis sortie).
+// fermeture), focus (nouvelle importante, regard sur un objet), zoom (paliers de zoom, entrée dans une maison puis sortie) ; scènes :
+// arrivee (dans un lieu, puis il se met à marcher), panorama, victoire (dernier ennemi, vainqueur), mort, calme (téléphone posé, puis touché),
+// contrechamp (longue tirade, question, attente). Un arbre d'avant ces scènes (--base) les saute.
 import { pathToFileURL } from 'url';
 import { srcDir, ROOT } from './lib/repo.mjs';
 
@@ -20,8 +22,8 @@ globalThis.ENCHANTIA_SEED = 7;
 
 async function load(root) {
   const src = srcDir(root), imp = (m) => import(pathToFileURL(src + '/' + m + '.js').href);
-  const [THREE, S, D, CAM, GS] = await Promise.all([import(pathToFileURL(src + '/../vendor/three.module.min.js').href), imp('state'), imp('data_world'), imp('gfx_camera'), imp('gfx_shots')]);
-  return { THREE, S, FL: D.MATH_CAPS.FLAGS, CAM, GS };
+  const [THREE, S, D, CAM, GS] = await Promise.all([import(pathToFileURL(src + '/../vendor/three.module.min.js').href), imp('state'), imp('data_world'), imp('gfx_camera'), imp('gfx_shots')]), SC = await imp('cine_scenes').catch(() => null);
+  return { THREE, S, FL: D.MATH_CAPS.FLAGS, CAM, GS, SC };
 }
 
 // Un monde minimal : héros au centre, trois adversaires à 6-10 m, un allié ; caméra au repos depuis 2 s avant la mesure.
@@ -36,8 +38,8 @@ function world(L, cine) {
   const p = S.getNpc(s, me, {}), at = (i) => ctx.entityMeshes.get(S.getNpc(s, i, {}).entityId).position;
   const fight = (turn = 0) => { s.combat = { n: 5, slots: Int32Array.from([me, foes[0], foes[1], foes[2], pal]), turn }; };
   let interior = 0;
-  const frame = () => { ctx.time += DT; CAM.updateCamera.frame(ctx, s, p); CAM.updateCamera(ctx, p.gridX * 2, p.gridY * 2, DT, 0); CAM.trackTransitions(ctx, 1, interior); CAM.updateCamera.place(ctx, ctx.rotA); };
-  return { ...L, s, ctx, app, me, foes, pal, at, fight, frame, feed: (ev) => GS.feedShots(app, ev), inside: (v) => { interior = v; } };
+  const frame = () => { ctx.time += DT; if (app.dlg && app.dlg.src && app.dlg.shown < app.dlg.full.length) app.dlg.shown += 28 * DT; CAM.updateCamera.frame(ctx, s, p); CAM.updateCamera(ctx, p.gridX * 2, p.gridY * 2, DT, 0); CAM.trackTransitions(ctx, 1, interior); CAM.updateCamera.place(ctx, ctx.rotA); };
+  return { ...L, s, ctx, app, me, foes, pal, at, fight, frame, feed: (ev) => GS.feedShots(app, ev), clear: () => { for (const f of foes) S.setNpc(s, f, { hp: 0, bitFlags: 0 }); }, inside: (v) => { interior = v; } };
 }
 
 // [cine, durée (s), { t: action }] ; chaque action reçoit le monde W.
@@ -52,7 +54,14 @@ const SCN = {
   dialogue: [2, 12, { 1: (W) => { W.app.talkIdx = W.pal; W.app.dlg = { src: {}, full: 'Bien le bonjour, voyageur.' }; }, 3.5: (W) => { W.app.dlg.full = 'Le loup rôde au nord, prends garde.'; },
     6: (W) => { W.app.dlg.full = 'Va-t\'en !'; }, 8.5: (W) => { W.app.talkIdx = -1; W.app.dlg.src = null; } }],
   focus: [2, 9, { 1: (W) => W.feed([{ t: 'cine_focus', idx: W.foes[1], k: 3 }]), 5: (W) => W.GS.focusOn(W.app, { x: 24, y: 17 }, 2) }],
-  zoom: [2, 12, { 1: (W) => W.CAM.setZoomTier(W.ctx, 2), 3: (W) => W.CAM.setZoomTier(W.ctx, 0), 5: (W) => W.CAM.setZoomTier(W.ctx, 1), 7: (W) => W.inside(1), 9.5: (W) => W.inside(0) }]
+  zoom: [2, 12, { 1: (W) => W.CAM.setZoomTier(W.ctx, 2), 3: (W) => W.CAM.setZoomTier(W.ctx, 0), 5: (W) => W.CAM.setZoomTier(W.ctx, 1), 7: (W) => W.inside(1), 9.5: (W) => W.inside(0) }],
+  arrivee: [2, 11, { 1: (W) => W.ctx.cine.play(W.SC.arrivalPlan(W.s, { x: 20, y: 2, name: 'Brumeval' }).q), 3: (W) => { W.app.joy = { touch: 1 }; } }, 1],
+  panorama: [2, 12, { 1: (W) => W.feed([{ t: 'mark', k: 1, x: 20, y: 20, n: 1 }]) }, 1],
+  victoire: [2, 9, { 0: (W) => { W.fight(0); for (const f of W.foes.slice(1)) W.S.setNpc(W.s, f, { hp: 0 }); }, 1: (W) => W.feed([{ t: 'hit', a: W.me, d: W.foes[0], dmg: 30 }, { t: 'death', idx: W.foes[0], by: W.me }]), 1.4: (W) => { W.s.combat = null; W.feed([{ t: 'combat_end', rounds: 3 }]); } }, 1],
+  mort: [2, 14, { 0: (W) => W.fight(1), 3: (W) => { W.app.dead = true; W.feed([{ t: 'hit', a: W.foes[0], d: W.me, dmg: 30 }, { t: 'death', idx: W.me, by: W.foes[0] }]); } }, 1],
+  calme: [2, 40, { 1: (W) => { W.clear(); W.s.idleIn = 30; }, 36: (W) => { W.s.idleIn = 0; } }, 1],
+  contrechamp: [2, 26, { 1: (W) => { W.app.talkIdx = W.pal; W.app.dlg = { src: {}, full: 'Bien le bonjour, voyageur.', shown: 0 }; }, 4: (W) => { W.app.dlg.full = 'La route du nord est coupée depuis trois jours. '.repeat(5); W.app.dlg.shown = 0; },
+    16: (W) => { W.app.dlg.full = 'Tu pars seul ?'; W.app.dlg.shown = 0; }, 24: (W) => { W.app.talkIdx = -1; W.app.dlg.src = null; } }, 1]
 };
 
 // Joue un scénario ; mesure : position (m), regard (rad), focale (°) ; accélération = 2e différence, à-coup = 3e (×60², ×60³).
@@ -83,9 +92,9 @@ function play(L, name) {
 const fmt = (o) => [o.acc.toFixed(0).padStart(6), (o.jerk.toFixed(0) + ' @' + o.tj.toFixed(1)).padStart(13), o.racc.toFixed(1).padStart(7), (o.rjerk.toFixed(0) + ' @' + o.trj.toFixed(1)).padStart(11), o.facc.toFixed(0).padStart(6), String(o.spikes).padStart(4) + (o.at.length ? '  ' + o.at.slice(0, 8).join(' ') : '')].join(' ');
 const roots = argv.includes('--base') ? [['avant', opt('--base')], ['après', opt('--root', ROOT)]] : [['', opt('--root', ROOT)]];
 const libs = []; for (const [k, r] of roots) libs.push([k, await load(r)]);
-console.log('scénario   quand  acc m/s²  à-coup m/s³    regard rad/s²  à-coup rad/s³  focale °/s²  à-coups');
+console.log('scénario    quand  acc m/s²  à-coup m/s³    regard rad/s²  à-coup rad/s³  focale °/s²  à-coups');
 const runs = [];
-for (const name of Object.keys(SCN)) if (only.test(name)) for (const [k, L] of libs) { const o = play(L, name); runs.push([name, k, o]); console.log(name.padEnd(9), k.padEnd(6), fmt(o)); }
+for (const name of Object.keys(SCN)) if (only.test(name)) for (const [k, L] of libs) { if (SCN[name][3] && !L.SC) continue; const o = play(L, name); runs.push([name, k, o]); console.log(name.padEnd(11), k.padEnd(6), fmt(o)); }
 if (opt('--plot')) await plot(opt('--plot'), runs);
 
 // Petits multiples : un panneau par scénario, vitesse de la caméra (m/s) ; avant en orange, après en bleu (palette validée, ordre fixe).
