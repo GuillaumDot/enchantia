@@ -44,20 +44,29 @@ export function sampleBiome(seed, x, y, out = {}) { return landAt(seed, x, y, ou
 sampleBiome.elev = (seed, x, y) => elev(seed >>> 0, x, y, zoneRaw(seed >>> 0, x, y), true); // { e, lo, rv, bank, hi } d'un point (objet réutilisé) : relief.js
 
 // Probabilité d'arbre (case bloquante) par biome : massifs denses au centre, lisières clairsemées ; ≤ 0.46 pour rester traversable.
-export function treeChance(s) {
+function wood(b, s) {
   const f = s.f;
-  switch (s.b) {
-    case BIOME.PINEWOOD: return 0.02 + sm(0.3, 0.62, f) * 0.42;
-    case BIOME.DEEPWOOD: return 0.03 + sm(0.26, 0.56, f) * 0.43;
-    case BIOME.MARSH: return 0.02 + sm(0.4, 0.75, f) * 0.12; // saules épars
-    case BIOME.HIGHLAND: return s.e > 0.82 ? 0.004 : 0.015 + sm(0.45, 0.8, f) * 0.12; // limite des arbres
+  switch (b) {
+    case BIOME.PINEWOOD: return 0.03 + sm(0.27, 0.57, f) * 0.43;
+    case BIOME.DEEPWOOD: return 0.03 + sm(0.22, 0.5, f) * 0.43;
+    case BIOME.MARSH: return 0.008 + sm(0.46, 0.8, f) * 0.09; // saules épars
+    case BIOME.HIGHLAND: return s.e > 0.82 ? 0.004 : 0.01 + sm(0.48, 0.8, f) * 0.09; // limite des arbres
     case BIOME.HEATH: return 0.008 + sm(0.6, 0.9, f) * 0.08;
     case BIOME.BIRCH: return 0.03 + sm(0.25, 0.7, f) * 0.26; // sous-bois lumineux, troncs espacés
-    case BIOME.BOG: return 0.02 + sm(0.3, 0.7, f) * 0.1; // arbres noyés
+    case BIOME.BOG: return 0.01 + sm(0.34, 0.78, f) * 0.075; // arbres noyés
     case BIOME.ALPINE: return 0;
     case BIOME.SHORE: return 0.004;
-    default: return 0.006 + sm(0.62, 0.88, f) * 0.2; // bosquets isolés dans la prairie
+    default: return 0.002 + sm(0.7, 0.94, f) * 0.09; // la prairie : de loin en loin un arbre
   }
+}
+// Lisière : la chance glisse vers celle du biome voisin (s.nb) quand s.k tombe vers 0 : arbres isolés puis bosquets côté ouvert, futaie
+// qui s'éclaircit côté forêt ; les deux côtés se rejoignent à LO de l'écart, jamais une marche. Rives et névés gardent leur loi.
+const LO = 0.38;
+export function treeChance(s) {
+  const b = s.b, n = s.nb, a = wood(b, s);
+  if (!(s.k < 1) || n === b || b === BIOME.SHORE || n === BIOME.SHORE) return a;
+  const o = wood(n, s), k = 1 - s.k, q = k * Math.sqrt(k);
+  return a + (o - a) * q * (o > a ? LO : 1 - LO);
 }
 
 // Espèce d'arbre (rendu) : 0 sapin, 1 arbre tordu (feuillu), 2 arbre mort. Tirage déterministe `h` ∈ [0,1). Le froid favorise le sapin.
