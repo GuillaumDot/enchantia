@@ -1,7 +1,7 @@
 // www/src/knock_fx.js — Celui qui toque (knock.js, événement knock) vient devant la porte, lui fait face et frappe (clip knock), puis attend
 // tourné vers elle qu'on lui réponde ; dès qu'il repart (on lui a ouvert, ou il s'en va), la marche reprend. Rendu seul.
 // État du corps : u.knS = { sp : où il se tient, yaw : le cap de la porte, t, f, p (a frappé) }.
-import './work_more.js'; // ses crochets d'abord : on s'y enchaîne
+import './anim_inert.js'; // il pose rigLast : on s'y enchaîne
 import { ANIM_HOOKS } from './anim_blend.js';
 
 const CM = 2, KN = Object.freeze({ gap: 0.55, far: 2.9, near: 0.15, late: 1.7, turn: 0.3, face: 0.6, keep: 5 }); // gap : m devant le battant ; late : s au plus pour y venir ; keep : s tourné vers la porte
@@ -22,5 +22,5 @@ export function stepKnock(u, R, dt, mesh) {
   Q.f += dt; if (Math.abs(wrap(Q.yaw - mesh.rotation.y)) < KN.turn || Q.f > KN.face) { Q.p = 1; if (R.has('knock')) R.play(mesh, 'knock'); }
 }
 
-const last = ANIM_HOOKS.rigPost;
-ANIM_HOOKS.rigPost = (R, L, u, dt, mesh) => { if (last) last(R, L, u, dt, mesh); if (u.knS && dt > 0) stepKnock(u, R, dt, mesh); };
+const last = ANIM_HOOKS.rigLast; // rigLast, pas rigPost : il toque aussi au-delà de 15 m (u.lodNear)
+ANIM_HOOKS.rigLast = (R, L, u, dt, mesh) => { if (last) last(R, L, u, dt, mesh); if (u.knS && dt > 0) stepKnock(u, R, dt, mesh); };

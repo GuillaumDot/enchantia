@@ -22,8 +22,8 @@ function play(m, name) { playAction(m, name); m.userData.actOn = name; m.userDat
 
 // m veut l'assise key ; ask(R, x, z, rad) remplit la demande (sitAsk). act : son activité ; slot : sa tranche. Rend 1 si le corps est tenu.
 export function sitHold(ctx, s, G, m, i, key, ask, act, slot, dt) {
-  const u = m.userData, H = G.sit || (G.sit = new Set()); let S = u.sitS; u.sitF = G.sitN;
-  if (!m.visible) return sitHold.hid(G, m, key);
+  const u = m.userData, H = G.sit || (G.sit = new Set()), off = !m.visible; let S = u.sitS; u.sitF = G.sitN; // off : pas dessiné ; on le pose tout de suite, il ne sera pas vu une image debout sur sa case
+  if (off && S) { if (S.key === key && S.ph === 'on') return sitHold.hid(G, m, key); drop(G, m); S = null; }
   const fl = s.dv.getUint32(i * 64 + 32, true); if (!(fl & FL.ALIVE) || fl & (FL.COMBAT | FL.DEAD | FL.FLEE)) { if (S) drop(G, m); return 0; }
   if (u.seat && !(S && u.seat === S.P)) return 0; // un autre le porte (roulier, cavalier)
   const want = !S || S.key === key, p = m.position, mv = u.mv;
@@ -31,7 +31,7 @@ export function sitHold(ctx, s, G, m, i, key, ask, act, slot, dt) {
   if (!S) {
     const R = ask({}, p.x, p.z, Math.min(0.5, bodyRadius.fromMesh(m))); if (!R) return 0;
     S = u.sitS = { ph: 'go', t: 0, R, key }; H.add(m);
-    if ((u.sitD && G.sitN - u.sitD < 3) || !mv || !G.sitOn || Math.hypot(R.fx - p.x, R.fz - p.z) > SIT.far) { sitStep.on(S, ground(ctx, R, p.y)); S.late = 1; } // il y était déjà
+    if (off || (u.sitD && G.sitN - u.sitD < 3) || !mv || !G.sitOn || Math.hypot(R.fx - p.x, R.fz - p.z) > SIT.far) { sitStep.on(S, ground(ctx, R, p.y)); S.late = 1; } // il y était déjà
   }
   S.i = i; if (want) { S.act = act; S.slot = slot; }
   return step(ctx, s, G, m, S, want, dt);
