@@ -7,9 +7,9 @@
 import { FOOT_DATA, FOOT_MASK } from './foot_data.js';
 
 // body : rayon du corps (m) ; stand : écart au centre de la case où il peut encore se tenir ; rects : bosses de rendu par objet au plus.
-export const FOOTR = Object.freeze({ body: 0.3, stand: 0.7, rects: 6 });
+export const FOOTR = Object.freeze({ body: 0.3, stand: 0.7, rects: 8 });
 const OBJ = /^(prop_|int_|market_stall|forge_anvil|forge_master|brazier|log_fallen|stump|statue|pillar|signpost|torch_wall|tombstone|woodpile|rubble|ore_|campfire|shrine|notice_board|rock_large|boat_|mill$)/;
-const XONLY = /market_stall|prop_well|tomb|woodpile|prop_barrel|prop_crate|signpost|prop_lantern|stump|log_fallen|pillar_broken|int_bench|prop_cart|ore_|boat_row|rubble/; // gfx_town BATCH : instances étirées en x seulement
+const XONLY = /castle_wall|wall_wood|watchtower|fence|market_stall|prop_well|tomb|haystack|woodpile|prop_barrel|prop_crate|laundry|signpost|prop_lantern|stump|log_fallen|pillar_broken|palisade|int_bench|prop_cart|ore_|boat_row|ruin_wall|rubble/; // décors répétés : instances étirées en x seulement (gfx_town.js lit la même liste)
 const C = 2, DEC = new Map();
 
 // Fiche décodée d'une clé de modèle : { x0, x1, z0, z1, top, fill, seat, cols, rows, bits } ou null (bâtiment, mur, inconnu).
@@ -19,14 +19,15 @@ footOf.any = (k) => {
   if (DEC.has(k)) return DEC.get(k);
   const d = FOOT_DATA[k]; let f = null;
   if (d && d[1] > d[0]) {
-    const [x0, x1, z0, z1, top, fill, seat, m] = d, cols = Math.max(1, Math.round((x1 - x0) / FOOT_MASK)), rows = Math.max(1, Math.round((z1 - z0) / FOOT_MASK)), bits = new Uint8Array(cols * rows);
+    const [x0, x1, z0, z1, top, fill, seat, m, deck] = d, cols = Math.max(1, Math.round((x1 - x0) / FOOT_MASK)), rows = Math.max(1, Math.round((z1 - z0) / FOOT_MASK)), bits = new Uint8Array(cols * rows);
     for (let i = 0; i < bits.length; i++) bits[i] = (parseInt(m[i >> 2] || '0', 16) >> (i & 3)) & 1;
-    f = Object.freeze({ x0, x1, z0, z1, top, fill, seat, cols, rows, bits });
+    f = Object.freeze({ x0, x1, z0, z1, top, fill, seat, cols, rows, bits, deck: deck || null }); // deck : tablier bas où l'on marche [h, x0, x1, z0, z1]
   }
   DEC.set(k, f); return f;
 };
 // Échelle en profondeur d'un objet étiré : gfx_town n'étire les décors instanciés qu'en largeur (sz = 1).
 footOf.sz = (k, sx = 1) => (XONLY.test(k) ? 1 : sx);
+footOf.batch = (k) => XONLY.test(k);
 
 // Ce qui est plein, en disques monde (m) [x, z, r, …] : l'objet k posé en (x, y) cases, tourné de rot (comme rotation.y), étiré sx, sz.
 export function footDiscs(k, x, y, rot = 0, sx = 1, sz = footOf.sz(k, sx), out = []) { return discs(footOf(k), x, y, rot, sx, sz, out); }
@@ -48,16 +49,20 @@ footRects.any = (k) => rects(footOf.any(k));
 function rects(f) {
   if (!f) return [];
   const cw = (f.x1 - f.x0) / f.cols, ch = (f.z1 - f.z0) / f.rows, R = [];
-  let prev = null;
-  for (let j = 0; j < f.rows; j++) { // une bande par ligne (du premier au dernier plein), fondue avec la précédente si elle est pareille
-    let a = -1, b = -1; for (let i = 0; i < f.cols; i++) if (f.bits[j * f.cols + i]) { if (a < 0) a = i; b = i; }
-    if (a < 0) { prev = null; continue; }
-    if (prev && Math.abs(prev[4] - a) <= 1 && Math.abs(prev[5] - b) <= 1) { prev[3] = j; prev[4] = Math.min(prev[4], a); prev[5] = Math.max(prev[5], b); continue; }
-    prev = [0, 0, j, j, a, b]; R.push(prev);
+  let prev = [];
+  for (let j = 0; j < f.rows; j++) { // les plages pleines de chaque ligne (une arche en a deux : ses piles), fondues avec celles d'au-dessus quand elles sont pareilles
+    const now = [];
+    for (let i = 0; i < f.cols; i++) if (f.bits[j * f.cols + i]) {
+      const a = i; while (i + 1 < f.cols && (f.bits[j * f.cols + i + 1] || (i + 2 < f.cols && f.bits[j * f.cols + i + 2]))) i++;
+      const q = prev.find((r) => Math.abs(r[4] - a) <= 1 && Math.abs(r[5] - i) <= 1);
+      if (q) { q[3] = j; q[4] = Math.min(q[4], a); q[5] = Math.max(q[5], i); now.push(q); } else { const r = [0, 0, j, j, a, i]; R.push(r); now.push(r); }
+    }
+    prev = now;
   }
-  while (R.length > FOOTR.rects) { // trop de bandes : on fond les deux voisines les plus étroites
-    let best = 0, bw = 1e9; for (let i = 0; i + 1 < R.length; i++) { const w = (R[i][3] - R[i][2]) + (R[i + 1][3] - R[i + 1][2]); if (w < bw) { bw = w; best = i; } }
-    const q = R[best], n = R.splice(best + 1, 1)[0]; q[3] = n[3]; q[4] = Math.min(q[4], n[4]); q[5] = Math.max(q[5], n[5]);
+  const area = (r) => (r[3] - r[2] + 1) * (r[5] - r[4] + 1), join = (p, q) => [0, 0, Math.min(p[2], q[2]), Math.max(p[3], q[3]), Math.min(p[4], q[4]), Math.max(p[5], q[5])];
+  while (R.length > FOOTR.rects) { // trop de morceaux : on réunit les deux qui ajoutent le moins de vide
+    let bi = 0, bj = 1, bw = 1e9; for (let i = 0; i < R.length; i++) for (let j = i + 1; j < R.length; j++) { const w = area(join(R[i], R[j])) - area(R[i]) - area(R[j]); if (w < bw) { bw = w; bi = i; bj = j; } }
+    R[bi] = join(R[bi], R[bj]); R.splice(bj, 1);
   }
   const out = []; for (const q of R) out.push(f.x0 + q[4] * cw, f.x0 + (q[5] + 1) * cw, f.z0 + q[2] * ch, f.z0 + (q[3] + 1) * ch);
   return out;

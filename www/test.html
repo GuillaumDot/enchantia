@@ -1542,7 +1542,7 @@ await test('Maisons visitables : porte, murs, meubles, gestes ; herses des porta
   assert(!/three|document\.|window\./.test(await src('interiors') + await src('doors') + await src('room_use')), 'interiors / doors / room_use purs');
   assert(I.ROOMS.length > 100 && I.GATES.length >= 6, 'pièces et portails');
   for (const r of I.ROOMS) {
-    assert(r.in && r.out && !M.town_solid.townSolid(r.out[0], r.out[1]) && !I.roomAt(r.out[0], r.out[1]) && I.roomAt(r.in[0], r.in[1]) === r, 'porte ' + r.id);
+    assert(r.in && r.out && !M.town_solid.townSolid.walk(r.out[0], r.out[1]) && !I.roomAt(r.out[0], r.out[1]) && I.roomAt(r.in[0], r.in[1]) === r, 'porte ' + r.id);
     const free = [], seen = new Set([r.in + '']), q = [r.in]; for (const c of r.cells) if (!I.furnAt(c[0], c[1])) free.push(c); // pièce de 3x3 à 5x4 (room_fit.js)
     while (q.length) { const [x, y] = q.pop(); for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) { const k = [x + dx, y + dy] + ''; if (!seen.has(k) && I.roomAt(x + dx, y + dy) === r && !I.furnAt(x + dx, y + dy)) { seen.add(k); q.push([x + dx, y + dy]); } } }
     assert(free.length >= 4 && seen.size === free.length && !I.furnAt(r.in[0] - r.d[0], r.in[1] - r.d[1]), 'pièce praticable ' + r.type);
@@ -5588,7 +5588,7 @@ await test('Nuit et voleurs : vraie nuit (lune, torches, lanternes), témoins da
   assert(cry >= 0 && awake() && s.soc.cr.some((c) => c.k === 'theft'), 'grincement : un dormeur s\'éveille, on crie au voleur, le méfait est connu');
   // coffre : fermé, crocheté, fouillé
   const rc = I.ROOMS.find((q) => q.type === 'manor' && q.in), ch = rc.items.find((q) => q.use === 'chest');
-  setNpc(s, p, { gridX: ch.cx + rc.d[0], gridY: ch.cy + rc.d[1] }); let it = U.findRoomAction(s, getNpc(s, p));
+  let it = null; for (const [dx, dy] of [rc.d, [1, 0], [-1, 0], [0, 1], [0, -1]]) { setNpc(s, p, { gridX: ch.cx + dx, gridY: ch.cy + dy }); if (I.furnAt(ch.cx + dx, ch.cy + dy) || I.roomAt(ch.cx + dx, ch.cy + dy) !== rc) continue; it = U.findRoomAction(s, getNpc(s, p)); if (it && it.what === 'chest') break; } // devant le coffre, pas sur le lit d'à côté
   assert(it && it.sub === 'pick' && it.what === 'chest' && it.label === 'Crocheter le coffre' && K.chestLock(s, rc) === (K.chestLock.royal(s, rc) ? K.ROYAL_LOCK : 3), 'coffre de la demeure : serrure 3, ou 5 si le roi y loge (coffre du roi)');
   e.dx[DI.D.TRAQUE] = DI.xpFor(90); e.inv.lockpick = 3; got = null;
   for (let k = 0; k < 20 && !(got && got.picked); k++) { s.tick += K.PICK.cd; got = U.useRoom(s, p, it); }
@@ -7327,7 +7327,7 @@ await test('Porter, pousser au contact : l\'habitant immobile pose sa charge (le
   assert(!TO.toteOf(s, w) && ended === 1, 'elle vient de bouger (on la tire encore) : il ne l\'arrache pas des mains'); s.tick += HT.ARMS.calm; wk2(); assert(TO.toteOf(s, w), 'arrêtée ' + HT.ARMS.calm + ' pas : il la prend'); TO.putDown(s, w, null, 'still');
   at(w, X - 12, Y); at(p, X - 2, Y); assert(TO.liftObj(s, p, Mv.objById(s, o.id)).ok, 'le héros la prend');
   for (let k = 0; k < TO.TOTE.still * 2; k++) { s.tick++; TO.stepTote(s); } assert(TO.toteOf(s, p) && TO.toteOf(s, p).id === o.id, 'le héros, lui, la garde tant qu\'il veut');
-  const b = all.find((q) => q.id !== o.id && s.blocked(q.x, q.y) && !s.blocked(q.x - 1, q.y) && !s.blocked(q.x + 1, q.y) && Mv.tryPush(s, p, q, 1, 0).ok); at(p, b.x - 1, b.y); TO.stepTote(s);
+  const b = all.find((q) => q.id !== o.id && s.blocked(q.x, q.y) && Mv.objAt(s, q.x, q.y).id === q.id && !s.blocked(q.x - 1, q.y) && !s.blocked(q.x + 1, q.y) && Mv.tryPush(s, p, q, 1, 0).ok); at(p, b.x - 1, b.y); TO.stepTote(s);
   let r = null; for (let k = 0; k < 40 && !(r && r.st === 'moved'); k++) { s.tick++; r = Mv.bumpPush(s, p, 1, 0); }
   assert(r && r.st === 'moved' && Mv.objById(s, b.id).x === b.x + 1 && TO.toteOf(s, p), 'les bras chargés, il pousse quand même ce qui cède : ' + (r && r.st));
   const at_ = await src('anim_touch'), gt = await src('gfx_tote'), gh = await src('gfx_heft'), im = await src('input_move');
@@ -7358,8 +7358,13 @@ await test('Emprise au modèle près (foot.js) : une lanterne laisse sa case ouv
   const sl = [0, 0]; Bm.clearSpot.hard(B, 0, 0, 2, 0, Bm.BUMP.clear, sl); assert(Math.hypot(sl[0], sl[1]) > 0.45, 'glissement dur hors de la boîte exacte');
   const Bw = Bm.bumpReg(); M.foot_bumps.footBumps(Bw, 'prop_well', 0, 0, 0, 1, 1, -1, 1); const cw = [0, 0]; Bm.clearSpot.hard(Bw, 1.05, 1.05, 2, 2, Bm.BUMP.clear, cw);
   assert(cw[0] === 1.05 && cw[1] === 1.05, 'puits cylindrique : coin (1.05, 1.05) libre, pas de coin carré invisible');
-  const Bh = Bm.bumpReg(); assert(M.foot_bumps.footBumps(Bh, 'house_z1_01', 0, 0, 0, 1, 1, -1, 1) >= 4, 'maison : 4 parois exactes inscrites avec ouverture de porte');
-  const cd = [0, 0]; Bm.clearSpot.hard(Bh, 0, 2.7, 0, 3.5, Bm.BUMP.clear, cd); assert(cd[0] === 0 && cd[1] === 2.7, 'maison : passage libre à la porte (+Z)');
+  const RF = M.room_fit, hr = I.ROOMS.find((q) => q.in && !q.col && q.w === 3 && q.dp === 3), hm2 = RF.modelFor(hr), Bh = Bm.bumpReg(), C2 = (k, l) => [hr.x * 2 + hr.d[0] * k + hr.d[1] * l, hr.y * 2 + hr.d[1] * k - hr.d[0] * l]; // k vers la rue, l le long de la façade
+  assert(M.foot_bumps.footBumps(Bh, hm2.k, hm2.x * 2, hm2.y * 2, hm2.rot, hm2.sx, hm2.sz, -1, 1) >= 4, 'maison visitable : parois exactes inscrites avec ouverture de porte');
+  const cd = [0, 0], dp = C2(2.7, 0), wl = C2(2.8, 1.6), of = C2(3.5, 0), ow = C2(3.6, 1.6); Bm.clearSpot.hard(Bh, dp[0], dp[1], of[0], of[1], 0.23, cd); assert(Math.hypot(cd[0] - dp[0], cd[1] - dp[1]) < 1e-6, 'maison : passage libre à la porte');
+  Bm.clearSpot.hard(Bh, wl[0], wl[1], ow[0], ow[1], 0.23, cd); assert(Math.hypot(cd[0] - wl[0], cd[1] - wl[1]) > 0.3, 'à côté de la porte, le mur arrête');
+  const Bp = Bm.bumpReg(), pc = [0, 0]; M.foot_bumps.footBumps(Bp, 'archway_stone', 0, 0, 0, 1, 1, -1, 1); Bm.clearSpot.hard(Bp, 0, 0, 0, 1, 0.3, pc); assert(pc[0] === 0 && pc[1] === 0, 'arche : on passe entre ses piles');
+  Bm.clearSpot.hard(Bp, 1.2, 0, 1.2, 1, 0.3, pc); assert(Math.hypot(pc[0] - 1.2, pc[1]) > 0.6, 'pas à travers une pile');
+  const Bd = Bm.bumpReg(); M.foot_bumps.footBumps(Bd, 'bldg_dock', 0, 0, 0, 1, 1, -1, 1); assert(Math.abs(Bm.bumpTop(Bd, 0, 3) - 0.26) < 0.02 && !Bm.bumpAhead(Bd, 0, 0, 0, 3, Bm.BUMP.step), 'ponton : on marche sur son tablier');
 });
 await test('Utiliser un objet sans le déplacer (obj_use.js) : s\'asseoir passe avant soulever, un pas fait lever ; regarder dans la caisse (stock du bourg) ; prendre la lanterne et l\'allumer ; les habitants s\'assoient aux repas', async () => {
   const U = M.obj_use, Mv = M.movables, St = M.state, G = M.grid, GA = M.grip_act, SC = await import(SRC + 'sim_core.js'), GP = await import(SRC + 'gameplay.js'), { SETTLEMENTS } = M.settlement;
@@ -11061,7 +11066,7 @@ await test('Murs et portails : portail dans l\'axe du rempart et sur la rue, pan
   assert(/wallsOf\(t\)/.test(await src('gfx_town')) && /g\.f\.rot/.test(await src('gfx_town')) && !/-g\.a - Math\.PI/.test(await src('gfx_town')), 'gfx_town dessine les pans et le portail du cadre (gate_frame.js)');
   assert(/u\.hostile \? 4 : 0;/.test(await src('render3d')), 'pas de silhouette X-Ray des passants à travers les toits (héros, les siens, ennemis seulement)');
   assert(GF.GATE_GROUPS.length === In.GATES.length && In.GATES.every((g, i) => g.f === GF.GATE_GROUPS[i].f && g.x === g.f.x && g.a === g.f.a && g.cells === GF.GATE_GROUPS[i].cells), 'interiors.GATES = groupes du cadre, mêmes numéros');
-  const BOX = { wall: [-1.01, 1.03, -0.5, 0.66], pal: [-1.02, 1.02, -0.15, 0.21] }, SX = { wall: 2.05, pal: 1.03 }, T = GF.GATE_M.tower, gm = GF.GATE_M;
+  const BOX = GF.wallsOf.box, SX = { wall: 2.05, pal: 1.03 }, T = GF.GATE_M.tower, gm = GF.GATE_M;
   const under = (p, x, y, pad) => { // centre de la case (x, y) sous la pièce p (repère du modèle, rotation Y de Three)
     const c = Math.cos(p.rot), s = Math.sin(p.rot), dx = (x - p.x) * 2, dz = (y - p.y) * 2, lx = dx * c - dz * s, lz = dx * s + dz * c;
     if (p.k === 'tower' || p.k === 'watchtower_z2') return lx > T[0] - pad && lx < T[1] + pad && lz > T[2] - pad && lz < T[3] + pad && Math.hypot(lx - (T[0] + T[1]) / 2, lz - (T[2] + T[3]) / 2) < gm.R + pad;

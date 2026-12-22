@@ -14,10 +14,10 @@ export const BUMP = Object.freeze({
   look: 3.2, // m regardés devant soi
   hard: 50 // hauteur prêtée à une boîte dure : seul qui vise exprès son contact (lim >= hard : u.spot, gfx_contact) s'en approche
 });
-const SHAPE = { dome: 0, log: 1, flat: 2, box: 3, cyl: 4 };
+const SHAPE = { dome: 0, log: 1, deck: 1.5, flat: 2, box: 3, cyl: 4 }; // deck : tablier plat rectangulaire (ponton), on marche dessus
 const hi = (e) => (e.sh >= 3 ? BUMP.hard : e.h); // boîte ou cylindre dur : ne s'enjambe pas
 // Demi-largeur de l'emprise de e vue le long de la direction (nx, nz) : boîte, cylindre/ellipse, rondin ou disque.
-const ext = (e, nx, nz) => (e.sh === 3 ? e.ax * Math.abs(nx * e.s + nz * e.c) + e.az * Math.abs(nx * e.c - nz * e.s) : e.sh === 4 ? Math.hypot(e.ax * (nx * e.s + nz * e.c), e.az * (nx * e.c - nz * e.s)) : e.sh === 1 ? e.az : e.r);
+const ext = (e, nx, nz) => (e.sh === 3 || e.sh === 1.5 ? e.ax * Math.abs(nx * e.s + nz * e.c) + e.az * Math.abs(nx * e.c - nz * e.s) : e.sh === 4 ? Math.hypot(e.ax * (nx * e.s + nz * e.c), e.az * (nx * e.c - nz * e.s)) : e.sh === 1 ? e.az : e.r);
 const key = (cx, cz) => ((cx & 0xffff) << 16) | (cz & 0xffff);
 
 export function bumpReg() { return { f: new Map(), g: new Map(), n: 0 }; }
@@ -32,7 +32,7 @@ bumpReset.town = (B, tw) => { if (B) for (const [k, l] of B.g) { const r = l.fil
 // Inscrit une bosse : centre (wx, wz) en m, cap yaw, demi-axes ax (le long du cap) et az (en travers), hauteur h, forme dome | log | flat | box.
 export function bumpAdd(B, src, wx, wz, yaw, ax, az, h, shape = 'dome', id = 0) {
   if (!B || !(h > BUMP.pebble * 0.5) || !(ax > 0.05)) return null;
-  const sh = SHAPE[shape] | 0, e = { x: wx, z: wz, c: Math.cos(yaw), s: Math.sin(yaw), ax, az: Math.max(0.05, az), h, sh, r: sh === 3 ? Math.hypot(ax, az) : Math.max(ax, az), id };
+  const sh = SHAPE[shape] || 0, e = { x: wx, z: wz, c: Math.cos(yaw), s: Math.sin(yaw), ax, az: Math.max(0.05, az), h, sh, r: sh === 3 || sh === 1.5 ? Math.hypot(ax, az) : Math.max(ax, az), id };
   const M = src === 'g' ? B.g : B.f, m = e.r + BUMP.clear, x0 = Math.round((wx - m) / 2), x1 = Math.round((wx + m) / 2), z0 = Math.round((wz - m) / 2), z1 = Math.round((wz + m) / 2); // marge du corps qui frôle
   for (let cz = z0; cz <= z1; cz++) for (let cx = x0; cx <= x1; cx++) { const k = key(cx, cz), l = M.get(k); if (l) l.push(e); else M.set(k, [e]); }
   B.n++; return e;
@@ -45,7 +45,7 @@ function each(B, wx, wz, fn) {
 // Hauteur de la bosse e au point (wx, wz), 0 hors de son emprise.
 export function topOf(e, wx, wz) {
   const dx = wx - e.x, dz = wz - e.z, lx = dx * e.s + dz * e.c, lz = dx * e.c - dz * e.s; // axe long le long du cap
-  if (e.sh === 3) return Math.abs(lx) <= e.ax && Math.abs(lz) <= e.az ? e.h : 0;
+  if (e.sh === 3 || e.sh === 1.5) return Math.abs(lx) <= e.ax && Math.abs(lz) <= e.az ? e.h : 0;
   if (e.sh === 4) return (lx / e.ax) ** 2 + (lz / e.az) ** 2 <= 1 ? e.h : 0;
   if (e.sh === 1) { if (Math.abs(lx) > e.ax) return 0; const q = (lz / e.az) ** 2; return q < 1 ? e.h * Math.sqrt(1 - q) : 0; }
   const q = (lx / e.ax) ** 2 + (lz / e.az) ** 2; if (q >= 1) return 0;

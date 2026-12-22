@@ -1,12 +1,12 @@
 #!/usr/bin/env node
 // tools/foot.mjs — Emprise au sol de chaque modèle du jeu (www/models/*.glb), mesurée sur ses vrais triangles : ce qui occupe la
-// tranche où passe un corps (de LO à HI au-dessus du sol), vue de dessus, en carreaux de 4 cm. Écrit www/src/foot_data.js (pur,
+// tranche où passe un corps (de LO à HI au-dessus du sol ; plus bas, on enjambe), vue de dessus, en carreaux de 4 cm. Écrit www/src/foot_data.js (pur,
 // généré : ne pas éditer à la main), lu par foot.js (cases bloquées, bosses de rendu) et obj_use.js (hauteur d'assise).
 //   node tools/foot.mjs                 mesure tout et écrit www/src/foot_data.js
 //   node tools/foot.mjs --show int_bench --map   une clé : boîte, hauteur, remplissage, et la carte vue de dessus (# plein)
 //   node tools/foot.mjs --check         dit si foot_data.js et shape_data.js sont à jour (code de sortie 1 sinon)
 //   node tools/foot.mjs --show prop_well --climb   ce qui se grimpe : matière, prises par côté, plus grand écart, perchoir, abords
-// Par clé : [x0, x1, z0, z1, top, fill, seat, mask] en m, repère du modèle (façade +Z, pied à Y = 0) : boîte de la tranche, hauteur
+// Par clé : [x0, x1, z0, z1, top, fill, seat, mask, deck?] en m, repère du modèle (façade +Z, pied à Y = 0) : boîte de la tranche, hauteur
 // du modèle, part de la boîte vraiment pleine (rond ≈ 0,78), dessus plat le plus large entre 0,3 et 1,1 m (assise ; 0 : aucun), et
 // la carte de ce qui est plein en carreaux de MASK m (hexadécimal, ligne par ligne de z0 à z1, bit de poids faible = x0).
 // Tout le décor y est : objets, meubles, bâtiments, murs, troncs (le feuillage et la toile n'arrêtent personne). shape_data.js, à côté :
@@ -18,7 +18,7 @@ import crypto from 'crypto';
 import { ROOT, www } from './lib/repo.mjs';
 import { glb, tris, socks } from './lib/glb.mjs';
 
-const LO = 0.12, HI = 1.8, CELL = 0.04, argv = process.argv.slice(2), has = (k) => argv.includes(k), opt = (k) => { const i = argv.indexOf(k); return i >= 0 ? argv[i + 1] : null; };
+const LO = 0.3, HI = 1.8, CELL = 0.04, argv = process.argv.slice(2), has = (k) => argv.includes(k), opt = (k) => { const i = argv.indexOf(k); return i >= 0 ? argv[i + 1] : null; };
 const DIR = path.join(www(), 'models'), OUT = path.join(ROOT, 'www', 'src', 'foot_data.js');
 const SKIP = /^(beast_|human_|hm_|wpn_|armor_|prost_|ambient_|corpse_|crop_)/, MASK = 0.2; // êtres, pièces portées, cultures (on marche dedans)
 
@@ -39,14 +39,22 @@ function raster(poly, M, x0, z0, nx, nz) { // remplit les carreaux couverts par 
   const thin = i1 - i0 < 2 || j1 - j0 < 2 || Math.abs(polyArea(poly)) < CELL * CELL * 2;
   for (let j = j0; j <= j1; j++) for (let i = i0; i <= i1; i++) if (thin || inside(x0 + (i + 0.5) * CELL, z0 + (j + 0.5) * CELL)) M[j * nx + i] = 1;
 }
+function fillHoles(M, nx, nz) { // le dedans d'une forme close (un mur, un muret de puits) est plein : aucun corps n'y tient
+  const S = new Uint8Array(nx * nz), Q = []; const push = (i, j) => { const k = j * nx + i; if (!M[k] && !S[k]) { S[k] = 1; Q.push(k); } };
+  for (let i = 0; i < nx; i++) { push(i, 0); push(i, nz - 1); } for (let j = 0; j < nz; j++) { push(0, j); push(nx - 1, j); }
+  while (Q.length) { const k = Q.pop(), i = k % nx, j = (k - i) / nx; if (i > 0) push(i - 1, j); if (i < nx - 1) push(i + 1, j); if (j > 0) push(i, j - 1); if (j < nz - 1) push(i, j + 1); }
+  for (let k = 0; k < M.length; k++) if (!S[k]) M[k] = 1;
+}
 const polyArea = (p) => { let s = 0; for (let k = 0; k < p.length; k++) { const a = p[k], b = p[(k + 1) % p.length]; s += a[0] * b[2] - b[0] * a[2]; } return s / 2; };
 
 export function measure(file) {
-  const T = tris(glb(file)).filter((t) => !t.soft); if (!T.length) return null; // feuillage et toile ne retiennent personne
+  const T = tris(glb(file)).filter((t) => !t.soft && !/gate_wood/.test(t.mat)); if (!T.length) return null; // feuillage et toile ne retiennent personne ; battants de portail : posés à part, ouverts (gfx_gate.js)
   let top = 0, x0 = Infinity, x1 = -Infinity, z0 = Infinity, z1 = -Infinity;
   for (const t of T) for (const p of t) { top = Math.max(top, p[1]); x0 = Math.min(x0, p[0]); x1 = Math.max(x1, p[0]); z0 = Math.min(z0, p[2]); z1 = Math.max(z1, p[2]); }
   const nx = Math.ceil((x1 - x0) / CELL) + 1, nz = Math.ceil((z1 - z0) / CELL) + 1, M = new Uint8Array(nx * nz), hi = Math.min(HI, top);
-  for (const t of T) { const p = clip(clip(t, LO, true), hi, false); if (p.length >= 3) raster(p, M, x0, z0, nx, nz); }
+  for (const t of T) { const p = clip(clip(t, /ember|flame|coals|charred/.test(t.mat) ? 0.03 : LO, true), hi, false); // un feu ne s'enjambe pas
+    if (p.length >= 3) raster(p, M, x0, z0, nx, nz); }
+  fillHoles(M, nx, nz);
   let a = nx, b = -1, c = nz, d = -1, n = 0;
   for (let j = 0; j < nz; j++) for (let i = 0; i < nx; i++) if (M[j * nx + i]) { n++; a = Math.min(a, i); b = Math.max(b, i); c = Math.min(c, j); d = Math.max(d, j); }
   if (b < 0) return { box: [0, 0, 0, 0], top, fill: 0, seat: 0, M, nx, nz, a: 0, c: 0, mask: '' }; // rien dans la tranche (tapis, bannière très haute)
@@ -63,7 +71,10 @@ export function measure(file) {
     bits.push(on);
   }
   let mask = ''; for (let i = 0; i < bits.length; i += 4) mask += (bits[i] | (bits[i + 1] << 1) | (bits[i + 2] << 2) | (bits[i + 3] << 3)).toString(16);
-  return { box, top, fill, seat, M, nx, nz, a, c, mask };
+  // Tablier : dessus plat et large, assez bas pour y marcher (ponton) : [hauteur, x0, x1, z0, z1], sinon null.
+  const K = new Map(); for (const t of T) { const ar = polyArea(t); if (!(ar < 0)) continue; const y = Math.max(t[0][1], t[1][1], t[2][1]), lo = Math.min(t[0][1], t[1][1], t[2][1]); if (y < 0.12 || y >= LO || y - lo > 0.04) continue; const k = Math.round(y * 20), e = K.get(k) || K.set(k, [0, 1e9, -1e9, 1e9, -1e9, 0]).get(k); e[0] -= ar; for (const p of t) { e[1] = Math.min(e[1], p[0]); e[2] = Math.max(e[2], p[0]); e[3] = Math.min(e[3], p[2]); e[4] = Math.max(e[4], p[2]); e[5] = Math.max(e[5], p[1]); } }
+  let deck = null, da = 3; for (const e of K.values()) if (e[0] > da && !/^(bldg_(?!dock)|house|tavern)/.test(path.basename(file))) { da = e[0]; deck = [e[5], e[1], e[2], e[3], e[4]].map((v) => Math.round(v * 100) / 100); }
+  return { box, top, fill, seat, M, nx, nz, a, c, mask, deck };
 }
 
 const r2 = (x) => Math.round(x * 100) / 100;
@@ -116,15 +127,16 @@ function shapeText(S) {
 }
 function all() {
   const keys = fs.readdirSync(DIR).filter((f) => f.endsWith('.glb') && !/_lod1\.glb$/.test(f)).map((f) => f.slice(0, -4)).filter((k) => !SKIP.test(k)).sort(), F = {};
-  for (const k of keys) { const m = kept('f', k, (f) => { const q = measure(f); return q && { box: q.box, top: q.top, fill: q.fill, seat: q.seat, mask: q.mask }; }); if (m) F[k] = [...[...m.box, m.top, m.fill, m.seat].map(r2), m.mask]; }
+  for (const k of keys) { const m = kept('f', k, (f) => { const q = measure(f); return q && { box: q.box, top: q.top, fill: q.fill, seat: q.seat, mask: q.mask, deck: q.deck }; }); if (m) F[k] = [...[...m.box, m.top, m.fill, m.seat].map(r2), m.mask, ...(m.deck ? [m.deck] : [])]; }
   return F;
 }
 function text(F) {
-  const L = Object.entries(F).map(([k, v]) => `  ${k}: [${v.slice(0, 7).join(', ')}, '${v[7]}']`), rows = [];
+  const L = Object.entries(F).map(([k, v]) => `  ${k}: [${v.slice(0, 7).join(', ')}, '${v[7]}'${v[8] ? `, [${v[8].join(', ')}]` : ''}]`), rows = [];
   for (let i = 0; i < L.length; i++) rows.push(L[i] + (i + 1 < L.length ? ',' : ''));
   return `// www/src/foot_data.js — GÉNÉRÉ par tools/foot.mjs (ne pas éditer) : emprise mesurée des modèles www/models/*.glb, tranche ${LO}-${HI} m.\n`
     + `// Clé : [x0, x1, z0, z1, top, fill, seat, mask] (m, repère du modèle ; fill : part pleine de la boîte ; seat : hauteur d'assise, 0 sans ;\n`
-    + `// mask : carreaux de ${MASK} m pleins, en hexadécimal, ligne par ligne de z0 à z1, bit faible = x0).\n`
+    + `// mask : carreaux de ${MASK} m pleins, en hexadécimal, ligne par ligne de z0 à z1, bit faible = x0 ; puis, s'il y a\n`
+    + `// un tablier bas où l'on marche, [hauteur, x0, x1, z0, z1]).\n`
     + `export const FOOT_MASK = ${MASK};\nexport const FOOT_DATA = Object.freeze({\n${rows.join('\n')}\n});\n`;
 }
 
