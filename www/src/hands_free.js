@@ -19,6 +19,8 @@ export function holdsOf(act) {
   const a = bare(act); if (FREE.test(a)) return 'free'; if (STILL.test(a)) return 'still';
   return /^(sit|chair)$/.test(poseOf(a)) ? 'seat' : 'work';
 }
+// La tenue vraie : u.act, ou l'assise et l'appui pris par-dessus en attendant (env_touch.js, wait_anim.js) : on ne se lève pas pour une phrase.
+holdsOf.now = (u, act = u.act) => { const F = u.rig && u.rig.flow, st = F && F.stance && !F.stance.out ? F.stance.D.name : ''; return /^(sit_|chair_|lean_)/.test(st) && holdsOf(act) === 'free' ? st : act; };
 // Mains prises : 0 aucune, 1 la droite, 2 les deux.
 export function handsOf(act) {
   const a = bare(act); if (FREE.test(a)) return 0; if (LOAD.test(a)) return 2;
@@ -42,5 +44,5 @@ export function fitGesture(g, act, walk, held) {
 // il écoute ; à l'ouvrage, à table, assis, il garde sa tenue. En dialogue il s'est tourné vers le héros : il pose l'ouvrage le temps d'en finir.
 export function talkHold(u, clip) {
   const say = u.talkT > 0; if ((!say && !(u.lsT > 0) && !(u.tkT > 0)) || /^(fear|mourn|engage)$/.test(u.mood || '')) return clip;
-  const h = holdsOf(clip); return h === 'free' || (h === 'work' && u.tkT > 0) ? (say ? 'talk' : 'listen') : clip;
+  const h = holdsOf(holdsOf.now(u, clip)); return h === 'free' || (h === 'work' && u.tkT > 0) ? (say ? 'talk' : 'listen') : clip;
 }

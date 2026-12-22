@@ -19,7 +19,7 @@ function ready(s, it, t) { // rien ne l'occupe : ni parole, ni geste, ni combat,
 }
 // Un signe de m : la tête vers l'autre, la main libre. Rend le geste joué, ou null.
 export function signTo(m, o, g) {
-  const u = m.userData, R = u.rig, f = g ? fitGesture(g, u.act, true, fitGesture.held(u)) : null;
+  const u = m.userData, R = u.rig, f = g ? fitGesture(g, holdsOf.now(u), true, fitGesture.held(u)) : null;
   holdLook(m, { m: o, sec: PEERS.hold, pri: 1 });
   if (!f || !R.has(f.g)) return null;
   const e = R.play(m, f.g, undefined, HOLD); if (e) e.keep = 1; return f.g;

@@ -14,7 +14,7 @@ import { faceToward } from './loco.js';
 import { joltBody, reachFor, TOUCH } from './anim_touch.js';
 import { libInfo } from './anim_lib.js';
 import { opinionOf, toneOf } from './npc_bonds.js'; import { toneFor } from './repute.js';
-import { greetFor, fidgetFor, hitForce, hitZone, useGesture, actGesture } from './gesture.js'; import { fitGesture, handsOf } from './hands_free.js'; import { stepPeers, lookAway } from './greet_fx.js'; import { presenceOf } from './presence.js'; import { talkGesture } from './restraint_fx.js';
+import { greetFor, fidgetFor, hitForce, hitZone, useGesture, actGesture } from './gesture.js'; import { fitGesture, handsOf, holdsOf } from './hands_free.js'; import { stepPeers, lookAway } from './greet_fx.js'; import { presenceOf } from './presence.js'; import { talkGesture } from './restraint_fx.js';
 import { holdLook } from './body_focus.js'; import { fightLate } from './fight_fx.js'; import { feedSimAnim, stepSimAnim } from './anim_sim.js'; // gestes que réclame la simulation, contact du corps avec le décor
 import { bearingOf } from './bearing.js'; import { abordAt } from './abord.js';
 import { takeHit } from './hit_body.js'; import { stagger } from './stagger_fx.js'; // la zone touchée réagit, un coup lourd fait tituber
@@ -166,7 +166,7 @@ export function stepAnimLive(ctx, s, p, dt) {
     const close = it.d2 < 12.5, asleep = it.a && it.a.act === 'sleep', late = close && !u.grN && R.busy > 0.35 && (u.grW = (u.grW || 0) + dt) < 2.5; // sa phrase d'accueil a déjà un geste : le salut attend qu'il finisse
     if (close && !u.grN && !late && !(f & FL.HOSTILE) && !asleep && !(u.grAt > A.t - 45) && !/^(fear|engage|mourn|alert)$/.test(u.mood || '')) { // le héros arrive à portée de voix : on le salue
       const h = hash2D(it.i, s.day * 31 + (u.grC = (u.grC | 0) + 1), s.seed) >>> 0, busy = !!(it.a && it.a.arrived && /^(work|eat)$/.test(it.a.act)), walk = u.spd > 0.3, tone = toneFor(s, it.i, toneOf(opinionOf(s, it.i))), hp = presenceOf(s, s.playerIdx); // une autre graine à chaque rencontre
-      const g = greetFor(u.role, tone, h, busy, { walk, last: u.grG, high: !!hp && hp.status >= 0.7, both: handsOf(u.act) === 2 }), f = g ? fitGesture(g, u.act, walk, fitGesture.held(u)) : null, c = greetFor.cold(tone, h); // en marchant, à l'ouvrage, assis : de la main qui reste, sans s'arrêter
+      const g = greetFor(u.role, tone, h, busy, { walk, last: u.grG, high: !!hp && hp.status >= 0.7, both: handsOf(u.act) === 2 }), f = g ? fitGesture(g, holdsOf.now(u), walk, fitGesture.held(u)) : null, c = greetFor.cold(tone, h); // en marchant, à l'ouvrage, assis : de la main qui reste, sans s'arrêter
       if (f && R.has(f.g)) { const e = R.play(m, f.g, undefined, f.nolo ? NOLO : undefined); if (e) e.keep = 1; u.grG = g; u.grAt = A.t; u.fgT = 7; } // keep : sa phrase d'accueil ne coupe pas son salut (body_focus.chatLook.say)
       else if (c && pm) { u.grAt = A.t; if (c.look === 'stare') holdLook(m, { m: pm, sec: 3, pri: 1 }); else lookAway(m, pm.position.x, pm.position.z, 3); if (c.g && !walk) R.play(m, c.g, undefined, NOLO); } // froid ou craintif : il fixe, ou se détourne
     }

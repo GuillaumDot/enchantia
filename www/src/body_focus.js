@@ -12,7 +12,7 @@
 import { BODY_DATA } from './body_data.js';
 import { getNpc } from './state.js';
 import { FOCUS, TASK_EYES, peekAt, taskGlance, pitchTo, listenBeat, speechGesture } from './body_lang.js';
-import { fitGesture } from './hands_free.js';
+import { fitGesture, holdsOf } from './hands_free.js';
 
 const LOW = /^(sit_|sleep|lie_|kneel|crouch|beg|mourn|pray|rest|mend)/, N = {}, wrap = (a) => Math.atan2(Math.sin(a), Math.cos(a));
 const seedOf = (u) => ((u.entityId | 0) * 0.6180339887) % 1, live = (f) => f && f.t < f.sec;
@@ -38,7 +38,7 @@ export function chatLook(L, A, B, text, h, tone) {
   holdLook(A, { m: B, sec: FOCUS.TURN, pri: 2, face: upright(A), spk: FOCUS.LINE, open: op });
   holdLook(B, { m: A, sec: FOCUS.TURN, pri: 2, face: upright(B), nod: listenBeat(text, h >>> 0), nodAt: FOCUS.LINE, open: -op }); // il écoute, réagit à la fin
   const v = B.userData; A.userData.lsT = 0; v.lsT = FOCUS.LINE + 0.6; // il écoute avec le corps (hands_free.talkHold), le poids sur une jambe (idle_vary.js)
-  if (v.ivS && v.ivS.next > 0.4) v.ivS.next = 0.4;
+  if (h & 2 && v.ivS && v.ivS.next > 0.4) v.ivS.next = 0.4; // une fois sur deux, il change de jambe en se mettant à écouter
   chatLook.say(A, text, tone, h); // la main appuie ce qu'il dit : debout, assis, à l'ouvrage, en marchant
   if (L && L.near) for (const it of L.near) { // le cercle tourne les yeux vers celui qui parle
     const m = it.mesh, u = m.userData; if (m === A || m === B || u.beast || !u.look || !m.visible) continue;
@@ -50,7 +50,7 @@ const NOLO = { nolo: true }, upright = (m) => !TASK_EYES.test(m.userData.act || 
 chatLook.say = (A, text, tone, h) => { // le geste d'une phrase ; rend le nom joué, ou null
   const u = A && A.userData, R = u && u.rig, F = R && R.flow; if (!F || u.beast || u.fight) return null;
   const a = F.act; if (a && !a.out && (a.then || a.lock || a.W || a.keep)) return null; // un passage (s'asseoir, se relever), un coup, un salut ne se coupent pas
-  const g = speechGesture(text, tone || '', h >>> 0, u.spG), f = g ? fitGesture(g, u.act, u.spd > 0.3, fitGesture.held(u)) : null;
+  const g = speechGesture(text, tone || '', h >>> 0, u.spG), f = g ? fitGesture(g, holdsOf.now(u), u.spd > 0.3, fitGesture.held(u)) : null;
   if (!f || !R.has(f.g)) return null;
   u.spG = g; R.play(A, f.g, undefined, f.nolo ? NOLO : undefined); return f.g;
 };
