@@ -45,9 +45,9 @@ export function richClip(base, a, i, minute, mood, trade) {
 // Salut d'un PNJ au passage du héros. tone : 'warm', '', 'cold', 'fear' (npc_bonds.toneOf) ; busy : au travail, à table ; h : hachage (autre à
 // chaque rencontre) ; o : { walk (il marche : rien qui prenne les jambes), last (son salut d'avant, jamais redit), high (le héros est noble :
 // on s'incline), both (les deux mains prises : la tête seule) }. Tous durent une seconde au moins et se lisent de la caméra du jeu.
-const NOPT = {}, HI = { hail: ['wave', 'raise_hand', 'wave', 'hand_heart'], day: ['wave', 'nod_slow', 'raise_hand'], armed: ['salute', 'raise_hand', 'nod_slow'], calm: ['nod_slow', 'raise_hand', 'salute'], bow: ['bow', 'hand_heart', 'nod_slow'],
-  shop: ['wave', 'beckon', 'hand_heart'], kid: ['wave', 'cheer', 'wave_big'], kidly: ['wave', 'wave_big'], work: ['raise_hand', 'wave_low', 'nod_slow'], some: ['raise_hand', 'nod_slow'], head: ['nod_slow', 'nod_up'],
-  vow: ['hand_heart', 'raise_hand', 'nod_slow'], go: ['wave_big', 'raise_hand', 'wave'], pass: ['raise_hand', 'nod_slow', 'wave_low'] };
+const NOPT = {}, HI = { hail: ['wave', 'raise_hand', 'wave', 'hand_heart'], day: ['wave', 'raise_hand', 'nod_slow', 'wave_low'], armed: ['salute', 'raise_hand', 'nod_slow'], calm: ['raise_hand', 'nod_slow', 'salute', 'raise_hand'], bow: ['bow', 'hand_heart', 'nod_slow'],
+  shop: ['wave', 'beckon', 'hand_heart'], kid: ['wave', 'cheer', 'wave_big'], kidly: ['wave', 'wave_big'], work: ['raise_hand', 'wave_low', 'nod_slow'], some: ['raise_hand', 'nod_slow', 'wave_low'], head: ['nod_slow', 'nod_up'],
+  vow: ['hand_heart', 'raise_hand', 'nod_slow'], go: ['wave_big', 'raise_hand', 'wave'], pass: ['raise_hand', 'wave_low', 'nod_slow', 'wave'] };
 export function greetFor(role, tone, h, busy, o = NOPT) {
   if (tone === 'fear' || tone === 'cold' || /^(bandit|raider_bow|beggar)$/.test(role || '')) return null;
   const warm = tone === 'warm', arm = /^(guard|scout|warlord)$/.test(role);

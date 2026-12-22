@@ -9,7 +9,7 @@ import { liegeOf } from './fealty.js';
 import { presenceOf } from './presence.js';
 import { greetFor } from './gesture.js';
 
-const NOPT = {}, HAIL = { kin: ['wave', 'hand_heart', 'raise_hand', 'wave_big'], friend: ['wave', 'raise_hand', 'wave_big'], mate: ['raise_hand', 'wave_low', 'nod_slow'], neighbour: ['nod_slow', 'raise_hand', 'wave_low'] };
+const NOPT = {}, HAIL = { kin: ['wave', 'hand_heart', 'raise_hand', 'wave_big'], friend: ['wave', 'raise_hand', 'wave_big'], mate: ['raise_hand', 'wave_low', 'nod_slow'], neighbour: ['raise_hand', 'wave_low', 'nod_slow', 'wave'] };
 export const halfDay = (s) => (s.day | 0) * 2 + (s.minute >= 720 ? 1 : 0);
 // b est-il au-dessus de a ? Son suzerain (fealty), ou d'un rang bien plus haut (presence : le roi 1, le maire 0,78, le prêtre 0,55).
 function above(s, a, b) {
