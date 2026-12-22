@@ -7,13 +7,13 @@
 // est déjà, la focale tressaille en un battement (montée puis retombée), sans saut. Mesures : tools/camfeel.mjs.
 // Rien d'ajouté au rendu : la brume existante sert de profondeur de champ, la lucarne du feuillage suit le sujet, bandes cinéma en CSS.
 // Réglage s.settings.cine : 0 aucun, 1 sobre (dialogues et coups décisifs), 2 complet (défaut). Un toucher ou le joystick rend la main.
-import { getNpc } from './state.js';
+import { getNpc } from './state.js'; import { roomAt } from './interiors.js';
 import { GLOBAL_UNIFORMS } from './gfx_materials.js';
 import { CINE, FIGHT_SHOTS, TALK_SHOTS, shotPose, poseCam, pickAngle, standH, fightCue, transOf, seenOf } from './cine_shots.js';
 import { beatOf } from './cine_beats.js'; // temps forts en plusieurs plans : entrée en combat (zoom puis dézoom), répliques et réactions
 import { groundSmooth } from './loco.js'; // hauteur d'une case, exacte même hors de la fenêtre du relief
 
-const N = {}, P = {}, C = {}, T = {}, KEYS = ['tx', 'ty', 'tz', 'yaw', 'el', 'ld', 'fov'];
+const N = {}, H = {}, P = {}, C = {}, T = {}, KEYS = ['tx', 'ty', 'tz', 'yaw', 'el', 'ld', 'fov'];
 const PUNCH_S = 0.08, SOFT_MAX = 2.2, K_W = 6, FADE_S = 0.35; // battement de focale (s) ; départ au plus 2,2 fois plus vif ; raideurs qui glissent ; fondu de sortie (s)
 const smoother = (u) => (u >= 1 ? 1 : u * u * u * (u * (u * 6 - 15) + 10)); // 0 -> 1, vitesse et accélération nulles aux deux bouts
 const READ = /^(read|board|pick)$/, IMPACT = ['impact', ...FIGHT_SHOTS], ease = (k, dt) => 1 - Math.exp(-k * dt), wrap = (a) => Math.atan2(Math.sin(a), Math.cos(a));
@@ -46,7 +46,7 @@ function initShots(app) {
 }
 
 function readBeing(S, idx, out, snap, dt) {
-  const s = S.app.state; if (idx < 0 || idx >= s.npcCount) return false;
+  const s = S.app.state; if (idx < 0 || idx >= s.npcCount) return false; const h = getNpc(s, s.playerIdx, H), q = getNpc(s, idx, N); if (roomAt.apart(h.gridX, h.gridY, q.gridX, q.gridY)) return false; // à l'étage ou à la cave, on ne filme pas la rue
   const m = S.ctx.entityMeshes && S.ctx.entityMeshes.get(getNpc(s, idx, N).entityId); if (!m || !(m.visible || m.userData.keepVisible)) return false;
   const u = m.userData, k = snap ? 1 : ease(7, dt);
   out.x += (m.position.x - out.x) * k; out.y += (m.position.y - out.y) * k; out.z += (m.position.z - out.z) * k;

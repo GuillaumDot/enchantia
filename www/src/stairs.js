@@ -12,11 +12,12 @@ const nameOf = (r, k) => { if (!k) return 'Rez-de-chaussée'; const f = r.floors
 const has = (r, k) => k === 0 || r.floors.some((f) => f.k === k);
 const why = (s, p) => (s.combat ? 'Pas en plein combat !' : p.bitFlags & FL.PRISON ? 'Le geôlier garde l\'escalier.' : s.arrest ? 'On te tient. Réponds d\'abord.' : findStair.busy && findStair.busy(s) ? 'Pose d\'abord ce que tu portes.' : '');
 
+// Sur la marche même, l'escalier passe avant les gens d'à côté (rien d'autre à y faire) ; à une case, il vaut une porte.
 export function findStair(s, p) {
   const r = roomAt(p.gridX, p.gridY), c = r && r.stair; if (!c || !roomAt.on(r, p.gridX, p.gridY)) return null;
   const d = Math.max(Math.abs(c.x - p.gridX), Math.abs(c.y - p.gridY)); if (d > 1 || (d && furnAt.cut(p.gridX, p.gridY, c.x, c.y)) || why(s, p)) return null;
-  const up = has(r, r.lv + 1), dn = has(r, r.lv - 1), k = r.lv < 0 || (up && r.lv === 0) || !dn ? r.lv + 1 : r.lv - 1, it = { kind: 'room', sub: k > r.lv ? UP : DOWN, label: k > r.lv ? 'Monter' : 'Descendre', name: nameOf(r, k), rid: r.id, id: 'st' + r.id, x: c.x, y: c.y, dist: d, tier: d ? PRIO.use : PRIO.door }; // debout sur la marche, l'escalier passe devant les meubles
-  if (up && dn) { it.label = 'Escalier'; it.menu = [{ k: UP, label: `Monter : ${nameOf(r, r.lv + 1)}` }, { k: DOWN, label: `Descendre : ${nameOf(r, r.lv - 1)}` }]; }
+  const up = has(r, r.lv + 1), dn = has(r, r.lv - 1), k = r.lv < 0 || (up && r.lv === 0) || !dn ? r.lv + 1 : r.lv - 1, it = { kind: 'room', sub: k > r.lv ? UP : DOWN, label: k > r.lv ? 'Monter' : 'Descendre', name: nameOf(r, k), rid: r.id, id: 'st' + r.id, x: c.x, y: c.y, dist: d, tier: d ? PRIO.door : PRIO.held }; // debout sur la marche, l'escalier passe devant les meubles
+  if (up && dn) { it.label = it.name = 'Escalier'; it.menu = [{ k: UP, label: `Monter : ${nameOf(r, r.lv + 1)}` }, { k: DOWN, label: `Descendre : ${nameOf(r, r.lv - 1)}` }]; }
   return it;
 }
 findStair.at = (s, p, x, y) => { const r = roomAt(x, y); return r && r.stair && r.stair.x === x && r.stair.y === y ? findStair(s, p) : null; }; // tapé du doigt

@@ -35,7 +35,7 @@ Un nouvel outil s'inscrit ici, pas dans `CLAUDE.md`.
 | Écrit www/credits.html (page Crédits du jeu, servie hors ligne par sw.js)… | `node tools/credits.mjs` (options : en-tête du fichier) |
 | Combien d'êtres l'île tient-elle ? Monde complet sous Node (sim_core), population multipliée… | `node tools/crowd.mjs` (options : en-tête du fichier) |
 | Fabriquer les modèles du décor (arbres, maisons, murs, meubles, objets) : une recette par famille dans `scripts/decor/`, contrat vérifié (emprise, hauteur, triangles, points d'abord) ; ensuite `foot.mjs` | `node scripts/make_decor.mjs ['barrel\|oak'] [--only trees] [--list]` |
-| Grandes salles (taverne, église, château, relais) : plans ASCII d'une graine, présents et absents à leur service, suivi d'un habitant | `node tools/halls.mjs [--seed 7]` · `--life` · `--who 212:692 --at 10.3` |
+| Grandes salles (taverne, église, château, relais) : plans ASCII d'une graine, présents et absents à leur service, suivi d'un habitant | `node tools/halls.mjs [--seed 7]` · `--life` · `--who 212:692 --at 10.3` · étages et caves de tout bâtiment : `--levels 'tavern\|castle' [--all]` |
 | Emprise, prises et points d'abord de chaque modèle, mesurés sur ses vrais triangles (`foot_data.js`, `shape_data.js`) ; `--check` à jour ? ; `--perch` chaque perchoir porte-t-il un corps ? | `node tools/foot.mjs [--check] [--perch] [--show prop_well --climb]` |
 | Planche des modèles du décor avec corps témoin | `node tools/pw/decor.mjs` (options : en-tête) |
 | Ce qui bloque le pas contre ce qui se voit, case par case, en vraie partie (mur invisible, corps au travers) | `node tools/pw/solid.mjs --at 40,52 [--r 16] [--root arbre]` |
