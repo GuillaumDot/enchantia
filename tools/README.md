@@ -1,0 +1,48 @@
+# Outils de domaine d'Enchantia
+
+Une ligne par outil : chercher par mot (`grep -i 'faune' tools/README.md`), puis lire l'en-tête du fichier pour ses options.
+Les outils qui servent à tout fil (check, test, ctx, pr, addmod, links, shot, browser, soak, savesize, map) sont dans `CLAUDE.md`.
+Un nouvel outil s'inscrit ici, pas dans `CLAUDE.md`.
+
+| Besoin | Commande |
+|---|---|
+| Où part le temps d'un test ou d'un script (profil CPU : fonctions les plus chères, cumulé et propre) | `node tools/prof.mjs --only '^Cerveau commun'` · `node tools/prof.mjs scripts/soak.mjs 7 5` · `--top 20` |
+| Prévoir une fusion de PR | `node tools/merge.mjs plan 85 86 89 … [--test]` |
+| Fusionner un lot de PR | `node tools/merge.mjs run 85 86 … [--union]` puis `node tools/check.mjs` |
+| Perf avant/après | `node tools/pw/perf.mjs --base origin/main --at 40,52 --passes 2` |
+| Passage d'une version à la suivante dans WebKit (moteur de l'iPhone), vrai service worker | `/usr/bin/python3.12 tools/wk/upgrade.py --sw --maxage 0 /tmp/ancien:title:45 .:title:60 .:title:40` (`--fail motif=N` : réseau instable) |
+| Habits, sacs, outils qui se traversent, là où ça se voit | `node tools/pw/clip.mjs --where [--pose 'idle\|walk\|sit'] [--only robe] [--seams --root /tmp/base]` (`--all` : cachées aussi) |
+| Niveau des sons : fichiers famille par famille (EAV-5 contre main, avant/après audio_soft) ; banc du vrai moteur (chaque variante à 3 m, énergie sur le bus SFX) | `node tools/audio_levels.mjs ['act_\|step_'] [--check]` · `node tools/pw/audio.mjs --mix [--keys a,b] [--root /tmp/base] [--scenes]` |
+| Le son se lance-t-il sur iPhone : règle du geste de WebKit, vrais clics, niveau de sortie (`--fake` : départ sans geste) | `pulseaudio -D` puis `/usr/bin/python3.12 tools/wk/sound.py [--fake] [--tap resume] [--taps 2]` |
+| Faune : qui tient les places d'êtres (espèce, nouvelles places), fiches du registre des causes | `node tools/fauna.mjs 7 30 --every 10 [--only 'fox\|lynx' --lines]` |
+| Fidélité : qui sert qui (héros, chef, maire, roi…), paliers franchis, départs, trahisons, phrases entendues | `node tools/fealty.mjs 7 20 --every 5 [--recruits 3 --hungry --lines --who 'chief\|hero']` |
+| Sang versé : souvenirs (blessé sans raison, repoussé à bon droit, mordu), ce que font les témoins d'un blessé selon ce qu'ils savent, soins, phrases | `node tools/blood.mjs 7 5 [--brawl 3] [--lines]` (`--brawl N` : N rixes posées par jour près du voyageur) |
+| Modèles des bêtes de fauna.js (renard, lynx, chamois, chevreuil, goule), squelette posé par beast_quad | `node scripts/make_fauna_glb.mjs [fox …]` |
+| Balade en forêt : part du temps où une bête sauvage est en vue, petite faune des bois à l'écran (Node, sans navigateur) | `node tools/balade.mjs [graine] --days 3 --walks 6 --hours 1` |
+| Relire les dialogues d'un bourg (réserve, cohérence) et ce que les passants se disent | `node tools/talk.mjs brumeval [--hours 9] [--q who,why,r_life] [--only guard] [--pairs 20]` |
+| Premier regard : ce que chacun dégage, sa peur, sa fierté, son cran, ce qu'il pense du héros, réactions de la rue et des passants | `node tools/regard.mjs brumeval [--hero rags\|rich\|plates\|bloody] [--days-dirty N] [--pairs 20] [--only guard]` |
+| Clôtures et murets tracés (en travers d'une route, dans l'eau, traversables) | `node tools/fences.mjs [--seed N] [--town brumeval]` |
+| Corps physique (pas posés, bassin porté, gestes sans clip) : pellicule clips/physique, trace des pieds, coût | `node tools/pw/body.mjs out.png --scene plat\|pente\|arret\|pivot\|ramasser\|donner\|frapper\|caresser [--dpr 2] [--trace] [--mesure]` ; postures au sol sur pente et rocher, enfoncement par morceau : `--sol [--clips]` |
+| Ce qui rentre dans le sol, sommet par sommet, dans une vraie partie (êtres vivants ou morts, objets posés, charrettes) | `node tools/pw/sink.mjs [--at x,y] [--tol 0.05] [--raw]` |
+| Objets en l'air ou enterrés dans une vraie partie (bornes, charrettes, ruines, pièces des bourgs, êtres) | `node tools/pw/afloat.mjs [--at x,y] [--sites] [--root /tmp/base]` |
+| Touches du pouce droit avant/après (exploration, combat, voix, viser, Tout) | `node tools/pw/hud.mjs /tmp/cap/x [--root /tmp/base] [--only combat] [--dpr 2]` |
+| Cinéma du combat dans une vraie partie : zoom puis dézoom d'entrée, réplique, riposte (boutons pressés) | `node tools/pw/cine.mjs /tmp/cine [--dpr 2] [--only dezoom] [--trace]` |
+| Fluidité de la caméra sous Node : à-coups (départ sec, arrêt net, saut de focale) du cadrage du combat, des plans, des dialogues, du zoom ; avant/après | `node tools/camfeel.mjs [--base /tmp/base] [--only 'cadrage\|coups'] [--trace dialogue --at 1.0]` |
+| Vrais enregistrements libres -> www/audio/*.mp3 : coupe, hauteur, niveau, boucles sans couture, crédits… | `node tools/audio_import.mjs` (options : en-tête du fichier) |
+| Quel vrai enregistrement devient quelle clé du jeu (lu par tools/audio_import.mjs), et ses crédits… | `node tools/audio_plan.mjs` (options : en-tête du fichier) |
+| Chronique d'une partie sous Node : ce dont l'île se souvient après N jours (memo.js), héros et noirs… | `node tools/chronicle.mjs` (options : en-tête du fichier) |
+| Écrit www/credits.html (page Crédits du jeu, servie hors ligne par sw.js)… | `node tools/credits.mjs` (options : en-tête du fichier) |
+| Combien d'êtres l'île tient-elle ? Monde complet sous Node (sim_core), population multipliée… | `node tools/crowd.mjs` (options : en-tête du fichier) |
+| Emprise au sol de chaque modèle du jeu (www/models/*.glb), mesurée sur ses vrais triangles… | `node tools/foot.mjs` (options : en-tête du fichier) |
+| L'argent total de l'île, jour par jour : il ne doit ni fondre ni gonfler sans raison… | `node tools/money.mjs` (options : en-tête du fichier) |
+| Comment circulent les nouvelles (s.w.nv, news.js) : monde complet sous Node… | `node tools/news.mjs` (options : en-tête du fichier) |
+| Poids des pièces portées (www/models/hm_*.glb, LOD0 et LOD1) après cloth_fit.fitSkirt… | `node tools/skin.mjs` (options : en-tête du fichier) |
+| Planche 3D des armes et boucliers tels que gfx_arms.armMesh les rend… | `node tools/pw/arms.mjs` (options : en-tête du fichier) |
+| Combats joués dans la vraie partie (Chromium) pour attraper les erreurs du rendu… | `node tools/pw/fight.mjs` (options : en-tête du fichier) |
+| Planche des habitants d'un vrai monde : tenue, coiffe, armure, arme en main… | `node tools/pw/garb.mjs` (options : en-tête du fichier) |
+| Planche des prises en main des humains riggés… | `node tools/pw/grip.mjs` (options : en-tête du fichier) |
+| Planche des icônes peintes (ui_icons.js) avec leur nom français… | `node tools/pw/icons.mjs` (options : en-tête du fichier) |
+| Planche des humains riggés (human_rig.buildRiggedHuman) posés par un clip… | `node tools/pw/rig.mjs` (options : en-tête du fichier) |
+| Murs traversés et murs invisibles, dans une vraie partie (Chromium)… | `node tools/pw/walls.mjs` (options : en-tête du fichier) |
+| Le combat de tools/pw/fight.mjs rejoué dans WebKitGTK (moteur de l'iPhone)… | `/usr/bin/python3.12 tools/wk/fight.py` (options : en-tête du fichier) |
+| Fabrique www/models/notice_board.glb : le panneau d'affichage des bourgs… | `node scripts/make_notice_board.mjs` (options : en-tête du fichier) |

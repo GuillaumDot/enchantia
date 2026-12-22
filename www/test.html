@@ -11135,6 +11135,16 @@ await test('v22.1 — Perception unifiée de tous les PNJ : cône, occlusion mur
   assert(NS.senseOf(s, obs).length > 0 && (rCiv.act === 'flee' || rCiv.act === 'turn') && rGrd.act === 'alert', 'mémoire courte et réaction selon rôle : ' + rCiv.act + '/' + rGrd.act);
 });
 
+await test('Écoute : un son hors de portée ne coûte ni vent, ni relief, ni ligne de vue ; à portée il s\'entend comme avant', async () => {
+  const NS = M.npc_sense, G = M.grid, s = createWorldState(42); M.collide.installCollide(s, G.getCell); s.minute = 12 * 60; s.weather = 0;
+  const obs = spawn(s, { gridX: 10, gridY: 10, bitFlags: FL.ALIVE }), cuts = () => [...s.grid.map.keys()].sort().join(' ');
+  G.getCell(s.grid, 10, 10); const c0 = cuts(), far = { x: 410, y: 10, power: 6, kind: 'noise', src: -1 };
+  assert(NS.hearScore(s, obs, far) === 0 && cuts() === c0, 'un bruit à 400 cases : 0, sans fabriquer un seul morceau de carte pour le savoir (simTick passait 3/4 de son temps là)');
+  const near = NS.hearScore(s, obs, { x: 13, y: 10, power: 6, kind: 'noise', src: -1 }), ear = M.perceive.sensesOf(s, obs).ear, top = (6 + ear * 1.4) * (1 + NS.NPC_SENSE.windGain);
+  assert(near > 0.3 && near <= 1, 'le même bruit à 3 cases s\'entend : ' + near);
+  assert(NS.hearScore(s, obs, { x: 10 + top + 0.01, y: 10, power: 6, kind: 'noise', src: -1 }) === 0 && top > 6, 'au-delà de la plus longue portée possible (plein sous le vent, rien entre les deux) : rien, par définition');
+});
+
 await test('v22.1 — Éléments (Eau, Feu, Air/Vent) & dégradation temporelle : gué mi-corps, creux/lacs, évaporation, flore humide, feu et aliments', async () => {
   const EW = M.elem_water, EP = M.elem_phys, ED = M.elem_decay, G = M.grid;
   const s = createWorldState(7); M.collide.installCollide(s, G.getCell);
