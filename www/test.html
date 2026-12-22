@@ -5707,6 +5707,65 @@ await test('Guet de nuit : quarts, postes, chemin de ronde, herses au couvre-feu
   assert(IW.useWard(s, p, top, 'w_down').ok && !WW.upOf(s, p) && !P.set.has(WP.cellKey(getNpc(s, p).gridX, getNpc(s, p).gridY)), 'redescendu au pied de la tour');
   const ch = IW.wardChoices(s, kp); assert(ch.some((o) => o.k === 'w_ask') && ch.some((o) => o.k === 'w_fund') && /guet/.test(IW.wardChoose(s, kp, 'w_ask').text), 'parler au garde du guet');
 });
+await test('Remparts : la muraille ferme les cases où on la voit, le chemin de ronde va d\'une pièce à l\'autre, chaque tronçon a son escalier, aucune porte ne donne sur rien', async () => {
+  const ST = M.settlement, RP = M.rampart, GF = M.gate_frame, SH = M.shape, TC = ST.TC, cell = ST.townCell; for (const m of ['rampart', 'lookout', 'settle_wall']) assert(!/three|document\.|window\./.test(await src(m)), m + ' pur');
+  assert(Math.abs(SH.shapeOf('castle_wall_walk').perch - SH.shapeOf('castle_wall_z5').perch) < 0.05 && SH.shapeOf('watchtower_z2').perch > 4.8 && SH.shapeOf('watchtower_wood').perch > 4.8 && SH.shapeOf('rampart_plank').perch === 1, 'dallages au même niveau, plates-formes au-dessus');
+  let forts = 0, planks = 0;
+  for (const t of ST.SETTLEMENTS) {
+    const M0 = RP.rampartOf(t); if (!t.walls.length) { assert(!M0, t.name + ' : rien où marcher'); continue; }
+    assert(M0 && M0.arcs.length && M0.acc.length, t.name + ' : un tour, des escaliers'); planks += M0.planks.length;
+    for (const a of M0.acc) { const c = cell(a.x, a.y); assert(c !== TC.LOT && c !== TC.WALL && c !== TC.GATE && a.k >= 0, `${t.name} : pied d'escalier libre ${a.x},${a.y}`); }
+    for (let k = 0; k < M0.pos.length; k++) { // d'une place à la suivante : jamais plus d'un pas de vide, jamais de bond
+      const q = M0.nx[k]; if (q < 0) continue; const A = M0.pos[k], B = M0.pos[q]; let f = [A.x, A.y, A.h]; assert(M0.pv[q] === k, 'aller et retour');
+      for (const w of RP.routeTo(A, B)) { const d = Math.hypot(w[0] - f[0], w[1] - f[1]) * 2; assert(d < 7 && (w[3] === 'climb' ? d < 0.1 : Math.abs(w[2] - f[2]) < 0.45), `${t.name} : pas de ${d.toFixed(1)} m, de ${f[2]} à ${w[2]} m`); f = w; }
+      assert(Math.hypot(f[0] - B.x, f[1] - B.y) < 0.01 && RP.routeTicks([A.x, A.y, A.h], RP.routeTo(A, B)) < 400, 'il arrive');
+    }
+    for (const b of M0.planks) assert(b.len > 0.4 && b.len < 2.1 && b.h === M0.pos[0].h, `${t.name} : passerelle de ${b.len.toFixed(2)} m`);
+    if (!t.plan) { // l'enceinte ovale d'un fort : des pans bout à bout
+      forts++; const W = t.walls, end = (w, e) => [w.x + Math.cos(w.rot) * e * w.sx / 2.06, w.y - Math.sin(w.rot) * e * w.sx / 2.06];
+      for (let k = 0; k < W.length; k++) { const a = W[k], b = W[(k + 1) % W.length]; if (a.k !== 'wall' || b.k !== 'wall') continue; const d = Math.min(...[-1, 1].flatMap((i) => [-1, 1].map((j) => { const p = end(a, i), q = end(b, j); return Math.hypot(p[0] - q[0], p[1] - q[1]); }))); assert(d < 0.05, `${t.name} : pans disjoints de ${(d * 2).toFixed(2)} m`); }
+    }
+    for (const g of GF.GATE_GROUPS) if (g.town === t.id) { let out = 0; for (const [x, y] of g.cells) for (let j = -3; j <= 3; j++) for (let i = -3; i <= 3; i++) { const c = cell(x + i, y + j); if (c >= TC.ROAD && c !== TC.GATE && Math.hypot(x + i - t.x, y + j - t.y) > Math.hypot(x - t.x, y - t.y) + 0.8) out = 1; } assert(out, `${t.name} : portail ${g.f.x.toFixed(0)},${g.f.y.toFixed(0)} sans rue dehors`); }
+    const R = (t.plan ? t.plan.W * 1.45 : t.r) + 5, B = (x, y) => cell(x, y) === TC.WALL || cell(x, y) === TC.GATE || M.town_solid.townSolid(x, y), seen = new Set(), Q = [[Math.round(t.x), Math.round(t.y)]]; while (B(Q[0][0], Q[0][1])) Q[0][0]++; // portes closes, on ne sort pas
+    for (let h = 0; h < Q.length; h++) { const [x, y] = Q[h]; assert(Math.hypot(x - t.x, y - t.y) < R - 1, `${t.name} : l'enceinte fuit vers ${x},${y}`); for (let j = -1; j <= 1; j++) for (let i = -1; i <= 1; i++) { const a = x + i, b = y + j, k = a * 8192 + b; if ((!i && !j) || seen.has(k) || B(a, b) || (i && j && (B(a, y) || B(x, b)))) continue; seen.add(k); Q.push([a, b]); } }
+  }
+  assert(forts > 0 && planks > 0, forts + ' fort(s), ' + planks + ' passerelles');
+});
+await test('Remparts : rondes de jour et de nuit, on se croise et se relève, danger vu de loin (brigands, loups, feu, voyageur), alerte du héros, détour d\'un chemin bouché', async () => {
+  const SC = await import(SRC + 'sim_core.js'), W = M.ward, WP = M.ward_posts, WW = M.ward_wall, WT = M.ward_watch, LK = M.lookout, IW = M.interact_ward, FI = M.fire || await import(SRC + 'fire.js'), NP = M.npc_path || await import(SRC + 'npc_path.js'), ST = M.settlement;
+  const s = createWorldState(7); M.collide.installCollide(s, M.grid.getCell); SC.populateWorld(s, { name: 'Guetteur' }); SC.installSim(s); const p = s.playerIdx;
+  const fort = ST.SETTLEMENTS.findIndex((t) => t.walls.length && !t.plan), F = ST.SETTLEMENTS[fort], P = WP.postsOf(s, fort), RP = P.M, crew = []; for (let i = 0; i < s.npcCount; i++) if (s.ext[i] && s.ext[i].town === fort && s.ext[i].qt !== undefined) crew.push(i);
+  assert(crew.length && P.ups.length >= 2 && P.rondes.length, 'fort gardé : ' + crew.length + ' gardes, ' + P.ups.length + ' accès');
+  // de jour comme de nuit, quelqu'un a son poste en haut
+  for (const id of ST.SETTLEMENTS.map((t, i) => (t.walls.length ? i : -1)).filter((i) => i >= 0)) { let up = 0; for (const h of [1, 4, 10, 15, 22]) { s.minute = h * 60; for (let i = 0; i < s.npcCount; i++) { const e = s.ext[i]; if (e && e.town === id && e.qt !== undefined && i !== p) { const q = WP.postOf(s, i); if (q && q.top) { up++; break; } } } } assert(up === 5, ST.SETTLEMENTS[id].name + ' : le mur tenu ' + up + ' heures sur 5'); }
+  // il monte par l'escalier, avance de place en place dans un sens, s'arrête, et finit par redescendre à la fin de son quart
+  s.minute = 15 * 60; s.weather = 0; const arc = [...RP.arcs].sort((x, y) => y.ks.length - x.ks.length).find((x) => P.ups.some((w) => x.ks.includes(w.a))), g = crew[0], q = P.ups.find((w) => arc.ks.includes(w.a)); setNpc(s, p, { gridX: Math.round(F.x), gridY: Math.round(F.y) }); setNpc(s, g, { gridX: q.x, gridY: q.y, bitFlags: getNpc(s, g).bitFlags & ~(FL.ASLEEP | FL.COMBAT) }); assert(WW.goUp(s, g, fort, q), 'il monte');
+  const at = new Set(); let far = 0, stop = 0; s.wd.doze = {}; for (let k = 0; k < 2400; k++) { s.tick++; WW.stepWalls(s); const u = WW.upOf(s, g); if (!u) break; if (u.k >= 0) { at.add(u.k); const n = getNpc(s, g), o = RP.pos[u.k]; far = Math.max(far, Math.max(Math.abs(n.gridX - o.cx), Math.abs(n.gridY - o.cy))); } if (u.ps) stop++; }
+  assert(at.size >= Math.min(9, arc.ks.length) && far <= 1 && stop > 100, `ronde : ${at.size} places, ${stop} pas d'arrêt, écart ${far}`);
+  // son collègue monte à son tour : jamais deux gardes à la même place ; à la fin du quart, il redescend dans le bourg
+  if (crew[1]) { const h = crew[1], qh = s.ext[h].qt; s.ext[h].qt = s.ext[g].qt; const z = P.ups.find((x) => x.k === 'ronde' && x !== q) || q; setNpc(s, h, { gridX: z.x, gridY: z.y, bitFlags: getNpc(s, h).bitFlags & ~(FL.ASLEEP | FL.COMBAT) }); assert(WW.goUp(s, h, fort, z), 'le collègue monte'); let same = 0, both = 0; for (let k = 0; k < 2400; k++) { s.tick++; WW.stepWalls(s); const u = WW.upOf(s, g), v = WW.upOf(s, h); if (u && v) { both++; if (u.k === v.k) same++; } } assert(both > 1500 && !same, `à deux : ${both} pas ensemble, ${same} à la même place`); s.ext[h].qt = qh; }
+  s.minute = 4 * 60; assert(!WW.stepWalls.duty(s, g, getNpc(s, g)), 'son quart est fini'); for (let k = 0; k < 6000 && WW.upOf(s, g); k++) { s.tick++; WW.stepWalls(s); } { const n = getNpc(s, g), c = ST.townCell(n.gridX, n.gridY); assert(!WW.upOf(s, g) && c !== ST.TC.WALL && c !== ST.TC.GATE, 'il redescend au pied du mur'); }
+  // un loup loin des murs : vu, montré, crié ; les gens dehors près de lui rentrent ; plus près : l'alerte
+  s.minute = 12 * 60; delete s.wd.al[fort]; s.events.length = 0; for (let i = 0; i < s.npcCount; i++) { const n = getNpc(s, i); if (i !== p && i !== g && n.bitFlags & (FL.HOSTILE | FL.BEAST) && Math.hypot(n.gridX - F.x, n.gridY - F.y) < 60) setNpc(s, i, { gridX: n.gridX + 400 }); }
+  if (!WW.upOf(s, g)) { setNpc(s, g, { gridX: q.x, gridY: q.y }); WW.goUp(s, g, fort, q); } WW.stepWalls.along(s, g);
+  const wolf = s.npcCount, n0 = getNpc(s, g, {}), ox = n0.gridX - F.x, oy = n0.gridY - F.y, l = Math.hypot(ox, oy), put = (d) => [Math.round(n0.gridX + ox / l * d), Math.round(n0.gridY + oy / l * d)], R = WT.sightOf(s, fort, 1), u0 = WW.upOf(s, g), w0 = put(LK.LOOK.wall - 4);
+  spawn(s, { gridX: w0[0], gridY: w0[1], faction: 0, bitFlags: FL.BEAST, beastVar: 0, hunger: 230, hp: 60, maxHp: 60 }); s.ext[wolf] = s.ext[wolf] || {};
+  const cv = s.npcCount; spawn(s, { gridX: w0[0] + 3, gridY: w0[1], faction: 1, bitFlags: FL.CIVIL, ageLife: 3 }); s.ext[cv] = { town: fort };
+  const ev = LK.stepLookout(s, g, fort, u0, [wolf], R, WT.sightOf.menace);
+  assert(LK.LOOK.wall - 4 > R && ev && ev.k === 'spot' && ev.what === 'beast' && ev.tg === wolf && /Un loup, .+ !/.test(ev.line), 'loup vu de loin : ' + JSON.stringify(ev && ev.line)); assert(s.react[cv] && s.react[cv].act === 'shelter' && u0.w > 0 && s.w.wd[fort] && s.w.wd[fort][0] >= 1, 'les gens rentrent, le guetteur s\'arrête, le guet se fait plus attentif');
+  assert(!LK.stepLookout(s, g, fort, u0, [wolf], R, WT.sightOf.menace), 'il ne le redit pas à chaque pas'); assert(!s.wd.al[fort], 'loin des murs : pas encore l\'alerte');
+  // le feu dans le bourg, puis un voyageur sur la route
+  const lot = F.lots.find((x) => !x.part); s.wd.sp = {}; setNpc(s, wolf, { gridX: 3000 }); FI.igniteLot(s, F, lot); const fe = LK.stepLookout(s, g, fort, u0, [], R, WT.sightOf.menace); assert(fe && fe.what === 'fire' && /Au feu/.test(fe.line), 'feu vu : ' + JSON.stringify(fe)); s.wt.blaze.clear();
+  s.wd.sp = {}; const h0 = put(12); setNpc(s, p, { gridX: h0[0], gridY: h0[1] }); const se = LK.stepLookout(s, g, fort, u0, [], R, WT.sightOf.menace); assert(se && se.k === 'see' && se.what === 'hero' && /voyageur/.test(se.line), 'voyageur annoncé : ' + JSON.stringify(se));
+  // le héros là-haut : il voit le danger, il donne l'alerte, les gardes du mur y courent
+  s.wd.perm = { [fort]: s.day }; setNpc(s, p, { gridX: P.ups[1].x, gridY: P.ups[1].y, posture: 0 }); assert(WW.goUp(s, p, fort, P.ups[1]), 'le héros monte'); const me = getNpc(s, p, {}), a = Math.atan2(me.gridY - F.y, me.gridX - F.x);
+  assert(!IW.findWardAction(s, getNpc(s, p)).menu.some((o) => o.k === 'w_alarm'), 'rien en vue : pas d\'alerte à donner'); setNpc(s, wolf, { gridX: Math.round(me.gridX + Math.cos(a) * 9), gridY: Math.round(me.gridY + Math.sin(a) * 9) });
+  const top = IW.findWardAction(s, getNpc(s, p)); assert(top.menu.some((o) => o.k === 'w_alarm'), 'danger en vue : donner l\'alerte'); const r = IW.useWard(s, p, top, 'w_alarm'); assert(r.ok && /Aux armes/.test(r.text) && s.wd.al[fort] > s.tick && s.wd.at[fort], 'alerte du héros : ' + r.text);
+  const dist = () => { const n = getNpc(s, g), z = s.wd.at[fort]; return Math.hypot(n.gridX - z[0], n.gridY - z[1]); }, d0 = dist(); let dm = d0; for (let k = 0; k < 500; k++) { s.tick++; WW.stepWalls(s); dm = Math.min(dm, dist()); } assert(dm <= Math.max(12, d0 - 1), `le guetteur court au danger : ${d0.toFixed(0)} -> ${dm.toFixed(0)} cases`);
+  // une charrette garée dans le passage : le chemin suivant en fait le tour
+  const c = createWorldState(7); c.blocked = (x, y) => y !== 0 && !(y === 1 && x >= 2 && x <= 4) ; setNpc(c, c.playerIdx, { gridX: 0, gridY: 0 }); const direct = NP.findPath(c, c.playerIdx, 0, 0, 6, 0), round = NP.findPath(c, c.playerIdx, 0, 0, 6, 0, 3 * 4096 + 0);
+  const has = (L, x, y) => JSON.stringify(L).includes(JSON.stringify([x, y]).slice(1, -1)); assert(direct && round && JSON.stringify(direct) !== JSON.stringify(round) && !has(round, 3, 0), 'détour : ' + JSON.stringify(round));
+});
 // <<< tests guet de nuit
 // >>> tests nuit et voleurs
 await test('Nuit et voleurs : vraie nuit (lune, torches, lanternes), témoins dans le noir, serrures et crochets, poternes, cambriolages des repaires', async () => {

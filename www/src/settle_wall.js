@@ -14,6 +14,7 @@ function toWall(W, x, y) {
 const leads = (w, x, y) => { // au-delà du mur, de ce côté : une rue, une route, un sentier ?
   const nx = -Math.sin(w.rot), ny = -Math.cos(w.rot); for (let j = -2; j <= 2; j++) for (let i = -2; i <= 2; i++) { const v = at(x + i, y + j); if (i * nx + j * ny > 0.9 && v >= TC.ROAD && v !== TC.GATE) return true; } return false;
 };
+// Un sentier qui touche le mur n'y perce une poterne que s'il continue de l'autre côté (settle_plan.posterns).
 export function fitWall(t) {
   const W = t.walls.filter((w) => w.k === 'wall' || w.k === 'pal'), G = t.walls.filter((w) => w.k === 'gate'), cs = t.spots && t.spots.castle, R = (t.plan ? t.plan.W * 1.45 : t.r) + 3, out = []; if (!W.length) return 0;
   for (let y = Math.floor(t.y - R); y <= t.y + R; y++) for (let x = Math.floor(t.x - R); x <= t.x + R; x++) {
@@ -26,3 +27,4 @@ export function fitWall(t) {
   }
   for (let i = 0; i < out.length; i += 3) put.set(out[i], out[i + 1], out[i + 2]); return out.length / 3;
 }
+fitWall.leads = leads;

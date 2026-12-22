@@ -118,13 +118,14 @@ function stairs(t, arc, out) {
   const every = P[0] && P[0].k === 'pal' ? DECK.every * 2 : DECK.every, long = P.filter((p) => p.k === 'pal' || p.sx >= 1.5), Q = long.length ? long : P.slice().sort((a, b) => b.sx - a.sx).slice(0, 1), n = Math.max(1, Math.round(Q.length / every));
   for (let j = 0; j < n && Q.length; j++) {
     const i0 = Math.floor(((j + 0.5) * Q.length) / n); let best = null;
-    for (const o of [0, 1, -1, 2, -2]) { // le pied de l'escalier donne sur du libre : ni maison, ni rempart, ni portail
+    for (const o of [0, 1, -1, 2, -2, 3, -3]) { // le pied de l'escalier donne sur du libre : ni maison, ni rempart, ni portail ; ses marches ne montent pas dans une tour
       const p = Q[i0 + o]; if (!p || out.acc.some((a) => a.p === p)) continue;
       const st = p.k === 'pal' ? [0, 0, 1.1] : [DECK.stair[0] * p.sx, DECK.stair[1] * p.sx, DECK.stair[2]], b = placeAt(p, st[0], 2.3), x = Math.round(b[0]), y = Math.round(b[1]), c = townCell(x, y);
       const a = { p, x, y, foot: placeAt(p, st[0], p.k === 'pal' ? 1.1 : st[2]), land: placeAt(p, st[1], p.k === 'pal' ? p.z : st[2]), h: p.h };
-      if (!best) best = a; if (c !== TC.LOT && c !== TC.WALL && c !== TC.GATE) { best = a; break; }
+      a.bad = (c === TC.LOT || c === TC.WALL || c === TC.GATE ? 1 : 0) + (p.k !== 'pal' && out.L.some((T) => (T.k === 'tower' || T.k === 'gate') && [a.foot, a.land].some((q) => R2(q[0] - T.x, q[1] - T.y) * C < (T.k === 'gate' ? T.hl + 0.5 : 2.1))) ? 2 : 0);
+      if (!best || a.bad < best.bad) best = a; if (!a.bad) break;
     }
-    if (!best) continue;
+    if (!best || best.bad & 1 || (best.bad && n > 1)) continue;
     const top = { x: placeAt(best.p, best.p.k === 'pal' ? 0 : DECK.stair[1] * best.p.sx, best.p.z) }; let k = -1, bd = 9;
     for (const q of arc.ks) { const d = R2(out.pos[q].x - top.x[0], out.pos[q].y - top.x[1]) + (out.pos[q].p === best.p ? 0 : 0.6); if (d < bd) { bd = d; k = q; } }
     best.k = k; if (best.p.k === 'wall') best.p.key = STAIR; out.acc.push(best);
