@@ -587,7 +587,7 @@ Object.assign(EXPORTS, {
   gest_vary: 'varyOf',
   clips_vary: 'VARY_CLIPS',
   clips_trade: 'TRADE_CLIPS',
-  gest_trade: 'TRADE_WORK ROLE_WORK workOf' });
+  gest_trade: 'TRADE_WORK ROLE_WORK workOf NEED fitList' });
 // <<< gestes variés
 // >>> prises en main : listes ajoutées à part, pour ne pas heurter les lignes partagées (tools/addmod.mjs)
 CORE.push('grip', 'arm_parts', 'arm_heft', 'clips_draw'); ALL.push('grip', 'gfx_grip', 'gfx_grip_tools', 'arm_parts', 'arm_heft', 'gfx_grip_heft', 'clips_draw', 'gfx_reach');
@@ -1153,6 +1153,11 @@ Object.assign(EXPORTS, {
   gear_pack: 'gearPack',
   gfx_gear_show: 'gearShow' });
 // <<< équipement modelé
+// >>> ouvrage : listes ajoutées à part, pour ne pas heurter les lignes partagées (tools/addmod.mjs)
+CORE.push('work_fit'); ALL.push('work_fit');
+Object.assign(EXPORTS, {
+  work_fit: 'standAt postFor' });
+// <<< ouvrage
 const assert = (c, m) => { if (!c) throw new Error(m || 'assertion'); };
 async function test(name, fn) { try { await fn(); results.push([true, name]); } catch (e) { results.push([false, name, e && (e.stack || e.message) || String(e)]); } }
 const src = (m) => (globalThis.__readSrc ? globalThis.__readSrc(m) : fetch(SRC + m + '.js').then((r) => r.text()));
@@ -7628,6 +7633,34 @@ await test('Abord : chacun se sert d\'une chose à la place que prévoit son mod
       n++; if (!Q) continue; ok++; const d = Math.hypot(Q.hx - Q.x, Q.hz - Q.z), e = Math.cos(Math.atan2(Q.hx - Q.x, Q.hz - Q.z) - Q.yaw); if (d < 0.2 || d > 1.7 || e < 0.6) bad.push(`${th.k} ${d.toFixed(2)} ${e.toFixed(2)}`); } }
   assert(!bad.length && n > 300 && ok / n > 0.93, `${ok}/${n} places ; ` + [...new Set(bad)].slice(0, 8).join(', '));
   assert(/abordAt\(s, it\.x/.test(await src('anim_live')) && /workSpot\(s, u, mesh, n, a\)/.test(await src('npc_life')) && /seatSpot\(it/.test(await src('gfx_interior')), 'héros, habitants à l\'ouvrage, meubles : la même règle');
+});
+await test('Ouvrage : le vrai travail prime, chacun change de geste à sa minute, devant la chose de son métier ; sans elle, dos au mur, les gestes qui s\'en passent', async () => {
+  const GT = M.gest_trade, GE = M.gesture || await import(SRC + 'gesture.js'), WF = M.work_fit, A = M.abord, T = M.settlement, LA = M.life_anim || await import(SRC + 'life_anim.js'), TOL = M.thing_at, SD = M.shape_data || await import(SRC + 'shape_data.js');
+  const at = (role, trade, i, m, o) => GE.richClip('chop', { act: 'work', arrived: true, role }, i, m, '', trade, o);
+  // 1. l'ouvrage réel (work_act) garde son geste ; sans lui, le tirage du métier
+  for (let i = 0; i < 20; i++) assert(at('farmer', 'logger', i, 600, { job: true, th: { k: '', soil: 2 } }) === 'chop' && at('smith', 'smith', i, 600, { job: true }) === 'chop', 'abattre montre abattre');
+  // 2. le tirage ne suit plus la parité de l'indice ; les bascules sont étalées sur les 20 minutes
+  for (const tr of ['miller', 'mason', 'logger', 'innkeeper']) { const c = {}; for (let i = 0; i < 400; i++) { const g = GT.workOf('farmer', tr, i, GT.workOf.slot(i, 610)); c[g] = (c[g] || 0) + 1; } const v = Object.values(c); assert(v.length === 4 && Math.min(...v) > 60 && Math.max(...v) < 145, tr + ' : ' + JSON.stringify(c)); }
+  const sw = Array(20).fill(0), sl = Array(20).fill(0); for (let i = 0; i < 200; i++) for (let m = 601; m <= 620; m++) { if (at('farmer', 'farmer', i, m) !== at('farmer', 'farmer', i, m - 1)) sw[m % 20]++; if (LA.workClip('farmer', i, m) !== LA.workClip('farmer', i, m - 1)) sl[m % 20]++; }
+  assert(sw.reduce((a, b) => a + b) > 150 && Math.max(...sw) < 30 && Math.max(...sl) < 30, 'bascules : ' + sw + ' | ' + sl);
+  // 6. la garde de jour change de pose ; la nuit, sa lanterne ; un brigand en ronde garde la sienne
+  const G = new Set(); for (let m = 600; m < 720; m += 5) G.add(GE.richClip('guard', { act: 'watch', arrived: true, role: 'guard' }, 3, m, '', 'watch')); assert(G.size >= 3 && G.has('guard') && GE.richClip('hold_lantern', { act: 'watch', role: 'guard' }, 3, 0, '') === 'hold_lantern' && GE.richClip('guard', { act: 'patrol', role: 'bandit' }, 3, 640, '') === 'guard' && GE.richClip('guard', { act: 'watch', role: 'guard' }, 3, 640, 'engage') === 'guard', 'garde : ' + [...G]);
+  // 4. la chose décide des gestes ; aucun geste d'outil sans sa chose ; toujours au moins deux
+  const F = (tr, t) => GT.fitList(GT.TRADE_WORK[tr], { k: '', soil: 2, ...t }), say = (L) => L.join(' ');
+  assert(F('smith', { k: 'forge_anvil', soil: -1 }).includes('forge_strike') && !F('smith', {}).some((g) => GT.NEED[g]) && F('farmer', { soil: 5 }).includes('hoe') && !F('farmer', {}).includes('hoe') && F('merchant', { k: 'market_stall', soil: -1 }).includes('weigh_goods') && !F('merchant', {}).includes('weigh_goods') && F('logger', { k: 'woodpile', soil: -1 }).includes('stack_logs') && !F('logger', {}).includes('stack_logs') && F('mason', { wall: 1 }).includes('lay_stone') && !F('mason', {}).includes('lay_stone'), say(F('smith', {})));
+  for (const tr in GT.TRADE_WORK) for (const t of [{}, { soil: 5 }, { soil: -1, k: 'prop_barrel' }, { soil: -1, k: 'forge_anvil' }, { wall: 1 }]) { const L = F(tr, t); assert(new Set(L).size >= 2 && L.every((g) => !GT.NEED[g] || GT.NEED[g]({ k: '', soil: 2, ...t })), tr + ' ' + JSON.stringify(t) + ' : ' + say(L)); }
+  for (const k in A.abordAt.TOOL) assert(Object.keys(SD.SHAPE_DATA).some((m) => A.abordAt.TOOL[k].test(m)), 'aucun modèle pour l\'outil de ' + k);
+  // causer : seulement s'il y a quelqu'un, sinon le geste suivant ; le palefrenier n'étrille pas le vide
+  for (let i = 0; i < 40; i++) for (let m = 600; m < 700; m += 20) { const t = { k: '', soil: 2 }, a = at('merchant', 'merchant', i, m, { th: t, near: false }), b = at('merchant', 'merchant', i, m, { th: t, near: true }); assert(a !== 'talk' && (a === b || b === 'talk') && at('farmer', 'groom', i, m, { th: t }) !== 'curry_horse' && at('host', undefined, i, m, { th: t }) !== 'talk', 'parler seul : ' + a); }
+  // 5. dans le monde : devant l'enclume, à portée d'elle ; dos au mur sans elle ; une seule fois par poste
+  const s = createWorldState(7); M.collide.installCollide(s, M.grid.getCell); let anv = 0, back = 0, moved = 0, none = 0; const bad = [];
+  for (const t of T.SETTLEMENTS.slice(0, 6)) for (let y = t.y - 16; y <= t.y + 16; y++) for (let x = t.x - 16; x <= t.x + 16; x++) {
+    if (s.blocked(x, y) || M.interiors.roomAt(x, y)) continue; const q = TOL.thingAt(s, x, y + 1, x, y);
+    if (q && /^forge_/.test(q.k)) { const W = WF.standAt(s, 'smith', x, y, x, y + 1, x * 2, y * 2); if (W.x === undefined) continue; anv++; const d = Math.hypot(W.hx - W.x, W.hz - W.z); if (!/^forge_/.test(W.th.k) || d < 0.2 || d > 1.7) bad.push('enclume ' + d.toFixed(2)); }
+    if (q && q.sort === 'roof' && (x + y) % 5 === 0) { const W = WF.standAt(s, 'innkeeper', x, y, x, y + 1, x * 2, y * 2); if (W.x !== undefined) continue; back++; if (!(Math.cos(W.face) < 0.8) || W.th.wall) bad.push('dos au mur ' + W.face); if (!WF.standAt(s, 'mason', x, y, x, y + 1, x * 2, y * 2).th.wall && WF.standAt(s, 'mason', x, y, x, y + 1, x * 2, y * 2).x === undefined) bad.push('le mur du maçon'); }
+    if ((x * 7 + y * 3) % 23 === 0) { const P = WF.postFor(s, 1000 + x * 64 + y, 'home', x, y, x, y + 1); if (!P) { none++; continue; } moved++; if (Math.max(Math.abs(P.x - x), Math.abs(P.y - y)) > 3 || s.blocked(P.x, P.y) || !A.abordAt.TOOL.home.test(TOL.thingAt(s, P.fx, P.fy, P.x, P.y).k) || WF.postFor(s, 1000 + x * 64 + y, 'home', x, y, x, y + 1) !== P) bad.push('poste ' + JSON.stringify(P)); } }
+  assert(!bad.length && anv > 0 && back > 5 && moved > 5 && s._wkP.took.size === moved, `${anv} enclumes, ${back} murs, ${moved} postes déplacés sur ${moved + none} ; ` + [...new Set(bad)].slice(0, 6).join(', '));
+  const nl = await src('npc_life'), nr = await src('npc_routine'); assert(!/u\.wk\b/.test(nl.replace(/\/\/.*$/gm, '')) && /u\.wkP/.test(nl) && /stepNpcRoutines\.post\(s, i, n, r\)/.test(nr), 'la place (u.wkP) ne partage plus la marque du regard (u.wk)');
 });
 await test('Emprise au modèle près (foot.js) : une lanterne laisse sa case ouverte, un étal la ferme ; boîtes dures contournées sauf contact voulu (bumps.js)', async () => {
   const F = M.foot, Bm = M.bumps, Mv = M.movables, St = M.state, G = M.grid, SC = await import(SRC + 'sim_core.js'), { SETTLEMENTS } = M.settlement;

@@ -3,7 +3,7 @@
 // (anim_lib.js) le montre : le métier par tranches de 20 min, le repas assis, la veillée, le salut selon le rôle et l'opinion, les
 // petits gestes d'attente selon l'heure, la force d'un coup et la zone touchée, le geste du héros pour chaque interaction.
 import { actMore } from './gest_more.js';
-import { workOf } from './gest_trade.js'; // les gestes du métier réel, chacun dans son ordre
+import { workOf, fitList } from './gest_trade.js'; // les gestes du métier réel, chacun dans son ordre
 
 // Gestes de métier qui alternent toutes les 20 min de jeu (deux voisins ne font pas le même au même moment) ; des boucles seulement
 export const JOBS = { farmer: ['hoe', 'harvest', 'sow', 'dig'], smith: ['forge_strike', 'sharpen', 'forge_hammer', 'tend_fire'], hunter: ['sharpen', 'crouch', 'hands_hips'],
@@ -25,14 +25,16 @@ function drillClip(dr, minute) {
 
 // Clip d'arrêt d'un PNJ : « base » est ce que donnaient la routine et l'humeur (npc_life.activityClip, life_anim), on l'enrichit.
 // a : activité (npc_routine) ; i : index ; minute : minute du jour ; mood : humeur (life_anim) ; trade : métier réel (livelihood.tradeOf).
-export function richClip(base, a, i, minute, mood, trade) {
-  const slot = Math.floor(minute / 20) + i, act = a && a.arrived ? a.act : '';
+// o (facultatif) : { job : il fait un vrai ouvrage, base est son geste (work_act.activeWork), th : sa place (work_fit.standAt), near : quelqu'un à portée de voix, beast : une bête }.
+export function richClip(base, a, i, minute, mood, trade, o) {
+  const slot = workOf.slot(i, minute), act = a && a.arrived ? a.act : '';
   if (mood === 'mourn') return base === 'crouch' ? (slot % 2 ? 'mourn' : 'pray') : base;
   if (mood === 'play') return act === 'play' ? PLAY[slot % PLAY.length] : base;
   if (mood === 'cold') return CALM.test(base || '') ? 'shiver' : base;
   if (mood === 'hurt') return CALM.test(base || '') ? 'hold_wound' : base;
   if (mood) return base; // peur, garde, alerte : life_anim a déjà choisi
-  if (act === 'work') { const w = trade !== undefined ? workOf(a.role, trade, i, slot) : null; if (w) return w; const j = JOBS[a.role]; return j ? j[slot % j.length] : base; }
+  if (act === 'work') { if (o && o.job && base) return base; const w = trade !== undefined ? workOf(a.role, trade, i, slot, o) : null; if (w) return w; const j = JOBS[a.role]; return j ? workOf.from(o ? fitList(j, o.th) : j, slot, 1, o) : base; }
+  if (base === 'guard' && a && /^(watch|patrol)$/.test(a.act) && /^(guard|scout)$/.test(a.role || '')) return workOf(a.role, a.role === 'scout' ? 'scout' : 'watch', i, slot); // de garde le jour : il change de pose, pas une boucle de 1,2 s
   if (act === 'drill') return drillClip(a.dr, minute);
   if (act === 'eat' && (a.use || base === 'sit_tavern')) return base === 'sit_tavern' ? (slot % 3 === 2 ? 'chair_drink' : 'chair_eat') : base; // sur un siège (pas en tailleur au travers), ou debout à l'âtre, au comptoir
   if (act === 'eat') return slot % 3 === 2 ? 'sit_drink' : 'sit_eat';
