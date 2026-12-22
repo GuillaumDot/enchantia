@@ -103,7 +103,7 @@ export const FOOT_DATA = Object.freeze({
   stilt_hut: [-1.56, 1.56, -1.51, 1.61, 4.78, 0.95, 0, 'ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff'],
   stump_01: [-0.4, 0.36, -0.36, 0.36, 0.52, 0.91, 0.5, 'ffff'],
   tavern_z1: [-2.98, 3.02, -3.02, 3.34, 6.6, 0.94, 0.55, 'ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff1eff3ff00000'],
-  tavern_z1_02: [-3.01, 3.03, -3.03, 3.49, 6.9, 0.93, 0.55, 'ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffbff00083ef3000e0'],
+  tavern_z1_02: [-3.01, 3.03, -3.03, 3.49, 6.9, 0.93, 0.55, 'ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff1effbff00083ef3000e0'],
   throne_z5: [-0.73, 0.75, -0.7, 0.42, 2.9, 0.98, 0.5, 'ffffffffff3', [0.2, -0.85, 0.85, -0.7, 0.7]],
   tombstone_01: [-0.36, 0.36, -0.62, -0.38, 1.06, 1, 0.65, 'f'],
   torch_wall: [-0.05, 0.07, 0, 0.44, 0.68, 0.88, 0, '3'],

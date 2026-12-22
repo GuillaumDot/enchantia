@@ -90,7 +90,7 @@ export function useRoom(s, idx, it, opt) {
   if ((it.sub === 'door' || it.what === 'door') && !it.inside && (opt === 'knock' || (!opt && it.knock))) return knockAt(s, idx, r); // sans choix (menu fermé) : toquer // on toque (knock.js)
   if (it.sub === 'pick') return pickLock(s, idx, it.what, r.id); // serrure (locks.js) : la même règle pour tous
   if (it.sub === 'door' && !isOpen(s, r.id) && doorLock(s, r, roomAt(n.gridX, n.gridY) === r)) return { ok: false, text: doorLock.why(s, r) === 'away' ? 'Fermé à clé : il n\'y a personne.' : 'Fermé à clé pour la nuit.' };
-  if (it.sub === 'door') { const open = !isOpen(s, r.id), rude = open && !it.inside ? rudeOpen(s, idx, r) : ''; setDoor(s, r.id, open, r.in[0], r.in[1]); return { ok: true, text: rude ? `« ${rude} »` : open ? `${r.name} : la porte s'ouvre.` : 'Porte refermée.' }; }
+  if (it.sub === 'door') { const open = !isOpen(s, r.id), rude = open && !it.inside ? rudeOpen(s, idx, r) : ''; setDoor(s, r.id, open, r.in[0], r.in[1], it.inside ? -1 : 1); return { ok: true, text: rude ? `« ${rude} »` : open ? `${r.name} : la porte s'ouvre.` : 'Porte refermée.' }; }
   if (s.combat) return { ok: false, text: 'Pas le moment !' };
   if (it.sub === 'chest') {
     if (n.bitFlags & FL.PRISON) return { ok: false, text: 'Le coffre du geôlier est cadenassé.' }; // un prisonnier ne fouille pas la geôle

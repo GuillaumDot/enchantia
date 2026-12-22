@@ -40,6 +40,7 @@ Un nouvel outil s'inscrit ici, pas dans `CLAUDE.md`.
 | Ce qui bloque le pas contre ce qui se voit, case par case, en vraie partie (mur invisible, corps au travers) | `node tools/pw/solid.mjs --at 40,52 [--r 16] [--root arbre]` |
 | Portails de ville : franchir chacun au stick et au tap, dans les deux sens (cause si ça coince : porte, décor, gens, chemin) | `node tools/gates.mjs [--seeds 1,2,3] [--days 2] [--hour 10] [--town brumeval] [--list]` |
 | Le même passage dans une vraie partie : le corps que l'on voit, au clavier (le cœur seul ne voit pas une pile qui retient le corps) | `node tools/pw/gates.mjs --town brumeval [--secs 12] [--shot dossier]` |
+| Portes des maisons en vraie partie (entrer, sortir, stick de biais, battant vu de la rue) | `node tools/pw/doors.mjs [--side 1] [--type inn] [--max 5] [--root /tmp/base]` |
 | Escalades en vraie partie : écart à la paroi, pieds posés en haut | `node tools/pw/scale.mjs --at 40,52 [--only 'tree\|well'] [--shots dossier]` |
 | Abord : habitants à leurs meubles, héros et ouvriers dehors (distance au bon point, cap) | `node tools/pw/abord.mjs [--type 'inn\|smithy'] [--out] [--work] [--shots dossier]` |
 | Déplacements du héros au milieu des gens, dans une vraie partie : arrêts par cause, corps qui se traversent (avant/après) | `node tools/pw/walk.mjs --at 40,52 [--secs 9] [--root /tmp/base]` |
