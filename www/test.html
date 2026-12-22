@@ -2089,6 +2089,10 @@ await test('Voyageurs à pied : routes, rues et portes ne font qu\'un réseau ; 
   for (const t of T.slice(1)) { const p = W.walkPath(o[0], o[1], Math.round(t.x), Math.round(t.y)); n += p.length / 2; for (let k = 0; k < p.length; k += 2) if (s.blocked(p[k], p[k + 1])) bad++; }
   assert(n > 800 && bad < n * 0.02, `cases fermées sur la route des voyageurs : ${bad} sur ${n}`); // au plus la fontaine ou l'étal au centre d'une place
   for (const r of S.ROADS) for (const i of [0, r.cells.length - 2]) assert(W.nearestNet(r.cells[i], r.cells[i + 1])[2] === 0, 'chaque bout de route est du réseau');
+  // une case de rue isolée (le passage d'une haie de jardin) n'est pas du réseau : qui part de là gagne d'abord la rue
+  const way = (x, y) => S.townCell(x, y) >= S.TC.ROAD, lone = [];
+  for (const t of T) for (let y = -t.r - 14; y <= t.r + 14; y++) for (let x = -t.r - 14; x <= t.r + 14; x++) { const a = Math.round(t.x) + x, b = Math.round(t.y) + y; let k = 0; for (let j = 0; j < 9; j++) if (way(a + j % 3 - 1, b + ((j / 3) | 0) - 1)) k++; if (way(a, b) && k === 1) lone.push([a, b, t]); }
+  for (const [x, y, t] of lone.slice(0, 6)) { const to = T.find((q) => q !== t), p = W.walkPath(x, y, Math.round(to.x), Math.round(to.y)); let b = 0; for (let k = 0; k < p.length; k += 2) if (s.blocked(p[k], p[k + 1])) b++; assert(b < 4 + p.length * 0.01, `parti d'une haie en ${x},${y} : ${b} cases fermées sur ${p.length / 2}`); }
 });
 await test('Chemins : rues de village et sentiers en terre battue, routes, places et villes à plan pavées', async () => {
   const T = M.settlement, TC = T.TC, lane = T.townCell.lane, near = (t, d) => { const o = []; for (let y = t.y - t.r - d; y <= t.y + t.r + d; y++) for (let x = t.x - t.r - d; x <= t.x + t.r + d; x++) if (Math.hypot(x - t.x, y - t.y) <= t.r + d) o.push([Math.round(x), Math.round(y)]); return o; };
