@@ -520,7 +520,7 @@ Object.assign(EXPORTS, {
   climb_path: 'VAULT detourLong vaultOver',
   foot_plant: 'FOOT groundUnder',
   walk_fx: 'WALK agileOf stepWalkFx',
-  wild_mv: 'WILD wildAt wildById wildOf',
+  wild_mv: 'WILD wildAt wildById wildOf wildLeft',
   climb_holds: 'HOLD LIMB holdOf holdAt rankAt limbsAt stepLimbs pullRhythm SWAY sideLimbs',
   climb_grip: 'GRIP gripMesh castGrip stepGrip dropGrip trisOf eachSolid',
   climb_ik: 'CLIMB_IK twoBone',
@@ -1080,11 +1080,12 @@ Object.assign(EXPORTS, {
   mob_lair: 'LAIR_CFG LAIR_KINDS lairsOf isValidLairSpot sproutLair initMobLairs stepMobLairs' });
 // <<< foyers mobs
 // >>> décor : listes ajoutées à part, pour ne pas heurter les lignes partagées (tools/addmod.mjs)
-CORE.push('shape_data', 'shape', 'tree_pose'); ALL.push('shape_data', 'shape', 'tree_pose');
+CORE.push('shape_data', 'shape', 'tree_pose', 'wild_solid'); ALL.push('shape_data', 'shape', 'tree_pose', 'wild_solid');
 Object.assign(EXPORTS, {
   shape_data: 'SHAPE_DATA',
   shape: 'REACH shapeOf',
-  tree_pose: 'TREE_KEY treeHash treePose treeShut' });
+  tree_pose: 'TREE_KEY treeHash treePose treeShut',
+  wild_solid: 'wildShut' });
 // <<< décor
 const assert = (c, m) => { if (!c) throw new Error(m || 'assertion'); };
 async function test(name, fn) { try { await fn(); results.push([true, name]); } catch (e) { results.push([false, name, e && (e.stack || e.message) || String(e)]); } }
@@ -2047,7 +2048,7 @@ await test('Grand monde : 10 biomes, curiosités naturelles, bourgs des 4 régio
   const cell = (x, y) => G.getCell(g, x, y), occ = (x, y) => (cell(x, y) >> 20) & 1, ring = (f, fn) => { let n = 0; for (let dy = -f.r; dy <= f.r; dy++) for (let dx = -f.r; dx <= f.r; dx++) n += fn(f.x + dx, f.y + dy) ? 1 : 0; return n; };
   for (const f of fs) { assert(!T.townCell(f.x, f.y) && F.featAt(5, f.x, f.y) === f && F.featProps(f).length >= 0, 'curiosité hors des bourgs');
     if (f.k === F.FEAT.POND) assert((cell(f.x, f.y) & 15) === 4 && ring(f, (x, y) => (cell(x, y) & 15) === 4) >= 20, 'étang en eau');
-    if (f.k === F.FEAT.STONES) assert(ring(f, (x, y) => occ(x, y) && ((cell(x, y) >> 10) & 3) === 3) >= 6 && F.featProps(f).filter((p) => p.k === 'pillar_broken').length === 7, 'pierres levées bloquantes');
+    if (f.k === F.FEAT.STONES) { const st = F.featProps(f).filter((p) => p.k === 'pillar_broken'); assert(st.length === 7 && st.every((p) => occ(p.x, p.y) || (cell(p.x, p.y) & 15) === 4) && !occ(f.x, f.y), 'pierres levées bloquantes, le centre du cercle libre'); }
     if (f.k === F.FEAT.RUIN) { const sp = M.ruin_plan.ruinSpots(f); assert(ring(f, (x, y) => F.featCode(f, x, y, 0.5) === F.FC.WALL && occ(x, y)) >= 4 && !occ(sp.door[0], sp.door[1]) && !occ(sp.cache[0], sp.cache[1]), 'ruine : murs + porte + dallage libre'); }
     if (f.k === F.FEAT.GLADE) assert(ring(f, (x, y) => Math.hypot(x - f.x, y - f.y) < f.r * 0.7 && ((cell(x, y) >> 10) & 3) === 2) === 0, 'clairière sans arbre'); }
   const towns = T.SETTLEMENTS, live = towns.filter((t) => t.kind !== 'cross');

@@ -6,7 +6,8 @@ import { sampleBiome, treeChance, BIOME } from './biome.js';
 import { townCell, TC } from './settlement.js';
 import { paved } from './settle_grid.js';
 import { townSolid } from './town_solid.js';
-import { featAt, featCode, FC } from './biome_feat.js';
+import { featAt, featCode, FEAT, FC } from './biome_feat.js';
+import { wildShut } from './wild_solid.js';
 import { townWet } from './settle_feat.js';
 import { wildStatic } from './wild.js';
 
@@ -41,7 +42,8 @@ function genCell(seed, x, y) {
   } else if (wet) { surf = SURF.WATER; h = 0; }
   else if (fc && fc !== FC.TREE && fc !== FC.ASH) { // curiosité : sol et obstacles propres, jamais d'arbre au hasard
     surf = fc === FC.SHORE || fc === FC.FLOOR ? SURF.DIRT : fc === FC.ROCK || fc === FC.BLOCK ? (u < 0.07 && fc === FC.ROCK ? SURF.ORE : SURF.ROCK) : fc === FC.WALL ? SURF.DIRT : SURF.GRASS;
-    if (fc === FC.BLOCK || fc === FC.WALL) { flags |= 1; cover = 3; } else if (fc === FC.SHORE && u < 0.6) cover = 1;
+    if (fc === FC.WALL || (fc === FC.BLOCK && ft.k !== FEAT.STONES && ft.k !== FEAT.RUIN)) { flags |= 1; cover = 3; } // pan de ruine, chaos, tanière ; pierres levées, puits, autels, chariots des ruines : là où leur modèle ferme (wildShut, plus bas)
+    else if (fc === FC.SHORE && u < 0.6) cover = 1;
   } else {
     if (e < 0.24 || (b.w > 0.82 && u < 0.55) || bi === BIOME.SHORE) surf = bi === BIOME.SHORE && b.r > 0.62 ? SURF.ROCK : SURF.DIRT; // berge boueuse, grève de galets
     else if (b.s > 0.62 && b.c < 0.4) surf = u < 0.04 && e > 0.6 ? SURF.ORE : SURF.ROCK; // éboulis, falaises
@@ -57,6 +59,7 @@ function genCell(seed, x, y) {
     }
   }
   if (townSolid.walk(x, y)) { flags |= 1; cover = 3; } // maison, puits, étal, charrette… : ferme le passage là où son modèle le couvre (town_solid.js, foot.js)
+  if (ft && surf !== SURF.WATER && wildShut(ft, x, y)) { flags |= 1; cover = 3; } // curiosité du dehors (wild_solid.js)
   const moist = surf === SURF.WATER ? 7 : Math.min(7, (b.m * 7 + (bi === BIOME.MARSH || bi === BIOME.BOG ? 2 : 0) + (b.w > 0.6 ? 1 : 0)) | 0);
   return pack(surf, 0, moist, cover, h, (r >> 8) & 7, surf === SURF.WATER ? (e >= 0.2 ? 1 : 0) : st, flags, 0); // bits 17-19 : eau = 1 si eau vive peu profonde (gèle l'hiver, climate.js), 0 lac ou mer ; sinon stade de reconquête
 }

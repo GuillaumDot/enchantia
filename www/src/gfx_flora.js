@@ -18,10 +18,10 @@ import { bumpReg, bumpReset, bumpAdd } from './bumps.js';
 
 // [nom, clé glb | null, max instances, vent, ombre portée, tramage feuillage, repli si calque à cartes (Bloc 4)]
 const LAYERS = [
-  ['pine', 'tree_pine', 520, 1, 1, 1], ['pine2', 'tree_pine_02', 340, 1, 1, 1], ['pine3', 'tree_pine_03', 340, 1, 1, 1], ['swamp', 'dead_tree_swamp', 160, 0, 1, 0], ['twisted', 'tree_twisted_01', 320, 1, 1, 1], ['dead', 'tree_dead_01', 220, 0, 1, 0],
-  ['stump', 'stump_01', 140, 0, 1, 0], ['reeds', 'reeds_01', 560, 1, 0, 0], ['rock', 'rock_large', 300, 0, 1, 0], ['log', 'log_fallen_01', 90, 0, 1, 0], ['mush', 'mushroom_cluster_01', 140, 0, 0, 0], ['lily', null, 320, 0, 0, 0],
+  ['pine', 'tree_pine', 520, 1, 1, 1, 'tree'], ['pine2', 'tree_pine_02', 340, 1, 1, 1, 'tree'], ['pine3', 'tree_pine_03', 340, 1, 1, 1, 'tree'], ['swamp', 'dead_tree_swamp', 160, 0, 1, 0, 'tree'], ['twisted', 'tree_twisted_01', 320, 1, 1, 1, 'tree'], ['dead', 'tree_dead_01', 220, 0, 1, 0],
+  ['stump', 'stump_01', 140, 0, 1, 0], ['reeds', 'reeds_01', 560, 1, 0, 0, 'reedbank'], ['rock', 'rock_large', 300, 0, 1, 0], ['log', 'log_fallen_01', 90, 0, 1, 0], ['mush', 'mushroom_cluster_01', 140, 0, 0, 0], ['lily', null, 320, 0, 0, 0],
   ['flower', null, 900, 1, 0, 0], ['brush', null, 500, 1, 0, 0], ['pebble', null, 600, 0, 0, 0], // v22.2 : joncs de berge, touffe des sols mouillés, nénuphars, souche fraîche, filon entamé
-  ['reedbank', 'prop_reeds_bank', 420, 1, 0, 0], ['tuft', 'prop_wetland_tuft', 420, 1, 0, 0], ['lilyp', 'prop_water_lilies', 200, 0, 0, 0], ['stumpn', 'prop_stump_notched', 60, 0, 1, 0], ['veinm', 'prop_ore_vein_mined', 40, 0, 1, 0],
+  ['reedbank', 'prop_reeds_bank', 420, 1, 0, 0, 'reedbank'], ['tuft', 'prop_wetland_tuft', 420, 1, 0, 0, 'tuft'], ['lilyp', 'prop_water_lilies', 200, 0, 0, 0], ['stumpn', 'prop_stump_notched', 60, 0, 1, 0], ['veinm', 'prop_ore_vein_mined', 40, 0, 1, 0],
   ['grass1', 'grass_clump_01', 1700, 1, 0, 0, 'grass'], ['grass2', 'grass_clump_02', 1700, 1, 0, 0, 'grass'], ['fern', 'fern_01', 900, 1, 0, 0, 'fern'],
   ['bush1', 'bush_01', 380, 1, 1, 1, 'bush'], ['bush2', 'bush_02', 380, 1, 1, 1, 'bush'], ['bush3', 'bush_03', 380, 1, 1, 1, 'bush'],
   ['oak1', 'tree_oak_01', 280, 1, 1, 1, 'tree'], ['oak2', 'tree_oak_02', 280, 1, 1, 1, 'tree'], ['oak3', 'tree_oak_03', 280, 1, 1, 1, 'tree'],
@@ -34,7 +34,7 @@ const _c = new THREE.Color(), _w = new THREE.Color(1, 1, 1), S = {}, EMPTY = new
 // Teintes (linéaires après x0.55 « Dark Diorama ») : herbe par biome, fleurs, feuillage.
 const GRASS = [0x8a9a48, 0x6a7c3c, 0x587038, 0x84804a, 0x8e8652, 0x968050, 0x94a44e, 0x6c6a44, 0x9a9a84, 0x8f8a58]; // + boulaie, tourbière, névés, grève
 const TP = {}, FLOWERS = [0xd8c060, 0xe8e4d8, 0x9a6ab8, 0xc05040, 0x7a90d0];
-const DRY = new THREE.Color(0xb4a258), LUSH = new THREE.Color(0x587e36), _h = new THREE.Color(), HL = {}, LEAFY = /^(reedbank|tuft|lilyp)$/; // herbe des sols secs (paille) et des sols frais (vert profond)
+const DRY = new THREE.Color(0xb4a258), LUSH = new THREE.Color(0x587e36), _h = new THREE.Color(), HL = {}, LEAFY = /^lilyp$/; // herbe des sols secs (paille) et des sols frais (vert profond)
 
 const BUSH = ['bush1', 'bush2', 'bush3'];
 

@@ -3,8 +3,9 @@
 // catalogue de movables.js comme les objets des bourgs : une place (sa case d'origine), un poids (heft.js), et personne n'y tient
 // (haul.keeperOf : à personne, nul ne vient le ranger). Ce qui est maçonné, planté, enraciné ou en tas reste hors catalogue.
 // Identifiant stable WILD.base + curiosité * WILD.per + rang dans featProps ; catalogue fait à la demande, curiosité par curiosité.
-// own : la case d'origine n'est solide que par lui (pierre levée sur une case FC.BLOCK) : elle se libère quand il en part.
-import { featAt, featsIn, featProps, featCode, FC } from './biome_feat.js';
+// own : il ferme sa case d'origine (pierre levée, caisse : wild_solid.js) ; elle se libère quand il en part.
+import { featAt, featsIn, featProps } from './biome_feat.js';
+import { wildShut } from './wild_solid.js';
 import { objInfo } from './heft.js';
 
 export const WILD = Object.freeze({ base: 1 << 24, per: 64, maille: 36 });
@@ -19,11 +20,10 @@ function entries(seed, f) { // objets déplaçables d'une curiosité, rangés pa
   const cells = new Map(); C = new Map();
   featProps(f, []).forEach((p, i) => { if (i >= WILD.per) return; const x = Math.round(p.x), y = Math.round(p.y), k = K(x, y); (cells.get(k) || cells.set(k, []).get(k)).push([p, i]); });
   for (const [k, l] of cells) {
-    const x = Math.round(l[0][0].x), y = Math.round(l[0][0].y), fixed = l.some(([p]) => objInfo(p.k).fixed);
-    const own = !fixed && featCode(f, x, y, Math.hypot(x - f.x, y - f.y) / f.r) === FC.BLOCK, out = [];
+    const x = Math.round(l[0][0].x), y = Math.round(l[0][0].y), out = [];
     for (const [p, i] of l) {
       if (objInfo(p.k).fixed) continue;
-      const o = Object.freeze({ id: WILD.base + f.id * WILD.per + i, k: p.k, hx: x, hy: y, t: -2, pi: i, kc: code(p.k), own, n: l.length, fid: f.id });
+      const cells = wildShut.cells(f, i), o = Object.freeze({ id: WILD.base + f.id * WILD.per + i, k: p.k, hx: x, hy: y, t: -2, pi: i, kc: code(p.k), own: cells.includes(k), cells, fx: p.x, fy: p.y, rot: p.rot, sx: p.sx, sz: p.sx, n: l.length, fid: f.id });
       out.push(o); BYID.set(o.id, o);
     }
     if (out.length) C.set(k, out);
@@ -46,3 +46,5 @@ export function wildById(seed, id) {
 }
 // Tous les objets du dehors d'une curiosité (gfx_feat : poignées de rendu ; tests).
 export function wildOf(seed, f) { const out = []; for (const l of entries(seed >>> 0, f).values()) out.push(...l); return out; }
+// La case (x, y) reste-t-elle fermée quand les objets d'identifiant id tels que gone(id) sont partis ? (un pan de mur, un puits, un voisin)
+export function wildLeft(seed, x, y, gone) { const f = featAt(seed >>> 0, x, y); return !!f && wildShut.left(f, x, y, (i) => gone(WILD.base + f.id * WILD.per + i)); }

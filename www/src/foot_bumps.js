@@ -36,6 +36,11 @@ export function footBumps(B, k, wx, wz, rot = 0, sx = 1, sz = sx, id = -1, tw = 
     return n;
   }
   const f = footOf.any(k); if (!f) return 0;
+  const soft = tw === footBumps.WILD ? footOf.soft(k) : null;
+  if (soft) { // au dehors : tronc, barque, gravats, rocher se foulent (dôme, rondin, plateau), l'axe long le long du cap
+    const ex = (f.x1 - f.x0) / 2 * sx, ez = (f.z1 - f.z0) / 2 * sz, along = ex >= ez;
+    return addOne(B, wx, wz, c, s, along ? rot + Math.PI / 2 : rot, (f.x0 + f.x1) / 2 * sx, (f.z0 + f.z1) / 2 * sz, along ? ex : ez, along ? ez : ex, f.top * sx - 0.04, soft, id, tw);
+  }
   let n = 0;
   if (f.deck) { const [h, a, b, d, e] = f.deck, el = bumpAdd(B, 'g', wx + (a + b) / 2 * sx * c + (d + e) / 2 * sz * s, wz - (a + b) / 2 * sx * s + (d + e) / 2 * sz * c, rot, (e - d) / 2 * sz, (b - a) / 2 * sx, h, 'deck', id); if (el) { el.tw = tw; n++; } }
   if (ROUND.test(k)) return n + addOne(B, wx, wz, c, s, rot, (f.x0 + f.x1) / 2 * sx, (f.z0 + f.z1) / 2 * sz, (f.z1 - f.z0) / 2 * sz, (f.x1 - f.x0) / 2 * sx, f.top, 'cyl', id, tw);
@@ -46,3 +51,4 @@ export function footBumps(B, k, wx, wz, rot = 0, sx = 1, sz = sx, id = -1, tw = 
   }
   return n;
 }
+footBumps.WILD = -3; // tw d'une curiosité du dehors (gfx_feat.js)

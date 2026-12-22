@@ -96,11 +96,11 @@ export function ruinProps(f, P) {
   else if (k === RUIN.FARM) { put('haystack', 2, -1, u(1) * 6, 0.8); put('fence_wood', 1.5, 1.6, 0, 1.9); put('fence_wood', 3.3, 0.3, Math.PI / 2, 1.9); put('fence_wood', 1.5, -2.6, 0, 1.9); put('prop_cart_02', 2.2, 2.8, 0.4); put('prop_barrel_02', -3.6, 0.9, u(2) * 6); }
   else if (k === RUIN.CHAPEL) { put('archway_stone', 0, 3, 0); put(f.h & 0x100 ? 'shrine_z1' : 'statue_broken', 0, -2, 0); for (let n = -1; n <= 1; n++) put('tombstone_01', 2.8, n * 1.6, 0, 0.9); put('pillar_broken', -2.6, -3.1, u(3) * 6); }
   else if (k === RUIN.TOWER) { put('archway_stone', 0, 2, 0); put('rubble_pile', 0, 0, u(1) * 6, 0.9); put('pillar_broken', -3.4, 1.4, u(2) * 6, 0.9); }
-  else if (k === RUIN.MANOR) { put('archway_stone', 0, 2, 0); put('pillar_broken', 0, 0, u(1) * 6); put('statue_broken', 0, 3.6, Math.PI); put('prop_crate_02', 2, 1, u(2) * 6, 0.8); put('int_table_wood', -2, -1, 0.3, 0.9); }
+  else if (k === RUIN.MANOR) { put('archway_stone', 0, 2, 0); put('pillar_broken', 0, 0, u(1) * 6); put('statue_broken', 0, 3.6, Math.PI); put('prop_crate_02', 2.4, 0.5, u(2) * 6, 0.8); put('int_table_wood', -2, -1, 0.3, 0.9); }
   else if (k === RUIN.MINE) { put('cave_entrance', 0, -2.4, 0); put('ore_iron', 1.6, 0.4, u(1) * 6); put('rubble_pile', 2.5, 1.5, u(2) * 6, 1.2); put('prop_cart_02', -1.5, 1, 0.3); for (let n = -3; n <= 3; n += 1.5) put('rock_large', n, -3.2 - u(n + 9) * 0.4, u(n + 5) * 6, 0.9 + u(n + 7) * 0.5); put('rock_large', -2.6, -2.1, u(8) * 6, 0.8); put('rock_large', 2.6, -2.1, u(9) * 6, 0.8); }
   const dr = DOOR[k], ox = dr[0], oy = dr[1] + (k === RUIN.MINE ? 1.2 : 0.9);
   switch (i.fall) { // traces de la chute : ce que l'on voit dit ce qui s'est passé
-    case FALL.RAID: put('prop_barricade', ox - 0.6, oy + 0.4, 0.2); put('corpse_stage3', ox + 0.6, oy, u(4) * 6); break;
+    case FALL.RAID: put('prop_barricade', ox - 1.2, oy + 0.4, 0.2); put('corpse_stage3', ox + 0.6, oy, u(4) * 6); break;
     case FALL.WAR: put('banner_z5', -3.5, 3, 0.4, 0.9); put('corpse_stage3', ox + 0.6, oy, u(4) * 6); put('corpse_stage3', 3.4, 2.6, u(5) * 6); break;
     case FALL.BEAST: put('corpse_stage3', ox + 0.6, oy, u(4) * 6); put('log_fallen_01', -3.2, -2.8, u(5) * 6); break;
     case FALL.FIRE: put('log_fallen_01', ox + 0.6, oy, u(4) * 6); put('stump_01', -3.4, 2.8, 0); put('tree_dead_01', 3.6, -3, u(5) * 6, 0.8); break;

@@ -28,6 +28,9 @@ footOf.any = (k) => {
 // Échelle en profondeur d'un objet étiré : gfx_town n'étire les décors instanciés qu'en largeur (sz = 1).
 footOf.sz = (k, sx = 1) => (XONLY.test(k) ? 1 : sx);
 footOf.batch = (k) => XONLY.test(k);
+// Dehors, ce qu'on foule au lieu de le contourner, et sa forme (bumps.js) ; null : dur.
+const SOFT = { log_fallen_01: 'log', boat_row: 'log', stump_01: 'flat', rubble_pile: 'dome', rock_large: 'dome' };
+footOf.soft = (k) => SOFT[k] || (/^(mushroom|corpse)/.test(k) ? 'dome' : null);
 
 // Ce qui est plein, en disques monde (m) [x, z, r, …] : l'objet k posé en (x, y) cases, tourné de rot (comme rotation.y), étiré sx, sz.
 export function footDiscs(k, x, y, rot = 0, sx = 1, sz = footOf.sz(k, sx), out = []) { return discs(footOf(k), x, y, rot, sx, sz, out); }
@@ -92,11 +95,12 @@ export function cellShut(D, cx, cy) {
 }
 // Combien de pleins de D ont leur centre dans la case (cx, cy) : la part de l'objet qui y loge.
 cellShut.share = (D, cx, cy) => { let n = 0; for (let i = 0; i < D.length; i += 3) if (Math.round(D[i] / C) === cx && Math.round(D[i + 1] / C) === cy) n++; return n; };
+const gateway = (sh) => sh === 6 || sh === 24; // deux bords opposés fermés, les deux autres libres : une arche, une ruelle
 // Ferme-t-elle la case ? Plus où se tenir debout, ou un bord fermé dont elle loge plus de pleins que la case d'en face (à égalité, la case
 // du côté + ferme) ; there(nx, ny) : la part d'en face (par défaut, celle de D).
 cellShut.close = (D, cx, cy, there) => {
   const sh = cellShut(D, cx, cy); if (sh <= 1) return sh === 1;
-  const here = cellShut.share(D, cx, cy); if (!here) return false;
-  for (let b = 0; b < 4; b++) if (sh & (2 << b)) { const nx = cx + (b === 0 ? 1 : b === 1 ? -1 : 0), ny = cy + (b === 2 ? 1 : b === 3 ? -1 : 0), t = there ? there(nx, ny) : cellShut.share(D, nx, ny); if (t >= 0 && (here > t || (here === t && !(b & 1)))) return true; }
+  const here = cellShut.share(D, cx, cy); if (!here || gateway(sh)) return false; // entre deux piles : c'est par là qu'on passe
+  for (let b = 0; b < 4; b++) if (sh & (2 << b)) { const nx = cx + (b === 0 ? 1 : b === 1 ? -1 : 0), ny = cy + (b === 2 ? 1 : b === 3 ? -1 : 0), t = there ? there(nx, ny) : cellShut.share(D, nx, ny); if (t >= 0 && (here > t || (here === t && !(b & 1)) || gateway(cellShut(D, nx, ny)))) return true; }
   return false;
 };

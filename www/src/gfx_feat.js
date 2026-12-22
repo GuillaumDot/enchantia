@@ -6,19 +6,15 @@ import { featsIn, featProps } from './biome_feat.js';
 import { getCell } from './grid.js';
 import { heightAt, reliefCell } from './relief.js';
 import { footOf } from './gfx_found.js';
-import { bumpReg, bumpAdd } from './bumps.js';
+import { bumpReg } from './bumps.js';
+import { footBumps } from './foot_bumps.js';
 import { WILD } from './wild_mv.js';
 
-const _m = new THREE.Matrix4(), near = [], props = [], R = {}, TOP = new Map(), _bx = new THREE.Box3();
-const SHAPE = { log_fallen_01: 'log', pillar_broken: 'flat', statue_broken: 'dome', rubble_pile: 'dome', boat_row: 'log', corpse_stage3: 'dome' };
-function bumps(ctx, k, root, list, fid) { // ce qui dépasse du sol, pour les corps et les pieds qui passent (bumps.js)
-  if (!SHAPE[k]) return;
-  const fp = footOf(k, root), top = TOP.get(k) ?? TOP.set(k, _bx.setFromObject(root).max.y).get(k), B = ctx.bumps || (ctx.bumps = ctx.hmap.bumps = bumpReg());
-  const ex = (fp.x1 - fp.x0) / 2, ez = (fp.z1 - fp.z0) / 2, mx = (fp.x1 + fp.x0) / 2, mz = (fp.z1 + fp.z0) / 2, along = ex >= ez;
-  for (const p of list) {
-    if (p.fix) continue; const a = p.rot || 0, c = Math.cos(a), s = Math.sin(a), sx = p.sx || 1;
-    const id = WILD.base + fid * WILD.per + p.pi; p.ba = [B, 'g', p.x * 2 + (mx * c + mz * s) * sx, p.y * 2 + (-mx * s + mz * c) * sx, along ? a + Math.PI / 2 : a, (along ? ex : ez) * sx, (along ? ez : ex) * sx, top * sx - 0.04, SHAPE[k], id]; bumpAdd(...p.ba); // id de l'objet : gfx_heft l'ôte quand on le pousse ailleurs
-  }
+const _m = new THREE.Matrix4(), near = [], props = [], R = {};
+// Ce qui arrête ou soulève le corps : la forme du modèle (foot_bumps.js), dure ou souple au dehors ; elle suit l'objet qu'on pousse (gfx_heft.js).
+function bumps(ctx, k, list, fid) {
+  const B = ctx.bumps || (ctx.bumps = ctx.hmap.bumps = bumpReg());
+  for (const p of list) if (!p.fix && footBumps(B, k, p.x * 2, p.y * 2, p.rot || 0, p.sx, p.sx, WILD.base + fid * WILD.per + p.pi, footBumps.WILD)) p.fb = [k, p.rot || 0, p.sx, p.sx, footBumps.WILD];
 }
 
 function build(grp, root, list, mv, key) { // mv : poignée de chaque objet par rang (gfx_heft le déplace, comme ceux des bourgs)
@@ -26,7 +22,7 @@ function build(grp, root, list, mv, key) { // mv : poignée de chaque objet par 
   root.traverse((o) => {
     if (!o.isMesh || !list.length) return;
     const im = new THREE.InstancedMesh(o.geometry, o.material, list.length); im.castShadow = im.receiveShadow = true;
-    list.forEach((p, i) => { im.setMatrixAt(i, footOf.mat(_m, p, p.sx, p.sx, p.sx, o.matrixWorld)); let e = mv.get(p.pi); if (!e) mv.set(p.pi, e = { a: null, parts: [], p: { x: p.x, y: p.y, rot: p.rot || 0, sx: p.sx, sy: p.sx, sz: p.sx }, key, ba: p.ba }); e.parts.push({ im, i, w: o.matrixWorld }); }); // un pan de ruine suit la pente (found.js)
+    list.forEach((p, i) => { im.setMatrixAt(i, footOf.mat(_m, p, p.sx, p.sx, p.sx, o.matrixWorld)); let e = mv.get(p.pi); if (!e) mv.set(p.pi, e = { a: null, parts: [], p: { x: p.x, y: p.y, rot: p.rot || 0, sx: p.sx, sy: p.sx, sz: p.sx }, key, fb: p.fb }); e.parts.push({ im, i, w: o.matrixWorld }); }); // un pan de ruine suit la pente (found.js)
     im.computeBoundingSphere(); grp.add(im);
   });
 }
@@ -44,7 +40,7 @@ export function featTick(ctx, cx, cy) { // appelé par gfx_town.townTick (toutes
       const v = getCell(g, Math.round(p.x), Math.round(p.y)), water = (v & 15) === 4; if (water && p.k !== 'boat_row') continue;
       (by[p.k] || (by[p.k] = [])).push({ ...p, pi, fix: water, h: water ? reliefCell(g, Math.round(p.x), Math.round(p.y), R).water + 0.02 : heightAt(g, p.x, p.y) - 0.04 });
     }
-    for (const k in by) load(k).then((root) => { if (!root) return; footOf.fit(g, k, footOf(k, root), by[k], null); for (const p of by[k]) if (!p.fix) p.h -= 0.04; bumps(ctx, k, root, by[k], f.id); build(grp, root, by[k], mv, k); });
+    for (const k in by) load(k).then((root) => { if (!root) return; footOf.fit(g, k, footOf(k, root), by[k], null); for (const p of by[k]) if (!p.fix) p.h -= 0.04; bumps(ctx, k, by[k], f.id); build(grp, root, by[k], mv, k); });
   }
   return n;
 }

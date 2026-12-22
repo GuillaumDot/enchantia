@@ -18,7 +18,7 @@ import { occupantAt } from './collide.js';
 import { cartAt } from './caravan.js';
 import { objInfo, invKg, gripOf, effort, strain } from './heft.js';
 import { slopeAt } from './relief.js';
-import { WILD, wildAt, wildById } from './wild_mv.js';
+import { WILD, wildAt, wildById, wildLeft } from './wild_mv.js';
 import { footOf, footDiscs, cellShut } from './foot.js';
 
 const N = {}, OCC = 1 << 20, INT = 1 << 21, COV = 3 << 10, SIDX = 0xff000000, PLACES = [...SETTLEMENTS, ...SITES];
@@ -27,10 +27,10 @@ const ACC = { tavern: 'prop_barrel', smithy: 'forge_anvil', prison: 'prop_barric
 export const MOVE = Object.freeze({ leash: 24, cap: 48, say: 8, HERO: 1, KEPT: 2, SEEN: 4, HELD: 8, GONE: 16 }); // laisse : cases au-delà du rayon du lieu ; objets hors place au plus ; pas avant de dire que ça ne vient pas ; HELD : porté à bras (tote.js) ; GONE : dans un sac (obj_use.js)
 const BY = new Map(), HOME = new Map(), CELLS = new Map(), PLACE = new Map(PLACES.map((t) => [t.id, t]));
 const sd = (s) => (s.grid ? s.grid.seed : s.seed) >>> 0, look = (s, id) => (id >= WILD.base ? wildById(sd(s), id) : BY.get(id)); // objets du dehors : wild_mv.js
-// Cases qu'il ferme chez lui (dehors : sa case FC.BLOCK, wild_mv.js) ; stays : la case reste-t-elle fermée sans ceux que gone(id) désigne ?
+// Cases qu'il ferme chez lui (dehors : wild_solid.js) ; stays : la case reste-t-elle fermée sans ceux que gone(id) désigne ?
 function cellsOf(s, o) {
   const c = look(s, o.id); if (!c) return [];
-  if (c.own) return [K(o.hx, o.hy)];
+  if (c.cells) return c.cells;
   if (c.fx === undefined) return [];
   let L = CELLS.get(o.id); if (L) return L; L = [];
   const f = footOf(c.k), r = f ? Math.ceil((Math.hypot(Math.max(-f.x0, f.x1), Math.max(-f.z0, f.z1)) * Math.max(1, c.sx) + 1.5) / 2) : 0;
@@ -42,11 +42,11 @@ function cellsOf(s, o) {
 // Posé hors de chez lui en (x, y) : ferme-t-il la case ? Gardant son décalage et son cap d'origine (gfx_heft.spot), oui s'il n'y laisse
 // plus où tenir debout ou s'il en barre un bord (foot.cellShut.close) ; un objet sans emprise mesurée (dehors, meuble bâti) la ferme toujours.
 function blk(s, o, x, y) {
-  const c = look(s, o.id); if (!c || c.own || c.fx === undefined || !footOf(c.k)) return true;
-  return cellShut.close(footDiscs(c.k, x + c.fx - c.hx, y + c.fy - c.hy, c.rot, c.sx), x, y);
+  const c = look(s, o.id); if (!c || c.fx === undefined || !footOf(c.k)) return true;
+  return cellShut.close(footDiscs(c.k, x + c.fx - c.hx, y + c.fy - c.hy, c.rot, c.sx, c.sz), x, y);
 }
 const kx = (k) => (k >>> 16) << 16 >> 16, ky = (k) => (k & 0xffff) << 16 >> 16;
-const stays = (s, o, c, gone) => (look(s, o.id).own ? wildAt(sd(s), kx(c), ky(c)).some((w) => !gone(w.id)) : townSolid.left(kx(c), ky(c), gone));
+const stays = (s, o, c, gone) => (look(s, o.id).cells ? wildLeft(sd(s), kx(c), ky(c), gone) : townSolid.left(kx(c), ky(c), gone));
 const code = (k) => { let h = 7; for (let i = 0; i < k.length; i++) h = (h * 31 + k.charCodeAt(i)) & 0xfff; return h; };
 let built = false;
 function cat() { // catalogue fait au premier usage (pas à l'import : heft.js peut ne pas être prêt dans un cycle d'imports)
