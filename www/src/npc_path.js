@@ -2,7 +2,7 @@
 // parcours en largeur borné sur les cases statiques (murs, maisons, eau) mis en cache dans l'état de routine r.path.
 // Les autres PNJ ne bloquent qu'au moment du pas (on attend ou on contourne), jamais le calcul du chemin.
 import { getNpc, setNpc } from './state.js';
-import { politeStep } from './crowd.js';
+import { politeStep, canYield } from './crowd.js'; import { occupantAt } from './collide.js';
 import { isBodySolid } from './body_col.js';
 import { waterDrag } from './elem_water.js';
 
@@ -39,6 +39,20 @@ export function findPath(s, i, x0, y0, gx, gy) {
   return out;
 }
 
+const line = (s, x, y, fx, fy, i) => { const k = Math.max(Math.abs(fx - x), Math.abs(fy - y)); for (let t = 1; t < k; t++) if (wall(s, Math.round(x + ((fx - x) * t) / k), Math.round(y + ((fy - y) * t) / k), i)) return false; return true; };
+// Sa place (x, y) est prise par quelqu'un qui y est à son poste : il s'installe à côté, sur la case libre la plus proche d'où l'on voit encore
+// l'ouvrage (r.fx, r.fy), sa case comprise ; sinon il s'arrête là où il est. Un but à lui (r.dv, mind.js) : il attend sans bouger.
+function settle(s, i, n, r, x, y, busy) {
+  r.stuck = 0; if (r.dv) return;
+  let bx = n.gridX, by = n.gridY, bd = 99;
+  if (r.face) for (let k = 0; k < 9; k++) {
+    const cx = x + (k % 3) - 1, cy = y + ((k / 3) | 0) - 1; if (cx === x && cy === y) continue;
+    const d = Math.max(Math.abs(cx - n.gridX), Math.abs(cy - n.gridY)) * 4 + Math.max(Math.abs(cx - r.fx), Math.abs(cy - r.fy));
+    if (d < bd && !(cx === r.fx && cy === r.fy) && !wall(s, cx, cy, i) && !busy(cx, cy) && line(s, cx, cy, r.fx, r.fy, i)) { bd = d; bx = cx; by = cy; }
+  }
+  r.tx = bx; r.ty = by; r.path = null;
+}
+
 // Un pas vers la cible de routine r.tx/r.ty. Retourne true si le PNJ a bougé.
 export function stepPath(s, i, n, r, p) {
   if (n.gridX === r.tx && n.gridY === r.ty) { r.stuck = 0; r.path = null; return false; }
@@ -58,6 +72,7 @@ export function stepPath(s, i, n, r, p) {
   if (r.pi >= P.length) { r.path = null; if (++r.stuck > 4) { r.tx = n.gridX; r.ty = n.gridY; r.stuck = 0; } return false; } // inaccessible : on s'arrête là
   const x = P[r.pi], y = P[r.pi + 1];
   if (busy(x, y)) { // quelqu'un sur le chemin : on patiente un pas, puis on contourne ou il s'écarte (crowd.js)
+    if (x === r.tx && y === r.ty && (r.dv || /^(work|eat|social)$/.test(r.act)) && canYield.atPost(s, occupantAt(s, x, y, i))) { settle(s, i, n, r, x, y, busy); return false; }
     const nx = r.pi + 2 < P.length ? P[r.pi + 2] : null, ny = nx === null ? null : P[r.pi + 3];
     const how = politeStep(s, i, x, y, nx, ny, r.stuck | 0, (a, b) => a === p.gridX && b === p.gridY);
     if (how === 'past') { const o = getNpc(s, i, {}); if (o.gridX === nx && o.gridY === ny) r.pi += 4; else r.path = null; r.stuck = 0; return true; } // passé à côté de lui
