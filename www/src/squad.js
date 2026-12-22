@@ -20,7 +20,7 @@ export const STANCES = [{ k: 'agg', label: 'Agressif', hint: 'Va chercher l\'enn
 const LINES = { follow: 'Je te suis.', hold: 'Je tiens ici.', goto: 'J\'y vais.', attack: 'À l\'attaque !', defend: 'Je te couvre.', retreat: 'On décroche !' };
 const cheb = (a, b) => Math.max(Math.abs(a.gridX - b.gridX), Math.abs(a.gridY - b.gridY));
 const alive = (s, i) => i >= 0 && i < s.npcCount && (getNpc(s, i, B).bitFlags & FL.ALIVE) && !(getNpc(s, i, B).bitFlags & FL.CARCASS);
-const sq = (s) => s.squad || (s.squad = { sel: [], dx: 0, dy: 1, px: -1, py: -1 });
+const sq = (s) => s.squad || (s.squad = { sel: [], dx: 0, dy: 1 });
 
 export const isMate = (s, i) => { const e = s.ext[i]; return !!e && !!e.follow && i !== s.playerIdx && alive(s, i); };
 export function mates(s) { const out = []; for (const k in s.ext) if (isMate(s, +k)) out.push(+k); return out.sort((a, b) => a - b); }
@@ -117,8 +117,9 @@ stepSquad.walk = walk; // un pas vers (gx, gy) : courses des compagnons (mate_go
 export function stepSquad(s) {
   if (s.playerIdx < 0) return 0; if (s.combat) return joinLate(s); // la mêlée a commencé sans eux : ils accourent (mate_fight.js)
   const p = getNpc(s, s.playerIdx, P), S = sq(s), list = mates(s), go = s.wt && s.wt.mate && s.wt.mate.go; let moved = 0;
-  if (S.px >= 0 && (p.gridX !== S.px || p.gridY !== S.py)) { S.dx = Math.sign(p.gridX - S.px); S.dy = Math.sign(p.gridY - S.py); }
-  S.px = p.gridX; S.py = p.gridY; const tr = trace(S, p.gridX, p.gridY), form = formOf(s), walk4 = list.filter((i) => !/^(hold|goto|attack|ride)$/.test(s.ext[i].order || '')), rk = ranksOf(s, walk4, form);
+  const z = S.tr && S.tr[S.tr.length - 1]; if (z && (p.gridX !== z[0] || p.gridY !== z[1])) { S.dx = Math.sign(p.gridX - z[0]); S.dy = Math.sign(p.gridY - z[1]); S.pas = {}; } // le sens de sa marche, aussi dans l'ouest du monde (x < 0)
+  const tr = trace(S, p.gridX, p.gridY), form = formOf(s), walk4 = list.filter((i) => !/^(hold|goto|attack|ride)$/.test(s.ext[i].order || '')), fk = form === 'file' ? `${p.gridX},${p.gridY}:${walk4}` : ''; // en file, le rang se garde tant que le héros ne bouge pas
+  const pas = S.pas || (S.pas = {}), rk = fk && S.fk === fk ? S.rk : (S.rk = ranksOf(s, walk4, form)); S.fk = fk;
   list.forEach((i, r0) => {
     const e = s.ext[i], n = getNpc(s, i, B), o = e.order || 'follow', d = cheb(n, p), rank = rk[i] ?? r0, rc = s.react && s.react[i];
     if (o === 'ride') { if (n.gridX !== p.gridX || n.gridY !== p.gridY) { setNpc(s, i, { gridX: p.gridX, gridY: p.gridY }); moved++; } return; } // le cheval que monte le héros reste sous lui (steed.js)
@@ -141,10 +142,10 @@ export function stepSquad(s) {
     }
     if (o === 'retreat' && d <= 2) e.order = 'follow';
     if (d > 24) { const c = tr[Math.max(0, tr.length - 1 - TRACE.back)], f = spot(s, c[0], c[1], rank, i); setNpc(s, i, { gridX: f[0], gridY: f[1] }); moved++; return; } // perdu : il reparaît sur la trace du héros
-    const [gx, gy] = seatAt(s, S, rank, walk4.length, o === 'defend', form), dg = Math.max(Math.abs(n.gridX - gx), Math.abs(n.gridY - gy)), near = dg <= 1 && d <= (o === 'defend' ? 1 : 2);
-    if (dg === 0 || (near && (form === 'back' || o === 'defend' || busy(s, gx, gy, i))) || (s.tick + i) % ((d > 6 ? 2 : 4) + ((n.posture | 0) % 3 ? 2 : 0))) return; // baissé : il avance à pas comptés (squad_sense.js)
-    if (d > TRACE.far) { const q = trace.next(tr, n.gridX, n.gridY); if (q && walk(s, i, q[0], q[1])) { moved++; return; } const f = q && trace.next(tr, n.gridX, n.gridY, (x, y) => occupantAt(s, x, y, i) >= 0); if (f && f !== q && walk(s, i, f[0], f[1])) { moved++; return; } } // distancé : par où le héros est passé
-    if (walk(s, i, gx, gy)) moved++;
+    const [gx, gy] = seatAt(s, S, rank, walk4.length, o === 'defend', form), dg = Math.max(Math.abs(n.gridX - gx), Math.abs(n.gridY - gy)), ds = Math.max(Math.abs(gx - p.gridX), Math.abs(gy - p.gridY)), near = dg <= 1 && d <= (o === 'defend' ? 1 : Math.max(2, ds)); // ds : sa place à elle peut être loin du héros (bout de file)
+    if (dg === 0 || (o !== 'defend' && (pas[i] | 0) > 24 && d <= Math.max(2, ds) + 1) || (near && (form === 'back' || o === 'defend' || busy(s, gx, gy, i))) || (s.tick + i) % ((d > 6 ? 2 : 4) + ((n.posture | 0) % 3 ? 2 : 0))) return; // baissé : il avance à pas comptés (squad_sense.js)
+    if (d > Math.max(TRACE.far, ds) && dg > 2) { const q = trace.next(tr, n.gridX, n.gridY); if (q && walk(s, i, q[0], q[1])) { moved++; return; } const f = q && trace.next(tr, n.gridX, n.gridY, (x, y) => occupantAt(s, x, y, i) >= 0); if (f && f !== q && walk(s, i, f[0], f[1])) { moved++; return; } } // distancé : par où le héros est passé
+    if (walk(s, i, gx, gy)) { moved++; pas[i] = (pas[i] | 0) + 1; } // pas faits depuis que le héros s'est arrêté : sa place est murée par les autres, il finit par se poser
   });
   return moved;
 }

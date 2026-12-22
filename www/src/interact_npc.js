@@ -10,7 +10,7 @@ import { realmChoices, realmChoose } from './interact_realm.js'; import { lawCho
 import { writeChoices, writeChoose } from './interact_write.js';
 import { wardChoices, wardChoose } from './interact_ward.js';
 import { addMapPin } from './explore.js';
-import { enterCombat } from './combat.js'; import { mates } from './squad.js';
+import { enterCombat } from './combat.js'; import { mates } from './squad.js'; import { handOver } from './mate_gear.js';
 import { provoke } from './relations.js';
 import { itemName } from './interact_env.js';
 import { questOffer, questOf, questCard, acceptQuest, turnInQuest, questLog, questState } from './quests.js';
@@ -188,7 +188,7 @@ function answer(s, i, k) {
     if (!e.follow && mates.full(s)) return { text: 'Tu as déjà trop de monde avec toi.' };
     e.follow = 1; e.order = 'follow'; setNpc(s, i, { faction: 0, bitFlags: n.bitFlags & ~FL.CIVIL }); return { text: 'J\'arrive.', close: true };
   }
-  if (k === 'dismiss') { e.follow = 0; e.hired = 0; e.order = null; setNpc(s, i, { faction: 1, bitFlags: n.bitFlags | FL.CIVIL }); return { text: 'Bonne route. Tu sais où me trouver.', close: true }; }
+  if (k === 'dismiss') { e.follow = 0; e.hired = 0; e.order = null; setNpc(s, i, { faction: 1, bitFlags: n.bitFlags | FL.CIVIL }); return { text: (handOver.settle(s) ? 'Reprends ce que tu m\'avais prêté. ' : '') + 'Bonne route. Tu sais où me trouver.', close: true }; }
   if (k === 'way') return { text: nearestPlace(s, n) };
   if (k === 'gift') {
     const me = ext(s, s.playerIdx), g = GIFTS.find((x) => me.inv[x] > 0), r2 = courtNpc(s, s.playerIdx, i, g);

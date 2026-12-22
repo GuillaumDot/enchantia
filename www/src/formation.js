@@ -31,7 +31,10 @@ export function ranksOf(s, who, form = formOf(s)) {
 // La case de la place rank (sur n compagnons) : direction de marche S.dx, S.dy. tight : l'ordre « Protéger », au plus près quelle que soit la formation.
 export function seatAt(s, S, rank, n, tight = false, form = formOf(s)) {
   const p = getNpc(s, s.playerIdx, P), bx = -S.dx, by = -S.dy, tr = S.tr || [];
-  if (!tight && form === 'file') { const c = tr[tr.length - 2 - rank]; if (c) return [c[0], c[1]]; return [p.gridX + bx * (rank + 1), p.gridY + by * (rank + 1)]; }
+  if (!tight && form === 'file') { // les cases distinctes de la trace, de la plus récente à la plus ancienne ; trace trop courte : on la prolonge vers l'arrière
+    const got = [[p.gridX, p.gridY]]; for (let k = tr.length - 1; k >= 0 && got.length < rank + 2; k--) if (!got.some((c) => c[0] === tr[k][0] && c[1] === tr[k][1])) got.push(tr[k]);
+    const z = got[got.length - 1], q = rank + 2 - got.length; return [z[0] + bx * q, z[1] + by * q];
+  }
   if (!tight && form === 'ring') { // autant de places que de compagnons, réparties sur le cercle, la première devant
     const seats = []; for (let k = 0; k < n; k++) seats.push((k + 0.5) / n * 2 * Math.PI - Math.PI);
     const a = seats.sort((u, v) => Math.abs(u) - Math.abs(v) || u - v)[rank % n] + Math.atan2(S.dy, S.dx); return [p.gridX + Math.round(Math.cos(a) * 2), p.gridY + Math.round(Math.sin(a) * 2)];

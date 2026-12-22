@@ -110,10 +110,9 @@ export function unequipSlot(s, idx, slot) {
   return { ok: true, key };
 }
 
-function take(s, idx, key) { // retire 1 exemplaire : pile d'abord, puis objet forgé de moindre qualité
-  const e = ext(s, idx);
-  if ((e.inv[key] | 0) > 0) { e.inv[key]--; return true; }
-  let best = -1; s.items.forEach((it, i) => { if (it.owner === idx && it.key === key && (best < 0 || it.q < s.items[best].q)) best = i; });
+function take(s, idx, key, fine = false) { // retire 1 exemplaire : pile d'abord, puis objet forgé de moindre qualité ; fine : le plus beau d'abord
+  const e = ext(s, idx); let best = -1; s.items.forEach((it, i) => { if (it.owner === idx && it.key === key && (best < 0 || (fine ? it.q > s.items[best].q : it.q < s.items[best].q))) best = i; });
+  if ((e.inv[key] | 0) > 0 && !(fine && best >= 0)) { e.inv[key]--; return true; }
   if (best < 0) return false;
   return s.items.splice(best, 1)[0]; // l'objet forgé lui-même (posé au sol, il garde son nom)
 }

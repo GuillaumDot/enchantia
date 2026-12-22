@@ -71,11 +71,11 @@ function runStep(s, idx, plan) { // un pas de fuite : la case libre voisine la p
 // ou sur un axe seulement). leash : cases max autour du héros (recrues en défense).
 export function approach(s, idx, t, leash = 0) {
   const me = getNpc(s, idx, A), q = getNpc(s, t, B), x0 = me.gridX, y0 = me.gridY, gx = q.gridX, gy = q.gridY, R = 7, W = 2 * R + 1;
-  if (!s.blocked || Math.max(Math.abs(gx - x0), Math.abs(gy - y0)) > R + 1) return false;
+  approach.found = false; if (!s.blocked || Math.max(Math.abs(gx - x0), Math.abs(gy - y0)) > R + 1) return false; // found : un passage existe, même si les PA manquent pour le premier pas
   const seen = new Int8Array(W * W), qx = [x0], qy = [y0], p = getNpc(s, s.playerIdx, P), px = p.gridX, py = p.gridY, far = leash ? Math.max(leash, cheb(me, p) - 1) : 0; seen[R * W + R] = 9;
   for (let h = 0; h < qx.length; h++) {
     const x = qx[h], y = qy[h], first = seen[(x - x0 + R) * W + y - y0 + R];
-    if (h && Math.max(Math.abs(gx - x), Math.abs(gy - y)) <= 1) {
+    if (h && Math.max(Math.abs(gx - x), Math.abs(gy - y)) <= 1) { approach.found = true;
       return execAction(s, idx, { kind: 'move', x: x0 + D8[first - 1][0], y: y0 + D8[first - 1][1] }).ok;
     }
     for (let k = 0; k < 8; k++) {
@@ -89,6 +89,7 @@ export function approach(s, idx, t, leash = 0) {
   return false;
 }
 
+const inHand = (s, idx, t) => { const r = previewAction(s, idx, { kind: 'attack', targetIdx: t, part: 0 }).reason; return !r || r === 'ap'; }; // à portée de coup, là où il est
 // Une action du plan : 'attack' | 'move' | 'heal' | 'done'.
 fightPlan.step = function (s, idx, plan) {
   if (plan.run) return runStep(s, idx, plan);
@@ -97,6 +98,7 @@ fightPlan.step = function (s, idx, plan) {
   if (plan.go) { const p = getNpc(s, s.playerIdx, P); if (cheb(getNpc(s, idx, A), p) > 1 && walkToward(s, idx, p.gridX, p.gridY)) return 'move'; plan.go = 0; if (cheb(getNpc(s, idx, A), p) <= 1) plan.heal = s.playerIdx; } // il court au héros mal en point
   if (plan.heal !== undefined) { const t = plan.heal; plan.heal = undefined; if (execAction(s, idx, { kind: 'heal', targetIdx: t }).ok) { s.events.push({ t: 'ally_heal', idx, of: t, tick: s.tick }); return 'heal'; } }
   if (plan.mate && (plan.flee || !alive(s, plan.target))) return regroup(s, idx, plan);
+  if (plan.back && !inHand(s, idx, plan.target)) return regroup(s, idx, plan); // il est revenu près du héros : il y reste (sinon un pas vers l'ennemi, un pas vers toi, jusqu'au dernier PA)
   if (plan.detour && alive(s, plan.target)) { // il contourne un obstacle : il garde son chemin (sinon aller-retour au pied du mur)
     if (execAction(s, idx, comboAct(s, idx, plan.target)).ok) return 'attack';
     if (cheb(getNpc(s, idx, A), getNpc(s, plan.target, B)) > 1 && approach(s, idx, plan.target, plan.leash)) return 'move'; // déjà au contact (plus de PA pour frapper) : il ne bouge pas
@@ -107,7 +109,7 @@ fightPlan.step = function (s, idx, plan) {
   if (r !== 'done' || !alive(s, plan.target)) return r;
   const touch = cheb(getNpc(s, idx, A), getNpc(s, plan.target, B)) <= 1;
   if (!touch && !plan.hold && !plan.pas && approach(s, idx, plan.target, plan.leash)) { plan.detour = 1; return 'move'; }
-  return plan.mate ? regroup(s, idx, plan, touch || !plan.leash) : 'done'; // plus de quoi frapper, ou hors d'atteinte : il se couvre, au plus près du héros s'il le garde
+  const g = plan.mate ? regroup(s, idx, plan, touch || !plan.leash) : 'done'; if (g === 'move') plan.back = 1; return g; // plus de quoi frapper, ou hors d'atteinte : il se couvre, au plus près du héros s'il le garde
 };
 // Fin d'un tour IA : acted = il a frappé ou bougé. Deux tours de suite (quatre s'il est tout près) sans pouvoir ni atteindre ni approcher
 // sa cible, ou sans pouvoir fuir (ravin, mur, fourré infranchissable) : il renonce et ne compte plus dans le combat (relations.stillFighting lit cb.out), au lieu d'un face-à-face sans fin.

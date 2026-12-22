@@ -68,11 +68,11 @@ export function guardFirst(s, idx, ap, cost, wary = false) {
   const k = foesAt(s, idx, me); if (!k || !(k > 1 || wary || g.off || me.hp < me.maxHp * AI.hurt)) return false;
   return act(s, idx, { kind: 'guard' });
 }
-function stepAway(s, idx, me, t, needSight) { // la case voisine libre la plus loin de l'ennemi (en gardant la cible en vue pour un tireur)
+function stepAway(s, idx, me, t, needSight, max = 99) { // la case voisine libre la plus loin de l'ennemi (en gardant la cible en vue pour un tireur ; max : PA à y mettre)
   let best = null, bd = Math.hypot(me.gridX - t.gridX, me.gridY - t.gridY) + 0.1;
   for (const [dx, dy] of D8) {
     const x = me.gridX + dx, y = me.gridY + dy, d = Math.hypot(x - t.gridX, y - t.gridY);
-    if (d <= bd || (s.blocked && s.blocked(x, y, idx))) continue;
+    if (d <= bd || (s.blocked && s.blocked(x, y, idx)) || moveCost(s, me.gridX, me.gridY, x, y, idx) > max) continue;
     if (needSight && (foeNear(s, idx, me, x, y) || !sight(s, x, y, t.gridX, t.gridY, T).clear)) continue;
     bd = d; best = [x, y];
   }
@@ -97,7 +97,7 @@ export function rescue(s, idx, me = getNpc(s, idx, S)) {
     const t = +k; if (foes(s, idx, t)) continue;
     const pv = previewAction(s, idx, { kind: 'revive', targetIdx: t }), d = getNpc(s, t, T);
     if (pv.ok) return act(s, idx, { kind: 'revive', targetIdx: t }) ? 'care' : '';
-    if (pv.reason === 'range' && cheb(me, d) <= 6 && (bag(s, idx).bandage | 0) + (bag(s, t).bandage | 0) > 0 && walkToward(s, idx, d.gridX, d.gridY)) return 'move';
+    if (pv.reason === 'range' && cheb(me, d) <= 6 && (bag(s, idx).bandage | 0) + (bag(s, t).bandage | 0) > 0) { const w = cb.stuck || (cb.stuck = {}); if (w[idx] !== cb.round && walkToward(s, idx, d.gridX, d.gridY)) return 'move'; w[idx] = cb.round; } // chemin pris : il n'y revient pas ce tour-ci (sinon un pas vers lui, un pas vers autre chose)
   }
   return '';
 }
@@ -130,10 +130,11 @@ export function aiAct(s, idx, best) {
   if (!beast && arson(s, idx, me, e, best, t)) return 'throw';
   const pv = previewAction(s, idx, { kind: 'attack', targetIdx: best, part: 0 });
   if (!pv.reason || pv.reason === 'ap') {
+    if (cb.det) delete cb.det[idx];
     if (w.ammo) { // tireur : ne tire pas avec un ennemi sur le dos s'il peut reculer
       const near = cheb(me, t), safe = reactState(s, best) !== 1 || armOf(s, best).ammo; // reculer d'un homme prêt à frapper coûterait un coup gratuit
-      if (near === 1 && safe && ap >= pv.ap + ENV.hard && stepAway(s, idx, me, t, true)) return 'move';
-      if (near > 1 && near < AI.keep && ap >= pv.ap && ap % pv.ap >= 1 && !foeNear(s, idx, me, me.gridX, me.gridY) && stepAway(s, idx, me, t, true)) return 'move'; // un PA de reste : il garde ses distances
+      if (near === 1 && safe && ap >= pv.ap + ENV.hard && stepAway(s, idx, me, t, true, ap - pv.ap)) return 'move';
+      if (near > 1 && near < AI.keep && ap >= pv.ap && ap % pv.ap >= 1 && !foeNear(s, idx, me, me.gridX, me.gridY) && stepAway(s, idx, me, t, true, ap % pv.ap)) return 'move'; // un PA de reste : il garde ses distances
     } else if (ap >= ENV.shoveAp && !staggered(s, best)) { // le terrain offre mieux qu'un coup : feu, mur, eau
       const into = shoveInto(s, me, t, best).into, p = AI.shove[into] || 0;
       if (p && (!beast || (me.beastVar & 3) === 1 || (me.stage | 0) >= 2) && s.rng() < p && act(s, idx, { kind: 'shove', targetIdx: best })) return 'shove';
@@ -149,7 +150,9 @@ export function aiAct(s, idx, best) {
   const nx = me.gridX + Math.sign(t.gridX - me.gridX), ny = me.gridY + Math.sign(t.gridY - me.gridY);
   if (!beast && ((getCell(s.grid, nx, ny) >> 20) & 1) && resolveDoorAction(s, idx, nx, ny, 'bash').ok) return 'door'; // porte fermée sur le chemin : il l'enfonce
   if (beast && packCell(s, idx, best, PC) && (PC.x !== me.gridX || PC.y !== me.gridY) && walkToward(s, idx, PC.x, PC.y)) return 'move'; // la meute se répartit : de face, de flanc, dans le dos (mob_pack.js)
-  if (cheb(me, t) <= 8 && crowd(s, idx, me, t) && approach(s, idx, best)) return 'move';
+  const D = cb.det || (cb.det = {}), q = D[idx]; // un détour commencé se finit : sans mémoire, un pas pour contourner, un pas pour revenir, tout le tour
+  if (q && q.t === best && !q.no) { if (approach(s, idx, best)) return 'move'; if (approach.found) return !guarding(s, idx) && foeNear(s, idx, me, me.gridX, me.gridY) && act(s, idx, { kind: 'guard' }) ? 'guard' : 'done'; D[idx] = { t: best, no: cb.round + 2 }; }
+  else if (!(q && q.t === best && q.no > cb.round) && cheb(me, t) <= 8 && crowd(s, idx, me, t) && approach(s, idx, best)) { D[idx] = { t: best }; return 'move'; }
   if (walkToward(s, idx, t.gridX, t.gridY) || approach(s, idx, best)) return 'move';
   if (!beast && act(s, idx, { kind: 'throw', targetIdx: best })) return 'throw'; // bloqué : une pierre
   return cheb(me, t) <= 4 && !guarding(s, idx) && act(s, idx, { kind: 'guard' }) ? 'guard' : 'done';

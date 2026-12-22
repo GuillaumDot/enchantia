@@ -23,7 +23,7 @@ export function gearPick(el, app, m, slot, back) {
     const b = h('button', 'mg-row' + (r.from === 'me' && why ? ' off' : ''), rows); icon(b, r);
     const t = h('span', 'sh-st', b); h('b', '', t, r.label + (r.n > 1 ? ' ×' + r.n : '')); h('small', '', t, `${main} ${r.stats[main] ?? 0} · ${r.from === 'bag' ? 'dans son sac' : r.equipped ? 'tu le portes' : 'dans ton sac'}`);
     h('i', r.up > 0 ? 'good' : r.up < 0 ? 'bad' : 'muted', b, r.up > 0 ? '▲ +' + r.up : r.up < 0 ? '▼ ' + r.up : '=');
-    b.onclick = () => { const x = dressMate(s, m, r.key); back(x.ok ? `${mateLabel(s, m)} porte maintenant : ${x.text}.` : x.text, x.ok); };
+    b.onclick = () => { const x = dressMate(s, m, r.key, r.from); back(x.ok ? `${mateLabel(s, m)} porte maintenant : ${x.text}.` : x.text, x.ok); };
   }
   if (!list.length) h('p', 'note', box, 'Rien qui aille là, ni dans ton sac, ni dans le sien.');
   if (why) h('p', 'sh-warn', box, why);

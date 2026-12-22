@@ -168,7 +168,7 @@ export function resolveDoorAction(s, actorIdx, x, y, mode = 'open') {
 export function undoMove(s) {
   const cb = s.combat;
   if (!cb || !cb.undo) return false;
-  const u = cb.undo, slot = slotOf(cb, u.idx);
+  const u = cb.undo, slot = slotOf(cb, u.idx), o = occupantAt(s, u.x, u.y, u.idx); if (o >= 0 && o !== u.m) { cb.undo = null; return false; } // un compagnon accouru a pris la case : on ne revient pas dessus
   setNpc(s, u.idx, { gridX: u.x, gridY: u.y }); if (u.m >= 0) setNpc(s, u.m, { gridX: u.mx, gridY: u.my }); if (slot >= 0) cb.ap[slot] += u.ap;
   cb.undo = null; return true;
 }

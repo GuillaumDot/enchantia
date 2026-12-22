@@ -83,7 +83,7 @@ export function regroup(s, idx, plan, stay = false) {
 // hors-la-loi de la même bande, restés à leur poste, à partir du deuxième tour. Un pas sur deux de simulation. Retourne combien viennent d'entrer.
 export function joinLate(s) {
   const cb = s.combat; if (!cb) return 0;
-  const L = cb.late || (cb.late = { r: 0, q: new Map() }); let k = 0;
+  const L = cb.late || (cb.late = { r: 0, q: new Map() }); let k = 0; if (cb.out && cb.out.has(s.playerIdx)) { L.q.clear(); return 0; } // le héros s'est rendu : personne ne relance le combat
   if (L.r !== cb.round) { L.r = cb.round; L.q.clear(); muster(s, cb, L.q); }
   for (const [i, left] of L.q) {
     if ((s.tick + i) % 2) continue;

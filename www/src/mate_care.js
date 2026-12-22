@@ -19,7 +19,7 @@ import { COOKING_MATRIX, ALCHEMY_MATRIX } from './data_gear.js';
 import { mates } from './squad.js';
 import { mateState, sendOn, nearKind, goOf } from './mate_go.js';
 import { useEnv } from './interact_env.js';
-import { lineOf } from './mate_lines.js';
+import { lineOf } from './mate_lines.js'; import { handOver } from './mate_gear.js';
 
 const FL = MATH_CAPS.FLAGS, N = {}, P = {}, T = {};
 export const CARE = Object.freeze({ hurt: 0.6, low: 0.35, reach: 6, gap: 6, eat: 120, meal: 60, starve: 170, risk: 190, thirst: 110, ask: 180, again: 180, dry: 120, tries: 3 }); // part de PV ; cases ; minutes ; paliers ; minutes ; buissons tentés
@@ -34,13 +34,14 @@ export const needsCare = (n) => (n.bitFlags & FL.ALIVE) !== 0 && (n.hp < n.maxHp
 // Ce que i porte pour soigner : 'bandage', une préparation qui soigne ou referme, un onguent ; '' s'il n'a rien.
 export function kitOf(s, i) {
   const v = (s.ext[i] && s.ext[i].inv) || {}; if ((v.bandage | 0) > 0) return 'bandage';
-  for (const k in v) {
-    if (!((v[k] | 0) > 0)) continue;
-    if (k.startsWith('prep_')) { const x = prepOf(k); if (x && (x.plant.fx === 'heal' || x.plant.fx === 'clot')) return k; }
-    if (k.startsWith('potion_')) { const a = ALCHEMY_MATRIX[k.slice(7)]; if (a && (a.effect === 'antiseptic' || a.effect === 'clot')) return k; }
-  }
+  for (const k in v) if ((v[k] | 0) > 0 && kitOf.heals(k)) return k;
   return '';
 }
+kitOf.heals = (k) => { // cet objet soigne-t-il ?
+  if (k === 'bandage') return true;
+  if (k.startsWith('prep_')) { const x = prepOf(k); return !!x && (x.plant.fx === 'heal' || x.plant.fx === 'clot'); }
+  const a = k.startsWith('potion_') && ALCHEMY_MATRIX[k.slice(7)]; return !!a && (a.effect === 'antiseptic' || a.effect === 'clot');
+};
 
 // a soigne d avec key : sur lui-même, le geste du héros (useItem) ; sur un autre, à une case : le bandage (combat 'heal' + la plaie
 // couverte), ou il lui fait boire la préparation. Rend vrai si le soin est fait.
@@ -61,10 +62,10 @@ export function tend(s, a, d, key = kitOf(s, a)) {
 
 // Le héros panse tout le monde après un combat : soi, ceux qui sont à côté ; les autres viennent à lui. { done, coming, left } (left : plus de quoi).
 tend.all = (s) => {
-  const p = s.playerIdx, me = getNpc(s, p, {}), out = { done: 0, coming: 0, left: 0 };
+  const p = s.playerIdx, me = getNpc(s, p, {}), out = { done: 0, coming: 0, left: 0 }, stock = () => { const v = s.ext[p].inv; let n = 0; for (const k in v) if (kitOf.heals(k)) n += v[k] | 0; return n - out.coming; }; // ceux qui viennent ont déjà leur part
   for (const d of [p].concat(mates(s))) {
     const n = getNpc(s, d, {}); if (!needsCare(n)) continue;
-    if (d !== p && cheb(me, n) > 1) { if (kitOf(s, p) && sendOn(s, d, 'tend', me.gridX, me.gridY, { d: p, act: (st, a) => ({ ok: tend(st, p, a) }) })) out.coming++; else out.left++; } else if (tend(s, p, d)) out.done++; else out.left++;
+    if (d !== p && cheb(me, n) > 1) { if (stock() > 0 && sendOn(s, d, 'tend', me.gridX, me.gridY, { d: p, act: (st, a) => ({ ok: tend(st, p, a) }) })) out.coming++; else out.left++; } else if (stock() > 0 && tend(s, p, d)) out.done++; else out.left++;
   }
   return out;
 };
@@ -128,7 +129,7 @@ function eat(s, M, i, halted, now) {
 // Une minute de jeu (sim_core.simTick, clk) : chaque compagnon s'occupe de lui, et de toi. Rend le nombre de choses faites.
 export function stepMateCare(s, clk) {
   if (!clk || s.combat || s.playerIdx < 0) return 0;
-  const M = mateState(s), now = nowOf(s), w = s.wt && s.wt.wait, halted = !!(w && w.m >= 2), list = mates(s); let k = 0;
+  handOver.settle(s); const M = mateState(s), now = nowOf(s), w = s.wt && s.wt.wait, halted = !!(w && w.m >= 2), list = mates(s); let k = 0;
   if (M.meal && now - M.meal > 60) M.meal = 0;
   for (const i of list) {
     const n = getNpc(s, i, N), e = s.ext[i];

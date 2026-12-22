@@ -19,7 +19,7 @@ const INTO = { fire: ' dans le feu', wall: ' contre l\'obstacle', water: ' vers 
 
 export function combatName(s, i) {
   return i === s.playerIdx ? 'Vous' : tagOf(s, i, (j) => { // les siens par leur nom ; trois bandits : Bandit 1, 2, 3 (fight_tale.js)
-    if (isMate(s, j)) return mateLabel(s, j); const n = getNpc(s, j, N);
+    if (inParty(s, j)) return mateLabel(s, j); const n = getNpc(s, j, N);
     return n.bitFlags & 256 ? beastName(n, s.ext[j]) : ROLE[npcRole(n, s.ext[j])] || 'Inconnu';
   });
 }
@@ -88,7 +88,7 @@ export function drawCombatUi(app, dt, F) {
   U.root.classList.toggle('on', !!cb); if (!cb) { U.key = ''; F.aim = -1; }
   else drawInit(U, s, cb);
   drawRings(app, U, s, cb, F, t);
-  const im = cb && F.phase === 'act' && U.intent && app.ctx.entityMeshes.get(F.cur + 1);
+  const im = cb && F.phase === 'act' && U.intent && U.intent.a === F.cur && app.ctx.entityMeshes.get(F.cur + 1);
   U.tag.classList.toggle('on', !!im);
   if (im) { U.tag.dataset.side = side(s, F.cur); const [x, y] = screen(app, im, 2.5); U.tag.style.transform = `translate(${x | 0}px,${y | 0}px) translate(-50%,-100%)`; }
   if ((U.bannerT -= dt) <= 0 || app.hud.toast.classList.contains('on')) U.banner.classList.remove('on'); // un mot du geste joué remplace la bannière
@@ -163,7 +163,7 @@ export function showAim(app, o) {
         : `Toucher <b>${pv.hit}%</b> · Dégâts <b>${pv.min}–${pv.max}</b> · <b>${pv.ap} PA</b>${o.blk ? `<br>🛡 Bouclier : pare <b>${o.blk}%</b> des coups` : ''}${heftLine(pv) ? `<br><i class="kn-read">${heftLine(pv)}</i>` : ''}${pv.notes && pv.notes.length ? `<br><i>${pv.notes.join(' · ')}</i>` : ''}${pv.read ? `<br><i class="kn-read">${pv.read}</i>` : ''}`)
       + `<br><small>${!o.mine ? 'Attendez votre tour' : !o.fight ? 'Retouchez pour engager le combat' : ok ? 'Retouchez pour frapper · appui long : viser un membre' : pv.reason === 'range' || pv.reason === 'sight' ? 'Retouchez pour vous approcher' : pv.reason === 'ap' ? `Il vous reste ${o.ap} PA` : ''}</small>`;
   } else if (o.kind === 'mate') { // un des vôtres : son état, son ordre
-    h = `<b class="ally">${combatName(s, o.idx)}</b> <span>PV ${o.hp}/${o.maxHp}</span>${o.bleed ? ' <em>saigne</em>' : ''}${o.order ? `<br>Ordre : <b>${(ORDERS.find((q) => q.k === o.order) || ORDERS[0]).label.replace('…', '')}</b><br><small>Retouchez : ses ordres</small>` : '<br><small>Il se bat à vos côtés</small>'}`;
+    h = `<b class="ally">${combatName(s, o.idx)}</b> <span>PV ${o.hp}/${o.maxHp}</span>${o.bleed ? ' <em>saigne</em>' : ''}${o.order ? `<br>Ordre : <b>${(ORDERS.find((q) => q.k === o.order) || ORDERS[0]).label.replace('…', '')}</b><br><small>${o.inn ? '' : 'Loin de la mêlée · '}Retouchez : ses ordres</small>` : `<br><small>${o.inn ? 'Il se bat à vos côtés' : 'Il ne prend pas part au combat'}</small>`}`;
   } else {
     const ok = o.mine && o.cost <= o.ap, k = o.risk || { opp: 0, watch: 0 };
     h = `Avancer : <b>${o.cells} case${o.cells > 1 ? 's' : ''}</b> · <b>${o.cost} PA</b> (reste ${o.ap})`

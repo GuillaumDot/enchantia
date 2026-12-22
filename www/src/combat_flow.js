@@ -63,7 +63,7 @@ export function combatDo(app, act) { const F = flow(app); if (!myTurn(app)) retu
 export function combatAim(app, target, cx, cy) {
   const s = app.state, F = flow(app), p = getNpc(s, s.playerIdx, A), cb = s.combat;
   const ap = cb ? cb.ap[cb.turn] : C.AP_TURN; F.aim = target;
-  if (cb && target >= 0 && target !== s.playerIdx && !foes(s, s.playerIdx, target)) { const t = getNpc(s, target, B); F.aim = -1; return showAim(app, { kind: 'mate', idx: target, hp: t.hp, maxHp: t.maxHp, bleed: !!(t.injuryFlags & 32), order: isMate(s, target) ? orderOf(s, target) : '' }); } // un allié : son état, jamais ses chances d'être frappé
+  if (cb && target >= 0 && target !== s.playerIdx && !foes(s, s.playerIdx, target)) { const t = getNpc(s, target, B); F.aim = -1; return showAim(app, { kind: 'mate', idx: target, hp: t.hp, maxHp: t.maxHp, bleed: !!(t.injuryFlags & 32), order: isMate(s, target) ? orderOf(s, target) : '', inn: cb.slots.subarray(0, cb.n).includes(target) }); } // un allié : son état, jamais ses chances d'être frappé
   if (target >= 0 && target !== s.playerIdx) {
     const pv = previewAction(s, s.playerIdx, { kind: 'attack', targetIdx: target, part: 0 }), t = getNpc(s, target, B);
     return showAim(app, { kind: 'attack', idx: target, hp: t.hp, maxHp: t.maxHp, pv, blk: blockChance(s, s.playerIdx, target), dist: cheb(p, t), ap, mine: myTurn(app), fight: !!cb, melee: !armOf(s, s.playerIdx, p).ammo });

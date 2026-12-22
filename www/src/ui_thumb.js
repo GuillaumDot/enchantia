@@ -40,7 +40,7 @@ export function initThumb(hud, cluster, onAct) {
 export function drawThumb(hud, T, list, ap, undo, mine = true, fast = false) {
   const key = list.map((a) => a.key + a.ap + a.label + (a.off ? 0 : 1) + (a.hit | 0)).join() + ':' + ap + (undo ? 'u' : '') + (mine ? '' : fast ? 'f' : 'w');
   if (key === T.key) return T.P; T.key = key; T.list = list; T.ap = ap;
-  const was = T.P && T.P.main.key, P = (T.P = pickCombat(list, ap, mine, fast)); if (was === 'fast' && mine) T.swapT = performance.now();
+  const was = T.P && T.P.main.key, P = (T.P = pickCombat(list, ap, mine, fast)); if ((was === 'fast') !== (P.main.key === 'fast')) T.swapT = performance.now(); // dans les deux sens
   face(T.main, P.main, ap); T.main.classList.toggle('wait', P.main.key === 'wait'); T.main.classList.toggle('fast', P.main.key === 'fast'); T.apB.textContent = ap + '\u202fPA';
   T.side.forEach((b, i) => { const a = P.side[i]; b.hidden = !a; if (a) face(b, a, ap); });
   T.all.hidden = !P.more; T.fin.hidden = P.main.grp === 'end'; if (hud.undoBtn) hud.undoBtn.hidden = !undo;
