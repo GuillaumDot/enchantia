@@ -23,6 +23,7 @@ import { townSolid } from './town_solid.js';
 import { footOf as emprise } from './foot.js';
 import { wallsOf } from './gate_frame.js';
 import { thingAt } from './thing_at.js';
+import { shadowMerge } from './gfx_shadow.js';
 
 const C = 2;
 const SMALL = /int_|prop_|fence|tomb|wood|laundry|hay|anvil|mushroom|boat|banner|sign/;
@@ -119,20 +120,34 @@ function dropTown(ctx, rec) { // bourg trop loin : objets retirés de la scène,
   for (const id of rec.lots) ctx.lotInst.delete(id);
 }
 
+// Un lot est dessiné en entier dès qu'un coin s'en voit : les pièces lourdes d'un bourg (remparts, maisons) vont donc par voisinage, et ce qui
+// est derrière soi ou loin de la zone d'ombre n'est plus envoyé. Un lot léger reste d'un bloc : un dessin de plus coûte plus que ses triangles.
+const HEAVY = 3000, SPAN = 9; // triangles à partir desquels on partage ; étendue (cases) en dessous de laquelle on ne partage plus
+function bunches(list, tris) {
+  let x0 = 1e9, y0 = 1e9, x1 = -1e9, y1 = -1e9; for (const p of list) { x0 = Math.min(x0, p.x); x1 = Math.max(x1, p.x); y0 = Math.min(y0, p.y); y1 = Math.max(y1, p.y); }
+  if (list.length * tris < HEAVY || Math.max(x1 - x0, y1 - y0) <= SPAN) return [list];
+  const k = x1 - x0 > y1 - y0 ? 'x' : 'y', mid = k === 'x' ? (x0 + x1) / 2 : (y0 + y1) / 2;
+  return [...bunches(list.filter((p) => p[k] <= mid), tris), ...bunches(list.filter((p) => p[k] > mid), tris)];
+}
+
 const _m = new THREE.Matrix4();
-function batch(ctx, rec, key, root) {
-  const list = rec.batch[key], g = new THREE.Group(); root.updateMatrixWorld(true);
-  root.traverse((o) => {
-    if (!o.isMesh) return;
-    const im = new THREE.InstancedMesh(o.geometry, o.material, list.length); im.castShadow = im.receiveShadow = true;
-    list.forEach((p, i) => {
-      im.setMatrixAt(i, footOf.mat(_m, p, p.sx, key.startsWith('pillar') ? p.sx : p.sy || 1, p.sz, o.matrixWorld)); // cisaillé : le rempart suit la pente
-      if (p.pi >= 0) { let e = rec.mv.get(p.pi); if (!e) rec.mv.set(p.pi, e = { a: null, parts: [], p, key }); e.parts.push({ im, i, w: o.matrixWorld }); }
-      if (p.lot) { const L = ctx.lotInst || (ctx.lotInst = new Map()); let e = L.get(p.lot); if (!e) { L.set(p.lot, e = { x: p.x * C, z: p.y * C, parts: [], cut: false }); rec.lots.push(p.lot); } e.parts.push({ im, i, m: _m.clone() }); } // instance masquable (maison ouverte en coupe)
-    });
-    im.computeBoundingSphere(); g.add(im);
-  });
-  g.userData = { town: rec.t.id, t: rec.t, key: 'batch_' + key }; ctx.scene.add(g); rec.groups.push(g);
+function batch(ctx, rec, key, root) { // un groupe par voisinage, une ombre par modèle et non par matière (gfx_shadow.js)
+  const ms = []; root.updateMatrixWorld(true); root.traverse((o) => { if (o.isMesh) ms.push(o); });
+  const sh = shadowMerge(root, ms), tris = ms.reduce((n, o) => n + (o.geometry.index || o.geometry.attributes.position).count / 3, 0);
+  for (const list of bunches(rec.batch[key], tris)) {
+    const g = new THREE.Group();
+    for (const o of ms.concat(sh.fused)) {
+      const im = new THREE.InstancedMesh(o.geometry, o.material, list.length); im.castShadow = im.receiveShadow = true;
+      if (!sh.own.has(o)) { im.layers.mask = o.layers.mask; if (o.name === 'ombre') { im.name = 'ombre'; im.receiveShadow = false; im.userData.noGrip = 1; } else im.castShadow = false; }
+      list.forEach((p, i) => {
+        im.setMatrixAt(i, footOf.mat(_m, p, p.sx, key.startsWith('pillar') ? p.sx : p.sy || 1, p.sz, o.matrixWorld)); // cisaillé : le rempart suit la pente
+        if (p.pi >= 0) { let e = rec.mv.get(p.pi); if (!e) rec.mv.set(p.pi, e = { a: null, parts: [], p, key }); e.parts.push({ im, i, w: o.matrixWorld }); }
+        if (p.lot) { const L = ctx.lotInst || (ctx.lotInst = new Map()); let e = L.get(p.lot); if (!e) { L.set(p.lot, e = { x: p.x * C, z: p.y * C, parts: [], cut: false }); rec.lots.push(p.lot); } e.parts.push({ im, i, m: _m.clone() }); } // instance masquable (maison ouverte en coupe)
+      });
+      im.computeBoundingSphere(); g.add(im);
+    }
+    g.userData = { town: rec.t.id, t: rec.t, key: 'batch_' + key }; ctx.scene.add(g); rec.groups.push(g);
+  }
 }
 
 const _s = new THREE.Sphere();

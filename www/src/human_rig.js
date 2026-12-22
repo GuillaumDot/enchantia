@@ -10,6 +10,7 @@ import { signUniforms, setSigns } from './gfx_signs.js';
 import { markUniforms, zoneAttr } from './gfx_marks.js';
 import { childKey, childClips } from './rig_child.js';
 import { clothTexAttrs, setFace } from './gfx_cloth_tex.js';
+import { sleepWhenHidden } from './gfx_passes.js'; import { thinPiece } from './gfx_shadow.js'; import { fuseBody } from './rig_fuse.js';
 import { gearShow } from './gfx_gear_show.js'; import { gearPack } from './gear_pack.js'; // l'outil de rôle : le même modèle qu'au travail, au sol et au mur
 
 const cache = new Map(), REG10 = new Map(), SPHERE = new THREE.Sphere(new THREE.Vector3(0, 0.9, 0), 1.3); // sphère fixe : poses couchées comprises
@@ -98,7 +99,7 @@ function bindPiece(src, body, rig, mats, morphs, cape, key) { // pièce skinnée
     const m = o.clone(), bones = o.skeleton.bones.map((b) => (b.name === 'Cape' ? cape : body.getObjectByName(b.name)));
     if (bones.some((b) => !b)) return;
     m.bind(new THREE.Skeleton(bones, o.skeleton.boneInverses.map((x) => x.clone())), new THREE.Matrix4());
-    m.name = o.name; dress(m, mats, morphs); m.boundingSphere = SPHERE; rig.add(m); out.push(m);
+    m.name = o.name; dress(m, mats, morphs); m.boundingSphere = SPHERE; if (thinPiece(key)) m.castShadow = false; rig.add(m); out.push(m);
   });
   return out;
 }
@@ -149,6 +150,7 @@ export function buildRiggedHuman(L, lod) { // Promise<Object3D | null> : corps +
     body.name = 'Rig' + (lod ? 1 : 0);
     body.userData = { clips: b.clips, lod: lod ? 1 : 0, cape: body.getObjectByName('Cape'), mats, pieces: keys, pm, kid: !!kid, armOut: kid ? 0 : 0.18 * morphs.Fat }; // gros : bras écartés du ventre (human_pose.js)
     if (!kid) fitRig(body, L); // couches sans traversée (gfx_layers.js)
+    sleepWhenHidden.oneSkeleton(body); fuseBody(body);
     return body;
   });
 }
@@ -165,6 +167,7 @@ buildRiggedHuman.redress = (body, L) => {
     ps.forEach((p, j) => { pm[add[j]] = addPiece(p, body, rig, add[j], u.mats, morphs); });
     clothApron(pm.hm_apron, L.apron);
     u.pieces = keys; u.cape = body.getObjectByName('Cape'); if (!u.kid) { u.armOut = 0.18 * morphs.Fat; fitRig(body, L); }
+    sleepWhenHidden.oneSkeleton(body); fuseBody(body);
     return body;
   });
 };

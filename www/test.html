@@ -1153,6 +1153,12 @@ Object.assign(EXPORTS, {
   gear_pack: 'gearPack',
   gfx_gear_show: 'gearShow' });
 // <<< équipement modelé
+// >>> fluidité : listes ajoutées à part, pour ne pas heurter les lignes partagées (tools/addmod.mjs)
+ALL.push('gfx_shadow', 'rig_fuse');
+Object.assign(EXPORTS, {
+  gfx_shadow: 'thinPiece shadowKind installShadowKinds SHADOW_ONLY shadowMerge',
+  rig_fuse: 'fuseBody' });
+// <<< fluidité
 const assert = (c, m) => { if (!c) throw new Error(m || 'assertion'); };
 async function test(name, fn) { try { await fn(); results.push([true, name]); } catch (e) { results.push([false, name, e && (e.stack || e.message) || String(e)]); } }
 const src = (m) => (globalThis.__readSrc ? globalThis.__readSrc(m) : fetch(SRC + m + '.js').then((r) => r.text()));

@@ -33,6 +33,17 @@ export function createXray(ctx) { // combat_text_styles.json (Grok) : xray_ally 
 
 function lazyWorld(force) { if (this.visible) UPDATE.call(this, force); } // masqué : ni lui ni ses os ne sont recalculés
 export function sleepWhenHidden(mesh) { mesh.updateMatrixWorld = lazyWorld; return mesh; }
+// Corps et habits d'un même être : mêmes os, même pose de repos → un seul squelette, donc une seule texture d'os calculée et envoyée par image
+// (avant : une par pièce, 80 envois par image dans un bourg). Une pièce à autre pose (homme sur corps de femme) ou à os Cape garde le sien.
+const near = (a, b) => { for (let i = 0; i < 16; i++) if (Math.abs(a.elements[i] - b.elements[i]) > 1e-5) return false; return true; };
+sleepWhenHidden.oneSkeleton = (root) => {
+  const S = []; root.traverse((o) => {
+    if (!o.isSkinnedMesh) return;
+    const k = o.skeleton, q = S.find((s) => s === k || (s.bones.length === k.bones.length && s.bones.every((b, i) => b === k.bones[i] && near(s.boneInverses[i], k.boneInverses[i]))));
+    if (!q) S.push(k); else if (q !== k) { o.skeleton = q; k.dispose(); }
+  });
+  return S.length;
+};
 
 export function drawPasses(ctx) { // ctx.xrayBits : calques X-Ray présents cette image (render3d.renderFrame)
   const r = ctx.renderer, sc = ctx.scene, cam = ctx.camera, kids = sc.children;

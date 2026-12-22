@@ -44,6 +44,7 @@ try {
     await g.page.evaluate((c) => c.forEach((code) => window.dispatchEvent(new KeyboardEvent('keyup', { code }))), down);
   }
   const F = await g.page.evaluate(() => { window.__fl.on = 0; const s = window.__app.state; return { f: window.__fl.f, pass: window.__gl.pass, tier: window.__app.ctx.tier, npc: s.npcCount, at: (() => { const o = window.__app.ctx.entityMeshes.get(s.dv.getUint32(s.playerIdx * 64, true)); return [o.position.x / 2, o.position.z / 2].map((v) => v.toFixed(0)).join(','); })(), sync: window.__syncN || 0, heap: performance.memory ? Math.round(performance.memory.usedJSHeapSize / 1e6) : 0 }; });
+  if (F.f.length < 9) throw new Error('aucune image : ' + (g.errors.slice(0, 3).join(' | ') || 'la page ne tourne pas'));
   const { profile } = await cdp.send('Profiler.stop'), P = readProfile(profile), off = P.align(F.f, P.first('__sync') - t0 * 1000);
   const fr = F.f, js = fr.map((x) => x[1] - x[0]).sort((a, b) => a - b), gap = fr.slice(1).map((x, i) => x[0] - fr[i][0]).sort((a, b) => a - b), n = fr.length, sum = (k) => fr.reduce((a, x) => a + x[k], 0);
   console.log(`${n} images en ${f1((fr[n - 1][1] - fr[0][0]) / 1000)} s · Tier ${F.tier} · ${F.npc} êtres · héros en ${F.at} · tas ${F.heap} Mo`);
@@ -67,12 +68,14 @@ try {
   worst.sort((a, b) => b[0] - a[0]); console.log('— les pires images');
   for (const [ms, i, T] of worst.slice(0, 8)) console.log(`${f1(ms).padStart(8)} ms image ${i}${fr[i][4] ? ' · ' + fr[i][4] + ' programmes' : ''}${fr[i][6] ? ' · ' + fr[i][6] + ' textures' : ''} : ` + T.top('cum', 60, SK).filter(([, v]) => v > ms * 250).slice(0, 7).map(([k, v]) => k + ' ' + f1(v / 1000)).join(' > '));
   if (has('--who')) for (const [t, L] of Object.entries(await g.page.evaluate(async () => { // une image observée : renderBufferDirect sert la scène et les ombres
-    const c = window.__app.ctx, r = c.renderer, o0 = r.renderBufferDirect, R = { scène: {}, ombres: {} }, T = new Map(), M = await import('./src/asset_manifest.js');
+    const c = window.__app.ctx, r = c.renderer, o0 = r.renderBufferDirect, R = { scène: {}, ombres: {}, 'programmes réévalués': {} }, seen = new WeakSet(); let cur = '';
+    const spy = (m) => { if (seen.has(m)) return; seen.add(m); const k0 = m.customProgramCacheKey; m.customProgramCacheKey = function () { const v = R['programmes réévalués'][cur] || (R['programmes réévalués'][cur] = [0, 0, 0]); v[0]++; return k0.call(this); }; };
+    const T = new Map(), M = await import('./src/asset_manifest.js');
     for (const [id, m] of c.entityMeshes) m.traverse((o) => T.set(o, (m.userData.beast ? 'bête ' + m.userData.kind : 'gens') + (m.visible ? '' : ' caché')));
     const key = (o) => T.get(o) || o.name || (o.parent && o.parent.name) || (o.isInstancedMesh ? 'lot ' : '') + ((o.material && (o.material.name || o.material.type)) || o.type);
-    r.renderBufferDirect = function (cam, sc, geo, mat, obj, grp) { const q = cam === c.camera ? R.scène : R.ombres, k = key(obj), v = q[k] || (q[k] = [0, 0, 0]), ix = geo.index ? geo.index.count : geo.attributes.position.count, n = grp ? Math.min(grp.count, ix) : Math.min(ix, geo.drawRange.count); v[0]++; v[1] += n / 3 * (obj.isInstancedMesh ? obj.count : 1); v[2] += obj.isInstancedMesh ? obj.count : 1; return o0.apply(this, arguments); };
+    r.renderBufferDirect = function (cam, sc, geo, mat, obj, grp) { const q = cam === c.camera ? R.scène : R.ombres, k = key(obj), v = q[k] || (q[k] = [0, 0, 0]), ix = geo.index ? geo.index.count : geo.attributes.position.count, n = grp ? Math.min(grp.count, ix) : Math.min(ix, geo.drawRange.count); v[0]++; v[1] += n / 3 * (obj.isInstancedMesh ? obj.count : 1); cur = (cam === c.camera ? 'scène ' : 'ombres ') + mat.type + ' · ' + k + (obj.isSkinnedMesh ? ' (os)' : obj.isInstancedMesh ? ' (lot)' : ''); spy(mat); v[2] += obj.isInstancedMesh ? obj.count : 1; return o0.apply(this, arguments); };
     await new Promise((k) => setTimeout(k, 60)); let f = 0; await new Promise((k) => { for (const q of Object.values(R)) for (const x in q) delete q[x]; const go = () => (++f > 30 ? k() : requestAnimationFrame(go)); go(); });
-    r.renderBufferDirect = o0; return Object.fromEntries(Object.entries(R).map(([t, q]) => [t, Object.entries(q).map(([k, v]) => [k, v[0] / f, v[1] / f, v[2] / f]).sort((a, b) => b[2] - a[2])]));
+    r.renderBufferDirect = o0; return Object.fromEntries(Object.entries(R).map(([t, q]) => [t, Object.entries(q).map(([k, v]) => [k, v[0] / f, v[1] / f, v[2] / f]).sort((a, b) => b[2] - a[2] || b[1] - a[1])]));
   }))) { console.log(`— ${t} : ${Math.round(L.reduce((a, x) => a + x[1], 0))} dessins, ${Math.round(L.reduce((a, x) => a + x[2], 0) / 1000)} k triangles (dessins · k triangles · exemplaires · quoi)`); for (const x of L.slice(0, +opt('--who', 0) || 30)) console.log(f1(x[1]).padStart(7) + f1(x[2] / 1000).padStart(8) + f1(x[3]).padStart(8) + '  ' + x[0]); }
   if (opt('--json')) fs.writeFileSync(opt('--json'), JSON.stringify({ frames: fr, tier: F.tier }));
   if (opt('--prof')) fs.writeFileSync(opt('--prof'), JSON.stringify(profile));

@@ -15,7 +15,7 @@ export function contactPts(root) {
   if (key && CACHE.has(key)) return CACHE.get(key);
   const best = {}; // os -> [score par direction, point]
   root.traverse((m) => {
-    if (!m.isSkinnedMesh || !m.skeleton) return;
+    if (!m.isSkinnedMesh || !m.skeleton || m.userData.fused) return; // corps fondu (rig_fuse.js) : ses morceaux suffisent
     const g = m.geometry, P = g.attributes.position, SI = g.attributes.skinIndex, SW = g.attributes.skinWeight; if (!P || !SI || !SW) return;
     const idx = GPTS.bones.map((n) => m.skeleton.bones.findIndex((b) => b.name === n)), st = Math.max(1, Math.ceil(P.count / GPTS.max));
     if (idx.every((i) => i < 0)) return;
