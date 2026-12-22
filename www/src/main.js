@@ -158,6 +158,7 @@ export async function startGame(mode = 'new', hero = null) {
     };
   } catch (e) { app.worker = null; }
   buildMeshes(app); app.buildMeshes = () => buildMeshes(app);
+  { const p = getNpc(s, s.playerIdx, N); renderFrame.world(app.ctx, s, p, 1 / 60, 0); syncChunks(app.ctx, s.grid, p.gridX, p.gridY); await closeEyes.ready(app); } // lumière, ciel, terrain, puis les programmes compilés ensemble (wake_view.js)
   if (!fresh) { const away = awayOf(s); wakeUp(s); campResume(s, away); } // partie reprise : le camp a été monté pendant l'absence (camp_set.js)
   const pm = app.ctx.entityMeshes.get(getNpc(s, s.playerIdx, N).entityId); closeEyes(app, fresh ? { soft: true } : { pm }); // yeux fermés le temps que tout soit prêt (wake_view.js) ; reprise : il se réveille
   if (!(getNpc(s, s.playerIdx, N).bitFlags & FL.ALIVE)) openSuccession(app, null); // partie quittée devant l'écran de succession

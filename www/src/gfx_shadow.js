@@ -21,7 +21,7 @@ export function shadowKind(o) { // sorte d'un objet pour l'ombre : tout ce qui c
 }
 function depthOf(k) {
   let m = KINDS.get(k); if (m) return m;
-  m = new THREE.MeshDepthMaterial({ depthPacking: THREE.RGBADepthPacking }); m.name = 'ombre_' + k;
+  m = new THREE.MeshDepthMaterial({ depthPacking: THREE.RGBADepthPacking, side: THREE.BackSide }); m.name = 'ombre_' + k; // face arrière : ce que la passe d'ombre demande presque toujours, donc le programme préparé par shadowMerge.warm
   Object.defineProperty(m, 'map', NONE); Object.defineProperty(m, 'alphaMap', NONE); // three y recopie la texture de l'objet : inutile sans découpe
   KINDS.set(k, m); return m;
 }
@@ -51,7 +51,19 @@ export function shadowMerge(root, ms) { // pièces opaques d'un modèle (repère
       v += p.count; i += n; out.own.delete(o);
     }
     const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(pos, 3)); g.setIndex(new THREE.BufferAttribute(idx, 1));
-    const m = new THREE.Mesh(g, new THREE.MeshBasicMaterial({ side, name: 'ombre' })); m.name = 'ombre'; m.layers.mask = SHADOW_ONLY; out.fused.push(m);
+    const m = new THREE.Mesh(g, new THREE.MeshDepthMaterial({ side, depthPacking: THREE.RGBADepthPacking })); m.name = 'ombre'; m.layers.mask = SHADOW_ONLY; out.fused.push(m);
   }
   return out;
 }
+const FACE = [THREE.BackSide, THREE.FrontSide, THREE.DoubleSide]; // la face d'ombre que three tire de la face dessinée
+const RT = {}; // tampon d'un point : la passe d'ombre dessine dans une texture, et cela aussi fait partie du programme
+shadowMerge.warm = (renderer, scene, cam) => { // compile d'avance le programme d'ombre de chaque sorte d'objet présente
+  const seen = new Set(), old = renderer.getRenderTarget(), fog = scene.fog; scene.fog = null; // la passe d'ombre n'a pas de brouillard
+  renderer.setRenderTarget(RT.t || (RT.t = new THREE.WebGLRenderTarget(1, 1)));
+  scene.traverse((o) => {
+    if (!o.isMesh || !o.castShadow || o.children.length) return; const k = shadowKind(o); if (k < 0) return;
+    const m = o.material, d = depthOf(k), side = m.shadowSide ?? FACE[m.side], id = k + '/' + side; if (seen.has(id)) return; seen.add(id);
+    const was = d.side; d.side = side; o.material = d; renderer.compile(o, cam, scene); o.material = m; d.side = was;
+  });
+  scene.fog = fog; renderer.setRenderTarget(old); return seen.size;
+};
