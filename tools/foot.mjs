@@ -5,6 +5,7 @@
 //   node tools/foot.mjs                 mesure tout et écrit www/src/foot_data.js
 //   node tools/foot.mjs --show int_bench --map   une clé : boîte, hauteur, remplissage, et la carte vue de dessus (# plein)
 //   node tools/foot.mjs --check         dit si foot_data.js et shape_data.js sont à jour (code de sortie 1 sinon)
+//   node tools/foot.mjs --perch [--all]   chaque perchoir tient-il un corps accroupi (appui sous les pieds, rien dans le corps) ?
 //   node tools/foot.mjs --show prop_well --climb   ce qui se grimpe : matière, prises par côté, plus grand écart, perchoir, abords
 // Par clé : [x0, x1, z0, z1, top, fill, seat, mask, deck?] en m, repère du modèle (façade +Z, pied à Y = 0) : boîte de la tranche, hauteur
 // du modèle, part de la boîte vraiment pleine (rond ≈ 0,78), dessus plat le plus large entre 0,3 et 1,1 m (assise ; 0 : aucun), et
@@ -17,20 +18,12 @@ import os from 'os';
 import crypto from 'crypto';
 import { ROOT, www } from './lib/repo.mjs';
 import { glb, tris, socks } from './lib/glb.mjs';
+import { clip, perchOf, roofOf } from '../scripts/decor/perch.mjs';
 
 const LO = 0.3, HI = 1.8, CELL = 0.04, argv = process.argv.slice(2), has = (k) => argv.includes(k), opt = (k) => { const i = argv.indexOf(k); return i >= 0 ? argv[i + 1] : null; };
 const DIR = path.join(www(), 'models'), OUT = path.join(ROOT, 'www', 'src', 'foot_data.js');
 const SKIP = /^(beast_|human_|hm_|wpn_|armor_|prost_|ambient_|corpse_|crop_)/, MASK = 0.2; // êtres, pièces portées, cultures (on marche dedans)
 
-function clip(poly, y, keepAbove) { // Sutherland-Hodgman contre le plan horizontal y
-  const out = [], inS = (p) => (keepAbove ? p[1] >= y : p[1] <= y);
-  for (let i = 0; i < poly.length; i++) {
-    const a = poly[i], b = poly[(i + 1) % poly.length], ia = inS(a), ib = inS(b);
-    if (ia) out.push(a);
-    if (ia !== ib) { const t = (y - a[1]) / (b[1] - a[1]); out.push([a[0] + (b[0] - a[0]) * t, y, a[2] + (b[2] - a[2]) * t]); }
-  }
-  return out;
-}
 function raster(poly, M, x0, z0, nx, nz) { // remplit les carreaux couverts par le polygone (vu de dessus) ; un trait fin compte aussi
   let a = Infinity, b = -Infinity, c = Infinity, d = -Infinity;
   for (const p of poly) { a = Math.min(a, p[0]); b = Math.max(b, p[0]); c = Math.min(c, p[2]); d = Math.max(d, p[2]); }
@@ -108,9 +101,9 @@ export function climb(file) {
     }
   }
   for (const t of T) if (t.up > 0.7 && Math.min(t[0][1], t[1][1], t[2][1]) > top * 0.85 - 0.02) flat += t.ar; // dessus où tenir debout
-  const so = socks(g), perch = so.perch ? so.perch[1] : flat >= 0.1 ? top : 0, mat = ([...area].sort((x, y) => y[1] - x[1])[0] || [T[0].mat])[0].toLowerCase();
+  const so = socks(g), perch = so.perch ? so.perch[1] : flat >= 0.1 ? top : 0, roof = !RAMP.test(path.basename(file)) && T.some((q) => /roof_detachable/.test(q.node)) ? roofOf(T, so.perch) : null, mat = ([...area].sort((x, y) => y[1] - x[1])[0] || [T[0].mat])[0].toLowerCase();
   const sides = E.map((bands, s) => {
-    const rim = so.perch && RAMP.test(path.basename(file)) ? parapet(T, so.perch, s) : 0, goal = Math.max(perch || top, rim), H = new Set(); // rempart : par-dessus le parapet, puis sur le chemin de ronde
+    const rim = so.perch && RAMP.test(path.basename(file)) ? parapet(T, so.perch, s) : 0, goal = Math.max(perch || top, rim, roof ? roof[[4, 3, 6, 1][s]][1] : 0), H = new Set(); // rempart : par-dessus le parapet, puis sur le chemin de ronde
     for (const [, m] of bands) for (let j = 0; j < m.length; j++) {
       if (m[j] === undefined) continue; const nx = m[j + 1] !== undefined ? m[j + 1] : m[j + 2] !== undefined ? m[j + 2] : -Infinity; // un trou d'une tranche n'est pas un rebord
       if (m[j] - nx >= HOLD) H.add(Math.round((j + 1) * STEP * 20) / 20);
@@ -118,7 +111,7 @@ export function climb(file) {
     const L = [...H].filter((y) => y <= goal + 0.051).sort((x, y) => x - y); let gap = 0, y0 = 0; for (const y of L) { gap = Math.max(gap, y - y0); y0 = y; }
     return { L, gap: Math.round(Math.max(gap, goal - y0) * 20) / 20, rim: rim > perch + 0.3 ? r2(rim) : 0 };
   });
-  return { top, perch: r2(perch), mat: MATS.find((q) => q[1].test(mat))[0], sides, so };
+  return { top, perch: r2(perch), mat: MATS.find((q) => q[1].test(mat))[0], sides, so, roof };
 }
 // Mesures gardées par contenu (dossier temporaire) : un modèle inchangé ne se remesure pas ; --fresh les refait toutes.
 const SELF = crypto.createHash('md5').update(fs.readFileSync(new URL(import.meta.url))).digest('hex').slice(0, 8), CACHE = path.join(os.tmpdir(), `enchantia-foot-${SELF}.json`);
@@ -133,7 +126,9 @@ function shapeText(S) {
   return `// www/src/shape_data.js — GÉNÉRÉ par tools/foot.mjs (ne pas éditer) : ce qui se grimpe et s'aborde, mesuré sur les modèles www/models/*.glb.\n`
     + `// Clé : [matière, plus grand écart entre deux prises par côté (+X, -X, +Z, -Z ; m, du sol au perchoir), hauteur du perchoir (0 : nulle part\n`
     + `// où se tenir en haut), points d'abord { nom: [x, y, z, lacet en degrés] } (nœuds sock_* du modèle : porte, perchoir, assise, usage),\n// et pour un rempart la hauteur du parapet à passer par côté (0 : rien au-dessus du perchoir)].\n`
-    + `export const SHAPE_DATA = Object.freeze({\n${L.join(',\n')}\n});\n`;
+    + `export const SHAPE_DATA = Object.freeze({\n${L.join(',\n')}\n});\n`
+    + `// Toits : pour les 8 cases du tour d'un bâtiment (2 m de côté, de -Z à +Z puis de -X à +X, sans le milieu), où l'on se tient : x, y, z (y 0 : nulle part).\n`
+    + `export const ROOF_DATA = Object.freeze({\n${Object.entries(S).filter(([, c]) => c.roof).map(([k, c]) => `  ${k}: [${c.roof.flat().join(', ')}]`).join(',\n')}\n});\n`;
 }
 function all() {
   const keys = fs.readdirSync(DIR).filter((f) => f.endsWith('.glb') && !/_lod1\.glb$/.test(f)).map((f) => f.slice(0, -4)).filter((k) => !SKIP.test(k)).sort(), F = {};
@@ -150,7 +145,8 @@ function text(F) {
     + `export const FOOT_MASK = ${MASK};\nexport const FOOT_DATA = Object.freeze({\n${rows.join('\n')}\n});\n`;
 }
 
-if (opt('--show')) {
+if (has('--perch')) { let n = 0, bad = 0; for (const f of fs.readdirSync(DIR).filter((q) => q.endsWith('.glb') && !/_lod1/.test(q) && !DECOR.test(q)).sort()) { const p = perchOf(path.join(DIR, f)); if (!p) continue; n++; if (p.best || has('--all')) { bad += p.best ? 1 : 0; console.log(`${p.best ? '✗' : '✓'} ${f.slice(0, -4).padEnd(22)} perchoir ${[p.x, p.y, p.z].map(r2).join(' ')} : pieds ${p.dy === null ? 'sur rien' : p.dy + ' m'}, dégagé ${p.free} m${p.best ? ` ; mieux : ${p.best.slice(0, 3).join(' ')} (dégagé ${p.best[3]}, plat ${p.best[4]}/4)` : ''}`); } } console.log(`${n - bad} / ${n} perchoirs tiennent un corps accroupi`);
+} else if (opt('--show')) {
   const k = opt('--show'), m = measure(path.join(DIR, k + '.glb')); if (!m) { console.error('pas de triangles : ' + k); process.exit(1); }
   console.log(k, 'boîte', m.box.map(r2).join(' '), `(${r2(m.box[1] - m.box[0])} x ${r2(m.box[3] - m.box[2])} m)`, 'haut', r2(m.top), 'plein', r2(m.fill), 'assise', m.seat);
   if (has('--map')) for (let j = 0; j < m.nz; j += 2) { let l = ''; for (let i = 0; i < m.nx; i += 2) l += m.M[j * m.nx + i] ? '#' : '.'; console.log(l); }

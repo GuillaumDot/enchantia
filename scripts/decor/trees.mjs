@@ -170,7 +170,8 @@ export const MODELS = {
     for (const [x, y, z, R, n] of [[-0.36, 3.45, 0.05, 0.55, 11], [-0.5, 4.3, 0.1, 0.64, 13], [-0.3, 5.15, 0.05, 0.6, 12], [-0.27, 5.95, 0.05, 0.5, 11], [-0.75, 3.8, 0.15, 0.46, 9], [0.0, 4.7, -0.55, 0.45, 8], [0.5, 3.3, 0.03, 0.5, 10], [0.64, 4.1, 0.05, 0.58, 12], [0.76, 4.95, 0.04, 0.52, 11], [0.85, 3.6, -0.35, 0.42, 8]])
       puff(m, c0, [x, y, z], R, n, cells, { span: sp, flat: 0.95, size: 1.3, dark: 0.58 });
     for (let k = 0; k < 9; k++) { const a = k * 0.7 + 0.2, r = 0.4 + (k % 3) * 0.18; cardB(m, 8, [Math.cos(a) * r - 0.05 + (k % 2) * 0.35, 3.0 + (k % 4) * 0.45, Math.sin(a) * r * 0.8], [Math.cos(a + 1.2), 0, Math.sin(a + 1.2)], [0, 1, 0], [0.42, 0.95], hexOf(196, 214, 180), c0); } // rameaux pendants
-    m.sock('perch', [-0.31, 2.6, 0]);
+    bough(m, 'bark_birch', mul(W, 0.75), [[-0.31, 2.25, 0, 0.08], [0.03, 2.3, 0.03, 0.085], [0.42, 2.34, 0, 0.055]], 5); // branche couchée entre les deux fûts : on s'y tient, une main à chacun
+    m.sock('perch', [0.03, 2.38, 0.03]);
   } },
   // Saule têtard : fût court et gros, tête noueuse d'où partent sept bras en arc, dôme de feuilles et rideau de rameaux pendants (souple,
   // on le traverse). On monte par les loupes du fût et l'on se tient sur la tête, à l'abri du rideau.
@@ -183,7 +184,7 @@ export const MODELS = {
       puff(m, c0, [d[0] * 1.45, 4.0 + h, d[1] * 1.45], 0.85, 10, [0, 0, 2, 4], { span: sp, flat: 0.55, lo: -0.1 });
       for (let j = 0; j < 4; j++) { const b = a + [0, 0.42, -0.4, 0.1][j] + m.r(-0.1, 0.1), rr = [2.02, 1.85, 1.7, 1.3][j] * m.r(0.94, 1.06), hh = [2.5, 2.9, 2.1, 2.3][j] * m.r(0.8, 1.15), yaw = b + (j === 3 ? 1.5708 : m.r(-0.5, 0.5)), v = [205, 222, 190, 160][j] * m.r(0.88, 1.06), top = 4.05 + h - (rr - 1.3) * 0.25;
         cardB(m, 8, [Math.cos(b) * (rr + 0.12), top - hh / 2, Math.sin(b) * (rr + 0.12)], [-Math.sin(yaw), 0, Math.cos(yaw)], [-Math.cos(b) * 0.1, 0.995, -Math.sin(b) * 0.1], [1.05, hh], hexOf(v * 0.94, v, v * 0.88), c0, 0.85); } } // rideau : rameaux de longueurs inégales, évasés vers le bas
-    bough(m, 'bark_willow', mul(BK, 1.1), [[0, 2.3, 0, 0.13], [0.1, 3.4, 0.05, 0.08], [0, 4.3, 0, 0]], 4);
+    bough(m, 'bark_willow', mul(BK, 1.1), [[-0.34, 2.28, -0.1, 0.12], [-0.2, 3.4, 0, 0.08], [0, 4.3, 0, 0]], 4);
     puff(m, c0, [0, 4.3, 0], 1.45, 34, [0, 2, 0, 0, 4], { span: sp, flat: 0.5, lo: -0.05 });
     m.sock('perch', [0, 2.37, 0]);
   } },

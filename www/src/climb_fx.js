@@ -38,7 +38,7 @@ export function climbToast(app, msg) {
 // Un tronc hors du milieu de sa case s'aborde de son côté (c.ax, m à droite) ; en haut, le corps va où le modèle offre l'appui (c.px, c.pz :
 // climb_site) et se tient à sa vraie hauteur (stand : mesurée sous ses pieds par climb_grip, sinon c.stand).
 export function climbPose(c, out = {}, face0 = 0, stand = null) {
-  const wx = c.x - c.x0, wy = c.y - c.y0, on = c.ph === 'top' && c.hold || c.wait > 0, face = face0 > 0 ? face0 : FACE[c.k] ?? 1;
+  const wx = c.x - c.x0, wy = c.y - c.y0, on = c.ph === 'top' && c.hold || c.wait > 0, face = face0 > 0 ? face0 : c.al > 0 ? c.al / (Math.hypot(wx, wy) || 1) : FACE[c.k] ?? 1;
   if (c.ph === 'fly') { out.ox = out.oz = 0; out.lift = c.h; out.clip = CLIMB_CLIP.fly; out.yaw = null; return out; }
   const top = c.ph === 'top', hang = top && !c.hold, near = c.dn ? 1 : Math.max(0, Math.min(1, (c.h - (c.top - 1)) / 1)); // dernier mètre : on bascule sur l'appui
   const d = top && c.hold ? CM : hang || c.wait > 0 ? (c.wait > 0 ? CM : face) : face + (c.hold && c.ph === 'up' ? (CM - face) * near * near : 0);
@@ -58,7 +58,8 @@ export function climbPose(c, out = {}, face0 = 0, stand = null) {
 
 const keep = (f, n) => { f.keep = n; f.kt = CLIMBS2[n].d; }; // un geste tenu jusqu'au bout, quoi que dise la pose
 function hold(m, c, f, app, dt, hero) { // une image pour un corps en l'air
-  const u0 = m.userData; if (!f.clip && !f.keep && c.ph === 'up' && !c.dn && c.h < 0.4) { keep(f, c.bst > 0 ? CLIMB_CLIP.boost : (u0.spd || 0) > RUN ? CLIMB_CLIP.run : CLIMB_CLIP.grab); f.gi = f.keep === CLIMB_CLIP.boost ? 0.8 : f.keep === CLIMB_CLIP.run ? 0.45 : 0.25; } // la prise de paroi, en courant ou en marchant : les mains ne vont aux prises qu'à l'impact (f.gi, climb_grip.js)
+  if (c.go > 0) { const P = climbPose(c, f.P || (f.P = {})), u = m.userData; u.auto = f.auto; (u.off || (u.off = [0, 0]))[0] = P.ox; u.off[1] = P.oz; return; } // il marche jusqu'au pied (loco.js), puis grimpe
+  const u0 = m.userData; u0.auto = false; if (!f.clip && !f.keep && c.ph === 'up' && !c.dn && c.h < 0.4) { keep(f, c.bst > 0 ? CLIMB_CLIP.boost : (u0.spd || 0) > RUN ? CLIMB_CLIP.run : CLIMB_CLIP.grab); f.gi = f.keep === CLIMB_CLIP.boost ? 0.8 : f.keep === CLIMB_CLIP.run ? 0.45 : 0.25; } // la prise de paroi, en courant ou en marchant : les mains ne vont aux prises qu'à l'impact (f.gi, climb_grip.js)
   if (f.gi > 0) f.gi -= dt;
   const u = m.userData, g = u.rig && u.lodNear !== false && c.ph !== 'fly' ? stepGrip(app, m, c, f, dt, hero) : null, wall = !!g && (c.ph === 'up' || c.ph === 'down') && !c.dn;
   if (!g && u.grip) dropGrip(m, f, dt);

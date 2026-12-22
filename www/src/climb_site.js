@@ -15,7 +15,7 @@ const CM = MATH_CAPS.CELL_M;
 export const CLIMB = Object.freeze({
   low: 1.4, ledge: 2.2, cliffMax: 14, // m : on enjambe ; on s'y hisse d'un mouvement ; falaise
   base: 2, perEnd: 30, perLvl: 0.22, // souffle (mètres de paroi facile) : socle + endurance du corps / 30 + 0,22 par niveau de Grimpe
-  speed: 0.7, speedLvl: 0.005, down: 1.8, downCost: 0.4, hoist: 1.8, // m/s en montée (+ par niveau) ; descente plus vive et moins chère
+  walk: 1.6, speed: 0.7, speedLvl: 0.005, down: 1.8, downCost: 0.4, hoist: 1.8, // m/s à pied vers la chose, en montée (+ par niveau) ; descente plus vive et moins chère
   rest: 250, restTop: 500, hang: 0.3, // pas de simu pour refaire son souffle au sol / perché ; coût par seconde accroché sans appui
   rain: 1.35, ice: 1.5, tired: 96, xp: 4, fatigue: 2, effort: 4, // pluie, gel ; fatigue qui entame le souffle ; XP par mètre ; m par point de fatigue / d'effort
   fall: 4.2, safe: 1.2, pow: 1.35, jump: 1.5, leg: 3.5, arm: 5, // dégâts de chute = fall x (h - safe)^pow ; saut : on se suspend d'abord ; fractures
@@ -46,19 +46,19 @@ export function landing(s, x, y) {
 
 // La prise qu'offre la chose de la case (x, y), vue de la case (x0, y0) (sans elle : du meilleur côté) : { k sorte, m modèle, fr, h hauteur,
 // top où l'on s'arrête, stand où l'on se tient (plus bas que le parapet), gap, grip difficulté, lv métier demandé, hold, cap (kg), sheer,
-// town, room, px, pz (m, du centre de la case au perchoir), cx, cz (à l'axe de la chose) }. null : rien, ou ce qu'on enjambe sans y penser.
+// town, room, px, pz (m, du centre de la case au perchoir), cx, cz (à l'axe de la chose), r (sa demi-largeur, m) }. null : rien, ou ce qu'on enjambe sans y penser.
 export function siteAt(s, x, y, x0, y0) {
   const t = thingAt(s, x, y, x0, y0), f = t && shapeOf(t.k); if (!f) return null;
-  const n = x0 === undefined || (x0 === x && y0 === y) || f.mat === 'bark' ? f.gaps.indexOf(Math.min(...f.gaps)) : shapeOf.side(t.rot, x - x0, y - y0), h = f.top * t.sy, stand = f.perch * t.sy, top = Math.max(stand || h, f.rims ? f.rims[n] * t.sy : 0);
+  const n = x0 === undefined || (x0 === x && y0 === y) || f.mat === 'bark' ? f.gaps.indexOf(Math.min(...f.gaps)) : shapeOf.side(t.rot, x - x0, y - y0), h = f.top * t.sy, c = Math.cos(t.rot), q = Math.sin(t.rot), dx = (x - t.x) * CM, dz = (y - t.y) * CM, e = t.sort === 'roof' ? shapeOf.eave(f, (dx * c - dz * q) / t.sx, (dx * q + dz * c) / t.sz) : null, stand = (e ? e[1] : f.perch) * t.sy, top = Math.max(stand || h, f.rims ? f.rims[n] * t.sy : 0);
   if (top < 0.4) return null;
   const bark = f.mat === 'bark', gap = Math.min(f.gaps[n] * t.sy, top <= 1.5 ? 0.6 : top <= 2.2 ? 1 : 9); let g = shapeOf.grade(gap); // à portée de bras, on se hisse d'un coup
   if (f.mat === 'stone' && (g === 3 || (g === 2 && t.sort === 'wall'))) g = 4; // les joints d'une pierre taillée ne sont pas des planches, et ceux d'un rempart sont faits pour ne pas se laisser grimper
   const o = { k: t.sort, m: t.k, fr: t.sort === 'prop' ? objInfo(t.k).le || SITE_FR.prop : SITE_FR[t.sort], h: r1(h), top: r1(top), stand: stand || top, gap, grip: Math.max(0.8, Math.min(3, r1((0.8 + 1.25 * Math.max(0, gap - 0.3)) * (bark ? 0.8 : 1)))),
-    lv: SKILL[g], hold: stand > 0 ? 1 : 0, cap: 0, sheer: g === 5, town: t.town, room: t.room | 0, px: 0, pz: 0, cx: 0, cz: 0 };
+    lv: SKILL[g], hold: stand > 0 ? 1 : 0, cap: 0, sheer: g === 5, town: t.town, room: t.room | 0, px: 0, pz: 0, cx: 0, cz: 0, r: 0 };
   if (t.sort === 'tree' || t.sort === 'dead') { o.cap = Math.round(BOUGH.find((q) => q[0].test(t.k))[1] * t.sx * t.sx); const w = s.up && s.up.snap[K(x, y)]; if (w) { o.top = Math.min(o.top, w); o.stand = Math.min(o.stand, w); o.cap = Math.round(o.cap * 0.6); } } // branche déjà cassée : on monte moins haut
   else if (t.sort === 'roof') o.cap = ROOF[t.type] || 0; else if (t.sort === 'ruin') o.cap = 130; else if (t.k === 'laundry_line') o.cap = 60;
-  const p = f.socks.perch || [0, 0, 0], c = Math.cos(t.rot), q = Math.sin(t.rot), dx = (x - t.x) * CM, dz = (y - t.y) * CM; let lx = p[0] * t.sx, lz = p[2] * t.sz;
-  if (SOLO.test(t.sort)) { o.cx = lim(-dx, 1); o.cz = lim(-dz, 1); } else if (t.sort !== 'roof') lx = lim(dx * c - dz * q, 1.04 * t.sx - 0.2); else return o; // pan : on monte droit devant soi, jusqu'au chemin de ronde ; toit : là où l'on arrive
+  const p = e || (t.sort === 'roof' ? null : f.socks.perch) || [0, 0, 0]; if (t.sort === 'roof' && !e) return o; let lx = p[0] * t.sx, lz = p[2] * t.sz;
+  if (SOLO.test(t.sort)) { o.cx = lim(-dx, 1); o.cz = lim(-dz, 1); o.r = r1(f.r * t.sx); } else if (t.sort !== 'roof') lx = lim(dx * c - dz * q, 1.04 * t.sx - 0.2); // pan : on monte droit devant soi, jusqu'au chemin de ronde ; toit : l'appui de cette case-là
   o.px = lim(lx * c + lz * q - dx, 1.4); o.pz = lim(-lx * q + lz * c - dz, 1.4); return o;
 }
 

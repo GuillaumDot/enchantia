@@ -109,7 +109,7 @@ export function getAssetSync(key) { // immédiat : glb si déjà chargé, sinon 
   const src = c ? c.scene : NO_FALLBACK.has(def.cat) ? null : applyDarkDioramaRecipe(buildFallbackAsset(key), def);
   if (!src) return null;
   const inst = src.clone(true); inst.userData = { key, def, procedural: !c || c.procedural, roofs: [], roofK: 1 };
-  inst.traverse((o) => { if (o.isMesh && /roof_detachable/i.test(namePath(o, inst))) { const m0 = o.material, m = o.material = m0.clone(); m.onBeforeCompile = m0.onBeforeCompile; m.customProgramCacheKey = m0.customProgramCacheKey; m.transparent = true; inst.userData.roofs.push(o); } });
+  inst.traverse((o) => { if (o.isMesh && /roof_detachable/i.test(namePath(o, inst))) { const m0 = o.material, m = o.material = m0.clone(); m.onBeforeCompile = m0.onBeforeCompile; m.customProgramCacheKey = m0.customProgramCacheKey; m.transparent = true; m.userData = { ...m0.userData, roof: 1 }; inst.userData.roofs.push(o); } });
   return inst;
 }
 

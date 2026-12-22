@@ -20,7 +20,7 @@ import { CLIMB, cellKey, faceAt, siteAt, massOf, landing } from './climb_site.js
 import { stepSide, SIDE_FALL, SIDE_DROP } from './climb_side.js';
 import { lookStep, LOOK } from './climb_look.js';
 
-const FL = MATH_CAPS.FLAGS, N = {}, M = {}, DT = 0.1, r1 = (v) => Math.round(v * 10) / 10;
+const FL = MATH_CAPS.FLAGS, CM = MATH_CAPS.CELL_M, N = {}, M = {}, DT = 0.1, r1 = (v) => Math.round(v * 10) / 10;
 const CLS = [[4, 2], [6, 4], [1, 0.5], [1, 0.5], [2, 1], [2, 1], [6, 3], [10, 6]]; // Grimpe par métier : socle + par rang (guerrier, rôdeur, mage, prêtre, forgeron, paysan, chasseur, roublard)
 const mine = (s, i) => i === s.playerIdx || !!(s.ext[i] && s.ext[i].follow);
 
@@ -96,6 +96,12 @@ export function climbPlan(s, i, x, y, n = getNpc(s, i, N), face = null) {
   return p;
 }
 
+// Où est la chose vue du pied : ax à côté (tronc hors du milieu de sa case), al devant (m, du milieu de la case du pied au corps contre elle) ; px, pz, stand : où l'on se tient en haut (climb_fx.js).
+function aim(c, o, top) {
+  const wx = c.x - c.x0, wy = c.y - c.y0, wl = Math.hypot(wx, wy) || 1; c.ax = o ? r1((o.cz * wx - o.cx * wy) / wl) : 0;
+  c.al = o && o.r ? Math.max(0.2, r1(wl * CM + (o.cx * wx + o.cz * wy) / wl - o.r - 0.3)) : 0; c.px = o ? o.px : 0; c.pz = o ? o.pz : 0; c.stand = o ? o.stand : top; return c;
+}
+
 // i se lance sur la paroi de la case voisine (x, y). over = [dx, dy] : arrivé en haut, il franchit dans ce sens sans attendre.
 export function startClimb(s, i, x, y, over = null, face = null) {
   const U = up(s); if (U.on[i]) return null;
@@ -104,9 +110,8 @@ export function startClimb(s, i, x, y, over = null, face = null) {
   const p = climbPlan(s, i, x, y, n, face); if (!p || !p.ok) return null;
   if (p.foot[0] !== n.gridX || p.foot[1] !== n.gridY) { setNpc(s, i, { gridX: p.foot[0], gridY: p.foot[1] }); n = getNpc(s, i, N); }
   const o = p.site, lvl = climbLevel(s, i, n), grip = r1(o.grip * sky(s, o)), dn = o.dir < 0;
-  const wx = x - n.gridX, wy = y - n.gridY, wl = Math.hypot(wx, wy); // ax : la chose est de côté (tronc hors du milieu de sa case) ; px, pz, stand : où l'on se tient en haut (climb_fx.js)
-  const c = U.on[i] = { ax: r1((o.cz * wx - o.cx * wy) / wl), px: o.px, pz: o.pz, stand: o.stand, x0: n.gridX, y0: n.gridY, x, y, h: dn ? o.top : 0, top: o.top, k: o.k, grip, hold: o.hold, cap: o.cap, town: o.town, room: o.room | 0, ph: dn ? 'down' : 'up',
-    st: p.st, max: p.max, v: r1(((CLIMB.speed + CLIMB.speedLvl * lvl) / Math.sqrt(grip)) * (o.top <= CLIMB.ledge ? CLIMB.hoist : 1)), kg: p.kg, m: 0, warn: 0, over, dn: dn ? 1 : 0, cliff: o.k === 'cliff' ? 1 : 0, lvl, wet: grip > o.grip ? 1 : 0 };
+    const c = U.on[i] = aim({ x0: n.gridX, y0: n.gridY, x, y, h: dn ? o.top : 0, top: o.top, k: o.k, grip, hold: o.hold, cap: o.cap, town: o.town, room: o.room | 0, ph: dn ? 'down' : 'up',
+    st: p.st, max: p.max, v: r1(((CLIMB.speed + CLIMB.speedLvl * lvl) / Math.sqrt(grip)) * (o.top <= CLIMB.ledge ? CLIMB.hoist : 1)), kg: p.kg, m: 0, warn: 0, over, dn: dn ? 1 : 0, cliff: o.k === 'cliff' ? 1 : 0, lvl, wet: grip > o.grip ? 1 : 0 }, o, o.top); if (!dn && c.al > 1.2) c.go = Math.ceil((c.al - 0.9) / CLIMB.walk / DT); // plus loin qu'un pas : il marche d'abord jusqu'au pied
   U.n++; delete U.wind[i];
   s.events.push({ t: 'climb', idx: i, x, y, k: o.k, top: o.top, tick: s.tick });
   return c;
@@ -163,6 +168,7 @@ export function stepClimb(s) {
     const lk = lookStep(c), sd = stepSide(s, i, c); // un regard par-dessus l'épaule (climb_look.js) ; de côté, glissade, jeté, saut du bas (climb_side.js)
     if (sd === SIDE_FALL) { fallFrom(s, i, c.h, 'slip'); continue; } else if (sd === SIDE_DROP) { fallFrom(s, i, Math.max(0, c.h - CLIMB.jump), 'jump'); continue; } else if (sd) continue;
     if (lk && c.ph === 'up') { c.st -= CLIMB.hang * LOOK.cost * DT; continue; } // il regarde : la montée attend
+    if (c.go > 0) { c.go--; continue; } // il va jusqu'au pied de la chose
     if (c.ph === 'up') {
       const d = Math.min(c.v * DT, c.top - c.h); c.h += d; c.st -= d * c.grip; c.m += d * c.grip;
       if (c.st <= 0) { fallFrom(s, i, c.h, 'spent'); continue; }
@@ -192,7 +198,7 @@ export function climbOver(s, i, dx, dy) {
       if ((qx === c.x0 && qy === c.y0) || s.blocked(qx, qy) || occupantAt(s, qx, qy, i) >= 0) return false;
       const from = [c.x0, c.y0]; setNpc(s, i, { gridX: qx, gridY: qy });
       w = siteAt(s, x, y, qx, qy); if (w && w.top > top) top = w.top; // de l'autre côté : par-dessus le parapet
-      c.x0 = qx; c.y0 = qy; c.x = x; c.y = y; c.top = c.h = top; c.ax = w ? r1((w.cz * -dx - w.cx * -dy) / Math.hypot(dx, dy)) : 0; c.px = w ? w.px : 0; c.pz = w ? w.pz : 0; c.stand = w ? w.stand : top; c.ph = 'down'; c.wait = 4 + k * 8; // le temps de passer le faîte
+      c.x0 = qx; c.y0 = qy; c.x = x; c.y = y; c.top = c.h = top; aim(c, w, top); c.ph = 'down'; c.wait = 4 + k * 8; // le temps de passer le faîte
       s.events.push({ t: 'climb_over', idx: i, k: c.k, town: c.town, room: c.room, from, to: [qx, qy], tick: s.tick });
       return true;
     }

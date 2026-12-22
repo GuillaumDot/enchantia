@@ -11,6 +11,7 @@ import { isOpen } from './doors.js';
 import { stepGates } from './gfx_gate.js';
 import { loadAsset } from './asset_manifest.js';
 import { cutLot } from './gfx_town.js';
+import { aloft } from './climb.js'; // qui grimpe la façade ne voit pas la maison s'ouvrir sous lui
 import { resolveSoundAsset } from './native_bridge.js';
 import { decorOf } from './decor.js';
 import { groundSmooth } from './loco.js'; // hauteur d'une case, exacte même hors de la fenêtre du relief
@@ -98,7 +99,7 @@ const uncut = (a) => { if (a.parts) cutLot(a, false); else a.userData.cut = fals
 export function stepInteriorFx(app, dt) {
   const ctx = app.ctx, s = app.state; if (!ctx || !s || s.playerIdx < 0 || typeof document === 'undefined') return null;
   const I = app.rooms || (app.rooms = { A: null, acc: 0 }), p = getNpc(s, s.playerIdx, P);
-  const at = roomAt(p.gridX, p.gridY), o = at ? null : roomByOut(p.gridX, p.gridY), r = at && at.in ? at : o && isOpen(s, o.id) ? o : null;
+  const at = roomAt(p.gridX, p.gridY), o = at || aloft(s, s.playerIdx) ? null : roomByOut(p.gridX, p.gridY), r = at && at.in ? at : o && isOpen(s, o.id) ? o : null;
   let A = I.A;
   if (A && A.r !== r) { A.dead = true; close(ctx, A); A = I.A = null; }
   if (r && !A) { A = I.A = open(ctx, r, s); resolveSoundAsset('door_creak')(); }
