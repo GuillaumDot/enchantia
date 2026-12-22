@@ -1,4 +1,4 @@
-// www/src/grid.js — GridCell4B 32 bits, Chunk LRU 16/36, Seed-Delta, éléments, clairance.
+// www/src/grid.js — GridCell4B 32 bits, chunks LRU remplis case par case, Seed-Delta, éléments, clairance.
 // Bits : 0-3 Surface | 4-6 Element | 7-9 MoistSnow | 10-11 Cover | 12-13 Height | 14-16 Light
 //        17-19 eau : 1 = gèle l'hiver ; hors eau : stade de reconquête 0-5 (wild.js) | 20-23 Flags (20 Occ, 21 Interact, 22 Route, 23 Interior) | 24-31 Duration/StructIdx
 import { hash2D } from './state.js';
@@ -67,24 +67,22 @@ function genCell(seed, x, y) {
   return pack(surf, 0, moist, cover, h, (r >> 8) & 7, surf === SURF.WATER ? (e >= 0.2 ? 1 : 0) : st, flags, 0); // bits 17-19 : eau = 1 si eau vive peu profonde (gèle l'hiver, climate.js), 0 lac ou mer ; sinon stade de reconquête
 }
 
-export function createChunkCache(seed, capacity = 16) {
-  return { seed: seed >>> 0, cap: capacity >= 36 ? 36 : 16, cs: CS, map: new Map(), order: [], edits: new Map(), active: new Set(), winter: false, sparse: null };
+// Un chunk se remplit case par case, à la première lecture (genCell est pure : même monde, dans n'importe quel ordre). Avant, une seule
+// case lue générait les 1 024 du chunk : 15 à 30 ms d'un coup, une image figée chaque fois qu'on changeait de chunk en marchant.
+export function createChunkCache(seed, capacity = 16) { // capacity : chunks gardés (8 Ko chacun)
+  return { seed: seed >>> 0, cap: Math.max(16, Math.min(256, capacity | 0)), cs: CS, map: new Map(), edits: new Map(), active: new Set(), winter: false, sparse: null, n: 0, lk: -1, la: null };
 }
 
+const NONE = -1; // case pas encore calculée (une vraie case est un entier positif de 32 bits)
 function chunk(c, cx, cy) {
-  const k = ((cx & 0xffff) << 16 | (cy & 0xffff)) >>> 0;
-  let a = c.map.get(k);
-  if (a) {
-    const i = c.order.indexOf(k);
-    if (i !== c.order.length - 1) { c.order.splice(i, 1); c.order.push(k); }
-    return a;
+  const k = (cx + 4096) * 8192 + cy + 4096; if (k === c.lk) return c.la; // presque toujours le même chunk que la lecture d'avant
+  let e = c.map.get(k);
+  if (!e) {
+    if (c.map.size >= c.cap) { let ok = 0, ou = Infinity; for (const [q, o] of c.map) if (o.u < ou) { ou = o.u; ok = q; } c.map.delete(ok); } // le moins récemment lu
+    c.map.set(k, e = { a: new Float64Array(CS * CS).fill(NONE), u: 0 });
   }
-  a = new Uint32Array(CS * CS);
-  const ox = cx * CS, oy = cy * CS;
-  for (let y = 0; y < CS; y++) for (let x = 0; x < CS; x++) a[y * CS + x] = genCell(c.seed, ox + x, oy + y);
-  c.map.set(k, a); c.order.push(k);
-  while (c.order.length > c.cap) c.map.delete(c.order.shift());
-  return a;
+  e.u = ++c.n; c.lk = k; c.la = e.a;
+  return e.a;
 }
 
 const ekey = (x, y) => (((x & 0xffff) << 16) | (y & 0xffff)) >>> 0;
@@ -92,28 +90,10 @@ const ekey = (x, y) => (((x & 0xffff) << 16) | (y & 0xffff)) >>> 0;
 export function getCell(c, x, y) {
   const k = ekey(x, y), e = c.edits.get(k);
   if (e !== undefined) return e;
-  const cx = Math.floor(x / CS), cy = Math.floor(y / CS);
-  const ck = ((cx & 0xffff) << 16 | (cy & 0xffff)) >>> 0;
-  if (c.sparse && !c.map.has(ck)) { // peuplement : une case isolée ne coûte plus un chunk entier
-    let v = c.sparse.get(k);
-    if (v === undefined) c.sparse.set(k, v = genCell(c.seed, x, y));
-    return v;
-  }
-  if (!c.map.has(ck)) { // loin des chunks en cache (charrette sur une route lointaine, bête hors de vue) : case seule, tant que le chunk n'est pas
-    const M = c.one || (c.one = { v: new Map(), n: new Map() }), m = (M.n.get(ck) | 0) + 1; // lu assez souvent pour valoir d'être généré
-    if (m < ONE.hits) {
-      if (M.v.size > ONE.cells) { M.v.clear(); M.n.clear(); }
-      M.n.set(ck, m); let v = M.v.get(k);
-      if (v === undefined) M.v.set(k, v = genCell(c.seed, x, y));
-      return v;
-    }
-    M.n.delete(ck);
-  }
-  return chunk(c, cx, cy)[(y - cy * CS) * CS + (x - cx * CS)];
+  const cx = Math.floor(x / CS), cy = Math.floor(y / CS), a = chunk(c, cx, cy), i = (y - cy * CS) * CS + (x - cx * CS), v = a[i];
+  return v === NONE ? (a[i] = genCell(c.seed, x, y)) : v;
 }
-const ONE = { hits: 160, cells: 40000 }; // un chunk = 1024 cases : on le génère quand on y a déjà lu 160 cases, jamais pour trois pas d'une charrette
-// Lecture clairsemée : tant qu'elle est ouverte, une case hors des chunks en cache est calculée seule (même valeur, genCell est pure).
-// Le peuplement du monde lit ~800 cases dans ~70 chunks : 105 chunks générés (400 ms) deviennent 800 cases (3 ms).
+// Lecture clairsemée (peuplement, recherches lointaines) : chaque case est de toute façon calculée seule ; le drapeau reste, ses lecteurs le testent.
 getCell.sparse = (c, on) => { c.sparse = on ? new Map() : null; };
 // Indice de structure d'une case (1..255, 0 = aucune). Les bits 24-31 sont la durée de l'élément quand il y en a un (grisou, feu, sang…) :
 // les lire comme une structure faisait surgir un bloc brun de 3 m sur le rocher fouillé (render3d) et trompait collisions, prises, portes.

@@ -20,7 +20,7 @@ import { LORE, loreFor, learnLore } from './lore.js';
 import { MEET, hear } from './npc_meet.js';
 
 const FL = MATH_CAPS.FLAGS, N = {}, M = {}, H = {};
-export const CROSS = Object.freeze({ every: 10, near: 2, again: 360, max: 60, odds: 3, rumor: 30, glide: 3, cap: 20 }); // minutes, cases, minutes avant de recauser, paires par tournée, 1 chance sur 3, avis fort, pas, plafond du ouï-dire
+export const CROSS = Object.freeze({ every: 10, near: 2, again: 360, max: 60, step: 2, odds: 3, rumor: 30, glide: 3, cap: 20 }); // minutes, cases, minutes avant de recauser, paires par tournée, paires qui causent à chaque pas, 1 chance sur 3, avis fort, pas, plafond du ouï-dire
 const CHATTY = { jovial: 2, curious: 2, gentle: 1, dreamy: 1, greedy: 1, hot: 1, wary: -1, grim: -1, stoic: -1 };
 const STILL = /^(sleep|mourn|busy|rest|shelter|hide)$/;
 const g = (f, m, w) => (f ? w : m);
@@ -30,10 +30,17 @@ const ok = (s, i, n) => n.bitFlags & FL.ALIVE && !(n.bitFlags & (FL.BEAST | FL.A
 const says = (s, a, b, t) => tellOf(s, a, t, b).v === 'tell';
 const minute = (s) => s.day * 1440 + (s.minute | 0);
 
-// Une tournée (toutes les CROSS.every minutes de jeu) : les paires à portée de voix, une causerie au plus par personne. Rend le nombre de choses passées.
+// Une tournée (toutes les CROSS.every minutes de jeu) : les paires à portée de voix, une causerie au plus par personne. Les paires sont
+// formées d'un coup, puis causent à raison de CROSS.step par pas de simulation (soixante d'un coup figeaient l'image 20 à 40 ms).
+// Rend le nombre de choses passées à ce pas.
 export function stepCross(s, clk) {
-  if (!clk || (s.minute | 0) % CROSS.every || s.combat) return 0;
-  const B = new Map(), C = cx(s), now = minute(s), busy = new Set(); let pairs = 0, done = 0;
+  const Q = s._cxq || (s._cxq = []); let done = 0; if (s.combat) { Q.length = 0; return 0; }
+  if (clk && !((s.minute | 0) % CROSS.every)) pairUp(s, Q);
+  for (let k = 0; k < CROSS.step && Q.length; k++) { const b = Q.pop(), a = Q.pop(); if (ok(s, a, getNpc(s, a, N)) && ok(s, b, getNpc(s, b, N))) done += cross(s, a, b); } // entre-temps, l'un a pu mourir ou s'endormir
+  return done;
+}
+function pairUp(s, Q) {
+  const B = new Map(), C = cx(s), now = minute(s), busy = new Set(); let pairs = 0; Q.length = 0;
   const N0 = s.npcCount, off = N0 ? ((now / CROSS.every) * 131) % N0 : 0; // chaque tournée commence ailleurs : tout le monde a son tour
   for (let z = 0; z < N0; z++) { const i = (z + off) % N0, n = getNpc(s, i, N); if (!ok(s, i, n)) continue; const k = ((n.gridX >> 2) + 1024) * 4096 + (n.gridY >> 2) + 1024; (B.get(k) || B.set(k, []).get(k)).push(i, n.gridX, n.gridY); }
   if (C.size > 4096) for (const [k, t] of C) if (now - t > CROSS.again) C.delete(k);
@@ -43,10 +50,9 @@ export function stepCross(s, clk) {
       const a = A[u]; if (busy.has(a)) continue;
       const b = mate(s, B, bx, by, a, A[u + 1], A[u + 2], busy, C, now); if (b < 0) continue;
       pairs++; busy.add(a); busy.add(b); C.set(Math.min(a, b) * 4096 + Math.max(a, b), now);
-      done += cross(s, a, b);
+      Q.push(a, b);
     }
   }
-  return done;
 }
 // Le voisin libre le plus proche de a (dans sa case et les huit autour) avec qui il n'a pas causé depuis CROSS.again minutes, si l'envie y est.
 function mate(s, B, bx, by, a, ax, ay, busy, C, now) {

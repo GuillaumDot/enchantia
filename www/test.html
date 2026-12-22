@@ -2809,10 +2809,12 @@ await test('Fluidité : résolution adaptative, écran à 30 images, êtres hors
   assert(/layers\.mask = -1/.test(gp), 'lumières sur toutes les couches : programmes stables entre les passes');
   assert(/d2 > FAR2 && !mesh\.visible/.test(life) && /ctx\.basePR \* k/.test(r3), 'vie des PNJ lointains au repos, échelle appliquée au rendu');
   const C = await import(SRC + 'sim_core.js'), s = createWorldState(77); M.collide.installCollide(s, M.grid.getCell);
-  let gen = 0; const set = s.grid.map.set.bind(s.grid.map); s.grid.map.set = (k, v) => { gen++; return set(k, v); };
-  C.populateWorld(s, { name: 'Vif' }); assert(gen <= 12 && s.grid.sparse === null && s.npcCount > 250, 'chunks générés au peuplement : ' + gen);
+  const filled = (g) => { let n = 0; for (const e of g.map.values()) for (const v of e.a) if (v !== -1) n++; return n; };
+  C.populateWorld(s, { name: 'Vif' }); const gen = filled(s.grid); assert(gen < 40000 && s.grid.sparse === null && s.npcCount > 250, 'cases calculées au peuplement : ' + gen);
   const g2 = M.grid.createChunkCache(77), x = s.start.x, y = s.start.y; M.grid.getCell.sparse(g2, true); const v = M.grid.getCell(g2, x, y); M.grid.getCell.sparse(g2, false);
-  assert(g2.map.size === 0 && v === M.grid.getCell(g2, x, y), 'case isolée = case du chunk');
+  assert(filled(g2) === 1 && v === M.grid.getCell(g2, x, y), 'une case lue = une case calculée');
+  const g3 = M.grid.createChunkCache(77, 16), g4 = M.grid.createChunkCache(77, 16); let same = 1; for (let k = 0; k < 900; k++) { const a = x + ((k * 37) % 97), b = y + ((k * 53) % 89); M.grid.getCell(g3, a, b); M.grid.getCell(g4, x + (((899 - k) * 37) % 97), y + (((899 - k) * 53) % 89)); }
+  for (let k = 0; k < 900; k++) { const a = x + ((k * 37) % 97), b = y + ((k * 53) % 89); if (M.grid.getCell(g3, a, b) !== M.grid.getCell(g4, a, b)) same = 0; } assert(same && g3.map.size <= 16, 'l\'ordre des lectures ne change pas le monde, cache borné');
   const main = await src('main'); assert(/createPerfMonitor\.hz = /.test(main) && !/Object\.values|\.map\(|\.filter\(/.test(main.slice(main.indexOf('function hudView'), main.indexOf('const IDLE'))), 'cadence mesurée au titre, HUD sans allocation');
 });
 await test('Ouverture diégétique : création dans le monde vivant, besoins figés, rien de sauvegardé avant « Commencer », micro-indices une seule fois', async () => {
@@ -10036,7 +10038,7 @@ await test('Les habitants s\'échangent vraiment des infos en se croisant : nouv
   assert(X.cross(s, a2, b2) && s._mt.q.length >= 2 && s._mt.q[0].i === a2 && Td.heroKnows(s, t2.i), 'le héros à deux pas entend la réplique et la retient');
   if (d !== undefined) { s.ext[d].tmp = 2; const t3 = Td.birth(s, 'missing', { a: [a], lv: 2 }); TC.give(s, d, t3.i); X.cross(s, d, b); assert(R.tellOf(s, d, 'news', b).v !== 'tell' && !TC.carried(s, b).includes(t3.i), 'le méfiant ne dit rien à l\'inconnu d\'un autre bourg'); }
   const t4 = Td.birth(s, 'missing', { a: [a], lv: 2 }); const t5 = Td.birth(s, 'missing', { a: [c], lv: 2 }); TC.give(s, b, t5.i); TC.give(s, b, t4.i); setNpc(s, b, { gridX: 300, gridY: 300 }); setNpc(s, c, { gridX: 301, gridY: 300 }); s.minute = 610; // à l'écart : personne d'autre à portée de voix
-  assert(X.stepCross(s, 0) === 0, 'rien hors des tournées'); for (let k = 0; k < 12 && !TC.carried(s, c).includes(t4.i); k++) { X.stepCross(s, 1); s.minute += 10; } // une seule tournée suffit : chacun dit ce que l'autre ignore
+  assert(X.stepCross(s, 0) === 0, 'rien hors des tournées'); for (let k = 0; k < 12 && !TC.carried(s, c).includes(t4.i); k++) { X.stepCross(s, 1); const q = s._cxq.length; X.stepCross(s, 0); assert(s._cxq.length <= Math.max(0, q - 2 * X.CROSS.step), 'les paires causent quelques-unes par pas, jamais toutes dans la même image'); for (let z = 0; z < 60; z++) X.stepCross(s, 0); s.minute += 10; } // une seule tournée suffit : chacun dit ce que l'autre ignore
   assert(TC.carried(s, c).includes(t4.i), 'la tournée des passants : toutes les 10 minutes, ceux qui se croisent causent');
   assert(!TC.carried(s, c).includes(t5.i), 'on ne vient pas annoncer à quelqu\'un sa propre disparition');
   assert(/stepCross\(s, clk\)/.test(await src('sim_core')), 'branché dans simTick');
