@@ -99,7 +99,7 @@ export function installSim(s) {
   if (s.simOn) return s;
   passTime.more = (st, m) => { stepHearths.pass(st, m); stepElemTime.pass(st, m); }; // sommeil, attente : le feu brûle, qui veille le nourrit (hearth.js)
   if (s.w) delete s.w.jq; // parties v22.4 : quotas de métier, remplacés par l'objectif du patron
-  for (let i = 0; i < s.npcCount; i++) { const e = s.ext[i]; if (e && e.bedAt) { delete e.bedAt; const n = getNpc(s, i, {}); setNpc(s, i, { bitFlags: n.bitFlags & ~MATH_CAPS.FLAGS.ASLEEP }); } } // parties v22.5 : héros resté « allongé » pour toujours
+  for (let i = 0; i < s.npcCount; i++) { const e = s.ext[i]; if (e) { delete e.chatDay; delete e.helpDay; } if (e && e.bedAt) { delete e.bedAt; const n = getNpc(s, i, {}); setNpc(s, i, { bitFlags: n.bitFlags & ~MATH_CAPS.FLAGS.ASLEEP }); } } // parties v22.5 : héros resté « allongé » pour toujours
   installSociety(s);
   installProgress(s); // la pratique écoute les événements du cœur (s.taps, practice.js)
   if (!s.taps.includes(feedSociety)) s.taps.push(feedSociety); // les actes du héros, vus ou non : même écoute (society.js), donc aussi sous Node

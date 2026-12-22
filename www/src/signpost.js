@@ -5,6 +5,7 @@
 import { SETTLEMENTS, ROADS } from './settlement.js';
 import { SITES } from './settle_sites.js';
 import { bearingTo, fmtDist, setWaypoint } from './map_data.js';
+import { transientOf } from './climate.js';
 
 const DIRS = ['Nord', 'Nord-Est', 'Est', 'Sud-Est', 'Sud', 'Sud-Ouest', 'Ouest', 'Nord-Ouest'], AB = ['N', 'NE', 'E', 'SE', 'S', 'SO', 'O', 'NO']; // AB = boussole
 const ARROW = ['↑', '↗', '→', '↘', '↓', '↙', '←', '↖'];
@@ -50,9 +51,10 @@ function destsOf(host, x, y) { // routes qui partent du lieu (bourg relié par R
   return out;
 }
 
-// Tous les panneaux du monde : { x, y (case), host: {key,name}|null, dests:[{key,name,kind,x,y,by,len}] }.
-export function signposts() {
-  if (LIST) return LIST;
+// Tous les panneaux du monde : { x, y (case), host: {key,name}|null, dests:[{key,name,kind,x,y,by,len}] }. Avec s, ceux qu'on a plantés depuis
+// (chantier public, panneau du héros) s'y ajoutent : ils indiquent les mêmes lieux que les anciens.
+export function signposts(s) {
+  if (LIST) return s ? LIST.concat(planted(s)) : LIST;
   LIST = [];
   for (const t of PLACES()) for (const p of t.props || []) {
     if (p.k !== 'signpost') continue;
@@ -62,13 +64,21 @@ export function signposts() {
     if (fork) { const i = dests.findIndex((d) => d.key === t.key); if (i >= 0) dests.splice(i, 1); dests.unshift({ key: t.key, name: t.name, kind: t.kind, x: t.x, y: t.y, by: 'path', len: pathLen(t.path, p.fork) + Math.hypot(t.x - t.path[0], t.y - t.path[1]) }); } // jusqu'au coeur du lieu : le sentier s'arrête au bord de sa place
     LIST.push({ x, y, fork: fork ? { key: t.key, name: t.name } : null, host: host && { key: host.key, name: host.name, kind: host.kind }, dests });
   }
-  return LIST;
+  return s ? LIST.concat(planted(s)) : LIST;
+}
+function planted(s) {
+  const T = transientOf(s), S = s.structures || []; let c = T.signB;
+  if (!c || c.n !== S.length) {
+    c = T.signB = { n: S.length, L: [] };
+    for (const st of S) { if (st.kind !== 'signpost') continue; const h = SETTLEMENTS[st.town] || hostOf(st.x, st.y); c.L.push({ x: st.x, y: st.y, st, fork: null, host: h && { key: h.key, name: h.name, kind: h.kind }, dests: destsOf(h, st.x, st.y) }); }
+  }
+  return c.L.filter((g) => !g.st.broken && !g.st.taken);
 }
 
 // Panneau à portée du joueur (case + voisines) -> intention { kind:'sign', label, name, x, y, dist, sign, menu, text }.
 export function findSignpost(s, p) {
   let best = null, bd = 99;
-  for (const g of signposts()) { const d = Math.max(Math.abs(g.x - p.gridX), Math.abs(g.y - p.gridY)); if (d <= NEAR && d < bd) { bd = d; best = g; } }
+  for (const g of signposts(s)) { const d = Math.max(Math.abs(g.x - p.gridX), Math.abs(g.y - p.gridY)); if (d <= NEAR && d < bd) { bd = d; best = g; } }
   if (!best) return null;
   const lines = readSign(best);
   return { kind: 'sign', label: 'Lire', name: 'Panneau', x: best.x, y: best.y, dist: Math.round(bd), sign: best,
@@ -88,7 +98,7 @@ export function readSign(g) {
 
 // Choix d'une destination (opt 'go_<clé>') : objectif suivi par la boussole et la carte. Sans choix : simple lecture.
 export function useSignpost(s, it, opt) {
-  const g = it.sign || signposts().find((q) => q.x === it.x && q.y === it.y);
+  const g = it.sign || signposts(s).find((q) => q.x === it.x && q.y === it.y);
   if (!g) return { ok: false, text: 'Plus de panneau ici.' };
   const key = (opt || '').startsWith('go_') ? opt.slice(3) : null, d = key && g.dests.find((q) => q.key === key);
   if (!d) { const r = readSign(g).rows; return { ok: true, text: r.length ? r.map((q) => `${q.arrow} ${q.name} ${q.dist}`).join(' · ') : 'Illisible.' }; }

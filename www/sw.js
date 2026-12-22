@@ -95,7 +95,7 @@ MODULES.push('job_world', 'gfx_plots'); // Métiers réels
 MODULES.push('build_world'); // construction
 MODULES.push('body_col'); // collisions corps
 MODULES.push('room_profile'); // interiors
-MODULES.push('talk_read'); // dialogue lecture
+MODULES.push('talk_read', 'talk_css'); // dialogue lecture
 MODULES.push('wild_adopt'); // faune : parties v22.3 à v22.5
 MODULES.push('farm_crop'); // champs de blé
 MODULES.push('hearth', 'sense_react', 'work_hero', 'hero_work_fx', 'work_act'); // moteur v22.2 branché

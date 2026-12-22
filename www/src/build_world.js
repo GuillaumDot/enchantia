@@ -10,7 +10,6 @@ import { heightAt } from './relief.js';
 import { SETTLEMENTS, townCell, TC } from './settlement.js';
 import { placeModule } from './building.js';
 import { townOf, townTake, stockOf } from './economy.js';
-import { placeName } from './repute.js';
 
 const OCC = 1 << 20, N = {}, FL = MATH_CAPS.FLAGS;
 // hours : durée en heures de travail ; plank : planches du bourg ; from, to : heures ouvrées ; sites : chantiers ouverts à la fois sur l'île ;
@@ -59,9 +58,9 @@ export function openSite(s, tid) {
 }
 
 function finish(s, q) {
-  const B = bldOf(s), t = placeName(q.tid); B.sites = B.sites.filter((o) => o !== q);
+  const B = bldOf(s); B.sites = B.sites.filter((o) => o !== q);
   const r = placeModule(s, -1, q.kind, q.x, q.y, { free: true }); if (!r.ok) return null; // la place a été prise entre-temps
-  const st = s.structures[r.sidx - 1]; if (q.kind === 'signpost') st.text = `${t}. Que le passant y trouve à boire et un toit.`; st.town = q.tid; delete s.ext[-1];
+  const st = s.structures[r.sidx - 1]; st.town = q.tid; delete s.ext[-1];
   s.events.push({ t: 'built', kind: q.kind, x: q.x, y: q.y, tid: q.tid, tick: s.tick }); return st;
 }
 // Une heure d'ouvrage. Retourne { done, pct }.

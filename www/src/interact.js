@@ -8,14 +8,13 @@ import { resolveDoorAction } from './combat.js';
 import { dropAt, pileAt, findPile, lookOf } from './ground.js'; import { aimAt } from './act_rank.js';
 import { openLoot, takeLoot } from './loot.js';
 import { itemInfo } from './inventory.js';
-import { findMobAction, useMob } from './interact_more.js';
 import { buildInfo, helpSite } from './build_world.js'; import { townTake } from './economy.js';
 
 const FL = MATH_CAPS.FLAGS, P = {}, N = {}, OCC = 1 << 20, INT = 1 << 21;
 const NAME = { meat: 'viande', pelt: 'fourrure', hide: 'peau', tusk: 'défense', fat: 'graisse', antler: 'bois de cerf', scale: 'écaille', heart: 'cœur',
   relic: 'relique', ore_silver: 'minerai d\'argent', bones: 'ossements', bread: 'pain', bandage: 'bandage', torch: 'torche', copper: 'cuivre',
   dagger_iron: 'dague en fer', herb: 'herbe médicinale', stone: 'pierre', plank: 'planche', mushroom: 'champignon', arrow: 'flèche', rope: 'corde' };
-const PRI = { pickup: 0, chest: 1, door: 2, bed: 2, rest: 3, mob: 3, grave: 4 };
+const PRI = { pickup: 0, chest: 1, door: 2, rest: 3, store: 3, site: 3, grave: 4 };
 const DROPS = [['herb', 2], ['stone', 3], ['plank', 2], ['mushroom', 1], ['rope', 1]];
 const ext = (s, i) => s.ext[i] || (s.ext[i] = { perks: [], traits: [], inv: {}, gear: { weapon: 'fists', armor: null }, spells: {}, points: 0 });
 const lootText = (o) => Object.keys(o).map((k) => `${o[k]} ${NAME[k] || itemInfo(k).label.toLowerCase().replace(/_/g, ' ')}`).join(', '); // le nom du Sac, pas la clé (« épée de fer », pas « sword iron »)
@@ -97,34 +96,29 @@ findWorldObject.all = (s, p) => {
     let it = null;
     if (st.kind === 'chest' && st.inv && Object.keys(st.inv).length) it = { kind: 'chest', label: 'Fouiller', name: 'Coffre' };
     else if ((st.kind === 'door_wood' || st.kind === 'door' || st.kind === 'castle_gate') && d === 1) it = { kind: 'door', label: st.open ? 'Fermer' : st.locked ? 'Verrouillée' : 'Ouvrir', name: st.kind === 'castle_gate' ? 'Portail' : 'Porte' };
-    else if (st.kind === 'wood_pile' && d === 1) it = { kind: 'rest', sub: 'wood', label: 'Prendre du bois', name: 'Réserve de bois' };
-    else if (st.kind === 'signpost' && d <= 1) it = { kind: 'grave', label: 'Lire', name: 'Panneau' };
+    else if (st.kind === 'wood_pile' && d === 1) it = { kind: 'store', label: 'Prendre du bois', name: 'Réserve de bois' };
     else if (st.kind === 'campfire') it = st.out ? { kind: 'rest', label: 'Rallumer le feu', name: 'Feu éteint' } : { kind: 'rest', label: 'Se reposer', name: 'Feu de camp' };
     else if (st.kind === 'grave') it = { kind: 'grave', label: 'Lire', name: 'Tombe' }; // un héros d'avant repose ici (dynasty.js)
     if (it) L.push(Object.assign(it, { sidx: i + 1, x: st.x, y: st.y, dist: d }));
   }
   for (let dy = -1; dy <= 1; dy++) for (let dx = -1; dx <= 1; dx++) {
     const q = buildInfo(s, p.gridX + dx, p.gridY + dy);
-    if (q) L.push({ kind: 'rest', sub: 'site:' + q.id, label: 'Bâtir', name: 'Chantier', x: q.x, y: q.y, dist: Math.max(Math.abs(dx), Math.abs(dy)), sidx: 0 });
+    if (q) L.push({ kind: 'site', id: q.id, label: 'Bâtir', name: 'Chantier', x: q.x, y: q.y, dist: Math.max(Math.abs(dx), Math.abs(dy)), sidx: 0 });
   }
-  const m = findMobAction(s, p); if (m) L.push(m);
   const g = findPile(s, p); // objets au sol : un objet seul se ramasse, un tas s'ouvre (fenêtre de fouille)
   if (g) L.push(Object.assign(g, { label: g.units === 1 ? 'Ramasser' : 'Fouiller', name: pileName(pileAt(s, g.x, g.y)) }));
   return L;
 };
 
 // Exécute l'action sur l'objet ; { ok, text, clip?, loot? }. Le clip du joueur est joué par fx_router (door/chest) ou par l'appelant.
-export function useWorldObject(s, idx, it, opt) {
+export function useWorldObject(s, idx, it) {
   handlers(s);
-  if (it.kind === 'mob') return useMob(s, idx, it, opt);
   if (it.kind === 'pickup') { // tout le tas d'un geste (sans écran) ; à l'unité : fenêtre de fouille (loot.js)
     const pile = pileAt(s, it.x, it.y); if (!pile) return { ok: false, text: 'Plus rien ici.' };
     const got = takeLoot(s, idx, openLoot(s, { ref: pile, x: pile.x, y: pile.y })).got;
     return { ok: true, text: '+ ' + lootText(got), loot: got, clip: 'loot_chest' };
   }
-  if (it.kind === 'rest' && typeof it.sub === 'string' && it.sub.startsWith('site:')) {
-    return s.combat ? { ok: false, text: 'Pas le moment !' } : helpSite(s, idx, Number(it.sub.slice(5)));
-  }
+  if (it.kind === 'site') return s.combat ? { ok: false, text: 'Pas le moment !' } : helpSite(s, idx, it.id); // un coup de main au chantier public (build_world.js)
   const st = s.structures[(it.sidx | 0) - 1];
   if (!st || st.broken || st.taken) return { ok: false, text: 'Plus rien ici.' };
   if (it.kind === 'door') {
@@ -136,12 +130,12 @@ export function useWorldObject(s, idx, it, opt) {
     const r = dispatchIntent(s, { type: 'chest', idx, sidx: it.sidx });
     return r && r.ok && !r.empty ? { ok: true, text: 'Coffre : ' + lootText(r.loot), loot: r.loot } : { ok: false, text: 'Le coffre est vide.' };
   }
+  if (it.kind === 'store') { // la réserve du bourg se vide pour de bon ; la tienne rend les bûches qu'elle contient
+    const e = ext(s, idx), own = st.town === undefined, ok = own ? (st.logs ?? 4) > 0 : townTake(s, st.town, 'wood', 1); if (!ok) return { ok: false, text: 'Il ne reste plus une bûche.' };
+    if (own) st.logs = (st.logs ?? 4) - 1; e.inv.log = (e.inv.log | 0) + 1; return { ok: true, text: '+ 1 bûche prise dans la réserve.', clip: 'loot_chest' };
+  }
   if (it.kind === 'rest') {
     const n = getNpc(s, idx, N);
-    if (it.sub === 'wood') { // la réserve du bourg se vide pour de bon ; la tienne rend les bûches qu'elle contient
-      const e = ext(s, idx), own = st.town === undefined, ok = own ? (st.logs ?? 4) > 0 : townTake(s, st.town, 'wood', 1); if (!ok) return { ok: false, text: 'Il ne reste plus une bûche.' };
-      if (own) st.logs = (st.logs ?? 4) - 1; e.inv.log = (e.inv.log | 0) + 1; return { ok: true, text: '+ 1 bûche prise dans la réserve.', clip: 'loot_chest' };
-    }
     if (s.combat) return { ok: false, text: 'Pas le moment !' };
     setNpc(s, idx, { cold: Math.max(0, n.cold - 60) }); // le feu réchauffe ; seul le sommeil chasse la fatigue (body.js)
     return { ok: true, text: n.cold > 20 ? 'Tu te réchauffes au feu.' : 'La chaleur du feu te fait du bien.', clip: 'sit_ground' };

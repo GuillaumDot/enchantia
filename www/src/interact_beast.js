@@ -6,13 +6,14 @@ import { updateFieldGuide } from './explore.js';
 import { stepSquad } from './squad.js';
 import { tameInfo, feedWild, feedPet, petBeast, doTrick, foodFr } from './taming.js';
 import { RATION, barnOf, deliverHay } from './fodder.js';
-import { steedMenu, steedUse } from './steed.js'; import { aimAt } from './act_rank.js'; import { moreBeastChoices, moreBeastUse } from './interact_more.js';
+import { steedMenu, steedUse } from './steed.js'; import { aimAt, PRIO } from './act_rank.js'; import { isThreat } from './threat.js'; import { canShoo, shooBeast } from './interact_more.js';
 
 const FL = MATH_CAPS.FLAGS, N = {};
 const KIND = ['wolf', 'boar', 'bear', 'stag'], FR = ['Loup', 'Sanglier', 'Ours', 'Cerf'];
 const PET = ['Croc', 'Brume', 'Cendre', 'Givre', 'Suie', 'Orage'];
 const LORE = ['chasse en meute, attaque à vue. Nourri de viande, il peut s\'attacher à toi.', 'charge tête baissée. Il raffole de champignons et de baies ; la viande le détourne un temps.',
   'puissant et solitaire. Le miel et le poisson l\'adoucissent, mais il faut du métier pour le lier.', 'fuit à l\'approche. Accroupis-toi pour l\'approcher ; des baies offertes l\'apprivoisent.'];
+const SHOO = [{ k: 'shoo', label: 'La chasser d\'un cri' }];
 const cheb = (a, b) => Math.max(Math.abs(a.gridX - b.gridX), Math.abs(a.gridY - b.gridY));
 const ext = (s, i) => s.ext[i] || (s.ext[i] = { perks: [], traits: [], inv: {}, gear: { weapon: 'fists', armor: null }, spells: {}, points: 0 });
 
@@ -41,11 +42,13 @@ export function findBeastAction(s, p) {
       it = { sub: 'pet', label: 'Caresser ' + petName(n), menu };
     } else if (!e.tamed && x && (x.food || (meat && x.kind !== 'stag')) && d <= (x.kind === 'stag' ? 4 : 3)) {
       const tame = x.food && x.skilled ? [{ k: 'tame', label: `Apprivoiser (${foodFr(x.food)})` }] : [{ k: 'lure', label: x.food ? `Amadouer (${foodFr(x.food)})` : 'Lancer de la viande' }];
-      it = { sub: 'attack', label: 'Attaquer …', menu: [{ k: 'attack', label: 'Attaquer' }].concat(tame, moreBeastChoices(s, i, d)) }; // bête sauvage + interactions enrichies
+      it = { sub: 'attack', label: 'Attaquer …', menu: [{ k: 'attack', label: 'Attaquer' }].concat(tame, canShoo(s, i, d) ? SHOO : []) }; // bête sauvage : Attaquer d'abord, Amadouer ensuite (Guigui, 2026-12-17), la chasser d'un cri
     } else if (hay && d <= 1 && RATION[e.kind] && !e.tamed) { // bête domestique : un peu de foin, ou toute la botte à la grange de son bourg
       const b = barnOf(s, e); it = { sub: 'feed', label: 'Donner du foin', menu: [{ k: 'hay', label: 'Donner du foin' }].concat(b >= 0 ? [{ k: 'barn', label: 'Déposer le foin à la grange' }] : []) };
-    } else if (v === 3 && !e.kind && d <= 4 && !(s.guide.beast & 8)) it = { sub: 'observe', label: 'Observer le cerf', menu: [{ k: 'observe', label: 'Observer' }].concat(moreBeastChoices(s, i, d)) };
-    else if (!e.tamed && d <= 4) it = { sub: 'observe', label: 'Observer ' + (FR[v] || 'la bête'), menu: moreBeastChoices(s, i, d) };
+    } else if (v === 3 && !e.kind && d <= 4 && !(s.guide.beast & 8)) it = { sub: 'observe', label: 'Observer le cerf', menu: [{ k: 'observe', label: 'Observer' }] };
+    else if (d <= 3 && canShoo(s, i, d)) { // rien à lui offrir : l'attaquer ou la chasser ; elle passe avant le reste si elle menace, après tout si elle ne fait que passer
+      it = { sub: 'attack', label: 'Attaquer …', menu: [{ k: 'attack', label: 'Attaquer' }].concat(SHOO) }; if (!isThreat(getNpc(s, i, N), s, i)) it.tier = PRIO.world;
+    }
     const a = it ? aimAt(p, n.gridX, n.gridY) : 99; if (a < bd) { bd = a; best = Object.assign(it, { kind: 'beast', idx: i, dist: d }); } // la bête visée (act_rank.js)
   }
   return best;
@@ -55,7 +58,8 @@ const heart = (s, i, r) => (useBeast.heart && r && r.ok ? useBeast.heart(s, i, r
 export function useBeast(s, idx, it, opt) {
   const i = it.idx, n = getNpc(s, i, N), v = n.beastVar & 3, e = ext(s, i), o = opt || it.menu[0].k;
   if (!(n.bitFlags & FL.ALIVE)) return { ok: false, text: 'Trop tard.' };
-  const mo = (useBeast.more && useBeast.more(s, idx, i, o)) || moreBeastUse(s, idx, i, o); if (mo) return mo;
+  const mo = useBeast.more && useBeast.more(s, idx, i, o); if (mo) return mo;
+  if (o === 'shoo') return shooBeast(s, idx, i);
   if (it.sub === 'steed') return steedUse(s, i, o);
   if ((o === 'observe' || o === 'lure' || o === 'tame') && !e.kind && !e.boss) updateFieldGuide(s, 'beast', KIND[v]);
   if (o === 'observe') return heart(s, i, { ok: true, text: `${FR[v]} : ${LORE[v]} (Bestiaire)` });
