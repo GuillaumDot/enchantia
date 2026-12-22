@@ -10,8 +10,8 @@
 import * as THREE from '../vendor/three.module.min.js';
 import { ANIM_HOOKS } from './anim_blend.js';
 import './anim_inert.js'; // ses crochets d'abord : on les enchaîne
-import { gripOf, kindOf, shieldKind, workTool, rankFam, wobble } from './grip.js';
-import { toolMesh } from './gfx_grip_tools.js';
+import { gripOf, kindOf, shieldKind, rankFam, wobble } from './grip.js';
+import { toolMesh } from './gfx_grip_tools.js'; import { toolNow, fadeIn, fadeOut, fadeStep } from './tool_hold.js'; // l'outil gardé le temps d'un souffle ou d'une phrase, son fondu
 import { heftGrip, heftKit, lagOne, lagAxis, shieldDrop, holdTorch, hang, carryUp } from './gfx_grip_heft.js'; // le poids de l'objet : inertie, pointe qui tombe, torche, lanterne
 import { reachKit, reachStep, reachPose } from './gfx_reach.js'; // dégainer, rengainer : la main sur l'objet rangé
 import { ask } from './carry_links.js';
@@ -141,9 +141,9 @@ function rigLast(R, L, u, dt, mesh) {
   const busyL = u.reach && u.reach.hand === 'L', F = R.flow, act = F && F.act && !F.act.out;
   G.sw += ((F && F.lc && F.lc.fight > 0.5 && !act ? 1 : 0) - G.sw) * Math.min(1, dt * 6); if (u.guard !== G.gn) { G.gn = u.guard; const d = /_(hi|l|r)$/.exec(u.guard || ''); G.gd = d ? SHD[d[1]] : null; } // en garde, sans geste en cours ; tournée vers la menace
   if ((e1 && (!e1.g.one || e1.torch)) || (e2 && (e2.g.strap || e2.torch))) L.root.updateWorldMatrix(true, true);
-  if (e1) { const up = !e1.torch && !!carryUp.how(e1.g.kind); // arme longue : au repos elle se porte d'une main, droite ou sur l'épaule
+  if (e1) { const hd = e1.work && !!carryUp.tool(e1.g.kind) && !!(G.hld || G.up), up = !e1.torch && (hd || !!carryUp.how(e1.g.kind)); // arme longue : au repos elle se porte d'une main, droite ou sur l'épaule ; le long outil aussi, le temps d'un souffle (tool_hold.js)
     if (e1.torch) holdTorch(e1, G, B, L, mesh, u, dt, act && F.act.D.mask.ar) || oneHand(e1, G); else if (e1.g.hang) hang(e1, G, mesh, dt, u); else if (e1.g.one || busyL || rw & 1 || (up && G.up > 0.99)) oneHand(e1, G); else twoHand(e1, G, B, L, mesh, up ? 1 - (G.up || 0) : 1);
-    if (up) carryUp(e1, G, B, mesh, L.sock.Socket_HandR, dt, !(rw & 1 || u.fight || (act && F.act.D.mask.ar && !reachStep.tail(u, !e1.g.one))), L); // u.fight, pas le poids de la garde : on part de la garde encore entière
+    if (up) carryUp(e1, G, B, mesh, L.sock.Socket_HandR, dt, hd ? !!G.hld && !u.fight : !(rw & 1 || u.fight || (act && F.act.D.mask.ar && !reachStep.tail(u, !e1.g.one))), L); // u.fight, pas le poids de la garde : on part de la garde encore entière
     reachPose(u, 'R', e1.obj, e1.g.one ? false : e1.g, dt, B, L.sock.Socket_HandR, G); } // main gauche prise ailleurs : l'objet reste au poing droit
   if (e2 && !busyL) { if (e2.g.strap) strap(e2, G, B, L, mesh); else if (e2.g.hang) hang(e2, G, mesh, dt, u); else if (!e2.torch || !holdTorch(e2, G, B, L, mesh, u, dt, act && F.act.D.mask.al)) oneHand(e2, G); reachPose(u, 'L', e2.obj, false, dt); }
   for (let i = 0; i < B.n; i++) B.q1[i].copy(B.on[i].quaternion);
@@ -159,16 +159,15 @@ ANIM_HOOKS.rigLast = (R, L, u, dt, mesh) => { if (last) last(R, L, u, dt, mesh);
 
 // L'outil du geste en cours (acte ou tenue d'anim_flow) : monté dans la main droite le temps du geste, l'outil de rôle s'efface.
 function work(G, u, R, L) {
-  const F = R.flow, a = F && F.act && !F.act.out ? F.act.D.name : F && F.stance && !F.stance.out ? F.stance.D.name : '';
-  const k = G.armed ? '' : u.gripTool || (a === G.wa ? G.wt : (G.wa = a, G.wt = workTool(a, G.hand))), B = bones(L), tool = u.look && u.look.tool;
-  if (k === G.wk && (!G.wo || G.wo.parent === L.sock.Socket_HandR)) return;
-  if (G.wo) { G.wo.removeFromParent(); G.wo = null; if (G.R && G.R.work) G.R = null; }
-  if (B.tm && G.tmHid) { B.tm.visible = true; G.tmHid = 0; }
+  const k = toolNow(R.flow, u, G), B = bones(L), tool = u.look && u.look.tool, sk = L.sock.Socket_HandR; fadeStep(G, G.dt);
+  if (k === G.wk && (!G.wo || G.wo.parent === sk)) { if (!G.wo && !G.wx && !k) toolNow.role(G, B.tm, !G.armed && !!(u.itS && u.itS.o)); return; } // l'outil de rôle revient quand l'autre a fini de s'effacer, et que ses bras sont libres
+  const same = k === G.wk; if (G.wo) { if (same || G.armed || !G.dt) G.wo.removeFromParent(); else fadeOut(G, G.wo); G.wo = null; if (G.R && G.R.work) { G.R = null; if (!same) G.up = 0; } }
+  if (G.tmHid && (k || G.armed)) { G.tmHid.visible = true; G.tmHid = null; }
   G.wk = k; if (!k) return;
   if (k === tool && B.tm) { G.R = { obj: B.tm.children[0], g: gripOf(k, G.rank), work: 1 }; return; } // le marteau du forgeron, déjà en main
-  const o = (G.tools || (G.tools = {}))[k] || (G.tools[k] = toolMesh(k)); if (!o || !L.sock.Socket_HandR) return;
-  L.sock.Socket_HandR.add(o); G.wo = o; G.R = { obj: o, g: gripOf(k, G.rank), work: 1 };
-  if (B.tm && B.tm.visible) { B.tm.visible = false; G.tmHid = 1; }
+  const o = (G.tools || (G.tools = {}))[k] || (G.tools[k] = toolMesh(k)); if (!o || !sk) return;
+  sk.add(o); if (!same) fadeIn(G, o); G.wo = o; G.R = { obj: o, g: gripOf(k, G.rank), work: 1 }; // même outil, autre niveau de détail : sans fondu
+  if (B.tm && B.tm.visible) { B.tm.visible = false; G.tmHid = B.tm; }
 }
 
 // Ce que chacun a en main et son rang (≈ 2 fois par seconde) ; les corps écrivent le pochoir que les silhouettes X-Ray respectent.
@@ -207,6 +206,7 @@ stepGrip.fresh = (mesh) => { const u = mesh.userData, id = u.entityId | 0; if (!
   const G = u.gripS || (u.gripS = { id, t: 0, sw: 0, next: 0, R: null, L: null, rank: 2, wk: '', hand: '' });
   scan(C.s, id - 1, mesh, u, G); if (u.lodNear !== false) rigLast(u.rig, u.rig.lods[u.rig.cur], u, 0, mesh); };
 // Planches (tools/pw/grip.mjs) : une relecture sans monde, rang imposé par u.gripRank.
+stepGrip.solid = solid; // jamais tramé : aussi ce qu'on porte dans les bras (hand_item.js)
 stepGrip.one = (mesh) => { const u = mesh.userData, G = u.gripS || (u.gripS = { id: u.entityId | 0, t: 0, sw: 0, next: 0, R: null, L: null, rank: 2, wk: '', hand: '' });
   const fake = { ext: [], npcCount: 0 }; scan(fake, -1, mesh, u, G); const r = u.gripRank ?? 2; G.rank = r;
   for (const e of [G.R, G.L]) if (e) e.g = gripOf(e.g.kind, r); u.gripKind = [G.R && G.R.g.kind, G.L && G.L.g.kind].filter(Boolean).join('+'); };

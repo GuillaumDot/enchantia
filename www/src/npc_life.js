@@ -16,20 +16,21 @@ import { voiced, voicePair, hello } from './voice.js'; import { barkOf, chatOf }
 import { hear, MEET } from './npc_meet.js'; // qui vient parler au héros, et ce que le héros entend
 import { saidFx } from './said_fx.js';
 import { GAZE, gazeStep, torsoOf, aversion } from './body_lang.js';
-import { lookOf, sceneLook, circleLook, chatLook, faceOf, pitchStep } from './body_focus.js'; // regard tenu sur l'ouvrage, l'autre, la chose
+import { holdLook, lookOf, sceneLook, circleLook, chatLook, faceOf, pitchStep } from './body_focus.js'; // regard tenu sur l'ouvrage, l'autre, la chose
 import { USE_CLIP } from './room_walk.js'; import { heardAt } from './npc_sense.js';
-import { abordAt } from './abord.js'; // la place que prévoit le modèle, le bord vrai de sa forme
+import { standAt } from './work_fit.js'; import { activeWork } from './work_act.js'; // sa place devant sa chose ; un vrai ouvrage
 
-const FL = MATH_CAPS.FLAGS, N = {}, CM = MATH_CAPS.CELL_M;
+const FL = MATH_CAPS.FLAGS, N = {}, CM = MATH_CAPS.CELL_M, FIT = { job: false, th: null, near: false, beast: false, dt: 0 }; // FIT : sa place et qui est à portée (gesture.richClip) ; dt : la durée de l'image
 const WORK = { smith: 'forge_hammer', farmer: 'work_homemaker', guard: 'guard', merchant: 'talk', beggar: 'sit_ground', priest: 'talk', hunter: 'crouch' };
 const GAZE_M = 7, FACE_M = 3.2, BARK_M = 4.5, FAR2 = 60 * 60, byD2 = (a, b) => a.d2 - b.d2, HUMANS = [6, 10, 14]; // humains riggés dessinés au plus par Tier (bas / moyen / haut)
 const wrap = (a) => Math.atan2(Math.sin(a), Math.cos(a));
 
-// À l'ouvrage dehors (enclume, puits, étal, tronc) : il va à la place que prévoit le modèle, ou au bord de la chose, une fois par case (abord.js) ; u.wk = { k, x, z, hx, hz }.
+// À l'ouvrage dehors (enclume, puits, étal, tronc) : il va à la place que prévoit le modèle, ou au bord de la chose, une fois par case (work_fit.js, abord.js) ;
+// u.wkP = { k, th (ce qu'il a devant), x, z, hx, hz, face } ; u.wk est au regard (body_focus.js). Il lève les yeux vers la chose en arrivant.
 function workSpot(s, u, mesh, n, a) {
-  const k = (n.gridX & 0xffff) * 65536 + (n.gridY & 0xffff) + ':' + a.fx + ',' + a.fy; if (u.wk && u.wk.k === k) return u.wk.x === undefined ? null : u.wk;
-  const w = (u.wk = { k }), P = (a.fx !== null && Math.max(Math.abs(a.fx - n.gridX), Math.abs(a.fy - n.gridY)) < 2 && abordAt(s, a.fx, a.fy, n.gridX, n.gridY, mesh.position.x, mesh.position.z)) || (a.act === 'work' && abordAt.tool(s, u.bear && u.bear.trade, n.gridX, n.gridY, mesh.position.x, mesh.position.z)); if (!P) return null;
-  w.x = P.x; w.z = P.z; w.hx = P.hx; w.hz = P.hz; if (!u.seat && !u.tote) u.spot = { x: P.x, z: P.z }; return w;
+  const how = a.act !== 'work' ? 'drink' : activeWork(s, (u.entityId | 0) - 1) ? 'job' : 'work', tr = (u.bear && u.bear.trade) || '', k = how + tr + (n.gridX * 8192 + n.gridY) + ':' + a.fx + ',' + a.fy; let w = u.wkP;
+  if (!w || w.k !== k) { w = u.wkP = standAt(s, tr, n.gridX, n.gridY, a.fx, a.fy, mesh.position.x, mesh.position.z, how); w.k = k; w.job = how === 'job'; if (w.x !== undefined) holdLook(mesh, { x: w.hx, z: w.hz, h: 0.9, sec: 2.5, pri: 0 }); }
+  standAt.step(u, w, FIT.dt); return w;
 }
 
 // Clip voulu à l'arrêt pour une activité de routine (null : idle de rôle par défaut).
@@ -155,7 +156,7 @@ updateNpcLife.budget = budget; updateNpcLife.heroCap = heroCap;
 // Appel par frame (render3d renderFrame.world) : activité -> mesh, regard, barks.
 export function updateNpcLife(ctx, s, p, dt) {
   const L = ctx.npcLife || (ctx.npcLife = { b: createBarks(ctx), gap: 0, chat: 4, pend: null, near: [], dt: 0 });
-  L.dt = dt; L.gap -= dt; L.near.length = 0; (L.hum || (L.hum = [])).length = 0;
+  L.dt = FIT.dt = dt; L.gap -= dt; L.near.length = 0; (L.hum || (L.hum = [])).length = 0;
   const px = p.gridX * CM, pz = p.gridY * CM, hr = s.minute / 60, night = hr >= 20.5 || hr < 6;
   for (let i = 0; i < s.npcCount; i++) {
     if (i === s.playerIdx) continue;
@@ -173,9 +174,10 @@ export function updateNpcLife(ctx, s, p, dt) {
     const a = npcActivity(s, i), alive = n.bitFlags & FL.ALIVE, asleep = n.bitFlags & FL.ASLEEP, fight = n.bitFlags & FL.COMBAT || s.combat;
     if (u.talkT > 0) u.talkT -= dt;
     const base = applyLifeAnim(s, i, n, u, a, u.beast ? null : activityClip(a, i, night)); // humeur u.mood + clip de réaction (life_anim.js)
-    const clip = u.rig && u.rig.flow ? richClip(base, a, i, s.minute, u.mood, u.bear ? u.bear.trade : undefined) : base; // squelette : le geste précis du métier, du repas, de la veillée (gesture.js)
+    const wp = a && a.arrived && !ins && !u.beast && u.role !== 'guard' && /^(work|drink)$/.test(a.act) ? workSpot(s, u, mesh, n, a) : null; if (wp) { FIT.job = wp.job; FIT.th = wp.th; FIT.near = !!u.wkN; FIT.beast = !!u.wkB; }
+    const clip = u.rig && u.rig.flow ? richClip(base, a, i, s.minute, u.mood, u.bear ? u.bear.trade : undefined, wp ? FIT : undefined) : base; // squelette : le geste précis du métier, du repas, de la veillée (gesture.js)
     if (u.beast) u.act = !alive || fight || u.mood === 'eat' ? null : asleep || (a && a.arrived && a.act === 'sleep') ? 'sleep_curled' : a && a.arrived && a.wat && u.mood !== 'alert' ? ((u.drT = (u.drT ?? ((u.entityId | 0) % 5) * 0.8) + dt) % 4 < 2.8 ? 'drink' : null) : a && a.arrived && a.act === 'rest' ? 'rest' : a && a.act === 'graze' && u.mood !== 'alert' ? 'graze' : null; // beast_gait.js
-    else u.act = !alive || fight ? null : u.talkT > 0 && !/^(fear|mourn|engage)$/.test(u.mood) && !/^(sit_|sleep|beg|pray|mourn|kneel)/.test(clip || '') ? 'talk' : clip;
+    else u.act = !alive || fight ? null : u.talkT > 0 && !/^(fear|mourn|engage)$/.test(u.mood) && !/^(sit_|sleep|beg|pray|mourn|kneel)/.test(clip || '') ? (u.gripS && u.gripS.wk ? 'talk_tool' : u.itS && u.itS.o ? clip : 'talk') : clip; // l'outil reste en main le temps d'une phrase, la caisse aussi
     L.near.push({ i, mesh, a, d2 });
     const aware = alive && !asleep && !fight && !u.beast;
     sceneLook(u, a, aware, d2, px, pz, dt); // le héros à portée, l'ouvrage (body_focus.js)
@@ -184,7 +186,7 @@ export function updateNpcLife(ctx, s, p, dt) {
     const vis = !u.offU && aware && d2 < FACE_M * FACE_M && !busy; if (!vis) u.hrF = undefined;
     if (u.offU) u.faceT = u.offY; // au meuble dont il se sert : tourné comme le modèle le veut (gfx_interior.js, abord.js)
     else if (vis) u.faceT = heroCap(u, mesh, Math.atan2(dx, dz), dt);
-    else if (a && a.arrived && !ins && !u.beast && u.role !== 'guard' && /^(work|drink)$/.test(a.act) && workSpot(s, u, mesh, n, a)) u.faceT = Math.atan2(u.wk.hx - mesh.position.x, u.wk.hz - mesh.position.z);
+    else if (wp && wp.x !== undefined) u.faceT = Math.atan2(wp.hx - mesh.position.x, wp.hz - mesh.position.z); else if (wp && wp.face !== undefined) u.faceT = wp.face;
     else if (a && a.fx !== null && a.arrived) u.faceT = Math.atan2(a.fx * CM - mesh.position.x, a.fy * CM - mesh.position.z);
     else u.faceT = undefined;
     if (u.faceT === undefined && alive && !asleep && !u.beast && u.spd < 0.2) { // arrêté le nez contre un mur : il se retourne vers l'espace libre

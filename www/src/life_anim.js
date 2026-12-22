@@ -8,7 +8,7 @@ import { reactOf } from './npc_react.js';
 import { beastTemper } from './beast_mood.js';
 import { limpOf } from './wounds.js'; import { limpLeg } from './mob_pose.js';
 import { watchUp } from './beast_phase.js'; // la proie qui relève la tête : le même instant que la simulation (eco_hunt)
-import { activeWork } from './work_act.js'; // l'ouvrage en cours, du héros ou d'un habitant : le geste suit l'étape
+import { workOf } from './gest_trade.js'; import { activeWork } from './work_act.js'; // l'ouvrage en cours, du héros ou d'un habitant : le geste suit l'étape
 
 const FL = MATH_CAPS.FLAGS, T = {}, P = {}, OUT = { mood: '', pace: 1.2, clip: null, sx: 0, sy: 0, src: false, prey: -1, pd: 99 }, CM = MATH_CAPS.CELL_M;
 const PACE = { play: 0.7, patrol: 1.1, graze: 1.8, wander: 1.3, hunt: 0.8, mourn: 0.9 }; // npc_routine SPEED, en secondes par case
@@ -17,7 +17,7 @@ export const WORKS = { farmer: ['work_homemaker', 'loot_chest', 'work_homemaker'
   hunter: ['crouch', 'idle_breath', 'crouch'], merchant: ['talk', 'idle_breath', 'talk'], priest: ['talk', 'idle_breath'], guard: ['guard', 'guard', 'idle_breath'], beggar: ['sit_ground'] };
 const cheb = (a, b) => Math.max(Math.abs(a.gridX - b.gridX), Math.abs(a.gridY - b.gridY));
 
-export function workClip(role, i, minute) { const w = WORKS[role]; return w ? w[(Math.floor(minute / 20) + i) % w.length] : null; }
+export function workClip(role, i, minute) { const w = WORKS[role]; return w ? w[workOf.slot(i, minute) % w.length] : null; }
 
 // Humeur, cadence et clip d'arrêt de l'être i (n = son état, e = s.ext[i], a = npcActivity). L'objet retourné est réutilisé.
 export function lifeMood(s, i, n, e, a) {
