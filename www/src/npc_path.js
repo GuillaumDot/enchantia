@@ -19,7 +19,7 @@ export function occupied(s, x, y, self) { // lecture brute des trois champs (sta
 }
 
 // Chemin (liste plate [x0,y0,x1,y1…] sans la case de départ) vers (gx, gy) ou vers la case atteignable la plus proche.
-export function findPath(s, i, x0, y0, gx, gy) {
+export function findPath(s, i, x0, y0, gx, gy, no) { // no : case à éviter (x * 4096 + y), une charrette garée ou quelqu'un qui ne bouge pas
   const key = (x, y) => (y - y0 + R) * W + (x - x0 + R), from = new Int32Array(W * W).fill(-2), q = new Int32Array(W * W);
   let qh = 0, qt = 0, best = key(x0, y0), bh = Math.max(Math.abs(gx - x0), Math.abs(gy - y0));
   from[best] = -1; q[qt++] = best;
@@ -29,7 +29,7 @@ export function findPath(s, i, x0, y0, gx, gy) {
     for (const [dx, dy] of D8) {
       const nx = x + dx, ny = y + dy;
       if (Math.abs(nx - x0) > R || Math.abs(ny - y0) > R) continue;
-      const nk = key(nx, ny); if (from[nk] !== -2 || wall(s, nx, ny, i)) continue;
+      const nk = key(nx, ny); if (from[nk] !== -2 || nx * 4096 + ny === no || wall(s, nx, ny, i)) continue;
       if (dx && dy && (wall(s, x + dx, y, i) || wall(s, x, y + dy, i))) continue; // pas de diagonale à travers un angle de mur
       from[nk] = k; q[qt++] = nk;
     }
@@ -51,7 +51,7 @@ export function stepPath(s, i, n, r, p) {
     if (!wall(s, x, y, i) && !busy(x, y) && !(dx && dy && (wall(s, n.gridX + dx, n.gridY, i) || wall(s, n.gridX, n.gridY + dy, i)))) {
       setNpc(s, i, { gridX: x, gridY: y }); r.stuck = 0; return true;
     }
-    r.path = findPath(s, i, n.gridX, n.gridY, r.tx, r.ty); r.pk = r.tx * 4096 + r.ty; r.pi = 0;
+    r.path = findPath(s, i, n.gridX, n.gridY, r.tx, r.ty, r.no); r.no = undefined; r.pk = r.tx * 4096 + r.ty; r.pi = 0;
     if (s.vault && s.vault(s, i, n, dx, dy, r.path, r.tx, r.ty)) { r.path = null; r.stuck = 0; return true; } // détour trop long : par-dessus (climb_path.js)
   }
   const P = r.path;
@@ -62,7 +62,7 @@ export function stepPath(s, i, n, r, p) {
     const how = politeStep(s, i, x, y, nx, ny, r.stuck | 0, (a, b) => a === p.gridX && b === p.gridY);
     if (how === 'past') { const o = getNpc(s, i, {}); if (o.gridX === nx && o.gridY === ny) r.pi += 4; else r.path = null; r.stuck = 0; return true; } // passé à côté de lui
     if (how) { r.pi += 2; r.stuck = 0; return true; }
-    if ((r.stuck = (r.stuck | 0) + 1) > 6) { r.path = null; r.stuck = 0; } return false;
+    if ((r.stuck = (r.stuck | 0) + 1) > 6) { r.path = null; r.stuck = 0; r.no = x * 4096 + y; } return false; // rien ne bouge : le prochain chemin fait le tour
   }
   if (Math.max(Math.abs(x - n.gridX), Math.abs(y - n.gridY)) > 1 || wall(s, x, y, i)) { r.path = null; return false; } // déplacé entre-temps, ou un objet poussé en travers (movables.js)
   setNpc(s, i, { gridX: x, gridY: y }); r.pi += 2; r.stuck = 0;

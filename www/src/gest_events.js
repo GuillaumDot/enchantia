@@ -18,7 +18,7 @@ const SQUAD = { follow: 'beckon', hold: 'halt', goto: 'point', attack: 'point', 
 const LOCK = { cry: 'call_out', fail: 'shake_head', picked: 'nod', woken: 'startle', locked: 'shrug' };
 const HAIL_ANS = { pay: 'give', haggle: 'shrug', poor: 'shake_head', plead: 'beg_mercy', warn: 'call_out', defy: 'fist_shake' }; // sommation d'un brigand (hail.js)
 const HAIL_RE = { take: 'take', accept: 'take', strip: 'take', search: 'take', spare: 'shrug', mock: 'laugh', back: 'back_off', insist: 'point', attack: 'war_cry', chase: 'point' };
-const WARD = { alarm: 'call_out', challenge: 'halt', doubt: 'size_up', woken: 'startle' }; // ward.js, ward_watch.js : les autres sortes (tir, chute, fonds) n'ont pas de geste ici
+const WARD = { alarm: 'call_out', challenge: 'halt', doubt: 'size_up', woken: 'startle', spot: 'point', see: 'size_up', chat: 'nod' }; // ward.js, ward_watch.js : les autres sortes (tir, chute, fonds) n'ont pas de geste ici
 
 // Les deux êtres d'un échange se font face et font chacun leur geste.
 function pair(a, ca, b, cb, oa, ob) { const r = []; if (ok(a)) r.push(G(a, ca, oa, b)); if (ok(b)) r.push(G(b, cb, ob, a)); return r; }
@@ -39,7 +39,7 @@ export function simGestures(e, s, P = s.playerIdx) {
     case 'halt': return ok(i) ? [G(i, 'halt', null, P, { cd: 6 })] : [];
     case 'squad_order': { const r = [G(P, SQUAD[e.k] || 'point', null, -1, { cd: 1.5 })];
       for (const w of (e.who || []).slice(0, 4)) r.push(G(w, 'nod', null, P, { cd: 2, late: 0.35 })); return r; }
-    case 'ward': return ok(i) && WARD[e.k] ? [G(i, e.k === 'alarm' && e.horn ? 'blow_horn' : WARD[e.k], null, -1, { cd: 6 })] : [];
+    case 'ward': return ok(i) && WARD[e.k] ? [G(i, e.k === 'alarm' && e.horn ? 'blow_horn' : WARD[e.k], null, -1, e.k === 'spot' || e.k === 'see' ? { cd: 6, fc: [e.x, e.y] } : { cd: 6 })] : [];
     case 'watch': return ok(i) ? [G(i, 'size_up', null, -1, { cd: 20 })] : [];
     case 'cart_rob': return ok(i) ? [G(i, 'halt', null, P, { cd: 6 })] : [];
     case 'cart_pull': return [G(P, 'pull_drag', null, i, { cd: 2 })].concat(e.ok || !ok(i) ? [] : [G(i, 'push', null, P, { cd: 2, late: 0.3 })]); // il l'empoigne ; l'autre le repousse s'il tient bon

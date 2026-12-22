@@ -37,6 +37,7 @@ export const FOOT_DATA = Object.freeze({
   bridge_wood: [-1.02, 1.06, -2, 2.04, 1.25, 0.98, 0.35, 'ffffffffffffffffffffffffffffffffffffffffffffffffff'],
   campfire_01: [-0.98, 1.02, -0.62, 0.34, 0.61, 0.24, 0, '060c087cff870'],
   castle_gate_z5: [-1.72, 1.72, -0.7, 0.74, 5.35, 0.62, 0.4, 'f38ff70fff0eff1cff38fffffffff7'],
+  castle_wall_walk: [-1.02, 1.02, -0.84, 0.96, 3.45, 0.96, 0, 'ffffffffffffffffffffff3'],
   castle_wall_z5: [-1.04, 1.04, -0.84, 0.96, 3.45, 0.93, 0.75, 'fffffffffffffffffff7ff1'],
   cave_entrance: [-3.09, 3.23, -3.3, 1.1, 4.44, 0.71, 0.6, '87fff3c1effffff7fffffff7ffffffffffffffffffffffffefffffffcffffff7cffffff1effffff7eff00ff7eff00ff7fff00ff7fff00ff7fff00ff7fff00ff7eff00ff7eff00ff7fff00ffffff00ffffff00fffeef00f37'],
   dead_tree_swamp: [-0.4, 0.48, -0.42, 0.42, 4.74, 0.63, 0, '7ff7'],
@@ -93,6 +94,7 @@ export const FOOT_DATA = Object.freeze({
   prop_stump_notched: [-0.37, 0.35, -0.39, 0.37, 0.68, 0.88, 0.6, 'ffff'],
   prop_water_lilies: [0, 0, 0, 0, 0.09, 0, 0, ''],
   prop_well: [-0.88, 0.96, -0.88, 0.88, 2.98, 0.88, 0.7, 'efefffffffffffffffff1'],
+  rampart_plank: [-0.5, 0.54, -0.54, 0.54, 1.43, 0.97, 0.95, 'ffffff1'],
   rock_large: [-1.01, 1.11, -0.97, 0.91, 1.15, 0.67, 0.6, 'e70f78f7cf7effffffffffef1'],
   roof: [-1, 1.04, -1.26, 0.94, 1.34, 0.97, 1, 'fffffffffffffffffffffffffff3'],
   rubble_pile: [-0.66, 0.74, -0.6, 0.64, 0.47, 0.43, 0.3, '40fbffff370'],
@@ -120,6 +122,7 @@ export const FOOT_DATA = Object.freeze({
   tree_willow_01: [-0.66, 0.7, -0.51, 0.65, 4.3, 0.64, 0, 'e3fdfffe7e1'],
   wall_stone: [-1.03, 1.05, -0.4, 0.44, 3, 0.98, 0.3, 'ffffffffff'],
   wall_wood: [-1.02, 1.06, -0.83, 0.77, 3, 0.98, 0.9, 'ffffffffffffffffffff'],
-  watchtower_z2: [-1.37, 1.39, -1.37, 1.63, 7.9, 0.94, 0, 'fffffffffffffffffffffffffffffffffffffffffffffffff0e10'],
+  watchtower_wood: [-1.41, 1.39, -1.53, 1.63, 8.15, 0.91, 0.75, 'ffffffffffffffffffffffffffffffffffffffffffffffffffff3870'],
+  watchtower_z2: [-1.37, 1.39, -1.37, 1.63, 8.45, 0.94, 0, 'fffffffffffffffffffffffffffffffffffffffffffffffff0e10'],
   woodpile: [-0.95, 0.97, -0.42, 0.42, 1.12, 0.92, 0.9, 'ffffffffff']
 });

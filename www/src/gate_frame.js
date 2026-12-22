@@ -162,10 +162,11 @@ function framed(t) {
       let at = f.E;
       for (const [a, b] of [...got, [end, end]]) {
         const gap = Math.min(a, end) - at;
-        if (gap > 0.1) { const n = Math.max(1, Math.round(gap / unit)), step = gap / n; for (let i = 0; i < n; i++) { const m = sg * (at + step * (i + 0.5)) / 2; L.push({ k, x: f.x + f.tx * m, y: f.y + f.ty * m, rot: f.rot, sx: (step + 0.04) / len }); } }
+        if (gap > 0.1) { const n = Math.max(1, Math.round(gap / unit)), step = gap / n; for (let i = 0; i < n; i++) { const m = sg * (at + step * (i + 0.5)) / 2, x = f.x + f.tx * m, y = f.y + f.ty * m; if (!L.some((w) => w.k === k && under(w, x, y, 0))) L.push({ k, x, y, rot: f.rot, sx: (step + 0.04) / len }); } } // (déjà sous un pan qui tourne : rien à combler)
         at = Math.max(at, b);
       }
     }
+    L = L.filter((w) => w.k !== 'tower' || !f.towers.some((q) => Math.hypot(q.x - w.x, q.y - w.y) < 1.3)); // deux tours l'une dans l'autre : celle de la porte reste
     L.push(...f.towers);
   }
   return L;

@@ -1,12 +1,12 @@
 // www/src/ward_fx.js — Mise en scène du guet (ward*.js) : guetteurs et héros rendus à hauteur du chemin de ronde ou de la plate-forme
-// (u.lift, lissé par loco.js) et caméra relevée d'autant (ctx.camLift, gfx_cam_follow.js) ; bulles « Qui va là ? », « Aux armes ! »,
+// (rampart_fx.js) et caméra relevée d'autant (ctx.camLift, gfx_cam_follow.js) ; bulles « Qui va là ? », « Aux armes ! »,
 // guetteur qui sursaute ; cor ou tocsin à l'alerte, grincement de la herse qu'on lève, flèches tirées du rempart (vfx_physics) ;
 // bandeau quand l'alerte sonne près du héros. Aucun état de jeu : tout vient des événements 'ward' du cœur.
 import { getNpc } from './state.js';
 import { showBark } from './npc_barks.js';
 import { spawnProjectile } from './vfx_physics.js';
 import { playAt } from './audio.js';
-import { liftOf } from './ward_wall.js';
+import { stepRampartFx } from './rampart_fx.js';
 import { wardOf, placeById } from './ward.js';
 import { placeName } from './repute.js';
 
@@ -53,6 +53,13 @@ export function feedWardFx(app, ev) {
         else if (e.tg === s.playerIdx) toast(app, '⚠ La sentinelle donne l\'alarme : toute la bande se lève !');
         break;
       }
+      case 'chat': say(app, s, e.idx, [e.line]); break; // deux rondes se croisent
+      case 'see': if (heroNear(s, e.x, e.y, HEAR)) say(app, s, e.idx, [e.line]); break;
+      case 'spot': { // du haut du mur : ce qu'il voit, et de quel côté (lookout.js)
+        say(app, s, e.idx, [e.line], true); const t = placeById(e.p); if (!t || !heroNear(s, t.x, t.y, (t.r | 0) + 20)) break;
+        const m = meshOf(app, s, e.idx); if (e.what === 'fire') playAt('syn_toll', m ? m.position.x : e.x * CELL, 4, m ? m.position.z : e.y * CELL, 0.8);
+        toast(app, `Du rempart : « ${e.line} »`); break;
+      }
       case 'shot': {
         const a = meshOf(app, s, e.idx), b = meshOf(app, s, e.tg); if (!a || !b || !app.ctx.phys) break;
         const ox = b.position.x - a.position.x, oz = b.position.z - a.position.z, d = Math.hypot(ox, oz) || 1, miss = e.hit ? 0 : 1.6;
@@ -66,16 +73,9 @@ export function feedWardFx(app, ev) {
   }
 }
 
-// Par frame : hauteur des êtres postés en haut (rempart, tour), retour au sol des autres, caméra relevée pour le héros perché.
+// Par frame : les corps du rempart et des tours (rampart_fx.js), caméra relevée pour le héros perché.
 export function stepWardFx(app, dt) {
   const s = app.state, ctx = app.ctx; if (!s || !ctx || !ctx.entityMeshes) return;
-  const F = app.wdfx || (app.wdfx = { on: new Set(), f: 0 }), up = s.wd ? s.wd.up : null;
-  F.f++;
-  if (up) for (const k in up) {
-    const m = meshOf(app, s, +k); if (!m) continue;
-    m.userData.lift = liftOf(s, +k); m.userData.wdF = F.f; F.on.add(m);
-  }
-  for (const m of F.on) if (m.userData.wdF !== F.f) { m.userData.lift = 0; F.on.delete(m); }
-  const pl = up && up[s.playerIdx] !== undefined ? liftOf(s, s.playerIdx) : 0, c = ctx.camLift || 0;
+  const pl = stepRampartFx(app, dt), c = ctx.camLift || 0;
   ctx.camLift = Math.abs(pl - c) < 0.01 ? pl : c + (pl - c) * Math.min(1, dt * 3);
 }

@@ -25,6 +25,7 @@ export function put(x, y, c) {
   cells.set(k, n);
   if (x < B[0]) B[0] = x; if (y < B[1]) B[1] = y; if (x > B[2]) B[2] = x; if (y > B[3]) B[3] = y;
 }
+put.set = (x, y, c) => { put(x, y, c); cells.set(K(x, y), c); }; // pose sans monter : la muraille reprend son vrai tracé (settle_wall.js)
 // Réservation : tant que put.hold est levé, une case posée tient seulement la place (tout ce qui se pose ensuite la voit prise) ;
 // put.free() rend à chaque case ce qu'elle porte vraiment et rend la liste de ces cases (settle_path.js y trace les vrais sentiers).
 // cellAt.base : la case telle que le bourg la voyait pendant sa pose (les portes des maisons s'y règlent : interiors.js).

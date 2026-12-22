@@ -21,6 +21,7 @@ import { visOf, seeRange, LIGHT } from './light.js';
 import { investigate } from './patrol.js';
 import { noteMethod, adaptOf, ADAPT } from './ward_adapt.js';
 import { stepCheckpoint } from './gate_rule.js';
+import { stepLookout } from './lookout.js';
 
 const FL = MATH_CAPS.FLAGS, N = {}, O = {}, T = {}, P = {}, NEAR = MATH_CAPS.NEAR_M / MATH_CAPS.CELL_M, HIDE = [0, 3, 4], POP = 16;
 const cheb = (a, b) => Math.max(Math.abs(a.gridX - b.gridX), Math.abs(a.gridY - b.gridY));
@@ -57,6 +58,8 @@ function menace(s, j, n, d, R) {
   return '';
 }
 
+sightOf.menace = menace;
+
 // Toute la place s'éveille (dans la bulle du héros) : gardes debout et sus à la menace, habitants à l'abri, brigands au ralliement.
 function rouse(s, id, tg, what) {
   const W = wd(s), R = s.react || (s.react = {}), q = getNpc(s, tg, T), p = getNpc(s, s.playerIdx, P), camp = wardOf(s, id).kind === 'camp';
@@ -79,7 +82,7 @@ export function raiseAlarm(s, id, by, tg, what) {
   const W = wd(s), fresh = !(W.al[id] > s.tick), w = wardOf(s, id);
   W.al[id] = s.tick + WARD.alarmT; if (w.bar) W.bar[id] = s.tick + WARD.barT;
   if (!fresh) return false;
-  raiseWard(s, id); const q = getNpc(s, tg, T);
+  raiseWard(s, id); const q = getNpc(s, tg, T); (W.at || (W.at = {}))[id] = [q.gridX, q.gridY]; // où est le danger : le rempart y court (ward_wall.js)
   s.events.push({ t: 'ward', k: 'alarm', p: id, idx: by, tg, what, x: q.gridX, y: q.gridY, horn: w.u >= 3 || w.kind === 'hamlet', tick: s.tick });
   rouse(s, id, tg, what);
   return true;
@@ -101,7 +104,7 @@ function shoot(s, i, id, foes) { // un trait depuis le rempart sur la menace la 
 function toPost(s, i, n, e) { // loin des yeux du héros, le guetteur est déjà à son poste (pas de longue marche en pleine nuit sous ses yeux)
   const q = postOf(s, i); if (!q || q.x === undefined || (n.gridX === q.x && n.gridY === q.y)) return;
   const r = s.rt && s.rt[i]; if (r) r.in = 0;
-  if (q.top) { setNpc(s, i, { gridX: q.x, gridY: q.y }); goUp(s, i, e.town, q); }
+  if (q.top) { setNpc(s, i, { gridX: q.x, gridY: q.y }); if (goUp(s, i, e.town, q)) stepWalls.along(s, i); } // sa ronde est déjà en cours, quelque part sur le tour
   else if (!(s.blocked && s.blocked(q.x, q.y, i))) setNpc(s, i, { gridX: q.x, gridY: q.y });
 }
 
@@ -132,11 +135,11 @@ export function stepWatch(s) {
     const e = s.ext[i]; if (!e || e.qt === undefined || i === s.playerIdx) continue; // seuls les gens du guet ont un quart
     let n = getNpc(s, i, N); if (!(n.bitFlags & FL.ALIVE)) continue;
     if (cheb(n, p) > NEAR) { // hors de la bulle, mais son poste y est : il y est déjà
-      const q = upOf(s, i) === undefined && !dozing(s, i) && onWatch(s, i, n) ? postOf(s, i) : null;
+      const q = upOf(s, i) === undefined && !dozing(s, i) && (onWatch(s, i, n) || stepWalls.duty(s, i, n)) ? postOf(s, i) : null;
       if (!q || q.x === undefined || Math.max(Math.abs(q.x - p.gridX), Math.abs(q.y - p.gridY)) > NEAR) continue;
       toPost(s, i, n, e); n = getNpc(s, i, N); if (cheb(n, p) > NEAR) continue;
     }
-    if (onWatch(s, i, n)) {
+    if (onWatch(s, i, n) || (upOf(s, i) !== undefined ? n.bitFlags & FL.ALIVE : cheb(n, p) > POP && stepWalls.duty(s, i, n))) { // de faction, ou en ronde de jour sur le rempart
       if (roll && night(s) && !(W.al[e.town] > s.tick)) { const w = wardOf(s, e.town), c = (WARD.doze[w.kind] | 0) * (w.u >= 2 || adaptOf(s, e.town) & ADAPT.kill ? 0 : 1) * (100 - w.v) / 100; if ((hash2D(i, hour, s.seed) >>> 0) % 100 < c) { W.doze[i] = s.tick + 200 + (hash2D(hour, i, s.seed) >>> 0) % 300; setNpc(s, i, { bitFlags: n.bitFlags | FL.ASLEEP }); } }
       if (dozing(s, i)) { if (cheb(n, p) <= 1 && p.posture % 3 === 0) { delete W.doze[i]; setNpc(s, i, { bitFlags: n.bitFlags & ~FL.ASLEEP }); s.events.push({ t: 'ward', k: 'woken', idx: i, p: e.town, tick: s.tick }); W.sus[i] = 1; } continue; }
       if (n.bitFlags & FL.ASLEEP) { if (upOf(s, i) === undefined) continue; setNpc(s, i, { bitFlags: n.bitFlags & ~FL.ASLEEP }); }
@@ -155,7 +158,7 @@ export function stepWatch(s) {
     if (Math.max(Math.abs(dv.getInt16(b + 4, true) - p.gridX), Math.abs(dv.getInt16(b + 6, true) - p.gridY)) <= NEAR) foes.push(j);
   }
   for (const i of eyes) {
-    const n = getNpc(s, i, N), e = s.ext[i], id = e.town, u = upOf(s, i), R = sightOf(s, id, u ? (u.k < 0 ? -1 : 1) : 0), camp = n.bitFlags & FL.HOSTILE;
+    const n = getNpc(s, i, N), e = s.ext[i], id = e.town, u = upOf(s, i), R = sightOf(s, id, u ? (u.k < 0 || u.hi ? -1 : 1) : 0), camp = n.bitFlags & FL.HOSTILE;
     if (camp) { // sentinelle : le héros, s'il se laisse voir (accroupi, couché, dans le dos : moins loin)
       const d = cheb(n, p), r = s.rt && s.rt[i], back = r && r.face && ((p.gridX - n.gridX) * (r.fx - n.gridX) + (p.gridY - n.gridY) * (r.fy - n.gridY)) < 0;
       const Rh = Math.max(1, seeRange(R, visOf(s, s.playerIdx)) - HIDE[p.posture % 3] - (back ? 3 : 0)); // dans le noir, il faut presque lui marcher dessus
@@ -167,6 +170,7 @@ export function stepWatch(s) {
     }
     for (const j of foes) { const q = getNpc(s, j, T), d = cheb(n, q); if (d > R || d > seeRange(R, visOf(s, j))) continue; const what = menace(s, j, q, d, R); if (what) { raiseAlarm(s, id, i, j, what); break; } }
     found(s, i, n, id, R, dead);
+    if (u && !(W.al[id] > s.tick)) stepLookout(s, i, id, u, foes, R, menace); // au-delà de la portée de l'alerte : il signale (lookout.js)
     if (u && W.al[id] > s.tick && (s.tick + i * 3) % WARD.shotT < 10) shoot(s, i, id, foes);
     if (night(s) && !(W.al[id] > s.tick) && cheb(n, p) <= Math.min(seeRange(R, visOf(s, s.playerIdx)), 6) && !(W.ck && W.ck[id] > s.tick)) { (W.ck || (W.ck = {}))[id] = s.tick + 600; s.events.push({ t: 'ward', k: 'challenge', idx: i, p: id, tick: s.tick }); } // un seul « Qui va là ? » par lieu et par heure
   }
