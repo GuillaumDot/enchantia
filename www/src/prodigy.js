@@ -4,7 +4,7 @@
 // dans son bourg, ou un parent du même métier ; alors le bourg en parle, la nouvelle voyage (tidings.js) et sa gloire commence
 // (renown.js). Sans témoin, le don reste caché : il ne le sait pas lui-même, et le héros peut être le premier à le deviner en parlant.
 import { MATH_CAPS } from './data_world.js';
-import { getNpc, hash2D } from './state.js';
+import { getNpc, hash2D } from './state.js'; import { realX } from './fold.js';
 import { placeAt } from './repute.js';
 import { birth } from './tidings.js';
 import { personOf } from './npc_names.js';
@@ -58,7 +58,7 @@ export function stepProdigyDay(s) {
 export function reveal(s, i, f = giftOf(s, i), by = -1) {
   const R = renOf(s), p = R.p || (R.p = []); if (!f || p.includes(i)) return false;
   p.push(i); const n = getNpc(s, i, N);
-  birth(s, 'prodigy', { at: placeAt(n.gridX, n.gridY), x: n.gridX, y: n.gridY, lv: 0, a: [i, GIFT.k.indexOf(f), by], u: `pd:${i}` });
+  birth(s, 'prodigy', { at: placeAt(realX(n.gridX), n.gridY), x: realX(n.gridX), y: n.gridY, lv: 0, a: [i, GIFT.k.indexOf(f), by], u: `pd:${i}` });
   const r = R.L.find((x) => x[0] === i); if (r) r[1] += GIFT.glory; else if (R.L.length < 24) R.L.push([i, GIFT.glory, 0, 11, 0, 0, s.day, -1]);
   s.events.push({ t: 'prodigy', idx: i, f, by, tick: s.tick });
   return true;

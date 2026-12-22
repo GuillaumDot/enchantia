@@ -1,7 +1,7 @@
 // www/src/levels.js — Changer de niveau dans un bâtiment (pur, 0 DOM/Three/aléa). Le héros garde sa vraie case ; la pièce où il est montre un niveau
 // à la fois (r.lv). Quand il prend l'escalier, les meubles et les cloisons du niveau quitté laissent la place à ceux du nouveau, et tout ce qui se
 // trouvait là (habitants, dormeurs, dépouilles, tas) reçoit une case repliée (fold.js), d'où il revient quand le héros redescend. Les compagnons
-// présents suivent. Le héros sorti, tombé ou emporté ailleurs, la pièce se remet d'elle-même au rez-de-chaussée (stepLevels, à chaque pas).
+// présents suivent, et qui te court après. Le héros sorti, tombé ou emporté ailleurs, la pièce se remet d'elle-même au rez-de-chaussée (stepLevels, à chaque pas).
 // Sauvegarde : s.settings.lvl = [numéro de pièce, niveau] tant que le héros n'est pas au rez-de-chaussée.
 import { MATH_CAPS } from './data_world.js';
 import { getNpc, setNpc } from './state.js';
@@ -31,7 +31,8 @@ export function setLevel(s, r, k) {
   for (let i = 0; i < s.npcCount; i++) {
     const n = getNpc(s, i, N); if (i === p && levelOf(n.gridX) === null) continue; if (roomAt(n.gridX, n.gridY) !== r) continue;
     const lv = levelOf(n.gridX), e = s.ext[i] || {}; if (lv === k) { setNpc(s, i, { gridX: realX(n.gridX) }); continue; } if (lv !== null) continue;
-    if (n.bitFlags & FL.ALIVE && (e.follow || e.tamed) && p >= 0 && roomAt(getNpc(s, p, P).gridX, P.gridY) === r && e.order !== 'hold') { near.push(i); continue; } // il monte avec toi
+    const t = s.th && s.th[i], hot = t && t.st >= 3 && t.m !== 'stalk' && !(n.bitFlags & FL.BEAST) && Math.max(Math.abs(n.gridX - P.gridX), Math.abs(n.gridY - P.gridY)) <= 3; // lancé à tes trousses : l'escalier ne le sème pas
+    if (n.bitFlags & FL.ALIVE && (e.follow || e.tamed || hot) && p >= 0 && roomAt(getNpc(s, p, P).gridX, P.gridY) === r && e.order !== 'hold') { near.push(i); continue; } // il monte avec toi
     if (e.on) standUp(s, i); setNpc(s, i, { gridX: foldX(n.gridX, from) });
   }
   const G = groundOf(s); for (const [q, o] of [...G]) { if (roomAt(o.x, o.y) !== r) continue; const lv = levelOf(o.x); if (lv !== null && lv !== k) continue; G.delete(q); o.x = lv === null ? foldX(o.x, from) : realX(o.x); piles.push(o); } // les tas du niveau quitté se rangent, ceux du nouveau reviennent

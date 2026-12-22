@@ -20,7 +20,7 @@ import { gearShow } from './gfx_gear_show.js'; import { gearPack } from './gear_
 import { groundSmooth } from './loco.js'; // hauteur d'une case, exacte même hors de la fenêtre du relief
 import { roomWalkUse } from './room_walk.js';
 import { bumpReg, bumpReset } from './bumps.js';
-import { footBumps } from './foot_bumps.js'; import { levelParts, levelRise, levelBox, stepLevel } from './gfx_level.js'; // étages et caves
+import { footBumps } from './foot_bumps.js'; import { levelParts, levelRise, levelBox, stepLevel } from './gfx_level.js'; import { spawnDecal } from './vfx3d.js'; // étages et caves
 
 const HIP = 0.45, ASLEEP = MATH_CAPS.FLAGS.ASLEEP; // m des fesses à la racine dans le clip assis (gfx_use.js)
 const P = {}, H = 2.7, R = 2.98, DW = 0.62, DH = 2.15; // hauteur ordinaire des murs (r.h : celle de la pièce), demi-côté intérieur, demi-largeur et hauteur de la porte (m)
@@ -55,7 +55,7 @@ function shell(r, k = 0) { // sol + murs intérieurs (normales vers le centre) +
 const outer = (r) => (STONE.test(r.type) ? 'rock' : /cabin|shack|stable/.test(r.type) ? 'logs' : 'plaster');
 
 function close(ctx, A) {
-  if (ctx.hmap) groundSmooth.level(ctx.hmap, null); if (A.under) A.under.children.forEach((m) => m.geometry.dispose());
+  if (ctx.hmap) groundSmooth.level(ctx.hmap, null); if (A.k) spawnDecal.sweep(ctx.vfx, levelBox(A.r, 0)); if (A.under) A.under.children.forEach((m) => m.geometry.dispose());
   for (const o of A.objs) ctx.scene.remove(o);
   A.shell.children.forEach((m) => m.geometry.dispose()); if (A.rays) A.rays.geometry.dispose();
   if (A.hall) for (const o of A.objs) o.traverse((m) => m.isInstancedMesh && m.dispose());
@@ -67,7 +67,7 @@ function close(ctx, A) {
 
 function open(ctx, r, s) {
   const k = r.lv | 0, base = (ctx.hmap ? groundSmooth.base(ctx.hmap, r.x, r.y) : 0.1) || 0.1, y0 = base + levelRise(r, k), A = { r, k, base, stairs: [], objs: [], cut: [], mats: [], hung: [], y0, t: 0, door: null, scan: 0, dead: false };
-  if (k && ctx.hmap) groundSmooth.level(ctx.hmap, levelBox(r, y0)); // tout ce qui se pose dans la pièce se pose sur ce plancher
+  if (k < 0) spawnDecal.sweep(ctx.vfx, levelBox(r, 0)); if (k && ctx.hmap) groundSmooth.level(ctx.hmap, levelBox(r, y0)); // tout ce qui se pose dans la pièce se pose sur ce plancher
   A.shell = shell(r, k); A.shell.position.set(r.x * 2, y0, r.y * 2); A.shell.scale.y = 0.2; ctx.scene.add(A.shell); A.objs.push(A.shell);
   const B = ctx.bumps || (ctx.hmap && (ctx.bumps = ctx.hmap.bumps = bumpReg()));
   const add = (k, fn, own = 0) => (own ? own.then((o) => o || loadAsset(k)) : loadAsset(k)).then((o) => { if (!o || A.dead) return; fn(o); o.traverse((m) => { if (m.isMesh) { m.castShadow = true; m.receiveShadow = true; } }); ctx.scene.add(o); A.objs.push(o); });

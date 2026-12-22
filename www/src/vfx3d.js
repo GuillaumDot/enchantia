@@ -79,6 +79,11 @@ function rainLines() { // segments pluie animés GPU autour du focus ; count aju
   return l;
 }
 
+// Les traces au sol d'un niveau quitté (sang, suie) s'effacent dans la boîte b { x0, x1, z0, z1 } : elles flotteraient au-dessus du rez-de-chaussée.
+spawnDecal.sweep = (v, b) => {
+  if (!v || !v.decals) return; const a = v.decals.instanceMatrix.array;
+  for (let i = 0; i < DECALS; i++) { const o = i * 16; if (v.dAge[i] < 0 || a[o + 12] < b.x0 || a[o + 12] > b.x1 || a[o + 14] < b.z0 || a[o + 14] > b.z1) continue; v.dAge[i] = -1; _m.makeScale(0, 0, 0); v.decals.setMatrixAt(i, _m); v.decals.instanceMatrix.needsUpdate = true; }
+};
 export function spawnDecal(v, kind, x, z, size = 1, opts = {}) { // FIFO : 48 sang + 24 narratifs
   if (!v) return -1;
   const blood = kind === 0;

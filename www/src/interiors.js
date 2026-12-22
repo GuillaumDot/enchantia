@@ -116,11 +116,18 @@ export function roomAt(x, y) { return CELL.get(K(realX(x), y)) || null; } // pi�
 export function furnAt(x, y) { if (levelOf(x) === null) return FURN.get(K(x, y)) || null; const L = lvAt(x, y); return (L && L.furn.get(K(realX(x), y))) || null; } // meuble qui occupe la case
 furnAt.solid = (x, y) => { if (levelOf(x) === null) return SOLID.has(K(x, y)); const L = lvAt(x, y); return !!L && L.solid.has(K(realX(x), y)); }; // case vraiment fermée par l'emprise d'un meuble (foot.js)
 furnAt.cut = (x0, y0, x, y) => { const L = lvAt(x0, y0), r = L ? null : CELL.get(K(x0, y0)), C = L ? L.cuts : r && r.cuts; return !!C && walled(C, realX(x0), y0, realX(x), y); }; // une cloison entre ces deux cases voisines
+furnAt.cut.line = (x0, y0, x, y) => { const n = Math.max(Math.abs(x - x0), Math.abs(y - y0)); for (let i = 0; i < n; i++) { const at = (k, a, b) => Math.round(a + ((b - a) * k) / n); if (furnAt.cut(at(i, x0, x), at(i, y0, y), at(i + 1, x0, x), at(i + 1, y0, y))) return true; } return false; }; // une cloison quelque part entre les deux
 roomAt.level = level; // le niveau k d'une pièce : { items, furn, solid, free, cuts, walls, doors, rooms, h, look, face }
-roomAt.show = (r, k) => { const L = level(r, k); if (!L || !L.items) return false; r.lv = k; swap(r, L); return true; }; // les registres seulement : gens et affaires suivent dans levels.js
+roomAt.show = (r, k) => { const L = level(r, k); if (!L || !L.items) return false; shown += (k ? 1 : 0) - (r.lv ? 1 : 0); r.lv = k; swap(r, L); return true; }; // les registres seulement : gens et affaires suivent dans levels.js
 roomAt.x = (r, x, k) => (!r.levels || k === r.lv ? x : foldX(x, k)); // la case x du niveau k telle qu'on l'écrit sur quelqu'un
 roomAt.lv = (r, x) => { const k = levelOf(x); return k === null ? r.lv : k; };
 roomAt.on = (r, x, y) => levelOf(x) === null && CELL.get(K(x, y)) === r; // sur le niveau montré : on le voit, il nous voit
+let shown = 0; // pièces dont on montre l'étage ou la cave : aucune le plus souvent, et rien à comparer
+// Un plancher sépare-t-il ces deux cases ? L'un à l'étage ou à la cave, l'autre dans la rue ou à un autre niveau : ni vue, ni coup, ni parole.
+roomAt.apart = (ax, ay, bx, by) => {
+  const la = levelOf(ax), lb = levelOf(bx); if (!shown && la === null && lb === null) return false;
+  const a = roomAt(ax, ay), b = roomAt(bx, by); return a === b ? la !== lb : la !== null || lb !== null || !!(a && a.lv) || !!(b && b.lv);
+};
 export function gateAt(x, y) { return GATE.get(K(x, y)) || null; }
 export function roomById(id) { return ROOMS[id - 1] || null; }
 export function roomByOut(x, y) { return OUT.get(K(x, y)) || null; } // pièce dont (x, y) est le seuil extérieur

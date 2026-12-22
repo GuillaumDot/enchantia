@@ -5,7 +5,7 @@
 // et s'apaise pour de bon : sépulture, prière, vengeance accomplie ou prix du sang. Le chasser par la force ne vaut que 7 nuits.
 // Les morts des ruines (ruin_past.js) sont chargés à l'approche. État sauvegardé : s.w.gh = { n, g: [fiches], a: [clés apaisées], p: [cases] }.
 import { MATH_CAPS } from './data_world.js';
-import { getNpc, setNpc, hash2D, dispatchIntent } from './state.js';
+import { getNpc, setNpc, hash2D, dispatchIntent } from './state.js'; import { realX } from './fold.js';
 import { WEAPON_MATRIX } from './data_gear.js';
 import { SETTLEMENTS } from './settlement.js';
 import { worldOf } from './climate.js';
@@ -51,8 +51,8 @@ function onDeath(s, e) {
   let kind = K.LOST, need = NEED.BURY, bits = (beast ? BIT.BEAST : 0) | (e.why === 'cold' ? BIT.COLD : 0);
   if (line) { if (!killer || by === i) return null; kind = K.REVENANT; need = NEED.AVENGE; bits |= BIT.LINE; } // l'ancêtre : vengé, ou rien
   else if (killer && !(f & FL.HOSTILE)) { kind = K.REVENANT; need = hero ? NEED.ATONE : NEED.AVENGE; if (hero) bits |= BIT.BYHERO; } // un innocent tué
-  else if (inTown(n.gridX, n.gridY)) return null; // enterré par les fossoyeurs du bourg
-  return add(s, [0, kind, n.gridX, n.gridY, -1, i, s.day, by, need, ST.CORPSE, hero ? 20 : 0, 0, bits, '', npcMood(s, i)]); // fidèle au caractère du vivant
+  else if (inTown(realX(n.gridX), n.gridY)) return null; // enterré par les fossoyeurs du bourg
+  return add(s, [0, kind, realX(n.gridX), n.gridY, -1, i, s.day, by, need, ST.CORPSE, hero ? 20 : 0, 0, bits, '', npcMood(s, i)]); // fidèle au caractère du vivant
 }
 
 export function ghostTap(s, evs) {

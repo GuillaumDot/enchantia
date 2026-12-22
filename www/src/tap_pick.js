@@ -16,7 +16,7 @@ import { faceToward, groundSmooth } from './loco.js';
 import { squadTap } from './ui_squad.js';
 import { aggress } from './relations.js';
 import { findRoomAction } from './room_use.js';
-import { wellsAll } from './wells.js';
+import { wellsAll } from './wells.js'; import { furnAt, roomAt } from './interiors.js';
 
 const FL = MATH_CAPS.FLAGS, N = {}, P = {};
 export const TAP_TOL = 34; // rayon du doigt (px CSS) autour de la silhouette projetée
@@ -64,7 +64,7 @@ export function pickAt(app, sx, sy) {
     if (i === s.playerIdx) continue;
     const n = getNpc(s, i, N), f = n.bitFlags;
     if (!(f & FL.ALIVE) && !(f & FL.CARCASS)) continue;
-    if (cheb(n.gridX, n.gridY, p.gridX, p.gridY) > 30) continue;
+    if (cheb(n.gridX, n.gridY, p.gridX, p.gridY) > 30 || roomAt.apart(n.gridX, n.gridY, p.gridX, p.gridY)) continue;
     const m = ctx.entityMeshes && ctx.entityMeshes.get(n.entityId), h = f & FL.BEAST ? 1.1 : isAdult(n) ? 1.75 : 1.2;
     if (m && m.userData.hide) continue; // rentré chez lui : pas visable
     const wx = m ? m.position.x : n.gridX * 2, wy = m ? m.position.y : groundAt(ctx, n.gridX * 2, n.gridY * 2), wz = m ? m.position.z : n.gridY * 2;
@@ -170,7 +170,7 @@ export function stepTapAct(app, dt) {
   const p = getNpc(s, s.playerIdx, P);
   if (A.it.idx !== undefined) { const n = getNpc(s, A.it.idx, N); A.x = n.gridX; A.y = n.gridY; if (app.move) app.move = { x: A.x, y: A.y }; }
   const d = cheb(p.gridX, p.gridY, A.x, A.y);
-  if (d <= 1 && (A.it.kind !== 'door' || d === 1 || !app.move)) {
+  if (d <= 1 && !furnAt.cut(p.gridX, p.gridY, A.x, A.y) && (A.it.kind !== 'door' || d === 1 || !app.move)) {
     app.tapAct = null; app.move = null;
     const msg = actInteract(app, A.it);
     if (msg && app.hud && app.hud.toast) { const t = app.hud.toast; t.textContent = msg; t.classList.add('on'); clearTimeout(app.tapTT); app.tapTT = setTimeout(() => t.classList.remove('on'), 3200); }

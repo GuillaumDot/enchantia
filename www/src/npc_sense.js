@@ -4,7 +4,7 @@
 // (perceive.noticeR.ear, npc_life) ; et qui fait du bruit s'entend de plus loin (perceive.noiseOf). Ce que chacun voit reste jugé par
 // perceive.js, pour tous et partout. Rien n'est sauvegardé (s.wt.ears : idx -> { x, y, kind, src, t }).
 import { MATH_CAPS } from './data_world.js';
-import { getNpc } from './state.js'; import { realX } from './fold.js';
+import { getNpc } from './state.js'; import { realX } from './fold.js'; import { roomAt, furnAt } from './interiors.js';
 import { getCell } from './grid.js';
 import { heightAt } from './relief.js';
 import { sensesOf, noticeR, noiseOf, noticed, sightOf } from './perceive.js';
@@ -24,7 +24,7 @@ const earsOf = (s) => { const wt = transientOf(s); return wt.ears || (wt.ears = 
 export function hasLineOfSight(s, x0, y0, x1, y1) {
   if (!s || !s.grid) return true;
   const dx = x1 - x0, dy = y1 - y0, steps = Math.max(Math.abs(dx), Math.abs(dy));
-  if (steps <= 1) return true;
+  if (steps <= 1) return true; const r = roomAt(x0, y0); if (r && r.lv && furnAt.cut.line(x0, y0, x1, y1)) return false;
   const h0 = heightAt(s.grid, x0, y0) + NPC_SENSE.eyeH, h1 = heightAt(s.grid, x1, y1) + NPC_SENSE.eyeH;
   for (let k = 1; k < steps; k++) {
     const t = k / steps, x = Math.round(x0 + dx * t), y = Math.round(y0 + dy * t);

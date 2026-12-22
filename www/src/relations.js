@@ -8,7 +8,7 @@
 import { MATH_CAPS } from './data_world.js';
 import { getNpc, setNpc } from './state.js';
 import { beastTemper } from './beast_mood.js';
-import { opener } from './initiative.js';
+import { opener } from './initiative.js'; import { roomAt } from './interiors.js';
 
 const FL = MATH_CAPS.FLAGS, A = {}, B = {}, O = {}, E0 = Object.freeze({});
 export const SIDE = Object.freeze({ PARTY: 0, TOWN: 1, OUTLAW: 2, WILD: 3 });
@@ -61,7 +61,7 @@ export function muster(s, cx, cy, R, cap) {
   const flee = [], guards = [];
   for (let i = 0; i < s.npcCount; i++) {
     const n = getNpc(s, i, B), f = n.bitFlags;
-    if (!(f & FL.ALIVE) || Math.abs(n.gridX - cx) > R || Math.abs(n.gridY - cy) > R) continue;
+    if (!(f & FL.ALIVE) || Math.abs(n.gridX - cx) > R || Math.abs(n.gridY - cy) > R || roomAt.apart(n.gridX, n.gridY, cx, cy)) continue;
     const j = joins(s, i);
     if (j === 1) { inn.push(i); if (sideOf(s, i, n) >= 2) foe++; }
     else if (j === 2) guards.push(i);

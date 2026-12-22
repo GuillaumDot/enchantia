@@ -6,7 +6,7 @@
 import { MATH_CAPS } from './data_world.js'; import { knackFx } from './knack.js';
 import { getNpc, setNpc } from './state.js';
 import { getCell, getCover } from './grid.js';
-import { foes } from './relations.js';
+import { foes } from './relations.js'; import { furnAt } from './interiors.js';
 import { flankMods, watchPreview, watchExec } from './combat_react.js';
 import { bodyOf, limp, harm, revivePreview, reviveExec } from './combat_body.js';
 import { weatherMods, lobPreview, lobExec, bashPreview, bashExec } from './combat_chem.js';
@@ -43,7 +43,7 @@ function opaque(s, x, y) {
 
 // Ligne de vue entre deux cases : { clear, trees } (arbres traversés, extrémités exclues).
 export function sight(s, x0, y0, x1, y1, out = {}) {
-  const dx = x1 - x0, dy = y1 - y0, n = Math.max(Math.abs(dx), Math.abs(dy)); out.clear = true; out.trees = 0;
+  const dx = x1 - x0, dy = y1 - y0, n = Math.max(Math.abs(dx), Math.abs(dy)); out.clear = !furnAt.cut.line(x0, y0, x1, y1); out.trees = 0; if (!out.clear) return out;
   for (let i = 1; i < n; i++) {
     const x = Math.round(x0 + dx * i / n), y = Math.round(y0 + dy * i / n);
     if (opaque(s, x, y)) { out.clear = false; return out; }
@@ -54,7 +54,7 @@ export function sight(s, x0, y0, x1, y1, out = {}) {
 
 // Peut-on frapper ? '' oui | 'range' trop loin | 'sight' obstacle entre les deux.
 export function reach(s, a, d, w) {
-  const dist = cheb(a, d);
+  const dist = cheb(a, d); if (dist === 1 && furnAt.cut(a.gridX, a.gridY, d.gridX, d.gridY)) return 'sight'; // une cloison entre eux
   if (!w.ammo) { // corps à corps : côte à côte, ou à deux cases pour une arme d'allonge (pique, fouet : range 2 sans munition)
     if (dist > 1) return dist > Math.min(2, w.range | 0) ? 'range' : sight(s, a.gridX, a.gridY, d.gridX, d.gridY, T).clear ? '' : 'sight';
     return a.gridX !== d.gridX && a.gridY !== d.gridY && solid(s, a.gridX, d.gridY) && solid(s, d.gridX, a.gridY) ? 'sight' : '';
