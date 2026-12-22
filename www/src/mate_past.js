@@ -78,7 +78,7 @@ function quit(s, i, e, t) {
 // Les mots de la recrue (bulles du rendu, file s._mt.q de npc_meet.js).
 export function say(s, i, text, dt = 0) { // dt : délai en pas (une réponse vient après la question)
   if (!text) return; const M = s._mt || (s._mt = { who: -1, to: -1, k: '', f: null, until: 0, next: 0, day: -1, met: new Map(), told: new Set(), q: [] });
-  M.q.push({ i, text, t: s.tick + dt }); if (M.q.length > 8) M.q.splice(0, M.q.length - 8);
+  M.q.push({ i, to: s.playerIdx, text, t: s.tick + dt }); if (M.q.length > 8) M.q.splice(0, M.q.length - 8);
   s.events.push({ t: 'npc_say', idx: i, text, tick: s.tick });
 }
 function practiceLine(t) {

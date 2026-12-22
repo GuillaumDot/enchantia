@@ -48,8 +48,14 @@ export function pickSpot(s, i, rm, act, not = '') {
     const it = items[(k + o) % items.length]; if (it.use !== use || (not && it.use === not && want.length > 1)) continue;
     const to = spotOf(s, i, rm, it); if (to) return { to, use, x: it.cx, y: it.cy };
   }
-  for (const c of rm.free || []) if (floor(rm, c[0], c[1]) && !taken(s, rm, c[0], c[1], i)) return { to: [c[0], c[1]], use: '', x: c[0], y: c[1] };
-  return { to: [rm.in[0], rm.in[1]], use: '', x: rm.in[0], y: rm.in[1] };
+  for (const c of rm.free || []) if (floor(rm, c[0], c[1]) && !taken(s, rm, c[0], c[1], i)) return idleAt(s, i, rm, act, c[0], c[1]);
+  return idleAt(s, i, rm, act, rm.in[0], rm.in[1]);
+}
+// Debout sans meuble : tourné vers l'âtre, sinon vers le plus proche de ceux de la pièce, sinon vers son milieu ; couché, peu importe.
+function idleAt(s, i, rm, act, x, y) {
+  const h = rm.items.find((q) => q.use === 'hearth'), rt = s.rt || []; let t = h && act !== 'sleep' ? [h.cx, h.cy] : null, bd = 99;
+  if (!t && act !== 'sleep') { for (let j = 0; j < rt.length; j++) { const w = j !== i && rt[j] && rt[j].rw; if (!w || w.rid !== rm.id) continue; const d = Math.hypot(w.to[0] - x, w.to[1] - y); if (d > 0 && d < bd) { bd = d; t = w.to; } } if (!t) t = [rm.x, rm.y]; }
+  return { to: [x, y], use: '', x: t ? t[0] : x, y: t ? t[1] : y };
 }
 // Un dormeur couché par terre barre une petite pièce : on l'enjambe. nx : prochaine case ; rend la première où poser le pied, null s'il dort sur le but.
 function stepOver(s, rm, nx, to, i) {

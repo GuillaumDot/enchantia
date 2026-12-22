@@ -64,7 +64,8 @@ function limitOf(s, a, b) {
 
 // Toutes les 10 minutes de jeu : qui en suit un autre de trop près (tous deux ont marché, et sont encore à deux cases l'un de l'autre),
 // tournée après tournée, et qui éclate. Rend le nombre de scènes.
-export function stepSpats(s, clk) {
+export function stepSpats(s, clk, late) { // late : la bourrade attend sa phrase (sim_core)
+  if (s._sp && s._sp.late && s._sp.late.length) lateShove(s);
   if (!clk || (s.minute | 0) % SPAT.every || s.combat) return 0;
   const S = sp(s), round = Math.floor((s.day * 1440 + (s.minute | 0)) / SPAT.every), B = new Map(), was = S.r === round - 1; let scenes = 0;
   if (!S.x || S.x.length < s.npcCount * 2) { S.x = new Int32Array(Math.max(4096, s.npcCount * 2)); S.d = new Int8Array(S.x.length); S.m = new Uint8Array(S.x.length >> 1); }
@@ -85,7 +86,7 @@ export function stepSpats(s, clk) {
         if (scenes >= SPAT.max || (S.cd.get(key) | 0) > s.day * 1440 + s.minute) continue;
         const R = rolesOf(s, a, b); if (!R) continue; const [x, y] = R; if (n0 < limitOf(s, x, y)) continue;
         const now = s.day * 1440 + s.minute; S.pr.delete(key); scenes++;
-        const r = y === s.playerIdx ? heroScene(s, x) : scene(s, x, y); S.cd.set(key, now + (r === 'back' || r === 'yield' ? 1440 : SPAT.cd)); // il a reculé : on ne l'y reprend pas de la journée
+        const r = y === s.playerIdx ? heroScene(s, x) : scene(s, x, y, late); S.cd.set(key, now + (r === 'back' || r === 'yield' ? 1440 : SPAT.cd)); // il a reculé : on ne l'y reprend pas de la journée
       }
     }
   }
@@ -124,6 +125,14 @@ function speak(s, a, b, k, line, extra) {
   Q.push({ i: a, text: line, t: Q.length ? Math.max(s.tick, Q[Q.length - 1].t + MEET.reply) : s.tick });
 }
 
+// La bourrade vient avec sa phrase, pas avant la menace (e.at : l'heure de la phrase, posée par npc_halt.stepHalt) ; un combat l'efface.
+function lateShove(s) {
+  const S = sp(s); S.late = S.late.filter((q) => {
+    if (s.tick < (q.e.at === undefined ? q.t0 + 1 : q.e.at)) return true;
+    const a = getNpc(s, q.a, N), b = getNpc(s, q.b, M); if (!s.combat && ok(s, q.a, a) && ok(s, q.b, b) && Math.max(Math.abs(a.gridX - b.gridX), Math.abs(a.gridY - b.gridY)) <= SPAT.near) shove(s, q.a, q.b);
+    return false;
+  });
+}
 // Une vraie bourrade (anim_live, sons, main nue qui s'exerce : knack, practice) ; l'habitant bousculé recule d'une case si elle est libre.
 export function shove(s, a, b) {
   s.events.push({ t: 'shove', a, d: b, ok: 1, spat: 1, tick: s.tick }); if (b === s.playerIdx) return;
@@ -132,7 +141,7 @@ export function shove(s, a, b) {
 }
 
 // a s'énerve contre b (deux habitants) : menace, recul ou pique, puis le dernier mot.
-export function scene(s, a, b) {
+export function scene(s, a, b, late) {
   const d = s.day, ma = moodOf(temperOf(s, a)), mb = moodOf(temperOf(s, b)), kid = (getNpc(s, b, P).ageLife & 7) < 3;
   speak(s, a, b, 'threat', threatLine(ctxOf(s, a, b), ma, a, b, d));
   const vb = braveOf(s, b, a);
@@ -140,7 +149,7 @@ export function scene(s, a, b) {
   const [f, job] = factOf(s, a); speak(s, b, a, 'jab', jabLine(f || mb, mb, a, b, d, job));
   const va = braveOf(s, a, b), k = ma === 'hot' && mb === 'hot' && va >= 1 ? 'shove' : va < vb - 1 ? 'yield' : 'last';
   speak(s, a, b, k, endLine(k, a, b, d));
-  if (k === 'shove') { mood(s, a, -12); mood(s, b, -12); sp(s).fd.set(pk(a, b), s.day + SPAT.feud); shove(s, a, b); } else if (k === 'yield') { mood(s, a, -10); mood(s, b, 6); } else mood(s, b, -4);
+  if (k === 'shove') { mood(s, a, -12); mood(s, b, -12); sp(s).fd.set(pk(a, b), s.day + SPAT.feud); if (late) (sp(s).late || (sp(s).late = [])).push({ a, b, e: s.events[s.events.length - 1], t0: s.tick }); else shove(s, a, b); } else if (k === 'yield') { mood(s, a, -10); mood(s, b, 6); } else mood(s, b, -4);
   return k;
 }
 
@@ -152,3 +161,4 @@ function heroScene(s, a) {
   return 'threat';
 }
 scene.hero = heroScene;
+scene.GEST = Object.freeze({ threat: 'point', jab: 'taunt', last: 'arms_crossed', yield: 'shrug', back: 'step_back' }); // le geste qui va avec chaque phrase (spat_fx.js, said_fx.js) ; la bourrade : événement « shove »

@@ -59,7 +59,7 @@ export function lifeMood(s, i, n, e, a) {
   else if (hurt) o.mood = 'hurt';
   else if (a && a.act === 'play') o.mood = 'play';
   else if ((s.weather === 2 || s.weather === 3) && !(a && a.inside)) o.mood = 'cold';
-  const aw = activeWork(s, i);
+  const aw = a && a.act === 'talk' ? null : activeWork(s, i); // il s'arrête pour parler : l'ouvrage attend
   if (!o.clip && !o.mood && aw) o.clip = aw.clip;
   else if (!o.clip && !o.mood && arrived && a.act === 'work') o.clip = workClip(a.role, i, s.minute);
   return o;

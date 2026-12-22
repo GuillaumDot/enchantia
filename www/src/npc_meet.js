@@ -12,11 +12,13 @@ import { knows, sizeUp, strangerReply, talkNotice } from './npc_talk.js';
 import { newsFacts } from './npc_news.js';
 import { ask } from './talk_links.js';
 
-export const MEET = Object.freeze({ see: 8, look: 10, gap: 450, wait: 600, ear: 5, reply: 26 }); // cases, pas de 100 ms entre deux visites, attente max, oreille, délai de réponse
+export const MEET = Object.freeze({ see: 8, look: 10, gap: 450, wait: 600, ear: 5, reply: 26, call: [3, 6], front: 40, stay: 35 }); // cases, pas de 100 ms entre deux visites, attente max, oreille, délai de réponse ; call : cases d'où il hèle le héros ; front : pas laissés pour passer devant lui ; stay : pas où il reste après avoir parlé
 const FL = MATH_CAPS.FLAGS, N = {}, P = {}, Q = {};
 const GO = new Set(['curious', 'jovial', 'hot', 'proud', 'bold', 'gentle']); // les caractères qui vont au-devant d'un inconnu
 const STILL = /^(sleep|eat|shelter|mourn|busy|rest)$/;
 const cheb = (a, b) => Math.max(Math.abs(a.gridX - b.gridX), Math.abs(a.gridY - b.gridY));
+// Ce qu'il lance de loin en venant trouver le héros, selon ce qui l'amène.
+const CALL = { news: ['Hé ! Attends, j\'ai du neuf !', 'Attends-moi ! Il faut que tu saches.'], help: ['Attends, je peux t\'aider !', 'Hé ! Ne bouge pas, j\'arrive.'], ask: ['Hé ! J\'ai une question pour toi.', 'Attends, un mot !'], curious: ['Hé, là-bas !', 'Hé, attends un peu !'] };
 const mt = (s) => s._mt || (s._mt = { who: -1, to: -1, k: '', f: null, until: 0, next: 0, day: -1, met: new Map(), told: new Set(), q: [] });
 
 // Le héros entend le fait f dit par by. Retourne true s'il ne le savait pas. Seul le neuf fait un événement (pas de plan répété).
@@ -38,12 +40,13 @@ function motive(s, i, n, M) {
   if (knows(s, i, s.playerIdx) || (act === 'work' && r !== 'merchant' && r !== 'beggar')) return null; // au travail, on regarde sans lâcher l'ouvrage
   return GO.has(traitsOf(s, i).temper.k) || /^(child|beggar|guard|merchant|priest)$/.test(r) ? { k: 'curious', w: 1 } : null; // le garde contrôle, le marchand racole, le prêtre accueille
 }
-const free = (s, i, n) => n.bitFlags & FL.ALIVE && !(n.bitFlags & (FL.ASLEEP | FL.HOSTILE | FL.BEAST | FL.COMBAT | FL.PLAYER)) && s.rt && s.rt[i] && !s.rt[i].in && !STILL.test(s.rt[i].act) && !(s.ext[i] && (s.ext[i].follow || s.ext[i].tamed || s.ext[i].cart !== undefined));
+const free = (s, i, n) => n.bitFlags & FL.ALIVE && !(n.bitFlags & (FL.ASLEEP | FL.HOSTILE | FL.BEAST | FL.COMBAT | FL.PLAYER)) && s.rt && s.rt[i] && !s.rt[i].in && !(s.rt[i].halt && s.rt[i].halt.t > s.tick) && !STILL.test(s.rt[i].act) && !(s.ext[i] && (s.ext[i].follow || s.ext[i].tamed || s.ext[i].cart !== undefined));
 
 // Un pas de rencontre (chaque pas de simulation) : la marche de celui qui vient, puis ce qu'il dit en arrivant ; sinon, de temps en temps, un choix.
 export function stepMeet(s) {
   const me = s.playerIdx; if (me < 0 || s.combat) return null;
   const M = mt(s), p = getNpc(s, me, P);
+  if (M.px !== undefined && (M.px !== p.gridX || M.py !== p.gridY)) { M.vx = Math.sign(p.gridX - M.px); M.vy = Math.sign(p.gridY - M.py); } M.px = p.gridX; M.py = p.gridY; // vers où le héros marchait : son devant
   if (M.who >= 0) return walk(s, M, p);
   if (s.tick < M.next) return null;
   M.next = s.tick + 100; // un regard sur les alentours toutes les 10 minutes de jeu
@@ -61,28 +64,39 @@ export function stepMeet(s) {
     }
   }
   if (!best) return null;
-  Object.assign(M, { who: best.i, to: best.to, k: best.k, f: best.f || null, until: s.tick + MEET.wait }); M.met.set(best.i, 1);
+  Object.assign(M, { who: best.i, to: best.to, k: best.k, f: best.f || null, until: s.tick + MEET.wait, called: 0, nr: 0 }); M.met.set(best.i, 1);
   if (s.events) s.events.push({ t: 'approach', by: best.i, to: best.to, k: best.k, tick: s.tick });
   return { by: best.i, to: best.to, k: best.k };
 }
 
+// Des trois cases devant le héros, celle libre la plus proche de qui vient (la sienne s'il y est), droit devant plutôt qu'en biais ; null : il n'a pas encore marché, ou rien n'est libre.
+function front(s, i, n, p, M) {
+  if (!M.vx && !M.vy) return null; let best = null, bd = 99;
+  for (let dx = -1; dx <= 1; dx++) for (let dy = -1; dy <= 1; dy++) {
+    if ((!dx && !dy) || (dx * M.vx + dy * M.vy) / Math.hypot(dx, dy) / Math.hypot(M.vx, M.vy) < 0.7) continue;
+    const x = p.gridX + dx, y = p.gridY + dy, e = Math.hypot(x - n.gridX, y - n.gridY), d = e + (dx && dy ? 0.8 : 0); if (d < bd && (!e || !s.blocked || (!s.blocked(x, y) && !s.blocked(x, y, i)))) { bd = d; best = [x, y]; }
+  }
+  return best;
+}
 function walk(s, M, p) {
   const i = M.who, n = getNpc(s, i, N), to = M.to === s.playerIdx ? p : getNpc(s, M.to, Q), r = s.rt && s.rt[i];
   if (!r || s.tick > M.until || !(n.bitFlags & FL.ALIVE) || n.bitFlags & (FL.ASLEEP | FL.HOSTILE | FL.COMBAT) || cheb(n, to) > MEET.look + 4) return done(s, M, r, null);
-  if (cheb(n, to) > 1) { // il marche vers une case voisine de l'autre, qui l'attend s'il est habitant
-    r.tx = to.gridX + Math.sign(n.gridX - to.gridX); r.ty = to.gridY + Math.sign(n.gridY - to.gridY); r.fx = to.gridX; r.fy = to.gridY; r.face = 1;
+  const hero = M.to === s.playerIdx, d = cheb(n, to), f = hero ? front(s, i, n, to, M) : null; M.nr = d > 1 ? 0 : M.nr || s.tick;
+  if (hero && !M.called && d >= MEET.call[0] && d <= MEET.call[1]) { const C = CALL[M.k] || CALL.curious; M.called = 1; M.q.push({ i, to: M.to, text: C[(i + s.day) % C.length], t: s.tick, g: M.k === 'curious' ? 'wave' : 'beckon', call: 1 }); } // il le hèle de loin
+  if (d > 1 || (f && (f[0] !== n.gridX || f[1] !== n.gridY) && s.tick - M.nr < MEET.front)) { // il marche vers une case voisine de l'autre, qui l'attend s'il est habitant ; vers le héros, une case devant lui
+    r.tx = f ? f[0] : to.gridX + Math.sign(n.gridX - to.gridX); r.ty = f ? f[1] : to.gridY + Math.sign(n.gridY - to.gridY); r.fx = to.gridX; r.fy = to.gridY; r.face = 1;
     const ro = M.to !== s.playerIdx && s.rt && s.rt[M.to]; if (ro) { ro.tx = to.gridX; ro.ty = to.gridY; ro.path = null; }
     return null;
   }
-  const said = { by: i, to: M.to, k: M.k, line: '' };
-  if (M.to !== s.playerIdx) { said.line = sizeUp(s, i, M.to); M.q.push({ i, text: said.line, t: s.tick }, { i: M.to, text: strangerReply(s, M.to), t: s.tick + MEET.reply }); }
+  const said = { by: i, to: M.to, k: M.k, line: '' }, t = s.tick + 6; // le temps de finir son pas et de se tourner
+  if (M.to !== s.playerIdx) { said.line = sizeUp(s, i, M.to); M.q.push({ i, to: M.to, text: said.line, t, meet: 1 }, { i: M.to, to: i, text: strangerReply(s, M.to), t: t + MEET.reply, meet: 1 }); }
   else {
     said.line = M.k === 'news' ? `Tu as entendu ? ${M.f.line}` : M.k === 'ask' ? M.f.line : M.k === 'help' ? talkNotice(s, i) : sizeUp(s, i, M.to);
-    M.q.push({ i, text: said.line, t: s.tick });
+    M.q.push({ i, to: M.to, text: said.line, t, meet: 1 }); r.hsay = s.tick + MEET.stay; r.hg = r.hsay + 300; // il reste 3 à 4 s, puis reprend sa route (npc_halt.js) ; un dialogue ouvert le retient
     if (M.k === 'news') hear(s, i, M.f, 'told');
     if (s.events) s.events.push({ t: 'cine_focus', idx: i, k: 2 }); // le fil caméra cadre celui qui vient parler (jamais en combat ni sur un dialogue)
   }
-  if (M.q.length > 8) M.q.splice(0, M.q.length - 8); // sans rendu (cœur headless), personne ne vide la file
+  if (M.q.length > 8) { M.q = M.q.filter((q) => q.t > s.tick - 50); if (M.q.length > 24) M.q.splice(0, M.q.length - 24); } // sans rendu (cœur headless), personne ne vide la file
   if (s.events) s.events.push({ t: 'meet', ...said, tick: s.tick });
   return done(s, M, r, said);
 }
@@ -94,5 +108,11 @@ function done(s, M, r, said) {
 // Lecture côté rendu : les répliques dont l'heure est venue (vidées de la file).
 export function takeSaid(s) {
   const M = s._mt; if (!M || !M.q.length) return [];
-  const out = M.q.filter((x) => x.t <= s.tick); if (out.length) M.q = M.q.filter((x) => x.t > s.tick); return out;
+  const out = M.q.filter((x) => x.t <= s.tick); if (out.length) M.q = M.q.filter((x) => x.t > s.tick); return out.filter((q) => takeSaid.near(s, q));
 }
+// Une phrase dite à quelqu'un qui s'est éloigné entre-temps ne se dit plus (to : son destinataire ; call : il le hèle de loin).
+takeSaid.near = (s, q) => {
+  if (!(q.to >= 0) || q.to >= s.npcCount) return true;
+  const h = s.rt && s.rt[q.i] && s.rt[q.i].halt; // arrêtés l'un pour l'autre (npc_halt.js) : 3 cases ; en passant : 2
+  return cheb(getNpc(s, q.i, N), getNpc(s, q.to, Q)) <= (q.call ? MEET.look : q.i === s.playerIdx || q.to === s.playerIdx ? MEET.ear : h && h.t > s.tick ? 3 : 2);
+};
