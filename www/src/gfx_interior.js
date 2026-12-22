@@ -15,7 +15,7 @@ import { cutLot } from './gfx_town.js';
 import { seatSpot, useSpot } from './abord.js';
 import { aloft } from './climb.js'; // qui grimpe la façade ne voit pas la maison s'ouvrir sous lui
 import { resolveSoundAsset } from './native_bridge.js';
-import { decorOf } from './decor.js';
+import { decorOf } from './decor.js'; import { hallKind } from './hall_deco.js'; import { batchHall, glaze, trimHall, raysHall, stepHall } from './gfx_hall.js'; // grandes salles : meubles réunis, vitraux, tapis
 import { gearShow } from './gfx_gear_show.js'; import { gearPack } from './gear_pack.js'; // armes, outils et paniers modelés
 import { groundSmooth } from './loco.js'; // hauteur d'une case, exacte même hors de la fenêtre du relief
 import { roomWalkUse } from './room_walk.js';
@@ -24,7 +24,7 @@ import { footBumps } from './foot_bumps.js';
 
 const HIP = 0.45, ASLEEP = MATH_CAPS.FLAGS.ASLEEP; // m des fesses à la racine dans le clip assis (gfx_use.js)
 const P = {}, H = 2.7, R = 2.98, DW = 0.62, DH = 2.15; // hauteur ordinaire des murs (r.h : celle de la pièce), demi-côté intérieur, demi-largeur et hauteur de la porte (m)
-const STONE = /temple|barracks|prison|bathhouse|smithy/, DIRT = /stable|shack|mill/;
+const STONE = /temple|chapel|castle|keep|barracks|prison|bathhouse|smithy/, DIRT = /stable|shack|mill/;
 const MATS = {};
 function tex(kind) { // planches, dalles ou terre battue ; enduit, pierre ou bois pour les murs (canvas 64 px, une fois)
   const c = document.createElement('canvas'); c.width = c.height = 64; const g = c.getContext('2d'), [base, line, n] = { wood: ['#6b4a2e', '#3a2616', 8], slab: ['#77736b', '#4a4640', 4], dirt: ['#5c4a36', '#4e3f2e', 0], plaster: ['#b9a98a', '#8d7c60', 0], rock: ['#8b867c', '#5d5952', 4], logs: ['#6e5236', '#3f2c1a', 6] }[kind];
@@ -49,12 +49,13 @@ function shell(r) { // sol + murs intérieurs (normales vers le centre) + lintea
   const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2)); g.setIndex(idx); g.computeVertexNormals();
   const walls = new THREE.Mesh(g, mat(STONE.test(r.type) ? 'rock' : /cabin|shack|stable/.test(r.type) ? 'logs' : 'plaster', 3, 1, lg)); walls.receiveShadow = true;
   const floor = new THREE.Mesh(new THREE.PlaneGeometry(X * 2 + 0.5, R - Z0 + 0.5).rotateX(-Math.PI / 2), mat(STONE.test(r.type) ? 'slab' : DIRT.test(r.type) ? 'dirt' : 'wood', (r.w || 3), (r.dp || 3), lg)); floor.position.set(0, 0.04, (R + Z0) / 2); floor.receiveShadow = true;
-  const o = new THREE.Group(); o.add(floor, walls); o.rotation.y = Math.atan2(r.d[0], r.d[1]); return o;
+  const o = new THREE.Group(); o.add(floor, walls); if (r.hall) o.add(trimHall(r, X, Z0, R, STONE.test(r.type))); o.rotation.y = Math.atan2(r.d[0], r.d[1]); return o;
 }
 
 function close(ctx, A) {
   for (const o of A.objs) ctx.scene.remove(o);
-  A.shell.children.forEach((m) => m.geometry.dispose());
+  A.shell.children.forEach((m) => m.geometry.dispose()); if (A.rays) A.rays.geometry.dispose();
+  if (A.hall) for (const o of A.objs) o.traverse((m) => m.isInstancedMesh && m.dispose());
   A.cut.forEach(uncut); A.mats.forEach((m) => m.dispose());
   bumpReset.town(ctx.bumps, -2);
   if (ctx.fireFx) ctx.fireFx.sp = ctx.fireFx.sp.filter((q) => !A.objs.includes(q.a));
@@ -66,12 +67,15 @@ function open(ctx, r, s) {
   A.shell = shell(r); A.shell.position.set(r.x * 2, y0, r.y * 2); A.shell.scale.y = 0.2; ctx.scene.add(A.shell); A.objs.push(A.shell);
   const B = ctx.bumps || (ctx.hmap && (ctx.bumps = ctx.hmap.bumps = bumpReg()));
   const add = (k, fn, own = 0) => (own ? own.then((o) => o || loadAsset(k)) : loadAsset(k)).then((o) => { if (!o || A.dead) return; fn(o); o.traverse((m) => { if (m.isMesh) { m.castShadow = true; m.receiveShadow = true; } }); ctx.scene.add(o); A.objs.push(o); });
-  for (const it of r.items) { if (B) footBumps(B, it.k, it.x * 2, it.y * 2, it.rot, it.sc, it.sc, -1, -2); add(it.k, (o) => {
+  const deco = decorOf(s, r), hall = !!hallKind(r), rays = hall && raysHall(r, deco, y0), some = new Set(hall ? batchHall(A, [...r.items, ...deco.filter((d) => !d.g && d.tint === null)], y0, (o, d) => { ctx.scene.add(o); A.objs.push(o); if (d.wall) A.hung.push(o); }) : r.items); A.hall = hall;
+  if (hall && ctx.fireFx) for (const d of deco) if (d.k === 'int_chandelier') { const a = new THREE.Object3D(); a.position.set(d.x * 2, y0 + d.h - 1.02 * d.sc * (d.sy || 1), d.y * 2); A.objs.push(a); ctx.fireFx.sp.push({ a, an: [0, 0, 0, 0.1] }); } // les cierges du lustre éclairent la salle
+  if (rays) { ctx.scene.add(rays); A.objs.push(rays); A.rays = rays; }
+  for (const it of r.items) { if (B) footBumps(B, it.k, it.x * 2, it.y * 2, it.rot, it.sc, it.sc, -1, -2); if (some.has(it)) add(it.k, (o) => {
     o.position.set(it.x * 2, y0 + 0.05, it.y * 2); o.rotation.y = it.rot; o.scale.setScalar(it.sc);
     if (it.use === 'hearth' && ctx.fireFx) ctx.fireFx.sp.push({ a: o, an: it.k === 'campfire_01' ? [0, 0.3, 0, 0.6] : [0, 0.4, 0.22, 0.5] });
   }); }
-  for (const d of decorOf(s, r)) { if (B && !d.wall && !(d.h > 0.2)) footBumps(B, d.k, d.x * 2, d.y * 2, d.rot, d.sc, d.sc, -1, -2); add(d.k, (o) => { // ce que le foyer a choisi d'y mettre (decor.js) : armes au mur, autel, plantes, tonneaux, tapis teint…
-    const own = o.userData.gear; o.position.set(d.x * 2, y0 + 0.05 + (own ? d.gh || o.userData.half : d.h), d.y * 2); o.rotation.set(0, d.rot, d.tilt); o.scale.setScalar(own ? 1 : d.sc);
+  for (const d of deco) { if (B && !d.wall && !(d.h > 0.2)) footBumps(B, d.k, d.x * 2, d.y * 2, d.rot, d.sc, d.sc, -1, -2); if (!hall || some.has(d) || d.g || d.tint !== null) add(d.k, (o) => { // ce que le foyer a choisi d'y mettre (decor.js) : armes au mur, autel, plantes, tonneaux, tapis teint…
+    const own = o.userData.gear; o.position.set(d.x * 2, y0 + 0.05 + (own ? d.gh || o.userData.half : d.h), d.y * 2); o.rotation.set(0, d.rot, d.tilt); o.scale.setScalar(own ? 1 : d.sc); if (d.sy) o.scale.y *= d.sy; if (hall) glaze(o);
     if (d.tint !== null && !own) o.traverse((m) => { if (!m.isMesh) return; const m0 = m.material, m1 = m.material = m0.clone(); m1.onBeforeCompile = m0.onBeforeCompile; m1.customProgramCacheKey = m0.customProgramCacheKey; if (m1.color) m1.color.setHex(d.tint); A.mats.push(m1); });
     if (d.wall) A.hung.push(o);
     if (d.k === 'torch_wall' && ctx.fireFx) ctx.fireFx.sp.push(o.userData.fire = { a: o, an: [0, 0.62, 0.42, 0.22] });
@@ -121,6 +125,7 @@ export function stepInteriorFx(app, dt) {
   if (pm && !aloft(s, s.playerIdx)) place(pm.userData, hf && hf.use === 'bed' && p.bitFlags & ASLEEP ? hf : null, p.gridX, p.gridY, 'bed'), pm.userData.offU && pm.userData.mv && (pm.userData.mv.yaw = pm.userData.offY);
   stepGates(ctx, s, dt, p.gridX, p.gridY); // battants et herses (gfx_gate.js) ; portes et portails vivent dans la simulation (ward_watch.stepWard -> doors.stepDoors)
   if (!A) return null;
+  if (A.hall) stepHall(ctx, dt);
   A.t += dt; A.shell.scale.y = Math.min(1, 0.2 + A.t * 4); // les murs se lèvent en 0,2 s
   if ((A.scan -= dt) <= 0) {
     A.scan = 0.3; cutaway(ctx, A);

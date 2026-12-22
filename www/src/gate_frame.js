@@ -192,7 +192,7 @@ for (const t of SETTLEMENTS) {
   const C = CASTLE.get(t.id), F = GATE_GROUPS.filter((g) => g.town === t.id).map((g) => g.f).concat(C ? [C] : []), cs = t.spots && t.spots.castle;
   const P = t.props.filter((p) => /^(castle_wall_z5|watchtower_z2|castle_gate_z5)$/.test(p.k)).map((p) => (p.k === 'castle_gate_z5' && C ? { ...p, sx: C.sx } : p));
   if (!t.walls.length && !(cs && cs.R)) continue;
-  const L = t.walls.length ? framed(t) : [], Q = new Map(), bin = (p) => { for (let j = -1; j <= 1; j++) for (let i = -1; i <= 1; i++) { const k = K(Math.floor(p.x / 4) + i, Math.floor(p.y / 4) + j); if (!Q.has(k)) Q.set(k, []); Q.get(k).push(p); } }; // pièces rangées par carrés de 4 cases
+  const L = [...(t.walls.length ? framed(t) : []), ...((cs && cs.pans) || [])], Q = new Map(), bin = (p) => { for (let j = -1; j <= 1; j++) for (let i = -1; i <= 1; i++) { const k = K(Math.floor(p.x / 4) + i, Math.floor(p.y / 4) + j); if (!Q.has(k)) Q.set(k, []); Q.get(k).push(p); } }; // pièces rangées par carrés de 4 cases
   L.forEach(bin); P.forEach(bin);
   const hit = (x, y, pad) => (Q.get(K(Math.floor(x / 4), Math.floor(y / 4))) || []).some((p) => under(p, x, y, pad)), pass = new Set(F.flatMap((f) => f.through.map((c) => K(c[0], c[1]))));
   const zones = []; if (t.walls.length) zones.push([t.x, t.y, t.r + 4]); if (cs && cs.R) zones.push([cs.x, cs.y, cs.R + 1.5]);

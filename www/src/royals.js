@@ -91,11 +91,13 @@ export function familyOf(s, k = kingOf(s)) {
 // Chaque jour (kingdom.js) : la famille suit le roi régnant, ceux qui n'en sont plus perdent leur rang. -> changements.
 export function syncRoyals(s, R) {
   const k = kingOf(s); if (k < 0) return 0;
-  const F = familyOf(s, k); let ch = 0;
+  const F = familyOf(s, k), H = seatOf().house, away = (e) => !e.house || e.house[0] !== H[0] || e.house[1] !== H[1]; let ch = 0;
+  if (away(s.ext[k])) { manor.sit(s.ext[k]); if (s.rt) s.rt[k] = null; ch++; let g = 0; for (let i = 0; i < s.npcCount; i++) if (s.ext[i] && s.ext[i].unit === 0 && g < 2) { Object.assign(s.ext[i], manor.posts()[g++]); if (s.rt) s.rt[i] = null; } } // partie d'avant : la cour emménage au château, sa garde à la grande porte
   for (let i = 0; i < s.npcCount; i++) {
     const e = s.ext[i]; if (!e || i === k) continue;
     const w = F.get(i), was = ROYAL_JOBS.includes(e.job);
     if (w && e.job !== w) { delete e.unit; delete e.rank; delete e.guet; e.job = w; e.cls = w === 'prince' ? 1 : 2; placeOf(s, i, w); ch++; }
+    else if (w && away(e)) { placeOf(s, i, w); ch++; }
     else if (w && w === 'prince' && stage(s, i) >= ROYAL.adult && e.work && e.home && e.work[0] === e.home[0] && e.work[1] === e.home[1]) { placeOf(s, i, w); ch++; } // le cadet a grandi : à la cour de la Garde
     else if (!w && was) { delete e.job; if (s.rt) s.rt[i] = null; ch++; s.events.push({ t: 'crown', k: 'royal_lost', idx: i, tick: s.tick }); } // déchu
   }

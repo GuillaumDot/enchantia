@@ -83,7 +83,7 @@ function watchPost(s, i, r, e) { // poste de nuit tiré du plan du lieu (ward_po
 function plan(s, i, n, r, act) { // cible (tx, ty) + point regardé (fx, fy) selon l'activité
   const seed = s.seed | 0, slot = h(i, 17, seed), bucket = Math.floor(s.minute / 45), e = s.ext[i] || {};
   r.face = 0; r.path = null;
-  if (act === 'drink' && stepNpcRoutines.tavern && stepNpcRoutines.tavern.plan(s, i, r)) return; // le seuil de la taverne (habits.js)
+  if ((act === 'drink' || act === 'serve') && stepNpcRoutines.tavern && stepNpcRoutines.tavern.plan(s, i, r)) return; // le seuil de la taverne (habits.js), de la salle où il sert (hall_life.js)
   if (n.bitFlags & FL.BEAST && stepNpcRoutines.water && stepNpcRoutines.water(s, i, n, r, act)) return; // assoiffée : la berge la plus proche de son gîte (wild_water.js)
   if (act === 'mourn' || act === 'haul' || act === 'tend') { const o = reactOf(s, i) || haulOf(s, i) || { x: r.hx, y: r.hy, cx: r.hx, cy: r.hy }; r.tx = o.x; r.ty = o.y; r.fx = o.cx; r.fy = o.cy; r.face = 1; return; } // veillée d'un proche ; objet à remettre en place (haul.js) ; soigner un blessé (blood_seen.js)
   if (act === 'sleep' || act === 'wake' || act === 'shelter' || act === 'rest' || (act === 'eat' && e.house)) { r.tx = r.hx; r.ty = r.hy; return; }
@@ -157,7 +157,7 @@ export function stepNpcRoutines(s) {
     else if (act !== r.act || r.dv || (bucket !== r.leg && RADIUS[act])) { r.dv = 0; r.act = act; r.leg = bucket; plan(s, i, n, r, act); }
     else if (act === 'patrol' && s.minute % 40 === 0 && !(s.sub | 0)) plan(s, i, n, r, act);
     else if (RADIUS[act] && e && (e.lead >= 0 || act === 'play') && !(s.tick % 30)) plan(s, i, n, r, act); // la meute recolle au chef
-    if ((r.in === 2 || (act === 'drink' && !r.in)) && stepNpcRoutines.tavern && stepNpcRoutines.tavern(s, i, n, r, act)) continue; // à la taverne : entrer, boire, ressortir (habits.js)
+    if ((r.in === 2 || act === 'serve' || (act === 'drink' && !r.in)) && stepNpcRoutines.tavern && stepNpcRoutines.tavern(s, i, n, r, act)) continue; // à la taverne : entrer, boire, ressortir (habits.js)
     const home = near1(n, r.hx, r.hy) || (r.in && e && e.house), indoor = (INDOOR.test(act) || (act === 'social' && r.soc === 2)) && e && e.house;
     if (indoor && home && (!r.in || r.sa !== act)) goInside(s, i, n, r, e, true);
     else if (r.in && !indoor) goInside(s, i, n, r, e, false);

@@ -8,6 +8,7 @@
 import { MATH_CAPS } from './data_world.js';
 import { getNpc, hash2D } from './state.js';
 import { roomSpots } from './interiors.js';
+import { hallDecor } from './hall_deco.js';
 import { residents } from './owner.js';
 import { mine } from './locks.js';
 import { traitsOf } from './hero_traits.js';
@@ -113,12 +114,13 @@ const HOMES = /^(house|cottage|manor|farm|cabin|shack|smithy|mill|herbalist)$/; 
 
 // Le décor de la pièce r, choisi par son foyer (vide pour une pièce sans habitant ni maître : bâtiment public, maison abandonnée).
 export function decorOf(s, r) {
-  if (!r || !r.in || !HOMES.test(r.type)) return [];
-  const P = tasteOf(s, r); if (!P.L.length) return [];
-  const W = wants(s, r, P), seed = (s.seed ^ 0x6dec) | 0, door = { x: r.in[0], y: r.in[1] }, out = [], used = [];
+  if (!r || !r.in) return []; const hall = hallDecor(r); // taverne, église, château, logis du roi : l'habillage de la salle d'abord
+  if (!HOMES.test(r.type)) return hall;
+  const P = tasteOf(s, r); if (!P.L.length) return hall;
+  const W = wants(s, r, P), seed = (s.seed ^ 0x6dec) | 0, door = { x: r.in[0], y: r.in[1] }, out = hall, used = hall.slice();
   for (const w of W) w[4] = w[1] + ((hash2D(r.id, w[0].length * 31 + w[0].charCodeAt(4), seed) >>> 0) % 5) * 0.3; // goût de chacun : à envie égale, pas le même choix
   W.sort((a, b) => b[4] - a[4]);
-  const cap = P.poor ? 3 : P.rich ? DECOR.maxRich : DECOR.max, rot0 = (hash2D(r.id, 3, seed) >>> 0) % 4;
+  const n0 = hall.length, cap = P.poor ? 3 : P.rich ? DECOR.maxRich : DECOR.max, rot0 = (hash2D(r.id, 3, seed) >>> 0) % 4;
   const hw = ((r.w || 3) - 1) >> 1, z0 = 2 - (r.dp || 3), inside = (p) => { const lz = (p.x - r.x) * r.d[0] + (p.y - r.y) * r.d[1]; return lz <= 1.35 && lz >= z0 - 1.35 && Math.abs((p.x - r.x) * r.d[1] - (p.y - r.y) * r.d[0]) <= hw + 0.35; };
   const free = (p, rad, tall) => inside(p) && d2(p, door) > (tall ? 1.1 : 0.85) && !used.some((q) => !q.wall && !q.top && d2(q, p) < rad) && !r.items.some((it) => it.k !== 'int_rug' && d2(it, p) < (TALL.test(it.k) || tall ? 0.8 : 0.65));
   const wallFree = (p) => d2(p, door) > 0.8 && !used.some((q) => q.wall && d2(q, p) < 0.5) && !r.items.some((it) => TALL.test(it.k) && d2(it, p) < 0.7);
@@ -127,7 +129,7 @@ export function decorOf(s, r) {
   const seen = (L, k0) => L.map(([lx, lz, nx, nz], j) => ({ ...loc(r, lx, lz, nx, nz), j: (j + L.length - k0 % L.length) % L.length })).sort((a, b) => (Math.sin(b.rot) + Math.cos(b.rot) > 0) - (Math.sin(a.rot) + Math.cos(a.rot) > 0) || a.j - b.j);
   const walls = seen(WALLS, rot0), sides = seen(SIDE, 0); // d'abord les murs qu'on voit en entrant (la vue regarde le nord-ouest), puis les autres
   for (const [k, , why, tint, , g] of W) {
-    if (out.length >= cap || out.some((d) => d.k === k)) continue;
+    if (out.length >= cap + n0 || out.some((d) => d.k === k)) continue;
     const [where, h, sc, tilt] = FIT[k] || ['floor', 0, 1, 0]; let at = null, wall = false;
     if (where === 'wall') { for (const p of walls) if (!at && wallFree(p)) { at = p; wall = true; } }
     else if (where === 'side') { for (const p of sides) if (!at && free(p, 0.9, true)) at = p; }

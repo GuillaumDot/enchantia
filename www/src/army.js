@@ -22,12 +22,12 @@ const guardLike = (n, e) => e && ((e.cls | 0) & 7) === 0 && n.faction === 1 && !
 // Monde neuf : la Garde royale naît au manoir ; les gardes déjà postés forment les garnisons de leur lieu. Sans effet la seconde fois.
 export function installArmy(s, R) {
   if (R.u.length) return R.u;
-  const T = SETTLEMENTS[CROWN.seat], l = manor(), bar = T.lots.find((q) => q.loc === 'barracks'), plaza = [Math.round(T.x), Math.round(T.y) + 1];
+  const T = SETTLEMENTS[CROWN.seat], bar = T.lots.find((q) => q.loc === 'barracks'), plaza = [Math.round(T.x), Math.round(T.y) + 1];
   R.u.push({ t: CROWN.seat, c: -1, o: 0, n: 0, m: 0, b: 2, r: 1 });
   for (let k = 0; k < 2; k++) {
-    const post = [l.door[0] - 1, l.door[1] + (k ? 2 : -2)];
+    const { work: post, wf } = manor.posts()[k];
     const i = spawnSubject(s, post[0], post[1], { level: 11 - k, weapon: 'spear_steel', armor: 'mail_steel',
-      ext: { town: T.id, unit: 0, house: bar ? [Math.round(bar.x), Math.round(bar.y)] : undefined, home: bar ? bar.door : post, work: post, wf: [Math.round(l.x), Math.round(l.y)], hearth: plaza, age: 30 + k * 7 } });
+      ext: { town: T.id, unit: 0, house: bar ? [Math.round(bar.x), Math.round(bar.y)] : undefined, home: bar ? bar.door : post, work: post, wf, hearth: plaza, age: 30 + k * 7 } });
     if (i >= 0 && R.u[0].c < 0) { R.u[0].c = i; s.ext[i].rank = 1; }
   }
   const by = {};

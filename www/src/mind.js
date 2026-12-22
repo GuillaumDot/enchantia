@@ -110,7 +110,7 @@ export function stepMind(s, clk) {
 export function driveNpc(s, i, n, r, act) {
   const m = s.mind && s.mind[i]; if (!m) return null;
   const e = s.ext[i] || {}, h = e.home || [r.hx, r.hy];
-  if (act === 'drink' && !URGENT[m.k]) return null; // son soir à la taverne (habits.js) : ce qui n'est pas pressé attendra demain
+  if ((act === 'drink' || (act === 'serve' && r.cer)) && !URGENT[m.k]) return null; // l'office, l'audience (hall_life.js), son soir à la taverne (habits.js) : ce qui n'est pas pressé attendra demain
   if (act === 'sleep' || act === 'wake') return URGENT[m.k] || Math.hypot(n.gridX - h[0], n.gridY - h[1]) < 30 ? null : { act: 'rest', tx: n.gridX, ty: n.gridY }; // loin de chez lui : il veille sur place
   if (m.tx === undefined) return { act: 'work', tx: n.gridX, ty: n.gridY };
   if (!m.wp || m.wk !== m.tx * 4096 + m.ty || (n.gridX === m.wp[0] && n.gridY === m.wp[1])) { m.wp = waypoint(s, n, m.tx, m.ty); m.wk = m.tx * 4096 + m.ty; }

@@ -15,7 +15,7 @@ const K = (x, y) => (((x & 0xffff) << 16) | (y & 0xffff)) >>> 0;
 const hv = (x, y, k) => { let h = Math.imul(x | 0, 73856093) ^ Math.imul(y | 0, 19349663) ^ Math.imul(k, 83492791); h = Math.imul(h ^ (h >>> 13), 0x5bd1e995); return ((h ^ (h >>> 15)) >>> 0) / 4294967296; };
 export const ROOM_FR = { house: 'Maison', cottage: 'Chaumière', shack: 'Masure', manor: 'Demeure', farm: 'Ferme', cabin: 'Cabane', tavern: 'Taverne', tavern_port: 'Taverne du port', inn: 'Auberge-relais',
   smithy: 'Forge', temple: 'Temple', barracks: 'Caserne', prison: 'Geôle', bathhouse: 'Étuves', mill: 'Moulin', herbalist: 'Herboristerie', stable: 'Écurie', black_market: 'Arrière-boutique',
-  workshop: 'Atelier', granary: 'Grenier', store: 'Entrepôt', barn: 'Grange', shed: 'Remise' };
+  workshop: 'Atelier', granary: 'Grenier', store: 'Entrepôt', barn: 'Grange', shed: 'Remise', castle: 'Salle du trône', keep: 'Donjon', chapel: 'Chapelle' };
 
 // Taille et façade de chaque pièce : room_fit.js (W x D cases, porte côté rue) ; meubles : room_plan.js (allée libre, chaque meuble utile
 // atteignable). r : { id, x, y (centre des trois premières rangées), w, dp, d (vers la porte), col, in, out, cells, free, items, hy }.
@@ -24,7 +24,7 @@ export const GATES = [];
 const CELL = new Map(), FURN = new Map(), SOLID = new Set(), GATE = new Map(), OUT = new Map(), R_DISC = 1.5;
 
 function plan(r) { // meubles en coordonnées monde (cases) ; miroir gauche-droite une maison sur deux
-  const [dx, dy] = r.d, th = Math.atan2(dx, dy), mir = hv(r.x, r.y, 9) < 0.5 ? -1 : 1, W = (lx, lz) => [r.x + lx * dy + lz * dx, r.y - lx * dx + lz * dy];
+  const [dx, dy] = r.d, th = Math.atan2(dx, dy), mir = !r.hall && hv(r.x, r.y, 9) < 0.5 ? -1 : 1, W = (lx, lz) => [r.x + lx * dy + lz * dx, r.y - lx * dx + lz * dy];
   for (const q of planRoom(r, mir)) {
     const lx = q.px * mir, [x, y] = W(lx, q.pz), [cx, cy] = W(q.lx * mir, q.lz), it = { k: q.k, x, y, rot: th + q.rq * mir * Math.PI / 2, use: q.use, sc: q.sc || 1, cx, cy, room: r.id };
     if (q.tx !== undefined) { const [tx, ty] = W(q.tx * mir, q.tz); it.face = Math.atan2(tx - x, ty - y); } // assis : tourné vers sa table
@@ -43,11 +43,12 @@ function plan(r) { // meubles en coordonnées monde (cases) ; miroir gauche-droi
 }
 
 function add(L, sh) {
-  const { x, y } = L;
-  for (let j = -1; j <= 1; j++) for (let i = -1; i <= 1; i++) if (!townSolid(x + i, y + j) || CELL.has(K(x + i, y + j))) return null; // parcelle entamée par une rue : reste un bloc plein
-  const big = sh.w > 3 || sh.dp > 3, cells = cellsOf(x, y, sh.d, sh.w, sh.dp).map((c) => [c[0], c[1]]);
-  if (big && cells.some((c) => CELL.has(K(c[0], c[1])))) return null;
+  const hall = L.hall, x = hall ? hall.x : L.x, y = hall ? hall.y : L.y; // grande salle : son centre à elle (settle_halls.js)
+  if (!hall) for (let j = -1; j <= 1; j++) for (let i = -1; i <= 1; i++) if (!townSolid(x + i, y + j) || (!L.part && CELL.has(K(x + i, y + j)))) return null; // parcelle entamée par une rue : reste un bloc plein
+  const big = sh.w > 3 || sh.dp > 3, cells = L.part ? [] : cellsOf(x, y, sh.d, sh.w, sh.dp).map((c) => [c[0], c[1]]);
+  if ((big || hall) && cells.some((c) => CELL.has(K(c[0], c[1])) || (hall && !townSolid(c[0], c[1])))) return null;
   const r = { id: ROOMS.length + 1, x, y, rot: L.rot, type: L.type, town: L.town, tier: L.tier | 0, name: ROOM_FR[L.type] || 'Maison', d: sh.d, w: sh.w, dp: sh.dp, in: null, out: null, items: [], cells, free: [], key: L.key };
+  if (hall) { r.col = hall.col; r.hall = 1; } if (L.royal) r.royal = 1; if (L.part) r.part = L.part; // part : aile d'une grande salle, sans pièce à elle (le numéro reste)
   const pf = profileOf(r); r.grade = pf.grade; r.h = pf.h; r.light = pf.light; // rang du bourg : plafond, clarté, meubles en plus
   ROOMS.push(r);
   for (const c of cells) CELL.set(K(c[0], c[1]), r);
@@ -57,6 +58,8 @@ function add(L, sh) {
 function door(r) { // façade et colonne de la porte : celle du modèle, au milieu de la façade (on n'entre pas par le mur d'à côté), sur une case libre ; grande pièce : côté rue seulement
   const fx = Math.sin(r.rot), fy = Math.cos(r.rot), px = r.x + fx * 2.4, py = r.y + fy * 2.4, hw = (r.w - 1) >> 1, big = r.w > 3 || r.dp > 3, d0 = r.d;
   let best = 1e9;
+  if (r.part) return;
+  if (r.hall) { r.in = [r.x + r.col * d0[1] + d0[0], r.y - r.col * d0[0] + d0[1]]; r.out = [r.in[0] + d0[0], r.in[1] + d0[1]]; return; } // la porte est là où le tracé l'a mise
   for (const [dx, dy] of big ? [d0] : [[0, 1], [1, 0], [0, -1], [-1, 0]]) for (let c = -hw; c <= hw; c++) {
     const ix = r.x + dx + dy * c, iy = r.y + dy - dx * c, ox = ix + dx, oy = iy + dy, tc = townCell.base(ox, oy);
     if (townSolid.walk(ox, oy) || CELL.has(K(ox, oy)) || tc === TC.WALL) continue;
@@ -69,7 +72,7 @@ function door(r) { // façade et colonne de la porte : celle du modèle, au mili
 LOTS.forEach((L, i) => add(L, shapeOf(i)));
 for (const r of ROOMS) { door(r); if (r.in) OUT.set(K(r.out[0], r.out[1]), r); }
 for (const r of ROOMS) if (r.in) plan(r);
-for (const r of ROOMS) { const m = modelFor(r); r.hy = m.sy; } // hauteur du modèle dessiné (toits : climb_site.js)
+for (const r of ROOMS) if (!r.part) { const m = modelFor(r); r.hy = m.sy; } // hauteur du modèle dessiné (toits : climb_site.js)
 
 for (const q of GATE_GROUPS) { // portails : groupes de cases GATE de l'enceinte ; cadre posé dans l'axe du rempart, sur le passage (gate_frame.js)
   const f = q.f, g = { id: GATES.length + 1, town: q.town, x: f.x, y: f.y, a: f.a, cells: q.cells, w: f.sx / 0.85, f };
@@ -97,6 +100,6 @@ export function roomNook(r) { const it = r.items.find((q) => q.use === 'hearth')
 // Repère de la pièce -> monde (cases), avec le même miroir que plan() : décor posé par decor.js. (nx, nz) = direction locale
 // (normale d'un mur vers la pièce) rendue en angle du rendu (rotation.y : +Z du modèle tourné vers elle).
 roomSpots.local = (r, lx0, lz, nx = 0, nz = 1) => {
-  const [dx, dy] = r.d, mir = hv(r.x, r.y, 9) < 0.5 ? -1 : 1, lx = lx0 * mir, wx = nx * mir * dy + nz * dx, wy = -nx * mir * dx + nz * dy;
+  const [dx, dy] = r.d, mir = !r.hall && hv(r.x, r.y, 9) < 0.5 ? -1 : 1, lx = lx0 * mir, wx = nx * mir * dy + nz * dx, wy = -nx * mir * dx + nz * dy;
   return { x: r.x + lx * dy + lz * dx, y: r.y - lx * dx + lz * dy, rot: Math.atan2(wx, wy) };
 };

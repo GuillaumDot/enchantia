@@ -16,7 +16,7 @@ const meshOf = (ctx, s, i) => (i >= 0 && i < s.npcCount ? ctx.entityMeshes.get(s
 
 // Pose monde de l'objet affiché : [x, y, z, cap, sx, sz] (glissement compris), ou la case nue s'il n'est pas monté.
 function pose(ctx, s, o) {
-  if (o.bed) return [o.it.x * C, (ctx.hmap ? groundSmooth.cell(ctx.hmap, o.room.x, o.room.y) : 0.1) + 0.05, o.it.y * C, o.it.rot, o.it.sc, o.it.sc, o.it.sc]; // lit d'une pièce : posé sur son sol (gfx_interior.open)
+  if (o.bed || o.seat) return [o.it.x * C, (ctx.hmap ? groundSmooth.cell(ctx.hmap, o.room.x, o.room.y) : 0.1) + 0.05, o.it.y * C, o.it.rot, o.it.sc, o.it.sc, o.it.sc]; // lit ou siège d'une pièce : posé sur son sol (gfx_interior.open)
   const H = stepHeftGfx.H, h = H && H.handle(ctx, o);
   if (!h) return [o.x * C, ctx.grid ? heightAt(ctx.grid, o.x, o.y) : 0.1, o.y * C, 0, 1, 1, 1];
   const P = boxOf.pos(ctx, H, o, h), a = h.a;
@@ -36,6 +36,7 @@ export function seatUsers(ctx, s, G) {
       const k = slot.get(on[0]) | 0; slot.set(on[0], k + 1);
       let ax = cx, az = cz, yaw;
       if (on[1] === 1) yaw = alongX ? Math.PI / 2 : 0; // couché dans la longueur
+      else if (o.seat) yaw = 0; // siège d'une pièce : face à sa table, à l'autel, à la salle
       else if (Math.max(lx, lz) < 1.3 * Math.min(lx, lz)) yaw = Math.atan2(qx - cx, qz - cz); // caisse, tonneau : tourné vers d'où il vient
       else { // banc, tronc, plateau : de côté, au bord qui donne sur sa case, deux places dans la longueur
         const L = Math.max(lx, lz), sd = alongX ? Math.sign(qz - cz) || 1 : Math.sign(qx - cx) || 1, edge = Math.max(0, (alongX ? lz : lx) / 2 - 0.18), off = (k === 0 ? -1 : 1) * L * 0.22;

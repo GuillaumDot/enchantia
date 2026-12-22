@@ -11,14 +11,15 @@ import { occupied } from './npc_path.js';
 import { makeWay } from './crowd.js';
 import { BODY_COL } from './body_col.js';
 
-const FL = MATH_CAPS.FLAGS, N = {};
+const FL = MATH_CAPS.FLAGS, N = {}, Z = {};
 // pace : pas de simulation par case (0,7 s) ; stay : pas à un meuble avant d'en changer (90 s) ; wait : pas devant la porte après avoir toqué.
 export const WALK = Object.freeze({ pace: 7, stay: 900, wait: 24 });
 const WANTS = { sleep: ['bed'], eat: ['seat', 'hearth', 'bar'], shelter: ['hearth', 'seat', 'store', 'chest'], social: ['seat', 'hearth', 'bar'], drink: ['seat', 'bar'] };
 const BUSY = ['hearth', 'store', 'chest', 'seat', 'alch', 'forge', 'altar', 'bar']; // entre deux repas, on s'affaire
 const STILL = /^(sleep|eat)$/; // couché ou attablé : on ne change pas de meuble
 // Geste de celui qui se sert du meuble (npc_life.activityClip) : couché, assis, à la marmite, au rangement, au coffre, à l'enclume…
-export const USE_CLIP = Object.freeze({ bed: 'sleep_curled', seat: 'sit_tavern', hearth: 'stir', store: 'work_homemaker', chest: 'loot_chest', forge: 'forge_hammer', alch: 'write_desk', altar: 'pray', bar: 'wipe_mug' });
+export const USE_CLIP = Object.freeze({ bed: 'sleep_curled', seat: 'sit_tavern', hearth: 'stir', store: 'work_homemaker', chest: 'loot_chest', forge: 'forge_hammer', alch: 'write_desk', altar: 'pray', bar: 'wipe_mug',
+  tap: 'pour_ale', trunk: 'count_coins', read: 'read', preach: 'bless', plead: 'talk', tell: 'talk' }); // places de service des grandes salles (hall_life.js)
 const NB = [[0, 1], [1, 0], [0, -1], [-1, 0], [1, 1], [-1, 1], [1, -1], [-1, -1]];
 const K = (x, y) => (x & 0xffff) * 65536 + (y & 0xffff);
 
@@ -115,6 +116,15 @@ export function roomStay(s, i, n, r, act) {
   return true;
 }
 
+// Salle pleine à la fermeture : celui qui sort et celui qui entre se bloquent l'un l'autre ; ils se croisent (chacun prend la case de l'autre).
+function crossing(s, i, n, go) {
+  const rt = s.rt || [], x = n.gridX, y = n.gridY; for (let j = 0; j < rt.length; j++) {
+    const w = j !== i && j !== s.playerIdx && rt[j] && rt[j].in && rt[j].rw; if (!w || !w.go || w.out) continue; const o = getNpc(s, j, Z); if (o.gridX !== go[0] || o.gridY !== go[1]) continue;
+    setNpc(s, j, { gridX: x, gridY: y }); setNpc(s, i, { gridX: go[0], gridY: go[1] }); return true;
+  }
+  return false;
+}
+
 // Crochet npc_routine.goInside (ressortir) : revenir à la porte, l'ouvrir, sortir sur le seuil (hx, hy). true : il est dehors.
 export function roomLeave(s, i, n, r, hx, hy) {
   const rm = roomAt(n.gridX, n.gridY);
@@ -128,7 +138,8 @@ export function roomLeave(s, i, n, r, hx, hy) {
     const at = occupied(s, ox, oy, i) ? makeWay.beyond(s, i, n.gridX, n.gridY, ox, oy, BODY_COL.doorWidth) : [ox, oy]; if (!at) return false; // le seuil est pris : on passe à côté si l'on tient de front
     setDoor(s, rm.id, true, rm.in[0], rm.in[1]); setNpc(s, i, { gridX: at[0], gridY: at[1] }); r.in = 0; r.rw = null; return true;
   }
-  if (go && !occupied(s, go[0], go[1], i)) setNpc(s, i, { gridX: go[0], gridY: go[1] });
+  if (go && !occupied(s, go[0], go[1], i)) { setNpc(s, i, { gridX: go[0], gridY: go[1] }); w.bk = 0; }
+  else if (go && (w.bk = (w.bk | 0) + 1) > 2) { if (crossing(s, i, n, go)) w.bk = 0; }
   else if (!nx) setNpc(s, i, { gridX: rm.in[0], gridY: rm.in[1] }); // muré par un meuble déplacé : on le pose sur le pas de la porte
   return false;
 }

@@ -7,17 +7,18 @@ import { MATH_CAPS } from './data_world.js';
 import { getNpc, setNpc } from './state.js';
 import { roomAt, furnAt, roomById, roomByOut } from './interiors.js';
 import { isOpen, setDoor } from './doors.js';
-import { sleepAt, sleepMinutes } from './camp.js'; import { warmUp } from './rest.js'; import { BED, bedMenu, useBed, rentBed } from './bed_life.js';
+import { sleepAt, sleepMinutes } from './camp.js'; import { warmUp } from './rest.js'; import { BED, bedMenu, useBed, rentBed } from './bed_life.js'; import { useObj, seatOf } from './obj_use.js';
 import { weddingAt, homeOf } from './household.js';
 import { homeChest } from './outfit.js'; import { townFor, townTake, townPay } from './economy.js';
 import { doorLock, chestLock, pickLock, bumpLocked } from './locks.js';
 import { knockAt, knockAnswer, knockWanted, rudeOpen } from './knock.js';
 
 const FL = MATH_CAPS.FLAGS, N = {};
-const VERB = { bed: 'Dormir', chest: 'Fouiller', hearth: 'Se réchauffer', bar: 'Commander', altar: 'Prier', forge: 'Forger', alch: 'Préparer' };
-const NAME = { bed: 'Lit', chest: 'Coffre', hearth: 'Âtre', bar: 'Comptoir', altar: 'Autel', forge: 'Forge', alch: 'Table d\'alchimie' };
-const PRI = { chest: 0, bed: 1, bar: 1, altar: 1, forge: 1, alch: 1, hearth: 2 };
+const VERB = { bed: 'Dormir', chest: 'Fouiller', hearth: 'Se réchauffer', bar: 'Commander', altar: 'Prier', forge: 'Forger', alch: 'Préparer', seat: 'S\'asseoir' };
+const NAME = { bed: 'Lit', chest: 'Coffre', hearth: 'Âtre', bar: 'Comptoir', altar: 'Autel', forge: 'Forge', alch: 'Table d\'alchimie', seat: 'Siège' };
+const PRI = { chest: 0, bed: 1, bar: 1, altar: 1, forge: 1, alch: 1, hearth: 2, seat: 3 };
 
+const sat = (s, i, x, y) => { for (let j = 0; j < s.npcCount; j++) { const n = getNpc(s, j, N); if (j !== i && n.gridX === x && n.gridY === y && n.bitFlags & FL.ALIVE) return true; } return false; }; // quelqu'un y est déjà
 function witness(s, r, idx) { // habitant éveillé dans la pièce
   for (let i = 0; i < s.npcCount; i++) {
     if (i === idx) continue;
@@ -99,6 +100,7 @@ export function useRoom(s, idx, it, opt) {
     if (!own && witness(s, r, idx) >= 0 && !(d.dare === r.id && s.tick - d.dareT < 80)) { d.dare = r.id; d.dareT = s.tick; return { ok: false, text: 'On te regarde. Touche encore à ce coffre et tout le bourg le saura.' }; }
     const b = roomChest(s, r.id); return Object.keys(b.inv).length ? { ok: true, text: '', box: b } : { ok: false, text: 'Le coffre est vide.' };
   }
+  if (it.sub === 'seat') { if (sat(s, idx, it.x, it.y)) return { ok: false, text: 'La place est prise.' }; return useObj(s, idx, seatOf.thing(s, seatOf.bed(it.x, it.y)), 'sit'); }
   if (it.sub === 'bed') return useBed(s, idx, it.x, it.y, opt || 'sleep');
   if (it.sub === 'bar') {
     const k = opt || 'drink', cost = 3; if (k === 'sleep') return rentBed(s, idx, r, k, () => sleepAt(s, idx, { x: n.gridX, y: n.gridY }));

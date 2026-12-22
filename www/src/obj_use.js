@@ -43,6 +43,7 @@ const HOLD = {
 const cheb = (ax, ay, bx, by) => Math.max(Math.abs(ax - bx), Math.abs(ay - by));
 const st = (s) => { const W = s.wt || (s.wt = {}); if (W.use) return W.use; const U = W.use = { on: new Map(), box: {}, open: null, day: -1 }; for (let i = 0; i < s.npcCount; i++) { const e = s.ext[i]; if (e && e.on) U.on.set(i, e.on); } return U; };
 export const kindOf = (k) => KIND[k] || null;
+const SEAT_LE = { int_pew: 'le banc', int_bench: 'le banc', throne_z5: 'le trône', int_chair_wood: 'la chaise' };
 const LIE = /^(sleep|nap|lie)$/, BED0 = 2 ** 33; // ids des lits d'une pièce : au-dessus de tous ceux des objets déplaçables
 
 // Qui est assis ou couché sur l'objet id : [[idx, comment], …].
@@ -50,17 +51,17 @@ export function usersOf(s, id) { const L = []; for (const [i, on] of st(s).on) i
 // L'objet où i est assis (ou couché) : ext.on, ou null.
 export const seatOf = (s, i) => (s.ext[i] && s.ext[i].on) || null;
 seatOf.bed = (x, y) => BED0 + (x & 0xffff) * 65536 + (y & 0xffff);
-seatOf.thing = (s, id) => { // l'objet de cet id : déplaçable, meuble bâti, ou lit d'une pièce (it : sa fiche dans la pièce)
+seatOf.thing = (s, id) => { // l'objet de cet id : déplaçable, meuble bâti, ou lit et siège d'une pièce (it : sa fiche dans la pièce)
   if (!(id >= BED0)) return objById(s, id);
-  const v = id - BED0, x = Math.floor(v / 65536) << 16 >> 16, y = (v % 65536) << 16 >> 16, it = furnAt(x, y), r = it && it.use === 'bed' ? roomAt(x, y) : null;
-  return r ? { id, k: it.k, bed: true, x, y, hx: x, hy: y, t: r.town, rec: null, st: null, it, room: r } : null;
+  const v = id - BED0, x = Math.floor(v / 65536) << 16 >> 16, y = (v % 65536) << 16 >> 16, it = furnAt(x, y), r = it && /^(bed|seat)$/.test(it.use) ? roomAt(x, y) : null;
+  return r ? { id, k: it.k, bed: it.use === 'bed', seat: it.use === 'seat', x, y, hx: x, hy: y, t: r.town, rec: null, st: null, it, room: r } : null;
 };
 // Se lever (ou se réveiller du banc) : rend vrai s'il était assis.
 export function standUp(s, i) { const e = s.ext[i]; if (!e || !e.on) return false; const on = e.on; delete e.on; st(s).on.delete(i); s.events.push({ t: 'obj_up', idx: i, id: on[0], tick: s.tick }); return true; }
 
 // Ce que i peut faire de l'objet o (vu par objAt / objById), dans l'ordre où le bouton le propose : [{ k, label }].
 export function usesOf(s, i, o) {
-  const K = o && (o.bed ? 'bed' : kindOf(o.k)); if (!K || (o.rec && o.rec[4] & (MOVE.HELD | MOVE.GONE))) return [];
+  const K = o && (o.bed ? 'bed' : o.seat ? 'chair' : kindOf(o.k)); if (!K || (o.rec && o.rec[4] & (MOVE.HELD | MOVE.GONE))) return [];
   const n = getNpc(s, i, N); if (cheb(n.gridX, n.gridY, o.x, o.y) > 1) return [];
   const on = seatOf(s, i), U = usersOf(s, o.id), lying = U.some((u) => u[1] === 1), out = [];
   for (const k of DO[K]) {
@@ -77,7 +78,7 @@ export function usesOf(s, i, o) {
 // name : ce qu'est l'objet (« Banc »), pour l'étiquette au-dessus de lui ; le verbe (label) est sur les boutons, pas une troisième fois.
 export function findUseAction(s, p) {
   const i = s.playerIdx, on = seatOf(s, i);
-  if (on) { const o = seatOf.thing(s, on[0]); return { kind: 'use', sub: 'up', label: USE_FR.up, name: !o ? '' : o.bed ? 'Lit' : objInfo(o.k).fr, x: o ? o.x : p.gridX, y: o ? o.y : p.gridY, id: on[0], dist: 0 }; }
+  if (on) { const o = seatOf.thing(s, on[0]); return { kind: 'use', sub: 'up', label: USE_FR.up, name: !o ? '' : o.bed ? 'Lit' : o.seat ? 'Siège' : objInfo(o.k).fr, x: o ? o.x : p.gridX, y: o ? o.y : p.gridY, id: on[0], dist: 0 }; }
   let o = null, L = null, bd = 9;
   for (let dy = -1; dy <= 1; dy++) for (let dx = -1; dx <= 1; dx++) {
     const q = objAt(s, p.gridX + dx, p.gridY + dy), d = aimAt(p, p.gridX + dx, p.gridY + dy); if (!q || d >= bd) continue; // sa case, puis celui qu'il regarde, puis les côtés, puis les coins (act_rank.js)
@@ -113,7 +114,7 @@ const stockOf = (t, g) => t.g[GI[g]] | 0;
 export function useObj(s, i, o, k) {
   if (!o || !usesOf(s, i, o).some((u) => u.k === k)) return { ok: false, text: o ? 'Pas d\'ici.' : 'Plus rien ici.' };
   if (s.combat && k !== 'take') return { ok: false, text: 'Pas le moment !' };
-  const n = getNpc(s, i, N), K = o.bed ? 'bed' : kindOf(o.k), le = o.bed ? 'le lit' : objInfo(o.k).le || 'ça';
+  const n = getNpc(s, i, N), K = o.bed ? 'bed' : o.seat ? 'chair' : kindOf(o.k), le = o.bed ? 'le lit' : o.seat ? (SEAT_LE[o.k] || 'le siège') : objInfo(o.k).le || 'ça';
   if (k === 'sit' || LIE.test(k)) {
     standUp(s, i); const on = [o.id, k === 'sit' ? 0 : 1, n.gridX, n.gridY], e = s.ext[i] || (s.ext[i] = {}); e.on = on; st(s).on.set(i, on);
     s.events.push({ t: 'obj_sit', idx: i, id: o.id, k: o.k, how: on[1], x: o.x, y: o.y, tick: s.tick });
