@@ -53,7 +53,6 @@ async function runHere(gate, done) {
   const G = (globalThis.__G__ = { n: 0, gate, done });
   globalThis.__NODE__ = true;
   globalThis.__readSrc = (m) => fs.readFileSync(W + 'src/' + m + '.js', 'utf8');
-  globalThis.__readBin = (f) => new Uint8Array(fs.readFileSync(W + f)); // un modèle ou une image servie (www/…), pour les tests qui la mesurent
   const tmp = W + `.test_${process.pid}.mjs`;
   fs.writeFileSync(tmp, code);
   try { await import(pathToFileURL(tmp).href); } finally { fs.rmSync(tmp, { force: true }); }

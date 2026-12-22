@@ -1095,6 +1095,7 @@ Object.assign(EXPORTS, {
 const assert = (c, m) => { if (!c) throw new Error(m || 'assertion'); };
 async function test(name, fn) { try { await fn(); results.push([true, name]); } catch (e) { results.push([false, name, e && (e.stack || e.message) || String(e)]); } }
 const src = (m) => (globalThis.__readSrc ? globalThis.__readSrc(m) : fetch(SRC + m + '.js').then((r) => r.text()));
+const bin = async (f) => new Uint8Array(globalThis.__NODE__ ? (await import('fs')).readFileSync(new URL('./' + f, import.meta.url)) : await (await fetch('./' + f)).arrayBuffer()); // un modèle servi (www/…) : même lecture dans la CI, tools/test.mjs et le navigateur
 const M = {};
 for (const m of CORE.concat(['sim_worker', 'save', 'lan', 'bridge_pvp'])) M[m] = await import(SRC + m + '.js');
 const { createWorldState, dispatchIntent, getNpc, setNpc } = M.state, FL = M.data_world.MATH_CAPS.FLAGS;
@@ -6110,7 +6111,7 @@ await test('Prises en main : l\'outil du geste (bêche, pelle, houe, fourche, pi
 });
 await test('Équipement modelé : chaque arme, bouclier, outil et sac a son modèle dans le fichier servi, à la taille que lit la simulation, et n\'élargit personne', async () => {
   const G = (M.gear_data || await import(SRC + 'gear_data.js')).GEAR_DATA, A = M.arms || await import(SRC + 'arms.js'), AP = await import(SRC + 'arm_parts.js'), BC = await import(SRC + 'body_col.js');
-  const f = 'models/gear_pack.glb', b = globalThis.__readBin ? globalThis.__readBin(f) : new Uint8Array(await (await fetch('./' + f)).arrayBuffer()), dv = new DataView(b.buffer, b.byteOffset);
+  const f = 'models/gear_pack.glb', b = await bin(f), dv = new DataView(b.buffer, b.byteOffset);
   const j = JSON.parse(new TextDecoder().decode(b.subarray(20, 20 + dv.getUint32(12, true)))), it = j.nodes.concat(j.scenes, j.meshes, [j.asset, j]).map((n) => n && n.extras && n.extras.items).find(Boolean);
   assert(it && Object.keys(it).length === Object.keys(G).length && Object.keys(G).every((k) => it[k] && it[k].v[1] > 0), 'mêmes objets dans le modèle et dans les mesures');
   const miss = Object.keys(A.ARMS).concat(Object.keys(A.ARMOR_INFO).filter((k) => A.ARMOR_INFO[k].part === 'shield' || /shield|buckler|kite|pavise/.test(k))).filter((k) => k !== 'fists' && !G[k]); assert(!miss.length, 'sans modèle : ' + miss.join(' '));
@@ -6483,7 +6484,7 @@ await test('Armures et coiffes modelées : chacune son modèle, sa couche, sa ju
   const keys = [...first, 'hm_plate_f', ...heads.map((h) => 'hm_' + h)], bad = keys.filter((k) => !MF.ASSET_MANIFEST[k] || !LF.layerOf(k)); assert(!bad.length, 'inscrites au catalogue et rangées dans les couches : ' + bad.join());
   assert(['leather', 'hide', 'scale', 'brigandine', 'gambeson', 'mail'].every((k) => CF.FIT['hm_' + k]), 'la jupe de chaque armure souple suit la cuisse');
   assert(!of({ head: 'greathelm' }).some((k) => /hair|beard/.test(k)) && of({ head: 'coif' }).includes('hm_beard_full') && of({ armor: 3, sex: 1 }).includes('hm_plate_f'), 'le heaume cache cheveux et barbe ; harnois de femme');
-  if (globalThis.__readBin) for (const k of keys) for (const lod of ['', '_lod1']) { const b = await globalThis.__readBin(`models/${k}${lod}.glb`), n = new DataView(b.buffer, b.byteOffset).getUint32(12, true), g = JSON.parse(new TextDecoder().decode(b.subarray(20, 20 + n))), m = g.meshes[g.nodes.find((q) => q.mesh !== undefined).mesh];
+  if (globalThis.__NODE__) for (const k of keys) for (const lod of ['', '_lod1']) { const b = await bin(`models/${k}${lod}.glb`), n = new DataView(b.buffer, b.byteOffset).getUint32(12, true), g = JSON.parse(new TextDecoder().decode(b.subarray(20, 20 + n))), m = g.meshes[g.nodes.find((q) => q.mesh !== undefined).mesh];
     assert(g.skins[0].joints.length >= 17 && m.extras.targetNames.join() === 'Thin,Stocky,Tall,Fat,Athletic,Belly,Shoulders,Old' && m.primitives.every((p) => p.targets.length === 8 && '_REGION' in p.attributes && 'JOINTS_0' in p.attributes && 'COLOR_0' in p.attributes), k + lod + ' : os, corpulences, régions'); }
 });
 await test('Habits sans conflit, corps sous l\'étoffe, cheveux et barbe qui poussent : chaque couche à sa place, la lame au feu de camp', async () => {
