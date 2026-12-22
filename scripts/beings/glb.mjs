@@ -9,9 +9,9 @@ import { spawnSync } from 'child_process';
 import { writePng } from './soft.mjs';
 
 // Texture RGBA -> WebP (Pillow) ; à défaut PNG. Rend { mime, bytes }.
-export function encodeTexture(tex, quality = 86) {
+export function encodeTexture(tex, quality = 86, alpha = false) {
   const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'being-')), png = path.join(tmp, 't.png'), webp = path.join(tmp, 't.webp'); writePng(png, tex.w, tex.h, tex.data);
-  const r = spawnSync('python3', ['-c', 'import sys\nfrom PIL import Image\nImage.open(sys.argv[1]).convert("RGB").save(sys.argv[2], "WEBP", quality=int(sys.argv[3]), method=6)', png, webp, String(quality)]);
+  const r = spawnSync('python3', ['-c', 'import sys\nfrom PIL import Image\nImage.open(sys.argv[1]).convert(sys.argv[4]).save(sys.argv[2], "WEBP", quality=int(sys.argv[3]), method=6, exact=True)', png, webp, String(quality), alpha ? 'RGBA' : 'RGB']);
   const ok = r.status === 0 && fs.existsSync(webp), out = ok ? { mime: 'image/webp', bytes: fs.readFileSync(webp) } : { mime: 'image/png', bytes: fs.readFileSync(png) };
   fs.rmSync(tmp, { recursive: true, force: true }); return out;
 }

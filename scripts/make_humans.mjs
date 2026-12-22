@@ -1,0 +1,24 @@
+#!/usr/bin/env node
+// scripts/make_humans.mjs — Atelier des humains : corps (homme, femme, enfants, nourrisson), armures, casques, habits, coiffures.
+//   node scripts/make_humans.mjs [clés] [--dir www/models] [--from dossier des modèles d'origine]     sans clé : tout
+// Le squelette, les prises et les clips viennent du fichier déjà servi (hglb.graft) ; seule la peau est refaite. Modules : scripts/beings/human/.
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { man, woman, child, ADULT, CHILD } from './beings/human/flesh.mjs';
+import { buildBody } from './beings/human/body.mjs';
+import { writeFace } from './beings/human/face.mjs';
+
+const argv = process.argv.slice(2), opt = (k, d) => { const i = argv.indexOf(k); if (i < 0) return d; const v = argv[i + 1]; argv.splice(i, 2); return v; };
+const ROOT = path.join(path.dirname(fileURLToPath(import.meta.url)), '..'), DIR = path.resolve(opt('--dir', path.join(ROOT, 'www/models'))), FROM = path.resolve(opt('--from', path.join(ROOT, 'www/models')));
+const head = (x, y) => (y > 1.55 ? 4 : Math.abs(x) > 0.255 && y < 0.92 ? 2.5 : 1), small = (x, y) => (y > 0.86 ? 4 : Math.abs(x) > 0.14 && y < 0.52 ? 2 : 1);
+const BODY = {
+  human_base_m: { sheet: man, tris: 5200, face: 'adult_m' }, human_base_m_lod1: { sheet: man, tris: 1700 }, human_base_f: { sheet: woman, tris: 5200, unit: 17 / 18, face: 'adult_f' }, human_base_f_lod1: { sheet: woman, tris: 1700, unit: 17 / 18 },
+  human_child: { sheet: () => child(), tris: 2300, kid: 1, face: 'child' }, human_child_f: { sheet: () => child(true), tris: 2300, kid: 1, face: 'child_f' },
+};
+const want = argv.filter((a) => a[0] !== '-'), run = (k) => !want.length || want.includes(k);
+for (const k in BODY) {
+  if (!run(k)) continue; const d = BODY[k], t = Date.now(), f = path.join(FROM, k + '.glb');
+  const r = buildBody({ src: f, morphSrc: path.join(FROM, k.replace('_lod1', '') + '.glb'), out: path.join(DIR, k + '.glb'), B: d.sheet(), J: d.kid ? CHILD : ADULT, h: d.kid ? 0.0028 : 0.004, tris: d.tris, m: d.kid ? 0.58 : 1, unit: d.unit, bind: !!d.kid, weight: d.kid ? small : head });
+  if (d.face) writeFace(d.face, r, path.join(DIR, '../textures/humans', `face_${d.face}_albedo.webp`));
+  console.log(`${k} : ${r.tris} triangles, ${r.verts} sommets, ${(r.bytes / 1024).toFixed(0)} Ko, ${((Date.now() - t) / 1000).toFixed(1)} s`);
+}

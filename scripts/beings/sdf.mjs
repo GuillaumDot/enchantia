@@ -27,6 +27,10 @@ function roundCone(p, a, ba, l2, r1, r2) { // iq : cône rond entre a et a + ba
 
 // Distance d'un point à un volume (m, approchée quand le volume est aplati : exacte sur la surface).
 export function primDist(q, x, y, z) {
+  let d = bare(q, x, y, z); if (q.clip) for (const c of q.clip) { const e = c[0] * x + c[1] * y + c[2] * z - c[3]; if (e > d) d = e; } // bouts coupés net (tube)
+  return d;
+}
+function bare(q, x, y, z) {
   toLocal(q.M, q.c, x, y, z, _l);
   if (q.type === 'ball') {
     const ax = _l[0] / q.r[0], ay = _l[1] / q.r[1], az = _l[2] / q.r[2], k0 = Math.hypot(ax, ay, az);
@@ -55,6 +59,11 @@ export function makeBody(def = {}) {
       q.la = la; q.lba = sub(lb, la); q.l2 = Math.max(1e-9, q.lba[0] ** 2 + q.lba[1] ** 2 + q.lba[2] ** 2); q.smin = Math.min(...s); q.deg = q.l2 <= (ra - rb) ** 2 * 1.02;
       const R = Math.max(ra, rb) * Math.max(...s); q.min = [0, 1, 2].map((i) => Math.min(a[i], b[i]) - R); q.max = [0, 1, 2].map((i) => Math.max(a[i], b[i]) + R);
       return q;
+    },
+    // tube : cône coupé net à ses deux bouts (ourlet, ceinture, revers) ; o.open 'a' | 'b' | 'ab' : bout laissé rond (noyé dans la chair)
+    tube(a, b, ra, rb, o = {}) {
+      const n = sub(b, a), l = Math.hypot(...n); for (let i = 0; i < 3; i++) n[i] /= l; const da = n[0] * a[0] + n[1] * a[1] + n[2] * a[2], q = B.cone(a, b, ra, rb, o), O = o.open || '';
+      q.clip = []; if (!O.includes('a')) q.clip.push([-n[0], -n[1], -n[2], -da]); if (!O.includes('b')) q.clip.push([n[0], n[1], n[2], da + l]); return q;
     },
     // chaîne de cônes : pts [[x, y, z], …], rayons [r0, r1, …]
     chain(pts, rs, o = {}) { for (let i = 0; i + 1 < pts.length; i++) B.cone(pts[i], pts[i + 1], rs[i], rs[i + 1], o); return B; },

@@ -20,9 +20,9 @@ export const BODY_DATA = Object.freeze({
   stag: { r: 0.22, zf: 1.07, zb: 0.79, h: 1.69, eye: 1.51 },
   wolf: { r: 0.13, zf: 0.81, zb: 0.47, h: 1.07, eye: 0.91 },
   wyrm: { r: 1.21, zf: 1.36, zb: 1.95, h: 2.64, eye: 2.27 },
-  human: { r: 0.23, zf: 0.16, zb: 0.12, h: 1.8, eye: 1.67, w: 0.62, fat: 0.01 },
-  human_f: { r: 0.2, zf: 0.14, zb: 0.12, h: 1.7, eye: 1.58, w: 0.58, fat: 0.01 },
-  child: { r: 0.09, zf: 0.1, zb: 0.1, h: 1.06, eye: 0.98, w: 0.35, fat: 0.03 },
-  child_f: { r: 0.09, zf: 0.09, zb: 0.09, h: 1.01, eye: 0.93, w: 0.33, fat: 0.03 },
+  human: { r: 0.26, zf: 0.18, zb: 0.12, h: 1.81, eye: 1.67, w: 0.66, fat: 0.05 },
+  human_f: { r: 0.25, zf: 0.17, zb: 0.12, h: 1.71, eye: 1.58, w: 0.61, fat: 0.04 },
+  child: { r: 0.09, zf: 0.11, zb: 0.1, h: 1.06, eye: 0.98, w: 0.38, fat: 0.03 },
+  child_f: { r: 0.09, zf: 0.11, zb: 0.1, h: 1.06, eye: 0.98, w: 0.38, fat: 0.03 },
   infant: { r: 0.12, zf: 0.32, zb: 0.36, h: 0.25, eye: 0.23, w: 0.25, fat: 0 }
 });
