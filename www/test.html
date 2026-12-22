@@ -2092,7 +2092,7 @@ await test('Voyageurs à pied : routes, rues et portes ne font qu\'un réseau ; 
 });
 await test('Chemins : rues de village et sentiers en terre battue, routes, places et villes à plan pavées', async () => {
   const T = M.settlement, TC = T.TC, lane = T.townCell.lane, near = (t, d) => { const o = []; for (let y = t.y - t.r - d; y <= t.y + t.r + d; y++) for (let x = t.x - t.r - d; x <= t.x + t.r + d; x++) if (Math.hypot(x - t.x, y - t.y) <= t.r + d) o.push([Math.round(x), Math.round(y)]); return o; };
-  const GM = await import(SRC + 'gfx_materials.js'), TX = await import(SRC + 'gfx_textures.js'), msrc = await src('gfx_materials'); assert(GM.SURF_KIND.lane >= TX.KINDS.length && msrc.includes('step(' + (GM.SURF_KIND.lane - 0.5) + ', _k)'), 'la terre battue a son propre genre de sol, pas celui d\'une texture de l\'atlas (litière de feuilles)');
+  const GM = await import(SRC + 'gfx_materials.js'), TX = await import(SRC + 'gfx_textures.js'), msrc = await src('gfx_materials'); assert(GM.SURF_KIND.lane >= TX.KINDS.length && msrc.includes('step(' + (GM.SURF_KIND.lane - 0.5) + ', _k)'), 'la terre battue a son propre genre de sol, pas celui d\'une texture de l\'atlas (litière de feuilles)'); assert(GM.SURF_KIND.sand === GM.SURF_KIND.lane + 1 && msrc.includes('step(' + (GM.SURF_KIND.sand - 0.5) + ', _k)'), 'le sable d\'une plage n\'est ni un sentier ni un dallage');
   for (const t of T.SETTLEMENTS) {
     const st = near(t, 0).filter(([x, y]) => T.townCell(x, y) === TC.STREET), n = st.filter(([x, y]) => lane(x, y)).length;
     if (t.plan) assert(n === 0, t.key + ' : rues d\'une ville à plan pavées ' + n); else if (t.kind !== 'cross') assert(st.length > 4 && n === st.length, t.key + ' : rues de village en terre ' + n + '/' + st.length);

@@ -22,6 +22,7 @@ export const GLOBAL_UNIFORMS = {
 // GridCell Surface (0..8) -> kind d'atlas : grass mud cobble basalt mud(berge) mud(ferme) stone snow wood
 export const SURF_KIND = [2, 1, 0, 4, 1, 1, 7, 5, 6, 7]; // 9 = dalles de ville (pierre de taille)
 SURF_KIND.lane = 11; // terre battue d'un sentier : au-delà des 11 textures de l'atlas (gfx_textures.KINDS), le sol la lit à part (10.5 dans le shader) ; 10 = litière de feuilles
+SURF_KIND.sand = 12; // sable d'une plage, gravier d'une grève : de même au-delà de l'atlas (11.5 dans le shader)
 
 export function writeSurfCell(lx, ly, kind, moist01, water, tint) { // appelé par syncChunks (zéro allocation)
   const i = (((ly & 63) * SURF_MAP) + (lx & 63)) * 4;
@@ -122,17 +123,18 @@ vec4 atlasTex(sampler2D s, float k, vec2 w) { vec2 g = w * (.25 * .94) / ATL; re
       .replace('#include <map_fragment>', /* glsl */`
 vec2 _w = vWP.xz, _j = (vec2(vn2(_w * 1.3), vn2(_w * 1.3 + 17.)) - .5) * .95;
 vec4 _c = cellAt(_w + _j), _c2 = cellAt(_w - _j * .6);
-float _k = floor(_c.r * 255. + .5), _k2 = floor(_c2.r * 255. + .5);
+float _k = floor(_c.r * 255. + .5), _k2 = floor(_c2.r * 255. + .5), _sa = step(11.5, _k), _sb = step(11.5, _k2); _k -= _sa * 11.; _k2 -= _sb * 11.; // sable (12) : la terre de l'atlas, blondie plus bas
 float _hc = hardAt(_w + _j * .3) + (vn2(_w * .45 + 9.) - .5) * .16, _rm = smoothstep(.43, .57, _hc), _lip = smoothstep(.14, .43, _hc) * (1. - _rm); // chaussée : couverture filtrée, bord continu et coins arrondis ; liseré d'herbe foulée
 float _pt = step(10.5, _k), _in = max(_pt, step(_k, .5)); // case de chemin : pavé (0) ou terre battue d'un sentier (11)
 if (_hc > .1 && _hc < 1.02) { vec2 _hg = vec2(hardAt(_w + vec2(.9, 0.)) - hardAt(_w - vec2(.9, 0.)), hardAt(_w + vec2(0., .9)) - hardAt(_w - vec2(0., .9)));
-  _hg = normalize(_hg + vec2(1e-4, 0.)) * 1.9; vec4 _co = cellAt(_in > .5 ? _w - _hg : _w + _hg); float _ko = floor(_co.r * 255. + .5), _io = max(step(10.5, _ko), step(_ko, .5));
-  if (_in > .5) { if (_io < .5) { _c = _co; _k = _ko; _in = 0.; } } else if (_io > .5) _pt = step(10.5, _ko); } // bord : le sol d'à côté sous le liseré, et le genre du chemin qui déborde
+  _hg = normalize(_hg + vec2(1e-4, 0.)) * 1.9; vec4 _co = cellAt(_in > .5 ? _w - _hg : _w + _hg); float _ko = floor(_co.r * 255. + .5), _so = step(11.5, _ko); _ko -= _so * 11.; float _io = max(step(10.5, _ko), step(_ko, .5));
+  if (_in > .5) { if (_io < .5) { _c = _co; _k = _ko; _sa = _so; _in = 0.; } } else if (_io > .5) _pt = step(10.5, _ko); } // bord : le sol d'à côté sous le liseré, et le genre du chemin qui déborde
 if (_k > 10.5) _k = 1.; if (_k2 > 10.5) _k2 = 1.;
 vec3 _b0 = atlasTex(uAtlas, _k, _w).rgb, _al = mix(_b0, atlasTex(uAtlas, _k2, _w).rgb, .35 * step(.5, abs(_k - _k2)));
 _al = mix(_al, atlasTex(uAtlas, _k, _w.yx * 1.37 + 11.).rgb, smoothstep(.35, .65, vn2(_w * .15 + 3.)) * .5); // anti-répétition : 2e échantillon tourné
 _al *= mix(.8, 1.16, vn2(_w * .07) * .6 + vn2(_w * .23 + 5.) * .4); _al *= mix(vec3(1.), vec3(1.07, 1., .84), smoothstep(.55, .8, vn2(_w * .11 + 31.)) * .6); // macro-variation (taches sèches)
 if (_k < 2.5 && _k > 1.5) _al = mix(_al, atlasTex(uAtlas, 3., _w).rgb, smoothstep(.5, .9, _c.g) * .7);
+_al = mix(_al, _al * vec3(1.5, 1.38, 1.14) + vec3(.1, .086, .06), mix(_sa, _sb, .35));
 vec3 _ro = mix(atlasTex(uAtlas, _pt, _w).rgb * mix(.8, 1.16, vn2(_w * .07) * .6 + vn2(_w * .23 + 5.) * .4), _al, _in);
 _ro = mix(_ro * vec3(1.42, 1.32, 1.14) + vec3(.075, .06, .04), _ro * vec3(1.36, 1.25, 1.06) + vec3(.07, .058, .04) * (.7 + .6 * vn2(_w * 2.1)), _pt); // pavé clair, ou terre battue sèche
 _al = mix(_al * (1. - _lip * .38), _ro, _rm * (.8 + .2 * vn2(_w * .6)));
@@ -149,7 +151,7 @@ if (uGrid.w > .01 && vWN.y > .5) { vec2 _g = abs(fract((_w + 1.) * .5) - .5) * 2
       .replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\nroughnessFactor = mix(max(atlasTex(uAtlasR, _k, _w).g, .62 - uMoisture * .3), .46 + (1. - vWN.y) * 1.4, max(max(uMoisture, _wet * .35), _bank * .5)) * (1. - _snow * .3);\n' + WATER22.terrainRough) // luisant sous la pluie et au bord de l'eau ; par temps sec la boue (rugosité 0,07 par endroits) ne fait plus miroir au soleil sur les pentes douces
       .replace('#include <normal_fragment_maps>', '#include <normal_fragment_maps>\n' + DETAIL.bump);
   };
-  m.customProgramCacheKey = () => 'ddTerrain8'; // 8 : bord de route continu (couverture filtrée)
+  m.customProgramCacheKey = () => 'ddTerrain9'; // 9 : bord de route continu (couverture filtrée), sable des plages
   return m;
 }
 

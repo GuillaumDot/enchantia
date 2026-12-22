@@ -4,7 +4,7 @@
 // tronc opaque fixe + cartes de feuilles (atlas veg_leaf_atlas, alphaTest, double face, vent).
 import * as THREE from '../vendor/three.module.min.js';
 import { roomAt } from './interiors.js';
-import { patchDarkDioramaMaterial } from './gfx_materials.js';
+import { patchDarkDioramaMaterial, SURF_KIND } from './gfx_materials.js';
 import { getAssetSync, getInstancedSource } from './asset_manifest.js';
 import { bake, proc, floraMaterial, loadCards } from './gfx_flora_bake.js';
 import { treeSpecies, BIOME } from './biome.js';
@@ -96,7 +96,7 @@ export function addFloraCell(ctx, seed, x, y, v, top) {
   const ft = featAt(seed, x, y), fc = ft ? featCode(ft, x, y, featAt.d) : 0, fk = ft ? ft.k : 0; // curiosité naturelle (biome_feat.js)
   if (surf === 0) ctx.floraKind = fc === FC.ASH ? 4 : fk === FEAT.GROVE || fk === FEAT.STONES ? 3 : (bi === BIOME.DEEPWOOD && b.r > 0.55) || ((bi === BIOME.MARSH || bi === BIOME.BOG) && b.r > 0.6) ? 3 : bi === BIOME.HEATH ? (b.r < 0.35 ? 1 : 9) // cendre / mousse / boue / herbe sèche
     : bi === BIOME.DEEPWOOD || (bi === BIOME.PINEWOOD && b.f > 0.45) || (bi === BIOME.BIRCH && b.f > 0.5) || (st === 4 && b.m > 0.4 && bi !== BIOME.HEATH) ? 10 : bi === BIOME.SHORE ? 9 : -1; // litière de feuilles sous couvert et sous le fourré
-  else if (surf === 1) ctx.floraKind = fc === FC.ASH ? 4 : fc === FC.FLOOR && fk === FEAT.RUIN ? 7 : bi === BIOME.HIGHLAND || (bi === BIOME.SHORE && b.r > 0.4) ? 7 : -1; // cendre, dallage, galets
+  else if (surf === 1) ctx.floraKind = fc === FC.ASH ? 4 : fc === FC.FLOOR && fk === FEAT.RUIN ? 7 : bi === BIOME.HIGHLAND ? 7 : bi === BIOME.SHORE ? SURF_KIND.sand : -1; // cendre, dallage, sable
   const el = (v >> 4) & 7; if ((getCell.sidx(v) && (v >> 20) & 3) || (el && el !== 7)) return rel; // structure ou élément actif : sol nu ; le grisou (7) ne se voit pas, le rocher reste
   const h1 = hc(x, y, 11), h2 = hc(x, y, 12), h3 = hc(x, y, 13), jx = (h2 - 0.5) * 1.1, jz = (h3 - 0.5) * 1.1;
   const cut = ctx.grid && ctx.grid.cut, rc = cut && cut[x + ',' + y]; // ressource récoltée (interact_env) : souche, branches cassées, gravats
