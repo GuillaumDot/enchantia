@@ -68,7 +68,7 @@ swing.at = (a, way, D = LEAF.ONE, sd = -1) => {
 // lit (0-1) : quelqu'un y veille, la lueur du foyer gagne le seuil. Rend { pos, col } (triangles).
 export function hall(lit = 0, D = LEAF.ONE) {
   const P = [], K = [], x1 = D.hw + 0.65, z1 = 2.61, z0 = 0.75, h = D.h + 0.07, y = 0.06;
-  const c = (k, f) => [(0.05 + 0.1 * f + lit * 0.5 * f) * k, (0.035 + 0.07 * f + lit * 0.27 * f) * k, (0.022 + 0.045 * f + lit * 0.1 * f) * k];
+  const c = (k, f) => [(0.02 + 0.04 * f + lit * 0.5 * f) * k, (0.014 + 0.028 * f + lit * 0.27 * f) * k, (0.01 + 0.018 * f + lit * 0.1 * f) * k];
   const quad = (a, b, e, d, ca, cb) => { for (const [v, q] of [[a, ca], [b, ca], [e, cb], [a, ca], [e, cb], [d, cb]]) { P.push(...v); K.push(...q); } };
   quad([-x1, y, z1], [x1, y, z1], [x1, y, z0], [-x1, y, z0], c(1, 1), c(1, 0.25)); // plancher
   quad([-x1, y, z0], [x1, y, z0], [x1, h, z0], [-x1, h, z0], c(1, 0.35), c(0.7, 0.1)); // fond

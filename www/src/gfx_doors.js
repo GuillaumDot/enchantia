@@ -10,7 +10,7 @@ import { isNight } from './npc_wait.js';
 import { homeNow } from './keys.js';
 import { resolveSoundAsset } from './native_bridge.js';
 
-const FAR = 26, KEEP = 32, ZERO = new THREE.Matrix4().makeScale(0, 0, 0), _t = new THREE.Matrix4(), CUT = new WeakMap(), HALL = [];
+const FAR = 26, KEEP = 32, ZERO = new THREE.Matrix4().makeScale(0, 0, 0), _t = new THREE.Matrix4(), CUT = new WeakMap(), HALL = [], LIT = [0, 0.1, 0.8];
 let hallMat = null;
 
 const flat = (at, n) => { const out = new Float32Array(at.count * n), f = ['getX', 'getY', 'getZ']; for (let i = 0; i < at.count; i++) for (let k = 0; k < n; k++) out[i * n + k] = at[f[k]](i); return out; };
@@ -26,9 +26,9 @@ function cutGeo(g) { // { D, wall, leaves } : le mur percé (mêmes points, autr
   if (S) { const wall = new THREE.BufferGeometry(); for (const k in A) wall.setAttribute(k, A[k]); wall.setIndex(new THREE.BufferAttribute(g.index.array.constructor.from(S.wall), 1)); out = { D: S.D, wall, leaves: S.leaves.map((L) => ({ sd: L.sd, g: leafGeo(L, A) })) }; }
   CUT.set(g, out); return out;
 }
-function hallGeo(lit, D) { // vestibule sombre, tiède ou éclairé, à la taille de la baie (6 géométries en tout)
-  const k = Math.round(lit * 2) + D.two * 3; if (HALL[k]) return HALL[k];
-  const h = hall(lit, D), g = HALL[k] = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(h.pos, 3)); g.setAttribute('color', new THREE.Float32BufferAttribute(h.col, 3)); return g;
+function hallGeo(n, D) { // vestibule sombre (0), tiède le jour (1), éclairé la nuit (2), à la taille de la baie (6 géométries en tout)
+  const k = n + D.two * 3; if (HALL[k]) return HALL[k];
+  const h = hall(LIT[n], D), g = HALL[k] = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(h.pos, 3)); g.setAttribute('color', new THREE.Float32BufferAttribute(h.col, 3)); return g;
 }
 const one = (g, m, M) => { const im = new THREE.InstancedMesh(g, m, 1); im.setMatrixAt(0, M); im.computeBoundingSphere(); im.castShadow = im.receiveShadow = true; return im; }; // instance seule : le programme déjà compilé pour le bourg
 
@@ -36,7 +36,7 @@ function mount(ctx, s, r, e) {
   for (const q of e.parts) {
     const c = q.im.geometry && cutGeo(q.im.geometry); if (!c) continue;
     const grp = new THREE.Group(), L = c.leaves.map((l) => ({ sd: l.sd, im: one(l.g, q.im.material, q.m) }));
-    const h = new THREE.Mesh(hallGeo(homeNow(s, r) ? (isNight(s) ? 1 : 0.5) : 0, c.D), hallMat || (hallMat = new THREE.MeshBasicMaterial({ vertexColors: true }))); h.matrixAutoUpdate = false; h.matrix.copy(q.m); h.userData.noGrip = true;
+    const h = new THREE.Mesh(hallGeo(homeNow(s, r) ? (isNight(s) ? 2 : 1) : 0, c.D), hallMat || (hallMat = new THREE.MeshBasicMaterial({ vertexColors: true }))); h.matrixAutoUpdate = false; h.matrix.copy(q.m); h.userData.noGrip = true;
     for (const l of L) { l.im.frustumCulled = false; l.im.userData.noGrip = true; grp.add(l.im); } // ni prise ni appui : le battant bouge
     grp.add(one(c.wall, q.im.material, q.m), h); ctx.scene.add(grp);
     q.off = grp; grp.visible = !e.cut; if (!e.cut) { q.im.setMatrixAt(q.i, ZERO); q.im.instanceMatrix.needsUpdate = true; } // cutLot (gfx_town) : tant que q.off, la maison coupée ou en ruine cache ce groupe, et l'instance reste masquée
