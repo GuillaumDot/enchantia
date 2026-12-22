@@ -8,6 +8,7 @@ import { objAt, objById, kgOf, crew, grab, grabbed } from './movables.js';
 import { canHaul } from './haul.js';
 import { toteOf, canLift, liftObj, putDown, TOTE_FR } from './tote.js';
 import { aloft } from './climb.js';
+import { siteAt } from './climb_site.js';
 import { findClimbAction, useClimb } from './climb_use.js';
 import { wieldOf, setWield } from './wield.js';
 import { stuckText, useHeft } from './interact_heft.js';
@@ -21,8 +22,10 @@ const near8 = (p, face) => { // cases voisines, celle qu'il regarde d'abord
 };
 function wall(s, p, face) { // la paroi devant lui, vue par climb_use comme s'il poussait contre elle (s.bump rendu tel quel)
   if (!face || !(face[0] || face[1])) return null;
-  const x = p.gridX + Math.sign(face[0]), y = p.gridY + Math.sign(face[1]); if (!s.blocked || !s.blocked(x, y)) return null;
-  const b0 = s.bump; s.bump = { x, y, fx: p.gridX, fy: p.gridY, t: s.tick, t0: s.tick };
+  const fx = Math.sign(face[0]), fy = Math.sign(face[1]), there = (a, b) => { const o = siteAt(s, a, b, p.gridX, p.gridY); return !!o && siteAt.solo(o); };
+  let x = p.gridX + fx, y = p.gridY + fy; if (!s.blocked) return null;
+  if (!s.blocked(x, y) && !there(x, y)) { if (!there(p.gridX, p.gridY)) return null; x = p.gridX; y = p.gridY; } // le tronc qu'il longe, sur sa propre case ; à côté : ce qui se dresse là même si l'on y passe
+  const b0 = s.bump; s.bump = { x, y, face: [fx, fy], fx: p.gridX, fy: p.gridY, t: s.tick, t0: s.tick };
   try { return findClimbAction(s, p); } finally { s.bump = b0; }
 }
 

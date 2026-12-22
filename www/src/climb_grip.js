@@ -77,8 +77,10 @@ function site(ctx, m, c, u) { // la paroi : pied (F, au sol), sens (d), droite d
   const d = new THREE.Vector3(c.x - c.x0, 0, c.y - c.y0); if (d.lengthSq() < 1e-6) return null; d.normalize();
   const F = new THREE.Vector3(c.x0 * CM, 0, c.y0 * CM); F.y = u.gh ? groundSmooth(u.gh, F.x, F.z) : m.position.y - ((u.mv && u.mv.lift) || 0);
   const ex = Math.abs(d.z) > 0.5 ? 2.1 : 1.3, ez = Math.abs(d.x) > 0.5 ? 2.1 : 1.3; // le long de la face, de quoi traverser jusqu'au bord de la case
-  const box = new THREE.Box3(new THREE.Vector3(Math.min(F.x, c.x * CM) - ex, F.y - 0.3, Math.min(F.z, c.y * CM) - ez), new THREE.Vector3(Math.max(F.x, c.x * CM) + ex, F.y + c.top + 1.2, Math.max(F.z, c.y * CM) + ez));
-  return { key: c.x0 + ',' + c.y0 + ',' + c.x + ',' + c.y + ',' + c.k, F, d, r: new THREE.Vector3().crossVectors(d, UP), n: d.clone().negate(), sw: -1, mesh: gripMesh(ctx, box), seed: hash2D(c.x, c.y, 0x6c1b) >>> 0, top: c.top };
+  const box = new THREE.Box3(new THREE.Vector3(Math.min(F.x, c.x * CM) - ex, F.y - 0.3, Math.min(F.z, c.y * CM) - ez), new THREE.Vector3(Math.max(F.x, c.x * CM) + ex, F.y + c.top + (c.k === 'roof' ? 3.4 : 1.2), Math.max(F.z, c.y * CM) + ez));
+  const r = new THREE.Vector3().crossVectors(d, UP), mesh = gripMesh(ctx, box); if (c.ax) F.addScaledVector(r, c.ax); // un tronc de côté : on lui fait face
+  const X = c.x * CM + (c.px || 0), Z = c.y * CM + (c.pz || 0), y0 = F.y + (c.k === 'roof' ? c.top + 3.2 : (c.stand || c.top) + 0.7), q = c.hold && !c.cliff ? castGrip(mesh, _o.set(X, y0, Z), _c.set(0, -1, 0), c.k === 'roof' ? 4.5 : 1.6) : null; // sous ses pieds, en haut
+  return { stand: q ? q.p.y - (u.gh ? groundSmooth(u.gh, X, Z) : F.y) : null, key: c.x0 + ',' + c.y0 + ',' + c.x + ',' + c.y + ',' + c.k, F, d, r, n: d.clone().negate(), sw: -1, mesh, seed: hash2D(c.x, c.y, 0x6c1b) >>> 0, top: c.top };
 }
 
 function probe(S, y) { // la surface devant le grimpeur à la hauteur y : distance (le long de d) et normale horizontale

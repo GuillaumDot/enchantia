@@ -75,13 +75,21 @@ const sky = (s, o) => { const k = frozen(s) ? CLIMB.ice : s.weather === 2 || s.w
 function weightOn(s, x, y, skip) { let kg = 0; const on = up(s).on; for (const k in on) if (+k !== skip && on[k].x === x && on[k].y === y && on[k].ph !== 'fly') kg += on[k].kg; return kg; }
 const breakAt = (o, kg) => (o.cap && kg > o.cap ? (o.k === 'roof' ? o.top : Math.max(0.8, r1(o.top * (o.cap / kg) ** 2))) : 0); // hauteur où ça cède (0 : ça tient)
 
+// La case libre d'où aborder ce qui se dresse sur (x, y) quand il y est déjà : celle d'où il vient (à l'opposé de son regard), sinon la première.
+const AROUND = [[0, 1], [1, 0], [0, -1], [-1, 0]];
+function footBy(s, i, x, y, face) {
+  let b = null, bd = -9; for (const [dx, dy] of AROUND) { if (s.blocked(x + dx, y + dy, i)) continue; const d = face ? -(dx * face[0] + dy * face[1]) : 0; if (d > bd) { bd = d; b = [x + dx, y + dy]; } }
+  return b;
+}
+
 // Ce que coûterait à i la paroi de la case voisine (x, y) : { site, ok, why, cost, max, st, kg, brk, short, safe, cross }.
-// ok : il peut s'y lancer. short : son souffle n'ira pas au bout. brk : hauteur où la prise cédera sous lui. safe : un PNJ sensé y va.
-export function climbPlan(s, i, x, y, n = getNpc(s, i, N)) {
-  const o = faceAt(s, n.gridX, n.gridY, x, y); if (!o) return null;
+// ok : il peut s'y lancer (why 'skill' : trop peu de métier pour ces prises). foot : d'où il part (sa case, ou celle d'à côté quand la chose est
+// sur la sienne : un tronc qu'il longe ; face : où il regarde). short : son souffle n'ira pas au bout. brk : hauteur où la prise cédera sous lui. safe : un PNJ sensé y va.
+export function climbPlan(s, i, x, y, n = getNpc(s, i, N), face = null) {
+  const F = n.gridX === x && n.gridY === y ? footBy(s, i, x, y, face) : [n.gridX, n.gridY], o = F && faceAt(s, F[0], F[1], x, y); if (!o || (F[0] !== n.gridX || F[1] !== n.gridY) && !siteAt.solo(o)) return null;
   const max = breathOf(s, i, n), st = r1(windNow(s, i, max)), kg = massOf(s, i, n), cost = r1(o.top * o.grip * sky(s, o) * (o.dir < 0 ? CLIMB.downCost : 1));
-  const p = { site: o, ok: false, why: '', cost, max, st, kg, brk: breakAt(o, kg + weightOn(s, x, y, i)), short: cost > st, safe: false, cross: false };
-  if (o.sheer) p.why = 'sheer'; else if (n.bitFlags & FL.BEAST && !(max && (o.k === 'tree' || o.k === 'dead'))) p.why = 'beast';
+  const p = { site: o, foot: F, ok: false, why: '', cost, max, st, kg, brk: breakAt(o, kg + weightOn(s, x, y, i)), short: cost > st, safe: false, cross: false };
+  if (o.sheer) p.why = 'sheer'; else if (n.bitFlags & FL.BEAST && !(max && (o.k === 'tree' || o.k === 'dead'))) p.why = 'beast'; else if (o.lv > climbLevel(s, i, n)) p.why = 'skill';
   else if (!max) p.why = loadOf(n).lvl >= 2 ? 'load' : 'body'; else if (n.bitFlags & (FL.COMBAT | FL.ASLEEP | FL.PRISON)) p.why = 'busy';
   else p.ok = true;
   p.safe = p.ok && !p.brk && cost * CLIMB.margin <= st; p.cross = p.safe && cost * (1 + CLIMB.downCost) * CLIMB.margin <= st + (o.hold ? cost : 0); // franchir : il faut aussi redescendre (un appui en haut laisse souffler)
@@ -89,13 +97,15 @@ export function climbPlan(s, i, x, y, n = getNpc(s, i, N)) {
 }
 
 // i se lance sur la paroi de la case voisine (x, y). over = [dx, dy] : arrivé en haut, il franchit dans ce sens sans attendre.
-export function startClimb(s, i, x, y, over = null) {
+export function startClimb(s, i, x, y, over = null, face = null) {
   const U = up(s); if (U.on[i]) return null;
-  let n = getNpc(s, i, N); if (!(n.bitFlags & FL.ALIVE) || Math.max(Math.abs(x - n.gridX), Math.abs(y - n.gridY)) !== 1) return null;
+  let n = getNpc(s, i, N); if (!(n.bitFlags & FL.ALIVE) || Math.max(Math.abs(x - n.gridX), Math.abs(y - n.gridY)) > 1) return null;
   if (mine(s, i)) { gearStats(s, i); n = getNpc(s, i, N); } // le poids réel du sac, à l'instant
-  const p = climbPlan(s, i, x, y, n); if (!p || !p.ok) return null;
+  const p = climbPlan(s, i, x, y, n, face); if (!p || !p.ok) return null;
+  if (p.foot[0] !== n.gridX || p.foot[1] !== n.gridY) { setNpc(s, i, { gridX: p.foot[0], gridY: p.foot[1] }); n = getNpc(s, i, N); }
   const o = p.site, lvl = climbLevel(s, i, n), grip = r1(o.grip * sky(s, o)), dn = o.dir < 0;
-  const c = U.on[i] = { x0: n.gridX, y0: n.gridY, x, y, h: dn ? o.top : 0, top: o.top, k: o.k, grip, hold: o.hold, cap: o.cap, town: o.town, room: o.room | 0, ph: dn ? 'down' : 'up',
+  const wx = x - n.gridX, wy = y - n.gridY, wl = Math.hypot(wx, wy); // ax : la chose est de côté (tronc hors du milieu de sa case) ; px, pz, stand : où l'on se tient en haut (climb_fx.js)
+  const c = U.on[i] = { ax: r1((o.cz * wx - o.cx * wy) / wl), px: o.px, pz: o.pz, stand: o.stand, x0: n.gridX, y0: n.gridY, x, y, h: dn ? o.top : 0, top: o.top, k: o.k, grip, hold: o.hold, cap: o.cap, town: o.town, room: o.room | 0, ph: dn ? 'down' : 'up',
     st: p.st, max: p.max, v: r1(((CLIMB.speed + CLIMB.speedLvl * lvl) / Math.sqrt(grip)) * (o.top <= CLIMB.ledge ? CLIMB.hoist : 1)), kg: p.kg, m: 0, warn: 0, over, dn: dn ? 1 : 0, cliff: o.k === 'cliff' ? 1 : 0, lvl, wet: grip > o.grip ? 1 : 0 };
   U.n++; delete U.wind[i];
   s.events.push({ t: 'climb', idx: i, x, y, k: o.k, top: o.top, tick: s.tick });
@@ -175,13 +185,14 @@ export function stepClimb(s) {
 // case libre et l'on redescend de ce côté. false : rien de franchissable par là (trop large, trop haut, eau, quelqu'un en bas).
 export function climbOver(s, i, dx, dy) {
   const c = aloft(s, i); if (!c || c.ph !== 'top' || c.cliff || (!dx && !dy)) return false;
-  let x = c.x, y = c.y, top = c.top, o = null;
+  let x = c.x, y = c.y, top = c.top, o = null, w = null;
   for (let k = 0; k < 5; k++) {
-    const qx = x + dx, qy = y + dy; o = s.blocked(qx, qy) ? siteAt(s, qx, qy) : null; // une case où l'on tient debout (à côté d'un tronc) : on y descend
+    const qx = x + dx, qy = y + dy; o = s.blocked(qx, qy) ? siteAt(s, qx, qy, x, y) : null; // une case où l'on tient debout (à côté d'un tronc) : on y descend
     if (!o) {
       if ((qx === c.x0 && qy === c.y0) || s.blocked(qx, qy) || occupantAt(s, qx, qy, i) >= 0) return false;
       const from = [c.x0, c.y0]; setNpc(s, i, { gridX: qx, gridY: qy });
-      c.x0 = qx; c.y0 = qy; c.x = x; c.y = y; c.top = c.h = top; c.ph = 'down'; c.wait = 4 + k * 8; // le temps de passer le faîte
+      w = siteAt(s, x, y, qx, qy); if (w && w.top > top) top = w.top; // de l'autre côté : par-dessus le parapet
+      c.x0 = qx; c.y0 = qy; c.x = x; c.y = y; c.top = c.h = top; c.ax = w ? r1((w.cz * -dx - w.cx * -dy) / Math.hypot(dx, dy)) : 0; c.px = w ? w.px : 0; c.pz = w ? w.pz : 0; c.stand = w ? w.stand : top; c.ph = 'down'; c.wait = 4 + k * 8; // le temps de passer le faîte
       s.events.push({ t: 'climb_over', idx: i, k: c.k, town: c.town, room: c.room, from, to: [qx, qy], tick: s.tick });
       return true;
     }

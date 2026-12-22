@@ -76,7 +76,7 @@ function index(s) { // index transitoire des objets hors place, refait après un
 }
 function free(s, x, y, pv = 0) { if (pv === -1) return; const g = s.grid, v = getCell(g, x, y); setCell(g, x, y, ((v & ~(OCC | COV)) | (pv & COV)) >>> 0); setCell.tidy(g, x, y); } // pv -1 : case jamais fermée
 function fill(s, x, y) { const g = s.grid, v = getCell(g, x, y); setCell(g, x, y, (v | OCC | COV) >>> 0); setCell.tidy(g, x, y); return v; }
-const view = (o, r) => ({ id: o.id, k: o.k, x: r ? r[1] : o.hx, y: r ? r[2] : o.hy, hx: o.hx, hy: o.hy, t: o.t, pi: o.pi, away: !!r, rec: r, st: null });
+const view = (o, r) => ({ id: o.id, k: o.k, x: r ? r[1] : o.hx, y: r ? r[2] : o.hy, hx: o.hx, hy: o.hy, t: o.t, pi: o.pi, away: !!r, rec: r, st: null, cat: o });
 const sview = (st, sidx) => ({ id: -sidx, k: st.kind, x: st.x, y: st.y, hx: st.x, hy: st.y, t: -1, pi: -1, away: false, rec: null, st });
 
 // L'objet déplaçable de la case (x, y), ou null : un objet hors place d'abord, sinon celui dont c'est la place, sinon un meuble bâti.

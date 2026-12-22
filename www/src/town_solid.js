@@ -90,3 +90,5 @@ townSolid.n = (x, y) => (SOLID.has(K(x, y)) ? CNT.get(K(x, y)) | 0 : 0);
 townSolid.walk = (x, y) => !!judge(K(x, y)); // fermée au pas (grid.genCell : drapeau Occ)
 townSolid.who = (x, y) => judge(K(x, y)); // qui la ferme : ids d'objets de movables.js (-1 : ce qui ne bouge pas), ou null
 townSolid.left = (x, y, gone) => !!judge(K(x, y), gone); // reste-t-elle fermée quand ceux que gone(id) désigne sont partis ? (movables.js)
+// L'objet posé qui pèse le plus sur la case { id, k, x, y, rot, sx }, ou null ; gone(id) : ceux qui sont partis (thing_at.js : ce qu'on grimpe).
+townSolid.on = (x, y, gone) => { let b = null, n = 0; for (const o of NEAR.get(K(x, y)) || []) { if (gone && gone(o.id)) continue; const q = cellShut.share(discs(o), x, y); if (q > n) { n = q; b = o; } } return b; };

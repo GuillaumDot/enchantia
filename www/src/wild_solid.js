@@ -14,7 +14,7 @@ const K = (x, y) => (((x & 0xffff) << 16) | (y & 0xffff)) >>> 0, NONE = Object.f
 function plan(f) { // { at : case -> [[rang, pleins], …], shut : cases fermées }
   let p = MEMO.get(f); if (p) return p;
   const at = new Map(), shut = new Set(); p = { at, shut, there: (x, y) => (featCode(f, x, y, Math.hypot(x - f.x, y - f.y) / f.r) === FC.WALL ? -1 : 0) }; // en face d'un pan de mur : rien à fermer de plus
-  featProps(f, []).forEach((q, i) => {
+  p.P = featProps(f, []); p.P.forEach((q, i) => {
     if (WALLS.test(q.k) || footOf.soft(q.k)) return;
     const D = footDiscs.any(q.k, q.x, q.y, q.rot, q.sx, q.sx), near = new Set();
     for (let j = 0; j < D.length; j += 3) { const m = D[j + 2] + 0.6; for (const a of [-m, m]) for (const b of [-m, m]) near.add(K(Math.round((D[j] + a) / 2), Math.round((D[j + 1] + b) / 2))); }
@@ -32,3 +32,9 @@ function judge(p, k, gone) {
 export function wildShut(f, x, y) { return plan(f).shut.has(K(x, y)); }
 wildShut.left = (f, x, y, gone) => judge(plan(f), K(x, y), gone);
 wildShut.cells = (f, i) => { const p = plan(f), out = []; for (const k of p.shut) if (p.at.get(k).some((e) => e[0] === i)) out.push(k); return out; };
+// La pièce qu'on y affronte (thing_at.js) : le pan de mur le plus proche si la case en est un (wall), sinon l'objet qui pèse le plus dessus.
+wildShut.on = (f, x, y, wall) => {
+  const p = plan(f); let b = null, n = 0;
+  if (wall) { n = 9; for (const q of p.P) if (WALLS.test(q.k)) { const d = Math.hypot(q.x - x, q.y - y); if (d < Math.min(n, 1.6)) { n = d; b = q; } } return b; }
+  for (const [i, D] of p.at.get(K(x, y)) || []) { const q = cellShut.share(D, x, y); if (q > n) { n = q; b = p.P[i]; } } return b;
+};

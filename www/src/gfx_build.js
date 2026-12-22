@@ -2,6 +2,7 @@
 // construction du joueur (murs, toits à +3 m, forge, moulin à bras, lit, table), cultures par stade, filons de minerai, cadavres par
 // stade de décomposition, entrées de grotte découvertes, ponton + barque du port, barque du joueur sur l'eau, anguilles.
 // Pivots animés : ailes du moulin (Pivot_Sails, Z), meule (Pivot_Stone, Y), rames (Pivot_OarL/R).
+import { BUILT, thingAt } from './thing_at.js';
 import { MATH_CAPS, ORES } from './data_world.js';
 import { getNpc, hash2D } from './state.js';
 import { getCell } from './grid.js';
@@ -15,8 +16,6 @@ import { stepPlots } from './gfx_plots.js';
 import { stepCivicGfx } from './gfx_civic.js';
 
 const FL = MATH_CAPS.FLAGS, FAR = 22, N = {};
-export const BUILT = Object.freeze({ wall_wood: 'wall_wood', wall_stone: 'wall_stone', castle_wall: 'castle_wall_z5', castle_gate: 'castle_gate_z5', house: 'house_z1_01', well: 'prop_well', wood_pile: 'woodpile', signpost: 'signpost', door: 'prop_door_wood', forge_master: 'forge_master', mill: 'mill', bed: 'int_bed', table: 'int_table_wood',
-  chair: 'int_chair_wood', rug: 'int_rug', candelabra: 'int_candelabra', bookshelf: 'int_bookshelf', cupboard: 'int_cupboard', alchemy_table: 'int_alchemy_table' }); // structure -> modèle (plus de cube)
 const LIT = { forge_master: [0, 1.0, 0, 0.7] }; // foyer de la grande forge : flammes + lumière (gfx_fire)
 const TAU = Math.PI * 2;
 
@@ -43,14 +42,13 @@ function drop(ctx, B, id, o) {
   if (ctx.fireFx) { const i = ctx.fireFx.sp.findIndex((q) => q.a === o); if (i >= 0) ctx.fireFx.sp.splice(i, 1); }
 }
 
-const isWall = (s, x, y) => { const v = getCell(s.grid, x, y), st = getCell.sidx(v) ? s.structures[getCell.sidx(v) - 1] : null; return !!st && !st.broken && /^wall|^door/.test(st.kind); };
 
 function syncStructures(ctx, B, s, p) {
   for (const st of s.structures) {
     const key = st.kind === 'roof' ? 'roof' : BUILT[st.kind];
     if (!key || st.broken || st.taken || Math.abs(st.x - p.gridX) > FAR || Math.abs(st.y - p.gridY) > FAR) continue;
-    const y = groundY(ctx, st.x, st.y), wall = key.startsWith('wall');
-    const rot = wall ? (isWall(s, st.x, st.y - 1) || isWall(s, st.x, st.y + 1) ? Math.PI / 2 : 0) : key === 'roof' ? 0 : ((st.uid * 1.7) % 4 | 0) * Math.PI / 2;
+    const y = groundY(ctx, st.x, st.y);
+    const rot = thingAt.rot(s, st, key);
     const o = want(ctx, B, 's' + st.uid, key, st.x * 2, y + (key === 'roof' ? 3 : 0), st.y * 2, rot); // toit : égout à Y = 0 -> sol + 3,0 m
     if (o && key === 'roof') o.visible = Math.max(Math.abs(st.x - p.gridX), Math.abs(st.y - p.gridY)) > 3; // escamoté quand on est dessous
   }

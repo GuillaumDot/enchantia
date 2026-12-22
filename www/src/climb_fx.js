@@ -35,15 +35,18 @@ export function climbToast(app, msg) {
 // Où poser le corps : { ox, oz (m, depuis le centre de la case du pied), lift (m), clip, yaw (ou null : libre) }. Pur. face : distance
 // mesurée sur le vrai modèle (climb_grip.js, en pas de case), sinon celle de la sorte de paroi. En montée, la hanche marque un temps
 // sur chaque prise puis se hisse (climb_holds.pullRhythm).
-export function climbPose(c, out = {}, face0 = 0) {
-  const wx = c.x - c.x0, wy = c.y - c.y0, face = face0 > 0 ? face0 : FACE[c.k] ?? 1;
+// Un tronc hors du milieu de sa case s'aborde de son côté (c.ax, m à droite) ; en haut, le corps va où le modèle offre l'appui (c.px, c.pz :
+// climb_site) et se tient à sa vraie hauteur (stand : mesurée sous ses pieds par climb_grip, sinon c.stand).
+export function climbPose(c, out = {}, face0 = 0, stand = null) {
+  const wx = c.x - c.x0, wy = c.y - c.y0, on = c.ph === 'top' && c.hold || c.wait > 0, face = face0 > 0 ? face0 : FACE[c.k] ?? 1;
   if (c.ph === 'fly') { out.ox = out.oz = 0; out.lift = c.h; out.clip = CLIMB_CLIP.fly; out.yaw = null; return out; }
   const top = c.ph === 'top', hang = top && !c.hold, near = c.dn ? 1 : Math.max(0, Math.min(1, (c.h - (c.top - 1)) / 1)); // dernier mètre : on bascule sur l'appui
   const d = top && c.hold ? CM : hang || c.wait > 0 ? (c.wait > 0 ? CM : face) : face + (c.hold && c.ph === 'up' ? (CM - face) * near * near : 0);
-  out.ox = wx * d; out.oz = wy * d; out.lift = hang ? Math.max(0, c.top - 0.95) : c.dn ? c.h - c.top : c.ph === 'up' ? pullRhythm(c.k, c.h) : c.h;
+  out.ox = wx * d; out.oz = wy * d; out.lift = hang ? Math.max(0, c.top - 0.95) : top ? stand ?? c.stand ?? c.h : c.dn ? c.h - c.top : c.ph === 'up' ? pullRhythm(c.k, c.h) : c.h;
   out.clip = top && c.hold ? CLIMB_CLIP.perch : hang ? CLIMB_CLIP.hang : CLIMB_CLIP.up; out.yaw = Math.atan2(wx, wy); out.rate = 1;
   if (c.ph === 'up' && c.hold && !c.dn && !c.cliff && near > 0) { const r = c.max > 0 ? Math.max(0, c.st) / c.max : 1, d0 = r >= FRESH ? 1 : 1.8; out.clip = r >= FRESH ? CLIMB_CLIP.knee : CLIMB_CLIP.elbow; out.rate = d0 / Math.max(0.4, (c.top - c.h) / Math.max(0.1, c.v)); } // dernier mètre vers un appui : on se rétablit au rythme de la montée
-  const sx = c.sx || 0; if (sx) { out.ox -= wy * sx; out.oz += wx * sx; } // décalé le long de la face (traversée, climb_side.js)
+  const nn = c.ph === 'up' && c.hold && !c.dn ? near * near : 0, k = on ? 1 : nn; if (k > 0) { out.ox += (c.px || 0) * k; out.oz += (c.pz || 0) * k; }
+  const sx = (c.sx || 0) + (on ? 0 : (c.ax || 0) * (1 - nn) / (Math.hypot(wx, wy) || 1)); if (sx) { out.ox -= wy * sx; out.oz += wx * sx; } // décalé le long de la face (traversée, climb_side.js)
   if (c.ph !== 'up' && c.ph !== 'down') return out;
   if (c.bst > 0) { out.clip = CLIMB_CLIP.boost; out.lift = c.h; out.rate = 1; } // la courte échelle : le pied dans les mains de l'autre (climb_boost.js)
   else if (c.dyn > 0) { out.clip = CLIMB_CLIP.dyno; out.lift = c.h; out.rate = 1; } // le jeté : le corps monte d'un coup, sans le temps des tractions
@@ -59,7 +62,7 @@ function hold(m, c, f, app, dt, hero) { // une image pour un corps en l'air
   if (f.gi > 0) f.gi -= dt;
   const u = m.userData, g = u.rig && u.lodNear !== false && c.ph !== 'fly' ? stepGrip(app, m, c, f, dt, hero) : null, wall = !!g && (c.ph === 'up' || c.ph === 'down') && !c.dn;
   if (!g && u.grip) dropGrip(m, f, dt);
-  const P = climbPose(c, f.P || (f.P = {}), wall && g.face > 0 ? g.face / Math.hypot(c.x - c.x0, c.y - c.y0) : 0); if (wall && g.yaw !== null) P.yaw = g.yaw; // contre la vraie paroi, face à elle
+  const P = climbPose(c, f.P || (f.P = {}), wall && g.face > 0 ? g.face / Math.hypot(c.x - c.x0, c.y - c.y0) : 0, g ? g.S.stand : null); if (wall && g.yaw !== null) P.yaw = g.yaw; // contre la vraie paroi, face à elle
   if (!u.off) u.off = [0, 0];
   if (u.off[0] !== P.ox || u.off[1] !== P.oz) { u.off[0] = P.ox; u.off[1] = P.oz; }
   u.faceLock = P.yaw !== null; if (P.yaw !== null && u.mv) u.mv.yaw = P.yaw;

@@ -36,7 +36,7 @@ export function sideTo(s, i, c, dir) {
   const r = sideOf(c); if (!r || c.dn || c.cliff || !wall(c)) return null;
   const fx = c.x0 + r[0] * dir, fy = c.y0 + r[1] * dir, x = c.x + r[0] * dir, y = c.y + r[1] * dir;
   if (s.blocked(fx, fy) || occupantAt(s, fx, fy, i) >= 0 || Math.abs(groundAt(s, fx, fy) - groundAt(s, c.x0, c.y0)) > 0.5) return null;
-  const o = siteAt(s, x, y); if (!o || o.sheer || holdOf(o.k)[3] !== holdOf(c.k)[3] || o.top < c.h + 0.3) return null;
+  const o = siteAt(s, x, y, fx, fy); if (!o || o.sheer || siteAt.solo(o) || o.lv > (c.lvl | 0) || holdOf(o.k)[3] !== holdOf(c.k)[3] || o.top < c.h + 0.3) return null;
   return { fx, fy, x, y, o };
 }
 
@@ -57,9 +57,9 @@ function walk(s, i, c) { // un pas de traversée ; passé le milieu entre deux c
     const t = sideTo(s, i, c, c.tr);
     if (!t) { sx = c.tr * (CM / 2 - 0.01); c.tw = 0; } // plus rien par là : il s'arrête au bord
     else {
-      const w = siteAt(s, c.x, c.y), f = w && w.grip > 0 ? c.grip / w.grip : 1, o = t.o; // pluie, gel : la même part sur la paroi voisine
+      const w = siteAt(s, c.x, c.y, c.x0, c.y0), f = w && w.grip > 0 ? c.grip / w.grip : 1, o = t.o; // pluie, gel : la même part sur la paroi voisine
       setNpc(s, i, { gridX: t.fx, gridY: t.fy }); c.x0 = t.fx; c.y0 = t.fy; c.x = t.x; c.y = t.y;
-      c.k = o.k; c.top = o.top; c.grip = r1(o.grip * f); c.hold = o.hold; c.cap = o.cap; c.town = o.town; c.room = o.room | 0; c.warn = 0; c.bd = -1;
+      c.k = o.k; c.top = o.top; c.px = o.px; c.pz = o.pz; c.stand = o.stand; c.grip = r1(o.grip * f); c.hold = o.hold; c.cap = o.cap; c.town = o.town; c.room = o.room | 0; c.warn = 0; c.bd = -1;
       sx -= c.tr * CM; s.events.push({ t: 'climb_step', idx: i, x: c.x, y: c.y, k: c.k, tick: s.tick });
     }
   }

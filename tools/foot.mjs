@@ -84,6 +84,16 @@ const r2 = (x) => Math.round(x * 100) / 100;
 const SIDES = [[0, 1], [0, -1], [2, 1], [2, -1]], STEP = 0.05, BAND = 0.4, HOLD = 0.04, SMP = 0.025, DECOR = /^(beast_|human_|hm_|wpn_|armor_|prost_|ambient_|corpse_)/;
 const MATS = [['bark', /bark|trunk|root|branch/], ['straw', /straw|thatch|hay|reed/], ['tile', /tile|slate|shingle/], ['metal', /iron|steel|metal|brass|hoop|band|anvil/], ['cloth', /cloth|linen|sack|awning|banner|rope|sails|canvas/],
   ['stone', /stone|rock|rubble|pillar|castle|ruin|grave|ore|coal|statue|brick|plaster|daub|earth|clay/], ['wood', /./]];
+// Parapet d'une pièce de rempart du côté s : au plus bas de ses créneaux, la hauteur à passer entre ce flanc et le chemin de ronde (0 : rien).
+const RAMP = /^(castle_wall|wall_wood|watchtower)/;
+function parapet(T, p, s) {
+  const [ax, sg] = SIDES[s], pe = sg * p[ax], B = new Map();
+  for (const t of T) for (let i = 0; i <= 24; i++) for (let j = 0; j <= 24 - i; j++) {
+    const q = i / 24, r = j / 24, P = [0, 1, 2].map((n) => t[0][n] + (t[1][n] - t[0][n]) * q + (t[2][n] - t[0][n]) * r); if (sg * P[ax] < pe + 0.25 || P[1] > p[1] + 1.3) continue; // le toit de la tour n'est pas son parapet
+    const k = Math.floor(P[2 - ax] / 0.25); if (Math.abs(P[2 - ax]) < 1.2 && !(B.get(k) >= P[1])) B.set(k, P[1]);
+  }
+  return B.size ? Math.min(...B.values()) : 0;
+}
 export function climb(file) {
   const g = glb(file), T = tris(g).filter((t) => !t.soft); if (!T.length) return null;
   const E = SIDES.map(() => new Map()), area = new Map(); let top = 0, flat = 0;
@@ -98,15 +108,15 @@ export function climb(file) {
     }
   }
   for (const t of T) if (t.up > 0.7 && Math.min(t[0][1], t[1][1], t[2][1]) > top * 0.85 - 0.02) flat += t.ar; // dessus où tenir debout
-  const so = socks(g), perch = so.perch ? so.perch[1] : flat >= 0.1 ? top : 0, goal = perch || top, mat = ([...area].sort((x, y) => y[1] - x[1])[0] || [T[0].mat])[0].toLowerCase();
-  const sides = E.map((bands) => {
-    const H = new Set();
+  const so = socks(g), perch = so.perch ? so.perch[1] : flat >= 0.1 ? top : 0, mat = ([...area].sort((x, y) => y[1] - x[1])[0] || [T[0].mat])[0].toLowerCase();
+  const sides = E.map((bands, s) => {
+    const rim = so.perch && RAMP.test(path.basename(file)) ? parapet(T, so.perch, s) : 0, goal = Math.max(perch || top, rim), H = new Set(); // rempart : par-dessus le parapet, puis sur le chemin de ronde
     for (const [, m] of bands) for (let j = 0; j < m.length; j++) {
       if (m[j] === undefined) continue; const nx = m[j + 1] !== undefined ? m[j + 1] : m[j + 2] !== undefined ? m[j + 2] : -Infinity; // un trou d'une tranche n'est pas un rebord
       if (m[j] - nx >= HOLD) H.add(Math.round((j + 1) * STEP * 20) / 20);
     }
     const L = [...H].filter((y) => y <= goal + 0.051).sort((x, y) => x - y); let gap = 0, y0 = 0; for (const y of L) { gap = Math.max(gap, y - y0); y0 = y; }
-    return { L, gap: Math.round(Math.max(gap, goal - y0) * 20) / 20 };
+    return { L, gap: Math.round(Math.max(gap, goal - y0) * 20) / 20, rim: rim > perch + 0.3 ? r2(rim) : 0 };
   });
   return { top, perch: r2(perch), mat: MATS.find((q) => q[1].test(mat))[0], sides, so };
 }
@@ -119,10 +129,10 @@ function shapes() { // toutes les clés du décor, bâtiments, murs et arbres co
   return S;
 }
 function shapeText(S) {
-  const L = Object.entries(S).map(([k, c]) => `  ${k}: ['${c.mat}', [${c.sides.map((q) => q.gap).join(', ')}], ${c.perch}, {${Object.entries(c.so).map(([n, v]) => ` ${n}: [${v.map(r2).join(', ')}]`).join(',')}${Object.keys(c.so).length ? ' ' : ''}}]`);
+  const L = Object.entries(S).map(([k, c]) => `  ${k}: ['${c.mat}', [${c.sides.map((q) => q.gap).join(', ')}], ${c.perch}, {${Object.entries(c.so).map(([n, v]) => ` ${n}: [${v.map(r2).join(', ')}]`).join(',')}${Object.keys(c.so).length ? ' ' : ''}}${c.sides.some((q) => q.rim) ? `, [${c.sides.map((q) => q.rim).join(', ')}]` : ''}]`);
   return `// www/src/shape_data.js — GÉNÉRÉ par tools/foot.mjs (ne pas éditer) : ce qui se grimpe et s'aborde, mesuré sur les modèles www/models/*.glb.\n`
     + `// Clé : [matière, plus grand écart entre deux prises par côté (+X, -X, +Z, -Z ; m, du sol au perchoir), hauteur du perchoir (0 : nulle part\n`
-    + `// où se tenir en haut), points d'abord { nom: [x, y, z, lacet en degrés] } (nœuds sock_* du modèle : porte, perchoir, assise, usage)].\n`
+    + `// où se tenir en haut), points d'abord { nom: [x, y, z, lacet en degrés] } (nœuds sock_* du modèle : porte, perchoir, assise, usage),\n// et pour un rempart la hauteur du parapet à passer par côté (0 : rien au-dessus du perchoir)].\n`
     + `export const SHAPE_DATA = Object.freeze({\n${L.join(',\n')}\n});\n`;
 }
 function all() {

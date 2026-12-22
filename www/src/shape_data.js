@@ -1,6 +1,7 @@
 // www/src/shape_data.js — GÉNÉRÉ par tools/foot.mjs (ne pas éditer) : ce qui se grimpe et s'aborde, mesuré sur les modèles www/models/*.glb.
 // Clé : [matière, plus grand écart entre deux prises par côté (+X, -X, +Z, -Z ; m, du sol au perchoir), hauteur du perchoir (0 : nulle part
-// où se tenir en haut), points d'abord { nom: [x, y, z, lacet en degrés] } (nœuds sock_* du modèle : porte, perchoir, assise, usage)].
+// où se tenir en haut), points d'abord { nom: [x, y, z, lacet en degrés] } (nœuds sock_* du modèle : porte, perchoir, assise, usage),
+// et pour un rempart la hauteur du parapet à passer par côté (0 : rien au-dessus du perchoir)].
 export const SHAPE_DATA = Object.freeze({
   archway_stone: ['stone', [0.65, 0.65, 0.65, 0.65], 4, { perch: [-0.6, 4, 0, 0] }],
   banner_z5: ['wood', [2.65, 2.85, 2.6, 2.6], 0, { use: [0, 0, 0.45, 180] }],
@@ -35,7 +36,7 @@ export const SHAPE_DATA = Object.freeze({
   bridge_wood: ['wood', [0.35, 0.35, 0.4, 0.4], 1.25, { board: [0, 0.36, 2, 180], board2: [0, 0.36, -2, 0] }],
   campfire_01: ['stone', [0.25, 0.25, 0.25, 0.2], 0, {}],
   castle_gate_z5: ['stone', [3.6, 3.6, 0.45, 1], 3.6, { perch: [0, 3.6, 0.25, -180], door: [0, 0, -0.6, 0] }],
-  castle_wall_z5: ['stone', [0.25, 1.05, 0.5, 1.3], 2.3, { perch: [0, 2.3, -0.05, -180] }],
+  castle_wall_z5: ['stone', [0.25, 1.05, 0.5, 1.65], 2.3, { perch: [0, 2.3, -0.05, -180] }, [0, 0, 0, 2.95]],
   cave_entrance: ['stone', [0.45, 0.55, 0.55, 0.65], 4.42, { door: [0, 0, 0.98, 0], perch: [0.1, 4.42, -1.85, 0] }],
   crop_stage1: ['wood', [0.05, 0.05, 0.05, 0.05], 0, {}],
   crop_stage2: ['wood', [0.05, 0.05, 0.05, 0.05], 0, {}],
@@ -119,7 +120,7 @@ export const SHAPE_DATA = Object.freeze({
   tree_twisted_01: ['bark', [0.5, 0.55, 0.95, 0.95], 2.47, { perch: [0.2, 2.47, -0.05, 0] }],
   tree_willow_01: ['bark', [0.5, 0.5, 0.6, 1.3], 2.37, { perch: [0, 2.37, 0, 0] }],
   wall_stone: ['stone', [0.65, 0.65, 0.6, 0.6], 3, { perch: [0, 3, 0, 0] }],
-  wall_wood: ['wood', [0.5, 0.5, 0.4, 1.3], 1.36, { perch: [0, 1.36, -0.22, -180] }],
-  watchtower_z2: ['wood', [0.45, 0.45, 0.45, 1.4], 5, { perch: [0, 5, 0, -180] }],
+  wall_wood: ['wood', [0.5, 0.5, 0.4, 1.3], 1.36, { perch: [0, 1.36, -0.22, -180] }, [0, 0, 0, 2.5]],
+  watchtower_z2: ['wood', [0.55, 0.55, 0.45, 1.65], 5, { perch: [0, 5, 0, -180] }, [5.75, 5.75, 5.6, 5.75]],
   woodpile: ['wood', [0.65, 0.3, 0.65, 0.35], 1.03, { perch: [-0.43, 1.03, 0, 0], sit: [0.43, 0.66, 0.1, 0] }]
 });

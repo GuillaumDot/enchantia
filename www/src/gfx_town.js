@@ -21,10 +21,11 @@ import { BLDG, lotCells, modelFor } from './room_fit.js';
 import { townSolid } from './town_solid.js';
 import { footOf as emprise } from './foot.js';
 import { wallsOf } from './gate_frame.js';
+import { thingAt } from './thing_at.js';
 
 const C = 2;
 const SMALL = /int_|prop_|fence|tomb|wood|laundry|hay|anvil|mushroom|boat|banner|sign/;
-const WALL = { wall: ['castle_wall_z5', 2.05], gate: ['castle_gate_z5', 1.15], tower: ['watchtower_z2', 1], pal: ['wall_wood', 1.03] }; // pal : palissade des villes de bois
+const WALL = thingAt.WALL, WOODY = thingAt.WOODY; // pièces de rempart, architecture par région : les mêmes pour l'œil et pour la grimpe (thing_at.js)
 const ALL = [...SETTLEMENTS, ...SITES];
 const hv = (x, y, k) => { let h = Math.imul(x | 0, 73856093) ^ Math.imul(y | 0, 19349663) ^ Math.imul(k, 83492791); h = Math.imul(h ^ (h >>> 13), 0x5bd1e995); return ((h ^ (h >>> 15)) >>> 0) / 4294967296; };
 
@@ -32,7 +33,6 @@ const hv = (x, y, k) => { let h = Math.imul(x | 0, 73856093) ^ Math.imul(y | 0, 
 const BATCH = { test: emprise.batch }; // même liste que l'emprise au sol : ces instances ne s'étirent qu'en largeur (foot.js)
 const HOUSE = { test: (k) => !!BLDG[k] }, ZERO = new THREE.Matrix4().makeScale(0, 0, 0);
 const NEAR = 58, FAR = 100; // streaming : un bourg est instancié à moins de r + NEAR cases du joueur, libéré au-delà de r + FAR (RAM iPhone)
-const WOODY = { stilt: 'wood', wood: 'wood', stone: 'stone' }; // architecture par région : bois des marais et des forêts, pierre des marches (room_fit.js)
 let curT = null, cur = null, lotId = 0; // lotId : pièce visitable du bâtiment en cours de pose (interiors.js) -> masqué quand on y entre
 function put(spawn, ctx, key, x, y, rot, sx = 1, sz = sx, pi = -1, sy = 1) { // pi : rang de l'objet déplaçable (movables.js), suivi par gfx_heft
   const fb = curT && footBumps(ctx.bumps || (ctx.bumps = ctx.hmap.bumps = bumpReg()), key, x * C, y * C, rot, sx, sz, pi >= 0 ? curT.id * 1024 + pi : -1, curT.id) && pi >= 0 ? [key, rot, sx, sz, curT.id] : null; // ses pleins, boîtes dures que les corps contournent (foot_bumps.js) ; fb : elles le suivent quand on le déplace (gfx_heft)
@@ -46,7 +46,7 @@ function put(spawn, ctx, key, x, y, rot, sx = 1, sz = sx, pi = -1, sy = 1) { // 
 }
 
 function room(spawn, ctx, x, y, type, rot, style, k = '') { // bâtiment : le modèle de sa fonction, à la taille et à l'équerre de ses cases closes (room_fit.js)
-  const r = roomAt(Math.round(x), Math.round(y)), m = r && r.in && r.x === Math.round(x) && r.y === Math.round(y) ? modelFor(r, style) : modelFor.block(k, x, y, rot, type, style);
+  const m = thingAt.block(x, y, type, rot, style, k);
   return put(spawn, ctx, m.k, m.x, m.y, m.rot, m.sx, m.sz, -1, m.sy);
 }
 

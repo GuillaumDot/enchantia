@@ -99,7 +99,7 @@ const EXPORTS = {
   interiors: 'ROOM_FR ROOMS GATES roomAt furnAt gateAt roomById roomByOut doorLink roomSpots roomNook', doors: 'isOpen setDoor roomBlock bumpDoor stepDoors', room_use: 'roomChest findRoomAction useRoom', gfx_interior: 'stepInteriorFx',
   threat: 'SIGHT THREAT ST isThreat detectionRadius threatReach threatOf stepThreats pickAttackTarget firstStrike', threat_fx: 'feedThreatFx stepThreatFx', ui_attack: 'doAttack quickItem cycleQuick doUse initAttackUi stepAttackUi',
   town_solid: 'townSolid', collide: 'solidAt occupantAt blockedAt installCollide swapAfterStep nudge pathTo', crowd: 'canYield sideStep swapPlaces makeWay detour politeStep',
-  herd: 'HERD_KINDS beastKind beastName isBoss populateHerds', beast_still: 'patchSegWave stillDriver', rig_child: 'HIPS_K childKey ageScale childClips shrinkProcedural mountInfant', gfx_build: 'BUILT stepBuild', vfx_weather: 'stepWeatherFx spawnSparks',
+  herd: 'HERD_KINDS beastKind beastName isBoss populateHerds', beast_still: 'patchSegWave stillDriver', rig_child: 'HIPS_K childKey ageScale childClips shrinkProcedural mountInfant', gfx_build: 'stepBuild', vfx_weather: 'stepWeatherFx spawnSparks',
   ui_status: 'uiUrl PIN_ICONS DRUNK factionIcon repIcon statusIcons renderStatusRow renderQuestLog uiImage', quest_fx: 'questMarks stepQuestFx', audio_loc: 'locSources locGain stepLocAmbience', audio_weather: 'windGain stepWeatherAudio playThunder', audio_fx: 'TRAP_VARIANT voiceKey feedAudioFx wireAudioFx sayFx',
   quest_data: 'QUEST_KINDS CHAINS targetName placeOf townNear stepDef rewardText goalText offerText endText questInfo',
   quests: 'MAX_QUESTS questLog questOf questHave questReady questCard questOffer acceptQuest turnInQuest abandonQuest trackQuest stepQuests questState', ui_quests: 'renderQuestJournal updateQuestTracker',
@@ -242,7 +242,7 @@ Object.assign(EXPORTS, {
 { const P = ['climb_site', 'climb', 'flight', 'climb_ai', 'climb_use', 'clips_climb'];
   CORE.push(...P); ALL.push(...P, 'climb_fx', 'ui_climb');
   Object.assign(EXPORTS, {
-    climb_site: 'CLIMB SITE_FR cellKey groundAt massOf landing siteAt faceAt',
+    climb_site: 'CLIMB SITE_FR cellKey groundAt massOf landing siteAt faceAt SKILL',
     climb: 'up aloft climbLevel trainClimb breathOf breathNow climbPlan startClimb fallFrom stepClimb climbOver climbDown climbUp letGo',
     flight: 'FLIGHT canFly flightPlan takeOff freeNear land shotDown stepFlight installAloft',
     climb_ai: 'CLIMB_AI outOfReach stepClimbAi feedClimb installClimb stepClimbWorld',
@@ -1080,12 +1080,13 @@ Object.assign(EXPORTS, {
   mob_lair: 'LAIR_CFG LAIR_KINDS lairsOf isValidLairSpot sproutLair initMobLairs stepMobLairs' });
 // <<< foyers mobs
 // >>> décor : listes ajoutées à part, pour ne pas heurter les lignes partagées (tools/addmod.mjs)
-CORE.push('shape_data', 'shape', 'tree_pose', 'wild_solid'); ALL.push('shape_data', 'shape', 'tree_pose', 'wild_solid');
+CORE.push('shape_data', 'shape', 'tree_pose', 'wild_solid', 'thing_at'); ALL.push('shape_data', 'shape', 'tree_pose', 'wild_solid', 'thing_at');
 Object.assign(EXPORTS, {
   shape_data: 'SHAPE_DATA',
   shape: 'REACH shapeOf',
   tree_pose: 'TREE_KEY treeHash treePose treeShut',
-  wild_solid: 'wildShut' });
+  wild_solid: 'wildShut',
+  thing_at: 'BUILT thingAt' });
 // <<< décor
 const assert = (c, m) => { if (!c) throw new Error(m || 'assertion'); };
 async function test(name, fn) { try { await fn(); results.push([true, name]); } catch (e) { results.push([false, name, e && (e.stack || e.message) || String(e)]); } }
@@ -4142,27 +4143,27 @@ await test('Objets : les habitants savent s\'il faut le bouger et s\'ils le peuv
 });
 // <<< tests objets
 // >>> tests grimpe
-await test('Grimpe : prises du monde, palissade franchie, pierre de taille réservée au vol, souffle, chute, poids, entraînement', async () => {
+await test('Grimpe : prises du monde lues sur les modèles, palissade franchie, pierre de taille réservée aux grimpeurs confirmés et au vol, souffle, chute, poids, entraînement', async () => {
   const Cs = await import(SRC + 'climb_site.js'), Cl = await import(SRC + 'climb.js'), Fl = await import(SRC + 'flight.js'), Ca = await import(SRC + 'climb_ai.js'), Dc = await import(SRC + 'disciplines.js');
   const T = M.settlement, E = (e) => ({ perks: [], traits: [], inv: {}, gear: { weapon: 'fists', armor: null }, spells: {}, points: 0, ...e });
   const D4 = [[1, 0], [-1, 0], [0, 1], [0, -1]], run = (s, n, stop = () => false) => { let k = 0; while (k < n && !stop()) { s.tick++; Ca.stepClimbWorld(s); M.state.drainSimEvents(s); k++; } return k; };
-  // le vrai monde : palissade de bois (3,1 m, se grimpe), courtine et tours de pierre (lisses : seul ce qui vole passe)
+  // le vrai monde : palissade de bois (du dehors, des pieux à passer ; du dedans, le chemin de ronde), courtine de pierre (du métier, ou des ailes)
   const s = createWorldState(41); M.collide.installCollide(s, M.grid.getCell); Ca.installClimb(s);
-  const piece = (k) => { for (const t of T.SETTLEMENTS) for (const w of t.walls) { const x = Math.round(w.x), y = Math.round(w.y), o = Cs.siteAt(s, x, y); if (o && o.k === k) return { x, y }; } return null; }, pw = piece('pal'), sw = piece('wall');
-  const pal = Cs.siteAt(s, pw.x, pw.y), wall = Cs.siteAt(s, sw.x, sw.y);
-  assert(pal && pal.k === 'pal' && !pal.sheer && pal.top === 3.1 && pal.hold === 0, 'palissade : ' + JSON.stringify(pal));
-  assert(wall && /^(wall|tower)$/.test(wall.k) && wall.sheer && wall.top >= 7, 'courtine : ' + JSON.stringify(wall));
-  const foot = (x, y) => D4.map(([dx, dy]) => [x + dx, y + dy]).find(([a, b]) => !s.blocked(a, b));
+  const piece = (k) => { for (const t of T.SETTLEMENTS) for (const w of t.walls) { const x = Math.round(w.x), y = Math.round(w.y), o = Cs.siteAt(s, x, y); if (!o || o.k !== k) continue; const V = D4.map(([dx, dy]) => [x + dx, y + dy]).filter(([a, b]) => !s.blocked(a, b)).map(([a, b]) => ({ a, b, o: Cs.siteAt(s, x, y, a, b) })), out = V.find((v) => v.o.lv > 0), inn = V.find((v) => !v.o.lv); if (out && inn) return { x, y, out, inn }; } return null; }, pw = piece('pal'), sw = piece('wall');
+  const pal = pw.out.o, wall = sw.out.o, Sh = M.shape.shapeOf;
+  assert(pal.m === 'wall_wood' && !pal.sheer && pal.lv === 20 && pal.top === 2.5 && Math.abs(pal.stand - Sh('wall_wood').perch) < 1e-9 && pw.inn.o.top < 1.5, 'palissade, hauteurs du modèle : ' + JSON.stringify(pal));
+  assert(wall.m === 'castle_wall_z5' && wall.lv === 45 && !wall.sheer && wall.top > sw.inn.o.top && sw.inn.o.lv === 0 && wall.grip > pal.grip, 'courtine : du dehors, réservée aux confirmés ; du dedans, on monte au chemin de ronde : ' + JSON.stringify(wall));
   const p = spawn(s, { gridX: 0, gridY: 0, bitFlags: FL.PLAYER, level: 3, ageLife: 3, primaryDisc: 7 }); s.playerIdx = p; s.ext[p] = E({ dx: [0, 0, 0, 0, 0, 0, 0] });
-  let f = foot(sw.x, sw.y); setNpc(s, p, { gridX: f[0], gridY: f[1] });
-  assert(Cl.climbPlan(s, p, sw.x, sw.y).why === 'sheer' && !Cl.startClimb(s, p, sw.x, sw.y), 'la pierre de taille n\'offre aucune prise');
+  let f = [sw.out.a, sw.out.b]; setNpc(s, p, { gridX: f[0], gridY: f[1] });
+  assert(Cl.climbPlan(s, p, sw.x, sw.y).why === 'skill' && !Cl.startClimb(s, p, sw.x, sw.y), 'trop peu de métier pour la pierre de taille');
+  s.ext[p].clm = Dc.xpFor(60); assert(Cl.climbPlan(s, p, sw.x, sw.y).ok, 'un grimpeur confirmé s\'y lance');
   assert(Fl.flightPlan(s, p).why === 'level', 'qui n\'a pas le Cercle ne vole pas');
   s.ext[p].dx[6] = Dc.xpFor(32); assert(Fl.flightPlan(s, p).why === 'feather', 'le mage du Cercle 30 : il lui faut une plume'); s.ext[p].inv.feather = 1;
   assert(Fl.takeOff(s, p) && !s.blocked(sw.x, sw.y, p) && dispatchIntent(s, { type: 'move', idx: p, x: sw.x, y: sw.y }).t === 'move', 'en vol : il passe au-dessus du rempart');
   assert(!s.ext[p].inv.feather && Fl.land(s, p) && run(s, 200, () => !Cl.aloft(s, p)) < 200 && !s.blocked.base(getNpc(s, p).gridX, getNpc(s, p).gridY), 'il se pose sur une case libre, la plume est dépensée');
   // la palissade : on la franchit et l'on redescend de l'autre côté ; le pas sur le faîte vaut de l'entraînement
-  f = foot(pw.x, pw.y); const dx = pw.x - f[0], dy = pw.y - f[1]; setNpc(s, p, { gridX: f[0], gridY: f[1], fatigue: 0 }); s.ext[p].clm = Dc.xpFor(20);
-  const pl = Cl.climbPlan(s, p, pw.x, pw.y); assert(pl.ok && pl.safe && pl.cost === 5, 'plan : ' + JSON.stringify(pl, (k, v) => (k === 'site' ? undefined : v)));
+  f = [pw.out.a, pw.out.b]; const dx = pw.x - f[0], dy = pw.y - f[1]; setNpc(s, p, { gridX: f[0], gridY: f[1], fatigue: 0 }); s.ext[p].clm = Dc.xpFor(20);
+  const pl = Cl.climbPlan(s, p, pw.x, pw.y); assert(pl.ok && pl.safe && pl.cost === Math.round(pal.top * pal.grip * 10) / 10, 'plan : ' + JSON.stringify(pl, (k, v) => (k === 'site' ? undefined : v)));
   const x0 = s.ext[p].clm; assert(Cl.startClimb(s, p, pw.x, pw.y, [dx, dy]), 'on s\'y lance');
   assert(s.blocked(f[0] - dx, f[1] - dy, p), 'qui grimpe ne marche pas'); run(s, 400, () => !Cl.aloft(s, p));
   const q = getNpc(s, p); assert(Math.sign(q.gridX - pw.x) === Math.sign(dx) || Math.sign(q.gridY - pw.y) === Math.sign(dy), `de l'autre côté (${q.gridX},${q.gridY}) mur (${pw.x},${pw.y})`);
@@ -4183,16 +4184,16 @@ await test('Grimpe : l\'arbre cède sous le poids, le héros perché hors de por
   const Cs = await import(SRC + 'climb_site.js'), Cl = await import(SRC + 'climb.js'), Ca = await import(SRC + 'climb_ai.js'), Rp = await import(SRC + 'repute.js'), Dc = await import(SRC + 'disciplines.js');
   const E = (e) => ({ perks: [], traits: [], inv: {}, gear: { weapon: 'fists', armor: null }, spells: {}, points: 0, ...e });
   const run = (s, n, stop = () => false) => { let k = 0; while (k < n && !stop()) { s.tick++; Ca.stepClimbWorld(s); M.state.drainSimEvents(s); k++; } return k; };
-  // un bois loin de tout bourg : une rangée d'arbres en x = X, un mur (palissade bâtie, 3 m, faîte où l'on tient) en x = X + 6
+  // un bois loin de tout bourg : une rangée d'arbres en x = X, un mur (pierre bâtie, 3 m, faîte où l'on tient) en x = X + 6
   const X = -20, Y = 90, s = createWorldState(43); M.collide.installCollide(s, M.grid.getCell);
-  s.structures.push({ uid: 1, kind: 'palisade', x: X + 6, y: Y, hp: 9, max: 9, broken: false });
+  s.structures.push({ uid: 1, kind: 'wall_stone', x: X + 6, y: Y, hp: 9, max: 9, broken: false });
   s.cellAt = (x, y) => (x === X && Math.abs(y - Y) <= 20 ? (1 << 20) | (2 << 10) : x === X + 6 && Math.abs(y - Y) <= 20 ? (1 << 20) | (1 << 24) : 0); Ca.installClimb(s);
   const p = spawn(s, { gridX: X - 1, gridY: Y, bitFlags: FL.PLAYER, level: 3, ageLife: 3, primaryDisc: 7, hp: 80, maxHp: 80 }); s.playerIdx = p; s.ext[p] = E({ clm: Dc.xpFor(25) });
   assert(Cs.siteAt(s, X + 6, Y).k === 'built' && Cs.siteAt(s, X, Y).k === 'tree', 'arbre, mur bâti');
   // un arbre qui porte un grimpeur mais pas deux
   const kg = Cs.massOf(s, p); let ty = -1;
   const busy = (x, y) => [...M.settlement.SETTLEMENTS, ...M.settle_sites.SITES].some((t) => Math.hypot(t.x - x, t.y - y) < (t.r || 3) + 5); // pas dans un lieu (le pré du Grand Chêne…)
-  for (let y = Y - 18; y <= Y + 18 && ty < 0; y++) { if (busy(X, y)) continue; const o = Cs.siteAt(s, X, y); if (o.cap > kg * 1.1 && o.cap < kg * 1.8 && o.top >= 2.2) ty = y; }
+  for (let y = Y - 18; y <= Y + 18 && ty < 0; y++) { if (busy(X, y)) continue; const o = Cs.siteAt(s, X, y); if (o && o.cap > kg * 1.1 && o.cap < kg * 1.8 && o.top >= 2.2) ty = y; }
   assert(ty >= 0, 'un arbre moyen dans la rangée');
   const o0 = Cs.siteAt(s, X, ty), mate = spawn(s, { gridX: X + 1, gridY: ty, faction: 1, bitFlags: FL.CIVIL, ageLife: 3, level: 2, primaryDisc: 7 }); s.ext[mate] = E({ follow: 1, clm: Dc.xpFor(25) });
   setNpc(s, p, { gridX: X - 1, gridY: ty }); assert(!Cl.climbPlan(s, p, X, ty).brk, 'seul : il tient');
@@ -4203,7 +4204,7 @@ await test('Grimpe : l\'arbre cède sous le poids, le héros perché hors de por
   assert(snapped && !Cl.aloft(s, p) && Cs.siteAt(s, X, ty).top < o0.top && Cs.siteAt(s, X, ty).cap < o0.cap, 'la branche a cédé, l\'arbre en garde la marque');
   s.ext[mate].follow = 0; setNpc(s, mate, { gridX: X + 40, gridY: Y });
   // perché : le loup ne l'atteint pas, il assiège puis s'en va ; un archer, lui, l'atteint
-  let tt = ty + 2; while (Cs.siteAt(s, X, tt).cap < kg * 1.2) tt++;
+  let tt = ty + 2; while (!(Cs.siteAt(s, X, tt).cap >= kg * 1.2 && Cs.siteAt(s, X, tt).top >= 2)) tt++;
   setNpc(s, p, { gridX: X - 1, gridY: tt, hp: 80 }); s.tick += 2000; Cl.startClimb(s, p, X, tt); run(s, 300, () => Cl.aloft(s, p).ph === 'top');
   const wolf = spawn(s, { gridX: X - 1, gridY: tt + 1, faction: 2, bitFlags: FL.BEAST, beastVar: 0, ageLife: 3, level: 4 }), archer = spawn(s, { gridX: X - 2, gridY: tt + 2, faction: 2, bitFlags: FL.HOSTILE, ageLife: 3, level: 4 });
   s.ext[archer] = E({ gear: { weapon: 'bow_wood', armor: null } });
@@ -7337,6 +7338,33 @@ await test('Porter, pousser au contact : l\'habitant immobile pose sa charge (le
 });
 // <<< tests porter à bras
 // >>> tests emprise et usage des objets
+await test('Formes : ce qu\'on voit est ce qui bloque et ce qui se grimpe — toute case fermée porte un modèle, une arche se passe, un tronc se longe, chaque prise vient du .glb', async () => {
+  const { shapeOf } = M.shape, { thingAt } = M.thing_at, Cs = await import(SRC + 'climb_site.js'), Ft = M.foot, Tp = M.tree_pose, T = M.settlement, BF = M.biome_feat, WS = M.wild_solid;
+  const s = createWorldState(7), sd = s.grid.seed; M.collide.installCollide(s, M.grid.getCell);
+  // la forme : écart entre deux prises par côté, perchoir, points d'abord, à l'échelle et au cap de l'objet posé
+  const b = shapeOf('int_bed'), k = {}; assert(b.socks.lie && shapeOf('inconnu') === null && Object.isFrozen(b), 'fiche');
+  assert(shapeOf.side(0, 0, -1) === 2 && shapeOf.side(0, 0, 1) === 3 && shapeOf.side(0, -1, 0) === 0 && shapeOf.side(Math.PI / 2, -1, 0) === 2, 'le côté qu\'on affronte suit le cap du modèle');
+  shapeOf.sock('int_bed', 'use', 10, 20, Math.PI / 2, 1, 1, 1, k); assert(Math.abs(k.x - 20) < 1e-6 && Math.abs(k.z - (40 - b.socks.use[0])) < 1e-6, 'point d\'abord tourné avec le lit : ' + JSON.stringify(k));
+  assert(shapeOf.grade(0.4) === 0 && shapeOf.grade(0.9) === 2 && shapeOf.grade(1.9) === 4 && shapeOf.grade(2.4) === 5, 'de l\'échelle à la paroi lisse');
+  // bourgs, lieux-dits et campagne : toute case fermée montre quelque chose, et ce quelque chose se grimpe ou se contourne
+  const bad = [], seen = {}; let shut = 0, open = 0, trees = 0;
+  const scan = (cx, cy, r) => { for (let y = cy - r; y <= cy + r; y++) for (let x = cx - r; x <= cx + r; x++) { const v = M.grid.getCell(s.grid, x, y); if ((v & 15) === 4) continue; const bl = s.blocked(x, y), t = thingAt(s, x, y); if (bl) { shut++; if (!t || !shapeOf(t.k)) bad.push([x, y]); } if (t) seen[t.sort] = 1; if (((v >> 10) & 3) === 2 && v & (1 << 20)) { trees++; if (!bl) open++; } } };
+  for (const t of [...T.SETTLEMENTS, ...M.settle_sites.SITES]) scan(Math.round(t.x), Math.round(t.y), Math.min(28, Math.ceil(t.r || 8) + 3)); scan(-52, 14, 40);
+  assert(shut > 2500 && bad.length <= 2, `${bad.length} cases fermées sans modèle sur ${shut} : ${JSON.stringify(bad.slice(0, 6))}`);
+  assert(['roof', 'prop', 'tree', 'pal', 'wall', 'tower'].every((q) => seen[q]), 'sortes vues : ' + Object.keys(seen)); assert(open > trees * 0.8, `forêt : ${open} arbres sur ${trees} se longent`);
+  // l'arbre du pas, de la grimpe et du dessin est le même ; il se grimpe à la fourche du modèle, même quand sa case est libre
+  let ty = null; for (let y = 0; y < 60 && !ty; y++) for (let x = -90; x < -30 && !ty; x++) { const v = M.grid.getCell(s.grid, x, y); if (((v >> 10) & 3) === 2 && !s.blocked(x, y) && !s.blocked(x, y + 1) && Cs.siteAt(s, x, y).cap > 140) ty = [x, y]; }
+  const P = { ...Tp.treePose.at(sd, ty[0], ty[1]) }, o = Cs.siteAt(s, ty[0], ty[1], ty[0], ty[1] + 1); assert(o && /tree|dead/.test(o.k) && o.m === P.k && Math.abs(o.stand - shapeOf(P.k).perch * P.sy) < 1e-9 && Math.abs(o.cx - P.ox) < 1e-6 && Cs.siteAt.solo(o), 'l\'arbre qu\'on voit : ' + JSON.stringify(o));
+  // il la longe : il grimpe depuis sa propre case, en partant de celle d'où il vient, et redescend au pied
+  const Cl = await import(SRC + 'climb.js'), Ca = await import(SRC + 'climb_ai.js'), Dc = await import(SRC + 'disciplines.js'); Ca.installClimb(s);
+  const p = spawn(s, { gridX: ty[0], gridY: ty[1], bitFlags: FL.PLAYER, level: 3, ageLife: 3, primaryDisc: 7 }); s.playerIdx = p; s.ext[p] = { perks: [], traits: [], inv: {}, gear: { weapon: 'fists', armor: null }, spells: {}, points: 0, clm: Dc.xpFor(40) };
+  const Ga = M.grip_act || await import(SRC + 'grip_act.js'), g = Ga.findGrip(s, [0, -1]); assert(g && g.verb === 'climb', 'le bouton propose de grimper ce qu\'il touche : ' + JSON.stringify(g));
+  assert(Ga.useGrip(s, g, [0, -1]).ok && Cl.aloft(s, p) && getNpc(s, p).gridY === ty[1] + 1, 'il part de la case d\'où il vient'); let n = 0; while (n++ < 400 && Cl.aloft(s, p).ph !== 'top') { s.tick++; Ca.stepClimbWorld(s); } assert(Cl.aloft(s, p).ph === 'top', 'perché'); Cl.climbDown(s, p); n = 0; while (n++ < 400 && Cl.aloft(s, p)) { s.tick++; Ca.stepClimbWorld(s); } assert(!Cl.aloft(s, p) && getNpc(s, p).hp > 0, 'redescendu');
+  // une arche : ses piles ferment, son passage reste ouvert ; une pierre levée ferme sa case, un tronc couché se foule
+  const D = Ft.footDiscs('archway_stone', 0, 0, 0, 1, 1); assert(!Ft.cellShut.close(D, 0, 0), 'on passe sous l\'arche'); assert(Ft.footOf.soft('log_fallen_01') === 'log' && !Ft.footOf.soft('pillar_broken'), 'souple ou dur');
+  const st = BF.featsIn(sd, -600, -600, 600, 600, []).filter((f) => f.k === BF.FEAT.STONES); let cl = 0, al = 0; for (const f of st) BF.featProps(f, []).forEach((q, i) => { if (q.k !== 'pillar_broken') return; al++; if (WS.wildShut.cells(f, i).length) cl++; }); assert(al > 10 && cl > al * 0.8, `pierres levées pleines : ${cl} / ${al}`);
+  assert(/thingAt\.block\(/.test(await src('gfx_town')) && /thingAt\.rot\(/.test(await src('gfx_build')) && /treePose\(/.test(await src('gfx_flora')), 'le rendu pose ce que la grimpe lit');
+});
 await test('Emprise au modèle près (foot.js) : une lanterne laisse sa case ouverte, un étal la ferme ; boîtes dures contournées sauf contact voulu (bumps.js)', async () => {
   const F = M.foot, Bm = M.bumps, Mv = M.movables, St = M.state, G = M.grid, SC = await import(SRC + 'sim_core.js'), { SETTLEMENTS } = M.settlement;
   const s = createWorldState(7); M.collide.installCollide(s, G.getCell); SC.populateWorld(s, { name: 'Aldric' }); SC.installSim(s);
@@ -8545,7 +8573,7 @@ await test('Grimper, les mouvements : traverser le long de la face (souffle x 1,
   const tick = (n, stop = () => false) => { let k = 0; while (k < n && !stop()) { s.tick++; Ca.stepClimbWorld(s); k++; } return k; }, evs = (t) => s.events.filter((e) => e.t === t);
   // une palissade dont la case voisine se traverse : pied libre à côté, même matière, assez haute
   let site = null; for (const t of T.SETTLEMENTS) for (const w of t.walls) { const x = Math.round(w.x), y = Math.round(w.y), o = Cs.siteAt(s, x, y); if (site || !o || o.k !== 'pal') continue;
-    for (const [dx, dy] of D4) { const c = { x0: x - dx, y0: y - dy, x, y, h: 1, k: 'pal', ph: 'up' }; if (!s.blocked(c.x0, c.y0) && SD.sideTo(s, -1, c, 1)) { site = c; break; } } }
+    for (const [dx, dy] of D4) { const c = { x0: x - dx, y0: y - dy, x, y, h: 1, k: 'pal', ph: 'up', lvl: 99 }; if (!s.blocked(c.x0, c.y0) && Cs.siteAt(s, x, y, c.x0, c.y0).top >= 2.4 && SD.sideTo(s, -1, c, 1)) { site = c; break; } } }
   assert(site, 'une palissade à traverser');
   const p = spawn(s, { gridX: site.x0, gridY: site.y0, bitFlags: FL.PLAYER, level: 3, ageLife: 3, primaryDisc: 7 }); s.playerIdx = p; s.ext[p] = E({ clm: Dc.xpFor(20) });
   const go = () => { const c = Cl.startClimb(s, p, site.x, site.y); c.st = c.max = 40; c.wet = 0; tick(30, () => c.h >= 1); return c; };
@@ -8934,7 +8962,7 @@ await test('Grimper P2 : regard par-dessus l\'épaule (poursuivant, recrue qui a
   const s = createWorldState(41); M.collide.installCollide(s, M.grid.getCell); Ca.installClimb(s);
   const tick = (n, stop = () => false) => { let k = 0; while (k < n && !stop()) { s.tick++; Ca.stepClimbWorld(s); k++; } return k; }, evs = (t) => s.events.filter((e) => e.t === t);
   let site = null; for (const t of T.SETTLEMENTS) for (const w of t.walls) { const x = Math.round(w.x), y = Math.round(w.y), o = Cs.siteAt(s, x, y); if (site || !o || o.k !== 'pal') continue;
-    for (const [dx, dy] of D4) { const c = { x0: x - dx, y0: y - dy, x, y, h: 1, k: 'pal', ph: 'up' }; if (!s.blocked(c.x0, c.y0) && SD.sideTo(s, -1, c, 1)) { site = c; break; } } }
+    for (const [dx, dy] of D4) { const c = { x0: x - dx, y0: y - dy, x, y, h: 1, k: 'pal', ph: 'up', lvl: 99 }; if (!s.blocked(c.x0, c.y0) && Cs.siteAt(s, x, y, c.x0, c.y0).top >= 2.4 && SD.sideTo(s, -1, c, 1)) { site = c; break; } } }
   assert(site, 'une palissade');
   const p = spawn(s, { gridX: site.x0, gridY: site.y0, bitFlags: FL.PLAYER, level: 3, ageLife: 3, primaryDisc: 7 }); s.playerIdx = p; s.ext[p] = E({ clm: Dc.xpFor(20) });
   const go = () => { const c = Cl.startClimb(s, p, site.x, site.y); c.st = c.max = 40; c.wet = 0; tick(30, () => c.h >= 1); return c; };
@@ -9196,11 +9224,11 @@ await test('Grimper P3 : la courte échelle (une recrue joint les mains en étri
   const s = createWorldState(41); M.collide.installCollide(s, M.grid.getCell); Ca.installClimb(s);
   const tick = (n, stop = () => false) => { let k = 0; while (k < n && !stop()) { s.tick++; Ca.stepClimbWorld(s); k++; } return k; }, evs = (t) => s.events.filter((e) => e.t === t);
   // une palissade d'au moins 2,2 m, le pied libre et une case libre à côté du pied pour la recrue
-  let site = null; for (const t of T.SETTLEMENTS) for (const w of t.walls) { const x = Math.round(w.x), y = Math.round(w.y), o = Cs.siteAt(s, x, y); if (site || !o || o.k !== 'pal' || o.top < CB.BOOST.min) continue;
-    for (const [dx, dy] of D4) { const x0 = x - dx, y0 = y - dy; if (s.blocked(x0, y0)) continue; for (const q of [1, -1]) if (!site && !s.blocked(x0 + q * dy, y0 + q * dx)) site = { x, y, x0, y0, dx, dy, rx: x0 + q * dy, ry: y0 + q * dx }; } }
+  let site = null; for (const t of T.SETTLEMENTS) for (const w of t.walls) { const x = Math.round(w.x), y = Math.round(w.y), o = Cs.siteAt(s, x, y); if (site || !o || o.k !== 'pal') continue;
+    for (const [dx, dy] of D4) { const x0 = x - dx, y0 = y - dy; if (s.blocked(x0, y0) || Cs.siteAt(s, x, y, x0, y0).top < CB.BOOST.min) continue; for (const q of [1, -1]) if (!site && !s.blocked(x0 + q * dy, y0 + q * dx)) site = { x, y, x0, y0, dx, dy, rx: x0 + q * dy, ry: y0 + q * dx }; } }
   assert(site, 'une palissade avec de la place au pied');
   const p = spawn(s, { gridX: site.x0, gridY: site.y0, bitFlags: FL.PLAYER, level: 3, ageLife: 3, primaryDisc: 7 }); s.playerIdx = p; s.ext[p] = E({ clm: Dc.xpFor(20) });
-  const r = spawn(s, { gridX: site.rx, gridY: site.ry, bitFlags: FL.ALIVE, level: 3, ageLife: 3 }); s.ext[r] = E({ follow: 1 });
+  const r = spawn(s, { gridX: site.rx, gridY: site.ry, bitFlags: FL.ALIVE, level: 3, ageLife: 3 }); s.ext[r] = E({ follow: 1, clm: Dc.xpFor(20) });
   // qui peut porter : la recrue à côté, bras sains ; pas un inconnu, pas un bras blessé, pas pour un passant
   assert(CB.boostBy(s, p, site.x, site.y) === r && CB.boostBy(s, r, site.x, site.y) === p, 'la recrue pour le héros, le héros pour la recrue');
   setNpc(s, r, { injuryFlags: 2 }); assert(CB.boostBy(s, p, site.x, site.y) === -1, 'bras blessé : non'); setNpc(s, r, { injuryFlags: 0 });
@@ -11098,7 +11126,7 @@ await test('Murs et portails : portail dans l\'axe du rempart et sur la rue, pan
   // chaque portail franchissable avant le cadre l'est encore (8 voisins, pas de coin coupé : collide.js)
   // ce qui est fermé sous une pile ou une tour est le rempart (lisse : seul ce qui vole passe), pas un meuble qu'on enjambe (le héros franchissait)
   const Cs = await import(SRC + 'climb_site.js'), sc = createWorldState(41); M.collide.installCollide(sc, M.grid.getCell);
-  const sh = GF.gateShut.cells(); assert(sh.length > 10 && sh.every(([x, y]) => { const o = Cs.siteAt(sc, x, y); return o && (o.sheer || o.k === 'pal'); }), 'case fermée par le cadre : rempart lisse (' + sh.length + ' cases)');
+  const sh = GF.gateShut.cells(); assert(sh.length > 10 && sh.every(([x, y]) => { const o = Cs.siteAt(sc, x, y); return o && /^(wall|tower|pal)$/.test(o.k); }), 'case fermée par le cadre : le rempart qu\'on voit, pas un meuble (' + sh.length + ' cases)');
   const castles = ST.SETTLEMENTS.map((t) => GF.wallsOf.castle(t)).filter(Boolean); assert(castles.length >= 1, 'château de la cité : sa porte a un cadre');
   for (const f of GF.GATE_GROUPS.map((g) => g.f).concat(castles)) {
     const run = (shut) => {
