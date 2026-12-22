@@ -13,7 +13,7 @@ export function renderRealm(el, s) {
   const R = s.w && s.w.rk, L = heardBrief(s), kn = (R && R.kn) || [], debt = R && R.dt > 0;
   if (!L.length && !kn.length && !debt) {
     const box = h('div', 'guide', el); h('h4', '', box, 'Ce que tu sais du royaume');
-    h('p', '', box, 'Rien encore. Tu ne sais que ce qu\'on te dit : demande aux gens des bourgs ce qu\'on dit du roi, écoute ce qui se raconte sur la place.');
+    h('p', '', box, 'Rien encore. Tu ne sais que ce qu\'on te dit : demande aux gens des bourgs ce qu\'on dit du roi, écoute ce qui se raconte sur la place. Pour suivre une conversation, approche-toi et tourne-toi vers ceux qui parlent.');
     return el;
   }
   for (const [title, kinds] of PARTS) {

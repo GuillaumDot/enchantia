@@ -3,8 +3,8 @@
 // là) finit par l'énerver : vite s'il est emporté, tard s'il est doux, jamais entre proches ni entre amis, et jamais là où l'on est
 // ensemble sans y penser (la taverne, la veillée, le même ouvrage, le même toit). Il intimide ; l'autre, selon son cran (caractère,
 // force, métier, âge), recule ou riposte en paroles, d'une pique vraie (spat_lines.js) ; alors le premier a le dernier mot, cède, ou
-// bouscule. Le moral de chacun s'en ressent ; une querelle (s._sp.fd) rend les deux à cran trois jours. Le héros à portée d'oreille entend
-// tout (bulles s._mt.q) ; s'il est le collant, c'est à lui de répondre (spat_hero.js).
+// bouscule. Le moral de chacun s'en ressent ; une querelle (s._sp.fd) rend les deux à cran trois jours. Le héros n'en saisit que ce
+// qu'il écoute (listen.js) ; s'il est le collant, on le lui dit en face (bulles s._mt.q) et c'est à lui de répondre (spat_hero.js).
 // État transitoire s._sp { pr: paire -> [série, tournée], cd: paire -> minute, fd: paire -> jour, h: scène du héros, x/m/r : où chacun
 // était à la tournée d'avant, s'il a marché depuis } ; événement
 // { t: 'spat', a (qui parle), b (à qui), k (threat, back, jab, last, yield, shove), line, hero? }.
@@ -14,13 +14,13 @@ import { traitsOf } from './hero_traits.js';
 import { npcRole } from './npc_look.js';
 import { bondOf } from './npc_bonds.js';
 import { tradeName } from './livelihood.js';
-import { MEET } from './npc_meet.js';
+import { MEET } from './npc_meet.js'; import { utter } from './listen.js';
 import { moodOf, threatLine, jabLine, backLine, endLine } from './spat_lines.js';
 
 const FL = MATH_CAPS.FLAGS, N = {}, M = {}, P = {};
 // every : minutes entre deux tournées ; near : cases ; rounds : tournées de collage avant l'éclat selon l'humeur ; cd : minutes avant une
 // autre prise de bec entre les deux ; feud : jours à cran ; max : scènes par tournée.
-export const SPAT = Object.freeze({ every: 10, near: 2, rounds: Object.freeze({ hot: 2, cold: 3, soft: 4 }), cd: 360, feud: 3, max: 8, ear: MEET.ear });
+export const SPAT = Object.freeze({ every: 10, near: 2, rounds: Object.freeze({ hot: 2, cold: 3, soft: 4 }), cd: 360, feud: 3, max: 8, ear: MEET.ear, vol: 1.5 });
 const PATIENT = { gentle: 2, jovial: 2, pious: 1, dreamy: 1, loyal: 1 };
 const BRAVE = { bold: 2, hot: 2, proud: 2, greedy: 1, sly: 1, grim: 1, wary: -1, gentle: -1, dreamy: -1, pious: -1 };
 const TOGETHER = /^(social|eat|drink|play|shelter|mourn)$/, STILL = /^(sleep|busy|hide)$/, SAME = /^(work|watch|patrol|drill|guard|haul|rest|wake|pray)$/;
@@ -119,7 +119,9 @@ export function factOf(s, a) {
 function mood(s, i, d) { const n = getNpc(s, i, M); setNpc(s, i, { moral: Math.max(0, Math.min(255, (n.moral | 0) + d)) }); }
 function speak(s, a, b, k, line, extra) {
   s.events.push(Object.assign({ t: 'spat', a, b, k, line, tick: s.tick }, extra || {}));
-  const me = s.playerIdx, Q = s._mt && s._mt.q; if (me < 0 || !Q || a === me) return;
+  const me = s.playerIdx, Q = s._mt && s._mt.q; if (me < 0 || a === me) return;
+  if (b !== me) { utter(s, a, b, line, { vol: SPAT.vol, tone: 'cold', once: 1 }); return; } // on hausse le ton : cela porte un peu plus loin
+  if (!Q) return;
   const p = getNpc(s, me, P), n = getNpc(s, a, M); if (Math.max(Math.abs(p.gridX - n.gridX), Math.abs(p.gridY - n.gridY)) > SPAT.ear) return;
   Q.push({ i: a, text: line, t: Q.length ? Math.max(s.tick, Q[Q.length - 1].t + MEET.reply) : s.tick });
 }
